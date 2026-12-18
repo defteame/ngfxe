@@ -19,7 +19,7 @@ use alloc::vec::Vec;
 use serde::{Deserialize, Serialize};
 
 use crate::common::HostPath;
-use crate::saved::{CellWire, InternetWire};
+use crate::saved::CellWire8;
 
 /// Everything a session is opened with, one group per concern.
 #[derive(Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -195,11 +195,14 @@ pub const NET_HOST_MAX: usize = 16;
 /// The cell a network operator would configure: the network's host-settable fields and the burst-level network's keys
 /// ([`AirOptions`]). [`Default`] is the default cell with the air's defaults.
 ///
-/// In a replay log's header (options formats 6 and 7) the fields keep this order, but [`CellOptions::content`],
+/// In a replay log's header (options formats 6 to 8) the fields keep this order, but [`CellOptions::content`],
 /// [`CellOptions::poc`] and [`CellOptions::relay`] ride in the internet field's value (the private `CellWire` and
-/// `InternetWire`): an option set that uses none of them keeps format 6's bytes.
+/// `InternetWire`): an option set that uses none of them keeps format 6's bytes. [`CellOptions::stream`] follows the
+/// cell in format 8 alone (`CellWire8`); a log without the streaming server keeps format 7 or 6
+/// ([`crate::encode_replay_header`]). [`CellOptions::time`] follows the header in replay format 21; a log of an earlier
+/// format ran with the time off ([`NetTime::BEFORE`]).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(from = "CellWire<InternetWire>", into = "CellWire<InternetWire>")]
+#[serde(from = "CellWire8", into = "CellWire8")]
 pub struct CellOptions {
     /// There is a cell at all (`--net off`: none, the radio hears nothing).
     pub on: bool,
@@ -244,6 +247,66 @@ pub struct CellOptions {
     /// `relay=on`: the phone's own connections to the internet go through the host; off by default. It needs
     /// `internet=host` and is written as off without it.
     pub relay: bool,
+    /// `stream=on`: the operator's streaming server (RTSP); off by default. It needs the operator's internet on a GPRS
+    /// cell ([`CellOptions::stream_on`]) and is written as off without it.
+    pub stream: bool,
+    /// `time=`, `clock=`, `zone=`, `dst=`: the network's time, which MM INFORMATION carries after each registration.
+    pub time: NetTime,
+}
+
+/// The network's time (`--net time= clock= zone= dst=`): whether MM INFORMATION carries it after each registration, when
+/// the network's clock starts and its zone. The clock runs from its start with the machine's, so a run and its replay
+/// see the same time; the text messages' time stamps read it too. [`Default`]: on, from 2026-01-01 00:00 UTC (the
+/// cell's epoch), in UTC, as the command line and the tests run. The apps give the computer's clock and offset as the
+/// phone starts, which a replay log's header then holds.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NetTime {
+    /// `time=on` (the default) or `off`: MM INFORMATION carries the time zone, the universal time and the daylight
+    /// saving (24.008 10.5.3.8, 10.5.3.9, 10.5.3.12).
+    pub on: bool,
+    /// `clock=SECONDS`: the network's clock as the run begins (from a boot, or from a snapshot restored), in seconds
+    /// since 1970-01-01 00:00 UTC, from [`NetTime::CLOCK_MIN`] to [`NetTime::CLOCK_MAX`] (the years a time stamp's two
+    /// digits hold); none: the cell's epoch, 2026-01-01 00:00 UTC, at the machine's tick 0.
+    pub clock: Option<u64>,
+    /// `zone=±HH:MM`: the network's local time zone, daylight saving included, in quarter hours east of UTC, from
+    /// −48 (−12:00) to 56 (+14:00).
+    pub zone_q: i8,
+    /// `dst=0`, `1` or `2`: the hours of daylight saving the zone holds.
+    pub dst: u8,
+}
+
+impl NetTime {
+    /// The time as a replay log before format 21 ran it: no time in MM INFORMATION, the clock from the epoch, in UTC.
+    pub const BEFORE: NetTime = NetTime {
+        on: false,
+        clock: None,
+        zone_q: 0,
+        dst: 0,
+    };
+    /// The earliest clock: 2000-01-01 00:00:00 UTC.
+    pub const CLOCK_MIN: u64 = 946_684_800;
+    /// The latest clock: 2099-12-31 23:59:59 UTC.
+    pub const CLOCK_MAX: u64 = 4_102_444_799;
+    /// The zones' range in quarter hours: −12:00 to +14:00.
+    pub const ZONE_Q: core::ops::RangeInclusive<i8> = -48..=56;
+
+    /// The network's clock as it starts, in seconds after 2000-01-01 00:00 UTC (what the network counts from); none for
+    /// the cell's epoch.
+    #[must_use]
+    pub fn start_2000(&self) -> Option<u64> {
+        self.clock.map(|c| c.saturating_sub(Self::CLOCK_MIN))
+    }
+}
+
+impl Default for NetTime {
+    fn default() -> Self {
+        NetTime {
+            on: true,
+            clock: None,
+            zone_q: 0,
+            dst: 0,
+        }
+    }
 }
 
 impl CellOptions {
@@ -273,6 +336,20 @@ impl CellOptions {
     pub fn relay_on(&self) -> bool {
         self.mms_on() && self.relay && self.relay_possible()
     }
+
+    /// The operator's streaming server could run: the operator's internet (`internet` not `off`) on a GPRS cell.
+    /// Elsewhere the command line refuses `stream=on` and the session runs no server.
+    #[must_use]
+    pub fn stream_possible(&self) -> bool {
+        self.internet != Internet::Off && self.gprs
+    }
+
+    /// The operator's streaming server runs (`stream=on` where it can, on a cell that is on): the session's log is
+    /// written in options format 8.
+    #[must_use]
+    pub fn stream_on(&self) -> bool {
+        self.mms_on() && self.stream && self.stream_possible()
+    }
 }
 
 impl Default for CellOptions {
@@ -297,6 +374,8 @@ impl Default for CellOptions {
             content: Content::Adapted,
             poc: false,
             relay: false,
+            stream: false,
+            time: NetTime::default(),
         }
     }
 }
@@ -338,11 +417,11 @@ pub struct NetHostEvent {
 /// What a host event does.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum NetHost {
-    /// `--sms-in STEP:FROM:TEXT`: the service centre has a short message for the phone.
+    /// `--sms-in STEP:FROM:TEXT`: the service centre has a text for the phone.
     Sms {
-        /// The originator: digits, `+` first when international (at most 20 digits).
+        /// The originator: a number or a name ([`crate::sms::sender`]).
         from: String,
-        /// The text (at most 160 bytes; characters outside the default alphabet become `?`).
+        /// The text, of at most [`crate::sms::PARTS_MAX`] messages: a longer one than a message holds goes in parts.
         text: String,
     },
     /// `--call-in STEP:FROM`: a call for the phone.

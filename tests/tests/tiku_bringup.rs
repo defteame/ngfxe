@@ -33,15 +33,15 @@ const TX_IQ_DP: u32 = 0x0009_85E3;
 const PASSED: u8 = 0;
 /// ... not run (the server's mark before a test runs, and the firmware's skip); class 0's rows are never requested.
 const NOT_RUN: u8 = 3;
-/// When the run looks at its idle screen: past the first one, at about step 281 M \[C:run\].
-const IDLE_AT: u64 = 300_000_000;
+/// When the run looks at its idle screen: past the first one, at about step 395 M \[C:run\].
+const IDLE_AT: u64 = 420_000_000;
 /// ... and how much later it looks again.
 const STEADY: u64 = 10_000_000;
 /// The idle screen's FNV-1a 64 over its RGB888 rows: soft keys, battery bars, the network glyph with no bars, no
 /// operator name \[C:run: 05.50 on the bring-up lay\].
 const IDLE_FNV: u64 = 0xD766_62C6_BE45_7D8F;
-/// Where the start-up tune (played by the A-DSP's MIDI server) is looked for: from the music server's first open to
-/// the idle screen \[C:run: 05.50 opens at step 175.25 M; the tune sounds from about 192 M to 275 M\].
+/// Where the start-up tune (played by the A-DSP's MIDI server) is looked for: from before the music server's first
+/// open to the idle screen \[C:run: on 05.50 the tune sounds from about step 225.4 M, for about 3.1 s\].
 const TUNE: (u64, u64) = (175_000_000, IDLE_AT);
 /// The key whose tone the run listens for: `end`, which leaves the idle screen as it is \[C:run\].
 const KEY: &str = "end";
@@ -51,8 +51,8 @@ const KEY_AT: u64 = IDLE_AT + STEADY + 10_000_000;
 const KEY_HOLD: u64 = 3_000_000;
 /// How soon its tone is heard, and gone \[C:run: from about 2.1 M steps after the press, for about 120 ms\].
 const TONE_WITHIN: u64 = 10_000_000;
-/// How far the run is held: past step 419.58 M, where the music server's guard would reset the phone after a ninth
-/// unanswered close.
+/// How far the run is held: well past where the music server's guard would reset the phone after a ninth unanswered
+/// close.
 const HELD_TO: u64 = 1_000_000_000;
 /// How long after each walk press the glass is looked at (before the next press).
 const LOOK: u64 = 15_000_000;
@@ -60,29 +60,29 @@ const LOOK: u64 = 15_000_000;
 /// bring-up lay, FNV-1a 64 of the glass's RGB888 rows\]. Select opens the menu at Messages, down moves to Call
 /// register, up comes back (the title then carrying the item's number), End returns to the idle screen.
 const MENU_WALK: [(&str, u64, u64); 4] = [
-    ("select", 340_000_000, 0x98B8_E972_2DA8_106C),
-    ("down", 360_000_000, 0xBC0A_F96D_E098_AD22),
-    ("up", 380_000_000, 0xDBA1_83CE_3968_EC5F),
-    ("end", 400_000_000, IDLE_FNV),
+    ("select", 460_000_000, 0x98B8_E972_2DA8_106C),
+    ("down", 480_000_000, 0xBC0A_F96D_E098_AD22),
+    ("up", 500_000_000, 0xDBA1_83CE_3968_EC5F),
+    ("end", 520_000_000, IDLE_FNV),
 ];
 /// The walk from the idle screen to the ringing tones, as [`MENU_WALK`]: the menu, down three to Settings, in, down to
 /// Tone settings, in, down to Ringing tone, into its list (Nokia tune highlighted) and down to its second tone,
 /// Do-mi-so \[C:run: 05.50 on the bring-up lay\].
 const TONES_WALK: [(&str, u64, u64); 10] = [
-    ("select", 320_000_000, 0x98B8_E972_2DA8_106C),
-    ("down", 340_000_000, 0xBC0A_F96D_E098_AD22),
-    ("down", 360_000_000, 0x5B0F_C3C7_E230_4601),
-    ("down", 380_000_000, 0x69E6_9CEE_E8AE_23C0),
-    ("select", 400_000_000, 0x5540_477F_1773_442F),
-    ("down", 420_000_000, 0xF64B_9E56_CC9E_7BFF),
-    ("select", 440_000_000, 0xE217_0880_E11F_497B),
-    ("down", 460_000_000, 0xD506_C70A_8B71_2B49),
-    ("select", 480_000_000, 0x2697_D8DB_7102_53CC),
-    ("down", 520_000_000, 0x4144_7902_6F88_7B60),
+    ("select", 440_000_000, 0x98B8_E972_2DA8_106C),
+    ("down", 460_000_000, 0xBC0A_F96D_E098_AD22),
+    ("down", 480_000_000, 0x5B0F_C3C7_E230_4601),
+    ("down", 500_000_000, 0x69E6_9CEE_E8AE_23C0),
+    ("select", 520_000_000, 0x5540_477F_1773_442F),
+    ("down", 540_000_000, 0xF64B_9E56_CC9E_7BFF),
+    ("select", 560_000_000, 0xE217_0880_E11F_497B),
+    ("down", 580_000_000, 0xD506_C70A_8B71_2B49),
+    ("select", 600_000_000, 0x2697_D8DB_7102_53CC),
+    ("down", 640_000_000, 0x4144_7902_6F88_7B60),
 ];
 /// How far the ringing tone is listened for after the walk's last press \[C:run: Do-mi-so sounds for about 1.1 s from
-/// about 29 M steps after the press\].
-const RING_TO: u64 = 600_000_000;
+/// about 30 M steps after the press\].
+const RING_TO: u64 = 720_000_000;
 /// A ringing tone, not a key's: over half a second of it heard.
 const RING_BLOCKS: usize = 50;
 /// A 10 ms block of the stream counts as heard above this RMS (full scale 32767) \[S\].

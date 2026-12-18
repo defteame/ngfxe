@@ -2,7 +2,7 @@
   "schema": "ngfxe.skin/5",
   "id": "my-copy",
   "title": "My copy",
-  "version": 6,
+  "version": 7,
   "author": "ngfxe",
   "description": "The Nokia 7250i in green, from the front. Its picture is Nokia's 2003 press photo, cut out of its white ground.",
   "fits": ["NHL-4JX"],
@@ -37,7 +37,7 @@
           "screens": [
             {
               "display": "main",
-              "rect": [104, 231, 287, 286]
+              "rect": [104, 230, 288, 288]
             }
           ],
           "keys": [
@@ -567,7 +567,7 @@
           "screens": [
             {
               "display": "main",
-              "rect": [104, 231, 287, 286]
+              "rect": [104, 230, 288, 288]
             }
           ],
           "keys": [

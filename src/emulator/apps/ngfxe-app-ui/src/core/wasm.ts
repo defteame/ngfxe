@@ -13,7 +13,9 @@
 // new worker loads the other module over the same storage, and every listener the app gave moves to it. If it does not
 // start, the previous one starts again and the app is told why. A family of models still being brought up that the
 // page offers (./family.ts) has its own machine module, which runs every phone: `setFamily` starts it (or today's
-// again) the same way, the DSP kept.
+// again) the same way, the DSP kept. Either waits first for the imports still in flight (`IMPORT_WAIT_MS` at most):
+// ending the core under one would refuse its answer, though the import itself is done (a phone instance's zip whose
+// phone is the family's, as its library lands before the import's answer).
 
 import { createCore as createNgCore, lacking, lackingWords, reportOf, skinImageUrl } from "@ngfxe/core";
 import type { BrowserScope, CoreOptions, EnvFile, NgfxeCore, SkinPackage, DspMode } from "@ngfxe/core";
@@ -79,6 +81,9 @@ export async function builtinFiles(
  *  picture waited for ever. Given up, the picture fails as `PhotoPhone`'s failure (Generic, said). Far above a
  *  picture's own time (a TIFF read and made a PNG on a loaded machine). */
 export const SKIN_FILE_MS = 15_000;
+
+/** The most a switch of module (`setDsp`, `setFamily`) waits for the imports still in flight to answer, ms. */
+export const IMPORT_WAIT_MS = 60_000;
 
 /** An imported skin's picture: the core's bytes as an object URL, made once per picture; asked again once where no
  *  answer has come within `SKIN_FILE_MS` (an answer to either ask counts), given up after the second. Each ask is kept
@@ -147,6 +152,11 @@ interface AdaptOptions {
   /** The browser a phone's screen is handed over in (to the core's worker), asked what it lacks before a phone powers
    *  on (`@ngfxe/core`'s needs). None: nothing asked (the desktop's core draws natively; a test's scripted core). */
   browser?: BrowserScope;
+  /** What a key leaves queued of a held cushion, milliseconds (`?audio.floor`: a run's own setting); left out: the
+   *  core's own, the target. */
+  floorMs?: number;
+  /** The cushion an adaptive queue arms, milliseconds (`?audio.armed`: a run's own setting); left out: the app's. */
+  armedMs?: number;
 }
 
 /** The app's `Core` over `@ngfxe/core`'s. */
@@ -158,6 +168,7 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
   let scale = 1;
   let margin = 0;
   let plain = false;
+  let strength = 100;
   let display = false;
   /** Whether the core dims the screen as its light goes: where the running phone's board names a display light (one
    *  that names none shows its screen lit). */
@@ -168,6 +179,20 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
       stats = untag(s);
     });
   let offStats = statsOf(ng);
+  /** The imports asked of the core now running and not answered yet: a switch of module waits for them. */
+  const imports = new Set<Promise<unknown>>();
+  /** Until every import in flight has answered, or `IMPORT_WAIT_MS` has gone by. */
+  const importsAnswered = async () => {
+    if (imports.size === 0) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      Promise.allSettled([...imports]),
+      new Promise((ok) => {
+        timer = setTimeout(ok, IMPORT_WAIT_MS);
+      }),
+    ]);
+    clearTimeout(timer);
+  };
   const skinUrls = new Map<string, string>();
   /** Whether the browser is asked to keep the page's storage: the machine's core where its host says so (the mock's
    *  page keeps nothing worth asking for). */
@@ -263,6 +288,10 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
       case "drag":
         return ng.on("drag", (e) => {
           emit(e.guess);
+        });
+      case "cardFiles":
+        return ng.on("card_files", (e) => {
+          emit({ folder: e.folder });
         });
       case "closeAsked":
         return ng.on("close_asked", () => {
@@ -364,7 +393,7 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
         ],
         capabilities,
         unavailable: r.unavailable,
-        audioQueue: r.audio_queue ?? null,
+        audioQueue: r.audio_adaptive === true ? "adaptive" : (r.audio_queue ?? null),
       };
     },
     async askStorage() {
@@ -381,6 +410,7 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
             const remake = opts.remake;
             if (!remake || dsp === ng.dsp) return;
             const before = ng.dsp;
+            await importsAnswered();
             swap(() => remake(dsp, family));
             try {
               await ng.ready();
@@ -394,6 +424,9 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
             const remake = opts.remake;
             if (!remake || next === family) return;
             const before = family;
+            // an import still in flight answers first: its library can land before its answer (a phone instance whose
+            // phone is the family's), and ending the core then would refuse an import that is done
+            await importsAnswered();
             const dsp = ng.dsp;
             swap(() => remake(dsp, next));
             family = next;
@@ -417,9 +450,11 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
       ng.remember(key, options);
     },
     importFiles(files: ImportFile[], purpose: ImportFor) {
-      ng.import(files, purpose).catch((e: unknown) => {
+      const asked = ng.import(files, purpose).catch((e: unknown) => {
         console.error("ngfxe: an import failed:", e);
       });
+      imports.add(asked);
+      void asked.finally(() => imports.delete(asked));
     },
     remove: (key) => {
       ng.remove(key);
@@ -441,12 +476,22 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
     async saveText(name, text) {
       return (await ng.saveText(name, text)).path ?? null;
     },
+    makeCard: (card) => ng.makeCard(card),
+    insertCard: (key, card, replace) => ng.insertCard(key, card, replace),
+    takeOutCard: (key, replace) => ng.takeOutCard(key, replace),
+    pickCardFiles: () => ng.pickCardFiles(),
+    cardAdd: (key, folder, files) => ng.cardAdd(key, folder, files),
+    cardDelete: (key, files) => ng.cardDelete(key, files),
+    async saveCard(key, name) {
+      // the file arrives as the core's `download` event
+      await ng.saveCard(key, name);
+    },
     async open(key, options, from) {
       const face = await ng.open(key, options, from);
       const lit = face.lights.some((l) => l.kind === "display");
       if (lit !== dims) {
         dims = lit;
-        if (display) ng.setDisplay({ scale, dim: dims, margin, plain });
+        if (display) ng.setDisplay({ scale, dim: dims, margin, plain, strength });
       }
       return face;
     },
@@ -460,23 +505,26 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
       // a canvas's control is transferred once (React's development mode mounts twice)
       if (attached.has(canvas)) return;
       attached.add(canvas);
-      ng.attachDisplay(canvas, { scale, dim: dims, margin, plain });
+      ng.attachDisplay(canvas, { scale, dim: dims, margin, plain, strength });
       display = true;
     },
-    displayScale(s, m = 0, flat = false) {
+    displayScale(s, m = 0, flat = false, strong = 100) {
       scale = s;
       margin = m;
       plain = flat;
-      if (display) ng.setDisplay({ scale, dim: dims, margin, plain });
+      strength = strong;
+      if (display) ng.setDisplay({ scale, dim: dims, margin, plain, strength });
     },
-    async attachAudio(context, queueMs, destination) {
+    async attachAudio(context, queueMs, destination, adaptive) {
       // a host that plays the sound itself (the desktop's) takes no page audio; the sink's motor follows the buzz's
       // model as the sound is heard
       if (!(await ng.ready()).capabilities.includes("page_audio")) return null;
-      return ng.attachAudio(context, destination, queueMs, MOTOR);
+      const ms = adaptive === true && opts.armedMs !== undefined ? opts.armedMs : queueMs;
+      return ng.attachAudio(context, destination, ms, MOTOR, opts.floorMs, adaptive);
     },
-    setAudioQueue(ms) {
-      ng.setAudioQueue(ms);
+    setAudioQueue(ms, floorMs, adaptive) {
+      const armed = adaptive === true && opts.armedMs !== undefined ? opts.armedMs : ms;
+      ng.setAudioQueue(armed, floorMs ?? opts.floorMs, adaptive);
     },
     onVibraHeard: (f) => ng.onVibraHeard(f),
     onVibraAhead: (f) => ng.onVibraAhead(f),
@@ -688,6 +736,10 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
       const use = await ng.removeLeftovers();
       return { use, browser: inDesktop() ? null : await browserUse() };
     },
+    async clearCache() {
+      const use = await ng.clearCache();
+      return { use, browser: inDesktop() ? null : await browserUse() };
+    },
     // *Clear all data*: the core's files first (refused while a phone runs), then in a browser the page's, with the
     // core ended so no worker holds a file while the site clears the origin's storage; the page loads again after
     async clearData() {
@@ -720,7 +772,10 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
  *  - `?mcuxlat=on|off`: the node's speed switch `mcu-xlat`, the MCU's translator (LLE module; a measurement and a
  *    diagnosis; left out, the node as built).
  *  - `?trace-ports=on`: the firmware trace transport's message-port traffic (ports 0xED and 0xEE) kept in the phone's
- *    session log and the page's (off by default: some 200 lines a second). */
+ *    session log and the page's (off by default: some 200 lines a second).
+ *  - `?audio.floor=MS`: what a key leaves queued of a held cushion, milliseconds (the timing legs' setting; left out,
+ *    the target: the key's sound at once).
+ *  - `?audio.armed=MS`: the cushion an adaptive queue arms, milliseconds (the timing legs' setting; left out, 1.5 s). */
 export async function createWasmCore(
   search: string = window.location.search,
   given?: { env: EnvFile | null; flags: Flags },
@@ -732,6 +787,11 @@ export async function createWasmCore(
     if (words !== null) throw new Error(words);
   }
   const q = new URLSearchParams(search);
+  // a run's key floor (`?audio.floor=MS`), or the core's own
+  const floorText = q.get("audio.floor");
+  const floorMs = floorText === null || !/^\d+$/.test(floorText) ? undefined : Number(floorText);
+  const armedText = q.get("audio.armed");
+  const armedMs = armedText === null || !/^\d+$/.test(armedText) ? undefined : Number(armedText);
   // the page's environment: the relay the phone's internet goes to, whether the links are on
   const env = given ? given.env : await loadEnv();
   const flags = given ? given.flags : resolveFlags(search, env, readStored());
@@ -781,6 +841,8 @@ export async function createWasmCore(
     families,
     // the page's browser, whose worker draws the screen; the desktop's core draws it natively
     ...(inDesktop() ? {} : { browser: globalThis as BrowserScope }),
+    ...(floorMs === undefined ? {} : { floorMs }),
+    ...(armedMs === undefined ? {} : { armedMs }),
   });
 }
 

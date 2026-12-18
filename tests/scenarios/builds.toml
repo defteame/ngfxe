@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: MPL-2.0
 #
 # What the scenarios take of each build they run on: a table per build, in the catalogue's order (products by module
-# name: nhl4jx, nhm7, npl5, rh19, rh20, rh37, rm37). The build itself (identity, title, pins, status) is the catalogue's
-# (src/emulator/libs/phones/ngfxe-products-*); `ngfxe factory` makes its die from those pins, with files found through
-# the library index (`ngfxe library index`, beside the data roots, never in the tree).
+# name: nhl4jx, nhm7, npl5, rh19, rh20, rh37, rh64, rm30, rm37, rm4). The build itself (identity, title, pins, status)
+# is the catalogue's (src/emulator/libs/phones/ngfxe-products-*); `ngfxe factory` makes its die from those pins, with
+# files found through the library index (`ngfxe library index`, beside the data roots, never in the tree).
 #
 # Fields:
 #   menus       the build's MENU SET: which script variant a scenario runs here (menus/<set>.toml) and its goldens'
@@ -56,6 +56,21 @@ signatures = "dct4"
 menus      = "rh37"
 signatures = "dct4"
 
+# 1600 RH-64, MCU 07.02
+[rh64-v0702]
+menus      = "rh64"
+signatures = "dct4"
+
+# 6020 RM-30, MCU 05.22
+[rm30-v0522]
+menus      = "rm30"
+signatures = "dct4"
+
+# 6020 RM-30, MCU 03.52
+[rm30-v0352]
+menus      = "rm30"
+signatures = "dct4"
+
 # 6610i RM-37, MCU 03.10
 [rm37-0310]
 menus      = "rm37"
@@ -74,4 +89,9 @@ signatures = "dct4"
 # 6610i RM-37, MCU 04.40
 [rm37-0440]
 menus      = "rm37"
+signatures = "dct4"
+
+# 2300 RM-4, MCU 08.11
+[rm4-v0811]
+menus      = "rm4"
 signatures = "dct4"

@@ -40,6 +40,18 @@ pub(crate) use xlat::{NATIVE_KNOBS, check_spec, knob_set, native_xlat, placement
 #[cfg(all(target_arch = "wasm32", feature = "dsp-lle"))]
 pub(crate) use xlat::{Strict, check_spec, knobs};
 
+/// What a person's session gives a TIKU machine besides its presses, as `ngfxe run` takes it (`machine/tiku.rs`).
+#[derive(Default)]
+pub(crate) struct TikuAsks {
+    /// `--call-in STEP:FROM`, repeated: a call for the phone from FROM at step STEP.
+    pub(crate) call_in: Vec<String>,
+    /// `--mic none`: the microphone silent; none given, it hears the built-in sample.
+    pub(crate) mic: Option<String>,
+    /// `--sounds none`: the built-in sounds never answered, each heard silent (the inputs of a bench that answered
+    /// none, for a figure against them); none given, answered as `ngfxe run` answers them (`crate::sounds`).
+    pub(crate) sounds: Option<String>,
+}
+
 /// `run`'s options. The speed levers (`--run-ahead` to `--xlat`) are run-time switches: the machine's state is the same
 /// either way, so each lever's A/B runs in one binary.
 #[derive(Default)]
@@ -62,11 +74,21 @@ pub(crate) struct Opts {
     /// `--hashes`: the sound the mixer rendered, the screen at the end and every line the machine reported, folded
     /// (FNV-1a 64) on a `hashes` line: what a person hears and sees, beside the state.
     pub(crate) hashes: bool,
-    /// `--profile-in FILE` (native only): an earlier run's translator profile handed to LLE mode's DSP translator for a
-    /// warm start (`UppNode::warm_dsp_xlat`), as the wasm module's `xlat_warm`.
-    pub(crate) profile_in: Option<String>,
-    /// `--profile-out FILE` (native only): the translator's profile at the run's end (`UppNode::dsp_xlat_profile`).
-    pub(crate) profile_out: Option<String>,
+    /// `--profile-in FILE`, `--profile-out FILE` ([`ProfileFiles`], native only); boxed, so the options stay small on
+    /// the stack.
+    pub(crate) profile: Option<Box<ProfileFiles>>,
+    /// `--twice`: the run once to its end first, then the machine wound back to its start (a restore of the snapshot
+    /// taken there, in place: its translators keep their blocks, each checked by content at its next entry) and the run
+    /// measured from there, a second start (`run::first_pass`).
+    pub(crate) twice: bool,
+    /// `--carry`: before the measured machine is built, one built alike runs the same steps from the same start; its
+    /// translators, with what they made, are carried into the measured machine (`PhoneIo::take_xlat_caches`,
+    /// `PhoneIo::put_xlat_caches`), as a session hands them to a later one.
+    pub(crate) carry: bool,
+    /// `--settle-ms N`: after `--carry`'s run, its makings in flight waited for up to `N` ms (10,000 by default).
+    pub(crate) settle_ms: Option<u64>,
+    /// `--store-in FILE`, `--store-out FILE` ([`StoreFiles`]); boxed, so the options stay small on the stack.
+    pub(crate) store: Option<Box<StoreFiles>>,
     /// `--speed-every`.
     pub(crate) every: u64,
     /// The audit mode.
@@ -77,8 +99,13 @@ pub(crate) struct Opts {
     pub(crate) camera: Option<String>,
     /// `--keys`.
     pub(crate) keys: Option<String>,
-    /// `--dsp lle`: LLE mode (default `hle`).
+    /// `--call-in` and `--mic` ([`TikuAsks`], a TIKU machine's); boxed, so the options stay small on the stack.
+    pub(crate) asks: Option<Box<TikuAsks>>,
+    /// `--dsp lle`: LLE mode (default `hle`; a TIKU machine without `--dsp` runs its build's default, as `ngfxe run`
+    /// resolves it: [`Opts::dsp_named`]).
     pub(crate) lle: bool,
+    /// Whether `--dsp` was given.
+    pub(crate) dsp_named: bool,
     /// The audit's negative control: the CTSI's due reported this many steps late.
     pub(crate) ctsi_late: u64,
     /// `--run-ahead off`: LLE mode's DSP-only batch runs the DSP to each step's boundary alone
@@ -102,9 +129,10 @@ pub(crate) struct Opts {
     /// `--mcu-blocks on`: the MCU's plain steps from its decoded block cache (`UppNode::set_mcu_blocks`; off by
     /// default).
     pub(crate) mcu_blocks: bool,
-    /// `--dsp-sample off`: a TIKU node samples its DSPs after every MCU run and device phase, not only where an input
-    /// can have moved (its speed switch `dsp-sample`).
-    pub(crate) no_dsp_sample: bool,
+    /// `--tiku-on NAME[,NAME]` and `--tiku-off NAME[,NAME]`: the TIKU node's speed switches (`ngfxe_node_tiku::levers`)
+    /// turned on (`true`; switches for the tests among them) or off, the ons first; repeated, the options add up
+    /// ([`tiku_switches`]). One list: the options are part of `run`'s frame, which the stack-frame limit counts.
+    pub(crate) tiku: Vec<(String, bool)>,
     /// `--plain off`: every step the general step, no plain batch and no sleep skip (`Machine::set_general_only`): the
     /// reference the fast variants must equal, and `exact`'s reference for the plain batch.
     pub(crate) no_plain: bool,
@@ -161,11 +189,146 @@ pub(crate) enum Xlat {
     Thread(u64, u64),
 }
 
+/// The translators' carry's, store's and profile's options (`--twice`, `--carry`, `--settle-ms N`, `--store-in FILE`,
+/// `--store-out FILE`, `--profile-in FILE`, `--profile-out FILE`) into `o`: whether `a` was one. A function of its own:
+/// [`opts`]' frame stays under clippy's stack-size threshold.
+///
+/// # Errors
+///
+/// `--settle-ms` without a count, a file option without its file.
+#[inline(never)]
+fn carry_opt(o: &mut Opts, a: &str, it: &mut core::slice::Iter<'_, String>) -> Result<bool, String> {
+    match a {
+        "--twice" => o.twice = true,
+        "--carry" => o.carry = true,
+        "--settle-ms" => {
+            let v = it.next().ok_or("--settle-ms needs a value")?;
+            o.settle_ms = Some(parse_count_all(v).ok_or_else(|| format!("--settle-ms {v}: not a count"))?);
+        }
+        "--store-in" => {
+            o.store.get_or_insert_default().input = Some(it.next().ok_or("--store-in needs a file")?.clone());
+        }
+        "--store-out" => {
+            o.store.get_or_insert_default().output = Some(it.next().ok_or("--store-out needs a file")?.clone());
+        }
+        "--profile-in" => {
+            o.profile.get_or_insert_default().input = Some(it.next().ok_or("--profile-in needs a value")?.clone());
+        }
+        "--profile-out" => {
+            o.profile.get_or_insert_default().output = Some(it.next().ok_or("--profile-out needs a value")?.clone());
+        }
+        _ => return Ok(false),
+    }
+    Ok(true)
+}
+
+/// The DSP translator's profile files of a run ([`Opts::profile`]).
+#[derive(Clone, Debug, Default)]
+pub(crate) struct ProfileFiles {
+    /// `--profile-in FILE`: an earlier run's translator profile handed to LLE mode's DSP translator for a warm start
+    /// (`UppNode::warm_dsp_xlat`), as the wasm module's `xlat_warm`.
+    pub(crate) input: Option<String>,
+    /// `--profile-out FILE`: the translator's profile at the run's end (`UppNode::dsp_xlat_profile`).
+    pub(crate) output: Option<String>,
+}
+
+/// The translators' store files of a run ([`Opts::store`]).
+#[derive(Clone, Debug, Default)]
+pub(crate) struct StoreFiles {
+    /// `--store-in FILE`: a store an earlier run wrote (`--store-out`), taken by the measured machine's translators
+    /// right after its build (`PhoneIo::put_xlat_store`), as a later run of the app takes its store.
+    pub(crate) input: Option<String>,
+    /// `--store-out FILE`: the translators keep records of the blocks they make (`PhoneIo::set_xlat_recording`, the
+    /// carrying machine's too), and the measured machine's store is written at the run's end (`PhoneIo::xlat_store`).
+    pub(crate) output: Option<String>,
+}
+
+impl Opts {
+    /// Whether a TIKU machine's built-in sounds are answered: no `--sounds none`.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) fn hears(&self) -> bool {
+        self.asks.as_ref().is_none_or(|a| a.sounds.is_none())
+    }
+
+    /// `--store-in`'s file.
+    pub(crate) fn store_in(&self) -> Option<&str> {
+        self.store.as_ref().and_then(|s| s.input.as_deref())
+    }
+
+    /// `--store-out`'s file.
+    pub(crate) fn store_out(&self) -> Option<&str> {
+        self.store.as_ref().and_then(|s| s.output.as_deref())
+    }
+}
+
 /// `run`'s options from its arguments.
 ///
 /// # Errors
 ///
 /// An unknown option, a missing value or a count that does not parse.
+/// `names` (comma-separated) added to the TIKU switches `list`, turned `on` or off: repeated options add up, so
+/// `--tiku-on a --tiku-on b` asks for both, as `--tiku-on a,b` does, and a name given twice the same way counts once.
+///
+/// # Errors
+///
+/// An empty name, or a name turned on in one option and off in another: either would leave the run other than asked
+/// without a word.
+fn tiku_switches(list: &mut Vec<(String, bool)>, on: bool, names: &str) -> Result<(), String> {
+    let option = if on { "--tiku-on" } else { "--tiku-off" };
+    for name in names.split(',') {
+        if name.is_empty() {
+            return Err(format!("{option} {names}: an empty name"));
+        }
+        match list.iter().find(|(was, _)| was == name) {
+            Some((_, was_on)) if *was_on != on => {
+                return Err(format!(
+                    "{option} {name}: the switch is also turned {} by another option",
+                    if on { "off" } else { "on" }
+                ));
+            }
+            Some(_) => {}
+            None => list.push((String::from(name), on)),
+        }
+    }
+    Ok(())
+}
+
+/// A TIKU machine's asks (`--call-in STEP:FROM`, `--mic none`, `--sounds none`) into `o`'s [`TikuAsks`]: whether `a`
+/// was one. A function of its own, as [`carry_opt`]: [`opts`]' frame stays under clippy's stack-size threshold.
+///
+/// # Errors
+///
+/// One without its value, a `--mic` or `--sounds` other than `none`.
+#[inline(never)]
+fn tiku_opt(o: &mut Opts, a: &str, it: &mut core::slice::Iter<'_, String>) -> Result<bool, String> {
+    match a {
+        "--call-in" => {
+            let v = it.next().ok_or("--call-in needs STEP:FROM")?;
+            o.asks.get_or_insert_with(Box::default).call_in.push(v.clone());
+        }
+        "--mic" => {
+            let v = it.next().ok_or("--mic needs a value")?;
+            if v != ngfxe_emu_proto::options::SILENT {
+                return Err(format!(
+                    "--mic {v}: the bench takes none (no --mic: the built-in sample)"
+                ));
+            }
+            o.asks.get_or_insert_with(Box::default).mic = Some(v.clone());
+        }
+        "--sounds" => {
+            let v = it.next().ok_or("--sounds needs a value")?;
+            if v != ngfxe_emu_proto::options::SILENT {
+                return Err(format!(
+                    "--sounds {v}: the bench takes none (no --sounds: the folder `ngfxe run` finds)"
+                ));
+            }
+            o.asks.get_or_insert_with(Box::default).sounds = Some(v.clone());
+        }
+        _ => return Ok(false),
+    }
+    Ok(true)
+}
+
 pub(crate) fn opts(args: &[String]) -> Result<Opts, String> {
     let mut o = Opts::default();
     // the MCU translator's switches default to the environment, an argument overriding them (for a `classes --base`
@@ -184,6 +347,9 @@ pub(crate) fn opts(args: &[String]) -> Result<Opts, String> {
     let args: Vec<String> = env.into_iter().chain(args.iter().cloned()).collect();
     let mut it = args.iter();
     while let Some(a) = it.next() {
+        if carry_opt(&mut o, a, &mut it)? || tiku_opt(&mut o, a, &mut it)? {
+            continue;
+        }
         let mut value = || it.next().cloned().ok_or_else(|| format!("{a} needs a value"));
         let count = |s: String| parse_count_all(&s).ok_or_else(|| format!("{a} {s}: not a count"));
         match a.as_str() {
@@ -198,12 +364,11 @@ pub(crate) fn opts(args: &[String]) -> Result<Opts, String> {
                 o.snap_at.sort_unstable();
             }
             "--hashes" => o.hashes = true,
-            "--profile-in" => o.profile_in = Some(value()?),
-            "--profile-out" => o.profile_out = Some(value()?),
             "--net" => o.net = Some(value()?),
             "--camera" => o.camera = Some(value()?),
             "--keys" => o.keys = Some(value()?),
             "--dsp" => {
+                o.dsp_named = true;
                 o.lle = match value()?.as_str() {
                     "hle" => false,
                     "lle" => true,
@@ -277,13 +442,7 @@ pub(crate) fn opts(args: &[String]) -> Result<Opts, String> {
                     other => return Err(format!("--mcu-lead {other}: on or off")),
                 }
             }
-            "--dsp-sample" => {
-                o.no_dsp_sample = match value()?.as_str() {
-                    "on" => false,
-                    "off" => true,
-                    other => return Err(format!("--dsp-sample {other}: on or off")),
-                }
-            }
+            "--tiku-off" | "--tiku-on" => tiku_switches(&mut o.tiku, a == "--tiku-on", &value()?)?,
             "--mcu-blocks" => {
                 o.mcu_blocks = match value()?.as_str() {
                     "on" => true,
@@ -390,6 +549,163 @@ fn die_hash_wanted(o: &Opts, restoring: bool) -> bool {
     restoring || o.snap_out.is_some()
 }
 
+/// The machine `o` asks for on `die` ([`build_one`]), with `--carry`'s translators: a machine built alike runs the
+/// same steps first, its makings in flight waited for (`--settle-ms`), and its translators are put in the machine's
+/// place of its own.
+///
+/// # Errors
+///
+/// As [`build_one`]'s, of either machine; the carrying run's stop short of its steps.
+#[inline(never)]
+pub(crate) fn build(
+    die: &[u8],
+    o: &Opts,
+    snapshot: Option<&[u8]>,
+    scene_ppm: Option<&[u8]>,
+) -> Result<Box<Assembled>, String> {
+    let mut a = build_carried(die, o, snapshot, scene_ppm)?;
+    if o.store.is_some() {
+        store_in(&mut a, o)?;
+    }
+    Ok(a)
+}
+
+/// The bench's identity as a store's build (`PhoneIo::xlat_store`): its version and, natively, the SHA-256 of the
+/// running executable, so a store another build of the bench wrote is refused. Computed once.
+pub(crate) fn store_build() -> &'static str {
+    static ID: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    ID.get_or_init(|| {
+        #[cfg(not(target_arch = "wasm32"))]
+        let exe = std::env::current_exe()
+            .ok()
+            .and_then(|p| std::fs::read(p).ok())
+            .map_or_else(|| String::from("unknown"), |b| ngfxe_digest::sha256_hex(&b).to_string());
+        #[cfg(target_arch = "wasm32")]
+        let exe = String::from("wasm");
+        format!("ngfxe-bench {}+{exe}", env!("CARGO_PKG_VERSION"))
+    })
+}
+
+/// The key the bench's stores of `a`'s firmware are written and taken under, as a session's: [`store_build`], the
+/// machine's identity of its firmware (the hash of its MCU span its snapshots carry), the running code's target.
+pub(crate) fn store_key(a: &Assembled) -> ngfxe_emu_core::xlat::store::Key {
+    ngfxe_emu_core::xlat::store::Key::new(store_build(), &format!("{:016x}", a.id.firmware))
+}
+
+/// `--store-in`'s store taken by `a`'s translators (a line: taken, or why not) under the key of its firmware
+/// ([`store_key`]), and `--store-out`'s records kept from here on.
+///
+/// # Errors
+///
+/// `--store-in`'s file unread.
+#[inline(never)]
+fn store_in(a: &mut Assembled, o: &Opts) -> Result<(), String> {
+    let key = store_key(a);
+    let node = a.machine.step_node_mut();
+    if let Some(p) = o.store_in() {
+        let bytes = std::fs::read(p).map_err(|e| format!("{p}: {e}"))?;
+        match PhoneIo::put_xlat_store(node, &bytes, &key) {
+            Ok(()) => println!("store     {p}: {} byte(s) taken", bytes.len()),
+            Err(why) => println!(
+                "store     {p}: {} byte(s) not taken ({why}): the translators start cold",
+                bytes.len()
+            ),
+        }
+    }
+    if o.store_out().is_some() {
+        PhoneIo::set_xlat_recording(node, true);
+    }
+    Ok(())
+}
+
+/// [`build`] without the store: `--carry`'s carrying run and translators.
+///
+/// # Errors
+///
+/// As [`build`]'s.
+fn build_carried(
+    die: &[u8],
+    o: &Opts,
+    snapshot: Option<&[u8]>,
+    scene_ppm: Option<&[u8]>,
+) -> Result<Box<Assembled>, String> {
+    if !o.carry {
+        return build_one(die, o, snapshot, scene_ppm);
+    }
+    let mut t = build_one(die, o, snapshot, scene_ppm)?;
+    if o.store_out().is_some() {
+        PhoneIo::set_xlat_recording(t.machine.step_node_mut(), true);
+    }
+    let s0 = t.machine.steps();
+    let steps = o.steps.unwrap_or(0);
+    let mut r = BenchRunner::new(());
+    #[cfg(not(target_arch = "wasm32"))]
+    let t0 = std::time::Instant::now();
+    let stop = t.machine.run(&mut r, s0.saturating_add(steps));
+    if stop != ngfxe_emu_machine::RunStop::Reached {
+        return Err(format!("--carry: the carrying run stopped {stop:?}"));
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    println!(
+        "carry     the carrying run: {:.3} s of wall time",
+        t0.elapsed().as_secs_f64()
+    );
+    let (left, waited) = settle(&mut t, o.settle_ms.unwrap_or(10_000));
+    let caches = PhoneIo::take_xlat_caches(t.machine.step_node_mut());
+    drop(t);
+    let mut a = build_one(die, o, snapshot, scene_ppm)?;
+    let n = caches.as_ref().map_or(0, ngfxe_emu_core::XlatCaches::blocks);
+    let taken = match caches {
+        Some(c) => PhoneIo::put_xlat_caches(a.machine.step_node_mut(), c).is_ok(),
+        None => false,
+    };
+    println!(
+        "carry     {steps} step(s) run first; {n} block(s) carried, {}; {left} making(s) still in flight after {waited} ms",
+        if taken { "taken" } else { "not taken" }
+    );
+    say_carried(&a);
+    Ok(a)
+}
+
+/// The translators' reports as `--carry` put them in, each line under `carried`: the run's own counts are the end's
+/// less these.
+#[inline(never)]
+fn say_carried(a: &Assembled) {
+    if let Some(n) = a.machine.nodes().first().and_then(AnyNode::upp) {
+        for l in [n.mcu_xlat_report(), n.dsp_xlat_report()]
+            .iter()
+            .flatten()
+            .flat_map(|r| r.lines())
+        {
+            println!("carried   {l}");
+        }
+    }
+    #[cfg(all(feature = "tiku", not(target_arch = "wasm32")))]
+    tiku::say_carried(a);
+}
+
+/// Waits up to `ms` milliseconds for the machine's translators' makings in flight (natively; the wasm module's take in
+/// what is done once): the makings still in flight and the milliseconds waited.
+fn settle(a: &mut Assembled, ms: u64) -> (usize, u64) {
+    let node = a.machine.step_node_mut();
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let t0 = std::time::Instant::now();
+        loop {
+            let left = PhoneIo::xlat_settle(node, 20_000);
+            let waited = u64::try_from(t0.elapsed().as_millis()).unwrap_or(u64::MAX);
+            if left == 0 || waited >= ms {
+                return (left, waited);
+            }
+        }
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = ms;
+        (PhoneIo::xlat_settle(node, 0), 0)
+    }
+}
+
 /// The machine `o` asks for on `die`: assembled quiet (the models' lines not formatted, as the A side's `--quiet`), in
 /// LLE mode as the session builds it for `--dsp lle` (the one fabric; the options identity with the mode folded and the
 /// version-3 identity list, so `ngfxe run --dsp lle`'s held snapshots restore), `snapshot` restored when given, `scene`
@@ -399,17 +715,23 @@ fn die_hash_wanted(o: &Opts, restoring: bool) -> bool {
 ///
 /// An option the bench does not take, a scene that is not a PPM, the machine's refusal (of the die or the snapshot),
 /// a key the board lacks.
-pub(crate) fn build(
+fn build_one(
     die: &[u8],
     o: &Opts,
     snapshot: Option<&[u8]>,
     scene_ppm: Option<&[u8]>,
 ) -> Result<Box<Assembled>, String> {
-    // a TIKU die: its own opener, the session's machine for `--dsp lle` (`machine/tiku.rs`)
+    // a TIKU die: the machine the session opens for it, the session's `--keys` and `--snapshot-in` included
+    // (`machine/tiku.rs`)
     #[cfg(all(feature = "tiku", not(target_arch = "wasm32")))]
     if tiku::reads_as(die) {
-        let a = tiku::assemble_tiku(die, o, snapshot.is_some())?;
-        return finish(a, o, snapshot);
+        let a = tiku::open_tiku(die, o, snapshot)?;
+        return finish(a, o, None, false);
+    }
+    if o.asks.is_some() {
+        return Err(String::from(
+            "--call-in and --mic: a TIKU machine's here (the session's machine); this die's is the bench's own",
+        ));
     }
     // the die opened as the session opens it: the board its identity resolves to, the media laid
     let spec = Spec::flash("final.nor", die);
@@ -471,22 +793,22 @@ pub(crate) fn build(
         let list = identity_list(&a.id, &DspChoice::Lle, a.behaviour());
         a.machine.set_identity(list);
     }
-    finish(a, o, snapshot)
+    finish(a, o, snapshot, true)
 }
 
-/// The assembled machine `a` made ready to run as `o` asks: `snapshot` restored when given, the keys queued, the audit
-/// mode set, the speed switches and the translators' lab set through the node's surface (a switch the node lacks is
-/// left alone).
+/// The assembled machine `a` made ready to run as `o` asks: `snapshot` restored when given, the keys queued (with
+/// `keys`: a machine the session opened has its own queued), the audit mode set, the speed switches and the
+/// translators' lab set through the node's surface (a switch the node lacks is left alone).
 ///
 /// # Errors
 ///
 /// The machine's refusal of the snapshot, a key the board lacks, a translator setting the node refuses.
-fn finish(mut a: Box<Assembled>, o: &Opts, snapshot: Option<&[u8]>) -> Result<Box<Assembled>, String> {
+fn finish(mut a: Box<Assembled>, o: &Opts, snapshot: Option<&[u8]>, keys: bool) -> Result<Box<Assembled>, String> {
     if let Some(bytes) = snapshot {
         let name = o.snap_in.as_deref().unwrap_or("the snapshot");
         a.machine.restore(bytes, &a.id, name).map_err(|e| e.to_string())?;
     }
-    if let Some(spec) = &o.keys {
+    if let Some(spec) = o.keys.as_ref().filter(|_| keys) {
         let pad = keypad(a.resolved.board).ok_or("the board has no keypad")?;
         let lookup = |name: &str| {
             let id = ngfxe_emu_script::keys::id_of(pad, name)?;
@@ -527,6 +849,10 @@ fn finish(mut a: Box<Assembled>, o: &Opts, snapshot: Option<&[u8]>) -> Result<Bo
     ] {
         let _ = node.set_speed(switch, on);
     }
+    // the TIKU node's own offs last, over a name it shares with the switches above
+    #[cfg(all(feature = "tiku", not(target_arch = "wasm32")))]
+    tiku::turn_off(&mut a, o)?;
+    let node = a.machine.step_node_mut();
     // the translator's lab: the UPP node's own (`machine/xlat.rs`)
     if let Some(n) = node.upp_mut() {
         set_xlat(n, o)?;
@@ -984,6 +1310,34 @@ mod tests {
         assert_eq!((o.build.as_deref(), o.steps), (Some("b"), Some(4_000_000)));
         assert!(matches!(o.audit, Audit::Sampled(s) if s.every == 8));
         assert!(opts(&["--frobnicate".to_owned()]).is_err());
+    }
+
+    /// Repeated `--tiku-on` and `--tiku-off` options add up, the ons as asked and the offs as asked; a name turned
+    /// both ways, or an empty one, is refused in words, not dropped.
+    #[test]
+    fn repeated_tiku_switches_add_up() {
+        let o = |s: &str| opts(&s.split_whitespace().map(str::to_owned).collect::<Vec<_>>());
+        let named = |s: &str, on: bool| {
+            o(s).unwrap()
+                .tiku
+                .iter()
+                .filter(|(_, was)| *was == on)
+                .map(|(n, _)| n.clone())
+                .collect::<Vec<_>>()
+        };
+        let line = "b --tiku-on dsps-apart --tiku-off dsp-sample --tiku-on dsps-apart.always-back,mcu-lead.always-back
+                    --tiku-off mcu-wait --tiku-on dsps-apart";
+        assert_eq!(
+            named(line, true),
+            ["dsps-apart", "dsps-apart.always-back", "mcu-lead.always-back"]
+        );
+        assert_eq!(named(line, false), ["dsp-sample", "mcu-wait"]);
+        assert_eq!(named("b --tiku-on a,b", true), named("b --tiku-on a --tiku-on b", true));
+        let refused = |s: &str| o(s).err().unwrap_or_default();
+        let both = refused("b --tiku-on dsps-apart --tiku-off dsps-apart");
+        assert!(both.contains("dsps-apart") && both.contains("also turned on"), "{both}");
+        assert!(refused("b --tiku-off mcu-wait --tiku-on a,mcu-wait").contains("also turned off"));
+        assert!(refused("b --tiku-on dsps-apart,").contains("an empty name"));
     }
 
     /// A snapshot written from power-on records its die (without the hash, the bench would refuse its own

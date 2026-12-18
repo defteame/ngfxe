@@ -8,14 +8,16 @@
 //! and waits for it to fall. The response's end is an interrupt, after which the driver reads `STATUS`; any bit of
 //! `0x6E3` is an error.
 //!
-//! The model is an empty slot whose registers keep what is written. [`CONTROL_START`] falls as it is written, and no
+//! Alone, the model is an empty slot whose registers keep what is written. [`CONTROL_START`] falls as it is written, and no
 //! card answers: `STATUS` says so ([`STATUS_NO_RESPONSE`]) and the two interrupts ([`MmcNets`]) are raised at once
-//! \[S: no timing, and which of the driver's error bits is unread\].
+//! \[S: no timing\]. With a card in, [`run::Run`] carries its commands and data.
 
 use ngfxe_emu_bus::{Device, Fidelity, Rung, regs};
 use ngfxe_emu_core::{Access, Ctx, Effects, NetId, ResetKind, Width};
 
 use crate::lanes::{lanes, merge, peek_lanes};
+
+pub mod run;
 
 /// The block's base \[C:fw\].
 pub const BASE: u32 = 0x0C3C_8000;
@@ -30,9 +32,8 @@ pub const ID: u32 = 0x00;
 pub const CONTROL: u32 = 0x04;
 /// `CONTROL` bit 0: starts a command; the driver waits for it to fall \[C:fw\].
 pub const CONTROL_START: u32 = 1;
-/// The `STATUS` an empty slot answers a command with: a bit of the driver's error mask \[S: which one is unread; the driver
-/// tells none of them apart on the way to "no card"\].
-pub const STATUS_NO_RESPONSE: u32 = 0x80;
+/// The `STATUS` an empty slot answers a command with: bit 6, no response in time ([`run::STATUS_RESPONSE_TIMEOUT`]).
+pub const STATUS_NO_RESPONSE: u32 = run::STATUS_RESPONSE_TIMEOUT;
 /// `DATABLOCKSIZE`.
 pub const DATABLOCKSIZE: u32 = 0x08;
 /// `BUSYTIMEOUT`.
@@ -62,6 +63,8 @@ pub struct MmcNets {
     pub response: Option<NetId>,
     /// Its data phase is over.
     pub data: Option<NetId>,
+    /// A word of the response is in `ARGUMENT`: only a card's answer raises it.
+    pub word: Option<NetId>,
 }
 
 /// The card port, a store.
@@ -86,6 +89,7 @@ impl Mmc {
             nets: MmcNets {
                 response: None,
                 data: None,
+                word: None,
             },
             reg: [0; NREGS],
             n_wr: [0; NREGS],

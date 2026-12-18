@@ -27,10 +27,10 @@ opened but never run or installed, or the unpacked firmware files.
 
 ## What runs today
 
-ngfxe runs seven Nokia phones today, all of the DCT-4 generation, on the UPP chip. Each is tested end to end on the
+ngfxe runs ten Nokia phones today, all of the DCT-4 generation, on the UPP chip. Each is tested end to end on the
 firmware builds named below. Other builds of these phones may run too, untested.
 
-![ngfxe's desktop app at Home, the seven phones it runs: the Nokia 3100, 3220, 5140, 6220, 6610i, 7250i and 8310](docs/images/desktop-home.png)
+![ngfxe's desktop app at Home, the ten phones it runs: the Nokia 1600, 2300, 3100, 3220, 5140, 6020, 6220, 6610i, 7250i and 8310](docs/images/desktop-home.png)
 
 | Phone | Tested builds | DSP | Also |
 |---|---|---|---|
@@ -41,19 +41,26 @@ firmware builds named below. Other builds of these phones may run too, untested.
 | Nokia 7250i (NHL-4JX) | 05.41 | in full | camera, FM radio, infrared |
 | Nokia 3100 (RH-19) | 03.10, 06.31 | in full | sold as the Nokia 3120 too |
 | Nokia 8310 (NHM-7) | 06.20 | in full | black-and-white screen, FM radio, infrared; sold as the Nokia 6500 too |
+| Nokia 6020 (RM-30) | 05.22 | in full | camera, infrared, push-to-talk (the emulated operator's) |
+| Nokia 1600 (RH-64) | 07.02 | in full | colour screen; no browser |
+| Nokia 2300 (RM-4) | 08.11 | in full | black-and-white screen, FM radio; no browser |
 
 On every one of them:
 
 - start-up, menus, keys and screen, lights, tones and ringtones;
 - calls with voice, and text messages;
+- the SIM and the charger.
+
+On all but the 1600 and the 2300, which have no browser and where the rest is not tested yet or only in part:
+
 - the browser, over GPRS;
 - PC tools over the cable (FBUS);
 - the phone's content: its contacts, messages, calendar and calls can be looked at, saved and exported
   ([phone content](docs/guide/phone-content.md));
-- the SIM, charger and accessories;
+- accessories;
 - snapshots.
 
-On all but the 8310, which has none of these:
+On all but the 8310, the 1600 and the 2300, which have none of these:
 
 - multimedia messages and Java apps;
 - photos, tones, apps and other files, which can be looked at, saved and exported too.
@@ -194,7 +201,8 @@ Nokia 8310 support was contributed by djr-747 ([pull request #110](https://githu
 | [OpenCORE AMR](https://sourceforge.net/projects/opencore-amr/) | two AMR silence frames its encoder made, as data in the DSP stand-in |
 | "Nokia Cellphone FC" by Zeh Fernando, read from [HaxeFlixel's copy](https://github.com/HaxeFlixel/flixel) | five letters, drawn as ngfxe's wordmark |
 | Music by Kevin MacLeod ([incompetech.com](https://incompetech.com)) | "Sneaky Snitch", "Monkeys Spinning Monkeys" and "Scheming Weasel (faster version)", as built-in sounds; [their credits](https://github.com/defteame/ngfxe-assets/blob/main/sounds/CREDITS.md) say what was changed. ngfxe generates every other built-in sound itself |
-| Nokia's press photographs and product pictures, most from archived copies of Nokia's pages | the skins' and the product catalog's pictures ([the assets' notice](https://github.com/defteame/ngfxe-assets/blob/main/NOTICE.md)); each picture's source is in the assets' `ATTRIBUTION.tsv`. The skins' pictures are cut out, with a window for the live screen. The 8310's was changed further: enlarged to twice its size, the window shaded at its edges, and the keypad's light, which is on in the photograph, taken out for the phone with its light off |
+| Nokia's press photographs and product pictures, most from archived copies of Nokia's pages | the skins' and the product catalog's pictures ([the assets' notice](https://github.com/defteame/ngfxe-assets/blob/main/NOTICE.md)); each picture's source is in the assets' `ATTRIBUTION.yaml`. The skins' pictures are cut out, with a window for the live screen. The 8310's was changed further: enlarged to twice its size, the window shaded at its edges, and the keypad's light, which is on in the photograph, taken out for the phone with its light off. The 1600's is the cover picture of its user guide for Hong Kong: its colours turned from CMYK to sRGB, the marks for Chinese input painted out, the keys 1, 2, 3 and # lettered as on the European keypad, enlarged to twice its size, and the display's field round its cells painted as the frame. The 2300's is the front picture of its user guide for China: its colours turned from CMYK to sRGB, its white balanced to Nokia's press photo of the white phone, and the six marks of the Chinese edition painted out |
+| Photo: DYVER, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/), via [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Nokia_1600,_Silber_-_2.jpg) | the Nokia 1600's second look, *Silver, worn*: a used 1600, cut out, the display's glass round its cells painted as the frame, reduced, with a window for the live screen. The picture made from it is under the same licence |
 | Nokia Design Team, Eero Miettinen, Nokia Oy: Nokia 8310, 2001. Photo: Frode Larsen / [The National Museum](https://www.nasjonalmuseet.no/samlingen/objekt/NMK.2008.0028.003) (Nasjonalmuseet), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | the Nokia 8310's second look, *Blue, museum photo*: one of the photo's fourteen phones, its colours converted to sRGB, straightened, its height stretched by 2.8 %, and cut out with a window for the live screen, shaded at its edges. The light of its keypad is ngfxe's own, made after Nokia's press photo of a lit 8310 |
 
 ### Tests and tools
@@ -227,7 +235,7 @@ Read for facts or ideas; no code of theirs is in ngfxe.
 | [TriX](https://github.com/g3gg0/TriX) and DCT4Crypt by g3gg0, krisha, nok5rev and others | Nokia's DCT-4 flash files, the Phoenix container and the flash cipher; TriX's hardware models as a cross-check |
 | [unshield](https://github.com/twogood/unshield), [iss_extract](https://github.com/hifi/iss_extract), [libmspack](https://github.com/kyz/libmspack) | InstallShield's versions and split volumes; the plain launcher's records; the cabinet checksum |
 | RARLAB's [RAR 5.0 technical note](https://www.rarlab.com/technote.htm), 7-Zip's 7z format description (in its [LZMA SDK](https://www.7-zip.org/sdk.html)), Symbian's kernel headers ([an archive of Symbian's source](https://sourceforge.net/projects/symbiandump/)), NokiaCooker by Marco Bellino | the RAR 5 container; the test kit's 7z archives; the ROM and ROFS images; a BB5 header's device and ASIC bytes |
-| Texas Instruments' C55x manuals ([CPU](https://www.ti.com/lit/ug/spru371f/spru371f.pdf), [mnemonic](https://www.ti.com/lit/ug/spru374g/spru374g.pdf) and [algebraic](https://www.ti.com/lit/ug/spru375g/spru375g.pdf) instruction sets) and patents ([US 6,658,578](https://patents.google.com/patent/US6658578B1), [US 6,363,470](https://patents.google.com/patent/US6363470B1)) | the DSP core, its reference model and its tests; their worked examples as conformance tests |
+| Texas Instruments' C55x manuals ([CPU](https://www.ti.com/lit/ug/spru371f/spru371f.pdf), [mnemonic](https://www.ti.com/lit/ug/spru374g/spru374g.pdf) and [algebraic](https://www.ti.com/lit/ug/spru375g/spru375g.pdf) instruction sets, the [hardware extensions for image and video](https://www.ti.com/lit/pdf/spru098)) and patents ([US 6,658,578](https://patents.google.com/patent/US6658578B1), [US 6,363,470](https://patents.google.com/patent/US6363470B1), [EP 0 992 895](https://patents.google.com/patent/EP0992895A1), [US 6,930,689](https://patents.google.com/patent/US6930689B1)) | the DSP core, its reference model and its tests; their worked examples as conformance tests; the 6230's extensions for image and video |
 | [gDSPsim](https://github.com/steve-m/gDSPsim) | a partial C55x simulator, compared with the firmware's DSP code while the DSP core was written |
 | The Linux kernel's IrDA stack ([Linux-IrDA](https://irda.sourceforge.net/)) | the infrared wire's facts, with the IrDA specifications |
 | [QEMU](https://www.qemu.org), [v86](https://github.com/copy/v86), [MAME](https://www.mamedev.org) | the translator's run-loop lookup and soft TLB, and QEMU's TI925T CP15 register values (values only, in `ngfxe-cpu-arm`); WebAssembly generated at run time; MAME's slot devices, `-validate` and parent and clone sets, as ngfxe's connectors, a trial and a product's parent |

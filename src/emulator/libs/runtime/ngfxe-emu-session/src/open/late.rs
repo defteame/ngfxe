@@ -230,7 +230,8 @@ pub(super) fn cover_suite(build: Option<&ngfxe_desc::Build>, f: &crate::CoverSui
 }
 
 /// The cell a session's options describe, as the network model takes it: the internet choice and the gateway's content
-/// setting as they are (`ngfxe-net-vocab`'s choices, shared by the protocol and the network's models).
+/// setting as they are (`ngfxe-net-vocab`'s choices, shared by the protocol and the network's models); the streaming
+/// server only where it runs ([`CellOptions::stream_on`]), as the replay log's header records it.
 pub(super) fn cell_of(c: &CellOptions) -> VnetCell {
     vnet_cell(&CellFields {
         arfcn: c.arfcn,
@@ -250,6 +251,11 @@ pub(super) fn cell_of(c: &CellOptions) -> VnetCell {
         content: c.content,
         poc: c.poc,
         relay: c.relay,
+        stream: c.stream_on(),
+        time: c.time.on,
+        start: c.time.start_2000(),
+        zone_q: c.time.zone_q,
+        dst: c.time.dst,
     })
 }
 
@@ -361,18 +367,23 @@ pub(super) fn world_options(o: &SessionOptions, r: &Resolved) -> WorldOptions {
 }
 
 /// The phone `r` resolves, as the operator knows it: the form of settings its build takes (its descriptor's
-/// `settings_ota`; not known for a build no product lists, or one not measured), and a push-to-talk client where the
-/// board has the push-to-talk key \[D\] (the 5140's: Push to talk › Switch PTT on registers \[C:run\]).
+/// `settings_ota`; not known for a build no product lists, or one not measured), none where its product has no
+/// browser (`Abilities::browser`), and a push-to-talk client where the board has the push-to-talk key \[D\] (the 5140's:
+/// Push to talk › Switch PTT on registers \[C:run\]).
 pub fn handset(r: &Resolved) -> Handset {
+    let browser = r.product.and_then(|p| p.abilities.browser.value());
     Handset {
-        takes: r
-            .build
-            .and_then(|b| b.content)
-            .and_then(|c| c.settings_ota.value())
-            .map(|s| match s {
-                ngfxe_desc::content::SettingsOta::OtaSettings => Takes::Ota,
-                ngfxe_desc::content::SettingsOta::ClientProvisioning => Takes::Cp,
-            }),
+        takes: if browser == Some(false) {
+            Some(Takes::Nothing)
+        } else {
+            r.build
+                .and_then(|b| b.content)
+                .and_then(|c| c.settings_ota.value())
+                .map(|s| match s {
+                    ngfxe_desc::content::SettingsOta::OtaSettings => Takes::Ota,
+                    ngfxe_desc::content::SettingsOta::ClientProvisioning => Takes::Cp,
+                })
+        },
         poc: r.board.keys.key("ptt").is_some(),
     }
 }

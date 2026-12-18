@@ -29,7 +29,7 @@ use ngfxe_cpu_c55x::xlat::{CodeEpoch, OfferFilter};
 use ngfxe_cpu_c55x::{C55xBus, Lead3, Step};
 
 use crate::cache::{Cache, Limits, Ref, span_hash};
-use crate::frame::{CODE, Cells, Frame, Geometry, Ram64K, SLOW};
+use crate::frame::{CODE, Cells, Frame, Geometry, Ram64K, SAVE, SLOW};
 use crate::front::{self, Key, entry_state};
 use crate::{C55x, Ctx, Job, Made};
 use ngfxe_xlat::build::ExitKind;
@@ -46,6 +46,8 @@ mod making;
 mod offer;
 mod records;
 mod run;
+mod store;
+pub use store::{Record, records_bytes, records_of};
 
 pub(crate) use making::make_job;
 
@@ -215,6 +217,9 @@ pub struct Stats {
     pub dynamic: u64,
     /// Side exits the dispatcher followed to the variant the entry record held ([`DispatchOptions::follow_sides`]).
     pub side_follows: u64,
+    /// Lookups of an exit's successor that found nothing, and those not made again: the exit's last found nothing for
+    /// the same key and pc, with nothing placed at the pc and the code epoch the same since (`miss_mark`).
+    pub misses: [u64; 2],
     /// Exits relinked past a closed resume point ([`DispatchOptions::relink_closed`]).
     pub relinks_closed: u64,
     /// Links checked at run time swapped with their exit's other successor, no lookup made.
@@ -251,6 +256,10 @@ pub struct Stats {
     pub made_away: u64,
     /// Makings that came back after a flush of the core's code (dropped).
     pub stale_jobs: u64,
+    /// Blocks taken from a store ([`Dispatcher::preload`]), compiled and held to be checked at their first entry.
+    pub loaded: u64,
+    /// A store's records it could not read back (another build's bytes): left to be made as they turn hot.
+    pub unread: u64,
     /// A warm start's makings handed off ahead of their first meeting ([`DispatchOptions::warm_ahead`]).
     pub warm_ahead: u64,
     /// Lines the blocks' fetches missed and filled (`front::fill_here`).
@@ -340,6 +349,21 @@ pub struct Dispatcher<E: Executor<C55x<R>>, R: Geometry = Ram64K> {
     followed: FxMap<&'static str, u64>,
     /// The frontend's census (a diagnostic, [`DispatchOptions::diag_ends`]).
     census: Box<Census>,
+    /// The next place in the order of first use ([`crate::cache::Variant::first`]).
+    first_seq: u32,
+    /// Writes a block's wire bytes, while records are kept for a store ([`Dispatcher::record`]).
+    recorder: Option<store::PutBlock>,
+    /// Reads a record's block back ([`Dispatcher::preload`]).
+    decoder: Option<store::GetBlock>,
+    /// A store's records not taken in yet, in the order of first use ([`Dispatcher::preload`]), and how many wait at
+    /// each pc.
+    pending: alloc::collections::VecDeque<Record>,
+    pending_at: FxMap<u32, u32>,
+    /// In a run apart ([`Dispatcher::private_run`]): the granules whose [`SAVE`] it cleared, each saved by the run's bus
+    /// ([`ngfxe_cpu_c55x::C55xBus::take_saved`]), to hold it again at the run's end. `None` outside such a run.
+    private: Option<Vec<u32>>,
+    /// The reasons read back with them.
+    reasons: ngfxe_xlat::wire::Reasons,
 }
 
 /// The frontend's census: chains ended and offers refused where a translation failed, by reason and rows. Boxed to keep
@@ -475,6 +499,19 @@ pub(crate) enum Seen {
     Making,
 }
 
+/// **The miss memo's mark** ([`crate::cache::Exit::miss`]) of a lookup at `pc` for `key` that found nothing: the
+/// variants and resume points placed at `pc` then ([`Cache::placed_at`]) and the code epoch then in its upper half, a
+/// hash of the key and the pc in its lower; never 0. The lookup is not made again while the mark stands: a block placed
+/// at `pc` moves it, and so does a move of the code epoch (which drops every link in the code too), another key or
+/// another pc; a block placed at another pc does not.
+#[must_use]
+pub(crate) fn miss_mark(placed: u32, epoch: CodeEpoch, key: Key, pc: u32) -> u64 {
+    let moved = epoch.writes.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ epoch.flushes.wrapping_mul(0xC2B2_AE3D_27D4_EB4F);
+    let hi = u64::from(placed) ^ (moved >> 32);
+    let lo = (key.hash() ^ u64::from(pc).wrapping_mul(0x1656_67B1_9E37_79F9)) >> 32;
+    (hi << 32) | lo | 1
+}
+
 /// Whether the frame's mirror of the instruction cache holds each of `blocks` (`front::ResumeSite::fetched`).
 fn holds<R: Geometry>(frame: &Frame<R>, blocks: &[(u8, u16, u8)]) -> bool {
     blocks.iter().all(|&(i, tag, lines)| {
@@ -514,8 +551,14 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         let exec_chains = caps.chains;
         let exec_ways = usize::from(caps.link_ways).clamp(1, 2);
         let exec_away = caps.makes_away;
-        let mut frame = Frame::new();
+        let mut frame: Box<Frame<R>> = Frame::new();
         frame.head.link_gen = 1;
+        // blocks for runs apart: every granule holds `SAVE` but those a run apart in progress has saved
+        if opts.front.bus.has(front::BusRules::PRIVATE_RUNS) {
+            for a in frame.guest.attr.cells_mut().iter_mut() {
+                *a |= SAVE;
+            }
+        }
         let filter = Box::new(OfferFilter::new(
             opts.hot,
             opts.cold,
@@ -560,7 +603,54 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             cross_limit: 0,
             followed: FxMap::default(),
             census: Box::default(),
+            first_seq: 0,
+            recorder: None,
+            decoder: None,
+            pending: alloc::collections::VecDeque::new(),
+            pending_at: FxMap::default(),
+            reasons: ngfxe_xlat::wire::Reasons::default(),
+            private: None,
         }
+    }
+
+    /// **A run apart** starts (`on`) or ends ([`ngfxe_cpu_c55x::xlat::Blocks::private_run`]): in one, the blocks' write
+    /// guards mind [`SAVE`] (the frame's `wextra`), so a block writes only into a granule the run's bus has saved, which
+    /// `Dispatcher::take_saved` clears the bit of; at its end the bit holds again on each, and the guards are as
+    /// before. Nothing for a translator whose blocks are not made for such runs.
+    pub fn private_run(&mut self, on: bool) {
+        if !self.opts.front.bus.has(front::BusRules::PRIVATE_RUNS) {
+            return;
+        }
+        if on {
+            // outside a run apart every granule holds the bit: one without it would take a block's writes unsaved
+            debug_assert!(
+                self.frame.guest.attr.cells().iter().all(|a| a & SAVE != 0),
+                "a granule without SAVE at a run apart's start"
+            );
+            self.frame.guest.wextra = u64::from(SAVE);
+            self.private = Some(Vec::new());
+        } else {
+            self.frame.guest.wextra = 0;
+            for g in self.private.take().unwrap_or_default() {
+                if let Some(a) = self.frame.guest.attr.cells_mut().get_mut(g as usize) {
+                    *a |= SAVE;
+                }
+            }
+        }
+    }
+
+    /// In a run apart, the granules `bus` saved since it was last asked: [`SAVE`] cleared on each, so a block's writes
+    /// there go on in the block. Asked before every offer's blocks run, after the interpreter's bundles that saved them.
+    fn take_saved<B: C55xBus>(&mut self, bus: &mut B) {
+        let (Some(cleared), attr) = (self.private.as_mut(), self.frame.guest.attr.cells_mut()) else {
+            return;
+        };
+        bus.take_saved(&mut |g| {
+            if let Some(a) = attr.get_mut(g as usize) {
+                *a &= !SAVE;
+                cleared.push(g);
+            }
+        });
     }
 
     /// The links a chain point holds in the code (1 or 2): an exit whose successor alternates between two blocks is

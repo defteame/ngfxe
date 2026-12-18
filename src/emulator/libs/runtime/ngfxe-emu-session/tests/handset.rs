@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The phone as the network's operator knows it (`ngfxe_emu_session::open::handset`), by the build its image resolves
-//! to: the form of settings its descriptor says the build takes, and a push-to-talk client where its board has the
-//! push-to-talk key. A build no product lists has no form the operator knows.
+//! to: the form of settings its descriptor says the build takes, none where the phone has no browser, and a
+//! push-to-talk client where its board has the push-to-talk key. A build no product lists has no form the operator
+//! knows.
 
 use ngfxe_assembly::config::{Handset, Takes};
 use ngfxe_emu_session::open::handset;
@@ -44,4 +45,12 @@ fn each_phone_is_sent_the_form_its_build_takes() {
     assert_eq!(of("NHM-7", "6.20").takes, None);
     // a build its product does not list: no form known, the client as its board has it
     assert_eq!(of("NPL-5", "3.10").takes, None);
+    // a phone without a browser is sent nothing
+    assert_eq!(
+        of("RM-4", "8.11"),
+        Handset {
+            takes: Some(Takes::Nothing),
+            poc: false
+        }
+    );
 }

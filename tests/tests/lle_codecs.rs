@@ -321,7 +321,7 @@ fn sequence(kind: Kind, dir: &Path, name: &str) -> Result<Sequence, Failed> {
 /// The instruction before `at` in the image, disassembled.
 fn text_before(image: &[u8], at: u32, len: u32) -> Result<String, Failed> {
     let d = dsp_image(image).map_err(|e| fail(format!("{e}")))?;
-    let program = Program::new(Flash::of(image).map_err(fail)?, &d.boot.sections);
+    let program = Program::of(Flash::of(image).map_err(fail)?, &d.boot);
     let pc = at - len;
     let code = program
         .code(pc)

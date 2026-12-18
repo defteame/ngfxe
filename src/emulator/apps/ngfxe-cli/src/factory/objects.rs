@@ -25,6 +25,7 @@ use std::time::Instant;
 
 use ngfxe_emu_factory::Stamp;
 use ngfxe_host::console::{Console, To};
+use ngfxe_images::listing::Reads;
 use ngfxe_images::manifest::{self, Image};
 use ngfxe_images::offer::size_text;
 use ngfxe_images_publish::objects::{self, Fate, Folder, Links, Published};
@@ -100,11 +101,14 @@ impl Stored {
 /// What became of an image's objects, and the note that names them.
 pub(crate) fn fates(p: &Published, dry_run: bool) -> (Stored, String) {
     let all = [Some(&p.member), p.stamp.as_ref(), Some(&p.index)];
-    let fates: Vec<Fate> = all.iter().flatten().map(|(_, f)| *f).collect();
+    let fates: Vec<Fate> = all.into_iter().flatten().chain(&p.media).map(|(_, f)| *f).collect();
     let named = |f: Fate| -> Vec<&str> {
         let mut v = Vec::new();
         if p.member.1 == f {
             v.push("the member");
+        }
+        for (name, _) in p.media.iter().filter(|(_, fate)| *fate == f) {
+            v.push(name.as_str());
         }
         if p.stamp.as_ref().is_some_and(|s| s.1 == f) {
             v.push("the stamp");
@@ -180,6 +184,7 @@ pub(crate) fn presign_main(
             };
             let id = manifest::image_id(&r.build, factory, machine);
             all.push(manifest::file_name(&id));
+            all.extend(ngfxe_desc::media::laid_on(r.board).map(|slot| manifest::medium_file_name(&id, slot)));
             all.push(manifest::stamp_name(&id));
         }
         all.push(manifest::MANIFEST_NAME.to_owned());
@@ -220,7 +225,12 @@ pub(crate) fn upload_after(dir: &Path, links: &Path, json_out: bool, con: &mut C
     let bytes = std::fs::read(links).map_err(|e| fail(con, format!("{}: {e}", links.display())))?;
     let l = Links::read(&bytes).map_err(|e| fail(con, format!("{}: {e}", links.display())))?;
     let t0 = Instant::now();
-    let sent = objects::upload(dir, &l).map_err(|e| fail(con, e))?;
+    let ours = crate::images::ours();
+    let reads = Reads {
+        lays: &ours.lays,
+        ..Reads::ONE
+    };
+    let sent = objects::upload_with(dir, &l, reads).map_err(|e| fail(con, e))?;
     let total: u64 = sent.iter().map(|(_, n)| n).sum();
     if !json_out {
         con.line(
@@ -242,8 +252,8 @@ pub(crate) fn upload_after(dir: &Path, links: &Path, json_out: bool, con: &mut C
 struct Checked {
     /// Its entry.
     img: Image,
-    /// Its member.
-    gz: Vec<u8>,
+    /// Its members in the order the entry names them.
+    members: Vec<Vec<u8>>,
     /// Its stamp.
     stamp: Option<Vec<u8>>,
 }
@@ -271,6 +281,9 @@ fn checked(from: &Folder, img: &Image) -> Result<Checked, String> {
         .die()
         .ok_or_else(|| format!("{}: no die of record to hold it to", img.build))?
         .to_owned();
+    if !ngfxe_desc::media::laid_on(recipe.board).eq(img.media.iter().map(manifest::Medium::ext)) {
+        return Err(format!("{}: its other media do not match the board", img.id));
+    }
     let (die, stamp) = objects::load(from, img)?;
     if img.image.sha256 != record {
         return Err(format!(
@@ -278,22 +291,9 @@ fn checked(from: &Folder, img: &Image) -> Result<Checked, String> {
             img.build, img.image.sha256
         ));
     }
-    let stamp_made = stamp
-        .as_deref()
-        .and_then(Stamp::from_json)
-        .map(|s| s.host.built)
-        .filter(|b| !b.is_empty());
-    let facts = describe(
-        &die,
-        &format!("{} (a published folder's die)", img.build),
-        &img.build,
-        factory,
-        machine,
-        stamp_made.unwrap_or_else(|| img.made.clone()),
-    )?;
-    let (fresh, gz) = ngfxe_images_publish::publish::entry(&facts, &die, stamp.as_deref())?;
-    if fresh != *img {
-        let a = serde_json::to_value(&fresh).unwrap_or(Value::Null);
+    let rebuilt = rebuild(from, img, recipe.procedure.0, &die, stamp)?;
+    if rebuilt.img != *img {
+        let a = serde_json::to_value(&rebuilt.img).unwrap_or(Value::Null);
         let b = serde_json::to_value(img).unwrap_or(Value::Null);
         let field = a
             .as_object()
@@ -304,7 +304,46 @@ fn checked(from: &Folder, img: &Image) -> Result<Checked, String> {
             "its entry is not what this ngfxe makes of its die ({field} differs)"
         ));
     }
-    Ok(Checked { img: fresh, gz, stamp })
+    Ok(rebuilt)
+}
+
+/// Recreate the complete entry and gzip members from the verified die and the board's lay procedure.
+fn rebuild(from: &Folder, img: &Image, procedure: &str, die: &[u8], stamp: Option<Vec<u8>>) -> Result<Checked, String> {
+    let stamped = stamp.as_deref().and_then(Stamp::from_json);
+    if !img.media.is_empty() {
+        let s = stamped
+            .as_ref()
+            .ok_or("a die of more than one medium needs a factory stamp")?;
+        if let Some(why) = super::publish::bringup_refusal(s) {
+            return Err(why);
+        }
+    }
+    let stamp_made = stamped.map(|s| s.host.built).filter(|b| !b.is_empty());
+    let facts = describe(
+        die,
+        &format!("{} (a published folder's die)", img.build),
+        &img.build,
+        img.factory,
+        img.machine_behaviour,
+        stamp_made.unwrap_or_else(|| img.made.clone()),
+    )?;
+    let (fresh, members) = if img.media.is_empty() {
+        let (one, gz) = ngfxe_images_publish::publish::entry(&facts, die, stamp.as_deref())?;
+        (one, vec![gz])
+    } else {
+        let media = objects::load_media(from, img)?;
+        let others = ngfxe_images_publish::publish::Others {
+            procedure,
+            media: &media,
+        };
+        let raw = stamp.as_deref().ok_or("a die of more than one medium needs a stamp")?;
+        ngfxe_images_publish::publish::entry_media(&facts, die, others, raw)?
+    };
+    Ok(Checked {
+        img: fresh,
+        members,
+        stamp,
+    })
 }
 
 /// `ngfxe factory publish --s3 … --from DIR|URL` (module docs).
@@ -333,7 +372,12 @@ pub(crate) fn from_main(
         Folder::Dir(PathBuf::from(from))
     };
     let t0 = Instant::now();
-    let m = match objects::staged(&source) {
+    let ours = crate::images::ours();
+    let reads = Reads {
+        lays: &ours.lays,
+        ..Reads::ONE
+    };
+    let m = match objects::staged_with(&source, reads) {
         Ok(m) => m,
         Err(e) => {
             con.line(To::Err, &format!("ngfxe factory publish: {e}"));
@@ -360,8 +404,10 @@ pub(crate) fn from_main(
     let (mut published, mut same, mut failed) = (0usize, 0usize, 0usize);
     let mut rows = Vec::new();
     for img in &m.images {
-        let done = checked(&source, img)
-            .and_then(|c| objects::publish(&fb, &ib, &c.img, &c.gz, c.stamp.as_deref(), dry_run).map(|p| (c.img, p)));
+        let done = checked(&source, img).and_then(|c| {
+            let members: Vec<_> = c.members.iter().map(Vec::as_slice).collect();
+            objects::publish_set(&fb, &ib, &c.img, &members, c.stamp.as_deref(), dry_run).map(|p| (c.img, p))
+        });
         match done {
             Ok((fresh, p)) => {
                 let (stored, note) = fates(&p, dry_run);

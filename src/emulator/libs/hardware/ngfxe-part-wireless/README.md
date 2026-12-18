@@ -2,8 +2,9 @@
 
 # ngfxe-part-wireless
 
-The radios beside the cellular one: an FM tuner on pins and the stations it hears, and an IrDA transceiver. Layer
-`models-part`, `no_std`, no allocation; the UPP and TIKU nodes wire each to the pins and buses their boards give it.
+The radios beside the cellular one: an FM tuner on pins and the stations it hears, an IrDA transceiver and a Bluetooth
+module. Layer `models-part`, `no_std`, no allocation; the UPP and TIKU nodes wire each to the pins and buses their
+boards give it.
 
 - `tea5767`: the FM tuner on a three-wire bus over pins (the pin kit's decoder in front of the chip's five
   registers), its enable on a separate pin or held on. Sections `tea5767` and the decoder's `three_wire`.
@@ -11,3 +12,6 @@ The radios beside the cellular one: an FM tuner on pins and the stations it hear
   time, and the chip's search. No state.
 - `cim50m5a`: the TIKU boards' IrDA transceiver, powered by its shutdown line; the loopback echo is the infrared
   controller's.
+- `bc213143a`: the 6230's Bluetooth module (CSR's BlueCore2 in Nokia's module) at its UART and five lines: the link's
+  handshake, the stack's start, the transport's first commands, sleep and wake on the lines, and, as a controller with
+  nobody around, what the Bluetooth menus send. No links and no other device. Section `bc213143a`.

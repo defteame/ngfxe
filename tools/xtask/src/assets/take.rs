@@ -21,7 +21,7 @@
 //!   it brings above is taken off, each said. Any finding refuses the take, and a take of several packages writes none
 //!   unless every one is taken.
 //! - **Written** in the manifest's canonical text (`Package::to_json`), so taking an unedited export changes no byte.
-//!   Then the assets' `ATTRIBUTION.tsv` and the skins' tap cases (`skin-cases.json`) are made again. `--dry-run` says
+//!   Then the assets' `ATTRIBUTION.yaml` and the skins' tap cases (`skin-cases/`) are made again. `--dry-run` says
 //!   the same and writes nothing.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -30,7 +30,7 @@ use std::path::Path;
 use anyhow::{Context, Result};
 use ngfxe_skin::v5::{Folder, Kind, Look, MANIFEST, Package, View};
 
-use crate::checks::skins::fit::{self, FIT_LIST, Low};
+use crate::checks::skins::fit::{self, FIT_LIST, Low, fit_list_text};
 use crate::checks::skins::{Builtin, DIR, builtin, check_these};
 use crate::util::args::{has, value};
 use crate::util::report::{Print as _, Report};
@@ -39,7 +39,7 @@ use crate::util::report::{Print as _, Report};
 const USAGE: &str = "usage: cargo xtask skins take <file.ngfxe-skin | folder>... [--as <built-in id>] [--dry-run]";
 
 /// The fit list's name in the skins' folder.
-const FIT_LIST_NAME: &str = "fit-list.json";
+const FIT_LIST_NAME: &str = "fit-list.yaml";
 
 /// `cargo xtask skins take`: `rest` is what follows `take`.
 ///
@@ -109,7 +109,7 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
     Ok(r.print())
 }
 
-/// `gen ts`'s pair that makes the skins' tap cases from the built-in packages (`skin-cases.json`), alone.
+/// `gen ts`'s pair that makes the skins' tap cases from the built-in packages (`skin-cases/`), alone.
 const SKIN_CASES: crate::r#gen::pairs::Generated = crate::r#gen::pairs::Generated {
     what: "ts",
     pairs: &[crate::r#gen::pairs::Pair {
@@ -289,15 +289,6 @@ fn relisted(names: &[String], id: &str, entries: &[String]) -> Vec<String> {
     out.extend(entries.iter().cloned());
     out.extend(names[at..].iter().filter(|n| !owns(id, n)).cloned());
     out
-}
-
-/// The fit list's text: its `low` entries one a line, as the file holds them.
-pub(crate) fn fit_list_text(names: &[String]) -> String {
-    let lines: Vec<String> = names
-        .iter()
-        .map(|n| format!("    {}", serde_json::Value::from(n.as_str())))
-        .collect();
-    format!("{{\n  \"low\": [\n{}\n  ]\n}}\n", lines.join(",\n"))
 }
 
 /// The plan written under `skins` (the built-ins' folder): each changed package's manifest and the fit list where it

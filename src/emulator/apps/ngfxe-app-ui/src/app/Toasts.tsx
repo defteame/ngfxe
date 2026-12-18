@@ -45,6 +45,10 @@ const HELD_TOAST = "sound-held";
 /** The gateway's toast: its warning, and *back* in its place. */
 export const GATEWAY_TOAST = "gateway";
 
+/** An import's report's toast: the next import's in its place (a NAND added to the image just imported says so where
+ *  the image's own words were), never a stack of them. */
+export const IMPORT_TOAST = "import";
+
 /** A core notice's toast by its subject: its trouble's, taken away by the notice that ends it. */
 const subjectToast = (subject: string) => `notice-${subject}`;
 
@@ -123,7 +127,7 @@ export function Toasts() {
       }
       // an import that left a file out is a warning: the person picked that file
       if (s.report !== before.report && s.report !== null) {
-        (s.report.left_out.length > 0 ? toast.warning : toast.success)(importWords(s.report));
+        (s.report.left_out.length > 0 ? toast.warning : toast.success)(importWords(s.report), { id: IMPORT_TOAST });
       }
       // a phone's files saved where the host's dialog said (a browser's are a download, said above), or left out
       if (s.filesSaid !== before.filesSaid && s.filesSaid !== null) {

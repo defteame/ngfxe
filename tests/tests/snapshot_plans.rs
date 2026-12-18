@@ -15,9 +15,11 @@
 //!
 //! On the 6220's builds, `reload keys`: a held state loaded again into a running phone through the session's own path
 //! (the desktop's and a page's, in process): after digits pressed, the same held state loaded with nothing pressed
-//! runs on as a fresh session from it, screen and state.
+//! runs on as a fresh session from it, screen and state. `app and cli`: the same held state and keys in a session as
+//! the apps hold one and in one as `ngfxe run` holds it end the same in every section, the runner's interactive frame
+//! countdown apart (the apps' sessions alone count it).
 //!
-//! Each run is `ngfxe run` in a new process (`cli_runs`), `reload keys` a session in process, on a die from the
+//! Each run is `ngfxe run` in a new process (`cli_runs`), the 6220's two sessions in process, on a die from the
 //! in-process factory's cache; a build without one is skipped loudly. `NGFXE_SNAPSHOT_PLANS=1` runs the trials (the
 //! long tier sets it); unset, they are ignored. A plan in [`KNOWN`] fails as it says there until the reason is gone.
 
@@ -30,12 +32,14 @@ use std::path::{Path, PathBuf};
 
 use cli_runs::ngfxe;
 use ngfxe_emu_proto::api::Command;
+use ngfxe_emu_session::{GuestDuration, RunStop};
+use ngfxe_emu_state::d4sn;
 use ngfxe_parity::ab::plans::table::{self as plans, Capture, Mark, PLANS, Plan, REWIND, RewindCase, RewindRun};
 use ngfxe_scenarios::same;
 use ngfxe_testkit::corpus::Root;
 use ngfxe_testkit::scratch::TempDir;
 use ngfxe_testkit::trial::{self, Failed, Trial};
-use ngfxe_tests::session::Driven;
+use ngfxe_tests::session::{Driven, Frontend};
 use regex::Regex;
 
 /// The long tier's switch.
@@ -501,6 +505,100 @@ fn check_reload_keys(test: &str, die: &Path) -> Result<(), Failed> {
     Ok(())
 }
 
+/// Runs a session as `ngfxe run` holds one to the step count `to`, in slices of at most 4 M steps, its events taken.
+fn cli_run_to(f: &mut Frontend, to: u64) -> Result<(), Failed> {
+    while f.s.steps() < to {
+        let n = (to - f.s.steps()).min(1 << 22);
+        let stop = f.s.run(GuestDuration::Steps(n));
+        f.drain();
+        if !matches!(stop, RunStop::Budget | RunStop::Off) {
+            return Err(Failed::from(format!(
+                "{}: the session stopped at step {}: {stop:?}",
+                f.test,
+                f.s.steps()
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// `app and cli` on a 6220: the idle screen's held state and the same digits at the same steps, in a session as the
+/// apps hold one (interactive) and in one as `ngfxe run` holds it: every section ends the same, the runner's too but for
+/// the interactive frame's countdown (`win_left`, bytes 16 to 24 of the section's head), which the apps' sessions alone
+/// count. The app's session leads: its sleep may pass the end of a slice (never the run's), so the CLI's runs to each
+/// step the app's reached and takes each key there.
+fn check_app_and_cli(test: &str, die: &Path) -> Result<(), Failed> {
+    let fail = |why: String| Failed::from(format!("{test}: {why}"));
+    let save = |f: &mut Frontend| -> Result<Vec<u8>, Failed> {
+        f.s.command(Command::SaveSnapshot);
+        f.drain();
+        f.saves
+            .last()
+            .map(|(_, s)| s.clone())
+            .ok_or_else(|| fail(String::from("no snapshot")))
+    };
+    let mut cli = Frontend::new(test, ngfxe_tests::session::open(die, |_, _| {})?);
+    cli.drain();
+    cli_run_to(&mut cli, IDLE)?;
+    let held = save(&mut cli)?;
+    let at = cli.s.steps();
+    let mut app = Driven::open(test, die, |_, _| {});
+    app.command(Command::LoadSnapshot(held.clone()));
+    cli.s.command(Command::LoadSnapshot(held));
+    cli.drain();
+    let follow = |app: &Driven, cli: &mut Frontend| -> Result<(), Failed> {
+        cli_run_to(cli, app.s.steps())?;
+        if cli.s.steps() == app.s.steps() {
+            Ok(())
+        } else {
+            Err(fail(format!(
+                "the CLI's at step {}, the app's at {}",
+                cli.s.steps(),
+                app.s.steps()
+            )))
+        }
+    };
+    for (i, name) in ["1", "2", "3"].into_iter().enumerate() {
+        app.run_to(at + 10_000_000 + 20_000_000 * i as u64);
+        follow(&app, &mut cli)?;
+        let key = app.key(name);
+        for down in [true, false] {
+            app.command(Command::Key { key, down });
+            cli.s.command(Command::Key { key, down });
+            cli.drain();
+            if down {
+                app.run_to(app.s.steps() + 3_000_000);
+                follow(&app, &mut cli)?;
+            }
+        }
+    }
+    app.run_to(at + PERIOD);
+    follow(&app, &mut cli)?;
+    let (a, c) = (save(&mut app)?, save(&mut cli)?);
+    let x = d4sn::File::parse(&a, "the app's").map_err(|e| fail(e.why))?;
+    let y = d4sn::File::parse(&c, "the CLI's").map_err(|e| fail(e.why))?;
+    let names = |f: &d4sn::File<'_>| f.sections.iter().map(|s| s.name.clone()).collect::<Vec<_>>();
+    if names(&x) != names(&y) {
+        return Err(fail(format!("other sections: {:?} and {:?}", names(&x), names(&y))));
+    }
+    for (sx, sy) in x.sections.iter().zip(&y.sections) {
+        let (px, py) = (x.payload(sx), y.payload(sy));
+        let same = if sx.name == "runner" {
+            px.len() == py.len() && px.len() >= 24 && px[..16] == py[..16] && px[24..] == py[24..]
+        } else {
+            px == py
+        };
+        if !same {
+            return Err(fail(format!(
+                "the section {} differs (the app's against the CLI's); where the two differ (A the app's):\n  {}",
+                sx.name,
+                ngfxe_tests::session::sections_differing(&a, &c)
+            )));
+        }
+    }
+    Ok(())
+}
+
 fn main() {
     cli_runs::serve();
     let on = trial::archive_tier(SWITCH);
@@ -577,18 +675,22 @@ fn main() {
             trials.push(t.with_kind(Root::Cache.canonical()));
         }
     }
-    // a held state loaded again through the session's own path, on the 6220's builds
+    // the session's own path on the 6220's builds: a held state loaded again, and an app's session against the CLI's
+    type Check = fn(&str, &Path) -> Result<(), Failed>;
+    let cases: [(&str, Check); 2] = [("reload keys", check_reload_keys), ("app and cli", check_app_and_cli)];
     for b in plans::builds().into_iter().filter(|b| b.starts_with("rh20-")) {
-        let name = label(b, "reload keys");
         let die = ngfxe_testkit::corpus::die_or_why(b);
-        let t = match &die {
-            Err(e) => trial::no_die(&name, e),
-            Ok(die) => {
-                let (die, n) = (die.clone(), name.clone());
-                Trial::test(name, move || check_reload_keys(&n, &die)).with_ignored_flag(!on)
-            }
-        };
-        trials.push(t.with_kind(Root::Cache.canonical()));
+        for (case, check) in cases {
+            let name = label(b, case);
+            let t = match &die {
+                Err(e) => trial::no_die(&name, e),
+                Ok(die) => {
+                    let (die, n) = (die.clone(), name.clone());
+                    Trial::test(name, move || check(&n, &die)).with_ignored_flag(!on)
+                }
+            };
+            trials.push(t.with_kind(Root::Cache.canonical()));
+        }
     }
     trial::run_within_jobs(trials);
 }

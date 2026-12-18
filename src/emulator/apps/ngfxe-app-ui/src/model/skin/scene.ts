@@ -395,6 +395,9 @@ export interface Floating {
   aside: Size | null;
   handle: Size | null;
   tab?: Size | null;
+  /** The toasts' lane on an upright phone's window, as the kit places it (`toastLane`): one line's height just above
+   *  the bar, two lines' along the stage's top; the theme's, never measured. */
+  lane?: { one: number; two: number } | null;
 }
 
 /** Where a stage stands and what floats on it (`phone`, `turned`, `immersive`, `stowed`, the corner's `inset`, what
@@ -410,8 +413,9 @@ export interface FloatingAt {
 
 /** The shapes what floats on the stage may take, each the set of boxes "as large as fits" keeps keys and screens
  *  clear of (`fitScale`'s `clear`): a turned phone's status and controls; upright, the hidden bar's tab in the
- *  bottom right corner; in the immersive view, its handle (bottom right on a phone's window, else the top edge's
- *  middle, then its left corner). `floatingShape` reads which. */
+ *  bottom right corner, else the toasts' lane just above the bar or along the stage's top (8 px from its edges, 4
+ *  above the bar, as the kit's `toastLane` stands); in the immersive view, its handle (bottom right on a phone's
+ *  window, else the top edge's middle, then its left corner). `floatingShape` reads which. */
 export function floatingSets(room: Pick<Room, "width" | "height">, at: FloatingAt): Box[][] {
   const { sizes, inset } = at;
   const handle = sizes.handle;
@@ -423,7 +427,15 @@ export function floatingSets(room: Pick<Room, "width" | "height">, at: FloatingA
   const aside = at.phone && at.turned && !at.immersive && sizes.aside ? [cornerBox(room, sizes.aside, inset)] : [];
   const tab =
     at.phone && !at.turned && !at.immersive && at.stowed === true && sizes.tab ? [cornerBox(room, sizes.tab, 0)] : [];
-  return handles.map((h) => [...aside, ...tab, ...h]);
+  const lane = sizes.lane;
+  const lanes =
+    at.phone && !at.turned && !at.immersive && at.stowed !== true && lane
+      ? [
+          [{ x: 8, y: room.height - 4 - lane.one, w: room.width - 16, h: lane.one }],
+          [{ x: 8, y: 8, w: room.width - 16, h: lane.two }],
+        ]
+      : [[]];
+  return handles.flatMap((h) => lanes.map((l) => [...aside, ...tab, ...h, ...l]));
 }
 
 /** The shape what floats takes, `chosen` the index of its set in `floatingSets`': the handle in the top edge's left

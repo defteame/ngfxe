@@ -11,6 +11,6 @@ behind the SCU's RF-bus port and its reset line; HLE mode has no RF die.
 - `band`: the GSM band plan the models share (3GPP TS 45.005): the bands, each channel's frequency and back.
 - `helgo`: the Helgo family. It keeps what the code writes, answers the version field the code reads back, and derives
   the synthesiser's divider and frequency, the band, the ARFCN and the receiver's gain in dB. Section `rf.helgo`.
-- `mjoelner`: the Mjoelner (PMB3346, RH-19's N601). It keeps what the code writes, answers the measurement the code
-  reads, and derives the synthesiser's divider and frequency, the band, the receive and transmit channels and the
-  receiver's gain in dB. Section `rf.mjoelner`.
+- `mjoelner`: the Mjoelner (PMB3346, RH-19's N601; the PMB3347 is taken as the same). It keeps what the code writes,
+  answers the measurement the code reads, and derives the synthesiser's divider and frequency, the band, the receive
+  and transmit channels and the receiver's gain in dB. Section `rf.mjoelner`.

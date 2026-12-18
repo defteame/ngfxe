@@ -541,6 +541,14 @@ impl Stores {
         }
     }
 
+    /// Watches `ranges` of a store, `(offset, length)` each, in place of what it watched.
+    pub fn set_watches(&mut self, id: StoreId, ranges: &[(u32, u32)]) {
+        if let Some(s) = self.stores.get_mut(usize::from(id.0)) {
+            s.watches.clear();
+            s.watches.extend_from_slice(ranges);
+        }
+    }
+
     /// Hands every recorded watch hit to `f`, oldest first, keeping the buffer's capacity.
     pub fn take_hits(&mut self, mut f: impl FnMut(WatchHit)) {
         for h in self.hits.drain(..) {

@@ -19,6 +19,12 @@
 //   and facts. A file that fails its check is deleted, never resumed. Then the die and its stamp are installed through
 //   the core's own `import`, as a dropped die cache is (`dies/<build>/r<N>/final.nor`, `stamp.json`: `Place::Die`; the
 //   core lists the library again), the stored die is hashed by the core once more, and the part is removed.
+// - **An image of more than one medium** (a NAND beside its NOR, `flash-image/2`): offered where the `catalog` command
+//   carries the lays the page runs (`lays`, the client's), and judged by its lay's own pair. Its members come down in
+//   turn, each into a part of its own, their progress one download's; every one is checked before any is imported, the
+//   other media first and the stamp last. It goes to the factory's own folder: another die there is the person's, and is
+//   replaced only when asked; the image's own NOR with its NAND missing or wrong is half an install, and comes again. Only
+//   the module of such a phone's family keeps the other media (`ImagesEnv.media`): another refuses the download first.
 // - **A store that does not let the page read it**: a browser reports only that a fetch failed when a server on
 //   another origin does not answer the page's origin with CORS (a registry on another origin, or the store a registry
 //   redirects a download to: a `302` to a presigned URL). A registry on another origin then gets a message saying what
@@ -63,6 +69,8 @@ export interface ImagesEnv {
   partials?: () => Promise<Partials>;
   /** How long an answer may send nothing before it counts as stalled, ms (`STALL_MS`, ../worker/stall.ts). */
   stallMs?: number;
+  /** The core takes in a die's other media beside it (a family's module with such a phone). */
+  media?: boolean;
 }
 
 /** How often a download's progress is posted. */
@@ -90,6 +98,24 @@ function credentialsOf(data: unknown): RequestCredentials {
   return (data as { credentials?: unknown } | null)?.credentials === "include" ? "include" : "same-origin";
 }
 
+/** The lays with their own pair a command's envelope carries beside it (module head). */
+function laysOf(data: unknown): readonly rules.Lay[] {
+  const lays = (data as { lays?: unknown } | null)?.lays;
+  return Array.isArray(lays) ? (lays as readonly rules.Lay[]) : [];
+}
+
+/** A member coming down: the image's id, its size, and its place in the image's whole download. */
+interface Coming {
+  id: string;
+  size: number;
+  /** The whole download's size, and what came of it before this member, with how much of that was there already. */
+  total: number;
+  before: number;
+  resumed: number;
+  /** Where this member resumed. */
+  now: number;
+}
+
 function eventOf(data: unknown): Event | null {
   if (typeof data !== "object" || data === null) {
     return null;
@@ -108,9 +134,6 @@ function reqOf(data: unknown): number | null {
 
 /** The protocol's action for a rule's. */
 const actionOf = (a: rules.Action): ImageOfferAction => (a === "power-on" ? "power_on" : a);
-
-/** A die's library row (its key): the core's storage path — the die cache's `dies/`, then where the rules put it. */
-const dieKey = (img: { build: string; factory: number }): string => `dies/${rules.imageDie(img)}`;
 
 /** A URL's host (`files.ngfxe.com`). */
 function hostOf(url: string): string {
@@ -143,6 +166,7 @@ export function project(
   m: rules.Manifest,
   groups: rules.Group[],
   reg?: ImageOfferRegistry,
+  dieKey: (r: rules.Row) => string = (r) => `dies/${rules.imageDie(r, r.factory)}`,
 ): ImageOffer {
   const sources = reg === undefined ? undefined : [{ name: reg.name, host: reg.host }];
   return {
@@ -218,6 +242,7 @@ class Images {
   private readonly stallMs: number;
   private kept: Promise<Partials> | null = null;
   private readonly self: rules.This;
+  private readonly keepsMedia: boolean;
   private ready: Promise<void>;
   /** The core's version (its `ready`'s), against which an entry's `requires.ngfxe` is judged. */
   private version = "0.0.0";
@@ -230,6 +255,8 @@ class Images {
     registry?: ImageOfferRegistry;
     /** How the offer was asked, and its downloads are (module head). */
     credentials: RequestCredentials;
+    /** The lays it was read with. */
+    lays: readonly rules.Lay[];
   } | null = null;
   private readonly running = new Map<string, AbortController>();
   /** The layer's own requests of the core, by id (`LAYER_REQS` and up, never a page's): each gets its answers until it
@@ -248,6 +275,7 @@ class Images {
     this.fetch = env.fetch ?? ((input, init) => globalThis.fetch(input, init));
     this.makePartials = env.partials ?? defaultPartials;
     this.stallMs = env.stallMs ?? STALL_MS;
+    this.keepsMedia = env.media === true;
     this.self = {
       factory: core.factory_revision(),
       machine_behaviour: core.machine_behaviour(),
@@ -265,7 +293,7 @@ class Images {
     }
     switch (c.type) {
       case "catalog":
-        void this.catalog(typeof c.server === "string" ? c.server : "", credentialsOf(data));
+        void this.catalog(typeof c.server === "string" ? c.server : "", credentialsOf(data), laysOf(data));
         return true;
       case "fetch_image":
         void this.fetchImage(String(c.id), c.replace === true);
@@ -349,8 +377,27 @@ class Images {
     });
   }
 
+  /** A die's library row (its key): the core's storage path, the die cache's `dies/`, then where the rules put it. */
+  private readonly dieKey = (img: rules.Image | rules.Row): string => `dies/${rules.imageDie(img, this.self.factory)}`;
+
+  /** Where one of an image's other media is kept, in the core's storage. */
+  private mediumKey(img: rules.Image, m: rules.Medium): string {
+    return `dies/${rules.imageMedium(img, m, this.self.factory)}`;
+  }
+
+  /** What storage holds of an image: here only with every medium of it. Its own die with another medium missing or
+   *  wrong is half an install, as none: it comes again unasked. */
   private async local(img: rules.Image): Promise<rules.Local> {
-    return localOf(img, await this.hash(dieKey(img)));
+    const die = localOf(img, await this.hash(this.dieKey(img)));
+    if (die.kind === "here") {
+      for (const m of img.media) {
+        const h = await this.hash(this.mediumKey(img, m));
+        if (h.sha256 !== m.image.sha256 || h.size !== m.image.size) {
+          return { kind: "absent" };
+        }
+      }
+    }
+    return die;
   }
 
   private async postOffer(): Promise<void> {
@@ -363,10 +410,11 @@ class Images {
     for (const img of last.manifest.images) {
       locals.set(img.id, await this.local(img));
     }
-    const groups = rules.offer(last.manifest, this.self, (img) => locals.get(img.id) ?? { kind: "absent" });
+    const ours = { ...this.self, lays: last.lays };
+    const groups = rules.offer(last.manifest, ours, (img) => locals.get(img.id) ?? { kind: "absent" });
     this.post({
       type: "catalog",
-      ...project(last.server, last.source, last.manifest, groups, last.registry),
+      ...project(last.server, last.source, last.manifest, groups, last.registry, this.dieKey),
     });
   }
 
@@ -477,7 +525,11 @@ class Images {
     }
   }
 
-  async catalog(server: string, credentials: RequestCredentials = "same-origin"): Promise<void> {
+  async catalog(
+    server: string,
+    credentials: RequestCredentials = "same-origin",
+    lays: readonly rules.Lay[] = [],
+  ): Promise<void> {
     const s = rules.sourceOf(server);
     if (s.kind !== "http") {
       const why = s.kind === "folder" ? "a page reads flash images from an http(s) registry, not a folder" : s.error;
@@ -485,6 +537,7 @@ class Images {
       return;
     }
     await this.ready; // the core's version judges an entry's `requires.ngfxe`
+    const reads: rules.Reads = { version: this.version, lays };
     let listing: rules.Listing;
     let at = s.manifest;
     try {
@@ -500,7 +553,7 @@ class Images {
         at = fallback;
         bytes = await this.getSmall(at, rules.MANIFEST_MAX, "no-cache", credentials);
       }
-      listing = rules.readListing(bytes, this.version);
+      listing = rules.readListing(bytes, reads);
     } catch (e) {
       this.post({
         type: "catalog",
@@ -509,7 +562,7 @@ class Images {
       return;
     }
     // the parts that may hold flash images, each checked by size and SHA-256; one that fails is skipped and reported
-    for (const part of rules.partsOf(listing)) {
+    for (const part of rules.partsOf(listing, reads)) {
       const loc = rules.resolve(at, part.url);
       let why: string | null;
       if ("error" in loc) {
@@ -518,7 +571,7 @@ class Images {
         try {
           // a part is named by its content: the browser's cache may keep it
           const bytes = await this.getSmall(loc.url, part.size, "default", credentials);
-          why = await rules.addPart(listing, part, bytes, this.version);
+          why = await rules.addPart(listing, part, bytes, reads);
         } catch (e) {
           why = `the registry's part \`${part.url}\`: ${errorText(e)}`;
         }
@@ -533,6 +586,7 @@ class Images {
       source: at,
       manifest: listing.manifest,
       credentials,
+      lays,
       ...(reg === undefined ? {} : { registry: reg }),
     };
     await this.postOffer();
@@ -586,47 +640,48 @@ class Images {
     if (why !== null) {
       throw new Error(why); // nothing comes down that could not be checked
     }
+    if (img.media.length > 0 && !this.keepsMedia) {
+      throw new Error("this page's core keeps no flash image of more than one medium: open its model's page first");
+    }
     await this.ready;
     const was = await this.local(img);
+    const key = this.dieKey(img);
     if (was.kind === "here" && !replace) {
-      return dieKey(img);
+      return key;
     }
     if (was.kind === "other" && !replace) {
       throw new Error(`storage holds another flash image of ${img.build}: replace it to download this one`);
     }
     const store = await this.partials();
-    const partPath = `dies/${rules.partialOf(img)}`;
-    const part = await store.open(partPath);
-    let got: Uint8Array;
-    try {
-      // the file's place, then its mirrors: one that fails tries the next (the same bytes: the part resumes)
-      const places = [img.file.url, ...(img.file.mirrors ?? [])];
-      for (let i = 0; ; i++) {
-        const loc = rules.resolve(source, places[i] ?? "");
-        if ("error" in loc) {
-          throw new Error(loc.error);
-        }
-        try {
-          await this.comeDown(img, loc.url, credentials, part, signal);
-          break;
-        } catch (e) {
-          if (e instanceof Cancelled || signal.aborted || i + 1 >= places.length) {
-            throw e;
-          }
-        }
+    // the members in turn, their progress one download's; each checked before anything is written outside `.partial`
+    const coming: Coming = { id: img.id, size: 0, total: rules.downloadSize(img), before: 0, resumed: 0, now: 0 };
+    const parts: string[] = [];
+    const member = async (
+      file: rules.Remote,
+      partial: string,
+      open: (got: Uint8Array) => ReturnType<typeof rules.openImage>,
+    ): Promise<Uint8Array> => {
+      const partPath = `dies/${partial}`;
+      coming.size = file.size;
+      const opened = await open(await this.member(store, partPath, file, coming, source, credentials, signal));
+      if ("error" in opened) {
+        await store.remove(partPath); // a file that fails is deleted, never resumed
+        throw new Error(`${opened.error} (nothing was installed)`);
       }
-      got = part.readAll();
-    } finally {
-      part.close();
+      coming.before += file.size;
+      coming.resumed += coming.now;
+      parts.push(partPath);
+      return opened.die;
+    };
+    const die = await member(img.file, rules.partialOf(img), (got) => rules.openImage(img, got));
+    const files: Uint8Array[] = [];
+    const paths: string[] = [];
+    for (const m of img.media) {
+      files.push(await member(m.file, rules.mediumPartial(img, m), (got) => rules.openMedium(m, got)));
+      paths.push(this.mediumKey(img, m));
     }
-    // checked before anything is written outside `.partial`; a file that fails is deleted, never resumed
-    const opened = await rules.openImage(img, got);
-    if ("error" in opened) {
-      await store.remove(partPath);
-      throw new Error(`${opened.error} (nothing was installed)`);
-    }
-    const files: Uint8Array[] = [opened.die];
-    const paths = [dieKey(img)];
+    files.push(die);
+    paths.push(key);
     if (img.stamp !== null) {
       const at = rules.resolve(source, img.stamp.url);
       if ("error" in at) {
@@ -638,11 +693,11 @@ class Images {
         throw new Error(`${bad} (nothing was installed)`); // the member stays: it is the manifest's
       }
       files.push(stamp);
-      paths.push(`dies/${rules.imageStamp(img)}`);
+      paths.push(`dies/${rules.imageStamp(img, this.self.factory)}`);
     }
     // where it came from, beside it (the app marks it pre-built)
     files.push(new TextEncoder().encode(`ready-made ${source}\n`));
-    paths.push(`dies/${img.build}/r${img.factory}/origin`);
+    paths.push(`dies/${rules.imageDir(img, this.self.factory)}/origin`);
     if (signal.aborted) {
       throw new Cancelled();
     }
@@ -650,15 +705,51 @@ class Images {
     const now = await this.local(img);
     if (now.kind !== "here") {
       const left = report.left_out.map((l) => `${l.name}: ${l.why}`);
-      throw new Error(`${dieKey(img)}: storage did not keep the checked flash image (${left.join("; ")})`);
+      throw new Error(`${key}: storage did not keep the checked flash image (${left.join("; ")})`);
     }
-    await store.remove(partPath);
-    return dieKey(img);
+    for (const p of parts) {
+      await store.remove(p);
+    }
+    return key;
+  }
+
+  /** A member down into its part and read back: its place, then its mirrors (one that fails tries the next: the same
+   *  bytes, so the part resumes). */
+  private async member(
+    store: Partials,
+    partPath: string,
+    file: rules.Remote,
+    coming: Coming,
+    source: string,
+    credentials: RequestCredentials,
+    signal: AbortSignal,
+  ): Promise<Uint8Array> {
+    const part = await store.open(partPath);
+    try {
+      const places = [file.url, ...(file.mirrors ?? [])];
+      for (let i = 0; ; i++) {
+        const loc = rules.resolve(source, places[i] ?? "");
+        if ("error" in loc) {
+          throw new Error(loc.error);
+        }
+        try {
+          await this.comeDown(coming, loc.url, credentials, part, signal);
+          break;
+        } catch (e) {
+          if (e instanceof Cancelled || signal.aborted || i + 1 >= places.length) {
+            throw e;
+          }
+        }
+      }
+      return part.readAll();
+    } finally {
+      part.close();
+    }
   }
 
   /** The file down into `part` (module head), attempts and all. */
   private async comeDown(
-    img: rules.Image,
+    coming: Coming,
     url: string,
     credentials: RequestCredentials,
     part: PartialFile,
@@ -667,7 +758,7 @@ class Images {
     let last: Error | null = null;
     for (let i = 0; i < ATTEMPTS; i++) {
       try {
-        await this.once(img, url, credentials, part, signal);
+        await this.once(coming, url, credentials, part, signal);
         return;
       } catch (e) {
         if (!(e instanceof Transient) || signal.aborted) {
@@ -682,7 +773,7 @@ class Images {
   /** One attempt, its fetch aborted by a cancel (`signal`) or by a stall (../worker/stall.ts: no headers, or no new
    *  byte, for the stall's time; a `Transient`, so the next attempt resumes from the part). */
   private async once(
-    img: rules.Image,
+    coming: Coming,
     url: string,
     credentials: RequestCredentials,
     part: PartialFile,
@@ -696,14 +787,14 @@ class Images {
     const cancel = () => ctrl.abort();
     signal.addEventListener("abort", cancel, { once: true });
     try {
-      await this.attempt(img, url, credentials, part, signal, ctrl);
+      await this.attempt(coming, url, credentials, part, signal, ctrl);
     } finally {
       signal.removeEventListener("abort", cancel);
     }
   }
 
   private async attempt(
-    img: rules.Image,
+    coming: Coming,
     url: string,
     credentials: RequestCredentials,
     part: PartialFile,
@@ -711,19 +802,24 @@ class Images {
     ctrl: AbortController,
   ): Promise<void> {
     const stall = () => ctrl.abort();
-    const size = img.file.size;
+    const { size } = coming;
+    /** The member's progress as the whole download's. */
+    const running = (done: number, resumed: number) => {
+      coming.now = resumed;
+      this.transfer(coming.id, {
+        kind: "running",
+        done: coming.before + done,
+        total: coming.total,
+        resumed: coming.resumed + resumed,
+      });
+    };
     let have = part.size();
     if (have > size) {
       part.truncate(0); // another file's: start again
       have = 0;
     }
     if (have === size) {
-      this.transfer(img.id, {
-        kind: "running",
-        done: size,
-        total: size,
-        resumed: size,
-      });
+      running(size, size);
       return;
     }
     let resp: Response;
@@ -789,12 +885,7 @@ class Images {
     const say = () => {
       if (said === null || done - said >= EVERY || done === size) {
         said = done;
-        this.transfer(img.id, {
-          kind: "running",
-          done,
-          total: size,
-          resumed: start,
-        });
+        running(done, start);
       }
     };
     say();

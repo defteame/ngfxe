@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 // The boards' phone keys and how a person reads them (their one home): name, title, label, smaller label, and words in
 // a sentence where the title does not give them. The digits' letters are the ITU E.161 ones every keypad of the period
-// printed. A key a board names that is not here is itself: its name is its title and its label.
+// printed. A key a board names that is not here is itself: its name is its title and its label. A phone whose user
+// guide calls a key in words of its own (its face's `titles`: a Navi key) is read by those.
+
+import type { Face } from "../../core/types";
 
 interface KeyInfo {
   /** The board's name for it. */
@@ -38,11 +41,13 @@ const KEY_INFO: readonly KeyInfo[] = [
   ki("0", "Key 0", "0", ""),
   ki("#", "Hash key", "#", ""),
   ki("lsk", "Left soft key", ""),
+  ki("select", "Middle selection key", ""),
   ki("rsk", "Right soft key", ""),
   ki("up", "Navigation key: up", ""),
   ki("down", "Navigation key: down", ""),
   ki("left", "Navigation key: left", ""),
   ki("right", "Navigation key: right", ""),
+  ki("clear", "Clear key", "C"),
   ki("send", "Call key", "Send"),
   ki("end", "End key", "End"),
   ki("volup", "Volume up", "+", undefined, "volume up key"),
@@ -55,20 +60,35 @@ const KEY_INFO: readonly KeyInfo[] = [
   ki("simout", "SIM card", "SIM card"),
 ];
 
+/** The phone a key is read on: its keys' names and the words its user guide has for them where they are the guide's
+ *  own (a face's `names` and `titles`). */
+export interface KeyFace {
+  readonly names: readonly string[];
+  readonly titles?: readonly (string | null)[] | undefined;
+}
+
 /** A key's facts, or undefined for a key this list does not know. */
 export function keyInfo(name: string): KeyInfo | undefined {
   return KEY_INFO.find((k) => k.name === name);
 }
 
-/** A key's name for people (`Left soft key`, `Charger`, `Key 5`); an unknown name is itself. */
-export function keyTitle(name: string): string {
-  return keyInfo(name)?.title ?? name;
+/** The words `face`'s user guide has for its key `name` where they are the guide's own, else undefined. */
+function guideTitle(name: string, face: KeyFace | undefined): string | undefined {
+  if (face === undefined) return undefined;
+  return face.titles?.[face.names.indexOf(name)] ?? undefined;
+}
+
+/** A key's name for people (`Left soft key`, `Charger`, `Key 5`), on `face` its guide's own where it has one (`Navi
+ *  key`); an unknown name is itself. */
+export function keyTitle(name: string, face?: KeyFace): string {
+  return guideTitle(name, face) ?? keyInfo(name)?.title ?? name;
 }
 
 /** A key's name in a sentence: its own words, else its title in lower case but for an acronym (`charger`, `key 5`,
- *  `SIM card`), a colon's aside run on (`navigation key up`). */
-export function keyWords(name: string): string {
-  const own = keyInfo(name)?.words;
+ *  `SIM card`), a colon's aside run on (`navigation key up`); on `face` its guide's own words where it has them, as
+ *  the guide writes them in a sentence (`Navi key`). */
+export function keyWords(name: string, face?: KeyFace): string {
+  const own = guideTitle(name, face) ?? keyInfo(name)?.words;
   if (own !== undefined) return own;
   const title = keyTitle(name).replace(": ", " ");
   const first = title.split(" ")[0] ?? "";
@@ -78,11 +98,12 @@ export function keyWords(name: string): string {
 /**
  * A drawn key's accessible name: its title, led by the words written on it when the title does not hold them
  * (`2 abc, Key 2`, `Send, Green key (call, answer)`) — so a person who reads the key can say its name to a voice
- * control (WCAG 2.5.3, label in name); a key with only a sign on it (`*`, `+`) is its title.
+ * control (WCAG 2.5.3, label in name); a key with only a sign on it (`*`, `+`) is its title. On `face`, the title is
+ * its guide's own where it has one.
  */
-export function keyName(name: string): string {
+export function keyName(name: string, face?: KeyFace): string {
   const info = keyInfo(name);
-  const title = keyTitle(name);
+  const title = keyTitle(name, face);
   const written = [info?.label ?? "", info?.sub ?? ""].filter((w) => w !== "").join(" ");
   if (!/[0-9A-Za-z]/.test(written) || title.toLowerCase().includes(written.toLowerCase())) return title;
   return `${written}, ${title}`;
@@ -95,6 +116,12 @@ export function keyName(name: string): string {
 export function keyRank(name: string): number {
   const i = KEY_INFO.findIndex((k) => k.name === name);
   return i < 0 ? 1000 : i;
+}
+
+/** Whether the phone has a key that switches it on and off: one of its own, or the End key of a phone without one (the
+ *  Nokia 1600). */
+export function hasPowerKey(face: Pick<Face, "functions">): boolean {
+  return face.functions.some((of) => of.includes("power"));
 }
 
 /** The connectors, in the panel's order: the charger, a headset and its button, the SIM holder. */

@@ -14,6 +14,7 @@
 import { CloudDownloadIcon, HammerIcon } from "lucide-react";
 import { useEffect, useMemo, type ReactNode } from "react";
 
+import { keepDesignators } from "@ngfxe/ui-kit/components/designators";
 import { Callout, Separator } from "@ngfxe/ui-kit/components/form";
 import { SectionHead } from "@ngfxe/ui-kit/components/section-label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@ngfxe/ui-kit/components/tabs";
@@ -123,7 +124,12 @@ export function ModelPage() {
                 {o.model}
               </h2>
               <p className="text-muted-foreground">{typeLine(o)}</p>
-              {revisions !== "" ? <p className="text-body text-muted-foreground">{revisions}</p> : null}
+              {/* each revision whole on a narrow window (`HWID 0720`, never broken after `HWID`) */}
+              {revisions !== "" ? (
+                <p className="text-body text-muted-foreground" data-revisions="">
+                  {keepDesignators(revisions)}
+                </p>
+              ) : null}
             </div>
           </header>
           {!runs(o) ? <Callout variant="destructive">The {o.model} isn&apos;t supported yet.</Callout> : null}

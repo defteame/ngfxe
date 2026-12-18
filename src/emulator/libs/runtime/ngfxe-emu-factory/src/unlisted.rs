@@ -257,6 +257,7 @@ impl Unlisted {
             corpus_mcu: None,
             ucp: m.ucp,
             ppm: m.ppm,
+            nai: None,
             pm: with_file.then(|| self.pm_name()),
             sw_type: self.rule.sw_type,
             made: if with_file {
@@ -264,6 +265,8 @@ impl Unlisted {
             } else {
                 self.rule.made.value().unwrap_or_default()
             },
+            // ngfxe's own settings are each build's record, measured on a registered build: none here
+            settings: &[],
             trust: Trust::Unverified,
             board,
             dsp,
@@ -287,6 +290,7 @@ pub fn refusal(id: &str) -> Option<String> {
         mcu: None,
         ppm: String::new(),
         content: String::new(),
+        nai: None,
     };
     let m = Members {
         installer: String::new(),
@@ -872,6 +876,7 @@ mod tests {
                 mcu: None,
                 ppm: String::from("x.e"),
                 content: String::from("x.ucp_e"),
+                nai: None,
             };
             let reference = u.recipe(m.clone(), var.clone(), true).expect("its recipe");
             let other = u.recipe(m, var.clone(), false).expect("another variant's");

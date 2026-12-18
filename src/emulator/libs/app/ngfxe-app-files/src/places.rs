@@ -11,13 +11,14 @@ use ngfxe_app_proto::protocol::{AppKind, FileFrom};
 use ngfxe_media::names::display_name;
 
 /// The aliases of the by-path file system's predefined folders, with their names in the phone's own menus.
-const ALIASES: [(&str, &str); 16] = [
+const ALIASES: [(&str, &str); 17] = [
     ("predefgallery", "Gallery"),
     ("predefphotos", "Images"),
     ("predefvideos", "Video clips"),
     ("predefmusic", "Music files"),
     ("predefgraphics", "Graphics"),
     ("predefclipart", "Clip-arts"),
+    ("predefcliparts", "Clip-arts"),
     ("predeftones", "Tones"),
     ("predefrecordings", "Recordings"),
     ("predefthemes", "Themes"),
@@ -29,6 +30,17 @@ const ALIASES: [(&str, &str); 16] = [
     ("predefplaylist", "Playlists"),
     ("predefhiddenfolder", "Hidden"),
 ];
+
+/// The phone's own name of a predefined folder a person names by its menu name (`Music files`: `predefmusic`), any case;
+/// a name that is already the phone's, or no predefined folder's, as it is. Where two aliases share a menu name the first
+/// is given: name such a folder by the phone's own name.
+#[must_use]
+pub fn alias_of(name: &str) -> &str {
+    ALIASES
+        .iter()
+        .find(|(alias, words)| alias.eq_ignore_ascii_case(name) || words.eq_ignore_ascii_case(name))
+        .map_or(name, |(alias, _)| alias)
+}
 
 /// A folder's name for a person: a predefined folder's by its menu name, else its own, its hidden characters left out.
 #[must_use]
@@ -48,9 +60,14 @@ pub enum Place {
     Java,
     /// In the message store: its files' names hold the senders' numbers.
     Messages,
+    /// On the memory card, under [`CARD`]: the reader says so, whatever the folders' names.
+    Card,
     /// Anywhere else.
     Other,
 }
+
+/// The folder a memory card's files are listed in.
+pub const CARD: &str = "Memory card";
 
 /// The names of `folder` as [`shown`] gives them, lower case.
 fn plain(folder: &[String]) -> Vec<String> {

@@ -6,7 +6,7 @@
 //! - **`registry check`** (the fast tier's step `check-registry`): the JSON Schema
 //!   (`schemas/ngfxe.registry-1.schema.json`) and the example index (`schemas/examples/registry.json`) held to
 //!   `ngfxe-registry`: the schema a 2020-12 schema naming the reader's schema ids and limits (each changed in a copy a
-//!   test finds), a `$defs` entry for every kind read (`flash-image/1`), and the example read whole, every entry a
+//!   test finds), a `$defs` entry for every kind read (`flash-image/1`, `flash-image/2`), and the example read whole, every entry a
 //!   flash image the reader takes, written back byte for byte. That the reader and the schema agree on every document
 //!   is held by a JSON Schema validator in the web core's tests (`test/registry-schema.test.ts`).
 //! - **`registry keys --repo ACCOUNT/NAME [--secret NAME] [--replace]`**: the one-time setup of a fork's or a
@@ -271,11 +271,12 @@ fn schema_findings(schema: &serde_json::Value) -> Vec<String> {
                 .any(|c| text_at(c, "/if/properties/kind/const") == Some(kind) && c.pointer("/then/$ref").is_some())
         })
     };
-    if !defines(ngfxe_images::listing::KIND) {
-        out.push(format!(
-            "{SCHEMA_FILE}: no sub-schema for the kind `{}`, which the programs read",
-            ngfxe_images::listing::KIND
-        ));
+    for kind in [ngfxe_images::listing::KIND, ngfxe_images::listing::KIND_MEDIA] {
+        if !defines(kind) {
+            out.push(format!(
+                "{SCHEMA_FILE}: no sub-schema for the kind `{kind}`, which the programs read"
+            ));
+        }
     }
     out
 }
@@ -294,7 +295,7 @@ fn example_findings(text: &str) -> Vec<String> {
             }
         }
     }
-    match ngfxe_images::listing::read(text.as_bytes(), ngfxe_images::listing::VERSION) {
+    match ngfxe_images::listing::read(text.as_bytes(), ngfxe_images::listing::Reads::ONE) {
         Err(e) => out.push(format!("{EXAMPLE}: {e}")),
         Ok(l) => out.extend(l.skipped.iter().map(|s| format!("{EXAMPLE}: not a flash image: {s}"))),
     }

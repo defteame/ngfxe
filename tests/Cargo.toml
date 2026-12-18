@@ -30,6 +30,8 @@ ngfxe-testkit.workspace = true
 ngfxe-digest.workspace = true
 # console, library index, placement, files
 ngfxe-host.workspace = true
+# the canned internet in process
+ngfxe-host-fetch.workspace = true
 # the UPP node, the machine it runs in and its assembly
 ngfxe-assembly.workspace = true
 ngfxe-emu-machine.workspace = true
@@ -67,6 +69,8 @@ ngfxe-fw-core.workspace = true
 ngfxe-fw-host.workspace = true
 # a phone's files out of its die, held to the phone's own listing
 ngfxe-fw-media.workspace = true
+# a memory card's image, as a session lays it
+ngfxe-card.workspace = true
 # the image facts: the DSP's top bank, the chain's MCU answers
 ngfxe-fw-mcu.workspace = true
 # the virtual PC in process (`virtual-pc`, which the web build leaves out)
@@ -139,14 +143,17 @@ ngfxe-fw-crypt.workspace = true
 ngfxe-fw-analyze.workspace = true
 # the N-version reference the Lead3 traces replay on
 ngfxe-c55x-ref.workspace = true
-# the translator in lockstep with the interpreter, on synthetic programs and recorded worlds; its compile schedules
-ngfxe-xlat.workspace = true
-ngfxe-xlat-c55x.workspace = true
+# the translator in lockstep with the interpreter, on synthetic programs and recorded worlds; its compile schedules; the
+# hardware extensions' bundles in its blocks (`copr`)
+ngfxe-xlat = { workspace = true, features = ["copr"] }
+ngfxe-xlat-c55x = { workspace = true, features = ["copr"] }
 ngfxe-xlat-testkit = { workspace = true, features = ["lsd1"] }
 # the desktop executor under the same checks
-ngfxe-xlat-native.workspace = true
+ngfxe-xlat-native = { workspace = true, features = ["copr"] }
 # the browser's executor and maker natively: translators sharing one maker (`xlat_synth`'s `away`)
-ngfxe-xlat-wasm.workspace = true
+ngfxe-xlat-wasm = { workspace = true, features = ["copr"] }
+# the A-DSP's hardware extensions beside the synthetic programs' cores (`xlat_synth`'s `copr`)
+ngfxe-ip-tiku.workspace = true
 
 # the PDA generation's counters, checked against the 6230's timer table
 ngfxe-ip-wd2.workspace = true
@@ -246,7 +253,12 @@ required-features = ["tiku"]
 
 [[test]]
 name = "tiku_radio"
-harness = false              # the 6230 on the virtual network: camp, calls and short messages both ways
+harness = false              # the 6230 on the virtual network: camp, calls and messages both ways, packet data
+required-features = ["tiku"]
+
+[[test]]
+name = "tiku_devices"
+harness = false              # the 6230's plugs, its battery, its FM radio and its camera
 required-features = ["tiku"]
 
 [[test]]
@@ -260,7 +272,20 @@ harness = false              # the 6230's front panel and lights from its node
 required-features = ["tiku"]
 
 [[test]]
+name = "tiku_card"           # the 6230's memory card by the phone's own menus
+required-features = ["tiku"]
+
+[[test]]
+name = "tiku_content"        # the 6230's music and clips over the cable and on its card, played; a card's file deleted over the cable
+required-features = ["tiku"]
+
+[[test]]
 name = "tiku_media"          # a machine with a NOR and a NAND saves, loads and replays exactly; no firmware
+required-features = ["tiku"]
+
+[[test]]
+name = "tiku_load"
+harness = false              # the real-time suite's rows on the 6230 with no timing, `ngfxe` as a child
 required-features = ["tiku"]
 
 [[test]]
@@ -437,6 +462,10 @@ name = "snapshot_plans"
 harness = false         # the 15 snapshot plans; the long tier's switch, ngfxe as a child
 
 [[test]]
+name = "snapshot_versions"
+harness = false            # a section's version before its own read as its own, on the 3220's die; ngfxe as a child
+
+[[test]]
 name = "poc_link"
 harness = false   # two phones on the push-to-talk link, two ngfxe children; the long tier's switch
 
@@ -463,6 +492,10 @@ harness = false     # HLE mode's speech server answers as the DSP's code
 [[test]]
 name = "hle_audio"
 harness = false    # HLE mode's sound after the synthesiser against LLE mode's
+
+[[test]]
+name = "xlat_carry"
+harness = false     # the translators carried from one session into a second one, against a cold one
 
 [[test]]
 name = "xlat_lockstep"
@@ -499,3 +532,7 @@ harness = false     # downlink speech through the DSP's decoders against the sta
 [[test]]
 name = "assembled_firmware"
 harness = false             # the firmware trials on the runner's machine, over the corpus
+
+[[test]]
+name = "volume_trial"
+harness = false       # --ignored: each sound at its setting's level, the defaults at the boards' references

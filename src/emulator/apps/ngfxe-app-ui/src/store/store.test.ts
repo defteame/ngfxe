@@ -1165,7 +1165,8 @@ describe("the window's commands", () => {
     expect(cmd).toHaveBeenLastCalledWith({ cmd: "full_speed", on: true });
     h.store.getState().runCommand("power");
     expect(cmd).toHaveBeenLastCalledWith({ cmd: "power" });
-    expect(h.store.getState().notice?.text).toBe("Power key held");
+    // a phone that is on: switching off, its state says so until it is off (`./power.test.ts`)
+    expect(h.store.getState().phone?.poweringOff).toBeTypeOf("number");
   });
 
   it("the dialogs, the snapshots, the screenshot at the screen's scale, the zoom", async () => {

@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ngfxe.com/schemas/ngfxe.test-media-1.schema.json",
+  "title": "ngfxe test media record, version 1",
+  "description": "The test media's record, test-media.yaml in the assets repository's test-media/ folder (modules/ngfxe-assets/test-media/ in ngfxe): each picture, sound and clip the project made from synthetic sources for the real-time suite, with its size, SHA-256, licence and the line of the folder's README whose command makes it again. Written in ngfxe's YAML subset; this schema holds the YAML read as JSON. ngfxe's guard passes a file of the folder only as its entry records it; `cargo xtask assets attribution` holds each entry to its file, its licence to the project's own and its recipe to a line of the README that runs ffmpeg, and the text to its canonical form. Unknown fields are refused.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["about", "files"],
+  "properties": {
+    "about": {
+      "type": "string",
+      "description": "What the record is, in a sentence or two."
+    },
+    "files": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/file" },
+      "description": "The test media, an entry each."
+    }
+  },
+  "$defs": {
+    "file": {
+      "type": "object",
+      "description": "A test medium.",
+      "additionalProperties": false,
+      "required": ["file", "bytes", "sha256", "licence", "recipe"],
+      "properties": {
+        "file": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$",
+          "description": "Its name in the folder."
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Its length in bytes."
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "description": "Its SHA-256, lowercase hex."
+        },
+        "licence": {
+          "const": "MPL-2.0",
+          "description": "Its licence's SPDX identifier: the project's own."
+        },
+        "recipe": {
+          "type": "string",
+          "pattern": "^README\\.md:[1-9][0-9]*$",
+          "description": "The line of the folder's README whose command makes it again, README.md:<line>."
+        }
+      }
+    }
+  }
+}

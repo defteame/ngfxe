@@ -14,10 +14,10 @@
   "npl5-v0317"
  ],
  "_dies": {
-  "npl5-v0317": "451b0adc882cd63c6f003144979dc1ff16d4cea173f1e83ecd66c41c3a0ee040"
+  "npl5-v0317": "ae7db99b4b97e03055d9d349bc59ffcbb74063d328f9335116da2e2cee9fd832"
  },
  "_behaviour": {
-  "npl5-v0317": 31
+  "npl5-v0317": 34
  },
  "alarm": {
   "*": {
@@ -1088,6 +1088,50 @@
    ]
   }
  },
+ "network-time": {
+  "*": {
+   "idle": [
+    "F6A1DAA379B15759"
+   ],
+   "menu": [
+    "E4252134C04E9577"
+   ],
+   "settings": [
+    "0EFB6D25874FF79B"
+   ],
+   "time-set": [
+    "C8127EFBD516BB36"
+   ]
+  }
+ },
+ "network-time-ask": {
+  "*": {
+   "asks": [
+    "A56E9EC672452556"
+   ],
+   "au-ask": [
+    "77F533E5A7E3CAA1"
+   ],
+   "au-values": [
+    "60090EF16B905099"
+   ],
+   "idle": [
+    "F6A1DAA379B15759"
+   ],
+   "idle-au": [
+    "F6A1DAA379B15759"
+   ],
+   "menu": [
+    "E4252134C04E9577"
+   ],
+   "settings": [
+    "0EFB6D25874FF79B"
+   ],
+   "time-set": [
+    "C8127EFBD516BB36"
+   ]
+  }
+ },
  "ota-gps": {
   "*": {
    "at-link": [
@@ -1293,6 +1337,31 @@
    ],
    "radio-91": [
     "47A985D050F74F2B"
+   ]
+  }
+ },
+ "service-codes": {
+  "*": {
+   "h3370": [
+    "ACA6FA18C98E7238"
+   ],
+   "h4720": [
+    "ACA6FA18C98E7238"
+   ],
+   "idle": [
+    "F6A1DAA379B15759"
+   ],
+   "s3370": [
+    "ACA6FA18C98E7238"
+   ],
+   "s4720": [
+    "ACA6FA18C98E7238"
+   ],
+   "sh7230": [
+    "2F5BD2A7F88EE303"
+   ],
+   "version": [
+    "D5B46AFA18B769CA"
    ]
   }
  },

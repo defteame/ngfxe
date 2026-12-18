@@ -8,14 +8,17 @@ import { describe, expect, it, vi } from "vitest";
 import { createMockCore } from "../core/mock";
 import { fakeDeps, started } from "../test/harness";
 import { createAppStore } from "./store";
-import { audioQueueOf, PAGE_DEFAULT, QUEUE_COST, QUEUES } from "./audioQueue";
+import { audioQueueOf, PAGE_DEFAULT, QUEUE_COST, QUEUES, queueMsOf } from "./audioQueue";
 
 describe("the sound's queue", () => {
-  it("offers off, 0.4, 0.8, 1.5 and 2 s, says what it does, and reads back only what it offers", () => {
-    expect(QUEUES.map((q) => q.ms)).toEqual([0, 400, 800, 1500, 2000]);
-    expect(QUEUES.map((q) => q.words)).toEqual(["Off", "0.4 s", "0.8 s", "1.5 s", "2 s"]);
+  it("offers off, adaptive, 0.4, 0.8, 1.5 and 2 s, says what it does, and reads back only what it offers", () => {
+    expect(QUEUES.map((q) => q.ms)).toEqual([0, "adaptive", 400, 800, 1500, 2000]);
+    expect(QUEUES.map((q) => q.words)).toEqual(["Off", "Adaptive", "0.4 s", "0.8 s", "1.5 s", "2 s"]);
     // the longest the sound's ring holds with the trim's room (`@ngfxe/core`'s `src/audio-ring.ts`)
-    expect(Math.max(...QUEUES.map((q) => q.ms))).toBe(AUDIO_QUEUE_MAX_MS);
+    expect(Math.max(...QUEUES.map((q) => queueMsOf(q.ms)))).toBe(AUDIO_QUEUE_MAX_MS);
+    // adaptive: kept as its word, its cushion 1.5 s when armed
+    expect(audioQueueOf("adaptive", 800)).toBe("adaptive");
+    expect(queueMsOf("adaptive")).toBe(1500);
     expect(PAGE_DEFAULT).toBe(1500);
     expect(QUEUE_COST).toBe("Smooths tunes when the emulator runs slow.");
     expect(audioQueueOf("400", 800)).toBe(400);

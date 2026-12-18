@@ -8,8 +8,13 @@
 //! - 0.1 s later it answers as a modem: `at&f` with OK, `ati3` with its name, and `ati3` again from a snapshot taken
 //!   between the two;
 //! - `at*nokiafbus` brings FBUS back with no restart: version requests from 0x10 and 0x0C are answered, and 4,000 bytes
-//!   of a file come whole, as they came before the change;
+//!   of a file come whole, as they came before the change (on a phone with a file system: one without has no file to
+//!   read, and its product says so);
 //! - all of it a second time.
+//!
+//! A phone with no serial port on its cable checks what it does instead. The 2300 acknowledges 0xD7, as its router
+//! acknowledges a message for a resource nobody serves, then takes no notice of `at&f` and answers FBUS as before. The
+//! 8310 leaves 0xD7 unacknowledged and is not tried.
 //!
 //! The first `at&f`'s OK comes by the firmware's own timers, 1.97 s later on some builds and 2.14 s on others. PC Suite
 //! waits 2 s for it and looks again only when it is told to, so its first look finds a phone that speaks FBUS on the
@@ -38,6 +43,11 @@ const PIECE: usize = 4_000;
 /// The builds whose phone has no serial port on its cable: the 8310, which speaks FBUS alone there and leaves the
 /// request for one without even an acknowledgement \[C:run\].
 const FBUS_ALONE: &[&str] = &["nhm7-v0620"];
+/// The builds whose router acknowledges the request for a serial port that nothing serves, so their cable stays FBUS:
+/// the 2300 08.11 and the 1600 07.02. Their images hold no modem command (none of `CGMM`, `+CSQ` or `NOKIAFBUS` among
+/// their strings), and after the acknowledgement they never route the ring buffer to the cable, where the 6610i does
+/// 0.1 s after its own; the 1600 answers FBUS again after it \[C:run\].
+const NO_SERIAL_PORT: &[&str] = &["rm4-v0811", "rh64-v0702"];
 
 /// A phone with a PC's end of its cable in the trial's hands.
 struct Cable {
@@ -228,6 +238,41 @@ fn there_and_back(k: &mut Cable, c: &mut Checks, name: &str) -> Result<u32, Fail
     Ok(waited)
 }
 
+/// PC Suite's opening on a phone whose cable has no serial port: 0xD7 acknowledged, `at&f` unheard before and after
+/// it, and the version answered over FBUS after it to both PC devices.
+fn stays_fbus(k: &mut Cable, c: &mut Checks, designator: &str) -> Result<(), Failed> {
+    k.heard.clear();
+    k.send(b"at&f\r\n\0");
+    k.run(k.ms * 3_000)?;
+    c.eq("what at&f gets from FBUS", k.heard.len(), 0)?;
+
+    let mut suite = ScriptedPc::new(DEV_PC_PHONET, Dialect::Gnokii);
+    c.ok("0xD7 fits", suite.send(TO_SERIAL.0, TO_SERIAL.1, 4))?;
+    for _ in 0..109 {
+        let _ = k.exchange(&mut suite, TO_SERIAL.0);
+        k.run(k.ms)?;
+    }
+    c.eq(
+        "0xD7's acknowledgement",
+        (suite.n_acks_rx, suite.last_ack_type),
+        (1, TO_SERIAL.0),
+    )?;
+
+    k.heard.clear();
+    k.send(b"at&f\r\n\0");
+    k.run(k.ms * 3_000)?;
+    c.eq("what at&f gets after 0xD7", k.heard.len(), 0)?;
+    for dev in [DEV_PC_PHONET, DEV_PC] {
+        let mut pc = ScriptedPc::new(dev, Dialect::Gnokii);
+        let answer = k.ask(&mut pc, VERSION)?;
+        c.ok(
+            &format!("the version for {dev:#04x} after 0xD7"),
+            String::from_utf8_lossy(&answer).contains(designator),
+        )?;
+    }
+    Ok(())
+}
+
 /// The trial on one build.
 fn cable_serial(build: &'static str, c: &mut Checks) -> Result<(), Failed> {
     let die = die(build).ok_or_else(|| fail("the die vanished"))?;
@@ -239,9 +284,20 @@ fn cable_serial(build: &'static str, c: &mut Checks) -> Result<(), Failed> {
         DspChoice::default()
     };
     let mut k = Cable::open(build, &die, dsp)?;
+    if NO_SERIAL_PORT.contains(&build) {
+        stays_fbus(&mut k, c, b.product.designator)?;
+        say(&format!(
+            "{build}: no serial port on the cable: 0xD7 acknowledged, at&f unheard, FBUS answered after it"
+        ));
+        return Ok(());
+    }
     let mut pc = ScriptedPc::new(DEV_PC, Dialect::Gnokii);
-    let file = k.file(&mut pc)?;
-    let before = k.read(&mut pc, file)?;
+    let file = if b.product.abilities.files.value() == Some(false) {
+        None
+    } else {
+        let id = k.file(&mut pc)?;
+        Some((id, k.read(&mut pc, id)?))
+    };
     let mut waits = Vec::new();
     for time in ["first", "second"] {
         waits.push(there_and_back(&mut k, c, name)?);
@@ -253,11 +309,13 @@ fn cable_serial(build: &'static str, c: &mut Checks) -> Result<(), Failed> {
                 String::from_utf8_lossy(&answer).contains(b.product.designator),
             )?;
         }
-        let mut pc = ScriptedPc::new(DEV_PC, Dialect::Gnokii);
-        c.ok(
-            &format!("4,000 bytes of a file after the {time} time"),
-            k.read(&mut pc, file)? == before,
-        )?;
+        if let Some((id, before)) = &file {
+            let mut pc = ScriptedPc::new(DEV_PC, Dialect::Gnokii);
+            c.ok(
+                &format!("4,000 bytes of a file after the {time} time"),
+                k.read(&mut pc, *id)? == *before,
+            )?;
+        }
     }
     say(&format!(
         "{build}: PC Suite's opening answered twice ({name}; at&f's OK after {waits:?} ms), FBUS back each time"

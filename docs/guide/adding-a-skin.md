@@ -248,7 +248,7 @@ Notes:
   `"pinned": true`. The fit never moves a pinned outline, and the check does not hold it to the threshold
   ([`pinned`](../formats/skin.md#caps)).
 - The check refuses any other outline below the threshold, apart from the keys of a cap, unless it is listed as `low`
-  in the assets repository's `skins/fit-list.json` ([the built-in packages](../formats/skin.md#the-built-in-packages)).
+  in the assets repository's `skins/fit-list.yaml` ([the built-in packages](../formats/skin.md#the-built-in-packages)).
   The commit that lists it says why.
 
 ## 6. Lights
@@ -324,7 +324,7 @@ Each package has a `README.md` beside it, as the built-in ones do. It says:
 
 A pack leaves it out.
 
-The assets' `ATTRIBUTION.tsv` has a row per picture, made from the manifests. Regenerate it with
+The assets' `ATTRIBUTION.yaml` has an entry per picture, made from the manifests. Regenerate it with
 `cargo xtask assets attribution`, never by hand, and commit it with the package.
 
 To make the skin a phone's default, its product's `default_skin` names it
@@ -332,7 +332,7 @@ To make the skin a phone's default, its product's `default_skin` names it
 
 ## 9. Submit it
 
-1. Open a pull request to the assets repository with the package's folder and `ATTRIBUTION.tsv`.
+1. Open a pull request to the assets repository with the package's folder and `ATTRIBUTION.yaml`.
 2. Link the original photograph in the pull request's description (its source, and its archived copy where it was
    published), so it can be kept with the other originals.
 
@@ -378,7 +378,7 @@ What `cargo xtask skins take` does:
   and the page's [step 8, the README and the attribution](#8-the-readme-and-the-attribution).
 - Before writing, it holds the package to `cargo xtask skins check`, updating the fit list's outlines below the
   threshold and naming each one that joins or leaves it.
-- Then it regenerates `ATTRIBUTION.tsv` and the skins' tap cases (`skin-cases.json`, as `cargo xtask gen ts` does).
+- Then it regenerates `ATTRIBUTION.yaml` and the skins' tap cases (`skin-cases/`, as `cargo xtask gen ts` does).
 - An export with nothing changed writes nothing.
 
 ## A worked example: the 6220 in dark grey
@@ -387,8 +387,10 @@ The package `rh-20`'s look `grey` is one front view made as above:
 
 - The picture: Nokia's press photo of the 6220 from the front, a 624 × 1020 JPEG, with two archived captures (the
   archive's digest of each is the file's SHA-1).
-- The cutout: every default, `"cutout": {}`. That is a pure white ground, `tolerance` 8 and `band` 3 (the
-  white-to-phone ramp is 1 to 2 pixels wide).
+- The cutout: `band` 1 and four `holes`. With the defaults (`{}`: a pure white ground, `tolerance` 8, `band` 3) a thin
+  light line stays along the top and the sides, because the phone's dark rim ends in pixels that are half white ground.
+  So the ground is cut along the phone's edge instead, 1.6 pixels inside the photo's, with four outlines: above, right,
+  below and left.
 - The frame: the phone's outline (99..504, 38..972) and 16 pixels round it, `[83, 22, 437, 966]`.
 - The scale: 934 pixels for its published 107 mm, `8.73`.
 - The screen: the glass's edges at 183.25, 427.39, 216.45 and 462.19, rounded outward to `[183, 216, 245, 247]`, in

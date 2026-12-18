@@ -7,6 +7,7 @@
 
 mod build;
 mod capture;
+mod card;
 mod files;
 mod images;
 mod open;
@@ -35,7 +36,7 @@ use ngfxe_app_proto::protocol::{
 };
 use ngfxe_app_shell::native::folders::{PhoneDir, Roots, write_atomic};
 use ngfxe_app_shell::native::library::{self, Found};
-use ngfxe_app_shell::native::premade::Premade;
+use ngfxe_app_shell::native::premade::{Lay, Ours, Premade, This};
 use ngfxe_hostlink::TcpEndpoint;
 
 pub(super) use self::capture::HostDevices;
@@ -65,6 +66,10 @@ pub(super) enum In {
     Exported(String, Result<PathBuf, String>, Option<u32>),
     /// *Export image…*'s file written (where), or why not, and the request it answers.
     ImageExported(String, Result<PathBuf, String>, Option<u32>),
+    /// A memory card's file made for a phone, or why not.
+    CardMade(Result<Vec<u8>, String>, Option<u32>),
+    /// *Save card image…*'s file written, or why not.
+    CardSaved(String, Result<PathBuf, String>, Option<u32>),
     /// The host's cameras and microphones, listed on a thread (or why not).
     Devices(Vec<String>, Vec<String>, Option<String>),
     /// The pre-built images' state changed (an offer loaded, a download's progress or end).
@@ -137,6 +142,9 @@ struct Core {
     windows: bool,
     sound: bool,
     audio_said: bool,
+    /// What a key leaves queued of a held cushion, milliseconds (a run's own setting: `Command::AudioQueue`'s
+    /// `floor_ms`; never kept).
+    floor_ms: u32,
     /// The sound's gap records taken so far (the census).
     gaps_seen: u32,
     /// The running phone (boxed: the core thread's frame holds the core, under `clippy.toml`'s stack bound).
@@ -184,6 +192,10 @@ struct Core {
     /// The `open`s that came before the first scan (a phone's own DSP starts a new core, the shell's `core_start`, and
     /// the page opens the phone at once), each with its request's id, served in order once the scan is in.
     open_after_scan: VecDeque<(Command, Option<u32>)>,
+    /// The memory card made last, as its file, until it goes into a phone.
+    made_card: Option<Vec<u8>>,
+    /// The files the host's dialog gave last for a card, until they go onto one (`Command::CardAdd`).
+    card_files: Vec<PathBuf>,
     /// The request being served (its id, the envelope's `req`): what the core sends while serving it carries the id. On
     /// this thread a command is served whole, and its later steps (a dialog's answer, a file written, a phone made once
     /// the scan lists it) take its id back while they run.
@@ -194,6 +206,8 @@ struct Core {
     keymap_path: PathBuf,
     /// The command line's image, listed at `hello` (once).
     image: Option<PathBuf>,
+    /// This build's identity for the translators' stores (`inputs::build_identity`), read as it is first needed.
+    build: std::cell::OnceCell<Option<String>>,
     stop: bool,
 }
 
@@ -230,11 +244,8 @@ pub(super) fn run(
         let me = me.clone();
         let mut p = Premade::new(
             &options.roots,
-            // what a pre-built image is judged by: the machine this core runs
-            ngfxe_app_shell::native::premade::This {
-                factory: crate::FACTORY_REV,
-                machine_behaviour: ngfxe_emu_session::MACHINE_BEHAVIOUR,
-            },
+            // what a pre-built image is judged by: the machines this core runs
+            ours(),
             Some(Arc::new(move || {
                 let _ = me.send(In::Premade);
             })),
@@ -243,6 +254,7 @@ pub(super) fn run(
         p
     };
     let mut c = Core {
+        floor_ms: ngfxe_app_proto::protocol::sound_ring::KEY_FLOOR_MS,
         dialogs: Arc::clone(&options.dialogs),
         window: Arc::clone(&options.window),
         running: Arc::clone(running),
@@ -277,8 +289,11 @@ pub(super) fn run(
         rescan: false,
         scanned: false,
         open_after_scan: VecDeque::new(),
+        made_card: None,
+        card_files: Vec::new(),
         serving: None,
         keys: ngfxe_app_shell::keys::Keys::new(),
+        build: std::cell::OnceCell::new(),
         stop: false,
     };
     loop {
@@ -324,6 +339,25 @@ pub(super) fn run(
     c.shut();
 }
 
+/// What this core makes dies with: its factory revision and machine behaviour, and the pairs of the lays with their
+/// own in this build (`ngfxe_emu_factory::own_pairs`), whose pre-built images it is offered.
+fn ours() -> Ours {
+    let lay = |(procedure, (factory, machine_behaviour)): (&str, (u32, u32))| Lay {
+        procedure: procedure.to_owned(),
+        by: This {
+            factory,
+            machine_behaviour,
+        },
+    };
+    Ours {
+        this: This {
+            factory: crate::FACTORY_REV,
+            machine_behaviour: ngfxe_emu_session::MACHINE_BEHAVIOUR,
+        },
+        lays: ngfxe_emu_factory::own_pairs().into_iter().map(lay).collect(),
+    }
+}
+
 /// A path as the driver names files: `/`-separated (Windows takes them).
 fn slash(p: &Path) -> String {
     p.display().to_string().replace('\\', "/")
@@ -367,6 +401,11 @@ fn scan(roots: &Roots, recent: &[String], defaults: &PhoneOptions) -> Scanned {
 }
 
 impl Core {
+    /// This build's identity for the translators' stores ([`crate::native::inputs::build_identity`]), read once.
+    fn build(&self) -> Option<&str> {
+        self.build.get_or_init(crate::native::inputs::build_identity).as_deref()
+    }
+
     fn post(&self, e: &Event) {
         self.services.outlet.event(event_json(e, self.serving));
     }
@@ -446,7 +485,7 @@ impl Core {
 
     /// The sound's output, started with the first phone that has sound (a host without a device runs silent, reported
     /// once). The queue before sound plays, as the launcher keeps it in `audio.toml`, is given to the output now.
-    fn audio_queue(&mut self, ms: u32) {
+    fn audio_queue(&mut self, ms: u32, adaptive: bool) {
         use ngfxe_app_shell::native::audiofile;
         if !ngfxe_app_proto::protocol::sound_ring::QUEUES_MS.contains(&ms) {
             self.notice(Notice::error(format!(
@@ -454,12 +493,37 @@ impl Core {
             )));
             return;
         }
-        if let Err(e) = audiofile::save(&self.roots.config, ms) {
+        if let Err(e) = audiofile::save(&self.roots.config, ms, adaptive) {
             self.notice(Notice::error(format!("The sound's queue was not kept: {e}")));
         }
         self.queue_to_output(ms);
+        self.adaptive_to_output(adaptive);
         if let Some(p) = self.phone.as_mut() {
             p.audio_queue(ms);
+            p.audio_adaptive(adaptive);
+        }
+    }
+
+    /// What a key leaves queued of a held cushion (a run's own setting, never kept in `audio.toml`): the output's and
+    /// the phone's model ring's.
+    fn audio_floor(&mut self, ms: u32) {
+        if let Some((sink, _)) = self.services.audio.as_ref() {
+            let samples = ms * crate::native::audio::PCM_RATE / 1_000;
+            sink.shared().floor.store(samples, std::sync::atomic::Ordering::Relaxed);
+        }
+        self.floor_ms = ms;
+        if let Some(p) = self.phone.as_mut() {
+            p.audio_floor(ms);
+        }
+    }
+
+    /// The output's queue adaptive or not: switched on, it starts calm, in step with the picture.
+    fn adaptive_to_output(&self, on: bool) {
+        if let Some((sink, _)) = self.services.audio.as_ref() {
+            let s = sink.shared();
+            if s.adaptive.swap(on, std::sync::atomic::Ordering::Relaxed) != on {
+                s.calm.store(on, std::sync::atomic::Ordering::Relaxed);
+            }
         }
     }
 
@@ -478,8 +542,11 @@ impl Core {
         match crate::native::audio::start() {
             Ok(a) => {
                 self.services.audio = Some(a);
-                // the queue as the launcher keeps it (`audio.toml`)
+                // the queue as the launcher keeps it (`audio.toml`), and the run's key floor
                 self.queue_to_output(ngfxe_app_shell::native::audiofile::read(&self.roots.config));
+                self.adaptive_to_output(ngfxe_app_shell::native::audiofile::read_adaptive(&self.roots.config));
+                let floor = self.floor_ms;
+                self.audio_floor(floor);
             }
             Err(e) => {
                 if !self.audio_said {
@@ -538,6 +605,16 @@ impl Core {
                 self.image_exported(name, r);
                 self.serving = None;
             }
+            In::CardMade(made, req) => {
+                self.serving = req;
+                self.card_made(made);
+                self.serving = None;
+            }
+            In::CardSaved(name, r, req) => {
+                self.serving = req;
+                self.card_saved(name, r);
+                self.serving = None;
+            }
             In::Devices(cameras, mics, error) => self.post(&Event::Devices { cameras, mics, error }),
             In::Premade => self.premade_changed(),
             In::Drag(paths) => self.dragging(paths.as_deref()),
@@ -574,6 +651,30 @@ impl Core {
                 self.serving = None;
             }
             Err(message) => self.post(&Event::Error { message }),
+        }
+    }
+
+    /// The camera's own source chosen while the phone runs: the test card, or a picture read from its path. Never
+    /// inlined: [`Self::command`] is one deep frame already (`clippy::large_stack_frames`).
+    #[inline(never)]
+    fn camera_source(&mut self, scene: &str, path: &str) {
+        let own = match crate::driver::OwnSceneChoice::parse(scene) {
+            Ok(crate::driver::OwnSceneChoice::Pattern) => Some(crate::driver::OwnScene::Pattern),
+            Ok(crate::driver::OwnSceneChoice::File) => match ngfxe_hostlink::frontend::inputs::camera(path) {
+                Ok(s) => Some(crate::driver::OwnScene::picture(s)),
+                // the camera keeps what it saw
+                Err(_) => {
+                    self.notice(crate::driver::picture_unread(path));
+                    None
+                }
+            },
+            Err(why) => {
+                self.notice(why);
+                None
+            }
+        };
+        if let Some(own) = own {
+            let _ = self.with_phone(|p, host| p.live(crate::driver::Live::Own(own), host));
         }
     }
 
@@ -618,6 +719,16 @@ impl Core {
             Command::Reset { key } => self.reset(&key),
             Command::Export { key, without_history } => self.export(&key, !without_history),
             Command::ExportImage { key, name, snapshot } => self.export_image(&key, &name, snapshot.as_deref()),
+            Command::MakeCard { from, mb } => self.make_card(from, mb),
+            Command::InsertCard { key, from, replace } => self.insert_card(&key, from, replace),
+            Command::TakeOutCard { key, replace } => self.take_out_card(&key, replace),
+            Command::SaveCard { key, name } => self.save_card(&key, &name),
+            Command::PickCardFiles => self.pick_card_files(),
+            Command::CardAdd { key, folder } => self.card_add(&key, &folder),
+            Command::CardDelete { key, files } => self.card_delete(&key, &files),
+            Command::ReadCard { .. } | Command::WriteCard { .. } => {
+                self.failed("Memory card: the desktop's core changes a card itself");
+            }
             // a phone opened before the core knows its phones (a new core: the first scan under way) waits for it
             open @ Command::Open { .. } if !self.scanned && self.scanning => {
                 self.open_after_scan.push_back((open, self.serving));
@@ -634,7 +745,8 @@ impl Core {
                 dim,
                 margin,
                 plain,
-            } => self.display(Drawing::asked(scale, dim, margin, plain)),
+                strength,
+            } => self.display(Drawing::asked(scale, dim, margin, plain, strength)),
             // the host plays the sound (`host_audio`): a worklet's port has nothing to carry
             Command::Audio => {}
             Command::WriteConfig { name, text } => self.write_config(&name, text),
@@ -720,26 +832,7 @@ impl Core {
                 let _ = self.with_phone(|p, host| p.live(crate::driver::Live::Card(lines), host));
             }
             // the camera's own source chosen while the phone runs: the test card, or a picture read from its path
-            Command::CameraSource { scene, path } => {
-                let own = match crate::driver::OwnSceneChoice::parse(&scene) {
-                    Ok(crate::driver::OwnSceneChoice::Pattern) => Some(crate::driver::OwnScene::Pattern),
-                    Ok(crate::driver::OwnSceneChoice::File) => match ngfxe_hostlink::frontend::inputs::camera(&path) {
-                        Ok(s) => Some(crate::driver::OwnScene::picture(s)),
-                        // the camera keeps what it saw
-                        Err(_) => {
-                            self.notice(crate::driver::picture_unread(&path));
-                            None
-                        }
-                    },
-                    Err(why) => {
-                        self.notice(why);
-                        None
-                    }
-                };
-                if let Some(own) = own {
-                    let _ = self.with_phone(|p, host| p.live(crate::driver::Live::Own(own), host));
-                }
-            }
+            Command::CameraSource { scene, path } => self.camera_source(&scene, &path),
             Command::WatchUses { on } => {
                 let _ = self.with_phone(|p, host| p.live(crate::driver::Live::WatchUses(on), host));
             }
@@ -774,13 +867,17 @@ impl Core {
             Command::Storage => self.storage(),
             Command::RemoveLeftovers => self.remove_leftovers(),
             Command::ClearData => self.clear_data(),
+            Command::ClearCache => self.clear_cache(),
             Command::Dsp { dsp } => {
                 if let Err(e) = ngfxe_app_shell::native::dspfile::save(&self.roots.config, &dsp.choice()) {
                     self.notice(Notice::error(format!("The DSP choice was not kept: {e}")));
                 }
             }
             // the sound's queue: kept, and the output's from now
-            Command::AudioQueue { ms } => self.audio_queue(ms),
+            Command::AudioQueue { ms, floor_ms, adaptive } => {
+                self.audio_queue(ms, adaptive.unwrap_or(false));
+                self.audio_floor(floor_ms.unwrap_or(ngfxe_app_proto::protocol::sound_ring::KEY_FLOOR_MS));
+            }
             // the page's network: the desktop's phones reach the internet through this computer, never a gateway
             Command::Online { .. } => {}
             // the phones and their snapshots (`phones`)
@@ -854,6 +951,7 @@ impl Core {
             }),
             // the sound's queue (`audio.toml`: off unless chosen)
             audio_queue: Some(ngfxe_app_shell::native::audiofile::read(&self.roots.config)),
+            audio_adaptive: Some(ngfxe_app_shell::native::audiofile::read_adaptive(&self.roots.config)),
             unavailable: Vec::new(),
         });
         // an installed skin package a built-in one hides: kept, and said, with the way to show it

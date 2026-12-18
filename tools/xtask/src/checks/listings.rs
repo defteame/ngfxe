@@ -8,7 +8,7 @@
 //!
 //! The offer itself is made by the deploy from the images' index (never by a publish), which reads this file
 //! through [`Listings::parse`] and keeps each environment's builds ([`Listings::listed`]);
-//! `cargo xtask check-listings` holds the file to [`Listings::check`] and to `ngfxe_catalogue::CATALOGUE`'s builds
+//! `cargo xtask check-listings` holds the file to [`Listings::check`] and to the hosted factory's builds
 //! ([`check`]: every build it names a die the factory makes -- a registered build with pins, its reference variant, a
 //! variant of its, or laid without its product file, `ngfxe_catalogue::ids::read_die_id`; the fast tier's step).
 //! Nothing in it is secret.
@@ -141,7 +141,7 @@ pub(crate) const LISTINGS: &str = "deploy/images/listings.toml";
 /// Whether the factory makes the die `id`.
 fn a_die_the_factory_makes(id: &str) -> bool {
     let die = ngfxe_catalogue::ids::read_die_id(id);
-    ngfxe_catalogue::CATALOGUE
+    ngfxe_catalogue::catalogue::IMAGE_CATALOGUE
         .build(die.build)
         .is_some_and(|(_, b)| b.pins.is_some())
 }

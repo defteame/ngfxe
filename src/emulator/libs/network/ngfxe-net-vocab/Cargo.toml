@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 [package]
 name = "ngfxe-net-vocab"
-description = "Network words the machine and its hosts share: --net choices, relay rules, internet and push-to-talk limits, routes, bands"
+description = "Network words the machine and its hosts share: --net choices, relay rules, internet and push-to-talk limits, routes, bands, the parts of a text"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

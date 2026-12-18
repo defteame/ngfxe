@@ -131,6 +131,9 @@ pub struct Laid {
     /// Where the PMM is laid (`0x01A00000` for a product file's store), when one was.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pmm_base: Option<String>,
+    /// The NAI file, deciphered, where one was laid (a Series 30 package's); absent otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nai: Option<Fingerprint>,
 }
 
 /// Stage A: the first boot and the content extraction.

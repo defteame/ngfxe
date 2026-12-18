@@ -234,6 +234,25 @@ fn the_acknowledge_edge_and_level() {
     assert_eq!(b.refused(), (0, 0, 0, 0, 0));
 }
 
+/// The raises counted are the inputs' rises: a line held high and raised again counts once, whether edge or level (the
+/// node raises a level line at each look at its lines, so a count of those would follow how often it looks), and again after
+/// a fall.
+#[test]
+fn a_raise_is_counted_at_the_input_s_rise() {
+    let mut cfg = IcvConfig::tiku();
+    cfg.edge[0] = !(1 << 26);
+    let mut c = Icv::new(&cfg);
+    for _ in 0..3 {
+        c.raise(0, 2).unwrap();
+        c.raise(0, 26).unwrap();
+    }
+    assert_eq!(c.n_raises, 2);
+    c.lower(0, 2);
+    c.lower(0, 26);
+    c.raise(0, 26).unwrap();
+    assert_eq!(c.n_raises, 3);
+}
+
 /// The nesting (bank 0's, the IRQ handler's): `FORBID` one deeper, `PERMIT` one shallower (a stray one counted, held
 /// at 0), `NESTCOUNT` read and set; the line held off while the depth is not 0, as the IRQ entry's own check expects.
 #[test]

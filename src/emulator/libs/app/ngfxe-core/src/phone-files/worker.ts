@@ -20,4 +20,7 @@ const module = new Promise<WebAssembly.Module>((ok, fail) => {
 runFilesWorker({
   default: async () => glue.default({ module_or_path: await module }),
   PhoneFiles: glue.PhoneFiles,
+  NewCard: glue.NewCard,
+  CardChange: glue.CardChange,
+  card_of_image: glue.card_of_image,
 });

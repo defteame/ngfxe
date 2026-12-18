@@ -106,6 +106,8 @@ ngfxe-node-upp = { workspace = true, features = ["dsp-lle"] }
 ngfxe-dsp-hle-mdi = { workspace = true, features = ["fixture"] }
 # the device tests' bench and fabrics (the scratch blocks' census, the SIM UART, the ports)
 ngfxe-device-bench = { workspace = true }
+# the UIF's masters for tests/mcu_sound.rs
+ngfxe-ip-upp = { workspace = true, features = ["fixture"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
 # the browser maker's side natively (`XlatMaker`'s routing unit tests)

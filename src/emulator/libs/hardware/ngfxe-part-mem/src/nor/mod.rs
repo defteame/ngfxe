@@ -11,6 +11,6 @@ pub mod planes;
 pub mod state;
 
 pub use attach::{NEVER, NorAttach, NorAttachConfig, NorDev, NorFetch, cmdset_for_mfr};
-pub use die::{CellOrder, Cmdset, Nor, NorConfig, NorError, NorJedec};
+pub use die::{CellOrder, Cmdset, Nor, NorConfig, NorError, NorJedec, ReadsKey};
 pub use geometry::{NorGeometry, NorRegion, NorTiming, sector_of};
 pub use state::{NorDieSection, NorSection};

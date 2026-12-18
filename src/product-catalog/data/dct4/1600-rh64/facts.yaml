@@ -23,11 +23,11 @@ summary:
   released: "2005-06"
   form_factor: null
   line: null
-  weight_g: null
-  size_mm: null
-  volume_cc: null
+  weight_g: 85
+  size_mm: "104 x 44.7 x 17.2"
+  volume_cc: 69
   display_in: null
-  battery_mah: null
+  battery_mah: 900
   photos: 1
   packages: 21
   mcu_sw_versions: 18
@@ -63,35 +63,56 @@ spec:
     value: null
     evidence: "[U]"
   dimensions:
-    value: null
-    evidence: "[U]"
+    value: "104 x 44.7 x 17.2 mm; 69 cc"
+    evidence: "[C:fw]"
+    source: "doc:rh64/1600_rh-64_service_manual p. 19"
   weight:
-    value: null
-    evidence: "[U]"
+    value: "85 g"
+    evidence: "[C:fw]"
+    source: "doc:rh64/1600_rh-64_service_manual p. 19"
+    note: "with the BL-5C battery"
   display:
-    value: null
-    evidence: "[U]"
+    value: "96 x 68 pixels, 65,536 colours, passive matrix (CSTN)"
+    evidence: "[C:fw]"
+    source: "doc:rh64/1600_rh-64_service_manual p. 17"
+    note: "the manual gives no size in inches"
   battery:
-    value: null
-    evidence: "[U]"
+    value: "BL-5C, Li-Ion, 900 mAh"
+    evidence: "[C:fw]"
+    source: "doc:rh64/1600_rh-64_service_manual p. 18, 19"
   endurance:
-    value: null
-    evidence: "[U]"
+    value: "talk up to 3 h; standby up to 300 h"
+    evidence: "[C:fw] [D]"
+    source: "doc:rh64/1600_rh-64_service_manual p. 19"
+    note: "the manual prints \"Up to 300 min\" for the standby time, after 180 min of talk: hours are meant"
   camera:
-    value: null
-    evidence: "[U]"
+    value: "none"
+    evidence: "[C:fw]"
+    source: "the catalog: parts.camera"
   memory:
-    value: null
-    evidence: "[U]"
+    value: "a phone book of up to 300 entries; no memory card and no files"
+    evidence: "[C:fw] [D]"
+    source: "doc:rh64/1600_rh-64_service_manual p. 18; the catalog: memory.card, firmware.tasks"
+    note: "no files: none of the 22 tasks of its software keeps a file system"
   connectivity:
-    value: null
-    evidence: "[U]"
+    value: "GSM 900/1800; a headset socket; no GPRS, infrared, Bluetooth or data cable"
+    evidence: "[C:fw] [D]"
+    source: "doc:rh64/1600_rh-64_service_manual p. 17; the catalog: identity.radio, parts.connector, parts.irda, parts.bluetooth, parts.usb, firmware.tasks"
+    note: "no GPRS: its software has no packet-data task; the same manual names GPRS on p. 183, in text it shares with another phone"
   media:
-    value: null
-    evidence: "[U]"
+    value: "20 polyphonic ringing tones; a hands-free speaker; a vibrating alert; three games, by the region the phone was sold in"
+    evidence: "[C:fw]"
+    source: "doc:rh64/1600_rh-64_service_manual p. 17, 18"
+    note: "the manual also names Java and multimedia messages, in text it shares with another phone; its software has neither"
   colours:
-    value: null
-    evidence: "[U]"
+    - value: "grey, blue and orange; grey and blue in Asia-Pacific"
+      evidence: "[C:fw]"
+      source: "doc:rh64/1600_rh-64_service_manual p. 19"
+      note: "the Xpress-on covers CC-232D"
+    - value: "light silver, black and blue silver, with a light or a dark chrome keymat"
+      evidence: "[C:fw]"
+      source: "doc:rh64/Service Bulletins/SB-002 version 9 (2008-10-02)"
+      note: "the spare parts' names of the front and back covers; an orange back cover was made for the operator Orange"
   price:
     value: null
     evidence: "[U]"
@@ -269,13 +290,16 @@ memory:
 
 parts:
   display:
-    value: "CSTN colour 96 x 68, 65536 colours per the feature list (the system chapter's shared text says 128 x 128)"
-    evidence: "[C:fw]"
-    source: "doc:rh64/1600_rh-64_service_manual p. 17, 168"
+    - value: "CSTN colour 96 x 68, 65536 colours per the feature list (the system chapter's shared text says 128 x 128)"
+      evidence: "[C:fw]"
+      source: "doc:rh64/1600_rh-64_service_manual p. 17, 168"
+    - value: "the spare part \"LCD PM 98x70 RGB CSTN COG Naxos VE\", code 4851068 (4850859 until September 2007): a glass of 98 x 70 pixels, the 2310's"
+      evidence: "[C:fw]"
+      source: "doc:rh64/Service Bulletins/SB-002 version 9 (2008-10-02)"
   keypad:
-    value: "ITU-T hardtop keymat, 5-way navigation key with select"
+    value: "ITU-T hardtop keymat, 5-way navigation key with select; a matrix of five rows by four columns, the middle key a line of its own; the End key is the power key; no volume keys"
     evidence: "[C:fw]"
-    source: "doc:rh64/1600_rh-64_service_manual p. 17"
+    source: "doc:rh64/1600_rh-64_service_manual p. 17; Schematics 1.0 2005-07-12 RH-64 RH-70 p. 2, 3; Schematics 2006-04-13 p. 2"
   camera:
     value: "none"
     evidence: "[C:fw]"
@@ -309,17 +333,18 @@ parts:
     evidence: "[C:fw]"
     source: "doc:rh64/1600_rh-64_service_manual p. 17"
   lights:
-    value: "LED backlight on a DC/DC driver (N2400)"
+    value: "one chain: the display's LEDs and one white LED for the keys in series on one DC/DC driver (N2400, TK65600), switched by UEMCLite's KDLIGHT, so the screen and the keys always light together"
     evidence: "[C:fw]"
-    source: "prior:matrix: 1600_rh-64_service_manual p. 33-34"
+    source: "doc:rh64/1600_rh-64_service_manual p. 33-34; Schematics 1.0 2005-07-12 RH-64 RH-70 p. 3"
   sensors:
     value: "none listed"
     evidence: "[C:fw]"
     source: "doc:rh64/1600_rh-64_service_manual p. 17"
   battery:
-    value: null
-    evidence: "[U]"
-    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+    value: "BL-5C Li-Ion, 900 mAh; three contacts, the battery's size read from a 100 kohm pull-up to 2.8 V on the board; a 47 kohm NTC on the board gives its temperature"
+    evidence: "[C:fw]"
+    source: "doc:rh64/1600_rh-64_service_manual p. 18, 182; Schematics 1.0 2005-07-12 RH-64 RH-70 p. 2, 3"
+    note: "p. 182 says the BSI resistor is on the main PWB, while the drawing takes BSI from the battery's own contact"
   unusual:
     value: "UPP2M v2 with a colour display and one speaker for all audio; the system chapter is the 6030's text (UPP4M, 1MF, 128M/16M)"
     evidence: "[C:fw]"
@@ -426,11 +451,15 @@ hardware:
     basis: "documents"
     from:
       - "silicon.companions"
+  - item: "battery-bl5c"
+    basis: "documents"
+    from:
+      - "parts.battery"
   - item: "display-colour-96x68"
     basis: "documents"
     from:
       - "parts.display"
-  - item: "combo-nor128-psram16"
+  - item: "nor32"
     basis: "documents"
     from:
       - "memory.flash"

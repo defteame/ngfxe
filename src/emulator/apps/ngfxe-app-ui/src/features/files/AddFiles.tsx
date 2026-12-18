@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // *Add files…* of a running phone: files picked go to it through its install queue, over its cable, each where the phone
-// keeps its kind, or into the folder of its Gallery that is shown. What is dropped on the page goes the same way.
+// keeps its kind, or into the folder of its Gallery that is shown, where any file goes and the phone decides what it
+// opens. What is dropped on the page goes the same way. In a folder of the memory card, of any phone, they go onto the card as
+// a card reader puts them, a running phone switched off and on again for it (the person asked first).
 
 import { FilePlusIcon } from "lucide-react";
 import { useRef } from "react";
@@ -21,11 +23,14 @@ export function AddFiles({ f }: { f: Files }) {
       <Button
         variant="secondary"
         size="sm"
+        // nothing more while a card is being changed: its phone is off for it
+        disabled={f.cardBusy}
         data-add-files=""
         onClick={() => {
           // the host's own dialog where it has one
-          if (f.asks) store.getState().addFiles(folder);
-          else input.current?.click();
+          if (!f.asks) input.current?.click();
+          else if (folder?.held.card === true) void store.getState().addToCard(f.phone, folder);
+          else store.getState().addFiles(folder);
         }}
       >
         <FilePlusIcon /> {ADD_FILES}
@@ -38,12 +43,15 @@ export function AddFiles({ f }: { f: Files }) {
           multiple
           hidden
           tabIndex={-1}
-          accept={CONTENT_ACCEPT}
+          // into a folder any file goes, as a PC's file browser puts one; elsewhere the kinds the phones take first
+          accept={folder ? undefined : CONTENT_ACCEPT}
           aria-label={`Files for ${folder?.held.words ?? "the phone"}`}
           onChange={(e) => {
             const files = Array.from(e.target.files ?? []);
             e.target.value = "";
-            if (files.length > 0) store.getState().addFiles(folder, files);
+            if (files.length === 0) return;
+            if (folder?.held.card === true) void store.getState().addToCard(f.phone, folder, files);
+            else store.getState().addFiles(folder, files);
           }}
         />
       )}

@@ -19,7 +19,7 @@ mod wiring;
 
 use dsp::dsp_map;
 use keys::keys;
-use parts::{camera, compass, fm, ir, light, lights, memory, pack, panels, rf};
+use parts::{camera, compass, fm, ir, light, lights, memory, pack, panels, rf, speaker_amp};
 use wiring::wiring;
 
 use alloc::boxed::Box;
@@ -28,7 +28,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
 
-use ngfxe_desc::companion::uem::{LightOutput, StatusBits, UemThermometer};
+use ngfxe_desc::companion::uem::{LightOutput, SoundOutput, StatusBits, UemSetup, UemThermometer, VolumeRef};
 use ngfxe_desc::light::PmicLight;
 use ngfxe_desc::soc::upp::{UppPoint, UppRevFacts};
 use ngfxe_desc::{
@@ -42,6 +42,7 @@ use ngfxe_part_display::LcdView;
 use ngfxe_part_mem::nor::geometry::NOR_MAX_REGIONS;
 use ngfxe_part_mem::nor::{NorGeometry, NorJedec, NorRegion, NorTiming};
 use ngfxe_pmic_uem::Backend;
+use ngfxe_pmic_uem::level::{Output, SoundOut};
 
 use crate::outputs::LightRow;
 
@@ -113,6 +114,15 @@ pub struct IrFacts {
     pub sd_active_high: bool,
 }
 
+/// A loudspeaker amplifier on a GenIO line, with the level the mix plays its path at.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct SpeakerAmp {
+    /// The GenIO line on its shutdown input: on while it is high.
+    pub shutdown_genio: u8,
+    /// How much louder the mix plays the sound while it is on, Q16 ([`ngfxe_desc::AmplifierPart::level_q16`]).
+    pub level_q16: u32,
+}
+
 /// A thermometer on the power chip's A/D.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ThermometerFacts {
@@ -148,10 +158,9 @@ pub struct RfFacts {
     pub model: &'static str,
     /// Its version register's version field.
     pub version: u8,
-    /// The GenIO line on its reset input.
-    pub reset_genio: u8,
-    /// Whether that line held high resets it.
-    pub reset_active_high: bool,
+    /// The GenIO line on its reset input and whether that line held high resets it; `None` for a die with no reset
+    /// line.
+    pub reset: Option<(u8, bool)>,
     /// The transmit lead in quarter bits (`ngfxe_desc::RfPart::tx_lead`); `None` for
     /// `ngfxe_ip_upp::mfi::tx::FIRST_SAMPLE`.
     pub tx_lead: Option<u16>,
@@ -290,12 +299,18 @@ pub struct BoardFacts {
     pub entry_pc_at_branch: u32,
     /// Whether the boot ROM's Thumb services preserve Thumb on return.
     pub boot_rom_thumb_return: bool,
+    /// The boot ROM's status word, where the die states one of its own.
+    pub boot_rom_status: Option<u32>,
     /// Whether the MCU timer's counter starts on a prescaler reload write.
     pub timer_start_on_reload: bool,
     /// Whether the UIF codec is enabled from reset, pending a control-register write.
     pub codec_enabled_at_reset: bool,
     /// Minimum mapped API RAM bytes, independent of the program's mailbox layout.
     pub api_ram_bytes: Option<u32>,
+    /// Whether the DSP keeps a call's return address in RETA and CFCT, not on its stacks.
+    pub dsp_fast_return: bool,
+    /// Whether the main processor can send a sound's words to the earpiece by DMA (`ngfxe_ip_upp::uif::wave`).
+    pub mcu_sound: bool,
     /// What `DSPMIF+0x00` reads.
     pub asic_id: u16,
     /// The external RAM window the machine backs, which may exceed the part. A no-external-RAM board has a zero window.
@@ -355,6 +370,8 @@ pub struct BoardFacts {
     pub camera: Option<CameraFacts>,
     /// The IrDA transceiver, if fitted.
     pub ir: Option<IrFacts>,
+    /// The loudspeaker amplifier on a GenIO line whose level the mix plays, if fitted and its level known.
+    pub speaker_amp: Option<SpeakerAmp>,
     /// The compass on the CBUS, if fitted.
     pub compass: Option<CompassFacts>,
     /// The functional cover's `SCL`, `SDA`, `INT` and `VOUT` lines on this node's GenIO pins, if the board has the
@@ -366,11 +383,18 @@ pub struct BoardFacts {
     pub lights_display: u8,
     /// The UEM output lighting the keypad's LEDs, numbered as `lights_display`.
     pub lights_keypad: u8,
+    /// Whether the display's LEDs follow DLIGHT's level as it is ([`LightOutput::DlightLevel`]).
+    pub light_by_level: bool,
+    /// Whether the board wires its FM receiver's sound to the companion's MIC3 (`UemSetup::fm_input`).
+    pub fm_by_mic3: bool,
     /// The node's lights, resolved to GenIO pins and output numbers; `None` leaves the display and keypad lights to the
     /// routing.
     pub lights: Option<Box<[LightRow]>>,
     /// The buzzer, if the board describes one; without it the buzzer's pulses are played as they are.
     pub buzzer: Option<BuzzerFacts>,
+    /// The phone's sounds at their default settings (`ngfxe_desc::companion::uem::VolumeRef`), against which the mix
+    /// plays the codec's sound (`crate::sounds::volume_q16`); empty: every sound as its words come.
+    pub volume: Box<[SoundOut]>,
     /// The power-up self-tests' wiring; `None` when the node has no self-test nets, and TESTIF stays scratch.
     pub wiring: Option<PinWiring>,
     /// The FM tuner, if fitted.
@@ -466,6 +490,12 @@ fn need<T: FactValue>(fact: &Fact<T>, what: &'static str) -> Result<T, Missing> 
     fact.require(what).map_err(|m| missing(m.what, m.why))
 }
 
+/// A fact only some dies state (`UppRevFacts`' optional ones): what [`need`] takes of it, `None` where the die states
+/// nothing.
+fn stated<T: FactValue>(fact: Option<&Fact<T>>, what: &'static str) -> Result<Option<T>, Missing> {
+    fact.map(|fact| need(fact, what)).transpose()
+}
+
 /// The part of `node` at a UPP point `pick` accepts, with what `pick` returned; `None` if there is none. Two parts
 /// there are refused.
 fn at<T>(
@@ -498,6 +528,37 @@ fn fitted(part: &Part, what: &'static str) -> Result<Option<PartRef>, Missing> {
             .map(Some)
             .ok_or_else(|| missing(what, "the fitment's default names none of its alternatives")),
     }
+}
+
+/// The yes-or-no facts only some dies state, named as in [`BoardFacts`].
+struct DieWays {
+    boot_rom_thumb_return: bool,
+    timer_start_on_reload: bool,
+    codec_enabled_at_reset: bool,
+    dsp_fast_return: bool,
+    mcu_sound: bool,
+}
+
+/// [`DieWays`] of a die, no where it states nothing.
+///
+/// # Errors
+///
+/// [`Missing`] for a fact it states as unknown.
+fn die_ways(u: &UppRevFacts) -> Result<DieWays, Missing> {
+    let way = |fact: Option<&Fact<bool>>, what| stated(fact, what).map(Option::unwrap_or_default);
+    Ok(DieWays {
+        boot_rom_thumb_return: way(
+            u.boot_rom_thumb_return.as_ref(),
+            "the boot ROM's Thumb return convention",
+        )?,
+        timer_start_on_reload: way(u.timer_start_on_reload.as_ref(), "when the MCU timer starts")?,
+        codec_enabled_at_reset: way(u.codec_enabled_at_reset.as_ref(), "the UIF codec's reset enable")?,
+        dsp_fast_return: way(
+            u.dsp_fast_return.as_ref(),
+            "where the DSP keeps a call's return address",
+        )?,
+        mcu_sound: way(u.mcu_sound.as_ref(), "whether the main processor sends sound")?,
+    })
 }
 
 /// The memory on the external bus: the NOR die on chip select 0 and, when fitted, the RAM die, its fields as in
@@ -544,8 +605,8 @@ pub fn board_facts(
 
     let u = silicon.upp().ok_or_else(|| {
         missing(
-            "the silicon's UPP8M facts",
-            format!("silicon {} is not a UPP8M die", silicon.id),
+            "the silicon's UPP facts",
+            format!("silicon {} is not a die of the UPP line", silicon.id),
         )
     })?;
     // a die with no revision row here is refused, never built as another die of the line
@@ -561,6 +622,7 @@ pub fn board_facts(
     let flash_raw_alias = need(&u.flash_raw_alias, "the flash raw alias")?;
     let entry = need(&u.entry, "the boot ROM's reset branch")?;
     let asic_id = need(&u.asic_id, "the ASIC id")?;
+    let ways = die_ways(u)?;
 
     if node
         .parts
@@ -591,17 +653,18 @@ pub fn board_facts(
     let adc = setup.adc.iter().map(|r| (r.channel, r.value)).collect();
     let thermometer = setup.thermometer.map(thermometer).transpose()?;
     let buzzer = setup.buzzer.map(buzzer).transpose()?;
-    let charger = &setup.charger;
-    let headset = &setup.headset;
-    let vchar_in = need(&charger.vchar_in, "VCHAR with a charger in")?;
-    let vchar_out = need(&charger.vchar_out, "VCHAR with no charger")?;
-    let ichar_on = need(&charger.ichar_on, "ICHAR with the charge switch closed")?;
-    let ichar_off = need(&charger.ichar_off, "ICHAR with the charge switch open")?;
-    let detect_in = need(&headset.detect_in, "the detect line with a headset in")?;
-    let detect_out = need(&headset.detect_out, "the detect line with nothing plugged in")?;
-    let hook_open = need(&headset.hook_open, "the hook line with nothing plugged in")?;
-    let hook_up = need(&headset.hook_up, "the hook line with the button up")?;
-    let hook_down = need(&headset.hook_down, "the hook line with the button down")?;
+    let volume = volume(setup.volume)?;
+    let [
+        vchar_in,
+        vchar_out,
+        ichar_on,
+        ichar_off,
+        detect_in,
+        detect_out,
+        hook_open,
+        hook_up,
+        hook_down,
+    ] = levels(setup)?;
     let backup = need(&setup.backup, "the backup cell's status bits")?;
     let battery = board.battery.map(pack).transpose()?;
     let draw_ma = need(&board.draw_ma, "the phone's draw while on")?;
@@ -612,6 +675,11 @@ pub fn board_facts(
     let cover = cover(board, node)?;
     let pop_port = pop_port(board, node)?;
     let routing = need(&setup.lights, "the light routing")?;
+    let fm_by_mic3 = setup
+        .fm_input
+        .map(|f| need(&f, "where the FM receiver's sound enters the companion"))
+        .transpose()?
+        == Some(ngfxe_desc::companion::uem::FmInput::Mic3);
     let wiring = wiring(node, u, companion, backup)?;
     let fm = fm(node)?;
     let keys = keys(board, node)?;
@@ -639,29 +707,13 @@ pub fn board_facts(
         flash_raw_alias,
         entry_branch_at: entry.branch_at,
         entry_pc_at_branch: entry.pc_at_branch,
-        boot_rom_thumb_return: u
-            .boot_rom_thumb_return
-            .as_ref()
-            .map(|fact| need(fact, "the boot ROM's Thumb return convention"))
-            .transpose()?
-            .unwrap_or_default(),
-        timer_start_on_reload: u
-            .timer_start_on_reload
-            .as_ref()
-            .map(|fact| need(fact, "when the MCU timer starts"))
-            .transpose()?
-            .unwrap_or_default(),
-        codec_enabled_at_reset: u
-            .codec_enabled_at_reset
-            .as_ref()
-            .map(|fact| need(fact, "the UIF codec's reset enable"))
-            .transpose()?
-            .unwrap_or_default(),
-        api_ram_bytes: u
-            .api_ram_bytes
-            .as_ref()
-            .map(|fact| need(fact, "API RAM bytes"))
-            .transpose()?,
+        boot_rom_thumb_return: ways.boot_rom_thumb_return,
+        boot_rom_status: stated(u.boot_rom_status.as_ref(), "the boot ROM's status word")?,
+        timer_start_on_reload: ways.timer_start_on_reload,
+        codec_enabled_at_reset: ways.codec_enabled_at_reset,
+        api_ram_bytes: stated(u.api_ram_bytes.as_ref(), "API RAM bytes")?,
+        dsp_fast_return: ways.dsp_fast_return,
+        mcu_sound: ways.mcu_sound,
         asic_id,
         sram: mem.sram,
         sram_device_bytes: mem.sram_device_bytes,
@@ -691,19 +743,47 @@ pub fn board_facts(
         lcd_view,
         camera,
         ir,
+        speaker_amp: speaker_amp(node)?,
         compass: compass(node)?,
         cover,
         pop_port,
         lights_display: light(routing.display),
         lights_keypad: light(routing.keypad),
+        light_by_level: routing.display == LightOutput::DlightLevel,
+        fm_by_mic3,
         lights: lights(node, uem_backend)?,
         buzzer,
+        volume,
         wiring,
         fm,
         rf: rf(node).map_err(Box::new),
         dsp: dsp_map(silicon).map(Box::new).map_err(Box::new),
         keys,
     })
+}
+
+/// The charger's and the headset's levels on the power chip's A/D: VCHAR in and out, ICHAR on and off, the detect
+/// line in and out, the hook line open, up and down. Never inlined: the node's build is one deep frame already
+/// (`clippy::large_stack_frames`).
+///
+/// # Errors
+///
+/// [`Missing`] for an unrecorded level.
+#[inline(never)]
+fn levels(setup: &UemSetup) -> Result<[u16; 9], Missing> {
+    let charger = &setup.charger;
+    let headset = &setup.headset;
+    Ok([
+        need(&charger.vchar_in, "VCHAR with a charger in")?,
+        need(&charger.vchar_out, "VCHAR with no charger")?,
+        need(&charger.ichar_on, "ICHAR with the charge switch closed")?,
+        need(&charger.ichar_off, "ICHAR with the charge switch open")?,
+        need(&headset.detect_in, "the detect line with a headset in")?,
+        need(&headset.detect_out, "the detect line with nothing plugged in")?,
+        need(&headset.hook_open, "the hook line with nothing plugged in")?,
+        need(&headset.hook_up, "the hook line with the button up")?,
+        need(&headset.hook_down, "the hook line with the button down")?,
+    ])
 }
 
 /// The board's buzzer.
@@ -716,6 +796,35 @@ fn buzzer(b: &BuzzerPart) -> Result<BuzzerFacts, Missing> {
         level: need(&b.level, "the buzzer's level")?,
         soft: need(&b.soft, "the buzzer's response behind the case")?,
         bright: need(&b.bright, "the buzzer's response on its own")?,
+    })
+}
+
+/// The board's volume references, as the companion's model reads their ways out. Never inlined: the node's build is
+/// one deep frame already (`clippy::large_stack_frames`).
+///
+/// # Errors
+///
+/// [`Missing`] for an unrecorded code.
+#[inline(never)]
+fn volume(refs: &[VolumeRef]) -> Result<Box<[SoundOut]>, Missing> {
+    refs.iter().map(volume_ref).collect()
+}
+
+/// One of the phone's sounds at its default, as the companion's model reads its way out.
+///
+/// # Errors
+///
+/// [`Missing`] for an unrecorded code.
+fn volume_ref(r: &VolumeRef) -> Result<SoundOut, Missing> {
+    Ok(SoundOut {
+        output: match r.output {
+            SoundOutput::Ear => Output::Ear,
+            SoundOutput::Hf => Output::Hf,
+            SoundOutput::Xear => Output::Xear,
+            SoundOutput::Pa => Output::Pa,
+        },
+        mic: need(&r.mic, "whether a sound's microphone converter is on")?,
+        code: need(&r.code, "a sound's amplifier code at its default")?,
     })
 }
 

@@ -24,12 +24,26 @@ mod bus;
 mod cache;
 #[path = "xlat_synth/case.rs"]
 mod case;
+#[path = "xlat_synth/copr.rs"]
+mod copr;
 #[path = "xlat_synth/exact.rs"]
 mod exact;
+#[path = "xlat_synth/far.rs"]
+mod far;
+#[path = "xlat_synth/links.rs"]
+mod links;
+#[path = "xlat_synth/loopend.rs"]
+mod loopend;
+#[path = "xlat_synth/mmr.rs"]
+mod mmr;
 #[path = "xlat_synth/offers.rs"]
 mod offers;
 #[path = "xlat_synth/programs.rs"]
 mod programs;
+#[path = "xlat_synth/rptcc.rs"]
+mod rptcc;
+#[path = "xlat_synth/softad.rs"]
+mod softad;
 #[path = "xlat_synth/wide.rs"]
 mod wide;
 
@@ -50,6 +64,23 @@ use ngfxe_xlat_c55x::frame::{Geometry, RAM_BYTES, Ram64K, Ram80K};
 use ngfxe_xlat_c55x::front::{FrontOptions, IoMode, Unit};
 use ngfxe_xlat_c55x::wire::Maker;
 use ngfxe_xlat_testkit::sched::{Schedule, Scheduled};
+
+/// The core's facts (`ngfxe_cpu_c55x::facts`) in this test binary: the reference's. `xlat_synth_facts.rs` includes this
+/// file and has another constant of the same name at its root.
+#[allow(
+    dead_code,
+    reason = "the root's constant is read, which in another binary is not this one"
+)]
+pub(crate) const FACTS: ngfxe_cpu_c55x::CoreFacts = ngfxe_cpu_c55x::CoreFacts::REFERENCE;
+
+/// The facts the cases' core has: the constant at the root of the test binary, never this module's own.
+#[allow(
+    unused_qualifications,
+    reason = "needless where this file is the root; without it another binary would test the reference's facts"
+)]
+pub(crate) const fn core_facts() -> ngfxe_cpu_c55x::CoreFacts {
+    crate::FACTS
+}
 
 /// The core's bus over a reference memory: the internal RAM as bytes (a block's direct memory), every other word from
 /// the memory, a log of the words written, and the data reads and writes (a block's as `Ram::counted` reports them).
@@ -74,6 +105,8 @@ struct SynthBus {
     writes: u64,
     /// The instruction cache's burst configuration, when code is fetched through it.
     cache: Option<u8>,
+    /// The coprocessor beside the core (TI's hardware extensions, `copr()`), when it has one.
+    copr: Option<copr::Coproc>,
 }
 
 /// The master ticks a cache fill of `bytes` at `addr` keeps the core waiting: varies with the address and is not
@@ -105,6 +138,8 @@ struct SynthPorts<'a> {
     /// RAM words read through `far`, and those refused.
     far_ram: u64,
     far_refused: u64,
+    /// The bus's coprocessor, if it has one (`copr`'s cases).
+    copr: &'a mut Option<copr::Coproc>,
 }
 
 /// What a run of the cases did.
@@ -121,6 +156,10 @@ struct Tally {
     lookups: u64,
     /// Side exits the dispatcher followed to the entry record's variant.
     side_follows: u64,
+    /// Blocks dropped as useless (they left at their first bundle in most runs), and the moves of the generation of the
+    /// links in the blocks' code (each drops every one).
+    useless: u64,
+    generations: u64,
     /// Port accesses compared, and those blocks made.
     ports: u64,
     ports_translated: u64,

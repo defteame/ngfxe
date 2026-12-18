@@ -82,6 +82,7 @@ pub(crate) fn stamp(die: &[u8]) -> Vec<u8> {
             ppm: fingerprint(b"p"),
             pmm: Some(fingerprint(b"m")),
             pmm_base: Some("0x01A00000".to_owned()),
+            nai: None,
         },
         lay: None,
         stage_a: Some(StageA {

@@ -254,13 +254,14 @@ pub fn raw_of(insn: &Insn, bytes: &[u8]) -> RawDecode {
                 },
             },
             Unknown::StrayQualifier(h) => {
-                // the reference decodes a qualifier as its own one-byte row: the ISA table's row for the byte
+                // the reference decodes a qualifier as its own one-byte row: the ISA table's row for the byte (Table
+                // 6-1's, or the hardware extensions' copr(), L3-COPR-QUAL)
                 let i = ROWS
                     .iter()
                     .position(|r| matches!(r.role, Role::Qualifier(q) if q.byte() == h))
                     .expect("a qualifier byte has its row");
                 RawDecode::Insn(RawInsn {
-                    row: RowId::table(i),
+                    row: shared(i),
                     len: 1,
                     fields: Fields::new(),
                 })
@@ -558,6 +559,8 @@ pub fn stop_of(rep: &StopReport, pc: u32, mem: &Memory) -> RefStop {
         },
         Stop::Pair(what) => RefStop::Illegal { pc, what },
         Stop::Invalid(what) => RefStop::Unspecified { pc, what },
+        // the hardware extensions (L3-COPR-*): the adapter's bus has no coprocessor, nor does the reference
+        Stop::Copr(what) => RefStop::Unspecified { pc, what },
         Stop::Condition(_) => RefStop::Unspecified {
             pc,
             what: "a reserved condition code",
@@ -793,6 +796,8 @@ pub mod smoke {
     pub const PROGRAMS_IRQ_SEED: u64 = 0xD19B_0B25;
     /// The program differential's seed with soft-dual pairs (`Sequences::SOFT_DUAL`).
     pub const PROGRAMS_SOFT_DUAL_SEED: u64 = 0xD19B_50F7;
+    /// The program differential's seed with the other paired execute-conditionally head (`Sequences::XCC_AFTER`).
+    pub const PROGRAMS_XCC_AFTER_SEED: u64 = 0xD19B_9F25;
     /// The program differential's programs.
     pub const PROGRAMS_COUNT: u32 = 60;
     /// The program differential's items a program.
@@ -823,6 +828,8 @@ pub mod smoke {
         ProgramsInterrupts,
         /// The program differential with soft-dual pairs (`Sequences::SOFT_DUAL`).
         ProgramsSoftDual,
+        /// The program differential with the other paired execute-conditionally head (`Sequences::XCC_AFTER`).
+        ProgramsXccAfter,
         /// The mode matrices, the mode matrices.
         Modes,
     }
@@ -838,6 +845,7 @@ pub mod smoke {
                 Suite::Programs => "programs",
                 Suite::ProgramsInterrupts => "programs interrupts everywhere",
                 Suite::ProgramsSoftDual => "programs soft-dual",
+                Suite::ProgramsXccAfter => "programs xcc after",
                 Suite::Modes => "modes",
             }
         }
@@ -869,6 +877,15 @@ pub mod smoke {
                     PROGRAMS_STEPS,
                     &Sequences::SOFT_DUAL,
                 ),
+                Suite::ProgramsXccAfter => program_differential_with(
+                    ut,
+                    cfgs,
+                    PROGRAMS_XCC_AFTER_SEED,
+                    PROGRAMS_COUNT,
+                    PROGRAMS_ITEMS,
+                    PROGRAMS_STEPS,
+                    &Sequences::XCC_AFTER,
+                ),
                 Suite::Modes => mode_matrices(ut, cfgs, MODES_SEED, MODES_PER_CELL, MODES_STRIDE),
             }
         }
@@ -881,7 +898,7 @@ pub mod smoke {
                 Suite::Rows => (rep.ran, 16_000),
                 Suite::Pairs => (rep.ran, 15_000),
                 Suite::Programs | Suite::ProgramsInterrupts => (rep.ran, 10_000),
-                Suite::ProgramsSoftDual | Suite::Modes => (rep.ran, 5_000),
+                Suite::ProgramsSoftDual | Suite::ProgramsXccAfter | Suite::Modes => (rep.ran, 5_000),
             }
         }
 

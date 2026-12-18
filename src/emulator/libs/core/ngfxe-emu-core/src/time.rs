@@ -208,8 +208,10 @@ impl fmt::Debug for GateReasons {
 
 /// A clock domain: one domain tick is exactly `num / den` master ticks, with a gate.
 ///
-/// The ratio is reduced at construction, so two domains of one rate compare equal. Arithmetic is exact (128-bit
-/// intermediates) and saturates at [`Time::NEVER`].
+/// The ratio is reduced at construction, so two domains of one rate compare equal. Arithmetic is exact and saturates at
+/// [`Time::NEVER`]: in 64 bits where the product fits, as it does for every clock and count a machine meets, and with
+/// 128-bit intermediates past that (a browser's 128-bit division is a library routine, on every lead of the 6230's MCU).
+/// Whether it fits is [`mul_fits`]'s leading zeros, not `checked_mul`, which takes a 128-bit multiply in a browser.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub struct ClockDomain {
     num: u64,
@@ -269,13 +271,14 @@ impl ClockDomain {
     /// The master time of domain edge `e` (1-based, counted from `t0`): `t0 + ceil(e · num / den)`.
     #[must_use]
     pub fn edge_time(&self, t0: Time, e: u64) -> Time {
-        let n = u128::from(e) * u128::from(self.num);
-        let d = u128::from(self.den);
-        let off = n.div_ceil(d);
-        match u64::try_from(off) {
-            Ok(o) => t0.saturating_add(o),
-            Err(_) => Time::NEVER,
-        }
+        let off = match mul_fits(e, self.num) {
+            Some(n) => n.div_ceil(self.den),
+            None => match u64::try_from((u128::from(e) * u128::from(self.num)).div_ceil(u128::from(self.den))) {
+                Ok(o) => o,
+                Err(_) => return Time::NEVER,
+            },
+        };
+        t0.saturating_add(off)
     }
 
     /// The domain edges arrived by master time `t`, counting from `t0`: `floor((t − t0) · den / num)`; zero before
@@ -285,8 +288,11 @@ impl ClockDomain {
         if t.0 <= t0.0 {
             return 0;
         }
-        let n = u128::from(t.0 - t0.0) * u128::from(self.den);
-        u64::try_from(n / u128::from(self.num)).unwrap_or(u64::MAX)
+        let dt = t.0 - t0.0;
+        match mul_fits(dt, self.den) {
+            Some(n) => n / self.num,
+            None => u64::try_from(u128::from(dt) * u128::from(self.den) / u128::from(self.num)).unwrap_or(u64::MAX),
+        }
     }
 }
 
@@ -452,6 +458,76 @@ mod tests {
             assert_eq!(rtc.edges_by(Time(7), Time(t.0 - 1)), e - 1, "and not a tick earlier");
         }
         assert!(ClockDomain::new(0, 1).is_none() && ClockDomain::new(1, 0).is_none());
+    }
+
+    /// The 64-bit path where the product fits and the 128-bit one past it give the 128-bit arithmetic's edges: around
+    /// each product's limit, both ways, and at the extremes of the counts, the times and the ratios.
+    #[test]
+    fn the_products_take_128_bits_only_past_64() {
+        let wide_time = |d: &ClockDomain, t0: Time, e: u64| {
+            let (num, den) = d.ratio();
+            let off = (u128::from(e) * u128::from(num)).div_ceil(u128::from(den));
+            u64::try_from(off).map_or(Time::NEVER, |o| t0.saturating_add(o))
+        };
+        let wide_by = |d: &ClockDomain, t0: Time, t: Time| {
+            if t.0 <= t0.0 {
+                return 0;
+            }
+            let (num, den) = d.ratio();
+            u64::try_from(u128::from(t.0 - t0.0) * u128::from(den) / u128::from(num)).unwrap_or(u64::MAX)
+        };
+        for (num, den) in [
+            (90, 1),
+            (9_140_625, 128),
+            (360, 19),
+            (45, 19),
+            (u64::MAX, 3),
+            (7, u64::MAX),
+            (u64::MAX - 1, u64::MAX),
+            (1, 1),
+        ] {
+            let d = ClockDomain::new(num, den).unwrap();
+            let (n, dn) = d.ratio();
+            let fits = u64::MAX / n;
+            for e in [
+                0,
+                1,
+                2,
+                fits - 1,
+                fits,
+                fits.saturating_add(1),
+                fits.saturating_add(2),
+                u64::MAX / 2,
+                u64::MAX,
+            ] {
+                for t0 in [Time::ZERO, Time(7), Time(u64::MAX - 10)] {
+                    assert_eq!(
+                        d.edge_time(t0, e),
+                        wide_time(&d, t0, e),
+                        "edge_time {num}/{den}: edge {e} from {t0:?}"
+                    );
+                }
+            }
+            let fits = u64::MAX / dn;
+            for t in [
+                0,
+                1,
+                fits - 1,
+                fits,
+                fits.saturating_add(1),
+                fits.saturating_add(9),
+                u64::MAX - 1,
+                u64::MAX,
+            ] {
+                for t0 in [Time::ZERO, Time(7)] {
+                    assert_eq!(
+                        d.edges_by(t0, Time(t)),
+                        wide_by(&d, t0, Time(t)),
+                        "edges_by {num}/{den}: by {t} from {t0:?}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]

@@ -96,7 +96,7 @@ export function findingWords(f: SkinFinding, looks: readonly { id: string; title
   const first = about.names[0] ?? "";
   switch (about.kind) {
     case "keys":
-      return `${name} has no place for the ${either(about.names.map(keyWords))}. The phone's menu still offers ${
+      return `${name} has no place for the ${either(about.names.map((n) => keyWords(n)))}. The phone's menu still offers ${
         about.names.length === 1 ? "it" : "them"
       }.`;
     case "display":

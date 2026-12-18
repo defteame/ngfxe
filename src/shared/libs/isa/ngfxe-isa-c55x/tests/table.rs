@@ -58,11 +58,20 @@ fn the_manual_assigns_237_first_bytes_and_leaves_19_free() {
     assert_eq!(heads.len(), 237);
     let free: Vec<u8> = (0..=255u8).filter(|h| !heads.contains(h)).collect();
     assert_eq!(free, UNASSIGNED);
-    // and the decoder says so, byte for byte, each head followed by zeros (no soft-dual packet there either)
+    // and the decoder says so, byte for byte, each head followed by zeros (no soft-dual packet there either): in the
+    // revision-2 reading every one, in the Lead3's every one but 9Bh, the hardware extensions' copr() qualifier
     for h in UNASSIGNED {
-        let i = decode(&[h, 0, 0, 0, 0, 0, 0, 0]);
+        let i = decode_with(&[h, 0, 0, 0, 0, 0, 0, 0], Rows::Rev2);
         assert_eq!(i.form, Form::Unknown(Unknown::Head(h)), "{h:02X}");
         assert_eq!(i.len, 1);
+        let lead3 = decode(&[h, 0, 0, 0, 0, 0, 0, 0]);
+        let want = if h == 0x9B {
+            Unknown::StrayQualifier(h)
+        } else {
+            Unknown::Head(h)
+        };
+        assert_eq!(lead3.form, Form::Unknown(want), "{h:02X}");
+        assert_eq!(lead3.len, 1);
     }
 }
 
@@ -192,11 +201,15 @@ fn two_overlaps_resolved_by_specificity_and_no_other() {
         "{:?}",
         y.form
     );
-    // qualifier rows are never instructions
-    for q in [0x98u8, 0x99, 0x9A, 0x9C, 0x9D] {
+    // qualifier rows are never instructions; the hardware extensions' copr() (9Bh) is one in the Lead3's reading only
+    for q in [0x98u8, 0x99, 0x9A, 0x9B, 0x9C, 0x9D] {
         assert_eq!(decode(&[q, 0x20]).form, Form::Unknown(Unknown::StrayQualifier(q)));
         assert!(decode::rows_for(q).is_empty());
     }
+    assert_eq!(
+        decode_with(&[0x9B, 0x20], Rows::Rev2).form,
+        Form::Unknown(Unknown::Head(0x9B))
+    );
 }
 
 /// Whether a Lead3 stop row shadows row `id` (the same bits).
@@ -372,8 +385,8 @@ fn round_trip(reading: Rows, seed: u64) -> usize {
 /// included, with its 2- and 3-byte extensions at their edges); wider fields meet their edges and random values.
 #[test]
 fn every_row_round_trips_on_256_seeded_samples() {
-    // Table 6-1's 393 rows less the 6 extended-register stops and the 5 qualifiers, plus the 7 delta rows
-    assert_eq!(round_trip(Rows::Lead3, 0x0D11_C55E), 393 - 6 - 5 + 7);
+    // Table 6-1's 393 rows less the 6 extended-register stops and the 5 qualifiers, plus the 9 delta rows
+    assert_eq!(round_trip(Rows::Lead3, 0x0D11_C55E), 393 - 6 - 5 + 9);
 }
 
 /// The encoding round trip in the revision-2 reading: every Table 6-1 instruction row, the six extended-register rows
@@ -405,8 +418,9 @@ fn every_table_6_1_row_round_trips_in_the_revision_2_reading() {
 fn row_ids_are_stable() {
     assert_eq!(
         ROWS.len(),
-        407,
-        "393 Table 6-1 rows, 7 Lead3 rows that decode, 6 Lead3 stops, the soft-dual packet"
+        410,
+        "393 Table 6-1 rows, 7 Lead3 rows that decode, 6 Lead3 stops, the soft-dual packet, then the hardware \
+         extensions' qualifier and two rows"
     );
     assert!(ROWS[N_TABLE61..].iter().all(|r| matches!(r.cite, Cite::Delta(_))));
     let pages: Vec<u8> = ROWS[..N_TABLE61]
@@ -429,9 +443,10 @@ fn row_ids_are_stable() {
         .fold(ngfxe_digest::fnv::FNV1A64_OFFSET, |h, (id, r)| {
             ngfxe_digest::fnv::fnv1a64(h, format!("{id} {} {}\n", r.bits, r.syntax).as_bytes())
         });
-    // Row 406, the soft-dual packet (`10001xxx xxxxxxxx xxxxxxxx`, `L3-SD-FAMILY`), is the last row
+    // Rows 407-409 appended: the hardware extensions' qualifier copr() (`10011011`, `L3-COPR-QUAL`), the 24-bit store
+    // (`11101011 MMMMMMMM kkss00kk`, `L3-COPR-STORE`) and copr(k6) (`0101111E 01kkkkkk`, `L3-COPR-K6`)
     assert_eq!(
-        h, 0xE3CA_CED1_9852_DE01,
+        h, 0x6087_59F6_06B1_58CE,
         "the rows changed: say what changed and update the digest"
     );
 }
@@ -519,10 +534,11 @@ fn every_lead3_row_is_a_register_row() {
         let Cite::Delta(d) = r.cite else { continue };
         let e = entry(d).unwrap_or_else(|| panic!("{d}: no register row"));
         match r.role {
-            Role::Insn => assert_eq!(e.standing, Standing::Adopted, "{d}"),
+            Role::Insn | Role::SoftDual | Role::Qualifier(Qual::Copr) => {
+                assert_eq!(e.standing, Standing::Adopted, "{d}");
+            }
             Role::Stop => assert_eq!(e.standing, Standing::Stop, "{d}"),
-            Role::SoftDual => assert_eq!(e.standing, Standing::Adopted, "{d}"),
-            Role::Qualifier(_) => panic!("{d}: a delta qualifier"),
+            Role::Qualifier(_) => panic!("{d}: a delta qualifier other than copr()"),
         }
     }
 }
@@ -556,8 +572,14 @@ fn every_unassigned_head_has_a_register_row() {
         out
     };
     for h in UNASSIGNED {
-        // four bytes: a soft-dual head (8A-8F) reads its second opcode from the fourth, here no instruction's
-        assert_eq!(decode(&[h, 0x20, 0x20, 0x20]).form, Form::Unknown(Unknown::Head(h)));
+        // four bytes: a soft-dual head (8A-8F) reads its second opcode from the fourth, here no instruction's; 9Bh is
+        // the Lead3's copr() qualifier (L3-COPR-QUAL)
+        let unknown = if h == 0x9B {
+            Unknown::StrayQualifier(h)
+        } else {
+            Unknown::Head(h)
+        };
+        assert_eq!(decode(&[h, 0x20, 0x20, 0x20]).form, Form::Unknown(unknown));
         let rows: Vec<&str> = ENTRIES
             .iter()
             .filter(|e| heads_of(e.pattern).contains(&h))

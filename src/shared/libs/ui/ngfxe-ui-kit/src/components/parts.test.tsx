@@ -27,7 +27,7 @@ import { RadioGroup, RadioGroupItem } from "./radio-group";
 import { SectionHead } from "./section-label";
 import { Segmented, SegmentedItem } from "./segmented";
 import { Slider } from "./slider";
-import { clearOfModals, notify, Toaster } from "./sonner";
+import { clearOfOverlays, notify, Toaster } from "./sonner";
 
 afterEach(cleanup);
 
@@ -370,19 +370,61 @@ describe("a toast", () => {
     });
   });
 
-  it("stands clear of an open modal: under the bar where there is room above it, else a notice waits", () => {
+  it("stands its icon on its words' first line, its words ending on a line of more than one word", async () => {
+    render(<Toaster theme="dark" />);
+    act(() => {
+      notify.error(
+        "The memory card was not put in: the files need 140.1 MB and the memory card has room for 128.2 MB.",
+      );
+    });
+    const words = await screen.findByText(/^The memory card was not put in/);
+    const toast = words.closest("[data-sonner-toast]");
+    expect(toast?.querySelector(":scope > [data-icon]")).not.toBeNull();
+    // the icon at the top of the words' row, down by half what a line has over its 1rem: on the first line, however
+    // many lines the words take; one line in a bar's band, centred on it
+    const sheet = readFileSync(join(import.meta.dirname, "..", "styles.css"), "utf8");
+    expect(sheet).toMatch(
+      /\[data-sonner-toast\]\[data-styled="true"\] > \[data-icon\] \{\s*align-self: flex-start;\s*margin-block-start: calc\(\(var\(--text-body--line-height\) - 1rem\) \/ 2\);/,
+    );
+    expect(sheet).toMatch(
+      /\.toast-lane-compact\[data-sonner-toaster\] \[data-sonner-toast\]\[data-styled="true"\] > \[data-icon\] \{\s*align-self: center;\s*margin-block-start: 0;/,
+    );
+    // a word never alone on the words' last line
+    expect(sheet).toMatch(/\[data-sonner-toast\] \[data-content\] \{\s*text-wrap: pretty;/);
+  });
+
+  it("stands clear of an open overlay: under the bar where there is room above it or beside it, else a notice waits", () => {
     const vw = 1024;
     const vh = 768;
     // a dialog in the window's middle: the bottom's place is clear of it
     const dialog = { left: 256, top: 200, width: 512, height: 300 };
-    expect(clearOfModals(null, false, [dialog], vw, vh)).toBe("as");
+    expect(clearOfOverlays(null, false, [dialog], vw, vh)).toBe("as");
     // a sheet from the bottom: under the bar, where there is room above it
     const sheet = { left: 0, top: 400, width: 1024, height: 368 };
-    expect(clearOfModals(null, false, [sheet], vw, vh)).toBe("under-bar");
+    expect(clearOfOverlays(null, false, [sheet], vw, vh)).toBe("under-bar");
     // a sheet the window's height: nowhere
     const tall = { left: 0, top: 40, width: 1024, height: 728 };
-    expect(clearOfModals(null, false, [tall], vw, vh)).toBeNull();
-    expect(clearOfModals(null, false, [], vw, vh)).toBe("as");
+    expect(clearOfOverlays(null, false, [tall], vw, vh)).toBeNull();
+    expect(clearOfOverlays(null, false, [], vw, vh)).toBe("as");
+    // a menu at the right over a lane there: under the bar, beside the menu
+    const lane = { left: 760, top: 64, width: 256, height: 144 };
+    const menu = { left: 820, top: 52, width: 192, height: 500 };
+    expect(clearOfOverlays(lane, false, [menu], vw, vh)).toBe("under-bar");
+    // a menu reaching the top's middle: nowhere
+    expect(clearOfOverlays(lane, false, [{ ...menu, left: 500, width: 512 }], vw, vh)).toBeNull();
+  });
+
+  it("stands at the top centre on a phone-shaped window while a sheet is open, whatever its lane", () => {
+    const [vw, vh] = [390, 844];
+    // the menu's sheet from the bottom, and a lane on the stage above it, clear of it
+    const sheet = { left: 0, top: 321, width: 390, height: 523 };
+    const lane = { left: 8, top: 56, width: 374, height: 114 };
+    expect(clearOfOverlays(lane, true, [sheet], vw, vh)).toBe("as");
+    expect(clearOfOverlays(lane, true, [sheet], vw, vh, true)).toBe("under-bar");
+    // a sheet the window's height: no room above it nor in its lane, the notice waits
+    const tall = { left: 0, top: 40, width: 390, height: 804 };
+    expect(clearOfOverlays(lane, true, [tall], vw, vh, true)).toBeNull();
+    expect(clearOfOverlays(lane, true, [], vw, vh, true)).toBe("as");
   });
 
   it("waits while a modal leaves no room, and is shown once the modal is gone", async () => {

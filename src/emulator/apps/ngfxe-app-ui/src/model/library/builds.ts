@@ -5,7 +5,7 @@
 import type { BuildSupport, FileRole, Support, Trial } from "../../core/types";
 import type { Where } from "./words";
 import { isSeparate, needOf, type FileNeed } from "./packageFiles";
-import { NOT_TESTED, NOT_TRIALLED } from "./variants";
+import { buildMark, NOT_TRIALLED } from "./variants";
 import { takenEndings, type PackageForm } from "./packageForms";
 
 const NONE_BUILDS: BuildSupport[] = [];
@@ -23,8 +23,9 @@ export function acceptAny(forms: readonly PackageForm[]): string {
 }
 
 /** What a build's end says of its image: identical to the tested image (the build's reference image, or the one it pins
- *  for the installer alone); built (another package's); another variant (`variant`, untested); an untested version
- *  (`trial` `not_tested`); and a product file's permanent memory (`from`: nothing said of the factory's own). */
+ *  for the installer alone); built (another package's); another variant (`variant`, untested); the build's own mark, an
+ *  untested version or not fully tested (`trial`, [`buildMark`]); and a product file's permanent memory (`from`: nothing
+ *  said of the factory's own). */
 export function keptWords(
   w: Where,
   reference: boolean,
@@ -32,9 +33,10 @@ export function keptWords(
   variant?: string,
   trial?: Trial,
 ): [string, string | null] {
+  const own = buildMark(trial);
   const what =
-    trial === "not_tested"
-      ? `Built ${w.onHere}, ${NOT_TESTED}.`
+    own !== null
+      ? `Built ${w.onHere}, ${own.mark}.`
       : variant !== undefined
         ? `Built ${w.onHere}: ${variant}, ${NOT_TRIALLED}.`
         : reference

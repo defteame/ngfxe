@@ -78,6 +78,8 @@ menu's well too, with the well's own tokens.
 | `--foreground` | `--pressed` | 13.68:1 | 4.5:1 |
 | `--foreground` | `--tint-pressed` | 12.12:1 | 4.5:1 |
 | `--foreground` | `--nav-current` | 13.53:1 | 4.5:1 |
+| `--foreground` | `--nav-current` over `--card` | 14.11:1 | 4.5:1 |
+| `--foreground` | `--nav-current` over `--popover` | 14.11:1 | 4.5:1 |
 | `--foreground` | `--menu-well` | 14.96:1 | 4.5:1 |
 | `--foreground` | `--menu-control` | 18.10:1 | 4.5:1 |
 | `--foreground` | `--stage` | 15.64:1 | 4.5:1 |
@@ -243,6 +245,8 @@ a held step at least 1.08:1 past its hover (what a click shows under a mouse).
 | `--selected-card` | `--card` | `--card` | 1.10:1 | 1.1 to 1.6 |  |
 | `--selected-popover` | `--popover` | `--popover` | 1.10:1 | 1.1 to 1.6 |  |
 | `--nav-current` | the ground | `--background` | 1.28:1 | 1.25 to 1.6 |  |
+| `--nav-current` | the ground | `--card` | 1.28:1 | 1.25 to 1.6 |  |
+| `--nav-current` | the ground | `--popover` | 1.28:1 | 1.25 to 1.6 |  |
 | `--nav-current` | the ground | `--menu-bar` | 1.28:1 | 1.25 to 1.6 |  |
 | `--primary-hover` | `--primary` | `--background` | 1.12:1 | 1.12 to 1.18 |  |
 | `--primary-hover` | `--primary` | `--card` | 1.12:1 | 1.12 to 1.18 |  |
@@ -337,6 +341,8 @@ menu's well too, with the well's own tokens.
 | `--foreground` | `--pressed` | 12.05:1 | 4.5:1 |
 | `--foreground` | `--tint-pressed` | 10.10:1 | 4.5:1 |
 | `--foreground` | `--nav-current` | 10.10:1 | 4.5:1 |
+| `--foreground` | `--nav-current` over `--card` | 9.19:1 | 4.5:1 |
+| `--foreground` | `--nav-current` over `--popover` | 8.29:1 | 4.5:1 |
 | `--foreground` | `--menu-well` | 15.65:1 | 4.5:1 |
 | `--foreground` | `--menu-control` | 13.85:1 | 4.5:1 |
 | `--foreground` | `--stage` | 15.65:1 | 4.5:1 |
@@ -502,6 +508,8 @@ a held step at least 1.08:1 past its hover (what a click shows under a mouse).
 | `--selected-card` | `--card` | `--card` | 1.23:1 | 1.1 to 1.6 |  |
 | `--selected-popover` | `--popover` | `--popover` | 1.16:1 | 1.1 to 1.6 |  |
 | `--nav-current` | the ground | `--background` | 1.46:1 | 1.25 to 1.6 |  |
+| `--nav-current` | the ground | `--card` | 1.51:1 | 1.25 to 1.6 |  |
+| `--nav-current` | the ground | `--popover` | 1.54:1 | 1.25 to 1.6 |  |
 | `--nav-current` | the ground | `--menu-bar` | 1.46:1 | 1.25 to 1.6 |  |
 | `--primary-hover` | `--primary` | `--background` | 1.13:1 | 1.12 to 1.18 |  |
 | `--primary-hover` | `--primary` | `--card` | 1.13:1 | 1.12 to 1.18 |  |

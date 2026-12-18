@@ -42,7 +42,7 @@ use ngfxe_xlat::exec::abi::{Cb, chain_point};
 use ngfxe_xlat::exec::{Caps, Ctx, Executor, HeldLink, Job, Link, LinkHead, Lookup, Made, MadeBack};
 use ngfxe_xlat::frame::Frame;
 use ngfxe_xlat::guest::{Block as _, Guest};
-use ngfxe_xlat::ir::Func;
+use ngfxe_xlat::ir::{Func, Inst};
 
 use crate::NativeOptions;
 use crate::arena::Arena;
@@ -107,6 +107,13 @@ extern "C" fn xl_far_read<G: Guest>(cb: *mut u8, word: i64, at: i64) -> i64 {
     cb.far_read(word, at)
 }
 
+/// Two units read outside the fast path in one access ([`Cb::far_read2`]).
+extern "C" fn xl_far_read2<G: Guest>(cb: *mut u8, word: i64, at: i64) -> i64 {
+    // SAFETY: as `xl_port_read`
+    let cb = unsafe { &mut *cb.cast::<Cb<'_, '_, G>>() };
+    cb.far_read2(word, at)
+}
+
 /// A port write ([`Cb::port_write`]).
 extern "C" fn xl_port_write<G: Guest>(cb: *mut u8, port: i64, value: i64, at: i64) -> i64 {
     // SAFETY: as `xl_port_read`
@@ -122,12 +129,34 @@ extern "C" fn xl_fill<G: Guest>(cb: *mut u8, frame: *mut u8, lo: i64, hi: i64) -
     cb.fill(frame, lo, hi)
 }
 
+/// A write outside the fast path ([`Cb::far_write`]).
+extern "C" fn xl_far_write<G: Guest>(cb: *mut u8, frame: *mut u8, word: i64, value: i64, at: i64) -> i64 {
+    // SAFETY: as `xl_fill`
+    let (cb, frame) = unsafe { (&mut *cb.cast::<Cb<'_, '_, G>>(), &mut *frame.cast::<Frame<G::Part>>()) };
+    cb.far_write(frame, word, value, at)
+}
+
+/// A bundle's waits taken in the block ([`Cb::waits`]).
+extern "C" fn xl_waits<G: Guest>(cb: *mut u8, frame: *mut u8) -> i64 {
+    // SAFETY: as `xl_fill`
+    let (cb, frame) = unsafe { (&mut *cb.cast::<Cb<'_, '_, G>>(), &mut *frame.cast::<Frame<G::Part>>()) };
+    cb.waits(frame)
+}
+
 /// The machine's step crossed inside a block ([`Cb::cross`]) — called past the frame's edge (the block's code checks the
 /// edge itself first).
 extern "C" fn xl_cross<G: Guest>(cb: *mut u8, frame: *mut u8, now: i64, cycles: i64) -> i64 {
     // SAFETY: as `xl_fill`
     let (cb, frame) = unsafe { (&mut *cb.cast::<Cb<'_, '_, G>>(), &mut *frame.cast::<Frame<G::Part>>()) };
     cb.cross(frame, now, cycles)
+}
+
+/// A coprocessor's operation ([`Cb::copr`]).
+#[cfg(feature = "copr")]
+extern "C" fn xl_copr<G: Guest>(cb: *mut u8, frame: *mut u8, op: i64, a: i64, b: i64, c: i64) -> i64 {
+    // SAFETY: as `xl_fill`
+    let (cb, frame) = unsafe { (&mut *cb.cast::<Cb<'_, '_, G>>(), &mut *frame.cast::<Frame<G::Part>>()) };
+    cb.copr(frame, op, a, b, c)
 }
 
 /// A unit the block wrote, to the run's write log ([`Cb::log_write`]).
@@ -145,9 +174,14 @@ struct Compiler<G: Guest> {
     read: FuncId,
     write: FuncId,
     far: FuncId,
+    far2: FuncId,
+    waits: FuncId,
+    far_write: FuncId,
     log: FuncId,
     fill: FuncId,
     cross: FuncId,
+    #[cfg(feature = "copr")]
+    copr: FuncId,
     opts: NativeOptions,
     n: u32,
     clock: Option<fn() -> Duration>,
@@ -198,9 +232,14 @@ impl<G: Guest> Compiler<G> {
         builder.symbol("xl_port_read", xl_port_read::<G> as *const u8);
         builder.symbol("xl_port_write", xl_port_write::<G> as *const u8);
         builder.symbol("xl_far_read", xl_far_read::<G> as *const u8);
+        builder.symbol("xl_far_read2", xl_far_read2::<G> as *const u8);
+        builder.symbol("xl_waits", xl_waits::<G> as *const u8);
+        builder.symbol("xl_far_write", xl_far_write::<G> as *const u8);
         builder.symbol("xl_log_write", xl_log_write::<G> as *const u8);
         builder.symbol("xl_fill", xl_fill::<G> as *const u8);
         builder.symbol("xl_cross", xl_cross::<G> as *const u8);
+        #[cfg(feature = "copr")]
+        builder.symbol("xl_copr", xl_copr::<G> as *const u8);
         if let Some(a) = arena {
             builder.memory_provider(a.provider());
         }
@@ -215,16 +254,26 @@ impl<G: Guest> Compiler<G> {
             s
         };
         let (rs, ws, ls) = (sig(3, true, &module), sig(4, true, &module), sig(2, false, &module));
+        let wt = sig(2, true, &module);
+        let fw = sig(5, true, &module);
         let decl = |m: &mut JITModule, name: &str, s| {
             m.declare_function(name, Linkage::Import, s)
                 .map_err(|e| format!("{name}: {e}"))
         };
         let read = decl(&mut module, "xl_port_read", &rs)?;
         let far = decl(&mut module, "xl_far_read", &rs)?;
+        let far2 = decl(&mut module, "xl_far_read2", &rs)?;
+        let waits = decl(&mut module, "xl_waits", &wt)?;
+        let far_write = decl(&mut module, "xl_far_write", &fw)?;
         let write = decl(&mut module, "xl_port_write", &ws)?;
         let log = decl(&mut module, "xl_log_write", &ls)?;
         let fill = decl(&mut module, "xl_fill", &ws)?;
         let cross = decl(&mut module, "xl_cross", &ws)?;
+        #[cfg(feature = "copr")]
+        let copr = {
+            let cs = sig(6, true, &module);
+            decl(&mut module, "xl_copr", &cs)?
+        };
         let ctx = Box::new(module.make_context());
         Ok(Compiler {
             module,
@@ -233,9 +282,14 @@ impl<G: Guest> Compiler<G> {
             read,
             write,
             far,
+            far2,
+            waits,
+            far_write,
             log,
             fill,
             cross,
+            #[cfg(feature = "copr")]
+            copr,
             opts,
             n: 0,
             clock: None,
@@ -283,9 +337,18 @@ impl<G: Guest> Compiler<G> {
             read: self.module.declare_func_in_func(self.read, &mut self.ctx.func),
             write: self.module.declare_func_in_func(self.write, &mut self.ctx.func),
             far: self.module.declare_func_in_func(self.far, &mut self.ctx.func),
+            far2: holds(f, |y| matches!(y, Inst::FarRead2 { .. }))
+                .then(|| self.module.declare_func_in_func(self.far2, &mut self.ctx.func)),
+            waits: holds(f, |y| matches!(y, Inst::Waits { .. }))
+                .then(|| self.module.declare_func_in_func(self.waits, &mut self.ctx.func)),
+            far_write: holds(f, |y| matches!(y, Inst::FarWrite { .. }))
+                .then(|| self.module.declare_func_in_func(self.far_write, &mut self.ctx.func)),
             log: self.module.declare_func_in_func(self.log, &mut self.ctx.func),
             fill: self.module.declare_func_in_func(self.fill, &mut self.ctx.func),
             cross: self.module.declare_func_in_func(self.cross, &mut self.ctx.func),
+            #[cfg(feature = "copr")]
+            copr: holds(f, |y| matches!(y, Inst::Copr { .. }))
+                .then(|| self.module.declare_func_in_func(self.copr, &mut self.ctx.func)),
             chain: chains(self.opts),
         };
         let fc = self.module.isa().frontend_config();
@@ -312,6 +375,16 @@ impl<G: Guest> Compiler<G> {
         let p = self.module.get_finalized_function(id);
         Ok((p as usize, bytes))
     }
+}
+
+/// Whether block `f` holds an instruction `is` picks (a coprocessor's operation, a long far read, a bundle's waits, a
+/// far write): only such a block declares the call.
+fn holds(f: &Func, is: fn(&Inst) -> bool) -> bool {
+    let mut found = false;
+    for x in f.prologue.iter().chain(&f.body).chain(&f.epilogue) {
+        x.walk(&mut |y| found |= is(y));
+    }
+    found
 }
 
 /// `r` where only the host may fail: its memory refused ([`ModuleError::Allocation`]) handed on, any other error — a
@@ -572,11 +645,16 @@ impl<G: Guest> Native<G> {
             }
         }
         for b in got {
-            self.pending = self.pending.saturating_sub(1);
-            match b {
-                Back::Compiled(d) => self.done(d),
-                Back::Made(id, m, d) => self.made_q.push((id, m, d)),
-            }
+            self.back(b);
+        }
+    }
+
+    /// One answer of the compiler's thread taken in.
+    fn back(&mut self, b: Back<G>) {
+        self.pending = self.pending.saturating_sub(1);
+        match b {
+            Back::Compiled(d) => self.done(d),
+            Back::Made(id, m, d) => self.made_q.push((id, m, d)),
         }
     }
 }
@@ -727,6 +805,25 @@ impl<G: Guest> Executor<G> for Native<G> {
             };
             out.push((id, m, code));
         }
+    }
+
+    /// The blocks asked for and not compiled yet on the compiler's threads, makings included.
+    fn in_flight(&self) -> usize {
+        usize::try_from(self.pending).unwrap_or(usize::MAX)
+    }
+
+    /// Waits up to `budget_us` for the compiler's threads to send one back (a bounded wait on their channel, no clock
+    /// read here), then takes in every one they have sent.
+    fn settle(&mut self, budget_us: u64) -> usize {
+        if self.pending != 0
+            && budget_us != 0
+            && let Mode::Away { done, .. } = &self.mode
+            && let Ok(b) = done.recv_timeout(Duration::from_micros(budget_us))
+        {
+            self.back(b);
+        }
+        self.receive();
+        self.in_flight()
     }
 
     /// Sets way `way` of block `code`'s chain point `point` to follow `link` (a successor whose code is ready), or none.

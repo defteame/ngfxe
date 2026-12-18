@@ -25,7 +25,7 @@ export const KIND_WORDS: Record<StorageRow["id"], string> = {
   phones: "Phone instances",
   images: "Flash images",
   downloads: "Unfinished downloads",
-  dsp: "DSP translation cache",
+  dsp: "Start-up cache",
   skins: "Skins",
   settings: "Settings",
   sounds: "Built-in sounds",
@@ -42,11 +42,13 @@ export interface StorageView {
   quota: number | null;
 }
 
-/** The rows and sizes of `u` (the core's) and `b` (the browser's, none on the desktop). */
-export function storageView(u: StorageUse, b: BrowserUse | null): StorageView {
+/** The rows and sizes of `u` (the core's) and `b` (the browser's, none on the desktop); `kept`: kinds shown even when
+ *  they hold nothing (the start-up cache just cleared, its row at 0 B). */
+export function storageView(u: StorageUse, b: BrowserUse | null, kept: readonly StorageRow["id"][] = []): StorageView {
   const rows: StorageRow[] = u.parts
     .filter((p) => p.bytes > 0 || p.files > 0)
     .map((p) => ({ id: p.kind, label: KIND_WORDS[p.kind], bytes: p.bytes }));
+  for (const id of kept) if (!rows.some((r) => r.id === id)) rows.push({ id, label: KIND_WORDS[id], bytes: 0 });
   if (b !== null) {
     const add = (id: StorageRow["id"], bytes: number) => {
       if (bytes <= 0) return;

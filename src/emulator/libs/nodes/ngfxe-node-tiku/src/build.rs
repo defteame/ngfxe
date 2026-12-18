@@ -9,15 +9,15 @@ use alloc::vec::Vec;
 
 use ngfxe_bts::Network;
 use ngfxe_cpu_arm::{Arm, Ti925tLe};
-use ngfxe_desc::companion::uem::StatusBits;
+use ngfxe_desc::companion::uem::{SoundOutput, StatusBits};
 use ngfxe_desc::soc::tiku::{PinUse, TikuBank, TikuPin, TikuPoint};
-use ngfxe_desc::{Attach, CompanionFacts, Fact, FactValue, Fitment, Part, PartRef, ResolvedNode, SocFacts};
+use ngfxe_desc::{Attach, CompanionFacts, Fact, FactValue, Fitment, IrPart, Part, PartRef, ResolvedNode, SocFacts};
 use ngfxe_desc::{Endpoint, LinkKind, NetRole};
 use ngfxe_emu_bus::{Backing, Bus, DecodeGeometry, Fidelity, Le, Order, Region, Rung, Stores, View, kind, widths};
 use ngfxe_emu_core::StoreId;
 use ngfxe_emu_core::build::{LaidMedia, NodeBuildOptions, NodeRefusal};
 use ngfxe_emu_core::{
-    AddrSpace, AgentId, AgentInfo, ClockDomain, Ctx, FaultPolicy, GateReasons, MasterId, NetId, ResetKind, Time, ViewId,
+    AddrSpace, AgentId, AgentInfo, Ctx, FaultPolicy, GateReasons, MasterId, NetId, ResetKind, Time, ViewId,
 };
 use ngfxe_emu_instruments::bootguard::BootGuard;
 use ngfxe_emu_instruments::observer::Observer;
@@ -28,8 +28,10 @@ use ngfxe_ip_lead3::dsptimer::DspTimer;
 use ngfxe_ip_lead3::rhea::Rhea;
 use ngfxe_ip_tiku::funcif::Funcif;
 use ngfxe_ip_tiku::gprscip::Gprscip;
+use ngfxe_ip_tiku::hwe::Hwe;
 use ngfxe_ip_tiku::tc::Tc;
 use ngfxe_ip_tiku::unnamed_c349::C349;
+use ngfxe_ip_tiku::xfer::Xfer;
 use ngfxe_ip_upp::accif::Accif;
 use ngfxe_ip_upp::ctsi::CtsiConfig;
 use ngfxe_ip_upp::ctsi::tiku::TikuCtsi;
@@ -65,7 +67,8 @@ use ngfxe_part_power::Zocus;
 use ngfxe_part_trace::osmo::{Osmo, OsmoConfig};
 use ngfxe_part_wireless::{Cim50m5a, Tea5767, TunerConfig};
 use ngfxe_pmic_uem::dbus::Dbus;
-use ngfxe_pmic_uem::{Backend, BoardLevels, Uem};
+use ngfxe_pmic_uem::level::{Output, SoundOut};
+use ngfxe_pmic_uem::{Backend, Uem};
 use ngfxe_subsys_lead3::instance::{Lead3Instance, RingsGate};
 
 use crate::config::TikuOptions;
@@ -76,7 +79,7 @@ use crate::latches::Latches;
 use crate::map::{self, Answer, BLOCKS};
 use crate::ports::{IrPins, PanelOnDif, TunerPins};
 use crate::runner::Runner;
-use crate::{MCU_DEN, MCU_NUM, TIME_BASE, TikuNode, wiring};
+use crate::{TIME_BASE, TikuNode, wiring};
 
 /// The build's known-limitations row: the CTSI's DSP half (attached in `models`).
 #[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
@@ -89,7 +92,8 @@ const DEBT: &[Fidelity] = &[
     },
 ];
 
-/// The boot ROM's size in the map \[C:fw: the die's `boot_rom_bytes`, 4 KiB\].
+/// The mapped boot ROM window. The firmware calls entries up through offset `0xFA8`
+/// (see [`crate::bootrom`]). The physical ROM capacity remains uncertain in the die's facts.
 pub(crate) const ROM_BYTES: u32 = 0x1000;
 /// The on-chip RAM's size \[C:fw: the MMU's section 193\], the die's PDRAM fact where it has one.
 const IRAM_BYTES: u32 = 0x0010_0000;
@@ -160,6 +164,8 @@ pub struct BoardFacts {
     pub flash_base: u32,
     /// Its ids from the identify sequence: manufacturer, device, extended.
     pub nor_jedec: NorJedec,
+    /// The IrDA transceiver's part name; `None` where none is fitted.
+    pub ir: Option<&'static str>,
 }
 
 /// The board facts of the resolved node `n`.
@@ -174,6 +180,8 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
         nor_bytes: c.image_bytes,
         flash_base: c.base,
         nor_jedec: c.nor.jedec,
+        // one wrongly fitted is refused where the node is built
+        ir: ir_part(n).ok().flatten().map(|(part, _)| part.name),
     })
 }
 
@@ -244,8 +252,9 @@ fn nor_config(n: &ResolvedNode) -> Result<NorAttachConfig, NodeRefusal> {
         widths: 0,
         region_name: Some("flash"),
         alias_name: None,
-        ws_async: [[0; 2]; 2],
-        ws_burst: [[0; 2]; 2],
+        // the memory's fold, in both of its modes (`crate::clock`)
+        ws_async: crate::clock::FOLD_WS,
+        ws_burst: crate::clock::FOLD_WS,
         burst_at_reset: false,
         image_bytes: total as usize,
     })
@@ -284,6 +293,31 @@ fn companion(n: &ResolvedNode) -> Result<(Backend, Vec<(u8, u16)>), NodeRefusal>
         return Err(err("the board records no setup of its companion"));
     };
     Ok((backend, setup.adc.iter().map(|r| (r.channel, r.value)).collect()))
+}
+
+/// The board's volume references: the code each sound's way out has with its setting at the default
+/// (`ngfxe_desc::companion::uem::VolumeRef`).
+fn volume(n: &ResolvedNode) -> Result<Box<[SoundOut]>, NodeRefusal> {
+    let c = n.node.companion().ok_or_else(|| err("the node names no companion"))?;
+    let ngfxe_desc::CompanionSetup::Uem(setup) = c.setup else {
+        return Err(err("the board records no setup of its companion"));
+    };
+    setup
+        .volume
+        .iter()
+        .map(|r| {
+            Ok(SoundOut {
+                output: match r.output {
+                    SoundOutput::Ear => Output::Ear,
+                    SoundOutput::Hf => Output::Hf,
+                    SoundOutput::Xear => Output::Xear,
+                    SoundOutput::Pa => Output::Pa,
+                },
+                mic: need(&r.mic, "whether a sound's microphone converter is on")?,
+                code: need(&r.code, "a sound's amplifier code at its default")?,
+            })
+        })
+        .collect()
 }
 
 /// The current gauge at its CBUS device, where the board fits one: ZOCUS's register file.
@@ -368,26 +402,89 @@ fn tuner(n: &ResolvedNode) -> Result<Option<TunerPins>, NodeRefusal> {
     }))
 }
 
-/// The IrDA transceiver's shutdown on a GENIO pin, where the board fits one (receive and transmit are the
-/// controller's pads).
-fn ir(n: &ResolvedNode) -> Result<Option<IrPins>, NodeRefusal> {
+/// The IrDA transceiver and its pins, where the board fits one.
+fn ir_part(n: &ResolvedNode) -> Result<Option<(&'static IrPart, &'static [TikuPin])>, NodeRefusal> {
     const IR: &str = "the IrDA transceiver";
     let Some((part, p)) = pins(n, PinUse::Ir, IR)? else {
         return Ok(None);
     };
     match fitted(part, IR)? {
-        None => return Ok(None),
-        Some(PartRef::Ir(_)) => {}
-        Some(_) => {
-            return Err(err(
-                "the part on the IrDA transceiver's pins is not an IrDA transceiver",
-            ));
-        }
+        None => Ok(None),
+        Some(PartRef::Ir(ir)) => Ok(Some((ir, p))),
+        Some(_) => Err(err(
+            "the part on the IrDA transceiver's pins is not an IrDA transceiver",
+        )),
     }
+}
+
+/// The IrDA transceiver's shutdown on a GENIO pin, where the board fits one (receive and transmit are the
+/// controller's pads).
+fn ir(n: &ResolvedNode) -> Result<Option<IrPins>, NodeRefusal> {
+    let Some((_, p)) = ir_part(n)? else {
+        return Ok(None);
+    };
     Ok(Some(IrPins {
         part: Cim50m5a::SD_HIGH,
         sd: pin_of(p, 2, TikuBank::Genio, "the IrDA transceiver's shutdown")?,
     }))
+}
+
+/// The Bluetooth module on its GENIO pins, where the board fits one: the list's order is the schematics' (host wake-up
+/// GENIO12, wake-up 13, reset 15, CTS 16, the UART's receive and transmit 20 and 21, RTS 22; the PCM link's GPIOs
+/// after), the UART itself the accessory block's third port.
+fn bluetooth(n: &ResolvedNode) -> Result<Option<Box<crate::bluetooth::Bt>>, NodeRefusal> {
+    const BT: &str = "the Bluetooth module";
+    let Some((part, p)) = pins(n, PinUse::Bluetooth, BT)? else {
+        return Ok(None);
+    };
+    let bt = match fitted(part, BT)? {
+        None => return Ok(None),
+        Some(PartRef::Bluetooth(bt)) => bt,
+        Some(_) => return Err(err("the part on the Bluetooth pins is not a Bluetooth module")),
+    };
+    let model = need(&bt.model, "the Bluetooth module's model")?;
+    if model.0 != ngfxe_part_wireless::bc213143a::MODEL_KEY {
+        return Err(err(format!("no Bluetooth module model {:?} in this build", model.0)));
+    }
+    let genio = TikuBank::Genio;
+    Ok(Some(Box::new(crate::bluetooth::Bt::new(crate::bluetooth::BtPins {
+        host_wake: pin_of(p, 0, genio, "the Bluetooth module's host wake-up line")?,
+        wake: pin_of(p, 1, genio, "the Bluetooth module's wake-up line")?,
+        reset: pin_of(p, 2, genio, "the Bluetooth module's reset")?,
+        cts: pin_of(p, 3, genio, "the Bluetooth module's CTS")?,
+        rts: pin_of(p, 6, genio, "the Bluetooth module's RTS")?,
+    }))))
+}
+
+/// The camera's sensor on its GENIO pins, where the board fits one and the run one (`--camera none` fits none), with
+/// the run's scene in front of it.
+fn camera(n: &ResolvedNode, scene: Option<&ngfxe_part_camera::Scene>) -> Result<crate::camera::Fitted, NodeRefusal> {
+    const CAMERA: &str = "the camera port";
+    let Some((part, (i2c, shutdown))) = at(n, CAMERA, |p| match p {
+        TikuPoint::Ccp { i2c, shutdown, .. } => Some((*i2c, *shutdown)),
+        _ => None,
+    })?
+    else {
+        return Ok(None);
+    };
+    let module = match fitted(part, CAMERA)? {
+        None => return Ok(None),
+        Some(PartRef::CameraModule(m)) => m,
+        Some(_) => return Err(err("the part on the camera port is not a camera module")),
+    };
+    let sensor = need(&module.sensor, "the camera module's sensor")?;
+    if sensor != ngfxe_part_camera::tcm8100::NAME {
+        return Err(err(format!("no camera sensor {sensor:?} in this build")));
+    }
+    let [scl, sda] = need(&i2c, "the camera's bus")?;
+    let pins = [scl, sda, need(&shutdown, "the camera's shutdown")?];
+    if pins.iter().any(|p| p.bank != TikuBank::Genio) {
+        return Err(err(
+            "the camera's bus or shutdown is on a bank this node does not wire it from",
+        ));
+    }
+    let lines = pins.map(|p| u32::from(p.line));
+    Ok(scene.map(|s| Box::new(crate::camera::CameraPins::new(lines, s.clone()))))
 }
 
 /// The panel on the display port, where the board fits one: the maker's controller by display model key, the glass's
@@ -652,13 +749,22 @@ fn models(
         let layout = ngfxe_bts::Engine::layout(&*net);
         Box::new(crate::radio::CellAir::new(&layout, &o.air))
     });
-    let mfi = Mfi::with_clocks(kd, ctsi.ctsi.machine_hz, u64::from(ctsi.ctsi.sys_hz), tx_lead);
+    let mfi = Mfi::with_clocks(kd, ctsi.ctsi.machine_hz, u64::from(ctsi.ctsi.sys_hz), tx_lead)
+        .with_fsm_facts(crate::radio::MFI_FSM);
     let mut audio = Box::new(
         ngfxe_part_audio::Audio::new(u32::try_from(hz).unwrap_or(u32::MAX))
             .map_err(|e| err(format!("the mixer: {e:?}")))?,
     );
     if audio.source(crate::codec::SOURCE_NAME) != Some(crate::codec::SOURCE) {
         return Err(err("the mixer's source for the codec interface"));
+    }
+    if audio.source(crate::fm::SOURCE_NAME) != Some(crate::fm::SOURCE) {
+        return Err(err("the mixer's source for the FM radio"));
+    }
+    // the microphone: a `--mic` file, else the built-in sample or silence (`crate::codec`)
+    let mut mic = ngfxe_part_audio::Mic::default();
+    if let Some((pcm, rate)) = &o.mic {
+        mic.load(pcm, *rate).map_err(|_| err("--mic: not a mono 16-bit PCM"))?;
     }
     let mut d = Box::new(Devs {
         ctsi,
@@ -673,6 +779,8 @@ fn models(
         mmi: [Lead3Mmi::new(), Lead3Mmi::new()],
         api: [Api::new(kd, None), Api::new(ka, None)],
         rhea: [Rhea::new(kd), Rhea::new(ka)],
+        xfer: Xfer::new(),
+        hwe: Hwe::new(),
         dsptimer: DspTimer::new(kd),
         dspsio: DspSio::new(kd),
         funcif: Funcif::new(),
@@ -680,8 +788,8 @@ fn models(
         c349: Box::new(C349::new()),
         gprscip: Gprscip::new(),
         brain: Brain::new(),
-        icv: Icv::new(&wiring::icv_config(wiring::CASCADE_IRQ.1)),
-        ficv: Icv::new(&wiring::icv_config(wiring::CASCADE_FIQ.1)),
+        icv: Icv::new(&wiring::icv_config()),
+        ficv: Icv::new(&wiring::ficv_config()),
         sdma: Sdma::new(),
         counters,
         gpio: [Gpio::new(0), Gpio::new(1)],
@@ -689,6 +797,7 @@ fn models(
             nets: MmcNets {
                 response: Some(wiring::MMC_RESPONSE),
                 data: Some(wiring::MMC_DATA),
+                word: Some(wiring::MMC_WORD),
             },
             ..Mmc::new()
         },
@@ -706,22 +815,34 @@ fn models(
         dsps_mail: Default::default(),
         latches,
         uem,
+        camera: camera(n, o.camera.as_ref())?,
+        tearing: crate::tearing::Tearing::default(),
+        pack: crate::battery::Pack::of(n, crate::plugs::levels(n, &[])?.ichar_on)?,
         lights: crate::outputs::Lights::of(n)?,
+        volume: volume(n)?,
         zocus: zocus(n)?,
         tuner: tuner(n)?,
         ir: ir(n)?,
+        bt: bluetooth(n)?,
         panel: panel(n)?,
         stwire: None,
         codec: ngfxe_ip_upp::uif::codec::UifCodec::new(hz),
         stereo: crate::codec::Stereo::default(),
         audio,
+        mic,
+        mic_default: o.mic_sample,
         card: o.sim.card().map_err(err)?,
+        slot: None,
         nor,
         nand: NandAdapter::new(NandAdapterConfig::default(), nand),
         osmo: Some(Osmo::new(cfg, !o.run.quiet)),
         refused: None,
         lines: Vec::new(),
         running: 0,
+        mcu_quiet: crate::mcu_quiet::ALL_ROWS,
+        quiet_counts: (0, 0, 0),
+        quiet_row: crate::mcu_quiet::Row::Nor,
+        due_moved: 0,
     });
     // LLE mode: the UPP CTSI's DSP half, for its timing engine only, with the C-DSP its master; its mask set and
     // requests stay at reset, unread, since the two DSPs' masks are TIKU's own (known-limitations row
@@ -734,6 +855,9 @@ fn models(
         ir.apply(&dv.pup, &mut dv.accif);
     }
     dv.radio.resample(&dv.pup);
+    if let Some(c) = dv.camera.as_deref_mut() {
+        c.follow(&mut dv.pup, &mut cx.fx);
+    }
     if let Some((w, backup)) = stwire(n)? {
         dv.stwire = Some(Box::new(StWire::new(w)));
         dv.uem.status_set = backup.set;
@@ -760,9 +884,12 @@ fn map_view(f: &mut Fab, sdram_at: (u32, u32)) -> Result<(), NodeRefusal> {
     };
     let (sd_base, sd_bytes) = sdram_at;
     let sd = Sdram::new("sdram", sd_bytes);
-    f.view
-        .add(sd.region(sd_base, ids.sdram, true), &f.stores)
-        .map_err(space)?;
+    // the memory's fold (`crate::clock`)
+    let sdram = Region {
+        ws: crate::clock::FOLD_WS,
+        ..sd.region(sd_base, ids.sdram, true)
+    };
+    f.view.add(sdram, &f.stores).map_err(space)?;
     // the boot ROM reads as data; the core runs only its declared entries (crate::bootrom)
     let rom = Region {
         writable: false,
@@ -867,10 +994,16 @@ fn memories_and_models(
 ) -> Result<Box<Devs>, NodeRefusal> {
     let nor = NorAttach::new(cfg, Some(die), stores, ids.nor, id::NOR)
         .map_err(|e| err(format!("NOR attach failed: {e:?}")))?;
+    let card = media.take(crate::MMC_SLOT);
     let nand = nand_store(media, stores)?;
     crate::bootrom::lay(stores.bytes_mut(ids.rom));
     let mut d = models(n, cx, nor, nand, o, net)?;
     d.api_ram = [ids.api_c, ids.api_a];
+    if let Some(b) = card {
+        let image = ngfxe_card::Image::open(&b).map_err(|e| err(format!("the memory card: {e}")))?;
+        d.slot = Some(crate::card::CardSlot::new(image, TIME_BASE.step_hz()));
+        d.card_supply();
+    }
     Ok(d)
 }
 
@@ -965,6 +1098,10 @@ impl TikuNode {
             nor: stores.add_zeroed("nor", cfg.image_bytes),
             rom: stores.add_zeroed("rom", ROM_BYTES as usize),
         };
+        // the MCU's memories in one arena, as a translator's soft TLB reaches them: the NOR its owner
+        stores
+            .make_arena_zeroed(ids.nor, &[ids.sdram, ids.iram])
+            .map_err(|e| err(format!("the MCU's arena: {e:?}")))?;
         let d = memories_and_models(n, (&mut cx, &mut stores), ids, (cfg, die), &mut media, o, net)?;
         let probes = Probes::arm(&o.run.probes).map_err(|e| err(format!("{e}")))?;
         let mut obs = Observer::with_probe(probes);
@@ -987,18 +1124,7 @@ impl TikuNode {
         }
         // the phone is on from the first step, past its power-up sequence (no earlier state is modelled)
         let (_, adc) = companion(n)?;
-        let levels = BoardLevels {
-            adc: &adc,
-            vchar_in: 0,
-            vchar_out: 0,
-            ichar_on: 0,
-            ichar_off: 0,
-            detect_in: 0,
-            detect_out: 0,
-            hook_open: 0,
-            hook_up: 0,
-            hook_down: 0,
-        };
+        let levels = crate::plugs::levels(n, &adc)?;
         fab.d.uem.apply_board(&mut fab.cx, &levels);
         fab.drain();
         if machine.power_key_held {
@@ -1009,19 +1135,20 @@ impl TikuNode {
         crate::fabric::boot_stage(&mut fab.d.brain);
         fab.cx.fx.set_fault_policy(FaultPolicy::Zero);
         let mut cpu: Box<Arm<Ti925tLe, Fab>> = Box::new(Arm::new());
-        let clock = ClockDomain::new(MCU_NUM, MCU_DEN).ok_or_else(|| err("the MCU's clock is no ratio"))?;
-        cpu.set_clock(clock);
+        // the reset clock until the firmware selects the PLL (`crate::clock`)
+        cpu.set_clock(crate::clock::reset());
         cpu.set_reset_entry(crate::ENTRY);
         cpu.reset(crate::ENTRY);
         let mcu = AgentInfo {
             id: AgentId(0),
             master: MasterId::MCU,
-            domain: clock,
+            domain: crate::clock::reset(),
             local: Time(0),
         };
         let mut cdsp = AgentInfo {
             id: AgentId(1),
             master: crate::masters::CDSP,
+            domain: crate::clock::pll(),
             ..mcu
         };
         cdsp.domain.gate.hold(GateReasons::HOLD);

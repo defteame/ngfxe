@@ -21,7 +21,7 @@
 //! The 7250i's HWIDs (1040/1455/1465, and its combo change to 4347029 with a G4.63 minimum, SB-019) belong to NHL-4JX
 //! and do not name RM-37.
 
-use ngfxe_desc::companion::uem::UemSetup;
+use ngfxe_desc::companion::uem::{SoundOutput, UemSetup, VolumeRef};
 use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
     Attach, Board, Build, BuildPins, Companion, CompanionSetup, Digest, DspDefaults, DspImpl, Ev, Fact, FilePin,
@@ -32,6 +32,7 @@ use ngfxe_parts::{camera, combo, fm, ir, panels, power, rf, uem, upp};
 
 use crate::shared;
 use crate::shared::builds::{self, Verified};
+use crate::shared::volume;
 
 pub mod content;
 
@@ -141,6 +142,13 @@ static FM: Part = Part {
     ev: Ev::c("survey:boards (a TEA5767: the radio tunes 87.5 MHz)"),
 };
 
+/// The 6610i's sounds at their defaults ([`volume`]).
+static VOLUME: [VolumeRef; 3] = [
+    volume::key_tones(SoundOutput::Ear, 7),
+    volume::ringing(SoundOutput::Xear, 3),
+    volume::call(0xC),
+];
+
 /// The board's UEMK 4.4 setup: the shared scenario and levels ([`shared::uem`]) and DLIGHT on both LED groups. The
 /// manual's figure draws DLIGHT on the LED driver's En with the LCD and keyboard lights behind it, and 03.10 drives
 /// DLIGHT alone (DriverR bit 0, DriverPWMR 3:0; its keypad setting never sets bit 1). The manual's sentence "Both LEDs
@@ -153,6 +161,8 @@ static UEM_SETUP: UemSetup = UemSetup {
     lights: Fact::d(shared::uem::DLIGHT_LIGHTS_BOTH, "survey:boards"),
     thermometer: None,
     buzzer: None,
+    fm_input: None,
+    volume: &VOLUME,
 };
 
 /// The UPP node: UPP8M v2.2 with UEMK 4.4.
@@ -308,6 +318,7 @@ static PINS_0310: BuildPins = BuildPins {
         sha256: MCU_0310,
     }),
     board: &RM37,
+    settings: Fact::d(&shared::settings::AUTO_UPDATE_10, shared::settings::AUTO_UPDATE_WHY),
     ev: PINS_EV,
 };
 
@@ -332,6 +343,7 @@ static PINS_0410: BuildPins = BuildPins {
         sha256: MCU_0410,
     }),
     board: &RM37,
+    settings: Fact::d(&shared::settings::AUTO_UPDATE_10, shared::settings::AUTO_UPDATE_WHY),
     ev: PINS_EV,
 };
 
@@ -356,6 +368,7 @@ static PINS_0420: BuildPins = BuildPins {
         sha256: MCU_0420,
     }),
     board: &RM37,
+    settings: Fact::d(&shared::settings::AUTO_UPDATE_10, shared::settings::AUTO_UPDATE_WHY),
     ev: PINS_EV,
 };
 
@@ -380,6 +393,7 @@ static PINS_0440: BuildPins = BuildPins {
         sha256: MCU_0440,
     }),
     board: &RM37,
+    settings: Fact::d(&shared::settings::AUTO_UPDATE_10, shared::settings::AUTO_UPDATE_WHY),
     ev: PINS_EV,
 };
 
@@ -403,8 +417,8 @@ pub static B0310: Build = Verified {
     recorded_dsp: builds::STAND_IN,
     dsp_programs: &[shared::dsp::program(DSP_0310, DSP_BYTES)],
     accessory_ids: &shared::accessory_ids::RM37_NHL4,
-    die: "a10d7a439849daf4ac0492fb9ecb243b7ac290720b89560e35e9644be847faaf",
-    bare_die: Some("95f4d1fe1f7da91a0b8e2c37d3901b68a01e9ebf36eb8e8fe152be6c7d1bfc3b"),
+    die: "fe76c5649afe1d334b28bf449940aa883e8cb0abfd47d4438f4ff2e1bd0ccedb",
+    bare_die: Some("057ea59588f6cf8925847a4ca33b0d1c31a8c438501ac9ef333db8e6367efb1a"),
     shard: builds::SHARD_RM37,
     ev: BUILDS_EV,
 }
@@ -421,8 +435,8 @@ pub static B0410: Build = Verified {
     recorded_dsp: builds::STAND_IN,
     dsp_programs: &[shared::dsp::program(DSP_0410, DSP_BYTES)],
     accessory_ids: &shared::accessory_ids::RM37_NHL4,
-    die: "4aa2b2c6ed7e2f67dd732b216382a904d0d409dcf7f8810df83103c9953b7ed2",
-    bare_die: Some("d83ce8528bba3a804ec72b73a7a58f33dd2b0aca20da17eb1e506e8d9a92c29f"),
+    die: "d18721d055dd89b39da613db617c3d4074d1a9a9a58412d96130ee1549b07c6d",
+    bare_die: Some("855589ccf29980e43442a5dcf14f472bb9c1273ec37fdb3ee0aa81dad1050bf0"),
     shard: builds::SHARD_RM37,
     ev: BUILDS_EV,
 }
@@ -439,8 +453,8 @@ pub static B0420: Build = Verified {
     recorded_dsp: builds::STAND_IN,
     dsp_programs: &[shared::dsp::program(DSP_0420, DSP_BYTES)],
     accessory_ids: &shared::accessory_ids::RM37_NHL4,
-    die: "6c3c11345a485e6d90b45faa91f7298c0401848a0b797d5de76f059cfec14415",
-    bare_die: Some("66e13c39c971f15c0776b15c2bdeee934b6b3e398b18c9d93c86a9c86444cdc2"),
+    die: "478c0233abc14f242b783a7a4d2a075218d04fc53187d7f0d1a32bc2d4757957",
+    bare_die: Some("dfb364c935ce76b6ff1ff324d85ac8bfd225ed096cd97131437d07d6dd4329e6"),
     shard: builds::SHARD_RM37,
     ev: BUILDS_EV,
 }
@@ -457,8 +471,8 @@ pub static B0440: Build = Verified {
     recorded_dsp: builds::STAND_IN,
     dsp_programs: &[shared::dsp::program(DSP_0440, DSP_BYTES)],
     accessory_ids: &shared::accessory_ids::RM37_NHL4,
-    die: "c855a32a2ed7c21b6e9a05abd79c29c4593ee9684063e0468f1f631e559c36c5",
-    bare_die: Some("864ee166a31fa60c7b4c337365ea7e2548afae96cacf17a3e504f342d1836ea6"),
+    die: "e93406ee505b1ba7db8a1888075847f49d1a0182dea3f3ab74f8e46411fd89ad",
+    bare_die: Some("7bbe3be169550b40900210b10f9b3cff6e410d6d6c28b305bba4fc654f7794b2"),
     shard: builds::SHARD_RM37,
     ev: BUILDS_EV,
 }

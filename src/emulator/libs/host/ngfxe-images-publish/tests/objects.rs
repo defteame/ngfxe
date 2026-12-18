@@ -12,6 +12,7 @@ use std::io::{Read, Write};
 use std::sync::atomic::AtomicBool;
 
 use ngfxe_digest::sha256_hex;
+use ngfxe_images::listing::Reads;
 use ngfxe_images::manifest::{Image, Manifest, Producer};
 use ngfxe_images::net::Client;
 use ngfxe_images::source::Source;
@@ -281,7 +282,9 @@ fn the_files_read_back_cross_origin() {
     files.put(&key, json.as_bytes(), how).unwrap();
     let source = Source::parse(&files.url_of(&key)).unwrap();
     let client = Client::new();
-    let read = fetch_listing(&client, &source).map(|g| g.listing.manifest).unwrap();
+    let read = fetch_listing(&client, &source, Reads::ONE)
+        .map(|g| g.listing.manifest)
+        .unwrap();
     let cache_dir = TempDir::new("objects").expect("a scratch directory");
     let cache = DieCache::new(cache_dir.path().to_path_buf());
     let fetched = fetch(

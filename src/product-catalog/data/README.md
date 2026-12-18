@@ -94,7 +94,7 @@ software line, are listed under no product type. A phone whose account is not wr
 
 **The pictures** are display copies of every product picture Nokia published, the lead first, each recorded with where
 it was found ([the rules](SCHEMA.md#the-pictures)). They are kept in ngfxe-assets, in `product-catalog/`, and are not
-the project's own: each is a row of the assets' `ATTRIBUTION.tsv`, and
+the project's own: each is an entry of the assets' `ATTRIBUTION.yaml`, and
 [the assets' notice](https://github.com/defteame/ngfxe-assets/blob/main/NOTICE.md) says whose they are and how to ask
 for one's removal.
 
@@ -134,16 +134,16 @@ How much of the schema the documents and the images fill, cell by cell:
 | Section | Cells | With a statement | of which partly unknown | Unknown |
 |---|---:|---:|---:|---:|
 | The account | 3171 | 440 | 1 | 2731 |
-| The specification | 8125 | 971 | 1 | 7154 |
+| The specification | 8125 | 981 | 1 | 7144 |
 | Identity | 4680 | 4342 | 226 | 338 |
 | Silicon | 3804 | 3591 | 669 | 213 |
 | Memory and media | 2375 | 2090 | 163 | 285 |
-| Parts | 6538 | 5900 | 302 | 638 |
+| Parts | 6538 | 5902 | 302 | 636 |
 | Boards and hardware-id variants | 1007 | 637 | 53 | 370 |
 | Firmware | 5008 | 4988 | 0 | 20 |
-| **all** | 34708 | 22959 | 1415 | 11749 |
+| **all** | 34708 | 22971 | 1415 | 11737 |
 
-46844 statements in all. A cell is unknown when it holds nothing but `[U]` statements. The firmware section's cells beyond the census's and the record's are there only for the product types whose builds the census read.
+46850 statements in all. A cell is unknown when it holds nothing but `[U]` statements. The firmware section's cells beyond the census's and the record's are there only for the product types whose builds the census read.
 <!-- @generated end products-coverage -->
 
 ## Corrections to the record
@@ -540,7 +540,7 @@ generations.
 | [N91](bb5/n91-rm43/facts.yaml) `RM-43`, [N91](bb5/n91-rm158/facts.yaml) `RM-158` | `silicon.main_asic` | HELEN2 (prior:work the hardware families); HELEN3 (the schematics); HELEN2ES2.0 (the parts list) | the application engine's flash algorithm is OMAP1710's ('OMAP1710 UNISTORE-II-1.2.1 ALG') and its containers accept the hardware ids of the other OMAP1710 phones: three readings, which die the board carries is the documents' to confirm | census:bb5 arrangement, SoC, against prior work and the readings |
 | [2710 Navigation Edition](bb5/2710-navigation-edition-rm586/facts.yaml) `RM-586`, [7020](bb5/7020-rm497/facts.yaml) `RM-497`, [C3-00](bb5/c3-00-rm614/facts.yaml) `RM-614`, [X2-00](bb5/x2-00-rm618/facts.yaml) `RM-618`, [X2-01](bb5/x2-01-rm709/facts.yaml) `RM-709` | `silicon.main_asic` | BCM21351 'Juno' (the documents, reading:bb5) | BB5 containers (the BB5 token, XSR 1.6, MuxOneNAND, the loaders ADA and RAP3NAND, a cellular software partition MCUSW) with no DSP partition; the software's one hardware driver file is hw_brcm_21331.c: both stand, the container's platform and the board's chip | census:bb5 image platform, against prior work and the readings |
 
-Beside these, 100 conflicts of Nokia's documents with each other are kept in the products' files (`open_questions.conflicts`), both readings each.
+Beside these, 101 conflicts of Nokia's documents with each other are kept in the products' files (`open_questions.conflicts`), both readings each.
 <!-- @generated end products-corrections -->
 
 ## Changing it
@@ -549,7 +549,7 @@ Beside these, 100 conflicts of Nokia's documents with each other are kept in the
   (CONTRIBUTING.md):
 
   ```text
-  cargo catalog gen     index.yaml, the pages' tables, ATTRIBUTION.tsv and the YAML in its canonical form
+  cargo catalog gen     index.yaml, the pages' tables, ATTRIBUTION.yaml and the YAML in its canonical form
   cargo catalog check   writes nothing; fails on any finding or stale file
   ```
 

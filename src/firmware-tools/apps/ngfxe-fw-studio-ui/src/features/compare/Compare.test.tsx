@@ -23,6 +23,7 @@ function compared(over: Partial<PhoneCompare> = {}): PhoneCompare {
     same_firmware: true,
     blocks: [160, 161, 200, 255],
     of_blocks: 256,
+    base: 0x0100_0000,
     pages_afresh: 0,
     records: [
       {
@@ -130,6 +131,31 @@ describe("the comparison", () => {
     expect(store.getState().tab).toBe("hex");
   });
 
+  it("holds a phone's NAND against the other's under its NOR, a few blocks to a cell", async () => {
+    const { store, sent, apply } = rig();
+    act(() => {
+      store.getState().startCompare("a.nor", "b.nor");
+    });
+    const nand = { a: "a.nand", b: "b.nand", block: 8448, blocks: [3, 900], of_blocks: 1024 };
+    apply(answer(compared({ a: "a.nor", b: "b.nor", base: 0, nand })));
+    expect(screen.getByRole("group", { name: "4 of 256 NOR blocks differ" })).toBeInTheDocument();
+    const strip = screen.getByRole("group", { name: "2 of 1024 NAND blocks differ" });
+    expect(within(strip).getAllByRole("button")).toHaveLength(2);
+    await userEvent.click(within(strip).getByRole("button", { name: "The block at 0x00740400" }));
+    expect(sent.slice(-2)).toEqual([
+      { type: "select", path: "b.nand", region: null },
+      { type: "hex_goto", text: "0x00740400" },
+    ]);
+    act(() => {
+      store.getState().setTab("compare");
+    });
+    await userEvent.click(screen.getByRole("button", { name: "The block at 0x00A00000" }));
+    expect(sent.slice(-2)).toEqual([
+      { type: "select", path: "b.nor", region: null },
+      { type: "hex_goto", text: "0x00A00000" },
+    ]);
+  });
+
   it("says when the firmware differs", () => {
     const { store, apply } = rig();
     act(() => {
@@ -180,6 +206,16 @@ describe("the model", () => {
     expect(changesWords(compared({ blocks: [] }))).toBe("The images are the same, byte for byte.");
     const moved = compared({ files: [], records: [], moved: 2281, pages_afresh: 39 });
     expect(changesWords(moved)).toBe("2281 rewritten unchanged · 39 pages started afresh · 4 of 256 blocks");
+    const nand = { a: "a.nand", b: "b.nand", block: 8448, blocks: [3, 900], of_blocks: 1024 };
+    expect(changesWords(compared({ files: [], records: [], moved: 0, nand }))).toBe(
+      "4 of 256 blocks · 2 of 1024 NAND blocks",
+    );
+    expect(changesWords(compared({ blocks: [], nand: { ...nand, blocks: [] } }))).toBe(
+      "The images are the same, byte for byte.",
+    );
+    expect(changesWords(compared({ blocks: [], files: [], records: [], moved: 0, nand }))).toBe(
+      "0 of 256 blocks · 2 of 1024 NAND blocks",
+    );
   });
 
   it("keeps the rows that differ with one around them, and every row of what only one side has", () => {

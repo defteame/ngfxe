@@ -4,7 +4,162 @@
 
 The notable changes of each release, newest first, each under `## <version> — <date>`.
 
-## 0.4.5 — 2026-12-15
+## 0.4.6 — 2026-12-19
+
+Three more phones, the Nokia 6020, the Nokia 1600 and the Nokia 2300, in the web app, the desktop app and on the
+command line. Each has a skin of its own, the 6020's and the 1600's with two looks, and ngfxe builds the flash image
+of each from Nokia's package.
+
+- The Nokia 6020 (RM-30) runs its firmware 05.22 in the web app, the desktop app and on the command line, with its
+  DSP's own code: calls, text and multimedia messages, the browser over GPRS, Java apps over the cable and over the
+  air, its camera, infrared, and push-to-talk through the emulated operator. Phone content has its files, contacts,
+  messages, calendar and calls. Its skin has two looks from Nokia's press photos, graphite grey and silver grey, and
+  ngfxe builds its flash image from Nokia's package.
+- The Nokia 1600 (RH-64) runs its firmware 07.02: calls, text messages with predictive text, the alarm, Snake Xenzia.
+  It has no browser, multimedia messages or Java, and the apps show it only what it can use.
+- The 1600's colour screen shows all of its 98 × 70 dots, as its firmware draws on them.
+- The 1600's tones come from its main processor and play through its loudspeaker's amplifier, about as loud as the
+  6610i's.
+- The 1600's skin has Nokia's silver front, and *Silver, worn*: a used 1600 photographed by DYVER (CC BY-SA 4.0).
+- The Nokia 2300 (RM-4) runs its firmware 08.11: calls, text messages with predictive text, the FM radio, the alarm,
+  Snake II. It has no browser, multimedia messages or Java, and the apps show it only what it can use.
+- The 2300's black-and-white screen looks as the real one does: a warm white when lit, grey-green when not, with the
+  same fine grid between its dots, their soft shadow and the grain of the glass as the 8310's.
+- The 2300's tones come from its main processor and play through its loudspeaker's amplifier, about as loud as the
+  6610i's.
+- The 2300 has no soft keys: its Navi key under the display confirms, and C goes back. The computer's keys for the soft
+  keys and the call keys press these two.
+- The 2300's skin is its white front, from Nokia's user guide for China.
+- gnokii and Gammu identify the 2300 over the cable, and gnokii writes and reads its phonebook.
+
+### Every phone
+
+- A new phone takes its date and time from the network as it starts, as phones on a real network did (#7). In the
+  apps it is your computer's clock and time zone. Its Auto-update of date & time is On, where Nokia left it Off; a
+  phone you already have keeps its setting. A new 8310, 2300 or 1600 starts with it Off, as their memory is of an older
+  kind that ngfxe's factory does not write: on these, switch Auto-update on in the phone's own menu.
+- A replay log now holds when and in which time zone its session ran, so look at it before you attach it to a bug
+  report. Text messages carry your time zone too.
+- Every phone follows its own volume: the ringing volume and the profiles' (Outdoor rings louder, Meeting quieter),
+  the keypad tones' level, and the call's volume keys. At the settings a phone comes with, its key tones, ringing tone
+  and calls sound as before.
+- Sounds with no volume setting of their own play as loud as the phone sets them against the others, so some sound
+  louder or quieter than before at the default settings (in dB):
+
+  | Phone | Start-up tune | Tone at a call's end | Other |
+  | --- | --- | --- | --- |
+  | 3100 | -6 | -6 | a Java game's sound -6; a Gallery tone -12; the alarm clock's tone and the tone after the PIN -16 |
+  | 3220 | as before | -2 | the camera's shutter +8; a Gallery tone -10; the tone after the PIN -14 |
+  | 5140 | +4 | +10 | the camera's shutter and a Gallery tone +4; the message tone -6 |
+  | 6220 | -6 | -6 | the camera's shutter +4; a Gallery tone -12; the alarm clock's tone and the tones for the PIN and an accessory -16 |
+  | 6610i | -10 | -10 | a Java game's sound -10; the camera's shutter +4; a Gallery tone -16; the alarm clock's tone and the tone after the PIN -20 |
+  | 7250i | -10 | -10 | a Java game's sound -10; the camera's shutter +4; a Gallery tone -16 |
+  | 8310 | -6 | +4 | the End, power, scroll and selection keys' tones and the ring-back tone +4; the power-on beep and the phone's notes -2 |
+
+  The tone at a call's end follows the call's volume as well. Through a car kit or a loopset the phone's sounds play
+  at the codes it uses there, 10 to 18 dB quieter than before on the 6220 and the 6610i.
+- A service code that restarts the phone, such as `*#7220#` on the 6610i, no longer ends it when typed in its first
+  30 seconds: the phone starts again from its memory. The guide lists what the service codes do on each phone (#4).
+- The operator's settings reach a phone about 15 s after it registers on the network, where they were sent at
+  once, and the service centre sends all it holds on one connection, as a real one does. On a phone just switched
+  on, pages can open a few seconds later than before (up to 8 s on the 8310 and the 3100).
+- A call no longer ends when the phone asks the network for a service it refuses during the call. The 1600 and the
+  2300 ask for one about 35 s after they are switched on.
+- The 8310 rests its processor at the idle screen like the other phones, so it costs the computer about a quarter as
+  much while it waits.
+- The 8310 finds weak cells: it registers down to -100 dBm, as its System Module gives, where it lost the network below
+  -84 dBm.
+
+### The apps
+
+- Realistic LCD has a Strength, in the phone's Configuration under Look and feel: how strong the grid, the shadow and
+  the grain of the 8310's screen are together, from 25 % to 200 %. 100 % is the look of 0.4.5. On a running phone the
+  screen follows the slider as it moves.
+- Buzzer sound: a change is heard at once, also in the middle of a tone. Before, it came up to two seconds later,
+  depending on the web app's Sound buffer.
+- Sound buffer offers Adaptive: the sound plays at once, in step with the picture, while the emulator keeps up. Its
+  first slowdown is heard as a short gap and arms a 1.5 s cushion, let go again once the emulator keeps up. The
+  defaults are as before.
+- In the browser, a phone running its DSP's own code runs more smoothly: the code made for it is compiled beside the
+  phone, where its first call held the phone up for about a third of a second, and what speeds up its next start is
+  kept once a minute instead of every ten seconds, which cost up to a third of a second each time on the 8310.
+- The skins' pictures have clean edges: no dotted light line round the pink and the dark grey 6220, no stairs or specks
+  round the white 3220s, the 3220's NFC Shell has its clear top whole, and the red 5140 has no white dot beside its
+  foot.
+- On the 3220, 5140, 6220, 6610i and 7250i the display covers all of the screen on the photo, and no thin dark line
+  shows between it and a light casing.
+- The apps call the middle key of the 3220 and the 5140 the Middle selection key, as their user guides do, where they
+  said *select*.
+- Configuration: *Push-to-talk service* shows only on a phone with a push-to-talk key. Before, it stood on every phone,
+  in the summary too ("no push-to-talk"). A phone's options file keeps what it says.
+- Configuration: under *Convert pages to be viewable on the phone*, a line says that without *Enable internet* it
+  applies to the operator's Sample of the web only, and with no operator network that it needs one.
+- The keyboard editor no longer says "'select' is not a key of this phone" (or the same of the volume keys) for the
+  built-in map's own lines. That map is for every phone, so a key one phone lacks is no slip. A line of your own for a
+  key the phone lacks still gets its note.
+- The built-in keyboard map's first lines say where it is kept, in two short lines: the desktop app's file on Windows,
+  and a browser's own storage.
+- The opt-in usage counts name every phone the apps run by model. Before, the 3100, 3220, 5140 and 8310 were counted as
+  "other".
+- A notice that stays until you close it no longer covers an open menu or popover (the Settings menu's Dark and Light,
+  for one). It steps aside in one move, as the menu opens, and stays there as the menu closes.
+- A notice over a phone's bar no longer catches a press on View or Menu: a press there is the bar's, and a notice at
+  the foot of the stage fades in and out where it stands instead of sliding across the bar.
+- A phone started straight from its flash image (`ngfxe-desktop IMAGE`) shows its model, hardware revision and firmware
+  in Configuration, and offers only the DSP its firmware can run. Before, the 8310 and the 3100 were offered HLE there.
+- A phone started straight from its flash image is named in the top bar as a new phone of it would be ("Nokia 8310 V
+  06.20"), and a phone switched off says Off.
+- Incoming text message: a text longer than 160 characters is no longer cut. The network sends it in parts, as real
+  networks do, and the phone joins them: up to 6 parts on the 3100, 3220 and 5140, 4 on the 6220, 3 on the 6610i and
+  7250i; the 8310 shows each part as its own message. The field counts the messages from the second on ("2 texts") and
+  takes up to 6 (918 characters, 402 with a letter outside the GSM alphabet). Letters such as á or ї arrive as typed
+  instead of as question marks.
+- Incoming text message: *From* takes a number, or a name of up to 11 characters of the phones' alphabet (letters,
+  digits, spaces and signs such as - & @), as a bank or an operator sends from. The phone shows the name. A character
+  the alphabet can't carry, or a name over 11, is refused under the field, which says which. *Incoming call* takes a
+  number only, and says so.
+- A session now takes any number of incoming texts, calls and settings. Before, the 17th of a session was refused.
+- *Send settings* answers in each phone's own words. On the 3220 it now says "Configuration sett. received", then Show
+  and Save, as the phone does.
+- *Switch on or off* switches a phone on with a press as long as its board needs (8 s on the 8310, 1.5 s at least), and
+  switches a phone off also in the first seconds after it starts, once its start lets go of the key; until the phone is
+  off, the app says "Switching off…". Before, there it only let the key up and *Switch off and stop* said the phone was
+  stopped before it switched off.
+- Home shows each phone instance in the look it last chose (the 3220 in its NFC Shell, say); the model's card keeps the
+  model's own picture.
+- The phone's menu panel keeps its head in place when a control far down is brought into view, by the keyboard or
+  the pointer. Before, the whole panel moved up and its head left the window.
+- A hardware revision that covers several HWIDs reads with a dash: HWID 0801–0802 on the 8310, HWID 2701–2704 on the
+  3100.
+- The 5140's push-to-talk help reads as steps: open Push to talk and choose Switch PTT on; in every group you join,
+  the service plays back what you say and a test caller talks to you.
+- A phone instance keeps the replays of its last three sessions, each with the flash image it started from compressed,
+  and an older one only while a snapshot taken in it is kept: a phone started often no longer grows by a whole flash
+  image a start (about 25 MB for a 6230).
+- *Settings › Storage…* shows each opening's own figures: opened again, it counts afresh instead of showing the last
+  ones.
+- *Settings › Storage…* counts the offline files by their own size. The browser's figure for them could stay three
+  times too high, even after *Clear all data…*.
+
+### Phone content and the firmware studio
+
+- An M4A file is AAC sound, listed with the music, not as a video.
+- Firmware studio: a 6230 keeps its Gallery in a second memory, its NAND. Open its NOR and its NAND together, or a
+  phone's folder that holds both, and they are read as one phone: the files, the deleted ones and Compare with… take
+  both. The desktop app opens the NAND beside a NOR by itself. One opened alone says which file is missing.
+- Firmware studio: of the 3220's and the 6230's Gallery a deleted file is listed by its name and size even where its
+  bytes are gone.
+- The firmware studio and the skin editor mark the chosen row in grey instead of blue, as the running phone's side
+  menu does since 0.4.5: in the explorer and the structure, and in the lists beside them (the studio's files and
+  records, the skin editor's findings).
+
+### Product catalog and project
+
+- The 8310's lead picture is made from a better copy of Nokia's press photo, so it looks cleaner.
+- The assets' records are YAML files with schemas: the attributions, the skins' fit list, the built-in sounds, the
+  test media and the device content's covers, where they were TSV, TOML and JSON.
+
+## 0.4.5 — 2026-12-16
 
 Two more phones, the Nokia 3100 and the Nokia 8310, in the web app, the desktop app and on the command line. Each has a
 skin of its own, the 8310's with two looks, and ngfxe builds the flash image of each from Nokia's package.
@@ -19,8 +174,8 @@ skin of its own, the 8310's with two looks, and ngfxe builds the flash image of 
 - Pages from the web fit the 8310: a long page comes in parts the phone can hold, and pictures come in black and
   white, logos with clean edges. A new 8310 starts with page conversion on, as its browser reads only WAP pages.
 - The 8310's black-and-white screen looks as the real one does: pale blue when lit, grey-green when not, with a fine
-  grid between its dots, their soft shadow and the grain of the glass. Realistic LCD in the phone's Configuration turns
-  the last three off.
+  grid between its dots, their soft shadow, the grain of the glass and the shade its frame casts on it. Realistic LCD in
+  the phone's Configuration turns those four off.
 - The 8310's ringing tones, message tones and game sounds play through a small buzzer, as on the real phone. Buzzer
   sound in the phone's Configuration makes them brighter (the default) or softer.
 - The 6220, 6610i, 3220, 5140 and 7250i show their display's whole 130 × 130 glass (#5). The one-pixel border round the

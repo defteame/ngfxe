@@ -17,6 +17,7 @@
 //! | [`wav`] | the WAV writer (`--audio-out`) and reader (`--mic`) |
 //! | [`png`] | the PNG writer, its bytes pinned |
 //! | [`image`] | the picture decoder (`--camera FILE`: PNG, BMP, PPM) |
+//! | [`gzip`] | a file kept as one gzip member beside its own name (a phone folder's replay copies): packed fast, read back checked |
 //! | [`roots`] | the host's roots: the environment table and its rule, the data roots, the user's cache directory, the roots a command line names |
 //! | [`library`] | the firmware library index beside the data roots: where the files the catalogue pins sit, by digest |
 //! | [`portable`] | where a desktop program keeps what it writes: a named folder, a portable copy's `data\` (marker `portable.txt`), or the user's folders |
@@ -29,7 +30,7 @@
 //!
 //! Native and pure: host-touching services sit behind traits whose native implementations are here
 //! ([`files::Native`], [`clock::Native`]); the web core brings its own (`ngfxe-app-driver`'s store over the worker's
-//! OPFS handles, `setTimeout`). The codecs ([`wav`], [`png`], [`image`], [`rtc`]'s text), [`url`] and [`pace::Pacer`]
+//! OPFS handles, `setTimeout`). The codecs ([`wav`], [`png`], [`image`], [`gzip`], [`rtc`]'s text), [`url`] and [`pace::Pacer`]
 //! are pure and run unchanged in a worker. Layer `host-services`: it depends on nothing of the emulator but, with the
 //! `sounds` feature, `ngfxe-sounds` (layer `base`).
 
@@ -39,6 +40,7 @@ pub mod clock;
 pub mod console;
 pub mod exit;
 pub mod files;
+pub mod gzip;
 pub mod image;
 pub mod library;
 #[cfg(any(windows, unix))]

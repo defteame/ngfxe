@@ -29,6 +29,7 @@ pub mod skinsvg;
 pub mod startdie;
 pub mod storage;
 pub mod storage_use;
+pub mod xlat_store;
 pub mod zip;
 
 #[cfg(not(target_arch = "wasm32"))]

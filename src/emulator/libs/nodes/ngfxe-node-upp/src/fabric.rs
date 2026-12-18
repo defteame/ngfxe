@@ -29,6 +29,7 @@ use ngfxe_emu_instruments::trace::{Dr4tWriter, Header};
 use ngfxe_ip_upp::brain::{Brain, BrainPort, DreqDue};
 use ngfxe_ip_upp::ctsi;
 use ngfxe_ip_upp::simif::SimifCx;
+use ngfxe_ip_upp::uif::wave::UifWave;
 use ngfxe_part_mem::nor::die::mode as nor_mode;
 
 use crate::bootrom::{self, BootRom};
@@ -822,11 +823,13 @@ struct Lines<'a> {
     d: &'a Devs,
 }
 
-/// The four request lines' addresses (`hw_dma`'s peripherals 6, 5 and 1).
+/// The five request lines' addresses (`hw_dma`'s peripherals 6, 5, 1 and 4).
 pub(crate) const LCDTDR: u32 = ngfxe_ip_upp::uif::BASE + ngfxe_ip_upp::uif::LCDTDR;
 const CAMRDR: u32 = ngfxe_ip_upp::uif::BASE + ngfxe_ip_upp::uif::CAMRDR;
 const RBTXR: u32 = ngfxe_ip_upp::accif::BASE + ngfxe_ip_upp::accif::RBTXR;
 const RBRXR: u32 = ngfxe_ip_upp::accif::BASE + ngfxe_ip_upp::accif::RBRXR;
+/// The earpiece's words: only a die whose main processor sends sound asks for them (`ngfxe_ip_upp::uif::wave`).
+const CRDB: u32 = ngfxe_ip_upp::uif::BASE + ngfxe_ip_upp::uif::CRDB;
 
 /// BRAIN's port: the bus without BRAIN, with the engine as the requester (pc 0, DMA), and the request lines.
 struct DmaPort<'p, 'a> {

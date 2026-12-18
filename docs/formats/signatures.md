@@ -17,7 +17,7 @@ The built-in sets:
 |---|---|
 | `DCT4` | `assert_fail` (the assert handler) and `hw_reset_generate` (the reset routine), which the emulator intercepts; for tests, `hw_cbus_ready` (the wait for the CBUS, the serial control bus to the power chip), `delay` (a busy-wait loop), `delay_k` (the RAM address of its calibration word, a literal) and `cp15_veneer` (a Thumb-to-ARM stub draining the write buffer through the ARM's CP15 coprocessor) |
 | `DCT4_UEM` | `uem_bits_ldr_word`, `uem_bits_ldr_byte`, `uem_boot_ldr`: the loads of two tables in the driver of the [UEM](../architecture/overview.md#words) power chip, which `ngfxe-fw mcu tables` follows; no run uses it |
-| `DCT4_0622` | the DCT-4 landmarks of the 3220's 06.22: `assert_fail` and `hw_reset_generate` cut from 06.22 itself, since `DCT4` matches neither there, and `DCT4`'s other four as they are |
+| `DCT4_0622` | the DCT-4 landmarks of the 3220's 06.22 and the 6020's builds from 04.50 on: `assert_fail` and `hw_reset_generate` cut from 06.22 itself, since `DCT4` matches neither there, and `DCT4`'s other four as they are |
 
 Signature sets have two forms. Both share one set type and one resolver, the `sig` module of `ngfxe-fw-mcu`
 (`src/firmware-tools/libs/image/ngfxe-fw-mcu/src/sig.rs`):
@@ -168,8 +168,8 @@ and prints its `[sigdump]` line.
 ## Which set a run uses
 
 `ngfxe run IMAGE` resolves the built-in set the firmware's registered build, else its pairing, names by key (`dct4`; the
-3220's 06.22 names its own, `dct4_0622`). `dct4_uem` exists, but no firmware names it. A firmware naming none gets none,
-and no set reads a TIKU image yet.
+3220's 06.22 and the 6020's 05.22 name `dct4_0622`). `dct4_uem` exists, but no firmware names it. A firmware naming none
+gets none, and no set reads a TIKU image yet.
 
 Flags:
 

@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-10): the operator's settings go out 15 s after the phone first registers, and the service
+# centre sends everything it holds on one connection. The UPP node keeps its MACHINE_BEHAVIOUR and every section's
+# layout, so a snapshot of an earlier release restores and runs on under the new timing; the TIKU node's number is
+# raised. Run with `--scenario-mode record`, both sides on the head's dies (the factory turns no internet option on, so
+# they are laid as before).
+#
+# [C:run] A 6230 (05.50) took text messages from 5.8 s on, but refused the welcome's first part, sent as the phone first
+# registered: RP-ERROR cause 111 at 11.9 s, its SMS-DELIVER-REPORT carrying WCMP's Destination Unreachable, Port
+# Unreachable for the push port 2948 (WAP-259). The same part sent again 12 s after the registration was taken. The
+# welcome is now queued at the first registration and held 15 s in the service centre's wait, as a refused part is
+# (`ota::WELCOME_S`, a modelling choice: a real operator's device detection takes seconds to minutes); the wait is no
+# try. [C:doc] 24.011 s5.4: the network may send several short messages on one RR connection, each on a new
+# transaction; 23.040 s9.2.3.2: TP-More-Messages-to-Send is clear while more wait. The network released the channel
+# after each message and paged again for the next.
+#
+# Fails without it: ngfxe-vnet's tests/cell/settings.rs, `test_settings_to_ms` (held 15 s, paged then, no try counted; a
+# text and two parts on one connection, on transactions 0, 1 and 2, TP-MMS clear on all but the last) and
+# `a_save_in_the_middle_of_a_delivery_finishes_the_same`.
+#
+# [C:run] When the UPP phones take the welcome's parts (seconds after power-on, before -> after): the 6220 12.6, 21.3,
+# 28.8 -> 21.7, 24.6, 26.2 (06.34; 04.08 within 0.3 s); the 6610i 11.9, 19.6 -> 21.5, 23.4, and on a GPRS cell its four
+# 12.6, 20.3, 29.0, 36.6 -> 22.0, 23.9, 26.7, 28.1; the 7250i 12.6, 17.3 -> 25.3, 27.2; the 3220 13.7, 19.2, 23.6 ->
+# 26.7, 29.5, 31.2; the 5140 12.8, 18.2, 22.7 -> 25.7, 28.6, 30.2. Before, each part took a connection of its own (3 to
+# 5 in all with the registration's), and on the stand-in each page went unanswered first (8 pages a part); now 2.
+#
+# Two scenarios moved with it, every checkpoint at its hash before and after [C:run]:
+# - settings-oma-refused sends its push at 2000M (was 1500M): the welcome's parts, about 3 s apart on one connection,
+#   are saved sooner, and at 1500M the push's three parts came inside the clock's menus, so the note came and went
+#   before its checkpoint looked. The base meets every checkpoint at 2000M too.
+# - mms-out runs on the DSP's own code on both RH-20 builds, as 04.08 did: on the stand-in 06.34 now takes the echo's
+#   notification and fetches it only on a retry, minutes later; on its own DSP code it fetches and shows it at once.
+#   mms-out-retry keeps 06.34's stand-in run, and its retry, in the long tier.
+#
+# RUNS
+
+# The default tier's runs with the internet option on: the welcome later, its parts on one connection.
+expect scenarios/settings-in/**
+expect scenarios/settings-cp/**
+expect scenarios/settings-oma-refused/**

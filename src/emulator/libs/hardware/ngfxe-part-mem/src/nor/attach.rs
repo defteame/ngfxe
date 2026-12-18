@@ -382,11 +382,15 @@ impl NorAttach {
 
     // --- reconciliation: who answers reads, and with which timing --------------------------------------------------
 
-    /// Whether the die answers the array: read-array mode with no operation, latched failure or suspended erase.
-    /// Mirrors the die's own read guards.
+    /// Whether the die answers the array: read-array mode, in every bank, with no operation, latched failure or
+    /// suspended erase. Mirrors the die's own read guards.
     #[must_use]
     pub const fn transparent(&self) -> bool {
-        self.nor.mode == mode::ARRAY && self.nor.op == op::NONE && !self.nor.op_failed && !self.nor.suspended
+        self.nor.mode == mode::ARRAY
+            && self.nor.bank_modes == 0
+            && self.nor.op == op::NONE
+            && !self.nor.op_failed
+            && !self.nor.suspended
     }
 
     /// The kind the windows must have now: MMIO whenever the core cannot route FLASH-kind writes to the device, else

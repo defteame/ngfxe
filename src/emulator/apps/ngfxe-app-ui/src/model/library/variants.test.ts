@@ -8,10 +8,13 @@ import type { VariantOffer } from "../../core/types";
 import { readDieId, referenceDieOf } from "./models";
 import {
   COUNTRIES,
+  NOT_FULLY_TESTED,
+  NOT_FULLY_TESTED_WORDS,
   NOT_TESTED,
   NOT_TESTED_WORDS,
   NOT_TRIALLED,
   TRIALLED,
+  buildMark,
   countriesOf,
   entryMark,
   grouped,
@@ -159,6 +162,23 @@ describe("a package's variants as a person chooses them", () => {
     expect([entryMark(reference), entryMark(other)]).toEqual([TRIALLED, NOT_TRIALLED]);
     expect([entryMark(reference, "not_tested"), entryMark(other, "not_tested")]).toEqual([NOT_TESTED, NOT_TESTED]);
     expect(variantLine(reference, "not_tested").endsWith(` · ${NOT_TESTED}`)).toBe(true);
+    expect(buildMark("not_tested")).toEqual({ mark: NOT_TESTED, words: NOT_TESTED_WORDS });
+  });
+
+  it("say what a build being brought up is, beside it: tested in part, every variant of it so", () => {
+    expect(trialWords("not_fully_tested")).toBe(NOT_FULLY_TESTED);
+    expect(NOT_FULLY_TESTED).toBe("not fully tested");
+    expect(NOT_FULLY_TESTED_WORDS).toBe("Not fully tested: ngfxe's tests cover only part of this version.");
+    expect(buildMark("not_fully_tested")).toEqual({ mark: NOT_FULLY_TESTED, words: NOT_FULLY_TESTED_WORDS });
+    expect([buildMark(undefined), buildMark("not_trialled")]).toEqual([null, null]);
+    const reference = ALL.find((e) => e.reference);
+    const other = ALL.find((e) => !e.reference);
+    if (!reference || !other) throw new Error("the made-up list has both");
+    expect([entryMark(reference, "not_fully_tested"), entryMark(other, "not_fully_tested")]).toEqual([
+      NOT_FULLY_TESTED,
+      NOT_FULLY_TESTED,
+    ]);
+    expect(variantLine(other, "not_fully_tested").endsWith(` · ${NOT_FULLY_TESTED}`)).toBe(true);
   });
 
   it("read a variant's die id as the catalogue does: its build, its slug, its source", () => {

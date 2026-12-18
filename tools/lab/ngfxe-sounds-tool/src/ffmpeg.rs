@@ -44,7 +44,9 @@ impl Ffmpeg {
     pub(crate) fn codec_version(&self, codec: Codec) -> String {
         match codec {
             Codec::Fr => format!("{} libgsm", self.version),
-            Codec::Amr12_2 => format!("{} libopencore_amrnb", self.version),
+            Codec::Amr12_2 | Codec::Amr10_2 | Codec::Amr7_95 | Codec::Amr4_75 => {
+                format!("{} libopencore_amrnb", self.version)
+            }
         }
     }
 

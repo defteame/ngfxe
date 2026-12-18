@@ -15,5 +15,8 @@ export const TARGET = (SOUND_RING.rate * SOUND_RING.target_ms) / 1000;
 /** The longest queue, milliseconds (the longest of `AUDIO_QUEUES`). */
 export const AUDIO_QUEUE_MAX_MS = Math.max(...AUDIO_QUEUES);
 
+/** The cushion an adaptive queue arms, milliseconds (`SOUND_RING.adaptive_armed_ms`, every host's). */
+export const ADAPTIVE_ARMED_MS = SOUND_RING.adaptive_armed_ms;
+
 /** The ring's length, samples: 4.1 s at 16 kHz, room past twice the longest queue. */
 export const CAPACITY = 65536;

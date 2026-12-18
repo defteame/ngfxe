@@ -20,7 +20,6 @@ use ngfxe_emu_core::{AgentId, Diag, DiagEvent, Node, Origin, StepNode, Time};
 use ngfxe_emu_instruments::probe::ProbeConfig;
 use ngfxe_emu_session::open::tiku::{self, DieBoard, ImageFlag, Nor};
 use ngfxe_emu_state::d4sn::SnapId;
-use ngfxe_ip_wd2::brain::Row;
 use ngfxe_ip_wd2::timer::{COUNT, MODE};
 use ngfxe_node_tiku::fabric::Fab;
 use ngfxe_node_tiku::map::BLOCKS;
@@ -40,8 +39,9 @@ mod options;
 const IN_STEP: u64 = 3_600;
 /// The instruction after which the MMU is on, as on the test bus.
 const MMU_ON_AT: u64 = 3_383;
-/// The steps a whole run takes: past the idle path's first pass, before the firmware resets itself.
-const STEPS: u64 = 122_000_000;
+/// The steps a whole run takes: past the idle task's first sleep, its deep path (about step 128.7 M), before the
+/// firmware resets itself (step 148.9 M) \[C:run\].
+const STEPS: u64 = 140_000_000;
 /// The pcs the run watches (`--watch`); `WATCH_MAX` is the hits reported for each.
 const WATCHED: [u32; 7] = [
     at::REASON,
@@ -50,7 +50,7 @@ const WATCHED: [u32; 7] = [
     at::DSPS[0],
     at::DSPS[1],
     at::IDLE_LOOP,
-    at::IDLE_STORE,
+    at::DEEP_PATH,
 ];
 const WATCH_MAX: u32 = 32;
 
@@ -66,14 +66,11 @@ mod at {
     pub(super) const DSPS: [u32; 2] = [0x905A, 0x90F4];
     /// The idle task's loop.
     pub(super) const IDLE_LOOP: u32 = 0x0015_2B04;
-    /// The idle path, past its store at `CCR.CLEAR`: `r1` BRAIN, `r0` the bit.
-    pub(super) const IDLE_STORE: u32 = 0x1EC2;
+    /// The idle task's deep path, which it takes when nothing holds the phone from its deepest sleep: the copy
+    /// driver's busy word clear and the keep-awake count at 0 (called from `0x152B10`).
+    pub(super) const DEEP_PATH: u32 = 0x0028_1BD6;
 }
 
-/// BRAIN's base, as the idle path holds it.
-const BRAIN: u32 = 0x0C3A_0000;
-/// `CCR`'s bit the idle path pulses.
-const CCR_BIT: u32 = 1 << 23;
 /// The battery line's windows: the service's and the test's resistors, as the routine tests them \[C:fw\].
 const BSI_WINDOWS: [(u32, u32); 2] = [(0x0D, 0x2D), (0x2E, 0x5D)];
 /// The word the reason's routine returns on a normal start: its first bit alone.
@@ -390,11 +387,10 @@ struct Seen {
     die_ids: Vec<u32>,
     /// The DSP starts' steps.
     dsps: [Option<u64>; 2],
-    /// The idle task's passes, and the first past the store: `r1`, `r0`, and its step.
+    /// The idle task's passes, its deep path's entries and the first one's step.
     idle_passes: u64,
-    idle_stores: u64,
-    idle_store: Option<(u32, u32)>,
-    idle_store_at: Option<u64>,
+    deep_entries: u64,
+    deep_at: Option<u64>,
     /// The traces: the NOR's identity, the two by their digests.
     nor_id: Option<u64>,
     hw_done: Option<u64>,
@@ -430,11 +426,8 @@ impl Seen {
             at::REASON => self.reasons.push(r[4]),
             at::MEDIAN => self.medians.push(r[0]),
             at::DIE_ID => self.die_ids.push(r[0]),
-            at::IDLE_STORE => {
-                if self.idle_store.is_none() {
-                    self.idle_store = Some((r[1], r[0]));
-                    self.idle_store_at = Some(step);
-                }
+            at::DEEP_PATH => {
+                self.deep_at.get_or_insert(step);
             }
             _ => {
                 if let Some(k) = at::DSPS.iter().position(|a| *a == pc) {
@@ -549,8 +542,10 @@ fn no_firmware() -> Result<(), Failed> {
 
 /// 05.50 to the scheduler, stepped as the machine steps it: the NOR identity (one of the firmware's seven) and
 /// end-of-initialisation traces, Timer4 at 20.5833 MHz under the deadline queue, the CTSI's 10 ms OS tick, a task's
-/// trace and the idle loop, a normal power-up reason, the die's id, both DSPs started, the idle path's store at
-/// `CCR.CLEAR` bit 23. `--watch` finds the pcs wherever the firmware reaches them, so a longer boot moves only steps.
+/// trace and the idle loop, a normal power-up reason, the die's id, both DSPs started, and the idle task's deep path:
+/// once the Bluetooth chip sleeps after its start, nothing holds the phone from its deepest sleep \[C:run\]. The idle
+/// gate's store at `CCR.CLEAR`, which the idle task's other path makes, is `tiku_idle`'s, on a machine whose DSPs run.
+/// `--watch` finds the pcs wherever the firmware reaches them, so a longer boot moves only steps.
 fn to_the_scheduler(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     let mut knobs = TikuOptions::default();
     knobs.run.probes = ProbeConfig {
@@ -577,8 +572,8 @@ fn to_the_scheduler(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
         }
         if let Some(r) = n.sw_reset() {
             return Err(fail(format!(
-                "step {s}: the firmware reset itself: {} at {:#x}",
-                r.what, r.pc
+                "step {s}: the firmware reset itself: {} at {:#x} (the idle task's deep path first at step {:?})",
+                r.what, r.pc, seen.deep_at
             )));
         }
     }
@@ -587,7 +582,7 @@ fn to_the_scheduler(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     for (pc, hits) in probe.watches() {
         match pc {
             at::IDLE_LOOP => seen.idle_passes = hits,
-            at::IDLE_STORE => seen.idle_stores = hits,
+            at::DEEP_PATH => seen.deep_entries = hits,
             _ => {}
         }
     }
@@ -609,7 +604,10 @@ fn to_the_scheduler(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     let &[(a, 1, armed), (b, 0, left)] = &seen.timer4[..] else {
         return Err(fail(format!("Timer4 armed and stopped once: {:x?}", seen.timer4)));
     };
-    let hz = u64::from(armed - left) * STEP_HZ / (b - a);
+    // the count falls modulo its width: a count that passed zero before the stop wrapped once
+    let turn = 1u64 << ngfxe_ip_wd2::timer::WIDTH;
+    let fell = (u64::from(armed) + turn - u64::from(left)) % turn;
+    let hz = fell * STEP_HZ / (b - a);
     c.ok(
         &format!("Timer4 armed at step {a}, stopped at {b}, its count falling at {hz} Hz"),
         hz.abs_diff(TIMER_HZ) * 10_000 < TIMER_HZ,
@@ -643,25 +641,24 @@ fn to_the_scheduler(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
         Some(DIE_ID),
     )?;
     c.ok("both DSPs started", seen.dsps.iter().all(Option::is_some))?;
-    c.eq(
-        "the idle path reaches CCR.CLEAR bit 23",
-        seen.idle_store,
-        Some((BRAIN, CCR_BIT)),
-    )?;
-    // the idle gate: the MCU's clock stops at that store until an interrupt, and the path sets the bit again after the
-    // wake, so the run ends with the bit set or the core waiting at the store's next instruction
-    let (set, asleep) = (
-        n.fab().d.brain.output(Row::Ccr) & CCR_BIT != 0,
-        n.core().waiting() && n.core().pc() == at::IDLE_STORE,
-    );
+    let bt = n
+        .fab()
+        .d
+        .bt
+        .as_deref()
+        .ok_or_else(|| fail("the board fits no Bluetooth chip"))?;
     c.ok(
-        &format!("and sets the bit again after the wake: the bit set {set}, the MCU asleep at the store {asleep}"),
-        set || asleep,
+        "the Bluetooth chip started, and asleep",
+        bt.chip.started() && !bt.chip.awake(),
+    )?;
+    c.ok(
+        &format!("the idle task's deep path, first at step {:?}", seen.deep_at),
+        seen.deep_at.is_some(),
     )?;
     say(&format!(
         "05.50 on the node: {STEPS} steps, {} instructions, irq {} fiq {}; the NOR's identity at step {:?}, the \
-         hardware's end at {:?}, a task's trace at {:?}; {} NAND commands; {} stores at the idle path in {} passes, the \
-         first at step {:?}",
+         hardware's end at {:?}, a task's trace at {:?}; {} NAND commands; the idle task's deep path {} time(s) in {} \
+         passes, the first at step {:?}",
         k.steps,
         k.irq,
         k.fiq,
@@ -669,9 +666,9 @@ fn to_the_scheduler(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
         seen.hw_done,
         seen.task_init,
         n.fab().d.nand.n_commands,
-        seen.idle_stores,
+        seen.deep_entries,
         seen.idle_passes,
-        seen.idle_store_at,
+        seen.deep_at,
     ));
     Ok(())
 }

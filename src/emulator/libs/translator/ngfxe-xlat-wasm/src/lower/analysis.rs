@@ -48,9 +48,9 @@ pub(super) fn fits_of<G: Guest>(
 /// as natively: the field holds that value at entry (the dispatcher enters a block only under its key; a chain's
 /// counters go on in the frame), only the block's own writes change it while it runs (its ports reach no register or
 /// frame), and the builder keeps each cached value within the field's width. A variable defined by an instruction that
-/// leaves two values or keeps one in its local (a port's or a far word's read, a port's write, a crossing) keeps a
-/// local. As locals, a block's dozens of cached fields spilled a quarter of its code to the stack in JavaScriptCore's
-/// optimising tier.
+/// leaves two values or keeps one in its local (a port's or a far word's read, a port's write, a crossing, a
+/// coprocessor's operation) keeps a local. As locals, a block's dozens of cached fields spilled a quarter of its code
+/// to the stack in JavaScriptCore's optimising tier.
 pub(super) fn homes_of(prologue: &[Inst], body: &[Inst], epilogue: &[Inst], nvars: u32) -> Vec<Option<Field>> {
     let n = nvars as usize;
     let mut home = alloc::vec![None; n];
@@ -80,10 +80,18 @@ pub(super) fn homes_of(prologue: &[Inst], body: &[Inst], epilogue: &[Inst], nvar
     // not where an instruction keeps the value in its local
     for x in prologue.iter().chain(body).chain(epilogue) {
         x.walk(&mut |y| {
-            if matches!(
+            let local = matches!(
                 y,
-                Inst::PortRead { .. } | Inst::FarRead { .. } | Inst::PortWrite { .. } | Inst::Cross { .. }
-            ) {
+                Inst::PortRead { .. }
+                    | Inst::FarRead { .. }
+                    | Inst::FarRead2 { .. }
+                    | Inst::PortWrite { .. }
+                    | Inst::FarWrite { .. }
+                    | Inst::Cross { .. }
+            );
+            #[cfg(feature = "copr")]
+            let local = local || matches!(y, Inst::Copr { .. });
+            if local {
                 y.for_each_def(|v| {
                     if let Some(h) = home.get_mut(v as usize) {
                         *h = None;

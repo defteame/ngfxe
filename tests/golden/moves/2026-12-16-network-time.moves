@@ -1,0 +1,282 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-16): the network sends its time, and ngfxe's factory makes the phones with Auto-update of date
+# and time On. MACHINE_BEHAVIOUR: the UPP node 33 -> 34, the TIKU node 21 -> 22.
+#
+# MM INFORMATION, after each registration, carries the network's time zone, universal time and daylight saving (3GPP TS
+# 24.008 10.5.3.8, 10.5.3.9, 10.5.3.12 [C:doc]): 31 octets where it was 18, two LAPDm frames where it was one. On the
+# command line the clock is 2026-01-01 00:00 UTC (the cell's epoch) plus the machine's time; `--net time=off` sends
+# none, as before. Every build reads 10.5.3.9 and does what its Auto-update setting says [C:run].
+#
+# The dies: after stage C's factory set (which writes the user's settings back to the firmware's own, Auto-update Off),
+# the factory writes permanent-memory record 96/0 again with item 8 On, the rest of the record as the phone itself
+# writes it when the setting is changed in its menu, measured on each build [C:run]. The new copy goes to the free end
+# of a page of the record's category and the old one is retired (status CC30), in the store's own write order. The
+# 3220 keeps no such record until the setting is changed, so it is written new, on its category's active page. Stage
+# A's die moves too: its registration's MM INFORMATION is longer. The 8310's die holds (its store is the older format,
+# and Auto-update stays Off there). Every value here was taken from the tools' own output (the factory's --json, the
+# scenario recorder's proposal, NGFXE_TRIAL_RECORD's rows, the trials' got lines, the A/B's report), never typed.
+#
+# [C:run] On screen: a new phone shows the network's date and time after it registers (network-time, every build but
+# the 8310); with Confirm first it asks "Update date and time of the phone?" (network-time-ask, every build). The
+# photos the camera scenario takes carry the network's date: on the 6610i the photo's screens, on the 3220 the image
+# list's date (01-01-26). Run with `--net time=off` on the new dies, the camera scenario meets its old goldens on both.
+# The scenarios that set the clock by hand run with `--net time=off`.
+#
+# [C:run: the A/B on the twelve builds, base 0.4.5 (be74d24663), both sides on the head's dies, the scenarios in record
+# mode: "SAME but for the named moves -- 1665 file(s) in 334 unit(s) moved as named, nothing else"]
+# - the boots: 178 of the 192 snapshots at the 16 points, and the 12 at their end; the behaviour in the `machine`
+#   section's identity row (33 -> 34), and from the first registration on the state the longer MM INFORMATION and the
+#   clock leave; the runs' lines' steps from there; the DR4T traces (the first 6 M steps) hold;
+# - the DSP's log over the boot, from the first registration on;
+# - every scenario's start (the idle snapshot and its maker's log) and so every run's first phase, its steps and the
+#   step budget in its command line;
+# - network-time and network-time-ask, new (the base sends no time);
+# - camera on the 6610i's four builds and the 3220: the screens with the photo's date, the photo among them (the
+#   goldens below);
+# - settings-persist: the memory dump at its end, and on the 6610i's four builds the menu screen in German after the
+#   restart (the head's golden as it was).
+# The scenarios that set the clock by hand run with `--net time=off`, an option the base does not know; the A/B plans
+# both sides from the head's scripts, so the base fails them at their start. They are allowed whole: their goldens
+# are as they were, and the head meets them.
+#
+# Re-recorded, old -> new (SHA-256, the first 16 hex digits, unless said):
+#
+# src/emulator/libs/phones/ngfxe-products-upp/src/products/*/mod.rs, each build's `die` and `bare_die` (`ngfxe factory
+# build --json`), and @ngfxe/core's generated firmware.json with them (`cargo xtask gen ts`):
+#   rh20-0408 die: c1f9b0a63085bde9 -> 8da24b2c7cf7ec4e
+#   rh20-0634 die: 8686f6fdb5a03762 -> e1176afb745fa713
+#   rm37-0310 die: a10d7a439849daf4 -> fe76c5649afe1d33
+#   rm37-0410 die: 4aa2b2c6ed7e2f67 -> d18721d055dd89b3
+#   rm37-0420 die: 6c3c11345a485e6d -> 478c0233abc14f24
+#   rm37-0440 die: c855a32a2ed7c21b -> e93406ee505b1ba7
+#   nhl4jx-v0541 die: 0e39c8fa1373541a -> 7ff62994bfacfe65
+#   rh19-v0631 die: 34db4e39a68fce59 -> 05eb5611b58e4026
+#   rh19-v0310 die: b078faac5fc6d805 -> e64ca55ff1b12601
+#   rh37-v0622 die: 2b485126d32f669c -> 4b37cb1bdd8fa7e4
+#   npl5-v0317 die: 451b0adc882cd63c -> ae7db99b4b97e030
+#   rh20-0408 bare_die: a5eca2545c5ddeb8 -> 4e127ec9f5ba2d7c
+#   rh20-0634 bare_die: 80992a97859cd6f4 -> 614f614d707e4dc9
+#   rm37-0310 bare_die: 95f4d1fe1f7da91a -> 057ea59588f6cf89
+#   rm37-0410 bare_die: d83ce8528bba3a80 -> 855589ccf29980e4
+#   rm37-0420 bare_die: 66e13c39c971f15c -> dfb364c935ce76b6
+#   rm37-0440 bare_die: 864ee166a31fa60c -> 7bbe3be169550b40
+#   nhl4jx-v0541 bare_die: 7e32e25e19563512 -> daba312521ce7ccc
+#   rh19-v0631 bare_die: 3b40eae5896e78e4 -> b018f6cfb23e178d
+#   nhm7-v0620 die: as before (2f51d4c53f5bc1fe)
+#
+# src/emulator/libs/phones/ngfxe-products-tiku/src/products/rh12/mod.rs, the 6230's `die`, made by its first boot
+# (tiku_first_boot's got line), and @ngfxe/core's generated firmware-tiku.json with it (`cargo xtask gen ts`):
+#   rh12-v0550 die: a6537de52f4fbfce -> db722a1a8a79a6f9
+# The TIKU factory's stages A and C run with the cell on, so the 6230 takes the longer MM INFORMATION during its first
+# boot: 2,940 bytes of its permanent memory in the NOR differ (the records' order on page 0xC10000, two payloads on
+# 0xC20000, the counters and a digest on 0xFFE000); the MCU image, the language pack, the content and the NAND are as
+# before. With the time off in those stages the die is a6537de52f4fbfce byte for byte [C:run].
+#
+#
+# src/firmware-tools/libs/image/ngfxe-fw-mcu/tests/golden/mcu-facts-ref.tsv, the dies' input hashes (every fact
+# column as recorded):
+#   dies:rh20-0408/r3/final.nor: c1f9b0a63085bde9 -> 8da24b2c7cf7ec4e
+#   dies:rh20-0634/r3/final.nor: 8686f6fdb5a03762 -> e1176afb745fa713
+#   dies:rm37-0310/r3/final.nor: a10d7a439849daf4 -> fe76c5649afe1d33
+#   dies:rm37-0410/r3/final.nor: 4aa2b2c6ed7e2f67 -> d18721d055dd89b3
+#   dies:rm37-0420/r3/final.nor: 6c3c11345a485e6d -> 478c0233abc14f24
+#   dies:rm37-0440/r3/final.nor: c855a32a2ed7c21b -> e93406ee505b1ba7
+#
+# src/firmware-tools/libs/image/ngfxe-fw-write/tests/golden/laid-dies-ref.tsv, the rows on the factory's dies (the
+# Rust laying; `final+ppm+pmm` lays the same die as before, its inputs moved):
+#   rh20-0408 stagea+ppm: stagea:694231a0f8458fa6 -> dee6e7067647b384; laid 5f09bf809636d5a4 -> 99845b7a580538ca
+#   rh20-0408 final: final:c1f9b0a63085bde9 -> 8da24b2c7cf7ec4e; laid c1f9b0a63085bde9 -> 8da24b2c7cf7ec4e
+#   rh20-0408 final-as-firmware: final:c1f9b0a63085bde9 -> 8da24b2c7cf7ec4e; laid c1f9b0a63085bde9 -> 8da24b2c7cf7ec4e
+#   rh20-0408 final+ppm+pmm: final:c1f9b0a63085bde9 -> 8da24b2c7cf7ec4e; laid as before
+#   rh20-0408 final+ucp: final:c1f9b0a63085bde9 -> 8da24b2c7cf7ec4e; laid 7d9f9e01434f117b -> 782e2d59712d8ed1
+#   rh20-0634 final: final:8686f6fdb5a03762 -> e1176afb745fa713; laid 8686f6fdb5a03762 -> e1176afb745fa713
+#   rh20-0634 final-as-firmware: final:8686f6fdb5a03762 -> e1176afb745fa713; laid 8686f6fdb5a03762 -> e1176afb745fa713
+#   rh20-0634 final+ppm+pmm: final:8686f6fdb5a03762 -> e1176afb745fa713; laid as before
+#   rh20-0634 final+ucp: final:8686f6fdb5a03762 -> e1176afb745fa713; laid 6a6a01af57669493 -> 1f286d38fc2b0185
+#   rm37-0310 stagea+ppm: stagea:641f53b633f6bec8 -> f9933b9d1c53a9d2; laid 9de37abf575af994 -> 64758beec36bcf6a
+#   rm37-0310 final: final:a10d7a439849daf4 -> fe76c5649afe1d33; laid a10d7a439849daf4 -> fe76c5649afe1d33
+#   rm37-0310 final-as-firmware: final:a10d7a439849daf4 -> fe76c5649afe1d33; laid a10d7a439849daf4 -> fe76c5649afe1d33
+#   rm37-0310 final+ppm+pmm: final:a10d7a439849daf4 -> fe76c5649afe1d33; laid as before
+#   rm37-0310 final+ucp: final:a10d7a439849daf4 -> fe76c5649afe1d33; laid c4ceb5743b913226 -> 0255cf15de2cd040
+#   rm37-0410 stagea+ppm: stagea:da572a6c8edbce60 -> 6ad103dd628839bc; laid b0b14492c7dc82c2 -> eda067b71c942387
+#   rm37-0410 final: final:4aa2b2c6ed7e2f67 -> d18721d055dd89b3; laid 4aa2b2c6ed7e2f67 -> d18721d055dd89b3
+#   rm37-0410 final-as-firmware: final:4aa2b2c6ed7e2f67 -> d18721d055dd89b3; laid 4aa2b2c6ed7e2f67 -> d18721d055dd89b3
+#   rm37-0410 final+ppm+pmm: final:4aa2b2c6ed7e2f67 -> d18721d055dd89b3; laid as before
+#   rm37-0410 final+ucp: final:4aa2b2c6ed7e2f67 -> d18721d055dd89b3; laid 7f179728d3a5b187 -> 2e7ae34f0ee64cb4
+#   rm37-0420 stagea+ppm: stagea:b1ef28b7ff278893 -> dd9f5e80350a5d31; laid c7af545048f99df1 -> 2941b3cab13a50e5
+#   rm37-0420 final: final:6c3c11345a485e6d -> 478c0233abc14f24; laid 6c3c11345a485e6d -> 478c0233abc14f24
+#   rm37-0420 final-as-firmware: final:6c3c11345a485e6d -> 478c0233abc14f24; laid 6c3c11345a485e6d -> 478c0233abc14f24
+#   rm37-0420 final+ppm+pmm: final:6c3c11345a485e6d -> 478c0233abc14f24; laid as before
+#   rm37-0420 final+ucp: final:6c3c11345a485e6d -> 478c0233abc14f24; laid 42635b1675809a09 -> c8318c22a64d150c
+#   rm37-0440 stagea+ppm: stagea:dcb252b8e42754b9 -> 8daab6c91cc8b7a0; laid afee311618e29c7f -> 7915b00b0b8a7e99
+#   rm37-0440 final: final:c855a32a2ed7c21b -> e93406ee505b1ba7; laid c855a32a2ed7c21b -> e93406ee505b1ba7
+#   rm37-0440 final-as-firmware: final:c855a32a2ed7c21b -> e93406ee505b1ba7; laid c855a32a2ed7c21b -> e93406ee505b1ba7
+#   rm37-0440 final+ppm+pmm: final:c855a32a2ed7c21b -> e93406ee505b1ba7; laid as before
+#   rm37-0440 final+ucp: final:c855a32a2ed7c21b -> e93406ee505b1ba7; laid 79f14cd622572d88 -> 51e82a361c876334
+#
+# tests/golden/schema/boot-layout.tsv (NGFXE_TRIAL_RECORD), the boot's layout at its 16 points, rows and hash:
+#   rm37-0310 s-175000000: rows 6134 -> 6130, layout 5ecc7a74fcdbf299 -> 184383667e5015de
+#   rm37-0410 s-175000000: rows 6134 -> 6130, layout 5ecc7a74fcdbf299 -> 184383667e5015de
+#   rm37-0420 s-175000000: rows 6136 -> 6132, layout babcf2ec126dec3e -> 655b87c740f42e40
+#   rm37-0440 s-175000000: rows 6136 -> 6132, layout babcf2ec126dec3e -> 655b87c740f42e40
+#   rh19-v0310 s-100000000: rows 6040 -> 6042, layout 5679a54eed9ded88 -> 2d72b92e61912216
+#   rh19-v0310 s-125000000: rows 6040 -> 6042, layout 5679a54eed9ded88 -> 2d72b92e61912216
+#   rh19-v0310 s-150000000: rows 6040 -> 6042, layout 5679a54eed9ded88 -> 2d72b92e61912216
+#   rh19-v0310 s-175000000: rows 6035 -> 6037, layout 25c13b1dad759d1d -> fc9b6a4b4ca3b1a9
+#   rh19-v0310 s-200000000: rows 6040 -> 6042, layout 5679a54eed9ded88 -> 2d72b92e61912216
+#   rh19-v0310 s-225000000: rows 6040 -> 6042, layout 5679a54eed9ded88 -> 2d72b92e61912216
+#   rh19-v0310 s-250000000: rows 6040 -> 6042, layout 5679a54eed9ded88 -> 2d72b92e61912216
+#   rh19-v0310 s-275000000: rows 6045 -> 6047, layout 0c71494bbbf34fcd -> 9b081faad96dbb12
+#   rh19-v0310 s-300000000: rows 6045 -> 6047, layout 0c71494bbbf34fcd -> 9b081faad96dbb12
+#   rh19-v0310 s-325000000: rows 6045 -> 6047, layout 0c71494bbbf34fcd -> 9b081faad96dbb12
+#   rh19-v0310 s-350000000: rows 6045 -> 6047, layout 0c71494bbbf34fcd -> 9b081faad96dbb12
+#   rh19-v0310 s-375000000: rows 6050 -> 6052, layout dda0fbb0e387e456 -> b3430b6ec95a5f09
+#   rh19-v0310 s-400000000: rows 6050 -> 6052, layout dda0fbb0e387e456 -> b3430b6ec95a5f09
+#   rh19-v0631 s-75000000: rows 6051 -> 6053, layout a8c20f114db42128 -> ccf4c7f68c86cdb7
+#   rh19-v0631 s-125000000: rows 6048 -> 6102, layout 332fd55d648b2c1a -> 9b63f677becd5a62
+#   rh19-v0631 s-150000000: rows 6043 -> 6095, layout d73a3be5ae7314c9 -> 8ec5dad53088c182
+#   rh19-v0631 s-175000000: rows 6043 -> 6095, layout d73a3be5ae7314c9 -> 8ec5dad53088c182
+#   rh19-v0631 s-200000000: rows 6098 -> 6100, layout 7e745bc5a85c061f -> 4b98bab2d58b3864
+#   rh19-v0631 s-225000000: rows 6098 -> 6100, layout 7e745bc5a85c061f -> 4b98bab2d58b3864
+#   rh19-v0631 s-250000000: rows 6098 -> 6100, layout 7e745bc5a85c061f -> 4b98bab2d58b3864
+#   rh19-v0631 s-275000000: rows 6103 -> 6105, layout b473c4f4c62d4a8e -> c0e0d995ee52d05d
+#   rh19-v0631 s-300000000: rows 6103 -> 6105, layout b473c4f4c62d4a8e -> c0e0d995ee52d05d
+#   rh19-v0631 s-325000000: rows 6103 -> 6105, layout b473c4f4c62d4a8e -> c0e0d995ee52d05d
+#   rh19-v0631 s-350000000: rows 6103 -> 6105, layout b473c4f4c62d4a8e -> c0e0d995ee52d05d
+#   rh19-v0631 s-375000000: rows 6108 -> 6110, layout 6db70e7fd00c13f0 -> a673530d5767c662
+#   rh19-v0631 s-400000000: rows 6108 -> 6110, layout 6db70e7fd00c13f0 -> a673530d5767c662
+#
+# tests/golden/pmm-read.tsv (NGFXE_TRIAL_RECORD), the reading of the factory's dies (the reading's digest; pages,
+# records, errors, warnings and the reference reader's verdict as recorded):
+#   dies:rh20-0408/r3/final.nor: e7ee4595ee3fb688 -> a647c6912f50cbca
+#   dies:rh20-0408/r3/work/stageA.nor: 726acfcd365fd2fd -> d22d46c2b0808137
+#   dies:rh20-0634/r3/final.nor: 57550050958d690f -> 8024727f6ae30fb4
+#   dies:rm37-0310/r3/final.nor: aa855276f1202e30 -> 767a8933aecc36d4
+#   dies:rm37-0310/r3/work/stageA.nor: 1e1c7fb699f0e18f -> 3f5f89ffd9db955b
+#
+# tools/testkits/ngfxe-trial-builds/src/upp.rs, RM-37 03.10's lle_batch pin (the prefix's DSP-only batches, count
+# and steps): (4, 513) -> (4, 482).
+#
+# tests/tests/cover_trial.rs, MID_READ, a step inside the 3220 06.22's first read of the Fun Shell's 26 bytes: the
+# read runs from about 345.86 M (4 read) to 345.91 M (all 26), where it ran from 345.73 M to 345.79 M; measured
+# with `ngfxe run --fit cover=fun-shell` at the old step (0 read) and the new: 345,750,000 -> 345,880,000 (13 read).
+#
+# tests/tests/cover_trial.rs, OPEN_PROBE, the walk to the pushed probe: with the clock set by the network's time the
+# 3220 asks nothing before Collection's list, so the three presses that answered its time, zone and date are gone;
+# PROBE_LISTED and PROBE_REFUSED as before [C:run].
+#
+# tools/testkits/ngfxe-trial-builds/src/upp.rs, the internet row's ends (each cell's "passed at step"), measured again:
+# the operator's settings note comes 15 s after the first registration (29e490a9a6) and each page cell waits for it
+# first; the 3100's and the 8310's ends were not taken again then, so their cells ended past their budgets. With the
+# note sent at once both phones' ends move back by the hold's 318 M steps [C:run]:
+#   nhm7-v0620 deck: 2,494,562,304 -> 2,666,528,768; served: 2,504,523,776 -> 2,686,189,568
+#   rh19-v0631 deck: 2,772,434,944 -> 2,903,506,944; served: 2,798,911,488 -> 2,929,721,344; ota: 2,514,747,392 ->
+#     2,634,285,056; app and app served: 3,055,026,176 -> 3,175,612,416; jnet: 3,365,666,816 -> 3,503,292,416
+#   rh19-v0310 deck: 2,776,104,960 -> 2,912,944,128; served: 2,802,581,504 -> 2,939,158,528; ota: 2,438,725,632 ->
+#     2,573,467,648; app and app served: 3,052,142,592 -> 3,186,622,464; jnet: 4,368,629,760 -> 4,570,480,640
+#
+# tests/tests/factory/definitions.rs, RECIPE_DIGESTS (the full SHA-256): the recipe's key holds its settings now;
+# each from its stamp's key at machine behaviour 20, as the trial computes it:
+#   rh20-0408: 140e17dc6ec15ac1 -> c096487470e486d4
+#   rh20-0634: e32234aedfdad50a -> 6c5e5e0cb377ba9e
+#   rm37-0310: fd7c4054cdb0d5ff -> 9777d14c10e139b3
+#   rm37-0410: 53554711c30f6486 -> a93a2b6ffbd75f90
+#   rm37-0420: 745caca5991011cf -> 2039a82cc5953653
+#   rm37-0440: 0438bba050f34b1a -> 9be6471ee384c8b5
+#
+# tests/golden/scenarios/upp/*.json (`ngfxe scenario record`, looked at, `ngfxe scenario accept`): every build's _dies
+# as above and _behaviour 32; network-time and network-time-ask new; moved (FNV-1a 64):
+#   camera, rm37-0310/0410/0420/0440: photo CE00F6B8F053488E -> E799B3B17BBD3326, viewfinder-after 7B279A08411C266D ->
+#     2D358032259E31D9, camera-modes-after 6B396AE190125958 -> 0A748B7201E79CF0, camera-item-after D692FE8F4DA3B2BE ->
+#     532B3637F6654ED6, gallery-item 82758DAFB2E39CAD -> A1AF85856DC085E1, gallery 17D19A7DD91BECC4 -> C9C965B1BC4B5704,
+#     folders FADF48D22C4275EF -> 6CE3ACCDCA01BA5B, photos 632F1A20ADEFD319 -> 82DEC3029B42D9A9, photo-options
+#     426BBAF9E042E3BC -> 7AB44CEF3912CC78, photo-open 07F0AEE5059B34FA -> 08DF87FB516E38BA
+#   camera, rh37-v0622: images 26013FD582EAE19D -> C81181D1FE6F9145
+#   network-time-ask, nhm7-v0620: its first phase ends switched off (200 M steps after the setting, as a phase before
+#     another must), so after the restart the 8310 asks later, and its question is waited for (net-time-wait); the
+#     clock it sets reads a minute later: time-set as accepted on 2026-12-16 -> 55FB7246939DA4A2
+#   network-time-ask, nhm7-v0620, with the 8310's calls and cell search: after the restart the 8310 asks by the
+#     first checkpoint (step 237 M), as the other phones do, so its own wait, which wanted a new view after 600 M, is
+#     gone (tests/scenarios/menus/nhm7.toml); its goldens hold [C:run]
+#
+# tests/tests/scenarios.rs, the counts with network-time and network-time-ask: the pinned screen hashes 4,385 -> 4,457
+# (network-time 24, network-time-ask 48 on the reference set), the default tier's runs on the reference set
+# (145, 167) -> (157, 167).
+#
+# Held, not moved: tests/tests/side_keys.rs runs the 3220's key walks with `--net time=off`'s option (they were
+# measured on a clock never set, where Right's first press shows "Set time and date first"); its pins as they were.
+#
+# Observed: RH-20 04.08's stage A die is again, byte for byte, the one laid before 2026-12-05 (stagea dee6e7067647b384,
+# laid 99845b7a580538ca); the other builds' stage A dies are new.
+
+# The boots.
+allow boot/*/s-*.snap
+expect boot/*/s.snap
+expect boot/*/boot.out
+allow boot/*/boot.err
+expect dsp/*/dsp.out
+allow dsp/*/dsp.err
+
+# The scenarios' starts and runs.
+expect scenarios/starts/**
+expect scenarios/*/*/phase1/run.out
+allow scenarios/*/*/phase*/run.out
+allow scenarios/*/*/phase*/run.err
+allow scenarios/*/*/phase*/run.cmd
+
+# The network's time on screen.
+expect scenarios/network-time/**
+expect scenarios/network-time-ask/**
+expect scenarios/camera/rm37-0310/phase*/photo.png
+allow scenarios/camera/**
+allow scenarios/settings-persist/*/nor.bin
+allow scenarios/settings-persist/*/phase*/menu-de.png
+
+# The clock set by hand, `--net time=off` (the default tier's).
+allow scenarios/java-game/**
+allow scenarios/rtc-clock/**
+allow scenarios/settings-cp/**
+allow scenarios/settings-oma-refused/**
+allow scenarios/alarm/**
+allow scenarios/internet-deck/**
+allow scenarios/internet-deck-served/**
+allow scenarios/internet-ota/**
+allow scenarios/internet-app/**
+allow scenarios/internet-app-served/**
+allow scenarios/internet-jnet/**
+allow scenarios/thermometer/**
+
+# The same, the long tier's.
+allow scenarios/browser-home/**
+allow scenarios/browser-gateway/**
+allow scenarios/internet-page/**
+allow scenarios/internet-late/**
+allow scenarios/internet-late-short/**
+allow scenarios/internet-content/**
+allow scenarios/internet-served/**
+allow scenarios/internet-reaccess/**
+allow scenarios/mms-in/**
+allow scenarios/mms-out/**
+allow scenarios/ota-gps/**
+allow scenarios/java-game-2/**
+allow scenarios/services/**
+allow scenarios/todo/**
+allow scenarios/notes/**
+allow scenarios/java-apps/**
+allow scenarios/calendar/**
+allow scenarios/calendar-reminder/**
+allow scenarios/sweep-messages/**
+allow scenarios/sweep-call-register/**
+allow scenarios/sweep-contacts/**
+allow scenarios/sweep-profiles/**
+allow scenarios/sweep-settings/**
+allow scenarios/sweep-camera/**
+allow scenarios/sweep-gallery/**
+allow scenarios/sweep-media/**
+allow scenarios/sweep-organiser/**
+allow scenarios/sweep-games/**
+allow scenarios/sweep-applications/**
+allow scenarios/sweep-extras/**
+allow scenarios/sweep-connectivity/**
+allow scenarios/sweep-services/**

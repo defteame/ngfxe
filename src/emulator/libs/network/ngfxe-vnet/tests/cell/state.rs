@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! `net` round trips, mid-run and after a whole session.
+//! `net` round trips, mid-run and after a whole session, and the host's script they keep apart.
+
+use ngfxe_vnet::{BadEvent, HOST_MAX};
 
 use super::*;
 
@@ -8,7 +10,7 @@ use super::*;
 fn test_state_roundtrip() {
     let mut t = T::fresh(None);
     t.register_ms(false, true);
-    assert!(t.n.sms_to_ms(&mut t.fx, b"+15550199", b"hello"));
+    assert!(t.n.sms_to_ms(&mut t.fx, b"+15550199", "hello"));
     let past = HostEv {
         at: 1000,
         kind: HostKind::Hangup,
@@ -52,8 +54,8 @@ fn test_state_roundtrip() {
 fn the_section_round_trips_after_a_whole_session() {
     let mut t = T::fresh(None);
     t.register_ms(false, true);
-    assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", b"one"));
-    assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", b"two"));
+    assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", "one"));
+    assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", "two"));
     assert!(t.n.call_to_ms(&mut t.fx, b"+15551234"));
     let mut twin = Vnet::new(&NetConfig::new(VnetCell::default(), 26_000_000));
     let bytes = round_trip_bytes(ngfxe_vnet::SECTION.name, &mut t.n, &mut twin);
@@ -107,4 +109,35 @@ fn an_enum_value_past_its_variants_is_refused_naming_its_field() {
         e.why,
         "section net: field `n->call.state` reads 12, which is not one of its values"
     );
+}
+
+/// The script holds a fixed number of events. Those that have fired make room for new ones, the oldest first, so a
+/// phone takes any number of texts in a session; events still to come are never dropped.
+#[test]
+fn a_fired_event_makes_room_for_a_new_one() {
+    let mut t = T::fresh(None);
+    t.register_ms(false, true);
+    let hangup = |at| HostEv {
+        at,
+        kind: HostKind::Hangup,
+        ..HostEv::default()
+    };
+    for k in 0..3 * HOST_MAX as u64 {
+        t.n.host_add(&hangup(1000 * k)).unwrap();
+        t.n.pump(&mut t.fx, 1000 * k);
+        assert_eq!(t.n.host_i, t.n.host_n, "event {k} has fired");
+    }
+    let last = 1000 * 3 * HOST_MAX as u64;
+    for k in 0..HOST_MAX as u64 {
+        t.n.host_add(&hangup(last + k)).unwrap();
+    }
+    assert_eq!((t.n.host_i, t.n.host_n as usize), (0, HOST_MAX), "all still to come");
+    assert_eq!(t.n.host_add(&hangup(last)), Err(BadEvent));
+    t.n.pump(&mut t.fx, last);
+    assert!(t.n.host_add(&hangup(last + 100)).is_ok());
+    let at: Vec<u64> = t.n.host[..t.n.host_n as usize].iter().map(|e| e.at).collect();
+    let mut want: Vec<u64> = (1..HOST_MAX as u64).map(|k| last + k).collect();
+    want.push(last + 100);
+    assert_eq!(at, want);
+    assert_eq!(t.n.host_i, 0);
 }

@@ -68,6 +68,7 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
         if let Some(v) = bus.read_plain(pa, size) {
             return Some(v);
         }
+        bus.instruction_ends(|| self.ends());
         let ctx = self.ctx(user);
         let d = match size {
             4 => bus.read32(pa, &ctx),
@@ -90,6 +91,7 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
         if bus.write_plain(pa, size, v) {
             return true;
         }
+        bus.instruction_ends(|| self.ends());
         let ctx = self.ctx(user);
         let a = match size {
             4 => bus.write32(pa, v, &ctx),

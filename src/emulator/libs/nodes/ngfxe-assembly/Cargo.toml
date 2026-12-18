@@ -31,13 +31,13 @@ node-tiku = ["dep:ngfxe-node-tiku"]
 # two DSP cores). `ngfxe-emu-session` turns it on natively; the web has it in its LLE module only.
 dsp-lle = ["ngfxe-node-upp?/dsp-lle", "ngfxe-node-tiku?/dsp-lle"]
 # LLE mode's translator, native: each enabled node crate's `xlat-native`. `ngfxe-emu-session` turns it on.
-xlat-native = ["dsp-lle", "ngfxe-node-upp?/xlat-native"]
+xlat-native = ["dsp-lle", "ngfxe-node-upp?/xlat-native", "ngfxe-node-tiku?/xlat-native"]
 # LLE mode's translator in the browser: each enabled node crate's `xlat-wasm`. The web core's LLE module and the bench's
 # wasm module turn it on.
-xlat-wasm = ["dsp-lle", "ngfxe-node-upp?/xlat-wasm"]
+xlat-wasm = ["dsp-lle", "ngfxe-node-upp?/xlat-wasm", "ngfxe-node-tiku?/xlat-wasm"]
 # The MCU's translator in the browser executor (on by default; the page's `?mcuxlat=off` turns it off). The bench's wasm
 # module and the web core's LLE module turn it on.
-mcu-xlat-wasm = ["xlat-wasm", "ngfxe-node-upp?/mcu-xlat-wasm"]
+mcu-xlat-wasm = ["xlat-wasm", "ngfxe-node-upp?/mcu-xlat-wasm", "ngfxe-node-tiku?/mcu-xlat-wasm"]
 
 [dependencies]
 # LST1 traces read in order (`lst1::replay`)
@@ -63,6 +63,8 @@ ngfxe-cpu-arm = { workspace = true }
 # the UEM's RTC backup cell, filled from the knobs (`node-upp`)
 ngfxe-pmic-uem = { workspace = true, optional = true }
 ngfxe-part-mem = { workspace = true }
+# a snapshot's memory card, read without a machine
+ngfxe-card = { workspace = true }
 # the camera scene: a picture the frontend decoded (`--camera FILE`)
 ngfxe-part-camera = { workspace = true }
 ngfxe-part-display = { workspace = true }

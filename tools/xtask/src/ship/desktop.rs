@@ -1055,7 +1055,7 @@ mod tests {
     fn each_portable_zip_holds_its_program_alone() {
         let sounds = vec![
             ("CREDITS.md".to_owned(), b"credits".to_vec()),
-            ("sounds.json".to_owned(), b"{}".to_vec()),
+            ("sounds.yaml".to_owned(), b"schema: 1\n".to_vec()),
             ("radio/a.opus".to_owned(), b"a".to_vec()),
         ];
         let exe = crate::util::tools::exe;
@@ -1079,7 +1079,7 @@ mod tests {
                 "ngfxe/THIRD-PARTY-NOTICES.txt".to_owned(),
                 "ngfxe/SOUNDS-CREDITS.txt".to_owned(),
                 "ngfxe/sounds/CREDITS.md".to_owned(),
-                "ngfxe/sounds/sounds.json".to_owned(),
+                "ngfxe/sounds/sounds.yaml".to_owned(),
                 "ngfxe/sounds/radio/a.opus".to_owned(),
             ]
         );

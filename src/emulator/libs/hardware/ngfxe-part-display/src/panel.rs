@@ -10,8 +10,10 @@
 //! Nokia's LCD-TYPE id in an entry's comment selects a driver and is never sent by the panel \[C\]. The model takes the
 //! pixel format from the driver's COLMOD command, not from the panel.
 
-/// The command table a panel's controller answers ([`crate::cmds`]): one for the four DCS controllers and one
-/// page-addressed monochrome controller on the 9-bit serial link, another for the 8-bit parallel port's. An opcode of
+use crate::geometry::{LcdView, RAM_H, RAM_W};
+
+/// The command table a panel's controller answers ([`crate::cmds`]): one for the four DCS controllers and one for the
+/// page-addressed monochrome controllers on the 9-bit serial link, another for the 8-bit parallel port's. An opcode of
 /// one family is an unknown command to the other.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub enum CmdSet {
@@ -19,9 +21,33 @@ pub enum CmdSet {
     Serial,
     /// The parallel port's controllers: [`PARALLEL_PANELS`].
     Parallel,
-    /// The DCT4 84 × 48 page-addressed monochrome controllers: on the UPP's 9-bit serial link too, but not speaking the
-    /// DCS command family of the colour panels.
-    Mono,
+    /// The DCT4 page-addressed monochrome controllers: on the UPP's 9-bit serial link too, but not speaking the DCS
+    /// command family of the colour panels. Each with the picture RAM its panel uses.
+    Mono(PageRam),
+}
+
+/// A page-addressed monochrome controller's picture RAM, as far as its panel uses it: one byte is eight dots of a
+/// column, bit 0 the topmost.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct PageRam {
+    /// The columns, and so the bytes of a page: past the last one the address counter goes to the next page's first.
+    pub cols: u16,
+    /// The pages of eight rows, past the last one back to the first. The glass may end inside the last page.
+    pub pages: u16,
+}
+
+impl PageRam {
+    /// Its rows: eight a page.
+    #[must_use]
+    pub const fn rows(self) -> u16 {
+        self.pages * 8
+    }
+}
+
+/// How a page-addressed controller answers when it's asked for one bit: the bit in the byte's upper half, its inverse
+/// in the lower. Bit 7 is undefined, and follows the bit here \[C:doc: PCF8814 data sheet, 2003, table 2\].
+const fn read_bit(bit: bool) -> u8 {
+    if bit { 0xF0 } else { 0x0F }
 }
 
 /// One panel's behaviour on the link.
@@ -42,6 +68,10 @@ pub struct PanelDesc {
     pub id2: u8,
     /// Answered to RDDID3 0xDC.
     pub id3: u8,
+    /// Answered to 0xDD, which only the page-addressed controllers have.
+    pub id4: u8,
+    /// Answered to 0xDF, which only they have: whether the voltage pump works.
+    pub pump: u8,
     /// LDS172-class vendor read registers 0xD4/0xD5, probed by the resume path.
     pub vendor_read_d4d5: bool,
     /// Answered to 0xD4 when `vendor_read_d4d5`.
@@ -54,10 +84,13 @@ pub struct PanelDesc {
     pub ptl_end_exclusive: bool,
     /// The command table its controller answers.
     pub cmds: CmdSet,
+    /// The controller cells the firmware's frame fills, which its glass shows with a little more round them
+    /// ([`LcdView::frame_rect`]).
+    pub frame: LcdView,
 }
 
 /// The serial link's panels, in the order `--lcd` lists them.
-pub static PANELS: [PanelDesc; 5] = [
+pub static PANELS: [PanelDesc; 7] = [
     // LDS172. Driver hw_lcd_color_lds172.c, LCD-TYPE id 0x16, 12 bpp (COLMOD 0x03) [C].
     PanelDesc {
         name: "lds172",
@@ -74,6 +107,8 @@ pub static PANELS: [PanelDesc; 5] = [
         id2: 0x40,
         // The resume path forces a full hardware reset when RDDID3 != 0x03 [D].
         id3: 0x03,
+        id4: 0x00,
+        pump: 0x00,
         // 0xD4 / 0xD5 are read here, with ID2's rejection rule: any byte outside {0x00, 0xFF} [S].
         vendor_read_d4d5: true,
         reg_d4: 0x01,
@@ -84,6 +119,7 @@ pub static PANELS: [PanelDesc; 5] = [
         ptl_row_offset: 4,
         ptl_end_exclusive: true,
         cmds: CmdSet::Serial,
+        frame: LcdView::CENTRED,
     },
     // Samsung X4. Driver hw_lcd_color_x4.c, LCD-TYPE id 0x1A, 12 bpp [C].
     PanelDesc {
@@ -99,6 +135,8 @@ pub static PANELS: [PanelDesc; 5] = [
         id2: 0x00,
         // ID3 = 0x03: the accept list at 0x016BD754; 05.15+ widen it to {0x03, 0x13} [C].
         id3: 0x03,
+        id4: 0x00,
+        pump: 0x00,
         // X4 writes 0xD4/0xD5 (resume slot [0] sends them with operands), so they must not answer a read [C].
         vendor_read_d4d5: false,
         reg_d4: 0x00,
@@ -108,6 +146,7 @@ pub static PANELS: [PanelDesc; 5] = [
         ptl_row_offset: 1,
         ptl_end_exclusive: true,
         cmds: CmdSet::Serial,
+        frame: LcdView::CENTRED,
     },
     // SED15G10ITO / Epson S1D15G-class, LCD-TYPE id 0x14 [C], 12 bpp [C]. It lacks the DCS 0xDA..0xDC reads and
     // answers nothing on this link, so hw_lcd_detect falls through to 0x14 [D]. Its Epson opcode set is not modelled;
@@ -120,12 +159,15 @@ pub static PANELS: [PanelDesc; 5] = [
         id1: 0x00,
         id2: 0x00,
         id3: 0x00,
+        id4: 0x00,
+        pump: 0x00,
         vendor_read_d4d5: false,
         reg_d4: 0x00,
         reg_d5: 0x00,
         ptl_row_offset: 0,
         ptl_end_exclusive: false,
         cmds: CmdSet::Serial,
+        frame: LcdView::CENTRED,
     },
     // AMAZON, hw_lcd_color_amazon.c, the 6020 only, 16 bpp (COLMOD 0x05) [C]. Its LCD-TYPE id 0x1B is a driver-type
     // id, not an ID3 value. Its probe accepts unconditionally and its resume matchers key on ID1 in {0x10, 0x45, 0x29};
@@ -138,16 +180,44 @@ pub static PANELS: [PanelDesc; 5] = [
         id1: 0x10,
         id2: 0x00,
         id3: 0x00,
+        id4: 0x00,
+        pump: 0x00,
         vendor_read_d4d5: false,
         reg_d4: 0x00,
         reg_d5: 0x00,
         ptl_row_offset: 0,
         ptl_end_exclusive: false,
         cmds: CmdSet::Serial,
+        frame: LcdView::CENTRED,
+    },
+    // NAXOS, the 96 × 68 phones' module (spare part "LCD PM 98x70 RGB CSTN COG Naxos"): 98 × 70 cells, 16 bpp
+    // (COLMOD 0x05) [C:fw], every one of them painted [C:run]. RH-64's 07.02 tries two makers' drivers by the id bytes: Seiko's S31 and S6B33BD (ID1
+    // 0x29) and those of TPO (0x45) and SDI (0xFE), ID3 0x0E, and its own words name the chips; LDS184 under an ID2 of
+    // 0xD6 and ST7628 from there [C:fw]. Which a phone has is not known: the ST7628 is chosen [S], a published chip.
+    PanelDesc {
+        name: "st7628",
+        id_readable: true,
+        // No dummy byte, and a repeated read answers again: the probe reads each id twice and takes the second
+        // (0x01103394) [C:fw].
+        dummy_read: false,
+        read_repeats: true,
+        id1: 0x45,
+        // the first value of the range the probe calls ST7628 [S]; 0xF0 takes a scroll line and a contrast of its own
+        id2: 0xD6,
+        id3: 0x0E,
+        id4: 0x00,
+        pump: 0x00,
+        vendor_read_d4d5: false,
+        reg_d4: 0x00,
+        reg_d5: 0x00,
+        ptl_row_offset: 0,
+        ptl_end_exclusive: false,
+        cmds: CmdSet::Serial,
+        frame: LcdView::NAXOS,
     },
     // Nokia's 84 × 48 page-addressed monochrome module (the DCT4 8310 family). Its controller has no useful read-back
     // in the measured stream [C:run]; commands select one of six 8-row pages and a 7-bit column, while data bytes carry
-    // one vertical bank of pixels.
+    // one vertical bank of pixels. A refresh is one run of 504 bytes, 84 × 6 [C:run].
     PanelDesc {
         name: "display-mono-84x48",
         id_readable: false,
@@ -156,14 +226,54 @@ pub static PANELS: [PanelDesc; 5] = [
         id1: 0x00,
         id2: 0x00,
         id3: 0x00,
+        id4: 0x00,
+        pump: 0x00,
         vendor_read_d4d5: false,
         reg_d4: 0x00,
         reg_d5: 0x00,
         ptl_row_offset: 0,
         ptl_end_exclusive: false,
-        cmds: CmdSet::Mono,
+        cmds: CmdSet::Mono(PageRam { cols: 84, pages: 6 }),
+        frame: LcdView::at_origin(48, 84),
+    },
+    // Samsung S6B0727 on Nokia's 96 × 65 glass: a page-addressed controller of the same command family. The firmware
+    // that drives it knows three controllers of the family and asks for four bits, ID1 to ID4; bits 1 and 0 choose the
+    // driver: 01 this one, 10 Philips' OM6218, 11 the STE6596 [C:fw: 2300 8.11, 0x010E0FD4]. ID3 and ID4 are the
+    // module maker's, and nothing read here acts on them [S]. Before the set-up the driver asks whether the pump works,
+    // and waits longer where it doesn't. A refresh is 864 bytes, 96 × 9; of the last page the glass shows one row.
+    PanelDesc {
+        name: "s6b0727",
+        id_readable: true,
+        dummy_read: false,
+        read_repeats: false,
+        id1: read_bit(true),
+        id2: read_bit(false),
+        id3: read_bit(false),
+        id4: read_bit(false),
+        pump: read_bit(true),
+        vendor_read_d4d5: false,
+        reg_d4: 0x00,
+        reg_d5: 0x00,
+        ptl_row_offset: 0,
+        ptl_end_exclusive: false,
+        cmds: CmdSet::Mono(PageRam { cols: 96, pages: 9 }),
+        frame: LcdView::at_origin(65, 96),
     },
 ];
+
+/// A monochrome panel's packed bytes live in the controller RAM the colour panels have: they must fit it.
+const _: () = {
+    let mut i = 0;
+    while i < PANELS.len() {
+        if let CmdSet::Mono(ram) = PANELS[i].cmds {
+            assert!(
+                ram.cols <= RAM_W && ram.pages <= RAM_H,
+                "a page RAM larger than the controller RAM"
+            );
+        }
+        i += 1;
+    }
+};
 
 /// The parallel port's panels: the TIKU EDGE boards' display module 4850339, by its two makers. From the drivers of
 /// 05.50 (`0x095804`…) and 04.44 (`hw_lcd_color_lr38860.c`) \[C:fw\]: one command stream for both, 16 bits a pixel,
@@ -180,6 +290,8 @@ pub static PARALLEL_PANELS: [PanelDesc; 2] = [
         id1: 0x83,
         id2: 0x00,
         id3: 0x00,
+        id4: 0x00,
+        pump: 0x00,
         vendor_read_d4d5: false,
         reg_d4: 0x00,
         reg_d5: 0x00,
@@ -187,6 +299,7 @@ pub static PARALLEL_PANELS: [PanelDesc; 2] = [
         ptl_row_offset: 0,
         ptl_end_exclusive: false,
         cmds: CmdSet::Parallel,
+        frame: LcdView::CENTRED,
     },
     // Seiko's, whose controller no document or driver names. No LCD-TYPE id either.
     PanelDesc {
@@ -198,12 +311,15 @@ pub static PARALLEL_PANELS: [PanelDesc; 2] = [
         id1: 0x29,
         id2: 0x00,
         id3: 0x00,
+        id4: 0x00,
+        pump: 0x00,
         vendor_read_d4d5: false,
         reg_d4: 0x00,
         reg_d5: 0x00,
         ptl_row_offset: 0,
         ptl_end_exclusive: false,
         cmds: CmdSet::Parallel,
+        frame: LcdView::CENTRED,
     },
 ];
 

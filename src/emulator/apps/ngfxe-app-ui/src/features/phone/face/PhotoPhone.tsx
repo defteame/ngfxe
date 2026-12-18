@@ -206,6 +206,7 @@ const Hot = memo(function Hot({
   ui,
   index,
   name,
+  title,
   plug,
   outline,
   down,
@@ -217,6 +218,8 @@ const Hot = memo(function Hot({
   ui: PhoneUi;
   index: number;
   name: string;
+  /** Its name for people (`keyTitle` on the phone's face). */
+  title: string;
   plug: boolean;
   outline: SkinOutline;
   down: boolean;
@@ -230,7 +233,7 @@ const Hot = memo(function Hot({
     <g
       className={tip === null ? styles.hot : `${styles.hot ?? ""} ${styles.hotSide ?? ""}`}
       role="button"
-      aria-label={keyTitle(name)}
+      aria-label={title}
       aria-pressed={down}
       aria-hidden={hidden ? true : undefined}
       data-key={name}
@@ -493,10 +496,16 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
     beneath && !under && exact !== null
       ? clipOut(imgW, imgH, [(exact.x ?? 0) / dpr - imgX, (exact.y ?? 0) / dpr - imgY, exact.w / dpr, exact.h / dpr])
       : undefined;
-  // black behind the cut's edge: resampled, it let the page through as a line round the screen, light in light mode
+  // behind the cut's edge, which is resampled and see-through, the picture again with its casing drawn in under the
+  // screen's edge: the page showed there as a line round the screen, light in light mode
   const behind =
     beneath && exact !== null
-      ? behindCut([(exact.x ?? 0) / dpr, (exact.y ?? 0) / dpr, exact.w / dpr, exact.h / dpr], imgW / view.size[0])
+      ? behindCut(
+          [(exact.x ?? 0) / dpr, (exact.y ?? 0) / dpr, exact.w / dpr, exact.h / dpr],
+          pic,
+          imgW / view.size[0],
+          dpr,
+        )
       : null;
   const copies = item.screens.filter((s) => s.exact === null && s.display === 0);
   // the phone's other displays this view places (a fold's sub display): each its own drawing
@@ -513,6 +522,7 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
         rotate={exactScreen?.rotate ?? 0}
         round={round}
         beneath={under}
+        clear={beneath && !under}
       />
     );
   const silhouette = { left: `${L.cardPad}px`, top: `${L.cardPad}px`, width: `${w}px`, height: `${h}px` };
@@ -581,10 +591,13 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
             className={styles.cutGround}
             aria-hidden="true"
             style={{
-              left: `${behind.x}px`,
-              top: `${behind.y}px`,
-              width: `${behind.w}px`,
-              height: `${behind.h}px`,
+              left: `${behind.box.x}px`,
+              top: `${behind.box.y}px`,
+              width: `${behind.box.w}px`,
+              height: `${behind.box.h}px`,
+              backgroundImage: mask ?? undefined,
+              backgroundSize: `${behind.picture.w}px ${behind.picture.h}px`,
+              backgroundPosition: `${behind.picture.x}px ${behind.picture.y}px`,
             }}
           />
         )}
@@ -701,10 +714,11 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
                 ui={ui}
                 index={k.key}
                 name={name}
+                title={keyTitle(name, face)}
                 plug={face.kinds[k.key] === "plug"}
                 outline={k.outline}
                 down={keyDown(status, k.key) || ui.held.has(k.key)}
-                tip={SIDE_KEYS.has(name) ? sideTip(name, bindings?.[name] ?? []) : null}
+                tip={SIDE_KEYS.has(name) ? sideTip(name, bindings?.[name] ?? [], face) : null}
                 hidden={exposedIn(scene, k.key) !== index}
                 part={parts.get(k.key)}
               />

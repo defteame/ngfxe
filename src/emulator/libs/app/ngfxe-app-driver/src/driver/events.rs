@@ -179,6 +179,7 @@ impl<E: Opens> Phone<E> {
                     // the lights as the restore left them: the next report says them
                     self.lights.restart(&self.s.lights(), self.s.steps());
                     self.input.forget();
+                    self.start_input_clock();
                     h.audio_flush();
                     self.anchor(h);
                     // a sound kept whole ends where the machine went back

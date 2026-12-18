@@ -378,6 +378,16 @@ products:
       evidence: "[D]"
       source: "survey:tiku-wd2; design:architecture manifest row 181: cost class F"
       note: "prior work's \"cipher\" blocker is lifted (census:dct4 decryption); band: no GSM 900 (the radio world needs the 850 band)"
+  - designator: "RH-64"
+    status:
+      value: "runs today"
+      evidence: "[C:run]"
+      source: "src/emulator/libs/phones/ngfxe-products-upp (the product, its builds and their pins)"
+    product_file:
+      value: "optional"
+      evidence: "[C:run]"
+      source: "survey:firmware; src/emulator/libs/phones/ngfxe-products-upp (the package rule's pm_sources)"
+      note: "the factory lays 07.02's die from its installer alone, by the procedure dct4-s30 with its NAI file, and takes no product file: the phone formats its permanent memory at its first start; laid so, and after the full factory set, it starts to the idle screen on the DSP's own code, registers, calls and texts both ways"
   - designator: "RH-67"
     vs_reference:
       value: "the 7610 with another cover, keymat and key layout; always UEMEK v2.0 and Helgo86G (the 7610's later-HWID parts); its own HWID series 3013/3015/3021 mirrors the 7610's 7027/7029/7035; runs the 7610's core images — a product file and a skin, no new model"
@@ -485,6 +495,16 @@ products:
       evidence: "[D]"
       source: "design:architecture manifest row 176; survey:tiku-wd2"
       note: "from the 3230's set: IrDA (SIR) and the TEA5767 on a GPIO 3-wire bus; new: fold/twist state as inputs (three Hall switches on GPIO33-35, two swivel switches on GPIO36/37 — a lid/sensor seam for the skin), a second LP3928 as ACI level shifter, UEME or UEMEK and Helgo85G or Helgo86 by board (1fsa_09a / 1fsa_11a), two NOR command-set families by flash set (Samsung / Spansion + ST or AMD); a product file once the family exists; cost class F with the family"
+  - designator: "RM-30"
+    status:
+      value: "runs today"
+      evidence: "[C:run]"
+      source: "src/emulator/libs/phones/ngfxe-products-upp (the product, its builds and their pins)"
+    product_file:
+      value: "optional"
+      evidence: "[C:run]"
+      source: "survey:boards; src/emulator/libs/phones/ngfxe-products-upp (the package rule's pm_sources)"
+      note: "the factory lays 05.22's die from its installer alone, by the procedure dct4-image, with PM record 1's receive tuning made as the 3220's is; laid so it starts to the idle screen on the DSP's own code, registers, calls both ways and takes texts; no product file of the type is known"
   - designator: "RM-33"
     vs_reference:
       value: "stacked processor + KAK13N006C combo (128M NOR + 512M mass memory + 128M SDRAM) — the 7280's engine; UEMEK; HELGO86; 208x208 panel with TE; camera behind an accelerator; BC3-ROM; TEA5761; class-D amp; no IrDA/USB/MMC/Pop-Port; slide + Hall"
@@ -505,6 +525,16 @@ products:
       evidence: "[C:run]"
       source: "survey:dossiers; tests/tests/factory.rs (built_bare); src/emulator/libs/phones/ngfxe-products-upp (the package rule's pm_sources)"
       note: "the factory lays a die of every build from the installer alone -- with the one record the package rule derives from the image laid alone (with nothing laid it shows its service screen) -- and the phone starts: its permanent memory starts empty and the phone sets itself up, as a new one does; a product file of one's own stays an option"
+  - designator: "RM-4"
+    status:
+      value: "runs today"
+      evidence: "[C:run]"
+      source: "src/emulator/libs/phones/ngfxe-products-upp (the product, its builds and their pins)"
+    product_file:
+      value: "optional"
+      evidence: "[C:run]"
+      source: "survey:boards; src/emulator/libs/phones/ngfxe-products-upp (the package rule's pm_sources)"
+      note: "the factory lays 08.11's die from its installer alone, by the procedure dct4-s30, and takes no product file: the phone's permanent memory is a store of another form than the one the factory writes, and the phone formats it at its first start; laid so, and after the full factory set, it starts to the idle screen on the DSP's own code, registers, and makes and takes calls"
   - designator: "RM-41"
     vs_reference:
       value: "as 3152 plus the 1900 MHz band; 3155i adds a GPS engine"

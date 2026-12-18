@@ -50,6 +50,12 @@ pub enum PhoneCmd {
         /// Down or up.
         down: bool,
     },
+    /// *Switch on or off*: the power key pressed as long and as late as [`crate::power::power_press`] says, which the
+    /// driver asks with the phone's state and its board's start hold.
+    Power {
+        /// The power key's index.
+        key: usize,
+    },
     /// A menu holds a key for this long of machine time (a plug: one press).
     Hold {
         /// The key's index.
@@ -61,7 +67,7 @@ pub enum PhoneCmd {
     SetMap(KeyMap),
     /// The service centre has a text message for the phone.
     Sms {
-        /// The sender's number.
+        /// The sender: a number or a name.
         from: String,
         /// The text.
         text: String,

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The packet's rules: the qualifier rules (`mmap()`, `readport()` and `writeport()`, `linear()` and
-//! `circular()`), an MMR through a soft-dual's operand (`L3-SD-UNDECIDED`), the writers of SP and SSP
-//! (§2.2's pairing rule), a decode's stop; a packet's members, a qualifier row's qualifier, a field.
+//! `circular()`), an MMR through a soft-dual's operand (`L3-SD-UNDECIDED`, `L3-SD-XMEM-MMR`), the writers of SP and
+//! SSP (§2.2's pairing rule), a decode's stop; a packet's members, a qualifier row's qualifier, a field.
 
 use super::*;
 
@@ -33,26 +33,48 @@ impl Reference {
     }
 }
 
-/// `L3-SD-UNDECIDED` (8): an MMR reached through a soft-dual packet's Xmem or Ymem (a memory second's packet) stops
-/// \[U\]. Which buses a Lead3 soft-dual's operands take is open -- the register reads US 6,658,578 §5.7 and Table 47 as
-/// assigning them by the pair's classes, not as revision 2's dual instructions \[R\] -- and revision 2's buses that
-/// carry a dual read's Ymem and a dual write's Xmem cannot reach the MMRs (SPRU371F Table 6-20 \[C\]). An operand
-/// reaches a word when its member accesses it: a word or long-word operand, when the member's execute stage runs;
-/// `mar(Smem)`'s address alone reaches nothing \[S\]. A MAR second's first reads its operand as the row alone does,
-/// MMRs included (`L3-SD-MAR`).
-pub(super) fn soft_mmr(cfg: &Config, m: &Member, ops: &Ops, pc: u32) -> Result<(), Stop> {
-    if m.soft.is_none() || !matches!(sem::plan(m.insn.row.0).smem, Some(Access::Word | Access::Long)) {
+/// `L3-SD-UNDECIDED` (8) and `L3-SD-XMEM-MMR`: an MMR reached through a soft-dual packet's Xmem or Ymem (a memory
+/// second's packet). Which buses a Lead3 soft-dual's operands take is open -- the register reads US 6,658,578 §5.7 and
+/// Table 47 as assigning them by the pair's classes, not as revision 2's dual instructions \[R\] -- and revision 2's
+/// buses that carry a dual read's Ymem and a dual write's Xmem cannot reach the MMRs (SPRU371F Table 6-20 \[C\]). Both
+/// readings give the first member's Xmem read the D bus, which reaches them: its word read goes through
+/// (`L3-SD-XMEM-MMR`) \[D\], its write stops once the member ran ([`soft_mmr_written`]); a long word (a long read takes
+/// the C bus too) and the Ymem stop \[U\]. An operand reaches a word when its member accesses it: a word or long-word
+/// operand, when the member's execute stage runs; `mar(Smem)`'s address alone reaches nothing \[S\]. A MAR second's
+/// first reads its operand as the row alone does, MMRs included (`L3-SD-MAR`).
+pub(super) fn soft_mmr(cfg: &Config, first: bool, m: &Member, ops: &Ops, pc: u32) -> Result<(), Stop> {
+    let access = sem::plan(m.insn.row.0).smem;
+    if m.soft.is_none() || !matches!(access, Some(Access::Word | Access::Long)) || !soft_at_mmr(cfg, m, ops) {
+        return Ok(());
+    }
+    if first && access == Some(Access::Word) {
         return Ok(());
     }
     // a long word's two words are both MMRs or neither: the block's bounds (00h, 60h) are even
-    match ops.smem.map(|o| o.target) {
-        Some(Target::Data(a)) if crate::model::ctx::mmr_offset(cfg, a).is_some() => Err(Stop::Unspecified {
+    Err(Stop::Unspecified {
+        pc,
+        what: "an MMR reached through a soft-dual packet's Ymem, or its long word through the Xmem: which buses its \
+               operands take is open (L3-SD-UNDECIDED (8))",
+    })
+}
+
+/// After a soft-dual's first member ran with its Xmem at an MMR: a write there stops, its bus open (the E bus by US
+/// 6,658,578, the F bus, which reaches none, by revision 2's dual writes) \[U\].
+pub(super) fn soft_mmr_written(cfg: &Config, m: &Member, ops: &Ops, log: &Log, pc: u32) -> Result<(), Stop> {
+    if m.soft.is_some() && log.mmr_write && soft_at_mmr(cfg, m, ops) {
+        return Err(Stop::Unspecified {
             pc,
-            what: "an MMR reached through a soft-dual packet's Xmem or Ymem: which buses its operands take is open \
-                   (L3-SD-UNDECIDED (8))",
-        }),
-        _ => Ok(()),
+            what: "an MMR written through a soft-dual packet's Xmem: the bus it takes is open (L3-SD-UNDECIDED (8))",
+        });
     }
+    Ok(())
+}
+
+/// Whether a soft-dual member's operand is at an MMR.
+fn soft_at_mmr(cfg: &Config, m: &Member, ops: &Ops) -> bool {
+    m.soft.is_some()
+        && matches!(ops.smem.map(|o| o.target),
+            Some(Target::Data(a)) if crate::model::ctx::mmr_offset(cfg, a).is_some())
 }
 
 pub(super) fn member(i: RawInsn, soft: Option<(u8, u8)>) -> Member {

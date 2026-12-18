@@ -48,6 +48,7 @@ use ngfxe_ip_upp::stwire::StWire;
 use ngfxe_ip_upp::testif::TestIfLle;
 use ngfxe_ip_upp::uif::Uif;
 use ngfxe_ip_upp::uif::cbus::Cbus;
+use ngfxe_ip_upp::uif::wave::UifWave;
 use ngfxe_part_audio::{Audio, Mic};
 use ngfxe_part_camera::{CamConfig, CamHwa, Scene, cam_part};
 use ngfxe_part_display::{Lcd, panel::panel_by_name};
@@ -87,8 +88,11 @@ use view::{board_levels, dsp_views, map_view};
 /// The PLLs' settle time \[S\].
 const PLL_SETTLE_TICKS: u32 = 64;
 /// The mixer's `dsp` source, its second (after the outputs' buzzer, before the DSP's MIDI synthesiser): the HLE's
-/// voices in HLE mode, the codec interface's earpiece words in LLE mode (`crate::lle::LleDevs::codec_tick`).
+/// voices in HLE mode, the codec interface's earpiece words in LLE mode (`crate::lle::LleDevs::codec_tick`), and in
+/// both the main processor's on a die that sends them (`ngfxe_ip_upp::uif::wave`).
 pub(crate) const DSP_SOURCE: ngfxe_part_audio::SourceId = ngfxe_part_audio::SourceId(1);
+/// The mixer's `dsp-midi` source, its third: the HLE's MIDI synthesiser.
+pub(crate) const MIDI_SOURCE: ngfxe_part_audio::SourceId = ngfxe_part_audio::SourceId(2);
 
 /// A board fact LLE mode needs, or a `--dsp lle: …` refusal naming what is missing.
 fn lle_fact<T, M: core::fmt::Display>(fact: Result<T, M>) -> Result<T, NodeRefusal> {
@@ -142,7 +146,7 @@ impl UppNode {
         let mut fab = fabric(bf, o, die, entry, plan.as_ref().map(|p| &*p.0), net)?;
         map_view(&mut fab, bf, plan.as_ref().map(|p| &*p.0))?;
         if let Some((p, cfg)) = &plan {
-            dsp_views(&mut fab, p, *cfg)?;
+            dsp_views(&mut fab, p, *cfg, bf.dsp_fast_return)?;
         }
         board_levels(&mut fab, bf, o, machine.power_key_held);
         // --- OSMO: a runner device, after the SoC's blocks -----------------------------------------------------------

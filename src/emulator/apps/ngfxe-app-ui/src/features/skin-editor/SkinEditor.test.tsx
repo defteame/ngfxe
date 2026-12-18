@@ -461,6 +461,10 @@ describe("the skin editor", () => {
     await screen.findByRole("application", { name: "Front of Demo Phone" });
     expect(screen.getByRole("treeitem", { name: "5, placed" })).toHaveAttribute("aria-selected", "true");
     expect(findings()[0]).toHaveAttribute("aria-current", "true");
+    // marked as the structure's chosen row is: the neutral fill, no line and no accent
+    expect(findings()[0]?.className).toMatch(/(^| )bg-nav-current( |$)/);
+    expect(findings()[0]?.className).not.toMatch(/selected/);
+    expect(findings()[1]?.className).not.toMatch(/(^| )bg-nav-current( |$)/);
     // said in plain words, no code marks read out
     expect(document.querySelector("[data-skin-canvas] [aria-live]")?.textContent).toBe(
       "Finding 1 of 2: look grey, view front: the key 5 leaves the frame",

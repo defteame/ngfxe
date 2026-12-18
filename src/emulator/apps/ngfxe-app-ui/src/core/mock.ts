@@ -190,13 +190,16 @@ import {
 import { checkDemoSkin, type DemoFace } from "./mockSkinCheck";
 import { exportDemoSvg, importDemoSvg } from "./mockSvg";
 import { leftOutWhy } from "./mockIntake";
-import { demoFiles, type FilesDemo } from "./mockFiles";
+import { CARD_ROOMS, demoFiles, mbDown, mbUp, type CardDemo, type DemoCardHeld, type FilesDemo } from "./mockFiles";
 import { demoPersonal, type PersonalDemo } from "./mockPersonal";
 import { browserPictures } from "./pictures";
 import { DEMO_LIGHTS, PLAIN_LIGHTS, envelope, type LightScript } from "./mockLights";
 import { notJson } from "../shared/lib/text";
 import type {
   CameraPreview,
+  CardSlot,
+  MadeCard,
+  NewMemoryCard,
   ImageOffer,
   ImageOfferRow,
   Core,
@@ -246,6 +249,9 @@ import type {
   StorageReport,
   LinkStatus,
 } from "./types";
+
+/** A card's size in bytes, by its size in megabytes as cards are sold (the sectors a new one of each has). */
+const slotSize = (mb: number): number => ({ 32: 32_112_640, 64: 64_225_280, 128: 128_450_560 })[mb] ?? 32_112_640;
 
 /** The demo's options (the tests' clock runs it). */
 export interface MockOptions {
@@ -325,6 +331,11 @@ export interface MockOptions {
   /** A die no demo phone takes, in a die cache read in place (the desktop's, which the command line's factory shares;
    *  `unrunnable=1`): Home's *Files no phone can run*, which an import never fills. Without it, none. */
   unrunnable?: boolean;
+  /** The demo phones with a slot for a memory card, and what is in it at the start (`card=…`, `./mockFiles.ts`'s
+   *  `CARD_DEMOS`). Without it they have no slot. */
+  card?: CardDemo;
+  /** How long a change of the card takes, ms (`cardwait=…`): the wait while a running phone is off for it. */
+  cardWait?: number;
   /** The demo phones' own files in another state (`phonefiles=…`, `./mockFiles.ts`'s `FILES_STATES`). Without it they are
    *  read, with what came with the phone told apart. */
   phoneFiles?: FilesDemo;
@@ -482,7 +493,15 @@ function face(
     send_ways: DEMO_WAYS,
     // a board with keys of its own has files no reader knows
     files: extra.length === 0,
-    abilities: { multimedia: true, java: true, html: true, files: true, content: true, camera: true },
+    abilities: {
+      multimedia: true,
+      java: true,
+      html: true,
+      files: true,
+      content: true,
+      camera: true,
+      packet_data: true,
+    },
   };
 }
 
@@ -1379,9 +1398,35 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
   const stepsPerTick = opts.stepsPerTick ?? 2_600_000;
   const ev = new Emitter<CoreEvents>();
   const rows: Row[] = [];
-  const add = (entry: DemoEntry, made: Face | null, why: string | null, extra: Partial<Row> = {}) => {
+  /** The demo's slot (one for every demo phone, `card=…`): the card in it and the one taken out, their sizes, bytes. */
+  const slot: CardSlot =
+    opts.card === "none" || opts.card === undefined
+      ? {}
+      : opts.card === "full"
+        ? { card: slotSize(128) }
+        : opts.card === "out"
+          ? { card: slotSize(32), out: slotSize(64) }
+          : { card: slotSize(32) };
+  /** What the card in the slot holds, and the one taken out; the card made last, for the next put in. */
+  let held: DemoCardHeld | null =
+    opts.card === "none" || opts.card === undefined
+      ? null
+      : {
+          mb: opts.card === "full" ? 128 : 32,
+          files: opts.card === "full" ? "full" : opts.card === "empty" ? "none" : "songs",
+        };
+  let heldOut: DemoCardHeld | null = opts.card === "out" ? { mb: 64, files: "none" } : null;
+  let made: DemoCardHeld = { mb: 32, files: "none" };
+  /** The slot holding `card` and the card taken out `out` (undefined: none). */
+  const set = (card: number | undefined, out: number | undefined) => {
+    delete slot.card;
+    delete slot.out;
+    if (card !== undefined) slot.card = card;
+    if (out !== undefined) slot.out = out;
+  };
+  const add = (entry: DemoEntry, baseFace: Face | null, why: string | null, extra: Partial<Row> = {}) => {
     const kept = entry.state.startsWith("kept");
-    const f = made !== null && opts.phoneFiles === "none" ? withoutFiles(made) : made;
+    const f = baseFace !== null && opts.phoneFiles === "none" ? withoutFiles(baseFace) : baseFace;
     rows.push({ entry, panel: panelOf(entry, f, why, kept), options: defaults(), ...extra });
   };
   const entry = (
@@ -1579,6 +1624,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       snapshots: p.snapshots.filter((s) => !s.rewind).length,
       lle: p.lle,
       files: opts.phoneFiles !== "off" && row?.panel.face?.files === true,
+      ...(opts.card === undefined ? {} : { card_slot: { ...slot } }),
       memory: p.memory,
       why: row
         ? row.panel.why === null
@@ -1749,9 +1795,11 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
   const changed = () => {
     ev.emit("library", withPhones(library()));
   };
-  /** A download stopped part way is kept (until *Remove leftovers*), and everything was cleared (*Clear all data*). */
+  /** A download stopped part way is kept (until *Remove leftovers*), everything was cleared (*Clear all data*), and the
+   *  start-up cache was cleared (its row's *Clear*). */
   let partLeft = true;
   let cleared = false;
+  let cacheCleared = false;
   /** What *Storage…* shows of the demo (its `storage` answer). */
   const demoStorage = (): StorageReport => {
     const die = 16_777_216;
@@ -1762,7 +1810,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     part("phones", phones.size * (die + 48_000), phones.size * 6);
     part("images", rows.filter((r) => r.entry.ok).length * die, rows.filter((r) => r.entry.ok).length);
     part("downloads", partLeft ? 6_100_000 : 0, partLeft ? 1 : 0);
-    part("dsp", cleared ? 0 : 8_400_000, cleared ? 0 : 2);
+    part("dsp", cleared || cacheCleared ? 0 : 8_400_000, cleared || cacheCleared ? 0 : 2);
     part("settings", cleared ? 0 : 2_300, cleared ? 0 : 2);
     const found = parts.reduce((a, p) => a + p.bytes, 0) + (cleared ? 0 : 1_000_000 + 30_800_000);
     return {
@@ -2218,8 +2266,10 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
         return p ? { name: p.name, kept: (p.started === 0 ? p.made : p.started) * 1000, ran: p.memory } : null;
       },
     },
-    { state: opts.phoneFiles, held: opts.saveHeld, asks: opts.desktop, still: opts.still },
+    { state: opts.phoneFiles, card: opts.card, held: opts.saveHeld, asks: opts.desktop, still: opts.still },
   );
+  /** A change of the card, as long as the demo's card takes (`cardwait=…`). */
+  const cardTakes = () => new Promise<void>((ok) => setTimeout(ok, opts.cardWait ?? 0));
   const ownPersonal = demoPersonal(
     (event, payload) => {
       ev.emit(event, payload);
@@ -2227,6 +2277,9 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     { state: opts.personal, still: opts.still },
   );
 
+  // with a slot (`card=…`), each demo board has one, as the 6230's
+  if (opts.card !== undefined)
+    for (const r of rows) if (r.panel.face) r.panel.face = { ...r.panel.face, card_slot: true };
   const core: DemoCore = {
     mock: true,
     emitDownload: download,
@@ -2833,7 +2886,8 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     },
     shortcuts: (): ShortcutInfo[] => shortcutsOf(WEB_DEFAULT_KEYS),
     keymap: () => Promise.resolve(keymapInfo()),
-    checkKeymap: (text): Promise<KeymapCheck> => Promise.resolve(checkDemoKeymap(text, phone?.face.names)),
+    checkKeymap: async (text): Promise<KeymapCheck> =>
+      checkDemoKeymap(text, phone?.face.names, await builtinKeymapText()),
     saveKeymap(text) {
       savedText = text;
       core.reloadKeymap();
@@ -3129,6 +3183,10 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     storage: () => Promise.resolve(demoStorage()),
     removeLeftovers() {
       partLeft = false;
+      return Promise.resolve(demoStorage());
+    },
+    clearCache() {
+      cacheCleared = true;
       return Promise.resolve(demoStorage());
     },
     clearData() {
@@ -3521,6 +3579,68 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       ownPersonal.stop();
     },
     deleteFiles: (files) => ownFiles.delete(files),
+    // the desktop's dialog gives the demo nothing: a browser's page gives its files
+    pickCardFiles: () => Promise.resolve(false),
+    cardAdd: async (key, folder, files) => {
+      await cardTakes();
+      ownFiles.cardAdd(key, folder.held.path, files);
+    },
+    cardDelete: async (key, files) => {
+      await cardTakes();
+      ownFiles.cardDelete(key, files);
+    },
+    // a demo with a slot (`card=…`): its card made, put in, taken out and put back as the core does it, by its rule
+    ...(opts.card === undefined
+      ? {}
+      : {
+          makeCard: (card: NewMemoryCard) => {
+            // a card of the person's files and no size asked: the smallest offered that holds them, as the core makes
+            // one (each file in clusters of 2 KiB); more than the largest holds is refused in its words
+            let mb = card.mb ?? 0;
+            if (mb === 0 && (card.from === "files" || card.from === "folder")) {
+              const need = (card.files ?? []).reduce((n, f) => n + Math.ceil(f.file.size / 2048) * 2048, 0);
+              const fits = [32, 64, 128].find((m) => need <= (CARD_ROOMS[m] ?? 0));
+              if (fits === undefined) {
+                return Promise.reject(
+                  new Error(
+                    `The files need ${mbUp(need)} and the memory card has room for ${mbDown(CARD_ROOMS[128] ?? 0)}.`,
+                  ),
+                );
+              }
+              mb = fits;
+            }
+            made = { mb: mb === 0 ? 32 : mb, files: "none" };
+            return Promise.resolve({ from: card.from });
+          },
+          insertCard: async (key: string, card: MadeCard, replace: boolean) => {
+            await cardTakes();
+            if (card.from !== "out" && slot.card !== undefined && slot.out !== undefined && !replace)
+              throw new Error("Memory card: the memory card taken out before would be deleted.");
+            const [inSlot, takenOut] = [slot.card, slot.out];
+            if (card.from === "out") {
+              if (takenOut === undefined) throw new Error("Memory card: there is no memory card.");
+              [held, heldOut] = [heldOut, held];
+              set(takenOut, inSlot);
+            } else {
+              heldOut = held;
+              held = made;
+              set(slotSize(made.mb), inSlot);
+            }
+            ownFiles.setCard(key, held);
+            changed();
+          },
+          takeOutCard: async (key: string, replace: boolean) => {
+            await cardTakes();
+            if (slot.card === undefined) throw new Error("Memory card: there is no memory card.");
+            if (slot.out !== undefined && !replace)
+              throw new Error("Memory card: the memory card taken out before would be deleted.");
+            heldOut = held;
+            held = null;
+            set(undefined, slot.card);
+            ownFiles.setCard(key, null);
+            changed();
+          },
+        }),
     stopDelete: () => {
       ownFiles.cancel("");
     },

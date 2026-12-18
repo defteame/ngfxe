@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 // A drop goes by what it holds, not where it lands (a JAR dropped on the running phone is content, never firmware):
 // - content (what `ngfxe_content::sniff` reads: a JAR and its JAD, a picture, a MIDI or Nokia tone, AMR speech, a
-//   vCard, a vCalendar) goes to the running phone's install queue, whose own check decides the rest;
+//   vCard, a vCalendar, music and video by their frames and boxes) goes to the running phone's install queue, whose own
+//   check decides the rest;
 // - a skin (a `.ngfxe-skin`, or a folder with `skin.json` at its root) is imported as a skin;
 // - anything else (a flash image, a die cache, a phone folder) goes to the phone list as firmware.
+//
+// On a running phone's view nothing is firmware (`toPhone`): every file, a folder's too, is the phone's content, and the
+// install queue takes what the phone takes and says why it turns down the rest; only a skin stays a skin.
 //
 // The check is for routing only: the extension first (the core's `CONTENT_EXTS`, `FIRMWARE_EXTS`), else the first bytes
 // as `ngfxe_content::sniff` reads them. A zip holding a phone folder's medium (`<folder>/media/<file>.nor`: an exported
@@ -48,9 +52,32 @@ function looksLikeJad(b: Uint8Array): boolean {
   return has("MIDlet-Jar-URL") || (has("MIDlet-Name") && has("MIDlet-1"));
 }
 
-/** What a file's first bytes say it is (`ngfxe_content::sniff`'s content kinds, AMR among them). */
+/** An MPEG audio frame of layer III at the start (ISO/IEC 11172-3 §2.4.2.3): the sync, a version and a layer that are
+ *  not reserved, a bitrate and a sampling rate that are (`ngfxe_content::audio::mp3`'s first frame). */
+function mp3Frame(b: Uint8Array): boolean {
+  const [b0 = 0, b1 = 0, b2 = 0] = b;
+  if (b.length < 4 || b0 !== 0xff || (b1 & 0xe0) !== 0xe0) return false;
+  const version = (b1 >> 3) & 3;
+  const layer = (b1 >> 1) & 3;
+  const bitrate = b2 >> 4;
+  const rate = (b2 >> 2) & 3;
+  return version !== 1 && layer === 1 && bitrate !== 0 && bitrate !== 15 && rate !== 3;
+}
+
+/** AAC in ADTS frames at the start (ISO/IEC 13818-7 §6.2): the sync and layer 0 (`ngfxe_content::audio::adts`). */
+function adtsFrame(b: Uint8Array): boolean {
+  return b.length >= 7 && b[0] === 0xff && ((b[1] ?? 0) & 0xf6) === 0xf0 && (((b[2] ?? 0) >> 2) & 0xf) <= 12;
+}
+
+/** What a file's first bytes say it is (`ngfxe_content::sniff`'s content kinds, AMR, music and video among them). */
 function sniffHead(b: Uint8Array): Routed {
   const content =
+    startsWith(b, "ID3") ||
+    mp3Frame(b) ||
+    adtsFrame(b) ||
+    // ISO base media: 3GP, MP4 and M4A
+    (b.length >= 8 && String.fromCharCode(...b.subarray(4, 8)) === "ftyp") ||
+    (startsWith(b, "RIFF") && b.length >= 12 && String.fromCharCode(...b.subarray(8, 12)) === "WAVE") ||
     startsWith(b, "PK\x03\x04") ||
     startsWith(b, "PK\x05\x06") ||
     startsWith(b, [0xff, 0xd8, 0xff]) ||
@@ -139,21 +166,33 @@ export function isSkinFile(name: string): boolean {
   return extOf(name) === "ngfxe-skin";
 }
 
-/** Routes a drop's entries (folders walked, whole to the phone list) and loose files. */
-export async function planDrop(entries: FileSystemEntry[], loose: ImportFile[]): Promise<DropPlan> {
+/** How a drop is routed: `toPhone` on a running phone's view, where every file is the phone's content and nothing is
+ *  firmware (a skin aside). */
+export interface DropTo {
+  toPhone: boolean;
+}
+
+/** Routes a drop's entries (folders walked, whole to the phone list) and loose files; on a running phone's view
+ *  (`to.toPhone`) every file, a folder's ones too, goes to the phone. */
+export async function planDrop(
+  entries: FileSystemEntry[],
+  loose: ImportFile[],
+  to: DropTo = { toPhone: false },
+): Promise<DropPlan> {
   const plan: DropPlan = { content: [], firmware: [], skins: [] };
   const file = async (f: ImportFile) => {
     if (isSkinFile(f.path)) plan.skins.push(f);
-    else if ((await routeOf(f.file)) === "content") plan.content.push(f.file);
+    else if (to.toPhone || (await routeOf(f.file)) === "content") plan.content.push(f.file);
     else plan.firmware.push(f);
   };
   for (const e of entries) {
     const files = await walkEntries([e]);
     // a folder with `skin.json` (or a retired `skin.toml`: the import says why not) at its root is a skin, else
-    // firmware whole
+    // firmware whole, or its files the phone's on a running phone's view
     const top = e.fullPath.replace(/^\/+/, "");
     if (e.isDirectory && files.some((f) => f.path === `${top}/skin.json` || f.path === `${top}/skin.toml`))
       plan.skins.push(...files);
+    else if (e.isDirectory && to.toPhone) plan.content.push(...files.map((f) => f.file));
     else if (e.isDirectory) plan.firmware.push(...files);
     else for (const f of files) await file(f);
   }
@@ -169,7 +208,8 @@ export type { DragGuess };
 /** The types browsers give the content kinds (from the platform's own table). */
 const CONTENT_TYPES = [
   /^image\/(jpeg|pjpeg|gif|png|bmp|x-bmp|x-ms-bmp|vnd\.wap\.wbmp)$/,
-  /^audio\/(midi|mid|x-midi|amr|amr-wb)$/,
+  /^audio\/(midi|mid|x-midi|amr|amr-wb|mpeg|mp3|aac|x-aac|aacp|mp4|x-m4a|wav|x-wav|3gpp)$/,
+  /^video\/(3gpp|mp4)$/,
   /^text\/(vcard|x-vcard|directory|calendar|x-vcalendar|vnd\.sun\.j2me\.app-descriptor)$/,
   /^application\/(java-archive|x-java-archive|x-jar)$/,
 ];

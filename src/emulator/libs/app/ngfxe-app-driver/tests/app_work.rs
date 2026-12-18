@@ -2,13 +2,15 @@
 
 //! The paced app's work between slices touches nothing of the machine: the frames handed on at the display's rate
 //! rather than every slice, the status, the sound's hand-ons, the slices run back to back in one turn while behind real
-//! time. However the host's clock makes them fall, the machine runs as a bare session runs the same slices. The
-//! driver's phone runs over the RH-20 04.08 die's first guest seconds, the start-up tune among them (HLE mode: the work
-//! between slices is the same in either mode), on three hosts (a racing clock with every frame and status due and the
-//! pacer far behind; one a little behind real time, a frame held back for the slices after it; one whose clock barely
-//! moves, every step a sleep), against the bare session in 4 ms slices with the driver's options. Each machine's final
-//! snapshot, die and sound are the same bytes. Skips loudly without the die (RH-20 04.08's newest in `ngfxe factory`'s
-//! cache), and fails instead under `NGFXE_REQUIRE_CORPUS`.
+//! time, each as long as the lag once more than two slices behind. However the host's clock makes the slices fall and
+//! however long it makes them, the machine at a step is the one a bare session comes to there. The driver's phone runs
+//! over the RH-20 04.08 die's first guest seconds, the start-up tune among them (HLE mode: the work between slices is
+//! the same in either mode), on three hosts (a racing clock with every frame and status due and the pacer far behind,
+//! every slice as long as a full-speed one; one a little behind real time, a frame held back for the slices after it;
+//! one whose clock barely moves, every step a sleep), against the bare session in 4 ms slices with the driver's
+//! options. Each machine's snapshot at the same step (the whole machine, its die's written chunks among it) and the
+//! sound every run handed on are the same bytes. Skips loudly without the die (RH-20 04.08's newest in the cache of
+//! `ngfxe factory`), and fails instead under `NGFXE_REQUIRE_CORPUS`.
 
 #![cfg(not(target_arch = "wasm32"))]
 #![allow(
@@ -24,28 +26,34 @@ mod support;
 use std::cell::Cell;
 
 use ngfxe_app_driver::driver::{FrameHeader, Given, Host, Job, Launch, Next, PageEvent, Persist, Phone, SLICE_US};
-use ngfxe_app_model::command::PhoneCmd;
 use ngfxe_app_model::keymap::KeyMap;
 use ngfxe_app_model::options::BuzzerChoice;
 use ngfxe_app_proto::face::Face;
 use ngfxe_emu_proto::api::Event;
 use ngfxe_emu_proto::common::HostPath;
-use ngfxe_emu_proto::options::{ImageSource, SessionOptions};
+use ngfxe_emu_proto::options::{ImageSource, SessionOptions, SnapshotPoint};
 use ngfxe_emu_proto::payload::SnapshotCause;
-use ngfxe_emu_session::{GuestDuration, Session, SessionInputs};
+use ngfxe_emu_session::{GuestDuration, Session, SessionInputs, snap_path};
 use ngfxe_hostlink::TcpEndpoint;
 use ngfxe_testkit::scratch::TempDir;
 
-/// The slices each run takes: 2.4 guest seconds of 4 ms (the boot's first screens and its tune).
+/// The slices a run takes at most: 2.4 guest seconds of 4 ms (the boot's first screens and its tune).
 const SLICES: usize = 600;
+/// Where the machines are compared, guest microseconds: inside what the slowest run covers in [`SLICES`].
+const AT_US: u64 = 2_300_000;
+/// The snapshot files' name (`--snapshot-out`): the snapshot at the step is `at-<step>.snap`, handed to the host to
+/// write (nothing is written).
+const AT_FILE: &str = "at.snap";
 
 /// A host whose clock moves `tick` microseconds at every reading; what the driver hands it, kept.
 struct Clock {
     now: Cell<u64>,
     tick: u64,
     frames: u64,
+    keys_down: u64,
     pcm: Vec<i16>,
-    snapshot: Option<Vec<u8>>,
+    /// The snapshot at the step: its file's name and its bytes.
+    at: Option<(String, Vec<u8>)>,
 }
 
 impl Clock {
@@ -54,8 +62,9 @@ impl Clock {
             now: Cell::new(1_000_000),
             tick,
             frames: 0,
+            keys_down: 0,
             pcm: Vec::new(),
-            snapshot: None,
+            at: None,
         }
     }
 }
@@ -69,7 +78,11 @@ impl Host for Clock {
     fn unix(&self) -> i64 {
         1_790_000_000
     }
-    fn post(&mut self, _e: PageEvent) {}
+    fn post(&mut self, e: PageEvent) {
+        if let PageEvent::Status(s) = e {
+            self.keys_down = s.keys_down;
+        }
+    }
     fn frame(&mut self, _header: &FrameHeader, _rgb: &[u8]) {
         self.frames += 1;
     }
@@ -80,12 +93,14 @@ impl Host for Clock {
     fn persist(&mut self, _p: &Persist<'_>) -> Result<Given, String> {
         Ok(Given::Kept)
     }
-    fn job(&mut self, _job: Job) {}
-    fn download(&mut self, name: &str, bytes: Vec<u8>) {
-        if name.ends_with(".snap") {
-            self.snapshot = Some(bytes);
+    fn job(&mut self, job: Job) {
+        if let Job::Write { path, bytes } = job
+            && path.starts_with("at-")
+        {
+            self.at = Some((path, bytes));
         }
     }
+    fn download(&mut self, _name: &str, _bytes: Vec<u8>) {}
     fn storage_waits(&self) -> bool {
         false
     }
@@ -105,24 +120,30 @@ fn inputs(bytes: &[u8]) -> SessionInputs {
     }
 }
 
-/// What a machine came to: its snapshot at the end, its die, its sound, its steps.
-#[derive(PartialEq, Eq)]
-struct End {
-    snapshot: String,
-    die: String,
-    sound: String,
-    steps: u64,
-    /// The sound's samples handed on (not compared: the bare session's are read to the same length).
-    heard: usize,
+/// The die's options, with a snapshot at `at` steps when given.
+fn options(path: &str, at: Option<u64>) -> SessionOptions {
+    let mut options = SessionOptions::default();
+    options.media.image = Some(ImageSource::Flash(HostPath(path.to_owned())));
+    if let Some(at) = at {
+        options.snapshots.at = vec![SnapshotPoint { event: None, at }];
+        options.snapshots.out = Some(HostPath(String::from(AT_FILE)));
+    }
+    options
 }
 
-impl std::fmt::Debug for End {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(
-            f,
-            "step {} snapshot {} die {} sound {}",
-            self.steps, self.snapshot, self.die, self.sound
-        )
+/// What a machine came to: its snapshot at the step and the step it was taken at (its file's name), its sound, and the
+/// slices it took to get there.
+struct End {
+    taken: String,
+    snapshot: String,
+    pcm: Vec<i16>,
+    slices: usize,
+}
+
+impl End {
+    /// The snapshot and its step, the sound's first `heard` samples.
+    fn of(&self, heard: usize) -> (&str, &str, String) {
+        (&self.taken, &self.snapshot, sound_of(&self.pcm[..heard]))
     }
 }
 
@@ -135,19 +156,13 @@ fn sound_of(pcm: &[i16]) -> String {
     format!("{} samples {}", pcm.len(), sha(&bytes))
 }
 
-/// The driver's phone paced on a host whose clock moves `tick` µs per reading: its end, its options, the frames handed
-/// on.
-fn driven(path: &str, bytes: &[u8], tick: u64) -> (End, SessionOptions, u64) {
-    let mut h = Clock::new(tick);
-    let mut options = SessionOptions::default();
-    options.media.image = Some(ImageSource::Flash(HostPath(path.to_owned())));
-    let dir = TempDir::new(&format!("app-work-{tick}")).expect("a scratch directory");
-    let launch = Box::new(Launch {
-        options,
+fn launch_for(path: &str, bytes: &[u8], dir: &std::path::Path, at: Option<u64>) -> Box<Launch> {
+    Box::new(Launch {
+        options: options(path, at),
         inputs: inputs(bytes),
         face: Face::default(),
         map: KeyMap::builtin(),
-        dir: dir.path().display().to_string(),
+        dir: dir.display().to_string(),
         keep: None,
         as_kept: true,
         replay: None,
@@ -155,6 +170,7 @@ fn driven(path: &str, bytes: &[u8], tick: u64) -> (End, SessionOptions, u64) {
         sound: true,
         keep_live: false,
         xlat_profiles: Vec::new(),
+        xlat_store: None,
         plugs: Vec::new(),
         sensors: Vec::new(),
         takes: Vec::new(),
@@ -162,69 +178,177 @@ fn driven(path: &str, bytes: &[u8], tick: u64) -> (End, SessionOptions, u64) {
         buzzer: BuzzerChoice::default(),
         ota: Vec::new(),
         ports: ngfxe_app_driver::driver::Ports::default(),
-    });
+    })
+}
+
+/// The driver's phone paced on a host whose clock moves `tick` µs per reading, to the snapshot at `at` steps: its end,
+/// its options, the frames handed on.
+fn driven(path: &str, bytes: &[u8], tick: u64, at: u64) -> (End, SessionOptions, u64) {
+    let mut h = Clock::new(tick);
+    let dir = TempDir::new(&format!("app-work-{tick}")).expect("a scratch directory");
+    let launch = launch_for(path, bytes, dir.path(), Some(at));
     let mut p = Box::new(Phone::<TcpEndpoint>::open(*launch, &mut h).unwrap());
-    for _ in 0..SLICES {
+    let mut slices = 0;
+    while h.at.is_none() && slices < SLICES {
         // the slices back to back, as the web worker runs them in one turn while behind real time
         if p.step(&mut h) == Next::Yield && p.may_run_on(&h) {
             p.run_on();
         }
+        slices += 1;
     }
-    p.command(PhoneCmd::Pause(true), &mut h);
-    p.command(PhoneCmd::SaveSnapshot, &mut h);
-    let snapshot = h.snapshot.take().expect("the snapshot handed to the person");
+    let (taken, snapshot) = h.at.take().expect("the snapshot at the step handed to the host");
     let end = End {
+        taken,
         snapshot: sha(&snapshot),
-        die: sha(&ngfxe_app_driver::kept::medium(p.session())),
-        sound: sound_of(&h.pcm),
-        steps: p.session().steps(),
-        heard: h.pcm.len(),
+        pcm: std::mem::take(&mut h.pcm),
+        slices,
     };
     (end, p.session().options().clone(), h.frames)
 }
 
-/// The bare session over the same slices with the driver's options, handing no frame, status or sound anywhere; its
-/// sound read as far as the driver handed it on (`heard` samples: the driver keeps the last chunk until it is whole).
-fn bare(options: SessionOptions, bytes: &[u8], heard: usize) -> End {
+/// The bare session in 4 ms slices with the driver's options to its snapshot at the step, handing no frame, status or
+/// sound anywhere.
+fn bare(options: SessionOptions, bytes: &[u8]) -> End {
     let mut s = Box::new(Session::open(options, inputs(bytes)).unwrap());
     let mut pcm = Vec::new();
-    for _ in 0..SLICES {
+    let mut events = Vec::new();
+    for slices in 1..=SLICES {
         let _ = s.run(GuestDuration::Micros(SLICE_US));
         s.drain_audio(&mut pcm);
-    }
-    s.command(ngfxe_emu_proto::api::Command::Pause);
-    s.command(ngfxe_emu_proto::api::Command::SaveSnapshot);
-    let mut events = Vec::new();
-    s.drain_events(&mut events);
-    let snapshot = events
-        .iter()
-        .find_map(|e| match e {
-            Event::Snapshot(t) if t.cause == SnapshotCause::Command => Some(t.bytes.clone()),
+        s.drain_events(&mut events);
+        let at = events.iter().find_map(|e| match e {
+            Event::Snapshot(t) if matches!(t.cause, SnapshotCause::Point(_)) => Some((t.step, sha(&t.bytes))),
             _ => None,
-        })
-        .expect("the bare session's snapshot");
-    End {
-        snapshot: sha(&snapshot),
-        die: sha(&ngfxe_app_driver::kept::medium(&s)),
-        sound: sound_of(&pcm[..heard.min(pcm.len())]),
-        steps: s.steps(),
-        heard,
+        });
+        if let Some((step, snapshot)) = at {
+            return End {
+                taken: snap_path(AT_FILE, step),
+                snapshot,
+                pcm,
+                slices,
+            };
+        }
+        events.clear();
     }
+    panic!("the bare session's snapshot at the step");
 }
 
 #[test]
 fn the_app_s_work_between_slices_leaves_the_machine_as_a_bare_session_runs_it() {
     let Some((path, bytes)) = die() else { return };
+    let hz = Session::open(options(&path, None), inputs(&bytes))
+        .unwrap()
+        .machine_hz();
+    let at = AT_US * hz / 1_000_000;
     // a clock that races: every frame due at once, every status due, the pacer far behind
-    let (racing, options, sent_racing) = driven(&path, &bytes, 20_000);
+    let (racing, options, sent_racing) = driven(&path, &bytes, 20_000, at);
     // a slice of ~5 ms: the pacer behind, a frame held back two slices in three
-    let (behind, _, sent_behind) = driven(&path, &bytes, 400);
+    let (behind, _, sent_behind) = driven(&path, &bytes, 400, at);
     // a clock that barely moves: the pacer ahead, every step a sleep, the status read rarely
-    let (ahead, _, sent_ahead) = driven(&path, &bytes, 1);
-    let alone = bare(options, &bytes, racing.heard);
-    eprintln!("frames handed on: {sent_racing} (a racing clock), {sent_behind} (behind), {sent_ahead} (ahead)");
-    assert!(racing.heard > 0, "the boot's tune handed on");
-    assert_eq!(racing, behind, "the host's clock moved the machine");
-    assert_eq!(racing, ahead, "the host's clock moved the machine");
-    assert_eq!(racing, alone, "the driver's work moved the machine");
+    let (ahead, _, sent_ahead) = driven(&path, &bytes, 1, at);
+    let alone = bare(options, &bytes);
+    eprintln!(
+        "slices to the step: {} (a racing clock), {} (behind), {} (ahead), {} (the bare session); frames handed on: \
+         {sent_racing}, {sent_behind}, {sent_ahead}",
+        racing.slices, behind.slices, ahead.slices, alone.slices
+    );
+    // the sound as far as every run handed it on (the driver keeps the last chunk until it is whole)
+    let heard = [&racing, &behind, &ahead, &alone]
+        .iter()
+        .map(|e| e.pcm.len())
+        .min()
+        .unwrap_or(0);
+    assert!(heard > 0, "the boot's tune handed on");
+    assert_eq!(racing.of(heard), behind.of(heard), "the host's clock moved the machine");
+    assert_eq!(racing.of(heard), ahead.of(heard), "the host's clock moved the machine");
+    assert_eq!(racing.of(heard), alone.of(heard), "the driver's work moved the machine");
+}
+
+/// The first input after a load can arrive before the next slice. Give the key a full minimum
+/// starting from the restored clock and check the release against the host's status.
+#[test]
+fn a_key_before_the_first_slice_after_a_restore_uses_the_restored_clock() {
+    use ngfxe_app_model::command::PhoneCmd;
+    use ngfxe_app_model::input::MIN_HOLD_MS;
+    use ngfxe_app_model::keycode::{Code, Mods};
+    use ngfxe_app_shell::image::{PhoneImage, identify_file};
+
+    let Some((path, bytes)) = die() else {
+        return;
+    };
+    let mut h = Clock::new(400);
+    let dir = TempDir::new("app-key-time").unwrap();
+    let mut launch = launch_for(&path, &bytes, dir.path(), None);
+    let hz = Session::open(launch.options.clone(), inputs(&bytes))
+        .unwrap()
+        .machine_hz();
+    launch.options.snapshots.at = vec![SnapshotPoint {
+        event: None,
+        at: hz / 10,
+    }];
+    launch.options.snapshots.out = Some(HostPath(String::from(AT_FILE)));
+    let mut image = PhoneImage::at(std::path::Path::new(&path));
+    identify_file(&mut image, &bytes);
+    launch.face = image.machine.unwrap().face;
+    let key = launch.face.key("5").unwrap();
+    let face = launch.face.clone();
+    let mut p = Box::new(Phone::<TcpEndpoint>::open(*launch, &mut h).unwrap());
+    for _ in 0..SLICES {
+        if p.session().status().guest_us >= 350_000 {
+            break;
+        }
+        let _ = p.step(&mut h);
+    }
+    assert!(p.session().status().guest_us >= 350_000);
+    let (name, snapshot) = h.at.take().unwrap();
+    let tap = |p: &mut Phone<TcpEndpoint>, h: &mut Clock| {
+        for down in [true, false] {
+            p.command(
+                PhoneCmd::Key {
+                    code: Code::Digit5,
+                    mods: Mods::NONE,
+                    down,
+                    repeat: false,
+                },
+                h,
+            );
+        }
+    };
+    // Both an emitted press and a queued tap must disappear on a successful restore.
+    tap(&mut p, &mut h);
+    tap(&mut p, &mut h);
+    let before = p.session().status().epoch;
+    p.load(&name, snapshot.clone(), &mut h);
+    assert_ne!(p.session().status().epoch, before);
+    let check = |p: &mut Phone<TcpEndpoint>, h: &mut Clock| {
+        let origin = p.session().status().guest_us / 1_000;
+        assert_eq!(origin, 100);
+        assert_eq!(h.keys_down, 0);
+        tap(p, h);
+        // A refused load must leave the pending release alone.
+        let epoch = p.session().status().epoch;
+        p.load("invalid.snap", vec![0], h);
+        assert_eq!(p.session().status().epoch, epoch);
+        for _ in 0..SLICES {
+            let _ = p.step(h);
+            let elapsed = p.session().status().guest_us / 1_000 - origin;
+            let held = h.keys_down & (1 << key) != 0;
+            assert_eq!(held, elapsed < MIN_HOLD_MS, "key on the restored clock at {elapsed} ms");
+            if elapsed >= 2 * MIN_HOLD_MS {
+                return;
+            }
+        }
+        panic!("the phone did not reach the key's release");
+    };
+    check(&mut p, &mut h);
+    drop(p);
+
+    // A new window opening the same state also begins at the saved time.
+    let mut launch = launch_for(&path, &bytes, dir.path(), None);
+    launch.options.snapshots.restore = Some(HostPath(name));
+    launch.inputs.restore = Some(Ok(snapshot));
+    launch.face = face;
+    let mut h = Clock::new(400);
+    let mut p = Box::new(Phone::<TcpEndpoint>::open(*launch, &mut h).unwrap());
+    check(&mut p, &mut h);
 }

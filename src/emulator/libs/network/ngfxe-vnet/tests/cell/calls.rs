@@ -63,6 +63,43 @@ fn test_call_to_ms() {
     roundtrip(&mut t);
 }
 
+/// A service the network lacks, asked for on the channel of a call (the 1600 asks for a supplementary service 35
+/// seconds after it starts, on whatever connection it has then): refused, and the call goes on there.
+#[test]
+fn a_service_refused_during_a_call_leaves_the_call_up() {
+    let mut t = T::fresh(None);
+    t.register_ms(false, true);
+    let mut b = [0u8; 23];
+    assert!(t.n.call_to_ms(&mut t.fx, b"+15551234"));
+    assert!(t.dl(UmChan::Ccch, 0, 6, 51 * 42 + 36, &mut b));
+    const PR: [u8; 16] = [
+        0x06, 0x27, 0x07, 0x03, 0x33, 0x19, 0xA2, 0x08, 0x09, 0x10, 0x10, 0x10, 0x32, 0x54, 0x76, 0x98,
+    ];
+    let mut fn_ = 0;
+    t.ms_access(0x80, 51 * 43 + 5, &PR, &mut fn_);
+    let _setup = t.ms_wait(0, &mut fn_).unwrap();
+    t.ms_i(0, &[0x83, 0x08], fn_ + 15); // CALL CONFIRMED
+    t.ms_assignment(&mut fn_);
+    t.ms_i(0, &[0x83, 0x01], fn_); // ALERTING
+    t.ms_i(0, &[0x83, 0x47], fn_); // CONNECT, N(SD) 1
+    let l3 = t.ms_wait(0, &mut fn_).unwrap();
+    assert!(l3 == [0x03, 0x0F]); // CONNECT ACKNOWLEDGE
+    assert_eq!(t.n.call.state, CallState::Active);
+
+    // CM SERVICE REQUEST, N(SD) 1: supplementary service activation, the 1600's own classmark 2, the IMSI.
+    const SS: [u8; 16] = [
+        0x05, 0x64, 0x78, 0x03, 0x33, 0x19, 0x81, 0x08, 0x09, 0x10, 0x10, 0x10, 0x32, 0x54, 0x76, 0x98,
+    ];
+    t.ms_i(0, &SS, fn_);
+    let l3 = t.ms_wait(0, &mut fn_).unwrap();
+    assert!(l3 == [0x05, 0x22, 32]); // CM SERVICE REJECT: service option not supported
+    assert_eq!(t.n.call.state, CallState::Active);
+    // The next word on the channel is the far end's DISCONNECT, not a CHANNEL RELEASE.
+    t.n.call_hangup(&mut t.fx);
+    let l3 = t.ms_wait(0, &mut fn_).unwrap();
+    assert!(l3.len() == 5 && l3[0] == 0x03 && l3[1] == 0x25, "{l3:02X?}");
+}
+
 /// The TCH/F assignment names the codec LLE mode's air settings set: speech full rate version 2 for enhanced full rate,
 /// version 3 with a one-mode MultiRate configuration for adaptive multi-rate. HLE mode keeps version 1
 /// (`test_call_to_ms`).

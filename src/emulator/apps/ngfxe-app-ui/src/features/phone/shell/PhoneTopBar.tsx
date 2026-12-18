@@ -25,6 +25,7 @@ import { Tip } from "@ngfxe/ui-kit/components/tooltip";
 import { cn } from "@ngfxe/ui-kit/utils";
 import { titleOf } from "../../../model/options/dsp";
 import { useApp, useAppStore } from "../../../store/context";
+import { phoneName } from "../../../store/phones";
 import type { PhoneSession } from "../../../store/store";
 import { BarCrumb, Brand, HomeWay, ProjectLinks, TopBar, useGiveWay, usePaletteHint } from "../../chrome";
 import { ThemeMenu } from "../../theme";
@@ -105,7 +106,7 @@ const MenuToggle = memo(function MenuToggle({ shown }: { shown: boolean }) {
 function Name({ phone, shows }: { phone: PhoneSession; shows: boolean }) {
   const store = useAppStore();
   const title = titleOf(phone.face.title, phone.status);
-  const name = useApp((s) => s.library?.phones.find((x) => x.key === phone.key)?.name ?? null);
+  const name = useApp((s) => phoneName(s, phone.key));
   const label = name ?? title;
   const pill = <StatePill phone={phone} />;
   return (

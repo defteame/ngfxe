@@ -31,7 +31,7 @@ mod reads;
 mod requests;
 mod tree;
 
-pub use phone::is_record;
+pub use phone::{is_record, other_memory};
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Arc;
@@ -283,7 +283,14 @@ pub struct Finished {
 
 #[derive(Clone, Debug)]
 enum Pending {
-    Open { label: String, started: f64 },
+    /// `beside`: opened as the other memory of a phone the person opened, and left unselected; `mate`: that memory, opened
+    /// once this file is.
+    Open {
+        label: String,
+        started: f64,
+        beside: bool,
+        mate: Option<String>,
+    },
     Info(String),
     Children(String),
     Identify(String),

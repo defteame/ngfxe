@@ -38,15 +38,17 @@ import { RowButton, Rows } from "@ngfxe/ui-kit/components/list";
 import { Segmented, SegmentedItem } from "@ngfxe/ui-kit/components/segmented";
 import { StatusDot } from "@ngfxe/ui-kit/components/status";
 import type { Face, PhoneStatus, WindowCommand } from "../../../core/types";
-import { EXPORT_ALL, EXPORT_INSTANCE, FILES_TITLE } from "../../../model/files/words";
+import { CARD_TITLE, EXPORT_ALL, EXPORT_INSTANCE, FILES_TITLE } from "../../../model/files/words";
+import { MemoryCardIcon } from "../../../shared/picture/cardIcon";
 import { SEND as SEND_SETTINGS, settingsOffered } from "../../../model/options/internet";
-import { hostCan, runningFiles, takesContent } from "../../../store/can";
+import { contentNotYet } from "../../../model/library/models";
+import { hostCan, runningEarly, runningFiles, runningInstalls } from "../../../store/can";
 import { useApp, useAppStore, useCan, useCore } from "../../../store/context";
 import { CONTENT_INSTALLABLE } from "../../../store/content";
 import { type PhoneSession } from "../../../store/store";
 import { MMS_IN, MMS_NONE, sentWords } from "../../../model/messages/mms";
 import { OTA_OFFER } from "../../../model/messages/ota";
-import { keyTitle } from "../../../model/skin/keys";
+import { hasPowerKey, keyTitle } from "../../../model/skin/keys";
 import { drawnKeys, type PanelKey } from "../../../model/skin/layout";
 import { placedKeys, reachedKeys } from "../../../model/skin/presenter";
 import { presenterFor } from "../../../model/skin/shown";
@@ -132,7 +134,7 @@ function PanelButton({ face, status, k }: { face: Face; status: PhoneStatus; k: 
     >
       {/* the name says it all: "Charger, out" (the lamp's state is aria-pressed's) */}
       <span className="block truncate">
-        {keyTitle(name)}
+        {keyTitle(name, face)}
         {words === "" ? null : <span className="sr-only">,</span>}
       </span>
     </RowButton>
@@ -189,10 +191,15 @@ function panelKeys(phone: PhoneSession): { connectors: PanelKey[]; others: Panel
 
 export function ActionsTab({ phone }: { phone: PhoneSession }) {
   const store = useAppStore();
-  const installs = useApp(takesContent);
+  const installs = useApp(runningInstalls);
   const exports = useCan("export");
+  // the running phone's row, where its model has a slot for a memory card
+  const cardKey = useApp((s) => (s.phone?.face.card_slot === true ? s.phone.key : null));
   const hostFiles = useApp((s) => hostCan(s, "host_files"));
   const files = useApp(runningFiles);
+  // a phone still being brought up: what of its content it has not yet, said where it would be
+  const early = useApp(runningEarly);
+  const lacks = early === null ? null : contentNotYet(early, files, installs);
   const mms = useApp((s) => s.mmsSent.length);
   const act = store.getState;
   const run = (c: WindowCommand) => () => {
@@ -219,11 +226,11 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
           <SpeedChoice fast={s.fast} />
         </div>
       </Group>
-      {phone.face.names.includes("power") ? (
+      {hasPowerKey(phone.face) ? (
         <Group title="Power" name="power">
           <Rows>
-            <ActionButton icon={<PowerIcon />} onClick={run("power")}>
-              Switch on or off
+            <ActionButton icon={<PowerIcon />} onClick={run("power")} disabled={phone.poweringOff != null}>
+              {phone.poweringOff != null ? "Switching off…" : "Switch on or off"}
             </ActionButton>
             <ActionButton icon={<PowerIcon />} onClick={() => act().phoneCommand({ cmd: "power_tap" })}>
               Tap the power key (Profiles)
@@ -282,6 +289,16 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
           >
             Snapshots
           </ActionButton>
+          {cardKey === null ? null : (
+            <ActionButton
+              icon={<MemoryCardIcon />}
+              onClick={() => {
+                act().showCard(cardKey);
+              }}
+            >
+              {CARD_TITLE}…
+            </ActionButton>
+          )}
           {exports ? (
             <ActionButton
               icon={<DownloadIcon />}
@@ -306,8 +323,11 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
         </Rows>
       </Group>
       {/* the phone's own files: onto it, then off it; a phone whose files cannot be read has the first alone */}
-      {files || installs ? (
-        <Group title={files ? FILES_TITLE : "Install"} name={files ? "phone-files" : "install"}>
+      {files || installs || lacks !== null ? (
+        <Group
+          title={files || lacks !== null ? FILES_TITLE : "Install"}
+          name={files || lacks !== null ? "phone-files" : "install"}
+        >
           <div className="flex flex-col gap-2">
             {installs ? (
               <>
@@ -347,6 +367,11 @@ export function ActionsTab({ phone }: { phone: PhoneSession }) {
                 </ActionButton>
               </Rows>
             ) : null}
+            {lacks === null ? null : (
+              <p className="text-body text-muted-foreground" data-content-not-yet="">
+                {lacks}
+              </p>
+            )}
           </div>
         </Group>
       ) : null}

@@ -14,7 +14,9 @@
 //! (phases `u32` turns, amplitudes Q15, sums `i32`) makes it the same on every host. Nothing feeds back into the
 //! machine: the guest never reads the mixer.
 //!
-//! Not modelled: which transducer a sound reaches, the UEM codec's routing, the hands-free (IHF) amplifier.
+//! The level the companion's amplifiers give a sound is the node's (`ngfxe_pmic_uem::level`): on a clip before it
+//! reaches the mixer, or as a source's gain the mixer applies as it renders (`Audio::set_gain`). Not modelled: which
+//! transducer a sound reaches.
 //!
 //! `no_std` + `alloc`; no floating point on any sample path (the report prints its seconds as a float to two places,
 //! exact, ties to even).
@@ -28,6 +30,6 @@ pub mod mixer;
 
 pub use mic::{LIVE_HISTORY, LivePush, MIC_RATE, Mic};
 pub use mixer::{
-    AUDIO_BLOCK, AUDIO_CLIPS, AUDIO_EVENTS, AUDIO_RAMP, AUDIO_RATE, AUDIO_SOURCES, AUDIO_VOICES, Audio, SourceCounters,
-    SourceId, Tone, Wave,
+    AUDIO_BLOCK, AUDIO_CLIPS, AUDIO_EVENTS, AUDIO_RAMP, AUDIO_RATE, AUDIO_SOURCES, AUDIO_VOICES, Audio, GAIN_UNITY,
+    SourceCounters, SourceId, Tone, Wave,
 };

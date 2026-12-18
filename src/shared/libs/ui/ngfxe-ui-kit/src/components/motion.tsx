@@ -123,7 +123,8 @@ export function usePresence(open: boolean): Presence {
 
 /** A panel that slides in from its rail's side (`side`) and out: `presence`, its `usePresence`; `exit="overlay"` gives
  *  its room back as it starts to leave and slides away over it (positioned in its slot's parent, the rail's column);
- *  otherwise it keeps its room until gone. */
+ *  otherwise it keeps its room until gone. Its box clips the slide and never scrolls (`overflow-clip`): a control
+ *  brought into view is its scroller's to scroll, so the panel's head never leaves the top. */
 export function SlidePanel({
   presence,
   side = "left",
@@ -172,7 +173,7 @@ export function SlidePanel({
       ref={root}
       data-slot="slide-panel"
       data-leaving={!open ? "" : undefined}
-      className={cn("flex min-h-0 min-w-0 overflow-hidden", className)}
+      className={cn("flex min-h-0 min-w-0 overflow-clip", className)}
       style={style}
       {...props}
     >
@@ -284,9 +285,9 @@ export function SlideMark({ className }: { className?: string }) {
 }
 
 /** A part that goes away towards `edge` while not `shown`, its box keeping its size, inert while away:
- *  `away="slide"` slides it out of its box (clipped: a bar hidden to its tab), `away="fade"` fades it a few pixels
- *  towards the edge (for what floats, its shadow unclipped). Away on the panels' quick-in curve, back on their
- *  spring. */
+ *  `away="slide"` slides it out of its box (clipped, a box that never scrolls: a bar hidden to its tab), `away="fade"`
+ *  fades it a few pixels towards the edge (for what floats, its shadow unclipped). Away on the panels' quick-in curve,
+ *  back on their spring. */
 export function Stow({
   shown,
   edge = "bottom",
@@ -305,7 +306,7 @@ export function Stow({
     <div
       data-slot="stow"
       data-away={shown ? undefined : ""}
-      className={cn(slide && "overflow-hidden", className)}
+      className={cn(slide && "overflow-clip", className)}
       {...props}
     >
       <div

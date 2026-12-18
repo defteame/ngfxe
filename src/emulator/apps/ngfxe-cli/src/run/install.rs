@@ -13,6 +13,8 @@
 //! - Without `--steps` the run ends once the flash has been quiet for a few seconds of guest time after the last item
 //!   ended, so `--nor-out`'s image holds each file whole: the phone answers before its flash does. A phone that writes on
 //!   is stopped after a minute, and a line says so.
+//! - `--install-into FOLDER` puts the files into that folder of the phone's Gallery, as Phone content's *Add files…* does:
+//!   any file goes there, and the phone says what it does not open.
 //! - Exit 1 when an item was refused (by ngfxe or the phone), 4 when the run ended with items not done.
 
 use std::borrow::Cow;
@@ -20,6 +22,7 @@ use std::time::Duration;
 
 use ngfxe_app_model::content::ContentFile;
 use ngfxe_app_model::content::flow::{Flow, FlowOptions, PcPort};
+use ngfxe_app_model::files::FolderHeld;
 use ngfxe_emu_proto::common::LinkId;
 use ngfxe_emu_session::Session;
 use ngfxe_hostlink::frontend::guest_of;
@@ -48,8 +51,8 @@ fn steps_of(s: &Session, d: Duration) -> u64 {
 struct Settling {
     /// The step the queue was done at.
     from: u64,
-    /// The flash as last seen.
-    seen: Vec<u8>,
+    /// The flash as last seen, each medium.
+    seen: Vec<Vec<u8>>,
     /// The step it was last seen to change at.
     changed: u64,
     /// The step it is looked at next.
@@ -63,7 +66,7 @@ impl Settling {
         let now = s.steps();
         Settling {
             from: now,
-            seen: flash(s).into_owned(),
+            seen: flash(s).into_iter().map(Cow::into_owned).collect(),
             changed: now,
             look: now.saturating_add(steps_of(s, LOOK)),
             end: None,
@@ -77,9 +80,9 @@ impl Settling {
             return false;
         }
         self.look = now.saturating_add(steps_of(s, LOOK));
-        let die = flash(s);
-        if *die != *self.seen {
-            self.seen = die.into_owned();
+        let now_holds = flash(s);
+        if *now_holds != *self.seen {
+            self.seen = now_holds.into_iter().map(Cow::into_owned).collect();
             self.changed = now;
         }
         let quiet = now - self.changed >= steps_of(s, QUIET);
@@ -91,13 +94,9 @@ impl Settling {
     }
 }
 
-/// The phone's flash as it is.
-fn flash(s: &Session) -> Cow<'_, [u8]> {
-    s.media()
-        .into_iter()
-        .next()
-        .and_then(|(_, m)| m.whole().ok())
-        .unwrap_or_default()
+/// The phone's flash as it is: each medium its node has, the 6230's NAND beside its NOR.
+fn flash(s: &Session) -> Vec<Cow<'_, [u8]>> {
+    s.media().into_iter().filter_map(|(_, m)| m.whole().ok()).collect()
 }
 
 /// The virtual PC as the flow asks it: the run's host links and its session.
@@ -120,11 +119,45 @@ impl PcPort for Port<'_> {
     }
 }
 
+/// The folder `--install-into` names, by its names from the top (`Gallery/Music files`, `predefgallery/predefmusic`): each
+/// a predefined folder's menu name or the phone's own name.
+///
+/// # Errors
+/// A folder of the memory card, which takes files with the phone off (`ngfxe card add`), never over the cable.
+pub(crate) fn folder(names: &str) -> Result<FolderHeld, String> {
+    let parts: Vec<&str> = names.split(['/', '\\']).filter(|n| !n.is_empty()).collect();
+    if parts
+        .first()
+        .is_some_and(|p| p.eq_ignore_ascii_case(ngfxe_app_files::places::CARD))
+    {
+        return Err(String::from(
+            "--install-into: the memory card takes files while the phone is off: put them on its file with ngfxe card add",
+        ));
+    }
+    let path: Vec<String> = parts
+        .iter()
+        .map(|n| ngfxe_app_files::places::alias_of(n).to_owned())
+        .collect();
+    let words = path
+        .iter()
+        .map(|n| ngfxe_app_files::places::shown(n))
+        .collect::<Vec<_>>()
+        .join(" › ");
+    Ok(FolderHeld {
+        id: None,
+        path,
+        words,
+        card: false,
+    })
+}
+
 /// `--install`'s part of a run.
 pub(crate) struct Installing {
     flow: Flow,
     /// The files, queued when the run reaches `at`.
     pending: Option<Vec<ContentFile>>,
+    /// The folder they go into (`--install-into`).
+    into: Option<FolderHeld>,
     at: u64,
     /// No `--steps`: the run ends once the queue is done.
     until_done: bool,
@@ -141,6 +174,7 @@ impl Installing {
         files: Vec<ContentFile>,
         at: Option<u64>,
         prefer: Option<ngfxe_desc::content::Transport>,
+        into: Option<FolderHeld>,
         until_done: bool,
     ) -> Installing {
         let caps = s
@@ -158,6 +192,7 @@ impl Installing {
         Installing {
             flow: Flow::with(caps, opts),
             pending: Some(files),
+            into,
             at: at.unwrap_or(0),
             until_done,
             settling: None,
@@ -177,7 +212,7 @@ impl Installing {
         if s.steps() >= self.at
             && let Some(files) = self.pending.take()
         {
-            let _ = self.flow.add(files);
+            let _ = self.flow.add_into(files, self.into.as_ref());
         }
         self.ups.clear();
         links.updates(&mut self.ups);
@@ -248,5 +283,19 @@ impl Installing {
             exit::OK
         };
         (line, code)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_folder_goes_by_its_menu_names_and_the_card_is_none_of_them() {
+        let f = super::folder("Gallery/Music files").unwrap();
+        assert_eq!(f.path, ["predefgallery", "predefmusic"]);
+        assert_eq!(f.words, "Gallery › Music files");
+        let f = super::folder(r"predefgallery\predefgraphics").unwrap();
+        assert_eq!(f.words, "Gallery › Graphics");
+        let why = super::folder("memory card/Music files").unwrap_err();
+        assert!(why.contains("ngfxe card add"), "{why}");
     }
 }

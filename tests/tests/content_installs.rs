@@ -13,7 +13,7 @@ use std::time::Duration;
 use ngfxe_bytes::endian::be_u32;
 use ngfxe_catalogue::caps;
 use ngfxe_content::{FolderPut, Install, InstallPlan, Item, JobOptions, Next, Options, PutInto, plan_all};
-use ngfxe_desc::content::{ContentCaps, FolderCaps, FsFolder, InstallRecipe, Route, Transport};
+use ngfxe_desc::content::{ContentCaps, ContentKind, FolderCaps, FsFolder, InstallRecipe, Route, Transport};
 use ngfxe_pc::fbus::decode::PhonebookEntry;
 use ngfxe_pc::fbus::files::{At, Deleted, FileDone, FileRef};
 use ngfxe_pc::fbus::seq::{Exchange, Script, ScriptResult, WriteResult};
@@ -646,10 +646,14 @@ fn an_inbox_push_is_an_obex_push_and_folder_browsing_a_folder_put() {
         inst.next(&Ok(Outcome::Pushed(SendResult::default()))),
         Next::Stopped(String::from("pushing iris.vcf over infrared: the phone took nothing"))
     );
-    // a suite by folder browsing on every build with infrared: one FolderPut down the aliases, making its folder
+    // a suite by folder browsing on every build that takes one so: one FolderPut down the aliases, making its folder
     let jar = synth::jar("IrGame", 0xFF8000, "Nokia-MIDlet-Category: Game\r\n");
     let jad = synth::jad("IrGame", &jar, "IrGame.jar");
-    for c in caps::all().filter(|c| c.transport(Transport::Irda).is_some()) {
+    let by_infrared = |c: &&&ContentCaps| {
+        let mut routes = c.routes_of(ContentKind::MidletSuite);
+        routes.any(|r| r.transport == Transport::Irda)
+    };
+    for c in caps::all().filter(by_infrared) {
         let plan = one(&[Item::new("IrGame.jad", &jad), Item::new("IrGame.jar", &jar)], c, IRDA);
         let mut inst = Install::new(plan, JobOptions::default());
         let put = FolderPut {

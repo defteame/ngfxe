@@ -2,8 +2,8 @@
 
 //! The two DSPs' bus: the fabric serves `C55xBus` for the running DSP ([`Fab::running`]: 1 the C-DSP, 2 the A-DSP),
 //! memory through the Lead3 subsystem's generic bus (`ngfxe_subsys_lead3::bus`) and I/O through the node's blocks on
-//! the DSP's RHEA view (`Fab::dsp_port`), each access as its master. A DSP gets no run-ahead: the MCU never gates, so
-//! there is no DSP-only batch.
+//! the DSP's RHEA view (`Fab::dsp_port`), each access as its master. A DSP running alone beside a waiting MCU
+//! crosses the steps' ends (`crate::dsp_batch`), its code translated there (`crate::dsp_xlat`).
 //!
 //! Byte order \[D\]: the generic bus reads every store as the DSP's big-endian words. The NOR and the MCU's SDRAM
 //! (`crate::dsp_views::SDRAM_WINDOW`) hold the MCU's little-endian halfwords, so the node handles those windows: a data
@@ -15,6 +15,11 @@
 //! Accesses to the shared RAM past the firmware's reach are counted ([`PastReach`]) and each DSP's first prints a
 //! line, so a wrong size \[D\] shows (known-limitations row `ngfxe-node-tiku::dsp-shared-ram`).
 //!
+//! Peer writes: a DSP's write into the memory both DSPs reach, the RAM they share and the SDRAM window, is owed to the
+//! other DSP's decoded code (`Fab::peer_wrote`), as an MCU store into an API RAM is (`Fab::api_written`): a core drops
+//! its own decoded code over its own writes, and another master's arrive through its `invalidate_code`, handed over
+//! before its next run (`Fab::hand_code`). Both DSPs see that memory at the same program bytes.
+//!
 //! The node's side of the subsystem ([`Lead3Side`] for [`Devs`]):
 //!
 //! - the rings' gate: the running DSP's system-select bit (0 for the C-DSP, 10 for the A-DSP), cleared at its start
@@ -25,21 +30,24 @@
 //! - the lines a block left.
 
 use ngfxe_cpu_c55x::regs::PROG_MASK;
-use ngfxe_cpu_c55x::{BusFault, C55xBus, CoreFacts, MmapHigh, MmrPages, Quiet, St2High, VectorReturn, VectorSlot};
+use ngfxe_cpu_c55x::{
+    BusFault, C55xBus, CoprOp, CoprResult, CoreFacts, MmapHigh, MmrPages, Quiet, St2High, VectorReturn, VectorSlot,
+};
 use ngfxe_emu_bus::{Bus, BusObserver, Region, Stores, words};
 use ngfxe_emu_core::trace::tag as trace_tag;
 use ngfxe_emu_core::{AccessAttrs, AccessCtx, Effects, MasterId, Origin, StepCrossing, Time, TraceRec};
 use ngfxe_emu_instruments::observer::access_record;
 use ngfxe_emu_state::{Visit, Visitor};
 use ngfxe_subsys_lead3::bus::{self as lead3, Lead3Host, Lead3Side, Parts, PartsRef};
-use ngfxe_subsys_lead3::instance::{DspAccessKind, IO, MEM, RINGS_READY};
+use ngfxe_subsys_lead3::instance::{DspAccessKind, IO, MEM, RINGS_READY, Role};
 
 use crate::devs::Devs;
 use crate::dsp_views::{
     API_RAM, FLASH_BASE, FLASH_UNIT, RESET_PAGE, SDRAM_WINDOW, SDRAM_WINDOW_AT, SDRAM_WINDOW_BYTES, SHARED_BYTES,
     SHARED_RAM, SHARED_SEEN_WORDS,
 };
-use crate::fabric::{Fab, ticks};
+use crate::dsps_apart::Meet;
+use crate::fabric::{Fab, TPS, ticks};
 
 /// The DSPs' bus masters, C-DSP first.
 pub const MASTERS: [MasterId; 2] = [crate::masters::CDSP, crate::masters::ADSP];
@@ -102,32 +110,51 @@ impl Visit for PastReach {
 
 /// Whether data word `word` lies in the shared RAM past the firmware's reach.
 #[inline(always)]
-fn past_reach(word: u32) -> bool {
+pub(crate) fn past_reach(word: u32) -> bool {
     word.wrapping_sub(words::word_of(SHARED_RAM) + SHARED_SEEN_WORDS) < words::word_of(SHARED_BYTES) - SHARED_SEEN_WORDS
 }
 
 /// Whether program byte `b` lies in a DSP's flash window (`crate::dsp_views`).
 #[inline(always)]
-fn in_flash(b: u32) -> bool {
+pub(crate) fn in_flash(b: u32) -> bool {
     b.wrapping_sub(FLASH_BASE) < RESET_PAGE - FLASH_BASE
 }
 
 /// The NOR byte for program byte `b`, in the window starting at NOR byte `base`.
 #[inline(always)]
-fn flash_byte(base: u32, b: u32) -> u32 {
+pub(crate) fn flash_byte(base: u32, b: u32) -> u32 {
     base.wrapping_add(b.wrapping_sub(FLASH_BASE) & (FLASH_UNIT - 1))
 }
 
 /// Whether program byte `b` lies in a DSP's window onto the MCU's SDRAM (`crate::dsp_views::SDRAM_WINDOW`).
 #[inline(always)]
-fn in_sdram(b: u32) -> bool {
+pub(crate) fn in_sdram(b: u32) -> bool {
     b.wrapping_sub(SDRAM_WINDOW) < SDRAM_WINDOW_BYTES
 }
 
 /// The SDRAM byte for program byte `b` in the DSPs' SDRAM window.
 #[inline(always)]
-fn sdram_byte(b: u32) -> u32 {
+pub(crate) fn sdram_byte(b: u32) -> u32 {
     SDRAM_WINDOW_AT + b.wrapping_sub(SDRAM_WINDOW)
+}
+
+/// Whether data word `word` lies in the RAM the two DSPs share.
+#[inline(always)]
+pub(crate) fn in_shared(word: u32) -> bool {
+    word.wrapping_sub(words::word_of(SHARED_RAM)) < words::word_of(SHARED_BYTES)
+}
+
+/// Whether program bytes `r` meet a page of a core's decoded code, `pages` (`ngfxe_cpu_c55x::Lead3::code_pages`: a
+/// bit a 256-byte page).
+fn code_met(pages: &[u64], r: ngfxe_emu_core::AddrRange) -> bool {
+    let (lo, hi) = (r.start >> 8, r.end.saturating_sub(1) >> 8);
+    r.end > r.start
+        && (lo..=hi).any(|p| {
+            usize::try_from(p / 64)
+                .ok()
+                .and_then(|i| pages.get(i))
+                .is_some_and(|w| w & (1 << (p % 64)) != 0)
+        })
 }
 
 impl Fab {
@@ -176,10 +203,14 @@ impl Fab {
     }
 
     /// The running DSP's data read at `word` in the SDRAM window: the halfword in the MCU's byte order, accounted as
-    /// in `flash_read`.
+    /// in `flash_read`. In the MCU's lead's DSP part with its window writes kept, a kept write of a later step in the
+    /// page is taken back first (`crate::mcu_lead`'s `Fab::lead_window_meet`).
     fn sdram_read(&mut self, word: u32, at: Origin) -> Result<u16, BusFault> {
         let k = self.dsp_index();
         let b = words::byte_of(word);
+        if self.dsp_writes_kept && self.lead_window_on && !self.lead_window.empty() {
+            self.lead_window_meet(sdram_byte(b), 2, false);
+        }
         let d = &mut self.dsps[k];
         let Some(i) = d.mem_region(b) else {
             d.events += 1;
@@ -200,7 +231,9 @@ impl Fab {
     }
 
     /// The running DSP's data write at `word` in the SDRAM window, as a halfword in the MCU's byte order. The MCU sees
-    /// it, so it counts as an event, touches the machine, and is traced at the MCU's address.
+    /// it, so it counts as an event, which ends a run across steps in its step, and is traced at the MCU's address. It
+    /// touches the step with the row `sdram` of [`crate::levers::QUIET_WRITES`] off; on, the step's end has nothing to do
+    /// for it (`crate::quiet_writes`).
     fn sdram_write(&mut self, word: u32, value: u16, at: Origin) -> Result<(), BusFault> {
         let k = self.dsp_index();
         let b = words::byte_of(word);
@@ -216,11 +249,25 @@ impl Fab {
             d.views[MEM].note_fault(at.pc, b, true);
             return Err(BusFault::Unmapped);
         };
+        // kept in the MCU's lead's DSP part, for a set-back that runs the MCU again (`crate::mcu_lead`)
+        if self.dsp_writes_kept {
+            self.dsp_writes
+                .push((off as u32, [dst[0], dst[1]], value.to_le_bytes()));
+        }
         dst.copy_from_slice(&value.to_le_bytes());
+        // the MCU may hold code translated from here (`crate::code`), the other DSP code it decoded (below)
+        self.stores.mark_dirty(self.ids.sdram, off as u32, 2);
         d.views[MEM].counters_mut().n_writes += 1;
         d.wait += d.wait_of(i);
+        let before = d.events;
         d.events += 1;
-        self.cx.fx.touch();
+        if self.levers.quiet_writes & crate::quiet_writes::Row::Sdram.bit() != 0 {
+            // no line, due or input moved: the run's end classes it a shared write all the same (`crate::run_ends`)
+            self.ends.quiet_writes[k & 1][crate::quiet_writes::Row::Sdram as usize] += 1;
+            self.ends.first.get_or_insert((crate::run_ends::End::Shared, before));
+        } else {
+            self.cx.fx.touch();
+        }
         if self.cx.fx.tracing()
             && let Some(m) = d.mcu_of(i, b)
         {
@@ -239,6 +286,7 @@ impl Fab {
             });
         }
         d.observed(DspAccessKind::DataWrite, word, value);
+        self.peer_wrote(k, word);
         Ok(())
     }
 
@@ -247,6 +295,8 @@ impl Fab {
     #[cold]
     fn past_reach(&mut self, word: u32, write: bool, pc: u32) {
         let k = self.dsp_index();
+        // counted one by one, so no waiting loop that makes one is passed over
+        self.dsps[k].events += 1;
         let p = &mut self.shared_past[k];
         if p.reads == 0 && p.writes == 0 {
             self.cx.fx.print(
@@ -296,9 +346,106 @@ impl Fab {
         take
     }
 
+    /// Whether the running DSP's read of data word `word` would be refused, stall, or be counted and printed about: such a
+    /// read is the interpreter's in a block (`crate::dsp_xlat`) and ends a private run (`crate::dsps_apart`). It mirrors
+    /// this node's [`C55xBus::read`] with nothing counted; `tests/dsp_bus_copy.rs` holds the two equal on every data word
+    /// class, in each state that changes the answer.
+    #[must_use]
+    pub fn dsp_read_refused(&self, word: u32) -> bool {
+        let b = words::byte_of(word);
+        let k = self.dsp_index();
+        let d = &self.dsps[k];
+        let Some(i) = d.mem_region_peek(b) else { return true };
+        let holds = |store, off: u32| self.stores.bytes(store).get(off as usize..off as usize + 2).is_some();
+        if in_flash(b) {
+            let off = flash_byte(d.flash.1, b);
+            return !self.d.nor.nor.reads_array(off, self.cx.now) || !holds(self.ids.nor, off);
+        }
+        if in_sdram(b) {
+            return !holds(self.ids.sdram, sdram_byte(b));
+        }
+        let Some((base, back)) = d.views[MEM].region(i).and_then(|r| r.backing.map(|k| (r.base, k))) else {
+            return true;
+        };
+        let role = d.role(i);
+        past_reach(word)
+            || role == Some(Role::Flash)
+            || (role == Some(Role::Api) && d.rings_stall(Lead3Side::system_select(&*self.d)))
+            || !holds(back.store, back.offset.wrapping_add(b - base))
+    }
+
+    /// Whether the running DSP's write of data word `word` would be anything but a plain store: refused, a stall, an
+    /// event, a write another master or the other DSP reads (a shared role, the shared RAM, a bank the MCU holds), ARM
+    /// code over it, SDRAM, past the firmware's reach, a private run, a word the store does not hold. Such a write is the
+    /// interpreter's in a block (`crate::dsp_xlat`'s ports): only the DSP's own internal memory (`Role::Iram`) passes.
+    /// It mirrors this node's [`C55xBus::write`] with nothing written; `tests/dsp_bus_copy.rs` holds them together.
+    #[must_use]
+    pub fn dsp_write_refused(&self, word: u32) -> bool {
+        let b = words::byte_of(word);
+        if self.apart.on || self.apart.second || in_sdram(b) || past_reach(word) || in_shared(word) || in_flash(b) {
+            return true;
+        }
+        let k = self.dsp_index();
+        let d = &self.dsps[k];
+        let Some(i) = d.mem_region_peek(b) else { return true };
+        let Some(r) = d.views[MEM].region(i) else { return true };
+        let Some(back) = r.backing else { return true };
+        let off = back.offset.wrapping_add(b - r.base) as usize;
+        !r.writable
+            || d.role(i) != Some(Role::Iram)
+            || d.arm_of(i, b).is_some()
+            || self.stores.bytes(back.store).get(off..off + 2).is_none()
+    }
+
+    /// After DSP `k`'s write of data word `word` into the memory both DSPs reach: the other DSP's decoded code over it
+    /// owed (unless [`crate::levers::DSP_CODE_OWN`] leaves it out, for the tests), and counted.
+    #[inline]
+    pub(crate) fn peer_wrote(&mut self, k: usize, word: u32) {
+        self.ends.peer[k & 1] += 1;
+        if !self.levers.code_own {
+            let b = words::byte_of(word);
+            self.peer_code[(k ^ 1) & 1].push(b, b + 2);
+        }
+    }
+
+    /// The program byte at which both DSPs see byte `off` of store `store`, where it is memory both reach (the SDRAM
+    /// window, the shared RAM).
+    pub(crate) fn peer_byte(&self, store: ngfxe_emu_core::StoreId, off: u32) -> Option<u32> {
+        if store == self.ids.sdram {
+            off.checked_sub(SDRAM_WINDOW_AT)
+                .filter(|o| *o < SDRAM_WINDOW_BYTES)
+                .map(|o| SDRAM_WINDOW + o)
+        } else if store == self.ids.dsp_shared {
+            (off < SHARED_BYTES).then(|| SHARED_RAM + off)
+        } else {
+            None
+        }
+    }
+
+    /// Hands DSP `k` the decoded code it owes before it runs on (its core's `invalidate_code`): other masters' writes
+    /// (the MCU's API RAM stores) and the other DSP's into the memory both reach, those that met a page of its decoded
+    /// code counted.
+    #[inline]
+    pub(crate) fn hand_code(&mut self, k: usize, agent: &mut ngfxe_subsys_lead3::agent::Agent<Fab>) {
+        if self.dsps[k].code_owed() {
+            self.dsps[k]
+                .dsp_code
+                .take(ngfxe_subsys_lead3::instance::PROGRAM_SPACE, |r| {
+                    agent.invalidate_code(r)
+                });
+        }
+        if self.peer_code[k].owed() {
+            let met = &mut self.ends.peer_met[k & 1];
+            self.peer_code[k].take(ngfxe_subsys_lead3::instance::PROGRAM_SPACE, |r| {
+                *met += u64::from(code_met(agent.core().code_pages(), r));
+                agent.invalidate_code(r);
+            });
+        }
+    }
+
     /// One word of the running DSP's I/O at `port` (`value` `None` reads): through its RHEA view to the node's blocks,
-    /// or to its RHEA latch where no block is. Every access is an event.
-    fn dsp_port(&mut self, port: u16, value: Option<u16>, pc: u32) -> Option<u16> {
+    /// or to its RHEA latch where no block is. Every access is an event, unless quiet (`crate::quiet`).
+    pub(crate) fn dsp_port(&mut self, port: u16, value: Option<u16>, pc: u32) -> Option<u16> {
         let k = self.dsp_index();
         let ac = AccessCtx {
             master: MASTERS[k],
@@ -307,13 +454,35 @@ impl Fab {
             time: Time(ticks(self.cx.now)),
         };
         let d = &mut self.dsps[k];
+        let before = d.events;
         d.events += 1;
+        let class = crate::run_ends::class(port, value.is_some());
+        let touched = self.cx.fx.touched();
         let b = words::byte_of(u32::from(port));
-        if d.io_region(b).is_none() {
-            // a port no block declares: the DSP's RHEA latch (`crate::rhea_latch`)
+        let Some(ri) = d.io_region(b) else {
+            // a port no block declares: the DSP's RHEA latch (`crate::rhea_latch`), an event no other master sees
+            self.ends.port(k, class, true, before);
+            if self.apart.second {
+                self.apart.latch += 1;
+            }
             let who = crate::AGENTS[1 + k];
-            return Some(self.rhea_latch[k].access(&mut self.cx.fx, who, port, value, pc));
-        }
+            let v = self.rhea_latch[k].access(&mut self.cx.fx, who, port, value, pc);
+            if !touched && self.cx.fx.touched() {
+                self.ends.touch(crate::run_ends::BY_PORT);
+            }
+            return Some(v);
+        };
+        // a port whose access may be quiet (`crate::quiet`): what it can move, and its marks before it
+        let quiet = if self.levers.quiet_rows != 0 {
+            d.views[IO]
+                .region(ri)
+                .and_then(|r| crate::quiet::port(r.dev?, b.wrapping_sub(r.base), value.is_some()))
+                .filter(|(p, _)| self.levers.quiet_rows & p.bit() != 0)
+                .map(|(_, m)| (m, crate::quiet::marks(m, &self.d)))
+        } else {
+            None
+        };
+        let d = &mut self.dsps[k];
         let mut obs = DspObs { rhea: d.rhea.mcu_base };
         let v = {
             let mut bus = Bus {
@@ -332,6 +501,28 @@ impl Fab {
                 None => bus.read16(&ac, b),
             }
         };
+        // quiet: no event, nothing marked stale, the step's touched mark as it was
+        if let Some((m, marks)) = quiet
+            && crate::quiet::marks(m, &self.d) == marks
+            && crate::quiet::due(m, &self.d, self.levers.ctsi_edges) >= self.quiet_until
+            && self.nothing_pending()
+        {
+            self.dsps[k].events = before;
+            if !touched {
+                let _ = self.cx.fx.take_touched();
+            }
+            self.quiet_accesses = self.quiet_accesses.wrapping_add(1);
+            self.ends.port(k, class, false, before);
+            return Some(v);
+        }
+        // the A-DSP's transfer block: a channel its store started moves now (`crate::xfer`); no quiet port starts one
+        if k == 1 && value.is_some() {
+            self.xfer_started(pc);
+        }
+        self.ends.port(k, class, true, before);
+        if !touched && self.cx.fx.touched() {
+            self.ends.touch(crate::run_ends::BY_PORT);
+        }
         // as after an MCU access: flush the lines, stop on a refused block
         self.lines_stale = true;
         self.levers.dsp_stale = true;
@@ -405,7 +596,7 @@ impl Lead3Host for Fab {
 
     #[inline(always)]
     fn quiet_accesses(&self) -> u64 {
-        0
+        self.quiet_accesses
     }
 }
 
@@ -466,6 +657,23 @@ impl C55xBus for Fab {
     };
 
     fn fetch(&mut self, addr: u32, buf: &mut [u8]) -> usize {
+        // the MCU's lead's DSP part with its window writes kept: a kept write of a later step in a page the fetch
+        // reads in the SDRAM window is taken back first (`crate::mcu_lead`'s `Fab::lead_window_meet`)
+        if self.dsp_writes_kept && self.lead_window_on && !self.lead_window.empty() && !buf.is_empty() {
+            let a = addr & PROG_MASK;
+            let last = a.wrapping_add(buf.len() as u32 - 1) & PROG_MASK;
+            if in_sdram(a) || in_sdram(last) {
+                let lo = if in_sdram(a) { a } else { SDRAM_WINDOW };
+                let hi = if in_sdram(last) {
+                    last
+                } else {
+                    SDRAM_WINDOW + SDRAM_WINDOW_BYTES - 1
+                };
+                if hi >= lo {
+                    self.lead_window_meet(sdram_byte(lo), hi - lo + 1, true);
+                }
+            }
+        }
         let mut n = lead3::fetch(self, addr, buf);
         // the API RAM, where the A-DSP runs loaded code (`api_fetch`)
         while n < buf.len() {
@@ -503,6 +711,10 @@ impl C55xBus for Fab {
     }
 
     fn read(&mut self, word: u32, at: Origin) -> Result<u16, BusFault> {
+        // a private run (`crate::dsps_apart`) stops before a read the bus would count, refuse or stall
+        if self.apart.on && self.dsp_read_refused(word) {
+            return Err(self.apart_meet(Meet::Read));
+        }
         let b = words::byte_of(word);
         if in_flash(b) {
             return self.flash_read(word, at);
@@ -517,23 +729,67 @@ impl C55xBus for Fab {
     }
 
     fn write(&mut self, word: u32, value: u16, at: Origin) -> Result<(), BusFault> {
+        // a first run apart journals a plain write and stops before any other; a second run logs the writes the first
+        // could read (`crate::dsps_apart`)
+        if self.apart.on {
+            self.apart_write(word)?;
+        } else if self.apart.second {
+            self.apart_seen(word);
+            self.apart.copies.a_committed = true;
+        }
         if in_sdram(words::byte_of(word)) {
             return self.sdram_write(word, value, at);
         }
         if past_reach(word) {
             self.past_reach(word, true, at.pc);
         }
-        lead3::write(self, word, value, at)
+        let k = self.dsp_index();
+        let (before, touched) = (self.dsps[k].events, self.cx.fx.touched());
+        lead3::write(self, word, value, at)?;
+        // a write another master sees touched the step alone: put back where its row is quiet (`crate::quiet_writes`)
+        if !touched && self.dsps[k].events != before && self.cx.fx.touched() {
+            self.quiet_write(k, word, before);
+        }
+        if in_shared(word) {
+            self.peer_wrote(k, word);
+        }
+        Ok(())
     }
 
     fn io_read(&mut self, port: u16, at: Origin) -> Result<u16, BusFault> {
+        // a first run apart passes its own latch's cells and stops before every other port
+        if self.apart.on {
+            let v = self.apart_port(port, None, at.pc)?;
+            lead3::io_read_done(self, port, v);
+            return Ok(v);
+        }
+        // beside a window, the A-DSP waits for what the C-DSP's private run changed, or falls back
+        // (`crate::dsps_apart::devices`)
+        let fell_back = self.apart.second && self.apart_reach(port)?;
         let v = self.dsp_port(port, None, at.pc).ok_or(BusFault::Unmapped)?;
+        self.apart_made(fell_back);
         lead3::io_read_done(self, port, v);
         Ok(v)
     }
 
     fn io_write(&mut self, port: u16, value: u16, at: Origin) -> Result<(), BusFault> {
+        if self.apart.on {
+            self.apart_port(port, Some(value), at.pc)?;
+            lead3::io_write_done(self, port, value);
+            return Ok(());
+        }
+        let fell_back = self.apart.second && self.apart_reach(port)?;
+        // an acknowledgement beside a window, kept for the C-DSP's run again (`crate::dsps_apart::devices`)
+        let ack = if self.apart.second {
+            self.apart_ack_before(port)
+        } else {
+            None
+        };
         self.dsp_port(port, Some(value), at.pc).ok_or(BusFault::Unmapped)?;
+        if let Some(a) = ack {
+            self.apart_ack_after(a);
+        }
+        self.apart_made(fell_back);
         lead3::io_write_done(self, port, value);
         Ok(())
     }
@@ -554,6 +810,11 @@ impl C55xBus for Fab {
         lead3::fetch_wait(self, addr, len)
     }
 
+    /// The granules a first run in its blocks saved since its translator last asked (`crate::dsps_apart`).
+    fn take_saved(&mut self, saved: &mut dyn FnMut(u32)) {
+        self.apart_take_saved(saved);
+    }
+
     fn take_wait(&mut self) -> u64 {
         lead3::take_wait(self)
     }
@@ -570,8 +831,61 @@ impl C55xBus for Fab {
         lead3::fetched(self, addr, len);
     }
 
+    /// In a private run every bundle may stall: its start noted for the stall's undoing; beside one, the A-DSP's while
+    /// what the private run changed stands (`crate::dsps_apart::devices`).
     fn may_stall(&mut self) -> bool {
+        if self.apart.on {
+            self.apart_bundle();
+            return true;
+        }
+        if self.apart.second {
+            self.apart.copies.a_committed = false;
+            if self.apart.copies.changed() != 0 {
+                return true;
+            }
+        }
         lead3::may_stall(self)
+    }
+
+    /// The A-DSP's hardware extensions for image and video (`ngfxe_ip_tiku::hwe`), which its video encoder and player
+    /// drive \[C:fw: 05.50's A-DSP code, the DCT/IDCT, motion estimation and pixel interpolation routines at
+    /// 0x817DC5-0x81A568 and 0x823175\]; the C-DSP has none \[S: its code has no `copr()`\], so it stops at one.
+    fn copr(&mut self, op: &CoprOp) -> Option<CoprResult> {
+        if self.running != 2 {
+            return None;
+        }
+        if self.apart.second {
+            self.apart.copies.a_committed = true;
+        }
+        use ngfxe_cpu_c55x::copr::Shape;
+        use ngfxe_ip_tiku::hwe::Flow;
+        let flow = match op.shape {
+            None => {
+                self.d.hwe.nop();
+                return Some(CoprResult::default());
+            }
+            Some(Shape::Xy) => Flow::Xy,
+            Some(Shape::Dual) => Flow::Dual,
+            Some(Shape::Acc) => Flow::Acc,
+            Some(Shape::Long) => Flow::Long,
+        };
+        let out = self.d.hwe.run(&ngfxe_ip_tiku::hwe::Op {
+            code: op.code,
+            flow,
+            acx: op.acx,
+            acy: op.acy,
+            mem: op.mem,
+        });
+        Some(CoprResult {
+            acx: out.acx,
+            acy: out.acy,
+        })
+    }
+
+    /// A private run's stall puts back the bundle's writes first, and what its passed accesses to the devices changed
+    /// (`crate::dsps_apart`).
+    fn undoes_writes(&self) -> bool {
+        self.apart.on
     }
 }
 
@@ -585,5 +899,24 @@ impl StepCrossing for Fab {
             return self.lines_stale || self.stop.is_some() || self.run.per_insn;
         }
         self.stop.is_some() || lead3::yield_after_step(self)
+    }
+
+    /// A DSP's run ahead (`crate::dsp_batch`): the steps to the one holding `local` pass where the one in progress is
+    /// pure ([`lead3::step_pure`]), the node's count and clock with them.
+    fn cross_step(&mut self, local: u64) -> Option<u64> {
+        let to = local / TPS;
+        if to != self.cx.now {
+            if !lead3::step_pure(self) {
+                return None;
+            }
+            let k = to.checked_sub(self.cx.now)?;
+            self.cx.now = to;
+            self.cx.steps = self.cx.steps.wrapping_add(k);
+        }
+        Some(ticks(to.saturating_add(1)))
+    }
+
+    fn may_cross(&mut self) -> bool {
+        lead3::step_pure(self)
     }
 }

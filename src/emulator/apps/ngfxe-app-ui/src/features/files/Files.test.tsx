@@ -8,7 +8,8 @@ import type * as Preview from "@ngfxe/preview";
 import { describe, expect, it, vi } from "vitest";
 
 import { App } from "../../app/App";
-import type { MockOptions } from "../../core/mock";
+import { createMockCore, type MockOptions } from "../../core/mock";
+import type { Core, CoreEventName, FolderHeld } from "../../core/types";
 import { runningPhone } from "../../test/app";
 import { renderIn, started, type Harness } from "../../test/harness";
 
@@ -25,9 +26,14 @@ vi.mock("@ngfxe/preview", async (original) => {
   return { ...all, rowFacts };
 });
 
-/** The running phone's section open. */
-async function section(mock: MockOptions = {}): Promise<{ h: Harness; user: ReturnType<typeof userEvent.setup> }> {
-  const h = await runningPhone("phone:everyday", { mock: { tickMs: 20, ...mock } });
+/** The running phone's section open; `change` changes the core before the phone starts. */
+async function section(
+  mock: MockOptions = {},
+  change?: (core: Core) => void,
+): Promise<{ h: Harness; user: ReturnType<typeof userEvent.setup> }> {
+  const core = createMockCore({ tickMs: 20, ...mock });
+  change?.(core);
+  const h = await runningPhone("phone:everyday", { mock: { tickMs: 20, ...mock }, core });
   act(() => {
     h.store.getState().setMenu(true, "files");
   });
@@ -742,7 +748,7 @@ describe("Add files…", () => {
     await open(user, /^All files/);
     await user.click(await screen.findByRole("button", { name: /^Gallery/ }));
     await user.click(await screen.findByRole("button", { name: /^Music/ }));
-    expect(await screen.findByText("No files here yet.")).toBeInTheDocument();
+    expect(await screen.findByText("No files here.")).toBeInTheDocument();
     expect(add()).toBeInTheDocument();
     await user.upload(screen.getByLabelText("Files for Gallery › Music"), song);
     expect(install).toHaveBeenLastCalledWith([song], expect.objectContaining({ folder: ["Gallery", "Music"] }));
@@ -837,5 +843,238 @@ describe("Export all content…", () => {
     expect(asked.mock.calls[0]?.[1]).toMatchObject({ zip: true, prebuilt: true });
     expect(await dialog.findByText(/^Exported /)).toBeInTheDocument();
     expect(h.deps.saved).toEqual([]);
+  });
+});
+
+describe("The memory card", () => {
+  const clip = new File(["y".repeat(3000)], "New clip.3gp", { type: "video/3gpp" });
+  // a stopped phone's content is a window over Home
+  const add = () => screen.queryByRole("button", { name: "Add files…" });
+  /** A stopped phone's content over Home, with a card in. */
+  const stopped = () => fromHome("Phone content…", { phoneFiles: "card" });
+  const into = async (user: User, ...names: string[]) => {
+    await open(user, /^All files/);
+    for (const name of names) await user.click(await screen.findByRole("button", { name: new RegExp(`^${name}`) }));
+  };
+
+  it("stands beside the phone memory's folders, saying how full it is, with the phone memory's room under them", async () => {
+    const { user } = await stopped();
+    await open(user, /^All files/);
+    const card = await screen.findByRole("button", { name: /^Memory card/ });
+    expect(card.textContent).toContain("2 files");
+    // the memory card's own icon, not a folder's
+    expect(card.querySelector('[class*="lucide-memory-card"]')).not.toBeNull();
+    expect(card.querySelector('[class*="lucide-folder"]')).toBeNull();
+    // what is used in tenths, never rounded up, of the size the card is sold as
+    expect(card.textContent).toContain("3.1 MB of 32 MB used");
+    expect(screen.getByRole("button", { name: /^Gallery/ })).toBeInTheDocument();
+    expect(screen.getByText("Phone memory: 2.3 MB free")).toBeInTheDocument();
+    expect(
+      screen.getByText("Files can be added to the phone's memory while it runs, and to its memory card now."),
+    ).toBeInTheDocument();
+  });
+
+  it("says so in a kind's row of a file on it", async () => {
+    const { user } = await stopped();
+    await open(user, /^Photos and videos/);
+    const row = await screen.findByRole("listitem", { name: "Trip.3gp" });
+    // its place on a line of its own under its name, its facts under that
+    const place = within(row).getByTitle("Memory card › Video clips");
+    expect(place.textContent).toBe("Memory card › Video clips");
+    expect(row.textContent).toMatch(/Trip\.3gpMemory card › Video clips[\d.]+ (KB|MB) · /);
+  });
+
+  it("takes files into its folders while the phone is off, as a card reader does, and nothing elsewhere", async () => {
+    const { h, user } = await stopped();
+    const put = vi.spyOn(h.core, "cardAdd");
+    await into(user, "Gallery", "Graphics");
+    expect(add()).toBeNull();
+    await back(user);
+    await back(user);
+    await user.click(await screen.findByRole("button", { name: /^Memory card/ }));
+    await user.click(await screen.findByRole("button", { name: /^Video clips/ }));
+    expect(add()).toBeInTheDocument();
+    // any file goes, as into a folder of the phone's Gallery
+    expect(screen.getByLabelText("Files for Memory card › Video clips")).not.toHaveAttribute("accept");
+    await user.upload(screen.getByLabelText("Files for Memory card › Video clips"), clip);
+    const clips = expect.objectContaining({ path: ["Video clips"], card: true }) as unknown;
+    await waitFor(() => {
+      expect(put).toHaveBeenCalledWith(expect.stringMatching(/^phone:/), expect.objectContaining({ held: clips }), [
+        clip,
+      ]);
+    });
+    expect(await screen.findByRole("listitem", { name: "New clip.3gp" })).toBeInTheDocument();
+    expect(await screen.findByText("Put New clip.3gp on the memory card")).toBeInTheDocument();
+  });
+
+  it("deletes its files while the phone is off, and none of the phone memory's", async () => {
+    const { h, user } = await stopped();
+    const gone = vi.spyOn(h.core, "cardDelete");
+    await open(user, /^Photos and videos/);
+    expect(screen.queryByRole("button", { name: "Delete…: Image001.jpg" })).toBeNull();
+    await user.click(await screen.findByRole("button", { name: "Delete…: Trip.3gp" }));
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    const onCard = expect.objectContaining({ card: true }) as unknown;
+    await waitFor(() => {
+      expect(gone).toHaveBeenCalledWith(expect.stringMatching(/^phone:/), [
+        expect.objectContaining({ name: "Trip.3gp", held: onCard }),
+      ]);
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole("listitem", { name: "Trip.3gp" })).toBeNull();
+    });
+  });
+
+  it("asks before a running phone is switched off and on again for files on its card, and does nothing unasked", async () => {
+    const { h, user } = await section({ phoneFiles: "card" });
+    const put = vi.fn(() => Promise.resolve());
+    h.core.cardAdd = put;
+    const restart = vi.spyOn(h.store.getState(), "restart");
+    await into(user, "Memory card", "Music files");
+    await user.upload(screen.getByLabelText("Files for Memory card › Music files"), clip);
+    const ask = await screen.findByRole("alertdialog", { name: "Switch the phone off to add to its card?" });
+    expect(
+      within(ask).getByText(
+        "The memory card is under the phone's battery. The phone is switched off, the files are put on the card, and the phone starts again.",
+      ),
+    ).toBeInTheDocument();
+    await user.click(within(ask).getByRole("button", { name: "Cancel" }));
+    expect(put).not.toHaveBeenCalled();
+    expect(restart).not.toHaveBeenCalled();
+    await user.upload(screen.getByLabelText("Files for Memory card › Music files"), clip);
+    await user.click(await screen.findByRole("button", { name: "Switch off and add" }));
+    const music = expect.objectContaining({ path: ["Music files"] }) as unknown;
+    await waitFor(() => {
+      expect(put).toHaveBeenCalledWith(h.store.getState().phone?.key ?? "?", expect.objectContaining({ held: music }), [
+        clip,
+      ]);
+    });
+    const off = expect.any(Function) as unknown;
+    expect(restart).toHaveBeenCalledWith("kept", expect.objectContaining({ off }));
+  });
+
+  it("says what goes on the card while the running phone is off for it, over the phone too, its screen dark", async () => {
+    const { h, user } = await section({ phoneFiles: "card" });
+    let done: (() => void) | null = null;
+    h.core.cardAdd = () =>
+      new Promise<void>((ok) => {
+        done = ok;
+      });
+    await into(user, "Memory card", "Music files");
+    // the card's folder by its whole path: its files never pass for the phone memory's
+    expect(region().querySelector("h3")).toHaveTextContent("Memory card › Music files");
+    await user.upload(screen.getByLabelText("Files for Memory card › Music files"), clip);
+    await user.click(await screen.findByRole("button", { name: "Switch off and add" }));
+    const words = "Phone off while New clip.3gp goes on its memory card. It starts again by itself.";
+    const said = await screen.findAllByText(words);
+    // in Phone content, and over the phone, each a status with its spinner; the phone's screens dark meanwhile
+    expect(
+      said.map((e) => e.closest('[role="status"]')?.closest("[data-card-doing], [data-card-off]")?.tagName ?? null),
+    ).toEqual(["DIV", "DIV"]);
+    expect(document.querySelector("[data-phone-keys]")?.className).toContain("[&_[data-lcd]]:brightness-0");
+    expect(h.store.getState().phone?.off).toBe(true);
+    // nothing more meanwhile: no other change of the card offered
+    expect(screen.getByRole("button", { name: "Add files…" })).toBeDisabled();
+    act(() => {
+      done?.();
+    });
+    // the card changed: what was done said at once, the phone starting again by itself
+    expect(await screen.findByText("Put New clip.3gp on the memory card")).toBeInTheDocument();
+    expect(screen.queryByText(words)).toBeNull();
+    await waitFor(() => {
+      expect(h.store.getState().phone?.off).toBeUndefined();
+    });
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Add files…" })).toBeEnabled();
+    });
+    expect(document.querySelector("[data-phone-keys]")?.className).not.toContain("brightness-0");
+  });
+
+  it("says the phone is Off while its card changes, the close of its session before said meanwhile", async () => {
+    // a core says the session before closed once the change has begun (the demo's says it at once): held back here
+    let holding = false;
+    const held: (() => void)[] = [];
+    const { h, user } = await section({ phoneFiles: "card" }, (core) => {
+      const on = core.on.bind(core);
+      core.on = ((event: CoreEventName, cb: (payload: unknown) => void) =>
+        on(
+          event,
+          event === "state"
+            ? (s: unknown) => {
+                if (holding && s === "closed") held.push(() => cb(s));
+                else cb(s);
+              }
+            : cb,
+        )) as Core["on"];
+    });
+    let done: (() => void) | null = null;
+    h.core.cardAdd = () =>
+      new Promise<void>((ok) => {
+        done = ok;
+      });
+    const badge = () => screen.getByRole("banner").querySelector("[data-phone-state]");
+    await into(user, "Memory card", "Music files");
+    await user.upload(screen.getByLabelText("Files for Memory card › Music files"), clip);
+    holding = true;
+    await user.click(await screen.findByRole("button", { name: "Switch off and add" }));
+    await screen.findAllByText("Phone off while New clip.3gp goes on its memory card. It starts again by itself.");
+    holding = false;
+    act(() => {
+      for (const f of held.splice(0)) f();
+    });
+    expect(h.store.getState().phone?.state).toBe("closed");
+    expect(badge()).toHaveTextContent(/^Off$/);
+    act(() => {
+      done?.();
+    });
+    await waitFor(() => {
+      expect(badge()).toHaveTextContent(/^Running$/);
+    });
+  });
+
+  it("takes what the host's window was given while a card's folder is shown: the host keeps it, the person is asked", async () => {
+    // the desktop's shell takes drops itself: its core keeps the files for the card and says so (`cardFiles`)
+    const said = new Set<(e: { folder: FolderHeld }) => void>();
+    const { h, user } = await section({ phoneFiles: "card" }, (core) => {
+      const on = core.on.bind(core) as (event: CoreEventName, cb: (payload: unknown) => void) => () => void;
+      core.on = ((event: CoreEventName, cb: (payload: unknown) => void) => {
+        if (event !== "cardFiles") return on(event, cb);
+        const f = cb as (e: { folder: FolderHeld }) => void;
+        said.add(f);
+        return () => said.delete(f);
+      }) as Core["on"];
+    });
+    const put = vi.fn(() => Promise.resolve());
+    const picked = vi.fn(() => Promise.resolve(true));
+    h.core.cardAdd = put;
+    h.core.pickCardFiles = picked;
+    await into(user, "Memory card", "Music files");
+    const folder = { path: ["Music files"], words: "Memory card › Music files", card: true };
+    act(() => {
+      for (const f of said) f({ folder });
+    });
+    await user.click(await screen.findByRole("button", { name: "Switch off and add" }));
+    const music = expect.objectContaining({ path: ["Music files"] }) as unknown;
+    await waitFor(() => {
+      expect(put).toHaveBeenCalledWith(
+        h.store.getState().phone?.key ?? "?",
+        expect.objectContaining({ held: music }),
+        [],
+      );
+    });
+    expect(picked).not.toHaveBeenCalled();
+  });
+
+  it("deletes a running phone's files on it over the cable, as the phone memory's", async () => {
+    const { h, user } = await section({ phoneFiles: "card" });
+    const cable = vi.spyOn(h.core, "deleteFiles");
+    const card = vi.spyOn(h.core, "cardDelete");
+    await into(user, "Memory card", "Music files");
+    await user.click(await screen.findByRole("button", { name: "Delete…: Song.mp3" }));
+    await user.click(await screen.findByRole("button", { name: "Delete" }));
+    await waitFor(() => {
+      expect(cable).toHaveBeenCalledWith([expect.objectContaining({ name: "Song.mp3" })]);
+    });
+    expect(card).not.toHaveBeenCalled();
   });
 });

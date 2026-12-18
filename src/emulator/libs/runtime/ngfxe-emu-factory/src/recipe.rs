@@ -87,10 +87,13 @@ pub struct BuildRecipe {
     pub corpus_mcu: Option<String>,
     /// The variant's content member, by name: its content pack (UCP), which the first boot extracts (`dct4`), or its
     /// content image, laid at its own address (`dct4-image`). The key's `ucp` names either. Empty where the procedure
-    /// lays no content (`lays_content`: `dct4-ppm`).
+    /// lays no content (`lays_content`: `dct4-ppm`, `dct4-s30`).
     pub ucp: String,
     /// The language pack (PPM) for the variant.
     pub ppm: String,
+    /// The NAI file, laid at its container's base beside the main image and the language pack, where the build's pins
+    /// name one ([`ImageRole::Nai`]: the 1600's); `None` for every other lay.
+    pub nai: Option<String>,
     /// The Phoenix product file: its path under the corpus root in the host's library, else its name. `None`: the die
     /// is laid without one ([`PmSource::Bare`]).
     pub pm: Option<String>,
@@ -100,6 +103,10 @@ pub struct BuildRecipe {
     /// The records the factory makes for a die laid without a product file (`PackageRule::made`), laid with what
     /// [`BuildRecipe::sw_type`] derives; empty for a product file's recipe.
     pub made: &'static [MadeRecord],
+    /// ngfxe's own settings (`BuildPins::settings`), each written again on the die after stage C, over the record of
+    /// its id and sub-index that the factory set left (`crate::make::settings`): *Auto-update of date and time* On.
+    /// Empty for a build that pins none, and for a version no build registers.
+    pub settings: &'static [MadeRecord],
     /// How far its die is trusted.
     pub trust: Trust,
     /// The board the die is laid on.
@@ -140,6 +147,9 @@ pub struct KeyFields {
     pub ucp: String,
     /// `ppm`.
     pub ppm: String,
+    /// `nai`: the NAI file; absent from every key whose recipe lays none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nai: Option<String>,
     /// `pm` (`null` for a die laid without a product file).
     pub pm: Option<String>,
     /// `sw-type`.
@@ -148,6 +158,10 @@ pub struct KeyFields {
     /// `made`: the SHA-256 of the records the factory makes ([`made_text`]); absent where it makes none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub made: Option<String>,
+    /// `settings`: the SHA-256 of ngfxe's own settings written on the die ([`made_text`] of them); absent where there
+    /// are none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub settings: Option<String>,
     /// `procedure`: a procedure other than `dct4`, with its revision; absent from every `dct4` key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub procedure: Option<ProcedureKey>,
@@ -193,9 +207,12 @@ impl BuildRecipe {
             corpus_mcu: self.corpus_mcu.clone(),
             ucp: self.ucp.clone(),
             ppm: self.ppm.clone(),
+            nai: self.nai.clone(),
             pm: self.pm.clone(),
             sw_type: self.sw_type.map(|s| sw_type_spelling(s).into()),
             made: (!self.made.is_empty()).then(|| crate::stamp::fingerprint(made_text(self.made).as_bytes()).sha256),
+            settings: (!self.settings.is_empty())
+                .then(|| crate::stamp::fingerprint(made_text(self.settings).as_bytes()).sha256),
             procedure: (self.procedure != crate::procedure::dct4::PROCEDURE).then(|| ProcedureKey {
                 id: String::from(self.procedure.0),
                 revision: crate::procedure_revision(self.procedure).unwrap_or(0),
@@ -305,8 +322,8 @@ pub(crate) fn content_role(procedure: ProcedureId) -> Option<ImageRole> {
 }
 
 /// Whether a die of `procedure` is laid with a content: a content pack or a content image. An early package holds none
-/// (`dct4-ppm`), and its recipes name an empty one ([`BuildRecipe::ucp`]). `true` for a procedure this factory does not
-/// lay.
+/// (`dct4-ppm`), nor does a Series 30 one (`dct4-s30`), and their recipes name an empty one ([`BuildRecipe::ucp`]).
+/// `true` for a procedure this factory does not lay.
 #[must_use]
 pub(crate) fn lays_content(procedure: ProcedureId) -> bool {
     crate::procedure::procedure(procedure).is_none_or(|p| p.content.is_some())
@@ -381,6 +398,7 @@ pub fn of(product: &'static Product, build: &'static Build, lib: &dyn Library) -
             None => String::new(),
         },
         ppm: member(ImageRole::Ppm)?,
+        nai: member(ImageRole::Nai),
         pm: pins
             .product_file
             .map(|f| located(lib, &f.digest, Root::Corpus).unwrap_or_else(|| String::from(f.name))),
@@ -390,6 +408,7 @@ pub fn of(product: &'static Product, build: &'static Build, lib: &dyn Library) -
         } else {
             &[]
         },
+        settings: pins.settings.value().unwrap_or_default(),
         trust: build
             .reference_die()
             .map_or(Trust::Unverified, |d| Trust::Verified(String::from(d))),
@@ -537,6 +556,8 @@ pub fn for_variant(
         title: format!("{} · {}", base.title, v.name()),
         ucp: v.content.clone(),
         ppm: v.ppm.clone(),
+        // the variant's own NAI file, where the build lays one
+        nai: base.nai.as_ref().and(v.nai.clone()),
         trust: Trust::Unverified,
         variant: Some(v.clone()),
         ..base
@@ -666,9 +687,11 @@ mod tests {
             corpus_mcu: None,
             ucp: "u".into(),
             ppm: "p".into(),
+            nai: None,
             pm: pm.map(String::from),
             sw_type: Some("auto".into()),
             made: None,
+            settings: None,
             procedure: None,
         };
         let json = |k: &KeyFields| serde_json::to_string(k).unwrap_or_default();
@@ -918,6 +941,7 @@ mod tests {
                 mcu: None,
                 ppm: reference.ppm.to_ascii_uppercase(),
                 content: reference.ucp.clone(),
+                nai: None,
             };
             assert_eq!(
                 for_variant(p, b, &own, PmSource::ProductFile, &NoLibrary).as_ref(),
@@ -933,6 +957,8 @@ mod tests {
                 mcu: Some(reference.mcu.clone()),
                 ppm: String::from("pack.z"),
                 content: String::from("content.z"),
+                // a build that lays a NAI file lays the variant's own
+                nai: reference.nai.as_ref().map(|_| String::from("nai.z")),
             };
             let r = for_variant(p, b, &other, PmSource::ProductFile, &NoLibrary).expect("a variant's recipe");
             let spelled = ngfxe_catalogue::ids::read_die_id(&reference.build).source;
@@ -950,6 +976,7 @@ mod tests {
                     title: reference.title.clone(),
                     ucp: reference.ucp.clone(),
                     ppm: reference.ppm.clone(),
+                    nai: reference.nai.clone(),
                     trust: reference.trust.clone(),
                     variant: None,
                     ..r.clone()
@@ -964,6 +991,7 @@ mod tests {
                 KeyFields {
                     ucp: k.ucp.clone(),
                     ppm: k.ppm.clone(),
+                    nai: k.nai.clone(),
                     ..rk
                 },
                 k,

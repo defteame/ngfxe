@@ -27,7 +27,7 @@ use ngfxe_um::{AirClock, AirL2, BLOCK_BYTES, Cs, L2Block, NOISE_DBM, PdchBlock, 
 
 use crate::gprs::Gprs;
 use crate::host::HostEv;
-use crate::smsc::{HeldSms, SMS_Q};
+use crate::smsc::{FromPhone, HeldSms, SMS_Q};
 use crate::{CStr, Effects, Hex, inc, vlog, vout};
 use crate::{Internet, VnetCell};
 
@@ -351,6 +351,8 @@ pub struct Vnet {
     pub mt: [HeldSms; SMS_Q],
     /// Messages held.
     pub mt_n: u32,
+    /// A text the phone is sending in parts, for its line; never saved.
+    pub(crate) mo: FromPhone,
     /// Paging occasions left to use; 0 = not paging.
     pub page_left: u32,
     /// The next RP message reference.
@@ -377,6 +379,10 @@ pub struct Vnet {
     pub host_through: u64,
     /// The frame clock's last reading, in ticks.
     pub now: u64,
+    /// The frame clock as the run began, in ticks: [`Vnet::now`] at its first reading (0 from a boot, the restored
+    /// clock from a snapshot), from which a given clock counts ([`crate::VnetCell::start_given`]). The run's input,
+    /// not saved.
+    pub run_from: Option<u64>,
 
     /// BCCH blocks sent.
     pub n_bcch: u32,
@@ -508,6 +514,7 @@ fn ip_services(cell: &VnetCell) -> ngfxe_ipnet::Services {
         poc: cell.poc && cell.internet != Internet::Off,
         mms: cell.gprs && cell.internet != Internet::Off,
         relay: cell.relay && cell.gprs && cell.internet == Internet::Host,
+        stream: cell.stream && cell.gprs && cell.internet != Internet::Off,
     }
 }
 
@@ -559,6 +566,10 @@ impl Vnet {
             ip_services(cell),
         ));
         user_plane.ip.set_output(c.lines.trace, c.lines.host);
+        // the streaming server's clip, in the mode the PDCH's scheme carries (`crate::stream`)
+        if let Some(s) = user_plane.ip.stream_mut() {
+            s.clip = crate::stream::clip_for(c.cs);
+        }
         Vnet {
             cell: *cell,
             machine_hz,
@@ -575,17 +586,19 @@ impl Vnet {
             user_plane,
             mt: [HeldSms::default(); SMS_Q],
             mt_n: 0,
+            mo: FromPhone::default(),
             page_left: 0,
             rp_ref: 0,
             mnrf: false,
             sc_retry_at: 0,
             sc_tries: 0,
             far: Box::new(crate::farend::FarSounds::new(c.speech)),
-            host: [HostEv::default(); HOST_MAX],
+            host: core::array::from_fn(|_| HostEv::default()),
             host_n: 0,
             host_i: 0,
             host_through: 0,
             now: 0,
+            run_from: None,
             n_bcch: 0,
             n_ccch: 0,
             n_rach: 0,

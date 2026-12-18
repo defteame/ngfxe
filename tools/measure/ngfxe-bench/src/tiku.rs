@@ -20,9 +20,9 @@ use ngfxe_node_tiku::{TIME_BASE, TikuBuilder, TikuNode, TikuOptions};
 const FINE: u64 = 100_000;
 
 /// The step from which the stops are cut to [`FINE`] until B8, so the stretch with the DSPs held runs in the cadence's
-/// strides: 05.50's first release is at step 12.73 M \[C:run\]; a build that released before it would see its release
+/// strides: 05.50's first release is at step 20.29 M \[C:run\]; a build that released before it would see its release
 /// mark at its first stop past it.
-const MARKS_FROM: u64 = 12_000_000;
+const MARKS_FROM: u64 = 20_000_000;
 
 /// The step the run stops at next, from step `now`: the next multiple of `every` (the next print) or `end`; while a mark
 /// may still fall (`marking`: LLE mode, B8 not yet seen), a stop that would pass [`MARKS_FROM`] is cut to it, and from
@@ -193,8 +193,8 @@ mod tests {
 
     #[test]
     fn a_coarse_cadence_still_puts_the_release_and_b8_at_their_steps() {
-        // 05.50's first release and its last first `IDLE` under the interim timing
-        let marks = [12_733_024, 15_504_723];
+        // 05.50's first release and its last first `IDLE`
+        let marks = [20_292_144, 23_074_138];
         for every in [1_000_000, 10_000_000, 50_000_000] {
             let (stops, seen) = walk(every, 200_000_000, marks);
             for (at, mark) in seen.iter().zip(marks) {

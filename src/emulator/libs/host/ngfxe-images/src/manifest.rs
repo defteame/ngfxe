@@ -10,6 +10,10 @@
 //! later minor addition reads.
 //!
 //! [`Manifest::to_json`] is deterministic: entries sorted by id, pretty-printed, a trailing newline.
+//!
+//! An image may be a die of more than one medium ([`Image::media`]: a NAND beside its NOR). Such an image comes from a
+//! registry's index alone (`flash-image/2`, [`crate::listing`]): `ngfxe.images/1` has no place for a second medium, and
+//! a reader of it would install the die without it, so [`Manifest::to_json`] never writes one.
 
 use std::fmt;
 
@@ -38,6 +42,8 @@ pub const FILE_MAX: u64 = IMAGE_MAX + (IMAGE_MAX >> 13) + 4096;
 pub const STAMP_MAX: u64 = 1 << 20;
 /// The largest manifest read.
 pub const MANIFEST_MAX: u64 = 16 << 20;
+/// The most other media of an image.
+pub const MEDIA_MAX: usize = 3;
 /// The longest text field.
 const TEXT_MAX: usize = 200;
 /// The longest notes on an entry, in characters.
@@ -59,6 +65,25 @@ pub struct Remote {
     /// place).
     #[serde(skip)]
     pub mirrors: Vec<String>,
+}
+
+/// One of an image's other media: the file beside its die, its bytes and where they come from.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Medium {
+    /// Its file beside the die in the cache: the die's stem and the medium's own name (`final.nand`, [`medium_ext`]).
+    pub name: String,
+    /// Its size and SHA-256.
+    pub image: Blob,
+    /// Its file on the server: a gzip member.
+    pub file: Remote,
+}
+
+impl Medium {
+    /// Its own name (`nand`): its file's extension.
+    #[must_use]
+    pub fn ext(&self) -> &str {
+        medium_ext(&self.name).unwrap_or_default()
+    }
 }
 
 /// One published die and its facts.
@@ -101,6 +126,14 @@ pub struct Image {
     /// a reader that does not know it ignores it, and this one drops bad notes rather than refuse the manifest.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub notes: String,
+    /// Its other media; empty for a die of one medium, every image of a manifest ([`Manifest::read`] reads no such field,
+    /// and [`Manifest::to_json`] writes none).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub media: Vec<Medium>,
+    /// The lay procedure that made a die of more than one medium, by which the pair it is judged by is found
+    /// ([`crate::offer::Ours::of`]); empty for a die of one medium.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub procedure: String,
 }
 
 /// An `ngfxe.images/1` manifest.
@@ -169,6 +202,23 @@ pub fn file_name(id: &str) -> String {
     format!("{id}.nor.gz")
 }
 
+/// The file name in a published folder of the medium `ext` (`nand`) of the image `id`.
+#[must_use]
+pub fn medium_file_name(id: &str, ext: &str) -> String {
+    format!("{id}.{ext}.gz")
+}
+
+/// The own name of a medium kept beside a die as `name` (`final.nand`: `nand`): the die's stem, a dot and 1 to 16
+/// lower-case letters and digits, never the die's own. `None` for any other name, so a medium's file is always one
+/// beside the die and never the die, its stamp or a path.
+#[must_use]
+pub fn medium_ext(name: &str) -> Option<&str> {
+    let (stem, own) = ngfxe_emu_proto::factory::DIE.rsplit_once('.')?;
+    let ext = name.strip_prefix(stem)?.strip_prefix('.')?;
+    let plain = (1..=16).contains(&ext.len()) && ext.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit());
+    (plain && ext != own).then_some(ext)
+}
+
 /// An image's stamp's file name in a published folder.
 #[must_use]
 pub fn stamp_name(id: &str) -> String {
@@ -197,6 +247,27 @@ impl Image {
             Some(h) => format!("{} (HWID {h})", self.board),
             None => format!("{} (HWID not known)", self.board),
         }
+    }
+
+    /// What its die is, every medium of it: its SHA-256, and each other medium's name and SHA-256. Two images with one
+    /// are the same image, whoever offers them.
+    #[must_use]
+    pub fn content(&self) -> String {
+        self.media.iter().fold(self.image.sha256.clone(), |s, m| {
+            format!("{s} {} {}", m.name, m.image.sha256)
+        })
+    }
+
+    /// The size of its die, every medium of it.
+    #[must_use]
+    pub fn size(&self) -> u64 {
+        self.media.iter().fold(self.image.size, |n, m| n + m.image.size)
+    }
+
+    /// What comes down for it: its members' sizes.
+    #[must_use]
+    pub fn download(&self) -> u64 {
+        self.media.iter().fold(self.file.size, |n, m| n + m.file.size)
     }
 
     /// Checks the entry's fields against the format.
@@ -240,19 +311,8 @@ impl Image {
         if self.factory == 0 || self.machine_behaviour == 0 {
             return Err("factory and machine_behaviour are counted from 1".to_owned());
         }
-        if self.image.size == 0 || self.image.size > IMAGE_MAX {
-            return Err(format!("image.size {} is not 1 to {IMAGE_MAX} bytes", self.image.size));
-        }
-        if !is_sha256(&self.image.sha256) {
-            return Err("image.sha256 is not 64 lower-case hex digits".to_owned());
-        }
-        check_remote("file", &self.file, FILE_MAX)?;
-        if self.file.encoding.as_deref() != Some(GZIP) {
-            return Err(format!(
-                "file.encoding is {:?}; {SCHEMA} files are `{GZIP}`",
-                self.file.encoding
-            ));
-        }
+        check_member("", &self.image, &self.file)?;
+        self.check_media()?;
         if let Some(s) = &self.stamp {
             check_remote("stamp", s, STAMP_MAX)?;
             if s.encoding.is_some() {
@@ -264,6 +324,54 @@ impl Image {
         }
         Ok(())
     }
+
+    /// Checks its other media: at most [`MEDIA_MAX`], each beside the die under a name of its own, with the lay that
+    /// made the die and the stamp that names them all.
+    fn check_media(&self) -> Result<(), String> {
+        if self.media.is_empty() {
+            return Ok(());
+        }
+        if self.media.len() > MEDIA_MAX {
+            return Err(format!("it has {} other media: at most {MEDIA_MAX}", self.media.len()));
+        }
+        for (i, m) in self.media.iter().enumerate() {
+            if medium_ext(&m.name).is_none() {
+                return Err(format!(
+                    "medium `{}` is not a name beside the die (`final.nand`)",
+                    m.name
+                ));
+            }
+            if self.media.iter().take(i).any(|o| o.name == m.name) {
+                return Err(format!("medium `{}` is listed twice", m.name));
+            }
+            check_member(&format!("{}.", m.name), &m.image, &m.file)?;
+        }
+        if !is_safe_name(&self.procedure) {
+            return Err(format!("procedure `{}` is not a safe name", self.procedure));
+        }
+        if self.stamp.is_none() {
+            return Err("it has no stamp: a die of more than one medium has one".to_owned());
+        }
+        Ok(())
+    }
+}
+
+/// Checks a medium and its gzip member; `at` before their fields' names (empty for the die's own).
+fn check_member(at: &str, image: &Blob, file: &Remote) -> Result<(), String> {
+    if image.size == 0 || image.size > IMAGE_MAX {
+        return Err(format!("{at}image.size {} is not 1 to {IMAGE_MAX} bytes", image.size));
+    }
+    if !is_sha256(&image.sha256) {
+        return Err(format!("{at}image.sha256 is not 64 lower-case hex digits"));
+    }
+    check_remote(&format!("{at}file"), file, FILE_MAX)?;
+    if file.encoding.as_deref() != Some(GZIP) {
+        return Err(format!(
+            "{at}file.encoding is {:?}; {SCHEMA} files are `{GZIP}`",
+            file.encoding
+        ));
+    }
+    Ok(())
 }
 
 fn check_remote(what: &str, r: &Remote, max: u64) -> Result<(), String> {
@@ -341,10 +449,11 @@ impl Manifest {
         Ok(())
     }
 
-    /// The manifest's file text.
+    /// The manifest's file text: its images of one medium (module docs).
     #[must_use]
     pub fn to_json(&self) -> String {
         let mut m = self.clone();
+        m.images.retain(|i| i.media.is_empty());
         m.images.sort_by(|a, b| a.id.cmp(&b.id));
         let mut s = serde_json::to_string_pretty(&m).unwrap_or_default();
         s.push('\n');
@@ -422,7 +531,74 @@ pub(crate) mod tests {
                 mirrors: Vec::new(),
             }),
             notes: String::new(),
+            media: Vec::new(),
+            procedure: String::new(),
         }
+    }
+
+    /// The same entry as a die of two media: its NAND beside it.
+    pub(crate) fn two_media(build: &str) -> Image {
+        let mut i = image(build);
+        i.media = vec![Medium {
+            name: "final.nand".to_owned(),
+            image: Blob {
+                size: 2048,
+                sha256: "d".repeat(64),
+            },
+            file: Remote {
+                url: medium_file_name(&i.id, "nand"),
+                encoding: Some(GZIP.to_owned()),
+                size: 60,
+                sha256: "e".repeat(64),
+                mirrors: Vec::new(),
+            },
+        }];
+        i.procedure = "test-lay".to_owned();
+        i
+    }
+
+    /// A die of two media is checked whole, and no manifest is ever written with one: a reader of `ngfxe.images/1`
+    /// would install the die without its other medium.
+    #[test]
+    fn a_die_of_two_media_is_checked_and_never_in_a_manifest() {
+        let two = two_media("ab12-0200");
+        assert_eq!(two.check(), Ok(()));
+        assert_eq!((two.size(), two.download()), (4096 + 2048, 100 + 60));
+        assert_eq!(two.media[0].ext(), "nand");
+        // another NAND beside the same NOR is another image
+        let mut other = two.clone();
+        other.media[0].image.sha256 = "f".repeat(64);
+        assert!(two.content() != other.content() && image("x").content() == image("x").image.sha256);
+        let bad = |f: &dyn Fn(&mut Image)| {
+            let mut i = two_media("ab12-0200");
+            f(&mut i);
+            i.check().unwrap_err()
+        };
+        for name in [
+            "final.nor",
+            "stamp.json",
+            "final.",
+            "final.NAND",
+            "other.nand",
+            "final.a/b",
+            "../final.nand",
+            "",
+        ] {
+            assert!(
+                bad(&|i| i.media[0].name = name.to_owned()).contains("beside the die"),
+                "{name}"
+            );
+        }
+        assert!(bad(&|i| i.media.push(i.media[0].clone())).contains("listed twice"));
+        assert!(bad(&|i| i.media = vec![i.media[0].clone(); MEDIA_MAX + 1]).contains("at most 3"));
+        assert!(bad(&|i| i.media[0].image.size = IMAGE_MAX + 1).starts_with("final.nand.image.size"));
+        assert!(bad(&|i| i.media[0].file.encoding = None).starts_with("final.nand.file.encoding"));
+        assert!(bad(&|i| i.procedure.clear()).contains("procedure"));
+        assert!(bad(&|i| i.stamp = None).contains("no stamp"));
+        let mut m = manifest(&["ab12-0100"]);
+        let one = m.to_json();
+        m.upsert(two);
+        assert_eq!(m.to_json(), one, "the image of one medium alone, byte for byte");
     }
 
     pub(crate) fn manifest(builds: &[&str]) -> Manifest {

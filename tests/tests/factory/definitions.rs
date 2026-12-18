@@ -6,31 +6,32 @@
 use super::*;
 
 /// The six reference dies' recipe digests: each stamp's `recipe_digest`, the SHA-256 of its key's canonical JSON, as
-/// `ngfxe factory build` wrote it at factory revision 3 and machine behaviour 20 [C:run].
+/// `ngfxe factory build` wrote it at factory revision 3 and machine behaviour 20 [C:run], the recipe's settings in it
+/// since 2026-12-16.
 const RECIPE_DIGESTS: [(&str, &str); 6] = [
     (
         "rh20-0408",
-        "140e17dc6ec15ac1d9a8aa7ede035332b3d790e2365c499eb40128d10e2b4e7a",
+        "c096487470e486d4cc31dc6aa9685fccbddde142a6752955fb42a789a4e8eca5",
     ),
     (
         "rh20-0634",
-        "e32234aedfdad50a850a6eb7e27a3430451d3c8bcacc7f238429a8a38f9443fa",
+        "6c5e5e0cb377ba9ea2f51f2a09fb2f264a2cbd66426ce1dabfdf90cb1cca1057",
     ),
     (
         "rm37-0310",
-        "fd7c4054cdb0d5ff662bd45fd94f8180fba11f1461f85f7a5c438b6b82a98e2d",
+        "9777d14c10e139b30aa973bd1fb97a8edeef31786d047c7b8108be2f23844464",
     ),
     (
         "rm37-0410",
-        "53554711c30f6486af31f2e4d91a15a7bfedd3c8fd6b66a8f277f761db312519",
+        "a93a2b6ffbd75f90d3f689fbd65d3f8479832e80fa8df67267b0e5c80f5f3de3",
     ),
     (
         "rm37-0420",
-        "745caca5991011cf490234271251c755b062dd68edc061445f2390de26f13b2f",
+        "2039a82cc5953653e108f89f700ab55dc4fe42fe8c39dd8cde0f1a9bae9b0b60",
     ),
     (
         "rm37-0440",
-        "0438bba050f34b1a869367e3c062c576c0473d45e0916da0c185d276fcd7907a",
+        "9be6471ee384c8b5ed9a7c408a4c4895346a5455037ec3c6361b8d5419976eed",
     ),
 ];
 
@@ -182,12 +183,13 @@ pub(super) fn bare_keys_are_their_own() -> Result<(), Failed> {
     c.finish()
 }
 
-/// Each recipe's die is the golden shards' `_dies` entry (`tests/golden/scenarios/`).
+/// Each recipe's pinned die is the golden shards' `_dies` entry (`tests/golden/scenarios/`). A registered build nobody
+/// verified has a recipe but no pinned die and no goldens (`Trust::Unverified`), so no entry either.
 pub(super) fn dies_are_the_goldens() -> Result<(), Failed> {
     let mut c = Checks::new("dies");
     let repo = ngfxe_testkit::corpus::repo_root();
     let dies = ngfxe_scenarios::shards::load_repo(&repo).map_err(fail)?.dies;
-    c.eq("builds", dies.len(), all().len())?;
+    c.eq("builds", dies.len(), all().iter().filter(|r| r.die().is_some()).count())?;
     for r in all() {
         c.eq(
             &format!("{}: the die", r.build),

@@ -20,9 +20,11 @@ use alloc::vec::Vec;
 
 use ngfxe_bts::Network;
 use ngfxe_bts::speech::{ECHO_CUE, ECHO_CUE_FRAMES, FRAMES_PER_S, FarForm, Plan};
+use ngfxe_emu_bus::{Fidelity, Rung};
 use ngfxe_emu_core::surface::SoundContent;
 use ngfxe_part_audio::{AUDIO_RATE, Audio, MIC_RATE, Mic, SourceId};
 use ngfxe_part_wireless::air;
+use ngfxe_pmic_uem::level;
 
 use crate::devs::Devs;
 use crate::node::UppNode;
@@ -106,6 +108,38 @@ fn at_gain(sample: i16, gain: u32) -> i16 {
     ((i64::from(sample) * i64::from(gain) + 0x8000) >> 16) as i16
 }
 
+/// The known-limitations row of the loudspeaker amplifier's level in the mix (`ngfxe-node-upp::speaker-amp`): a board's
+/// level is matched to a measured loudness, not computed from the output stages.
+#[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
+const DEBT: &[Fidelity] = &[Fidelity {
+    device: "speaker-amp",
+    rung: Rung::L1,
+    target: Rung::L2,
+}];
+
+/// A gain of 1 in Q16: a sound as it comes.
+pub(crate) const AS_IT_COMES: u32 = 1 << 16;
+
+/// How much louder the mix plays the sound now, Q16: `amp`'s level while its GenIO line in `pup` is high, else as it
+/// comes.
+pub(crate) const fn level_q16(amp: Option<crate::board::SpeakerAmp>, pup: &ngfxe_ip_upp::pup::Pup) -> u32 {
+    match amp {
+        Some(a) if pup.out(a.shutdown_genio as u32) => a.level_q16,
+        _ => AS_IT_COMES,
+    }
+}
+
+/// `clip` played `level_q16` louder (Q16), rounded and held within 16 bits; at [`AS_IT_COMES`] it is not touched.
+pub(crate) fn louder(clip: &mut [i16], level_q16: u32) {
+    if level_q16 == AS_IT_COMES {
+        return;
+    }
+    for x in clip {
+        let y = (i64::from(*x) * i64::from(level_q16) + 0x8000) >> 16;
+        *x = y.clamp(i64::from(i16::MIN), i64::from(i16::MAX)) as i16;
+    }
+}
+
 /// Asks the store for the pieces [`fm_air`] would ask for now, posting nothing.
 fn fm_wants(d: &mut Devs, now: u64) {
     let Some((i, src)) = fm_station(d) else {
@@ -159,6 +193,15 @@ fn at_16k(p: &[i16], period: usize, t: u64) -> i16 {
     } else {
         ((at8(k) + at8(k + 1)) / 2) as i16
     }
+}
+
+/// The gain the mix plays the codec's sound at now, Q16: how far the code the phone writes for its way out now is from
+/// the code it writes there at its defaults (`d.volume`, the board's), in the companion's dB a code
+/// ([`ngfxe_pmic_uem::level`]). A sound at its default setting plays as its words come; a way out the board has no
+/// default for too.
+#[must_use]
+pub(crate) fn volume_q16(d: &Devs) -> u32 {
+    level::volume_q16(&d.volume, d.uem.sound_out())
 }
 
 /// Plays the call's far end with the stand-in on `src` (the `dsp` source) from when the call becomes active, by its

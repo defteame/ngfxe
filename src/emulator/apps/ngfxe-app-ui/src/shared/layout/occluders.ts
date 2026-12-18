@@ -9,6 +9,7 @@
 
 import { useLayoutEffect, useMemo, useSyncExternalStore, type RefObject } from "react";
 
+import { TOAST_LANE } from "@ngfxe/ui-kit/components/sonner";
 import { tokenPx } from "@ngfxe/ui-kit/tokens";
 
 import type { MenuMode, Shell } from "./shell";
@@ -89,6 +90,12 @@ export function useFloaters(profile: string): Record<Floater, FloatSize | null> 
     () => recordOf(profile),
     () => recordOf(profile),
   );
+}
+
+/** The toasts' lane on an upright phone's window (`floatingSets`' `lane`): one line's height above the bar, two
+ *  lines' along the stage's top, the theme's. */
+export function toastLaneSizes(): { one: number; two: number } {
+  return { one: TOAST_LANE.band, two: TOAST_LANE.two };
 }
 
 /** The corner's inset from the stage's edges, CSS pixels: the chrome's (`--chrome-inset`). */

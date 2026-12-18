@@ -26,6 +26,11 @@ ops = ["ngfxe-xlat/ops"]
 # `tiku`: the 6230's machine timed (`src/tiku.rs`)
 tiku = ["ngfxe-assembly/tiku", "ngfxe-emu-session/tiku", "dep:ngfxe-node-tiku", "dep:ngfxe-catalogue"]
 
+# `same` against a built `ngfxe` (the long tier's row `bench-same`): the TIKU machine's
+[[test]]
+name = "same"
+required-features = ["tiku"]
+
 [dependencies]
 ngfxe-emu-core = { workspace = true }
 # FNV-1a-64 of screens, sound and runs
@@ -62,8 +67,9 @@ ngfxe-testkit = { workspace = true }
 # `run --xlat native`: the desktop executor; the core's run entry (`xtime`)
 ngfxe-xlat-native = { workspace = true }
 ngfxe-cpu-c55x = { workspace = true }
-# thread placement as the frontends do it (`NGFXE_PLACEMENT`)
-ngfxe-host = { workspace = true }
+# thread placement as the frontends do it (`NGFXE_PLACEMENT`); the built-in sounds answered as `ngfxe run` answers
+# them (`sounds`)
+ngfxe-host = { workspace = true, features = ["sounds"] }
 # held snapshot headers; the classes file
 ngfxe-emu-state = { workspace = true }
 toml = { workspace = true }

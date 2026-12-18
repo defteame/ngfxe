@@ -23,6 +23,12 @@ function within(path: string, scope: string): boolean {
   return path === scope || path.startsWith(`${scope}/`) || path.startsWith(`${scope}!/`);
 }
 
+/** The phone's memories, as nodes: its NOR, and its NAND where it has one and that is open; one of them alone where the
+ *  other is not. */
+export function memoriesOf(files: PhoneFiles): string[] {
+  return [files.path, ...(files.nand === undefined ? [] : [files.nand])];
+}
+
 /** The file the selection is, or is inside (a member of a Java app's archive). */
 export function fileOf(files: PhoneFiles | null, path: string): PhoneFile | null {
   return files?.files.find((f) => f.path === path || path.startsWith(`${f.path}!/`)) ?? null;
@@ -58,21 +64,24 @@ function isShown(f: PhoneFile, shown: Shown, chosen: string | null): boolean {
 }
 
 /** The files of `scope` that `shown` takes and whose name, folder or kind holds `filter`, each folder's under its heading:
- *  the live ones, then what is no more. */
+ *  the live ones, then what is no more. A scope that is one of the phone's `memories` is the whole phone: its NOR's files
+ *  and its NAND's. */
 export function fileItems(
   files: readonly PhoneFile[],
   scope: string,
   filter: string,
   shown: Shown = { deleted: false, older: false },
   chosen: string | null = null,
+  memories: readonly string[] = [],
 ): FileItem[] {
   const want = filter.trim().toLowerCase();
   // a deleted file's node is in the view of all of them: its place is the same folder's
-  const placed = (path: string) => path.replace("!/@fm:all", "!/@fm");
+  const placed = (path: string) => path.replace("!/@fm:all", "!/@fm").replace("!/@cnt:all", "!/@cnt!");
+  const whole = memories.includes(scope);
   const folders = new Map<string, PhoneFile[]>();
   for (const f of files) {
     const folder = folderWords(f.folder);
-    if (!within(placed(f.path), placed(scope)) || !isShown(f, shown, chosen)) continue;
+    if ((!whole && !within(placed(f.path), placed(scope))) || !isShown(f, shown, chosen)) continue;
     if (![f.name, folder, kindWords(f.kind)].some((t) => t.toLowerCase().includes(want))) continue;
     folders.set(folder, [...(folders.get(folder) ?? []), f]);
   }

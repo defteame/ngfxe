@@ -184,6 +184,10 @@ pub struct File {
     /// The unpacked bytes, when it is encoded.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unpacked: Option<Blob>,
+    /// A reader that does not know its role may leave it out; false: the entry needs it. Each kind says whether its
+    /// readers go by it.
+    #[serde(skip_serializing_if = "core::ops::Not::not")]
+    pub optional: bool,
 }
 
 impl File {

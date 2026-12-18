@@ -12,6 +12,8 @@ use ngfxe_emu_proto::options::SessionOptions;
 use ngfxe_emu_session::SessionInputs;
 use ngfxe_host::placement::Policy;
 
+use crate::driver;
+
 /// The placement policy the desktop's machine runs under (`ngfxe_host::placement`): `NGFXE_PLACEMENT` when set, else
 /// `apart` (the core's thread, the machine's, on its own cores, the translator's compiler threads on the others); the
 /// sound's callback thread raised.
@@ -25,15 +27,16 @@ pub(crate) fn placement() -> Policy {
 /// since it was written, the threads LLE mode's translator compiles on; the asking thread is the core's, where the
 /// session opens), then the app's own: the image's bytes (read by the caller), what lies beside its die as `ngfxe run`
 /// reads it (the files beside the image named by their slots: the SIM card's contents, a 6230's NAND beside its NOR;
-/// without one, the session starts with a new SIM card, and lays a medium erased and says so) and the built-in landmark
-/// set when no file names one.
+/// without one, the session starts with a new SIM card, and refuses a die whose medium is missing, by its name) and the
+/// built-in landmark set when no file names one.
 #[must_use]
 pub(crate) fn host_inputs(options: &SessionOptions, image: Vec<u8>) -> SessionInputs {
     let now = i64::try_from(unix_now()).unwrap_or(i64::MAX);
     let mut i = ngfxe_hostlink::frontend::inputs::host_side(options, now, placement());
     i.image = Some(Ok(image));
     for (slot, path) in ngfxe_emu_session::open::media::media_beside(options, &i) {
-        let m = ngfxe_hostlink::frontend::inputs::file_beside(&path, Some(ngfxe_app_shell::image::STAGE_MAX));
+        let most = ngfxe_emu_session::open::media::longest(&slot.0, ngfxe_app_shell::image::STAGE_MAX);
+        let m = ngfxe_hostlink::frontend::inputs::file_beside(&path, Some(most));
         i.media.push((slot, m));
     }
     i.builtin_signatures = options.instruments.signatures.is_none();
@@ -41,25 +44,128 @@ pub(crate) fn host_inputs(options: &SessionOptions, image: Vec<u8>) -> SessionIn
 }
 
 /// What lies beside the die for a session that opens from a copy of the die it starts from (the replay folder's
-/// `start.nor`, `copy` in `options`; `from` the die copied): each read from beside `from` and written beside the copy,
-/// in place of what [`host_inputs`] found beside the copy, so the session's log names files that stay. One not beside
-/// `from` stays missing.
-pub(crate) fn media_from(inputs: &mut SessionInputs, options: &SessionOptions, from: &Path) {
+/// `start.nor`, `copy` in `options`; `from` the die copied): each read from beside `from` (or its copy kept packed
+/// there, where `from` is a replay's) and kept beside the copy, packed as the copy is
+/// (`ngfxe_app_shell::native::launch::keep_copy`), in place of what [`host_inputs`] found beside the copy, so the
+/// session's log names files that stay. One not beside `from` stays missing. `card`: the phone's own memory card,
+/// wherever it starts from (a snapshot's lies beside `from`).
+///
+/// The memory card is kept once for every start that has it (`ngfxe_app_shell::startdie::SHARED_CARDS`), unpacked: one
+/// known already (by the note beside the phone's own card, or by the name a replay folder gives it) is linked in and
+/// nothing is written; a new one is kept on a thread of its own (`ngfxe_app_shell::native::launch::keep_card`), off the
+/// start's path.
+pub(crate) fn media_from(inputs: &mut SessionInputs, options: &SessionOptions, from: &Path, card: Option<&Path>) {
+    use ngfxe_emu_session::open::media::{MMC, beside, longest, media_beside};
+    let copied = !matches!(&options.media.image, Some(ngfxe_emu_proto::options::ImageSource::Flash(p)) if Path::new(p.as_str()) == from);
     let from = from.display().to_string();
-    for (slot, at) in ngfxe_emu_session::open::media::media_beside(options, inputs) {
+    for (slot, at) in media_beside(options, inputs) {
         let own = slot.0.rsplit_once('.').map_or(slot.0.as_str(), |(_, s)| s);
-        let src = ngfxe_emu_session::open::media::beside(&from, own);
+        let src = match card.filter(|_| own == MMC) {
+            Some(card) => card.display().to_string(),
+            None => beside(&from, own),
+        };
         if src == at {
             continue;
         }
-        let m = ngfxe_hostlink::frontend::inputs::file_beside(&src, Some(ngfxe_app_shell::image::STAGE_MAX));
-        if let Ok(b) = &m {
-            let _ = ngfxe_app_shell::native::folders::write_atomic(Path::new(&at), b);
+        let most = longest(&slot.0, ngfxe_app_shell::image::STAGE_MAX);
+        let m = ngfxe_hostlink::frontend::inputs::file_beside(&src, Some(most));
+        // never beside an image that other phones are made from
+        if let Ok(b) = &m
+            && copied
+        {
+            if own == MMC {
+                card_for(Path::new(&at), Path::new(&src), card, b);
+            } else {
+                let _ = ngfxe_app_shell::native::launch::keep_copy(Path::new(&at), b);
+            }
         }
         if let Some(given) = inputs.media.iter_mut().find(|(s, _)| *s == slot) {
             given.1 = m;
         }
     }
+}
+
+/// The memory card a start's replay folder has (`at`, its `start.mmc`), `src` the file it was read from (the phone's own
+/// card, `own`, or a replay's), `bytes` as read: known already, linked in and nothing written; else kept on a thread of
+/// its own once read again (`ngfxe_app_shell::native::launch::keep_card`).
+fn card_for(at: &Path, src: &Path, own: Option<&Path>, bytes: &[u8]) {
+    use ngfxe_app_shell::native::launch;
+    let Some(stamp) = ngfxe_app_shell::startdie::card_stamp(bytes) else {
+        return;
+    };
+    let known = match own {
+        Some(own) => launch::own_card_noted(own, bytes),
+        None => launch::replay_card(src),
+    };
+    if known.is_some_and(|c| launch::link_card(at, c)) {
+        return;
+    }
+    let (at, src, own) = (at.to_path_buf(), src.to_path_buf(), own.map(Path::to_path_buf));
+    let _ = std::thread::Builder::new()
+        .name(String::from("replay card"))
+        .spawn(move || launch::keep_card(&at, &src, stamp, own.as_deref()));
+}
+
+/// This build of ngfxe's identity for its translators' stores (`ngfxe_app_shell::xlat_store`): its version and the
+/// SHA-256 of the running program, so a store another build wrote (another version, another commit, any change of its
+/// code) is never read. The core reads it once, as the first phone opens or *Storage…* is asked, and keeps it; `None`
+/// where the program cannot be read (no store then).
+#[must_use]
+pub(crate) fn build_identity() -> Option<String> {
+    let bytes = std::fs::read(std::env::current_exe().ok()?).ok()?;
+    Some(format!(
+        "ngfxe {}+{}",
+        env!("CARGO_PKG_VERSION"),
+        ngfxe_digest::sha256_hex(&bytes)
+    ))
+}
+
+/// The translators' store of the phone folder `dir` (`ngfxe_app_shell::xlat_store`) for a session: records kept from
+/// the start (`inputs.xlat_record`), and where stores are taken (`xlat_store::TAKEN`) the newest of this version for it
+/// taken (`inputs.xlat_store`); the stores beyond the cap removed first (another version's, then the oldest; this
+/// phone's stay). Where the session keeps the store; `None` while stores are not written (`xlat_store::WRITTEN`: no
+/// records kept, none taken, none removed) or without the build's identity (`build`, [`build_identity`]).
+#[must_use]
+pub(crate) fn xlat_store(
+    roots: &Roots,
+    dir: &PhoneDir,
+    inputs: &mut SessionInputs,
+    build: Option<&str>,
+) -> Option<Box<driver::StorePlace>> {
+    use ngfxe_app_shell::xlat_store::{self as xs, CAP, DIR};
+    if !xs::WRITTEN {
+        return None;
+    }
+    let build = build?;
+    let phone = dir.slug();
+    let at = roots.xlat_stores();
+    let mut l = ngfxe_app_shell::storage_use::Listing::default();
+    for e in std::fs::read_dir(&at).into_iter().flatten().flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        l.files
+            .push((format!("{DIR}/{name}"), e.metadata().ok().map(|m| m.len())));
+    }
+    let stores = xs::stores(&l);
+    for p in xs::over_cap(&stores, build, CAP, &phone) {
+        let _ = std::fs::remove_file(roots.data.join(p));
+    }
+    if xs::TAKEN
+        && let Some(k) = xs::newest(&stores, &phone, build)
+        && let Ok(b) = std::fs::read(roots.data.join(&k.path))
+    {
+        inputs.xlat_store = ngfxe_emu_session::XlatStore::of(b, build);
+    }
+    inputs.xlat_record = true;
+    let slash = |p: &Path| p.display().to_string().replace('\\', "/");
+    Some(Box::new(driver::StorePlace {
+        dir: slash(&at),
+        phone: phone.clone(),
+        build: build.to_owned(),
+        old: xs::own(&stores, &phone, build)
+            .iter()
+            .map(|p| slash(&roots.data.join(p)))
+            .collect(),
+    }))
 }
 
 /// LLE mode's DSP translator profiles for a session (the same for the web and native cores, for every phone:
@@ -68,7 +174,7 @@ pub(crate) fn media_from(inputs: &mut SessionInputs, options: &SessionOptions, f
 pub(crate) struct XlatProfiles {
     /// Where the translator's profile is kept, with the entries each place holds now: the phone's folder
     /// ([`ngfxe_app_shell::dsp::XLAT_PROFILE`]) and its DSP program's ([`Roots::program_profile`]). The driver writes
-    /// the profile there again as it grows, at the kept state's pace and at the end (`driver::Launch::xlat_profiles`);
+    /// the profile there again as it grows, once a minute and at the end (`driver::Launch::xlat_profiles`);
     /// *Export phone instance*'s zip and a duplicate take the folder's along.
     pub(crate) kept: Vec<(PathBuf, u32)>,
     /// The session's warm start: those two and the one the factory left beside the image, back to back
@@ -189,5 +295,54 @@ mod tests {
         // another program's phone: its own and the factory's, not this program's
         let elsewhere = xlat_profiles(&with(DspChoice::Lle), &dir, &roots, &at, &other);
         assert_eq!(elsewhere.warm, Some([mine.as_slice(), &factory].concat()));
+    }
+
+    /// While stores are not written (`xlat_store::WRITTEN`) a session has no store: none taken, no records kept, every
+    /// store left where it lies. Where they are, a phone's newest store of this version is taken where stores are taken
+    /// (`xlat_store::TAKEN`), none otherwise; records kept from the start, and its stores of this version listed to go
+    /// once a newer one is written (another build's of the version too: refused by its key as it is taken); another
+    /// version's and another phone's are neither taken nor listed.
+    #[test]
+    fn a_phones_newest_store_is_taken_only_where_stores_are() {
+        let t = TempDir::new("xlat-store-inputs").expect("a scratch directory");
+        let roots = Roots::under(t.path());
+        let dir = PhoneDir::of(&roots, "p");
+        let identity = build_identity().expect("the test's own program read");
+        let build = identity.as_str();
+        let at = roots.xlat_stores();
+        std::fs::create_dir_all(&at).expect("the stores' folder");
+        let put = |phone: &str, b: &str, unix: i64, bytes: &[u8]| {
+            let p = at.join(ngfxe_app_shell::xlat_store::name_of(phone, b, unix));
+            ngfxe_app_shell::native::folders::write_atomic(&p, bytes).expect("a store written");
+            p.display().to_string().replace('\\', "/")
+        };
+        let old = put("p", build, 10, b"old");
+        let version = build.split_once('+').map_or(build, |(v, _)| v);
+        let sibling = put(
+            "p",
+            &format!("{version}+another"),
+            15,
+            b"another build's of the version",
+        );
+        let new = put("p", build, 20, b"new");
+        put("p", "ngfxe 0.0.1+x", 30, b"another version's");
+        put("q", build, 40, b"another phone's");
+        let mut inputs = SessionInputs::default();
+        let place = xlat_store(&roots, &dir, &mut inputs, Some(build));
+        if !ngfxe_app_shell::xlat_store::WRITTEN {
+            assert!(place.is_none() && !inputs.xlat_record && inputs.xlat_store.get().is_none());
+            assert_eq!(
+                std::fs::read_dir(&at).map(Iterator::count).ok(),
+                Some(5),
+                "every store where it lies"
+            );
+            return;
+        }
+        let place = place.expect("the store's place");
+        let taken = ngfxe_app_shell::xlat_store::TAKEN.then(|| (b"new".to_vec(), build.to_owned()));
+        assert_eq!(inputs.xlat_store.get().map(|(b, w)| (b.to_vec(), w.to_owned())), taken);
+        assert!(inputs.xlat_record);
+        assert_eq!((place.phone.as_str(), place.build.as_str()), ("p", build));
+        assert_eq!(place.old, [old, sibling, new]);
     }
 }

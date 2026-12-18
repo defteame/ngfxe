@@ -11,7 +11,7 @@ import { App } from "../../app/App";
 import { createMockCore } from "../../core/mock";
 import type { Core } from "../../core/types";
 import { dropWords } from "../../store/content";
-import { renderIn, running, runningStore, started } from "../../test/harness";
+import { renderIn, running, runningStore, started, wordsAre } from "../../test/harness";
 import { modelPage as openModelPage } from "../../test/app";
 
 type User = ReturnType<typeof userEvent.setup>;
@@ -42,7 +42,12 @@ function without(capability: string): Core {
 describe("a model's page", () => {
   it("offers two tabs, New from flash image the default, and makes a phone of an image downloaded from the registry first", async () => {
     const { h, user } = await modelPage();
-    expect(screen.getByText("HWID 0100, HWID 0200")).toBeTruthy();
+    // the revisions it runs, each kept whole on a narrow window
+    const revisions = screen.getByText(wordsAre("HWID 0100, HWID 0200"));
+    expect([...revisions.querySelectorAll("[data-designator]")].map((r) => r.textContent)).toEqual([
+      "HWID 0100",
+      "HWID 0200",
+    ]);
     expect(screen.queryByText(/not yet: HWID 0300/)).toBeNull();
     // the tabs: two, both in sight, New from image chosen — no saved instances here
     const chooser = screen.getByRole("tablist", { name: "What to do with the Demo Phone" });

@@ -52,8 +52,10 @@ impl Session {
     /// After a load the session drops its pending key commands, clears its held keys without edges, flushes the sound,
     /// re-plugs the host links and starts a new epoch.
     pub(super) fn load(&mut self, bytes: &[u8], steps: u64, epoch: u32) {
-        // a snapshot of another --dsp mode is refused before the machine is touched
-        if let Some(why) = crate::open::dsp_mode_refusal(&self.options, &self.assembled, bytes, "the snapshot") {
+        // a snapshot of another --dsp mode, or with a memory card in or out, is refused before the machine is touched
+        let refusal = crate::open::dsp_mode_refusal(&self.options, &self.assembled, bytes, "the snapshot")
+            .or_else(|| crate::open::card_refusal(&self.assembled, bytes, "the snapshot"));
+        if let Some(why) = refusal {
             self.drivers
                 .events
                 .push(line_event(steps, Stream::Stderr, format!("refusing snapshot: {why}")));

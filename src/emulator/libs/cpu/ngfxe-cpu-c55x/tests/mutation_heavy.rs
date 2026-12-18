@@ -94,6 +94,16 @@ fn heavy_sequences_shaped() {
         &Sequences::SOFT_DUAL,
     );
     check("programs soft-dual heavy slice", &rep);
+    let rep = program_differential_with(
+        &mut CoreUnderTest::new(),
+        &both_models(),
+        smoke::PROGRAMS_XCC_AFTER_SEED ^ smoke::HEAVY,
+        250,
+        8,
+        200,
+        &Sequences::XCC_AFTER,
+    );
+    check("programs xcc after heavy slice", &rep);
 }
 
 #[test]

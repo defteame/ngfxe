@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The saved formats, byte for byte. The `LOG_*` fixtures are whole replay logs of formats 10, 11, 12 and 14 to 17
-//! (options formats 6 and 7), as `encode_replay_header` and `encode_replay_record` first wrote them over
+//! The saved formats, byte for byte. The `LOG_*` fixtures are whole replay logs of formats 10, 11, 12, 14 to 17 and 20
+//! (options formats 6, 7 and 8), as `encode_replay_header` and `encode_replay_record` first wrote them over
 //! [`kept_options`], [`kept_log`] and the logs built on them. Each reads back to the value it was written from, and
 //! the encoders write that value again to the same bytes, or one octet apart where the format number or the cell's
 //! GPRS differs. A change to a type the formats carry, its order or its encoding fails here before it reaches a file.
-//! Every other format is refused by its number. What each format adds is documented on the `REPLAY_*` constants
+//! Every other format is refused by its number. The fixtures ran before the network's time (format 21): their options
+//! have it off ([`NetTime::BEFORE`]). What each format adds is documented on the `REPLAY_*` constants
 //! (`src/saved.rs`).
 
 use ngfxe_emu_proto::options::{
-    Content, DspChoice, FarSpeech, FbusScript, FbusSend, Fitted, ImageSource, Internet, NetHost, NetHostEvent,
-    PdchCoding, PhoneFolderRef, SettingsFormat, SnapEvent, SnapshotPoint, SpeechCodec,
+    CellOptions, Content, DspChoice, FarSpeech, FbusScript, FbusSend, Fitted, ImageSource, Internet, NetHost,
+    NetHostEvent, NetTime, PdchCoding, PhoneFolderRef, SettingsFormat, SnapEvent, SnapshotPoint, SpeechCodec,
 };
 use ngfxe_emu_proto::payload::{
     InputKind, MmsPart, NetAnswer, NetFailure, NetMethod, NetOutcome, RelayAnswer, RelayFailure,
@@ -24,9 +25,9 @@ use ngfxe_emu_proto::{
 /// A kept phone's options: an LLE session on a GPRS cell with the host's internet, an AMR codec on CS-3, a noisy
 /// channel with the far end echoing, a settings message and a message due, two snapshot points and an FBUS script.
 /// Every group around the air holds something, so a field read out of place shows. The cell's names are set, so a new
-/// default cell name does not move the fixtures.
+/// default cell name does not move the fixtures. The network's time is off, as before format 21.
 fn kept_options() -> SessionOptions {
-    let mut o = SessionOptions::default();
+    let mut o = untimed(SessionOptions::default());
     o.net.cell.name = String::from("Kept Net");
     o.net.cell.short_name = String::from("KEPT");
     o.media.image = Some(ImageSource::Flash(HostPath(String::from(
@@ -398,6 +399,49 @@ const LOG_17: &[u8] = &[
     0x64, 0x20, 0x6F, 0x75, 0x74,
 ];
 
+/// The whole replay log of [`stream_log`]: `NGRL`, format 20, the header (options format 8: [`LOG_17`]'s with the
+/// streaming server's switch, 1, after the cell's internet field), a false headset flag, [`LOG_17`]'s records.
+const LOG_20: &[u8] = &[
+    0x4E, 0x47, 0x52, 0x4C, 0x14, 0x00, 0x01, 0x01, 0x1D, 0x70, 0x68, 0x6F, 0x6E, 0x65, 0x73, 0x2F, 0x6B, 0x65, 0x70,
+    0x74, 0x2D, 0x36, 0x2F, 0x6D, 0x65, 0x64, 0x69, 0x61, 0x2F, 0x66, 0x6C, 0x61, 0x73, 0x68, 0x2E, 0x62, 0x69, 0x6E,
+    0x00, 0x00, 0x80, 0x80, 0x80, 0x0D, 0x00, 0x00, 0x00, 0x00, 0x01, 0x05, 0x6C, 0x63, 0x64, 0x2D, 0x62, 0x00, 0x01,
+    0x3E, 0x0D, 0x01, 0x01, 0x00, 0x01, 0x01, 0x8B, 0x01, 0x08, 0x4B, 0x65, 0x70, 0x74, 0x20, 0x4E, 0x65, 0x74, 0x04,
+    0x4B, 0x45, 0x50, 0x54, 0xB8, 0x17, 0x01, 0x09, 0xB8, 0x17, 0xFF, 0xFF, 0xFF, 0xFF, 0x07, 0x01, 0x05, 0x02, 0x0A,
+    0x01, 0x02, 0x80, 0xCE, 0xE4, 0xCD, 0x02, 0x03, 0x02, 0x80, 0xD2, 0x93, 0xAD, 0x03, 0x00, 0x09, 0x2B, 0x31, 0x35,
+    0x35, 0x35, 0x31, 0x32, 0x33, 0x34, 0x04, 0x6B, 0x65, 0x70, 0x74, 0x04, 0x6D, 0x69, 0x6E, 0x69, 0x00, 0x00, 0x00,
+    0x00, 0x01, 0x01, 0x80, 0xEA, 0xE5, 0x18, 0xD1, 0x03, 0x00, 0x03, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01,
+    0x0D, 0x70, 0x68, 0x6F, 0x6E, 0x65, 0x73, 0x2F, 0x6B, 0x65, 0x70, 0x74, 0x2D, 0x36, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0xA0, 0x1F, 0x00, 0x00, 0x00, 0x08, 0x00, 0x00, 0x28, 0x00, 0x00, 0x03, 0x00, 0x00, 0x00, 0x00, 0x02,
+    0x00, 0x80, 0xC2, 0xD7, 0x2F, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00, 0x0B, 0x72, 0x65, 0x77, 0x69, 0x6E, 0x64, 0x2E,
+    0x73, 0x6E, 0x61, 0x70, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x03, 0x00, 0x00,
+    0x01, 0xB2, 0xF2, 0x19, 0x00, 0x00, 0x01, 0x03, 0x6E, 0x6F, 0x72, 0x44, 0x44, 0x44, 0x44, 0x44, 0x44, 0x44, 0x44,
+    0x44, 0x44, 0x44, 0x44, 0x44, 0x44, 0x44, 0x44, 0x44, 0x44, 0x44, 0x44, 0x44, 0x44, 0x44, 0x44, 0x44, 0x44, 0x44,
+    0x44, 0x44, 0x44, 0x44, 0x44, 0x01, 0x80, 0x89, 0x7A, 0x04, 0x05, 0x06, 0x02, 0x00, 0x55, 0x55, 0x55, 0x55, 0x55,
+    0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55,
+    0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x09, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66,
+    0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66, 0x66,
+    0x66, 0x66, 0x66, 0x01, 0x09, 0x00, 0x00, 0x80, 0x20, 0x00, 0x00, 0x03, 0x01, 0x00, 0x80, 0x40, 0x00, 0x13, 0x01,
+    0x00, 0x80, 0x80, 0x01, 0x00, 0x14, 0x01, 0x00, 0xC8, 0x01, 0x14, 0x68, 0x74, 0x74, 0x70, 0x3A, 0x2F, 0x2F, 0x65,
+    0x78, 0x61, 0x6D, 0x70, 0x6C, 0x65, 0x2E, 0x74, 0x65, 0x73, 0x74, 0x2F, 0x10, 0x74, 0x65, 0x78, 0x74, 0x2F, 0x76,
+    0x6E, 0x64, 0x2E, 0x77, 0x61, 0x70, 0x2E, 0x77, 0x6D, 0x6C, 0x06, 0x3C, 0x77, 0x6D, 0x6C, 0x2F, 0x3E, 0x01, 0x0D,
+    0x73, 0x69, 0x64, 0x3D, 0x31, 0x3B, 0x20, 0x50, 0x61, 0x74, 0x68, 0x3D, 0x2F, 0x01, 0x80, 0x80, 0x02, 0x01, 0x77,
+    0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77,
+    0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x77, 0x01, 0x80, 0x80, 0x04, 0x02, 0x01, 0x88,
+    0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88,
+    0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x88, 0x01, 0x80, 0x80, 0x14, 0x00, 0x14, 0x02,
+    0x03, 0x01, 0x02, 0x03, 0x04, 0x01, 0x80, 0x80, 0x18, 0x00, 0x19, 0x00, 0x01, 0x01, 0x80, 0x80, 0x1C, 0x00, 0x19,
+    0x02, 0x01, 0x04, 0x65, 0x63, 0x68, 0x6F, 0x01, 0x80, 0x80, 0x20, 0x00, 0x19, 0x01, 0x02, 0x01, 0x09, 0x74, 0x69,
+    0x6D, 0x65, 0x64, 0x20, 0x6F, 0x75, 0x74,
+];
+
+/// [`relay_log`] with the operator's streaming server on (`--net stream=on`; the kept options have the internet on a
+/// GPRS cell).
+fn stream_log() -> (ReplayHeader, Vec<ReplayRecord>) {
+    let (mut header, records) = relay_log();
+    header.options.net.cell.stream = true;
+    (header, records)
+}
+
 /// [`kept_log`] with the relay on (`--net relay=on`; the kept options have the host's internet on a GPRS cell), then a
 /// name's address from the host and three relay answers: a link opened, the far end's octets, a failure.
 fn relay_log() -> (ReplayHeader, Vec<ReplayRecord>) {
@@ -556,11 +600,12 @@ fn a_log_with_a_kept_sim_card_is_format_18() {
     }
 }
 
-/// The newest formats (options 7, replay 18), and each fixture's format number.
+/// The newest formats (options 8, replay 21), and each fixture's format number.
 #[test]
-fn the_formats_are_options_6_and_7_and_replay_10_to_19() {
-    assert_eq!((OPTIONS_FORMAT, REPLAY_FORMAT), (7, 19));
-    assert_eq!(Saved::ReplayLog.format(), 19);
+fn the_formats_are_options_6_to_8_and_replay_10_to_21() {
+    assert_eq!((OPTIONS_FORMAT, REPLAY_FORMAT), (8, 21));
+    assert_eq!(Saved::ReplayLog.format(), 21);
+    assert_eq!(LOG_20[4..6], 20u16.to_le_bytes(), "the fixture is format 20");
     assert_eq!(LOG_17[4..6], 17u16.to_le_bytes(), "the fixture is format 17");
     assert_eq!(LOG_14[4..6], 14u16.to_le_bytes(), "the fixture is format 14");
     assert_eq!(LOG_15[4..6], 15u16.to_le_bytes(), "the fixture is format 15");
@@ -849,11 +894,78 @@ fn a_relay_session_s_log_is_format_17_byte_for_byte() {
     assert_eq!(encode_replay_header(&all).unwrap()[4..6], 15u16.to_le_bytes());
 }
 
+/// `o` without the network's time, as every log before format 21 ran.
+fn untimed(mut o: SessionOptions) -> SessionOptions {
+    o.net.cell.time = NetTime::BEFORE;
+    o
+}
+
 /// The kept options with the Fun Shell fitted.
 fn fitted_options() -> SessionOptions {
     let mut o = kept_options();
     o.board.fitted = vec![Fitted::new("cover", "fun-shell")];
     o
+}
+
+/// A session with the network's time (the default since format 21) is written as format 21: the header in options
+/// format 8, then the headset jack and the time. It reads back as written, with the computer's clock and zone as the
+/// apps give them and with the headset jack. Every earlier format reads with the time off.
+#[test]
+fn a_log_with_the_network_s_time_is_format_21() {
+    let (mut header, records) = kept_log();
+    header.options = SessionOptions::default();
+    let log = log_of(&header, &records);
+    assert_eq!(log[4..6], 21u16.to_le_bytes(), "the network's time: format 21");
+    assert_eq!(
+        decode_replay(&log).expect("format 21 reads"),
+        (header.clone(), records.clone())
+    );
+    // the header ends with the jack (no) and the default time (on, no clock, UTC, no daylight saving); cut short there,
+    // it is refused
+    let head = encode_replay_header(&header).unwrap();
+    assert_eq!(head[head.len() - 5..], [0x00, 0x01, 0x00, 0x00, 0x00]);
+    assert_eq!(decode_replay(&head[..head.len() - 1]), Err(ProtoError::Decode));
+    // the apps' clock and zone, daylight saving and the headset jack read back as written
+    header.options.net.cell.time = NetTime {
+        on: true,
+        clock: Some(1_765_900_000),
+        zone_q: -20,
+        dst: 1,
+    };
+    header.headset_jack = true;
+    let log = log_of(&header, &records);
+    assert_eq!(log[4..6], 21u16.to_le_bytes());
+    assert_eq!(
+        decode_replay(&log).expect("format 21 reads"),
+        (header.clone(), records.clone())
+    );
+    // the time off but given a zone: still format 21, as an earlier format cannot hold it
+    header.options.net.cell.time = NetTime {
+        on: false,
+        zone_q: 8,
+        ..NetTime::BEFORE
+    };
+    let log = log_of(&header, &records);
+    assert_eq!(log[4..6], 21u16.to_le_bytes());
+    assert_eq!(decode_replay(&log).expect("format 21 reads").0, header);
+    // the earlier formats ran without the time
+    for fixture in [LOG_10, LOG_11, LOG_12, LOG_14, LOG_15, LOG_16, LOG_17, LOG_20] {
+        assert_eq!(decode_replay(fixture).unwrap().0.options.net.cell.time, NetTime::BEFORE);
+    }
+}
+
+/// A streaming session with the network's time is format 21 and reads back with both; without the time it is format 20,
+/// [`LOG_20`]'s bytes, as before.
+#[test]
+fn a_streaming_log_and_a_timed_one_both_read_back() {
+    let (mut header, records) = stream_log();
+    assert_eq!(log_of(&header, &records), LOG_20);
+    header.options.net.cell.time = NetTime::default();
+    let log = log_of(&header, &records);
+    assert_eq!(log[4..6], 21u16.to_le_bytes(), "the server and the time: format 21");
+    let back = decode_replay(&log).expect("format 21 reads");
+    assert!(back.0.options.net.cell.stream && back.0.options.net.cell.time.on);
+    assert_eq!(back, (header, records));
 }
 
 /// A session with an accessory fitted holds its options in format 7 (a header of format 11 or later) and reads back as
@@ -866,7 +978,7 @@ fn fitted_options_are_format_7_and_unfitted_ones_format_6_byte_for_byte() {
         fitted_options()
     );
     let (mut plain, _) = kept_log();
-    plain.options = SessionOptions::default();
+    plain.options = untimed(SessionOptions::default());
     assert_eq!(encode_replay_header(&plain).unwrap()[4..6], 10u16.to_le_bytes());
     // format 6 read into the current types: nothing fitted
     assert!(decode_replay(LOG_10).unwrap().0.options.board.fitted.is_empty());
@@ -1054,7 +1166,7 @@ fn a_format_10_replay_log_reads_and_writes_byte_for_byte() {
     assert_eq!(log_of(&header, &records)[4..6], 15u16.to_le_bytes());
 }
 
-/// Every other format is refused by its number, naming the file: 0 to 9 (no release wrote them) and any past 18. Only
+/// Every other format is refused by its number, naming the file: 0 to 9 (no release wrote them) and any past 20. Only
 /// the number is judged: the bytes after it are a valid format 10 log.
 #[test]
 fn every_other_format_is_refused_by_its_number() {
@@ -1073,19 +1185,71 @@ fn every_other_format_is_refused_by_its_number() {
     }
 }
 
-/// A refusal names the file, its format, why, and the formats this build reads.
+/// Refuse a log by its format number, just as a reader of formats 10 to 20 refuses format 21.
 #[test]
 fn a_refusal_says_why() {
     let say = |s, n| ProtoError::Format(s, n).to_string();
     assert_eq!(
         say(Saved::ReplayLog, 9),
         "the replay log is of format 9, from before the first release; this build reads formats \
-         10 to 19"
+         10 to 21"
     );
     assert_eq!(
-        say(Saved::ReplayLog, 20),
-        "the replay log is of format 20, a newer build's; this build reads formats 10 to 19"
+        say(Saved::ReplayLog, 22),
+        "the replay log is of format 22, a newer build's; this build reads formats 10 to 21"
     );
+}
+
+/// A session with the operator's streaming server (`--net stream=on` with the internet on a GPRS cell) is written as
+/// [`LOG_20`] and reads back as written: options format 8, which is format 7's bytes with one octet more, the
+/// server's switch (1) after the cell's internet field. [`LOG_20`] is [`LOG_17`] (the same session without the server)
+/// with format number 20, that octet and the headset flag. With the server off, or on where it cannot run (no GPRS, the internet off,
+/// the cell off), the log is the format it was, byte for byte, and reads back with the server off.
+#[test]
+fn a_streaming_session_s_log_is_format_20_byte_for_byte() {
+    let (header, records) = stream_log();
+    assert_eq!(log_of(&header, &records), LOG_20);
+    assert_eq!(
+        decode_replay(LOG_20).expect("format 20 reads"),
+        (header.clone(), records.clone())
+    );
+    // The headset flag follows the header, before the first record.
+    let mut as_17 = LOG_20.to_vec();
+    assert_eq!(as_17.remove(347), 0);
+    // The remaining difference from format 17 is the switch in the options and the format number.
+    as_17[4..6].copy_from_slice(&17u16.to_le_bytes());
+    let at = (0..as_17.len())
+        .find(|&k| as_17[..k] == LOG_17[..k] && as_17[k + 1..] == LOG_17[k..])
+        .expect("one octet more than format 17");
+    assert_eq!((at, as_17[at]), (95, 1), "the switch, after the cell's internet field");
+    // the server off: the old format, byte for byte
+    let mut off = header.clone();
+    off.options.net.cell.stream = false;
+    assert_eq!(log_of(&off, &records), LOG_17);
+    // on where it cannot run: written as off, the old format, read back off
+    for cannot in [
+        |c: &mut CellOptions| c.gprs = false,
+        |c: &mut CellOptions| c.internet = Internet::Off,
+        |c: &mut CellOptions| c.on = false,
+    ] {
+        let mut on = header.clone();
+        cannot(&mut on.options.net.cell);
+        let mut written_off = on.clone();
+        written_off.options.net.cell.stream = false;
+        let log = log_of(&on, &records);
+        assert_ne!(log[4..6], 20u16.to_le_bytes());
+        assert_eq!(log, log_of(&written_off, &records), "as with the server off");
+        let (back, back_records) = decode_replay(&log).unwrap();
+        assert!(!back.options.net.cell.stream, "read back off");
+        assert_eq!(back_records, records);
+    }
+    // the operator's own internet carries the server too
+    let mut operator = header;
+    operator.options.net.cell.internet = Internet::Operator;
+    operator.options.net.cell.relay = false;
+    let log = log_of(&operator, &records);
+    assert_eq!(log[4..6], 20u16.to_le_bytes());
+    assert_eq!(decode_replay(&log).unwrap(), (operator, records));
 }
 
 /// A log too short for its magic or its format, or of another magic, is refused before its header is read; a log cut
@@ -1142,6 +1306,45 @@ fn a_plug_is_written_as_format_10_wrote_it() {
     );
     assert_eq!(PlugAt::new("sim", "sim-card").recorded(), Some(2));
     assert_eq!(PlugAt::new("sim", "charger").recorded(), None);
+}
+
+#[test]
+fn format_20_needs_a_running_streaming_server() {
+    // The format-20 fixture's GPRS and streaming switches. A header claiming a server on a cell
+    // without GPRS could not be written back with the same options.
+    for at in [82, 95] {
+        let mut bytes = LOG_20.to_vec();
+        assert_eq!(bytes[at], 1);
+        bytes[at] = 0;
+        assert_eq!(decode_replay(&bytes), Err(ProtoError::Decode));
+    }
+}
+
+#[test]
+fn a_streaming_log_keeps_the_headset_flag_and_the_records_after_it() {
+    use ngfxe_emu_proto::{PlugAction, PlugAt};
+
+    for jack in [false, true] {
+        let (mut header, mut records) = stream_log();
+        header.headset_jack = jack;
+        if jack {
+            records.push(ReplayRecord {
+                epoch: 2,
+                step: 4_096,
+                entry: ReplayEntry::Command(Command::Plug {
+                    what: PlugAt::new("headset-jack", "headset"),
+                    action: PlugAction::In,
+                }),
+            });
+        }
+        let mut bytes = encode_replay_header(&header).unwrap();
+        assert_eq!(bytes[4..6], 20u16.to_le_bytes());
+        assert_eq!(bytes.pop(), Some(u8::from(jack)));
+        assert!(decode_replay(&bytes).is_err());
+        bytes.push(2);
+        assert!(decode_replay(&bytes).is_err());
+        assert_eq!(decode_replay(&log_of(&header, &records)).unwrap(), (header, records));
+    }
 }
 
 #[test]

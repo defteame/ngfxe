@@ -119,7 +119,8 @@ command -v cargo >/dev/null || fail "cargo, after rustup"
 
 step "ngfxe, built from the source"
 export CARGO_TARGET_DIR="$W/target"
-(cd "$W/src" && cargo build --release --locked --offline -p ngfxe-cli) || fail "the build"
+# The hosted factory also builds the images offered only on dev.
+(cd "$W/src" && cargo build --release --locked --offline -p ngfxe-cli --features tiku) || fail "the build"
 ngfxe="$W/target/release/ngfxe"
 
 step "the dies"
@@ -127,7 +128,7 @@ export NGFXE_FIRMWARES="$W/firmwares" NGFXE_CORPUS="$W/corpus" NGFXE_LIBRARY="$W
 mkdir -p "$NGFXE_FIRMWARES" "$NGFXE_CORPUS"
 "$ngfxe" library index || fail "the library index"
 jq '{schema: "ngfxe.links/1", method: "PUT", until: "",
-     links: (.put | with_entries(select(.key | test("\\.(nor\\.gz|stamp\\.json)$|^manifest\\.json$"))))}' \
+     links: (.put | with_entries(select(.key | test("\\.([a-z0-9]{1,16}\\.gz|stamp\\.json)$|^manifest\\.json$"))))}' \
   "$W/links.json" >"$W/upload.json"
 mapfile -t builds < <(jq -r '.builds[]' "$W/links.json")
 (cd "$W" && "$ngfxe" factory publish --out "$W/out" --upload "$W/upload.json" "${builds[@]}") || fail "the factory"

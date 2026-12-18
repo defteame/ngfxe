@@ -105,6 +105,8 @@ pub(crate) enum DueModel {
     Cbus,
     /// The UIF.
     Uif,
+    /// The codec interface fed by the MCU, on a die whose main processor sends sound.
+    Wave,
     /// BRAIN.
     Brain,
     /// The ACCIF.
@@ -137,6 +139,7 @@ impl DueModel {
             DueModel::Uem => "the run before ended at a due device phase: the UEM's",
             DueModel::Cbus => "the run before ended at a due device phase: the CBUS's",
             DueModel::Uif => "the run before ended at a due device phase: the UIF's",
+            DueModel::Wave => "the run before ended at a due device phase: the MCU's sound's",
             DueModel::Brain => "the run before ended at a due device phase: BRAIN's",
             DueModel::Accif => "the run before ended at a due device phase: the ACCIF's",
             DueModel::Rx => "the run before ended at a due device phase: the receive path's (the MFI's)",

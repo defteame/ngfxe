@@ -45,6 +45,8 @@ ngfxe-fw-mcu = { workspace = true }
 ngfxe-fw-write = { workspace = true }
 # an image's SHA-256; a die's FNV-1a-64 as a snapshot names it
 ngfxe-digest = { workspace = true }
+# a memory card's size, off its file
+ngfxe-card = { workspace = true }
 # skin save and draft files, base64 in the message
 ngfxe-bytes = { workspace = true }
 serde = { workspace = true }

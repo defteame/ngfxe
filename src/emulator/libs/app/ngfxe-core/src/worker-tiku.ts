@@ -17,4 +17,4 @@ startMakers(
       name: `ngfxe-xlat-maker-${i}`,
     }),
 );
-await runCoreWorker(glue);
+await runCoreWorker(glue, true);

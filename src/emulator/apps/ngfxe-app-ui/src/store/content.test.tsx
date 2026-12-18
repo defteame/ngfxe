@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import { App } from "../app/App";
 import { ngMock, renderIn, started, until } from "../test/harness";
-import { CONTENT_INSTALLABLE, ended, INSTALLABLE, stageWords } from "./content";
+import { CONTENT_INSTALLABLE, ended, INSTALLABLE, ON_THE_PHONE, stageWords } from "./content";
 
 const jar = () => new File([new Uint8Array([0x50, 0x4b, 3, 4])], "Game.jar");
 const nor = () => new File([new Uint8Array([0xff, 0xff, 0xff, 0xff])], "phone.nor");
@@ -148,7 +148,16 @@ describe("what installs on a phone", () => {
     });
     const group = await screen.findByText((_, el) => el?.hasAttribute("data-installable") === true);
     expect(group).toHaveTextContent(`${CONTENT_INSTALLABLE}. Drop them on the page or choose them here.`);
-    for (const kind of ["Java apps", "ringtones", "pictures", "business cards", "calendar entries"]) {
+    for (const kind of [
+      "Java apps",
+      "music",
+      "video clips",
+      "ringtones",
+      "recordings",
+      "pictures",
+      "business cards",
+      "calendar entries",
+    ]) {
       expect(CONTENT_INSTALLABLE).toContain(kind);
       expect(INSTALLABLE).toContain(kind);
     }
@@ -158,9 +167,10 @@ describe("what installs on a phone", () => {
     expect(screen.getByRole("button", { name: "Install content…" })).toBeInTheDocument();
     // a skin installs from Look and feel and the Skins page: not among the phone's content
     expect(screen.queryByRole("button", { name: "Install a skin…" })).toBeNull();
+    // on the running phone's view the overlay says the rule, not the kinds: what the phone takes it says itself
     const d = dragOf([jar()]);
     fireEvent.dragEnter(document.body, { dataTransfer: d });
-    expect(document.querySelector("[data-drop-overlay]")).toHaveTextContent(INSTALLABLE);
+    expect(document.querySelector("[data-drop-overlay]")).toHaveTextContent(ON_THE_PHONE);
   });
 });
 
@@ -174,7 +184,7 @@ describe("a drop goes by what it holds", () => {
       fireEvent.dragEnter(target, { dataTransfer: d });
       fireEvent.dragOver(target, { dataTransfer: d });
       // the browser types nothing here: the overlay says the rule
-      expect(screen.getByText("Drop to install or add")).toBeTruthy();
+      expect(screen.getByText("Drop to put on the phone")).toBeTruthy();
       const n = h.store.getState().content.view?.items.length ?? 0;
       fireEvent.drop(target, { dataTransfer: d });
       await until(() => (h.store.getState().content.view?.items.length ?? 0) === n + 1);
@@ -183,18 +193,16 @@ describe("a drop goes by what it holds", () => {
     expect(keys(h).some((k) => k.endsWith("Game.jar"))).toBe(false);
   });
 
-  it("does both with content and firmware together, and says so", async () => {
+  it("on a running phone's view takes a flash image for the phone's content too, never for firmware", async () => {
     const h = await started(undefined, ngMock());
     await h.store.getState().powerOn();
     renderIn(h, <App />);
     const d = dragOf([jar(), nor()]);
     fireEvent.dragEnter(document.body, { dataTransfer: d });
     fireEvent.drop(document.body, { dataTransfer: d });
-    await until(
-      () => (h.store.getState().content.view?.items.length ?? 0) === 1 && keys(h).includes("images/phone.nor"),
-    );
-    expect(keys(h).some((k) => k.endsWith("Game.jar"))).toBe(false);
-    expect(h.store.getState().notice?.text).toBe("Queued Game.jar; added phone.nor");
+    await until(() => (h.store.getState().content.view?.items.length ?? 0) === 2);
+    expect(h.store.getState().content.view?.items.map((i) => i.title)).toEqual(["Game.jar", "phone.nor"]);
+    expect(keys(h)).not.toContain("images/phone.nor");
   });
 
   it("with no phone, refuses the content with a line and still takes the firmware in", async () => {
@@ -222,7 +230,7 @@ describe("a drop goes by what it holds", () => {
     fireEvent.dragLeave(document.body, { dataTransfer: typed });
     await act(() => h.store.getState().powerOn());
     fireEvent.dragEnter(document.body, { dataTransfer: typed });
-    expect(screen.getByText("Drop to install on the phone")).toBeTruthy();
+    expect(screen.getByText("Drop to put on the phone")).toBeTruthy();
     expect(document.querySelector("[data-drop-overlay]")?.getAttribute("data-drop-overlay")).toBe("install");
   });
 });

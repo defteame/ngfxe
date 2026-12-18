@@ -9,12 +9,11 @@ use core::ops::Range;
 
 use ngfxe_fmt_pm::filemanager::{FileManager, Object, REC_FILES, REC_OBJ, ROOT_PARENT};
 use ngfxe_fmt_pm::store::REC_HDR;
-use ngfxe_fmt_pm::{Geometry, Scan, Space};
+use ngfxe_fmt_pm::{Scan, Space};
 use ngfxe_media::{Hint, Whole, sniff, whole};
 
 use crate::entry::{Attrs, Entry, EntryId, Folder, Mark, Marks, PhoneTime, Store};
-use crate::layout::range;
-use crate::{MAX_DEPTH, Piece};
+use crate::{Layout, MAX_DEPTH, Piece};
 
 /// What an object's id is or'ed with in the phone's own file service, and in a parent's field.
 const SERVICE: u32 = 0x0001_0000;
@@ -25,8 +24,8 @@ pub(crate) struct Objects<'a> {
     fm: FileManager<'a>,
     /// Where each record of the FileManager's lies, by its id and sub-index.
     at: BTreeMap<(u16, u16), Vec<Range<usize>>>,
-    /// The length of each of those records' data, by its header's address.
-    len: BTreeMap<u32, u32>,
+    /// Where each of those records' data is in the image, by its header's address.
+    data_at: BTreeMap<u32, Range<usize>>,
     /// The records there are two live copies of.
     twice: BTreeSet<(u16, u16)>,
     /// The object each data record belongs to: the first that names it. The phone gives each file its own, so a second
@@ -42,16 +41,18 @@ fn object_id(id: EntryId) -> Option<u16> {
 }
 
 impl<'a> Objects<'a> {
-    pub(crate) fn read(space: &Space<'a>, geometry: &Geometry, records: &Scan) -> Objects<'a> {
+    pub(crate) fn read(space: &Space<'a>, layout: &Layout, records: &Scan) -> Objects<'a> {
         let fm = FileManager::read(space, records);
         let mut at: BTreeMap<(u16, u16), Vec<Range<usize>>> = BTreeMap::new();
-        let mut len = BTreeMap::new();
+        let mut data_at = BTreeMap::new();
         for r in records.records.iter().chain(&records.replaced) {
             if (r.id == REC_OBJ || REC_FILES.contains(&r.id))
-                && let Some(range) = range(r.addr, r.total)
+                && let Some(range) = layout.range(r.addr, r.total)
             {
                 at.entry((r.id, r.sub)).or_default().push(range);
-                len.insert(r.addr, r.len);
+                if let Some(data) = r.addr.checked_add(REC_HDR).and_then(|a| layout.range(a, r.len)) {
+                    data_at.insert(r.addr, data);
+                }
             }
         }
         let mut owner = BTreeMap::new();
@@ -61,19 +62,20 @@ impl<'a> Objects<'a> {
         let categories: BTreeSet<u8> = REC_FILES
             .iter()
             .chain(&[REC_OBJ])
-            .filter_map(|id| geometry.type_of(*id))
+            .filter_map(|id| layout.geometry.type_of(*id))
             .map(|t| t.category)
             .collect();
-        let pages = geometry
+        let pages = layout
+            .geometry
             .device(0)
             .into_iter()
             .filter(|p| p.category.is_some_and(|c| categories.contains(&c)))
-            .filter_map(|p| range(p.addr, p.sector))
+            .filter_map(|p| layout.range(p.addr, p.sector))
             .collect();
         Objects {
             fm,
             at,
-            len,
+            data_at,
             twice: records.twice.clone(),
             owner,
             spans: pages,
@@ -134,7 +136,7 @@ impl<'a> Objects<'a> {
             .into_iter()
             .flatten()
             .filter_map(|a| {
-                let range = range(a.checked_add(REC_HDR)?, *self.len.get(a)?)?;
+                let range = self.data_at.get(a)?.clone();
                 let piece = Piece { at, range };
                 at = at.saturating_add(piece.range.len() as u64);
                 Some(piece)

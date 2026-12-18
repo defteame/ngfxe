@@ -17,8 +17,25 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         }
     }
 
-    /// Drops the links in the code into entry `to` (a closed resume point) and keeps the others: dropping the whole
-    /// generation at every close left ~1.2 M links of a call for the dispatcher to follow again.
+    /// Drops the links in the code into every entry of variant `r` (its start and its resume points), a block about to
+    /// be dropped, and keeps the others: every other link leads to a live block verified at this code epoch, as when it
+    /// was set. Dropping the whole generation at each useless block left the media rows' links (~40-220 K a run) for
+    /// the dispatcher to follow and set again.
+    pub(super) fn unlink_variant(&mut self, r: Ref) {
+        if !self.in_code() {
+            return;
+        }
+        let entries = self.cache.get(r).map_or(0, |v| v.resumes.len());
+        for e in 0..=entries {
+            if let Ok(e) = u16::try_from(e) {
+                self.unlink_into((r, e));
+            }
+        }
+    }
+
+    /// Drops the links in the code into entry `to` (a closed resume point, an entry of a block being dropped) and keeps
+    /// the others: dropping the whole generation at every close left ~1.2 M links of a call for the dispatcher to follow
+    /// again.
     pub(super) fn unlink_into(&mut self, to: Entry) {
         let Some(ks) = self.incoming.remove(&to) else {
             return;
@@ -270,11 +287,13 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
                 t
             }
             _ => {
-                // nothing found here before for this key, and no block made since: nothing again (an end into the
-                // interpreter's code looks up once)
+                // nothing found here before for this key at this pc, with nothing placed at the pc and the code epoch the
+                // same since: nothing again (an end into the interpreter's code looks up once; a block made at another pc
+                // leaves it be)
                 let key = Key::of(regs);
-                let mark = (self.cache.made.wrapping_add(self.cache.unparked) << 32) | (key.hash() >> 32) | 1;
+                let mark = miss_mark(self.cache.placed_at(pc), self.epoch, key, pc);
                 if ex.miss == mark {
+                    self.stats.misses[1] += 1;
                     return None;
                 }
                 let exit_key = v
@@ -287,6 +306,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
                     if let Some(e) = self.cache.get_mut(r).and_then(|v| v.exits.get_mut(usize::from(site))) {
                         e.miss = mark;
                     }
+                    self.stats.misses[0] += 1;
                     return None;
                 };
                 self.stats.dynamic += u64::from(!checks.is_empty());

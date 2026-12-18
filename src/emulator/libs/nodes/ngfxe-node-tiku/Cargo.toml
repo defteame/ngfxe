@@ -34,9 +34,13 @@ ngfxe-ip-tiku = { workspace = true }
 ngfxe-ip-lead3 = { workspace = true }
 # the two DSPs, each a Lead3 agent over the node's bus
 ngfxe-subsys-lead3 = { workspace = true }
-# memories, the trace window, the power chip, the current gauge, the FM tuner, the IrDA transceiver, the panel
+# memories, the trace window, the power chip, the current gauge, the FM tuner, the IrDA transceiver, the panel, the
+# camera's sensor
+ngfxe-part-camera = { workspace = true }
 ngfxe-part-display = { workspace = true }
 ngfxe-part-mem = { workspace = true }
+# the memory card's image, as the session lays it
+ngfxe-card = { workspace = true }
 # the built-in test card behind the T=0 engine
 ngfxe-part-sim = { workspace = true }
 ngfxe-part-trace = { workspace = true }
@@ -53,11 +57,41 @@ ngfxe-um = { workspace = true }
 ngfxe-gsm = { workspace = true }
 # the built-in sounds the call's far end plays: their identities (src/sounds.rs)
 ngfxe-sounds = { workspace = true }
+# the MCU's translator: the engine, the TI925T's front end and its dispatcher (src/mcu_xlat.rs)
+ngfxe-xlat = { workspace = true, optional = true }
+ngfxe-xlat-arm = { workspace = true, optional = true }
+# the DSPs' translator: the Lead3's front end and its dispatcher (src/dsp_xlat.rs), with the A-DSP's hardware extensions
+# (`copr()`) in its blocks (the feature `copr`: this node turns it on, so every build with this family has it)
+ngfxe-xlat-c55x = { workspace = true, optional = true, features = ["copr"] }
 
 [features]
 # LLE mode's half: the DSP cores. Without it the node builds with both cores held in reset.
 dsp-lle = ["ngfxe-subsys-lead3/dsp-lle", "ngfxe-emu-core/dsp-lle"]
+# The MCU's and the DSPs' translators, native (`src/mcu_xlat.rs`, `src/dsp_xlat.rs`, on by default; the speed switches
+# `mcu-xlat` and `dsp-xlat` turn them off). Turned on through the assembly's `xlat-native`. Nothing on wasm32.
+xlat-native = ["dsp-lle", "dep:ngfxe-xlat", "dep:ngfxe-xlat-arm", "dep:ngfxe-xlat-c55x", "dep:ngfxe-xlat-native"]
+# The DSPs' translator in the browser: the run-time wasm executor, through the assembly's `xlat-wasm`.
+xlat-wasm = ["dsp-lle", "dep:ngfxe-xlat", "dep:ngfxe-xlat-c55x", "dep:ngfxe-xlat-wasm"]
+# The MCU's translator in the browser, through the assembly's `mcu-xlat-wasm`.
+mcu-xlat-wasm = ["xlat-wasm", "dep:ngfxe-xlat-arm"]
+
+# `build.rs` names the translators' builds (`cfg(mcu_xlat)`, `cfg(dsp_xlat)`) by the same conditions as these two tables
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# the translator's desktop executor, the hardware extensions' call in its blocks
+ngfxe-xlat-native = { workspace = true, optional = true, features = ["copr"] }
+
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+# the translators' browser executor, the hardware extensions' call in its modules
+ngfxe-xlat-wasm = { workspace = true, optional = true, features = ["copr"] }
 
 [dev-dependencies]
 # a registered board's resolved node, from the family crate (not the catalogue's feature)
 ngfxe-products-tiku = { workspace = true }
+# the Lead3's encoder, for the tests' DSP programs built in code (tests/dsp_runs.rs)
+ngfxe-isa-c55x = { workspace = true }
+# the MCU's translator for this crate's tests (tests/mcu_runs.rs)
+ngfxe-node-tiku = { workspace = true, features = ["xlat-native"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+# the browser maker's side natively (`xlat_maker`'s routing unit tests)
+ngfxe-xlat-wasm = { workspace = true, features = ["copr"] }

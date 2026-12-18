@@ -98,7 +98,7 @@
     "failures": ["panic", "core_died", "load_error", "phone_failed"],
     "dsp": ["hle", "lle"],
     "phones": "a model's id from models (or NGFXE_GW_COUNT_MODELS's, which replace them); another is counted as other",
-    "models": ["5100", "6220", "6610i", "7250", "7250i"],
+    "models": ["1600", "2300", "3100", "3220", "5140", "6020", "6220", "6610i", "7250i", "8310"],
     "rate": { "burst": 3, "refill_s": 300 }
   },
   "diag": {

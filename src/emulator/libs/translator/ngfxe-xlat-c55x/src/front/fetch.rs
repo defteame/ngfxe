@@ -159,12 +159,14 @@ impl Tx {
     }
 
     /// `Lead3::setup_due` after the bundle just committed: it set a single repeat up, or moved the queue a local loop
-    /// occupies to a running loop's (the loop context and the queue known before and after it).
+    /// occupies to a running loop's (the loop context and the queue known before and after it; a context known to set
+    /// no single repeat up, `BundleState::no_setup`, may be a value of the run).
     pub(super) fn setup_due(&self) -> Translated<bool> {
-        let lc = self
-            .b
-            .known(Field::LOOP_CTX)
-            .ok_or(no("the loop context unknown after a bundle"))?;
+        let lc = match self.b.known(Field::LOOP_CTX) {
+            Some(lc) => lc,
+            None if self.bundle.no_setup => 0,
+            None => return Err(no("the loop context unknown after a bundle")),
+        };
         let q = [
             self.b
                 .known(Field::IBQ0)

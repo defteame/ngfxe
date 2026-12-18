@@ -1,0 +1,78 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+
+# The sound
+
+What the host hears of a phone, and how loud. The machine's other parts are on [the machine](machine.md) page.
+
+## One stream
+
+A node gives the host one mono 16 kHz stream in guest time, its mixer (`ngfxe-part-audio`'s `Audio`, with its
+`audio` section). The guest never reads it. The runner renders it every 10 ms and at a run's end, and `--audio-out`
+writes it to a WAV file.
+
+Its sources on a UPP phone:
+
+| Source | What feeds it |
+|---|---|
+| `dsp` | In LLE mode, the codec interface's words (`ngfxe-ip-upp`'s `uif::codec`), a clip a frame. With the stand-in, its tones and clips. A call's far end where ngfxe plays it itself. |
+| `dsp-midi` | The stand-in's MIDI synthesiser. |
+| `buzzer` | The UEM's buzzer driver (the 8310), and the FM station. |
+
+The TIKU node has one source, its codec interface.
+
+## The way out on the phone
+
+On the phone, the DSP's words reach the companion's converter and then one amplifier and an output select:
+
+- the UEM family (UEM 4.4, UEMK, UEMK_EDGE): `AudioCtrlR`'s `GainCtrl`, 0 to -30 dB in 2 dB steps, then EAR, HF or
+  XEAR [C:fw: Phoenix's "UEM Audio" help];
+- the UEMEK: a left attenuator, 0 to -50 dB in 2 dB steps, before EAR, HF or XEAR; or its own loudspeaker amplifier,
+  -40 to +6 dB in 2 dB steps [C:fw: Phoenix's BB4.5 audio routing for the UEME]. That they sit in its second device's
+  registers 0x15 to 0x17 is [D]: each field the firmware writes sits where the tool puts the field of that name, and
+  moves as the name says [C:run]. No document names the registers.
+
+The earpiece hangs on EAR. The loudspeaker hangs on XEAR, HF or the UEMEK's amplifier, often through an amplifier of
+its own with a fixed gain (the LM4855's 12 dB on the 6220, 6610i and 7250i; an LM4890 on the 3100; an LM4667 on the
+5140). The firmware writes the companion's code for each sound: a ringing tone at its ringing volume, key tones at
+theirs, a call at the call's volume.
+
+## The level
+
+The node plays each sound at the gain the phone's own code gives it, against the code the phone writes for that
+sound at its defaults (`ngfxe-pmic-uem`'s `level`):
+
+1. The companion's registers say where the sound goes now: the output, whether the microphone's converter is on (a
+   call), and the amplifier's code (`Uem::sound_out`).
+2. The board names, for each of its sounds, that way out and code at the sound's default setting: its volume
+   references (`UemSetup::volume`), read from the firmware's writes at its defaults [C:run]. A ringing tone, key
+   tones and a call each have one, apart by their output or by the microphone.
+3. The sound plays at the difference of the two codes' gains, from the part's table (`level::volume_q16`). At the
+   default it plays as its words come, sample for sample.
+
+A sound with no setting of its own (the start-up tune, a ringing tone's lead-in, the tone at a call's end) plays by its
+code against the reference of its way out. A way out with no reference, and a board with none, play as the words come.
+
+Where the gain applies:
+
+- in LLE mode, to each codec clip, at the codes when the clip goes to the mixer. A call's far end comes through the
+  codec too;
+- with the stand-in, to its two sources as the mixer renders them, at the codes of each render (every 10 ms), so a
+  tone or a note already sounding follows the volume. The firmware often starts a tone and then writes its code, so
+  the level cannot be taken when the tone starts. A call's far end that ngfxe plays itself is on the `dsp` source;
+- on the TIKU node, to its codec clips.
+
+The fixed stages after an output are left out. They multiply a sound at its default and at any other volume alike, so
+the difference is the companion's alone. The earpiece and the loudspeaker themselves are not modelled, nor how loud
+one is against the other.
+
+The references are the board's. A build that writes another code at a default (the 6020's 03.52 opens a call 12 dB
+above its 05.22) plays by that code against them. They are not in the machine digest: they change no die or
+snapshot, and the guest never sees the level.
+
+## The buzzer and the radio
+
+The 8310 rings through its buzzer. Its level is the pulse width the firmware sets (`BPWMR`), and its sound the
+buzzer's response (`BuzzerPart`).
+
+The FM station follows the early UEM's radio route (`Uem::fm_gain`), on the 8310. On the other phones it plays as it
+comes at every volume ([known limitations](../reference/known-limitations.md)).

@@ -36,4 +36,6 @@ ureq = { workspace = true }
 [dev-dependencies]
 # the stand-in the object store's tests publish to
 ngfxe-images-publish = { workspace = true, features = ["stand-in"] }
+# a published index signed, as a registry signs its own
+ngfxe-signing = { workspace = true }
 ngfxe-testkit = { workspace = true }

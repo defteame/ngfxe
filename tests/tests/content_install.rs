@@ -8,7 +8,8 @@
 //! - by infrared folder browsing: a MIDI file into Gallery › Tones and a Java app into a folder SETPATH makes in
 //!   Applications; without infrared (the 3220's 06.22), the tone over the cable;
 //! - each read back over the cable (`0x14`: a folder's children; `0x68`: an entry by path);
-//! - refused, nothing sent: an AMR recording, a JAR over the build's limit, a JAD that disagrees with its JAR;
+//! - an AMR recording into Gallery › Recordings where the build keeps recordings (the 6230), else refused;
+//! - refused, nothing sent: a JAR over the build's limit, a JAD that disagrees with its JAR;
 //! - the session's log replayed by `ngfxe run --replay` to the same machine in every D4SN section;
 //! - `ngfxe run --install` at power-on: its lines, its exit, its log replayed.
 //!
@@ -319,13 +320,25 @@ impl Driven {
 }
 
 /// The keys that open the first game from the idle screen (`java-game` in `tests/scenarios/scenarios.toml`): Menu ›
-/// Games › Select game › Options › Open; on the `rh37` menus Menu › Applications › Games › Select game, then Open (the
-/// middle key). 06.34, `rh37` and the 5140 ask for the time and date first on an unset clock (a note, the time, its
-/// zone GMT, the date).
+/// Games › Select game › Options › Open; on the `rh37` and `rm30` menus Menu › Applications › Games › Select game, then
+/// Open (the middle key). 06.34, `rh37`, `rm30` and the 5140 ask for the time and date first on an unset clock (a note,
+/// the time, its zone GMT, the date).
 fn open_first_game(build: &str) -> Vec<&'static str> {
-    if menus_of(build) == "rh37" {
+    if build == ngfxe_tests::tiku::BUILD {
+        // the 6230: Menu › Applications (item 8), the time, its zone and the date as they are, Games, Select game, Open
         let mut k = vec!["select"];
         k.extend(["down"; 7]);
+        k.extend(["select", "rest-long", "select", "select", "select", "rest-long"]);
+        k.extend(["select", "select", "rest-long", "select"]);
+        return k;
+    }
+    if matches!(menus_of(build), "rh37" | "rm30") {
+        let mut k = vec!["select"];
+        // Applications: the eighth item, the ninth past the 6020's Push to talk
+        k.extend(["down"; 7]);
+        if menus_of(build) == "rm30" {
+            k.push("down");
+        }
         k.extend([
             "select",
             "select",
@@ -454,13 +467,16 @@ fn drive(test: &str, build: &str, die: &Path, dir: &Path, keep: Option<&Path>) -
         caps.id, build,
         "{test}: the caps found for the image are another build's"
     );
+    if build == ngfxe_tests::tiku::BUILD {
+        d.run_to(ngfxe_tests::tiku::AT_REST);
+    }
     d.rest(100_000_000, 3_000_000_000);
     assert!(
         !d.s.link_open(LinkId::FBUS) && !d.s.link_open(LinkId::IR),
         "{test}: opened with no link"
     );
-    // over the cable: the game, a picture and three refusals (the big JAR is 90,000 bytes, or past the build's bound
-    // where that is higher)
+    // over the cable: the game, a picture, an AMR recording (in or refused) and two refusals (the big JAR is 90,000 bytes,
+    // or past the build's bound where that is higher)
     let game = synth::jar("NgGame", GAME_RGB, "Nokia-MIDlet-Category: Game\r\n");
     let one = synth::jar("NgOne", 1, "");
     let gif = synth::gif();
@@ -506,7 +522,35 @@ fn drive(test: &str, build: &str, die: &Path, dir: &Path, keep: Option<&Path>) -
         "{test}: {}",
         stage_words(&items)
     );
-    let refused: Vec<(&str, &str)> = items[2..]
+    // an AMR recording: in its folder where the build keeps recordings (the 6230), else not this build's content
+    let recording = caps
+        .routes_of(ContentKind::Amr)
+        .find(|r| r.transport == ngfxe_desc::content::Transport::Fbus)
+        .map(|r| r.lands);
+    let recorded = match recording {
+        Some(lands) => format!("voice.amr in {lands}"),
+        None => String::from("voice.amr refused"),
+    };
+    match recording {
+        Some(lands) => assert_eq!(
+            words[2].1,
+            &Stage::Installed {
+                words: format!("voice.amr: in {lands}")
+            },
+            "{test}: {}",
+            stage_words(&items)
+        ),
+        None => assert_eq!(
+            words[2].1,
+            &Stage::Refused {
+                words: format!("{} does not take an AMR recording", caps.title),
+                by: RefusedBy::Check
+            },
+            "{test}: {}",
+            stage_words(&items)
+        ),
+    }
+    let refused: Vec<(&str, &str)> = items[3..]
         .iter()
         .map(|i| match &i.stage {
             Stage::Refused {
@@ -516,19 +560,18 @@ fn drive(test: &str, build: &str, die: &Path, dir: &Path, keep: Option<&Path>) -
             s => panic!("{test}: {} not refused by the check: {s:?}", i.title),
         })
         .collect();
-    assert_eq!(refused.len(), 3, "{test}: {refused:?}");
-    assert_eq!(refused[0].1, "an AMR recording: no phone here takes one as content");
+    assert_eq!(refused.len(), 2, "{test}: {refused:?}");
     assert!(
-        refused[1].1.contains("runs suites of at most") && refused[1].1.contains("broken"),
+        refused[0].1.contains("runs suites of at most") && refused[0].1.contains("broken"),
         "{test}: {}",
-        refused[1].1
+        refused[0].1
     );
     assert!(
-        refused[2]
+        refused[1]
             .1
             .contains("the JAD says MIDlet-Name is \"NgTwo\" and the JAR's manifest says \"NgOne\""),
         "{test}: {}",
-        refused[2].1
+        refused[1].1
     );
     let game_stages = &d.pump.stages[&items[0].id];
     // checked: queued as the bare "waiting" (later stages say what they wait for)
@@ -552,13 +595,18 @@ fn drive(test: &str, build: &str, die: &Path, dir: &Path, keep: Option<&Path>) -
     let pic = d.holds(caps, FsFolder::Graphics, "NgPic.gif");
     assert!(pic.is_some(), "{test}: no NgPic.gif in Graphics");
     keep_screen(&d, keep, "1-installed");
-    if caps.transport(ngfxe_desc::content::Transport::Irda).is_none() {
+    // no folder by infrared (no infrared, or an inbox alone, as the 6020's): the tone over the cable too
+    let tone_by_ir = caps
+        .routes_of(ContentKind::Midi)
+        .any(|r| r.transport == ngfxe_desc::content::Transport::Irda);
+    if !tone_by_ir {
         return over_the_cable_alone(test, build, &mut d, dir, keep, &game);
     }
     // infrared on by keys, then the tone by folder browsing
     for k in infrared_on(build) {
         d.press(&k);
     }
+    keep_screen(&d, keep, "2-infrared-on");
     let tone = synth::midi(&[60, 64, 67, 72]);
     let items = d.install(
         vec![ContentFile::new("NgTone.mid", tone.clone())],
@@ -575,11 +623,13 @@ fn drive(test: &str, build: &str, die: &Path, dir: &Path, keep: Option<&Path>) -
         d.pump.said
     );
     assert!(d.s.link_open(LinkId::IR), "{test}: the install opened the IrDA link");
-    let tones = caps.folder(FsFolder::Tones).expect("tones").id.expect("tones: its id");
-    let listed = d.listing(tones);
-    let got = listed.iter().find(|(n, _, _)| n == "NgTone.mid");
-    assert!(got.is_some(), "{test}: Tones holds {listed:?}");
-    let (_, size, fs_type) = got.cloned().unwrap_or_default();
+    let got = d.holds(caps, FsFolder::Tones, "NgTone.mid");
+    assert_eq!(
+        got.map(|(size, _)| size as usize),
+        Some(tone.len()),
+        "{test}: NgTone.mid in Tones"
+    );
+    let (size, fs_type) = got.unwrap_or_default();
     let tone_stages = &d.pump.stages[&items[0].id];
     assert!(
         tone_stages
@@ -587,51 +637,12 @@ fn drive(test: &str, build: &str, die: &Path, dir: &Path, keep: Option<&Path>) -
             .any(|s| matches!(s, Stage::WaitingLink { words } if words.contains("Infrared"))),
         "{test}: the person's step never said: {tone_stages:?}"
     );
-    // a Java app (not a game: the launch below opens the cable's game) into a folder SETPATH makes in Applications
-    let app = synth::jar("NgIrApp", 0x0000_00FF, "");
-    let items = d.install(
-        vec![ContentFile::new("NgIrApp.jar", app.clone())],
-        Some(1),
-        Duration::from_secs(300),
-    );
-    assert_eq!(
-        items[0].stage,
-        Stage::Installed {
-            words: String::from("NgIrApp: in Games or Applications")
-        },
-        "{test}: {} ({:#?})",
-        stage_words(&items),
-        d.pump.said
-    );
-    let apps = caps
-        .folder(FsFolder::Applications)
-        .expect("applications")
-        .id
-        .expect("applications: its id");
-    let folder = d
-        .children(apps)
-        .into_iter()
-        .find(|(_, n, _, t)| n == "NgIrApp" && *t == phonet::FOLDER)
-        .map(|(id, ..)| id);
-    let Some(folder) = folder else {
-        panic!("{test}: no NgIrApp folder in Applications");
+    let over = ngfxe_desc::content::Transport::Irda;
+    let app = if caps.routes_of(ContentKind::MidletSuite).any(|r| r.transport == over) {
+        app_by_infrared(&mut d)
+    } else {
+        String::from("no Java app by infrared on this phone")
     };
-    let mut suite = d.listing(folder);
-    suite.sort();
-    let names: Vec<(&str, u32)> = suite.iter().map(|(n, _, t)| (n.as_str(), *t)).collect();
-    assert_eq!(
-        names,
-        [("NgIrApp.jad", 0x0001_0005), ("NgIrApp.jar", 0x0010_0001)],
-        "{test}: the suite's folder holds {suite:?}"
-    );
-    let setpath = d
-        .ups
-        .iter()
-        .find_map(|(_, u)| match u {
-            Update::Note { text, .. } if text.starts_with("OBEX SETPATH making 'NgIrApp'") => Some(text.clone()),
-            _ => None,
-        })
-        .unwrap_or_default();
     // back to the idle screen, then the game opened by keys
     keep_screen(&d, keep, "2-infrared");
     d.press("end");
@@ -674,9 +685,8 @@ fn drive(test: &str, build: &str, die: &Path, dir: &Path, keep: Option<&Path>) -
     }
     say(&format!(
         "{test}: over the cable NgGame ({} bytes, its JAD made) in Games and NgPic.gif in Graphics; by infrared \
-         folder browsing NgTone.mid in Tones (listed: {size} bytes, type {fs_type:#010x}) and the application NgIrApp \
-         in its own folder in Applications ({setpath}; its JAD and JAR listed {suite:?}); 3 refusals in words, \
-         nothing sent; the game opened by {} keys: its colour on {hit} of {all} pixels ({top:02X?}); links opened at \
+         folder browsing NgTone.mid in Tones (listed: {size} bytes, type {fs_type:#010x}); {app}; {recorded}; 2 refusals in \
+         words, nothing sent; the game opened by {} keys: its colour on {hit} of {all} pixels ({top:02X?}); links opened at \
          steps {opened:?}",
         game.len(),
         keys.len()
@@ -688,8 +698,64 @@ fn drive(test: &str, build: &str, die: &Path, dir: &Path, keep: Option<&Path>) -
     }
 }
 
-/// A build without infrared: the tone over the cable, read back where the caps say, then the game opened and the
-/// session ended.
+/// A Java app (not a game: the launch opens the cable's game) by infrared, into a folder SETPATH makes in Applications:
+/// what the phone lists.
+fn app_by_infrared(d: &mut Driven) -> String {
+    let (test, caps) = (d.test.clone(), d.caps());
+    let suite_lands = caps
+        .routes_of(ContentKind::MidletSuite)
+        .next()
+        .expect("a suite's route")
+        .lands;
+    let app = synth::jar("NgIrApp", 0x0000_00FF, "");
+    let items = d.install(
+        vec![ContentFile::new("NgIrApp.jar", app.clone())],
+        Some(1),
+        Duration::from_secs(300),
+    );
+    assert_eq!(
+        items[0].stage,
+        Stage::Installed {
+            words: format!("NgIrApp: in {suite_lands}")
+        },
+        "{test}: {} ({:#?})",
+        stage_words(&items),
+        d.pump.said
+    );
+    let apps = caps
+        .folder(FsFolder::Applications)
+        .expect("applications")
+        .id
+        .expect("applications: its id");
+    let folder = d
+        .children(apps)
+        .into_iter()
+        .find(|(_, n, _, t)| n == "NgIrApp" && *t == phonet::FOLDER)
+        .map(|(id, ..)| id);
+    let Some(folder) = folder else {
+        panic!("{test}: no NgIrApp folder in Applications");
+    };
+    let mut suite = d.listing(folder);
+    suite.sort();
+    let names: Vec<(&str, u32)> = suite.iter().map(|(n, _, t)| (n.as_str(), *t)).collect();
+    assert_eq!(
+        names,
+        [("NgIrApp.jad", 0x0001_0005), ("NgIrApp.jar", 0x0010_0001)],
+        "{test}: the suite's folder holds {suite:?}"
+    );
+    let setpath = d
+        .ups
+        .iter()
+        .find_map(|(_, u)| match u {
+            Update::Note { text, .. } if text.starts_with("OBEX SETPATH making 'NgIrApp'") => Some(text.clone()),
+            _ => None,
+        })
+        .unwrap_or_default();
+    format!("the application NgIrApp in its own folder in Applications ({setpath}; its JAD and JAR listed {suite:?})")
+}
+
+/// A build that puts nothing in a folder by infrared (it has none, or an inbox alone): the tone over the cable, read
+/// back where the caps say, then the game opened and the session ended.
 fn over_the_cable_alone(
     test: &str,
     build: &str,
@@ -892,6 +958,12 @@ trials! {
     content_on_rm37_0440 => "rm37-0440";
     content_on_rh37_v0622 => "rh37-v0622";
     content_on_npl5_v0317 => "npl5-v0317";
+    content_on_rm30_v0522 => "rm30-v0522";
     content_on_rh19_v0631 => "rh19-v0631";
     content_on_rh19_v0310 => "rh19-v0310";
+}
+
+#[cfg(feature = "tiku")]
+trials! {
+    content_on_rh12_v0550 => "rh12-v0550";
 }

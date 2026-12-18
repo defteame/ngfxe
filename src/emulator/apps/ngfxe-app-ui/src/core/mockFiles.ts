@@ -33,9 +33,11 @@ type FileMark = PhoneFile["marks"][number];
  *  - `session`: of a phone that keeps nothing; `tab`: of one another tab runs;
  *  - `applist`: the phone keeps a list of its apps, so none can be deleted over its cable;
  *  - `writing`: the phone is writing its newest photo, and goes on; `arrives`: a photo comes a moment after the listing;
+ *  - `card`: a memory card is in the slot, with a song and a clip on it, and the phone's memory says how full it is;
  *  - `off`: no phone's files can be read. */
 export const FILES_STATES = [
   "none",
+  "card",
   "empty",
   "own",
   "unknown",
@@ -426,8 +428,28 @@ const appsOf = (files: readonly PhoneFile[], held: boolean): PhoneApp[] =>
     ];
   }).sort((a, b) => a.name.localeCompare(b.name));
 
+/** The demo's memory card (`card=…`): an empty slot, an empty card of 32 MB, one with a song and a clip, a full one of
+ *  128 MB, or one with a song and a clip and another taken out before. */
+export const CARD_DEMOS = ["none", "empty", "songs", "full", "out"] as const;
+export type CardDemo = (typeof CARD_DEMOS)[number];
+
+export function isCardDemo(v: string | null): v is CardDemo {
+  return (CARD_DEMOS as readonly (string | null)[]).includes(v);
+}
+
+/** The room a card's volume has for files, by its size in megabytes (its FAT and top folder taken off). */
+export const CARD_ROOMS: Readonly<Record<number, number>> = { 32: 32_030_720, 64: 64_126_976, 128: 128_253_952 };
+
+/** What a demo card holds: its size in megabytes, and its files. */
+export interface DemoCardHeld {
+  mb: number;
+  files: "none" | "songs" | "full";
+}
+
 export interface DemoFilesOptions {
   state?: FilesDemo | undefined;
+  /** The memory card in the slot at the start (`card=…`); without it, as `state` has it. */
+  card?: CardDemo | undefined;
   /** A save stops half way. */
   held?: boolean | undefined;
   /** The host asks where a save goes and writes it there. */
@@ -444,8 +466,73 @@ export interface DemoFilesHost {
   phone: (key: string) => { name: string; kept: number; ran: boolean } | null;
 }
 
+/** A file on the demo's memory card, `n` its number there, `folder` its folders from the card's top. */
+const onCard = (
+  n: number,
+  folder: readonly string[],
+  name: string,
+  size: number,
+  kind: PhoneFile["kind"],
+): PhoneFile => ({
+  id: `c${String(n)}`,
+  name,
+  kind,
+  kind_by: "magic",
+  size,
+  marks: [],
+  group: kind === "3gp" ? "photos" : kind === "mp3" || kind === "aac" ? "music" : "other",
+  folder: ["Memory card", ...folder],
+  crc: (size * 3 + n) & 0xffff,
+  held: { folder: [...folder], name, size, card: true },
+});
+
+/** Megabytes to a tenth as the core says them in a refusal: what is needed rounded up, the room rounded down, so the two
+ *  never read alike where the one is more. */
+export const mbUp = (bytes: number) => `${(Math.ceil(bytes / 100_000) / 10).toFixed(1)} MB`;
+export const mbDown = (bytes: number) => `${(Math.floor(bytes / 100_000) / 10).toFixed(1)} MB`;
+
 export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
   const open = new Map<string, PhoneFile[]>();
+  /** The card in the slot: its size in megabytes (null: none). */
+  let cardMb: number | null =
+    o.card === undefined ? (o.state === "card" ? 32 : null) : o.card === "none" ? null : o.card === "full" ? 128 : 32;
+  /** The memory card's files. */
+  const card: PhoneFile[] = [];
+  let cardMade = 0;
+  const fill = (files: DemoCardHeld["files"]) => {
+    card.splice(0, card.length);
+    if (files === "songs") {
+      card.push(onCard(cardMade++, ["Music files"], "Song.mp3", 3_046_400, "mp3"));
+      card.push(onCard(cardMade++, ["Video clips"], "Trip.3gp", 51_200, "3gp"));
+    } else if (files === "full") {
+      // thirty albums' tracks of about 4 MB, filling all but a few hundred kilobytes
+      for (let i = 1; i <= 30; i++)
+        card.push(onCard(cardMade++, ["Music files"], `Track ${String(i).padStart(2, "0")}.mp3`, 4_265_000, "mp3"));
+    }
+  };
+  fill(
+    o.card === undefined
+      ? o.state === "card"
+        ? "songs"
+        : "none"
+      : o.card === "songs" || o.card === "out"
+        ? "songs"
+        : o.card === "full"
+          ? "full"
+          : "none",
+  );
+  /** The room on the card, and what its files and folders take, as the core counts a card's: each file's clusters of
+   *  2 KiB and a cluster for each folder (its top folder has a room of its own, outside the clusters: an empty card has
+   *  none used). */
+  const cardSpace = () => {
+    const room = CARD_ROOMS[cardMb ?? 32] ?? 32_030_720;
+    const folders = new Set<string>();
+    for (const f of card) {
+      const path = f.folder.slice(1);
+      for (let i = 1; i <= path.length; i++) folders.add(path.slice(0, i).join("/"));
+    }
+    return { used: card.reduce((n, f) => n + Math.ceil(f.size / 2048) * 2048, 0) + folders.size * 2048, size: room };
+  };
   const timers = new Set<ReturnType<typeof setTimeout>>();
   const cancelled = new Set<string>();
   const after = (ms: number, f: () => void) => {
@@ -465,8 +552,19 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
     if (o.state === "empty" || o.state === "none") return [];
     if (o.state === "own") return all.filter((f) => f.marks.includes("prebuilt"));
     if (o.state === "unknown") return all.map((f) => ({ ...f, marks: f.marks.filter((m) => m !== "prebuilt") }));
+    if (o.state === "card" || cardMb !== null) return [...all, ...card];
     return o.state === "writing" ? [...all, listed(NEW_PHOTO, FILES.length, ["being-written"])] : all;
   };
+  /** The card's folders, its top first, as the core lists them; none without a card. */
+  const cardFolders = () =>
+    cardMb === null
+      ? []
+      : [[], ...new Set(card.map((f) => f.folder.slice(1).join("/")))]
+          .map((p) => (typeof p === "string" ? p.split("/").filter((x) => x !== "") : p))
+          .map((path) => {
+            const folder = ["Memory card", ...path];
+            return { folder, held: { path, words: folder.join(" › "), card: true } };
+          });
   const send = (key: string, state: FilesView["state"], files: PhoneFile[]) => {
     const p = host.phone(key);
     const running = key === "";
@@ -491,7 +589,10 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
       )
         .sort()
         .map((f) => f.split("/"))
-        .map((folder) => ({ folder, held: { path: folder, words: folder.join(" › ") } })),
+        .map((folder) => ({ folder, held: { path: folder, words: folder.join(" › ") } }))
+        .concat(cardFolders()),
+      ...(cardMb !== null ? { card: cardSpace() } : {}),
+      ...(o.state === "card" || o.card !== undefined ? { memory: { used: 1_200_000, size: 3_500_000 } } : {}),
       ...(state !== "ready" || o.state === "none" || o.state === "empty" || o.state === "own"
         ? {}
         : { messages: [...MULTIMEDIA] }),
@@ -683,6 +784,36 @@ export function demoFiles(host: DemoFilesHost, o: DemoFilesOptions) {
         if (open.has("")) send("", "ready", left);
       });
       return { files: files.length };
+    },
+    /** Files put on the memory card of a phone that does not run, into `folder` (its names from the card's top). */
+    cardAdd(key: string, folder: readonly string[], files: readonly File[]) {
+      if (cardMb === null) throw new Error("Memory card: there is no memory card.");
+      // too much for the room left, as the core counts and says it, before anything is put on: each file in whole
+      // clusters of 2 KiB, into a folder there already
+      const { used, size } = cardSpace();
+      const need = files.reduce((n, f) => n + Math.ceil(f.size / 2048) * 2048, 0);
+      if (need > size - used)
+        throw new Error(
+          `Memory card: the files need ${mbUp(need)} and the memory card has ${mbDown(size - used)} free.`,
+        );
+      for (const f of files) {
+        const kind = /\.mp3$/i.test(f.name) ? "mp3" : /\.3gp$/i.test(f.name) ? "3gp" : "unknown";
+        card.push(onCard(cardMade++, folder, f.name, f.size, kind));
+      }
+      read(key);
+    },
+    /** Another card in the slot (its size and what it holds), or none; the phone's files read again. */
+    setCard(key: string, held: DemoCardHeld | null) {
+      cardMb = held === null ? null : held.mb;
+      fill(held === null ? "none" : held.files);
+      read(key);
+    },
+    /** Files deleted from the memory card of a phone that does not run. */
+    cardDelete(key: string, files: readonly PhoneFile[]) {
+      const gone = new Set(files.map((f) => f.id));
+      const left = card.filter((f) => !gone.has(f.id));
+      card.splice(0, card.length, ...left);
+      read(key);
     },
     dispose() {
       for (const t of timers) clearTimeout(t);

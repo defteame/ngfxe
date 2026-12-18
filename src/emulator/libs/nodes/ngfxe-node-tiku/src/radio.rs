@@ -55,6 +55,14 @@ const DEBT: &[Fidelity] = &[
     },
 ];
 
+/// The MFI's FSMs on TIKU (`ngfxe_ip_upp::mfi::fsm`, which gives the evidence): `MFIRXFSMPCR` is the RX FSM's program
+/// counter \[C:fw\], and a run ends at its program's control entry too \[D; C:run: otherwise the phone's packet multiframe
+/// takes a frame too many\]. The UPP's keeps the register a latch and goes on past the entry.
+pub const MFI_FSM: mfi::fsm::FsmFacts = mfi::fsm::FsmFacts {
+    rx_pc: mfi::fsm::RxPc::ProgramCounter,
+    run_end: mfi::fsm::RunEnd::Control,
+};
+
 /// The wires' section leaf: `tiku.rf`.
 pub const NET_SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("tiku.rf", NET_STATE_VERSION);
 /// Its version.
@@ -255,7 +263,8 @@ impl CellAir {
         writeln!(
             f,
             "mfi.cell  the uplink: {} burst(s) to the network's receiver; {} heard, {} lost; {} access burst(s) to the \
-             RACH ({} of 11 bits, {} of another colour), {} block(s) taken, {} failed their check; the last: {:?}",
+             RACH ({} of 11 bits, {} of another colour), {} block(s) taken, {} failed their check; their timing from {} \
+             to {} (τ, 64 a bit); the last: {:?}",
             self.tx.n_bursts,
             s.ul_bursts,
             s.ul_lost,
@@ -264,6 +273,8 @@ impl CellAir {
             s.rach_colour,
             s.ul_blocks,
             s.ul_bad,
+            self.bts.uplink_timing().map_or(0, |t| t.0),
+            self.bts.uplink_timing().map_or(0, |t| t.1),
             self.bts.last_uplink()
         )?;
         if s.dl_facch != 0 || s.dl_speech != 0 || s.ul_speech != 0 || s.ul_speech_bad != 0 {

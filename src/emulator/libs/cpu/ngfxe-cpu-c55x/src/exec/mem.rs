@@ -36,9 +36,9 @@ impl<'a, B: C55xBus, const P: bool> Exec<'a, B, P> {
 
     /// The stop a stalled access ends the bundle with: the stall itself, which the core undoes
     /// ([`crate::Lead3::bundle`]), or a plain stop when the bundle already wrote or reached a port
-    /// ([`Exec::committed`]).
+    /// ([`Exec::committed`]) and the bus did not put that back ([`C55xBus::undoes_writes`]).
     fn stalled(&self, space: AddrSpace, addr: u32, write: bool) -> Stop {
-        if self.committed {
+        if self.committed && !self.bus.undoes_writes() {
             return Stop::Invalid(
                 "an access the bus stalled after the bundle's own write or port access: the bundle cannot run again \
                  whole",
@@ -78,7 +78,7 @@ impl<'a, B: C55xBus, const P: bool> Exec<'a, B, P> {
                 let Some(r) = mmr::decode(self.core.cfg.page, a) else {
                     return Err(Stop::UnknownMmr { addr: a, write: false });
                 };
-                self.rptc_in_repeat(r)?;
+                self.rptc_in_repeat(r, false)?;
                 let v = self.core.mmr_of(self.r(), r);
                 // ST2_55's bits 12-14 as the bus's core reads them (`crate::facts::St2High`)
                 Ok(match B::CORE.st2_high {
@@ -126,10 +126,18 @@ impl<'a, B: C55xBus, const P: bool> Exec<'a, B, P> {
         }
         if P && self.in_pair {
             if let Ea::Mmr(a) = ea {
+                if self.xmem_mmr && self.member == 0 {
+                    // a soft-dual's Xmem written: the E bus by US 6,658,578's Table 47, the F bus (no MMR) by
+                    // revision 2's dual writes ([`Exec::soft_dual_mmr`])
+                    return Err(Stop::Invalid(
+                        "an MMR written through a soft-dual packet's Xmem: the bus it takes is open (L3-SD-UNDECIDED) \
+                         [U]",
+                    ));
+                }
                 let Some(r) = mmr::decode_write(self.core.cfg.page, a) else {
                     return Err(Stop::UnknownMmr { addr: a, write: true });
                 };
-                self.rptc_in_repeat(r)?;
+                self.rptc_in_repeat(r, true)?;
             }
             let n = usize::from(self.core.scratch.nstaged);
             if n == MAX_STAGED {
@@ -152,7 +160,7 @@ impl<'a, B: C55xBus, const P: bool> Exec<'a, B, P> {
                 let Some(r) = mmr::decode_write(self.core.cfg.page, a) else {
                     return Err(Stop::UnknownMmr { addr: a, write: true });
                 };
-                self.rptc_in_repeat(r)?;
+                self.rptc_in_repeat(r, true)?;
                 self.mmr_store(r, v);
                 Ok(())
             }
@@ -196,17 +204,37 @@ impl<'a, B: C55xBus, const P: bool> Exec<'a, B, P> {
     /// counter \[S\]), and no page says what such an access reads or leaves \[U\]. `MOV RPTC, TAx` cannot be repeated
     /// at all (Table 1-4). The N-version reference stops too.
     ///
+    /// Except a read on the Lead3 (`L3-RPTC-READ`), which reads the iterations left after this one \[S\]: the reset
+    /// handler of some Series 30 builds copies data words `0x40` and on with a repeated `MOV`, RPTC's among them, and
+    /// the phone goes on all the same \[C:fw\].
+    ///
     /// # Errors
     /// [`Stop::Invalid`] for RPTC under a single repeat.
-    fn rptc_in_repeat(&self, r: MmrReg) -> Result<(), Stop> {
+    fn rptc_in_repeat(&self, r: MmrReg, write: bool) -> Result<(), Stop> {
         let regs = &self.core.regs;
-        if matches!(r, MmrReg::Rptc) && regs.loop_ctx & crate::regs::loop_ctx::SINGLE != 0 && !regs.flow.rpt_new {
+        let lead3 = matches!(self.core.cfg.page, PageModel::Lead3Mdp);
+        if matches!(r, MmrReg::Rptc)
+            && regs.loop_ctx & crate::regs::loop_ctx::SINGLE != 0
+            && !regs.flow.rpt_new
+            && (write || !lead3)
+        {
             return Err(Stop::Invalid(
                 "RPTC accessed by the instruction a single repeat repeats (SPRU374G p. 5-390: \"must not be accessed \
                  when it is being decremented\") [U]",
             ));
         }
         Ok(())
+    }
+
+    /// The bus's coprocessor runs `op` (TI's hardware extensions, [`crate::copr`]) and gives back what it writes;
+    /// `None` when the bus carries none. The coprocessor keeps state, so a later stall cannot undo the bundle
+    /// ([`Exec::committed`]).
+    pub(crate) fn copr(&mut self, op: &crate::copr::CoprOp) -> Option<crate::copr::CoprResult> {
+        let out = self.bus.copr(op);
+        if out.is_some() {
+            self.committed = true;
+        }
+        out
     }
 
     /// Reads the long word at `ea`: its most significant half there, its least at [`Ea::lsw`].

@@ -677,6 +677,8 @@ struct Gen<'a> {
     sections: bool,
     /// The translator's bundle kinds among the items ([`Shape::coverage`]).
     coverage: bool,
+    /// The other paired execute-conditionally head among the items ([`Shape::xcc_after`]).
+    xcc_after: bool,
 }
 
 impl Gen<'_> {
@@ -820,10 +822,14 @@ impl Gen<'_> {
     }
 
     /// `if (cond) execute(AD_unit)` or `(D_unit)` over a plain instruction: the form alone (0x96) before it, or the
-    /// paired head the decode knob names (0x9E) after it, the two a pair of at most six bytes (`L3-XCC-9E`).
+    /// paired head the decode knob names (0x9E) after it, the two a pair of at most six bytes (`L3-XCC-9E`); in the
+    /// shape that asks for it, half the time the other paired head instead (`xcc_after`, [`Shape::xcc_after`]).
     fn xcc(&mut self) -> Vec<u8> {
         let ad = self.rng.chance(1, 2);
         let cond = self.cond();
+        if self.xcc_after && self.dec.knobs().xcc_after_previous && self.rng.chance(1, 2) {
+            return self.xcc_after(ad, cond);
+        }
         if self.rng.chance(1, 2) {
             return [self.enc(if ad { 218 } else { 219 }, &[cond]), self.plain()].concat();
         }
@@ -841,6 +847,38 @@ impl Gen<'_> {
             }
         }
         [self.enc(if ad { 218 } else { 219 }, &[cond]), self.plain()].concat()
+    }
+
+    /// The other paired head (0x9F, `L3-XCC-9F`) after a plain instruction, deciding for a plain instruction or a pair
+    /// after them. Half the time the instruction before it is `Tn = k4` and the condition tests Tn against 0, which the
+    /// condition must read as the pair starts.
+    fn xcc_after(&mut self, ad: bool, cond: u32) -> Vec<u8> {
+        let row = match (self.dec.knobs().xcc_second_head, ad) {
+            (0x9E, true) => 227,
+            (0x9E, false) => 228,
+            (_, true) => 225,
+            (_, false) => 226,
+        };
+        let then = if self.rng.chance(1, 2) {
+            self.plain()
+        } else {
+            self.pair()
+        };
+        if self.rng.chance(1, 2) {
+            let n = self.rng.below(4) as u32;
+            let k = self.rng.below(16) as u32;
+            // Tn == #0 or Tn != #0 (Table 6-2: the relation's code, then the register's)
+            let tested = if self.rng.chance(1, 2) { 0x04 + n } else { 0x14 + n };
+            return [self.enc(69, &[0, k, 4 + n]), self.enc(row, &[tested]), then].concat();
+        }
+        for _ in 0..8 {
+            let r = self.rng.pick(self.plain);
+            let x = insn_sane(self.rng, self.dec, r, 0, program_smem);
+            if x.len() <= 4 {
+                return [x, self.enc(row, &[cond]), then].concat();
+            }
+        }
+        [self.enc(if ad { 218 } else { 219 }, &[cond]), then].concat()
     }
 
     /// A block repeat at nesting `depth`: the count (BRC0, or BRC1 and BRS1 inside a loop), `localrepeat` or
@@ -907,6 +945,7 @@ impl Gen<'_> {
             }
             20 | 21 if self.sections => self.critical_section(),
             22 if self.coverage => self.push_mmr(),
+            20..=23 if self.xcc_after => self.xcc(),
             _ => self.plain(),
         }
     }
@@ -930,6 +969,10 @@ pub struct Shape {
     /// with CSR moved by a T register or a constant, CSR loaded small first), a standalone `XCC` before a block repeat's
     /// last bundle, `push(src, Smem) || mmap()` of a memory-mapped register.
     pub coverage: bool,
+    /// The other paired head of `if (cond) execute(...)` (0x9F, the delta register's `L3-XCC-9F`), where the decoder
+    /// adopts its reading: execute-conditionally in about a fifth of the items, half of those that head after a plain
+    /// instruction and before the plain instruction or pair it decides for.
+    pub xcc_after: bool,
 }
 
 /// A random program of `items` top-level items. `nest` allows block repeats (off under C54CM = 1, where only one
@@ -967,6 +1010,7 @@ pub fn program_shaped(
         soft_forced: shape.soft_dual,
         sections: shape.intm_sections,
         coverage: shape.coverage,
+        xcc_after: shape.xcc_after,
     };
     let mut main = Vec::new();
     for _ in 0..items {

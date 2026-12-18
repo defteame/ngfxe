@@ -28,6 +28,9 @@ ngfxe-xlat-testkit = { workspace = true, features = ["replay"] }
 ngfxe-xlat-wasm = { workspace = true }
 # the block-entry loop's core and bus (`entry`)
 ngfxe-cpu-c55x = { workspace = true }
+# the hardware extensions' leg (`copr`): their programs built with the encoder, beside the A-DSP's extensions
+ngfxe-isa-c55x = { workspace = true }
+ngfxe-ip-tiku = { workspace = true }
 ngfxe-emu-core = { workspace = true }
 # the JSON lines `cargo xtask xlat-web` and js/run.mjs read
 serde_json = { workspace = true }
@@ -35,3 +38,7 @@ serde_json = { workspace = true }
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = { workspace = true }
 js-sys = { workspace = true }
+# the hardware extensions' bundles in its blocks (`copr`'s leg), on wasm32 alone, where the legs are: natively the
+# engine's `copr` would be on in a workspace build whose desktop executor has it off, which does not compile
+ngfxe-xlat-c55x = { workspace = true, features = ["copr"] }
+ngfxe-xlat-wasm = { workspace = true, features = ["copr"] }

@@ -152,6 +152,22 @@ impl TestBuild {
                 .all(|s| dsp::recorded_of(s, Some(self.build), pairing) == DspImpl::Lle)
     }
 
+    /// Whether its board's DSP die keeps the fast return for the Lead3's vector bits `10` (the die's
+    /// `dsp_fast_return`, which the node's bus answers to the core): what the bare harness's bus and the reference are
+    /// told for its DSP code.
+    #[must_use]
+    pub fn dsp_fast_return(&self) -> bool {
+        self.board().is_some_and(|b| {
+            b.nodes.iter().any(|n| {
+                n.silicon
+                    .upp()
+                    .and_then(|u| u.dsp_fast_return.as_ref())
+                    .and_then(ngfxe_desc::Fact::value)
+                    == Some(true)
+            })
+        })
+    }
+
     /// Its die: the newest revision's in `ngfxe factory`'s cache (`ngfxe_testkit::corpus::die`, the kit's resolver).
     #[must_use]
     pub fn die(&self) -> Option<PathBuf> {

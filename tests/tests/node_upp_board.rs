@@ -563,6 +563,63 @@ fn rm37() {
     });
 }
 
+/// The UPP2M's rows with their boards' flash (`docs/architecture/families/upp.md#the-upp2m`), on a registered board that
+/// has one NOR and no external RAM: the node takes the die, its ASIC id, its API RAM of 4 KiB and the DSP's flash window
+/// of 2 MiB, and the sector map covers the part and ends in eight sectors of 8 KiB.
+#[test]
+fn a_upp2m_builds_with_its_flash_and_no_external_ram() {
+    use ngfxe_desc::soc::upp::UppPoint;
+    use ngfxe_desc::{Attach, Fitment, Node, Part, PartRef};
+    use ngfxe_parts::{nor, upp};
+
+    let b = CATALOGUE.board("nhm7-0801").expect("registered");
+    let n = b.step_node;
+    for (die, flash, asic_id, jedec_dev, bytes) in [
+        (&upp::UPP2M_V1_0, &nor::NOR_4341373, 0x1201, 0x8823, 0x0020_0000),
+        (&upp::UPP2M_V2, &nor::NOR_2MX16_VFBGA44, 0x2201, 0x8828, 0x0040_0000),
+    ] {
+        let parts: Vec<&'static Part> = n
+            .parts
+            .iter()
+            .map(|p| -> &'static Part {
+                if p.attaches(|a| matches!(a, Attach::Upp(UppPoint::FlashCs0))) {
+                    Box::leak(Box::new(Part {
+                        fit: Fitment::One(PartRef::Mem(flash)),
+                        ..**p
+                    }))
+                } else {
+                    p
+                }
+            })
+            .collect();
+        let n: &'static Node = Box::leak(Box::new(Node {
+            parts: Box::leak(parts.into_boxed_slice()),
+            ..*n
+        }));
+        let f =
+            board_facts(b, n, die, n.companion().expect("a companion")).unwrap_or_else(|e| panic!("{}: {e}", die.id));
+        assert_eq!((f.silicon_id, f.asic_id), (die.id, asic_id));
+        assert_eq!(f.sram, MemWin { base: 0, bytes: 0 });
+        assert_eq!(f.api_ram_bytes, Some(0x1000));
+        assert_eq!(
+            (f.nor_jedec.mfr, f.nor_jedec.dev, f.flash_bytes),
+            (0x20, jedec_dev, bytes)
+        );
+        let sectors = f.nor_geometry.regions();
+        assert_eq!(sectors.iter().map(|r| r.sector_bytes * r.count).sum::<u32>(), bytes);
+        let top = sectors.last().expect("a sector map");
+        assert_eq!(
+            (top.first_off, top.sector_bytes, top.count),
+            (bytes - 0x1_0000, 0x2000, 8)
+        );
+        let dsp = f.dsp.expect("the DSP's map");
+        assert_eq!(
+            (dsp.flash.dsp, dsp.flash.mcu, dsp.flash.bytes),
+            (Some(0x0080_0000), 0x0100_0000, 0x0020_0000)
+        );
+    }
+}
+
 /// The node (`ngfxe_node_upp::boot_state`) and the tools (`ngfxe_fw_mcu::entry::entry_decode`) read the same reset
 /// branch and take the same entry (both through `ngfxe_isa_arm::b_always_target`), over branches backwards, forwards,
 /// to themselves and at the immediate's extremes; each registered board's rule and flash base are the DCT-4 image

@@ -5,8 +5,10 @@
 //! After every block and every chain, the register file, counters, tripwires and memory writes must match the
 //! interpreter's and the pc must follow the recording; at the end, the `lead3` section and memory hashes must match.
 //! Each world also runs linked with I/O in a block's first bundle only (as the machine translates), resumed from a
-//! mid-run snapshot (byte-identical to the interpreter's), and from a warm start. Its coverage (instructions run
-//! translated, or passed as a repeated NOP's time) must reach `ngfxe_xlat_testkit::replay::COVERAGE_FLOOR`.
+//! mid-run snapshot (byte-identical to the interpreter's), from a warm start, and again with the blocks of its linked
+//! run carried to a new core (as a session's carry takes them: each checked by content at its next entry). Its coverage
+//! (instructions run translated, or passed as a repeated NOP's time) must reach
+//! `ngfxe_xlat_testkit::replay::COVERAGE_FLOOR`.
 //!
 //! The worlds hold the DSP's code and data, so they live outside the tree, in `xlat-worlds/*.xlw` under the cache root;
 //! `cargo xtask xlat-web worlds` makes them from the dies. Without them every trial skips loudly.
@@ -16,15 +18,16 @@
 
 use std::path::PathBuf;
 
+use ngfxe_cpu_c55x::xlat::Blocks;
 use ngfxe_testkit::corpus::Root;
 use ngfxe_testkit::cpu::wall_secs;
 use ngfxe_testkit::trial::{self, Checks, Failed, Trial, say};
 use ngfxe_xlat::exec::{Executor, Safe};
 use ngfxe_xlat_c55x::C55x;
-use ngfxe_xlat_c55x::dispatch::DispatchOptions;
+use ngfxe_xlat_c55x::dispatch::{DispatchOptions, Dispatcher};
 use ngfxe_xlat_c55x::front::{FrontOptions, IoMode};
 use ngfxe_xlat_native::{Native, NativeOptions};
-use ngfxe_xlat_testkit::replay::{COVERAGE_FLOOR, Replay, ReplayOptions, World, replay, translator};
+use ngfxe_xlat_testkit::replay::{COVERAGE_FLOOR, Replay, ReplayOptions, World, WorldBus, replay, translator};
 
 /// The worlds' folder: `xlat-worlds` in the cache root (`ngfxe_testkit::corpus::cache_root`).
 fn worlds_dir() -> Option<PathBuf> {
@@ -60,13 +63,19 @@ fn one_world<E: Executor<C55x>>(
         0,
     )?;
     let mut lines = Vec::new();
-    for (chain, io) in [(false, IoMode::Any), (true, IoMode::Any), (true, IoMode::FirstBundle)] {
+    for (chain, io, link_rechecks) in [
+        (false, IoMode::Any, false),
+        (true, IoMode::Any, false),
+        (true, IoMode::FirstBundle, false),
+        (true, IoMode::FirstBundle, true),
+    ] {
         let o = ReplayOptions {
             lockstep: true,
             dispatch: DispatchOptions {
                 chain,
                 front: FrontOptions {
                     io,
+                    link_rechecks,
                     ..FrontOptions::default()
                 },
                 ..DispatchOptions::default()
@@ -75,10 +84,13 @@ fn one_world<E: Executor<C55x>>(
         };
         let mut xl = translator(make(), &o);
         let r = replay(&w, None, &mut xl, o, &wall_secs);
-        let what = match (chain, io) {
-            (false, _) => "block by block",
-            (true, IoMode::FirstBundle) => "linked, I/O in a first bundle alone",
-            (true, _) => "linked",
+        let what = match (chain, io, link_rechecks) {
+            (false, ..) => "block by block",
+            (true, IoMode::FirstBundle, true) => {
+                "linked, I/O in a first bundle alone, recheck ends checked in the block"
+            }
+            (true, IoMode::FirstBundle, false) => "linked, I/O in a first bundle alone",
+            (true, ..) => "linked",
         };
         if r.mismatches != 0 {
             say(&format!("  {what}: {}", r.first_mismatch.join("\n    ")));
@@ -121,6 +133,10 @@ fn one_world<E: Executor<C55x>>(
                 (ri.lead3, ri.mem),
                 c,
             )?;
+            lines.push(line);
+        }
+        if chain && io == IoMode::Any {
+            let line = carried(&w, &mut xl, o, r.coverage(), (ri.lead3, ri.mem), c)?;
             lines.push(line);
         }
     }
@@ -214,6 +230,48 @@ fn warm_start<E: Executor<C55x>>(
         "warm: {made} of {} profiled made ahead, {after} after, {:.2} %",
         profile.len(),
         100.0 * rep.coverage()
+    ))
+}
+
+/// Carried: the translator that ran `w` linked, taken to a new core as a session's carry takes it (`Blocks::rebind`:
+/// every block kept, checked by content at its next entry), runs the world again in lockstep from its start. It must
+/// end at `end` and keep at least the `cold` run's coverage (its blocks run from their first meeting).
+fn carried<E: Executor<C55x>>(
+    w: &World,
+    xl: &mut Dispatcher<E>,
+    o: ReplayOptions,
+    cold: f64,
+    end: (u64, u64),
+    c: &mut Checks,
+) -> Result<String, Failed> {
+    let before = xl.stats();
+    let kept = xl.cache.len();
+    <Dispatcher<E> as Blocks<WorldBus>>::rebind(xl);
+    let rep = replay(w, None, xl, o, &wall_secs);
+    c.eq("carried: lockstep mismatches", rep.mismatches, 0)?;
+    c.eq("carried: the lead3 section at the end", rep.lead3, end.0)?;
+    c.eq("carried: the memory at the end", rep.mem, end.1)?;
+    // the translator's counts run on across the carry: this run's are the difference
+    let d = &rep.dispatch;
+    let coverage = if rep.instructions == 0 {
+        0.0
+    } else {
+        (d.instrs - before.instrs + rep.passed) as f64 / rep.instructions as f64
+    };
+    c.ok(
+        &format!(
+            "carried: coverage {:.3} %, at least the cold run's {:.3} %",
+            100.0 * coverage,
+            100.0 * cold
+        ),
+        coverage > cold - 0.000_5,
+    )?;
+    Ok(format!(
+        "carried: {kept} block(s) to a new core, {} checked by content ({} dropped), {} made after, {:.2} %",
+        d.verified - before.verified,
+        d.dropped - before.dropped,
+        d.translated - before.translated,
+        100.0 * coverage
     ))
 }
 

@@ -526,6 +526,15 @@ pub const PARAMS: &[Param] = &[
         what: "the DSP the page starts with (hle, lle): the tests', kept by this browser",
     },
     Param {
+        name: "audio.floor",
+        what: "what a key leaves queued of a held sound cushion, milliseconds: a timing run's (left out, the queue's \
+               target)",
+    },
+    Param {
+        name: "audio.armed",
+        what: "the cushion an adaptive sound queue arms, milliseconds: a timing run's (left out, 1.5 s)",
+    },
+    Param {
         name: "phones",
         what: "the demo core: none before any phone is made",
     },
@@ -561,6 +570,17 @@ pub const PARAMS: &[Param] = &[
     Param {
         name: "phonefiles",
         what: "the demo core: the phone's own files in another state (none, being read, not read, one being written)",
+    },
+    Param {
+        name: "card",
+        what: "the demo core: the demo phones with a slot for a memory card, and what is in it at the start: an empty \
+               slot (`none`), an empty card of 32 MB (`empty`), one with a song and a clip (`songs`), a full one of \
+               128 MB (`full`), or one with a song and a clip and another taken out before (`out`)",
+    },
+    Param {
+        name: "cardwait",
+        what: "the demo core: how long a change of the memory card takes, in milliseconds (at most 120000), the wait \
+               while a running phone is off for it",
     },
     Param {
         name: "personal",

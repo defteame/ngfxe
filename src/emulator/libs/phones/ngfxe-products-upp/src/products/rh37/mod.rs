@@ -25,7 +25,7 @@
 //! **One board**: HWID 6253, the only hardware id the documents print (PWB 1cna_62 and later, with a new power switch).
 //! Earlier boards print none \[U\]; the firmware does not see the power switch \[D\].
 
-use ngfxe_desc::companion::uem::{LightOutput, UemSetup};
+use ngfxe_desc::companion::uem::{LightOutput, SoundOutput, UemSetup, VolumeRef};
 use ngfxe_desc::light::{self, Edge, Light, LightKind, LightPin, LightPlace, LightSource, PmicLight};
 use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
@@ -37,6 +37,7 @@ use ngfxe_parts::{camera, combo, panels, power, rf, uem, upp};
 
 use crate::shared;
 use crate::shared::builds::{self, Verified};
+use crate::shared::volume;
 
 pub mod content;
 
@@ -128,6 +129,13 @@ static RF: Part = Part {
     ev: Ev::c("survey:dossiers"),
 };
 
+/// The 3220's sounds at their defaults ([`volume`]).
+static VOLUME: [VolumeRef; 3] = [
+    volume::key_tones(SoundOutput::Ear, 7),
+    volume::ringing(SoundOutput::Pa, 19),
+    volume::call(8),
+];
+
 /// The board's UEMEK setup: the family's scenario and levels ([`shared::uem`]; the UEMEK's first device is the UEM's
 /// file), on which the 3220's builds reach their idle screen, register and take a call \[C:run\]; DLIGHT lights both LED
 /// groups ([`LIGHTS`]).
@@ -143,6 +151,8 @@ static UEM_SETUP: UemSetup = UemSetup {
     ),
     thermometer: None,
     buzzer: None,
+    fm_input: None,
+    volume: &VOLUME,
 };
 
 /// The red grip LEDs: about 630 nm (`survey:dossiers`: the part types \[C:fw\], their colours \[W\]); that CIE 1931
@@ -436,6 +446,7 @@ static PINS_0622: BuildPins = BuildPins {
         sha256: "af5c49b5f77dfe34a01f8d6e379744c86b1b233cc319e517d229e9789c05ba50",
     }),
     board: &RH37_6253,
+    settings: Fact::d(&shared::settings::AUTO_UPDATE_12, shared::settings::AUTO_UPDATE_WHY),
     ev: Ev::c(
         "survey:boards (the package, its MCU image); survey:dossiers (the \
          members); the stamps of ngfxe factory build [C:run]",
@@ -464,7 +475,7 @@ pub static V0622: Build = Build {
             shared::dsp::MAILBOX_RINGS_250_500,
         )],
         accessory_ids: &shared::accessory_ids::RH37_0622,
-        die: "2b485126d32f669cf556318987aa220d9dda023fd38571f32a0310bdea055ff4",
+        die: "4b37cb1bdd8fa7e461d9d7c296d77b44dcc16f5634a17d763db03047d2a42df8",
         bare_die: None,
         shard: builds::SHARD_RH37,
         ev: Ev::c(

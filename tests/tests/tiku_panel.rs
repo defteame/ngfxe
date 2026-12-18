@@ -21,9 +21,9 @@ const BUILD: &str = "rh12-v0550";
 const NOR: usize = 0x0100_0000;
 /// The power key's release: one second of machine time (26 M steps), `ngfxe run`'s default.
 const RELEASE_AT: u64 = 26_000_000;
-/// When the run looks at its idle screen: past the first one, at about step 281 M \[C:run\]. The lights stay full
+/// When the run looks at its idle screen: past the first one, at about step 395 M \[C:run\]. The lights stay full
 /// until about 15 s after the last key, then fade out together \[C:run\].
-const IDLE_AT: u64 = 300_000_000;
+const IDLE_AT: u64 = 405_000_000;
 
 /// The bring-up die of 05.50 from its installer, and its board.
 fn die_of(fw: &Corpus) -> Result<(Vec<u8>, &'static ngfxe_desc::Board), Failed> {

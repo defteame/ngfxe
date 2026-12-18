@@ -21,6 +21,8 @@ serde = ["dep:serde", "ngfxe-media/serde"]
 [dependencies]
 # a file's checksum as the phone keeps it
 ngfxe-digest = { workspace = true }
+# a memory card's image
+ngfxe-card = { workspace = true }
 # the sector store and the FAT volume in it
 ngfxe-fmt-cnt = { workspace = true }
 ngfxe-fmt-fat = { workspace = true }

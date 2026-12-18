@@ -5,6 +5,7 @@
 //! - [`arm`] and [`thumb`]: the decode classes of mGBA's ARM7TDMI dispatch tables, index for index and named as mGBA
 //!   names its handlers. The ARM core (`ngfxe-cpu-arm`) builds its dispatch tables from them;
 //!   `tests/decode_classes.rs` holds them to mGBA's tables by SHA-256.
+//! - [`arm9`]: the ARM9TDMI's cycle counts and load interlocks, as pure functions of encodings (the TI925T's time).
 //! - [`cond`]: the condition table ARMStep uses.
 //! - [`disasm`]: an ARMv4T disassembler that names later-architecture encodings and says so.
 //! - [`b_offset`] and [`b_always_target`]: an ARM `B`'s byte offset and, for an always-condition `B`, its target.
@@ -18,6 +19,7 @@
 #![no_std]
 
 pub mod arm;
+pub mod arm9;
 pub mod cond;
 pub mod disasm;
 pub mod thumb;

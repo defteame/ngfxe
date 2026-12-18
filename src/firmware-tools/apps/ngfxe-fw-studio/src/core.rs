@@ -65,6 +65,10 @@ pub trait StudioHost {
     fn close_window(&mut self) -> bool {
         false
     }
+    /// Whether the host path `path` is a file there.
+    fn is_file(&self, _path: &str) -> bool {
+        false
+    }
 }
 
 /// The page's hex view: its first row, its rows, its bytes a row.
@@ -311,7 +315,9 @@ impl Studio {
             let paths = self.host.recent();
             self.out.send(&Event::Recent { paths }, None);
         }
-        self.explorer.open_link(link);
+        // a phone's NOR has its NAND beside it, and the other way round: both are the phone
+        let beside = crate::model::explorer::other_memory(&link.file).filter(|p| self.host.is_file(p));
+        self.explorer.open_link_with(link, beside);
     }
 
     /// What the host's open dialog picked.

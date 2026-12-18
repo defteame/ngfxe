@@ -12,8 +12,8 @@
 //!   with none is skipped.
 //! - A bring-up image is never published: an image whose stamp marks it one (the TIKU bring-up lay,
 //!   `ngfxe_emu_factory::procedure::dct4_tiku`, laid with no first boot) fails ([`bringup_refusal`]).
-//! - An image of more than one medium fails ([`media_refusal`]): `ngfxe.images/1` holds one medium per image, so the
-//!   6230's NAND beside it cannot be published.
+//! - A die of several media goes into its own registry part (flash-image/2). A folder can be staged through
+//!   links when its media match the board. Direct publication from cache to the store still takes one medium.
 //! - The facts each entry shows come from the machine's own identification of the image (`ngfxe identify`'s: the
 //!   identity block's product, version and date; the catalogue's board, HWID and marketing name), never from a table.
 //! - The folder is added to (one entry per id, replaced when published again) and never inside a git work tree.
@@ -22,16 +22,16 @@
 //! want of an input, 3 when the folder is refused, 2 for a usage error (no key in the environment, a URL that names no
 //! store, an unknown build, an image without a product file).
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Instant;
 
 use ngfxe_catalogue::FirmwareIdentity;
 use ngfxe_emu_factory::{BuildRecipe, FactoryError, Stamp};
-use ngfxe_emu_session::open::dct4::entry_only;
+use ngfxe_emu_session::open::entry_only;
 use ngfxe_host::console::{Console, To};
 use ngfxe_images::manifest::Producer;
 use ngfxe_images::offer::size_text;
-use ngfxe_images_publish::publish::{Facts, Publisher};
+use ngfxe_images_publish::publish::{Facts, Others, Publisher};
 use ngfxe_images_publish::s3::Bucket;
 use serde_json::{Value, json};
 
@@ -58,7 +58,7 @@ pub(crate) fn describe(
     let e = entry_only(name, &Ok(die.to_vec()), true);
     let id = e.identity.ok_or("the die carries no identity block")?;
     if e.entry.is_none() {
-        return Err("the die does not decode as a DCT-4 MCU image".to_owned());
+        return Err("the die does not decode as an MCU image".to_owned());
     }
     let fi = FirmwareIdentity {
         product: Some(id.product.as_str()),
@@ -87,9 +87,11 @@ pub(crate) fn describe(
     })
 }
 
-/// A die to publish: its bytes, its stamp's bytes and the stamp, and whether it was built now.
+/// A die to publish: its bytes, its other media beside it (each file's name and bytes), its stamp's bytes and the
+/// stamp, and whether it was built now.
 struct Die {
     die: Vec<u8>,
+    media: Vec<(String, Vec<u8>)>,
     stamp_bytes: Vec<u8>,
     stamp: Stamp,
     built: bool,
@@ -116,8 +118,20 @@ fn cached(r: &Resolved, recipe: &BuildRecipe) -> Result<Die, String> {
     if ngfxe_digest::sha256_hex(&die).to_string() != stamp.die.image.sha256 {
         return Err("the cache's die is not the one its stamp names".to_owned());
     }
+    let mut media = Vec::with_capacity(stamp.die.media.len());
+    for m in &stamp.die.media {
+        let rel = ngfxe_emu_factory::medium_path(&recipe.build, &m.slot);
+        let at = ngfxe_host::files::under(&r.dies, &rel);
+        let bytes = std::fs::read(&at).map_err(|e| format!("{}: {e}", at.display()))?;
+        if ngfxe_digest::sha256_hex(&bytes).to_string() != m.image.sha256 {
+            return Err(format!("the cache's {} is not the one its stamp names", m.slot));
+        }
+        let name = rel.rsplit('/').next().unwrap_or_default().to_owned();
+        media.push((name, bytes));
+    }
     Ok(Die {
         die,
+        media,
         stamp_bytes,
         stamp,
         built: false,
@@ -277,7 +291,7 @@ pub(crate) fn main(
     };
     let t0 = Instant::now();
     let (kept_before, place) = match &sink {
-        Sink::Folder(p) => (p.manifest().images.len(), Place::Folder),
+        Sink::Folder(p) => (p.held(), Place::Folder),
         Sink::Store { index, dry_run, .. } => (
             0,
             Place::Store {
@@ -310,8 +324,9 @@ pub(crate) fn main(
         }
     });
     let (mut failed, mut skipped, mut same, mut rows): (usize, usize, usize, Vec<Value>) = (0, 0, 0, Vec::new());
+    let alone = upload.is_none() && matches!(sink, Sink::Folder(_));
     for (rec, got) in list.iter().zip(found) {
-        match publish_one(rec, got, &mut sink, roots.json, con, &mut rows) {
+        match publish_one(rec, got, &mut sink, alone, roots.json, con, &mut rows) {
             Outcome::Published => {}
             Outcome::Same => same += 1,
             Outcome::Skipped => skipped += 1,
@@ -320,13 +335,14 @@ pub(crate) fn main(
     }
     let published = n - failed - skipped - same;
     let entries = match sink {
-        Sink::Folder(publisher) if published > 0 || !notes.is_empty() => match publisher.finish() {
-            Ok(m) => m.images.len(),
-            Err(e) => {
+        Sink::Folder(publisher) if published > 0 || !notes.is_empty() => {
+            let held = publisher.held();
+            if let Err(e) = publisher.finish() {
                 con.line(To::Err, &format!("ngfxe factory publish: {e}"));
                 return exit::FAILURE;
             }
-        },
+            held
+        }
         Sink::Folder(_) => kept_before,
         Sink::Store { .. } => 0,
     };
@@ -378,12 +394,14 @@ enum Outcome {
     Failed,
 }
 
-/// One build: its die (or why not) identified and published; a line said, a row kept.
+/// One build: its die (or why not) identified and published; a line said, a row kept. `alone`: into a folder that is
+/// sent nowhere, where a die of more than one medium may go.
 #[inline(never)]
 fn publish_one(
     rec: &BuildRecipe,
     got: Result<Die, (bool, String)>,
     sink: &mut Sink,
+    alone: bool,
     json_out: bool,
     con: &mut Console,
     rows: &mut Vec<Value>,
@@ -404,7 +422,21 @@ fn publish_one(
         Err((true, why)) => return refused(Outcome::Skipped, why, con, rows),
         Err((false, why)) => return refused(Outcome::Failed, why, con, rows),
     };
-    if let Some(why) = bringup_refusal(&d.stamp).or_else(|| media_refusal(&d.stamp)) {
+    let refusal = bringup_refusal(&d.stamp).or_else(|| {
+        if alone {
+            return None;
+        }
+        if matches!(sink, Sink::Store { .. }) && !d.media.is_empty() {
+            return Some("publish a die of more than one medium through a folder and --from".to_owned());
+        }
+        let slots = ngfxe_desc::media::laid_on(rec.board);
+        let names = d
+            .media
+            .iter()
+            .map(|(name, _)| ngfxe_images::manifest::medium_ext(name).unwrap_or_default());
+        (!slots.eq(names)).then(|| format!("the cache's other media do not match board {}", rec.board.id))
+    });
+    if let Some(why) = refusal {
         return refused(Outcome::Failed, why, con, rows);
     }
     let made = if d.stamp.host.built.is_empty() {
@@ -431,7 +463,7 @@ fn publish_one(
                 Err(why) => refused(Outcome::Failed, why, con, rows),
             }
         }
-        Sink::Folder(publisher) => match publisher.add(&facts, &d.die, Some(&d.stamp_bytes)) {
+        Sink::Folder(publisher) => match to_folder(publisher, rec, &facts, &d) {
             Ok(img) => {
                 if !json_out {
                     con.line(
@@ -448,6 +480,24 @@ fn publish_one(
         },
     }
 }
+
+/// One die to the folder, with its other media where it has any.
+fn to_folder(
+    publisher: &mut Publisher,
+    rec: &BuildRecipe,
+    facts: &Facts,
+    d: &Die,
+) -> Result<ngfxe_images::manifest::Image, String> {
+    if d.media.is_empty() {
+        return publisher.add(facts, &d.die, Some(&d.stamp_bytes));
+    }
+    let others = Others {
+        procedure: rec.procedure.0,
+        media: &d.media,
+    };
+    publisher.add_media(facts, &d.die, others, &d.stamp_bytes)
+}
+
 /// Why the image a stamp `s` describes is not published, when it is a bring-up image: its lay and what the lay leaves
 /// out.
 pub(crate) fn bringup_refusal(s: &Stamp) -> Option<String> {
@@ -456,19 +506,6 @@ pub(crate) fn bringup_refusal(s: &Stamp) -> Option<String> {
     Some(format!(
         "a bring-up die ({by}: {}; the NAND {}): laid for its node's bring-up, never published",
         b.lacks, b.nand
-    ))
-}
-
-/// Why the image a stamp `s` describes is not published, when it holds other media beside its own: the media.
-pub(crate) fn media_refusal(s: &Stamp) -> Option<String> {
-    if s.die.media.is_empty() {
-        return None;
-    }
-    let slots: Vec<&str> = s.die.media.iter().map(|m| m.slot.as_str()).collect();
-    Some(format!(
-        "a die of {} media (its NOR and {}): an image of ngfxe.images/1 holds one medium, so it is not published",
-        slots.len() + 1,
-        slots.join(", ")
     ))
 }
 
@@ -513,8 +550,8 @@ pub(crate) fn line_of(img: &ngfxe_images::manifest::Image) -> String {
         img.product,
         img.firmware,
         img.revision(),
-        size_text(img.image.size),
-        size_text(img.file.size),
+        size_text(img.size()),
+        size_text(img.download()),
     )
 }
 
@@ -584,13 +621,7 @@ fn report(
     let plural = if s.entries == 1 { "" } else { "s" };
     let (holds, same, dry_run) = match s.place {
         Place::Folder => (
-            format!(
-                "{} holds {} image{plural}",
-                PathBuf::from(s.target)
-                    .join(ngfxe_images::manifest::MANIFEST_NAME)
-                    .display(),
-                s.entries,
-            ),
+            format!("{} holds {} image{plural}", s.target, s.entries),
             String::new(),
             false,
         ),

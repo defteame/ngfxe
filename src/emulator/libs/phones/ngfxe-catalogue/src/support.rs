@@ -20,8 +20,8 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use ngfxe_desc::{
-    Board, Build, BuildPins, DspImpl, FamilyStatus, FirmwarePairing, ImageRole, PackageRule, PmSource, Product,
-    SwVersion,
+    Board, Build, BuildPins, BuildStatus, DspImpl, FamilyStatus, FirmwarePairing, ImageRole, PackageRule, PmSource,
+    Product, SwVersion,
 };
 use serde::Serialize;
 
@@ -80,8 +80,9 @@ pub struct BuildSupport {
     /// What a launcher offers to run its DSP, by name (`lle`, `hle`), the default first ([`dsp_offer`]). The stand-in
     /// is offered only where the build was recorded on it; any other image runs only the DSP's own code.
     pub dsp: Vec<String>,
-    /// How far the emulator's tests know it ([`Trial`]): omitted for a build with a pinned die; [`Trial::NotTested`]
-    /// for a version no build registers ([`unlisted_model`]).
+    /// How far the emulator's tests know it ([`Trial`]): omitted for a verified build; [`Trial::NotFullyTested`] for
+    /// one being brought up, its die pinned or not; [`Trial::NotTested`] for a version no build registers
+    /// ([`unlisted_model`]).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub trial: Option<Trial>,
 }
@@ -92,9 +93,10 @@ pub struct BuildSupport {
 ///
 /// | the die | its mark |
 /// |---|---|
-/// | a registered build's reference variant (`rh20-0634`, `rh20-0634-bare`), from any form | none: the tests run it |
-/// | another variant of a registered build (`rh20-0634-0510960`; `rh20-0634-pack-e`, a `.rar` of 06.34 among them) | [`Trial::NotTrialled`] |
-/// | a main image no build is keyed by (`rh20-v0515`, `rh20-v0515-0510960-bare`), or a registered build with no pinned die | [`Trial::NotTested`], whatever its variant |
+/// | a verified build's reference variant (`rh20-0634`, `rh20-0634-bare`), from any form | none: the tests run it |
+/// | another variant of a verified build (`rh20-0634-0510960`; `rh20-0634-pack-e`, a `.rar` of 06.34 among them) | [`Trial::NotTrialled`] |
+/// | a build being brought up, its die pinned (`rm30-v0352`) or not | [`Trial::NotFullyTested`], whatever its variant |
+/// | a main image no build is keyed by (`rh20-v0515`, `rh20-v0515-0510960-bare`), or a registered build never verified | [`Trial::NotTested`], whatever its variant |
 ///
 /// A `.rar` of 06.34 with pack E (`rh20-0634-pack-e`) is the second row, though its die is the installer's Euro E die
 /// byte for byte (the factory's long row).
@@ -107,19 +109,30 @@ pub enum Trial {
     /// An untested version: phone software no build registers (its main image no build's key), built through the
     /// factory's checks by its product's package rule.
     NotTested,
+    /// A version not fully tested: a build being brought up, whose goldens cover part of it; built through the
+    /// factory's checks, and byte for byte its pinned die where it pins one.
+    NotFullyTested,
 }
 
 /// The mark of die `die` (`<build>[-<variant>][-bare]`) in [`crate::CATALOGUE`], by [`Trial`]'s table.
 #[must_use]
 pub fn trial(die: &str) -> Option<Trial> {
     let d = crate::ids::read_die_id(die);
-    let of_record = crate::CATALOGUE
-        .build(d.build)
-        .is_some_and(|(_, b)| b.reference_die().is_some());
-    if of_record {
-        d.variant.map(|_| Trial::NotTrialled)
-    } else {
-        Some(Trial::NotTested)
+    match crate::CATALOGUE.build(d.build).map(|(_, b)| build_trial(b)) {
+        Some(None) => d.variant.map(|_| Trial::NotTrialled),
+        Some(Some(t)) => Some(t),
+        None => Some(Trial::NotTested),
+    }
+}
+
+/// The mark of a registered build's reference image: none for a verified build, which the tests run in full;
+/// [`Trial::NotFullyTested`] for one being brought up, though its die is pinned and its goldens run (a person may build
+/// and run it, and is told so); [`Trial::NotTested`] for one never verified.
+fn build_trial(b: &Build) -> Option<Trial> {
+    match b.status {
+        BuildStatus::Verified { .. } => None,
+        BuildStatus::Bringup { .. } => Some(Trial::NotFullyTested),
+        BuildStatus::Unverified => Some(Trial::NotTested),
     }
 }
 
@@ -313,10 +326,14 @@ pub fn version_text(v: SwVersion) -> String {
     }
 }
 
-/// A revision for people: its HWID (`HWID 0901`) or its range (`HWID 0901..0903`), else its id.
+/// A revision for people: its HWID (`HWID 0901`) or its range with an en dash (`HWID 0901–0903`), else its id.
 #[must_use]
 pub fn revision_name(b: &Board) -> String {
-    b.hwid.value().map_or_else(|| b.id.to_owned(), |h| format!("HWID {h}"))
+    match b.hwid.value() {
+        None => b.id.to_owned(),
+        Some(h) if h.first == h.last => format!("HWID {}", h.first),
+        Some(h) => format!("HWID {}–{}", h.first, h.last),
+    }
 }
 
 /// The installer `name` as a row names it: its payload in a solid `.dpc` where `dpc`, else in its PE overlay.
@@ -388,7 +405,7 @@ fn factory_build(catalogue: &Catalogue, p: &Product, b: &Build, runs_on: &[Strin
         die: b.reference_die().unwrap_or_default().to_owned(),
         dies: dies(b, rule),
         dsp: dsp_offer(catalogue, Some(b), p.pairing_of(b), pins.board),
-        trial: b.reference_die().is_none().then_some(Trial::NotTested),
+        trial: build_trial(b),
     })
 }
 
@@ -656,6 +673,15 @@ mod tests {
         assert!(!serde_json::to_string(of("RH-20")).unwrap().contains("also"));
     }
 
+    /// A revision reads as its HWID, a range with an en dash between its ends.
+    #[test]
+    fn a_revision_reads_as_its_hwid_or_its_range() {
+        let name = |id: &str| revision_name(crate::CATALOGUE.board(id).expect("a board"));
+        assert_eq!(name("rh20-0901"), "HWID 0901");
+        assert_eq!(name("nhm7-0801"), "HWID 0801–0802");
+        assert_eq!(name("rh19-2701"), "HWID 2701–2704");
+    }
+
     /// Every registered build with pins of a family that is offered (not one being brought up) is a firmware of a listed
     /// model, titled by its product and version; each listed model runs on at least one revision. A family being brought
     /// up has no model listed, nor has a model the apps hold back (`crate::held`).
@@ -905,19 +931,25 @@ mod tests {
         );
     }
 
-    /// The mark by die id ([`Trial`]'s table): none for a registered build's reference variant (with or without a
-    /// product file), *untested variant* for its other variants (by product code or pack letter), *untested version*
-    /// for a build with no pinned die, whatever its variant. The table's rows carry it only where a build has no pinned
-    /// die.
+    /// The mark by die id ([`Trial`]'s table): none for a verified build's reference variant (with or without a
+    /// product file), *untested variant* for its other variants (by product code or pack letter), *not fully tested*
+    /// for a build being brought up and *untested version* for a version no build registers, whatever its variant.
+    /// The table's rows carry the build's own.
     #[test]
     fn a_die_s_mark_is_its_build_s_and_its_variant_s() {
         let t = table();
         let mut verified = 0;
         for (_, b) in crate::CATALOGUE.builds() {
-            let Some(_) = b.reference_die() else {
-                assert_eq!(trial(b.id), Some(Trial::NotTested), "{}: no die of record", b.id);
+            if let Some(mark) = build_trial(b) {
+                assert_eq!(trial(b.id), Some(mark), "{}: not verified", b.id);
+                assert_eq!(
+                    trial(&format!("{}-pack-e", b.id)),
+                    Some(mark),
+                    "{}: whatever its variant",
+                    b.id
+                );
                 continue;
-            };
+            }
             verified += 1;
             for source in [PmSource::ProductFile, PmSource::Bare] {
                 assert_eq!(trial(&crate::ids::die_id(b.id, source)), None, "{}", b.id);
@@ -938,14 +970,37 @@ mod tests {
             assert_eq!(trial(id), Some(Trial::NotTested), "{id}");
         }
         for b in t.models.iter().flat_map(|m| m.builds.iter()) {
-            let of_record = crate::CATALOGUE
-                .build(&b.build)
-                .and_then(|(_, x)| x.reference_die())
-                .is_some();
-            assert_eq!(b.trial.is_none(), of_record, "{}", b.build);
+            let of_build = crate::CATALOGUE.build(&b.build).and_then(|(_, x)| build_trial(x));
+            assert_eq!(b.trial, of_build, "{}", b.build);
         }
-        let json = serde_json::to_string(&Trial::NotTested).unwrap_or_default();
-        assert_eq!(json, r#""not_tested""#);
+        let json = |t: Trial| serde_json::to_string(&t).unwrap_or_default();
+        assert_eq!(json(Trial::NotTested), r#""not_tested""#);
+        assert_eq!(json(Trial::NotFullyTested), r#""not_fully_tested""#);
+    }
+
+    /// A build being brought up is marked *not fully tested* though its die is pinned, a verified one not: the 6020's
+    /// 03.52 and 05.22, by their die ids and by the rows the factory's table makes of them.
+    #[test]
+    fn a_build_being_brought_up_is_marked_though_its_die_is_pinned() {
+        for (id, mark) in [("rm30-v0522", None), ("rm30-v0352", Some(Trial::NotFullyTested))] {
+            let Some((p, b)) = crate::CATALOGUE.build(id) else {
+                panic!("{id}: registered")
+            };
+            assert!(b.reference_die().is_some(), "{id}: its die pinned");
+            for source in [PmSource::ProductFile, PmSource::Bare] {
+                assert_eq!(trial(&crate::ids::die_id(id, source)), mark, "{id} ({source:?})");
+            }
+            let runs_on = runs_on(p, &revisions_of(&crate::CATALOGUE, p));
+            let Some(row) = factory_build(&crate::CATALOGUE, p, b, &runs_on) else {
+                panic!("{id}: the factory makes it")
+            };
+            assert_eq!(row.trial, mark, "{id}: its row");
+            assert_eq!(
+                row.die,
+                b.reference_die().unwrap_or_default(),
+                "{id}: its die still the one checked"
+            );
+        }
     }
 
     /// A version no build registers gets its model's row with that build alone: its id by the grammar, the package

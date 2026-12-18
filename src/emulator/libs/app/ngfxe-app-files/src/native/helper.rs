@@ -13,9 +13,10 @@ use std::time::Instant;
 use ngfxe_media_image::preview;
 
 use super::disk::{self, Meanwhile};
+use super::read_flash;
 use super::wire::{self, Answer, Ask, Flash, What};
 use crate::batch::{About, Batch};
-use crate::reader::{FLASH_MAX, GONE, Head, MadeFrom, Reader};
+use crate::reader::{CARD_MAX, GONE, Head, MadeFrom, Reader};
 
 /// The helper's state.
 struct Helper<W> {
@@ -74,11 +75,11 @@ pub fn run(input: impl Read + Send + 'static, out: impl Write) {
     }
 }
 
-/// The file at `path`, no larger than a phone's flash.
-fn read_flash(path: &Path) -> Result<Vec<u8>, String> {
+/// The file at `path`, of at most `most` bytes (a memory card's).
+fn read_up_to(path: &Path, most: usize) -> Result<Vec<u8>, String> {
     let len = std::fs::metadata(path).map_err(|e| e.to_string())?.len();
-    if len > FLASH_MAX as u64 {
-        return Err("it is larger than any phone's memory".to_owned());
+    if len > most as u64 {
+        return Err("it is larger than any memory card".to_owned());
     }
     std::fs::read(path).map_err(|e| e.to_string())
 }
@@ -135,7 +136,7 @@ impl<W: Write> Helper<W> {
             }
             Ask::Flash(f) => self.reading(|r| r.flash(head(f), bytes)),
             Ask::Still { path, source, at } => self.reading(|r| match read_flash(&path) {
-                Ok(b) => {
+                Ok((b, _)) => {
                     let h = Head {
                         source,
                         at,
@@ -147,6 +148,12 @@ impl<W: Write> Helper<W> {
                 }
                 Err(e) => r.failed(&format!("This phone's memory could not be read: {e}")),
             }),
+            Ask::Card { guest_us } => self.reading(|r| r.card(Some(&bytes), guest_us)),
+            Ask::StillCard { path } => self.reading(|r| {
+                if let Ok(b) = read_up_to(&path, CARD_MAX) {
+                    r.card(Some(&b), 0);
+                }
+            }),
             Ask::Prebuilt { tsv } => self.reading(|r| r.prebuilt(&tsv)),
             Ask::Image { path, factory } => {
                 let from = if factory {
@@ -155,7 +162,7 @@ impl<W: Write> Helper<W> {
                     MadeFrom::Elsewhere
                 };
                 let mut made = None;
-                self.reading(|r| made = read_flash(&path).and_then(|b| r.prebuilt_of(&b, from)).ok());
+                self.reading(|r| made = read_flash(&path).and_then(|(b, _)| r.prebuilt_of(&b, from)).ok());
                 // an image without a file store tells nothing apart, and the listing says so
                 if let Some(tsv) = made {
                     self.answer(&Answer::Prebuilt { tsv }, &[]);
@@ -220,7 +227,7 @@ impl<W: Write> Helper<W> {
     /// What came while a save runs: the flash, a file's bytes and a stop at once, the rest after it.
     fn between(&mut self, ask: Ask, bytes: Vec<u8>) -> bool {
         match ask {
-            Ask::Flash(_) | Ask::Dropped { .. } | Ask::Failed { .. } | Ask::Prebuilt { .. } => {
+            Ask::Flash(_) | Ask::Card { .. } | Ask::Dropped { .. } | Ask::Failed { .. } | Ask::Prebuilt { .. } => {
                 self.take(ask, bytes);
                 true
             }
@@ -233,7 +240,7 @@ impl<W: Write> Helper<W> {
                 self.answer(&Answer::Refused { id, why }, &[]);
                 false
             }
-            Ask::Start { .. } | Ask::Still { .. } | Ask::Image { .. } => {
+            Ask::Start { .. } | Ask::Still { .. } | Ask::StillCard { .. } | Ask::Image { .. } => {
                 self.later.push((ask, bytes));
                 false
             }

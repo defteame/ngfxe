@@ -22,6 +22,8 @@ pub struct CodecPart {
 
 /// A loudspeaker amplifier: drives the power companion's or the codec's output into the loudspeaker; a die line shuts
 /// it down.
+///
+/// Its gain and its level are not in the machine digest: the machine never hears itself.
 #[derive(Clone, Copy, Debug)]
 pub struct AmplifierPart {
     /// The parts list's name for it.
@@ -30,6 +32,11 @@ pub struct AmplifierPart {
     pub nokia_code: Fact<u32>,
     /// The model of its enable.
     pub model: Fact<ModelKey>,
+    /// Its voltage gain as the board sets it, Q16 (65,536 is 1 V/V).
+    pub gain_q16: Fact<u32>,
+    /// How much louder the phone's mix plays what it drives while it is on, Q16: its gain as heard beside the released
+    /// phones, whose own output stages the mix does not play either. Unknown: as it comes.
+    pub level_q16: Fact<u32>,
 }
 
 /// A buzzer: a small sounder the power companion drives with pulses. It gives back each overtone of a pulse at a
@@ -67,4 +74,4 @@ impl FactValue for BuzzerPoint {}
 
 digest_fields!(CodecPart { name => "name", nokia_code => "nokia-code", model => "model" });
 
-digest_fields!(AmplifierPart { name => "name", nokia_code => "nokia-code", model => "model" });
+digest_fields!(AmplifierPart { name => "name", nokia_code => "nokia-code", model => "model" } skip { gain_q16, level_q16 });

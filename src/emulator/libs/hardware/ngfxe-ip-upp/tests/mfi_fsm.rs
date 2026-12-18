@@ -7,7 +7,7 @@
 use ngfxe_emu_core::{Access, AccessAttrs, AccessCtx, AccessKind, AddrSpace, Effects, MasterId, Origin, Width};
 use ngfxe_emu_state::{load, save};
 use ngfxe_ip_upp::clock;
-use ngfxe_ip_upp::mfi::fsm::{self, Fsm, IDLE, Op, RUN, RX_DONE, RX_STROBE, Raised};
+use ngfxe_ip_upp::mfi::fsm::{self, Fsm, FsmFacts, IDLE, Op, RUN, RX_CLOSE, RX_DONE, RX_STROBE, Raised, RunEnd, RxPc};
 use ngfxe_ip_upp::mfi::{self, Mfi, NoTarget};
 use ngfxe_ip_upp::scu::RfBusTarget;
 
@@ -38,6 +38,34 @@ impl RfBusTarget for Die {
         self.0.push((addr, bits, data));
         None
     }
+}
+
+/// The side of a die that takes whole words: every word, in order.
+#[derive(Default)]
+struct WordDie(Vec<u32>);
+
+impl RfBusTarget for WordDie {
+    fn transfer(&mut self, addr: u8, bits: u8, data: u32) -> Option<u32> {
+        panic!("a frame with an address field: {addr:02X}, {bits} bits, {data:06X}")
+    }
+
+    fn takes_words(&self) -> bool {
+        true
+    }
+
+    fn word(&mut self, word: u32) {
+        self.0.push(word);
+    }
+}
+
+/// An entry that sends the whole word `w`.
+const fn whole(w: u32) -> u32 {
+    (1 << 31) | (w << 5) | 0x1E
+}
+
+/// A line or wait entry: its value in bits 31–21, its argument in bits 20–5.
+const fn line(value: u32, argument: u32) -> u32 {
+    (value << 21) | (argument << 5) | 0x1F
 }
 
 /// An FSM on the UPP's clocks: 26 MHz machine ticks, the 13 MHz system clock.
@@ -450,6 +478,73 @@ fn a_measurement_s_run_waits_at_its_next_step() {
     assert_eq!(gains(&die), vec![0x0024, 0x0025, 0x8025, 0x8119, 0x04E1]);
 }
 
+/// `0x0180001F` waits for the window's close (NHM-7 06.20's measuring program, shortened): after a short window the
+/// close sends the run on and the power-down follows at once, as before; in a window kept open across frames (the
+/// FCCH search) the next frame's strobe takes the run to it, and the power-down waits for the close, the working gain
+/// standing.
+#[test]
+fn the_power_down_waits_for_the_windows_close() {
+    let program = [
+        event(1),
+        rf(13, 0x0025),
+        wait(768),
+        rf(13, 0x8019),
+        event(1),
+        fsm::WAIT_CLOSE,
+        rf(13, 0x0025),
+        rf(2, 0xFFFF),
+        rf(13, 0x04E1),
+        event(0) | fsm::EVENT_END,
+    ];
+    let gains = |d: &Die| d.0.iter().map(|w| w.2).collect::<Vec<_>>();
+    // a short window: closed before the next strobe
+    let mut f = fsm();
+    load_program(&mut f, &program);
+    let mut die = Die::default();
+    f.write(fsm::FSMCR, fsm::CR_RX_START, 0);
+    let _ = run_to(&mut f, 0, &mut die);
+    f.rx_window(true, 1_000);
+    f.strobe(1, 1_000);
+    let _ = run_to(&mut f, 5_000, &mut die);
+    assert_eq!((f.rx, f.pc), (RX_STROBE, 5));
+    f.rx_window(false, 11_000);
+    let _ = run_to(&mut f, 11_000, &mut die);
+    assert_eq!((f.rx, f.n_ends), (IDLE, 1), "on to the end at the close");
+    assert_eq!(gains(&die), vec![0x0025, 0x8019, 0x0025, 0xFFFF, 0x04E1]);
+    assert_eq!(f.n_other, 1, "the wait passed, not executed: no window open");
+
+    // a search: the window stays open over the next frame's strobe
+    let mut g = fsm();
+    load_program(&mut g, &program);
+    let mut die = Die::default();
+    g.write(fsm::FSMCR, fsm::CR_RX_START, 0);
+    let _ = run_to(&mut g, 0, &mut die);
+    g.rx_window(true, 1_000);
+    g.strobe(1, 1_000);
+    let _ = run_to(&mut g, 5_000, &mut die);
+    g.strobe(2, 121_000);
+    let _ = run_to(&mut g, 121_000, &mut die);
+    assert_eq!((g.rx, g.pc), (RX_CLOSE, 6), "waits at 0x0180001F");
+    assert_eq!(g.next(), None);
+    g.strobe(3, 241_000);
+    let _ = run_to(&mut g, 241_000, &mut die);
+    assert_eq!(
+        gains(&die),
+        vec![0x0025, 0x8019],
+        "the working gain stands over the strobes"
+    );
+    assert_eq!(
+        g.control(0x0400) & fsm::CR_RX_START,
+        fsm::CR_RX_START,
+        "the run still counts as running"
+    );
+    g.rx_window(false, 3_000_000);
+    assert_eq!((g.rx, g.next(), g.n_closed), (RUN, Some(3_000_000), 1));
+    let _ = run_to(&mut g, 3_000_000, &mut die);
+    assert_eq!((g.rx, g.n_ends), (IDLE, 1));
+    assert_eq!(gains(&die), vec![0x0025, 0x8019, 0x0025, 0xFFFF, 0x04E1]);
+}
+
 /// Through the block: the DSP's read of `MFIFSMCR` has bits 10 and 8 from the FSMs' runs.
 #[test]
 fn the_block_reads_the_fsms_runs_in_mfifsmcr() {
@@ -489,6 +584,157 @@ fn the_block_reads_the_fsms_runs_in_mfifsmcr() {
     assert_eq!(read(&mut m, MasterId::MCU), 0x400, "the MCU reads the latch");
     m.fsm.tx = RUN;
     assert_eq!(read(&mut m, DSP), 0x100, "bit 8: the TX FSM runs");
+}
+
+/// `MFIRXFSMPCR` as the chip states it. The UPP's latch: written `0x30`, a start still runs from entry 0, and a read
+/// returns what was written. TIKU's program counter: written `0x30`, a start runs from there; read mid-run, the entry
+/// the run executes next; at the run's end, 0 again, so the next start runs from entry 0; a stop sets it back to 0.
+#[test]
+fn mfirxfsmpcr_is_a_latch_or_the_rx_fsms_program_counter_as_the_chip_states() {
+    let at = |off: u32, tick: u64, kind: AccessKind| {
+        let ctx = AccessCtx {
+            master: DSP,
+            origin: Origin::default(),
+            attrs: AccessAttrs::CPU,
+            time: clock::time(tick),
+        };
+        Access::new(&ctx, AddrSpace::Io, off, Width::W16, kind)
+    };
+    let program = |m: &mut Mfi| {
+        let mut fx = Effects::default();
+        let mut nothing = NoTarget;
+        let mut put = |k: u32, w: u32| {
+            for (off, v) in [(fsm::FPRAR, k), (fsm::RXPTR, w & 0xFFFF), (fsm::RXPTR, w >> 16)] {
+                m.write_bus(&at(off, 0, AccessKind::Write), v, &mut fx, &mut nothing);
+            }
+        };
+        put(0, rf(2, 0x0001));
+        put(1, event(0) | fsm::EVENT_END);
+        put(0x30, rf(2, 0x0030));
+        put(0x31, wait(12));
+        put(0x32, event(4) | fsm::EVENT_END);
+    };
+    let write = |m: &mut Mfi, off: u32, v: u32, tick: u64| {
+        m.write_bus(
+            &at(off, tick, AccessKind::Write),
+            v,
+            &mut Effects::default(),
+            &mut NoTarget,
+        );
+    };
+    let read_pc =
+        |m: &mut Mfi| ngfxe_emu_bus::Device::read(m, &at(fsm::RXPCR, 0, AccessKind::Read), &mut Effects::default());
+
+    // the UPP's: a latch
+    let mut upp = Mfi::new(DSP);
+    assert_eq!(upp.fsm.facts, FsmFacts::UPP);
+    program(&mut upp);
+    write(&mut upp, fsm::RXPCR, 0x30, 10);
+    write(&mut upp, fsm::FSMCR, u32::from(fsm::CR_RX_START), 10);
+    let mut die = Die::default();
+    let _ = run_to(&mut upp.fsm, 10, &mut die);
+    assert_eq!(die.0, [(2 << 1, 16, 0x0001)], "the run from entry 0");
+    assert_eq!(read_pc(&mut upp), 0x30, "the latch as written");
+
+    // TIKU's: the program counter
+    let tiku = FsmFacts {
+        rx_pc: RxPc::ProgramCounter,
+        ..FsmFacts::UPP
+    };
+    let mut m = Mfi::new(DSP).with_fsm_facts(tiku);
+    program(&mut m);
+    write(&mut m, fsm::RXPCR, 0x30, 10);
+    assert_eq!(read_pc(&mut m), 0x30);
+    write(&mut m, fsm::FSMCR, u32::from(fsm::CR_RX_START), 10);
+    let mut die = Die::default();
+    let first = m.fsm.step(10, &mut die).expect("an entry due");
+    assert_eq!(
+        (first.entry, die.0.clone()),
+        (0x30, vec![(2 << 1, 16, 0x0030)]),
+        "the run from 0x30"
+    );
+    let _ = m.fsm.step(10, &mut die);
+    assert_eq!((m.fsm.rx, read_pc(&mut m)), (RUN, 0x32), "mid-run: the entry next");
+    let _ = run_to(&mut m.fsm, 100, &mut die);
+    assert_eq!((m.fsm.rx, read_pc(&mut m)), (IDLE, 0), "the end: back to 0");
+    write(&mut m, fsm::FSMCR, u32::from(fsm::CR_RX_START), 200);
+    let _ = run_to(&mut m.fsm, 200, &mut die);
+    assert_eq!(die.0.last(), Some(&(2 << 1, 16, 0x0001)), "the next start from entry 0");
+    write(&mut m, fsm::RXPCR, 0x31, 300);
+    write(&mut m, fsm::FSMCR, u32::from(fsm::CR_RX_STOP), 300);
+    assert_eq!(read_pc(&mut m), 0, "a stop sets it back to 0");
+}
+
+/// The control entry at a program's end, as the chip states it: the UPP's runs go on past it to the next event with bit
+/// 27; TIKU's end there, the RX FSM's and the TX FSM's, with no event raised and the entries after it not run.
+#[test]
+fn a_control_entry_ends_the_run_where_the_chip_states_it() {
+    let program = [
+        rf(2, 1),
+        fsm::CONTROL_END,
+        wait(7_500),
+        rf(2, 2),
+        event(0) | fsm::EVENT_END,
+    ];
+    for (facts, ends) in [
+        (FsmFacts::UPP, false),
+        (
+            FsmFacts {
+                run_end: RunEnd::Control,
+                ..FsmFacts::UPP
+            },
+            true,
+        ),
+    ] {
+        // both FSMs on the same program, the TX FSM's at its own base
+        let mut f = fsm();
+        f.facts = facts;
+        load_program(&mut f, &program);
+        for (k, &w) in program.iter().enumerate() {
+            f.program[usize::from(fsm::TX_BASE) + k] = w;
+        }
+        f.write(fsm::FSMCR, fsm::CR_RX_START | fsm::CR_TX_START, 0);
+        let mut die = Die::default();
+        let ran = run_to(&mut f, 0, &mut die);
+        assert_eq!((f.rx == IDLE, f.tx == IDLE), (ends, ends), "{facts:?}");
+        assert!(ran.iter().all(|s| s.raised().is_none()), "no event raised");
+        let _ = run_to(&mut f, 100_000, &mut die);
+        assert_eq!(die.0.len(), if ends { 2 } else { 4 }, "the writes after it");
+        assert_eq!(
+            (f.rx, f.tx, f.n_ends, f.n_tx_ends),
+            (IDLE, IDLE, 1, 1),
+            "each run ended once"
+        );
+    }
+}
+
+/// A later program in the same memory cannot extend the current receive window on a part whose
+/// control entry ends the run. With the UPP rules that same entry is passed over.
+#[test]
+fn the_receive_window_looks_only_as_far_as_the_chips_run_end() {
+    let program = [
+        event(1),
+        event(1),
+        fsm::CONTROL_END,
+        event(2),
+        event(0) | fsm::EVENT_END,
+    ];
+    for (run_end, expected) in [(RunEnd::Control, RUN), (RunEnd::EventOnly, RX_DONE)] {
+        let mut f = fsm();
+        f.facts.run_end = run_end;
+        load_program(&mut f, &program);
+        let mut die = Die::default();
+        f.write(fsm::FSMCR, fsm::CR_RX_START, 0);
+        let _ = run_to(&mut f, 0, &mut die);
+        f.rx_window(true, 1_000);
+        f.strobe(1, 1_000);
+        let _ = run_to(&mut f, 1_000, &mut die);
+        assert_eq!((f.rx, f.pc), (RX_STROBE, 2));
+        f.rx_window(false, 6_000);
+        assert_eq!(f.rx, expected, "{run_end:?}");
+        let _ = run_to(&mut f, 6_000, &mut die);
+        assert_eq!((f.rx, f.n_ends), (IDLE, 1));
+    }
 }
 
 /// The RX FSM's event raises its interrupt with its id in `MFIFSMIIDR` bits 7–4; the TX FSM's its own with its id in
@@ -588,4 +834,108 @@ fn the_section() {
         s.contains("the RX FSM runs at entry 0x01: 1 start(s), 1 RF-bus write(s)"),
         "{s}"
     );
+}
+
+/// A program for a die that takes whole words runs by its own wait entries: the receive run holds for the strobe, sends
+/// the gain in the open window, raises its event without waiting, holds the synthesiser for the window's close, and
+/// ends at its end entry; what stands behind that does not run.
+#[test]
+fn a_whole_word_program_runs_by_its_own_waits() {
+    let (gain, off) = (0xC0_28DA, 0x20_0004);
+    let program = [
+        line(0x0B, 0),
+        wait(24),
+        whole(gain),
+        wait(1_176),
+        line(0x01, 0x0B),
+        event(1),
+        line(0x0C, 0),
+        whole(off),
+        wait(72),
+        line(0x03, 1),
+        whole(gain),
+        event(3) | fsm::EVENT_END,
+    ];
+    let mut f = fsm();
+    load_program(&mut f, &program);
+    let mut die = WordDie::default();
+    let run = |f: &mut Fsm, now: u64, die: &mut WordDie| {
+        let mut raised = Vec::new();
+        while let Some(s) = f.step(now, die) {
+            raised.extend(s.raised().map(|r| (r, s.at)));
+        }
+        raised
+    };
+    f.write(fsm::FSMCR, fsm::CR_RX_START, 100);
+    assert_eq!(run(&mut f, 900, &mut die), []);
+    assert_eq!((f.rx, f.next(), f.rx_running()), (fsm::RX_OPENS, None, true));
+    f.strobe(1, 1_000);
+    f.rx_window(true, 1_000);
+    // 24 system clocks are 48 ticks, the event 1,200 clocks after the strobe
+    assert_eq!(run(&mut f, 1_047, &mut die), []);
+    assert_eq!(die.0, []);
+    assert_eq!(run(&mut f, 1_048, &mut die), []);
+    assert_eq!(die.0, [gain]);
+    assert_eq!(run(&mut f, 8_000, &mut die), [(Raised::Rx(1), 3_400)]);
+    assert_eq!((f.rx, f.next()), (RX_CLOSE, None));
+    // another strobe is not the close
+    f.strobe(2, 8_500);
+    assert_eq!(f.rx, RX_CLOSE);
+    f.rx_window(false, 9_000);
+    assert_eq!(run(&mut f, 20_000, &mut die), []);
+    assert_eq!(die.0, [gain, off]);
+    assert_eq!((f.rx, f.n_ends, f.n_closed, f.rx_running()), (IDLE, 1, 1, false));
+    assert_eq!((f.n_rf, f.n_other), (2, 1), "the line entry is passed, counted");
+
+    // the same memory for a die with address fields: the event waits for the strobe, the words are not executed
+    let mut old = fsm();
+    load_program(&mut old, &program);
+    let mut other = Die::default();
+    old.write(fsm::FSMCR, fsm::CR_RX_START, 100);
+    run_to(&mut old, 9_000, &mut other);
+    assert_eq!((old.rx, old.n_rf, other.0.len()), (RX_STROBE, 0, 0));
+}
+
+/// The transmit run of such a program holds for the TX line's rise, raises its event, holds for the fall and ends. A
+/// line that stands as awaited holds nothing.
+#[test]
+fn a_whole_word_transmit_program_follows_the_line() {
+    let (idle, off, mode) = (0x80_0002, 0x20_0004, 0x84_0330);
+    let program = [
+        line(0x07, 0),
+        wait(120),
+        whole(idle),
+        line(0x09, 0),
+        event(4),
+        wait(625),
+        line(0x08, 0),
+        whole(off),
+        whole(mode),
+        line(0x03, 1),
+    ];
+    for rises_first in [false, true] {
+        let mut f = fsm();
+        for (k, &w) in program.iter().enumerate() {
+            f.write(fsm::FPRAR, fsm::TX_BASE + k as u16, 0);
+            f.write(fsm::TXPTR, w as u16, 0);
+            f.write(fsm::TXPTR, (w >> 16) as u16, 0);
+        }
+        let mut die = WordDie::default();
+        if rises_first {
+            f.tx_line(true, 50);
+        }
+        f.write(fsm::FSMCR, fsm::CR_TX_START, 100);
+        while f.step(900, &mut die).is_some() {}
+        if !rises_first {
+            assert_eq!((f.tx, f.next(), die.0.len()), (fsm::TX_RISES, None, 0));
+            f.tx_line(true, 1_000);
+        }
+        while f.step(6_000, &mut die).is_some() {}
+        assert_eq!((f.tx, f.n_tx_events), (fsm::TX_FALLS, 1));
+        assert_eq!(die.0, [idle]);
+        f.tx_line(false, 7_000);
+        while f.step(7_000, &mut die).is_some() {}
+        assert_eq!(die.0, [idle, off, mode]);
+        assert_eq!((f.tx, f.n_tx_ends, f.n_tx_rf), (IDLE, 1, 3));
+    }
 }

@@ -24,6 +24,101 @@ fn the_early_uem_drives_klight_from_its_pwm_alone() {
     }
 }
 
+/// The UEMCLite's one light, its buzzer and its vibra in the words the Nokia 1600's 7.02 writes.
+#[test]
+fn the_uemclite_s_outputs() {
+    let mut u = Uem::new(Backend::UemcLite, 1_000_000).unwrap();
+    // the light's level alone switches it; the upper half and the UEMK's DriverR bits say nothing
+    for (percent, word, level) in [(0i32, 0x0000u16, 0u8), (50, 0x0007, 46), (100, 0x000F, 100)] {
+        assert_eq!(
+            i32::from(word),
+            (16 * percent - 50) / 100,
+            "the firmware's level for {percent} %"
+        );
+        u.reg[0x0F] = word;
+        assert_eq!(
+            u.lights(),
+            ngfxe_pmic_uem::Lights {
+                dlight: level,
+                ..Default::default()
+            }
+        );
+    }
+    u.reg[0x0F] = 0x00F0;
+    u.reg[0x10] = 0x0087;
+    assert_eq!(u.lights(), ngfxe_pmic_uem::Lights::default());
+    // the buzzer: the word and the PWM first, then bit 14 of the word's register
+    let word = buzzfreq_word(1000, 13_000_000, 0x4B);
+    u.reg[0x13] = 0x0049;
+    u.reg[0x18] = word;
+    assert!(!u.buzzer(1_000_000).on, "the UEMK's switch does not sound it");
+    u.reg[0x18] = word | 0x4000;
+    let b = u.buzzer(1_000_000);
+    assert!(b.on && b.pwm == 9 && b.word == word, "{b:?}");
+    assert!((999_700..=1_000_100).contains(&b.freq_mhz), "{b:?}");
+    u.reg[0x18] = 0x4000;
+    assert!(!u.buzzer(1_000_000).on, "no word: silent");
+    // the vibra: level 6, level 15, off
+    for (v, on, level) in [(0x006Bu16, true, 6u8), (0x000D, true, 15), (0x0063, false, 6)] {
+        u.reg[0x11] = v;
+        let r = u.vibra();
+        assert_eq!((r.on, r.level), (on, level), "VCLKR={v:#06x}");
+    }
+}
+
+/// On a board whose lights follow the level as it is, 15 is full and 0 is dark, whatever `DriverR` bit 0 says. On the
+/// others the bit switches them and 15 is dark.
+#[test]
+fn a_board_s_lights_can_follow_the_level_alone() {
+    for by_level in [false, true] {
+        let mut u = zeroed();
+        u.set_light_by_level(by_level);
+        for (driver, word, level) in [(0, 0x0F, 100), (0, 0x08, 53), (0, 0x00, 0), (1, 0x0F, 100)] {
+            (u.reg[0x10], u.reg[0x0F]) = (driver, word);
+            assert_eq!(
+                u.lights().dlight,
+                if by_level { level } else { 0 },
+                "{driver} {word:#x}"
+            );
+        }
+        (u.reg[0x10], u.reg[0x0F]) = (1, 0x00);
+        assert_eq!(u.lights().dlight, if by_level { 0 } else { 100 });
+    }
+}
+
+/// A board that wires its FM receiver to MIC3 hears the station by the MIC3 route on a UEMK_EDGE too, and not by the
+/// chip's own; a board with the receiver on the chip's own input the reverse (the 2300's 08.11 opens `0x7234`, the
+/// 6220's 06.34 `0x00DC`).
+#[test]
+fn a_board_with_its_receiver_on_mic3_is_heard_by_the_mic3_route() {
+    for mic3 in [false, true] {
+        let mut u = zeroed();
+        u.set_fm_by_mic3(mic3);
+        for (word, by_mic3, by_own) in [
+            (0x7234, true, false),
+            (0x723A, true, false),
+            (0xF234, true, false),
+            (0x00DC, false, true),
+            (0x30DC, false, false),
+            (0x1BDC, false, false),
+            (0x7CAC, false, false),
+        ] {
+            u.reg[ngfxe_pmic_uem::reg::AUDIO_CTRL] = word;
+            assert_eq!(
+                u.fm_route(),
+                if mic3 { by_mic3 } else { by_own },
+                "mic3={mic3} AudioCtrlR={word:#06x}"
+            );
+        }
+        // the station's level: the route's amplifiers on a MIC3 board, as it comes on the chip's own input
+        u.reg[ngfxe_pmic_uem::reg::AUDIO_CTRL] = 0x7234;
+        let loud = u.fm_gain();
+        u.reg[ngfxe_pmic_uem::reg::AUDIO_CTRL] = 0x723A;
+        let soft = u.fm_gain();
+        assert_eq!(soft < loud, mic3, "mic3={mic3}: {loud} then {soft}");
+    }
+}
+
 #[test]
 fn the_early_uem_routes_fm_through_mic3() {
     let mut u = Uem::new(Backend::Uem44, 1_000_000).unwrap();

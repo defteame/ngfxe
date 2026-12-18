@@ -12,7 +12,7 @@
 import type { CoreEventName, CoreEvents } from "../api.ts";
 import type { Command, FilesSaved, FilesView, PersonalData } from "../generated/protocol.ts";
 import type { FilesExport, PhoneFilesHost } from "./files.ts";
-import type { About, FilesIn, FilesOut } from "./messages.ts";
+import type { About, CardChange, FilesIn, FilesOut, NewMemoryCard } from "./messages.ts";
 
 /** How long a worker may read one flash, or answer for a file's bytes, ms. */
 export const READ_MS = 10_000;
@@ -175,6 +175,50 @@ export class PageFiles implements PhoneFilesHost {
     );
   }
 
+  newCard(card: NewMemoryCard): Promise<Blob> {
+    return this.cardBy({ type: "card", card }, "made");
+  }
+
+  changeCard(card: Blob, change: CardChange): Promise<Blob> {
+    return this.cardBy({ type: "card_change", card, change }, "changed");
+  }
+
+  /** A memory card's file from a worker of its own, which `ask` asks for: one `done` (made, or changed). */
+  private cardBy(ask: FilesIn, done: "made" | "changed"): Promise<Blob> {
+    return new Promise<Blob>((ok, fail) => {
+      const w = this.make();
+      const over = (f: () => void) => {
+        clearTimeout(late);
+        w.terminate();
+        f();
+      };
+      const late = setTimeout(() => {
+        over(() => {
+          fail(new Error(`The memory card was not ${done} in time.`));
+        });
+      }, SAVE_MS);
+      w.onmessage = (ev: MessageEvent) => {
+        const m = ev.data as FilesOut;
+        if (m.type === "card") {
+          over(() => {
+            ok(m.blob);
+          });
+        } else if (m.type === "no_card" || m.type === "broken") {
+          over(() => {
+            fail(new Error(m.why));
+          });
+        }
+      };
+      w.onerror = (ev: ErrorEvent) => {
+        ev.preventDefault();
+        over(() => {
+          fail(new Error(`The memory card could not be ${done === "made" ? "made" : "changed"}.`));
+        });
+      };
+      w.postMessage(ask);
+    });
+  }
+
   end(why: string): void {
     this.over = true;
     for (const o of this.opened.values()) this.stop(o, why);
@@ -270,6 +314,10 @@ export class PageFiles implements PhoneFilesHost {
         return;
       case "broken":
         this.fail(o);
+        return;
+      case "card":
+      case "no_card":
+        // a card is made by a worker of its own (`newCard`)
         return;
       default:
         break;

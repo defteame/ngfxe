@@ -31,7 +31,7 @@ proptest! {
         prop_assert_eq!(sep as usize, text.len());
         prop_assert_eq!(n as usize, (text.len() * 7).div_ceil(8));
         let mut back = [0u8; 200];
-        prop_assert_eq!(ie::gsm7_unpack(&p, sep, &mut back) as usize, text.len());
+        prop_assert_eq!(ie::gsm7_unpack(&p, 0, sep, &mut back) as usize, text.len());
         prop_assert_eq!(cstr(&back), &text[..]);
     }
 
@@ -94,7 +94,7 @@ proptest! {
         let ud = 1 + a + 9;
         prop_assert_eq!(usize::from(o[ud]), text.len());
         let mut back = [0u8; 200];
-        ie::gsm7_unpack(&o[ud + 1..n], u32::from(o[ud]), &mut back);
+        ie::gsm7_unpack(&o[ud + 1..n], 0, u32::from(o[ud]), &mut back);
         prop_assert_eq!(cstr(&back), &text[..]);
     }
 

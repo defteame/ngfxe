@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The sound's ring before the speakers, by every host's rules: the fill it aims at, and the queue (a sound after a
-//! silence plays once the queue's length of it is queued, never right after a key). The desktop's output keeps them
+//! silence plays once the queue's length of it is queued, never right after a key; its cushion let go in a long
+//! silence once the machine keeps up). The desktop's output keeps them
 //! (`ngfxe-app-driver`'s `native::audio` and `native::resample`); the browser's worklet is their twin (`@ngfxe/core`'s
 //! `audio-worklet.ts` and `audio-ring.ts`, via `gen ts`'s `SOUND_RING` and `AUDIO_QUEUES`); the driver's census models
 //! them. What a listener hears of the ring is an [`AudioGap`](super::AudioGap) of a kind (`GAP_KINDS`).
@@ -19,8 +20,35 @@ pub const TARGET_MS: u32 = 50;
 pub const QUIET: u16 = 256;
 /// The silence before a loud sample that makes it an onset, 16 kHz samples (300 ms).
 pub const ONSET_QUIET: u64 = 4_800;
-/// No onset this long after a key, microseconds: a key's own sound plays at once.
+/// No onset this long after a key on the wall clock, in microseconds.
 pub const KEY_HOLDOFF_US: u64 = 300_000;
+/// Protect the same interval in the incoming sound too. When the machine falls behind, a key's
+/// response can arrive after the wall interval and would otherwise wait for the queue as well.
+pub const KEY_HOLDOFF_SAMPLES: usize = (KEY_HOLDOFF_US * RATE as u64 / 1_000_000) as usize;
+/// What a key leaves queued of a held cushion, milliseconds: the target, so the key's own sound (or the sound it stops)
+/// is heard at once. A run may set more ([`crate::protocol::Command::AudioQueue`]'s `floor_ms`): the cushion it keeps
+/// then rides out a slow stretch right after the key (a camera's photo), and the key's sound comes that much later.
+pub const KEY_FLOOR_MS: u32 = TARGET_MS;
+/// The queue's cushion goes once the machine keeps up: for this long, microseconds, no run dry, no resync's trim, no
+/// stall, and while a cushion is held its fill within [`STEADY_BAND_PCT`] of the goal (lower, the machine fell behind;
+/// higher, it is catching up: a pacing debt paid back); a key's cut is the person's, not the machine's. Then, past the
+/// first [`DRAIN_SILENCE`] of a silence in the sound as made, the rest of the silence is not kept while the ring holds
+/// more than its target, the goal following the fill down only while it drains (so a silence cut short leaves the
+/// cushion there), and the sound after it is back in step with the picture; no sound after a silence queues again (it
+/// plays at once) until the machine stops keeping up, which arms the queue again. Ten seconds: a row with a slow second
+/// every few (a camera's photos) never lets its cushion go, so its slow seconds never run dry.
+pub const DRAIN_CALM_US: u64 = 10_000_000;
+/// The fill a held cushion keeps while the machine keeps up, percent of the goal: lower and higher, unsteady.
+pub const STEADY_BAND_PCT: (u32, u32) = (75, 125);
+/// The silence kept whole before the cushion's drain starts, 16 kHz samples (1 s): a rest shorter than this, inside a
+/// tune or between words, keeps its length.
+pub const DRAIN_SILENCE: u64 = 16_000;
+/// The cushion an adaptive queue arms, milliseconds, unless a run sets another
+/// ([`crate::protocol::Command::AudioQueue`]'s `adaptive`): the sound plays at once, in step with the picture, while
+/// the machine keeps up; the first run dry, trim or stall arms the queue (that gap is heard once), the next sound
+/// after a silence queues this much, and the cushion goes again in the next long silence once the machine keeps up
+/// ([`DRAIN_CALM_US`]).
+pub const ADAPTIVE_ARMED_MS: u32 = 1_500;
 /// The queue lengths offered, milliseconds: off, then four lengths. One launcher setting (the desktop's `audio.toml`,
 /// the browser's storage); the ring's room is sized for the longest.
 pub const QUEUES_MS: [u32; 5] = [0, 400, 800, 1_500, 2_000];

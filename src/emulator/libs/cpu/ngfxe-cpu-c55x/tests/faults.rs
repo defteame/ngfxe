@@ -20,32 +20,34 @@ use ngfxe_c55x_ref::model::Config as RefConfig;
 use ngfxe_cpu_c55x::fault::{FAULTS, Faults};
 
 /// The suites of the differential that may kill a defect, in the report's columns.
-const KILLERS: [Suite; 6] = [
+const KILLERS: [Suite; 7] = [
     Suite::Rows,
     Suite::Programs,
     Suite::ProgramsInterrupts,
     Suite::ProgramsSoftDual,
+    Suite::ProgramsXccAfter,
     Suite::Pairs,
     Suite::Modes,
 ];
 
 /// Each of [`KILLERS`]' mismatches, `ut` against the reference configured by `cfgs`.
-fn differential(mut ut: impl FnMut() -> CoreUnderTest, cfgs: &[RefConfig]) -> [u64; 6] {
+fn differential(mut ut: impl FnMut() -> CoreUnderTest, cfgs: &[RefConfig]) -> [u64; 7] {
     KILLERS.map(|s| s.run(&mut ut(), cfgs).mismatches)
 }
 
 /// One row of the report: the killers' counts and whether any suite killed it.
-fn line(side: &str, name: &str, site: &str, b1: Option<usize>, d: [u64; 6]) -> bool {
+fn line(side: &str, name: &str, site: &str, b1: Option<usize>, d: [u64; 7]) -> bool {
     let killed = b1.is_some_and(|n| n > 0) || d.iter().any(|n| *n > 0);
     let b1 = b1.map_or_else(|| "—".to_owned(), |n| n.to_string());
     println!(
-        "| {side} | {name} | {site} | {b1} | {} | {} | {} | {} | {} | {} | {} |",
+        "| {side} | {name} | {site} | {b1} | {} | {} | {} | {} | {} | {} | {} | {} |",
         d[0],
         d[1],
         d[2],
         d[3],
         d[4],
         d[5],
+        d[6],
         if killed { "killed" } else { "**survived**" }
     );
     killed
@@ -56,7 +58,7 @@ fn every_planted_defect_fails_a_suite() {
     // the clean baselines: the suites pass without a defect
     assert_eq!(
         differential(CoreUnderTest::new, &both_models()),
-        [0; 6],
+        [0; 7],
         "the clean differential"
     );
     let vectors = worked::all();
@@ -65,9 +67,9 @@ fn every_planted_defect_fails_a_suite() {
         .map(|v| worked::run::run(v).verdict == worked::run::Verdict::Pass)
         .collect();
     println!(
-        "| side | fault | site | worked examples | rows | programs | programs, interrupts everywhere | programs, soft-dual | pairs | modes | |"
+        "| side | fault | site | worked examples | rows | programs | programs, interrupts everywhere | programs, soft-dual | programs, xcc after | pairs | modes | |"
     );
-    println!("|---|---|---|---|---|---|---|---|---|---|---|");
+    println!("|---|---|---|---|---|---|---|---|---|---|---|---|");
     let mut survivors = Vec::new();
     for row in FAULTS {
         let set = Faults::NONE.with(row.fault);

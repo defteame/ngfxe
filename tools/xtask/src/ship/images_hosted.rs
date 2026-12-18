@@ -38,6 +38,7 @@ use std::path::Path;
 
 use crate::checks::listings::Listings;
 use anyhow::{Context, Result, bail};
+use ngfxe_catalogue::catalogue::IMAGE_CATALOGUE;
 use ngfxe_host::clock::{Utc, unix_now};
 use ngfxe_host::library::{Entry, Index};
 use ngfxe_images::manifest::{Image, Manifest, Producer, image_id};
@@ -99,7 +100,7 @@ pub(crate) fn pair_at(root: &Path, p: &str, line: &str) -> Result<(u32, u32)> {
 /// `r<N>-m<M>`.
 pub(crate) fn pair_of(root: &Path, die: &str) -> Result<(u32, u32)> {
     let id = ngfxe_catalogue::ids::read_die_id(die);
-    let (product, b) = ngfxe_catalogue::CATALOGUE
+    let (product, b) = IMAGE_CATALOGUE
         .build(id.build)
         .with_context(|| format!("{die}: no registered build {}", id.build))?;
     let pins = b
@@ -162,7 +163,7 @@ pub(crate) struct Input0 {
 /// file (wanted, not needed).
 pub(crate) fn inputs_of(die: &str) -> Result<Vec<Input0>> {
     let id = ngfxe_catalogue::ids::read_die_id(die);
-    let (_, b) = ngfxe_catalogue::CATALOGUE
+    let (_, b) = IMAGE_CATALOGUE
         .build(id.build)
         .with_context(|| format!("{die}: no registered build {}", id.build))?;
     let pins = b
@@ -361,6 +362,19 @@ struct Input {
     url: String,
 }
 
+/// What the factory stages for this build. Only factory-laid media accompany the main image.
+fn image_files(build: &str, id: &str) -> Result<Vec<String>> {
+    use ngfxe_images::manifest::{file_name, medium_file_name, stamp_name};
+    let die = ngfxe_catalogue::ids::read_die_id(build);
+    let pins = IMAGE_CATALOGUE
+        .build(die.build)
+        .and_then(|(_, b)| b.pins)
+        .with_context(|| format!("{build}: no build with pins"))?;
+    let mut names = vec![file_name(id), stamp_name(id)];
+    names.extend(ngfxe_desc::media::laid_on(pins.board).map(|slot| medium_file_name(id, slot)));
+    Ok(names)
+}
+
 /// `images links`.
 fn links(root: &Path, a: &BTreeMap<&str, String>) -> Result<bool> {
     let need = |k: &str| a.get(k).cloned().with_context(|| format!("images links: {k}"));
@@ -420,10 +434,7 @@ fn links(root: &Path, a: &BTreeMap<&str, String>) -> Result<bool> {
         let (r, m) = pair_of(root, b)?;
         let id = image_id(b, r, m);
         images.insert(b.clone(), id.clone());
-        for name in [
-            ngfxe_images::manifest::file_name(&id),
-            ngfxe_images::manifest::stamp_name(&id),
-        ] {
+        for name in image_files(b, &id)? {
             puts.insert(name.clone(), stage.presigned("PUT", &name, expires));
         }
     }
@@ -514,23 +525,34 @@ fn ngfxe_index(
         scheme: "ed25519".to_owned(),
         key: key.hex(),
     });
-    for img in &man.images {
+    for img in man.images.iter().filter(|img| img.media.is_empty()) {
         i.upsert(ngfxe_images::listing::entry_of(img, made));
     }
     i
 }
 
-/// The environment's index and its signature file, signed with `seed`.
-pub(crate) fn signed_index(
-    env: &str,
-    man: &Manifest,
-    made: &str,
-    sequence: u64,
-    seed: &ngfxe_signing::Seed,
-) -> (String, String) {
-    let index = ngfxe_index(env, man, made, sequence, &seed.public()).to_json();
-    let sig = seed.sign(index.as_bytes()).to_json();
-    (index, sig)
+/// The signed registry and the immutable part its index covers, when it has multi-medium images.
+struct Offer {
+    index: String,
+    signature: String,
+    part: Option<(ngfxe_registry::PartRef, String)>,
+}
+
+fn signed_index(env: &str, man: &Manifest, made: &str, sequence: u64, seed: &ngfxe_signing::Seed) -> Offer {
+    let mut i = ngfxe_index(env, man, made, sequence, &seed.public());
+    let entries: Vec<_> = man
+        .images
+        .iter()
+        .filter(|img| !img.media.is_empty())
+        .map(|img| ngfxe_images::listing::entry_of(img, made))
+        .collect();
+    let part = ngfxe_images::listing::media_part(&entries);
+    if let Some((p, _)) = &part {
+        i.parts.push(p.clone());
+    }
+    let index = i.to_json();
+    let signature = seed.sign(index.as_bytes()).to_json();
+    Offer { index, signature, part }
 }
 
 /// The registry's index's name in the files' bucket, per environment (its signature: the same with `.sig`).
@@ -586,6 +608,7 @@ fn catalogue(root: &Path, env: &str, files: &str, index: &str, dry_run: bool) ->
     for b in &none {
         println!("images catalogue: warning: {b} has no image yet (the images workflow makes it): not listed");
     }
+    let legacy = man.images.iter().filter(|i| i.media.is_empty()).count();
     let json = man.to_json();
     let sha = ngfxe_digest::sha256_hex(json.as_bytes()).to_string();
     let name = offer_name(&sha);
@@ -595,7 +618,7 @@ fn catalogue(root: &Path, env: &str, files: &str, index: &str, dry_run: bool) ->
     if dry_run {
         println!(
             "images catalogue: {env}: would write {name} ({} image(s)), {pointer}, {index_at} and {sig_at}",
-            man.images.len()
+            legacy
         );
         return Ok(true);
     }
@@ -616,7 +639,7 @@ fn catalogue(root: &Path, env: &str, files: &str, index: &str, dry_run: bool) ->
         .map_err(|x| anyhow::anyhow!("{x}"))?;
     println!(
         "images catalogue: {env}: {name} ({} image(s)), {pointer} its copy",
-        man.images.len()
+        legacy
     );
     // the registry's index, signed: the key from the workflow's secret, never a flag; never printed
     let Some(key) = std::env::var(crate::ship::registry::SECRET)
@@ -637,8 +660,22 @@ fn catalogue(root: &Path, env: &str, files: &str, index: &str, dry_run: bool) ->
             crate::ship::registry::SECRET
         )
     })?;
-    let (index, sig) = signed_index(env, &man, &made, now, &seed);
+    let Offer {
+        index,
+        signature: sig,
+        part,
+    } = signed_index(env, &man, &made, now, &seed);
     drop(seed);
+    if let Some((p, body)) = part {
+        let wrote = out
+            .put(&p.url, body.as_bytes(), immutable)
+            .map_err(|e| anyhow::anyhow!("{e}"))?;
+        if wrote == Wrote::Exists
+            && out.get(&p.url).map_err(|e| anyhow::anyhow!("{e}"))?.as_deref() != Some(body.as_bytes())
+        {
+            bail!("{}: the registry part already there holds other bytes", p.url);
+        }
+    }
     out.put(index_at, index.as_bytes(), live)
         .map_err(|x| anyhow::anyhow!("{x}"))?;
     out.put(&sig_at, sig.as_bytes(), live)
@@ -695,14 +732,35 @@ mod tests {
     use super::*;
     use ngfxe_testkit::scratch::TempDir;
 
+    fn is_tiku(die: &str) -> bool {
+        let (_, build) = IMAGE_CATALOGUE
+            .build(ngfxe_catalogue::ids::read_die_id(die).build)
+            .unwrap();
+        build.pins.unwrap().board.nodes[0].silicon.soc == ngfxe_desc::SocKind::Tiku
+    }
+
+    #[test]
+    fn the_first_tiku_image_is_offered_only_on_dev() {
+        let root = crate::util::tree::repo_root();
+        let file = root.join(crate::checks::listings::LISTINGS);
+        let listings = Listings::parse(&std::fs::read_to_string(file).unwrap()).unwrap();
+        assert!(listings.listed("dev").any(|(name, _)| is_tiku(name)));
+        assert!(!listings.listed("prod").any(|(name, _)| is_tiku(name)));
+    }
+
     #[test]
     fn the_registry_index_is_the_catalogues_images_signed() {
         let example =
             std::fs::read_to_string(crate::util::tree::repo_root().join(crate::ship::registry::EXAMPLE)).unwrap();
-        let l = ngfxe_images::listing::read(example.as_bytes(), ngfxe_images::listing::VERSION).unwrap();
+        let l = ngfxe_images::listing::read(example.as_bytes(), ngfxe_images::listing::Reads::ONE).unwrap();
         let seed = ngfxe_signing::Seed::from_bytes([9; 32]);
-        let (index, sig) = signed_index("prod", &l.manifest, "2026-11-04T09:00:00Z", 1_793_793_600, &seed);
-        let read = ngfxe_images::listing::read(index.as_bytes(), ngfxe_images::listing::VERSION).unwrap();
+        let Offer {
+            index,
+            signature: sig,
+            part,
+        } = signed_index("prod", &l.manifest, "2026-11-04T09:00:00Z", 1_793_793_600, &seed);
+        assert!(part.is_none());
+        let read = ngfxe_images::listing::read(index.as_bytes(), ngfxe_images::listing::Reads::ONE).unwrap();
         assert!(read.skipped.is_empty(), "{:?}", read.skipped);
         assert_eq!(read.manifest.images, l.manifest.images);
         let i = read.index.unwrap();
@@ -726,6 +784,79 @@ mod tests {
     }
 
     #[test]
+    fn the_signed_offer_covers_the_media_part_and_the_legacy_list_omits_it() {
+        use ngfxe_images::listing::{self, Reads};
+        use ngfxe_images::offer::{Lay, This};
+        let example = std::fs::read(crate::util::tree::repo_root().join(crate::ship::registry::EXAMPLE)).unwrap();
+        let mut man = listing::read(&example, Reads::ONE).unwrap().manifest;
+        let original = man.to_json();
+        let mut two = man.images[0].clone();
+        two.id = "test-r3-m2".to_owned();
+        two.build = "test".to_owned();
+        two.machine_behaviour = 2;
+        two.procedure = "test-lay".to_owned();
+        two.media.push(ngfxe_images::manifest::Medium {
+            name: "final.nand".to_owned(),
+            image: two.image.clone(),
+            file: ngfxe_images::manifest::Remote {
+                url: "test.nand.gz".to_owned(),
+                ..two.file.clone()
+            },
+        });
+        man.upsert(two.clone());
+        assert_eq!(man.to_json(), original);
+        let seed = ngfxe_signing::Seed::from_bytes([9; 32]);
+        let offer = signed_index("dev", &man, &man.made, 1_793_793_600, &seed);
+        let (part, body) = offer.part.unwrap();
+        let lays = [Lay {
+            procedure: two.procedure.clone(),
+            by: This {
+                factory: 3,
+                machine_behaviour: 2,
+            },
+        }];
+        let reads = Reads {
+            lays: &lays,
+            ..Reads::ONE
+        };
+        let mut l = listing::read(offer.index.as_bytes(), reads).unwrap();
+        assert_eq!(l.manifest.to_json(), original);
+        assert!(l.parts(Reads::ONE).is_empty());
+        assert_eq!(l.parts(reads).as_slice(), std::slice::from_ref(&part));
+        let trust = ngfxe_registry::signed::Trust {
+            keys: &[seed.public()],
+            required: true,
+            last: None,
+        };
+        assert!(
+            ngfxe_registry::signed::check(
+                offer.index.as_bytes(),
+                l.index.as_ref().unwrap(),
+                Some(offer.signature.as_bytes()),
+                trust
+            )
+            .is_ok()
+        );
+        assert!(listing::add_part(&mut l, &part, b"changed", reads).is_err());
+        listing::add_part(&mut l, &part, body.as_bytes(), reads).unwrap();
+        assert!(l.skipped.is_empty(), "{:?}", l.skipped);
+        assert_eq!(l.manifest.find(&two.id), Some(&two));
+    }
+
+    #[test]
+    fn the_links_name_only_the_media_the_factory_lays() {
+        let root = crate::util::tree::repo_root();
+        for b in builds(&root, &[]).unwrap() {
+            let names = image_files(&b, "img").unwrap();
+            let mut want = vec!["img.nor.gz", "img.stamp.json"];
+            if is_tiku(&b) {
+                want.push("img.nand.gz");
+            }
+            assert_eq!(names, want, "{b}");
+        }
+    }
+
+    #[test]
     fn the_trees_numbers_are_read() {
         let root = crate::util::tree::repo_root();
         for line in ["upp", "tiku"] {
@@ -739,11 +870,12 @@ mod tests {
         assert!(revision_of_record("no-such-lay").is_err());
         // every listed build has its pair, of the boards of record's line
         for b in builds(&root, &[]).unwrap() {
-            assert_eq!(
-                pair_of(&root, &b).unwrap(),
-                (ngfxe_emu_proto::FACTORY_REV, line_behaviour(&root, "upp").unwrap()),
-                "{b}"
-            );
+            let expected = if is_tiku(&b) {
+                pair_at(&root, "dct4-tiku", "tiku").unwrap()
+            } else {
+                (ngfxe_emu_proto::FACTORY_REV, line_behaviour(&root, "upp").unwrap())
+            };
+            assert_eq!(pair_of(&root, &b).unwrap(), expected, "{b}");
         }
     }
 
@@ -770,35 +902,26 @@ mod tests {
         );
     }
 
-    /// **A TIKU fix makes the TIKU build due alone**: over the listed builds and a TIKU build (`tk-1`, made up: its
-    /// pair the TIKU procedure's and the TIKU node crate's), with every image of this tree in the index, nothing is
-    /// due; in a tree whose TIKU node crate declares the next number — the rest of it this one —, the TIKU build alone
-    /// is due, every other build's image id unchanged.
+    /// With every listed image in the index, raising the TIKU behaviour number changes only that line's
+    /// image ids. Only those images are due again.
     #[test]
     fn moving_one_lines_number_makes_its_builds_due_alone() {
         let root = crate::util::tree::repo_root();
-        let tiku = "tk-1".to_owned();
-        let mut listed = builds(&root, &[]).unwrap();
-        listed.push(tiku.clone());
-        let pair = |at: &Path, b: &str| {
-            if b == tiku {
-                pair_at(at, "dct4-tiku", "tiku")
-            } else {
-                pair_of(at, b)
-            }
-        };
+        let listed = builds(&root, &[]).unwrap();
+        let tiku: Vec<_> = listed.iter().filter(|b| is_tiku(b)).cloned().collect();
+        assert!(!tiku.is_empty() && tiku.len() < listed.len());
         let ids = |at: &Path| -> BTreeMap<String, String> {
             listed
                 .iter()
                 .map(|b| {
-                    let (r, m) = pair(at, b).unwrap();
+                    let (r, m) = pair_of(at, b).unwrap();
                     (b.clone(), image_id(b, r, m))
                 })
                 .collect()
         };
         let index: BTreeSet<String> = ids(&root).values().map(|id| format!("{id}.json")).collect();
         let present = |key: &str| Ok(index.contains(key));
-        assert!(due_of(&listed, &|b| pair(&root, b), &present).unwrap().is_empty());
+        assert!(due_of(&listed, &|b| pair_of(&root, b), &present).unwrap().is_empty());
         // the tree with the TIKU node crate's number moved: its lib.rs and the UPP's
         let scratch = TempDir::new("xtask-due").unwrap();
         let moved = scratch.path();
@@ -815,14 +938,15 @@ mod tests {
             std::fs::create_dir_all(moved.join(&file).parent().unwrap()).unwrap();
             std::fs::write(moved.join(&file), text).unwrap();
         }
-        let due = due_of(&listed, &|b| pair(moved, b), &present).unwrap();
+        let due = due_of(&listed, &|b| pair_of(moved, b), &present).unwrap();
         let (before, after) = (ids(&root), ids(moved));
-        assert_eq!(due, std::slice::from_ref(&tiku), "the TIKU build alone is due");
+        assert_eq!(due, tiku, "only the TIKU builds are due");
         for b in &listed {
-            if *b != tiku {
+            if is_tiku(b) {
+                assert_ne!(before[b], after[b], "{b}: its image id changed");
+            } else {
                 assert_eq!(before[b], after[b], "{b}: its image id unchanged");
             }
         }
-        assert_ne!(before[&tiku], after[&tiku]);
     }
 }

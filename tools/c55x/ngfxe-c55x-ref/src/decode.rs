@@ -37,7 +37,10 @@
 //!   the execution's refusal, (8), is the machine's. The `soft_dual` knob (default on, `Lead3Mdp` only) turns the form
 //!   off; `Rev2` has no such form.
 //! - **The Lead3's own encodings**: under `Lead3Mdp`, where Table 6-1 finds no row, the encodings the delta register
-//!   adopts ([`DELTA_FORMS`]: `MDP05 = k7`, `MDP67 = k7`, their loads and stores, `nop_16`) decode as delta rows.
+//!   adopts ([`DELTA_FORMS`]: `MDP05 = k7`, `MDP67 = k7`, their loads and stores, `nop_16`, and TI's hardware
+//!   extensions' three, `copr()`, `copr(k6)` and `dbl(Lmem) = ACx, copr()`) decode as delta rows. The `copr()`
+//!   qualifier (0x9B, `L3-COPR-QUAL`) pairs with the instruction before it as the other qualifiers do; this reference
+//!   models no coprocessor, so a packet holding any of the three stops ([`is_copr`]).
 
 use alloc::vec::Vec;
 
@@ -60,11 +63,20 @@ pub struct DecodeKnobs {
     /// assembler selects the opcode depending on the instruction position in a paralleled pair". Default 0x9E \[D\],
     /// the delta register's `L3-XCC-9E`: on the six builds each 0x9E follows an instruction it can make conditional and
     /// makes a legal pair with (never a program-control one), while the instruction after it is some 500 times a
-    /// branch, call, return, repeat or execute-conditionally, which no execute-conditionally may control; and no build
-    /// has a 0x9F. The other head's placement is unknown \[U\]: it decodes, and a packet holding it stops (this
-    /// reference's first reading, 0x9F the second member deciding for the packet after the pair and 0x9E a first member
-    /// deciding for its partner, was an \[S\] from the enable bit's position).
+    /// branch, call, return, repeat or execute-conditionally, which no execute-conditionally may control. The other
+    /// head's reading is [`DecodeKnobs::xcc_after_previous`]'s (this reference's first reading, 0x9F the second member
+    /// deciding for the packet after the pair and 0x9E a first member deciding for its partner, was an \[S\] from the
+    /// enable bit's position).
     pub xcc_second_head: u8,
+    /// Whether the paired head the knob above does not name (0x9F by default) is a pair's second too: its partner is
+    /// the instruction before it, which runs whatever the condition, and its condition, read on the state before the
+    /// packet, decides for the packet after the pair as a lone 0x96's does (the delta register's `L3-XCC-9F`). SPRU375G
+    /// pp. 5-160, 5-161 and 5-163 name five uses, among them "with a previous instruction" (`previous_instruction ||
+    /// if (cond) execute(...)`, then the conditional instruction or pair), and no opcode for any. This reading is
+    /// adopted from the firmware's evidence, not from TI's text (\[D\]: the register's sites), so this crate's
+    /// agreement with the core on it confirms nothing independently. Default on; off, a packet holding that head stops
+    /// \[U\], as before the evidence.
+    pub xcc_after_previous: bool,
 }
 
 impl Default for DecodeKnobs {
@@ -73,6 +85,7 @@ impl Default for DecodeKnobs {
             rev2_most_specific: true,
             soft_dual: true,
             xcc_second_head: 0x9E,
+            xcc_after_previous: true,
         }
     }
 }
@@ -115,9 +128,10 @@ pub struct DeltaForm {
 
 /// The delta register's adopted Lead3 encodings (`L3-MDP-K7`, `L3-MDP-LOAD`, `L3-MDP-STORE`, `L3-NOP16`): the
 /// DPH families' free codes carry MDP05 and MDP67, and 5Eh/5Fh 80h is `nop_16` (SPRU375G p. 5-315 lists `nop_16`
-/// without an opcode) \[D, through the register\]. A test holds each pattern to the register's own.
+/// without an opcode) \[D, through the register\]; and TI's hardware extensions' (`L3-COPR-QUAL`, `L3-COPR-STORE`,
+/// `L3-COPR-K6`) \[S, through the register\]. A test holds each pattern to the register's own.
 #[rustfmt::skip]
-pub const DELTA_FORMS: [DeltaForm; 7] = [
+pub const DELTA_FORMS: [DeltaForm; 10] = [
     DeltaForm { id: "L3-MDP-K7", form: 0, pat: "0001011E xxxxxkkk kkkk0001", syn: "MDP05 = k7" },
     DeltaForm { id: "L3-MDP-K7", form: 1, pat: "0001011E xxxxxkkk kkkk0010", syn: "MDP67 = k7" },
     DeltaForm { id: "L3-MDP-LOAD", form: 0, pat: "11011100 AAAAAAAI 1101xx10", syn: "MDP05 = Smem" }, // not-a-model-name: opcode bit patterns
@@ -125,7 +139,24 @@ pub const DELTA_FORMS: [DeltaForm; 7] = [
     DeltaForm { id: "L3-MDP-STORE", form: 0, pat: "11100101 AAAAAAAI 110110xx", syn: "Smem = MDP05" },
     DeltaForm { id: "L3-MDP-STORE", form: 1, pat: "11100101 AAAAAAAI 111010xx", syn: "Smem = MDP67" },
     DeltaForm { id: "L3-NOP16", form: 0, pat: "0101111E 10000000", syn: "nop_16" },
+    DeltaForm { id: "L3-COPR-QUAL", form: 0, pat: "10011011", syn: "copr()" },
+    DeltaForm { id: "L3-COPR-STORE", form: 0, pat: "11101011 AAAAAAAI kkSS00kk", syn: "dbl(Lmem) = ACx, copr()" },
+    DeltaForm { id: "L3-COPR-K6", form: 0, pat: "0101111E 01kkkkkk", syn: "copr(k6)" },
 ];
+
+/// Whether shared row `row` is one of TI's hardware extensions' encodings (`L3-COPR-QUAL`, `L3-COPR-STORE`,
+/// `L3-COPR-K6`): this reference models no coprocessor, and a packet holding one stops.
+#[must_use]
+pub fn is_copr(row: RowId) -> bool {
+    delta_form(row).is_some_and(|f| f.id.starts_with("L3-COPR-"))
+}
+
+/// Whether shared row `row` is a qualifier: Table 6-1's five ([`QUALIFIER_ROWS`]) or the hardware extensions'
+/// `copr()` (`L3-COPR-QUAL`), which pairs with the instruction before it as they do.
+#[must_use]
+pub fn is_qualifier(row: RowId) -> bool {
+    QUALIFIER_ROWS.contains(&row.0) || delta_form(row).is_some_and(|f| f.id == "L3-COPR-QUAL")
+}
 
 /// The shared row number of a delta form: [`RowId::delta`] of the register row's index in
 /// `ngfxe_c55x_deltas::ENTRIES` and the form \[S: the shared surface's own numbering, which the core's adapter takes
@@ -278,6 +309,9 @@ pub enum Join {
     /// It is the paired `if (cond) execute` head the knob names: a pair's second, deciding for the instruction
     /// before it.
     XccSecond,
+    /// It is the other paired `if (cond) execute` head, under [`DecodeKnobs::xcc_after_previous`]: a pair's second
+    /// deciding for the packet after the pair (`L3-XCC-9F`, adopted from the firmware's evidence).
+    XccAfter,
 }
 
 /// One execution packet: an instruction, or two executed in parallel.
@@ -529,7 +563,7 @@ impl Decoder {
             RawDecode::Insn(a) => a,
             other => return Packet::Stop(other),
         };
-        if QUALIFIER_ROWS.contains(&a.row.0) {
+        if is_qualifier(a.row) {
             return Packet::Illegal("a qualifier with no instruction before it");
         }
         let la = usize::from(a.len);
@@ -537,10 +571,12 @@ impl Decoder {
             RawDecode::Insn(b) => b,
             _ => return Packet::One(a),
         };
-        let join = if QUALIFIER_ROWS.contains(&b.row.0) {
+        let join = if is_qualifier(b.row) {
             Some(Join::Qualifier)
         } else if XCC_PAIRED_ROWS.contains(&b.row.0) && bytes[la] == self.knobs.xcc_second_head {
             Some(Join::XccSecond)
+        } else if XCC_PAIRED_ROWS.contains(&b.row.0) && self.knobs.xcc_after_previous {
+            Some(Join::XccAfter)
         } else if b.fields.as_slice().iter().any(|(s, v)| *s == Sym::E && *v == 1) {
             Some(Join::EnableBit)
         } else {
@@ -555,7 +591,7 @@ impl Decoder {
         if join != Join::Qualifier {
             // a qualifier right after a pair would qualify an instruction that is already paired
             if let RawDecode::Insn(c) = self.decode(&bytes[la + usize::from(b.len)..])
-                && QUALIFIER_ROWS.contains(&c.row.0)
+                && is_qualifier(c.row)
             {
                 return Packet::Illegal("a qualifier after a parallel pair");
             }

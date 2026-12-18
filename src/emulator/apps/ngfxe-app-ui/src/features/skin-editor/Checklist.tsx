@@ -42,6 +42,7 @@ import { SearchField } from "@ngfxe/ui-kit/components/search-field";
 import { SectionLabel } from "@ngfxe/ui-kit/components/section-label";
 import { Tip } from "@ngfxe/ui-kit/components/tooltip";
 import { focusRoom } from "@ngfxe/ui-kit/focus-room";
+import { cn } from "@ngfxe/ui-kit/utils";
 
 import { sameShape, type ShapeRef } from "../../model/skin-edit/document";
 import { placingFrom, type PlaceItem } from "../../model/skin-edit/place";
@@ -415,7 +416,8 @@ export function Checklist({ readOnly = false }: { readOnly?: boolean }) {
   // a row's status: none where placed (its dot says it), *Place* where missing, an exception in words
   const itemStatus = (it: Item) => {
     if (isPlacing(it)) return <span className="text-foreground">Placing</span>;
-    if (it.mark === "fault") return <span className="text-micro text-destructive">{it.state}</span>;
+    if (it.mark === "fault")
+      return <span className={cn("text-micro", current(it) ? "text-foreground" : "text-destructive")}>{it.state}</span>;
     if (it.place === undefined || readOnly) return undefined;
     return (
       <Button
@@ -454,7 +456,9 @@ export function Checklist({ readOnly = false }: { readOnly?: boolean }) {
       label={
         <>
           {it.name}
-          {it.note === null ? null : <span className="text-muted-foreground"> {it.note}</span>}
+          {it.note === null ? null : (
+            <span className={current(it) ? "text-foreground" : "text-muted-foreground"}> {it.note}</span>
+          )}
         </>
       }
       status={itemStatus(it)}

@@ -62,6 +62,7 @@ fn stop_text(r: &StopReport) -> String {
         Stop::Condition(c) => format!("condition-{c:02X}"),
         Stop::Pair(w) => format!("pair({w})"),
         Stop::Invalid(w) => format!("invalid({w})"),
+        Stop::Copr(w) => format!("copr({w})"),
     };
     format!("{what} at {:06X}", r.pc)
 }
@@ -255,17 +256,30 @@ fn tables(c: &mut Checks, bt: &ngfxe_fw_mcu::dsp::boot::Boot, b: &lead3::Boot) -
             pads.push(pad.unwrap_or(0));
         }
     }
+    // the sections the handler's DSP unpacks itself, last (07.02: after the copies, before `init`)
+    for u in &bt.unpacked {
+        for (k, &v) in u.bytes.iter().enumerate() {
+            expect.insert(u.dst.wrapping_add(k as u32), (v, "unpack"));
+        }
+    }
     let stack = |byte: u32| {
         let w = byte >> 1;
         b.stack_words
             .iter()
             .any(|&(lo, hi)| w >= u32::from(lo) && w < u32::from(hi))
     };
-    let (mut checked, mut excepted) = (0u64, 0u64);
+    // the copy loop's overrun, where the list lacks its zero: a block from internal RAM over what the fills wrote, so no
+    // table's bytes (`Boot::overrun`)
+    let overrun = |byte: u32| bt.overrun.iter().any(|s| byte >= s.dst && byte - s.dst < s.len);
+    let (mut checked, mut excepted, mut overran) = (0u64, 0u64, 0u64);
     let mut wrong: BTreeMap<&str, Vec<u32>> = BTreeMap::new();
     for (&byte, &(v, what)) in &expect {
         if stack(byte) {
             excepted += 1;
+            continue;
+        }
+        if overrun(byte) {
+            overran += 1;
             continue;
         }
         checked += 1;
@@ -279,6 +293,11 @@ fn tables(c: &mut Checks, bt: &ngfxe_fw_mcu::dsp::boot::Boot, b: &lead3::Boot) -
         BTreeMap::new(),
     )?;
     c.ok("the handler's stack is small", excepted < 256)?;
+    c.eq(
+        "bytes left to the copy loop's overrun, there only",
+        overran > 0,
+        !bt.overrun.is_empty(),
+    )?;
 
     Ok(Tables {
         copied,

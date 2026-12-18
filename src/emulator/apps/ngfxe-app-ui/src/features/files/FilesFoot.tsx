@@ -6,10 +6,10 @@
 import { SaveIcon, Trash2Icon, XIcon } from "lucide-react";
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { Tip } from "@ngfxe/ui-kit/components/tooltip";
-import { formatSize } from "@ngfxe/ui-kit/format";
 
 import { idsOf, type Listed } from "../../model/files/apps";
 import { fileMark, listOf, tally } from "../../model/files/listing";
+import { filesSize } from "../../model/files/memoryCard";
 import { countAt, saveAllWords, saveSomeWords } from "../../model/files/words";
 import { useAppStore } from "../../store/context";
 import { ListReading } from "./ListReading";
@@ -40,15 +40,15 @@ export function FilesFoot({ f }: { f: Files }) {
       <div className="flex items-center gap-2" data-files-chosen={chosen.length}>
         <p className="min-w-0 flex-1 text-body tabular-nums" role="status">
           <span className="whitespace-nowrap">{chosen.length} chosen ·</span>{" "}
-          <span className="whitespace-nowrap">{formatSize(tally(chosen).bytes)}</span>
+          <span className="whitespace-nowrap">{filesSize(tally(chosen).bytes)}</span>
         </p>
-        {f.deletes && chosen.some((x) => x.held !== undefined) ? (
+        {chosen.some(f.deletable) ? (
           <Tip tip="Delete…">
             <Button
               variant="ghost"
               size="icon-sm"
               aria-label="Delete…"
-              disabled={f.busy !== null}
+              disabled={f.busy !== null || f.cardBusy}
               data-delete-chosen=""
               onClick={() => {
                 f.askDelete(chosen);
@@ -72,7 +72,7 @@ export function FilesFoot({ f }: { f: Files }) {
         </Tip>
         <Button
           size="sm"
-          disabled={f.busy !== null}
+          disabled={f.busy !== null || f.cardBusy}
           data-save-chosen=""
           onClick={() => {
             save(chosen);
@@ -87,11 +87,12 @@ export function FilesFoot({ f }: { f: Files }) {
   return (
     <div className="flex items-center gap-3">
       <p className="min-w-0 flex-1 text-note text-muted-foreground tabular-nums">
-        {countAt(f.place, files)} · {formatSize(bytes)}
+        {countAt(f.place, files)} · {filesSize(bytes)}
       </p>
       <Button
         size="sm"
-        disabled={f.busy !== null}
+        // nothing saved while the memory card is changed (its phone off for it)
+        disabled={f.busy !== null || f.cardBusy}
         data-save-all=""
         onClick={() => {
           save(f.listing.within);

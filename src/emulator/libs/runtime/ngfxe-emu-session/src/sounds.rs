@@ -15,7 +15,7 @@ use ngfxe_sounds::Want;
 ///
 /// # Errors
 /// A SHA-256 the set does not name, content of another kind or length than the set's, or other samples or bytes.
-pub(crate) fn content(a: &SoundAnswer) -> Result<SoundContent, &'static str> {
+pub fn content(a: &SoundAnswer) -> Result<SoundContent, &'static str> {
     match (ngfxe_sounds::find(&a.sha256), &a.data) {
         (None, _) => Err("a sound this build's set does not name"),
         (Some(Want::Pcm { form, .. }), SoundData::Pcm(p)) => {

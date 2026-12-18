@@ -60,8 +60,11 @@ A core's section is named by its instruction set under its agent (`mcu.arm`, `ds
   mGBA's cycle counts. A scenario run that executes one of the 14 forms fails its checks (the tripwire, below).
 
 - The architecture core (`Arm<V, B>`) is ARMv4T as the architecture manual writes it, for the ARM9 parts: no
-  pipeline, base-restored aborts, a coprocessor seam, an MMU and a clock ratio. Its variant `Ti925tLe` is TIKU's TI925T
-  (the 6230): little-endian, a section MMU with ROM protection, TI's CP15.
+  pipeline, base-restored aborts, a coprocessor seam, an MMU and a clock ratio. Its instructions take the ARM9TDMI's
+  cycles (ARM's table, a load's interlock with the instructions after it, a multiply's early termination) and, from a
+  memory behind the caches, a fold that stands for the caches' misses; its count is eighths of a cycle. One table in
+  `ngfxe-isa-arm` times the interpreter and the translator's blocks alike. Its variant `Ti925tLe` is TIKU's TI925T (the
+  6230): little-endian, a section MMU with ROM protection, TI's CP15.
 
 Beside them:
 
@@ -80,9 +83,9 @@ wherever the core is in the state the block assumes. The interpreter stays the r
 |---|---|
 | the engine, which depends on no guest: the IR, the `Guest` interface, the block table, a safe-Rust executor | `ngfxe-xlat` |
 | the desktop executor: [Cranelift](https://cranelift.dev), compiling on compiler threads | `ngfxe-xlat-native` |
-| the browser executor: WebAssembly modules generated on a second worker | `ngfxe-xlat-wasm` |
+| the browser executor: WebAssembly modules generated and compiled on a second worker | `ngfxe-xlat-wasm` |
 | the DSP's front end: blocks from the core's decoded bundles, cached by their bytes' hash | `ngfxe-xlat-c55x` |
-| the MCU's front end: ARM and Thumb blocks over a soft TLB of the MCU's memory | `ngfxe-xlat-arm` |
+| the MCU's front ends, the UPP's ARM7TDMI and TIKU's TI925T: ARM and Thumb blocks over a soft TLB of the MCU's memory | `ngfxe-xlat-arm` |
 
 The run loop's block lookup and the soft TLB follow [QEMU](https://www.qemu.org)'s design. Generating WebAssembly at
 run time over the core's own memory follows [v86](https://github.com/copy/v86).
@@ -94,6 +97,15 @@ The core never names a translator. It offers its next bundles through its own tr
 `ngfxe-cpu-c55x`). `ngfxe-node-upp` binds both translators (`src/lle/crates/xlat.rs`, `src/mcu_xlat.rs`), its cargo
 features choosing the executor.
 
+`ngfxe-node-tiku` binds the MCU's translator (`src/mcu_xlat.rs`) and one for each DSP (`src/dsp_xlat.rs`) on
+desktop and in the browser. Each DSP normally starts a block on the 128th visit. After an instruction changes
+interrupt enables or clears INTM, the block can check the new state before linking to another block
+(`FrontOptions::link_rechecks`, off on UPP).
+
+TIKU's A-DSP uses TI's image and video extensions for transforms, motion estimation and pixel interpolation.
+A block can call the model directly through `Inst::Copr` (`FrontOptions::copr`). The TIKU node turns on the
+translator's `copr` feature.
+
 Staying exact:
 
 - A block is entered only between instructions, with nothing pending and the state passing its entry checks. Every
@@ -103,6 +115,28 @@ Staying exact:
 - A block that may meet an event is capped at the step's edge, so its accesses fall in the interpreter's step.
 - A write to code drops the blocks over it. The time at which a block arrives from a compiler thread never changes
   the state.
+- A bundle calls the coprocessor once, after every guard and before any write. A side exit cannot repeat the call.
+  The node owns the coprocessor state.
+- Blocks kept across a load or power-on must pass new checks on first entry. The translator hashes the bytes again
+  and checks the memory windows. On UPP the poll detector must also have seen each instruction since its reset.
+- While TIKU's MCU runs ahead of the DSPs, each TI925T block records the previous value of every store. The node
+  marks the start of each run. To roll back to a step inside the run, it restores that starting point and runs the
+  MCU again to the required step, temporarily setting aside visible DSP writes from the final step. See
+  [the machine](machine.md#where-it-lives). In check mode the interpreter verifies each lead and rollback.
+- The node enables `mcu-lead.xlat` by default. During a lead the software TLB masks direct writes into SDRAM
+  visible through DSP windows. This routes the writes to the interpreter so the node can record them in step
+  order or end the lead. With `mcu-lead.lazy-mask` enabled, the mask stays until the next translated run outside
+  the lead. TLB updates preserve the mask. The `mcu-lead.mask-check` switch checks it against an unmasked TLB.
+
+A session can pass its translators and compiled code to a later session in the same process or browser worker
+(`Session::take_xlat_caches`, `SessionInputs::xlat_caches`). Each block is checked as after a load.
+
+With `SessionInputs::xlat_record`, the translator records blocks in order of first use. The store
+(`Session::xlat_store`, `SessionInputs::xlat_store`) holds their IR, byte hashes and memory windows. A later
+session compiles a few at a time, checking each at its first entry. The key identifies the app build by version
+and program hash, the firmware by the MCU span hash used in snapshots, and the target. Each part identifies its
+guest and wire version. A wrong key or damaged record causes a cold start with a diagnostic. The benchmark and
+probe support stores. [The apps](apps.md#where-a-phone-is-kept) leave them off because tests found no saving.
 
 Both translators are on by default in LLE mode, natively and in the browser. HLE mode has neither. The web app's flags
 `dsp.xlat` and `mcu.xlat` ([feature flags](apps.md#feature-flags)) and the node's speed switch `mcu-xlat` turn them
@@ -146,7 +180,7 @@ two rings (MCU to DSP, DSP to MCU), their cursors and a frame counter. Its inter
 took a record.
 
 The layouts are measured facts of the DSP programs [C]: two rings of 250 elements on the 6220, 6610i, 7250i, 3100 and
-8310 builds; a DSP-to-MCU ring of 500 on the 3220 and 5140 builds, the later DSP generation
+8310 builds; a DSP-to-MCU ring of 500 on the 3220, 5140 and 6020 builds, the later DSP generation
 (`ngfxe-products-upp`'s `src/shared/dsp.rs`).
 
 `ngfxe-dsp` holds the boundary: `MailboxModel`, the contract of a timed model behind the mailbox (the stand-in, a
@@ -197,7 +231,7 @@ carries speech and needs no knowledge of the program.
 The stand-in is offered only for the programs it knows: the six builds of the 6220 (MCU 04.08, 06.34) and the 6610i
 (03.10, 04.10, 04.20, 04.40). Their reference dies and goldens were recorded on it (`recorded_dsp` in
 `ngfxe-products-upp`'s `src/shared/builds.rs`), so the factory and the scenario tiers run those six builds on it. The
-3220, 5140, 7250i, 3100 and 8310 builds run their own DSP code only.
+3220, 5140, 6020, 7250i, 3100 and 8310 builds run their own DSP code only.
 
 How a session decides (`ngfxe-emu-session`'s and `ngfxe-catalogue`'s `src/dsp.rs`):
 

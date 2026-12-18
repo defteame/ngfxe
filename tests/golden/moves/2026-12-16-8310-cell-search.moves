@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-16): the 8310's cell search. Two changes, in two commits:
+# - the MFI's RX run waits at 0x0180001F for its window's close (the FSM, every UPP and TIKU machine). It used to
+#   leave the word unexecuted and go on at the next strobe. A run changes only where its window stays open past the
+#   next frame's strobe, as in the search for a cell's FCCH. The 8310's search heard its carrier at the lowest gain
+#   from one frame in, and it found no cell below -82 dBm.
+# - the HAGAR 5 names a receive delay of 92 quarter bits (the 8310 alone), so its first SCH falls inside the DSP's
+#   search. nhm7-0801 is re-pinned: another configuration hash and other die keys. The second try for a snapshot of
+#   the 8310 takes the configuration hash from before (ngfxe_catalogue::corrections::RX_DELAYS).
+# MACHINE_BEHAVIOUR 31 -> 32, in a commit of its own: the runs on the DSP's own code move, so a save of 0.4.5 would
+# go on under another behaviour, and it is refused as one. The number is in the identity list of every snapshot of
+# such a machine, which moves the 3220's in that alone. The stand-in's snapshots carry no number.
+#
+# [C:run: the A/B against 984c5ac519, the twelve builds, four legs] No screen moves on any build.
+# The 8310 (NHM-7 06.20) moves in every leg. Its snapshots and DR4T carry the new configuration hash and the
+# delay line (`upp.mfi.delay`). Its boot's first search goes another way from 14 M ticks, so every stdout and
+# stderr, the starts and settings-persist's saved NOR move.
+# The 7250i (NHL-4JX 5.41), the 5140 (NPL-5 3.17) and the 3100 (RH-19 06.31 and 03.10) run the DSP's own code
+# and move with the close wait alone. On the 7250i and the 3100, the only difference in the boot through 100 M
+# steps is the FSM's count of runs sent on at a close (`n_closed`, one higher from before 25 M). The 5140's first
+# search moves its CTSI and receive sections by 25 M. From there the DSP's timing shifts by a few cycles: on
+# 03.10 a DSP report comes 120 ticks earlier, and the 5140 raises five fewer CTSI interrupts by its idle screen.
+# Their boots' stdout and snapshots, their DSP logs, the starts' snapshots and logs, every scenario's stdout and
+# 03.10's stderr in three scenarios (a CTSIRETLR value) move. Their command lines and saved NORs hold, and so do
+# their DR4Ts.
+# The 6220's and the 6610i's legs run the stand-in, and the 3220's FSM ends no run at a close: those builds are the
+# same.
+# [C:run: the A/B of the close wait alone on the 6020's two builds] The 6020's 03.52 (RM-30) moves: its first search
+# goes another way from a DSP report at 44 M ticks, so its boot, DSP log, starts, every scenario's stdout, two
+# scenarios' stderr and settings-persist's saved NOR move. No screen moves and its DR4T holds. Its 05.22, whose FSM
+# ends no run at a close, is the same. Its lines below only allow, so the file holds with or without the 6020.
+
+# The 8310's runs.
+expect boot/nhm7-v0620/*.snap
+expect dr4t/nhm7-v0620/s.dr4t
+allow boot/nhm7-v0620/**
+allow dr4t/nhm7-v0620/**
+allow dsp/nhm7-v0620/**
+allow scenarios/*/nhm7-v0620/**
+allow scenarios/starts/nhm7-v0620/**
+allow plans/*/nhm7-v0620/**
+
+# The 7250i's, the 5140's and the 3100's: the boot.
+expect boot/nhl4jx-v0541/boot.out
+expect boot/npl5-v0317/boot.out
+expect boot/rh19-v0*/boot.out
+expect boot/nhl4jx-v0541/*.snap
+expect boot/npl5-v0317/*.snap
+expect boot/rh19-v0*/*.snap
+
+# Their DSP logs.
+expect dsp/nhl4jx-v0541/dsp.out
+expect dsp/npl5-v0317/dsp.out
+expect dsp/rh19-v0*/dsp.out
+
+# The starts: the booted phone's snapshot and its maker's logs.
+expect scenarios/starts/nhl4jx-v0541/**
+expect scenarios/starts/npl5-v0317/**
+expect scenarios/starts/rh19-v0*/**
+
+# Every scenario's stdout, and 03.10's stderr.
+expect scenarios/*/nhl4jx-v0541/phase1/run.out
+expect scenarios/*/npl5-v0317/phase1/run.out
+expect scenarios/*/rh19-v0*/phase1/run.out
+allow scenarios/*/nhl4jx-v0541/phase*/run.out
+allow scenarios/*/npl5-v0317/phase*/run.out
+allow scenarios/*/rh19-v0*/phase*/run.out
+allow scenarios/*/nhl4jx-v0541/phase*/run.err
+allow scenarios/*/npl5-v0317/phase*/run.err
+allow scenarios/*/rh19-v0*/phase*/run.err
+
+# Snapshot plans (`--long` only, so allowed): each boots through the moved searches.
+allow plans/*/nhl4jx-v0541/**
+allow plans/*/npl5-v0317/**
+allow plans/*/rh19-v0*/**
+
+# The number: the 3220's snapshots' identity list.
+expect boot/rh37-v0622/*.snap#machine
+expect scenarios/starts/rh37-v0622/*/idle.snap#machine
+
+# The 6020's 03.52.
+allow boot/rm30-v0352/**
+allow dsp/rm30-v0352/**
+allow scenarios/starts/rm30-v0352/**
+allow scenarios/*/rm30-v0352/phase*/run.out
+allow scenarios/*/rm30-v0352/phase*/run.err
+allow scenarios/settings-persist/rm30-v0352/nor.bin
+allow plans/*/rm30-v0352/**

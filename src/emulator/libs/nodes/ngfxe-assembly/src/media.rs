@@ -9,6 +9,7 @@ use alloc::vec::Vec;
 
 use ngfxe_emu_bus::{MEDIUM_SECTION, MEDIUM_STATE_VERSION};
 use ngfxe_emu_state::d4sn;
+use ngfxe_part_mem::mmc;
 use ngfxe_part_mem::nor::state as nor;
 
 /// The node whose format keeps the NOR's section under the part's name alone (`nor`, not `upp.nor`).
@@ -59,6 +60,28 @@ pub fn of(file: &d4sn::File<'_>, laid: &[u8]) -> Result<Vec<Medium>, String> {
         return Ok(out);
     }
     Err("there is no flash in it".to_string())
+}
+
+/// The `mmc.medium` section of a snapshot taken with a memory card in.
+fn card_section<'a>(file: &d4sn::File<'a>) -> Option<&'a [u8]> {
+    let leaf = mmc::MEDIUM_SECTION;
+    let its = |s: &&d4sn::Section| {
+        let name = s.name.split_once('.').and_then(|(_, l)| l.split_once('.'));
+        name == Some((leaf.name, leaf.sub)) && s.version == leaf.version
+    };
+    file.sections.iter().find(its).map(|s| file.payload(s))
+}
+
+/// The memory card the snapshot `file` was taken with, as its session laid it: its sectors and its digest; `None`: none was in.
+#[must_use]
+pub fn card_laid(file: &d4sn::File<'_>) -> Option<(u32, u64)> {
+    mmc::laid_in(card_section(file)?)
+}
+
+/// The memory card as the snapshot `file` holds it, over `laid`, the card its session laid; `None`: none was in, or another.
+#[must_use]
+pub fn card(file: &d4sn::File<'_>, laid: &ngfxe_card::Image) -> Option<ngfxe_card::Image> {
+    mmc::card_in(card_section(file)?, laid)
 }
 
 #[cfg(test)]

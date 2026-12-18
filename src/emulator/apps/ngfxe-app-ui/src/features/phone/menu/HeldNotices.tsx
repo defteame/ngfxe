@@ -6,6 +6,7 @@
 import { useEffect, useId } from "react";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
+import { keepDesignators } from "@ngfxe/ui-kit/components/designators";
 import { SectionHead } from "@ngfxe/ui-kit/components/section-label";
 import { notify, seeHeldNotices, useHeldNotices } from "@ngfxe/ui-kit/components/sonner";
 
@@ -48,7 +49,7 @@ export function HeldNotices() {
         {shown.map((n) => (
           <li key={n.id} className="flex items-start gap-2 text-body" data-held-notice={n.kind}>
             <span className="min-w-0 flex-1">
-              <span className="block">{n.title}</span>
+              <span className="block">{keepDesignators(n.title)}</span>
               {n.description !== null ? (
                 <span className="block text-note text-muted-foreground">{n.description}</span>
               ) : null}

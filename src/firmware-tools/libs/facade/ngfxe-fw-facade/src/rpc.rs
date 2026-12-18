@@ -43,7 +43,7 @@ use ngfxe_fw_vfs::{NodeKind, Origin, safe_path};
 use crate::Session;
 use crate::convert::{key_state, verdict};
 use crate::die::inspect;
-use crate::phone::{self, Image, Side};
+use crate::phone::{self, Flash, Image, NAND_ENDING, Side};
 
 /// The largest [`Request::Read`] answered, bytes (a hex view's page is 64 KiB).
 pub const MAX_READ: u64 = 1 << 20;
@@ -69,8 +69,8 @@ pub trait Opener: MaybeSendSync {
     /// open).
     fn open(&self, root: &RootSpec) -> Result<Opened, Error>;
 
-    /// The factory image of the firmware in `image`, a phone's flash image, where this host keeps one: it tells the files
-    /// the phone came with.
+    /// The factory image of the firmware in `image`, a phone's NOR, where this host keeps one, with its NAND after it where it
+    /// has one: it tells the files the phone came with.
     fn factory_of(&self, image: &[u8]) -> Option<Vec<u8>> {
         let _ = image;
         None
@@ -400,6 +400,9 @@ impl Server {
     fn open(&self, root: &RootSpec, cx: &OpCtx<'_>) -> Result<Body, Error> {
         let opened = self.opener.open(root)?;
         let n = self.session.open_source(opened.source, &opened.name, cx)?;
+        // a phone's other memory may be open now
+        locked(&self.files).clear();
+        locked(&self.images).clear();
         Ok(Body::Node(Box::new(self.record(n, true, cx)?)))
     }
 
@@ -427,10 +430,11 @@ impl Server {
         let mut report = None;
         if let Some(src) = &self.session.node(n)?.source {
             // its header first: the rest is read for an image alone
-            let mut head = [0u8; McuHeader::LEN];
+            let mut head = [0u8; 0x200];
             let len = src.read_at(0, &mut head)?;
-            let looks = McuHeader::parse(head.get(..len).unwrap_or_default())
-                .is_some_and(|h| h.has_peak() || h.entry_word >> 24 == 0xEA);
+            let head = head.get(..len).unwrap_or_default();
+            let looks = McuHeader::parse(head).is_some_and(|h| h.has_peak() || h.entry_word >> 24 == 0xEA)
+                || ngfxe_fw_media::Layout::little_endian(head);
             if looks {
                 let bytes = crate::package::bytes(&self.session, n)?;
                 report = if crate::nor::is_stored(&bytes, bytes.len() as u64) {
@@ -478,12 +482,80 @@ impl Server {
         Ok(Body::Files(Box::new((*self.phone_files(n, cx)?).clone())))
     }
 
-    /// The flash image `n`, read once for what is asked of it.
-    fn image(&self, n: NodeId) -> Result<Arc<Image>, Error> {
+    /// The format `n` is read as, where it is one of a phone's memories.
+    fn memory_of(&self, n: NodeId, cx: &OpCtx<'_>) -> Result<Option<ngfxe_fw_core::FormatId>, Error> {
+        let format = self.session.interpretation(n, cx)?.map(|c| c.format);
+        Ok(format.filter(|f| [phone::DCT4_NOR, phone::NAND].contains(f)))
+    }
+
+    /// The other memory of the phone whose NOR or NAND `n` is: the node of the same name in the same folder, or opened
+    /// beside it, with the NAND's ending (`final.nor`, `final.nand`).
+    fn mate(&self, n: NodeId, cx: &OpCtx<'_>) -> Result<Option<NodeId>, Error> {
+        let Some(format) = self.memory_of(n, cx)? else {
+            return Ok(None);
+        };
+        let stem = |name: &str| -> String {
+            let name = name.rsplit_once('.').map_or(name, |(s, _)| s);
+            name.to_ascii_lowercase()
+        };
+        let ending = |name: &str| name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase());
+        let node = self.session.node(n)?;
+        let (own, others): (String, Vec<(String, NodeId)>) = match node.parent {
+            Some(p) => {
+                let name = |k: NodeId| Ok::<_, Error>(self.session.node(k)?.name.to_string());
+                let mut others = Vec::new();
+                for k in self.session.children(p, cx)?.iter().filter(|k| **k != n) {
+                    others.push((name(*k)?, *k));
+                }
+                (name(n)?, others)
+            }
+            None => {
+                let roots = self.session.roots();
+                let own = roots.iter().find(|(_, k)| *k == n).map(|(name, _)| name.clone());
+                (
+                    own.unwrap_or_default(),
+                    roots.into_iter().filter(|(_, k)| *k != n).collect(),
+                )
+            }
+        };
+        let want = if format == phone::DCT4_NOR {
+            phone::NAND
+        } else {
+            phone::DCT4_NOR
+        };
+        for (name, k) in others {
+            let named =
+                stem(&name) == stem(&own) && (want != phone::NAND || ending(&name).as_deref() == Some(NAND_ENDING));
+            if named && self.memory_of(k, cx)? == Some(want) {
+                return Ok(Some(k));
+            }
+        }
+        Ok(None)
+    }
+
+    /// The phone whose NOR or NAND `n` is, its other memory with it where that is open.
+    fn flash(&self, n: NodeId, cx: &OpCtx<'_>) -> Result<Flash, Error> {
+        let mate = self.mate(n, cx)?;
+        let nand_first = self.memory_of(n, cx)? == Some(phone::NAND);
+        let (nor, nand) = if nand_first { (mate, Some(n)) } else { (Some(n), mate) };
+        let read = |k: Option<NodeId>| -> Result<Option<(Vec<u8>, String)>, Error> {
+            k.map(|k| {
+                Ok((
+                    crate::package::bytes(&self.session, k)?,
+                    self.session.path_of(k)?.as_str().to_owned(),
+                ))
+            })
+            .transpose()
+        };
+        Ok(Flash::of(read(nor)?, read(nand)?))
+    }
+
+    /// The flash image `n`, read once for what is asked of it: with its other memory, where that is open.
+    fn image(&self, n: NodeId, cx: &OpCtx<'_>) -> Result<Arc<Image>, Error> {
         if let Some((_, i)) = locked(&self.images).iter().find(|(k, _)| *k == n) {
             return Ok(Arc::clone(i));
         }
-        let image = Arc::new(Image::read(crate::package::bytes(&self.session, n)?)?);
+        let image = Arc::new(Image::read(self.flash(n, cx)?)?);
         let mut kept = locked(&self.images);
         kept.truncate(IMAGES_KEPT.saturating_sub(1));
         kept.insert(0, (n, Arc::clone(&image)));
@@ -493,22 +565,30 @@ impl Server {
     /// The records and pages of the flash image at `path`.
     fn records(&self, path: &str, cx: &OpCtx<'_>) -> Result<Body, Error> {
         let n = self.session.resolve(path, cx)?;
-        let table = phone::records(&*self.image(n)?, self.session.path_of(n)?.as_str());
+        let image = self.image(n, cx)?;
+        let Some(nor) = image.flash.nor.clone() else {
+            return Err(Error::Unsupported {
+                format: Some(phone::NAND),
+                what: "a NAND holds no records: they are in the phone's NOR".into(),
+                missing_feature: None,
+            });
+        };
+        let table = phone::records(&image, &nor);
         Ok(Body::Records(Box::new(table)))
     }
 
     /// The flash image `b` held against `a`.
     fn compare(&self, a: &str, b: &str, cx: &OpCtx<'_>) -> Result<Body, Error> {
         let (x, y) = (self.session.resolve(a, cx)?, self.session.resolve(b, cx)?);
-        let (image_a, image_b) = (self.image(x)?, self.image(y)?);
+        let (image_a, image_b) = (self.image(x, cx)?, self.image(y, cx)?);
         let report = phone::compare(
             &Side {
                 image: &image_a,
-                path: a,
+                path: image_a.flash.path(),
             },
             &Side {
                 image: &image_b,
-                path: b,
+                path: image_b.flash.path(),
             },
         );
         Ok(Body::Compare(Box::new(report)))
@@ -527,9 +607,12 @@ impl Server {
         let size = node.source.as_ref().map_or(0, |s| s.len());
         let start = range.start.min(size);
         let end = range.end.min(size).min(start.saturating_add(MAX_STRUCTURE));
+        // a NAND's bytes are its phone's after its NOR's
+        let read = self.image(image, cx)?;
+        let from = from.saturating_add(read.flash.start_of(self.session.path_of(image)?.as_str()).unwrap_or(0));
         let want = start.saturating_add(from)..end.saturating_add(from);
         let whole = from..size.saturating_add(from);
-        let mut spans = self.image(image)?.structure(want);
+        let mut spans = read.structure(want);
         for s in &mut spans {
             // the runs round a record are not its own
             s.range = ByteRange::new(
@@ -555,10 +638,7 @@ impl Server {
                     .iter()
                     .find(|(v, _)| view == *v)
                     .map(|(_, files)| *files)
-                && self
-                    .session
-                    .interpretation(image, cx)?
-                    .is_some_and(|c| c.format == phone::DCT4_NOR)
+                && self.memory_of(image, cx)?.is_some()
             {
                 return Ok(Some(InPhone { image, files }));
             }
@@ -610,19 +690,18 @@ impl Server {
         if let Some(f) = locked(&self.files).get(&n) {
             return Ok(Arc::clone(f));
         }
-        let image = crate::package::bytes(&self.session, n)?;
-        let path = self.session.path_of(n)?;
-        let came_with = self.prebuilt(n, &image, cx);
-        let files = Arc::new(phone::files(&image, path.as_str(), came_with.as_ref())?);
+        let flash = self.flash(n, cx)?;
+        let came_with = self.prebuilt(&flash, cx);
+        let files = Arc::new(phone::files(&flash, came_with.as_ref())?);
         locked(&self.files).insert(n, Arc::clone(&files));
         Ok(files)
     }
 
-    /// The files the phone of the flash image `n` came with: from the list its exported folder keeps beside the image
-    /// (`prebuilt.tsv` over `media/`), else from its build's factory image, where the host keeps one.
-    fn prebuilt(&self, n: NodeId, image: &[u8], cx: &OpCtx<'_>) -> Option<PrebuiltSet> {
-        let kept = self.session.path_of(n).ok().and_then(|p| {
-            let (folder, _) = p.as_str().rsplit_once('/')?;
+    /// The files the phone of `flash` came with: from the list its exported folder keeps beside the image (`prebuilt.tsv`
+    /// over `media/`), else from its build's factory image, where the host keeps one.
+    fn prebuilt(&self, flash: &Flash, cx: &OpCtx<'_>) -> Option<PrebuiltSet> {
+        let kept = Some(flash.path()).and_then(|p| {
+            let (folder, _) = p.rsplit_once('/')?;
             let (phone, media) = folder.rsplit_once('/')?;
             media
                 .eq_ignore_ascii_case("media")
@@ -640,16 +719,19 @@ impl Server {
             PrebuiltSet::from_tsv(std::str::from_utf8(&text).ok()?)
         });
         list.or_else(|| {
-            let factory = self.opener.factory_of(image)?;
+            let nor = flash.nand.as_ref().map_or(flash.bytes.len(), |(_, at)| *at);
+            let factory = self
+                .opener
+                .factory_of(flash.bytes.get(..nor).filter(|b| !b.is_empty())?)?;
             Media::open(&factory).ok().map(|m| PrebuiltSet::of(&m))
         })
     }
 
     fn save_all(&self, path: &str, prebuilt: bool, cx: &OpCtx<'_>) -> Result<(Body, Vec<Vec<u8>>), Error> {
         let n = self.session.resolve(path, cx)?;
-        let image = crate::package::bytes(&self.session, n)?;
-        let came_with = self.prebuilt(n, &image, cx);
-        let zip = phone::archive(&image, came_with.as_ref(), prebuilt, |done, of| {
+        let flash = self.flash(n, cx)?;
+        let came_with = self.prebuilt(&flash, cx);
+        let zip = phone::archive(&flash, came_with.as_ref(), prebuilt, |done, of| {
             cx.checkpoint(Stage("phone.save"), done, Some(of))
         })?;
         let name = crate::package::last_segment(path);

@@ -396,6 +396,7 @@ fn held(name: &str, id: Option<u32>) -> FileHeld {
         time: None,
         crc: Some(1),
         app: None,
+        card: false,
     }
 }
 
@@ -411,6 +412,11 @@ fn files_are_deleted_and_what_became_of_each_is_said() {
         held("a.jpg", Some(7)),
         held("b.jpg", None),
         held("c.jpg", Some(9)),
+        FileHeld {
+            folder: vec!["Music files".into()],
+            card: true,
+            ..held("e.mp3", None)
+        },
     ]);
     b.r.delete(vec![held("d.jpg", Some(8))]);
     assert_eq!(
@@ -418,7 +424,7 @@ fn files_are_deleted_and_what_became_of_each_is_said() {
         Some(deletes::BUSY),
         "one at a time"
     );
-    assert_eq!(b.r.deleting_changed().map(|d| (d.done, d.of)), Some((0, 3)));
+    assert_eq!(b.r.deleting_changed().map(|d| (d.done, d.of)), Some((0, 4)));
     b.end(found());
     let id = b.pump().expect("the delete");
     let Job::FsDelete(files) = &b.port.0[2] else {
@@ -426,18 +432,20 @@ fn files_are_deleted_and_what_became_of_each_is_said() {
     };
     assert_eq!(files[0].at, At::Id(7));
     assert_eq!(files[1].at, At::Path("A:\\predefgallery\\predefphotos\\b.jpg".into()));
+    // a file on the memory card by its path on the card's drive, from the card's top
+    assert_eq!(files[3].at, At::Path("B:\\Music files\\e.mp3".into()));
     assert_eq!((files[0].size, files[0].crc), (Some(4), Some(1)));
     b.say(Update::Started {
         id,
         what: String::new(),
     });
-    b.say(Update::Counted { id, done: 1, total: 3 });
+    b.say(Update::Counted { id, done: 1, total: 4 });
     assert_eq!(
         b.r.deleting_changed().map(|d| (d.done, d.of, d.why)),
-        Some((1, 3, None))
+        Some((1, 4, None))
     );
     let became = Deleted {
-        files: vec![FileDone::Deleted, FileDone::Changed, FileDone::Gone],
+        files: vec![FileDone::Deleted, FileDone::Changed, FileDone::Gone, FileDone::Deleted],
     };
     b.say(Update::Finished {
         id,
@@ -447,7 +455,7 @@ fn files_are_deleted_and_what_became_of_each_is_said() {
     let left: Vec<_> = d.left_out.iter().map(|l| (l.name.as_str(), l.why.as_str())).collect();
     assert_eq!(
         (d.files, left, d.error),
-        (1, vec![("b.jpg", deletes::CHANGED), ("c.jpg", deletes::GONE)], None)
+        (2, vec![("b.jpg", deletes::CHANGED), ("c.jpg", deletes::GONE)], None)
     );
     assert!(!b.r.busy() && b.r.deleting_changed().is_none());
     assert!(

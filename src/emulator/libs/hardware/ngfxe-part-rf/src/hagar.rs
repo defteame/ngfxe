@@ -15,7 +15,7 @@ use ngfxe_emu_core::{Fidelity, Rung};
 use ngfxe_emu_state::Visit;
 
 use crate::band::{Band, arfcn};
-use crate::helgo::{divider, lna_db};
+use crate::helgo::divider;
 
 /// The board model key. Other HAGAR revisions can use their own key and describe their register differences here.
 pub const MODEL_KEY: &str = "hagar5";
@@ -171,9 +171,23 @@ impl Hagar {
     }
 }
 
-/// Receiver gain for a full AGC setting \[D\]. The DSP's nine-word table orders the settings. Nokia's system module
-/// gives a 10 dB baseband increment, a further 10 dB step in the offset stages and 25/30 dB LNA steps. The split
-/// across the setting words is provisional \[S\]. The preceding control writes hold the last full setting \[S\].
+/// The LNA's gain step in dB: 25 in both bands \[C: the NHM-7 06.20 DSP's own default gain tables, read in its data
+/// memory at the idle screen (EGSM900 at `0x8ABC`, DCS1800 at `0x8AC5`, nine settings in 1/64 dB): each LNA-on setting
+/// stands 25.0 dB above its LNA-off twin in both bands (DCS1800 `0x16F8` - `0x10B8`, `0x1978` - `0x1338`)\]. The NHM-7
+/// System Module gives a typical step of 30 dB in GSM1800 (p.34) \[R\], but a phone with no factory receive tuning (this
+/// one formats its own permanent memory) reads its levels by the DSP's defaults, so the model takes those. Helgo's step
+/// ([`crate::helgo::lna_db`]) is its own.
+#[must_use]
+pub const fn lna_db(band: Band) -> i32 {
+    match band {
+        Band::Gsm900 | Band::Dcs1800 | Band::Pcs1900 => 25,
+    }
+}
+
+/// Receiver gain for a full AGC setting \[C\]: the DSP's nine-word table at its data `0x8018` orders the settings, and
+/// its per-band tables give each one's gain, -10, 0, +10, +15, +25, +35, +45, +55 and +65 dB from `0x0024` in both bands
+/// (see [`lna_db`]). Nokia's system module gives a 10 dB baseband increment and a further 10 dB step in the offset
+/// stages \[R\]. The preceding control writes hold the last full setting \[S\].
 #[must_use]
 pub const fn gain_db(band: Band, word: u16) -> Option<i32> {
     let bb = match word & !1 {

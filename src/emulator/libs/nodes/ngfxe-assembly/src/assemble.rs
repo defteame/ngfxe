@@ -355,6 +355,8 @@ pub(crate) fn media_rows(
             let source = match ngfxe_desc::media::of(desc).find(|d| d.name == m.name).map(|d| d.source) {
                 Some(MediaSource::Handset) => MediumSource::Handset,
                 Some(MediaSource::User) => MediumSource::User,
+                // the memory card is no part of the board's
+                None if m.name == ngfxe_desc::media::slot::MMC => MediumSource::Handset,
                 Some(MediaSource::Build(_) | MediaSource::Laid) | None => MediumSource::Laid,
             };
             let digest = if digest {

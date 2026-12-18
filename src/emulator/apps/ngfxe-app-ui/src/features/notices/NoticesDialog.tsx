@@ -6,6 +6,7 @@
 import { CircleCheckIcon, InfoIcon, OctagonXIcon, TriangleAlertIcon } from "lucide-react";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
+import { keepDesignators } from "@ngfxe/ui-kit/components/designators";
 import { Empty } from "@ngfxe/ui-kit/components/empty";
 import { LIST_ROW_LINE, List } from "@ngfxe/ui-kit/components/list";
 import { clearRecentNotices, RECENT_MAX, useRecentNotices, type RecentNotice } from "@ngfxe/ui-kit/components/sonner";
@@ -40,7 +41,7 @@ function Row({ n }: { n: RecentNotice }) {
     >
       <Icon aria-label={words} className={cn("mt-0.5 size-icon-sm shrink-0", tone)} />
       <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-body break-words text-foreground">{n.title}</span>
+        <span className="text-body break-words text-foreground">{keepDesignators(n.title)}</span>
         {n.description === null ? null : (
           <span className="text-note break-words text-muted-foreground">{n.description}</span>
         )}

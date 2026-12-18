@@ -9,10 +9,12 @@
 //! The default programs cover the differential's list, as the drivers' [`Census`] counts it (nested repeats, the three
 //! stack configurations, legal parallel and soft-dual pairs, the Lead3's under the delta register's `L3-SD-FAMILY`,
 //! interrupts at random boundaries); they take interrupts where INTM and IER allow, never in the pre-2.2 INTM window
-//! (no program sets INTM). Two shapes add the rest: interrupts everywhere (INTM open and every line enabled from the
+//! (no program sets INTM). Three shapes add the rest: interrupts everywhere (INTM open and every line enabled from the
 //! start, a request one boundary in four, critical sections that set and clear INTM, a service routine that opens INTM
-//! so interrupts nest) and soft-dual packets in every pair slot (pairs under the Lead3; under revision 2, which has no
-//! such form, both machines must refuse them alike).
+//! so interrupts nest), soft-dual packets in every pair slot (pairs under the Lead3; under revision 2, which has no
+//! such form, both machines must refuse them alike), and the other paired execute-conditionally head (0x9F, the delta
+//! register's `L3-XCC-9F`, a reading adopted from the firmware: both machines take it, so they agree by construction
+//! and the firmware is its evidence).
 //!
 //! Seeded: the same programs on every host. The heavy runs are the long tier's (`--ignored`, sized by
 //! [`ngfxe_c55x_kit::scale`]).
@@ -84,6 +86,26 @@ fn programs_soft_dual_heavy() {
         &Sequences::SOFT_DUAL,
     );
     check("programs soft-dual heavy", &rep);
+}
+
+#[test]
+fn programs_xcc_after_smoke() {
+    Suite::ProgramsXccAfter.smoke();
+}
+
+#[test]
+#[ignore = "the long tier's (cargo xtask validate --tier long)"]
+fn programs_xcc_after_heavy() {
+    let rep = program_differential_with(
+        &mut CoreUnderTest::new(),
+        &both_models(),
+        smoke::PROGRAMS_XCC_AFTER_SEED ^ smoke::HEAVY,
+        20_000 * scale(),
+        8,
+        200,
+        &Sequences::XCC_AFTER,
+    );
+    check("programs xcc after heavy", &rep);
 }
 
 /// Prints a census.
@@ -180,4 +202,20 @@ fn programs_cover_the_differentials_list() {
     // program as an unknown head, on both machines alike
     assert!(n(&s.packets, "soft-dual") > 0, "soft-dual: no packet retired");
     assert!(n(&s.stops, "unknown") > 0, "soft-dual: no packet met under revision 2");
+
+    let x = program_census(
+        &both_models(),
+        smoke::PROGRAMS_XCC_AFTER_SEED,
+        smoke::PROGRAMS_COUNT,
+        smoke::PROGRAMS_ITEMS,
+        smoke::PROGRAMS_STEPS,
+        &Sequences::XCC_AFTER,
+    );
+    print("xcc after", &x);
+    // the other paired head's packets retire (L3-XCC-9F), beside the other two placements
+    assert!(
+        n(&x.packets, "xcc after") > 0 && n(&x.packets, "xcc pair") > 0,
+        "xcc after: {:?}",
+        x.packets
+    );
 }

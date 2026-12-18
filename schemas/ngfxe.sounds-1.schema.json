@@ -1,0 +1,234 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ngfxe.com/schemas/ngfxe.sounds-1.schema.json",
+  "title": "ngfxe built-in sounds manifest, version 1",
+  "description": "The built-in sounds' record, sounds.yaml in the assets repository's sounds/ folder (modules/ngfxe-assets/sounds/ in ngfxe): every piece, credited once, and every stored file made of it. Written in ngfxe's YAML subset; this schema holds the YAML read as JSON. The set's identity, which a replay log names, is the SHA-256 of these records written as JSON, the schema named ngfxe.sounds/1. `cargo xtask sounds check` holds the record to further rules: the licences allowed, a credited piece's credit, every file there with its size and SHA-256. Unknown fields are refused everywhere.",
+  "$ref": "#/$defs/manifest",
+  "$defs": {
+    "manifest": {
+      "type": "object",
+      "description": "The manifest.",
+      "additionalProperties": false,
+      "required": ["schema", "about", "rules", "pieces", "items"],
+      "properties": {
+        "schema": {
+          "const": 1,
+          "description": "The format's version."
+        },
+        "about": {
+          "type": "string",
+          "description": "What the folder is, in a sentence."
+        },
+        "rules": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "The rules the set follows, as headings of ngfxe's docs/decisions.md."
+        },
+        "extends": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/sha256" },
+          "description": "The earlier sets this one holds unchanged, oldest first, each by its identity: the SHA-256 of its records as JSON, kept byte for byte in the folder's history/ under that name. Every file an earlier set records is here with the same bytes and digests, so a replay log that names it still replays. Absent from a set that extends none."
+        },
+        "pieces": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/piece" },
+          "description": "The pieces, each credited once however many files are made of it."
+        },
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/item" },
+          "description": "The stored files."
+        }
+      }
+    },
+    "piece": {
+      "type": "object",
+      "description": "A piece: what is credited.",
+      "additionalProperties": false,
+      "required": ["id", "title", "author", "work", "isrc", "page", "licence", "credit", "alternate", "source", "made"],
+      "properties": {
+        "id": { "type": "string", "description": "Its id, which items name." },
+        "title": { "type": "string", "description": "Its title, as its source spells it." },
+        "author": { "type": "string", "description": "Its author, as its source names them." },
+        "work": {
+          "type": "string",
+          "description": "The work behind the recording when it is another's (a composer's), else empty."
+        },
+        "isrc": { "type": "string", "description": "The source's identifier (an ISRC), else empty." },
+        "page": {
+          "type": "string",
+          "description": "Its page, where the licence is stated; empty for a sound the project made."
+        },
+        "licence": { "$ref": "#/$defs/licence" },
+        "credit": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "The credit its author asks for, verbatim, a line each; empty when none is asked."
+        },
+        "alternate": {
+          "type": "string",
+          "description": "A public-domain or CC0 replacement should it be withdrawn, else empty."
+        },
+        "source": {
+          "anyOf": [{ "$ref": "#/$defs/source" }, { "type": "null" }],
+          "description": "The file fetched; null for a sound the project made."
+        },
+        "made": { "type": "string", "description": "How the project made it, else empty." }
+      }
+    },
+    "licence": {
+      "type": "object",
+      "description": "A piece's licence.",
+      "additionalProperties": false,
+      "required": ["spdx", "url", "words", "where", "read"],
+      "properties": {
+        "spdx": { "type": "string", "description": "Its SPDX identifier (CC-BY-4.0, CC0-1.0, …)." },
+        "url": { "type": "string", "description": "The licence's address." },
+        "words": { "type": "string", "description": "The source's statement, in its own few words." },
+        "where": { "const": "worldwide", "description": "Where it holds: worldwide, the only value the rules allow." },
+        "read": { "$ref": "#/$defs/date", "description": "The day the statement was read at the piece's page." }
+      }
+    },
+    "source": {
+      "type": "object",
+      "description": "A source file, as fetched (kept outside the repository).",
+      "additionalProperties": false,
+      "required": ["url", "fetched", "bytes", "sha256", "decoded"],
+      "properties": {
+        "url": { "type": "string", "description": "Its address." },
+        "fetched": { "$ref": "#/$defs/date", "description": "The day it was fetched." },
+        "bytes": { "$ref": "#/$defs/count", "description": "Its length in bytes." },
+        "sha256": { "$ref": "#/$defs/sha256", "description": "Its SHA-256." },
+        "decoded": { "$ref": "#/$defs/decoded" }
+      }
+    },
+    "decoded": {
+      "type": "object",
+      "description": "A source's decoding as the tool read it: the samples a re-making starts from.",
+      "additionalProperties": false,
+      "required": ["by", "rate", "channels", "samples", "sha256"],
+      "properties": {
+        "by": { "type": "string", "description": "The decoder and its version." },
+        "rate": { "$ref": "#/$defs/count", "description": "Samples a second." },
+        "channels": { "$ref": "#/$defs/count", "description": "Channels." },
+        "samples": { "$ref": "#/$defs/count", "description": "Samples per channel." },
+        "sha256": {
+          "$ref": "#/$defs/sha256",
+          "description": "The SHA-256 of its 16-bit little-endian samples, interleaved."
+        }
+      }
+    },
+    "item": {
+      "type": "object",
+      "description": "A stored file.",
+      "additionalProperties": false,
+      "required": ["id", "piece", "use", "recipe", "changes", "file", "bytes", "sha256", "forms", "frames"],
+      "properties": {
+        "id": { "type": "string", "description": "Its path under the folder without .opus." },
+        "piece": { "type": "string", "description": "The piece it is made of." },
+        "use": { "type": "string", "description": "What it is for (a station, a number, the microphone)." },
+        "recipe": { "$ref": "#/$defs/recipe" },
+        "changes": { "type": "string", "description": "What was changed, generated from the recipe." },
+        "file": { "type": "string", "description": "Its path under the folder." },
+        "bytes": { "$ref": "#/$defs/count", "description": "Its length in bytes." },
+        "sha256": { "$ref": "#/$defs/sha256", "description": "Its SHA-256." },
+        "forms": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/form" },
+          "description": "The decodings the emulator takes."
+        },
+        "frames": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/frames" },
+          "description": "Its far end's speech frames, a file per codec."
+        }
+      }
+    },
+    "recipe": {
+      "type": "object",
+      "description": "How a stored file is made from its piece's source, or made outright.",
+      "additionalProperties": false,
+      "required": [
+        "from_ms",
+        "length_ms",
+        "fade_in_ms",
+        "fade_out_ms",
+        "rate",
+        "channels",
+        "rms_dbfs",
+        "peak_dbfs",
+        "bitrate",
+        "music",
+        "frames"
+      ],
+      "properties": {
+        "from_ms": { "$ref": "#/$defs/count", "description": "Where the cut starts in the source, milliseconds." },
+        "length_ms": {
+          "$ref": "#/$defs/count",
+          "description": "How long it is, milliseconds; 0: to the source's end."
+        },
+        "fade_in_ms": { "$ref": "#/$defs/count", "description": "The fade in, milliseconds." },
+        "fade_out_ms": { "$ref": "#/$defs/count", "description": "The fade out, milliseconds." },
+        "rate": { "$ref": "#/$defs/count", "description": "The encoding's sample rate." },
+        "channels": { "$ref": "#/$defs/count", "description": "Its channels." },
+        "rms_dbfs": { "type": "integer", "description": "The target RMS level, dBFS." },
+        "peak_dbfs": { "type": "integer", "description": "The peak limit, dBFS." },
+        "bitrate": { "$ref": "#/$defs/count", "description": "The Opus bitrate, bits a second." },
+        "music": {
+          "type": "boolean",
+          "description": "Music (Opus's audio application) or the telephone's sound (its VoIP one)."
+        },
+        "frames": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/codec" },
+          "description": "The codecs whose frames are made of it."
+        }
+      }
+    },
+    "form": {
+      "type": "object",
+      "description": "A decoding the emulator takes.",
+      "additionalProperties": false,
+      "required": ["rate", "channels", "samples", "sha256"],
+      "properties": {
+        "rate": { "$ref": "#/$defs/count", "description": "Samples a second." },
+        "channels": { "$ref": "#/$defs/count", "description": "Channels." },
+        "samples": { "$ref": "#/$defs/count", "description": "Samples per channel." },
+        "sha256": { "$ref": "#/$defs/sha256", "description": "The SHA-256 of the samples." }
+      }
+    },
+    "frames": {
+      "type": "object",
+      "description": "A stored file's far-end frames in one codec.",
+      "additionalProperties": false,
+      "required": ["codec", "file", "bytes", "sha256", "count", "by"],
+      "properties": {
+        "codec": { "$ref": "#/$defs/codec" },
+        "file": { "type": "string", "description": "Its path under the folder." },
+        "bytes": { "$ref": "#/$defs/count", "description": "Its length in bytes." },
+        "sha256": { "$ref": "#/$defs/sha256", "description": "Its SHA-256." },
+        "count": { "$ref": "#/$defs/count", "description": "The frame count." },
+        "by": { "type": "string", "description": "The encoder and its version." }
+      }
+    },
+    "codec": {
+      "enum": ["fr", "amr122", "amr102", "amr795", "amr475"],
+      "description": "A speech codec: GSM full rate (fr) or AMR at 12.2, 10.2, 7.95 or 4.75 kbit/s (amr122, amr102, amr795, amr475)."
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "A whole number from 0."
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "description": "A SHA-256, lowercase hexadecimal."
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+      "description": "A day, YYYY-MM-DD."
+    }
+  }
+}

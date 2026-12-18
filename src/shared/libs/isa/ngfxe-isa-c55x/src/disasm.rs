@@ -158,6 +158,13 @@ impl fmt::Display for Disasm<'_> {
                 suffix
             }
         )?;
+        // the hardware extensions' qualifier, with the code it makes of the instruction's bits
+        if k.quals.has(Qual::Copr) {
+            match crate::copr::qualified_code(self.insn) {
+                Some(code) => write!(f, " || copr(#{})", Hex(u32::from(code)))?,
+                None => f.write_str(" || copr()")?,
+            }
+        }
         match status_name(self.insn, row.syntax) {
             Some(name) => write!(f, " ; {name}"),
             None => Ok(()),

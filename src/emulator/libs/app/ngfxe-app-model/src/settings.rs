@@ -6,8 +6,8 @@
 //! settings format, or OMA client provisioning authenticated by the network PIN), and the answer says what its screen
 //! will show and what to press. A phone that takes another form is sent nothing, and the answer says so; a phone with
 //! no network, or with the operator's internet off, is told where to turn it on in the app's words (its Configuration).
-//! The form comes from the running build's descriptor (`ngfxe_desc::content::SettingsOta`), which the driver reads
-//! through the session: this module names no descriptor and no product.
+//! The form and the note's words come from the running build's descriptor (`ngfxe_desc::content::SettingsOta` and
+//! `SettingsNote`), which the driver reads through the session: this module names no descriptor and no product.
 
 use serde::{Deserialize, Serialize};
 
@@ -42,14 +42,15 @@ pub enum SettingsForm {
     Unmeasured,
 }
 
-/// The note a phone that takes OMA client provisioning shows when the settings arrive \[C\] (soft keys *Options* and
-/// *Exit*; *Options* lists *View*, *Save*, *Discard*; with the network PIN, *Save* answers *Settings saved and
-/// activated* at once).
-pub const NOTE_CLIENT_PROVISIONING: &str = "Connection settings received";
-
-/// The note a phone that takes the OTA settings format shows when they arrive \[C\] (soft keys *Options* and *Exit*;
-/// *Options* lists *View*, *Save*, *Discard*).
-pub const NOTE_OTA_SETTINGS: &str = "Service settings received";
+/// The note the phone shows when the settings arrive, and the presses to save them from there, in its own words (its
+/// build's measured fact).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct NoteWords {
+    /// The note's title: `Connection settings received`.
+    pub received: &'static str,
+    /// The presses to *Save*: `Options, then Save`.
+    pub save: &'static str,
+}
 
 /// The note a phone that takes the OTA settings format shows when the MMS settings arrive \[C:run\] (*Options* lists
 /// *View*, *Save*, *Discard*).
@@ -73,6 +74,8 @@ pub struct Asked {
     pub ptt: bool,
     /// What its firmware takes.
     pub phone: SettingsForm,
+    /// Its note in its own words, where they were read on its build.
+    pub note: Option<NoteWords>,
     /// What the command asks for.
     pub what: SettingsKind,
 }
@@ -139,43 +142,49 @@ pub fn settings(a: &Asked) -> (bool, Notice) {
         " once the phone is on the network"
     };
     let what = carried(a, ptt && a.poc);
-    let note = match a.phone {
+    let say = |how: &str| {
+        (
+            true,
+            Notice::info(format!("The operator sends its {what}{when}: {how}")),
+        )
+    };
+    let words = match a.phone {
         SettingsForm::Another => return (false, Notice::error(NOT_YET)),
         // whether this build's firmware takes them was never measured
-        SettingsForm::Unmeasured => {
-            return (
-                true,
-                Notice::info(format!(
-                    "The operator sends its {what}{when}: watch the phone's screen."
-                )),
-            );
-        }
-        SettingsForm::ClientProvisioning => NOTE_CLIENT_PROVISIONING,
-        SettingsForm::Ota => match a.what {
-            SettingsKind::Mms => NOTE_OTA_MMS,
-            // two notes, each answered in turn
-            SettingsKind::All if a.mms => {
-                return (
-                    true,
-                    Notice::info(format!(
-                        "The operator sends its {what}{when}: on each note, press Options, then Save."
-                    )),
-                );
-            }
-            _ => NOTE_OTA_SETTINGS,
-        },
+        SettingsForm::Unmeasured => return say("watch the phone's screen."),
+        SettingsForm::ClientProvisioning | SettingsForm::Ota => a.note,
     };
-    (
-        true,
-        Notice::info(format!(
-            "The operator sends its {what}{when}: on \"{note}\", press Options, then Save."
-        )),
-    )
+    // a form known, its words not read on this build
+    let Some(w) = words else {
+        return say("the phone says settings were received; save them there.");
+    };
+    let save = w.save;
+    if a.phone == SettingsForm::Ota {
+        match a.what {
+            SettingsKind::Mms => return say(&format!("on \"{NOTE_OTA_MMS}\", press {save}.")),
+            // two notes, each answered in turn
+            SettingsKind::All if a.mms => return say(&format!("on each note, press {save}.")),
+            _ => {}
+        }
+    }
+    say(&format!("on \"{}\", press {save}.", w.received))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A phone of the OTA settings format's note, as read on its builds.
+    const OTA: NoteWords = NoteWords {
+        received: "Service settings received",
+        save: "Options, then Save",
+    };
+
+    /// A phone of client provisioning's.
+    const CP: NoteWords = NoteWords {
+        received: "Connection settings received",
+        save: "Options, then Save",
+    };
 
     const ON: Asked = Asked {
         cell: true,
@@ -185,6 +194,7 @@ mod tests {
         poc: false,
         ptt: false,
         phone: SettingsForm::Ota,
+        note: Some(OTA),
         what: SettingsKind::Internet,
     };
 
@@ -206,6 +216,7 @@ mod tests {
         );
         let cp = Asked {
             phone: SettingsForm::ClientProvisioning,
+            note: Some(CP),
             ..all
         };
         assert_eq!(
@@ -272,6 +283,7 @@ mod tests {
             poc: true,
             ptt: true,
             phone: SettingsForm::ClientProvisioning,
+            note: Some(CP),
             what: SettingsKind::Ptt,
             ..ON
         };
@@ -302,6 +314,7 @@ mod tests {
             poc: true,
             ptt: true,
             phone: SettingsForm::ClientProvisioning,
+            note: Some(CP),
             what: SettingsKind::Ptt,
             ..ON
         };
@@ -356,7 +369,43 @@ mod tests {
             n.text,
             "The operator sends its internet settings: watch the phone's screen."
         );
-        assert!(!n.text.contains(NOTE_OTA_SETTINGS));
+        assert!(!n.text.contains(OTA.received));
+    }
+
+    /// A phone whose note has another title or opens with another key is told in its own words; a build whose note
+    /// nobody read is told plainly that the phone says so, and to save them there.
+    #[test]
+    fn each_phone_is_told_in_its_own_words() {
+        let shown = NoteWords {
+            received: "Configuration sett. received",
+            save: "Show, then Save",
+        };
+        let (send, n) = settings(&Asked {
+            phone: SettingsForm::ClientProvisioning,
+            note: Some(shown),
+            ..ON
+        });
+        assert!(send && !n.error);
+        assert_eq!(
+            n.text,
+            "The operator sends its internet settings: on \"Configuration sett. received\", press Show, then Save."
+        );
+        let (send, n) = settings(&Asked { note: None, ..ON });
+        assert!(send && !n.error);
+        assert_eq!(
+            n.text,
+            "The operator sends its internet settings: the phone says settings were received; save them there."
+        );
+        // the multimedia settings' own note, in the format that sends them apart
+        let (_, n) = settings(&Asked {
+            mms: true,
+            what: SettingsKind::Mms,
+            ..ON
+        });
+        assert_eq!(
+            n.text,
+            "The operator sends its multimedia settings: on \"Multimedia settings received\", press Options, then Save."
+        );
     }
 
     #[test]
@@ -410,6 +459,7 @@ mod tests {
                         poc,
                         ptt: true,
                         phone,
+                        note: Some(CP),
                         what,
                     });
                     // the remedy is the app's own (its Configuration): a command line's flag is the command line's

@@ -20,6 +20,19 @@
 //! Completion raises the channel's net ([`BrainConfig`]). A unit's accesses go through [`BrainPort`], with full device
 //! brackets on an MMIO target (the re-entrant cycle BRAIN → space → UIF/ACCIF).
 //!
+//! On a die whose main processor sends the ringing tones' words by DMA ([`Brain::bind_ring`]: the UPP2M) channel 1 runs
+//! in a ring while `MIfMemCtlR` holds [`RING`]. The sound driver (`hw_wav.c`: the 1600's 07.02 at `0x01106F60`, the
+//! 2300's 08.11) writes `0x20`, then `0x08` there before it starts the channel, and never again \[C:fw\]. So:
+//! - the register is a set/clear pair there, as MIfAbortEnR: in a plain latch the second write would undo the first. It
+//!   fits the 07.02's boot, whose `0x2800` clears these two bits and whose later `0x0200` clears a third \[D\];
+//! - at a round's end the channel raises its net and goes on from its RAM address register, for the driver's handler
+//!   takes the interrupt and starts nothing \[C:fw\], and the sound goes on \[D\];
+//! - the size is the round's last unit, not their number: the driver writes its buffer's words less one \[C:fw\], and
+//!   without the one a round would leave out the buffer's last word \[D\];
+//! - channel 0 is not concerned: the screen refreshes over it while a tone sounds, once each time \[C:fw\].
+//!
+//! Which of the two bits does what is \[U\]; the driver sets both. Every other die's register stays a latch.
+//!
 //! A reset deliberately leaves the DMA channels alone (it clears only the register file and the boot write's record),
 //! so a channel active across a reset keeps moving.
 
@@ -124,6 +137,8 @@ const CH: [ChRegs; 2] = [
 
 /// The boot write's value \[C\].
 pub const MEMCTLR_BOOT: u16 = 0x2800;
+/// `MIfMemCtlR`'s bits 5 and 3, with which channel 1 runs in a ring ([`Brain::bind_ring`]).
+pub const RING: u16 = 0x0028;
 
 /// The `brain` section's version.
 pub const STATE_VERSION: u32 = 3;
@@ -292,7 +307,7 @@ pub struct BrainDma {
     /// Transfers started.
     #[state]
     pub n_started: u64,
-    /// Transfers completed.
+    /// Transfers completed, and a ring's rounds.
     #[state]
     pub n_completed: u64,
     /// Transfers stopped mid-way.
@@ -391,6 +406,9 @@ pub struct Brain {
     /// Set by [`Brain::bind_dma_due`].
     #[skip(wiring)]
     due_bound: bool,
+    /// Set by [`Brain::bind_ring`].
+    #[skip(wiring)]
+    ring_bound: bool,
     #[skip(wiring)]
     irq_ch0: NetId,
     #[skip(wiring)]
@@ -444,6 +462,7 @@ impl Brain {
             }; 2],
             dma_bound: false,
             due_bound: false,
+            ring_bound: false,
             irq_ch0: cfg.irq_ch0,
             fiq_ch1: cfg.fiq_ch1,
         }
@@ -458,6 +477,17 @@ impl Brain {
     /// The lines' due times are known: [`Brain::tick_due`] asks them.
     pub const fn bind_dma_due(&mut self) {
         self.due_bound = true;
+    }
+
+    /// The die's `MIfMemCtlR` is a set/clear pair, and its channel 1 runs in a ring while the register holds [`RING`]
+    /// (the module's doc). Wiring, never state: the bits are in the register file.
+    pub const fn bind_ring(&mut self) {
+        self.ring_bound = true;
+    }
+
+    /// Whether channel `ch` runs in a ring.
+    const fn rings(&self, ch: usize) -> bool {
+        self.ring_bound && ch == 1 && self.reg(MEMCTLR) & RING == RING
     }
 
     /// The node tick of the access.
@@ -498,6 +528,15 @@ impl Brain {
     fn wr_mpu<const OFF: u32>(&mut self, _: &Access, _: &mut Effects, v: u32) {
         self.mpu_accesses += 1;
         self.r[(OFF >> 1) as usize] = v as u16;
+    }
+
+    /// MIfMemCtlR: a latch, or on a die with the ring a set/clear pair as MIfAbortEnR.
+    fn wr_memctl(&mut self, a: &Access, fx: &mut Effects, v: u32) {
+        if self.ring_bound {
+            self.wr_aborten::<MEMCTLR>(a, fx, v);
+        } else {
+            self.wr_store::<MEMCTLR>(a, fx, v);
+        }
     }
 
     /// MIfAbortEnR/EnR1: bits 7:0 turn sources on, 15:8 turn them off; a read returns the enabled set. A write naming
@@ -555,11 +594,13 @@ impl Brain {
         }
         let io = self.word(c.io);
         let ram = self.word(c.ram);
-        let total = if self.dma[ch].size32 {
+        let size = if self.dma[ch].size32 {
             self.word(c.size32)
         } else {
             u32::from(self.r[(c.size >> 1) as usize])
         };
+        // a ring's size is its round's last unit
+        let total = if self.rings(ch) { size.wrapping_add(1) } else { size };
         let d = &mut self.dma[ch];
         d.io = io;
         d.ram = ram;
@@ -627,7 +668,7 @@ impl Brain {
     /// the unit's accesses, in tick context.
     pub fn tick<P: BrainPort + ?Sized>(&mut self, port: &mut P) {
         let now = port.now();
-        for ch in 0..2 {
+        for (ch, regs) in CH.iter().enumerate() {
             if !self.dma[ch].active || !self.dma_bound {
                 continue;
             }
@@ -639,17 +680,25 @@ impl Brain {
                 }
                 self.dma_unit(ch, port);
                 moved = true;
+                if self.dma[ch].done < self.dma[ch].total {
+                    continue;
+                }
+                // a ring's next round, from the RAM address the register holds
+                let again = self.rings(ch).then(|| self.word(regs.ram));
                 let d = &mut self.dma[ch];
-                if d.done >= d.total {
+                d.n_completed += 1;
+                if let Some(ram) = again {
+                    d.done = 0;
+                    d.ram = ram;
+                } else {
                     d.active = false;
-                    d.n_completed += 1;
                     let way = usize::from(d.to_io);
                     if now.wrapping_sub(d.start) > d.longest[way] {
                         d.longest[way] = now.wrapping_sub(d.start);
                         d.longest_io[way] = d.io;
                     }
-                    port.raise(if ch == 0 { self.irq_ch0 } else { self.fiq_ch1 });
                 }
+                port.raise(if ch == 0 { self.irq_ch0 } else { self.fiq_ch1 });
             }
             if moved {
                 let done = self.dma[ch].done;
@@ -820,7 +869,14 @@ const _: () = assert!(MPU_LO + (MPU_REGIONS - 1) * 0x10 + 8 == MPU_HI);
 const SLOTS: [Slot<Brain>; NREGS] = {
     let mut t = [Slot::Reserved; NREGS];
     // memory interface and abort controller
-    store!(t, 0x000 "MIfMemCtlR", 0x002 "MIfMemSizeR", 0x00E "MIfMemSizeR1");
+    t[(MEMCTLR >> 1) as usize] = named(
+        MEMCTLR as u16,
+        "MIfMemCtlR",
+        Rung::L1,
+        Brain::rd_store::<MEMCTLR>,
+        Brain::wr_memctl,
+    );
+    store!(t, 0x002 "MIfMemSizeR", 0x00E "MIfMemSizeR1");
     t[0x004 >> 1] = named(
         0x004,
         "MIfAbortEnR",

@@ -31,6 +31,7 @@ use ngfxe_ip_upp::pup::accline::AccLinePort;
 use ngfxe_ip_upp::resetpath::ResetPath;
 use ngfxe_ip_upp::simif::Simif;
 use ngfxe_ip_upp::stwire::StWire;
+use ngfxe_ip_upp::uif::wave::UifWave;
 use ngfxe_ip_upp::uif::{Uif, UifPorts, codec};
 use ngfxe_part_audio::{Audio, Mic};
 use ngfxe_part_camera::CamHwa;
@@ -204,6 +205,13 @@ pub struct Devs {
     pub(crate) banks: Option<LlePart<BankWindows>>,
     /// LLE mode's blocks and the MDI's interrupt logic ([`crate::lle::LleDevs`]).
     pub(crate) lle: Option<LlePart<crate::lle::LleDevs>>,
+    /// The codec interface fed by the MCU, on a die whose main processor sends sound (either mode).
+    pub(crate) wave: Option<Box<UifWave>>,
+    /// The loudspeaker amplifier whose level the mix plays while its GenIO line is high (wiring, not state).
+    pub(crate) speaker_amp: Option<crate::board::SpeakerAmp>,
+    /// The phone's sounds at their default settings, against which the mix plays the codec's sound
+    /// ([`crate::sounds::volume_q16`]): the board's, not state.
+    pub(crate) volume: Box<[ngfxe_pmic_uem::level::SoundOut]>,
 }
 
 /// The fabric a drain applies to: the CTSI's latch and the MCU's view (which the NOR flips).
@@ -327,6 +335,10 @@ impl Devs {
         let value = match value {
             Some(v) => {
                 self.ctsi.write_with(a, v, fx, &mut p);
+                // the MBUS USART's lines are levels: one still high is pending again after its acknowledge
+                if a.off == ctsi::iidr_off(0) || a.off == ctsi::iidr_off(2) {
+                    self.pup.mbus_hold(fx);
+                }
                 0
             }
             None => self.ctsi.read_with(a, fx, &mut p),
@@ -464,14 +476,19 @@ impl Devs {
                 self.ctsi_io(a, Some(value), fx);
             }
             DevId(1..=3) => Device::write(&mut self.pll[usize::from(dev.0 - 1)], a, value, fx),
-            // LLE mode's codec interface, as for a read
-            id::UIF if self.lle_codec_owns(a.off) => {
-                if let Some(l) = self.lle.as_deref_mut() {
-                    l.codec.write(a, value, crate::masters::DSP);
-                }
-            }
             id::UIF => {
-                self.uif_io(a, Some(value), fx);
+                // LLE mode's codec interface, as for a read
+                if self.lle_codec_owns(a.off) {
+                    if let Some(l) = self.lle.as_deref_mut() {
+                        l.codec.write(a, value, crate::masters::DSP);
+                    }
+                } else {
+                    self.uif_io(a, Some(value), fx);
+                }
+                // the MCU's words, on a die that takes them
+                if let Some(w) = self.wave.as_deref_mut() {
+                    w.write(a, value, crate::masters::DSP);
+                }
             }
             // the accessory line's engine takes its registers, as for a read
             id::PUP => {

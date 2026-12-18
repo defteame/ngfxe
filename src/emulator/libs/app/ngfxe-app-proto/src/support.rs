@@ -137,8 +137,8 @@ pub struct BuildSupport {
     /// The DSP choices a launcher offers (`hle`, the stand-in; `lle`, the phone's own DSP code), its default first; the
     /// stand-in only for a program it has admitted.
     pub dsp: Vec<String>,
-    /// How far the emulator's tests know it: omitted for a build they run; `not_tested` for a version no build
-    /// registers ([`FirmwareFile::unlisted`]), which a page shows on the build's card.
+    /// How far the emulator's tests know it: omitted for a verified build; `not_fully_tested` for one being brought up;
+    /// `not_tested` for a version no build registers ([`FirmwareFile::unlisted`]). A page shows it on the build's card.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub trial: Option<crate::library::Trial>,

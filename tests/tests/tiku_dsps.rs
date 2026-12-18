@@ -29,9 +29,9 @@ type M = Machine<TikuNode>;
 const DSPS: [&str; 2] = ["cdsp", "adsp"];
 /// The tools' slots, in the node's order.
 const SLOTS: [Slot; 2] = [Slot::Cdsp, Slot::Adsp];
-/// The steps a run takes at most to reach each mark: past both DSPs' release (about step 12.73 M on 05.50) and their
-/// first `IDLE` under the node's timing (about 15.5 M) \[C:run\].
-const BY: u64 = 20_000_000;
+/// The steps a run takes at most to reach each mark: past both DSPs' release (about step 20.29 M on 05.50) and their
+/// first `IDLE` under the node's timing (about 23.06 M) \[C:run\].
+const BY: u64 = 30_000_000;
 /// Steps per chunk; the trial looks between chunks.
 const CHUNK: u64 = 2_000;
 /// How many first pcs a DSP's observer keeps.
@@ -594,9 +594,9 @@ fn dsps_idle(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     Ok(())
 }
 
-/// Where the round trip saves: past both DSPs' release and the DSP PLL's lock (about step 12.73 M on 05.50) and their
-/// first `IDLE` (about 15.5 M) \[C:run\].
-const SAVED_AT: u64 = 16_000_000;
+/// Where the round trip saves: past both DSPs' release and the DSP PLL's lock (about step 20.29 M on 05.50) and their
+/// first `IDLE` (about 23.06 M) \[C:run\].
+const SAVED_AT: u64 = 25_000_000;
 /// How far both machines run on from the save.
 const RUN_ON: u64 = 4_000_000;
 
@@ -618,7 +618,7 @@ fn round_trip(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     run(&mut a, SAVED_AT + RUN_ON)?;
     let end = a.snapshot(id).map_err(|e| fail(e.why))?;
     let (mut b, _) = machine(fw)?;
-    b.restore(&saved, &id, "the snapshot at 16 M").map_err(fail)?;
+    b.restore(&saved, &id, "the snapshot at 25 M").map_err(fail)?;
     c.ok(
         "the loaded machine saves the bytes it loaded",
         b.snapshot(id).map_err(|e| fail(e.why))? == saved,

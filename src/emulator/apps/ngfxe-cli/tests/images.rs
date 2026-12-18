@@ -23,22 +23,27 @@ use support::{BUILD, cache_with, ngfxe, s, synthetic_die};
 
 /// `ngfxe factory publish --no-build` from `dies` into `out`, with empty input roots (nothing can be built).
 fn publish(dir: &Path, dies: &Path, out: &Path) -> (u8, String, String) {
+    publish_with(dir, dies, out, &[])
+}
+
+/// [`publish`] with `more` flags.
+fn publish_with(dir: &Path, dies: &Path, out: &Path, more: &[&str]) -> (u8, String, String) {
     let empty = dir.join("no-inputs");
     std::fs::create_dir_all(&empty).expect("an empty root");
-    ngfxe(&[
+    let (empty, dies, out) = (s(&empty), s(dies), s(out));
+    let mut args = vec![
         "factory",
         "publish",
         "--no-build",
         "--firmwares",
-        &s(&empty),
+        &empty,
         "--corpus",
-        &s(&empty),
-        "--dies",
-        &s(dies),
-        "--out",
-        &s(out),
-        BUILD,
-    ])
+        &empty,
+    ];
+    args.extend(["--dies", &dies, "--out", &out]);
+    args.extend(more);
+    args.push(BUILD);
+    ngfxe(&args)
 }
 
 /// The published folder `out` at `/images/` on a free loopback port (a test's own folder server).
@@ -75,10 +80,11 @@ fn a_bring_up_die_is_never_published() {
     assert!(!out.join("manifest.json").exists(), "nothing published");
 }
 
-/// A cached image whose stamp names other media beside it (a NAND) is refused (`--no-build`): an image holds one
-/// medium, so nothing is published.
+/// A cached image with a NAND on a board without one is published to a folder alone: each medium a
+/// member, its entry in a part of the index, none in the manifest; never through links. A reader whose phones have one
+/// medium lists nothing of it and says nothing of it.
 #[test]
-fn a_die_of_two_media_is_not_published() {
+fn a_die_with_an_extra_medium_its_board_does_not_have_stays_in_a_folder() {
     let scratch = TempDir::new("images-two-media").expect("a scratch directory");
     let d = scratch.path();
     let die = synthetic_die("t0.01");
@@ -87,20 +93,56 @@ fn a_die_of_two_media_is_not_published() {
     let mut stamp: serde_json::Value = serde_json::from_slice(&std::fs::read(&at).expect("the stamp")).expect("json");
     let nand = vec![0xFFu8; 64];
     let digest = sha256_hex(&nand).to_string();
-    stamp["die"]["media"] = serde_json::json!([{"slot": "tiku.nand", "image": {"size": 64, "sha256": digest}}]);
+    stamp["die"]["media"] = serde_json::json!([{"slot": "soc.nand", "image": {"size": 64, "sha256": digest}}]);
     std::fs::write(&at, serde_json::to_vec_pretty(&stamp).expect("json")).expect("the stamp written");
     std::fs::write(at.with_file_name("final.nand"), &nand).expect("the NAND beside it");
-    let out = d.join("pub");
-    let (code, o, e) = publish(d, &dies, &out);
+
+    // through links: refused before anything is sent
+    let links = d.join("links.json");
+    let (code, o, e) = publish_with(d, &dies, &d.join("sent"), &["--upload", &s(&links)]);
     assert_eq!(code, exit::FAILURE, "{o}{e}");
     assert!(
         o.contains(&format!(
-            "FAIL      {BUILD:<10} a die of 2 media (its NOR and tiku.nand): an image of ngfxe.images/1 holds one \
-             medium, so it is not published"
+            "FAIL      {BUILD:<10} the cache's other media do not match board"
         )),
         "{o}"
     );
-    assert!(!out.join("manifest.json").exists(), "nothing published");
+
+    let out = d.join("pub");
+    let (code, o, e) = publish(d, &dies, &out);
+    assert_eq!(code, exit::OK, "{o}{e}");
+    let id = image_id(BUILD, FACTORY_REV, MACHINE_BEHAVIOUR);
+    let mut names: Vec<String> = std::fs::read_dir(&out)
+        .expect("the folder")
+        .map(|f| f.expect("a file").file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    let part = names.iter().find(|n| n.starts_with("part-")).expect("a part").clone();
+    assert_eq!(
+        names,
+        [
+            "manifest.json".to_owned(),
+            part.clone(),
+            "registry.json".to_owned(),
+            format!("{id}.nand.gz"),
+            format!("{id}.nor.gz"),
+            format!("{id}.stamp.json")
+        ]
+    );
+    let read = |name: &str| -> serde_json::Value {
+        serde_json::from_slice(&std::fs::read(out.join(name)).expect("a file")).expect("json")
+    };
+    assert_eq!(read("manifest.json")["images"], serde_json::json!([]));
+    assert_eq!(read("registry.json")["entries"], serde_json::json!([]));
+    assert_eq!(
+        read("registry.json")["parts"][0]["kinds"],
+        serde_json::json!(["flash-image/2"])
+    );
+    assert_eq!(read(&part)["entries"][0]["id"], id);
+
+    let (code, o, e) = ngfxe(&["images", "list", "--server", &s(&out), "--dies", &s(&d.join("other"))]);
+    assert_eq!(code, exit::OK, "{o}{e}");
+    assert!(!o.contains(BUILD), "{o}");
 }
 
 #[test]

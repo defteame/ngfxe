@@ -1,28 +1,35 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! `assets attribution [--check]`: the `ATTRIBUTION.tsv` of each mounted repository that holds files not the project's
-//! own, one row per such file: whose it is, where it was found and when, on what terms, and what the project did to
-//! it. Made from the records that already name each file, never written by hand. In **ngfxe-assets**
-//! (`modules/ngfxe-assets`):
+//! `assets attribution [--check]`: the `ATTRIBUTION.yaml` of each mounted repository that holds files not the project's
+//! own, one entry per such file (its `files`): whose it is, where it was found and when, on what terms, and what the
+//! project did to it. Made from the records that already name each file, never written by hand; in ngfxe-yaml's subset
+//! and valid to its schema (`schemas/`, [`SCHEMA`]). In **ngfxe-assets** (`modules/ngfxe-assets`):
 //! - the product catalog's pictures (`product-catalog/`), each display copy by its `photos` record in the catalog's
 //!   `facts.yaml`: Nokia's own pictures alone; a third-party copy is refused, its record holding no licence or
 //!   permission (`THIRD_PARTY`);
 //! - a built-in skin's pictures, a view's and its lights' `lit` ones, by its package's `skin.json` (its credit and
 //!   year, terms or licence, sources, how it was made; its digest and size computed from the file);
-//! - an archived file of the device content, by `catalogue.tsv` (its folder, provenance, size and SHA-256) and the
-//!   vendor its application's `app.toml` names;
-//! - a built-in sound of another's, by `sounds.json` (the author, the credit asked for, its page and source, its
+//! - an archived file of the device content, by the record of its folder ([`content`]): an application's `app.yaml`
+//!   (its vendor, the download it was found in, its size and SHA-256), a cover's `cover.yaml` for its memory image;
+//! - a built-in sound of another's, by `sounds.yaml` (the author, the credit asked for, its page and source, its
 //!   licence, what was changed).
 //!
-//! The command writes the file; `--check` holds it to the records. Every file of those parts is named by one row or is
-//! the project's own (a record, a README, the licence, the notice, the takedown form, a sound the project made), every
-//! row's file is there with its recorded size, and the repository holds its `LICENSE` (MPL-2.0, for the project's own
-//! files there) and its `NOTICE.md`. The digests are held elsewhere (the guard's derived records, `skins check`,
-//! `catalog check`): this reads no file's bytes.
+//! The test media (`test-media/`) are the project's own, an entry of their `test-media.yaml` each (its size, SHA-256,
+//! licence and the line of the folder's README that makes it again, [`media`]), and no entry of the attribution names
+//! one.
+//!
+//! The command writes the file, and the assets' YAML records in their canonical form (the device content's, the test
+//! media's, the skins' fit list); `--check` holds it to the records. Every file of those parts is named by one entry or
+//! is the project's own (a record, a README, the licence, the notice, the takedown form, a sound the project made, a
+//! test medium its record lists), every entry's file is there with its recorded size, and the repository holds its
+//! `LICENSE` (MPL-2.0, for the project's own files there) and its `NOTICE.md`. The digests are held elsewhere (the
+//! guard's derived records, `skins check`, `catalog check`): this reads no file's bytes.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::path::Path;
+
+use ngfxe_yaml::{Strings, Value as Yaml};
 
 use anyhow::{Context, Result};
 use ngfxe_catalog_facts::ROOT as FACTS;
@@ -30,6 +37,8 @@ use ngfxe_catalog_facts::yaml;
 use ngfxe_skin::v5::{Folder, Light, MANIFEST, Rights, View, licence_page};
 use ngfxe_sounds::manifest::{Item, Manifest as Sounds, Piece};
 
+use crate::checks::device_content as content;
+use crate::checks::test_media as media;
 use crate::util::generated::{FileState, write_or_check};
 use crate::util::report::Print as _;
 use crate::util::{report::Report, tree::Source};
@@ -37,32 +46,36 @@ use crate::util::{report::Report, tree::Source};
 /// Where ngfxe-assets is mounted.
 pub(crate) const ASSETS: &str = "modules/ngfxe-assets";
 /// The attribution's file, in each repository's root.
-pub(crate) const FILE: &str = "ATTRIBUTION.tsv";
+pub(crate) const FILE: &str = "ATTRIBUTION.yaml";
+/// The file's schema, in `schemas/`.
+pub(crate) const SCHEMA: &str = "ngfxe.assets.attribution-1.schema.json";
 /// The assets' part that holds the product catalog's pictures: each at `<generation>/<folder>/<file>` below it, its
 /// record in the catalog's facts.
 pub(crate) const PRODUCT_CATALOG: &str = "product-catalog";
 /// The assets' part that holds the built-in skin packages.
 const SKINS: &str = "skins";
 /// The assets' part that holds the device content: what ngfxe provides to the phones that is neither their firmware
-/// nor its code, a folder for each kind (the catalogue's `content`).
-const DEVICE_CONTENT: &str = "device-content";
+/// nor its code, a folder for each kind.
+const DEVICE_CONTENT: &str = content::DIR;
 /// The assets' part that holds the built-in sounds.
 const SOUNDS: &str = "sounds";
 /// The built-in sounds' record of every piece and file, in their folder.
-const SOUNDS_MANIFEST: &str = "sounds.json";
-/// The device content's record of its archived files.
-const CATALOGUE: &str = "catalogue.tsv";
+const SOUNDS_MANIFEST: &str = ngfxe_sounds::MANIFEST;
+/// The assets' part that holds the real-time suite's larger media, the project's own, made from synthetic sources.
+const TEST_MEDIA: &str = media::DIR;
+/// The licence of the project's own files in the assets, which the test media are under.
+const OWN_LICENCE: &str = "MPL-2.0";
 /// A part's own files, by name: its records and notes, which no row names (the built-in skins' fit list among them:
-/// the outlines held below the threshold, `skins/fit-list.json`).
+/// the outlines held below the threshold, `skins/fit-list.yaml`).
 const OWN: &[&str] = &[
     "README.md",
     "skin.json",
-    "fit-list.json",
+    "fit-list.yaml",
+    media::RECORD,
     SOUNDS_MANIFEST,
     "CREDITS.md",
-    CATALOGUE,
-    "cover.toml",
-    "app.toml",
+    content::COVER,
+    content::APP,
     ".gitattributes",
     ".gitignore",
 ];
@@ -77,8 +90,8 @@ const OWN_ROOT: &[&str] = &[
     ".git",
     ".github",
 ];
-/// The file's columns.
-const COLUMNS: [&str; 11] = [
+/// An entry's fields, in their order.
+const FIELDS: [&str; 11] = [
     "path",
     "sha256",
     "bytes",
@@ -91,11 +104,12 @@ const COLUMNS: [&str; 11] = [
     "terms",
     "made_by_ngfxe",
 ];
-/// The assets' file's opening lines.
-const ASSETS_HEAD: &str = "# ngfxe-assets: every file here that is not the ngfxe project's own -- whose it is, where it was \
-                           found and when,\n# on what terms, and what the project did to it. Made from the records (the \
-                           skins' skin.json, catalogue.tsv, the sounds'\n# sounds.json, the product catalog's facts.yaml \
-                           in ngfxe) by `cargo xtask assets attribution` in ngfxe; never edited\n# by hand.\n";
+/// What the assets' file says it is (its `about`).
+const ASSETS_ABOUT: &str = "ngfxe-assets: every file here that is not the ngfxe project's own: whose it is, where it was \
+                            found and when, on what terms, and what the project did to it. Made from the records (the \
+                            skins' skin.json, the device content's app.yaml and cover.yaml, the sounds' sounds.yaml, the \
+                            product catalog's facts.yaml in ngfxe) by `cargo xtask assets attribution` in ngfxe; never \
+                            edited by hand.";
 /// What a row says where its record says nothing of the terms.
 const NO_TERMS: &str = "none recorded";
 /// The catalog's kind of a picture another site published, a copy of an official one: refused, for a picture's record
@@ -120,27 +134,31 @@ struct Row {
 }
 
 impl Row {
-    /// The row as a line of the file: its cells in [`COLUMNS`]' order, each on one line and free of tabs.
-    fn line(&self) -> String {
-        let bytes = self.bytes.to_string();
-        let cells = [
-            &self.path,
-            &self.sha256,
-            &bytes,
-            &self.kind,
-            &self.rights_holder,
-            &self.credit,
-            &self.source_url,
-            &self.archive_url,
-            &self.date_read,
-            &self.terms,
-            &self.made,
+    /// The row as an entry of the file: its fields in [`FIELDS`]' order, each text on one line with its spaces single
+    /// (`null` where it is empty).
+    fn entry(&self) -> Yaml {
+        let text = |c: &str| {
+            let one: Vec<&str> = c.split_whitespace().collect();
+            if one.is_empty() {
+                Yaml::Null
+            } else {
+                Yaml::Str(one.join(" "))
+            }
+        };
+        let values = [
+            text(&self.path),
+            text(&self.sha256),
+            Yaml::Int(i64::try_from(self.bytes).unwrap_or(i64::MAX)),
+            text(&self.kind),
+            text(&self.rights_holder),
+            text(&self.credit),
+            text(&self.source_url),
+            text(&self.archive_url),
+            text(&self.date_read),
+            text(&self.terms),
+            text(&self.made),
         ];
-        let cells: Vec<String> = cells
-            .iter()
-            .map(|c| c.split_whitespace().collect::<Vec<_>>().join(" "))
-            .collect();
-        cells.join("\t")
+        Yaml::Map(FIELDS.iter().map(|f| (*f).to_owned()).zip(values).collect())
     }
 }
 
@@ -163,12 +181,13 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
     }
 }
 
-/// `assets attribution`: each repository's `ATTRIBUTION.tsv` written from the records (`skins take` writes it after a
+/// `assets attribution`: each repository's `ATTRIBUTION.yaml` written from the records (`skins take` writes it after a
 /// take too).
 ///
 /// # Errors
 /// A record or a folder cannot be read, or a file cannot be written.
 pub(crate) fn write(root: &Path) -> Result<Report> {
+    write_records(root, &crate::util::tree::paths(root, Source::Worktree)?)?;
     let (report, made) = made(root)?;
     for m in made {
         write_or_check(&root.join(m.at).join(FILE), &m.text, false)?;
@@ -177,7 +196,7 @@ pub(crate) fn write(root: &Path) -> Result<Report> {
 }
 
 /// `assets attribution --check`: the rows the records make, every file not the project's own named by one, every row's
-/// file there with its size; each repository's `ATTRIBUTION.tsv` the rows' text.
+/// file there with its size; each repository's `ATTRIBUTION.yaml` the rows' text.
 ///
 /// # Errors
 /// A record or a folder cannot be read.
@@ -203,24 +222,30 @@ fn made(root: &Path) -> Result<(Report, Vec<Made>)> {
     let mut rows = Vec::new();
     let pictures = catalog_rows(root, &mut rows, &mut problems)?;
     let skins = skin_rows(root, &mut rows, &mut problems)?;
-    let content = content_rows(root, &mut rows, &mut problems)?;
-    let (sounds, own_sounds) = sound_rows(root, &mut rows, &mut problems)?;
+    let content = content_rows(root, &listed, &mut rows, &mut problems)?;
+    let (sounds, mut own) = sound_rows(root, &mut rows, &mut problems)?;
+    let test_media = test_media_own(root, &mut own, &mut problems)?;
     let assets = by_path(rows, &mut problems);
-    hold_assets(root, &listed, &assets, &own_sounds, &mut problems)?;
+    hold_assets(root, &listed, &assets, &own, &mut problems)?;
     // the repository's licence and notice
     hold_licences(root, &mut problems);
     for p in problems {
         r.fail(p);
     }
     r.note(format!(
-        "{ASSETS}/{FILE}: {} rows -- {skins} skin pictures, {pictures} pictures of the product catalog, {content} \
-         archived files of the device content, {sounds} files of the built-in sounds",
+        "{ASSETS}/{FILE}: {} files -- {skins} skin pictures, {pictures} pictures of the product catalog, {content} \
+         archived files of the device content, {sounds} files of the built-in sounds; {test_media} test media of the \
+         project's own, by their record",
         assets.len()
     ));
-    let made = vec![Made {
-        at: ASSETS,
-        text: text_of(ASSETS_HEAD, assets.values()),
-    }];
+    let text = text_of(ASSETS_ABOUT, assets.values());
+    // the file valid to its schema: a field its records leave empty that the schema needs is said here
+    let doc = ngfxe_yaml::parse(&text).map_err(|e| anyhow::anyhow!("{FILE} as written does not read back: {e}"))?;
+    let schema = crate::util::schema::load(root, SCHEMA)?;
+    for p in crate::util::schema::validate(&schema, &crate::util::schema::json_of(&doc)) {
+        r.fail(format!("{ASSETS}/{FILE}: {p} ({}/{SCHEMA})", crate::util::schema::DIR));
+    }
+    let made = vec![Made { at: ASSETS, text }];
     Ok((r, made))
 }
 
@@ -236,16 +261,14 @@ fn by_path(rows: Vec<Row>, problems: &mut Vec<String>) -> BTreeMap<String, Row> 
     by_path
 }
 
-/// A file's text: its opening lines, the columns, a row a line in the paths' order.
-fn text_of<'a>(head: &str, rows: impl Iterator<Item = &'a Row>) -> String {
-    let mut s = String::from(head);
-    s.push_str(&COLUMNS.join("\t"));
-    s.push('\n');
-    for row in rows {
-        s.push_str(&row.line());
-        s.push('\n');
-    }
-    s
+/// A file's text: what it is (`about`), then an entry per row (`files`) in the paths' order; in ngfxe-yaml's subset, a
+/// long text a paragraph.
+fn text_of<'a>(about: &str, rows: impl Iterator<Item = &'a Row>) -> String {
+    let doc = Yaml::Map(vec![
+        ("about".to_owned(), Yaml::Str(about.to_owned())),
+        ("files".to_owned(), Yaml::Seq(rows.map(Row::entry).collect())),
+    ]);
+    ngfxe_yaml::emit_with(&doc, Strings::ByWidth)
 }
 
 /// Every row's file there (`at` its repository's mount) with its recorded size.
@@ -261,25 +284,21 @@ fn hold_rows(root: &Path, at: &str, rows: &BTreeMap<String, Row>, problems: &mut
 }
 
 /// The assets: every file of each part named by a row (but the project's own: its records and notes, the sounds it made
-/// itself, `own_sounds`), every archived file of the device content in a kind's folder its catalogue names, nothing at
-/// the root but the parts and their notes, every row's file there with its recorded size.
+/// itself and the test media their record lists, `own`), every archived file of the device content at its place
+/// (`content::LAYOUT`), nothing at the root but the parts and their notes, every row's file there with its recorded
+/// size.
 fn hold_assets(
     root: &Path,
     listed: &[String],
     rows: &BTreeMap<String, Row>,
-    own_sounds: &BTreeSet<String>,
+    own: &BTreeSet<String>,
     problems: &mut Vec<String>,
 ) -> Result<()> {
-    // the kinds' folders the device content's rows name
-    let kinds: BTreeSet<&str> = rows
-        .keys()
-        .filter_map(|p| p.strip_prefix(DEVICE_CONTENT)?.strip_prefix('/')?.split('/').next())
-        .collect();
-    for part in [SKINS, DEVICE_CONTENT, SOUNDS, PRODUCT_CATALOG] {
+    for part in [SKINS, DEVICE_CONTENT, SOUNDS, PRODUCT_CATALOG, TEST_MEDIA] {
         let at = format!("{ASSETS}/{part}");
         for rel in files_of(root, listed, &at) {
             let name = rel.rsplit('/').next().unwrap_or(&rel);
-            if OWN.contains(&name) || own_sounds.contains(&format!("{part}/{rel}")) {
+            if OWN.contains(&name) || own.contains(&format!("{part}/{rel}")) {
                 continue;
             }
             let segments: Vec<&str> = rel.split('/').collect();
@@ -287,8 +306,11 @@ fn hold_assets(
             let attributed = part != DEVICE_CONTENT || segments.contains(&"original") || segments.contains(&"memory");
             if !attributed {
                 problems.push(format!("{at}/{rel}: not a file the assets hold (no record names it)"));
-            } else if let Some(why) = (part == DEVICE_CONTENT).then(|| outside_kinds(&rel, &kinds)).flatten() {
-                problems.push(format!("{at}/{rel}: {why}"));
+            } else if part == DEVICE_CONTENT && content::record_of(&rel).is_none() {
+                problems.push(format!(
+                    "{at}/{rel}: an archived file out of its place ({}): its folder's record names it",
+                    content::LAYOUT
+                ));
             } else if !rows.contains_key(&format!("{part}/{rel}")) {
                 problems.push(format!("{at}/{rel}: no row (a file of the assets no record names)"));
             }
@@ -298,7 +320,7 @@ fn hold_assets(
     let entries = std::fs::read_dir(&dir).with_context(|| format!("cannot list {}", dir.display()))?;
     for e in entries.filter_map(Result::ok) {
         let name = e.file_name().to_string_lossy().into_owned();
-        if ![SKINS, DEVICE_CONTENT, SOUNDS, PRODUCT_CATALOG].contains(&name.as_str())
+        if ![SKINS, DEVICE_CONTENT, SOUNDS, PRODUCT_CATALOG, TEST_MEDIA].contains(&name.as_str())
             && !OWN_ROOT.contains(&name.as_str())
         {
             problems.push(format!("{ASSETS}/{name}: not one of the assets' parts or their notes"));
@@ -460,7 +482,8 @@ fn picture_rights(kind: &str) -> Option<(String, String)> {
 
 /// The built-in sounds' rows: every stored file (Ogg Opus) and its far end's frames of a piece of another's (a credited
 /// one: `ngfxe_sounds::manifest::credited`), by the sounds' manifest; how many, and the files of the sounds the project
-/// made itself — its own, which the manifest records and no row names.
+/// made itself — its own, which the manifest records and no row names — with the records of the earlier sets it extends
+/// (`history/`), the project's records as the manifest is.
 fn sound_rows(root: &Path, rows: &mut Vec<Row>, problems: &mut Vec<String>) -> Result<(usize, BTreeSet<String>)> {
     let record = format!("{ASSETS}/{SOUNDS}/{SOUNDS_MANIFEST}");
     let text = std::fs::read_to_string(root.join(&record)).with_context(|| format!("cannot read {record}"))?;
@@ -473,6 +496,11 @@ fn sound_rows(root: &Path, rows: &mut Vec<Row>, problems: &mut Vec<String>) -> R
         }
     };
     let before = rows.len();
+    own.extend(
+        m.extends
+            .iter()
+            .map(|e| format!("{SOUNDS}/{}/{e}.json", ngfxe_sounds::manifest::HISTORY)),
+    );
     for item in &m.items {
         let Some(piece) = m.piece(&item.piece) else {
             problems.push(format!(
@@ -489,6 +517,72 @@ fn sound_rows(root: &Path, rows: &mut Vec<Row>, problems: &mut Vec<String>) -> R
         }
     }
     Ok((rows.len() - before, own))
+}
+
+/// The test media the project made, by their record (`test-media.yaml`, [`media`]): the files it names, the project's
+/// own, which no entry names, added to `own`; how many. A file there that it does not name is the parts' walk's
+/// problem; the record's own problems (its schema, its form, an entry's) are said here.
+fn test_media_own(root: &Path, own: &mut BTreeSet<String>, problems: &mut Vec<String>) -> Result<usize> {
+    let at = format!("{ASSETS}/{TEST_MEDIA}");
+    let record = format!("{at}/{}", media::RECORD);
+    let Ok(text) = std::fs::read_to_string(root.join(&record)) else {
+        return Ok(0);
+    };
+    problems.extend(
+        media::problems_of(root, &text)?
+            .into_iter()
+            .map(|p| format!("{record}: {p}")),
+    );
+    let readme = std::fs::read_to_string(root.join(&at).join("README.md")).unwrap_or_default();
+    let size = |file: &str| std::fs::metadata(root.join(&at).join(file)).ok().map(|m| m.len());
+    let (named, found) = test_media_own_of(&text, &readme, &size);
+    problems.extend(found.into_iter().map(|p| format!("{record}: {p}")));
+    let n = named.len();
+    own.extend(named);
+    Ok(n)
+}
+
+/// The test media's record (`text`; the folder's README, `readme`; a file's size, `size`): the files it names as the
+/// project's own (`test-media/<file>`), and what is wrong with an entry: a size that is not the file's, a licence not
+/// the project's own, a recipe that is no line of the README running ffmpeg. A record that cannot be read names none.
+fn test_media_own_of(text: &str, readme: &str, size: &dyn Fn(&str) -> Option<u64>) -> (BTreeSet<String>, Vec<String>) {
+    let (mut own, mut problems) = (BTreeSet::new(), Vec::new());
+    let files = match media::files_of(text) {
+        Ok(files) => files,
+        Err(e) => {
+            problems.push(e);
+            return (own, problems);
+        }
+    };
+    let readme: Vec<&str> = readme.lines().collect();
+    for m in files {
+        let name = m.file.as_str();
+        match size(name) {
+            Some(s) if s == m.bytes => {}
+            Some(s) => problems.push(format!("`{name}`: {s} bytes; its entry says {}", m.bytes)),
+            None => problems.push(format!("`{name}`: its entry names it; it is not there")),
+        }
+        if m.licence != OWN_LICENCE {
+            problems.push(format!(
+                "`{name}`: under `{}`; the test media are the project's own, under {OWN_LICENCE}",
+                m.licence
+            ));
+        }
+        let line = m
+            .recipe
+            .strip_prefix("README.md:")
+            .and_then(|n| n.parse::<usize>().ok())
+            .and_then(|n| n.checked_sub(1))
+            .and_then(|i| readme.get(i));
+        if !line.is_some_and(|l| l.contains("ffmpeg")) {
+            problems.push(format!(
+                "`{name}`: its recipe `{}` is no line of the folder's README.md that runs ffmpeg",
+                m.recipe
+            ));
+        }
+        own.insert(format!("{TEST_MEDIA}/{name}"));
+    }
+    (own, problems)
 }
 
 /// The assets hold their licence and their notice: `LICENSE` (ngfxe's own text, MPL-2.0: the licence of the project's
@@ -723,142 +817,82 @@ fn made_of(v: &View) -> String {
     s
 }
 
-/// The device content's rows: each file `catalogue.tsv` records, in its kind's folder, its vendor its application's
-/// `app.toml`'s; how many.
-fn content_rows(root: &Path, rows: &mut Vec<Row>, problems: &mut Vec<String>) -> Result<usize> {
+/// The device content's rows: each archived file the record of its folder names ([`content::files_of`]), an
+/// application's file by its vendor; how many. A record not at its place, not valid to its schema, not named as its
+/// folder or not in its canonical form is a problem.
+fn content_rows(root: &Path, listed: &[String], rows: &mut Vec<Row>, problems: &mut Vec<String>) -> Result<usize> {
     let at = format!("{ASSETS}/{DEVICE_CONTENT}");
-    let path = format!("{at}/{CATALOGUE}");
-    let text = std::fs::read_to_string(root.join(&path)).with_context(|| format!("cannot read {path}"))?;
-    let mut vendors: BTreeMap<String, Option<String>> = BTreeMap::new();
-    let mut vendor_of = |content: &str, accessory: &str, app: &str| -> Option<String> {
-        let record = format!("{at}/{content}/{accessory}/apps/{app}/app.toml");
-        vendors
-            .entry(record.clone())
-            .or_insert_with(|| {
-                let text = std::fs::read_to_string(root.join(&record)).ok()?;
-                let v: toml::Value = toml::from_str(&text).ok()?;
-                v.get("vendor").and_then(toml::Value::as_str).map(str::to_owned)
-            })
-            .clone()
-    };
-    let is_folder = |content: &str| root.join(&at).join(content).is_dir();
-    let (r, p) = content_rows_of(&text, &mut vendor_of, &is_folder);
-    let n = r.len();
-    rows.extend(r);
-    problems.extend(p.into_iter().map(|p| format!("{path}: {p}")));
-    Ok(n)
-}
-
-/// Whether a catalogue's part is one folder's or file's name: a place made of such names stays in its kind's folder.
-fn one_name(part: &str) -> bool {
-    !part.is_empty() && !matches!(part, "." | "..") && !part.contains(['/', '\\'])
-}
-
-/// Why an archived file of the device content (`rel`, from the device content's folder) lies outside every kind's
-/// folder the catalogue's rows name (`kinds`), or `None` where it is in one.
-fn outside_kinds(rel: &str, kinds: &BTreeSet<&str>) -> Option<String> {
-    let kind = rel.split_once('/').map_or("", |(k, _)| k);
-    (!kinds.contains(kind)).then(|| {
-        let named: Vec<String> = kinds.iter().map(|k| format!("{k}/")).collect();
-        format!(
-            "outside every kind's folder {CATALOGUE} names ({}): an archived file is in the folder its row's `content` \
-             names",
-            named.join(", ")
-        )
-    })
-}
-
-/// The rows a catalogue's text makes (`vendor_of`: an application's vendor, by its kind's folder, its accessory and its
-/// slug; `is_folder`: whether a kind's folder is there), and what its rows lack — a row whose kind's folder is not
-/// there, or whose place would leave that folder, among them.
-fn content_rows_of(
-    text: &str,
-    vendor_of: &mut dyn FnMut(&str, &str, &str) -> Option<String>,
-    is_folder: &dyn Fn(&str) -> bool,
-) -> (Vec<Row>, Vec<String>) {
-    let (mut rows, mut problems) = (Vec::new(), Vec::new());
-    let mut lines = text.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty());
-    let header: Vec<&str> = lines.next().unwrap_or_default().split('\t').collect();
-    let col = |name: &str| header.iter().position(|h| *h == name);
-    let names = [
-        "content",
-        "accessory",
-        "app",
-        "file",
-        "kind",
-        "size",
-        "sha256",
-        "source_url",
-        "archived_url",
-        "retrieved",
-    ];
-    let Some(cols) = names.iter().map(|n| col(n)).collect::<Option<Vec<usize>>>() else {
-        problems.push(format!("its columns are not {}", names.join(", ")));
-        return (rows, problems);
-    };
-    for (i, l) in lines.enumerate() {
-        let f: Vec<&str> = l.split('\t').collect();
-        let at = |k: usize| f.get(cols[k]).copied().unwrap_or_default().trim();
-        let (content, accessory, app, file, kind) = (at(0), at(1), at(2), at(3), at(4));
-        let memory = app == "-";
-        // each part one name, so that the place is in its kind's folder; and that folder there
-        let mut parts = [content, accessory, file].into_iter().chain((!memory).then_some(app));
-        if let Some(part) = parts.find(|p| !one_name(p)) {
+    let before = rows.len();
+    for rel in files_of(root, listed, &at) {
+        let name = rel.rsplit('/').next().unwrap_or(&rel);
+        if !content::is_record_name(name) {
+            continue;
+        }
+        if !content::is_record(&rel) {
             problems.push(format!(
-                "row {}: `{file}`: `{part}` is not one folder's or file's name: its place would leave its kind's \
-                 folder `{content}/`",
-                i + 1
+                "{at}/{rel}: a record out of its place (`<kind>/<cover>/{}`, `<kind>/<cover>/apps/<app>/{}`)",
+                content::COVER,
+                content::APP
             ));
             continue;
         }
-        if !is_folder(content) {
-            problems.push(format!(
-                "row {}: `{file}`: its kind's folder `{content}/` is not there ({DEVICE_CONTENT}/{content}/)",
-                i + 1
-            ));
-            continue;
-        }
-        let Ok(bytes) = at(5).parse::<u64>() else {
-            problems.push(format!("row {}: `{file}`: its size `{}` is not a number", i + 1, at(5)));
-            continue;
-        };
-        let (path, rights_holder) = if memory {
-            (
-                format!("{DEVICE_CONTENT}/{content}/{accessory}/memory/{file}"),
-                Some("unknown (a cover's memory image, as the cover holds it)".to_owned()),
-            )
-        } else {
-            (
-                format!("{DEVICE_CONTENT}/{content}/{accessory}/apps/{app}/original/{file}"),
-                vendor_of(content, accessory, app),
-            )
-        };
-        let Some(rights_holder) = rights_holder else {
-            problems.push(format!(
-                "row {}: `{file}`: {content}/{accessory}/apps/{app}/app.toml names no `vendor`",
-                i + 1
-            ));
-            continue;
-        };
-        if at(6).len() != 64 || at(7).is_empty() {
-            problems.push(format!("row {}: `{file}` with no SHA-256 or no source", i + 1));
-            continue;
-        }
-        rows.push(Row {
-            path,
-            sha256: at(6).to_owned(),
-            bytes,
-            kind: format!("device content ({kind})"),
-            credit: rights_holder.clone(),
-            rights_holder,
-            source_url: at(7).to_owned(),
-            archive_url: if at(8) == "-" { String::new() } else { at(8).to_owned() },
-            date_read: at(9).to_owned(),
-            terms: NO_TERMS.to_owned(),
-            made: "nothing: archived byte for byte".to_owned(),
-        });
+        let text =
+            std::fs::read_to_string(root.join(&at).join(&rel)).with_context(|| format!("cannot read {at}/{rel}"))?;
+        problems.extend(
+            content::problems_of(root, &rel, &text)?
+                .into_iter()
+                .map(|p| format!("{at}/{rel}: {p}")),
+        );
+        rows.extend(
+            content::files_of(&rel, &text)
+                .unwrap_or_default()
+                .iter()
+                .map(content_row),
+        );
     }
-    (rows, problems)
+    Ok(rows.len() - before)
+}
+
+/// An archived file's row, as its record names it.
+fn content_row(a: &content::Archived) -> Row {
+    let holder = a
+        .vendor
+        .clone()
+        .unwrap_or_else(|| "unknown (a cover's memory image, as the cover holds it)".to_owned());
+    Row {
+        path: format!("{DEVICE_CONTENT}/{}", a.path),
+        sha256: a.sha256.clone(),
+        bytes: a.size,
+        kind: format!("device content ({})", a.kind),
+        credit: holder.clone(),
+        rights_holder: holder,
+        source_url: a.source_url.clone(),
+        archive_url: a.archived_url.clone().unwrap_or_default(),
+        date_read: a.retrieved.clone(),
+        terms: NO_TERMS.to_owned(),
+        made: "nothing: archived byte for byte".to_owned(),
+    }
+}
+
+/// The assets' YAML records in their canonical form, each written where its text is another (`assets attribution`):
+/// the device content's, the test media's, and the skins' fit list; a record that cannot be read is left to the
+/// checks.
+fn write_records(root: &Path, listed: &[String]) -> Result<()> {
+    let at = format!("{ASSETS}/{DEVICE_CONTENT}");
+    let media = root.join(ASSETS).join(TEST_MEDIA).join(media::RECORD);
+    let records = files_of(root, listed, &at)
+        .into_iter()
+        .filter(|r| content::is_record(r))
+        .map(|r| root.join(&at).join(r))
+        .chain([root.join(crate::checks::skins::fit::FIT_LIST)])
+        .chain(media.is_file().then_some(media));
+    for path in records {
+        let text = std::fs::read_to_string(&path).with_context(|| format!("cannot read {}", path.display()))?;
+        if let Ok(canonical) = content::canonical(&text) {
+            write_or_check(&path, &canonical, false)?;
+        }
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -959,69 +993,30 @@ mod tests {
     }
 
     #[test]
-    fn a_catalogues_rows_are_in_their_places_with_their_vendor() {
-        let sha = "a".repeat(64);
-        let text = format!(
-            "content\taccessory\tapp\tfile\tkind\tsize\tsha256\tsource_url\tarchived_url\tretrieved\n\
-             zz-kind\tzz-cover\tzz-app\tzz.jar\tjar\t10\t{sha}\thttp://a.example/zz.jar\t-\t2026-10-20\n\
-             zz-kind\tzz-cover\t-\tzz.bin\tmemory\t20\t{sha}\thttp://a.example/zz.bin\thttp://archive.example/zz.bin\t2026-10-20\n\
-             zz-other\tzz-device\tzz-app\tww.jar\tjar\t40\t{sha}\thttp://a.example/ww.jar\t-\t2026-10-20\n\
-             zz-kind\tzz-cover\tno-vendor\tyy.jar\tjar\t30\t{sha}\thttp://a.example/yy.jar\t-\t2026-10-20\n\
-             zz-kind\tzz-cover\tzz-app\tbad.jar\tjar\tmany\t{sha}\thttp://a.example/bad.jar\t-\t2026-10-20\n\
-             zz-missing\tzz-cover\tzz-app\tvv.jar\tjar\t50\t{sha}\thttp://a.example/vv.jar\t-\t2026-10-20\n\
-             zz-kind\t../zz-other\tzz-app\tuu.jar\tjar\t60\t{sha}\thttp://a.example/uu.jar\t-\t2026-10-20\n"
-        );
-        let mut vendor = |_: &str, _: &str, app: &str| (app == "zz-app").then(|| "Nokia".to_owned());
-        let is_folder = |content: &str| matches!(content, "zz-kind" | "zz-other");
-        let (rows, problems) = content_rows_of(&text, &mut vendor, &is_folder);
-        assert_eq!(rows.len(), 3, "{rows:?}");
+    fn an_archived_files_row_is_its_records() {
+        let mut a = content::Archived {
+            path: "zz-kind/zz-cover/apps/zz-app/original/zz.jar".to_owned(),
+            kind: "jar".to_owned(),
+            size: 10,
+            sha256: "a".repeat(64),
+            source_url: "http://a.example/zz.zip!/zz.jar".to_owned(),
+            archived_url: None,
+            retrieved: "2026-10-20".to_owned(),
+            vendor: Some("Nokia".to_owned()),
+        };
+        let row = content_row(&a);
+        assert_eq!(row.path, "device-content/zz-kind/zz-cover/apps/zz-app/original/zz.jar");
         assert_eq!(
-            rows[0].path,
-            "device-content/zz-kind/zz-cover/apps/zz-app/original/zz.jar"
+            (row.rights_holder.as_str(), row.archive_url.as_str(), row.bytes),
+            ("Nokia", "", 10)
         );
-        assert_eq!(
-            (rows[0].rights_holder.as_str(), rows[0].archive_url.as_str()),
-            ("Nokia", "")
-        );
-        assert_eq!(rows[0].kind, "device content (jar)");
-        assert_eq!(rows[1].path, "device-content/zz-kind/zz-cover/memory/zz.bin");
-        // the kind's folder is the row's, read from its `content`
-        assert_eq!(
-            rows[2].path,
-            "device-content/zz-other/zz-device/apps/zz-app/original/ww.jar"
-        );
-        assert_eq!(problems.len(), 4, "{problems:?}");
-        assert!(problems[0].contains("names no `vendor`"), "{problems:?}");
-        assert!(problems[1].contains("is not a number"), "{problems:?}");
-        // a row naming a folder that is not there, and one whose place would leave its kind's folder
-        assert!(
-            problems[2].contains("its kind's folder `zz-missing/` is not there"),
-            "{problems:?}"
-        );
-        assert!(
-            problems[3].contains("`../zz-other` is not one folder's or file's name: its place would leave its kind's"),
-            "{problems:?}"
-        );
-    }
-
-    #[test]
-    fn an_archived_file_outside_every_kinds_folder_is_said_so() {
-        let kinds: BTreeSet<&str> = ["xpresson-shell-apps"].into_iter().collect();
-        assert_eq!(
-            outside_kinds("xpresson-shell-apps/zz-cover/apps/zz-app/original/zz.jar", &kinds),
-            None
-        );
-        for rel in [
-            "zz-cover/apps/zz-app/original/zz.jar",
-            "zz-other/zz-cover/memory/zz.bin",
-            "zz.jar",
-        ] {
-            let why = outside_kinds(rel, &kinds).unwrap_or_default();
-            assert!(
-                why.starts_with("outside every kind's folder catalogue.tsv names (xpresson-shell-apps/)"),
-                "{rel}: {why}"
-            );
-        }
+        assert_eq!(row.kind, "device content (jar)");
+        // a cover's memory image: its holder unknown
+        a.vendor = None;
+        a.archived_url = Some("http://archive.example/zz.zip!/zz.jar".to_owned());
+        let row = content_row(&a);
+        assert!(row.rights_holder.starts_with("unknown"), "{row:?}");
+        assert_eq!(row.archive_url, "http://archive.example/zz.zip!/zz.jar");
     }
 
     /// A package of one view and one light with its picture, as `skin.json` has it: the rows it makes.
@@ -1132,17 +1127,73 @@ mod tests {
     }
 
     #[test]
-    fn a_rows_cells_are_one_line_each_and_the_text_opens_with_its_columns() {
+    fn an_entry_has_each_text_on_one_line_and_the_file_says_what_it_is() {
         let row = Row {
             path: "skins/zz/a.webp".to_owned(),
-            terms: "Press use only.\tNot\nto be altered.".to_owned(),
+            bytes: 3,
+            terms: "Press use only.\tNot\nto  be altered.".to_owned(),
             ..Row::default()
         };
-        assert_eq!(row.line().split('\t').count(), COLUMNS.len());
-        assert!(row.line().contains("Press use only. Not to be altered."));
-        let text = text_of(ASSETS_HEAD, [row].iter());
-        let columns = text.lines().find(|l| !l.starts_with('#')).unwrap();
-        assert_eq!(columns, COLUMNS.join("\t"));
-        assert_eq!(text.lines().filter(|l| !l.starts_with('#')).count(), 2);
+        let text = text_of(ASSETS_ABOUT, [row].iter());
+        let doc = ngfxe_yaml::parse(&text).unwrap();
+        assert_eq!(doc.text("about"), ASSETS_ABOUT);
+        let files = doc.get("files").unwrap().items();
+        assert_eq!(files.len(), 1);
+        let keys: Vec<&str> = files[0].entries().iter().map(|(k, _)| k.as_str()).collect();
+        assert_eq!(keys, FIELDS);
+        assert_eq!(files[0].text("terms"), "Press use only. Not to be altered.");
+        assert_eq!(files[0].int("bytes"), Some(3));
+        // an empty field is null, which the schema allows only where nothing may be known
+        assert_eq!(files[0].get("archive_url"), Some(&Yaml::Null));
+        let schema = crate::util::schema::load(&crate::util::tree::repo_root(), SCHEMA).unwrap();
+        let found = crate::util::schema::validate(&schema, &crate::util::schema::json_of(&doc));
+        assert!(found.iter().any(|f| f.contains("/files/0/sha256")), "{found:?}");
+        assert!(!found.iter().any(|f| f.contains("archive_url")), "{found:?}");
+    }
+
+    #[test]
+    fn the_test_media_are_the_projects_own_by_their_record() {
+        let readme = "# test-media\n\n```sh\nffmpeg -f lavfi -i testsrc2 zz.3gp\n```\n";
+        let entry = |file: &str, bytes: u64, licence: &str, recipe: &str| {
+            format!(
+                "  - file: \"{file}\"\n    bytes: {bytes}\n    sha256: \"ab\"\n    licence: \"{licence}\"\n    \
+                 recipe: \"{recipe}\"\n"
+            )
+        };
+        let text = format!(
+            "about: \"The test media.\"\n\nfiles:\n{}{}{}{}{}",
+            entry("zz.3gp", 10, "MPL-2.0", "README.md:4"),
+            entry("yy.3gp", 11, "MPL-2.0", "README.md:4"),
+            entry("xx.3gp", 10, "CC-BY-4.0", "README.md:4"),
+            entry("ww.3gp", 10, "MPL-2.0", "README.md:2"),
+            entry("vv.3gp", 10, "MPL-2.0", "README.md:4"),
+        );
+        let size = |f: &str| (f != "vv.3gp").then_some(10);
+        let (own, problems) = test_media_own_of(&text, readme, &size);
+        // each entry a file of the project's own
+        assert_eq!(own.len(), 5, "{own:?}");
+        assert!(own.contains("test-media/zz.3gp"), "{own:?}");
+        // a size not the file's, a licence not the project's, a recipe no ffmpeg line, a file not there
+        assert_eq!(problems.len(), 4, "{problems:?}");
+        assert!(
+            problems[0].contains("`yy.3gp`: 10 bytes; its entry says 11"),
+            "{problems:?}"
+        );
+        assert!(problems[1].contains("`xx.3gp`: under `CC-BY-4.0`"), "{problems:?}");
+        assert!(
+            problems[2].contains("`ww.3gp`: its recipe `README.md:2`"),
+            "{problems:?}"
+        );
+        assert!(
+            problems[3].contains("`vv.3gp`: its entry names it; it is not there"),
+            "{problems:?}"
+        );
+        // an entry whose name leaves the folder: the record is said to be wrong, and nothing is its own
+        let bad = format!(
+            "about: \"The test media.\"\n\nfiles:\n{}",
+            entry("../uu.3gp", 10, "MPL-2.0", "README.md:4")
+        );
+        let (own, problems) = test_media_own_of(&bad, readme, &size);
+        assert!(own.is_empty() && problems.len() == 1, "{own:?} {problems:?}");
     }
 }

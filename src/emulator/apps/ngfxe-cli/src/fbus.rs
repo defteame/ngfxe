@@ -229,7 +229,7 @@ pub(crate) fn main(cmd: Cmd, con: &mut Console) -> u8 {
                 json,
             ),
             Cmd::Sms { .. } => print(con, &seq::read_sms(&mut link)?, json),
-            Cmd::Conformance { .. } => print(con, &seq::conformance(&mut link)?, json),
+            Cmd::Conformance { .. } => print(con, &seq::conformance(&mut link, Some(seq::SMS_FOLDER_LIST))?, json),
             Cmd::Reset { .. } => {
                 seq::reset(&mut link)?;
                 done(con, "the phone is ready for another tool", json);

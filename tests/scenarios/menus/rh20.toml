@@ -42,6 +42,23 @@ screen insert new
 key lsk
 screen gallery timeout=1500M new
 """
+# mms-picture: the Gallery's first picture inserted (04.08: Graphics' first; 06.34: Clip-arts' first)
+mms-picture-rh20 = """
+key down*2
+screen gallery-graphics new
+key lsk
+screen graphics timeout=1500M new
+key lsk
+screen picture-options timeout=1500M new
+key lsk
+"""
+mms-picture-rh20-0634 = """
+key lsk
+screen clip-arts timeout=1500M new
+key lsk
+screen picture-options timeout=1500M new
+key lsk
+"""
 # mms-send: the picture in, Options > Send to number, 5550100, OK; End; the echo's note, Show
 mms-send-rh20 = """
 wait 400M
@@ -142,6 +159,44 @@ key lsk
 wait 130M
 key end
 screen clk-idle region={softkeys} new
+"""
+# net-time-ask: Settings > Time and date settings > Auto-update of date & time, the third item, to Confirm first: the
+# list of values opens on On, ngfxe's factory's; then the idle. net-time-end: switched off, its memory written.
+# net-time-yes: the phone's question answered. time-date: the Time and date list, whose first row is the clock.
+net-time-ask-rh20 = """
+key lsk
+screen menu new
+key down*3
+key lsk
+screen settings new
+key down*3
+key lsk
+wait 60M
+key down*2
+key lsk
+screen au-values new
+key down
+screen au-ask new
+key lsk
+wait 100M
+key end
+screen idle-au region={softkeys} new
+"""
+net-time-end-rh20 = """
+key power hold=40M
+off timeout=1000M
+"""
+net-time-yes-rh20 = """
+key lsk
+"""
+time-date-rh20 = """
+key lsk
+screen menu new
+key down*3
+key lsk
+screen settings new
+key down*3
+key lsk
 """
 inet-goto-rh20 = """
 use welcome
@@ -2913,31 +2968,24 @@ screen mms-shown region=0,12,128,100 still=0,12,128,100 settle=100M timeout=1500
 end
 """
 
-# mms-compose, the Gallery's first picture (04.08: Graphics' first; 06.34: Clip-arts' first), Insert, then mms-send.
-# 04.08 runs the DSP's own code here: on the stand-in it fetches the echo only on its retry, minutes later.
+# mms-compose, the Gallery's first picture, Insert, then mms-send. Both builds run the DSP's own code here; with the
+# stand-in, mms-out-stand-in.
 [scenario.mms-out]
-args-rh20-0408 = ["--dsp", "lle", "--net", "gprs=1,internet=operator", "--mms-echo"]
+args-rh20 = ["--dsp", "lle", "--net", "gprs=1,internet=operator", "--mms-echo", "--net", "time=off"]
 script-rh20 = """
 use welcome
 use mms-compose
-key down*2
-screen gallery-graphics new
-key lsk
-screen graphics timeout=1500M new
-key lsk
-screen picture-options timeout=1500M new
-key lsk
+use mms-picture
 use mms-send
 end
 """
-script-rh20-0634 = """
+
+# mms-out's walk with the stand-in.
+[scenario.mms-out-stand-in]
+script-rh20 = """
 use welcome
 use mms-compose
-key lsk
-screen clip-arts timeout=1500M new
-key lsk
-screen picture-options timeout=1500M new
-key lsk
+use mms-picture
 use mms-send
 end
 """

@@ -258,6 +258,32 @@ fn registry() {
     assert_eq!(e.code, ResultCode::ErrMismatch);
     assert_eq!(e.why, "'a' was saved by version 1 of its model; this build's is 2");
 
+    // ... unless the model reads that version as its own (a version raised with the same bytes): it loads
+    let mut rb = Registry::new();
+    rb.register_reading("a", 2, 1, false).unwrap();
+    rb.register("c", 1).unwrap();
+    rb.register(&"x".repeat(39), 1).unwrap();
+    b.c = 0;
+    rb.load(&mut [&mut b as &mut dyn Visit, &mut c, &mut xx][..], &buf)
+        .unwrap();
+    assert_eq!(b.c, 1);
+    // ... and saved again, it is the model's own version
+    let again = rb.save(&mut [&mut b as &mut dyn Visit, &mut c, &mut xx][..]).unwrap();
+    assert_eq!(rb.index(&again).unwrap()[0].as_ref().map(|(_, v)| *v), Some(2));
+    // a version older than the oldest it reads is refused as before, and so is a registration reading past its own
+    let mut rb = Registry::new();
+    rb.register_reading("a", 3, 2, false).unwrap();
+    rb.register("c", 1).unwrap();
+    rb.register(&"x".repeat(39), 1).unwrap();
+    let e = rb
+        .load(&mut [&mut b as &mut dyn Visit, &mut c, &mut xx][..], &buf)
+        .unwrap_err();
+    assert_eq!(e.why, "'a' was saved by version 1 of its model; this build's is 3");
+    assert_eq!(
+        Registry::new().register_reading("a", 1, 2, false).unwrap_err().code,
+        ResultCode::ErrInval
+    );
+
     // a truncated buffer
     let e = ra
         .load(

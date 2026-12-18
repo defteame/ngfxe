@@ -561,3 +561,138 @@ fn peek_and_reset() {
     let h = f.chip.ctsi.dsp_half().unwrap();
     assert_eq!((h.cc1, h.latch[0x0E6 >> 1], h.n_dsp_writes), (0x0001, 0xFFFF, 0));
 }
+
+impl Fab {
+    /// A tick at `now` as a node that skips the ticks between the block's acting ones makes it: the edges left taken
+    /// first ([`Ctsi::settle`]).
+    fn settled_tick(&mut self, now: u64) {
+        let mut ev = RegEvents::default();
+        self.chip.ctsi.settle(now, &mut self.ctx.fx, &mut ev);
+        self.chip.regev.count += ev.count;
+        self.tick(now);
+    }
+
+    /// The block's sections as a save holds them, after the edges by `now` a skipping node left ([`Ctsi::settle`]).
+    fn saved(&mut self, now: u64) -> (Vec<u8>, Vec<u8>) {
+        let mut ev = RegEvents::default();
+        self.chip.ctsi.settle(now, &mut self.ctx.fx, &mut ev);
+        self.chip.regev.count += ev.count;
+        self.bus(VIEW_MCU).drain();
+        let a = save(ctsi::SECTION.name, &mut self.chip.ctsi).unwrap();
+        let b = self
+            .chip
+            .ctsi
+            .dsp_half_mut()
+            .map(|h| save(dsp::SECTION.name, h).unwrap())
+            .unwrap_or_default();
+        (a, b)
+    }
+}
+
+/// The MCU timer (an increment every 3 input edges, its match 7 increments on), the call timer, the registered event
+/// 50 edges on, and in LLE mode the timing engine's frame and one compare: the dues of every kind.
+fn busy(f: &mut Fab, lle: bool) {
+    f.mcu_wr(ctsi::MTPLR, 2);
+    f.mcu_wr(ctsi::MTITR, 7);
+    f.mcu_wr(0x030, 0x0800); // CTSIMCUCCSR1 bit 11: the call timer runs
+    f.mcu_wr(ctsi::RETHR, 50 >> 4);
+    f.mcu_wr(ctsi::RETLR, 50 & 0xF);
+    if lle {
+        f.dsp_wr(ctsi::tdma::FTCLR, 4_999);
+        f.dsp_wr(ctsi::tdma::gpftcitr(1), 0x0100);
+    }
+}
+
+/// A node that ticks the block only at its acting ticks ([`Ctsi::acting_due`]), taking the input edges between as their
+/// own ticks would have ([`Ctsi::settle`]) before each tick and each save, saves at every point the bytes of a block
+/// ticked at every due ([`Ctsi::tick_due`]): in HLE and LLE mode, the MCU timer's matches, the sleep clock's arrivals and
+/// loads, the call timer and the timing engine's events among them. And the edges it passes over are most of them.
+#[test]
+fn a_block_ticked_at_its_acting_ticks_saves_as_one_ticked_at_every_edge() {
+    for lle in [false, true] {
+        let mut every = Fab::new(lle);
+        let mut acting = Fab::new(lle);
+        busy(&mut every, lle);
+        busy(&mut acting, lle);
+        let (mut ticks, mut skipping) = (0u64, 0u64);
+        for k in 1..400u64 {
+            // a save's point, between edges and on them
+            let at = k * 1_013 + (k % 7) * 5;
+            loop {
+                let d = every.chip.ctsi.tick_due();
+                if d > at {
+                    break;
+                }
+                every.tick(d);
+                ticks += 1;
+            }
+            loop {
+                let d = acting.chip.ctsi.acting_due();
+                if d > at {
+                    break;
+                }
+                acting.settled_tick(d);
+                skipping += 1;
+            }
+            assert_eq!(every.saved(at), acting.saved(at), "LLE mode {lle}: the saves at {at}");
+            assert_eq!(
+                every.chip.ctsi.pending, acting.chip.ctsi.pending,
+                "LLE mode {lle}: at {at}"
+            );
+            // now and then, as a firmware does, the match and the registered event set again a little ahead, both
+            // blocks written at the same tick
+            if k % 40 == 0 {
+                for f in [&mut every, &mut acting] {
+                    f.now = at;
+                    let (mtcr, scc) = (f.chip.ctsi.timer_peek(at).1, f.chip.ctsi.scc_peek(at));
+                    let ret = (scc + 40) & ctsi::SCC_MASK;
+                    f.mcu_wr(ctsi::MTITR, mtcr.wrapping_add(5));
+                    f.mcu_wr(ctsi::RETHR, (ret >> 4) as u16);
+                    f.mcu_wr(ctsi::RETLR, (ret & 0xF) as u16);
+                }
+            }
+        }
+        let c = &acting.chip.ctsi;
+        assert!(
+            c.n_match > 2 && c.n_regev > 2,
+            "LLE mode {lle}: matches {}, arrivals {}",
+            c.n_match,
+            c.n_regev
+        );
+        assert!(skipping * 4 < ticks, "LLE mode {lle}: {skipping} ticks against {ticks}");
+    }
+}
+
+/// Settled across the MCU timer's match, the block raises it once, as the tick at its edge does, and saves the same
+/// bytes; the match's edge is the next acting tick before it.
+#[test]
+fn a_settle_across_the_timer_s_match_raises_it_once() {
+    let mut every = Fab::new(true);
+    let mut once = Fab::new(true);
+    for f in [&mut every, &mut once] {
+        f.mcu_wr(ctsi::MTPLR, 2);
+        f.mcu_wr(ctsi::MTITR, 7);
+    }
+    let due = once.chip.ctsi.acting_due();
+    let mut n = 0;
+    while every.chip.ctsi.n_match == 0 {
+        let d = every.chip.ctsi.tick_due();
+        every.tick(d);
+        n += 1;
+    }
+    assert_eq!(every.now, due, "the match's edge is the acting tick ({n} edges)");
+    let at = due + 3 * EDGE + 5;
+    loop {
+        let d = every.chip.ctsi.tick_due();
+        if d > at {
+            break;
+        }
+        every.tick(d);
+    }
+    once.now = at;
+    assert_eq!(every.saved(at), once.saved(at));
+    assert_eq!(
+        (once.chip.ctsi.n_match, once.chip.ctsi.pending),
+        (1, every.chip.ctsi.pending)
+    );
+}

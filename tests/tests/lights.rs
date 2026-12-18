@@ -31,8 +31,8 @@ const HASH_AT: u64 = 520_000_000;
 const HASH_HOLD: u64 = 30_000_000;
 const AFTER: u64 = 52_000_000;
 
-/// A session on `build`'s die as an app opens one: HLE (the stand-in behind the MDI), or LLE with `lle` (the RH-37's
-/// only choice).
+/// A session on `build`'s die as an app opens one: HLE (the stand-in behind the MDI), or LLE with `lle` (the only
+/// choice of the RH-37 and the RM-30).
 fn open(build: &str, lle: bool) -> Result<Session, Failed> {
     let path = die(build).ok_or_else(|| fail("the die vanished"))?;
     session::open(&path, |o, _| {
@@ -41,6 +41,15 @@ fn open(build: &str, lle: bool) -> Result<Session, Failed> {
         }
         o.run.interactive = true;
     })
+}
+
+/// Whether `build`'s MCU lays its DSP's program into the shared banks itself (the later form of the DSP region,
+/// `ngfxe_fw_mcu::dsp::late`, the 2300's): the HLE map holds no banks, and its MCU stops at its first write to them, so
+/// the phone opens on the DSP's own code, as an app opens it.
+fn lays_dsp_program(build: &str) -> bool {
+    die(build)
+        .and_then(|p| std::fs::read(p).ok())
+        .is_some_and(|nor| ngfxe_fw_mcu::dsp::late::list_of(&nor).is_some())
 }
 
 /// Runs `s` to step `to`, handing its lights to `look` every [`LOOK`] steps; returns how many looks found the folded
@@ -76,8 +85,16 @@ fn level(l: &[Light], id: &str) -> u8 {
 
 /// A phone with only a display light and a keypad light (RH-20, RM-37, NHL-4JX), neither signalling: the display's
 /// light comes on between power-on and the idle screen, and the keypad's always equals it (one output lights both).
-fn plain(build: &str, c: &mut Checks) -> Result<(), Failed> {
-    let mut s = open(build, false)?;
+fn plain(build: &str, gated: bool, c: &mut Checks) -> Result<(), Failed> {
+    // a program of the later DSP generation (the 6020's) runs on its own code alone: the stand-in refuses its MDI;
+    // a die whose MCU lays its DSP's program into the shared banks (the 2300's) opens on its own code too
+    let later = lays_dsp_program(build)
+        || !ngfxe_tests::builds()
+            .trialled()
+            .first_dsp_generation()
+            .ids()
+            .contains(&build);
+    let mut s = open(build, later)?;
     let ids: Vec<&str> = s.lights().iter().map(|l| l.id).collect();
     c.eq("its lights", ids, Vec::from(["display", "keypad"]))?;
     c.ok(
@@ -86,14 +103,24 @@ fn plain(build: &str, c: &mut Checks) -> Result<(), Failed> {
             .iter()
             .all(|l| matches!(l.kind, LightKind::Display | LightKind::Keypad)),
     )?;
-    let (mut lit, mut apart) = (0u32, Vec::new());
+    let (mut lit, mut apart, mut keypad_on) = (0u32, Vec::new(), None);
     let unsaid = run_looking(&mut s, PLAIN_RUN, &mut |step, l| {
         let (d, k) = (level(l, "display"), level(l, "keypad"));
         lit += u32::from(d != 0);
-        if d != k {
+        if k != 0 && keypad_on.is_none() {
+            keypad_on = Some(step);
+        }
+        // a gated keypad light is apart only until the start-up first sets its line
+        if d != k && !(gated && keypad_on.is_none()) {
             apart.push(step);
         }
     })?;
+    if gated {
+        say(&format!(
+            "lights {build}: the keypad's light first on at step {keypad_on:?}"
+        ));
+        c.ok("the keypad's light comes on with the display's", keypad_on.is_some())?;
+    }
     c.eq(
         "the looks at which the session's Lights events had not said the lights",
         unsaid,
@@ -250,12 +277,16 @@ fn main() {
             Case::Plain => {
                 format!("lights {build}: its list, the display's and the keypad's, lit together from power-on")
             }
+            Case::Gated => {
+                format!("lights {build}: its list, the keypad's light with the display's once the start-up sets it")
+            }
         };
         trials.push(trial::on_die(&name, build, false, move |c| {
             match case {
                 Case::Grips => grips(build, c)?,
                 Case::Torch => torch(build, c)?,
-                Case::Plain => plain(build, c)?,
+                Case::Plain => plain(build, false, c)?,
+                Case::Gated => plain(build, true, c)?,
             }
             Ok(())
         }));

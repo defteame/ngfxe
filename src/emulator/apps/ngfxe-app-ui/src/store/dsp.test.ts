@@ -29,6 +29,21 @@ describe("the DSP", () => {
     expect(deps.stored.get("ngfxe.dsp")).toBe("lle");
   });
 
+  it("is never the stand-in at a restart for a program it has not admitted, a phone started from its image too", async () => {
+    const h = await started();
+    await h.store.getState().powerOn(KEY);
+    await running(h);
+    // the image's build now runs its own DSP code alone (as the 8310's does): a restart asking for the stand-in keeps it
+    const library = h.store.getState().library;
+    if (!library) throw new Error("no library");
+    h.store.setState({
+      library: { ...library, images: library.images.map((i) => (i.key === KEY ? { ...i, dsp: ["lle"] } : i)) },
+    });
+    await h.store.getState().restart("kept", { dsp: "hle" });
+    await running(h);
+    expect(h.store.getState().dsp).toBe("lle");
+  });
+
   it("is not switched while a phone runs", async () => {
     const h = await started();
     await h.store.getState().powerOn(KEY);

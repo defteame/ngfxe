@@ -161,24 +161,49 @@ impl Vnet {
     }
 
     /// Pushes onto `out` the built-in sounds the far end's plan needs in `form` (the item, or the echo's cue) that the
-    /// host has not given.
+    /// host has not given, then those the streaming server's clip lacks once the phone has asked the server anything
+    /// (its frames in the mode the PDCH's scheme carries, whatever `form`: `crate::stream`).
     pub fn far_wants(&self, form: FarForm, out: &mut Vec<[u8; 32]>) {
         let item = match self.far_plan_ahead() {
-            Some(Plan::Item { item, .. }) => item,
-            Some(Plan::Echo) => ECHO_CUE,
-            _ => return,
+            Some(Plan::Item { item, .. }) => Some(item),
+            Some(Plan::Echo) => Some(ECHO_CUE),
+            _ => None,
         };
-        if let Some(sha) = sha_of(item, form)
+        if let Some(sha) = item.and_then(|i| sha_of(i, form))
             && self.far.content(&sha).is_none()
         {
             out.push(sha);
         }
+        if let Some(st) = self.user_plane.ip.stream()
+            && st.wanted()
+        {
+            for (k, sha) in crate::stream::wants(self.pdch_cs).into_iter().enumerate() {
+                if let Some(sha) = sha
+                    && !st.clip.given(k)
+                    && !out.contains(&sha)
+                {
+                    out.push(sha);
+                }
+            }
+        }
     }
 
-    /// The host's answer to a want of [`Vnet::far_wants`]: `content` is the sound `sha256`.
+    /// The host's answer to a want of [`Vnet::far_wants`]: `content` is the sound `sha256`. A pattern of the streaming
+    /// server's clip goes to the server too, its bits in the server's order.
     pub fn far_give(&mut self, sha256: [u8; 32], content: &SoundContent) {
         if self.far.content(&sha256).is_none() {
             self.far.given.push((sha256, content.clone()));
+        }
+        let (_, stored, afs) = crate::stream::mode_for(self.pdch_cs);
+        if let SoundContent::Frames(bytes) = content
+            && let Some(k) = crate::stream::wants(self.pdch_cs)
+                .iter()
+                .position(|w| *w == Some(sha256))
+            && let Some(st) = self.user_plane.ip.stream_mut()
+            && !st.clip.given(k)
+            && let Some(frames) = crate::stream::rtp_frames(bytes, stored, afs)
+        {
+            st.clip.give(k, frames);
         }
     }
 

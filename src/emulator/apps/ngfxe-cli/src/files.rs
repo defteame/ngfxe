@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! `ngfxe files list|save|export SOURCE`: a phone's own files out of its flash, with no machine, by the rules the apps have
-//! (`ngfxe-app-files`): the source a flash image, a phone instance's folder, or the zip *Export phone instance* makes.
+//! (`ngfxe-app-files`): the source a flash image, a phone instance's folder, or the zip *Export phone instance* makes, each with
+//! the memory card that goes with it, or a memory card's file or raw image alone.
 //! A save and an export never write over a file, and never inside a git work tree.
 //!
 //! `list --json` prints an object a line, `ngfxe.files.entry/1` (`schemas/ngfxe.files.entry-1.schema.json`). The message
@@ -13,11 +14,12 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use clap::{Args as ClapArgs, Subcommand, ValueEnum};
+use ngfxe_app_files::card::{Image, told};
 use ngfxe_app_files::native::disk::{self, Meanwhile, To};
-use ngfxe_app_files::native::listed;
-use ngfxe_app_files::reader::{FLASH_MAX, MadeFrom, Row, time_text};
+use ngfxe_app_files::native::{listed, read_flash};
+use ngfxe_app_files::reader::{CARD_MAX, MadeFrom, NAND, Row, time_text};
 use ngfxe_app_files::{About, Batch, Head, Reader};
-use ngfxe_app_model::folder::{MEDIA_DIR, NOR_FILE, PREBUILT_FILE, PhoneRecord, RECORD_FILE};
+use ngfxe_app_model::folder::{CARD_FILE, MEDIA_DIR, NOR_FILE, PREBUILT_FILE, PhoneRecord, RECORD_FILE};
 use ngfxe_app_proto::protocol::{FileGroup, FilesSaved};
 use ngfxe_app_shell::image::{PhoneImage, firmware_words, identify_bytes, model_words};
 use ngfxe_app_shell::zip;
@@ -65,7 +67,7 @@ pub(crate) enum Cmd {
 /// What is read.
 #[derive(ClapArgs, Debug)]
 pub(crate) struct Source {
-    /// A flash image, a phone instance's folder, or the zip Export phone instance makes
+    /// A flash image, a phone instance's folder, the zip Export phone instance makes, or a memory card
     #[arg(value_name = "SOURCE")]
     source: PathBuf,
     /// The flash image the phone was made from, to tell the files it came with (a phone instance keeps their list): a
@@ -137,6 +139,10 @@ struct Phone {
 #[derive(Default)]
 struct Held {
     flash: Vec<u8>,
+    /// How much of it is the NOR, which says what phone it is.
+    nor: usize,
+    /// The memory card's file, or its raw image.
+    card: Option<Vec<u8>>,
     prebuilt: Option<String>,
     record: Option<PhoneRecord>,
 }
@@ -155,13 +161,21 @@ fn made_from(image: &Path) -> MadeFrom {
     }
 }
 
-fn read_bounded(p: &Path) -> Result<Vec<u8>, String> {
+/// The phone's memory in the file at `p`, its NAND's beside it, and how much of it is the NOR.
+fn memory(p: &Path) -> Result<(Vec<u8>, usize), String> {
+    read_flash(p).map_err(|e| format!("{}: {e}", p.display()))
+}
+
+/// The memory card in the file at `p`: a card's file, or a raw image with a volume on it, as a flash image is neither.
+fn card_in(p: &Path) -> Result<Option<Vec<u8>>, String> {
     let said = |e: std::io::Error| format!("{}: {e}", p.display());
-    let len = std::fs::metadata(p).map_err(said)?.len();
-    if len > FLASH_MAX as u64 {
-        return Err(format!("{}: larger than any phone's memory", p.display()));
+    if std::fs::metadata(p).map_err(said)?.len() > CARD_MAX as u64 {
+        return Ok(None);
     }
-    std::fs::read(p).map_err(said)
+    let bytes = std::fs::read(p).map_err(said)?;
+    Ok(Image::open(&bytes)
+        .is_ok_and(|c| told(&c).unread.is_none())
+        .then_some(bytes))
 }
 
 /// The phone instance in the folder `dir`.
@@ -174,8 +188,11 @@ fn folder(dir: &Path) -> Result<Held, String> {
         ));
     }
     let text = |name: &str| std::fs::read_to_string(dir.join(name)).ok();
+    let (flash, nor) = memory(&flash)?;
     Ok(Held {
-        flash: read_bounded(&flash)?,
+        card: std::fs::read(dir.join(MEDIA_DIR).join(CARD_FILE)).ok(),
+        flash,
+        nor,
         prebuilt: text(PREBUILT_FILE),
         record: text(RECORD_FILE).as_deref().and_then(PhoneRecord::from_toml),
     })
@@ -185,15 +202,25 @@ fn folder(dir: &Path) -> Result<Held, String> {
 fn archive(path: &Path, bytes: &[u8]) -> Result<Held, String> {
     let i = zip::instance(bytes).map_err(|e| format!("{}: {e}", path.display()))?;
     let medium = format!("{MEDIA_DIR}/{NOR_FILE}");
+    let beside = Path::new(&medium).with_extension(NAND);
     let mut h = Held::default();
+    let mut nand = Vec::new();
     for (rel, b) in i.files {
         if rel == medium {
             h.flash = b;
+        } else if Path::new(&rel) == beside {
+            nand = b;
+        } else if rel == format!("{MEDIA_DIR}/{CARD_FILE}") {
+            h.card = Some(b);
         } else if rel == PREBUILT_FILE {
             h.prebuilt = String::from_utf8(b).ok();
         } else if rel == RECORD_FILE {
             h.record = std::str::from_utf8(&b).ok().and_then(PhoneRecord::from_toml);
         }
+    }
+    h.nor = h.flash.len();
+    if h.nor > 0 {
+        h.flash.append(&mut nand);
     }
     Ok(h)
 }
@@ -211,8 +238,17 @@ fn held(path: &Path) -> Result<Held, String> {
     if head[..n] == *b"PK\x03\x04" {
         return archive(path, &std::fs::read(path).map_err(said)?);
     }
+    if let Some(card) = card_in(path)? {
+        return Ok(Held {
+            card: Some(card),
+            ..Held::default()
+        });
+    }
+    let (flash, nor) = memory(path)?;
     Ok(Held {
-        flash: read_bounded(path)?,
+        flash,
+        nor,
+        card: std::fs::read(path.with_extension(ngfxe_emu_session::open::media::MMC)).ok(),
         ..Held::default()
     })
 }
@@ -224,7 +260,7 @@ fn open(s: &Source) -> Result<Phone, String> {
         path: s.source.clone(),
         ..PhoneImage::default()
     };
-    identify_bytes(&mut img, &h.flash);
+    identify_bytes(&mut img, h.flash.get(..h.nor).unwrap_or_default());
     let (y, m, d) = ngfxe_host::local::today();
     let known = |words: String, of: &str| if of.is_empty() { String::new() } else { words };
     let about = About {
@@ -236,7 +272,7 @@ fn open(s: &Source) -> Result<Phone, String> {
     let mut reader = Reader::new("");
     match (&s.made_from, &h.prebuilt) {
         (Some(image), _) => {
-            let b = read_bounded(image)?;
+            let (b, _) = memory(image)?;
             reader
                 .prebuilt_of(&b, made_from(image))
                 .map_err(|e| format!("{}: {e}", image.display()))?;
@@ -249,9 +285,18 @@ fn open(s: &Source) -> Result<Phone, String> {
         followed: true,
         ..Head::default()
     };
-    reader.flash(head, h.flash);
-    if let Some(e) = reader.error() {
-        return Err(format!("{}: {e}", s.source.display()));
+    if !h.flash.is_empty() {
+        reader.flash(head, h.flash);
+    }
+    match (reader.error().map(str::to_owned), &h.card) {
+        (None, Some(c)) => reader.card(Some(c), 0),
+        // a phone whose own files are not read yet: its card's are
+        (Some(_), Some(c)) => {
+            reader = Reader::new("");
+            reader.card(Some(c), 0);
+        }
+        (Some(e), None) => return Err(format!("{}: {e}", s.source.display())),
+        (None, None) => {}
     }
     if s.no_prebuilt && !reader.knows_prebuilt() {
         return Err(

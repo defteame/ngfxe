@@ -4,27 +4,31 @@
 //
 //   node browser.mjs DIR gate|ab|warm|entry WORLD... [--engine chrome|webkit] [--rounds N] [--cfg SPEC] [--compile MODE]
 //                    [--headed]
+//   node browser.mjs DIR toy|wide|copr|mmr|rptcc [--engine chrome|webkit] [--headed]
 //
 // DIR is the built page (`cargo xtask xlat-web build`: the module, index.html and its scripts); a WORLD is a recorded
-// world (`.xlw`) or a folder of them. The page and the worlds are served on a free port of 127.0.0.1 only, to the
-// browser this driver starts: the worlds are private and never served beyond this machine. The page runs the job in its
-// worker; this driver prints its lines (JSON) and exits 1 when a gate fails. Chrome is found as tools/browser/cdp.mjs
-// finds it (NGFXE_CHROME); WebKit is Playwright's build (Apache-2.0; `npm i playwright && npx playwright install
-// webkit` outside the tree) in the folder NGFXE_PLAYWRIGHT names.
+// world (`.xlw`) or a folder of them. A leg no world feeds (the programs: the toy guest, the 80 K preset, the hardware
+// extensions' bundles, MMRs through a pointer, conditional repeats) runs its cases in the page's worker, each block and
+// step held to a shadow interpreter, as `run.mjs` runs them in Node. The page and the worlds are served on a free port
+// of 127.0.0.1 only, to the browser this driver starts: the worlds are private and never served beyond this machine.
+// The page runs the job in its worker; this driver prints its lines (JSON) and exits 1 when a gate or a leg fails.
+// Chrome is found as tools/browser/cdp.mjs finds it (NGFXE_CHROME); WebKit is Playwright's build (Apache-2.0; `npm i
+// playwright && npx playwright install webkit` outside the tree) in the folder NGFXE_PLAYWRIGHT names.
 //
-// The gate holds each world to a bound (`WORLD_MS`) from the page's start or the previous world. A world not reported
-// in time fails the gate with a `gate-overrun` line giving its time and the page's state (the worlds done, the one in
-// flight, those not reached, the page's last lines, its console and exceptions, whether it still answered), and the
-// driver ends rather than wait on a stopped page.
+// The gate holds each world to a bound (`WORLD_MS`) from the page's start or the previous world, and a leg to the same
+// bound from the page's start. A world or a leg not reported in time fails with a `gate-overrun` line giving its time
+// and the page's state (the worlds done, the one in flight, those not reached, the page's last lines, its console and
+// exceptions, whether it still answered), and the driver ends rather than wait on a stopped page.
 //
 // In Chrome the page's network list is kept, its worker's with it (the Network domain, from before the page loads, and
 // in each worker from before its first line runs, held by `openPage`'s `workerStart`). A failed request (a status of 400
 // or more, or no answer) is reported once, as it happens, in a `network` line naming its address, and an overrun lists
-// the requests still in flight with their age and those that failed. A document's end is its frame's DOMContentLoaded,
-// as Chrome sends a navigation's document no end of its own, so one whose body stalls stays in flight. The browser's
-// log of the page and its worker (the Log domain: "Failed to load resource" with its address) joins the console's
-// lines and names a refused request the network events missed: the network agent of a new renderer comes up only as
-// the page's first requests go, so a request's start can pass unseen while its answer, or the log, still names it.
+// the requests still in flight with their age, their status, their body's bytes so far and their length, and those
+// that failed. A document's end is its frame's DOMContentLoaded, as Chrome sends a navigation's document no end of its
+// own, so one whose body stalls stays in flight. The browser's log of the page and its worker (the Log domain: "Failed
+// to load resource" with its address) joins the console's lines and names a refused request the network events
+// missed: the network agent of a new renderer comes up only as the page's first requests go, so a request's start can
+// pass unseen while its answer, or the log, still names it.
 
 import { createServer } from "node:http";
 import fs from "node:fs";
@@ -33,10 +37,13 @@ import { pathToFileURL } from "node:url";
 import { worldsOf } from "./worlds.mjs";
 
 const USAGE =
-  "usage: browser.mjs DIR gate|ab|warm|entry WORLD... [--engine chrome|webkit] [--rounds N] [--cfg SPEC] [--compile sync|async|worker] [--headed]";
+  "usage: browser.mjs DIR gate|ab|warm|entry WORLD... [--engine chrome|webkit] [--rounds N] [--cfg SPEC] [--compile sync|async|worker] [--headed] | browser.mjs DIR toy|wide|copr|mmr|rptcc [--engine chrome|webkit] [--headed]";
+/// The legs no world feeds (the page's worker runs them).
+const LEGS = ["toy", "wide", "copr", "mmr", "rptcc"];
 const argv = process.argv.slice(2);
 const [dir, cmd] = argv;
-if (!dir || !["gate", "ab", "warm", "entry"].includes(cmd)) {
+const leg = LEGS.includes(cmd);
+if (!dir || !(["gate", "ab", "warm", "entry"].includes(cmd) || leg)) {
   console.error(USAGE);
   process.exit(2);
 }
@@ -79,9 +86,12 @@ const server = createServer((req, res) => {
     res.writeHead(404).end();
     return;
   }
+  // every answer with its length: Chrome 153 stops a worker's chunked body (one with no length and no content
+  // encoding) after 4 MiB while a DevTools session is attached to it, so a world sent chunked could hang the gate
   res.writeHead(200, {
     "content-type": TYPES[path.extname(file)] ?? "application/octet-stream",
     "cache-control": "no-store",
+    "content-length": String(fs.statSync(file).size),
   });
   fs.createReadStream(file).pipe(res);
 });
@@ -189,7 +199,15 @@ if (opt.engine === "webkit") {
         requests.set(p.requestId, r);
       }
       r.status = status;
+      // its length, where the answer gives one
+      const headers = msg.method === "Network.responseReceived" ? p.response.headers : p.headers;
+      const length = Object.entries(headers ?? {}).find(([k]) => k.toLowerCase() === "content-length")?.[1];
+      if (length !== undefined) r.length = Number(length);
       if (status >= 400) refused(r, null);
+    } else if (msg.method === "Network.dataReceived") {
+      // its body's bytes so far (decoded), for an overrun's list
+      const r = requests.get(p.requestId);
+      if (r) r.bytes = (r.bytes ?? 0) + (p.dataLength ?? 0);
     } else if (msg.method === "Network.loadingFinished" || msg.method === "Network.loadingFailed") {
       const r = requests.get(p.requestId);
       if (!r) return;
@@ -246,10 +264,11 @@ for (;;) {
     }
   }
   const ms = Date.now() - since;
-  if (cmd === "gate" && ms > WORLD_MS) {
+  if ((cmd === "gate" || leg) && ms > WORLD_MS) {
     const done = st?.results ?? [];
     over = {
       kind: "gate-overrun",
+      ...(leg ? { leg: cmd } : {}),
       world: names[done.length] ?? null,
       ms,
       bound_ms: WORLD_MS,
@@ -262,7 +281,14 @@ for (;;) {
         failed: [...failedRequests],
         in_flight: [...requests.values()]
           .filter((r) => !r.ended && !r.refused)
-          .map((r) => ({ url: r.url, from: r.from, status: r.status, ms: r.at === null ? null : Date.now() - r.at })),
+          .map((r) => ({
+            url: r.url,
+            from: r.from,
+            status: r.status,
+            bytes: r.bytes ?? 0,
+            length: r.length ?? null,
+            ms: r.at === null ? null : Date.now() - r.at,
+          })),
       },
     };
     say(over);
@@ -272,10 +298,13 @@ for (;;) {
 }
 await browser.close();
 server.close();
-const failed = over
-  ? worlds.length - over.done.filter((r) => r.ok).length
-  : st.error
-    ? 1
-    : st.results.filter((r) => r.kind === "gate" && !r.ok).length;
+// a leg fails without its one result passed: an overrun, an error, a result not ok or none at all
+const failed = leg
+  ? Number(over !== null || st.error !== null || !st.results.some((r) => r.kind === cmd && r.ok === true))
+  : over
+    ? worlds.length - over.done.filter((r) => r.ok).length
+    : st.error
+      ? 1
+      : st.results.filter((r) => r.kind === "gate" && !r.ok).length;
 if (cmd === "gate") say({ kind: "gate-summary", engine: browser.product, worlds: worlds.length, failed });
 process.exit(failed ? 1 : 0);

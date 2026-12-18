@@ -10,23 +10,29 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use ngfxe_emu_core::inspect::{Inspect, Inspection, InspectorInfo, TraceCounts, names};
+use ngfxe_emu_core::inspect::{Inspect, Inspection, InspectorInfo, InspectorKind, TraceCounts, names};
 use ngfxe_emu_core::surface::{
-    Applied, FrameSource, HostPort, Input, Light, MediaView, Panel, PhoneIo, PortKind, ReportAsk, ReportSection,
-    ReportValue, SoundStream, SurfaceParts,
+    Applied, Camera, CameraScene, FrameSource, HostPort, Input, Light, MediaView, Microphone, Panel, PhoneIo, PortKind,
+    ReportAsk, ReportSection, ReportValue, SoundStream, SurfaceParts,
 };
 use ngfxe_emu_instruments::probe::Probe;
 
 use crate::{NAND_SLOT, NOR_SLOT, TikuNode};
+
+/// The microphone's name.
+const MIC: &str = "mic";
 
 /// The node's only sound stream, the mixer's (`crate::codec`).
 pub(crate) const SOUND: &str = "sound";
 
 /// The FBUS cable's host port (port 0): ACCIF's UART, the 2G body's, as the UPP node's.
 pub(crate) const FBUS_PORT: &str = "fbus";
+/// The infrared's (port 1), where the board fits a transceiver: ACCIF's too.
+pub(crate) const IR_PORT: &str = "ir";
 
 impl TikuNode {
-    /// The run's counts, the `steps` section's lines: the core's, the ROM's entries and the second flash's.
+    /// The run's counts, the `steps` section's lines: the core's (its time among them), the ROM's entries and the second
+    /// flash's.
     fn steps_lines(&self) -> Vec<String> {
         let f = self.fab();
         let c = self.core().counts();
@@ -35,11 +41,18 @@ impl TikuNode {
                 "steps     {} step(s), {} instruction(s), irq {} fiq {} swi {} undef {} pabt {} dabt {}",
                 f.cx.steps, c.steps, c.irq, c.fiq, c.swi, c.undef, c.pabt, c.dabt
             ),
+            self.mcu_time_line(),
             format!(
                 "nand      {} command(s), {} not modelled",
                 f.d.nand.n_commands, f.d.nand.n_unmodelled
             ),
         ];
+        if let Some(s) = f.d.slot.as_deref() {
+            lines.push(format!(
+                "card      {} command(s), {} unanswered; {} sector(s) read, {} written; {} time-out(s)",
+                s.card.n_commands, s.card.n_unanswered, s.card.n_read, s.card.n_written, s.run.n_timeouts
+            ));
+        }
         for (e, n) in crate::bootrom::ENTRIES.iter().zip(f.rom_calls) {
             lines.push(format!("rom       0x{:03X} ({}): {n} call(s)", e.off, e.name));
         }
@@ -51,6 +64,9 @@ impl TikuNode {
         if let Some(t) = f.d.tuner.as_ref() {
             let _ = t.tuner.report(&mut part);
         }
+        if let Some(c) = f.d.camera.as_deref() {
+            let _ = c.report(&f.d.ccp, &mut part);
+        }
         // the radio: MFI's paths, the RF die, the cell's air, the wires
         let _ = f.d.mfi.rx.report(&mut part);
         let _ = f.d.mfi.fsm.report(&mut part);
@@ -59,6 +75,30 @@ impl TikuNode {
         let _ = f.d.dbus.report(&mut part);
         lines.extend(part.lines().map(String::from));
         lines
+    }
+
+    /// The MCU's time since the run began (or the machine was loaded): its instructions, their cycles, the cycles an
+    /// instruction and the memory's share of them (`crate::clock`), its clock now.
+    fn mcu_time_line(&self) -> String {
+        let cen = self.core().census();
+        let eighths = u64::from(ngfxe_cpu_arm::arch::UNITS);
+        // thousandths of a cycle an instruction
+        let per = |units: u64| units.saturating_mul(1000) / cen.insns.max(1).saturating_mul(eighths);
+        let (cpi, fold) = (per(cen.units), per(cen.fold));
+        let (num, den) = self.core().clock().ratio();
+        let khz = crate::TIME_BASE.master_hz().saturating_mul(den) / num.max(1) / 1000;
+        format!(
+            "mcu       {} instruction(s) in {} cycle(s): {}.{:03} cycles an instruction, {}.{:03} of them the memory's; \
+             the clock now {}.{:03} MHz",
+            cen.insns,
+            cen.units / eighths,
+            cpi / 1000,
+            cpi % 1000,
+            fold / 1000,
+            fold % 1000,
+            khz / 1000,
+            khz % 1000
+        )
     }
 
     /// The network the node's radio camps on, lent to the host side (`ngfxe-assembly`'s `World`) with the node's
@@ -91,10 +131,11 @@ impl PhoneIo for TikuNode {
         self.lights_now(out);
     }
 
-    /// A key of the board's set moved (`crate::keys`); any other input is unsupported.
+    /// A key of the board's set moved (`crate::keys`) or a plug (`crate::plugs`); any other input is unsupported.
     fn input(&mut self, input: &Input) -> Applied {
         match *input {
             Input::Key { id, down } => self.key_input(id, down),
+            Input::Plug { id, how } => self.plug_input(id, how),
             _ => Applied::Unsupported,
         }
     }
@@ -113,17 +154,26 @@ impl PhoneIo for TikuNode {
     }
 
     fn media(&self) -> usize {
-        crate::MEDIA.len()
+        crate::MEDIA.len() + usize::from(self.fab().d.slot.is_some())
     }
 
-    /// The NOR die, then the NAND's array ([`crate::MEDIA`]).
+    /// The NOR die, then the NAND's array ([`crate::MEDIA`]), then a card in the slot.
     fn medium(&self, i: usize) -> Option<MediaView<'_>> {
         let f = self.fab();
         match i {
             0 => Some(MediaView::new(NOR_SLOT, f.stores.source(f.ids.nor)?)),
             1 => Some(MediaView::new(NAND_SLOT, f.stores.source(f.d.nand.array_store())?)),
+            2 => Some(MediaView::new(crate::MMC_SLOT, f.d.slot.as_deref()?.card.image())),
             _ => None,
         }
+    }
+
+    fn memory_card_changes(&self) -> Option<u64> {
+        self.fab().d.slot.as_deref().map(|s| s.card.changes())
+    }
+
+    fn memory_card(&self) -> Option<ngfxe_card::Image> {
+        self.fab().d.slot.as_deref().map(|s| s.card.image().clone())
     }
 
     fn sim_card(&self) -> Option<Vec<u8>> {
@@ -163,6 +213,39 @@ impl PhoneIo for TikuNode {
         if stream == 0 { self.fab().d.audio.pos() } else { 0 }
     }
 
+    /// The camera's sensor, where one is fitted (`crate::camera`).
+    fn cameras(&self) -> usize {
+        usize::from(self.fab().d.camera.is_some())
+    }
+
+    fn camera(&self, i: usize) -> Option<Camera> {
+        let c = self.fab().d.camera.as_deref().filter(|_| i == 0)?;
+        Some(c.surface())
+    }
+
+    fn set_camera_scene(&mut self, camera: usize, scene: CameraScene) -> bool {
+        match self.fab_mut().d.camera.as_deref_mut() {
+            Some(c) if camera == 0 => c.show(scene),
+            _ => false,
+        }
+    }
+
+    fn camera_reads(&self, camera: usize) -> u64 {
+        let c = self.fab().d.camera.as_deref().filter(|_| camera == 0);
+        c.map_or(0, |c| c.sensor.scene_reads())
+    }
+
+    fn camera_preview(&self, camera: usize, width: u32, height: u32, rgb: &mut [u8]) -> bool {
+        let fits = u64::from(width) * u64::from(height) * 3 == rgb.len() as u64 && width > 0 && height > 0;
+        match self.fab().d.camera.as_deref().filter(|_| camera == 0 && fits) {
+            Some(c) => {
+                c.sensor.preview(width, height, rgb);
+                true
+            }
+            None => false,
+        }
+    }
+
     fn speed_switches(&self) -> &'static [&'static str] {
         &crate::levers::ALL
     }
@@ -171,9 +254,91 @@ impl PhoneIo for TikuNode {
         self.set_lever(name, on)
     }
 
+    fn take_xlat_caches(&mut self) -> Option<ngfxe_emu_core::XlatCaches> {
+        TikuNode::take_xlat_caches(self)
+    }
+
+    fn put_xlat_caches(&mut self, caches: ngfxe_emu_core::XlatCaches) -> Result<(), ngfxe_emu_core::XlatCaches> {
+        TikuNode::put_xlat_caches(self, caches)
+    }
+
+    fn xlat_queued(&self) -> usize {
+        TikuNode::xlat_queued(self)
+    }
+
+    fn xlat_settle(&mut self, budget_us: u64) -> usize {
+        TikuNode::xlat_settle(self, budget_us)
+    }
+
+    fn set_xlat_recording(&mut self, on: bool) {
+        TikuNode::set_xlat_recording(self, on);
+    }
+
+    fn xlat_records(&self) -> usize {
+        TikuNode::xlat_records(self)
+    }
+
+    fn xlat_store(&self, key: &ngfxe_emu_core::xlat::store::Key) -> Option<Vec<u8>> {
+        TikuNode::xlat_store(self, key)
+    }
+
+    fn put_xlat_store(&mut self, bytes: &[u8], key: &ngfxe_emu_core::xlat::store::Key) -> Result<(), &'static str> {
+        TikuNode::put_xlat_store(self, bytes, key)
+    }
+
     /// The outputs' cadence: the call's far end (`crate::sounds`).
     fn tick_outputs(&mut self) {
         self.sounds_tick();
+    }
+
+    /// The microphone into the codec interface (`crate::codec`).
+    fn microphones(&self) -> usize {
+        1
+    }
+
+    fn microphone(&self, i: usize) -> Option<Microphone> {
+        if i != 0 {
+            return None;
+        }
+        let f = self.fab();
+        let mic = &f.d.mic;
+        Some(Microphone {
+            name: MIC,
+            rate: ngfxe_part_audio::MIC_RATE,
+            channels: 1,
+            live: mic.is_live(),
+            listening: f.d.uem.codec_control() & ngfxe_pmic_uem::audio::MIC_ON != 0,
+            ahead: mic.live_ahead(f.cx.now),
+            stats: mic.live_stats(),
+        })
+    }
+
+    fn set_mic_live(&mut self, mic: usize, live: bool) -> bool {
+        if mic != 0 {
+            return false;
+        }
+        let hz = crate::TIME_BASE.step_hz();
+        self.fab_mut().d.mic.set_live(live.then_some(hz));
+        true
+    }
+
+    fn mic_push(&mut self, mic: usize, samples: &[i16], target: u64) -> bool {
+        if mic != 0 {
+            return false;
+        }
+        let f = self.fab_mut();
+        let now = f.cx.now;
+        f.d.mic.live_push(now, samples, target).is_some()
+    }
+
+    fn mic_restart(&mut self, mic: usize) {
+        if mic == 0 {
+            self.fab_mut().d.mic.live_reset();
+        }
+    }
+
+    fn mic_level(&self, mic: usize) -> Option<u16> {
+        (mic == 0).then(|| self.fab().d.mic.take_level())
     }
 
     fn sound_wants(&mut self, out: &mut Vec<[u8; 32]>) {
@@ -195,31 +360,43 @@ impl PhoneIo for TikuNode {
         true
     }
 
-    /// The FBUS cable's UART (ACCIF's): the factory's first boot talks to the phone through it.
+    /// The FBUS cable's UART (ACCIF's), which the factory's first boot talks to the phone through, and the infrared's.
     fn host_ports(&self, out: &mut Vec<HostPort>) {
         out.push(HostPort {
             name: FBUS_PORT,
             kind: PortKind::Uart,
         });
+        if self.fab().d.ir.is_some() {
+            out.push(HostPort {
+                name: IR_PORT,
+                kind: PortKind::Uart,
+            });
+        }
     }
 
     fn port_send(&mut self, port: usize, bytes: &[u8]) -> usize {
+        let f = self.fab_mut();
         match port {
-            0 => self.fab_mut().d.accif.host_send(bytes),
+            0 => f.d.accif.host_send(bytes),
+            1 if f.d.ir.is_some() => f.d.accif.ir_host_send(f.cx.now, bytes),
             _ => 0,
         }
     }
 
     fn port_recv(&mut self, port: usize, out: &mut [u8]) -> usize {
+        let d = &mut self.fab_mut().d;
         match port {
-            0 => self.fab_mut().d.accif.host_recv(out),
+            0 => d.accif.host_recv(out),
+            1 if d.ir.is_some() => d.accif.ir_host_recv(out),
             _ => 0,
         }
     }
 
     fn port_pending(&self, port: usize) -> u32 {
+        let d = &self.fab().d;
         match port {
-            0 => self.fab().d.accif.host_pending(),
+            0 => d.accif.host_pending(),
+            1 if d.ir.is_some() => d.accif.ir_host_pending(),
             _ => 0,
         }
     }
@@ -230,6 +407,28 @@ impl PhoneIo for TikuNode {
                 out.push(ReportSection::of("steps", self.steps_lines()));
                 if let Some(w) = self.fab().run.watch_pc_report() {
                     out.push(w.section());
+                }
+                // the network the radio camps on
+                let mut net = String::new();
+                let _ = self.fab().d.net.report(&mut net);
+                out.push(ReportSection::of("vnet", net.lines().map(String::from).collect()));
+                // the DSPs' runs by how they ended (`crate::run_ends`), in LLE mode
+                if self.dsp_agents().is_some() {
+                    let mut lines = self.fab().ends.lines();
+                    lines.push(self.fab().dues.line());
+                    out.push(ReportSection::of("dsp-runs", lines));
+                }
+                // the MCU's leads over an awake DSP (`crate::mcu_lead`), where the switch is on or one was taken
+                let lead = self.mcu_lead_stats();
+                if self.fab().levers.mcu_lead || lead.leads != 0 {
+                    out.push(ReportSection::of("mcu-lead", lead.lines()));
+                }
+                // the two DSPs' windows apart (`crate::dsps_apart`), where the switch is on or one was taken
+                let apart = self.dsps_apart_stats();
+                if self.fab().levers.dsps_apart || apart.windows != 0 {
+                    let mut lines = apart.lines();
+                    lines.push(self.dsps_apart_ports());
+                    out.push(ReportSection::of("dsps-apart", lines));
                 }
                 if let Some(r) = self.fab().obs.probe.get().map(|p| p.report(*top)) {
                     out.extend(r.sections());
@@ -249,7 +448,33 @@ impl PhoneIo for TikuNode {
                         d.stereo.n_pairs, d.stereo.n_lone
                     ),
                 );
-                out.push(ReportSection::of("audio", text.lines().map(String::from).collect()));
+                let mut lines: Vec<String> = text.lines().map(String::from).collect();
+                if d.mic_default && !d.mic.samples().is_empty() {
+                    let m = &ngfxe_sounds::MIC_TEST_PHRASE;
+                    lines.push(format!(
+                        "audio     microphone: the built-in sample, \"{}\" ({}), {:.2} s from the phone's first listening, \
+                         again {} s after its end",
+                        m.title,
+                        m.author,
+                        d.mic.samples().len() as f64 / f64::from(ngfxe_part_audio::MIC_RATE),
+                        crate::sounds::MIC_PAUSE / ngfxe_part_audio::MIC_RATE as usize
+                    ));
+                }
+                out.push(ReportSection::of("audio", lines));
+            }
+            ReportAsk::Microphone { file } => {
+                let line = match file {
+                    Some(path) => format!(
+                        "mic       {path}: {:.2} s, heard from its start each time the phone listens",
+                        self.fab().d.mic.samples().len() as f64 / f64::from(ngfxe_part_audio::MIC_RATE)
+                    ),
+                    None => format!(
+                        "mic       live: the host's microphone, heard as it speaks ({} Hz in guest time, taken in while \
+                         the phone listens)",
+                        ngfxe_part_audio::MIC_RATE
+                    ),
+                };
+                out.push(ReportSection::of("mic", alloc::vec![line]));
             }
             ReportAsk::Coverage => {
                 if let Some(c) = self.fab().obs.probe.get().and_then(Probe::coverage) {
@@ -265,14 +490,47 @@ impl PhoneIo for TikuNode {
     }
 }
 
+/// The MCU's place among the inspectors.
+const MCU_AT: &str = "tiku.mcu";
+
+/// The MCU's translator's inspector.
+const MCU_XLAT: InspectorInfo = InspectorInfo {
+    at: MCU_AT,
+    name: names::MCU_XLAT_REPORT,
+    kind: InspectorKind::Report,
+    about: "MCU translator: runs, instructions, blocks made, lockstep checks",
+};
+
+/// The DSPs' places among the inspectors, C-DSP first.
+const DSP_AT: [&str; 2] = ["tiku.cdsp", "tiku.adsp"];
+
 impl Inspect for TikuNode {
     fn inspectors(&self, out: &mut Vec<InspectorInfo>) {
-        let _ = out;
+        for (at, a) in DSP_AT.iter().zip(self.dsps.as_deref().into_iter().flatten()) {
+            if a.xlat.is_some() {
+                out.push(InspectorInfo {
+                    at,
+                    name: names::XLAT_REPORT,
+                    kind: InspectorKind::Report,
+                    about: "the DSP's translator: runs, instructions, blocks made",
+                });
+            }
+        }
+        if self.mcu_xlat.is_some() {
+            out.push(MCU_XLAT);
+        }
     }
 
     fn inspect(&self, at: &str, name: &str) -> Option<Inspection> {
-        let _ = (at, name);
-        None
+        match (at, name) {
+            (MCU_AT, names::MCU_XLAT_REPORT) => self.mcu_xlat_report().map(Inspection::Text),
+            (at, names::XLAT_REPORT) => DSP_AT
+                .iter()
+                .position(|d| *d == at)
+                .and_then(|k| self.dsp_xlat_report(k))
+                .map(Inspection::Text),
+            _ => None,
+        }
     }
 
     /// The DR4T bus trace (`--trace`): its bytes since the last drain, the header first, and its records.

@@ -17,9 +17,10 @@ pub enum Trip {
     /// SPRU374G §2.2 allows; the execute phase's value stands. Both in one phase is undefined in the silicon and stops
     /// the core. Pipeline protection does not cover a parallel pair (SPRU371F §1.7.2 note). Hook: the frame.
     PairSameDestination = 0,
-    /// A step began with a pair's second instruction (its parallel-enable bit set \[D\], or the `0x9E` `XCC`/`XCCPART`
-    /// that pairs by its opcode, `L3-XCC-9E`): a branch or return into the middle of a pair \[S: executed alone; a
-    /// `0x9E` alone makes nothing conditional\]. Hook: the frame.
+    /// A step began with a pair's second instruction (its parallel-enable bit set \[D\], or the `0x9E` or `0x9F`
+    /// `XCC`/`XCCPART` that pairs by its opcode, `L3-XCC-9E`, `L3-XCC-9F`): a branch or return into the middle of a
+    /// pair \[S: executed alone; a `0x9E` alone makes nothing conditional, a `0x9F` alone decides for the next bundle
+    /// as a `0x96` does\]. Hook: the frame.
     PairSecondAlone = 1,
     /// A data write into the instruction bytes already fetched: the bundle's own and the next 64 (the instruction
     /// buffer queue, SPRU371F §1.2 \[C:doc\]; the window is \[S\]). This covers a write into a running `RPTBLOCAL` body

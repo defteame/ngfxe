@@ -154,6 +154,11 @@ impl<K: Copy + Eq + core::hash::Hash, V> Blocks<K, V> {
         self.slots.iter().flatten()
     }
 
+    /// Every live block, by slot, to change in place (its identity stays).
+    pub fn iter_mut(&mut self) -> impl Iterator<Item = &mut V> + '_ {
+        self.slots.iter_mut().flatten()
+    }
+
     /// How many blocks live.
     #[must_use]
     pub fn len(&self) -> usize {

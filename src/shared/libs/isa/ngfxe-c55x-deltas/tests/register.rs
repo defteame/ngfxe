@@ -221,6 +221,19 @@ fn the_rows_added_since_are_there() {
         );
     }
     assert_eq!(entry("L3-MMR-5C").map(|e| e.standing), Some(Standing::Adopted));
+    // RPTC read under a single repeat -- the manual forbids it, and a reset handler's copy list without an end does it;
+    // the value chosen, a write still stopping
+    let rptc = entry("L3-RPTC-READ").expect("L3-RPTC-READ");
+    assert_eq!(
+        (rptc.kind, rptc.standing, rptc.tag),
+        (Kind::Mmr, Standing::Adopted, Tag::S)
+    );
+    for (source, tag) in [("SPRU374G", Tag::C), ("firmware", Tag::C), ("firmware", Tag::D)] {
+        assert!(
+            rptc.evidence.iter().any(|f| f.source == source && f.tag == tag),
+            "L3-RPTC-READ: no {source} [{tag:?}]"
+        );
+    }
     // A bit-reversed pointer configured circular moves, its index held to no buffer -- the manual's note and its two
     // readings against the firmware's FFT, its boot call and the replay it makes audible
     let rc = entry("L3-REV-CIRC").expect("L3-REV-CIRC");
@@ -586,4 +599,32 @@ fn the_soft_dual_rows_the_firmware_decides() {
     // the one-pointer rule reaches a soft-dual's two operands too
     let once = entry("L3-DUAL-ONE-MOD").unwrap();
     assert!(once.hypothesis.contains("L3-SD-MEM"));
+}
+
+#[test]
+fn the_hardware_extensions_encodings_are_inferred_from_the_a_dsps_code() {
+    // TI's hardware extensions (copr()): three encodings adopted as the A-DSP's code and SPRU098's macros read them,
+    // each bit's place inferred [S]; the patent a delta source; 0x9B and 0x5E/0x5F 01xx xxxx no longer free
+    for id in ["L3-COPR-QUAL", "L3-COPR-K6", "L3-COPR-STORE"] {
+        let e = entry(id).unwrap_or_else(|| panic!("missing {id}"));
+        assert_eq!(
+            (e.kind, e.standing, e.tag),
+            (Kind::Encoding, Standing::Adopted, Tag::S),
+            "{id}"
+        );
+        assert!(
+            e.evidence
+                .iter()
+                .any(|f| f.source == "tiku-firmware" && f.tag == Tag::C),
+            "{id}: the sites counted"
+        );
+        assert!(
+            e.evidence.iter().any(|f| f.source == "EP0992895A1" && f.tag == Tag::R),
+            "{id}: the patent's encoding"
+        );
+        assert!(e.hypothesis.contains("no-operation"), "{id}: outside the data flows");
+    }
+    assert!(source("SPRU098").is_some_and(|s| s.sha256.len() == 64));
+    assert!(!entry("L3-FREE-HEADS").unwrap().pattern.contains("1001 1011"));
+    assert!(!entry("L3-5E-FREE").unwrap().pattern.contains("01xx xxxx"));
 }

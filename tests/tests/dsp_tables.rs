@@ -147,7 +147,7 @@ fn table_reach(build: &'static str, name: String) -> Trial {
     trial::on_die(&name, build, false, move |c| {
         let img = read_image(build)?;
         let d = dsp_image(&img).map_err(|e| fail(format!("{build}: {e}")))?;
-        let program = Program::new(Flash::of(&img).map_err(fail)?, &d.boot.sections);
+        let program = Program::of(Flash::of(&img).map_err(fail)?, &d.boot);
         let seeds: Vec<u32> = d.vectors.iter().map(|v| v.target).collect();
         let vectors = descend(&program, &seeds, &Options::LEAD3);
         let (reach, ind) = descend_with_tables(&program, &seeds, &Options::LEAD3, d.boot.cinit.as_ref());

@@ -55,8 +55,8 @@ export const PICKERS: readonly {
 ];
 
 /** Content's picker (*Phone › Install content…*): its element id, and the types it offers, the core's
- *  (`CONTENT_OFFERED`, the native window's too: a JAR and its JAD, pictures, tones, a card, a calendar entry; not AMR
- *  speech, which no build takes). Any file may still be chosen. */
+ *  (`CONTENT_OFFERED`, the native window's too: a JAR and its JAD, pictures, tones, an AMR recording, a card, a calendar
+ *  entry). Any file may still be chosen. */
 export const CONTENT_ACCEPT = CONTENT_OFFERED.map((e) => `.${e}`).join(",");
 const CONTENT_PICKER = { id: "ngfxe_install", accept: CONTENT_ACCEPT } as const;
 

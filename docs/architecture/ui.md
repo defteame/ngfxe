@@ -169,7 +169,7 @@ By group:
   - the steps laid over a ground (the quiet tint, hover and pressed): the words' colour, a little of it, so the same
     step on every surface;
   - one accent (a primary action, focus, on and checked: never navigation) with the selection's tint and line;
-  - one grey for the section or page a menu shows (`--nav-current`);
+  - one grey for the section or page a menu shows and a tree's chosen row (`--nav-current`);
   - three tones of one lightness;
   - one scrim.
 
@@ -273,6 +273,12 @@ words' colour at 12 % in light and 16 % in dark, 1.28:1 and 1.46:1 on the page).
 colour, the others in the secondary words' colour. A bar's link to the page shown takes the same grey. A line tab, the
 menu's tabs on a phone included, takes a line in the text's colour.
 
+A tree says where one is too. The firmware studio's explorer and the skin editor's structure mark the chosen row with
+the same grey and no line. All its words are in the text's colour, as secondary words would fall under 4.5:1 on it, and
+its tags keep the page's ground under their tint for the same reason. In the skin editor a bar in the text's colour
+marks the look and the view the canvas shows. The lists that show the same choice do as the trees: the studio's files
+and records, the skin editor's findings.
+
 The tones share one lightness a mode (0.48 light, 0.74 dark). Each takes as much chroma as its hue reaches there (nine
 tenths of it: red, green and amber alike). So none shouts over another.
 
@@ -296,7 +302,7 @@ looks the same on every control:
 | pressed | one step past the hover's (1.16 to 1.3:1), set on pointer down, on every control (a segment or tab its track's, a check or switch its fill's, a words-only control its words in the text's colour); a step laid over a tint never stacks past the band | |
 | selected, checked, on | the accent's tint and its 3:1 line; a check or radio filled in the accent | the line; a check's mark, a radio's dot; a tab's or segment's thumb and stronger words |
 | selected under the pointer | the selection stays: the hover step is laid over it, never in its place | |
-| current (a section, a page, a tab, a segment) | never the accent: in a menu the grey fill (`--nav-current`) with no line, its icon and words in the text's colour beside the others' secondary; on a track the thumb; a line tab's line in the text's colour | the fill's, the thumb's or the line's shape; the stronger words |
+| current (a section, a page, a tree's row, a tab, a segment) | never the accent: in a menu and in a tree the grey fill (`--nav-current`) with no line, its icon and words in the text's colour beside the others' secondary; on a track the thumb; a line tab's line in the text's colour | the fill's, the thumb's or the line's shape; the stronger words |
 | focus | the 2 px accent ring on the edge (Outlines) | the ring's shape |
 | disabled | 50 % (`--opacity-disabled`), its words 3:1 or more, its reason in sight and at full strength (a row's or a tile's note is never dimmed with it: `dim-off`); a filled action (primary, destructive) the quiet tint and the secondary words instead, its hue gone | dimmed with its words |
 | invalid | a field's and a check's edge, and its ring, in the destructive colour, its words beside it | the words |
@@ -327,7 +333,7 @@ One system for every edge, fill, corner and shadow, drawn by the kit. A page add
 | A filled action: primary, destructive, a soft destructive | none | its hue; its own words' colour laid over it under the pointer and more while held (`--primary-hover`, `--primary-pressed`, `--destructive-hover`, `--destructive-pressed`), the soft one's tint a step up (`--destructive-tint-hover`) |
 | A ghost button, a row that goes somewhere (`Rows`, `RowButton`), a menu's or the palette's item | none | none; the hover step under the pointer (`overlay-hover`, `--hover`); a menu's highlighted item `--hover` with the ring inside it, the palette's chosen row too |
 | A choice in a track: a segment, a tab | none | the thumb (`--thumb`, `--shadow-thumb`) on the tinted track; one not chosen, the track's hover step (`--track-hover`) under the pointer; a line tab's line `--edge-hover`, the chosen one's `--foreground` |
-| The section or page shown: the side menu's icon, a bar's link | none | `--nav-current`; the hover step laid over it under the pointer |
+| The section or page shown: the side menu's icon, a bar's link; a tree's chosen row | none | `--nav-current`; the hover step laid over it under the pointer |
 | A state: a toggle on, a tile on, a recommended choice, a chosen radio card | the selection's line, `--selected-border` | `--selected`; on a card `--selected-card` |
 | A tone: a callout, a badge's edge, a choice that loses something | the tone at 30 % | the tone at 12 % |
 | Focus | one line, the ring (`--ring`, 2 px, 3:1): on the control's edge, over its own line (`--focus-offset`); apart from a fill in its hue (a button's, a chosen check's, radio's or switch's, a slider's thumb, round its rim) or from bare words (`--focus-offset-apart`); on a link's words' edge where brackets stand beside them; on an empty check's, radio's and switch's edge; inside a row, a segment, a tab, a tile, a cluster's part | none |
@@ -604,8 +610,8 @@ on Cancel, no ×.
 
 Every open dialog, sheet and drawer:
 
-- keeps toasts clear of it (`toast-clear.ts`). Where no place is clear, a shown toast steps out of sight until it
-  closes, never over its head or its close.
+- keeps toasts clear of it (`toast-clear.ts`), as every open menu and popover does. Where no place is clear, a shown
+  toast steps out of sight until it closes, never over its head or its close.
 - puts the overlays opened inside it (a row's action sheet in a sheet) in its own element. Their presses and focus are
   its own, never under its page-wide block, and a tap on an item never reaches what lies under it.
 - stands its cards on its own fill. There `--card` is the popover's and `--selected-card` is `--selected-popover`; the
@@ -765,9 +771,12 @@ The rules are held by `@ngfxe/ui-kit/lint/kit-rules` (a UI's `npm run static`) a
 
    - The running phone's view gives the kit its room (`useToastRoom`), and the kit's `toastLane` places each toast
      where it covers nothing. In the immersive view a notice that is no error is held and counted instead.
+   - A menu or a popover that opens over a toast has it step aside, once, as it opens. The toast then stays where it
+     stepped, so nothing moves under the pointer as the menu closes.
    - On a phone's window, words no clear lane holds stand across the whole bar, rising from its foot. They stand over
-     the bar's controls while they show, and never over the keys. A phone turned on its side keeps a larger window's
-     toast.
+     the bar's controls while they show, and never over the keys. A press there outside the toast's own buttons is
+     the bar's, so View and Menu still answer. A toast just above the bar comes and goes where it stands, never
+     sliding over the bar. A phone turned on its side keeps a larger window's toast.
    - Every toast has its close at its top end, in every window and under every pointer. It is the kit's ghost × named
      *Close*, in a room kept for it beside the words. It closes the toast at once, as a swipe does (a swipe a pointer
      cannot tell). The toast's own action stays beside the words.

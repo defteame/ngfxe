@@ -62,6 +62,31 @@ pub(super) fn gateway_build(root: &Path) -> Result<PathBuf, (Outcome, String)> {
     }
 }
 
+/// The command line, `ngfxe`, built in `profile.gate` with the feature `tiku` for the trials that hold another
+/// program's runs to its (`ngfxe-bench`'s `same`): its path, or the step's outcome when the build fails.
+pub(super) fn cli_build(root: &Path) -> Result<PathBuf, (Outcome, String)> {
+    let build = s(&[
+        "build",
+        "--locked",
+        "-p",
+        "ngfxe-cli",
+        "--bin",
+        "ngfxe",
+        "--profile",
+        "gate",
+        "--features",
+        "tiku",
+    ]);
+    let (built, text) = cargo_step_env(root, "cli-program", &build, &[]);
+    if !matches!(built, Outcome::Pass) {
+        return Err((built, text));
+    }
+    match crate::util::workspace::target_dir(root) {
+        Ok(t) => Ok(t.join("gate").join(format!("ngfxe{}", std::env::consts::EXE_SUFFIX))),
+        Err(e) => Err((Outcome::Fail(format!("{e:#}")), String::new())),
+    }
+}
+
 /// The program of `p` built with the tier's host (`profile.gate`, the feature `test-host`) over the web build
 /// `crate::ship::web::build::gate` made: its path, or the step's outcome when there is none -- only on Windows (WebView2); without
 /// the web build (or its page), skipped loudly; a build that fails, failed.

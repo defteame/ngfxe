@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A revision range reads with a dash (2026-12-16, a341cfff09): the 3100's board title names its HWIDs 2701–2704 with an
+# en dash, where 0.4.5 wrote 2701-2704. `ngfxe run`'s banner prints the title, so dr4t's output moves in its board line
+# alone, the banner's text and nothing else [C:run]; nothing the phone does moves.
+
+expect dr4t/rh19-v0310/dr4t.out
+expect dr4t/rh19-v0631/dr4t.out

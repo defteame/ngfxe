@@ -38,6 +38,9 @@ impl<G: Guest> L<'_, G> {
     const MIRROR: u32 = (part_offset::<G::Part>() + G::MIRROR.offset) as u32;
     /// The index mask of the attribute table.
     const ATTR_MASK: i32 = (if G::ATTR.len == 0 { 1 } else { G::ATTR.len } - 1) as i32;
+    /// The coprocessor's second result in the frame (`Inst::Copr`; `Guest::COPR`).
+    #[cfg(feature = "copr")]
+    const COPR_AT: u32 = (part_offset::<G::Part>() + G::COPR.offset) as u32;
 
     pub(super) fn i(&mut self, x: I<'_>) {
         x.encode(self.f);
@@ -664,6 +667,14 @@ impl<G: Guest> L<'_, G> {
                 self.i(I::Call(FILL));
                 self.def_end(*dst);
             }
+            Inst::Waits { dst } => {
+                // its module imports the call ([`optional_imports`])
+                self.def_begin(*dst);
+                self.i(I::LocalGet(CB));
+                self.i(I::LocalGet(FRAME));
+                self.i(I::Call(WAITS));
+                self.def_end(*dst);
+            }
             Inst::PortRead { dst, ok, port, at } => {
                 self.i(I::LocalGet(CB));
                 self.val(*port);
@@ -698,6 +709,57 @@ impl<G: Guest> L<'_, G> {
                 self.i(I::I64Const(i64::from(*at)));
                 self.i(I::Call(FAR_READ));
                 self.unpack(*dst, *ok);
+            }
+            Inst::FarRead2 { dst, ok, word, at } => {
+                // its module imports the call ([`optional_imports`])
+                self.i(I::LocalGet(CB));
+                self.val(*word);
+                self.i(I::I64Const(i64::from(*at)));
+                self.i(I::Call(FAR_READ2));
+                self.unpack(*dst, *ok);
+            }
+            #[cfg(feature = "copr")]
+            Inst::Copr {
+                dst,
+                dst2,
+                ok,
+                op,
+                a,
+                b,
+                c,
+            } => {
+                if G::COPR.len == 0 {
+                    // a guest without a coprocessor: refused, nothing called
+                    for d in [*dst, *dst2, *ok] {
+                        self.def_begin(d);
+                        self.i(I::I64Const(0));
+                        self.def_end(d);
+                    }
+                } else {
+                    // the guest's call (its module imports it), then its second result from the frame
+                    self.i(I::LocalGet(CB));
+                    self.i(I::LocalGet(FRAME));
+                    self.i(I::I64Const(i64::from(*op)));
+                    self.val(*a);
+                    self.val(*b);
+                    self.val(*c);
+                    self.i(I::Call(COPR));
+                    self.unpack(*dst, *ok);
+                    self.def_begin(*dst2);
+                    self.i(I::LocalGet(FRAME));
+                    self.i(I::I64Load(ma(Self::COPR_AT, 3)));
+                    self.def_end(*dst2);
+                }
+            }
+            Inst::FarWrite { ok, word, value, at } => {
+                // its module imports the call ([`optional_imports`])
+                self.i(I::LocalGet(CB));
+                self.i(I::LocalGet(FRAME));
+                self.val(*word);
+                self.val(*value);
+                self.i(I::I64Const(i64::from(*at)));
+                self.i(I::Call(FAR_WRITE));
+                self.set(*ok);
             }
             Inst::PortWrite { ok, port, value, at } => {
                 self.i(I::LocalGet(CB));

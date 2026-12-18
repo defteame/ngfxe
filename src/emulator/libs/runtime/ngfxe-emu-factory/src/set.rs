@@ -97,6 +97,7 @@ impl SetVariant {
             mcu: None,
             ppm,
             content,
+            nai: None,
         }
     }
 }

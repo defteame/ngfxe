@@ -121,10 +121,10 @@ pub(super) fn pack(b: &BatteryPack) -> Result<PackFacts, Missing> {
     })
 }
 
-/// The number of a light output: 0 DLIGHT, 1 KLIGHT, 2 CALLED2.
+/// The number of a light output: 0 DLIGHT (how its level reads is [`BoardFacts::light_by_level`]), 1 KLIGHT, 2 CALLED2.
 pub(super) const fn light(output: LightOutput) -> u8 {
     match output {
-        LightOutput::Dlight => LIGHT_DLIGHT,
+        LightOutput::Dlight | LightOutput::DlightLevel => LIGHT_DLIGHT,
         LightOutput::Klight => LIGHT_KLIGHT,
         LightOutput::Called2 => LIGHT_CALLED2,
     }
@@ -286,6 +286,32 @@ pub(super) fn ir(node: &Node) -> Result<Option<IrFacts>, Missing> {
     }
 }
 
+/// The loudspeaker amplifier on a GenIO line; `None` when none is fitted or its level in the mix is not known (its
+/// path then plays as it comes).
+pub(super) fn speaker_amp(node: &Node) -> Result<Option<SpeakerAmp>, Missing> {
+    const AMP: &str = "the loudspeaker amplifier";
+    let Some((part, genio)) = at(node, AMP, |p| match p {
+        UppPoint::Amplifier { shutdown_genio } => Some(*shutdown_genio),
+        _ => None,
+    })?
+    else {
+        return Ok(None);
+    };
+    match fitted(part, AMP)? {
+        None => Ok(None),
+        Some(PartRef::Amplifier(a)) => {
+            let Some(level_q16) = a.level_q16.value() else {
+                return Ok(None);
+            };
+            Ok(Some(SpeakerAmp {
+                shutdown_genio: need(&genio, "the GenIO line on the amplifier's shutdown")?,
+                level_q16,
+            }))
+        }
+        Some(_) => Err(missing(AMP, "the part on the amplifier's line is not an amplifier")),
+    }
+}
+
 /// The compass's converter on the CBUS; `None` when none is fitted.
 pub(super) fn compass(node: &Node) -> Result<Option<CompassFacts>, Missing> {
     const COMPASS: &str = "the compass";
@@ -312,11 +338,12 @@ pub(super) fn compass(node: &Node) -> Result<Option<CompassFacts>, Missing> {
 /// The RF die on the SCU's bus; `None` when none is fitted.
 pub(super) fn rf(node: &Node) -> Result<Option<RfFacts>, Missing> {
     const RF: &str = "the RF die";
-    let Some((part, (reset, high))) = at(node, RF, |p| match p {
+    let Some((part, reset)) = at(node, RF, |p| match p {
         UppPoint::RfBus {
             reset_genio,
             reset_active_high,
-        } => Some((*reset_genio, *reset_active_high)),
+        } => Some(Some((*reset_genio, *reset_active_high))),
+        UppPoint::RfBusNoReset => Some(None),
         _ => None,
     })?
     else {
@@ -328,8 +355,14 @@ pub(super) fn rf(node: &Node) -> Result<Option<RfFacts>, Missing> {
             part: r.name,
             model: need(&r.model, "the RF die's model")?.0,
             version: need(&r.version, "the RF die's version field")?,
-            reset_genio: need(&reset, "the GenIO line on the RF die's reset")?,
-            reset_active_high: need(&high, "the RF die's reset polarity")?,
+            reset: reset
+                .map(|(line, high)| {
+                    Ok((
+                        need(&line, "the GenIO line on the RF die's reset")?,
+                        need(&high, "the RF die's reset polarity")?,
+                    ))
+                })
+                .transpose()?,
             tx_lead: r
                 .tx_lead
                 .map(|lead| need(&lead, "the RF die's transmit lead"))

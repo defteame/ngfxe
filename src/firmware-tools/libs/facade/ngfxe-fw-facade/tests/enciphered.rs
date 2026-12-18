@@ -11,7 +11,7 @@ use ngfxe_fw_facade::decrypt::{DataCipher, DecryptOpts, checksum_closes, decrypt
 use ngfxe_fw_facade::package::{flash_set, product_folder, variants};
 use ngfxe_fw_facade::phoenix::FlashFile;
 use ngfxe_fw_facade::set::{Set, What};
-use ngfxe_fw_facade::window::{window, window_of};
+use ngfxe_fw_facade::window::{nai, window, window_of};
 use ngfxe_fw_facade::{Config, HostServices, Session};
 use ngfxe_testkit::synth::die::{
     CLEAR, ENCIPHERED_BASE, ENCIPHERED_IMAGE_END, PPM_AREAS, WINDOW_BASE, enciphered, ppm,
@@ -198,4 +198,37 @@ fn a_product_s_folder_is_where_its_type_file_lies() {
         "what it flashes, read there"
     );
     assert_eq!(product_folder(&s, root, "CD-34", &ctx).unwrap(), None);
+}
+
+/// A NAI file of the tests': its `LIST` chunk of the form `NAI\0`, then bytes of no meaning.
+fn nai_file() -> Vec<u8> {
+    let mut b = b"LIST\0\0\x01\0NAI\0".to_vec();
+    b.extend((0..0x400u32).map(|i| (i * 7) as u8));
+    b
+}
+
+/// A NAI file is read as it stands, or with its build's main image where the build keeps it enciphered; a pack is no
+/// NAI file, and neither is a NAI file under another build's key.
+#[test]
+fn a_nai_file_is_read_as_it_stands_or_with_its_build_s_main_image() {
+    let limits = Limits::default();
+    let plain = fls(
+        ENCIPHERED_BASE,
+        &nai_file(),
+        &[(ENCIPHERED_BASE, ENCIPHERED_BASE | 0xF_FFFF)],
+    );
+    let w = nai(plain, &limits, || None).unwrap();
+    assert_eq!((w.base, w.bytes), (Some(ENCIPHERED_BASE), nai_file()));
+    let (main, file) = enciphered(&nai_file(), KEY, false);
+    let k = cipher(main);
+    let w = nai(file.clone(), &limits, || Some(k.clone())).unwrap();
+    assert_eq!(
+        (w.base, w.bytes.as_slice()),
+        (Some(ENCIPHERED_BASE), nai_file().as_slice())
+    );
+    let why = |r: Result<_, ngfxe_fw_core::Error>| r.unwrap_err().to_string();
+    assert!(why(nai(file.clone(), &limits, || None)).contains("no NAI file"));
+    let other = cipher(enciphered(&nai_file(), KEY ^ 0x0101, false).0);
+    assert!(why(nai(file, &limits, || Some(other))).contains("no NAI file"));
+    assert!(why(nai(fls(WINDOW_BASE, &ppm(), &PPM_AREAS), &limits, || None)).contains("no NAI file"));
 }

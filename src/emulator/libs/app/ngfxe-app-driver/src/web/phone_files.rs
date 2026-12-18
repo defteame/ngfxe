@@ -25,7 +25,7 @@ use web_sys::{MessageEvent, MessagePort};
 
 use super::library::{self, NO_STORE, store_of};
 use super::{Shared, host::with_phone, owner};
-use crate::driver::{BLOCK, FilesFeed, Flash};
+use crate::driver::{FilesFeed, Flash};
 
 /// The largest `prebuilt.tsv` taken from a worker, bytes.
 const PREBUILT_MAX: usize = 1 << 20;
@@ -62,20 +62,22 @@ pub(super) fn feed(port: &MessagePort, f: &FilesFeed<'_>) {
         FilesFeed::Restored => dropped(port, "after_snapshot"),
         FilesFeed::NoFiles => dropped(port, "ready"),
         FilesFeed::Flash(f) => flash(port, f),
+        FilesFeed::Card(file, guest_us) => card(port, file, *guest_us),
     }
 }
 
+/// The phone's memory card as its file.
+fn card(port: &MessagePort, file: &[u8], guest_us: u64) {
+    let m = message("card", &[("guest_us", (guest_us as f64).into())]);
+    give(port, &m, Some(&Uint8Array::from(file)));
+}
+
 fn flash(port: &MessagePort, f: &Flash<'_>) {
-    let len: usize = f
-        .blocks
-        .iter()
-        .map(|b| f.die.len().saturating_sub(b * BLOCK).min(BLOCK))
-        .sum();
+    let len: usize = f.blocks.iter().map(|b| f.memory.block(*b).len()).sum();
     let bytes = Uint8Array::new_with_length(u32::try_from(len).unwrap_or(0));
     let mut at = 0_u32;
     for b in f.blocks.iter() {
-        let start = b * BLOCK;
-        let block = &f.die[start..(start + BLOCK).min(f.die.len())];
+        let block = f.memory.block(*b);
         let n = block.len() as u32;
         bytes.subarray(at, at + n).copy_from(block);
         at += n;
@@ -172,8 +174,12 @@ pub(super) async fn read(w: &Shared, key: &str) {
         failed(&port, "No phone is running");
         return;
     };
+    if let Some(b) = library::kept_card(&store, &dir).await {
+        card(&port, &b, 0);
+    }
     match Box::pin(library::kept_state(&store, &dir)).await {
-        Ok(Some((die, at))) => {
+        Ok(Some((mut die, at))) => {
+            die.append(&mut Box::pin(nand_beside(&store, &dir.die())).await);
             let elsewhere = owner::held(dir.slug()).await;
             still(&port, if elsewhere { "other_tab" } else { "kept" }, at, &die);
         }
@@ -226,7 +232,16 @@ fn failed(port: &MessagePort, why: &str) {
 /// made.
 async fn image_of(w: &Shared, store: &Store, dir: &PhoneDir) -> Option<(Vec<u8>, bool)> {
     let (key, factory) = Box::pin(library::image_key(w, store, dir)).await?;
-    store.read(&key).await.ok().flatten().map(|b| (b, factory))
+    let mut image = store.read(&key).await.ok().flatten()?;
+    image.append(&mut Box::pin(nand_beside(store, &key)).await);
+    Some((image, factory))
+}
+
+/// The NAND kept beside the die `die` (`upp.nand` beside `upp.nor`), which the reader takes after it; empty for a phone that
+/// has none.
+async fn nand_beside(store: &Store, die: &str) -> Vec<u8> {
+    let at = ngfxe_emu_session::open::media::beside(die, crate::kept::NAND);
+    store.read(&at).await.ok().flatten().unwrap_or_default()
 }
 
 /// What tells the phone's pre-built files: its folder's `prebuilt.tsv`, else the flash image it was made from, whose

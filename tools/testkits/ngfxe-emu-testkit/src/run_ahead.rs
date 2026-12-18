@@ -155,13 +155,13 @@ pub enum Shape {
     /// An MCU at 124.8 MHz (75/4 master ticks an instruction) and two DSPs at 148 MHz (585/37 a cycle) sharing the
     /// dual-port store: DSP 0 rings DSP 1, DSP 1 rings the MCU.
     Twin,
-    /// An MCU at 104 MHz (45/2: several instructions a step) and one DSP at 148 MHz sharing a mailbox with it: the
-    /// DSP rings the MCU.
+    /// An MCU at 104 MHz (45/2 master ticks a cycle, four cycles a step: several instructions, [`mcu_wake`]) and one
+    /// DSP at 148 MHz sharing a mailbox with it: the DSP rings the MCU.
     Fast,
 }
 
 impl Shape {
-    /// The MCU's clock: master ticks an instruction, `(num, den)`.
+    /// The MCU's clock: master ticks a cycle, `(num, den)`.
     #[must_use]
     const fn mcu_clock(self) -> (u64, u64) {
         match self {
@@ -839,6 +839,37 @@ const MCU_PROGRAM: [u32; 11] = [
     0xE584_3000, // 0x24 STR r3, [r4]          its clock stopped; on its wake, on
     0xEAFF_FFF4, // 0x28 B 0x00
 ];
+
+/// The MCU's instructions over one wake of shape `s` (the branch back to the top, then the program to its clock's stop)
+/// and the most steps they take from a step's top, by the ARM9TDMI's cycles the architecture core charges
+/// (`ngfxe_isa_arm::arm9`: each instruction's row, a load's interlock with the two instructions after it, a failed
+/// condition's row for the ring's store on the wakes that skip it); its memory adds no fold.
+#[must_use]
+pub fn mcu_wake(s: Shape) -> (u64, u64) {
+    use ngfxe_isa_arm::{ArmClass, arm_index, arm9};
+    let class = |op: u32| ArmClass::of_index(arm_index(op));
+    let uses = |i: usize| MCU_PROGRAM.get(i).map(|&o| arm9::arm_uses(o, class(o)));
+    // the cycles of the instruction at index `i`, its condition passed or not
+    let cycles = |i: usize, passed: bool| -> u64 {
+        let op = MCU_PROGRAM[i];
+        if !passed {
+            return u64::from(arm9::FAILED);
+        }
+        let c = class(op);
+        let load = arm9::arm_load(op, c).zip(uses(i + 1));
+        u64::from(arm9::arm_cycles(op, c) + load.map_or(0, |(l, next)| arm9::interlock(l, next, uses(i + 2))))
+    };
+    let last = MCU_PROGRAM.len() - 1;
+    let wake = |ring: bool| -> u64 {
+        cycles(last, true)
+            + (0..last)
+                .map(|i| cycles(i, ring || MCU_PROGRAM[i] >> 28 == 0xE))
+                .sum::<u64>()
+    };
+    let most = wake(true).max(wake(false));
+    let (num, den) = s.mcu_clock();
+    (MCU_PROGRAM.len() as u64, (most * num).div_ceil(den * TPS))
+}
 
 /// A C55x instruction assembled by `ngfxe-isa-c55x`'s encoder.
 fn ins(out: &mut Vec<u8>, bits: &str, fields: &[(u8, u32)], ext: Option<u32>) {

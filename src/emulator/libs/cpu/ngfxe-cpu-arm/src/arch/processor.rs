@@ -3,22 +3,28 @@
 //! The architecture core as the machine sees it: `ngfxe-emu-core`'s [`Processor`] and [`RunOn`], and the
 //! [`DebugPort`].
 //!
-//! Time is a ratio. Each instruction is one tick of the core's clock, a [`ClockDomain`] of the master: instruction `n`
-//! since the clock's origin ends at its `n`-th edge, `t0 + ceil(n · num / den)` master ticks
-//! ([`ClockDomain::edge_time`]). At 123.5 MHz of a 2.34 GHz master that is 360/19 ticks an instruction, no whole
-//! number. A node that changes the clock (a PLL relocked) calls [`Arm::set_clock`].
+//! Time is a ratio. The core's clock is a [`ClockDomain`] of the master and the core counts eighths of its cycles
+//! ([`UNITS`]): eighth `n` since the clock's origin ends at `t0 + ceil(n · num / (8 · den))` master
+//! ticks ([`ClockDomain::edge_time`]). At 123.5 MHz of a 2.34 GHz master a cycle is 360/19 ticks, an eighth 45/19, and
+//! a 26 MHz step 38 eighths. Each instruction takes its eighths ([`Arm::took`]: its cycles by the ARM9TDMI's table and
+//! the memory's fold); an interrupt's entry adds `arm9::ENTRY` cycles. A node that changes the clock (a PLL relocked, a
+//! switch of the clock's source) calls [`Arm::set_clock`]; a load that restores a clock other than the build's,
+//! [`Arm::set_rate`].
 //!
-//! A run ([`RunOn::run`]) executes instructions while the next one ends by the limit, delivering interrupts after each
-//! from the lines the node last set ([`Arm::deliver`]). It returns [`RunExit::Yield`] when the bus asks after a step,
-//! [`RunExit::Breakpoint`] before an instruction at a breakpoint, and [`RunExit::Gated`] while the core waits for an
-//! interrupt no input asserts (it idles to the limit).
+//! A run ([`RunOn::run`]) executes instructions while the next one's first eighth ends by the limit (an instruction
+//! runs in the step it starts in, and may end in a later one), delivering interrupts after each from the lines the node
+//! last set ([`Arm::deliver`]). It returns [`RunExit::Yield`] when the bus asks after a step, [`RunExit::Breakpoint`]
+//! before an instruction at a breakpoint, and [`RunExit::Gated`] while the core waits for an interrupt no input
+//! asserts (it idles to the limit).
 
 use ngfxe_emu_core::{
     AddrRange, Breakpoints, ClockDomain, DebugPort, IrqInputs, Processor, ResetKind, RunExit, RunOn, Time,
 };
 use ngfxe_emu_state::{Visit, Visitor};
 
-use crate::arch::Arm;
+use ngfxe_isa_arm::arm9;
+
+use crate::arch::{Arm, UNITS};
 use crate::bus::ArmBus;
 use crate::regs::{BREAKPOINTS, FIQ_LINE, IRQ_LINE, PC, REG_NAMES, StepResult};
 use crate::variant::CoreVariant;
@@ -28,11 +34,13 @@ use crate::variant::CoreVariant;
 pub(crate) struct RunState {
     /// The inputs last given through [`Processor::set_irq_inputs`].
     pub(crate) lines: IrqInputs,
-    /// The core's clock: master ticks per instruction.
-    pub(crate) clock: ClockDomain,
+    /// The core's clock: master ticks per cycle.
+    pub(crate) cycle: ClockDomain,
+    /// Master ticks per eighth of a cycle, the core's count's unit.
+    pub(crate) eighth: ClockDomain,
     /// The clock's origin.
     pub(crate) t0: Time,
-    /// Instructions run (or idled) since the origin.
+    /// Eighths of a cycle run (or idled) since the origin.
     pub(crate) since: u64,
     /// Where [`Processor::reset`] enters.
     pub(crate) reset_entry: u32,
@@ -40,11 +48,24 @@ pub(crate) struct RunState {
     pub(crate) bps: Breakpoints<BREAKPOINTS>,
 }
 
+/// The domain of the eighths of a cycle of `cycle` (the same domain where the ratio cannot hold them).
+fn eighths(cycle: ClockDomain) -> ClockDomain {
+    let (num, den) = cycle.ratio();
+    let mut d = den
+        .checked_mul(u64::from(UNITS))
+        .and_then(|den| ClockDomain::new(num, den))
+        .unwrap_or(cycle);
+    d.gate = cycle.gate;
+    d
+}
+
 impl Default for RunState {
     fn default() -> Self {
+        let cycle = ClockDomain::new(1, 1).unwrap_or_else(|| unreachable!("1/1 is a ratio"));
         Self {
             lines: IrqInputs::NONE,
-            clock: ClockDomain::new(1, 1).unwrap_or_else(|| unreachable!("1/1 is a ratio")),
+            cycle,
+            eighth: eighths(cycle),
             t0: Time(0),
             since: 0,
             reset_entry: 0,
@@ -54,24 +75,31 @@ impl Default for RunState {
 }
 
 impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
-    /// The core's clock.
+    /// The core's clock: master ticks per cycle (its count is in eighths of them, [`Arm::count`]).
     #[must_use]
     pub fn clock(&self) -> ClockDomain {
-        self.run.clock
+        self.run.cycle
     }
 
-    /// Sets the core's clock from now on, moving the origin to the end of the last instruction so time already run
-    /// keeps its length.
+    /// Sets the core's clock (master ticks per cycle) from now on, moving the origin to the end of the last instruction
+    /// so time already run keeps its length.
     pub fn set_clock(&mut self, clock: ClockDomain) {
         self.run.t0 = self.local();
         self.run.since = 0;
-        self.run.clock = clock;
+        self.set_rate(clock);
+    }
+
+    /// Sets the core's clock with the origin and the count kept: for a loaded core whose clock is not the one it was
+    /// built with (the origin and the count are the section's, at the rate that saved them).
+    pub fn set_rate(&mut self, clock: ClockDomain) {
+        self.run.cycle = clock;
+        self.run.eighth = eighths(clock);
     }
 
     /// The core's local time: the end of its last instruction.
     #[must_use]
     pub fn local(&self) -> Time {
-        self.run.clock.edge_time(self.run.t0, self.run.since)
+        self.run.eighth.edge_time(self.run.t0, self.run.since)
     }
 
     /// Moves the local time and the clock's origin to `t`, with no instruction run (for a core held in reset or gated).
@@ -85,7 +113,7 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
     /// core that runs is left as it is.
     pub fn wait_to(&mut self, limit: Time) {
         if self.waiting {
-            let last = self.run.clock.edges_by(self.run.t0, limit);
+            let last = self.run.eighth.edges_by(self.run.t0, limit);
             if self.run.since < last {
                 self.run.since = last;
             }
@@ -120,15 +148,22 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
         (fiq, irq)
     }
 
-    /// One instruction and the delivery after it: what [`RunOn::run`] does per instruction.
+    /// One instruction and the delivery after it, the count moved by what both took: what [`RunOn::run`] does per
+    /// instruction.
     #[inline]
     pub fn run_step(&mut self, bus: &mut B) -> StepResult {
         let r = self.step(bus);
-        self.run.since = self.run.since.wrapping_add(1);
+        let mut took = u64::from(self.took);
         let lines = self.run.lines;
         if lines.0 != 0 {
-            self.deliver(lines);
+            let (fiq, irq) = self.deliver(lines);
+            if fiq || irq {
+                let entry = u64::from(arm9::ENTRY * UNITS);
+                took += entry;
+                self.census.units = self.census.units.wrapping_add(entry);
+            }
         }
+        self.run.since = self.run.since.wrapping_add(took);
         r
     }
 }
@@ -139,8 +174,8 @@ where
     V::Cp15: Visit,
 {
     fn run(&mut self, bus: &mut B, limit: Time) -> RunExit {
-        // the instructions that end by the limit, counted from the clock's origin
-        let last = self.run.clock.edges_by(self.run.t0, limit);
+        // the eighths that end by the limit, counted from the clock's origin: an instruction runs if its first does
+        let last = self.run.eighth.edges_by(self.run.t0, limit);
         loop {
             if self.run.since >= last {
                 return RunExit::Limit;

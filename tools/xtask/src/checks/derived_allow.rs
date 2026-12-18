@@ -7,7 +7,7 @@
 //!
 //! - a built-in skin package's picture (`modules/ngfxe-assets/skins/<id>/<file>`): by any object of the package's
 //!   manifest, read as JSON whatever its format, that names the file with its `sha256` and `bytes`, or by its row of
-//!   the assets' generated `ATTRIBUTION.tsv` (a `ngfxe.skin/5` manifest records neither), under the cutouts' rule. **A
+//!   the assets' generated `ATTRIBUTION.yaml` (a `ngfxe.skin/5` manifest records neither), under the cutouts' rule. **A
 //!   skin package holds no original**;
 //! - a product's `facts.yaml` (`src/product-catalog/data/<generation>/<folder>/`): its `photos` list, each picture's
 //!   display copy in the assets' `product-catalog/<generation>/<folder>/` (`file_sha256`, `file_bytes`), **a file in
@@ -35,8 +35,8 @@ mod trees;
 mod views;
 
 use era::{self_test_originals, self_test_photos};
-use records::{classify, device_content, photo, photo_in_lfs, skin, sound};
-use today::{self_test_classes, self_test_device_content, self_test_today};
+use records::{classify, device_content, photo, photo_in_lfs, skin, sound, test_media};
+use today::{self_test_classes, self_test_device_content, self_test_test_media, self_test_today};
 use trees::{self_test_today_tree, self_test_tree};
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -69,7 +69,7 @@ const FACTS: &str = ngfxe_catalog_facts::ROOT;
 const SKINS: &str = crate::checks::skins::skins!("/");
 /// The assets' attribution, beside the skin packages' folder (`skins/`): a row of it vouches for a skin's picture by
 /// its SHA-256 and bytes.
-const SKINS_ATTRIBUTION: &str = "ATTRIBUTION.tsv";
+const SKINS_ATTRIBUTION: &str = "ATTRIBUTION.yaml";
 /// Where the skin packages were in the tree until the split moved them to the assets, as a path prefix: what
 /// history's commits of that time hold them under.
 const SKINS_IN_DATA: &str = "data/skins/";
@@ -83,14 +83,19 @@ const SOUNDS_IN_DATA: &str = "data/sounds/";
 /// Where the built-in sounds were before `data/`, as a path prefix: what history's commits hold them under.
 const SOUNDS_BEFORE: &str = "assets/sounds/";
 /// The built-in sounds' manifest, in their folder.
-const SOUNDS_MANIFEST: &str = "sounds.json";
+const SOUNDS_MANIFEST: &str = ngfxe_sounds::MANIFEST;
+/// The manifest where the sounds were before the assets ([`SOUNDS_IN_DATA`], [`SOUNDS_BEFORE`]): JSON then.
+const SOUNDS_MANIFEST_BEFORE: &str = "sounds.json";
 /// The device content in the assets: its archived files, each in its kind's folder
 /// (`<kind>/<accessory>/apps/<app>/original/`, an accessory's `memory/`; the functional covers' applications in
-/// `xpresson-shell-apps/`), each recorded by the folder's `catalogue.tsv` with its kind's folder, its size and
-/// SHA-256.
+/// `xpresson-shell-apps/`), each recorded with its size and SHA-256 by the record of its folder (the application's
+/// `app.yaml`, the accessory's `cover.yaml`).
 const DEVICE_CONTENT: &str = "modules/ngfxe-assets/device-content/";
-/// The device content's record of its archived files, in its folder.
-const CONTENT_CATALOGUE: &str = "catalogue.tsv";
+/// The test media in the assets: the real-time suite's larger pictures, sounds and clips, the project's own, each
+/// recorded by the folder's `test-media.yaml` with its size and SHA-256 ([`crate::checks::test_media`]).
+const TEST_MEDIA: &str = "modules/ngfxe-assets/test-media/";
+/// The test media's record of their files, in their folder.
+const TEST_MEDIA_RECORD: &str = crate::checks::test_media::RECORD;
 /// The rules' file: every `[derived]` rule is one of its headings ([`policy::RULES`]).
 const RULES_PAGE: &str = policy::RULES;
 /// The file whose rules say how git stores a path: a commit's own says whether it is of the Git LFS era.
@@ -150,8 +155,13 @@ enum Class {
     Skin(String, String),
     /// A stored file of the built-in sounds (an Opus file, its frames): the sounds' manifest.
     Sound(String),
-    /// An archived file of the device content: its catalogue.
+    /// An archived file of the device content: the record of its folder.
     DeviceContent(String),
+    /// A file under an archived file's folder (`original/`, `memory/`) of the device content that is not at an
+    /// archived file's place.
+    ContentStray,
+    /// A file of the test media: their record.
+    TestMedia(String),
 }
 
 /// Judges `files` (path and bytes, read from `view`) against their records.
@@ -167,9 +177,9 @@ pub(crate) fn judge(view: &View, rules: &policy::Derived, files: &[(&str, &[u8])
     let mut wanted: Vec<String> = Vec::new();
     for c in &classes {
         let records: Vec<&String> = match c {
-            Class::Photo(r, _) | Class::Sound(r) | Class::DeviceContent(r) => vec![r],
+            Class::Photo(r, _) | Class::Sound(r) | Class::DeviceContent(r) | Class::TestMedia(r) => vec![r],
             Class::Skin(m, a) => vec![m, a],
-            Class::Other | Class::Stray => Vec::new(),
+            Class::Other | Class::Stray | Class::ContentStray => Vec::new(),
         };
         for r in records {
             if !wanted.contains(r) {
@@ -207,12 +217,21 @@ pub(crate) fn judge(view: &View, rules: &policy::Derived, files: &[(&str, &[u8])
         );
     }
     // the device content's rule, where an archived file is judged
-    if classes.iter().any(|c| matches!(c, Class::DeviceContent(_)))
+    if classes
+        .iter()
+        .any(|c| matches!(c, Class::DeviceContent(_) | Class::ContentStray))
         && !tags.contains(&rules.device_content.rule.as_str())
     {
         bail!(
             "repo-policy.toml [derived]: the rule `{}` is not a heading of {RULES_PAGE}",
             rules.device_content.rule
+        );
+    }
+    // the test media's rule, where a file of theirs is judged
+    if classes.iter().any(|c| matches!(c, Class::TestMedia(_))) && !tags.contains(&rules.test_media.rule.as_str()) {
+        bail!(
+            "repo-policy.toml [derived]: the rule `{}` is not a heading of {RULES_PAGE}",
+            rules.test_media.rule
         );
     }
     // the era of the catalog's pictures (read once, only for a catalog photo), and in the Git LFS era the originals
@@ -282,11 +301,22 @@ pub(crate) fn judge(view: &View, rules: &policy::Derived, files: &[(&str, &[u8])
                 text.get(manifest.as_str()).copied().flatten(),
                 &rules.sounds,
             ),
-            Class::DeviceContent(catalogue) => device_content(
+            Class::DeviceContent(record) => device_content(
                 path,
                 data,
-                text.get(catalogue.as_str()).copied().flatten(),
+                Some(record.as_str()).zip(text.get(record.as_str()).copied().flatten()),
                 &rules.device_content.rule,
+            ),
+            Class::ContentStray => Verdict::Refused(format!(
+                "content-record: an archived file of the device content out of its place ({}): an archived file is \
+                 at the place its folder's record names it",
+                crate::checks::device_content::LAYOUT
+            )),
+            Class::TestMedia(record) => test_media(
+                path,
+                data,
+                text.get(record.as_str()).copied().flatten(),
+                &rules.test_media.rule,
             ),
         });
     }
@@ -361,6 +391,13 @@ fn self_test_content_rule() -> policy::DerivedDeviceContent {
     }
 }
 
+/// The self-test's `[derived].test-media`.
+fn self_test_media_rule() -> policy::DerivedTestMedia {
+    policy::DerivedTestMedia {
+        rule: "synthetic-test-media".to_owned(),
+    }
+}
+
 /// The self-test's `[derived].skins`: the original committed before the rule is the self-test's own.
 fn self_test_skins_rule(original: &[u8]) -> policy::DerivedSkins {
     policy::DerivedSkins {
@@ -377,7 +414,7 @@ fn self_test_skins_rule(original: &[u8]) -> policy::DerivedSkins {
 /// to another object, an unrecorded photo, a photo outside a product folder; a photo under the catalog's first root
 /// held to the record beside it; a skin's pictures by its manifest or attribution row, no original
 /// (`skin-original`, `skin-original-held`) but one committed before; no new original (`photo-original`); and the
-/// device content by its catalogue (`content-record`).
+/// device content by the record of its folder (`content-record`).
 pub(crate) fn self_test(r: &mut Report) {
     // the pictures, made at run time: a "JPEG" display copy and a "TIFF" original
     let shown: Vec<u8> = [&[0xFF, 0xD8, 0xFF, 0xE0][..], &[7u8; 300]].concat();
@@ -392,6 +429,7 @@ pub(crate) fn self_test(r: &mut Report) {
         skins: self_test_skins_rule(&original),
         sounds: self_test_sounds_rule(),
         device_content: self_test_content_rule(),
+        test_media: self_test_media_rule(),
     };
     let cutout: Vec<u8> = (0..40_000u32).map(|i| (i.wrapping_mul(40_503) >> 7) as u8).collect();
     let Some(lfs_era) = self_test_tree(r, &shown, &original, &cutout) else {
@@ -406,6 +444,7 @@ pub(crate) fn self_test(r: &mut Report) {
     let lead = format!("{PRODUCTS}dct4/zz-1-zz1/{}/{}.webp", photos::DIR, photos::LEAD);
     self_test_classes(r, &tree, &rules, &shown, &original, &cutout);
     self_test_device_content(r, &tree, &rules);
+    self_test_test_media(r, &tree, &rules);
     // a commit older than a rule's heading is judged by its own records under the checkout's rules: one with no
     // rules file at all, and one whose file has not the photos' rule yet
     let mut before_the_file = tree.clone();
@@ -439,6 +478,7 @@ pub(crate) fn self_test(r: &mut Report) {
         skins: rules.skins.clone(),
         sounds: rules.sounds.clone(),
         device_content: rules.device_content.clone(),
+        test_media: rules.test_media.clone(),
     };
     let wrong_originals = policy::Derived {
         photos: policy::DerivedPhotos {
@@ -451,6 +491,7 @@ pub(crate) fn self_test(r: &mut Report) {
         skins: rules.skins.clone(),
         sounds: rules.sounds.clone(),
         device_content: rules.device_content.clone(),
+        test_media: rules.test_media.clone(),
     };
     for w in [&wrong, &wrong_originals] {
         if judge(&View::Memory(&tree, true), w, &[(lead.as_str(), &shown)]).is_ok() {
@@ -493,6 +534,7 @@ mod tests {
             skins: self_test_skins_rule(b""),
             sounds: self_test_sounds_rule(),
             device_content: self_test_content_rule(),
+            test_media: self_test_media_rule(),
         };
         let original = vec![42u8; 2000];
         let facts = format!(
@@ -546,6 +588,41 @@ mod tests {
                 "{v:?}"
             );
         }
+    }
+
+    /// A record in the built-in sounds' history passes where the manifest extends the set its name and its bytes are;
+    /// other bytes under that name, or a record the manifest does not extend, is refused.
+    #[test]
+    fn an_earlier_sound_set_s_record_passes_where_the_manifest_extends_it() {
+        let earlier = b"{\"the earlier set\": true}\n".to_vec();
+        let sha = sha256_hex(&earlier).to_string();
+        let m = ngfxe_sounds::manifest::Manifest {
+            schema: ngfxe_sounds::manifest::SCHEMA,
+            about: String::new(),
+            rules: Vec::new(),
+            extends: vec![sha.clone()],
+            pieces: Vec::new(),
+            items: Vec::new(),
+        };
+        let text = m.text();
+        let at = format!("{SOUNDS}{}/{sha}.json", ngfxe_sounds::manifest::HISTORY);
+        let rule = self_test_sounds_rule();
+        assert_eq!(
+            sound(&at, &earlier, Some(text.as_bytes()), &rule),
+            Verdict::Allowed("test-sounds".to_owned())
+        );
+        assert!(matches!(
+            sound(&at, b"{}", Some(text.as_bytes()), &rule),
+            Verdict::Refused(w) if w.starts_with("sound-record")
+        ));
+        let none = ngfxe_sounds::manifest::Manifest {
+            extends: Vec::new(),
+            ..m
+        };
+        assert!(matches!(
+            sound(&at, &earlier, Some(none.text().as_bytes()), &rule),
+            Verdict::Refused(w) if w.starts_with("sound-record")
+        ));
     }
 
     #[test]

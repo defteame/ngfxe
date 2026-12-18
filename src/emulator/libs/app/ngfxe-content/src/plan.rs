@@ -31,6 +31,7 @@ use core::fmt;
 
 use ngfxe_desc::content::{ContentCaps, ContentKind, FolderCaps, FsFolder, InstallRecipe, Route, Transport};
 
+use crate::audio::{self, Mp3};
 use crate::midlet::Suite;
 use crate::sniff::sniff;
 use crate::versit::{self, VCalendar, VCard};
@@ -75,10 +76,21 @@ pub enum Content {
     Midi(String, Midi, Vec<u8>),
     /// A Nokia ringing tone.
     NokiaTone(String, Vec<u8>),
+    /// An AMR recording.
+    Amr(String, Vec<u8>),
     /// A vCard.
     VCard(String, VCard, Vec<u8>),
     /// A vCalendar.
     VCalendar(String, VCalendar, Vec<u8>),
+    /// An MP3 music file: its name, its first frames, its bytes.
+    Mp3(String, Mp3, Vec<u8>),
+    /// An AAC music file in ADTS frames.
+    Aac(String, Vec<u8>),
+    /// A 3GP video clip.
+    ThreeGp(String, Vec<u8>),
+    /// Any other file: its name, the extension it goes by (its form's where its bytes tell one, else its name's; empty for
+    /// none), its bytes. It goes only into a folder a person chose.
+    File(String, String, Vec<u8>),
 }
 
 impl Content {
@@ -95,22 +107,32 @@ impl Content {
             },
             Content::Midi(..) => ContentKind::Midi,
             Content::NokiaTone(..) => ContentKind::NokiaTone,
+            Content::Amr(..) => ContentKind::Amr,
             Content::VCard(..) => ContentKind::VCard,
             Content::VCalendar(..) => ContentKind::VCalendar,
+            Content::Mp3(..) => ContentKind::Mp3,
+            Content::Aac(..) => ContentKind::Aac,
+            Content::ThreeGp(..) => ContentKind::ThreeGp,
+            Content::File(..) => ContentKind::File,
         }
     }
 
     /// A kind sent as one file of its own: its name, the extension the phone files it under, its bytes, and whether
     /// the build's file limit is checked for it (not for a card or a calendar entry); `None` for a suite (its JAD and
     /// its JAR).
-    fn file(&self) -> Option<(&str, &'static str, &[u8], bool)> {
+    fn file(&self) -> Option<(&str, &str, &[u8], bool)> {
         match self {
             Content::Suite(_) => None,
             Content::Picture(n, p, b) => Some((n, p.format.extension(), b, true)),
             Content::Midi(n, _, b) => Some((n, "mid", b, true)),
             Content::NokiaTone(n, b) => Some((n, "nrt", b, true)),
+            Content::Amr(n, b) => Some((n, "amr", b, true)),
             Content::VCard(n, _, b) => Some((n, "vcf", b, false)),
             Content::VCalendar(n, _, b) => Some((n, "vcs", b, false)),
+            Content::Mp3(n, _, b) => Some((n, "mp3", b, true)),
+            Content::Aac(n, b) => Some((n, "aac", b, true)),
+            Content::ThreeGp(n, b) => Some((n, "3gp", b, true)),
+            Content::File(n, e, b) => Some((n, e, b, true)),
         }
     }
 
@@ -118,9 +140,15 @@ impl Content {
     pub fn title(&self) -> String {
         match self {
             Content::Suite(s) => s.name.clone(),
-            Content::Picture(n, ..) | Content::Midi(n, ..) | Content::NokiaTone(n, ..) | Content::VCalendar(n, ..) => {
-                n.clone()
-            }
+            Content::Picture(n, ..)
+            | Content::Midi(n, ..)
+            | Content::NokiaTone(n, ..)
+            | Content::Amr(n, ..)
+            | Content::VCalendar(n, ..)
+            | Content::Mp3(n, ..)
+            | Content::Aac(n, ..)
+            | Content::ThreeGp(n, ..)
+            | Content::File(n, ..) => n.clone(),
             Content::VCard(n, c, _) => {
                 if c.name.is_empty() {
                     n.clone()
@@ -232,15 +260,93 @@ pub fn gather_from(items: &[Item]) -> Vec<(Vec<usize>, Result<Content, Refusal>)
             Kind::VCalendar => versit::vcalendar(&item.bytes)
                 .map(|c| Content::VCalendar(String::from(name), c, item.bytes.clone()))
                 .map_err(|e| Refusal::new(name, e.to_string())),
+            // narrowband in its file form (RFC 4867 §5); the wideband one no phone here takes
+            Kind::Amr if item.bytes.starts_with(b"#!AMR\n") => Ok(Content::Amr(String::from(name), item.bytes.clone())),
             Kind::Amr => Err(Refusal::new(
                 name,
-                "an AMR recording: no phone here takes one as content",
+                "a wideband AMR recording: no phone here takes one as content",
             )),
-            _ => Err(Refusal::new(name, "a file of a kind the phones do not take")),
+            Kind::Mp3 => Ok(match audio::mp3(&item.bytes) {
+                Some(m) => Content::Mp3(String::from(name), m, item.bytes.clone()),
+                // a tag with no MPEG audio after it
+                None => file_of(name, &item.bytes),
+            }),
+            // AAC in ADTS frames; in an MP4 file (`ftyp` with an audio brand) it is an M4A
+            Kind::Aac if audio::adts(&item.bytes) => Ok(Content::Aac(String::from(name), item.bytes.clone())),
+            Kind::ThreeGp => Ok(Content::ThreeGp(String::from(name), item.bytes.clone())),
+            _ => Ok(file_of(name, &item.bytes)),
         };
         out.push((from, r));
     }
     out
+}
+
+/// A file of no kind the phones take as content (`name`, `bytes`): the extension it goes by, its form's where its bytes
+/// tell one (an M4A, a WAV, an MP4, a theme), else its name's.
+fn file_of(name: &str, bytes: &[u8]) -> Content {
+    let ext = match ngfxe_media::sniff(bytes, ngfxe_media::Hint::name(name)).kind {
+        Kind::Aac => String::from("m4a"),
+        Kind::Wav => String::from("wav"),
+        Kind::Mp4 => String::from("mp4"),
+        Kind::Theme => String::from("nth"),
+        _ => match name.rfind('.') {
+            Some(k) if k > 0 => name[k + 1..].to_ascii_lowercase(),
+            _ => String::new(),
+        },
+    };
+    Content::File(String::from(name), ext, bytes.to_vec())
+}
+
+/// The bytes a second the cable carries to the phone and the phone files, measured: 96,038 bytes of a recording written by
+/// path in 8.9 s of the phone's time, the FBUS line's 115,200 bit/s \[C:run: 05.50\].
+pub const CABLE_BYTES_PER_S: u64 = 10_400;
+
+/// The phone's time over the cable above which a plan says how long it takes, seconds \[S\].
+const SAY_TIME_FROM_S: u64 = 30;
+
+/// What the build says of a file of `ext` it keeps but does not open, as one sentence after its name: its measured
+/// words (`doesn't play WAV files.`), else that it does not open files of that extension (the Gallery's question mark).
+fn unopened_words(caps: &ContentCaps, ext: &str) -> String {
+    match caps.unopened(ext) {
+        Some(u) => format!("The {} {}", caps.model(), u.words),
+        None if ext.is_empty() => format!("The {} doesn't open this file.", caps.model()),
+        None => format!("The {} doesn't open {} files.", caps.model(), ext.to_ascii_uppercase()),
+    }
+}
+
+/// The note on a file the build keeps but does not open, put into a folder a person chose.
+fn kept_unopened_words(caps: &ContentCaps, ext: &str) -> String {
+    format!(
+        "{} It keeps this one; opening it says \"File format not supported\".",
+        unopened_words(caps, ext)
+    )
+}
+
+/// The note on an MP3 the build stops on: its first frame a tag frame whose header differs from the music's.
+fn mp3_first_frame_words(caps: &ContentCaps) -> String {
+    format!(
+        "The {} stops on this MP3 after a moment, or switches itself off: its first frame, a tag as ffmpeg writes it, \
+         differs from the music's. Without that frame (ffmpeg -write_xing 0) it plays.",
+        caps.model()
+    )
+}
+
+/// The note on a file that takes long over the cable: about how long, in the phone's time.
+fn cable_time_words(bytes: u64) -> Option<String> {
+    let s = bytes / CABLE_BYTES_PER_S;
+    if s <= SAY_TIME_FROM_S {
+        return None;
+    }
+    let minutes = s.div_ceil(60);
+    let time = if minutes <= 1 {
+        String::from("About a minute")
+    } else {
+        format!("About {minutes} minutes")
+    };
+    Some(format!(
+        "{time} over the cable (10 KB a second of the phone's time). Quicker: switch the phone off and add it to its \
+         memory card."
+    ))
 }
 
 /// Where a file-system operation puts something.
@@ -451,7 +557,10 @@ impl Default for Options<'_> {
 /// Whether a route's file goes into a folder a person chose ([`Options::into`]).
 #[must_use]
 pub const fn goes_into(recipe: &InstallRecipe) -> bool {
-    matches!(recipe, InstallRecipe::FsFile { .. } | InstallRecipe::FsPathFile { .. })
+    matches!(
+        recipe,
+        InstallRecipe::FsFile { .. } | InstallRecipe::FsPathFile { .. } | InstallRecipe::FsPathInto
+    )
 }
 
 /// `name` made safe for the phone, at most `max` characters, `fallback` when nothing is left.
@@ -529,6 +638,10 @@ pub fn routes_for(caps: &ContentCaps, kind: ContentKind, transports: &[Transport
 /// here").
 #[must_use]
 pub fn no_route(caps: &ContentCaps, kind: ContentKind, absent: &str) -> String {
+    // a file of no kind a build takes, as the check said it before any build took files into a chosen folder
+    if kind == ContentKind::File && !caps.takes(kind) {
+        return String::from("a file of a kind the phones do not take");
+    }
     if caps.takes(kind) {
         let over: Vec<&str> = caps.routes_of(kind).map(|r| r.transport.words()).collect();
         format!(
@@ -570,8 +683,16 @@ pub fn plan_route(
     let forbidden = l.name_forbidden.value().unwrap_or("\"*/:<>?\\|");
     let mut name_max = usize::from(l.name_max.value().unwrap_or(99));
     // by path the whole path counts: the folder's characters, a separator and the name's at most `phonet::PATH_MAX`
-    if let InstallRecipe::FsPathFile { folder } = route.recipe {
-        let dir = path_of(caps, folder, opts.into, &title)?;
+    let by_path = match route.recipe {
+        InstallRecipe::FsPathFile { folder } => Some(path_of(caps, folder, opts.into, &title)?),
+        InstallRecipe::FsPathInto => match opts.into {
+            Some(i) => Some(into_path(i)),
+            // no folder chosen: the build takes such a file only into one
+            None => return Err(Refusal::new(&title, refusal_of(content, caps))),
+        },
+        _ => None,
+    };
+    if let Some(dir) = by_path {
         name_max = name_max.min(phonet::PATH_MAX.saturating_sub(dir.chars().count() + 1));
     }
     let file_max = u64::from(l.file_max.value().unwrap_or(u32::MAX));
@@ -662,7 +783,7 @@ pub fn plan_route(
                     });
                 }
                 _ => {
-                    let aliases = folder_of(caps, role, &title)?.aliases;
+                    let aliases = folder_of(caps, role, &title)?.browsed();
                     ops.push(PcOp::ObexConnect {
                         target: ObexTarget::FolderBrowsing,
                     });
@@ -720,8 +841,27 @@ pub fn plan_route(
             if checked && let Some(why) = too_big(b.len()) {
                 return Err(Refusal::new(&title, why));
             }
-            files.push(PlanFile::new(with_extension(n, ext, forbidden, name_max), b.to_vec()));
+            let named = if ext.is_empty() {
+                phone_name(n, forbidden, name_max, "file")
+            } else {
+                with_extension(n, ext, forbidden, name_max)
+            };
+            files.push(PlanFile::new(named, b.to_vec()));
             file_ops(caps, r, &title, (chunk, opts.into), &files[0].name, &mut ops)?;
+            match c {
+                Content::File(_, e, _) => warnings.push(kept_unopened_words(caps, e)),
+                Content::Mp3(_, m, _) if m.tag_differs() && caps.mp3_first_frame.value() == Some(true) => {
+                    warnings.push(mp3_first_frame_words(caps));
+                }
+                _ => {}
+            }
+            let media = matches!(
+                c,
+                Content::Mp3(..) | Content::Aac(..) | Content::ThreeGp(..) | Content::File(..)
+            );
+            if media && route.transport == Transport::Fbus {
+                warnings.extend(cable_time_words(b.len() as u64));
+            }
         }
     }
     let before = caps
@@ -751,6 +891,20 @@ pub fn plan_route(
         }
     }
     Ok(plan)
+}
+
+/// The path of the folder `into` names.
+fn into_path(into: &PutInto) -> String {
+    let names: Vec<&str> = into.path.iter().map(String::as_str).collect();
+    phonet::path(&names, "")
+}
+
+/// Why `content`, of no kind the build takes, is refused where no folder was chosen for it, in the phone's terms.
+fn refusal_of(content: &Content, caps: &ContentCaps) -> String {
+    match content {
+        Content::File(_, ext, _) => unopened_words(caps, ext),
+        c => no_route(caps, c.kind(), "which is not open here"),
+    }
 }
 
 /// The path of the folder a file by path goes into: the one `into` names, else the build's for `role`.
@@ -795,6 +949,17 @@ fn file_ops(
             ops.push(PcOp::FsPathFree { path: path.clone() });
             ops.push(PcOp::FsPathWriteFile { path, file: 0, chunk });
         }
+        InstallRecipe::FsPathInto => {
+            let i = into.ok_or_else(|| Refusal::new(what, "no folder was chosen for it"))?;
+            let dir = into_path(i);
+            let path = format!("{dir}\\{name}");
+            ops.push(PcOp::FsPathCheckFolder {
+                path: dir,
+                name: own(i),
+            });
+            ops.push(PcOp::FsPathFree { path: path.clone() });
+            ops.push(PcOp::FsPathWriteFile { path, file: 0, chunk });
+        }
         InstallRecipe::FsFile { folder, fs_type } => {
             let (id, name) = match into {
                 Some(i) => (i.id, own(i)),
@@ -814,7 +979,7 @@ fn file_ops(
             });
         }
         InstallRecipe::ObexFolderFile { folder } => {
-            let aliases = folder_of(caps, folder, what)?.aliases;
+            let aliases = folder_of(caps, folder, what)?.browsed();
             ops.push(PcOp::ObexConnect {
                 target: ObexTarget::FolderBrowsing,
             });

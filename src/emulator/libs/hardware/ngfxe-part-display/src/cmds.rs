@@ -7,7 +7,7 @@
 //! counted ([`Lcd::n_unknown_cmds`](crate::Lcd::n_unknown_cmds)), each slot with the driver's name and its measured
 //! operand count, to diff against the drivers' scripts.
 //!
-//! The serial table models 28 opcodes (L1) and decodes 45 inert (L0): the vendor banks of the LDS172 power-on and
+//! The serial table models 28 opcodes (L1) and decodes 46 inert (L0): the vendor banks of the LDS172 power-on and
 //! resume scripts and the X4 resume program, so a wake cycle reads in the driver's names rather than as model gaps.
 //! Handlers take only the panel, which enforces the deferred-action rule: nothing else of the machine is in scope, so
 //! no handler can re-enter it.
@@ -52,6 +52,9 @@ pub mod op {
     pub const PASET: u8 = 0x2B;
     /// Memory write: streaming pixel data \[C\].
     pub const RAMWR: u8 = 0x2C;
+    /// Colour set: the levels of the 8-bit pixels' red, green and blue, 16 of each \[C:fw: RH-64's 07.02,
+    /// `0x0110350C`\]. They are the straight ones, so the pixels are widened without it.
+    pub const RGBSET: u8 = 0x2D;
     /// Partial area: start, end \[C\].
     pub const PTLAR: u8 = 0x30;
     /// Sent as `32 01 01 82 82` by the parallel panels' power-on (05.50 `0x09595C`, 04.44 `0x469334`) \[C:fw\]. Not a
@@ -85,8 +88,12 @@ pub mod op {
     pub const RDDID2: u8 = 0xDB;
     /// Read ID3.
     pub const RDDID3: u8 = 0xDC;
+    /// The monochrome controller's fourth identification bit.
+    pub const RDDID4: u8 = 0xDD;
+    /// The monochrome controller's voltage monitor: whether its pump works.
+    pub const MONO_RDPUMP: u8 = 0xDF;
 
-    /// The monochrome controller's first page-select command: `MONO_PAGE..MONO_PAGE + 5` select pages 0..5.
+    /// The monochrome controller's page-select command, the page in its low four bits: `MONO_PAGE..=MONO_PAGE + 0x0F`.
     pub const MONO_PAGE: u8 = 0xB0;
     /// The monochrome controller's high-column command base: `MONO_COL_HI..MONO_COL_HI + 0x0F` select column bits 4..7.
     pub const MONO_COL_HI: u8 = 0x10;
@@ -100,6 +107,12 @@ pub mod op {
     pub const MONO_INVOFF: u8 = 0xA6;
     /// Monochrome inverse display mode.
     pub const MONO_INVON: u8 = 0xA7;
+    /// The monochrome controller shows its RAM.
+    pub const MONO_ALLPOFF: u8 = 0xA4;
+    /// Every point of the monochrome glass on, whatever the RAM holds.
+    pub const MONO_ALLPON: u8 = 0xA5;
+    /// The monochrome controller's software reset.
+    pub const MONO_RESET: u8 = 0xE2;
     /// The monochrome controller's contrast, coarse: `MONO_RATIO..MONO_RATIO + 7` set its voltage regulator's resistor
     /// ratio.
     pub const MONO_RATIO: u8 = 0x20;
@@ -194,6 +207,8 @@ const ENTRIES: &[CmdSpec] = &[
     l1(op::RDDID1, "RDDID1", 0, Some(lcd::h_rddid1), None),
     l1(op::RDDID2, "RDDID2", 0, Some(lcd::h_rddid2), None),
     l1(op::RDDID3, "RDDID3", 0, Some(lcd::h_rddid3), None),
+    // --- the 98 × 70 module's power-on ---
+    inert(op::RGBSET, "RGBSET", 48), // 0 4 9 .. 31 twice, 0 9 18 .. 63 twice, 0 10 21 31 four times
     // --- LDS172 straight-line driver, power-on ---
     inert(0x0E, "LDS172_VND_0E", 0), // always precedes 0xBA
     inert(0xB0, "LDS172_VND_B0", 0),
@@ -304,11 +319,19 @@ const MONO_ENTRIES: &[CmdSpec] = &[
     l1(op::MONO_DISPON, "MONO_DISPON", 0, Some(lcd::h_mono_command), None),
     l1(op::MONO_INVOFF, "MONO_INVOFF", 0, Some(lcd::h_mono_command), None),
     l1(op::MONO_INVON, "MONO_INVON", 0, Some(lcd::h_mono_command), None),
-    // The rest of the set-up the firmware sends at power-on and every four seconds, always the same bytes [C:run]:
-    // `AF A6 A4 40 C0 EE 2F 21 92 A3`. The names are the public command set's of the controllers with these codes [R].
-    // Each here is the setting the picture is drawn by already; another value of the same command (all points on, a
+    l1(op::MONO_ALLPOFF, "MONO_ALLPOFF", 0, Some(lcd::h_mono_command), None),
+    l1(op::MONO_ALLPON, "MONO_ALLPON", 0, Some(lcd::h_mono_command), None),
+    l1(op::MONO_RESET, "MONO_RESET", 0, Some(lcd::h_mono_command), None),
+    // one bit a read; a panel that doesn't drive the read line answers none
+    l1(op::RDDID1, "RDDID1", 0, Some(lcd::h_rddid1), None),
+    l1(op::RDDID2, "RDDID2", 0, Some(lcd::h_rddid2), None),
+    l1(op::RDDID3, "RDDID3", 0, Some(lcd::h_rddid3), None),
+    l1(op::RDDID4, "RDDID4", 0, Some(lcd::h_rddid4), None),
+    l1(op::MONO_RDPUMP, "MONO_RDPUMP", 0, Some(lcd::h_rdpump), None),
+    // The rest of the set-up the 84 × 48 panel's firmware sends at power-on and every four seconds, always the same
+    // bytes [C:run]: `AF A6 A4 40 C0 EE 2F 21 92 A3`. The names are the public command set's of the controllers with
+    // these codes [R]. Each here is the setting the picture is drawn by already; another value of the same command (a
     // start line, the reversed scan) stays absent, and is counted.
-    inert(0xA4, "MONO_ALLPOFF", 0),
     inert(0x40, "MONO_LINE0", 0),
     inert(0xC0, "MONO_SCAN", 0),
     inert(0xEE, "MONO_RMWEND", 0),
@@ -345,12 +368,12 @@ static PARALLEL_INDEX: [u8; 256] = index(PARALLEL_ENTRIES);
 /// The entry for `op` in table `set`, or `None` for an absent slot (the discovery hook).
 #[must_use]
 pub fn cmd_spec_in(set: CmdSet, op: u8) -> Option<&'static CmdSpec> {
-    if set == CmdSet::Mono {
+    if matches!(set, CmdSet::Mono(_)) {
         let i = if (op::MONO_COL_LO..=0x0F).contains(&op) {
             Some(0)
         } else if (op::MONO_COL_HI..=0x1F).contains(&op) {
             Some(1)
-        } else if (op::MONO_PAGE..=0xB7).contains(&op) {
+        } else if (op::MONO_PAGE..=0xBF).contains(&op) {
             Some(2)
         } else {
             let op = match op {
@@ -365,7 +388,7 @@ pub fn cmd_spec_in(set: CmdSet, op: u8) -> Option<&'static CmdSpec> {
     let (index, entries) = match set {
         CmdSet::Serial => (&INDEX, ENTRIES),
         CmdSet::Parallel => (&PARALLEL_INDEX, PARALLEL_ENTRIES),
-        CmdSet::Mono => unreachable!("monochrome table handled above"),
+        CmdSet::Mono(_) => unreachable!("monochrome table handled above"),
     };
     match index[usize::from(op)] {
         0 => None,
@@ -379,7 +402,7 @@ pub fn counts_in(set: CmdSet) -> (usize, usize) {
     let entries = match set {
         CmdSet::Serial => ENTRIES,
         CmdSet::Parallel => PARALLEL_ENTRIES,
-        CmdSet::Mono => MONO_ENTRIES,
+        CmdSet::Mono(_) => MONO_ENTRIES,
     };
     let l1 = entries.iter().filter(|e| e.rung == Rung::L1).count();
     (l1, entries.len() - l1)
@@ -392,7 +415,7 @@ mod tests {
     #[test]
     fn the_table_has_its_recorded_shape() {
         let serial = |op| cmd_spec_in(CmdSet::Serial, op);
-        assert_eq!(counts_in(CmdSet::Serial), (28, 45), "28 modelled and 45 inert");
+        assert_eq!(counts_in(CmdSet::Serial), (28, 46), "28 modelled and 46 inert");
         assert!(serial(0x00).is_none(), "an all-zero slot is absent, not opcode 0");
         assert!(serial(0x99).is_none());
         let ramwr = serial(op::RAMWR).unwrap();

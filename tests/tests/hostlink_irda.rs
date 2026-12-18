@@ -3,14 +3,14 @@
 //! The infrared port as a PC uses it, on every target build: the phone's IrDA transceiver on a TCP port (`--ir-tcp`),
 //! the Rust peer (`ngfxe_pc_tcp::irda`) as the PC, a scripted user (`--scenario`) on the phone:
 //!
-//! - send (RH-20, NPL-5): Gallery › a picture › Options › Send › Via infrared; the object arrives whole (its OBEX
-//!   Length) under the picture's name. RM-37's Send makes a multimedia message instead, so it is not run.
+//! - send (RH-20, NPL-5, RM-30): Gallery › a picture › Options › Send › Via infrared; the object arrives whole (its
+//!   OBEX Length) under the picture's name. RM-37's Send makes a multimedia message instead, so it is not run.
 //! - receive: Infrared on, the peer pushes a vCard, the phone accepts it (OBEX success) and announces it, and the
 //!   scenario opens it. On the 8310 this is the one flow: it keeps a card in its phone book and has no place for
 //!   pictures.
 //! - picture: the same with a 147-byte GIF. RM-37 takes pictures only through its PC Suite file-transfer service,
 //!   whose root the file manager refuses (OBEX Bad Request), so the push names a Gallery folder as PC Suite does
-//!   (`predefgallery/predefgraphics/NAME`); RH-20 and NPL-5 take a bare name into Received files.
+//!   (`predefgallery/predefgraphics/NAME`); RH-20, NPL-5 and RM-30 take a bare name into Received files.
 //!
 //! Each flow is an ignored trial (the `long` tier); the phone is `ngfxe run` (`src/hostlink.rs`). `NGFXE_LINK_EXE`
 //! drives another `ngfxe` binary; `NGFXE_LINK_BUILDS` narrows the builds; `NGFXE_LINK_KEEP` keeps each flow's files
@@ -83,30 +83,41 @@ fn send_script(folder_down: usize) -> String {
         + "screen sending new settle=13M timeout=1500M\nwait 600M\nmark after\nend\n"
 }
 
-/// The 5140's send: Menu › Gallery (item 5) › Graphics (third) › Clip-arts › its first file › Options › Send (second) ›
-/// Via infrared (second), selecting with the five-way key's centre. Folders are judged by their title bars, past the
-/// "opening" note.
-fn send_script_npl5() -> String {
+/// The send of the phones with a five-way key, whose centre selects: Menu › Gallery (item 5) › Graphics, `graphics` below
+/// the first folder › Clip-arts, `clip_arts` below the first › its first file › Options › Send, `send` below the first ›
+/// Via infrared (second). Folders are judged by their title bars, past the "opening" note.
+fn send_script_centre(graphics: usize, clip_arts: usize, send: usize) -> String {
     const TITLE: &str = "region=0,0,128,12 still=0,0,128,12 new timeout=1500M";
+    let pick = if clip_arts > 0 {
+        keys("down", clip_arts) + "screen clip-arts-item new\n"
+    } else {
+        String::new()
+    };
     String::from(IDLE)
         + "key select\nscreen menu new\n"
         + &keys("down", 4)
         + "screen gallery-item new\nkey select\nscreen folders new\n"
-        + &keys("down", 2)
+        + &keys("down", graphics)
         + "screen folder-item new\nkey select\n"
-        + &format!("screen graphics {TITLE}\nkey select\nscreen clip-arts {TITLE}\n")
-        + "key lsk\nscreen options new\nkey down\nscreen options-send new\n"
+        + &format!("screen graphics {TITLE}\n{pick}key select\nscreen clip-arts {TITLE}\n")
+        + "key lsk\nscreen options new\n"
+        + &keys("down", send)
+        + "screen options-send new\n"
         + "key select\nscreen send-menu new timeout=1500M\nkey down\n"
         + "screen send-ir new\nkey select\n"
         + "screen sending new settle=13M timeout=1500M\nwait 600M\nmark after\nend\n"
 }
 
 /// Infrared on (the macro `infrared-on` in `tests/scenarios/menus/<set>.toml`), wait for the push, then Show it
-/// (`select` on the 5140, the left soft key elsewhere), expanded as `--scenario` reads it. `None` for a menu set with
-/// no such path.
+/// (`select` on the 5140 and the 6020, the left soft key elsewhere), expanded as `--scenario` reads it. `None` for a
+/// menu set with no such path.
 fn receive_script(build: &str) -> Option<String> {
     let menus = ngfxe_tests::builds().get(build)?.menus;
-    let show = if menus == "npl5" { "select" } else { "lsk" };
+    let show = if matches!(menus, "npl5" | "rm30") {
+        "select"
+    } else {
+        "lsk"
+    };
     let still = still(menus);
     let script = String::from(IDLE)
         + "use infrared-on\n"
@@ -133,7 +144,7 @@ fn flows(b: &Build) -> Vec<Flow> {
     };
     let pic = match b.menus.as_str() {
         "rm37" => Some("predefgallery/predefgraphics/ngfxe.gif"),
-        "rh20" | "npl5" => Some("ngfxe.gif"),
+        "rh20" | "npl5" | "rm30" => Some("ngfxe.gif"),
         "nhm7" => None,
         _ => return Vec::new(),
     };
@@ -161,13 +172,20 @@ fn flows(b: &Build) -> Vec<Flow> {
             },
         );
     }
-    if b.menus == "npl5" {
+    // the five-way phones: the 5140's Graphics is the third folder and opens on Clip-arts, the 6020's the fourth and
+    // opens on Frames; Send is the second and the third of the picture's options
+    let centre = match b.menus.as_str() {
+        "npl5" => Some(send_script_centre(2, 0, 1)),
+        "rm30" => Some(send_script_centre(3, 1, 2)),
+        _ => None,
+    };
+    if let Some(script) = centre {
         out.insert(
             0,
             Flow {
                 name: "send",
                 peer_receives: true,
-                script: send_script_npl5(),
+                script,
                 object: None,
             },
         );
@@ -342,7 +360,7 @@ fn flows_are_the_recorded_ones() -> Result<(), Failed> {
     let want = builds
         .iter()
         .map(|b| match b.menus.as_str() {
-            "rh20" | "npl5" => 3,
+            "rh20" | "npl5" | "rm30" => 3,
             "rm37" => 2,
             "nhm7" => 1,
             _ => 0,

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! What a host keeps, by kind ([`StorageUse`], *Storage…*'s rows): [`super::Event::Storage`] answers
-//! [`super::Command::Storage`], [`super::Command::RemoveLeftovers`] and [`super::Command::ClearData`].
+//! [`super::Command::Storage`], [`super::Command::RemoveLeftovers`], [`super::Command::ClearData`] and
+//! [`super::Command::ClearCache`].
 
 use serde::{Deserialize, Serialize};
 
@@ -16,7 +17,7 @@ pub enum StorageKind {
     Images,
     /// Downloads of flash images not finished (a part each).
     Downloads,
-    /// The DSP translator's profiles (`dsp-xlat/`).
+    /// The start-up cache: the DSP translator's profiles (`dsp-xlat/`) and the translators' stores (`xlat/`).
     Dsp,
     /// Imported skins and skin drafts.
     Skins,

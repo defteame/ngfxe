@@ -1,0 +1,326 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The sound's way out of the companion: which output carries the codec's sound, whether the microphone's converter is
+//! on with it, and the code of the amplifier before that output, read from the registers as the firmware set them; and
+//! each code's gain in dB from the part's documented table. A node plays the phone's sounds by how far that gain is
+//! from the gain the phone sets on the same way out with its own setting at the default (a board's volume references,
+//! `ngfxe_desc::companion::uem::VolumeRef`). The converters, the amplifiers' noise and their limits are not modelled:
+//! only their steps.
+//!
+//! The UEM family (UEM 4.4, UEMK, UEMK_EDGE): `AudioCtrlR` (0x17) \[C:fw: Phoenix's "UEM Audio" help, (c) 2002 Nokia,
+//! tables 4, 10 and 12; its type library's `EnumUEMAudio_Amp3`\]:
+//!
+//! - bits 9:8 `RXAOSel`: the output, 0 none, 1 EAR, 2 HF, 3 XEAR;
+//! - bits 3:0 `GainCtrl`, "Amplifier 3": "0dB to -30dB in 2dB steps", code k is -2k dB, 0 the loudest, no mute code.
+//!   One amplifier before the output select serves every output;
+//! - bit 13 `ADCEna`: the microphone's converter, on through a call.
+//!
+//! That the enum's value is the register's code is \[D\]: the firmware's writes agree in direction (the 6610i's loudest
+//! ringing volume writes 1, its quietest B; a call's volume key steps the code by one) \[C:run\].
+//!
+//! The UEMEK (its second device, [`crate::uemek`]) \[C:fw: Phoenix's BB4.5 audio routing for the UEME, its UI's
+//! values and the setters of its FN, read for facts\]:
+//!
+//! - `0x17` bit 0 switches the IHF power amplifier (PAOUTP/N) on, bits 5:1 set its gain: "between -40 and +6.0
+//!   decibals in steps of 2 decibals", code k is -40 + 2k dB, 23 the loudest (+6 dB). Its route is separate from the
+//!   other outputs' (the help); the firmware sets the other outputs' select to none while the amplifier plays
+//!   \[C:run\];
+//! - otherwise `0x16` bits 12:10 select the output (0 none, 1 EAR, 2 HF, 3 XEAR, 4 HFR, 6 HF and HFR) and bits 4:0 set
+//!   the left attenuator: "between -50 and 0 decibals in steps of 2 decibals", code k is -2k dB;
+//! - `0x15` bit 7: the microphone's converter ([`crate::uemek::CODEC_MIC`]).
+//!
+//! That device 2's `0x15`, `0x16` and `0x17` are Phoenix's `AudioEnCtrl1R`, `AudioEnCtrl2R` and `AudioPAR` is \[D\]:
+//! every field the firmware touches sits where the tool puts the field of that name, and the firmware's writes move
+//! them as the names say (the 5140's ringing tone on the amplifier at 16, its key tones on EAR at 9, a call's volume
+//! key stepping the attenuator by one) \[C:run\]. No document names the registers.
+
+use crate::uemek;
+use crate::{Uem, reg};
+
+/// An output of the companion that carries the codec's sound.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub enum Output {
+    /// EARP/EARN, the earpiece's bridge.
+    Ear,
+    /// HF (with HFCM), and on a UEMEK HFR: the headset's outputs, or an amplifier's input.
+    Hf,
+    /// XEAR.
+    Xear,
+    /// A UEMEK's IHF power amplifier, PAOUTP/PAOUTN.
+    Pa,
+}
+
+/// Where the codec's sound goes now and the code of its amplifier.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct SoundOut {
+    /// The output.
+    pub output: Output,
+    /// Whether the microphone's converter is on as well: a call, or a recording.
+    pub mic: bool,
+    /// The amplifier's code ([`gain_db`]).
+    pub code: u8,
+}
+
+/// `AudioCtrlR`'s `RXAOSel`, bits 9:8.
+const RXAOSEL_SHIFT: u32 = 8;
+/// `AudioCtrlR`'s `GainCtrl`, bits 3:0.
+const GAIN_CTRL: u16 = 0x000F;
+/// The UEMEK's output select in `0x16`, bits 12:10.
+const EK_OUT_SHIFT: u32 = 10;
+/// The UEMEK's left attenuator in `0x16`, bits 4:0.
+const EK_LEFT: u16 = 0x001F;
+/// The UEMEK's amplifier register, `0x17`.
+const EK_PA_REG: usize = uemek::CAL_REG;
+/// `0x17` bit 0: the amplifier on.
+const EK_PA_ON: u16 = 0x0001;
+
+/// The gain of `code` on `output`, in dB: -40 + 2·code on the UEMEK's amplifier, -2·code on every other output.
+#[must_use]
+pub const fn gain_db(output: Output, code: u8) -> i32 {
+    match output {
+        Output::Pa => -40 + 2 * code as i32,
+        Output::Ear | Output::Hf | Output::Xear => -2 * code as i32,
+    }
+}
+
+/// `10^(2k/20)` in Q16 for `k` = -30..=30: the gain of `2k` dB, rounded.
+#[rustfmt::skip]
+const TWO_DB_Q16: [u32; 61] = [
+    66, 83, 104, 131, 165, 207, 261, 328, 414, 521, 655, 825, 1_039, 1_308, 1_646, 2_072, 2_609, 3_285, 4_135, 5_206,
+    6_554, 8_250, 10_387, 13_076, 16_462, 20_724, 26_090, 32_846, 41_350, 52_057, 65_536, 82_505, 103_868, 130_762,
+    164_619, 207_243, 260_904, 328_458, 413_504, 520_571, 655_360, 825_049, 1_038_676, 1_307_615, 1_646_190,
+    2_072_430, 2_609_035, 3_284_581, 4_135_042, 5_205_710, 6_553_600, 8_250_494, 10_386_756, 13_076_151, 16_461_899,
+    20_724_303, 26_090_352, 32_845_807, 41_350_421, 52_057_095, 65_536_000,
+];
+
+/// The gain of `db` dB in Q16 (65,536 is 0 dB), for the even `db` the tables give, held within -60..=60 dB; an odd
+/// `db` takes the even one below it.
+#[must_use]
+pub const fn q16(db: i32) -> u32 {
+    let k = if db < -60 {
+        -30
+    } else if db > 60 {
+        30
+    } else {
+        db.div_euclid(2)
+    };
+    TWO_DB_Q16[(k + 30) as usize]
+}
+
+impl Uem {
+    /// Where the codec's sound goes and the code of its amplifier; `None` while no output is selected (the FM
+    /// receiver's route on the UEM family, or nothing on).
+    #[must_use]
+    pub fn sound_out(&self) -> Option<SoundOut> {
+        if let Some(ek) = self.uemek() {
+            let mic = ek.reg[uemek::CODEC_REG] & uemek::CODEC_MIC != 0;
+            let pa = ek.reg[EK_PA_REG];
+            if pa & EK_PA_ON != 0 {
+                return Some(SoundOut {
+                    output: Output::Pa,
+                    mic,
+                    code: ((pa >> 1) & 0x1F) as u8,
+                });
+            }
+            let sel = ek.reg[uemek::INPUT_REG];
+            let output = match (sel >> EK_OUT_SHIFT) & 7 {
+                1 => Output::Ear,
+                2 | 4 | 6 => Output::Hf,
+                3 => Output::Xear,
+                _ => return None,
+            };
+            return Some(SoundOut {
+                output,
+                mic,
+                code: (sel & EK_LEFT) as u8,
+            });
+        }
+        let r = self.reg[reg::AUDIO_CTRL];
+        let output = match (r >> RXAOSEL_SHIFT) & 3 {
+            1 => Output::Ear,
+            2 => Output::Hf,
+            3 => Output::Xear,
+            _ => return None,
+        };
+        Some(SoundOut {
+            output,
+            mic: r & crate::audio::MIC_ON != 0,
+            code: (r & GAIN_CTRL) as u8,
+        })
+    }
+}
+
+/// 0 dB in Q16: a sound as its words come.
+pub const AS_IT_COMES: u32 = 1 << 16;
+
+/// The gain the codec's sound plays at now against the phone's defaults, Q16: the gain of the code on its way out
+/// (`now`) less the gain of the default on the same output in the same microphone state (`defaults`, a board's
+/// references). [`AS_IT_COMES`] while nothing is selected or the board has no default for that way out.
+#[must_use]
+pub fn volume_q16(defaults: &[SoundOut], now: Option<SoundOut>) -> u32 {
+    let Some(now) = now else {
+        return AS_IT_COMES;
+    };
+    match defaults.iter().find(|d| d.output == now.output && d.mic == now.mic) {
+        Some(d) => q16(gain_db(now.output, now.code) - gain_db(d.output, d.code)),
+        None => AS_IT_COMES,
+    }
+}
+
+/// `pcm` at `gain` (Q16), rounded and held within 16 bits; at [`AS_IT_COMES`] it is not touched.
+pub fn scale(pcm: &mut [i16], gain: u32) {
+    if gain == AS_IT_COMES {
+        return;
+    }
+    for x in pcm {
+        let y = (i64::from(*x) * i64::from(gain) + 0x8000) >> 16;
+        *x = y.clamp(i64::from(i16::MIN), i64::from(i16::MAX)) as i16;
+    }
+}
+
+/// A tone's peak `level` (Q15) at `gain` (Q16), rounded and held at full scale (32,767); at [`AS_IT_COMES`] it is not
+/// touched.
+#[must_use]
+pub const fn scale_level(level: u16, gain: u32) -> u16 {
+    if gain == AS_IT_COMES {
+        return level;
+    }
+    let y = (level as u64 * gain as u64 + 0x8000) >> 16;
+    if y > 32_767 { 32_767 } else { y as u16 }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Backend;
+
+    #[test]
+    fn the_table_is_two_db_a_step() {
+        // 2 dB as an amplitude, 10^(2/20); row 30 is 0 dB
+        const STEP: f64 = 1.258_925_411_794_167_2;
+        let mut up = 1.0f64;
+        for k in 0..=30 {
+            assert_eq!(TWO_DB_Q16[30 + k], (65_536.0 * up).round() as u32, "+{} dB", 2 * k);
+            assert_eq!(TWO_DB_Q16[30 - k], (65_536.0 / up).round() as u32, "-{} dB", 2 * k);
+            up *= STEP;
+        }
+        assert_eq!(q16(0), AS_IT_COMES);
+        assert_eq!(q16(-6), 32_846);
+        // an odd dB takes the even one below it; beyond the table, its end
+        assert_eq!(q16(-1), q16(-2));
+        assert_eq!(q16(-90), q16(-60));
+        assert_eq!(q16(90), q16(60));
+    }
+
+    #[test]
+    fn each_output_has_its_table() {
+        assert_eq!(gain_db(Output::Ear, 0), 0);
+        assert_eq!(gain_db(Output::Xear, 15), -30);
+        assert_eq!(gain_db(Output::Pa, 0), -40);
+        assert_eq!(gain_db(Output::Pa, 23), 6);
+    }
+
+    fn uem(b: Backend) -> Uem {
+        Uem::new(b, 26_000_000).expect("a power chip")
+    }
+
+    #[test]
+    fn the_uem_family_reads_audio_ctrl() {
+        let mut u = uem(Backend::Uem44);
+        assert_eq!(u.sound_out(), None, "nothing selected at reset");
+        // XEAR at code 4, then the earpiece at 9 with the microphone's converter
+        u.reg[reg::AUDIO_CTRL] = (3 << RXAOSEL_SHIFT) | 4;
+        assert_eq!(
+            u.sound_out(),
+            Some(SoundOut {
+                output: Output::Xear,
+                mic: false,
+                code: 4
+            })
+        );
+        u.reg[reg::AUDIO_CTRL] = crate::audio::MIC_ON | (1 << RXAOSEL_SHIFT) | 9;
+        assert_eq!(
+            u.sound_out(),
+            Some(SoundOut {
+                output: Output::Ear,
+                mic: true,
+                code: 9
+            })
+        );
+    }
+
+    #[test]
+    fn the_uemek_reads_its_second_device() {
+        let mut u = uem(Backend::Uemek);
+        let ek = u.uemek_mut().expect("its second device");
+        ek.reg[uemek::INPUT_REG] = (1 << EK_OUT_SHIFT) | (7 << 5) | 7;
+        ek.reg[uemek::CODEC_REG] |= uemek::CODEC_MIC;
+        assert_eq!(
+            u.sound_out(),
+            Some(SoundOut {
+                output: Output::Ear,
+                mic: true,
+                code: 7
+            }),
+            "the left attenuator, not the right"
+        );
+        // the amplifier on takes the sound whatever the select says
+        let ek = u.uemek_mut().expect("its second device");
+        ek.reg[uemek::CODEC_REG] &= !uemek::CODEC_MIC;
+        ek.reg[EK_PA_REG] = (19 << 1) | EK_PA_ON;
+        assert_eq!(
+            u.sound_out(),
+            Some(SoundOut {
+                output: Output::Pa,
+                mic: false,
+                code: 19
+            })
+        );
+        let ek = u.uemek_mut().expect("its second device");
+        ek.reg[EK_PA_REG] = 0;
+        ek.reg[uemek::INPUT_REG] = 25;
+        assert_eq!(u.sound_out(), None, "no output selected");
+    }
+
+    const fn at(output: Output, mic: bool, code: u8) -> SoundOut {
+        SoundOut { output, mic, code }
+    }
+
+    #[test]
+    fn a_sound_at_its_default_comes_as_it_is() {
+        let defaults = [
+            at(Output::Ear, false, 7),
+            at(Output::Xear, false, 4),
+            at(Output::Ear, true, 0xA),
+        ];
+        // each at its default, and the call apart from the key tones on the same output
+        for d in defaults {
+            assert_eq!(volume_q16(&defaults, Some(d)), AS_IT_COMES, "{d:?}");
+        }
+        assert_eq!(volume_q16(&defaults, Some(at(Output::Ear, true, 8))), q16(4));
+        assert_eq!(volume_q16(&defaults, Some(at(Output::Ear, false, 10))), q16(-6));
+        assert_eq!(volume_q16(&defaults, Some(at(Output::Xear, false, 0))), q16(8));
+        // a way out with no default, and none
+        assert_eq!(volume_q16(&defaults, Some(at(Output::Hf, false, 3))), AS_IT_COMES);
+        assert_eq!(volume_q16(&defaults, None), AS_IT_COMES);
+        assert_eq!(volume_q16(&[], Some(at(Output::Ear, false, 15))), AS_IT_COMES);
+        // the amplifier's steps rise with the code
+        let pa = [at(Output::Pa, false, 16)];
+        assert_eq!(volume_q16(&pa, Some(at(Output::Pa, false, 19))), q16(6));
+    }
+
+    #[test]
+    fn scaling_rounds_and_holds_within_sixteen_bits() {
+        let mut pcm = [1_000i16, -1_000, 30_000, -30_000, 0];
+        scale(&mut pcm, AS_IT_COMES);
+        assert_eq!(pcm, [1_000, -1_000, 30_000, -30_000, 0]);
+        scale(&mut pcm, q16(6));
+        assert_eq!(pcm, [1_995, -1_995, i16::MAX, i16::MIN, 0]);
+        let mut pcm = [1_000i16, -1_000];
+        scale(&mut pcm, q16(-6));
+        assert_eq!(pcm, [501, -501]);
+        assert_eq!(scale_level(16_384, AS_IT_COMES), 16_384);
+        assert_eq!(scale_level(16_384, q16(-6)), 8_212);
+        assert_eq!(scale_level(30_000, q16(6)), 32_767);
+    }
+}

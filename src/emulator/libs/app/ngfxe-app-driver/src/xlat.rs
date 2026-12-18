@@ -17,11 +17,20 @@ pub(crate) fn xlat_profile(s: &Session) -> Option<Vec<u8>> {
     })
 }
 
-/// The running phone's DSP translator's report (blocks entered, instructions run translated, blocks made, the warm
-/// start: the process's work, never state), when one is set: the first DSP slot's inspector of that name.
+/// The running phone's DSP translators' reports (blocks entered, instructions run translated, blocks made, the warm
+/// start: the process's work, never state), when one is set: every DSP slot's inspector of that name, one report after
+/// another in the slots' order (a phone with two DSPs has two; the first's first line leads).
 #[must_use]
 pub(crate) fn xlat_report(s: &Session) -> Option<String> {
-    text_of(s, names::XLAT_REPORT)
+    let all: Vec<String> = s
+        .inspect_all(names::XLAT_REPORT)
+        .into_iter()
+        .filter_map(|(_, i)| match i {
+            Inspection::Text(t) => Some(t),
+            _ => None,
+        })
+        .collect();
+    (!all.is_empty()).then(|| all.join("\n"))
 }
 
 /// The running phone's MCU translator's report (its runs and steps, the blocks made: the process's work, never state),

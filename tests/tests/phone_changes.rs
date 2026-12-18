@@ -90,15 +90,13 @@ impl Phone {
     /// The phone's files in its flash, once it has written what it was told.
     fn files(&mut self) -> (Reader, FilesView) {
         self.rest(12);
-        let media = self.d.s.media();
-        let (_, nor) = media.first().expect("the phone's flash");
         let mut r = Reader::new("");
         let head = Head {
             whole: true,
             followed: true,
             ..Head::default()
         };
-        r.flash(head, nor.whole().expect("read whole").into_owned());
+        r.flash(head, self.d.flash());
         assert_eq!(r.error(), None, "{}", self.test);
         let v = r.view();
         (r, v)
@@ -224,8 +222,8 @@ fn named<'v>(v: &'v FilesView, name: &str) -> Option<&'v PhoneFile> {
 fn photo(build: &str) -> &'static str {
     match build.split('-').next().unwrap_or_default() {
         "rh20" => "lsk down down down down down lsk lsk lsk lsk",
-        "npl5" => "select down down down down down select select select select",
-        "rh37" => "select down down down down down select select select",
+        "npl5" | "rh12" => "select down down down down down select select select select",
+        "rh37" | "rm30" => "select down down down down down select select select",
         _ => "lsk down down down down down down lsk lsk lsk",
     }
 }
@@ -255,7 +253,7 @@ const SAVES: &str = "NgSaves";
 /// Java apps deleted over the cable (module head). How many came with the phone, or that none is offered.
 fn java_apps(p: &mut Phone, build: &str) -> String {
     let test = p.test.clone();
-    let lists = matches!(build.split('-').next(), Some("npl5" | "rh37"));
+    let lists = matches!(build.split('-').next(), Some("npl5" | "rh12" | "rh37" | "rm30"));
     if !lists {
         // 7 December 2026, 10:30: a 6220 whose clock is not set asks for the time on the way to its games
         let set = isi::request(1, &[0, 1, 1, 12, 1, 3, 7, 0xEA, 12, 7, 10, 30, 0, 0]);
@@ -428,12 +426,18 @@ fn cut_short(p: &mut Phone, folder: &FolderHeld, bytes: &[u8]) {
     assert_eq!(p.delete(vec![held(orphan)]).files, 1, "{test}");
 }
 
+/// [`Phone::open`]'s phone on the heap, made in a frame of its own: the trial's stays under clippy's stack threshold.
+#[inline(never)]
+fn on_the_heap(test: &str, build: &str, die: &std::path::Path) -> Box<Phone> {
+    Box::new(Phone::open(test, build, die))
+}
+
 fn trial(build: &str) {
     let test = format!("phone_changes::{build}");
     let Some(die) = ngfxe_tests::selected_die_or_skip(&test, build) else {
         return;
     };
-    let mut p = Phone::open(&test, build, &die);
+    let mut p = on_the_heap(&test, build, &die);
     let (_, first) = p.files();
 
     // put: into the camera's folder
@@ -579,5 +583,11 @@ trials! {
     phone_changes_on_rh19_v0631 => "rh19-v0631";
     phone_changes_on_rh20_0634 => "rh20-0634";
     phone_changes_on_rh37_v0622 => "rh37-v0622";
+    phone_changes_on_rm30_v0522 => "rm30-v0522";
     phone_changes_on_rm37_0440 => "rm37-0440";
+}
+
+#[cfg(feature = "tiku")]
+trials! {
+    phone_changes_on_rh12_v0550 => "rh12-v0550";
 }

@@ -7,7 +7,7 @@
 //!
 //! ```text
 //! record 157 (0x9D), sub = object id -> the 0xE8-byte object:
-//!   +0x00 UCS-2BE name (0xC8 bytes)   +0xC8 timestamp {u16 year, u8 month, day, hour, minute, second, 0}
+//!   +0x00 UCS-2 name (0xC8 bytes)     +0xC8 timestamp {u16 year, u8 month, day, hour, minute, second, 0}
 //!   +0xD0 u32 size (0: not recorded)  +0xD4 u16 data sub   +0xD6 u16 data record (158, or 19 for Messages)
 //!   +0xD8 u32 type (2 = folder, else the FMAN type)       +0xDC u32 parent (0x0001nnnn; the root 0x0FFFFFFF)
 //!   +0xE0 u8 attrs[4]   +0xE4 u32 flags;   a folder's tail: {u32 length, u32 3, {u16 words, id}...}: its children
@@ -16,6 +16,9 @@
 //! record 19 (0x13) and record 18 (0x12) hold a message's and a Java app's bytes the same way \[C:run: a multimedia
 //!   message received on a 6220, the 3220's Java apps\]
 //! ```
+//!
+//! Every number is big-endian, the name's letters too; on a little-endian phone they are all little-endian, and a folder's
+//! tail is a list of 32-bit ids \[C:run: the 6230's 05.50\].
 //!
 //! Every rule is the reference FileManager reader's, so the files can be held to it one by one: objects from the live
 //! records the scan found (a later object with the same id replaces an earlier one; an object shorter than `0xE8` bytes is
@@ -33,8 +36,7 @@ use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use ngfxe_bytes::endian::{be_u16, be_u32};
-use ngfxe_fw_core::Endian;
+use ngfxe_bytes::endian::Order;
 use ngfxe_fw_core::entry::{OddByte, until_nul, utf16_lossy};
 
 use crate::store::{FRAG_MASTER, FRAG_SIMPLE, RecordRow, Scan, Space, fragment_index};
@@ -89,7 +91,7 @@ pub struct Object {
     pub attrs: [u8; 4],
     /// Its timestamp, unless the year is `0xFFFF`.
     pub time: Option<Timestamp>,
-    /// A folder's children, as their big-endian ids.
+    /// A folder's children, as their ids.
     pub children: Vec<u128>,
 }
 
@@ -101,16 +103,16 @@ impl Object {
     }
 }
 
-/// Decodes a record-157 payload, `None` when it is shorter than an object.
+/// Decodes a record-157 payload whose words are of `order`, `None` when it is shorter than an object.
 #[must_use]
-pub fn decode_object(id: u16, payload: &[u8]) -> Option<Object> {
+pub fn decode_object(id: u16, payload: &[u8], order: Order) -> Option<Object> {
     if payload.len() < OBJ_BYTES {
         return None;
     }
-    // UTF-16BE, NUL-padded
-    let name = until_nul(utf16_lossy(payload.get(..0xC8)?, Endian::Big, OddByte::Replace));
+    // UTF-16, NUL-padded
+    let name = until_nul(utf16_lossy(payload.get(..0xC8)?, order, OddByte::Replace));
     let ts = payload.get(0xC8..0xD0)?;
-    let year = be_u16(ts, 0)?;
+    let year = order.u16(ts, 0)?;
     let time = (year != 0xFFFF).then(|| Timestamp {
         year,
         mdhms: [
@@ -121,33 +123,15 @@ pub fn decode_object(id: u16, payload: &[u8]) -> Option<Object> {
             ts.get(6).copied().unwrap_or(0),
         ],
     });
-    let mut children = Vec::new();
     let tail = payload.get(OBJ_BYTES..).unwrap_or_default();
-    if tail.len() >= 8 && be_u32(tail, 4) == Some(3) {
-        let end = tail.len().min(usize::try_from(be_u32(tail, 0)?).unwrap_or(usize::MAX));
-        let mut i = 8usize;
-        while i.saturating_add(2) <= end {
-            let words = usize::from(be_u16(tail, i)?);
-            let stop = i.saturating_add(2).saturating_add(words.saturating_mul(2));
-            if words == 0 || stop > end || words > 8 {
-                break;
-            }
-            let id = tail
-                .get(i.saturating_add(2)..stop)?
-                .iter()
-                .fold(0u128, |a, b| (a << 8) | u128::from(*b));
-            children.push(id);
-            i = stop;
-        }
-    }
     Some(Object {
         id,
         name,
-        size: be_u32(payload, 0xD0)?,
-        data_sub: be_u16(payload, 0xD4)?,
-        data_rec: be_u16(payload, 0xD6)?,
-        typ: be_u32(payload, 0xD8)?,
-        parent: be_u32(payload, 0xDC)?,
+        size: order.u32(payload, 0xD0)?,
+        data_sub: order.u16(payload, 0xD4)?,
+        data_rec: order.u16(payload, 0xD6)?,
+        typ: order.u32(payload, 0xD8)?,
+        parent: order.u32(payload, 0xDC)?,
         attrs: [
             *payload.get(0xE0)?,
             *payload.get(0xE1)?,
@@ -155,8 +139,38 @@ pub fn decode_object(id: u16, payload: &[u8]) -> Option<Object> {
             *payload.get(0xE3)?,
         ],
         time,
-        children,
+        children: children(tail, order)?,
     })
+}
+
+/// The ids in `tail`, what follows a folder's object.
+fn children(tail: &[u8], order: Order) -> Option<Vec<u128>> {
+    let mut children = Vec::new();
+    if tail.len() < 8 || order.u32(tail, 4) != Some(3) {
+        return Some(children);
+    }
+    let end = tail
+        .len()
+        .min(usize::try_from(order.u32(tail, 0)?).unwrap_or(usize::MAX));
+    if order == Order::Little {
+        let ids = tail.get(8..end).unwrap_or_default().chunks_exact(4);
+        return Some(ids.filter_map(|id| order.u32(id, 0)).map(u128::from).collect());
+    }
+    let mut i = 8usize;
+    while i.saturating_add(2) <= end {
+        let words = usize::from(order.u16(tail, i)?);
+        let stop = i.saturating_add(2).saturating_add(words.saturating_mul(2));
+        if words == 0 || stop > end || words > 8 {
+            break;
+        }
+        let id = tail
+            .get(i.saturating_add(2)..stop)?
+            .iter()
+            .fold(0u128, |a, b| (a << 8) | u128::from(*b));
+        children.push(id);
+        i = stop;
+    }
+    Some(children)
 }
 
 /// A record of a data sub.
@@ -173,7 +187,7 @@ type Pieces<'a> = Vec<Piece<'a>>;
 
 /// The bytes of one data sub from its pieces, each piece's at most once, and the pieces' header addresses in their order.
 /// The record the data start at is a live one where there is one, whole or an index.
-fn assemble<'a>(pieces: &Pieces<'a>) -> (Cow<'a, [u8]>, Vec<u32>) {
+fn assemble<'a>(pieces: &Pieces<'a>, order: Order) -> (Cow<'a, [u8]>, Vec<u32>) {
     let start = |live: bool, frag: u8| pieces.iter().find(|p| p.live == live && p.frag == frag);
     let first = [
         (true, FRAG_SIMPLE),
@@ -186,7 +200,7 @@ fn assemble<'a>(pieces: &Pieces<'a>) -> (Cow<'a, [u8]>, Vec<u32>) {
     if let Some(p) = first.filter(|p| p.frag == FRAG_SIMPLE) {
         return (Cow::Borrowed(p.payload), vec![p.addr]);
     }
-    if let Some(addrs) = first.and_then(|p| fragment_index(p.payload)) {
+    if let Some(addrs) = first.and_then(|p| fragment_index(p.payload, order)) {
         let mut by_addr: BTreeMap<u32, &[u8]> = pieces.iter().map(|p| (p.addr, p.payload)).collect();
         let found: Vec<&[u8]> = addrs.iter().map_while(|a| by_addr.remove(a)).collect();
         if found.len() == addrs.len() {
@@ -233,7 +247,7 @@ impl<'a> FileManager<'a> {
                 continue;
             };
             if r.id == REC_OBJ {
-                if let Some(o) = decode_object(r.sub, payload) {
+                if let Some(o) = decode_object(r.sub, payload, space.order()) {
                     objects.insert(r.sub, o);
                 }
             } else if REC_FILES.contains(&r.id) {
@@ -247,7 +261,7 @@ impl<'a> FileManager<'a> {
         }
         let (mut data, mut places) = (BTreeMap::new(), BTreeMap::new());
         for (key, p) in &pieces {
-            let (bytes, at) = assemble(p);
+            let (bytes, at) = assemble(p, space.order());
             data.insert(*key, bytes);
             places.insert(*key, at);
         }
@@ -262,7 +276,7 @@ mod tests {
 
     use alloc::string::ToString;
 
-    use super::{OBJ_BYTES, decode_object};
+    use super::{OBJ_BYTES, Order, decode_object};
 
     fn object(name: &str, typ: u32, parent: u32, size: u32, data_sub: u16, tail: &[u8]) -> Vec<u8> {
         let mut p = alloc::vec![0u8; OBJ_BYTES];
@@ -284,14 +298,14 @@ mod tests {
     #[test]
     fn objects_decode_with_their_children() {
         let tail = [0, 0, 0, 18, 0, 0, 0, 3, 0, 1, 0, 7, 0, 2, 0, 1, 0, 9];
-        let o = decode_object(4, &object("Tones", 2, 0x0001_0001, 0, 0, &tail)).unwrap();
+        let o = decode_object(4, &object("Tones", 2, 0x0001_0001, 0, 0, &tail), Order::Big).unwrap();
         assert_eq!((o.name.as_str(), o.is_folder(), o.parent), ("Tones", true, 0x0001_0001));
         assert_eq!(o.children, [7, 0x0001_0009]);
         assert_eq!(o.time.unwrap().to_string(), "2003-11-03 10:02:00");
-        assert_eq!(decode_object(1, &[0u8; OBJ_BYTES - 1]), None);
+        assert_eq!(decode_object(1, &[0u8; OBJ_BYTES - 1], Order::Big), None);
         // a name ends at its first NUL; a lone surrogate is U+FFFD
         let mut bad = object("Tones", 2, 0x0001_0001, 0, 0, &tail);
         bad[2..4].copy_from_slice(&[0xD8, 0x00]);
-        assert_eq!(decode_object(4, &bad).unwrap().name, "T\u{FFFD}nes");
+        assert_eq!(decode_object(4, &bad, Order::Big).unwrap().name, "T\u{FFFD}nes");
     }
 }

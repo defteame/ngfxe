@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A counter that moves (2026-12-16): the model of the page-addressed monochrome controller knows the identity reads
+# 0xDA to 0xDD (one bit each), the pump's read 0xDF, all points on 0xA5 and the software reset 0xE2, the commands of the
+# PCF8814's family [C:doc: PCF8814 data sheet, 2003, table 10]. The 8310's 06.20 sends 0xDA, 0xDB, 0xDC, 0xDD and 0xDF
+# once at each start, before its set-up, and neither 0xA5 nor 0xE2 [C:run: its UIF command writes logged]. Its module
+# drives no read line, so the five read nothing, as they did while unknown: its driver takes the same path and draws the
+# same. Only its count of unknown display commands drops, by five a start: the `lcd` section's counter (one byte) and
+# each run's `lcd` line. 0xA0 stays unknown. An 8310 snapshot saved by 0.4.5 loads on this tree and walks the menu
+# through the same four screens as one saved by it [C:run]. MACHINE_BEHAVIOUR stays 31: the firmware sees no
+# difference. Every pixel, frame, checkpoint, verdict, step and sound holds; no other build moves.
+
+# The boots, the DR4T trace's and the DSP log's runs: the lcd line, the snapshots' counter.
+expect boot/nhm7-*/*.snap#lcd
+expect boot/nhm7-*/boot.out
+expect dr4t/nhm7-*/dr4t.out
+expect dsp/nhm7-*/dsp.out
+
+# The scenarios: each run's lcd line; the starts' snapshots and their makers' logs.
+expect scenarios/*/nhm7-*/phase*/run.out
+expect scenarios/starts/nhm7-*/*/*.snap#lcd
+allow scenarios/starts/nhm7-*/*/maker-*.txt
+
+# The snapshot plans (--long only, so allowed).
+allow plans/*/nhm7-*/**/*.snap#lcd
+allow plans/*/nhm7-*/**/*.out

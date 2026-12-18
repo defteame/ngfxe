@@ -9,8 +9,8 @@
 //! each id after it is one higher. No camera, so no Photos folder; pictures go to Gallery › Images.
 
 use ngfxe_desc::content::{
-    ContentCaps, ContentKind, ContentLimits, FolderCaps, FsFolder, JavaPlatform, Route, SettingsOta, Transport,
-    TransportCaps,
+    ContentCaps, ContentKind, ContentLimits, FolderCaps, FsFolder, JavaPlatform, Route, SettingsNote, SettingsOta,
+    Transport, TransportCaps,
 };
 use ngfxe_desc::{Ev, Fact};
 
@@ -128,6 +128,7 @@ const fn by_id(role: FsFolder, id: u32, name: &'static str) -> FolderCaps {
     FolderCaps {
         folder: role,
         aliases: &[],
+        browse: None,
         id: Some(id),
         name,
         ev: Ev::c(TREE),
@@ -172,6 +173,16 @@ const JAVA: JavaPlatform = JavaPlatform {
 
 // --- the builds -----------------------------------------------------------------------------------------------------
 
+/// The note the operator's settings bring up, and the presses to save them, in the phone's words.
+const NOTE: SettingsNote = SettingsNote {
+    received: "Service settings received",
+    save: "Options, then Save",
+};
+
+/// Where the note's words were read.
+const NOTE_EV: &str = "ngfxe:tests/scenarios/menus/rh19.toml (settings-in on rh19-v0631 and rh19-v0310: the note, then \
+                       Options, View, Save) [C:run]";
+
 /// 3100, MCU 06.31.
 pub static RH19_0631: ContentCaps = ContentCaps {
     id: "rh19-v0631",
@@ -184,7 +195,10 @@ pub static RH19_0631: ContentCaps = ContentCaps {
     limits: LIMITS,
     java: JAVA,
     settings_ota: Fact::c(SettingsOta::OtaSettings, SETTINGS),
+    settings_note: Fact::c(NOTE, NOTE_EV),
     browser_home: Fact::c("Services › Home", HOME),
+    unopened: &[],
+    mp3_first_frame: Fact::Unknown("no MP3 is taken"),
 };
 
 /// 3100, MCU 03.10.
@@ -199,5 +213,8 @@ pub static RH19_0310: ContentCaps = ContentCaps {
     limits: LIMITS,
     java: JAVA,
     settings_ota: Fact::c(SettingsOta::OtaSettings, SETTINGS),
+    settings_note: Fact::c(NOTE, NOTE_EV),
     browser_home: Fact::c("Services › Home", HOME),
+    unopened: &[],
+    mp3_first_frame: Fact::Unknown("no MP3 is taken"),
 };

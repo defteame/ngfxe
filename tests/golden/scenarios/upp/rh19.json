@@ -15,12 +15,12 @@
   "rh19-v0631"
  ],
  "_dies": {
-  "rh19-v0310": "b078faac5fc6d805e01c39b36d2da2424e02084a487bdc519b7bfe37c1d91b94",
-  "rh19-v0631": "34db4e39a68fce593ac67dec45943f8a389895dcd7a8a026b4d9309ac2d791d4"
+  "rh19-v0310": "e64ca55ff1b12601cd81d81aff297c78489ee249116d48de78b205dea8a9a55e",
+  "rh19-v0631": "05eb5611b58e40260ab3e281931fd0f569ea472bb0563d07fde629c05af9a7d6"
  },
  "_behaviour": {
-  "rh19-v0310": 31,
-  "rh19-v0631": 31
+  "rh19-v0310": 34,
+  "rh19-v0631": 34
  },
  "alarm": {
   "*": {
@@ -1861,6 +1861,85 @@
    ]
   }
  },
+ "network-time": {
+  "*": {
+   "idle": [
+    "103C9593014DF182"
+   ]
+  },
+  "rh19-v0310": {
+   "menu": [
+    "FA8B3F5A4A2E59F4"
+   ],
+   "settings": [
+    "80561CC49BCED761"
+   ],
+   "time-set": [
+    "B38953D38F4B6A13"
+   ]
+  },
+  "rh19-v0631": {
+   "menu": [
+    "40FFB4ADA44C1C4A"
+   ],
+   "settings": [
+    "22651471F0F7672F"
+   ],
+   "time-set": [
+    "270A20AE2A2BFB5F"
+   ]
+  }
+ },
+ "network-time-ask": {
+  "*": {
+   "idle": [
+    "103C9593014DF182"
+   ],
+   "idle-au": [
+    "103C9593014DF182"
+   ]
+  },
+  "rh19-v0310": {
+   "asks": [
+    "6248F61926CC72AC"
+   ],
+   "au-ask": [
+    "7A62A667A156852B"
+   ],
+   "au-values": [
+    "EC0E0672536DECB0"
+   ],
+   "menu": [
+    "FA8B3F5A4A2E59F4"
+   ],
+   "settings": [
+    "80561CC49BCED761"
+   ],
+   "time-set": [
+    "B38953D38F4B6A13"
+   ]
+  },
+  "rh19-v0631": {
+   "asks": [
+    "2FA1B0295CA01D42"
+   ],
+   "au-ask": [
+    "3AFEA93E45138AAF"
+   ],
+   "au-values": [
+    "CB8C1C09B088902C"
+   ],
+   "menu": [
+    "40FFB4ADA44C1C4A"
+   ],
+   "settings": [
+    "22651471F0F7672F"
+   ],
+   "time-set": [
+    "625485ECEB997EA7"
+   ]
+  }
+ },
  "pin-at-boot": {
   "*": {
    "idle": [
@@ -1908,6 +1987,53 @@
    ],
    "idle-again": [
     "103C9593014DF182"
+   ]
+  }
+ },
+ "service-codes": {
+  "*": {
+   "idle": [
+    "103C9593014DF182"
+   ]
+  },
+  "rh19-v0310": {
+   "h3370": [
+    "A0B20172567049A8"
+   ],
+   "h4720": [
+    "A0B20172567049A8"
+   ],
+   "pccch-off": [
+    "382CC8D87A72BD6E"
+   ],
+   "s3370": [
+    "A0B20172567049A8"
+   ],
+   "s4720": [
+    "A0B20172567049A8"
+   ],
+   "version": [
+    "3EDE61C2BD8F16BC"
+   ]
+  },
+  "rh19-v0631": {
+   "h3370": [
+    "839FEF52AA136203"
+   ],
+   "h4720": [
+    "4F9D1B3176FF881D"
+   ],
+   "pccch-off": [
+    "C75F437DA074AC61"
+   ],
+   "s3370": [
+    "4682C0D889C62C97"
+   ],
+   "s4720": [
+    "068BE627601959F9"
+   ],
+   "version": [
+    "67B79A2DEBCB692C"
    ]
   }
  },

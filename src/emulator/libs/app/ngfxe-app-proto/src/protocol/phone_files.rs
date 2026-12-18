@@ -303,6 +303,16 @@ pub enum FilesState {
     Failed,
 }
 
+/// How full a place of the phone's is, bytes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct Space {
+    /// What its files and folders take.
+    pub used: u64,
+    /// What there is for them.
+    pub size: u64,
+}
+
 /// A phone's files ([`Event::Files`]), whole, whenever they change while they are open ([`Command::OpenFiles`]).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -330,10 +340,18 @@ pub struct FilesView {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<PhoneApp>>", optional))]
     pub apps: Vec<PhoneApp>,
-    /// The Gallery's folders, by path.
+    /// The Gallery's folders, by path, and the memory card's: its top and each of its folders.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     #[cfg_attr(feature = "ts", ts(as = "Option<Vec<PhoneFolder>>", optional))]
     pub folders: Vec<PhoneFolder>,
+    /// How full the phone's memory is, where that is known: the Gallery's own volume, of a phone that keeps one (the 6230).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub memory: Option<Space>,
+    /// How full the memory card in the slot is, where its files can be read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub card: Option<Space>,
     /// Why it could not be read, with [`FilesState::Failed`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]

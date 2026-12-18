@@ -16,6 +16,7 @@ use ngfxe_ip_upp::mdi::irq::MdiIrqConfig;
 use ngfxe_ip_upp::mdi::sm::MdiSmConfig;
 use ngfxe_ip_upp::mdi::{MdiConfig, MdiNets};
 use ngfxe_ip_upp::pll::{self, PllConfig};
+use ngfxe_ip_upp::pup::MbusNets;
 use ngfxe_ip_upp::simif::SimifConfig;
 use ngfxe_ip_upp::uif::UifConfig;
 use ngfxe_ip_upp::uif::cbus::{self, CbusConfig};
@@ -50,14 +51,23 @@ pub const BRAIN_DMA_CH1: NetId = NetId(0x000);
 pub const ACCLINE_FIQ: NetId = NetId(11);
 /// SIMIF's line: `hw_fiq` id 9, CTSI group 0 bit 2 \[C\].
 pub const SIMIF_FIQ: NetId = NetId(9);
+/// PUP's MBUS USART (`ngfxe_ip_upp::pup::mbus`): its interrupt is `hw_fiq` id 11, CTSI group 0 bit 0, the line
+/// [`ACCLINE_FIQ`] is on the Pop-Port boards (the NHM-7's 06.20 registers its handler `0x012C902C` there,
+/// `0x012C888A`); its bus-idle interrupt is `0x40A`, group 2 bit 5 (the driver masks, acknowledges and unmasks it,
+/// `0x012D7046`; its handler `0x012C8FDC` sends a waiting frame's first byte) \[C:fw\].
+pub const MBUS: MbusNets = MbusNets {
+    usart: NetId(11),
+    idle: NetId(0x40A),
+};
 /// UIF's keypad: `HW_KeyboardInt1`, `0x40D`, CTSI group 2 bit 2 \[C\].
 pub const UIF_KBD: NetId = NetId(0x40D);
 /// UIF's camera port: `HW_CameraTxInt`, `0x40B` \[C\].
 pub const UIF_CAM: NetId = NetId(0x40B);
 /// The UEM's interrupt line, UEMINT: `HW_UEMInt`, `0x400`, CTSI group 2 bit 15 \[C\].
 pub const UEM_INT: NetId = NetId(0x400);
-/// PUP's GenIO interrupt lines: line *n* is CTSI `0x418` − *n*, group 3 bit *n*. Line 5 `0x413` (the select key's) and
-/// line 6 `0x412` (the cover's) \[C:run\], the rest by the group's layout \[D\].
+/// PUP's GenIO interrupt lines: line *n* is CTSI `0x418` − *n*, group 3 bit *n*. Line 5 `0x413` (the select key's),
+/// line 6 `0x412` (the cover's) and line 7 `0x411` (the push-to-talk key's) \[C:run\], lines 2–4 by the firmware's own
+/// switch over the six \[C:fw\], lines 0 and 1 by the group's layout \[D\].
 pub const GENIO_LINES: [NetId; 8] = [
     NetId(0x418),
     NetId(0x417),

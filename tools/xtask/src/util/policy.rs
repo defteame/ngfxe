@@ -674,13 +674,26 @@ pub(crate) struct Derived {
     pub(crate) photos: DerivedPhotos,
     /// A built-in sound's file, by the sounds' manifest.
     pub(crate) sounds: DerivedSounds,
-    /// An archived file of the device content, of any kind, by its `catalogue.tsv`.
+    /// An archived file of the device content, of any kind, by the record of its folder.
     #[serde(rename = "device-content")]
     pub(crate) device_content: DerivedDeviceContent,
+    /// A file of the test media, by their `test-media.yaml`.
+    #[serde(rename = "test-media")]
+    pub(crate) test_media: DerivedTestMedia,
 }
 
-/// The rule of the archived device content (`modules/ngfxe-assets/device-content/`): a file its `catalogue.tsv` records
-/// in its kind's folder with its size and SHA-256 passes; any other is refused (`content-record`).
+/// The rule of the test media (`modules/ngfxe-assets/test-media/`): a file its `test-media.yaml` records with its size
+/// and SHA-256 passes; any other file of the folder is refused (`test-media-record`).
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct DerivedTestMedia {
+    /// The rule, a heading of the rules' page.
+    pub(crate) rule: String,
+}
+
+/// The rule of the archived device content (`modules/ngfxe-assets/device-content/`): a file the record of its folder
+/// (an application's `app.yaml`, a cover's `cover.yaml`) names with its size and SHA-256 passes; any other is refused
+/// (`content-record`).
 #[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct DerivedDeviceContent {
@@ -688,8 +701,9 @@ pub(crate) struct DerivedDeviceContent {
     pub(crate) rule: String,
 }
 
-/// The rule of the built-in sounds' files: a file the manifest (`modules/ngfxe-assets/sounds/sounds.json`) records with
-/// its bytes and SHA-256 passes; any other file of the folder is refused (`sound-record`).
+/// The rule of the built-in sounds' files: a file the manifest (`modules/ngfxe-assets/sounds/sounds.yaml`) records with
+/// its bytes and SHA-256 passes, and the record of an earlier set it extends; any other file of the folder is refused
+/// (`sound-record`).
 #[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct DerivedSounds {

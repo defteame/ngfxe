@@ -106,6 +106,36 @@ pub const SOURCES: &[Source] = &[
                BOF67, BOFC; BK03 (AR0-AR3), BK47 (AR4-AR7), BKC",
     },
     Source {
+        id: "SPRU098",
+        title: "TMS320C55x Hardware Extensions for Image/Video Applications Programmer's Reference, preliminary (Feb \
+                2002)",
+        at: "https://www.ti.com/lit/pdf/spru098",
+        sha256: "485a92437f4afc7989ae47f8c534e8dd2ed645ef429396eb8a9986f4be6bc491",
+        note: "the copr() instructions of the DCT/IDCT, motion estimation and pixel interpolation extensions: their \
+               algebraic syntax, each extension's 8-bit codes and their order, and its macros' source (appendix A); \
+               no opcode, and no extension's arithmetic beyond its formulas",
+    },
+    Source {
+        id: "EP0992895A1",
+        title: "TI patent application EP 0 992 895 A1 (hardware accelerators for a DSP)",
+        at: "https://patents.google.com/patent/EP0992895A1",
+        sha256: "",
+        note: "a facts-only source, read as the page's text (the PDF was refused): three copr() encodings, a 16-bit \
+               copr(k6), an 8-bit qualifier copr() and a 24-bit Smem/Lmem = ACx, copr(); the 8-bit code formed from \
+               four 2-bit fields of the qualified instruction (the bit map garbled in the text); a code an extension \
+               does not take executes as a no-operation",
+    },
+    Source {
+        id: "US6930689B1",
+        title: "TI patent US 6,930,689 (hardware extensions for image and video processing)",
+        at: "https://patents.google.com/patent/US6930689B1",
+        sha256: "",
+        note: "a facts-only source: the DCT/IDCT's 18-bit coefficients 1/(2cos(k pi/32)), 18 x 18-bit multiplies on a \
+               28-bit datapath with rounding adders; the motion estimation's error recurrence over 8-bit pixels with \
+               16-bit errors, three operators pipelined by the distance; the pixel interpolation's half-pel sums with \
+               the +1/2 LSB rounding",
+    },
+    Source {
         id: "IDA65",
         title: "Hex-Rays IDA 6.5 release notes",
         at: "https://hex-rays.com/products/ida/news/6_5/",
@@ -159,6 +189,14 @@ pub const SOURCES: &[Source] = &[
         sha256: "",
         note: "family B's packet path reaches a pair both of whose halves write CARRY (03.10 0x84D64F), where the core \
                stopped; the trial's look past it; the attach completing beyond it",
+    },
+    Source {
+        id: "tiku-firmware",
+        title: "the TIKU build's two DSP programs, read at test time (never in the tree)",
+        at: "NGFXE_CACHE/dies",
+        sha256: "",
+        note: "the A-DSP's and the C-DSP's programs as their loaders leave them, and their flash in place; sites from \
+               a linear sweep of clean code and from the run-time memory of two sessions, not executions",
     },
     Source {
         id: "firmware",

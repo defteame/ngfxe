@@ -26,9 +26,10 @@
 //!   interrupt `0x0E`, 05.50's handlers at `0x021748`, `0x022C0B`, `0x022C76`, `0x022029`), and MFI's requests on
 //!   their own lines to vectors 2 and 3 (`0x020BEA`, `0x02192C`, which read no `IIDR`);
 //! - on the A-DSP, bank 2 at vector 12 (`0x022DB6` reads `CTSIIIDR2`), bank 5 bit 5, `HW_AudioInt`, at vector 4
-//!   (`0x024868` acknowledges it and reads `UIFCSTR`, as the UPP's handler does), and bank 5 bits 8–11, the sleep
-//!   controller's and the timing engine's, at vector 9 as on the UPP (the OS's interrupt `0x1E`; the A-DSP's deep idle
-//!   unmasks bits 8, 10 and 11 to wake on them, `0x80ED9D`).
+//!   (`0x024868` acknowledges it and reads `UIFCSTR`, as the UPP's handler does), bank 5 bit 15, its transfer block's
+//!   end, at vector 6 (`0x023663` reads the block's `DONE` and acknowledges the bit, `crate::xfer`), and bank 5 bits
+//!   8–11, the sleep controller's and the timing engine's, at vector 9 as on the UPP (the OS's interrupt `0x1E`; the
+//!   A-DSP's deep idle unmasks bits 8, 10 and 11 to wake on them, `0x80ED9D`).
 //!
 //! A request no route carries reaches no vector (known-limitations row `ngfxe-node-tiku::dsp-routes`).
 
@@ -41,13 +42,14 @@ use ngfxe_emu_core::lle;
 use ngfxe_emu_core::{IrqInputs, RunExit, Stream, Time};
 use ngfxe_ip_upp::dspmif::tiku::{held, hold_at_reset};
 use ngfxe_subsys_lead3::agent::Inputs;
-use ngfxe_subsys_lead3::instance::{PROGRAM_SPACE, RingsGate};
+use ngfxe_subsys_lead3::instance::{Ahead, RingsGate};
 use ngfxe_subsys_lead3::routes::{self, Route};
 use ngfxe_subsys_lead3::run::{DspObserver, Lead3Agent, observe, or_default_clock};
 
 use crate::dsp_bus::RINGS_BIT;
-use crate::fabric::{Fab, ticks};
+use crate::fabric::{Fab, TPS, ticks};
 use crate::node::TikuNode;
+use crate::run_ends::End;
 
 /// The DSPs' known-limitations rows.
 #[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
@@ -68,27 +70,6 @@ const DEBT: &[Fidelity] = &[
 
 /// The two DSPs' agents, C-DSP first.
 pub type Agents = [Lead3Agent<Fab>; 2];
-
-/// `RHEA_ICR`'s clock generator's domain: bit 4 \[C:fw: 05.50's A-DSP idle loop sets it, then the idle handshake and
-/// `IDLE`, while the C-DSP's awake flag (shared data word `0x20046C`) reads 0: `0x80ED7D`–`0x80EE25`\].
-pub const CLOCK_DOMAIN: u16 = 1 << 4;
-
-/// The C-DSP's source the A-DSP's idle configuration with the clock generator's domain raises: `CTSIIIDR9` bit 6,
-/// (bank from 0, bit) \[S\]. Before its deep sleep the C-DSP clears its awake flag, acknowledges this bit and waits for
-/// it with interrupts off (05.50 `0x025896`–`0x0258AE`) \[C:fw\]; the A-DSP, seeing the flag clear, writes `RHEA_ICR`
-/// with the clock generator's domain before its next `IDLE` \[C:fw\]. No other master writes a register in between, so
-/// the write is taken as the event. The silicon's source is \[U\]: an acknowledge of the A-DSP's clock request dropped.
-/// The same bit is the DSPs' mailbox's "the A-DSP took mail" (`crate::mail::DSPS`).
-pub const CLOCK_IDLE: (u32, u32) = (8, 6);
-
-/// The A-DSP's source the C-DSP's acknowledge of [`CLOCK_IDLE`] raises: `CTSIIIDR9` bit 0, (bank from 0, bit) \[S\].
-/// The C-DSP acknowledges that bit as it clears its awake flag before its deep sleep and as it sets it again after
-/// (05.50 `0x02589B`, `0x025996`) \[C:fw\]; the A-DSP's bank 9 handler takes bit 0 as a wake of its idle loop, which
-/// reads the flag again (`0x023611`–`0x02363E` marks it at data word `0x81A`, which the idle loop clears) \[C:fw\].
-/// Without a wake the A-DSP, idling with the clock generator's domain kept (a resource held when the C-DSP first
-/// asked), never reads the flag again and the C-DSP waits for ever \[C:run: after the start-up tune\]. The same bit is
-/// the DSPs' mailbox's "there is mail" (`crate::mail::DSPS`): the flag sits beside that mailbox's cursors.
-pub const CLOCK_ASK: (u32, u32) = (8, 0);
 
 /// The master clock, Hz: a DSP's clock domain is a ratio of it.
 const MASTER_HZ: u64 = crate::TIME_BASE.master_hz();
@@ -155,6 +136,12 @@ pub const ROUTES: [&[Route]; 2] = [
             sources: "HW_AudioInt (CTSIIIDR5 bit 5)",
         },
         Route {
+            group: 4,
+            bits: 0x8000,
+            vector: 6,
+            sources: "the A-DSP's transfer block's end (CTSIIIDR5 bit 15)",
+        },
+        Route {
             group: 5,
             bits: 0xC000,
             vector: 5,
@@ -208,6 +195,8 @@ impl TikuNode {
     /// `AgentInfo`: gate, clock domain, local time (the core's while it runs, else the node's).
     pub(crate) fn sample_dsps(&mut self) {
         self.fab.levers.dsp_stale = false;
+        self.fab.ends.samplings[2] += 1;
+        self.fab.seen.dsps = Some(crate::marks::dsps_of(&self.fab.d));
         let on = self.on;
         let Some(ag) = self.dsps.as_deref_mut() else {
             return;
@@ -276,6 +265,13 @@ impl TikuNode {
     /// resamples the DSPs if a device was touched. [`RunExit::Gated`] without an agent or with its gate closed; a
     /// core's stop ends the run at the step's tail.
     pub(crate) fn run_dsp(&mut self, k: usize, limit: Time) -> RunExit {
+        self.run_dsp_to(k, limit, limit)
+    }
+
+    /// [`TikuNode::run_dsp`], past the end `limit` of the step in progress where `horizon` lies beyond it: the core
+    /// crosses the ends of pure steps up to the horizon, the node's clock with it (`crate::dsp_batch`), and what follows
+    /// a run belongs to the step it ended in.
+    pub(crate) fn run_dsp_to(&mut self, k: usize, limit: Time, mut horizon: Time) -> RunExit {
         let (Some(ag), f) = (self.dsps.as_deref_mut(), &mut *self.fab) else {
             return RunExit::Gated;
         };
@@ -292,26 +288,79 @@ impl TikuNode {
         // and the DSPs' mailbox's (`crate::mail::DSPS`)
         let d = crate::mail::DSPS.side(k);
         let shared = |f: &Fab, c| crate::mail::cursor(f.stores.bytes(f.ids.dsp_shared), crate::mail::DSPS.cursors, c);
-        let (posted_before, took_before) = (shared(f, d.post), shared(f, d.take));
+        let (posted_before, awake) = (shared(f, d.post), shared(f, crate::mail::AWAKE));
         f.running = 1 + k as u8;
         f.d.running = f.running;
+        let ahead = horizon > limit;
+        if ahead {
+            f.dsps[k].ahead = Some(Ahead {
+                events: f.dsps[k].events,
+                cut: false,
+                spin: true,
+            });
+        }
+        // how the run ends (`crate::run_ends`): its event count and the step's touched mark at its start, a touch before
+        // it the MCU's or the host's where no DSP's came first
+        let (start, touched) = (f.dsps[k].events, f.cx.fx.touched());
+        if touched {
+            f.ends.touch(crate::run_ends::BY_MCU);
+        }
+        // whether the DSPs' inputs were marked stale before the run: a line the run raises itself is sampled after it
+        let stale = f.levers.dsp_stale;
+        f.ends.first = None;
+        let mut cut = None;
         let exit = loop {
-            if f.dsps[k].code_owed() {
-                let agent = &mut a.agent;
-                f.dsps[k].dsp_code.take(PROGRAM_SPACE, |r| agent.invalidate_code(r));
+            f.hand_code(k, &mut a.agent);
+            // the end of the step in progress; a step that met an event ends the run there
+            let edge = if ahead {
+                Time(ticks(f.cx.now.saturating_add(1)))
+            } else {
+                limit
+            };
+            let d = &mut f.dsps[k];
+            if let Some(x) = d.ahead.as_mut()
+                && x.events != d.events
+            {
+                x.cut = true;
+                horizon = edge;
+                if cut.is_none() {
+                    cut = Some(f.ends.event_end(start, !touched && f.cx.fx.touched()));
+                }
             }
-            let e = a.agent.run(f, limit);
+            // the translator only in runs that cross steps: a step's end leaves a block no room
+            let blocks = if ahead { a.xlat.as_deref_mut() } else { None };
+            let blocks = blocks.map(|x| x as &mut dyn ngfxe_cpu_c55x::xlat::Blocks<Fab>);
+            // beside a window apart, a stall ends the run before its bundle with the gate open, the bundle to run again
+            // in the batch's step (`crate::dsps_apart::devices`)
+            let e = if f.apart.second {
+                a.agent.run_apart(f, horizon, edge, blocks)
+            } else {
+                a.agent.run_ahead_with(f, horizon, edge, blocks)
+            };
+            f.note_code();
             if let Some(o) = a.observer.as_deref_mut() {
                 observe(o, &a.agent, f, e);
             }
             match e {
-                RunExit::Yield if a.agent.local() < limit && f.stop.is_none() => {}
+                RunExit::Yield if a.agent.local() < horizon && f.stop.is_none() => {}
                 RunExit::Yield => break RunExit::Limit,
                 e => break e,
             }
         };
+        f.dsps[k].ahead = None;
         f.running = 0;
         f.d.running = 0;
+        let end = match exit {
+            RunExit::Gated => End::Idle,
+            RunExit::Limit if f.stop.is_none() => match cut {
+                Some(c) => c,
+                // short of its horizon with no event: a step that may not be crossed
+                None if a.agent.local() < horizon => End::Uncrossed,
+                None => f.ends.bound,
+            },
+            _ => End::Halt,
+        };
+        f.ends.ended(k, end);
         // one mail-line edge per run that posted or took (`crate::mail`)
         let posted = cur(f, crate::mail::HEAD);
         if posted != head && posted < m.rings.1 && posted != cur(f, crate::mail::TAIL) {
@@ -327,23 +376,23 @@ impl TikuNode {
             f.lines_stale = true;
             f.levers.dsp_stale = true;
         }
-        // and on the DSPs' mailbox, the peer's
-        let posted = shared(f, d.post);
-        if posted != posted_before && posted < d.ring_out && posted != shared(f, d.peer_take) {
+        // and on the DSPs' mailbox, the peer's doorbell: a post, and the C-DSP's awake flag changed
+        let (posted, awake) = (
+            (posted_before, shared(f, d.post)),
+            (awake, shared(f, crate::mail::AWAKE)),
+        );
+        if d.rings(posted, shared(f, d.peer_take), awake) {
             let _ = f.d.ctsi.raise_at(d.peer_in.0, d.peer_in.1);
             f.d.dsps_mail[k].n_in += 1;
             f.lines_stale = true;
             f.levers.dsp_stale = true;
         }
-        let taken = shared(f, d.take);
-        if taken != took_before && taken < d.ring_in {
-            let _ = f.d.ctsi.raise_at(d.peer_took.0, d.peer_took.1);
-            f.d.dsps_mail[k].n_took += 1;
-            f.lines_stale = true;
-            f.levers.dsp_stale = true;
-        }
         match exit {
+            // stalled beside a window apart: no idle
+            RunExit::Gated if f.apart.second && a.agent.core().stalled() => {}
             RunExit::Gated => a.note_gated(f.cx.steps),
+            // a second run apart leaves its stop latched for the batch's step (`crate::dsps_apart`)
+            RunExit::Stop if f.apart.second => {}
             RunExit::Stop => {
                 let pc = a.agent.core().regs().pc;
                 let text = a.take_stop_text();
@@ -366,9 +415,19 @@ impl TikuNode {
         }
         f.drain();
         f.take_trace();
-        if f.cx.fx.touched() {
+        // the DSPs sampled after a run that touched its step, or that raised a line by a post on a mailbox in memory
+        // whose writes touch nothing (`crate::quiet_writes`): the other DSP's run in this step sees the line, as it did
+        // when the post's write touched the step
+        let now_touched = f.cx.fx.touched();
+        if now_touched || (f.levers.dsp_stale && !stale) {
+            if now_touched {
+                // a touch the run's port events did not make: its writes another master sees
+                f.ends.touch(crate::run_ends::BY_DSP);
+            }
+            f.ends.samplings[0] += 1;
             self.sample_dsps();
         } else {
+            f.ends.follows[0] += 1;
             self.follow_dsp(k);
         }
         exit
@@ -404,6 +463,15 @@ impl TikuNode {
         };
         self.fab.dsps[k].steps = o.is_some().then(alloc::vec::Vec::new);
         core::mem::replace(&mut a.observer, o)
+    }
+
+    /// DSP `k`'s own step: the step its core's local time lies in (the node's step while the DSPs keep together).
+    #[must_use]
+    pub fn dsp_step(&self, k: usize) -> u64 {
+        self.dsps
+            .as_deref()
+            .and_then(|ag| ag.get(k))
+            .map_or(self.fab.cx.now, |a| a.agent.local().0 / TPS)
     }
 
     /// Sets both DSPs' rings' gate to `g` (for tests, before a run).

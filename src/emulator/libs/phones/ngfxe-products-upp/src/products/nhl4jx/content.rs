@@ -6,8 +6,8 @@
 //! its installs over the cable and by infrared run as theirs.
 
 use ngfxe_desc::content::{
-    ContentCaps, ContentKind, ContentLimits, FolderCaps, FsFolder, InstallRecipe, JavaPlatform, Route, SettingsOta,
-    Transport, TransportCaps, UserStep,
+    ContentCaps, ContentKind, ContentLimits, FolderCaps, FsFolder, InstallRecipe, JavaPlatform, Route, SettingsNote,
+    SettingsOta, Transport, TransportCaps, UserStep,
 };
 use ngfxe_desc::{Ev, Fact};
 
@@ -105,6 +105,16 @@ const JAVA: JavaPlatform = JavaPlatform {
 
 // --- the builds -----------------------------------------------------------------------------------------------------
 
+/// The note the operator's settings bring up, and the presses to save them, in the phone's words.
+const NOTE: SettingsNote = SettingsNote {
+    received: "Service settings received",
+    save: "Options, then Save",
+};
+
+/// Where the note's words were read.
+const NOTE_EV: &str = "ngfxe:tests/scenarios/scenarios.toml (settings-in on nhl4jx-v0541: the note, and its Options \
+                       View, Save and Discard) [C:run]";
+
 /// 7250i, MCU 05.41.
 pub static NHL4JX_0541: ContentCaps = ContentCaps {
     id: "nhl4jx-v0541",
@@ -117,5 +127,8 @@ pub static NHL4JX_0541: ContentCaps = ContentCaps {
     limits: LIMITS_0541,
     java: JAVA,
     settings_ota: Fact::c(SettingsOta::OtaSettings, SETTINGS),
+    settings_note: Fact::c(NOTE, NOTE_EV),
     browser_home: Fact::c("Services › Home", HOME),
+    unopened: &[],
+    mp3_first_frame: Fact::Unknown("no MP3 is taken"),
 };

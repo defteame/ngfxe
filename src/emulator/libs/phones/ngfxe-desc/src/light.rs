@@ -341,6 +341,7 @@ mod tests {
         use crate::companion::uem::LightOutput;
         for (o, words) in [
             (LightOutput::Dlight, "Dlight"),
+            (LightOutput::DlightLevel, "DlightLevel"),
             (LightOutput::Klight, "Klight"),
             (LightOutput::Called2, "Called2"),
         ] {

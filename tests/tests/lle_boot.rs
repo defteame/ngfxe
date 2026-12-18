@@ -52,8 +52,8 @@ const CENSUS: [(usize, u16, u64, u64); 8] = [
     (3, 0x3802, 0, 1),
 ];
 
-/// Instructions a boot may run before it must reach its first idle.
-const BUDGET: u64 = 3_000_000;
+/// Instructions a boot may run before it must reach its first idle (the bare harness's, `lead3::BOOT_BUDGET`).
+const BUDGET: u64 = ngfxe_tests::lead3::BOOT_BUDGET;
 
 /// What a build's boot and its v14 handler touch where its program differs from the families' (the checks hold every
 /// other build to these: the DSP's id read once, SCUAR polled before `main`'s first idle, `TIFPFMSR1/2` read and
@@ -70,7 +70,8 @@ struct OwnBoot {
 }
 
 /// The 3100's two builds, each fact read from the build's own DSP code \[C:static: the descent over its die's DSP
-/// image, its port census and its call graph\], and the 8310's, counted in this trial \[C:run\].
+/// image, its port census and its call graph\], and the 8310's, the 2300's and the 1600's, counted in this trial
+/// \[C:run\].
 const OWN_BOOTS: &[(&str, OwnBoot)] = &[
     // the 8310's 06.20: up to main's first idle no read of the id port, none of SCUAR and no access of TIFPFMSR1/2, and
     // v14 reads no m2d cursor, as on the 3100's 03.10
@@ -81,6 +82,30 @@ const OWN_BOOTS: &[(&str, OwnBoot)] = &[
             scuar: false,
             tif: (0, 0, 0, 0),
             m2d_compare: false,
+        },
+    ),
+    // the 2300's 8.11: as the 8310's, up to main's first idle no read of the id port, none of SCUAR and no access of
+    // TIFPFMSR1/2, the first DSP generation's page ports each as the census says; v14 compares the m2d ring's head
+    // with its tail, as 06.31's does
+    (
+        "rm4-v0811",
+        OwnBoot {
+            id_reads: 0,
+            scuar: false,
+            tif: (0, 0, 0, 0),
+            m2d_compare: true,
+        },
+    ),
+    // the 1600's 07.02: its init reads the id port once and the boot polls SCUAR, as family B's do, but up to main's
+    // first idle it touches neither TIFPFMSR1 nor TIFPFMSR2; v14 compares the m2d ring's head with its tail. (It also
+    // writes PLLCR once and polls it, and the DSP's rate stays the same.)
+    (
+        "rh64-v0702",
+        OwnBoot {
+            id_reads: 1,
+            scuar: true,
+            tif: (0, 0, 0, 0),
+            m2d_compare: true,
         },
     ),
     // 06.31: its init reads the id port once (0x831CAA, after the port 1 write and two NOPs). Its code names
@@ -133,7 +158,7 @@ enum End {
 fn boot(build: &str, asic: u16, r2: u16, c: &mut Checks) -> Result<(), Failed> {
     let nor = read_image(build)?;
     // the boot window holds the die's vector table as the MCU's start copies it
-    let mut bus = DspBus::die(&nor, asic);
+    let mut bus = DspBus::die(build, &nor, asic);
     let mut core: Lead3<DspBus> = Lead3::new(Config::lead3());
     c.ok("held from power-on", bus.rig.d.dspmif.dsp_nets().unwrap().hold)?;
     for (off, v) in [
@@ -279,19 +304,20 @@ fn boot(build: &str, asic: u16, r2: u16, c: &mut Checks) -> Result<(), Failed> {
         )?;
     } else if first_generation {
         // family B's boot and the 7250i's (the first DSP generation's code); the later generation's touches DSPPLL and
-        // the test interface on its own terms, not read
-        c.eq(
-            "RM-37's boot leaves DSPPLL alone",
-            (dsppll.n_dsp_writes, dsppll.n_dsp_reads),
-            (0, 0),
-        )?;
+        // the test interface on its own terms, not read. What holds on every one of them is the clock: the DSP's rate
+        // never changes (RM-37's code leaves DSPPLL alone; the 1600's 07.02 writes PLLCR once and polls it, and the
+        // rate stays the same)
+        eprintln!(
+            "{build}: PLLCR written {} time(s) and read {} time(s) by the DSP",
+            dsppll.n_dsp_writes, dsppll.n_dsp_reads
+        );
         let t = r.d.testif.lle.as_deref().unwrap();
         c.eq(
             "TIFPFMSR1/2 read and written (family B's: once each)",
             (t.n_rd[0], t.n_wr[0], t.n_rd[1], t.n_wr[1]),
             own.map_or((1, 1, 1, 1), |o| o.tif),
         )?;
-        c.eq("no rate change", rates, 0)?;
+        c.eq("no rate change: the DSP's clock stays as the MCU set it", rates, 0)?;
     }
     let sti = r.d.sti.decoder().unwrap();
     eprintln!(

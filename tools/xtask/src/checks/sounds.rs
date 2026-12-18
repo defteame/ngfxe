@@ -3,17 +3,19 @@
 //! `sounds check|credits|build`: the built-in sounds held to their manifest and to their rules
 //! (`docs/decisions.md#sound-set`, `#sound-licences`, `#music-set`).
 //!
-//! - **check** (the fast tier's step `sounds`): the manifest (`modules/ngfxe-assets/sounds/sounds.json`) parses and is
-//!   in its canonical form; every piece's licence is one the rules allow (`CC0-1.0`, `CC-BY-4.0`, `CC-BY-3.0`, the two
+//! - **check** (the fast tier's step `sounds`): the manifest (`modules/ngfxe-assets/sounds/sounds.yaml`) parses and is
+//!   in its canonical form (`ngfxe-yaml`'s subset) and its schema's (`schemas/ngfxe.sounds-1.schema.json`); every piece's licence is one the rules allow (`CC0-1.0`, `CC-BY-4.0`, `CC-BY-3.0`, the two
 //!   public-domain references; never share-alike, non-commercial or no-derivatives) and holds `worldwide`; **a CC BY
 //!   piece without its author, title, page, licence's address, the credit its author asks for, an alternate, or an
 //!   item without what was changed, fails**; every file of the folder is recorded with its bytes and SHA-256 (the
-//!   manifest, credits and readme apart), every frames file holds whole frames; the credits
+//!   manifest, credits and readme apart, and each earlier manifest the set extends, kept in `history/` by its SHA-256
+//!   and holding no file the set changed or dropped), every frames file holds whole frames; the credits
 //!   (`modules/ngfxe-assets/sounds/CREDITS.md`) and the set's Rust (`src/emulator/libs/sound/ngfxe-sounds/src/set.rs`)
 //!   are current, so a sound without its credit on the page cannot pass. Files only: the decodings' digests are the
 //!   test `sounds_decoders`'.
-//! - **credits** writes the credits file from the manifest; the set's Rust is its crate's pair's (`gen sounds`,
-//!   `ngfxe-sounds`' `tests/sound_set.rs`).
+//! - **credits** writes the manifest in its canonical form and the credits file from it; the set's Rust is its crate's
+//!   pair's (`gen sounds`, `ngfxe-sounds`' `tests/sound_set.rs`), its identity the SHA-256 of the records as JSON
+//!   (`Manifest::identity`).
 //! - **build** runs `tools/lab/ngfxe-sounds-tool`: every file made again from its source and the manifest's results
 //!   written; then, unless `--check`, the credits and the set's Rust made here from that manifest.
 
@@ -38,6 +40,8 @@ const SET_RS: &str = "src/emulator/libs/sound/ngfxe-sounds/src/set.rs";
 const RULES_PAGE: &str = crate::util::policy::RULES;
 /// The tool's package.
 const TOOL: &str = "ngfxe-sounds-tool";
+/// The manifest's JSON Schema, in the repository's `schemas/`.
+pub(crate) const SCHEMA_FILE: &str = "ngfxe.sounds-1.schema.json";
 /// The licences the rules allow: public domain, CC0, CC BY.
 const ALLOWED: [&str; 5] = [
     "CC0-1.0",
@@ -65,22 +69,26 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
             credits(root)?;
             Ok(crate::r#gen::pairs::run(root, &crate::r#gen::pairs::SOUNDS, false, &[])?.print())
         }
-        _ => anyhow::bail!("usage: cargo xtask sounds check | credits | build --sources DIR [--only ID,...] [--check]"),
+        _ => anyhow::bail!(
+            "usage: cargo xtask sounds check | credits | build --sources DIR [--only ID,...] [--check] [--extends EARLIER]"
+        ),
     }
 }
 
-/// `sounds credits`: the credits file written from the manifest.
+/// `sounds credits`: the manifest written in its canonical form, and the credits file from it.
 fn credits(root: &Path) -> Result<()> {
     let m = read(root)?;
-    let state = write_or_check(&root.join(DIR).join(CREDITS), &manifest::credits(&m), false)?;
-    println!(
-        "sounds credits: {DIR}/{CREDITS} {}",
-        if state == FileState::Current {
-            "current"
-        } else {
-            "written"
-        }
-    );
+    for (file, text) in [(MANIFEST, m.text()), (CREDITS, manifest::credits(&m))] {
+        let state = write_or_check(&root.join(DIR).join(file), &text, false)?;
+        println!(
+            "sounds credits: {DIR}/{file} {}",
+            if state == FileState::Current {
+                "current"
+            } else {
+                "written"
+            }
+        );
+    }
     Ok(())
 }
 
@@ -91,7 +99,7 @@ fn read(root: &Path) -> Result<Manifest> {
 }
 
 /// What the manifest records a rule as, by the rules' page: under a rule's heading, a line that says it "records this
-/// rule as `<name>`" (the manifest is pinned: its bytes are the sound set's identity, which replay logs name, so its
+/// rule as `<name>`" (the manifest is pinned: its records are the sound set's identity, which replay logs name, so its
 /// words stay as they were written). (the recorded name, the rule)
 fn recorded_as(text: &str) -> Vec<(&str, &str)> {
     let mut out = Vec::new();
@@ -270,9 +278,13 @@ pub(crate) fn check(root: &Path) -> Result<Report> {
             return Ok(r);
         }
     };
+    for why in crate::util::schema::findings(root, SCHEMA_FILE, &format!("{DIR}/{MANIFEST}"), &text)? {
+        r.fail(why);
+    }
     if text != m.text() {
         r.fail(format!(
-            "{DIR}/{MANIFEST} is not in its canonical form (two-space JSON, as the sounds' tool writes it)"
+            "{DIR}/{MANIFEST} is not in its canonical form (ngfxe-yaml's subset, as the sounds' tool writes it): run \
+             `cargo xtask sounds credits`"
         ));
     }
     let headings = std::fs::read_to_string(root.join(RULES_PAGE)).unwrap_or_default();
@@ -309,9 +321,38 @@ pub(crate) fn check(root: &Path) -> Result<Report> {
             Err(_) => r.fail(format!("{DIR}/{file}: the manifest records it and it is not there")),
         }
     }
+    // each earlier set it extends: kept by its SHA-256, every file of it still here unchanged
+    let mut kept: Vec<String> = Vec::new();
+    for sha in &m.extends {
+        let name = format!("{}/{sha}.json", manifest::HISTORY);
+        kept.push(name.clone());
+        let Ok(bytes) = std::fs::read(root.join(DIR).join(&name)) else {
+            r.fail(format!(
+                "{DIR}/{name}: the set extends {sha} and its manifest is not kept"
+            ));
+            continue;
+        };
+        if ngfxe_digest::sha256_hex(&bytes).to_string() != *sha {
+            r.fail(format!("{DIR}/{name}: its SHA-256 is not its name"));
+            continue;
+        }
+        match std::str::from_utf8(&bytes)
+            .map_err(|e| e.to_string())
+            .and_then(Manifest::from_identity)
+        {
+            Ok(earlier) => {
+                if let Err(why) = manifest::additions_only(&earlier, &m) {
+                    r.fail(format!(
+                        "{DIR}/{MANIFEST} extends {sha} but does not only add to it: {why}"
+                    ));
+                }
+            }
+            Err(e) => r.fail(format!("{DIR}/{name}: {e}")),
+        }
+    }
     for f in files(root, DIR)? {
         let name = f.strip_prefix(DIR).and_then(|n| n.strip_prefix('/')).unwrap_or(&f);
-        if [MANIFEST, CREDITS, README].contains(&name) {
+        if [MANIFEST, CREDITS, README].contains(&name) || kept.iter().any(|k| k == name) {
             continue;
         }
         if !recorded.iter().any(|(file, ..)| file == name) {
@@ -325,7 +366,7 @@ pub(crate) fn check(root: &Path) -> Result<Report> {
             "{DIR}/{CREDITS} is not the manifest's: run `cargo xtask sounds credits`"
         ));
     }
-    let set = ngfxe_digest::sha256_hex(text.as_bytes()).to_string();
+    let set = ngfxe_digest::sha256_hex(m.identity().as_bytes()).to_string();
     if std::fs::read_to_string(root.join(SET_RS)).unwrap_or_default() != manifest::set_rs(&m, &set) {
         r.fail(format!("{SET_RS} is not the manifest's: run `cargo xtask gen sounds`"));
     }

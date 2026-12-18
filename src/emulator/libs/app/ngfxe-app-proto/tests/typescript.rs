@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! `gen ts` for the web core's protocol: what [`ngfxe_app_proto::typescript`] makes (`protocol.ts`, the tap rule's
-//! cases, the options check's and the glass's, in `src/emulator/libs/app/ngfxe-core/src/generated/`) and the feature
-//! flags' register (`ngfxe_app_model::flags::REGISTER`). `the_web_protocol_is_current` runs with the crate's tests and
+//! cases, the options check's, the glass's and the texts', in `src/emulator/libs/app/ngfxe-core/src/generated/`) and the
+//! feature flags' register (`ngfxe_app_model::flags::REGISTER`). `the_web_protocol_is_current` runs with the crate's tests and
 //! writes nothing; `write_the_web_protocol`, ignored, writes the files. `cargo xtask gen ts [--check]` runs the pair
 //! with the others.
 //!
@@ -12,8 +12,8 @@
 
 use ngfxe_app_proto::support::Support;
 use ngfxe_app_proto::typescript::{
-    FLAGS_REGISTER, GLASS_CASES, OPTIONS_CASES, PROTOCOL_TS, TAP_CASES, glass_cases, options_cases, protocol_ts,
-    tap_cases,
+    FLAGS_REGISTER, GLASS_CASES, OPTIONS_CASES, PROTOCOL_TS, SMS_CASES, TAP_CASES, glass_cases, options_cases,
+    protocol_ts, sms_cases, tap_cases,
 };
 use ngfxe_testkit::generated::Generator;
 
@@ -31,6 +31,7 @@ fn run(mut g: Generator) {
         (TAP_CASES, tap_cases()),
         (OPTIONS_CASES, options_cases()),
         (GLASS_CASES, glass_cases()),
+        (SMS_CASES, sms_cases()),
         (FLAGS_REGISTER, ngfxe_app_model::flags::register_markdown()),
     ] {
         g.keep(rel, &text, "the Rust types make");
@@ -45,7 +46,7 @@ fn the_web_protocol_is_current() {
 
 #[test]
 #[ignore = "writes src/emulator/libs/app/ngfxe-core/src/generated/: protocol.ts, tap-cases.json, options-cases.json, \
-            glass-cases.json; and the flags' register"]
+            glass-cases.json, sms-cases.json; and the flags' register"]
 fn write_the_web_protocol() {
     run(Generator::write("ts"));
 }

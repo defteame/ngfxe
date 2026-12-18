@@ -14,7 +14,7 @@
 //! fw.bin` cannot slip past it.
 //!
 //! A deliberate binary passes by a record that names it with its SHA-256 (a skin package's pictures by its manifest, a
-//! product's photo by its `facts.yaml`) under `[derived]` ([`crate::checks::derived_allow`], which also refuses the
+//! product's photo by its `facts.yaml`, a test medium by `test-media.yaml`) under `[derived]` ([`crate::checks::derived_allow`], which also refuses the
 //! catalog photos and skin originals its rules name; originals are kept outside the repository,
 //! `docs/decisions.md#catalog-originals-kept-out`), or by a hand row of `[guard].allow`. `--push` refuses a push that
 //! carries a Git LFS pointer: the repository holds no Git LFS file.

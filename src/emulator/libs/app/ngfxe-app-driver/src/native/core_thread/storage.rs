@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! *Storage…* on the desktop: what its folders hold by kind, named as the layout names them, its leftovers and their
-//! removal (both hosts' rules: [`ngfxe_app_shell::storage_use`]), and everything removed (*Clear all data*). The data
+//! removal (both hosts' rules: [`ngfxe_app_shell::storage_use`]), the start-up cache cleared,
+//! and everything removed (*Clear all data*). The data
 //! folder's files keep their names (`phones/…`, `images/…`, `dsp-xlat/…`), the configuration's are `config/…` (its
 //! `skins/` and `skin-drafts/` their own), and this app's die cache's `dies/…`; a root inside another (the die cache
 //! inside the data folder, a portable copy's `config\` and `dies\` in its data folder) is listed once, and named once
@@ -110,7 +111,7 @@ impl Core {
         let images: BTreeSet<String> = self.found.images.iter().map(|i| i.slug()).collect();
         let downloading = self.images.premade.transfers().values().any(|t| t.running());
         let partial = format!("{DIES}/{PARTIAL}");
-        let left = storage_use::leftovers(&l, &images, Dies::Shared)
+        let left = storage_use::leftovers(&l, &images, Dies::Shared, self.build())
             .into_iter()
             .filter(|p| !(downloading && (p == &partial || p.starts_with(&format!("{partial}/")))))
             .collect();
@@ -141,6 +142,18 @@ impl Core {
             }
         }
         self.phones_changed(None);
+        self.tell_storage();
+    }
+
+    /// `clear_cache`: the start-up cache removed (the translators' stores, `<data>/xlat`, and the DSP programs'
+    /// profiles, `<data>/dsp-xlat`) once the keeper has written what it was given, a running phone told (it writes its
+    /// own again), then the use told.
+    pub(super) fn clear_cache(&mut self) {
+        let _ = self.services.keeper.flush(super::KEEPER_WAIT);
+        for dir in [ngfxe_app_shell::xlat_store::DIR, ngfxe_app_shell::dsp::PROGRAMS] {
+            let _ = std::fs::remove_dir_all(self.roots.data.join(dir));
+        }
+        let _ = self.with_phone(|p, _| p.cache_cleared());
         self.tell_storage();
     }
 
@@ -228,7 +241,7 @@ mod tests {
                 "skins/a/skin.json",
             ]
         );
-        let left = leftovers(&l, &BTreeSet::new(), Dies::Shared);
+        let left = leftovers(&l, &BTreeSet::new(), Dies::Shared, None);
         assert_eq!(left, ["dies/ab12-0200", "phones/gone", "dies/.partial/x.nor.gz.part"]);
         // each found on disk where it is
         for p in &left {
@@ -255,7 +268,10 @@ mod tests {
         assert_eq!(l.files, [("phones/mine/phone.toml".to_owned(), Some(3))]);
         assert_eq!(l.folders, ["phones", "phones/mine"]);
         assert!(places.iter().all(|(_, at)| !at.starts_with(&profile)));
-        assert_eq!(leftovers(&l, &BTreeSet::new(), Dies::Shared), Vec::<String>::new());
+        assert_eq!(
+            leftovers(&l, &BTreeSet::new(), Dies::Shared, None),
+            Vec::<String>::new()
+        );
         // what it was before: the profile counted as the data folder's own
         let (all, _) = listing(&roots, &[]);
         assert!(all.files.iter().any(|(p, _)| p.starts_with("webview/")));

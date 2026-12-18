@@ -15,8 +15,10 @@
 //!
 //! **A base commit's side** starts from a snapshot of its own ([`base_held_snapshot`]): a base of another machine may
 //! not restore this tree's, so the base's bench runs the build from power-on by the presses kept beside this tree's
-//! snapshot to the same step. A state made with an option the base's `run` refuses (`--call-in`, which only `ngfxe
-//! run` takes) the base cannot reach: its class is measured on this tree's side alone ([`BaseOwn::Refused`]).
+//! snapshot to the same step, with every option the maker's run was given, its preparation's (`--call-in`) among them.
+//! A state made with an option the base's `run` refuses (`--call-in`, which a bench's `run` takes since its TIKU machine
+//! is the session's) the base cannot reach: its class is measured on this tree's side alone ([`BaseOwn::Refused`]),
+//! and the report says so; it never reaches another state silently.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -287,7 +289,8 @@ pub(crate) fn start(
         return Ok(Start {
             snap,
             args: f.args.clone(),
-            made_with: f.args.clone(),
+            // its preparation's options too (`--call-in`): a base's own run is given what the maker's was, or refuses
+            made_with: f.args.iter().chain(&f.prep).cloned().collect(),
         });
     }
     let state = all.held.get(name).ok_or_else(|| format!("no held state {name}"))?;
@@ -302,7 +305,7 @@ pub(crate) fn start(
 /// The run that makes a base commit's own snapshot of a held state: the bench's `run` of `build` from power-on with
 /// the state's options (`args`, the recorded DSP where they name none), the presses kept beside this tree's snapshot,
 /// to their step, writing `out`.
-fn base_held_args(build: &str, args: &[String], p: &held::Presses, out: &Path) -> Vec<String> {
+pub(crate) fn base_held_args(build: &str, args: &[String], p: &held::Presses, out: &Path) -> Vec<String> {
     let mut a = vec![String::from("run"), build.to_owned()];
     a.extend(args.iter().cloned());
     a.extend(held::recorded_dsp_unless_named(args, build));

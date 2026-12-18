@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 // Incoming call (the network's command): the caller's number, and what the caller plays once answered (the built-in
-// sounds' dial plan, ../../../model/sounds/farEnd.ts).
+// sounds' dial plan, ../../../model/sounds/farEnd.ts). A caller that is no number (`@ngfxe/core`'s `smsSender`, the
+// network's rule) is said under the field, and the call waits.
 
 import { useId, useState } from "react";
 
+import { smsSender } from "../../../core/sms";
 import { farEndWords } from "../../../model/sounds/farEnd";
 import { Dialog } from "@ngfxe/ui-kit/patterns/dialog";
 import { Button } from "@ngfxe/ui-kit/components/button";
@@ -21,6 +23,7 @@ export function CallDialog() {
   const close = useClose();
   const [from, setFrom] = useState("+15550123");
   const id = useId();
+  const noNumber = smsSender(from) !== "number";
   return (
     <Dialog
       open={open}
@@ -32,7 +35,7 @@ export function CallDialog() {
           <Button variant="outline" onClick={close}>
             Cancel
           </Button>
-          <Button type="submit" form={`${id}-f`}>
+          <Button type="submit" form={`${id}-f`} disabled={noNumber}>
             Call the phone
           </Button>
         </>
@@ -42,6 +45,7 @@ export function CallDialog() {
         id={`${id}-f`}
         onSubmit={(e) => {
           e.preventDefault();
+          if (noNumber) return;
           store.getState().phoneCommand({ cmd: "call", from });
           close();
         }}
@@ -50,10 +54,13 @@ export function CallDialog() {
           <FormField
             label="From"
             help={
-              <>
-                {farEndWords(from)} <CreditsLink />
-              </>
+              noNumber ? undefined : (
+                <>
+                  {farEndWords(from)} <CreditsLink />
+                </>
+              )
             }
+            error={noNumber ? "A number: digits, with + first for an international one" : undefined}
           >
             <Input
               mono

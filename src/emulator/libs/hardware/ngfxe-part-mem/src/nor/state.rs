@@ -178,6 +178,15 @@ fn visit_die(n: &mut Nor, v: &mut dyn Visitor) {
     v.skip(Skip::Wiring); // plane_cfi
 }
 
+/// The banks' read modes, where each has its own: after everything else, so that the sections of the other parts and
+/// the places [`die_of`] reads at stay as they are.
+fn visit_bank_modes(n: &mut Nor, v: &mut dyn Visitor) {
+    if n.has_bank_modes() {
+        v.field("n->bank_modes");
+        v.u64(&mut n.bank_modes);
+    }
+}
+
 /// The array as the chunks that differ from `base` (`base_bytes` of it; the rest, or all of it without a base, erased
 /// 0xFF). `base_fnv` is the base's FNV-1a-64 when its holder keeps it.
 fn visit_array(
@@ -286,6 +295,7 @@ impl Visit for NorDieSection<'_> {
     fn visit(&mut self, v: &mut dyn Visitor) {
         visit_die(self.nor, v);
         visit_array(self.nor, self.stores, self.base, self.base_bytes, None, v);
+        visit_bank_modes(self.nor, v);
     }
 }
 
@@ -371,6 +381,7 @@ impl Visit for NorSection<'_> {
         v.u64(&mut a.burst_enabled_at_access);
         v.field("a->burst_enabled_at_tick");
         v.u64(&mut a.burst_enabled_at_tick);
+        visit_bank_modes(&mut a.nor, v);
         if v.loading() && v.ok() {
             // What the view's regions hold at every instruction boundary (the `space` section restores them).
             let want = a.want_kind();

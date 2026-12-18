@@ -16,6 +16,10 @@ workspace = true
 # The safe executor counts the operations it runs (`Safe::ops`), a deterministic measure of a block's work
 # (ngfxe-lab's `xlat replay`, the bench's `--xlat safe`).
 ops = []
+# A coprocessor's operations in the IR (`ir::Inst::Copr`, `guest::Guest::copr`): a guest whose core hands instructions to
+# a coprocessor beside it (the C55x's `copr()`, TI's hardware extensions). Turned on by the node of a family whose DSP
+# has one, so a build without such a family compiles the engine without it.
+copr = []
 
 [dependencies]
 hashbrown = { workspace = true }

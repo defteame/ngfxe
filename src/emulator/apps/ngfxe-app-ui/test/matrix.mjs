@@ -5,8 +5,8 @@
 // report page of changes side by side, every shot in contact sheets.
 //
 //   node test/matrix.mjs --baseline|--compare [--url URL] [--root DIR] [--theme ID,…] [--density D,…]
-//        [--only SCREEN,…] [--skip SCREEN,…] [--widths W,…] [--modes dark,light] [--pointers mouse,finger]
-//        [--jobs N] [--threshold T] [--pixels N] [--no-checks] [--walk]
+//        [--only SCREEN,…] [--skip SCREEN,…] [--states STATE,…] [--widths W,…] [--modes dark,light]
+//        [--pointers mouse,finger] [--jobs N] [--threshold T] [--pixels N] [--no-checks] [--walk]
 //
 // - `--url`: an app already served (`npm run dev`'s); else the matrix runs Vite's dev server on a free loopback port.
 // - `--root`: where baselines and runs live (`NGFXE_UI_MATRIX`, else the temporary folder's `ngfxe-ui-matrix`):
@@ -19,6 +19,8 @@
 //   `<theme>-<density>/`. A chosen density lays the page out as it sizes it (the rail's words, the panel's width);
 //   which shell stands is still the window's and the pointer's.
 // - `--only`: screens by name; `--skip`: screens left out (a density's run, without the gallery's that keep their own);
+//   `--states`: states by name, the shots taken of them alone (their screens' ways still walked to reach them; a
+//   baseline keeps the other states' shots as they were);
 //   `--widths`: of 360, 390, 430, 600, 820, 1024, 1180, 1440, 1920 and `turned` (844 × 390);
 //   `--modes`, `--pointers`: both by default; `--jobs`: windows at once (3, each its own browser).
 // - `--baseline` writes the baseline (`--only`'s screens; the rest kept) and `baseline.json` (each take's time, commit,
@@ -58,6 +60,7 @@ import { EDITOR_RULES, editorChecks } from "./editor-checks.mjs";
 import { skinEditing, skinEditingPoses, skinEditingSvg, skinsPage, skinStructure } from "./matrix-editor.mjs";
 import { spreadAt } from "./drive.mjs";
 import { filesScreens } from "./matrix-files.mjs";
+import { cardScreens } from "./matrix-card.mjs";
 import { kitStates, stripFor, walkState, WALK } from "./matrix-states.mjs";
 
 /** Every detector's rules: the page's (`./visual-checks.mjs`) and the skin editor's (`./editor-checks.mjs`). */
@@ -185,6 +188,7 @@ const runDir = compareMode ? join(home, "runs", stamp) : null;
 const shotDir = compareMode ? join(runDir, "shots") : baseDir;
 const only = opt("--only") ? new Set(list("--only", "")) : null;
 const skip = opt("--skip") ? new Set(list("--skip", "")) : null;
+const statesOnly = opt("--states") ? new Set(list("--states", "")) : null;
 const widths = list("--widths", Object.keys(SIZES).join(","));
 const modes = list("--modes", "dark,light");
 const pointers = list("--pointers", "mouse,finger");
@@ -392,6 +396,8 @@ function driver(p, ctx, base, shots, skipped, lost, absent) {
       await sleep(400);
     },
     async shot(state, { whole = false, pointer = false, said = false } = {}) {
+      // a state not asked for (`--states`): its way walked, no shot taken
+      if (statesOnly !== null && !statesOnly.has(state)) return;
       const name = `${state}__${ctx.size}__${ctx.pointer}__${ctx.mode}`;
       // the skin editor's words that come and go waited out (`EDITOR_SETTLED`), so a shot shows the state's own the same
       // every run, not a refusal or a draft's or check's moment left by the state before; `said`: a state shot for the
@@ -762,6 +768,7 @@ async function sendBy(d, via) {
 const SCREENS = {
   // a phone's own files (`./matrix-files.mjs`)
   ...filesScreens({ start: startDemo, section }),
+  ...cardScreens({ start: startDemo, section }),
 
   async home(d) {
     await d.go();
@@ -3679,6 +3686,7 @@ const take = {
   pointers,
   density,
   only: only ? [...only] : null,
+  states: statesOnly ? [...statesOnly] : null,
   shots: all.length,
   notReached: skipped.length,
   absentAsExpected: absentWays.length,
@@ -3690,7 +3698,12 @@ const TAKES = join(baseDir, "baseline.json");
 if (baselineMode) {
   // a baseline of every screen in every window keeps no shot from an earlier take
   const whole =
-    !only && !skip && widths.length === Object.keys(SIZES).length && modes.length === 2 && pointers.length === 2;
+    !only &&
+    !skip &&
+    !statesOnly &&
+    widths.length === Object.keys(SIZES).length &&
+    modes.length === 2 &&
+    pointers.length === 2;
   if (whole) {
     const keep = new Set(all.flatMap((n) => [`${n}.png`, `${n}.json`]));
     keep.add("baseline.json");
@@ -3712,8 +3725,8 @@ if (baselineMode) {
 }
 const results = all.map(compare);
 // a baseline shot of these windows that this run did not take (a state no longer reached) is a difference too, where
-// the run took every screen
-if (!only && !skip) {
+// the run took every screen and state
+if (!only && !skip && !statesOnly) {
   for (const f of readdirSync(baseDir)) {
     if (!f.endsWith(".png")) continue;
     const n = f.slice(0, -4);

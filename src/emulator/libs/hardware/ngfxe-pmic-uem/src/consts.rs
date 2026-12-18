@@ -32,6 +32,10 @@ pub(crate) const ADC_DEFAULT: u16 = 0x0180;
 /// The ADC result's ten bits (not eleven): the literal `0x002303FF` at 04.08 flash `0x0134B338` \[C\].
 pub const ADC_MASK: u16 = 0x03FF;
 
+/// UEMCLite's `ADCSmpR`, the read side of 0x19: the battery's sample in a transmitted burst \[C:fw: 7.02 reads it, ten
+/// bits, at `0x0112FDEE`\].
+pub(crate) const REG_ADCSMP: u8 = 0x19;
+
 /// The registers behind the UEM's outputs to the board: DriverPWMR 0x0F, DriverR 0x10, VCLKR 0x11 (write side), BPWMR
 /// 0x13 (write side), BuzzFreqR 0x18.
 pub(crate) const OUTPUT_REGS: u32 = (1 << 0x0F) | (1 << 0x10) | (1 << 0x11) | (1 << 0x13) | (1 << 0x18);

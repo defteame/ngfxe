@@ -65,6 +65,8 @@ export interface File {
   type: string;
   encoding: string;
   unpacked: Blob | null;
+  /** A reader that does not know its role may leave it out; false: the entry needs it. */
+  optional: boolean;
 }
 
 /** What an entry needs. */
@@ -364,7 +366,11 @@ function fileOf(v: unknown): File {
   if (encoding === "" && unpacked !== null) {
     throw new Why("`unpacked` without `encoding`");
   }
-  return { role, name, path, urls, size, sha256, type, encoding, unpacked };
+  const optional = get(v, "optional") ?? false;
+  if (typeof optional !== "boolean") {
+    throw new Why("the field `optional` is not true or false");
+  }
+  return { role, name, path, urls, size, sha256, type, encoding, unpacked, optional };
 }
 
 function previewOf(v: unknown): File | null {

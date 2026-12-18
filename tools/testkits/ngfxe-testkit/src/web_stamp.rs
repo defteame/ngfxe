@@ -5,9 +5,11 @@
 //! the data and the workspace crates the wasm modules link ([`write()`]'s `inputs`) — as one digest of those paths'
 //! state in the working tree, **uncommitted edits and new files included** (`tree_of`: `git add -A` of the inputs into
 //! a temporary index, the repository's own untouched, then the SHA-256 of their entries). Tests and documents among
-//! them are no part of a build and are left out (`EXCLUDE`). The suites' helper (`ngfxe_tests::web`) computes the same
-//! over the stamp's own inputs and refuses a build that does not match with a message giving the command that rebuilds
-//! it ([`check`]).
+//! them are no part of a build and are left out (`EXCLUDE`). An input that is a repository of its own (a submodule:
+//! the assets, whose skins the cores compile in and the pages copy with the sounds) is stamped by its own working tree
+//! by the same rule, every file of it counted (its documents ship: the sounds' README and credits); a gitlink alone
+//! would miss what is not committed there. The suites' helper (`ngfxe_tests::web`) computes the same over the stamp's
+//! own inputs and refuses a build that does not match with a message giving the command that rebuilds it ([`check`]).
 
 use std::path::Path;
 use std::process::Command;
@@ -15,8 +17,9 @@ use std::process::Command;
 /// The stamp's file, beside the build's folders.
 pub const FILE: &str = "build-stamp.txt";
 
-/// Its first line.
-pub const SCHEMA: &str = "ngfxe.web-stamp/1";
+/// Its first line. `/1` stamped no repository of its own among the inputs (a build of one tells nothing of the assets
+/// it was made from), and is refused.
+pub const SCHEMA: &str = "ngfxe.web-stamp/2";
 
 /// What among the inputs makes no difference to a build (git's pathspec magic): tests and documents.
 const EXCLUDE: [&str; 5] = [
@@ -44,16 +47,17 @@ fn git(root: &Path, index: Option<&Path>, args: &[&str]) -> Result<Vec<u8>, Stri
     Ok(out.stdout)
 }
 
-/// The inputs' state in the working tree at `root`: a SHA-256, in lower-case hexadecimal.
+/// The entries of `paths` (pathspecs, `exclude` left out) in the working tree of the repository at `dir` as its index
+/// would hold them after `git add -A`: `git ls-files -s -z` of a temporary copy of its index, its own untouched.
 ///
 /// # Errors
 ///
-/// No git, no repository, or an input git refuses.
-fn tree_of(root: &Path, inputs: &[String]) -> Result<String, String> {
-    let real = String::from_utf8_lossy(&git(root, None, &["rev-parse", "--git-path", "index"])?)
+/// No git, no repository, or a path git refuses.
+fn entries(dir: &Path, paths: &[&str], exclude: &[&str]) -> Result<Vec<u8>, String> {
+    let real = String::from_utf8_lossy(&git(dir, None, &["rev-parse", "--git-path", "index"])?)
         .trim()
         .to_owned();
-    let real = root.join(real);
+    let real = dir.join(real);
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos());
@@ -61,15 +65,40 @@ fn tree_of(root: &Path, inputs: &[String]) -> Result<String, String> {
     // the repository's index as the start: git's own record of what it has hashed, so only what changed is read
     std::fs::copy(&real, &tmp).map_err(|e| format!("cannot copy the index {}: {e}", real.display()))?;
     let mut spec: Vec<&str> = vec!["--"];
-    spec.extend(inputs.iter().map(String::as_str));
-    spec.extend(EXCLUDE);
+    spec.extend(paths);
+    spec.extend(exclude);
     let mut add = vec!["add", "-A", "--ignore-errors"];
     add.extend(&spec);
     let mut list = vec!["ls-files", "-s", "-z"];
     list.extend(&spec);
-    let listed = git(root, Some(&tmp), &add).and_then(|_| git(root, Some(&tmp), &list));
+    let listed = git(dir, Some(&tmp), &add).and_then(|_| git(dir, Some(&tmp), &list));
     let _ = std::fs::remove_file(&tmp);
-    Ok(ngfxe_digest::sha256_hex(&listed?).to_string())
+    listed
+}
+
+/// The inputs' state in the working tree at `root`: a SHA-256, in lower-case hexadecimal. An input that is a
+/// repository of its own (its folder holds a `.git`: a submodule) counts by its own working tree, every file of it,
+/// after the others' entries and its path.
+///
+/// # Errors
+///
+/// No git, no repository, or an input git refuses.
+fn tree_of(root: &Path, inputs: &[String]) -> Result<String, String> {
+    let (repos, paths): (Vec<&str>, Vec<&str>) = inputs
+        .iter()
+        .map(String::as_str)
+        .partition(|i| root.join(i).join(".git").exists());
+    // no path at all would be every file of the tree to git: none, then
+    let mut listed = if paths.is_empty() {
+        Vec::new()
+    } else {
+        entries(root, &paths, &EXCLUDE)?
+    };
+    for r in repos {
+        listed.extend_from_slice(format!("repository {r}\0").as_bytes());
+        listed.extend(entries(&root.join(r), &["."], &[])?);
+    }
+    Ok(ngfxe_digest::sha256_hex(&listed).to_string())
 }
 
 /// Writes `out`'s stamp: the inputs (repository-relative paths) and their digest now.
@@ -165,5 +194,72 @@ mod tests {
         );
         std::fs::remove_file(dist.join(FILE)).unwrap();
         assert!(check(dist, &root).unwrap_err().contains("has no build-stamp.txt"));
+        // a stamp of the schema before, which held no repository of its own, refused
+        std::fs::write(
+            dist.join(FILE),
+            format!("ngfxe.web-stamp/1\ntree {before}\ninput {probe}\n"),
+        )
+        .unwrap();
+        assert!(
+            check(dist, &root)
+                .unwrap_err()
+                .contains("not an ngfxe.web-stamp/2 stamp")
+        );
+    }
+
+    /// A repository of its own among the inputs (the assets' submodule) is stamped by its working tree: an edit there,
+    /// never added, a new file and a document each make another stamp, and a build stamped before is refused after;
+    /// its own index is left as it was.
+    #[test]
+    fn a_repository_among_the_inputs_is_stamped_by_its_own_working_tree() {
+        let scratch = TempDir::new("stamp-repo").expect("a scratch directory");
+        let top = scratch.path().join("tree");
+        let assets = top.join("assets");
+        std::fs::create_dir_all(assets.join("skins")).unwrap();
+        let run = |dir: &Path, args: &[&str]| {
+            git(dir, None, args).unwrap_or_else(|e| panic!("{e}"));
+        };
+        run(&top, &["init", "-q"]);
+        std::fs::write(top.join("Cargo.lock"), "lock").unwrap();
+        run(&top, &["add", "Cargo.lock"]);
+        run(&assets, &["init", "-q"]);
+        std::fs::write(assets.join("skins/skin.json"), "{}").unwrap();
+        std::fs::write(assets.join("README.md"), "notes").unwrap();
+        run(&assets, &["add", "-A"]);
+        let inputs = vec![String::from("Cargo.lock"), String::from("assets")];
+        let before = tree_of(&top, &inputs).unwrap();
+        assert_eq!(tree_of(&top, &inputs).unwrap(), before, "the same tree, the same stamp");
+        assert_ne!(
+            tree_of(&top, &inputs[..1]).unwrap(),
+            before,
+            "the repository's files are stamped"
+        );
+        let index = std::fs::read(assets.join(".git/index")).unwrap();
+        std::fs::write(assets.join("skins/skin.json"), "{\"version\": 2}").unwrap();
+        let edited = tree_of(&top, &inputs).unwrap();
+        assert_ne!(edited, before, "an edit not added");
+        assert_eq!(
+            std::fs::read(assets.join(".git/index")).unwrap(),
+            index,
+            "the repository's own index untouched"
+        );
+        std::fs::write(assets.join("skins/new.webp"), "picture").unwrap();
+        let added = tree_of(&top, &inputs).unwrap();
+        assert_ne!(added, edited, "a new file");
+        std::fs::write(assets.join("README.md"), "other notes").unwrap();
+        assert_ne!(tree_of(&top, &inputs).unwrap(), added, "a document");
+        // all as it was: the first stamp again
+        std::fs::remove_file(assets.join("skins/new.webp")).unwrap();
+        std::fs::write(assets.join("skins/skin.json"), "{}").unwrap();
+        std::fs::write(assets.join("README.md"), "notes").unwrap();
+        assert_eq!(tree_of(&top, &inputs).unwrap(), before);
+        // a build stamped now, refused once a skin changes
+        let dist = scratch.path().join("web");
+        std::fs::create_dir_all(&dist).unwrap();
+        write(&dist, &top, &inputs).unwrap();
+        assert!(check(&dist, &top).is_ok());
+        std::fs::write(assets.join("skins/skin.json"), "{\"version\": 3}").unwrap();
+        let why = check(&dist, &top).unwrap_err();
+        assert!(why.contains("another tree"), "{why}");
     }
 }

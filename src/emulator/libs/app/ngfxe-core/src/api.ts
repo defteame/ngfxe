@@ -5,6 +5,7 @@
 
 import type {
   Capability,
+  CardFrom,
   ImageOffer,
   ContentView,
   FilesDeleted,
@@ -44,11 +45,20 @@ import type {
   StoreChoice,
 } from "./generated/protocol.ts";
 import type { FilesExport } from "./phone-files/files.ts";
+import type { NewMemoryCard } from "./phone-files/messages.ts";
 import type { MotorModel } from "./motor.ts";
 import type { Endpoint, TransportStats } from "@ngfxe/host-web/transport";
 
 export type { FilesExport } from "./phone-files/files.ts";
+export type { NewMemoryCard } from "./phone-files/messages.ts";
 export type { MotorModel } from "./motor.ts";
+
+/** A memory card to put in: one made (`NgfxeCore.makeCard`), or (`from`: "out") the one taken out. */
+export interface MadeCard {
+  from: CardFrom;
+  /** Its file, in a browser; the desktop's host keeps the one it made. */
+  file?: File;
+}
 
 /** The vibra's state as the page's sound plays (`NgfxeCore.onVibraHeard`): on or off, and when its sample reaches the
  *  output (`performance.now()` ms). */
@@ -232,6 +242,9 @@ export interface DisplayOptions {
   /** A monochrome display's pixels flat, without the lines between them, their shadow and the glass's grain (default
    *  false; a colour display is drawn the same either way). */
   plain?: boolean;
+  /** How strongly those are drawn, percent of the display's own values (default 100), `LCD_STRENGTH_MIN` to
+   *  `LCD_STRENGTH_MAX`. */
+  strength?: number;
 }
 
 /** What `attachKeyboard` listens with. */
@@ -436,6 +449,29 @@ export interface NgfxeCore {
   /** A text file the page made, written where the host's save dialog says, the Downloads folder and `name` proposed
    *  (`host_dialogs`): `saved`, a null path when cancelled. A browser's page saves its own download instead. */
   saveText(name: string, text: string): Promise<SavedEvent>;
+  /** Makes a memory card to put in: a new one with the person's files on it, or one from a card's image. A phone that runs goes on
+   *  running. Null: the person gave the host's dialog up. Rejects with why. */
+  makeCard(card: NewMemoryCard): Promise<MadeCard | null>;
+  /** Puts a memory card into the slot of a phone that does not run (`PhoneCard.card_slot`); the card that was in becomes the one
+   *  taken out. `replace`: the card taken out before may be deleted. Rejects with why, the cards as they were. */
+  insertCard(key: string, card: MadeCard, replace?: boolean): Promise<void>;
+  /** Takes the memory card out of a phone that does not run; it is kept to be put back. `replace`: the card taken out before may be
+   *  deleted. */
+  takeOutCard(key: string, replace?: boolean): Promise<void>;
+  /** A phone's memory card (`""`: the running phone's) as a raw image named `name` (*Save card image*): a `download`, or written
+   *  where the host's save dialog says (`saved`). */
+  saveCard(key: string, name: string): Promise<DownloadEvent | SavedEvent>;
+  /** The host's own dialog for files to put on a memory card (`host_dialogs`), a running phone running on: whether files were
+   *  picked. They go on with the next `cardAdd`. */
+  pickCardFiles(): Promise<boolean>;
+  /** Puts files into a folder of the memory card of a phone that does not run, as a card reader does: `files` in a browser,
+   *  else those the host's dialog gave last (`pickCardFiles`). A file beside one of its name gets a number. Rejects with why,
+   *  the card as it was. A browser's page changes the card's file in a files worker of its own, and the core puts it back
+   *  where the card in the slot is still the one it read. */
+  cardAdd(key: string, folder: PhoneFolder, files?: readonly File[]): Promise<void>;
+  /** Deletes files of the memory card of a phone that does not run, as a card reader does, all of them or none (a browser's
+   *  page as for `cardAdd`). Rejects with why, the card as it was. */
+  cardDelete(key: string, files: readonly PhoneFile[]): Promise<void>;
   /** Opens the host's own file dialog (`host_dialogs`); what is picked is imported by its path, answered as the page's
    *  own picker's files are. */
   pick(what: PickFor, folder?: PhoneFolder): void;
@@ -452,6 +488,10 @@ export interface NgfxeCore {
   /** Deletes everything the core keeps (every phone, flash image, skin and setting), refused while a phone runs (the
    *  answer's `busy`); resolves with what it keeps after. */
   clearData(): Promise<StorageEvent>;
+  /** Clears the start-up cache (the translators' stores and the DSP programs' profiles: nothing of the person's;
+   *  each phone's next start is slower), a running phone too (it runs on and writes its own again); resolves with
+   *  what the core keeps after. */
+  clearCache(): Promise<StorageEvent>;
   /** Closes the host's window (the desktop's), answering `close_asked` once the phone is stopped. An error where the
    *  host has no window. */
   closeWindow(): void;
@@ -563,13 +603,16 @@ export interface NgfxeCore {
   setDisplay(options: DisplayOptions): void;
   /** Plays the phone's sound through `context`: loads the worklet, connects a node to `destination` (default the
    *  context's) and gives its port to the core. `queueMs`: the sound queued after a silence (0 off, 400, 800, 1500,
-   *  2000); `motor`: the model the node's second output follows (./motor.ts, `MOTOR_OUTPUT`). Resume the context from
-   *  a user gesture. */
+   *  2000); `motor`: the model the node's second output follows (./motor.ts, `MOTOR_OUTPUT`); `floorMs`: what a key
+   *  leaves queued of a held cushion (a run's own setting; left out, the target: the key's sound at once); `adaptive`:
+   *  the queue adaptive (`setAudioQueue`). Resume the context from a user gesture. */
   attachAudio(
     context: AudioContext,
     destination?: AudioNode,
     queueMs?: number,
     motor?: MotorModel,
+    floorMs?: number,
+    adaptive?: boolean,
   ): Promise<AudioWorkletNode>;
   /** Calls `f` with each vibra state as its sample reaches the output (`at`, `performance.now()` ms; ./motor.ts): the
    *  current state first, then `null` once the sound stops carrying it (paused, full speed, closed, the sink replaced).
@@ -581,8 +624,10 @@ export interface NgfxeCore {
    *  once the sound stops carrying the vibra. Returns an unsubscribe function. */
   onVibraAhead(f: (e: VibraAhead | null) => void): () => void;
   /** Sets the sound queued after a silence, ms (0 off, 400, 800, 1500, 2000); a host that plays the sound itself keeps
-   *  it (`host_audio`: `audio.toml`, reported in `ready.audio_queue`). A key's own sounds are never delayed. */
-  setAudioQueue(ms: number): void;
+   *  it (`host_audio`: `audio.toml`, reported in `ready.audio_queue`). A key's own sounds are never delayed, beyond
+   *  what a run's `floorMs` keeps queued at a key (left out: the target). `adaptive`: the sound at once, in step with
+   *  the picture, until a slowdown arms the queue (`ms` long), let go again once the machine keeps up. */
+  setAudioQueue(ms: number, floorMs?: number, adaptive?: boolean): void;
   /** Attaches a live camera: a `getUserMedia` stream (read through `MediaStreamTrackProcessor`, else a muted
    *  `<video>`) or a `CameraSource`. When the phone's camera has taken the last frame, the core asks for the newest
    *  (`need_frame`), at most 15 a second. One at a time, kept across phones; `status.live_camera` names it while the
@@ -618,9 +663,9 @@ export interface NgfxeCore {
   checkKeymap(text: string): Promise<KeyBindings>;
   /** The key map's text as stored; null until the core has sent it. */
   keymapText(): string | null;
-  /** A measurement: a session run unpaced to a step count, given the image (and the snapshot and camera picture the
-   *  request names) as bytes or blobs. */
-  probe(request: ProbeRequest, image: Blob | ArrayBuffer | Uint8Array, more?: ProbeFiles): Promise<ProbeResult>;
+  /** A measurement: a session run unpaced to a step count, given the image (and the snapshot, camera picture and
+   *  translators' store the request names) as bytes or blobs. */
+  probe(request: ProbeRequest, image: Blob | ArrayBuffer | Uint8Array, more?: ProbeFiles): Promise<ProbeAnswer>;
   /** A stored file's size and SHA-256 (tests). */
   hash(path: string): Promise<HashResult>;
   /** A picture of an imported skin, checked by the core against its manifest: its bytes, or rejects with the reason.
@@ -728,4 +773,15 @@ export interface ProbeFiles {
   snapshot?: Blob | ArrayBuffer | Uint8Array;
   /** `request.camera`'s picture. */
   scene?: Blob | ArrayBuffer | Uint8Array;
+  /** The die's other media, in `request.media`'s order. */
+  media?: (Blob | ArrayBuffer | Uint8Array)[];
+  /** `request.store`'s bytes: a translators' store an earlier probe kept (`ProbeAnswer.kept_store`). */
+  store?: Blob | ArrayBuffer | Uint8Array;
+}
+
+/** What a probe came to, and the translators' store it kept where its request kept one (`keep_store`), which travels
+ *  beside the answer. */
+export interface ProbeAnswer extends ProbeResult {
+  /** The store kept (`store_bytes` long): for a later probe's `ProbeFiles.store`. */
+  kept_store?: Blob;
 }

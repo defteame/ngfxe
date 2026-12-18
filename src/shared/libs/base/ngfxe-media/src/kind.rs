@@ -246,10 +246,10 @@ impl Kind {
             Kind::Amr => &["amr"],
             Kind::AmrWb => &["awb"],
             Kind::Mp3 => &["mp3"],
-            Kind::Aac => &["aac"],
+            Kind::Aac => &["aac", "m4a"],
             Kind::Wav => &["wav"],
             Kind::ThreeGp => &["3gp", "3gpp"],
-            Kind::Mp4 => &["mp4", "m4a", "m4v"],
+            Kind::Mp4 => &["mp4", "m4v"],
             Kind::Jar => &["jar"],
             Kind::Jad => &["jad"],
             Kind::JavaData => &["rms"],
@@ -460,12 +460,13 @@ fn marked(b: &[u8]) -> Option<Kind> {
     if b.starts_with(b"RIFF") && b.get(8..12) == Some(b"WAVE") {
         return Some(Kind::Wav);
     }
-    // ISO base media (ISO/IEC 14496-12 §4.3): a first box `ftyp`, its brand after it
+    // ISO base media (ISO/IEC 14496-12 §4.3): a first box `ftyp`, its brand after it; the audio brands (`M4A `, a book's
+    // `M4B `, a protected `M4P `) hold AAC sound and no picture
     if b.get(4..8) == Some(b"ftyp") {
-        return Some(if b.get(8..11) == Some(b"3gp") {
-            Kind::ThreeGp
-        } else {
-            Kind::Mp4
+        return Some(match b.get(8..11) {
+            Some(b"3gp") => Kind::ThreeGp,
+            Some(b"M4A" | b"M4B" | b"M4P") => Kind::Aac,
+            _ => Kind::Mp4,
         });
     }
     if b.starts_with(b"midp-rms") {
@@ -713,6 +714,7 @@ mod tests {
         assert_eq!(kind(b"RIFF\x24\0\0\0WAVEfmt ", "a"), Kind::Wav);
         assert_eq!(kind(b"\0\0\0\x18ftyp3gp5\0\0\0\0", "a"), Kind::ThreeGp);
         assert_eq!(kind(b"\0\0\0\x18ftypisom\0\0\0\0", "a"), Kind::Mp4);
+        assert_eq!(kind(b"\0\0\0\x1cftypM4A \0\0\x02\0", "a.m4a"), Kind::Aac);
         assert_eq!(kind(b"midp-rms\0\x01", "a"), Kind::JavaData);
         assert_eq!(kind(b"\x03\x0B\x6A\0\x45", "a"), Kind::Settings);
         assert_eq!(kind(b"\x8C\x84\x98abc\0\x8D\x90", "a"), Kind::Mms);

@@ -104,6 +104,47 @@ fn the_tick_runs_as_the_firmware_arms_it() {
 }
 
 #[test]
+fn a_zero_holds_the_line_until_the_count_is_set_again() {
+    // Timer4's handler acknowledges nothing at the controller: the line is a level, high from the zero, low once the
+    // count is set again
+    let mut b = Bench::new("wd2");
+    let mut c = timer4();
+    b.wr32(&mut c, MODE, 1);
+    b.wr32(&mut c, PRESCALER, 0);
+    b.wr32(&mut c, COUNT, 100);
+    assert!(!b.fab.is_pending(IRQ));
+    b.advance(&mut c, timer_ticks(100));
+    assert!(b.fab.is_pending(IRQ), "the zero raises the line");
+    // the handler's latency: nothing lowers it but the count
+    b.t = timer_ticks(130);
+    assert_eq!(b.rd32(&mut c, COUNT), 0x00FF_FFFF - 29);
+    assert!(b.fab.is_pending(IRQ), "still high in the handler");
+    // the periodic entry's next interval: the line falls, the schedule kept
+    b.wr32(&mut c, DELTA, 100);
+    assert!(!b.fab.is_pending(IRQ), "DELTA lowers it");
+    assert_eq!(c.next_due(), Time(timer_ticks(200)));
+    b.advance(&mut c, timer_ticks(200));
+    assert!(b.fab.is_pending(IRQ));
+    assert_eq!(b.fab.raised(), [IRQ, IRQ], "one raise a zero");
+    // the queue empties: the source is disabled at the controller and the counter stopped, the line left as it is
+    b.t = timer_ticks(210);
+    b.wr32(&mut c, MODE, 0);
+    assert!(b.fab.is_pending(IRQ), "a stop leaves it");
+    // the next first deadline: MODE ← 1, PRESCALER ← 0, COUNT ← n before the source is enabled, so it starts low
+    b.t = timer_ticks(1000);
+    b.wr32(&mut c, MODE, 1);
+    b.wr32(&mut c, PRESCALER, 0);
+    b.wr32(&mut c, COUNT, 50);
+    assert!(!b.fab.is_pending(IRQ), "COUNT lowers it");
+    assert_eq!(
+        c.next_due(),
+        Time(timer_ticks(1000) + timer_ticks(50)),
+        "50 counts on from the write"
+    );
+    assert_eq!(b.fab.raised(), [IRQ, IRQ], "and nothing was raised since");
+}
+
+#[test]
 fn past_zero_the_count_runs_a_whole_turn_to_the_next() {
     // the wrap past zero is inferred (no code reads the count there): a turn of 2^24 counts to the next zero
     let mut b = Bench::new("wd2");

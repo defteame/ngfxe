@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The 6230's self-test parts on its node: the current gauge on the power chip's CBUS lines, the FM tuner on the PDA
-//! GPIO's pins and the IrDA transceiver's shutdown on a GENIO line, composed from the board's points; and, on 05.50's
-//! firmware (`NGFXE_FIRMWARES`), the power-up radio self-test passing unforced. Needs `--features tiku`. No firmware
-//! byte is kept.
+//! GPIO's pins, the IrDA transceiver's shutdown on a GENIO line and the Bluetooth module on five, composed from the
+//! board's points; and, on 05.50's firmware (`NGFXE_FIRMWARES`), the power-up radio self-test passing unforced. Needs
+//! `--features tiku`. No firmware byte is kept.
 
 use ngfxe_desc::ResolvedNode;
 use ngfxe_emu_core::build::{Accel, LaidMedia, LaidMedium, NodeBuildOptions};
@@ -15,8 +15,8 @@ use ngfxe_testkit::{Corpus, Root};
 use ngfxe_tests::fail;
 use ngfxe_tests::tiku::{NOR, V05_50, ZIP, decrypted};
 
-/// Steps run: past the radio self-test's last exchange (its enable lowered at step 7,398,960 \[C:run\]).
-const STEPS: u64 = 7_600_000;
+/// Steps run: past the radio self-test's last exchange (its enable lowered at step 9,451,590 \[C:run\]).
+const STEPS: u64 = 9_700_000;
 /// The registers the pass path leaves: the standby frame from a cleared buffer \[C:fw\].
 const STANDBY: [u8; 5] = [0x00, 0x00, 0x00, 0x40, 0x00];
 
@@ -47,8 +47,9 @@ fn net_off(k: &TikuOptions) -> Result<Box<dyn ngfxe_bts::Network>, Failed> {
     Ok(net)
 }
 
-/// Each board of the family fits the three parts at its descriptors' points, with their sections: the gauge at CBUS
-/// device 4, the tuner, the transceiver powered by its shutdown line's level at reset.
+/// Each board of the family fits the four parts at its descriptors' points, with their sections: the gauge at CBUS
+/// device 4, the tuner, the transceiver powered by its shutdown line's level at reset, the Bluetooth module on its
+/// reset, wake-up, RTS, CTS and host wake-up lines (GENIO 15, 13, 22, 16, 12) in reset.
 fn the_parts_are_composed() -> Result<(), Failed> {
     let mut boards = 0;
     let (product, _) = ngfxe_catalogue::CATALOGUE
@@ -88,8 +89,15 @@ fn the_parts_are_composed() -> Result<(), Failed> {
                     board.id, ir.sd
                 )));
             }
+            let bt =
+                d.bt.as_deref()
+                    .ok_or_else(|| fail(format!("{}: no Bluetooth module", board.id)))?;
+            let p = bt.pins;
+            if (p.reset, p.wake, p.rts, p.cts, p.host_wake) != (15, 13, 22, 16, 12) || bt.chip.awake() {
+                return Err(fail(format!("{}: the Bluetooth module's lines {p:?}", board.id)));
+            }
             let names: Vec<String> = n.sections().iter().map(|s| s.name.to_string()).collect();
-            for want in ["zocus", "tea5767", "three_wire"] {
+            for want in ["zocus", "tea5767", "three_wire", "bc213143a", "lport"] {
                 if !names.iter().any(|s| s == want) {
                     return Err(fail(format!("{}: no section {want} in {names:?}", board.id)));
                 }

@@ -152,6 +152,9 @@ pub struct Inputs {
     pub ppm_at: Option<At>,
     /// Where a TIKU content pack's container lays it and the areas it erases (`dct4-tiku`; `None` otherwise).
     pub ucp_at: Option<At>,
+    /// The NAI file, where the recipe names one ([`BuildRecipe::nai`]): its bytes, deciphered, and where its container
+    /// lays them.
+    pub nai: Option<(Vec<u8>, At)>,
     /// The store laid before the first start: a product file's records, or without one the records the factory makes
     /// and what the recipe's SW-type rule derives from the image. `None`: nothing is laid, the area stays erased and
     /// the phone writes its own content.
@@ -441,7 +444,7 @@ pub fn gather(r: &BuildRecipe, files: &Files) -> Result<Inputs, FactoryError> {
     let ppm = if le_packs {
         ngfxe_fw_facade::window::placed(ppm_file, &limits, Pack::Language)
     } else {
-        ngfxe_fw_facade::window::window_of(ppm_file, &limits, || main.cipher)
+        ngfxe_fw_facade::window::window_of(ppm_file, &limits, || main.cipher.clone())
     }
     .map_err(|e| fw_err(Stage::Inputs, &r.ppm, &e))?;
     let ppm_at = ppm.base.map(|base| At {
@@ -457,6 +460,22 @@ pub fn gather(r: &BuildRecipe, files: &Files) -> Result<Inputs, FactoryError> {
     } else {
         Vec::new()
     };
+    // the NAI file, where the recipe names one: a data file like the pack, laid where its container puts it
+    let nai = match &r.nai {
+        Some(n) => {
+            let w = ngfxe_fw_facade::window::nai(member(n)?, &limits, || main.cipher.clone())
+                .map_err(|e| fw_err(Stage::Inputs, n, &e))?;
+            let base = w.base.unwrap_or_default();
+            Some((
+                w.bytes,
+                At {
+                    base,
+                    areas: w.erase_areas,
+                },
+            ))
+        }
+        None => None,
+    };
     let pmm = store(r, &main.plain, files.pm.as_deref())?;
     Ok(Inputs {
         mcu: main.plain,
@@ -468,6 +487,7 @@ pub fn gather(r: &BuildRecipe, files: &Files) -> Result<Inputs, FactoryError> {
         pack_files,
         ppm_at,
         ucp_at,
+        nai,
         pmm,
         before_extract_ms,
         before_extract_from,

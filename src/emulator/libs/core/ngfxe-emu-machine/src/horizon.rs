@@ -13,14 +13,16 @@
 //! | the scenario's poll, 262,144 steps | the next multiple − 1 |
 //! | the next input | `at − 1` |
 //! | the outputs and sound, 10 ms | `s0 + audio_left − 1` |
-//! | the interactive frame, 1/60 s | `s0 + win_left − 1` |
 //! | the screenshots | `s0 + shot_left − 1` |
 //! | a `--snapshot-at` point ahead | `at` |
 //! | the rewind capture | its next due |
 //! | a fold (an observed step) | its step |
 //!
 //! A countdown at or below zero, or an input at step 0, is due at once (due step 0). The sleep skip also stops for a
-//! point behind `s0` whose event holds now, and the quiet window and the budget bound it.
+//! point behind `s0` whose event holds now, and the quiet window and the budget bound it. The interactive frame's
+//! countdown is no entry: it is counted on its 1/60 s grid through every batch and skip ([`RunnerState::count_down`]
+//! wraps it in phase, as the frame's reload did on its boundary), stopping and firing nothing while the phone is on;
+//! the off branch's iterations still fire it, each a frame at most.
 
 use ngfxe_emu_core::Visitor;
 
@@ -47,6 +49,8 @@ pub struct RunnerState {
     pub keys_through: u64,
     /// Steps to the next host-link pump. Not saved: a restore re-plugs the host links and restarts it.
     pub link_left: i64,
+    /// The interactive frame's period, steps (the clock's 1/60 s). Not saved: the period `win_left` wraps by.
+    pub frame: i64,
 }
 
 impl RunnerState {
@@ -60,7 +64,19 @@ impl RunnerState {
             audio_left: i64::try_from(clock.audio_step()).unwrap_or(i64::MAX),
             keys_through: 0,
             link_left: i64::try_from(clock.link_step()).unwrap_or(i64::MAX),
+            frame: i64::try_from(clock.frame_steps()).unwrap_or(i64::MAX).max(1),
         }
+    }
+
+    /// Takes `n` steps off the interactive frame's countdown, kept on its grid: past a boundary it wraps to where the
+    /// frame's reload at the boundary would have left it (the countdown is saved; nothing stops or fires for it).
+    pub fn frame_down(&mut self, n: i64) {
+        let left = self.win_left.saturating_sub(n);
+        self.win_left = match left.rem_euclid(self.frame) {
+            _ if left > 0 => left,
+            0 => self.frame,
+            r => r,
+        };
     }
 
     /// The machine's part of the `runner` section, in its saved order.
@@ -82,7 +98,7 @@ impl RunnerState {
         let n = i64::try_from(n).unwrap_or(i64::MAX);
         self.audio_left = self.audio_left.saturating_sub(n);
         if cad.window {
-            self.win_left = self.win_left.saturating_sub(n);
+            self.frame_down(n);
         }
         if cad.shots_on() {
             self.shot_left = self.shot_left.saturating_sub(n);
@@ -149,9 +165,6 @@ impl Entries<'_> {
             u = u.min(at.saturating_sub(1));
         }
         u = u.min(countdown_due(s0, self.rs.audio_left));
-        if self.cad.window {
-            u = u.min(countdown_due(s0, self.rs.win_left));
-        }
         if self.cad.shots_on() {
             u = u.min(countdown_due(s0, self.rs.shot_left));
         }
@@ -189,6 +202,32 @@ mod tests {
         StepClock {
             ticks_per_step: 90,
             hz: 26_000,
+        }
+    }
+
+    /// The interactive frame's countdown counted down by batches and skips of any length stays where the frame's reload
+    /// on each boundary kept it a step at a time, so the saved `runner` section is the same.
+    #[test]
+    fn the_frame_countdown_keeps_its_grid_through_any_jump() {
+        let cad = Cadences {
+            window: true,
+            ..Cadences::default()
+        };
+        let mut one = RunnerState::new(&clock(), &cad);
+        let frame = one.frame;
+        assert_eq!(frame, 433);
+        let mut jumped = one;
+        let mut stepped = 0;
+        for n in [1, 5, 427, 1, 433, 434, 1_000, 3 * 433, 7, 432] {
+            for _ in 0..n {
+                one.win_left -= 1;
+                if one.win_left <= 0 {
+                    one.win_left = frame;
+                }
+            }
+            jumped.count_down(n, &cad);
+            stepped += n;
+            assert_eq!(jumped.win_left, one.win_left, "after {stepped} steps");
         }
     }
 

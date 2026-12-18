@@ -64,11 +64,18 @@ pub enum Fault {
     C54cmBk = 21,
     /// A step: a long operand's pointer stepping by 1, not 2.
     LongStep = 22,
+    // ---- the P unit's conditional execution ----
+    /// A placement: a `0x9F` `XCC`/`XCCPART` decides for the instruction paired before it (as a `0x9E` does), not for
+    /// the bundle after the pair.
+    Xcc9fPartner = 23,
+    /// A time: a `0x9F` `XCC`/`XCCPART`'s condition read after its pair ran (its partner's writes seen), not on the
+    /// registers the pair starts from.
+    Xcc9fLate = 24,
 }
 
 /// How many faults.
 #[cfg(any(test, feature = "faults"))]
-pub const N_FAULTS: usize = 23;
+pub const N_FAULTS: usize = 25;
 
 /// One fault's row: the defect, the site, the test that kills it.
 #[cfg(any(test, feature = "faults"))]
@@ -199,6 +206,16 @@ pub const FAULTS: [FaultRow; N_FAULTS] = [
         fault: Fault::LongStep,
         site: "unit::ea: stage, a long operand's step",
         killed_by: "fault::tests::long_step_is_killed",
+    },
+    FaultRow {
+        fault: Fault::Xcc9fPartner,
+        site: "unit::p::xcc: gate, what a 0x9F XCC/XCCPART decides for",
+        killed_by: "fault::tests::xcc_9f_partner_is_killed",
+    },
+    FaultRow {
+        fault: Fault::Xcc9fLate,
+        site: "unit::p::xcc: gate and unit::p: after, when a 0x9F XCC/XCCPART reads its condition",
+        killed_by: "fault::tests::xcc_9f_late_is_killed",
     },
 ];
 
@@ -784,5 +801,35 @@ mod tests {
             |c, _| u32::from(c.regs().ar[1]),
         );
         assert_eq!(got, [0x0202, 0x0201]);
+    }
+
+    /// `MOV #k4, T1 || XCC/XCCPART cond` (a 9Fh after its partner), then `MOV #3, AR4`: AR4 after two bundles.
+    fn xcc_9f(code_k: u32, cond: u32, setup: impl Fn(&mut Lead3<BareBus>), f: Fault) -> [u32; 2] {
+        let mut code = Vec::new();
+        asm(&mut code, "0011110E kkkkDDDD", &[(b'k', code_k), (b'D', 5)]); // MOV #k, T1
+        asm(&mut code, "10011111 0CCCCCCC", &[(b'C', cond)]); // XCC cond (9Fh)
+        asm(&mut code, "0011110E kkkkDDDD", &[(b'k', 3), (b'D', 12)]); // MOV #3, AR4
+        [Faults::NONE, Faults::NONE.with(f)].map(|faults| {
+            let (mut c, mut bus) = core(&code, faults);
+            setup(&mut c);
+            run(&mut c, &mut bus, 2);
+            u32::from(c.regs().ar[4])
+        })
+    }
+
+    #[test]
+    fn xcc_9f_partner_is_killed() {
+        // MOV #0, T1 || XCC TC1 with TC1 clear: the move runs and the next bundle does not; planted, the 9Fh decides
+        // for the move and the next bundle runs
+        let got = xcc_9f(0, 0x64, |c| set(c, Mode::Tc1, false), Fault::Xcc9fPartner);
+        assert_eq!(got, [0, 3]);
+    }
+
+    #[test]
+    fn xcc_9f_late_is_killed() {
+        // MOV #0, T1 || XCC T1 != #0 with T1 = 5: the test reads the 5 the pair starts from; planted, it reads the 0
+        // the move wrote
+        let got = xcc_9f(0, 0x15, |c| c.regs_mut().t[1] = 5, Fault::Xcc9fLate);
+        assert_eq!(got, [3, 0]);
     }
 }

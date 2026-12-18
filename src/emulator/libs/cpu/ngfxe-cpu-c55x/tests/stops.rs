@@ -338,11 +338,13 @@ fn ports_log_and_latch() {
 }
 
 /// An instruction row no unit implements whose encoding with every field 0 decodes back to it, with those bytes. The
-/// row is looked up, never named, so the test holds whichever rows the units implement.
+/// row is looked up, never named, so the test holds whichever rows the units implement. The hardware extensions' two
+/// rows are no unit's: they run as `copr()` operations (`ngfxe_cpu_c55x::copr`).
 fn an_unimplemented_row() -> Option<(u16, Vec<u8>)> {
     let t: Table<BareBus> = Table::new();
     (0..ROWS.len()).find_map(|i| {
-        if ROWS[i].role != Role::Insn || t.get(i as u16).is_some() {
+        let copr = [ngfxe_isa_c55x::copr::STORE, ngfxe_isa_c55x::copr::K6].contains(&(i as u16));
+        if ROWS[i].role != Role::Insn || t.get(i as u16).is_some() || copr {
             return None;
         }
         let e = encode(i, &[], false, None, &[]).ok()?;

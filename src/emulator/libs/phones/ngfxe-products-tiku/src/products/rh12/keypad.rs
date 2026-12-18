@@ -17,8 +17,8 @@
 //!   They are not lines of the PDA GPIO's banks, which 05.50 does not read after its boot.
 //! - **The power key** is the power chip's `PWRONX`, as on every phone with a UEM.
 //!
-//! **Not written**: the plugs (the charger, a headset and its button, the SIM out of its holder). They are power chip
-//! inputs, which this family's node does not read.
+//! - **The plugs**, power chip inputs named as keys so that scripts and the apps can work them: the charger, a headset
+//!   and its button, and the SIM card out of its holder, as on every phone with a UEM.
 //!
 //! Every key is wired to the board's node, `tiku`; the three boards share the set.
 
@@ -69,8 +69,21 @@ macro_rules! port_line {
     };
 }
 
+/// A key on an input of the UEME.
+macro_rules! pmic {
+    ($name:literal, $f:ident, $input:ident, $ev:expr) => {
+        Key {
+            name: $name,
+            functions: &[KeyFunction::$f],
+            wires: &[(TIKU, KeyWire::Pmic(PmicInput::$input))],
+            ev: $ev,
+        }
+    };
+}
+
 /// The keys in the 22-key set's order (the volume keys, then the matrix's columns as listed for the 6220), with Up and
-/// Down at their places there, `select` after them and the power key last. A key's index is its id in replay logs.
+/// Down at their places there, `select` after them, then the power key and the plugs. A key's index is its id in replay
+/// logs.
 pub static KEYPAD_RH12: Keypad = Keypad {
     keys: &[
         matrix!("volup", 1, 4),
@@ -96,13 +109,38 @@ pub static KEYPAD_RH12: Keypad = Keypad {
         matrix!("0", 3, 1),
         matrix!("#", 3, 0),
         port_line!("select", 1, 5),
-        Key {
-            name: "power",
-            functions: &[KeyFunction::Power],
-            wires: &[(TIKU, KeyWire::Pmic(PmicInput::Pwronx))],
-            ev: Ev::d("doc:rh12/SM pp.33-34: the power key on the UEME; its input PWRONX, as on every UEM phone"),
-        },
+        pmic!(
+            "power",
+            Power,
+            Pwronx,
+            Ev::d("doc:rh12/SM pp.33-34: the power key on the UEME; its input PWRONX, as on every UEM phone")
+        ),
+        pmic!(
+            "charger",
+            Charger,
+            Charger,
+            Ev::c("doc:rh12/SM pp.18-19: the charger on the UEME's VCHAR (held: in)")
+        ),
+        pmic!(
+            "headset",
+            Headset,
+            Headset,
+            Ev::c("doc:rh12/SM pp.28-29: an accessory's insertion on the UEME's HEADINT (held: in)")
+        ),
+        pmic!(
+            "hook",
+            Hook,
+            Hook,
+            Ev::c("survey:firmware: 05.50's accessory server reads the headset's button on A/D channel 13 (0xB1048)")
+        ),
+        pmic!(
+            "simout",
+            SimOut,
+            SimOut,
+            Ev::c("doc:rh12/SM p.25: the card on the UEME's SIMCardDet (held: the card out)")
+        ),
     ],
+    titles: &[],
     start_hold_ms: Keypad::START_HOLD_MS,
 };
 
@@ -133,12 +171,13 @@ mod tests {
         assert_eq!(seen, 20, "every position of the table is a key");
     }
 
-    /// Twenty-four keys, each named and wired once to the board's node. The three direct keys use keypad port lines
-    /// the matrix leaves free; the power key, on PWRONX, is the only key with a function.
+    /// Twenty-eight keys, each named and wired once to the board's node. The three direct keys use keypad port lines
+    /// the matrix leaves free; the power key and the four after it, on the power chip, are the only ones with a
+    /// function, and three of those are plugs.
     #[test]
     fn the_set_s_shape() {
         let keys = KEYPAD_RH12.keys;
-        assert_eq!(keys.len(), 24);
+        assert_eq!(keys.len(), 28);
         for (i, k) in keys.iter().enumerate() {
             assert!(keys[..i].iter().all(|o| o.name != k.name), "{} twice", k.name);
             assert_eq!(k.wires.len(), 1, "{}", k.name);
@@ -158,7 +197,9 @@ mod tests {
         );
         let (i, power) = KEYPAD_RH12.with(KeyFunction::Power).expect("the power key");
         assert_eq!((i, power.name), (23, "power"));
-        assert!(keys.iter().filter(|k| !k.functions.is_empty()).count() == 1);
-        assert!(!keys.iter().any(ngfxe_desc::Key::is_plug), "no plug yet");
+        assert!(keys[..23].iter().all(|k| k.functions.is_empty()));
+        assert!(keys[23..].iter().all(|k| k.functions.len() == 1));
+        let plugs: Vec<&str> = keys.iter().filter(|k| k.is_plug()).map(|k| k.name).collect();
+        assert_eq!(plugs, ["charger", "headset", "simout"]);
     }
 }

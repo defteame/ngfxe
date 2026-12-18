@@ -12,14 +12,17 @@ What a phone holds can be looked at and taken off it:
 
 *Phone content* shows them and saves the ones you choose. *Export all content…* takes them all at once. Files can be
 added to a running phone, and deleted from it. All of this is in the web app and the desktop app, for the 6220, 6610i,
-7250i, 5140, 3220 and 3100. The 8310 has no files. While it runs, you can look at, save and export its
-[contacts, messages, calendar and calls](#contacts-messages-calendar-and-calls).
+7250i, 5140, 3220, 6020 and 3100. Builds that include the 6230 also handle its memory card. The 8310 has no files.
+While it runs, you can look at, save and export its
+[contacts, messages, calendar and calls](#contacts-messages-calendar-and-calls). The 1600 and the 2300 have no files
+either.
 
 On this page:
 
 - [Opening it](#opening-it)
 - [Looking and saving](#looking-and-saving)
 - [Adding files, and deleting them](#adding-files-and-deleting-them)
+- [The memory card](#the-memory-card)
 - [Contacts, messages, calendar and calls](#contacts-messages-calendar-and-calls)
 - [Export all content](#export-all-content)
 - [Without the app](#without-the-app), on the command line
@@ -27,8 +30,8 @@ On this page:
 ## Opening it
 
 - Beside a running phone, *Phone content* is a section of its menu.
-- For a phone that does not run, *Phone content…* is in its menu on Home, but not for the 8310. A phone that has never
-  run shows the files of its flash image.
+- For a phone that does not run, *Phone content…* is in its menu on Home, but not for the 8310, the 1600 or the 2300.
+  A phone that has never run shows the files of its flash image.
 
 A running phone's files are read from its memory as ngfxe keeps it, about every ten seconds, so a new photo shows by
 itself after a moment. *Refresh* reads them at once, and its tooltip says when they were last read.
@@ -90,8 +93,8 @@ first.
 - It deletes files in the Gallery's folders. The phone's own files, and one it is still writing, are left.
 - On the 6220, the 6610i, the 7250i and the 3100, *Delete…* also deletes games and applications, the pre-built ones
   too. An app goes with everything it saved.
-- The 5140 and the 3220 keep a list of their apps that only the phone can change. Delete an app there in the phone's
-  own menu.
+- The 5140, the 3220 and the 6020 keep a list of their apps that only the phone can change. Delete an app there in
+  the phone's own menu.
 
 Snapshots taken before still hold a deleted file, and it can still be recovered from the phone's memory.
 
@@ -111,6 +114,35 @@ came with, which are pre-built content, and your own. They are not counted as me
 Multimedia messages are read with the files, so a phone that does not run shows them too. Each part of one, a picture
 or a text, is a file you can look at and save.
 
+## The memory card
+
+The 6230 has a slot for a memory card. A new phone instance starts with an empty card of 32 MB, as the phone came; its
+*Configuration* has a *Memory card* row to choose another, or none. A card with files you choose there is the smallest
+of 32, 64 or 128 MB that holds them. *Memory card…*, in the phone's menu on Home, under *Actions* of a running phone and
+as *Change…* in that row, shows the card that is in and puts another in:
+
+- an empty card, or a new one with files or a folder you choose on it, of 32, 64 or 128 MB;
+- the image of a real card, as a card reader makes one (`.img`);
+- the card you took out last.
+
+The card lies under the phone's battery, so a running phone is switched off and on again when you change it. *Take out* keeps the
+card, to be put back. There is room for one: where another would take its place, you are asked first. *Save card image* gives the
+card as a plain image that a card reader writes to a real one. *Reset to factory state* leaves the card in.
+
+A snapshot takes the card back with the phone: a phone started from one has the card as it was then. The card as it is now is kept
+as the one you took out, so if you already have one taken out, you are asked to take this one out first. A phone started from a
+snapshot that had no card has none in until it is next started without a snapshot.
+
+What is on the card is in *Phone content*, in the folder *Memory card* beside the phone memory's folders, and goes into an
+export. Its row says how full the card is (*3.1 MB of 32 MB used*), and a file on the card says so in its kind's list.
+*All files* also says how much room the phone's memory has left. The phone opens pictures, plays music and video clips from
+the card, and its own *Move* puts files on it. It does not install Java apps from a card.
+
+*Add files…* in a folder of the card puts the files there as a card reader does: a file beside one of its name gets a
+number, and nothing on the card is written over. A phone that does not run gets them at once; a running phone is switched
+off, the files are put on the card, and the phone starts again, and you are asked first. *Delete…* deletes a card's files
+the same way while the phone is off, and over its cable while it runs.
+
 ## Export all content
 
 To export:
@@ -125,6 +157,7 @@ A browser downloads one zip. The desktop app makes a new folder where you say, o
 | In the export | Is |
 |---|---|
 | `Gallery/` | the phone's Gallery, in the phone's own folders |
+| `Memory card/` | what is on the memory card, in its own folders |
 | `Apps and games/` | the Java apps, each in a folder by its name |
 | `Other files/` | everything else the phone keeps as a file |
 | `Contacts.vcf`, `Contacts.csv` | the contacts, for an address book and as a table |
@@ -142,12 +175,12 @@ Notes:
 *Export all content…* is not *Export phone instance…*, which saves the whole phone for ngfxe to take back
 ([keeping your phones](running-ngfxe.md#keeping-your-phones)). Before you give that zip to someone else, tick
 *Leave out snapshots, replays, screenshots, captured sounds and sent multimedia messages*. Snapshots and replays keep
-files deleted since. Files deleted on the phone can still be recovered from its memory, which is always in the zip.
+files deleted since. Files deleted on the phone can still be recovered from its memory and its memory card, which are always in the zip.
 
 ## Without the app
 
-`ngfxe files` does the same with no phone running, from a flash image, a phone instance's folder or an exported phone
-instance's zip. It has the files and the multimedia messages, not the contacts, text messages, calendar and calls.
+`ngfxe files` does the same with no phone running, from a flash image, a phone instance's folder, an exported phone
+instance's zip or a memory card's file or image. It has the files and the multimedia messages, not the contacts, text messages, calendar and calls.
 [The command line](running-ngfxe.md#the-command-line) says where to get `ngfxe`.
 
 ```sh
@@ -155,6 +188,10 @@ ngfxe files list SOURCE                                  # --json for one object
 ngfxe files save SOURCE Image001.jpg "Gallery/Tones" --out photos
 ngfxe files export SOURCE --out exports --zip            # --kinds photos,sounds for some
 ```
+
+`ngfxe card new CARD.mmc FILES…` makes a memory card with files and folders on it, and `ngfxe card image CARD.mmc CARD.img` writes
+one as a plain image. `ngfxe card add CARD.mmc --into "Music files" FILES…` puts files on a card there is, and
+`ngfxe card delete CARD.mmc "Music files/Song.mp3"` deletes one, as a card reader does. `ngfxe run --flash PHONE.nor` has the card `PHONE.mmc` beside it in ([memory cards](../formats/memory-card.md)).
 
 `--no-prebuilt` leaves out what came with the phone. For a flash image, `--made-from IMAGE` names the one the phone was
 made from. Of a die from `ngfxe factory build` (its `stamp.json` beside it), every file came with the phone until it is

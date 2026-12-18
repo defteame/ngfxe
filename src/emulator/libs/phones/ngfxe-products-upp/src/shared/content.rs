@@ -14,7 +14,8 @@ use ngfxe_desc::content::{ContentKind, FolderCaps, FsFolder, InstallRecipe, Rout
 use ngfxe_desc::{Abilities, Ev, Fact, SwVersion};
 
 /// A model that can do all of it: multimedia messages and files, as run on its builds, Java apps and a browser for HTML.
-/// `java` is where its builds name their Java platform, `html` where its browser is named.
+/// `java` is where its builds name their Java platform, `html` where its browser is named (a browser for HTML is a
+/// browser).
 pub(crate) const fn all_abilities(java: &'static str, html: &'static str) -> Abilities {
     Abilities {
         multimedia: Fact::c(
@@ -23,6 +24,7 @@ pub(crate) const fn all_abilities(java: &'static str, html: &'static str) -> Abi
              fetched and shown, one from the phone sent) [C:run]",
         ),
         java: Fact::c(true, java),
+        browser: Fact::c(true, html),
         html: Fact::c(true, html),
         files: Fact::c(
             true,
@@ -113,6 +115,19 @@ pub(crate) const fn fs_file(kind: ContentKind, folder: FsFolder, fs_type: u32, l
         kind,
         transport: Transport::Fbus,
         recipe: InstallRecipe::FsFile { folder, fs_type },
+        lands,
+        after: &[],
+        ev,
+    }
+}
+
+/// A route over the cable of one file by path into a Gallery folder of Series 40's second edition, whose volume types a
+/// file by its name.
+pub(crate) const fn path_file(kind: ContentKind, folder: FsFolder, lands: &'static str, ev: Ev) -> Route {
+    Route {
+        kind,
+        transport: Transport::Fbus,
+        recipe: InstallRecipe::FsPathFile { folder },
         lands,
         after: &[],
         ev,
@@ -294,7 +309,25 @@ pub(crate) const fn folder(
     FolderCaps {
         folder: role,
         aliases,
+        browse: None,
         id: Some(id),
+        name,
+        ev: Ev::c(ev),
+    }
+}
+
+/// A Gallery folder by path: no id, its aliases and its name in the volume.
+pub(crate) const fn path_folder(
+    role: FsFolder,
+    aliases: &'static [&'static str],
+    name: &'static str,
+    ev: &'static str,
+) -> FolderCaps {
+    FolderCaps {
+        folder: role,
+        aliases,
+        browse: None,
+        id: None,
         name,
         ev: Ev::c(ev),
     }

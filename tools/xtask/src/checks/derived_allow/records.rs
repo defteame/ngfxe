@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! What a file is to the records (`classify`: a catalog photo by its place and name, a skin package's file, a
-//! built-in sound's, an archived file of the device content), and each judged against its record: a catalog photo
-//! (`photo`, and `photo_in_lfs` for the Git LFS era), a skin's file by its class (`skin`), a sound (`sound`), an
-//! archived file (`device_content`).
+//! built-in sound's, an archived file of the device content, a file of the test media), and each judged against its
+//! record: a catalog photo (`photo`, and `photo_in_lfs` for the Git LFS era), a skin's file by its class (`skin`), a
+//! sound (`sound`), an archived file (`device_content`), a test medium (`test_media`).
 
 use super::*;
 
@@ -55,19 +55,28 @@ pub(super) fn classify(path: &str) -> Class {
             _ => Class::Stray,
         };
     }
-    // an archived file of the device content in the assets: its catalogue
+    // an archived file of the device content in the assets: the record of its folder
     if let Some(rel) = path.strip_prefix(DEVICE_CONTENT)
         && (rel.contains("/original/") || rel.contains("/memory/"))
     {
-        return Class::DeviceContent(format!("{DEVICE_CONTENT}{CONTENT_CATALOGUE}"));
+        return crate::checks::device_content::record_of(rel).map_or(Class::ContentStray, |r| {
+            Class::DeviceContent(format!("{DEVICE_CONTENT}{r}"))
+        });
+    }
+    // a file of the test media in the assets: their record, the record and the readme apart
+    if let Some(name) = path.strip_prefix(TEST_MEDIA)
+        && !matches!(name, TEST_MEDIA_RECORD | "README.md")
+    {
+        return Class::TestMedia(format!("{TEST_MEDIA}{TEST_MEDIA_RECORD}"));
     }
     // a file of the built-in sounds, where they are or where they were: their manifest in their folder
     if let Some((root, name)) = [SOUNDS, SOUNDS_IN_DATA, SOUNDS_BEFORE]
         .into_iter()
         .find_map(|root| Some((root, path.strip_prefix(root)?)))
-        && !matches!(name, SOUNDS_MANIFEST | "CREDITS.md" | "README.md")
+        && name != sounds_manifest(root)
+        && !matches!(name, "CREDITS.md" | "README.md")
     {
-        return Class::Sound(format!("{root}{SOUNDS_MANIFEST}"));
+        return Class::Sound(format!("{root}{}", sounds_manifest(root)));
     }
     // a skin package's file, where the packages are or where they were: its manifest beside it
     let Some(root) = [SKINS, SKINS_IN_DATA, SKINS_BEFORE]
@@ -213,14 +222,22 @@ fn names_with(
         }
 }
 
-/// Whether the assets' attribution (`ATTRIBUTION.tsv`: its columns path, sha256, bytes first) has the row `rel` with
-/// the SHA-256 `sha` and `len` bytes.
+/// Whether the assets' attribution (`ATTRIBUTION.yaml`: an entry per file in its `files`, each with its `path`,
+/// `sha256` and `bytes`) has the entry `rel` with the SHA-256 `sha` and `len` bytes. An attribution that does not read
+/// vouches for nothing.
 fn attributed(attribution: &[u8], rel: &str, sha: &str, len: u64) -> bool {
-    let len = len.to_string();
-    String::from_utf8_lossy(attribution).lines().any(|l| {
-        let mut cells = l.split('\t');
-        cells.next() == Some(rel) && cells.next() == Some(sha) && cells.next() == Some(len.as_str())
-    })
+    let Ok(doc) = ngfxe_yaml::parse(&String::from_utf8_lossy(attribution)) else {
+        return false;
+    };
+    doc.get("files")
+        .map(ngfxe_yaml::Value::items)
+        .unwrap_or_default()
+        .iter()
+        .any(|e| {
+            e.text("path") == rel
+                && e.text("sha256") == sha
+                && e.int("bytes").and_then(|b| u64::try_from(b).ok()) == Some(len)
+        })
 }
 
 /// A skin package's file against its records: a picture any object of its manifest names with its bytes and SHA-256
@@ -278,30 +295,88 @@ pub(super) fn skin(
     Verdict::Unrecorded
 }
 
+/// The sounds' manifest in a folder they are or were in (`root`): today's YAML in the assets, the JSON where they
+/// were before.
+fn sounds_manifest(root: &str) -> &'static str {
+    if root == SOUNDS {
+        SOUNDS_MANIFEST
+    } else {
+        SOUNDS_MANIFEST_BEFORE
+    }
+}
+
+/// The files a sounds manifest records: every stored file (an Opus file, its far end's frames) with its bytes and
+/// SHA-256, and the earlier sets it extends by their SHA-256; today's YAML, read by `ngfxe-sounds`, or the JSON of
+/// before (`json`), read for those fields alone.
+type SoundFiles = (Vec<(String, u64, String)>, Vec<String>);
+
+/// [`SoundFiles`] of a manifest's text.
+fn sound_files(text: &str, json: bool) -> Result<SoundFiles, String> {
+    if !json {
+        let m = ngfxe_sounds::manifest::Manifest::parse(text)?;
+        let files = m
+            .items
+            .iter()
+            .flat_map(|i| {
+                std::iter::once((i.file.clone(), i.bytes, i.sha256.clone()))
+                    .chain(i.frames.iter().map(|f| (f.file.clone(), f.bytes, f.sha256.clone())))
+            })
+            .collect();
+        return Ok((files, m.extends));
+    }
+    let v: serde_json::Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
+    let file = |o: &serde_json::Value| {
+        (
+            o["file"].as_str().unwrap_or_default().to_owned(),
+            o["bytes"].as_u64().unwrap_or_default(),
+            o["sha256"].as_str().unwrap_or_default().to_owned(),
+        )
+    };
+    let none = Vec::new();
+    let items = v["items"].as_array().unwrap_or(&none);
+    let files = items
+        .iter()
+        .flat_map(|i| std::iter::once(file(i)).chain(i["frames"].as_array().unwrap_or(&none).iter().map(file)))
+        .collect();
+    let extends = v["extends"]
+        .as_array()
+        .unwrap_or(&none)
+        .iter()
+        .filter_map(|e| e.as_str().map(str::to_owned))
+        .collect();
+    Ok((files, extends))
+}
+
 /// A file of the built-in sounds against their manifest: an Opus file or its far end's frames the manifest records with
-/// these bytes and this SHA-256 passes under the sounds' rule; any other file of the folder is refused (`sound-record`)
-/// — a sound with no record has no credit.
+/// these bytes and this SHA-256 passes under the sounds' rule, and so does the record of an earlier set the manifest
+/// extends, kept in its history under its own SHA-256 (`history/<sha256>.json`); any other file of the folder is
+/// refused (`sound-record`) — a sound with no record has no credit.
 pub(super) fn sound(path: &str, data: &[u8], manifest: Option<&[u8]>, rules: &policy::DerivedSounds) -> Verdict {
     // where the sounds are or where they were: their manifest in the same folder
     let (root, name) = [SOUNDS, SOUNDS_IN_DATA, SOUNDS_BEFORE]
         .into_iter()
         .find_map(|root| Some((root, path.strip_prefix(root)?)))
         .unwrap_or((SOUNDS, path));
-    let manifest_path = format!("{root}{SOUNDS_MANIFEST}");
+    let manifest_name = sounds_manifest(root);
+    let manifest_path = format!("{root}{manifest_name}");
     let Some(text) = manifest else {
         return Verdict::Refused(format!("sound-record: {manifest_path} is not there to record {path}"));
     };
-    let m = match ngfxe_sounds::manifest::Manifest::parse(&String::from_utf8_lossy(text)) {
-        Ok(m) => m,
+    let files = match sound_files(&String::from_utf8_lossy(text), manifest_name == SOUNDS_MANIFEST_BEFORE) {
+        Ok(f) => f,
         Err(e) => return Verdict::Refused(format!("sound-record: {manifest_path} does not parse: {e}")),
     };
     let sha = sha256_hex(data).to_string();
-    let recorded = m.items.iter().any(|i| {
-        (i.file == name && i.sha256 == sha && i.bytes == data.len() as u64)
-            || i.frames
-                .iter()
-                .any(|f| f.file == name && f.sha256 == sha && f.bytes == data.len() as u64)
-    });
+    let (files, extends) = files;
+    let kept = name
+        .strip_prefix(ngfxe_sounds::manifest::HISTORY)
+        .and_then(|n| n.strip_prefix('/'))
+        .and_then(|n| n.strip_suffix(".json"))
+        .is_some_and(|h| h == sha && extends.contains(&sha));
+    let recorded = kept
+        || files
+            .iter()
+            .any(|(file, bytes, digest)| file == name && *digest == sha && *bytes == data.len() as u64);
     if recorded {
         Verdict::Allowed(rules.rule.clone())
     } else {
@@ -313,92 +388,109 @@ pub(super) fn sound(path: &str, data: &[u8], manifest: Option<&[u8]>, rules: &po
     }
 }
 
-/// One row of the device content's catalogue as the guard reads it: its kind's folder (`content`), its place below
-/// that folder, its SHA-256 and its size.
-struct ContentRow {
-    kind: String,
-    below: String,
-    sha256: String,
-    size: String,
-}
-
-/// An archived file of the device content against its catalogue (`catalogue.tsv`: `content`, `accessory`, `app`,
-/// `file`, `size`, `sha256` among its columns; `content` is the kind's folder, `app` is `-` for a memory image): a file
-/// the catalogue records in its place (`<content>/<accessory>/apps/<app>/original/<file>`, or
-/// `<content>/<accessory>/memory/<file>`) with these bytes and SHA-256 passes; any other is refused (`content-record`:
-/// an archived file with no record has no provenance), a file outside its kind's folder in those words.
-pub(super) fn device_content(path: &str, data: &[u8], catalogue: Option<&[u8]>, rule: &str) -> Verdict {
+/// An archived file of the device content against the record of its folder (`record`: its path and text, where it is
+/// there): the application's `app.yaml` for a file of its `original/`, the cover's `cover.yaml` for a file of its
+/// `memory/` ([`crate::checks::device_content::files_of`]). A file the record names at its place with these bytes and
+/// SHA-256 passes; any other is refused (`content-record`: an archived file with no record has no provenance).
+pub(super) fn device_content(path: &str, data: &[u8], record: Option<(&str, &[u8])>, rule: &str) -> Verdict {
     let rel = path.strip_prefix(DEVICE_CONTENT).unwrap_or(path);
-    let Some(text) = catalogue else {
+    let Some((record, text)) = record else {
+        let record = crate::checks::device_content::record_of(rel).unwrap_or_default();
         return Verdict::Refused(format!(
-            "content-record: {DEVICE_CONTENT}{CONTENT_CATALOGUE} is not there to record {path}"
+            "content-record: {DEVICE_CONTENT}{record} is not there to record {path}"
         ));
     };
-    let text = String::from_utf8_lossy(text);
-    let mut lines = text.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty());
-    let header: Vec<&str> = lines.next().unwrap_or_default().split('\t').collect();
-    let col = |name: &str| header.iter().position(|h| *h == name);
-    let (Some(content), Some(acc), Some(app), Some(file), Some(size), Some(sha)) = (
-        col("content"),
-        col("accessory"),
-        col("app"),
-        col("file"),
-        col("size"),
-        col("sha256"),
-    ) else {
-        return Verdict::Refused(format!(
-            "content-record: {DEVICE_CONTENT}{CONTENT_CATALOGUE} has no content, accessory, app, file, size and sha256 columns"
-        ));
+    let below = record.strip_prefix(DEVICE_CONTENT).unwrap_or(record);
+    let files = match crate::checks::device_content::files_of(below, &String::from_utf8_lossy(text)) {
+        Ok(files) => files,
+        Err(e) => return Verdict::Refused(format!("content-record: {record} cannot be read: {e}")),
     };
-    let rows: Vec<ContentRow> = lines
-        .map(|l| {
-            let f: Vec<&str> = l.split('\t').collect();
-            let at = |i: usize| f.get(i).copied().unwrap_or_default().trim().to_owned();
-            let below = if at(app) == "-" {
-                format!("{}/memory/{}", at(acc), at(file))
-            } else {
-                format!("{}/apps/{}/original/{}", at(acc), at(app), at(file))
-            };
-            ContentRow {
-                kind: at(content),
-                below,
-                sha256: at(sha),
-                size: at(size),
-            }
-        })
-        .collect();
-    // the kinds' folders the rows name, each one folder's name
-    let mut kinds: Vec<&str> = rows
+    let digest = sha256_hex(data).to_string();
+    if files
         .iter()
-        .map(|r| r.kind.as_str())
-        .filter(|k| !k.is_empty() && !matches!(*k, "." | "..") && !k.contains(['/', '\\']))
-        .collect();
-    kinds.sort_unstable();
-    kinds.dedup();
-    let (kind, below) = rel.split_once('/').unwrap_or(("", rel));
-    if !kinds.contains(&kind) {
-        let named: Vec<String> = kinds.iter().map(|k| format!("{k}/")).collect();
-        return Verdict::Refused(format!(
-            "content-record: an archived file of the device content outside every kind's folder {DEVICE_CONTENT}{CONTENT_CATALOGUE} \
-             names ({}): each archived file is in the folder its row's `content` names",
-            named.join(", ")
-        ));
-    }
-    let (digest, bytes) = (sha256_hex(data).to_string(), data.len().to_string());
-    let same = |r: &ContentRow| r.below == below && r.sha256 == digest && r.size == bytes;
-    if rows.iter().any(|r| r.kind == kind && same(r)) {
+        .any(|f| f.path == rel && f.sha256 == digest && f.size == data.len() as u64)
+    {
         Verdict::Allowed(rule.to_owned())
-    } else if let Some(r) = rows.iter().find(|r| same(r)) {
-        Verdict::Refused(format!(
-            "content-record: an archived file of the device content outside its kind's folder: \
-             {DEVICE_CONTENT}{CONTENT_CATALOGUE} records it in `{}/`, it is in `{kind}/`",
-            r.kind
-        ))
     } else {
         Verdict::Refused(format!(
-            "content-record: an archived file of the device content that {DEVICE_CONTENT}{CONTENT_CATALOGUE} does not \
-             record with these bytes and this SHA-256 ({digest}, {} bytes)",
+            "content-record: an archived file of the device content that {record} does not record with these bytes \
+             and this SHA-256 ({digest}, {} bytes)",
             data.len()
         ))
+    }
+}
+
+/// A file of the test media against their record (`test-media.yaml`, read by [`crate::checks::test_media::files_of`]):
+/// a file the record names with these bytes and SHA-256 passes; any other is refused (`test-media-record`: a file the
+/// project did not record has no recipe).
+pub(super) fn test_media(path: &str, data: &[u8], record: Option<&[u8]>, rule: &str) -> Verdict {
+    let name = path.strip_prefix(TEST_MEDIA).unwrap_or(path);
+    let Some(text) = record else {
+        return Verdict::Refused(format!(
+            "test-media-record: {TEST_MEDIA}{TEST_MEDIA_RECORD} is not there to record {path}"
+        ));
+    };
+    let files = match crate::checks::test_media::files_of(&String::from_utf8_lossy(text)) {
+        Ok(files) => files,
+        Err(e) => {
+            return Verdict::Refused(format!(
+                "test-media-record: {TEST_MEDIA}{TEST_MEDIA_RECORD} cannot be read: {e}"
+            ));
+        }
+    };
+    let digest = sha256_hex(data).to_string();
+    if files
+        .iter()
+        .any(|m| m.file == name && m.bytes == data.len() as u64 && m.sha256 == digest)
+    {
+        Verdict::Allowed(rule.to_owned())
+    } else {
+        Verdict::Refused(format!(
+            "test-media-record: a file of the test media that {TEST_MEDIA}{TEST_MEDIA_RECORD} does not record with these \
+             bytes and this SHA-256 ({digest}, {} bytes)",
+            data.len()
+        ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A sound's file is judged by the manifest of its folder's time: today's YAML in the assets, the JSON where the
+    /// sounds were before; neither manifest is itself a sound's file.
+    #[test]
+    fn a_sound_is_judged_by_its_folders_manifest() {
+        let rule = policy::DerivedSounds {
+            rule: "test-sounds".to_owned(),
+        };
+        let allowed = Verdict::Allowed("test-sounds".to_owned());
+        // today's: a stored file of the set, by the assets' YAML
+        let root = crate::util::tree::repo_root();
+        let manifest = std::fs::read(root.join(format!("{SOUNDS}{SOUNDS_MANIFEST}"))).expect("the manifest");
+        let item = ngfxe_sounds::ITEMS.first().expect("an item");
+        let data = std::fs::read(root.join(format!("{SOUNDS}{}", item.file))).expect("its file");
+        let path = format!("{SOUNDS}{}", item.file);
+        assert!(matches!(classify(&path), Class::Sound(m) if m == format!("{SOUNDS}sounds.yaml")));
+        assert_eq!(sound(&path, &data, Some(&manifest), &rule), allowed);
+        assert!(matches!(
+            sound(&path, b"another", Some(&manifest), &rule),
+            Verdict::Refused(w) if w.starts_with("sound-record")
+        ));
+        // before the assets: the JSON beside the file
+        let old = b"OggS a sound";
+        let json = format!(
+            "{{\"schema\": \"ngfxe.sounds/1\", \"items\": [{{\"file\": \"radio/a.opus\", \"bytes\": {}, \"sha256\": \
+             \"{}\", \"frames\": []}}]}}",
+            old.len(),
+            sha256_hex(old)
+        );
+        let path = format!("{SOUNDS_IN_DATA}radio/a.opus");
+        assert!(matches!(classify(&path), Class::Sound(m) if m == format!("{SOUNDS_IN_DATA}sounds.json")));
+        assert_eq!(sound(&path, old, Some(json.as_bytes()), &rule), allowed);
+        // the manifests are records, not sounds
+        for m in [format!("{SOUNDS}sounds.yaml"), format!("{SOUNDS_IN_DATA}sounds.json")] {
+            assert!(matches!(classify(&m), Class::Other), "{m}");
+        }
     }
 }

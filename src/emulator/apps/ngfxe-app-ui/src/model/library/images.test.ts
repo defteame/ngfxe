@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ImageOfferRow, ImageCard } from "../../core/types";
-import { imageEntries, kindOf, versionOf } from "./images";
+import { changedBy, imageEntries, imagesBefore, kindOf, versionOf } from "./images";
 
 const image = (key: string, firmware: string, source: ImageCard["source"], build = ""): ImageCard => ({
   key,
@@ -77,5 +77,24 @@ describe("a model's images", () => {
     expect(versionOf("V 06.34 (31-01-05)")).toEqual({ version: "V 06.34", date: "31-01-05" });
     expect(versionOf("V 04.08")).toEqual({ version: "V 04.08", date: "" });
     expect(versionOf("unknown.bin")).toEqual({ version: "unknown.bin", date: "" });
+  });
+});
+
+describe("the images an import changed", () => {
+  it("are those it brought and those a medium joined, the others not", () => {
+    const before = imagesBefore([
+      { key: "images/final.nor" },
+      { key: "images/mine.nor" },
+      { key: "images/both.nor", media: 8_650_752 },
+    ]);
+    const after = [
+      // the 6230's NAND added to its NOR here already
+      { key: "images/final.nor", media: 8_650_752 },
+      { key: "images/mine.nor" },
+      { key: "images/both.nor", media: 8_650_752 },
+      { key: "images/new.nor" },
+    ];
+    expect(changedBy(before, after)).toEqual(["images/final.nor", "images/new.nor"]);
+    expect(changedBy(before, [])).toEqual([]);
   });
 });

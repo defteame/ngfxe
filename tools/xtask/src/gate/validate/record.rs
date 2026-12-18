@@ -42,9 +42,10 @@
 //!   `--builds`;
 //! - the steps' rows: `NGFXE_JOBS`, `NGFXE_CACHE`, `NGFXE_FIRMWARES`, `NGFXE_BB5_FIRMWARES`, `NGFXE_DCT3_FIRMWARES`,
 //!   `NGFXE_CORPUS`, `NGFXE_LIBRARY`, `NGFXE_CHROME`, `NGFXE_FIREFOX`, `NGFXE_WEB_DIST`, `NGFXE_GATEWAY_EXE`,
-//!   `NGFXE_DESKTOP_EXE`, `NGFXE_STUDIO_EXE`, `NGFXE_DESKTOP_APP`, `NGFXE_GOLDEN_TRIALS`, `NGFXE_XLAT_LOCKSTEP`,
-//!   `NGFXE_AUDIT_STEPS`, `NGFXE_AUDIT_FULL_STEPS`, `NGFXE_SINGLESTEP_MAX`, `NGFXE_SNAPSHOT_PLANS`, `NGFXE_POC_LINK`,
-//!   `NGFXE_ORACLE_AMR`, `NGFXE_DIFF_SCALE`, `NGFXE_BB5_FULL`, `NGFXE_NOR_DUMP`.
+//!   `NGFXE_DESKTOP_EXE`, `NGFXE_STUDIO_EXE`, `NGFXE_DESKTOP_APP`, `NGFXE_SAME_CLI`, `NGFXE_GOLDEN_TRIALS`,
+//!   `NGFXE_XLAT_LOCKSTEP`, `NGFXE_AUDIT_STEPS`, `NGFXE_AUDIT_FULL_STEPS`, `NGFXE_SINGLESTEP_MAX`,
+//!   `NGFXE_SNAPSHOT_PLANS`, `NGFXE_POC_LINK`, `NGFXE_ORACLE_AMR`, `NGFXE_DIFF_SCALE`, `NGFXE_BB5_FULL`,
+//!   `NGFXE_NOR_DUMP`.
 //!
 //! **The tests each row ran** (`tests` in the record, where its output says them: nextest's summary, else libtest's
 //! result lines, [`super::runner::tests_counted`]) are also kept apart, a row's last count in `counts.json` beside the

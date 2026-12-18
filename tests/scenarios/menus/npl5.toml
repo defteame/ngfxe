@@ -548,6 +548,10 @@ end
 """
 
 [macros]
+# sc-codecs (service-codes): the speech codec codes asked about, answered No
+sc-codecs-npl5 = """
+use sc-codecs-asked
+"""
 # three-tones as in scenarios.toml, but the 5140's player waits for Play.
 three-tones-npl5 = """
 key select
@@ -622,6 +626,44 @@ key select
 wait 130M
 key end
 screen clk-idle region={softkeys} new
+"""
+# net-time-ask: Settings > Time and date settings > Auto-update of date & time, the third item, to Confirm first: the
+# list of values opens on On, ngfxe's factory's; then the idle. net-time-end: switched off, its memory written.
+# net-time-yes: the phone's question answered. time-date: the Time and date list, whose first row is the clock.
+net-time-ask-npl5 = """
+key select
+screen menu new
+key down*3
+key select
+screen settings new
+key down*3
+key select
+wait 60M
+key down*2
+key select
+screen au-values new
+key down
+screen au-ask new
+key select
+wait 100M
+key end
+screen idle-au region={softkeys} new
+"""
+net-time-end-npl5 = """
+key power hold=40M
+off timeout=1000M
+"""
+net-time-yes-npl5 = """
+key lsk
+"""
+time-date-npl5 = """
+key select
+screen menu new
+key down*3
+key select
+screen settings new
+key down*3
+key select
 """
 # As set-clock, with the date 23-09-2005: a suite signed by Nokia in 2004 installs only within its certificate's years
 # (2004 to 2015).

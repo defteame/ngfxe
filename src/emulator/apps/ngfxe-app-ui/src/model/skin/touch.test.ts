@@ -2,10 +2,9 @@
 // The keys under a finger (`./touch.ts`): the distance to each shape's outline and the touch areas, on made-up scenes
 // and on every face of the presenters' contract (picture looks and Generic alike).
 
-import cases from "@ngfxe/core/skin-cases.json" with { type: "json" };
+import { SKIN_FACES } from "@ngfxe/core/skin-cases";
 import { describe, expect, it } from "vitest";
 
-import type { Face } from "../../core/types";
 import { genericPresenter } from "./genericPresenter";
 import { photoPresenter } from "./photoPresenter";
 import type { Presenter } from "./presenter";
@@ -141,9 +140,7 @@ describe("the touch areas", () => {
   });
 });
 
-const FACES = cases.faces as unknown as { name: string; face: Face }[];
-
-describe.each(FACES)("the touch areas of every face — $name", ({ face }) => {
+describe.each(SKIN_FACES)("the touch areas of every face — $name", ({ face }) => {
   const presenters: Presenter[] = [
     ...face.skins.flatMap((s) => (s.kind === "picture" ? [photoPresenter(face, s)] : [])).filter((p) => p !== null),
     genericPresenter(face, face.skins.find((s) => s.kind === "generic") ?? null),

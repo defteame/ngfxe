@@ -61,7 +61,8 @@ pub struct Exit {
     /// The site's successor, linked when first taken: a variant and its entry (0 its start, `n` its `n`-th resume
     /// point).
     pub link: Option<(Ref, u16)>,
-    /// The site's last lookup that found nothing (blocks made then, key hash; 0 none): not repeated while both hold.
+    /// The site's last lookup that found nothing (the variants and resume points placed at its pc and the code epoch
+    /// then, a hash of the key and the pc: `dispatch::miss_mark`; 0 none): not repeated while it holds.
     pub miss: u64,
 }
 
@@ -92,7 +93,7 @@ pub struct Variant<C> {
     pub code: C,
     /// The budget it needs to be entered.
     pub need: u32,
-    /// The code epoch's writes at which its bytes were last found unchanged.
+    /// The code epoch's writes at which its bytes were last found unchanged ([`UNVERIFIED`]: at none).
     pub verified: u64,
     /// Its runs, and those that left at its first bundle.
     pub runs: u64,
@@ -142,6 +143,11 @@ pub struct Variant<C> {
     pub end: &'static str,
     /// Its IR, when the dispatcher keeps it (diagnostics).
     pub func: Option<ngfxe_xlat::ir::Func>,
+    /// Its place in the order the run first used its blocks: made here, or found unchanged at its first entry where it
+    /// came from a store (`u32::MAX`: not used yet). A store loads in this order.
+    pub first: u32,
+    /// The block as the wire carries it, while its dispatcher keeps records for a store.
+    pub wire: Option<alloc::boxed::Box<[u8]>>,
 }
 
 // the first line's fields fit in it for a 32-bit code handle (the desktop and browser executors)
@@ -199,6 +205,10 @@ pub fn span_hash(bus: &mut impl Bytes, span: &[(u32, u32)]) -> u64 {
     h
 }
 
+/// [`Variant::verified`] of a variant whose bytes were found unchanged at no code epoch: hashed again at its next entry
+/// (the code epoch's writes never reach it).
+pub const UNVERIFIED: u64 = u64::MAX;
+
 /// The park's key: a variant's pc and key (its entry checks and its bytes' hash decide among those parked there).
 type ParkKey = (u32, Key);
 
@@ -231,6 +241,8 @@ pub struct Cache<C> {
     failed: FxMap<u32, (u32, &'static str)>,
     /// The direct-mapped table of pcs given up.
     never: Vec<u32>,
+    /// The variants and resume points placed at each pc, counted by a hash of the pc ([`Cache::placed_at`]).
+    placed: Vec<u32>,
     parked: FxMap<ParkKey, Vec<Variant<C>>>,
     profile: Vec<ProfileEntry>,
     profiled: FxMap<ProfileId, ()>,
@@ -255,6 +267,14 @@ const fn never_slot(pc: u32) -> usize {
     ((pc ^ (pc >> 16)) as usize) & (NEVER - 1)
 }
 
+/// [`Cache::placed_at`]'s counters (a power of two).
+const PLACED: usize = 1 << 12;
+
+/// The counter of `pc` among [`PLACED`].
+const fn placed_slot(pc: u32) -> usize {
+    ((pc as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) >> (64 - 12)) as usize
+}
+
 impl<C> Default for Cache<C> {
     fn default() -> Cache<C> {
         Cache::new(Limits::default())
@@ -270,6 +290,7 @@ impl<C> Cache<C> {
             by_resume: FxMap::default(),
             failed: FxMap::default(),
             never: alloc::vec![u32::MAX; NEVER],
+            placed: alloc::vec![0; PLACED],
             parked: FxMap::default(),
             profile: Vec::new(),
             profiled: FxMap::default(),
@@ -280,6 +301,15 @@ impl<C> Cache<C> {
             dropped_content: 0,
             dropped_useless: 0,
         }
+    }
+
+    /// How many variants and resume points were placed at `pc` (made, taken back from the park or from a store), counted
+    /// with the other pcs of its hash: a lookup at `pc` that found nothing for a state finds nothing again for that
+    /// state while the count stands (what leaves makes no lookup succeed).
+    #[inline]
+    #[must_use]
+    pub fn placed_at(&self, pc: u32) -> u32 {
+        self.placed[placed_slot(pc)]
     }
 
     /// Whether `pc` is given up (its first bundle untranslatable, or its block useless).
@@ -425,6 +455,10 @@ impl<C> Cache<C> {
 
     /// Puts variant `v` in a slot and returns its reference.
     fn place(&mut self, v: Variant<C>) -> Ref {
+        for pc in core::iter::once(v.pc).chain(v.resumes.iter().flatten().map(|p| p.pc)) {
+            let c = &mut self.placed[placed_slot(pc)];
+            *c = c.wrapping_add(1);
+        }
         let r = self.blocks.insert(v.pc, v);
         let slot = r.slot();
         if let Some(v) = self.blocks.at(slot) {
@@ -481,8 +515,21 @@ impl<C> Cache<C> {
             rows: b.rows,
             end: b.end,
             func: keep_ir.then_some(b.func),
+            first: u32::MAX,
+            wire: None,
         };
         self.place(v)
+    }
+
+    /// Whether a live variant at `pc` was made under `key` with the entry checks `checks` (a block the cache holds
+    /// already, as a store's record would add it again).
+    #[must_use]
+    pub fn holds(&self, pc: u32, key: Key, checks: &[(Field, i64)]) -> bool {
+        self.blocks
+            .slots_of(&pc)
+            .iter()
+            .filter_map(|&s| self.blocks.at(s))
+            .any(|v| v.key == key && v.checks == checks)
     }
 
     /// Drops every variant, parked ones too, whose bytes meet program bytes `[lo, hi)`, and parks none (a poll's head
@@ -576,6 +623,14 @@ impl<C> Cache<C> {
         self.dropped_useless += 1;
         if !self.blocks.has(&pc) {
             self.never[never_slot(pc)] = pc;
+        }
+    }
+
+    /// Keeps every live block, each checked by content at its next entry: its bytes found unchanged at no code epoch
+    /// (the pre-decode cache was flushed: a restore, a reset, the blocks carried to another core).
+    pub fn unverify_all(&mut self) {
+        for v in self.blocks.iter_mut() {
+            v.verified = UNVERIFIED;
         }
     }
 

@@ -6,6 +6,7 @@
 
 import { useRef } from "react";
 
+import { keepDesignators } from "@ngfxe/ui-kit/components/designators";
 import { Spinner } from "@ngfxe/ui-kit/components/form";
 import { DiagSlot, StatusBar, useDiagMarked } from "../chrome";
 import { useApp } from "../../store/context";
@@ -23,7 +24,7 @@ export function HomeStatusLine() {
         {busy ? <Spinner size="note" /> : null}
         {message ? (
           <span className={message.error ? "font-medium text-destructive" : "text-foreground"} title={message.text}>
-            {message.text}
+            {keepDesignators(message.text)}
           </span>
         ) : busy ? (
           <span className="truncate">Loading…</span>

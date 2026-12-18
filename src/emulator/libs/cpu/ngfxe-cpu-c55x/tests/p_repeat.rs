@@ -6,7 +6,7 @@
 
 mod support;
 
-use ngfxe_cpu_c55x::{BareBus, Config, Lead3, Mode, StackMode, Step, Stop, Trip};
+use ngfxe_cpu_c55x::{BareBus, Config, Lead3, Mode, PageModel, StackMode, Step, Stop, Trip};
 use ngfxe_isa_c55x::table::Qual;
 use support::p_unit::{c54_config, handler, lower, raise, ready, set, stop_of};
 use support::{Asm, CODE, core_with, run};
@@ -402,6 +402,29 @@ fn rptc_through_its_mmr_under_a_single_repeat_stops() {
     let (mut c, mut bus) = native(&a.bytes);
     run(&mut c, &mut bus, 1);
     assert_eq!(c.regs().rptc, 7);
+}
+
+#[test]
+fn rptc_read_through_its_mmr_under_a_single_repeat() {
+    // L3-RPTC-READ: a repeated MOV *AR3, *AR2+ with AR3 on MMR 44h stores the iterations left after each, as the reset
+    // handler of the Series 30 builds reads it on the way through data words 0x40 and on; revision 2 stops
+    let mut a = Asm::default();
+    a.ins(RPT_K8, &[(b'k', 3)], None, &[]);
+    a.bytes.extend_from_slice(&[0x80, 0x61, 0x14]); // MOV *AR3, *AR2+
+    for cfg in [Config::lead3(), Config::rev2()] {
+        let lead3 = cfg.page == PageModel::Lead3Mdp;
+        let (mut c, mut bus) = core_with(cfg, &a.bytes);
+        let r = c.regs_mut();
+        (r.ar[2], r.ar[3]) = (0x0500, 0x0044);
+        if lead3 {
+            run(&mut c, &mut bus, 5);
+            let left: Vec<u16> = (0x0500..0x0504).map(|w| bus.word(w).unwrap()).collect();
+            assert_eq!(left, [3, 2, 1, 0]);
+            assert_eq!((c.regs().rptc, c.regs().loop_ctx), (0, 0));
+        } else {
+            assert!(matches!(stop_of(&mut c, &mut bus, 3), Stop::Invalid(_)));
+        }
+    }
 }
 
 #[test]

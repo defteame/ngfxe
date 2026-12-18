@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The guest's wire: a making's copies and a block as bytes and back, with the guest's tag, for the browser's second
-//! worker; and [`Maker`], the guest's maker there.
+//! The guests' wire, the ARM7TDMI's and the TI925T's: a making's copies and a block as bytes and back, with the guest's tag,
+//! for the browser's second worker; and [`Maker`], the guests' maker there.
 //!
 //! **A making and a block cross whole**, so the block made there is the one the dispatcher's own job makes (literals
 //! are read from the copied pages, [`Src::literal`]). The struct
@@ -20,6 +20,7 @@ use ngfxe_xlat::wire::{
 use crate::copies::{CODE_PAGE, CodePage, Copied, Copies, OK_WORDS};
 use crate::front::{Block, FrontOptions, ResumeSite, Window};
 use crate::guest::{Arm7, NF};
+use crate::ti925t::guest::Ti925t;
 
 #[cfg(doc)]
 use crate::front::Src;
@@ -34,151 +35,166 @@ impl Make<Arm7> for Maker {
     }
 }
 
-impl Wire for Arm7 {
-    fn put_copied(c: &Copied, out: &mut Vec<u8>) {
-        let o = &mut Out(out);
-        header::<Arm7>(o);
-        o.u32(c.pc);
-        o.bool(c.thumb);
-        let FrontOptions {
-            journal,
-            clean,
-            widths,
-            follow,
-            split,
-            resumes,
-        } = c.opts;
-        for f in [journal, clean, widths, split, resumes] {
-            o.bool(f);
-        }
-        o.u8(follow);
-        o.bool(c.rounds);
-        let (windows, pages, stops, entries) = c.copies.parts();
-        o.list(windows, |o, w| {
-            o.u32(w.base);
-            o.u32(w.end);
-            o.0.extend_from_slice(&w.ws);
-        });
-        o.list(pages, |o, p| {
-            o.u32(p.base);
-            o.bytes(&p.bytes);
-            for w in &p.ok {
-                o.0.extend_from_slice(&w.to_le_bytes());
-            }
-        });
-        o.list(stops, |o, k| o.u32(*k));
-        o.list(entries, |o, k| o.u32(*k));
-    }
-
-    fn get_copied(bytes: &[u8]) -> Got<(Copied, &[u8])> {
-        let i = &mut In(bytes);
-        check_header::<Arm7>(i)?;
-        let pc = i.u32()?;
-        let thumb = i.bool()?;
-        let [journal, clean, widths, split, resumes] = [i.bool()?, i.bool()?, i.bool()?, i.bool()?, i.bool()?];
-        let opts = FrontOptions {
-            journal,
-            clean,
-            widths,
-            follow: i.u8()?,
-            split,
-            resumes,
-        };
-        let rounds = i.bool()?;
-        let windows = i.list(|i| {
-            Ok(Window {
-                base: i.u32()?,
-                end: i.u32()?,
-                ws: [i.u8()?, i.u8()?, i.u8()?, i.u8()?],
-            })
-        })?;
-        let pages = i.list(|i| {
-            let base = i.u32()?;
-            let b = i.bytes()?;
-            if base % CODE_PAGE != 0 || b.len() != CODE_PAGE as usize {
-                return Err(BAD);
-            }
-            let mut ok = [0u64; OK_WORDS];
-            for w in &mut ok {
-                let mut le = [0u8; 8];
-                for x in &mut le {
-                    *x = i.u8()?;
-                }
-                *w = u64::from_le_bytes(le);
-            }
-            Ok(CodePage {
-                base,
-                bytes: b.into(),
-                ok,
-            })
-        })?;
-        let stops = i.list(In::u32)?;
-        let entries = i.list(In::u32)?;
-        let c = Copied {
-            pc,
-            thumb,
-            opts,
-            rounds,
-            copies: Copies::of_parts(windows, pages, stops, entries),
-        };
-        Ok((c, i.0))
-    }
-
-    fn put_block(o: &mut Out<'_>, b: &Block) {
-        put_code(o, &b.func, &b.exits);
-        o.u32(b.pc);
-        o.u32(u32::from(b.thumb));
-        o.u32(b.len);
-        put_spans(o, &b.spans);
-        o.list(&b.flips, |o, &f| o.u32(u32::from(f)));
-        o.list(&b.dyns, |o, &d| o.u32(u32::from(d)));
-        o.str(b.why);
-        o.list(&b.resumes, |o, r| {
-            o.u32(r.pc);
-            o.u16(r.entry);
-            put_counts(o, &r.counts);
-        });
-    }
-
-    fn get_block(i: &mut In<'_>, reasons: &mut Reasons) -> Got<Block> {
-        let (func, exits) = get_code(i, NF)?;
-        let (pc, thumb, len) = (i.u32()?, i.u32()? != 0, i.u32()?);
-        let spans = get_spans(i)?;
-        let flips = i.list(|i| Ok(i.u32()? as u16))?;
-        let dyns = i.list(|i| Ok(i.u32()? as u16))?;
-        let why = reasons.get(core::str::from_utf8(i.bytes()?).map_err(|_| BAD)?);
-        let resumes = i.list(|i| {
-            Ok(ResumeSite {
-                pc: i.u32()?,
-                entry: i.u16()?,
-                counts: get_counts(i)?,
-            })
-        })?;
-        Ok(Block {
-            func,
-            exits,
-            pc,
-            thumb,
-            len,
-            spans,
-            flips,
-            dyns,
-            why,
-            resumes,
-        })
-    }
-
-    fn same_block(a: &Block, b: &Block) -> bool {
-        a.func == b.func
-            && ngfxe_xlat::wire::same_exits(&a.exits, &b.exits)
-            && (a.pc, a.thumb, a.len) == (b.pc, b.thumb, b.len)
-            && a.spans == b.spans
-            && a.flips == b.flips
-            && a.dyns == b.dyns
-            && a.why == b.why
-            && a.resumes == b.resumes
+impl Make<Ti925t> for Maker {
+    fn make(&mut self, c: &Copied<Ti925t>) -> Made<Block> {
+        c.make()
     }
 }
+
+/// The wire of an ARM guest (`$g`, `$nf` its fields): both share the copies' and the block's shapes, and differ in their
+/// tag, their fields and their code's byte order, which the copies keep as bytes.
+macro_rules! arm_wire {
+    ($g:ty, $nf:expr) => {
+        impl Wire for $g {
+            fn put_copied(c: &Copied<$g>, out: &mut Vec<u8>) {
+                let o = &mut Out(out);
+                header::<$g>(o);
+                o.u32(c.pc);
+                o.bool(c.thumb);
+                let FrontOptions {
+                    journal,
+                    clean,
+                    widths,
+                    follow,
+                    split,
+                    resumes,
+                } = c.opts;
+                for f in [journal, clean, widths, split, resumes] {
+                    o.bool(f);
+                }
+                o.u8(follow);
+                o.bool(c.rounds);
+                let (windows, pages, stops, entries) = c.copies.parts();
+                o.list(windows, |o, w| {
+                    o.u32(w.base);
+                    o.u32(w.end);
+                    o.0.extend_from_slice(&w.ws);
+                });
+                o.list(pages, |o, p| {
+                    o.u32(p.base);
+                    o.bytes(&p.bytes);
+                    for w in &p.ok {
+                        o.0.extend_from_slice(&w.to_le_bytes());
+                    }
+                });
+                o.list(stops, |o, k| o.u32(*k));
+                o.list(entries, |o, k| o.u32(*k));
+            }
+
+            fn get_copied(bytes: &[u8]) -> Got<(Copied<$g>, &[u8])> {
+                let i = &mut In(bytes);
+                check_header::<$g>(i)?;
+                let pc = i.u32()?;
+                let thumb = i.bool()?;
+                let [journal, clean, widths, split, resumes] = [i.bool()?, i.bool()?, i.bool()?, i.bool()?, i.bool()?];
+                let opts = FrontOptions {
+                    journal,
+                    clean,
+                    widths,
+                    follow: i.u8()?,
+                    split,
+                    resumes,
+                };
+                let rounds = i.bool()?;
+                let windows = i.list(|i| {
+                    Ok(Window {
+                        base: i.u32()?,
+                        end: i.u32()?,
+                        ws: [i.u8()?, i.u8()?, i.u8()?, i.u8()?],
+                    })
+                })?;
+                let pages = i.list(|i| {
+                    let base = i.u32()?;
+                    let b = i.bytes()?;
+                    if base % CODE_PAGE != 0 || b.len() != CODE_PAGE as usize {
+                        return Err(BAD);
+                    }
+                    let mut ok = [0u64; OK_WORDS];
+                    for w in &mut ok {
+                        let mut le = [0u8; 8];
+                        for x in &mut le {
+                            *x = i.u8()?;
+                        }
+                        *w = u64::from_le_bytes(le);
+                    }
+                    Ok(CodePage {
+                        base,
+                        bytes: b.into(),
+                        ok,
+                    })
+                })?;
+                let stops = i.list(In::u32)?;
+                let entries = i.list(In::u32)?;
+                let c = Copied {
+                    pc,
+                    thumb,
+                    opts,
+                    rounds,
+                    copies: Copies::<$g>::of_parts(windows, pages, stops, entries),
+                };
+                Ok((c, i.0))
+            }
+
+            fn put_block(o: &mut Out<'_>, b: &Block) {
+                put_code(o, &b.func, &b.exits);
+                o.u32(b.pc);
+                o.u32(u32::from(b.thumb));
+                o.u32(b.len);
+                put_spans(o, &b.spans);
+                o.list(&b.flips, |o, &f| o.u32(u32::from(f)));
+                o.list(&b.dyns, |o, &d| o.u32(u32::from(d)));
+                o.str(b.why);
+                o.list(&b.resumes, |o, r| {
+                    o.u32(r.pc);
+                    o.u16(r.entry);
+                    put_counts(o, &r.counts);
+                });
+            }
+
+            fn get_block(i: &mut In<'_>, reasons: &mut Reasons) -> Got<Block> {
+                let (func, exits) = get_code(i, $nf)?;
+                let (pc, thumb, len) = (i.u32()?, i.u32()? != 0, i.u32()?);
+                let spans = get_spans(i)?;
+                let flips = i.list(|i| Ok(i.u32()? as u16))?;
+                let dyns = i.list(|i| Ok(i.u32()? as u16))?;
+                let why = reasons.get(core::str::from_utf8(i.bytes()?).map_err(|_| BAD)?);
+                let resumes = i.list(|i| {
+                    Ok(ResumeSite {
+                        pc: i.u32()?,
+                        entry: i.u16()?,
+                        counts: get_counts(i)?,
+                    })
+                })?;
+                Ok(Block {
+                    func,
+                    exits,
+                    pc,
+                    thumb,
+                    len,
+                    spans,
+                    flips,
+                    dyns,
+                    why,
+                    resumes,
+                })
+            }
+
+            fn same_block(a: &Block, b: &Block) -> bool {
+                a.func == b.func
+                    && ngfxe_xlat::wire::same_exits(&a.exits, &b.exits)
+                    && (a.pc, a.thumb, a.len) == (b.pc, b.thumb, b.len)
+                    && a.spans == b.spans
+                    && a.flips == b.flips
+                    && a.dyns == b.dyns
+                    && a.why == b.why
+                    && a.resumes == b.resumes
+            }
+        }
+    };
+}
+
+arm_wire!(Arm7, NF);
+arm_wire!(Ti925t, crate::ti925t::guest::NF);
 
 #[cfg(test)]
 mod tests {
@@ -192,6 +208,7 @@ mod tests {
     use crate::front::tests::{Code, thumb_code};
     use crate::front::{Block, FrontOptions, Window, make, make_with};
     use crate::guest::Arm7;
+    use crate::ti925t::guest::Ti925t;
 
     /// A block crosses the wire whole.
     #[test]
@@ -329,7 +346,7 @@ mod tests {
             for opts in ways {
                 let direct: Made<Block> = match make_with(&c, pc, thumb, &opts) {
                     Ok(b) => {
-                        let h = Copies::hash(&b.spans, &c);
+                        let h = <Copies>::hash(&b.spans, &c);
                         Made::Block(alloc::boxed::Box::new(b), h)
                     }
                     Err(why) => Made::Failed(why),
@@ -344,7 +361,7 @@ mod tests {
                         copies: copies.clone(),
                     };
                     let mut answer = Vec::new();
-                    wire::put_made::<Arm7>(&Maker.make(&crossed(&m)), &mut answer);
+                    wire::put_made::<Arm7>(&Make::<Arm7>::make(&mut Maker, &crossed(&m)), &mut answer);
                     let (made, rest) = wire::get_made::<Arm7>(&answer, &mut reasons).expect("an answer");
                     assert!(rest.is_empty());
                     match made {
@@ -399,5 +416,51 @@ mod tests {
                 bytes.len()
             );
         }
+    }
+
+    /// The TI925T's makings cross as the ARM7TDMI's, under their own tag: from Thumb code laid little-endian, the block made
+    /// from crossed copies is the one the same copies make at home, and the ARM7TDMI's side refuses the TI925T's copies.
+    #[test]
+    fn a_ti925t_making_crosses_as_the_arm7tdmi_s() {
+        let ops = [
+            0x2001u16, 0x4901, 0x1840, 0xE001, 0x1234, 0x5678, 0x3801, 0xD1FD, 0xF000, 0xF802, 0x4770, 0x46C0, 0x3002,
+            0x4770,
+        ];
+        let mut c = thumb_code(0x1000, &[]);
+        for (k, op) in ops.iter().enumerate() {
+            c.lay(0x1000 + 2 * k as u32, &op.to_le_bytes());
+        }
+        let mut reasons = Reasons::default();
+        let mut blocks = 0;
+        for pc in (0x1000..0x101C).step_by(2) {
+            let mut copies = Copies::<Ti925t>::take(&c, pc);
+            let (home, away) = loop {
+                let m = Copied::<Ti925t> {
+                    pc,
+                    thumb: true,
+                    opts: FrontOptions::default(),
+                    rounds: true,
+                    copies: copies.clone(),
+                };
+                let mut bytes = Vec::new();
+                Ti925t::put_copied(&m, &mut bytes);
+                assert!(
+                    Arm7::get_copied(&bytes).is_err(),
+                    "the ARM7TDMI's side took the TI925T's copies"
+                );
+                let (back, rest) = Ti925t::get_copied(&bytes).expect("copies back");
+                assert!(rest.is_empty());
+                let mut answer = Vec::new();
+                wire::put_made::<Ti925t>(&Make::<Ti925t>::make(&mut Maker, &back), &mut answer);
+                let (away, _) = wire::get_made::<Ti925t>(&answer, &mut reasons).expect("an answer");
+                match away {
+                    Made::More(a) => copies.add(&c, &a),
+                    away => break (m.make(), away),
+                }
+            };
+            assert!(wire::same::<Ti925t>(&home, &away), "{pc:#x}: {away:?} against {home:?}");
+            blocks += usize::from(matches!(away, Made::Block(..)));
+        }
+        assert!(blocks > 5, "{blocks} blocks");
     }
 }

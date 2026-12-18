@@ -3,7 +3,7 @@
 // name, what it is made from, every setting in closed sections, the hardware revision where its firmware runs on more
 // than one), then Start (Enter in the name) or Cancel (Escape).
 
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
@@ -289,14 +289,15 @@ describe("Start's dialog", () => {
     const net = section(dialog, "Network and internet");
     await user.click(net.head);
     expect(net.s.querySelector('[data-slot="caption"]')).toBeNull();
-    expect(net.s.querySelector('[data-note="poc"]')).toBeNull();
+    expect(net.s.querySelector('[data-note="far_end"]')).not.toBeVisible();
     // the reasons the internet beyond the operator and the direct connections are off: in sight (the demo's host has
     // neither)
     expect(net.s.querySelector('[data-reason="internet_host"]')).not.toHaveAttribute("hidden");
     expect(net.s.querySelector('[data-reason="relay"]')).not.toHaveAttribute("hidden");
-    // the push-to-talk service is the operator network's: its help behind the network row's ⓘ
-    await user.click(within(net.s).getByRole("button", { name: "About Network" }));
-    expect(net.s.querySelector('[data-note="poc"]')).not.toBeNull();
+    await user.click(within(net.s).getByRole("button", { name: "About Other side of a call" }));
+    expect(net.s.querySelector('[data-note="far_end"]')).toBeVisible();
+    // the demo's phone has no push-to-talk key: nothing of the operator's service
+    expect(net.s.querySelector('[data-option="poc"]')).toBeNull();
   });
 
   it("offers the hardware revision where the firmware runs on more than one: the Phone section's first row", async () => {
@@ -381,5 +382,134 @@ describe("a new phone's DSP", () => {
     expect(said).toContain("Loading LLE (about 1.8 MB the first time)…");
     expect(h.store.getState().dsp).toBe("lle");
     expect(h.deps.stored.get("ngfxe.dsp")).toBe("lle");
+  });
+});
+
+describe("a new phone's memory card", () => {
+  /** The Demo Phone's image with a slot for a card, as the 6230's face has one. */
+  const slotted = (h: Harness) => {
+    const lib = h.store.getState().library;
+    if (!lib) throw new Error("no library");
+    const panels = lib.panels.map(([k, p]): [string, typeof p] =>
+      k === IMAGE && p.face ? [k, { ...p, face: { ...p.face, card_slot: true } }] : [k, p],
+    );
+    act(() => {
+      h.store.setState({ library: { ...lib, panels } });
+    });
+  };
+
+  it("is an empty card of 32 MB where the phone has a slot, made and put in before the phone first starts", async () => {
+    const { h, user, row } = await modelPage();
+    slotted(h);
+    const order: string[] = [];
+    h.core.makeCard = (card) => {
+      order.push(`make ${card.from} ${String(card.mb)}`);
+      return Promise.resolve({ from: card.from });
+    };
+    h.core.insertCard = (key, made, replace) => {
+      order.push(`insert ${key} ${made.from} ${String(replace)}`);
+      return Promise.resolve();
+    };
+    const dialog = await configure(user, row);
+    await user.click(section(dialog, "SIM and power").head);
+    const card = within(dialog).getByLabelText("Memory card");
+    expect(card).toHaveValue("empty-32");
+    expect(
+      within(card)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual([
+      "Empty card, 32 MB",
+      "Empty card, 64 MB",
+      "Empty card, 128 MB",
+      "Card with files",
+      "Card image",
+      "None",
+    ]);
+    await user.click(within(dialog).getByRole("button", { name: "Start" }));
+    await running(h);
+    expect(order).toEqual(["make empty 32", "insert phone:demo-phone-v-01-00 empty false"]);
+  });
+
+  it("is a card of the files chosen, said under it by how many and how large, the core sizing it", async () => {
+    const { h, user, row } = await modelPage();
+    slotted(h);
+    const order: string[] = [];
+    h.core.makeCard = (card) => {
+      order.push(`make ${card.from} ${String(card.mb)} ${String(card.files?.length)}`);
+      return Promise.resolve({ from: card.from });
+    };
+    h.core.insertCard = (_key, made) => {
+      order.push(`insert ${made.from}`);
+      return Promise.resolve();
+    };
+    const chosen = [new File([new Uint8Array(1_500_000)], "Song.mp3"), new File([new Uint8Array(700_000)], "Tone.mp3")];
+    const dialog = await configure(user, row);
+    await user.click(section(dialog, "SIM and power").head);
+    fireEvent.change(within(dialog).getByLabelText("Files for the new phone's card"), { target: { files: chosen } });
+    expect(within(dialog).getByLabelText("Memory card")).toHaveValue("files");
+    // how many, and how large: the card is the smallest that holds them
+    expect(dialog.querySelector("[data-card-files]")).toHaveTextContent(/^2 files · 2\.2 MB$/);
+    await user.click(within(dialog).getByRole("button", { name: "Start" }));
+    await running(h);
+    expect(order).toEqual(["make files undefined 2", "insert files"]);
+  });
+
+  it("is a change from the defaults where another is chosen, which Reset to defaults takes back", async () => {
+    const { h, user, row } = await modelPage();
+    slotted(h);
+    const dialog = await configure(user, row);
+    await user.click(section(dialog, "SIM and power").head);
+    expect(within(dialog).getByText(RESET_WHY)).toBeInTheDocument();
+    await user.selectOptions(within(dialog).getByLabelText("Memory card"), "Empty card, 128 MB");
+    expect(within(dialog).queryByText(RESET_WHY)).toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: "Reset to defaults" }));
+    expect(within(dialog).getByLabelText("Memory card")).toHaveValue("empty-32");
+    expect(within(dialog).getByText(RESET_WHY)).toBeInTheDocument();
+  });
+
+  it("is said where it cannot be made, its numbers whole, and the phone is made all the same", async () => {
+    const { h, user, row } = await modelPage();
+    slotted(h);
+    let inserted = 0;
+    h.core.makeCard = () =>
+      Promise.reject(new Error("The files need 140.1 MB and the memory card has room for 128.2 MB."));
+    h.core.insertCard = () => {
+      inserted++;
+      return Promise.resolve();
+    };
+    const chosen = [new File([new Uint8Array(1_000)], "Film.3gp")];
+    const dialog = await configure(user, row);
+    await user.click(section(dialog, "SIM and power").head);
+    fireEvent.change(within(dialog).getByLabelText("Files for the new phone's card"), { target: { files: chosen } });
+    await user.click(within(dialog).getByRole("button", { name: "Start" }));
+    await running(h);
+    expect(inserted).toBe(0);
+    expect(
+      await screen.findByText(
+        "The memory card was not put\u00a0in: the files need 140.1\u00a0MB and the memory card has room for 128.2\u00a0MB.",
+        { normalizer: (t) => t },
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("is none where chosen, and no row of a phone without a slot", async () => {
+    const { h, user, row } = await modelPage();
+    let dialog = await configure(user, row);
+    await user.click(section(dialog, "SIM and power").head);
+    expect(within(dialog).queryByLabelText("Memory card")).toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    slotted(h);
+    let made = 0;
+    h.core.makeCard = () => {
+      made++;
+      return Promise.resolve(null);
+    };
+    dialog = await configure(user, row);
+    await user.click(section(dialog, "SIM and power").head);
+    await user.selectOptions(within(dialog).getByLabelText("Memory card"), "None");
+    await user.click(within(dialog).getByRole("button", { name: "Start" }));
+    await running(h);
+    expect(made).toBe(0);
   });
 });

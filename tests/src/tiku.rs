@@ -15,10 +15,50 @@ use ngfxe_fw_core::{NodeId, OpCtx};
 use ngfxe_fw_facade::decrypt::{self, DecryptOpts};
 use ngfxe_fw_facade::{Config, HostServices, Session};
 use ngfxe_testkit::Corpus;
+#[cfg(feature = "tiku")]
+use ngfxe_testkit::Root;
 use ngfxe_testkit::trial::Failed;
 use serde_json::{Value, json};
 
 use crate::fail;
+
+/// The build the trials over a cable run on.
+pub const BUILD: &str = "rh12-v0550";
+
+/// A step its idle screen is there at: its start-up picture stands still for as long as another phone's idle screen does
+/// where a trial looks for that.
+pub const AT_REST: u64 = 400_000_000;
+
+/// The keys that turn its infrared on, from the idle screen: Menu, Settings, Connectivity, Infrared (the scenarios have
+/// no menu set of this family).
+pub const INFRARED_ON: &str = "select down down down select down down down down down select down select";
+
+/// The factory's die of [`BUILD`] and the NAND beside it, in the cache the trials take their dies from: made there by the
+/// first boot if this machine's is not (`ngfxe factory build`), once a process. `None` after a loud skip without the
+/// firmware.
+///
+/// # Panics
+///
+/// When the factory refuses, and when skips are failures.
+#[cfg(feature = "tiku")]
+#[must_use]
+pub fn die_or_skip(test: &str) -> Option<PathBuf> {
+    static MADE: std::sync::Once = std::sync::Once::new();
+    let firmwares = Corpus::open(Root::Firmwares).unwrap_or_else(|e| panic!("{test}: {e}"));
+    if firmwares.is_none() {
+        crate::skip::skip(test, "NGFXE_FIRMWARES is not set");
+        return None;
+    }
+    MADE.call_once(|| {
+        let (code, out, err) = crate::session::in_process(&["factory", "build", BUILD]);
+        assert_eq!(
+            code, 0,
+            "{test}: ngfxe factory build {BUILD}: {out}
+{err}"
+        );
+    });
+    crate::die_or_skip(test, BUILD)
+}
 
 /// The library's zip of the 6230's packages.
 pub const ZIP: &str = "6230 RH-12.zip";

@@ -63,6 +63,7 @@ pub mod ota;
 mod sections;
 mod smsc;
 mod state;
+pub mod stream;
 
 // The burst front end's settings, speech source and codec, re-exported: the assembly reaches the radio layer only
 // through the network.

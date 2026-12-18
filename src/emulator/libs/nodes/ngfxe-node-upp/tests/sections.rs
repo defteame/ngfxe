@@ -88,15 +88,12 @@ fn compass_decls() -> Vec<SectionDecl> {
     .to_vec()
 }
 
-/// The reference board's node's sections, LLE mode, with a Mjoelner fitted in place of its Helgo (the RF die seam: the
-/// fitted die's model names its section).
-fn mjoelner_decls() -> Vec<SectionDecl> {
+/// The reference board's node's sections, LLE mode, with another model's RF die fitted in place of its Helgo (the RF
+/// die seam: the fitted die's model names its section).
+fn rf_die_decls(model: &'static str) -> Vec<SectionDecl> {
     let mut bf = facts(BOARD);
     let rf = bf.rf.as_ref().unwrap().expect("the board fits an RF die");
-    bf.rf = Ok(Some(ngfxe_node_upp::board::RfFacts {
-        model: ngfxe_part_rf::mjoelner::MODEL_KEY,
-        ..rf
-    }));
+    bf.rf = Ok(Some(ngfxe_node_upp::board::RfFacts { model, ..rf }));
     decls(&bf, DspSetup::Lle)
 }
 
@@ -145,6 +142,7 @@ const OF_RECORD_HLE: &[&str] = &[
     "net.poc",
     "net.mms",
     "net.relay",
+    "net.stream",
     "osmo",
     "polldet",
     "panic",
@@ -229,6 +227,7 @@ const OF_RECORD_LLE: &[&str] = &[
     "net.poc",
     "net.mms",
     "net.relay",
+    "net.stream",
     "net.air",
     "osmo",
     "polldet",
@@ -295,6 +294,29 @@ fn a_uemek_adds_its_own_section_after_the_uems() {
             ("", "uem", "", "uemek")
         );
         assert_eq!((ek.version, ek.owner), (1, "ngfxe_pmic_uem::uemek"));
+    }
+}
+
+/// A die whose main processor sends sound has `upp.uif.wave` after the UIF's section, in both modes; every other
+/// section stays as recorded, in order.
+#[test]
+fn a_die_that_sends_sound_adds_its_section_after_the_uifs() {
+    let bf = BoardFacts {
+        mcu_sound: true,
+        ..facts(BOARD)
+    };
+    for (dsp, of_record) in [(DspSetup::Hle, OF_RECORD_HLE), (DspSetup::Lle, OF_RECORD_LLE)] {
+        let d = decls(&bf, dsp);
+        let mut want = of_record.to_vec();
+        let at = want.iter().position(|n| *n == "upp.uif").expect("the UIF's") + 1;
+        want.insert(at, "upp.uif.wave");
+        assert_eq!(names(&d), want);
+        let wave = d.iter().find(|x| x.name == "upp.uif.wave").expect("the sound's");
+        assert_eq!(
+            (wave.parts.agent, wave.parts.leaf, wave.parts.instance, wave.parts.sub),
+            ("", "uif", "", "wave")
+        );
+        assert_eq!((wave.version, wave.owner), (1, "ngfxe_ip_upp::uif::wave"));
     }
 }
 
@@ -473,8 +495,10 @@ fn the_table_of_record_is_exact() {
     declared.extend(hagar.iter().map(|d| d.parts.leaf));
     // an identified accessory at the Pop-Port, fitted
     declared.extend(accessory_decls(true).iter().map(|d| d.parts.leaf));
-    // the RF die's other model
-    declared.extend(mjoelner_decls().iter().map(|d| d.parts.leaf));
+    // the RF die's other models
+    for model in [ngfxe_part_rf::mjoelner::MODEL_KEY, ngfxe_part_rf::hugin::MODEL_KEY] {
+        declared.extend(rf_die_decls(model).iter().map(|d| d.parts.leaf));
+    }
     let leaves: BTreeSet<&str> = sections::FLAT.iter().map(|r| r.0).collect();
     let recorded: BTreeSet<&str> = sections::FLAT.iter().map(|r| r.1).collect();
     assert_eq!(leaves.len(), sections::FLAT.len(), "a leaf twice");

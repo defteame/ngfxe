@@ -12,6 +12,11 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# TI's hardware extensions (`copr()`) in blocks, where the core's bus carries their coprocessor (`FrontOptions::copr`):
+# the engine's coprocessor operation. A family whose DSP has one turns it on from its node.
+copr = ["ngfxe-xlat/copr", "ngfxe-xlat-native/copr"]
+
 [dependencies]
 ngfxe-xlat = { workspace = true }
 # the profile's little-endian bytes

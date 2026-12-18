@@ -282,6 +282,7 @@ impl Sequences {
             nesting: false,
             intm_sections: false,
             coverage: false,
+            xcc_after: false,
         },
     };
 
@@ -298,6 +299,7 @@ impl Sequences {
             nesting: true,
             intm_sections: true,
             coverage: false,
+            xcc_after: false,
         },
     };
 
@@ -310,6 +312,22 @@ impl Sequences {
             nesting: false,
             intm_sections: false,
             coverage: false,
+            xcc_after: false,
+        },
+        ..Sequences::DEFAULT
+    };
+
+    /// The other paired head of execute-conditionally (0x9F, the delta register's `L3-XCC-9F`) in half the
+    /// execute-conditionally items, which are about a fifth of the items: the instruction before it runs whatever the
+    /// condition, the verdict, read as the pair starts, decides for the packet after the pair, and a request waits
+    /// between the two.
+    pub const XCC_AFTER: Sequences = Sequences {
+        shape: synth::Shape {
+            soft_dual: false,
+            nesting: false,
+            intm_sections: false,
+            coverage: false,
+            xcc_after: true,
         },
         ..Sequences::DEFAULT
     };
@@ -423,7 +441,7 @@ pub struct Census {
     pub c54: u64,
     /// Boundaries run.
     pub boundaries: u64,
-    /// Packets retired, by kind: `one`, `pair` (an enable bit), `soft-dual`, `xcc pair`, `qualified`.
+    /// Packets retired, by kind: `one`, `pair` (an enable bit), `soft-dual`, `xcc pair`, `xcc after`, `qualified`.
     pub packets: BTreeMap<&'static str, u64>,
     /// Rows retired that shape the flow: the repeats, the loops and their counters, calls, returns, execute
     /// conditionally, INTM's clear.
@@ -526,6 +544,9 @@ pub fn program_census(cfgs: &[Config], seed: u64, programs: u32, items: usize, s
                             }
                             crate::decode::Packet::Two(a, b, crate::decode::Join::XccSecond) => {
                                 ("xcc pair", vec![a.row.0, b.row.0])
+                            }
+                            crate::decode::Packet::Two(a, b, crate::decode::Join::XccAfter) => {
+                                ("xcc after", vec![a.row.0, b.row.0])
                             }
                             crate::decode::Packet::Two(a, q, crate::decode::Join::Qualifier) => {
                                 ("qualified", vec![a.row.0, q.row.0])

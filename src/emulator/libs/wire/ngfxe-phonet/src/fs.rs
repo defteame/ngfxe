@@ -87,6 +87,9 @@ pub const OPEN_READ: u8 = 0x00;
 /// The drive that names the phone's memory in a path (gnokii's manual: `A:` the phone, `B:` a memory card \[R\]; 06.22,
 /// which has no card, lists `A:` and answers `B:` "no such path" \[C:run\]).
 pub const PATH_DRIVE: &str = "A:";
+/// The drive that names the memory card in a path (the 6230's 05.50 lists and writes its card's files under `B:`, and its
+/// own Gallery's under `A:` \[C:run\]).
+pub const CARD_DRIVE: &str = "B:";
 /// The longest path in characters, since its byte count is one byte (06.22 took a 98-character name in a 29-character
 /// folder path \[C:run\]).
 pub const PATH_MAX: usize = 127;
@@ -236,8 +239,15 @@ fn path_request(msg: u8, after: &[u8], path: &str, tail: usize) -> Vec<u8> {
 /// `name` is empty.
 #[must_use]
 pub fn path(aliases: &[&str], name: &str) -> alloc::string::String {
-    let mut p = alloc::string::String::from(PATH_DRIVE);
-    for a in aliases.iter().copied().chain((!name.is_empty()).then_some(name)) {
+    path_on(PATH_DRIVE, aliases, name)
+}
+
+/// The path of `name` under the folder `folders` on `drive` ([`PATH_DRIVE`], [`CARD_DRIVE`]); the folder's own path when
+/// `name` is empty.
+#[must_use]
+pub fn path_on(drive: &str, folders: &[&str], name: &str) -> alloc::string::String {
+    let mut p = alloc::string::String::from(drive);
+    for a in folders.iter().copied().chain((!name.is_empty()).then_some(name)) {
         p.push('\\');
         p.push_str(a);
     }

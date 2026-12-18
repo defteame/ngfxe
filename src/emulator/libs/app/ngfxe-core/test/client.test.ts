@@ -1274,6 +1274,11 @@ describe("the client", () => {
     expect((await fake.next("display")).command).toEqual({ type: "display", scale: 2, dim: true, plain: true });
     core.setDisplay({ plain: false });
     expect((await fake.next("display")).command).toEqual({ type: "display", scale: 2, dim: true });
+    // how strongly they show, until it is the display's own again
+    core.setDisplay({ strength: 150 });
+    expect((await fake.next("display")).command).toEqual({ type: "display", scale: 2, dim: true, strength: 150 });
+    core.setDisplay({ strength: 100 });
+    expect((await fake.next("display")).command).toEqual({ type: "display", scale: 2, dim: true });
   });
 
   it("attaches a live camera: its name, a frame for each ask at 15 a second at most, its pixels beside", async () => {

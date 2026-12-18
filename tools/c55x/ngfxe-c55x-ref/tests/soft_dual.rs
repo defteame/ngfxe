@@ -651,23 +651,27 @@ fn one_word_both_members_write_with_one_value_is_written_once() {
     assert!(what.contains("written twice"), "{what}");
 }
 
-/// `L3-SD-UNDECIDED` (8): an MMR reached through the Ymem (`T0 = *AR2 || T1 = *AR3`, `8A 41 84 A5`, AR3 = 0010h, the
-/// MMR of AR0 in every page under the Lead3) or the Xmem stops; a MAR second's first reads an MMR as its row does
-/// alone (`T0 = *AR2 || mar(T1 + #1)`, `8A 41 54 14 01`: T0 = AR0).
+/// An MMR through a memory operand (`T0 = *AR2 || T1 = *AR3`, `8A 41 84 A5`; 0010h is the MMR of AR0 in every page under
+/// the Lead3): the first member's word read reaches it (`L3-SD-XMEM-MMR`: AR2 = 0010h, T0 = AR0); the Ymem's read (AR3
+/// = 0010h) and the Xmem's write (`*AR2 = T0 || *AR3 = T1`, `8C 41 84 C5`) stop (`L3-SD-UNDECIDED` (8)); a MAR second's
+/// first reads an MMR as its row does alone (`T0 = *AR2 || mar(T1 + #1)`, `8A 41 54 14 01`: T0 = AR0).
 #[test]
-fn an_mmr_through_a_memory_operand_stops() {
+fn an_mmr_through_a_memory_operand() {
     let mut st = state(L3);
     st.mdp05 = 1;
     st.ar[0] = 0x4321;
     st.ar[2] = 0x0500;
     st.ar[3] = 0x0010;
-    let mm = Memory::new(7);
+    let mut mm = Memory::new(7);
+    mm.set_data(0x01_0500, 0x0777);
     let s = stops(st.clone(), mm.clone(), &[0x8A, 0x41, 0x84, 0xA5]);
     assert!(unspecified(s).contains("L3-SD-UNDECIDED"));
     let mut x = st.clone();
     (x.ar[2], x.ar[3]) = (0x0010, 0x0500);
-    let s = stops(x.clone(), mm.clone(), &[0x8A, 0x41, 0x84, 0xA5]);
-    assert!(unspecified(s).contains("L3-SD-UNDECIDED"));
+    let m = run(x.clone(), mm.clone(), &[0x8A, 0x41, 0x84, 0xA5]);
+    assert_eq!((m.st.t[0], m.st.t[1]), (0x4321, 0x0777));
+    let s = stops(x.clone(), mm.clone(), &[0x8C, 0x41, 0x84, 0xC5]);
+    assert!(unspecified(s).contains("written through a soft-dual packet's Xmem"));
     let m = run(x, mm, &[0x8A, 0x41, 0x54, 0x14, 0x01]);
     assert_eq!((m.st.t[0], m.st.t[1]), (0x4321, st.t[1].wrapping_add(1)));
 }
@@ -765,6 +769,15 @@ fn the_adopted_rows_are_members() {
         .iter()
         .filter_map(|r| ngfxe_c55x_ref::decode::delta_form(RowId(*r)).map(|f| f.id))
         .collect();
-    assert_eq!(names, ["L3-MDP-LOAD", "L3-MDP-LOAD", "L3-MDP-STORE", "L3-MDP-STORE"]);
+    assert_eq!(
+        names,
+        [
+            "L3-MDP-LOAD",
+            "L3-MDP-LOAD",
+            "L3-MDP-STORE",
+            "L3-MDP-STORE",
+            "L3-COPR-STORE"
+        ]
+    );
     assert_eq!(synth::soft_mar_firsts(&d, &pool), mem);
 }

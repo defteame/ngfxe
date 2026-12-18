@@ -20,6 +20,8 @@ ngfxe-digest = { workspace = true }
 ngfxe-host = { workspace = true }
 # the source id grammar
 regex = { workspace = true }
+# the facts' YAML, read and written canonically
+ngfxe-yaml = { workspace = true }
 
 [dev-dependencies]
 # scratch folders

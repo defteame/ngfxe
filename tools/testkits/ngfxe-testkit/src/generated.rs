@@ -13,7 +13,8 @@
 //! A pair's two tests are one function over a [`Generator`], which holds each file to its fresh text ([`Generator::
 //! hold`]: equal, nothing is done; checking, a difference is the answer; else the file is written) and carries the
 //! [`Report`] the tests print — a generator words its own lines from the [`Outcome`], or takes the usual ones
-//! ([`Generator::keep`]):
+//! ([`Generator::keep`]). One that writes a folder of files, as many as there are things to write of, holds the folder
+//! to them too ([`Generator::only`]):
 //!
 //! ```no_run
 //! use ngfxe_testkit::generated::Generator;
@@ -38,6 +39,7 @@
 //!
 //! This is the only module of the kit that writes inside the checkout, and only a `write_<name>` test asks it to.
 
+use std::collections::BTreeSet;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 
@@ -132,6 +134,28 @@ impl Generator {
         }
     }
 
+    /// Holds the generator's own folder `rel` (from the repository's root) to the files `kept` names: another one is an
+    /// earlier run's, of a thing that is gone. Checking, it is a finding; otherwise it is removed, and noted. A folder
+    /// that is not there holds none.
+    ///
+    /// # Panics
+    /// The folder cannot be read or a file cannot be removed.
+    pub fn only(&mut self, rel: &str, kept: &BTreeSet<String>) {
+        let dir = Generator::path(rel);
+        let others =
+            hold_folder(&dir, kept, self.check).unwrap_or_else(|e| panic!("cannot tidy {}: {e}", dir.display()));
+        for name in others {
+            if self.check {
+                let what = &self.what;
+                self.fail(format!(
+                    "{rel}/{name} is nothing the generator makes: run `cargo xtask gen {what}`"
+                ));
+            } else {
+                self.note(format!("{rel}/{name}: removed"));
+            }
+        }
+    }
+
     /// Adds a note to the report.
     pub fn note(&mut self, msg: impl Into<String>) {
         self.report.note(msg);
@@ -208,6 +232,33 @@ pub fn hold_file(path: &Path, fresh: &str, check: bool) -> std::io::Result<Outco
     Ok(Outcome::Written)
 }
 
+/// [`Generator::only`]'s rule over a path: the files of `dir` that `kept` does not name, sorted, removed unless `check`.
+/// A folder in it is passed over; a `dir` that is not there has none.
+///
+/// # Errors
+/// The folder cannot be read or a file cannot be removed.
+pub fn hold_folder(dir: &Path, kept: &BTreeSet<String>, check: bool) -> std::io::Result<Vec<String>> {
+    let entries = match std::fs::read_dir(dir) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        entries => entries?,
+    };
+    let mut others = Vec::new();
+    for e in entries {
+        let e = e?;
+        let name = e.file_name().to_string_lossy().into_owned();
+        if e.file_type()?.is_file() && !kept.contains(&name) {
+            others.push(name);
+        }
+    }
+    others.sort();
+    if !check {
+        for name in &others {
+            std::fs::remove_file(dir.join(name))?;
+        }
+    }
+    Ok(others)
+}
+
 /// A `u32` as the workspace writes an address in generated code: `0x0135_C00E`.
 #[must_use]
 pub fn addr(v: u32) -> String {
@@ -216,7 +267,7 @@ pub fn addr(v: u32) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Generator, Outcome, addr, hold_file};
+    use super::{Generator, Outcome, addr, hold_file, hold_folder};
     use crate::scratch::TempDir;
 
     #[test]
@@ -252,6 +303,30 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "a\n", "a check left it");
         assert_eq!(held(false, "b\n"), Outcome::Written);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "b\n");
+    }
+
+    #[test]
+    fn a_folder_is_held_to_its_files_and_a_check_removes_nothing() {
+        let dir = TempDir::new("generated-folder").unwrap();
+        for name in ["a.json", "b.json", "gone.json"] {
+            std::fs::write(dir.path().join(name), "{}\n").unwrap();
+        }
+        std::fs::create_dir(dir.path().join("more")).unwrap();
+        let kept = ["a.json", "b.json"].map(str::to_owned).into();
+        let others = |check: bool| hold_folder(dir.path(), &kept, check).unwrap();
+        assert_eq!(others(true), ["gone.json"]);
+        assert!(dir.path().join("gone.json").exists(), "a check removes nothing");
+        assert_eq!(others(false), ["gone.json"]);
+        assert!(!dir.path().join("gone.json").exists());
+        assert!(others(false).is_empty());
+        assert!(
+            dir.path().join("a.json").exists() && dir.path().join("more").is_dir(),
+            "the rest left"
+        );
+        assert!(
+            hold_folder(&dir.path().join("none"), &kept, true).unwrap().is_empty(),
+            "no folder, no others"
+        );
     }
 
     #[test]

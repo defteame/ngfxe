@@ -248,18 +248,18 @@ photos:
     colour: "blue"
     kind: "Nokia press photo"
     confidence: "high"
-    source_url: "https://web.archive.org/web/20010610111415/http://www.nokia.com:80/press/photo/phones/jpeg/13_8310_lowres.jpg"
-    image_url: "https://web.archive.org/web/20010610111415id_/http://www.nokia.com:80/press/photo/phones/jpeg/13_8310_lowres.jpg"
-    date_read: "2026-10-09"
-    sha256: "649a653c70e22f3f2469a476461e75a03d3c6c9c6796a50c152cea08cc330001"
-    bytes: 52149
+    source_url: "https://web.archive.org/web/20010607163503/http://www.nokia.hu:80/photo/13_8310.jpg"
+    image_url: "https://web.archive.org/web/20010607163503id_/http://www.nokia.hu:80/photo/13_8310.jpg"
+    date_read: "2026-12-15"
+    sha256: "a46545d7cbe9a6d9b798b9b8c827fd8d3e428b142d19104de69ef185b216433a"
+    bytes: 181208
     width: 352
     height: 680
-    file_sha256: "10bf4066a0b1e89603483aee1555f3c305403f9fce7c014355a894ed2c18f24d"
-    file_bytes: 28978
+    file_sha256: "4e1db07640797ae34f08ade68123f482fcb2ce564f9746c1a76e8cd2b1d3778f"
+    file_bytes: 28770
     file_width: 352
     file_height: 680
-    note: "dark blue cover, front; Nokia press photo; only a low-resolution copy is archived"
+    note: "dark blue cover, front; Nokia press photo, the copy on Nokia's Hungarian press page, cleaner than nokia.com's low-resolution one"
   - file: "dct4/8310-nhm7/front-blue.webp"
     original_format: "jpg"
     view: "front"

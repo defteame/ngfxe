@@ -46,7 +46,7 @@ pub(crate) const MODULES: [Shipped; 12] = [
         module: Module {
             package: "ngfxe-web-pc",
             bin: "ngfxe-web-pc",
-            features: &[],
+            features: PC_FEATURES,
             profile: "wasm-machine",
             out_name: PC_OUT,
             opt_level: "-O3",
@@ -235,6 +235,8 @@ pub(crate) const MODULES: [Shipped; 12] = [
 pub(crate) const CORE_OUT: &str = "ngfxe_web_core";
 /// The PC module's name (`ngfxe_web_pc.js`, `ngfxe_web_pc_bg.wasm`).
 const PC_OUT: &str = "ngfxe_web_pc";
+/// What cargo is given for the PC module: every family's content facts, as a page has one PC module whichever phone it runs.
+pub(super) const PC_FEATURES: &[&str] = &["--features", "tiku"];
 /// The sounds module's name (`ngfxe_web_sounds.js`, `ngfxe_web_sounds_bg.wasm`).
 const SOUNDS_OUT: &str = "ngfxe_web_sounds";
 /// The files module's name (`ngfxe_web_files.js`, `ngfxe_web_files_bg.wasm`).
@@ -280,32 +282,36 @@ const PREVIEW_WASM_DIR: &str = "src/shared/libs/ui/ngfxe-preview/wasm";
 /// Where `@ngfxe/fw-studio-client` finds the firmware studio's two modules, from the repository's root.
 const STUDIO_WASM_DIR: &str = "src/firmware-tools/libs/facade/ngfxe-fw-studio-client/wasm";
 
-/// The machine module's budget by the budget rule (module docs of `web`): 1,533,432 B brotli after `wasm-opt` (133),
-/// with the hand-over of a phone's files, the kept state as one, the links to PC tools and what an import may bring.
-const MACHINE_BUDGET_BR: u64 = 1_687_000;
+/// The machine module's budget by the budget rule (module docs of `web`): 1,736,743 B brotli after `wasm-opt` (133),
+/// with the 6230's line and what came with it (the adaptive sound buffer, the warm modules, the profile minute), most of
+/// the growth from 0.4.5's 1,601,306 B, and the 0.4.6 phones and changes after it.
+const MACHINE_BUDGET_BR: u64 = 1_911_000;
 /// The PC module's budget: 230,218 B brotli after `wasm-opt -O3` (133), with the reads of personal data.
 const PC_BUDGET_BR: u64 = 254_000;
 /// The sounds module's budget: 108,923 B brotli after `wasm-opt -O3` (133).
 const SOUNDS_BUDGET_BR: u64 = 120_000;
-/// The files module's budget: 249,398 B brotli after `wasm-opt -O3` (133), with every store's reader, the multimedia messages,
-/// the exports of personal data, and the unpacking of a Java app's manifest and icon.
-const FILES_BUDGET_BR: u64 = 275_000;
+/// The files module's budget: 291,353 B brotli after `wasm-opt -O3` (133), with every store's reader, the multimedia messages,
+/// the exports of personal data, the unpacking of a Java app's manifest and icon, and a memory card's files.
+const FILES_BUDGET_BR: u64 = 321_000;
 /// The preview module's budget: 11,300 B brotli before `wasm-opt`.
 const PREVIEW_BUDGET_BR: u64 = 13_000;
-/// The LLE module's budget: 2,152,519 B brotli after `wasm-opt` (133), with the same.
-const LLE_BUDGET_BR: u64 = 2_368_000;
+/// The LLE module's budget: 2,396,992 B brotli after `wasm-opt` (133), with the same.
+const LLE_BUDGET_BR: u64 = 2_637_000;
 /// The factory module's budget: 1,313,815 B brotli after `wasm-opt -O3` (133), with the reader of a phone's files its check
 /// is made by.
 const FACTORY_BUDGET_BR: u64 = 1_445_000;
-/// The factory's LLE module's budget: 1,537,748 B brotli.
-const FACTORY_LLE_BUDGET_BR: u64 = 1_692_000;
+/// The factory's LLE module's budget: 1,708,406 B brotli after `wasm-opt -O3` (133) with the shared DSP changes, and
+/// 1,692,681 B with a Series 30 product, its factory procedure and the later DSP head it unpacks, each measured alone.
+const FACTORY_LLE_BUDGET_BR: u64 = 1_880_000;
 /// The firmware studio's core module's budget: 176,693 B brotli after `wasm-opt -Oz` (133), with a phone's files and
 /// records, and two images compared.
 const STUDIO_BUDGET_BR: u64 = 195_000;
 /// The firmware studio's engine module's budget: 580,316 B brotli after `wasm-opt -O3` (133), with every reader of
 /// a phone's memory.
 const STUDIO_ENGINE_BUDGET_BR: u64 = 639_000;
-/// The TIKU machine module's budget: 2,202,934 B brotli after `wasm-opt -O3` (133).
-const TIKU_BUDGET_BR: u64 = 2_424_000;
-/// The TIKU factory module's budget: 1,728,711 B brotli after `wasm-opt -O3` (133).
-const FACTORY_TIKU_BUDGET_BR: u64 = 1_902_000;
+/// The TIKU machine module's budget: 2,699,354 B brotli after `wasm-opt -O3` (133), with the 6230's line as 0.4.6 takes
+/// it (its Bluetooth chip, MCU lead and memory card among it).
+const TIKU_BUDGET_BR: u64 = 2_970_000;
+/// The TIKU factory module's budget: 1,918,356 B brotli after `wasm-opt -O3` (133), with the translators' store, the DSPs
+/// run apart and the MCU's lead over both.
+const FACTORY_TIKU_BUDGET_BR: u64 = 2_110_000;

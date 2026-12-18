@@ -90,6 +90,17 @@ function ConfigureSheet() {
                 firmware: variant ? `${firmware} · ${variant.name} (${trialWords(variant.trial)})` : firmware,
               }}
               image={card.image}
+              card={
+                card.card_slot === undefined
+                  ? undefined
+                  : {
+                      kind: "kept",
+                      slot: card.card_slot,
+                      onChange: () => {
+                        act().showCard(card.key);
+                      },
+                    }
+              }
             />
           ) : null}
         </SheetBody>

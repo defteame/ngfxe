@@ -65,6 +65,7 @@ Two kinds of variable are not here:
 | `NGFXE_DIFF_SCALE` | ngfxe-c55x-kit's differential | its step: 2, unless the shell sets it | 1 | the heavy runs' multiplier |
 | `NGFXE_WEB_DIST` | ngfxe-tests' web trials | their steps | the trial's own build | the web build's folder the trial serves |
 | `NGFXE_GATEWAY_EXE` | ngfxe-tests' web_app | its step | the trial builds it | the gateway the step built |
+| `NGFXE_SAME_CLI` | ngfxe-bench's same | its step | the trial fails without it | the ngfxe (with tiku) the step built, whose runs the bench's must equal |
 | `NGFXE_DESKTOP_EXE` | ngfxe-tests' desktop_app | its step | the trial builds it | the desktop app the step built |
 | `NGFXE_STUDIO_EXE` | ngfxe-tests' desktop_studio | its step | the trial builds it | the firmware studio the step built |
 | `NGFXE_LINK_EXE` | ngfxe-tests' host-link trials | `phonetools`: the release build, or `--exe`'s | the trial's own binary as `ngfxe` | the `ngfxe` the trials run as the phone |

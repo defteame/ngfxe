@@ -28,6 +28,7 @@
 
 pub mod cbus;
 pub mod codec;
+pub mod wave;
 
 use ngfxe_emu_bus::{Device, Fidelity, Rung, regs};
 use ngfxe_emu_core::{Access, Ctx, Effects, NetId, ResetKind, Width};

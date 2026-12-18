@@ -10,15 +10,38 @@ export function clipOut(w: number, h: number, [x, y, rw, rh]: [number, number, n
   return `path(evenodd, "M0 0H${n(w)}V${n(h)}H0Z M${n(x)} ${n(y)}H${n(x + rw)}V${n(y + rh)}H${n(x)}Z")`;
 }
 
-/** The box of the black behind a cut-through display: the screen's rectangle `[x, y, w, h]` (CSS pixels in the picture's
- *  box) and a CSS pixel and two of the picture's more on every side (`px` CSS pixels each). The cut's edge is resampled
- *  with the picture, so a pixel or two round the screen are see-through; the picture is whole past them. */
+/** A rectangle, CSS pixels. */
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** What is behind a cut-through display, whose rectangle is `[x, y, w, h]` (CSS pixels in the photo's box). The cut's
+ *  edge is resampled with the picture, so up to a screen pixel and one of the picture's (`px` CSS pixels each) round the
+ *  display are see-through. `box` is the display and more than that on every side. `picture` is where the picture laid at
+ *  `pic` is drawn once more in it, smaller round the display's middle: its cut ends just so far inside the screen, and the
+ *  casing right beside the cut fills what is see-through round it. Further in, a light casing would show as a line inside
+ *  a thin dark strip beside the screen. */
 export function behindCut(
   [x, y, w, h]: [number, number, number, number],
+  pic: Box,
   px: number,
-): { x: number; y: number; w: number; h: number } {
+  dpr: number,
+): { box: Box; picture: Box } {
   const past = 1 + 2 * px;
-  return { x: x - past, y: y - past, w: w + 2 * past, h: h + 2 * past };
+  const inside = 1 / dpr + px;
+  const [kx, ky] = [(w - 2 * inside) / w, (h - 2 * inside) / h];
+  return {
+    box: { x: x - past, y: y - past, w: w + 2 * past, h: h + 2 * past },
+    picture: {
+      x: past + inside + (pic.x - x) * kx,
+      y: past + inside + (pic.y - y) * ky,
+      w: pic.w * kx,
+      h: pic.h * ky,
+    },
+  };
 }
 
 /** A picture laid at `photoW × photoH` device pixels showing its part `src` (`[x0, y0, x1, y1]`, its pixels). */

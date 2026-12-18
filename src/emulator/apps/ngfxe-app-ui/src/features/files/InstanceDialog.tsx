@@ -8,7 +8,7 @@ import { Button } from "@ngfxe/ui-kit/components/button";
 import { CheckRow } from "@ngfxe/ui-kit/components/form-row";
 import { Dialog } from "@ngfxe/ui-kit/patterns/dialog";
 
-import { EXPORT_INSTANCE, HOLDS_HISTORY, LEAVE_HISTORY, RECOVERABLE } from "../../model/files/words";
+import { EXPORT_INSTANCE, HOLDS_HISTORY, instanceHolds, LEAVE_HISTORY, recoverable } from "../../model/files/words";
 import { hostCan } from "../../store/can";
 import { useApp, useAppStore } from "../../store/context";
 import { cardOf } from "../../store/phones";
@@ -16,6 +16,11 @@ import { cardOf } from "../../store/phones";
 function Instance({ phone, open, onClose }: { phone: string; open: boolean; onClose: () => void }) {
   const store = useAppStore();
   const name = useApp((s) => cardOf(s, phone === "" ? (s.phone?.key ?? null) : phone)?.name ?? "");
+  // its memory cards, the one in it and the one taken out: both go along
+  const cards = useApp((s) => {
+    const slot = cardOf(s, phone === "" ? (s.phone?.key ?? null) : phone)?.card_slot;
+    return (slot?.card === undefined ? 0 : 1) + (slot?.out === undefined ? 0 : 1);
+  });
   const asks = useApp((s) => hostCan(s, "host_dialogs"));
   const [without, setWithout] = useState(false);
   const said = useId();
@@ -24,7 +29,7 @@ function Instance({ phone, open, onClose }: { phone: string; open: boolean; onCl
       open={open}
       onClose={onClose}
       title={EXPORT_INSTANCE}
-      description={`${name === "" ? "The phone" : name} as one file, with its memory and its settings. Import it to have the phone back.`}
+      description={instanceHolds(name === "" ? "The phone" : name, cards)}
       footer={
         <>
           <Button variant="outline" onClick={onClose}>
@@ -54,7 +59,7 @@ function Instance({ phone, open, onClose }: { phone: string; open: boolean; onCl
           {LEAVE_HISTORY}
         </CheckRow>
         <p id={said} className="text-note text-muted-foreground">
-          {without ? RECOVERABLE : `${HOLDS_HISTORY} ${RECOVERABLE}`}
+          {without ? recoverable(cards) : `${HOLDS_HISTORY} ${recoverable(cards)}`}
         </p>
       </div>
     </Dialog>

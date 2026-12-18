@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 [package]
 name = "ngfxe-xlat-arm"
-description = "The translator's ARM7TDMI front end: the UPP MCU's ARM and Thumb code as engine IR, exactly as mGBA's handlers run it"
+description = "The translator's ARM front ends: the ARM7TDMI's code as engine IR exactly as mGBA's handlers run it, the TI925T's as the architecture core does"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

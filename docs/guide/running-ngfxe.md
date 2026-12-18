@@ -44,7 +44,7 @@ it needs and how to use it.
 
 ## The firmware you bring
 
-ngfxe knows the firmware builds of seven phones ([what runs today](../../README.md#what-runs-today)). From Nokia's own
+ngfxe knows the firmware builds of ten phones ([what runs today](../../README.md#what-runs-today)). From Nokia's own
 files, its factory builds the phone's flash image: the phone's whole flash memory in one file.
 
 | You bring | Taken |
@@ -158,7 +158,8 @@ first how to stop the phone and what to keep.
 
 ### Installing content
 
-A running phone takes these files. The 8310 takes none, so the apps leave the actions below out on it.
+A running phone takes these files. The 8310, the 1600 and the 2300 take none, so the apps leave the actions below out
+on them.
 
 | Content | Files |
 |---|---|
@@ -191,7 +192,7 @@ before anything is sent: *Cable*, *Infrared*, or *Best for each file* (each kind
 operator offered apps in 2004. To install the app from there:
 
 1. Save the operator's settings on the phone ([calls and messages](#calls-and-messages)).
-2. Open the home page: *Services › Home*, or on the 3220 *Web › Home*.
+2. Open the home page: *Services › Home*, or on the 3220 and the 6020 *Web › Home*.
 3. Follow the app's link.
 
 The phone keeps what it was offered (at most 8 apps, 316 KB each). It is offered again each time the phone starts, and
@@ -199,29 +200,68 @@ The phone keeps what it was offered (at most 8 apps, 316 KB each). It is offered
 
 ### The phone's content
 
-*Phone content*, beside a running phone and (as *Phone content…*) in a phone's ⋯ menu on Home, shows what a phone
-holds: its photos, tones, apps and other files, and its contacts, messages, calendar and calls. It saves the ones you
-choose and adds files to a running phone. *Export all content…* takes everything. The 8310 has no files, so it shows
-the contacts, messages, calendar and calls alone, while the phone runs. [Phone content](phone-content.md) has the rest.
+*Phone content*, beside a running phone and (as *Phone content…*) in a phone's ⋯ menu on Home, shows what a phone holds:
+its photos, tones, apps and other files, and its contacts, messages, calendar and calls. It saves the ones you choose
+and adds files to a running phone. *Export all content…* takes everything. The 8310 and the 1600 have no files, so they
+show the contacts, messages, calendar and calls alone, while the phone runs. The 2300 has no files either, and what it
+shows is not tested yet. [Phone content](phone-content.md) has the rest.
 
 ### Calls and messages
 
 With *Emulate operator network* on, the phone calls and sends messages through the emulated operator, and the 5140
-talks over push to talk. The 8310 has text messages only.
+and the 6020 talk over push to talk. The 8310, the 1600 and the 2300 have text messages only.
 
 - *From the phone*, in the phone's *Actions*, lists the numbers and addresses that answer, and what each does.
-- The *Network* group above it has the network call the phone or send it a message.
+- The *Network* group above it has the network call the phone or send it a message. A text longer than one message
+  goes in parts, as many as 6, and the field counts them from the second on. A letter such as ї, or an emoji, makes
+  every part hold fewer characters, as GSM's own alphabet lacks it. How many parts each phone joins into one message is
+  in [Known limitations](../reference/known-limitations.md#by-feature). A text may come from a number or from a name of
+  up to 11 characters (letters, digits, spaces and signs such as - & @), as a bank's or an operator's does; a call comes
+  from a number.
 
-Browsing and multimedia messages need the operator's settings on the phone: the network sends them soon after the
-phone starts, and *Send all settings* sends them again. Save them when the phone shows them.
+Browsing and multimedia messages need the operator's settings. The network sends them about 15 seconds after the
+phone first registers. Save them when the phone shows them. To send them again, choose *Send all settings*.
 
 A text message the phone receives goes to its SIM card first. The card is kept with the phone between starts, with
 its contacts and messages. *Reset to factory state…*, in the phone's ⋯ menu on Home, puts a new one in.
 
+### Service codes
+
+What these codes do when typed at the idle screen:
+
+| Code | What the phone does | Phones |
+|---|---|---|
+| `*#0000#` | Shows the firmware's version, the version's date and the phone's type. | all |
+| `*3370#`, `#3370#`, `*4720#`, `#4720#` | Asks whether to change the active speech codec (EFR on or off, half rate on or off). OK restarts the 3100 and the 8310. | 5140, 3100 (03.10), 8310 |
+| `*#7220#`, `*#7230#` | Turns PCCCH support on or off, says so and restarts. | 6610i, 7250i, 3100, 8310 |
+| `*#06#` | Shows question marks: the IMEI is not emulated. | all |
+| `*#92702689#` | Shows the warranty screen, its fields empty: not emulated. | all |
+
+Type them without the call key. On a phone not listed for a code, the code stays on the screen as typed. With the
+call key the 6610i and the 7250i then say "Check network services" (the 6610i says "Request not completed" in its
+first minute).
+
+### Date and time
+
+With *Emulate operator network* on, the network sends the phone its date and time each time the phone starts, as real
+networks do. In the apps it is your computer's clock and time zone. The phone takes it if its own setting says so:
+Settings › Time and date settings › Auto-update of date & time. On the 8310 and the 2300 it is under Settings › Time
+settings, on the 1600 under Clock › Time settings.
+
+- A new phone has it On and sets its clock as it finds the network. Nokia's phones left the factory with it Off, and
+  a phone you already have keeps the setting it has.
+- The Nokia 8310, 2300 and 1600 start with it Off, and so does the 6230. On these phones, switch Auto-update on in the
+  phone's own menu.
+- Confirm first asks "Update date and time of the phone?" each time. Off takes nothing.
+- The idle screen shows the clock only once Clock › Show clock is on.
+
+On the command line the network's clock starts at 2026-01-01 00:00 UTC, so every run sees the same time. `--net
+clock=SECONDS,zone=+HH:MM` gives another, and `--net time=off` sends none.
+
 ### Accessories
 
 The charger and the SIM card have their switches in the phone's *Configuration*, and their rows in *Actions ›
-Connectors*. So has the 8310's headset, which has a socket of its own.
+Connectors*. So has the headset of the 8310, the 1600 and the 2300, which have a socket of their own for it.
 
 The other phones' Pop-Port takes one accessory at a time. It is one choice, in both places:
 
@@ -239,9 +279,11 @@ Each phone has a built-in skin: pictures of the real phone. *Generic* draws any 
 
 - Choose one in *View › Look*, and a phone's other sides in *View › Views*.
 - *Generic* is the desktop app's `--look drawn`. Its `--look photo` is the skin's picture, a photo or a drawing.
-- The 8310's black-and-white screen is drawn as the real one looks from near: a fine grid between its dots, their
-  soft shadow, the frame's shade on the glass and the grain of the glass. *Realistic LCD*, in the phone's
-  *Configuration* under *Look and feel*, turns them off. The grid shows once a dot is three pixels of your screen wide.
+- The black-and-white screens of the 8310 and the 2300 are drawn as the real ones look from near: a fine grid between
+  the dots, their soft shadow and the grain of the glass, and on the 8310 the frame's shade on the glass.
+  *Realistic LCD*, in the phone's *Configuration* under *Look and feel*, turns them off. *Strength*, under it, makes
+  the grid, the shadow and the grain weaker or stronger together, from 25 % to 200 %: 100 % is the usual look. The
+  grid shows once a dot is three pixels of your screen wide.
 - The 8310's ringing tones, message tones and game sounds play through a small buzzer. *Buzzer sound*, in the phone's
   *Configuration* under *Sound and media*, makes them *Brighter* (the default) or *Softer*.
 - To import a skin (a `.ngfxe-skin`, or a folder with a `skin.json`), drop it on the page or use *Skin editor* on
@@ -372,7 +414,7 @@ Infrared has to be switched on in the phone each time:
 
 | Phone | Where |
 |---|---|
-| 6220, 5140 | *Menu › Settings › Connectivity › Infrared* |
+| 6220, 5140, 6020 | *Menu › Settings › Connectivity › Infrared* |
 | 6610i, 7250i | *Menu › Connectivity › Infrared* |
 | 8310 | *Menu › Infrared* |
 | 3220, 3100 | they have none |
@@ -469,7 +511,8 @@ The desktop app connects directly and sends no counts.
 A browser may clear its storage, so keep your phones:
 
 - *Export phone instance…*, in a phone's menu, saves a zip of its memory, settings, snapshots and the Java apps
-  offered to it over the air.
+  offered to it over the air. With its history it also holds the replay logs, which say when and in which time zone
+  each session ran: the network's time is your computer's.
 - *Import phone instance…*, beside Home's *Phone instances*, takes it back, in any browser or the desktop app. So does
   a drop on the page.
 - A phone instance already there is never replaced.
@@ -616,7 +659,9 @@ ngfxe run --flash IMAGE --install game.jar game.jad tone.mid
 - A step is one tick of the phone's 26 MHz system clock ([time](../architecture/machine.md#time)): 26M steps are one
   second.
 - `--json` writes the events as JSON lines.
-- `--log LOG` writes a replay log, and `--replay LOG` runs it again.
+- `--log LOG` writes a replay log, and `--replay LOG` runs it again. The log holds the session's options, the network's
+  clock and time zone among them. A replay log the apps keep has your computer's, so look before you attach one to a
+  bug report.
 
 Other commands:
 

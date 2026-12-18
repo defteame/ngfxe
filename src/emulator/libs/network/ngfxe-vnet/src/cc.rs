@@ -263,7 +263,7 @@ impl Vnet {
             CallState::Null | CallState::Disconnect | CallState::Release => {} // clearing already
             CallState::MtPaging => {
                 self.call = Call::NONE;
-                if self.mt_n == 0 && !self.ota_held() {
+                if self.mt_n == 0 && !self.ota_due() {
                     self.page_left = 0;
                 }
                 vout!(self, fx, "NET  call withdrawn before the phone answered the page");

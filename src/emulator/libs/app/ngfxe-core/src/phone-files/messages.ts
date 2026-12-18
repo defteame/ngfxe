@@ -3,6 +3,7 @@
 // flash: `ngfxe-app-driver`'s src/web/phone_files.rs writes these), and by the page (./page.ts).
 
 import type {
+  CardFrom,
   FileGroup,
   FilesSaved,
   FilesSaving,
@@ -30,6 +31,8 @@ export type Feed =
       changed: Float64Array;
       bytes: ArrayBuffer;
     }
+  /** The phone's memory card as its file, at the phone's own time, microseconds. */
+  | { type: "card"; guest_us: number; bytes: ArrayBuffer }
   | { type: "prebuilt"; tsv: string }
   /**
    * The flash image the phone was made from: the worker answers on the port with `{ prebuilt }`, to be kept. `factory`:
@@ -47,6 +50,36 @@ export interface About {
   firmware: string;
 }
 
+/** A file for a new memory card: its path under what the person chose. */
+export interface CardFile {
+  path: string;
+  file: File;
+}
+
+/** A memory card to make. */
+export interface NewMemoryCard {
+  /** What it is made of. */
+  from: CardFrom;
+  /** A new one's size, megabytes. */
+  mb?: number;
+  /** In a browser: what goes on a new card, each by its path, or the one image. */
+  files?: readonly CardFile[];
+}
+
+/** A file to put on a memory card: its name, when it was last changed (ms since the epoch), and its bytes, each told
+ *  apart from the file (a `File` sent to a worker under Node comes as a `Blob`, without the two). */
+export interface CardGiven {
+  name: string;
+  time: number;
+  file: Blob;
+}
+
+/** A change to a memory card's files, as a card reader makes it: the person's files put into a folder (its names from
+ *  the card's top), or files deleted, each by its folders from the card's top and its name. */
+export type CardChange =
+  | { add: { folder: readonly string[]; files: readonly CardGiven[] } }
+  | { delete: readonly { folder: readonly string[]; name: string }[] };
+
 /** What the page asks. */
 export type FilesIn =
   /** The files module, or why there is none (./worker.ts, before its work begins). */
@@ -55,6 +88,10 @@ export type FilesIn =
   | { type: "bytes"; id: number; file: string; max?: number }
   | { type: "save"; id: number; ids: string[]; personal?: PersonalData; today: string }
   | { type: "export"; id: number; groups: FileGroup[]; prebuilt: boolean; personal?: PersonalData; today: string }
+  /** A memory card made, by a worker of its own. */
+  | { type: "card"; card: NewMemoryCard }
+  /** A memory card's file changed, by a worker of its own: answered as a card made is. */
+  | { type: "card_change"; card: Blob; change: CardChange }
   | { type: "cancel" };
 
 /** What the worker answers. */
@@ -67,6 +104,9 @@ export type FilesOut =
   | { type: "saving"; id: number; saving: FilesSaving }
   /** A save is over, with the file it made (null: cancelled, or nothing was there to write). */
   | { type: "saved"; id: number; saved: FilesSaved; blob: Blob | null }
+  | { type: "card"; blob: Blob }
+  /** No card: why, in words for a person. */
+  | { type: "no_card"; why: string }
   | { type: "refused"; id: number; why: string }
   /** The module did not load, or trapped: the worker does nothing more. */
   | { type: "broken"; why: string };

@@ -90,6 +90,24 @@ describe("the Structure panel", () => {
     expect(screen.getByLabelText("Key held")).toHaveValue("");
   });
 
+  it("marks the chosen row and the view shown without the accent: a tree says where one is", async () => {
+    const { user } = shown();
+    const line = (name: RegExp) => screen.getByRole("treeitem", { name }).firstElementChild;
+    const classes = (e: Element | null | undefined) => (e?.getAttribute("class") ?? "").split(/\s+/);
+    await user.click(screen.getByRole("treeitem", { name: /the skin,/ }));
+    // chosen: the neutral fill and no line, its icon and what it holds in the text's colour
+    expect(classes(line(/the skin,/))).toContain("bg-nav-current");
+    expect(line(/the skin,/)?.className).not.toMatch(/selected/);
+    expect(classes(line(/the skin,/)?.querySelector(":scope > svg"))).toContain("text-foreground");
+    await user.click(screen.getByRole("treeitem", { name: /^Open · Back, / }));
+    expect(classes(within(screen.getByRole("treeitem", { name: /^Open · Back, / })).getByText("0 keys"))).toContain(
+      "text-foreground",
+    );
+    expect(classes(line(/the skin,/))).not.toContain("bg-nav-current");
+    // the view shown: its bar in the text's colour
+    expect(classes(line(/^Open · Back, /)?.firstElementChild)).toContain("bg-foreground");
+  });
+
   it("keeps the view shown whole in sight in the skin part as it is picked from the breadcrumb", async () => {
     const seen = vi.spyOn(Element.prototype, "scrollIntoView");
     const { user } = shown();

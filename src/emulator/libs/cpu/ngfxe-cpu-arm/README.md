@@ -10,8 +10,10 @@ it.
 - `mgba`: `Arm7tdmi<V, B>`, every UPP phone's MCU (`Arm7tdmiBe32`, or `Arm7tdmiLe`), with its records, its tripwire,
   the LST1 trace ([the format](../../../../../docs/formats/lst1.md)) and the accelerators run-ahead uses; `step`
   allocates nothing.
-- `arch`: `Arm<V, B>`, ARMv4T by the manual, with no pipeline and base-restored aborts; `Ti925tLe` is the TIKU line's
-  TI925T, with its section MMU and CP15 (`mmu`, `cp`).
+- `arch`: `Arm<V, B>`, ARMv4T by the manual, with no pipeline and base-restored aborts, its instructions timed by the
+  ARM9TDMI's cycles (`ngfxe-isa-arm`'s `arm9`) in eighths of a cycle; `Ti925tLe` is the TIKU line's TI925T, with its
+  section MMU and CP15 (`mmu`, `cp`). A node can take the core between two instructions and set it again
+  (`arch::mark`), the TI925T's whole but its TLB too (`arch::save`).
 - Shared by both: the physical bus `ArmBus` (`bus`), the variants (`CoreVariant`), the abort record (`abort`) and the
   registers, modes and vectors (`regs`).
 

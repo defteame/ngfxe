@@ -109,22 +109,44 @@ IndexedDB). On the desktop it is in the app's data folders. A whole file is writ
 over it, in OPFS and on the desktop. An IndexedDB record is atomic already. In a browser a file the engine cannot
 move, or one held open (the running phone's kept die), is written in place.
 
-A phone's state (its memory, its SIM card and its clock) is kept every 10 s, at a pause, at power-off and at close,
-as one:
+The app saves the phone's memory, SIM card and clock every 10 s, at a pause, at power-off and at close.
 
-- In a browser the memory's changed blocks, the card and the clock are a record of a journal of two files
-  (`ngfxe_app_shell::journal`; in IndexedDB one transaction).
-- On the desktop the three files are written beside their places and then change together
-  (`ngfxe_host::files::write_together`).
-
-So the folder always holds the last state kept or the new one, never a mix of two moments. A page or app that goes
-away at any moment leaves a phone that starts as one whose battery was taken out.
+- In a browser the changed blocks, SIM card and clock form one journal record (`ngfxe_app_shell::journal`). OPFS
+  uses two files and IndexedDB uses one transaction. The 6230's NAND and memory card follow that write. They can
+  lag by one save if the browser closes during it.
+- On the desktop the app stages the files and any changes to the memory card beside their destinations.
+  `ngfxe_host::files::write_and_add_together` commits them together.
 
 A storage that refuses a write of the state, or of any other file of the phone's, is said once in plain words, and
-once more when it takes them again. The log has a line where lines of it are missing.
+once more when it takes them again. The log marks any missing lines. A failed write to a
+cache, such as the translators' store or the DSP translator profile, is recorded only in the log.
 
 In a browser one tab owns a phone (a Web Lock per phone folder). Another tab's *Start* asks first, and
 *Take it over here* stops the phone in the tab that ran it.
+
+The blocks a phone's code translators made can be kept apart from its folder: for each phone a store,
+`xlat/<phone>+<version>+<time>.store` under the storage's root (`ngfxe_app_shell::xlat_store`), written as the phone
+closes and taken by its next session, so its code runs translated from its first steps
+([the code translator](processors-and-dsp.md#the-code-translator)). For now no session writes a store or takes one
+(`xlat_store::WRITTEN`, `xlat_store::TAKEN`): taken whole at the start, a store made a phone's first seconds slower in
+every scene measured, and taken a block at a time as its code turned hot, it bought nothing over no store, the first
+guest second still about a fifth slower. A store's key is the build that wrote it, the app's identity of itself: its
+version and the SHA-256 of its program (the desktop's executable, the browser's module), so a store another build
+wrote is never read; its name holds the version alone. The module keeps the rules for when a session writes one again
+(at most 512 MB of stores, another version's going first, then the oldest). *Storage…* counts the stores where they
+lie, in the start-up cache's row beside the DSP programs' translator profiles (`dsp-xlat/`), and the row's *Clear*
+removes both without asking (nothing of the person's goes). While none is written, a store an earlier build wrote is a
+leftover: *Remove leftovers* removes it, and a phone deleted takes its stores with it.
+
+Each session of a phone writes its replay log in a folder of its own, `replays/<n>/`, beside a copy of the media it
+started from where it opened from the kept die or restored a snapshot onto a whole die, so the log names files that
+stay: `start.nor` and the media beside it, each kept as one gzip member beside that name (`start.nor.gz`, written at
+DEFLATE's fastest level as the session opens, a tenth of a second for a 16 MB die), with the die's hash (`start.hash`).
+Readers take the plain name first, as a folder an earlier version wrote holds it, then the packed copy; so does
+`ngfxe run --replay`. A phone keeps the newest three sessions, counting the one starting, and any older one whose
+start die a snapshot it keeps was taken on, by the hashes alone (`ngfxe_app_shell::launch::needed`): a snapshot
+restores only onto that die, and the folder holds at most one such copy per die, which goes at the first start after
+its last snapshot is deleted.
 
 ### The web app
 
@@ -161,15 +183,28 @@ The 6230's family is still being brought up. A page offers it only where the Rel
 dev and in a local build). Its models are listed apart (`@ngfxe/core`'s `families.ts`, from the generated
 `firmware-tiku.json`) and marked *Early*.
 
-Entering its model's page or starting one of its phones switches the core to its module, as choosing the DSP switches
-today's two. The page remembers it while its storage holds such a phone. A visitor who never meets the family
-downloads none of it. The desktop app has it when built with `--features tiku`.
+Opening a model page, starting a phone or listing a TIKU image or phone loads the family's module. The board in
+an imported phone's record identifies the family. For a dropped or selected image, `familyOfHead` checks the two
+marks at the start of the NOR against the generated `family-marks.json`. Changing modules requires the running
+phone to stop. The page remembers the family while its storage holds such a phone.
 
+When the family is unavailable, `ngfxe_catalogue::held` still identifies the image. The app explains why it cannot
+import that phone and leaves out both files. A visitor who never encounters the family downloads none of it.
+The desktop app includes the family when built with `--features tiku`.
 A 6230's die is two flash memories: the NOR (`final.nor`) and the NAND beside it (`final.nand`), which holds the
-gallery's files. The page keeps the NAND with the image. A phone keeps its own beside its kept die
-(`media/upp.nand`). A session reads the NAND from beside the die it starts from (`ngfxe_emu_session::open::media`).
-The driver writes the NAND whole, through the keeper, as the phone opens and whenever it changed, at the kept state's
-pace (`crate::kept::Beside` in `ngfxe-app-driver`).
+gallery's files. The TIKU module downloads both together from a registry
+([`flash-image/2`](../formats/registry.md#flash-image2)). The phone keeps its NAND beside its NOR as
+`media/upp.nand`. A session reads the files together (`ngfxe_emu_session::open::media`).
+
+The importer pairs a NAND with its image (`store::layout::medium_beside_image` in `ngfxe-app-model`). In a die
+cache the files share a folder. A browser keeps loose files under the same stem, for example `final-2.nor` and
+`final-2.nand`, and removes them together. On the desktop they stay at their original location. Importing the
+same image again (same SHA-256 in a browser, same file on the desktop) can add a missing NAND. The report counts
+the additional media (`ImportReport::media`). The image card shows which files it has and their combined size
+(`ImageCard::media`).
+
+The driver writes the whole NAND on the first save and on later saves when it changes (`crate::kept::Beside` in
+`ngfxe-app-driver`).
 
 The die's build runs minutes of the phone's first boot, so the factory tells it by the phone's own steps
 (`ngfxe_emu_factory::watch`). The build's card shows each step, how far it is and how long it has run.
@@ -188,7 +223,8 @@ schema to the Rust reader.
 #### More of the page
 
 - Try it: `/try/<id>` opens one phone at once, made from the registry's image for that id
-  (`src/model/library/tryPhones.ts`).
+  (`src/model/library/tryPhones.ts`). `/try/6230` knows its phone only where the page offers its family, and loads the
+  family's module first.
 - On a phone or a tablet the page lays out under the system's bars and keeps clear of the safe areas. Every finger
   holds its own key, and a finger presses the key whose enlarged touch area holds it. A key's press, the phone's vibra
   and its lights are felt and shown where the device can. The immersive view gives the stage the whole screen.
@@ -367,6 +403,8 @@ phone out of its lists, and an export has its own switch.
 
   A recording is in the phone's working memory until it is stopped, its file empty meanwhile, so an empty file waits
   longer than a recording lasts. A file that is byte for byte the one the phone came with is taken at once.
+- The reader treats the 6230's NOR and NAND as one flash memory. The NAND blocks follow the NOR blocks. The
+  two files sit side by side (`upp.nor`, `upp.nand`).
 - A save never writes over a file. A name already there gets a number. A file keeps the date the phone gave it. On
   Windows a file from an imported phone, and a JAR or a web page from any, is marked as from the internet.
 - On the desktop a file or a zip is written beside its place as `.ngfxe-saving-<16 lower-case hexadecimal digits>.part`
@@ -380,6 +418,10 @@ phone out of its lists, and an export has its own switch.
   once. Its phone has what was last kept, and a file that is not whole there is marked as cut short.
 - A snapshot loaded, or a restart, drops what was read, and it is read again. An idle phone's writes elsewhere in its
   flash cost no reading.
+- With the phone off, `ngfxe_app_files::card` adds and deletes files as a card reader would. The desktop core
+  does this directly. A browser uses a separate files worker. The core reads the card (`Command::ReadCard`)
+  and writes the result back only if the same card is still in the slot (`Command::WriteCard`). The browser's
+  core modules need no card file reader.
 
 ### Pre-built files, Java apps and multimedia messages
 
@@ -422,7 +464,8 @@ phone out of its lists, and an export has its own switch.
 *Export phone instance…* takes the phone's folder along (`ngfxe_app_model::travel`), without the last session's log and
 the paths of this computer. One tick leaves out its history:
 
-- the snapshots and replay logs, which keep files deleted since;
+- the snapshots and replay logs, which keep files deleted since, and say when and in which time zone each session
+  ran (the network's time is the computer's);
 - the screenshots;
 - the captured sounds;
 - the multimedia messages sent;

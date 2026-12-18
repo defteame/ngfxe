@@ -181,7 +181,7 @@ fn tsv_row(set: &str, a: u32, hex: &str, c: Category, row: impl Display, insn: &
 fn compare_build(r2: &Path, dir: &Path, build: &str, image: &[u8], keep: usize, dump: bool) -> Result<(Tally, Tally)> {
     let d = dsp_image(image).with_context(|| format!("{build}: the DSP image"))?;
     let flash = Flash::of(image).with_context(|| format!("{build}: the DSP region"))?;
-    let program = Program::new(flash, &d.boot.sections);
+    let program = Program::of(flash, &d.boot);
     let seeds: Vec<u32> = d.vectors.iter().map(|v| v.target).collect();
     let (reach, _) = descend_with_tables(&program, &seeds, &Options::LEAD3, d.boot.cinit.as_ref());
     let sweep = coverage::linear(&flash);

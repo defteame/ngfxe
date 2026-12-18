@@ -41,6 +41,8 @@ fn case_translator<R: Geometry, E: Executor<C55x<R>>>(
             // blocks entered at their resume points, and only at their starts
             resumes: !k.is_multiple_of(3),
             icache: cache,
+            // the recheck ends checked in the block in half the cases
+            link_rechecks: k / 3 % 2 == 1,
             ..FrontOptions::default()
         },
         ..DispatchOptions::default()
@@ -187,6 +189,16 @@ pub(super) fn one_case_over<R: Geometry, E: Executor<C55x<R>>>(
     }
     let mut mem = synth::memory(&mut rng, cfg.model, &st);
     synth::place(&mut mem, &prog);
+    // a core that runs a vector's slot (bytes 4-7): the interrupt's index by mmap(), as the 6230's two operating systems
+    // have it (`MOV #v, mmap(@7Fh)`), and in one case of five the memory's random bytes
+    if core_facts().vector_slot == ngfxe_cpu_c55x::VectorSlot::Executed && !k.is_multiple_of(5) {
+        for v in 0..32u32 {
+            mem.put_prog(
+                (u32::from(synth::VEC_PTR) << 8) + v * 8 + 4,
+                &[0xE6, 0xFE, v as u8, 0x98],
+            );
+        }
+    }
     if wide.is_some() && k % 4 >= 2 {
         wide::code_there(&mut mem, &prog, &mut st);
     }
@@ -440,6 +452,9 @@ pub(super) fn one_case_over<R: Geometry, E: Executor<C55x<R>>>(
     t.lookups += xl.stats.lookups;
     t.hops += xl.stats.hops;
     t.side_follows += xl.stats.side_follows;
+    t.useless += xl.cache.dropped_useless;
+    // the generation starts at 1
+    t.generations += xl.frame.head.link_gen.saturating_sub(1);
     t.resumed += xl.stats.resumed;
     t.made_away += xl.stats.made_away;
     t.rounds += xl.stats.rounds;

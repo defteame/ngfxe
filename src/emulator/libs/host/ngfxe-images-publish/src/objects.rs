@@ -5,6 +5,7 @@
 //!
 //! ```text
 //! files/<sha256>.nor.gz       a die's gzip member, named by its own SHA-256
+//! files/<sha256>.nand.gz      an additional member under its own extension
 //! files/<sha256>.stamp.json   the factory's stamp of it, likewise
 //! ```
 //!
@@ -22,14 +23,18 @@
 //! staging prefix ([`upload`]). A machine with the key reads it back ([`Folder`], [`staged`], [`load`]), checks every
 //! byte as a client does, and publishes it here.
 
+pub(crate) mod stage;
+
+pub use stage::{staged_with, upload_with};
+
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use ngfxe_digest::{Hex, md5};
 use serde::{Deserialize, Serialize};
 
-use crate::s3::{Bucket, Put, Wrote, put_presigned};
-use ngfxe_images::manifest::{self, FILE_MAX, Image, MANIFEST_MAX, MANIFEST_NAME, Manifest, Remote, STAMP_MAX};
+use crate::s3::{Bucket, Put, Wrote};
+use ngfxe_images::manifest::{self, FILE_MAX, Image, Manifest, Remote, STAMP_MAX};
 use ngfxe_images::verify;
 
 /// The `Cache-Control` of a member and a stamp.
@@ -71,6 +76,8 @@ pub struct Published {
     pub id: String,
     /// Its member's key and fate.
     pub member: (String, Fate),
+    /// Its other members, in the order of the entry.
+    pub media: Vec<(String, Fate)>,
     /// Its stamp's, if it has one.
     pub stamp: Option<(String, Fate)>,
     /// Its index entry's.
@@ -85,6 +92,9 @@ pub fn indexed(img: &Image) -> Image {
         url: member_key(&img.file.sha256),
         ..img.file.clone()
     };
+    for m in &mut e.media {
+        m.file.url = format!("files/{}.{}.gz", m.file.sha256, m.ext());
+    }
     e.stamp = img.stamp.as_ref().map(|s| Remote {
         url: stamp_key(&s.sha256),
         ..s.clone()
@@ -151,14 +161,48 @@ pub fn publish(
     stamp: Option<&[u8]>,
     dry_run: bool,
 ) -> Result<Published, String> {
-    if ngfxe_digest::sha256_hex(gz).to_string() != img.file.sha256 {
-        return Err(format!("{}: its member is not the one its entry names", img.id));
+    publish_set(files, index, img, &[gz], stamp, dry_run)
+}
+
+/// Publishes all members in the entry's order. Check the complete set before the first write. The index entry
+/// is written only after all members and the stamp have reached the files bucket.
+///
+/// # Errors
+/// A missing or different member or stamp, or any error of [`publish`].
+pub fn publish_set(
+    files: &Bucket,
+    index: &Bucket,
+    img: &Image,
+    members: &[&[u8]],
+    stamp: Option<&[u8]>,
+    dry_run: bool,
+) -> Result<Published, String> {
+    img.check()?;
+    if members.len() != 1 + img.media.len() {
+        return Err(format!("{}: wrong number of members", img.id));
+    }
+    for (f, gz) in std::iter::once(&img.file)
+        .chain(img.media.iter().map(|m| &m.file))
+        .zip(members)
+    {
+        if ngfxe_digest::sha256_hex(gz).to_string() != f.sha256 {
+            return Err(format!("{}: its member is not the one its entry names", img.id));
+        }
+    }
+    match (&img.stamp, stamp) {
+        (Some(_), Some(s)) => verify::check_stamp(img, s).map_err(|e| format!("{}: {e}", img.id))?,
+        (None, None) if img.media.is_empty() => {}
+        _ => return Err(format!("{}: missing or unexpected stamp", img.id)),
     }
     let entry = indexed(img);
-    let member = (
-        entry.file.url.clone(),
-        file(files, &entry.file.url, gz, "application/gzip", dry_run)?,
-    );
+    let put = |r: &Remote, gz: &[u8]| -> Result<_, String> {
+        Ok((r.url.clone(), file(files, &r.url, gz, "application/gzip", dry_run)?))
+    };
+    let member = put(&entry.file, members[0])?;
+    let mut media = Vec::new();
+    for (m, gz) in entry.media.iter().zip(&members[1..]) {
+        media.push(put(&m.file, gz)?);
+    }
     let stamp = match (stamp, &entry.stamp) {
         (Some(bytes), Some(r)) => Some((r.url.clone(), file(files, &r.url, bytes, "application/json", dry_run)?)),
         _ => None,
@@ -173,7 +217,11 @@ pub fn publish(
             Some(Err(e)) => return Err(format!("{at}: not an image's entry: {e}")),
             None => return Err(format!("{at}: the store reported it as present, then had none")),
         };
-        if old.file.sha256 == entry.file.sha256 && old.image.sha256 == entry.image.sha256 {
+        if old.file.sha256 == entry.file.sha256
+            && old.image.sha256 == entry.image.sha256
+            && old.media == entry.media
+            && old.procedure == entry.procedure
+        {
             Ok(Fate::Same)
         } else {
             Err(format!(
@@ -200,6 +248,7 @@ pub fn publish(
     Ok(Published {
         id: img.id.clone(),
         member,
+        media,
         stamp,
         index: (key, index_fate),
     })
@@ -315,52 +364,12 @@ impl Links {
     }
 }
 
-/// A file's `Content-Type` by its name: a member's, a stamp's or a manifest's.
-fn content_type(name: &str) -> Option<&'static str> {
-    if name.ends_with(".nor.gz") {
-        Some("application/gzip")
-    } else if name.ends_with(".json") {
-        Some("application/json")
-    } else {
-        None
-    }
-}
-
-/// Uploads the published folder `dir` through `PUT` `links`: every file its manifest names, then the manifest. Each
-/// needs a link, and no link may name another file. Returns the names and sizes in the order sent.
+/// Uploads a folder of single-medium images. See [`upload_with`] for a publisher that also knows other lays.
 ///
 /// # Errors
-///
-/// A link missing or left over; a file not read; the store refused one.
+/// The folder is incomplete, the links do not match or a transfer failed.
 pub fn upload(dir: &Path, links: &Links) -> Result<Vec<(String, u64)>, String> {
-    if links.method != "PUT" {
-        return Err(format!("the links are for {}, not PUT", links.method));
-    }
-    let bytes = std::fs::read(dir.join(MANIFEST_NAME)).map_err(|e| format!("{}: {e}", dir.display()))?;
-    let m = Manifest::read(&bytes).map_err(|e| format!("{MANIFEST_NAME}: {e}"))?;
-    let mut names: Vec<String> = Vec::new();
-    for img in &m.images {
-        names.push(img.file.url.clone());
-        names.extend(img.stamp.as_ref().map(|s| s.url.clone()));
-    }
-    if let Some(n) = names.iter().find(|n| !links.links.contains_key(*n)) {
-        return Err(format!("no link for {n}, which {MANIFEST_NAME} names"));
-    }
-    names.push(MANIFEST_NAME.to_owned());
-    if let Some(n) = links.links.keys().find(|n| !names.contains(n)) {
-        return Err(format!(
-            "a link for {n}, which the folder's {MANIFEST_NAME} does not name"
-        ));
-    }
-    let mut sent = Vec::new();
-    for n in names {
-        let ty = content_type(&n).ok_or_else(|| format!("{n}: not a member, a stamp or a manifest"))?;
-        let body = std::fs::read(dir.join(&n)).map_err(|e| format!("{n}: {e}"))?;
-        let url = links.links.get(&n).ok_or_else(|| format!("no link for {n}"))?;
-        put_presigned(url, &body, ty).map_err(|e| format!("{n}: {e}"))?;
-        sent.push((n, body.len() as u64));
-    }
-    Ok(sent)
+    upload_with(dir, links, ngfxe_images::listing::Reads::ONE)
 }
 
 /// Where a published folder is: on disk, or a prefix of a bucket (a build server's staging).
@@ -414,10 +423,7 @@ impl Folder {
 ///
 /// None there; not read; not a manifest of this format.
 pub fn staged(from: &Folder) -> Result<Manifest, String> {
-    let bytes = from
-        .read(MANIFEST_NAME, MANIFEST_MAX)?
-        .ok_or_else(|| format!("{}: no {MANIFEST_NAME}", from.describe()))?;
-    Manifest::read(&bytes).map_err(|e| format!("{}: {e}", from.describe()))
+    staged_with(from, ngfxe_images::listing::Reads::ONE)
 }
 
 /// The die of `img` in a published folder and its stamp's bytes, checked as a client checks a download ([`verify`]):
@@ -442,4 +448,21 @@ pub fn load(from: &Folder, img: &Image) -> Result<(Vec<u8>, Option<Vec<u8>>), St
         None => None,
     };
     Ok((die, stamp))
+}
+
+/// Loads and checks every other medium in order, including its packed and unpacked sizes and hashes.
+///
+/// # Errors
+/// A missing file or one that does not match the entry.
+pub fn load_media(from: &Folder, img: &Image) -> Result<Vec<(String, Vec<u8>)>, String> {
+    img.media
+        .iter()
+        .map(|m| {
+            let gz = from
+                .read(&m.file.url, FILE_MAX)?
+                .ok_or_else(|| format!("{}: no {}", img.id, m.file.url))?;
+            let bytes = verify::open_medium(m, &gz).map_err(|e| format!("{}: {e}", img.id))?;
+            Ok((m.name.clone(), bytes))
+        })
+        .collect()
 }

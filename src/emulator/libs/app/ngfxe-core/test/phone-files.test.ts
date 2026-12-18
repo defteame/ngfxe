@@ -140,7 +140,52 @@ class FakeFiles {
   }
 }
 
-const glue = { default: () => Promise.resolve(), PhoneFiles: FakeFiles } as unknown as FilesGlue;
+/** A module's change of a memory card whose file is its files' paths, a line each, with room for `room` bytes. */
+class FakeCardChange {
+  static room = 10;
+  /** Each file given: its name and its time. */
+  static given: { name: string; year: number; time: number[] }[] = [];
+  private paths: string[];
+  private pending: string[] = [];
+
+  constructor(card: Uint8Array) {
+    this.paths = new TextDecoder()
+      .decode(card)
+      .split("\n")
+      .filter((l) => l !== "");
+  }
+  free(): void {
+    // nothing held
+  }
+  too_much(_folder: string[], _names: string[], lens: BigUint64Array): string | undefined {
+    const bytes = lens.reduce((n, l) => n + l, 0n);
+    return bytes > BigInt(FakeCardChange.room) ? `The files need ${String(bytes)} bytes.` : undefined;
+  }
+  give(name: string, _bytes: Uint8Array, year: number, time: Uint8Array): void {
+    FakeCardChange.given.push({ name, year, time: [...time] });
+    this.pending.push(name);
+  }
+  add(folder: string[]): string[] {
+    const put = this.pending.map((n) => [...folder, n].join("/"));
+    this.paths.push(...put);
+    this.pending = [];
+    return put;
+  }
+  delete(folder: string[], name: string): void {
+    const path = [...folder, name].join("/");
+    if (!this.paths.includes(path)) throw new Error("A file to delete is no longer on the memory card.");
+    this.paths = this.paths.filter((x) => x !== path);
+  }
+  file(): Uint8Array {
+    return new TextEncoder().encode(this.paths.join("\n"));
+  }
+}
+
+const glue = {
+  default: () => Promise.resolve(),
+  PhoneFiles: FakeFiles,
+  CardChange: FakeCardChange,
+} as unknown as FilesGlue;
 
 const flash = (names: string): Feed => ({
   type: "flash",
@@ -510,6 +555,33 @@ describe("a phone's files in the page", () => {
     files.end("another core");
     files.prepare("phone:x");
     expect(seen.made).toBe(0);
+  });
+});
+
+describe("a memory card changed in the page", () => {
+  it("is changed in a worker of its own, all or none, too much told before a file is given", async () => {
+    FakeCardChange.given = [];
+    const p = page();
+    const when = new Date(2005, 0, 2, 3, 4, 6).getTime();
+    const song = { name: "Song.mp3", time: when, file: new Blob(["abc"]) };
+    const added = await p.files.changeCard(new Blob(["Music files/Old.mp3"]), {
+      add: { folder: ["Music files"], files: [song] },
+    });
+    expect(await added.text()).toBe("Music files/Old.mp3\nMusic files/Song.mp3");
+    expect(FakeCardChange.given).toEqual([{ name: "Song.mp3", year: 2005, time: [1, 2, 3, 4, 6] }]);
+    const left = await p.files.changeCard(added, { delete: [{ folder: ["Music files"], name: "Old.mp3" }] });
+    expect(await left.text()).toBe("Music files/Song.mp3");
+    const big = { name: "Big.mp3", time: when, file: new Blob(["x".repeat(11)]) };
+    await expect(p.files.changeCard(left, { add: { folder: [], files: [big] } })).rejects.toThrow(
+      "The files need 11 bytes.",
+    );
+    expect(FakeCardChange.given).toHaveLength(1);
+    await expect(p.files.changeCard(left, { delete: [{ folder: ["Music files"], name: "Old.mp3" }] })).rejects.toThrow(
+      "A file to delete is no longer on the memory card.",
+    );
+    // each a worker of its own, ended once it answered
+    expect(p.made()).toBe(4);
+    expect(p.ended).toHaveLength(4);
   });
 });
 

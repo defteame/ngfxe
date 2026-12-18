@@ -14,7 +14,7 @@ use ngfxe_fw_kb::{bb5, ciphers, dct3, designator, languages, nfp, normalise, pro
 /// The kb's digest (`ngfxe_fw_kb::digest`). Any table change moves it (a hand table edited, the census regenerated, the
 /// product table regenerated after a catalog edit): when a table changed on purpose, set this to the value the failure
 /// prints, in the same commit.
-const PINNED_DIGEST: &str = "edad9904e7f9fb12e569ae04a2c5bc4a58e8e6387476e5dfcd44bb5818394b43";
+const PINNED_DIGEST: &str = "1a98f9704473bc200ce27199453581651d94be3eeed7330157f7d2cc1f434038";
 
 /// The family a main ASIC's line names (a family is the main ASIC's line): the first die of the spelling (before a
 /// `;`), its case, spaces, `_` and `-` ignored: `UPP_WD2…` is `wd2`; `UPP…` (UPP8M, UPP4M, UPP2M, UPP Costo) and `StUF`
@@ -609,6 +609,58 @@ fn the_pack_languages() {
         );
     }
     assert_eq!(languages::pack_language("uk00"), None, "exactly as the pack spells it");
+}
+
+/// The Series 30 packs' own numbers: a table of the same form; a name the main table holds is there with another number
+/// and the same names; one language a number within it.
+#[test]
+fn the_series_30_pack_languages() {
+    let rows = languages::S30_PACK_LANGUAGES;
+    for w in rows.windows(2) {
+        assert!(
+            w[0].name < w[1].name,
+            "sorted and unique by name: {} then {}",
+            w[0].name,
+            w[1].name
+        );
+    }
+    for r in rows {
+        has_src(r.name, r.src);
+        assert!(language_tag(r.tag), "{}: {}", r.name, r.tag);
+        assert!(!r.english.is_empty() && !r.own.is_empty(), "{}: both names", r.name);
+        assert_eq!(languages::pack_language_numbered(r.name, r.id), Some(r), "{}", r.name);
+        for o in rows.iter().filter(|o| o.id == r.id) {
+            assert_eq!(o.name, r.name, "{}: one number, one name", r.name);
+        }
+        match languages::PACK_LANGUAGES.iter().find(|m| m.name == r.name) {
+            Some(m) => {
+                assert_ne!(m.id, r.id, "{}: listed only where its number differs", r.name);
+                assert_eq!(
+                    (m.tag, m.english, m.own),
+                    (r.tag, r.english, r.own),
+                    "{}: the same names",
+                    r.name
+                );
+                assert_eq!(
+                    languages::pack_language(r.name),
+                    Some(m),
+                    "{}: the main table's row first",
+                    r.name
+                );
+            }
+            None => assert_eq!(languages::pack_language(r.name), Some(r), "{}: found by name", r.name),
+        }
+    }
+    // the two numbers of Ukrainian, each its own pack's
+    assert_eq!(
+        languages::pack_language_numbered("UK00", 0x29).map(|r| r.id),
+        Some(0x29)
+    );
+    assert_eq!(
+        languages::pack_language_numbered("UK00", 0x2A).map(|r| r.id),
+        Some(0x2A)
+    );
+    assert_eq!(languages::pack_language_numbered("UK00", 0x2B), None);
 }
 
 #[test]

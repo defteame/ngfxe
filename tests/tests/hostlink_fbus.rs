@@ -14,6 +14,14 @@
 //!   `COMMON_MESSAGE 0xF0/0x01` with the id echoed; a resource nobody serves is ACKed, then silent; with an explicit
 //!   receiver object it gets `0xF0/0x14` status 0x01.
 //!
+//! The 2300 08.11 answers gnokii's IMEI and version requests one at a time, and its own link layer stalls when they
+//! come together as gnokii sends them, so it checks both ways ([`TWO_AT_ONCE_STALL`]). It has no answer longer than
+//! one frame, so its Levels 0–1 go without the segmentation check ([`NO_LONG_ANSWER`]), and no SMS folders, so its
+//! sms check is that the folder list is ACKed, then left unanswered ([`NO_SMS_FOLDERS`]). Now and then it restarts at
+//! Gammu's SIM-lock request, and then the trial asks for the model alone ([`LOCK_READ_RESTART`]). The 1600 07.02 has
+//! no answer longer than one frame either, and serves resource 0x14 but refuses its folder list as a message it does
+//! not know, so its sms check is that refusal ([`SMS_FOLDER_LIST_REFUSED`]).
+//!
 //! Each build is an ignored trial (the `default` tier); the phone is `ngfxe run` (`src/hostlink.rs`).
 //! `NGFXE_LINK_EXE` drives another `ngfxe` binary; `NGFXE_LINK_BUILDS` narrows the builds; `NGFXE_LINK_KEEP` keeps
 //! each run's log.
@@ -40,6 +48,64 @@ const SMS_AT: &str = "300M";
 const AT_REST: &str = "NET  sms delivered to the phone";
 /// Seconds of guest time.
 const LATENCY_MAX: f64 = 0.5;
+/// gnokii's IMEI request and its version request (`NK6510_Identify`).
+const GNOKII_IMEI: &[u8] = &[0x00, 0x01, 0x00, 0x00, 0x41];
+const GNOKII_VERSION: &[u8] = &[0x00, 0x01, 0x00, 0x07, 0x01, 0x00];
+/// The SMS folder list, the first request of gnokii's `--getsms`.
+const GNOKII_FOLDERS: &[u8] = &[0x00, 0x01, 0x00, 0x12, 0x00, 0x00];
+/// The builds whose FBUS link stalls when gnokii's IMEI and version requests come together, as gnokii sends them.
+/// They are checked one at a time, and the two together are checked to stall. The 2300 08.11, read from a lockstep
+/// trace of the two requests at rest and its link layer's code \[C:run\]; that a real 2300 stalls the same way is
+/// inferred, as none was tried:
+///
+/// 1. the IMEI request's ACK goes out at once (the ACK builder, `0x010EA120`);
+/// 2. the IMEI answer joins the link's one list of frames to send; the sender (`0x010E9D74`) sends the list's head,
+///    starts the retransmission timer and keeps the frame at the head until it is acknowledged;
+/// 3. the version request ends while the answer is still in the TX ring, so its ACK joins the same list, and the
+///    link asks to hear when the ring drains;
+/// 4. the version's answer joins the list behind that ACK;
+/// 5. when the IMEI answer's last word has left, the TX interrupt (`0x01149CB8`) says the ring has drained, and the
+///    sender sends the list's head again: the IMEI answer, unacknowledged yet;
+/// 6. the PC's ACK takes the IMEI answer off the list, and the sender sends the version request's ACK;
+/// 7. that ACK, as the ACK builder marks only an ACK for a repeated frame as needing none, waits at the head for an
+///    acknowledgement no PC sends, sent again every 0.48 s; the version's answer never leaves.
+///
+/// The 3100 answers both. Nothing in the UART decides it: the version request ends about 38,000 steps before the
+/// answer's last word is written.
+const TWO_AT_ONCE_STALL: &[&str] = &["rm4-v0811"];
+/// The builds with no answer longer than one frame, whose Levels 0–1 go without the segmentation probe. The 2300 08.11
+/// has no server for resource 0x14 (SMS folders and files): the SMS folder list the probe asks for is ACKed and never
+/// answered, as a resource nobody serves is, 18 times over 2,750 s of guest time \[C:run\]. Its product has no files,
+/// gnokii lists the 2300 among the phones with no SMS folders (`misc.c`), and its longest answer seen is 92 bytes,
+/// to Gammu's `53 00 01 00 12 0E` \[C:run\]. The 1600 07.02 refuses the folder list ([`SMS_FOLDER_LIST_REFUSED`]), and
+/// its longest answer seen is 92 bytes too, to the same request of Gammu's, with no answer in more than one frame
+/// \[C:run\].
+const NO_LONG_ANSWER: &[&str] = &["rm4-v0811", "rh64-v0702"];
+/// The builds with no SMS folders, as they have no server for resource 0x14 (the evidence is [`NO_LONG_ANSWER`]'s):
+/// the folder list `gnokii --getsms` starts with is ACKed and dropped, as for any resource nobody serves, and the
+/// trial checks just that.
+const NO_SMS_FOLDERS: &[&str] = &["rm4-v0811"];
+/// The builds that serve resource 0x14 but not its SMS folder list: the 1600 07.02 ACKs the list `gnokii --getsms`
+/// starts with (`14 00 01 00 12 00 00`) and answers `COMMON_MESSAGE 0xF0/0x01` with the id 0x12 echoed, as for any
+/// message of a served resource it does not know: `14 to 0C: 01 00 00 F0 01 12 00 00 00 00` in its link log
+/// \[C:run\]. gnokii's `misc.c` names no 1600.
+const SMS_FOLDER_LIST_REFUSED: &[&str] = &["rh64-v0702"];
+/// The builds whose firmware now and then restarts at Gammu's SIM-lock request (`53 00 01 00 12 0D`, a known
+/// limitation). The 2300 08.11, from an LST1 trace of Gammu's identify sent at the steps a TCP session that restarted
+/// had reached \[C:run\]:
+///
+/// 1. the request's handler (`0x010CC1D0`) reads the lock data (`0x01101374`), which comes back empty: length 0, and its
+///    data pointer left unset, holding what the block last held;
+/// 2. it takes a heap block for its answer, and frees the read's data pointer (`0x010CC25C`): when that stale value is
+///    the answer's own block, the answer is then written into freed memory, over the free list's link;
+/// 3. the next allocation's list check (`0x010E7114`) finds the bad link: a fatal error (-0x68), then
+///    `hw_reset_generate`.
+///
+/// It depends on the heap the earlier requests leave, so on the socket's timing, and it can come again after the
+/// restart. The 3100, 3220 and 6610i answer the request the same way (its fifth byte 2), and none has restarted in any
+/// run so far. After such a restart the trial notes it and checks the product and firmware by Gammu's model request
+/// alone (0xD1), until answered.
+const LOCK_READ_RESTART: &[&str] = &["rm4-v0811"];
 
 /// A build's checks and notes.
 #[derive(Default)]
@@ -52,6 +118,15 @@ impl Report {
     fn check(&mut self, name: &str, ok: bool, detail: &str) {
         self.checks.push((String::from(name), ok, String::from(detail)));
     }
+}
+
+/// Whether `said`, the phone's answer to gnokii, names `product`: as the designator is written (`RH-20`), or as the 6230 has
+/// it, by its software's own name (`RH12_28_-`).
+fn names(said: &str, product: &str) -> bool {
+    said == product
+        || said
+            .split_once('_')
+            .is_some_and(|(of, _)| of == product.replace('-', ""))
 }
 
 /// One `dialect` session on a new connection to `addr`, closed after `f`.
@@ -206,16 +281,34 @@ fn run_build(b: &Build, exe: &Exe, die: &Path, work: &Path) -> Result<Report, St
                 );
                 res.notes.push(gammu_note(&g));
             }
+            Err(Error::NoAnswer(e))
+                if LOCK_READ_RESTART.contains(&b.name.as_str()) && lock_read_restarts(&emu.text()) > 0 =>
+            {
+                res.notes
+                    .push(format!("gammu: the phone restarted at the SIM-lock request ({e})"));
+                gammu_model_alone(&port, &mut res, product, mcu, &shown)?;
+            }
             Err(Error::NoAnswer(e)) => res.check("gammu identify", false, &e),
             Err(e) => return Err(e),
+        }
+        if TWO_AT_ONCE_STALL.contains(&b.name.as_str()) {
+            gnokii_one_at_a_time(&port, &mut res, product, mcu, &shown)?;
         }
         match session(&port, Dialect::Gnokii, |l| {
             seq::gnokii_identify(l, Duration::from_secs(120))
         }) {
+            Ok(n) if TWO_AT_ONCE_STALL.contains(&b.name.as_str()) => res.check(
+                "gnokii identify, both requests together: the link stalls",
+                false,
+                &format!("both answered: {} {}", n.product, n.revision),
+            ),
+            Err(Error::NoAnswer(e)) if TWO_AT_ONCE_STALL.contains(&b.name.as_str()) => {
+                res.check("gnokii identify, both requests together: the link stalls", true, &e);
+            }
             Ok(n) => {
                 res.check(
                     "gnokii identify: product",
-                    n.product == product,
+                    names(&n.product, product),
                     &format!("{} (want {product})", n.product),
                 );
                 res.check(
@@ -266,31 +359,38 @@ fn run_build(b: &Build, exe: &Exe, die: &Path, work: &Path) -> Result<Report, St
         }
         // the network's message (it may still be on its way; the phone does not answer the folder list while it
         // takes one in)
-        let (mut got, mut last) = (None, String::new());
-        let deadline = Instant::now() + Duration::from_secs(300);
-        while Instant::now() < deadline {
-            match session(&port, Dialect::Gnokii, seq::read_sms) {
-                Ok(s) => {
-                    got = s.messages.into_iter().find(|m| m.sender.as_deref() == Some(SMS_FROM));
-                    if got.is_some() {
-                        break;
+        if NO_SMS_FOLDERS.contains(&b.name.as_str()) {
+            folder_list_dropped(&port, &mut res)?;
+        } else if SMS_FOLDER_LIST_REFUSED.contains(&b.name.as_str()) {
+            folder_list_refused(&port, &mut res)?;
+        } else {
+            let (mut got, mut last) = (None, String::new());
+            let deadline = Instant::now() + Duration::from_secs(300);
+            while Instant::now() < deadline {
+                match session(&port, Dialect::Gnokii, seq::read_sms) {
+                    Ok(s) => {
+                        got = s.messages.into_iter().find(|m| m.sender.as_deref() == Some(SMS_FROM));
+                        if got.is_some() {
+                            break;
+                        }
                     }
+                    Err(Error::NoAnswer(e)) => last = e,
+                    Err(e) => return Err(e),
                 }
-                Err(Error::NoAnswer(e)) => last = e,
-                Err(e) => return Err(e),
+                std::thread::sleep(Duration::from_secs(5));
             }
-            std::thread::sleep(Duration::from_secs(5));
+            let detail = got
+                .as_ref()
+                .map_or_else(|| last.clone(), |m| serde_json::to_string(m).unwrap_or_default());
+            res.check(
+                "sms read",
+                got.as_ref().is_some_and(|m| m.text.as_deref() == Some(SMS_TEXT)),
+                &detail,
+            );
         }
-        let detail = got
-            .as_ref()
-            .map_or_else(|| last.clone(), |m| serde_json::to_string(m).unwrap_or_default());
-        res.check(
-            "sms read",
-            got.as_ref().is_some_and(|m| m.text.as_deref() == Some(SMS_TEXT)),
-            &detail,
-        );
         // Levels 0-1
-        match session(&port, Dialect::Gnokii, seq::conformance) {
+        let long = (!NO_LONG_ANSWER.contains(&b.name.as_str())).then_some(seq::SMS_FOLDER_LIST);
+        match session(&port, Dialect::Gnokii, |l| seq::conformance(l, long)) {
             Ok(c) => {
                 res.check("request ACKed", c.ack.wall_ms.is_some(), &j(&c.ack));
                 res.check(
@@ -299,13 +399,17 @@ fn run_build(b: &Build, exe: &Exe, die: &Path, work: &Path) -> Result<Report, St
                     &j(&c.bad_checksum),
                 );
                 res.check("retransmission answered", c.bad_checksum.retransmission_answered, "");
-                let sg = &c.segmentation;
-                let down: Vec<u8> = (1..=sg.frames as u8).rev().collect();
-                res.check(
-                    "segmentation <= 120 bytes, frames-to-go counting down",
-                    sg.frames > 1 && sg.largest_block <= BLOCK_MAX && sg.ftg == down && sg.first_seq_has_0x40,
-                    &j(sg),
-                );
+                if let Some(sg) = &c.segmentation {
+                    let down: Vec<u8> = (1..=sg.frames as u8).rev().collect();
+                    res.check(
+                        "segmentation <= 120 bytes, frames-to-go counting down",
+                        sg.frames > 1 && sg.largest_block <= BLOCK_MAX && sg.ftg == down && sg.first_seq_has_0x40,
+                        &j(sg),
+                    );
+                } else {
+                    res.notes
+                        .push(String::from("segmentation: no segmented answer, none asked for"));
+                }
                 let um = &c.unknown_msgid;
                 res.check(
                     "unknown message id: COMMON_MESSAGE 0xF0 sub 0x01, the id echoed",
@@ -377,6 +481,149 @@ fn run_build(b: &Build, exe: &Exe, die: &Path, work: &Path) -> Result<Report, St
     Ok(res)
 }
 
+/// The times the phone restarted right after a 0x53 request from the PC: the link log's last frame of type 0x53 before a
+/// `reset` line is the PC's request, not the phone's answer.
+fn lock_read_restarts(log: &str) -> usize {
+    let (mut asked, mut n) = (false, 0);
+    for line in log.lines() {
+        if let Some(m) = link_line(line) {
+            if !m.ack && m.typ == "53" {
+                asked = m.to_phone;
+            } else if m.to_phone && !m.ack {
+                asked = false;
+            }
+        } else if line.starts_with("reset ") && asked {
+            n += 1;
+            asked = false;
+        }
+    }
+    n
+}
+
+/// Gammu's model request alone (`0xD1 03`), until the phone is up again (120 s at most): the product and firmware
+/// checks of Gammu's identify.
+fn gammu_model_alone(port: &str, res: &mut Report, product: &str, mcu: SwVersion, shown: &str) -> Result<(), Error> {
+    let deadline = Instant::now() + Duration::from_secs(120);
+    let m = loop {
+        match session(port, Dialect::Gammu, |l| {
+            l.request(0xD1, &[0x00, 0x01, 0x00, 0x03, 0x00], Some(0xD2), None)
+        }) {
+            Ok(m) => break m,
+            Err(Error::NoAnswer(_)) if Instant::now() < deadline => std::thread::sleep(Duration::from_secs(3)),
+            Err(Error::NoAnswer(e)) => {
+                res.check("gammu identify", false, &format!("the model request alone: {e}"));
+                return Ok(());
+            }
+            Err(e) => return Err(e),
+        }
+    };
+    let text = String::from_utf8_lossy(m.payload.get(4..).unwrap_or_default());
+    let lines: Vec<&str> = text.trim_end_matches('\0').split('\n').collect();
+    let line = |k: usize| lines.get(k).copied().unwrap_or_default();
+    let firmware = line(0).strip_prefix("V ").unwrap_or(line(0));
+    res.check(
+        "gammu identify: product",
+        line(2) == product,
+        &format!("{} (want {product})", line(2)),
+    );
+    res.check(
+        "gammu identify: firmware",
+        hostlink::version_of(firmware) == Some(mcu),
+        &format!("{firmware} (want {shown})"),
+    );
+    Ok(())
+}
+
+/// gnokii's identify with its two requests one at a time: the version until the phone is up (gnokii's GetModel, 120 s
+/// at most), then the IMEI, then the version again, each answered.
+fn gnokii_one_at_a_time(port: &str, res: &mut Report, product: &str, mcu: SwVersion, shown: &str) -> Result<(), Error> {
+    let deadline = Instant::now() + Duration::from_secs(120);
+    let up = loop {
+        match session(port, Dialect::Gnokii, |l| seq::exchange(l, 0x1B, GNOKII_VERSION)) {
+            Ok(_) => break true,
+            Err(Error::NoAnswer(_)) if Instant::now() < deadline => std::thread::sleep(Duration::from_secs(3)),
+            Err(Error::NoAnswer(_)) => break false,
+            Err(e) => return Err(e),
+        }
+    };
+    if !up {
+        res.check(
+            "gnokii, one request at a time",
+            false,
+            "the version went unanswered for 120 s",
+        );
+        return Ok(());
+    }
+    let both = session(port, Dialect::Gnokii, |l| {
+        Ok((
+            seq::exchange(l, 0x1B, GNOKII_IMEI)?,
+            seq::exchange(l, 0x1B, GNOKII_VERSION)?,
+        ))
+    });
+    match both {
+        Ok((imei, version)) => {
+            res.check(
+                "gnokii's IMEI request alone: answered",
+                imei.payload.get(3) == Some(&0x01),
+                &format!("{imei:?}"),
+            );
+            let n = usize::from(version.payload.get(9).copied().unwrap_or(0));
+            let text = version.payload.get(10..10 + n).unwrap_or_default();
+            let text = String::from_utf8_lossy(text);
+            let lines: Vec<&str> = text.split('\n').collect();
+            let line = |k: usize| lines.get(k).copied().unwrap_or_default();
+            res.check(
+                "gnokii's version request alone: product",
+                line(2) == product,
+                &format!("{} (want {product})", line(2)),
+            );
+            res.check(
+                "gnokii's version request alone: revision",
+                hostlink::version_of(line(0)) == Some(mcu),
+                &format!("{} (want {shown})", line(0)),
+            );
+        }
+        Err(Error::NoAnswer(e)) => res.check("gnokii, one request at a time", false, &e),
+        Err(e) => return Err(e),
+    }
+    Ok(())
+}
+
+/// `gnokii --getsms` on a build that refuses the SMS folder list: its first request, ACKed, then answered by
+/// `COMMON_MESSAGE 0xF0/0x01` with the list's id echoed.
+fn folder_list_refused(port: &str, res: &mut Report) -> Result<(), Error> {
+    let (answer, acked) = session(port, Dialect::Gnokii, |l| {
+        let a = l.request(0x14, GNOKII_FOLDERS, None, Some(&[0x13, 0xF0]));
+        Ok((a, l.acks.iter().any(|k| k.typ == 0x14)))
+    })?;
+    let name = "sms read: the folder list refused, COMMON_MESSAGE 0xF0 sub 0x01, 0x12 echoed";
+    match answer {
+        Ok(m) => res.check(
+            name,
+            acked && m.payload.get(3..6) == Some(&[0xF0, 0x01, 0x12][..]),
+            &format!("{m:?}"),
+        ),
+        Err(Error::NoAnswer(e)) => res.check(name, false, &e),
+        Err(e) => return Err(e),
+    }
+    Ok(())
+}
+
+/// `gnokii --getsms` on a build with no SMS folders: its first request, the folder list, ACKed and never answered.
+fn folder_list_dropped(port: &str, res: &mut Report) -> Result<(), Error> {
+    let (answer, acked) = session(port, Dialect::Gnokii, |l| {
+        let a = l.request(0x14, GNOKII_FOLDERS, None, Some(&[0x13]));
+        Ok((a, l.acks.iter().any(|k| k.typ == 0x14)))
+    })?;
+    let name = "sms read: no SMS folders, the folder list ACKed, then silent";
+    match answer {
+        Ok(m) => res.check(name, false, &format!("answered in {} frame(s)", m.frames.len())),
+        Err(Error::NoAnswer(e)) => res.check(name, acked, &if acked { e } else { format!("not ACKed: {e}") }),
+        Err(e) => return Err(e),
+    }
+    Ok(())
+}
+
 fn gammu_note(g: &GammuIdentity) -> String {
     format!(
         "gammu: {} {} ({}) PPM {}, hardware {}, product code {}, UEM answer {}",
@@ -395,11 +642,7 @@ fn j<T: serde::Serialize>(v: &T) -> String {
 }
 
 fn trial(b: Build, exe: Exe) -> Trial {
-    let name = format!(
-        "hostlink_fbus: {} on {} (FBUS Levels 0-1, 15 checks)",
-        b.name,
-        exe.label()
-    );
+    let name = format!("hostlink_fbus: {} on {} (FBUS Levels 0-1)", b.name, exe.label());
     let Some(die) = ngfxe_tests::die(&b.name) else {
         return trial::absent(
             &name,
@@ -487,6 +730,18 @@ fn parsers() -> Result<(), Failed> {
     let s = ack_latencies(log);
     if s.len() != 1 || s[0].len() != 1 || (s[0][0] - 0.004).abs() > 1e-9 {
         return Err(Failed::from(format!("ack_latencies: {s:?}")));
+    }
+    // a restart after the PC's 0x53 request counts; one after the phone's answer to it does not
+    let restarted = "FBUS >> @100 1.000000s ack 1B seq 00\r\n\
+                     FBUS >> @100 1.000000s 53 from 0C ftg 01 seq 40: 00 01 00 12 0D\r\n\
+                     OSMO ts=180 port=0xEF ch=(unbound)(0) text \"hw_reset_generate\"\r\n\
+                     reset     step 185: CTSIARR=4 at pc 0x010E2020 -- the UPP resets\r\n";
+    let answered = "FBUS >> @100 1.000000s 53 from 0C ftg 01 seq 40: 00 01 00 12 0D\r\n\
+                    FBUS << @150 1.002000s 53 to 0C ftg 01 seq 41: 01 00 00 13 02\r\n\
+                    reset     step 185: CTSIARR=4 at pc 0x010E2020 -- the UPP resets\r\n";
+    let counts = [lock_read_restarts(restarted), lock_read_restarts(answered)];
+    if counts != [1, 0] {
+        return Err(Failed::from(format!("lock_read_restarts: {counts:?}")));
     }
     Ok(())
 }

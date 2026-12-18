@@ -356,6 +356,44 @@ fn the_mcu_s_translator_starts_at_its_step() {
     );
 }
 
+/// The MCU translator's blocks carried to a node alike (`PhoneIo::take_xlat_caches`, `PhoneIo::put_xlat_caches`) run
+/// there before its start, once the interpreter has executed their instructions (the poll detector's seen addresses are
+/// state), though it makes none of its own (its start never comes); a load midway keeps them, checked again by content.
+/// Every section the interpreted node's throughout.
+#[cfg(all(feature = "xlat-native", not(target_arch = "wasm32")))]
+#[test]
+fn carried_blocks_run_before_the_start_and_across_a_load() {
+    use ngfxe_emu_core::surface::PhoneIo;
+    use ngfxe_node_upp::mcu_xlat::McuXlatSetup;
+    // add r0, r0, #1; b .-4
+    let prog = [0xE280_0001, 0xEAFF_FFFD];
+    let mut teach = running_prog(&prog, Some(McuXlatSetup::default()));
+    interleaved_steps(&mut teach, 20_000);
+    assert!(runs_of(&teach).0 > 0, "the teacher ran its blocks");
+    let caches = PhoneIo::take_xlat_caches(&mut teach).expect("its translators");
+    let mut b = running_prog(&prog, None);
+    let mut a = running_prog(
+        &prog,
+        Some(McuXlatSetup {
+            start: u64::MAX,
+            ..McuXlatSetup::default()
+        }),
+    );
+    assert!(PhoneIo::put_xlat_caches(&mut a, caches).is_ok(), "taken");
+    alike(&mut a, &mut b, 20_000);
+    let (runs, steps, _) = runs_of(&a);
+    assert!(runs > 0 && steps > 10_000, "the carried block ran: {runs} over {steps}");
+    a.loaded();
+    b.loaded();
+    alike(&mut a, &mut b, 20_000);
+    assert!(runs_of(&a).1 > steps + 10_000, "and after the load");
+    let r = a.mcu_xlat_report().unwrap();
+    assert!(
+        !r.contains(" 0 carried in") && !r.contains("(0 block(s) checked"),
+        "{r}"
+    );
+}
+
 /// A key whose runs leave at their first instruction is declined (`McuXlatSetup::decline`): a loop reading a device
 /// register at its head (a page the TLB refuses) runs under a tenth as often with the bar; every section matches the
 /// interpreted node's either way.

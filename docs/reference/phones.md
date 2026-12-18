@@ -30,10 +30,13 @@ On this page:
 - [Nokia 7250i (NHL-4JX)](#nokia-7250i-nhl-4jx)
 - [Nokia 3100 (RH-19)](#nokia-3100-rh-19)
 - [Nokia 8310 (NHM-7)](#nokia-8310-nhm-7)
+- [Nokia 6020 (RM-30)](#nokia-6020-rm-30)
+- [Nokia 1600 (RH-64)](#nokia-1600-rh-64)
+- [Nokia 2300 (RM-4)](#nokia-2300-rm-4)
 
 ## On every phone
 
-None of these phones has Bluetooth or a memory card.
+None of these phones has Bluetooth or a memory card. (The 6230, still being brought up, has a card slot that works: [memory card](../guide/phone-content.md#the-memory-card).)
 
 GPRS gets one packet-data timeslot, in coding scheme CS-1 ([Data](known-limitations.md#by-feature)). With the DSP's own
 code, the command line can name CS-2 to CS-4 (`--net cs=`).
@@ -58,8 +61,9 @@ The desktop app uses your computer's own connection, camera and microphone. Each
   - It has no speech codec: ngfxe plays a call's far end to the earpiece itself, your microphone is heard only as the
     echo test's echo, and the voice recorder records silence ([Speech in a call](known-limitations.md#by-feature),
     [Voice recorder](known-limitations.md#by-feature)).
-  - On 04.08 the phone fetches the echo of a multimedia message it sent (`--mms-echo`) only on its own retry, minutes
-    later ([Multimedia messages](known-limitations.md#by-feature)).
+  - In the `mms-out-stand-in` test, 04.08 fetches the echoed multimedia message immediately. On 06.34 the phone
+    receives the notification and refuses the message about five minutes later
+    ([Multimedia messages](known-limitations.md#by-feature)).
   - The network is reached message by message, with no measurement reports and no burst-timed battery sample
     ([Network](known-limitations.md#by-feature), [Battery](known-limitations.md#by-feature)).
 - Most rows below are tested with the stand-in. The DSP's own code is tested on start-up, tones and melodies, speech
@@ -330,9 +334,9 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 - The DSP: its own code in full (LLE), the only mode. The stand-in does not run this phone's DSP program.
 - The screen: 84 × 48 dots, black and white, each dot taller than wide. It looks as the real one does: pale blue with
   dark blue dots while its light is on, a light grey-green with near-black dots while it is off, and empty when the
-  phone is switched off. The two apps draw the grid between the dots, their shadow and the grain of the glass too,
-  unless [*Realistic LCD*](../guide/running-ngfxe.md#skins) is off. Their *Screenshot* shows the screen lit and flat. A
-  screenshot from the command line is the plain 84 × 48 dots.
+  phone is switched off. The two apps draw the grid between the dots, their shadow and the grain of the glass too, as
+  strongly as you choose, unless [*Realistic LCD*](../guide/running-ngfxe.md#skins) is off. Their *Screenshot* shows the
+  screen lit and flat. A screenshot from the command line is the plain 84 × 48 dots.
 - The browser is a WAP one: it opens WML pages of up to 2,800 octets. So that most sites open, a new 8310 in the two
   apps starts with *Convert pages to be viewable on the phone* on (*Configuration*, *Network*). A long page comes in
   parts, each ending in a link to the next, and pictures come in black and white, no wider than the screen. With it
@@ -348,7 +352,7 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 | Vibra | works | with an incoming call, a text message and an alarm |
 | Tones and ringtones | works | the buzzer; the phone's own ringing tones played and stopped, at each of the five volumes. New ones cannot be sent to it yet ([Text messages](known-limitations.md#by-feature)) |
 | Calls with voice | works | in and out; the echo test ([Calls](known-limitations.md#by-feature), [Speech in a call](known-limitations.md#by-feature), [Network](known-limitations.md#by-feature)) |
-| Text messages | works | received, read and written, of up to 160 characters; no picture messages ([Text messages](known-limitations.md#by-feature)) |
+| Text messages | works | received, read and written; a longer text arrives as one message for each part; no picture messages ([Text messages](known-limitations.md#by-feature)) |
 | Multimedia messages | not on this phone | |
 | The browser and GPRS | works | the operator's settings over the air; the operator's home page, a typed address and pages from the web, with page conversion on and off. It asks for the time and the date the first time |
 | Java apps | not on this phone | |
@@ -363,3 +367,122 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 | Snapshots | works | restored exactly in a new process ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
 | Rewind | works | the capture after a failure reaches the same failure again ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
 | The phone's own extras | works | the voice recorder; a saved voice tag dials its number, and a voice command switches the profile |
+
+## Nokia 6020 (RM-30)
+
+- Build tested: 05.22. The installer of 03.52, its first firmware, builds too, marked *not fully tested*: most of its
+  scenarios pass, but it files the operator's settings as an unknown file, its alarm leaves its screen black, and its
+  theme's screen saver comes on after some seconds at rest.
+- The DSP: its own code in full (LLE), the only mode. The stand-in does not run this phone's DSP program.
+- Java: MIDP 2.0 and CLDC 1.1, as the firmware's User-Agent names them.
+- The two apps: the push-to-talk key is on the phone's side; click it there.
+
+| Feature | On the 6020 | Notes |
+|---|---|---|
+| Start-up, menus, keys and screen | works | switched off and on, a setting kept, an alarm that switches the phone on; the main menus and their lists; the volume keys in a call and the push-to-talk key, on the sides |
+| Lights | works | the display's and the keypad's |
+| Vibra | works | the vibrating alert through an incoming call, in pulses with the ringing tone |
+| Tones and ringtones | works | the phone's own synthesiser and sound bank; a melody played and stopped |
+| Calls with voice | works | in and out; the echo test and music on hold ([Calls](known-limitations.md#by-feature), [Speech in a call](known-limitations.md#by-feature), [Network](known-limitations.md#by-feature)) |
+| Text messages | works | received, read and written |
+| Multimedia messages | works | a picture message received and sent |
+| The browser and GPRS | works | the operator's pages and pages from the web, with page conversion on and off. The operator's home page takes about 4.4 s of the phone's time. The operator's settings arrive over the air. No EDGE ([Data](known-limitations.md#by-feature)) |
+| Java apps | works | the built-in games; apps installed over the cable; and over the air, from the operator and from a site with page conversion on and off |
+| Camera | works | photos, and video clips recorded and played back ([Camera](known-limitations.md#by-feature)) |
+| FM radio | not on this phone | |
+| Infrared | works | a picture sent from Gallery; a card and a picture received; files put into its inbox. PC tools' folder browsing sees its Gallery alone ([Infrared](known-limitations.md#by-feature)) |
+| The cable (FBUS) and PC tools | works | content installed; its contacts, messages, calendar and calls read ([FBUS cable](known-limitations.md#by-feature)) |
+| Phone content | works | its files read from its flash memory, its contacts, messages, calendar and calls over the cable, all saved and exported; files put into its Gallery and deleted ([phone content](../guide/phone-content.md)) |
+| SIM | works | the built-in test SIM, its PIN asked at power-on ([SIM](known-limitations.md#by-feature)) |
+| Battery and charger | works | the charger plugged in ([Battery](known-limitations.md#by-feature)) |
+| Accessories | works | a basic headset; a car kit and a loopset, fitted or plugged in while the phone runs ([Accessories](known-limitations.md#by-feature)) |
+| Snapshots | works | restored exactly in a new process, mid-call and mid-erase too ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
+| Rewind | works | the capture after a failure reaches the same failure again ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
+| The phone's own extras | works | push-to-talk with the emulated operator's service ([Push-to-talk](known-limitations.md#by-feature)) |
+
+<!-- java-connections begin: Nokia 6020 -->
+
+| Java's own connection | On the 6020 | Notes |
+|---|---|---|
+| `http://` | works | straight to the site, not through the operator's proxy ([Java apps on the web](known-limitations.md#by-feature)) |
+| `socket://` | works | |
+| `datagram://` | works | not in the web app on ngfxe.com |
+| `https://` | does not work | its own secure connection is older than today's servers accept ([Java's `https://`](known-limitations.md#by-feature)) |
+
+<!-- java-connections end: Nokia 6020 -->
+
+## Nokia 1600 (RH-64)
+
+- Build tested: 07.02.
+- The DSP: its own code in full (LLE), the only mode. The stand-in does not run this phone's DSP program.
+- The screen: colour, 98 × 70 dots. Nokia gave its size as 96 × 68, but 07.02 draws on all 98 × 70, and ngfxe shows
+  them all.
+- Its End key is its power key too: held, it switches the phone off, and held again, on. It has no volume keys.
+- Its ringing and message tones are made by its main processor and played through its loudspeaker's amplifier, about
+  as loud as the 6610i's ([the table](known-limitations.md#the-table)).
+- It has no browser, packet data, multimedia messages, Java or files. The two apps leave out what it cannot do: the
+  internet row and the settings sent over the air, multimedia messages, Java apps, *Install content…* and the camera.
+- Its skin has two looks: Nokia's silver front, and *Silver, worn*, a used 1600 photographed by DYVER.
+
+| Feature | On the 1600 | Notes |
+|---|---|---|
+| Start-up, menus, keys and screen | works | switched off and on, a setting kept (the language), an alarm that switches the phone on; every main-menu item and the lists under it; Snake Xenzia started, turned and paused |
+| Lights | works | the display's and the keypad's, lit together |
+| Vibra | untested | |
+| Tones and ringtones | partial | the start-up beep's tone as its DSP makes it; the main processor's tones by their path's own test, not yet by a run of the phone |
+| Calls with voice | works | in and out, cleared at either end; the echo test and music on hold ([Calls](known-limitations.md#by-feature), [Speech in a call](known-limitations.md#by-feature), [Network](known-limitations.md#by-feature)) |
+| Text messages | works | received and read; written with predictive text and sent |
+| Multimedia messages | not on this phone | |
+| The browser and GPRS | not on this phone | |
+| Java apps | not on this phone | |
+| Camera | not on this phone | |
+| FM radio | not on this phone | |
+| Infrared | not on this phone | |
+| The cable (FBUS) and PC tools | untested | |
+| Phone content | untested | the phone has no files |
+| SIM | works | the built-in test SIM, its PIN asked at power-on ([SIM](known-limitations.md#by-feature)) |
+| Battery and charger | works | the charger plugged in ([Battery](known-limitations.md#by-feature)) |
+| Accessories | untested | |
+| Snapshots | partial | its tests start from a snapshot of the idle phone, restored in a new process; one taken mid-call is not tested ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
+| Rewind | untested | |
+| The phone's own extras | untested | |
+
+## Nokia 2300 (RM-4)
+
+- Build tested: 08.11, with its Euro AE languages: English, French, German and Italian.
+- The DSP: its own code in full (LLE), the only mode. The stand-in does not run this phone's DSP program.
+- The screen: 96 × 65 dots, black and white, each dot a little taller than wide. Its dots are dark on a warm white
+  while its light is on, and on a grey-green while it is off, as photos of real phones show it. The two apps draw the
+  grid between the dots, their shadow and the grain of the glass too, unless
+  [*Realistic LCD*](../guide/running-ngfxe.md#skins) is off.
+- It has no soft keys. The Navi key under the display confirms, calls and answers; C clears, goes back and, held,
+  returns to the idle screen. The computer's keys for the soft keys and the call keys press these two.
+- Its ringing and message tones are made by its main processor and played through its loudspeaker's amplifier, about
+  as loud as the 6610i's ([the table](known-limitations.md#the-table)). It has no buzzer.
+- It has no browser, packet data, multimedia messages, Java or files. The two apps leave out what it cannot do: the
+  internet row and the settings sent over the air, multimedia messages, Java apps, *Install content…* and the camera.
+- The headset has a socket of its own.
+- Its skin is Nokia's white front, from the picture in its user guide for China.
+
+| Feature | On the 2300 | Notes |
+|---|---|---|
+| Start-up, menus, keys and screen | works | switched off and on, a setting kept (the language), an alarm set; every main-menu item opened; Snake II started, turned and paused; 30 minutes of idle and menu use |
+| Lights | works | the display's and the keypad's, lit together |
+| Vibra | untested | |
+| Tones and ringtones | partial | the start-up beep's tone as its DSP makes it; the main processor's tones by their path's own test, not yet by a run of the phone |
+| Calls with voice | works | in and out, cleared at either end; the echo test and music on hold ([Calls](known-limitations.md#by-feature), [Speech in a call](known-limitations.md#by-feature), [Network](known-limitations.md#by-feature)) |
+| Text messages | works | received and read; written with predictive text and sent |
+| Multimedia messages | not on this phone | |
+| The browser and GPRS | not on this phone | |
+| Java apps | not on this phone | |
+| Camera | not on this phone | |
+| FM radio | works | the tuner opens on the first station and plays it, and a search finds the next, heard with a headset plugged in ([FM radio](known-limitations.md#by-feature)) |
+| Infrared | not on this phone | |
+| The cable (FBUS) and PC tools | partial | gnokii and Gammu identify the phone, gnokii one request at a time, and gnokii writes and reads the phonebook. The phone keeps no message folders a PC can read, and its cable has no modem commands ([the 2300's limits](known-limitations.md#the-nokia-2300), [FBUS cable](known-limitations.md#by-feature)) |
+| Phone content | untested | the phone has no files |
+| SIM | works | the built-in test SIM, its PIN asked at power-on ([SIM](known-limitations.md#by-feature)) |
+| Battery and charger | works | the charger plugged in ([Battery](known-limitations.md#by-feature)) |
+| Accessories | works | a basic headset plugged in and taken out while the phone runs |
+| Snapshots | partial | its tests start from a snapshot of the idle phone, restored in a new process; one taken mid-call is not tested ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
+| Rewind | untested | |
+| The phone's own extras | untested | |

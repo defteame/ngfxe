@@ -14,15 +14,26 @@ two modes.
 - `Vnet`: the network, behind `ngfxe_um::AirL2` (`--net` sets the cell's fields; `--net off` takes it off the air).
   Its clock advances only through `AirL2::clock`, and the session's network pump (`Vnet::pump`) fires the host
   script's events (`--sms-in`, `--call-in`, `--hangup`, `--settings-in`).
+- `msc`: after each registration, MM INFORMATION with the network's names and, unless `time=off`, its time: the local
+  time zone, the universal time with it and the daylight saving (24.008 10.5.3.8, 10.5.3.9, 10.5.3.12). The network's
+  clock is a start (`clock=`; 2026-01-01 00:00 UTC by default, the computer's clock in the apps) plus the machine's
+  clock, in `zone=` with `dst=` hours of daylight saving; the text messages' time stamps read it too. The phones set
+  their clock from 10.5.3.9 where their Auto-update of date and time is On or, after asking, Confirm first [C:run]:
+  Nokia's phones left their factory with it Off, ngfxe's factory makes them with it On. The start and the zone are the
+  run's input, not snapshot facts.
 - `gprs`: with `gprs=1`, RLC/MAC on a PDCH, the SGSN (LLC, GMM) and the user plane to the operator's IP network
   (`ngfxe-ipnet`).
 - `ota`: with the operator's internet on, its internet, MMS and push-to-talk settings and the MMSC's notifications,
-  pushed over SMS in the form each phone takes (the session says which: `Handset`). The 6610i, the 7250i, the 3100 and
-  the 8310 take the OTA settings format, the 6220, the 3220 and the 5140 OMA client provisioning [C].
+  pushed over SMS in the form each phone takes (the session says which, `Handset`). The 6610i, 7250i, 3100 and 8310
+  take the OTA settings format. The 6220, 3220, 5140 and 6230 take OMA client provisioning [C]. The settings go out
+  15 s after the phone first registers [S]. A real operator's device detection takes seconds to minutes. A 6230 still
+  starting refuses a push. The service centre sends everything it holds on one connection (24.011 s5.4).
 - `farend`: what a call's far end plays by its number (the echo test, music on hold), from the built-in sounds.
+- `stream`: with `stream=on`, the operator's streaming server's clip (`ngfxe-ipnet`'s `stream`): the project's test
+  patterns from the built-in sounds, in the AMR mode the PDCH's coding scheme carries in real time.
 - `operator`, `sections`, `handset`: the operator's services as the host reaches them; the network's sections (`net`
-  and, with their options, `net.ota`, `net.ip`, `net.inet`, `net.poc`, `net.mms` and `net.relay`); the port the node
-  holds.
+  and, with their options, `net.ota`, `net.ip`, `net.inet`, `net.poc`, `net.mms`, `net.relay` and `net.stream`); the
+  port the node holds.
 
 A change to the `net` section's layout takes a new version and moves the schema goldens (`tests/golden/schema/`). The
 cell has no handover, frequency hopping or ciphering.

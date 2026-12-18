@@ -113,6 +113,18 @@ describe("a dropped file's route", () => {
       ["ringing", [0x02, 0x4a, 0x3a, 0x80]],
     ];
     for (const [n, b] of content) expect(await routeOf(file(n, b)), n).toBe("content");
+    // music and video by their frames and boxes, whatever the name
+    const media: [string, number[] | string][] = [
+      ["tagged", "ID3\x04\0\0\0\0\0\0"],
+      ["tagless", [0xff, 0xf3, 0x70, 0xc4, 0, 0, 0, 0]],
+      ["adts", [0xff, 0xf1, 0x5c, 0x40, 0x02, 0x3f, 0xfc]],
+      ["clip", "\0\0\0\x1cftyp3gp4\0\0\x02\0"],
+      ["m4a", "\0\0\0\x1cftypM4A \0\0\x02\0"],
+      ["wave", "RIFF\0\0\0\0WAVEfmt "],
+    ];
+    for (const [n, b] of media) expect(await routeOf(file(n, b)), n).toBe("content");
+    for (const n of ["s.mp3", "s.aac", "c.3gp", "s.m4a", "s.wav", "v.mp4", "t.nth"])
+      expect(await routeOf(file(n, "?")), n).toBe("content");
     const firmware: [string, number[] | string][] = [
       ["manifest", "Manifest-Version: 1.0\nMIDlet-Name: G\nMIDlet-1: G, , a.B\n"],
       ["dump.dat", [0xff, 0xff, 0x00, 0x12]],
@@ -159,6 +171,20 @@ describe("a drop's plan", () => {
     expect(plan.content.map((f) => f.name)).toEqual(["Game.jar", "logo.gif"]);
     expect(plan.firmware.map((f) => f.path)).toEqual(["old-phone/phone.nor", "old-phone/Game.jar"]);
     expect(plan.skins).toEqual([]);
+  });
+
+  it("on a running phone's view takes every file, a folder's too, for the phone, never for firmware; a skin stays a skin", async () => {
+    const nor = file("phone.nor", [0xff, 0xff]);
+    const song = file("song.wav", "RIFF\0\0\0\0WAVEfmt ");
+    const zip = file("my-skin.ngfxe-skin", "PK");
+    const plan = await planDrop(
+      [folderEntry("old-phone", [fileEntry("old-phone/phone.nor", nor)]), fileEntry("my-skin.ngfxe-skin", zip)],
+      [{ file: song, path: "song.wav" }],
+      { toPhone: true },
+    );
+    expect(plan.content.map((f) => f.name)).toEqual(["phone.nor", "song.wav"]);
+    expect(plan.firmware).toEqual([]);
+    expect(plan.skins.map((f) => f.path)).toEqual(["my-skin.ngfxe-skin"]);
   });
 
   it("takes a skin package, zipped or its folder, to be installed as a skin", async () => {

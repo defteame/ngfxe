@@ -3,8 +3,9 @@
 //! The phone's [`Face`], which the core sends the page with the phone: the catalogue's face of the board
 //! ([`board_face`]), its keys in the key set's order (the session's `KeyId` order), each a press or, for the charger, a
 //! headset and the SIM out of its holder, a plug (the descriptors' `Key::is_plug`), each with what it is for (the
-//! descriptors' `KeyFunction`s, by which the power button and plugs find their key); its main display's visible size;
-//! the title and the about text.
+//! descriptors' `KeyFunction`s, by which the power button and plugs find their key) and the user guide's own words for
+//! it where they differ from the apps' (`Keypad::titles`); its main display's visible size; the title and the about
+//! text.
 
 use ngfxe_catalogue::CATALOGUE;
 use ngfxe_catalogue::card::BoardCard;
@@ -94,6 +95,7 @@ pub fn face_of(facts: &BoardCard, ident: Option<(&str, &str, &str)>, image: &str
             .iter()
             .map(|fs| fs.iter().copied().map(function_of).collect())
             .collect(),
+        titles: titles_of(&f.titles),
         names,
         lcd_w: f.lcd[0],
         lcd_h: f.lcd[1],
@@ -109,6 +111,15 @@ pub fn face_of(facts: &BoardCard, ident: Option<(&str, &str, &str)>, image: &str
         abilities: abilities_of(f.abilities),
         ..Face::default()
     }
+}
+
+/// The words a phone's user guide has for its keys where they are the guide's own, as the app's face carries them: a
+/// key's or `None`, in key order; nothing at all where the guide names every key as the apps do.
+fn titles_of(titles: &[Option<&'static str>]) -> Vec<Option<String>> {
+    if titles.iter().all(Option::is_none) {
+        return Vec::new();
+    }
+    titles.iter().map(|t| t.map(str::to_owned)).collect()
 }
 
 /// The main display's glass, as the app's face carries it.
@@ -156,6 +167,7 @@ const fn abilities_of(a: ngfxe_catalogue::face::FaceAbilities) -> FaceAbilities 
         files: a.files,
         content: a.content,
         camera: a.camera,
+        packet_data: a.packet_data,
     }
 }
 
@@ -244,5 +256,17 @@ mod tests {
             let carried = super::function_of(f);
             assert_eq!(serde_json::to_value(carried).expect("a word"), f.word(), "{f:?}");
         }
+    }
+
+    /// A key the guide names in words of its own carries them, in key order beside the others' `None`; a phone whose
+    /// guide names every key as the apps do carries none.
+    #[test]
+    fn a_guides_own_words_for_a_key_are_carried() {
+        assert_eq!(
+            super::titles_of(&[None, Some("Navi key"), None]),
+            [None, Some(String::from("Navi key")), None]
+        );
+        assert!(super::titles_of(&[None, None]).is_empty());
+        assert!(super::titles_of(&[]).is_empty());
     }
 }

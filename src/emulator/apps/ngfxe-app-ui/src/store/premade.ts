@@ -21,6 +21,12 @@ export function catalogRows(c: ImageOffer | null): ImageOfferRow[] {
   return c?.groups.flatMap((g) => g.rows) ?? [];
 }
 
+/** How large the image `i` of the library is: its registry row's size where it came from one (every memory of a phone
+ *  with more than one), else its file's. */
+export function imageSize(s: Pick<AppState, "images">, i: { key: string; size: number }): number {
+  return catalogRows(s.images.catalog).find((r) => r.key === i.key)?.size ?? i.size;
+}
+
 const isAbort = (e: unknown): boolean => e instanceof Error && e.name === "AbortError";
 
 /** The most a new image waits to be listed by the library after its download ends, ms (it is, a moment after). */

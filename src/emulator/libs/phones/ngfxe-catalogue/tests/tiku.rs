@@ -10,6 +10,7 @@
 #![cfg(feature = "upp")] // the upp family beside it, whose lines come first
 
 use ngfxe_catalogue::face::board_face;
+use ngfxe_catalogue::held::{HELD_BACK, HeldBack, held_back};
 use ngfxe_catalogue::support::table_of;
 use ngfxe_catalogue::{CATALOGUE, Catalogue, FirmwareIdentity, RefusalKind, modelled};
 use ngfxe_desc::{Board, BuildStatus, FamilyStatus, ImageRole, SwVersion};
@@ -198,9 +199,10 @@ fn a_family_being_brought_up_reaches_no_table() {
     assert_eq!(WITH_TIKU.modelled(&rh12::RH12_0660), Ok(()));
 }
 
-/// The readers read it by its roles: a face on each board (its display's 128 × 128 view, its key set's 24 keys in
-/// order with the power key's function, no plug), its `--board list` lines after the `upp` boards', and no support
-/// table row; the `upp` family's lines and rows are unchanged beside it.
+/// The readers read it by its roles: a face on each board (its display's 128 × 128 view, its key set's 28 keys in
+/// order, the power key's and the plugs' functions, its connectors each with the plug key it goes by), its `--board
+/// list` lines after the `upp` boards', and no support table row; the `upp` family's lines and rows are unchanged
+/// beside it.
 #[test]
 fn the_readers_read_it_by_its_roles() {
     let b = &rh12::RH12_0660;
@@ -211,7 +213,7 @@ fn the_readers_read_it_by_its_roles() {
             face.keys,
             [
                 "volup", "voldown", "left", "lsk", "1", "2", "3", "send", "up", "4", "5", "6", "end", "down", "7", "8",
-                "9", "right", "rsk", "*", "0", "#", "select", "power",
+                "9", "right", "rsk", "*", "0", "#", "select", "power", "charger", "headset", "hook", "simout",
             ]
         );
         let functions: Vec<(&str, &[ngfxe_catalogue::face::KeyFunction])> = face
@@ -221,8 +223,23 @@ fn the_readers_read_it_by_its_roles() {
             .filter(|(_, f)| !f.is_empty())
             .map(|(k, f)| (*k, *f))
             .collect();
-        assert_eq!(functions, [("power", &[ngfxe_catalogue::face::KeyFunction::Power][..])]);
-        assert!(face.plugs.iter().all(|p| !p), "no plug yet");
+        use ngfxe_catalogue::face::KeyFunction as F;
+        assert_eq!(
+            functions,
+            [
+                ("power", &[F::Power][..]),
+                ("charger", &[F::Charger][..]),
+                ("headset", &[F::Headset][..]),
+                ("hook", &[F::Hook][..]),
+                ("simout", &[F::SimOut][..]),
+            ]
+        );
+        let plugs: Vec<&str> = (face.keys.iter().zip(&face.plugs))
+            .filter(|(_, p)| **p)
+            .map(|(k, _)| *k)
+            .collect();
+        assert_eq!(plugs, ["charger", "headset", "simout"]);
+        assert_eq!(ngfxe_catalogue::connectors::check(board), Vec::<String>::new());
     }
     let list = WITH_TIKU.board_list();
     assert_eq!(list_lines(&list, b.id), Some(LIST));
@@ -280,4 +297,23 @@ fn a_node_s_media_are_its_parts_by_their_roles() {
         (rh12::MMC.node.id, rh12::MMC.name, rh12::MMC.source),
         ("tiku", "mmc", MediaSource::Handset)
     );
+}
+
+/// The models a build without the family names (`ngfxe_catalogue::held`) are the families' own: every product of every
+/// family in bring-up, by its designator and its marketing name, and no other.
+#[test]
+fn the_models_a_build_may_leave_out_are_those_of_the_families_in_bring_up() {
+    let want: Vec<HeldBack> = WITH_TIKU
+        .families
+        .iter()
+        .filter(|f| f.status == FamilyStatus::Bringup)
+        .flat_map(|f| f.products.iter())
+        .map(|p| HeldBack {
+            product: p.designator,
+            model: p.model_name(),
+        })
+        .collect();
+    assert_eq!(HELD_BACK, want.as_slice());
+    assert_eq!(held_back("RH-12").map(|h| h.model), Some("Nokia 6230"));
+    assert_eq!(held_back("RH-20"), None);
 }

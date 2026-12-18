@@ -33,8 +33,11 @@ import { PhoneThumb } from "./PhoneThumb";
 import { cardFiles, hostCan } from "../../store/can";
 import { useApp, useAppStore, useCan } from "../../store/context";
 import { panelOf } from "../../store/store";
-import { phoneFirmware } from "../../store/phones";
-import { EXPORT_ALL, EXPORT_INSTANCE, FILES_TITLE } from "../../model/files/words";
+import { phoneFirmware, phoneSkin } from "../../store/phones";
+import { CARD_TITLE, EXPORT_ALL, EXPORT_INSTANCE, FILES_TITLE } from "../../model/files/words";
+import { MemoryCardIcon } from "../../shared/picture/cardIcon";
+import { isEarly } from "../../model/library/families";
+import { modelName, notYet } from "../../model/library/models";
 import { count } from "../../model/library/words";
 import { dspWord, lastUsed } from "../../model/library/cardWords";
 
@@ -46,6 +49,8 @@ function PhoneMenu({ p }: { p: PhoneCard }) {
   const exports = useCan("export");
   const hostFiles = useApp((s) => hostCan(s, "host_files"));
   const files = useApp((s) => cardFiles(s, p));
+  // a model still being brought up whose content is not shown yet says so
+  const notShown = useApp((s) => !cardFiles(s, p) && hostCan(s, "phone_files") && isEarly(p.product));
   const act = store.getState;
   return (
     <Menu>
@@ -88,7 +93,25 @@ function PhoneMenu({ p }: { p: PhoneCard }) {
               <FolderIcon /> {FILES_TITLE}…
             </MenuItem>
           </>
+        ) : notShown ? (
+          <>
+            <MenuSeparator />
+            <MenuItem disabled>
+              <FolderIcon />
+              <MenuItemText title={`${FILES_TITLE}…`} note={notYet(modelName(p.model, p.product))} />
+            </MenuItem>
+          </>
         ) : null}
+        {p.card_slot === undefined ? null : (
+          <MenuItem
+            data-memory-card-item=""
+            onSelect={() => {
+              act().showCard(p.key);
+            }}
+          >
+            <MemoryCardIcon /> {CARD_TITLE}…
+          </MenuItem>
+        )}
         <MenuSeparator />
         <MenuItem
           onSelect={() => {
@@ -154,6 +177,8 @@ function PhoneMenu({ p }: { p: PhoneCard }) {
 function Row({ p }: { p: PhoneCard }) {
   const store = useAppStore();
   const panel = useApp((s) => panelOf(s.library, p.key));
+  // the look it last chose, as it starts with it
+  const skin = useApp((s) => phoneSkin(s, p.key));
   const waiting = useApp((s) => s.waiting !== null && s.selected === p.key);
   const busy = useApp((s) => s.dspBusy);
   // stopped to be deleted (*Stop and delete this phone instance*): said, nothing offered meanwhile
@@ -187,7 +212,7 @@ function Row({ p }: { p: PhoneCard }) {
     <ActionRow
       aria-label={p.name}
       data-phone={p.key}
-      lead={<PhoneThumb panel={panel} ok={p.why === null} size={THUMB} />}
+      lead={<PhoneThumb panel={panel} skin={skin} ok={p.why === null} size={THUMB} />}
       info={
         <div
           className="flex min-w-0 flex-col gap-0.5"

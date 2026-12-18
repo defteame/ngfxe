@@ -169,6 +169,7 @@ trials! {
     the_sim_is_kept_on_nhl4jx_v0541 => "nhl4jx-v0541";
     the_sim_is_kept_on_rh37_v0622 => "rh37-v0622";
     the_sim_is_kept_on_npl5_v0317 => "npl5-v0317";
+    the_sim_is_kept_on_rm30_v0522 => "rm30-v0522";
     the_sim_is_kept_on_rh19_v0631 => "rh19-v0631";
     the_sim_is_kept_on_nhm7_v0620 => "nhm7-v0620";
 }

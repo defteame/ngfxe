@@ -10,7 +10,7 @@ use crate::native::inputs;
 use ngfxe_app_model::command::{Notice, PhoneState};
 use ngfxe_app_model::content::Via;
 use ngfxe_app_model::folder;
-use ngfxe_app_model::options::{KEEP_SOUNDS_DESKTOP, PhoneOptions, SimChoice};
+use ngfxe_app_model::options::{KEEP_SOUNDS_DESKTOP, PhoneOptions, SimChoice, computer_time};
 use ngfxe_app_proto::library::RestartFrom;
 use ngfxe_app_proto::protocol::{DspMode, Event};
 use ngfxe_app_shell::cards::RowKey;
@@ -25,7 +25,6 @@ use super::phones;
 use super::{Core, KEEPER_WAIT, Pace, slash};
 use crate::driver;
 use crate::dsp;
-use crate::kept::CARD_UNREAD;
 use ngfxe_app_shell::kept;
 use ngfxe_app_shell::launch as plan;
 use ngfxe_app_shell::native::launch;
@@ -82,24 +81,34 @@ fn kept_suites(dir: &PhoneDir) -> Vec<driver::KeptSuite> {
         .collect()
 }
 
-/// The card's file beside the kept die `die` made sure of before a start: nothing to say, or that it held no card and was
-/// moved aside.
+/// The file of `own` (the SIM card's contents, the memory card) beside the kept die `die` made sure of before a start: nothing to
+/// say, or that it held none and was moved aside.
 ///
 /// # Errors
 /// What the start is refused with: it is there and does not read, or does not move.
-fn card_ready(die: &Path) -> Result<Option<Notice>, String> {
-    use ngfxe_emu_session::open::media::{SIM, beside, card};
+fn card_ready(die: &Path, own: &crate::kept::Own) -> Result<Option<Notice>, String> {
+    use ngfxe_emu_session::open::media::beside;
     use ngfxe_host::files::{ReadError, read_again, set_aside};
-    let at = beside(&die.display().to_string(), SIM);
+    let at = beside(&die.display().to_string(), own.slot);
     match read_again(&at, None) {
         Err(ReadError::Missing) => return Ok(None),
-        Ok(b) if card(&b).is_ok() => return Ok(None),
+        Ok(b) if (own.holds)(&b) => return Ok(None),
         Ok(_) => {}
-        Err(_) => return Err(CARD_UNREAD.to_owned()),
+        Err(_) => return Err(own.unread.to_owned()),
     }
-    let aside = set_aside(Path::new(&at)).map_err(|_| CARD_UNREAD.to_owned())?;
+    let aside = set_aside(Path::new(&at)).map_err(|_| own.unread.to_owned())?;
     let name = aside.file_name().unwrap_or_default().to_string_lossy();
-    Ok(Some(crate::kept::card_is_new(&name)))
+    Ok(Some((own.aside)(&name)))
+}
+
+/// The cards in `dir` as they were before a start from a snapshot changed them (`card`), where the phone did not start.
+fn card_back(dir: &PhoneDir, card: &crate::kept::CardAtStart) {
+    if card.put.is_some() {
+        let _ = std::fs::remove_file(dir.card());
+    }
+    if card.take_out {
+        let _ = dir.move_cards(&[folder::CardStep::PutBack], None);
+    }
 }
 
 impl Core {
@@ -160,8 +169,13 @@ impl Core {
         }
         // the card's file is written with each kept state: one that holds no card is moved aside first, and one that is
         // there and does not read is no new card (a phone with no card in it never writes the file)
-        if o.keep_state && o.sim != SimChoice::None {
-            match card_ready(&dir.die()) {
+        let sim = (o.sim != SimChoice::None).then_some(&crate::kept::SIM_CARD);
+        for own in sim
+            .into_iter()
+            .chain([&crate::kept::MEMORY_CARD])
+            .filter(|_| o.keep_state)
+        {
+            match card_ready(&dir.die(), own) {
                 Ok(None) => {}
                 Ok(Some(n)) => self.notice(n),
                 Err(why) => return self.refuse(vec![why]),
@@ -171,6 +185,11 @@ impl Core {
             Ok(l) => l,
             Err(why) => return self.refuse(vec![why]),
         };
+        // the network's time: the computer's clock and zone as the phone starts, in the session's options (so its
+        // replay log holds them)
+        let (offset, dst) = ngfxe_host::local::zone();
+        let now = i64::try_from(ngfxe_app_shell::native::folders::unix_now()).unwrap_or(0);
+        l.options.net.cell.time = computer_time(now, offset, dst);
         // what the phone was made as, where today's defaults differ
         if is_phone && let Some(r) = phones::record_of(&dir) {
             let resolved = img.machine.as_ref().map_or("", |m| m.board_id.as_str());
@@ -217,7 +236,8 @@ impl Core {
         // does
         // the desktop keeps no captured sounds until a person turns it on: off, the folder's are let go
         let takes = prune_takes(&dir, o.sounds_kept_at(KEEP_SOUNDS_DESKTOP));
-        let bytes = match std::fs::read(&l.from) {
+        // a replay's copy is read from its packed copy beside the name (`launch::read_from`)
+        let bytes = match launch::read_from(&l.from) {
             Ok(b) => b,
             Err(e) => return self.refuse(vec![format!("cannot read {}: {e}", l.from.display())]),
         };
@@ -236,12 +256,16 @@ impl Core {
         }
         self.save_recent();
         let mut options = Box::new(l.options);
-        let replay_dir = launch::next_replay(&dir);
+        // the newest replays kept, and any older one whose start (its die, and its card) a kept snapshot was taken on
+        let wanted: Vec<_> = snapshots_of(&dir).iter().filter_map(|s| phones::start_of(s)).collect();
+        let replay_dir = launch::next_replay(&dir, &wanted);
         // a session from the kept die opens from the replay's copy of it, so its log names a file that stays; so does
-        // one from a snapshot, so the snapshots taken in it find their die (`ngfxe_app_shell::startdie`)
-        if plan::copies_start(l.from_kept_die, snap.is_some(), whole_start) {
+        // one from a snapshot, so the snapshots taken in it find their die (`ngfxe_app_shell::startdie`). The copy is
+        // kept packed beside the name the log gives, with its hash (`launch::keep_start`)
+        let card = img.whole_die && dir.card().is_file();
+        if plan::copies_start(l.from_kept_die, snap.is_some(), whole_start, card) {
             let copy = replay_dir.join(folder::START_DIE);
-            if write_atomic(&copy, &bytes).is_ok() {
+            if launch::keep_start(&copy, &bytes).is_ok() {
                 options.media.image = Some(ImageSource::Flash(HostPath(copy.display().to_string())));
             }
         }
@@ -251,15 +275,47 @@ impl Core {
         let xlat = inputs::xlat_profiles(&options, &dir, &self.roots, &img.path, &bytes);
         let mut inputs = Box::new(inputs::host_inputs(&options, bytes));
         // the SIM card and a die's other media from beside the die it starts from, where it opens from a copy of it
-        inputs::media_from(&mut inputs, &options, &l.from);
+        inputs::media_from(
+            &mut inputs,
+            &options,
+            &l.from,
+            snap.is_none().then(|| dir.card()).as_deref(),
+        );
+        // the replays' cards no folder names any more, now that this start's names its own
+        launch::sweep_cards(&dir);
         if let Some(s) = &snap {
             options.snapshots.restore = Some(HostPath(s.display().to_string()));
             inputs.restore = Some(
                 std::fs::read(s).map_err(|e| refused(BlobKind::Restore, &s.display().to_string(), &e.to_string())),
             );
         }
+        // the card in the phone's folder, where the snapshot has another
+        let mut card = crate::kept::CardAtStart::default();
+        if o.keep_state && snap.is_some() {
+            let now = std::fs::read(dir.card()).ok();
+            card = match crate::kept::card_at_start(&inputs, now.as_deref(), dir.card_out().exists()) {
+                Ok(c) => c,
+                Err(why) => return self.refuse(vec![why.to_owned()]),
+            };
+            // the card that is in kept first; nothing goes over it
+            let said =
+                |why: String| format!("The phone's memory card can't be moved now ({why}): try again in a moment");
+            if card.take_out
+                && let Err(why) = dir.move_cards(&[folder::CardStep::TakeOut], None)
+            {
+                return self.refuse(vec![said(why)]);
+            }
+            if let Some(b) = &card.put
+                && let Err(why) = write_atomic(&dir.card(), b)
+            {
+                card_back(&dir, &card);
+                return self.refuse(vec![said(why)]);
+            }
+        }
         let xlat_profiles: Vec<(String, u32)> = xlat.kept.iter().map(|(p, n)| (slash(p), *n)).collect();
         inputs.dsp_xlat_profile = xlat.warm;
+        // the translators' store kept for this phone and build: taken, and written again as it grows
+        let xlat_store = inputs::xlat_store(&self.roots, &dir, &mut inputs, self.build());
         // the PC tools' links open once the phone runs
         let ports = driver::Ports::take(&mut options, Vec::new());
         // the face, with the installed skin packages that fit its board listed too (both hosts' rule)
@@ -285,6 +341,7 @@ impl Core {
             // an app session never keeps the person's live media (personal data)
             keep_live: false,
             xlat_profiles,
+            xlat_store,
             plugs: l.plugs,
             sensors: l.sensors,
             takes,
@@ -326,6 +383,8 @@ impl Core {
                 }
                 let mut p = p;
                 p.audio_queue(ngfxe_app_shell::native::audiofile::read(&self.roots.config));
+                p.audio_adaptive(ngfxe_app_shell::native::audiofile::read_adaptive(&self.roots.config));
+                p.audio_floor(self.floor_ms);
                 // this computer's camera and microphone asked for on demand: the phone's use of them watched
                 p.watch_uses(o.asks());
                 self.phone = Some(Box::new(p));
@@ -337,10 +396,17 @@ impl Core {
                 self.live_open();
                 self.files_reopened();
                 self.pace = Pace::Run;
+                if let Some(n) = card.said.take() {
+                    self.notice(n);
+                }
+                if card.moves() {
+                    self.cards_again(&dir);
+                }
             }
             Err(lines) => {
                 self.running.store(false, std::sync::atomic::Ordering::Relaxed);
                 let _ = self.services.keeper.flush(KEEPER_WAIT);
+                card_back(&dir, &card);
                 self.refuse(lines);
             }
         }
@@ -352,34 +418,44 @@ mod tests {
     use super::*;
     use ngfxe_testkit::scratch::TempDir;
 
-    /// A card's file before a start: none is a new card; one that holds a card is left; one that does not is moved aside,
-    /// over none moved before, and said; one that is there and does not read refuses the start and stays as it is.
+    /// A card's file before a start: none is a new card, or none in; one that holds a card is left; one that does not is moved
+    /// aside, over none moved before, and said; one that is there and does not read refuses the start and stays as it is.
     #[test]
     fn a_card_s_file_is_never_taken_for_none() {
-        let scratch = TempDir::new("native-card").unwrap();
-        let die = scratch.path().join("die.nor");
-        let at = scratch.path().join("die.sim");
-        assert!(card_ready(&die).unwrap().is_none());
-        ngfxe_host::files::write(&at.display().to_string(), b"NGSC\x01").unwrap();
-        assert!(card_ready(&die).unwrap().is_none() && at.exists());
-        // of a later ngfxe, then damaged
-        for (n, (bytes, name)) in [(&b"NGSC\x02abc"[..], "die.sim.bad"), (b"", "die.sim.bad2")]
-            .into_iter()
-            .enumerate()
-        {
-            ngfxe_host::files::write(&at.display().to_string(), bytes).unwrap();
-            let said = card_ready(&die).unwrap().expect("said");
-            assert!(
-                said.error && said.text.ends_with(&format!("as {name}.")),
-                "{n}: {}",
-                said.text
-            );
-            assert!(!at.exists());
-            assert_eq!(std::fs::read(scratch.path().join(name)).unwrap(), bytes);
+        let memory = ngfxe_card::Image::blank(ngfxe_card::SECTORS_32_MB).unwrap().to_file();
+        let mut cut = memory.clone();
+        cut.pop();
+        for (own, good, bad) in [
+            (
+                &crate::kept::SIM_CARD,
+                b"NGSC".to_vec(),
+                [b"NGSCabc".to_vec(), Vec::new()],
+            ),
+            (&crate::kept::MEMORY_CARD, memory, [cut, Vec::new()]),
+        ] {
+            let scratch = TempDir::new("native-card").unwrap();
+            let die = scratch.path().join("die.nor");
+            let at = scratch.path().join(format!("die.{}", own.slot));
+            assert!(card_ready(&die, own).unwrap().is_none());
+            ngfxe_host::files::write(&at.display().to_string(), &good).unwrap();
+            assert!(card_ready(&die, own).unwrap().is_none() && at.exists());
+            // of a later ngfxe or damaged, then empty
+            for (bytes, name) in bad.iter().zip(["bad", "bad2"]) {
+                let name = format!("die.{}.{name}", own.slot);
+                ngfxe_host::files::write(&at.display().to_string(), bytes).unwrap();
+                let said = card_ready(&die, own).unwrap().expect("said");
+                assert!(
+                    said.error && said.text.ends_with(&format!("as {name}.")),
+                    "{}",
+                    said.text
+                );
+                assert!(!at.exists());
+                assert_eq!(&std::fs::read(scratch.path().join(name)).unwrap(), bytes);
+            }
+            // a folder there stands for a file no program opens
+            std::fs::create_dir(&at).unwrap();
+            assert_eq!(card_ready(&die, own).unwrap_err(), own.unread);
+            assert!(at.is_dir());
         }
-        // a folder there stands for a file no program opens
-        std::fs::create_dir(&at).unwrap();
-        assert_eq!(card_ready(&die).unwrap_err(), CARD_UNREAD);
-        assert!(at.is_dir());
     }
 }

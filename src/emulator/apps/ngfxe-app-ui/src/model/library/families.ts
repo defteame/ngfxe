@@ -3,7 +3,7 @@
 // which a model is of, whether the library holds a family's phones or images, and a family's model's name for the
 // words.
 
-import { FAMILIES, familyOfBuild, familyOfProduct } from "@ngfxe/core";
+import { FAMILIES, familyOfBoard, familyOfBuild, familyOfProduct } from "@ngfxe/core";
 
 import type { Library, Support } from "../../core/types";
 
@@ -13,8 +13,9 @@ export function familyOfferedFor(product: string | null | undefined, offered: re
   return f !== null && offered.includes(f) ? f : null;
 }
 
-/** Whether the library holds a phone or an image of `family`: by its model, or by the build its factory made (a core
- *  that runs today's modules identifies none of the family's images, but lists their builds). */
+/** Whether the library holds a phone or an image of `family`: by its model, by the build its factory made (a core
+ *  that runs today's modules identifies none of the family's images, but lists their builds), or by the board a phone
+ *  was made as (one brought in whose image is not here: today's core names it from the phone's record). */
 export function familyHeld(lib: Library, family: string): boolean {
   const ofImage = (i: Library["images"][number]) =>
     familyOfProduct(i.product) === family || (i.build !== "" && familyOfBuild(i.build) === family);
@@ -22,20 +23,23 @@ export function familyHeld(lib: Library, family: string): boolean {
   return (
     images.length > 0 ||
     lib.phones.some(
-      (p) => familyOfProduct(p.product) === family || (p.image != null && images.some((i) => i.key === p.image)),
+      (p) =>
+        familyOfProduct(p.product) === family ||
+        familyOfBoard(p.board) === family ||
+        (p.image != null && images.some((i) => i.key === p.image)),
     )
   );
 }
 
-/** The family the phone `key` is of, where the page offers it apart (`offered`): by its model, or by the build of the
- *  image it was made from; null for one of today's. */
+/** The family the phone `key` is of, where the page offers it apart (`offered`): by its model, by the build of the
+ *  image it was made from, or by the board it was made as; null for one of today's. */
 export function familyOfPhone(lib: Library, key: string, offered: readonly string[]): string | null {
   const p = lib.phones.find((x) => x.key === key);
   if (!p) return null;
   const byModel = familyOfferedFor(p.product, offered);
   if (byModel !== null) return byModel;
   const build = lib.images.find((i) => i.key === p.image)?.build ?? "";
-  const f = build === "" ? null : familyOfBuild(build);
+  const f = (build === "" ? null : familyOfBuild(build)) ?? familyOfBoard(p.board);
   return f !== null && offered.includes(f) ? f : null;
 }
 

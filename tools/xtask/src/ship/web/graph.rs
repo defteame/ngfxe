@@ -9,8 +9,8 @@ use std::path::Path;
 use anyhow::Result;
 
 use super::modules::{
-    FACTORY_LLE_FEATURES, FACTORY_TIKU_FEATURES, LLE_FEATURES, MODULES, STUDIO_ENGINE_FEATURES, STUDIO_FEATURES,
-    TIKU_FEATURES,
+    FACTORY_LLE_FEATURES, FACTORY_TIKU_FEATURES, LLE_FEATURES, MODULES, PC_FEATURES, STUDIO_ENGINE_FEATURES,
+    STUDIO_FEATURES, TIKU_FEATURES,
 };
 use crate::util::policy;
 use crate::util::process::cargo_capture;
@@ -286,7 +286,7 @@ pub(super) fn check_graphs(root: &Path) -> Result<bool> {
     }
     // the PC's own module: the PC's engines and the install flow — no session nor machine (the other module's), no GUI
     // crate
-    let pc_graph = wasm_graph(root, "ngfxe-web-pc", &[])?;
+    let pc_graph = wasm_graph(root, "ngfxe-web-pc", PC_FEATURES)?;
     let pc_names: Vec<&str> = pc_graph.iter().map(|(n, _)| n.as_str()).collect();
     let pc_egui: Vec<&str> = pc_names.iter().copied().filter(|n| GUI_STACK.contains(n)).collect();
     let machine_in: Vec<&str> = pc_names

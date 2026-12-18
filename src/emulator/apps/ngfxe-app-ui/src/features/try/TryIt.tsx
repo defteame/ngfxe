@@ -11,6 +11,7 @@ import { Card } from "@ngfxe/ui-kit/components/card";
 import { Callout, Progress, Spinner } from "@ngfxe/ui-kit/components/form";
 
 import { tryFailureWords } from "../../model/library/tryIt";
+import { EARLY_NOTE } from "../../model/library/models";
 import { transferText } from "../../model/library/readyMadeWords";
 import { useApp, useAppStore, useWhere } from "../../store/context";
 import type { TryStage } from "../../store/state";
@@ -106,6 +107,7 @@ export function TryIt() {
         <h1 id="ngfxe-try-h" className="mt-1 font-heading text-page-title font-semibold tracking-tight">
           Getting your {model} ready
         </h1>
+        {t.early ? <Callout data-early="">{EARLY_NOTE}</Callout> : null}
         <p className="flex items-center gap-2 text-muted-foreground" role="status">
           <Spinner aria-hidden="true" /> {doing(t.stage, model)}
         </p>

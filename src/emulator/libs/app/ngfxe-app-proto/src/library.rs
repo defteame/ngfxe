@@ -77,6 +77,20 @@ impl ImageSource {
     }
 }
 
+/// A phone's memory card slot.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct CardSlot {
+    /// The card in it: its size, bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub card: Option<u64>,
+    /// The card taken out last, which can be put back: its size, bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub out: Option<u64>,
+}
+
 /// A phone as *Phone instances* lists it: every phone folder, named.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -91,7 +105,8 @@ pub struct PhoneCard {
     pub product: String,
     /// The hardware revision it runs as, for people (`HWID 0901`); empty when the model has one only.
     pub revision: String,
-    /// The board id of that revision (the catalogue's).
+    /// The board id of that revision (the catalogue's); where nothing here identifies its image, the board its record
+    /// says it was made as (a family's whose machine this host does not run: the page tells the family by it).
     pub board: String,
     /// The firmware, for people (`V 04.08`).
     pub firmware: String,
@@ -120,6 +135,10 @@ pub struct PhoneCard {
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
     pub files: bool,
+    /// Its memory card slot, where the model has one (*Memory card…*).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub card_slot: Option<CardSlot>,
 }
 
 /// A flash image as the model pages, *Files no phone can run* and *New phone* show it.
@@ -166,6 +185,11 @@ pub struct ImageCard {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub variant: Option<ImageVariant>,
+    /// The medium kept beside it, by its size in bytes, where one came with it: the 6230's NAND (its Gallery), picked
+    /// or dropped with its NOR, or beside a die's; omitted where none lies beside it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub media: Option<u64>,
 }
 
 /// The kind of an image's refusal ([`ImageCard::refusal`]).
@@ -203,6 +227,9 @@ pub enum Trial {
     /// An untested version: phone software the emulator's tests never ran (a version no build registers, whatever its
     /// variant); built through the factory's checks by its product's package rule.
     NotTested,
+    /// Not fully tested: a build being brought up, whatever its variant, whose tests cover part of it; built through
+    /// the factory's checks.
+    NotFullyTested,
 }
 
 /// A phone's snapshot ([`crate::protocol::Event::Snapshots`]).

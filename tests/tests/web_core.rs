@@ -813,6 +813,42 @@ fn a_card_that_cannot_be_read_is_never_replaced() {
     }
 }
 
+/// A memory card's files changed in the browser's core (`node-card.ts`), the TIKU family's module holding the phone: files
+/// go onto its card into a folder, one beside a file of its name numbered, and one is deleted, each changed by a files
+/// worker of the page's on the card's file the core read and put back by the core, and *Phone content* lists the card as it
+/// then is; too much for the card, and a file no longer there, are turned down with the card's file as it was.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_memory_card_s_files_change_in_the_browser_as_a_card_reader_changes_them() {
+    let test = "web_core::a_memory_card_s_files_change_in_the_browser_as_a_card_reader_changes_them";
+    let Some(die) = ngfxe_tests::die_or_skip(test, "rh12-v0550") else {
+        return;
+    };
+    let parts = ["ngfxe_web_machine_tiku_bg.wasm", "ngfxe_web_files_bg.wasm"];
+    let Some(dist) = dist_or_skip(test, &parts, "web build") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else { return };
+    let out = Command::new(&node)
+        .arg(repo_root().join("src/emulator/libs/app/ngfxe-core/test/node-card.ts"))
+        .arg("--wasm")
+        .arg(&dist)
+        .arg("--die")
+        .arg(&die)
+        .output()
+        .expect("node runs");
+    let text = String::from_utf8_lossy(&out.stdout);
+    let line = text.lines().rev().find(|l| l.starts_with('{')).unwrap_or_else(|| {
+        panic!(
+            "{test}: no answer from node-card.ts: {text} {}",
+            String::from_utf8_lossy(&out.stderr)
+        )
+    });
+    let r: serde_json::Value = serde_json::from_str(line).unwrap_or_else(|e| panic!("{test}: {e}: {line}"));
+    say(&format!("{test}: {r}"));
+    assert_eq!(r["ok"], true, "{test}: {r}");
+}
+
 /// A running phone's cable in the web core (`node-personal.ts`): a text from the network read with the phone's other
 /// lists, a picture put into the photos' folder and deleted by the listing of the flash, an export with the messages, and
 /// the text still unread on the SIM card after the phone was stopped and started again.
@@ -1384,6 +1420,54 @@ fn deleting_never_takes_the_kept_usage_below_zero() {
     assert_eq!(checks["all_cleared"], true, "{test}: Clear all data left files: {r}");
     assert_eq!(checks["phone_gone"], true, "{test}: the phone's files are left: {r}");
     assert_eq!(checks["images_gone"], true, "{test}: the image's file is left: {r}");
+    assert_eq!(r["ok"], true, "{test}: {r}");
+}
+
+/// The translators' stores in the browser while none is written or taken (`opfs-store.ts`: the LLE module on the OPFS
+/// stand-in, handed its build's identity as the worker script hands it; `xlat_store::WRITTEN`, `TAKEN`): a phone that
+/// runs and closes twice writes no store and takes none; two an earlier build wrote (the phone's, a gone phone's) are
+/// counted in the start-up cache where they lie and as leftovers; the phone deleted takes its own along, *Remove
+/// leftovers* the other, and the start-up cache cleared with none running leaves nothing.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_phone_writes_no_translators_store_and_earlier_ones_are_leftovers() {
+    let test = "web_core::a_phone_writes_no_translators_store_and_earlier_ones_are_leftovers";
+    let Some(die) = ngfxe_tests::die_or_skip(test, "rh20-0408") else {
+        return;
+    };
+    let Some(dist) = dist_or_skip(test, &["app/index.html", "ngfxe_web_core_lle_bg.wasm"], "web build") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else { return };
+    let out = Command::new(&node)
+        .arg(repo_root().join("src/emulator/libs/app/ngfxe-core/test/opfs-store.ts"))
+        .arg("--wasm")
+        .arg(&dist)
+        .arg("--image")
+        .arg(&die)
+        .output()
+        .expect("node runs");
+    let text = String::from_utf8_lossy(&out.stdout);
+    let line = text.lines().rev().find(|l| l.starts_with('{')).unwrap_or_else(|| {
+        panic!(
+            "{test}: no answer from opfs-store.ts: {text} {}",
+            String::from_utf8_lossy(&out.stderr)
+        )
+    });
+    let r: serde_json::Value = serde_json::from_str(line).unwrap_or_else(|e| panic!("{test}: {e}: {line}"));
+    say(&format!("{test}: {r}"));
+    for check in [
+        "phone_folder",
+        "none_written",
+        "none_taken_at_the_next_opening",
+        "counted_where_they_lie",
+        "earlier_builds_leftovers",
+        "deleted_with_the_phone",
+        "removed_with_the_leftovers",
+        "cleared_with_none_running",
+    ] {
+        assert_eq!(r["checks"][check], true, "{test}: {check}: {r}");
+    }
     assert_eq!(r["ok"], true, "{test}: {r}");
 }
 

@@ -92,7 +92,7 @@ pub struct SerialPort {
     pub hdr: u32,
     /// The data's low half.
     pub ldr: u32,
-    /// The address register's start bit.
+    /// The address register's start bit; 0 for a unit whose every write of it starts a frame.
     pub start: u16,
     /// The address register's address field.
     pub addr: u16,
@@ -341,7 +341,8 @@ impl Latches {
         transfer: impl FnOnce(u8, u8, u32) -> Option<u32>,
     ) {
         let ar = value as u16;
-        if a.off & !1 != port.ar || ar & port.start == 0 || Side::of(a, self.dsp) != Side::Dsp {
+        let started = port.start == 0 || ar & port.start != 0;
+        if a.off & !1 != port.ar || !started || Side::of(a, self.dsp) != Side::Dsp {
             return;
         }
         let word = |off: u32| self.latch_at(off).unwrap_or(0);

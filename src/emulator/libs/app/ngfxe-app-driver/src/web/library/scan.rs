@@ -216,13 +216,28 @@ async fn scan(w: &Shared, store: &Store) -> Scan {
     }
 }
 
+/// The images of `images/` by name: each file but a medium kept beside another (the 6230's NAND beside its NOR,
+/// `layout::medium_beside_image`), which goes with its image and is no image of its own.
+async fn images_of(store: &Store) -> Vec<String> {
+    let files: Vec<String> = store
+        .list(IMAGES)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|(name, is_dir)| (!is_dir).then_some(name))
+        .collect();
+    files
+        .iter()
+        .filter(|n| !files.iter().any(|o| layout::medium_beside_image(n, o)))
+        .cloned()
+        .collect()
+}
+
 /// The firmware images in storage, identified: the images added, then each build's current die (by name).
 async fn scan_images(w: &Shared, store: &Store) -> Vec<PhoneImage> {
     let mut images = Vec::new();
-    for (name, is_dir) in store.list(IMAGES).await.unwrap_or_default() {
-        if !is_dir {
-            images.push(Box::pin(identify(w, store, &format!("{IMAGES}/{name}"))).await);
-        }
+    for name in images_of(store).await {
+        images.push(Box::pin(identify(w, store, &format!("{IMAGES}/{name}"))).await);
     }
     let mut dies = Vec::new();
     for (build, is_dir) in store.list(DIES).await.unwrap_or_default() {
@@ -278,18 +293,30 @@ async fn scan_folders(
     (phones, folders)
 }
 
-/// Each firmware image's facts for the cards: its key (its path) and where it came from.
+/// Each firmware image's facts for the cards: its key (its path), where it came from, and the medium kept beside it.
 async fn scan_facts(store: &Store, images: &[PhoneImage]) -> Vec<ImageFacts> {
     let mut facts = Vec::new();
     for img in images {
         let key = img.path.display().to_string();
         facts.push(ImageFacts {
             source: source_of(store, &key).await,
+            media: media_beside(store, &key).await,
             key,
             img: img.clone(),
         });
     }
     facts
+}
+
+/// The size of the medium kept beside the image at `key` (the 6230's NAND beside its NOR, `layout::MEDIA_BESIDE_IMAGE`,
+/// where a session reads it), where one is.
+async fn media_beside(store: &Store, key: &str) -> Option<u64> {
+    for slot in layout::MEDIA_BESIDE_IMAGE {
+        if let Some(n) = size_of(store, &ngfxe_emu_session::open::media::beside(key, slot)).await {
+            return Some(n);
+        }
+    }
+    None
 }
 
 /// The library's model (the native host's panels and cards, over storage).
@@ -425,10 +452,7 @@ pub(in crate::web) async fn refresh(w: &Shared) {
 async fn clean(w: &Shared, store: &Store) {
     let models = intake::Models::read();
     let mut gone = Vec::new();
-    for (name, is_dir) in store.list(IMAGES).await.unwrap_or_default() {
-        if is_dir {
-            continue;
-        }
+    for name in images_of(store).await {
         let path = format!("{IMAGES}/{name}");
         let img = Box::pin(identify(w, store, &path)).await;
         if !models.unusable(&img) {
@@ -438,6 +462,12 @@ async fn clean(w: &Shared, store: &Store) {
         if store.remove(&path).await.is_ok() {
             w.borrow_mut().images.remove(&path);
             w.borrow_mut().recent.remove(&path, false);
+            // with what was kept beside it (the 6230's NAND)
+            for (other, is_dir) in store.list(IMAGES).await.unwrap_or_default() {
+                if !is_dir && layout::medium_beside_image(&other, &name) {
+                    let _ = store.remove(&format!("{IMAGES}/{other}")).await;
+                }
+            }
             gone.push(name);
         }
     }

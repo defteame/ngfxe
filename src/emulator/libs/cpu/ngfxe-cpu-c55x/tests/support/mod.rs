@@ -93,6 +93,9 @@ impl<B: C55xBus> C55xBus for Recorder<B> {
     /// The inner bus's die.
     const CORE: ngfxe_cpu_c55x::CoreFacts = B::CORE;
 
+    fn vector_return(&self) -> ngfxe_cpu_c55x::VectorReturn {
+        self.inner.vector_return()
+    }
     fn fetch(&mut self, addr: u32, buf: &mut [u8]) -> usize {
         self.inner.fetch(addr, buf)
     }

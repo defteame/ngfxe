@@ -31,27 +31,27 @@ brotli = { workspace = true }
 # skins check: the boards, their keys and screens, each product's default; gen products and catalog gen: the one
 # slug and the registered model keys; check-debt: the DSP slots a build declares Null; check-no-model-names: what the
 # catalogue names
-ngfxe-catalogue = { workspace = true, features = ["upp"] }
-ngfxe-catalog-facts = { workspace = true }                 # catalog gen, check and originals
-ngfxe-desc = { workspace = true }                          # new-product: the versions and SoC lines it writes and judges
-ngfxe-bytes = { workspace = true }                         # fixed-offset reads: the guard's cabinet word, code-diff's PE fields
-ngfxe-digest = { workspace = true }                        # SHA-256 and hex: the guard, the records, the catalog's photos
-ngfxe-emu-proto = { workspace = true }                     # gateway image: a request to the built relay as the web core encodes it
-ngfxe-app-model = { workspace = true }                     # app render: the app's environment file read and checked
-ngfxe-site-policy = { workspace = true }                   # app render, web, local-trial, deploy check: the site's one header policy
-ngfxe-ws = { workspace = true }                            # gateway probe-relay: the relay's WebSocket asked as the web core asks it
-ngfxe-images = { workspace = true }                        # check-listings: the notes' rule; deploy: a .tar.gz's gzip member; web size: gzip -9
-ngfxe-images-publish = { workspace = true }                # images: the hosted buckets (S3), the members' keys
-ngfxe-signing = { workspace = true }                       # registry keys: a registry's signing keys made; the catalogue's index signed
-ngfxe-registry = { workspace = true }                      # registry check: the schema and the example held to the index's reader
-ngfxe-update = { workspace = true }                        # release update-manifest: the release's update manifest written as the programs read it
-ngfxe-testkit = { workspace = true }                       # web: the build's stamp, which the GUI suites hold a build to; parity ab and bench --base: their scratch folders; the checks' path globs; the guard's Luhn check
-ngfxe-host = { workspace = true }                          # the host's roots: the repository, the data roots' table and rule, the cache, the corpus; the one atomic write (registry keys); the calendar, the time now; the built-in sounds' folder and manifest names (without its `sounds`: no decoder)
-ngfxe-fw-core = { workspace = true }                       # catalog gen: the kb's table typed (`Generation`, `FamilySlug`, `ImagePlatform`)
-ngfxe-fw-kb = { workspace = true }                         # the kb's `OutOfScope`; check-no-model-names' vocabulary held to its product table (tests)
-regex = { workspace = true }                               # check-compositions and check-residue: their patterns
-memchr = { workspace = true }                              # check-paths and the builds for others: the host-path scan's substring search
-ngfxe-zip = { workspace = true }                           # deploy: a tool's member read out of its release zip; desktop: the portable zips
+ngfxe-catalogue = { workspace = true, features = ["upp", "hosted-images"] }
+ngfxe-catalog-facts = { workspace = true }                                  # catalog gen, check and originals
+ngfxe-desc = { workspace = true }                                           # new-product: the versions and SoC lines it writes and judges
+ngfxe-bytes = { workspace = true }                                          # fixed-offset reads: the guard's cabinet word, code-diff's PE fields
+ngfxe-digest = { workspace = true }                                         # SHA-256 and hex: the guard, the records, the catalog's photos
+ngfxe-emu-proto = { workspace = true }                                      # gateway image: a request to the built relay as the web core encodes it
+ngfxe-app-model = { workspace = true }                                      # app render: the app's environment file read and checked
+ngfxe-site-policy = { workspace = true }                                    # app render, web, local-trial, deploy check: the site's one header policy
+ngfxe-ws = { workspace = true }                                             # gateway probe-relay: the relay's WebSocket asked as the web core asks it
+ngfxe-images = { workspace = true }                                         # check-listings: the notes' rule; deploy: a .tar.gz's gzip member; web size: gzip -9
+ngfxe-images-publish = { workspace = true }                                 # images: the hosted buckets (S3), the members' keys
+ngfxe-signing = { workspace = true }                                        # registry keys: a registry's signing keys made; the catalogue's index signed
+ngfxe-registry = { workspace = true }                                       # registry check: the schema and the example held to the index's reader
+ngfxe-update = { workspace = true }                                         # release update-manifest: the release's update manifest written as the programs read it
+ngfxe-testkit = { workspace = true }                                        # web: the build's stamp, which the GUI suites hold a build to; parity ab and bench --base: their scratch folders; the checks' path globs; the guard's Luhn check
+ngfxe-host = { workspace = true }                                           # the host's roots: the repository, the data roots' table and rule, the cache, the corpus; the one atomic write (registry keys); the calendar, the time now; the built-in sounds' folder and manifest names (without its `sounds`: no decoder)
+ngfxe-fw-core = { workspace = true }                                        # catalog gen: the kb's table typed (`Generation`, `FamilySlug`, `ImagePlatform`)
+ngfxe-fw-kb = { workspace = true }                                          # the kb's `OutOfScope`; check-no-model-names' vocabulary held to its product table (tests)
+regex = { workspace = true }                                                # check-compositions, check-residue and the schemas: their patterns
+memchr = { workspace = true }                                               # check-paths and the builds for others: the host-path scan's substring search
+ngfxe-zip = { workspace = true }                                            # deploy: a tool's member read out of its release zip; desktop: the portable zips
 serde = { workspace = true, features = ["std"] }
 serde_json = { workspace = true }
 toml = { workspace = true }
@@ -59,6 +59,7 @@ toml = { workspace = true }
 # sounds check, gen sounds, the guard's and the size check's sounds: the built-in sounds' manifest as data, its credits
 # and the set's Rust it makes (the feature `manifest` alone: no decoder, no encoder)
 ngfxe-sounds = { workspace = true, features = ["manifest"] }
+ngfxe-yaml = { workspace = true }                            # the assets' records: read, written canonically, held to their schemas
 
 # skins check, web: the built-in skin packages read and checked; skins check and fit: the cutouts made again and the
 # outlines fitted, their pictures decoded (the feature `make`)

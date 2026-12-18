@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // A notice is never cut and never gone unread (`./sonner.tsx`): its words wrap whole and scroll past their room, it
 // stays as long as they take to read and while the keyboard is in it, a warning or one with an action stays until
-// dismissed, and the last notices are kept to show again.
+// dismissed, and the last notices are kept to show again. One that stepped out of a menu's way stays where it stepped.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -10,6 +10,7 @@ import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-li
 import { toast } from "sonner";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { keepToastClear } from "../toast-clear";
 import { invalidateTokens } from "../tokens";
 import {
   clearRecentNotices,
@@ -20,6 +21,7 @@ import {
   noticeStays,
   notify,
   RECENT_MAX,
+  setToastRoom,
   Toaster,
   useRecentNotices,
 } from "./sonner";
@@ -31,7 +33,11 @@ const LONG =
 beforeAll(() => {
   for (const [k, v] of [
     ["--toast-width", "356px"],
+    ["--toast-width-narrow", "256px"],
     ["--toast-height", "96px"],
+    ["--toast-band", "40px"],
+    ["--toast-inset", "16px"],
+    ["--toast-step", "8px"],
     ["--toast-under-bar", "56px"],
     ["--toast-above-bar", "40px"],
   ] as const)
@@ -151,6 +157,74 @@ describe("a notice's time", () => {
       await vi.advanceTimersByTimeAsync(1000);
     });
     expect(screen.queryByText("The gateway is busy")).toBeNull();
+  });
+});
+
+describe("a notice a menu opens over", () => {
+  /** A menu's box held, as an open one is; its release. */
+  function opened(x: number, y: number, width: number, height: number): () => void {
+    const el = document.createElement("div");
+    el.getBoundingClientRect = () => new DOMRect(x, y, width, height);
+    let release: () => void = () => undefined;
+    act(() => {
+      release = keepToastClear(el);
+    });
+    return () => {
+      act(release);
+    };
+  }
+  const list = () => document.querySelector<HTMLElement>("[data-sonner-toaster]");
+  const left = () => Number.parseFloat(list()?.style.getPropertyValue("--offset-left") ?? "");
+  const say = async (words: string) => {
+    act(() => {
+      notify.info(words, { duration: Infinity });
+    });
+    await screen.findByText(words);
+  };
+
+  afterEach(() => {
+    act(() => {
+      setToastRoom(null);
+    });
+  });
+
+  it("steps aside in its room once, and stays there as the menu closes; the next one stands in its own place", async () => {
+    render(<Toaster theme="dark" />);
+    act(() => {
+      setToastRoom({ stage: { left: 400, top: 48, width: 780, height: 740 }, clear: () => true, bar: null });
+    });
+    await say("Message sent");
+    // along the stage's top, from its right
+    const own = left();
+    expect(own).toBe(400 + 780 - 16 - 356);
+    // a menu opens away from it: it stands still
+    opened(200, 52, 190, 300)();
+    expect(left()).toBe(own);
+    const close = opened(976, 52, 190, 535);
+    const aside = left();
+    expect(aside + 356).toBeLessThanOrEqual(976);
+    close();
+    expect(left()).toBe(aside);
+    await say("Snapshot saved");
+    expect(left()).toBe(own);
+  });
+
+  it("steps up on a plain page and stays there, and comes back where it stood where it had to step out of sight", async () => {
+    render(<Toaster theme="dark" />);
+    const at = () => `${list()?.dataset.yPosition ?? ""}${list()?.classList.contains("toaster-held") ? " held" : ""}`;
+    await say("Message sent");
+    expect(at()).toBe("bottom");
+    // no room above this one: out of sight while it is open, then back
+    const tall = opened(300, 40, 300, innerHeight - 40);
+    expect(at()).toBe("top held");
+    tall();
+    expect(at()).toBe("bottom");
+    const low = opened(300, 300, 300, innerHeight - 300);
+    expect(at()).toBe("top");
+    low();
+    expect(at()).toBe("top");
+    await say("Snapshot saved");
+    expect(at()).toBe("bottom");
   });
 });
 

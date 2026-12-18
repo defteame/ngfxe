@@ -12,7 +12,7 @@
 //! | `dr4t` | the first 6 M steps with `--trace` | the DR4T trace, record for record; stdout, stderr, exit |
 //! | `dsp` | the 400 M-step boot with `--dsp-log --swi-log` | stdout, stderr, exit |
 //! | `scenarios` | every default-tier scenario run ([`scenarios`]) | each phase's stdout, stderr, exit and every file it writes (checkpoint frames, `--nor-out`, `--rtc`); the snapshot starts |
-//! | `plans` (`--long`) | the snapshot plans' runs ([`plans`]: five plans on nine builds, the forty-five) | every run's stdout, stderr, exit, snapshots, screenshots, WAV |
+//! | `plans` (`--long`) | the snapshot plans' runs ([`plans`]: five plans on eleven builds, the fifty-five) | every run's stdout, stderr, exit, snapshots, screenshots, WAV |
 //!
 //! # How (one layout, two passes)
 //!
@@ -446,9 +446,14 @@ pub fn pass_a_inputs(o: &Opts, scratch_root: &Path) -> Result<String, Error> {
     let mut t = String::from("pass A's inputs (ngfxe-ab, format 1)\n");
     let _ = writeln!(t, "a {}", file_sha256(&o.a)?);
     // A's built-in sounds beside it (the pass copies them beside the binary it runs): their manifest, which names
-    // every file of the set by its SHA-256
-    let manifest = o.a.parent().map(|d| d.join(passes::SOUNDS).join("sounds.json"));
-    match manifest.filter(|m| m.is_file()) {
+    // every file of the set by its SHA-256 (a base's from before the YAML, `sounds.json`)
+    let manifest = o.a.parent().and_then(|d| {
+        passes::SOUNDS_MANIFESTS
+            .iter()
+            .map(|name| d.join(passes::SOUNDS).join(name))
+            .find(|m| m.is_file())
+    });
+    match manifest {
         Some(m) => {
             let _ = writeln!(t, "sounds {}", file_sha256(&m)?);
         }

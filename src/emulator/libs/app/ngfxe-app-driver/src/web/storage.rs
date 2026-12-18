@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! *Storage…* in the browser: what the core's storage holds by kind, its leftovers and their removal (both hosts'
-//! rules: [`ngfxe_app_shell::storage_use`]), and everything removed (*Clear all data*). Every file goes through the
+//! rules: [`ngfxe_app_shell::storage_use`]), the start-up cache cleared (the row's *Clear*), and everything removed
+//! (*Clear all data*). Every file goes through the
 //! store's removal, which empties it first (`ngfxe_app_shell::web::store`): a file another tab holds stays, as does one
 //! this core has open (a download under way, the running phone's).
 
@@ -15,7 +16,7 @@ use ngfxe_app_shell::storage_use::{self, Dies, Listing};
 use ngfxe_app_shell::web::store::Store;
 use ngfxe_emu_proto::factory::PARTIAL;
 
-use super::library::{image_folders, refresh, store_of};
+use super::library::{image_folders, keeper_caught_up, refresh, store_of};
 use super::{Shared, answer, notice};
 
 /// What stops *Clear all data* now: a phone running or opening.
@@ -28,7 +29,8 @@ fn busy(w: &Shared) -> Option<String> {
 async fn listed(w: &Shared, store: &Store) -> (Listing, Vec<String>) {
     let l = storage_use::listing(store, "").await.unwrap_or_default();
     let images = image_folders(w, store).await;
-    let left = storage_use::leftovers(&l, &images, Dies::Installed);
+    let build = crate::web::exports::build_identity();
+    let left = storage_use::leftovers(&l, &images, Dies::Installed, build.as_deref());
     (l, left)
 }
 
@@ -48,7 +50,7 @@ pub(super) async fn tidy(store: &Store) {
         return;
     };
     let partial = format!("{DIES}/{PARTIAL}");
-    for p in storage_use::leftovers(&l, &BTreeSet::new(), Dies::Installed) {
+    for p in storage_use::leftovers(&l, &BTreeSet::new(), Dies::Installed, None) {
         if !(p == partial || p.starts_with(&format!("{partial}/"))) {
             let _ = store.remove(&p).await;
         }
@@ -82,6 +84,21 @@ pub(super) async fn remove_leftovers(w: &Shared) {
         }
     }
     Box::pin(refresh(w)).await;
+    tell(w, &store).await;
+}
+
+/// `clear_cache`: the start-up cache removed (the translators' stores, `xlat/`, and the DSP programs' profiles,
+/// `dsp-xlat/`) once the keeper has written what it was given, a running phone told (it writes its own again), then the
+/// use told. A file another tab holds stays.
+pub(super) async fn clear_cache(w: &Shared) {
+    let Some(store) = store_of(w) else {
+        return storage(w).await;
+    };
+    keeper_caught_up(w).await;
+    for dir in [ngfxe_app_shell::xlat_store::DIR, ngfxe_app_shell::dsp::PROGRAMS] {
+        let _ = store.remove(dir).await;
+    }
+    let _ = super::host::with_phone(w, |p, _| p.cache_cleared());
     tell(w, &store).await;
 }
 

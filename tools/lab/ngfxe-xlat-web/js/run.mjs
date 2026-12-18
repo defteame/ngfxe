@@ -7,6 +7,9 @@
 //   node run.mjs DIR entry [--runs N]                 a block entry's cost (a loop of 1 and of 16 bundles), linked and not
 //   node run.mjs DIR toy                              the ARM-shaped toy guest over the browser executor
 //   node run.mjs DIR wide                             the 80 K preset over the browser executor
+//   node run.mjs DIR copr                             the hardware extensions' bundles over the browser executor
+//   node run.mjs DIR mmr                              soft-dual packets reading MMRs through a pointer, over it
+//   node run.mjs DIR rptcc                            conditional single repeats over it
 //
 // DIR holds the built module (ngfxe_xlat_web.js, ngfxe_xlat_web_bg.wasm: `cargo xtask xlat-web build`); a WORLD is a
 // recorded world (`.xlw`, private: outside the tree) or a folder of them. SPEC is the harness's `configure`
@@ -22,10 +25,10 @@ import { ab, compiler, warm } from "./harness.mjs";
 import { worldsOf } from "./worlds.mjs";
 
 const USAGE =
-  "usage: run.mjs DIR gate|ab|warm WORLD... [--rounds N] [--cfg SPEC] [--slice N] [--compile async|worker] | run.mjs DIR entry [--runs N] | run.mjs DIR toy | run.mjs DIR wide";
+  "usage: run.mjs DIR gate|ab|warm WORLD... [--rounds N] [--cfg SPEC] [--slice N] [--compile async|worker] | run.mjs DIR entry [--runs N] | run.mjs DIR toy|wide|copr|mmr|rptcc";
 const argv = process.argv.slice(2);
 const [dir, cmd] = argv;
-if (!dir || !["gate", "ab", "warm", "entry", "toy", "wide"].includes(cmd)) {
+if (!dir || !["gate", "ab", "warm", "entry", "toy", "wide", "copr", "mmr", "rptcc"].includes(cmd)) {
   console.error(USAGE);
   process.exit(2);
 }
@@ -65,8 +68,15 @@ async function compileWorker() {
   };
 }
 
-if (cmd === "toy" || cmd === "wide") {
-  const t = JSON.parse(cmd === "toy" ? glue.toy_gate() : glue.wide_gate());
+const legs = {
+  toy: glue.toy_gate,
+  wide: glue.wide_gate,
+  copr: glue.copr_gate,
+  mmr: glue.mmr_gate,
+  rptcc: glue.rptcc_gate,
+};
+if (legs[cmd]) {
+  const t = JSON.parse(legs[cmd]());
   say({ engine, ...t });
   process.exit(t.ok ? 0 : 1);
 }

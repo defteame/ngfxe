@@ -28,7 +28,7 @@
 //! **One board**: the boards before HWID 1705, with UPP8M v3.5. The documents print only 1705, from which UPP8M v4.2E
 //! (4377011) is fitted with UEMEK v2.0 (SB-025), a die revision with no block row here.
 
-use ngfxe_desc::companion::uem::{LightOutput, UemSetup, UemThermometer};
+use ngfxe_desc::companion::uem::{LightOutput, SoundOutput, UemSetup, UemThermometer, VolumeRef};
 use ngfxe_desc::light::{self, Edge, Light, LightKind, LightPlace, LightSource, PmicLight};
 use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
@@ -40,6 +40,7 @@ use ngfxe_parts::{camera, combo, fm, ir, panels, power, rf, sensor, uem, upp};
 
 use crate::shared;
 use crate::shared::builds::{self, Verified};
+use crate::shared::volume;
 
 pub mod content;
 pub mod profile;
@@ -198,6 +199,13 @@ static FM: Part = Part {
     ev: Ev::c(folder!("parts.fm: TEA5767HN LQFP40 (N356, 4341427)")),
 };
 
+/// The 5140's sounds at their defaults ([`volume`]).
+static VOLUME: [VolumeRef; 3] = [
+    volume::key_tones(SoundOutput::Ear, 9),
+    volume::ringing(SoundOutput::Pa, 16),
+    volume::call(4),
+];
+
 /// The board's UEMEK setup: the family's scenario and levels ([`shared::uem`]), as on the 3220, and DLIGHT on both LED
 /// groups, whose sinks hang on the VLED converter CALLED1 enables (the system module chapter pp.68–70; the schematic's
 /// UI page, traced by eye) \[C:fw, D\].
@@ -212,6 +220,8 @@ static UEM_SETUP: UemSetup = UemSetup {
     ),
     thermometer: Some(&THERMOMETER),
     buzzer: None,
+    fm_input: None,
+    volume: &VOLUME,
 };
 
 /// The thermometer: the NTC at the foot of a divider from VANA, its ends on channel 7 and the UEMEK's slot 14, read by
@@ -446,6 +456,7 @@ static PINS_0317: BuildPins = BuildPins {
         sha256: "690dd5c5b12aed7b78f33dc610640cfceb4e10aae893d89939c2b11fc3f0891b",
     }),
     board: &NPL5_R1,
+    settings: Fact::d(&shared::settings::AUTO_UPDATE_12, shared::settings::AUTO_UPDATE_WHY),
     ev: Ev::c(note!(
         "(DP 18.0, SB-020 of 22.04.05: the installation set's members for 0514552.ini; the MCU image decrypted and \
          verifying, its checksum closing) [C:run]"
@@ -471,7 +482,7 @@ pub static V0317: Build = Verified {
         shared::dsp::MAILBOX_RINGS_250_500,
     )],
     accessory_ids: &shared::accessory_ids::NPL5_0317,
-    die: "451b0adc882cd63c6f003144979dc1ff16d4cea173f1e83ecd66c41c3a0ee040",
+    die: "ae7db99b4b97e03055d9d349bc59ffcbb74063d328f9335116da2e2cee9fd832",
     bare_die: None,
     shard: builds::SHARD_NPL5,
     ev: Ev::c(

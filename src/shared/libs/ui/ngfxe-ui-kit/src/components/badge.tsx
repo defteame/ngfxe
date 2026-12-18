@@ -94,4 +94,8 @@ function Badge({
   );
 }
 
-export { Badge, badgeVariants };
+/** What a badge lies on where its row has a fill of its own (a tree's chosen row): the page's ground, so that its words
+ *  keep their contrast on its tint. */
+const badgeGround = "flex shrink-0 rounded-sm bg-background";
+
+export { Badge, badgeGround, badgeVariants };

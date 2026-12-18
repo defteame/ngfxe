@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The UEM companion (UEMK_EDGE, UEMEK): interrupts, RTC, power key and sequence, watchdog, charger, ADC, SIM supply,
-//! audio out. It sits behind CBUS device 1 (a UEMEK also at device 2).
+//! The UEM companion (UEMK_EDGE, UEMEK, UEMCLite): interrupts, RTC, power key and sequence, watchdog, charger, ADC, SIM
+//! supply, audio out. It sits behind CBUS device 1 (a UEMEK also at device 2).
 //!
 //! Device 1 holds thirty-two CBUS registers. Five are a different register on the read port than on the write port,
 //! one runs a starvation timer that powers the phone off, one returns a 10-bit ADC result, and four form an interrupt
@@ -13,8 +13,8 @@
 //! defects (the watchdog's 32-bit delta) are kept and documented where they live; fixing one is a golden move.
 //!
 //! [`Backend`] picks the register model by register map: UEMK_EDGE serves both UEMK parts (UEMK_EDGE and UEMK 4.4),
-//! UEMEK serves itself, and a part of another map (UEMCLite's five modes) has none. The operations take one generic,
-//! [`UemPorts`], for what the UEM calls in the models around it; the node implements it. The UEMEK's second device
+//! UEMEK, the early UEM and UEMCLite each serve themselves. The operations take one generic, [`UemPorts`], for what
+//! the UEM calls in the models around it; the node implements it. The UEMEK's second device
 //! ([`uemek::Uemek`]) and LLE mode's DBUS target ([`dbus::Dbus`]) each save a separate section, which the node
 //! registers only for a UEMEK or in LLE mode.
 //!
@@ -27,13 +27,14 @@ mod backend;
 mod cbus;
 mod consts;
 pub mod dbus;
+pub mod level;
 mod out;
 mod ports;
 mod regs;
 mod uem;
 pub mod uemek;
 
-pub use backend::Backend;
+pub use backend::{Backend, UEMCLITE_MODE_NAMES};
 pub use cbus::Transfer;
 pub use consts::{
     ADC_CH_BSI, ADC_CH_BTEMP, ADC_CH_HEAD, ADC_CH_HOOK, ADC_CH_ICHAR, ADC_CH_VBAT, ADC_CH_VCHAR, ADC_CHANNELS,
@@ -42,5 +43,5 @@ pub use consts::{
 };
 pub use out::{Buzzer, Lights, Vibra, buzzfreq_word};
 pub use ports::{ChargeSwitch, UemPorts};
-pub use regs::{UEMEK_REGS, UEMK_EDGE_REGS, reg_bits, reg_name};
+pub use regs::{UEMCLITE_REGS, UEMEK_REGS, UEMK_EDGE_REGS, reg_bits, reg_name};
 pub use uem::{BoardLevels, RtcState, SecurityResponse, Uem, adc_sample_delay_us};

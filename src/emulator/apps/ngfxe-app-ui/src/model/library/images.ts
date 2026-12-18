@@ -4,6 +4,7 @@
 // imported; newest first within each. Pure: the offer's rows and the kept images in, the rows out.
 
 import type { ImageOfferRow, ImageCard } from "../../core/types";
+import { isEarly } from "./families";
 import { imageLists, type ReadyEntry } from "./readyMade";
 
 /** Where an image came from, as its row's badge says. */
@@ -21,6 +22,33 @@ export interface ImageEntry {
   /** The version (`V 06.34`) and its date (`31-01-05`, empty where unknown). */
   version: string;
   date: string;
+}
+
+/** What a flash image of a model of two flash memories holds, as its row and the new phone's line say it: its NOR and
+ *  its NAND where the NAND came with it (kept beside it, `media`), else its NOR alone; nothing for a model of one. The
+ *  models of two are those brought up apart (`./families.ts`: the 6230's NOR, and its NAND with the Gallery). */
+export function memoriesOf(i: Pick<ImageCard, "product" | "media">): string | null {
+  if (i.media != null) return "NOR and NAND";
+  return isEarly(i.product) ? "NOR only" : null;
+}
+
+/** A kept image's size as its row says it: `size`, and the medium kept beside it with it. */
+export function withMedia(size: number, i: Pick<ImageCard, "media"> | null | undefined): number {
+  return size + (i?.media ?? 0);
+}
+
+/** The images as an import finds them before it begins: each key with the medium kept beside it (`media`), none. */
+export type ImagesBefore = ReadonlyMap<string, number | null>;
+
+/** The images listed before an import began ([`ImagesBefore`]). */
+export function imagesBefore(images: readonly Pick<ImageCard, "key" | "media">[]): ImagesBefore {
+  return new Map(images.map((i) => [i.key, i.media ?? null]));
+}
+
+/** The images an import brought or changed, by key, in the library's order: each it listed new, and each that took a
+ *  medium beside it (a NAND joining the 6230's NOR already here). Each is marked alike on its model's page. */
+export function changedBy(before: ImagesBefore, images: readonly Pick<ImageCard, "key" | "media">[]): string[] {
+  return images.filter((i) => !before.has(i.key) || before.get(i.key) !== (i.media ?? null)).map((i) => i.key);
 }
 
 /** A firmware's version (`V 06.34`) and the date after it (`(31-01-05)` → `31-01-05`). */

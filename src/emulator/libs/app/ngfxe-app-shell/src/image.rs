@@ -196,7 +196,7 @@ pub fn model_words(designator: &str) -> String {
     }
 }
 
-/// A hardware revision for people, by its board's id (`rh20-0901` → `HWID 0901`, or `HWID 0901..0903` for a range): the
+/// A hardware revision for people, by its board's id (`rh20-0901` → `HWID 0901`, or `HWID 0901–0903` for a range): the
 /// catalogue's HWID, else the board's id (`ngfxe_catalogue::support::revision_name`); nothing for no board.
 #[must_use]
 pub fn revision_words(board_id: &str) -> String {
@@ -328,6 +328,8 @@ pub struct ImageMachine {
     /// Its own files can be read from its flash (*Phone content*): a build whose content facts the catalogue lists and
     /// whose stores are read.
     pub files: bool,
+    /// It has a slot for a memory card.
+    pub card_slot: bool,
 }
 
 /// The ways a build's content caps take content by, the cable first, each with the person's steps on the phone first
@@ -419,12 +421,14 @@ pub fn image_machine(name: &str, bytes: &[u8]) -> Result<ImageMachine, ResolveEr
         browser_home: r.build.and_then(|b| b.content).and_then(|c| c.browser_home.value()),
         send_ways: r.build.and_then(|b| b.content).map(send_ways).unwrap_or_default(),
         files: r.build.and_then(|b| b.content).is_some(),
+        card_slot: false,
     })
 }
 
 /// The identity block the image `bytes` (named `name`) carries in its MCU span, read as [`image_machine`] reads it, the
 /// image staged first: what names an image's firmware whether or not a machine takes it; `None` for bytes the staging
-/// refuses.
+/// refuses. A little-endian image (the TIKU family's) is read by its own rule in every build, the family's modules or
+/// not (`ngfxe_fw_mcu::little_endian_identity`), so a build without the family still says whose it is.
 #[must_use]
 pub fn identity_of(name: &str, bytes: &[u8]) -> Option<Result<FwIdent, IdentError>> {
     let staged = ngfxe_fw_write::lay::stage(&LayInput {
@@ -432,7 +436,7 @@ pub fn identity_of(name: &str, bytes: &[u8]) -> Option<Result<FwIdent, IdentErro
         content: Content::Bytes(bytes),
     })
     .ok()?;
-    Some(ngfxe_fw_mcu::image_facts(staged).identity)
+    ngfxe_fw_mcu::little_endian_identity(staged).or_else(|| Some(ngfxe_fw_mcu::image_facts(staged).identity))
 }
 
 /// The identified accessories `face` offers: those of `known` that the build's own table holds
@@ -507,6 +511,7 @@ pub fn identify_bytes(out: &mut PhoneImage, bytes: &[u8]) {
     machine.face.browser_home = res.browser_home.map(str::to_owned);
     machine.face.send_ways.clone_from(&res.send_ways);
     machine.face.files = res.files;
+    machine.face.card_slot = res.card_slot;
     out.machine = Some(machine);
     out.ok = true;
 }

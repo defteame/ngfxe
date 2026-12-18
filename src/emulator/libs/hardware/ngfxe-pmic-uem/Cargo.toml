@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 [package]
 name = "ngfxe-pmic-uem"
-description = "The UEM companion (UEMK_EDGE, UEMEK): interrupts, RTC, power key and sequence, watchdog, charger, ADC, SIM supply, audio out"
+description = "The UEM companion (UEMK_EDGE, UEMEK, UEMCLite): interrupts, RTC, power key and sequence, watchdog, charger, ADC, SIM supply, audio out"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

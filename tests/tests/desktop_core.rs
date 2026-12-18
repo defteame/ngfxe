@@ -8,6 +8,7 @@
 //! the long tier. Each skips loudly without its die (`NGFXE_CACHE`, `ngfxe_testkit::corpus::die_or_why`) or roots.
 
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -218,6 +219,134 @@ fn close(p: &mut Page) {
     p.until("closed", T, |e| e["type"] == "state" && e["state"] == "closed");
     // the library after a close: the phone's files are on disk
     p.typed("library", T);
+}
+
+/// A phone instance with its memory card, the card taken out before and a snapshot, both ways between the apps
+/// (`node-card-trip.ts`): the desktop's export taken in by the browser's core under Node, whose phone folder then holds
+/// the three files as they came, and the browser's export of it, with its history, dropped on another desktop core, whose
+/// phone folder then holds them as they were.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_phone_with_its_cards_and_a_snapshot_goes_both_ways_between_the_apps() {
+    let test = "desktop_core::a_phone_with_its_cards_and_a_snapshot_goes_both_ways_between_the_apps";
+    let Some(die) = ngfxe_tests::die_or_skip(test, "rh20-0408") else {
+        return;
+    };
+    let Some(dist) = ngfxe_tests::web::dist_or_skip(test, &["ngfxe_web_core_bg.wasm"], "web build") else {
+        return;
+    };
+    let Some(node) = ngfxe_tests::web::node_or_skip(test) else {
+        return;
+    };
+    let scratch = TempDir::new("desktop-core-trip").expect("a scratch directory");
+    let d = scratch.path();
+    let now = ngfxe_app_files::PhoneTime::new(2005, [1, 1, 12, 0, 0]).expect("a time");
+    let card_of = |size: usize, path: &str, bytes: &[u8]| {
+        let given = [ngfxe_app_files::card::Given {
+            path: path.to_owned(),
+            data: Some(bytes.to_vec()),
+            time: None,
+        }];
+        let sectors = ngfxe_app_files::card::SIZES[size].1;
+        ngfxe_app_files::card::new_card(sectors, now, &given)
+            .expect("a card")
+            .to_file()
+    };
+    // a 128 MB card with a megabyte of music in the slot, a 32 MB one taken out before, a snapshot
+    let music: Vec<u8> = (0..1_000_000_u32).map(|n| (n * 7 % 251) as u8).collect();
+    let card = card_of(2, "Music files/Long.mp3", &music);
+    let taken_out = card_of(0, "Images/Old.jpg", b"\xff\xd8\xff an old picture");
+    let snapshot = b"a snapshot's bytes".to_vec();
+    let desk = d.join("desk");
+    let folder = Roots::under(&desk).phones().join("trip");
+    std::fs::create_dir_all(folder.join("media")).unwrap();
+    std::fs::create_dir_all(folder.join("snapshots")).unwrap();
+    std::fs::copy(&die, folder.join("media").join("upp.nor")).unwrap();
+    std::fs::write(folder.join("media").join("upp.mmc"), &card).unwrap();
+    std::fs::write(folder.join("media").join("upp.mmc.out"), &taken_out).unwrap();
+    std::fs::write(folder.join("snapshots").join("snap-1.snap"), &snapshot).unwrap();
+    let hello = json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" });
+    // the desktop's export, where its save dialog says
+    let script = Arc::new(Script::default());
+    let mut p = start_with(&desk, None, Some(Arc::clone(&script)));
+    p.send(hello.clone());
+    p.typed("ready", T);
+    p.until("the library", T, |e| e["type"] == "library" && e["busy"] == false);
+    let zip = d.join("out").join("trip.zip");
+    std::fs::create_dir_all(zip.parent().unwrap()).unwrap();
+    script.answer(vec![zip.clone()]);
+    p.send(json!({ "type": "export", "key": "phone:trip" }));
+    let saved = p.typed("saved", T);
+    assert_eq!(saved["path"], json!(zip.display().to_string()), "{test}: {saved}");
+    p.core.stop();
+    // taken in by the browser's core and exported again
+    let back = d.join("out").join("trip-back.zip");
+    let out = Command::new(&node)
+        .arg(ngfxe_testkit::corpus::repo_root().join("src/emulator/libs/app/ngfxe-core/test/node-card-trip.ts"))
+        .arg("--wasm")
+        .arg(&dist)
+        .arg("--zip")
+        .arg(&zip)
+        .arg("--out")
+        .arg(&back)
+        .output()
+        .expect("node runs");
+    let text = String::from_utf8_lossy(&out.stdout);
+    let line = text.lines().rev().find(|l| l.starts_with('{')).unwrap_or_else(|| {
+        panic!(
+            "{test}: no answer from node-card-trip.ts: {text} {}",
+            String::from_utf8_lossy(&out.stderr)
+        )
+    });
+    let r: Value = serde_json::from_str(line).unwrap_or_else(|e| panic!("{test}: {e}: {line}"));
+    say(&format!("{test}: {r}"));
+    assert_eq!(r["ok"], true, "{test}: {r}");
+    let sum = |b: &[u8]| json!(ngfxe_digest::sha256_hex(b).to_string());
+    let into = &r["taken_in"];
+    assert_eq!(
+        (&into["phones"], &into["left_out"]),
+        (&json!(1), &json!(0)),
+        "{test}: {r}"
+    );
+    assert_eq!(into["card"], sum(&card), "{test}: the card in the browser");
+    assert_eq!(
+        into["out"],
+        sum(&taken_out),
+        "{test}: the card taken out, in the browser"
+    );
+    assert_eq!(into["snapshot"], sum(&snapshot), "{test}: the snapshot in the browser");
+    // dropped on another desktop: its phone folder holds the three as they were
+    let other = d.join("other");
+    let mut q = start_with(&other, None, Some(Arc::new(Script::default())));
+    q.send(hello);
+    q.typed("ready", T);
+    q.until("the library", T, |e| e["type"] == "library" && e["busy"] == false);
+    q.send(json!({ "type": "drop", "paths": [back.display().to_string()] }));
+    let report = q.typed("import_report", T);
+    assert_eq!(report["phones"], 1, "{test}: {report}");
+    let phones: Vec<PathBuf> = std::fs::read_dir(Roots::under(&other).phones())
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    assert_eq!(phones.len(), 1, "{test}: {phones:?}");
+    let f = &phones[0];
+    assert_eq!(
+        std::fs::read(f.join("media").join("upp.mmc")).unwrap(),
+        card,
+        "{test}: the card back"
+    );
+    assert_eq!(
+        std::fs::read(f.join("media").join("upp.mmc.out")).unwrap(),
+        taken_out,
+        "{test}: the card taken out, back"
+    );
+    assert_eq!(
+        std::fs::read(f.join("snapshots").join("snap-1.snap")).unwrap(),
+        snapshot,
+        "{test}: the snapshot back"
+    );
+    q.core.stop();
 }
 
 /// A phone run from the protocol on RH-20 04.08: `ready` with the desktop's capabilities, the key map and the library;
@@ -528,6 +657,39 @@ fn an_lle_session_keeps_the_translators_profile_and_the_next_starts_warm_from_it
     assert!(
         log.contains(&warm),
         "the new phone's first session warm from its program's profile ({warm}) in its log"
+    );
+    // the start-up cache cleared while a phone runs (Storage's Clear): the stores and the programs' profiles go at once,
+    // the phone runs on, and writes its store again as it stops; while stores are not written
+    // (`xlat_store::WRITTEN`) there is none before or after
+    let written = ngfxe_app_shell::xlat_store::WRITTEN;
+    let stores = d.join("data").join(ngfxe_app_shell::xlat_store::DIR);
+    let held = |dir: &Path| std::fs::read_dir(dir).map_or(0, |r| r.flatten().count());
+    assert_eq!(
+        held(&stores) > 0,
+        written,
+        "the phones' stores kept where stores are written"
+    );
+    power_on(&mut p, &key, &options, json!("kept"), "lle");
+    run_to(&mut p, 10_000_000);
+    p.send(json!({ "type": "clear_cache" }));
+    let s = p.typed("storage", T);
+    let cache = s["parts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|x| x["kind"] == "dsp")
+        .map_or(0, |x| x["bytes"].as_u64().unwrap());
+    assert_eq!(
+        (cache, held(&stores), held(&d.join("data").join("dsp-xlat"))),
+        (0, 0, 0),
+        "the cache cleared: {s}"
+    );
+    run_to(&mut p, 12_000_000);
+    close(&mut p);
+    assert_eq!(
+        held(&stores),
+        usize::from(written),
+        "the running phone's store written again as it stops, where stores are written"
     );
     p.core.stop();
 }
@@ -1135,10 +1297,170 @@ fn the_phones_their_snapshots_and_configuration_over_the_protocol() {
         (json!("Copy of the desk phone"), json!(1)),
         "{c}"
     );
+    // a translators' store of the copy's (of any build) goes with it; the phone's own stays
+    let store_of = |k: &str| {
+        d.join("data")
+            .join(ngfxe_app_shell::xlat_store::DIR)
+            .join(format!("{}+0123456789abcdef+1.store", k.trim_start_matches("phone:")))
+    };
+    for k in [&copy, &key] {
+        ngfxe_app_shell::native::folders::write_atomic(&store_of(k), &[0u8; 16]).expect("a store");
+    }
     p.send(json!({ "type": "remove", "key": copy }));
     phones_when(&mut p, "the copy gone", |e| {
         card(e, &copy).is_none() && card(e, &key).is_some()
     });
+    assert!(!store_of(&copy).exists(), "the copy's store goes with it");
+    assert!(store_of(&key).exists(), "the phone's own store stays");
+    p.core.stop();
+}
+
+/// A phone's replay folders by number, in order.
+fn replay_folders(replays: &Path) -> Vec<u64> {
+    let mut n: Vec<u64> = std::fs::read_dir(replays)
+        .unwrap()
+        .flatten()
+        .filter_map(|e| e.file_name().to_string_lossy().parse().ok())
+        .collect();
+    n.sort_unstable();
+    n
+}
+
+/// `ngfxe run --replay` of the replay folder `folder`'s log on the folder's start die (`start.nor`, its packed copy
+/// where the folder keeps it so), the log naming its other files, to `steps`: its machine there is `want`, byte for byte
+/// (`how` says what the folder held).
+fn replays_to(folder: &Path, steps: u64, want: &[u8], how: &str) {
+    let out = folder.with_file_name(format!("replayed-{}.snap", how.replace(' ', "-")));
+    let (code, so, se) = ngfxe_tests::session::in_process(&[
+        "run".to_owned(),
+        "--replay".to_owned(),
+        folder.join("session.ngrl").display().to_string(),
+        "--steps".to_owned(),
+        steps.to_string(),
+        "--snapshot-out".to_owned(),
+        out.display().to_string(),
+        "--quiet".to_owned(),
+        folder.join("start.nor").display().to_string(),
+    ]);
+    assert_eq!(
+        code, 0,
+        "{how}: ngfxe run --replay exited {code}:
+{so}
+{se}"
+    );
+    let got = std::fs::read(&out).expect("the replay's snapshot");
+    assert!(
+        got == want,
+        "{how}: the replay's machine at step {steps} is not the session's:
+  {}",
+        ngfxe_tests::session::sections_differing(want, &got)
+    );
+    let _ = std::fs::remove_file(out);
+}
+
+/// A phone keeps the replays of its last three sessions, counting the one starting, and an older one while a snapshot
+/// taken in it is kept, each session's start die packed beside the name its log gives (`start.nor.gz`, its hash in
+/// `start.hash`). The snapshot taken in the second of six sessions still restores; that session's log replays byte for
+/// byte to it from the packed copy and from the folder as 0.4 kept it (`start.nor` and `start.sim` themselves, no
+/// hash); the snapshot deleted, its replay goes at the next start.
+#[test]
+#[ignore = "a firmware test: the default tier's (cargo xtask validate --tier default)"]
+fn a_phone_keeps_its_last_replays_and_those_its_snapshots_need() {
+    let name = "a_phone_keeps_its_last_replays_and_those_its_snapshots_need";
+    let Some(die) = ngfxe_tests::die_or_skip(name, "rh20-0408") else {
+        return;
+    };
+    let scratch = TempDir::new("desktop-core-replays").expect("a scratch directory");
+    let d = scratch.path();
+    let mut p = start_with(d, Some(&die), None);
+    p.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    p.typed("ready", T);
+    let lib = identified(&mut p);
+    let image_key = lib["images"][0]["key"].as_str().unwrap().to_owned();
+    let mut options = lib["defaults"].clone();
+    options["keep_state"] = json!(true);
+    p.send(
+        json!({ "type": "make_phone", "image": image_key, "name": "Replays kept", "options": options, "dsp": "hle" }),
+    );
+    let (key, _) = made(&mut p);
+    let replays = d
+        .join("data")
+        .join("phones")
+        .join(key.trim_start_matches("phone:"))
+        .join("replays");
+    // the first session from the image, the second from the kept die, with a snapshot
+    power_on(&mut p, &key, &options, json!("kept"), "hle");
+    run_to(&mut p, 20_000_000);
+    close(&mut p);
+    power_on(&mut p, &key, &options, json!("kept"), "hle");
+    run_to(&mut p, 30_000_000);
+    p.send(json!({ "type": "phone", "cmd": "save_snapshot", "name": "In the second" }));
+    let listed = p.until("the snapshot listed", T, |e| {
+        e["type"] == "snapshots"
+            && e["list"]
+                .as_array()
+                .is_some_and(|l| l.iter().any(|s| s["name"] == "In the second"))
+    });
+    let snap = listed["list"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|s| s["name"] == "In the second")
+        .unwrap()["file"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    close(&mut p);
+    // four more: the newest three stay, and the second's for its snapshot
+    for _ in 3..=6 {
+        power_on(&mut p, &key, &options, json!("kept"), "hle");
+        run_to(&mut p, 10_000_000);
+        close(&mut p);
+    }
+    assert_eq!(replay_folders(&replays), [2, 4, 5, 6]);
+    for n in [2u64, 4, 5, 6] {
+        let f = replays.join(n.to_string());
+        assert!(
+            f.join("start.nor.gz").is_file() && f.join("start.hash").is_file() && !f.join("start.nor").exists(),
+            "replay {n}: its start die packed, with its hash"
+        );
+    }
+    // the second session's log replays to its snapshot, byte for byte, from the packed copy
+    let shot = std::fs::read(&snap).expect("the snapshot");
+    let at = ngfxe_emu_state::d4sn::field(&shot, 48, 56);
+    assert!(at >= 30_000_000, "taken at step {at}");
+    let two = replays.join("2");
+    replays_to(&two, at, &shot, "packed");
+    // and from the folder as 0.4 kept it: every copy as it is, no hash
+    for e in std::fs::read_dir(&two).unwrap().flatten() {
+        let file = e.path();
+        let Some(plain) = file.to_str().and_then(|f| f.strip_suffix(".gz")) else {
+            continue;
+        };
+        let bytes = ngfxe_host::gzip::unpack(&std::fs::read(&file).unwrap(), 1 << 26).expect("a packed copy");
+        std::fs::write(plain, bytes).unwrap();
+        std::fs::remove_file(&file).unwrap();
+    }
+    std::fs::remove_file(two.join("start.hash")).unwrap();
+    replays_to(&two, at, &shot, "as 0.4 kept it");
+    // the snapshot restores, four sessions on, onto the die it was taken on: the session runs on from it
+    let said = p.notices.len();
+    power_on(&mut p, &key, &options, json!({ "snapshot": snap }), "hle");
+    run_to(&mut p, at + 2_000_000);
+    close(&mut p);
+    let missing = ngfxe_app_shell::startdie::NO_START_DIE;
+    assert!(
+        !p.notices[said..].iter().any(|n| n.contains(missing)),
+        "{:?}",
+        &p.notices[said..]
+    );
+    // the restored session keeps that die too, so the second's replay goes at the next start; the snapshot deleted,
+    // nothing keeps an older one
+    p.send(json!({ "type": "remove_snapshot", "key": key, "file": snap }));
+    p.typed("snapshots", T);
+    power_on(&mut p, &key, &options, json!("kept"), "hle");
+    close(&mut p);
+    assert_eq!(replay_folders(&replays), [6, 7, 8]);
     p.core.stop();
 }
 

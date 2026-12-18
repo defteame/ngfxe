@@ -233,6 +233,15 @@ impl Callback {
     }
 }
 
+/// What the effects held at a moment ([`Effects::mark`]): two equal marks, nothing queued between them.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub struct EffectsMark {
+    tail: u8,
+    irqs: usize,
+    posts: usize,
+    bus: usize,
+}
+
 impl Effects {
     /// Empty, outside any callback, under `policy`.
     #[must_use]
@@ -407,6 +416,20 @@ impl Effects {
     #[must_use]
     pub fn deferred(&self) -> usize {
         (usize::from(self.tail) + DEFER_CAP - usize::from(self.head)) % DEFER_CAP
+    }
+
+    /// What the effects hold so far: where the ring's tail is and how many direct nets, posts and view changes wait.
+    /// Inside a callback, an access whose mark after it is the one before queued nothing: no net raised or lowered, no
+    /// post, no view changed (lines printed and trace records are not effects here). A node's dispatch reads it to tell
+    /// a quiet access from one that moved something.
+    #[must_use]
+    pub fn mark(&self) -> EffectsMark {
+        EffectsMark {
+            tail: self.tail,
+            irqs: self.direct_irqs.len(),
+            posts: self.direct_posts.len(),
+            bus: self.bus.len(),
+        }
     }
 
     /// Whether anything waits to be applied: the ring, direct nets and posts, or bus changes.
@@ -615,6 +638,32 @@ mod tests {
                 what: "nested device write -- a model re-entered the bus"
             }]
         );
+    }
+
+    #[test]
+    fn a_mark_moves_with_every_effect_queued_and_not_with_a_line() {
+        let mut fx = Effects::default();
+        let cb = fx.enter_callback(true);
+        let m = fx.mark();
+        fx.print(crate::diag::Stream::Stderr, format_args!("a line"));
+        fx.count_wo_read();
+        assert_eq!(fx.mark(), m, "a line and a count queue nothing");
+        fx.raise(NetId(3));
+        assert_ne!(fx.mark(), m, "a raise");
+        let m = fx.mark();
+        let _ = fx.defer_schedule(5, CallbackId(1), 0);
+        assert_ne!(fx.mark(), m, "a deferred post");
+        let m = fx.mark();
+        fx.post_direct(5, CallbackId(1), 0, 0);
+        assert_ne!(fx.mark(), m, "a direct post");
+        let m = fx.mark();
+        fx.bus_change(BusChange::RegionWritable {
+            view: ViewId(0),
+            region: RegionId(0),
+            writable: false,
+        });
+        assert_ne!(fx.mark(), m, "a view change");
+        assert!(fx.leave_callback(cb));
     }
 
     #[test]

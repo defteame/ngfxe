@@ -6,6 +6,7 @@
 
 import type { FileFrom, FileGroup, PersonalList, PhoneFile, PhoneFolder } from "../../core/types";
 import type { Listed } from "./apps";
+import { CARD_FOLDER, onCard } from "./memoryCard";
 
 /** Where the browser stands: the kinds, the files of one, a folder of *All files* (its names from the top), a list of the
  *  phone's personal data, a conversation of its messages (`Talk.id`), or its templates. */
@@ -68,7 +69,12 @@ export function groupName(group: FileGroup): string {
 /** A place's title. */
 export function placeName(place: Place): string {
   if (place.at === "group") return groupName(place.group);
-  if (place.at === "folder") return place.path.at(-1) ?? ALL_FILES_WORDS;
+  // a folder on the memory card by its whole path, the card first: its files never pass for the phone memory's
+  if (place.at === "folder") {
+    return place.path.length > 1 && place.path[0] === CARD_FOLDER
+      ? place.path.join(" › ")
+      : (place.path.at(-1) ?? ALL_FILES_WORDS);
+  }
   if (place.at === "personal") return listName(place.list);
   if (place.at === "talk") return listName("messages");
   if (place.at === "templates") return "Templates";
@@ -80,7 +86,7 @@ export const appsAt = (place: Place): boolean => place.at === "group" && place.g
 
 /** What an empty place says. */
 export function noneAt(place: Place): string {
-  return place.at === "group" ? GROUP_WORDS[place.group].none : "No files here yet.";
+  return place.at === "group" ? GROUP_WORDS[place.group].none : "No files here.";
 }
 
 /** The list of personal data a place is in; null in the files. */
@@ -129,10 +135,12 @@ export function exportRows(files: readonly PhoneFile[], prebuilt: boolean): Grou
   }));
 }
 
-/** The folder a file lies in, as a fact of its row in a kind; null where it says what the file's own name does. */
+/** The folder a file lies in, as a fact of its row in a kind; null where it says what the file's own name does. A file on
+ *  the memory card says so first, whatever its folder. */
 export function folderFact(f: Pick<PhoneFile, "folder" | "name">): string | null {
   const folder = f.folder.at(-1);
   if (folder === undefined) return null;
+  if (onCard(f)) return f.folder.length === 1 ? CARD_FOLDER : `${CARD_FOLDER} › ${folder}`;
   return (f.name ?? "").toLowerCase().startsWith(folder.toLowerCase()) ? null : folder;
 }
 

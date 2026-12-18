@@ -9,6 +9,7 @@
 //! | `phone.toml` | the phone's record: its name, when it was made and last started, its DSP, the image it was made from and what it was made as ([`RECORD_FILE`], [`PhoneRecord`]) |
 //! | `media/upp.nor` | the phone's own die (one file per media slot; `upp.nor` for DCT-4; a 6230's NAND beside it, `upp.nand`: [`beside_die`]), persisted incrementally |
 //! | `media/upp.sim` | what is on the phone's SIM card: its contacts and messages (`ngfxe_emu_session::open::media::SIM`), beside the die; `media/upp.sim.bad`, one that held no card this ngfxe knows, moved aside |
+//! | `media/upp.mmc` | the memory card in the phone's slot, on a phone that has one (`docs/formats/memory-card.md`); `media/upp.mmc.out`, the one taken out last, which can be put back; `media/upp.mmc.bad`, one that held no card this ngfxe knows, moved aside |
 //! | `rtc.txt` | the UEM's backup domain: the clock and its alarm survive (`--rtc`'s file, `ngfxe_host::rtc`) |
 //! | `options.toml` | the options it runs with ([`crate::options`]) |
 //! | `image.stamp` | the source image's path, size, SHA-256 and factory stamp ([`ImageStamp`]) |
@@ -16,7 +17,7 @@
 //! | `machine.txt` | the machine behaviour its state was last written under ([`MACHINE_FILE`], `ngfxe_app_shell::kept`) |
 //! | `snapshots/` | `snap-YYYYMMDD-HHMMSS.snap`, the window's saves (`--snapshot-in` files); in LLE mode `snap-lle-…` and the rewind ring's `rewind-lle-<step>.snap` (each restores in its own mode) |
 //! | `screenshots/` | `window-….png` (the whole window) and `screen-….png` (the screen alone, exact) |
-//! | `replays/<n>/` | each logged session's replay log (`session.ngrl`, [`REPLAY_LOG`]) and its start media (`start.nor`, [`START_DIE`]: the die it opened from, where it kept a copy, with `start.sim` beside it) |
+//! | `replays/<n>/` | each logged session's replay log (`session.ngrl`, [`REPLAY_LOG`]) and its start media (`start.nor`, [`START_DIE`]: the die it opened from, where it kept a copy, with `start.sim` beside it), each copy a gzip member beside its name (`start.nor.gz`: [`GZ`]) with the die's hash (`start.hash`, [`START_HASH`]); the newest [`REPLAYS_KEPT`] kept, and any older a kept snapshot restores onto |
 //! | `sounds/` | natively, in LLE mode: `sound-lle-….wav`, each sound the phone made, whole in machine time |
 //! | `mms/` | the multimedia messages the phone sent, `mms/<time>-<number>/<part>` ([`crate::mms::SENT_DIR`]) |
 //! | `ota/` | the Java apps offered to it over the air (*Java app over the air…*), each `<name>.jad` and `<name>.jar` by the name the operator's server gave it: offered again at every start ([`OTA_DIR`]) |
@@ -52,7 +53,12 @@ pub const REPLAYS_DIR: &str = "replays";
 pub const REPLAY_LOG: &str = "session.ngrl";
 /// A replay folder's copy of the die its session started from (`replays/<n>/start.nor`), where one was made: a session
 /// from the kept die or a snapshot opens from it, so its log names a file that stays (`ngfxe_app_shell::startdie`).
+/// The copy is kept as a gzip member beside that name (`start.nor.gz`, [`GZ`]), as is each medium copied beside it
+/// (`start.nand.gz`, `start.sim.gz`); a folder an earlier version wrote holds `start.nor` itself, read as it is.
 pub const START_DIE: &str = "start.nor";
+/// The ending of a replay folder's copies kept compressed: one gzip member each, read back whole wherever the plain
+/// name is asked for.
+pub const GZ: &str = ".gz";
 /// What the last session printed.
 pub const SESSION_LOG: &str = "session.log";
 /// On the desktop, the kept state's files named while they take their places (`ngfxe_host::files::write_together`): whoever
@@ -90,8 +96,14 @@ pub fn ota_suites<'a>(names: impl IntoIterator<Item = &'a str>) -> Vec<String> {
     out
 }
 
-/// How many logged sessions a folder keeps (each holds its start die): the oldest go first.
-pub const REPLAYS_KEPT: usize = 8;
+/// A replay folder's start die's hash (`ngfxe_app_shell::startdie::die_hash`, 16 hex digits), written with its copy and
+/// for an older copy at its first need: which folder a snapshot restores onto is known without reading every die.
+pub const START_HASH: &str = "start.hash";
+
+/// How many logged sessions a folder keeps, the newest (each holds its start die): the oldest go first, but for one
+/// whose start die a snapshot the folder keeps restores onto (a snapshot restores only onto the die it was taken on),
+/// which stays until that snapshot is deleted.
+pub const REPLAYS_KEPT: usize = 3;
 /// The DSP translator's profile: what the translator made in a phone's LLE sessions, handed to the next for its warm
 /// start (blocks made at their first meeting). Kept in a phone's folder, and by the same name beside a factory die
 /// where a stage ran the DSP's code translated (`ngfxe_emu_proto::factory::PROFILE`). `XLP3`, `ngfxe-xlat-c55x`'s
@@ -367,17 +379,147 @@ pub fn beside_die(name: &str) -> bool {
     name != NOR_FILE && stem(name).is_some() && stem(name) == stem(NOR_FILE)
 }
 
-/// Whether the folder's file `rel` is a SIM card's that was moved aside (`media/upp.sim.bad`, `media/upp.sim.bad2`): the
-/// contacts and messages of a card the phone no longer has.
+/// A memory card's file name with this end.
+macro_rules! card_file {
+    ($end:literal) => {
+        concat!("upp.mmc", $end)
+    };
+}
+
+/// The memory card in the phone's slot (the session's rule for what lies beside a die, with the slot's name `mmc`).
+pub const CARD_FILE: &str = card_file!("");
+/// The memory card taken out last, kept to be put back.
+pub const CARD_OUT_FILE: &str = card_file!(".out");
+/// A memory card on its way between the two: left there by a move that was cut short ([`card_left`]).
+pub const CARD_MOVING_FILE: &str = card_file!(".moving");
+
+/// Where a card a move left on its way goes, with a card in the slot (`is_in`) and one taken out (`is_out`): the place that is
+/// empty; `None` where both have one, and it is a new card that never went in.
+#[must_use]
+pub const fn card_left(is_in: bool, is_out: bool) -> Option<&'static str> {
+    match (is_in, is_out) {
+        (false, _) => Some(CARD_FILE),
+        (true, false) => Some(CARD_OUT_FILE),
+        (true, true) => None,
+    }
+}
+
+/// Where a memory card comes from that goes into a phone's slot.
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+#[serde(rename_all = "snake_case")]
+pub enum CardFrom {
+    /// A new, empty one.
+    Empty,
+    /// A new one with the person's files on it.
+    Files,
+    /// A new one with a folder's files and folders on it.
+    Folder,
+    /// A card's image, as a card reader makes it, or a card's file.
+    Image,
+    /// The one taken out last.
+    Out,
+}
+
+/// What a card goes into a slot over, and what is done with it ([`card_steps`]).
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum CardStep {
+    /// The card taken out before is deleted.
+    DropOut,
+    /// The card in the slot becomes the one taken out.
+    TakeOut,
+    /// The new card goes in.
+    PutNew,
+    /// The card in the slot and the one taken out change places, the one taken out on its way first.
+    Swap,
+    /// The one taken out goes back in.
+    PutBack,
+}
+
+/// What is said where a card would be lost that the person was not asked about.
+pub const CARD_WOULD_BE_LOST: &str = "The memory card taken out before would be deleted.";
+/// What is said where the card is asked for while the phone may be writing to it.
+pub const CARD_BUSY: &str = "The phone is writing to its memory card. Try again in a moment.";
+/// What is said where there is no card to do it with.
+pub const NO_CARD: &str = "There is no memory card.";
+
+/// The steps, in order, that put a card `from` somewhere in a slot (`None`: that only take the card out), where a card `is_in` it
+/// and another `is_out`, taken out before. No step loses a card, but the one taken out before where the person agreed
+/// (`replace`).
+///
+/// # Errors
+/// [`CARD_WOULD_BE_LOST`], [`NO_CARD`].
+pub fn card_steps(
+    from: Option<CardFrom>,
+    is_in: bool,
+    is_out: bool,
+    replace: bool,
+) -> Result<&'static [CardStep], &'static str> {
+    use CardStep::{DropOut, PutBack, PutNew, Swap, TakeOut};
+    Ok(match (from, is_in, is_out) {
+        (None, false, _) | (Some(CardFrom::Out), _, false) => return Err(NO_CARD),
+        (Some(CardFrom::Out), true, true) => &[Swap],
+        (Some(CardFrom::Out), false, true) => &[PutBack],
+        (Some(_), false, _) => &[PutNew],
+        (_, true, true) if !replace => return Err(CARD_WOULD_BE_LOST),
+        (None, true, true) => &[DropOut, TakeOut],
+        (None, true, false) => &[TakeOut],
+        (Some(_), true, true) => &[DropOut, TakeOut, PutNew],
+        (Some(_), true, false) => &[TakeOut, PutNew],
+    })
+}
+
+/// Whether `name`, a file of the media folder, goes with the kept state at a Reset: what is kept beside the die, but the memory
+/// card, which is a thing of the person's own and stays in.
+#[must_use]
+pub fn reset_beside(name: &str) -> bool {
+    beside_die(name) && name != CARD_FILE
+}
+
+/// Whether the folder's file `rel` is a card's that is not in the phone: a SIM card's that was moved aside (`media/upp.sim.bad`,
+/// `media/upp.sim.bad2`), with its contacts and messages, or a memory card's (`media/upp.mmc.out`, `media/upp.mmc.bad`), with its
+/// files.
 #[must_use]
 pub fn card_aside(rel: &str) -> bool {
     let name = rel.strip_prefix(MEDIA_DIR).and_then(|n| n.strip_prefix('/'));
-    name.is_some_and(|n| n.contains(".sim.bad"))
+    name.is_some_and(|n| n.contains(".sim.bad") || n.strip_prefix(CARD_FILE).is_some_and(|r| r.starts_with('.')))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A card is lost only where the person agreed, and then only the one taken out before.
+    #[test]
+    fn no_card_is_lost_unasked() {
+        use CardStep::{DropOut, PutBack, PutNew, Swap, TakeOut};
+        let all = [CardFrom::Empty, CardFrom::Files, CardFrom::Folder, CardFrom::Image];
+        for new in all.map(Some) {
+            assert_eq!(card_steps(new, false, false, false), Ok(&[PutNew][..]));
+            assert_eq!(
+                card_steps(new, false, true, false),
+                Ok(&[PutNew][..]),
+                "the one out stays"
+            );
+            assert_eq!(card_steps(new, true, false, false), Ok(&[TakeOut, PutNew][..]));
+            assert_eq!(card_steps(new, true, true, false), Err(CARD_WOULD_BE_LOST));
+            assert_eq!(card_steps(new, true, true, true), Ok(&[DropOut, TakeOut, PutNew][..]));
+        }
+        let back = Some(CardFrom::Out);
+        assert_eq!(card_steps(back, true, true, false), Ok(&[Swap][..]));
+        assert_eq!(card_steps(back, false, true, false), Ok(&[PutBack][..]));
+        assert_eq!(card_steps(back, true, false, true), Err(NO_CARD));
+        assert_eq!(card_steps(None, true, false, false), Ok(&[TakeOut][..]));
+        assert_eq!(card_steps(None, true, true, false), Err(CARD_WOULD_BE_LOST));
+        assert_eq!(card_steps(None, true, true, true), Ok(&[DropOut, TakeOut][..]));
+        assert_eq!(card_steps(None, false, true, true), Err(NO_CARD));
+        let beside = |slot: &str| NOR_FILE.replace("nor", slot);
+        let aside = |name: &str| card_aside(&format!("{MEDIA_DIR}/{name}"));
+        assert!(reset_beside(&beside("nand")) && !reset_beside(CARD_FILE) && beside_die(CARD_FILE));
+        assert_eq!(CARD_FILE, beside("mmc"));
+        assert!(!beside_die(CARD_OUT_FILE) && aside(CARD_OUT_FILE) && aside(&beside("mmc.bad2")));
+        assert!(!aside(CARD_FILE) && aside(&beside("sim.bad")));
+    }
 
     /// A kept suite is a descriptor and its archive by one name, in name order; either alone is none.
     #[test]

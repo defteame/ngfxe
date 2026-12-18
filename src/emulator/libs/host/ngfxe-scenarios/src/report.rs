@@ -27,6 +27,9 @@ pub struct Rules {
     scn_result: Regex,
     wdog: Regex,
     boot: Regex,
+    /// The reset's own line (the two status registers it reads, by name), which every build prints before that one;
+    /// a Series 30 build prints it alone.
+    reset: Regex,
     panic: Regex,
     power_off: Regex,
     power_on: Regex,
@@ -62,6 +65,7 @@ impl Rules {
             scn_result: r(r"(?m)^SCN result (PASS|FAIL) step=(\d+) checkpoints=(\d+)[ \t]*(.*)$"),
             wdog: r(r"(?m)^uem-wdog\s+armed=(\S+).*?starvations=(\d+)"),
             boot: r(r#"text "HW init done, entering main\(\)\.""#),
+            reset: r(r#"text "Reset, \w+\.\w+, \w+\.\w+""#),
             panic: r(r"^(ASSERT|RESET)\s+(.*)$"),
             power_off: r(r"(?m)^power\s+OFF at step (\d+): (.*)$"),
             power_on: r(r"(?m)^power\s+ON\s+at step \d+"),
@@ -272,7 +276,7 @@ pub struct Parsed {
     pub why: String,
     /// The watchdog's starvations.
     pub starvations: Option<u64>,
-    /// `HW init done` lines: boots.
+    /// `HW init done` lines, or the reset's lines of a build that prints no such line: boots.
     pub boots: usize,
     /// ASSERT and unplanned RESET lines.
     pub panics: Vec<String>,
@@ -326,7 +330,10 @@ pub fn parse_run(rules: &Rules, out: &str) -> Parsed {
             r.panics.push((*ln).to_owned());
         }
     }
-    r.boots = rules.boot.find_iter(out).count();
+    r.boots = match rules.boot.find_iter(out).count() {
+        0 => rules.reset.find_iter(out).count(),
+        n => n,
+    };
     r.power_ons = rules.power_on.find_iter(out).count();
     if let Some(m) = rules.scn_fail.captures(out) {
         r.fail = Some(Fail {

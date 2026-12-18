@@ -4,13 +4,15 @@
 //! (`docs/architecture/apps.md#the-apps-crates`; the desktop runs this driver natively): the session, the key
 //! translator beside it, the Pacer, the host links and the kept state.
 //!
-//! - Slices ([`Phone::step`]): 4 ms of guest time (1 ms while a PC tool's client is connected; [`SLICE_MAX`] steps at
-//!   full speed, [`SLICE_IO`] while a request works through storage), never more than 1 M steps (V8 tiers a function up
-//!   only between calls). After each the worker yields through a `MessageChannel` ([`Next::Yield`]) or sleeps with
-//!   `setTimeout` ([`Next::Sleep`]); commands are taken between slices. Behind real time a turn of the loop runs slices
-//!   back to back for a while before it yields ([`Phone::may_run_on`], [`Phone::turn_us`]).
-//! - Pacing by the `Pacer`: the window rule (2 ms ahead at most, re-anchored 250 ms behind, speed over a second; full
-//!   speed never sleeps) and a connected link's rule (1 ms slices, 4 ms ahead at most), on the worker's
+//! - Slices ([`Phone::step`]): 4 ms of guest time (more than two slices behind the window's line, the lag, as far as a
+//!   full-speed slice runs; 1 ms while a PC tool's client is connected; [`SLICE_MAX`] steps at full speed, [`SLICE_IO`]
+//!   while a request works through storage), never more than 1 M steps (V8 tiers a function up only between calls).
+//!   After each the worker yields through a `MessageChannel` ([`Next::Yield`]) or sleeps with `setTimeout`
+//!   ([`Next::Sleep`]); commands are taken between slices. Behind real time a turn of the loop runs slices back to back
+//!   for a while before it yields ([`Phone::may_run_on`], [`Phone::turn_us`]).
+//! - Pacing by the `Pacer`: the window rule (2 ms ahead at most, re-anchored 250 ms behind, or the sound queue's length
+//!   behind where there is one: a debt paid back with no sleep; speed over a second; full speed never sleeps) and a
+//!   connected link's rule (1 ms slices, 4 ms ahead at most), on the worker's
 //!   `performance.now()` ([`Host::wall_us`]). The key translator (`ngfxe_app_model::input`) ticks with machine time
 //!   after every slice.
 //! - Output: frames go to the display when the picture changed, at most at a display's rate ([`Host::frame`],
@@ -56,6 +58,7 @@
 
 mod card;
 mod census;
+pub use census::KeyStats;
 mod events;
 mod files;
 mod frame;
@@ -74,8 +77,10 @@ pub mod takes;
 mod uses;
 mod vibra;
 
-pub use self::files::{FilesFeed, Flash};
+pub(crate) use self::files::differing;
+pub use self::files::{FilesFeed, Flash, Memory};
 pub use self::host::{FrameHeader, Given, Host, Job, Makings, Persist};
+pub use self::keep::StorePlace;
 #[cfg(target_arch = "wasm32")]
 pub use self::keep::last_changes_not_kept;
 pub use self::live::{Live, OwnScene, OwnSceneChoice, picture_unread};
@@ -210,10 +215,16 @@ pub struct Launch {
     pub keep_live: bool,
     /// Where LLE mode's DSP translator profile is kept, with the entries each place holds now (`ngfxe_app_shell::dsp`'s
     /// warm start): the phone folder's [`XLAT_PROFILE`](ngfxe_app_shell::dsp::XLAT_PROFILE) and its DSP program's under
-    /// the host's root. Written again where the translator's entries differ, at the kept state's pace and at the end.
+    /// the host's root. Written again where the translator's entries differ: soon after a start, then once a minute, and
+    /// at a pause and the end.
     /// The session's warm start (these and its factory's, back to back) is its inputs' `dsp_xlat_profile`. Empty: kept
     /// nowhere.
     pub xlat_profiles: Vec<(String, u32)>,
+    /// Where the translators' store is kept for this phone (`ngfxe_app_shell::xlat_store`): written as the session goes
+    /// quiet, at the kept state's writes and at the end, where it grew. The store the session takes, if any, is its
+    /// inputs' `xlat_store`, and its inputs' `xlat_record` keeps records from its start. `None`: kept nowhere (stores
+    /// not written for now, `xlat_store::WRITTEN`; no build identity; or the host keeps none).
+    pub xlat_store: Option<Box<StorePlace>>,
     /// The plugs the phone was left with (`ngfxe_app_shell::launch::Plan::plugs`): given to the session at its first
     /// step as logged plug commands, unless it restores a snapshot, which holds its own.
     pub plugs: Vec<(PlugAt, PlugAction)>,
@@ -277,6 +288,9 @@ pub struct Phone<E: Opens> {
     reset: bool,
     /// The guest tick at which a PC last told the phone something, over the cable or infrared.
     told_at: Option<u64>,
+    /// A key of the phone was pressed since it started: a reset in its first moments may be what the person asked for
+    /// (a service code that restarts it), not a start that failed.
+    pressed: bool,
     /// The PC module has work, or was just given some: the next slice exchanges with it ([`Host::pc`]).
     pc_awake: bool,
     fast: bool,
@@ -353,6 +367,16 @@ const STARTING_US: u64 = 30_000_000;
 /// lines a second of a running phone (96 % of a session log's lines).
 pub const TRACE_PORTS: [u8; 2] = [0xED, 0xEE];
 
+/// Give the phone the session on the heap, keeping the temporary session and its error
+/// formatting off the stack frame that builds the rest of the phone.
+fn open_session(options: SessionOptions, inputs: SessionInputs) -> Result<Box<Session>, Vec<String>> {
+    Session::open(options, inputs).map(Box::new).map_err(|e| {
+        let mut lines: Vec<String> = e.printed.iter().map(|l| l.text.clone()).collect();
+        lines.extend(e.lines.iter().map(|l| format!("ngfxe: {l}")));
+        lines
+    })
+}
+
 impl<E: Opens> Phone<E> {
     /// Opens the session and starts the phone, posting its first frame and status, then opens the PC tools' links it was
     /// launched with (`ports`), which never holds the phone up.
@@ -373,6 +397,7 @@ impl<E: Opens> Phone<E> {
             sound,
             keep_live,
             xlat_profiles,
+            xlat_store,
             plugs,
             sensors,
             takes: folder_takes,
@@ -392,19 +417,15 @@ impl<E: Opens> Phone<E> {
         options.run.interactive = true;
         // the built-in sounds: given by the host that can
         inputs.sounds = h.sounds_given();
-        let mut s = match Session::open(options.clone(), inputs) {
-            Ok(s) => Box::new(s),
-            Err(e) => {
-                let mut lines: Vec<String> = e.printed.iter().map(|l| l.text.clone()).collect();
-                lines.extend(e.lines.iter().map(|l| format!("ngfxe: {l}")));
-                return Err(lines);
-            }
-        };
+        let card = crate::kept::card_written(&inputs);
+        let restoring = options.snapshots.restore.is_some();
+        let quiet = options.outputs.quiet;
+        let mut s = open_session(options, inputs)?;
         // the host's own setting, in no snapshot: a phone without a buzzer leaves it
         s.set_buzzer_tone(tone_of(buzzer));
         // the plugs and world settings the phone was left with, given at its first step; a restored snapshot holds its
         // own
-        if options.snapshots.restore.is_none() {
+        if !restoring {
             for (what, action) in plugs {
                 s.command(Command::Plug { what, action });
             }
@@ -421,8 +442,10 @@ impl<E: Opens> Phone<E> {
         let internet = s.options().net.cell.mms_on();
         let offered = offers.again(&mut s, kept, internet);
         let hz = s.machine_hz();
+        // the records a store taken holds: the store is written again once the session holds more
+        let records = s.xlat_records();
         // no link yet: each joins the session once it listens, a tool's or the PC's own
-        let links = Links::with([None, None], wanted.log, options.outputs.quiet, hz);
+        let links = Links::with([None, None], wanted.log, quiet, hz);
         let mut p = Phone {
             input: Input::new(&face.name_refs(), &face.kinds, map),
             face,
@@ -432,6 +455,7 @@ impl<E: Opens> Phone<E> {
             ports: ports::ToolPorts::new(&wanted),
             reset: false,
             told_at: None,
+            pressed: false,
             pc_awake: false,
             fast: false,
             paused: false,
@@ -446,7 +470,12 @@ impl<E: Opens> Phone<E> {
             pcm_out: Vec::with_capacity(4_096),
             pcm_first: 0,
             vibra_said: vibra::VibraSaid::default(),
-            kept: Kept::new(keep, xlat_profiles, (h.wall_us(), h.unix()), as_kept),
+            kept: Kept::new(
+                keep,
+                (xlat_profiles, xlat_store, records),
+                (h.wall_us(), h.unix()),
+                as_kept,
+            ),
             frame: FrameOut::default(),
             last_status: PhoneStatus::default(),
             last_status_at: 0,
@@ -477,7 +506,7 @@ impl<E: Opens> Phone<E> {
             tl: Box::default(),
             trace_ports: true,
             offers,
-            beside: crate::kept::Beside::default(),
+            beside: crate::kept::Beside::new(&s, as_kept, card),
             files: None,
             s,
         };
@@ -488,6 +517,8 @@ impl<E: Opens> Phone<E> {
             h.job(Job::ReplayOpen { path, header: b });
         }
         p.kept.copy_die(&p.s);
+        p.beside.opened(&p.s);
+        p.start_input_clock();
         p.anchor(h);
         p.drain(h);
         p.say_dsp(h);
@@ -549,9 +580,45 @@ impl<E: Opens> Phone<E> {
         &self.dir
     }
 
-    /// The sound's queue the page or the launcher chose, milliseconds: the model ring's, beside the host output's own.
+    /// The sound's queue the page or the launcher chose, milliseconds: the model ring's, beside the host output's own,
+    /// and the window pacer's debt ([`Pacer::set_debt`]): a lag up to the queue's length is paid back, never given up,
+    /// as the queue holds what the person chose to wait (off: given up as ever, 250 ms behind).
     pub fn audio_queue(&mut self, ms: u32) {
         self.tl.queue(ms);
+        self.pacer.set_debt(self.tl.debt_us());
+    }
+
+    /// The keys this phone has seen and what the sound did after them (the driver's model of the ring: [`KeyStats`]).
+    #[must_use]
+    pub fn key_stats(&self) -> KeyStats {
+        self.tl.key_stats()
+    }
+
+    /// A key the machine took from its options' script at the key's own step (a measuring tool's keys, which never come
+    /// through [`Phone::command`]), told to the sound as a person's key is: the host's output and the model ring cut a
+    /// held cushion back there, and the model counts it.
+    pub fn scripted_key<H: Host>(&mut self, h: &mut H) {
+        h.audio_key();
+        self.tl.key(h.wall_us());
+    }
+
+    /// Adaptive or not (`sound_ring::ADAPTIVE_ARMED_MS`): the model ring's, beside the host output's own; the pacer's
+    /// debt follows the ring, the queue's length while it is armed, none while calm.
+    pub fn audio_adaptive(&mut self, on: bool) {
+        self.tl.adaptive(on);
+        self.pacer.set_debt(self.tl.debt_us());
+    }
+
+    /// What a key leaves queued of a held cushion, milliseconds (`sound_ring::KEY_FLOOR_MS` unless a run sets more):
+    /// the model ring's, beside the host output's own.
+    pub fn audio_floor(&mut self, ms: u32) {
+        self.tl.floor(ms);
+    }
+
+    /// How far behind the picture the sound is heard now, while one plays (the driver's model of the host's ring: its
+    /// fill, the queue's length after a queued sound's start until a key or a run dry); `None` in a silence.
+    pub fn sound_lag_us<H: Host>(&self, h: &H) -> Option<u64> {
+        self.tl.sound_lag_us(h.wall_us())
     }
 
     /// Whether the firmware trace transport's message-port traffic ([`TRACE_PORTS`]) goes into the log and to the page:
@@ -608,6 +675,14 @@ impl<E: Opens> Phone<E> {
         self.s.options().net.cell.mms_on()
     }
 
+    /// The network and the phone as a text or a call to the phone finds them.
+    fn asked(&self) -> ngfxe_app_model::sms::Asked {
+        ngfxe_app_model::sms::Asked {
+            cell: self.s.options().net.cell.on,
+            registered: self.s.status().network.registered,
+        }
+    }
+
     fn log<H: Host>(&self, h: &mut H, lines: Vec<String>) {
         if lines.is_empty() {
             return;
@@ -632,10 +707,17 @@ impl<E: Opens> Phone<E> {
         }
     }
 
+    /// A key can arrive before the first slice after opening or restoring a phone. Start its
+    /// minimum on the session's current clock, which can have moved in either direction.
+    fn start_input_clock(&mut self) {
+        self.input.tick(self.s.status().guest_us / 1_000);
+    }
+
     fn give_edges(&mut self) {
         for e in self.input.take_edges() {
             if let Some(c) = edge_command(&self.face, e) {
                 self.stats.key_edges += 1;
+                self.pressed |= matches!(c, Command::Key { down: true, .. });
                 self.s.command(c);
             }
         }
@@ -671,6 +753,21 @@ impl<E: Opens> Phone<E> {
                 h.audio_key();
                 self.tl.key(h.wall_us());
             }
+            // *Switch on or off*: as long as the board starts where the phone is off; once the start's own hold has let
+            // go where that still holds the key (`ngfxe_app_model::power`)
+            PhoneCmd::Power { key } => {
+                let st = self.s.status();
+                let press = ngfxe_app_model::power::power_press(
+                    st.power == ngfxe_emu_proto::payload::PowerState::On,
+                    st.guest_us / 1_000,
+                    self.s.start_hold_ms(),
+                    self.s.start_held_until_ms(),
+                );
+                self.input.hold_at(key, press.at, press.ms);
+                self.give_edges();
+                h.audio_key();
+                self.tl.key(h.wall_us());
+            }
             PhoneCmd::SetMap(m) => self.input.set_map(m),
             PhoneCmd::KeepSounds { count } => {
                 // none kept: no sound taken from now on (an open take dropped); some again: taken again in LLE mode
@@ -683,48 +780,29 @@ impl<E: Opens> Phone<E> {
                     h.job(Job::Remove { path });
                 }
             }
-            // heard from the next sample on, also in the middle of a tone
+            // heard from the next sample on, also in the middle of a tone; what the host queued of it with the sound
+            // before goes, as at a key
             PhoneCmd::Buzzer(choice) => {
-                self.s.set_buzzer_tone(tone_of(choice));
+                if self.s.set_buzzer_tone(tone_of(choice)) {
+                    h.audio_key();
+                    self.tl.key(h.wall_us());
+                }
             }
             // the network reaches the phone in either mode the web runs (LLE mode's radio is the DSP's own code)
+            // what the network would not take is not sent, and the answer says why (`ngfxe_app_model::sms`)
             PhoneCmd::Sms { from, text } => {
-                if self.s.options().net.cell.on {
-                    let registered = self.s.status().network.registered;
-                    self.s.command(Command::SmsIn {
-                        from: from.clone(),
-                        text,
-                    });
-                    Self::notice(
-                        h,
-                        Notice::info(format!(
-                            "Text message from {from} on its way{}",
-                            if registered {
-                                ""
-                            } else {
-                                " once the phone is on the network"
-                            }
-                        )),
-                    );
-                } else {
-                    Self::notice(
-                        h,
-                        Notice::error(
-                            "No network: turn on Emulate operator network, then restart, to get a text message",
-                        ),
-                    );
+                let (send, notice) = ngfxe_app_model::sms::text_in(&self.asked(), &from, &text);
+                if send {
+                    self.s.command(Command::SmsIn { from, text });
                 }
+                Self::notice(h, notice);
             }
             PhoneCmd::Call { from } => {
-                if self.s.options().net.cell.on {
-                    self.s.command(Command::CallIn { from: from.clone() });
-                    Self::notice(h, Notice::info(format!("Call from {from}")));
-                } else {
-                    Self::notice(
-                        h,
-                        Notice::error("No network: turn on Emulate operator network, then restart, to get a call"),
-                    );
+                let (send, notice) = ngfxe_app_model::sms::call_in(&self.asked(), &from);
+                if send {
+                    self.s.command(Command::CallIn { from });
                 }
+                Self::notice(h, notice);
             }
             // a setting of the phone's world: to the machine at once, no notice -- a control sends it as it moves
             PhoneCmd::Sensor { id, value } => self.s.command(Command::Sensor {
@@ -742,7 +820,7 @@ impl<E: Opens> Phone<E> {
             // the operator's settings: sent where the running phone takes what the operator sends, in its form (the
             // network knows the phone); the answer is true of this phone and its network (`settings::settings`)
             PhoneCmd::Settings(what) => {
-                use ngfxe_app_model::settings::{Asked, SettingsKind, settings};
+                use ngfxe_app_model::settings::{Asked, NoteWords, SettingsKind, settings};
                 use ngfxe_emu_proto::options::SettingsFormat;
                 let c = &self.s.options().net.cell;
                 let (send, notice) = settings(&Asked {
@@ -753,6 +831,10 @@ impl<E: Opens> Phone<E> {
                     poc: c.poc,
                     ptt: self.s.handset().poc,
                     phone: self.settings_form(),
+                    note: self.s.settings_note().map(|n| NoteWords {
+                        received: n.received,
+                        save: n.save,
+                    }),
                     what,
                 });
                 if send {
@@ -999,7 +1081,7 @@ impl<E: Opens> Phone<E> {
         } else if makings == Makings::Waiting {
             GuestDuration::Micros(SLICE_MAKING_US)
         } else {
-            GuestDuration::Micros(SLICE_US)
+            self.paced_slice(makings, h.wall_us())
         };
         // a run for a set time: no slice past its end, however fast the phone runs
         let budget = match self.pause_at {
@@ -1071,6 +1153,28 @@ impl<E: Opens> Phone<E> {
         next
     }
 
+    /// A paced slice: [`SLICE_US`] of guest time; more than two slices behind the window's line, the lag itself, as far
+    /// as a full-speed slice runs with the makings where they are ([`SLICE_MAX`] steps, [`SLICE_MAKER`] while blocks
+    /// are made on a second worker): the machine pays less for each slice while it catches up, and a key waits at most
+    /// one such slice, inside the lag the person already sees. Back on the line, 4 ms again.
+    fn paced_slice(&self, makings: Makings, wall_us: u64) -> GuestDuration {
+        let behind = self
+            .pacer
+            .lag_us(self.s.status().guest_us, wall_us)
+            .and_then(|lag| u64::try_from(lag).ok())
+            .filter(|&lag| lag > 2 * SLICE_US);
+        let Some(lag) = behind else {
+            return GuestDuration::Micros(SLICE_US);
+        };
+        let steps = if makings == Makings::Here {
+            SLICE_MAX
+        } else {
+            SLICE_MAKER
+        };
+        let most = steps.saturating_mul(1_000_000) / self.s.machine_hz().max(1);
+        GuestDuration::Micros(lag.min(most).max(SLICE_US))
+    }
+
     /// Whether the host may run the next slice at once, in the same turn of its loop, after a step that asked for a
     /// yield: paced, and nothing the next slice needs comes through the loop (no link pumped, no request's storage
     /// work, no translator makings waiting). A key or command the page sent meanwhile is taken at the turn's end,
@@ -1118,8 +1222,9 @@ impl<E: Opens> Phone<E> {
         self.tl.ran(took);
         let parts = &mut self.stats.parts;
         parts.run_max_us = parts.run_max_us.max(u32::try_from(took).unwrap_or(u32::MAX));
-        let now_ms = self.s.status().guest_us / 1_000;
-        self.input.tick(now_ms);
+        let guest_us = self.s.status().guest_us;
+        self.beside.look(self.s.memory_card_changes(), guest_us);
+        self.input.tick(guest_us / 1_000);
         self.give_edges();
         let t = h.wall_us();
         self.pcm.clear();
@@ -1128,6 +1233,8 @@ impl<E: Opens> Phone<E> {
         // the model ring hears every slice's sound as made, sound on or off, never at full speed
         if !self.fast {
             self.tl.pcm(t, &self.pcm);
+            // the window pacer's debt as the ring stands: armed or calm (`audio_adaptive`)
+            self.pacer.set_debt(self.tl.debt_us());
         }
         // LLE mode: each sound kept whole, in machine time (none in a build without LLE mode)
         if dsp::AVAILABLE {
@@ -1223,10 +1330,10 @@ impl<E: Opens> Phone<E> {
             .is_some_and(|t| self.s.tick().saturating_sub(t) <= self.s.machine_hz())
     }
 
-    /// The firmware has reset the phone by itself, as it does at a request it cannot take: its memory is kept as it is
-    /// and the page starts the phone instance again, as the phone would have started. The machine's own warm start is
-    /// not used: it is not stable on every phone. One that resets as it starts, with nobody asking, would do so again: it
-    /// has failed.
+    /// The firmware has reset the phone by itself, as it does at a request it cannot take or at a service code that
+    /// restarts it: its memory is kept as it is and the page starts the phone instance again, as the phone would have
+    /// started. The machine's own warm start is not used: it is not stable on every phone. One that resets as it starts,
+    /// with nobody asking (no PC, no key pressed), would do so again: it has failed.
     fn restart_after_reset<H: Host>(&mut self, h: &mut H) {
         let tool = self.told_lately();
         let young = self.s.status().guest_us < STARTING_US;
@@ -1236,7 +1343,7 @@ impl<E: Opens> Phone<E> {
         self.persist(h, "reset");
         self.set_state(
             h,
-            if young && !tool {
+            if young && !tool && !self.pressed {
                 PhoneState::Ended(String::from("the phone reset itself as it started"))
             } else {
                 PhoneState::Reset { tool }

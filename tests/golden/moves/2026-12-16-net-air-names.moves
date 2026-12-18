@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A section's version moves with its bytes the same (2026-12-16): net.air, the burst front end's section, names its
+# fields, which moves its shape (tests/golden/schema/shapes.tsv: version 3 to 4, shape c972b310b6273893 to
+# 514a6da2ef7e738b, its 840 rows the same). It saves the same bytes as 3 and reads 3's sections as its own
+# (Leaf::reading_from), so 0.4.5's snapshots load: a 3220 in a call saved by 0.4.5 runs on, on this tree, to a snapshot
+# that differs from 0.4.5's own only in net.air's version [C:run]. Every snapshot of a phone that runs the DSP's own
+# code with the cell on the air (the 3100's, 3220's, 5140's, 7250i's and 8310's) writes the section's frame at version 4;
+# its payload, every other section, every line, screen, verdict, step and sound holds. The 6220's and the 6610i's runs
+# (the stand-in, no net.air) do not move. MACHINE_BEHAVIOUR stays 31: the firmware sees no difference.
+
+# The boots' snapshots.
+expect boot/nhl4jx-v0541/*.snap#net.air
+expect boot/nhm7-v0620/*.snap#net.air
+expect boot/npl5-v0317/*.snap#net.air
+expect boot/rh19-v0310/*.snap#net.air
+expect boot/rh19-v0631/*.snap#net.air
+expect boot/rh37-v0622/*.snap#net.air
+
+# The scenarios' starts.
+expect scenarios/starts/nhl4jx-v0541/*/*.snap#net.air
+expect scenarios/starts/nhm7-v0620/*/*.snap#net.air
+expect scenarios/starts/npl5-v0317/*/*.snap#net.air
+expect scenarios/starts/rh19-v0310/*/*.snap#net.air
+expect scenarios/starts/rh19-v0631/*/*.snap#net.air
+expect scenarios/starts/rh37-v0622/*/*.snap#net.air
+
+# The snapshot plans (--long only, so allowed).
+allow plans/*/*/**/*.snap#net.air

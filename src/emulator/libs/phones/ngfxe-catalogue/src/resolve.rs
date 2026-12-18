@@ -190,7 +190,7 @@ fn hwid_text(board: &Board) -> Option<String> {
 fn version_of(image: ImageRole, mcu_version: Option<&str>) -> Option<&str> {
     match image {
         ImageRole::Mcu => mcu_version,
-        ImageRole::Ape | ImageRole::Ppm | ImageRole::Ucp | ImageRole::ContentImage => None,
+        ImageRole::Ape | ImageRole::Ppm | ImageRole::Ucp | ImageRole::ContentImage | ImageRole::Nai => None,
     }
 }
 
@@ -202,6 +202,7 @@ const fn sw_name(image: ImageRole) -> &'static str {
         ImageRole::Ppm => "PPM",
         ImageRole::Ucp => "UCP",
         ImageRole::ContentImage => "content image",
+        ImageRole::Nai => "NAI",
     }
 }
 

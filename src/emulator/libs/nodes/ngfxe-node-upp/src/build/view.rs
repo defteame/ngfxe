@@ -183,14 +183,20 @@ fn map_flash_copies(fab: &mut Fab, bf: &BoardFacts) -> Result<(), NodeRefusal> {
 
 /// The one fabric's DSP side: the DSP's internal RAM (the last store), its views over the MCU's (each window resolved
 /// to its backing), and the watches its code needs. The reset vector's page is IVPD after a hardware reset
-/// (SPRU371F §5.5).
-pub(super) fn dsp_views(fab: &mut Fab, plan: &Plan, cfg: DspFabricConfig) -> Result<(), NodeRefusal> {
+/// (SPRU371F §5.5). `fast_return` is the die's ([`BoardFacts::dsp_fast_return`]).
+pub(super) fn dsp_views(
+    fab: &mut Fab,
+    plan: &Plan,
+    cfg: DspFabricConfig,
+    fast_return: bool,
+) -> Result<(), NodeRefusal> {
     let iram = fab
         .stores
         .add_zeroed("dsp-iram", words::byte_of(plan.map.iram_words) as usize);
     let reset_page = u32::from(Regs::hardware_reset(StatusLayout::Lead3).ivpd) << 8;
-    let dsp = Lead3Instance::build(plan, cfg, &fab.view, &fab.stores, iram, fab.ids.dspwin, reset_page)
+    let mut dsp = Lead3Instance::build(plan, cfg, &fab.view, &fab.stores, iram, fab.ids.dspwin, reset_page)
         .map_err(|r| NodeRefusal(r.0))?;
+    dsp.fast_return = fast_return;
     dsp.watch(&mut fab.stores);
     // ARM code a device writes: the whole die (the MCU's writes reach the NOR's command machine, never its store)
     let nor = fab.ids.nor;

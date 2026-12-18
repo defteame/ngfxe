@@ -14,6 +14,14 @@
 //! | `log_write(cb, word)` | a data word a block wrote (a module lowered with [`Lowering::log_writes`]: the lockstep's comparison) |
 //! | `fill(cb, frame, lo, hi \| frozen << 31) -> i64` ([`ngfxe_xlat::exec::abi::fill_end`]) | a bundle's own fetch through the instruction cache, its misses filled (`Inst::Fill`, the guest's `Guest::fill` over the frame and the run's ports): the cycles it adds, or −1 |
 //! | `cross(cb, frame, now, cycles) -> i64` | the machine's step crossed inside a block (`Inst::Cross`, `ngfxe_xlat::exec::cross_in` over the frame and the run's ports), past the frame's edge: 1 or 0 |
+//! | `copr(cb, frame, op, a, b, c) -> i64` | with the feature `copr`, and only in a module whose blocks hold one (or a long far read): a coprocessor's operation (`Inst::Copr`, the guest's `Guest::copr`), its first result shifted left by 2, or'ed with its code; the second left in the frame at the guest's table |
+//! | `far_read2(cb, word, at) -> i64` | only in a module whose blocks hold one (or a bundle's waits): two units of another page in one access (`Inst::FarRead2`), their value (the first unit high) shifted left by 2, or'ed with the access's code |
+//! | `waits(cb, frame) -> i64` | only in a module whose blocks hold one (or a far write): a bundle's waits taken in the block (`Inst::Waits`, the guest's `Guest::waits` over the frame and the run's ports): the cycles they add, or −1 |
+//! | `far_write(cb, frame, word, value, at) -> i64` | only in a module whose blocks hold one: a write outside the fast path (`Inst::FarWrite`, the guest's `Guest::far_write` over the frame and the run's ports): the access's code |
+//!
+//! The optional imports ([`optional_imports`]: `copr` with the feature, then `far_read2`, `waits`, `far_write`) keep
+//! their indices in every module: a module that calls one imports every one before it too, so a block's code is the
+//! same in any module.
 //!
 //! A module exports its functions as `b0`, `b1`, … ([`export_name`]); the host puts them into the core's function
 //! table. (A module importing the table instead costs every later `table.set` an update of its own copy in V8, where
@@ -32,7 +40,8 @@
 //! holds as the safe executor masks it — the C55x's `mem + 2·(w & 0xFFFF)`; a TLB's entry in the register file and its
 //! unit at `mem + ((va + addend) & (bytes − 1) & !(width − 1))`), the attribute table at
 //! `frame + attr + (p & (len − 1))` (the C55x's granules, `& 0x7FF`), the fetch mirror at static offsets inside the
-//! frame (`Inst::Fetched`); and, to read only, its links' cells at the addresses the executor gave it and four bytes at
+//! frame (`Inst::Fetched`), with the feature `copr` the coprocessor's second result at its static offset there; and, to
+//! read only, its links' cells at the addresses the executor gave it and four bytes at
 //! a register's offset in the register file (a link's check, the offset at least four bytes from the file's end);
 //! nothing else.
 //!
@@ -50,7 +59,9 @@ mod analysis;
 mod emit;
 mod group;
 
-pub use abi::{export_name, module, module_named};
+#[cfg(feature = "copr")]
+pub use abi::module_copr;
+pub use abi::{export_name, module, module_named, module_with};
 pub use group::lower_group;
 
 use analysis::{fits_of, homes_of, inlined, lean, locals_of};
@@ -77,6 +88,25 @@ pub const IMPORT_MODULE: &str = "x";
 /// The imported functions, in their index order ([`module`]'s import section).
 pub const IMPORTED_FUNCS: [&str; 6] = ["port_read", "port_write", "far_read", "log_write", "fill", "cross"];
 
+/// The import a module whose blocks hold a coprocessor's operation takes after [`IMPORTED_FUNCS`] (its own functions
+/// then one place on); every other module's imports are as without it.
+#[cfg(feature = "copr")]
+pub const COPR_FUNC: &str = "copr";
+
+/// The import a module whose blocks hold a long far read takes after [`IMPORTED_FUNCS`] (with the feature `copr`,
+/// after the coprocessor's, `COPR_FUNC`, which the module then imports too); every other module's imports are as
+/// without it.
+pub const FAR_READ2_FUNC: &str = "far_read2";
+
+/// The import a module whose blocks hold a bundle's waits takes after [`FAR_READ2_FUNC`] (which, and the
+/// coprocessor's with the feature `copr`, the module then imports too); every other module's imports are as without
+/// it.
+pub const WAITS_FUNC: &str = "waits";
+
+/// The import a module whose blocks hold a far write takes after [`WAITS_FUNC`] (which, and every optional import
+/// before it, the module then imports too); every other module's imports are as without it.
+pub const FAR_WRITE_FUNC: &str = "far_write";
+
 /// The imported functions' indices; the module's own follow.
 const PORT_READ: u32 = 0;
 const PORT_WRITE: u32 = 1;
@@ -85,6 +115,15 @@ const LOG_WRITE: u32 = 3;
 const FILL: u32 = 4;
 const CROSS: u32 = 5;
 const IMPORTED: u32 = 6;
+/// The coprocessor's call, in a module that imports it ([`COPR_FUNC`]).
+#[cfg(feature = "copr")]
+const COPR: u32 = IMPORTED;
+/// The long far read's call, in a module that imports it ([`FAR_READ2_FUNC`]): after the coprocessor's.
+const FAR_READ2: u32 = if cfg!(feature = "copr") { IMPORTED + 1 } else { IMPORTED };
+/// A bundle's waits' call, in a module that imports it ([`WAITS_FUNC`]): after the long far read's.
+const WAITS: u32 = FAR_READ2 + 1;
+/// A far write's call, in a module that imports it ([`FAR_WRITE_FUNC`]): after a bundle's waits'.
+const FAR_WRITE: u32 = WAITS + 1;
 
 /// The type section's entries.
 const T_BLOCK: u32 = 0;
@@ -92,6 +131,13 @@ const T_READ: u32 = 1;
 const T_WRITE: u32 = 2;
 const T_LOG: u32 = 3;
 const T_FILL: u32 = 4;
+/// `copr(cb, frame, op, a, b, c)`'s type, in a module that imports it.
+#[cfg(feature = "copr")]
+const T_COPR: u32 = 5;
+/// `waits(cb, frame)`'s type, in a module that imports it (after the coprocessor's, with the feature `copr`).
+const T_WAITS: u32 = if cfg!(feature = "copr") { 6 } else { 5 };
+/// `far_write(cb, frame, word, value, at)`'s type, in a module that imports it (after the waits').
+const T_FAR_WRITE: u32 = T_WAITS + 1;
 
 /// How blocks are lowered.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -150,6 +196,13 @@ struct L<'a, G: Guest> {
     guest: PhantomData<G>,
 }
 
+/// The `entry` of a warming call: no block's (an executor passes a group's case, below its count of blocks). A function
+/// called with it returns 0 at once, before it reads a field, the memory or a link and before any call, so another
+/// worker may call each function of a module once, its own instance over stand-in imports, and the engine compiles the
+/// function there (it compiles a function whole at its first call): the core's worker, given that compiled module,
+/// then runs code compiled already (`crate::js`'s warming).
+pub const WARM_ENTRY: u32 = u32::MAX;
+
 /// The parameters.
 const REGS: u32 = 0;
 const MEM: u32 = 1;
@@ -172,6 +225,15 @@ pub struct Frag {
     pub nvars: u32,
     /// The frame's counter the budget counts (`Func::unit`): what a chain point's link checks.
     pub unit: u8,
+    /// It calls the coprocessor (an `Inst::Copr`): its module imports [`COPR_FUNC`].
+    #[cfg(feature = "copr")]
+    pub copr: bool,
+    /// It reads two far units in one access (an `Inst::FarRead2`): its module imports [`FAR_READ2_FUNC`].
+    pub far2: bool,
+    /// It takes a bundle's waits (an `Inst::Waits`): its module imports [`WAITS_FUNC`].
+    pub waits: bool,
+    /// It writes outside the fast path (an `Inst::FarWrite`): its module imports [`FAR_WRITE_FUNC`].
+    pub far_write: bool,
 }
 
 impl Frag {
@@ -264,7 +326,68 @@ pub fn frag<G: Guest>(f: &Func, opts: Lowering) -> Frag {
         code,
         nvars,
         unit: f.unit,
+        #[cfg(feature = "copr")]
+        copr: calls_copr::<G>(f),
+        far2: calls_far2(f),
+        waits: calls_waits(f),
+        far_write: calls_far_write(f),
     }
+}
+
+/// Whether block `f`'s code calls guest `G`'s coprocessor: it holds a coprocessor's operation (`Inst::Copr`) and the
+/// guest has one (else the operation is lowered as refused, with no call).
+#[cfg(feature = "copr")]
+#[must_use]
+pub fn calls_copr<G: Guest>(f: &Func) -> bool {
+    G::COPR.len != 0 && holds(f, |y| matches!(y, Inst::Copr { .. }))
+}
+
+/// Whether block `f`'s code calls the long far read: it holds one (`Inst::FarRead2`).
+#[must_use]
+pub fn calls_far2(f: &Func) -> bool {
+    holds(f, |y| matches!(y, Inst::FarRead2 { .. }))
+}
+
+/// Whether block `f`'s code calls a bundle's waits: it holds one (`Inst::Waits`).
+#[must_use]
+pub fn calls_waits(f: &Func) -> bool {
+    holds(f, |y| matches!(y, Inst::Waits { .. }))
+}
+
+/// Whether block `f`'s code calls a far write: it holds one (`Inst::FarWrite`).
+#[must_use]
+pub fn calls_far_write(f: &Func) -> bool {
+    holds(f, |y| matches!(y, Inst::FarWrite { .. }))
+}
+
+/// Whether block `f` holds an instruction `is` picks.
+fn holds(f: &Func, is: fn(&Inst) -> bool) -> bool {
+    let mut found = false;
+    for x in f.prologue.iter().chain(&f.body).chain(&f.epilogue) {
+        x.walk(&mut |y| found |= is(y));
+    }
+    found
+}
+
+/// The optional imports a module of `frags` takes after [`IMPORTED_FUNCS`]: every one up to the last its blocks call
+/// ([`FAR_WRITE_FUNC`], [`WAITS_FUNC`], [`FAR_READ2_FUNC`], with the coprocessor's before them under the feature
+/// `copr`), so each keeps its index in every module. Its own functions are that many places on.
+#[must_use]
+pub fn optional_imports(frags: &[&Frag]) -> u32 {
+    if frags.iter().any(|f| f.far_write) {
+        return FAR_WRITE + 1 - IMPORTED;
+    }
+    if frags.iter().any(|f| f.waits) {
+        return WAITS + 1 - IMPORTED;
+    }
+    if frags.iter().any(|f| f.far2) {
+        return FAR_READ2 + 1 - IMPORTED;
+    }
+    #[cfg(feature = "copr")]
+    if frags.iter().any(|f| f.copr) {
+        return COPR + 1 - IMPORTED;
+    }
+    0
 }
 
 /// A function's locals for blocks of `nvars` variables at most, laid out alike in every function.
@@ -403,6 +526,102 @@ mod tests {
         assert!(two.len() > one.len());
         let group = module(&[lower(&[&f, &f, &f], Lowering::default())]);
         assert!(group.len() > one.len());
+    }
+
+    /// Every function opens with the warming entry's test, before anything else of its code: `local.get entry;
+    /// i32.const -1; i32.eq; if; i64.const 0; return; end`, right after its locals (three runs: the exit's, the
+    /// scratch, the variables).
+    #[test]
+    fn every_function_returns_at_once_for_the_warming_entry() {
+        const GUARD: [u8; 11] = [0x20, 4, 0x41, 0x7f, 0x46, 0x04, 0x40, 0x42, 0, 0x0f, 0x0b];
+        assert_eq!(super::WARM_ENTRY.cast_signed(), -1);
+        let f = Func {
+            nvars: 3,
+            prologue: vec![Inst::Load(0, R[0])],
+            body: vec![Inst::Read(1, Val::V(0), LE32), Inst::Exit(2)],
+            epilogue: vec![Inst::Store(R[0], Val::V(1))],
+            ..Func::default()
+        };
+        let m = module(&[lower(&[&f], Lowering::default()), lower(&[&f, &f], Lowering::default())]);
+        // each function's locals end `1 i32, n i64`, then the test
+        let at: Vec<usize> = (5..m.len() - GUARD.len())
+            .filter(|&i| m[i..i + GUARD.len()] == GUARD && m[i - 1] == 0x7e && m[i - 4..i - 2] == [1, 0x7f])
+            .collect();
+        assert_eq!(at.len(), 2, "one test a function, right after its locals");
+    }
+
+    /// A module's bytes are the same with the feature `copr` and without it (the FNV-1a of a module of the toy's
+    /// blocks, fixed here, holds in both builds); with it, only a module that calls the coprocessor imports its call,
+    /// after the six.
+    #[test]
+    fn modules_without_the_coprocessor_are_the_same_in_both_builds() {
+        let f = Func {
+            nvars: 3,
+            prologue: vec![Inst::Load(0, R[0])],
+            body: vec![Inst::Loop(vec![
+                Inst::Bin(1, Bin::Eq, Val::V(0), Val::C(0)),
+                Inst::If(Val::V(1), vec![Inst::Exit(3)], vec![]),
+                Inst::Read(2, Val::V(0), LE32),
+                Inst::Bin(0, Bin::Sub, Val::V(0), Val::C(1)),
+            ])],
+            epilogue: vec![Inst::Store(R[0], Val::V(0))],
+            ..Func::default()
+        };
+        let bodies = [lower(&[&f, &f], Lowering::default())];
+        let plain = module(&bodies);
+        let fnv = plain.iter().fold(0xCBF2_9CE4_8422_2325u64, |h, &b| {
+            (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01B3)
+        });
+        assert_eq!(fnv, 0x67AB_4AC1_3B60_F90C, "{} bytes", plain.len());
+        #[cfg(feature = "copr")]
+        {
+            let has = |m: &[u8], s: &[u8]| m.windows(s.len()).any(|w| w == s);
+            let copr = super::module_copr(&bodies, None);
+            assert!(!has(&plain, b"\x04copr") && has(&copr, b"\x04copr"));
+            assert_eq!(&copr[..8], b"\0asm\x01\0\0\0");
+            assert!(copr.len() > plain.len());
+        }
+    }
+
+    /// A block that reads a far long word calls its import, which only its module takes: after the six (with the
+    /// feature `copr`, after the coprocessor's call, which the module then takes too, so each call's index is the same
+    /// in every module); a module without one is as it was (the FNV above).
+    #[test]
+    fn only_a_module_whose_blocks_read_far_longs_imports_their_call() {
+        let f = Func {
+            nvars: 3,
+            prologue: vec![Inst::Load(0, R[0])],
+            body: vec![
+                Inst::FarRead2 {
+                    dst: 1,
+                    ok: 2,
+                    word: Val::V(0),
+                    at: 4,
+                },
+                Inst::If(Val::V(2), vec![Inst::Exit(1)], vec![]),
+            ],
+            epilogue: vec![Inst::Store(R[0], Val::V(1))],
+            ..Func::default()
+        };
+        let plain = Func {
+            body: vec![Inst::Set(1, Val::C(5))],
+            ..f.clone()
+        };
+        let (far, near) = (frag(&f, Lowering::default()), frag(&plain, Lowering::default()));
+        assert!(far.far2 && !near.far2);
+        assert_eq!(super::optional_imports(&[&near]), 0);
+        let n = super::optional_imports(&[&near, &far]);
+        assert_eq!(n, if cfg!(feature = "copr") { 2 } else { 1 });
+        let bodies = [lower(&[&f], Lowering::default())];
+        let with = super::module_with(&bodies, None, n);
+        let find = |m: &[u8], s: &[u8]| m.windows(s.len()).position(|w| w == s);
+        let at = find(&with, b"\x09far_read2").expect("the long far read's import");
+        assert_eq!(find(&module(&bodies), b"\x09far_read2"), None);
+        #[cfg(feature = "copr")]
+        assert!(find(&with, b"\x04copr").is_some_and(|c| c < at));
+        // the call's index: the import after the six (and the coprocessor's)
+        let call = [0x10, u8::try_from(super::FAR_READ2).expect("one byte")];
+        assert!(find(&with[at..], &call).is_some());
     }
 
     /// The locals: values whose ranges do not meet share one; a value read before it is written keeps its own (its

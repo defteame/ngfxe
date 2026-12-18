@@ -50,6 +50,9 @@ impl UppNode {
         let lcd = d.lcd.as_ref().map(|l| l.panel().name);
         let cam = d.cam.as_ref().map(|c| c.part().id);
         d.uif.report(&mut f, lcd, cam)?;
+        if let Some(w) = &d.wave {
+            w.report(f)?;
+        }
         d.accif.report(&mut f)?;
         d.pup.report(&mut f)?;
         if let Some(c) = &d.cover {

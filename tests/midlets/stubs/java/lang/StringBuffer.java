@@ -25,4 +25,6 @@ public final class StringBuffer {
     public native StringBuffer append(boolean b);
 
     public native String toString();
+
+    public native StringBuffer reverse();
 }

@@ -15,7 +15,7 @@ usage: ngfxe-bench classes (--aa | --base EXE | --wasm DIR [--node EXE] [--call 
        ngfxe-bench run BUILD --steps N [--snapshot-in FILE] [--net off|gprs=1|codec=NAME] [--camera FILE|pattern|none]
                          [--keys SPEC] [--speed-every N] [--audit off|full|sampled[:EVERY]] [--audit-control N]
                          [--run-ahead on|off] [--spin-skip on|off] [--quiet-ports on|off] [--quiet-phases on|off] [--mcu-wait on|off] [--mcu-count on|off] [--mcu-lead on|off]
-                         [--mcu-blocks on|off] [--plain on|off] [--mcu-xlat on|off|check] [--dsp-sample on|off]
+                         [--mcu-blocks on|off] [--plain on|off] [--mcu-xlat on|off|check] [--tiku-off NAME,...] [--tiku-on NAME,...]
                          [--mcu-xlat-sched here|hot:N|held:MAXUS[:SEED]|clean:0|1|widths:0|1|rounds:0|1|opt:L|ra:A|phases:0|1|arena:A|follow:N|split:0|1|resumes:0|1|decline:N|heads:0|1[,...]]
                          [--xlat machine|off|safe|native|sched:SPEC|wire:SPEC|wire1:SPEC|thread:MAXUS[:SEED]]
                          [--snapshot-out FILE]
@@ -45,15 +45,40 @@ usage: ngfxe-bench classes (--aa | --base EXE | --wasm DIR [--node EXE] [--call 
     --ngfxe EXE      the built ngfxe that makes a held state the cache lacks (`cargo xtask bench` builds this tree's)
   run      the Rust machine alone on BUILD's die (a name in the dies' cache, or a file) for N steps, from power-on or
            --snapshot-in; prints the `speed` lines and the variants' counts (a TIKU die in a binary built with the
-           feature tiku: its other media from the files beside it, the MCU's and each DSP's instructions on the proxy
-           line). Each lever switch keeps the machine's state, for the lever's A/B:
+           feature tiku: the machine `ngfxe run` opens, the session's, its other media from the files beside the die,
+           run in the command line's slices with the built-in sounds answered after each as it answers them, so the
+           same presses reach the same state; --call-in STEP:FROM (repeatable) a call for the phone, --mic none the
+           microphone silent, else the built-in sample, --sounds none no built-in sound answered (each silent); the
+           MCU's and each DSP's instructions on the proxy line). Each
+           lever switch keeps the machine's state, for the lever's A/B:
     --run-ahead off     LLE mode's DSP run to each step's boundary alone
     --spin-skip off     run-ahead interprets every iteration of a waiting loop
     --quiet-ports off   every I/O access of the DSP an event that touches its step
     --plain off         every step the general step: no plain batch, no sleep skip (the fast variants' reference)
     --mcu-blocks on     the MCU's plain steps from its decoded block cache (off by default)
-    --dsp-sample off    a TIKU node's DSPs sampled after every MCU run and device phase, not only where an input can
-                        have moved
+    --tiku-off NAME     a TIKU node's speed switches off, by name: dsp-sample (its DSPs sampled after every MCU run and
+                        device phase, not only where an input can have moved), mcu-stretch (its MCU's plain steps one
+                        run of the core each), dsp-batch (its steps with the MCU waiting one by one),
+                        mcu-xlat (its MCU's code interpreted), mcu-wait (its MCU's waiting and delay loops run, not
+                        passed over), mcu-lead (the MCU's lead over an awake DSP, on as the node is built and with
+                        the UPP's switch of that name, as --mcu-lead does), mcu-lead.xlat (the MCU's part of each lead
+                        translated where it can, on as the node is built), mcu-lead.lazy-mask (the window's writes
+                        masked and put back around every lead's translated run, not across them), mcu-lead.window-writes
+                        (the MCU's writes into the SDRAM the DSPs' window shows kept in a lead beside one DSP, on as the
+                        node is built; off, such a write ends the MCU's part of the lead), mcu-lead.dsps (the MCU's lead
+                        over both DSPs awake, on as the node is built), dsps-apart (the two DSPs through windows of
+                        steps apart, on as the node is built; off, a step at a time by turns)
+    --tiku-on NAME      a TIKU node's speed switches on, by name, before the offs; for the proofs mcu-lead.always-back
+                        (every lead set back a step short of its DSP's end), dsps-apart.always-back (the C-DSP set back
+                        in every window), dsps-apart.fall-back (the A-DSP's every stall beside a window taken as its
+                        fallback), dsps-apart.idle-reaches (the A-DSP's every run beside a window that ends gated taken
+                        as ended by an event), dsps-apart.first-blocks (the C-DSP's first run in a window in its blocks,
+                        on as the node is built), dsps-apart.first-blocks.after[.N] (that run in its blocks only once it
+                        is still going N steps past the window's top, 16 by default), mcu-lead.closed-loops (a counted
+                        delay loop the MCU's part of a lead meets taken in closed form over the lead's steps, off as the
+                        node is built), mcu-lead.mask-check[.N] (every translated run's TLB checked against the TLB with
+                        no masking, the masking turned at random between runs, N its seed; `mcuxlat` counts any that
+                        differ); both options may be repeated and add up, a name turned both on and off refused
     --mcu-xlat MODE     the MCU's code: on translated (as the node is built, in LLE mode), off interpreted, check both
                         in lockstep (every translated run checked against the interpreter); prints `mcuxlat` lines
     --mcu-xlat-sched S  how the MCU's blocks are made (comma-separated): on the machine's thread, at their N-th
@@ -79,7 +104,12 @@ usage: ngfxe-bench classes (--aa | --base EXE | --wasm DIR [--node EXE] [--call 
   tiku     a TIKU machine timed, in a binary built with the feature tiku (`cargo run -p ngfxe-bench --features tiku`;
            `cargo xtask bench` builds none): BUILD's plain MCU image laid raw on its first board and run to step N;
            every M steps (default 10 M) the stretch's wall time and steps per second; at the end the three stretches
-           the DSPs mark (held, the boot to B8, idle)";
+           the DSPs mark (held, the boot to B8, idle)
+  same     whether the bench runs the machine the command line runs (the feature tiku): each TIKU class (--only, else
+           every one held at a state reached by presses; --classes FILE, default classes-tiku.toml) has its held state
+           made by --ngfxe EXE (the cache's) and by this bench's run from power-on with the same presses and options,
+           then its stretch (--steps N, else the class's) from that state by both; each pair compared byte for byte,
+           their SHA-256s printed; exit 1 when one differs";
 
 /// The command line's entry: the command's exit code.
 pub(crate) fn main() -> ExitCode {
@@ -95,6 +125,11 @@ pub(crate) fn main() -> ExitCode {
         },
         Some("classes") => match classes_ask(&args[1..]) {
             Ok(ask) => verdict(classes::classes(&ask)),
+            Err(e) => usage(&e),
+        },
+        #[cfg(feature = "tiku")]
+        Some("same") => match same_ask(&args[1..]) {
+            Ok(ask) => verdict(crate::same::same(&ask)),
             Err(e) => usage(&e),
         },
         _ => {
@@ -202,6 +237,39 @@ fn exact_ask(args: &[String]) -> Result<exact::Ask, String> {
             "--ngfxe" => ask.ngfxe = Some(PathBuf::from(value()?)),
             other => return Err(format!("usage: unknown argument `{other}`")),
         }
+    }
+    Ok(ask)
+}
+
+/// `same`'s command line: what it asks, or why the line is refused (a usage refusal, exit 2).
+#[cfg(feature = "tiku")]
+fn same_ask(args: &[String]) -> Result<crate::same::Ask, String> {
+    let mut ask = crate::same::Ask {
+        file: PathBuf::from("tools/measure/ngfxe-bench/classes-tiku.toml"),
+        only: Vec::new(),
+        ngfxe: PathBuf::new(),
+        steps: None,
+    };
+    let mut it = args.iter();
+    while let Some(x) = it.next() {
+        let mut value = || it.next().cloned().ok_or_else(|| format!("usage: {x} needs a value"));
+        match x.as_str() {
+            "--only" => ask.only = value()?.split(',').map(str::to_owned).collect(),
+            "--classes" => ask.file = PathBuf::from(value()?),
+            "--ngfxe" => ask.ngfxe = PathBuf::from(value()?),
+            "--steps" => {
+                let v = value()?;
+                ask.steps = Some(
+                    ngfxe_emu_spec::count::parse_count_all(&v).ok_or_else(|| format!("usage: --steps {v}: a count"))?,
+                );
+            }
+            other => return Err(format!("usage: unknown argument `{other}`")),
+        }
+    }
+    if ask.ngfxe.as_os_str().is_empty() {
+        return Err(String::from(
+            "usage: same needs --ngfxe EXE, a built ngfxe with the feature tiku",
+        ));
     }
     Ok(ask)
 }

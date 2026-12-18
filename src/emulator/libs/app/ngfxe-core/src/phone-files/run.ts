@@ -7,14 +7,76 @@
 
 import type { FilesSaved, FilesSaving, FilesView, PersonalData } from "../generated/protocol.ts";
 import { errorText } from "../images/rust-str.ts";
-import type { PhoneFiles } from "../../wasm/ngfxe_web_files.js";
+import type { CardChange as Changer, NewCard, PhoneFiles } from "../../wasm/ngfxe_web_files.js";
 import type { Port } from "../worker/layer.ts";
-import type { About, Feed, FilesIn, FilesOut } from "./messages.ts";
+import type { About, CardChange, Feed, FilesIn, FilesOut, NewMemoryCard } from "./messages.ts";
 
 /** What the files module's glue exports (`../../wasm/ngfxe_web_files.d.ts`). */
 export interface FilesGlue {
   default: () => Promise<unknown>;
   PhoneFiles: new (key: string, name: string, model: string, firmware: string) => PhoneFiles;
+  NewCard: new () => NewCard;
+  CardChange: new (card: Uint8Array) => Changer;
+  card_of_image: (image: Uint8Array) => Uint8Array;
+}
+
+/** A moment by the person's clock, as the module takes it. */
+function civil(ms: number): [number, Uint8Array] {
+  const d = new Date(ms);
+  const rest = [d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()];
+  return [d.getFullYear(), new Uint8Array(rest)];
+}
+
+/** The largest card the apps offer, megabytes: a card of files with no size asked is the smallest that holds them, up to
+ *  it (`ngfxe_app_files::card::OFFERED_MB`). */
+const LARGEST_MB = 128;
+
+/** A memory card as its file: a new one of `mb` megabytes (0: the smallest offered that holds them) with `files` on it, or
+ *  the one whose image the person chose. */
+async function newCard(glue: FilesGlue, { from, mb = 0, files = [] }: NewMemoryCard): Promise<Blob> {
+  if (from === "image") {
+    const image = files[0]?.file;
+    if (image === undefined) throw new Error("No image was chosen.");
+    await glue.default();
+    return new Blob([glue.card_of_image(new Uint8Array(await image.arrayBuffer())) as Uint8Array<ArrayBuffer>]);
+  }
+  // the largest card holds less: nothing is read that cannot go on one
+  const most = mb > 0 ? mb : LARGEST_MB;
+  if (files.reduce((n, f) => n + f.file.size, 0) > most * 1_100_000) {
+    throw new Error(`The files are larger than a memory card of ${String(most)} MB.`);
+  }
+  await glue.default();
+  const card = new glue.NewCard();
+  for (const f of files) {
+    card.add(f.path, new Uint8Array(await f.file.arrayBuffer()), ...civil(f.file.lastModified));
+  }
+  return new Blob([card.make(mb, ...civil(Date.now())) as Uint8Array<ArrayBuffer>]);
+}
+
+/** The memory card whose file is `card` changed as a card reader changes it (`ngfxe_app_files::card`): the files put into
+ *  the folder, each with the time it was last changed, or deleted; all of them or none. Its file as it is then. */
+async function changeCard(glue: FilesGlue, card: Blob, change: CardChange): Promise<Blob> {
+  await glue.default();
+  const c = new glue.CardChange(new Uint8Array(await card.arrayBuffer()));
+  try {
+    if ("add" in change) {
+      const { folder, files } = change.add;
+      // nothing is read that cannot go on the card: what they take as it holds them, counted first
+      const too = c.too_much(
+        [...folder],
+        files.map((f) => f.name),
+        BigUint64Array.from(files, (f) => BigInt(f.file.size)),
+      );
+      if (too !== undefined) throw new Error(too);
+      for (const f of files) c.give(f.name, new Uint8Array(await f.file.arrayBuffer()), ...civil(f.time));
+      c.add([...folder], ...civil(Date.now()));
+    } else {
+      for (const f of change.delete) c.delete([...f.folder], f.name);
+    }
+    return new Blob([c.file() as Uint8Array<ArrayBuffer>]);
+  } finally {
+    c.free();
+  }
 }
 
 /** How long a save waits in all for files the phone is still writing, ms: several writes of the kept state. */
@@ -80,6 +142,9 @@ export function runFilesWorker(glue: FilesGlue, scope: Port = self as unknown as
           m.changed,
           new Uint8Array(m.bytes),
         );
+        break;
+      case "card":
+        p.card(new Uint8Array(m.bytes), m.guest_us);
         break;
       case "prebuilt":
         p.prebuilt(m.tsv);
@@ -197,6 +262,17 @@ export function runFilesWorker(glue: FilesGlue, scope: Port = self as unknown as
     }
     then(() => {
       if (m.type === "start") return start(m.about, m.port);
+      if (m.type === "card" || m.type === "card_change") {
+        const made = m.type === "card" ? newCard(glue, m.card) : changeCard(glue, m.card, m.change);
+        return made.then(
+          (blob) => {
+            post({ type: "card", blob });
+          },
+          (e: unknown) => {
+            post({ type: "no_card", why: errorText(e) });
+          },
+        );
+      }
       const p = files;
       if (p === null) return undefined;
       const personalOf = (d: PersonalData | undefined) => (d === undefined ? undefined : JSON.stringify(d));

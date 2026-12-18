@@ -160,6 +160,9 @@ pub struct Leaf {
     pub sub: &'static str,
     /// The section's version, raised when the saved shape changes.
     pub version: u32,
+    /// The oldest version whose files this one reads as its own ([`Leaf::reading_from`]); [`Leaf::version`] unless
+    /// raised for a shape whose bytes did not change.
+    pub reads_from: u32,
     /// The module that declares the leaf (`ngfxe_ip_upp::ctsi`).
     pub owner: &'static str,
 }
@@ -172,8 +175,18 @@ impl Leaf {
             name,
             sub,
             version,
+            reads_from: version,
             owner,
         }
+    }
+
+    /// This leaf reading the files of versions `oldest` to its own as its own: for a version raised where the saved
+    /// bytes stayed the same (its fields named, say), so that the snapshots saved before still load. A load refuses
+    /// any other version as before.
+    #[must_use]
+    pub const fn reading_from(mut self, oldest: u32) -> Leaf {
+        self.reads_from = oldest;
+        self
     }
 
     /// Why this leaf has no name at `at` ([`SectionError::Name`]'s text).
@@ -276,6 +289,8 @@ pub struct SectionDecl {
     pub name: SectionName,
     /// Its version (the section shapes' golden holds each).
     pub version: u32,
+    /// The oldest version whose files it reads as its own ([`Leaf::reads_from`]).
+    pub reads_from: u32,
     /// Whether a snapshot may lack it (`scenario`).
     pub optional: bool,
     /// The module that declared its leaf (`ngfxe_ip_upp::ctsi`) or wrote it whole, which raises the version when the
@@ -296,6 +311,7 @@ impl SectionDecl {
         SectionDecl {
             name: SectionName::new(name),
             version,
+            reads_from: version,
             optional: false,
             owner,
             parts: Parts::whole(name),
@@ -420,6 +436,7 @@ impl Sections {
         self.decls.push(SectionDecl {
             name,
             version: leaf.version,
+            reads_from: leaf.reads_from,
             optional: false,
             owner: leaf.owner,
             parts: Parts {

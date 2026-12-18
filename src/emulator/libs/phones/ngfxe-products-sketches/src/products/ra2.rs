@@ -100,6 +100,8 @@ static CMT_UEM_SETUP: UemSetup = UemSetup {
     ),
     thermometer: None,
     buzzer: None,
+    fm_input: None,
+    volume: &[],
 };
 
 /// Why the accessory's levels are not recorded, though the lines are the CMT's.

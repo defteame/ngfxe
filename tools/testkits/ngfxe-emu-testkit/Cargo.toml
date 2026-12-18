@@ -29,6 +29,8 @@ ngfxe-subsys-lead3 = { workspace = true, features = ["dsp-lle"] }
 # the run-ahead node's DSP blocks (`run_ahead::DspBlocks`), each with its DSP side: LLE mode's parts in the models
 ngfxe-ip-lead3 = { workspace = true }
 ngfxe-ip-upp = { workspace = true }
+# the fast shape's MCU program costed by the ARM9TDMI's table (`run_ahead::mcu_wake`)
+ngfxe-isa-arm = { workspace = true }
 ngfxe-isa-c55x = { workspace = true }
 
 [dev-dependencies]

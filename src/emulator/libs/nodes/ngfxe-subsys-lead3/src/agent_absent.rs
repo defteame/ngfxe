@@ -118,7 +118,32 @@ impl<B: C55xBus> Agent<B> {
     pub fn loaded(&mut self) {
         match self.0 {}
     }
+    /// A run apart from another master.
+    pub fn run_apart(
+        &mut self,
+        bus: &mut B,
+        limit: Time,
+        edge: Time,
+        blocks: Option<&mut dyn ngfxe_cpu_c55x::xlat::Blocks<B>>,
+    ) -> RunExit {
+        let _ = (bus, limit, edge, blocks);
+        match self.0 {}
+    }
+    /// The agent's state now.
+    #[must_use]
+    pub fn save(&self) -> AgentSave {
+        match self.0 {}
+    }
+    /// The agent put back.
+    pub fn restore(&mut self, s: &AgentSave) {
+        let _ = s;
+        match self.0 {}
+    }
 }
+
+/// An agent's state in a build without LLE mode: no value.
+#[derive(Clone, Debug)]
+pub struct AgentSave(Infallible);
 
 impl<B: C55xBus> Visit for Agent<B> {
     fn visit(&mut self, v: &mut dyn Visitor) {

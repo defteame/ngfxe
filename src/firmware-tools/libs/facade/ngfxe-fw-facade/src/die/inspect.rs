@@ -26,6 +26,9 @@
 //! A die's provenance is unknown (a factory die holds a virgin PMM, a phone's dump its owner's data), so the hole, the PMM
 //! and a sector store (the 3220's Gallery) are classed as unit data, which is a label. The FileManager is counted here, and
 //! listed by [`crate::phone`].
+//!
+//! A little-endian NOR (the 6230's, linked at 0) has its software, its pack in the first block past it and its permanent
+//! memory's pages mapped the same way; of the checks only the size and the pages apply, its header being another's.
 
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -249,10 +252,22 @@ pub fn check_dto(c: &DieCheck) -> DieCheckDto {
 }
 
 fn region(kind: RegionKind, label: String, range: Range<u64>, privacy: PrivacyDto, note: String) -> DieRegion {
+    region_at(DCT4_LINK_BASE, kind, label, range, privacy, note)
+}
+
+/// A region of an image whose first byte is at `base`.
+fn region_at(
+    base: u32,
+    kind: RegionKind,
+    label: String,
+    range: Range<u64>,
+    privacy: PrivacyDto,
+    note: String,
+) -> DieRegion {
     DieRegion {
         kind,
         label,
-        address: u32::try_from(u64::from(DCT4_LINK_BASE).saturating_add(range.start)).unwrap_or(u32::MAX),
+        address: u32::try_from(u64::from(base).saturating_add(range.start)).unwrap_or(u32::MAX),
         range: ByteRange::new(range.start, range.end),
         privacy,
         note,
@@ -263,6 +278,9 @@ fn region(kind: RegionKind, label: String, range: Range<u64>, privacy: PrivacyDt
 /// and no decodable entry in its MCU span, as `ngfxe-fw identify` decides).
 #[must_use]
 pub fn inspect(die: &[u8]) -> Option<DieReport> {
+    if ngfxe_fw_media::Layout::little_endian(die) {
+        return little(die);
+    }
     let f = image_facts(die);
     if f.identity.is_err() && f.entry.is_err() {
         return None;
@@ -321,15 +339,7 @@ pub fn inspect(die: &[u8]) -> Option<DieReport> {
                 }
             ),
         ));
-        WindowSummary {
-            kind: String::from(if ucp { "ucp" } else { "ppm" }),
-            len: w.len,
-            banner: w.ppm.header.banner_fields(),
-            letter: w.ppm.header.letter_text(),
-            chunks: u32::try_from(w.ppm.chunks.len()).unwrap_or(u32::MAX),
-            bad_sums: u32::try_from(w.ppm.bad_sums()).unwrap_or(u32::MAX),
-            languages: u32::try_from(w.ppm.languages().len()).unwrap_or(u32::MAX),
-        }
+        window_summary(w)
     });
 
     // the sector store: a person's files
@@ -397,7 +407,170 @@ pub fn inspect(die: &[u8]) -> Option<DieReport> {
         }
     }
 
-    // what lies between: erased or programmed
+    let regions = between(die, top, hole, DCT4_LINK_BASE);
+    let kind = if window_summary.is_some() || pmm.is_some() {
+        "die"
+    } else {
+        "mcu-image"
+    };
+    Some(DieReport {
+        kind: String::from(kind),
+        base,
+        size: len,
+        regions,
+        checks: verify(die).iter().map(check_dto).collect(),
+        window: window_summary,
+        pmm,
+        fm,
+    })
+}
+
+/// The window `w`'s summary.
+fn window_summary(w: &Window) -> WindowSummary {
+    WindowSummary {
+        kind: String::from(if w.ppm.header.is_ucp() { "ucp" } else { "ppm" }),
+        len: w.len,
+        banner: w.ppm.header.banner_fields(),
+        letter: w.ppm.header.letter_text(),
+        chunks: u32::try_from(w.ppm.chunks.len()).unwrap_or(u32::MAX),
+        bad_sums: u32::try_from(w.ppm.bad_sums()).unwrap_or(u32::MAX),
+        languages: u32::try_from(w.ppm.languages().len()).unwrap_or(u32::MAX),
+    }
+}
+
+/// A little-endian NOR's map: its software, its pack, its permanent memory's pages; the size and the pages checked.
+fn little(die: &[u8]) -> Option<DieReport> {
+    let layout = ngfxe_fw_media::Layout::find(die).ok()?;
+    let len = die.len() as u64;
+    let span = |r: &Range<usize>| r.start as u64..r.end as u64;
+    let mut top = Vec::from([region_at(
+        0,
+        RegionKind::Mcu,
+        String::from("MCU"),
+        span(&layout.mcu),
+        PrivacyDto::Private,
+        format!(
+            "{} B: the software, to the end of the window its header names",
+            layout.mcu.len()
+        ),
+    )]);
+    let win = layout.window.as_ref().and_then(|w| {
+        let ppm = Ppm::parse(die.get(w.clone())?).ok()?;
+        Some(Window {
+            at: w.start as u64,
+            len: w.len() as u64,
+            ppm,
+        })
+    });
+    if let Some(w) = &win {
+        let ucp = w.ppm.header.is_ucp();
+        top.push(region_at(
+            0,
+            if ucp { RegionKind::Ucp } else { RegionKind::Ppm },
+            String::from(if ucp { "UCP window" } else { "PPM window" }),
+            w.at..w.at.saturating_add(w.len).min(len),
+            PrivacyDto::Private,
+            format!(
+                "in the first block past the software; {}",
+                count(w.ppm.chunks.len(), "chunk")
+            ),
+        ));
+    }
+    let g = &layout.geometry;
+    let space = layout.space(die);
+    let s0 = scan(&space, g, 0);
+    for (cat, lo, hi) in g.category_ranges(0) {
+        let r = u64::from(lo)..u64::from(hi);
+        if r.end <= len {
+            let pages = g.device(0).iter().filter(|s| s.category == Some(cat)).count();
+            top.push(region_at(
+                0,
+                RegionKind::Pmm,
+                format!("PMM category {cat}"),
+                r,
+                PrivacyDto::UnitData,
+                format!("{} of device 0: the phone's records", count(pages, "page slot")),
+            ));
+        }
+    }
+    let files = FileManager::read(&space, &s0);
+    let data: Vec<u64> = files
+        .objects
+        .values()
+        .filter(|o| !o.is_folder())
+        .filter_map(|o| files.data.get(&(o.data_rec, o.data_sub)))
+        .map(|d| d.len() as u64)
+        .collect();
+    let fm = FmSummary {
+        objects: u32::try_from(files.objects.len()).unwrap_or(u32::MAX),
+        folders: u32::try_from(files.objects.values().filter(|o| o.is_folder()).count()).unwrap_or(u32::MAX),
+        files: u32::try_from(data.len()).unwrap_or(u32::MAX),
+        bytes: data.iter().sum(),
+    };
+    let slots = g.device(0).len();
+    let pmm = PmmSummary {
+        devices: u32::try_from(g.devices.len()).unwrap_or(u32::MAX),
+        slots: u32::try_from(slots).unwrap_or(u32::MAX),
+        used_pages: u32::try_from(s0.used_pages()).unwrap_or(u32::MAX),
+        records: u32::try_from(s0.records.len()).unwrap_or(u32::MAX),
+        payload_bytes: s0.payload_bytes(),
+        errors: u32::try_from(s0.errors().count()).unwrap_or(u32::MAX),
+        warnings: u32::try_from(s0.warnings().count()).unwrap_or(u32::MAX),
+        types: u32::try_from(g.n_types()).unwrap_or(u32::MAX),
+    };
+    let end = page_table_end(g);
+    let structural = s0.problems.iter().filter(|p| STRUCTURAL.contains(&p.code)).count();
+    let mut checks = Vec::from([
+        Check::Size.verdict(
+            end.map(|e| e == len),
+            format!(
+                "{len} B at 0; device 0's highest page end in the PMM page table is {}",
+                end.map_or_else(|| String::from("not known"), |e| format!("{e} B"))
+            ),
+        ),
+        Check::Pages.verdict(
+            Some(structural == 0),
+            format!(
+                "{} of {} in use, with {}; {} without a PMM2 page at the table address",
+                s0.used_pages(),
+                count(slots, "page slot"),
+                count(s0.records.len(), "live record"),
+                count(structural, "slot"),
+            ),
+        ),
+    ]);
+    for c in [
+        Check::EraseAreas,
+        Check::Hole,
+        Check::Guard,
+        Check::Checksum,
+        Check::Entry,
+        Check::Window,
+        Check::Overlap,
+        Check::UnitData,
+        Check::Pairing,
+        Check::Span,
+    ] {
+        checks.push(c.verdict(
+            None,
+            String::from("a DCT-4 header's: a little-endian image's header is another's"),
+        ));
+    }
+    Some(DieReport {
+        kind: String::from("die"),
+        base: 0,
+        size: len,
+        regions: between(die, top, None, 0),
+        checks: checks.iter().map(check_dto).collect(),
+        window: win.as_ref().map(window_summary),
+        pmm: Some(pmm),
+        fm: Some(fm),
+    })
+}
+
+/// `top` in order, the hole after the software, and what lies between them: erased or programmed.
+fn between(die: &[u8], mut top: Vec<DieRegion>, hole: Option<DieRegion>, base: u32) -> Vec<DieRegion> {
+    let len = die.len() as u64;
     top.sort_by_key(|r| (r.range.start, r.range.end));
     let mut regions: Vec<DieRegion> = Vec::with_capacity(top.len().saturating_mul(2).saturating_add(2));
     let mut at = 0u64;
@@ -407,7 +580,8 @@ pub fn inspect(die: &[u8]) -> Option<DieReport> {
             .unwrap_or_default();
         let programmed = bytes.iter().filter(|b| **b != 0xFF).count();
         if programmed == 0 {
-            region(
+            region_at(
+                base,
                 RegionKind::Erased,
                 String::from("erased"),
                 from..to,
@@ -415,7 +589,8 @@ pub fn inspect(die: &[u8]) -> Option<DieReport> {
                 format!("{} B, all 0xFF", to.saturating_sub(from)),
             )
         } else {
-            region(
+            region_at(
+                base,
                 RegionKind::Data,
                 String::from("data"),
                 from..to,
@@ -438,21 +613,7 @@ pub fn inspect(die: &[u8]) -> Option<DieReport> {
     if at < len {
         regions.push(gap(at, len));
     }
-    let kind = if window_summary.is_some() || pmm.is_some() {
-        "die"
-    } else {
-        "mcu-image"
-    };
-    Some(DieReport {
-        kind: String::from(kind),
-        base,
-        size: len,
-        regions,
-        checks: verify(die).iter().map(check_dto).collect(),
-        window: window_summary,
-        pmm,
-        fm,
-    })
+    regions
 }
 
 #[cfg(test)]

@@ -97,7 +97,13 @@ impl Uem {
         }
         self.n_cbus_reads = self.n_cbus_reads.wrapping_add(1);
         let a = cbus_access(t, reg_bits(t.reg), AccessKind::Read);
-        let v = self.bracketed(cx, sink, ports, &a, Uem::dispatch_read);
+        let mut v = self.bracketed(cx, sink, ports, &a, Uem::dispatch_read);
+        if v != 0 && self.backend.sample_reg() == Some(t.reg) {
+            // a burst's sample of the battery: a live source answers last, as for a conversion
+            let charge = self.charge_switch(cx.now);
+            let stored = self.adc_stored(ADC_CH_VBAT);
+            v = u32::from(ports.adc_input(cx, ADC_CH_VBAT, stored, charge) & ADC_MASK);
+        }
         ports.observe(cx, &t.origin, t.reg, v, false);
         v
     }
@@ -217,7 +223,7 @@ impl Uem {
             self.backend.regs().slot(off),
             Some(Slot::Reg(s)) if s.read.is_some()
         );
-        match READERS.get((off >> 1) as usize) {
+        match self.backend.readers().get((off >> 1) as usize) {
             Some(Some(r)) if readable => r(self, now),
             _ => 0,
         }

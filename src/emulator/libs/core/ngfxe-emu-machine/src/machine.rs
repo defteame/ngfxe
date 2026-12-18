@@ -377,7 +377,7 @@ impl<N: StepNode> Machine<N> {
             return Err(BuildError::NoNode);
         }
         let mut slots = Vec::new();
-        let mut names: Vec<(String, u32, bool)> = Vec::new();
+        let mut names: Vec<(String, u32, u32, bool)> = Vec::new();
         // version 2's tree layout writes `machine` at version 1
         let machine_section = match cfg.snapshot {
             D4snVersion::V2 => None,
@@ -385,14 +385,14 @@ impl<N: StepNode> Machine<N> {
             D4snVersion::V4 => Some(MACHINE_SECTION_V4),
         };
         let runner = cfg.step.is_some();
-        let push_machine_own = |slots: &mut Vec<Slot>, names: &mut Vec<(String, u32, bool)>| {
+        let push_machine_own = |slots: &mut Vec<Slot>, names: &mut Vec<(String, u32, u32, bool)>| {
             if runner {
                 slots.push(Slot::Runner);
-                names.push(("runner".to_string(), RUNNER_STATE_VERSION, false));
+                names.push(("runner".to_string(), RUNNER_STATE_VERSION, RUNNER_STATE_VERSION, false));
             }
             for (k, d) in cfg.extras.iter().enumerate() {
                 slots.push(Slot::Extra(k));
-                names.push((d.name.to_string(), d.version, d.optional));
+                names.push((d.name.to_string(), d.version, d.reads_from, d.optional));
             }
         };
         match &cfg.layout {
@@ -402,7 +402,7 @@ impl<N: StepNode> Machine<N> {
                 }
                 if let Some(version) = machine_section {
                     slots.push(Slot::Topology);
-                    names.push(("machine".to_string(), version, false));
+                    names.push(("machine".to_string(), version, version, false));
                 }
                 let decls: Vec<SectionDecl> = nodes[0].sections().to_vec();
                 let at = nodes[0].machine_sections_at().min(decls.len());
@@ -411,7 +411,7 @@ impl<N: StepNode> Machine<N> {
                         push_machine_own(&mut slots, &mut names);
                     }
                     slots.push(Slot::Node { node: 0, index: i });
-                    names.push((d.name.to_string(), d.version, d.optional));
+                    names.push((d.name.to_string(), d.version, d.reads_from, d.optional));
                 }
                 if at == decls.len() {
                     push_machine_own(&mut slots, &mut names);
@@ -422,12 +422,18 @@ impl<N: StepNode> Machine<N> {
                     return Err(BuildError::TreeNames);
                 }
                 slots.push(Slot::Topology);
-                names.push(("machine".to_string(), machine_section.unwrap_or(1), false));
+                let v = machine_section.unwrap_or(1);
+                names.push(("machine".to_string(), v, v, false));
                 for (ni, (n, prefix)) in nodes.iter().zip(node_prefixes).enumerate() {
                     for (i, d) in n.sections().iter().enumerate() {
                         slots.push(Slot::Node { node: ni, index: i });
                         // the only place a node's id goes on a section's name
-                        names.push((crate::config::qualified(prefix, &d.name), d.version, d.optional));
+                        names.push((
+                            crate::config::qualified(prefix, &d.name),
+                            d.version,
+                            d.reads_from,
+                            d.optional,
+                        ));
                     }
                 }
                 push_machine_own(&mut slots, &mut names);
@@ -436,12 +442,8 @@ impl<N: StepNode> Machine<N> {
         let mut registry = Registry::new();
         let mut audit_registry = Registry::new();
         let mut audit_slots = Vec::new();
-        for ((name, version, optional), slot) in names.iter().zip(&slots) {
-            let r = if *optional {
-                registry.register_optional(name, *version)
-            } else {
-                registry.register(name, *version)
-            };
+        for ((name, version, reads_from, optional), slot) in names.iter().zip(&slots) {
+            let r = registry.register_reading(name, *version, *reads_from, *optional);
             r.map_err(|e| BuildError::Registry(e.why))?;
             // the audit saves and restores what its ways move: the nodes and `runner`'s node part (delivery counters,
             // observers); neither way moves the runner's countdowns

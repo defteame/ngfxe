@@ -24,8 +24,12 @@ mod machine;
 mod prep;
 #[cfg(not(target_arch = "wasm32"))]
 mod run;
+#[cfg(all(feature = "tiku", not(target_arch = "wasm32")))]
+mod same;
 #[cfg(not(target_arch = "wasm32"))]
 mod scene;
+#[cfg(not(target_arch = "wasm32"))]
+mod sounds;
 #[cfg(all(feature = "tiku", not(target_arch = "wasm32")))]
 mod tiku;
 #[cfg(target_arch = "wasm32")]

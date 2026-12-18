@@ -76,8 +76,10 @@ impl Tx {
     }
 
     /// A data word address that may lie outside the internal RAM: a constant page other than 0 (external memory, a
-    /// shared store) is read through the ports (`Ports::data_read`, the bus's read), its offset guarded past the MMRs
-    /// (words 00h–5Fh of every page); page 0 takes the fast path ([`Tx::data`]).
+    /// shared store) is read through the ports (`Ports::data_read`, the bus's read; a long word's both words with
+    /// `Ports::data_read2`, [`Tx::read_long`]), its offset guarded past the MMRs (words 00h–5Fh of every page, so a
+    /// long word's second word, at the offset with bit 0 flipped, is past them too); page 0 takes the fast path
+    /// ([`Tx::data`]).
     pub(super) fn data_far(&mut self, page: Val, off: Val) -> Translated<Val> {
         let Val::C(p) = page else {
             return self.data(page, off);
@@ -85,11 +87,7 @@ impl Tx {
         if p == 0 || (p == 1 && self.opts.pages > 1) {
             return self.data(page, off);
         }
-        self.io_allowed(
-            "another page's word (a bus access: the interpreter's)",
-            "another page's word past a block's first bundle",
-            "another page's word in a loop the block holds",
-        )?;
+        self.far_allowed()?;
         let ok = self.b.geu(off, Val::C(i64::from(MMR_END)));
         self.guard(ok)?;
         let a = self.b.or(off, Val::C((p & 0x7F) << 16));
@@ -98,9 +96,63 @@ impl Tx {
         Ok(a)
     }
 
+    /// Whether a bundle that reaches the I/O space may be a block-repeat loop's last ([`BusRules::FAR_WRITES`], whose
+    /// hot writes sit there): an I/O repeat at the loop's end, or the loop's plain last bundle, each iteration held to
+    /// the step's edge, the BRC tripwire guarded before the bundle, a waited access ending the block on each way out
+    /// (`loops::loop_end`). Without the rule such a bundle stays the interpreter's.
+    pub(super) fn io_at_loop_end(&self) -> bool {
+        self.opts.bus.has(BusRules::FAR_WRITES)
+    }
+
+    /// Whether a call may run inside a running block repeat and a return restore one ([`BusRules::FAR_WRITES`], TIKU's,
+    /// whose hot loops call subroutines): the call saves the loop context and clears it as the core does
+    /// (`flow::save_return`), so the callee runs outside the loops; a return restores a context of external levels
+    /// alone (no single repeat, no local loop, so the queue stays empty), else it stays the interpreter's. Without the
+    /// rule such a call and such a return are the interpreter's.
+    pub(super) fn calls_in_loops(&self) -> bool {
+        self.opts.bus.has(BusRules::FAR_WRITES)
+    }
+
+    /// Whether the rows of an operating system's context switch run in blocks ([`BusRules::FAR_WRITES`], TIKU's, whose
+    /// scheduler switches tasks in hot code): the loads of SP and SSP (`MOV k16, SP/SSP`, `MOV Smem, SP/SSP`; with
+    /// `MOV SP, Smem` in the same pair, a swap) and RETA's store and load with CFCT (`MOV RETA, dbl(Lmem)`,
+    /// `MOV dbl(Lmem), RETA`), which flush the pipeline. Without the rule those rows stay the interpreter's.
+    pub(super) fn context_switches(&self) -> bool {
+        self.opts.bus.has(BusRules::FAR_WRITES)
+    }
+
     /// Whether `a` is one of the bundle's addresses outside the internal RAM.
     pub(super) fn is_far(&self, a: Val) -> bool {
         self.bundle.io.far_addrs.contains(&a)
+    }
+
+    /// Whether the block may read another page's word here: as it may reach the I/O space ([`Tx::io_allowed`]); with
+    /// [`BusRules::FAR_READS`] under [`IoMode::FirstBundle`] also past the block's first bundle outside the loops it
+    /// holds, the step crossed first where the bundle starts past the edge (`loops::cross_guard`: the interpreter
+    /// crosses there before the bundle, and its bus answers the read at that step).
+    fn far_allowed(&mut self) -> Translated<()> {
+        let in_loop = "another page's word in a loop the block holds";
+        if self.opts.bus.has(BusRules::FAR_READS)
+            && self.opts.io == IoMode::FirstBundle
+            && self.bundles != 0
+            && !self.io_loop
+        {
+            if self.b.loops != 0 {
+                return Err(no(in_loop));
+            }
+            // once a bundle; after a bus access the read is a second one, which fails the bundle anyway
+            if !self.bundle.io.crossed && !self.bundle.io.read_done {
+                self.bundle.io.crossed = true;
+                let pc = self.bundle.bpc;
+                loops::cross_guard(self, pc);
+            }
+            return Ok(());
+        }
+        self.io_allowed(
+            "another page's word (a bus access: the interpreter's)",
+            "another page's word past a block's first bundle",
+            in_loop,
+        )
     }
 
     /// Whether the block may reach outside the internal RAM here ([`IoMode`]); else the refusal: `never` where it may
@@ -180,11 +232,37 @@ impl Tx {
         Val::V(dst)
     }
 
-    /// The guard a write to data word `a` takes: its page neither code nor slow.
+    /// A read of another page's long word through the ports (`Exec::read32` of `Ea::Data` beyond the internal RAM,
+    /// `a` from [`Tx::data_far`]): both words in one access ([`ngfxe_xlat::ir::Inst::FarRead2`]), as (high, low), the
+    /// high word the one at `a`.
+    pub(super) fn read_long(&mut self, a: Val) -> (Val, Val) {
+        if !self.before_bus_access("two bus accesses in one bundle") {
+            return (Val::C(0), Val::C(0));
+        }
+        let (dst, ok) = (self.b.var(), self.b.var());
+        let at = self.op_pc;
+        self.b.emit(ngfxe_xlat::ir::Inst::FarRead2 { dst, ok, word: a, at });
+        self.after_bus_access(ok);
+        self.bundle.io.read_done = true;
+        let hi = self.b.shru(Val::V(dst), 16);
+        let lo = self.b.and(Val::V(dst), Val::C(0xFFFF));
+        (hi, lo)
+    }
+
+    /// The guard a write to data word `a` takes: its page neither code nor slow; for runs apart
+    /// ([`BusRules::PRIVATE_RUNS`]), nor a granule the run has not saved where the frame's `wextra` says so
+    /// ([`crate::frame::SAVE`] in such a run).
     fn write_guard(&mut self, a: Val) -> Translated<()> {
         let at = self.attr_of(a);
         // the MMRs' bit too: the read's comparison is then one the write's byte answers
-        let s = self.b.and(at, Val::C(i64::from(CODE | SLOW | MMR)));
+        let bits = Val::C(i64::from(CODE | SLOW | MMR));
+        let mask = if self.opts.bus.has(BusRules::PRIVATE_RUNS) {
+            let x = self.b.ld(Field::WEXTRA);
+            self.b.or(bits, x)
+        } else {
+            bits
+        };
+        let s = self.b.and(at, mask);
         let ok = self.b.eqz(s);
         self.guard(ok)
     }
@@ -218,9 +296,22 @@ impl Tx {
     /// The running member writes data word `a` (held until the bundle commits); the code pages guarded.
     pub(super) fn write(&mut self, a: Val, v: Val) -> Translated<()> {
         if self.is_far(a) {
-            return Err(no(
-                "a write to another page (shared memory: an event, the interpreter's)",
-            ));
+            if !self.opts.bus.has(BusRules::FAR_WRITES) {
+                return Err(no(
+                    "a write to another page (shared memory: an event, the interpreter's)",
+                ));
+            }
+            // the bundle's one bus access, made at the commit (a refusal there leaves with nothing written)
+            if self.bundle.io.inert {
+                return Ok(());
+            }
+            self.bundle.io.accesses += 1;
+            if self.bundle.io.accesses > 1 {
+                return Err(no("two bus accesses in one bundle (another page's word written)"));
+            }
+            let (a, v) = (self.b.copy(a), self.b.copy(v));
+            self.member().writes.push(Wr::Far(a, v));
+            return Ok(());
         }
         if let Some(kind) = self.io_kind(a) {
             if self.bundle.io.inert {
@@ -242,6 +333,11 @@ impl Tx {
         if let Val::C(x) = a
             && x & rows::MMR_TAG != 0
         {
+            if self.bundle.xmem_mmr {
+                return Err(no(
+                    "a write to an MMR through a soft-dual packet's Xmem (the interpreter stops)",
+                ));
+            }
             return rows::mmr_write(self, (x & 0x7F) as u8, v);
         }
         if !self.bundle.write_guarded.contains(&a) {
@@ -276,16 +372,35 @@ impl Tx {
         self.bundle.io.wait = Some(self.b.copy(w));
     }
 
-    /// After a bundle and its repeat's bookkeeping: if one of its port accesses waited, the block leaves at `pc`, so
-    /// the dispatcher counts the waits with the bundle's cycles, as the interpreter does at its end.
+    /// After a bundle and its repeat's bookkeeping: if one of its bus accesses waited, the block ends at `pc`. The
+    /// dispatcher then counts the waits with the bundle's cycles, as the interpreter does at its end, and asks the bus
+    /// whether it wants the core back; that end is never a chain point (`waited_sites`). With
+    /// [`BusRules::WAITS_IN_CODE`] the block asks and counts first ([`ngfxe_xlat::ir::Inst::Waits`]): where the bus
+    /// wants the core back, the same end; else the waits in its cycles and an end as any other, a chain point.
     pub(super) fn waited_exit(&mut self, pc: u32) {
         if let Some(w) = self.bundle.io.wait.take() {
             let pc = i64::from(pc);
+            let in_code = self.opts.bus.has(BusRules::WAITS_IN_CODE);
             let mut site = None;
             self.b.if_(
                 w,
                 |b| {
-                    site = Some(b.exit_with(ExitKind::End, Val::C(pc), |_| {}));
+                    if !in_code {
+                        site = Some(b.exit_with(ExitKind::End, Val::C(pc), |_| {}));
+                        return;
+                    }
+                    let c = b.var();
+                    b.emit(ngfxe_xlat::ir::Inst::Waits { dst: c });
+                    let back = b.bin(Bin::LtS, Val::V(c), Val::C(0));
+                    b.if_(
+                        back,
+                        |b| {
+                            site = Some(b.exit_with(ExitKind::End, Val::C(pc), |_| {}));
+                        },
+                        |_| {},
+                    );
+                    b.count_val(CYCLES, Val::V(c));
+                    b.exit_with(ExitKind::End, Val::C(pc), |_| {});
                 },
                 |_| {},
             );

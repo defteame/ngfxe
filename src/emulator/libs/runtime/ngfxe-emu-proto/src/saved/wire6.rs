@@ -3,19 +3,21 @@
 //! Replay format 10 and its options' format 6: a replay log's header and options without
 //! [`BoardOptions::fitted`](crate::options::BoardOptions::fitted). They are read into [`ReplayHeader`] and
 //! [`SessionOptions`], and written for a session that format 10 holds ([`crate::encode_replay_header`]). Every field
-//! but the board's group has the current type, in the current order.
+//! but the board's group and the network's has the current type, in the current order; the network's group is format
+//! 7's (`wire7`).
 
 use alloc::string::String;
 use alloc::vec::Vec;
 
 use serde::{Deserialize, Serialize};
 
+use super::wire7::{NetV7, NetV7Ref};
 use crate::api::{BlobKind, ReplayHeader};
 use crate::common::{MediaSlot, RtcState};
 use crate::options::{
     BatteryOptions, BoardOptions, CameraOptions, InstrumentOptions, JedecId, LinkOptions, MachineOptions, MediaOptions,
-    MicOptions, NetOptions, OutputOptions, PhoneFolderRef, RtcOptions, RunOptions, ScriptOptions, SessionOptions,
-    SimOptions, SnapshotOptions,
+    MicOptions, OutputOptions, PhoneFolderRef, RtcOptions, RunOptions, ScriptOptions, SessionOptions, SimOptions,
+    SnapshotOptions,
 };
 
 /// The board's group in format 6 (no accessory fitted), read.
@@ -39,7 +41,7 @@ struct BoardV6Ref<'a> {
 struct OptionsV6 {
     media: MediaOptions,
     board: BoardV6,
-    net: NetOptions,
+    net: NetV7,
     sim: SimOptions,
     battery: BatteryOptions,
     camera: CameraOptions,
@@ -60,7 +62,7 @@ struct OptionsV6 {
 struct OptionsV6Ref<'a> {
     media: &'a MediaOptions,
     board: BoardV6Ref<'a>,
-    net: &'a NetOptions,
+    net: NetV7Ref<'a>,
     sim: &'a SimOptions,
     battery: &'a BatteryOptions,
     camera: &'a CameraOptions,
@@ -86,7 +88,7 @@ impl<'a> OptionsV6Ref<'a> {
                 flash_id: &o.board.flash_id,
                 lcd: &o.board.lcd,
             },
-            net: &o.net,
+            net: NetV7Ref::of(&o.net),
             sim: &o.sim,
             battery: &o.battery,
             camera: &o.camera,
@@ -114,7 +116,7 @@ impl From<OptionsV6> for SessionOptions {
                 lcd: v.board.lcd,
                 fitted: Vec::new(),
             },
-            net: v.net,
+            net: v.net.into(),
             sim: v.sim,
             battery: v.battery,
             camera: v.camera,

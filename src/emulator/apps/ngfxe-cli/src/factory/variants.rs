@@ -318,6 +318,7 @@ fn held_row(die: &str, s: &Stamp, path: &Path, roots: &Roots, con: &mut Console)
             mcu: None,
             ppm: String::new(),
             content: String::new(),
+            nai: None,
         }
         .name()
     });

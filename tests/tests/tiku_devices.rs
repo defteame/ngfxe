@@ -1,0 +1,739 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! What a person plugs into the 6230, its FM radio and its camera: the die and the NAND the factory's first boot makes
+//! from 05.50's package, made once for the run, in a session as the apps open one, worked by its keys and plugs.
+//! Firmware trials, skipped without `NGFXE_FIRMWARES`. Needs `--features tiku`. No firmware byte is kept; a screen is
+//! the FNV-1a 64 of the RGB888 rows of the part of the glass that holds the words, away from the network's and the
+//! battery's bars.
+//!
+//! - the battery full at rest; the charger in: "Charging", and out again; a headset in: its icon, and out again; the
+//!   SIM card out of its holder: "Insert SIM card", and back in;
+//! - the radio with a headset in: it opens on 87.5 MHz, heard, and a search up stops on 91.5 MHz, heard;
+//! - the camera: a picture the host gives is in the viewfinder; taken, the phone saves and shows it, and the Gallery
+//!   opens it, its colours where the host's were;
+//! - a video clip: recorded from a picture the host gives (the A-DSP's encoder takes its table from the flash through
+//!   its transfer block and drives its hardware extensions for image and video), Stop saves it, and the player opens
+//!   it with its first frame, the host's colours where they were, on the glass;
+//! - the charging to its end, "Battery full" (about two guest minutes);
+//! - the Bluetooth chip at the idle screen: started, asleep, and the stack's holds on the phone's deepest sleep gone;
+//!   with nobody around, Bluetooth on, a search finding no device, the phone hidden and shown, renamed, and off.
+//!
+//! The Bluetooth trial is an ignored one, about ten minutes of run: `--ignored` runs it (`cargo xtask validate`'s long
+//! tier); the others run by default.
+
+use std::sync::OnceLock;
+
+use ngfxe_digest::fnv::fnv1a64_of;
+use ngfxe_emu_core::surface::SimHolder;
+use ngfxe_emu_factory::procedure::dct4_tiku;
+use ngfxe_emu_factory::{Host, NoLibrary, Options, die_path, ensure, medium_path};
+use ngfxe_emu_proto::api::{Command, Event};
+use ngfxe_emu_proto::common::{AccessoryId, ConnectorId, HostPath, MediaSlot, PlugAction, PlugAt};
+use ngfxe_emu_proto::options::{ImageSource, SessionOptions};
+use ngfxe_emu_proto::payload::FrameFormat;
+use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
+use ngfxe_testkit::trial::{self, Checks, Failed};
+use ngfxe_testkit::{Corpus, Root};
+use ngfxe_tests::factory_host::MemHost;
+use ngfxe_tests::fail;
+use ngfxe_tests::session::Frontend;
+use ngfxe_tests::tiku::{ZIP, installer};
+
+/// The build.
+const BUILD: &str = "rh12-v0550";
+/// The board's slot of the NAND, the die's second medium.
+const NAND_SLOT: &str = "tiku.nand";
+/// The steps a guest second takes.
+const SECOND: u64 = 26_000_000;
+/// Steps a slice runs at most before the trial looks at the phone.
+const SLICE: u64 = 2_000_000;
+/// How long a key is held: `ngfxe run --keys`' default.
+const HOLD: u64 = 3_000_000;
+/// The idle screen is there, and the phone past its start.
+const IDLE_AT: u64 = 450_000_000;
+/// The stream's rate.
+const RATE: u64 = ngfxe_part_audio::AUDIO_RATE as u64;
+/// The stream counts as heard above this RMS (full scale 32767) \[S\].
+const HEARD_RMS: f64 = 100.0;
+
+/// Words on the glass: where they are (column, row, width, height) and their FNV-1a 64 \[C:run: `ngfxe run`'s pictures
+/// of the same screens, read by eye\].
+struct Words {
+    what: &'static str,
+    at: [usize; 4],
+    fnv: u64,
+}
+
+const CHARGING: Words = Words {
+    what: "Charging",
+    at: [4, 26, 92, 18],
+    fnv: 0x0C30_5C8B_ACF6_495B,
+};
+const BATTERY_FULL: Words = Words {
+    what: "Battery full",
+    at: [4, 26, 92, 18],
+    fnv: 0xF896_7DF1_5E5D_1C79,
+};
+const INSERT_SIM: Words = Words {
+    what: "Insert SIM card",
+    at: [4, 26, 116, 18],
+    fnv: 0x47BB_769A_550B_64D4,
+};
+const HEADSET_ICON: Words = Words {
+    what: "the headset's icon",
+    at: [54, 72, 18, 18],
+    fnv: 0x046E_7315_D15D_277F,
+};
+const MHZ_87_5: Words = Words {
+    what: "87.50 MHz",
+    at: [0, 34, 70, 18],
+    fnv: 0x023B_877A_0F51_40EB,
+};
+const MHZ_91_5: Words = Words {
+    what: "91.50 MHz",
+    at: [0, 34, 70, 18],
+    fnv: 0xB937_2184_0D80_E2C8,
+};
+
+const BLUETOOTH_OFF: Words = Words {
+    what: "Bluetooth: Off",
+    at: [100, 48, 22, 12],
+    fnv: 0x1E17_DD17_2E69_4DA1,
+};
+const BLUETOOTH_ON: Words = Words {
+    what: "Bluetooth: On",
+    at: [100, 48, 22, 12],
+    fnv: 0x9840_97CE_9156_46E1,
+};
+const NO_DEVICES: Words = Words {
+    what: "No devices found",
+    at: [4, 24, 92, 34],
+    fnv: 0xBB71_57DB_2C79_0AD3,
+};
+const HIDDEN: Words = Words {
+    what: "My phone's visibility: Hidden",
+    at: [84, 48, 40, 12],
+    fnv: 0xAA22_11C0_3214_A271,
+};
+const SHOWN: Words = Words {
+    what: "My phone's visibility: Shown to all",
+    at: [56, 48, 68, 12],
+    fnv: 0xB804_E273_F1B2_ED79,
+};
+const RENAMED: Words = Words {
+    what: "My phone's name: Nokia 6230a",
+    at: [56, 96, 68, 12],
+    fnv: 0xE742_9EBB_9991_AB95,
+};
+
+const CAPTURE: Words = Words {
+    what: "Capture",
+    at: [36, 112, 56, 16],
+    fnv: 0x39C9_73B2_0303_6CD1,
+};
+const PHOTO: Words = Words {
+    what: "Image000.jpg",
+    at: [26, 1, 78, 12],
+    fnv: 0xCEAB_9222_5DA0_4C1F,
+};
+const CLIP: Words = Words {
+    what: "Video000.3gp",
+    at: [26, 1, 78, 12],
+    fnv: 0xA3DC_472D_63FA_8C4E,
+};
+const PLAY: Words = Words {
+    what: "Play",
+    at: [36, 112, 56, 16],
+    fnv: 0x7D3C_784A_39FE_B10D,
+};
+const PAUSE: Words = Words {
+    what: "Pause",
+    at: [36, 112, 56, 16],
+    fnv: 0x6A64_1E0D_01D6_8671,
+};
+
+/// The player's time, top right: its first column and row, and its size.
+const TIME: [usize; 4] = [104, 0, 24, 12];
+/// A clip's sound counts as heard above this RMS (full scale 32767): its speech measures some 2,000 to 6,400 in half
+/// seconds, the codec's quiet under 100 \[C:run: 05.50\].
+const CLIP_RMS: f64 = 1_000.0;
+
+/// The camera's picture on the glass: its first column and row, and its size.
+const VIEW: [usize; 4] = [0, 14, 128, 96];
+/// What the host puts before the lens: four colours, a quarter of the picture each, in reading order.
+const QUARTERS: [[u8; 3]; 4] = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 255]];
+/// That picture's size.
+const SCENE: (u16, u16) = (320, 240);
+
+/// A recording's first transfer: the encoder's table, 866 words from the A-DSP's flash window (data word `0x74E780`)
+/// into its internal RAM at word `0xB49C` \[C:run: 05.50, `ngfxe run` with every block port printed\].
+const TABLE: (u32, u32, u32) = (0x0074_E780, 0xB49C, 866);
+/// The A-DSP's flash window's first data word, and the NOR's byte there: the window at its `SCR` nibble, which the MCU
+/// sets to 4 at each cold start, times 2 MiB \[C:run\].
+const FLASH: (u32, usize) = (0x0070_0000, 4 << 21);
+/// How long the trial records before Stop.
+const RECORDING: u64 = 4 * SECOND;
+
+/// A die and the NAND beside it.
+type Media = (Vec<u8>, Vec<u8>);
+
+/// The factory's die and its NAND, made once and shared by the trials.
+static MADE: OnceLock<Result<Media, String>> = OnceLock::new();
+
+fn media_of(fw: &Corpus) -> Result<Media, Failed> {
+    MADE.get_or_init(|| made(fw).map_err(|e| e.message().unwrap_or("the die is not made").to_owned()))
+        .clone()
+        .map_err(fail)
+}
+
+/// 05.50's package's first boot, in memory.
+fn made(fw: &Corpus) -> Result<Media, Failed> {
+    let (product, build) = ngfxe_catalogue::CATALOGUE
+        .build(BUILD)
+        .ok_or_else(|| fail(format!("{BUILD} is not registered")))?;
+    let pins = build.pins.ok_or_else(|| fail("05.50 has no pins"))?;
+    let package = installer(fw, pins.package.name)?;
+    let r = dct4_tiku::recipe(product, build, &NoLibrary).ok_or_else(|| fail("no recipe"))?;
+    let mut host = MemHost::default();
+    host.firmwares.insert(r.installer.clone(), package);
+    let opts = Options {
+        rebuild: false,
+        keep_work: false,
+    };
+    let _ = ensure(&r, &host, &opts).map_err(fail)?;
+    let die = host.read(&die_path(&r.build)).ok_or_else(|| fail("no die"))?;
+    let nand = host
+        .read(&medium_path(&r.build, NAND_SLOT))
+        .ok_or_else(|| fail("no NAND beside the die"))?;
+    Ok((die, nand))
+}
+
+/// The phone in a session, its sound kept.
+struct Phone {
+    f: Frontend,
+    /// The built-in sounds' folder, which answers the machine's asks.
+    sounds: ngfxe_host::sounds::Sounds,
+    /// The phone's sound so far, at [`RATE`] from step 0.
+    pcm: Vec<i16>,
+}
+
+impl Phone {
+    /// The phone switched on and run to its idle screen.
+    fn idle(test: &str, (die, nand): Media) -> Result<Phone, Failed> {
+        let mut o = SessionOptions::default();
+        o.media.image = Some(ImageSource::Flash(HostPath(String::from("final.nor"))));
+        o.run.interactive = true;
+        let inputs = SessionInputs {
+            image: Some(Ok(die)),
+            media: vec![(MediaSlot(String::from(NAND_SLOT)), Ok(nand))],
+            sounds: true,
+            ..SessionInputs::default()
+        };
+        let s = Session::open(o, inputs).map_err(|e| fail(format!("the session does not open: {:?}", e.lines)))?;
+        let sounds = ngfxe_host::sounds::Sounds::find(None)
+            .ok_or_else(|| fail("no built-in sounds' folder (modules/ngfxe-assets/sounds)"))?;
+        let mut p = Phone {
+            f: Frontend::new(test, s),
+            sounds,
+            pcm: Vec::new(),
+        };
+        p.take();
+        p.run_to(IDLE_AT)?;
+        Ok(p)
+    }
+
+    /// Takes the session's events: the built-in sounds asked for answered, the sound kept.
+    fn take(&mut self) {
+        let mut asked = Vec::new();
+        self.f.drain_with(|e| {
+            if let Event::SoundRequest { sha256 } = e {
+                asked.push(*sha256);
+            }
+        });
+        for w in asked {
+            if let Ok(d) = self.sounds.answer(&w) {
+                let a = ngfxe_hostlink::frontend::inputs::sound_answer(w, d);
+                self.f.s.command(Command::SoundAnswer(Box::new(a)));
+            }
+        }
+        self.f.drain();
+        self.f.s.drain_audio(&mut self.pcm);
+    }
+
+    /// Runs to step `to`.
+    fn run_to(&mut self, to: u64) -> Result<(), Failed> {
+        while self.f.s.steps() < to {
+            let n = (to - self.f.s.steps()).min(SLICE);
+            let stop = self.f.s.run(GuestDuration::Steps(n));
+            self.take();
+            if stop != RunStop::Budget {
+                return Err(fail(format!("stopped at step {}: {stop:?}", self.f.s.steps())));
+            }
+        }
+        Ok(())
+    }
+
+    /// Runs until `done`, `within` steps at most; the step it came at.
+    fn until(&mut self, within: u64, done: impl Fn(&Phone) -> bool) -> Result<Option<u64>, Failed> {
+        let end = self.f.s.steps() + within;
+        loop {
+            if done(self) {
+                return Ok(Some(self.f.s.steps()));
+            }
+            if self.f.s.steps() >= end {
+                return Ok(None);
+            }
+            self.run_to((self.f.s.steps() + SLICE).min(end))?;
+        }
+    }
+
+    /// The FNV-1a 64 of a part of the glass: its first column and row, and its size.
+    fn part(&self, [x, y, cols, rows]: [usize; 4]) -> Option<u64> {
+        let frames = self.f.s.frames();
+        let f = frames.first()?;
+        let line = usize::from(f.width) * 3;
+        let mut part = Vec::with_capacity(cols * rows * 3);
+        for row in f.rgb.chunks_exact(line).skip(y).take(rows) {
+            part.extend_from_slice(&row[x * 3..(x + cols) * 3]);
+        }
+        Some(fnv1a64_of(&part))
+    }
+
+    /// Whether `w` is on the glass.
+    fn shows(&self, w: &Words) -> bool {
+        self.part(w.at) == Some(w.fnv)
+    }
+
+    /// The stream's RMS from step `from` to step `to`.
+    fn rms_between(&self, from: u64, to: u64) -> f64 {
+        let at = |step: u64| ((step * RATE / SECOND) as usize).min(self.pcm.len());
+        let part = &self.pcm[at(from)..at(to)];
+        let n = part.len().max(1) as f64;
+        (part.iter().map(|x| f64::from(*x) * f64::from(*x)).sum::<f64>() / n).sqrt()
+    }
+
+    /// Holds that `w` comes on the glass within `within` steps.
+    fn expect(&mut self, c: &mut Checks, w: &Words, within: u64) -> Result<(), Failed> {
+        let at = self.until(within, |p| p.shows(w))?;
+        trial::say(&format!("{}: {at:?}", w.what));
+        c.ok(w.what, at.is_some())
+    }
+
+    /// Puts [`QUARTERS`] before the lens, as a frame of the host's camera.
+    fn show_quarters(&mut self) {
+        let (w, h) = (usize::from(SCENE.0), usize::from(SCENE.1));
+        let data = (0..w * h)
+            .flat_map(|i| QUARTERS[2 * (i / w / (h / 2)) + (i % w) / (w / 2)])
+            .collect();
+        self.f.s.command(Command::CameraFrame {
+            width: SCENE.0,
+            height: SCENE.1,
+            format: FrameFormat::Rgb888,
+            data,
+        });
+        self.take();
+    }
+
+    /// What `look` reads of the TIKU node's fabric.
+    fn fab<T>(&self, look: impl FnOnce(&ngfxe_node_tiku::fabric::Fab) -> T) -> Result<T, Failed> {
+        let a = self.f.s.assembled();
+        let ngfxe_assembly::any::AnyNode::Tiku(n) = &a.machine.nodes()[0] else {
+            return Err(fail("not a TIKU node"));
+        };
+        Ok(look(n.fab()))
+    }
+
+    /// Whether the glass holds [`QUARTERS`]: at the middle of each, every channel on its side of the middle.
+    fn shows_quarters(&self) -> bool {
+        let frames = self.f.s.frames();
+        let Some(f) = frames.first() else { return false };
+        let [x, y, cols, rows] = VIEW;
+        QUARTERS.iter().enumerate().all(|(i, want)| {
+            let col = x + cols / 4 + (i % 2) * (cols / 2);
+            let row = y + rows / 4 + (i / 2) * (rows / 2);
+            let at = (row * usize::from(f.width) + col) * 3;
+            f.rgb[at..at + 3]
+                .iter()
+                .zip(want)
+                .all(|(got, want)| (*got > 127) == (*want > 127))
+        })
+    }
+
+    /// Plugs or pulls `accessory` at `connector`.
+    fn plug(&mut self, connector: &str, accessory: &str, action: PlugAction) -> Result<(), Failed> {
+        self.f.s.command(Command::Plug {
+            what: PlugAt {
+                connector: ConnectorId(connector.into()),
+                accessory: AccessoryId(accessory.into()),
+            },
+            action,
+        });
+        self.take();
+        self.run_to(self.f.s.steps() + SLICE)
+    }
+
+    /// Presses each key at its step (in millions), held as `ngfxe run --keys` holds one; a step already passed presses
+    /// at once.
+    fn keys(&mut self, at: &[(u64, &str)]) -> Result<(), Failed> {
+        for &(m, key) in at {
+            self.run_to(m * 1_000_000)?;
+            self.press(key, HOLD, 0)?;
+        }
+        Ok(())
+    }
+
+    /// Presses `name` for `hold` steps, then runs `after` steps more.
+    fn press(&mut self, name: &str, hold: u64, after: u64) -> Result<(), Failed> {
+        let key = self.f.key(name);
+        self.f.s.command(Command::Key { key, down: true });
+        self.take();
+        self.run_to(self.f.s.steps() + hold)?;
+        self.f.s.command(Command::Key { key, down: false });
+        self.take();
+        self.run_to(self.f.s.steps() + after)
+    }
+
+    /// The stream's RMS over the last `steps` steps.
+    fn rms(&self, steps: u64) -> f64 {
+        let n = ((steps * RATE / SECOND) as usize).clamp(1, self.pcm.len().max(1));
+        let last = &self.pcm[self.pcm.len().saturating_sub(n)..];
+        (last.iter().map(|x| f64::from(*x) * f64::from(*x)).sum::<f64>() / n as f64).sqrt()
+    }
+
+    /// The charger in, and the charge switch passing its current.
+    fn charger(&self) -> (bool, bool) {
+        self.f
+            .s
+            .panel()
+            .supply
+            .map_or((false, false), |s| (s.charger, s.charging))
+    }
+}
+
+/// The battery at rest, then each plug in and out, by what the phone shows and what the panel says.
+fn plugs(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
+    let mut p = Phone::idle("plugs", media_of(fw)?)?;
+    let supply = p.f.s.panel().supply.ok_or_else(|| fail("no supply"))?;
+    c.eq("a full cell at rest, mV", supply.battery_mv, 4178)?;
+    c.eq("nothing plugged in", p.charger(), (false, false))?;
+
+    p.plug("charger-jack", "charger", PlugAction::In)?;
+    p.expect(c, &CHARGING, 3 * SECOND)?;
+    let closed = p.until(4 * SECOND, |p| p.charger() == (true, true))?;
+    c.ok("the phone closes its charge switch", closed.is_some())?;
+    p.plug("charger-jack", "charger", PlugAction::Out)?;
+    c.eq("the charger out", p.charger(), (false, false))?;
+
+    // the note over, the idle screen back
+    p.run_to(p.f.s.steps() + 4 * SECOND)?;
+    c.ok("no headset's icon yet", !p.shows(&HEADSET_ICON))?;
+    p.plug("pop-port", "headset", PlugAction::In)?;
+    p.expect(c, &HEADSET_ICON, 3 * SECOND)?;
+    p.plug("pop-port", "headset", PlugAction::Out)?;
+    let gone = p.until(3 * SECOND, |p| !p.shows(&HEADSET_ICON))?;
+    c.ok("the icon goes with the headset", gone.is_some())?;
+
+    c.eq("the SIM card in", p.f.s.panel().sim, Some(SimHolder::In))?;
+    p.plug("sim", "sim-card", PlugAction::Out)?;
+    c.eq("the SIM card out", p.f.s.panel().sim, Some(SimHolder::Out))?;
+    p.expect(c, &INSERT_SIM, 15 * SECOND)?;
+    p.plug("sim", "sim-card", PlugAction::In)?;
+    let gone = p.until(15 * SECOND, |p| !p.shows(&INSERT_SIM))?;
+    c.ok("the phone takes the card again", gone.is_some())?;
+    Ok(())
+}
+
+/// Menu, Media, Radio with a headset in: the first station at once, and the next by a search up.
+fn radio(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
+    let mut p = Phone::idle("radio", media_of(fw)?)?;
+    p.plug("pop-port", "headset", PlugAction::In)?;
+    p.run_to(p.f.s.steps() + 2 * SECOND)?;
+    for (key, after) in [("select", SECOND), ("6", SECOND), ("4", 0)] {
+        p.press(key, HOLD, after)?;
+    }
+    p.expect(c, &MHZ_87_5, 8 * SECOND)?;
+    p.run_to(p.f.s.steps() + 2 * SECOND)?;
+    c.ok(
+        &format!("87.5 MHz heard: RMS {:.0}", p.rms(SECOND)),
+        p.rms(SECOND) > HEARD_RMS,
+    )?;
+    p.press("up", 40_000_000, 0)?;
+    p.expect(c, &MHZ_91_5, 4 * SECOND)?;
+    p.run_to(p.f.s.steps() + 2 * SECOND)?;
+    c.ok(
+        &format!("91.5 MHz heard: RMS {:.0}", p.rms(SECOND)),
+        p.rms(SECOND) > HEARD_RMS,
+    )?;
+    Ok(())
+}
+
+/// Menu, Media, Camera, Standard photo: the host's picture in the viewfinder, taken, saved, and opened in the Gallery.
+fn camera(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
+    let mut p = Phone::idle("camera", media_of(fw)?)?;
+    p.show_quarters();
+    // the phone opens the item a number names a while after the last key; then Standard photo is the first item
+    for (key, after) in [("select", SECOND), ("6", SECOND), ("1", 4 * SECOND), ("select", 0)] {
+        p.press(key, HOLD, after)?;
+    }
+    p.expect(c, &CAPTURE, 6 * SECOND)?;
+    let seen = p.until(3 * SECOND, Phone::shows_quarters)?;
+    c.ok("the host's picture in the viewfinder", seen.is_some())?;
+
+    p.press("select", HOLD, 0)?;
+    p.expect(c, &PHOTO, 12 * SECOND)?;
+    let shown = p.until(3 * SECOND, Phone::shows_quarters)?;
+    c.ok("the photo, its colours the host's", shown.is_some())?;
+
+    // out of the camera, and in by the Gallery: its first folder is Images
+    p.press("end", HOLD, 2 * SECOND)?;
+    for (key, after) in [("select", SECOND), ("5", 4 * SECOND)] {
+        p.press(key, HOLD, after)?;
+    }
+    c.ok("the Gallery is open", !p.shows(&PHOTO))?;
+    p.press("select", HOLD, 3 * SECOND)?;
+    p.press("select", HOLD, 0)?;
+    p.expect(c, &PHOTO, 6 * SECOND)?;
+    let shown = p.until(3 * SECOND, Phone::shows_quarters)?;
+    c.ok("the photo opened in the Gallery", shown.is_some())?;
+    Ok(())
+}
+
+/// Menu, Media, Camera, Video, Record, with the host's picture before the lens and the built-in sample at the
+/// microphone. The A-DSP's encoder takes its table from the flash through the transfer block first, as the flash holds
+/// it, then the picture from the SDRAM, and drives its hardware extensions; Stop, four seconds on, saves the clip (its
+/// name and Play on the glass). Play opens it in the player: its first frame on the glass with Pause, the host's
+/// colours where they were. Then it plays: the player's time moves on, the clip's sound is heard, and at its end Play
+/// is back.
+fn video(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
+    let media = media_of(fw)?;
+    let die = media.0.clone();
+    let mut p = Phone::idle("video", media)?;
+    p.show_quarters();
+    // `ngfxe run --keys`' recording, key by key: Media's 1 opens Camera a while after the key; the camera's 4 moves to
+    // Video, which Select opens on its Record screen
+    for (key, after) in [
+        ("select", 27_000_000),
+        ("6", 27_000_000),
+        ("1", 47_000_000),
+        ("4", 27_000_000),
+        ("select", 87_000_000),
+    ] {
+        p.press(key, HOLD, after)?;
+    }
+    p.press("select", HOLD, 0)?;
+    let start = p.f.s.steps();
+    let moved = p.until(2 * SECOND, |p| p.fab(|f| f.d.xfer.n_starts).is_ok_and(|n| n > 0))?;
+    trial::say(&format!("the first transfer: {moved:?}"));
+    let be = |s: &[u8], w: u32| {
+        s.get(2 * w as usize..2 * w as usize + 2)
+            .map(|b| u16::from_be_bytes([b[0], b[1]]))
+    };
+    let le = |s: &[u8], at: usize| s.get(at..at + 2).map(|b| u16::from_le_bytes([b[0], b[1]]));
+    let table_in = p.fab(|f| {
+        let iram = f.stores.bytes(f.ids.adsp_iram);
+        (0..TABLE.2).map(|i| be(iram, TABLE.1 + i)).collect::<Vec<_>>()
+    })?;
+    let table_flash: Vec<_> = (0..TABLE.2)
+        .map(|i| le(&die, FLASH.1 + 2 * (TABLE.0 + i - FLASH.0) as usize))
+        .collect();
+    c.ok(
+        "the encoder's table, as the flash holds it",
+        moved.is_some() && table_in == table_flash && table_in.iter().all(Option::is_some),
+    )?;
+    p.run_to(start + RECORDING)?;
+    p.press("rsk", HOLD, 0)?;
+    p.expect(c, &PLAY, 10 * SECOND)?;
+    c.ok("the clip's name", p.shows(&CLIP))?;
+    let (ops, nops, starts, ends) = p.fab(|f| {
+        let (h, x) = (&f.d.hwe, &f.d.xfer);
+        (h.n_ops, h.n_nops, x.n_starts, x.n_ends)
+    })?;
+    trial::say(&format!(
+        "the extensions: {ops} operations, {nops} no-operations; the transfers: {starts}"
+    ));
+    c.ok("the extensions ran, every code one of theirs", ops > 0 && nops == 0)?;
+    c.ok(
+        "the picture came through the transfer block",
+        starts > 1 && ends == starts,
+    )?;
+    p.press("select", HOLD, 0)?;
+    p.expect(c, &PAUSE, 6 * SECOND)?;
+    let shown = p.until(6 * SECOND, Phone::shows_quarters)?;
+    c.ok(
+        "the clip's first frame in the player, its colours the host's",
+        shown.is_some(),
+    )?;
+    c.ok("the clip's name in the player", p.shows(&CLIP))?;
+    // the clip plays on the media player's clock (Timer4's deadlines): its time, its sound, its end
+    let (from, time) = (p.f.s.steps(), p.part(TIME));
+    p.run_to(from + 2 * SECOND)?;
+    c.ok("the player's time moves on", p.part(TIME) != time)?;
+    let rms = p.rms_between(from + SECOND / 2, from + 2 * SECOND);
+    trial::say(&format!("the clip's sound: RMS {rms:.0}"));
+    c.ok("the clip's sound heard", rms > CLIP_RMS)?;
+    p.expect(c, &PLAY, RECORDING + 4 * SECOND)?;
+    Ok(())
+}
+
+/// 05.50's copy driver's word of busy requests, bit 0 the Bluetooth port's receive \[C:fw: set at `0x2098`, cleared at
+/// `0x20B2`\].
+const BUSY: u32 = 0x0A15_4CA8;
+/// The Bluetooth stack's own hold on the phone's deep sleep \[C:fw: `0x549B82`'s flag\].
+const BT_HOLD: u32 = 0x0A16_4AB0;
+/// The idle task's keep-awake count, 0 for its deep path \[C:fw: `0x152A7E`'s test\].
+const KEEP_AWAKE: u32 = 0x0A16_B730;
+
+/// The Bluetooth chip at the idle screen: its start done, asleep, and nothing of the stack holding the phone from its
+/// deepest sleep (the receive's busy bit clear, the stack's hold and the idle task's count at 0). Then, with nobody
+/// around, the Bluetooth menus: On (the phone's name asked and kept); a search for audio enhancements, which finds none
+/// once the inquiry's 10.24 s have passed; the phone hidden and shown again; its name changed; and Off. Each step by
+/// the words on the glass, and what the chip was told (its scans, the name).
+fn bluetooth(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
+    let mut p = Phone::idle("bluetooth", media_of(fw)?)?;
+    {
+        let a = p.f.s.assembled();
+        let ngfxe_assembly::any::AnyNode::Tiku(n) = &a.machine.nodes()[0] else {
+            return Err(fail("not a TIKU node"));
+        };
+        let f = n.fab();
+        let bt =
+            f.d.bt
+                .as_deref()
+                .ok_or_else(|| fail("the board fits no Bluetooth chip"))?;
+        c.ok("the chip's start done", bt.chip.started())?;
+        c.ok("the chip asleep", !bt.chip.awake())?;
+        c.ok("it has slept", bt.chip.n_sleeps >= 1)?;
+        let base = f
+            .view
+            .regions()
+            .iter()
+            .find(|r| r.backing.is_some_and(|b| b.store == f.ids.sdram))
+            .map(|r| r.base)
+            .ok_or_else(|| fail("no SDRAM"))?;
+        let ram = f.stores.bytes(f.ids.sdram);
+        let byte = |a: u32| ram.get((a - base) as usize).copied();
+        c.eq("the receive's busy bit", byte(BUSY).map(|b| b & 1), Some(0))?;
+        c.eq("the stack's hold", byte(BT_HOLD), Some(0))?;
+        c.eq("the keep-awake count", byte(KEEP_AWAKE), Some(0))?;
+    }
+    // what the chip was told: its scans, the name
+    let told = |p: &Phone| -> Result<(u8, Vec<u8>), Failed> {
+        let a = p.f.s.assembled();
+        let ngfxe_assembly::any::AnyNode::Tiku(n) = &a.machine.nodes()[0] else {
+            return Err(fail("not a TIKU node"));
+        };
+        let bt = n
+            .fab()
+            .d
+            .bt
+            .as_deref()
+            .ok_or_else(|| fail("the board fits no Bluetooth chip"))?;
+        Ok((bt.chip.scan_enable(), bt.chip.local_name().to_vec()))
+    };
+    // Menu, Settings, Connectivity, Bluetooth, Bluetooth, On; the phone's name asked, OK
+    p.keys(&[
+        (450, "select"),
+        (483, "4"),
+        (550, "down"),
+        (560, "down"),
+        (570, "down"),
+        (580, "down"),
+        (590, "down"),
+        (600, "select"),
+        (640, "select"),
+        (680, "select"),
+        (720, "up"),
+        (730, "select"),
+        (770, "select"),
+    ])?;
+    p.expect(c, &BLUETOOTH_ON, 4 * SECOND)?;
+    c.eq("the name the chip was given", told(&p)?.1, b"Nokia 6230".to_vec())?;
+    // Search for audio enhancements: nobody, once the inquiry's length has passed
+    p.keys(&[(880, "down"), (890, "select")])?;
+    p.expect(c, &NO_DEVICES, 12 * SECOND)?;
+    // Bluetooth settings, My phone's visibility: Hidden, then Shown to all
+    p.keys(&[
+        (1250, "down"),
+        (1260, "down"),
+        (1270, "down"),
+        (1280, "select"),
+        (1320, "select"),
+        (1360, "down"),
+        (1370, "select"),
+    ])?;
+    p.expect(c, &HIDDEN, 3 * SECOND)?;
+    c.eq("hidden: page scan alone", told(&p)?.0, 0x02)?;
+    p.keys(&[(1420, "select"), (1460, "up"), (1470, "select")])?;
+    p.expect(c, &SHOWN, 3 * SECOND)?;
+    c.eq("shown to all: inquiry and page scans", told(&p)?.0, 0x03)?;
+    // My phone's name: an "a" added
+    p.keys(&[(1520, "down"), (1530, "select"), (1570, "2"), (1610, "select")])?;
+    p.expect(c, &RENAMED, 3 * SECOND)?;
+    c.eq("the new name, the chip's", told(&p)?.1, b"Nokia 6230a".to_vec())?;
+    // back to the Bluetooth menu, Bluetooth, Off
+    p.keys(&[
+        (1660, "rsk"),
+        (1700, "up"),
+        (1710, "up"),
+        (1720, "up"),
+        (1730, "up"),
+        (1740, "select"),
+        (1780, "down"),
+        (1790, "select"),
+    ])?;
+    p.expect(c, &BLUETOOTH_OFF, 4 * SECOND)?;
+    c.eq("off: no scans", told(&p)?.0, 0x00)?;
+    Ok(())
+}
+
+/// The charging to its end: the phone itself opens its charge switch and says the battery is full.
+fn battery_full(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
+    let mut p = Phone::idle("battery full", media_of(fw)?)?;
+    p.plug("charger-jack", "charger", PlugAction::In)?;
+    p.expect(c, &CHARGING, 3 * SECOND)?;
+    p.expect(c, &BATTERY_FULL, 150 * SECOND)?;
+    c.eq("the charger in, its current off", p.charger(), (true, false))?;
+    Ok(())
+}
+
+fn main() {
+    trial::run(vec![
+        trial::root_trial(
+            "tiku: the 6230's plugs -- the battery full, Charging, the headset's icon, Insert SIM card",
+            Root::Firmwares,
+            &[ZIP],
+            plugs,
+        ),
+        trial::root_trial(
+            "tiku: the 6230's FM radio -- 87.5 MHz heard, a search up to 91.5 MHz heard",
+            Root::Firmwares,
+            &[ZIP],
+            radio,
+        ),
+        trial::root_trial(
+            "tiku: the 6230's camera -- the host's picture seen, taken, saved and opened in the Gallery",
+            Root::Firmwares,
+            &[ZIP],
+            camera,
+        ),
+        trial::root_trial(
+            "tiku: the 6230's video clip -- recorded from the host's picture, saved, played back with its sound to its end",
+            Root::Firmwares,
+            &[ZIP],
+            video,
+        ),
+        trial::root_trial(
+            "tiku: the 6230's Bluetooth chip -- started and asleep; on, a search finding nobody, hidden, renamed, off",
+            Root::Firmwares,
+            &[ZIP],
+            bluetooth,
+        )
+        .with_ignored_flag(true),
+        trial::root_trial(
+            "tiku: the 6230 charged to Battery full",
+            Root::Firmwares,
+            &[ZIP],
+            battery_full,
+        ),
+    ]);
+}

@@ -275,6 +275,23 @@ describe("the studio's page", () => {
     expect(sent.at(-1)?.command).toEqual({ type: "nav", key: "down" });
   });
 
+  it("marks the tree's chosen row without the accent, its words and its tags as clear as the others'", () => {
+    const { store } = rig();
+    apply(store, status());
+    apply(store, tree);
+    render(<StudioApp store={store} />);
+    const items = within(screen.getByRole("tree", { name: "Explorer" })).getAllByRole("treeitem");
+    const [chosen, other] = [nth(items, 0), nth(items, 1)];
+    const classes = (e: Element | null) => (e?.className ?? "").split(/\s+/);
+    // it says where one is, as a menu's section does: the neutral fill and no line
+    expect(classes(chosen)).toContain("bg-nav-current");
+    expect(chosen.className).not.toMatch(/selected|shadow/);
+    expect(classes(within(chosen).getByText("16.0 MiB"))).toContain("text-foreground");
+    expect(classes(within(chosen).getByText("die").parentElement)).toContain("bg-background");
+    expect(classes(other)).not.toContain("bg-nav-current");
+    expect(classes(within(other).getByText(/128\.0 KiB/))).toContain("text-muted-foreground");
+  });
+
   it("draws Details and the Die view of a die, a region picked on the strip", async () => {
     const { store, sent } = rig();
     apply(store, tree);

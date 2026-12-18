@@ -4,11 +4,14 @@
 
 use ngfxe_media::{Hint, Kind};
 
-/// The content `bytes` are, `name` the file's name as the person gave it: [`Kind::Jar`] for any ZIP archive (the suite's
-/// check decides), [`Kind::Amr`] for both of AMR's forms, and [`Kind::Unknown`] for a kind no install knows.
+use crate::audio;
+
+/// The content `bytes` are, `name` the file's name as the person gave it: [`Kind::Jar`] for any ZIP archive but a theme
+/// (the suite's check decides), [`Kind::Amr`] for both of AMR's forms, the music and video kinds by their frames and
+/// boxes whatever the name, and [`Kind::Unknown`] for anything else, which goes only into a folder a person chose.
 pub fn sniff(bytes: &[u8], name: &str) -> Kind {
     match ngfxe_media::sniff(bytes, Hint::name(name)).kind {
-        Kind::Jar | Kind::Theme | Kind::Zip => Kind::Jar,
+        Kind::Jar | Kind::Zip => Kind::Jar,
         Kind::Amr | Kind::AmrWb => Kind::Amr,
         k @ (Kind::Jpeg
         | Kind::Gif
@@ -19,13 +22,15 @@ pub fn sniff(bytes: &[u8], name: &str) -> Kind {
         | Kind::NokiaTone
         | Kind::Jad
         | Kind::VCard
-        | Kind::VCalendar) => k,
-        Kind::Mp3
+        | Kind::VCalendar
         | Kind::Aac
         | Kind::Wav
         | Kind::ThreeGp
         | Kind::Mp4
-        | Kind::JavaData
+        | Kind::Theme) => k,
+        // an MP3 with a tag before its frames, or one whose name says so
+        Kind::Mp3 => Kind::Mp3,
+        Kind::JavaData
         | Kind::Mms
         | Kind::Settings
         | Kind::Html
@@ -33,7 +38,16 @@ pub fn sniff(bytes: &[u8], name: &str) -> Kind {
         | Kind::Smil
         | Kind::Xml
         | Kind::Text
-        | Kind::Unknown => Kind::Unknown,
+        | Kind::Unknown => {
+            // MPEG audio without a tag starts with a frame's sync alone, whatever the name
+            if audio::mp3(bytes).is_some() {
+                Kind::Mp3
+            } else if audio::adts(bytes) {
+                Kind::Aac
+            } else {
+                Kind::Unknown
+            }
+        }
     }
 }
 
@@ -47,7 +61,20 @@ mod tests {
         assert_eq!(sniff(b"PK\x03\x04", "a.zip"), Kind::Jar);
         assert_eq!(sniff(b"#!AMR-WB\n", "a"), Kind::Amr);
         assert_eq!(sniff(b"hello", "a.txt"), Kind::Unknown);
-        assert_eq!(sniff(b"\0\0\0\x18ftyp3gp5", "a.3gp"), Kind::Unknown);
         assert_eq!(sniff(b"", ""), Kind::Unknown);
+    }
+
+    #[test]
+    fn music_and_video_are_told_by_their_bytes() {
+        assert_eq!(sniff(b"\0\0\0\x18ftyp3gp5\0\0\0\0", "a.3gp"), Kind::ThreeGp);
+        assert_eq!(sniff(b"\0\0\0\x18ftypisom\0\0\0\0", "a"), Kind::Mp4);
+        assert_eq!(sniff(b"\0\0\0\x1cftypM4A \0\0\x02\0", "a"), Kind::Aac);
+        assert_eq!(sniff(b"RIFF\0\0\0\0WAVEfmt ", "a"), Kind::Wav);
+        assert_eq!(sniff(b"ID3\x04\0\0\0\0\0\0", "a"), Kind::Mp3);
+        // a tagless MP3's two frames, named as anything
+        let mut mp3 = alloc::vec![0u8; 364];
+        mp3[..4].copy_from_slice(&[0xFF, 0xF3, 0x70, 0xC4]);
+        mp3[182..186].copy_from_slice(&[0xFF, 0xF3, 0x70, 0xC4]);
+        assert_eq!(sniff(&mp3, "song"), Kind::Mp3);
     }
 }

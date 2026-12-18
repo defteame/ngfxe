@@ -341,6 +341,10 @@ pub struct Lead3Instance {
     /// Master ticks the DSP's data accesses waited since the core last took them
     /// (`ngfxe_cpu_c55x::C55xBus::take_wait`). Not state: 0 at every instruction boundary.
     pub wait: u64,
+    /// Whether the die's core keeps a call's return address in RETA and CFCT, not on its stacks
+    /// (`ngfxe_cpu_c55x::VectorReturn::Fast`): `false` until the node that builds it says so. Not state: the stack
+    /// configuration each reset selects by it is the core's.
+    pub fast_return: bool,
     /// The rings' gate ([`RingsGate`]): [`RingsGate::Off`] until a node attaches LLE mode's agent.
     pub rings: RingsGate,
     /// API RAM accesses the rings' gate stalled, each attempt of an undone bundle counted.

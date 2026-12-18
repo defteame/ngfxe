@@ -7,7 +7,9 @@
 //! enciphered with its own key \[C:fw\], and its permanent memory is a store older than the other modelled phones'
 //! (its pages open with `PMMCAT`), which the phone formats at its first start (`PACKAGE`).
 
-use ngfxe_desc::companion::uem::{AdcReading, HeadsetLevels, LightOutput, LightRouting, UemPin, UemSetup};
+use ngfxe_desc::companion::uem::{
+    AdcReading, HeadsetLevels, LightOutput, LightRouting, SoundOutput, UemPin, UemSetup, VolumeRef,
+};
 use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
     Abilities, Attach, Band, Board, Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, Companion, CompanionPin,
@@ -19,6 +21,7 @@ use ngfxe_desc::{
 use ngfxe_parts::{audio, fm, ir, nor, panels, power, rf, uem, upp};
 
 use crate::shared;
+use crate::shared::volume;
 
 pub mod content;
 
@@ -49,6 +52,9 @@ const NO_FILES: &str = "survey:boards (06.20 asked over its cable: no request of
                         file's number or by its path; its flash holds none of the stores the later models keep their \
                         files in) [C:run]";
 
+/// Its browser: a WAP one.
+const BROWSER: &str = "the MCU image of 06.20: it names application/vnd.wap.wmlc [C:fw]; the product catalog, its \
+                       folder dct4/8310-nhm7, spec.media: a WAP 1.2.1 browser [W]";
 /// Its browser is a WAP 1.2.1 one, for WML.
 const NO_HTML: &str = "the MCU image of 06.20: no XHTML type in it, and text/html in WSP's list of assigned types \
                        alone [C:fw]; an HTML page as its site served it ends in the phone's \"File format \
@@ -119,6 +125,9 @@ static FM: Part = Part {
     ev: Ev::c(FM_BUS),
 };
 
+/// The 8310's sounds at their defaults ([`volume`]).
+static VOLUME: [VolumeRef; 2] = [volume::key_tones(SoundOutput::Ear, 6), volume::call(9)];
+
 static UEM_SETUP: UemSetup = UemSetup {
     adc: &[
         shared::uem::ADC_CHARGED_NOTHING_PLUGGED[0],
@@ -147,6 +156,8 @@ static UEM_SETUP: UemSetup = UemSetup {
     ),
     thermometer: None,
     buzzer: Some(&audio::BUZZER_5140211),
+    fm_input: None,
+    volume: &VOLUME,
 };
 
 const UPP: &str = "upp";
@@ -258,6 +269,7 @@ static KEYS: Keypad = Keypad {
             ev: Ev::d(BRING_UP),
         },
     ],
+    titles: &[],
     start_hold_ms: Fact::d(8_000, START_HOLD),
 };
 
@@ -362,6 +374,13 @@ static PINS_0620: BuildPins = BuildPins {
         sha256: "fc125c78f490dd7a20c8f032d95ef4cbd3420dee9a8e9fcfe333a367bc6ee45a",
     }),
     board: &NHM7_0801,
+    // the store is of the older format, which the factory does not write: Nokia's Off stays (shared::settings)
+    settings: Fact::d(
+        &[],
+        "the 8310's store is older than the format the factory writes; Auto-update of date and time stays Off, \
+         Nokia's default (record 96/0's item 8: 3 Off, 1 On, 2 Confirm first, as 06.20 writes it [C:run]; \
+         ngfxe:src/emulator/libs/phones/ngfxe-products-upp/src/shared/settings.rs)",
+    ),
     ev: Ev::c(
         "survey:boards (the package as the library holds it, its members for 0504485.ini; the MCU image decrypted, its \
          SHA-256 the catalog's key) [C:run]",
@@ -434,6 +453,7 @@ pub static PRODUCT: Product = Product {
     abilities: Abilities {
         multimedia: Fact::c(false, NO_MMS),
         java: Fact::c(false, NO_JAVA),
+        browser: Fact::c(true, BROWSER),
         html: Fact::c(false, NO_HTML),
         files: Fact::c(false, NO_FILES),
     },

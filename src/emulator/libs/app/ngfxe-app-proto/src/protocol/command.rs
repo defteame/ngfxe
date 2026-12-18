@@ -20,6 +20,7 @@ use crate::premade::RegistryChange;
 use ngfxe_app_model::command::{PhoneCmd, hold_ms};
 use ngfxe_app_model::content::QueueCmd;
 use ngfxe_app_model::files::{FileHeld, FolderHeld};
+use ngfxe_app_model::folder::CardFrom;
 use ngfxe_app_model::keycode::{Code, Mods};
 use ngfxe_app_model::options::{BuzzerChoice, PhoneOptions, SOUNDS_KEPT_MAX, SOUNDS_KEPT_MIN};
 use ngfxe_app_model::personal::{PersonalData, PersonalList};
@@ -75,7 +76,7 @@ pub enum PhoneCommand {
     },
     /// The service centre has a text message for the phone.
     Sms {
-        /// The sender's number.
+        /// The sender: a number or a name (`ngfxe_emu_proto::sms::sender`).
         from: String,
         /// The text.
         text: String,
@@ -230,9 +231,8 @@ impl PhoneCommand {
                 key: usize::from(*key),
                 ms: u64::from(*ms),
             },
-            PhoneCommand::Power => PhoneCmd::Hold {
+            PhoneCommand::Power => PhoneCmd::Power {
                 key: key(KeyFunction::Power)?,
-                ms: hold_ms::POWER,
             },
             PhoneCommand::PowerTap => PhoneCmd::Hold {
                 key: key(KeyFunction::Power)?,
@@ -468,6 +468,84 @@ pub enum Command {
         #[cfg_attr(feature = "ts", ts(optional))]
         snapshot: Option<String>,
     },
+    /// Makes a memory card, which the next [`Command::InsertCard`] puts in; a running phone runs on meanwhile. The desktop's host asks
+    /// for the files, the folder or the image. [`Event::MemoryCard`] answers. A browser's page makes its cards itself.
+    MakeCard {
+        /// What it is made of.
+        from: CardFrom,
+        /// Its size in megabytes (32, 64 or 128); 0 for one that has its own.
+        #[serde(default)]
+        mb: u32,
+    },
+    /// Puts a memory card into the slot of a phone that does not run ([`crate::library::PhoneCard::card_slot`]): the one made last
+    /// ([`Command::MakeCard`]; a browser gives its file beside the message, `files`), or the one taken out. The card that was in
+    /// becomes the one taken out. [`Event::MemoryCard`] answers, and the library follows.
+    InsertCard {
+        /// The phone's key.
+        key: String,
+        /// Where the card comes from.
+        from: CardFrom,
+        /// The card taken out before may be deleted: the person was asked.
+        #[serde(default)]
+        replace: bool,
+    },
+    /// Takes the memory card out of a phone that does not run; it is kept to be put back. [`Event::MemoryCard`] answers.
+    TakeOutCard {
+        /// The phone's key.
+        key: String,
+        /// As [`Command::InsertCard`]'s.
+        #[serde(default)]
+        replace: bool,
+    },
+    /// A phone's memory card as a raw image, as a card reader makes one (*Save card image…*), under `name`: an
+    /// [`Event::Download`], or written where the host's dialog says ([`Event::Saved`]). A running phone's as it is kept.
+    SaveCard {
+        /// The phone's key (empty: the running phone's).
+        key: String,
+        /// The file's name proposed.
+        name: String,
+    },
+    /// The host's own dialog for files to put on a memory card ([`Capability::HostDialogs`]): what is picked is kept for the
+    /// next [`Command::CardAdd`], a running phone running on meanwhile. [`Event::MemoryCard`] answers (`done`: files were
+    /// picked).
+    PickCardFiles,
+    /// Puts files into a folder of the memory card of a phone that does not run, as a card reader does: those the host's
+    /// dialog gave last ([`Command::PickCardFiles`]), or those dropped for that folder ([`Event::CardFiles`]). A folder that
+    /// is not there is made, and a file beside one of its name gets a number: nothing on the card is written over. A
+    /// running phone is switched off by the page first and on again after, as for [`Command::InsertCard`].
+    /// [`Event::MemoryCard`] answers, and the phone's files follow. A browser's page changes the card itself
+    /// ([`Command::ReadCard`]).
+    CardAdd {
+        /// The phone's key.
+        key: String,
+        /// The card's folder ([`super::PhoneFolder::held`], on the card).
+        folder: FolderHeld,
+    },
+    /// Deletes files from the memory card of a phone that does not run, as a card reader does, all of them or none; a
+    /// running phone's are deleted over its cable ([`Command::DeleteFiles`]). [`Event::MemoryCard`] answers, and the phone's
+    /// files follow. A browser's page changes the card itself ([`Command::ReadCard`]).
+    CardDelete {
+        /// The phone's key.
+        key: String,
+        /// The files ([`super::PhoneFile::held`], on the card).
+        files: Vec<FileHeld>,
+    },
+    /// The memory card of a phone that does not run, as its file, for a browser's page to change as a card reader does, in a
+    /// files worker of its own, and put back ([`Command::WriteCard`]): the page's core links no reader of a card's files.
+    /// [`Event::CardRead`] answers, the file beside it.
+    ReadCard {
+        /// The phone's key.
+        key: String,
+    },
+    /// Puts back the memory card a browser's page changed ([`Command::ReadCard`]): the card's file it gives beside the
+    /// message (`files`), written whole where the card in the slot is still the one read. [`Event::MemoryCard`] answers, and
+    /// the phone's files follow.
+    WriteCard {
+        /// The phone's key.
+        key: String,
+        /// The card read, as [`Event::CardRead`] told it: another one there now is not written over.
+        digest: String,
+    },
     /// Starts a row's phone with these options (kept as its options and as the last used), from its kept state, its
     /// newest snapshot or a snapshot file. [`Event::Opened`] then [`Event::State`] (running, or refused) answer.
     Open {
@@ -501,6 +579,10 @@ pub enum Command {
         /// between the cells, their shadow and the glass's grain ([`crate::glass::GlassDetail`]).
         #[cfg_attr(feature = "ts", ts(optional = nullable))]
         plain: Option<bool>,
+        /// How strongly those are drawn, percent of the display part's own values
+        /// ([`PhoneOptions::lcd_strength`]). Null or left out: 100.
+        #[cfg_attr(feature = "ts", ts(optional = nullable))]
+        strength: Option<u32>,
     },
     /// The sound: the audio worklet node's `MessagePort` travels beside the message (`port`); the core posts PCM
     /// there and reads the worklet's counters from it.
@@ -938,6 +1020,10 @@ pub enum Command {
     /// Deletes everything the core keeps (every phone, flash image, skin and setting): the browser's storage of the
     /// core, the desktop's data folders. Refused while a phone runs. [`Event::Storage`] answers.
     ClearData,
+    /// Clears the start-up cache (*Storage…*'s row: the translators' stores, `xlat/`, and the DSP programs'
+    /// translator profiles, `dsp-xlat/`): nothing of the person's, each phone's next start only slower. A phone running
+    /// runs on and writes its own again, at its next quiet minute and as it stops. [`Event::Storage`] answers.
+    ClearCache,
     /// The DSP the page's phones run with from now on (the launcher's choice), kept by a host that keeps it
     /// ([`Capability::HostDsp`]: the desktop's `dsp.toml`); other hosts ignore it.
     Dsp {
@@ -951,6 +1037,17 @@ pub enum Command {
     AudioQueue {
         /// The milliseconds.
         ms: u32,
+        /// What a key leaves queued of a held cushion, milliseconds; null or left out: the target
+        /// ([`super::sound_ring::KEY_FLOOR_MS`], the key's sound at once). A run's own setting (the timing legs').
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(optional = nullable))]
+        floor_ms: Option<u32>,
+        /// Adaptive (`true`): the sound at once, in step with the picture, while the machine keeps up; the first run
+        /// dry, trim or stall arms the queue, `ms` long ([`super::sound_ring::ADAPTIVE_ARMED_MS`] the app's), and it
+        /// goes again once the machine keeps up. Null or left out: the queue as set, from the first sound.
+        #[serde(default)]
+        #[cfg_attr(feature = "ts", ts(optional = nullable))]
+        adaptive: Option<bool>,
     },
     /// The page went offline or online, or was shown again (`online` as it is): the web core's requests to the site's
     /// gateway fail at once while offline and retry at once when back ([`Event::Gateway`]). A core that reaches no

@@ -16,6 +16,11 @@
 //! | [`PaceRule::PEER`] | 4 ms | never: the far side is another machine, and the two keep step |
 //! | [`PaceRule::WINDOW`] | 2 ms | 250 ms (a dialog, a pause, a slow host: start over rather than race) |
 //!
+//! A debt ([`Pacer::set_debt`]: the window's, its sound queue's length) moves the window's re-anchoring out to the
+//! debt: a phone behind by less runs on without sleeping until guest time is back on the anchor's line, so a busy
+//! stretch's lag is paid back rather than given up, and the sound queue it drained fills back to its usual level, never
+//! past it (guest time never passes the line by more than the slack).
+//!
 //! Each sleeps the whole lead off (`guest − wall`). The speed (guest time over wall time, in percent) is measured
 //! over periods of at least one second of wall time (the window's status line). While a host-link client is connected
 //! the frontend runs slices of at most [`LINK_BUDGET_US`] of guest time, so it is never more than the rule's slack plus
@@ -65,6 +70,7 @@ pub struct Pacer {
     sleeps: u64,
     slept_us: u64,
     reanchors: u64,
+    debt_us: u64,
 }
 
 impl Pacer {
@@ -82,7 +88,15 @@ impl Pacer {
             sleeps: 0,
             slept_us: 0,
             reanchors: 0,
+            debt_us: 0,
         }
+    }
+
+    /// Guest time up to `us` behind is a debt paid back, not a lag given up: the rule's re-anchoring waits until it is
+    /// further behind than the larger of the two (the window's: its sound queue's length, so paying a debt back never
+    /// adds latency the person did not choose; 0, the rule as it is).
+    pub fn set_debt(&mut self, us: u64) {
+        self.debt_us = us;
     }
 
     /// Guest time follows the wall from here: guest tick `tick` is wall time `wall_us` (a host link's at a new client;
@@ -134,7 +148,7 @@ impl Pacer {
             return Some(d);
         }
         if let Some(lag) = self.rule.lag_us
-            && wall > guest.saturating_add(lag)
+            && wall > guest.saturating_add(lag.max(self.debt_us))
         {
             self.anchor(tick, wall_us);
             self.reanchors += 1;
@@ -250,5 +264,68 @@ mod tests {
         assert_eq!(p.speed_pct(), None, "under a second");
         let _ = p.pace(13_000_000, 1_000_000);
         assert_eq!(p.speed_pct(), Some(50), "half a second of guest in a second of wall");
+    }
+
+    /// A phone whose slices take `wall` microseconds each and give `guest` of guest time, paced as a frontend paces it
+    /// (sleeping what the pacer asks): its guest and wall time after `n` slices, the sound queue's level at its worst
+    /// (the usual level `queue` plus guest less wall since the anchor) and whether it slept while behind.
+    fn paced(p: &mut Pacer, (guest, wall): (u64, u64), n: u32, at: &mut (u64, u64), queue: u64) -> (u64, bool) {
+        let mut most = 0;
+        let mut slept_behind = false;
+        for _ in 0..n {
+            at.0 += guest;
+            at.1 += wall;
+            let behind = at.1 > at.0;
+            if let Some(d) = p.pace(at.0, at.1) {
+                slept_behind |= behind;
+                at.1 += d;
+            }
+            most = most.max((queue + at.0).saturating_sub(at.1));
+        }
+        (most, slept_behind)
+    }
+
+    /// The window's debt (its sound queue's length): a busy stretch's lag is paid back at full speed without a sleep,
+    /// and the queue it drained fills back to its usual level, never past it by more than the slack; a lag past the
+    /// debt is given up as without one.
+    #[test]
+    fn a_debt_is_paid_back_without_a_sleep_and_never_fills_the_queue_past_its_level() {
+        const QUEUE: u64 = 1_500_000;
+        let mut p = Pacer::new(PaceRule::WINDOW, HZ);
+        p.set_debt(QUEUE);
+        p.anchor(0, 0);
+        let mut at = (0, 0);
+        // a photo's second: each 4 ms slice takes 8 ms of wall, 500 ms behind by its end
+        let (most, slept) = paced(&mut p, (4_000, 8_000), 125, &mut at, QUEUE);
+        assert_eq!(
+            (at.1 - at.0, p.reanchors(), slept),
+            (500_000, 0, false),
+            "behind, kept as a debt"
+        );
+        assert!(most <= QUEUE, "the queue drains, never fills: {most}");
+        // the viewfinder after it: 4 ms slices in 2.8 ms of wall pay the debt back, then the pacer sleeps the lead
+        let (most, slept) = paced(&mut p, (4_000, 2_800), 1_000, &mut at, QUEUE);
+        assert!(!slept, "no sleep while behind");
+        assert!(at.0 + 2_000 >= at.1, "the debt paid back: {at:?}");
+        assert!(
+            most <= QUEUE + PaceRule::WINDOW.slack_us,
+            "the queue back at its level, never past it by more than the slack: {most}"
+        );
+        assert!(p.sleeps().0 > 0, "then on the line, the lead slept");
+        assert_eq!(p.reanchors(), 0);
+        // a dialog held it two seconds: past the debt, given up
+        assert_eq!(p.pace(at.0, at.1 + 2_000_000), None);
+        assert_eq!(p.reanchors(), 1);
+        // without a debt (the queue off) the rule is as it was: 300 ms behind is given up
+        let mut q = Pacer::new(PaceRule::WINDOW, HZ);
+        q.anchor(0, 0);
+        assert_eq!(q.pace(0, 300_000), None);
+        assert_eq!(q.reanchors(), 1);
+        // with it, the same 300 ms is a debt
+        let mut d = Pacer::new(PaceRule::WINDOW, HZ);
+        d.set_debt(QUEUE);
+        d.anchor(0, 0);
+        assert_eq!(d.pace(0, 300_000), None);
+        assert_eq!((d.reanchors(), d.lag_us(0, 300_000)), (0, Some(300_000)));
     }
 }

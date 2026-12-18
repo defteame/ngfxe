@@ -142,10 +142,18 @@ pub(crate) fn safe(name: &str) {
     );
 }
 
-/// A phone's sector store (`ngfxe_fmt_cnt`): the input as its first block and, past 2 KiB, as slots of a second. The
-/// volume is no larger than the store, and each sector in it is its live copy.
+/// A phone's sector store (`ngfxe_fmt_cnt`): the input as its first block and, past 2 KiB, as slots of a second; and as a
+/// NAND. The volume is no larger than the store, and each sector in it is its live copy.
 pub fn cnt(data: &[u8]) {
-    use ngfxe_fmt_cnt::{BLOCK, SECTOR, Store};
+    use ngfxe_fmt_cnt::{BLOCK, SECTOR, Store, nand};
+    if let Some(s) = nand::Store::read(data) {
+        let volume = s.volume();
+        assert!(volume.len() <= data.len());
+        for (v, sector) in volume.chunks(SECTOR).zip(0..) {
+            let page = s.page(sector).map(|p| &data[p.start..p.start + SECTOR]);
+            assert_eq!(v, page.unwrap_or(&[0xFF; SECTOR]));
+        }
+    }
     let mut area = data.to_vec();
     area.resize(2 * BLOCK, 0xFF);
     area.copy_within(..4, BLOCK);

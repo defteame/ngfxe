@@ -22,9 +22,10 @@ use std::time::{Duration, Instant};
 
 use ngfxe_emu_factory::{FACTORY_REV, MACHINE_BEHAVIOUR};
 use ngfxe_host::console::{Console, To};
+use ngfxe_images::listing::Reads;
 use ngfxe_images::manifest::{Image, Manifest};
 use ngfxe_images::net::{Client, Progress};
-use ngfxe_images::offer::{self, Local, This, progress_text, size_text};
+use ngfxe_images::offer::{self, Lay, Local, Ours, This, progress_text, size_text};
 use ngfxe_images::source::Source;
 use ngfxe_images::store::{self, DieCache, FetchError, Fetched};
 use serde_json::{Value, json};
@@ -33,12 +34,29 @@ use crate::exit;
 use crate::factory;
 
 /// This ngfxe's factory revision and machine behaviour for the UPP node's boards: what the offer's rows are judged by,
-/// as in the apps. An image of another family is judged by its own pair where it is made and published
-/// (`ngfxe_emu_factory::pair_of`).
+/// as in the apps.
 pub(crate) const THIS: This = This {
     factory: FACTORY_REV,
     machine_behaviour: MACHINE_BEHAVIOUR,
 };
+
+/// [`THIS`], and the pairs of the lays with their own in this build: their images are read and judged by them. A build
+/// without such a lay's machine reads none of its images.
+pub(crate) fn ours() -> Ours {
+    Ours {
+        this: THIS,
+        lays: ngfxe_emu_factory::own_pairs()
+            .into_iter()
+            .map(|(procedure, (factory, machine_behaviour))| Lay {
+                procedure: procedure.to_owned(),
+                by: This {
+                    factory,
+                    machine_behaviour,
+                },
+            })
+            .collect(),
+    }
+}
 
 /// Where the images come from and go.
 #[derive(clap::Args, Debug, Clone, Default)]
@@ -108,12 +126,21 @@ fn server_text(at: &Where) -> Result<String, String> {
 
 /// The server, the die cache, the images and how the index is signed; or the refusal's words. ngfxe's own registry is
 /// held to the keys built in (its signature required).
-fn open(at: &Where, writing: bool, con: &mut Console) -> Result<(Source, DieCache, Manifest, Client, String), String> {
+fn open(
+    at: &Where,
+    ours: &Ours,
+    writing: bool,
+    con: &mut Console,
+) -> Result<(Source, DieCache, Manifest, Client, String), String> {
     let text = server_text(at)?;
     let source = Source::parse(&text)?;
     let dies = factory::dies_root(at.cache.as_ref(), at.dies.as_ref(), writing)?;
     let client = Client::new();
-    let got = store::fetch_listing(&client, &source).map_err(|e| match e {
+    let reads = Reads {
+        lays: &ours.lays,
+        ..Reads::ONE
+    };
+    let got = store::fetch_listing(&client, &source, reads).map_err(|e| match e {
         FetchError::Net(n) => n.to_string(), // it names the URL
         other => format!("{source}: {other}"),
     })?;
@@ -138,17 +165,18 @@ fn refused(con: &mut Console, why: &str) -> u8 {
 }
 
 fn list(at: &Where, con: &mut Console) -> u8 {
-    let (source, cache, m, _, signed) = match open(at, false, con) {
+    let ours = ours();
+    let (source, cache, m, _, signed) = match open(at, &ours, false, con) {
         Ok(x) => x,
         Err(why) => return refused(con, &why),
     };
-    let groups = offer::offer(&m, THIS, &|img| cache.local(img));
+    let groups = offer::offer(&m, &ours, &|img| cache.local(img));
     if at.json {
         crate::json::line(
             con,
             &json!({"schema": "ngfxe.images.cli/1", "command": "list", "server": source.to_string(),
                     "signed": signed, "dies": cache.root().display().to_string(), "made": m.made,
-                    "producer": m.producer, "this": THIS, "groups": groups}),
+                    "producer": m.producer, "this": ours, "groups": groups}),
         );
         return exit::OK;
     }
@@ -185,20 +213,19 @@ fn list(at: &Where, con: &mut Console) -> u8 {
 
 /// The images `ids` names (an id, or a build: its best fit), or every fitting one (`all`: every one); the names
 /// that are neither.
-fn select<'m>(m: &'m Manifest, ids: &[String], all: bool) -> Result<Vec<&'m Image>, Vec<String>> {
+fn select<'m>(m: &'m Manifest, ours: &Ours, ids: &[String], all: bool) -> Result<Vec<&'m Image>, Vec<String>> {
     if ids.is_empty() {
-        return Ok(m
-            .images
-            .iter()
-            .filter(|i| all || (i.factory == THIS.factory && i.machine_behaviour == THIS.machine_behaviour))
-            .collect());
+        return Ok(m.images.iter().filter(|i| all || ours.made(i)).collect());
     }
     let mut out: Vec<&Image> = Vec::new();
     let mut unknown = Vec::new();
     for id in ids {
-        let found = m
-            .find(id)
-            .or_else(|| m.of_build(id, THIS.factory, THIS.machine_behaviour).first().copied());
+        // a build's images are of one lay: its first one says which pair they are judged by
+        let best = || {
+            let by = ours.of(m.images.iter().find(|i| i.build == *id)?);
+            m.of_build(id, by.factory, by.machine_behaviour).first().copied()
+        };
+        let found = m.find(id).or_else(best);
         match found {
             Some(i) if !out.iter().any(|o| o.id == i.id) => out.push(i),
             Some(_) => {}
@@ -249,11 +276,12 @@ impl Line {
 }
 
 fn fetch(ids: &[String], all: bool, force: bool, at: &Where, con: &mut Console) -> u8 {
-    let (source, cache, m, client, _) = match open(at, true, con) {
+    let ours = ours();
+    let (source, cache, m, client, _) = match open(at, &ours, true, con) {
         Ok(x) => x,
         Err(why) => return refused(con, &why),
     };
-    let chosen = match select(&m, ids, all) {
+    let chosen = match select(&m, &ours, ids, all) {
         Ok(c) => c,
         Err(unknown) => {
             return refused(
@@ -440,6 +468,8 @@ mod tests {
             },
             stamp: None,
             notes: String::new(),
+            media: Vec::new(),
+            procedure: String::new(),
         };
         assert_eq!(
             ngfxe_images::cache::image_die(&img),
@@ -455,5 +485,35 @@ mod tests {
             ngfxe_images::cache::image_die(&img),
             ngfxe_emu_factory::die_path("zz-build")
         );
+        // a die of more than one medium: where the factory keeps it, whatever its lay's own revision
+        let nand = ngfxe_images::manifest::Medium {
+            name: "final.nand".to_owned(),
+            image: img.image.clone(),
+            file: img.file.clone(),
+        };
+        img.media.push(nand.clone());
+        assert_eq!(
+            ngfxe_images::cache::image_die(&img),
+            ngfxe_emu_factory::die_path("zz-build")
+        );
+        assert_eq!(
+            ngfxe_images::cache::image_medium(&img, &nand),
+            ngfxe_emu_factory::medium_path("zz-build", "soc.nand")
+        );
+    }
+
+    /// The lays with a pair of their own are those of the families this build runs, each judged by what the factory
+    /// stamps its dies with, never by the one pair of the others; and a page that does not run them judges their images
+    /// by the same (`lays.json`, made from the sources).
+    #[test]
+    fn a_lay_s_own_pair_is_the_factory_s() {
+        let ours = ours();
+        assert_eq!(ours.this, THIS);
+        let at = "src/emulator/libs/app/ngfxe-core/src/generated/lays.json";
+        let text = std::fs::read(ngfxe_testkit::corpus::repo_root().join(at)).unwrap();
+        let page: Vec<Lay> = serde_json::from_slice(&text).unwrap();
+        assert!(!page.is_empty() && page.iter().all(|l| l.by != THIS), "{page:?}");
+        // a build without the families has none
+        assert!(ours.lays.is_empty() || ours.lays == page, "{ours:?}, {page:?}");
     }
 }

@@ -5,7 +5,7 @@
 This page is the map of ngfxe: what it is made of, its layers and their rules, how one phone runs, and the words the
 code uses. It is for contributors, and for anyone who wants to understand the design.
 
-The deep pages are [the machine](machine.md), [processors and the DSP](processors-and-dsp.md),
+The deep pages are [the machine](machine.md), [processors and the DSP](processors-and-dsp.md), [the sound](sound.md),
 [phones as data](phones-as-data.md), [the apps](apps.md), [the UI](ui.md) and [registries](registry.md).
 [The layout](repo-layout.md) has every folder and crate.
 

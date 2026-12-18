@@ -6,7 +6,8 @@
 //! payload length and the payload, all little-endian, in registration order.
 //!
 //! **A load refuses before touching any model**: an unknown, duplicated, truncated or trailing section, a model the
-//! snapshot lacks (unless optional), or another version. Then the models load **in registration order**, not file
+//! snapshot lacks (unless optional), or another version than the model's (or an older one it reads as its own,
+//! [`Registry::register_reading`]). Then the models load **in registration order**, not file
 //! order, since a model may re-derive state from an earlier one (the CPU's fetch window from the regions). Each visit
 //! must consume its section exactly. Bad input is a refusal, never a panic.
 //!
@@ -38,6 +39,8 @@ pub struct Entry {
     pub name: String,
     /// The model's version; a section written by another version is refused.
     pub version: u32,
+    /// The oldest version whose sections the model reads as its own (the bytes the same); [`Entry::version`] for most.
+    pub reads_from: u32,
     /// Whether a snapshot may lack it (the model then keeps the state it has).
     pub optional: bool,
 }
@@ -105,7 +108,29 @@ impl Registry {
     /// `ERR_INVAL` for an empty name, a name of [`NAME_MAX`] bytes or more, or a name already registered;
     /// `ERR_NOMEM` when [`MAX_ENTRIES`] are registered.
     pub fn register(&mut self, name: &str, version: u32) -> Result<usize, VisitError> {
-        self.add(name, version, false)
+        self.add(name, version, version, false)
+    }
+
+    /// Registers a model that reads the sections of versions `reads_from` to `version` as its own (a version raised
+    /// where the saved bytes stayed the same); `optional` as [`Registry::register_optional`].
+    ///
+    /// # Errors
+    ///
+    /// As [`Registry::register`], and `ERR_INVAL` for `reads_from` past `version`.
+    pub fn register_reading(
+        &mut self,
+        name: &str,
+        version: u32,
+        reads_from: u32,
+        optional: bool,
+    ) -> Result<usize, VisitError> {
+        if reads_from > version {
+            return Err(err(
+                ResultCode::ErrInval,
+                format!("section '{name}' reads from version {reads_from}, past its own {version}"),
+            ));
+        }
+        self.add(name, version, reads_from, optional)
     }
 
     /// Registers a model a snapshot may lack: an instrument the run may add at a restore, never a model of the
@@ -115,10 +140,10 @@ impl Registry {
     ///
     /// As [`Registry::register`].
     pub fn register_optional(&mut self, name: &str, version: u32) -> Result<usize, VisitError> {
-        self.add(name, version, true)
+        self.add(name, version, version, true)
     }
 
-    fn add(&mut self, name: &str, version: u32, optional: bool) -> Result<usize, VisitError> {
+    fn add(&mut self, name: &str, version: u32, reads_from: u32, optional: bool) -> Result<usize, VisitError> {
         if name.is_empty() || name.len() >= NAME_MAX {
             return Err(err(
                 ResultCode::ErrInval,
@@ -140,6 +165,7 @@ impl Registry {
         self.entries.push(Entry {
             name: name.to_owned(),
             version,
+            reads_from,
             optional,
         });
         Ok(self.entries.len() - 1)
@@ -260,7 +286,7 @@ impl Registry {
                         format!("this machine has a model '{}' the snapshot does not carry", e.name),
                     ));
                 }
-                Some((_, v)) if *v != e.version => {
+                Some((_, v)) if !(e.reads_from..=e.version).contains(v) => {
                     return Err(err(
                         ResultCode::ErrMismatch,
                         format!(

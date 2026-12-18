@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from "vitest";
 import { App } from "../../app/App";
 import { createMockCore, type MockOptions } from "../../core/mock";
 import type { Core } from "../../core/types";
-import { renderIn, running, started, toastSaid } from "../../test/harness";
+import { renderIn, running, started, toastSaid, wordsAre } from "../../test/harness";
 import { modelPage as openModelPage } from "../../test/app";
 
 /** Home, then the Demo Phone's page from *Start new*, on `core` (the demo's, else one made of `opts`). */
@@ -296,7 +296,9 @@ describe("an image here: Export flash image, Remove and Delete", () => {
       expect(screen.queryByRole("alertdialog")).toBeNull();
     });
     expect(rows().map((r) => r[0])).not.toContain("V 03.00 · HWID 0100 · Imported");
-    expect(await screen.findByText("Demo Phone (AB-12) V 03.00 is deleted from this browser")).toBeInTheDocument();
+    expect(
+      await screen.findByText(wordsAre("Demo Phone (AB-12) V 03.00 is deleted from this browser")),
+    ).toBeInTheDocument();
   });
 });
 
@@ -369,6 +371,42 @@ describe("Upload image", () => {
       expect(document.querySelector('li[data-key="images/mine.nor"]')).toHaveAttribute("data-highlight");
     });
     expect(document.querySelector('li[data-key="images/mine.nor"]')).toHaveAttribute("data-kind", "imported");
+  });
+
+  it("says the next import where the last one's words were, never two of them", async () => {
+    const { h } = await modelPage();
+    h.store.getState().importFiles([{ file: new File(["x"], "mine.nor"), path: "mine.nor" }], "images");
+    await screen.findByText("1 flash image imported");
+    h.store.getState().importFiles([{ file: new File(["x"], "notes.txt"), path: "notes.txt" }], "images");
+    // the imports' toasts: one, the second's words in it
+    const said = () =>
+      [...document.querySelectorAll("[data-sonner-toast]")]
+        .map((t) => t.textContent)
+        .filter((t) => t.includes("imported"));
+    await waitFor(() => {
+      expect(said().some((t) => t.includes("notes.txt not imported"))).toBe(true);
+    });
+    // as soon as the second's words show, the first's are gone (not left to time out beside them)
+    expect(said()).toEqual([expect.stringContaining("notes.txt not imported")]);
+    expect(screen.queryByText("1 flash image imported")).toBeNull();
+  });
+});
+
+describe("an image an import on Home brought", () => {
+  it("is lit on its model's page, as one imported there is", async () => {
+    const h = await started({ tickMs: 20 });
+    renderIn(h, <App />);
+    h.store.getState().importFiles([{ file: new File(["x"], "mine.nor"), path: "mine.nor" }], "images");
+    await waitFor(() => {
+      expect(h.store.getState().lastImport?.added).toContain("images/mine.nor");
+    });
+    h.store.getState().openModel("AB-12");
+    await waitFor(() => {
+      expect(document.querySelector('li[data-key="images/mine.nor"]')).toHaveAttribute("data-highlight");
+    });
+    // another model's page is not its: Home's import is not carried there
+    h.store.getState().goHome();
+    expect(h.store.getState().lastImport).toBeNull();
   });
 });
 

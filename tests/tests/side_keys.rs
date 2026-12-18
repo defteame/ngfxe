@@ -23,12 +23,14 @@ const HOLD: u64 = 3_000_000;
 /// How long after the last release the keypad's interrupt must stay quiet.
 const QUIET: u64 = 300_000_000;
 
-/// A session on the build's die as an app opens one, on LLE (the RH-37's only choice).
+/// A session on the build's die as an app opens one, on LLE (the RH-37's only choice), with the network sending no
+/// time: the walks were measured on a clock never set, where Right's first press shows "Set time and date first".
 fn open(b: Build) -> Result<Session, Failed> {
     let path = die(b.name).ok_or_else(|| fail("the die vanished"))?;
     session::open(&path, |o, _| {
         o.machine.dsp = DspChoice::Lle;
         o.run.interactive = true;
+        o.net.cell.time.on = false;
     })
 }
 

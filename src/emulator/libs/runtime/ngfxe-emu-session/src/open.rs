@@ -247,6 +247,23 @@ pub(crate) fn dsp_mode_refusal(o: &SessionOptions, a: &Assembled, file: &[u8], l
     )
 }
 
+/// The refusal of a snapshot `file` taken with a memory card in where none is in now, or the other way round; `None` for any
+/// other, whose other refusals, if any, stand.
+pub(crate) fn card_refusal(a: &Assembled, file: &[u8], label: &str) -> Option<String> {
+    use ngfxe_emu_state::d4sn;
+    if d4sn::version_of(file) != Some(d4sn::VERSION_4) {
+        return None;
+    }
+    let is_in = a.machine.nodes().iter().any(|n| n.memory_card_changes().is_some());
+    let was_in = ngfxe_assembly::media::card_laid(&d4sn::File::parse(file, label).ok()?).is_some();
+    let said = |was: &str, is: &str| format!("{label} was taken with {was} in the phone, and {is} in now");
+    match (was_in, is_in) {
+        (true, false) => Some(said("a memory card", "none is")),
+        (false, true) => Some(said("no memory card", "one is")),
+        _ => None,
+    }
+}
+
 /// The parsed `--keys` queued on the machine: each edge as the key driver's inputs, one for each node the key is wired
 /// to (the board's surface routes it).
 fn queue_script_keys(a: &mut Assembled, pad: &ngfxe_desc::Keypad, keys: &[spec::ScriptKey]) {

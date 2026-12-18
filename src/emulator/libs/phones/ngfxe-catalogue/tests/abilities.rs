@@ -21,6 +21,7 @@ const ALL: FaceAbilities = FaceAbilities {
     files: true,
     content: true,
     camera: true,
+    packet_data: true,
 };
 
 fn product(designator: &str) -> &'static Product {
@@ -37,9 +38,28 @@ fn every_model_the_apps_offer_states_its_abilities() {
         let a = product(&m.product).abilities;
         assert!(a.multimedia.value().is_some(), "{}: multimedia messages", m.product);
         assert!(a.java.value().is_some(), "{}: Java apps", m.product);
+        assert!(a.browser.value().is_some(), "{}: a browser", m.product);
         assert!(a.html.value().is_some(), "{}: HTML pages", m.product);
         assert!(a.files.value().is_some(), "{}: files", m.product);
     }
+}
+
+/// A model whose browser reads HTML has a browser, and so has one whose builds' settings form is known: the operator's
+/// settings are its browser's.
+#[test]
+fn a_model_that_reads_pages_or_takes_settings_has_a_browser() {
+    let mut n = 0;
+    for p in CATALOGUE.products() {
+        let settings = p
+            .shared_builds()
+            .filter_map(|b| b.content)
+            .any(|c| c.settings_ota.value().is_some());
+        if p.abilities.html.value() == Some(true) || settings {
+            assert_eq!(p.abilities.browser.value(), Some(true), "{}", p.designator);
+            n += 1;
+        }
+    }
+    assert!(n >= 4, "the reference phones at least");
 }
 
 /// A model with a build that takes a Java app by some route runs Java apps.
@@ -72,7 +92,8 @@ fn a_model_with_folders_keeps_files() {
     assert!(n >= 4, "the reference phones at least");
 }
 
-/// Each model's, on every board of it: the five with all of them, one with no camera, and one with none.
+/// Each model's, on every board of it: the five with all of them, one with no camera, one with none but packet data,
+/// and one with none.
 #[test]
 fn a_face_carries_its_model_s_abilities() {
     let no_camera = FaceAbilities { camera: false, ..ALL };
@@ -83,6 +104,8 @@ fn a_face_carries_its_model_s_abilities() {
         files: false,
         content: false,
         camera: false,
+        // its radio has GPRS
+        packet_data: true,
     };
     for (designator, want) in [
         ("RH-20", ALL),
@@ -92,6 +115,14 @@ fn a_face_carries_its_model_s_abilities() {
         ("NPL-5", ALL),
         ("RH-19", no_camera),
         ("NHM-7", none),
+        // nor packet data
+        (
+            "RH-64",
+            FaceAbilities {
+                packet_data: false,
+                ..none
+            },
+        ),
     ] {
         for b in product(designator).boards {
             assert_eq!(board_face(&CATALOGUE, b).map(|f| f.abilities), Ok(want), "{}", b.id);

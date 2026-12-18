@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // *Settings › Storage…* on the demo core: what is kept, by kind, with sizes, the size used theirs, never the browser's
-// wrong count; *Remove leftovers…* and *Clear all data…*, each asked first; *Clear all data* refused while a phone
-// runs.
+// wrong count; the start-up cache's *Clear*, at once and while a phone runs; *Remove leftovers…* and *Clear all
+// data…*, each asked first; *Clear all data* refused while a phone runs.
 
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -73,7 +73,7 @@ describe("Storage…", () => {
     expect(within(dialog).getByText(STORAGE_WORDS.browser)).toBeTruthy();
     expect(row(dialog, "images")?.textContent).toMatch(/^Flash images.*MB$/);
     expect(row(dialog, "downloads")?.textContent).toBe("Unfinished downloads6.1 MB");
-    expect(row(dialog, "dsp")?.textContent).toBe("DSP translation cache8.4 MB");
+    expect(row(dialog, "dsp")?.querySelector("[data-storage-cache-size]")?.textContent).toBe("8.4 MB");
     expect(row(dialog, "sounds")?.textContent).toBe("Built-in sounds1.0 MB");
     expect(row(dialog, "offline")?.textContent).toBe("Offline files30.8 MB");
     // the size used is what the rows add up to: the browser's count (nearly 4 GiB here) neither shown nor named
@@ -82,7 +82,96 @@ describe("Storage…", () => {
     expect(rows.map((r) => r.dataset.storageRow)).not.toContain("wrong");
     expect(used).toBe(rows.reduce((a, r) => a + Number(r.getAttribute("title")?.replace(/\D/g, "") ?? Number.NaN), 0));
     expect(used).toBeLessThan(200_000_000);
+    // in tenths from a hundred too, as every figure here, so the rows read against what they add up to
+    expect(used).toBeGreaterThan(100_000_000);
+    expect(dialog.querySelector("[data-storage-used]")?.textContent).toMatch(/^\d{3}\.\d MB used of \d+\.\d GB$/);
+    // and it reads as the figures shown add up: the rows in megabytes summed tenth by tenth (a row in kilobytes adds
+    // nothing to megabytes)
+    const tenths = (t: string, unit: RegExp) => Math.round(Number(unit.exec(t)?.[1]?.replace(/,/g, "") ?? 0) * 10);
+    const figures = rows.map((r) => (r.querySelector("[data-storage-cache-size]") ?? r).textContent);
+    const total = dialog.querySelector("[data-storage-used]")?.textContent ?? "";
+    expect(tenths(total, /^([\d,]+\.\d) MB used/)).toBe(figures.reduce((a, t) => a + tenths(t, /([\d,]+\.\d) MB$/), 0));
     expect(within(dialog).queryByText(/count/i)).toBeNull();
+  });
+
+  it("opens with its figures where they come at once, never a moment of Counting… first", async () => {
+    const h = await started();
+    let counted = false;
+    const watch = new MutationObserver(() => {
+      if (document.querySelector('[role="dialog"]')?.textContent.includes(STORAGE_WORDS.counting)) counted = true;
+    });
+    watch.observe(document.body, { childList: true, subtree: true, characterData: true });
+    const dialog = await opened(h);
+    watch.disconnect();
+    expect(counted).toBe(false);
+    expect(row(dialog, "images")).not.toBeNull();
+  });
+
+  it("shows each opening's own figures, never the last opening's while it counts", async () => {
+    const core = createMockCore({});
+    const h = await started({}, core);
+    const dialog = await opened(h);
+    expect(row(dialog, "dsp")).not.toBeNull();
+    const foot = within(dialog)
+      .getAllByRole("button", { name: STORAGE_WORDS.close })
+      .find((b) => b.textContent.trim() === STORAGE_WORDS.close);
+    if (!foot) throw new Error("no Close");
+    await userEvent.click(foot);
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: STORAGE_WORDS.title })).toBeNull();
+    });
+    // the next answer held back, as a core busy with a running phone answers
+    const held: (() => void)[] = [];
+    const real = core.storage.bind(core);
+    core.storage = () =>
+      new Promise((ok) => {
+        held.push(() => {
+          void real().then(ok);
+        });
+      });
+    await userEvent.click(screen.getByRole("button", { name: "Settings" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: /Storage…/ }));
+    // kept waiting, it shows itself counting once COUNTING_AFTER_MS have passed
+    const again = await screen.findByRole("dialog", { name: STORAGE_WORDS.title });
+    expect(within(again).getByText(STORAGE_WORDS.counting)).toBeTruthy();
+    expect(row(again, "dsp")).toBeNull();
+    act(() => {
+      for (const go of held) go();
+    });
+    await waitFor(() => {
+      expect(row(again, "dsp")).not.toBeNull();
+    });
+  });
+
+  it("clears the start-up cache at once, its row at 0 B saying nothing of the person's is lost", async () => {
+    const h = await started();
+    const dialog = await opened(h);
+    const cache = row(dialog, "dsp") as HTMLElement;
+    expect(within(cache).getByText(STORAGE_WORDS.cacheNote)).toBeTruthy();
+    const clear = within(cache).getByRole("button", { name: STORAGE_WORDS.clearCacheName });
+    // a row's action as a section head's: a ghost on the content's edge, its words the plain verb
+    expect(clear).toHaveAttribute("data-variant", "ghost");
+    expect(clear.textContent.trim()).toBe(STORAGE_WORDS.clearCache);
+    await userEvent.click(clear);
+    // nothing of the person's goes: no question
+    await waitFor(() => {
+      expect(cache.querySelector("[data-storage-cache-size]")?.textContent).toBe("0 B");
+    });
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(clear).toHaveProperty("disabled", true);
+    expect(row(dialog, "images")?.textContent).toMatch(/MB$/);
+    expect(h.store.getState().library?.phones.length).toBeGreaterThan(0);
+  });
+
+  it("clears the start-up cache while a phone runs", async () => {
+    const h = await runningStore();
+    const dialog = await opened(h);
+    const cache = row(dialog, "dsp") as HTMLElement;
+    await userEvent.click(within(cache).getByRole("button", { name: STORAGE_WORDS.clearCacheName }));
+    await waitFor(() => {
+      expect(cache.querySelector("[data-storage-cache-size]")?.textContent).toBe("0 B");
+    });
+    expect(h.store.getState().phone?.status).toBeTruthy();
   });
 
   it("removes the leftovers and clears all data, each asked first", async () => {
@@ -123,6 +212,9 @@ describe("Storage…", () => {
     const clear = within(dialog).getByRole("button", { name: STORAGE_WORDS.clear });
     expect(clear).toHaveProperty("disabled", true);
     expect(clear.getAttribute("title")).toBe("Stop the phone first.");
-    expect(dialog.querySelector("[data-storage-busy]")?.textContent).toBe(STORAGE_WORDS.busy);
+    const why = dialog.querySelector("[data-storage-busy]");
+    expect(why?.textContent).toBe(STORAGE_WORDS.busy);
+    // a note in the muted words, never at the buttons' strength between them
+    expect(why).toHaveClass("text-muted-foreground");
   });
 });

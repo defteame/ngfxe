@@ -10,8 +10,9 @@
 //!
 //! `FRAME.png` is the phone's own picture, a pixel a cell (`ngfxe run IMAGE --screenshot FRAME.png --shot-scale 1`). The
 //! board's values come from its display part; `NAME=VALUE` tries others, by the names of `FaceGlass` and `GlassDetail`:
-//! `blur=80`, `shadow=60,120`, `ground=150,160,150`. The sheet shows the firmware's screen: it is not written into a git
-//! work tree.
+//! `blur=80`, `shadow=60,120`, `ground=150,160,150`. `strength=150` draws what shows from near as strongly as the
+//! *Strength* of *Realistic LCD* does at 150 %. The sheet shows the firmware's screen: it is not written into a git work
+//! tree.
 
 #![allow(
     clippy::print_stdout,
@@ -47,6 +48,8 @@ mod sheet {
     const SCALES: [u32; 5] = [2, 3, 4, 6, 8];
     /// The lights shown, percent.
     const LIGHTS: [u8; 3] = [0, 50, 100];
+    /// The strength's name among the values.
+    const STRENGTH: &str = "strength=";
     /// The sheet round the pictures, and how far they stand apart.
     const GREY: [u8; 3] = [48, 48, 48];
     const GAP: usize = 16;
@@ -77,10 +80,14 @@ mod sheet {
             ));
         }
         let glass = face.glass.ok_or_else(|| format!("{board} has no monochrome display"))?;
+        let (strength, values): (Vec<&String>, Vec<&String>) = values.iter().partition(|v| v.starts_with(STRENGTH));
         let glass = values.iter().try_fold(glass_of(&glass), |g, v| with(g, v))?;
         println!("{glass:?}");
 
         let mut painter = Painter::new(glass);
+        for v in strength {
+            painter.strength(v[STRENGTH.len()..].parse().map_err(|e| format!("{v}: {e}"))?);
+        }
         let mut rows = Vec::new();
         for scale in SCALES {
             let margin = u32::from(size[0]) * scale / 10;

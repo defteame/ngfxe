@@ -387,7 +387,8 @@ impl<B: C55xBus> Lead3<B> {
     #[inline(never)]
     fn reset_vector(&mut self, bus: &mut B) -> Result<(), Stop> {
         let (ivpd, page) = (self.core.regs.ivpd, self.core.cfg.page);
-        let (mode, pc) = p::reset_record(ivpd, page, B::CORE.vector_return, |at, v| bus.fetch(at, v))?;
+        let ret = bus.vector_return();
+        let (mode, pc) = p::reset_record(ivpd, page, ret, |at, v| bus.fetch(at, v))?;
         let r = &mut self.core.regs;
         r.stack = mode;
         r.pc = pc;
@@ -794,8 +795,16 @@ where
 {
     let (run_a, run_b) = p::gate(x, bundle).map_err(|s| (bundle.a.pc, s))?;
     let a = &bundle.a;
+    let soft = bundle.soft_dual().is_some();
     match bundle.b() {
-        Some(b) => exec::run_pair(x, a, b, (run_a, run_b), bundle.soft_dual().is_some())?,
+        // a pair of the hardware extensions' operation: each member its part ([`crate::copr`]), a stop the bundle's (the
+        // operation is the pair's); a lone one is its instruction's semantics (the pre-decode installs it)
+        Some(b) => match bundle.copr() {
+            None => exec::run_pair(x, a, b, (run_a, run_b), soft, |x, o, _| op(x, o))?,
+            Some(c) => exec::run_pair(x, a, b, (run_a, run_b), soft, |x, o, i| {
+                crate::copr::member(x, o, i, c).map_err(|s| (a.pc, s))
+            })?,
+        },
         None if run_a => op(x, a)?,
         None => {}
     }

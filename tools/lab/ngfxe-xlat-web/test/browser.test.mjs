@@ -74,11 +74,53 @@ w.postMessage(worlds);
     `self.onmessage = async (e) => {
   for (const url of e.data) {
     const t = performance.now();
-    const text = await (await fetch(url)).text();
+    const res = await fetch(url);
+    const length = res.headers.get("content-length");
+    const text = await res.text();
     if (text.startsWith("http://")) await (await fetch(text)).text();
     const s = (performance.now() - t) / 1000;
-    self.postMessage({ say: { kind: "gate", file: url.split("/").pop(), ok: true, s, lines: [] } });
+    self.postMessage({ say: { kind: "gate", file: url.split("/").pop(), ok: true, s, length, lines: [] } });
   }
+  self.postMessage({ done: true });
+};
+`,
+  );
+  return dir;
+}
+
+/// A stub of the harness's page for the legs no world feeds (`?run=LEG`), in the shape the driver reads: its worker
+/// reports `copr` passed and `mmr` failed, and never reports `rptcc`.
+function stubLegPage() {
+  const dir = mkdtempSync(join(tmpdir(), "xlat-web-page-"));
+  made.push(dir);
+  writeFileSync(
+    join(dir, "index.html"),
+    '<!doctype html><meta charset="utf-8"><title>a page of the test</title><script type="module" src="page.mjs"></script>\n',
+  );
+  writeFileSync(
+    join(dir, "page.mjs"),
+    `const state = { done: false, lines: [], results: [], error: null };
+window.__xl = state;
+const run = new URLSearchParams(location.search).get("run");
+const w = new Worker(new URL("./worker.mjs", import.meta.url), { type: "module" });
+w.onmessage = (e) => {
+  const m = e.data;
+  if (m.say) {
+    state.lines.push(JSON.stringify(m.say));
+    if (m.say.kind === run) state.results.push(m.say);
+  } else if (m.done) {
+    state.done = true;
+  }
+};
+w.postMessage(run);
+`,
+  );
+  writeFileSync(
+    join(dir, "worker.mjs"),
+    `self.onmessage = (e) => {
+  const leg = e.data;
+  if (leg === "rptcc") return;
+  self.postMessage({ say: { kind: leg, ok: leg === "copr", lines: [] } });
   self.postMessage({ done: true });
 };
 `,
@@ -121,12 +163,13 @@ async function half() {
   };
 }
 
-/// The driver run as the gate runs it (`node browser.mjs DIR gate WORLDS`) with the world's bound `boundMs`: its exit
-/// (null when the test's own timer ended it), its time, its lines (JSON, parsed) and its standard error.
-function drive(page, worlds, boundMs) {
+/// The driver run as the gate runs it (`node browser.mjs DIR gate WORLDS`, or `DIR LEG` for a leg no world feeds)
+/// with the world's bound `boundMs`: its exit (null when the test's own timer ended it), its time, its lines (JSON,
+/// parsed) and its standard error.
+function drive(page, worlds, boundMs, cmd = "gate") {
   return new Promise((ok) => {
     const t0 = Date.now();
-    const p = spawn(process.execPath, [BROWSER, page, "gate", worlds], {
+    const p = spawn(process.execPath, [BROWSER, page, cmd, ...(worlds ? [worlds] : [])], {
       env: { ...process.env, NGFXE_XLAT_WORLD_MS: String(boundMs) },
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -182,6 +225,12 @@ test(
       );
       assert.equal(r.code, 1, `the gate failed: exit ${String(r.code)}; ${r.err.slice(-400)}`);
       assert.deepEqual(reported, ["a.xlw", "b.xlw"]);
+      // each world served with its length (a chunked body can stop after 4 MiB in a worker the DevTools watch)
+      assert.deepEqual(
+        r.lines.filter((l) => l.kind === "gate").map((l) => l.length),
+        ["1", "1"],
+        "each world's answer carries its length",
+      );
       const over = r.lines.find((l) => l.kind === "gate-overrun");
       assert.ok(over, `a line that says the overrun: ${JSON.stringify(r.lines.map((l) => l.kind))}`);
       assert.equal(over.world, "c-stall.xlw", "the world in flight");
@@ -230,6 +279,9 @@ test(
       assert.ok(stuck, `the world's address in flight: ${JSON.stringify(over.network.in_flight)}`);
       assert.equal(stuck.from, "worker");
       assert.ok(stuck.ms >= BOUND_MS - 1_000, `its age: ${String(stuck.ms)} ms`);
+      // no answer at all: no byte of a body, no length
+      assert.equal(stuck.bytes, 0, `its bytes so far: ${JSON.stringify(stuck)}`);
+      assert.equal(stuck.length, null, `its length: ${JSON.stringify(stuck)}`);
       // the page's own document loaded long before the overrun: not still in flight
       assert.ok(
         !over.network.in_flight.some((f) => f.from === "page" && new URL(f.url).pathname === "/index.html"),
@@ -259,6 +311,7 @@ test(
       const stalledDoc = over.network.in_flight.find((f) => f.url === frame.url);
       assert.ok(stalledDoc, `the frame's stalled document in flight: ${JSON.stringify(over.network.in_flight)}`);
       assert.equal(stalledDoc.status, 200, "its answer begun: its status");
+      assert.ok(stalledDoc.bytes > 0, `its first bytes counted: ${JSON.stringify(stalledDoc)}`);
       assert.ok(
         !over.network.in_flight.some((f) => new URL(f.url).pathname === "/index.html"),
         `the page's own document in flight: ${JSON.stringify(over.network.in_flight)}`,
@@ -293,5 +346,24 @@ test(
     } finally {
       hang.close();
     }
+  },
+);
+
+test(
+  "a leg no world feeds passes on its result passed, and fails on a result failed or none within its bound",
+  { skip: noChrome },
+  async () => {
+    const page = stubLegPage();
+    const passed = await drive(page, null, BOUND_MS, "copr");
+    assert.equal(passed.code, 0, `the leg passed: exit ${String(passed.code)}; ${passed.err.slice(-400)}`);
+    const failed = await drive(page, null, BOUND_MS, "mmr");
+    assert.equal(failed.code, 1, `the leg failed: exit ${String(failed.code)}; ${failed.err.slice(-400)}`);
+    const stalled = await drive(page, null, BOUND_MS, "rptcc");
+    assert.notEqual(stalled.code, null, `still waiting after ${String(TEST_MS / 1000)} s, cut by the test's own timer`);
+    assert.equal(stalled.code, 1, `a leg not reported fails: exit ${String(stalled.code)}`);
+    const over = stalled.lines.find((l) => l.kind === "gate-overrun");
+    assert.ok(over, `a line that says the overrun: ${JSON.stringify(stalled.lines.map((l) => l.kind))}`);
+    assert.equal(over.leg, "rptcc", "the leg in flight");
+    assert.ok(over.ms >= BOUND_MS && over.ms < BOUND_MS + 5_000, `its time: ${String(over.ms)} ms`);
   },
 );

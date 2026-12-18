@@ -86,19 +86,22 @@ import { StopIcon } from "@ngfxe/ui-kit/components/stop-icon";
 import type { PhoneCommand, WindowCommand } from "../../../core/types";
 import { MMS_IN, MMS_NONE, sentWords } from "../../../model/messages/mms";
 import { OTA_OFFER } from "../../../model/messages/ota";
-import { EXPORT_ALL, EXPORT_INSTANCE, FILES_TITLE } from "../../../model/files/words";
+import { CARD_TITLE, EXPORT_ALL, EXPORT_INSTANCE, FILES_TITLE } from "../../../model/files/words";
+import { MemoryCardIcon } from "../../../shared/picture/cardIcon";
 import { SEND as SEND_SETTINGS, settingsOffered, type SettingsKind } from "../../../model/options/internet";
 import { mediaTitle } from "../../../model/options/mediaLive";
 import { POP_PORT_NONE, popPortChoices } from "../../../model/options/connectorWords";
 import { identifiedHeadsetOn, pinIn, popPortNow } from "../../../model/options/plugs";
 import { plugState } from "../../../model/status/status";
 import { shortcutOf } from "../../../model/input/shortcuts";
+import { hasPowerKey } from "../../../model/skin/keys";
 import { MAX_SCALE } from "../../../model/skin/layout";
 import { lookName, lookOf, lookTitle, lookValue } from "../../../model/skin/looks";
 import { realNear, sizeWords } from "../../../model/skin/size";
 import { offeredSkins, only, showingWords, ticked, viewsOf } from "../../../model/skin/views";
 import { SPEED } from "../../../model/status/meterWords";
-import { hostCan, runningFiles, takesContent } from "../../../store/can";
+import { notYet } from "../../../model/library/models";
+import { hostCan, runningEarly, runningFiles, runningInstalls, takesContent } from "../../../store/can";
 import { canDo, canPick } from "../../../store/context";
 import { MEDIA_GROUP, menuShown, type AppState, type PhoneSession } from "../../../store/store";
 import { WINDOW_COMMANDS } from "../../../store/windowCommands";
@@ -177,7 +180,7 @@ const PHONE: readonly PhoneRegistration[] = [
     kind: "actions",
     at: ["menubar", "palette"],
     items: (ctx, p) =>
-      p.face.names.includes("power")
+      hasPowerKey(p.face)
         ? [
             {
               id: "power",
@@ -406,27 +409,32 @@ const PHONE: readonly PhoneRegistration[] = [
     menu: "Phone",
     kind: "actions",
     at: ["menubar", "palette"],
-    items: (ctx) =>
-      takesContent(ctx.s)
-        ? [
-            {
-              id: "install",
-              words: "Install content…",
-              icon: PackagePlusIcon,
-              run: () => {
-                ctx.s.pick("content");
-              },
-            },
-            {
-              id: "queue",
-              words: "Install queue",
-              icon: PackagePlusIcon,
-              run: () => {
-                ctx.s.showContent(true);
-              },
-            },
-          ]
-        : [],
+    items: (ctx) => {
+      if (!ctx.s.content.available || (runningEarly(ctx.s) === null && !takesContent(ctx.s))) return [];
+      // a phone still being brought up that takes none yet: greyed, why beside it, with no queue
+      const can = runningInstalls(ctx.s);
+      const install: Item = {
+        id: "install",
+        words: "Install content…",
+        icon: PackagePlusIcon,
+        ...(can ? {} : { disabled: true, hint: notYet(runningEarly(ctx.s) ?? "phone") }),
+        run: () => {
+          ctx.s.pick("content");
+        },
+      };
+      if (!can) return [install];
+      return [
+        install,
+        {
+          id: "queue",
+          words: "Install queue",
+          icon: PackagePlusIcon,
+          run: () => {
+            ctx.s.showContent(true);
+          },
+        },
+      ];
+    },
   },
   {
     // the phone's own files, off the phone: the whole of it at once, and the section
@@ -434,29 +442,44 @@ const PHONE: readonly PhoneRegistration[] = [
     menu: "Phone",
     kind: "actions",
     at: ["menubar", "palette"],
-    items: (ctx) =>
-      runningFiles(ctx.s)
-        ? [
-            {
-              id: "export-files",
-              words: EXPORT_ALL,
-              icon: FolderDownIcon,
-              keywords: ["export everything", "files", "photos", "backup", "save all", "zip"],
-              run: () => {
-                ctx.s.showExport("");
+    items: (ctx) => {
+      const early = runningEarly(ctx.s);
+      if (!runningFiles(ctx.s)) {
+        // a phone still being brought up says that its content is not shown yet; another has none to show
+        return early === null || !hostCan(ctx.s, "phone_files")
+          ? []
+          : [
+              {
+                id: "phone-files",
+                words: FILES_TITLE,
+                icon: FolderIcon,
+                disabled: true,
+                hint: notYet(early),
+                run: () => undefined,
               },
-            },
-            {
-              id: "phone-files",
-              words: FILES_TITLE,
-              icon: FolderIcon,
-              keywords: ["phone files", "photos", "pictures", "sounds", "gallery", "save", "browse"],
-              run: () => {
-                ctx.s.setMenu(true, "files");
-              },
-            },
-          ]
-        : [],
+            ];
+      }
+      return [
+        {
+          id: "export-files",
+          words: EXPORT_ALL,
+          icon: FolderDownIcon,
+          keywords: ["export everything", "files", "photos", "backup", "save all", "zip"],
+          run: () => {
+            ctx.s.showExport("");
+          },
+        },
+        {
+          id: "phone-files",
+          words: FILES_TITLE,
+          icon: FolderIcon,
+          keywords: ["phone files", "photos", "pictures", "sounds", "gallery", "save", "browse"],
+          run: () => {
+            ctx.s.setMenu(true, "files");
+          },
+        },
+      ];
+    },
   },
   {
     id: "stop",
@@ -582,6 +605,19 @@ const PHONE: readonly PhoneRegistration[] = [
           shortcut: sc(ctx, "screenshot"),
           run: run(ctx, "screenshot"),
         },
+        ...(ctx.s.phone?.face.card_slot === true
+          ? [
+              {
+                id: "memory-card",
+                words: `${CARD_TITLE}…`,
+                icon: MemoryCardIcon,
+                keywords: ["mmc", "insert", "take out"],
+                run: () => {
+                  ctx.s.showCard(ctx.s.phone?.key ?? null);
+                },
+              },
+            ]
+          : []),
         ...(canDo(ctx.s, "export")
           ? [
               {

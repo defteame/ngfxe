@@ -79,6 +79,7 @@ impl SynthBus {
             reads: 0,
             writes: 0,
             cache: None,
+            copr: None,
         }
     }
 
@@ -93,6 +94,8 @@ impl SynthBus {
 }
 
 impl C55xBus for SynthBus {
+    const CORE: ngfxe_cpu_c55x::CoreFacts = core_facts();
+
     fn fetch(&mut self, addr: u32, buf: &mut [u8]) -> usize {
         for (i, b) in buf.iter_mut().enumerate() {
             let a = (addr + i as u32) & 0xFF_FFFF;
@@ -158,6 +161,11 @@ impl C55xBus for SynthBus {
             0
         }
     }
+
+    /// The case's coprocessor, if it has one (`copr`'s cases).
+    fn copr(&mut self, op: &ngfxe_cpu_c55x::copr::CoprOp) -> Option<ngfxe_cpu_c55x::copr::CoprResult> {
+        self.copr.as_mut().map(|c| c.run(op))
+    }
 }
 
 impl ngfxe_emu_core::StepCrossing for SynthBus {}
@@ -174,6 +182,7 @@ impl Ram for SynthBus {
             end: (self.words as usize * 2).min(end),
             far_ram: 0,
             far_refused: 0,
+            copr: &mut self.copr,
         };
         f(near, &mut ports);
         self.far_ram += ports.far_ram;
@@ -222,5 +231,9 @@ impl Ports for SynthPorts<'_> {
     }
     fn fill(&mut self, addr: u32, bytes: u32) -> Option<u64> {
         self.cache.map(|_| fill_ticks(addr, bytes))
+    }
+    /// The bus's coprocessor, as the core's call reaches it (`C55xBus::copr`).
+    fn copr(&mut self, op: &ngfxe_cpu_c55x::copr::CoprOp) -> Option<ngfxe_cpu_c55x::copr::CoprResult> {
+        self.copr.as_mut().map(|c| c.run(op))
     }
 }

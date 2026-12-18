@@ -4,8 +4,9 @@
 //! centre ([`Ota`]) and delivered like its text messages. It carries:
 //! - **the operator's settings**: internet settings (GPRS access point, gateway, home page), MMS settings and the
 //!   push-to-talk client's, as provisioning documents the phone offers to save. With the internet option on
-//!   (`--net internet=`) the operator sends all the settings the phone takes after its first registration, and
-//!   settings on request ([`Vnet::settings_to_ms`] in a named form, [`Vnet::carry_to_ms`] in the form the phone takes);
+//!   (`--net internet=`) the operator queues all the settings the phone takes at its first registration and sends
+//!   them [`WELCOME_S`] later, and settings on request ([`Vnet::settings_to_ms`] in a named form,
+//!   [`Vnet::carry_to_ms`] in the form the phone takes);
 //! - **the MMSC's notifications** (`m-notification-ind`, [`crate::mms`]), to the client-provisioning push port.
 //!
 //! **The phone's form** ([`Handset`], from the build's descriptor) is what the operator knows of the phone's type, as
@@ -15,8 +16,9 @@
 //! OMA client provisioning), its binary form ([`wbxml`]), the push ([`wsp`]) and the datagram over short messages
 //! ([`wdp`]), sent as SMS-DELIVERs (`ngfxe_gsm::sms::deliver_data`; 23.040, 24.011).
 //!
-//! **Delivery.** Each part is a separate SMS-DELIVER on a separate connection (paged, delivered, acknowledged,
-//! released); held text messages go first. A part whose connection is lost stays held for the next page.
+//! **Delivery.** Each part is a separate SMS-DELIVER, and everything held goes on one connection: paged, then each
+//! message on its own transaction (24.011 s5.4), TP-More-Messages-to-Send clear on all but the last, then released;
+//! held text messages go first. A part whose connection is lost stays held for the next page.
 //!
 //! **State.** The section `net.ota` ([`state`]), registered only with the internet option on.
 
@@ -38,13 +40,24 @@ use ngfxe_ipnet::GATEWAY;
 
 use ngfxe_emu_core::net_options;
 
-use crate::{CStr, Effects, Vnet, inc, vlog, vout};
+use crate::{CStr, Effects, SC_RETRY_S, Vnet, inc, vlog, vout};
 use crate::{Internet, VnetCell};
 
 /// Parts held for the phone at once (two settings messages of four parts).
 pub const OTA_Q: usize = 8;
 /// **\[S\]** The settings' sender: the operator's short code, which the phone may show.
 pub const SENDER: &[u8] = b"1515";
+/// The RP cause of a phone whose messaging is not up yet: 111, protocol error, unspecified (24.011 §8.2.5.4) \[C:run: a
+/// 6230 (05.50) answers it to a push 12 seconds after power-on, 7 after it registered, its SMS-DELIVER-REPORT carrying
+/// WCMP's Destination Unreachable, Port Unreachable for port 2948 (WAP-259); 12 seconds after it registered it takes the
+/// same push\].
+pub const RP_NOT_READY: u8 = 111;
+/// **\[S\]** How long after the phone's first registration the operator sends its settings, in seconds of the network's
+/// clock: an operator's device detection learns of a new phone from its registration and sends its settings seconds to
+/// minutes later. Sooner, a 6230 (05.50) that is still starting refuses the push ([`RP_NOT_READY`]) and the service
+/// centre tries again 30 seconds later ([`SC_RETRY_S`]). The settings are queued at the registration and held in the
+/// service centre's wait, as a refused part is.
+pub const WELCOME_S: u64 = 15;
 
 /// The settings the operator sends: one access point and the browser's use of it (the fields both formats carry).
 /// **\[S\]** The gateway is [`ngfxe_ipnet::GATEWAY`] (10.64.0.1), the access point `internet`.
@@ -180,7 +193,8 @@ impl SettingsFormat {
 /// What the operator knows of the phone's type. A build fact (`NetConfig::handset`), never saved.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct Handset {
-    /// The form it takes; `None`: unknown, so it is sent the network's own ([`FORMAT`]).
+    /// The form it takes ([`Takes::Nothing`] for a phone without a browser); `None`: unknown, so it is sent the
+    /// network's own ([`FORMAT`]).
     pub takes: Option<Takes>,
     /// It has a push-to-talk client.
     pub poc: bool,
@@ -194,6 +208,8 @@ pub enum Takes {
     Ota,
     /// OMA client provisioning in the form the phones take, network PIN: one document carries every application.
     Cp,
+    /// None: the phone has no browser, so the operator sends it no settings, and a request for them is refused.
+    Nothing,
 }
 
 /// Settings named by what they carry (`--settings-in STEP:internet|mms|ptt|all`): sent in the form the phone takes.
@@ -273,6 +289,7 @@ fn plan(h: Handset, c: Carry, mmsc: bool, poc: bool) -> Result<Vec<Part>, &'stat
             Carry::All if mmsc => Ok(vec![ota(FORMAT), ota(SettingsFormat::OtaMms)]),
             Carry::All => Ok(vec![ota(FORMAT)]),
         },
+        Takes::Nothing => Err("the phone has no browser: it takes no settings"),
         Takes::Cp => {
             let (mms, poc) = match c {
                 Carry::Internet => (false, false),
@@ -403,7 +420,7 @@ pub struct Ota {
     pub reference: u8,
     /// The next push's transaction id.
     pub tid: u8,
-    /// The settings went out after the phone first registered.
+    /// The settings after the phone first registered are queued.
     pub welcomed: bool,
     /// Settings messages queued.
     pub n_sent: u32,
@@ -507,6 +524,15 @@ impl Vnet {
     /// queues each message's parts and pages the phone. False, with a line, without the internet option, when no form
     /// the phone takes carries `c`, or when the parts do not all fit (then nothing is queued).
     pub fn carry_to_ms(&mut self, fx: &mut Effects, c: Carry) -> bool {
+        let queued = self.carry_queue(fx, c);
+        if queued {
+            self.page_for_settings(fx);
+        }
+        queued
+    }
+
+    /// [`Vnet::carry_to_ms`]'s parts queued, no page.
+    fn carry_queue(&mut self, fx: &mut Effects, c: Carry) -> bool {
         let Some(o) = self.ota.as_deref() else {
             self.no_internet(fx);
             return false;
@@ -549,7 +575,6 @@ impl Vnet {
             };
             self.queue_settings(fx, &s, p.format, p.name());
         }
-        self.page_for_settings(fx);
         true
     }
 
@@ -585,8 +610,12 @@ impl Vnet {
         true
     }
 
-    /// Pages the phone for the queued settings unless a page is under way.
+    /// Pages the phone for the queued settings unless a page is under way. Settings asked for now end the service
+    /// centre's wait: for a part the phone refused ([`RP_NOT_READY`]), or with the settings after the first registration.
     fn page_for_settings(&mut self, fx: &mut Effects) {
+        if !self.mnrf {
+            self.sc_retry_at = 0;
+        }
         if self.page_left == 0 {
             self.page(fx);
         }
@@ -597,23 +626,48 @@ impl Vnet {
         self.ota.as_deref().is_some_and(|o| o.q_n != 0)
     }
 
-    /// The phone registered: the first time, the operator sends all the settings it takes ([`Carry::All`]), or the
-    /// network's own internet settings if its form is unknown.
+    /// Whether the service centre holds settings to send now: any, unless it waits to try a part again that the phone
+    /// refused ([`RP_NOT_READY`]).
+    pub(crate) fn ota_due(&self) -> bool {
+        self.ota_held() && (self.sc_retry_at == 0 || self.mnrf)
+    }
+
+    /// The phone registered: the first time, the operator queues all the settings it takes ([`Carry::All`]), or the
+    /// network's own internet settings if its form is unknown, and nothing for a phone without a browser; the service
+    /// centre holds what it queued [`WELCOME_S`] in its wait (`sc_retry_at`, as for a part the phone refused):
+    /// [`Vnet::sc_pump`] pages for them then.
     pub(crate) fn ota_registered(&mut self, fx: &mut Effects) {
-        if let Some(o) = self.ota.as_deref_mut()
-            && !o.welcomed
-        {
-            o.welcomed = true;
-            if o.handset.takes.is_some() {
-                self.carry_to_ms(fx, Carry::All);
-            } else {
-                self.settings_to_ms(fx, None);
-            }
+        let Some(o) = self.ota.as_deref_mut() else {
+            return;
+        };
+        if o.welcomed {
+            return;
+        }
+        o.welcomed = true;
+        let (takes, format) = (o.handset.takes, o.format);
+        let queued = match takes {
+            Some(Takes::Nothing) => false,
+            Some(_) => self.carry_queue(fx, Carry::All),
+            None => self.queue_settings(fx, &Settings::of(&self.cell), format, format.name()),
+        };
+        if queued && self.sc_retry_at == 0 && !self.mnrf {
+            self.sc_retry_at = self.now.wrapping_add(WELCOME_S.wrapping_mul(self.machine_hz)).max(1);
         }
     }
 
-    /// RP-DATA to the MS carrying the head part as an SMS-DELIVER, in CP-DATA on the network's transaction 0 (as `msc`
-    /// sends a text message). False when nothing is held.
+    /// Whether the service centre's wait is the one after the first registration ([`Vnet::ota_registered`]): the
+    /// settings it queued then are held, none of them taken or refused yet, and nothing marks the phone not reachable.
+    pub(crate) fn ota_welcome_held(&self) -> bool {
+        !self.mnrf
+            && self.sc_tries == 0
+            && self
+                .ota
+                .as_deref()
+                .is_some_and(|o| o.welcomed && o.q_n != 0 && o.n_delivered == 0 && o.n_refused == 0)
+    }
+
+    /// RP-DATA to the MS carrying the head part as an SMS-DELIVER, in CP-DATA on the connection's transaction (as `msc`
+    /// sends a text message), TP-More-Messages-to-Send clear where more parts are held. False when nothing is held.
     pub(crate) fn ota_send(&mut self, fx: &mut Effects, di: usize, scts: &[u8; 7]) -> bool {
         let Some(o) = self.ota.as_deref_mut() else {
             return false;
@@ -625,6 +679,9 @@ impl Vnet {
         o.in_flight = di as i32;
         let mut tpdu = [0u8; 180];
         let tl = sms::deliver_data(SENDER, 0x00, p.dcs, scts, true, &p.ud[..usize::from(p.len)], &mut tpdu) as usize;
+        if o.q_n > 1 {
+            tpdu[0] &= !sms::TP_MMS; // more parts wait (23.040 s9.2.3.2)
+        }
         self.sms_rp_data(di, &tpdu[..tl]);
         vlog!(
             self,
@@ -642,7 +699,8 @@ impl Vnet {
     }
 
     /// The MS answered the RP-DATA on `di` (`ok`: RP-ACK, else RP-ERROR with `cause`). True when it answered a held
-    /// part, which is dropped with a line.
+    /// part, which is dropped with a line; one refused with [`RP_NOT_READY`] stays at the head of the queue and is tried
+    /// again after each of [`SC_RETRY_S`], then dropped too.
     pub(crate) fn ota_answered(&mut self, fx: &mut Effects, di: usize, ok: bool, cause: u8) -> bool {
         let Some(o) = self.ota.as_deref_mut() else {
             return false;
@@ -651,12 +709,31 @@ impl Vnet {
             return false;
         }
         let p = o.q[0];
-        o.pop();
+        let again = if !ok && cause == RP_NOT_READY {
+            SC_RETRY_S.get(self.sc_tries as usize)
+        } else {
+            None
+        };
         let what = if crate::mms::is_notification(&p.ud[..usize::from(p.len)]) {
             "MMS notification"
         } else {
             "settings"
         };
+        if let Some(&s) = again {
+            inc(&mut o.n_refused);
+            self.sc_retry_at = self.now.wrapping_add(s.wrapping_mul(self.machine_hz));
+            vout!(
+                self,
+                fx,
+                "NET  {what} refused by the phone (message {} of {}, RP cause {cause}); the service centre tries \
+                 again in {s} s",
+                p.seq,
+                p.of
+            );
+            return true;
+        }
+        o.pop();
+        self.sc_tries = 0;
         if ok {
             inc(&mut o.n_delivered);
             vout!(

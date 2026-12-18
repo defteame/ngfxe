@@ -26,7 +26,7 @@ use ngfxe_fw_core::{Error, FormatId, Limits, NodeId};
 use ngfxe_fw_facade::package::{self, PackageVariant};
 use ngfxe_fw_facade::phoenix::FlashFile;
 use ngfxe_fw_facade::{Config, HostServices, Session};
-use ngfxe_fw_kb::languages::pack_language;
+use ngfxe_fw_kb::languages::{pack_language, pack_language_numbered};
 use ngfxe_testkit::golden;
 use ngfxe_testkit::sums::sha16;
 use ngfxe_testkit::trial::{self, Checks, Failed, Trial};
@@ -129,7 +129,7 @@ fn names_held(c: &mut Checks, what: &str, packs: &[(String, Languages)]) -> Resu
                 None => {
                     lacking.insert(format!("{name} (id 0x{id:02X}, in {at}): not in the table"));
                 }
-                Some(r) if r.id != *id => {
+                Some(r) if pack_language_numbered(name, *id).is_none() => {
                     lacking.insert(format!(
                         "{name} (id 0x{id:02X}, in {at}): the table's id is 0x{:02X}",
                         r.id

@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MPL-2.0
+# The platform probe: a MIDlet that lists what the phone's Java offers (its properties, the optional APIs it has, the
+# media types and protocols MMAPI plays, the display, the heap) and tries a player of each kind, a page of lines every
+# two seconds. Read on the screens. `cargo xtask midlets` builds its JAR and JAD into <target>/midlets/rt-probe/; it is
+# unsigned.
+name = "ngfxe probe"
+vendor = "ngfxe"
+version = "1.0"
+configuration = "CLDC-1.1"
+profile = "MIDP-2.0"
+# under Games, where a suite put on the phone by its cable is opened
+category = "Game"
+midlets = [{ name = "ngfxe probe", class = "ngfxe.tests.rt.Probe" }]

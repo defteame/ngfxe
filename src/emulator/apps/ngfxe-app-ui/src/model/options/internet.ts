@@ -28,6 +28,10 @@ export const NEEDS_NETWORK = "Needs the operator network";
 /** The gateway's page conversion option (`internet_content`). */
 export const CONTENT = "Convert pages to be viewable on the phone";
 
+/** Under it while *Enable internet* is off: it still acts on the operator's own sample of the web (`sample.operator`,
+ *  linked from the operator's About page), which the gateway converts or serves as is by the same choice. */
+export const CONTENT_SAMPLE_ONLY = "Without Enable internet, this applies to the operator's Sample of the web only.";
+
 /** Its two values (the core's `adapted` and `served`). */
 export const CONTENT_WORDS: Record<ContentChoice, string> = {
   adapted: "On",
@@ -40,8 +44,8 @@ export const POC = "Push-to-talk service";
 
 /** Its help, behind the row's ⓘ. */
 export const POC_NOTE =
-  "On the phone, Push to talk › Switch PTT on registers with the operator's service; it answers with an echo and a " +
-  "talker in each group joined.";
+  "On the phone, open Push to talk and choose Switch PTT on. In every group you join, the service plays back what " +
+  "you say and a test caller talks to you.";
 
 /** The phone's direct connections (`--net relay=on`): a Java app's own connections, carried to the internet by the
  *  host. */
@@ -79,17 +83,23 @@ export const SEND: Record<SettingsKind, string> = {
  *  settings*. */
 export const INTERNET_SETTINGS_NOTE = `To browse, save the operator's settings on the phone when they arrive after it starts, or use ${SEND.internet}.`;
 
-/** Whether the phone has push to talk: a push-to-talk key, and the operator's service on. */
-export function pttOn(keys: readonly string[], o: Pick<PhoneOptions, "network" | "poc">): boolean {
-  return keys.includes("ptt") && o.network && o.poc;
+/** Whether a phone with these keys has push to talk: it has where there is a key for it. */
+export function hasPtt(keys: readonly string[]): boolean {
+  return keys.includes("ptt");
 }
 
-/** The settings commands offered: the multimedia messages' on a phone that has them, push-to-talk's on one with push
- *  to talk, and all at once where there is more than one. */
+/** Whether the phone's push to talk is on: a push-to-talk key, and the operator's service on. */
+export function pttOn(keys: readonly string[], o: Pick<PhoneOptions, "network" | "poc">): boolean {
+  return hasPtt(keys) && o.network && o.poc;
+}
+
+/** The settings commands offered: none on a phone without packet data; else the internet's, the multimedia messages'
+ *  on a phone that has them, push-to-talk's on one with push to talk, and all at once where there is more than one. */
 export function settingsOffered(
   face: Pick<Face, "names" | "abilities">,
   o: Pick<PhoneOptions, "network" | "poc">,
 ): SettingsKind[] {
+  if (!face.abilities.packet_data) return [];
   const kinds: SettingsKind[] = ["internet"];
   if (face.abilities.multimedia) kinds.push("mms");
   if (pttOn(face.names, o)) kinds.push("ptt");

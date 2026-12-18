@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 // The menu's Configuration section: the running phone's options, applied at once or waiting in the restart card at its
-// top.
+// top. A phone started straight from its flash image (the desktop app's `ngfxe-desktop IMAGE`) has no card of its own:
+// its image says what it is and which DSP it may run.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useApp, useAppStore } from "../../../store/context";
-import { cardOf, phoneFirmware } from "../../../store/phones";
+import { cardOf, imageOf, phoneFirmware } from "../../../store/phones";
+import { firmwareOf, unbroken } from "../../../model/library/models";
 import { type PhoneSession } from "../../../store/store";
 import { ConfigForm } from "../../configuration";
 import { DeveloperSwitch } from "../../developer";
@@ -20,7 +22,11 @@ export function ConfigTab({ phone }: { phone: PhoneSession }) {
   const pending = useApp((s) => s.pending);
   const dsp = useApp((s) => s.dsp);
   const card = useApp((s) => cardOf(s, phone.key));
-  const firmware = useApp((s) => (card ? phoneFirmware(s, card) : ""));
+  // without a card, the image the phone was started from, where its key names one
+  const own = useApp((s) => (card ? undefined : imageOf(s, phone.key)));
+  const firmware = useApp((s) =>
+    card ? phoneFirmware(s, card) : own ? unbroken(firmwareOf(s.support, own.build, own.firmware)) : "",
+  );
   const value = { ...phone.options, ...pending.options };
   const waiting = new Set<string>(Object.keys(pending.options));
   if (pending.dsp !== null) waiting.add("dsp");
@@ -64,9 +70,26 @@ export function ConfigTab({ phone }: { phone: PhoneSession }) {
               }
             : undefined
         }
-        fixed={card ? { model: card.model, revision: card.revision, firmware } : null}
-        image={card?.image ?? null}
+        fixed={
+          card
+            ? { model: card.model, revision: card.revision, firmware }
+            : own
+              ? { model: own.model, revision: own.revision, firmware }
+              : null
+        }
+        image={card?.image ?? own?.key ?? null}
         looks={<StageControls />}
+        card={
+          card?.card_slot === undefined
+            ? undefined
+            : {
+                kind: "kept",
+                slot: card.card_slot,
+                onChange: () => {
+                  act().showCard(phone.key);
+                },
+              }
+        }
       />
       <DeveloperSwitch />
     </div>

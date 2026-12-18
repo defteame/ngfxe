@@ -11,8 +11,8 @@
 //! run), `MIDlet-Data-Size` 32,768. The file's bound is RH-20 06.34's, derived.
 
 use ngfxe_desc::content::{
-    ContentCaps, ContentKind, ContentLimits, FolderCaps, FsFolder, InstallRecipe, JavaPlatform, Route, SettingsOta,
-    Transport, TransportCaps, UserStep,
+    ContentCaps, ContentKind, ContentLimits, FolderCaps, FsFolder, InstallRecipe, JavaPlatform, Route, SettingsNote,
+    SettingsOta, Transport, TransportCaps, UserStep,
 };
 use ngfxe_desc::{Ev, Fact};
 
@@ -144,6 +144,16 @@ const JAVA: JavaPlatform = JavaPlatform {
 
 // --- the builds -----------------------------------------------------------------------------------------------------
 
+/// The note the operator's settings bring up, and the presses to save them, in the phone's words.
+const NOTE: SettingsNote = SettingsNote {
+    received: "Connection settings received",
+    save: "Options, then Save",
+};
+
+/// Where the note's words were read.
+const NOTE_EV: &str =
+    "ngfxe:tests/scenarios/menus/npl5.toml (settings-in on npl5-v0317: the note, then Options, Save) [C:run]";
+
 /// 5140, MCU 3.17.
 pub static NPL5_0317: ContentCaps = ContentCaps {
     id: "npl5-v0317",
@@ -160,5 +170,8 @@ pub static NPL5_0317: ContentCaps = ContentCaps {
     limits: LIMITS_0317,
     java: JAVA,
     settings_ota: Fact::c(SettingsOta::ClientProvisioning, SETTINGS),
+    settings_note: Fact::c(NOTE, NOTE_EV),
     browser_home: Fact::c("Services › Home", HOME),
+    unopened: &[],
+    mp3_first_frame: Fact::Unknown("no MP3 is taken"),
 };

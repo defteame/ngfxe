@@ -3,7 +3,8 @@
 # The `upp` family
 
 The `upp` family covers the DCT-4 phones on Nokia's UPP line of main ASICs. This page is for whoever works on the
-family: what ngfxe builds of it, the phones it registers, what the next phones need, and the early UPP of the 8310.
+family: what ngfxe builds of it, the phones it registers, what the next phones need, the early UPP of the 8310 and the
+UPP2M of the Series 30 phones.
 
 The family's facts (its dies, companions, radios and panels) are
 [the product catalog's page](../../../src/product-catalog/data/dct4/family-upp.md). What each of its phones costs to
@@ -32,8 +33,8 @@ LLE the DSP is `ngfxe-subsys-lead3`, with the megacell's blocks of `ngfxe-ip-lea
 The factory (`ngfxe-emu-factory`) lays each build's die by its pairing's procedure.
 
 What the family's crates model is its `Capabilities`, against which the catalogue judges every board.
-`ngfxe_products_upp::CAPABILITIES` holds the UPP line, the UPP8M dies, the ARM7TDMI, the Lead3, the stand-in in the MDI
-slot, the UEM lineage, the model keys, Helgo's bands, the lay procedures and one node.
+`ngfxe_products_upp::CAPABILITIES` holds the UPP line, the UPP8M and UPP2M dies, the ARM7TDMI, the Lead3, the stand-in
+in the MDI slot, the UEM lineage, the model keys, Helgo's bands, the lay procedures and one node.
 
 ## The phones registered
 
@@ -46,6 +47,9 @@ slot, the UEM lineage, the model keys, Helgo's bands, the lay procedures and one
 | the 5140 `NPL-5` | [5140-npl5](../../../src/product-catalog/data/dct4/5140-npl5/facts.yaml) |
 | the 3100 `RH-19` | [3100-rh19](../../../src/product-catalog/data/dct4/3100-rh19/facts.yaml) |
 | the 8310 `NHM-7` | [8310-nhm7](../../../src/product-catalog/data/dct4/8310-nhm7/facts.yaml) |
+| the 6020 `RM-30` | [6020-rm30](../../../src/product-catalog/data/dct4/6020-rm30/facts.yaml) |
+| the 2300 `RM-4` | [2300-rm4](../../../src/product-catalog/data/dct4/2300-rm4/facts.yaml) |
+| the 1600 `RH-64` | [1600-rh64](../../../src/product-catalog/data/dct4/1600-rh64/facts.yaml) |
 
 Their boards, builds and each build's state are the products crate's. The catalogue's tests hold each to its catalog
 folder through the lists `cargo xtask catalog gen` writes (`ngfxe-catalogue`'s `tests/product_catalog/`).
@@ -115,8 +119,18 @@ through all 174 EGSM900 and all 374 DCS1800 downlink channels.
 Register 2 changes with the band. Its all-ones timed write leaves the selected band latched [S]. The firmware's FCCH
 window remains open after that write [C:run]. Both the SCU and the timed MFI programs write to the die.
 
-The 8310 DSP initialises a table of nine gain settings [C:fw]. The model interprets their order with the manual's 10 dB
-baseband steps and 25/30 dB LNA steps [D]. Absolute gain and the effect of the control words remain provisional.
+The 8310 DSP initialises a table of nine gain settings [C:fw]. The model gives them the gains of the DSP's own
+per-band tables: 10 dB baseband steps and a 25 dB LNA step in both bands [C:run]. The manual's typical LNA step in
+GSM1800 is 30 dB [R], but a phone without factory receive tuning reads its levels by the DSP's defaults. Absolute gain
+and the effect of the control words remain provisional.
+
+The chain hands the DSP each sample later than its instant on the air. The HAGAR 5's receive delay is 92 quarter bits
+[S, fitted to the centre]. The DSP sets its frame from the FCCH by when the samples reach it (`CTSIFTC` loaded with
+`0x238` + 8 x the peak's age), then searches 29 positions for the SCH's training sequence and expects it at the 14th
+[C:fw]. Without the delay the first FCCH left the frame about 74 quarter bits early, so the SCH fell outside the search.
+The phone then tried again with the failed search's leftover correction, and at -75 dBm it never found the cell. With
+92 the first SCH decodes at every level from -50 to -100 dBm, on ARFCN 62 and 700 [C:run]. The System Module gives the
+chain but not its latency.
 
 HAGAR 5 has its own board model key and snapshot section. The measured firmware used no RF-bus reads, so the model needs
 no version register response. Earlier HAGAR revisions need their own register evidence.
@@ -154,8 +168,13 @@ renders the virtual operator's home page at `http://10.64.0.1` [C:run]. The gate
 ### MBUS and the FBUS cable
 
 The v06.04 boot probes the MBUS transmit control at `0x0601021C`. Its write of bit 15 must complete before the poll at
-`0x012D70B0` returns. The model clears the start bit at readback, as in the DCT4 reference. Full serial transfer timing
-remains open.
+`0x012D70B0` returns. The model clears the start bit at readback, as in the DCT4 reference.
+
+The 06.20 sends a broadcast frame on the MBUS 2.3 s after power-on and keeps its processor awake until the frame is
+out. The model sends it: a byte written goes out at once and comes straight back, as on the single-wire bus, and CR2
+turns the receive and transmit interrupts on and off. Both interrupts are levels made from the USART's registers: its
+own (FIQ 11, a byte sent or received) and the bus idle (`0x40A`), high whenever the USART is on [C:fw; the level
+inferred]. A byte's time on the bus, bytes from another device and receive errors are not modelled.
 
 The separate FBUS cable receives a GetModel request (`0x1B 07`) and returns `NHM-7` and `V 06.04` (`0x1B 08`), with both
 frames acknowledged [C:run].
@@ -256,3 +275,246 @@ To set up a profile by hand:
 1. Open *Services › Settings* and edit the active service settings.
 2. Select *GPRS*.
 3. Use `http://10.64.0.1` as the homepage, `internet` as the access point and `10.64.0.1` as the gateway IP.
+
+## The UPP2M
+
+The UPP2M has the UPP8M's blocks and less RAM. The 2300 and the 1100 carry v1.0, the 1600, the 1110, the 1112 and the
+2310 carry v2, and later boards of the 2300 carry v2 too. What follows was read in the 2300's firmware (05.60, 06.64 and
+08.11, and 07.36 of its sister type RM-5) and in Nokia's documents; the addresses are 08.11's. 08.11 runs on the model,
+with the DSP on its own code: it starts, registers with the test network and opens its menus [C:run].
+
+### The die
+
+Nokia's service software names the ASIC id `0x1201` for v1.0 and `0x2201` for v2. The firmware's own table of ids, at
+`0x01152908`, lists both among sixteen, and 05.60 has both already [C:fw]. By the id the start sets the core voltage and
+one control bit of the power chip (`0x01053066`); it treats the two dies alike otherwise, and so does the 1600's 07.02
+[C:fw]. Software before 06.64 doesn't run on v2 [C:fw: the service bulletin for 06.64]; what changed for it isn't found
+[U].
+
+The linker's table of the hardware blocks has the UPP8M v2.2 builds' 25 rows, address for address [C:fw].
+
+The part holds 2 Mbit of SRAM, and no board adds any [C:fw]. The firmware uses `0x00000`–`0x21FFF` and
+`0xE0000`–`0xEFFFF` and gives `0xF0000`–`0xFFFFF` to the DSP [C:fw]. That is 264 KiB, 8 KiB more than the part has, so
+the silicon shows some of it twice. Where is unknown, so the model backs the UPP8M's whole 1 MiB [S].
+
+The firmware reads its own header through the raw window, at `0x0900003A`, as the UPP8M's builds do [C:fw]. It clears 30
+bytes at `0x05000FE0` too (`0x010E159E`), so the API RAM's window is 4 KiB here [C:fw].
+
+### The boot ROM's status
+
+The boot ROM gives a status word (`0x0084001D`). The model's word for the UPP8M is `0x0090`, the constant in Nokia's own
+PC builds. The 2300 shows more of it [C:fw]:
+
+- Its net monitor asks for bits 4, 1 and 0 each time it draws (`0x010DA978`). With bit 4 it shows every page, with bit 1
+  or 0 only some, and with none of the three it turns itself off in the permanent memory.
+- "Restore factory settings" turns the net monitor on again (record 46, sub 0). So only the status keeps it off on a
+  phone that was sold, and such a phone has none of the three bits [D].
+- Its SIM lock asks for bit 7 and refuses without it (`0x010D0F28`).
+
+So the UPP2M's word is `0x0080`. The 1600's 07.02 reads the word in the same way [C:fw].
+
+### The DSP
+
+One Lead3 sits behind the MDI. The firmware's table of its windows, at `0x0115296C`, has the UPP8M's addresses and a
+flash window of 2 MiB [C:fw]:
+
+| DSP address | MCU address | What |
+|---|---|---|
+| `0x040000`–`0x047FFF` | `0x007F8000` | banks 3 to 6 |
+| `0x400000`–`0x40FFFF` | `0x000F0000` | bank 8 |
+| `0x410000`–`0x41FFFF` | `0x000E0000` | bank 7, the MCU's |
+| `0x420000`–`0x43FFFF` | `0x000C0000` | bank 2 |
+| `0x800000`–`0x9FFFFF` | `0x01000000` | the flash |
+
+The 1600's builds keep their DSP program as the UPP8M's do. The 2300's from 05.60 on have a later form [C:fw]:
+
+- `0x01000104` holds the DSP address of a list of sections, `0x01000108` the marker `0xFFFF`, `0x0100010A` the length of
+  the vectors (`0x00FF`), and the vectors follow.
+- A row of the list has three words: the source's distance from the list, the DSP address, and the source's length with
+  the kind in the top byte. Kind 0 is a copy, kind 2 is packed (NRV2B), and a zero ends the list.
+- The MCU unpacks two sections, to `0x040100` and to `0x400200`, then copies the vectors to `0x007FFF00`, hands banks 2
+  to 6 and 8 to the DSP and releases it.
+
+### The DSP's stacks
+
+The DSP's reset handler (`0x8156EC`) copies blocks by a list at `0x0100250C`: source, destination and length, up to a
+length of zero. In the 2300's builds the list holds two blocks, the vectors and a piece of code, and the zero is missing
+(05.60, 06.64 and 08.11, and 07.36 of RM-5) [C:fw]. So the loop takes the first row of the next table as a third block
+and copies 16 K words from data word `0x40` to `0x1000`. This is a fault of the firmware, and the phones start in spite
+of it. Two things follow:
+
+- The copy runs inside a call and goes over both of the DSP's stacks, and the call returns all the same. So the return
+  address isn't on the stacks: this die's DSP keeps it in two registers (TI's fast return), as TIKU's do [D]. On the
+  UPP8M nothing shows which kind it has.
+- The copy reads the repeat counter (data word `0x44`) while the counter runs, which TI's manual forbids. The model
+  answers the repeats left [S].
+
+The list of the 1600's 07.02 has its zero, and so have the UPP8M's builds [C:fw].
+
+### The flash
+
+The 2300 has 16 Mbit at chip select 0 and the 1600 has 32 Mbit. The board leaves the address lines above the part
+unconnected, so the part repeats up to 16 MiB [C:fw: the schematics]. The firmware relies on it: the permanent memory is
+addressed at `0x017F0000`–`0x017FFFFF`, the top 64 KiB of the copy below `0x01800000`, in pages of 8 KiB [C:fw].
+
+The firmware's flash table lists parts of Intel, AMD, ST and Samsung [C:fw]. ST's data sheets name four of them:
+`0x8823` and `0x88DE` have 16 Mbit, `0x8828` and `0x88DA` have 32 Mbit [C:doc]. The parts lists name a VFBGA44, which is
+the package of `0x8823` and `0x8828` [D].
+
+ST's parts take Intel's commands, and each of their banks has a read mode of its own [C:doc]: a bank that has programmed
+answers its status until the firmware sends it back to the array, while the others read the array all along. 08.11
+counts on it. It writes its permanent memory in the last bank, and its interrupts run from the banks before [C:run].
+
+### The main processor's sound
+
+The phones on the UPP8M make every sound on the DSP. The two firmwares read here make their ringing tones on the main
+processor and send the words to the codec interface themselves, by DMA. Key tones, beeps and calls still come from the
+DSP. The driver is `hw_wav.c`, at `0x01106DF0` in the 1600's 07.02 and at `0x010E4FB4` in the 2300's 08.11 [C:fw]:
+
+- It sets bit 0 of `UIFCSER` (`0x0601043C`) before its first word and clears it after the last. No build for another die
+  touches the register. While the bit is set the interface takes the main processor's words, and the DSP's are not heard
+  [S].
+- The words are 40,000 a second, as many as the DSP sends (five for each sample at 8 kHz). The layer above brings every
+  sound to this rate and counts its time by it.
+- It writes the buffer's first word itself. BRAIN's DMA channel 1 brings the rest, from a buffer of 2,400 words in the
+  1600 and 3,960 in the 2300.
+- The handler of the channel's interrupt never starts the channel again, so the channel runs in a ring [D]. Bits 5 and 3
+  of BRAIN's first register (`0x06100000`) belong to it: the driver sets them one after the other before the channel
+  starts and leaves them set. The boot's write of `0x2800` clears these two, as the high byte does in BRAIN's other
+  enable registers [D]. 07.02 later clears a third in the same way, with `0x0200` [C:run].
+- `AudioCtrlR` in the power chip opens the sound's path 3 ms after the first word, and closes it 90 ms before the
+  interface is given back [C:run, 07.02].
+
+How many words the interface asks for at a time isn't known. The model asks for five, a frame's [S].
+
+## The 2300
+
+The 2300 is the first Series 30 phone here. Its board is `rm4-0532`, the HWIDs 0532 to 0572, and its build 08.11. The
+addresses below are 08.11's.
+
+8.11's image names no content type (no `application/` or `text/`), no Java platform (no MIDP, CLDC or MIDlet), no browser
+(no WAP, WML or HTML) and no OBEX. A multimedia message's arrival is a line of its trace alone (`MMS notification
+received`, `0x01064BBC`) [C:fw]. Its flash holds the software and the store of records, and no file system [C:run].
+
+### Its package
+
+Nokia's package holds a main image and 30 language packs, and no content: the pictures, tones and games are in the main
+image, and the phone keeps no file system [C]. A pack is laid at `0x01170000`, under the main image's cipher and key
+[C]. A product code's file names its pack by two letters [C].
+
+The phone formats an erased permanent memory at its first start and writes little more than the security code into it:
+no profile, no ringing tone, no volume [C:run]. The full factory set over the FBUS cable writes them all. The package
+asks for this one (`FactorySetLevel=0`), and the phone answers every other level without doing anything
+(`0x010D1730`) [C:fw]. So the factory lays the image and one pack and sends the full set
+([the procedure `dct4-s30`](../phones-as-data.md#the-factory)).
+
+### The 2300's keys
+
+The 2300 has no keypad matrix. Each of its eighteen keys grounds a line of its own [C:fw: the service manual's table of
+the keys]:
+
+| Line | Key | | Line | Key | | Pin | Interrupt line | Key |
+|---|---|---|---|---|---|---|---|---|
+| P0.0 | the Navi key | | P1.0 | 6 | | GenIO 20 | 2 | # |
+| P0.1 | 3 | | P1.1 | 4 | | GenIO 21 | 3 | * |
+| P0.2 | 9 | | P1.2 | right | | GenIO 25 | 4 | up |
+| P0.3 | 8 | | P1.3 | 5 | | GenIO 1 | 5 | 0 |
+| P0.4 | down | | P1.4 | C | | GenIO 27 | 6 | 1 |
+| P0.5 | 7 | | P1.5 | 2 | | GenIO 28 | 7 | left |
+
+The firmware makes all twelve port lines inputs with a pull-up and a falling-edge interrupt. It routes the six GenIO
+interrupt lines with one write to each of the two selector registers and sets mode 1 for all six (`0x010E3B56`) [C:fw].
+So mode 1 is the falling edge, and the selectors' slots are six more rows of `ngfxe_ip_upp::pup::LINE_ROUTES`.
+
+### The 2300's light
+
+Two white LEDs light the display and the keys. A transistor on the UEMK's output DLIGHT switches them [C:fw]. The S40
+phones' software writes the output's level upside down and switches it with a bit of `DriverR`. The 2300's writes the
+level as it is, 15 for full and 0 for dark, and never touches the bit (`0x010E14AC`) [C:fw, C:run]. Nokia's other boards
+have an LED driver's enable on the pin, so the same level means the opposite there [D]. The board states which of the two
+it has (`LightOutput::DlightLevel`).
+
+### The 2300's radio
+
+The FM receiver's sound goes single ended to the UEMK's MIC3P, which the UEMK routes to the outputs [C:fw]. 08.11 opens
+that route for the radio as the 8310's software does on its early UEM: `AudioCtrlR` from `0x9A9C` to `0x7234`, bit 14
+set and `MicSel` clear, and its volume steps move the route's amplifiers (`0x7234`, `0x723A`) [C:run]. The UEMK's own
+FM input, which the 6220's family uses, stays closed. The board states the wiring (`UemSetup::fm_input`,
+`FmInput::Mic3`), and the companion then hears the station by the MIC3 route.
+
+### The 96 x 65 monochrome display
+
+The display module has 96 x 65 cells of one bit. Its driver is one of three, for controllers of Philips (OM6218),
+Samsung (S6B0727) and ST (STE6596). The start asks the module for its identity, one bit a command (`0xDA` to `0xDD`),
+and bits 1 and 0 choose the driver: `10`, `01` and `11`. With any other answer it takes Samsung's (`0x010E0FD4`)
+[C:fw]. Which controller a given phone carries is unknown, so the board fits Samsung's [S].
+
+A bit is answered as a byte with the bit in its upper half and its inverse in the lower [C:doc: the data sheet of the
+PCF8814, a controller of the same commands]. `0xDF` answers the same way whether the voltage pump works, and the driver
+asks for it before it switches the display on [C:fw].
+
+A picture is 9 pages of 96 bytes, sent as one transfer of 864 bytes. The glass shows one row of the last page [C:fw].
+
+## The 1600
+
+The 1600 is the second Series 30 phone here, and the first on the UPP2M's second revision. Its board is `rh64-r1` and
+its build 07.02. The addresses below are 07.02's.
+
+### Its package
+
+Nokia's package names three flash files a product code takes: the main image, a language pack, and a NAI file
+(`NaiFile1`), each of the same two letters [C]. The pack lies right after the main image, at `0x011D62E0`, and the NAI
+file at `0x01380000`; both are under the main image's key [C]. The NAI file is ten `NIFF` chunks, of which six are code
+[C]. The phone needs it: without it 07.02 starts and registers, but its main menu is another one, eight plain items in
+place of the carousel [C:run]. So the factory lays the NAI file beside the pack ([the procedure
+`dct4-s30`](../phones-as-data.md#the-factory)), at its container's base, where a build's pins name one.
+
+No product code's file names a tuning record, and none is laid: the DSP keeps its own level tables, and the phone reads
+a cell of -62 dBm as -62 [C:run].
+
+### The UEMCLite
+
+The power chip is the UEMCLite, the UEMK's register file with a few differences [C:fw: the field words 07.02's power
+chip routines take]:
+
+| What | UEMK | UEMCLite |
+|---|---|---|
+| `DriverR` (0x10) | switches the lights and the buzzer | not used: an access is an unknown register's |
+| the screen light | `DriverR` bit 0, its level in `DriverPWMR` bits 3–0 upside down | `DriverPWMR` bits 3–0 alone, as they are |
+| the key light | `DriverR` bit 1 | none: one light chain serves the screen and the keys |
+| the buzzer | `DriverR` bit 7 | `BuzzFreqR` bit 14 |
+| 0x19, read side | not used | the battery's sample in a transmitted burst |
+| the backup cell | yes | none: the clock is lost with the battery |
+
+`VersionR` reads 0, as on the UEMK: what the part answers is not known [U].
+
+### The Hugin+
+
+The RF chip is a HUGIN + (PMB3258): 24-bit words on the RF bus, the register in the low three bits, no reset line, and
+nothing ever read back [C:fw]. The synthesiser's divider is exact for every channel of four bands. The receiver's gain
+follows the DSP program's own level tables: 54 dB at setting 0, 6 dB a setting, 5 from setting 4 to 5, the upper bands
+1 dB above [C:fw]. Its level, the transmit lead and the receive delay are fitted on the emulated board, each to the
+middle of what works [S]: the network takes every burst with leads from 44 to 108 quarter bits, and the cell search
+finds the cell at every start phase with a delay of 88 [C:run].
+
+### The 98 x 70 colour display
+
+The display module has 98 x 70 cells, and the firmware paints all of them: it opens the whole memory for every picture,
+and its pictures reach every edge, a list's highlight from the first column, the battery's outline in the last, the soft
+keys' bar in the last row [C:run]. Nokia gives the display as 96 x 68 pixels; whether the cover's window hides the outer
+cells is not known. 07.02 tries
+two makers' drivers by the identity bytes and runs the ST7628's [C:fw]. At each start of the display it sends a colour
+table (`0x2D`) and clears the memory in 8 bits a pixel, then draws in 16; the table is the same straight ramps in every
+version read (3.43, 5.53, 7.02), so it changes no picture, and the model counts it and keeps no table [C:run].
+
+### The sound
+
+One 13 mm loudspeaker serves as earpiece, hands-free speaker and ringer [R: the service manual]. The ringing tones and
+the start-up tune go through a TPA2010D1 amplifier, which GenIO 14 switches on; key tones and calls reach the
+loudspeaker past it, from the power chip's earpiece output [C:fw, C:run]. The amplifier's gain is 24.4 dB [C: the
+drawing's 18 kOhm and TI's formula]; the mix plays its path 12 dB up, at which the 1600's ringing tone is as loud as the
+6610i's [C:run], since the model plays neither phone's own output stage.
+
+The ringing tones are made on the main processor ([the main processor's sound](#the-main-processors-sound)). The volume
+is the power chip's output amplifier (`AudioCtrlR` bits 3–0: 6, 9, C, E and F for volumes 5 to 1), which the model does
+not follow yet, on this phone or any other [C:run].

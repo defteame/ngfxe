@@ -316,6 +316,29 @@ describe("a confirmation", () => {
     expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
     expect(toastClearBoxes()).toHaveLength(1);
   });
+
+  it("ends its words, as a dialog does, on a line of more than one word", () => {
+    render(
+      <>
+        <AlertDialog open>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Switch the phone off to add to its card?</AlertDialogTitle>
+              <AlertDialogDescription>The memory card is under the phone's battery.</AlertDialogDescription>
+            </AlertDialogHeader>
+          </AlertDialogContent>
+        </AlertDialog>
+        <Dialog open>
+          <DialogContent>
+            <DialogTitle>Memory card</DialogTitle>
+          </DialogContent>
+        </Dialog>
+      </>,
+    );
+    // what their words inherit
+    expect(classes(slot("alert-dialog-content"))).toContain("text-pretty");
+    expect(classes(slot("dialog-content"))).toContain("text-pretty");
+  });
 });
 
 describe("a sheet's parts", () => {

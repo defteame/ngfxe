@@ -118,6 +118,7 @@ impl<'a, B: C55xBus, const P: bool> Exec<'a, B, P> {
         // only a pair's context runs a pair: a lone bundle's has no views
         assert!(P, "a pair runs in a pair's context");
         self.in_pair = true;
+        self.xmem_mmr = false;
         let s = &mut *self.core.scratch;
         s.writes = [MemberWrites::default(); 2];
         s.nstaged = 0;
@@ -125,6 +126,31 @@ impl<'a, B: C55xBus, const P: bool> Exec<'a, B, P> {
         s.logs[1].mask = 0;
         s.b_first = false;
         s.nover = 0;
+    }
+
+    /// A soft-dual member's dual operand reached an MMR, a word's (`word`) or a long word's. Which buses a Lead3
+    /// soft-dual's operands take is open, but both readings give the first member's Xmem read the D bus: US 6,658,578
+    /// (Table 47) for a soft-dual's, SPRU371F (Table 6-20) for revision 2's dual instructions, where the D bus reaches
+    /// the MMRs; the A-DSP's video player reads AC2L so (the delta register's `L3-SD-XMEM-MMR`) \[D\]. So the first's
+    /// word access goes through and is noted, and a write through it stops ([`Exec::write16`]); a long word (which
+    /// takes both read buses, the C bus among them) and the second's Ymem stop (`L3-SD-UNDECIDED` (8)) \[U\].
+    ///
+    /// # Errors
+    /// [`Stop::Invalid`] for the accesses the evidence leaves open.
+    pub(crate) fn soft_dual_mmr(&mut self, word: bool) -> Result<(), Stop> {
+        if self.member != 0 {
+            return Err(Stop::Invalid(
+                "an MMR reached through a soft-dual packet's Ymem: the bus it takes is open (L3-SD-UNDECIDED) [U]",
+            ));
+        }
+        if !word {
+            return Err(Stop::Invalid(
+                "an MMR's long word reached through a soft-dual packet's Xmem: a long read takes the C bus too, and \
+                 the buses a long write takes are open (L3-SD-UNDECIDED) [U]",
+            ));
+        }
+        self.xmem_mmr = true;
+        Ok(())
     }
 
     /// The pair's second member runs first (an address-phase row): its log's starts are the pair's.
@@ -510,15 +536,20 @@ impl<'a, B: C55xBus, const P: bool> Exec<'a, B, P> {
 /// computed ahead from the address stage ([`crate::unit::ea::dual_updates`]), then checked against the member's own. A
 /// register the first then writes in its execute phase keeps that value ([`Exec::execute_after_address`]); one both
 /// dual operands leave at one value is written once (`L3-DUAL-ONE-MOD`, [`Exec::one_mod_across`]).
-pub(crate) fn run_pair<B: C55xBus, const P: bool>(
+///
+/// `run` runs a member's semantics (its op and its place, 0 the first): its row's ([`crate::cpu`]), or the hardware
+/// extensions' part it plays in a `copr()` bundle ([`crate::copr`]).
+pub(crate) fn run_pair<B: C55xBus, const P: bool, R>(
     x: &mut Exec<'_, B, P>,
     a: &crate::predecode::Op<B>,
     b: &crate::predecode::Op<B>,
     (run_a, run_b): (bool, bool),
     soft: bool,
+    mut run: R,
 ) -> Result<(), (u32, Stop)>
 where
     for<'x> Exec<'x, B, P>: RunOp<B>,
+    R: FnMut(&mut Exec<'_, B, P>, &crate::predecode::Op<B>, usize) -> Result<(), (u32, Stop)>,
 {
     // the members read the live registers, and through the write logs what they were before the pair
     debug_assert!(x.rfile == 0 && x.afile == 0, "a pair begins on the live registers");
@@ -533,7 +564,7 @@ where
     if b_first {
         x.second_first();
         x.member(1, b.pc, View::Start, View::Start);
-        crate::cpu::op(x, b)?;
+        run(x, b, 1)?;
         changed_b = x.changed(1);
     }
     let moves = if run_b && !b_first && !ad_a {
@@ -575,13 +606,13 @@ where
         (false, false, None, false) => x.member(0, a.pc, View::Live, View::Live),
     }
     if run_a {
-        crate::cpu::op(x, a)?;
+        run(x, a, 0)?;
     }
     let pa = x.phases(0, ad_a, x.changed(0));
     if run_b && !b_first {
         let read = if ad_a { View::Mid } else { View::AfterAddress };
         x.member(1, b.pc, read, if soft { View::PairStart } else { read });
-        crate::cpu::op(x, b)?;
+        run(x, b, 1)?;
         if ahead
             .iter()
             .flatten()

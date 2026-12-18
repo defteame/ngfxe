@@ -3,9 +3,11 @@
 
 import type { ImportReport } from "./generated/protocol.ts";
 
-/** The report an `import_report` event carries, without its type. */
+/** The report an `import_report` event carries, without its type: the media it kept beside their images too, where it
+ *  kept any. */
 export function reportOf(e: ImportReport): ImportReport {
-  return { images: e.images, phones: e.phones, left_out: e.left_out, notes: e.notes };
+  const report: ImportReport = { images: e.images, phones: e.phones, left_out: e.left_out, notes: e.notes };
+  return e.media == null ? report : { ...report, media: e.media };
 }
 
 /** The report of an import that took none of `names` in, each left out for `why`. */

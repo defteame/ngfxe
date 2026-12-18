@@ -11,6 +11,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CAPACITY, IN_RATE, TARGET } from "../src/audio-ring.ts";
+import { WORKLET_COUNTER, WORKLET_REPORT } from "../src/generated/protocol.ts";
 import { AHEAD, PAGE_PORT } from "../src/motor.ts";
 
 const RATE = 48_000;
@@ -83,8 +84,9 @@ interface Motor {
   out: Float32Array;
 }
 
-/** A processor with the page's motor model, rendered once (so it renders: what comes after is not "before rendering"). */
-function sink(queueS = 0): { p: Processor; render: (n?: number) => Motor } {
+/** A processor with the page's motor model, rendered once (so it renders: what comes after is not "before rendering");
+ *  `floorS`: what a key leaves queued of a held cushion (left out: the node's default). */
+function sink(queueS = 0, floorS?: number, adaptive = false): { p: Processor; render: (n?: number) => Motor } {
   const p = new Sink({ processorOptions: { motor: MODEL } });
   const render = (n = 1): Motor => {
     let last: Motor = {
@@ -95,7 +97,10 @@ function sink(queueS = 0): { p: Processor; render: (n?: number) => Motor } {
     for (let k = 0; k < n; k++) {
       scope.currentTime = (quanta * QUANTUM) / RATE;
       last = { speed: new Float32Array(QUANTUM), level: new Float32Array(QUANTUM), out: new Float32Array(QUANTUM) };
-      p.process([], [[last.out], [last.speed, last.level]], { queue: new Float32Array([queueS]) });
+      const params: Record<string, Float32Array> = { queue: new Float32Array([queueS]) };
+      if (floorS !== undefined) params.floor = new Float32Array([floorS]);
+      if (adaptive) params.adaptive = new Float32Array([1]);
+      p.process([], [[last.out], [last.speed, last.level]], params);
       quanta++;
       wall += (QUANTUM * 1000) / RATE;
     }
@@ -548,5 +553,160 @@ describe("the page's port", () => {
     const page = pagePort(p);
     pcm(p, 500);
     expect(heard(page)).toEqual([]);
+  });
+});
+
+describe("the queue's cushion", () => {
+  it("goes in a silence past its first second once the machine keeps up: the next sound in step, none queued till a run dry", () => {
+    const { p, render } = sink(1.5);
+    // silence, then an 11 s sound: queued 1.5 s behind its sending, then kept up with
+    live(p, render, 6000, 0, seen());
+    live(p, render, 16_000 * 11, 8000, seen());
+    // three seconds of silence: the first kept whole, the rest not while the ring holds more than its target
+    live(p, render, 16_000 * 3, 0, seen());
+    // the next sound plays at once, in step with its sending (the target's 50 ms ahead of it, 2,400 output samples)
+    const at = now();
+    const s1 = seen();
+    live(p, render, 16_000, 8000, s1);
+    expect(s1.sound - at).toBeLessThan(3 * TARGET * 3);
+    // a run dry (400 ms rendered with nothing sent) arms the queue again: a sound after a silence queues 1.5 s
+    watch(render, 150, seen());
+    live(p, render, 6000, 0, seen());
+    const at2 = now();
+    const s2 = seen();
+    live(p, render, 16_000 * 2, 8000, s2);
+    expect(s2.sound - at2).toBeGreaterThan(1.4 * RATE);
+  });
+});
+
+/** The worklet's last counters report: [underruns, trims] so far. */
+function runsAndTrims(p: Processor): [number, number] {
+  const r = [...p.port.posted]
+    .reverse()
+    .find((m): m is Float64Array => m instanceof Float64Array && m[0] === WORKLET_REPORT.counters);
+  return [r?.[WORKLET_COUNTER.underrun_events] ?? 0, r?.[WORKLET_COUNTER.trims] ?? 0];
+}
+
+/** `n` samples of `v` sent at `rate` times real time (128 a message), each message followed by 8 ms of output. */
+function paced(p: Processor, render: () => Motor, n: number, v: number, rate: number): void {
+  const per = Math.round(128 * rate);
+  for (let left = n; left > 0; left -= per) {
+    pcm(p, Math.min(per, left), v);
+    watch(render, 3, seen());
+  }
+}
+
+describe("a bursty row's cushion", () => {
+  it("stays where each photo's slow second is paid back: no slow second runs dry, no catch-up is trimmed", () => {
+    const { p, render } = sink(1.5);
+    // silence, the first shutter queued 1.5 s behind, silence while the cushion fills
+    live(p, render, 6000, 0, seen());
+    live(p, render, 5120, 8000, seen());
+    live(p, render, 51_200, 0, seen());
+    const [runs0, trims0] = runsAndTrims(p);
+    // five photos 6 s apart: the photo's second at 0.55x, paid back at 1.45x, the shutter, silence to the next
+    for (let k = 0; k < 5; k++) {
+      paced(p, render, 8800, 0, 0.55);
+      paced(p, render, 23_200, 0, 1.45);
+      live(p, render, 5120, 8000, seen());
+      live(p, render, 58_880, 0, seen());
+    }
+    expect(runsAndTrims(p)).toEqual([runs0, trims0]);
+  });
+});
+
+describe("a late key sound", () => {
+  it("plays the response when the input is still close to the key", () => {
+    const { p, render } = sink(1.5);
+    send(p, "key");
+    live(p, render, 1600, 0, seen());
+    wall += 400;
+    const s = seen();
+    live(p, render, 3200, 8000, s);
+    expect(s.sound, "late key sound").toBeGreaterThanOrEqual(0);
+  });
+
+  it("keeps the last sample of the key interval even when it is inside a packet", () => {
+    const { p, render } = sink(1.5);
+    send(p, "key");
+    live(p, render, 4700, 0, seen());
+    wall += 400;
+    const buf = new ArrayBuffer(16 + 2 * 1300);
+    new Int16Array(buf, 16).fill(8000, 99);
+    send(p, buf);
+    const s = seen();
+    watch(render, 50, s);
+    expect(s.sound).toBeGreaterThanOrEqual(0);
+  });
+
+  it("queues a later sound when the 300 ms of input expire inside a packet", () => {
+    const { p, render } = sink(1.5);
+    send(p, "key");
+    live(p, render, 4700, 0, seen());
+    wall += 400;
+    const buf = new ArrayBuffer(16 + 2 * 1300);
+    new Int16Array(buf, 16).fill(8000, 100);
+    send(p, buf);
+    const s = seen();
+    watch(render, 50, s);
+    expect(s.sound).toBe(-1);
+  });
+
+  it("lets a late key response start with vibration", () => {
+    const { p, render } = sink(1.5);
+    send(p, "key");
+    wall += 400;
+    send(p, "vibra-on");
+    const s = seen();
+    live(p, render, 3200, 0, s);
+    expect(s.motor).toBeGreaterThanOrEqual(0);
+  });
+
+  it("forgets the key's remaining input on a flush", () => {
+    const { p, render } = sink(1.5);
+    send(p, "key");
+    send(p, "flush");
+    wall += 400;
+    const s = seen();
+    live(p, render, 3200, 8000, s);
+    expect(s.sound).toBe(-1);
+  });
+});
+
+describe("a run's key floor", () => {
+  it("keeps that much of a held cushion at a key: the next sound comes that much later, against at once by default", () => {
+    for (const [floorS, lateMs] of [
+      [undefined, 50],
+      [0.25, 250],
+    ] as const) {
+      const { p, render } = sink(1.5, floorS);
+      // silence, a sound queued 1.5 s behind its sending and kept up with
+      live(p, render, 6000, 0, seen());
+      live(p, render, 16_000 * 3, 8000, seen());
+      // a key: what is queued cut back to the floor; then a louder sound, heard that much after its sending
+      send(p, "key");
+      const at = now();
+      const s = seen(0.4);
+      live(p, render, 8000, 16_000, s);
+      expect(Math.abs((s.sound - at) / RATE - lateMs / 1000)).toBeLessThan(0.03);
+    }
+  });
+});
+
+describe("an adaptive queue", () => {
+  it("plays a sound at once, in step, until a run dry arms the queue: the next sound after a silence queues", () => {
+    const { p, render } = sink(1.5, undefined, true);
+    live(p, render, 6000, 0, seen());
+    const at = now();
+    const s = seen();
+    live(p, render, 16_000, 8000, s);
+    expect(s.sound - at).toBeLessThan(3 * TARGET * 3);
+    // a run dry (400 ms rendered with nothing sent) arms the queue
+    watch(render, 150, seen());
+    live(p, render, 6000, 0, seen());
+    const at2 = now();
+    const s2 = seen();
+    live(p, render, 16_000 * 2, 8000, s2);
+    expect(s2.sound - at2).toBeGreaterThan(1.4 * RATE);
   });
 });

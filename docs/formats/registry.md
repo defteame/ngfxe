@@ -12,9 +12,9 @@ A registry is:
 - optional parts;
 - an optional signature.
 
-Every kind of content shares one envelope. `flash-image/1` is the kind the apps read today: a phone's whole flash
-memory, a [die](../architecture/overview.md#words). [Registries](../architecture/registry.md) says why the format is
-so, and how the apps use it.
+Every kind of content shares one envelope. The apps read `flash-image/1` for a phone's whole flash memory, a
+[die](../architecture/overview.md#words), and `flash-image/2` for a supported phone with more than one medium.
+[Registries](../architecture/registry.md) explains the format and how the apps use it.
 
 Where it is read, written and described:
 
@@ -112,6 +112,7 @@ file is encoded). The same identity offered by two registries is one thing.
 | `type` | its media type, lower case, no parameters (`application/gzip`) |
 | `encoding` | `gzip`: one [RFC 1952](https://www.rfc-editor.org/rfc/rfc1952) member, unpacked after its check; optional |
 | `unpacked` | `size` and `sha256` of the unpacked bytes; present exactly when `encoding` is |
+| `optional` | `true`: a reader that does not know its `role` may leave it out; `false` or absent: the entry needs it. A kind says whether its readers go by it ([`flash-image/2`](#flash-image2) does, `flash-image/1` does not) |
 
 ## `flash-image/1`
 
@@ -135,6 +136,38 @@ A `flash-image/1` entry is a die the factory made. Its fields are the facts of
 - a notice that the firmware is Nokia's.
 
 The index never says whether an image is the tested image of its firmware: the app knows each build's tested die.
+
+## `flash-image/2`
+
+A die of more than one medium: a phone with a second flash memory, its file beside the first (`final.nand` beside
+`final.nor`). It is everything `flash-image/1` is, and:
+
+| Where | Rule |
+|---|---|
+| `files[0]` | role `image`: the first medium, as in `flash-image/1` |
+| then 1 to 3 files | role `medium`: each other medium as one gzip member, with `unpacked`, the sizes held as the image's; `name` is its file beside the die, `final.` and 1 to 16 of `a-z 0-9`, never `final.nor`, each once |
+| one file | role `stamp`, required: its `die.media` names exactly these media (the last part of each `slot`, its size and SHA-256) |
+| `data.procedure` | the factory's lay procedure that made it, a safe name |
+
+Its files are required unless one says `optional`:
+
+- A reader that does not know the `role` of a required file skips the entry, and names the role.
+- A reader that does not know the `role` of a file marked `"optional": true` leaves that file out. It does not download it,
+  and checks and installs the rest as if it were not listed.
+- `image`, `medium` and `stamp` are always required: an entry that marks one of them optional is skipped. What a die is
+  laid from is never optional under another role either: the stamp names every medium, and a die that lacks one it names
+  is not installed.
+
+`ngfxe factory publish` writes no optional file today. `data.factory` and
+`data.machine_behaviour` are that procedure's own revision and its phones' behaviour, and a reader compares them with its
+own of the same procedure. The die goes to the reader's own factory revision's folder, whatever `data.factory` says: that
+is where its factory keeps a die of that firmware, and another die there is kept until asked to replace it. A die whose
+first medium is the entry's and whose other media are missing or wrong is half an install, and is downloaded again.
+
+It is a major of its own because a reader of `flash-image/1` ignores every file whose role it does not know, and would install
+the die without its other media. `ngfxe factory publish` lists these entries in a [part](#parts) of their own, whose
+`kinds` name `flash-image/2` alone, named by its SHA-256 (`part-<sha256>.json`): a reader that does not read the kind never
+asks for the part, and reads the index as it would without it. `manifest.json` never lists one.
 
 ## Reading
 
@@ -198,8 +231,11 @@ for a registry checks the signature against the key the index itself names:
   that registry (an older index served again). The same sequence is the same index asked again.
 - The web app checks no signature: it trusts the registry its environment names.
 
-`ngfxe factory publish` writes an unsigned index, without `signing` or `parts`. When you publish again into a folder
-that held a signed index, remove the old `.sig` too, or readers refuse the folder.
+The index holds each part's SHA-256 and a part each of its files', so the signature covers every medium of every image.
+
+`ngfxe factory publish` writes an unsigned index (without `signing`, and with no `parts` but the one for dies of more than
+one medium); when you publish again into a folder
+that held a signed one, remove the old `.sig` too, or readers refuse the folder.
 
 ## Serving
 

@@ -276,6 +276,12 @@ impl<H: Clone> Owners<H> {
     /// The opening a share waited for failed: forgotten, so the next to open the path tries anew (every share of it
     /// failed with it, and none is released).
     pub fn failed(&mut self, share: &Share) {
+        self.finished(share);
+    }
+
+    /// An operation that handed out no open handle has finished. Every waiter can retire the same
+    /// reservation. Its serial protects a newer operation on the same path from a late waiter.
+    pub(crate) fn finished(&mut self, share: &Share) {
         if let Some(i) = self.of(share) {
             self.open.swap_remove(i);
         }
@@ -457,6 +463,25 @@ mod tests {
         assert!(!o.in_use("phones/q") && !o.in_use("phones/p/rtc"));
         assert!(o.release(&s4) && o.release(&s5));
         assert!(!o.in_use("") && !o.in_use("phones"));
+    }
+
+    #[test]
+    fn a_writer_reserves_its_file_until_close_and_late_waiters_leave_the_next_open_alone() {
+        let mut o = Owners::new();
+        let path = "phones/p/session.log";
+        let (_, writer) = o.claim(path, || "appending");
+        let (action, reader) = o.claim("/phones//p/session.log", || unreachable!());
+        let (_, export) = o.join(path).unwrap();
+        assert_eq!((action, o.users(path)), ("appending", 3));
+        assert!(o.in_use("phones/p"));
+        o.finished(&writer);
+        let (next, read) = o.claim(path, || "reading");
+        assert_eq!(next, "reading");
+        o.finished(&reader);
+        o.finished(&export);
+        assert_eq!(o.users(path), 1);
+        assert!(o.release(&read));
+        assert!(!o.in_use("phones/p"));
     }
 
     #[test]

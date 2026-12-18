@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The PMM store as the phone holds it: pages and records over a flat image, walked and validated (the reference PMM
-//! reader's view). Big-endian; erased is `0xFF`.
+//! reader's view). Big-endian, or little-endian on the images that are ([`Space::of`]); erased is `0xFF`.
 //!
 //! ```text
 //! page   := u16 F0F0 ‖ u16 0002 ‖ u16 FFFF ‖ u16 STATUS ‖ u32 generation ‖ records ‖ erased tail ‖ u16 F0F0 @ end − 2
@@ -34,7 +34,7 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use ngfxe_bytes::endian::{be_u16, be_u32};
+use ngfxe_bytes::endian::Order;
 
 use crate::geometry::{Geometry, PageSlot};
 
@@ -103,25 +103,49 @@ pub const fn page_active(state: u16) -> bool {
     matches!(state, 0x0030 | 0x00C0)
 }
 
-/// A read-only view of flash: segments of bytes at flash addresses; what no segment holds reads `0xFF`.
-#[derive(Clone, Debug, Default)]
+/// A read-only view of flash: segments of bytes at flash addresses, their words of one byte order; what no segment holds
+/// reads `0xFF`.
+#[derive(Clone, Debug)]
 pub struct Space<'a> {
+    order: Order,
     segs: Vec<(u32, &'a [u8])>,
 }
 
+impl Default for Space<'_> {
+    fn default() -> Self {
+        Space::new()
+    }
+}
+
 impl<'a> Space<'a> {
-    /// An empty space.
+    /// An empty big-endian space.
     #[must_use]
-    pub fn new() -> Space<'a> {
-        Space { segs: Vec::new() }
+    pub const fn new() -> Space<'a> {
+        Space {
+            order: Order::Big,
+            segs: Vec::new(),
+        }
     }
 
-    /// A space holding `bytes` at `base` (a flat PMM at its base, or a whole die at the flash base).
+    /// A big-endian space holding `bytes` at `base` (a flat PMM at its base, or a whole die at the flash base).
     #[must_use]
     pub fn flat(base: u32, bytes: &'a [u8]) -> Space<'a> {
-        let mut s = Space::new();
-        s.add(base, bytes);
-        s
+        Space::of(Order::Big, base, bytes)
+    }
+
+    /// A space of `order` holding `bytes` at `base`.
+    #[must_use]
+    pub fn of(order: Order, base: u32, bytes: &'a [u8]) -> Space<'a> {
+        Space {
+            order,
+            segs: alloc::vec![(base, bytes)],
+        }
+    }
+
+    /// The byte order of its words.
+    #[must_use]
+    pub const fn order(&self) -> Order {
+        self.order
     }
 
     /// Adds a segment.
@@ -150,16 +174,18 @@ impl<'a> Space<'a> {
         self.get(addr, len).is_some()
     }
 
-    /// The big-endian halfword at `addr` (`0xFFFF` where unmapped).
+    /// The halfword at `addr` (`0xFFFF` where unmapped).
     #[must_use]
     pub fn u16(&self, addr: u32) -> u16 {
-        self.get(addr, 2).and_then(|b| be_u16(b, 0)).unwrap_or(0xFFFF)
+        self.get(addr, 2).and_then(|b| self.order.u16(b, 0)).unwrap_or(0xFFFF)
     }
 
-    /// The big-endian word at `addr` (`0xFFFFFFFF` where unmapped).
+    /// The word at `addr` (`0xFFFFFFFF` where unmapped).
     #[must_use]
     pub fn u32(&self, addr: u32) -> u32 {
-        self.get(addr, 4).and_then(|b| be_u32(b, 0)).unwrap_or(0xFFFF_FFFF)
+        self.get(addr, 4)
+            .and_then(|b| self.order.u32(b, 0))
+            .unwrap_or(0xFFFF_FFFF)
     }
 }
 
@@ -564,6 +590,7 @@ fn scan_page(
     if gen_ == 0 {
         bad(Code::EGen, format!("page {page}: generation counter 0"));
     }
+    let order = space.order();
     let mut rows = 0usize;
     let page_end = u64::from(base)
         .saturating_add(u64::from(usable))
@@ -578,15 +605,15 @@ fn scan_page(
         }
         let Ok(a32) = u32::try_from(addr) else { break };
         let hdr = space.get(a32, REC_HDR);
-        let st = hdr.and_then(|h| be_u16(h, 0)).unwrap_or(0xFFFF);
+        let st = hdr.and_then(|h| order.u16(h, 0)).unwrap_or(0xFFFF);
         let state = decode_state(st);
         if state == 0 {
             break;
         }
         let Some(h) = hdr else { break };
-        let (rid, sub) = (be_u16(h, 2).unwrap_or(0), be_u16(h, 4).unwrap_or(0));
+        let (rid, sub) = (order.u16(h, 2).unwrap_or(0), order.u16(h, 4).unwrap_or(0));
         let (frag, rsv) = (h.get(6).copied().unwrap_or(0), h.get(7).copied().unwrap_or(0));
-        let (length, total) = (be_u32(h, 8).unwrap_or(0), be_u32(h, 12).unwrap_or(0));
+        let (length, total) = (order.u32(h, 8).unwrap_or(0), order.u32(h, 12).unwrap_or(0));
         let Some(class) = record_state_name(state) else {
             bad(
                 Code::ERstate,
@@ -708,12 +735,12 @@ fn scan_page(
     });
 }
 
-/// A fragmented record's index (`fraglink` 0): `{u16 count, u16 FFFF, u32 address × count}` \[C\].
+/// A fragmented record's index (`fraglink` 0), its words of `order`: `{u16 count, u16 FFFF, u32 address × count}` \[C\].
 #[must_use]
-pub fn fragment_index(payload: &[u8]) -> Option<Vec<u32>> {
-    let count = usize::from(be_u16(payload, 0)?);
+pub fn fragment_index(payload: &[u8], order: Order) -> Option<Vec<u32>> {
+    let count = usize::from(order.u16(payload, 0)?);
     (0..count)
-        .map(|k| be_u32(payload, k.checked_mul(4)?.checked_add(4)?))
+        .map(|k| order.u32(payload, k.checked_mul(4)?.checked_add(4)?))
         .collect()
 }
 
@@ -735,7 +762,7 @@ mod tests {
         }
     }
 
-    use super::{Code, Fate, Space, decode_state, fate, fragment_index, page_state_name, record_state_name};
+    use super::{Code, Fate, Order, Space, decode_state, fate, fragment_index, page_state_name, record_state_name};
 
     #[test]
     fn status_words_decode_to_their_state() {
@@ -765,9 +792,15 @@ mod tests {
         assert_eq!(s.u16(0x200), 0xFFFF);
         assert_eq!(s.u32(0xFFFF_FFFE), 0xFFFF_FFFF);
         assert_eq!(
-            fragment_index(&[0, 2, 0xFF, 0xFF, 0, 0, 0, 1, 0, 0, 0, 2]),
+            fragment_index(&[0, 2, 0xFF, 0xFF, 0, 0, 0, 1, 0, 0, 0, 2], Order::Big),
             Some(alloc::vec![1, 2])
         );
-        assert_eq!(fragment_index(&[0, 2, 0xFF, 0xFF, 0, 0, 0, 1]), None);
+        assert_eq!(fragment_index(&[0, 2, 0xFF, 0xFF, 0, 0, 0, 1], Order::Big), None);
+        assert_eq!(
+            fragment_index(&[1, 0, 0xFF, 0xFF, 2, 1, 0, 0], Order::Little),
+            Some(alloc::vec![0x0102])
+        );
+        let s = Space::of(Order::Little, 0x100, &a);
+        assert_eq!((s.u16(0x102), s.u32(0x100)), (0x0403, 0x0403_0201));
     }
 }

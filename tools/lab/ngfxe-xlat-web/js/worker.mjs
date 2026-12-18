@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
 // The page's worker: loads the harness module and runs a job -- the gate, the interleaved A/B or the warm start over
-// each world -- posting every line back (`{ say }`), then `{ done }`. The A/B runs in slices with a yield between them
-// (the page stays live; a module compiled elsewhere arrives then).
+// each world, or a leg no world feeds (the programs: `toy`, `wide`, `copr`, `mmr`, `rptcc`) -- posting every line back
+// (`{ say }`), then `{ done }`. The A/B runs in slices with a yield between them (the page stays live; a module compiled
+// elsewhere arrives then).
 
-import init, { Harness, entry } from "./ngfxe_xlat_web.js";
+import init, { Harness, copr_gate, entry, mmr_gate, rptcc_gate, toy_gate, wide_gate } from "./ngfxe_xlat_web.js";
 import { ab, compiler, warm } from "./harness.mjs";
 
 const say = (o) => self.postMessage({ say: o });
+/// The legs no world feeds: each a program's cases over this engine's executor, held to a shadow interpreter.
+const LEGS = { toy: toy_gate, wide: wide_gate, copr: copr_gate, mmr: mmr_gate, rptcc: rptcc_gate };
 const yieldNow = () => new Promise((ok) => setTimeout(ok, 0));
 
 /// The page's second thread for the compiler (harness.mjs's `compiler`): a module worker over compile-worker.mjs.
@@ -20,6 +23,7 @@ self.onmessage = async (e) => {
   const job = e.data;
   try {
     await init();
+    if (LEGS[job.cmd]) say(JSON.parse(LEGS[job.cmd]()));
     if (job.cmd === "entry") {
       // a block entry's cost here (no world): a loop of 1 and of 16 bundles, linked and anew
       for (const bundles of [1, 16]) {
@@ -29,7 +33,7 @@ self.onmessage = async (e) => {
           say(JSON.parse(line));
       }
     }
-    for (const w of job.cmd === "entry" ? [] : job.worlds) {
+    for (const w of job.cmd === "entry" || LEGS[job.cmd] ? [] : job.worlds) {
       const bytes = w.file
         ? new Uint8Array(await w.file.arrayBuffer())
         : new Uint8Array(await (await fetch(w.url)).arrayBuffer());

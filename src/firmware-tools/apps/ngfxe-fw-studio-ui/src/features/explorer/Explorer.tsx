@@ -10,7 +10,7 @@ import { useStore } from "zustand";
 
 import type { Row, Tone } from "@ngfxe/fw-studio-client";
 
-import { badgeVariants } from "@ngfxe/ui-kit/components/badge";
+import { badgeGround, badgeVariants } from "@ngfxe/ui-kit/components/badge";
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { interactive } from "@ngfxe/ui-kit/components/interactive";
 import {
@@ -89,13 +89,11 @@ function TreeRow({
       title={row.tip || row.label}
       data-row={index}
       className={cn(
-        "absolute right-0 left-0 flex cursor-default items-center gap-1 rounded-sm pr-1.5 text-body select-none",
-        // the row the keys move: the tree's focus shown on it
-        // a tree's row, as the skin editor's: the selection's tint and its line; the tree's focus on the row the keys move,
-        // the kit's ring inside it
-        row.selected
-          ? "bg-selected text-foreground shadow-[inset_0_0_0_1px_var(--selected-border)] group-focus-visible/tree:outline-(length:--focus-width) group-focus-visible/tree:outline-offset-(--focus-offset-inset) group-focus-visible/tree:outline-ring group-focus-visible/tree:outline-solid"
-          : "hover:overlay-hover",
+        "absolute right-0 left-0 flex cursor-default items-center gap-1 rounded-sm pr-1.5 text-body select-none hover:overlay-hover",
+        // the chosen row says where one is, and navigation takes no accent: the neutral fill and no line, as the skin
+        // editor's; the tree's focus on it, as the keys move it, the kit's ring inside it
+        row.selected &&
+          "bg-nav-current text-foreground group-focus-visible/tree:outline-(length:--focus-width) group-focus-visible/tree:outline-offset-(--focus-offset-inset) group-focus-visible/tree:outline-ring group-focus-visible/tree:outline-solid",
         row.kind === "failed" && "text-destructive",
       )}
       // its level's indent: the kit's, a level
@@ -117,12 +115,21 @@ function TreeRow({
       ) : null}
       <span className="min-w-0 truncate">{row.label}</span>
       {row.detail ? (
-        <span className="min-w-0 flex-1 truncate text-note text-muted-foreground tabular-nums">{row.detail}</span>
+        <span
+          className={cn(
+            "min-w-0 flex-1 truncate text-note tabular-nums",
+            row.selected ? "text-foreground" : "text-muted-foreground",
+          )}
+        >
+          {row.detail}
+        </span>
       ) : null}
       <span className="ml-auto flex shrink-0 items-center gap-1 pl-2">
         {row.badges.map((b, k) => (
-          <span key={k} title={b.tip} aria-label={`${b.text}: ${b.tip}`} className={cn(toneClass(b.tone), "font-mono")}>
-            {b.text}
+          <span key={k} className={row.selected ? badgeGround : "flex shrink-0"}>
+            <span title={b.tip} aria-label={`${b.text}: ${b.tip}`} className={cn(toneClass(b.tone), "font-mono")}>
+              {b.text}
+            </span>
           </span>
         ))}
       </span>

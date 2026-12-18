@@ -20,6 +20,7 @@ import { TabLabel, Tabs, TabsList, TabsTrigger } from "@ngfxe/ui-kit/components/
 import { titleOf } from "../../../model/options/dsp";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useApp, useAppStore } from "../../../store/context";
+import { phoneName } from "../../../store/phones";
 import type { MenuSection, PhoneSession } from "../../../store/store";
 import { HeldNotices } from "../menu/HeldNotices";
 import { Scroller } from "../menu/Scroller";
@@ -40,7 +41,7 @@ export function MenuSheet({ phone, focusStage }: { phone: PhoneSession; focusSta
   const open = useApp((s) => s.menu.sheetOpen);
   const { turned } = useShellLayout();
   const section = useSectionShown();
-  const name = useApp((s) => s.library?.phones.find((x) => x.key === phone.key)?.name ?? null);
+  const name = useApp((s) => phoneName(s, phone.key));
   const tabs = sheetTabs(useSections());
   const tab = tabs.some((t) => t.id === section);
   // the tab shown before a sub-page (a section from the ⋯): where its way back goes

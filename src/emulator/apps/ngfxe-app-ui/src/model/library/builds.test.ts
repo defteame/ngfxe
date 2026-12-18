@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { DEMO_SUPPORT } from "../../core/mock";
 import { acceptAny, besideOf, buildsOf, dieIdOf, keptWords, revisionsText } from "./builds";
 import { formsOf } from "./packageForms";
-import { NOT_TESTED, NOT_TRIALLED } from "./variants";
+import { NOT_FULLY_TESTED, NOT_TESTED, NOT_TRIALLED } from "./variants";
 import { where } from "./words";
 
 const MODEL = DEMO_SUPPORT.models[0];
@@ -43,6 +43,9 @@ describe("a build's card's words", () => {
     expect(keptWords(HERE, false, "product_file")[1]).toBe("Its permanent memory is your product file's.");
     expect(keptWords(HERE, false, undefined, "Euro B")[0]).toBe(`Built in this browser: Euro B, ${NOT_TRIALLED}.`);
     expect(keptWords(HERE, false, undefined, "Euro B", "not_tested")[0]).toBe(`Built in this browser, ${NOT_TESTED}.`);
+    expect(keptWords(HERE, true, "installer", undefined, "not_fully_tested")[0]).toBe(
+      `Built in this browser, ${NOT_FULLY_TESTED}.`,
+    );
     expect(keptWords(HERE, false, undefined)[1]).toBeNull();
   });
 

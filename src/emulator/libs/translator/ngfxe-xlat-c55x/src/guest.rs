@@ -3,7 +3,8 @@
 //! **The C55x guest**: the Lead3's side of the engine's guest ABI ([`Guest`]), over its field table ([`field`]) and
 //! frame part ([`frame`](crate::frame)), with the helpers its blocks call out of line: the bus's ports ([`Ports`],
 //! [`NoPorts`]), a fetch's fill through the cache ([`fill`]), the machine's step crossed in a run ([`cross`],
-//! [`cross_past`]).
+//! [`cross_past`]) and, with the feature `copr`, TI's hardware extensions' operation on the bus's coprocessor (`copr`,
+//! its operation word `copr_op`).
 
 use core::marker::PhantomData;
 use core::mem::offset_of;
@@ -40,7 +41,7 @@ impl<R: Geometry> Guest for C55x<R> {
     type Block = crate::front::Block;
     type Copied = wire::Copied;
 
-    const FIELDS: &'static [FieldInfo] = &field::FIELDS;
+    const FIELDS: &'static [FieldInfo] = &field::fields(offset_of!(Frame<R>, guest.wextra));
     const PC: Field = Field::PC;
     const BUDGET: Field = Field::BUDGET;
     const COUNTERS: [Field; ngfxe_xlat::frame::NCTR] = Field::COUNTERS;
@@ -54,9 +55,18 @@ impl<R: Geometry> Guest for C55x<R> {
         offset: offset_of!(Part<R>, cline),
         len: CACHE_BLOCKS,
     };
+    #[cfg(feature = "copr")]
+    const COPR: Table = Table {
+        offset: offset_of!(Part<R>, copr),
+        len: 1,
+    };
 
+    /// The frame's write extra is read here, where the geometry that places it is known ([`field::fields`]).
     #[inline]
     fn get(r: &Regs, fr: &Frame<R>, f: Field) -> i64 {
+        if f == Field::WEXTRA {
+            return fr.guest.wextra as i64;
+        }
         field::get(r, fr, f)
     }
 
@@ -95,14 +105,43 @@ impl<R: Geometry> Guest for C55x<R> {
         (i64::from(v), a)
     }
 
+    /// Another page's long word: its most significant word at the address's 23 bits, its least at bit 0 flipped.
+    #[inline]
+    fn far_read2(p: &mut (dyn Ports + '_), word: i64, at: u32) -> (i64, Access) {
+        let (v, a) = p.data_read2(word as u32 & 0x7F_FFFF, at);
+        (i64::from(v), a)
+    }
+
     #[inline]
     fn fill(fr: &mut Frame<R>, p: &mut (dyn Ports + '_), lo: u32, hi: u32, frozen: bool) -> i64 {
         fill(fr, p, lo, hi, frozen)
     }
 
     #[inline]
+    fn waits(fr: &mut Frame<R>, p: &mut (dyn Ports + '_)) -> i64 {
+        waits(fr, p)
+    }
+
+    /// Another page's word written where neither its bytes nor the 64 before them meet the core's decoded code (the
+    /// frame's slots of it, `Part::far_code_near`), then by the ports' plain store.
+    #[inline]
+    fn far_write(fr: &mut Frame<R>, p: &mut (dyn Ports + '_), word: i64, value: i64, at: u32) -> Access {
+        let w = word as u32 & 0x7F_FFFF;
+        if fr.guest.far_code_near(w) {
+            return Access::Refused;
+        }
+        p.data_write(w, value as u16, at)
+    }
+
+    #[inline]
     fn cross_past(fr: &mut Frame<R>, p: &mut (dyn Ports + '_), now: u64, cycles: bool) -> i64 {
         cross_past(fr, p, now, cycles)
+    }
+
+    #[cfg(feature = "copr")]
+    #[inline]
+    fn copr(fr: &mut Frame<R>, p: &mut (dyn Ports + '_), op: u32, a: i64, b: i64, c: i64) -> (i64, i64, Access) {
+        copr(fr, p, op, a, b, c)
     }
 
     #[inline]
@@ -132,6 +171,20 @@ pub trait Ports {
         let _ = (word, at);
         (0, Access::Refused)
     }
+    /// The long word at `word` outside the internal RAM, as the bus serves the core's two reads (`Exec::read32`): its
+    /// most significant word at `word` read first, its least at `word ^ 1`, the first in the high half. Refused with
+    /// nothing read where either read would be refused, stall or fault; refused by default.
+    fn data_read2(&mut self, word: u32, at: u32) -> (u32, Access) {
+        let _ = (word, at);
+        (0, Access::Refused)
+    }
+    /// Writes `value` to the data word at `word` outside the internal RAM, as the bus serves the core's write, where
+    /// the write is a plain store (no event, no stall, nobody else reading it); refused with nothing written otherwise,
+    /// and by default.
+    fn data_write(&mut self, word: u32, value: u16, at: u32) -> Access {
+        let _ = (word, value, at);
+        Access::Refused
+    }
     /// The instruction cache's burst configuration (`C55xBus::cache_burst`); 0 by default.
     fn cache_burst(&mut self) -> u8 {
         0
@@ -151,6 +204,14 @@ pub trait Ports {
     /// `None` by default.
     fn cross_step(&mut self, local: u64) -> Option<u64> {
         let _ = local;
+        None
+    }
+    /// TI's hardware extensions (`copr()`): the bus's coprocessor runs `op` and gives back the accumulators it writes
+    /// (`C55xBus::copr`, the interpreter's own call). `None` (the default): the bus carries none, and the block leaves
+    /// at the bundle with nothing done, where the interpreter stops.
+    #[cfg(feature = "copr")]
+    fn copr(&mut self, op: &ngfxe_cpu_c55x::copr::CoprOp) -> Option<ngfxe_cpu_c55x::copr::CoprResult> {
+        let _ = op;
         None
     }
 }
@@ -190,6 +251,25 @@ fn cross<R: Geometry>(frame: &mut Frame<R>, ports: &mut dyn Ports, l: &HeldLink,
     frame.head.edge = base.wrapping_add(ran).wrapping_add(clock.cycles_until(e.min(limit)));
     frame.guest.cross.crossed += 1;
     true
+}
+
+/// A waited bundle's waits taken in its block ([`ngfxe_xlat::ir::Inst::Waits`]), as the dispatcher takes a run's last
+/// bundle's: −1 with nothing taken where the bus wants the core back (the block leaves; the dispatcher asks the bus
+/// after the run); else the master ticks the accesses waited since the last take (`Ports::take_wait`, which holds
+/// every access's: the bus's own count is drained into it at each access), as whole cycles at the core's clock
+/// (`Clock::cycles_of`: the rate alone, the run's clock).
+fn waits<R: Geometry>(frame: &mut Frame<R>, ports: &mut dyn Ports) -> i64 {
+    if ports.yield_after_step() {
+        return -1;
+    }
+    let w = ports.take_wait();
+    let clock = ngfxe_cpu_c55x::Clock {
+        num: frame.guest.clock.0,
+        den: frame.guest.clock.1,
+        local: 0,
+        frac: 0,
+    };
+    i64::try_from(clock.cycles_of(w)).unwrap_or(i64::MAX)
 }
 
 /// Crosses the machine's step inside a block ([`Guest::cross_past`], for [`ngfxe_xlat::exec::cross_in`] at an
@@ -283,6 +363,64 @@ fn fill<R: Geometry>(frame: &mut Frame<R>, ports: &mut dyn Ports, lo: u32, hi: u
         frac: 0,
     };
     (clock.cycles_of(f.ticks) + f.misses * MISS_RETURN_CYCLES) as i64
+}
+
+/// The operation word of a `copr()` bundle (`Inst::Copr`'s constant, [`copr`]'s): the code in bits 7-0, the data flow
+/// in bits 10-8 (0 an arrangement outside the data flows, then `Xy`, `Dual`, `Acc`, `Long`), and in bit 11 whether
+/// ACx and ACy are one accumulator.
+#[cfg(feature = "copr")]
+#[must_use]
+pub(crate) const fn copr_op(code: u8, shape: Option<ngfxe_cpu_c55x::copr::Shape>, same: bool) -> u32 {
+    use ngfxe_cpu_c55x::copr::Shape;
+    let flow = match shape {
+        None => 0,
+        Some(Shape::Xy) => 1,
+        Some(Shape::Dual) => 2,
+        Some(Shape::Acc) => 3,
+        Some(Shape::Long) => 4,
+    };
+    code as u32 | flow << 8 | (same as u32) << 11
+}
+
+/// TI's hardware extensions' operation from a block (`Inst::Copr`, the operation word [`copr_op`]): ACx in `a`, ACy
+/// in `b`, the words read in `c` (16 bits each from bit 0), handed to the bus's coprocessor as the interpreter hands
+/// them (`ngfxe_cpu_c55x::copr`; an arrangement outside the data flows with nothing in them). Returns ACx's and ACy's
+/// final values, each the old one where the coprocessor writes none (one accumulator for both: as the interpreter's
+/// two writes leave it), the second left in the frame too (`Part::copr`); refused with nothing done where the bus
+/// carries no coprocessor.
+#[cfg(feature = "copr")]
+fn copr<R: Geometry>(
+    frame: &mut Frame<R>,
+    ports: &mut dyn Ports,
+    op: u32,
+    a: i64,
+    b: i64,
+    c: i64,
+) -> (i64, i64, Access) {
+    use ngfxe_cpu_c55x::copr::{CoprOp, Shape};
+    use ngfxe_cpu_c55x::regs::AC_MASK;
+    let shape = match op >> 8 & 7 {
+        1 => Some(Shape::Xy),
+        2 => Some(Shape::Dual),
+        3 => Some(Shape::Acc),
+        4 => Some(Shape::Long),
+        _ => None,
+    };
+    let (acx, acy) = (a as u64 & AC_MASK, b as u64 & AC_MASK);
+    let o = CoprOp {
+        code: op as u8,
+        shape,
+        acx,
+        acy,
+        mem: [c as u16, (c >> 16) as u16, (c >> 32) as u16],
+    };
+    let Some(r) = ports.copr(&o) else {
+        return (0, 0, Access::Refused);
+    };
+    let x = r.acx.map_or(acx, |v| v & AC_MASK);
+    let y = r.acy.map_or(if op >> 11 & 1 != 0 { x } else { acy }, |v| v & AC_MASK);
+    frame.guest.copr = y;
+    (x as i64, y as i64, Access::Done)
 }
 
 /// No ports: every access refused.
@@ -402,6 +540,98 @@ mod tests {
         assert_eq!((f.head.edge, f.guest.cross.crossed), (5 + 90, 2));
     }
 
+    /// **A long far read's value whole** (`Inst::FarRead2`, `Ports::data_read2`), read straight from the
+    /// instruction's result after the clean-up the builder runs (its width rules: the result two units wide, so the
+    /// low half's mask stays) on each executor: the high half, not zero, and the low half under its mask.
+    #[test]
+    fn a_long_far_read_keeps_both_halves_through_the_clean_up_and_the_executors() {
+        use ngfxe_xlat::exec::{Access, Ctx, Executor, Safe};
+        use ngfxe_xlat::guest::Guest as _;
+        use ngfxe_xlat::ir::{Bin, Func, Inst, Val};
+        use ngfxe_xlat_native::{Native, NativeOptions};
+
+        use crate::field::C55xFields as _;
+        use ngfxe_xlat::field::Field;
+
+        /// Ports whose long word at one address is two units with a high half.
+        struct Long;
+        impl super::Ports for Long {
+            fn read(&mut self, _: u16, _: u32) -> (u16, Access) {
+                (0, Access::Refused)
+            }
+            fn write(&mut self, _: u16, _: u16, _: u32) -> Access {
+                Access::Refused
+            }
+            fn data_read2(&mut self, word: u32, _: u32) -> (u32, Access) {
+                assert_eq!(word, 0x41_0201, "the first word's address");
+                (0xABCD_1234, Access::Done)
+            }
+        }
+        let (mut pro, mut epi) = (Vec::new(), Vec::new());
+        let mut body = vec![
+            Inst::FarRead2 {
+                dst: 0,
+                ok: 1,
+                word: Val::C(0x41_0201),
+                at: 0,
+            },
+            Inst::Bin(2, Bin::And, Val::V(0), Val::C(0xFFFF)),
+            Inst::Bin(3, Bin::ShrU, Val::V(0), Val::C(16)),
+            Inst::Store(Field::AC0, Val::V(2)),
+            Inst::Store(Field::AC1, Val::V(3)),
+            Inst::Store(Field::AC2, Val::V(0)),
+            Inst::Exit(0),
+        ];
+        let _ = ngfxe_xlat::opt::clean(
+            &mut pro,
+            &mut body,
+            &mut epi,
+            4,
+            &[],
+            ngfxe_xlat::opt::Tidy {
+                widths: true,
+                ..ngfxe_xlat::opt::Tidy::default()
+            },
+            <C55x>::FIELDS,
+        );
+        let f = Func {
+            nvars: 4,
+            prologue: pro,
+            body,
+            epilogue: epi,
+            ..Func::default()
+        };
+        /// The three accumulators after `f` on `exec`.
+        fn halves<E: Executor<C55x>>(exec: &mut E, f: &Func) -> [i64; 3] {
+            let (mut r, mut fr) = (ngfxe_cpu_c55x::Regs::zero(), Frame::<crate::frame::Ram64K>::new());
+            let mut mem = vec![0u8; <C55x>::MEM.bytes()];
+            let mut ports = Long;
+            let code = exec.compile(f);
+            let mut ctx = Ctx::<C55x> {
+                regs: &mut r,
+                mem: &mut mem,
+                frame: &mut fr,
+                ports: &mut ports,
+                writes: None,
+                lookup: None,
+            };
+            assert_eq!(exec.run(&code, &mut ctx), 0, "the block's exit");
+            [Field::AC0, Field::AC1, Field::AC2].map(|x| <C55x>::get(&r, &fr, x))
+        }
+        let want = [0x1234, 0xABCD, 0xABCD_1234];
+        assert_eq!(
+            halves(&mut Safe::new(), &f),
+            want,
+            "the safe executor: the low half, the high half, the whole"
+        );
+        let mut native = Native::<C55x>::new(NativeOptions::default()).expect("the desktop executor");
+        assert_eq!(
+            halves(&mut native, &f),
+            want,
+            "the desktop executor: the low half, the high half, the whole"
+        );
+    }
+
     /// `cross_in` over [`super::cross_past`]: 1 below the edge with nothing asked; past it, the bus is asked and the
     /// edge moves, 1 when the bundle then starts before it; 0 with nothing changed when the bus wants the core back,
     /// at the limit, with no limit, with a budget in bundles, or when the bus refuses.
@@ -456,5 +686,28 @@ mod tests {
         p.end = None;
         assert_eq!(cross_in::<C55x>(&mut f, &mut p, past, true), 0);
         assert_eq!((f.head.edge, f.guest.cross.crossed), (edge, 1));
+    }
+
+    /// The frame's write extra, which blocks for runs apart load in their write guards, is read where each geometry's
+    /// frame holds it: at the table's offset (a native executor's load) and by the guest's getter (the safe executor's).
+    #[test]
+    fn the_write_extra_is_read_where_each_geometry_s_frame_holds_it() {
+        use ngfxe_xlat::guest::Guest;
+
+        use crate::field::{C55xFields, Field};
+        use crate::frame::{Geometry, Ram64K, Ram80K, SAVE};
+
+        fn check<R: Geometry>() {
+            let name = R::TAG.name;
+            let mut f = Frame::<R>::new();
+            f.guest.wextra = u64::from(SAVE);
+            let i = C55x::<R>::info(Field::WEXTRA);
+            assert!(i.frame && !i.writable, "{name}: {i:?}");
+            assert_eq!(i.offset, core::mem::offset_of!(Frame<R>, guest.wextra), "{name}");
+            let r = ngfxe_cpu_c55x::regs::Regs::zero();
+            assert_eq!(C55x::<R>::get(&r, &f, Field::WEXTRA), i64::from(SAVE), "{name}");
+        }
+        check::<Ram64K>();
+        check::<Ram80K>();
     }
 }

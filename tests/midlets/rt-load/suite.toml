@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: MPL-2.0
+# The heavy load: one MIDlet, a list of scenes, each run flat out for a fixed time of the phone's own clock (60 s, the
+# last 300 s; the JAD's RT-Seconds and RT-All-Seconds change them): 3D (a fixed-point software renderer, filled,
+# Gouraud and textured polygons), Sprites (GameCanvas, Sprites, TiledLayers, collisions), Pixels (per-pixel effects
+# with drawRGB, getRGB and createRGBImage), GC (strings, Hashtable and Vector churn), Float (CLDC 1.1 float and double
+# maths), Sound (MIDI and tone sequences over the sprites), RMS (record store writes) and All (every one at once). Each
+# draws its counts on its bottom eight rows as cells a reader decodes (Scene.java). `cargo xtask midlets` builds its
+# JAR and JAD into <target>/midlets/rt-load/; it is unsigned.
+name = "ngfxe load"
+vendor = "ngfxe"
+version = "1.0"
+configuration = "CLDC-1.1"
+profile = "MIDP-2.0"
+# under Games, where a suite put on the phone by its cable is opened
+category = "Game"
+midlets = [{ name = "ngfxe load", class = "ngfxe.tests.rt.Load" }]

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The sector store a phone lays a FAT volume in: 64 KiB flash blocks of numbered 512-byte sectors, rewritten by
-//! appending.
+//! The sector stores a phone lays a FAT volume in: 512-byte sectors numbered and rewritten by appending, in NOR blocks or a
+//! NAND.
+//!
+//! This is the NOR's, in 64 KiB blocks; [`nand`] has the other.
 //!
 //! ```text
 //! block := u16 F0F0 ‖ u16 0001 ‖ u16 STATUS ‖ u16 times erased ‖ slot × 126 ‖ FFFF FFFF FFFF ‖ u16 F0F0
@@ -45,6 +47,8 @@
 )]
 
 extern crate alloc;
+
+pub mod nand;
 
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec::Vec;
@@ -288,6 +292,20 @@ impl<'a> Store<'a> {
         blocks(self.area)
             .flat_map(|(at, block)| slots(at, block))
             .filter(|s| !matches!(s.status, LIVE | WRITING) && self.slot(s.sector) != Some(s))
+    }
+
+    /// The copies of each sector that are not in use, the newest first as far as the blocks tell: where their bytes are in the
+    /// area. The blocks still being filled have the newest, and of one block the later slots.
+    #[must_use]
+    pub fn older(&self) -> BTreeMap<u32, Vec<Range<usize>>> {
+        let filling: BTreeSet<usize> = self.blocks.iter().filter(|b| b.free > 0).map(|b| b.at).collect();
+        let mut dead: Vec<Slot> = self.dead().filter(|s| s.sector != NO_SECTOR).collect();
+        dead.sort_by_key(|s| (filling.contains(&s.block()), s.at));
+        let mut out: BTreeMap<u32, Vec<Range<usize>>> = BTreeMap::new();
+        for s in dead.iter().rev() {
+            out.entry(s.sector).or_default().push(s.data());
+        }
+        out
     }
 
     /// The sector's bytes in `slot`, whatever its status.

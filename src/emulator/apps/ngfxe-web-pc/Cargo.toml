@@ -18,6 +18,11 @@ path = "src/main.rs"
 [lints]
 workspace = true
 
+[features]
+# What the `tiku` family's builds take as content (data, no machine): `cargo xtask web` turns it on, since a page has one PC
+# module whichever phone it runs.
+tiku = ["ngfxe-app-model/tiku"]
+
 # The install flow with the PC's engines; no session, no machine (`cargo xtask web` checks the module's graph).
 [dependencies]
 ngfxe-app-model = { workspace = true, features = ["content"] }

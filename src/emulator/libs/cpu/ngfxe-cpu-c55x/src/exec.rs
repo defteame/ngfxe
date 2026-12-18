@@ -560,8 +560,12 @@ pub struct Exec<'a, B: C55xBus, const P: bool = false> {
     port_io: u8,
     /// RSA0 and RSA1 as the bundle began ([`Exec::loop_start`]).
     loop_start: [u32; 2],
-    /// The bundle made a data write or a port access, so a later stall cannot be undone ([`Exec::stalled`]).
+    /// The bundle made a data write or a port access, so a later stall cannot be undone unless the bus put it back
+    /// ([`Exec::stalled`]).
     committed: bool,
+    /// A soft-dual packet's first member reached an MMR through its Xmem, which only a word read may take
+    /// ([`Exec::soft_dual_mmr`]).
+    xmem_mmr: bool,
     /// A pair's context: the semantics monomorphised for a pair ([`RunOp`]); `None` in a lone bundle's.
     pairs: Option<&'a crate::unit::Table<B, true>>,
 }
@@ -643,6 +647,7 @@ impl<'a, B: C55xBus, const P: bool> Exec<'a, B, P> {
             port_io: 0,
             loop_start,
             committed: false,
+            xmem_mmr: false,
             pairs,
         }
     }
@@ -750,6 +755,12 @@ impl<'a, B: C55xBus, const P: bool> Exec<'a, B, P> {
             Some((reg, lsb)) => ((((self.r().status(reg) >> lsb) & 0x1F) as i8) << 3) >> 3,
             None => 0,
         }
+    }
+
+    /// The return the die keeps for the Lead3's vector bits `10` ([`C55xBus::vector_return`]).
+    #[must_use]
+    pub fn vector_return(&self) -> crate::facts::VectorReturn {
+        self.bus.vector_return()
     }
 
     /// Program bytes from `addr` into `buf` (a vector's record): how many some store backs, as [`C55xBus::fetch`].

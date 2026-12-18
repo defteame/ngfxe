@@ -87,6 +87,8 @@ pub struct Finish {
     /// What is on the SIM card ([`Session::sim_card`](crate::Session::sim_card)), where that is not what a new card
     /// holds.
     pub sim: Option<Vec<u8>>,
+    /// The memory card as its file ([`Session::memory_card`](crate::Session::memory_card)), where one was in.
+    pub card: Option<Vec<u8>>,
     /// The report.
     pub report: Report,
     /// The exit.
@@ -103,6 +105,7 @@ impl core::fmt::Debug for Finish {
             .field("media", &media)
             .field("rtc", &self.rtc)
             .field("sim", &self.sim.as_ref().map(Vec::len))
+            .field("card", &self.card.as_ref().map(Vec::len))
             .field("report", &self.report)
             .field("exit", &self.exit)
             .field("broken", &self.broken)

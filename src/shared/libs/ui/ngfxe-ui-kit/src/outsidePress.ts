@@ -2,7 +2,9 @@
 // A press outside an open menu belongs to the menu: it closes the menu, and nothing under it sees the press (its down,
 // release or click), for mouse and finger alike, as a tap outside the phone's menu sheet. Otherwise the press would
 // reach what lay under the menu (a phone's key, a button) when the person only meant to close it. Inside counts any
-// menu (`role="menu"`, with its submenus) and what the caller names (`inside`: a menu bar's titles, which switch menus).
+// menu (`role="menu"`, with its submenus), a toast (it stands over the page clear of what is open, and its Dismiss,
+// its action and its close take their press at once) and what the caller names (`inside`: a menu bar's titles, which
+// switch menus).
 
 /** The events of a gesture after its down that nothing under a closing menu sees. */
 const REST = [
@@ -43,9 +45,14 @@ function swallowRest(): void {
   for (const t of REST) window.addEventListener(t, on, true);
 }
 
-/** Whether a press at `target` is inside an open menu (or what `inside` names). */
+/** Whether a press at `target` is inside an open menu, on a toast, or in what `inside` names. */
 function within(target: EventTarget | null, inside: (el: Element) => boolean): boolean {
-  return target instanceof Element && (target.closest('[role="menu"]') !== null || inside(target));
+  return target instanceof Element && (target.closest('[role="menu"]') !== null || onToast(target) || inside(target));
+}
+
+/** Whether `target` is on a toast, which takes its own presses whatever is open. */
+export function onToast(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest("[data-sonner-toaster]") !== null;
 }
 
 /**

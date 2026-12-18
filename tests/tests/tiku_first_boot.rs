@@ -33,8 +33,8 @@ const CONTENT: (usize, usize, u64) = (97, 7, 1_565_117);
 /// The blocks the phone's first start formats: all but block 0 and the 22 it keeps spare (1,001 of 1,024)
 /// \[C:run: 05.50's first start on an erased array\].
 const FORMATTED: usize = 1001;
-/// When the run looks at its idle screen: past the first one, at about step 282 M \[C:run\].
-const IDLE_AT: u64 = 300_000_000;
+/// When the run looks at its idle screen: past the first one, at about step 395 M \[C:run\].
+const IDLE_AT: u64 = 420_000_000;
 /// The idle screen's FNV-1a 64 over its RGB888 rows: soft keys, battery bars, the network glyph with no bars, no
 /// wallpaper; the bring-up die's idle screen pixel for pixel \[C:run: 05.50 on its first-boot die\].
 const IDLE_FNV: u64 = 0xD766_62C6_BE45_7D8F;
@@ -47,20 +47,20 @@ const KEY_HOLD: u64 = 3_000_000;
 /// The walk from the idle screen to the Gallery's Tones folder: the menu, down four to Gallery, in, down four to
 /// Tones, in \[C:run: 05.50 on its first-boot die\]. The folder lists the content pack's tones from the NAND.
 const TONES_WALK: [(&str, u64); 11] = [
-    ("select", 320_000_000),
-    ("down", 340_000_000),
-    ("down", 360_000_000),
-    ("down", 380_000_000),
-    ("down", 400_000_000),
-    ("select", 420_000_000),
-    ("down", 450_000_000),
-    ("down", 470_000_000),
-    ("down", 490_000_000),
-    ("down", 510_000_000),
-    ("select", 530_000_000),
+    ("select", 440_000_000),
+    ("down", 460_000_000),
+    ("down", 480_000_000),
+    ("down", 500_000_000),
+    ("down", 520_000_000),
+    ("select", 540_000_000),
+    ("down", 570_000_000),
+    ("down", 590_000_000),
+    ("down", 610_000_000),
+    ("down", 630_000_000),
+    ("select", 650_000_000),
 ];
 /// When the run looks at the Tones folder.
-const TONES_AT: u64 = 545_000_000;
+const TONES_AT: u64 = 665_000_000;
 
 /// Whether every byte of `b` is erased.
 fn erased(b: &[u8]) -> bool {
@@ -148,7 +148,9 @@ fn first_boot(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
         "stage C: the boot, the full factory set and the power-off answered, the phone off after",
         (
             sc.answers.iter().map(|x| x.what.as_str()).collect::<Vec<_>>(),
-            sc.off_at > dct4_tiku::POWER_OFF_AT,
+            sc.answers
+                .first()
+                .is_some_and(|normal| sc.off_at > dct4_tiku::stage_c_sends(normal.at).1),
         ),
         (
             vec![
@@ -229,6 +231,9 @@ fn first_boot(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     Ok(())
 }
 
+/// A moment of the walk: its step, a key's move (the key, down) and the look taken there.
+type Event = (u64, Option<(u16, bool)>, Option<usize>);
+
 /// The node of `board` started from `die` and `nand`, the power key held to [`RELEASE_AT`], the idle screen looked at
 /// ([`IDLE_AT`]), then [`TONES_WALK`] to the Tones folder, looked at ([`TONES_AT`]): the glass's FNV-1a 64 over its
 /// RGB888 rows at each look, the NAND, the NAND commands.
@@ -288,7 +293,7 @@ fn start(die: Vec<u8>, nand: Vec<u8>, board: &'static ngfxe_desc::Board) -> Resu
         moves.extend([(at, key(name)?, true), (at + KEY_HOLD, key(name)?, false)]);
     }
     let mut looks = [0u64; 2];
-    let mut events: Vec<(u64, Option<(u16, bool)>, Option<usize>)> = moves
+    let mut events: Vec<Event> = moves
         .into_iter()
         .map(|(at, id, down)| (at, Some((id, down)), None))
         .collect();

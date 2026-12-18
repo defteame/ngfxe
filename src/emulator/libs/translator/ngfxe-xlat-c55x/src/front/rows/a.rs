@@ -487,11 +487,15 @@ pub(super) fn registers<B: C55xBus>(t: &mut Tx, o: &Op<B>, d: Decoded<'_>) -> Ar
             t.wr(f, v);
             Ok(())
         }
-        // MOV DPH/MDP05/PDP, Smem (`a::to_smem`: the register read after the operand's address is formed)
-        "11100101 MMMMMMMM 110010xx" | "11100101 MMMMMMMM 110110xx" | "11100101 MMMMMMMM 111110xx" => {
+        // MOV DPH/MDP05/MDP67/PDP, Smem (`a::to_smem`: the register read after the operand's address is formed)
+        "11100101 MMMMMMMM 110010xx"
+        | "11100101 MMMMMMMM 110110xx"
+        | "11100101 MMMMMMMM 111010xx"
+        | "11100101 MMMMMMMM 111110xx" => {
             let f = match &bits[18..24] {
                 "110010" => Field::DPH,
                 "110110" => Field::MDP05,
+                "111010" => Field::MDP67,
                 _ => Field::PDP,
             };
             let a = ea::smem(t, o, Size::Word)?;
@@ -513,6 +517,66 @@ pub(super) fn registers<B: C55xBus>(t: &mut Tx, o: &Op<B>, d: Decoded<'_>) -> Ar
                 t.wr(Field::SSP_INIT, Val::C(1));
             }
             Ok(())
+        }
+        // MOV k16, SP; MOV k16, SSP (`a::k_to`, address-phase rows: a load; software wrote it) and MOV Smem, SP;
+        // MOV Smem, SSP (`a::smem_to`: beside `MOV SP, Smem` in a pair, a swap, the second reading the SP before the
+        // pair), with the rule ([`Tx::context_switches`])
+        "01111000 kkkkkkkk kkkkkkkk xxx1000x"
+        | "01111000 kkkkkkkk kkkkkkkk xxx0001x"
+        | "11011100 MMMMMMMM 0111xx10"
+        | "11011100 MMMMMMMM 1000xx10" => {
+            if !t.context_switches() {
+                return Err(Unmade::Elsewhere);
+            }
+            let (v, sp) = if bits.starts_with("01111000") {
+                (Val::C(i64::from(o.f(b'k') as u16)), bits.ends_with("xxx1000x"))
+            } else {
+                (word(t, o)?, bits.ends_with("0111xx10"))
+            };
+            if sp {
+                t.wr(Field::SP, v);
+                t.wr(Field::SP_INIT, Val::C(1));
+            } else {
+                t.wr(Field::SSP, v);
+                t.wr(Field::SSP_INIT, Val::C(1));
+            }
+            // another stack: the words of a call the block followed are not at its top now, so a return pops what
+            // the run finds (`ret_effects` follows none)
+            t.rets.clear();
+            Ok(())
+        }
+        // MOV dbl(Lmem), RETA (`a::mov_dbl_reta`): the high word's bits 15-8 to CFCT and 7-0 to RETA(23-16), the low
+        // word to RETA(15-0); MOV RETA, dbl(Lmem) (`a::mov_reta_dbl`): the reverse, the registers read before the
+        // operand's address is formed. Both flush the pipeline (`CostClass::Flush`), with the rule
+        // ([`Tx::context_switches`])
+        "11101101 MMMMMMMM xxxx011x" | "11101011 MMMMMMMM xxxx01xx" => {
+            if !t.context_switches() {
+                return Err(Unmade::Elsewhere);
+            }
+            t.bundle.flush = true;
+            if bits.starts_with("11101101") {
+                let (hi, lo) = lword(t, o)?;
+                let cfct = t.b.shru(hi, 8);
+                let cfct = t.b.and(cfct, Val::C(0xFF));
+                let h = t.b.and(hi, Val::C(0xFF));
+                let h = t.b.shl(h, 16);
+                let reta = t.b.or(h, lo);
+                t.wr(Field::CFCT, cfct);
+                t.wr(Field::RETA, reta);
+                Ok(())
+            } else {
+                let (reta, cfct) = (t.rd(Field::RETA), t.rd(Field::CFCT));
+                let c = t.b.and(cfct, Val::C(0xFF));
+                let c = t.b.shl(c, 8);
+                let h = t.b.shru(reta, 16);
+                let h = t.b.and(h, Val::C(0xFF));
+                let hi = t.b.or(c, h);
+                let lo = t.b.and(reta, Val::C(0xFFFF));
+                let a = ea::smem(t, o, Size::Long)?;
+                t.write(a, hi)?;
+                let a1 = t.b.xor(a, Val::C(1));
+                t.write(a1, lo)
+            }
         }
         _ => return Err(Unmade::Elsewhere),
     };

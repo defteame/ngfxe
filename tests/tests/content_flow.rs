@@ -451,7 +451,7 @@ fn refusals_are_said_in_words_and_send_nothing() {
     assert!(words.iter().all(|(_, by)| *by == RefusedBy::Check));
     assert_eq!(
         words[0].0,
-        "voice.amr: an AMR recording: no phone here takes one as content"
+        format!("voice.amr: {} does not take an AMR recording", c.title)
     );
     assert!(
         words[1].0.starts_with("NgBig: the JAR is ")

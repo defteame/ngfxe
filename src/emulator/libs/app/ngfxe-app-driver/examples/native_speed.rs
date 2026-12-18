@@ -72,12 +72,18 @@ mod speed {
         o
     }
 
-    fn inputs(bytes: &[u8]) -> SessionInputs {
-        SessionInputs {
+    /// The die's bytes and the files the session reads beside it (the 6230's NAND), as `ngfxe run` reads them.
+    fn inputs(die: &str, bytes: &[u8]) -> SessionInputs {
+        let mut i = SessionInputs {
             image: Some(Ok(bytes.to_vec())),
             builtin_signatures: true,
             ..SessionInputs::default()
+        };
+        for (slot, at) in ngfxe_emu_session::open::media::media_beside(&options(die, false), &i) {
+            i.media
+                .push((slot, ngfxe_hostlink::frontend::inputs::file_beside(&at, None)));
         }
+        i
     }
 
     /// Steps a second from `from` to `to`, running `step` until the machine passes `to`.
@@ -114,7 +120,7 @@ mod speed {
             return ExitCode::from(1);
         };
         for interactive in [false, true] {
-            let Ok(mut s) = Session::open(options(&die, interactive), inputs(&bytes)) else {
+            let Ok(mut s) = Session::open(options(&die, interactive), inputs(&die, &bytes)) else {
                 println!("native_speed: the session did not open");
                 return ExitCode::from(1);
             };
@@ -151,7 +157,7 @@ mod speed {
         let mut h = Null(Instant::now());
         let launch = Box::new(Launch {
             options: options(die, false),
-            inputs: inputs(bytes),
+            inputs: inputs(die, bytes),
             face: Face::default(),
             map: KeyMap::builtin(),
             dir: std::env::temp_dir().join("ngfxe_native_speed").display().to_string(),
@@ -162,6 +168,7 @@ mod speed {
             sound: false,
             keep_live: false,
             xlat_profiles: Vec::new(),
+            xlat_store: None,
             plugs: Vec::new(),
             sensors: Vec::new(),
             takes: Vec::new(),

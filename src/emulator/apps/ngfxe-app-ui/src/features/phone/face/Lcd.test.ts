@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: MPL-2.0
 // The screen's canvas in a box its view turns (a phone photographed on its side): laid in the box turned about its
 // corner, a quarter turn its height across, each corner of the canvas on a corner of the box. A monochrome display's
-// canvas, larger than the box by its glass on every side. And a screen drawn smaller than its pixels.
+// canvas, larger than the box by its glass on every side. And a screen drawn smaller than its pixels, and a colour one in
+// a picture cut through there, without a black of its own.
 
+import { createElement } from "react";
 import { describe, expect, it } from "vitest";
 
+import { renderIn, started, testPhoneUi } from "../../../test/harness";
 import { barFace, GLASS, monoFace } from "../../../test/skins";
-import { placed, roundInPicture, roundOf, roundStyle, shownSmaller, turned } from "./Lcd";
+import { PhoneUiContext } from "../PhoneUi";
+import { Lcd, placed, roundInPicture, roundOf, roundStyle, shownSmaller, turned } from "./Lcd";
 
 /** Where a point `(x, y)` of the canvas lands in the box under a `translate(tx, ty) rotate(deg)` transform. */
 function land(t: Record<string, string>, x: number, y: number): [number, number] {
@@ -90,5 +94,29 @@ describe("a screen drawn smaller than its pixels", () => {
     // a phone too large for an 800 by 600 window even at scale 1, laid out at 1.125 to stand in it
     expect(shownSmaller(1.125, 1)).toBe(true);
     expect(shownSmaller(1.6, 1.5)).toBe(true);
+  });
+});
+
+describe("a colour display in a picture cut through there", () => {
+  it("has no black of its own behind the canvas, so a pixel its box covers in part shows the casing beneath", async () => {
+    const h = await started();
+    const ground = (clear: boolean) => {
+      const lcd = createElement(Lcd, {
+        widthPx: 260,
+        heightPx: 260,
+        dpr: 1.5,
+        dim: 100,
+        at: { left: 0, top: 0 },
+        clear,
+      });
+      const view = renderIn(h, createElement(PhoneUiContext, { value: testPhoneUi() }, lcd));
+      const box = view.container.querySelector<HTMLElement>("[data-lcd]");
+      const background = box?.style.backgroundColor;
+      view.unmount();
+      return background;
+    };
+    expect(ground(true)).toBe("transparent");
+    // elsewhere the box's own black stays (`.lcd`)
+    expect(ground(false)).toBe("");
   });
 });

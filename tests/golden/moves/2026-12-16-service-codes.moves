@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-16): in the apps, a phone that its firmware resets at a service code typed in its first half
+# minute is started again from its kept memory, as after any reset the firmware makes, instead of ending as failed. A
+# key pressed since the start counts as someone asking; a phone that resets as it starts with nobody touching it still
+# ends as failed. The codes: *#7220# and *#7230# on the 6610i, the 7250i and the 3100, and OK to a speech codec code on
+# the 3100's 03.10. `ngfxe run` halts as before. Held by ngfxe-app-driver's `tool_links` on four builds.
+#
+# The scenario service-codes is new: *#0000#, the speech codec codes and *#7230# typed at the idle screen on every
+# scenario build. Both sides of the A/B run the branch's scenarios, so it runs on both. No A/B output moves.

@@ -21,16 +21,20 @@ function tally(list: readonly { change: Change }[], one: string): string | null 
   return [`${count(first.n, one)} ${first.c}`, ...rest.map((p) => `${p.n} ${p.c}`)].join(", ");
 }
 
-/** How much differs, in a line: "1 file added · 5 records added, 5 changed · 39 rewritten unchanged · 4 of 256 blocks". The
- *  records a phone writes again at each start are counted with the rest: they did change. */
+/** How much differs, in a line: "1 file added · 5 records added, 5 changed · 39 rewritten unchanged · 4 of 256 blocks", and
+ *  of phones with a NAND "· 3 of 1024 NAND blocks". The records a phone writes again at each start are counted with the
+ *  rest: they did change. */
 export function changesWords(c: PhoneCompare): string {
-  if (c.blocks.length === 0) return "The images are the same, byte for byte.";
+  const nand = c.nand ?? null;
+  if (c.blocks.length === 0 && (nand === null || nand.blocks.length === 0))
+    return "The images are the same, byte for byte.";
   return [
     tally(c.files, "file"),
     tally(c.records, "record"),
     c.moved === 0 ? null : `${c.moved} rewritten unchanged`,
     c.pages_afresh === 0 ? null : `${count(c.pages_afresh, "page")} started afresh`,
     `${c.blocks.length} of ${count(c.of_blocks, "block")}`,
+    nand === null ? null : `${nand.blocks.length} of ${count(nand.of_blocks, "NAND block")}`,
   ]
     .filter((x) => x !== null)
     .join(" · ");

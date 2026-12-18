@@ -13,6 +13,7 @@ import { NO_FEEL, type Feel } from "../../core/haptics";
 import type { DspMode, Face, PhoneOptions } from "../../core/types";
 import { dspAllowed, dspOfferOf, runsFullyOf } from "../../model/library/models";
 import { notFullyWords } from "../../model/options/dsp";
+import { CONTENT, CONTENT_SAMPLE_ONLY } from "../../model/options/internet";
 import { defaultOptions } from "../../model/options/options";
 import { PC_TOOLS_NOTE } from "../../model/options/summary";
 import { lookOf, lookValue } from "../../model/skin/looks";
@@ -27,7 +28,6 @@ import { MARK_WORDS, markShown, type ConfigMode } from "./kinds";
 /** The options shown as part of another's row (the row's id). */
 const PART_OF: Record<string, string> = {
   network_name: "network",
-  poc: "network",
   internet_content: "internet_host",
   relay: "internet_host",
   pin: "sim",
@@ -43,15 +43,15 @@ const PART_OF: Record<string, string> = {
 /** The rows only a running phone has (its connectors: switched as it runs). */
 const RUNNING_ONLY = new Set(["sim_holder", "charger"]);
 
-/** The rows only a phone with the part has (the 3220's functional cover, the 5140's sensors, the 8310's buzzer): the
- *  demo's has none. */
-const A_PART_S = new Set(["cover", "sensors", "buzzer"]);
+/** The rows only a phone with the part has (the 3220's functional cover, the 5140's sensors and push to talk, the
+ *  8310's buzzer): the demo's has none. */
+const A_PART_S = new Set(["cover", "sensors", "poc", "buzzer"]);
 
 /** The rows only a skin of more than one view has (the demo's has one). */
 const MANY_VIEWS = new Set(["views"]);
 
 /** The rows only a phone with a monochrome display has (the demo's is a colour one). */
-const MONOCHROME = new Set(["realistic_lcd"]);
+const MONOCHROME = new Set(["realistic_lcd", "lcd_strength"]);
 
 /** The rows only the desktop app has, where your device's camera or microphone is asked for on demand: its own
  *  answers (a page's is the browser's, which asks itself). */
@@ -651,7 +651,7 @@ describe("the configuration form", () => {
     let doc = await form("running");
     const open = () => [...doc.querySelectorAll("[data-config-section]")].map((s) => s.hasAttribute("data-open"));
     expect(open()).toEqual([true, true, true, true, true, true]);
-    expect(doc.querySelector('[data-note="poc"]')).not.toBeNull();
+    expect(doc.querySelector('[data-note="far_end"]')).toBeVisible();
     expect(doc.querySelector('[data-slot="info-toggle"]')).toBeNull();
     expect(doc.querySelector('[data-config-row="battery"] [data-slot="caption"]')).toHaveTextContent("On restart");
     // a section closed by its heading says its values instead
@@ -663,9 +663,9 @@ describe("the configuration form", () => {
     // a stopped phone's: open, the long help behind each row's ⓘ, no marks
     doc = await form("stopped");
     expect(open()).toEqual([true, true, true, true, true, true]);
-    expect(doc.querySelector('[data-note="poc"]')).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "About Network" }));
-    expect(doc.querySelector('[data-note="poc"]')).not.toBeNull();
+    expect(doc.querySelector('[data-note="far_end"]')).not.toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "About Other side of a call" }));
+    expect(doc.querySelector('[data-note="far_end"]')).toBeVisible();
     expect(doc.querySelector('[data-config-row="internet_host"] [data-slot="info-toggle"]')).not.toBeNull();
     expect(doc.querySelector('[data-slot="caption"]')).toBeNull();
     cleanup();
@@ -742,14 +742,14 @@ describe("the configuration form", () => {
   });
 });
 
-/** The running phone's form for a phone of `face`: its changes caught. */
-async function formOf(face: Face, options: Partial<PhoneOptions> = {}) {
+/** The form for a phone of `face`, the running one's unless `mode` says: its changes caught. */
+async function formOf(face: Face, options: Partial<PhoneOptions> = {}, mode: ConfigMode = "running") {
   const changes = vi.fn<(p: Partial<PhoneOptions>) => void>();
   renderIn(
     await started(),
     <TooltipProvider>
       <ConfigForm
-        mode="running"
+        mode={mode}
         value={{ ...defaultOptions(), ...options }}
         onChange={changes}
         dsp="lle"
@@ -781,6 +781,35 @@ describe("Realistic LCD", () => {
   it("is not there for a colour display", async () => {
     await formOf(barFace());
     expect(document.querySelector('[data-config-row="realistic_lcd"]')).toBeNull();
+    expect(screen.queryByRole("slider", { name: "Strength" })).toBeNull();
+  });
+
+  const strength = () =>
+    within(screen.getByRole("group", { name: "Realistic LCD" })).getByRole<HTMLInputElement>("slider", {
+      name: "Strength",
+    });
+
+  it("is as strong as the display's own until its slider moves, shown as it moves on the running phone", async () => {
+    const changes = await formOf(monoFace());
+    expect([strength().min, strength().max, strength().step, strength().value]).toEqual(["25", "200", "25", "100"]);
+    expect(strength()).toHaveAttribute("aria-valuetext", "100 %");
+    fireEvent.input(strength(), { target: { value: "150" } });
+    expect(strength()).toHaveAttribute("aria-valuetext", "150 %");
+    expect(changes.mock.calls).toEqual([[{ lcd_strength: 150 }]]);
+    cleanup();
+    // where no phone runs there is nothing to show it on: taken once it settles
+    const still = await formOf(monoFace(), { lcd_strength: 50 }, "stopped");
+    expect(strength().value).toBe("50");
+    fireEvent.input(strength(), { target: { value: "175" } });
+    expect(still).not.toHaveBeenCalled();
+    fireEvent.change(strength(), { target: { value: "175" } });
+    expect(still.mock.calls).toEqual([[{ lcd_strength: 175 }]]);
+  });
+
+  it("has no strength while it is off", async () => {
+    await formOf(monoFace(), { realistic_lcd: false, lcd_strength: 150 });
+    expect(screen.getByRole("checkbox", { name: "Realistic LCD" })).not.toBeChecked();
+    expect(screen.queryByRole("slider", { name: "Strength" })).toBeNull();
   });
 });
 
@@ -806,6 +835,74 @@ describe("Buzzer sound", () => {
     await formOf(barFace());
     expect(document.querySelector('[data-config-row="buzzer"]')).toBeNull();
     expect(screen.queryByText("Buzzer sound")).toBeNull();
+  });
+});
+
+describe("Push-to-talk service", () => {
+  const box = () => screen.getByRole("checkbox", { name: "Push-to-talk service" });
+
+  it("is a choice of the operator network on a phone with the key, its help behind the row's ⓘ", async () => {
+    const face = barFace(128, 128, [], ["ptt"]);
+    const changes = await formOf(face, {}, "stopped");
+    expect(box()).toBeChecked();
+    expect(document.querySelector('[data-note="poc"]')).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "About Network" }));
+    expect(box()).toHaveAccessibleDescription(/^On the phone, open Push to talk and choose Switch PTT on\. /);
+    fireEvent.click(box());
+    expect(changes.mock.calls).toEqual([[{ poc: false }]]);
+    cleanup();
+    // with the network off, the operator's service with it
+    await formOf(face, { network: false });
+    expect(box()).toBeDisabled();
+    expect(box()).toHaveAccessibleDescription("Needs the operator network");
+  });
+
+  it("is not there on a phone without the key, however it is kept, nor is there anything to say of the row", async () => {
+    await formOf(barFace(128, 128, [], ["1", "select"]), { poc: false }, "stopped");
+    expect(screen.getByRole("checkbox", { name: "Emulate operator network" })).toBeChecked();
+    expect(document.querySelector('[data-option="poc"]')).toBeNull();
+    expect(screen.queryByText("Push-to-talk service")).toBeNull();
+    expect(screen.queryByRole("button", { name: "About Network" })).toBeNull();
+  });
+});
+
+describe("Convert pages to be viewable on the phone", () => {
+  const choice = () => screen.getByRole("radiogroup", { name: CONTENT });
+
+  it("says what it acts on while Enable internet is off, and needs the operator network", async () => {
+    await formOf(barFace(), { network: true, internet_host: false }, "stopped");
+    expect(choice()).not.toHaveAttribute("data-disabled");
+    expect(choice()).toHaveAccessibleDescription(CONTENT_SAMPLE_ONLY);
+    cleanup();
+    await formOf(barFace(), { network: false }, "stopped");
+    expect(choice()).toHaveAttribute("data-disabled");
+    expect(choice()).toHaveAccessibleDescription("Needs the operator network");
+  });
+
+  it("has nothing more to say with Enable internet on", async () => {
+    const h = await started();
+    const info = h.store.getState().info;
+    if (info === null) throw new Error("no info");
+    act(() => {
+      h.store.setState({ info: { ...info, capabilities: [...info.capabilities, "internet"] } });
+    });
+    renderIn(
+      h,
+      <TooltipProvider>
+        <ConfigForm
+          mode="stopped"
+          value={{ ...defaultOptions(), network: true, internet_host: true }}
+          onChange={() => undefined}
+          dsp="lle"
+          onDsp={() => undefined}
+          face={barFace()}
+        />
+      </TooltipProvider>,
+    );
+    await screen.findByText("Screen size");
+    expect(choice()).not.toHaveAttribute("data-disabled");
+    expect(choice()).not.toHaveAttribute("aria-describedby");
+    expect(screen.queryByText(CONTENT_SAMPLE_ONLY)).toBeNull();
   });
 });
 

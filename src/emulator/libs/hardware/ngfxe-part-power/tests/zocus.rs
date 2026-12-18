@@ -3,8 +3,8 @@
 //! The battery-current gauge as the 6230's 05.50 drives it: its two accessors over the driver's table (a handle
 //! `register << 16 | mask`; a read masked and shifted down, a write read-modify-written, a write to `0x17` preceded by
 //! its byte lane in `0x16`), and the sequences its callers make — a measurement's set-up and start, the counter's
-//! restart, the period, the trim — each answered; the computation's three checks passed by the counters; the section's
-//! round trip. A level-2 test: no machine.
+//! restart, the period, the trim — each answered; the computation's three checks passed and the battery's current
+//! computed back from the counters; the section's round trip. A level-2 test: no machine.
 
 use ngfxe_emu_state::{load, save};
 use ngfxe_part_power::zocus::{REGS, ROWS, TICKS_PER_UNIT, ZERO_POINT, reg};
@@ -13,7 +13,7 @@ use ngfxe_part_power::{Zocus, zocus};
 /// The driver's read accessor (`0x2B34`): the register's bits under the mask, shifted down to bit 0.
 fn read(z: &mut Zocus, handle: u32) -> u16 {
     let (r, mask) = ((handle >> 16) as u8, handle as u16);
-    let mut v = z.read(r) & mask;
+    let mut v = z.read(r, 0) & mask;
     let mut m = mask;
     while m & 1 == 0 {
         v >>= 1;
@@ -31,7 +31,7 @@ fn write(z: &mut Zocus, handle: u32, value: u16) {
         v <<= 1;
         m >>= 1;
     }
-    let merged = (v & mask) | (z.read(r) & !mask);
+    let merged = (v & mask) | (z.read(r, 0) & !mask);
     if r == reg::TRIM {
         z.write(reg::LANE, if mask & 0xFF != 0 { 1 } else { 2 });
     }
@@ -86,7 +86,7 @@ fn a_measurement_is_set_up_and_started() {
     assert_eq!(read(&mut z, SETUP_BIT), 1);
     write(&mut z, START_BIT, 1);
     assert_eq!(read(&mut z, START_BIT), 1);
-    assert_eq!(z.read(reg::SETUP), 0x0040);
+    assert_eq!(z.read(reg::SETUP, 0), 0x0040);
 }
 
 /// The counter's restart (`0xBF584`, `0xC05E2`): its enable read, cleared and set; read back 1.
@@ -100,7 +100,7 @@ fn the_counter_restarts() {
     // the other bits of the register untouched
     write(&mut z, 0x0005_FFFF, 0x1234);
     write(&mut z, ENABLE_BIT, 0);
-    assert_eq!(z.read(reg::ENABLE), 0x1230);
+    assert_eq!(z.read(reg::ENABLE, 0), 0x1230);
 }
 
 /// The period (`0xBF50E`): 1000 ms is 19 units of 50 less one, written and read back; the register is 8 bits wide.
@@ -111,7 +111,7 @@ fn the_period_reads_back() {
     write(&mut z, PERIOD, units(1000));
     assert_eq!(read(&mut z, PERIOD), 19);
     z.write(reg::PERIOD, 0x1FF);
-    assert_eq!(z.read(reg::PERIOD), 0xFF);
+    assert_eq!(z.read(reg::PERIOD, 0), 0xFF);
 }
 
 /// The trim (`0xBF574`): `0x17`'s high byte written — its lane, 2, in `0x16` first — and read back.
@@ -120,27 +120,50 @@ fn the_trim_reads_back_its_high_byte() {
     let mut z = Zocus::new(4);
     write(&mut z, TRIM_HIGH, 0xA5);
     assert_eq!(read(&mut z, TRIM_HIGH), 0xA5);
-    assert_eq!(z.read(reg::LANE), 2);
-    assert_eq!(z.read(reg::TRIM), 0xA500);
+    assert_eq!(z.read(reg::LANE, 0), 2);
+    assert_eq!(z.read(reg::TRIM, 0), 0xA500);
 }
 
-/// The computation (`0xBF404`) answers an error for `0x15` zero (32766), for `0x0F` outside `0x449..0xA6F` (32765)
-/// and, in its accumulated mode, for `0x0E` zero or past `0xFFFF − 0x0F` (32767): the counters pass all three, and the
-/// accumulated count is the zero point.
+/// The computation (`0xBF404`) as the driver makes it: the accumulated current in mA, and one unit's; `None` where it
+/// answers an error (`0x15` zero, `0x0F` outside `0x449..0xA6F`, `0x0E` zero or past `0xFFFF − 0x0F`).
+fn computed(z: &mut Zocus, ma: i32) -> Option<(i32, i32)> {
+    let get = |z: &mut Zocus, r| z.read(r, ma);
+    let (count, reference) = (get(z, reg::COUNT), get(z, reg::REFERENCE));
+    let (samples, period) = (get(z, reg::SAMPLES), get(z, reg::PERIOD));
+    if samples == 0
+        || !(0x449..0xA6F).contains(&reference)
+        || count == 0
+        || u32::from(count) > 0xFFFF - u32::from(reference)
+    {
+        return None;
+    }
+    let round = |x: f64| if x > 0.0 { (x + 0.5) as i32 } else { (x - 0.5) as i32 };
+    let n = f64::from((u32::from(period) + 1) * u32::from(reference));
+    let long = (f64::from(count) - f64::from(0x7FFF)) * 1100.0 / n - 1100.0 / 1024.0;
+    let short = (f64::from(samples) / f64::from(reference) - 0.5) * 2200.0 - 1100.0 / 1024.0;
+    Some((round(long), round(short)))
+}
+
+/// The counters pass the computation's checks and give it back the battery's current, out of the battery and into it,
+/// whatever the period; one unit's count is coarser, a count in 1.3 mA.
 #[test]
-fn the_counters_pass_the_computations_checks() {
+fn the_driver_computes_the_current_the_battery_has() {
     let mut z = Zocus::new(4);
-    let (count, reference, samples) = (read(&mut z, COUNT), read(&mut z, REFERENCE), read(&mut z, SAMPLES));
-    assert_ne!(samples, 0);
-    assert!(u32::from(reference).wrapping_add(0xFFFF_FBB7) < 0x626);
-    assert!(count != 0 && u32::from(count) <= 0xFFFF - u32::from(reference));
-    assert_eq!(
-        (count, reference, samples),
-        (ZERO_POINT, TICKS_PER_UNIT, TICKS_PER_UNIT)
-    );
-    // the period changes no counter
-    write(&mut z, PERIOD, 9);
-    assert_eq!(read(&mut z, COUNT), ZERO_POINT);
+    for units in [1u16, 20] {
+        write(&mut z, PERIOD, units - 1);
+        for ma in [0, 1, 15, 250, 900, -1, -54, -543] {
+            let (long, short) = computed(&mut z, ma).expect("no error");
+            assert_eq!(long, ma, "over {units} unit(s)");
+            assert!((short - ma).abs() <= 2, "{short} of {ma} from one unit");
+        }
+    }
+    // past its range it stays inside what the driver takes
+    for ma in [5000, -5000] {
+        assert!(computed(&mut z, ma).is_some());
+    }
+    assert_eq!(read(&mut z, REFERENCE), TICKS_PER_UNIT);
+    assert!(read(&mut z, COUNT) > ZERO_POINT, "the gauge's own offset");
+    assert!(read(&mut z, SAMPLES) >= TICKS_PER_UNIT / 2);
 }
 
 /// A write to a read-only register is dropped and counted; a register with no row reads 0 and drops writes, counted.
@@ -149,10 +172,11 @@ fn read_only_and_unknown_registers() {
     let mut z = Zocus::new(4);
     z.write(reg::COUNT, 0x1234);
     z.write(0x00, 0x5555);
-    assert_eq!((z.read(reg::COUNT), z.read(0x00), z.refused()), (ZERO_POINT, 0, 2));
+    assert_ne!(z.read(reg::COUNT, 0), 0x1234);
+    assert_eq!((z.read(0x00, 0), z.refused()), (0, 2));
     z.write(0x03, 7);
     z.write(0x1F, 7);
-    assert_eq!((z.read(0x03), z.read(0x18), z.unknown()), (0, 0, 4));
+    assert_eq!((z.read(0x03, 0), z.read(0x18, 0), z.unknown()), (0, 0, 4));
     assert_eq!(z.device(), 4);
     let mut line = String::new();
     z.report(&mut line).unwrap();

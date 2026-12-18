@@ -240,6 +240,19 @@ pub trait Executor<G: Guest> {
         let _ = copied;
         self.make_away(id, job)
     }
+    /// Its makings and compiles in flight: handed off and not done yet (a block's code not ready, a making not back).
+    /// None by default.
+    fn in_flight(&self) -> usize {
+        0
+    }
+    /// Waits up to `budget_us` microseconds for one in flight to be done, where it can wait (the desktop's compiler
+    /// threads; the browser's answers come between the worker's turns, so there it only takes in what is done), then
+    /// takes in every one done; the makings among them wait for [`Executor::made`]. Returns how many are still in
+    /// flight ([`Executor::in_flight`]). Waits for nothing by default.
+    fn settle(&mut self, budget_us: u64) -> usize {
+        let _ = budget_us;
+        self.in_flight()
+    }
 }
 
 /// The reason a dispatcher counts for a [`Made::Lost`] (the ARM's).
@@ -277,5 +290,11 @@ impl<G: Guest, E: Executor<G> + ?Sized> Executor<G> for alloc::boxed::Box<E> {
     }
     fn make_copied(&mut self, id: u64, copied: G::Copied, job: Job<G::Block>) -> bool {
         (**self).make_copied(id, copied, job)
+    }
+    fn in_flight(&self) -> usize {
+        (**self).in_flight()
+    }
+    fn settle(&mut self, budget_us: u64) -> usize {
+        (**self).settle(budget_us)
     }
 }

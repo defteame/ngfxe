@@ -14,11 +14,13 @@
 //! ([`WasmOptions::in_function`]). A bundle whose fetch misses the Lead3's instruction cache fills it through the
 //! module's `fill` import and runs on (`ngfxe_xlat::ir::Inst::Fill`). Blocks may be made on a second worker
 //! ([`Host::maker`], [`crate::maker`]); a making it can no longer answer comes back as [`Made::Lost`] and is made again
-//! later. Hot blocks are lowered again into group functions of their own ([`WasmOptions::regroup_after`]).
+//! later. Hot blocks are lowered again into group functions of their own ([`WasmOptions::regroup_after`]), which go in
+//! one at a time ([`WasmOptions::regroup_every`]).
 
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 use core::marker::PhantomData;
+use core::ops::Range;
 
 use ngfxe_xlat::exec::abi::{chain_exit, chain_point};
 use ngfxe_xlat::exec::{self as xe, Caps, Ctx, Executor, HeldLink, Job, Link, Made, Safe};
@@ -28,7 +30,7 @@ use ngfxe_xlat::ir::Func;
 use ngfxe_xlat::wire::Wire;
 use wasm_encoder::Function;
 
-use crate::lower::{CELL_CHECKS, Cell, Frag, GroupBlock, Lowering, frag, lower_group, module, module_named};
+use crate::lower::{CELL_CHECKS, Cell, Frag, GroupBlock, Lowering, frag, lower_group, module_named};
 
 /// JavaScriptCore's `maximumOMGCandidateCost`: a function whose code passes this many bytes never leaves its baseline
 /// tier for the optimising one (WebKit's `BBQJIT` and `WasmOperations`' tier-up checks, Safari 26).
@@ -42,9 +44,17 @@ pub const GROUP_BYTES: u32 = 96_000;
 /// code is made.
 pub const REGROUP_AFTER: u64 = 15_000_000;
 
+/// The default [`WasmOptions::regroup_every`]: about 0.3 guest seconds of a call.
+pub const REGROUP_EVERY: u64 = 250_000;
+
 /// The most bytes a block's case and a chain point's link add to a group function (`crate::lower::lower_group`).
 const CASE_BYTES: usize = 24;
 const LINK_BYTES: usize = 40;
+
+/// The most bytes block `f` takes in a group function, with `links` chain points.
+fn size_of_case(f: &Frag, links: usize) -> usize {
+    f.len() + CASE_BYTES + LINK_BYTES * links
+}
 
 /// What a host did with a module ([`Host::submit`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -154,6 +164,10 @@ pub struct WasmOptions {
     /// mixes hot and cold blocks, so this keeps hot code dense. Again after four times as many entries, up to
     /// [`WasmOptions::regroup_rounds`] placements. 0: never (lowered code is then not kept).
     pub regroup_after: u64,
+    /// The block entries between two functions of a placement ([`WasmOptions::regroup_after`]), each function a module
+    /// of its own. An engine compiles a function at its first entry, on the thread that runs the machine, so a whole
+    /// placement at once holds the machine up for half a second. 0: at once, in one module.
+    pub regroup_every: u64,
     /// The share of the entries counted the blocks placed again hold, per mille ([`WasmOptions::regroup_after`]).
     pub regroup_share: u32,
     /// How many placements ([`WasmOptions::regroup_after`]).
@@ -174,6 +188,7 @@ impl Default for WasmOptions {
             in_function: true,
             warm_ahead: Some(0),
             regroup_after: REGROUP_AFTER,
+            regroup_every: REGROUP_EVERY,
             regroup_share: 990,
             regroup_rounds: 1,
         }
@@ -199,6 +214,15 @@ enum Slot {
     Ready(u32, u32),
     /// Its module failed: the interpreter (or its safe code) runs it.
     Failed(Option<xe::Code>),
+}
+
+/// The module of `bodies` (named when `names` says), with the first `optional` optional imports
+/// (`lower::optional_imports`: its functions lowered that many places on).
+fn assemble(bodies: &[Function], names: Option<(&str, &[alloc::string::String])>, optional: u32) -> Vec<u8> {
+    if optional == 0 {
+        return module_named(bodies, names);
+    }
+    crate::lower::module_with(bodies, names, optional)
 }
 
 /// A link's checks as a cell holds them ([`Cell::checks`]), when a group function's code can make them: at most
@@ -231,6 +255,26 @@ fn cell_checks<G: Guest>(h: &HeldLink) -> Option<[[u32; 4]; CELL_CHECKS]> {
         *o = [off as u32, c.mask, c.value, u32::from(c.ne)];
     }
     Some(out)
+}
+
+/// Blocks of these `sizes` (in bytes of code) divided into functions: consecutive blocks while they fit `cap` bytes, a
+/// block over it alone; 0: each block alone.
+fn functions_of(sizes: &[usize], cap: usize) -> Vec<Range<usize>> {
+    let mut groups: Vec<Range<usize>> = Vec::new();
+    let mut start = 0;
+    let mut size = 0;
+    for (i, &b) in sizes.iter().enumerate() {
+        if i > start && (cap == 0 || size + b > cap) {
+            groups.push(start..i);
+            start = i;
+            size = 0;
+        }
+        size += b;
+    }
+    if start < sizes.len() {
+        groups.push(start..sizes.len());
+    }
+    groups
 }
 
 /// What the executor did.
@@ -289,9 +333,9 @@ pub struct Stats {
     pub regroup_functions: u64,
     /// Their modules' bytes.
     pub regroup_bytes: u64,
-    /// The links set in a function's code after the last one.
+    /// The links between the blocks placed that their functions' code follows.
     pub regroup_links: u64,
-    /// The links among the blocks the last one placed, and those of them a function's code can follow
+    /// The links among the blocks the placements chose, and those of them a function's code can follow
     /// ([`Cell`]'s form).
     pub regroup_among: u64,
     /// See [`Stats::regroup_among`].
@@ -328,14 +372,18 @@ pub struct WasmExec<G: Guest, H: Host<G>> {
     /// ([`WasmOptions::regroup_after`]; `None`/empty when not kept).
     kept: Vec<Option<Frag>>,
     sites: Vec<Vec<u16>>,
+    /// The functions of the placement under way that are still to go in, the next one last: their blocks' slots.
+    parts: Vec<Vec<u32>>,
     /// Each block's entries by the executor's run since the last placement, the entries counted in all, the count the
-    /// next placement waits for, and the placements made.
+    /// next placement (or the next function of the one under way) waits for, and the placements made.
     heat: Vec<u32>,
     counted: u64,
     next_regroup: u64,
     regroups: u32,
     /// Whether the blocks' code is kept and their entries counted: until the last placement (then let go).
     keeping: bool,
+    /// The maker's answers taken in by [`Executor::settle`] and not handed to the dispatcher yet ([`Executor::made`]).
+    answers: Vec<(u64, Vec<u8>)>,
     guest: PhantomData<G>,
 }
 
@@ -376,11 +424,13 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
             reasons: ngfxe_xlat::wire::Reasons::default(),
             kept: Vec::new(),
             sites: Vec::new(),
+            parts: Vec::new(),
             heat: Vec::new(),
             counted: 0,
             next_regroup: opts.regroup_after,
             regroups: 0,
             keeping: opts.regroup_after != 0 && opts.regroup_rounds != 0 && opts.in_function && opts.lowering.chain,
+            answers: Vec::new(),
             guest: PhantomData,
         }
     }
@@ -415,6 +465,12 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
     #[must_use]
     pub fn waiting(&self) -> usize {
         self.queue.len() + self.later.iter().filter(|l| !l.2).map(|l| l.1.len()).sum::<usize>()
+    }
+
+    /// Functions of the hot blocks' placement under way that are still to go in ([`WasmOptions::regroup_every`]).
+    #[must_use]
+    pub fn to_place(&self) -> usize {
+        self.parts.len()
     }
 
     /// Takes in the modules the host finished elsewhere.
@@ -524,6 +580,9 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
     /// [`WasmOptions::group_bytes`]: its bytes, where each block lands, and its functions.
     fn module_of(&mut self, slots: &[u32], frags: &[&Frag], chains: &[Vec<u16>]) -> (Vec<u8>, Vec<Place>, u32) {
         let lowering = self.opts.lowering;
+        // a module whose blocks call the coprocessor or the long far read imports those calls too, after the others:
+        // its functions as many places on
+        let optional = crate::lower::optional_imports(frags);
         let linked = self.in_function();
         // each block's chain points' exits and cells, for its function's code
         let cells: Vec<Vec<(i64, u32)>> = slots
@@ -544,26 +603,13 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
                     .collect()
             })
             .collect();
-        // the groups: consecutive blocks while their code fits the budget (a block over it alone)
-        let cap = self.opts.group_bytes as usize;
-        let mut groups: Vec<core::ops::Range<usize>> = Vec::new();
-        let mut start = 0;
-        let mut size = 0;
-        for (i, f) in frags.iter().enumerate() {
-            let b = f.len() + CASE_BYTES + LINK_BYTES * cells[i].len();
-            if b > JSC_OMG_LIMIT {
-                self.stats.oversize += 1;
-            }
-            if i > start && (cap == 0 || size + b > cap) {
-                groups.push(start..i);
-                start = i;
-                size = 0;
-            }
-            size += b;
-        }
-        if start < frags.len() {
-            groups.push(start..frags.len());
-        }
+        let sizes: Vec<usize> = frags
+            .iter()
+            .zip(&cells)
+            .map(|(f, c)| size_of_case(f, c.len()))
+            .collect();
+        self.stats.oversize += sizes.iter().filter(|&&b| b > JSC_OMG_LIMIT).count() as u64;
+        let groups = functions_of(&sizes, self.opts.group_bytes as usize);
         let mut places: Vec<Place> = Vec::with_capacity(slots.len());
         let mut bodies: Vec<Function> = Vec::with_capacity(groups.len());
         for (g, r) in groups.iter().enumerate() {
@@ -578,7 +624,7 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
                     cells: &cells[i],
                 })
                 .collect();
-            bodies.push(lower_group::<G>(&blocks, g as u32, lowering));
+            bodies.push(lower_group::<G>(&blocks, g as u32 + optional, lowering));
             self.stats.largest = self.stats.largest.max(r.len() as u32);
         }
         let bytes = if self.opts.names {
@@ -587,26 +633,45 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
                 .iter()
                 .map(|r| alloc::format!("m{m}s{}k{}", slots[r.start], r.len()))
                 .collect();
-            module_named(&bodies, Some((&alloc::format!("x{m}"), &names)))
+            assemble(&bodies, Some((&alloc::format!("x{m}"), &names)), optional)
         } else {
-            module(&bodies)
+            assemble(&bodies, None, optional)
         };
         (bytes, places, bodies.len() as u32)
     }
 
-    /// Places the hot blocks together again in a module of their own ([`WasmOptions::regroup_after`]).
+    /// The hot blocks placed together again ([`WasmOptions::regroup_after`]): chosen and divided into functions once,
+    /// then a function placed at each turn, [`WasmOptions::regroup_every`] entries apart.
     fn regroup(&mut self) {
-        self.regroups += 1;
-        // the next placement after four times as many entries
-        let next = self
-            .opts
-            .regroup_after
-            .saturating_mul(4u64.saturating_pow(self.regroups));
-        self.next_regroup = if self.regroups < self.opts.regroup_rounds {
-            self.counted.saturating_add(next)
+        if self.parts.is_empty() {
+            self.choose();
+        }
+        if let Some(slots) = self.parts.pop() {
+            self.place_function(&slots);
+        }
+        if !self.parts.is_empty() {
+            self.next_regroup = self.counted.saturating_add(self.opts.regroup_every);
+        } else if self.regroups < self.opts.regroup_rounds {
+            // the next placement after four times as many entries
+            let next = self
+                .opts
+                .regroup_after
+                .saturating_mul(4u64.saturating_pow(self.regroups));
+            self.next_regroup = self.counted.saturating_add(next);
         } else {
-            u64::MAX
-        };
+            // after the last placement the blocks' code and their counts are let go
+            self.next_regroup = u64::MAX;
+            self.keeping = false;
+            self.kept = Vec::new();
+            self.sites = Vec::new();
+            self.heat = Vec::new();
+        }
+    }
+
+    /// Chooses a placement's blocks by their entries since the last one, puts them in order and divides them into the
+    /// functions to place (none where no block was entered).
+    fn choose(&mut self) {
+        self.regroups += 1;
         let t0 = self.host.now();
         let n = self.slots.len();
         let placeable = |s: usize, me: &Self| {
@@ -682,34 +747,54 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
             *h = 0;
         }
         if order.is_empty() {
-            if self.next_regroup == u64::MAX {
-                self.keeping = false;
-                self.kept = Vec::new();
-                self.sites = Vec::new();
-                self.heat = Vec::new();
-            }
             return;
         }
+        for &s in &order {
+            for (to, h) in self.links.get(s).into_iter().flatten().step_by(ways).flatten() {
+                if hot.get(*to as usize).copied().unwrap_or(false) {
+                    self.stats.regroup_among += 1;
+                    self.stats.regroup_formable += u64::from(cell_checks::<G>(h).is_some());
+                }
+            }
+        }
+        self.stats.regroups += 1;
+        self.stats.regrouped += order.len() as u64;
         let slots: Vec<u32> = order.iter().map(|&s| s as u32).collect();
+        self.parts = if self.opts.regroup_every == 0 {
+            alloc::vec![slots]
+        } else {
+            let sizes: Vec<usize> = order
+                .iter()
+                .map(|&s| {
+                    let links = self.cells.get(s).map_or(0, |c| c.len());
+                    self.kept
+                        .get(s)
+                        .and_then(Option::as_ref)
+                        .map_or(0, |f| size_of_case(f, links))
+                })
+                .collect();
+            functions_of(&sizes, self.opts.group_bytes as usize)
+                .into_iter()
+                .rev()
+                .map(|r| slots[r].to_vec())
+                .collect()
+        };
+        self.stats.lower_s += self.host.now() - t0;
+    }
+
+    /// Places the blocks `slots` of a placement together in a module of their own, from their code kept.
+    fn place_function(&mut self, slots: &[u32]) {
+        let t0 = self.host.now();
         let kept = core::mem::take(&mut self.kept);
         let sites = core::mem::take(&mut self.sites);
-        let frags: Vec<&Frag> = order.iter().filter_map(|&s| kept[s].as_ref()).collect();
-        let chains: Vec<Vec<u16>> = order.iter().map(|&s| sites[s].clone()).collect();
-        let (bytes, places, nf) = self.module_of(&slots, &frags, &chains);
+        let frags: Vec<&Frag> = slots.iter().filter_map(|&s| kept[s as usize].as_ref()).collect();
+        let chains: Vec<Vec<u16>> = slots.iter().map(|&s| sites[s as usize].clone()).collect();
+        let (bytes, places, nf) = self.module_of(slots, &frags, &chains);
         drop(frags);
         self.kept = kept;
         self.sites = sites;
-        self.stats.regroups += 1;
-        self.stats.regrouped += slots.len() as u64;
         self.stats.regroup_functions += u64::from(nf);
         self.stats.regroup_bytes += bytes.len() as u64;
-        // after the last placement the blocks' code and their counts are let go
-        if self.next_regroup == u64::MAX {
-            self.keeping = false;
-            self.kept = Vec::new();
-            self.sites = Vec::new();
-            self.heat = Vec::new();
-        }
         self.stats.lower_s += self.host.now() - t0;
         let t1 = self.host.now();
         let r = self.host.submit(bytes, nf);
@@ -721,46 +806,35 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
     }
 
     /// Moves a placement's blocks ([`WasmExec::regroup`]) to their new table indices unless its module failed, then
-    /// writes every block's cells again.
+    /// writes the cells of the links from them and to them again: a block's cells name its successors' cases in the
+    /// function it is in now, so no link may lead to its code in the function it left.
     fn place_again(&mut self, places: &[Place], r: Result<u32, &'static str>) {
         let Ok(base) = r else {
             self.stats.failed += 1;
             return;
         };
+        let mut moved = alloc::vec![false; self.slots.len()];
         for &(s, func, entry) in places {
             if let Some(slot @ Slot::Ready(..)) = self.slots.get_mut(s as usize) {
                 *slot = Slot::Ready(base + func, entry);
+                moved[s as usize] = true;
             }
         }
+        let ways = self.ways();
         let (a, b) = (self.stats.in_function, self.stats.across);
         for s in 0..self.slots.len() {
-            if matches!(self.slots[s], Slot::Ready(..)) {
-                for p in 0..self.links.get(s).map_or(0, Vec::len) / self.ways() {
+            if !matches!(self.slots[s], Slot::Ready(..)) {
+                continue;
+            }
+            for p in 0..self.links.get(s).map_or(0, Vec::len) / ways {
+                let to = self.links[s][p * ways].as_ref().map(|l| l.0 as usize);
+                if moved[s] || to.is_some_and(|t| moved.get(t).copied().unwrap_or(false)) {
                     self.write_cell(s, p);
                 }
             }
         }
-        self.stats.regroup_links = self.stats.in_function - a;
+        self.stats.regroup_links += self.stats.in_function - a;
         (self.stats.in_function, self.stats.across) = (a, b);
-        // the links among the blocks placed, and those a function's code can follow
-        let mut placed = alloc::vec![false; self.slots.len()];
-        for &(s, _, _) in places {
-            if let Some(p) = placed.get_mut(s as usize) {
-                *p = true;
-            }
-        }
-        let (mut among, mut formable) = (0, 0);
-        let ways = self.ways();
-        for &(s, _, _) in places {
-            for (to, h) in self.links.get(s as usize).into_iter().flatten().step_by(ways).flatten() {
-                if placed.get(*to as usize).copied().unwrap_or(false) {
-                    among += 1;
-                    formable += u64::from(cell_checks::<G>(h).is_some());
-                }
-            }
-        }
-        self.stats.regroup_among = among;
-        self.stats.regroup_formable = formable;
     }
 
     /// Places a module's blocks at their table indices (`base` + the function's index) and entries, or marks them
@@ -947,7 +1021,12 @@ impl<G: Wire, H: Host<G>> Executor<G> for WasmExec<G, H> {
     /// The maker's answers: a block slotted with its code lowered there; a making lost made again later
     /// ([`Made::Lost`]).
     fn made(&mut self, out: &mut Vec<xe::MadeBack<G::Block, Code>>) {
-        while let Some((id, bytes)) = self.host.made() {
+        // those settle took in first, then the host's since, in the order they came
+        let mut held = core::mem::take(&mut self.answers);
+        while let Some(a) = self.host.made() {
+            held.push(a);
+        }
+        for (id, bytes) in held {
             let t0 = self.host.now();
             self.stats.answer_bytes += bytes.len() as u64;
             let got = if bytes.is_empty() {
@@ -972,6 +1051,28 @@ impl<G: Wire, H: Host<G>> Executor<G> for WasmExec<G, H> {
                 }
             }
         }
+    }
+
+    /// The makings the maker has not answered, the blocks waiting for a module and those whose module compiles
+    /// elsewhere.
+    fn in_flight(&self) -> usize {
+        let answered =
+            self.stats.away_blocks + self.stats.away_other + self.stats.away_lost + self.answers.len() as u64;
+        let makings = usize::try_from(self.stats.jobs.saturating_sub(answered)).unwrap_or(usize::MAX);
+        makings + self.waiting()
+    }
+
+    /// Never waits (the maker's answers and the engine's compiles come between the worker's turns): hands every block
+    /// waiting for a module to the host, takes in the modules it finished and holds the maker's answers back for
+    /// [`Executor::made`].
+    fn settle(&mut self, budget_us: u64) -> usize {
+        let _ = budget_us;
+        self.flush();
+        self.poll();
+        while let Some(a) = self.host.made() {
+            self.answers.push(a);
+        }
+        self.in_flight()
     }
 
     fn ready(&mut self, code: &Code) -> bool {
@@ -1168,12 +1269,13 @@ impl<G: Wire, H: Host<G>> Executor<G> for WasmExec<G, H> {
             writeln!(
                 out,
                 "xlat      wasm: hot blocks placed together again: {} time(s), {} block(s) into {} \
-                 function(s) ({} bytes); {} link(s) in a function's code after the last, of {} among the blocks it placed \
-                 ({} of the cells' form); {} entries counted by the run",
+                 function(s) ({} bytes), {} function(s) still to go in; {} link(s) in their code, of {} among these \
+                 blocks ({} of the cells' form); {} entries counted by the run",
                 s.regroups,
                 s.regrouped,
                 s.regroup_functions,
                 s.regroup_bytes,
+                self.to_place(),
                 s.regroup_links,
                 s.regroup_among,
                 s.regroup_formable,
@@ -1190,5 +1292,365 @@ impl<G: Wire, H: Host<G>> Executor<G> for WasmExec<G, H> {
             )?;
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::vec;
+
+    use ngfxe_xlat::frame::NCTR;
+    use ngfxe_xlat::ir::{Bin, Inst, Val};
+    use ngfxe_xlat_testkit::toy::{R, Toy};
+
+    use super::*;
+
+    /// A host that takes every module, at the next free indices of the table, with no engine behind it.
+    #[derive(Default)]
+    struct Table {
+        next: u32,
+        /// Each module's functions.
+        modules: Vec<u32>,
+    }
+
+    impl Host<Toy> for Table {
+        fn instantiate(&mut self, _: &[u8], n: u32) -> Result<u32, &'static str> {
+            let base = self.next;
+            self.next += n;
+            self.modules.push(n);
+            Ok(base)
+        }
+
+        fn call(&mut self, _: u32, _: u32, _: &mut Ctx<'_, Toy>) -> i64 {
+            0
+        }
+    }
+
+    type Exec = WasmExec<Toy, Table>;
+
+    /// A block of two chain points, `k` setting its size.
+    fn block(k: usize) -> Func {
+        let mut body = vec![Inst::Bin(0, Bin::Add, Val::V(0), Val::C(1)); 1 + k % 7];
+        body.push(Inst::If(Val::V(0), vec![Inst::Exit(1)], vec![]));
+        body.push(Inst::Exit(2));
+        Func {
+            nvars: 1,
+            prologue: vec![Inst::Load(0, R[0])],
+            body,
+            epilogue: vec![Inst::Store(R[0], Val::V(0))],
+            chains: vec![1, 2],
+            ..Func::default()
+        }
+    }
+
+    fn link<H: Host<Toy>>(x: &mut WasmExec<Toy, H>, from: Code, point: usize, to: Code) {
+        x.set_link(
+            &from,
+            point,
+            0,
+            Some(Link {
+                to: &to,
+                entry: 0,
+                need: 1,
+                delta: [0; NCTR],
+                generation: 1,
+                edge_need: 0,
+                token: u64::from(to.0),
+                target: u64::from(to.0) + 1,
+                checks: &[],
+                fetched: &[],
+                instr: 1,
+            }),
+        );
+    }
+
+    /// The blocks of [`linked`].
+    const BLOCKS: usize = 60;
+
+    /// Blocks in the table, linked and entered, a quarter of them never, the placement due.
+    fn linked(every: u64) -> Exec {
+        linked_on(Table::default(), every)
+    }
+
+    /// [`linked`] on `host`, its modules back ([`WasmExec::poll`]) before the blocks are linked.
+    fn linked_on<H: Host<Toy>>(host: H, every: u64) -> WasmExec<Toy, H> {
+        let mut x = WasmExec::new(
+            host,
+            WasmOptions {
+                batch: 7,
+                group_bytes: 2_000,
+                regroup_after: 1,
+                regroup_every: every,
+                regroup_share: 950,
+                ..WasmOptions::default()
+            },
+        );
+        let codes: Vec<Code> = (0..BLOCKS).map(|k| x.compile(&block(k))).collect();
+        x.flush();
+        x.poll();
+        for k in 0..BLOCKS {
+            link(&mut x, codes[k], 0, codes[(k * 7 + 1) % BLOCKS]);
+            link(&mut x, codes[k], 1, codes[(k + 3) % BLOCKS]);
+        }
+        for (k, h) in x.heat.iter_mut().enumerate() {
+            *h = if k % 4 == 3 { 0 } else { 1 + (k as u32 * 37) % 100 };
+        }
+        x.counted = 1;
+        x
+    }
+
+    /// A link is in its cell when both its blocks are in one function, at the successor's case there, and in none else.
+    fn cells_hold<H: Host<Toy>>(x: &WasmExec<Toy, H>) {
+        for s in 0..x.slots.len() {
+            for (p, cell) in x.cells[s].iter().enumerate() {
+                let to = x.links[s][p * x.ways()].as_ref().map(|l| l.0 as usize);
+                let case = match (&x.slots[s], to.map(|t| &x.slots[t])) {
+                    (Slot::Ready(here, _), Some(Slot::Ready(there, case))) if here == there => Some(*case),
+                    _ => None,
+                };
+                let got = (cell.generation != 0).then_some(cell.case);
+                assert_eq!(got, case, "block {s}, chain point {p}");
+            }
+        }
+    }
+
+    /// Each block's function and case.
+    fn places<H: Host<Toy>>(x: &WasmExec<Toy, H>) -> Vec<Option<(u32, u32)>> {
+        x.slots
+            .iter()
+            .map(|s| match s {
+                Slot::Ready(f, e) => Some((*f, *e)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// The placement's next turn.
+    fn turn<H: Host<Toy>>(x: &mut WasmExec<Toy, H>) {
+        x.counted = x.counted.max(x.next_regroup);
+        x.regroup();
+        cells_hold(x);
+    }
+
+    #[test]
+    fn a_placement_a_function_at_a_time_ends_as_the_whole_at_once() {
+        let mut whole = linked(0);
+        let before = places(&whole);
+        turn(&mut whole);
+        assert!(!whole.regrouping(), "the whole in one turn");
+        let functions = whole.stats.regroup_functions;
+        assert!(functions > 3 && whole.stats.regroup_links > 3, "{:?}", whole.stats);
+        assert_eq!(whole.host.modules.last(), Some(&(functions as u32)));
+
+        let mut parts = linked(10);
+        assert_eq!(places(&parts), before);
+        let mut turns = 0;
+        while parts.regrouping() {
+            let due = parts.next_regroup;
+            turn(&mut parts);
+            turns += 1;
+            assert_eq!(parts.host.modules.last(), Some(&1), "a function a module");
+            assert!(!parts.regrouping() || parts.next_regroup == due + 10);
+        }
+        assert_eq!(turns, functions);
+        assert_eq!(places(&parts), places(&whole));
+        assert_eq!(parts.cells, whole.cells);
+        assert_eq!(parts.stats.regrouped, whole.stats.regrouped);
+        assert_eq!(parts.stats.regroup_links, whole.stats.regroup_links);
+        assert_eq!(parts.stats.in_function, whole.stats.in_function);
+    }
+
+    #[test]
+    fn blocks_made_and_linked_between_a_placements_turns_stay_whole() {
+        let mut x = linked(1);
+        let mut made = Vec::new();
+        while x.regrouping() {
+            turn(&mut x);
+            let c = x.compile(&block(made.len()));
+            cells_hold(&x);
+            x.flush();
+            link(&mut x, c, 0, Code(made.len() as u32));
+            link(&mut x, Code(made.len() as u32), 1, c);
+            if let Some(&last) = made.last() {
+                link(&mut x, c, 1, last);
+            }
+            cells_hold(&x);
+            made.push(c);
+        }
+        assert!(made.len() > 3);
+        assert!(x.kept.is_empty() && x.sites.is_empty() && x.parts.is_empty());
+    }
+
+    /// The table's host compiling elsewhere ([`Submit::Later`]), as a page's maker does: a module handed over goes
+    /// into the table only when [`Host::poll`] gives it back, at most `ready` of them, the last handed over first when
+    /// `lifo`.
+    #[derive(Default)]
+    struct Away {
+        table: Table,
+        /// Each module handed over and not back yet: its ticket and functions.
+        out: Vec<(u32, u32)>,
+        tickets: u32,
+        ready: usize,
+        lifo: bool,
+    }
+
+    impl Away {
+        /// A host whose modules come back at once until [`Away::ready`] says otherwise.
+        fn new(lifo: bool) -> Self {
+            Self {
+                ready: usize::MAX,
+                lifo,
+                ..Self::default()
+            }
+        }
+    }
+
+    impl Host<Toy> for Away {
+        fn instantiate(&mut self, m: &[u8], n: u32) -> Result<u32, &'static str> {
+            self.table.instantiate(m, n)
+        }
+
+        fn submit(&mut self, _: Vec<u8>, n: u32) -> Submit {
+            self.tickets += 1;
+            self.out.push((self.tickets, n));
+            Submit::Later(self.tickets)
+        }
+
+        fn poll(&mut self) -> Option<(u32, Result<u32, &'static str>)> {
+            if self.ready == 0 || self.out.is_empty() {
+                return None;
+            }
+            self.ready -= 1;
+            let (ticket, n) = if self.lifo { self.out.pop()? } else { self.out.remove(0) };
+            Some((ticket, self.table.instantiate(&[], n)))
+        }
+
+        fn call(&mut self, _: u32, _: u32, _: &mut Ctx<'_, Toy>) -> i64 {
+            0
+        }
+    }
+
+    /// The blocks that share a function, each with its case, whatever the function's index.
+    fn together<H: Host<Toy>>(x: &WasmExec<Toy, H>) -> Vec<Vec<(usize, u32)>> {
+        let mut by: alloc::collections::BTreeMap<u32, Vec<(usize, u32)>> = alloc::collections::BTreeMap::new();
+        for (s, p) in places(x).into_iter().enumerate() {
+            if let Some((f, e)) = p {
+                by.entry(f).or_default().push((s, e));
+            }
+        }
+        let mut v: Vec<Vec<(usize, u32)>> = by.into_values().collect();
+        v.sort();
+        v
+    }
+
+    #[test]
+    fn a_placement_whose_modules_come_back_later_ends_as_the_whole_at_once() {
+        let mut whole = linked(0);
+        turn(&mut whole);
+        for lifo in [false, true] {
+            let mut x = linked_on(Away::new(lifo), 10);
+            x.host.ready = 0;
+            let mut turns = 0;
+            while x.regrouping() {
+                let before = places(&x);
+                turn(&mut x);
+                assert_eq!(places(&x), before, "nothing moves before its module is back");
+                turns += 1;
+                // two of every three turns' modules back, the rest at the end
+                if turns % 3 == 0 {
+                    x.host.ready = 2;
+                    x.poll();
+                    cells_hold(&x);
+                }
+            }
+            assert!(!x.later.is_empty(), "modules still away when the last turn is taken");
+            x.host.ready = usize::MAX;
+            x.poll();
+            cells_hold(&x);
+            assert!(x.later.is_empty() && x.host.out.is_empty());
+            assert_eq!(together(&x), together(&whole), "lifo {lifo}");
+            if !lifo {
+                assert_eq!(places(&x), places(&whole));
+            }
+            assert_eq!(x.cells, whole.cells, "lifo {lifo}");
+            assert_eq!(x.stats.regrouped, whole.stats.regrouped);
+            assert_eq!(x.stats.in_function, whole.stats.in_function);
+        }
+    }
+
+    #[test]
+    fn blocks_made_while_modules_are_away_wait_for_theirs_and_stay_whole() {
+        for lifo in [false, true] {
+            let mut x = linked_on(Away::new(lifo), 1);
+            x.host.ready = 0;
+            let mut made = Vec::new();
+            while x.regrouping() {
+                turn(&mut x);
+                let c = x.compile(&block(made.len()));
+                x.flush();
+                assert_eq!(places(&x)[c.0 as usize], None, "its module away, the block waits");
+                link(&mut x, c, 0, Code(made.len() as u32));
+                link(&mut x, Code(made.len() as u32), 1, c);
+                if let Some(&last) = made.last() {
+                    link(&mut x, c, 1, last);
+                }
+                cells_hold(&x);
+                if made.len() % 2 == 1 {
+                    x.host.ready = 3;
+                    x.poll();
+                    cells_hold(&x);
+                }
+                made.push(c);
+            }
+            assert!(made.len() > 3);
+            x.host.ready = usize::MAX;
+            x.poll();
+            cells_hold(&x);
+            assert_eq!(x.waiting(), 0);
+            assert!(made.iter().all(|c| places(&x)[c.0 as usize].is_some()), "lifo {lifo}");
+            assert!(x.kept.is_empty() && x.sites.is_empty() && x.parts.is_empty());
+        }
+    }
+
+    #[test]
+    fn a_refused_module_leaves_its_blocks_where_they_were() {
+        /// The table's host, refusing every module from the `n`-th on.
+        struct Refusing(Table, usize);
+        impl Host<Toy> for Refusing {
+            fn instantiate(&mut self, m: &[u8], n: u32) -> Result<u32, &'static str> {
+                if self.0.modules.len() >= self.1 {
+                    return Err("refused");
+                }
+                self.0.instantiate(m, n)
+            }
+
+            fn call(&mut self, _: u32, _: u32, _: &mut Ctx<'_, Toy>) -> i64 {
+                0
+            }
+        }
+        let mut x = WasmExec::<Toy, Refusing>::new(
+            Refusing(Table::default(), 1),
+            WasmOptions {
+                regroup_after: 1,
+                regroup_every: 1,
+                ..WasmOptions::default()
+            },
+        );
+        x.compile(&block(0));
+        x.flush();
+        x.heat[0] = 1_000;
+        x.counted = 1_000;
+        x.regroup();
+        assert!(matches!(x.slots[0], Slot::Ready(0, 0)));
+        assert_eq!(x.stats.failed, 1);
+        assert!(!x.regrouping());
+    }
+
+    #[test]
+    fn blocks_are_divided_in_order_and_under_the_functions_size() {
+        assert!(functions_of(&[], 10).is_empty());
+        assert_eq!(functions_of(&[3, 3, 4, 1], 10), [0..3, 3..4]);
+        assert_eq!(functions_of(&[20, 1, 9, 20], 10), [0..1, 1..3, 3..4]);
+        assert_eq!(functions_of(&[1, 1], 0), [0..1, 1..2]);
     }
 }

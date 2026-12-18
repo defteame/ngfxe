@@ -89,7 +89,7 @@ impl Reference {
     pub(super) fn enter_reset_vector(&self, st: &mut MachineState) -> Result<(), Stop> {
         let base = u32::from(st.ivpd) << 8;
         let b0 = self.prog(base);
-        let Some(mode) = stack_config(self.cfg.model, (b0 >> 4) & 3) else {
+        let Some(mode) = stack_config(self.cfg.model, (b0 >> 4) & 3, self.cfg.knobs.lead3_fast_return) else {
             return Err(Stop::Unspecified {
                 pc: st.pc,
                 what: "a reset vector with the reserved stack configuration 11b (SPRU371F Table 4-2)",

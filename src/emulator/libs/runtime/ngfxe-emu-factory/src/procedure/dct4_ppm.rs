@@ -14,6 +14,9 @@
 //! permanent memory, which the flashing leaves erased. A product file is refused: the store's writer lays the later
 //! phones' form.
 //!
+//! The Series 30 packages are laid the same way, with another stage C ([`crate::procedure::dct4_s30`]): `build_with`
+//! is the part both share.
+//!
 //! The recipe's key names the procedure and its revision ([`REVISION`]), so a change to this lay moves only its dies.
 //! The cache's directory (`r<FACTORY_REV>`) and a published image's pair use the factory's revision
 //! ([`crate::revision_of_record`]): the last stage is the S40 procedure's, and a change to it moves these dies too.
@@ -50,7 +53,12 @@ pub fn layout(inp: &Inputs, nor: Nor) -> Result<DieLayout, FactoryError> {
             len: len32(&inp.ppm),
             areas: &w.areas,
         }),
-        content: None,
+        // the NAI file, where the recipe lays one, at its own address as a content image is
+        content: inp.nai.as_ref().map(|(bytes, at)| Placed {
+            base: at.base,
+            len: len32(bytes),
+            areas: &at.areas,
+        }),
     };
     DieLayout::of_package(&inp.mcu, nor, &areas)
         .map_err(|e| FactoryError::failed(Stage::Inputs, format!("the layout: {e}")))
@@ -64,6 +72,23 @@ pub(crate) fn build(
     opts: &Options,
     files: &Files,
     key: Key,
+) -> Result<Box<Stamp>, FactoryError> {
+    build_with(r, host, opts, files, key, (PROCEDURE, REVISION), |laid, say| {
+        make::stage_c(r, host, opts, dct4::stage_c_on(r.board.id), laid, None, say)
+    })
+}
+
+/// Makes the die of `r` by the procedure `id` of the revision `revision`, whose stage C is `stage_c` (run on the laid
+/// die): the inputs, the lay, stage C, then the cache.
+#[inline(never)]
+pub(crate) fn build_with(
+    r: &BuildRecipe,
+    host: &dyn Host,
+    opts: &Options,
+    files: &Files,
+    key: Key,
+    (id, revision): (ProcedureId, u32),
+    stage_c: impl FnOnce(&[u8], &mut Say<'_>) -> Result<make::C, FactoryError>,
 ) -> Result<Box<Stamp>, FactoryError> {
     let t0 = host.now_ms();
     let b = r.build.as_str();
@@ -87,10 +112,14 @@ pub(crate) fn build(
         Some(Pmm { flat, base }) => spec.with_pmm(dct4::names::PMM, flat).with_pmm_base(*base),
         None => spec,
     };
+    let spec = match &inp.nai {
+        Some((bytes, at)) => spec.with_content(dct4::names::NAI, bytes, at.base),
+        None => spec,
+    };
     let laid = ngfxe_fw_facade::die::lay("factory", nor, &spec)
         .map_err(|e| FactoryError::failed(Stage::Lay, format!("the laying refused: {e}")))?;
     let lay = LayStamp {
-        procedure: make::lay_label(PROCEDURE, REVISION),
+        procedure: make::lay_label(id, revision),
         window: make::placed_text(layout.window, layout.window_basis),
         content: String::new(),
         pmm_area: make::placed_text(layout.pmm, layout.pmm_basis),
@@ -100,10 +129,13 @@ pub(crate) fn build(
         "lay: the language pack at {}, the permanent memory's area {} (procedure {})",
         lay.window, lay.pmm_area, lay.procedure
     ));
+    if let Some((bytes, at)) = &inp.nai {
+        say.line(format!("lay: the NAI file, {} bytes at 0x{:08X}", bytes.len(), at.base));
+    }
     say.progress(Progress::Laid);
     let laid_die = laid.die;
     make::check_cancel(host, Stage::StageC)?;
-    let c = make::stage_c(r, host, opts, dct4::stage_c_on(r.board.id), &laid_die, None, &mut say)?;
+    let c = stage_c(&laid_die, &mut say)?;
     if opts.keep_work {
         make::keep_packs(host, b, &inp)?;
         make::write(host, &make::work(b, dct4::names::LAID), &laid_die)?;
@@ -160,6 +192,7 @@ mod tests {
                 areas: vec![(0x0158_0000, 0x0166_FFFF)],
             }),
             ucp_at: None,
+            nai: None,
             pmm: None,
             before_extract_ms: 0,
             before_extract_from: String::new(),
@@ -172,6 +205,26 @@ mod tests {
         assert_eq!((l.window.base, l.window.bytes), (0x0158_0000, 0x000F_0000));
         assert_eq!(l.content, None);
         assert_eq!((l.pmm.base, l.pmm.bytes), (0x0167_0000, 0x0018_0000));
+        // a NAI file lies where its container puts it, in its own area, beside the pack's and the store's
+        let with_nai = Inputs {
+            mcu_areas: vec![
+                (0x0100_0000, 0x0100_FFFF),
+                (0x0101_0000, 0x0157_FFFF),
+                (0x0167_0000, 0x016F_FFFF),
+            ],
+            nai: Some((
+                vec![0x4C; 0x0002_2818],
+                At {
+                    base: 0x0170_0000,
+                    areas: vec![(0x0170_0000, 0x017F_FFFF)],
+                },
+            )),
+            ..inp.clone()
+        };
+        let n = layout(&with_nai, nor).unwrap();
+        assert_eq!(n.window, l.window);
+        let content = n.content.expect("the NAI file's area");
+        assert_eq!((content.base, content.bytes), (0x0170_0000, 0x0010_0000));
         // a pack larger than its container's area
         let large = Inputs {
             ppm: vec![0x5A; 0x000F_0001],

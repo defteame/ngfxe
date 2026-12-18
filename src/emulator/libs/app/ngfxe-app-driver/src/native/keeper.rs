@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The keeper natively (`docs/architecture/apps.md#the-desktop-app`): the thread that writes a phone folder's files so
-//! the core thread never waits for a disk. The kept state's files (the die, the SIM card, the clock) change together or
-//! not at all (`ngfxe_host::files::write_together`), and other whole files go through a temporary file and a rename (what a
-//! power cut would leave); text logs are appended; `session.log` holds what the last session printed (made anew by each
+//! the core thread never waits for a disk. The kept state's files (the die, the SIM card, the clock, a memory card's pieces
+//! at its file's end) change together or not at all (`ngfxe_host::files::write_and_add_together`), and other whole files go
+//! through a temporary file and a rename (what a power cut would leave); text logs are appended; `session.log` holds what the last session printed (made anew by each
 //! phone's first line). The driver names files by `/`-separated paths ([`crate::driver::Job`]).
 //!
 //! A refusal is the driver's to say, once for all of them ([`Keeper::kept_late`], [`Keeper::refusal`]): the core thread is
@@ -44,6 +44,8 @@ pub(crate) enum Work {
         dir: PathBuf,
         /// Its files that changed, each its path in the folder and its bytes.
         files: Vec<(String, Vec<u8>)>,
+        /// What goes to the end of a file there with them (a memory card's pieces), each by its path in the folder.
+        adds: Vec<(String, ngfxe_card::Addition)>,
         /// They are all of it. Else they go with the state given before, and are refused where that was.
         all: bool,
         /// When it was given, seconds since 1970.
@@ -62,6 +64,8 @@ struct Answers {
     late: VecDeque<Result<i64, String>>,
     /// The other files'.
     refusals: Refusals,
+    /// What was to be added to a file beside the die was not.
+    beside_lost: bool,
 }
 
 /// The answers, whatever a thread that held them did.
@@ -112,6 +116,11 @@ impl Keeper {
     /// What became of a kept state given before, once (the driver's `Host::kept_late`).
     pub(crate) fn kept_late(&self) -> Option<Result<i64, String>> {
         held(&self.answers).late.pop_front()
+    }
+
+    /// Whether a file beside the die was not added to (the driver's `Host::beside_lost`).
+    pub(crate) fn beside_lost(&self) -> bool {
+        std::mem::take(&mut held(&self.answers).beside_lost)
     }
 
     /// Why another of the phone's files is refused (the driver's `Host::refusal`).
@@ -268,7 +277,13 @@ impl Writer {
                 self.replay = None;
                 self.before = None;
             }
-            Work::Persist { dir, files, all, unix } => {
+            Work::Persist {
+                dir,
+                files,
+                adds,
+                all,
+                unix,
+            } => {
                 // a log that is refused is tried again, at the state's pace
                 let again = held(&self.answers).refusals.again();
                 for path in again {
@@ -277,7 +292,7 @@ impl Writer {
                 let was = self.before.is_some();
                 let r = match self.before.take().filter(|_| !all) {
                     Some(why) => Err(why),
-                    None => keep_together(&dir, &files).map_err(|e| {
+                    None => keep(&dir, &files, &adds).map_err(|e| {
                         self.note("the kept state", &e);
                         files::refusal(&e.error).to_owned()
                     }),
@@ -323,6 +338,18 @@ impl Writer {
         match j {
             Job::Write { path, bytes } => {
                 if let Err(e) = whole(&path, &bytes) {
+                    self.file(&path, &e);
+                }
+            }
+            // a cache's file: one refused is no loss, noted in the log alone
+            Job::Cache { path, bytes } => {
+                if let Err(e) = whole(&path, &bytes) {
+                    self.note(&path, &e);
+                }
+            }
+            Job::Add { path, add } => {
+                if let Err(e) = added(&path, &add) {
+                    held(&self.answers).beside_lost = true;
                     self.file(&path, &e);
                 }
             }
@@ -372,10 +399,47 @@ impl Writer {
     }
 }
 
+/// The kept state written into the folder `dir`: `files` whole and `adds` at their files' ends, all of it or none.
+fn keep(
+    dir: &Path,
+    files: &[(String, Vec<u8>)],
+    adds: &[(String, ngfxe_card::Addition)],
+) -> Result<(), files::AtomicError> {
+    let checks: Vec<[u8; 8]> = adds.iter().map(|(_, a)| a.after.to_le_bytes()).collect();
+    let adds: Vec<files::Added<'_>> = adds
+        .iter()
+        .zip(&checks)
+        .map(|((rel, a), check)| files::Added {
+            rel,
+            at: a.at,
+            before: check,
+            bytes: &a.bytes,
+        })
+        .collect();
+    keep_together(dir, files, &adds)
+}
+
 /// `bytes` written as the whole of `path`, or the file as it was.
 fn whole(path: &str, bytes: &[u8]) -> io::Result<()> {
     let p = Path::new(path);
     files::write_atomic(p, &files::sibling(p, ".tmp"), bytes).map_err(|e| e.error)
+}
+
+/// What changed on a card at the end of its file `path`, where that is the file it was made for; what lay there of a write that was
+/// cut short goes.
+fn added(path: &str, a: &ngfxe_card::Addition) -> io::Result<()> {
+    use std::io::{Read as _, Seek as _, SeekFrom};
+    let mut f = std::fs::OpenOptions::new().read(true).write(true).open(path)?;
+    let mut before = [0; 8];
+    f.seek(SeekFrom::Start(a.at.saturating_sub(8)))?;
+    f.read_exact(&mut before)?;
+    if before != a.after.to_le_bytes() {
+        return Err(io::Error::other("another file than it was"));
+    }
+    f.set_len(a.at)?;
+    f.seek(SeekFrom::Start(a.at))?;
+    f.write_all(&a.bytes)?;
+    f.sync_data()
 }
 
 /// A file made anew (its folders too).
@@ -392,6 +456,74 @@ mod tests {
 
     use super::*;
     use ngfxe_testkit::scratch::TempDir;
+
+    /// What changed on a card goes to its file's end, over the rest of a write that was cut short, and to no other file.
+    #[test]
+    fn a_card_s_file_is_added_to() {
+        let d = TempDir::new("native-added").unwrap();
+        let path = d.path().join("card.mmc");
+        let mut now = ngfxe_card::Image::blank(ngfxe_card::SECTORS_32_MB).unwrap();
+        let (mut w, file) = ngfxe_card::Written::whole(&now);
+        files::write(&path.display().to_string(), &[file.as_slice(), &[7; 100]].concat()).unwrap();
+        now.write(5, &[5; 512]);
+        let a = w.add(&now).unwrap();
+        let at = path.display().to_string();
+        added(&at, &a).unwrap();
+        assert_eq!(ngfxe_card::Image::open(&std::fs::read(&path).unwrap()), Ok(now.clone()));
+        let before = std::fs::read(&path).unwrap();
+        now.write(6, &[6; 512]);
+        let mut other = w.add(&now).unwrap();
+        other.after ^= 1;
+        assert!(added(&at, &other).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+        std::fs::remove_file(&path).unwrap();
+        assert!(added(&at, &a).is_err() && !path.exists());
+    }
+
+    /// What changed on a memory card goes to its file's end with the kept state, all of it or none: an addition made for
+    /// another file than the one there refuses the whole state, and the folder holds the state before.
+    #[test]
+    fn a_card_s_pieces_are_kept_with_the_state() {
+        let scratch = TempDir::new("native-keeper-adds").unwrap();
+        let d = scratch.path().join("p");
+        let k = Keeper::start(Arc::new(Said::default()), || {}).unwrap();
+        let mut card = ngfxe_card::Image::blank(ngfxe_card::SECTORS_32_MB).unwrap();
+        let (mut w, file) = ngfxe_card::Written::whole(&card);
+        let (die, mmc) = ("media/die.nor", "media/die.mmc");
+        let state = |n: u8, adds: Vec<(String, ngfxe_card::Addition)>| Work::Persist {
+            dir: d.clone(),
+            files: vec![(die.to_owned(), vec![n; 3])],
+            adds,
+            all: true,
+            unix: i64::from(n),
+        };
+        let flush = || assert!(k.flush(Duration::from_secs(10)));
+        let held = |rel: &str| std::fs::read(d.join(rel)).unwrap();
+        k.send(Work::Persist {
+            dir: d.clone(),
+            files: vec![(die.to_owned(), vec![1; 3]), (mmc.to_owned(), file)],
+            adds: Vec::new(),
+            all: true,
+            unix: 1,
+        });
+        flush();
+        assert_eq!(k.kept_late(), Some(Ok(1)));
+        card.write(5, &[5; 512]);
+        let piece = w.add(&card).unwrap();
+        k.send(state(2, vec![(mmc.to_owned(), piece)]));
+        flush();
+        assert_eq!(k.kept_late(), Some(Ok(2)));
+        assert_eq!(held(die), vec![2; 3]);
+        assert_eq!(ngfxe_card::Image::open(&held(mmc)), Ok(card.clone()));
+        let before = held(mmc);
+        card.write(6, &[6; 512]);
+        let mut other = w.add(&card).unwrap();
+        other.after ^= 1;
+        k.send(state(3, vec![(mmc.to_owned(), other)]));
+        flush();
+        assert!(matches!(k.kept_late(), Some(Err(_))));
+        assert_eq!((held(die), held(mmc)), (vec![2; 3], before), "the state before, whole");
+    }
 
     #[derive(Default)]
     struct Said(Mutex<Vec<String>>);
@@ -437,6 +569,7 @@ mod tests {
                 ("media/card.sim".into(), vec![8; 2]),
                 ("rtc.txt".into(), b"x\n".to_vec()),
             ],
+            adds: Vec::new(),
             all: true,
             unix: 12,
         });
@@ -486,6 +619,7 @@ mod tests {
             files: ["media/die.nor", "media/card.sim", "rtc.txt"]
                 .map(|f| (f.to_owned(), vec![n; 3]))
                 .to_vec(),
+            adds: Vec::new(),
             all: true,
             unix: i64::from(n),
         };
@@ -514,6 +648,7 @@ mod tests {
             files: ["media/card.sim", "rtc.txt"]
                 .map(|f| (f.to_owned(), vec![n; 3]))
                 .to_vec(),
+            adds: Vec::new(),
             all: false,
             unix: i64::from(n),
         };
@@ -562,6 +697,16 @@ mod tests {
         assert!(k.refusal().is_some_and(|w| !w.contains("wav")));
         assert_eq!(k.refusal(), None);
         assert!(std::fs::read_to_string(&log).unwrap().contains("x.wav not written: "));
+        assert!(said.0.lock().unwrap().is_empty(), "no notice of its own");
+        // a cache's file refused (a translators' store): nothing for the driver to say, a line in the log alone
+        let store = d.join("media").join("die.nor").join("p+0123456789abcdef+1.store");
+        k.send(Work::Job(Job::Cache {
+            path: slash(&store),
+            bytes: vec![1],
+        }));
+        flush();
+        assert_eq!(k.refusal(), None);
+        assert!(std::fs::read_to_string(&log).unwrap().contains(".store not written: "));
         assert!(said.0.lock().unwrap().is_empty(), "no notice of its own");
         // the next phone's keeper has nothing to answer for
         k.send(Work::Job(Job::Write {

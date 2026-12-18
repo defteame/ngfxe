@@ -11,21 +11,29 @@
 //   is clear, the bar's own band (`useToastOverBar`: the bar's words make way meanwhile). A lane holds one toast at a
 //   time, searched at that toast's own height (its words measured as drawn), so the box tested is the box drawn; words
 //   a band's one line cannot hold grow out of the band rather than be cut (on a phone-shaped window across the whole
-//   bar, so they rise the least and never up a narrow band over the keys). A lane also avoids what the page marks
-//   `data-toast-clear`.
-// - Never over an open dialog or sheet (`../toast-clear.ts`): at the top centre where there is room above it, else a
-//   non-error notice waits until the modal closes and a toast already shown steps out of sight meanwhile, never over
-//   its head or its close. A phone turned on its side keeps a larger window's toast, never one across its whole width.
+//   bar, so they rise the least and never up a narrow band over the keys). Over the bar's row a press outside the
+//   toast's own buttons is the bar's, so View and Menu answer while it shows, and a toast on a lane's foot comes and
+//   goes where it stands, never sliding over the bar (`../styles.css`). A lane also avoids what the page marks
+//   `data-toast-clear`. A toast that stays until it is dismissed narrows a step at a time, as wide as is clear; on a
+//   phone-shaped window it never stands in the bar's band nor over its controls, but where no lane across the stage
+//   is clear in the page's own place at the top, as while a sheet is open.
+// - Never over an open dialog, sheet, menu or popover (`../toast-clear.ts`), nor over a menu's title: in a lane clear of
+//   it, else at the top centre where there is room above it, else a non-error notice waits until it closes and a toast
+//   already shown steps out of sight meanwhile, never over its head or its close. A toast that stepped aside moves once:
+//   it stays there as the menu closes, never back under the pointer that chose in it (`Standing`). A phone turned on its
+//   side keeps a larger window's toast, never one across its whole width.
 // - On a quiet page (`ToastRoom.quiet`: the immersive view), a non-error notice is held (`useHeldNotices`), the page
-//   showing a count badge and the notices on request; an error is a toast in the bar's band, the page bringing its bars
-//   back for it (`useToastsShown`).
+//   showing a count badge and the notices on request; an error is a toast in its lane as above, the page bringing its
+//   bars back for it (`useToastsShown`).
 //
 // Pages post notices through `notify` (beside sonner's `toast`), which makes that choice. A toast's action is the kit's
 // outline button; every toast has its close, the kit's ghost × at its top end (*Close*), in a room kept for it beside
-// the words, which a swipe matches. A notice is never cut: its words wrap, the toast as tall as they are, and only past most of the
-// window's height (`WORDS_MOST`) they scroll, under a wheel, a finger or the keyboard (`../styles.css`). It stays as long as its words take to read
-// (`noticeMs`), longer while the pointer is over it or the keyboard is in it; a warning, an error or one with an action
-// stays until it is dismissed (*Dismiss*, sonner's own cancel). Every notice is also kept, the last `RECENT_MAX`, for
+// the words, which a swipe matches. Its buttons stand beside its words, or under them where beside them the words
+// would have a narrow column (`../styles.css`). A notice is never cut: its words wrap, the toast as tall as they are,
+// and only past most of the window's height (`WORDS_MOST`) they scroll, under a wheel, a finger or the keyboard
+// (`../styles.css`). It stays as long as its words take to read (`noticeMs`), longer while the pointer is over it or
+// the keyboard is in it; a warning, an error or one with an action stays until it is dismissed (*Dismiss*, sonner's
+// own cancel). Every notice is also kept, the last `RECENT_MAX`, for
 // a page to show again (`useRecentNotices`).
 //
 // shadcn/ui's notice, as its licence asks:
@@ -61,6 +69,7 @@ import { onToastClear, toastClearBoxes, toastClearVersion } from "../toast-clear
 import { tokenPx } from "../tokens";
 import { cn } from "../utils";
 import { buttonVariants } from "./button";
+import { keepDesignators } from "./designators";
 
 /** A box of the window, CSS pixels. */
 export interface ToastBox {
@@ -83,7 +92,7 @@ export interface ToastRoom {
 
 /** Where the toasts stand (window pixels): the stack's top left corner, its width and its height (the room the toast
  *  has: its words whole where they need more than the lane's own); `compact`, one line each, a bar's band. */
-interface ToastLane {
+export interface ToastLane {
   left: number;
   top: number;
   width: number;
@@ -131,13 +140,17 @@ const overlaps = (a: ToastBox, b: ToastBox) =>
 /** Where toasts stand in a room: `phone` for a phone-shaped window's place, else a larger window's; `avoid`, the boxes
  *  a lane never stands over (`data-toast-clear`); `need`, the toast's words' height at a width (its padding apart),
  *  which a lane holds whole: where the lane's own height is less, the lane is searched at the words' height, and where
- *  no such lane is clear, the toast grows out of the bar's band rather than cut its words. */
+ *  no such lane is clear, the toast grows out of the bar's band rather than cut its words. A toast that stays until it
+ *  is dismissed (`stays`) is as wide as a clear lane lets it be, from its own width down a step at a time (not straight
+ *  to a narrow lane's); on a phone-shaped window it never stands in the bar's band or over the bar's controls: where
+ *  no lane across the stage is clear, none (null: the page's own place, at the top, as while a sheet is open). */
 export function toastLane(
   room: ToastRoom,
   phone: boolean,
   avoid: readonly ToastBox[] = [],
   need: (width: number) => number = () => 0,
-): ToastLane {
+  stays = false,
+): ToastLane | null {
   const { stage, bar } = room;
   // the sizes read once for the whole search
   const L = { ...TOAST_LANE };
@@ -147,9 +160,14 @@ export function toastLane(
   // a toast's height at a width with the padding it has there (16 px a side; 6 in a narrow band's lane)
   const tall = (w: number, least: number, pad = 32) => Math.max(least, need(w) + pad);
   // along the stage's top (or its foot), from its right: a toast's width, then narrower (to `least`), each at its
-  // height there (`height`)
+  // height there (`height`); a toast that stays, a step narrower at a time
   const along = (height: (w: number) => number, foot = false, least = L.narrow): ToastBox | null => {
-    const widths = [Math.min(L.width, stage.width - 2 * L.inset), 300, L.narrow, least].filter(
+    const most = Math.min(L.width, stage.width - 2 * L.inset);
+    const tried =
+      stays && L.step > 0
+        ? Array.from({ length: Math.max(0, Math.floor((most - least) / L.step)) + 1 }, (_, i) => most - i * L.step)
+        : [most, 300, L.narrow];
+    const widths = [...tried, least].filter(
       (w, i, all) => w >= least && w <= stage.width - 2 * L.inset && all.indexOf(w) === i,
     );
     for (const w of widths) {
@@ -197,6 +215,8 @@ export function toastLane(
     const high = { left: stage.left + 8, top: stage.top + 8, width: w, height: two };
     if (ok(high) && (bar === null || !under || high.top + high.height <= bar.top))
       return { ...high, compact: false, two: true };
+    // a toast that stays: not in the bar's band, nor over its controls until it is dismissed, but the page's own place
+    if (stays && bar) return null;
     if (bar) {
       const b = band(bar);
       const foot = bar.top + bar.height - 4;
@@ -225,32 +245,72 @@ export function toastLane(
   return { left: stage.left + stage.width - L.inset - w, top: stage.top + L.inset, width: w, height, compact };
 }
 
+/** Where the front toast stands, kept until something opens over it: in a room its lane, with what the lane was found
+ *  for; on a plain page the top, where it stepped out of an overlay's way (`lane` null). */
+export interface Standing {
+  toast: string | number;
+  lane: ToastLane | null;
+  room: ToastRoom | null;
+  phone: boolean;
+  /** The height of its words at the lane's width. */
+  words: number;
+}
+
+/** The lane the toast keeps: the one it stands in (`was`) while the toast, its room, the kind of window and its words
+ *  are the same and nothing in `avoid` has come over it; null where a lane is to be found anew. */
+export function laneKept(
+  was: Standing | null,
+  now: { toast: string | number | undefined; room: ToastRoom; phone: boolean },
+  avoid: readonly ToastBox[],
+  need: (width: number) => number,
+): ToastLane | null {
+  if (was === null || was.toast !== now.toast || was.room !== now.room || was.phone !== now.phone) return null;
+  const { lane } = was;
+  return lane !== null && need(lane.width) === was.words && !avoid.some((a) => overlaps(a, lane)) ? lane : null;
+}
+
 /** A plain page's toasts: under a finger, below the top bar and the safe area; under a pointer, above the status bar
  *  (`--toast-under-bar`, `--toast-above-bar`). */
 const UNDER_BAR = "calc(env(safe-area-inset-top, 0px) + var(--toast-under-bar))";
 const ABOVE_BAR = "var(--toast-above-bar)";
 
-/** Where a toast stands while modals are open (window pixels, `vw` × `vh`): `as` where clear of them; else top centre
- *  under the bar where there is room above every modal it would cross; else null (the notice waits). With `as` null,
- *  the page's own place at the top (`top`) or the bottom. */
-export function clearOfModals(
+/** Where a toast stands while overlays (dialogs, sheets, menus, popovers) are open (window pixels, `vw` × `vh`): `as`
+ *  where clear of them; else top centre under the bar where it keeps 8 px from every overlay (above a dialog, beside a
+ *  menu); else null (the notice waits). With `as` null, the page's own place at the top (`top`) or the bottom. On a
+ *  phone-shaped window (`phone`) every toast stands at the top centre while an overlay is open, where there is room
+ *  there: one place for them all, whatever their height (a lane on the stage puts a taller one lower than a shorter
+ *  one). */
+export function clearOfOverlays(
   as: ToastBox | null,
   top: boolean,
-  modals: readonly ToastBox[],
+  overlays: readonly ToastBox[],
   vw: number,
   vh: number,
+  phone = false,
 ): "as" | "under-bar" | null {
-  if (modals.length === 0) return "as";
+  if (overlays.length === 0) return "as";
   const h = TOAST_LANE.height;
   const w = Math.min(TOAST_LANE.width, vw - 16);
   const under = tokenPx("--toast-under-bar");
   const above = tokenPx("--toast-above-bar");
   const at = (y: number): ToastBox => ({ left: (vw - w) / 2, top: y, width: w, height: h });
-  const own =
-    as ?? (top ? at(Number.isFinite(under) ? under : 56) : at(vh - (Number.isFinite(above) ? above : 40) - h));
-  if (!modals.some((m) => overlaps(m, own))) return "as";
   const high = at(Number.isFinite(under) ? under : 56);
-  return modals.every((m) => !overlaps(m, high) && m.top >= high.top + h + 8) ? "under-bar" : null;
+  const near = { left: high.left - 8, top: high.top - 8, width: high.width + 16, height: high.height + 16 };
+  const room = overlays.every((m) => !overlaps(m, near));
+  if (phone && room) return "under-bar";
+  const own = as ?? (top ? high : at(vh - (Number.isFinite(above) ? above : 40) - h));
+  if (!overlays.some((m) => overlaps(m, own))) return "as";
+  return room ? "under-bar" : null;
+}
+
+/** The top's middle under the bar as a lane (window pixels, `vw` wide; `need`, the words' height at a width): where a
+ *  toast beside the running phone steps when an overlay comes over its lane and leaves it no other. As a lane it stays
+ *  where sonner placed it and moves there: a toast sonner places anew (another position) it makes anew, sliding in. */
+function underBarLane(vw: number, need: (width: number) => number): ToastLane {
+  const width = Math.min(TOAST_LANE.width, vw - 16);
+  const under = tokenPx("--toast-under-bar");
+  const height = Math.max(TOAST_LANE.height, need(width) + 32);
+  return { left: (vw - width) / 2, top: Number.isFinite(under) ? under : 56, width, height, compact: false };
 }
 
 let room: ToastRoom | null = null;
@@ -311,7 +371,10 @@ const setHeld = (next: typeof held) => {
   for (const f of heldListeners) f();
 };
 
-/** Whether the toaster has no place clear of the open modals (set as it lays out), and the notices waiting. */
+/** Where the front toast stands now (set as the toaster lays out), null while none is shown. */
+let standing: Standing | null = null;
+
+/** Whether the toaster has no place clear of the open overlays (set as it lays out), and the notices waiting. */
 let blocked = false;
 let waiting: { kind: Exclude<NoticeKind, "error">; title: string; opts: ExternalToast | undefined }[] = [];
 
@@ -320,7 +383,7 @@ function setBlocked(next: boolean): void {
   if (next || waiting.length === 0) return;
   const out = waiting;
   waiting = [];
-  for (const w of out) toast[w.kind](w.title, w.opts);
+  for (const w of out) toast[w.kind](keepDesignators(w.title), w.opts);
 }
 
 /** Whether a toast stands in the bar's band now (the bar's own words make way for it). */
@@ -438,7 +501,7 @@ function say(kind: NoticeKind, title: string, given?: ExternalToast): string | n
   keepRecent(kind, title, given);
   const opts = withTime(kind, title, given);
   if (blocked && kind !== "error" && room?.quiet !== true) {
-    // nowhere clear of the open modal: shown once it is gone (its id the toast's then)
+    // nowhere clear of the open overlay: shown once it is gone (its id the toast's then)
     const id = opts.id ?? `waiting-${String(++heldCount)}`;
     waiting = [...waiting.filter((w) => w.opts?.id !== id), { kind, title, opts: { ...opts, id } }];
     return id;
@@ -458,7 +521,8 @@ function say(kind: NoticeKind, title: string, given?: ExternalToast): string | n
     setHeld({ notices: [...before, notice].slice(-HELD_MAX), unseen: Math.min(held.unseen + 1, HELD_MAX) });
     return id;
   }
-  return toast[kind](title, opts);
+  // its words as written, a model's designator never broken at its hyphen
+  return toast[kind](keepDesignators(title), opts);
 }
 
 /** Posts a notice: a toast where the page allows one, else held (a quiet page's non-error notice). Returns the toast's
@@ -556,22 +620,32 @@ function frontWords(host: HTMLElement | null): (width: number) => number {
   };
 }
 
+/** Whether the front toast stays until it is dismissed: an error, a warning, or one with an action or its *Dismiss*
+ *  (`toastLane`'s `stays`). */
+function frontStays(host: HTMLElement | null): boolean {
+  const front = host?.querySelector<HTMLElement>('[data-sonner-toast][data-front="true"]:not([data-toast-measure])');
+  if (!front) return false;
+  const type = front.getAttribute("data-type");
+  return type === "error" || type === "warning" || front.querySelector("[data-cancel], [data-action]") !== null;
+}
+
 function Toaster({
   theme,
   ...props
 }: Omit<ToasterProps, "theme" | "position" | "offset" | "mobileOffset"> & { theme: "light" | "dark" | "system" }) {
   const l = useLayout();
-  const top = l.viewport === "phone" || !l.pointer.hover;
+  const phone = l.viewport === "phone";
   const shown = useSyncExternalStore(
     subscribe,
     () => room,
     () => null,
   );
-  // the lane found again as each toast comes and goes and as a modal opens or closes, keeping clear of what floats on
-  // the stage then and of the modals
+  // the lane found again as each toast comes and goes and as an overlay opens over it, keeping clear of what floats on
+  // the stage then and of the overlays
   const { toasts } = useSonner();
+  const front = toasts[0]?.id;
   useSyncExternalStore(onToastClear, toastClearVersion, () => 0);
-  const modals = toastClearBoxes();
+  const overlays = toastClearBoxes();
   // the toasts' own words measured as they are drawn (the lane found again for them): each change in the list but the
   // measuring copies' own
   const [host, setHost] = useState<HTMLDivElement | null>(null);
@@ -588,28 +662,40 @@ function Toaster({
       seen.disconnect();
     };
   }, [host]);
-  // a lane by the kind of window: a phone-shaped one's, else a larger one's, whatever the pointer
+  // a lane by the kind of window: a phone-shaped one's, else a larger one's, whatever the pointer; the one it stands in
+  // while that is clear
+  const avoid = toasts.length > 0 || overlays.length > 0 ? [...marked(), ...overlays] : [];
+  const words = toasts.length > 0 ? frontWords(host) : () => 0;
   const placed = shown
-    ? toastLane(
-        shown,
-        l.viewport === "phone",
-        toasts.length > 0 || modals.length > 0 ? marked() : [],
-        toasts.length > 0 ? frontWords(host) : undefined,
-      )
+    ? (laneKept(standing, { toast: front, room: shown, phone }, avoid, words) ??
+      toastLane(shown, phone, avoid, words, toasts.length > 0 && frontStays(host)))
     : null;
+  // on a plain page, at the top under a finger; under a pointer too once it stepped up there
+  const top =
+    phone || !l.pointer.hover || (!shown && standing?.lane === null && front !== undefined && standing.toast === front);
   const vw = typeof window === "undefined" ? 0 : window.innerWidth;
   const vh = typeof window === "undefined" ? 0 : window.innerHeight;
-  const clear = clearOfModals(
+  const clear = clearOfOverlays(
     placed ? { left: placed.left, top: placed.top, width: placed.width, height: placed.height } : null,
     top,
-    modals,
+    overlays,
     vw,
     vh,
+    phone,
   );
-  // over a modal: the top's middle under the bar, else nowhere (a notice waits)
-  const lane = clear === "as" ? placed : null;
-  const high = clear !== "as";
+  // over an overlay: the top's middle under the bar (beside the running phone, as a lane: the toast moves there and
+  // stays), else nowhere (a notice waits; a toast shown steps out of sight where it stood, so it comes back unmoved)
+  const stepped = clear === "under-bar" && shown !== null && !phone ? underBarLane(vw, words) : null;
+  const lane = clear === "as" ? placed : stepped;
+  const high = clear !== "as" && stepped === null;
   const nowhere = clear === null;
+  const stood = nowhere && shown !== null && !phone && standing?.toast === front ? (standing?.lane ?? null) : null;
+  const laneWords = lane === null ? 0 : words(lane.width);
+  useEffect(() => {
+    if (front === undefined) standing = null;
+    else if (lane !== null) standing = { toast: front, lane, room: shown, phone, words: laneWords };
+    else if (clear === "under-bar" && !shown) standing = { toast: front, lane: null, room: null, phone, words: 0 };
+  });
   useEffect(() => {
     setBlocked(nowhere);
   }, [nowhere]);
@@ -640,25 +726,31 @@ function Toaster({
   useEffect(() => {
     setOverBar(inBand);
   }, [inBand]);
+  // the place: a lane's (or, out of sight, the one it stood in, so it comes back unmoved), else the page's own
+  const where = lane ?? stood;
+  // standing over the bar's row (in its band, or across the bar where no lane on the stage is clear): a press there
+  // outside the toast's own buttons is the bar's, so View and Menu answer while it shows (`../styles.css`)
+  const shownBar = shown?.bar ?? null;
+  const overBarRow = where !== null && shownBar !== null && overlaps(where, shownBar);
   const at =
-    lane?.foot !== undefined
+    where?.foot !== undefined
       ? ({
           position: "bottom-left",
-          offset: { bottom: `${vh - lane.foot}px`, left: `${lane.left}px` },
+          offset: { bottom: `${vh - where.foot}px`, left: `${where.left}px` },
           mobileOffset: {
-            bottom: `${vh - lane.foot}px`,
-            left: `${lane.left}px`,
-            right: `${Math.max(0, vw - lane.left - lane.width)}px`,
+            bottom: `${vh - where.foot}px`,
+            left: `${where.left}px`,
+            right: `${Math.max(0, vw - where.left - where.width)}px`,
           },
         } as const)
-      : lane
+      : where
         ? ({
             position: "top-left",
-            offset: { top: `${lane.top}px`, left: `${lane.left}px` },
+            offset: { top: `${where.top}px`, left: `${where.left}px` },
             mobileOffset: {
-              top: `${lane.top}px`,
-              left: `${lane.left}px`,
-              right: `${Math.max(0, vw - lane.left - lane.width)}px`,
+              top: `${where.top}px`,
+              left: `${where.left}px`,
+              right: `${Math.max(0, vw - where.left - where.width)}px`,
             },
           } as const)
         : top || high
@@ -681,16 +773,17 @@ function Toaster({
         hotkey={[]}
         // one toast at a time on a page that keeps toasts clear of its stage (in its lane or over a modal) and on a
         // phone-shaped window: no empty back card peeking under it
-        visibleToasts={shown || l.viewport === "phone" ? 1 : 3}
+        visibleToasts={shown || phone ? 1 : 3}
         className={cn(
-          lane
-            ? lane.compact
+          where
+            ? where.compact
               ? "toaster group toast-lane toast-lane-compact"
-              : lane.two === true
+              : where.two === true
                 ? "toaster group toast-lane toast-lane-two"
                 : "toaster group toast-lane"
             : "toaster group",
           nowhere && "toaster-held",
+          overBarRow && "toast-over-bar",
         )}
         icons={{
           success: <CircleCheckIcon className="size-icon text-success" />,
@@ -709,7 +802,7 @@ function Toaster({
             "--normal-text": "var(--popover-foreground)",
             "--normal-border": "var(--edge)",
             "--border-radius": "var(--radius)",
-            ...(lane ? { "--width": `${lane.width}px`, "--toast-room": `${lane.height}px` } : {}),
+            ...(where ? { "--width": `${where.width}px`, "--toast-room": `${where.height}px` } : {}),
             fontFamily: "var(--font-sans)",
           } as CSSProperties
         }

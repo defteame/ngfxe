@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 [package]
 name = "ngfxe-fmt-cnt"
-description = "The sector store a phone lays a FAT volume in: 64 KiB flash blocks of numbered 512-byte sectors, rewritten by appending"
+description = "The sector stores a phone lays a FAT volume in: 512-byte sectors numbered and rewritten by appending, in NOR blocks or a NAND"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

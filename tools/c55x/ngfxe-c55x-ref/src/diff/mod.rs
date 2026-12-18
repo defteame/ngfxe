@@ -254,7 +254,9 @@ impl Boundary {
             crate::decode::Packet::Two(_, _, crate::decode::Join::EnableBit) | crate::decode::Packet::SoftDual(..) => {
                 Boundary::Pair
             }
-            crate::decode::Packet::Two(_, _, crate::decode::Join::XccSecond) => Boundary::XccPair,
+            crate::decode::Packet::Two(_, _, crate::decode::Join::XccSecond | crate::decode::Join::XccAfter) => {
+                Boundary::XccPair
+            }
             crate::decode::Packet::Two(_, _, crate::decode::Join::Qualifier) => Boundary::Qualified,
             crate::decode::Packet::Stop(_) | crate::decode::Packet::Illegal(_) => Boundary::NoPacket,
         }

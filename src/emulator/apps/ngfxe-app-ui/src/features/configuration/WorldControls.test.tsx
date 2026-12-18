@@ -12,7 +12,7 @@ import type { Face, PhoneOptions } from "../../core/types";
 import { defaultOptions } from "../../model/options/options";
 import { sectionSummary } from "../../model/options/summary";
 import { headingWords, temperatureWords } from "../../model/status/sensorWords";
-import { SENSORS_KEPT_MS } from "../../store/phones";
+import { SETTLED_MS } from "../../store/phones";
 import { guestRuns, renderIn, running, started } from "../../test/harness";
 import { barFace } from "../../test/skins";
 import {
@@ -208,7 +208,7 @@ describe("the phone's world", () => {
     ]);
     expect(h.store.getState().phone?.options.sensors).toEqual({ temperature: 375 });
     expect(kept).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(SENSORS_KEPT_MS);
+    vi.advanceTimersByTime(SETTLED_MS);
     expect(kept).toHaveBeenCalledTimes(1);
     expect(kept.mock.calls[0]?.[1].sensors).toEqual({ temperature: 375 });
   });

@@ -125,7 +125,11 @@ client, the UI kit with its tokens, themes and brand, the landing site, the cata
 "rustfmt.toml" = "rustfmt's settings (`cargo xtask fmt`)"
 "schemas/" = """
 the JSON Schemas of what ngfxe publishes for others to read: a registry's index (`ngfxe.registry/1`), with an \
-example, a skin package's manifest (`ngfxe.skin/5`), and a phone's file as the command lines print it (`ngfxe.files.entry/1`)"""
+example, a skin package's manifest (`ngfxe.skin/5`), a phone's file as the command lines print it \
+(`ngfxe.files.entry/1`), and the assets' records in YAML: the built-in sounds' manifest (`ngfxe.sounds/1`), the \
+device content's records of a cover and of an application (`ngfxe.device-content.cover/1`, \
+`ngfxe.device-content.app/1`), the built-in skins' fit list (`ngfxe.skins.fit-list/1`), the assets' attribution \
+(`ngfxe.assets.attribution/1`)"""
 "src/" = "the source code by product (below)"
 "tests/" = "`ngfxe-tests`: the trials across crates or with firmware, the goldens, the scenarios (below)"
 "tools/" = "the developer kits, never shipped, and `cargo xtask` (below)"
@@ -147,9 +151,10 @@ example, a skin package's manifest (`ngfxe.skin/5`), and a phone's file as the c
 "README.md" = "the trials' guide: their builds and machine, what they share, the loud skips, the trials and their tiers"
 "clippy.toml" = "the trials' clippy copy (host access allowed)"
 "golden/" = "the goldens: hashes and verdicts only; the scenario goldens' shards; the golden moves' files (`moves/`)"
+"media/" = "the media files a trial puts on a phone, made here for it (`README.md`: how each was made)"
 "midlets/" = """
 the project's test MIDlet suites (`suite.toml` and Java sources each, built by `cargo xtask midlets`) and `stubs/`, \
-CLDC 1.1 and MIDP 2.0 declarations from the published specifications, never packaged"""
+CLDC 1.1, MIDP 2.0 and Mobile Media API declarations from the published specifications, never packaged"""
 "scenarios/" = "the scenario tiers (`scenarios.toml`, `menus/`), the builds they walk (`builds.toml`), the internet's canned pages"
 "src/" = "the trials' shared library (`ngfxe_tests`): the build table re-exported (`ngfxe-trial-builds`), a build's die, the loud skips, the shared support"
 "tests/" = "the trial binaries, one a file, a trial's modules in its folder"
@@ -171,9 +176,9 @@ the emulator's runtime and app libraries the tools' crates)"""
 # modules/: the submodule, its folder named after its repository
 [folders.modules]
 "ngfxe-assets/" = """
-the assets (ngfxe-assets): the built-in skins, the built-in sounds (the set in Ogg Opus, its manifest -- whose bytes \
-are the set's identity -- and its credits), the device content as archived, the product catalog's pictures \
-(`product-catalog/`), each file not the project's own with a row of its ATTRIBUTION.tsv"""
+the assets (ngfxe-assets): the built-in skins, the built-in sounds (the set in Ogg Opus, its manifest -- whose \
+records are the set's identity -- and its credits), the device content as archived, the product catalog's pictures \
+(`product-catalog/`), each file not the project's own with an entry of its ATTRIBUTION.yaml"""
 
 # tools/: the developer kits
 [folders.tools]

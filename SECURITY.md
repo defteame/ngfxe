@@ -38,8 +38,8 @@ the tools can read the images people bring. A weakness in them is not a vulnerab
 
 - A skin's picture, an archived file (the software Nokia's covers and shells brought into the phones) or a phone's
   picture in the product catalog is in [ngfxe-assets](https://github.com/defteame/ngfxe-assets), with its attribution
-  and a notice. Use that repository's Takedown request issue form, naming the file's path or its row of
-  `ATTRIBUTION.tsv`. The file is removed from the default branch at once, and no release from the next one on ships it.
+  and a notice. Use that repository's Takedown request issue form, naming the file's path or its entry of
+  `ATTRIBUTION.yaml`. The file is removed from the default branch at once, and no release from the next one on ships it.
   A catalog picture's record in this repository goes with it, and the picture is also purged from the assets'
   history on request. The request is answered in the issue.
 - A pre-built flash image that the hosted site's registry offers is Nokia's firmware, offered for use with ngfxe. Use

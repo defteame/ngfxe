@@ -19,6 +19,9 @@
 //!   over the air ([`apps`]);
 //! - ICMP echo.
 //!
+//! With `--net stream=on` the gateway is the operator's streaming server too: RTSP on TCP 554, its clip in RTP from UDP
+//! 6970 ([`stream`]). Streams come from it alone, never from the internet.
+//!
 //! With `--net relay=on` the host carries a phone's own connections to addresses outside the network ([`relay`]).
 //! Otherwise such a packet gets ICMP network unreachable (RFC 792); a UDP datagram to a port nobody serves gets port
 //! unreachable, and a TCP segment a reset. [`wire`] reads and writes the packets; [`tcp`] keeps the connections.
@@ -54,6 +57,7 @@ pub mod relay;
 pub mod sample;
 pub mod site;
 pub mod state;
+pub mod stream;
 pub mod tcp;
 pub mod wire;
 pub mod wsp;
@@ -103,6 +107,8 @@ pub struct Services {
     pub mms: bool,
     /// The relay ([`relay`], `--net relay=on`).
     pub relay: bool,
+    /// The operator's streaming server ([`stream`], `--net stream=on`).
+    pub stream: bool,
 }
 
 /// The operator's network.
@@ -155,6 +161,8 @@ pub struct Network {
     mms: Option<alloc::boxed::Box<mms::Mmsc>>,
     /// The relay ([`relay`], `--net relay=on`), saved in `net.relay`.
     relay: Option<alloc::boxed::Box<relay::Relay>>,
+    /// The streaming server ([`stream`], `--net stream=on`), saved in `net.stream`.
+    stream: Option<alloc::boxed::Box<stream::Stream>>,
     /// The suites offered over the air ([`apps`]): content outside the phone, in no section (a restoring session
     /// offers its own).
     pub apps: apps::Apps,
@@ -199,6 +207,7 @@ impl Network {
             poc: services.poc.then(alloc::boxed::Box::default),
             mms: services.mms.then(alloc::boxed::Box::default),
             relay: services.relay.then(alloc::boxed::Box::default),
+            stream: services.stream.then(alloc::boxed::Box::default),
             apps: apps::Apps::default(),
             notes: Vec::new(),
             say: false,
@@ -214,6 +223,7 @@ impl Network {
             poc: self.poc.is_some(),
             mms: self.mms.is_some(),
             relay: self.relay.is_some(),
+            stream: self.stream.is_some(),
         }
     }
 
@@ -242,6 +252,17 @@ impl Network {
     /// The relay, if offered.
     pub fn relay_mut(&mut self) -> Option<&mut relay::Relay> {
         self.relay.as_deref_mut()
+    }
+
+    /// The streaming server, if offered.
+    #[must_use]
+    pub fn stream(&self) -> Option<&stream::Stream> {
+        self.stream.as_deref()
+    }
+
+    /// The streaming server, if offered.
+    pub fn stream_mut(&mut self) -> Option<&mut stream::Stream> {
+        self.stream.as_deref_mut()
     }
 
     /// Machine ticks per millisecond, every service's time base (a build fact, saved with TCP's state).
@@ -338,6 +359,7 @@ impl Network {
             self.inet.next_due(ms),
             self.poc.as_ref().and_then(|p| p.next_due()),
             self.relay_next_due(),
+            self.stream.as_ref().and_then(|s| s.next_due(ms)),
         ]
         .into_iter()
         .flatten()
@@ -519,6 +541,12 @@ impl Network {
             self.poc_done(d);
             return;
         }
+        if let Some(st) = self.stream.as_deref_mut()
+            && (u.dst_port == stream::SERVER_PORT || u.dst_port == stream::SERVER_PORT + 1)
+        {
+            st.heard(now, ip.src, u.dst_port);
+            return;
+        }
         if u.dst_port != PORT_DNS {
             self.unreachable(p, ip, 3);
             return;
@@ -565,11 +593,12 @@ impl Network {
         let mut out = Vec::new();
         let mut id = self.ip_id;
         let fresh = t.flags & wire::flag::SYN != 0 && t.flags & wire::flag::ACK == 0;
+        let streams = self.stream.is_some();
         let i = self.tcp.input(
             now,
             ip,
             &t,
-            |port| port == PORT_HTTP || port == PORT_PROXY,
+            |port| port == PORT_HTTP || port == PORT_PROXY || (streams && port == stream::PORT),
             &mut id,
             &mut out,
         );
@@ -588,9 +617,15 @@ impl Network {
                     "TCP  {a}.{b}.{c}.{d}:{} -> port {}: open",
                     t.src_port, t.dst_port
                 ));
+                if t.dst_port == stream::PORT {
+                    self.note(format_args!(
+                        "the operator's streaming server: a connection from {a}.{b}.{c}.{d}:{}",
+                        t.src_port
+                    ));
+                }
             }
             if !(self.inet.on && !self.svc[i].answered && self.inet_http(now, i)) {
-                self.service(i);
+                self.service(i, now);
             }
         }
         self.emit_all(out);
@@ -646,8 +681,16 @@ impl Network {
         }
     }
 
-    /// Runs the service on connection `i`.
-    fn service(&mut self, i: usize) {
+    /// Runs the service on connection `i` at tick `now`.
+    fn service(&mut self, i: usize, now: u64) {
+        let ms = self.ticks_ms();
+        if self.tcp.conns[i].lport == stream::PORT
+            && let Some(st) = self.stream.as_deref_mut()
+        {
+            let served = st.serve(&mut self.tcp.conns[i], now, ms);
+            self.stream_said(served);
+            return;
+        }
         if self.svc[i].answered {
             return;
         }
@@ -678,6 +721,36 @@ impl Network {
         }
     }
 
+    /// Traces what the streaming server answered: each request whole, and a note for the host.
+    fn stream_said(&mut self, served: stream::Served) {
+        let all = match served {
+            stream::Served::Answered(all) => all,
+            stream::Served::Closed => {
+                // the session's control is gone: its stream stops
+                if let Some(st) = self.stream.as_deref_mut()
+                    && st.session.id != 0
+                {
+                    st.end_session();
+                    self.note(format_args!(
+                        "the operator's streaming server: the phone closed its connection; the session ends"
+                    ));
+                }
+                return;
+            }
+            stream::Served::Waiting => return,
+        };
+        for a in all {
+            self.note(format_args!(
+                "the operator's streaming server: {} -> {}{}",
+                Text(a.request.as_bytes()),
+                a.status,
+                a.detail
+            ));
+            self.line(format_args!("RTSP {} -> {}", Text(a.request.as_bytes()), a.status));
+            self.line(format_args!("RTSP head: {}", Text(a.headers.as_bytes())));
+        }
+    }
+
     /// Runs the timers at `now` and sends what TCP may.
     pub fn poll(&mut self, now: u64) {
         if self.inet.on {
@@ -690,6 +763,21 @@ impl Network {
         }
         if self.relay.is_some() {
             self.relay_poll(now);
+        }
+        if let Some(st) = self.stream.as_deref_mut() {
+            let done = st.poll(now, ms);
+            for n in done.notes {
+                self.note(format_args!("{n}"));
+            }
+            for o in done.out {
+                let e = Ends {
+                    src: GATEWAY,
+                    dst: o.dst,
+                    src_port: o.src_port,
+                    dst_port: o.dst_port,
+                };
+                self.send_udp(&e, &o.data);
+            }
         }
         self.poll_tcp(now);
         for (dst, port, d) in self.wap.poll(now, ms) {
@@ -729,7 +817,17 @@ impl Network {
             self.tcp.n_rto,
             self.n_http,
             self.n_ping
-        )
+        )?;
+        if let Some(st) = self.stream.as_deref() {
+            let s = &st.session;
+            writeln!(
+                f,
+                "ipnet: streaming sessions={} requests={}  session {:08X}: {} packets ({} octets) from frame {}, \
+                 {} RTCP from the phone",
+                st.sessions, st.requests, s.id, s.packets, s.octets, s.from, s.heard
+            )?;
+        }
+        Ok(())
     }
 }
 

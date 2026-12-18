@@ -3,16 +3,17 @@
 //! The length engine and decoder: one instruction from a byte string.
 //!
 //! An instruction is its opcode (1 to 5 bytes, a [`Row`]), then the extension of its single memory operand (0, 2 or 3
-//! bytes: [`crate::operand::mem_ext`]), then any qualifier bytes (`0x98 0x99 0x9A 0x9C 0x9D`) that follow it. A
-//! qualifier is never an instruction of its own and always belongs to the instruction before it (SPRU374G pp. 5-149,
-//! 5-161, 5-237, 5-363) \[C\]. The longest is seven bytes before qualifiers: a four-byte opcode with a `*(#k23)`
-//! operand (SPRU374G §3.2.2). A parallel pair is two instructions: the second has its parallel-enable bit set
-//! ([`Insn::parallel`]) and executes with the one before it. Read so, none of the firmware's reached pairs breaks the
-//! pairing rules, and a relative label counts from the pair's end (the delta register's `L3-PAIR-SECOND`,
-//! `L3-PAIR-LABELS`). The `0x9E` `XCC`/`XCCPART` has no enable bit and is a second all the same: its opcode marks the
-//! position ([`Insn::pairs_with_previous`], the register's `L3-XCC-9E`). The decoder returns each instruction on its
-//! own, as the processor's decoder takes them one after the other from its window (SPRU374G §2.2: the pair is at most
-//! six bytes).
+//! bytes: [`crate::operand::mem_ext`]), then any qualifier bytes (`0x98 0x99 0x9A 0x9C 0x9D`, and in the Lead3's
+//! reading `0x9B`, the hardware extensions' `copr()`: [`crate::copr`]) that follow it. A qualifier is never an
+//! instruction of its own and always belongs to the instruction before it (SPRU374G pp. 5-149, 5-161, 5-237, 5-363)
+//! \[C\]. The longest is seven bytes before qualifiers: a four-byte opcode with a `*(#k23)` operand (SPRU374G §3.2.2).
+//! A parallel pair is two instructions: the second has its parallel-enable bit set ([`Insn::parallel`]) and executes
+//! with the one before it. Read so, none of the firmware's reached pairs breaks the pairing rules, and a relative label
+//! counts from the pair's end (the delta register's `L3-PAIR-SECOND`, `L3-PAIR-LABELS`). The `0x9E` and `0x9F`
+//! `XCC`/`XCCPART` have no enable bit and are seconds all the same: the opcode marks the position
+//! ([`Insn::pairs_with_previous`], the register's `L3-XCC-9E` and `L3-XCC-9F`). The decoder returns each instruction on
+//! its own, as the processor's decoder takes them one after the other from its window (SPRU374G §2.2: the pair is at
+//! most six bytes).
 //!
 //! Two readings of the rows ([`Rows`], [`decode_with`]): the Lead3's (the default, [`decode`]) takes Table 6-1's rows
 //! and the Lead3 rows (the MDP moves and `NOP_16` decode, the six extended-register rows are listed stops); the
@@ -168,7 +169,8 @@ impl Insn {
 
     /// Whether this instruction is the second of a pair and executes with the instruction before it: its
     /// parallel-enable bit is set ([`Insn::parallel`]), or its opcode marks the position ([`Row::second`]: the `0x9E`
-    /// `XCC`/`XCCPART`, which makes that instruction conditional, the delta register's `L3-XCC-9E` \[D\]).
+    /// `XCC`/`XCCPART`, which makes that instruction conditional, the delta register's `L3-XCC-9E` \[D\]; the `0x9F`
+    /// one, which decides for the bundle after the pair, `L3-XCC-9F` \[D\]).
     #[must_use]
     pub fn pairs_with_previous(&self) -> bool {
         self.parallel() || self.row().is_some_and(|r| r.second)
@@ -333,7 +335,7 @@ pub fn decode_with(bytes: &[u8], rows: Rows) -> Insn {
         form: Form::Unknown(u),
         word,
     };
-    if Qual::of(head).is_some() {
+    if Qual::of_in(head, rows).is_some() {
         return unknown(Unknown::StrayQualifier(head));
     }
     // the Lead3's soft-dual packets (the delta register's L3-SD-FAMILY): the whole packet, or the head's unknown form
@@ -416,7 +418,7 @@ pub fn decode_with(bytes: &[u8], rows: Rows) -> Insn {
     let mut quals = Quals(0);
     let mut nquals = 0u8;
     while (nquals as usize) < MAX_QUALS {
-        let Some(q) = bytes.get(len).copied().and_then(Qual::of) else {
+        let Some(q) = bytes.get(len).and_then(|&b| Qual::of_in(b, rows)) else {
             break;
         };
         if quals.has(q) {

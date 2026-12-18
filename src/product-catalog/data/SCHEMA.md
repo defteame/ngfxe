@@ -365,8 +365,8 @@ The tool refuses a picture whose file is not at its path or is not the one recor
 and header: a WebP, its long edge within its limit and its original's, nothing beside its pixels: no ICC profile,
 EXIF, XMP or animation), a Git LFS pointer, a file of a product's pictures no entry names, a folder of pictures no
 product type has, a name its view, pose and colour do not give, and an original. A picture is at most **200 KiB**.
-Each picture is a row of the assets' `ATTRIBUTION.tsv` (whose it is, where it was found and when, on what terms, what
-was done to it), which `cargo xtask assets attribution` writes from these records. Only `dct4/` folders have
+Each picture is an entry of the assets' `ATTRIBUTION.yaml` (whose it is, where it was found and when, on what terms,
+what was done to it), which `cargo xtask assets attribution` writes from these records. Only `dct4/` folders have
 pictures; [the front page](README.md#counts) counts them.
 
 ### The originals

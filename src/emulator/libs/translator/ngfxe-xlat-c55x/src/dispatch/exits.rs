@@ -102,6 +102,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
                 if let Some(v) = self.cache.get_mut(r) {
                     v.verified = epoch;
                 }
+                self.first_used(r);
             }
             Some(_) => {}
         }
@@ -196,6 +197,12 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
                 );
                 port_wait = ports.take_wait();
             });
+        }
+        // under the far-write rule, a page a block's far write found no slot for (`Part::far_wanted`, the write
+        // refused): given its slot with the core's decoded-code bits there, for the next run
+        if self.opts.front.bus.has(front::BusRules::FAR_WRITES) && frame.guest.far_wanted != 0 {
+            let p = core::mem::take(&mut frame.guest.far_wanted);
+            frame.guest.far_page(p, core.code_pages());
         }
         self.stats.lookups += looker.found.get();
         // where the run ended: the block entered or, when the blocks' code followed links, the last one a link led to
@@ -293,9 +300,12 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             stop = true;
         }
         // the heuristics over the block the dispatcher entered: a resume point or block that leaves at its first bundle
-        // in most of its runs (a run that followed a link ran more than its first bundle)
+        // in most of its runs (a run that followed a link ran more than its first bundle); not in a run apart, where a
+        // block leaves at its first write into each granule the run has not saved yet, which says nothing of the block
         let mut close = false;
-        let useless = if hops != 0 {
+        let useless = if self.private.is_some() {
+            false
+        } else if hops != 0 {
             if at == 0
                 && let Some(v) = self.cache.get_mut(r)
             {
@@ -362,8 +372,9 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
                 self.put_entry(pc, key, seen);
                 self.useless.insert((pc, key.hash()), self.epoch.writes as u32);
             }
+            // the links into it go first (the ones from it go with its code), the others stay
+            self.unlink_variant(r);
             self.cache.drop_useless(r);
-            self.drop_links();
         }
         Run::Ran {
             steps,

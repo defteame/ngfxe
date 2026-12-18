@@ -55,6 +55,9 @@ pub enum Stop {
     Pair(&'static str),
     /// An instruction whose operands the semantics refuse (what is wrong).
     Invalid(&'static str),
+    /// One of TI's hardware extensions' instructions (`copr()`, [`crate::copr`]) the core cannot run: no coprocessor on
+    /// its bus (what is wrong).
+    Copr(&'static str),
 }
 
 impl Stop {
@@ -122,6 +125,7 @@ impl fmt::Display for Stop {
             Stop::Condition(c) => write!(f, "reserved condition code {c:02X}h"),
             Stop::Pair(what) => write!(f, "parallel pair: {what}"),
             Stop::Invalid(what) => write!(f, "invalid operands: {what}"),
+            Stop::Copr(what) => write!(f, "copr(): {what}"),
         }
     }
 }

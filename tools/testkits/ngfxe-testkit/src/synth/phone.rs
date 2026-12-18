@@ -86,7 +86,21 @@ pub struct Phone {
     pub subs: Vec<u16>,
 }
 
-/// The MCU: [`super::die::mcu`]'s, with the FileManager's record types in category 2.
+/// Where the permanent memory's tables are in the MCU.
+pub const TABLES: usize = 0x8000;
+
+/// The permanent memory's tables: the FileManager's record types in category 2.
+#[must_use]
+pub fn tables() -> TablesSpec {
+    let mut tables = TablesSpec::one_device(0);
+    tables.types = (1..=90u16)
+        .map(|id| (id, 4096, 400, 0, if id == 18 || id == 19 { 2 } else { 1 }))
+        .chain([(157, 1 << 20, 4000, 0, 2), (158, 4 << 20, 4000, 0, 2)])
+        .collect();
+    tables
+}
+
+/// The MCU: [`super::die::mcu`]'s, with [`tables`].
 #[must_use]
 pub fn mcu() -> Vec<u8> {
     let mut img = image(&McuSpec {
@@ -94,12 +108,7 @@ pub fn mcu() -> Vec<u8> {
         banner: Some((0x3000, "V z9.99\n01-01-01\nZZ-0\n(c) Test".into())),
         ..McuSpec::typical(21)
     });
-    let mut tables = TablesSpec::one_device(0);
-    tables.types = (1..=90u16)
-        .map(|id| (id, 4096, 400, 0, if id == 18 || id == 19 { 2 } else { 1 }))
-        .chain([(157, 1 << 20, 4000, 0, 2), (158, 4 << 20, 4000, 0, 2)])
-        .collect();
-    let _ = lay_tables(&mut img, 0x8000, &tables);
+    let _ = lay_tables(&mut img, TABLES, &tables());
     let sum = mcu_checksum(&img);
     img[0x26..0x28].copy_from_slice(&sum.to_be_bytes());
     img

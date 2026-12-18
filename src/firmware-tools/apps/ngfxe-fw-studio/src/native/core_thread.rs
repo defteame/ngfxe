@@ -222,6 +222,10 @@ impl StudioHost for NativeStudioHost {
         lock(&self.recent).recent.clone()
     }
 
+    fn is_file(&self, path: &str) -> bool {
+        Path::new(path).is_file()
+    }
+
     fn touch_recent(&mut self, path: &str) -> bool {
         let text = {
             let mut r = lock(&self.recent);

@@ -46,6 +46,8 @@ Each crate's `README.md` and its rustdoc (`cargo doc --open`) hold the detail th
 - [Overview](architecture/overview.md): the products, the layers and their rules, one phone run, the words.
 - [The machine](architecture/machine.md): nodes, time and the step, effects and ports, state and saves, run-ahead.
 - [Processors and the DSP](architecture/processors-and-dsp.md): the ARM core, the translator, the Lead3, LLE and HLE.
+- [The sound](architecture/sound.md): the stream the host hears, the way out of the phone, the level each sound
+  plays at.
 - [Phones as data](architecture/phones-as-data.md): families, descriptors, products, builds and dies, the product
   catalog.
 - [Hardware coverage](architecture/hardware-coverage.md): how far the emulator covers each family, node and part the
@@ -63,6 +65,7 @@ Each crate's `README.md` and its rustdoc (`cargo doc --open`) hold the detail th
 - [Skin packages](formats/skin.md): how a phone is shown, field by field, with its JSON Schema.
 - [The registry's flash images](formats/images-manifest.md): the older manifest of flash images, and how one is
   published, fetched and checked.
+- [Memory cards](formats/memory-card.md): the file a phone's memory card is kept in.
 - [Landmark signatures](formats/signatures.md): finding a build's routines without Nokia's bytes.
 - [LSD1](formats/lsd1.md): the Lead3 DSP's instruction trace.
 - [LST1](formats/lst1.md): the ARM core's lockstep trace.

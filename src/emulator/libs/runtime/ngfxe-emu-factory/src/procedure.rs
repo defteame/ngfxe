@@ -2,8 +2,8 @@
 
 //! The lay procedures: how the factory makes a die of a build, by the procedure its package rule names
 //! (`PackageRule::procedure`). [`PROCEDURES`] has a row for each, and each has a module: the S40 lay ([`dct4`]), the
-//! image lay ([`dct4_image`]), the areas' lay ([`dct4_areas`]), the lay without a content ([`dct4_ppm`]) and the TIKU
-//! first boot ([`dct4_tiku`]).
+//! image lay ([`dct4_image`]), the areas' lay ([`dct4_areas`]), the lay without a content ([`dct4_ppm`]), the same with
+//! the full factory set ([`dct4_s30`]) and the TIKU first boot ([`dct4_tiku`]).
 //!
 //! Each procedure's revision is its row of `ngfxe_emu_proto::factory::PROCEDURE_REVISIONS`, which hosts that do not
 //! link the factory read. The key of a procedure with no row in [`PROCEDURES`] is refused (`crate::make::key`).
@@ -22,6 +22,7 @@ pub mod dct4;
 pub mod dct4_areas;
 pub mod dct4_image;
 pub mod dct4_ppm;
+pub mod dct4_s30;
 pub mod dct4_tiku;
 
 /// How a procedure makes a recipe's die from its files under its key, writing the die, work files and stamp to the
@@ -40,7 +41,7 @@ pub struct Procedure {
     /// `ngfxe_emu_proto::factory::PROCEDURE_REVISIONS`).
     pub revision: u32,
     /// The revision its dies are keyed and named by: the key's `factory`, the published image's `r<N>`
-    /// ([`crate::revision_of_record`]). [`FACTORY_REV`] for the four procedures whose last stage is the S40 lay's
+    /// ([`crate::revision_of_record`]). [`FACTORY_REV`] for the five procedures whose last stage is the S40 lay's
     /// (`ngfxe_emu_proto::OF_FACTORY_REV`), its own revision for every other.
     pub of_record: u32,
     /// Whether its die is made by booting the phone (its stages run sessions).
@@ -60,7 +61,7 @@ pub struct Procedure {
 }
 
 /// The procedures this factory lays, one row each.
-pub static PROCEDURES: [Procedure; 5] = [
+pub static PROCEDURES: [Procedure; 6] = [
     Procedure {
         id: dct4::PROCEDURE,
         revision: dct4::REVISION,
@@ -99,6 +100,16 @@ pub static PROCEDURES: [Procedure; 5] = [
         content: None,
         product_file: false,
         make: dct4_ppm::build,
+        by_name: None,
+    },
+    Procedure {
+        id: dct4_s30::PROCEDURE,
+        revision: dct4_s30::REVISION,
+        of_record: FACTORY_REV,
+        boots: true,
+        content: None,
+        product_file: false,
+        make: dct4_s30::build,
         by_name: None,
     },
     Procedure {
@@ -152,6 +163,7 @@ mod tests {
                 ("dct4-image", true, Some(ImageRole::ContentImage), true, false),
                 ("dct4-areas", true, Some(ImageRole::Ucp), true, false),
                 ("dct4-ppm", true, None, false, false),
+                ("dct4-s30", true, None, false, false),
                 ("dct4-tiku", true, Some(ImageRole::Ucp), true, true),
             ]
         );

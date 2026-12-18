@@ -7,14 +7,15 @@
 
 import type { StoreApi } from "zustand/vanilla";
 
-import type { Core, FilesSaved, LeftOut, PhoneFolder } from "../core/types";
+import type { Core, FilesSaved, LeftOut, MadeCard, PhoneFolder } from "../core/types";
 import { idsOf } from "../model/files/apps";
 import { fileMark, folderAt, KINDS } from "../model/files/listing";
 import { DEFAULT_SORT } from "../model/files/order";
 import { partsOf } from "../model/files/personal";
-import { exportShort } from "../model/files/words";
+import { exportShort, unitsKept } from "../model/files/words";
 import { errorText } from "../shared/lib/text";
-import type { AppState, FilesBusy, FilesSlice, PhoneFilesState } from "./state";
+import { cardOf } from "./phones";
+import type { AppState, CardAsk, FilesBusy, FilesSlice, PhoneFilesState } from "./state";
 import { menuShown } from "./ui";
 
 const NONE: PhoneFilesState = {
@@ -107,11 +108,70 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
     }
   };
 
+  /** Says what went wrong with a card, each number with its unit on one line: in its dialog, which lies over the status
+   *  bar, or there where it was closed. */
+  const cardWrong = (text: string) => {
+    const said = unitsKept(text);
+    if (get().cardOpen === null) get().showNotice({ text: said, error: true });
+    else set({ cardWrong: said });
+  };
+
+  /** `change` done to the memory card of the phone `key` while it is off: a running phone is switched off first and on
+   *  again by itself. Meanwhile what goes on is said (`off` while a running phone is off for it, else `doing`). Once
+   *  the card is changed, what was done is said at once, in a toast, where a running phone's page says it too (Home's
+   *  line alone would not), the phone then starting again (its state says so); what went wrong is said once it has
+   *  started, as a start clears what was said before it. Nothing else changes the card meanwhile. */
+  const changeCard = async (key: string, change: () => Promise<string>, doing: string, off = doing) => {
+    if (get().cardBusy) return;
+    const runs = get().phone?.key === key;
+    set({ cardBusy: true, cardDoing: runs ? off : doing, cardWrong: null });
+    const told: { wrong: string | null } = { wrong: null };
+    const changed = async () => {
+      try {
+        const done = await change();
+        set({ cardDoing: null, filesSaid: { text: done, left: false } });
+      } catch (e) {
+        told.wrong = errorText(e);
+        set({ cardDoing: null });
+      }
+    };
+    if (runs) await get().restart("kept", { off: changed });
+    else await changed();
+    set({ cardBusy: false, cardDoing: null });
+    if (told.wrong !== null) cardWrong(told.wrong);
+  };
+
+  /** The files of `ask` put on the card, a running phone switched off and on again for them. */
+  const putOnCard = async ({ key, folder, files }: CardAsk) => {
+    const add = core.cardAdd;
+    if (!add) return;
+    const n =
+      files === undefined
+        ? "the files"
+        : files.length === 1
+          ? (files[0]?.name ?? "1 file")
+          : `${String(files.length)} files`;
+    await changeCard(
+      key,
+      async () => {
+        await add(key, folder, files ?? []);
+        return `Put ${n} on the memory card`;
+      },
+      `Putting ${n} on the memory card…`,
+      `Phone off while ${n} ${files?.length === 1 ? "goes" : "go"} on its memory card. It starts again by itself.`,
+    );
+  };
+
   return {
     phoneFiles: {},
     filesOpen: null,
     exportOpen: null,
     instanceOpen: null,
+    cardOpen: null,
+    cardBusy: false,
+    cardDoing: null,
+    cardWrong: null,
+    cardAsk: null,
     filesSaid: null,
 
     saidSaved(text) {
@@ -206,7 +266,23 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
       else core.cancelFiles?.(key);
     },
 
-    async deleteFiles(files) {
+    async deleteFiles(files, key = "") {
+      // a stopped phone's: on its memory card, as a card reader deletes them
+      if (key !== "" && get().phone?.key !== key) {
+        const work = core.cardDelete;
+        const card = files.filter((f) => f.app === undefined && f.held?.card === true);
+        if (!work || card.length === 0) return;
+        const n = card.length === 1 ? (card[0]?.name ?? "1 file") : `${String(card.length)} files`;
+        await changeCard(
+          key,
+          async () => {
+            await work(key, card);
+            return `Deleted ${n} from the memory card`;
+          },
+          `Deleting ${n} from the memory card…`,
+        );
+        return;
+      }
       const work = core.deleteFiles;
       if (!work || files.length === 0) return;
       const busy = { what: "delete", ids: files.map((f) => f.id), done: 0, of: files.length, waiting: [] } as const;
@@ -252,6 +328,88 @@ export function filesSlice(core: Core, set: StoreApi<AppState>["setState"], get:
     showInstance(key) {
       if (key !== null && get().phone) core.focusLost();
       set({ instanceOpen: key });
+    },
+
+    showCard(key) {
+      if (key !== null && get().phone) core.focusLost();
+      set({ cardOpen: key, cardWrong: null });
+    },
+
+    async insertCard(key, card, replace) {
+      if (get().cardBusy) return;
+      // made while the phone runs on: a dialog given up, or files that do not fit, change nothing
+      let made: MadeCard | null = null;
+      if (card.from === "out") made = { from: "out" };
+      else {
+        set({ cardBusy: true, cardWrong: null });
+        try {
+          made = (await core.makeCard?.(card)) ?? null;
+        } catch (e) {
+          cardWrong(errorText(e));
+        }
+        set({ cardBusy: false });
+      }
+      if (made === null) return;
+      const given = made;
+      await changeCard(
+        key,
+        async () => {
+          await core.insertCard?.(key, given, replace);
+          return "Memory card inserted";
+        },
+        "Putting the memory card in…",
+        "Phone off while a memory card goes in. It starts again by itself.",
+      );
+    },
+
+    async takeOutCard(key, replace) {
+      await changeCard(
+        key,
+        async () => {
+          await core.takeOutCard?.(key, replace);
+          return "Memory card taken out";
+        },
+        "Taking the memory card out…",
+        "Phone off while its memory card is taken out. It starts again by itself.",
+      );
+    },
+
+    async addToCard(key, folder, files, held = false) {
+      const s = get();
+      if (s.cardBusy || !core.cardAdd) return;
+      const phone = key === "" ? (s.phone?.key ?? "") : key;
+      // the host's own dialog first, a running phone running on meanwhile; none where the host holds them already
+      if (files === undefined && !held) {
+        let picked = false;
+        try {
+          picked = (await core.pickCardFiles?.()) ?? false;
+        } catch (e) {
+          cardWrong(errorText(e));
+        }
+        if (!picked) return;
+      }
+      const ask: CardAsk = files === undefined ? { key: phone, folder } : { key: phone, folder, files };
+      // the card is under the phone's battery: the person is asked before the running phone is switched off
+      if (get().phone?.key === phone) set({ cardAsk: ask });
+      else await putOnCard(ask);
+    },
+
+    async answerCardAsk(go) {
+      const ask = get().cardAsk;
+      set({ cardAsk: null });
+      if (go && ask !== null) await putOnCard(ask);
+    },
+
+    async saveCard(key) {
+      if (get().cardBusy) return;
+      set({ cardBusy: true, cardWrong: null });
+      const name = cardOf(get(), key)?.name ?? "Phone";
+      try {
+        await core.saveCard?.(key, `${name.replace(/[^\p{L}\p{N} .-]+/gu, "-")} memory card.img`);
+      } catch (e) {
+        cardWrong(errorText(e));
+      }
+      set({ cardBusy: false });
     },
 
     forgetFiles() {

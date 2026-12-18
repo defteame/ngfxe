@@ -41,8 +41,14 @@ pub struct ImportReport {
     pub phones: u32,
     /// The files not imported.
     pub left_out: Vec<LeftOut>,
-    /// The rest, a line each: a skin imported, a picture's or a sound's path, a folder's other files.
+    /// The rest, a line each: a skin imported, a picture's or a sound's path, a folder's other files, an image already
+    /// imported.
     pub notes: Vec<String>,
+    /// The media kept beside their images, where the import kept any: the 6230's NAND, picked or dropped with its NOR
+    /// (or, on the desktop, lying beside it already, where a session reads it).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub media: Option<u32>,
 }
 
 impl ImportReport {

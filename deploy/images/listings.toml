@@ -11,7 +11,7 @@
 # this file; `cargo xtask check-listings` holds the file to its reader (xtask's checks/listings.rs) and every build to
 # a die the factory makes. Nothing here is secret: the images themselves are never in git.
 #
-# Every build the factory publishes is listed, in dev and in prod alike.
+# Models in bring-up are offered on dev alone.
 
 schema = "ngfxe.listings/1"
 
@@ -67,5 +67,25 @@ prod = true
 
 # the 8310 (NHM-7)
 [builds.nhm7-v0620]
+dev = true
+prod = true
+
+# the 6230 (RH-12)
+[builds.rh12-v0550]
+dev = true
+prod = false
+
+# the 6020 (RM-30)
+[builds.rm30-v0522]
+dev = true
+prod = true
+
+# the 1600 (RH-64)
+[builds.rh64-v0702]
+dev = true
+prod = true
+
+# the 2300 (RM-4)
+[builds.rm4-v0811]
 dev = true
 prod = true

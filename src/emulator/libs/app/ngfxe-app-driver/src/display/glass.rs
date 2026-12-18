@@ -12,8 +12,9 @@
 //! - **With the phone off**, or before its first picture, every cell is clear: the empty glass, unlit.
 //!
 //! That is the flat painting ([`Painter::paint`]). [`Painter::paint_detailed`] paints the same cells with what shows in
-//! the glass from near (`detail`).
+//! the glass from near (`detail`), as strongly as asked ([`Painter::strength`]).
 
+use ngfxe_app_model::options::LCD_STRENGTH;
 use ngfxe_app_proto::glass::{FaceGlass, encoded};
 
 use super::{MAX_SCALE, Picture};
@@ -32,6 +33,8 @@ pub struct Painter {
     /// The light `shades` are of, percent; none made yet.
     light: Option<u8>,
     shades: Box<Shades>,
+    /// How strongly what shows from near is drawn, percent of the glass's own values.
+    strength: u32,
     /// The same glass with what shows in it from near, from the first time that is asked for.
     detailed: Option<Box<Detailed>>,
 }
@@ -44,8 +47,15 @@ impl Painter {
             glass,
             light: None,
             shades: Box::new([[u8::MAX; 4]; 256]),
+            strength: LCD_STRENGTH,
             detailed: None,
         }
+    }
+
+    /// From now on, what shows from near is drawn `strength` percent as strong as the glass's own values have it
+    /// (`ngfxe_app_model::options::PhoneOptions::lcd_strength`); a new painter draws it by those.
+    pub fn strength(&mut self, strength: u32) {
+        self.strength = strength;
     }
 
     /// The glass it paints.
@@ -147,7 +157,7 @@ impl Painter {
         let size = (cells, scale.clamp(1, MAX_SCALE), margin as usize);
         self.detailed
             .get_or_insert_with(|| Box::new(Detailed::new(self.glass)))
-            .paint(dark.as_deref(), size, light, out);
+            .paint(dark.as_deref(), size, self.strength, light, out);
         true
     }
 }

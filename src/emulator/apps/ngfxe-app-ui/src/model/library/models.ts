@@ -129,6 +129,21 @@ export const EARLY_TIP = "Some things don't work yet, and some of it runs slower
 /** The same on the model's page, under its name. */
 export const EARLY_NOTE = "Early: some things don't work yet, and some of it runs slower than real time.";
 
+/** What a command a model still being brought up does not have yet says, greyed. */
+export function notYet(model: string): string {
+  return `Not on the ${model} yet`;
+}
+
+/** What content does not do yet on a running phone still being brought up: its own `shown` (*Phone content*), others
+ *  `installed` on it; null where it does both. */
+export function contentNotYet(model: string, shown: boolean, installed: boolean): string | null {
+  if (shown && installed) return null;
+  if (shown) return `Nothing can be installed on the ${model} yet.`;
+  return installed
+    ? `ngfxe can't show the ${model}'s content yet.`
+    : `ngfxe can't show the ${model}'s content or install any on it yet.`;
+}
+
 /** A model card's chips under *Start new*: `Early` for a model still being brought up (its tooltip says what that
  *  means), then `2 from the registry` · `Build your own` · `3 phone instances`; a model none of whose revisions runs
  *  gets `Not supported yet`, why in its tooltip. */

@@ -273,7 +273,7 @@ fn an_exported_phone_s_zip_comes_back_under_any_name_in_the_desktop_app() {
 }
 
 /// Content installs over the emulated cable by *Install content…* and runs; the drop overlay shows while files are
-/// over the window; a game and a phone folder drop together (`content`, `drag`).
+/// over the window. Drop a game on the running phone, then a phone folder on Home (`content`, `drag`).
 #[test]
 #[ignore = "gate: the desktop shell, WebView2 and the dies (cargo xtask validate --tier default)"]
 fn content_installs_by_its_dialog_and_by_a_drag_in_the_desktop_app() {
@@ -283,7 +283,7 @@ fn content_installs_by_its_dialog_and_by_a_drag_in_the_desktop_app() {
     std::fs::create_dir_all(&files).expect("a scratch folder");
     let jar = game_jar(&files, "NgDesk", 0x00FF_00FF);
     let jar2 = game_jar(&files, "NgDrag", 0x0000_FF00);
-    // a phone folder (a copy of A's die and its `image.stamp`), dropped with the second game
+    // a phone folder (a copy of A's die and its `image.stamp`), dropped on Home after the second game
     let folder = files.join("drag-phone");
     std::fs::create_dir_all(folder.join("media")).expect("the phone folder");
     let die_a = inp.die_a.as_ref().expect("the family A die");

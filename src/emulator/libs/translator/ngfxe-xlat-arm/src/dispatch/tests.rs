@@ -192,7 +192,7 @@ fn blocks_are_made_away_from_their_copies() {
     let spawn = |job: alloc::boxed::Box<dyn FnOnce() + Send>| {
         std::thread::spawn(job);
     };
-    let e = Native::background(
+    let e = Native::<Arm7>::background(
         NativeOptions {
             threads: 1,
             ..NativeOptions::default()
@@ -248,7 +248,7 @@ fn blocks_are_made_away_from_their_copies() {
     assert_eq!((d.stats.stale, d.len()), (1, 1), "the stale block dropped");
     // with no further rounds (as built): the first making's block kept, its branch into the page its copies lacked a
     // chain point there, not followed
-    let e = Native::background(
+    let e = Native::<Arm7>::background(
         NativeOptions {
             threads: 1,
             ..NativeOptions::default()
@@ -438,4 +438,210 @@ fn a_key_whose_runs_are_short_is_declined_for_a_while() {
         (0, 0),
         "no bar, no decline"
     );
+}
+
+/// Kept by content: after the code epoch moves ([`Dispatcher::revalidate`], a load) a block stays and is checked at its
+/// first entry: run where its bytes hash the same (no making, no hot count), dropped where they changed with no write
+/// heard, and its key made again from the code as it stands.
+#[test]
+fn a_block_kept_across_a_load_runs_where_its_bytes_are_the_same() {
+    let mut c = count_loop();
+    let mut d = dispatcher(native(), 3);
+    for _ in 0..2 {
+        assert!(d.find(0x2000, true, &c).is_none());
+    }
+    let r = d.find(0x2000, true, &c).expect("made at the third meeting");
+    d.revalidate();
+    assert_eq!(
+        d.probe(0x2000, true),
+        super::Probe::Unchecked(r, 0),
+        "unchecked until entered"
+    );
+    assert_eq!(
+        d.find(0x2000, true, &c),
+        Some(r),
+        "checked at its first meeting: the same block"
+    );
+    assert_eq!((d.stats.made, d.stats.checked, d.stats.changed), (1, 1, 0));
+    assert_eq!(d.find(0x2000, true, &c), Some(r), "checked once an epoch");
+    assert_eq!(d.stats.checked, 1);
+    // the loop's count changed under it with no write heard (a load of other bytes): dropped at its check
+    d.revalidate();
+    c.lay(0x2000, &0x3802u16.to_be_bytes());
+    assert!(d.find(0x2000, true, &c).is_none(), "dropped: its bytes changed");
+    assert_eq!((d.len(), d.stats.changed), (0, 1));
+    for _ in 0..2 {
+        assert!(
+            d.find(0x2000, true, &c).is_none(),
+            "its key counts toward the hot count again"
+        );
+    }
+    let s = d.find(0x2000, true, &c).expect("made again");
+    let (steps, _) = drive(&mut d, &c, 0x2000, 3);
+    assert_eq!(steps, 3);
+    assert_ne!(s, r);
+    assert_eq!(d.stats.made, 2);
+}
+
+/// A block's windows hold where each lies, with its wait states, inside one of the source's now: a window gained keeps
+/// it, one whose wait states changed drops it at its check.
+#[test]
+fn a_block_whose_window_changed_is_dropped_at_its_check() {
+    let mut c = count_loop();
+    let mut d = dispatcher(native(), 1);
+    let r = d.find(0x2000, true, &c).expect("made");
+    c.windows.push(crate::front::Window {
+        base: 0x10_0000,
+        end: 0x11_0000,
+        ws: c.windows[0].ws,
+    });
+    d.revalidate();
+    assert_eq!(d.find(0x2000, true, &c), Some(r), "a window gained: kept");
+    c.windows[0].ws[0] = c.windows[0].ws[0].wrapping_add(1);
+    d.revalidate();
+    assert!(d.find(0x2000, true, &c).is_none(), "dropped at its check");
+    let s = d
+        .find(0x2000, true, &c)
+        .expect("made again at its next meeting (hot 1)");
+    assert_ne!(s, r);
+    assert_eq!((d.stats.checked, d.stats.changed, d.stats.made), (2, 1, 2));
+}
+
+/// A block one of whose instructions the source does not let run translated yet ([`crate::front::Src::ok`]: the UPP's
+/// poll detector reset by a load, its instructions not seen since) is held, not run and not dropped, until the source
+/// lets it; a block held for a hot count's worth of checks is dropped and its key made again from what may run.
+#[test]
+fn a_block_whose_instructions_may_not_run_yet_is_held() {
+    let mut c = count_loop();
+    let mut d = dispatcher(native(), 3);
+    for _ in 0..2 {
+        assert!(d.find(0x2000, true, &c).is_none());
+    }
+    let r = d.find(0x2000, true, &c).expect("made");
+    d.revalidate();
+    c.not_ok.push(0x2002);
+    assert!(d.find(0x2000, true, &c).is_none(), "held");
+    assert_eq!((d.len(), d.stats.not_yet), (1, 1));
+    c.not_ok.clear();
+    assert_eq!(d.find(0x2000, true, &c), Some(r), "run once the source lets it");
+    // held for three checks (the hot count): dropped, and made again shorter, before the instruction refused
+    d.revalidate();
+    c.not_ok.push(0x2002);
+    for _ in 0..3 {
+        assert!(d.find(0x2000, true, &c).is_none());
+    }
+    assert_eq!((d.len(), d.stats.given_up), (0, 1));
+    for _ in 0..2 {
+        assert!(d.find(0x2000, true, &c).is_none());
+    }
+    let s = d.find(0x2000, true, &c).expect("made again");
+    assert_eq!(d.spans(s), [(0x2000, 0x2002)], "SUBS alone");
+}
+
+/// A making away that comes back after the code epoch moved is kept unchecked and checked at its first entry; a block
+/// carried into another machine ([`Dispatcher::carried_in`]) runs there from its first meeting, its spans handed out
+/// to be marked again, while the new machine's own keys start cold.
+#[test]
+#[allow(clippy::disallowed_methods)] // a test's own compiler thread and its waits for it: the host's, in a test only
+fn a_making_back_after_a_load_and_a_carried_block_are_checked_first() {
+    let c = count_loop();
+    let mut d = dispatcher(
+        Native::background(
+            NativeOptions {
+                threads: 1,
+                ..NativeOptions::default()
+            },
+            None,
+            &|job| {
+                std::thread::spawn(job);
+            },
+        )
+        .expect("the desktop executor"),
+        1,
+    );
+    assert!(d.find(0x2000, true, &c).is_none(), "handed away");
+    assert_eq!(d.in_flight(), 1);
+    d.revalidate();
+    let r = loop {
+        d.collect(&c);
+        if let Some(r) = d.probe(0x2000, true).ready() {
+            break Some(r);
+        }
+        if d.in_flight() == 0 && d.len() == 1 {
+            break None;
+        }
+        std::thread::yield_now();
+    };
+    assert_eq!(r, None, "back after the epoch moved: not ready until checked");
+    let r = loop {
+        if let Some(r) = d.find(0x2000, true, &c) {
+            break r;
+        }
+        std::thread::yield_now();
+    };
+    assert_eq!((d.stats.checked, d.stats.made_away), (1, 1));
+    let _ = d.take_fresh_spans().count();
+    d.carried_in();
+    assert_eq!(
+        d.take_fresh_spans().collect::<Vec<_>>(),
+        [(0x2000, 0x2006)],
+        "marked again"
+    );
+    assert_eq!(d.stats.carried, 1);
+    assert_eq!(d.find(0x2000, true, &c), Some(r), "run from its first meeting");
+    assert!(d.find(0x2006, true, &c).is_none(), "another key: made at its hot count");
+}
+
+/// A store's records: a dispatcher keeping records gives its blocks as bytes (another guest's reader refuses them); a
+/// new dispatcher takes them in, compiles them at its next run's top and runs each from its first meeting once its
+/// bytes are found the same, its record going on with it; a record of other bytes is dropped at its check.
+#[test]
+fn a_stores_records_are_taken_into_a_new_dispatcher_and_checked_at_first_entry() {
+    let c = count_loop();
+    let mut d = dispatcher(Safe::new(), 3);
+    d.record(true);
+    for _ in 0..2 {
+        assert!(d.find(0x2000, true, &c).is_none());
+    }
+    d.find(0x2000, true, &c).expect("made at the third meeting");
+    let recs = d.records();
+    assert_eq!(recs.len(), 1);
+    assert_eq!((recs[0].key, recs[0].first), (key(0x2000, true), 0));
+    let bytes = super::records_bytes::<Arm7>(&recs);
+    assert!(
+        super::records_of::<crate::ti925t::guest::Ti925t>(&bytes).is_none(),
+        "another guest's reader refuses them"
+    );
+    let back = super::records_of::<Arm7>(&bytes).expect("read back");
+    assert_eq!(back, recs);
+    // a new dispatcher: the record taken in at the next run's top, run at its key's first meeting
+    let mut e = dispatcher(Safe::new(), 3);
+    e.preload(back);
+    assert_eq!(e.pending(), 1);
+    e.collect(&c);
+    assert_eq!((e.pending(), e.len(), e.stats.loaded), (0, 1, 1));
+    assert!(e.find(0x2000, true, &c).is_some(), "run at its first meeting");
+    assert_eq!((e.stats.made, e.stats.checked, e.stats.changed), (0, 1, 0));
+    let (steps, _) = drive(&mut e, &c, 0x2000, 3);
+    assert_eq!(steps, 3);
+    let again = e.records();
+    assert_eq!(again.len(), 1, "its record goes on with it");
+    assert_eq!((&again[0].block, again[0].first), (&recs[0].block, 0));
+    // its key met before the record came in: the meetings go to the block, which runs at the next
+    let mut g = dispatcher(Safe::new(), 3);
+    assert!(g.find(0x2000, true, &c).is_none());
+    assert!(g.cold_meet(0x2000, true), "counting toward the hot count");
+    g.preload(recs.clone());
+    g.collect(&c);
+    assert!(!g.cold_meet(0x2000, true), "the key's meetings are its block's");
+    assert!(g.find(0x2000, true, &c).is_some());
+    assert_eq!(g.stats.made, 0);
+    // a record of other bytes: compiled, then dropped at its check
+    let mut other = count_loop();
+    other.lay(0x2000, &0x3802u16.to_be_bytes());
+    let mut f = dispatcher(Safe::new(), 3);
+    f.preload(recs);
+    f.collect(&other);
+    assert!(f.find(0x2000, true, &other).is_none(), "dropped: its bytes differ");
+    assert_eq!((f.len(), f.stats.changed), (0, 1));
 }

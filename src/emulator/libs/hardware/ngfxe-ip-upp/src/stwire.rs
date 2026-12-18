@@ -317,7 +317,9 @@ impl StWire {
     }
 
     /// The PUP's read filter: a PSTRn read has its active sensed lines replaced by the board's levels; an MBUS SR read
-    /// in pin-direct mode has bit 6 replaced by the RX pad.
+    /// has bit 6 replaced by the RX pad, in pin-direct mode and in USART mode alike (the NHM-7's 06.20 reads it before
+    /// a frame's first byte, `0x012D6FF6`, and waits for the bus-idle interrupt while it is low \[C:fw\]); outside
+    /// pin-direct mode the TX pad idles high.
     pub fn read_filter<P: PupPort + ?Sized, U: UemPort + ?Sized>(&mut self, off: u32, v: u16, pup: &P, uem: &U) -> u16 {
         let bank = match off {
             PSTR1 => Some(0u32),
@@ -342,13 +344,14 @@ impl StWire {
                 v = ((u32::from(v) & !(1 << b)) | (u32::from(lvl) << b)) as u16;
             }
         } else if off == MBUS_SR
-            && StWire::mbus_direct(pup)
             && let Some(rx_pin) = self.wiring.mbus_rx
         {
             let mut fol = false;
             let rx = self.upp_in_level(rx_pin, &mut fol, pup, uem);
             v = ((u32::from(v) & !0x40) | (u32::from(rx) << 6)) as u16;
-            self.n_mbus_direct_reads = self.n_mbus_direct_reads.wrapping_add(1);
+            if StWire::mbus_direct(pup) {
+                self.n_mbus_direct_reads = self.n_mbus_direct_reads.wrapping_add(1);
+            }
         }
         v
     }

@@ -4,10 +4,14 @@
 // ./generated/firmware-<family>.json), the worker of its machine module (the LLE module's core with the family: it
 // holds the whole library and runs every phone, so a page switches to it while it holds or makes one of the family's
 // phones) and the worker of its factory module (the family's packages identified and their images built). A page that
-// never offers the family, or never meets one of its phones, downloads none of it.
+// never offers the family, or never meets one of its phones, downloads none of it. Today's modules read none of a
+// family's images: a page tells one by the marks at its head (./generated/family-marks.json) before it takes it in.
 
+import marks from "./generated/family-marks.json" with { type: "json" };
 import tiku from "./generated/firmware-tiku.json" with { type: "json" };
+import lays from "./generated/lays.json" with { type: "json" };
 import type { Support } from "./generated/protocol.ts";
+import type { Lay } from "./images/rules.ts";
 import { workerName, type WorkerConfig } from "./worker/config.ts";
 
 /** A family whose modules a page loads only for it. */
@@ -37,9 +41,66 @@ export function familyOfBuild(build: string): string | null {
   );
 }
 
+/** The family of the board `board` (the catalogue's id: a revision of one of its models), null for one of today's. */
+export function familyOfBoard(board: string): string | null {
+  if (board === "") return null;
+  return (
+    FAMILIES.find((f) =>
+      f.table.models.some(
+        (m) => m.revisions.some((r) => r.board === board) || m.builds.some((b) => b.boards.includes(board)),
+      ),
+    )?.name ?? null
+  );
+}
+
+/** The lays with a pair of their own of the families `offered`: what a page judges their pre-built images by, and reads
+ *  them with (a registry's images of more than one medium; with no lay, none of them). */
+export function laysOf(offered: readonly string[]): readonly Lay[] {
+  return lays
+    .filter((l) => offered.includes(l.family))
+    .map(({ procedure, factory, machine_behaviour }) => ({ procedure, factory, machine_behaviour }));
+}
+
 /** Whether `name` is one of the families. */
 export function isFamily(name: string): boolean {
   return FAMILIES.some((f) => f.name === name);
+}
+
+/** A family's marks: the bytes its images carry at their head, each at its offset, as the firmware's header rule reads
+ *  them (`ngfxe_fw_core`'s; gen ts writes them). The TIKU family's images carry their header's two marks, whether the
+ *  image is enciphered or not. */
+interface FamilyMarks {
+  readonly family: string;
+  readonly marks: readonly { readonly at: number; readonly bytes: readonly number[] }[];
+}
+
+const MARKS: readonly FamilyMarks[] = marks.families;
+
+/** How many of a file's first bytes tell its family (`familyOfHead`): to the end of the last mark. */
+export const FAMILY_HEAD = Math.max(0, ...MARKS.flatMap((f) => f.marks.map((m) => m.at + m.bytes.length)));
+
+/** The family whose images carry every one of its marks in `head` (a file's first bytes): an image today's modules
+ *  cannot read and that family's module can; null for any other file. */
+export function familyOfHead(head: Uint8Array): string | null {
+  return MARKS.find((f) => f.marks.every((m) => m.bytes.every((b, i) => head[m.at + i] === b)))?.family ?? null;
+}
+
+/** The family of the first of `files` whose head carries a family's marks (`familyOfHead`), the files named `.nor`
+ *  read first; null where none does. A file the browser will not read says nothing. */
+export async function familyOfFiles(files: Iterable<Blob>): Promise<string | null> {
+  const nor = (f: Blob) => (f instanceof File && /\.nor$/i.test(f.name) ? 0 : 1);
+  for (const f of [...files].sort((a, b) => nor(a) - nor(b))) {
+    if (f.size < FAMILY_HEAD) continue;
+    let head: Uint8Array;
+    try {
+      head = new Uint8Array(await f.slice(0, FAMILY_HEAD).arrayBuffer());
+    } catch {
+      continue;
+    }
+    const family = familyOfHead(head);
+    if (family !== null) return family;
+  }
+  return null;
 }
 
 /** The table `t` with the models of the families `offered` added where it does not list them (a host built with a

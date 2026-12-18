@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 [package]
 name = "ngfxe-fmt-fat"
-description = "FAT12 and FAT16 volumes as the phones keep them: the files with their long names, times and places, nothing written"
+description = "FAT12 and FAT16 volumes as the phones keep them: the files with their long names, times and places, a new one made, and files added and deleted in place"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

@@ -617,6 +617,28 @@ fn no_interrupt_comes_between_an_xcc_and_its_instruction() {
 }
 
 #[test]
+fn no_interrupt_comes_between_a_9f_pair_and_the_bundle_it_decides_for() {
+    // MOV #2, AR2 || XCC TC1 (9Fh); MOV #1, AR1; NOP...: INT5 raised at the boundary after the pair is taken after the
+    // MOV, as after a standalone XCC (L3-XCC-9F)
+    let mut a = Asm::default();
+    a.ins("0011110E kkkkDDDD", &[(b'k', 2), (b'D', 10)], None, &[]);
+    a.ins("10011111 0CCCCCCC", &[(b'C', 0x64)], None, &[]);
+    a.ins("0011110E kkkkDDDD", &[(b'k', 1), (b'D', 9)], None, &[]);
+    let after = a.here(CODE);
+    a.bytes.extend_from_slice(&nops(4));
+    let (mut c, mut bus) = armed(Config::lead3(), &a.bytes);
+    set(&mut c, Mode::Tc1, true);
+    run(&mut c, &mut bus, 1);
+    raise(&mut c, 5);
+    run(&mut c, &mut bus, 1);
+    assert_eq!((entered(&c), c.regs().ar[1]), (None, 1), "the MOV ran first");
+    run(&mut c, &mut bus, 1);
+    assert_eq!(entered(&c), Some(5));
+    run(&mut c, &mut bus, 1);
+    assert_eq!(c.regs().pc, after);
+}
+
+#[test]
 fn an_mpnmc_update_too_close_to_a_branch_trips() {
     // SPRU371F Tables 2-14/2-15: after BSET/BCLR MPNMC, 4 instructions before a category-I branch; after a write to
     // ST3_55's MMR, 5 before category I and 1 before category II (a slow return); category III needs none

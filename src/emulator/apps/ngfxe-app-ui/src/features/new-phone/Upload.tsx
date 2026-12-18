@@ -6,15 +6,17 @@
 import { UploadIcon } from "lucide-react";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
+import { keepDesignators } from "@ngfxe/ui-kit/components/designators";
 import type { ImageCard } from "../../core/types";
-import { leftOutWords } from "../../model/library/importWords";
+import { isEarly } from "../../model/library/families";
+import { leftOutLines } from "../../model/library/importWords";
 import { refusalWords } from "../../model/library/words";
 import { useApp, useAppStore, usePicks } from "../../store/context";
 
 const NO_IMAGES: ImageCard[] = [];
 
 /** What the last import says here: each file that is no image of `product` (no phone runs it, or it is another
- *  model's), and each file left out, a line each. */
+ *  model's), a line each, and the files left out, a line for each reason. */
 function useUploadWords(product: string): string[] {
   const last = useApp((s) => s.lastImport);
   const images = useApp((s) => s.library?.images ?? NO_IMAGES);
@@ -27,9 +29,25 @@ function useUploadWords(product: string): string[] {
     if (i.why != null) lines.push(`${name(i)}: ${refusalWords(i.why, i.refusal)}`);
     else if (i.product !== product) lines.push(`${name(i)} is for the ${i.model}.`);
   }
-  for (const l of last.report.left_out) lines.push(leftOutWords(l));
+  lines.push(...leftOutLines(last.report.left_out).lines);
   return lines;
 }
+
+/** Whether the last import here brought an image of `product` with no medium kept beside it (`ImportReport.media`: the
+ *  6230's NAND): one of its two flash memories alone. */
+function useOneOfTwo(product: string): boolean {
+  const last = useApp((s) => s.lastImport);
+  const images = useApp((s) => s.library?.images ?? NO_IMAGES);
+  if (last === null || (last.report.media ?? 0) > 0) return false;
+  return last.added.some((k) => images.find((i) => i.key === k)?.product === product);
+}
+
+/** The line on what a flash image of a model still being brought up is: both of its flash memories, as an import keeps
+ *  them when its two files come together (and as the last one here did); after one that brought the NOR alone, what that
+ *  leaves out, and how to keep it (both files added again: the image already here takes its NAND). */
+const BOTH_MEMORIES = "Both of its flash memories: the NOR, and the NAND with the Gallery.";
+const ONE_OF_TWO =
+  "One of its two flash memories, the NOR. The Gallery is in the other, the NAND, so it starts empty. To keep the Gallery, add both files together.";
 
 /** The uploader for model `product`. */
 export function Upload({ product }: { product: string }) {
@@ -37,6 +55,7 @@ export function Upload({ product }: { product: string }) {
   const picks = usePicks();
   const scanning = useApp((s) => s.scanning);
   const words = useUploadWords(product);
+  const oneOfTwo = useOneOfTwo(product);
   return (
     <div className="flex flex-col gap-2" data-upload="">
       <div
@@ -62,10 +81,13 @@ export function Upload({ product }: { product: string }) {
           </Button>
         ) : null}
       </div>
-      <p className="text-note text-muted-foreground">The phone&apos;s whole flash memory, in one file.</p>
+      <p className="text-note text-muted-foreground" data-upload-line="">
+        {/* a model still being brought up has a second flash memory, the NAND with its Gallery */}
+        {isEarly(product) ? (oneOfTwo ? ONE_OF_TWO : BOTH_MEMORIES) : "The phone's whole flash memory, in one file."}
+      </p>
       {words.map((l) => (
         <p key={l} className="text-note text-destructive" role="alert" data-upload-problem="">
-          {l}
+          {keepDesignators(l)}
         </p>
       ))}
     </div>

@@ -42,6 +42,8 @@ pub const AUDIO_RAMP: u32 = 32;
 pub const AUDIO_BLOCK: usize = 512;
 /// The `audio` section's version.
 pub const STATE_VERSION: u32 = 1;
+/// A source's gain that leaves its sound as it comes, Q16 ([`Audio::set_gain`]).
+pub const GAIN_UNITY: u32 = 1 << 16;
 /// The mixer's section leaf (`audio` on the UPP node, a flat name its format keeps).
 pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("audio", STATE_VERSION);
 
@@ -269,7 +271,8 @@ impl Sounder {
     }
 }
 
-/// The mixer. Two mixers are equal when their state is; the transient block buffer and the sounder are not compared.
+/// The mixer. Two mixers are equal when their state is; the transient block buffer, the sounder and the sources' gains
+/// are not compared.
 #[derive(Clone, Debug)]
 pub struct Audio {
     /// Guest ticks per second.
@@ -282,6 +285,8 @@ pub struct Audio {
     block: [i16; AUDIO_BLOCK],
     /// Not state: what [`Wave::Sounder`] plays through.
     sounder: Sounder,
+    /// Not state: each source's gain, Q16 ([`Audio::set_gain`]).
+    gain: [u32; AUDIO_SOURCES],
     /// Samples in which anything was audible.
     sounding: u64,
     /// Samples the sum drove past full scale.
@@ -501,6 +506,7 @@ impl Audio {
             src: Vec::with_capacity(AUDIO_SOURCES),
             block: [0; AUDIO_BLOCK],
             sounder: Sounder::default(),
+            gain: [GAIN_UNITY; AUDIO_SOURCES],
             sounding: 0,
             n_clipped: 0,
             peak: 0,
@@ -532,6 +538,16 @@ impl Audio {
         }
         self.src.push(Source::new(name));
         Some(SourceId(self.src.len() as u32 - 1))
+    }
+
+    /// From the next sample rendered, source `src` is heard at `gain` (Q16, [`GAIN_UNITY`] as it comes), rounded to the
+    /// nearest. Its tones and clips are kept as they were asked for, so a tone already sounding follows the gain. Not
+    /// state: a snapshot neither holds nor changes it, and its owner sets it again before it renders. An unknown source
+    /// is ignored.
+    pub fn set_gain(&mut self, src: SourceId, gain: u32) {
+        if let Some(g) = self.gain.get_mut(src.0 as usize) {
+            *g = gain;
+        }
     }
 
     /// The stream sample a tick falls on: the first whose time is at or after it.
@@ -699,7 +715,7 @@ impl Audio {
             let k = self.pos;
             let mut acc = 0i32;
             let mut any = false;
-            for s in &mut self.src {
+            for (si, s) in self.src.iter_mut().enumerate() {
                 let mut e = 0;
                 while e < s.ev.len() && s.ev[e].sample <= k {
                     let ev = s.ev[e];
@@ -710,7 +726,12 @@ impl Audio {
                     s.ev.drain(..e);
                 }
                 let mut audible = false;
-                acc = acc.wrapping_add(s.sample(k, &mut self.sounder, &mut audible));
+                let mut x = s.sample(k, &mut self.sounder, &mut audible);
+                let g = self.gain[si];
+                if g != GAIN_UNITY {
+                    x = ((i64::from(x) * i64::from(g) + 0x8000) >> 16) as i32;
+                }
+                acc = acc.wrapping_add(x);
                 if audible {
                     s.sounding = s.sounding.wrapping_add(1);
                     any = true;

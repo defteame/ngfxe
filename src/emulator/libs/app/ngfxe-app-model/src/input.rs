@@ -16,17 +16,19 @@
 //! - a PC key's release goes to the phone key its press went to, whatever the modifiers are by then;
 //! - a plug (the charger, a headset, the SIM out of its holder) is not held: each press is one down edge, which the
 //!   session resolves against the machine's own state (plug in or pull out);
-//! - a pointer's press holds at least [`MIN_HOLD_MS`] of machine time however quickly the finger lifts, and a pointer's
-//!   next press of a key starts no sooner than [`MIN_GAP_MS`] after the key went up; a sooner press waits (a quick
-//!   double tap, multi-tap's 2-2, stays two presses). The firmware takes neither a shorter press nor a shorter gap, and
-//!   the machine often runs slower than the finger. A long press lasts as long as it is held; PC keys and menu holds
-//!   are not affected;
+//! - a keyboard or pointer press holds for at least [`MIN_HOLD_MS`] of machine time. The next press of that key
+//!   waits until [`MIN_GAP_MS`] after the up the phone saw. Even when several commands arrive between slices, a
+//!   double tap stays two presses. A long press lasts as long as it is held. Menu holds keep their own duration;
+//! - keyboard events retain their order while a release or a second press waits. Two downs before the first up
+//!   still form a chord. Two taps one after the other stay separate even on different keys;
 //! - when the window loses the keyboard, every PC key it held is released, and so is every pointer's key (with its
 //!   minimum and waiting presses);
 //! - a timed hold ends after machine time, not wall time: paused, the key stays down.
 //!
 //! The translator runs beside the session (on the native session thread; in the web worker), so the machine time it
 //! ticks with is exact at every slice; the window only forwards what the person did.
+
+use std::collections::VecDeque;
 
 use serde::{Deserialize, Serialize};
 
@@ -36,13 +38,13 @@ use crate::keymap::KeyMap;
 /// The PC keys held at once that it follows.
 pub const MAX_DOWN: usize = 16;
 
-/// The least a pointer's press holds its key, milliseconds of machine time: twice the shortest press the firmware takes
+/// The least a press holds its key, milliseconds of machine time: twice the shortest press the firmware takes
 /// \[C:run\] (`ngfxe run --keys` on RH-20 04.08 and RM-37 03.10, a digit typed on the idle screen): a press of 26.2 ms
 /// is never read (the UIF counts it missed), one of 26.9 ms is; a fixed debounce after the press, whatever the keypad's
 /// scan phase.
 pub const MIN_HOLD_MS: u64 = 60;
 
-/// The least a key stays up between a pointer's presses of it, milliseconds of machine time: twice the shortest gap the
+/// The least a key stays up between presses, milliseconds of machine time: twice the shortest gap the
 /// firmware takes \[C:run\] (the same runs, two presses of one key): 10.2 ms apart they are one press to the dialler,
 /// 20.3 ms apart two.
 pub const MIN_GAP_MS: u64 = 40;
@@ -77,7 +79,7 @@ pub struct Input {
     kbd: Vec<u8>,
     /// Pointers (the mouse, fingers) holding each phone key.
     ptr: Vec<u8>,
-    /// Machine milliseconds a pointer's press holds each key until ([`MIN_HOLD_MS`]); 0: none.
+    /// Machine milliseconds a press holds each key until ([`MIN_HOLD_MS`]). Zero means none.
     min_until: Vec<u64>,
     /// Machine milliseconds each key went up at, as the phone was told; `None`: not since the start.
     up_at: Vec<Option<u64>>,
@@ -87,10 +89,16 @@ pub struct Input {
     waiting_tapped: Vec<u8>,
     /// Machine milliseconds a timed hold lets go at; 0: none.
     timed_until: Vec<u64>,
+    /// A timed hold waiting to begin: when (machine milliseconds; 0: none) and for how long.
+    timed_from: Vec<u64>,
+    timed_for: Vec<u64>,
     /// The phone has it down, as it was last told.
     down: Vec<bool>,
     /// The PC keys down now, and the phone key each one pressed.
     pc: Vec<(Code, Option<usize>)>,
+    /// Mapped keyboard actions behind a release or a gap. The front up may already have let go of
+    /// its holder while the minimum alone still keeps the key down.
+    pending: VecDeque<KeyEdge>,
     now_ms: u64,
     out: Vec<KeyEdge>,
     /// Edges given so far.
@@ -117,8 +125,11 @@ impl Input {
             waiting_held: vec![0; n],
             waiting_tapped: vec![0; n],
             timed_until: vec![0; n],
+            timed_from: vec![0; n],
+            timed_for: vec![0; n],
             down: vec![false; n],
             pc: Vec::with_capacity(MAX_DOWN),
+            pending: VecDeque::new(),
             now_ms: 0,
             out: Vec::new(),
             n_edges: 0,
@@ -205,8 +216,7 @@ impl Input {
             if self.kinds[k] == KeyKind::Plug {
                 self.plug(k);
             } else {
-                self.kbd[k] = self.kbd[k].saturating_add(1);
-                self.settle(k);
+                self.keyboard(KeyEdge { key: k, down: true });
             }
             return true;
         }
@@ -217,11 +227,37 @@ impl Input {
         };
         let (_, k) = self.pc.swap_remove(s);
         let Some(k) = k else { return false };
-        if self.kinds[k] != KeyKind::Plug && self.kbd[k] != 0 {
-            self.kbd[k] -= 1;
-            self.settle(k);
+        if self.kinds[k] != KeyKind::Plug {
+            self.keyboard(KeyEdge { key: k, down: false });
         }
         true
+    }
+
+    /// Apply a keyboard action immediately unless this or an earlier action has to wait.
+    fn keyboard(&mut self, edge: KeyEdge) {
+        if !self.pending.is_empty() || !self.try_keyboard(edge) {
+            self.pending.push_back(edge);
+        }
+    }
+
+    /// A new down starts its minimum when the phone sees it. An alias of a held key joins that
+    /// press without starting the minimum again. An early up releases its holder now and keeps
+    /// later keyboard actions behind it until the minimum expires.
+    fn try_keyboard(&mut self, edge: KeyEdge) -> bool {
+        let k = edge.key;
+        if edge.down {
+            if self.kbd[k] == 0 && self.must_wait(k) {
+                return false;
+            }
+            if !self.down[k] {
+                self.min_until[k] = self.now_ms.saturating_add(MIN_HOLD_MS);
+            }
+            self.kbd[k] = self.kbd[k].saturating_add(1);
+        } else if self.kbd[k] != 0 {
+            self.kbd[k] -= 1;
+        }
+        self.settle(k);
+        edge.down || !self.only_minimum(k)
     }
 
     /// A pointer (mouse or finger) went down on phone key `key` (`down`), or released the key its press went to. Each
@@ -274,13 +310,15 @@ impl Input {
         }
     }
 
-    /// Whether a pointer's press of `k` must wait now: the key is down only for a press's minimum (another press would
-    /// give the phone no edge), went up less than [`MIN_GAP_MS`] ago, or already has presses waiting.
+    /// Only the minimum still holds the key. Another press now would give the phone no edge.
+    fn only_minimum(&self, k: usize) -> bool {
+        self.down[k] && self.kbd[k] == 0 && self.ptr[k] == 0 && self.timed_until[k] == 0 && self.min_until[k] != 0
+    }
+
+    /// Wait for an earlier press to end, the gap after it, and any waiting pointer presses.
     fn must_wait(&self, k: usize) -> bool {
-        let only_min =
-            self.down[k] && self.kbd[k] == 0 && self.ptr[k] == 0 && self.timed_until[k] == 0 && self.min_until[k] != 0;
         let gap = !self.down[k] && self.up_at[k].is_some_and(|t| self.now_ms < t + MIN_GAP_MS);
-        only_min || gap || self.waiting_held[k] != 0 || self.waiting_tapped[k] != 0
+        self.only_minimum(k) || gap || self.waiting_held[k] != 0 || self.waiting_tapped[k] != 0
     }
 
     /// A waiting pointer's press of `k` begins, if its turn has come: the key up, and the gap since passed.
@@ -317,10 +355,30 @@ impl Input {
         self.settle(key);
     }
 
-    /// The machine's time: due timed holds and pointer minimums release, and pointer presses whose turn has come begin.
+    /// Holds `key` for `ms` of machine time from machine millisecond `at` (now where that has passed).
+    pub fn hold_at(&mut self, key: usize, at: u64, ms: u64) {
+        if key >= self.names.len() {
+            return;
+        }
+        if at <= self.now_ms {
+            self.hold(key, ms);
+            return;
+        }
+        self.timed_from[key] = at;
+        self.timed_for[key] = ms;
+    }
+
+    /// The machine's time: timed holds whose time has come begin, due ones and pointer minimums release, and pointer
+    /// presses whose turn has come begin; then the keyboard actions waiting are taken in their original order.
     pub fn tick(&mut self, now_ms: u64) {
         self.now_ms = now_ms;
         for k in 0..self.names.len() {
+            if self.timed_from[k] != 0 && now_ms >= self.timed_from[k] {
+                let ms = self.timed_for[k];
+                self.timed_from[k] = 0;
+                self.timed_for[k] = 0;
+                self.hold(k, ms);
+            }
             if self.timed_until[k] != 0 && now_ms >= self.timed_until[k] {
                 self.timed_until[k] = 0;
                 self.settle(k);
@@ -331,13 +389,23 @@ impl Input {
             }
             self.start_waiting(k);
         }
+        while let Some(&edge) = self.pending.front() {
+            if !self.try_keyboard(edge) {
+                break;
+            }
+            self.pending.pop_front();
+        }
     }
 
     /// The keyboard went to another window: every PC key releases, then every pointer's key, at once, dropping its
     /// minimum and waiting presses.
     pub fn focus_lost(&mut self) {
         self.pc.clear();
+        self.pending.clear();
         for k in 0..self.names.len() {
+            if self.kbd[k] != 0 && self.ptr[k] == 0 {
+                self.min_until[k] = 0;
+            }
             self.kbd[k] = 0;
             self.settle(k);
         }
@@ -355,6 +423,7 @@ impl Input {
     /// window never saw: its repeats and release are ignored.
     pub fn forget(&mut self) {
         self.pc.clear();
+        self.pending.clear();
         for k in 0..self.names.len() {
             self.kbd[k] = 0;
             self.ptr[k] = 0;
@@ -363,6 +432,8 @@ impl Input {
             self.waiting_held[k] = 0;
             self.waiting_tapped[k] = 0;
             self.timed_until[k] = 0;
+            self.timed_from[k] = 0;
+            self.timed_for[k] = 0;
             self.down[k] = false;
         }
     }
@@ -387,6 +458,7 @@ impl Input {
 #[cfg(test)]
 mod tests {
     use super::{Input, KeyKind, MIN_GAP_MS, MIN_HOLD_MS};
+    use crate::keycode::{Code, Mods};
     use crate::keymap::KeyMap;
 
     /// Four keys, the last a plug.
@@ -569,12 +641,180 @@ mod tests {
         assert_eq!(log(&mut i), "2+ 2- 2+ 2-");
     }
 
+    fn keyboard(i: &mut Input, code: Code, down: bool) {
+        assert!(i.pc_key(code, Mods::NONE, down, false));
+    }
+
+    fn tap(i: &mut Input, code: Code) {
+        keyboard(i, code, true);
+        keyboard(i, code, false);
+    }
+
     #[test]
-    fn the_keyboards_presses_have_no_minimum() {
-        use crate::keycode::{Code, Mods};
+    fn a_keyboard_tap_between_slices_lasts_the_minimum_in_machine_time() {
         let mut i = input();
-        assert!(i.pc_key(Code::Digit5, Mods::NONE, true, false));
-        assert!(i.pc_key(Code::Digit5, Mods::NONE, false, false));
+        i.tick(500);
+        tap(&mut i, Code::Digit5);
+        assert_eq!(log(&mut i), "5+");
+        i.tick(500);
+        i.tick(559);
+        assert!(i.is_down(1));
+        assert_eq!(log(&mut i), "");
+        i.tick(560);
+        assert_eq!(log(&mut i), "5-");
+        i.tick(600);
+        keyboard(&mut i, Code::Digit5, true);
+        i.tick(2_000);
+        assert_eq!(log(&mut i), "5+");
+        keyboard(&mut i, Code::Digit5, false);
+        assert_eq!(log(&mut i), "5-");
+    }
+
+    #[test]
+    fn a_second_keyboard_tap_waits_for_the_actual_up_then_the_gap() {
+        let mut i = input();
+        tap(&mut i, Code::Digit5);
+        tap(&mut i, Code::Digit5);
+        assert_eq!(log(&mut i), "5+");
+        // A long slice crosses both nominal deadlines. The gap starts only now.
+        i.tick(200);
+        assert_eq!(log(&mut i), "5-");
+        i.tick(239);
+        assert_eq!(log(&mut i), "");
+        i.tick(240);
+        assert_eq!(log(&mut i), "5+");
+        i.tick(299);
+        assert!(i.is_down(1));
+        i.tick(300);
+        assert_eq!(log(&mut i), "5-");
+    }
+
+    #[test]
+    fn typing_keeps_the_order_of_the_keys_even_across_a_gap_and_a_remap() {
+        let mut i = input();
+        tap(&mut i, Code::Digit9);
+        i.tick(60);
+        assert_eq!(log(&mut i), "9+ 9-");
+        i.tick(99);
+        tap(&mut i, Code::Digit9);
+        keyboard(&mut i, Code::Digit2, true);
+        i.set_map(KeyMap::default());
+        keyboard(&mut i, Code::Digit2, false);
+        assert_eq!(log(&mut i), "");
+        i.tick(100);
+        assert_eq!(log(&mut i), "9+");
+        i.tick(160);
+        assert_eq!(log(&mut i), "9- 2+");
+        i.tick(220);
+        assert_eq!(log(&mut i), "2-");
+    }
+
+    #[test]
+    fn a_chord_keeps_both_downs_and_the_release_order() {
+        let mut i = input();
+        keyboard(&mut i, Code::Digit2, true);
+        i.tick(20);
+        keyboard(&mut i, Code::Digit9, true);
+        i.tick(30);
+        keyboard(&mut i, Code::Digit9, false);
+        i.tick(35);
+        keyboard(&mut i, Code::Digit2, false);
+        i.tick(60);
+        assert_eq!(log(&mut i), "2+ 9+");
+        i.tick(80);
+        assert_eq!(log(&mut i), "9- 2-");
+    }
+
+    #[test]
+    fn two_keys_held_together_while_waiting_still_form_a_chord() {
+        let mut i = input();
+        tap(&mut i, Code::Digit2);
+        keyboard(&mut i, Code::Digit2, true);
+        keyboard(&mut i, Code::Digit9, true);
+        i.tick(60);
+        keyboard(&mut i, Code::Digit2, false);
+        keyboard(&mut i, Code::Digit9, false);
+        assert_eq!(log(&mut i), "2+ 2-");
+        i.tick(100);
+        assert_eq!(log(&mut i), "2+ 9+");
+        i.tick(160);
+        assert_eq!(log(&mut i), "2- 9-");
+    }
+
+    #[test]
+    fn two_bindings_of_one_held_key_do_not_extend_the_press() {
+        let mut i = input();
+        keyboard(&mut i, Code::Digit5, true);
+        i.tick(50);
+        keyboard(&mut i, Code::Numpad5, true);
+        keyboard(&mut i, Code::Digit5, false);
+        i.tick(60);
+        keyboard(&mut i, Code::Numpad5, false);
         assert_eq!(log(&mut i), "5+ 5-");
+    }
+
+    /// A timed hold given for later begins then and lasts its time; one whose time has passed begins at once.
+    #[test]
+    fn a_hold_for_later_begins_at_its_time() {
+        let mut i = input();
+        i.tick(1_000);
+        i.hold_at(1, 1_040, 1_500);
+        assert_eq!(log(&mut i), "");
+        i.tick(1_039);
+        assert_eq!(log(&mut i), "");
+        i.tick(1_040);
+        assert_eq!(log(&mut i), "5+");
+        i.tick(2_539);
+        assert_eq!(log(&mut i), "");
+        i.tick(2_540);
+        assert_eq!(log(&mut i), "5-");
+        i.hold_at(1, 2_000, 200);
+        assert_eq!(log(&mut i), "5+");
+        // a restore forgets one still to begin
+        i.tick(3_000);
+        assert_eq!(log(&mut i), "5-");
+        i.hold_at(1, 4_000, 200);
+        i.forget();
+        i.tick(4_000);
+        assert_eq!(log(&mut i), "");
+    }
+
+    #[test]
+    fn pending_keyboard_input_does_not_delay_a_pointer_plug_or_timed_hold() {
+        let mut i = input();
+        tap(&mut i, Code::Digit9);
+        tap(&mut i, Code::Digit5);
+        i.pointer(Some(0), true);
+        i.pointer(Some(0), false);
+        tap(&mut i, Code::KeyC);
+        i.hold(0, 200);
+        assert_eq!(log(&mut i), "9+ 2+ charger+");
+        i.tick(60);
+        assert_eq!(log(&mut i), "9- 5+");
+        i.tick(120);
+        assert_eq!(log(&mut i), "5-");
+        i.tick(200);
+        assert_eq!(log(&mut i), "2-");
+    }
+
+    #[test]
+    fn a_pending_keyboard_tap_cannot_cross_focus_loss_or_restore() {
+        for restore in [false, true] {
+            let mut i = input();
+            tap(&mut i, Code::Digit5);
+            keyboard(&mut i, Code::Digit2, true);
+            assert_eq!(log(&mut i), "5+");
+            if restore {
+                i.forget();
+                assert_eq!(log(&mut i), "");
+            } else {
+                i.focus_lost();
+                assert_eq!(log(&mut i), "5-");
+            }
+            keyboard(&mut i, Code::Digit2, false);
+            i.tick(1_000);
+            assert_eq!(log(&mut i), "");
+            assert_eq!(i.down_bits(), 0);
+        }
     }
 }

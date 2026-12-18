@@ -81,9 +81,15 @@
 //! the next window's start (`ngfxe_part_rf::hagar`): the level read too low, the gain went up, and within 20 s the
 //! phone had lost the network \[C:run\].
 //!
-//! What the real FSM waits for at an event is open \[U\]: in every program read (RH-20 06.34's, RM-37 04.40's, RH-19
-//! 06.31's, NHM-7 06.20's) the word `0x0180001F` stands between the last gain's event and the power-down, so it is the
-//! likelier wait for the window's end.
+//! The run waits at [`WAIT_CLOSE`] for its window's close \[D\]. In every program read (RH-20 06.34's, RM-37 04.40's,
+//! RH-19 06.31's, NHM-7 06.20's) the word `0x0180001F` stands between the last gain's event and the power-down. A run
+//! reaches it from that event at the window's close or at the next strobe, whichever comes first: after a short window
+//! the close, and nothing changes; in a window the DSP keeps open across frames, the next frame's strobe. There, run on
+//! at once, the power-down fell one frame into NHM-7 06.20's search for a cell's FCCH: the gain went to `0x0025` and
+//! the placeholder `0x04E1`, the rest of the search was heard at the lowest gain, and the phone found no cell below
+//! -82 dBm \[C:run: a timed trace at -90 dBm, the search window open 0.47 s and heard at 0 dB from one frame in\], where
+//! Nokia's System Module gives the NHM-7 a sensitivity of -102 dBm \[R: p.34\]. Waiting there for the close, the
+//! receiver keeps its gain for the whole search. With no window open the run goes on at once.
 //!
 //! The TX run \[S\]: `MFIFSMCR` bit 8 starts the TX FSM at entry `0x40` (`0x42D2E0`), bit 0 stops it (`0x42F547`, every
 //! frame) \[C: the writes\]. It runs as the RX FSM does, but an event waits for the next edge of the CTSI's TX line.
@@ -93,9 +99,46 @@
 //! normal-burst program writes the band at its power-up (RH-37 04.94's entry `0x43`) \[C:run\]; the transmit carrier
 //! reads the RX program's band word instead \[S\] ([`Fsm::rf_last`], `ngfxe_part_rf::Helgo::transmit_tuned`).
 //!
-//! Every run starts at its program's first entry. `MFIRXFSMPCR` and `MFITXFSMPCR` are latches: `MFIRXFSMPCR` takes
-//! `0x30` or `0x31` only on a path no measured run reaches (`0x043ABC`), and what it does is \[U\]. RF-bus transfers
-//! take no time.
+//! `MFIRXFSMPCR`, as a node states it ([`FsmFacts`], a fact of the board's chip, as `ngfxe_cpu_c55x::CoreFacts` are
+//! of a DSP's bus): a latch on the UPP's ([`RxPc::Latch`]: every RX run starts at entry 0; its builds write it, `0x30`
+//! or `0x31`, only on a path no measured run reaches, `0x043ABC`), or the RX FSM's program counter on TIKU's
+//! ([`RxPc::ProgramCounter`]: a DSP read returns the entry the run executes next, a write sets it, a start runs from
+//! it, and a stop or the run's end sets it back to 0) \[C:fw: 05.50's C-DSP stops the RX FSM, writes the register
+//! `0x30` or `0x31` and starts it (`0x8099AC`), and reads it while the FSM runs, stopping the run when it reads 0
+//! (`0x8008B1`)\]. Every TX run starts at [`TX_BASE`] and `MFITXFSMPCR` is a latch on both. RF-bus transfers take no
+//! time.
+//!
+//! A run's end is the other fact: TIKU's end at the control entry [`CONTROL_END`] as well ([`RunEnd::Control`]), the
+//! UPP's go on past it ([`RunEnd::EventOnly`]) \[D: the word is the last of 05.50's RX program at `0x1E`, after the
+//! receiver's power-down, and of its TX program at `0x7F`, the memory's last. C:run: going on, the RX run takes the
+//! three one-timeslot waits that follow (`0x1F`–`0x25`); the C-DSP's packet frame work polls `MFIFSMCR` bit 10 after the
+//! idle frame's measurement (`0x82171F`), so it missed the next frame's window, its multiframe of 13 frames took 14 and
+//! a quarter of its uplink blocks fell in other frames. Ended there, it keeps the network's multiframe\]. RH-20 06.34's
+//! packet program holds the same words \[C:run\]; the UPP's packet transfers keep the multiframe with the run going on,
+//! so its fact stays as it was.
+//!
+//! # The programs of a die that takes whole words
+//!
+//! A board whose RF die takes whole words ([`RfBusTarget::takes_words`]: RH-64's Hugin+) runs its programs by their own
+//! wait entries, as far as they are known ([`Wait`]) \[D: RH-64 7.02's one receive and three transmit programs, the
+//! data at `0x177A`–`0x188D`; S where tagged\]:
+//!
+//! | Entry | Reading |
+//! |---|---|
+//! | bits 31–29 `100`, code `0x1E` | a write of the 24-bit word in bits 28–5 to the die ([`Op::RfWord`]) \[C: the AGC builds its entry so, `0x01A88E`–`0x01A8A8`\] |
+//! | code `0x1F`, bits 31–21 `0x0B`, the receive program's first | the run waits for the RX strobe |
+//! | `0x0C`, after the window's event | it waits for the receive window's close, which the power-down follows |
+//! | `0x07`, a transmit program's first | it waits for the TX line's rise |
+//! | `0x08`, before the power-down | it waits for the TX line's fall |
+//! | `0x03`, every program's last | the run ends: no transmit program of 7.02 holds an event with bit 27, and the code waits for `MFIFSMCR` bit 8 to clear (`0x821AAC`, `0x821D13`) |
+//! | `0x09`, and the other values | \[U\]: passed at once \[S\] |
+//!
+//! An event there raises its interrupt and the run goes on. The receive program so sets the AGC's gain a few quarter
+//! bits after the strobe, raises event 1 at 100 and holds the synthesiser on to the window's close; run by the rule
+//! above, with the event as the wait for the strobe, it would turn the synthesiser off as the window opens. The HAGAR's
+//! programs (NHM-7 06.20) hold the same wait entries at the same places \[C\]. On the other boards the rules above
+//! stand in for them, their timing fitted with them \[S\]; of the wait entries only the window's close is kept there,
+//! at [`WAIT_CLOSE`].
 
 use ngfxe_emu_state::Visit;
 
@@ -119,6 +162,55 @@ pub const RXPTR: u32 = 0x02A;
 pub const FPRAR: u32 = 0x03E;
 /// `MFIFSMCR`'s offset.
 pub const FSMCR: u32 = 0x04C;
+/// `MFIRXFSMPCR`'s offset.
+pub const RXPCR: u32 = 0x04A;
+
+/// How a chip's MFI takes `MFIRXFSMPCR` (see the module doc).
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub enum RxPc {
+    /// A latch: every RX run starts at entry 0 (the UPP's).
+    Latch,
+    /// The RX FSM's program counter: read, written and run from (TIKU's).
+    ProgramCounter,
+}
+
+/// What ends a run besides its stop bit and an event with [`EVENT_END`] (see the module doc).
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub enum RunEnd {
+    /// Nothing: the run goes on past [`CONTROL_END`] (the UPP's).
+    EventOnly,
+    /// The control entry [`CONTROL_END`] too (TIKU's).
+    Control,
+}
+
+/// The FSMs' facts a node states for its chip; never saved, never an option.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct FsmFacts {
+    /// What `MFIRXFSMPCR` is.
+    pub rx_pc: RxPc,
+    /// What ends a run.
+    pub run_end: RunEnd,
+}
+
+impl FsmFacts {
+    /// The UPP's: `MFIRXFSMPCR` a latch, a run ended by its last event alone.
+    pub const UPP: FsmFacts = FsmFacts {
+        rx_pc: RxPc::Latch,
+        run_end: RunEnd::EventOnly,
+    };
+
+    /// Whether `MFIRXFSMPCR` is the RX FSM's program counter.
+    #[must_use]
+    pub const fn rx_pc_register(self) -> bool {
+        matches!(self.rx_pc, RxPc::ProgramCounter)
+    }
+
+    /// Whether [`CONTROL_END`] ends a run.
+    #[must_use]
+    pub const fn ends_at_control(self) -> bool {
+        matches!(self.run_end, RunEnd::Control)
+    }
+}
 
 /// `MFIFSMCR` bit 10: the RX FSM starts \[S\].
 pub const CR_RX_START: u16 = 1 << 10;
@@ -139,11 +231,19 @@ pub const CODE_WRITE: u32 = 0x1E;
 pub const CODE_WAIT: u32 = 0x0B;
 /// The code of an event.
 pub const CODE_EVENT: u32 = 0x07;
+/// The code of a line or a wait ([`Wait::of`]).
+pub const CODE_LINE: u32 = 0x1F;
+/// A whole word's head, bits 31–29 ([`Op::RfWord`]).
+pub const WORD_HEAD: u32 = 0b100;
 /// An event's bit 27: the program's end, where the run stops \[S\].
 pub const EVENT_END: u32 = 1 << 27;
 /// The id of the event a run waits at for its window's close, its last \[S: the programs; v7 answers it with a read of
 /// the companion\]: past it the run goes on to its end ([`RX_DONE`]).
 pub const EVENT_WINDOW: u8 = 1;
+
+/// The control entry that ends a run where the chip's facts say so ([`RunEnd::Control`]): code `0x1F`, bits 31–21 the
+/// number 3, bits 20–5 the value 1 \[C: the word; D: its reading\].
+pub const CONTROL_END: u32 = (3 << 21) | (1 << 5) | 0x1F;
 
 /// What an entry does.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
@@ -154,6 +254,11 @@ pub enum Op {
         reg: u8,
         /// Its 16 data bits (20–5).
         data: u16,
+    },
+    /// A whole word to a die that takes them ([`Op::of_words`]).
+    RfWord {
+        /// The 24-bit word.
+        word: u32,
     },
     /// A wait of `clocks` system clocks.
     Wait {
@@ -195,6 +300,54 @@ impl Op {
             Op::Other { code: code as u8 }
         }
     }
+
+    /// The entry `w` decoded for a die that takes whole words ([`RfBusTarget::takes_words`]): a write there carries all
+    /// 24 bits of its word in bits 28–5, where the other dies' frames have their address; any other entry as
+    /// [`Op::of`].
+    #[must_use]
+    pub const fn of_words(w: u32) -> Op {
+        if w & 0x1F == CODE_WRITE && w >> 29 == WORD_HEAD {
+            Op::RfWord {
+                word: (w >> 5) & 0xFF_FFFF,
+            }
+        } else {
+            Op::of(w)
+        }
+    }
+}
+
+/// What a run of a program for a die that takes whole words waits for at an entry of code [`CODE_LINE`], or that it
+/// ends there (see the module doc).
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub enum Wait {
+    /// The program's end.
+    End,
+    /// The TX line's rise.
+    TxOn,
+    /// The TX line's fall.
+    TxOff,
+    /// The next RX strobe.
+    Strobe,
+    /// The receive window's close.
+    Close,
+}
+
+impl Wait {
+    /// The wait of the entry `w`; `None` for an entry of another code and for a value whose meaning is not known.
+    #[must_use]
+    pub const fn of(w: u32) -> Option<Wait> {
+        if w & 0x1F != CODE_LINE {
+            return None;
+        }
+        match w >> 21 {
+            0x03 => Some(Wait::End),
+            0x07 => Some(Wait::TxOn),
+            0x08 => Some(Wait::TxOff),
+            0x0B => Some(Wait::Strobe),
+            0x0C => Some(Wait::Close),
+            _ => None,
+        }
+    }
 }
 
 /// An FSM (either) is stopped.
@@ -207,6 +360,18 @@ pub const RX_STROBE: u8 = 2;
 pub const TX_EDGE: u8 = 3;
 /// The RX FSM runs past its window's close, its later events raising and going on (see the module doc).
 pub const RX_DONE: u8 = 4;
+/// The RX FSM waits for its open window's close: at [`WAIT_CLOSE`], or at [`Wait::Close`] on a die that takes whole
+/// words.
+pub const RX_CLOSE: u8 = 5;
+
+/// The entry that waits for the receive window's close \[D\] (see the module doc); otherwise an entry not executed.
+pub const WAIT_CLOSE: u32 = 0x0180_001F;
+/// The RX FSM waits for the next RX strobe at [`Wait::Strobe`].
+pub const RX_OPENS: u8 = 6;
+/// The TX FSM waits for the TX line's rise at [`Wait::TxOn`].
+pub const TX_RISES: u8 = 7;
+/// The TX FSM waits for the TX line's fall at [`Wait::TxOff`].
+pub const TX_FALLS: u8 = 8;
 
 /// What one executed entry did, for the caller (the node applies the RF-bus writes through the die's port).
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
@@ -260,6 +425,16 @@ struct Run<'a> {
     waits_in: u8,
 }
 
+impl Run<'_> {
+    /// The run ends; where the RX FSM's program counter is a register, the RX FSM's goes back to the program's start.
+    fn end(self, facts: FsmFacts) {
+        *self.state = IDLE;
+        if self.waits_in == RX_STROBE && facts.rx_pc_register() {
+            *self.pc = 0;
+        }
+    }
+}
+
 /// The MFI's FSMs: the program memory and both runs. Its section is [`SECTION`], LLE mode only.
 #[derive(Visit, Clone, Debug, PartialEq, Eq)]
 pub struct Fsm {
@@ -278,7 +453,7 @@ pub struct Fsm {
     /// Halfwords written at the address since it was set (0: the low half next).
     #[state]
     pub half: u8,
-    /// The RX FSM's state: [`IDLE`], [`RUN`], [`RX_STROBE`] or [`RX_DONE`].
+    /// The RX FSM's state: [`IDLE`], [`RUN`], [`RX_STROBE`], [`RX_DONE`], [`RX_CLOSE`] or [`RX_OPENS`].
     #[state]
     pub rx: u8,
     /// Its next entry.
@@ -320,7 +495,7 @@ pub struct Fsm {
     /// Waiting RX runs the window's close sent on.
     #[state]
     pub n_closed: u64,
-    /// The TX FSM's state: [`IDLE`], [`RUN`] or [`TX_EDGE`].
+    /// The TX FSM's state: [`IDLE`], [`RUN`], [`TX_EDGE`], [`TX_RISES`] or [`TX_FALLS`].
     #[state]
     pub tx: u8,
     /// Its next entry.
@@ -356,6 +531,9 @@ pub struct Fsm {
     /// TX runs ended at an event with bit 27.
     #[state]
     pub n_tx_ends: u32,
+    /// The chip's facts ([`FsmFacts`]; the UPP's unless its node states others).
+    #[skip(wiring)]
+    pub facts: FsmFacts,
 }
 
 impl Fsm {
@@ -395,6 +573,7 @@ impl Fsm {
             n_tx_other: 0,
             n_tx_off_end: 0,
             n_tx_ends: 0,
+            facts: FsmFacts::UPP,
         }
     }
 
@@ -447,6 +626,7 @@ impl Fsm {
                     self.half = 0;
                 }
             }
+            RXPCR if self.facts.rx_pc_register() => self.pc = v & (ENTRIES as u16 - 1),
             FSMCR => {
                 if v & CR_RX_STOP != 0 {
                     self.rx = IDLE;
@@ -454,7 +634,10 @@ impl Fsm {
                 }
                 if v & CR_RX_START != 0 {
                     self.rx = RUN;
-                    self.pc = 0;
+                    // from entry 0, or from the program counter where the register is one
+                    if !self.facts.rx_pc_register() {
+                        self.pc = 0;
+                    }
                     self.at = now;
                     self.n_starts = self.n_starts.wrapping_add(1);
                 }
@@ -507,6 +690,11 @@ impl Fsm {
     pub fn rx_window(&mut self, open: bool, now: u64) {
         let closed = self.rx_open && !open;
         self.rx_open = open;
+        if closed && self.rx == RX_CLOSE {
+            self.rx = RUN;
+            self.at = now;
+            self.n_closed = self.n_closed.wrapping_add(1);
+        }
         if closed && self.rx == RX_STROBE {
             let past = self.waits_at_window() && self.event_before_end(self.pc);
             self.rx = if past { RX_DONE } else { RUN };
@@ -523,12 +711,14 @@ impl Fsm {
             .is_some_and(|&w| matches!(Op::of(w), Op::Event { id: EVENT_WINDOW }))
     }
 
-    /// Whether the RX program from entry `pc` holds an event before its end (its first event, if it carries no
-    /// [`EVENT_END`]).
+    /// Whether the RX program from entry `pc` has another event before this chip's end marker.
     fn event_before_end(&self, pc: u16) -> bool {
         let mut k = pc;
         while k < TX_BASE {
             let w = self.program[usize::from(k)];
+            if w == CONTROL_END && self.facts.ends_at_control() {
+                return false;
+            }
             if let Op::Event { .. } = Op::of(w) {
                 return w & EVENT_END == 0;
             }
@@ -543,7 +733,7 @@ impl Fsm {
     pub fn strobe(&mut self, strobes: u32, now: u64) {
         let fresh = strobes != self.strobes;
         self.strobes = strobes;
-        if fresh && self.rx == RX_STROBE {
+        if fresh && matches!(self.rx, RX_STROBE | RX_OPENS) {
             self.rx = RUN;
             self.at = now;
             self.n_resumed = self.n_resumed.wrapping_add(1);
@@ -555,7 +745,13 @@ impl Fsm {
     pub fn tx_line(&mut self, on: bool, now: u64) {
         let edge = on != self.tx_line;
         self.tx_line = on;
-        if edge && self.tx == TX_EDGE {
+        let awaited = match self.tx {
+            TX_EDGE => true,
+            TX_RISES => on,
+            TX_FALLS => !on,
+            _ => false,
+        };
+        if edge && awaited {
             self.tx = RUN;
             self.tx_at = now;
             self.n_tx_resumed = self.n_tx_resumed.wrapping_add(1);
@@ -612,8 +808,14 @@ impl Fsm {
     /// The next entry of the TX FSM (`tx`) or the RX FSM, which both execute alike: an RF-bus write sent through `bus`,
     /// a wait that moves the run's instant, an event that ends the run (bit 27) or waits in its FSM's state
     /// ([`RX_STROBE`], [`TX_EDGE`]), any other entry counted. It works on the run's fields through [`Run`].
+    ///
+    /// For a die that takes whole words ([`RfBusTarget::takes_words`]) the program's own wait entries rule the run
+    /// ([`Wait`]), and an event raises and goes on.
     fn exec(&mut self, tx: bool, bus: &mut impl RfBusTarget) -> Stepped {
-        let (machine_hz, sys_hz) = (self.machine_hz, self.sys_hz);
+        let (machine_hz, sys_hz, facts) = (self.machine_hz, self.sys_hz, self.facts);
+        let words = bus.takes_words();
+        // the lines as they stand, for a wait whose edge has passed
+        let (window, line) = (self.rx_open, self.tx_line);
         let r = if tx {
             Run {
                 state: &mut self.tx,
@@ -642,13 +844,21 @@ impl Fsm {
         let entry = *r.pc;
         let at = *r.at;
         let word = self.program[usize::from(entry)];
-        let op = Op::of(word);
+        let (op, wait) = if words {
+            (Op::of_words(word), Wait::of(word))
+        } else {
+            (Op::of(word), None)
+        };
         *r.pc += 1;
         match op {
             Op::Rf { reg, data } => {
                 *r.n_rf = r.n_rf.wrapping_add(1);
                 // the die's register in the address's bits 5–1, a write; 16 data bits
                 let _ = bus.transfer(reg << 1, 16, u32::from(data));
+            }
+            Op::RfWord { word } => {
+                *r.n_rf = r.n_rf.wrapping_add(1);
+                bus.word(word);
             }
             Op::Wait { clocks } => {
                 *r.n_waits = r.n_waits.wrapping_add(1);
@@ -658,13 +868,38 @@ impl Fsm {
             Op::Event { .. } if word & EVENT_END != 0 => {
                 *r.n_events = r.n_events.wrapping_add(1);
                 *r.n_ends = r.n_ends.wrapping_add(1);
-                *r.state = IDLE;
+                r.end(facts);
             }
-            // past its window's close, an RX run goes on
-            Op::Event { .. } if *r.state == RX_DONE => *r.n_events = r.n_events.wrapping_add(1),
+            // past its window's close, an RX run goes on; by the wait entries' rule, every run does
+            Op::Event { .. } if words || *r.state == RX_DONE => *r.n_events = r.n_events.wrapping_add(1),
             Op::Event { .. } => {
                 *r.n_events = r.n_events.wrapping_add(1);
                 *r.state = r.waits_in;
+            }
+            // a die that takes whole words: the program's own wait entries
+            Op::Other { .. } if words => match wait {
+                None => *r.n_other = r.n_other.wrapping_add(1),
+                Some(Wait::End) => {
+                    *r.n_ends = r.n_ends.wrapping_add(1);
+                    *r.state = IDLE;
+                }
+                Some(Wait::Strobe) if !tx => *r.state = RX_OPENS,
+                Some(Wait::Close) if !tx && window => *r.state = RX_CLOSE,
+                Some(Wait::TxOn) if tx && !line => *r.state = TX_RISES,
+                Some(Wait::TxOff) if tx && line => *r.state = TX_FALLS,
+                // the edge has passed, or the wait is the other FSM's
+                Some(_) => {}
+            },
+            // the program's end by its control entry, where the chip's runs end there
+            Op::Other { .. } if word == CONTROL_END && facts.ends_at_control() => {
+                *r.n_other = r.n_other.wrapping_add(1);
+                *r.n_ends = r.n_ends.wrapping_add(1);
+                r.end(facts);
+            }
+            // the RX run waits for its open window's close
+            Op::Other { .. } if !tx && word == WAIT_CLOSE && window && *r.state == RUN => {
+                *r.n_other = r.n_other.wrapping_add(1);
+                *r.state = RX_CLOSE;
             }
             Op::Other { .. } => *r.n_other = r.n_other.wrapping_add(1),
         }
@@ -696,6 +931,8 @@ impl Fsm {
                 RUN => "runs",
                 RX_STROBE => "waits for the RX strobe",
                 RX_DONE => "runs past its window",
+                RX_CLOSE => "waits for its window's close",
+                RX_OPENS => "waits for its window's opening",
                 _ => "stopped",
             },
             self.pc,
@@ -716,7 +953,7 @@ impl Fsm {
              off the memory's end",
             match self.tx {
                 RUN => "runs",
-                TX_EDGE => "waits for the TX line",
+                TX_EDGE | TX_RISES | TX_FALLS => "waits for the TX line",
                 _ => "stopped",
             },
             self.tx_pc,

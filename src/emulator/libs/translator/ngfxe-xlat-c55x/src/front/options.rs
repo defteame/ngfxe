@@ -48,6 +48,89 @@ pub struct FrontOptions {
     /// words past its RAM and MMRs in each page. A plain byte on purpose: with no niche it lies in the struct's
     /// padding and moves none of the fields the run path reads.
     pub pages: u8,
+    /// **A recheck end checked in the block**: after a bundle that changes what an entry is checked by (the interrupt
+    /// enables written, INTM cleared), the block makes the entry's checks itself (`key::entry_state`, the boundary's
+    /// lines as the chain found them: inside a chain they move only by an event, which ends it first) and ends as any
+    /// end where they hold, a link the code may hold; else at a recheck end, which the dispatcher judges. Off by
+    /// default: every such bundle ends at a recheck end.
+    pub link_rechecks: bool,
+    /// **The bus carries TI's hardware extensions** (`copr()`, `ngfxe_cpu_c55x::copr`): a bundle that holds one of
+    /// their encodings is translated, its operation a call of the bus's coprocessor from the block
+    /// ([`ngfxe_xlat::ir::Inst::Copr`], past every guard of the bundle). Off by default: every such bundle is the
+    /// interpreter's ([`super::COPR`]).
+    #[cfg(feature = "copr")]
+    pub copr: bool,
+    /// **How a block meets a bus like TIKU's** ([`BusRules`]: another page's words read past a block's first bundle
+    /// and as long words; a waited end taken in the block; another page's words written; blocks for runs apart). None
+    /// by default.
+    pub bus: BusRules,
+}
+
+/// **The rules a block meets a bus like TIKU's by** (with [`IoMode::FirstBundle`]), each a bit of one byte so
+/// [`FrontOptions`] keeps its size: [`BusRules::FAR_READS`], [`BusRules::WAITS_IN_CODE`], [`BusRules::FAR_WRITES`],
+/// [`BusRules::PRIVATE_RUNS`]; [`BusRules::NONE`] by default.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct BusRules(u8);
+
+impl BusRules {
+    /// No rule: another page's word read in a block's first bundle alone and never written, a long word in the fast
+    /// path's pages alone, every waited end left to the dispatcher, which counts the waits.
+    pub const NONE: BusRules = BusRules(0);
+    /// **Another page's words read past a block's first bundle and as long words**: a word in any bundle outside the
+    /// loops the block holds, the step first crossed to its bundle's start where that lies past the edge
+    /// ([`ngfxe_xlat::ir::Inst::Cross`]: the interpreter's bus answers it at its bundle's step); a `dbl(Lmem)` read of
+    /// another page, its two words in one access ([`ngfxe_xlat::ir::Inst::FarRead2`], [`crate::Ports::data_read2`]).
+    /// A read is no event (`docs/architecture/machine.md#the-rule`), and the bus refuses one it would count, refuse or
+    /// stall.
+    pub const FAR_READS: BusRules = BusRules(1);
+    /// **A waited end taken in the block**: after a bundle whose bus access waited, the block takes the waits itself
+    /// ([`ngfxe_xlat::ir::Inst::Waits`]: rounded as the core rounds a bundle's, counted in its cycles) and ends at a
+    /// point the run goes on from, as any end; where the bus wants the core back it leaves as without this rule, the
+    /// dispatcher asking the bus.
+    pub const WAITS_IN_CODE: BusRules = BusRules(2);
+    /// **Another page's words written**, where [`BusRules::FAR_READS`] reads them: one bus access, made at the
+    /// bundle's commit past every guard and before any other write ([`ngfxe_xlat::ir::Inst::FarWrite`],
+    /// [`crate::Ports::data_write`]); refused, with nothing written, where the write could meet the core's decoded code
+    /// (the guest checks the frame's map first) or the bus would do more than a plain store.
+    pub const FAR_WRITES: BusRules = BusRules(4);
+    /// **Blocks for runs apart** (`ngfxe_cpu_c55x::xlat::Blocks::private_run`: a DSP that runs ahead of another
+    /// privately, its changes kept to be put back): every write guard also minds the frame's
+    /// [`crate::frame::Part::wextra`], which such a run sets to [`crate::frame::SAVE`], so a block writes there only
+    /// into a granule the run's bus has saved; the dispatcher keeps the bit on every other granule. TIKU's C-DSP alone,
+    /// where its windows' first runs may run in its blocks; off by default (the UPP's DSP): the guards as before.
+    pub const PRIVATE_RUNS: BusRules = BusRules(8);
+    /// Every rule both of TIKU's DSPs take (not [`BusRules::PRIVATE_RUNS`], the C-DSP's alone).
+    pub const ALL: BusRules = BusRules(7);
+    /// Every rule there is: the bits [`BusRules::from_bits`] takes.
+    const KNOWN: u8 = Self::ALL.0 | Self::PRIVATE_RUNS.0;
+
+    /// This and `other`'s rules.
+    #[must_use]
+    pub const fn with(self, other: BusRules) -> BusRules {
+        BusRules(self.0 | other.0)
+    }
+
+    /// Whether it holds every rule of `rules` (and `rules` names one).
+    #[must_use]
+    pub const fn has(self, rules: BusRules) -> bool {
+        rules.0 != 0 && self.0 & rules.0 == rules.0
+    }
+
+    /// Its bits (the maker's wire).
+    #[must_use]
+    pub const fn bits(self) -> u8 {
+        self.0
+    }
+
+    /// The rules of `bits`; `None` where a bit names none.
+    #[must_use]
+    pub const fn from_bits(bits: u8) -> Option<BusRules> {
+        if bits & !Self::KNOWN == 0 {
+            Some(BusRules(bits))
+        } else {
+            None
+        }
+    }
 }
 
 /// What a run's budget counts: bundles (a recording's steps) or cycles (the machine's time: run-ahead's limit,
@@ -91,6 +174,10 @@ impl Default for FrontOptions {
             widths: true,
             poll_port: None,
             pages: 1,
+            link_rechecks: false,
+            #[cfg(feature = "copr")]
+            copr: false,
+            bus: BusRules::NONE,
         }
     }
 }
@@ -99,7 +186,7 @@ impl Default for FrontOptions {
 mod tests {
     use core::mem::offset_of;
 
-    use super::FrontOptions;
+    use super::{BusRules, FrontOptions};
 
     /// **The fast path's pages move nothing**: they lie in the struct's padding, past every field with a niche, so the
     /// fields the run path reads stay in place and the dispatcher's struct keeps its size.
@@ -107,5 +194,17 @@ mod tests {
     fn the_pages_lie_in_the_padding() {
         assert_eq!(size_of::<FrontOptions>(), 40);
         assert!(offset_of!(FrontOptions, pages) > offset_of!(FrontOptions, io));
+    }
+
+    /// **The four rules read back from their bits**, the C-DSP's runs apart among them; a bit past them names none.
+    #[test]
+    fn the_bus_rules_read_back_from_their_bits() {
+        let every = BusRules::ALL.with(BusRules::PRIVATE_RUNS);
+        assert_eq!(BusRules::from_bits(every.bits()), Some(every));
+        assert_eq!(BusRules::from_bits(8), Some(BusRules::PRIVATE_RUNS));
+        assert!(!BusRules::ALL.has(BusRules::PRIVATE_RUNS));
+        for bad in [16, 0x80, 0xFF] {
+            assert_eq!(BusRules::from_bits(bad), None, "{bad:#x}");
+        }
     }
 }

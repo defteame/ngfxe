@@ -22,10 +22,16 @@
 //!   `MRC` to r15 sets the flags. A write that waits for an interrupt stops the core until one is asserted.
 //! - Exceptions enter at the vectors' base the coprocessor names (low or high), with the manual's link values. Entry
 //!   sets I, and F too for FIQ and reset. [`processor`] delivers interrupts and keeps time.
+//! - Each instruction takes the ARM9TDMI's cycles (`ngfxe_isa_arm::arm9`: its class's, a multiply's early termination
+//!   by its operand, a load's interlock with the two instructions after it in memory, read in the same 1 KiB block) and
+//!   the fold of the memory it was fetched from: the fetch region's wait state (`WaitStates::seq16`) read as eighths of
+//!   a cycle, the caches' misses spread over every instruction run there. The core's clock counts eighths
+//!   ([`UNITS`]).
 
 use alloc::format;
 use core::marker::PhantomData;
 
+use ngfxe_isa_arm::arm9;
 use ngfxe_isa_arm::{ArmClass, ThumbClass};
 
 use crate::abort::CpuAbort;
@@ -36,13 +42,35 @@ use crate::regs::{self, LR, PC, StepResult, mode, mode_has_spsr, psr, vector};
 use crate::variant::CoreVariant;
 use ngfxe_emu_core::Origin;
 
+pub mod count;
 mod exec_arm;
 mod exec_thumb;
+pub mod mark;
 mod mem;
 pub mod processor;
+pub mod save;
 pub mod state;
+pub mod stretch;
 
+pub use self::count::ArchCountLoop;
+pub use self::mark::{ArchEvents, ArchMark};
+pub use self::save::ArchSave;
 pub use self::state::{SECTION, STATE_VERSION};
+
+/// The core's count in a cycle: it counts eighths of a cycle, the grain of the memory's fold (`arm9::UNITS`).
+pub const UNITS: u32 = arm9::UNITS;
+
+/// What the core charged since it was made: its instructions, its eighths (the instructions', the exceptions' entries'),
+/// and of those the memory's fold. A census, not state: a load starts it again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub struct Census {
+    /// The instructions.
+    pub insns: u64,
+    /// Their eighths of a cycle, exception entries included.
+    pub units: u64,
+    /// The eighths of them that are the memory's fold.
+    pub fold: u64,
+}
 
 /// The ARM decode classes, by `ngfxe_isa_arm::arm_index`.
 static ARM_CLASSES: [ArmClass; 0x1000] = {
@@ -105,7 +133,8 @@ pub struct ArchCounts {
     pub last_abort: CpuAbort,
 }
 
-/// The fetch window: virtual addresses `va ..= va + mask` fetch from bus region `id` at offset `pc + delta`.
+/// The fetch window: virtual addresses `va ..= va + mask` fetch from bus region `id` at offset `pc + delta`, each
+/// instruction there costing `fold` eighths of a cycle more.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 struct Window {
     va: u32,
@@ -114,6 +143,7 @@ struct Window {
     id: u32,
     generation: u32,
     privileged: bool,
+    fold: u32,
 }
 
 impl Window {
@@ -125,6 +155,7 @@ impl Window {
         id: 0,
         generation: 0,
         privileged: false,
+        fold: 0,
     };
 }
 
@@ -152,6 +183,20 @@ pub struct Arm<V: CoreVariant, B: ArmBus> {
     pub(crate) branched: bool,
     /// The instruction's data abort, if one of its accesses was refused.
     pub(crate) dabt: Option<DataAbort>,
+    /// The coprocessor's writes since the core was made ([`ArchEvents::cp_writes`]). Not state.
+    pub(crate) cp_writes: u64,
+    /// The writes to another mode's registers since the core was made ([`ArchEvents::bank_writes`]). Not state.
+    pub(crate) bank_writes: u64,
+    /// The cycles the executing instruction adds to its class's: a multiply's early termination. Not state.
+    pub(crate) extra: u32,
+    /// The executing instruction became an exception's entry (an undefined instruction, `SWI`): it costs
+    /// `arm9::TRAP` whatever its class. Not state.
+    pub(crate) trapped: bool,
+    /// The eighths the last instruction took (its cycles and its fetch's fold; a data abort's entry), which
+    /// [`processor`] adds to the clock's count. Not state.
+    pub(crate) took: u32,
+    /// What the core charged ([`Census`]). Not state.
+    pub(crate) census: Census,
     window: Window,
     pub(crate) run: processor::RunState,
     _b: PhantomData<B>,
@@ -186,6 +231,12 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
             exec_pc: 0,
             branched: false,
             dabt: None,
+            cp_writes: 0,
+            bank_writes: 0,
+            extra: 0,
+            trapped: false,
+            took: 0,
+            census: Census::default(),
             window: Window::NONE,
             run: processor::RunState::default(),
             _b: PhantomData,
@@ -226,6 +277,19 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
     #[must_use]
     pub fn counts(&self) -> &ArchCounts {
         &self.counts
+    }
+
+    /// What the core charged since it was made or loaded ([`Census`]).
+    #[must_use]
+    pub fn census(&self) -> &Census {
+        &self.census
+    }
+
+    /// The eighths of a cycle each instruction of the current fetch window costs beyond its cycles: the memory's fold
+    /// (0 with no window).
+    #[must_use]
+    pub fn fold(&self) -> u32 {
+        self.window.fold
     }
 
     /// Register `i` of the current mode.
@@ -362,6 +426,7 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
     /// The undefined instruction exception, from the executing instruction (LR = the next instruction).
     pub(crate) fn undefined(&mut self) {
         self.counts.undef += 1;
+        self.trapped = true;
         let next = self.exec_pc.wrapping_add(self.width());
         self.enter(mode::UNDEFINED, vector::UNDEF, next, false);
     }
@@ -369,6 +434,7 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
     /// SWI, from the executing instruction (LR = the next instruction).
     pub(crate) fn swi(&mut self) {
         self.counts.swi += 1;
+        self.trapped = true;
         let next = self.exec_pc.wrapping_add(self.width());
         self.enter(mode::SUPERVISOR, vector::SWI, next, false);
     }
@@ -433,6 +499,7 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
     #[cold]
     #[inline(never)]
     fn prefetch_abort(&mut self, bus: &mut B, pc: u32, fault: Option<Fault>) {
+        bus.instruction_ends(|| self.ends());
         let a = DataAbort {
             va: pc,
             size: self.width() as u8,
@@ -486,8 +553,48 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
             id: r.id,
             generation: self.mmu.generation(),
             privileged,
+            fold: u32::from(r.waits.seq16),
         };
         Ok(true)
+    }
+
+    /// The instruction at `a` in the current state, read through the fetch window as it stands (no window derived, no
+    /// bus access): `None` past the window or outside the 1 KiB block of `from` (`arm9::BLOCK`).
+    #[inline]
+    fn peek(&mut self, bus: &mut B, from: u32, a: u32, thumb: bool) -> Option<u32> {
+        let w = &self.window;
+        if !arm9::same_block(from, a) || a.wrapping_sub(w.va) > w.mask {
+            return None;
+        }
+        let off = a.wrapping_add(w.delta);
+        Some(if thumb {
+            u32::from(V::ENDIAN.half(bus.fetch16(w.id, off)))
+        } else {
+            V::ENDIAN.word(bus.fetch32(w.id, off))
+        })
+    }
+
+    /// The interlock cycles load `l`, the instruction at `pc`, costs before the instructions after it in memory
+    /// (`ngfxe_isa_arm::arm9::interlock`): none where they lie outside its 1 KiB block or the fetch window.
+    #[inline(never)]
+    fn interlock(&mut self, bus: &mut B, pc: u32, l: arm9::Load, thumb: bool) -> u32 {
+        let w = if thumb { 2 } else { 4 };
+        let uses = |op: u32| {
+            if thumb {
+                arm9::thumb_uses(op as u16, THUMB_CLASSES[(op >> 6) as usize & 0x3FF])
+            } else {
+                arm9::arm_uses(op, ARM_CLASSES[ngfxe_isa_arm::arm_index(op) as usize & 0xFFF])
+            }
+        };
+        let Some(next) = self.peek(bus, pc, pc.wrapping_add(w), thumb).map(uses) else {
+            return 0;
+        };
+        let then = if arm9::reads_then(l, next) {
+            self.peek(bus, pc, pc.wrapping_add(2 * w), thumb).map(uses)
+        } else {
+            None
+        };
+        arm9::interlock(l, next, then)
     }
 
     /// The instruction at `pc` in the current state, or the prefetch abort's fault (`Err(None)`: the bus's refusal).
@@ -513,8 +620,8 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
     // ------------------------------------------------------------------------------------------------------------
     // the step
 
-    /// Runs one instruction, or its prefetch abort in its place, and takes a data abort after it. The caller delivers
-    /// interrupts ([`processor`]).
+    /// Runs one instruction, or its prefetch abort in its place, and takes a data abort after it; what it took is
+    /// [`Arm::took`]'s. The caller delivers interrupts and keeps time ([`processor`]).
     #[inline]
     pub fn step(&mut self, bus: &mut B) -> StepResult {
         let pc = self.regs.r[PC];
@@ -525,32 +632,89 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
             Err(fault) => {
                 self.exec_pc = pc;
                 self.prefetch_abort(bus, pc, fault);
+                self.charge(arm9::ENTRY * UNITS, 0);
                 return StepResult::PrefetchAbort;
             }
         };
+        // the fold of the window the instruction came from (a regime it changes drops the window)
+        let fold = self.window.fold;
         self.exec_pc = pc;
         self.branched = false;
-        if thumb {
+        self.extra = 0;
+        self.trapped = false;
+        let cycles = if thumb {
             self.regs.r[PC] = pc.wrapping_add(4);
-            self.exec_thumb(bus, op, THUMB_CLASSES[(op >> 6) as usize & 0x3FF]);
+            let class = THUMB_CLASSES[(op >> 6) as usize & 0x3FF];
+            self.exec_thumb(bus, op, class);
+            let taken = self.branched;
             if !self.branched {
                 self.regs.r[PC] = pc.wrapping_add(2);
             }
+            self.cycles(bus, (pc, true), arm9::thumb_cycles(op as u16, class, taken), || {
+                arm9::thumb_load(op as u16, class)
+            })
         } else {
             self.regs.r[PC] = pc.wrapping_add(8);
             let cond = op >> 28;
             // the `NV` space runs nothing on ARMv4T
-            if cond == 0xE || (cond != 0xF && ngfxe_isa_arm::cond::passes(cond, self.regs.cpsr)) {
-                self.exec_arm(bus, op, ARM_CLASSES[ngfxe_isa_arm::arm_index(op) as usize & 0xFFF]);
-            }
+            let c = if cond == 0xE || (cond != 0xF && ngfxe_isa_arm::cond::passes(cond, self.regs.cpsr)) {
+                let class = ARM_CLASSES[ngfxe_isa_arm::arm_index(op) as usize & 0xFFF];
+                self.exec_arm(bus, op, class);
+                self.cycles(bus, (pc, false), arm9::arm_cycles(op, class), || {
+                    arm9::arm_load(op, class)
+                })
+            } else {
+                arm9::FAILED
+            };
             if !self.branched {
                 self.regs.r[PC] = pc.wrapping_add(4);
             }
-        }
+            c
+        };
         if let Some(a) = self.dabt.take() {
             self.data_abort(bus, a);
+            self.charge((cycles + arm9::ENTRY) * UNITS + fold, fold);
             return StepResult::DataAbort;
         }
+        self.charge(cycles * UNITS + fold, fold);
         StepResult::Ran
+    }
+
+    /// The cycles of the executed instruction at `pc` in its state (`thumb`): its class's `class` and what it added (a
+    /// multiply's `m`), its load's interlock (`load`, where the load completed), or an exception's entry's in its
+    /// place.
+    #[inline(always)]
+    fn cycles(
+        &mut self,
+        bus: &mut B,
+        (pc, thumb): (u32, bool),
+        class: u32,
+        load: impl FnOnce() -> Option<arm9::Load>,
+    ) -> u32 {
+        if self.trapped {
+            return arm9::TRAP;
+        }
+        let c = class + self.extra;
+        match load() {
+            Some(l) if self.dabt.is_none() => c + self.interlock(bus, pc, l, thumb),
+            _ => c,
+        }
+    }
+
+    /// The last instruction took `units` eighths, `fold` of them the memory's.
+    #[inline(always)]
+    fn charge(&mut self, units: u32, fold: u32) {
+        self.took = units;
+        let c = &mut self.census;
+        c.insns = c.insns.wrapping_add(1);
+        c.units = c.units.wrapping_add(u64::from(units));
+        c.fold = c.fold.wrapping_add(u64::from(fold));
+    }
+
+    /// The eighths of a cycle the last instruction took ([`Arm::step`]): its cycles, its fetch's fold, a data abort's
+    /// entry after it, a prefetch abort's in its place.
+    #[must_use]
+    pub fn took(&self) -> u32 {
+        self.took
     }
 }

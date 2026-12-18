@@ -46,6 +46,31 @@ fn rptc_through_its_mmr_under_a_single_repeat_stops() {
     assert_eq!(m.st.rptc, 7);
 }
 
+/// The Lead3 reads it (`L3-RPTC-READ`): `repeat(#3)` over `*AR2+ = *AR3` with AR3 on MMR 44h stores the iterations left
+/// after each, and the repeat ends as any other; revision 2 stops.
+#[test]
+fn rptc_read_under_a_single_repeat() {
+    for model in [L3, R] {
+        let mut st = state(model);
+        st.ar[2] = 0x0500;
+        st.ar[3] = 0x0044;
+        let code = cat(&[enc(model, 98, &[0, 3]), enc(model, 175, &[3, 0, 2, 1])]);
+        let mut m = machine(model, st, mem(), &code);
+        step_ok(&mut m);
+        if model == R {
+            assert!(matches!(
+                m.step(&Lines::default()),
+                Outcome::Stop(Stop::Unspecified { .. })
+            ));
+            continue;
+        }
+        steps(&mut m, 4);
+        let left: Vec<u16> = (0x0500..0x0504).map(|a| m.mem.data_word(a)).collect();
+        assert_eq!(left, [3, 2, 1, 0]);
+        assert_eq!((m.st.rptc, m.st.pc, m.st.loop_ctx), (0, end(&code), 0));
+    }
+}
+
 /// pp. 5-365..5-369: `repeat(CSR), CSR += k4` (and `-= k4`, `+= TAx`): RPTC takes the old CSR, CSR changes.
 #[test]
 fn p5_365_369_repeat_csr_update() {

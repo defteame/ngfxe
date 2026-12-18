@@ -92,6 +92,10 @@ pub enum Qual {
     Lr,
     /// `.CR` (`0x9D`): circular addressing for this instruction.
     Cr,
+    /// `copr()` (`0x9B`), a Lead3 delta (the delta register's `L3-COPR-QUAL`): the instruction is one of TI's hardware
+    /// extensions', its operation the coprocessor's ([`crate::copr`]). Revision 2's reading has no such qualifier: there
+    /// `0x9B` is an unassigned head.
+    Copr,
 }
 
 impl Qual {
@@ -104,19 +108,30 @@ impl Qual {
             Qual::PortWrite => 0x9A,
             Qual::Lr => 0x9C,
             Qual::Cr => 0x9D,
+            Qual::Copr => 0x9B,
         }
     }
 
-    /// The qualifier a byte is, if it is one.
+    /// The qualifier a byte is in either reading, if it is one (`copr()` only in the Lead3's: [`Qual::of_in`]).
     #[must_use]
     pub const fn of(byte: u8) -> Option<Qual> {
         match byte {
             0x98 => Some(Qual::Mmap),
             0x99 => Some(Qual::PortRead),
             0x9A => Some(Qual::PortWrite),
+            0x9B => Some(Qual::Copr),
             0x9C => Some(Qual::Lr),
             0x9D => Some(Qual::Cr),
             _ => None,
+        }
+    }
+
+    /// The qualifier a byte is in the reading `rows`: revision 2's has Table 6-1's five, the Lead3's `copr()` too.
+    #[must_use]
+    pub const fn of_in(byte: u8, rows: crate::decode::Rows) -> Option<Qual> {
+        match Qual::of(byte) {
+            Some(Qual::Copr) if matches!(rows, crate::decode::Rows::Rev2) => None,
+            q => q,
         }
     }
 
@@ -129,6 +144,7 @@ impl Qual {
             Qual::PortWrite => 4,
             Qual::Lr => 8,
             Qual::Cr => 16,
+            Qual::Copr => 32,
         }
     }
 }
@@ -195,9 +211,11 @@ pub struct Row {
     /// The byte index of the Smem/Lmem/Baddr field (`M`), if the row has one.
     pub mem: Option<u8>,
     /// Whether the opcode itself makes the instruction the second of a pair, executing with the instruction before it
-    /// although the row has no parallel-enable bit: the `0x9E` `XCC`/`XCCPART` (the delta register's `L3-XCC-9E`
-    /// \[D\]: SPRU374G p. 5-508 has the assembler select the opcode by the position in a paralleled pair, and on every
-    /// build each `0x9E` follows the instruction it makes conditional). [`crate::Insn::pairs_with_previous`] reads it.
+    /// although the row has no parallel-enable bit: the `0x9E` and `0x9F` `XCC`/`XCCPART` (SPRU374G p. 5-508 has the
+    /// assembler select the opcode by the position in a paralleled pair; the delta register's `L3-XCC-9E` \[D\]: each
+    /// `0x9E` follows the instruction it makes conditional; `L3-XCC-9F` \[D\]: each `0x9F` follows an instruction that
+    /// runs whatever its condition, and decides for the bundle after the pair). [`crate::Insn::pairs_with_previous`]
+    /// reads it.
     pub second: bool,
 }
 
@@ -265,7 +283,7 @@ const fn row(bits: &'static str, syntax: &'static str, flow: Flow, page: u8) -> 
 }
 
 /// A SPRU374G Table 6-1 instruction row \[C\] whose opcode pairs it with the instruction before it ([`Row::second`]:
-/// the `0x9E` `XCC`/`XCCPART`, `L3-XCC-9E` \[D\]).
+/// the `0x9E` and `0x9F` `XCC`/`XCCPART`, `L3-XCC-9E` and `L3-XCC-9F` \[D\]).
 const fn second(bits: &'static str, syntax: &'static str, flow: Flow, page: u8) -> Row {
     let mut r = row(bits, syntax, flow, page);
     r.second = true;
@@ -279,6 +297,7 @@ const fn qual(bits: &'static str, q: Qual, page: u8) -> Row {
         Qual::PortRead | Qual::PortWrite => "port",
         Qual::Lr => ".LR",
         Qual::Cr => ".CR",
+        Qual::Copr => "copr()",
     };
     compile(
         bits,
@@ -293,6 +312,11 @@ const fn qual(bits: &'static str, q: Qual, page: u8) -> Row {
 /// A Lead3 form whose decode is unknown: a stop row.
 const fn stop(bits: &'static str, syntax: &'static str, d: &'static str) -> Row {
     compile(bits, syntax, Flow::Seq, Role::Stop, Cite::Delta(d), Tag::U)
+}
+
+/// A Lead3 delta qualifier row (`copr()`'s).
+const fn delta_qual(bits: &'static str, q: Qual, d: &'static str, tag: Tag) -> Row {
+    compile(bits, "copr()", Flow::Seq, Role::Qualifier(q), Cite::Delta(d), tag)
 }
 
 /// A Lead3 delta row.
@@ -332,6 +356,22 @@ pub const L3_NOP16: &str = "L3-NOP16";
 /// Lead3's does not have.
 /// Its delta-register row.
 pub const L3_XAR: &str = "L3-XAR";
+
+/// `copr()` (`0x9B`): TI's hardware-extension qualifier, after the instruction it makes one of the extensions'
+/// ([`crate::copr`]).
+/// Its delta-register row.
+pub const L3_COPR_QUAL: &str = "L3-COPR-QUAL";
+
+/// `copr(k6)` (`0x5E`/`0x5F` and `01kk kkkk`): the extensions' 16-bit form, the second of a parallel pair, which makes
+/// the instruction before it one of the extensions' with the code `k6` ([`crate::copr`]).
+/// Its delta-register row.
+pub const L3_COPR_K6: &str = "L3-COPR-K6";
+
+/// `dbl(Lmem) = ACx, copr()` (`0xEB` with bits 3-2 of its third byte `00`): the extensions' 24-bit form, a long store
+/// whose partner in a parallel pair is one of the extensions' instructions; its `k` bits are the code's low four
+/// ([`crate::copr`]).
+/// Its delta-register row.
+pub const L3_COPR_STORE: &str = "L3-COPR-STORE";
 
 /// The table: SPRU374G Table 6-1 in its order (393 rows), then the Lead3 deltas. An index here is a row's stable id.
 pub const ROWS: &[Row] = &[
@@ -861,8 +901,8 @@ pub const ROWS: &[Row] = &[
     qual("10011101", Qual::Cr, 9),
     second("10011110 0CCCCCCC", "XCC {C}", Flow::CondExec, 9),
     second("10011110 1CCCCCCC", "XCCPART {C}", Flow::CondExec, 9),
-    row("10011111 0CCCCCCC", "XCC {C}", Flow::CondExec, 9),
-    row("10011111 1CCCCCCC", "XCCPART {C}", Flow::CondExec, 9),
+    second("10011111 0CCCCCCC", "XCC {C}", Flow::CondExec, 9),
+    second("10011111 1CCCCCCC", "XCCPART {C}", Flow::CondExec, 9),
     row("1010DDDD MMMMMMMM", "MOV {M}, {D}", Flow::Seq, 9),
     row("101100dd MMMMMMMM", "MOV {M} << #16, {d}", Flow::Seq, 9),
     row("10110100 MMMMMMMM", "AMAR {M}", Flow::Seq, 9),
@@ -1324,10 +1364,26 @@ pub const ROWS: &[Row] = &[
     stop("11101101 MMMMMMMM YYYY1111", "MOV dbl({M}), {Y}", L3_XAR),
     stop("11101101 MMMMMMMM XXXX0101", "MOV {X}, dbl({M})", L3_XAR),
     packet("10001xxx xxxxxxxx xxxxxxxx", "SOFT-DUAL", L3_SD),
+    // TI's hardware extensions (the TIKU A-DSP's encoder): appended after the packet, so no row's id moves
+    delta_qual("10011011", Qual::Copr, L3_COPR_QUAL, Tag::S),
+    delta(
+        "11101011 MMMMMMMM kkss00kk",
+        "MOV {s}, dbl({M}), copr({k})",
+        Flow::Seq,
+        L3_COPR_STORE,
+        Tag::S,
+    ),
+    delta("0101111E 01kkkkkk", "COPR {k}", Flow::Seq, L3_COPR_K6, Tag::S),
 ];
 
 /// How many rows of [`ROWS`] are SPRU374G Table 6-1's (the rest are Lead3 deltas).
 pub const N_TABLE61: usize = 393;
 
-/// The soft-dual packet's row ([`Role::SoftDual`]): the last one.
-pub const SOFT_DUAL_ROW: crate::decode::RowId = (ROWS.len() - 1) as crate::decode::RowId;
+/// The soft-dual packet's row ([`Role::SoftDual`]): 406, the last row before the hardware extensions' (rows are
+/// appended, never renumbered).
+pub const SOFT_DUAL_ROW: crate::decode::RowId = 406;
+
+const _: () = assert!(
+    matches!(ROWS[SOFT_DUAL_ROW as usize].role, Role::SoftDual),
+    "the soft-dual packet's row"
+);

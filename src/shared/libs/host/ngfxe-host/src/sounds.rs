@@ -3,7 +3,7 @@
 //! The built-in sounds from this computer's files: what a native frontend (the command line, the desktop app's core)
 //! answers the session's `SoundRequest` with. The folder is the first of: the one named (`--sounds DIR`), `sounds/`
 //! beside the program (the desktop app's installation and portable zip), the repository's
-//! `modules/ngfxe-assets/sounds/` (a program built from the tree); one that holds no `sounds.json` is passed over.
+//! `modules/ngfxe-assets/sounds/` (a program built from the tree); one that holds no `sounds.yaml` is passed over.
 //!
 //! An answer comes from the set: the file the SHA-256 names (`ngfxe_sounds::find`), read and held to its own SHA-256,
 //! then decoded by the decoder every host uses (`ngfxe_sounds::opus`, ropus's fixed point), or its frames as stored.
@@ -21,7 +21,7 @@ use std::path::{Path, PathBuf};
 use ngfxe_sounds::Want;
 
 /// The manifest a sounds folder holds.
-pub const MANIFEST: &str = "sounds.json";
+pub const MANIFEST: &str = "sounds.yaml";
 /// The folder beside a program.
 pub const BESIDE: &str = "sounds";
 

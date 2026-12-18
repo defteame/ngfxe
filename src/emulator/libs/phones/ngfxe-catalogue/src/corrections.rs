@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The UPP8M v3 dies' ids as the boards had them before their correction ([`DIE_IDS`]), and the configuration hashes of
-//! the boards whose view became the whole glass ([`VIEWS`]), so that snapshots saved by earlier versions keep restoring.
+//! the boards whose view became the whole glass ([`VIEWS`]) or whose RF part gained its receive delay ([`RX_DELAYS`]), so
+//! that snapshots saved by earlier versions keep restoring.
 //!
 //! Up to 0.4.3 the v3.01B2 die answered 0x1130 and the v3.5 dies 0x1131. The releases' accepted-id lists give the pair
 //! the other way round, and the descriptors now do. A snapshot carries the id its die answered (the DSPMIF's build
@@ -12,8 +13,12 @@
 //! Up to 0.4.4 the colour phones showed the 128 x 128 frame window of their 130 x 130 glass; they now show the whole
 //! glass. The view is in the machine digest, so a board outside the reference set has another configuration hash
 //! since; a snapshot carries the one from before, and restores under it (the session's same second try). The view a
-//! snapshot was saved with is not held to the board's (`ngfxe-part-display`'s `lcd` section). Nothing here enters a
-//! descriptor, a digest or a key.
+//! snapshot was saved with is not held to the board's (`ngfxe-part-display`'s `lcd` section).
+//!
+//! Up to 0.4.5 the 8310's HAGAR 5 named no receive delay; it now does, so its board has another configuration hash
+//! since, and a 0.4.5 snapshot restores under the one from before by the same second try ([`digest_before`]). The delay
+//! line's section is optional (`ngfxe-node-upp`), so a snapshot without it restores with the line empty. Nothing here
+//! enters a descriptor, a digest or a key.
 
 use ngfxe_desc::Board;
 use ngfxe_digest::fnv::fnv1a64_of;
@@ -134,6 +139,26 @@ pub fn view_before(board_id: &str) -> Option<&'static ViewBefore> {
     VIEWS.iter().find(|v| v.board == board_id)
 }
 
+/// Every board whose configuration hash moved when its RF part gained its receive delay after 0.4.5: the 8310's, its
+/// HAGAR 5 (`ngfxe-parts`' rf.rs). Its digest before is 0.4.5's, so a snapshot 0.4.5 saved of the 8310 restores.
+pub const RX_DELAYS: [ViewBefore; 1] = [ViewBefore {
+    board: "nhm7-0801",
+    digest_before: 0x4b2c_e554_041e_7cda,
+}];
+
+/// The entry of `board_id`, when its configuration hash moved with its RF part's receive delay.
+#[must_use]
+pub fn rx_delay_before(board_id: &str) -> Option<&'static ViewBefore> {
+    RX_DELAYS.iter().find(|v| v.board == board_id)
+}
+
+/// The board's digest from before, when one of the corrections above that keep the die as it is moved its
+/// configuration hash: its view ([`VIEWS`]) or its RF part's receive delay ([`RX_DELAYS`]). No board is in both.
+#[must_use]
+pub fn digest_before(board_id: &str) -> Option<&'static ViewBefore> {
+    view_before(board_id).or_else(|| rx_delay_before(board_id))
+}
+
 impl ViewBefore {
     /// The configuration hash `board`, this entry's, had before its view became the whole glass: its configuration id
     /// with the digest it was pinned at then.
@@ -210,8 +235,8 @@ mod tests {
     const SAVED_7250I: u64 = 0x9602_71d1_52a7_1475;
 
     /// The boards outside the reference set that no release had before they showed the whole glass, so that no snapshot
-    /// of theirs carries another view: the 3100's.
-    const FIRST_ON_THE_GLASS: [&str; 1] = ["rh19-2701"];
+    /// of theirs carries another view: the 3100's and the 6020's.
+    const FIRST_ON_THE_GLASS: [&str; 2] = ["rh19-2701", "rm30-r1"];
 
     #[test]
     fn the_views_are_every_board_outside_the_reference_set_on_the_glass() {
@@ -257,5 +282,40 @@ mod tests {
         }
         assert_eq!(view_before("rh20-0901"), None);
         assert_eq!(view_before("rm37"), None);
+    }
+
+    /// The configuration hash 0.4.5 wrote into its snapshots of the 8310 (NHM-7 06.20 on nhm7-0801), read from the
+    /// header of one the 0.4.5 command line (be74d24663) wrote.
+    const SAVED_8310_BY_0_4_5: u64 = 0xfb00_3682_cd8d_5df9;
+
+    #[test]
+    fn the_hash_before_the_receive_delay_is_the_one_0_4_5_snapshots_carry() {
+        for v in RX_DELAYS {
+            let board = CATALOGUE.board(v.board).unwrap();
+            assert_ne!(
+                pinned_digest(v.board),
+                Some(v.digest_before),
+                "{}: re-pinned since",
+                v.board
+            );
+            let delays = board
+                .nodes
+                .iter()
+                .flat_map(|n| n.parts.iter())
+                .flat_map(|p| p.fit.parts())
+                .filter(|p| matches!(p, ngfxe_desc::PartRef::Rf(r) if r.rx_delay.is_some()))
+                .count();
+            assert_eq!(delays, 1, "{}: its RF part names a receive delay", v.board);
+            assert_eq!(view_before(v.board), None, "{}: in one table", v.board);
+            assert_eq!(digest_before(v.board), Some(&v), "{}", v.board);
+        }
+        let b = CATALOGUE.board("nhm7-0801").unwrap();
+        assert_eq!(
+            rx_delay_before("nhm7-0801").unwrap().config_hash_before(b),
+            SAVED_8310_BY_0_4_5
+        );
+        assert_ne!(machine_config_hash(b), SAVED_8310_BY_0_4_5);
+        assert_eq!(digest_before("nhl4jx-1040"), view_before("nhl4jx-1040"));
+        assert_eq!(digest_before("rh19-2701"), None);
     }
 }

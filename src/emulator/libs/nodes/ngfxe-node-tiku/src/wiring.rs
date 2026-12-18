@@ -88,6 +88,10 @@ pub const UIF_KBD: NetId = NetId(0x40D);
 /// UIF's codec interface, `HW_AudioInt` (`CTSIIIDR5` bit 5), as on the UPP \[S; C:fw: the A-DSP's handler
 /// acknowledges that bit\].
 pub const UIF_CODEC: NetId = NetId(0x423);
+/// The A-DSP's transfer block's end (`crate::xfer`): `CTSIIIDR5` bit 15 \[C:fw: the transfer task unmasks that bit for
+/// the A-DSP (`CTSIADSPIMCR5` ← `0x8000`, port `0x40BB`) and the end handler acknowledges it (`CTSIIIDR5` ← `0x8000`, port
+/// `0x4082`)\].
+pub const ADSP_XFER_END: NetId = NetId(0x419);
 /// UIF's camera port, as on the UPP \[S\]; never raised, as TIKU's camera is on CCP.
 pub const UIF_CAM: NetId = NetId(0x40B);
 /// ACCIF's five lines, as on the UPP \[S\].
@@ -108,22 +112,64 @@ pub const MFI_TX_FSM: NetId = NetId(0x434);
 pub const MFI_RX_VECTOR: u8 = 2;
 /// MFI's transmit request: its own line to the C-DSP's vector 3 \[D: vector 3 (`0x02192C`) likewise\].
 pub const MFI_TX_VECTOR: u8 = 3;
-/// Timer4, the one-shot deadline queue: the image enables interrupt id `0x47E` with its first deadline and disables it
-/// with its last, through the id table \[C:fw\]. The 58 paired with it is a dispatcher priority slot.
-pub const TIMER4: NetId = icv(0, 7);
+/// Where Timer4, the deadline queue, enters the IRQ controller: (bank, bit). The image enables interrupt id `0x47E`
+/// with its first deadline and disables it with its last, through the id table \[C:fw\]; the 58 paired with it is a
+/// dispatcher priority slot. A level: the counter holds it high from a zero until the count is set again, and the
+/// handler never acknowledges it (`ngfxe_ip_wd2::timer`).
+pub const TIMER4_LINE: (u32, u32) = (0, 7);
+/// Timer4's net, its line ([`TIMER4_LINE`]).
+pub const TIMER4: NetId = icv(TIMER4_LINE.0 as u16, TIMER4_LINE.1 as u16);
 /// The card port's response end: interrupt id `0x4DD` \[C:fw: the driver's handlers, through the id table\].
 pub const MMC_RESPONSE: NetId = icv(3, 8);
 /// The card port's data-phase end: id `0x4DF` \[C:fw\].
 pub const MMC_DATA: NetId = icv(3, 6);
+/// A word of a card's response: id `0x4DC` \[C:fw\].
+pub const MMC_WORD: NetId = icv(3, 9);
+/// The card's supply enable: GPIO bank 0 line 23 \[C:fw: the driver's pin id `0x45`, through the per-pin table\].
+pub const MMC_SUPPLY_LINE: u32 = 23;
+/// The DMA request BRAIN's `DRSR` routes for the card port's `DATA`, both ways \[C:fw: row 1 of the SDMA driver's
+/// per-request table\].
+pub const SDMA_MMC_REQUEST: u32 = 2;
 /// The DMA request BRAIN's `DRSR` routes for the display port's FIFO \[C:fw: row 7 of the SDMA driver's per-request
 /// table names that FIFO; C:run: 05.50's display driver writes 7 into channel 1's nibble\].
 pub const SDMA_DIF_REQUEST: u32 = 7;
+/// The accessory block's rings' request, both ways \[C:fw: row 3 of the same table, RBRXR and RBTXR on request 4; C:run: 4 in
+/// channel 1's nibble whether infrared sends or receives\].
+pub const SDMA_RING_REQUEST: u32 = 4;
+/// The third port's receive ring's request \[C:fw: row 10 of the same table, LRBRXR on request 3; C:run: the Bluetooth
+/// port's driver writes 3 into channel 0's nibble\].
+pub const SDMA_LPORT_REQUEST: u32 = 3;
+/// The third port's transmit interrupt: CTSI source `0x0D` (group 1 bit 10) \[C:fw: the firmware's id 0x14 through its
+/// table; the Bluetooth port's driver enables and acknowledges it around each chunk\].
+pub const LPORT_TX: NetId = NetId(0x0D);
+/// Its receive interrupt: source `0x0E` (group 1 bit 9) \[C:fw: id 0x15\].
+pub const LPORT_RX: NetId = NetId(0x0E);
+
+/// Where the panel's tearing line enters the IRQ controller, (bank, bit): id `0x4BA` \[C:fw: the display driver's
+/// handler for it, through the id table\]. A latched edge: its handler acknowledges it.
+pub const TEARING_LINE: (u32, u32) = (2, 11);
+/// The DMA request for the camera port's FIFO \[C:fw: row 5 of the same table names that FIFO, its request 6; the
+/// camera driver starts that row\].
+pub const SDMA_CCP_REQUEST: u32 = 6;
+/// Where the camera port's line enters the FIQ controller, (bank, bit): id `0x2A` \[C:fw: the camera driver's handler
+/// is registered for that id (`0x24EA8`); C:run: the id table in RAM pairs it with that bit\]. A level
+/// (`ngfxe_ip_wd2::ccp::Ccp::asserted`): its handler writes the controller no acknowledge.
+pub const CCP_LINE: (u32, u32) = (0, 20);
 
 /// SDMA channel `ch`'s line: interrupt id `0x47D` − `ch`, IRQ bank 0 bit 8 + `ch` \[C:fw: the driver's channel id
 /// table at `0x73286C`, `0x47D` … `0x476`; ids count down from bank 0's `0x485`, as Timer4's `0x47E` (bit 7) does\].
 #[must_use]
 pub const fn sdma_line(ch: usize) -> NetId {
     icv(0, 8 + (ch as u16 & 7))
+}
+
+/// SDMA channel `ch`'s line as a fast interrupt: id `0x36` − `ch`, the FIQ controller's bank 0 bit 8 + `ch` \[C:fw: the second
+/// half of that table, `0x36` … `0x2F`, which the driver takes for a channel started as infrared's are\]. Whether a channel's end
+/// reaches both controllers is \[U\]: the driver clears a line only as it stops a channel, so one that had latched the other's
+/// would end the next transfer at once.
+#[must_use]
+pub const fn sdma_fast_line(ch: usize) -> NetId {
+    ficv(0, 8 + (ch as u16 & 7))
 }
 
 /// PUP's GenIO interrupt lines: line *n* is source `0x418` − *n* (bank 3 bit *n*), as on the UPP \[S\].
@@ -140,12 +186,22 @@ pub const GENIO_LINES: [NetId; 8] = [
 
 // --- the blocks' configurations -----------------------------------------------------------------------------------
 
-/// An interrupt controller: every line latches its rising edge except the CTSI cascade, a level \[D\] that follows the
-/// CTSI's output and falls when its sources are served.
+/// The IRQ controller: every line latches its rising edge except two levels, the CTSI cascade \[D\], which follows the
+/// CTSI's output and falls when its sources are served, and Timer4's ([`TIMER4_LINE`]).
 #[must_use]
-pub const fn icv_config(cascade_bit: u32) -> IcvConfig {
+pub const fn icv_config() -> IcvConfig {
     let mut c = IcvConfig::tiku();
-    c.edge[0] &= !(1 << cascade_bit);
+    c.edge[CASCADE_IRQ.0 as usize] &= !(1 << CASCADE_IRQ.1);
+    c.edge[TIMER4_LINE.0 as usize] &= !(1 << TIMER4_LINE.1);
+    c
+}
+
+/// The FIQ controller: the same, with the camera port's line a level too ([`CCP_LINE`]).
+#[must_use]
+pub const fn ficv_config() -> IcvConfig {
+    let mut c = IcvConfig::tiku();
+    c.edge[CASCADE_FIQ.0 as usize] &= !(1 << CASCADE_FIQ.1);
+    c.edge[CCP_LINE.0 as usize] &= !(1 << CCP_LINE.1);
     c
 }
 

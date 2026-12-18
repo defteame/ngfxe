@@ -3,7 +3,9 @@
 // choice it keeps) because the host announced it (`ready`'s capabilities), never because of which host it is. A service
 // not announced yet is not assumed (unlike `useCan`'s pickers, shown while the core starts).
 
-import type { Capability, CoreInfo, Face, PhoneCard } from "../core/types";
+import type { Capability, CoreInfo, Face, Library, PhoneCard } from "../core/types";
+import { isEarly } from "../model/library/families";
+import { modelName, notYet } from "../model/library/models";
 import type { ContentState } from "./state";
 
 /** Whether the core's host has said it can do `cap` (false until it has). */
@@ -14,6 +16,12 @@ export function hostCan(s: { info: CoreInfo | null }, cap: Capability): boolean 
 /** *Export flash image*'s words: the host's picker asks where the file goes, and they say so. */
 export function exportImageWords(s: { info: CoreInfo | null }): string {
   return hostCan(s, "host_files") ? "Export flash image…" : "Export flash image";
+}
+
+/** Why no flash image of `product` (`model`: its name) is exported yet, else null: a file holds one flash memory, and the
+ *  models still being brought up have two. *Export phone instance…* has both. */
+export function exportNotYet(product: string, model: string): string | null {
+  return isEarly(product) ? notYet(modelName(model, product)) : null;
 }
 
 /** Whether the running phone keeps files: one without a file system has its lists alone (its face's `abilities`). */
@@ -42,4 +50,24 @@ export function takesContent(s: {
 /** Whether a stopped phone's own files can be read. */
 export function cardFiles(s: { info: CoreInfo | null }, card: Pick<PhoneCard, "files">): boolean {
   return card.files === true && hostCan(s, "phone_files");
+}
+
+/** What says which phone runs, and what it is. */
+interface Running {
+  library?: Library | null;
+  phone: { key: string; face: Pick<Face, "send_ways" | "abilities"> } | null;
+}
+
+/** The running phone's model where it is still being brought up (*Early*): what it does not have yet is said by this
+ *  name. Null for every other phone. */
+export function runningEarly(s: Running): string | null {
+  const key = s.phone?.key;
+  const card = key === undefined ? undefined : s.library?.phones.find((p) => p.key === key);
+  return card !== undefined && isEarly(card.product) ? modelName(card.model, card.product) : null;
+}
+
+/** Whether content installs on the running phone: the core installs any, and one still being brought up has a way in
+ *  (its face's ways; none until its links are). */
+export function runningInstalls(s: Running & { content: { available: boolean } }): boolean {
+  return runningEarly(s) === null ? takesContent(s) : s.content.available && (s.phone?.face.send_ways ?? []).length > 0;
 }

@@ -724,3 +724,92 @@ fn an_app_that_came_with_the_phone_still_did_after_it_was_played() {
     assert_eq!((settled("g.jar"), settled("g.jad")), (true, false));
     assert_eq!(v.apps[0].marks, [FileMark::Prebuilt, FileMark::BeingWritten]);
 }
+
+/// A memory card's files: under a folder of their own beside the flash's or alone, taken once the phone has left them alone for
+/// long enough, and gone with the card; each named for a delete by its path on the card, the card's folders listed for files
+/// to go into, and how full the card is.
+#[test]
+fn a_memory_card_is_one_more_place() {
+    use ngfxe_app_files::card::{Given, SECTORS_32_MB, new_card};
+    use ngfxe_app_files::places::Place;
+
+    let now = ngfxe_app_files::PhoneTime::new(2004, [6, 1, 12, 0, 0]).unwrap();
+    let with = |paths: &[&str]| {
+        let files: Vec<Given> = paths
+            .iter()
+            .map(|p| Given {
+                path: (*p).to_owned(),
+                data: Some(b"GIF89a\x01\x00\x01\x00\x00\x00\x00;".to_vec()),
+                time: None,
+            })
+            .collect();
+        new_card(SECTORS_32_MB, now, &files).unwrap().to_file()
+    };
+    // alone: what `ngfxe files` lists of a card's file
+    let mut r = Reader::new("k");
+    r.card(Some(&with(&["Images/a.gif"])), 0);
+    let view = r.view();
+    assert_eq!(view.state, FilesState::Ready);
+    assert_eq!(view.files.len(), 1);
+    assert_eq!(view.files[0].folder, ["Memory card", "Images"]);
+    let held = view.files[0].held.as_ref().expect("named for a delete");
+    assert_eq!(
+        (held.card, held.id, held.folder.as_slice(), held.name.as_str()),
+        (true, None, &["Images".to_owned()][..], "a.gif"),
+        "by its path from the card's top"
+    );
+    let folders: Vec<(Vec<String>, Vec<String>, bool, String)> = view
+        .folders
+        .iter()
+        .map(|f| (f.folder.clone(), f.held.path.clone(), f.held.card, f.held.words.clone()))
+        .collect();
+    let s = |v: &[&str]| v.iter().map(|x| (*x).to_owned()).collect::<Vec<String>>();
+    assert_eq!(
+        folders,
+        [
+            (s(&["Memory card"]), s(&[]), true, "Memory card".to_owned()),
+            (
+                s(&["Memory card", "Images"]),
+                s(&["Images"]),
+                true,
+                "Memory card › Images".to_owned()
+            ),
+        ]
+    );
+    // a cluster of 2 KiB for the folder and one for the file
+    assert_eq!(
+        view.card,
+        Some(ngfxe_app_proto::protocol::Space {
+            used: 2 * 2048,
+            size: 32_030_720
+        })
+    );
+    assert_eq!(view.memory, None, "no flash: the phone's memory is not known");
+    assert_eq!((r.rows()[0].place, r.rows()[0].settled), (Place::Card, true));
+
+    // a running phone writes a second: both wait until the card was left alone
+    let flash = die(&[file("Gallery/Images", "Image001.jpg", 0x20001, &jpeg(1))]);
+    r.flash(running(1_000_000), flash.clone());
+    let beside = r.rows().iter().filter(|r| r.place != Place::Card).count();
+    r.card(Some(&with(&["Images/a.gif", "b.gif"])), 20_000_000);
+    let settled = |r: &Reader| -> Vec<(String, bool)> {
+        let on = r.rows().iter().filter(|r| r.place == Place::Card);
+        on.map(|r| (r.entry.name.clone(), r.settled)).collect()
+    };
+    assert_eq!(r.rows().len(), beside + 2, "the flash's stay");
+    assert_eq!(
+        settled(&r),
+        [("a.gif".to_owned(), true), ("b.gif".to_owned(), false)],
+        "the first one's bytes have been the same long enough"
+    );
+    r.flash(running(20_000_000 + QUIET_US), flash);
+    assert!(settled(&r).iter().all(|(_, s)| *s));
+    // not formatted yet, then taken out
+    r.card(
+        Some(&ngfxe_app_files::card::Image::blank(SECTORS_32_MB).unwrap().to_file()),
+        0,
+    );
+    assert!(settled(&r).is_empty());
+    r.card(None, 0);
+    assert_eq!(r.rows().len(), beside);
+}

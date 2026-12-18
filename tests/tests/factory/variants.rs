@@ -13,8 +13,8 @@ use ngfxe_emu_factory::variant::{self, Variant};
 const ACCEPTANCE: (&str, &str, &str) = ("rh20-0634", "0510960", "E");
 
 /// The builds whose package holds no product-type file, so no table of variants: the 3220's 06.22 and both of the
-/// 3100's (their `no-type-file` rows in `tests/golden/package-variants.tsv`, \[C:run\]).
-const NO_TYPE_FILE: &[&str] = &["rh37-v0622", "rh19-v0631", "rh19-v0310"];
+/// 3100's and of the 6020's (their `no-type-file` rows in `tests/golden/package-variants.tsv`, \[C:run\]).
+const NO_TYPE_FILE: &[&str] = &["rh37-v0622", "rh19-v0631", "rh19-v0310", "rm30-v0522", "rm30-v0352"];
 
 /// Every registered package's table: the reference entry holds the product's reference code, and its recipe, with and
 /// without the product file, is the build's own, field for field. Another complete entry's recipe is

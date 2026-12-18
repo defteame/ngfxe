@@ -27,7 +27,7 @@
 //! `tests/lle/bus_copy.rs` holds the two equal.
 
 use ngfxe_cpu_c55x::regs::PROG_MASK;
-use ngfxe_cpu_c55x::{BusFault, C55xBus, Quiet};
+use ngfxe_cpu_c55x::{BusFault, C55xBus, Quiet, VectorReturn};
 use ngfxe_emu_bus::{
     Bus, BusFault as PartFault, BusFaultKind, BusObserver, DevId, DeviceSet, Region, Stores, kind, words,
 };
@@ -331,6 +331,16 @@ impl Fab {
 }
 
 impl C55xBus for Fab {
+    /// The die's ([`Lead3Instance::fast_return`](crate::lle::one_fabric::Lead3Instance)): the UPP2M's is the fast one,
+    /// the other dies run on the reference's.
+    fn vector_return(&self) -> VectorReturn {
+        if self.dsp.as_deref().is_some_and(|d| d.fast_return) {
+            VectorReturn::Fast
+        } else {
+            VectorReturn::Slow
+        }
+    }
+
     /// The program bytes, with no side effect. The core fetches through its pre-decode cache, a process cache that the
     /// translator's decodes and a restore move, so reports wait for the access the cost model counts
     /// (`Fab::fetch_reports`) and stay a function of the machine's state.

@@ -78,3 +78,26 @@ pub fn import(mcu: &[u8], pm: &Pm, opts: &ImportOptions) -> Result<Written, Erro
 pub fn virgin(mcu: &[u8], id: &VirginIdentity, opts: &ImportOptions) -> Result<Written, Error> {
     ngfxe_fw_write::pmm::virgin(mcu, id, opts).map_err(|e| refusal(&e))
 }
+
+/// What [`write_again`] did, the writer's own.
+pub use ngfxe_fw_write::again::Again;
+
+/// Writes `payload` as record `id`/`sub` again on `die`, a die whose phone has run (from the flash base, its MCU first):
+/// the new copy at the free end of a page of the record's category, the old one retired, as the phone itself leaves
+/// it (`ngfxe-fw-write`'s `again`). The geometry is the die's own MCU's.
+///
+/// # Errors
+/// [`Error::Mismatch`]: no PMM geometry in the die's MCU, or the writer's refusal (the id not in the directory, the record
+/// half written, no room, bytes not erased), in its words.
+pub fn write_again(die: &mut [u8], rec: (u16, u16), payload: &[u8]) -> Result<Again, Error> {
+    let mismatch = |what: String| Error::Mismatch {
+        node: None,
+        what: what.into(),
+    };
+    let geom = {
+        let facts = ngfxe_fw_mcu::image_facts(die);
+        ngfxe_fw_mcu::pmdir::PmmGeometry::from_image(facts.mcu(die)).map_err(|e| mismatch(e.to_string()))?
+    };
+    ngfxe_fw_write::again::write_again(die, ngfxe_fw_mcu::DCT4_LINK_BASE, &geom, rec, payload)
+        .map_err(|e| mismatch(e.to_string()))
+}

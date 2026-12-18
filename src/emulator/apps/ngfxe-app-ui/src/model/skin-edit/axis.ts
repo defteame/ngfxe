@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // The keypad's mirror frame in the page: `ngfxe_skin::fit::symmetry` ported line for line, so the editor mirrors in the
-// frame the fit ties pairs in without asking the core. The contract's frames (`@ngfxe/core/skin-cases.json`'s
-// `frames5`) hold it to the crate on every built-in picture view.
+// frame the fit ties pairs in without asking the core. The contract's frames (`@ngfxe/core/skin-cases`) hold it to
+// the crate on every built-in picture view.
 //
 // **The axis** (`Axis`): a line the picture is mirrored about, and the keystone and skew of the plane it lies in (a
 // keypad photographed slightly from one side). In the axis's frame (`axisFrame`: `x` across, `y` along) the plane's

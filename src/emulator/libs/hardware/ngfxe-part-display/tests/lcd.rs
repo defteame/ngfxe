@@ -13,14 +13,27 @@ use ngfxe_emu_core::{Effects, ResetKind, ResultCode};
 use ngfxe_emu_state::{load, save};
 use ngfxe_part_display::cmds::{NARGS_STREAM, cmd_spec_in, op};
 use ngfxe_part_display::geometry::{
-    COLMOD_12BPP, COLMOD_16BPP, FB_H, FB_W, MONO_H, MONO_PAGES, MONO_W, ORG_COL, ORG_ROW, PIXEL_OFF, RAM_CELLS, RAM_H,
-    RAM_W,
+    COLMOD_8BPP, COLMOD_12BPP, COLMOD_16BPP, FB_H, FB_W, ORG_COL, ORG_ROW, PIXEL_OFF, RAM_CELLS, RAM_H, RAM_W,
 };
-use ngfxe_part_display::panel::{CmdSet, PANELS, panel_by_name};
+use ngfxe_part_display::panel::{CmdSet, PANELS, PageRam, panel_by_name};
 use ngfxe_part_display::{Lcd, LcdView, state};
 
 // The firmware's and the module's facts, not the model's.
 
+/// The whole glass of the 84 × 48 monochrome panel.
+const MONO_84X48: LcdView = LcdView {
+    org_row: 0,
+    org_col: 0,
+    rows: 48,
+    cols: 84,
+};
+/// The whole glass of the 96 × 65 monochrome panel: 64 rows and one of the last page.
+const MONO_96X65: LcdView = LcdView {
+    org_row: 0,
+    org_col: 0,
+    rows: 65,
+    cols: 96,
+};
 /// The glass's columns (the service manual): the UPP boards' view, and the four layers' arithmetic below.
 const GLASS_W: u16 = 130;
 /// The glass's rows.
@@ -453,17 +466,13 @@ fn test_lcd_detect() {
 #[test]
 fn mono_page_stream_is_rendered_without_changing_colour_state() {
     let panel = panel_by_name("display-mono-84x48").unwrap();
-    assert_eq!(panel.cmds, CmdSet::Mono);
-    assert!(cmd_spec_in(CmdSet::Mono, 0xB0).is_some());
-    assert!(cmd_spec_in(CmdSet::Mono, 0xB7).is_some());
-    assert!(cmd_spec_in(CmdSet::Mono, 0x39).is_none());
+    let (cols, pages) = (84, 6);
+    assert_eq!(panel.cmds, CmdSet::Mono(PageRam { cols, pages }));
+    assert!(cmd_spec_in(panel.cmds, 0xB0).is_some());
+    assert!(cmd_spec_in(panel.cmds, 0xBF).is_some());
+    assert!(cmd_spec_in(panel.cmds, 0x39).is_none());
 
-    let view = LcdView {
-        org_row: 0,
-        org_col: 0,
-        rows: MONO_H,
-        cols: MONO_W,
-    };
+    let view = MONO_84X48;
     let mut lcd = Lcd::new(panel, &view).unwrap();
 
     // Power-on is a white, display-off glass. The first refresh selects page 0, column 0x44, and puts one dark dot at
@@ -488,11 +497,15 @@ fn mono_page_stream_is_rendered_without_changing_colour_state() {
     lcd.write(false, 0xB1);
     lcd.write(false, 0x10);
     lcd.write(false, 0x00);
-    for value in 0..(MONO_W * MONO_PAGES) {
+    for value in 0..(cols * pages) {
         lcd.write(true, value as u8);
     }
-    assert_eq!(lcd.mono_page_byte(0, MONO_W - 1), 0xF7);
+    assert_eq!(lcd.mono_page_byte(0, cols - 1), 0xF7);
     assert_eq!((lcd.wr_page, lcd.wr_col), (1, 0));
+    // A page its RAM does not have keeps nothing.
+    lcd.write(false, 0xB6);
+    lcd.write(true, 0xFF);
+    assert_eq!((lcd.mono_page_byte(6, 0), lcd.n_pixels_dropped), (0, 1));
     // Restore the witness byte after the full wrap so inversion can be checked against a known set bit.
     lcd.write(false, 0xB0);
     lcd.write(false, 0x14);
@@ -513,7 +526,7 @@ fn mono_page_stream_is_rendered_without_changing_colour_state() {
     let mut twin = Lcd::new(panel, &view).unwrap();
     load("lcd", &mut twin, &bytes).unwrap();
     assert_eq!(twin.mono_page_byte(0, 0x44), 0x01);
-    assert_eq!(twin.mono_page_byte(0, MONO_W - 1), 0xF7);
+    assert_eq!(twin.mono_page_byte(0, cols - 1), 0xF7);
     assert_eq!(twin.glass_pixel(0, 0x44), lcd.glass_pixel(0, 0x44));
     assert_eq!(twin.wr_page, lcd.wr_page);
     assert_eq!(twin.wr_col, lcd.wr_col);
@@ -527,13 +540,7 @@ fn mono_page_stream_is_rendered_without_changing_colour_state() {
 /// drawn by is still counted.
 #[test]
 fn the_monochrome_set_up_is_decoded() {
-    let view = LcdView {
-        org_row: 0,
-        org_col: 0,
-        rows: MONO_H,
-        cols: MONO_W,
-    };
-    let mut lcd = Lcd::new(panel_by_name("display-mono-84x48").unwrap(), &view).unwrap();
+    let mut lcd = Lcd::new(panel_by_name("display-mono-84x48").unwrap(), &MONO_84X48).unwrap();
     for op in [0xB0, 0x10, 0x00] {
         lcd.write(false, op);
     }
@@ -548,10 +555,89 @@ fn the_monochrome_set_up_is_decoded() {
     let column: Vec<_> = (0..4).map(|row| lcd.glass_pixel(row, 0)).collect();
     assert_eq!(column, [0x0000, 0x0FFF, 0x0000, 0x0FFF]);
 
-    for other in [0xA5, 0x41, 0xC8, 0x28] {
+    for other in [0x41, 0xC8, 0x28] {
         lcd.write(false, other);
     }
-    assert_eq!(lcd.n_unknown_cmds, 4);
+    assert_eq!(lcd.n_unknown_cmds, 3);
+}
+
+/// The 96 × 65 panel answers the questions its firmware asks: four identification bits and whether its pump works, each
+/// a byte with the bit in its upper half and the inverse in its lower. The firmware reads 1 where bits 3 to 1 are 0 and
+/// bits 7 to 5 are not, and the lowest two bits choose the driver: 01 the S6B0727's. The 84 × 48 panel answers nothing.
+#[test]
+fn the_96_x_65_panel_says_which_controller_it_is() {
+    let fx = Effects::default();
+    let mut lcd = Lcd::new(panel_by_name("s6b0727").unwrap(), &MONO_96X65).unwrap();
+    let mut ask = |op: u8| {
+        lcd.write(false, op);
+        assert!(lcd.peek().0, "{op:#04X}: a byte waits");
+        let (answered, byte) = lcd.read(&fx);
+        assert!(answered, "{op:#04X}");
+        assert_eq!(byte >> 4, !byte & 0x0F, "{op:#04X}: the bit and its inverse");
+        byte & 0x0E == 0 && byte & 0xE0 != 0
+    };
+    let id = [op::RDDID1, op::RDDID2, op::RDDID3, op::RDDID4].map(&mut ask);
+    assert_eq!(id, [true, false, false, false]);
+    assert!(ask(op::MONO_RDPUMP), "the pump works");
+    assert_eq!((lcd.n_unknown_cmds, lcd.n_starved_reads), (0, 0));
+
+    let mut mute = Lcd::new(panel_by_name("display-mono-84x48").unwrap(), &MONO_84X48).unwrap();
+    mute.write(false, op::RDDID1);
+    assert!(!mute.read(&fx).0);
+}
+
+/// All points on darkens the whole glass whatever the RAM and the inversion say, and leaves the RAM; the software reset
+/// puts the registers back and leaves the RAM too. A repeated "show the RAM" is no change of the glass.
+#[test]
+fn all_points_on_and_the_software_reset_leave_the_ram() {
+    let mut lcd = Lcd::new(panel_by_name("s6b0727").unwrap(), &MONO_96X65).unwrap();
+    // the last page's one row, the last column
+    for op in [0xB8, 0x15, 0x0F] {
+        lcd.write(false, op);
+    }
+    lcd.write(true, 0x01);
+    assert_eq!((lcd.wr_page, lcd.wr_col), (0, 0), "past the last page, the first");
+    lcd.write(false, 0xAF);
+    let corners = |lcd: &Lcd| [(0, 0), (64, 95)].map(|(r, c)| lcd.glass_pixel(r, c));
+    assert_eq!(corners(&lcd), [0x0FFF, 0x0000]);
+
+    let before = lcd.fb_generation;
+    lcd.write(false, 0xA4);
+    assert_eq!(lcd.fb_generation, before);
+    lcd.write(false, 0xA5);
+    assert_ne!(lcd.fb_generation, before);
+    assert_eq!(corners(&lcd), [0x0000; 2]);
+    lcd.write(false, 0xA7);
+    assert_eq!(corners(&lcd), [0x0000; 2], "before the inversion");
+    lcd.write(false, 0xA4);
+    assert_eq!(corners(&lcd), [0x0000, 0x0FFF]);
+
+    lcd.write(false, 0xB3);
+    lcd.write(false, 0x05);
+    lcd.write(false, 0xE2);
+    assert_eq!((lcd.wr_page, lcd.wr_col), (0, 0));
+    assert!(!lcd.display_on && !lcd.inverted && !lcd.all_pixels_on);
+    assert_eq!(lcd.mono_page_byte(8, 95), 0x01, "the RAM stays");
+    assert_eq!(corners(&lcd), [0x0FFF; 2], "the display is off");
+    assert_eq!(lcd.n_unknown_cmds, 0);
+}
+
+/// A view has to fit the panel it is of: a monochrome panel's own columns and rows, not the colour controllers' RAM.
+#[test]
+fn a_view_past_a_monochrome_panel_is_refused() {
+    let panel = panel_by_name("display-mono-84x48").unwrap();
+    let past = [
+        LcdView { rows: 49, ..MONO_84X48 },
+        LcdView {
+            org_col: 1,
+            ..MONO_84X48
+        },
+    ];
+    assert_eq!(
+        past.map(|v| Lcd::new(panel, &v).unwrap_err()),
+        [ResultCode::ErrInval; 2]
+    );
+    assert!(Lcd::new(panel, &MONO_84X48).is_ok());
 }
 
 #[test]
@@ -854,25 +940,89 @@ fn the_glass_view_shows_the_edge_round_the_frame() {
 /// frame whole.
 #[test]
 fn the_frame_lies_at_one_one_on_the_glass() {
-    assert_eq!(LcdView::GLASS.frame_rect(), [1, 1, FB_W, FB_H]);
-    assert_eq!(LcdView::CENTRED.frame_rect(), [0, 0, FB_W, FB_H]);
+    let frame = &panel_by_name("lds172").unwrap().frame;
+    assert_eq!(*frame, LcdView::CENTRED);
+    assert_eq!(LcdView::GLASS.frame_rect(frame), [1, 1, FB_W, FB_H]);
+    assert_eq!(LcdView::CENTRED.frame_rect(frame), [0, 0, FB_W, FB_H]);
     let inside = LcdView {
         org_row: 3,
         org_col: 3,
         rows: 100,
         cols: 100,
     };
-    assert_eq!(inside.frame_rect(), [0, 0, 100, 100]);
+    assert_eq!(inside.frame_rect(frame), [0, 0, 100, 100]);
     let glass = Lcd::new(panel_by_name("lds172").unwrap(), &LcdView::GLASS).unwrap();
     assert_eq!(glass.frame_rect(), [1, 1, FB_W, FB_H]);
-    let mono_view = LcdView {
+    let mono = Lcd::new(panel_by_name("display-mono-84x48").unwrap(), &MONO_84X48).unwrap();
+    assert_eq!(mono.frame_rect(), [0, 0, 84, 48]);
+}
+
+/// The 98 × 70 module of the 96 × 68 phones: its ids, the start-up's 8-bit clearing of every cell and the 16-bit frame
+/// over all of them, as RH-64's 07.02 sends them.
+#[test]
+fn the_98_x_70_module_clears_at_8_bits_and_paints_at_16() {
+    const COLS: u16 = 98;
+    const ROWS: u16 = 70;
+    let panel = panel_by_name("st7628").unwrap();
+    let glass = LcdView {
         org_row: 0,
         org_col: 0,
-        rows: MONO_H,
-        cols: MONO_W,
+        rows: ROWS,
+        cols: COLS,
     };
-    let mono = Lcd::new(panel_by_name("display-mono-84x48").unwrap(), &mono_view).unwrap();
-    assert_eq!(mono.frame_rect(), [0, 0, MONO_W, MONO_H]);
+    let mut g = Rig::new("st7628");
+    g.lcd = Lcd::new(panel, &glass).unwrap();
+    // the probe reads each id twice and takes the second answer
+    g.cmd(op::SLPOUT);
+    for (id, want) in [(op::RDDID1, 0x45), (op::RDDID3, 0x0E)] {
+        g.cmd(id);
+        g.rd();
+        assert_eq!(g.rd(), want);
+    }
+    g.cmd(op::RDDID2);
+    g.rd();
+    assert!(g.rd() >= 0xD6, "the range the firmware calls ST7628");
+
+    // the colour set: 48 operands, absorbed
+    g.cmd(op::RGBSET);
+    for _ in 0..48 {
+        g.dat(0x1F);
+    }
+    assert_eq!((g.lcd.n_unknown_cmds, g.lcd.n_param_overrun), (0, 0));
+    // the levels it names: 0, 4, 9 .. 31 and 0, 9, 18 .. 63 and 0, 10, 21, 31
+    g.cmd(op::COLMOD);
+    g.dat(COLMOD_8BPP);
+    g.fw_set_area(0, 0, 0, 2);
+    for b in [0xE0u8, 0x29, 0x7E] {
+        g.dat(b);
+    }
+    let cells = [0, 1, 2].map(|c| g.lcd.ram_cell(0, c));
+    assert_eq!(cells, [0xF800, 4 << 11 | 18 << 5 | 10, 13 << 11 | 63 << 5 | 21]);
+
+    // the clearing, one byte a cell, then the frame at 16 bits
+    g.fw_set_area(0, 0x45, 0, 0x61);
+    for _ in 0..6_860 {
+        g.dat(0xFF);
+    }
+    g.cmd(op::COLMOD);
+    g.dat(COLMOD_16BPP);
+    g.fw_set_area(0, 69, 0, 97);
+    for _ in 0..98 * 70 {
+        g.dat(0x07);
+        g.dat(0xE0);
+    }
+    g.cmd(op::DISPON);
+    assert_eq!(g.lcd.n_pixels_dropped, 0);
+    let [x, y, w, h] = g.lcd.frame_rect();
+    assert_eq!([x, y, w, h], [0, 0, 98, 70]);
+    let wrong = (0..ROWS)
+        .flat_map(|r| (0..COLS).map(move |c| (r, c)))
+        .filter(|&(r, c)| {
+            let inside = (y..y + h).contains(&r) && (x..x + w).contains(&c);
+            g.lcd.glass_pixel(r, c) != if inside { 0x07E0 } else { 0xFFFF }
+        })
+        .count();
+    assert_eq!(wrong, 0, "the frame over every cell");
 }
 
 #[test]

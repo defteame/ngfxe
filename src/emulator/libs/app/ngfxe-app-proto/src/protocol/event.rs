@@ -23,6 +23,7 @@ use crate::status::PhoneStatus;
 use crate::support::{BuildProgress, FirmwareFile, Support, VariantOffer};
 use ngfxe_app_model::command::{Notice, PhoneState};
 use ngfxe_app_model::content::ContentView;
+use ngfxe_app_model::files::FolderHeld;
 use ngfxe_app_model::files::{FilesDeleted, FilesDeleting};
 use ngfxe_app_model::personal::{PersonalFound, PersonalView};
 
@@ -58,6 +59,11 @@ pub enum Event {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         #[cfg_attr(feature = "ts", ts(optional = nullable))]
         audio_queue: Option<u32>,
+        /// Whether that queue is adaptive ([`Command::AudioQueue`]'s `adaptive`), as its host keeps it; left out by a
+        /// host that keeps none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional = nullable))]
+        audio_adaptive: Option<bool>,
         /// What its host could do but cannot now, with the reason (the internet without a relay, or without the site's
         /// access code); empty from a core that does not say.
         #[serde(default)]
@@ -284,6 +290,15 @@ pub enum Event {
         #[cfg_attr(feature = "ts", ts(optional = nullable))]
         error: Option<String>,
     },
+    /// A memory card was made, put in or taken out ([`Command::MakeCard`], [`Command::InsertCard`], [`Command::TakeOutCard`]),
+    /// files were picked for one ([`Command::PickCardFiles`]), or put on one or deleted from it ([`Command::CardAdd`],
+    /// [`Command::CardDelete`], [`Command::WriteCard`]).
+    MemoryCard {
+        /// The phone's key; empty for one made.
+        key: String,
+        /// It was; false: the person gave the host's dialog up, and nothing changed.
+        done: bool,
+    },
     /// A file written where the host's save dialog said ([`Command::Export`], [`Command::ExportImage`],
     /// [`Command::SaveSound`] and [`Command::SaveText`] with [`Capability::HostDialogs`]: *Export phone instance*'s zip,
     /// *Export flash image…*'s file, a captured sound's copy, *Export outlines as SVG…*'s drawing).
@@ -302,6 +317,21 @@ pub enum Event {
         /// What the files hold; null: none is over the window any more.
         guess: Option<DragGuess>,
     },
+    /// Files dropped onto the host's window while a folder of the memory card is shown ([`Command::DropInto`],
+    /// [`Capability::HostDialogs`]): kept, as [`Command::PickCardFiles`] keeps what its dialog gave, for the next
+    /// [`Command::CardAdd`] into that folder. The page asks as for its own drop. A page's own core never sends it.
+    CardFiles {
+        /// The folder.
+        folder: FolderHeld,
+    },
+    /// The memory card of a phone that does not run, as its file beside the message ([`Command::ReadCard`]), for a browser's
+    /// page to change and put back ([`Command::WriteCard`]).
+    CardRead {
+        /// The phone's key.
+        key: String,
+        /// The card's digest as the core tells it (16 hexadecimal digits), which [`Command::WriteCard`] gives back.
+        digest: String,
+    },
     /// A phone made ([`Command::MakePhone`], [`Command::CopyPhone`]): its key, once the library lists it.
     Made {
         /// The new phone's key.
@@ -316,7 +346,8 @@ pub enum Event {
     },
     /// The firmware this ngfxe runs and builds ([`Command::Firmware`]).
     Firmware(Box<Support>),
-    /// What the host keeps, by kind ([`Command::Storage`], [`Command::RemoveLeftovers`], [`Command::ClearData`]).
+    /// What the host keeps, by kind ([`Command::Storage`], [`Command::RemoveLeftovers`], [`Command::ClearData`],
+    /// [`Command::ClearCache`]).
     Storage(Box<StorageUse>),
     /// Files offered for a build, identified ([`Command::FirmwareFiles`], or picked: [`PickFor::Firmware`]).
     FirmwareFiles {

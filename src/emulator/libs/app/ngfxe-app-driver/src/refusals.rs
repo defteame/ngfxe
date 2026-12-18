@@ -23,6 +23,23 @@ pub(crate) fn browser(raw: &str) -> &'static str {
     }
 }
 
+/// `why` said after a colon (`Memory card: the files need …`): its first word in lower case where it is a plain word,
+/// a name's or a path's letters kept as they are (`C:\…`, `Song.mp3`, `MP3`).
+#[must_use]
+pub(crate) fn after_colon(why: &str) -> String {
+    let word = why.split(' ').next().unwrap_or("");
+    let mut letters = word.chars();
+    let plain =
+        letters.next().is_some_and(|c| c.is_ascii_uppercase()) && letters.all(|c| c.is_ascii_lowercase() || c == '\'');
+    if !plain {
+        return why.to_owned();
+    }
+    let mut chars = why.chars();
+    let mut out: String = chars.next().map(|c| c.to_ascii_lowercase()).into_iter().collect();
+    out.push_str(chars.as_str());
+    out
+}
+
 /// What *Export phone instance* says of a running phone whose last changes were refused: the zip holds it as it was kept
 /// `ago` seconds ago.
 #[must_use]
@@ -120,6 +137,24 @@ mod tests {
             ("", "this browser's storage refused it"),
         ] {
             assert_eq!(browser(raw), words, "{raw}");
+        }
+    }
+
+    #[test]
+    fn a_reason_said_after_a_colon_starts_in_lower_case_unless_it_starts_with_a_name() {
+        for (why, said) in [
+            ("The files need 40.0 MB.", "the files need 40.0 MB."),
+            (
+                "A file to delete is no longer on the memory card.",
+                "a file to delete is no longer on the memory card.",
+            ),
+            ("There is no memory card.", "there is no memory card."),
+            ("MP3 files only.", "MP3 files only."),
+            ("Song.mp3: too large", "Song.mp3: too large"),
+            ("the phone runs", "the phone runs"),
+            ("", ""),
+        ] {
+            assert_eq!(after_colon(why), said, "{why}");
         }
     }
 

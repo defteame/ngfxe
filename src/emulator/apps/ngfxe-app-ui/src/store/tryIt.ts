@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 // *Try it*'s slice of the app's state (`../model/library/tryIt.ts` holds the rule): a page opened with `?try=<id>`
-// walks to its phone through the app's own steps (the library listed, the registry asked, the image downloaded with its
-// row's progress, the phone made as a pre-built row's *Start* makes one, with a new phone's defaults and name, then
-// started as a card's Start starts it). Its view says where it is or, when it cannot get there, why, with the way to
+// walks to its phone through the app's own steps (the library listed, the module of a family offered apart loaded, the
+// registry asked, the image downloaded with its row's progress, the phone made as a pre-built row's *Start* makes one,
+// with a new phone's defaults and name, then started as a card's Start starts it). Its view says where it is or, when it cannot get there, why, with the way to
 // Home. Every wait is bounded.
 
+import { familyOfBuild } from "@ngfxe/core";
 import type { StoreApi } from "zustand/vanilla";
 
 import type { Core } from "../core/types";
@@ -17,9 +18,10 @@ import { catalogRows } from "./premade";
 import type { AppState, Deps, TrySlice, TryStage } from "./state";
 
 /** How long each wait lasts at most, milliseconds: the library's first listing, the registry's answer, a download that
- *  moves no byte, the phone made, the phone started. */
+ *  moves no byte, the phone made, the phone started; a family's module loaded. */
 const TRY_WAITS = {
   library: 60_000,
+  family: 60_000,
   service: 30_000,
   stall: 60_000,
   make: 60_000,
@@ -73,11 +75,15 @@ export function tryItSlice(
 
     async startTry(id, table = TRY_PHONES) {
       const turn = ++turns;
-      const phone = tryPhoneOf(table, id);
-      set({ tryIt: { id, model: phone?.model ?? null, stage: { kind: "looking" } } });
+      const row = tryPhoneOf(table, id);
+      // a model still being brought up: its family, whose phones only a page that offers it runs
+      const family = row === null ? null : familyOfBuild(row.build);
+      const phone = family === null || (core.families?.() ?? []).includes(family) ? row : null;
+      const of = { id, model: phone?.model ?? null, early: phone !== null && family !== null };
+      set({ tryIt: { ...of, stage: { kind: "looking" } } });
       const alive = () => turn === turns && get().tryIt?.id === id;
       const stage = (s: TryStage) => {
-        if (alive()) set({ tryIt: { id, model: phone?.model ?? null, stage: s } });
+        if (alive()) set({ tryIt: { ...of, stage: s } });
       };
       const fail = (failure: TryFailure) => {
         stage({ kind: "failed", failure });
@@ -155,8 +161,21 @@ export function tryItSlice(
       };
 
       // the library as this browser holds it, first listed
-      await settled(() => get().library !== null && !get().scanning, TRY_WAITS.library);
+      const listed = () => get().library !== null && !get().scanning && !get().dspBusy;
+      await settled(listed, TRY_WAITS.library);
       if (!alive()) return;
+      // a family's phones are listed, and their images kept, by its own module alone: that one first (its model's page
+      // does the same), and the library as it lists it
+      if (family !== null && family !== get().family) {
+        await within(get().setFamily(family), TRY_WAITS.family, undefined);
+        if (!alive()) return;
+        if (get().family !== family) {
+          fail({ kind: "make", why: get().message?.text ?? "its part of ngfxe did not load in time" });
+          return;
+        }
+        await settled(listed, TRY_WAITS.library);
+        if (!alive()) return;
+      }
       const decide = (service: TryService) =>
         decideTry({
           phone,

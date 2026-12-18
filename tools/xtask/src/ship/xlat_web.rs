@@ -15,8 +15,11 @@
 //! wasm executor in lockstep with a shadow interpreter block by block and linked, coverage at least 98 %, a snapshot
 //! mid-run byte-identical and the run resumed from it identical — in Node (V8) and in headless Chrome (the page's
 //! module worker, as the web app runs its core). Each leg is skipped loudly without the worlds, Node or Chrome. Before
-//! them, **the ARM-shaped toy guest** over the browser executor in Node (the guest-neutral engine's proof:
-//! `run.mjs toy`, no world needed), **the 80 K preset** over it (a window past page 0: `run.mjs wide`, no world needed).
+//! them, the legs no world feeds, each block and step of their programs held to a shadow interpreter: **the ARM-shaped
+//! toy guest** over the browser executor in Node (the guest-neutral engine's proof: `run.mjs toy`), **the 80 K preset**
+//! over it (a window past page 0: `run.mjs wide`), and in Node and in headless Chrome's worker (`browser.mjs`) **the
+//! hardware extensions' bundles** (the coprocessor called from the generated code: `copr`) and the front end's **MMRs
+//! read through a pointer in soft-dual packets** (`mmr`) and **conditional single repeats** (`rptcc`).
 //! The default tier's step.
 //!
 //! `worlds [--only NAME,…] [--records N]` **makes the recorded worlds** both lockstep tests replay (this one and
@@ -26,9 +29,10 @@
 //! `NGFXE_CACHE/xlat-worlds/<class>-<build>.xlw` (outside the tree). The machine is deterministic: a world made again
 //! is byte-identical. Worlds made another way in that folder keep their names and stay.
 //!
-//! `run ARGS…` and `browser ARGS…` hand their arguments to `run.mjs` (Node: `gate|ab|warm|entry|toy|wide`; Bun runs the same
-//! script) and `browser.mjs` (Chrome or WebKit) on the built directory.
+//! `run ARGS…` and `browser ARGS…` hand their arguments to `run.mjs` (Node: `gate|ab|warm|entry|toy|wide|copr|mmr|rptcc`;
+//! Bun runs the same script) and `browser.mjs` (Chrome or WebKit: the same) on the built directory.
 
+use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -159,16 +163,14 @@ pub(crate) struct Gate {
     pub(crate) failed: usize,
     /// Each world's line, by leg.
     pub(crate) lines: Vec<String>,
-    /// The toy guest's leg: whether it ran, and passed.
-    pub(crate) toy: Option<bool>,
-    /// The 80 K preset's leg: whether it ran, and passed.
-    pub(crate) wide: Option<bool>,
+    /// The legs no world feeds that ran: what each holds, its engine, whether it passed.
+    pub(crate) programs: Vec<(&'static str, &'static str, bool)>,
 }
 
 impl Gate {
     pub(crate) fn summary(&self) -> String {
         format!(
-            "the lockstep test's wasm half: {} world(s); {} ({} failed){}{}{}",
+            "the lockstep test's wasm half: {} world(s); {} ({} failed){}{}",
             self.worlds,
             if self.ran.is_empty() {
                 String::from("no leg ran")
@@ -176,22 +178,40 @@ impl Gate {
                 self.ran.join(" and ")
             },
             self.failed,
-            match self.toy {
-                Some(true) => "; the toy guest in Node: exact",
-                Some(false) => "; the toy guest in Node: FAILED",
-                None => "",
-            },
-            match self.wide {
-                Some(true) => "; the 80 K preset in Node: exact",
-                Some(false) => "; the 80 K preset in Node: FAILED",
-                None => "",
-            },
+            self.programs_said(),
             if self.skipped.is_empty() {
                 String::new()
             } else {
                 format!("; skipped: {}", self.skipped.join("; "))
             }
         )
+    }
+
+    /// The legs no world feeds, each with the engines it ran in: "; the toy guest in Node: exact; the hardware
+    /// extensions in Node and headless Chrome: exact", a failure named with its engine.
+    fn programs_said(&self) -> String {
+        let mut out = String::new();
+        let mut seen: Vec<&str> = Vec::new();
+        for &(who, _, _) in &self.programs {
+            if seen.contains(&who) {
+                continue;
+            }
+            seen.push(who);
+            let runs: Vec<_> = self.programs.iter().filter(|p| p.0 == who).collect();
+            let engines: Vec<&str> = runs.iter().map(|p| p.1).collect();
+            let failed: Vec<&str> = runs.iter().filter(|p| !p.2).map(|p| p.1).collect();
+            let _ = write!(
+                out,
+                "; {who} in {}: {}",
+                engines.join(" and "),
+                if failed.is_empty() {
+                    String::from("exact")
+                } else {
+                    format!("FAILED in {}", failed.join(" and "))
+                }
+            );
+        }
+        out
     }
 }
 
@@ -205,16 +225,50 @@ fn worlds_dir() -> Option<PathBuf> {
     any.then_some(d)
 }
 
-/// A leg of `run.mjs` no world feeds, in Node: `kind`'s JSON line read back, its lines kept under `who`, whether it passed.
-fn node_leg(root: &Path, out: &Path, kind: &str, who: &str, g: &mut Gate) -> Result<bool> {
+/// The legs no world feeds: the leg (`run.mjs`'s and `browser.mjs`'s command), what it holds, and whether headless
+/// Chrome runs it too (Node runs them all).
+const PROGRAMS: [(&str, &str, bool); 5] = [
+    ("toy", "the toy guest", false),
+    ("wide", "the 80 K preset", false),
+    ("copr", "the hardware extensions", true),
+    ("mmr", "MMRs through a pointer", true),
+    ("rptcc", "conditional repeats", true),
+];
+
+/// Node, and headless Chrome's worker: the engine's name in the lines and the driver that runs a leg in it.
+const NODE: (&str, &str) = ("Node (V8)", "run.mjs");
+const CHROME: (&str, &str) = ("headless Chrome", "browser.mjs");
+
+/// Chrome not found for its legs: said once among the skipped.
+fn no_chrome(g: &mut Gate) {
+    let said = String::from("no Chrome for its legs (NGFXE_CHROME names one)");
+    if !g.skipped.contains(&said) {
+        g.skipped.push(said);
+    }
+}
+
+/// A leg no world feeds in `engine` (`run.mjs` in Node, `browser.mjs` in headless Chrome): `kind`'s JSON line read back,
+/// its lines kept under `who`, the leg recorded with whether it passed. None where Chrome is not found (said once in
+/// the skipped).
+fn program_leg(
+    root: &Path,
+    out: &Path,
+    (engine, script): (&'static str, &str),
+    (kind, who): (&str, &'static str),
+    g: &mut Gate,
+) -> Result<Option<bool>> {
     let o = crate::util::process::with_hands(&mut Command::new("node"))
-        .arg(js_dir(root).join("run.mjs"))
+        .arg(js_dir(root).join(script))
         .arg(out)
         .arg(kind)
         .current_dir(root)
         .output()
         .context("cannot run node")?;
     let text = String::from_utf8_lossy(&o.stdout).into_owned() + &String::from_utf8_lossy(&o.stderr);
+    if engine == CHROME.0 && text.contains("no Chrome found") {
+        no_chrome(g);
+        return Ok(None);
+    }
     let v = text
         .lines()
         .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
@@ -223,18 +277,19 @@ fn node_leg(root: &Path, out: &Path, kind: &str, who: &str, g: &mut Gate) -> Res
     if !ok {
         g.failed += 1;
     }
+    g.programs.push((who, engine, ok));
     match &v {
         Some(v) if ok => {
             for l in v["lines"].as_array().into_iter().flatten().filter_map(|x| x.as_str()) {
-                g.lines.push(format!("Node (V8) {who}, {l}"));
+                g.lines.push(format!("{engine} {who}, {l}"));
             }
         }
         Some(v) => g.lines.push(format!(
-            "Node (V8) {who} FAILED -- {}",
+            "{engine} {who} FAILED -- {}",
             v["failed"].as_str().unwrap_or("?")
         )),
         None => g.lines.push(format!(
-            "Node (V8) {who} gave no answer, exit {:?}; its output's tail:\n{}",
+            "{engine} {who} gave no answer, exit {:?}; its output's tail:\n{}",
             o.status.code(),
             text.lines()
                 .rev()
@@ -246,7 +301,41 @@ fn node_leg(root: &Path, out: &Path, kind: &str, who: &str, g: &mut Gate) -> Res
                 .join("\n")
         )),
     }
-    Ok(ok)
+    Ok(Some(ok))
+}
+
+/// A driver's `gate-overrun` line as one line: the world not reported within the bound, and each request still in
+/// flight with its status, its bytes so far and its length (a body that stops partway names itself).
+fn overrun_said(leg: &str, over: &serde_json::Value) -> String {
+    let flight: Vec<String> = over["network"]["in_flight"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|r| {
+            format!(
+                "{} (from the {}, status {}, {} byte(s) of {})",
+                r["url"].as_str().unwrap_or("?"),
+                r["from"].as_str().unwrap_or("?"),
+                r["status"]
+                    .as_u64()
+                    .map_or_else(|| String::from("none"), |s| s.to_string()),
+                r["bytes"].as_u64().unwrap_or(0),
+                r["length"]
+                    .as_u64()
+                    .map_or_else(|| String::from("no length"), |n| n.to_string()),
+            )
+        })
+        .collect();
+    format!(
+        "{leg}: {} not reported within {} s; in flight then: {}",
+        over["world"].as_str().unwrap_or("a world"),
+        over["bound_ms"].as_u64().unwrap_or(0) / 1000,
+        if flight.is_empty() {
+            String::from("nothing")
+        } else {
+            flight.join(", ")
+        }
+    )
 }
 
 /// The gate's legs over the built `out`.
@@ -257,14 +346,20 @@ pub(crate) fn gate(root: &Path, out: &Path) -> Result<Gate> {
         skipped: Vec::new(),
         failed: 0,
         lines: Vec::new(),
-        toy: None,
-        wide: None,
+        programs: Vec::new(),
     };
-    // the ARM-shaped toy guest over the browser executor (the guest-neutral engine's proof) and the 80 K preset over it:
-    // Node, no world needed
+    // the legs no world feeds: the ARM-shaped toy guest over the browser executor (the guest-neutral engine's proof),
+    // the 80 K preset, the hardware extensions' bundles and the front end's legs over it, in Node; those last three in
+    // headless Chrome's worker too
     if has_program("node", &["--version"]) {
-        g.toy = Some(node_leg(root, out, "toy", "the toy guest", &mut g)?);
-        g.wide = Some(node_leg(root, out, "wide", "the 80 K preset", &mut g)?);
+        for (kind, who, _) in PROGRAMS {
+            program_leg(root, out, NODE, (kind, who), &mut g)?;
+        }
+        for (kind, who, _) in PROGRAMS.into_iter().filter(|p| p.2) {
+            if program_leg(root, out, CHROME, (kind, who), &mut g)?.is_none() {
+                break;
+            }
+        }
     }
     let Some(worlds) = worlds_dir() else {
         g.skipped.push(String::from(
@@ -280,7 +375,7 @@ pub(crate) fn gate(root: &Path, out: &Path) -> Result<Gate> {
         g.skipped.push(String::from("no Node on PATH"));
         return Ok(g);
     }
-    for (leg, script) in [("Node (V8)", "run.mjs"), ("headless Chrome", "browser.mjs")] {
+    for (leg, script) in [NODE, CHROME] {
         let o = crate::util::process::with_hands(&mut Command::new("node"))
             .arg(js_dir(root).join(script))
             .arg(out)
@@ -290,9 +385,8 @@ pub(crate) fn gate(root: &Path, out: &Path) -> Result<Gate> {
             .output()
             .context("cannot run node")?;
         let text = String::from_utf8_lossy(&o.stdout).into_owned() + &String::from_utf8_lossy(&o.stderr);
-        if leg == "headless Chrome" && text.contains("no Chrome found") {
-            g.skipped
-                .push(String::from("no Chrome for its leg (NGFXE_CHROME names one)"));
+        if leg == CHROME.0 && text.contains("no Chrome found") {
+            no_chrome(&mut g);
             continue;
         }
         g.ran.push(leg);
@@ -328,6 +422,14 @@ pub(crate) fn gate(root: &Path, out: &Path) -> Result<Gate> {
             if seen < g.worlds {
                 g.failed += g.worlds - seen;
             }
+            // a world the driver cut at its bound: which, and what was in flight then, before the output's tail
+            if let Some(over) = text
+                .lines()
+                .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+                .find(|v| v["kind"] == "gate-overrun")
+            {
+                g.lines.push(overrun_said(leg, &over));
+            }
             g.lines.push(format!(
                 "{leg}: {seen} of {} world(s) reported, exit {:?}; its output's tail:\n{}",
                 g.worlds,
@@ -344,4 +446,40 @@ pub(crate) fn gate(root: &Path, out: &Path) -> Result<Gate> {
         }
     }
     Ok(g)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_overrun_names_its_world_and_what_was_in_flight() {
+        let url = "http://127.0.0.1:1/w/call-4.xlw";
+        let over = serde_json::json!({
+            "kind": "gate-overrun",
+            "world": "call-4.xlw",
+            "bound_ms": 300_000,
+            "network": { "in_flight": [
+                { "url": url, "from": "worker", "status": 200, "bytes": 4_194_304, "length": null },
+            ] },
+        });
+        assert_eq!(
+            overrun_said("headless Chrome", &over),
+            format!(
+                "{}{url}{}",
+                "headless Chrome: call-4.xlw not reported within 300 s; in flight then: ",
+                " (from the worker, status 200, 4194304 byte(s) of no length)"
+            )
+        );
+        let quiet = serde_json::json!({
+            "kind": "gate-overrun",
+            "world": "w.xlw",
+            "bound_ms": 60_000,
+            "network": { "in_flight": [] },
+        });
+        assert_eq!(
+            overrun_said("headless Chrome", &quiet),
+            "headless Chrome: w.xlw not reported within 60 s; in flight then: nothing"
+        );
+    }
 }

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The self-test's cases of today's rules: the catalog's pictures (`self_test_today`), the era read from a
-//! `.gitattributes`, a skin's files by their class (`self_test_classes`), and the device content's archived files
-//! (`self_test_device_content`).
+//! `.gitattributes`, a skin's files by their class (`self_test_classes`), the device content's archived files
+//! (`self_test_device_content`) and the test media (`self_test_test_media`).
 
 use super::*;
 
@@ -304,11 +304,11 @@ pub(super) fn self_test_classes(
     check_cases(r, tree, rules, cases);
 }
 
-/// [`self_test`]'s cases of the device content's archived files: a file its catalogue records in its kind's folder with
-/// its size and SHA-256 allowed; refused (`content-record`): another file under a recorded name, a recorded file in
-/// another place or outside its kind's folder, an unrecorded file, any file where the catalogue is not; a folder's
-/// record (`cover.toml`) left to the hand rules; and an error for a `device-content` rule that is no heading of the
-/// rules.
+/// [`self_test`]'s cases of the device content's archived files: a file the record of its folder names with its size
+/// and SHA-256 allowed (an application's by its `app.yaml`, a cover's memory image by its `cover.yaml`); refused
+/// (`content-record`): another file under a recorded name, a recorded file in another place, out of every kind's
+/// folder or where its record is not, an unrecorded file; a folder's record (`cover.yaml`) left to the hand rules; and
+/// an error for a `device-content` rule that is no heading of the rules.
 #[inline(never)]
 pub(super) fn self_test_device_content(r: &mut Report, today: &BTreeMap<String, Vec<u8>>, rules: &policy::Derived) {
     let rule = rules.device_content.rule.clone();
@@ -319,32 +319,41 @@ pub(super) fn self_test_device_content(r: &mut Report, today: &BTreeMap<String, 
     let tool = vec![0xA5u8; 700];
     let mut changed = jar.clone();
     changed[100] ^= 1;
-    let catalogue = format!(
-        "content\taccessory\tapp\tfile\tkind\tsize\tsha256\tsource_url\tarchived_url\tretrieved\n\
-         zz-kind\tzz-cover\tzz-app\tzz-app.jar\tjar\t{}\t{}\thttp://example.invalid/zz-app.jar\t-\t2026-01-01\n\
-         zz-kind\tzz-cover\t-\tzz-cover.bin\tmemory\t{}\t{}\thttp://example.invalid/zz-cover.bin\t-\t2026-01-01\n\
-         zz-other-kind\tzz-device\tzz-tool\tzz-tool.jar\tjar\t{}\t{}\thttp://example.invalid/zz-tool.jar\t-\t2026-01-01\n",
-        jar.len(),
-        sha256_hex(&jar),
+    let app_record = |slug: &str, cover: &str, name: &str, data: &[u8]| {
+        format!(
+            "slug: \"{slug}\"\naccessory: \"{cover}\"\nvendor: \"Nokia\"\nretrieved: \"2026-01-01\"\n\nsource:\n  \
+             url: \"http://example.invalid/{slug}.zip\"\n  archived_url: null\n\nfiles:\n  - name: \"{name}\"\n    \
+             kind: \"jar\"\n    size: {}\n    sha256: \"{}\"\n",
+            data.len(),
+            sha256_hex(data)
+        )
+    };
+    let cover_record = format!(
+        "id: \"zz-cover\"\n\nmemory:\n  - file: \"zz-cover.bin\"\n    url: \"http://example.invalid/zz-cover.bin\"\n    \
+         archived_url: null\n    retrieved: \"2026-01-01\"\n    size: {}\n    sha256: \"{}\"\n",
         image.len(),
-        sha256_hex(&image),
-        tool.len(),
-        sha256_hex(&tool)
+        sha256_hex(&image)
     );
+    let cover = format!("{DEVICE_CONTENT}zz-kind/zz-cover/");
+    let app_yaml = format!("{cover}apps/zz-app/app.yaml");
     // today's headings, and the device content's
     let mut headings = today.get(RULES_PAGE).cloned().unwrap_or_default();
     headings.extend_from_slice(format!("## `{rule}`\n").as_bytes());
     let tree: BTreeMap<String, Vec<u8>> = [
         (RULES_PAGE.to_owned(), headings),
-        (format!("{DEVICE_CONTENT}{CONTENT_CATALOGUE}"), catalogue.into_bytes()),
+        (
+            app_yaml.clone(),
+            app_record("zz-app", "zz-cover", "zz-app.jar", &jar).into_bytes(),
+        ),
+        (format!("{cover}cover.yaml"), cover_record.into_bytes()),
+        (
+            format!("{DEVICE_CONTENT}zz-other-kind/zz-device/apps/zz-tool/app.yaml"),
+            app_record("zz-tool", "zz-device", "zz-tool.jar", &tool).into_bytes(),
+        ),
     ]
     .into_iter()
     .collect();
-    let cover = format!("{DEVICE_CONTENT}zz-kind/zz-cover/");
     let app = format!("{cover}apps/zz-app/original/zz-app.jar");
-    // the application's file in the other kind's folder, and in no kind's folder
-    let in_other_kind = format!("{DEVICE_CONTENT}zz-other-kind/zz-cover/apps/zz-app/original/zz-app.jar");
-    let in_no_kind = format!("{DEVICE_CONTENT}zz-cover/apps/zz-app/original/zz-app.jar");
     let refused = Verdict::Refused(String::new());
     let cases: Vec<Case<'_>> = vec![
         (
@@ -398,17 +407,25 @@ pub(super) fn self_test_device_content(r: &mut Report, today: &BTreeMap<String, 
         ),
         (
             "a cover's record",
-            format!("{cover}cover.toml"),
+            format!("{cover}cover.yaml"),
             &image,
             true,
             Verdict::Unrecorded,
         ),
     ];
     check_cases(r, &tree, rules, cases);
-    // a recorded file outside its kind's folder: refused in those words
+    // a recorded file in another kind's folder, where no record is, and in no kind's folder: refused in those words
     for (label, path, words) in [
-        ("in another kind's folder", &in_other_kind, "outside its kind's folder"),
-        ("in no kind's folder", &in_no_kind, "outside every kind's folder"),
+        (
+            "in another kind's folder",
+            format!("{DEVICE_CONTENT}zz-other-kind/zz-cover/apps/zz-app/original/zz-app.jar"),
+            "is not there to record",
+        ),
+        (
+            "in no kind's folder",
+            format!("{DEVICE_CONTENT}zz-cover/apps/zz-app/original/zz-app.jar"),
+            "out of its place",
+        ),
     ] {
         let got = judge(&View::Memory(&tree, true), rules, &[(path.as_str(), &jar)]);
         if !matches!(got.as_deref(), Ok([Verdict::Refused(w)]) if w.starts_with("content-record") && w.contains(words))
@@ -418,13 +435,13 @@ pub(super) fn self_test_device_content(r: &mut Report, today: &BTreeMap<String, 
             ));
         }
     }
-    // with no catalogue, nothing archived passes
+    // with no record, nothing archived passes
     let mut bare = tree.clone();
-    bare.remove(&format!("{DEVICE_CONTENT}{CONTENT_CATALOGUE}"));
+    bare.remove(&app_yaml);
     let got = judge(&View::Memory(&bare, true), rules, &[(app.as_str(), &jar)]);
     if !matches!(got.as_deref(), Ok([Verdict::Refused(w)]) if w.starts_with("content-record")) {
         r.fail(format!(
-            "records: an archived file with no catalogue: expected a refusal (content-record), got {got:?}"
+            "records: an archived file with no record: expected a refusal (content-record), got {got:?}"
         ));
     }
     // a rule that is not a heading: an error, not a verdict
@@ -434,5 +451,97 @@ pub(super) fn self_test_device_content(r: &mut Report, today: &BTreeMap<String, 
     };
     if judge(&View::Memory(&tree, true), &wrong, &[(app.as_str(), &jar)]).is_ok() {
         r.fail("records: an archived file judged with a rule that is not a heading was accepted".to_owned());
+    }
+}
+
+/// [`self_test`]'s cases of the test media: a file their record lists with its size and SHA-256 allowed; refused: the
+/// same name with a byte changed, a file the record does not list, any file with no record; the record and the readme
+/// not judged; a rule that is not a heading an error.
+#[inline(never)]
+pub(super) fn self_test_test_media(r: &mut Report, today: &BTreeMap<String, Vec<u8>>, rules: &policy::Derived) {
+    let rule = rules.test_media.rule.clone();
+    let clip: Vec<u8> = (0..20_000u32)
+        .map(|i| (i.wrapping_mul(2_891_336_453) >> 9) as u8)
+        .collect();
+    let mut changed = clip.clone();
+    changed[1_000] ^= 1;
+    let record = format!(
+        "about: \"The test media.\"\n\nfiles:\n  - file: \"zz-clip.3gp\"\n    bytes: {}\n    sha256: \"{}\"\n    \
+         licence: \"MPL-2.0\"\n    recipe: \"README.md:1\"\n",
+        clip.len(),
+        sha256_hex(&clip)
+    );
+    // today's headings, and the test media's
+    let mut headings = today.get(RULES_PAGE).cloned().unwrap_or_default();
+    headings.extend_from_slice(format!("## `{rule}`\n").as_bytes());
+    let tree: BTreeMap<String, Vec<u8>> = [
+        (RULES_PAGE.to_owned(), headings),
+        (format!("{TEST_MEDIA}{TEST_MEDIA_RECORD}"), record.into_bytes()),
+    ]
+    .into_iter()
+    .collect();
+    let listed = format!("{TEST_MEDIA}zz-clip.3gp");
+    let refused = Verdict::Refused(String::new());
+    let cases: Vec<Case<'_>> = vec![
+        (
+            "a listed test medium",
+            listed.clone(),
+            &clip,
+            true,
+            Verdict::Allowed(rule.clone()),
+        ),
+        (
+            "a listed test medium, checked out",
+            listed.clone(),
+            &clip,
+            false,
+            Verdict::Allowed(rule.clone()),
+        ),
+        (
+            "a listed test medium with a byte changed",
+            listed.clone(),
+            &changed,
+            true,
+            refused.clone(),
+        ),
+        (
+            "an unlisted test medium",
+            format!("{TEST_MEDIA}zz-other.3gp"),
+            &clip,
+            true,
+            refused.clone(),
+        ),
+        (
+            "a listed test medium in a folder below",
+            format!("{TEST_MEDIA}zz/zz-clip.3gp"),
+            &clip,
+            true,
+            refused,
+        ),
+        (
+            "the test media's readme",
+            format!("{TEST_MEDIA}README.md"),
+            &clip,
+            true,
+            Verdict::Unrecorded,
+        ),
+    ];
+    check_cases(r, &tree, rules, cases);
+    // with no record, nothing of the test media passes
+    let mut bare = tree.clone();
+    bare.remove(&format!("{TEST_MEDIA}{TEST_MEDIA_RECORD}"));
+    let got = judge(&View::Memory(&bare, true), rules, &[(listed.as_str(), &clip)]);
+    if !matches!(got.as_deref(), Ok([Verdict::Refused(w)]) if w.starts_with("test-media-record")) {
+        r.fail(format!(
+            "records: a test medium with no record: expected a refusal (test-media-record), got {got:?}"
+        ));
+    }
+    // a rule that is not a heading: an error, not a verdict
+    let mut wrong = rules.clone();
+    wrong.test_media = policy::DerivedTestMedia {
+        rule: "no-such-rule".to_owned(),
+    };
+    if judge(&View::Memory(&tree, true), &wrong, &[(listed.as_str(), &clip)]).is_ok() {
+        r.fail("records: a test medium judged with a rule that is not a heading was accepted".to_owned());
     }
 }

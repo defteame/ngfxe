@@ -21,7 +21,7 @@ use ngfxe_emu_core::ResultCode;
 use ngfxe_emu_state::{Skip, Visit, Visitor};
 
 use crate::cmds::cmd_spec_in;
-use crate::geometry::{COLMOD_16BPP, RAM_H, RAM_W};
+use crate::geometry::{COLMOD_8BPP, COLMOD_16BPP, RAM_H, RAM_W};
 use crate::lcd::Lcd;
 
 /// The visible window's four fields, in their order, with what the saving board's facts say of each.
@@ -175,7 +175,11 @@ impl Visit for Lcd {
         if v.loading() && v.ok() {
             // The pixel path writes pix_buf[pix_n] before it checks the count, and the read path reads rd_q[rd_head]
             // below rd_tail: a state that would index past its buffer is refused here.
-            let pix_max = if self.colmod == COLMOD_16BPP { 1 } else { 2 };
+            let pix_max = match self.colmod {
+                COLMOD_8BPP => 0,
+                COLMOD_16BPP => 1,
+                _ => 2,
+            };
             if self.pix_n > pix_max || usize::from(self.rd_tail) > self.rd_q.len() {
                 let why = format!(
                     "section {}: pix_n {} (COLMOD 0x{:02X}) or rd_tail {} indexes past its buffer",

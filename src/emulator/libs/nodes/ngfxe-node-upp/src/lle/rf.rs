@@ -6,7 +6,8 @@
 //! |---|---|---|---|
 //! | the RF bus (`RFBUSCLK`/`RFBUSDA`/`RFBUSEN1X`) | SCU (`ngfxe_ip_upp::scu::RfBusTarget`) | the board's RF die (`ngfxe_part_rf::RfDie`: the model its part names), if fitted | \[R\]; the frames the builds send, measured |
 //! | the RF bus's scheduled frame | SCU at the CTSI's `SCSBFTCR` match (`ngfxe_ip_upp::scu::Scu::scheduled`) | the board's RF die, if its model takes scheduled frames (`ngfxe_part_rf::RfDie::takes_scheduled`); the HAGAR by its own path (`ngfxe_ip_upp::scu::Scu::scheduled_write`) | the queue and its handler \[C:fw: RH-19 06.31\]; the send at the match \[D\]; the HAGAR's \[C:run on NHM-7\]; a Helgo takes none \[S\]: the known limitation below |
-//! | the RF die's reset | GenIO 6 (the board's `UppPoint::RfBus`) | the die's reset input, active high | \[R\]; the MCU's boot pulses the line \[C\] |
+//! | a whole word, at once, at the match or from a radio program | SCU and the MFI's FSMs (`ngfxe_ip_upp::scu::RfBusTarget::word`) | a die that takes whole words (`ngfxe_part_rf::RfDie::takes_words`: RH-64's Hugin+) | \[C:fw: RH-64 7.02\] |
+//! | the RF die's reset | GenIO 6 (the board's `UppPoint::RfBus`); none on a board whose die has no reset line (`UppPoint::RfBusNoReset`) | the die's reset input, active high | \[R\]; the MCU's boot pulses the line \[C\] |
 //! | DBUS (`DBUSCLK`/`DBUSDA`/`DBUSEN1X`) | MFI's SIO-A (`ngfxe_ip_upp::mfi::DbusTarget`) | the UEM's DBUS target (`ngfxe_pmic_uem::dbus`) | \[R\]; the frames, measured |
 //! | the TX window | the CTSI's timing engine (`CTSITTR` on, `CTSITSTR` off: `ngfxe_ip_upp::ctsi::tdma::LINE_TX`) | the UEM's burst sample (`Uem::tx_burst`) | the sample is "synchronised to the transmitter" (ADCSDR's delay from a burst's start) \[C/D\]; the pin is \[U\], so the window's opening is chosen \[S\] |
 //!
@@ -23,8 +24,8 @@
 //! below (`DEBT`). The NHM-7's HAGAR takes its frames by a path of its own: once after each CTSI tick or access whose
 //! serial compare count moved (`crate::lle::LleDevs::scheduled_rf_write`).
 //!
-//! State, in LLE-mode sections: the die's model's (`rf.helgo`, `rf.hagar` or `rf.mjoelner`, when a die is fitted),
-//! `upp.uem.dbus` and `upp.rf.net` ([`RfNet`]).
+//! State, in LLE-mode sections: the die's model's (`rf.helgo`, `rf.hagar`, `rf.mjoelner` or `rf.hugin`, when a die is
+//! fitted), `upp.uem.dbus` and `upp.rf.net` ([`RfNet`]).
 
 use alloc::boxed::Box;
 use core::fmt;
@@ -68,7 +69,7 @@ pub struct LleRf {
     /// The board's RF die on the SCU's bus, as its model; `None` if none is fitted. Boxed, since the node builds its
     /// LLE blocks on the stack (`clippy::large_stack_frames`).
     pub die: Option<Box<RfDie>>,
-    /// The die's reset: its GenIO line and whether high resets it (the board's `UppPoint::RfBus`).
+    /// The die's reset: its GenIO line and whether high resets it (the board's `UppPoint::RfBus`); `None` without one.
     pub reset: Option<(u32, bool)>,
     /// The UEM's DBUS target behind MFI's SIO-A.
     pub dbus: Dbus,
@@ -148,6 +149,16 @@ pub(crate) struct RfPort<'a>(Option<&'a mut RfDie>);
 impl scu::RfBusTarget for RfPort<'_> {
     fn transfer(&mut self, addr: u8, bits: u8, data: u32) -> Option<u32> {
         self.0.as_deref_mut().and_then(|d| d.transfer(addr, bits, data))
+    }
+
+    fn takes_words(&self) -> bool {
+        self.0.as_deref().is_some_and(RfDie::takes_words)
+    }
+
+    fn word(&mut self, word: u32) {
+        if let Some(d) = self.0.as_deref_mut() {
+            d.word(word);
+        }
     }
 }
 

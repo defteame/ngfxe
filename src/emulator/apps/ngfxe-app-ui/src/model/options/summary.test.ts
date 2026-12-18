@@ -19,7 +19,7 @@ import {
 } from "./summary";
 
 /** A browser's page whose environment names ngfxe's relay (the hosted app), and the desktop app's host. */
-const WEB: SummaryHost = { internet: "server", relay: true, cover: false, popPort: false, glass: false };
+const WEB: SummaryHost = { internet: "server", relay: true, ptt: true, cover: false, popPort: false, glass: false };
 const DESKTOP: SummaryHost = { ...WEB, internet: "computer", desktop: true };
 
 /** The options a new phone's defaults leave out, unset: the host's way (`keep_sounds`). */
@@ -110,6 +110,13 @@ describe("the options' sections", () => {
     expect(line("looks", flat, { ...WEB, glass: true })).toBe("Phone photo · Fit · flat LCD pixels");
     expect(line("looks", opts(), { ...WEB, glass: true })).toBe("Phone photo · Fit");
     expect(line("looks", flat)).toBe("Phone photo · Fit");
+    // and how strongly they look real, where they do and it is not the display's own
+    const strong = opts({ lcd_strength: 150 });
+    expect(line("looks", strong, { ...WEB, glass: true })).toBe("Phone photo · Fit · LCD strength 150 %");
+    expect(line("looks", { ...strong, realistic_lcd: false }, { ...WEB, glass: true })).toBe(
+      "Phone photo · Fit · flat LCD pixels",
+    );
+    expect(line("looks", strong)).toBe("Phone photo · Fit");
     expect(line("pc")).toBe("None");
     expect(line("pc", opts({ fbus_tcp: "7000", ir_tcp: "127.0.0.1:7001", link_log: true }))).toBe(
       "FBUS cable on 7000 · infrared on 127.0.0.1:7001 · traffic logged",
@@ -133,6 +140,8 @@ describe("the sections changed from a new phone's defaults", () => {
     expect(changed(opts({ keep_sounds: false }), "lle", DESKTOP)).toEqual([]);
     expect(changed(opts({ realistic_lcd: false }), "lle", { ...WEB, glass: true })).toEqual(["looks"]);
     expect(changed(opts({ realistic_lcd: false }))).toEqual([]);
+    expect(changed(opts({ lcd_strength: 50 }), "lle", { ...WEB, glass: true })).toEqual(["looks"]);
+    expect(changed(opts({ lcd_strength: 50 }))).toEqual([]);
     expect(changed(opts({ buzzer: "softer" }), "lle", { ...WEB, buzzer: true })).toEqual(["media"]);
     expect(changed(opts({ buzzer: "softer" }))).toEqual([]);
     expect(changed(opts({ keep_sounds: false, sounds_kept: 50 }), "lle", DESKTOP)).toEqual([]);
@@ -178,6 +187,15 @@ describe("the sections changed from a new phone's defaults", () => {
     expect(media({ pop_port: "identified-headset" })).toBe("identified headset plugged in");
     expect(media({ headset: true, pop_port: "loopset" })).toBe("loopset plugged in");
     expect(media({})).toBe("microphone: ask when used");
+  });
+
+  it("say nothing of push to talk on a phone without the key, and count it as no change", () => {
+    const host = { ...WEB, ptt: false };
+    const o = opts({ poc: false });
+    expect(sectionSummary("network", o, "lle", WEB)).toContain("no push-to-talk");
+    expect(sectionSummary("network", o, "lle", host)).toBe("Test network · internet through ngfxe's gateway");
+    expect([changed(o), changed(o, "lle", host)]).toEqual([["network"], []]);
+    expect(changed(opts({ network: false, poc: false }), "lle", host)).toEqual(["network"]);
   });
 
   it("say nothing of a camera or of direct connections on a phone with none, and count them as no change", () => {

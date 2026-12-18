@@ -15,12 +15,12 @@
   "rh20-0634"
  ],
  "_dies": {
-  "rh20-0408": "c1f9b0a63085bde96ab6031689ab6ac3842386317046143d5f0db153cde5d8fb",
-  "rh20-0634": "8686f6fdb5a03762035ee6dceb1e6462c402540709735093b9fba22bc17e8e83"
+  "rh20-0408": "8da24b2c7cf7ec4e2b5855fa2fd4189ddaf2352963154eaa5ba1e9165cf7cf9e",
+  "rh20-0634": "e1176afb745fa7131cb9f750416bc9038c821d9cdd5a4b18ee2ee7b67ed29b57"
  },
  "_behaviour": {
-  "rh20-0408": 31,
-  "rh20-0634": 31
+  "rh20-0408": 34,
+  "rh20-0634": 34
  },
  "accessory-plug": {
   "rh20-0634": {
@@ -2752,6 +2752,64 @@
    ]
   }
  },
+ "network-time": {
+  "*": {
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "5B6FDBD98A10DEE7"
+   ],
+   "settings": [
+    "69FF03E637FAE57D"
+   ]
+  },
+  "rh20-0408": {
+   "time-set": [
+    "7BC6F11B356192EA"
+   ]
+  },
+  "rh20-0634": {
+   "time-set": [
+    "348A08A8C803C783"
+   ]
+  }
+ },
+ "network-time-ask": {
+  "*": {
+   "asks": [
+    "4DC9B5BCCA2BEC12"
+   ],
+   "au-ask": [
+    "E2ADAC08BB8F67B8"
+   ],
+   "au-values": [
+    "BF5C83C5E48E1756"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-au": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "5B6FDBD98A10DEE7"
+   ],
+   "settings": [
+    "69FF03E637FAE57D"
+   ]
+  },
+  "rh20-0408": {
+   "time-set": [
+    "55782A30E837589C"
+   ]
+  },
+  "rh20-0634": {
+   "time-set": [
+    "348A08A8C803C783"
+   ]
+  }
+ },
  "notes": {
   "*": {
    "clk-date-list": [
@@ -3010,6 +3068,53 @@
    ],
    "time-zone": [
     "D8E128EB3DA7883E"
+   ]
+  }
+ },
+ "service-codes": {
+  "*": {
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ]
+  },
+  "rh20-0408": {
+   "h3370": [
+    "52FA1C514D6D6869"
+   ],
+   "h4720": [
+    "862D4079B40D7ED9"
+   ],
+   "s3370": [
+    "DCDF06CA89FE98B1"
+   ],
+   "s4720": [
+    "2C360133335A20B1"
+   ],
+   "sh7230": [
+    "CFB69E71316ECC39"
+   ],
+   "version": [
+    "B740DCD45879A691"
+   ]
+  },
+  "rh20-0634": {
+   "h3370": [
+    "6595022A189FBBEF"
+   ],
+   "h4720": [
+    "96B81189704B079F"
+   ],
+   "s3370": [
+    "96D30F591B3B9787"
+   ],
+   "s4720": [
+    "0744B6C6CD786187"
+   ],
+   "sh7230": [
+    "4F97F522341A557B"
+   ],
+   "version": [
+    "8547BDE97AB49E61"
    ]
   }
  },

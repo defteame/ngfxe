@@ -135,9 +135,10 @@ The firmware pairing ([products](../architecture/phones-as-data.md#products)) ha
 Beside it is the product's reference variant: the product code (a sales package, with its language and content packs)
 the reference die is built with.
 
-The product also says whether its phone has multimedia messages, Java and files, and whether its browser reads HTML
-(`abilities`), each a fact with its basis. The apps leave out what a phone can never use, and a new phone whose browser
-reads only WAP pages starts with page conversion on. What is not read yet counts as able.
+The product also says whether its phone has multimedia messages, Java, a browser and files, and whether its browser
+reads HTML (`abilities`), each a fact with its basis. The apps leave out what a phone can never use, and a new phone
+whose browser reads only WAP pages starts with page conversion on. The network's operator sends a phone without a
+browser no settings. What is not read yet counts as able.
 
 Before a value is `Fact::c`, read it in the firmware or run it:
 
@@ -167,8 +168,11 @@ its `PanelPart`, in `ngfxe-parts/src/panels.rs`). A colour display has none.
 | `own_light_pct` | how much of the phone's own light shows the shadow and the grain |
 | `clear_permille` | how much darker an empty cell is than the glass round the cells while the phone is on, so that the field of cells just shows |
 
-The last five are the part's `detail`, which the *Realistic LCD* switch turns off. `..DETAIL_ORDINARY` fills in an
-ordinary glass for what nobody has measured. A part names only what is known of its own, each value with its source.
+The last five are the part's `detail`, which the *Realistic LCD* switch turns off and its *Strength* scales. At 100 %
+they are drawn as given. At another strength the lines, the darker field of cells and the light the shadow takes are
+that much weaker or stronger, though the shadow never takes more than the part's own deepest. The grain follows up to
+150 %. `..DETAIL_ORDINARY` fills in an ordinary glass for what nobody has measured. A part names only what is known of
+its own, each value with its source.
 
 They are read off photos of real phones, with the light counted linearly (undo the sRGB curve first) and as a share of
 the empty glass's light beside the place:
@@ -233,8 +237,8 @@ To verify a build:
    the product file.
 2. Its dies: `ngfxe factory build <build>` builds the reference die from the package and the product file (`.pm`, the
    phone's factory data), and `ngfxe factory build <build>-bare` from the package alone. Where the build's pins name no
-   product file (the 3220's 06.22, the 5140's 3.17, the 3100's 3.10 and the 8310's 6.20), its reference die is laid from
-   the package alone, and `<build>-bare` names that same die.
+   product file (the 3220's 06.22, the 5140's 3.17, the 3100's 3.10, the 8310's 6.20 and the 6020's 5.22 and 3.52), its
+   reference die is laid from the package alone, and `<build>-bare` names that same die.
    [The firmware you bring](running-ngfxe.md#the-firmware-you-bring) says where a product file comes from.
 3. Its pins, `BuildPins`:
    - the package and the product file, if any, by name, size and SHA-256, and the decrypted MCU image by size and

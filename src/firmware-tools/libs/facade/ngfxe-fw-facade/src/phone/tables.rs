@@ -6,8 +6,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use ngfxe_fmt_pm::store::{Fate, RecordRow, page_state_name};
 use ngfxe_fw_core::Error;
-use ngfxe_fw_mcu::DCT4_LINK_BASE;
-use ngfxe_fw_media::{Entry as File, Mark, Media, PhoneTime, PrebuiltSet, Store};
+use ngfxe_fw_mcu::ident::{FwIdent, IdentError};
+use ngfxe_fw_media::{Entry as File, Layout, Mark, Media, PhoneTime, PrebuiltSet, Store};
 use ngfxe_fw_proto::phone::{
     PhoneFile, PhoneFiles, PhoneMark, PhonePage, PhoneRecord, PhoneRecords, PhoneStore, PhoneStoreFacts, RecordState,
     RecordUse,
@@ -16,12 +16,23 @@ use ngfxe_media::Kind;
 use ngfxe_media::names::{Taken, display_name, host_file_name, zip_path};
 use ngfxe_zip::{DosTime, StreamWriter};
 
+use super::flash::Flash;
 use super::structure::Image;
-use super::{ALL, CNT, DCT4_NOR, FM, HISTORY, PMM, node_path, record_name, steps, unread, view_path};
+use super::{HISTORY, PMM, node_path, record_name, steps, view_path};
 
-/// The files of `image`, marked with those its phone `came_with`, and whether anything told them.
-fn marked<'a>(image: &'a [u8], came_with: Option<&PrebuiltSet>) -> Result<(Media<'a>, bool), Error> {
-    let mut media = Media::open(image).map_err(|e| unread(DCT4_NOR, &e))?;
+/// The identity of the software in `layout`'s image `bytes`, of either byte order.
+pub(super) fn identity(bytes: &[u8], layout: &Layout) -> Result<FwIdent, IdentError> {
+    let mcu = bytes.get(layout.mcu.clone()).unwrap_or_default();
+    if Layout::little_endian(bytes) {
+        ngfxe_fw_mcu::tiku::ident::identify(mcu, layout.base)
+    } else {
+        ngfxe_fw_mcu::ident::identify(mcu, layout.base)
+    }
+}
+
+/// The files of `flash`, marked with those its phone `came_with`, and whether anything told them.
+fn marked<'a>(flash: &'a Flash, came_with: Option<&PrebuiltSet>) -> Result<(Media<'a>, bool), Error> {
+    let mut media = flash.media()?;
     let own = match came_with {
         Some(_) => None,
         // the content pack the phone was made with, where it is still in the image
@@ -52,7 +63,8 @@ fn mark(m: Mark) -> Option<PhoneMark> {
 pub(super) const fn store(s: Store) -> PhoneStore {
     match s {
         Store::FileManager => PhoneStore::FileManager,
-        Store::Fat => PhoneStore::Fat,
+        // a flash image has no memory card in; a card's files lie on a FAT volume too
+        Store::Fat | Store::Card => PhoneStore::Fat,
     }
 }
 
@@ -100,21 +112,17 @@ fn file_row(e: &File, record: Option<(u16, u16)>, path: String) -> PhoneFile {
     }
 }
 
-/// Every file of `image`, the node at `path`, then what the flash still holds of files that are no more; those the phone
-/// `came_with` marked so.
+/// Every file of `flash`, then what it still holds of files that are no more; those the phone `came_with` marked so.
 ///
 /// # Errors
 /// [`Error::Unsupported`] when no store in it is read.
-pub fn files(image: &[u8], path: &str, came_with: Option<&PrebuiltSet>) -> Result<PhoneFiles, Error> {
-    let (media, prebuilt_known) = marked(image, came_with)?;
-    let bases = [
-        (Store::FileManager, view_path(path, FM, None)),
-        // the volume's files are under its bytes, opened
-        (Store::Fat, format!("{}!", view_path(path, CNT, None))),
-    ];
+pub fn files(flash: &Flash, came_with: Option<&PrebuiltSet>) -> Result<PhoneFiles, Error> {
+    let (media, prebuilt_known) = marked(flash, came_with)?;
+    let bases = [Store::FileManager, Store::Fat].map(|s| (s, flash.base(s, false)));
     let mut stores = Vec::new();
     let mut nodes: BTreeMap<u32, String> = BTreeMap::new();
     for (s, base) in &bases {
+        let Some(base) = base else { continue };
         let (folders, files) = steps(&media, *s, None);
         if folders.is_empty() && files.is_empty() {
             continue;
@@ -134,16 +142,21 @@ pub fn files(image: &[u8], path: &str, came_with: Option<&PrebuiltSet>) -> Resul
         .filter_map(|e| Some(file_row(e, media.record(e.id), nodes.remove(&e.id.0)?)))
         .collect();
     let history = media.history();
-    let (_, gone) = steps(&media, Store::FileManager, Some(&history));
-    let base = view_path(path, FM, Some(ALL));
-    rows.extend(history.entries().iter().filter_map(|e| {
-        let node = node_path(&base, gone.get(&e.id.0)?);
-        Some(file_row(e, history.record(e.id), node))
-    }));
+    for s in [Store::FileManager, Store::Fat] {
+        let Some(base) = flash.base(s, true) else { continue };
+        let (_, gone) = steps(&media, s, Some(&history));
+        let theirs = history.entries().iter().filter(|e| e.store == s);
+        rows.extend(theirs.filter_map(|e| {
+            let node = node_path(&base, gone.get(&e.id.0)?);
+            Some(file_row(e, history.record(e.id), node))
+        }));
+    }
     let marked = |m| history.entries().iter().filter(|e| e.marks.has(m)).count();
     let integrity = media.integrity();
     Ok(PhoneFiles {
-        path: path.to_owned(),
+        path: flash.path().to_owned(),
+        nand: flash.nand.as_ref().map(|(p, _)| p.clone()),
+        missing: flash.missing(),
         prebuilt_known,
         at_rest: integrity.at_rest(),
         verdict: integrity.to_string(),
@@ -167,10 +180,7 @@ const fn record_state(f: Fate) -> Option<RecordState> {
 
 /// What the record ids among `rows` are for, as far as known, in the build whose software `image` holds.
 pub(super) fn uses(image: &Image) -> Vec<RecordUse> {
-    let build = ngfxe_fw_mcu::ident::identify(
-        image.bytes.get(image.layout.mcu.clone()).unwrap_or_default(),
-        DCT4_LINK_BASE,
-    );
+    let build = identity(&image.flash.bytes, &image.layout);
     let ids: BTreeSet<u16> = image.rows.iter().map(|r| r.id).collect();
     ids.into_iter()
         .filter_map(ngfxe_fw_kb::records::use_of)
@@ -184,7 +194,7 @@ pub(super) fn uses(image: &Image) -> Vec<RecordUse> {
         .collect()
 }
 
-/// The records and pages of `image`, the node at `path`.
+/// The records and pages of `image`, whose NOR is the node at `path`.
 #[must_use]
 pub fn records(image: &Image, path: &str) -> PhoneRecords {
     let mut live: BTreeMap<usize, u32> = BTreeMap::new();
@@ -246,18 +256,18 @@ pub fn records(image: &Image, path: &str) -> PhoneRecords {
     }
 }
 
-/// Every file of `image` in one zip, with those its phone `came_with` where `prebuilt`: each under its folders, its names
+/// Every file of `flash` in one zip, with those its phone `came_with` where `prebuilt`: each under its folders, its names
 /// safe on every computer, dated as the phone dated it. `step` is told the files done and in all.
 ///
 /// # Errors
 /// [`Error::Unsupported`] when no store in it is read; what `step` answers; a zip that would pass what a zip holds.
 pub fn archive(
-    image: &[u8],
+    flash: &Flash,
     came_with: Option<&PrebuiltSet>,
     prebuilt: bool,
     mut step: impl FnMut(u64, u64) -> Result<(), Error>,
 ) -> Result<Vec<u8>, Error> {
-    let (media, _) = marked(image, came_with)?;
+    let (media, _) = marked(flash, came_with)?;
     let chosen: Vec<&File> = media
         .entries()
         .iter()
@@ -266,7 +276,7 @@ pub fn archive(
     let full = |_| Error::Limit {
         what: "a zip archive",
         limit: u64::from(u32::MAX),
-        needed: image.len() as u64,
+        needed: flash.bytes.len() as u64,
     };
     let mut taken = Taken::default();
     let mut zip = StreamWriter::new(true);

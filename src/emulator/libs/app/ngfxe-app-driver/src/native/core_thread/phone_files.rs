@@ -123,12 +123,12 @@ pub(in crate::native) fn asked_of(f: &FilesFeed<'_>, unix_ms: u64) -> (Ask, Vec<
     let f = match f {
         FilesFeed::Restored => return dropped(FilesState::AfterSnapshot),
         FilesFeed::NoFiles => return dropped(FilesState::Ready),
+        FilesFeed::Card(file, guest_us) => return (Ask::Card { guest_us: *guest_us }, file.to_vec()),
         FilesFeed::Flash(f) => f,
     };
     let mut bytes = Vec::with_capacity(f.blocks.len() * BLOCK);
     for b in f.blocks.iter() {
-        let at = b * BLOCK;
-        bytes.extend_from_slice(&f.die[at..(at + BLOCK).min(f.die.len())]);
+        bytes.extend_from_slice(f.memory.block(*b));
     }
     let block = |b: usize| u32::try_from(b).unwrap_or(u32::MAX);
     let flash = Flash {
@@ -405,7 +405,7 @@ impl Core {
 
     /// The phone's flash read now: the running phone's kept and handed over, a stopped one's from its folder, or its flash
     /// image where it has no memory of its own.
-    fn read_files(&mut self, key: &str) {
+    pub(super) fn read_files(&mut self, key: &str) {
         if self.is_running(key) && self.with_phone(|p, host| p.read_files(host)) == Some(true) {
             return;
         }
@@ -437,6 +437,9 @@ impl Core {
                 why: "This phone has no memory of its own, and its flash image is not here".to_owned(),
             }
         };
+        if matches!(ask, Ask::Still { .. }) && dir.card().is_file() {
+            h.ask(Ask::StillCard { path: dir.card() });
+        }
         h.ask(ask);
     }
 

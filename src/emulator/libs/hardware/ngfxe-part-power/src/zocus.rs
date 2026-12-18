@@ -18,17 +18,23 @@
 //! | `0x05` | 16 | read, write | bit 2 the counter's enable: read, cleared and set again to restart it |
 //! | `0x0D` | 8 | read, write | the integration period in 50 ms units less one, read back |
 //! | `0x0E` | 16 | read | the accumulated count, offset binary: the computation subtracts `0x7FFF` |
-//! | `0x0F` | 16 | read | a count the computation divides by; outside `0x449..0xA6F` it answers an error (32765) |
-//! | `0x15` | 16 | read | a count the computation divides by; zero answers an error (32766) |
+//! | `0x0F` | 16 | read | the counts in one 50 ms unit, which the computation divides by; outside `0x449..0xA6F` it answers an error (32765) |
+//! | `0x15` | 16 | read | one unit's count, half of `0x0F` with no current; zero answers an error (32766) |
 //! | `0x16` | 16 | read, write | the byte lane of the next write to `0x17` (1 the low byte, 2 the high), written by the accessor |
 //! | `0x17` | 16 | read, write | its high byte written, then read back |
+//!
+//! The current, as the driver computes it (`0xBF404`) \[C:fw\]: over a period of `n` units (`0x0D` + 1) it is 1100 mA ×
+//! (`0x0E` − `0x7FFF`) / (`n` × `0x0F`), less 1100/1024 mA (the gauge's own offset \[D\]); from one unit it is 2200 mA
+//! × (`0x15` / `0x0F` − 1/2), less the same. It is positive out of the battery \[C:fw: the phone's consumption is the
+//! gauge's current plus the charger's mean (`0xC0798`)\].
 //!
 //! The model is a register file of the table's ten rows at their widths. A write to a writable register stores the
 //! value (masked to its width; the driver's accessor writes the whole register it has merged); a write to a read-only
 //! register is dropped and counted; a register the table has no row for reads 0 and drops writes, counted. The three
-//! counters answer a constant measurement \[S\]: no current is integrated — `0x0E` reads the zero point (no current
-//! through the sense resistor), `0x0F` and `0x15` [`TICKS_PER_UNIT`], the sleep clock's ticks in one 50 ms unit, which
-//! the driver's window admits. Register `0x00` reads 0 \[U\]: nothing reads it.
+//! counters answer the battery's current, which the node gives with each read, as the counts the driver turns back into
+//! it. No current is integrated: a read answers the current of its own moment for the whole period \[S\]. `0x0F` is
+//! [`TICKS_PER_UNIT`], the sleep clock's ticks in one 50 ms unit, which the driver's window admits. Register `0x00`
+//! reads 0 \[U\]: nothing reads it.
 //!
 //! State: the register file and the counts (the `zocus` section); the device number is compared on load.
 
@@ -113,11 +119,24 @@ pub const ROWS: [Option<Row>; REGS] = [
     rw(16),
 ];
 
-/// What [`reg::COUNT`] reads with no current: the zero point the computation subtracts \[C:fw\].
+/// The zero point the computation subtracts from [`reg::COUNT`] \[C:fw\].
 pub const ZERO_POINT: u16 = 0x7FFF;
-/// What [`reg::REFERENCE`] and [`reg::SAMPLES`] read: the sleep clock's ticks in one 50 ms unit, 32,768 × 0.05
-/// \[S: a count inside the driver's window, `0x449..0xA6F`\].
+/// What [`reg::REFERENCE`] reads: the sleep clock's ticks in one 50 ms unit, 32,768 × 0.05 \[S: a count inside the
+/// driver's window, `0x449..0xA6F`\].
 pub const TICKS_PER_UNIT: u16 = 1638;
+/// The current at a count of every tick, mA \[C:fw\].
+const FULL_MA: i64 = 1100;
+/// The offset the driver takes off, as the fraction of [`FULL_MA`] it is \[C:fw\].
+const OFFSET_DIV: i64 = 1024;
+
+/// The ticks `units` units count at `ma` mA out of the battery (negative: into it): the driver's computation inverted,
+/// rounded to the nearest.
+const fn ticks(ma: i32, units: i64) -> i64 {
+    let n = units * TICKS_PER_UNIT as i64;
+    let d = FULL_MA * OFFSET_DIV;
+    let x = (ma as i64 * OFFSET_DIV + FULL_MA) * n;
+    (2 * x + if x < 0 { -d } else { d }) / (2 * d)
+}
 
 /// The gauge.
 #[derive(Clone, PartialEq, Eq, Debug, Visit)]
@@ -143,7 +162,7 @@ pub struct Zocus {
 }
 
 impl Zocus {
-    /// Its known-limitations row (`ngfxe-part-power::zocus`): no current is integrated.
+    /// Its known-limitations row (`ngfxe-part-power::zocus`): the current is not integrated over the period.
     pub const FIDELITY: Fidelity = Fidelity {
         device: "zocus",
         rung: Rung::L1,
@@ -199,16 +218,25 @@ impl Zocus {
         self.unknown
     }
 
-    /// A CBUS read of register `r`.
-    pub fn read(&mut self, r: u8) -> u16 {
+    /// A CBUS read of register `r` while `ma` mA flow out of the battery (negative: into it).
+    pub fn read(&mut self, r: u8, ma: i32) -> u16 {
         let Some(row) = Zocus::row(r) else {
             self.unknown = self.unknown.wrapping_add(1);
             return 0;
         };
         self.reads = self.reads.wrapping_add(1);
         match r {
-            reg::COUNT => ZERO_POINT,
-            reg::REFERENCE | reg::SAMPLES => TICKS_PER_UNIT,
+            // the driver refuses a count of 0 and one within a unit of the top (0xBF47C)
+            reg::COUNT => {
+                let units = i64::from(self.reg[usize::from(reg::PERIOD)]) + 1;
+                let top = i64::from(u16::MAX - TICKS_PER_UNIT);
+                (i64::from(ZERO_POINT) + ticks(ma, units)).clamp(1, top) as u16
+            }
+            reg::REFERENCE => TICKS_PER_UNIT,
+            reg::SAMPLES => {
+                let half = i64::from(TICKS_PER_UNIT / 2);
+                (half + ticks(ma, 1) / 2).clamp(1, i64::from(TICKS_PER_UNIT)) as u16
+            }
             _ if row.writable => self.reg[usize::from(r)],
             // register 0: nothing reads it [U]
             _ => 0,

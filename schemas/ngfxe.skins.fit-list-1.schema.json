@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ngfxe.com/schemas/ngfxe.skins.fit-list-1.schema.json",
+  "title": "ngfxe built-in skins' fit list, version 1",
+  "description": "The built-in skin packages' fit list, fit-list.yaml in the assets repository's skins/ folder (modules/ngfxe-assets/skins/ in ngfxe): the outlines `cargo xtask skins check` holds below its threshold, each on purpose. Written in ngfxe's YAML subset; this schema holds the YAML read as JSON. `skins check` holds the list to further rules: each entry an outline that scores below the threshold, each listed once, the text in its canonical form. Unknown fields are refused.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["low"],
+  "properties": {
+    "low": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]+/[a-z0-9-]+/[a-z0-9-]+/[^/]+$",
+        "description": "An outline, <package>/<look>/<view>/<key>; a cap by its keys joined by _."
+      },
+      "description": "The outlines held below the threshold, by package."
+    }
+  }
+}

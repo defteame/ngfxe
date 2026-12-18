@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The cell, as an operator would configure it. Every field is a host choice (`--net`) the machine's snapshot carries
-//! as a build fact, so a snapshot taken on another cell is refused.
+//! The cell, as an operator would configure it. Every field is a host choice (`--net`). The machine's snapshot carries
+//! the radio's and the names' as build facts (`state.rs`), so a snapshot taken on another cell is refused; the time's
+//! fields (when the network's clock starts, its zone, whether MM INFORMATION carries it) are the run's input, so a
+//! snapshot loads into a run started on another day.
 
 use ngfxe_emu_core::net_options::{Content, Internet};
 use ngfxe_gsm::ie::{strcpy, strcpy_cut};
@@ -55,7 +57,8 @@ pub struct VnetCell {
     pub name_short: [u8; 16],
     /// The service centre's address.
     pub smsc: [u8; ADDR_MAX + 2],
-    /// The network's time at machine tick 0, seconds after 2000-01-01 00:00 UTC (time stamps).
+    /// The network's default time at machine tick 0, seconds after 2000-01-01 00:00 UTC: 2026-01-01 00:00 UTC, where
+    /// [`VnetCell::start`] is unless the host gives a clock. A build fact the snapshot carries.
     pub epoch: u64,
     /// The timeslot carrying the cell's TCH/F.
     pub tch_tn: u8,
@@ -82,6 +85,31 @@ pub struct VnetCell {
     /// The relay (`relay=on`, off by default). With the internet through the host on a GPRS cell, the phone's
     /// connections to outside addresses go through the host (`ngfxe_ipnet::relay`, section `net.relay`).
     pub relay: bool,
+    /// The operator's streaming server (`stream=on`, off by default), with its internet on a GPRS cell: RTSP on the
+    /// gateway's TCP 554 (`ngfxe_ipnet::stream`, section `net.stream`). Streams come from it alone, never the internet.
+    pub stream: bool,
+    /// The network's time at machine tick 0, seconds after 2000-01-01 00:00 UTC: [`VnetCell::epoch`] by default, or the
+    /// clock given (`clock=`, the computer's clock as the phone starts in the apps), which is the time at the run's
+    /// first tick instead ([`VnetCell::start_given`]). Its clock runs from here with the machine's
+    /// ([`crate::Vnet::now`]): MM INFORMATION's time and the text messages' time stamps read it. The run's input, never
+    /// a snapshot fact.
+    pub start: u64,
+    /// [`VnetCell::start`] is a clock given for the run (`clock=`), not the epoch: the network's clock reads it at the
+    /// run's first tick, 0 from a boot and the restored clock from a snapshot, so a run restored from a snapshot starts
+    /// at the computer's time as a booted one does. From the epoch, the clock counts from tick 0 whatever the run starts
+    /// from, so a run from a boot's snapshot sees the times its boot did. The run's input.
+    pub start_given: bool,
+    /// The network's local time zone in quarter hours east of UTC, daylight saving included (`zone=`, UTC by default),
+    /// −48..=56: MM INFORMATION's zones and the text messages' time stamps. The run's input.
+    pub zone_q: i8,
+    /// The hours of daylight saving the zone holds (`dst=`, 0 by default), 0 to 2: MM INFORMATION's 10.5.3.12. The run's
+    /// input.
+    pub dst: u8,
+    /// MM INFORMATION carries the network's time after each registration (`time=`, on by default): the local time zone,
+    /// the universal time with it and the daylight saving (24.008 10.5.3.8, 10.5.3.9, 10.5.3.12). A phone sets its clock
+    /// from it where its own setting says so (*Auto-update of date and time*: Off as Nokia's phones left their factory,
+    /// On as ngfxe's factory makes them). The run's input.
+    pub time: bool,
 }
 
 /// The internet option's code in the `net.ota` section's facts: off 0, the operator's 1, the host's 2.
@@ -104,7 +132,8 @@ impl VnetCell {
 
 impl Default for VnetCell {
     /// The default cell: 001-01, ARFCN 62, BSIC 13, −62 dBm, the test network's names, the service centre +15550100 (a
-    /// number reserved for fiction, NANP), epoch 2026-01-01, answer 3 s **\[S\]**, GPRS off.
+    /// number reserved for fiction, NANP), epoch 2026-01-01, its clock starting there in UTC and MM INFORMATION carrying
+    /// it, answer 3 s **\[S\]**, GPRS off.
     fn default() -> Self {
         let mut c = VnetCell {
             arfcn: 62, // GSM 900
@@ -131,6 +160,12 @@ impl Default for VnetCell {
             content: Content::Adapted,
             poc: false,
             relay: false,
+            stream: false,
+            start: 9497 * 86400,
+            start_given: false,
+            zone_q: 0,
+            dst: 0,
+            time: true,
         };
         strcpy(&mut c.name_long, b"ngfxe");
         strcpy(&mut c.name_short, b"ngfxe");

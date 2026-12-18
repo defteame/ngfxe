@@ -12,7 +12,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 
 use super::disk::To;
-use crate::reader::FLASH_MAX;
+use crate::reader::CARD_MAX;
 
 /// The most bytes of a frame's JSON text.
 const JSON_MAX: usize = 16 << 20;
@@ -77,6 +77,16 @@ pub enum Ask {
         source: FilesSource,
         /// When it was kept, milliseconds since 1970.
         at: Option<u64>,
+    },
+    /// The running phone's memory card, its file beside.
+    Card {
+        /// The phone's own time it changed at, microseconds.
+        guest_us: u64,
+    },
+    /// The memory card of a phone that does not run: the file at `path`.
+    StillCard {
+        /// The card's file.
+        path: PathBuf,
     },
     /// The files that came with the phone, as its folder keeps them.
     Prebuilt {
@@ -220,7 +230,7 @@ pub fn read<T: DeserializeOwned>(r: &mut impl Read) -> io::Result<Option<(T, Vec
         u32::from_le_bytes([a, b, c, d]) as usize,
         u32::from_le_bytes([e, f, g, h]) as usize,
     );
-    if json > JSON_MAX || bytes > FLASH_MAX {
+    if json > JSON_MAX || bytes > CARD_MAX {
         return Err(io::Error::new(io::ErrorKind::InvalidData, "a frame larger than any"));
     }
     let mut text = vec![0; json];

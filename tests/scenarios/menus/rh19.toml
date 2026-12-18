@@ -13,6 +13,14 @@
 # Calendar and Alarm clock ask for it first. Settings lists Enhancement settings once a headset has been plugged in.
 
 [macros]
+# sc-codecs (service-codes): 03.10 asks about the speech codec codes, answered No; 06.31 leaves them as typed
+sc-codecs-rh19-v0310 = """
+use sc-codecs-asked
+"""
+# sc-pccch (service-codes): *#7230# said, then the reset
+sc-pccch-rh19 = """
+use sc-pccch-note
+"""
 # three-tones as in scenarios.toml, but the 3100's player plays a melody at once on Open: each is let play to its
 # end, its player's Options (Play first) looked at, and Back to the list.
 three-tones-rh19 = """
@@ -104,6 +112,44 @@ key lsk
 wait 130M
 key end
 screen clk-idle region={softkeys} new
+"""
+# net-time-ask: Settings > Time and date settings > Auto-update of date & time, the third item, to Confirm first: the
+# list of values opens on On, ngfxe's factory's; then the idle. net-time-end: switched off, its memory written.
+# net-time-yes: the phone's question answered. time-date: the Time and date list, whose first row is the clock.
+net-time-ask-rh19 = """
+key lsk
+screen menu new
+key down*4
+key lsk
+screen settings new
+key down*2
+key lsk
+wait 60M
+key down*2
+key lsk
+screen au-values new
+key down
+screen au-ask new
+key lsk
+wait 100M
+key end
+screen idle-au region={softkeys} new
+"""
+net-time-end-rh19 = """
+key power hold=40M
+off timeout=1000M
+"""
+net-time-yes-rh19 = """
+key lsk
+"""
+time-date-rh19 = """
+key lsk
+screen menu new
+key down*4
+key lsk
+screen settings new
+key down*2
+key lsk
 """
 # welcome: the operator's settings on a GPRS cell, saved: internet, then MMS (the OTA settings format: a note each,
 # the second soon after the first), as the 6610i takes them.

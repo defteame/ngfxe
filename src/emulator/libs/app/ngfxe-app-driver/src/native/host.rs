@@ -45,12 +45,7 @@ impl Display {
     #[must_use]
     pub(super) fn new() -> Display {
         Display {
-            screen: Screen::enlarged_after(Drawing {
-                scale: 1,
-                dim: true,
-                margin: 0,
-                plain: false,
-            }),
+            screen: Screen::enlarged_after(Drawing::asked(1, true, None, None, None)),
             attached: false,
             told: None,
             light: (false, 0),
@@ -231,20 +226,20 @@ impl Host for Services {
 
     fn audio_key(&mut self) {
         if let Some(k) = self.sink() {
-            let s = k.shared();
-            let now = u64::try_from(s.origin.elapsed().as_micros()).unwrap_or(u64::MAX);
-            s.key_at_us.store(now.max(1), Relaxed);
+            let now = u64::try_from(k.shared().origin.elapsed().as_micros()).unwrap_or(u64::MAX);
+            k.key(now);
         }
     }
 
     fn audio_flush(&mut self) {
         if let Some(k) = self.sink() {
-            k.shared().flush.store(true, Relaxed);
+            k.flush();
         }
     }
 
     fn persist(&mut self, p: &Persist<'_>) -> Result<Given, String> {
-        // the die whole, when a block of it changed; the card and the clock always; all of them together
+        // the die whole, when a block of it changed; the card and the clock always; a memory card's pieces at its file's
+        // end; all of them together
         let die = (p.whole || !p.blocks.is_empty()).then(|| (p.within(p.die_path).to_owned(), p.die.to_vec()));
         let rest = p.with.iter().chain(p.media);
         self.keeper.send(Work::Persist {
@@ -253,10 +248,23 @@ impl Host for Services {
                 .into_iter()
                 .chain(rest.map(|(path, b)| (p.within(path).to_owned(), b.clone())))
                 .collect(),
+            adds: p
+                .added
+                .iter()
+                .map(|(path, a)| (p.within(path).to_owned(), a.clone()))
+                .collect(),
             all: p.whole,
             unix: p.unix,
         });
         Ok(Given::Later)
+    }
+
+    fn adds(&self) -> bool {
+        true
+    }
+
+    fn beside_lost(&mut self) -> bool {
+        self.keeper.beside_lost()
     }
 
     fn kept_late(&mut self) -> Option<Result<i64, String>> {

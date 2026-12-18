@@ -6,7 +6,7 @@ use ngfxe_device_bench::round_trip;
 use ngfxe_emu_core::ResultCode;
 use ngfxe_emu_state::save;
 use ngfxe_part_audio::{
-    AUDIO_EVENTS, AUDIO_RAMP, AUDIO_RATE, AUDIO_SOURCES, AUDIO_VOICES, Audio, SourceId, Tone, Wave,
+    AUDIO_EVENTS, AUDIO_RAMP, AUDIO_RATE, AUDIO_SOURCES, AUDIO_VOICES, Audio, GAIN_UNITY, SourceId, Tone, Wave,
 };
 
 /// The RH-20 machine clock.
@@ -558,4 +558,44 @@ fn a_response_is_heard_at_once_and_is_not_state() {
     // 740 Hz is 11 dB down in the first response and nothing down in the other
     let p = |x: &[i16]| power_at(x, 0, x.len(), 740.0);
     assert!(p(&xb) > 8.0 * p(&xa), "{} for {}", p(&xb), p(&xa));
+}
+
+/// A source's gain scales what it plays from the next sample rendered, a tone already sounding too, and leaves the other
+/// sources alone; at unity the stream is the same sample for sample; it is no state.
+#[test]
+fn a_gain_follows_a_sounding_tone_and_is_not_state() {
+    let t = Tone {
+        freq_mhz: [1_000_000, 0],
+        level: 0x4000,
+        wave: Wave::Sine as u8,
+        duty: 0,
+    };
+    let mk = || {
+        let mut m = Audio::new(HZ).unwrap();
+        let (s, o) = (m.source("dsp").unwrap(), m.source("other").unwrap());
+        m.tone(s, 0, 0, &t).unwrap();
+        m.tone(o, 0, secs(1.0), &t).unwrap();
+        (m, s)
+    };
+    let (mut a, _) = mk();
+    let (mut b, sb) = mk();
+    let (mut xa, mut xb) = (Vec::<i16>::new(), Vec::<i16>::new());
+    a.render(secs(0.5), |p| xa.extend_from_slice(p));
+    b.set_gain(sb, GAIN_UNITY);
+    b.render(secs(0.5), |p| xb.extend_from_slice(p));
+    assert_eq!(xa, xb, "unity leaves the stream as it was");
+    // 12 dB down (a quarter) from here on, the tone still sounding
+    b.set_gain(sb, GAIN_UNITY / 4);
+    b.set_gain(SourceId(AUDIO_SOURCES as u32), 0); // ignored
+    assert_eq!(a, b, "a gain is no state");
+    assert_eq!(save("audio", &mut b).unwrap(), save("audio", &mut a).unwrap());
+    a.render(secs(1.5), |p| xa.extend_from_slice(p));
+    b.render(secs(1.5), |p| xb.extend_from_slice(p));
+    let (h, one) = (RATE / 2, RATE);
+    let (pa, pb) = (peak_of(&xa, h + RAMP, one), peak_of(&xb, h + RAMP, one));
+    assert!((pa / 4 - 1..=pa / 4 + 1).contains(&pb), "{pb} for {pa}");
+    // the other source's tone, from 1 s, is the same in both: what differs is the first source's three quarters
+    let d: Vec<i16> = xa.iter().zip(&xb).map(|(&x, &y)| x - y).collect();
+    let q = peak_of(&d, one + 2 * RAMP, RATE * 3 / 2);
+    assert!((pa * 3 / 4 - 2..=pa * 3 / 4 + 2).contains(&q), "{q} for {pa}");
 }

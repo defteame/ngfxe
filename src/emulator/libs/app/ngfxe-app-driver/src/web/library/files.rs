@@ -62,6 +62,21 @@ pub(super) async fn import(w: &Shared, paths: &[String], files: &[JsValue]) {
         .into_iter()
         .map(|(n, _)| n)
         .collect();
+    // each image taken, by its index, and the name it is kept by; each medium beside one, by its own index and its image's
+    let mut kept_as: Vec<(usize, String)> = Vec::new();
+    let mut beside: Vec<(usize, usize)> = Vec::new();
+    // each image left out, by its index, and why: what was picked beside it is left out with it, for that reason
+    let mut refused: Vec<(usize, String)> = Vec::new();
+    // the images kept here, by name, with their bytes' SHA-256 as the last listing read them (and each this import
+    // writes): a file of the same bytes is that image, not a second copy; and those found so, by index and as shown
+    let mut here: Vec<(String, [u8; 32])> = w
+        .borrow()
+        .images
+        .iter()
+        .filter_map(|(p, (_, img))| Some((p.strip_prefix(IMAGES)?.strip_prefix('/')?.to_owned(), img.sha256)))
+        .filter(|(n, _)| taken.contains(n))
+        .collect();
+    let mut already: Vec<(usize, String)> = Vec::new();
     for (i, ((place, file), given)) in places.into_iter().zip(files).zip(paths).enumerate() {
         let shown = files::name_of(file, given);
         // *Export phone instance*'s zip, by its name or by what it holds whatever its name (`crate::exported`; a zip is
@@ -84,14 +99,27 @@ pub(super) async fn import(w: &Shared, paths: &[String], files: &[JsValue]) {
             Place::Image(p) => {
                 let name = layout::name_of(&p).to_owned();
                 let free = layout::free_name(&name, |n| taken.iter().any(|t| t == n));
-                match Box::pin(take_image(&models, &store, file, &shown, &format!("{IMAGES}/{free}"))).await {
-                    Ok(()) => {
+                let dst = format!("{IMAGES}/{free}");
+                match Box::pin(take_image(&models, &store, file, &shown, &dst, &here)).await {
+                    Ok(Took::New(sha256)) => {
+                        kept_as.push((i, free.clone()));
+                        here.push((free.clone(), sha256));
                         taken.push(free);
                         images += 1;
                     }
-                    Err(line) => left.push(line),
+                    // the same bytes kept here already: that image (what goes beside it goes there), said, not counted
+                    Ok(Took::Here(name)) => {
+                        kept_as.push((i, name));
+                        already.push((i, shown.clone()));
+                    }
+                    Err(line) => {
+                        refused.push((i, line.why.clone()));
+                        left.push(line);
+                    }
                 }
             }
+            // taken beside its image once that is (below)
+            Place::Beside(image) => beside.push((i, image)),
             // a die taken or left out by its judgement (above), and what its folder holds beside it with it
             Place::Die(_) if judged.taken.contains(&i) => {}
             Place::Die(p) if judged.refused.iter().any(|d| d == layout::parent_of(&p)) => {}
@@ -127,6 +155,31 @@ pub(super) async fn import(w: &Shared, paths: &[String], files: &[JsValue]) {
             Place::Skip(why) => skipped.push(why),
         }
     }
+    // a medium beside an image (the 6230's NAND beside its NOR): beside the image under the name it is kept by, where it
+    // was taken (`final-2.nor`'s is `final-2.nand`, as the session reads it); else left out with it, said for its
+    // image's reason, so the report names both files
+    let mut media: u32 = 0;
+    let mut media_of: Vec<usize> = Vec::new();
+    for (j, image) in beside {
+        let (Some(file), Some(given)) = (files.get(j), paths.get(j)) else {
+            continue;
+        };
+        let Some((_, name)) = kept_as.iter().find(|(i, _)| *i == image) else {
+            if let Some((_, why)) = refused.iter().find(|(i, _)| *i == image) {
+                left.push(LeftOut::new(files::name_of(file, given), why.clone()));
+            }
+            continue;
+        };
+        let slot = ngfxe_app_model::content::ext_of(layout::name_of(given));
+        let dst = ngfxe_emu_session::open::media::beside(&format!("{IMAGES}/{name}"), &slot);
+        match copy_file(&store, file, dst.clone()).await {
+            Ok(_) => {
+                media = media.saturating_add(1);
+                media_of.push(image);
+            }
+            Err(e) => report.push(LeftOut::new(dst, e)),
+        }
+    }
     let mut phones = 0;
     for folder in &phones_new {
         match took_in(&store, &PhoneDir::of(folder)).await {
@@ -134,13 +187,19 @@ pub(super) async fn import(w: &Shared, paths: &[String], files: &[JsValue]) {
             Err(e) => report.push(LeftOut::new(folder.clone(), e)),
         }
     }
-    let mut notes = Vec::new();
-    if !skipped.is_empty() {
-        notes.push(format!(
-            "{} file(s) left out, e.g. {}",
-            skipped.len(),
-            skipped.first().map_or("", String::as_str)
-        ));
+    // an image found here already, said plainly: what came with it is said too
+    let mut notes: Vec<String> = already
+        .iter()
+        .map(|(i, shown)| {
+            if media_of.contains(i) {
+                format!("{shown} was already imported; its NAND was added")
+            } else {
+                format!("{shown} was already imported")
+            }
+        })
+        .collect();
+    if let Some(note) = layout::skipped_note(&skipped) {
+        notes.push(note);
     }
     // each file judged and left out, then what the storage refused
     left.extend(report);
@@ -149,6 +208,7 @@ pub(super) async fn import(w: &Shared, paths: &[String], files: &[JsValue]) {
         phones,
         left_out: left,
         notes,
+        media: (media > 0).then_some(media),
     };
     // the library first: a page's import ends at the report, so the rows it took in are listed by then (boxed: the
     // list's future is large and would otherwise sit in this frame)
@@ -159,22 +219,35 @@ pub(super) async fn import(w: &Shared, paths: &[String], files: &[JsValue]) {
 /// How many of a file's first bytes the import looks at: a zip's signature's (`crate::exported`).
 const SIGNATURE_LEN: u32 = 4;
 
+/// What an import made of an image: written, its bytes' SHA-256; or found kept here already (the same bytes), by the
+/// name it is kept by.
+enum Took {
+    New([u8; 32]),
+    Here(String),
+}
+
 /// An image taken into storage at `dst` once judged (`ngfxe_app_shell::intake`): read whole (one larger than any image
-/// is judged by size alone, never read), judged, and written whole or not at all; else the file (`shown`) left out,
-/// with the reason. `models`: the models ngfxe runs.
+/// is judged by size alone, never read), judged, and written whole or not at all, unless one of `here` (the images
+/// kept, by name, with their SHA-256) has the same bytes; else the file (`shown`) left out, with the reason. `models`:
+/// the models ngfxe runs.
 async fn take_image(
     models: &intake::Models,
     store: &Store,
     file: &JsValue,
     shown: &str,
     dst: &str,
-) -> Result<(), LeftOut> {
+    here: &[(String, [u8; 32])],
+) -> Result<Took, LeftOut> {
     if let Some(l) = files::size_of(file).and_then(|n| intake::too_large(shown, n)) {
         return Err(l);
     }
     let bytes = files::read(file).await.map_err(|e| LeftOut::new(shown, e))?;
-    intake::judge(models, Path::new(dst), shown, &bytes)?;
-    store.write(dst, &bytes).await.map_err(|e| LeftOut::new(shown, e))
+    let img = intake::judge(models, Path::new(dst), shown, &bytes)?;
+    if let Some((name, _)) = here.iter().find(|(_, sha256)| *sha256 == img.sha256) {
+        return Ok(Took::Here(name.clone()));
+    }
+    store.write(dst, &bytes).await.map_err(|e| LeftOut::new(shown, e))?;
+    Ok(Took::New(img.sha256))
 }
 
 /// The dies an import judged first, by index among its files: each one taken, and the revision folders whose die was
@@ -206,8 +279,8 @@ async fn take_dies(
             continue;
         }
         let shown = layout::clean(given).unwrap_or_else(|| given.clone());
-        match Box::pin(take_image(models, store, file, &shown, p)).await {
-            Ok(()) => d.taken.push(i),
+        match Box::pin(take_image(models, store, file, &shown, p, &[])).await {
+            Ok(_) => d.taken.push(i),
             Err(line) => {
                 left.push(line);
                 d.refused.push(layout::parent_of(p).to_owned());
@@ -283,7 +356,7 @@ async fn took_in(store: &Store, d: &PhoneDir) -> Result<(), String> {
 
 /// Copies a picked file into storage at `dst`, whole and at once (`Store::begin`: a page closed mid-way leaves no part
 /// of it); returns `dst`.
-async fn copy_file(store: &Store, file: &JsValue, dst: String) -> Result<String, String> {
+pub(super) async fn copy_file(store: &Store, file: &JsValue, dst: String) -> Result<String, String> {
     let w = store.begin(&dst).await?;
     match files::copy_into(file, w.file()).await {
         Ok(_) => w.commit().await.map(|()| dst),
@@ -315,6 +388,12 @@ pub(super) async fn remove(w: &Shared, key: &str) {
             w.borrow_mut().images.remove(key);
             w.borrow_mut().recent.remove(key, false);
             save_recent(w).await;
+            // and the media kept beside it (the 6230's NAND): nothing of the image stays
+            for (name, is_dir) in store.list(IMAGES).await.unwrap_or_default() {
+                if !is_dir && layout::medium_beside_image(&name, layout::name_of(key)) {
+                    let _ = store.remove(&format!("{IMAGES}/{name}")).await;
+                }
+            }
         }
     } else if let Some(rest) = key.strip_prefix(DIES).and_then(|r| r.strip_prefix('/'))
         && factory::is_die(layout::name_of(key))
@@ -402,11 +481,13 @@ pub(in crate::web) async fn kept_state(
 }
 
 /// What the zip of a phone that never ran adds, by its path in the folder: the memory it would start with, its flash
-/// image laid as its first die (`ngfxe_app_shell::startdie::first_die`), so the zip brings the phone back, whole, in a
-/// browser without that image. Nothing for a phone with no image named.
+/// image laid as its first die (`ngfxe_app_shell::startdie::first_die`), and each medium lying beside the image (a
+/// 6230's NAND, `layout::MEDIA_BESIDE_IMAGE`) beside that die, where a session reads it, so the zip brings the phone
+/// back, whole, in a browser without that image. Nothing for a phone with no image named.
 ///
 /// # Errors
-/// Its image does not read, or does not lay: an export without it would bring nothing back.
+/// Its image or a medium beside it does not read, or the image does not lay: an export without it would not bring the
+/// phone back as it would start.
 async fn first_memory(store: &Store, dir: &PhoneDir) -> Result<Vec<(String, Vec<u8>)>, String> {
     let Some(record) = ngfxe_app_shell::web::phones::record_of(store, dir)
         .await
@@ -431,7 +512,21 @@ async fn first_memory(store: &Store, dir: &PhoneDir) -> Result<Vec<(String, Vec<
         .strip_prefix(&format!("{}/", dir.path))
         .map(str::to_owned)
         .ok_or_else(|| "its memory's place is outside its folder".to_owned())?;
-    Ok(vec![(rel, die)])
+    let mut first = vec![(rel.clone(), die)];
+    for slot in layout::MEDIA_BESIDE_IMAGE {
+        let at = ngfxe_emu_session::open::media::beside(&record.image, slot);
+        match read_any(store, &at).await {
+            Ok(Some(b)) => first.push((ngfxe_emu_session::open::media::beside(&rel, slot), b)),
+            // none there: the phone starts with that medium erased, here as there
+            Ok(None) => {}
+            Err(e) => {
+                return Err(format!(
+                    "it has never run and the {slot} beside its flash image does not read ({e})"
+                ));
+            }
+        }
+    }
+    Ok(first)
 }
 
 /// Export given up: `stage`, what it was doing, did not answer in [`STAGE_MS`].
@@ -558,7 +653,8 @@ pub(super) async fn export(w: &Shared, key: &str, history: bool) {
     let slug = dir.slug().to_owned();
     for rel in files {
         let path = format!("{}/{rel}", dir.path);
-        if journal_paths.contains(&path) || !travel::goes(&rel, history) {
+        // a file `first` stands in for goes once, as `first` has it: never two of one name in the zip
+        if journal_paths.contains(&path) || !travel::goes(&rel, history) || first.iter().any(|(f, _)| *f == rel) {
             continue;
         }
         // a file open here (the running phone's kept die, the log the keeper is writing) is read through its one handle
@@ -755,7 +851,8 @@ pub(super) async fn import_one(
             if purpose == ImportFor::Snapshot {
                 phone_command(w, PhoneCmd::LoadSnapshot(Some(path.clone())));
             }
-            Ok(format!("{given}: {path}"))
+            // a picture for the camera or a sound for the microphone: both hosts' note, by the name picked
+            Ok(crate::picked::note(purpose, &given).unwrap_or_else(|| format!("{given}: {path}")))
         }
         Err(e) => {
             notice(w, Notice::error(format!("{given} not imported: {e}")));

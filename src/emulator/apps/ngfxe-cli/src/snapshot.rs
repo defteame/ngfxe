@@ -278,7 +278,8 @@ fn frame<'a>(bytes: &'a [u8], path: &str) -> Result<d4sn::File<'a>, String> {
     d4sn::File::parse(bytes, path).map_err(|e| e.why)
 }
 
-/// The die `file` was taken on among those its phone instance's folder keeps, as the apps find it.
+/// The die `file` was taken on among those its phone instance's folder keeps, as the apps find it (a replay's copy kept
+/// packed beside the name its log gives, or as it is by an earlier version: `files::read_or_packed`).
 fn started_on(file: &Path, bytes: &[u8]) -> Result<Vec<u8>, String> {
     let at = std::path::absolute(file).map_err(|e| format!("{}: {e}", file.display()))?;
     let phone = at.parent().and_then(Path::parent).unwrap_or(&at);
@@ -288,7 +289,7 @@ fn started_on(file: &Path, bytes: &[u8]) -> Result<Vec<u8>, String> {
     let start = |n: u64| replays.join(n.to_string()).join(START_DIE);
     let kept = startdie::candidates(numbers, start, phone.join(MEDIA_DIR).join(NOR_FILE));
     snapshot::die_of(bytes.get(..snapshot::HEAD).unwrap_or(bytes))
-        .and_then(|die| startdie::find(kept, die, |c| std::fs::read(c).ok()))
+        .and_then(|die| startdie::find(kept, die, |c| files::read_or_packed(&c.to_string_lossy(), None).ok()))
         .map(|(_, b)| b)
         .ok_or_else(|| {
             format!(

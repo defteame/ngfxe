@@ -89,6 +89,8 @@ pub(super) struct Services {
     pub(super) keep: Option<Kept>,
     /// What the storage refuses of the running phone's other files (its log, a sound): the phone says it.
     pub(super) refusals: Refusals,
+    /// A file beside the running phone's die was not written.
+    pub(super) beside_lost: bool,
     /// The running phone's files workers' ports, while its own files are open (`super::phone_files`).
     pub(super) files: Vec<MessagePort>,
     /// The folder's files waiting for the keeper, in order, numbered as given.
@@ -130,6 +132,7 @@ impl Services {
             audio_sink: 0,
             keep: None,
             refusals: Refusals::default(),
+            beside_lost: false,
             files: Vec::new(),
             jobs: crate::keeper::Queue::default(),
             display: None,
@@ -339,12 +342,28 @@ impl Host for Services {
         };
         match k.state.commit(&k.die, [&journal[0], &journal[1]], &state) {
             Commit::Kept | Commit::KeptBehind(_) => {
-                // the die's other media are too large for a record: each a whole file through the keeper, after it
+                // the die's other media are too large for a record: each a whole file through the keeper, after it, and a
+                // memory card's pieces at its file's end after them
                 whole(&mut self.jobs, p.media);
+                for (path, add) in p.added {
+                    self.jobs.push(Job::Add {
+                        path: path.clone(),
+                        add: add.clone(),
+                    });
+                }
                 Ok(Given::Kept)
             }
             Commit::NotKept(e) => refused(&e),
         }
+    }
+
+    fn adds(&self) -> bool {
+        // IndexedDB puts a file whole, with the state it belongs to
+        self.keep.as_ref().is_some_and(|k| k.journal.is_some())
+    }
+
+    fn beside_lost(&mut self) -> bool {
+        core::mem::take(&mut self.beside_lost)
     }
 
     fn kept_late(&mut self) -> Option<Result<i64, String>> {

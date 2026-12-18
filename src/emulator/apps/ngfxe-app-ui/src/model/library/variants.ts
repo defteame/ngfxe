@@ -4,8 +4,8 @@
 // the same files as one entry, or the language packs among loose files). One list in three groups (Standard, Country
 // editions, Operator editions; the factory's `kind`), the reference variant first and marked; a search by language,
 // country, operator or product code (countries through a small table kept here, the emulator's aid and not Nokia's
-// data); and the marks *untested variant* and *untested version* (which image carries which is the catalogue's rule, by
-// die id: the protocol's `Trial`).
+// data); and the marks *untested variant*, *untested version* and *not fully tested* (which image carries which is the
+// catalogue's rule, by die id: the protocol's `Trial`).
 
 import type { Trial, VariantOffer } from "../../core/types";
 
@@ -20,14 +20,33 @@ export const NOT_TESTED = "untested version";
 /** [`NOT_TESTED`] explained under a build's version (the factory's words, `ngfxe_emu_factory::variant::not_tested`). */
 export const NOT_TESTED_WORDS = "Untested version: ngfxe's tests do not run this version.";
 
+/** The mark of a build being brought up, whatever its variant, as a second line or a badge. */
+export const NOT_FULLY_TESTED = "not fully tested";
+
+/** [`NOT_FULLY_TESTED`] explained under a build's version (the factory's words,
+ *  `ngfxe_emu_factory::variant::not_fully_tested`). */
+export const NOT_FULLY_TESTED_WORDS = "Not fully tested: ngfxe's tests cover only part of this version.";
+
 /** What an operator's edition carries [C]: its content, never its settings. */
 export const OPERATOR_WORDS = "Content only, not settings.";
 
-const TRIAL_WORDS: Record<Trial, string> = { not_trialled: NOT_TRIALLED, not_tested: NOT_TESTED };
+const TRIAL_WORDS: Record<Trial, string> = {
+  not_trialled: NOT_TRIALLED,
+  not_tested: NOT_TESTED,
+  not_fully_tested: NOT_FULLY_TESTED,
+};
 
 /** A kept image's mark in words (the protocol's `Trial`). */
 export function trialWords(t: Trial): string {
   return TRIAL_WORDS[t];
+}
+
+/** A build's own mark, which every variant of it carries, and what it means: *untested version* for a version no build
+ *  registers, *not fully tested* for a build being brought up; null for a tested build. */
+export function buildMark(trial?: Trial): { mark: string; words: string } | null {
+  if (trial === "not_tested") return { mark: NOT_TESTED, words: NOT_TESTED_WORDS };
+  if (trial === "not_fully_tested") return { mark: NOT_FULLY_TESTED, words: NOT_FULLY_TESTED_WORDS };
+  return null;
 }
 
 /** An entry's languages in English (the tools' table's); a name the table lacks as the pack spells it. */
@@ -210,10 +229,11 @@ export function search(entries: readonly VariantOffer[], q: string): VariantOffe
   });
 }
 
-/** An entry's mark: every entry of an unregistered version (`trial` `not_tested`) is untested; else the reference
- *  variant is tested and any other untested. */
+/** An entry's mark: every entry of an unregistered version or of a build being brought up carries the build's own mark
+ *  ([`buildMark`]); else the reference variant is tested and any other untested. */
 export function entryMark(o: VariantOffer, trial?: Trial): string {
-  if (trial === "not_tested") return NOT_TESTED;
+  const own = buildMark(trial);
+  if (own) return own.mark;
   return o.reference ? TRIALLED : NOT_TRIALLED;
 }
 

@@ -40,6 +40,7 @@ pub mod surface;
 pub mod time;
 pub mod trace;
 pub mod visit;
+pub mod xlat;
 
 pub use access::{
     Access, AccessAttrs, AccessCtx, AccessKind, AddrRange, AddrSpace, MasterId, Origin, ResetKind, Width,
@@ -49,8 +50,8 @@ pub use ctx::{CTX_STATE_VERSION, Ctx, EffectSink};
 pub use diag::{Diag, DiagEvent, Stream};
 pub use dsp_impl::DspImpl;
 pub use effects::{
-    BusChange, Callback, Counters, DEFER_CAP, DeferError, Deferred, DirectPost, Effects, RegionId, RegionKind, StoreId,
-    ViewId,
+    BusChange, Callback, Counters, DEFER_CAP, DeferError, Deferred, DirectPost, Effects, EffectsMark, RegionId,
+    RegionKind, StoreId, ViewId,
 };
 pub use fidelity::{Fidelity, Rung};
 pub use inspect::{Inspect, Inspection, InspectorInfo, InspectorKind, Register, TraceCounts, TraceStart};
@@ -61,6 +62,8 @@ pub use ngfxe_net_vocab::band;
 pub use ngfxe_net_vocab::net_options;
 /// The push-to-talk link's wire facts (`ngfxe-net-vocab`'s): the machine's path to them.
 pub use ngfxe_net_vocab::poc;
+/// A text's alphabets and parts (`ngfxe-net-vocab`'s): the machine's path to them.
+pub use ngfxe_net_vocab::sms;
 pub use node::{
     AgentId, AgentInfo, Breakpoints, DebugPort, DmaEngine, Jump, Node, NodeClock, NodeId, Plain, PowerMode, PowerNote,
     PowerWake, Processor, ResetNote, RunExit, RunOn, StepNode, Timed,
@@ -72,3 +75,4 @@ pub use surface::{Applied, FrameSource, Input, MediaView, PhoneIo, PlugHow};
 pub use time::{CeilEdgeSchedule, ClockDomain, GateReasons, Steps, Time, TimeBase};
 pub use trace::TraceRec;
 pub use visit::{Fact, Skip, Visit, VisitElem, VisitError, Visitor, WholeBuffer, Wire};
+pub use xlat::XlatCaches;

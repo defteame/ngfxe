@@ -34,6 +34,8 @@ static SETUP: UemSetup = UemSetup {
     lights: Fact::Unknown("synthetic"),
     thermometer: None,
     buzzer: None,
+    fm_input: None,
+    volume: &[],
 };
 
 static NODE_V35: Node = Node {
@@ -689,6 +691,7 @@ const fn pins(key: &'static str, board: &'static Board) -> BuildPins {
         product_file: Some(FILE),
         mcu: Some(Digest { size: 1, sha256: key }),
         board,
+        settings: Fact::d(&[], "ngfxe:synthetic"),
         ev: Ev::c("ngfxe:synthetic"),
     }
 }

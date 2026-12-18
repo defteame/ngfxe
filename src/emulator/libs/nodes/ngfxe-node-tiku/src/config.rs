@@ -14,9 +14,16 @@ pub struct TikuOptions {
     pub run: RunKnobs,
     /// The SIM card in the holder (`--sim`): the UPP boards' built-in test card, with a PIN, or none.
     pub sim: ngfxe_part_sim::Holder,
+    /// What the camera sees (`--camera`); `None`: no camera module answers.
+    pub camera: Option<ngfxe_part_camera::Scene>,
     /// The burst front end's settings from the network options (`--net ber=`, `seed=`, `speech=`, `codec=`, `cs=`),
     /// for the cell's air (`crate::radio`).
     pub air: ngfxe_bts::AirConfig,
+    /// `--mic`: 16-bit mono PCM and its rate.
+    pub mic: Option<(alloc::vec::Vec<i16>, u32)>,
+    /// The microphone's default with no `--mic`: the built-in sample, asked of the host from the machine's start (the
+    /// UPP node's rule). False (`--mic none`, a file, a live microphone, tests): silence.
+    pub mic_sample: bool,
 }
 
 impl Default for TikuOptions {
@@ -29,7 +36,10 @@ impl Default for TikuOptions {
                 ..RunKnobs::default()
             },
             sim: ngfxe_part_sim::Holder::default(),
+            camera: Some(ngfxe_part_camera::Scene::Pattern),
             air: ngfxe_bts::AirConfig::default(),
+            mic: None,
+            mic_sample: false,
         }
     }
 }

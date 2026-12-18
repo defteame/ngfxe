@@ -567,7 +567,42 @@ pub(crate) fn stage_c(
         write(host, &work(&r.build, "stageC.log"), c.log().as_bytes())?;
     }
     let (answers, off_at, off_reason) = factory_set_check(&c)?;
-    Ok(answered(c, answers, (off_at, off_reason), say))
+    let mut c = answered(c, answers, (off_at, off_reason), say);
+    settings(r, &mut c.die, say)?;
+    Ok(c)
+}
+
+/// ngfxe's own settings (`BuildRecipe::settings`) written on the die stage C left, each over the record of its id and
+/// sub-index, as the phone writes a record again (`ngfxe_fw_facade::pm::write_again`): after the factory set, which
+/// writes the user's settings back to the firmware's own (Auto-update of date and time Off), so the die keeps them.
+///
+/// # Errors
+/// [`FactoryError::Failed`] at stage C, naming the record, when the store refuses it.
+pub(crate) fn settings(r: &BuildRecipe, die: &mut [u8], say: &mut Say<'_>) -> Result<(), FactoryError> {
+    for m in r.settings {
+        let payload: Vec<u8> = m.bytes().collect();
+        let what = format!("{}/{}", m.id, m.sub);
+        let got = ngfxe_fw_facade::pm::write_again(die, (m.id, m.sub), &payload).map_err(|e| {
+            FactoryError::failed(
+                Stage::StageC,
+                format!("ngfxe's own setting {what}: the store refused it: {e}"),
+            )
+        })?;
+        say.line(match got {
+            ngfxe_fw_facade::pm::Again::Same { addr } => {
+                format!("permanent memory: ngfxe's own setting {what} already so at 0x{addr:08X}")
+            }
+            ngfxe_fw_facade::pm::Again::Written {
+                page, addr, old: Some(o), ..
+            } => format!(
+                "permanent memory: ngfxe's own setting {what} written again at 0x{addr:08X} (page {page}), the factory set's copy at 0x{o:08X} retired"
+            ),
+            ngfxe_fw_facade::pm::Again::Written { page, addr, old: None, .. } => {
+                format!("permanent memory: ngfxe's own setting {what} written at 0x{addr:08X} (page {page})")
+            }
+        });
+    }
+    Ok(())
 }
 
 /// Stage C's run's lines once its answers were found, and what it left.
@@ -623,7 +658,9 @@ pub(crate) fn stage_c_media(
         write(host, &work(&r.build, "stageC.log"), c.log().as_bytes())?;
     }
     let (answers, at, why) = stages::factory_set_check_at(&c, (set_at, off_at), set)?;
-    Ok(answered(c, answers, (at, why), say))
+    let mut c = answered(c, answers, (at, why), say);
+    settings(r, &mut c.die, say)?;
+    Ok(c)
 }
 
 /// The stamp's record of a die's other media ([`DieStamp::media`]).
@@ -759,6 +796,7 @@ pub(crate) fn stamp(
             ppm: fingerprint(&inp.ppm),
             pmm: inp.pmm.as_ref().map(|p| fingerprint(&p.flat)),
             pmm_base: inp.pmm.as_ref().map(|p| format!("0x{:08X}", p.base)),
+            nai: inp.nai.as_ref().map(|(bytes, _)| fingerprint(bytes)),
         },
         lay: stages.lay,
         stage_a: stages.stage_a,

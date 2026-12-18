@@ -60,7 +60,20 @@ impl Fab {
             l.rf.tx(tx, now, &mut self.d.uem);
             // the codec control in AudioCtrlR's layout (the UEM's register, a UEMEK's device 2)
             let uem_audio = self.d.uem.codec_control();
-            l.codec_tick(now, uem_audio, &self.d.mic, &mut self.d.audio, &mut self.cx.fx);
+            let level = crate::sounds::level_q16(self.d.speaker_amp, &self.d.pup);
+            // the volume the phone's writes set, against its defaults
+            let gain = ngfxe_pmic_uem::level::volume_q16(&self.d.volume, self.d.uem.sound_out());
+            let wave = self.d.wave.as_deref_mut();
+            l.codec_tick(
+                now,
+                uem_audio,
+                gain,
+                level,
+                &self.d.mic,
+                &mut self.d.audio,
+                wave,
+                &mut self.cx.fx,
+            );
             self.drain();
             // the megacell's DMA: the transfers that ended
             self.dma_tick(now);
@@ -170,6 +183,8 @@ impl Fab {
             self.d.uif.tick(&mut self.cx.fx, now, cam.as_mut());
         }
         self.drain();
+        // before BRAIN, whose units answer the frame's request
+        self.wave_tick(now);
         self.brain_tick(now);
         self.drain();
         self.d.accif.tick(&mut self.cx.fx, now);
@@ -178,6 +193,30 @@ impl Fab {
         if let Some(a) = self.d.accline.as_deref_mut() {
             a.tick(now, &mut self.cx.fx);
             self.drain();
+        }
+    }
+
+    /// The frames of the MCU's sound that ended by `now`, on a die whose main processor sends it: a full clip goes to
+    /// the mixer's `dsp` source, as the DSP's words do ([`crate::lle::LleDevs::codec_tick`]).
+    fn wave_tick(&mut self, now: u64) {
+        let level = crate::sounds::level_q16(self.d.speaker_amp, &self.d.pup);
+        let d = &mut *self.d;
+        let Some(w) = d.wave.as_deref_mut() else { return };
+        // the volume the phone's writes set, against its defaults
+        let gain = ngfxe_pmic_uem::level::volume_q16(&d.volume, d.uem.sound_out());
+        while w.due() <= now {
+            let at = w.due();
+            if let Some(mut clip) = w.end_frame(d.uem.codec_control() & ngfxe_pmic_uem::audio::CODEC_ON != 0) {
+                ngfxe_pmic_uem::level::scale(&mut clip, gain);
+                crate::sounds::louder(&mut clip, level);
+                // a full queue refuses and counts the clip
+                let _ = d.audio.pcm(
+                    crate::build::DSP_SOURCE,
+                    at,
+                    ngfxe_ip_upp::uif::codec::OUT_RATE_HZ,
+                    &clip,
+                );
+            }
         }
     }
 
@@ -314,6 +353,10 @@ impl Fab {
         {
             let cam = d.cam.as_ref().map(CamDue);
             f(DueModel::Uif, d.uif.tick_due(cam.as_ref()))?;
+        }
+        // the MCU's sound, on a die whose main processor sends it
+        if let Some(w) = d.wave.as_deref() {
+            f(DueModel::Wave, w.due())?;
         }
         f(DueModel::Brain, self.brain.tick_due(Some(&Lines { d })))?;
         f(DueModel::Accif, d.accif.tick_due())?;

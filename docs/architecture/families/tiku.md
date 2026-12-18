@@ -19,9 +19,10 @@ The family is being brought up. Its code:
 - its block crates `ngfxe-ip-tiku` and `ngfxe-ip-wd2`;
 - the assembly's feature `tiku`, which no default bundle turns on.
 
-The node runs the 6230's own firmware to its idle screen, both DSPs on their own code. It plays its tones, and camps,
-calls and sends and receives short messages on the virtual network. Packet data, infrared and the memory card are not
-modelled ([the node's README](../../../src/emulator/libs/nodes/ngfxe-node-tiku/README.md)).
+The node runs the 6230's firmware to its idle screen, with both DSPs running their own code. The phone plays tones,
+camps on the virtual network, makes calls, sends and receives messages and browses over GPRS. You can install and read
+content over the cable or by infrared. The phone also takes a memory card. See
+[the node's README](../../../src/emulator/libs/nodes/ngfxe-node-tiku/README.md).
 
 A phone after the 6230 is data where its die, its parts and its lay procedure are the 6230's.
 

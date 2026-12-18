@@ -19,6 +19,7 @@ import { ChoiceRow } from "@ngfxe/ui-kit/components/choice-row";
 import { Callout, Separator, Spinner } from "@ngfxe/ui-kit/components/form";
 import { StopIcon } from "@ngfxe/ui-kit/components/stop-icon";
 import { focusRoom } from "@ngfxe/ui-kit/focus-room";
+import { hasPowerKey } from "../../model/skin/keys";
 import { useApp, useAppStore } from "../../store/context";
 import { cardOf } from "../../store/phones";
 import { STOP_ARM_MS, stopRows, type StopChoice, type StopRow } from "./stopChoices";
@@ -100,7 +101,7 @@ function StopDialog() {
       stopRows({
         keeps: p?.options.keep_state !== false,
         powered: p?.status.powered === true,
-        powerKey: p?.face.names.includes("power") === true,
+        powerKey: p != null && hasPowerKey(p.face),
         instance: cardOf(s, ask.key) !== undefined,
       }),
     );

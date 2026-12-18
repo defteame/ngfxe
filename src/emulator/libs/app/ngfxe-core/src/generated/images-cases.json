@@ -1660,6 +1660,876 @@
       "text": "{\"images\":[{\"board\":\"ab12-0100\",\"board_title\":\"a test board\",\"build\":\"ab12-0100\",\"factory\":3,\"file\":{\"encoding\":\"gzip\",\"sha256\":\"4fd795fea15b3263c222d365500789b1cffb70244da5613489b5c6a022f6c78d\",\"size\":1500000,\"url\":\"ab12-0100-r3-m2.nor.gz\"},\"firmware\":\"01.00\",\"firmware_date\":\"01-01-26\",\"hwid\":\"0100\",\"id\":\"ab12-0100-r3-m2\",\"image\":{\"sha256\":\"658e277376893c13dce98bc56b52da4571c3f35519093832a5c953ce5ceda53b\",\"size\":4194304},\"machine_behaviour\":2,\"made\":\"2026-09-25T12:00:00Z\",\"model\":\"Test Phone\",\"product\":\"AB-12\",\"stamp\":{\"sha256\":\"cf903425dcd48f9dfd4016cf30cbc2f9afeda3c633047ea45bf2008d6ee444bf\",\"size\":300,\"url\":\"ab12-0100-r3-m2.stamp.json\"}},{\"board\":\"ab12-0100\",\"board_title\":\"a test board\",\"build\":\"ab12-0100\",\"factory\":3,\"file\":{\"encoding\":\"gzip\",\"sha256\":\"4fd795fea15b3263c222d365500789b1cffb70244da5613489b5c6a022f6c78d\",\"size\":1500000,\"url\":\"ab12-0100-r3-m2.nor.gz\"},\"firmware\":\"01.00\",\"firmware_date\":\"01-01-26\",\"hwid\":\"0100\",\"id\":\"ab12-0100-r3-m2\",\"image\":{\"sha256\":\"658e277376893c13dce98bc56b52da4571c3f35519093832a5c953ce5ceda53b\",\"size\":4194304},\"machine_behaviour\":2,\"made\":\"2026-09-25T12:00:00Z\",\"model\":\"Test Phone\",\"product\":\"AB-12\",\"stamp\":{\"sha256\":\"cf903425dcd48f9dfd4016cf30cbc2f9afeda3c633047ea45bf2008d6ee444bf\",\"size\":300,\"url\":\"ab12-0100-r3-m2.stamp.json\"}}],\"made\":\"2026-09-25T12:00:00Z\",\"producer\":{\"name\":\"ngfxe\",\"version\":\"0.1.0\"},\"schema\":\"ngfxe.images/1\"}"
     }
   ],
+  "media": {
+    "folder": 3,
+    "listings": [
+      {
+        "error": null,
+        "images": [
+          {
+            "board": "ab12-0100",
+            "board_title": "a test board",
+            "build": "ab12-0100",
+            "factory": 3,
+            "file": {
+              "encoding": "gzip",
+              "sha256": "4fd795fea15b3263c222d365500789b1cffb70244da5613489b5c6a022f6c78d",
+              "size": 1500000,
+              "url": "ab12-0100-r3-m2.nor.gz"
+            },
+            "firmware": "01.00",
+            "firmware_date": "01-01-26",
+            "hwid": "0100",
+            "id": "ab12-0100-r3-m2",
+            "image": {
+              "sha256": "658e277376893c13dce98bc56b52da4571c3f35519093832a5c953ce5ceda53b",
+              "size": 4194304
+            },
+            "machine_behaviour": 2,
+            "made": "2026-09-25T12:00:00Z",
+            "mirrors": [],
+            "model": "Test Phone",
+            "product": "AB-12",
+            "stamp": {
+              "sha256": "cf903425dcd48f9dfd4016cf30cbc2f9afeda3c633047ea45bf2008d6ee444bf",
+              "size": 300,
+              "url": "ab12-0100-r3-m2.stamp.json"
+            },
+            "stamp_mirrors": []
+          }
+        ],
+        "made": "2026-11-04T09:00:00Z",
+        "name": "a reader without the lay asks for no part",
+        "parts": [
+          {
+            "text": "{\n  \"entries\": [\n    {\n      \"added\": \"2026-09-25T12:00:00Z\",\n      \"data\": {\n        \"board\": \"ab12-0100\",\n        \"board_title\": \"a test board\",\n        \"build\": \"ab12-0300\",\n        \"factory\": 7,\n        \"firmware\": \"01.00\",\n        \"firmware_date\": \"01-01-26\",\n        \"hwid\": \"0100\",\n        \"machine_behaviour\": 9,\n        \"made\": \"2026-09-25T12:00:00Z\",\n        \"model\": \"Test Phone\",\n        \"procedure\": \"test-lay\",\n        \"product\": \"AB-12\"\n      },\n      \"files\": [\n        {\n          \"encoding\": \"gzip\",\n          \"path\": \"ab12-0300-r7-m9.nor.gz\",\n          \"role\": \"image\",\n          \"sha256\": \"a06d5cb176aa1c792da965184683010a32cd7a05a77cbcb807f04715c93df8fa\",\n          \"size\": 1500000,\n          \"type\": \"application/gzip\",\n          \"unpacked\": {\n            \"sha256\": \"7defee74c380b2d18295eac9899cced49b25a4903509082a2ea283bb07dbde2b\",\n            \"size\": 4194304\n          }\n        },\n        {\n          \"encoding\": \"gzip\",\n          \"name\": \"final.nand\",\n          \"path\": \"ab12-0300-r7-m9.nand.gz\",\n          \"role\": \"medium\",\n          \"sha256\": \"e3b16a52e910a3dfbd9048b782411f644bd425b2798212bd2d664ed1558feac8\",\n          \"size\": 250000,\n          \"type\": \"application/gzip\",\n          \"unpacked\": {\n            \"sha256\": \"0a86a008c853fa7bbf29884eea28f529eec8281497abaa314343e92875e3d18d\",\n            \"size\": 2097152\n          }\n        },\n        {\n          \"path\": \"ab12-0300-r7-m9.stamp.json\",\n          \"role\": \"stamp\",\n          \"sha256\": \"7a089d1d0d564cbeed5e2de150258c42604ed8ae58de4443908b1c7319054820\",\n          \"size\": 300,\n          \"type\": \"application/json\"\n        }\n      ],\n      \"id\": \"ab12-0300-r7-m9\",\n      \"kind\": \"flash-image/2\",\n      \"licence\": \"NOASSERTION\",\n      \"notice\": \"Nokia's firmware, offered for use with ngfxe.\",\n      \"requires\": {\n        \"products\": [\n          \"AB-12\"\n        ]\n      },\n      \"title\": \"Test Phone (AB-12), V 01.00\",\n      \"version\": \"01.00\"\n    }\n  ],\n  \"schema\": \"ngfxe.registry.part/1\"\n}\n",
+            "url": "part-6cad0925a53196eff960c727ce470df590b8a29a7bd34d1e413e587330b16d93.json"
+          }
+        ],
+        "registry": {
+          "homepage": "",
+          "name": "Test registry",
+          "parts": [],
+          "publisher": "Test",
+          "sequence": 1793793600,
+          "signing": null,
+          "takedown": "mailto:takedown@registry.example",
+          "terms": "https://registry.example/terms"
+        },
+        "skipped": [],
+        "text": "{\n  \"entries\": [\n    {\n      \"added\": \"2026-09-25T12:00:00Z\",\n      \"data\": {\n        \"board\": \"ab12-0100\",\n        \"board_title\": \"a test board\",\n        \"build\": \"ab12-0100\",\n        \"factory\": 3,\n        \"firmware\": \"01.00\",\n        \"firmware_date\": \"01-01-26\",\n        \"hwid\": \"0100\",\n        \"machine_behaviour\": 2,\n        \"made\": \"2026-09-25T12:00:00Z\",\n        \"model\": \"Test Phone\",\n        \"product\": \"AB-12\"\n      },\n      \"files\": [\n        {\n          \"encoding\": \"gzip\",\n          \"path\": \"ab12-0100-r3-m2.nor.gz\",\n          \"role\": \"image\",\n          \"sha256\": \"4fd795fea15b3263c222d365500789b1cffb70244da5613489b5c6a022f6c78d\",\n          \"size\": 1500000,\n          \"type\": \"application/gzip\",\n          \"unpacked\": {\n            \"sha256\": \"658e277376893c13dce98bc56b52da4571c3f35519093832a5c953ce5ceda53b\",\n            \"size\": 4194304\n          }\n        },\n        {\n          \"path\": \"ab12-0100-r3-m2.stamp.json\",\n          \"role\": \"stamp\",\n          \"sha256\": \"cf903425dcd48f9dfd4016cf30cbc2f9afeda3c633047ea45bf2008d6ee444bf\",\n          \"size\": 300,\n          \"type\": \"application/json\"\n        }\n      ],\n      \"id\": \"ab12-0100-r3-m2\",\n      \"kind\": \"flash-image/1\",\n      \"licence\": \"NOASSERTION\",\n      \"notice\": \"Nokia's firmware, offered for use with ngfxe.\",\n      \"requires\": {\n        \"products\": [\n          \"AB-12\"\n        ]\n      },\n      \"title\": \"Test Phone (AB-12), V 01.00\",\n      \"version\": \"01.00\"\n    }\n  ],\n  \"name\": \"Test registry\",\n  \"parts\": [\n    {\n      \"count\": 1,\n      \"kinds\": [\n        \"flash-image/2\"\n      ],\n      \"sha256\": \"6cad0925a53196eff960c727ce470df590b8a29a7bd34d1e413e587330b16d93\",\n      \"size\": 1979,\n      \"url\": \"part-6cad0925a53196eff960c727ce470df590b8a29a7bd34d1e413e587330b16d93.json\"\n    }\n  ],\n  \"producer\": {\n    \"name\": \"ngfxe\",\n    \"version\": \"0.1.0\"\n  },\n  \"publisher\": {\n    \"name\": \"Test\"\n  },\n  \"schema\": \"ngfxe.registry/1\",\n  \"sequence\": 1793793600,\n  \"takedown\": \"mailto:takedown@registry.example\",\n  \"terms\": \"https://registry.example/terms\",\n  \"updated\": \"2026-11-04T09:00:00Z\"\n}",
+        "version": "0.1.0"
+      },
+      {
+        "error": null,
+        "images": [
+          {
+            "board": "ab12-0100",
+            "board_title": "a test board",
+            "build": "ab12-0100",
+            "factory": 3,
+            "file": {
+              "encoding": "gzip",
+              "sha256": "4fd795fea15b3263c222d365500789b1cffb70244da5613489b5c6a022f6c78d",
+              "size": 1500000,
+              "url": "ab12-0100-r3-m2.nor.gz"
+            },
+            "firmware": "01.00",
+            "firmware_date": "01-01-26",
+            "hwid": "0100",
+            "id": "ab12-0100-r3-m2",
+            "image": {
+              "sha256": "658e277376893c13dce98bc56b52da4571c3f35519093832a5c953ce5ceda53b",
+              "size": 4194304
+            },
+            "machine_behaviour": 2,
+            "made": "2026-09-25T12:00:00Z",
+            "mirrors": [],
+            "model": "Test Phone",
+            "product": "AB-12",
+            "stamp": {
+              "sha256": "cf903425dcd48f9dfd4016cf30cbc2f9afeda3c633047ea45bf2008d6ee444bf",
+              "size": 300,
+              "url": "ab12-0100-r3-m2.stamp.json"
+            },
+            "stamp_mirrors": []
+          },
+          {
+            "board": "ab12-0100",
+            "board_title": "a test board",
+            "build": "ab12-0300",
+            "factory": 7,
+            "file": {
+              "encoding": "gzip",
+              "sha256": "a06d5cb176aa1c792da965184683010a32cd7a05a77cbcb807f04715c93df8fa",
+              "size": 1500000,
+              "url": "ab12-0300-r7-m9.nor.gz"
+            },
+            "firmware": "01.00",
+            "firmware_date": "01-01-26",
+            "hwid": "0100",
+            "id": "ab12-0300-r7-m9",
+            "image": {
+              "sha256": "7defee74c380b2d18295eac9899cced49b25a4903509082a2ea283bb07dbde2b",
+              "size": 4194304
+            },
+            "machine_behaviour": 9,
+            "made": "2026-09-25T12:00:00Z",
+            "media": [
+              {
+                "file": {
+                  "encoding": "gzip",
+                  "sha256": "e3b16a52e910a3dfbd9048b782411f644bd425b2798212bd2d664ed1558feac8",
+                  "size": 250000,
+                  "url": "ab12-0300-r7-m9.nand.gz"
+                },
+                "image": {
+                  "sha256": "0a86a008c853fa7bbf29884eea28f529eec8281497abaa314343e92875e3d18d",
+                  "size": 2097152
+                },
+                "name": "final.nand"
+              }
+            ],
+            "mirrors": [],
+            "model": "Test Phone",
+            "procedure": "test-lay",
+            "product": "AB-12",
+            "stamp": {
+              "sha256": "7a089d1d0d564cbeed5e2de150258c42604ed8ae58de4443908b1c7319054820",
+              "size": 300,
+              "url": "ab12-0300-r7-m9.stamp.json"
+            },
+            "stamp_mirrors": []
+          }
+        ],
+        "made": "2026-11-04T09:00:00Z",
+        "name": "a die of two media in its part",
+        "parts": [
+          {
+            "text": "{\n  \"entries\": [\n    {\n      \"added\": \"2026-09-25T12:00:00Z\",\n      \"data\": {\n        \"board\": \"ab12-0100\",\n        \"board_title\": \"a test board\",\n        \"build\": \"ab12-0300\",\n        \"factory\": 7,\n        \"firmware\": \"01.00\",\n        \"firmware_date\": \"01-01-26\",\n        \"hwid\": \"0100\",\n        \"machine_behaviour\": 9,\n        \"made\": \"2026-09-25T12:00:00Z\",\n        \"model\": \"Test Phone\",\n        \"procedure\": \"test-lay\",\n        \"product\": \"AB-12\"\n      },\n      \"files\": [\n        {\n          \"encoding\": \"gzip\",\n          \"path\": \"ab12-0300-r7-m9.nor.gz\",\n          \"role\": \"image\",\n          \"sha256\": \"a06d5cb176aa1c792da965184683010a32cd7a05a77cbcb807f04715c93df8fa\",\n          \"size\": 1500000,\n          \"type\": \"application/gzip\",\n          \"unpacked\": {\n            \"sha256\": \"7defee74c380b2d18295eac9899cced49b25a4903509082a2ea283bb07dbde2b\",\n            \"size\": 4194304\n          }\n        },\n        {\n          \"encoding\": \"gzip\",\n          \"name\": \"final.nand\",\n          \"path\": \"ab12-0300-r7-m9.nand.gz\",\n          \"role\": \"medium\",\n          \"sha256\": \"e3b16a52e910a3dfbd9048b782411f644bd425b2798212bd2d664ed1558feac8\",\n          \"size\": 250000,\n          \"type\": \"application/gzip\",\n          \"unpacked\": {\n            \"sha256\": \"0a86a008c853fa7bbf29884eea28f529eec8281497abaa314343e92875e3d18d\",\n            \"size\": 2097152\n          }\n        },\n        {\n          \"path\": \"ab12-0300-r7-m9.stamp.json\",\n          \"role\": \"stamp\",\n          \"sha256\": \"7a089d1d0d564cbeed5e2de150258c42604ed8ae58de4443908b1c7319054820\",\n          \"size\": 300,\n          \"type\": \"application/json\"\n        }\n      ],\n      \"id\": \"ab12-0300-r7-m9\",\n      \"kind\": \"flash-image/2\",\n      \"licence\": \"NOASSERTION\",\n      \"notice\": \"Nokia's firmware, offered for use with ngfxe.\",\n      \"requires\": {\n        \"products\": [\n          \"AB-12\"\n        ]\n      },\n      \"title\": \"Test Phone (AB-12), V 01.00\",\n      \"version\": \"01.00\"\n    }\n  ],\n  \"schema\": \"ngfxe.registry.part/1\"\n}\n",
+            "url": "part-6cad0925a53196eff960c727ce470df590b8a29a7bd34d1e413e587330b16d93.json"
+          }
+        ],
+        "registry": {
+          "homepage": "",
+          "name": "Test registry",
+          "parts": [
+            "part-6cad0925a53196eff960c727ce470df590b8a29a7bd34d1e413e587330b16d93.json"
+          ],
+          "publisher": "Test",
+          "sequence": 1793793600,
+          "signing": null,
+          "takedown": "mailto:takedown@registry.example",
+          "terms": "https://registry.example/terms"
+        },
+        "skipped": [],
+        "text": "{\n  \"entries\": [\n    {\n      \"added\": \"2026-09-25T12:00:00Z\",\n      \"data\": {\n        \"board\": \"ab12-0100\",\n        \"board_title\": \"a test board\",\n        \"build\": \"ab12-0100\",\n        \"factory\": 3,\n        \"firmware\": \"01.00\",\n        \"firmware_date\": \"01-01-26\",\n        \"hwid\": \"0100\",\n        \"machine_behaviour\": 2,\n        \"made\": \"2026-09-25T12:00:00Z\",\n        \"model\": \"Test Phone\",\n        \"product\": \"AB-12\"\n      },\n      \"files\": [\n        {\n          \"encoding\": \"gzip\",\n          \"path\": \"ab12-0100-r3-m2.nor.gz\",\n          \"role\": \"image\",\n          \"sha256\": \"4fd795fea15b3263c222d365500789b1cffb70244da5613489b5c6a022f6c78d\",\n          \"size\": 1500000,\n          \"type\": \"application/gzip\",\n          \"unpacked\": {\n            \"sha256\": \"658e277376893c13dce98bc56b52da4571c3f35519093832a5c953ce5ceda53b\",\n            \"size\": 4194304\n          }\n        },\n        {\n          \"path\": \"ab12-0100-r3-m2.stamp.json\",\n          \"role\": \"stamp\",\n          \"sha256\": \"cf903425dcd48f9dfd4016cf30cbc2f9afeda3c633047ea45bf2008d6ee444bf\",\n          \"size\": 300,\n          \"type\": \"application/json\"\n        }\n      ],\n      \"id\": \"ab12-0100-r3-m2\",\n      \"kind\": \"flash-image/1\",\n      \"licence\": \"NOASSERTION\",\n      \"notice\": \"Nokia's firmware, offered for use with ngfxe.\",\n      \"requires\": {\n        \"products\": [\n          \"AB-12\"\n        ]\n      },\n      \"title\": \"Test Phone (AB-12), V 01.00\",\n      \"version\": \"01.00\"\n    }\n  ],\n  \"name\": \"Test registry\",\n  \"parts\": [\n    {\n      \"count\": 1,\n      \"kinds\": [\n        \"flash-image/2\"\n      ],\n      \"sha256\": \"6cad0925a53196eff960c727ce470df590b8a29a7bd34d1e413e587330b16d93\",\n      \"size\": 1979,\n      \"url\": \"part-6cad0925a53196eff960c727ce470df590b8a29a7bd34d1e413e587330b16d93.json\"\n    }\n  ],\n  \"producer\": {\n    \"name\": \"ngfxe\",\n    \"version\": \"0.1.0\"\n  },\n  \"publisher\": {\n    \"name\": \"Test\"\n  },\n  \"schema\": \"ngfxe.registry/1\",\n  \"sequence\": 1793793600,\n  \"takedown\": \"mailto:takedown@registry.example\",\n  \"terms\": \"https://registry.example/terms\",\n  \"updated\": \"2026-11-04T09:00:00Z\"\n}",
+        "version": "0.1.0"
+      },
+      {
+        "error": null,
+        "images": [
+          {
+            "board": "ab12-0100",
+            "board_title": "a test board",
+            "build": "ab12-0100",
+            "factory": 3,
+            "file": {
+              "encoding": "gzip",
+              "sha256": "4fd795fea15b3263c222d365500789b1cffb70244da5613489b5c6a022f6c78d",
+              "size": 1500000,
+              "url": "ab12-0100-r3-m2.nor.gz"
+            },
+            "firmware": "01.00",
+            "firmware_date": "01-01-26",
+            "hwid": "0100",
+            "id": "ab12-0100-r3-m2",
+            "image": {
+              "sha256": "658e277376893c13dce98bc56b52da4571c3f35519093832a5c953ce5ceda53b",
+              "size": 4194304
+            },
+            "machine_behaviour": 2,
+            "made": "2026-09-25T12:00:00Z",
+            "mirrors": [],
+            "model": "Test Phone",
+            "product": "AB-12",
+            "stamp": {
+              "sha256": "cf903425dcd48f9dfd4016cf30cbc2f9afeda3c633047ea45bf2008d6ee444bf",
+              "size": 300,
+              "url": "ab12-0100-r3-m2.stamp.json"
+            },
+            "stamp_mirrors": []
+          }
+        ],
+        "made": "2026-11-04T09:00:00Z",
+        "name": "the part with a byte changed",
+        "parts": [
+          {
+            "text": "{\n  \"entries\": [\n    {\n      \"added\": \"3026-09-25T12:00:00Z\",\n      \"data\": {\n        \"board\": \"ab12-0100\",\n        \"board_title\": \"a test board\",\n        \"build\": \"ab12-0300\",\n        \"factory\": 7,\n        \"firmware\": \"01.00\",\n        \"firmware_date\": \"01-01-26\",\n        \"hwid\": \"0100\",\n        \"machine_behaviour\": 9,\n        \"made\": \"2026-09-25T12:00:00Z\",\n        \"model\": \"Test Phone\",\n        \"procedure\": \"test-lay\",\n        \"product\": \"AB-12\"\n      },\n      \"files\": [\n        {\n          \"encoding\": \"gzip\",\n          \"path\": \"ab12-0300-r7-m9.nor.gz\",\n          \"role\": \"image\",\n          \"sha256\": \"a06d5cb176aa1c792da965184683010a32cd7a05a77cbcb807f04715c93df8fa\",\n          \"size\": 1500000,\n          \"type\": \"application/gzip\",\n          \"unpacked\": {\n            \"sha256\": \"7defee74c380b2d18295eac9899cced49b25a4903509082a2ea283bb07dbde2b\",\n            \"size\": 4194304\n          }\n        },\n        {\n          \"encoding\": \"gzip\",\n          \"name\": \"final.nand\",\n          \"path\": \"ab12-0300-r7-m9.nand.gz\",\n          \"role\": \"medium\",\n          \"sha256\": \"e3b16a52e910a3dfbd9048b782411f644bd425b2798212bd2d664ed1558feac8\",\n          \"size\": 250000,\n          \"type\": \"application/gzip\",\n          \"unpacked\": {\n            \"sha256\": \"0a86a008c853fa7bbf29884eea28f529eec8281497abaa314343e92875e3d18d\",\n            \"size\": 2097152\n          }\n        },\n        {\n          \"path\": \"ab12-0300-r7-m9.stamp.json\",\n          \"role\": \"stamp\",\n          \"sha256\": \"7a089d1d0d564cbeed5e2de150258c42604ed8ae58de4443908b1c7319054820\",\n          \"size\": 300,\n          \"type\": \"application/json\"\n        }\n      ],\n      \"id\": \"ab12-0300-r7-m9\",\n      \"kind\": \"flash-image/2\",\n      \"licence\": \"NOASSERTION\",\n      \"notice\": \"Nokia's firmware, offered for use with ngfxe.\",\n      \"requires\": {\n        \"products\": [\n          \"AB-12\"\n        ]\n      },\n      \"title\": \"Test Phone (AB-12), V 01.00\",\n      \"version\": \"01.00\"\n    }\n  ],\n  \"schema\": \"ngfxe.registry.part/1\"\n}\n",
+            "url": "part-6cad0925a53196eff960c727ce470df590b8a29a7bd34d1e413e587330b16d93.json"
+          }
+        ],
+        "registry": {
+          "homepage": "",
+          "name": "Test registry",
+          "parts": [
+            "part-6cad0925a53196eff960c727ce470df590b8a29a7bd34d1e413e587330b16d93.json"
+          ],
+          "publisher": "Test",
+          "sequence": 1793793600,
+          "signing": null,
+          "takedown": "mailto:takedown@registry.example",
+          "terms": "https://registry.example/terms"
+        },
+        "skipped": [
+          "the registry's part `part-6cad0925a53196eff960c727ce470df590b8a29a7bd34d1e413e587330b16d93.json`: its SHA-256 is not the index's"
+        ],
+        "text": "{\n  \"entries\": [\n    {\n      \"added\": \"2026-09-25T12:00:00Z\",\n      \"data\": {\n        \"board\": \"ab12-0100\",\n        \"board_title\": \"a test board\",\n        \"build\": \"ab12-0100\",\n        \"factory\": 3,\n        \"firmware\": \"01.00\",\n        \"firmware_date\": \"01-01-26\",\n        \"hwid\": \"0100\",\n        \"machine_behaviour\": 2,\n        \"made\": \"2026-09-25T12:00:00Z\",\n        \"model\": \"Test Phone\",\n        \"product\": \"AB-12\"\n      },\n      \"files\": [\n        {\n          \"encoding\": \"gzip\",\n          \"path\": \"ab12-0100-r3-m2.nor.gz\",\n          \"role\": \"image\",\n          \"sha256\": \"4fd795fea15b3263c222d365500789b1cffb70244da5613489b5c6a022f6c78d\",\n          \"size\": 1500000,\n          \"type\": \"application/gzip\",\n          \"unpacked\": {\n            \"sha256\": \"658e277376893c13dce98bc56b52da4571c3f35519093832a5c953ce5ceda53b\",\n            \"size\": 4194304\n          }\n        },\n        {\n          \"path\": \"ab12-0100-r3-m2.stamp.json\",\n          \"role\": \"stamp\",\n          \"sha256\": \"cf903425dcd48f9dfd4016cf30cbc2f9afeda3c633047ea45bf2008d6ee444bf\",\n          \"size\": 300,\n          \"type\": \"application/json\"\n        }\n      ],\n      \"id\": \"ab12-0100-r3-m2\",\n      \"kind\": \"flash-image/1\",\n      \"licence\": \"NOASSERTION\",\n      \"notice\": \"Nokia's firmware, offered for use with ngfxe.\",\n      \"requires\": {\n        \"products\": [\n          \"AB-12\"\n        ]\n      },\n      \"title\": \"Test Phone (AB-12), V 01.00\",\n      \"version\": \"01.00\"\n    }\n  ],\n  \"name\": \"Test registry\",\n  \"parts\": [\n    {\n      \"count\": 1,\n      \"kinds\": [\n        \"flash-image/2\"\n      ],\n      \"sha256\": \"6cad0925a53196eff960c727ce470df590b8a29a7bd34d1e413e587330b16d93\",\n      \"size\": 1979,\n      \"url\": \"part-6cad0925a53196eff960c727ce470df590b8a29a7bd34d1e413e587330b16d93.json\"\n    }\n  ],\n  \"producer\": {\n    \"name\": \"ngfxe\",\n    \"version\": \"0.1.0\"\n  },\n  \"publisher\": {\n    \"name\": \"Test\"\n  },\n  \"schema\": \"ngfxe.registry/1\",\n  \"sequence\": 1793793600,\n  \"takedown\": \"mailto:takedown@registry.example\",\n  \"terms\": \"https://registry.example/terms\",\n  \"updated\": \"2026-11-04T09:00:00Z\"\n}",
+        "version": "0.1.0"
+      },
+      {
+        "error": null,
+        "images": [
+          {
+            "board": "ab12-0100",
+            "board_title": "a test board",
+            "build": "ab12-0300",
+            "factory": 7,
+            "file": {
+              "encoding": "gzip",
+              "sha256": "a06d5cb176aa1c792da965184683010a32cd7a05a77cbcb807f04715c93df8fa",
+              "size": 1500000,
+              "url": "ab12-0300-r7-m9.nor.gz"
+            },
+            "firmware": "01.00",
+            "firmware_date": "01-01-26",
+            "hwid": "0100",
+            "id": "ab12-0300-r7-m9",
+            "image": {
+              "sha256": "7defee74c380b2d18295eac9899cced49b25a4903509082a2ea283bb07dbde2b",
+              "size": 4194304
+            },
+            "machine_behaviour": 9,
+            "made": "2026-09-25T12:00:00Z",
+            "media": [
+              {
+                "file": {
+                  "encoding": "gzip",
+                  "sha256": "e3b16a52e910a3dfbd9048b782411f644bd425b2798212bd2d664ed1558feac8",
+                  "size": 250000,
+                  "url": "ab12-0300-r7-m9.nand.gz"
+                },
+                "image": {
+                  "sha256": "0a86a008c853fa7bbf29884eea28f529eec8281497abaa314343e92875e3d18d",
+                  "size": 2097152
+                },
+                "name": "final.nand"
+              }
+            ],
+            "mirrors": [],
+            "model": "Test Phone",
+            "procedure": "test-lay",
+            "product": "AB-12",
+            "stamp": {
+              "sha256": "7a089d1d0d564cbeed5e2de150258c42604ed8ae58de4443908b1c7319054820",
+              "size": 300,
+              "url": "ab12-0300-r7-m9.stamp.json"
+            },
+            "stamp_mirrors": []
+          }
+        ],
+        "made": "2026-11-04T09:00:00Z",
+        "name": "a die of two media among the index's own entries",
+        "parts": [],
+        "registry": {
+          "homepage": "",
+          "name": "Test registry",
+          "parts": [],
+          "publisher": "Test",
+          "sequence": 1793793600,
+          "signing": null,
+          "takedown": "mailto:takedown@registry.example",
+          "terms": "https://registry.example/terms"
+        },
+        "skipped": [],
+        "text": "{\n  \"entries\": [\n    {\n      \"added\": \"2026-09-25T12:00:00Z\",\n      \"data\": {\n        \"board\": \"ab12-0100\",\n        \"board_title\": \"a test board\",\n        \"build\": \"ab12-0300\",\n        \"factory\": 7,\n        \"firmware\": \"01.00\",\n        \"firmware_date\": \"01-01-26\",\n        \"hwid\": \"0100\",\n        \"machine_behaviour\": 9,\n        \"made\": \"2026-09-25T12:00:00Z\",\n        \"model\": \"Test Phone\",\n        \"procedure\": \"test-lay\",\n        \"product\": \"AB-12\"\n      },\n      \"files\": [\n        {\n          \"encoding\": \"gzip\",\n          \"path\": \"ab12-0300-r7-m9.nor.gz\",\n          \"role\": \"image\",\n          \"sha256\": \"a06d5cb176aa1c792da965184683010a32cd7a05a77cbcb807f04715c93df8fa\",\n          \"size\": 1500000,\n          \"type\": \"application/gzip\",\n          \"unpacked\": {\n            \"sha256\": \"7defee74c380b2d18295eac9899cced49b25a4903509082a2ea283bb07dbde2b\",\n            \"size\": 4194304\n          }\n        },\n        {\n          \"encoding\": \"gzip\",\n          \"name\": \"final.nand\",\n          \"path\": \"ab12-0300-r7-m9.nand.gz\",\n          \"role\": \"medium\",\n          \"sha256\": \"e3b16a52e910a3dfbd9048b782411f644bd425b2798212bd2d664ed1558feac8\",\n          \"size\": 250000,\n          \"type\": \"application/gzip\",\n          \"unpacked\": {\n            \"sha256\": \"0a86a008c853fa7bbf29884eea28f529eec8281497abaa314343e92875e3d18d\",\n            \"size\": 2097152\n          }\n        },\n        {\n          \"path\": \"ab12-0300-r7-m9.stamp.json\",\n          \"role\": \"stamp\",\n          \"sha256\": \"7a089d1d0d564cbeed5e2de150258c42604ed8ae58de4443908b1c7319054820\",\n          \"size\": 300,\n          \"type\": \"application/json\"\n        }\n      ],\n      \"id\": \"ab12-0300-r7-m9\",\n      \"kind\": \"flash-image/2\",\n      \"licence\": \"NOASSERTION\",\n      \"notice\": \"Nokia's firmware, offered for use with ngfxe.\",\n      \"requires\": {\n        \"products\": [\n          \"AB-12\"\n        ]\n      },\n      \"title\": \"Test Phone (AB-12), V 01.00\",\n      \"version\": \"01.00\"\n    }\n  ],\n  \"name\": \"Test registry\",\n  \"producer\": {\n    \"name\": \"ngfxe\",\n    \"version\": \"0.1.0\"\n  },\n  \"publisher\": {\n    \"name\": \"Test\"\n  },\n  \"schema\": \"ngfxe.registry/1\",\n  \"sequence\": 1793793600,\n  \"takedown\": \"mailto:takedown@registry.example\",\n  \"terms\": \"https://registry.example/terms\",\n  \"updated\": \"2026-11-04T09:00:00Z\"\n}",
+        "version": "0.1.0"
+      },
+      {
+        "error": null,
+        "images": [
+          {
+            "board": "ab12-0100",
+            "board_title": "a test board",
+            "build": "ab12-0100",
+            "factory": 3,
+            "file": {
+              "encoding": "gzip",
+              "sha256": "4fd795fea15b3263c222d365500789b1cffb70244da5613489b5c6a022f6c78d",
+              "size": 1500000,
+              "url": "ab12-0100-r3-m2.nor.gz"
+            },
+            "firmware": "01.00",
+            "firmware_date": "01-01-26",
+            "hwid": "0100",
+            "id": "ab12-0100-r3-m2",
+            "image": {
+              "sha256": "658e277376893c13dce98bc56b52da4571c3f35519093832a5c953ce5ceda53b",
+              "size": 4194304
+            },
+            "machine_behaviour": 2,
+            "made": "2026-09-25T12:00:00Z",
+            "mirrors": [],
+            "model": "Test Phone",
+            "product": "AB-12",
+            "stamp": {
+              "sha256": "cf903425dcd48f9dfd4016cf30cbc2f9afeda3c633047ea45bf2008d6ee444bf",
+              "size": 300,
+              "url": "ab12-0100-r3-m2.stamp.json"
+            },
+            "stamp_mirrors": []
+          },
+          {
+            "board": "ab12-0100",
+            "build": "ab12-0312",
+            "factory": 7,
+            "file": {
+              "encoding": "gzip",
+              "sha256": "1113662fd78be95296988f36f2c5aa3d459a8ad7628824756d87ca425084eb4f",
+              "size": 1500000,
+              "url": "ab12-0312-r7-m9.nor.gz"
+            },
+            "firmware": "01.00",
+            "hwid": "0100",
+            "id": "ab12-0312-r7-m9",
+            "image": {
+              "sha256": "4e47f8d4f8e12440559e9b0c9f191c2f949a2150ad94dc77b54facd26c75683f",
+              "size": 4194304
+            },
+            "machine_behaviour": 9,
+            "made": "",
+            "media": [
+              {
+                "file": {
+                  "encoding": "gzip",
+                  "sha256": "7811d1df7330978e0d79c7fc9b63f631c07045a2e12c369b571a23499559f15a",
+                  "size": 250000,
+                  "url": "ab12-0312-r7-m9.nand.gz"
+                },
+                "image": {
+                  "sha256": "c615d71e131855dc2b8badf0cdec1fb58ebdac18dd1ebad798de0379e170b567",
+                  "size": 2097152
+                },
+                "name": "final.nand"
+              }
+            ],
+            "mirrors": [],
+            "model": "Test Phone",
+            "procedure": "test-lay",
+            "product": "AB-12",
+            "stamp": {
+              "sha256": "3c949cbb23b7ce66358baa76b25e4364e1b03a556b4cf222f82c621c69220374",
+              "size": 300,
+              "url": "ab12-0312-r7-m9.stamp.json"
+            },
+            "stamp_mirrors": []
+          },
+          {
+            "board": "ab12-0100",
+            "build": "ab12-0313",
+            "factory": 7,
+            "file": {
+              "encoding": "gzip",
+              "sha256": "1227f817347fd9eb1d7ee5e7052ca1c0e99a95c616c249a09397743b0cb9bc1d",
+              "size": 1500000,
+              "url": "ab12-0313-r7-m9.nor.gz"
+            },
+            "firmware": "01.00",
+            "hwid": "0100",
+            "id": "ab12-0313-r7-m9",
+            "image": {
+              "sha256": "34e9d8138e68a0a816922b5243c12a01f55c25a2152bddb7e754dad5f384a7c6",
+              "size": 4194304
+            },
+            "machine_behaviour": 9,
+            "made": "",
+            "media": [
+              {
+                "file": {
+                  "encoding": "gzip",
+                  "sha256": "3213f4deafd60180e8e97ccb8e62c70fecd94efdae55ee49cfb023e1ef7a08c3",
+                  "size": 250000,
+                  "url": "ab12-0313-r7-m9.nand.gz"
+                },
+                "image": {
+                  "sha256": "df384c6ba4e0a24438ae4a585cb266dd16a492e43b66cf9396872ac25c38282c",
+                  "size": 2097152
+                },
+                "name": "final.nand"
+              }
+            ],
+            "mirrors": [],
+            "model": "Test Phone",
+            "procedure": "test-lay",
+            "product": "AB-12",
+            "stamp": {
+              "sha256": "1454baa4d190ec605adef140684386b6ece5232fcdb64735d3ffeb189258c15f",
+              "size": 300,
+              "url": "ab12-0313-r7-m9.stamp.json"
+            },
+            "stamp_mirrors": []
+          }
+        ],
+        "made": "2026-11-04T09:00:00Z",
+        "name": "every way a die of two media is skipped",
+        "parts": [
+          {
+            "text": "{\"entries\":[{\"added\":\"2026-09-25T12:00:00Z\",\"data\":{\"board\":\"ab12-0100\",\"build\":\"ab12-0301\",\"factory\":7,\"firmware\":\"01.00\",\"hwid\":\"0100\",\"machine_behaviour\":9,\"model\":\"Test Phone\",\"procedure\":\"test-lay\",\"product\":\"AB-12\"},\"files\":[{\"encoding\":\"gzip\",\"path\":\"ab12-0301-r7-m9.nor.gz\",\"role\":\"image\",\"sha256\":\"453d53bfd3a088a899e638dceff81cdf6ccf1ac4cfd3770b25d26830604dc5fa\",\"size\":1500000,\"type\":\"application/gzip\",\"unpacked\":{\"sha256\":\"e5e16d786aeb3043657eb0442a3277246abce8f30b006d33b32c1e32b9ea579f\",\"size\":4194304}},{\"encoding\":\"gzip\",\"name\":\"final.nand\",\"path\":\"ab12-0301-r7-m9.nand.gz\",\"role\":\"later\",\"sha256\":\"8710ca2c29c6bd2de7a1a97cf8cd8085276390df43c35c93812624dee141db00\",\"size\":250000,\"type\":\"application/gzip\",\"unpacked\":{\"sha256\":\"14c75f6c3cbe1931fa2f19788b69fe5cefd516b7bd2a35eefadb9f5781b55bc8\",\"size\":2097152}},{\"path\":\"ab12-0301-r7-m9.stamp.json\",\"role\":\"stamp\",\"sha256\":\"2bae9a40253a84f5dff139b45cd1be42e919365d707685046db94b303678f342\",\"size\":300,\"type\":\"application/json\"}],\"id\":\"ab12-0301-r7-m9\",\"kind\":\"flash-image/2\",\"licence\":\"NOASSERTION\",\"requires\":{\"products\":[\"AB-12\"]},\"title\":\"Test Phone (AB-12), V 01.00\"},{\"added\":\"2026-09-25T12:00:00Z\",\"data\":{\"board\":\"ab12-0100\",\"build\":\"ab12-0302\",\"factory\":7,\"firmware\":\"01.00\",\"hwid\":\"0100\",\"machine_behaviour\":9,\"model\":\"Test Phone\",\"procedure\":\"test-lay\",\"product\":\"AB-12\"},\"files\":[{\"encoding\":\"gzip\",\"path\":\"ab12-0302-r7-m9.nor.gz\",\"role\":\"image\",\"sha256\":\"e272f175082700211dbb03a6cb74f1978aa688e4b0486e49112f1900e6b81f06\",\"size\":1500000,\"type\":\"application/gzip\",\"unpacked\":{\"sha256\":\"76c398d870421a568f511b9076e79dd38d2dc75e68e4fdaebf5a46fa92c9e20a\",\"size\":4194304}},{\"path\":\"ab12-0302-r7-m9.stamp.json\",\"role\":\"stamp\",\"sha256\":\"3bd222e2ea5d49e70bf3457f57a4d0cae4252d614320f79908b90fd3b502c6d4\",\"size\":300,\"type\":\"application/json\"}],\"id\":\"ab12-0302-r7-m9\",\"kind\":\"flash-image/2\",\"licence\":\"NOASSERTION\",\"requires\":{\"products\":[\"AB-12\"]},\"title\":\"Test Phone (AB-12), V 01.00\"},{\"added\":\"2026-09-25T12:00:00Z\",\"data\":{\"board\":\"ab12-0100\",\"build\":\"ab12-0303\",\"factory\":7,\"firmware\":\"01.00\",\"hwid\":\"0100\",\"machine_behaviour\":9,\"model\":\"Test Phone\",\"procedure\":\"test-lay\",\"product\":\"AB-12\"},\"files\":[{\"encoding\":\"gzip\",\"path\":\"ab12-0303-r7-m9.nor.gz\",\"role\":\"image\",\"sha256\":\"174806d7d07c193d6d3ffb3a8daaedbfc3d93bc17d93f27a92a08b62af8f3d6c\",\"size\":1500000,\"type\":\"application/gzip\",\"unpacked\":{\"sha256\":\"a96f08bbd510cab5bf2a69ddb0906c3f47601c5709762818e3332e9d4b88f9de\",\"size\":4194304}},{\"encoding\":\"gzip\",\"name\":\"final.nand\",\"path\":\"ab12-0303-r7-m9.nand.gz\",\"role\":\"medium\",\"sha256\":\"df0c8cec70bfe9bb6e0dd823cafe1a3a664dfa73ebb3934be483b8413b09c1a5\",\"size\":250000,\"type\":\"application/gzip\",\"unpacked\":{\"sha256\":\"12b44747fe311e62e86f44ce7e1a6a887fec57f1bbd152e1f4989e0dea578242\",\"size\":2097152}}],\"id\":\"ab12-0303-r7-m9\",\"kind\":\"flash-image/2\",\"licence\":\"NOASSERTION\",\"requires\":{\"products\":[\"AB-12\"]},\"title\":\"Test Phone (AB-12), V 01.00\"},{\"added\":\"2026-09-25T12:00:00Z\",\"data\":{\"board\":\"ab12-0100\",\"build\":\"ab12-0304\",\"factory\":7,\"firmware\":\"01.00\",\"hwid\":\"0100\",\"machine_behaviour\":9,\"model\":\"Test Phone\",\"procedure\":\"test-lay\",\"product\":\"AB-12\"},\"files\":[{\"encoding\":\"gzip\",\"path\":\"ab12-0304-r7-m9.nor.gz\",\"role\":\"image\",\"sha256\":\"d6eb0e108164802fdd7274972b6a7d4324a709ead679389f51494688f57d01eb\",\"size\":1500000,\"type\":\"application/gzip\",\"unpacked\":{\"sha256\":\"833aa14eba8cf613133ebd81939e36492e1578d8860b408355aa0a0d524884a7\",\"size\":4194304}},{\"encoding\":\"gzip\",\"name\":\"final.nor\",\"path\":\"ab12-0304-r7-m9.nand.gz\",\"role\":\"medium\",\"sha256\":\"e0e5ad41b06bee9cf2e7f33efa98ea9e6cfcecfad9243b6a9e71197a6d343bb8\",\"size\":250000,\"type\":\"application/gzip\",\"unpacked\":{\"sha256\":\"985bf7abf304ab9ea0a5d886a5e6b324d88c26f3d4bab581b2e3c5181ed42611\",\"size\":2097152}},{\"path\":\"ab12-0304-r7-m9.stamp.json\",\"role\":\"stamp\",\"sha256\":\"7d4087ea4071e2d4816b09e6322f47bd30c2a7b86066c811dd535328b9f68458\",\"size\":300,\"type\":\"application/json\"}],\"id\":\"ab12-0304-r7-m9\",\"kind\":\"flash-image/2\",\"licence\":\"NOASSERTION\",\"requires\":{\"products\":[\"AB-12\"]},\"title\":\"Test Phone (AB-12), V 01.00\"},{\"added\":\"2026-09-25T12:00:00Z\",\"data\":{\"board\":\"ab12-0100\",\"build\":\"ab12-0305\",\"factory\":7,\"firmware\":\"01.00\",\"hwid\":\"0100\",\"machine_behaviour\":9,\"model\":\"Test Phone\",\"procedure\":\"test-lay\",\"product\":\"AB-12\"},\"files\":[{\"encoding\":\"gzip\",\"path\":\"ab12-0305-r7-m9.nor.gz\",\"role\":\"image\",\"sha256\":\"7a5a7c3f6ac45bf3973c9da3cdf1b9627b8eb1fe92231c3c00ab48085859ca91\",\"size\":1500000,\"type\":\"application/gzip\",\"unpacked\":{\"sha256\":\"876b83a9e10007754ff3720c3609e5e5155d20acb5b54223546f05cc3e831379\",\"size\":4194304}},{\"name\":\"final.nand\",\"path\":\"ab12-0305-r7-m9.nand.gz\",\"role\":\"medium\",\"sha256\":\"1112711efb0a9ff4015c53213d00b7441c6802c246e3b8cfce658bac1e69b687\",\"size\":250000,\"type\":\"application/gzip\"},{\"path\":\"ab12-0305-r7-m9.stamp.json\",\"role\":\"stamp\",\"sha256\":\"f511a70b3cc6e3a139d6203c905819f97d13518c6b79269105ba6d6724cc0ef4\",\"size\":300,\"type\":\"application/json\"}],\"id\":\"ab12-0305-r7-m9\",\"kind\":\"flash-image/2\",\"licence\":\"NOASSERTION\",\"requires\":{\"products\":[\"AB-12\"]},\"title\":\"Test Phone (AB-12), V 01.00\"},{\"added\":\"2026-09-25T12:00:00Z\",\"data\":{\"board\":\"ab12-0100\",\"build\":\"ab12-0306\",\"factory\":7,\"firmware\":\"01.00\",\"hwid\":\"0100\",\"machine_behaviour\":9,\"model\":\"Test Phone\",\"procedure\":null,\"product\":\"AB-12\"},\"files\":[{\"encoding\":\"gzip\",\"path\":\"ab12-0306-r7-m9.nor.gz\",\"role\":\"image\",\"sha256\":\"15bb6e5d91fd27a4239fea0d6d00d7fc067f620df684ca45ade8c8aff0dd1c7e\",\"size\":1500000,\"type\":\"application/gzip\",\"unpacked\":{\"sha256\":\"c6e84e135062963e7c35f4c6753a4d65bf0b298c858e060c27431f12ae9f535f\",\"size\":4194304}},{\"encoding\":\"gzip\",\"name\":\"final.nand\",\"path\":\"ab12-0306-r7-m9.nand.gz\",\"role\":\"medium\",\"sha256\":\"f301c1c8822fd098bf9afe417841886faaefd70ece30a5d9d37b80b74f9895cc\",\"size\":250000,\"type\":\"application/gzip\",\"unpacked\":{\"sha256\":\"5a7e7295c9c084a782e3e12aa513b7d70e84aa4cdca030e30ffb956a74c55b65\",\"size\":2097152}},{\"path\":\"ab12-0306-r7-m9.stamp.json\",\"role\":\"stamp\",\"sha256\":\"bf07c40ce82ca2eed7a2135b98e9baddf47dcfe318bee0c289f968318efad356\",\"size\":300,\"type\":\"application/json\"}],\"id\":\"ab12-0306-r7-m9\",\"kind\":\"flash-image/2\",\"licence\":\"NOASSERTION\",\"requires\":{\"products\":[\"AB-12\"]},\"title\":\"Test Phone (AB-12), V 01.00\"},{\"added\":\"2026-09-25T12:00:00Z\",\"data\":{\"board\":\"ab12-0100\",\"build\":\"ab12-0307\",\"factory\":7,\"firmware\":\"01.00\",\"hwid\":\"0100\",\"machine_behaviour\":9,\"model\":\"Test Phone\",\"procedure\":\"other-lay\",\"product\":\"AB-12\"},\"files\":[{\"encoding\":\"gzip\",\"path\":\"ab12-0307-r7-m9.nor.gz\",\"role\":\"image\",\"sha256\":\"49c9a520ac22e3c08bd406d97662833d5509c50b8bf3fa06eb9a468159efa92e\",\"size\":1500000,\"type\":\"application/gzip\",\"unpacked\":{\"sha256\":\"0f1cbe2859f1e51c7916158c038769e5fce82168f8ba9d8e656c4dae6c4262d0\",\"size\":4194304}},{\"encoding\":\"gzip\",\"name\":\"final.nand\",\"path\":\"ab12-0307-r7-m9.nand.gz\",\"role\":\"medium\",\"sha256\":\"ddab0def6943109f33c5a98570e772d5492b431a6de4554d7d3a6e0f11e790aa\",\"size\":250000,\"type\":\"application/gzip\",\"unpacked\":{\"sha256\":\"746a637edff457e876d5ed219a2fd80f5a0edfaab44db52affb37832341415af\",\"size\":2097152}},{\"path\":\"ab12-0307-r7-m9.stamp.json\",\"role\":\"stamp\",\"sha256\":\"dbbfd6b74909577df182bfd04313cab0a3109f8ad4b4fb3c78a48cdc5e87d9d4\",\"size\":300,\"type\":\"application/json\"}],\"id\":\"ab12-0307-r7-m9\",\"kind\":\"flash-image/2\",\"licence\":\"NOASSERTION\",\"requires\":{\"products\":[\"AB-12\"]},\"title\":\"Test Phone (AB-12), V 01.00\"},{\"added\":\"2026-09-25T12:00:00Z\",\"data\":{\"board\":\"ab12-0100\",\"build\":\"ab12-0308\",\"factory\":7,\"firmware\":\"01.00\",\"hwid\":\"0100\",\"machine_behaviour\":9,\"model\":\"Test Phone\",\"procedure\":\"test-lay\",\"product\":\"AB-12\"},\"files\":[{\"encoding\":\"gzip\",\"path\":\"ab12-0308-r7-m9.nor.gz\",\"role\":\"image\",\"sha256\":\"05f53396ddefb7029edc819b29165bd4c2034b07c2612c52685b6327e4c80a10\",\"size\":1500000,\"type\":\"application/gzip\",\"unpacked\":{\"sha256\":\"737e643a0c34d178d2e4319aaa09e77f4731c038f4b36f34a5d86a01c6d5fd07\",\"size\":4194304}},{\"encoding\":\"gzip\",\"name\":\"final.nand\",\"path\":\"ab12-0308-r7-m9.nand.gz\",\"role\":\"medium\",\"sha256\":\"ef1fb3a616cc377e2edde39097e01670e55c02ed8b264f732a5c488c2846c8d6\",\"size\":250000,\"type\":\"application/gzip\",\"unpacked\":{\"sha256\":\"c666bc762a756060910bbdc3c18e130cc79e7c71eddc547726ff12f120cd6efa\",\"size\":2097152}},{\"encoding\":\"gzip\",\"name\":\"final.nand\",\"path\":\"ab12-0308-r7-m9.nand.gz\",\"role\":\"medium\",\"sha256\":\"ef1fb3a616cc377e2edde39097e01670e55c02ed8b264f732a5c488c2846c8d6\",\"size\":250000,\"type\":\"application/gzip\",\"unpacked\":{\"sha256\":\"c666bc762a756060910bbdc3c18e130cc79e7c71eddc547726ff12f120cd6efa\",\"size\":2097152}},{\"path\":\"ab12-0308-r7-m9.stamp.json\",\"role\":\"stamp\",\"sha256\":\"3b7ebeddfb93434872ee5253ac3ab469025940a09b56506e04889bd6ac508417\",\"size\":300,\"type\":\"application/json\"}],\"id\":\"ab12-0308-r7-m9\",\"kind\":\"flash-image/2\",\"licence\":\"NOASSERTION\",\"requires\":{\"products\":[\"AB-12\"]},\"title\":\"Test Phone (AB-12), V 01.00\"},{\"added\":\"2026-09-25T12:00:00Z\",\"data\":{\"board\":\"ab12-0100\",\"build\":\"ab12-0309\",\"factory\":7,\"firmware\":\"01.00\",\"hwid\":\"0100\",\"machine_behaviour\":9,\"model\":\"Test Phone\",\"procedure\":\"test-lay\",\"product\":\"AB-12\"},\"files\":[{\"encoding\":\"gzip\",\"path\":\"ab12-0309-r7-m9.nor.gz\",\"role\":\"image\",\"sha256\":\"8e2541bc24acd011f8a4ecd53bc095f2a156b8c9431f8d64a2c5334b0332b2e2\",\"size\":1500000,\"type\":\"application/gzip\",\"unpacked\":{\"sha256\":\"53c117710180ddabe65d1d3272ab7f70090e2b82045d54a6c6487572060100f5\",\"size\":4194304}},{\"encoding\":\"gzip\",\"name\":\"final.nand\",\"path\":\"ab12-0309-r7-m9.nand.gz\",\"role\":\"medium\",\"sha256\":\"85a1fa73fb579f29aa2002fb984fa797fc57c931a9f9d4294712338d94007c8a\",\"size\":250000,\"type\":\"application/gzip\",\"unpacked\":{\"sha256\":\"bbb91f9b438c0fb06d80f0c8b5f00ce4a20d8eba423a2a23516258c05fc88502\",\"size\":67108865}},{\"path\":\"ab12-0309-r7-m9.stamp.json\",\"role\":\"stamp\",\"sha256\":\"bbc65ff70859d59c44c4e14a84bf2570170567dc40b9cfad83ef1c68875b3493\",\"size\":300,\"type\":\"application/json\"}],\"id\":\"ab12-0309-r7-m9\",\"kind\":\"flash-image/2\",\"licence\":\"NOASSERTION\",\"requires\":{\"products\":[\"AB-12\"]},\"title\":\"Test Phone (AB-12), V 01.00\"},{\"added\":\"2026-09-25T12:00:00Z\",\"data\":{\"board\":\"ab12-0100\",\"build\":\"ab12-0310\",\"factory\":7,\"firmware\":\"01.00\",\"hwid\":\"0100\",\"machine_behaviour\":9,\"model\":\"Test Phone\",\"procedure\":\"test-lay\",\"product\":\"AB-12\"},\"files\":[{\"encoding\":\"gzip\",\"path\":\"ab12-0310-r7-m9.nor.gz\",\"role\":\"image\",\"sha256\":\"f2cc3e43588875bdf1d98cc9e4a352b9bd27b97722969d88b0a22ce5ceba210c\",\"size\":1500000,\"type\":\"application/gzip\",\"unpacked\":{\"sha256\":\"694e894eca5a5137876f79d42cb168652248c8d4fce6f3fc5ec8b69ca0b9a175\",\"size\":4194304}},{\"encoding\":\"gzip\",\"name\":\"final.nand\",\"path\":\"ab12-0310-r7-m9.nand.gz\",\"role\":\"medium\",\"sha256\":\"3c6c8f60001c4468693b0ea6658fc3effb1616ba7dd2db015c66f8563c5e00f6\",\"size\":250000,\"type\":\"application/gzip\",\"unpacked\":{\"sha256\":\"f5e3aa39ca78548ea2582dcc0e9f8048bec8454731fff1b8b048353565f428e1\",\"size\":2097152}},{\"path\":\"ab12-0310-r7-m9.stamp.json\",\"role\":\"stamp\",\"sha256\":\"bb709eb83a4e2d651d5a3eb2b9074052a29950cd1ff1898a04678d0ea644bc61\",\"size\":300,\"type\":\"application/json\"}],\"id\":\"ab12-0310-r7-m9\",\"kind\":\"flash-image/2\",\"licence\":\"NOASSERTION\",\"requires\":{\"ngfxe\":\"99.0.0\",\"products\":[\"AB-12\"]},\"title\":\"Test Phone (AB-12), V 01.00\"},{\"added\":\"2026-09-25T12:00:00Z\",\"data\":{\"board\":\"ab12-0100\",\"build\":\"ab12-0311\",\"factory\":7,\"firmware\":\"01.00\",\"hwid\":\"0100\",\"machine_behaviour\":9,\"model\":\"Test Phone\",\"procedure\":\"test-lay\",\"product\":\"AB-12\"},\"files\":[{\"encoding\":\"gzip\",\"path\":\"ab12-0311-r7-m9.nor.gz\",\"role\":\"image\",\"sha256\":\"c440dbe8a5dd77b566949977336b371d2643cc636df7bbf028ce98d67562a2de\",\"size\":1500000,\"type\":\"application/gzip\",\"unpacked\":{\"sha256\":\"bfe57f51279f88655a450e3d3cf21760c5147ee7f1a1bbce0c5dd42e4962fcc7\",\"size\":4194304}},{\"encoding\":\"gzip\",\"name\":\"final.nand\",\"path\":\"ab12-0311-r7-m9.nand.gz\",\"role\":\"medium\",\"sha256\":\"83df4044da0083602f5b91c4f2f80a3ac536cbf9e4e97f1c7c6225f1b799bd2f\",\"size\":250000,\"type\":\"application/gzip\",\"unpacked\":{\"sha256\":\"45d9cf75d8e3bad71a50e030f30941818ac5a7ca214e01b77436770c21d0873a\",\"size\":2097152}},{\"path\":\"ab12-0311-r7-m9.stamp.json\",\"role\":\"stamp\",\"sha256\":\"b07e250e448314a2aa0ce626090f2ed4c451ee1e3a551a8ddba7410625f4af3d\",\"size\":300,\"type\":\"application/json\"}],\"id\":\"ab12-0311-r7-m9\",\"kind\":\"flash-image/3\",\"licence\":\"NOASSERTION\",\"requires\":{\"products\":[\"AB-12\"]},\"title\":\"Test Phone (AB-12), V 01.00\"},{\"added\":\"2026-09-25T12:00:00Z\",\"data\":{\"board\":\"ab12-0100\",\"build\":\"ab12-0312\",\"factory\":7,\"firmware\":\"01.00\",\"hwid\":\"0100\",\"machine_behaviour\":9,\"model\":\"Test Phone\",\"procedure\":\"test-lay\",\"product\":\"AB-12\"},\"files\":[{\"encoding\":\"gzip\",\"path\":\"ab12-0312-r7-m9.nor.gz\",\"role\":\"image\",\"sha256\":\"1113662fd78be95296988f36f2c5aa3d459a8ad7628824756d87ca425084eb4f\",\"size\":1500000,\"type\":\"application/gzip\",\"unpacked\":{\"sha256\":\"4e47f8d4f8e12440559e9b0c9f191c2f949a2150ad94dc77b54facd26c75683f\",\"size\":4194304}},{\"encoding\":\"gzip\",\"name\":\"final.nand\",\"path\":\"ab12-0312-r7-m9.nand.gz\",\"role\":\"medium\",\"sha256\":\"7811d1df7330978e0d79c7fc9b63f631c07045a2e12c369b571a23499559f15a\",\"size\":250000,\"type\":\"application/gzip\",\"unpacked\":{\"sha256\":\"c615d71e131855dc2b8badf0cdec1fb58ebdac18dd1ebad798de0379e170b567\",\"size\":2097152}},{\"path\":\"ab12-0312-r7-m9.stamp.json\",\"role\":\"stamp\",\"sha256\":\"3c949cbb23b7ce66358baa76b25e4364e1b03a556b4cf222f82c621c69220374\",\"size\":300,\"type\":\"application/json\"}],\"id\":\"ab12-0312-r7-m9\",\"kind\":\"flash-image/2\",\"licence\":\"NOASSERTION\",\"requires\":{\"products\":[\"AB-12\"]},\"title\":\"Test Phone (AB-12), V 01.00\"},{\"added\":\"2026-09-25T12:00:00Z\",\"data\":{\"board\":\"ab12-0100\",\"build\":\"ab12-0313\",\"factory\":7,\"firmware\":\"01.00\",\"hwid\":\"0100\",\"machine_behaviour\":9,\"model\":\"Test Phone\",\"procedure\":\"test-lay\",\"product\":\"AB-12\"},\"files\":[{\"encoding\":\"gzip\",\"path\":\"ab12-0313-r7-m9.nor.gz\",\"role\":\"image\",\"sha256\":\"1227f817347fd9eb1d7ee5e7052ca1c0e99a95c616c249a09397743b0cb9bc1d\",\"size\":1500000,\"type\":\"application/gzip\",\"unpacked\":{\"sha256\":\"34e9d8138e68a0a816922b5243c12a01f55c25a2152bddb7e754dad5f384a7c6\",\"size\":4194304}},{\"encoding\":\"gzip\",\"name\":\"final.nand\",\"path\":\"ab12-0313-r7-m9.nand.gz\",\"role\":\"medium\",\"sha256\":\"3213f4deafd60180e8e97ccb8e62c70fecd94efdae55ee49cfb023e1ef7a08c3\",\"size\":250000,\"type\":\"application/gzip\",\"unpacked\":{\"sha256\":\"df384c6ba4e0a24438ae4a585cb266dd16a492e43b66cf9396872ac25c38282c\",\"size\":2097152}},{\"path\":\"ab12-0313-r7-m9.stamp.json\",\"role\":\"stamp\",\"sha256\":\"1454baa4d190ec605adef140684386b6ece5232fcdb64735d3ffeb189258c15f\",\"size\":300,\"type\":\"application/json\"},{\"optional\":true,\"path\":\"s.gz\",\"role\":\"state\",\"sha256\":\"9999999999999999999999999999999999999999999999999999999999999999\",\"size\":9,\"type\":\"application/gzip\"}],\"id\":\"ab12-0313-r7-m9\",\"kind\":\"flash-image/2\",\"licence\":\"NOASSERTION\",\"requires\":{\"products\":[\"AB-12\"]},\"title\":\"Test Phone (AB-12), V 01.00\"},{\"added\":\"2026-09-25T12:00:00Z\",\"data\":{\"board\":\"ab12-0100\",\"build\":\"ab12-0314\",\"factory\":7,\"firmware\":\"01.00\",\"hwid\":\"0100\",\"machine_behaviour\":9,\"model\":\"Test Phone\",\"procedure\":\"test-lay\",\"product\":\"AB-12\"},\"files\":[{\"encoding\":\"gzip\",\"path\":\"ab12-0314-r7-m9.nor.gz\",\"role\":\"image\",\"sha256\":\"becb115407d4d6e999ebc661d7a1f8c7fca7c435e348958f34bfb342a0fa27ea\",\"size\":1500000,\"type\":\"application/gzip\",\"unpacked\":{\"sha256\":\"0226b2023de61f486d0802141d22edda47f1462a1a6a21aec3af21f73d8844ce\",\"size\":4194304}},{\"encoding\":\"gzip\",\"name\":\"final.nand\",\"path\":\"ab12-0314-r7-m9.nand.gz\",\"role\":\"medium\",\"sha256\":\"5acaae257615e7ef6d34ea0e5d0b1cd8fd92d8a38dc749055044ca3387f8ad46\",\"size\":250000,\"type\":\"application/gzip\",\"unpacked\":{\"sha256\":\"cc1f103dc4368112875a1dd7365b9e5cacbfa8a2b93ecc679c609c7e68f4fdf8\",\"size\":2097152}},{\"path\":\"ab12-0314-r7-m9.stamp.json\",\"role\":\"stamp\",\"sha256\":\"41246c35b6d8eb20d7c4edac21aa04998fdfc9e64b696c35530463ba300138e6\",\"size\":300,\"type\":\"application/json\"},{\"optional\":false,\"path\":\"s.gz\",\"role\":\"state\",\"sha256\":\"9999999999999999999999999999999999999999999999999999999999999999\",\"size\":9,\"type\":\"application/gzip\"}],\"id\":\"ab12-0314-r7-m9\",\"kind\":\"flash-image/2\",\"licence\":\"NOASSERTION\",\"requires\":{\"products\":[\"AB-12\"]},\"title\":\"Test Phone (AB-12), V 01.00\"},{\"added\":\"2026-09-25T12:00:00Z\",\"data\":{\"board\":\"ab12-0100\",\"build\":\"ab12-0315\",\"factory\":7,\"firmware\":\"01.00\",\"hwid\":\"0100\",\"machine_behaviour\":9,\"model\":\"Test Phone\",\"procedure\":\"test-lay\",\"product\":\"AB-12\"},\"files\":[{\"encoding\":\"gzip\",\"path\":\"ab12-0315-r7-m9.nor.gz\",\"role\":\"image\",\"sha256\":\"70dbb1357ba2c4346737da1a3ba4eabc5e5ac7cfd59b358d8775f900b8bf197c\",\"size\":1500000,\"type\":\"application/gzip\",\"unpacked\":{\"sha256\":\"a40f65d35344483f0b5f6b24a02eea3a144aaf76c7c3ad6ebb212837dcbcc1bd\",\"size\":4194304}},{\"encoding\":\"gzip\",\"name\":\"final.nand\",\"path\":\"ab12-0315-r7-m9.nand.gz\",\"role\":\"medium\",\"sha256\":\"ca4fc6349ca7d9fb9de533bc966bf29be51049dc6089e61857e304f41c4af8ff\",\"size\":250000,\"type\":\"application/gzip\",\"unpacked\":{\"sha256\":\"6636a9162ed4699d2455438bb5a4045eb6f3005f69af3d9650b9f07f9ea7bf40\",\"size\":2097152}},{\"path\":\"ab12-0315-r7-m9.stamp.json\",\"role\":\"stamp\",\"sha256\":\"b0620066cc8ccdf8844cbef9803246bcd49e44cd2316cf64ebf1c957fce01eb7\",\"size\":300,\"type\":\"application/json\"},{\"optional\":\"yes\",\"path\":\"s.gz\",\"role\":\"state\",\"sha256\":\"9999999999999999999999999999999999999999999999999999999999999999\",\"size\":9,\"type\":\"application/gzip\"}],\"id\":\"ab12-0315-r7-m9\",\"kind\":\"flash-image/2\",\"licence\":\"NOASSERTION\",\"requires\":{\"products\":[\"AB-12\"]},\"title\":\"Test Phone (AB-12), V 01.00\"},{\"added\":\"2026-09-25T12:00:00Z\",\"data\":{\"board\":\"ab12-0100\",\"build\":\"ab12-0316\",\"factory\":7,\"firmware\":\"01.00\",\"hwid\":\"0100\",\"machine_behaviour\":9,\"model\":\"Test Phone\",\"procedure\":\"test-lay\",\"product\":\"AB-12\"},\"files\":[{\"encoding\":\"gzip\",\"path\":\"ab12-0316-r7-m9.nor.gz\",\"role\":\"image\",\"sha256\":\"e210ae1683a9e4c8f1ac734b1bad2dc8feae48f0559b5bd8e2f09974a1ddacdf\",\"size\":1500000,\"type\":\"application/gzip\",\"unpacked\":{\"sha256\":\"cc8e533a3b1e5bae093c2066ce86a62312b3b2b1eb4895d09aa066472c8bd1f7\",\"size\":4194304}},{\"encoding\":\"gzip\",\"name\":\"final.nand\",\"optional\":true,\"path\":\"ab12-0316-r7-m9.nand.gz\",\"role\":\"medium\",\"sha256\":\"67e4780899ff6fbeed065b994ce231cb53af3a4883ef258a480c5c591faf11ef\",\"size\":250000,\"type\":\"application/gzip\",\"unpacked\":{\"sha256\":\"fd6abaa37c7400eef42b4c4468420c3a225b0d2633b276c37413e62039c97113\",\"size\":2097152}},{\"path\":\"ab12-0316-r7-m9.stamp.json\",\"role\":\"stamp\",\"sha256\":\"f0773e023977f04a2407de5e6e30734ee9e63a524d15e5aa04dfa4033f3d0d04\",\"size\":300,\"type\":\"application/json\"}],\"id\":\"ab12-0316-r7-m9\",\"kind\":\"flash-image/2\",\"licence\":\"NOASSERTION\",\"requires\":{\"products\":[\"AB-12\"]},\"title\":\"Test Phone (AB-12), V 01.00\"}],\"schema\":\"ngfxe.registry.part/1\"}\n",
+            "url": "part-d4d24bfe6912f7ec19666ddec270dd1f2df40dbedc49663681578d781ee31ba5.json"
+          }
+        ],
+        "registry": {
+          "homepage": "",
+          "name": "Test registry",
+          "parts": [
+            "part-d4d24bfe6912f7ec19666ddec270dd1f2df40dbedc49663681578d781ee31ba5.json"
+          ],
+          "publisher": "Test",
+          "sequence": 1793793600,
+          "signing": null,
+          "takedown": "mailto:takedown@registry.example",
+          "terms": "https://registry.example/terms"
+        },
+        "skipped": [
+          "ab12-0315-r7-m9: files[3]: the field `optional` is not true or false",
+          "ab12-0301-r7-m9: it needs a file of role `later`, which this ngfxe does not know",
+          "ab12-0302-r7-m9: it has no `medium`: a die of one medium is a `flash-image/1`",
+          "ab12-0303-r7-m9: it has no stamp: a die of more than one medium has one",
+          "ab12-0304-r7-m9: medium `final.nor` is not a name beside the die (`final.nand`)",
+          "ab12-0305-r7-m9: its medium `final.nand` is not one gzip member (`encoding` `gzip`)",
+          "ab12-0306-r7-m9: missing field `data.procedure`",
+          "ab12-0307-r7-m9: its lay `other-lay` is none this ngfxe runs",
+          "ab12-0308-r7-m9: medium `final.nand` is listed twice",
+          "ab12-0309-r7-m9: final.nand.image.size 67108865 is not 1 to 67108864 bytes",
+          "ab12-0310-r7-m9: needs ngfxe 99.0.0 or later",
+          "ab12-0311-r7-m9: `flash-image/3` is a kind this ngfxe does not read",
+          "ab12-0314-r7-m9: it needs a file of role `state`, which this ngfxe does not know",
+          "ab12-0316-r7-m9: its `medium` is marked optional: a die is never laid without it"
+        ],
+        "text": "{\n  \"entries\": [\n    {\n      \"added\": \"2026-09-25T12:00:00Z\",\n      \"data\": {\n        \"board\": \"ab12-0100\",\n        \"board_title\": \"a test board\",\n        \"build\": \"ab12-0100\",\n        \"factory\": 3,\n        \"firmware\": \"01.00\",\n        \"firmware_date\": \"01-01-26\",\n        \"hwid\": \"0100\",\n        \"machine_behaviour\": 2,\n        \"made\": \"2026-09-25T12:00:00Z\",\n        \"model\": \"Test Phone\",\n        \"product\": \"AB-12\"\n      },\n      \"files\": [\n        {\n          \"encoding\": \"gzip\",\n          \"path\": \"ab12-0100-r3-m2.nor.gz\",\n          \"role\": \"image\",\n          \"sha256\": \"4fd795fea15b3263c222d365500789b1cffb70244da5613489b5c6a022f6c78d\",\n          \"size\": 1500000,\n          \"type\": \"application/gzip\",\n          \"unpacked\": {\n            \"sha256\": \"658e277376893c13dce98bc56b52da4571c3f35519093832a5c953ce5ceda53b\",\n            \"size\": 4194304\n          }\n        },\n        {\n          \"path\": \"ab12-0100-r3-m2.stamp.json\",\n          \"role\": \"stamp\",\n          \"sha256\": \"cf903425dcd48f9dfd4016cf30cbc2f9afeda3c633047ea45bf2008d6ee444bf\",\n          \"size\": 300,\n          \"type\": \"application/json\"\n        }\n      ],\n      \"id\": \"ab12-0100-r3-m2\",\n      \"kind\": \"flash-image/1\",\n      \"licence\": \"NOASSERTION\",\n      \"notice\": \"Nokia's firmware, offered for use with ngfxe.\",\n      \"requires\": {\n        \"products\": [\n          \"AB-12\"\n        ]\n      },\n      \"title\": \"Test Phone (AB-12), V 01.00\",\n      \"version\": \"01.00\"\n    }\n  ],\n  \"name\": \"Test registry\",\n  \"parts\": [\n    {\n      \"kinds\": [\n        \"flash-image/2\"\n      ],\n      \"sha256\": \"d4d24bfe6912f7ec19666ddec270dd1f2df40dbedc49663681578d781ee31ba5\",\n      \"size\": 18278,\n      \"url\": \"part-d4d24bfe6912f7ec19666ddec270dd1f2df40dbedc49663681578d781ee31ba5.json\"\n    }\n  ],\n  \"producer\": {\n    \"name\": \"ngfxe\",\n    \"version\": \"0.1.0\"\n  },\n  \"publisher\": {\n    \"name\": \"Test\"\n  },\n  \"schema\": \"ngfxe.registry/1\",\n  \"sequence\": 1793793600,\n  \"takedown\": \"mailto:takedown@registry.example\",\n  \"terms\": \"https://registry.example/terms\",\n  \"updated\": \"2026-11-04T09:00:00Z\"\n}",
+        "version": "0.1.0"
+      }
+    ],
+    "opens": [
+      {
+        "error": null,
+        "got": "H4sIAAAAAAAC/+3M1yoFAAAGYDMzMzNEiJCZmZm99yZEiBAOmZnZe++dmZkZIkTIzMzM3nvfHDf/W/A9wEck/vvLAgjRiel5pTXNnf2jU/Or24fnd68/VAxsPIJiMkoaeqY2zp5+wRFxKdlFlQ1tPUMTs0sbeyfXT5/ktMyc/CKS8qraRpYObt4BhJikjPyyWjQ7Rxf3byRolDX1zWxd0BRXNbb3DqN5/qKgY+FCY+Xo7hMYhqZrYGx6YQ0NIzuvkLgsGv+QyPjUHDRzy5v7pzdoRKUU1HSM0SRnFpTXtaA5vnx4J6VGo2Vgbufqhaa6qaNvZBLNNyU9K7cAGicP36DwWDSD4zOL67toOPiEJeRU0IRGJaTllqBZ2To4u31BI62ormtijSarsKK+tRvN1eMHGQ0TGkML+191qQ26hAMAAA==",
+        "is": "52f126bac0537281b2c72379bfee4c967fc353484d4e60b633c991357ab0e37b",
+        "medium": {
+          "file": {
+            "encoding": "gzip",
+            "sha256": "d5ff8727c0d0f6dc232068502991524c4388366520b1ec5426d4a126ad7ea95a",
+            "size": 322,
+            "url": "ab12-0300-r7-m9.nand.gz"
+          },
+          "image": {
+            "sha256": "52f126bac0537281b2c72379bfee4c967fc353484d4e60b633c991357ab0e37b",
+            "size": 900
+          },
+          "name": "final.nand"
+        },
+        "name": "the member"
+      },
+      {
+        "error": null,
+        "got": "//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////9tdHuCiZCXnqattLvCydDX3uXs8/oHDhUcIyoxOD9GTVRbY2pxeH+GjZSboqmwt7/GzdTb4unw9wMKERggJy41PENKUVhfZm10fIOKkZifpq20u8LJ0Njf5u30AAcOFRwjKjE5QEdOVVxjanF4f4aNlZyjqrG4v8bN1Nvi6fH4BAsSGSAnLjU8Q0pSWWBnbnV8g4qRmJ+mrrW8w8rR2N/m7fQABw8WHSQrMjlAR05VXGNrcnmAh46VnKOqsbi/x87V3OPq8fgECxIZICgvNj1ES1JZYGdudXyEi5KZoKeutbzDytHY4Ofu9QEIDxYdJCsyOUFIT1ZdZGtyeYCHjpWdpKuyucDHztXc4+rx+QUMExohKC82PURLUlphaG92fYSLkpmgp662vcTL0tng5+71AQgPFx4lLDM6QUhPVl1ka3N6gYiPlp2kq7K5wMfP1t3k6/L5BQwTGiEoMDc+RUxTWmFob3Z9hIyTmqGor7a9xMvS2eDo7/YCCRAXHiUsMzpBSVBX",
+        "is": "52f126bac0537281b2c72379bfee4c967fc353484d4e60b633c991357ab0e37b",
+        "medium": {
+          "file": {
+            "encoding": "gzip",
+            "sha256": "d5ff8727c0d0f6dc232068502991524c4388366520b1ec5426d4a126ad7ea95a",
+            "size": 322,
+            "url": "ab12-0300-r7-m9.nand.gz"
+          },
+          "image": {
+            "sha256": "52f126bac0537281b2c72379bfee4c967fc353484d4e60b633c991357ab0e37b",
+            "size": 900
+          },
+          "name": "final.nand"
+        },
+        "name": "the medium, inflated on the way"
+      },
+      {
+        "error": "the other medium's file's SHA-256 is ee28f3d9aa3fb750973589c4d91867ffcdcc9bb0de037e1f040988953111c9f9; the manifest says d5ff8727c0d0f6dc232068502991524c4388366520b1ec5426d4a126ad7ea95a",
+        "got": "H4sIAAAAAAAC/+3M1yoFAAAGYDMzMzNEiJCZmZm95yZEiBAOmZnZe++dmZkZIkTIzMzM3nvfHDf/W/A9wEck/vvLAgjRiel5pTXNnf2jU/Or24fnd68/VAxsPIJiMkoaeqY2zp5+wRFxKdlFlQ1tPUMTs0sbeyfXT5/ktMyc/CKS8qraRpYObt4BhJikjPyyWjQ7Rxf3byRolDX1zWxd0BRXNbb3DqN5/qKgY+FCY+Xo7hMYhqZrYGx6YQ0NIzuvkLgsGv+QyPjUHDRzy5v7pzdoRKUU1HSM0SRnFpTXtaA5vnx4J6VGo2Vgbufqhaa6qaNvZBLNNyU9K7cAGicP36DwWDSD4zOL67toOPiEJeRU0IRGJaTllqBZ2To4u31BI62ormtijSarsKK+tRvN1eMHGQ0TGkML+191qQ26hAMAAA==",
+        "is": null,
+        "medium": {
+          "file": {
+            "encoding": "gzip",
+            "sha256": "d5ff8727c0d0f6dc232068502991524c4388366520b1ec5426d4a126ad7ea95a",
+            "size": 322,
+            "url": "ab12-0300-r7-m9.nand.gz"
+          },
+          "image": {
+            "sha256": "52f126bac0537281b2c72379bfee4c967fc353484d4e60b633c991357ab0e37b",
+            "size": 900
+          },
+          "name": "final.nand"
+        },
+        "name": "the member with a byte changed"
+      },
+      {
+        "error": "the other medium's SHA-256 is 52f126bac0537281b2c72379bfee4c967fc353484d4e60b633c991357ab0e37b; the manifest says 0000000000000000000000000000000000000000000000000000000000000000",
+        "got": "H4sIAAAAAAAC/+3M1yoFAAAGYDMzMzNEiJCZmZm99yZEiBAOmZnZe++dmZkZIkTIzMzM3nvfHDf/W/A9wEck/vvLAgjRiel5pTXNnf2jU/Or24fnd68/VAxsPIJiMkoaeqY2zp5+wRFxKdlFlQ1tPUMTs0sbeyfXT5/ktMyc/CKS8qraRpYObt4BhJikjPyyWjQ7Rxf3byRolDX1zWxd0BRXNbb3DqN5/qKgY+FCY+Xo7hMYhqZrYGx6YQ0NIzuvkLgsGv+QyPjUHDRzy5v7pzdoRKUU1HSM0SRnFpTXtaA5vnx4J6VGo2Vgbufqhaa6qaNvZBLNNyU9K7cAGicP36DwWDSD4zOL67toOPiEJeRU0IRGJaTllqBZ2To4u31BI62ormtijSarsKK+tRvN1eMHGQ0TGkML+191qQ26hAMAAA==",
+        "is": null,
+        "medium": {
+          "file": {
+            "encoding": "gzip",
+            "sha256": "d5ff8727c0d0f6dc232068502991524c4388366520b1ec5426d4a126ad7ea95a",
+            "size": 322,
+            "url": "ab12-0300-r7-m9.nand.gz"
+          },
+          "image": {
+            "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+            "size": 900
+          },
+          "name": "final.nand"
+        },
+        "name": "a member that is not the entry's medium"
+      }
+    ],
+    "ours": {
+      "factory": 3,
+      "lays": [
+        {
+          "factory": 7,
+          "machine_behaviour": 9,
+          "procedure": "test-lay"
+        }
+      ],
+      "machine_behaviour": 2
+    },
+    "path": {
+      "die": "ab12-0300/r3/final.nor",
+      "image": {
+        "board": "ab12-0100",
+        "board_title": "a test board",
+        "build": "ab12-0300",
+        "factory": 7,
+        "file": {
+          "encoding": "gzip",
+          "sha256": "a06d5cb176aa1c792da965184683010a32cd7a05a77cbcb807f04715c93df8fa",
+          "size": 1500000,
+          "url": "ab12-0300-r7-m9.nor.gz"
+        },
+        "firmware": "01.00",
+        "firmware_date": "01-01-26",
+        "hwid": "0100",
+        "id": "ab12-0300-r7-m9",
+        "image": {
+          "sha256": "7defee74c380b2d18295eac9899cced49b25a4903509082a2ea283bb07dbde2b",
+          "size": 4194304
+        },
+        "machine_behaviour": 9,
+        "made": "2026-09-25T12:00:00Z",
+        "media": [
+          {
+            "file": {
+              "encoding": "gzip",
+              "sha256": "e3b16a52e910a3dfbd9048b782411f644bd425b2798212bd2d664ed1558feac8",
+              "size": 250000,
+              "url": "ab12-0300-r7-m9.nand.gz"
+            },
+            "image": {
+              "sha256": "0a86a008c853fa7bbf29884eea28f529eec8281497abaa314343e92875e3d18d",
+              "size": 2097152
+            },
+            "name": "final.nand"
+          }
+        ],
+        "model": "Test Phone",
+        "procedure": "test-lay",
+        "product": "AB-12",
+        "stamp": {
+          "sha256": "7a089d1d0d564cbeed5e2de150258c42604ed8ae58de4443908b1c7319054820",
+          "size": 300,
+          "url": "ab12-0300-r7-m9.stamp.json"
+        }
+      },
+      "medium": "ab12-0300/r3/final.nand",
+      "medium_partial": ".partial/ab12-0300-r7-m9.nand.gz.part",
+      "partial": ".partial/ab12-0300-r7-m9.nor.gz.part",
+      "stamp": "ab12-0300/r3/stamp.json"
+    },
+    "rows": [
+      {
+        "image": {
+          "board": "ab12-0100",
+          "board_title": "a test board",
+          "build": "ab12-0300",
+          "factory": 7,
+          "file": {
+            "encoding": "gzip",
+            "sha256": "a06d5cb176aa1c792da965184683010a32cd7a05a77cbcb807f04715c93df8fa",
+            "size": 1500000,
+            "url": "ab12-0300-r7-m9.nor.gz"
+          },
+          "firmware": "01.00",
+          "firmware_date": "01-01-26",
+          "hwid": "0100",
+          "id": "ab12-0300-r7-m9",
+          "image": {
+            "sha256": "7defee74c380b2d18295eac9899cced49b25a4903509082a2ea283bb07dbde2b",
+            "size": 4194304
+          },
+          "machine_behaviour": 9,
+          "made": "2026-09-25T12:00:00Z",
+          "media": [
+            {
+              "file": {
+                "encoding": "gzip",
+                "sha256": "e3b16a52e910a3dfbd9048b782411f644bd425b2798212bd2d664ed1558feac8",
+                "size": 250000,
+                "url": "ab12-0300-r7-m9.nand.gz"
+              },
+              "image": {
+                "sha256": "0a86a008c853fa7bbf29884eea28f529eec8281497abaa314343e92875e3d18d",
+                "size": 2097152
+              },
+              "name": "final.nand"
+            }
+          ],
+          "model": "Test Phone",
+          "procedure": "test-lay",
+          "product": "AB-12",
+          "stamp": {
+            "sha256": "7a089d1d0d564cbeed5e2de150258c42604ed8ae58de4443908b1c7319054820",
+            "size": 300,
+            "url": "ab12-0300-r7-m9.stamp.json"
+          }
+        },
+        "is": {
+          "action": "download",
+          "firmware": "V 01.00 (01-01-26)",
+          "fits": true,
+          "note": null,
+          "revision": "ab12-0100 (HWID 0100)",
+          "row": {
+            "board": "ab12-0100",
+            "board_title": "a test board",
+            "build": "ab12-0300",
+            "download": 1750000,
+            "factory": 7,
+            "firmware": "01.00",
+            "firmware_date": "01-01-26",
+            "fit": {
+              "kind": "same"
+            },
+            "hwid": "0100",
+            "id": "ab12-0300-r7-m9",
+            "local": {
+              "kind": "absent"
+            },
+            "machine_behaviour": 9,
+            "made": "2026-09-25T12:00:00Z",
+            "media": 1,
+            "model": "Test Phone",
+            "notes": "",
+            "product": "AB-12",
+            "size": 6291456
+          },
+          "state": "not downloaded"
+        },
+        "local": {
+          "kind": "absent"
+        }
+      },
+      {
+        "image": {
+          "board": "ab12-0100",
+          "board_title": "a test board",
+          "build": "ab12-0300",
+          "factory": 6,
+          "file": {
+            "encoding": "gzip",
+            "sha256": "a06d5cb176aa1c792da965184683010a32cd7a05a77cbcb807f04715c93df8fa",
+            "size": 1500000,
+            "url": "ab12-0300-r7-m9.nor.gz"
+          },
+          "firmware": "01.00",
+          "firmware_date": "01-01-26",
+          "hwid": "0100",
+          "id": "ab12-0300-r7-m9",
+          "image": {
+            "sha256": "7defee74c380b2d18295eac9899cced49b25a4903509082a2ea283bb07dbde2b",
+            "size": 4194304
+          },
+          "machine_behaviour": 9,
+          "made": "2026-09-25T12:00:00Z",
+          "media": [
+            {
+              "file": {
+                "encoding": "gzip",
+                "sha256": "e3b16a52e910a3dfbd9048b782411f644bd425b2798212bd2d664ed1558feac8",
+                "size": 250000,
+                "url": "ab12-0300-r7-m9.nand.gz"
+              },
+              "image": {
+                "sha256": "0a86a008c853fa7bbf29884eea28f529eec8281497abaa314343e92875e3d18d",
+                "size": 2097152
+              },
+              "name": "final.nand"
+            }
+          ],
+          "model": "Test Phone",
+          "procedure": "test-lay",
+          "product": "AB-12",
+          "stamp": {
+            "sha256": "7a089d1d0d564cbeed5e2de150258c42604ed8ae58de4443908b1c7319054820",
+            "size": 300,
+            "url": "ab12-0300-r7-m9.stamp.json"
+          }
+        },
+        "is": {
+          "action": "replace",
+          "firmware": "V 01.00 (01-01-26)",
+          "fits": false,
+          "note": "made by factory revision 6; this ngfxe's is 7: it runs, and this ngfxe's factory would make it anew",
+          "revision": "ab12-0100 (HWID 0100)",
+          "row": {
+            "board": "ab12-0100",
+            "board_title": "a test board",
+            "build": "ab12-0300",
+            "download": 1750000,
+            "factory": 6,
+            "firmware": "01.00",
+            "firmware_date": "01-01-26",
+            "fit": {
+              "kind": "other-factory",
+              "ours": 7,
+              "theirs": 6
+            },
+            "hwid": "0100",
+            "id": "ab12-0300-r7-m9",
+            "local": {
+              "kind": "other",
+              "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+            },
+            "machine_behaviour": 9,
+            "made": "2026-09-25T12:00:00Z",
+            "media": 1,
+            "model": "Test Phone",
+            "notes": "",
+            "product": "AB-12",
+            "size": 6291456
+          },
+          "state": "another flash image of this build is in the cache"
+        },
+        "local": {
+          "kind": "other",
+          "sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+        }
+      }
+    ],
+    "stamps": {
+      "cases": [
+        {
+          "error": null,
+          "name": "the stamp of the entry",
+          "prefix": false,
+          "stamp": "{\n  \"build\": \"ab12-0300\",\n  \"die\": {\n    \"image\": {\n      \"sha256\": \"7defee74c380b2d18295eac9899cced49b25a4903509082a2ea283bb07dbde2b\",\n      \"size\": 4194304\n    },\n    \"media\": [\n      {\n        \"image\": {\n          \"sha256\": \"0a86a008c853fa7bbf29884eea28f529eec8281497abaa314343e92875e3d18d\",\n          \"size\": 2097152\n        },\n        \"slot\": \"soc.nand\"\n      }\n    ]\n  },\n  \"key\": {\n    \"factory\": 7,\n    \"machine\": 9\n  },\n  \"made\": \"2026-09-25T12:00:00Z\",\n  \"schema\": \"ngfxe.factory.stamp/1\"\n}"
+        },
+        {
+          "error": null,
+          "name": "a medium named without its chip",
+          "prefix": false,
+          "stamp": "{\n  \"build\": \"ab12-0300\",\n  \"die\": {\n    \"image\": {\n      \"sha256\": \"7defee74c380b2d18295eac9899cced49b25a4903509082a2ea283bb07dbde2b\",\n      \"size\": 4194304\n    },\n    \"media\": [\n      {\n        \"image\": {\n          \"sha256\": \"0a86a008c853fa7bbf29884eea28f529eec8281497abaa314343e92875e3d18d\",\n          \"size\": 2097152\n        },\n        \"slot\": \"nand\"\n      }\n    ]\n  },\n  \"key\": {\n    \"factory\": 7,\n    \"machine\": 9\n  },\n  \"made\": \"2026-09-25T12:00:00Z\",\n  \"schema\": \"ngfxe.factory.stamp/1\"\n}"
+        },
+        {
+          "error": "the factory stamp does not describe this image: its list of other media is not the entry's",
+          "name": "no list of media",
+          "prefix": false,
+          "stamp": "{\n  \"build\": \"ab12-0300\",\n  \"die\": {\n    \"image\": {\n      \"sha256\": \"7defee74c380b2d18295eac9899cced49b25a4903509082a2ea283bb07dbde2b\",\n      \"size\": 4194304\n    }\n  },\n  \"key\": {\n    \"factory\": 7,\n    \"machine\": 9\n  },\n  \"made\": \"2026-09-25T12:00:00Z\",\n  \"schema\": \"ngfxe.factory.stamp/1\"\n}"
+        },
+        {
+          "error": "the factory stamp does not describe this image: its list of other media is not the entry's",
+          "name": "an empty list of media",
+          "prefix": false,
+          "stamp": "{\n  \"build\": \"ab12-0300\",\n  \"die\": {\n    \"image\": {\n      \"sha256\": \"7defee74c380b2d18295eac9899cced49b25a4903509082a2ea283bb07dbde2b\",\n      \"size\": 4194304\n    },\n    \"media\": []\n  },\n  \"key\": {\n    \"factory\": 7,\n    \"machine\": 9\n  },\n  \"made\": \"2026-09-25T12:00:00Z\",\n  \"schema\": \"ngfxe.factory.stamp/1\"\n}"
+        },
+        {
+          "error": "the factory stamp does not describe this image: its list of other media is not the entry's",
+          "name": "another NAND",
+          "prefix": false,
+          "stamp": "{\n  \"build\": \"ab12-0300\",\n  \"die\": {\n    \"image\": {\n      \"sha256\": \"7defee74c380b2d18295eac9899cced49b25a4903509082a2ea283bb07dbde2b\",\n      \"size\": 4194304\n    },\n    \"media\": [\n      {\n        \"image\": {\n          \"sha256\": \"0000000000000000000000000000000000000000000000000000000000000000\",\n          \"size\": 2097152\n        },\n        \"slot\": \"soc.nand\"\n      }\n    ]\n  },\n  \"key\": {\n    \"factory\": 7,\n    \"machine\": 9\n  },\n  \"made\": \"2026-09-25T12:00:00Z\",\n  \"schema\": \"ngfxe.factory.stamp/1\"\n}"
+        },
+        {
+          "error": "the factory stamp does not describe this image: its list of other media is not the entry's",
+          "name": "a NAND of another size",
+          "prefix": false,
+          "stamp": "{\n  \"build\": \"ab12-0300\",\n  \"die\": {\n    \"image\": {\n      \"sha256\": \"7defee74c380b2d18295eac9899cced49b25a4903509082a2ea283bb07dbde2b\",\n      \"size\": 4194304\n    },\n    \"media\": [\n      {\n        \"image\": {\n          \"sha256\": \"0a86a008c853fa7bbf29884eea28f529eec8281497abaa314343e92875e3d18d\",\n          \"size\": 1\n        },\n        \"slot\": \"soc.nand\"\n      }\n    ]\n  },\n  \"key\": {\n    \"factory\": 7,\n    \"machine\": 9\n  },\n  \"made\": \"2026-09-25T12:00:00Z\",\n  \"schema\": \"ngfxe.factory.stamp/1\"\n}"
+        },
+        {
+          "error": "the factory stamp does not describe this image: its list of other media is not the entry's",
+          "name": "another medium",
+          "prefix": false,
+          "stamp": "{\n  \"build\": \"ab12-0300\",\n  \"die\": {\n    \"image\": {\n      \"sha256\": \"7defee74c380b2d18295eac9899cced49b25a4903509082a2ea283bb07dbde2b\",\n      \"size\": 4194304\n    },\n    \"media\": [\n      {\n        \"image\": {\n          \"sha256\": \"0a86a008c853fa7bbf29884eea28f529eec8281497abaa314343e92875e3d18d\",\n          \"size\": 2097152\n        },\n        \"slot\": \"soc.sram\"\n      }\n    ]\n  },\n  \"key\": {\n    \"factory\": 7,\n    \"machine\": 9\n  },\n  \"made\": \"2026-09-25T12:00:00Z\",\n  \"schema\": \"ngfxe.factory.stamp/1\"\n}"
+        },
+        {
+          "error": "the factory stamp does not describe this image: its list of other media is not the entry's",
+          "name": "a medium more than the entry's",
+          "prefix": false,
+          "stamp": "{\n  \"build\": \"ab12-0300\",\n  \"die\": {\n    \"image\": {\n      \"sha256\": \"7defee74c380b2d18295eac9899cced49b25a4903509082a2ea283bb07dbde2b\",\n      \"size\": 4194304\n    },\n    \"media\": [\n      {\n        \"image\": {\n          \"sha256\": \"0a86a008c853fa7bbf29884eea28f529eec8281497abaa314343e92875e3d18d\",\n          \"size\": 2097152\n        },\n        \"slot\": \"soc.nand\"\n      },\n      {\n        \"image\": {\n          \"sha256\": \"0a86a008c853fa7bbf29884eea28f529eec8281497abaa314343e92875e3d18d\",\n          \"size\": 2097152\n        },\n        \"slot\": \"soc.sram\"\n      }\n    ]\n  },\n  \"key\": {\n    \"factory\": 7,\n    \"machine\": 9\n  },\n  \"made\": \"2026-09-25T12:00:00Z\",\n  \"schema\": \"ngfxe.factory.stamp/1\"\n}"
+        },
+        {
+          "error": "the factory stamp does not describe this image: its list of other media is not the entry's",
+          "name": "a list of media that is not one",
+          "prefix": false,
+          "stamp": "{\n  \"build\": \"ab12-0300\",\n  \"die\": {\n    \"image\": {\n      \"sha256\": \"7defee74c380b2d18295eac9899cced49b25a4903509082a2ea283bb07dbde2b\",\n      \"size\": 4194304\n    },\n    \"media\": {\n      \"soc.nand\": {\n        \"image\": {\n          \"sha256\": \"0a86a008c853fa7bbf29884eea28f529eec8281497abaa314343e92875e3d18d\",\n          \"size\": 2097152\n        },\n        \"slot\": \"soc.nand\"\n      }\n    }\n  },\n  \"key\": {\n    \"factory\": 7,\n    \"machine\": 9\n  },\n  \"made\": \"2026-09-25T12:00:00Z\",\n  \"schema\": \"ngfxe.factory.stamp/1\"\n}"
+        }
+      ],
+      "image": {
+        "board": "ab12-0100",
+        "board_title": "a test board",
+        "build": "ab12-0300",
+        "factory": 7,
+        "file": {
+          "encoding": "gzip",
+          "sha256": "a06d5cb176aa1c792da965184683010a32cd7a05a77cbcb807f04715c93df8fa",
+          "size": 1500000,
+          "url": "ab12-0300-r7-m9.nor.gz"
+        },
+        "firmware": "01.00",
+        "firmware_date": "01-01-26",
+        "hwid": "0100",
+        "id": "ab12-0300-r7-m9",
+        "image": {
+          "sha256": "7defee74c380b2d18295eac9899cced49b25a4903509082a2ea283bb07dbde2b",
+          "size": 4194304
+        },
+        "machine_behaviour": 9,
+        "made": "2026-09-25T12:00:00Z",
+        "media": [
+          {
+            "file": {
+              "encoding": "gzip",
+              "sha256": "e3b16a52e910a3dfbd9048b782411f644bd425b2798212bd2d664ed1558feac8",
+              "size": 250000,
+              "url": "ab12-0300-r7-m9.nand.gz"
+            },
+            "image": {
+              "sha256": "0a86a008c853fa7bbf29884eea28f529eec8281497abaa314343e92875e3d18d",
+              "size": 2097152
+            },
+            "name": "final.nand"
+          }
+        ],
+        "model": "Test Phone",
+        "procedure": "test-lay",
+        "product": "AB-12"
+      }
+    }
+  },
   "opens": [
     {
       "die": "11281e9450442feb383ac7f7036ad1d6aaffb524292ce89fdc03634fc7c5c9d1",

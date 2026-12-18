@@ -6,7 +6,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 
 import type { PhoneRecord, PhoneRecords, RecordState, SelectionView } from "@ngfxe/fw-studio-client";
-import { Badge } from "@ngfxe/ui-kit/components/badge";
+import { Badge, badgeGround } from "@ngfxe/ui-kit/components/badge";
 import { Empty } from "@ngfxe/ui-kit/components/empty";
 import { SearchField } from "@ngfxe/ui-kit/components/search-field";
 import { cn } from "@ngfxe/ui-kit/utils";
@@ -118,13 +118,15 @@ function Table({ store, s, table }: { store: StudioStore; s: SelectionView; tabl
               store.getState().setTab("hex");
             }}
           >
-            {(r) =>
+            {(r, on) =>
               two ? (
                 <span role="gridcell" className="flex min-w-0 flex-1 flex-col">
                   <span className={cn("truncate tabular-nums", r.state === "deleted" && "line-through")}>
                     {[r.name, knownAs(r)?.words, `${r.len} B`].filter((x) => x !== undefined).join(" · ")}
                   </span>
-                  <span className="truncate text-note text-muted-foreground tabular-nums">
+                  <span
+                    className={cn("truncate text-note tabular-nums", on ? "text-foreground" : "text-muted-foreground")}
+                  >
                     {[hex8(r.address), `page ${r.page}`, ...(r.state === "live" ? [] : [STATE[r.state]])].join(" · ")}
                   </span>
                 </span>
@@ -137,8 +139,14 @@ function Table({ store, s, table }: { store: StudioStore; s: SelectionView; tabl
                     {r.name}
                   </span>
                   <span role="gridcell" className="flex min-w-0 items-center gap-2" title={basis(r)}>
-                    <span className="truncate text-muted-foreground">{knownAs(r)?.words}</span>
-                    {r.state === "live" ? null : <Badge variant="outline">{STATE[r.state]}</Badge>}
+                    <span className={cn("truncate", on ? "text-foreground" : "text-muted-foreground")}>
+                      {knownAs(r)?.words}
+                    </span>
+                    {r.state === "live" ? null : (
+                      <span className={on ? badgeGround : "flex shrink-0"}>
+                        <Badge variant="outline">{STATE[r.state]}</Badge>
+                      </span>
+                    )}
                   </span>
                   <span role="gridcell" className="text-right tabular-nums">{`${r.len} B`}</span>
                   <span role="gridcell" className="font-mono text-note">

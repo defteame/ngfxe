@@ -1,0 +1,380 @@
+// SPDX-License-Identifier: MPL-2.0
+// The shot matrix's states of a phone's memory card (`./matrix.mjs`), on the demo core's slot (`card=…`,
+// `src/core/mockFiles.ts`'s `CARD_DEMOS`): a new phone instance's Memory card row (with the dialog's line saying all is
+// as by default), the files and the card's image picked for it, and files no card holds (the phone made all the same);
+// the row of a phone that has a card, an empty slot or none, and *Memory card…* with a card taken out; *All files* with
+// the card beside the phone memory's folders and how full it is (a card with a song and a clip, an empty one, a full one
+// of 128 MB), and a kind's files on it; files put on a running phone's card: the question, the wait while it is off,
+// what was done, and too much for the card; a card's file deleted (the question, and gone); the phone instance's export
+// with its card.
+
+import { mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
+
+/** The configuration's *SIM and power* section, where the card's row is. */
+const SIM = '[data-config-section="sim"]';
+const KINDS = '[data-files="kinds"] [data-files-kind="all"]';
+const READ = '[data-files-read="ready"]';
+
+/** The files a state gives: a song of 1.2 MB and a tone of 0.3 MB; a clip of 40 MB, more than a 32 MB card has room
+ *  for; a film of 140 MB, more than any card the apps make; a card's image. Made when a state first needs them. */
+let made = null;
+function given() {
+  if (made === null) {
+    const dir = join(process.env.NGFXE_TEST_TMP ?? tmpdir(), "ngfxe-matrix-card");
+    mkdirSync(dir, { recursive: true });
+    made = {
+      song: join(dir, "Summer.mp3"),
+      tone: join(dir, "Tone.mp3"),
+      film: join(dir, "Film.3gp"),
+      huge: join(dir, "Holiday.3gp"),
+      image: join(dir, "Card.img"),
+    };
+    writeFileSync(made.song, Buffer.alloc(1_200_000, 7));
+    writeFileSync(made.tone, Buffer.alloc(300_000, 5));
+    writeFileSync(made.film, Buffer.alloc(40_000_000, 3));
+    writeFileSync(made.huge, Buffer.alloc(140_000_000, 1));
+    writeFileSync(made.image, Buffer.alloc(1_048_576, 0));
+  }
+  return made;
+}
+
+/** The file input `#id`'s files set to `files` (paths), as a person's picker gives them. */
+async function setFiles(page, id, files) {
+  await setFilesAt(page, `#${id}`, files);
+}
+
+/** The first file input of `selector` given `files` (paths), as a person's picker gives them. */
+async function setFilesAt(page, selector, files) {
+  const { root } = await page.send("DOM.getDocument", { depth: -1, pierce: true });
+  const { nodeId } = await page.send("DOM.querySelector", { nodeId: root.nodeId, selector });
+  if (!nodeId) throw new Error(`no ${selector} on the page`);
+  await page.send("DOM.setFileInputFiles", { nodeId, files });
+}
+
+/** The new phone's dialog of the demo's model with a slot (`card=none`: none in it yet), from its model's page. */
+async function newPhone(d) {
+  await d.go({ card: "none" });
+  await d.wait('button[data-product="AB-12"]');
+  await d.press('button[data-product="AB-12"]');
+  await d.wait('li[data-ready="here"] button[data-start-new]');
+  await d.press('li[data-ready="here"] button[data-start-new]');
+  await d.wait("[data-new-phone]");
+}
+
+/** The new phone's dialog framed as a person reads its card row: the configuration's head (*Already the defaults* where
+ *  nothing was changed, and *Reset to defaults*) and the row under it in sight, with nothing cut at the top of what
+ *  scrolls: from its top where the row is in sight there, else the head at its top. */
+async function framed(d) {
+  const shown = await d.ctx.page.eval(`(() => {
+    const head = document.querySelector("[data-new-phone] [data-settings] > div");
+    const row = document.querySelector("[data-new-phone] [data-card-row]");
+    if (!head || !row) return null;
+    let pane = row.parentElement;
+    while (pane && pane.scrollHeight <= pane.clientHeight) pane = pane.parentElement;
+    const p = () => (pane ?? document.documentElement).getBoundingClientRect();
+    if (pane) pane.scrollTop = 0;
+    if (row.getBoundingClientRect().bottom > p().bottom + 1) head.scrollIntoView({ block: "start" });
+    const [h, r] = [head.getBoundingClientRect(), row.getBoundingClientRect()];
+    return h.top >= p().top - 1 && r.bottom <= p().bottom + 1;
+  })()`);
+  await sleep(200);
+  if (shown !== true) d.lost("the new phone's card row and the configuration's head not both in sight");
+}
+
+/** The running phone's *Memory card › Music files*, its files read. */
+async function cardMusic(d, section) {
+  await allFiles(d, section);
+  await d.press('li[data-folder="Memory card"] [data-row]');
+  await d.wait('li[data-folder="Music files"]', 5000);
+  await d.press('li[data-folder="Music files"] [data-row]');
+  await d.wait(READ, 5000);
+  await sleep(300);
+}
+
+/** `SIM and power` open alone among the configuration's sections, its card row in view: the section from its head at
+ *  the top of what scrolls where the row is in sight so (nothing cut under the tabs or the heads above it), else the
+ *  row in the middle. */
+async function simOpen(d, within = "") {
+  const ids = await d.ctx.page.eval(
+    `[...document.querySelectorAll(${JSON.stringify(`${within}[data-config-section]`)})].map((s) => s.getAttribute("data-config-section"))`,
+  );
+  for (const id of ids) {
+    const open = (await d.has(`${within}[data-config-section="${id}"][data-open]`)) === true;
+    if (open !== (id === "sim")) {
+      await d.press(`${within}[data-config-section="${id}"] h3 button`);
+      await sleep(150);
+    }
+  }
+  await sleep(250);
+  await d.ctx.page.eval(`(() => {
+    const section = document.querySelector(${JSON.stringify(`${within}${SIM}`)});
+    if (!section) return true;
+    const row = section.querySelector("[data-card-row]") ?? section;
+    let pane = section.parentElement;
+    while (pane && pane.scrollHeight <= pane.clientHeight) pane = pane.parentElement;
+    section.scrollIntoView({ block: "start" });
+    const p = (pane ?? document.documentElement).getBoundingClientRect();
+    const r = row.getBoundingClientRect();
+    if (r.bottom > p.bottom + 1 || r.top < p.top - 1) row.scrollIntoView({ block: "center" });
+    return true;
+  })()`);
+  await sleep(150);
+}
+
+/** The phone's Configuration, its *SIM and power* open. */
+async function configSim(d, section) {
+  await section(d, "config");
+  await simOpen(d, '[data-section-body="config"] ');
+}
+
+/** *All files* of the running phone's own files. */
+async function allFiles(d, section) {
+  await section(d, "files");
+  // back up to the kinds from a folder or a kind shown
+  for (let i = 0; i < 4 && !(await d.has(KINDS)) && (await d.has("[data-files-back]")); i++) {
+    await d.press("[data-files-back]");
+    await sleep(300);
+  }
+  await d.wait(KINDS, 10000);
+  await d.wait(READ, 10000);
+  await d.press('[data-files-kind="all"]');
+  await d.wait(READ, 5000);
+  await sleep(300);
+}
+
+/** The screens, given the matrix's own ways to a running phone (`start`) and to a section of its menu (`section`). */
+export function cardScreens({ start, section }) {
+  return {
+    // a new phone instance of a model with a slot: its card row, an empty card of 32 MB by default, under the line
+    // saying all is as by default
+    async "card-new-phone"(d) {
+      await newPhone(d);
+      await d.state("card-new-phone", async () => {
+        await simOpen(d, "[data-new-phone] ");
+        if (!(await d.has("[data-new-phone] [data-card-row]"))) d.lost("no Memory card row in the new phone's dialog");
+        await framed(d);
+        await d.shot("card-new-phone");
+      });
+    },
+
+    // what the person picked for the new phone's card: files (how many, how large), a card's image (its name); then
+    // files more than any card holds: the phone made and started all the same, the card's failure said
+    async "card-new-picked"(d) {
+      const files = `[data-new-phone] input[aria-label="Files for the new phone's card"]`;
+      await newPhone(d);
+      await d.state("card-new-files", async () => {
+        await simOpen(d, "[data-new-phone] ");
+        await setFilesAt(d.ctx.page, files, [given().song, given().tone]);
+        await d.wait("[data-new-phone] [data-card-files]", 5000);
+        await framed(d);
+        await d.shot("card-new-files");
+      });
+      await d.state("card-new-image", async () => {
+        await setFilesAt(d.ctx.page, `[data-new-phone] input[aria-label="A card's image for the new phone"]`, [
+          given().image,
+        ]);
+        await until(
+          () =>
+            d.ctx.page.eval(
+              `document.querySelector("[data-new-phone] [data-card-files]")?.textContent === "Card.img" || null`,
+            ),
+          5000,
+          "the image's name",
+        );
+        await framed(d);
+        await d.shot("card-new-image");
+      });
+      await d.state("card-new-failed", async () => {
+        await setFilesAt(d.ctx.page, files, [given().huge]);
+        await until(
+          () =>
+            d.ctx.page.eval(
+              `/^1 file /.test(document.querySelector("[data-new-phone] [data-card-files]")?.textContent ?? "") || null`,
+            ),
+          5000,
+          "the film picked",
+        );
+        await d.press("[data-new-phone] button[type=submit]", "Start");
+        await d.wait("[data-phone-keys]", 60000);
+        await until(
+          () => d.ctx.page.eval(`/The memory card was not put\\sin/.test(document.body.innerText) || null`),
+          30000,
+          "the card's failure, said",
+        );
+        await sleep(300);
+        await d.shot("card-new-failed");
+      });
+    },
+
+    // the row of a phone that has a card, then Memory card… from it; an empty slot; no slot; a card taken out
+    async "card-config"(d) {
+      await d.go({ card: "songs" });
+      await start(d);
+      await d.state("card-config-in", async () => {
+        await configSim(d, section);
+        if (!(await d.has(`${SIM} [data-card-row]`))) d.lost("no Memory card row in the phone's Configuration");
+        await d.shot("card-config-in");
+      });
+      await d.state("card-dialog", async () => {
+        await configSim(d, section);
+        await d.press(`${SIM} [data-card-row] button`);
+        await d.wait("[data-memory-card]", 5000);
+        await sleep(300);
+        await d.shot("card-dialog");
+        await d.escape();
+      });
+      await d.go({ card: "none" });
+      await start(d);
+      await d.state("card-config-empty", async () => {
+        await configSim(d, section);
+        if (!(await d.has(`${SIM} [data-card-row="none"]`))) d.lost("no row of an empty slot");
+        await d.shot("card-config-empty");
+      });
+      await d.go({ card: "out" });
+      await start(d);
+      await d.state("card-dialog-out", async () => {
+        await configSim(d, section);
+        await d.press(`${SIM} [data-card-row] button`);
+        await d.wait("[data-memory-card]", 5000);
+        await sleep(300);
+        await d.shot("card-dialog-out");
+        await d.escape();
+      });
+      await d.go();
+      await start(d);
+      await d.state("card-config-noslot", async () => {
+        await configSim(d, section);
+        if (await d.has("[data-card-row]")) d.lost("a Memory card row on a phone without a slot");
+        await d.shot("card-config-noslot");
+      });
+    },
+
+    // All files: the card beside the phone memory's folders, how full it is, the phone memory's room; a kind's files
+    // on the card; an empty card; a full one of 128 MB
+    async "card-files"(d) {
+      await d.go({ card: "songs", queue: "1" });
+      await start(d);
+      await d.state("card-files-all", async () => {
+        await allFiles(d, section);
+        if (!(await d.has('li[data-folder="Memory card"]'))) d.lost("no Memory card folder in All files");
+        await d.ctx.page.eval(
+          `document.querySelector('li[data-folder="Memory card"]')?.scrollIntoView({ block: "center" }) ?? true`,
+        );
+        await sleep(200);
+        await d.shot("card-files-all");
+      });
+      await d.state("card-files-marked", async () => {
+        await section(d, "files");
+        if (await d.has("[data-files-back]")) await d.press("[data-files-back]");
+        await d.wait(KINDS, 10000);
+        await d.press('[data-files-kind="music"]');
+        await d.wait(READ, 5000);
+        await sleep(300);
+        await d.shot("card-files-marked");
+      });
+      for (const [card, name] of [
+        ["empty", "card-files-empty"],
+        ["full", "card-files-full"],
+      ]) {
+        await d.go({ card, queue: "1" });
+        await start(d);
+        await d.state(name, async () => {
+          await allFiles(d, section);
+          await d.ctx.page.eval(
+            `document.querySelector('li[data-folder="Memory card"]')?.scrollIntoView({ block: "center" }) ?? true`,
+          );
+          await sleep(200);
+          await d.shot(name);
+        });
+      }
+    },
+
+    // files put on a running phone's card: the question, the wait while it is off (a change of the card taking 8 s),
+    // what was done, and a clip too big for the card
+    async "card-add"(d) {
+      await d.go({ card: "songs", queue: "1", cardwait: "8000" });
+      await start(d);
+      const music = () => cardMusic(d, section);
+      await d.state("card-add-ask", async () => {
+        await music();
+        await setFiles(d.ctx.page, "ngfxe_add", [given().song]);
+        await d.wait("[data-card-add-ask]", 5000);
+        await sleep(300);
+        await d.shot("card-add-ask");
+      });
+      await d.state("card-add-wait", async () => {
+        await d.press("[data-card-add-go]");
+        await sleep(1500);
+        await d.shot("card-add-wait");
+      });
+      await d.state("card-add-done", async () => {
+        // the phone running again, the song on the card
+        await until(() => d.has("[data-phone-keys]"), 30000, "the phone running again");
+        await until(() => d.has('li[data-file][aria-label="Summer.mp3"]'), 30000, "the song on the card");
+        // what was done, said
+        await until(
+          () => d.ctx.page.eval(`document.body.innerText.includes("Put Summer.mp3 on the memory card") || null`),
+          10000,
+          "what was done, said",
+        );
+        await sleep(300);
+        await d.shot("card-add-done");
+      });
+      await d.state("card-add-refused", async () => {
+        await music();
+        await setFiles(d.ctx.page, "ngfxe_add", [given().film]);
+        await d.wait("[data-card-add-ask]", 5000);
+        await d.press("[data-card-add-go]");
+        await until(
+          // each number with its unit on one line: a no-break space between them
+          () => d.ctx.page.eval(`/the files need 40\\.1\\sMB/.test(document.body.innerText) || null`),
+          30000,
+          "the refusal",
+        );
+        await sleep(300);
+        await d.shot("card-add-refused");
+      });
+    },
+
+    // a song deleted from the running phone's card, over its cable: the question, and the song gone
+    async "card-delete"(d) {
+      await d.go({ card: "songs", queue: "1" });
+      await start(d);
+      await d.state("card-delete-ask", async () => {
+        await cardMusic(d, section);
+        await d.press('li[data-file][aria-label="Song.mp3"] button[aria-label="Delete…: Song.mp3"]');
+        await d.wait("[data-delete-ask]", 5000);
+        await sleep(400);
+        await d.shot("card-delete-ask");
+      });
+      await d.state("card-delete-done", async () => {
+        await d.press("[data-delete-ask] button", "Delete");
+        await until(
+          () => d.ctx.page.eval(`!document.querySelector('li[data-file][aria-label="Song.mp3"]') || null`),
+          30000,
+          "the song gone",
+        );
+        await sleep(300);
+        await d.shot("card-delete-done");
+      });
+    },
+
+    // the running phone exported with its card: *Export phone instance…* from its Actions
+    async "card-export"(d) {
+      await d.go({ card: "songs", queue: "1" });
+      await start(d);
+      await d.state("card-export", async () => {
+        await section(d, "actions");
+        await d.press('[data-section-body="actions"] button', "Export phone instance");
+        await d.wait("[data-export-instance]", 5000);
+        await sleep(400);
+        await d.shot("card-export");
+        await d.escape();
+      });
+    },
+  };
+}

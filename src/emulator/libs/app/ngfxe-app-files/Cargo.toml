@@ -26,6 +26,8 @@ ngfxe-app-proto = { workspace = true }
 ngfxe-media = { workspace = true }
 # a save of several files, or an export, as one zip
 ngfxe-zip = { workspace = true }
+# a memory card's image
+ngfxe-card = { workspace = true }
 # a file's checksum, a path's
 ngfxe-digest = { workspace = true }
 # `native`: the person's own clock; the helper's messages

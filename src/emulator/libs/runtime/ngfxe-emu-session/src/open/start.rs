@@ -20,7 +20,7 @@ fn restore_in(
         let mut before = None;
         let mut other_id = None;
         let r = match &inputs.restore {
-            Some(Ok(bytes)) => match dsp_mode_refusal(o, a, bytes, p) {
+            Some(Ok(bytes)) => match dsp_mode_refusal(o, a, bytes, p).or_else(|| card_refusal(a, bytes, p)) {
                 Some(why) => Err(why),
                 None => {
                     // a snapshot of this phone taken without its Pop-Port's accessory line: restore it under the
@@ -104,6 +104,9 @@ fn taken_with_scenario(inputs: &SessionInputs) -> bool {
     };
     ngfxe_emu_state::d4sn::File::parse(bytes, "").is_ok_and(|f| f.section(SCENARIO_SECTION.name.as_str()).is_some())
 }
+
+/// The speed switch that turns a node's DSP translators on and off, where a node has one (the TIKU node's).
+const DSP_XLAT: &str = "dsp-xlat";
 
 /// Sets the node's speed switches ([`SessionInputs::speed`]) in order on the machine's step node, through
 /// `PhoneIo::set_speed`. The first name the node refuses gives the refusal.
@@ -208,9 +211,19 @@ impl Session {
         });
         // --- --snapshot-in -------------------------------------------------------------------------------------------
         restore_in(&o, inputs, &mut a, &mut drv, &mut h)?;
+        // --- translators an earlier session gave up, in place of the machine's own (not state) -------------------------
+        crate::xlat::carry_in(&mut a, inputs, &mut |l| h.always(l));
         // --- the node's speed switches, the node built and restored --------------------------------------------------
         if let Err(why) = apply_speed(&mut a, &inputs.speed) {
             return Err(h.refuse(OpenStage::Build, ExitKind::Usage, why));
+        }
+        // the DSP's code interpreted alone (`SessionInputs::dsp_interpret`) where the node's DSP translators are a speed
+        // switch of their own (the TIKU node's `dsp-xlat`; the UPP node takes it in its options)
+        if inputs.dsp_interpret {
+            let node = a.machine.step_node_mut();
+            if PhoneIo::speed_switches(node).contains(&DSP_XLAT) {
+                let _ = PhoneIo::set_speed(node, DSP_XLAT, false);
+            }
         }
         // --- --rewind: the ring, starting with the machine as the run starts -----------------------------------------
         if let Some(r) = o.snapshots.rewind {
@@ -313,6 +326,7 @@ impl Session {
             end_snapshot_error: None,
             speed: inputs.speed.clone(),
             sim_made: None,
+            asleep: crate::xlat::Asleep::default(),
         };
         // the DR4T header (and a restored run's nothing more) for the frontend's file
         {

@@ -219,10 +219,12 @@ fn visit_bits(v: &mut dyn Visitor, bits: &mut [u8]) {
 /// bytes, then their hl flag.
 impl Visit for DiagonalTx {
     fn visit(&mut self, v: &mut dyn Visitor) {
+        v.field("tx.odd");
         for b in &mut self.odd {
             visit_bits(v, b);
         }
         let mut hl = [self.odd_hl];
+        v.field("tx.odd_hl");
         visit_bits(v, &mut hl);
         self.odd_hl = hl[0];
     }
@@ -231,11 +233,13 @@ impl Visit for DiagonalTx {
 /// Snapshot layout: the last four bursts' data bits as `i8` soft values, then their four hu.
 impl Visit for DiagonalRx {
     fn visit(&mut self, v: &mut dyn Visitor) {
+        v.field("rx.held");
         for b in &mut self.held {
             for s in b.iter_mut() {
                 v.i8(&mut s.0);
             }
         }
+        v.field("rx.held_hu");
         for s in &mut self.held_hu {
             v.i8(&mut s.0);
         }

@@ -44,9 +44,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
                 self.stats.translated += 1;
                 self.stats.ir += b.func.size() as u64;
                 let code = self.exec.compile(&b.func);
-                let r = self
-                    .cache
-                    .insert(b, key, code, hash, self.epoch.writes, self.opts.keep_ir);
+                let r = self.insert_made(b, key, code, hash, self.epoch.writes);
                 self.warm_pcs(r);
                 Ok(r)
             }
@@ -235,7 +233,8 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
     /// Takes back the makings that came back ([`Executor::made`]): a block goes into the cache under the code epoch its
     /// copies stood at (so it is hashed again at its first entry if its bytes may have changed) and its entry record is
     /// set; a making that wants more bundles is handed off again with them; a failure is recorded as on the machine's
-    /// thread; anything made before a flush of the core's code is dropped.
+    /// thread. A block made before a flush of the core's code (a restore, the translator taken to another core) is
+    /// kept unchecked, its pages marked again; anything else made before one is dropped.
     pub(super) fn receive<B: C55xBus + Ram + 'static>(&mut self, core: &mut Lead3<B>, bus: &mut B) {
         let mut back = core::mem::take(&mut self.back);
         self.exec.made(&mut back);
@@ -244,13 +243,15 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             return;
         }
         self.sync(core);
+        let mut remarked = false;
         for (id, made, code) in back.drain(..) {
             let Some(mut m) = self.jobs.remove(&id) else { continue };
             self.making.remove(&(m.pc, m.key.hash()));
             let held = core::mem::take(&mut m.held);
             self.put_back(&held);
             let (pc, key) = (m.pc, m.key);
-            let seen = if m.epoch.flushes != self.epoch.flushes {
+            let across = m.epoch.flushes != self.epoch.flushes;
+            let seen = if across && !matches!((&made, &code), (Made::Block(..), Some(_))) {
                 self.stats.stale_jobs += 1;
                 Seen::Empty
             } else {
@@ -260,9 +261,17 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
                             self.stats.translated += 1;
                             self.stats.made_away += 1;
                             self.stats.ir += b.func.size() as u64;
-                            let r = self
-                                .cache
-                                .insert(*b, m.key, code, hash, m.epoch.writes, self.opts.keep_ir);
+                            let at = if across {
+                                // its pages went with the flush: marked again, and its bytes hashed at its first entry
+                                for &(lo, hi) in &b.span {
+                                    core.mark_code(lo, hi);
+                                }
+                                remarked = true;
+                                crate::cache::UNVERIFIED
+                            } else {
+                                m.epoch.writes
+                            };
+                            let r = self.insert_made(*b, m.key, code, hash, at);
                             self.warm_pcs(r);
                             Seen::Block(r, 0)
                         }
@@ -298,6 +307,10 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             self.put_entry(pc, key, seen);
         }
         self.back = back;
+        // the pages marked again, and the frame given the marks before a block runs
+        if remarked {
+            self.sync(core);
+        }
     }
 
     /// Translates the profile's variants ahead of running (the warm start): each (pc, key, sizes) made now from the

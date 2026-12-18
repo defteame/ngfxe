@@ -4,7 +4,7 @@
 //! enough boundaries must run rather than stop for the driver to test anything), against wrappers broken on purpose
 //! (each break must be caught), and twice from one seed (the same report).
 
-use ngfxe_c55x_ref::decode::{DELTA_FORMS, DecodeKnobs, SoftForm};
+use ngfxe_c55x_ref::decode::{DELTA_FORMS, DecodeKnobs, SoftForm, is_copr};
 use ngfxe_c55x_ref::diff::drivers::{
     SOFT_DUAL_WEIGHT, both_models, decode_differential, mode_matrices, program_differential, row_differential,
 };
@@ -148,11 +148,12 @@ fn rows_reference_against_itself() {
     let never_ran: Vec<u16> = r
         .rows
         .iter()
-        .filter(|(_, (_, ran))| *ran == 0)
+        .filter(|(row, (_, ran))| *ran == 0 && !is_copr(RowId(**row)))
         .map(|(row, _)| *row)
         .collect();
     // a row that never runs in either model (the Lead3 deltas run under Rev2) is a generator or model gap; the
-    // coverage test holds every row to running on its own fixed seed, this one allows a few under another seed
+    // coverage test holds every row to running on its own fixed seed, this one allows a few under another seed (TI's
+    // hardware extensions' encodings stop here: a coprocessor this reference does not model)
     assert!(
         never_ran.len() <= 4,
         "rows that never ran: {never_ran:?} ({})",

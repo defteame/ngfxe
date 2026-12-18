@@ -24,6 +24,7 @@ import { startCoreStack } from "../src/worker/stack.ts";
 /** What the web core's glue exports (`../wasm/ngfxe_web_core.d.ts`). */
 interface Glue extends CoreModule<CoreHandle> {
   initSync(module: { module: BufferSource }): unknown;
+  set_build?: (moduleSha256: string) => void;
 }
 
 /** The PC's own module from `wasmDir` (`ngfxe_web_pc.js`, `ngfxe_web_pc_bg.wasm`, as `cargo xtask web` leaves them),
@@ -50,8 +51,14 @@ function nodeFiles(wasmDir: string): () => FilesWorker {
         };
         m.initSync({ module: await readFile(join(wasmDir, "ngfxe_web_files_bg.wasm")) });
         glue.PhoneFiles = m.PhoneFiles;
+        glue.NewCard = m.NewCard;
+        glue.CardChange = m.CardChange;
+        glue.card_of_image = m.card_of_image;
       },
       PhoneFiles: undefined as unknown as FilesGlue["PhoneFiles"],
+      NewCard: undefined as unknown as FilesGlue["NewCard"],
+      CardChange: undefined as unknown as FilesGlue["CardChange"],
+      card_of_image: undefined as unknown as FilesGlue["card_of_image"],
     };
     runFilesWorker(glue, port2);
     const w: FilesWorker = {
@@ -71,16 +78,27 @@ function nodeFiles(wasmDir: string): () => FilesWorker {
 
 /** A core in this process from the module in `wasmDir` (`ngfxe_web_core.js` and `ngfxe_web_core_bg.wasm`, as
  *  `cargo xtask web` leaves them — with `options.dsp` `lle`, the LLE module's `ngfxe_web_core_lle.js` and
- *  `ngfxe_web_core_lle_bg.wasm`): its client. `dispose()` closes the channel, so the process can end. `images` gives
- *  the pre-built images layer another `fetch` or place for partial files (tests). */
+ *  `ngfxe_web_core_lle_bg.wasm`; with `options.family` `tiku`, the family's `ngfxe_web_machine_tiku.js` and
+ *  `ngfxe_web_machine_tiku_bg.wasm`, its phones not run here): its client. `dispose()` closes the channel, so the
+ *  process can end. `images` gives the pre-built images layer another `fetch` or place for partial files (tests).
+ *  `build`: the build's identity the core is handed as the worker script hands it (the module's SHA-256), so it keeps
+ *  the translators' stores; none without. */
 export async function startNodeCore(
   wasmDir: string,
   options: Omit<CoreOptions, "endpoint"> = {},
   images: ImagesEnv = {},
+  build?: string,
 ): Promise<NgfxeCore> {
-  const name = options.dsp === "lle" ? "ngfxe_web_core_lle" : "ngfxe_web_core";
+  // the TIKU family's machine module holds the whole library in place of the others, as a page's core for the family does
+  const name =
+    options.family === "tiku"
+      ? "ngfxe_web_machine_tiku"
+      : options.dsp === "lle"
+        ? "ngfxe_web_core_lle"
+        : "ngfxe_web_core";
   const glue = (await import(pathToFileURL(join(wasmDir, `${name}.js`)).href)) as Glue;
   glue.initSync({ module: await readFile(join(wasmDir, `${name}_bg.wasm`)) });
+  if (build !== undefined) glue.set_build?.(build);
   const { port1, port2 } = new MessageChannel();
   // the worker's stack without the built-in sounds layer: the Node tests name no sounds folder
   startCoreStack(port2, glue, { pc: nodePc(wasmDir), sounds: null, images });

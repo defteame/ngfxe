@@ -34,8 +34,8 @@ use ngfxe_isa_c55x::field::sext;
 use ngfxe_isa_c55x::operand::{MemMode, Modifier, ar_modifier, dual_modifier, mem_mode};
 use ngfxe_isa_c55x::table::Qual;
 
-use super::Flash;
 use super::walk::{AC_MASK, Reg, Regs, V, reg, shift};
+use super::{Flash, late};
 
 /// One copied section: program byte addresses and a byte count, as the copy table holds them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -123,6 +123,15 @@ pub struct Boot {
     pub copy_table: u32,
     /// The sections it copies, in table order.
     pub sections: Vec<Section>,
+    /// The rows its copy loop took past the list's end where the list lacks its zero (the later form, 05.60 to 08.11
+    /// \[C:fw\]): the next table's first row, read as a block from internal RAM and copied all the same (8.11's: 16 K
+    /// words from data word `0x40` to `0x1000`, over both stacks). What they leave is no table's; empty elsewhere.
+    pub overrun: Vec<Section>,
+    /// The program address of the list of sections the handler's DSP unpacks itself, by a call the walk does not
+    /// follow with the list's address in AC0 (the 1600's 07.02 \[C\]; `late::own_sections`).
+    pub own_list: Option<u32>,
+    /// Those sections, at their DSP addresses (empty without such a list).
+    pub unpacked: Vec<late::Unpacked>,
     /// The fill loops, in the order they ran.
     pub fills: Vec<Fill>,
     /// The C runtime's initialisation records, if it walked any.
@@ -289,6 +298,8 @@ enum Ev {
     Opaque {
         at: u32,
         target: u32,
+        /// AC0 at the call: an argument, a list's address where the call unpacks one.
+        ac0: V,
     },
     Poll {
         at: u32,
@@ -810,12 +821,14 @@ impl Walker<'_> {
                     if self.steps > self.limits.steps {
                         return Err(e);
                     }
+                    let ac0 = fr.cpu.regs.get(Reg::Ac(0));
                     self.cpu = fr.cpu;
                     self.cpu.forget();
                     self.events.truncate(fr.events);
                     self.events.push(Ev::Opaque {
                         at: fr.at,
                         target: fr.target,
+                        ac0,
                     });
                     pc = fr.ret;
                 }
@@ -883,8 +896,9 @@ impl Walker<'_> {
                     });
                     Some(t)
                 } else {
+                    let ac0 = self.get(Reg::Ac(0));
                     self.cpu.forget();
-                    self.events.push(Ev::Opaque { at: pc, target: t });
+                    self.events.push(Ev::Opaque { at: pc, target: t, ac0 });
                     Some(end)
                 }
             }
@@ -991,6 +1005,8 @@ fn assemble(flash: &Flash<'_>, handler: u32, terminal: u32, steps: u32, events: 
     let mut copy_pc: Option<u32> = None;
     let mut cinit: Option<Cinit> = None;
     let mut boot_calls: Vec<u32> = Vec::new();
+    let mut own_list: Option<u32> = None;
+    let mut unpacked: Vec<late::Unpacked> = Vec::new();
     let mut assumptions: Vec<Assumption> = Vec::new();
     let mut port_writes: Vec<(u16, Option<u16>)> = Vec::new();
     let (mut ivpd, mut ivph, mut ier0, mut ier1) = (None, None, false, false);
@@ -1101,14 +1117,35 @@ fn assemble(flash: &Flash<'_>, handler: u32, terminal: u32, steps: u32, events: 
                 _ => {}
             },
             Ev::Port { port, value } => port_writes.push((port, value.map(|v| v as u16))),
-            Ev::Opaque { at, target } => {
+            Ev::Opaque { at, target, ac0 } => {
                 boot_calls.push(target);
                 assumptions.push(Assumption::OpaqueCall(at));
+                // a call not followed whose AC0 holds a list the DSP unpacks itself (07.02's unpacker)
+                if own_list.is_none()
+                    && let Some(list) = ac0.map(|v| (v & 0x00FF_FFFF) as u32)
+                    && let Some(s) = flash.code_xip(list).and_then(late::own_sections)
+                {
+                    own_list = Some(list);
+                    unpacked = s;
+                }
             }
             Ev::Poll { at } => assumptions.push(Assumption::PollEnds(at)),
         }
     }
     let copy_table = copy_table.ok_or(BootError::NoCopyTable)?;
+    // the later form's copy list lacks its zero (05.60 to 08.11), so the handler's loop takes the next table's first row
+    // as a block from internal RAM and copies it all the same [C:fw]: the list ends at the first source outside the
+    // region, and the rows from there are its overrun
+    let mut overrun = Vec::new();
+    if flash.region().late_list.is_some() {
+        let (lo, hi) = flash.region().program();
+        if let Some(k) = sections
+            .iter()
+            .position(|s| s.src < lo || s.src.checked_add(s.len).is_none_or(|e| e > hi))
+        {
+            overrun = sections.split_off(k);
+        }
+    }
     check_sections(flash, &sections)?;
     let main = boot_calls.last().copied();
     let init = boot_calls.len().checked_sub(2).and_then(|k| boot_calls.get(k)).copied();
@@ -1116,6 +1153,9 @@ fn assemble(flash: &Flash<'_>, handler: u32, terminal: u32, steps: u32, events: 
         handler,
         copy_table,
         sections,
+        overrun,
+        own_list,
+        unpacked,
         fills: fills.into_iter().map(|f| f.3).collect(),
         cinit,
         ivpd,

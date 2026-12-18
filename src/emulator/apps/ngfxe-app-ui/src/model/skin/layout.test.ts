@@ -237,17 +237,36 @@ describe("the keys' names", () => {
     expect(keyName("*")).toBe("Star key");
     expect(keyName("send")).toBe("Send, Call key");
     expect(keyName("end")).toBe("End key");
+    expect(keyName("clear")).toBe("Clear key");
     expect(keyName("power")).toBe("Power key");
     expect(keyName("volup")).toBe("Volume up");
     expect(keyName("ptt")).toBe("PTT, Push-to-talk key");
     expect(keyName("up")).toBe("Navigation key: up");
     expect(keyRank("1")).toBe(0);
-    expect(keyRank("simout")).toBe(27);
+    expect(keyRank("select")).toBe(13);
+    expect(keyRank("simout")).toBe(29);
     expect(keyRank("camera")).toBe(1000);
   });
 
+  it("call the middle key as the guides do, and a key by its phone's guide where that has words of its own", () => {
+    // the 3220's, 5140's, 6020's and 6230's guides: the middle selection key
+    expect(keyTitle("select")).toBe("Middle selection key");
+    expect(keyName("select")).toBe("Middle selection key");
+    expect(keyWords("select")).toBe("middle selection key");
+    // a guide that calls it the Navi key, in a sentence too; the other keys as ever
+    const face = { names: ["1", "select", "volup"], titles: [null, "Navi key", null] };
+    expect(keyTitle("select", face)).toBe("Navi key");
+    expect(keyName("select", face)).toBe("Navi key");
+    expect(keyWords("select", face)).toBe("Navi key");
+    expect(keyName("1", face)).toBe("Key 1");
+    expect(keyWords("volup", face)).toBe("volume up key");
+    // a face that carries no titles, or a key it does not have
+    expect(keyTitle("select", { names: ["select"] })).toBe("Middle selection key");
+    expect(keyTitle("lsk", face)).toBe("Left soft key");
+  });
+
   it("read in a sentence in lower case, but for an acronym, and in their own words where the title does not read", () => {
-    expect(["charger", "hook", "simout", "5", "lsk", "ptt", "up", "volup", "camera"].map(keyWords)).toEqual([
+    expect(["charger", "hook", "simout", "5", "lsk", "ptt", "up", "volup", "camera"].map((n) => keyWords(n))).toEqual([
       "charger",
       "headset button",
       "SIM card",

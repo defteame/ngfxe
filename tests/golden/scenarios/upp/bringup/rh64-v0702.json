@@ -1,0 +1,435 @@
+{
+ "_comment": [
+  "Expected screen hashes of tests/scenarios/scenarios.toml's checkpoints, one shard per (family, menu",
+  "set): scenario -> build -> checkpoint -> [FNV-1a 64 of the region's RGB888 pixels], a",
+  "checkpoint every build of _builds sees alike under \"*\", a build's own hashes under its id.  Written by",
+  "`ngfxe scenario accept` after a person looked at the frames of `ngfxe scenario record`; never by hand,",
+  "and never an image.  _dies: the SHA-256 of the die each build's hashes were recorded on (`ngfxe factory",
+  "build`) -- provenance: a die built by another emulator differs in its flash bytes, not its content.  A",
+  "build being brought up has its own shard (bringup/<build>.json): its goldens move as the bring-up goes,",
+  "not by a golden move.  _behaviour: the machine-behaviour number each build's hashes were accepted at (its",
+  "board's node crate's, written by accept) -- provenance too."
+ ],
+ "_builds": [
+  "rh64-v0702"
+ ],
+ "_dies": {
+  "rh64-v0702": "c073ad4c20553ae2d81736d5ed517134a0231526a2bf5159700b5bec09e19942"
+ },
+ "_behaviour": {
+  "rh64-v0702": 34
+ },
+ "alarm": {
+  "*": {
+   "alarm-item": [
+    "8A028159FD1B4514"
+   ],
+   "alarm-set": [
+    "1033980430228176"
+   ],
+   "alarm-time": [
+    "4C54DE2C82D8D9FE"
+   ],
+   "alarm-typed": [
+    "B1BFB18D62C94520"
+   ],
+   "alarm-view": [
+    "8F04D97215599915"
+   ],
+   "clock": [
+    "4C54DE2C82D8D9FE"
+   ],
+   "clock-item": [
+    "7C9FCB266C1D166D"
+   ],
+   "clock-note": [
+    "5516BB6F1828B025"
+   ],
+   "dark": [
+    "F32095B1CB67C375"
+   ],
+   "date": [
+    "A8A4DF1043E90351"
+   ],
+   "idle": [
+    "995555D731CDF0FD"
+   ],
+   "idle-alarm-set": [
+    "995555D731CDF0FD"
+   ],
+   "menu": [
+    "1653FFB25F0E1984"
+   ]
+  }
+ },
+ "boot-idle": {
+  "*": {
+   "idle": [
+    "1CE14F96E04B5448"
+   ]
+  }
+ },
+ "call-echo-test": {
+  "*": {
+   "in-call-echo": [
+    "463AC46EDB51D510"
+   ]
+  }
+ },
+ "call-far-end": {
+  "*": {
+   "call-ended": [
+    "8C9E7A7760DF00BB"
+   ],
+   "idle": [
+    "995555D731CDF0FD"
+   ],
+   "idle-after": [
+    "995555D731CDF0FD"
+   ],
+   "in-call": [
+    "22900C7D7492152F"
+   ],
+   "ringing": [
+    "C9334928D3E24815"
+   ],
+   "saver": [
+    "4374E8DC106F9D81"
+   ]
+  }
+ },
+ "call-hold-music": {
+  "*": {
+   "in-call-hold": [
+    "985C455AC6A97E01"
+   ]
+  }
+ },
+ "call-in": {
+  "*": {
+   "idle": [
+    "995555D731CDF0FD"
+   ],
+   "idle-after": [
+    "995555D731CDF0FD"
+   ],
+   "in-call": [
+    "22900C7D7492152F"
+   ],
+   "ringing": [
+    "C9334928D3E24815"
+   ],
+   "saver": [
+    "4374E8DC106F9D81"
+   ]
+  }
+ },
+ "call-out": {
+  "*": {
+   "dialled": [
+    "89FDB1EB99D4A6CC"
+   ],
+   "idle": [
+    "995555D731CDF0FD"
+   ],
+   "idle-after": [
+    "995555D731CDF0FD"
+   ],
+   "in-call": [
+    "0F1FA195DDF29DE5"
+   ]
+  }
+ },
+ "charger": {
+  "*": {
+   "charging": [
+    "1AC476972EA178EE"
+   ],
+   "idle": [
+    "995555D731CDF0FD"
+   ],
+   "idle-charging": [
+    "4E030792BD61F7F1"
+   ]
+  }
+ },
+ "idle-minute": {
+  "*": {
+   "idle": [
+    "995555D731CDF0FD"
+   ],
+   "saver": [
+    "44AFF1A3B8634239"
+   ]
+  }
+ },
+ "menu-scroll": {
+  "*": {
+   "idle": [
+    "995555D731CDF0FD"
+   ],
+   "idle-again": [
+    "995555D731CDF0FD"
+   ],
+   "menu-1": [
+    "1653FFB25F0E1984"
+   ],
+   "menu-2": [
+    "4B21304D478941A8"
+   ],
+   "menu-3": [
+    "B925A0B6EB943F84"
+   ]
+  }
+ },
+ "menu-tour": {
+  "*": {
+   "idle": [
+    "995555D731CDF0FD"
+   ],
+   "idle-again": [
+    "995555D731CDF0FD"
+   ],
+   "m01": [
+    "1653FFB25F0E1984"
+   ],
+   "m01-open": [
+    "5170405BC7F6D490"
+   ],
+   "m01-wrap": [
+    "1653FFB25F0E1984"
+   ],
+   "m02": [
+    "4B21304D478941A8"
+   ],
+   "m02-open": [
+    "A8AD05D864318F92"
+   ],
+   "m03": [
+    "B925A0B6EB943F84"
+   ],
+   "m03-open": [
+    "D7D3AA0AC39EE816"
+   ],
+   "m04": [
+    "A73CA9AB807BCBE6"
+   ],
+   "m04-open": [
+    "D7D3ED30DDE6779E"
+   ],
+   "m05": [
+    "7C9FCB266C1D166D"
+   ],
+   "m05-open": [
+    "8A028159FD1B4514"
+   ],
+   "m06": [
+    "229F2C281C79769C"
+   ],
+   "m07": [
+    "9DA27FF1F6377B62"
+   ],
+   "m07-open": [
+    "68342664B2014FA5"
+   ],
+   "m08": [
+    "F38B6E861084E594"
+   ],
+   "m08-open": [
+    "B1230052CCCA9F55"
+   ]
+  }
+ },
+ "network-time-ask": {
+  "*": {
+   "asks": [
+    "41DE0A62EAF35A01"
+   ],
+   "au-ask": [
+    "4BB8759DF6B954A1"
+   ],
+   "au-values": [
+    "46FB6856F10D8287"
+   ],
+   "clock": [
+    "8A028159FD1B4514"
+   ],
+   "idle": [
+    "995555D731CDF0FD"
+   ],
+   "idle-au": [
+    "995555D731CDF0FD"
+   ],
+   "menu": [
+    "1653FFB25F0E1984"
+   ],
+   "time-set": [
+    "29D9BD4C7B2C1F85"
+   ],
+   "time-settings": [
+    "A0D0BFE6B3158A71"
+   ]
+  }
+ },
+ "phone-game": {
+  "*": {
+   "games-item": [
+    "9DA27FF1F6377B62"
+   ],
+   "idle": [
+    "995555D731CDF0FD"
+   ],
+   "menu": [
+    "1653FFB25F0E1984"
+   ],
+   "paused": [
+    "553FC8E8E1802B46"
+   ],
+   "snake-item": [
+    "68342664B2014FA5"
+   ],
+   "snake-menu": [
+    "2A480C2FF0530AE4"
+   ]
+  }
+ },
+ "pin-at-boot": {
+  "*": {
+   "idle": [
+    "995555D731CDF0FD"
+   ],
+   "pin-prompt": [
+    "B25A7C0D2CBA5E17"
+   ],
+   "pin-typed": [
+    "66BAC45269D17BFD"
+   ]
+  }
+ },
+ "power-off": {
+  "*": {
+   "idle": [
+    "995555D731CDF0FD"
+   ],
+   "profiles": [
+    "44AA3BC2AF2F158F"
+   ]
+  }
+ },
+ "power-on": {
+  "*": {
+   "dark": [
+    "F32095B1CB67C375"
+   ],
+   "idle": [
+    "995555D731CDF0FD"
+   ],
+   "idle-again": [
+    "995555D731CDF0FD"
+   ]
+  }
+ },
+ "service-codes": {
+  "*": {
+   "h3370": [
+    "ABDC557E4DAC586D"
+   ],
+   "h4720": [
+    "5604A955F525EA6F"
+   ],
+   "idle": [
+    "995555D731CDF0FD"
+   ],
+   "s3370": [
+    "25A721121434F3D7"
+   ],
+   "s4720": [
+    "99B8B9340D980208"
+   ],
+   "sh7230": [
+    "ADD750902F22BEAA"
+   ],
+   "version": [
+    "FBD7318C7E0D9B12"
+   ]
+  }
+ },
+ "settings-persist": {
+  "*": {
+   "after-select": [
+    "89673160C1093CEA"
+   ],
+   "dansk": [
+    "CA4A7F3041E98219"
+   ],
+   "idle": [
+    "995555D731CDF0FD"
+   ],
+   "idle-da": [
+    "D3270BAAB0C65C39"
+   ],
+   "languages": [
+    "7F47BC20D4EA0520"
+   ],
+   "menu": [
+    "1653FFB25F0E1984"
+   ],
+   "menu-da": [
+    "C2EF92900CFC86FD"
+   ],
+   "phone-settings": [
+    "B5146CDF5F56D40C"
+   ],
+   "phone-settings-item": [
+    "79CA180F7974113C"
+   ],
+   "settings": [
+    "D7D3ED30DDE6779E"
+   ],
+   "settings-item": [
+    "A73CA9AB807BCBE6"
+   ]
+  }
+ },
+ "sms-in": {
+  "*": {
+   "idle": [
+    "995555D731CDF0FD"
+   ],
+   "message": [
+    "8BBECF839C7A4A72"
+   ],
+   "received": [
+    "A68A3A3E5FCF1487"
+   ],
+   "saver": [
+    "4374E8DC106F9D81"
+   ]
+  }
+ },
+ "sms-out": {
+  "*": {
+   "create-item": [
+    "5170405BC7F6D490"
+   ],
+   "editor": [
+    "91D2810548EC214C"
+   ],
+   "idle": [
+    "995555D731CDF0FD"
+   ],
+   "menu": [
+    "1653FFB25F0E1984"
+   ],
+   "number": [
+    "83A2A9F677C06926"
+   ],
+   "options": [
+    "830E98F40CB2B86C"
+   ],
+   "typed": [
+    "F06186F2BF7A5E3E"
+   ]
+  }
+ }
+}

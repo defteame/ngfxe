@@ -55,6 +55,12 @@ pub struct Knobs {
     /// MPNMC after a hardware reset ("may be dependent on the state of predefined pins", SPRU371F §2.10.4.7).
     /// Default 0 \[S\].
     pub mpnmc_reset: bool,
+    /// Under `Lead3Mdp`, the reset vector's bits 29-28 `10` select the dual 16-bit stack with **fast** return (the
+    /// return address in RETA and CFCT) rather than the slow one: the die's own reading, as the core reads it on a die
+    /// whose bus answers `VectorReturn::Fast` (the UPP2M's: its reset handler copies 16 K words over both stacks
+    /// inside a call and returns \[C:fw\]). Default off, the UPP8M's reading \[S\]; a replay sets it from the die it
+    /// replays.
+    pub lead3_fast_return: bool,
 }
 
 /// A reference's configuration.
@@ -88,6 +94,7 @@ impl Config {
                 rptcc_lookahead: true,
                 idle_icr_cpu_bit: lead3,
                 mpnmc_reset: false,
+                lead3_fast_return: false,
             },
             #[cfg(feature = "faults")]
             faults: crate::fault::Faults::NONE,

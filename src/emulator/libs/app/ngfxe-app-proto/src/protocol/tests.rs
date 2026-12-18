@@ -6,6 +6,7 @@
 use crate::library::RestartFrom;
 use ngfxe_app_model::command::{Notice, PhoneCmd, PhoneState, hold_ms};
 use ngfxe_app_model::content::{QueueCmd, Via};
+use ngfxe_app_model::folder::CardFrom;
 use ngfxe_app_model::keycode::{Code, Mods};
 use ngfxe_app_model::options::{BuzzerChoice, PhoneOptions, SOUNDS_KEPT_MAX, SOUNDS_KEPT_MIN};
 use ngfxe_app_model::personal::{
@@ -53,6 +54,17 @@ fn page_json(c: &Command) -> serde_json::Value {
         Command::ExportImage { key, name, snapshot } => {
             json!({"type": "export_image", "key": key, "name": name, "snapshot": snapshot})
         }
+        Command::MakeCard { from, mb } => json!({"type": "make_card", "from": from, "mb": mb}),
+        Command::InsertCard { key, from, replace } => {
+            json!({"type": "insert_card", "key": key, "from": from, "replace": replace})
+        }
+        Command::TakeOutCard { key, replace } => json!({"type": "take_out_card", "key": key, "replace": replace}),
+        Command::SaveCard { key, name } => json!({"type": "save_card", "key": key, "name": name}),
+        Command::PickCardFiles => json!({"type": "pick_card_files"}),
+        Command::CardAdd { key, folder } => json!({"type": "card_add", "key": key, "folder": folder}),
+        Command::CardDelete { key, files } => json!({"type": "card_delete", "key": key, "files": files}),
+        Command::ReadCard { key } => json!({"type": "read_card", "key": key}),
+        Command::WriteCard { key, digest } => json!({"type": "write_card", "key": key, "digest": digest}),
         Command::Open {
             key,
             options,
@@ -65,7 +77,10 @@ fn page_json(c: &Command) -> serde_json::Value {
             dim,
             margin,
             plain,
-        } => json!({"type": "display", "scale": scale, "dim": dim, "margin": margin, "plain": plain}),
+            strength,
+        } => json!({
+            "type": "display", "scale": scale, "dim": dim, "margin": margin, "plain": plain, "strength": strength
+        }),
         Command::Audio => json!({"type": "audio"}),
         Command::WriteConfig { name, text } => json!({"type": "write_config", "name": name, "text": text}),
         Command::CheckKeymap { text } => json!({"type": "check_keymap", "text": text}),
@@ -155,8 +170,11 @@ fn page_json(c: &Command) -> serde_json::Value {
         Command::Storage => json!({"type": "storage"}),
         Command::RemoveLeftovers => json!({"type": "remove_leftovers"}),
         Command::ClearData => json!({"type": "clear_data"}),
+        Command::ClearCache => json!({"type": "clear_cache"}),
         Command::Dsp { dsp } => json!({"type": "dsp", "dsp": dsp}),
-        Command::AudioQueue { ms } => json!({"type": "audio_queue", "ms": ms}),
+        Command::AudioQueue { ms, floor_ms, adaptive } => {
+            json!({"type": "audio_queue", "ms": ms, "floor_ms": floor_ms, "adaptive": adaptive})
+        }
         Command::Online { online } => json!({"type": "online", "online": online}),
         Command::MakePhone {
             image,
@@ -499,7 +517,17 @@ fn every_files_command() -> Vec<Command> {
         },
         Command::StopPersonal,
         Command::DeleteFiles {
-            files: vec![held(), FileHeld { id: None, ..held() }, app_held()],
+            files: vec![
+                held(),
+                FileHeld { id: None, ..held() },
+                app_held(),
+                FileHeld {
+                    id: None,
+                    folder: vec!["Music files".into()],
+                    card: true,
+                    ..held()
+                },
+            ],
         },
         Command::StopDelete,
         Command::CancelFiles { key: key() },
@@ -517,6 +545,7 @@ fn held() -> FileHeld {
         time: ngfxe_media::personal::When::new(2026, 12, 7, 10, 30, 0),
         crc: Some(0xBEEF),
         app: None,
+        card: false,
     }
 }
 
@@ -534,6 +563,7 @@ fn app_held() -> FileHeld {
             name: "Chess".into(),
             files: vec![held()],
         }),
+        card: false,
     }
 }
 
@@ -543,6 +573,7 @@ fn folder() -> FolderHeld {
         id: None,
         path: vec!["predefgallery".into(), "predefphotos".into()],
         words: "Gallery › Images".into(),
+        card: false,
     }
 }
 
@@ -658,6 +689,47 @@ fn every_command() -> Vec<Command> {
         Command::Refresh,
         Command::Remove { key: "k".into() },
         Command::Reset { key: "k".into() },
+        Command::MakeCard {
+            from: CardFrom::Folder,
+            mb: 64,
+        },
+        Command::InsertCard {
+            key: "phone:a".into(),
+            from: CardFrom::Folder,
+            replace: true,
+        },
+        Command::TakeOutCard {
+            key: "phone:a".into(),
+            replace: false,
+        },
+        Command::SaveCard {
+            key: String::new(),
+            name: "Card.img".into(),
+        },
+        Command::PickCardFiles,
+        Command::CardAdd {
+            key: "phone:a".into(),
+            folder: FolderHeld {
+                id: None,
+                path: vec!["Music files".into()],
+                words: "Memory card › Music files".into(),
+                card: true,
+            },
+        },
+        Command::CardDelete {
+            key: "phone:a".into(),
+            files: vec![FileHeld {
+                id: None,
+                folder: vec!["Music files".into()],
+                card: true,
+                ..held()
+            }],
+        },
+        Command::ReadCard { key: "phone:a".into() },
+        Command::WriteCard {
+            key: "phone:a".into(),
+            digest: "00c0ffee00c0ffee".into(),
+        },
         Command::Export {
             key: String::new(),
             without_history: false,
@@ -699,12 +771,14 @@ fn every_command() -> Vec<Command> {
             dim: true,
             margin: None,
             plain: None,
+            strength: None,
         },
         Command::Display {
             scale: 3,
             dim: true,
             margin: Some(25),
             plain: Some(true),
+            strength: Some(150),
         },
         Command::Audio,
         Command::WriteConfig {
@@ -969,10 +1043,24 @@ fn every_command() -> Vec<Command> {
         Command::Storage,
         Command::RemoveLeftovers,
         Command::ClearData,
+        Command::ClearCache,
         Command::Dsp { dsp: DspMode::Lle },
         Command::Dsp { dsp: DspMode::Hle },
-        Command::AudioQueue { ms: 800 },
-        Command::AudioQueue { ms: 0 },
+        Command::AudioQueue {
+            ms: 800,
+            floor_ms: None,
+            adaptive: None,
+        },
+        Command::AudioQueue {
+            ms: 0,
+            floor_ms: None,
+            adaptive: None,
+        },
+        Command::AudioQueue {
+            ms: 1_500,
+            floor_ms: Some(250),
+            adaptive: Some(true),
+        },
         Command::Online { online: false },
         Command::Online { online: true },
     ]);
@@ -1089,6 +1177,15 @@ fn every_command() -> Vec<Command> {
             | Command::Import { .. }
             | Command::Remove { .. }
             | Command::Reset { .. }
+            | Command::MakeCard { .. }
+            | Command::InsertCard { .. }
+            | Command::TakeOutCard { .. }
+            | Command::SaveCard { .. }
+            | Command::PickCardFiles
+            | Command::CardAdd { .. }
+            | Command::CardDelete { .. }
+            | Command::ReadCard { .. }
+            | Command::WriteCard { .. }
             | Command::Export { .. }
             | Command::ExportImage { .. }
             | Command::Open { .. }
@@ -1135,6 +1232,7 @@ fn every_command() -> Vec<Command> {
             | Command::Storage
             | Command::RemoveLeftovers
             | Command::ClearData
+            | Command::ClearCache
             | Command::Dsp { .. }
             | Command::AudioQueue { .. }
             | Command::Online { .. }
@@ -1825,6 +1923,18 @@ fn events_write_the_json_a_page_reads() {
             guess: Some(DragGuess::Unknown),
         },
         Event::Drag { guess: None },
+        Event::CardFiles {
+            folder: FolderHeld {
+                id: None,
+                path: vec!["Music files".into()],
+                words: "Memory card › Music files".into(),
+                card: true,
+            },
+        },
+        Event::CardRead {
+            key: "phone:a".into(),
+            digest: "00c0ffee00c0ffee".into(),
+        },
         Event::CloseAsked,
         Event::Gateway {
             health: ngfxe_app_model::gateway::health::Health::Busy { seconds: 12 },
@@ -2001,6 +2111,14 @@ fn a_phones_files_are_written_as_a_page_reads_them() {
                 text: Some("Hi".into()),
             }],
         }],
+        memory: Some(Space {
+            used: 1_000_000,
+            size: 3_000_000,
+        }),
+        card: Some(Space {
+            used: 3_100_000,
+            size: 32_030_720,
+        }),
         error: None,
     }));
     let said = format!("{files:?}");
@@ -2010,7 +2128,7 @@ fn a_phones_files_are_written_as_a_page_reads_them() {
     );
     assert_eq!(
         files.to_json().unwrap(),
-        r#"{"type":"files","key":"","state":"ready","source":"kept","at":1100000000000,"prebuilt":true,"files":[{"id":"fm-6c","name":"Image001.jpg","kind":"jpeg","kind_by":"magic","size":4251,"time":"2004-12-07T18:03:00","store_type":131073,"marks":["being-written"],"group":"photos","folder":["Gallery","Images"],"from":"camera","crc":4660}],"messages":[{"id":"fm-6d","folder":"Inbox","from":"+15550100","to":[],"cc":[],"subject":"Hello","at":1100000000000,"size":90,"marks":[],"crc":7,"parts":[{"id":"fm-6d.0","name":"Text 1","kind":"text","kind_by":"extension","size":2,"marks":[],"text":"Hi"}]}],"apps":[{"id":"fm-70","name":"Chess","vendor":"Maker","kind":"game","files":["fm-70","fm-71"],"jar":"fm-70","jad":"fm-71","size":61616,"marks":["prebuilt"],"crc":9,"icon":{"id":"fm-70.icon","name":"icon.png","kind":"png","kind_by":"magic","size":177,"marks":[]},"held":{"id":65616,"folder":["java","games"],"name":"Chess","app":{"name":"Chess","files":[{"id":65644,"folder":["Gallery","Images"],"name":"Image001.jpg","store_type":131073,"size":0,"time":"2026-12-07T10:30:00","crc":48879}]}}}],"folders":[{"folder":["Gallery","Images"],"held":{"path":["predefgallery","predefphotos"],"words":"Gallery › Images"}}]}"#
+        r#"{"type":"files","key":"","state":"ready","source":"kept","at":1100000000000,"prebuilt":true,"files":[{"id":"fm-6c","name":"Image001.jpg","kind":"jpeg","kind_by":"magic","size":4251,"time":"2004-12-07T18:03:00","store_type":131073,"marks":["being-written"],"group":"photos","folder":["Gallery","Images"],"from":"camera","crc":4660}],"messages":[{"id":"fm-6d","folder":"Inbox","from":"+15550100","to":[],"cc":[],"subject":"Hello","at":1100000000000,"size":90,"marks":[],"crc":7,"parts":[{"id":"fm-6d.0","name":"Text 1","kind":"text","kind_by":"extension","size":2,"marks":[],"text":"Hi"}]}],"apps":[{"id":"fm-70","name":"Chess","vendor":"Maker","kind":"game","files":["fm-70","fm-71"],"jar":"fm-70","jad":"fm-71","size":61616,"marks":["prebuilt"],"crc":9,"icon":{"id":"fm-70.icon","name":"icon.png","kind":"png","kind_by":"magic","size":177,"marks":[]},"held":{"id":65616,"folder":["java","games"],"name":"Chess","app":{"name":"Chess","files":[{"id":65644,"folder":["Gallery","Images"],"name":"Image001.jpg","store_type":131073,"size":0,"time":"2026-12-07T10:30:00","crc":48879}]}}}],"folders":[{"folder":["Gallery","Images"],"held":{"path":["predefgallery","predefphotos"],"words":"Gallery › Images"}}],"memory":{"used":1000000,"size":3000000},"card":{"used":3100000,"size":32030720}}"#
     );
     let json = serde_json::to_string(&held()).unwrap();
     assert_eq!(
@@ -2078,6 +2196,7 @@ fn ready_says_where_the_core_runs_and_what_its_host_can_do() {
         capabilities: vec![Capability::HostAudio, Capability::HostFiles],
         dsp: None,
         audio_queue: None,
+        audio_adaptive: None,
         unavailable: vec![Unavailable {
             capability: Capability::Internet,
             reason: "no proxy".into(),
@@ -2101,6 +2220,7 @@ fn ready_says_where_the_core_runs_and_what_its_host_can_do() {
             capabilities: Vec::new(),
             dsp: None,
             audio_queue: None,
+            audio_adaptive: None,
             unavailable: Vec::new(),
         })
     );
@@ -2119,12 +2239,13 @@ fn ready_says_where_the_core_runs_and_what_its_host_can_do() {
         ],
         dsp: Some(DspMode::Lle),
         audio_queue: Some(400),
+        audio_adaptive: Some(true),
         unavailable: Vec::new(),
     };
     let j = d.to_json().unwrap();
     assert!(
         j.ends_with(
-            r#""capabilities":["host_dialogs","host_capture","host_dsp","image_server","tcp_links"],"dsp":"lle","audio_queue":400,"unavailable":[]}"#
+            r#""capabilities":["host_dialogs","host_capture","host_dsp","image_server","tcp_links"],"dsp":"lle","audio_queue":400,"audio_adaptive":true,"unavailable":[]}"#
         ),
         "{j}"
     );
@@ -2205,13 +2326,7 @@ fn captured_sounds_are_kept_within_the_range_or_not_at_all() {
 #[test]
 fn phone_commands_become_the_drivers() {
     let f = face();
-    assert_eq!(
-        PhoneCommand::Power.to_cmd(&f),
-        Ok(PhoneCmd::Hold {
-            key: 1,
-            ms: hold_ms::POWER
-        })
-    );
+    assert_eq!(PhoneCommand::Power.to_cmd(&f), Ok(PhoneCmd::Power { key: 1 }));
     let plug = |connector: &str, accessory: &str| PhoneCommand::Plug {
         connector: connector.into(),
         accessory: accessory.into(),

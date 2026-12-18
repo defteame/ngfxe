@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: MPL-2.0
+// The settings the operator can send again: none to a phone without packet data.
+
+import { describe, expect, it } from "vitest";
+
+import { DEFAULT_OPTIONS } from "@ngfxe/core";
+import type { Face } from "../../core/types";
+import { settingsOffered } from "./internet";
+
+const on = { ...DEFAULT_OPTIONS, network: true, poc: true };
+const phone = (names: string[], packet_data: boolean, multimedia = true): Pick<Face, "names" | "abilities"> => ({
+  names,
+  abilities: { multimedia, java: true, html: true, files: true, content: true, camera: true, packet_data },
+});
+
+describe("the settings offered", () => {
+  it("the internet's, the multimedia messages', push to talk's and all, as the phone has them", () => {
+    expect(settingsOffered(phone(["send", "ptt"], true), on)).toEqual(["internet", "mms", "ptt", "all"]);
+    expect(settingsOffered(phone(["send"], true, false), on)).toEqual(["internet"]);
+  });
+
+  it("none to a phone without packet data", () => {
+    expect(settingsOffered(phone(["send", "end"], false, false), on)).toEqual([]);
+  });
+});

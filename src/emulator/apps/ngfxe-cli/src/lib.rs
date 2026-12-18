@@ -9,6 +9,7 @@
 //! hands it buffers. The tests read the library through [`library::this_computer`], as the factory does.
 
 mod bridge;
+mod card;
 mod factory;
 mod fbus;
 mod files;
@@ -74,10 +75,16 @@ enum Cmd {
     },
     /// A flash image's identity and entry, and the machine it resolves to
     Identify(identify::Args),
-    /// A phone's own files out of its flash image, its phone instance's folder or an exported zip: list, save, export
+    /// A phone's own files out of its flash image, its phone instance's folder, an exported zip or its memory card: list,
+    /// save, export
     Files {
         #[command(subcommand)]
         cmd: files::Cmd,
+    },
+    /// A memory card's file: a new one, with files on it, or one as a raw image
+    Card {
+        #[command(subcommand)]
+        cmd: card::Cmd,
     },
     /// The boards
     Board {
@@ -163,6 +170,7 @@ pub fn main_with(args: Vec<OsString>, con: &mut Console) -> u8 {
         Cmd::Run { args } => run::main(args, con),
         Cmd::Identify(a) => identify::main(&a, con),
         Cmd::Files { cmd } => files::main(&cmd, con),
+        Cmd::Card { cmd } => card::main(&cmd, con),
         Cmd::Board { cmd: BoardCmd::List } => {
             con.text(To::Out, &ngfxe_catalogue::CATALOGUE.board_list());
             exit::OK

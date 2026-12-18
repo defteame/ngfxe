@@ -12,12 +12,14 @@
 //! | 2 | the NAND formatted (`NandFormatEnabled`, only for a phone whose earlier software is older than `FormatIfOlderThan`) | a new die's NAND is erased, and the phone formats an erased NAND itself at its first start \[C:run\] |
 //! | 3 | the content pack into the window; the phone extracts it (`BeforeExtractDelay`, `ContentExtractingTimeOut`) | [`lay_content`], then stage A: `--flash laidA.nor --steps <delay + timeout> --fbus-send <delay>:6D:00010044 --fbus-until 6D:45:20M --nor-out stageA.nor`, the NAND laid erased; the content's files then found in what the phone wrote (`ngfxe_fw_facade::fm::in_media`) |
 //! | 4 | the language pack over the window | FINAL ([`final_lay`]): stage A's NOR with the pack's areas erased and the language pack laid, at once |
-//! | 5 | the factory defaults (`FactorySetLevel=0`: the full factory set; `FactorySetTimeOut`), then a mode change | stage C ([`stage_c`]): `--flash laid.nor` (its NAND `laid.nand` beside) `--steps 800M --fbus-send 400M:43:00010001000000000001 --fbus-send 600M:15:000100050000 --nor-out final.nor`; the phone switched off in place of the mode change |
+//! | 5 | the factory defaults (`FactorySetLevel=0`: the full factory set; `FactorySetTimeOut`), then a mode change | stage C's boot ([`stage_c_boot`]): `--flash laid.nor` (its NAND `laid.nand` beside) `--fbus-until 15:C0:0`, the step N the phone announces its NORMAL mode at; then stage C ([`stage_c`]) from the same start: `--steps <N + 530M> --fbus-send <N + 130M>:43:00010001000000000001 --fbus-send <N + 330M>:15:000100050000 --nor-out final.nor`; the phone switched off in place of the mode change |
 //! | 6 | the variant's settings through the phone's services (`[Settings]` of the product code's file) | not done: the die has the firmware's own settings (`docs/reference/known-limitations.md#the-phones`) |
 //!
 //! Every point is in the phone's time: a millisecond is 26,000 steps of the 26 MHz board (`dct4::MACHINE_HZ`), and the
-//! package's own delays are read where it states them. Each stage is a session run of the TIKU node, as the S40 lay's
-//! are, its checks as code: stage A's answer `0x45` with its result 1, stage C's answers and the phone off.
+//! package's own delays are read where it states them. Where the package states none, the point is read from the
+//! machine: stage C's sends follow the phone's own announce, so a slower start moves them with it. Each stage is a
+//! session run of the TIKU node, as the S40 lay's are, its checks as code: stage A's answer `0x45` with its result 1,
+//! stage C's answers and the phone off.
 //!
 //! The bring-up lay ([`lay`]: the raw lay and the language pack at its window, nothing booted) is no die of this
 //! procedure: the TIKU trials lay it to run the node without the first boot.
@@ -32,8 +34,8 @@ use ngfxe_desc::{Build, ImageRole, ProcedureId, Product};
 use ngfxe_digest::sha256_hex;
 use ngfxe_emu_proto::common::{HostPath, MediaSlot};
 use ngfxe_emu_proto::options::{DspChoice, FbusScript, FbusSend, FbusUntil, ImageSource, MediaOptions, SessionOptions};
-use ngfxe_emu_session::SessionInputs;
 use ngfxe_emu_session::open::tiku::{DieBoard, ImageFlag, raw};
+use ngfxe_emu_session::{FbusReceived, SessionInputs};
 use ngfxe_fw_facade::die::Nor;
 
 use super::dct4::{self, EXTRACT, EXTRACT_DONE, EXTRACT_GRACE, MTC_POWER_OFF, PN_FILE, PN_MTC, PN_NVD};
@@ -44,6 +46,9 @@ use crate::make::{self, Options, Say, Stages};
 use crate::recipe::{BuildRecipe, Library, Root, Trust, located};
 use crate::stages::{self, Run, extraction_answer};
 use crate::stamp::{Final, Key, LayStamp, StageA, Stamp};
+
+// The full factory set and its answer: the S40 procedure's message, sent with the level *Full*.
+pub use super::dct4::{FACTORY_SET_ANSWER, NVD_FACTORY_SET};
 
 /// The procedure's id (a package rule's `procedure`).
 pub const PROCEDURE: ProcedureId = ProcedureId("dct4-tiku");
@@ -77,22 +82,35 @@ const NAND_CELL: usize = NAND_PAGE + 16;
 /// 90000 ms\].
 pub const EXTRACT_TIMEOUT_MS: u32 = 90_000;
 
-/// `NVD_SET_DEFAULT_REQ` (as `dct4::NVD_USER_DATA` frames it) with the 32-bit level mask *Full* (`0x01`): the package
-/// states `FactorySetLevel=0`, which Nokia's flashing template calls the full factory set \[C:fw: `RH_12.ini`; the
-/// mask's bits are PN_NVD's levels, `COMM_NVD_FS_FULL` 1, `USER_DATA` 2\]. A mask of 0 sets nothing: the phone answers
-/// it with status 1 \[C:run: 05.50\].
-pub const NVD_FACTORY_SET: [u8; 10] = [0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01];
+/// The message id of the phone's mode announce on PN_MTC (payload byte 3), and its NORMAL mode (byte 4): the boot's
+/// `C0 01` \[C:run: 05.50\].
+const MODE: (u8, u8) = (0xC0, 0x01);
+/// The longest stage C's boot runs for the phone's NORMAL announce: about twice what it takes \[C:run: 05.50\].
+pub const BOOT_WITHIN: u64 = 800_000_000;
+/// When stage C sends the factory set: five seconds after the phone announces its NORMAL mode, the step its boot reads
+/// from the machine ([`stage_c_boot`]), not a fixed step that a slower start would outrun. The phone is at its idle
+/// screen by then and answers the set within 6 M steps \[C:run: 05.50's first-boot NAND: the announce at 378.6 M, the
+/// answer 5.5 M after the set\].
+pub const SET_AFTER_NORMAL: u64 = 130_000_000;
+/// When stage C sends the power-off: after the set, past the package's `FactorySetTimeOut` (6 s, 156 M steps).
+pub const OFF_AFTER_SET: u64 = 200_000_000;
+/// Stage C's budget past the power-off: the phone is off well before.
+pub const OFF_WITHIN: u64 = 200_000_000;
 
-/// Stage C's answer to the factory set, as the stamp names it.
-pub const FACTORY_SET_ANSWER: &str = "factory set Full: NVD_SET_DEFAULT_RESP, status 0";
+/// Stage C's two sends for the phone's NORMAL announce at `normal`: the factory set's step and the power-off's.
+#[must_use]
+pub const fn stage_c_sends(normal: u64) -> (u64, u64) {
+    let set = normal + SET_AFTER_NORMAL;
+    (set, set + OFF_AFTER_SET)
+}
 
-/// When stage C sends the factory set: the phone is at its idle screen by about 290 M steps and answers the set
-/// within 1 M \[C:run: 05.50's first-boot NAND\].
-pub const FACTORY_SET_AT: u64 = 400_000_000;
-/// When stage C sends the power-off, past the package's `FactorySetTimeOut` (6 s, 156 M steps) after the set.
-pub const POWER_OFF_AT: u64 = 600_000_000;
-/// Stage C's budget: the phone is off well before.
-pub const STAGE_C_STEPS: u64 = 800_000_000;
+/// The step of the phone's first NORMAL announce among `rx` (PN_MTC `C0 01`, as stage C's check reads it).
+#[must_use]
+pub fn normal_announce(rx: &[FbusReceived]) -> Option<u64> {
+    rx.iter()
+        .find(|m| m.ty == PN_MTC && m.bytes.len() > 4 && m.bytes[3] == MODE.0 && m.bytes[4] == MODE.1)
+        .map(|m| m.at)
+}
 
 /// The step a millisecond of the phone's time is ([`dct4::send_at`]).
 #[must_use]
@@ -123,9 +141,11 @@ pub fn recipe(product: &'static Product, build: &'static Build, lib: &dyn Librar
         corpus_mcu: None,
         ucp: String::from(pins.member(ImageRole::Ucp)?),
         ppm: String::from(pins.member(ImageRole::Ppm)?),
+        nai: None,
         pm: None,
         sw_type: None,
         made: &[],
+        settings: &[],
         trust: build
             .reference_die()
             .map_or(Trust::Unverified, |d| Trust::Verified(String::from(d))),
@@ -338,10 +358,36 @@ pub fn stage_a(send_at: u64) -> SessionOptions {
     o
 }
 
-/// Stage C's options (step 5): FINAL's NOR and stage A's NAND, the factory set at the package's level, then the
-/// power-off; the run ends when the phone switches itself off.
+/// Stage C's boot (step 5's first run): FINAL's NOR and stage A's NAND started as stage C starts them, nothing sent,
+/// the run stopped at the phone's mode announce (PN_MTC `C0`), whose step sets stage C's sends ([`stage_c_sends`]).
 #[must_use]
-pub fn stage_c() -> SessionOptions {
+pub fn stage_c_boot() -> SessionOptions {
+    let mut o = SessionOptions {
+        media: MediaOptions {
+            image: Some(ImageSource::Flash(path(names::LAID))),
+            ..MediaOptions::default()
+        },
+        ..SessionOptions::default()
+    };
+    o.machine.dsp = DspChoice::Lle;
+    o.run.steps = BOOT_WITHIN;
+    o.links.fbus_script = Some(FbusScript {
+        sends: Vec::new(),
+        until: Some(FbusUntil {
+            msg_type: PN_MTC,
+            msg_id: MODE.0,
+            grace: 0,
+        }),
+        walk: None,
+    });
+    o
+}
+
+/// Stage C's options (step 5): FINAL's NOR and stage A's NAND, the factory set at the package's level at step `set`
+/// ([`stage_c_sends`] of the phone's NORMAL announce), then the power-off; the run ends when the phone switches itself
+/// off.
+#[must_use]
+pub fn stage_c(set: u64) -> SessionOptions {
     let mut o = SessionOptions {
         media: MediaOptions {
             image: Some(ImageSource::Flash(path(names::LAID))),
@@ -351,16 +397,16 @@ pub fn stage_c() -> SessionOptions {
         ..SessionOptions::default()
     };
     o.machine.dsp = DspChoice::Lle;
-    o.run.steps = STAGE_C_STEPS;
+    o.run.steps = set + OFF_AFTER_SET + OFF_WITHIN;
     o.links.fbus_script = Some(FbusScript {
         sends: vec![
             FbusSend {
-                at: FACTORY_SET_AT,
+                at: set,
                 msg_type: PN_NVD,
                 payload: NVD_FACTORY_SET.to_vec(),
             },
             FbusSend {
-                at: POWER_OFF_AT,
+                at: set + OFF_AFTER_SET,
                 msg_type: PN_MTC,
                 payload: MTC_POWER_OFF.to_vec(),
             },
@@ -369,6 +415,19 @@ pub fn stage_c() -> SessionOptions {
         walk: None,
     });
     o
+}
+
+/// The NAND's slot as `board` names it (`<node>.nand`): stage A's, laid erased on purpose (the phone formats it at its
+/// first start), as the session lays no die's medium erased unasked.
+fn nand_slot(board: &ngfxe_desc::Board) -> Vec<MediaSlot> {
+    let nand = ngfxe_desc::media::slot::NAND;
+    board
+        .nodes
+        .iter()
+        .find(|n| ngfxe_desc::media::of(n).any(|m| m.name == nand))
+        .map(|n| MediaSlot(format!("{}.{nand}", n.id)))
+        .into_iter()
+        .collect()
 }
 
 /// The NAND a run left: its slot as the board names it (`<node>.nand`) and its bytes.
@@ -402,6 +461,7 @@ fn run_stage_a(
         SessionInputs {
             image: Some(Ok(laid.die.clone())),
             builtin_signatures: false,
+            erased: nand_slot(r.board),
             ..SessionInputs::default()
         },
     )?;
@@ -464,6 +524,36 @@ fn run_stage_a(
     Ok((stamp, a))
 }
 
+/// Stage C's boot ([`stage_c_boot`]) on FINAL's NOR `laid` and stage A's NAND (`media`), warm from stage A's translator
+/// profile: the step the phone announces its NORMAL mode at.
+fn run_stage_c_boot(
+    r: &BuildRecipe,
+    laid: &[u8],
+    media: Vec<(MediaSlot, ngfxe_emu_session::Input<Vec<u8>>)>,
+    warm: Option<Vec<u8>>,
+    say: &mut Say<'_>,
+) -> Result<u64, FactoryError> {
+    let boot = stages::run(
+        Stage::StageC,
+        make::with_dsp(stage_c_boot(), r),
+        SessionInputs {
+            image: Some(Ok(laid.to_vec())),
+            media,
+            builtin_signatures: false,
+            dsp_xlat_profile: warm,
+            ..SessionInputs::default()
+        },
+    )?;
+    let at = normal_announce(&boot.rx).ok_or_else(|| {
+        FactoryError::failed(
+            Stage::StageC,
+            format!("the phone announced no NORMAL mode within {BOOT_WITHIN} steps"),
+        )
+    })?;
+    say.line(format!("stage C: the phone's boot announced NORMAL mode at step {at}"));
+    Ok(at)
+}
+
 /// Makes the die of `r` by the first boot and writes it, its NAND, its work files and its stamp to the cache.
 #[inline(never)]
 pub(crate) fn build(
@@ -524,16 +614,21 @@ pub(crate) fn build(
     }
     make::check_cancel(host, Stage::StageC)?;
     let (slot, nand) = nand_of(&a, Stage::StageA)?;
-    let nand = vec![(MediaSlot(String::from(slot)), Ok(nand.to_vec()))];
+    let media = || vec![(MediaSlot(String::from(slot)), Ok(nand.to_vec()))];
+    #[cfg(feature = "tiku")]
+    crate::watch::parts(&[told::BOOT]);
+    let normal = run_stage_c_boot(r, &laid.die, media(), a.profile.clone(), &mut say)?;
+    make::check_cancel(host, Stage::StageC)?;
+    let (set, off) = stage_c_sends(normal);
     #[cfg(feature = "tiku")]
     crate::watch::parts(&told::STAGE_C);
     let c = make::stage_c_media(
         r,
         host,
         opts,
-        (stage_c(), FACTORY_SET_AT, POWER_OFF_AT, FACTORY_SET_ANSWER),
+        (stage_c(set), set, off, FACTORY_SET_ANSWER),
         &laid.die,
-        nand,
+        media(),
         a.profile.clone(),
         &mut say,
     )?;
@@ -563,26 +658,31 @@ pub(crate) fn build(
 
 /// The first boot's parts as a person's build is told them (`crate::watch`): its words for each, and its share of the
 /// build by the steps it runs. Reading the package and laying it is the first fiftieth; the rest goes by the phone's
-/// steps, from 05.50's runs (stage A ends 20 M steps after the phone's `0x45` at 266 M, stage C with the phone off at
-/// 612 M \[C:run: 05.50\]); a run that goes past them is held short of its part's end until the next begins.
+/// steps, from 05.50's runs (stage A ends 20 M steps after the phone's `0x45` at 316 M, stage C's boot at the phone's
+/// NORMAL announce at 379 M, stage C's run with the phone off 54 M steps after its power-off \[C:run: 05.50\]); a run
+/// that goes past them is held short of its part's end until the next begins.
 #[cfg(feature = "tiku")]
 mod told {
-    use super::{FACTORY_SET_AT, POWER_OFF_AT};
+    use super::{OFF_AFTER_SET, SET_AFTER_NORMAL};
     use crate::watch::{MILLE, Part};
 
     /// Where stage A ends, about.
-    const A_END: u64 = 286_000_000;
-    /// Where stage C ends, about.
-    const C_END: u64 = 612_000_000;
+    const A_END: u64 = 336_000_000;
+    /// Where stage C's boot ends, the phone's NORMAL announce, about.
+    const BOOT_END: u64 = 379_000_000;
+    /// Where stage C's run sends the power-off, about.
+    const OFF: u64 = BOOT_END + SET_AFTER_NORMAL + OFF_AFTER_SET;
+    /// Where stage C's run ends, about.
+    const C_END: u64 = OFF + 54_000_000;
     /// The thousandths reading and laying take.
     const LOADED: u32 = 20;
 
-    /// The build's thousandths at `steps` of the first boot's two runs, stage C's counted after stage A's.
+    /// The build's thousandths at `steps` of the first boot's three runs, each counted after the ones before it.
     const fn at(steps: u64) -> u32 {
-        LOADED + ((steps * (MILLE - LOADED) as u64) / (A_END + C_END)) as u32
+        LOADED + ((steps * (MILLE - LOADED) as u64) / (A_END + BOOT_END + C_END)) as u32
     }
 
-    /// A part of one of the runs: its words, its steps in the run, and where that run starts among both.
+    /// A part of one of the runs: its words, its steps in the run, and where that run starts among them.
     const fn part(words: &'static str, start: u64, end: u64, run_at: u64) -> Part {
         Part {
             words,
@@ -615,14 +715,17 @@ mod told {
     /// FINAL: the language pack laid over the content's window, at once.
     pub(super) const LANGUAGE: Part = part("adding the language pack", 0, 0, A_END);
 
-    /// Stage C: the phone started again and its factory settings set, then switched off.
+    /// Stage C's boot: the phone started again, to its announce.
+    pub(super) const BOOT: Part = part("starting the phone again", 0, BOOT_END, A_END);
+
+    /// Stage C: the phone started once more and its factory settings set, then switched off.
     pub(super) const STAGE_C: [Part; 2] = [
-        part("factory settings", 0, POWER_OFF_AT, A_END),
-        part("switching off", POWER_OFF_AT, C_END, A_END),
+        part("factory settings", 0, OFF, A_END + BOOT_END),
+        part("switching off", OFF, C_END, A_END + BOOT_END),
     ];
 
     // the factory set comes inside the first of stage C's parts
-    const _: () = assert!(FACTORY_SET_AT < POWER_OFF_AT && POWER_OFF_AT < C_END);
+    const _: () = assert!(BOOT_END + SET_AFTER_NORMAL < OFF && OFF < C_END);
 }
 
 #[cfg(test)]
@@ -659,6 +762,7 @@ mod tests {
             pack_files: (fingerprint(&[]), fingerprint(&[])),
             ppm_at: Some(window.clone()),
             ucp_at: Some(window),
+            nai: None,
             pmm: None,
             before_extract_ms: 6500,
             before_extract_from: String::from("product.ini"),
@@ -763,8 +867,6 @@ mod tests {
         assert!(why.contains("the content pack's container places it nowhere"), "{why}");
     }
 
-    /// The stages' options: stage A on its laid NOR, the extraction at the package's delay and its timeout; stage C on
-    /// FINAL's NOR, the factory set at the package's level, then the power-off; both DSPs on their own code.
     /// A person's build is told the first boot's parts in order, each beginning where the last ends, none going back,
     /// from its package read to the phone switched off, short of the build's end.
     #[cfg(feature = "tiku")]
@@ -776,6 +878,7 @@ mod tests {
             a[0],
             a[1],
             told::LANGUAGE,
+            told::BOOT,
             told::STAGE_C[0],
             told::STAGE_C[1],
         ];
@@ -786,6 +889,7 @@ mod tests {
                 "first start",
                 "unpacking the content",
                 "adding the language pack",
+                "starting the phone again",
                 "factory settings",
                 "switching off"
             ]
@@ -795,15 +899,20 @@ mod tests {
             "{all:?}"
         );
         assert_eq!(all[0].from, 0);
-        assert_eq!(all[5].to, crate::watch::MILLE);
+        assert_eq!(all[6].to, crate::watch::MILLE);
         assert!(
-            all[5].at(u64::MAX) < crate::watch::MILLE,
+            all[6].at(u64::MAX) < crate::watch::MILLE,
             "the build's end is the host's to tell"
         );
-        // the first start is the shorter part of stage A, the factory settings the most of the build
-        assert!(a[0].to - a[0].from > 100 && all[4].to - all[4].from > 600, "{all:?}");
+        // the first start is the shorter part of stage A, the factory settings the largest part of the build
+        let width = |p: &crate::watch::Part| p.to - p.from;
+        assert!(a[0].to - a[0].from > 100, "{all:?}");
+        assert!(all.iter().all(|p| width(p) <= width(&all[5])), "{all:?}");
     }
 
+    /// The stages' options: stage A's extraction at the package's delay, run to the phone's answer or the package's
+    /// timeout; stage C's boot run to the phone's mode announce, nothing sent; stage C's factory set at the package's
+    /// level and its power-off past the package's `FactorySetTimeOut`, both after the announce its boot read.
     #[test]
     fn the_stages_are_the_package_s_steps() {
         let a = stage_a(at_ms(6500));
@@ -812,20 +921,51 @@ mod tests {
         assert_eq!(a.run.steps, 169_000_000 + 2_340_000_000);
         assert_eq!(f.until.unwrap().msg_id, EXTRACT_DONE);
         assert_eq!(a.media.image, Some(ImageSource::Flash(path(names::LAID_A))));
-        let c = stage_c();
+        let boot = stage_c_boot();
+        let f = boot.links.fbus_script.as_ref().unwrap();
+        assert!(f.sends.is_empty());
+        assert_eq!(
+            f.until.map(|u| (u.msg_type, u.msg_id, u.grace)),
+            Some((PN_MTC, 0xC0, 0))
+        );
+        assert_eq!(boot.media.image, Some(ImageSource::Flash(path(names::LAID))));
+        let normal = 378_613_504;
+        let (set, off) = stage_c_sends(normal);
+        assert_eq!((set, off), (normal + 130_000_000, normal + 330_000_000));
+        let c = stage_c(set);
         let f = c.links.fbus_script.as_ref().unwrap();
         assert_eq!(
             f.sends.iter().map(|s| (s.at, s.msg_type)).collect::<Vec<_>>(),
-            [(FACTORY_SET_AT, PN_NVD), (POWER_OFF_AT, PN_MTC)]
+            [(set, PN_NVD), (off, PN_MTC)]
         );
         assert_eq!(f.sends[0].payload[6..], [0, 0, 0, 1], "the full factory set");
-        assert!(
-            POWER_OFF_AT - FACTORY_SET_AT >= at_ms(6000),
-            "the package's FactorySetTimeOut"
-        );
-        for o in [a, c] {
+        assert!(off - set >= at_ms(6000), "the package's FactorySetTimeOut");
+        assert!(c.run.steps > off, "the run goes past the power-off");
+        for o in [a, boot, c] {
             assert_eq!(o.machine.dsp, DspChoice::Lle);
         }
+    }
+
+    /// The NORMAL announce is the first PN_MTC message `C0 01`: another mode, another message or a short one is passed
+    /// over.
+    #[test]
+    fn the_normal_announce_is_the_first_c0_01() {
+        let rx = |at, ty, bytes: &[u8]| FbusReceived {
+            at,
+            ty,
+            src: 0,
+            bytes: bytes.to_vec(),
+            broadcast: false,
+        };
+        let all = [
+            rx(3, PN_MTC, &[0, 0x45, 0, 0xC0]),
+            rx(5, PN_MTC, &[0, 0x45, 0, 0xC0, 0x03, 0x04]),
+            rx(7, PN_NVD, &[0, 0x45, 0, 0xC0, 0x01, 0x04]),
+            rx(9, PN_MTC, &[0, 0x45, 0, 0xC0, 0x01, 0x04]),
+            rx(11, PN_MTC, &[0, 0x45, 0, 0xC0, 0x01, 0x04]),
+        ];
+        assert_eq!(normal_announce(&all), Some(9));
+        assert_eq!(normal_announce(&all[..3]), None);
     }
 
     fn leak<T>(v: T) -> &'static T {

@@ -312,7 +312,8 @@ impl Bench {
 #[cfg(feature = "dsp-lle")]
 const WASM_KNOBS: &[&str] = &[
     "HOT", "MAX", "SEG", "IO", "RESUME", "SIDES", "COLD", "MINSTART", "EDGE", "ENDS", "DYN", "SIDEF", "RELINK",
-    "INCODE", "AWAY", "WARM", "DUMP", "BATCH", "GROUP", "FLUSH", "REGROUP", "RGSHARE", "RGROUNDS", "AHEAD", "QPHASES",
+    "INCODE", "AWAY", "WARM", "DUMP", "BATCH", "GROUP", "FLUSH", "REGROUP", "RGEVERY", "RGSHARE", "RGROUNDS", "AHEAD",
+    "QPHASES",
 ];
 
 /// A spec's quiet device phases: on unless it says `QPHASES=off`.
@@ -328,8 +329,8 @@ fn qphases(spec: &str) -> bool {
 /// defaults, moved by `BATCH=N` (blocks a module), `GROUP=N` (a group function's bytes), `FLUSH=N` (a waiting block's
 /// entries before its batch compiles), `AHEAD=N` (a warm start's makings in flight ahead of their first meeting;
 /// `dispatcher`: the dispatcher's own); `REGROUP=N` (the hot blocks placed together again after N blocks entered by
-/// the executor's run; 0 never), `RGSHARE=N` (the entries' share they hold, per mille), `RGROUNDS=N` (the
-/// placements).
+/// the executor's run; 0 never), `RGEVERY=N` (a function of the placement every N entries; 0 all at once),
+/// `RGSHARE=N` (the entries' share they hold, per mille), `RGROUNDS=N` (the placements).
 ///
 /// # Errors
 ///
@@ -347,9 +348,12 @@ fn exec_knobs(knob: &dyn Fn(&str) -> Option<String>) -> Result<ngfxe_xlat_wasm::
     if let Some(n) = k.num("FLUSH") {
         o.flush_after = n;
     }
-    // The hot blocks placed together again (REGROUP=N entries, RGSHARE=per mille, RGROUNDS=N)
+    // The hot blocks placed together again (REGROUP=N entries, RGEVERY=N entries, RGSHARE=per mille, RGROUNDS=N)
     if let Some(n) = k.num("REGROUP") {
         o.regroup_after = n;
+    }
+    if let Some(n) = k.num("RGEVERY") {
+        o.regroup_every = n;
     }
     if let Some(n) = k.num("RGSHARE") {
         o.regroup_share = n;

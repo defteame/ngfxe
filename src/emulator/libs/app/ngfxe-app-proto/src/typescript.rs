@@ -9,7 +9,9 @@
 //! - [`OPTIONS_CASES`]: options and their check's verdict ([`PhoneOptions::check`]), which the web app's `checkOptions`
 //!   must reproduce in its tests;
 //! - [`GLASS_CASES`]: a monochrome display's height at each scale ([`FaceGlass::rows`]), which `@ngfxe/core`'s `glass.ts`
-//!   must reproduce in its tests.
+//!   must reproduce in its tests;
+//! - [`SMS_CASES`]: texts and the short messages each takes ([`ngfxe_emu_proto::sms::parts`]), and senders and what
+//!   each is ([`ngfxe_emu_proto::sms::sender`]), which `@ngfxe/core`'s `sms.ts` must reproduce in its tests.
 //!
 //! Whatever a page needs of the Rust before the core answers is a constant of [`PROTOCOL_TS`], never a second copy in
 //! TypeScript: the options' defaults, the largest scale, the speech codecs' names, the feature flags and the address's
@@ -28,7 +30,8 @@ use ts_rs::{Config, TS, TypeVisitor};
 use crate::glass::FaceGlass;
 use crate::protocol::{Command, Event, KeyBindings, KeyVerdict, PhoneCommand, verdict};
 use ngfxe_app_model::options::{
-    BatteryChoice, CameraChoice, MAX_SCALE, PhoneOptions, SOUNDS_KEPT_MAX, SOUNDS_KEPT_MIN, SimChoice,
+    BatteryChoice, CameraChoice, LCD_STRENGTH_MAX, LCD_STRENGTH_MIN, LCD_STRENGTH_STEP, MAX_SCALE, PhoneOptions,
+    SOUNDS_KEPT_MAX, SOUNDS_KEPT_MIN, SimChoice,
 };
 use ngfxe_app_model::shortcuts::ShortcutCmd;
 use ngfxe_emu_proto::options::SpeechCodec;
@@ -41,6 +44,8 @@ pub const TAP_CASES: &str = "src/emulator/libs/app/ngfxe-core/src/generated/tap-
 pub const OPTIONS_CASES: &str = "src/emulator/libs/app/ngfxe-core/src/generated/options-cases.json";
 /// Where [`glass_cases`] goes, from the repository's root.
 pub const GLASS_CASES: &str = "src/emulator/libs/app/ngfxe-core/src/generated/glass-cases.json";
+/// Where [`sms_cases`] goes, from the repository's root.
+pub const SMS_CASES: &str = "src/emulator/libs/app/ngfxe-core/src/generated/sms-cases.json";
 /// Where the feature flags' register goes, from the repository's root (`ngfxe_app_model::flags::register_markdown`).
 pub const FLAGS_REGISTER: &str = ngfxe_app_model::flags::REGISTER;
 
@@ -213,14 +218,23 @@ pub fn protocol_ts() -> String {
         out.push_str(&format!(
             "\n/** The sound's ring before the speakers, every host's rules (`protocol::sound_ring`): its input's rate \
              (Hz), the fill it aims at (ms), a sample under `quiet` (of 32,768) is silence, the silence before a loud \
-             sample that makes it an onset (16 kHz samples), and no onset this long after a key (ms). */\nexport const \
-             SOUND_RING = {} as const;\n",
+             sample that makes it an onset (16 kHz samples), no onset this long after a key (ms), what a key leaves \
+             queued of a held cushion (ms), the cushion an adaptive queue arms (ms), and the queue's \
+             cushion let go once the machine kept up this long (ms), past this much of a silence (16 kHz samples), \
+             the fill within these percents of a held cushion's goal while it keeps up. */\nexport const SOUND_RING \
+             = {} as const;\n",
             object(&[
                 ("rate", u64::from(sound_ring::RATE)),
                 ("target_ms", u64::from(sound_ring::TARGET_MS)),
                 ("quiet", u64::from(sound_ring::QUIET)),
                 ("onset_quiet", sound_ring::ONSET_QUIET),
                 ("key_holdoff_ms", sound_ring::KEY_HOLDOFF_US / 1_000),
+                ("key_floor_ms", u64::from(sound_ring::KEY_FLOOR_MS)),
+                ("adaptive_armed_ms", u64::from(sound_ring::ADAPTIVE_ARMED_MS)),
+                ("drain_calm_ms", sound_ring::DRAIN_CALM_US / 1_000),
+                ("drain_silence", sound_ring::DRAIN_SILENCE),
+                ("steady_low_pct", u64::from(sound_ring::STEADY_BAND_PCT.0)),
+                ("steady_high_pct", u64::from(sound_ring::STEADY_BAND_PCT.1)),
             ])
         ));
         let queues: Vec<String> = sound_ring::QUEUES_MS.iter().map(u32::to_string).collect();
@@ -253,7 +267,7 @@ pub fn protocol_ts() -> String {
         out.push_str(&format!(
             "\n/** The content kinds' names (`ngfxe_app_model::content::KINDS`: `ngfxe_content::sniff`'s kinds): what a \
              drop is routed by on both hosts. */\nexport const CONTENT_EXTS: readonly string[] = {};\n\n/** The content \
-             kinds *Install content…*'s picker offers: all but AMR speech, which no build takes. */\nexport const \
+             kinds *Install content…*'s picker offers: all of them (a build that does not take one says so). */\nexport const \
              CONTENT_OFFERED: readonly string[] = {};\n\n/** The names the list of phones takes whatever their bytes \
              (`ngfxe_app_model::content::FIRMWARE_EXTS`). */\nexport const FIRMWARE_EXTS: readonly string[] = {};\n",
             pretty(&all),
@@ -315,6 +329,12 @@ pub fn protocol_ts() -> String {
          {SOUNDS_KEPT_MIN};\nexport const SOUNDS_KEPT_MAX = {SOUNDS_KEPT_MAX};\n"
     ));
     out.push_str(&format!(
+        "\n/** *Realistic LCD*'s strength, its options' `lcd_strength`: the least, the most and the steps between, percent \
+         of the display's own (`ngfxe_app_model::options::LCD_STRENGTH_MIN`, `LCD_STRENGTH_MAX`, `LCD_STRENGTH_STEP`). \
+         */\nexport const LCD_STRENGTH_MIN = {LCD_STRENGTH_MIN};\nexport const LCD_STRENGTH_MAX = \
+         {LCD_STRENGTH_MAX};\nexport const LCD_STRENGTH_STEP = {LCD_STRENGTH_STEP};\n"
+    ));
+    out.push_str(&format!(
         "\n/** Whether a phone keeps its captured sounds where its options do not say (`keep_sounds` unset): in a \
          browser, and in the desktop app (`ngfxe_app_model::options::KEEP_SOUNDS_WEB`, `KEEP_SOUNDS_DESKTOP`). \
          */\nexport const KEEP_SOUNDS_WEB = {};\nexport const KEEP_SOUNDS_DESKTOP = {};\n",
@@ -348,6 +368,24 @@ pub fn protocol_ts() -> String {
              const MMS_DEFAULT_FROM = {};\nexport const MMS_PICTURE_MAX = {};\n",
             serde_json::Value::from(mms::DEFAULT_FROM),
             mms::PICTURE_MAX
+        ));
+    }
+    {
+        use ngfxe_emu_proto::sms::{Alphabet, GSM7, GSM7_MORE, NAME_MAX, NUMBER_MAX, PARTS_MAX};
+        let more: String = GSM7_MORE.iter().map(|&(_, c)| c).collect();
+        let room = |a: Alphabet| format!("[{}, {}]", a.alone(), a.part());
+        out.push_str(&format!(
+            "\n/** A text to the phone (`ngfxe_net_vocab::sms`): the alphabet it goes in where it can, a place a \
+             character (the escape, U+001B, is none); the characters that take two places of it; the places in a message \
+             that is a text's only one and in one of several, in that alphabet and in UCS-2; the most messages a text \
+             goes in; the most digits of the number and characters of the name it comes from. */\nexport const SMS_GSM7 = \
+             {};\nexport const SMS_GSM7_MORE = {};\nexport const SMS_ROOM = {{ gsm7: {}, ucs2: {} }} as const;\nexport \
+             const SMS_PARTS_MAX = {PARTS_MAX};\nexport const SMS_NUMBER_MAX = {NUMBER_MAX};\nexport const SMS_NAME_MAX = \
+             {NAME_MAX};\n",
+            serde_json::Value::from(GSM7),
+            serde_json::Value::from(more),
+            room(Alphabet::Gsm7),
+            room(Alphabet::Ucs2),
         ));
     }
     // the default first, then the rest in their order
@@ -627,6 +665,120 @@ pub fn glass_cases() -> String {
     json
 }
 
+/// A text and the messages it takes.
+#[derive(Serialize)]
+struct SmsCase {
+    name: &'static str,
+    /// What the text repeats, and how often.
+    of: &'static str,
+    times: usize,
+    /// What follows it.
+    then: &'static str,
+    /// The characters in each message.
+    messages: Vec<usize>,
+}
+
+/// A sender and what it is: `number`, `name`, or nothing, and then why not: `blank`, `long`, or the character a name
+/// can't hold.
+#[derive(Serialize)]
+struct SenderCase {
+    from: &'static str,
+    is: Option<&'static str>,
+    why: Option<String>,
+}
+
+#[derive(Serialize)]
+struct SmsCases {
+    note: &'static str,
+    cases: Vec<SmsCase>,
+    senders: Vec<SenderCase>,
+}
+
+/// The file [`SMS_CASES`] names.
+///
+/// # Panics
+/// Never: the cases are plain data.
+#[must_use]
+pub fn sms_cases() -> String {
+    let case = |name, of: &'static str, times, then: &'static str| {
+        let text = format!("{}{then}", of.repeat(times));
+        SmsCase {
+            name,
+            of,
+            times,
+            then,
+            messages: ngfxe_emu_proto::sms::parts(&text).map(|p| p.chars().count()).collect(),
+        }
+    };
+    let cases = SmsCases {
+        note: "cargo xtask gen ts: texts and the short messages each takes; senders and what each is",
+        cases: vec![
+            case("nothing", "", 0, ""),
+            case("a full message", "a", 160, ""),
+            case("one character more", "a", 161, ""),
+            case("two full parts", "a", 306, ""),
+            case("a third part", "a", 307, ""),
+            case("accents and Greek capitals the alphabet has", "éÜΔ", 53, "ñ"),
+            case("an emoji: UCS-2, two places", "a", 68, "😀"),
+            case("one place more", "a", 69, "😀"),
+            case("Cyrillic, a full message", "ї", 70, ""),
+            case("Cyrillic, two parts", "ї", 71, ""),
+            case("two places each: the euro sign and brackets", "€[", 40, ""),
+            case("one such sign more", "€[", 40, "~"),
+            case("a sign that starts the next part whole", "a", 152, "€bbbbbbbbbb"),
+            case("an emoji that starts the next part whole", "ї", 66, "😀їїїїїїїїїї"),
+            case("new lines, and a tab sent as a question mark", "a\tb\n", 40, ""),
+            case("a curly apostrophe is outside the alphabet", "it’s ", 14, "b"),
+        ],
+        senders: [
+            "+15551234",
+            "5551234",
+            "12345678901234567890",
+            "123456789012345678901",
+            "+",
+            "",
+            "MyBank",
+            "My Bank 24",
+            "12a",
+            "Abcdefghijk",
+            "Abcdefghijkl",
+            "+MyBank",
+            "My-Bank",
+            "Zürich",
+            "A&B £5 @ é",
+            "My€Bank",
+            "[Bank]",
+            "Банк",
+            "ç",
+            "Abcdefghijk€",
+            "A\tB",
+            "😀",
+            "   ",
+        ]
+        .into_iter()
+        .map(|from| {
+            use ngfxe_emu_proto::sms::{NoSender, Sender, sender_of};
+            let of = sender_of(from);
+            SenderCase {
+                from,
+                is: of.ok().map(|s| match s {
+                    Sender::Number => "number",
+                    Sender::Name => "name",
+                }),
+                why: of.err().map(|no| match no {
+                    NoSender::Blank => String::from("blank"),
+                    NoSender::Long => String::from("long"),
+                    NoSender::Char(c) => String::from(c),
+                }),
+            }
+        })
+        .collect(),
+    };
+    let mut json = serde_json::to_string_pretty(&cases).expect("plain data");
+    json.push('\n');
+    json
+}
+
 /// A change made to the defaults (a case of [`options_cases`]), boxed so the table holds no option sets: each case's
 /// options are made as it is read, keeping the table under clippy's stack threshold.
 type Change = Box<dyn Fn(&mut PhoneOptions)>;
@@ -842,6 +994,12 @@ mod tests {
             "  quiet: 256,",
             "  onset_quiet: 4800,",
             "  key_holdoff_ms: 300,",
+            "  key_floor_ms: 50,",
+            "  adaptive_armed_ms: 1500,",
+            "  drain_calm_ms: 10000,",
+            "  drain_silence: 16000,",
+            "  steady_low_pct: 75,",
+            "  steady_high_pct: 125,",
             "export const GAP_KINDS = {",
             "  ran_dry: 1,",
             "  model_key_at_once: 16,",
@@ -906,8 +1064,16 @@ mod tests {
             "MAX_SCALE"
         );
         assert!(
+            ts.contains(&format!("export const LCD_STRENGTH_MAX = {LCD_STRENGTH_MAX};")),
+            "LCD_STRENGTH_MAX"
+        );
+        assert!(
             ts.contains("export const SPEECH_CODECS = [\"fr\", \"efr\", \"amr12.2\""),
             "SPEECH_CODECS"
+        );
+        assert!(
+            ts.contains("export const SMS_ROOM = { gsm7: [160, 153], ucs2: [70, 67] } as const;"),
+            "SMS_ROOM"
         );
         assert!(
             ts.contains("export const DEFAULT_OPTIONS: PhoneOptions = {\n  \"keep_state\": true,"),

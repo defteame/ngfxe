@@ -12,7 +12,7 @@ use std::fmt;
 use ngfxe_digest::sha256_hex;
 
 use crate::gzip::{self, GzipError};
-use crate::manifest::Image;
+use crate::manifest::{Blob, Image, Medium, Remote, medium_ext};
 
 /// The factory stamp's schema id.
 pub use ngfxe_emu_proto::FACTORY_STAMP_SCHEMA as STAMP_SCHEMA;
@@ -90,18 +90,54 @@ pub fn check(what: &'static str, size: u64, sha256: &str, bytes: &[u8]) -> Resul
 /// # Errors
 /// [`VerifyError`]: the first check that fails.
 pub fn open_image(img: &Image, got: &[u8]) -> Result<Vec<u8>, VerifyError> {
+    open_member(("image file", "die"), &img.image, &img.file, got)
+}
+
+/// One of an image's other media in what came down for it: checked as the die is ([`open_image`]).
+///
+/// # Errors
+/// [`VerifyError`]: the first check that fails.
+pub fn open_medium(m: &Medium, got: &[u8]) -> Result<Vec<u8>, VerifyError> {
+    open_member(("other medium's file", "other medium"), &m.image, &m.file, got)
+}
+
+/// A member and what it holds, by the names `what` an error gives them.
+fn open_member(
+    what: (&'static str, &'static str),
+    image: &Blob,
+    file: &Remote,
+    got: &[u8],
+) -> Result<Vec<u8>, VerifyError> {
     let n = got.len() as u64;
-    if n == img.image.size && n != img.file.size && sha256_hex(got).to_string() == img.image.sha256 {
-        return Ok(got.to_vec()); // inflated on the way (`Content-Encoding: gzip`), and exactly the die
+    if n == image.size && n != file.size && sha256_hex(got).to_string() == image.sha256 {
+        return Ok(got.to_vec()); // inflated on the way (`Content-Encoding: gzip`), and exactly the medium
     }
-    check("image file", img.file.size, &img.file.sha256, got)?;
-    let die = gzip::gunzip(got, img.image.size).map_err(VerifyError::Gzip)?;
-    check("die", img.image.size, &img.image.sha256, &die)?;
-    Ok(die)
+    check(what.0, file.size, &file.sha256, got)?;
+    let out = gzip::gunzip(got, image.size).map_err(VerifyError::Gzip)?;
+    check(what.1, image.size, &image.sha256, &out)?;
+    Ok(out)
+}
+
+/// Whether the stamp `v` names exactly the media `want` beside its die, each by its own name (the last part of its
+/// slot: `x.nand`), size and SHA-256. A stamp without the list names none.
+pub(crate) fn stamps_media(v: &serde_json::Value, want: &[Medium]) -> bool {
+    let named = v
+        .get("die")
+        .and_then(|d| d.get("media"))
+        .and_then(serde_json::Value::as_array)
+        .map_or(&[][..], Vec::as_slice);
+    let is = |s: &serde_json::Value, m: &Medium| {
+        let slot = s.get("slot").and_then(serde_json::Value::as_str).unwrap_or_default();
+        let image = s.get("image");
+        medium_ext(&m.name) == Some(slot.rsplit_once('.').map_or(slot, |(_, own)| own))
+            && image.and_then(|i| i.get("size")).and_then(serde_json::Value::as_u64) == Some(m.image.size)
+            && image.and_then(|i| i.get("sha256")).and_then(serde_json::Value::as_str) == Some(&m.image.sha256)
+    };
+    named.len() == want.len() && want.iter().all(|m| named.iter().any(|s| is(s, m)))
 }
 
 /// Checks the factory stamp that came with `img`: the manifest's size and SHA-256 for it, and that it stamps this
-/// build, factory revision, machine behaviour and die.
+/// build, factory revision, machine behaviour and die, and for a die of more than one medium exactly its other media.
 ///
 /// # Errors
 /// [`VerifyError`].
@@ -129,6 +165,11 @@ pub fn check_stamp(img: &Image, stamp: &[u8]) -> Result<(), VerifyError> {
         ),
         ("die's SHA-256", text(&["die", "image", "sha256"]) == img.image.sha256),
         ("die's size", num(&["die", "image", "size"]) == Some(img.image.size)),
+        // an image of one medium is held to what it always was: what else its stamp says is the factory's
+        (
+            "list of other media",
+            img.media.is_empty() || stamps_media(&v, &img.media),
+        ),
     ];
     match facts.iter().find(|(_, ok)| !ok) {
         Some((what, _)) => Err(VerifyError::Stamp(format!("its {what} is not the entry's"))),
@@ -139,7 +180,7 @@ pub fn check_stamp(img: &Image, stamp: &[u8]) -> Result<(), VerifyError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::manifest::tests::image;
+    use crate::manifest::tests::{image, two_media};
 
     /// A synthetic die, an entry for it and its member.
     fn fixture() -> (Image, Vec<u8>, Vec<u8>) {
@@ -199,6 +240,37 @@ mod tests {
         let mut small = img;
         small.image.size = die.len() as u64 - 1;
         assert!(matches!(open_image(&small, &gz), Err(VerifyError::Gzip(_))));
+    }
+
+    /// A die's stamp names its other media: one that names another, more, fewer or none does not describe the entry,
+    /// so a NOR never comes with another image's NAND.
+    #[test]
+    fn a_stamp_names_every_medium_of_its_entry() {
+        let mut img = two_media("ab12-0200");
+        img.stamp = None;
+        let nand = serde_json::json!({"slot": "soc.nand", "image": {"size": 2048, "sha256": "d".repeat(64)}});
+        let stamped = |media: serde_json::Value| {
+            let mut v: serde_json::Value = serde_json::from_slice(&stamp(&img)).unwrap();
+            if !media.is_null() {
+                v["die"]["media"] = media;
+            }
+            check_stamp(&img, &serde_json::to_vec(&v).unwrap())
+        };
+        assert_eq!(stamped(serde_json::json!([nand])), Ok(()));
+        let mut other = nand.clone();
+        other["image"]["sha256"] = serde_json::json!("f".repeat(64));
+        let mut slot = nand.clone();
+        slot["slot"] = serde_json::json!("soc.sram");
+        for bad in [
+            serde_json::Value::Null,
+            serde_json::json!([]),
+            serde_json::json!([other]),
+            serde_json::json!([slot]),
+            serde_json::json!([nand, nand]),
+        ] {
+            let e = stamped(bad.clone()).unwrap_err();
+            assert!(e.to_string().contains("list of other media"), "{bad}: {e}");
+        }
     }
 
     #[test]

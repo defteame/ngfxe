@@ -17,7 +17,7 @@ use alloc::vec::Vec;
 
 use ngfxe_desc::{
     Abilities, Board, ConnectorKind, Fact, GlassColours, GlassGrain, GlassShadow, Key, Keypad, LcdView, Node, Part,
-    PartRef, Product, Role,
+    PartRef, Product, RadioSystem, Role,
 };
 
 use crate::catalogue::Catalogue;
@@ -40,6 +40,9 @@ pub struct BoardFace {
     /// What each key is for besides its name ([`Key::functions`]: the power key, the headset's button, the plugs; none
     /// for most), in the same order. An app's power button and plugs find their key by it.
     pub functions: Vec<&'static [KeyFunction]>,
+    /// The words its phone's user guide has for each key where they are the guide's own ([`Keypad::titles`]: a Navi
+    /// key), in the same order; `None` for a key the guide names as the apps do.
+    pub titles: Vec<Option<&'static str>>,
     /// Whether each key is a plug ([`Key::is_plug`]: the charger, a headset, the SIM out of its holder), in the same
     /// order.
     pub plugs: Vec<bool>,
@@ -82,6 +85,8 @@ pub struct FaceAbilities {
     pub content: bool,
     /// A camera is fitted.
     pub camera: bool,
+    /// Packet data: its radio systems name GPRS ([`Product::radio`]; EGPRS counts, as the network serves it as GPRS).
+    pub packet_data: bool,
 }
 
 /// What a phone of `product` on `board` can do; a board no product lists (a test's) is asked for its parts alone.
@@ -94,7 +99,17 @@ fn abilities_of(product: Option<&Product>, board: &Board) -> FaceAbilities {
         files: able(|a| a.files),
         content: product.is_none_or(Product::takes_content),
         camera: crate::card::has_camera(board),
+        packet_data: product.is_none_or(packet_data),
     }
+}
+
+/// Whether `product` has packet data; systems nobody has read count as having it.
+fn packet_data(product: &Product) -> bool {
+    product.radio.value().is_none_or(|systems| {
+        systems
+            .iter()
+            .any(|s| crate::modelled::world_serves(*s) == Some(RadioSystem::Gprs))
+    })
 }
 
 /// How a monochrome screen's glass looks: its module's record ([`ngfxe_desc::GlassLook`]), the values alone.
@@ -320,6 +335,7 @@ pub fn board_face(catalogue: &Catalogue, board: &'static Board) -> Result<BoardF
         product: product.map_or("", |p| p.designator),
         keys: keys.iter().map(|k| k.name).collect(),
         functions: keys.iter().map(|k| k.functions).collect(),
+        titles: keys.iter().map(|k| pad.title(k.name)).collect(),
         plugs: keys.iter().map(Key::is_plug).collect(),
         lcd,
         glass,
@@ -372,6 +388,12 @@ mod tests {
             assert_eq!(
                 f.functions,
                 pad.keys.iter().map(|k| k.functions).collect::<Vec<_>>(),
+                "{}",
+                b.id
+            );
+            assert_eq!(
+                f.titles,
+                pad.keys.iter().map(|k| pad.title(k.name)).collect::<Vec<_>>(),
                 "{}",
                 b.id
             );

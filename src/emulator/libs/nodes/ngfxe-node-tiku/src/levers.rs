@@ -11,14 +11,175 @@
 //!   and at a power-off and a load. Where nothing marked them, a sampling would apply the inputs the DSPs already hold
 //!   and change nothing, so each DSP's record only follows its core (its gate and local time). Off, the DSPs are
 //!   sampled after every MCU run and every device phase.
+//! - [`MCU_STRETCH`]: in the plain batch, the MCU's instructions of many steps in one run of the core
+//!   (`crate::stretch`). Off, one run a step.
+//! - [`DSP_BATCH`]: the steps in which the MCU waits and a DSP runs, many in one call, one DSP alone across their ends
+//!   (`crate::dsp_batch`). Off, the machine runs them one by one.
+//! - [`MCU_XLAT`]: in those runs, the MCU's code translated (`crate::mcu_xlat`), in a build with an executor. Off,
+//!   interpreted.
+//! - [`DSP_XLAT`]: in a DSP's runs across steps, its code translated (`crate::dsp_xlat`), in a build with an executor. Off,
+//!   interpreted.
+//! - [`MCU_WAIT`]: in the MCU's stretch, its waiting loops' passes and its delay loops' turns passed over, the core set
+//!   where they leave it (`crate::mcu_wait`). Off, every instruction runs. Each row of the rule's world has its own name,
+//!   `mcu-wait.ROW` ([`crate::mcu_wait::ROWS`]), for the tests: a row off leaves its check out, which is wrong.
+//! - [`QUIET_PORTS`]: a DSP's port access that changes nothing a step's end looks at is no event (`crate::quiet`). Off,
+//!   every access is one. Each row of the rule has its own name, `quiet-ports.ROW` ([`crate::quiet::ROWS`]), for the
+//!   tests.
+//! - [`CTSI_EDGES`]: the quiet window ends at the CTSI's next acting tick (`ngfxe_ip_upp::ctsi::Ctsi::acting_due`: the
+//!   MCU timer's match, the sleep clock's arrival or load, the call timer, the timing engine's next event), not at every
+//!   input edge of its 32 kHz sleep clock (793 steps). The edges between are taken as their own ticks would have taken
+//!   them (`Ctsi::settle`) before the CTSI's next tick and before every save, so a snapshot holds the bytes a tick at
+//!   every edge leaves. Off, every edge is a due.
+//! - [`PHASE_MARKS`]: a device phase marks stale only what moved since the cores took their inputs in (`crate::marks`):
+//!   the MCU's lines where they moved since its last look, the DSPs where one of their inputs did since their last
+//!   sampling. Off, every phase marks both. Each mark has its own name, `phase-marks.ROW` ([`crate::marks::ROWS`]), for
+//!   the tests: a row off takes its mark out of the rule.
+//! - [`GRID_WINDOW`]: where the runner ends the quiet window without stale lines (its cadences: the keys, the outputs
+//!   and the sound, the network's host pump, …), the next step's device phase is light when no block is due by then
+//!   and nothing waits: the blocks' ticks are left, what the runner moved for a core is marked stale as a phase marks
+//!   it (`crate::marks`), and the window is weighed again from the blocks' dues, where what the runner gave a model
+//!   shows (the network's data in the radio's). An infrared ring's request waits only where its channel would move a
+//!   half-word: the firmware leaves the transmitter armed with no channel running. The phase points do not move. Off,
+//!   every such phase is full.
+//! - [`MCU_QUIET`]: an MCU load or store whose device accesses change nothing a step's end looks at leaves the step as
+//!   touched as it was and marks nothing stale (`crate::mcu_quiet`): the NOR's, the trace window's and TC's accesses,
+//!   the interrupt controllers' reads and their depths written, and the CTSI's reads of the rows the UPP's block holds.
+//!   Off, every such access touches the step. Each row of the rule has its own name, `mcu-quiet.ROW`
+//!   ([`crate::mcu_quiet::ROWS`]), for the tests.
+//! - [`QUIET_WRITES`]: a DSP's write into memory another master sees (the SDRAM window, its API RAM, its block where
+//!   the MCU's window shows it, the RAM the DSPs share) leaves the step as touched as it was; it stays an event
+//!   (`crate::quiet_writes`). Off, the write touches the step, and its end runs a device phase. Each row of the rule has
+//!   its own name, `quiet-writes.ROW` ([`crate::quiet_writes::ROWS`]), for the tests.
+//! - [`KEPT_DUES`]: the quiet window is weighed from the blocks' dues as kept since the last phase that worked them out,
+//!   each worked out again only where an access since may have moved it, or every one where something fell due or the
+//!   runner ended the window (`crate::dues`). Off, every phase works out every block's due. `kept-dues.check` (for the
+//!   tests) works every one out at every phase and counts a kept one that differs.
+//! - [`MCU_LEAD`]: the steps in which the MCU and a DSP both run go to the plain batch (`crate::plain`), the general
+//!   step's pieces in the node's own loop, and there the MCU's lead (`crate::mcu_lead`) runs the MCU alone over a pure
+//!   stretch, then the DSP through the same steps, the MCU's part translated where it can ([`MCU_LEAD_XLAT`]). Both on
+//!   as built; off, the machine takes those steps one by one. `mcu-lead.always-back` sets every lead back a step short
+//!   of where its DSP's part ended (for the tests). `mcu-lead.dsps` (on as built) takes the steps in which both DSPs
+//!   run too: their part of the lead is a window apart over the MCU's kept steps (`crate::dsps_apart`); off, the plain
+//!   batch takes them a step at a time.
+//!   [`MCU_LEAD_LAZY_MASK`]: the TLB entries that write into the SDRAM the DSPs' window shows write nothing in the
+//!   lead's translated runs; masked as such a run starts, they stay masked until a translated run outside the lead
+//!   (`crate::mcu_xlat`'s `mask`). Off, they are masked and put back around every lead's run. `mcu-lead.mask-check`
+//!   (for the tests) checks the TLB every translated run sees against the TLB with no masking, the masking turned at
+//!   random between runs; `mcu-lead.mask-check.N` seeds the random choices with N. [`MCU_LEAD_WINDOW_WRITES`] (on as
+//!   built): the MCU's writes into the SDRAM the DSPs' window shows are kept in a lead beside one DSP, each with its
+//!   step (`crate::lead_window`); off, such a write ends the MCU's part of the lead, refused.
+//! - [`DSPS_APART`]: in the DSP batch, the steps in which both DSPs run as windows, each DSP through a window alone, the
+//!   C-DSP first and privately (`crate::dsps_apart`). On as built, as `mcu-lead.dsps` is: both proved exact against
+//!   them off (`ngfxe-bench exact` over the TIKU classes, the node's tests against the steps one by one, the TIKU
+//!   trials) and faster, natively and in Chrome. Off, the two run a step at a time by turns. For the tests:
+//!   `dsps-apart.always-back` sets the C-DSP back in every window, `dsps-apart.fall-back` takes every stall of the
+//!   A-DSP's beside a window as its fallback, `dsps-apart.idle-reaches` every run of the A-DSP's there that ends gated
+//!   as ended by an event before its `IDLE`. [`DSPS_APART_FIRST_BLOCKS`] (on as built) runs the C-DSP's first run in
+//!   its blocks, each granule of its own RAM saved whole before the run first writes it; off, that run is interpreted.
+//!   [`DSPS_APART_FIRST_BLOCKS_AFTER`] only once that run is still going a number of steps past the window's top.
 
+use crate::mcu_xlat::McuXlatMode;
 use crate::node::TikuNode;
 
 /// Sampling the DSPs only when an input can have moved.
 pub const DSP_SAMPLE: &str = "dsp-sample";
 
+/// The MCU's instructions of many steps in one run.
+pub const MCU_STRETCH: &str = "mcu-stretch";
+
+/// The DSPs' steps beside a waiting MCU in one call.
+pub const DSP_BATCH: &str = "dsp-batch";
+/// The MCU's code translated.
+pub const MCU_XLAT: &str = "mcu-xlat";
+/// The DSPs' code translated.
+pub const DSP_XLAT: &str = "dsp-xlat";
+/// The MCU's waiting and delay loops passed over.
+pub const MCU_WAIT: &str = "mcu-wait";
+
+/// The DSPs' quiet port accesses.
+pub const QUIET_PORTS: &str = "quiet-ports";
+/// The MCU's quiet device accesses.
+pub const MCU_QUIET: &str = "mcu-quiet";
+/// A DSP's writes into memory another master sees, with no device phase of their own.
+pub const QUIET_WRITES: &str = "quiet-writes";
+/// The blocks' dues kept between phases.
+pub const KEPT_DUES: &str = "kept-dues";
+/// Every due worked out at every phase as well, a kept one that differs counted (for the tests).
+pub const KEPT_DUES_CHECK: &str = "kept-dues.check";
+/// The CTSI's due at its acting ticks only.
+pub const CTSI_EDGES: &str = "ctsi-edges";
+/// A device phase's stale marks by what it moved.
+pub const PHASE_MARKS: &str = "phase-marks";
+/// A grid point's device phase light where nothing is due.
+pub const GRID_WINDOW: &str = "grid-window";
+/// The MCU's lead over an awake DSP.
+pub const MCU_LEAD: &str = "mcu-lead";
+/// Every lead set back a step short of its DSP's end (for the tests).
+pub const MCU_LEAD_BACK: &str = "mcu-lead.always-back";
+/// The MCU's part of a lead translated where it can (`crate::mcu_xlat`'s `lead`), on as built.
+pub const MCU_LEAD_XLAT: &str = "mcu-lead.xlat";
+/// End the lead at a held loop's head only if the recorded registers match (`crate::mcu_wait`). On as built.
+pub const MCU_LEAD_WAIT_CHECK: &str = "mcu-lead.wait-check";
+/// A set-back's run without the DSP's writes the MCU can read set aside (`crate::mcu_lead`): wrong where the MCU reads
+/// one, for the tests to show it.
+pub const MCU_LEAD_BARE: &str = "mcu-lead.bare";
+/// The MCU's lead over both DSPs awake, their part through a window apart (`crate::mcu_lead`, `crate::dsps_apart`), on
+/// as built.
+pub const MCU_LEAD_DSPS: &str = "mcu-lead.dsps";
+/// The window's writes masked across the lead's translated runs, put back only before a run outside the lead.
+pub const MCU_LEAD_LAZY_MASK: &str = "mcu-lead.lazy-mask";
+/// Every translated run's TLB checked against the TLB with no masking, the masking turned at random between runs (for
+/// the tests); `mcu-lead.mask-check.N` seeds the random choices.
+pub const MCU_LEAD_MASK_CHECK: &str = "mcu-lead.mask-check";
+/// The MCU's writes into the SDRAM the DSPs' window shows kept in a lead beside one DSP, each with its step, instead of
+/// refused (`crate::lead_window`); on as built.
+pub const MCU_LEAD_WINDOW_WRITES: &str = "mcu-lead.window-writes";
+/// A counted delay loop the MCU's part of a lead meets at a known head taken in closed form over the lead's steps, as the
+/// waiting rule's stretch takes it (`crate::mcu_lead`); off as built until it is proved.
+pub const MCU_LEAD_CLOSED_LOOPS: &str = "mcu-lead.closed-loops";
+
+/// The two DSPs apart.
+pub const DSPS_APART: &str = "dsps-apart";
+/// Every window's first DSP set back (for the tests).
+pub const DSPS_APART_BACK: &str = "dsps-apart.always-back";
+/// The A-DSP's stall beside a window at a block the C-DSP changed taken as its fallback, as where its bundle had made
+/// an access first (for the tests).
+pub const DSPS_APART_FALL_BACK: &str = "dsps-apart.fall-back";
+/// The A-DSP's every run beside a window that ends gated taken as ended by an event before its `IDLE`, which reaches the
+/// C-DSP (for the tests).
+pub const DSPS_APART_IDLE_REACHES: &str = "dsps-apart.idle-reaches";
+/// The window's first run in the C-DSP's blocks (`crate::dsps_apart`): each granule (32 words) of its own RAM saved
+/// whole before the run first writes it, so its blocks write only where a set-back puts the bytes back. On as built.
+pub const DSPS_APART_FIRST_BLOCKS: &str = "dsps-apart.first-blocks";
+/// With [`DSPS_APART_FIRST_BLOCKS`], the window's first run interpreted to [`FIRST_BLOCKS_AFTER_STEPS`] steps past the
+/// window's top and only then, still going, in the C-DSP's blocks: a short run pays none of a run apart's costs.
+/// `dsps-apart.first-blocks.after.N` takes N steps; 0 (the switch off) is from the window's top.
+pub const DSPS_APART_FIRST_BLOCKS_AFTER: &str = "dsps-apart.first-blocks.after";
+/// [`DSPS_APART_FIRST_BLOCKS_AFTER`]'s steps where the switch names none.
+pub const FIRST_BLOCKS_AFTER_STEPS: u32 = 16;
+
+/// A DSP's writes into the memory both DSPs reach left out of the other's decoded code (`crate::dsp_bus`'s peer
+/// writes): wrong where the other runs code there, for the tests to show it.
+pub const DSP_CODE_OWN: &str = "dsp-code.own";
+
 /// Every switch, in this order.
-pub const ALL: [&str; 1] = [DSP_SAMPLE];
+pub const ALL: [&str; 15] = [
+    DSP_SAMPLE,
+    MCU_STRETCH,
+    DSP_BATCH,
+    MCU_XLAT,
+    DSP_XLAT,
+    MCU_WAIT,
+    QUIET_PORTS,
+    MCU_QUIET,
+    QUIET_WRITES,
+    KEPT_DUES,
+    CTSI_EDGES,
+    PHASE_MARKS,
+    GRID_WINDOW,
+    MCU_LEAD,
+    DSPS_APART,
+];
 
 /// The switches, and what they keep between calls. Not state: a load marks the DSPs stale.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -27,14 +188,95 @@ pub struct Levers {
     pub dsp_sample: bool,
     /// A DSP's input may have moved since the DSPs were last sampled.
     pub dsp_stale: bool,
+    /// [`MCU_STRETCH`] is on.
+    pub mcu_stretch: bool,
+    /// [`DSP_BATCH`] is on.
+    pub dsp_batch: bool,
+    /// [`MCU_WAIT`]'s rows that are on (`crate::mcu_wait::Row::bit`); none: off.
+    pub mcu_wait: u8,
+    /// [`QUIET_PORTS`]'s rows that are on (`crate::quiet::Port::bit`).
+    pub quiet_rows: u8,
+    /// [`QUIET_WRITES`]'s rows that are on (`crate::quiet_writes::Row::bit`); none: off.
+    pub quiet_writes: u8,
+    /// [`CTSI_EDGES`] is on.
+    pub ctsi_edges: bool,
+    /// [`PHASE_MARKS`] is on.
+    pub phase_marks: bool,
+    /// Its rows that are on (`crate::marks::ROWS`).
+    pub phase_rows: u8,
+    /// [`GRID_WINDOW`] is on.
+    pub grid_window: bool,
+    /// [`MCU_LEAD`] is on.
+    pub mcu_lead: bool,
+    /// [`MCU_LEAD_BACK`] is on.
+    pub lead_back: bool,
+    /// [`MCU_LEAD_XLAT`] is on.
+    pub lead_xlat: bool,
+    /// [`MCU_LEAD_WAIT_CHECK`] is on.
+    pub lead_wait_check: bool,
+    /// [`MCU_LEAD_BARE`] is on.
+    pub lead_bare: bool,
+    /// [`MCU_LEAD_DSPS`] is on.
+    pub lead_dsps: bool,
+    /// [`MCU_LEAD_LAZY_MASK`] is on.
+    pub lazy_mask: bool,
+    /// [`MCU_LEAD_MASK_CHECK`]'s seed: 0, off.
+    pub mask_check: u64,
+    /// [`MCU_LEAD_WINDOW_WRITES`] is on.
+    pub window_writes: bool,
+    /// [`MCU_LEAD_CLOSED_LOOPS`] is on.
+    pub closed_loops: bool,
+    /// [`DSPS_APART`] is on.
+    pub dsps_apart: bool,
+    /// [`DSPS_APART_BACK`] is on.
+    pub apart_back: bool,
+    /// [`DSPS_APART_FALL_BACK`] is on.
+    pub apart_fall_back: bool,
+    /// [`DSPS_APART_IDLE_REACHES`] is on.
+    pub apart_idle_reaches: bool,
+    /// [`DSPS_APART_FIRST_BLOCKS`] is on.
+    pub apart_first_blocks: bool,
+    /// [`DSPS_APART_FIRST_BLOCKS_AFTER`]'s steps: the first run in its blocks only once it is still going this many
+    /// steps past the window's top; 0 from the top.
+    pub apart_blocks_after: u32,
+    /// [`DSP_CODE_OWN`] is on.
+    pub code_own: bool,
 }
 
 impl Default for Levers {
-    /// Every switch on; the DSPs stale.
+    /// Every switch on but the tests' own (`mcu-lead.always-back`, `mcu-lead.bare`, `mcu-lead.mask-check`,
+    /// `dsps-apart.always-back`, `dsps-apart.fall-back`, `dsps-apart.idle-reaches`, `dsp-code.own`),
+    /// `dsps-apart.first-blocks.after` and the lead's closed loops (off until proved); the DSPs stale.
     fn default() -> Levers {
         Levers {
             dsp_sample: true,
             dsp_stale: true,
+            mcu_stretch: true,
+            dsp_batch: true,
+            mcu_wait: crate::mcu_wait::ALL_ROWS,
+            quiet_rows: crate::quiet::ALL_ROWS,
+            quiet_writes: crate::quiet_writes::ALL_ROWS,
+            ctsi_edges: true,
+            phase_marks: true,
+            phase_rows: crate::marks::ALL_ROWS,
+            grid_window: true,
+            mcu_lead: true,
+            lead_back: false,
+            lead_xlat: true,
+            lead_wait_check: true,
+            lead_bare: false,
+            lead_dsps: true,
+            lazy_mask: true,
+            mask_check: 0,
+            window_writes: true,
+            closed_loops: false,
+            dsps_apart: true,
+            apart_back: false,
+            apart_fall_back: false,
+            apart_idle_reaches: false,
+            apart_first_blocks: true,
+            apart_blocks_after: 0,
+            code_own: false,
         }
     }
 }
@@ -45,8 +287,10 @@ impl TikuNode {
     pub(crate) fn refresh_dsps(&mut self) {
         let l = self.fab.levers;
         if !l.dsp_sample || l.dsp_stale {
+            self.fab.ends.samplings[1] += 1;
             self.sample_dsps();
         } else {
+            self.fab.ends.follows[1] += 1;
             self.follow_dsp(0);
             self.follow_dsp(1);
         }
@@ -54,13 +298,231 @@ impl TikuNode {
 
     /// Turns switch `name` on or off; `false` for a name the node does not have.
     pub(crate) fn set_lever(&mut self, name: &str, on: bool) -> bool {
+        // whatever the switch, the next phase works every due out (`crate::dues`)
+        self.fab.dues.all_stale();
         match name {
             DSP_SAMPLE => {
                 self.fab.levers.dsp_sample = on;
                 self.fab.levers.dsp_stale = true;
                 true
             }
-            _ => false,
+            MCU_STRETCH => {
+                self.fab.levers.mcu_stretch = on;
+                true
+            }
+            DSP_BATCH => {
+                self.fab.levers.dsp_batch = on;
+                true
+            }
+            MCU_XLAT => {
+                // a build without a translator has the interpreter alone, on or off
+                let _ = self.set_mcu_xlat(if on { McuXlatMode::On } else { McuXlatMode::Off });
+                true
+            }
+            DSP_XLAT => {
+                let _ = self.set_dsp_xlat(on);
+                true
+            }
+            MCU_WAIT => {
+                self.fab.levers.mcu_wait = if on { crate::mcu_wait::ALL_ROWS } else { 0 };
+                self.mcu_wait_switched();
+                true
+            }
+            QUIET_PORTS => {
+                self.fab.levers.quiet_rows = if on { crate::quiet::ALL_ROWS } else { 0 };
+                true
+            }
+            MCU_QUIET => {
+                self.fab.d.mcu_quiet = if on { crate::mcu_quiet::ALL_ROWS } else { 0 };
+                true
+            }
+            QUIET_WRITES => {
+                self.fab.levers.quiet_writes = if on { crate::quiet_writes::ALL_ROWS } else { 0 };
+                true
+            }
+            KEPT_DUES => {
+                self.fab.dues.on = on;
+                true
+            }
+            KEPT_DUES_CHECK => {
+                self.fab.dues.check = on;
+                true
+            }
+            CTSI_EDGES => {
+                // the edges left are taken first, so a tick at every edge goes on from where it would stand; the
+                // window ends, the next phase weighing the CTSI's due by the new rule
+                if !on {
+                    self.fab.settle_ctsi();
+                }
+                self.fab.levers.ctsi_edges = on;
+                self.fab.quiet_until = 0;
+                true
+            }
+            PHASE_MARKS => {
+                // off, the next phase marks both again; on, from the next phase
+                self.fab.levers.phase_marks = on;
+                self.fab.levers.phase_rows = crate::marks::ALL_ROWS;
+                true
+            }
+            GRID_WINDOW => {
+                self.fab.levers.grid_window = on;
+                true
+            }
+            MCU_LEAD => {
+                self.fab.levers.mcu_lead = on;
+                true
+            }
+            MCU_LEAD_BACK => {
+                self.fab.levers.lead_back = on;
+                true
+            }
+            MCU_LEAD_XLAT => {
+                self.fab.levers.lead_xlat = on;
+                true
+            }
+            MCU_LEAD_WAIT_CHECK => {
+                self.fab.levers.lead_wait_check = on;
+                true
+            }
+            MCU_LEAD_BARE => {
+                self.fab.levers.lead_bare = on;
+                true
+            }
+            MCU_LEAD_DSPS => {
+                self.fab.levers.lead_dsps = on;
+                true
+            }
+            MCU_LEAD_LAZY_MASK => {
+                self.fab.levers.lazy_mask = on;
+                true
+            }
+            MCU_LEAD_MASK_CHECK => {
+                self.fab.levers.mask_check = u64::from(on);
+                true
+            }
+            MCU_LEAD_WINDOW_WRITES => {
+                self.fab.levers.window_writes = on;
+                true
+            }
+            MCU_LEAD_CLOSED_LOOPS => {
+                self.fab.levers.closed_loops = on;
+                true
+            }
+            DSPS_APART => {
+                self.fab.levers.dsps_apart = on;
+                true
+            }
+            DSPS_APART_BACK => {
+                self.fab.levers.apart_back = on;
+                true
+            }
+            DSPS_APART_FALL_BACK => {
+                self.fab.levers.apart_fall_back = on;
+                true
+            }
+            DSPS_APART_IDLE_REACHES => {
+                self.fab.levers.apart_idle_reaches = on;
+                true
+            }
+            DSPS_APART_FIRST_BLOCKS => {
+                self.fab.levers.apart_first_blocks = on;
+                true
+            }
+            DSPS_APART_FIRST_BLOCKS_AFTER => {
+                self.fab.levers.apart_blocks_after = if on { FIRST_BLOCKS_AFTER_STEPS } else { 0 };
+                true
+            }
+            _ if name.starts_with(DSPS_APART_FIRST_BLOCKS_AFTER) => {
+                // `dsps-apart.first-blocks.after.N`: N steps
+                let Some(n) = name
+                    .strip_prefix(DSPS_APART_FIRST_BLOCKS_AFTER)
+                    .and_then(|r| r.strip_prefix('.'))
+                    .and_then(|r| r.parse::<u32>().ok())
+                else {
+                    return false;
+                };
+                self.fab.levers.apart_blocks_after = if on { n } else { 0 };
+                true
+            }
+            DSP_CODE_OWN => {
+                self.fab.levers.code_own = on;
+                true
+            }
+            _ if name.starts_with(PHASE_MARKS) => {
+                // a row of the phases' marks
+                let Some(r) = name
+                    .strip_prefix(PHASE_MARKS)
+                    .and_then(|r| r.strip_prefix('.'))
+                    .and_then(|r| crate::marks::ROWS.iter().find(|(n, _)| *n == r))
+                    .map(|&(_, r)| r)
+                else {
+                    return false;
+                };
+                let l = &mut self.fab.levers;
+                l.phase_rows = if on { l.phase_rows | r } else { l.phase_rows & !r };
+                true
+            }
+            _ if name.starts_with(MCU_LEAD_MASK_CHECK) => {
+                // the masking's check with its seed, `mcu-lead.mask-check.N`
+                let Some(seed) = name
+                    .strip_prefix(MCU_LEAD_MASK_CHECK)
+                    .and_then(|r| r.strip_prefix('.'))
+                    .and_then(|n| n.parse::<u64>().ok())
+                    .filter(|&n| n != 0)
+                else {
+                    return false;
+                };
+                self.fab.levers.mask_check = if on { seed } else { 0 };
+                true
+            }
+            _ => {
+                // a row of the waiting loops' rule, `mcu-wait.ROW`
+                if let Some(row) = name
+                    .strip_prefix(MCU_WAIT)
+                    .and_then(|r| r.strip_prefix('.'))
+                    .and_then(|r| crate::mcu_wait::ROWS.iter().find(|(n, _)| *n == r))
+                    .map(|&(_, row)| row.bit())
+                {
+                    let rows = &mut self.fab.levers.mcu_wait;
+                    *rows = if on { *rows | row } else { *rows & !row };
+                    self.mcu_wait_switched();
+                    return true;
+                }
+                // a row of the MCU's quiet accesses, `mcu-quiet.ROW`
+                if let Some(row) = name
+                    .strip_prefix(MCU_QUIET)
+                    .and_then(|r| r.strip_prefix('.'))
+                    .and_then(|r| crate::mcu_quiet::ROWS.iter().find(|(n, _)| *n == r))
+                    .map(|&(_, row)| row.bit())
+                {
+                    let rows = &mut self.fab.d.mcu_quiet;
+                    *rows = if on { *rows | row } else { *rows & !row };
+                    return true;
+                }
+                // a row of a DSP's quiet writes, `quiet-writes.ROW`
+                if let Some(row) = name
+                    .strip_prefix(QUIET_WRITES)
+                    .and_then(|r| r.strip_prefix('.'))
+                    .and_then(|r| crate::quiet_writes::ROWS.iter().find(|(n, _)| *n == r))
+                    .map(|&(_, row)| row.bit())
+                {
+                    let rows = &mut self.fab.levers.quiet_writes;
+                    *rows = if on { *rows | row } else { *rows & !row };
+                    return true;
+                }
+                // a row of the quiet ports' rule, `quiet-ports.ROW`
+                let Some(p) = name
+                    .strip_prefix(QUIET_PORTS)
+                    .and_then(|r| r.strip_prefix('.'))
+                    .and_then(|r| crate::quiet::ROWS.iter().find(|(n, _)| *n == r))
+                    .map(|&(_, p)| p.bit())
+                else {
+                    return false;
+                };
+                let rows = &mut self.fab.levers.quiet_rows;
+                *rows = if on { *rows | p } else { *rows & !p };
+                true
+            }
         }
     }
 }

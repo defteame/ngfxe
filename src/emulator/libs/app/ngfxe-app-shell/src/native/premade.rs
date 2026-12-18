@@ -38,12 +38,13 @@ use ngfxe_app_proto::premade::{
     ImageOffer, ImageOfferAction, ImageOfferGroup, ImageOfferRegistry, ImageOfferRow, ImageOfferSource, RegistryChange,
     RegistryRow,
 };
+use ngfxe_images::listing::Reads;
 use ngfxe_images::manifest::{Image, Manifest};
 use ngfxe_images::net::{Client, NetError};
-pub use ngfxe_images::offer::This;
 /// A download as it stands ([`Premade::transfers`]).
 pub use ngfxe_images::offer::Transfer;
 use ngfxe_images::offer::{self, Action, Local};
+pub use ngfxe_images::offer::{Lay, Ours, This};
 use ngfxe_images::source::{Location, Source};
 use ngfxe_images::store::{self, DieCache, FetchError, Fetched, Signed};
 use ngfxe_signing::PublicKey;
@@ -206,7 +207,7 @@ fn merge(slots: &[Slot]) -> Merged {
             images: Vec::new(),
         });
         for img in &got.manifest.images {
-            if let Some(id) = by_die.get(&img.image.sha256) {
+            if let Some(id) = by_die.get(&img.content()) {
                 let o = offered.entry(id.clone()).or_default();
                 if !o.contains(&i) {
                     o.push(i);
@@ -214,7 +215,7 @@ fn merge(slots: &[Slot]) -> Merged {
             } else if offered.contains_key(&img.id) {
                 *clashes.entry(i).or_insert(0) += 1;
             } else {
-                by_die.insert(img.image.sha256.clone(), img.id.clone());
+                by_die.insert(img.content(), img.id.clone());
                 offered.insert(img.id.clone(), vec![i]);
                 m.images.push(img.clone());
             }
@@ -279,7 +280,13 @@ struct KeptList {
     sequence: Option<u64>,
     #[serde(default)]
     registry: Option<ImageOfferRegistry>,
+    /// Its images of one medium.
     manifest: Manifest,
+    /// Its images of more than one medium, apart from the manifest's: another version of the app reads this file too
+    /// (they share the cache), and one that does not know this field must not find such an image in `manifest`, where
+    /// it would take it for one of one medium.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    media: Vec<Image>,
 }
 
 fn kept_path(dir: &Path, url: &str) -> PathBuf {
@@ -287,16 +294,21 @@ fn kept_path(dir: &Path, url: &str) -> PathBuf {
     dir.join(format!("{}.json", &h[..16]))
 }
 
-/// A registry's last good list, kept beside the die cache, when one is there and reads.
-fn read_kept(dir: Option<&Path>, url: &str) -> Option<Loaded> {
+/// A registry's last good list, kept beside the die cache, when one is there and reads: its images of more than one
+/// medium where this host runs their lay (`lays`).
+fn read_kept(dir: Option<&Path>, url: &str, lays: &[Lay]) -> Option<Loaded> {
     let bytes = std::fs::read(kept_path(dir?, url)).ok()?;
     let k: KeptList = serde_json::from_slice(&bytes).ok()?;
     if k.schema != KEPT_SCHEMA || k.url != url {
         return None;
     }
-    k.manifest.check().ok()?;
+    let mut manifest = k.manifest;
+    manifest.images.retain(|i| i.media.is_empty());
+    let runs = |i: &Image| !i.media.is_empty() && lays.iter().any(|l| l.procedure == i.procedure);
+    manifest.images.extend(k.media.into_iter().filter(runs));
+    manifest.check().ok()?;
     Some(Loaded {
-        manifest: k.manifest,
+        manifest,
         registry: k.registry,
         at: Source::parse(&k.at).ok()?,
         sequence: k.sequence,
@@ -306,6 +318,9 @@ fn read_kept(dir: Option<&Path>, url: &str) -> Option<Loaded> {
 /// A registry's list kept as its last good one (best effort: a cache that cannot be written keeps none).
 fn write_kept(dir: Option<&Path>, url: &str, l: &Loaded) {
     let Some(dir) = dir else { return };
+    let mut manifest = l.manifest.clone();
+    let (media, one) = manifest.images.into_iter().partition(|i| !i.media.is_empty());
+    manifest.images = one;
     let k = KeptList {
         schema: KEPT_SCHEMA.to_owned(),
         url: url.to_owned(),
@@ -313,7 +328,8 @@ fn write_kept(dir: Option<&Path>, url: &str, l: &Loaded) {
         taken: unix_now(),
         sequence: l.sequence,
         registry: l.registry.clone(),
-        manifest: l.manifest.clone(),
+        manifest,
+        media,
     };
     if let Ok(text) = serde_json::to_vec(&k)
         && std::fs::create_dir_all(dir).is_ok()
@@ -333,9 +349,17 @@ fn signed_words(s: &Signed, a: &Asked) -> String {
     }
 }
 
-/// A registry's list read and checked: the list and how it is signed, or why not.
-fn load_one(client: &Client, a: &Asked, source: &Source, last: Option<u64>) -> Result<(Loaded, Signed), String> {
-    let got = store::fetch_listing(client, source).map_err(|e| why(&e, source))?;
+/// A registry's list read and checked: the list and how it is signed, or why not. `lays`: the lays with their own pair
+/// this host runs, whose images it reads.
+fn load_one(
+    client: &Client,
+    a: &Asked,
+    source: &Source,
+    lays: &[Lay],
+    last: Option<u64>,
+) -> Result<(Loaded, Signed), String> {
+    let reads = Reads { lays, ..Reads::ONE };
+    let got = store::fetch_listing(client, source, reads).map_err(|e| why(&e, source))?;
     let signed =
         store::check_signature(client, &got, a.trusted.as_deref(), last).map_err(|e| format!("{source}: {e}"))?;
     let registry = registry_of(&got, source);
@@ -444,22 +468,22 @@ pub struct Premade {
     cache: Option<PathBuf>,
     shared: Arc<Mutex<Shared>>,
     notify: Option<Notify>,
-    /// What a pre-built image must have been made by to fit: its host's factory revision and machine behaviour (the
-    /// shell links no machine: its host says which it runs).
-    this: This,
+    /// What a pre-built image must have been made by to fit: its host's factory revision and machine behaviour, and the
+    /// lays' with their own (the shell links no machine: its host says which it runs).
+    ours: Ours,
 }
 
 impl Premade {
-    /// The pre-built images over `roots` (their configuration folder and first die cache), judged by `this`, the
-    /// factory revision and machine behaviour of the machine its host runs; `notify` is called on every change.
+    /// The pre-built images over `roots` (their configuration folder and first die cache), judged by `ours`, the
+    /// factory revisions and machine behaviours of the machines its host runs; `notify` is called on every change.
     #[must_use]
-    pub fn new(roots: &Roots, this: This, notify: Option<Notify>) -> Premade {
-        Premade::with(roots, this, ngfxe_images::source::from_env(), notify)
+    pub fn new(roots: &Roots, ours: impl Into<Ours>, notify: Option<Notify>) -> Premade {
+        Premade::with(roots, ours, ngfxe_images::source::from_env(), notify)
     }
 
     /// The same with the environment's server given (tests).
     #[must_use]
-    pub fn with(roots: &Roots, this: This, env: Option<String>, notify: Option<Notify>) -> Premade {
+    pub fn with(roots: &Roots, ours: impl Into<Ours>, env: Option<String>, notify: Option<Notify>) -> Premade {
         Premade {
             env,
             registries: Arc::new(Mutex::new(Registries::load(&roots.config))),
@@ -468,7 +492,7 @@ impl Premade {
             cache: roots.caches.first().cloned(),
             shared: Arc::new(Mutex::new(Shared::default())),
             notify,
-            this,
+            ours: ours.into(),
         }
     }
 
@@ -699,11 +723,12 @@ impl Premade {
         );
         let failed = Arc::clone(&self.shared);
         let id = a.id.clone();
+        let lays = self.ours.lays.clone();
         let spawned = std::thread::Builder::new()
             .name("ngfxe-premade-list".to_owned())
             .spawn(move || {
-                let kept = prev.or_else(|| read_kept(kept_dir.as_deref(), &a.url));
-                let r = load_one(&client, &a, &source, kept.as_ref().and_then(|k| k.sequence));
+                let kept = prev.or_else(|| read_kept(kept_dir.as_deref(), &a.url, &lays));
+                let r = load_one(&client, &a, &source, &lays, kept.as_ref().and_then(|k| k.sequence));
                 if let Ok((l, signed)) = &r {
                     if let Signed::Named(k) = signed
                         && a.pin
@@ -763,7 +788,7 @@ impl Premade {
         let s = lock(&self.shared);
         let merged = merge(&s.slots);
         let groups = merged.manifest.as_ref().map_or_else(Vec::new, |m| {
-            offer::offer(m, self.this, &|img| {
+            offer::offer(m, &self.ours, &|img| {
                 s.local.get(&img.id).cloned().unwrap_or(Local::Absent)
             })
         });
@@ -929,11 +954,7 @@ impl Premade {
                 .filter_map(|&i| {
                     let slot = s.slots.get(i)?;
                     let got = slot.got.as_ref()?;
-                    let theirs = got
-                        .manifest
-                        .images
-                        .iter()
-                        .find(|x| x.image.sha256 == img.image.sha256)?;
+                    let theirs = got.manifest.images.iter().find(|x| x.content() == img.content())?;
                     let a = asked.iter().find(|a| a.id == slot.id)?;
                     Some((a.clone(), got.at.clone(), theirs.clone()))
                 })
@@ -962,7 +983,7 @@ impl Premade {
                 id.to_owned(),
                 Transfer::Running {
                     done: 0,
-                    total: img.file.size,
+                    total: img.download(),
                     resumed: 0,
                 },
             );
@@ -1073,6 +1094,56 @@ impl Premade {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The kept list's `manifest` never holds an image of more than one medium: an app from before them reads the same
+    /// file, and would take it for an image of one medium and install its NOR alone.
+    #[test]
+    fn a_kept_list_is_safe_for_an_app_from_before_two_media() {
+        /// The file as such an app reads it.
+        #[derive(Deserialize)]
+        struct Before {
+            schema: String,
+            manifest: Manifest,
+        }
+        let example = include_str!("../../../../../../../schemas/examples/registry.json");
+        let mut l = ngfxe_images::listing::read(example.as_bytes(), Reads::ONE)
+            .unwrap()
+            .manifest;
+        let mut two = l.images[0].clone();
+        two.id = "two".to_owned();
+        two.media = vec![ngfxe_images::manifest::Medium {
+            name: "final.nand".to_owned(),
+            image: two.image.clone(),
+            file: two.file.clone(),
+        }];
+        two.procedure = "test-lay".to_owned();
+        l.upsert(two.clone());
+        let loaded = Loaded {
+            manifest: l,
+            registry: None,
+            at: Source::parse("https://files.example/registry.json").unwrap(),
+            sequence: None,
+        };
+        let scratch = ngfxe_testkit::scratch::TempDir::new("premade-kept").expect("a scratch directory");
+        let (dir, url) = (Some(scratch.path()), "https://files.example/registry.json");
+        write_kept(dir, url, &loaded);
+        let bytes = std::fs::read(kept_path(scratch.path(), url)).unwrap();
+        let before: Before = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(before.schema, KEPT_SCHEMA, "the same file to both");
+        assert_eq!(before.manifest.images.len(), 9);
+        assert!(before.manifest.find("two").is_none());
+        // this app: with its lay, as it was; without it, as the other
+        let lays = [Lay {
+            procedure: "test-lay".to_owned(),
+            by: This {
+                factory: 1,
+                machine_behaviour: 1,
+            },
+        }];
+        let with = read_kept(dir, url, &lays).unwrap().manifest;
+        assert_eq!((with.images.len(), with.find("two")), (10, Some(&two)));
+        assert_eq!(read_kept(dir, url, &[]).unwrap().manifest.images.len(), 9);
+    }
 
     #[test]
     fn a_sources_host_leaves_out_its_user_information() {

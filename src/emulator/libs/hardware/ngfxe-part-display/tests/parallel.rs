@@ -230,7 +230,7 @@ fn the_set_up_words_chunks() {
 /// keeps its shape.
 #[test]
 fn the_parallel_table_is_apart() {
-    assert_eq!(counts_in(CmdSet::Serial), (28, 45), "the serial table as recorded");
+    assert_eq!(counts_in(CmdSet::Serial), (28, 46), "the serial table as recorded");
     assert_eq!(counts_in(CmdSet::Parallel), (19, 1));
     for o in [op::VND_32, op::TEOFF, op::TEON] {
         assert!(
@@ -247,7 +247,7 @@ fn the_parallel_table_is_apart() {
         );
     }
     for p in &PANELS {
-        assert!(matches!(p.cmds, CmdSet::Serial | CmdSet::Mono), "{}", p.name);
+        assert!(matches!(p.cmds, CmdSet::Serial | CmdSet::Mono(_)), "{}", p.name);
     }
     for p in &PARALLEL_PANELS {
         assert_eq!(p.cmds, CmdSet::Parallel, "{}", p.name);

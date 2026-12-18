@@ -9,6 +9,7 @@
 //! |---|---|---|
 //! | the region | `0x01000104` to the byte before the MCU entry | 30/30 images \[C\] |
 //! | the vector table | a halfword (the table's byte count, `0x00FE`) at `0x01000104`, then 32 records of 8 bytes: a first byte (the stack-mode byte of the reset vector; `0x6A` in every image), a 24-bit target, four filler bytes | 30/30 \[C\]; the record layout SPRU371F §5.2 \[C:doc\] |
+//! | the later form | a list of sections the MCU unpacks, then the vectors from `0x0100010C` ([`late`]) | the Series 30 builds \[C\] |
 //! | the program view | DSP program byte `0x800000 + (flash - 0x01000000)`: the flash executed in place | the copy table's own sources \[C\] |
 //! | the data view | DSP data word `0x400000 + (flash - 0x01000000) / 2`, most significant byte first | the handler reads its tables there \[C\] |
 //! | the copied sections | the reset handler's copy table: `(src, dst, len)` records of three 32-bit words, program byte addresses and a byte count | [`boot`] |
@@ -17,6 +18,7 @@
 
 pub mod boot;
 pub mod code;
+pub mod late;
 pub(crate) mod walk;
 
 use alloc::vec::Vec;
@@ -74,8 +76,12 @@ pub struct Region {
     pub start: u32,
     /// One past its last flash byte: the MCU entry.
     pub end: u32,
-    /// The halfword at its start: the vector table's byte count.
+    /// The vector table's byte count: the halfword at its start, or in the later form the one before the vectors.
     pub table_bytes: u16,
+    /// The first vector record: [`VECTORS_AT`], or [`late::VECTORS_AT`].
+    pub vectors_at: u32,
+    /// In the later form, the DSP program address of the list of sections the MCU unpacks ([`late`]).
+    pub late_list: Option<u32>,
 }
 
 impl Region {
@@ -187,16 +193,23 @@ impl<'a> Flash<'a> {
         let off = REGION_START.wrapping_sub(DCT4_LINK_BASE) as usize;
         let table_bytes = be_u16(image, off).ok_or(DspError::Region(entry))?;
         // the count covers the 32 records of 8 bytes less the last two bytes (the MCU copies it into its 256-byte boot
-        // window): 0x00FE in 30/30 images [C]
-        if table_bytes != (VECTOR_BYTES.wrapping_mul(N_VECTORS as u32).wrapping_sub(2)) as u16 {
-            return Err(DspError::TableBytes(table_bytes));
-        }
+        // window): 0x00FE in 30/30 images [C]; the later form starts with the address of its list instead
+        let (table_bytes, vectors_at, late_list) =
+            if table_bytes == (VECTOR_BYTES.wrapping_mul(N_VECTORS as u32).wrapping_sub(2)) as u16 {
+                (table_bytes, VECTORS_AT, None)
+            } else if let Some(list) = late::list_of(image) {
+                (late::VECTOR_BYTES, late::VECTORS_AT, Some(list))
+            } else {
+                return Err(DspError::TableBytes(table_bytes));
+            };
         Ok(Flash {
             image,
             region: Region {
                 start: REGION_START,
                 end: entry,
                 table_bytes,
+                vectors_at,
+                late_list,
             },
         })
     }
@@ -239,7 +252,10 @@ impl<'a> Flash<'a> {
     pub fn vectors(&self) -> Vec<Vector> {
         (0..N_VECTORS as u8)
             .map(|i| {
-                let at = VECTORS_AT.wrapping_add(VECTOR_BYTES.wrapping_mul(u32::from(i)));
+                let at = self
+                    .region
+                    .vectors_at
+                    .wrapping_add(VECTOR_BYTES.wrapping_mul(u32::from(i)));
                 // a record the region cuts short reads 0 past its end
                 let r = self.at_flash(at).unwrap_or(&[]);
                 let rec = vector_record(core::array::from_fn(|k| r.get(k).copied().unwrap_or(0)));
@@ -255,28 +271,61 @@ impl<'a> Flash<'a> {
     }
 }
 
-/// The program view once the reset handler's sections are known: a program address → the flash bytes that hold it.
+/// The program view once the reset handler's sections are known: a program address → the flash bytes that hold it,
+/// and in the later form the sections the MCU unpacks, their bytes held here.
 #[derive(Clone, Debug)]
 pub struct Program<'a> {
     flash: Flash<'a>,
     sections: Vec<Section>,
+    unpacked: Vec<late::Unpacked>,
 }
 
 impl<'a> Program<'a> {
-    /// The view of `flash` with `sections` copied.
+    /// The view of `flash` with `sections` copied, and in the later form its list's sections unpacked (none where the
+    /// list does not unpack).
     #[must_use]
     pub fn new(flash: Flash<'a>, sections: &[Section]) -> Program<'a> {
+        let unpacked = flash
+            .region
+            .late_list
+            .and_then(|list| late::sections(flash.image, list))
+            .unwrap_or_default();
         Program {
             flash,
             sections: sections.to_vec(),
+            unpacked,
         }
+    }
+
+    /// [`Program::new`] over `boot`'s copied sections, with the sections its handler's DSP unpacks itself
+    /// ([`Boot::unpacked`]).
+    #[must_use]
+    pub fn of(flash: Flash<'a>, boot: &Boot) -> Program<'a> {
+        let mut p = Program::new(flash, &boot.sections);
+        p.unpacked.extend(boot.unpacked.iter().cloned());
+        p
+    }
+
+    /// The sections the MCU unpacks (the later form) and those the DSP unpacks itself, at their DSP byte addresses.
+    #[must_use]
+    pub fn unpacked(&self) -> &[late::Unpacked] {
+        &self.unpacked
     }
 
     /// The flash program address holding run-time program address `prog`: its section's source, or `prog` itself when
     /// the flash executes it in place. A copied section wins over the flash window (they never overlap: every
-    /// destination lies below `0x800000` or in the top bank, past the DSP region's end, `boot`'s check).
+    /// destination lies below `0x800000` or in the top bank, past the DSP region's end, `boot`'s check). A byte the MCU
+    /// unpacked (the later form) has no flash byte of its own, packed as its source is: it is `prog` itself, its
+    /// run-time address, which lies outside the flash window, so a set of flash addresses keeps it apart.
     #[must_use]
     pub fn to_flash(&self, prog: u32) -> Option<u32> {
+        if self
+            .unpacked
+            .iter()
+            .any(|u| prog.checked_sub(u.dst).is_some_and(|k| (k as usize) < u.bytes.len()))
+        {
+            return Some(prog);
+        }
         for s in &self.sections {
             if prog >= s.dst && prog.wrapping_sub(s.dst) < s.len {
                 return Some(s.src.wrapping_add(prog.wrapping_sub(s.dst)));
@@ -286,9 +335,17 @@ impl<'a> Program<'a> {
         (prog >= lo && prog < hi).then_some(prog)
     }
 
-    /// The bytes at run-time program address `prog`, to the end of its section or of the flash window.
+    /// The bytes at run-time program address `prog`, to the end of its section or of the flash window. A section the
+    /// MCU unpacked wins over both.
     #[must_use]
-    pub fn code(&self, prog: u32) -> Option<&'a [u8]> {
+    pub fn code(&self, prog: u32) -> Option<&[u8]> {
+        for u in &self.unpacked {
+            if let Some(b) = prog.checked_sub(u.dst).and_then(|k| u.bytes.get(k as usize..))
+                && !b.is_empty()
+            {
+                return Some(b);
+            }
+        }
         for s in &self.sections {
             if prog >= s.dst && prog.wrapping_sub(s.dst) < s.len {
                 let src = s.src.wrapping_add(prog.wrapping_sub(s.dst));
@@ -375,7 +432,7 @@ pub fn dsp_image(image: &[u8]) -> Result<DspImage, DspError> {
     let mut vectors = flash.vectors();
     let reset = vectors.first().map_or(0, |v| v.target);
     let boot = boot::read(&flash, reset, &boot::Limits::DEFAULT).map_err(DspError::Boot)?;
-    let program = Program::new(flash, &boot.sections);
+    let program = Program::of(flash, &boot);
     classify(&mut vectors, &program);
     Ok(DspImage {
         region: flash.region(),

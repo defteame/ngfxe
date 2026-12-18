@@ -1,23 +1,21 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The TIKU machine a class runs (the feature `tiku`): a TIKU die opened as `ngfxe run --flash DIE` opens it (the TIKU
-//! opener's raw lay, the board's other media from the files beside the die, the node's run options quiet), with the
-//! options identity and the identity list the session gives that machine, so the held states `ngfxe run` makes restore
-//! here. The TIKU node runs both DSPs on their own code natively, whatever `--dsp` says (its classes name `--dsp lle`,
-//! so they are reported with LLE mode's); it camps on the default cell, and the UPP's machine options (`--net`,
+//! The TIKU machine a class runs (the feature `tiku`): the machine `ngfxe run --flash DIE` opens, the session's own
+//! (its options and their defaults, its world, the board's other media from the files beside the die, its `--keys`,
+//! its restore, its identity), taken out of the session to run on the bench's runner, which answers its built-in
+//! sounds as the command line does (`crate::sounds`): from the same presses the bench and the command line reach the
+//! same state. Its DSP is resolved as the command line resolves it (`--dsp lle` stands; `--dsp hle` is judged against
+//! the program; none given, the build's default); it camps on the default cell, and the UPP's machine options (`--net`,
 //! `--camera`) and speed switches name nothing on it.
 
-use std::path::Path;
-
-use ngfxe_assembly::config::UppOptions;
-use ngfxe_assembly::{AnyNode, Assembled, NodeKnobs, assemble};
-use ngfxe_desc::ResolvedNode;
-use ngfxe_emu_core::build::LaidMedium;
+use ngfxe_assembly::{AnyNode, Assembled};
 use ngfxe_emu_core::surface::PhoneIo as _;
-use ngfxe_emu_proto::options::{DspChoice, JedecId, SessionOptions};
-use ngfxe_emu_session::open::dct4::{Signatures, Spec};
+use ngfxe_emu_proto::api::BlobKind;
+use ngfxe_emu_proto::common::HostPath;
+use ngfxe_emu_proto::options::{DspChoice, ImageSource, MicOptions, NetHost, NetHostEvent, SessionOptions};
+use ngfxe_emu_session::dsp::DspRequest;
 use ngfxe_emu_session::open::{media, tiku};
-use ngfxe_emu_session::{IdentityFacts, identity_list, mode_identities};
+use ngfxe_emu_session::{Input, InputError, Session, SessionInputs};
 
 use super::Opts;
 
@@ -27,88 +25,341 @@ pub(crate) fn reads_as(die: &[u8]) -> bool {
     tiku::reads_as(die)
 }
 
-/// The board's other media of the die at `die` (its boot medium left out), each read from the file beside it named
-/// by its slot (`final.nand` beside `final.nor`), as the session lays them; a missing file is left to the node, which
-/// lays the medium erased, as the session does.
-///
-/// # Errors
-///
-/// A file beside the die that is there and cannot be read.
-fn beside(die: &Path, node: &ResolvedNode) -> Result<Vec<LaidMedium>, String> {
-    let boot = ngfxe_assembly::boot_medium(node).map_err(|e| e.to_string())?;
-    let mut out = Vec::new();
-    for m in ngfxe_desc::media::of(node.node).filter(|m| m.name != boot) {
-        let path = media::beside(&die.display().to_string(), m.name);
-        if Path::new(&path).is_file() {
-            let bytes = std::fs::read(&path).map_err(|e| format!("{path}: {e}"))?;
-            out.push(LaidMedium {
-                slot: m.name,
-                bytes: bytes.into_boxed_slice(),
-            });
-        }
-    }
-    Ok(out)
+/// A file beside the die, read as `ngfxe run` reads one (the host link's `file_beside`): one that is not there is
+/// [`ngfxe_emu_session::InputWhy::Missing`], which the session judges (a SIM or memory card's: a new card, an empty
+/// slot); one that is there and cannot be read, the session's refusal.
+fn file_beside(path: &str) -> Input<Vec<u8>> {
+    std::fs::read(path).map_err(|e| match e.kind() {
+        std::io::ErrorKind::NotFound => InputError::missing(BlobKind::Image, path),
+        _ => InputError::cannot_open(BlobKind::Image, path),
+    })
 }
 
-/// The TIKU machine `o` asks for on `die`, before a snapshot is restored (`restoring`: the die hashed, as the session
-/// does when a snapshot is read or written).
+/// `--call-in STEP:FROM` each, as `ngfxe run` takes it: a call for the phone from FROM at step STEP (a count: `420M`).
 ///
 /// # Errors
 ///
-/// An option the TIKU node does not take, the opener's or the assembly's refusal.
-pub(crate) fn assemble_tiku(die: &[u8], o: &Opts, restoring: bool) -> Result<Box<Assembled>, String> {
+/// One that is not `STEP:FROM`.
+fn calls(given: &[String]) -> Result<Vec<NetHostEvent>, String> {
+    given
+        .iter()
+        .map(|c| {
+            let (at, from) = c
+                .split_once(':')
+                .filter(|(_, f)| !f.is_empty())
+                .ok_or_else(|| format!("--call-in {c}: STEP:FROM"))?;
+            let at = ngfxe_emu_spec::count::parse_count_all(at).ok_or_else(|| format!("--call-in {c}: STEP:FROM"))?;
+            Ok(NetHostEvent {
+                at,
+                what: NetHost::Call { from: from.to_owned() },
+            })
+        })
+        .collect()
+}
+
+/// The TIKU node's own speed switches `--tiku-on` names, turned on, then those `--tiku-off` names, turned off. The bench
+/// sets them last, after the switches it sets on every node by name (`super::finish`): a name the TIKU node shares
+/// with the UPP's (`quiet-ports`, `mcu-lead`) is then as asked, not as the bench's own `--quiet-ports` or `--mcu-lead`
+/// left it.
+///
+/// # Errors
+///
+/// A name the TIKU node does not know.
+pub(crate) fn turn_off(a: &mut Assembled, o: &Opts) -> Result<(), String> {
+    if !matches!(a.machine.step_node_mut(), AnyNode::Tiku(_)) {
+        return Ok(());
+    }
+    for (name, on) in o
+        .tiku
+        .iter()
+        .filter(|(_, on)| *on)
+        .chain(o.tiku.iter().filter(|(_, on)| !*on))
+    {
+        if !a.machine.step_node_mut().set_speed(name, *on) {
+            return Err(format!(
+                "{} {name}: one of {}, {}, {}, {}, {}",
+                if *on { "--tiku-on" } else { "--tiku-off" },
+                ngfxe_node_tiku::levers::ALL.join(", "),
+                ngfxe_node_tiku::levers::MCU_LEAD_XLAT,
+                ngfxe_node_tiku::levers::MCU_LEAD_BACK,
+                ngfxe_node_tiku::levers::DSPS_APART_BACK,
+                ngfxe_node_tiku::levers::DSPS_APART_FALL_BACK
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// The TIKU machine `o` asks for on `die`: the one `ngfxe run --flash DIE` opens, taken out of the session to run on
+/// the bench's runner (`Session::into_assembled`), so a class runs the machine a person's session runs: the session's
+/// options and their defaults (the microphone's built-in sample unless `--mic none`), its world (the default cell,
+/// `--call-in`'s calls), the board's other media from the files beside the die, its `--keys` queued, `snapshot`
+/// restored (the die hashed where a snapshot is read or written), its identity; the bench's own placement of the
+/// translators' threads. The MCU's translator is then made as `--mcu-xlat` asks. The bench answers the machine's
+/// built-in sounds as the command line does (`crate::sounds`).
+///
+/// # Errors
+///
+/// An option the TIKU node does not take here, a `--call-in` not `STEP:FROM`, the session's refusal.
+#[inline(never)]
+pub(crate) fn open_tiku(die: &[u8], o: &Opts, snapshot: Option<&[u8]>) -> Result<Box<Assembled>, String> {
     if o.net.is_some() || o.camera.is_some() {
         return Err(String::from(
-            "--net and --camera: a TIKU machine here camps on the default cell and has no camera",
+            "--net and --camera: a TIKU machine here camps on the default cell and has the camera's test card",
         ));
     }
-    let spec = Spec::flash("final.nor", die);
-    let res = tiku::resolve(&spec, None).map_err(|e| e.to_string())?;
-    let mut opened = tiku::lay(res, &spec, Signatures::default()).map_err(|e| e.to_string())?;
-    let r = &opened.resolution.resolved;
-    let node = ResolvedNode {
-        board: r.board,
-        node: r.node,
-    };
-    let soc = r.node.silicon.soc;
-    // the die's file, as `run` resolved the build (a file, or the build's die in the cache)
-    if let Some(p) = o
+    // boxed, as the session boxes them: the options are large
+    let mut so = Box::new(SessionOptions::default());
+    // the die's file as `run` resolved the build (a file, or the build's die in the cache): the session's `--flash`
+    // image, beside which the board's other media lie
+    let path = o
         .build
         .as_deref()
         .and_then(|b| ngfxe_testkit::corpus::die_or_file(b).ok())
-    {
-        opened.media.media.extend(beside(&p, &node)?);
+        .map_or_else(|| String::from("final.nor"), |p| p.display().to_string());
+    so.media.image = Some(ImageSource::Flash(HostPath(path)));
+    so.outputs.quiet = true;
+    if o.lle {
+        so.machine.dsp = DspChoice::Lle;
     }
-    let mut req = opened.request();
-    req.die_hash = restoring || o.snap_out.is_some();
-    let mut knobs = UppOptions::default();
-    knobs.run.quiet = true;
-    req.knobs = NodeKnobs::of_line(soc, knobs);
-    let mut a = assemble(req).map(Box::new).map_err(|e| e.to_string())?;
-    // the node's own speed switches
-    let _ = a
-        .machine
-        .step_node_mut()
-        .set_speed(ngfxe_node_tiku::levers::DSP_SAMPLE, !o.no_dsp_sample);
-    // the options identity `ngfxe run --dsp lle` gives this machine, its defaults' spellings over the board's facts (a
-    // TIKU machine has no hash of its own), and the identity list a snapshot carries
-    let facts = IdentityFacts {
-        first_panel: a.facts.panels.first().copied(),
-        jedec: JedecId {
-            mfr: u32::from(a.facts.nor_jedec.mfr),
-            dev: u32::from(a.facts.nor_jedec.dev),
-            ext: u32::from(a.facts.nor_jedec.ext),
-        },
+    so.scripts.keys = o.keys.clone();
+    let asks = o.asks.as_deref();
+    so.net.host = calls(asks.map_or(&[][..], |a| &a.call_in))?;
+    so.mic = asks.and_then(|a| a.mic.as_ref()).map(|m| MicOptions {
+        wav: HostPath(m.clone()),
+    });
+    so.run.steps = o.steps.unwrap_or(0);
+    if snapshot.is_some() {
+        so.snapshots.restore = Some(HostPath(
+            o.snap_in.clone().unwrap_or_else(|| String::from("the snapshot")),
+        ));
+    }
+    so.snapshots.out = o.snap_out.clone().map(HostPath);
+    // the MCU's blocks compiled on their own threads, placed as `ngfxe run`'s
+    let place = o.place.clone().unwrap_or_else(super::placement);
+    let mut inputs = SessionInputs {
+        image: Some(Ok(die.to_vec())),
+        restore: snapshot.map(|b| Ok(b.to_vec())),
+        // the host answers the built-in sounds (`crate::sounds`) unless the run says `--sounds none`
+        sounds: o.hears(),
+        spawn: Some(super::Spawner::new(move |job| super::placed(&place, job))),
+        ..SessionInputs::default()
     };
-    let lle = DspChoice::Lle;
-    a.id.options = mode_identities(&SessionOptions::default(), &facts)
-        .iter()
-        .find(|(m, _)| *m == lle.name())
-        .map(|(_, c)| *c)
-        .ok_or("the options identity in LLE mode")?;
-    let list = identity_list(&a.id, &lle, a.behaviour());
-    a.machine.set_identity(list);
+    // the files the session reads beside its image (the board's other media, the SIM card's, a memory card's), by the
+    // names it gives them (`tiku.nand`), each read as `ngfxe run` reads them
+    for (slot, at) in media::media_beside(&so, &inputs) {
+        inputs.media.push((slot, file_beside(&at)));
+    }
+    // the DSP as `ngfxe run` resolves it at the edge: `--dsp lle` stands; `--dsp hle` is judged against the program;
+    // none given, each slot runs its build's default
+    if !o.lle {
+        let request = if o.dsp_named {
+            DspRequest::All(DspChoice::Hle)
+        } else {
+            DspRequest::Default
+        };
+        if let Some(edge) =
+            ngfxe_emu_session::dsp::at_the_edge(&so, &inputs, &request).map_err(|why| format!("--dsp: {why}"))?
+        {
+            so.machine.dsp = edge.choice;
+        }
+    }
+    let s = Session::open(*so, inputs).map_err(|e| {
+        e.lines.join(
+            "
+",
+        )
+    })?;
+    let mut a = s.into_assembled();
+    // the MCU's translator, made as its schedule says
+    if let AnyNode::Tiku(n) = a.machine.step_node_mut()
+        && (o.mcu_xlat.is_some() || o.mcu_sched.is_some())
+    {
+        use ngfxe_node_tiku::mcu_xlat::{McuXlatMode, McuXlatSetup};
+        use ngfxe_node_upp::mcu_xlat::McuXlatMode as Asked;
+        let mode = match o.mcu_xlat {
+            Some(Asked::Off) => McuXlatMode::Off,
+            Some(Asked::On) => McuXlatMode::On,
+            Some(Asked::Check) => McuXlatMode::Check,
+            None => n.mcu_xlat_mode(),
+        };
+        let s = super::mcu_setup(o.mcu_sched.as_deref())?;
+        let setup = McuXlatSetup {
+            hot: s.hot,
+            here: s.here,
+            follow: s.follow,
+            resumes: s.resumes,
+            decline: s.decline,
+        };
+        n.set_mcu_xlat_with(mode, setup)
+            .map_err(|e| format!("--mcu-xlat: {e}"))?;
+    }
     Ok(a)
+}
+
+/// `run`'s lines of a TIKU machine: its DSPs' runs and its MCU's translator (in a function of their own, so `run`'s frame
+/// stays small).
+#[inline(never)]
+pub(crate) fn say_run(a: &Assembled) {
+    for rep in [
+        dsp_report(a),
+        xlat_reports(a),
+        wait_report(a),
+        lead_report(a),
+        phase_report(a),
+        apart_report(a),
+    ]
+    .into_iter()
+    .flatten()
+    {
+        println!("{rep}");
+    }
+}
+
+/// A TIKU machine's translators' reports as `--carry` put them in, before its run (each line under `carried`): the
+/// run's own counts are the end's less these.
+#[inline(never)]
+pub(crate) fn say_carried(a: &Assembled) {
+    for l in xlat_reports(a).iter().flat_map(|r| r.lines()) {
+        println!("carried   {l}");
+    }
+}
+
+/// `exact`'s lines of class `name`'s TIKU machine: its MCU's translator. Whether its lockstep, where it checks, found no
+/// difference.
+#[inline(never)]
+#[must_use]
+pub(crate) fn say_exact(name: &str, a: &Assembled) -> bool {
+    for l in [
+        xlat_reports(a),
+        wait_report(a),
+        lead_report(a),
+        phase_report(a),
+        apart_report(a),
+    ]
+    .iter()
+    .flatten()
+    .flat_map(|r| r.lines())
+    {
+        println!("exact     {name}: {l}");
+    }
+    mcu_checks(a).is_none_or(|(_, differ)| differ == 0)
+}
+
+/// How a TIKU machine's DSPs ran in this process: each one's runs, its idles and the wakes from them (a run ahead counts
+/// once, however many steps it crossed).
+#[must_use]
+fn dsp_report(a: &Assembled) -> Option<String> {
+    let AnyNode::Tiku(n) = a.machine.nodes().first()? else {
+        return None;
+    };
+    let s = n.dsp_agents()?.each_ref().map(|d| *d.agent.stats());
+    let m = a.machine.stats();
+    Some(format!(
+        "tikudsp   C-DSP {} run(s), {} idle(s), {} wake(s); A-DSP {} run(s), {} idle(s), {} wake(s); {} step(s) in {} \n         DSP batch(es)",
+        s[0].runs, s[0].idles, s[0].wakes, s[1].runs, s[1].idles, s[1].wakes, m.dsp_batch_steps, m.dsp_batches
+    ))
+}
+
+/// A TIKU machine's translators' lines, where it has any: the MCU's, then each DSP's under its name.
+#[must_use]
+fn xlat_reports(a: &Assembled) -> Option<String> {
+    let AnyNode::Tiku(n) = a.machine.nodes().first()? else {
+        return None;
+    };
+    let mut out = n.mcu_xlat_report().unwrap_or_default();
+    for (k, who) in ["C-DSP", "A-DSP"].into_iter().enumerate() {
+        if let Some(r) = n.dsp_xlat_report(k) {
+            out.push_str(&format!(
+                "{who}
+{r}"
+            ));
+        }
+    }
+    (!out.is_empty()).then_some(out)
+}
+
+/// A TIKU machine's MCU waiting loops: the passes recorded and passed over, the counting loops (`mcuwait`).
+#[must_use]
+fn wait_report(a: &Assembled) -> Option<String> {
+    let AnyNode::Tiku(n) = a.machine.nodes().first()? else {
+        return None;
+    };
+    Some(n.mcu_wait_stats().line())
+}
+
+/// A TIKU machine's MCU leads over an awake DSP (`mcu-lead`), where any was taken.
+#[must_use]
+fn lead_report(a: &Assembled) -> Option<String> {
+    let AnyNode::Tiku(n) = a.machine.nodes().first()? else {
+        return None;
+    };
+    let s = n.mcu_lead_stats();
+    (s.leads != 0).then(|| {
+        n.mcu_lead_lines().join(
+            "
+",
+        )
+    })
+}
+
+/// A TIKU machine's device phases (`phases`): how many ran and what touched their steps, the MCU's device accesses that
+/// touched nothing, and the quiet window's weighings from the blocks' kept dues (with `kept-dues.check`, the kept ones
+/// found wrong).
+#[must_use]
+fn phase_report(a: &Assembled) -> Option<String> {
+    let AnyNode::Tiku(n) = a.machine.nodes().first()? else {
+        return None;
+    };
+    let f = n.fab();
+    let mut lines: Vec<String> = f
+        .ends
+        .lines()
+        .into_iter()
+        .filter(|l| {
+            l.contains("device phases")
+                || l.contains("the MCU's device accesses")
+                || l.contains("the memory both reach")
+                || l.contains(" run(s):")
+        })
+        .collect();
+    lines.push(f.dues.line());
+    Some(
+        lines
+            .iter()
+            .map(|l| l.replacen("dsp-runs  ", "phases    ", 1))
+            .collect::<Vec<_>>()
+            .join(
+                "
+",
+            ),
+    )
+}
+
+/// A TIKU machine's windows with its two DSPs apart (`dsps-apart`), where any was taken.
+#[must_use]
+fn apart_report(a: &Assembled) -> Option<String> {
+    let AnyNode::Tiku(n) = a.machine.nodes().first()? else {
+        return None;
+    };
+    let s = n.dsps_apart_stats();
+    (s.windows != 0).then(|| {
+        let mut l = s.lines();
+        l.push(n.dsps_apart_ports());
+        l.join(
+            "
+",
+        )
+    })
+}
+
+/// The lockstep's verdict of a TIKU machine whose MCU translator checks: the runs checked, differing.
+#[must_use]
+fn mcu_checks(a: &Assembled) -> Option<(u64, u64)> {
+    let AnyNode::Tiku(n) = a.machine.nodes().first()? else {
+        return None;
+    };
+    n.mcu_xlat_checks()
 }
 
 /// A TIKU machine's own counts as they stand (the core's and the cores' since power-on): the MCU's instructions, each

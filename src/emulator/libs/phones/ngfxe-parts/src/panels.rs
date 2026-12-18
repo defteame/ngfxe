@@ -28,6 +28,13 @@ const RAM_MONO_84X48: Fact<CellSize> = Fact::c(
     "prior:work; dct4 display capture: 84 x 48 active raster, six page-major 84-byte banks",
 );
 
+/// The 96 x 65 monochrome module's nine pages of 96 bytes, the ninth's lowest bit the last row.
+const RAM_MONO_96X65: Fact<CellSize> = Fact::c(
+    CellSize { w: 96, h: 65 },
+    "census:dct4 (the display drivers of the builds that fit it send 9 pages of 96 bytes, 864 bytes a frame); \
+     doc:L3 L4 Issue 1 2004-02, engine chapter p.29 (96 x 65, full dot matrix)",
+);
+
 /// What shows from near in an ordinary reflective monochrome glass, for a module nobody has measured: a part's own
 /// record names what is known of it and takes the rest from here. The values start from those fitted, cell by cell, to
 /// the glass Nokia drew in its press picture of the 8390, where the three are plain: lines of 2 % of a cell across and
@@ -118,6 +125,48 @@ const GLASS_MONO_84X48: GlassLook = GlassLook {
     },
 };
 
+/// The RM-4's glass: a monochrome one with two white LEDs at its side. Its cells are a little taller than wide, and the
+/// field of cells sits towards the right of the window. Dark grey on a grey-green by the room's light, and maroon on a
+/// warm white with the light on.
+const GLASS_MONO_96X65: GlassLook = GlassLook {
+    pitch_um: Fact::s(
+        [274, 316],
+        "web: Nokia's drawn front of the phone in its user guide, the window 30.6 x 24.4 mm against the body's 46 mm \
+         (doc: the service manual's size, 107 x 46 x 21 mm), and a close photo of a real phone's lit display (Legacy \
+         Portable Computing Wiki, GtrxAC, CC BY-SA 4.0), its idle screen fitted cell by cell: the window 111.6 cells \
+         across and 77.1 down, a cell 1.16 times as tall as wide; estimated",
+    ),
+    round_um: Fact::s(
+        [2480, 1600, 1800, 2210],
+        "web: the same close photo, the window's edges against the fitted cells: 9.1, 5.1, 6.6 and 7.0 cells (left, top, \
+         right, bottom) at the pitch above; estimated",
+    ),
+    unlit: Fact::s(
+        GlassColours {
+            ground: [157, 170, 148],
+            ink: [41, 47, 47],
+        },
+        "web: the median of three real phones with the light off, each screen measured against its phone's light-grey \
+         face: a video indoors (YouTube heIsWpqBgkc: 158 171 141), a short video in daylight (157 169 162), and a close \
+         photo (137 175 148) and the worn front (Legacy Portable Computing Wiki, Realtimeless: 146 173 149), which show \
+         one phone and count once; all for measuring only. The lightness that of the 84 x 48 glass, so that the light \
+         coming on shows; the ink that glass's too, which the daylight video's dark grey text bears out",
+    ),
+    lit: Fact::s(
+        GlassColours {
+            ground: [229, 224, 224],
+            ink: [60, 46, 47],
+        },
+        "web: the median of four real phones lit, each brought to the 84 x 48 glass's lightness: two videos indoors \
+         (YouTube heIsWpqBgkc, 39 frames: 240 221 218; Mzj5h2w9Plw, 69 frames: 233 223 225), a photo in daylight against \
+         the phone's light-grey face (226 224 228) and 21 close photos (Legacy Portable Computing Wiki, GtrxAC: 226 225 \
+         222); a fifth photo, an article's, much bluer (164 225 255), left out as an outlier; all for measuring only. The \
+         ink: the median of each source's ink against its own ground, which takes the light's colour out (red 1.40, \
+         green 0.88 and blue 0.94 of its lightness), made as dark as the photos' lost contrast calls for",
+    ),
+    detail: DETAIL_ORDINARY,
+};
+
 /// An LDS172-class controller (LCD-TYPE `0x16`, driver `hw_lcd_color_lds172.c`).
 pub static LDS172: PanelPart = PanelPart {
     id: "lds172",
@@ -160,6 +209,31 @@ pub static AMAZON_4850833: PanelPart = PanelPart {
     glass: None,
 };
 
+/// The NAXOS module's controller RAM: 98 × 70 cells, its glass's size. Read in the Nokia 1600's 7.02 and in its
+/// service bulletin SB-002, version 9 (`doc:rh64/Service Bulletins/SB-002 version 9`).
+const RAM_NAXOS: Fact<CellSize> = Fact::c(
+    CellSize { w: 98, h: 70 },
+    "survey:firmware (7.02: the display driver's size is 98 x 70, 0x01103686, and its start-up clears columns 0 to \
+     97 of rows 0 to 69); survey:boards (the board's service bulletin SB-002 version 9: the spare part \"LCD PM \
+     98x70 RGB CSTN COG Naxos VE\")",
+);
+
+/// The NAXOS module of the 96 × 68 colour phones (spare part 4850859, from September 2007 4851068): a 98 × 70 glass,
+/// 65K colours at 16 bits a pixel on the 9-bit serial link. The firmware (the Nokia 1600's 7.02) has drivers for three
+/// makers' panels and tells them by the id bytes \[C:fw\]; TPO's with the ST7628 is modelled \[S: which a given phone
+/// has is not known\].
+pub static NAXOS_ST7628: PanelPart = PanelPart {
+    id: "st7628",
+    title: "NAXOS module, its TPO panel with the ST7628 controller (98 x 70, 65K colours)",
+    model: Fact::c(
+        ModelKey("st7628"),
+        "survey:firmware (7.02: the probe, 0x0110347A, names TPO on ID1 0x45 with ID3 0x0E, and ST7628 on an ID2 of \
+         0xD6 or more)",
+    ),
+    ram: RAM_NAXOS,
+    glass: None,
+};
+
 /// Nokia's 84 × 48 page-addressed monochrome controller used by the DCT4 NHM-7 family. The model key names the
 /// controller behaviour, not a particular glass vendor.
 pub static DISPLAY_MONO_84X48: PanelPart = PanelPart {
@@ -171,6 +245,21 @@ pub static DISPLAY_MONO_84X48: PanelPart = PanelPart {
     ),
     ram: RAM_MONO_84X48,
     glass: Some(GLASS_MONO_84X48),
+};
+
+/// The 96 x 65 monochrome module by its Samsung controller. The software that fits it knows three controllers, from
+/// Philips, Samsung and ST, tells them apart by two of the four identity lines, and takes this one where none answers.
+/// Which one a given phone carries is not known.
+pub static S6B0727: PanelPart = PanelPart {
+    id: "s6b0727",
+    title: "Samsung S6B0727 on the 96 x 65 monochrome display module",
+    model: Fact::c(
+        ModelKey("s6b0727"),
+        "ngfxe:docs/architecture/families/upp.md#the-96-x-65-monochrome-display (the identity its driver asks for, \
+         and the commands it sends)",
+    ),
+    ram: RAM_MONO_96X65,
+    glass: Some(GLASS_MONO_96X65),
 };
 
 /// The TIKU EDGE boards' display module 4850339 with its Sharp panel: a 130 × 130 glass, 128 × 128 shown, 65K colours,

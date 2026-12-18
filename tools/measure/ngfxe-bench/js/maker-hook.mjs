@@ -11,7 +11,9 @@
 // for a further round (off: one round a making). Answers come in as the makers' messages — so the thread that runs the
 // machine must yield now and then (between calls) to take them — or, where this scope may share memory (a cross-origin
 // isolated page, Bun), through a ring each (./maker-ring.mjs), read within a call; a maker that fails answers every
-// making it held as lost.
+// making it held as lost. `warm(ticket, bytes, channel)` hands a module the executor would compile to the maker holding
+// the least, which compiles it and calls each function once (./maker.mjs), and `warmed(channel)` gives `[ticket,
+// module]` (null where the maker could not, or stopped) or `undefined`, as the core's hook does.
 //
 // A variant of the core's `useMaker`, not a copy: its switches are positional (`rounds`, `ring`, `warmAhead`); it
 // counts the jobs each guest posted (`jobs`, `jobsBy`), where the core counts the answers and the makers' busy and
@@ -30,6 +32,16 @@ export function useMaker(workers, rounds = false, ring = true, warmAhead = undef
   let seq = 0;
   let posted = 0;
   let opened = 0;
+  // the modules being warmed by the hook's own number, and each channel's warmed modules not yet taken
+  const warmings = new Map();
+  const warmedOf = new Map();
+  const deliverWarm = (n, module) => {
+    const k = warmings.get(n);
+    if (!k) return;
+    warmings.delete(n);
+    if (!warmedOf.has(k.channel)) warmedOf.set(k.channel, []);
+    warmedOf.get(k.channel).push([k.id, module]);
+  };
   const deliver = (n, out) => {
     const k = makings.get(n);
     if (!k) return;
@@ -45,12 +57,14 @@ export function useMaker(workers, rounds = false, ring = true, warmAhead = undef
       worker.postMessage({ ring: sab });
       read = ringReader(sab);
     }
-    return { worker, held: new Set(), read, alive: true };
+    return { worker, held: new Set(), warming: new Set(), read, alive: true };
   });
   const stop = (m) => {
     m.alive = false;
     for (const n of m.held) deliver(n, null);
     m.held.clear();
+    for (const n of m.warming) deliverWarm(n, null);
+    m.warming.clear();
     hook.alive = makers.some((x) => x.alive);
   };
   const hook = {
@@ -79,6 +93,8 @@ export function useMaker(workers, rounds = false, ring = true, warmAhead = undef
     close(channel) {
       answers.delete(channel);
       for (const [n, k] of makings) if (k.channel === channel) makings.delete(n);
+      warmedOf.delete(channel);
+      for (const [n, k] of warmings) if (k.channel === channel) warmings.delete(n);
     },
     post(id, job, channel = -1) {
       let best = null;
@@ -115,11 +131,32 @@ export function useMaker(workers, rounds = false, ring = true, warmAhead = undef
       }
       return undefined;
     },
+    warm(ticket, bytes, channel = -1) {
+      let best = null;
+      for (const m of makers) {
+        if (m.alive && (best === null || m.held.size + m.warming.size < best.held.size + best.warming.size)) best = m;
+      }
+      if (best === null) return false;
+      seq = (seq % 0xffffffff) + 1;
+      warmings.set(seq, { channel, id: ticket });
+      best.warming.add(seq);
+      best.worker.postMessage({ warm: seq, bytes }, [bytes.buffer]);
+      return true;
+    },
+    warmed(channel) {
+      for (const [c, q] of warmedOf) {
+        if (channel !== undefined && c !== channel) continue;
+        const w = q.shift();
+        if (w) return w;
+      }
+      return undefined;
+    },
   };
   for (const m of makers) {
     m.worker.onmessage = (e) => {
       const a = e.data;
       if (typeof a.id === "number" && m.held.delete(a.id)) deliver(a.id, a.out ?? null);
+      if (typeof a.warmed === "number" && m.warming.delete(a.warmed)) deliverWarm(a.warmed, a.module ?? null);
       if (a.dead) stop(m);
     };
     m.worker.onerror = (e) => {

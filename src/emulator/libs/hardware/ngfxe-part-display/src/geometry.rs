@@ -31,15 +31,6 @@ pub const FB_W: u16 = 128;
 /// Firmware raster rows.
 pub const FB_H: u16 = 128;
 
-/// The DCT4 page-addressed monochrome panel's visible columns.
-pub const MONO_W: u16 = 84;
-/// The DCT4 page-addressed monochrome panel's visible rows.
-pub const MONO_H: u16 = 48;
-/// Packed bytes in one monochrome page.
-pub const MONO_PAGE_BYTES: u16 = MONO_W;
-/// Number of 8-row pages in the monochrome view.
-pub const MONO_PAGES: u16 = MONO_H / 8;
-
 /// The painted window's first row in controller cells: the refresh sends dirty+2 / 2 / 0x81 and Nokia's build calls
 /// `lcd_set_window(2,129,2,129)` \[C\] ×2.
 pub const ORG_ROW: u16 = 2;
@@ -50,6 +41,8 @@ pub const ORG_COL: u16 = 2;
 /// voltages) Black") \[C\].
 pub const PIXEL_OFF: u16 = 0x0000;
 
+/// COLMOD's 8-bit operand (RGB332): the NAXOS module's clearing at its start, before it goes to 16 bits \[C:fw\].
+pub const COLMOD_8BPP: u8 = 0x02;
 /// COLMOD's 12-bit operand (RGB444), every RH-20 panel's \[C\].
 pub const COLMOD_12BPP: u8 = 0x03;
 /// COLMOD's 16-bit operand (RGB565), the 6020 panel's \[C\].
@@ -88,18 +81,36 @@ impl LcdView {
         cols: FB_W + 2,
     };
 
+    /// The NAXOS module's frame: all its 98 × 70 cells \[D\], as RH-64's 07.02 opens the whole memory for every picture
+    /// (columns 0 to 97, rows 0 to 69, in 30 of 30 pictures over 36 screens) and its pictures reach every edge: a
+    /// list's highlight from column 0, the battery's outline and the scroll bar in column 97, the soft keys' bar in
+    /// row 69 \[C:run\]. Nokia gives the display as 96 × 68; whether the cover's window hides the outer cells is not
+    /// known.
+    pub const NAXOS: LcdView = LcdView::at_origin(70, 98);
+
+    /// A window of `rows` × `cols` from the controller's first cell on: a monochrome module's frame and its view.
+    #[must_use]
+    pub const fn at_origin(rows: u16, cols: u16) -> LcdView {
+        LcdView {
+            org_row: 0,
+            org_col: 0,
+            rows,
+            cols,
+        }
+    }
+
     /// Visible cells.
     #[must_use]
     pub const fn cells(&self) -> usize {
         self.rows as usize * self.cols as usize
     }
 
-    /// Where the firmware's frame ([`LcdView::CENTRED`], cells 2..129) lies in this view: its first column and row in
-    /// the view, its columns and rows; the whole view where the view does not hold the frame whole. On the glass the
-    /// frame is at (1, 1); on the frame window it is the view.
+    /// Where the firmware's frame, the cells `frame` ([`PanelDesc::frame`](crate::PanelDesc::frame)), lies in this
+    /// view: its first column and row in the view, its columns and rows; the whole view where the view does not hold
+    /// the frame whole. On the 130 × 130 glass the 128 × 128 frame is at (1, 1); on the frame window it is the view.
     #[must_use]
-    pub const fn frame_rect(&self) -> [u16; 4] {
-        let f = LcdView::CENTRED;
+    pub const fn frame_rect(&self, frame: &LcdView) -> [u16; 4] {
+        let f = frame;
         let holds = self.org_row <= f.org_row
             && self.org_col <= f.org_col
             && f.org_row + f.rows <= self.org_row + self.rows

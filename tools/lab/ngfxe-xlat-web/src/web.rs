@@ -20,7 +20,7 @@ use ngfxe_xlat_c55x::dispatch::{DispatchOptions, Dispatcher};
 use ngfxe_xlat_c55x::front::IoMode;
 use ngfxe_xlat_c55x::{C55x, Ctx};
 use ngfxe_xlat_testkit::replay::{COVERAGE_FLOOR, Replay, ReplayOptions, Report, Snap, World, replay};
-use ngfxe_xlat_wasm::exec::{Host, Submit, Waiting, WasmExec, WasmOptions};
+use ngfxe_xlat_wasm::exec::{Host, REGROUP_AFTER, Submit, Waiting, WasmExec, WasmOptions};
 use ngfxe_xlat_wasm::js::JsHost;
 use ngfxe_xlat_wasm::lower::Lowering;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -107,7 +107,8 @@ enum Run {
 pub struct Harness {
     world: World,
     cfg: Cfg,
-    xl: Option<Xl>,
+    /// Boxed: wasm-bindgen's glue moves the harness by value, and the translator held inline makes those frames large.
+    xl: Option<Box<Xl>>,
     safe: Option<Dispatcher<Safe>>,
     run: Option<(Run, &'static str)>,
     snap: Option<Snap>,
@@ -222,6 +223,8 @@ impl Harness {
                 "group" => c.exec.group_bytes = num()?,
                 // the hot blocks placed together again after so many entries by the executor's run
                 "regroup" => c.exec.regroup_after = u64::from(num()?),
+                // … a function of them every so many entries (0: all at once)
+                "rgevery" => c.exec.regroup_every = u64::from(num()?),
                 "rgshare" => c.exec.regroup_share = num()?,
                 "rgrounds" => c.exec.regroup_rounds = num()?,
                 // the generated modules named (a profiler's names for them)
@@ -273,9 +276,12 @@ impl Harness {
                 compiler: self.compiler.clone(),
                 tickets: Vec::new(),
             };
-            self.xl = Some(Dispatcher::new(WasmExec::new(host, self.cfg.exec), self.cfg.dispatch));
+            self.xl = Some(Box::new(Dispatcher::new(
+                WasmExec::new(host, self.cfg.exec),
+                self.cfg.dispatch,
+            )));
         }
-        self.xl.as_mut().ok_or_else(|| String::from("no translator"))
+        self.xl.as_deref_mut().ok_or_else(|| String::from("no translator"))
     }
 
     /// Starts a run: `interp`, `xlat` or `safe`; `spec`: `lockstep=1`, `snap=STEP` (a snapshot at that step, kept for
@@ -342,7 +348,7 @@ impl Harness {
                 Some(t) => r.run(w, t, steps as usize, &now),
                 None => true,
             },
-            Some((Run::Xlat(r), _)) => match self.xl.as_mut() {
+            Some((Run::Xlat(r), _)) => match self.xl.as_deref_mut() {
                 Some(t) => {
                     let done = r.run(w, t, steps as usize, &now);
                     // a slice's end: whatever waits for a module is compiled now (the page yields next)
@@ -378,7 +384,7 @@ impl Harness {
                 Some(t) => r.finish(t),
                 None => Report::default(),
             },
-            Run::Xlat(r) => match self.xl.as_ref() {
+            Run::Xlat(r) => match self.xl.as_deref() {
                 Some(t) => r.finish(t),
                 None => Report::default(),
             },
@@ -387,7 +393,7 @@ impl Harness {
             self.snap = Some(s.clone());
         }
         let exec = (mode == "xlat")
-            .then(|| self.xl.as_ref().map(|x| x.exec.stats.clone()))
+            .then(|| self.xl.as_deref().map(|x| x.exec.stats.clone()))
             .flatten();
         json::report_json(mode, &rep, exec.as_ref())
     }
@@ -437,6 +443,8 @@ impl Harness {
             ri.seconds,
             ri.seconds * 1e9 / ri.instructions.max(1) as f64
         ));
+        // the block entries of the run block by block
+        let mut entries = 0;
         for chain in [false, true] {
             let o = ReplayOptions {
                 lockstep: true,
@@ -446,7 +454,15 @@ impl Harness {
                 },
                 ..ReplayOptions::default()
             };
-            let mut xl = Dispatcher::new(WasmExec::new(gate_host()?, self.gate_exec(true)), o.dispatch);
+            let mut exec = self.gate_exec(true);
+            // a recording is too short for the hot blocks' placement as the page sets it: in the linked run, unless the
+            // configuration says otherwise, it starts after an eighth of the entries and goes in over the next ones
+            let placed = chain && exec.regroup_after == REGROUP_AFTER;
+            if placed {
+                exec.regroup_after = entries / 8;
+                exec.regroup_every = entries / 200;
+            }
+            let mut xl = Dispatcher::new(WasmExec::new(gate_host()?, exec), o.dispatch);
             let r = replay(w, None, &mut xl, o, &now);
             let what = if chain { "linked" } else { "block by block" };
             if r.mismatches != 0 {
@@ -475,6 +491,14 @@ impl Harness {
             }
             let d = &r.dispatch;
             let e = &xl.exec.stats;
+            entries = d.entries;
+            if placed && (e.regroup_functions == 0 || xl.exec.to_place() != 0) {
+                return Err(format!(
+                    "{what}: the hot blocks placed again into {} function(s), {} still to go in at the end",
+                    e.regroup_functions,
+                    xl.exec.to_place()
+                ));
+            }
             lines.push(format!(
                 "{what}, in lockstep: 0 mismatches, {:.2} % of {} instructions translated, {} block entries ({} linked), \
                  exits [variant, end, side] {:?}, {} blocks in {} modules ({} bytes of wasm)",
@@ -490,8 +514,12 @@ impl Harness {
             // the hot blocks placed together again, when they were
             if e.regroups != 0 {
                 lines.push(format!(
-                    "{what}: the hot blocks placed together again {} time(s), {} block(s) into {} function(s)",
-                    e.regroups, e.regrouped, e.regroup_functions
+                    "{what}: the hot blocks placed together again {} time(s), {} block(s) into {} function(s), {} more \
+                     still to go in",
+                    e.regroups,
+                    e.regrouped,
+                    e.regroup_functions,
+                    xl.exec.to_place()
                 ));
             }
         }
@@ -574,7 +602,7 @@ impl Harness {
     pub fn warm(&mut self, batch: u32) -> Result<String, String> {
         let profile = self
             .xl
-            .as_ref()
+            .as_deref()
             .ok_or("no translated run yet: no profile")?
             .cache
             .profile()
@@ -596,7 +624,7 @@ impl Harness {
         let e = xl.exec.stats.clone();
         // the warm translator keeps the run's batch size from here
         xl.exec.opts.batch = self.cfg.exec.batch;
-        self.xl = Some(xl);
+        self.xl = Some(Box::new(xl));
         Ok(format!(
             "{{\"profile\":{},\"made\":{made},\"s\":{t:.6},\"modules\":{},\"bytes\":{},\"lower_s\":{:.6},\
              \"compile_s\":{:.6},\"largest\":{}}}",

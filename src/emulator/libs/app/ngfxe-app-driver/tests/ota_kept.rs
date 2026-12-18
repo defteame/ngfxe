@@ -108,6 +108,7 @@ fn open(path: &str, bytes: &[u8], dir: &str, ota: Vec<KeptSuite>, internet: bool
         sound: false,
         keep_live: false,
         xlat_profiles: Vec::new(),
+        xlat_store: None,
         plugs: Vec::new(),
         sensors: Vec::new(),
         takes: Vec::new(),

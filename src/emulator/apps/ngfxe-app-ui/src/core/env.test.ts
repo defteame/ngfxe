@@ -4,10 +4,11 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { BRIDGE_LINKS } from "@ngfxe/core";
+import { BRIDGE_LINKS, FAMILIES } from "@ngfxe/core";
 import { describe, expect, it } from "vitest";
 
 import { imagesOf, internetOf, linksOf, loadEnv, NGFXE_REGISTRY, parseEnv, siteOf } from "./env";
+import { offeredFamilies } from "./family";
 import { resolveFlags } from "./flags";
 
 const PROD = {
@@ -127,11 +128,29 @@ describe("the environment file", () => {
     expect(imagesOf(older, resolveFlags("", older, null), page)).toEqual({ images: NGFXE_REGISTRY });
   });
 
+  const read = (name: "dev" | "prod") => {
+    const file = join(import.meta.dirname, "..", "..", "..", "..", "..", "..", "deploy", "env", `${name}.json`);
+    return parseEnv(JSON.parse(readFileSync(file, "utf8")));
+  };
+
+  it("offers the early family on dev and keeps it off prod even with an override", () => {
+    const dev = read("dev");
+    const prod = read("prod");
+    expect(prod?.env).toBe("prod");
+    expect(dev?.env).toBe("dev");
+    // the first early family, as the other shared tests name it: shared code names no chip
+    const family = FAMILIES[0];
+    const name = family?.name ?? "";
+    expect(name).not.toBe("");
+    const families = offeredFamilies(resolveFlags("", dev, null), false);
+    expect(families).toContain(name);
+    expect(family?.table.models.some((m) => m.builds.some((b) => b.die))).toBe(true);
+    expect(offeredFamilies(resolveFlags("", prod, null), false)).not.toContain(name);
+    const overridden = resolveFlags("?flag.models.early=on", prod, { "models.early": true });
+    expect(offeredFamilies(overridden, false)).not.toContain(name);
+  });
+
   it("reads prod's registry straight from files.ngfxe.com, as dev's", () => {
-    const read = (name: string) => {
-      const file = join(import.meta.dirname, "..", "..", "..", "..", "..", "..", "deploy", "env", `${name}.json`);
-      return parseEnv(JSON.parse(readFileSync(file, "utf8")));
-    };
     const prod = read("prod");
     expect(prod?.public).toBe(true);
     expect(prod?.gate).toBeUndefined();

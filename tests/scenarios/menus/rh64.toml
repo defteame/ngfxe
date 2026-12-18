@@ -1,0 +1,417 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# SCRIPTS FOR THE MENU SET `rh64` (the 1600's builds; builds.toml's `menus`): the scenarios' scripts, options and logs
+# for these builds (or for one build, where it differs), the macros' variants and the regions' ones. The scenarios are
+# defined in scenarios.toml; the runner merges this file into its [scenario.X], [macros] and [regions] tables and
+# refuses a key both files hold.
+#
+# The 1600's firmware paints all 98 x 70 cells of its colour glass, so every rectangle of the shared scripts has its
+# own here: the status row is y 0-13, the soft keys' row y 56-69. Two soft keys, a four-way scroll
+# key, Send, and End, which is also the power key. The idle says "Menu" and "Go to". The main menu and its submenus
+# are carousels, one item a page with a large title and a picture that moves for about 70 M steps and rests (hence
+# settle=60M); down and right go to the next item, up and left to the one before. The main menu: Messages, Contacts,
+# Call register, Settings, Clock, Reminders, Games, Extras. The phone has no Gallery, no radio, no Java and no browser.
+# The welcome picture (two hands) stands still for 132 M steps, so the first idle needs settle=150M. About ten seconds
+# (254 M steps) after the idle's last key the screen saver takes the screen: a clock on white, "--:--" while no time is
+# set; the network's calls and messages at 800M come after it. A die fresh from the factory has no clock: the alarm and
+# Reminders ask for it first.
+
+[regions]
+softkeys-rh64 = "0,56,98,14"     # the bottom row: "Menu ... Go to"
+page-rh64     = "0,0,91,70"      # a carousel's page without the arrow at its right end (x 92-96), which blinks
+
+[macros]
+# net-time-ask: Clock > Time settings (the fifth item) > Auto-update of date and time, the third item, to Confirm
+# first: the list of values (On, Confirm first, Off) opens on Off, as the 1600 leaves the factory; then the idle, End.
+# net-time-end: switched off, its memory written. net-time-wait: after the restart the screen saver (a clock on white)
+# has taken the screen by the time the question comes, and stays over it until a key: Up wakes it, and does nothing on
+# the question. net-time-yes: the question answered. time-date: Clock > Time settings, whose first row is the clock.
+net-time-ask-rh64 = """
+key lsk
+screen menu region={page} still={page} settle=60M new
+key down*4
+key lsk
+screen clock region={page} still={page} settle=60M new
+key down*4
+key lsk
+screen time-settings new
+key down*2
+key lsk
+screen au-values new
+key up
+screen au-ask new
+key lsk
+wait 100M
+key end
+screen idle-au region={softkeys} new
+"""
+net-time-end-rh64 = """
+wait 100M
+key end hold=40M
+off timeout=1000M
+"""
+net-time-wait-rh64 = """
+wait 600M
+screen _saver settle=20M timeout=600M
+key up
+wait 60M
+"""
+net-time-yes-rh64 = """
+key lsk
+"""
+time-date-rh64 = """
+key lsk
+screen menu region={page} still={page} settle=60M new
+key down*4
+key lsk
+screen clock region={page} still={page} settle=60M new
+key down*4
+key lsk
+"""
+
+[scenario.boot-idle]
+script-rh64 = """
+screen idle settle=150M timeout=1500M
+end
+"""
+
+[scenario.service-codes]
+# the idle screen waited for as the 1600's other scripts do: its start-up picture holds still for longer than 100 M
+# steps
+script-rh64 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+key star
+key hash
+key 0*4
+key hash
+screen version new
+key rsk
+screen idle region={softkeys} new
+use sc-codecs
+use sc-pccch
+end
+"""
+
+[scenario.menu-scroll]
+script-rh64 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+key lsk
+screen menu-1 region={page} still={page} settle=60M new
+key down
+screen menu-2 region={page} still={page} settle=60M new
+key down
+screen menu-3 region={page} still={page} settle=60M new
+key up
+screen menu-2 region={page} still={page} settle=60M new
+key rsk
+screen idle-again region={softkeys} new
+end
+"""
+
+[scenario.menu-tour]
+# Reminders is only highlighted: with no time set it asks for the clock. Each submenu opens on its first item:
+# Create message, Search, Missed calls, Tone settings, Alarm time, Snake Xenzia, Calculator.
+script-rh64 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+key lsk
+screen m01 region={page} still={page} settle=60M new
+key lsk
+screen m01-open region={page} still={page} settle=60M new
+key rsk
+screen m01 region={page} still={page} settle=60M new
+key down
+screen m02 region={page} still={page} settle=60M new
+key lsk
+screen m02-open region={page} still={page} settle=60M new
+key rsk
+screen m02 region={page} still={page} settle=60M new
+key down
+screen m03 region={page} still={page} settle=60M new
+key lsk
+screen m03-open region={page} still={page} settle=60M new
+key rsk
+screen m03 region={page} still={page} settle=60M new
+key down
+screen m04 region={page} still={page} settle=60M new
+key lsk
+screen m04-open region={page} still={page} settle=60M new
+key rsk
+screen m04 region={page} still={page} settle=60M new
+key down
+screen m05 region={page} still={page} settle=60M new
+key lsk
+screen m05-open region={page} still={page} settle=60M new
+key rsk
+screen m05 region={page} still={page} settle=60M new
+key down
+screen m06 region={page} still={page} settle=60M new
+key down
+screen m07 region={page} still={page} settle=60M new
+key lsk
+screen m07-open region={page} still={page} settle=60M new
+key rsk
+screen m07 region={page} still={page} settle=60M new
+key down
+screen m08 region={page} still={page} settle=60M new
+key lsk
+screen m08-open region={page} still={page} settle=60M new
+key rsk
+screen m08 region={page} still={page} settle=60M new
+key down
+screen m01-wrap region={page} still={page} settle=60M new
+key rsk
+screen idle-again region={softkeys} new
+end
+"""
+
+[scenario.power-off]
+# End is the power key: a tap opens Profiles on "Switch off!".
+script-rh64 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+key end
+screen profiles new
+key lsk
+off timeout=1000M
+"""
+
+[scenario.sms-in]
+script-rh64 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+screen saver region={softkeys} still={softkeys} timeout=1500M new
+screen received new timeout=1500M
+key lsk
+screen message new timeout=1500M
+end
+"""
+
+[scenario.soak]
+script-rh64 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+key lsk
+screen menu-1 region={page} still={page} settle=60M new
+key down
+screen menu-2 region={page} still={page} settle=60M new
+key rsk
+screen idle-again region={softkeys} new
+repeat 29
+wait 1400M
+key lsk
+screen _menu region={page} still={page} settle=60M new
+key down
+screen menu-2 region={page} still={page} settle=60M new
+key rsk
+screen idle-again region={softkeys} new
+endrepeat
+end
+"""
+
+[scenario.charger]
+# "Charging" with a filling battery at the right (x 75-92), then the idle, whose battery bars move (x 80-97): both are
+# left out.
+script-rh64 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+press charger
+screen charging region=0,0,73,70 still=0,0,73,70 timeout=600M new
+screen idle-charging region=0,0,73,70 still=0,0,73,70 timeout=1500M new
+wait 3M
+wait 100M
+mark still-charging
+end
+"""
+
+[scenario.power-on]
+script-rh64 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+key end hold=40M
+off timeout=1000M
+screen dark new
+key end hold=26M
+screen idle-again region={softkeys} settle=150M timeout=2000M new
+end
+"""
+
+[scenario.pin-at-boot]
+# The code's stars are judged in the field between the two rows.
+script-rh64 = """
+screen pin-prompt settle=150M timeout=1500M
+type 0000
+screen pin-typed region=0,14,98,42 still=0,14,98,42 new
+key lsk
+wait 30M
+mark code-error
+wait 120M
+screen pin-prompt new
+type 1234
+screen pin-typed region=0,14,98,42 still=0,14,98,42 new
+key lsk
+screen idle region={softkeys} settle=150M timeout=2000M new
+end
+"""
+
+[scenario.alarm]
+# Clock > Alarm time: "Set clock first" (a note without soft keys that goes by itself), the clock as it opens, 09:00,
+# the date as it opens, 01-01-2005, then the alarm to 09:01. Switched off, the phone is powered on by its clock and
+# rings.
+script-rh64 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+key lsk
+screen menu region={page} still={page} settle=60M new
+key down*4
+screen clock-item region={page} still={page} settle=60M new
+key lsk
+screen alarm-item region={page} still={page} settle=60M new
+key lsk
+screen clock-note region={softkeys} still={softkeys} timeout=600M new
+screen clock timeout=1500M new
+key lsk
+screen date new
+key lsk
+screen alarm-time new
+type 0901
+screen alarm-typed new
+key lsk
+screen alarm-set region={page} still={page} settle=60M timeout=1500M new
+key end
+screen idle-alarm-set region={softkeys} settle=30M timeout=600M new
+key end hold=40M
+off timeout=1000M
+screen dark new
+screen alarm-view region={softkeys} still={softkeys} timeout=3000M new
+mark alarm-ringing
+wait 100M
+end
+"""
+
+[scenario.sms-out]
+# Messages > Create message: the editor at once, with predictive text on ("Abc", 918 characters left), so 4, 6, 6, 6 is
+# "Hmmm"; Options > Send, 5551234, OK. The cursor blinks, so the editor's checkpoints look at its top row. After
+# "Sending message" and "Message sent" the editor comes back; that checkpoint rests 200M.
+script-rh64 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+key lsk
+screen menu region={page} still={page} settle=60M new
+key lsk
+screen create-item region={page} still={page} settle=60M new
+key lsk
+screen editor region=0,0,98,14 still=0,0,98,14 timeout=1500M new
+key 4
+key 6*3
+wait 40M
+screen typed region=0,0,98,14 still=0,0,98,14 timeout=1500M new
+mark typed-view
+key lsk
+screen options new
+key lsk
+screen number region=0,0,98,14 still=0,0,98,14 timeout=1500M new
+type 5551234
+wait 40M
+mark number-view
+key lsk
+screen typed region=0,0,98,14 still=0,0,98,14 settle=200M timeout=2000M new
+end
+"""
+log-rh64 = ['^NET  sms from the phone to 5551234 via \+15550100: "Hmmm"$']
+
+[scenario.call-in]
+# "+15551234 calling" with Silence over the screen saver; Send answers, End hangs up.
+script-rh64 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+screen saver region={softkeys} still={softkeys} timeout=1500M new
+screen ringing region=0,14,98,42 still=0,14,98,42 timeout=1500M new
+mark ringing-view
+key send
+screen in-call timeout=1500M new
+key end
+screen idle-after region={softkeys} timeout=1500M new
+end
+"""
+
+[scenario.call-far-end]
+# The call's icon greys and the soft keys say "Options" alone for a while, then the idle comes back.
+script-rh64 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+screen saver region={softkeys} still={softkeys} timeout=1500M new
+screen ringing region=0,14,98,42 still=0,14,98,42 timeout=1500M new
+key send
+screen in-call timeout=1500M new
+screen call-ended region={softkeys} still={softkeys} timeout=1500M new
+screen idle-after region={softkeys} timeout=2000M new
+end
+"""
+
+[scenario.call-out]
+script-rh64 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+type 5551234
+screen dialled region={softkeys} still={softkeys} timeout=1500M new
+mark dialled-view
+key send
+wait 200M
+screen in-call timeout=1500M new
+key end
+screen idle-after region={softkeys} timeout=1500M new
+end
+"""
+
+[scenario.call-echo-test]
+script-rh64 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+type 5550100
+screen dialled region={softkeys} still={softkeys} timeout=1500M new
+key send
+wait 200M
+screen in-call-echo timeout=1500M new
+key end
+screen idle-after region={softkeys} timeout=1500M new
+end
+"""
+
+[scenario.call-hold-music]
+script-rh64 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+type 5550102
+screen dialled region={softkeys} still={softkeys} timeout=1500M new
+key send
+wait 200M
+screen in-call-hold timeout=1500M new
+key end
+screen idle-after region={softkeys} timeout=1500M new
+end
+"""
+
+[scenario.idle-minute]
+# The screen saver stands for the minute. The uplink's last burst lands within an eighth of a bit of its place: -3 to
+# +5 tau (1/64 bit) over the 1600's first 16 runs, the network taking -32 to +32 quarter bits.
+script-rh64 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+wait 300M
+screen saver settle=100M timeout=1500M
+wait 1400M
+screen saver settle=100M timeout=1500M
+end
+"""
+log-rh64 = ['^vnet: cell 001-01 .* lu-accept=1 ', '^mfi.cell  the uplink: .* 0 lost; .* 0 failed their check; the last: .* timing: -?[0-9], ']
+
+[scenario.phone-game]
+# Games > Snake Xenzia: its picture runs, then New game. The snake moves by itself, so the board is looked at once at a
+# set moment; the left soft key then pauses it.
+script-rh64 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+key lsk
+screen menu region={page} still={page} settle=60M new
+key down*6
+screen games-item region={page} still={page} settle=60M new
+key lsk
+screen snake-item region={page} still={page} settle=60M new
+key lsk
+screen snake-menu settle=30M timeout=900M new
+key lsk
+wait 100M
+mark board
+key 8
+wait 40M
+mark board-turned
+key lsk
+screen paused new
+end
+"""

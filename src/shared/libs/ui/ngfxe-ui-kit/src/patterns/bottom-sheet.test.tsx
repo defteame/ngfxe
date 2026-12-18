@@ -79,6 +79,53 @@ describe("the bottom sheet", () => {
     });
   });
 
+  it("leaves a press on a toast to the toast: its Dismiss taken at once, the sheet open", async () => {
+    const changed: boolean[] = [];
+    const dismissed: string[] = [];
+    render(
+      <>
+        <BottomSheet
+          open
+          onOpenChange={(o) => {
+            changed.push(o);
+          }}
+        >
+          <BottomSheetContent title="My 6230">
+            <p>Inside</p>
+          </BottomSheetContent>
+        </BottomSheet>
+        {/* a toast over the page beside the sheet, as the kit's toaster draws one */}
+        <ol data-sonner-toaster="">
+          <li data-sonner-toast="">
+            <button
+              type="button"
+              onClick={() => {
+                dismissed.push("Dismiss");
+              }}
+            >
+              Dismiss
+            </button>
+          </li>
+        </ol>
+      </>,
+    );
+    await screen.findByText("Inside");
+    // the press outside is listened for from the next task on
+    await act(async () => {
+      await new Promise((ok) => setTimeout(ok, 10));
+    });
+    // over the page under a modal sheet: not among the roles the sheet leaves to be read, but under the finger
+    const dismiss = screen.getByText("Dismiss");
+    fireEvent.pointerDown(dismiss);
+    fireEvent.mouseDown(dismiss);
+    fireEvent.pointerUp(dismiss);
+    fireEvent.mouseUp(dismiss);
+    fireEvent.click(dismiss);
+    expect(dismissed).toEqual(["Dismiss"]);
+    expect(changed).toEqual([]);
+    expect(screen.getByText("Inside")).toBeTruthy();
+  });
+
   it("is a menu's action sheet under a finger: its title drawn, its rows, Cancel closing it", async () => {
     render(
       <LayoutProvider layout={FINGER}>

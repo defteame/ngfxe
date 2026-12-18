@@ -86,11 +86,9 @@ fn locate_operand<B: C55xBus, const P: bool>(
             let g = stage(x, p, m, size, circular(x, q, p))?;
             let ea = place(x, &g, q.port());
             // which bus a soft-dual's operands take on the Lead3 is open (US 6,658,578 Table 47 against SPRU371F Table
-            // 6-20), and with it whether one may reach an MMR: the ISS stops (L3-SD-UNDECIDED (8)) [U]
+            // 6-20), and with it whether one may reach an MMR, but for the first member's word read (L3-SD-XMEM-MMR)
             if op.dual.is_some() && is_mmr(ea) {
-                return Err(Stop::Invalid(
-                    "an MMR reached through a soft-dual packet's dual operand: the bus it takes is open (L3-SD-UNDECIDED) [U]",
-                ));
+                x.soft_dual_mmr(size == Size::Word)?;
             }
             if q.port() && k16 {
                 // *ARn(#K16), *+ARn(#K16), *CDP(#K16), *+CDP(#K16) cannot reach I/O space (SPRU371F Table 6-24)

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! One phone's files, followed ([`Reader`]): its flash whole, then the blocks that change while it runs; the listing the
-//! page shows ([`FilesView`]); a file's bytes. The host feeds it ([`Reader::flash`], [`Reader::dropped`]) and asks it.
+//! page shows ([`FilesView`]); a file's bytes. The host feeds it ([`Reader::flash`], [`Reader::dropped`]) and asks it. A
+//! phone with a NAND beside its NOR (the 6230) hands over both as one flash, the NAND's blocks after the NOR's.
 //!
 //! The stability rule. A running phone writes a file over seconds, and answers before its flash holds it, so a file is
 //! taken only once it is settled: none of its records lies in a block that changed in the last [`QUIET_US`] of the
@@ -13,19 +14,24 @@
 //! that came with the phone is settled as soon as its bytes are the factory's.
 //!
 //! A phone that does not run is at rest: a file that is not whole there was cut short, and is taken as it is.
+//!
+//! A memory card in the phone's slot is one more place ([`Reader::card`]): its files are listed under [`places::CARD`] beside the
+//! flash's, or alone. The phone writes a file on it over seconds too, so the same rule holds: a file is taken once the card has
+//! not changed for [`QUIET_US`], or its own bytes have not.
 
 use std::collections::BTreeMap;
 use std::ops::Range;
 
 use ngfxe_app_proto::protocol::{
     AppHeld, FileFrom, FileGroup, FileHeld, FileMark, FileView, FilesSource, FilesState, FilesView, FolderHeld,
-    PhoneFile, PhoneFolder,
+    PhoneFile, PhoneFolder, Space,
 };
 use ngfxe_media::Kind;
 use ngfxe_media::names::display_name;
 use ngfxe_media::personal::When;
 
-use ngfxe_fw_media::{Entry, Folder, Mark, Media, PhoneTime, PrebuiltSet, Store};
+use ngfxe_card::Image;
+use ngfxe_fw_media::{Card, Entry, Folder, Mark, Media, PhoneTime, PrebuiltSet, Store};
 
 use crate::apps::{self, App};
 use crate::messages::{self, Message};
@@ -44,6 +50,12 @@ pub const BEGUN_US: u64 = 200_000_000;
 
 /// The largest flash read, bytes.
 pub const FLASH_MAX: usize = 64 << 20;
+
+/// The largest memory card's file read, bytes.
+pub const CARD_MAX: usize = ngfxe_card::FILE_MAX as usize;
+
+/// The last part of the name of a NAND's file, which lies beside its phone's NOR (`upp.nand` beside `upp.nor`).
+pub const NAND: &str = "nand";
 
 /// The most bytes of files held at once: more than any phone's file store.
 const DATA_MAX: usize = 64 << 20;
@@ -193,6 +205,7 @@ fn held(e: &Entry, data: &[u8]) -> FileHeld {
         // a file with nothing in it has none
         crc: (!data.is_empty()).then_some(e.crc16),
         app: None,
+        card: false,
     }
 }
 
@@ -214,6 +227,7 @@ fn gallery_folder(f: &Folder) -> Option<PhoneFolder> {
         id: (f.store == Store::FileManager).then_some(f.id.0),
         words: folder.join(" › "),
         path,
+        card: false,
     };
     Some(PhoneFolder { folder, held })
 }
@@ -226,6 +240,27 @@ pub enum MadeFrom {
     Factory,
     /// An image brought in from elsewhere, such as a used phone's: its files in a person's own folders are that person's.
     Elsewhere,
+}
+
+/// The memory card's top and its folders, as the page lists them: files put there go onto the card.
+fn card_folders(card: &Card) -> Vec<PhoneFolder> {
+    let folder_of = |path: Vec<String>| {
+        let folder: Vec<String> = std::iter::once(places::CARD.to_owned())
+            .chain(path.iter().map(|f| places::shown(f)))
+            .collect();
+        let held = FolderHeld {
+            id: None,
+            words: folder.join(" › "),
+            path,
+            card: true,
+        };
+        PhoneFolder { folder, held }
+    };
+    let mut out: Vec<PhoneFolder> = std::iter::once(folder_of(Vec::new()))
+        .chain(card.folders().iter().map(|f| folder_of(path_of(f))))
+        .collect();
+    out.sort_by(|a, b| a.folder.cmp(&b.folder));
+    out
 }
 
 /// A phone's files, followed.
@@ -253,6 +288,10 @@ pub struct Reader {
     looked_from: Option<u64>,
     guest_us: u64,
     changed: BTreeMap<u32, u64>,
+    /// The memory card's files, and the phone's own time the card last changed, microseconds.
+    card: Option<(Card, u64)>,
+    /// How full the phone's memory is, where that is known.
+    memory: Option<Space>,
     /// The listing changed since [`Reader::view`].
     news: bool,
 }
@@ -323,6 +362,7 @@ impl Reader {
         self.spans.clear();
         self.changed.clear();
         self.looked_from = None;
+        self.card = None;
         self.state = state;
         self.error = None;
         self.news = true;
@@ -332,6 +372,67 @@ impl Reader {
     pub fn failed(&mut self, why: &str) {
         self.dropped(FilesState::Failed);
         self.error = Some(why.to_owned());
+    }
+
+    /// The memory card in the phone's slot as its file, or none: the files on it join the listing. `changed_us`: the phone's own
+    /// time, microseconds, where it runs and the card just changed. A card whose files can't be read (not formatted yet, or not
+    /// as a phone reads it) lists none.
+    pub fn card(&mut self, file: Option<&[u8]>, changed_us: u64) {
+        let read = file.and_then(|f| Card::open(&Image::open(f).ok()?).ok());
+        self.card = read.map(|c| (c, changed_us));
+        self.guest_us = self.guest_us.max(changed_us);
+        let before = self.known();
+        self.rows.retain(|r| r.place != Place::Card);
+        self.list_card(&before);
+        if self.die.is_empty() && file.is_some() {
+            self.state = FilesState::Ready;
+        }
+        self.settle();
+        self.news = true;
+    }
+
+    /// Each file listed, by id: its checksum, its length, and since when it is as it is.
+    fn known(&self) -> BTreeMap<String, (u16, usize, u64)> {
+        let messages = self.messages.iter().map(|m| &m.row);
+        self.rows
+            .iter()
+            .chain(messages)
+            .map(|r| (r.id.clone(), (r.entry.crc16, r.data.len(), r.since)))
+            .collect()
+    }
+
+    /// The card's files put at the listing's end.
+    fn list_card(&mut self, before: &BTreeMap<String, (u16, usize, u64)>) {
+        let Some((card, _)) = &self.card else { return };
+        let mut held = 0_usize;
+        for e in card.entries() {
+            let data = card.read(e.id).unwrap_or_default();
+            held = held.saturating_add(data.len());
+            if held > DATA_MAX {
+                break;
+            }
+            let mut entry = e.clone();
+            entry.folder.insert(0, places::CARD.to_owned());
+            let id = format!("{:x}-{:08x}", e.id.0, ngfxe_digest::crc32(e.path().as_bytes()));
+            let since = match before.get(&id) {
+                Some((crc, len, since)) if *crc == e.crc16 && *len == data.len() => *since,
+                _ => self.guest_us,
+            };
+            self.rows.push(Row {
+                group: group_of(e.kind.kind),
+                place: Place::Card,
+                from: None,
+                prebuilt: false,
+                factory: false,
+                cut: e.marks.has(Mark::CutShort) || e.marks.has(Mark::NoData) || data.is_empty(),
+                settled: true,
+                blocks: Vec::new(),
+                since,
+                data,
+                entry,
+                id,
+            });
+        }
     }
 
     /// The phone's flash, or the blocks of it that changed.
@@ -406,17 +507,15 @@ impl Reader {
             media.mark(set);
         }
         self.spans = blocks_of(media.spans());
+        self.memory = media.volume_space().map(|(used, size)| Space { used, size });
         self.folders = media.folders().iter().filter_map(gallery_folder).collect();
         self.folders.sort_by(|a, b| a.folder.cmp(&b.folder));
         let listed = media.entries().iter().any(|e| places::list_of_apps(&e.folder, &e.name));
         let of_an_app = |f: &&Folder| !listed && f.store == Store::FileManager && places::one_app(&path_of(f));
         self.app_folders = media.folders().iter().filter(of_an_app).cloned().collect();
-        let before: BTreeMap<String, (u16, usize, u64)> = self
-            .rows
-            .drain(..)
-            .chain(self.messages.drain(..).map(|m| m.row))
-            .map(|r| (r.id, (r.entry.crc16, r.data.len(), r.since)))
-            .collect();
+        let before = self.known();
+        self.rows.clear();
+        self.messages.clear();
         let mut held = 0_usize;
         for e in media.entries() {
             let place = places::place(&e.folder);
@@ -461,6 +560,7 @@ impl Reader {
                 self.rows.push(row);
             }
         }
+        self.list_card(&before);
         messages::label(&mut self.messages);
         self.apps = apps::of(&mut self.rows, std::mem::take(&mut self.apps));
         self.state = FilesState::Ready;
@@ -480,7 +580,8 @@ impl Reader {
             } else if r.entry.marks.has(Mark::TwoCopies) {
                 false
             } else {
-                let touched = r.blocks.iter().filter_map(|b| self.changed.get(b)).max();
+                let on_card = self.card.as_ref().map(|(_, at)| at).filter(|_| r.place == Place::Card);
+                let touched = r.blocks.iter().filter_map(|b| self.changed.get(b)).chain(on_card).max();
                 // before the flash was first looked at, nothing is known of a phone that keeps nothing
                 let still = touched.copied().max(self.looked_from).is_none_or(quiet);
                 still || quiet(r.since)
@@ -583,7 +684,17 @@ impl Reader {
                 .iter()
                 .map(|a| a.view(&self.rows, |r| self.view_of(r), self.app_held(a)))
                 .collect(),
-            folders: self.folders.clone(),
+            folders: self
+                .folders
+                .iter()
+                .cloned()
+                .chain(self.card.iter().flat_map(|(c, _)| card_folders(c)))
+                .collect(),
+            memory: self.memory,
+            card: self.card.as_ref().map(|(c, _)| {
+                let (used, size) = c.space();
+                Space { used, size }
+            }),
             error: self.error.clone(),
         }
     }
@@ -597,8 +708,17 @@ impl Reader {
             folder: r.entry.folder.iter().map(|f| places::shown(f)).collect(),
             from: r.from,
             crc: r.entry.crc16,
-            // what lies beside the Gallery's folders is the phone's own (its content package, which it does not delete)
-            held: (r.place == Place::Gallery && r.entry.folder.len() > 1 && r.settled).then(|| held(&r.entry, &r.data)),
+            // what lies beside the Gallery's folders is the phone's own (its content package, which it does not delete); a
+            // file on the card is named from the card's top
+            held: match r.place {
+                Place::Gallery if r.entry.folder.len() > 1 && r.settled => Some(held(&r.entry, &r.data)),
+                Place::Card if r.settled => Some(FileHeld {
+                    folder: r.entry.folder.get(1..).unwrap_or_default().to_vec(),
+                    card: true,
+                    ..held(&r.entry, &r.data)
+                }),
+                _ => None,
+            },
         }
     }
 
@@ -630,6 +750,7 @@ impl Reader {
                 name: a.name(&self.rows),
                 files: all.iter().map(|r| held(&r.entry, &r.data)).collect(),
             }),
+            card: false,
         })
     }
 

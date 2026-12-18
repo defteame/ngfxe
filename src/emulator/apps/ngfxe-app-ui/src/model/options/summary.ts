@@ -8,6 +8,7 @@ import { DEFAULT_DSP } from "./dsp";
 import { CONFIG_ITEMS, SPEECH_CODECS } from "@ngfxe/core";
 
 import { LOOK_NAMES } from "../skin/looks";
+import { lcdStrengthOf } from "./lcdStrength";
 import { codecValue, codecWords, defaultOptions, defaultsFor } from "./options";
 import { popPortChoiceOf } from "./plugs";
 import { soundsOn } from "./soundsKept";
@@ -41,7 +42,7 @@ export const SECTIONS: readonly { id: SectionId; title: string; fields: readonly
     ],
   },
   { id: "sensors", title: "Sensors", fields: ["sensors"] },
-  { id: "looks", title: "Look and feel", fields: ["look", "skin", "views", "scale", "realistic_lcd"] },
+  { id: "looks", title: "Look and feel", fields: ["look", "skin", "views", "scale", "realistic_lcd", "lcd_strength"] },
   { id: "pc", title: "PC tools", fields: ["fbus_tcp", "ir_tcp", "link_log"] },
 ];
 
@@ -59,13 +60,14 @@ export function sectionTitle(id: SectionId): string {
 }
 
 /** What the words depend on beyond the options: where the internet goes (null: the host has none), whether the host has
- *  the relay and the phone Java apps to use it, which of the cover's and the Pop-Port's lines the phone has, whether it
- *  has a camera (it does where none says otherwise), whether its display is a monochrome glass, whether it has a
- *  buzzer, the world settings its face lists, and whether it is the desktop app's window (where a phone that does not
- *  say keeps no captured sounds). */
+ *  the relay and the phone Java apps to use it, whether the phone has push to talk, which of the cover's and the
+ *  Pop-Port's lines it has, whether it has a camera (it does where none says otherwise), whether its display is a
+ *  monochrome glass, whether it has a buzzer, the world settings its face lists, and whether it is the desktop app's
+ *  window (where a phone that does not say keeps no captured sounds). */
 export interface SummaryHost {
   internet: "server" | "computer" | null;
   relay: boolean;
+  ptt?: boolean;
   cover: boolean;
   popPort: boolean;
   camera?: boolean;
@@ -91,7 +93,8 @@ function acting(o: PhoneOptions, host: SummaryHost): PhoneOptions {
     network_name: network ? o.network_name : d.network_name,
     internet_host: viaHost,
     internet_content: network ? o.internet_content : d.internet_content,
-    poc: network && o.poc,
+    // a phone without push to talk never asks for the service
+    poc: host.ptt === true ? network && o.poc : d.poc,
     relay: viaHost && host.relay && o.relay,
     codec: codecValue(o.codec),
     far_end: o.far_end === "number" ? "" : o.far_end,
@@ -108,8 +111,9 @@ function acting(o: PhoneOptions, host: SummaryHost): PhoneOptions {
     // captured sounds as the host keeps them where the phone does not say; how many only while it keeps any
     keep_sounds: sounds,
     sounds_kept: sounds ? o.sounds_kept : d.sounds_kept,
-    // a colour display looks the same either way
+    // a colour display looks the same either way, and flat pixels have nothing to be strong
     realistic_lcd: host.glass ? o.realistic_lcd : d.realistic_lcd,
+    lcd_strength: host.glass && o.realistic_lcd ? lcdStrengthOf(o) : d.lcd_strength,
     // a phone without a buzzer sounds the same either way
     buzzer: host.buzzer === true ? o.buzzer : d.buzzer,
   };
@@ -126,6 +130,12 @@ export interface Defaults {
  *  none). */
 export function newDefaults(face: Pick<Face, "abilities"> | null): Defaults {
   return { options: defaultsFor(face), dsp: DEFAULT_DSP };
+}
+
+/** The sections changed from the defaults with a new phone's card among them: a card other than the one it starts with
+ *  (`card`: whether one was chosen) marks *SIM and power*, where its row is. */
+export function withCard(changed: ReadonlySet<SectionId>, card: boolean): Set<SectionId> {
+  return card ? new Set([...changed, "sim"]) : new Set(changed);
 }
 
 /** The sections whose options (and the Phone section's DSP) differ from `defaults`, as they act. */
@@ -275,6 +285,7 @@ export function sectionSummary(
         a.views.length > 1 && `${a.views.length} views`,
         size !== "" ? size : a.scale === 0 ? "Fit" : `${a.scale}×`,
         !a.realistic_lcd && "flat LCD pixels",
+        a.lcd_strength !== d.lcd_strength && `LCD strength ${String(a.lcd_strength)} %`,
       );
       break;
     case "pc":

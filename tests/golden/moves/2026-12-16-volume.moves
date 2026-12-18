@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-16): each phone plays its sounds at the level its own writes to the power chip's audio
+# amplifier select, against the code it writes for each sound at its defaults (docs/architecture/sound.md). At the
+# defaults the key tones, the ringing tone and a call are as before, sample for sample. A sound with no setting of its
+# own plays at its own code against its way out's reference, so it moves by the two codes' difference, in 2 dB steps.
+# Only the sound moves: the guest never reads the mixer, so every screen, step, verdict and exit code holds.
+# MACHINE_BEHAVIOUR 32 -> 33: a snapshot or a replay log made under 32 carries sound this machine no longer makes.
+#
+# [C:run: the A/B on the twelve builds; each moved scenario run again with the power chip's audio writes logged, every
+# sounding stretch's code against the board's references]
+#
+# The sounds that move at the default settings, by phone (dB against 0.4.5):
+# - 3100: the start-up tune -6 (the loudspeaker at 7, the ringing tone's reference 4); a Java game's sound -6; a Gallery
+#   tone -12; the alarm clock's tone and the tone after the PIN -16; the last 10 ms of a key tone, as the phone steps
+#   its amplifier down after it, -4 and -8.
+# - 3220: the camera's shutter +8 (the amplifier at 23, the ring's 19); the tone after the PIN -14; a Gallery tone -10.
+# - 5140: the start-up tune +4 (the amplifier at 18, the ring's 16); the camera's shutter and a Gallery tone +4; the
+#   message tone and the end of a Gallery tone -6; the tone at a call's end +10 (the earpiece at 4, the key tones' 9).
+# - 6220 (on the stand-in): the start-up tune -6 (the loudspeaker at 7, the ring's 4); the camera's shutter +4; a
+#   Gallery tone -12; the alarm clock's tone and the notes for the PIN and an accessory -16; through a car kit -10; the
+#   tone at a call's end -6 (the earpiece at 10, the key tones' 7); the last 10 ms of a key tone -4 to -16.
+# - 6610i (on the stand-in): the start-up tune -10 (the loudspeaker at 8, the ring's 3); the camera's shutter +4; a
+#   Gallery tone -16; the alarm clock's tone and the PIN's note -20; through a car kit -18 and a loopset -14; the tone
+#   at a call's end -10 (the earpiece at 12, the key tones' 7).
+# - 7250i: the start-up tune and a Java game's sound -10 (the loudspeaker at 8, the ring's 3); the camera's shutter +4;
+#   a Gallery tone -16; the last 10 ms of a key tone -8 and -12.
+# - 8310: the start-up tune -6 (the earpiece at 9, the key tones' 6); the power-on beep and the phone's notes (saved,
+#   sent, the PIN's) -2; the End, power, scroll and selection keys' tones and the ring-back tone it makes while a called
+#   phone rings +4.
+#
+# The phones brought up beside it, against their own sound before it:
+# - 1600: the ringing tone's first 6 s, which the phone raises from code 15 to its 9, -12, -10 and -6; the power-on
+#   beep -6; the End key's tone and the key tones on the PIN's screen +4; the tone after the PIN -12; the tone at a
+#   call's end -2.
+# - 2300: the scroll keys', the Navi key's and the clear key's tones +4 (the earpiece at 4, the key tones' 6); at the
+#   earpiece's 9 with the microphone off -6: the beeps at power-on and power-off, the notes and a call's first second;
+#   the message alert -10; the tone after the PIN -26.
+# - 6020: on 05.22 the camera's shutter +8, a Gallery tone -6, a Java game's sound -14 and the tone at a call's end -2;
+#   on 03.52 a call +12 (it opens a call at code 2, 05.22 at 8), the tone at a call's end +10, a Gallery tone +2, a
+#   Java game's sound -6 and the tone after the PIN -14.
+# - 6230 (the TIKU node's 20 -> 21): the start-up tune -4 (the amplifier at 19, the ring's 21); the camera's shutter
+#   +4; the tone at a call's end -2 (the earpiece at 6 with the microphone off, the key tones' 5). A call follows its
+#   volume keys and the key tones the Outdoor profile (+10), where the key 1's tone clips 152 of its 4,000 samples.
+# The ringing tone's lead-in, which the phones play silent at a quieter code before the ring, moves its bytes and no
+# sound. A scenario run that restores a start carries the start's mixer, so its audio line's peak moves with the
+# start-up tune.
+#
+# With the stand-in the volume is taken as the mixer renders, every 10 ms, so a key tone's first or last milliseconds
+# can fall at the code before or after its own.
+#
+# The patterns name files whole. That nothing but the sound moved in them was checked line by line on the kept runs:
+# every line that differs is a run's `audio` line, in its peak alone (the time with sound in it holds), and every
+# snapshot differs in its `audio` section only, and in its `machine` section by the behaviour number.
+
+# The boots: the start-up tune (and the 8310's power-on beep), in each boot's audio line and in the mixer's state in the
+# snapshots after it. The 3220's tune plays at its ring's code and holds. The 6220 04.08's boot holds too: its tune was
+# never its loudest sound there.
+expect boot/*/boot.out
+expect boot/*/s-*.snap#audio
+allow boot/*/s.snap#audio
+
+# The DSP log's runs: the same boots.
+allow dsp/*/dsp.out
+
+# The scenarios' starts: the idle snapshots carry the boot's mixer, and their makers' logs its audio line.
+expect scenarios/starts/*/*/idle.snap#audio
+allow scenarios/starts/*/*/maker-*.txt
+
+# Each scenario run's audio line: the sounds above, and the peak a restored start carries.
+expect scenarios/*/*/phase*/run.out
+
+# The snapshot plans (--long only): the mixer in their snapshots and their runs' audio lines.
+allow plans/*/*/**/*.snap#audio
+allow plans/*/*/**/*.out
+
+# MACHINE_BEHAVIOUR 32 -> 33: the number in every snapshot's identity list (its `machine` section).
+expect boot/*/*.snap#machine
+expect scenarios/starts/*/*/idle.snap#machine
+allow scenarios/**/*.snap#machine
+allow plans/**/*.snap#machine

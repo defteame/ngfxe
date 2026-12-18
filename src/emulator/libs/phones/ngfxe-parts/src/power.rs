@@ -70,7 +70,7 @@ pub static ZOCUS_C_4341705: CurrentGaugePart = CurrentGaugePart {
 pub static BL5C: BatteryPack = BatteryPack {
     name: "BL-5C",
     capacity_mah: Fact::c(850, "survey:tiku-wd2: BL-5C 850 mAh"),
-    r_int_mohm: Fact::Unknown("no measurement of the pack's internal resistance is read"),
+    r_int_mohm: R_INT_150,
 };
 
 /// BL-5C on a UPP board: the same 850 mAh pack, with the internal resistance the battery scenario assumes, which the
@@ -79,5 +79,13 @@ pub static BL5C: BatteryPack = BatteryPack {
 pub static BL5C_UPP: BatteryPack = BatteryPack {
     name: "BL-5C",
     capacity_mah: Fact::c(850, "survey:tiku-wd2: BL-5C 850 mAh"),
+    r_int_mohm: R_INT_150,
+};
+
+/// BL-5C in the 900 mAh issue the Nokia 1600's manual gives (`doc:rh64/1600_rh-64_service_manual` p. 18, 182), with
+/// the internal resistance the battery scenario assumes.
+pub static BL5C_900MAH: BatteryPack = BatteryPack {
+    name: "BL-5C",
+    capacity_mah: Fact::c(900, "survey:boards (the board's service manual p. 18, 182)"),
     r_int_mohm: R_INT_150,
 };

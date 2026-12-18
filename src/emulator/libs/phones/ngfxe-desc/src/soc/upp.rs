@@ -73,12 +73,22 @@ pub struct UppRevFacts {
     /// Whether the public ROM's Thumb services preserve Thumb on return even when LR is even.
     /// `None` keeps the interworking return used by the existing UPP profiles.
     pub boot_rom_thumb_return: Option<Fact<bool>>,
+    /// The status word the public ROM gives on a phone as it was sold, where a firmware shows it. `None` keeps the
+    /// constant of Nokia's x86 builds (`0x90`), on which the existing UPP profiles run.
+    pub boot_rom_status: Option<Fact<u32>>,
     /// Whether the MCU timer's counter starts on the first prescaler reload write.
     pub timer_start_on_reload: Option<Fact<bool>>,
     /// Whether the UIF codec interface is enabled from reset, before a write to its control register.
     pub codec_enabled_at_reset: Option<Fact<bool>>,
     /// The minimum extent of the MCU's API RAM aperture, when it extends beyond the mailbox cells.
     pub api_ram_bytes: Option<Fact<u32>>,
+    /// Whether the DSP keeps a call's return address in its registers RETA and CFCT (the fast return) for the stack
+    /// bits `10` of its reset vector. `None` keeps it on the stacks, where the existing UPP profiles run.
+    pub dsp_fast_return: Option<Fact<bool>>,
+    /// Whether the main processor can send a sound's words to the earpiece: the UIF's codec interface takes them and
+    /// asks for more by DMA, and BRAIN's channel 1 runs in a ring for it. `None`: the DSP makes every sound, as on the
+    /// existing UPP profiles.
+    pub mcu_sound: Option<Fact<bool>>,
 }
 
 /// An attachment point of a UPP node: where a board part meets the die, with its board-side wiring (which GenIO line,
@@ -123,6 +133,8 @@ pub enum UppPoint {
         /// Whether the line held high holds the die in reset.
         reset_active_high: Fact<bool>,
     },
+    /// The same bus to an RF die whose board draws no reset line (the 1600's Hugin+).
+    RfBusNoReset,
     /// A target of the CBUS master beside the power chip (the 5140's MagIC at device 7).
     Cbus {
         /// Its CBUS device number.
@@ -136,6 +148,11 @@ pub enum UppPoint {
         clk: Fact<u8>,
         /// Data.
         data: Fact<u8>,
+    },
+    /// A loudspeaker amplifier whose shutdown input a GenIO line drives: on while the line is high.
+    Amplifier {
+        /// The GenIO line on its shutdown input.
+        shutdown_genio: Fact<u8>,
     },
     /// A three-wire FM receiver with a separate tune/stereo output and external reference.
     FmWithStatus {
@@ -181,9 +198,10 @@ impl UppPoint {
             UppPoint::Camera { .. } => Role::CameraHost,
             UppPoint::CameraSensor => Role::CameraSensor,
             UppPoint::Ir { .. } => Role::Ir,
-            UppPoint::RfBus { .. } => Role::RfBus,
+            UppPoint::RfBus { .. } | UppPoint::RfBusNoReset => Role::RfBus,
             UppPoint::Genio3Wire { .. } | UppPoint::FmWithStatus { .. } => Role::Fm,
             UppPoint::Cbus { .. } => Role::Sensor,
+            UppPoint::Amplifier { .. } => Role::Amplifier,
         }
     }
 }
@@ -210,6 +228,9 @@ impl DigestRecord for UppRevFacts {
         if self.boot_rom_thumb_return.as_ref().and_then(Fact::value) == Some(true) {
             w.field("boot-rom-thumb-return", &true);
         }
+        if let Some(status) = &self.boot_rom_status {
+            w.field("boot-rom-status", status);
+        }
         if self.timer_start_on_reload.as_ref().and_then(Fact::value) == Some(true) {
             w.field("timer-start-on-reload", &true);
         }
@@ -218,6 +239,12 @@ impl DigestRecord for UppRevFacts {
         }
         if let Some(bytes) = &self.api_ram_bytes {
             w.field("api-ram-bytes", bytes);
+        }
+        if self.dsp_fast_return.as_ref().and_then(Fact::value) == Some(true) {
+            w.field("dsp-fast-return", &true);
+        }
+        if self.mcu_sound.as_ref().and_then(Fact::value) == Some(true) {
+            w.field("mcu-sound", &true);
         }
     }
 }
@@ -257,9 +284,14 @@ impl DigestRecord for UppPoint {
                 w.field("reset-genio", reset_genio);
                 w.field("reset-active-high", reset_active_high);
             }
+            UppPoint::RfBusNoReset => w.variant("rf-bus-no-reset"),
             UppPoint::Cbus { device } => {
                 w.variant("cbus");
                 w.field("device", device);
+            }
+            UppPoint::Amplifier { shutdown_genio } => {
+                w.variant("amplifier");
+                w.field("shutdown-genio", shutdown_genio);
             }
             UppPoint::Genio3Wire { wr, clk, data } => {
                 w.variant("genio-3wire");

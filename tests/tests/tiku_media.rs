@@ -262,26 +262,57 @@ fn a_machine_with_a_nor_and_a_nand_saves_loads_and_replays_exactly() {
         text.contains("the medium tiku.nand beside the image is not the logged session's (its SHA-256 differs)"),
         "{text}"
     );
-    // none beside it: refused
+    // none beside it: refused by its name, before the log is read (a die's NAND is never laid erased unasked)
     std::fs::remove_file(d.join("final.nand")).unwrap();
     let (code, text) = replay(d, replay_steps);
     assert_ne!(code, 0);
     assert!(
-        text.contains("the logged session had the medium tiku.nand beside its image and this one has none"),
+        text.contains("tiku.nand: no final.nand beside final.nor; a die's other medium is never laid erased unasked"),
         "{text}"
     );
 }
 
-/// With no NAND file beside the die, or for an MCU image (`--firmware`, the NOR alone), the NAND is laid erased.
+/// The die's NAND missing beside it refuses the open by its name, as one no frontend gave or one given under a name the
+/// board does not keep; it is laid erased only where the frontend asks for that (the factory's first boot, whose NAND
+/// the phone formats) or for an MCU image (`--firmware`, the NOR alone), each with its line.
 #[test]
-fn a_die_with_no_nand_beside_it_lays_it_erased_and_says_so() {
+fn a_nand_missing_beside_the_die_is_refused_by_its_name() {
     let scratch = folder("erased", false);
     let d = scratch.path();
-    let mut s = Driven::open(options(d));
+    let refusal = |i: SessionInputs| match Session::open(options(d), i) {
+        Ok(_) => panic!("the session opened without its NAND"),
+        Err(e) => e.lines.join(" | "),
+    };
+    // as the CLI reads the die: no final.nand beside final.nor
+    let text = refusal(inputs(&options(d)));
     assert!(
-        s.lines
-            .iter()
-            .any(|l| l == "tiku.nand: no final.nand beside final.nor; laid erased"),
+        text.contains("tiku.nand: no final.nand beside final.nor; a die's other medium is never laid erased unasked"),
+        "{text}"
+    );
+    // a frontend that gave none
+    let image = || SessionInputs {
+        image: inputs(&options(d)).image,
+        ..SessionInputs::default()
+    };
+    let text = refusal(image());
+    assert!(
+        text.contains("tiku.nand: none given beside final.nor; a die's other medium is never laid erased unasked"),
+        "{text}"
+    );
+    // the NAND given under the node's own slot, not the board's name for it
+    let mut misnamed = image();
+    misnamed.media.push((MediaSlot(String::from("nand")), Ok(nand())));
+    let text = refusal(misnamed);
+    assert!(
+        text.contains("nand: this board keeps no medium of that name beside its image (its media: tiku.nand"),
+        "{text}"
+    );
+    // asked for erased
+    let mut asked = inputs(&options(d));
+    asked.erased.push(MediaSlot(String::from("tiku.nand")));
+    let mut s = Driven::of(Session::open(options(d), asked).expect("the session opens with its NAND erased"));
+    assert!(
+        s.lines.iter().any(|l| l == "tiku.nand: laid erased, as asked"),
         "{:#?}",
         s.lines
     );
@@ -363,4 +394,122 @@ fn a_snapshot_of_another_version_is_refused_in_words() {
         "{:#?}",
         upp.lines
     );
+}
+
+/// A memory card beside the die is one more medium, the third: laid with its line, a row of the snapshot's that another card, or
+/// none, is refused by, and pinned in the replay log. With no file there nothing of it is printed, saved or logged.
+#[test]
+fn a_memory_card_beside_the_die_is_one_more_medium() {
+    let scratch = folder("card", true);
+    let d = scratch.path();
+    let image = ngfxe_card::Image::blank(ngfxe_card::SECTORS_32_MB).unwrap();
+    let file = d.join("final.mmc");
+    let slots = |s: &Driven| -> Vec<String> { s.f.s.media().into_iter().map(|(k, _)| k.0).collect() };
+    let mut bare = Driven::open(options(d));
+    assert_eq!(slots(&bare), ["tiku.nor", "tiku.nand"]);
+    assert!(!bare.lines.iter().any(|l| l.contains("mmc")), "{:#?}", bare.lines);
+    bare.run_to(STEPS / 2);
+    let without = bare.save();
+    std::fs::write(&file, image.to_file()).unwrap();
+    let mut s = Driven::open(options(d));
+    let line = format!("tiku.mmc: laid from final.mmc ({} bytes)", image.to_file().len());
+    assert!(s.lines.contains(&line), "{:#?}", s.lines);
+    assert_eq!(slots(&s), ["tiku.nor", "tiku.nand", "tiku.mmc"]);
+    s.run_to(STEPS / 2);
+    let half = s.save();
+    assert_eq!(d4sn::version_of(&half), Some(d4sn::VERSION_4));
+    assert!(
+        half.len() < without.len() + 4096,
+        "an unchanged card costs its registers alone"
+    );
+    s.run_to(STEPS);
+    let end = s.save();
+    s.command(Command::LoadSnapshot(half.clone()));
+    s.run_to(STEPS);
+    let again = s.save();
+    assert!(
+        again == end,
+        "the loaded run differs: {}",
+        sections_differing(&end, &again)
+    );
+    // a snapshot is its own card's: with none in, and with another
+    let refused = |s: &mut Driven, snap: &[u8]| -> String {
+        let before = s.lines.len();
+        s.command(Command::LoadSnapshot(snap.to_vec()));
+        assert_eq!(s.f.s.steps(), STEPS / 2, "nothing was loaded");
+        s.lines[before..].join("\n")
+    };
+    s.command(Command::LoadSnapshot(half.clone()));
+    let said = refused(&mut bare, &half);
+    let words = "refusing snapshot: the snapshot was taken with a memory card in the phone, and none is in now";
+    assert_eq!(said, words);
+    let said = refused(&mut s, &without);
+    let words = "refusing snapshot: the snapshot was taken with no memory card in the phone, and one is in now";
+    assert_eq!(said, words);
+    let mut other = image.clone();
+    other.write(0, &[1; 512]);
+    std::fs::write(&file, other.to_file()).unwrap();
+    let mut t = Driven::open(options(d));
+    t.run_to(STEPS / 2);
+    let said = refused(&mut t, &half);
+    assert!(said.contains("tiku.mmc"), "another card: {said}");
+    // the log pins it
+    std::fs::write(&file, image.to_file()).unwrap();
+    std::fs::write(d.join("session.ngrl"), &s.f.log).unwrap();
+    s.run_to(STEPS);
+    std::fs::write(d.join("session.ngrl"), &s.f.log).unwrap();
+    std::fs::remove_file(&file).unwrap();
+    let (code, text) = replay(d, STEPS);
+    assert_ne!(code, 0);
+    assert!(
+        text.contains("the logged session had the medium tiku.mmc beside its image and this one has none"),
+        "{text}"
+    );
+    // bytes that are no card: no card in, and said; the file is left
+    std::fs::write(&file, b"a photo").unwrap();
+    let u = Driven::open(options(d));
+    assert_eq!(slots(&u), ["tiku.nor", "tiku.nand"]);
+    assert!(
+        u.lines
+            .iter()
+            .any(|l| l.starts_with("tiku.mmc: final.mmc: ") && l.ends_with("; no card in")),
+        "{:#?}",
+        u.lines
+    );
+    assert_eq!(std::fs::read(&file).unwrap(), b"a photo");
+}
+
+/// `ngfxe run --nor-out D/out.nor`, in process, with a card beside the die: the die, its NAND and the card beside `out.nor`,
+/// the card as its file (the same file, the program never wrote to it), and no other.
+#[test]
+fn a_run_leaves_a_card_beside_the_die_it_writes_as_the_card_s_file() {
+    let scratch = folder("card-out", true);
+    let d = scratch.path();
+    let card = ngfxe_card::Image::blank(ngfxe_card::SECTORS_32_MB).unwrap().to_file();
+    std::fs::write(d.join("final.mmc"), &card).unwrap();
+    let out = d.join("out.nor").display().to_string();
+    let die = d.join("final.nor").display().to_string();
+    let steps = STEPS.to_string();
+    let args = [
+        "run",
+        "--flash",
+        &die,
+        "--board",
+        BOARD,
+        "--steps",
+        &steps,
+        "--nor-out",
+        &out,
+        "--quiet",
+    ];
+    let (code, so, se) = in_process(&args);
+    assert_eq!(code, 0, "{so}{se}");
+    let mut names: Vec<String> = std::fs::read_dir(d)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    let kept = ["final.mmc", "final.nand", "final.nor", "out.mmc", "out.nand", "out.nor"];
+    assert_eq!(names, kept, "{so}{se}");
+    assert!(std::fs::read(d.join("out.mmc")).unwrap() == card, "the card's file");
 }

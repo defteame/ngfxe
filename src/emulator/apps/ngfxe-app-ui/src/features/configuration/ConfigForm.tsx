@@ -50,7 +50,7 @@ import { RowButton, Rows } from "@ngfxe/ui-kit/components/list";
 import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@ngfxe/ui-kit/components/native-select";
 import { RadioCard, RadioCards } from "@ngfxe/ui-kit/components/radio-card";
 import { Segmented, SegmentedItem } from "@ngfxe/ui-kit/components/segmented";
-import { ValueSlider } from "@ngfxe/ui-kit/components/slider";
+import { PercentSlider, ValueSlider } from "@ngfxe/ui-kit/components/slider";
 import { cn } from "@ngfxe/ui-kit/utils";
 import { LEVEL } from "../../core/buzz";
 import { internetViaServer } from "../../core/flags";
@@ -65,12 +65,13 @@ import type {
   PhoneStatus,
   SimChoice,
 } from "../../core/types";
-import { dspOfferOf, runsFullyOf } from "../../model/library/models";
+import { dspOfferOf, notYet, runsFullyOf } from "../../model/library/models";
 import { POP_PORT_NOTE, SIM_NONE_REASON, plugRow } from "../../model/options/connectorWords";
 import { LLE_NOTE, notFullyWords, OFFERS } from "../../model/options/dsp";
 import { BUZZ_SOUND_OFF, buzzLevelSpoken, buzzLevelWords, feelLine } from "../../model/options/feelWords";
 import {
   CONTENT,
+  CONTENT_SAMPLE_ONLY,
   CONTENT_WORDS,
   INTERNET,
   INTERNET_SETTINGS_NOTE,
@@ -84,6 +85,7 @@ import {
   internetWords,
 } from "../../model/options/internet";
 import { ACCESS_ALLOW, ACCESS_DENY, CAMERA_CHOICES, MIC_CHOICES } from "../../model/options/mediaLive";
+import { LCD_STRENGTH, lcdStrengthOf } from "../../model/options/lcdStrength";
 import { browserBlocks } from "../../model/options/links";
 import { CODECS, codecValue } from "../../model/options/options";
 import { pinField, pinIn } from "../../model/options/plugs";
@@ -94,10 +96,12 @@ import {
   PC_TOOLS_NOTE,
   sectionSummary,
   sectionTitle,
+  withCard,
   type Defaults,
   type SectionId,
   type SummaryHost,
 } from "../../model/options/summary";
+import { NEW_CARD_DEFAULT } from "../../model/files/memoryCard";
 import { DIAL_PLAN_HELP } from "../../model/sounds/farEnd";
 import { MAX_SCALE } from "../../model/skin/layout";
 import {
@@ -118,11 +122,11 @@ import { realNear } from "../../model/skin/size";
 import { shownViews, ticked } from "../../model/skin/views";
 import { wordsOf } from "../../model/status/sensorWords";
 import { whoseDevices } from "../../model/status/whoseWords";
-import { chromeInset, useFloaters, useFloatProfile, useStageKeep } from "../../shared/layout/occluders";
+import { chromeInset, toastLaneSizes, useFloaters, useFloatProfile, useStageKeep } from "../../shared/layout/occluders";
 import { useStageRoom } from "../../shared/layout/room";
 import { useShellLayout } from "../../shared/layout/ShellProvider";
 import { baseName } from "../../shared/lib/text";
-import { hostCan } from "../../store/can";
+import { hostCan, runningEarly } from "../../store/can";
 import { useApp, useAppStore, usePicks, useWhere } from "../../store/context";
 import { itemOf } from "../../store/phones";
 import type { LiveKind, LiveSide } from "../../store/state";
@@ -131,6 +135,7 @@ import { DeleteSkin } from "../skin-delete";
 import { FieldControl } from "./FieldControl";
 import { InternetWay } from "./InternetWay";
 import { hasCaption, KindCaption } from "./KindCaption";
+import { CardRow, type CardRowState } from "./CardRow";
 import { type ConfigMode } from "./kinds";
 import { OptionsProblem } from "./OptionsProblem";
 import { LinkControl } from "./PcTools";
@@ -404,6 +409,8 @@ interface ConfigFormProps {
   /** A new phone's hardware revision where its firmware runs on more than one: the chosen name and its choice (`row`:
    *  the row's ids), the Phone section's first row. */
   revision?: { name: string; choice: (row: FormRowIds) => ReactNode } | undefined;
+  /** The *Memory card* row, of a phone with a slot for one: a new phone's card, or the card a phone has. */
+  card?: CardRowState | undefined;
 }
 
 /** *Keep captured sounds* turned off on a running phone that keeps `count` of them (null: not asked): they are deleted,
@@ -474,6 +481,7 @@ export function ConfigForm({
   looks: moreLooks,
   defaults,
   revision,
+  card,
 }: ConfigFormProps) {
   const store = useAppStore();
   const menu = useApp((s) => s.menu.panelOpen);
@@ -535,6 +543,13 @@ export function ConfigForm({
           ? null
           : (s.info.unavailable.find((u) => u.capability === "internet")?.reason ?? "Not available here"))),
   );
+  // what the page conversion acts on: nothing without the operator network; without the internet beyond it, the
+  // operator's sample of the web alone
+  const contentNote = !o.network
+    ? NEEDS_NETWORK
+    : !o.internet_host || internetOff !== null
+      ? CONTENT_SAMPLE_ONLY
+      : null;
   // the internet's words: through ngfxe's gateway in a browser, through this computer in the desktop app
   const viaServer = internetViaServer();
   const beyond = internetWords(viaServer);
@@ -572,7 +587,7 @@ export function ConfigForm({
           turned: room.width > room.height,
           immersive: false,
           inset: chromeInset(),
-          sizes: floaters,
+          sizes: { ...floaters, lane: toastLaneSizes() },
         }),
       )
     : null;
@@ -583,6 +598,10 @@ export function ConfigForm({
   const fitNow = measured?.fit ?? fit;
   const real = measured?.real ?? null;
   const host = useSummaryHost(face);
+  const ptt = host.ptt === true;
+  const setLcdStrength = (share: number) => {
+    set({ lcd_strength: Math.round(share * 100) });
+  };
   // the running phone's key, for the compass's calibration turn
   const phoneKey = useApp((s) => (running ? (s.phone?.key ?? null) : null));
   const look = face ? shownValue(face, o.look, o.skin) || shownValue(face, "drawn", o.skin) : genericLookValue(o.look);
@@ -594,9 +613,11 @@ export function ConfigForm({
   // the rows only some phones have a use for: all of them before the phone is known
   const java = face?.abilities.java !== false;
   const camera = face?.abilities.camera !== false;
+  const packetData = face?.abilities.packet_data !== false;
   // the PC tools' links: the desktop listens itself; a site that has none says why, and so does a browser that blocks
   // them
   const linksDirect = useApp((s) => hostCan(s, "tcp_links"));
+  const early = useApp(runningEarly);
   const linksNone = useApp((s) => s.info?.unavailable.find((u) => u.capability === "host_links")?.reason ?? null);
   const linksOff = linksNone ?? (linksDirect ? null : browserBlocks(navigator.vendor, window.location.protocol));
   const links = o.fbus_tcp !== "" || o.ir_tcp !== "";
@@ -679,7 +700,13 @@ export function ConfigForm({
               : "≈ Real"
             : `${size.n}×`,
     lead: revision?.name ?? "",
-    changed: defaults ? changedSections(o, dsp, defaults, host) : null,
+    // a new phone's card other than the one it starts with is a change too
+    changed: defaults
+      ? withCard(
+          changedSections(o, dsp, defaults, host),
+          card?.kind === "new" && face?.card_slot === true && card.choice !== NEW_CARD_DEFAULT,
+        )
+      : null,
   };
   const views = shownBy?.views(0) ?? [];
 
@@ -805,13 +832,13 @@ export function ConfigForm({
 
       <Group id="network">
         {/* the operator network: its cell, its name, and the operator's own services (pages, multimedia messages,
-            settings over the air, push-to-talk) */}
+            settings over the air); push-to-talk is a choice on a phone that has it */}
         <Row
           id="network"
           label="Network"
           labelId={f("net-l")}
-          waiting={w("network") || w("network_name") || w("poc")}
-          help
+          waiting={w("network") || w("network_name") || (ptt && w("poc"))}
+          help={ptt}
         >
           {(row) => (
             <>
@@ -842,105 +869,119 @@ export function ConfigForm({
                   }}
                 />
               </div>
-              <CheckRow
-                id={f("poc")}
-                data-option="poc"
-                checked={o.poc}
-                disabled={!o.network}
-                note={!o.network ? NEEDS_NETWORK : row.helpOpen ? POC_NOTE : undefined}
-                noteData={!o.network ? { "data-reason": "poc" } : { "data-note": "poc" }}
-                onCheckedChange={(on) => {
-                  set({ poc: on === true });
-                }}
-              >
-                {POC}
-              </CheckRow>
-            </>
-          )}
-        </Row>
-        {/* the internet beyond the operator: its option, where it goes (or why it is off), the Java apps' direct
-            connections, and the page conversion */}
-        <Row
-          id="internet_host"
-          label="Internet"
-          labelId={f("inet-l")}
-          waiting={w("internet_host") || w("internet_content") || w("relay")}
-          help={java}
-        >
-          {(row) => (
-            <>
-              <CheckRow
-                id={f("internet_host")}
-                data-option="internet_host"
-                checked={o.internet_host && internetOff === null}
-                disabled={!o.network || internetOff !== null}
-                aria-describedby={row.describedBy}
-                note={
-                  <span className="flex flex-col gap-0.5">
-                    <span
-                      {...(internetOff === null && o.network
-                        ? { "data-note": "internet_host" }
-                        : { "data-reason": "internet_host" })}
-                    >
-                      {internetOff ?? (o.network ? <InternetWay server={viaServer} /> : NEEDS_NETWORK)}
-                    </span>
-                    {/* on: what the phone needs before it browses (the space keeps the two lines apart where they are read
-                        as one, the checkbox's description) */}
-                    {internetOff === null && o.network && o.internet_host ? (
-                      <>
-                        {" "}
-                        <span data-note="internet_settings">{INTERNET_SETTINGS_NOTE}</span>
-                      </>
-                    ) : null}
-                  </span>
-                }
-                onCheckedChange={(on) => {
-                  set({ internet_host: on === true });
-                }}
-              >
-                {INTERNET}
-              </CheckRow>
-              {java ? (
-                <>
-                  <CheckRow
-                    id={f("relay")}
-                    data-option="relay"
-                    checked={o.relay && relayOff === null}
-                    disabled={!o.network || !o.internet_host || internetOff !== null || relayOff !== null}
-                    note={relayOff ?? RELAY_NOTE}
-                    noteData={relayOff === null ? undefined : { "data-reason": "relay" }}
-                    onCheckedChange={(on) => {
-                      set({ relay: on === true });
-                    }}
-                  >
-                    {RELAY}
-                  </CheckRow>
-                  {/* the direct connections' limits behind the row's ⓘ */}
-                  {relayOff === null ? <RowHelp data-note="relay">{beyond.relayLimits}</RowHelp> : null}
-                </>
-              ) : null}
-              <div className="flex flex-col gap-1.5" data-content-choice="">
-                <Label size="note" id={f("content-l")}>
-                  {CONTENT}
-                </Label>
-                <Segmented
-                  size="field"
-                  width="field"
-                  aria-labelledby={f("content-l")}
-                  data-option="internet_content"
-                  value={o.internet_content}
+              {ptt ? (
+                <CheckRow
+                  id={f("poc")}
+                  data-option="poc"
+                  checked={o.poc}
                   disabled={!o.network}
-                  onValueChange={(v) => {
-                    set({ internet_content: v as ContentChoice });
+                  note={!o.network ? NEEDS_NETWORK : row.helpOpen ? POC_NOTE : undefined}
+                  noteData={!o.network ? { "data-reason": "poc" } : { "data-note": "poc" }}
+                  onCheckedChange={(on) => {
+                    set({ poc: on === true });
                   }}
                 >
-                  <SegmentedItem value="adapted">{CONTENT_WORDS.adapted}</SegmentedItem>
-                  <SegmentedItem value="served">{CONTENT_WORDS.served}</SegmentedItem>
-                </Segmented>
-              </div>
+                  {POC}
+                </CheckRow>
+              ) : null}
             </>
           )}
         </Row>
+        {/* the internet beyond the operator, for a phone with packet data: its option, where it goes (or why it is
+            off), the Java apps' direct connections, and the page conversion */}
+        {packetData ? (
+          <Row
+            id="internet_host"
+            label="Internet"
+            labelId={f("inet-l")}
+            waiting={w("internet_host") || w("internet_content") || w("relay")}
+            help={java}
+          >
+            {(row) => (
+              <>
+                <CheckRow
+                  id={f("internet_host")}
+                  data-option="internet_host"
+                  checked={o.internet_host && internetOff === null}
+                  disabled={!o.network || internetOff !== null}
+                  aria-describedby={row.describedBy}
+                  note={
+                    <span className="flex flex-col gap-0.5">
+                      <span
+                        {...(internetOff === null && o.network
+                          ? { "data-note": "internet_host" }
+                          : { "data-reason": "internet_host" })}
+                      >
+                        {internetOff ?? (o.network ? <InternetWay server={viaServer} /> : NEEDS_NETWORK)}
+                      </span>
+                      {/* on: what the phone needs before it browses (the space keeps the two lines apart where they are read
+                        as one, the checkbox's description) */}
+                      {internetOff === null && o.network && o.internet_host ? (
+                        <>
+                          {" "}
+                          <span data-note="internet_settings">{INTERNET_SETTINGS_NOTE}</span>
+                        </>
+                      ) : null}
+                    </span>
+                  }
+                  onCheckedChange={(on) => {
+                    set({ internet_host: on === true });
+                  }}
+                >
+                  {INTERNET}
+                </CheckRow>
+                {java ? (
+                  <>
+                    <CheckRow
+                      id={f("relay")}
+                      data-option="relay"
+                      checked={o.relay && relayOff === null}
+                      disabled={!o.network || !o.internet_host || internetOff !== null || relayOff !== null}
+                      note={relayOff ?? RELAY_NOTE}
+                      noteData={relayOff === null ? undefined : { "data-reason": "relay" }}
+                      onCheckedChange={(on) => {
+                        set({ relay: on === true });
+                      }}
+                    >
+                      {RELAY}
+                    </CheckRow>
+                    {/* the direct connections' limits behind the row's ⓘ */}
+                    {relayOff === null ? <RowHelp data-note="relay">{beyond.relayLimits}</RowHelp> : null}
+                  </>
+                ) : null}
+                <div className="flex flex-col gap-1.5" data-content-choice="">
+                  <Label size="note" id={f("content-l")}>
+                    {CONTENT}
+                  </Label>
+                  <Segmented
+                    size="field"
+                    width="field"
+                    aria-labelledby={f("content-l")}
+                    aria-describedby={contentNote === null ? undefined : f("content-note")}
+                    data-option="internet_content"
+                    value={o.internet_content}
+                    disabled={!o.network}
+                    onValueChange={(v) => {
+                      set({ internet_content: v as ContentChoice });
+                    }}
+                  >
+                    <SegmentedItem value="adapted">{CONTENT_WORDS.adapted}</SegmentedItem>
+                    <SegmentedItem value="served">{CONTENT_WORDS.served}</SegmentedItem>
+                  </Segmented>
+                  {contentNote === null ? null : (
+                    <p
+                      id={f("content-note")}
+                      className="text-note text-muted-foreground"
+                      {...(o.network ? { "data-note": "internet_content" } : { "data-reason": "internet_content" })}
+                    >
+                      {contentNote}
+                    </p>
+                  )}
+                </div>
+              </>
+            )}
+          </Row>
+        ) : null}
         <Row id="codec" label="Call speech codec" htmlFor={f("codec")} waiting={w("codec")} help>
           {(row) => (
             <>
@@ -1032,6 +1073,11 @@ export function ConfigForm({
           )}
         </Row>
         {plugSwitch("sim-holder")}
+        {card !== undefined && face?.card_slot === true ? (
+          <Row id="memory_card" label="Memory card" htmlFor={f("memory-card")}>
+            {(row) => <CardRow state={card} id={f("memory-card")} describedBy={row.describedBy} />}
+          </Row>
+        ) : null}
         <Row id="battery" label="Battery" htmlFor={f("battery")} waiting={w("battery") || w("battery_percent")}>
           {(row) => (
             <>
@@ -1252,6 +1298,9 @@ export function ConfigForm({
                     const v = e.target.value;
                     if (v === ASK || v.startsWith(LIVE)) live("camera", v);
                     else if (v === DEMAND) set({ camera: "ask" });
+                    // a picture not yet picked: the picker first (its file then becomes the camera's, `imported`), as
+                    // Status's camera does; a running phone would be told of no picture at all
+                    else if (v === "file" && o.camera_file === "") store.getState().pick("camera");
                     else set({ camera: v as CameraChoice });
                   }}
                 >
@@ -1504,18 +1553,40 @@ export function ConfigForm({
         {host.glass ? (
           <Row id="realistic_lcd" label="LCD" labelId={f("lcd-l")}>
             {(row) => (
-              <CheckRow
-                id={f("realistic-lcd")}
-                data-option="realistic_lcd"
-                checked={o.realistic_lcd}
-                aria-describedby={row.describedBy}
-                note={LCD_NOTE}
-                onCheckedChange={(on) => {
-                  set({ realistic_lcd: on === true });
-                }}
-              >
-                Realistic LCD
-              </CheckRow>
+              <>
+                <CheckRow
+                  id={f("realistic-lcd")}
+                  data-option="realistic_lcd"
+                  checked={o.realistic_lcd}
+                  aria-describedby={row.describedBy}
+                  note={LCD_NOTE}
+                  onCheckedChange={(on) => {
+                    set({ realistic_lcd: on === true });
+                  }}
+                >
+                  Realistic LCD
+                </CheckRow>
+                {/* how strongly, under its box: on the running phone shown as it moves */}
+                {o.realistic_lcd ? (
+                  <div
+                    role="group"
+                    aria-label="Realistic LCD"
+                    data-option="lcd_strength"
+                    className="pl-[calc(var(--spacing-check)+var(--spacing)*2.5)] @lg:max-w-(--spacing-field)"
+                  >
+                    <PercentSlider
+                      id={f("lcd-strength")}
+                      label="Strength"
+                      value={lcdStrengthOf(o) / 100}
+                      min={LCD_STRENGTH.min / 100}
+                      max={LCD_STRENGTH.max / 100}
+                      step={LCD_STRENGTH.step / 100}
+                      onLive={running ? setLcdStrength : undefined}
+                      onCommit={setLcdStrength}
+                    />
+                  </div>
+                ) : null}
+              </>
             )}
           </Row>
         ) : null}
@@ -1662,7 +1733,16 @@ export function ConfigForm({
             />
           )}
         </Row>
-        {now?.links.ir.state.is === "missing" ? null : (
+        {now?.links.ir.state.is === "missing" ? (
+          // a board without infrared has no row; a phone still being brought up says that it has none yet
+          early === null ? null : (
+            <Row id="ir_tcp" label="Infrared (IrDA)" labelId={f("ir-l")}>
+              <p className="flex min-h-input items-center text-body text-muted-foreground" data-link-not-yet="ir">
+                {notYet(early)}
+              </p>
+            </Row>
+          )
+        ) : (
           <Row id="ir_tcp" label="Infrared (IrDA)" labelId={f("ir-l")} waiting={w("ir_tcp")}>
             {(row) => (
               <LinkControl

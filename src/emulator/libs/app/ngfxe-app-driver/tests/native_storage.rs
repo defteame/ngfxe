@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 //! *Storage…* on the desktop app's native core: `storage` says each kind's size, its folders and its leftovers (a
-//! download stopped part way, an empty die folder, a phone folder left with no phone); `remove_leftovers` removes those
-//! alone; `clear_data` empties every folder. No die needed: the folders are the test's own.
+//! download stopped part way, an empty die folder, a phone folder left with no phone, and while stores are not written
+//! a translators' store an earlier build wrote); `remove_leftovers` removes those alone; `clear_cache` the start-up
+//! cache alone (the translators' stores, the DSP programs' profiles); `clear_data` empties every folder. No die
+//! needed: the folders are the test's own.
 
 #![cfg(all(feature = "native", not(target_arch = "wasm32")))]
 #![allow(
@@ -77,6 +79,16 @@ fn storage_says_what_is_kept_removes_the_leftovers_and_clears_it_all() {
     // the window's web view profile, beside the roots under a named folder: never counted nor cleared
     let profile = roots.webview.clone().unwrap().join("EBWebView/Default/Preferences");
     put(&profile, 50);
+    // the start-up cache: a store of the phone's (this version's: a leftover while stores are not written, the
+    // phone's own where they are) and a DSP program's profile
+    let written = ngfxe_app_shell::xlat_store::WRITTEN;
+    let version = format!("ngfxe {}", env!("CARGO_PKG_VERSION"));
+    let store = roots
+        .xlat_stores()
+        .join(ngfxe_app_shell::xlat_store::name_of("mine", &version, 1));
+    put(&store, 4000);
+    put(&roots.program_profile("ab"), 50);
+    let (left, left_files) = if written { (900, 3) } else { (4900, 4) };
     let (tx, rx) = channel();
     let core = NativeCore::start(Options::new(roots.clone(), false), Arc::new(Tap(Mutex::new(tx)))).unwrap();
     let send = |c: Value| core.post(json!({ "protocol": PROTOCOL, "command": c }).to_string());
@@ -90,10 +102,12 @@ fn storage_says_what_is_kept_removes_the_leftovers_and_clears_it_all() {
     let s = until(&rx, "the storage", long, |e| e["type"] == "storage");
     assert_eq!(bytes(&s, "phones"), 1310, "{s}");
     assert_eq!(bytes(&s, "downloads"), 600, "{s}");
+    // the start-up cache's row counts what lies there, the store an earlier build wrote too
+    assert_eq!(bytes(&s, "dsp"), 4050, "{s}");
     assert!(bytes(&s, "settings") >= 20, "{s}");
-    // the part, the empty die folder and the folder left with no phone
-    assert_eq!(s["leftovers"], 900, "{s}");
-    assert_eq!(s["leftover_files"], 3, "{s}");
+    // the part, the empty die folder, the folder left with no phone (and the store, while stores are not written)
+    assert_eq!(s["leftovers"], left, "{s}");
+    assert_eq!(s["leftover_files"], left_files, "{s}");
     assert_eq!(s["folders"].as_array().unwrap().len(), 3, "{s}");
     assert!(s.get("busy").is_none(), "{s}");
 
@@ -107,6 +121,22 @@ fn storage_says_what_is_kept_removes_the_leftovers_and_clears_it_all() {
         roots.phones().join("mine/media/upp.nor").exists(),
         "a phone's memory is no leftover"
     );
+    assert_eq!(
+        store.exists(),
+        written,
+        "the store removed with the leftovers while stores are not written"
+    );
+    assert_eq!(bytes(&s, "dsp"), if written { 4050 } else { 50 }, "{s}");
+
+    send(json!({ "type": "clear_cache" }));
+    let s = until(&rx, "the storage after the cache cleared", long, |e| {
+        e["type"] == "storage"
+    });
+    assert_eq!(bytes(&s, "dsp"), 0, "{s}");
+    assert_eq!(bytes(&s, "phones"), 1010, "the phone stays: {s}");
+    assert!(!roots.xlat_stores().exists());
+    assert!(!roots.program_profile("ab").exists());
+    assert!(roots.phones().join("mine/phone.toml").exists());
 
     send(json!({ "type": "clear_data" }));
     let s = until(&rx, "the storage after clearing", long, |e| e["type"] == "storage");

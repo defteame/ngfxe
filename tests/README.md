@@ -13,6 +13,7 @@ a [golden move](../CONTRIBUTING.md#golden-moves).
 | `golden/moves/` | one `<yyyy-mm-dd>-<slug>.moves` file per golden move, which the A/B holds it to |
 | `golden/scenarios/` | the scenario goldens' shards (below) |
 | `midlets/` | the test MIDlets (`cargo xtask midlets`) and the CLDC and MIDP declarations they compile against |
+| `media/` | the media files the trials put on a phone, each made here, how written beside it |
 | `scenarios/` | the scenarios, the menu sets' scripts, the builds' menu and landmark sets, a canned internet |
 | `src/` | the library `ngfxe_tests`: the build table, dies and loud skips, the rigs, shared helpers |
 | `tests/` | the trials, one binary per file |
@@ -88,6 +89,7 @@ Each trial's module docs say what it holds; `cargo xtask validate --tier <tier> 
 | `virtual_pc.rs` | the virtual PC: its links, gnokii's identify, infrared and OBEX, the replay log | default |
 | `cable_serial.rs` | the cable as a serial port: Nokia PC Suite's opening, the modem's answers and the way back to FBUS | default |
 | `internet_row.rs` | every build's internet on each DSP it offers: a canned page in both content settings, and a Java app over the air from the operator and from a site in both settings, and a Java app's own connections (http://, socket://, datagram://) to the canned echo with the relay on, each within its measured end and 2 guest seconds | default |
+| `tiku_load.rs` | the real-time suite's rows on the 6230 with no timing: the heavy load's eight scenes each to its end with its counts in its cells, two clips, a large JPEG zoomed, a call ringing with the vibra and the light, a photo taken | default |
 
 ## The DSP's checks
 
@@ -121,10 +123,11 @@ table. *The first DSP generation* is those without NPL-5 and RH-37, whose DSP is
 | `Shadow` over the air | on the first DSP generation, through the registration and a short message: the radio-independent classes paired, no field mismatched, none missing or outside its window; radio classes printed, not checked | `lle_ladder.rs` |
 | Battery sample | on every LLE build, the UEM's Tx-synchronised battery sample: a burst takes an armed sample | `lle_ladder.rs` |
 | GPRS attach | on the six and NHL-4JX 05.41, the SGSN's ATTACH REQUEST, ATTACH ACCEPT and ATTACH COMPLETE, the contention resolved, the polls answered, both TBFs ended | `lle_gprs.rs` |
+| Volume | on every LLE build, each sound leaves the power chip at the code its board's references name at the defaults; a call's volume key moves its code a step; the loudest profile's key tone plays louder by its code's gain, within 1 dB | `volume_trial.rs` |
 | Web LLE boot | the web build's LLE module boots RH-20 04.08 and RM-37 04.40 with the cell on the air, past the device sync, start-up tune and registration to the idle screen, to the native LLE run's folds, under Node and in headless Chrome | `web_core.rs` (`the_lle_module_boots_to_the_native_lle_folds`) |
 
 The long tier runs most checks in the steps `lle-liveness-determinism`, `lle-soaks`, `long-lle-batch`, `lle-sound`,
-`dsp-amr`, `lle-ladder` and `lle-gprs`, plus the long legs of `lle_shadow`, `lle_codecs` and `lle_speech`. The default
+`volume`, `dsp-amr`, `lle-ladder` and `lle-gprs`, plus the long legs of `lle_shadow`, `lle_codecs` and `lle_speech`. The default
 tier runs `lle_machine`, `lle_liveness`, `lle_runs sti`, `replay machine` and `lle_batch`'s default leg among its
 firmware trials, and `web_core` in the step `web-core`.
 

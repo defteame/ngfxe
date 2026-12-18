@@ -9,7 +9,7 @@
 //! or a package id) is a built-in picture look offered on every board of it. Every built-in picture is allowed under
 //! `repo-policy.toml`'s `[derived]` rules ([`crate::checks::derived_allow`]). Each outline is scored on its picture,
 //! one below the threshold refused unless placed (a side key), pinned (set by hand) or listed `low` in the fit list
-//! (`skins/fit-list.json`, [`fit`]). Each side key is where the catalog puts it, and a picture cut from a catalog
+//! (`skins/fit-list.yaml`, [`fit`]). Each side key is where the catalog puts it, and a picture cut from a catalog
 //! picture's original carries that picture's terms ([`twins`]).
 //!
 //! **A built-in picture view**: its picture is `<look>-<view>.webp`, a **lossless WebP with alpha** whose long edge is
@@ -231,6 +231,9 @@ pub(crate) fn check(root: &Path, assets: Option<&Path>) -> Result<Report> {
     // the fit list's outlines held below the threshold, read once
     let low = fit::low_list(root)?;
     let mut r = check_these(root, &packages, &[], &low, assets)?;
+    for p in fit::fit_list_problems(root)? {
+        r.fail(p);
+    }
     r.note(format!("{} built-in packages", packages.len()));
     if assets.is_none() {
         r.note(format!(

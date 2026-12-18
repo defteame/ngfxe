@@ -7,7 +7,7 @@ use super::*;
 impl Uem {
     /// Every readable register's table entry: its pure reader at the handler's `now`.
     pub(crate) fn rd(&mut self, a: &Access, _: &mut Effects) -> u32 {
-        match READERS.get((a.off >> 1) as usize) {
+        match self.backend.readers().get((a.off >> 1) as usize) {
             Some(Some(r)) => r(self, self.now),
             _ => 0,
         }
@@ -75,7 +75,7 @@ impl Uem {
 
     /// Entering 1 Hz mode starts the PWM's cycles; a new duty inside it does not restart them \[S\].
     fn pwm_update(&mut self, now: u64) {
-        let c = self.reg[0x0D];
+        let c = self.char_ctrl();
         let is1hz = c & (cha::PWM | cha::HZ1) == (cha::PWM | cha::HZ1);
         if is1hz && !self.pwm_1hz {
             self.pwm_start = now;
@@ -197,7 +197,7 @@ impl Uem {
             self.adc_result = 0;
             self.n_adc_bad_channel = self.n_adc_bad_channel.wrapping_add(1);
             match self.backend {
-                Backend::UemkEdge | Backend::Uem44 => fx.print(
+                Backend::UemkEdge | Backend::Uem44 | Backend::UemcLite => fx.print(
                     Stream::Stderr,
                     format_args!(
                         "[uem] CBCtrlR started a conversion on channel {ch}; only 0..{} exist (HW_AD_HOOK = 13)",
@@ -217,6 +217,16 @@ impl Uem {
                 ),
             }
         }
+    }
+
+    /// `ADCSmpR` (UEMCLite's read side of 0x19): the battery's voltage as the armed burst sampled it, ten bits; 0 while
+    /// a sample is armed and not yet taken, and before the first \[D: 7.02 takes 0 for "no sample", `0x0112FDFA`\].
+    /// The battery is read as it stands now, not kept from the burst \[S\]: the firmware reads it soon after.
+    pub(crate) fn r_19_sample(&self, _: u64) -> u32 {
+        if self.n_adc_samples == 0 || self.reg[0x09] & 0x00FF != 0 {
+            return 0;
+        }
+        u32::from(self.adc_stored(ADC_CH_VBAT) & ADC_MASK)
     }
 
     /// `CBusADCR` (the read side of 0x1A): the ten-bit result, and the UEM version in bits 15:10; the two fields are

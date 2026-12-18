@@ -4,18 +4,21 @@
 //! refusals of the rest before anything runs.
 //!
 //! The family's node runs the firmware to its idle screen and on the network: its panel, its keys and the SIM card, its
-//! DSPs on their own code, its sound to the host, its radio on the virtual cell (calls and short messages), the FBUS
-//! cable; no packet data, no infrared, no card, no microphone, nothing a person adds. An option it cannot honour is
-//! refused here by name with the reason, so none is dropped silently. The family's boot test walks every option
-//! [`run_command`] has and holds each to one side, so a new option fails until it is sorted.
+//! DSPs on their own code, its sound to the host, its radio on the virtual cell (calls, short messages and GPRS), the
+//! FBUS cable and infrared with what is installed over them, the microphone, its camera, its FM radio and its plugs; no
+//! card, no identified accessory. An option it cannot honour is refused here by name with the reason, so none is
+//! dropped silently. The family's boot test walks every option [`run_command`] has and holds each to one side, so a new
+//! option fails until it is sorted.
 //!
-//! It takes: the image, the board, `--nor-out`, `--expect-flash-sha256`, `--power-hold`, `--sim`, `--keys`, the
-//! network (`--net`, `--sms-in`, `--call-in`, `--hangup`, `--settings-in`), the screenshots (`--screenshot`,
-//! `--shot-every`, `--shot-scale`), the sound (`--audio-out`), the run's length and pacing, the snapshots, the replay
-//! log, the FBUS cable (`--fbus-send`, `--fbus-until`, `--fbus-log`, `--fbus-walk`, `--fbus-tcp`, `--link-log`), the
-//! instruments (`--trace`, `--fold-at`, `--watch`, `--watch-pc`, `--pc-hist`, `--mmio-*`, `--coverage`, `--uem-log`,
-//! `--swi-log`, `--poll-k`, `--report-top`), the watchdog's mode, `--quiet`, `--mute`, `--json`, `--no-landmarks` and
-//! `--placement`.
+//! It takes: the image, the board, `--nor-out`, `--expect-flash-sha256`, `--power-hold`, `--sim`, `--keys`, the network
+//! (`--net`, `--sms-in`, `--call-in`, `--hangup`, `--settings-in`, `--mms-in`, `--mms-echo`, `--mms-out`,
+//! `--ota-offer`, `--internet-from`, `--internet-late`), the screenshots (`--screenshot`, `--shot-every`,
+//! `--shot-scale`), the sound (`--audio-out`), the microphone (`--mic`), the camera's scene (`--camera`), the run's
+//! length and pacing, the snapshots, the replay log, the FBUS cable and infrared (`--fbus-send`, `--fbus-until`,
+//! `--fbus-log`, `--fbus-walk`, `--fbus-tcp`, `--ir-tcp`, `--link-log`), the installs (`--install`, `--install-at`,
+//! `--install-over`), the instruments (`--trace`, `--fold-at`, `--watch`, `--watch-pc`, `--pc-hist`, `--mmio-*`,
+//! `--coverage`, `--uem-log`, `--swi-log`, `--poll-k`, `--report-top`), the watchdog's mode, `--quiet`, `--mute`,
+//! `--json`, `--no-landmarks` and `--placement`.
 
 use std::ffi::OsString;
 
@@ -27,14 +30,15 @@ use ngfxe_host::console::{Console, To};
 
 use super::front::Front;
 
-/// No camera or microphone at this rung, nor a scripted user: they come with calls and the camera.
-const NO_UI: &str = "this family's node has no camera or microphone yet, and no scripted user";
-/// Calls and short messages only: no packet data yet.
-const NO_NET: &str = "this family's node has calls and short messages on the network, and no packet data yet";
-/// Nothing but the FBUS cable is connected at the node's ports.
-const NO_LINK: &str = "only the FBUS cable connects at this family's node's ports yet: no infrared or accessory";
-/// Content a person adds.
-const NO_CONTENT: &str = "this family's node takes no content yet: it has no link to install over";
+/// No scripted user at this rung.
+const NO_UI: &str = "this family's node has no scripted user yet";
+/// Nothing but the PC's links and the plain plugs is connected at the node's ports.
+const NO_LINK: &str =
+    "only the FBUS cable, infrared and the plain plugs (--keys) connect at this family's node's ports yet";
+/// What lies beside the phone.
+const NO_FOLDER: &str = "this family's runs keep no phone's folder yet";
+/// A cover's own software: the family has none.
+const NO_COVER: &str = "this family's phones have no cover with software of its own";
 /// The DSP mailbox's dialogue: the cores are held.
 const NO_MAILBOX: &str = "this family's node holds its DSP cores, so no mailbox dialogue runs";
 /// The trace window the firmware writes to: the family's own, mapped always.
@@ -153,16 +157,12 @@ fn refused(o: &SessionOptions, front: &Front, dsp: &DspRequest) -> Vec<String> {
         "--adc",
         "this family's node's power chip reads its board's levels at this rung",
     );
-    no(o.camera != d.camera, "--camera", NO_UI);
-    no(o.mic.is_some(), "--mic", NO_UI);
     no(
         o.rtc.file.is_some(),
         "--rtc",
         "this family's node keeps no RTC backup cell between runs yet",
     );
-    no(o.keep.is_some(), "a phone's folder", NO_CONTENT);
-    // the air (the FBUS cable is taken)
-    no(o.links.ir_tcp.is_some(), "--ir-tcp", NO_LINK);
+    no(o.keep.is_some(), "a phone's folder", NO_FOLDER);
     // state
     no(
         o.snapshots.rewind.is_some(),
@@ -199,19 +199,14 @@ fn refused(o: &SessionOptions, front: &Front, dsp: &DspRequest) -> Vec<String> {
         "this family's boot ROM is its own, with no legacy stubs",
     );
     // `ngfxe`'s own
-    no(!front.install.is_empty(), "--install", NO_CONTENT);
-    no(front.install_at.is_some(), "--install-at", NO_CONTENT);
-    no(front.install_over.is_some(), "--install-over", NO_CONTENT);
-    no(front.cover_suite.is_some(), "--cover-suite", NO_CONTENT);
-    no(front.internet_from.is_some(), "--internet-from", NO_NET);
-    no(front.internet_late.is_some(), "--internet-late", NO_NET);
-    no(!front.mms_in.is_empty(), "--mms-in", NO_NET);
-    no(front.mms_echo, "--mms-echo", NO_NET);
-    no(front.mms_out.is_some(), "--mms-out", NO_NET);
-    no(!front.ota_offer.is_empty(), "--ota-offer", NO_NET);
+    no(front.cover_suite.is_some(), "--cover-suite", NO_COVER);
     no(!front.plug.is_empty(), "--plug", NO_LINK);
     no(!front.unplug.is_empty(), "--unplug", NO_LINK);
-    no(front.poc_link.is_some(), "--poc-link", NO_NET);
+    no(
+        front.poc_link.is_some(),
+        "--poc-link",
+        "this family's phone has no push-to-talk client",
+    );
     no(front.sounds.is_some(), "--sounds", NO_UI);
     v
 }

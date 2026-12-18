@@ -553,8 +553,9 @@ fn an_unwired_input_pad_floats() {
 fn mbus_pin_direct_mode_loops_tx_to_rx() {
     let mut b = Board::default();
     let mut w = wire();
-    // not in pin-direct mode: SR passes untouched
-    assert_eq!(w.read_filter(pup::MBUS_SR, 0x0000, &b, &b.uem), 0x0000);
+    // USART mode: the TX pad idles high, so RX (bit 6) reads the idle line; not a pin-direct read
+    assert_eq!(w.read_filter(pup::MBUS_SR, 0x0000, &b, &b.uem), 0x0040);
+    assert_eq!(w.read_filter(pup::MBUS_SR, 0x0090, &b, &b.uem), 0x00D0);
     assert_eq!(w.n_mbus_direct_reads, 0);
     b.reg[(pup::MBUS_CR2 >> 1) as usize] = 0x0200;
     // TX (SR bit 7) low: RX (bit 6) low through the ungated pad

@@ -58,8 +58,9 @@ fn builds() -> Vec<&'static str> {
         .ids()
 }
 
-/// How far the beep is looked for: past it on every build (RM-37 ~14.7–17.3 M steps, RH-20 ~16.4–21.8 M).
-const BUDGET: u64 = 40_000_000;
+/// How far the beep is looked for: past it on every build (RM-37 ~14.7–17.3 M steps, RH-20 ~16.4–21.8 M, RM-4's 8.11
+/// ~40.9–43.1 M, its MCU starting after the power key's second \[C:run\]).
+const BUDGET: u64 = 60_000_000;
 /// Steps between the looks for the tone's records.
 const CHUNK: u64 = 250_000;
 /// The earpiece words' rate: five a frame at 8 kHz.

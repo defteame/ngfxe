@@ -23,6 +23,10 @@
 //!   what its desktop job uploads, what the release attaches, and what a release whose desktop programs are unchanged
 //!   attaches again from the previous one (or, where the previous one lacks a name, builds anew).
 //!
+//! - `release answers --site URL`: how the app hosted at URL answers for its WebAssembly modules: each content-encoded
+//!   or with a length ([`crate::ship::answers`]: why, and what a failure means). Run by hand when a release is checked
+//!   on its host.
+//!
 //! - `release update-manifest --version V --dir DIR`: the release's update manifest (`ngfxe-update.json`,
 //!   `ngfxe.update/1`: the version, each desktop file's name, size and SHA-256, the files [`downloads`] names as DIR
 //!   holds them) and its signature beside it (`.sig`), signed with the key `NGFXE_REGISTRY_KEY` holds (the release
@@ -41,7 +45,7 @@ use crate::util::process::run_capture;
 
 const USAGE: &str = "usage: cargo xtask release version [--tag vX.Y.Z] | release previous --version V | release notes \
                      --version V [--previous vP] [--built LIST] [--kept LIST] | release downloads | release \
-                     update-manifest --version V --dir DIR";
+                     update-manifest --version V --dir DIR | release answers --site URL";
 
 /// `text` as a version with no build metadata (an OCI tag cannot carry `+`); `None` when it is not one.
 pub(crate) fn plain(text: &str) -> Option<Version> {
@@ -272,6 +276,10 @@ pub(crate) fn command(root: &Path, args: &[String]) -> Result<bool> {
             };
             update_manifest(v, Path::new(dir))
         }
+        Some((c, rest)) if c == "answers" => {
+            let site = value(rest, "--site").context(USAGE)?;
+            crate::ship::answers::run(site)
+        }
         Some((c, rest)) if c == "downloads" && rest.is_empty() => {
             for (file, _) in downloads() {
                 println!("{file}");
@@ -350,7 +358,14 @@ mod tests {
             .collect();
         assert_eq!(
             commands,
-            ["version", "previous", "notes", "downloads", "update-manifest"]
+            [
+                "version",
+                "previous",
+                "notes",
+                "downloads",
+                "update-manifest",
+                "answers"
+            ]
         );
         for c in commands {
             assert!(

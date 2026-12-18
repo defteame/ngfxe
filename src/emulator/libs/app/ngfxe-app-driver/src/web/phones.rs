@@ -217,7 +217,7 @@ fn not_duplicated(w: &Shared, why: &str) {
     failed(w, format!("The phone was not duplicated: {why}"));
 }
 
-/// `remove` of a phone's key: its folder, all of it (not while it runs).
+/// `remove` of a phone's key: its folder, all of it (not while it runs), and its translators' stores.
 pub(super) async fn remove(w: &Shared, key: &str) {
     let Some(store) = store_of(w) else { return };
     let Some(dir) = dir_of_key(key) else {
@@ -229,10 +229,23 @@ pub(super) async fn remove(w: &Shared, key: &str) {
         return;
     }
     keeper_caught_up(w).await;
-    if let Err(e) = store.remove(&dir.path).await {
-        notice(w, Notice::not_deleted(NotDeleted::Phone(e)));
+    match store.remove(&dir.path).await {
+        Err(e) => notice(w, Notice::not_deleted(NotDeleted::Phone(e))),
+        // its stores once it is gone (a phone that stays, held by another tab, keeps them)
+        Ok(()) => remove_stores(&store, dir.slug()).await,
     }
     Box::pin(refresh(w)).await;
+}
+
+/// The translators' stores of the phone folder `phones/<phone>`, every build's, removed with the phone: no phone takes
+/// them now (`ngfxe_app_shell::xlat_store::of_phone`). One that does not go is left for *Remove leftovers*.
+async fn remove_stores(store: &Store, phone: &str) {
+    use ngfxe_app_shell::xlat_store::{DIR, of_phone};
+    for (name, folder) in store.list(DIR).await.unwrap_or_default() {
+        if !folder && of_phone(&name, phone) {
+            let _ = store.remove(&format!("{DIR}/{name}")).await;
+        }
+    }
 }
 
 /// The folder of the phone a snapshot command names, where `file` is one of its snapshots.

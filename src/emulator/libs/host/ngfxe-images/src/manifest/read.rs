@@ -140,6 +140,9 @@ fn image(i: usize, v: &Value) -> Result<Image, ManifestError> {
             .filter(|n| super::is_notes(n))
             .unwrap_or_default()
             .to_owned(),
+        // a manifest's images are of one medium each
+        media: Vec::new(),
+        procedure: String::new(),
     })
 }
 

@@ -38,6 +38,8 @@ pub const CHUNK: usize = 4096;
 pub const CHUNK_SHIFT: u8 = 12;
 /// The largest die the dirty map covers (64 MiB); a larger die is compared whole.
 pub const DIRTY_MAX: usize = 64 << 20;
+/// The most banks whose read modes a die keeps ([`Nor::bank_modes`]).
+pub const BANK_MODES_MAX: u32 = 32;
 
 /// The command set (a build fact saved as a `u32`).
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug, Default)]
@@ -255,6 +257,19 @@ const fn clr(bits: u16) -> u16 {
     !bits
 }
 
+/// What a read of the die from another master answers from ([`Nor::reads_key`]).
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub struct ReadsKey {
+    mode: u32,
+    op: u32,
+    op_off: u32,
+    op_sector: (u32, u32),
+    busy_until: u64,
+    suspend: (bool, u64),
+    op_failed: bool,
+    changes: (u64, u64),
+}
+
 /// The die.
 ///
 /// Each field keeps the width its section saves. Tests set the public ones (an injected fault, a timing window), and
@@ -274,8 +289,14 @@ pub struct Nor {
     pub unlock: u8,
     /// The pending sequence ([`pend`]).
     pub pending: u8,
-    /// What a read answers ([`mode`], a `u32`).
+    /// What a read answers ([`mode`], a `u32`). Where each bank has a mode of its own (`bank_modes`), that of the bank
+    /// the last command addressed.
     pub mode: u32,
+    /// The Intel set on a part with banks: each bank's read mode, two bits a bank from bit 0; 0 on every other part. A
+    /// read command moves the bank it addresses and no other, and a bank that programmed or erased answers its status
+    /// until it is told otherwise, while the others read the array \[C\] (the data sheet of ST's 1.8 V parts, sections
+    /// 5.1 to 5.7).
+    pub bank_modes: u64,
     /// The operation ([`op`]).
     pub op: u32,
     /// Program: the word; erase: the sector base.
@@ -344,10 +365,12 @@ impl Nor {
     ///
     /// # Errors
     ///
-    /// [`NorError::Inval`] for a geometry with no region or an array smaller than the part.
+    /// [`NorError::Inval`] for a geometry with no region, an array smaller than the part, or more banks than have a
+    /// read mode.
     pub fn new(cfg: NorConfig, stores: &mut Stores, store: StoreId) -> Result<Nor, NorError> {
         let mem_bytes = stores.bytes(store).len();
-        if cfg.geom.nregions == 0 || mem_bytes < cfg.geom.total_bytes as usize {
+        let banks = cfg.geom.total_bytes.checked_div(cfg.geom.bank_bytes).unwrap_or(1);
+        if cfg.geom.nregions == 0 || mem_bytes < cfg.geom.total_bytes as usize || banks > BANK_MODES_MAX {
             return Err(NorError::Inval);
         }
         stores.bytes_mut(store).fill(0xFF);
@@ -363,6 +386,7 @@ impl Nor {
             unlock: 0,
             pending: 0,
             mode: 0,
+            bank_modes: 0,
             op: 0,
             op_off: 0,
             op_sector_base: 0,
@@ -506,7 +530,7 @@ impl Nor {
         // Intel drives the status register as soon as a program or erase starts: RH-20 writes 0x20/0xD0 and polls
         // the same address with no 0x70 (RAM 0x0DFC) [C].
         if self.cfg.cmdset == Cmdset::Intel {
-            self.mode = mode::STATUS;
+            self.set_mode(off, mode::STATUS);
             self.sr &= clr(SR_READY);
         }
     }
@@ -575,6 +599,34 @@ impl Nor {
         self.op != op::NONE && self.bank_of(off) != self.bank_of(self.op_off)
     }
 
+    /// Whether each bank has a read mode of its own ([`Nor::bank_modes`]).
+    pub(crate) const fn has_bank_modes(&self) -> bool {
+        matches!(self.cfg.cmdset, Cmdset::Intel) && self.cfg.geom.bank_bytes != 0
+    }
+
+    /// Where `bank_modes` holds the mode of the bank at `off`.
+    fn bank_mode_at(&self, off: u32) -> u32 {
+        2 * (self.bank_of(off) % BANK_MODES_MAX)
+    }
+
+    /// What a read at `off` answers with no operation in the way ([`mode`]): its bank's, or the die's.
+    fn mode_at(&self, off: u32) -> u32 {
+        if self.has_bank_modes() {
+            (self.bank_modes >> self.bank_mode_at(off)) as u32 & 3
+        } else {
+            self.mode
+        }
+    }
+
+    /// A command at `off` sets the read mode of its bank, or the die's.
+    fn set_mode(&mut self, off: u32, m: u32) {
+        self.mode = m;
+        if self.has_bank_modes() {
+            let at = self.bank_mode_at(off);
+            self.bank_modes = (self.bank_modes & !(3 << at)) | (u64::from(m & 3) << at);
+        }
+    }
+
     /// The AMD embedded-algorithm status word: DQ7 the complement of the expected data's bit 7 while running, DQ6
     /// toggling on every status read, DQ3 and in-sector DQ2 during an erase, DQ5 on a fault; an erase-suspend read of
     /// the suspended sector answers DQ7 = 1 with DQ6 held and DQ2 toggling; RH-20 depends on that DQ7 (RAM
@@ -632,13 +684,31 @@ impl Nor {
         Some(self.busy_until)
     }
 
+    /// What another master's read of the die answers from, for any offset and time: what [`Nor::reads_array`] looks
+    /// at (the mode, the operation and its place, its windows and its fault) and the array's programs and erases, every
+    /// change of its bytes counted. An access that leaves it as it was (an unlock cycle, a command's first word, a read
+    /// of the array) changes nothing such a read sees.
+    #[must_use]
+    pub fn reads_key(&self) -> ReadsKey {
+        ReadsKey {
+            mode: self.mode,
+            op: self.op,
+            op_off: self.op_off,
+            op_sector: (self.op_sector_base, self.op_sector_bytes),
+            busy_until: self.busy_until,
+            suspend: (self.suspended, self.suspend_at),
+            op_failed: self.op_failed,
+            changes: (self.n_program, self.n_erase),
+        }
+    }
+
     /// Whether a read of `off` at `now` would answer array data: what an instruction fetch would see on the part. Pure:
     /// it retires and toggles nothing. The runner asks it to catch firmware executing from a die that is not answering
     /// the array.
     #[must_use]
     pub fn reads_array(&self, off: u32, now: u64) -> bool {
         if self.other_bank(off) {
-            return true;
+            return !self.has_bank_modes() || self.mode_at(off) == mode::ARRAY;
         }
         if self.op_failed {
             return false;
@@ -653,17 +723,20 @@ impl Nor {
                 return false; // an embedded algorithm is running
             }
         }
-        self.mode == mode::ARRAY
+        self.mode_at(off) == mode::ARRAY
     }
 
-    /// One halfword read: settle, then the other bank's array, the AMD status, the Intel status, the planes (their
-    /// register tables) or the array. `a` is the access as the bus gave it (its pc and lr go into the planes' reports).
+    /// One halfword read: settle, then the other bank's array (the other bank's own mode where each has one), the AMD
+    /// status, the Intel status, the planes (their register tables) or the array. `a` is the access as the bus gave it
+    /// (its pc and lr go into the planes' reports).
     fn rd16(&mut self, stores: &Stores, a: &Access, off: u32, fx: &mut Effects) -> u16 {
         let now = self.now_of(a.time);
         self.settle(now);
-        if self.other_bank(off) {
+        let other = self.other_bank(off);
+        if other && !self.has_bank_modes() {
             return self.arr_rd16(stores, off);
         }
+        let read_mode = self.mode_at(off);
         let in_op_sector = self.in_op_sector(off);
         if self.cfg.cmdset == Cmdset::Amd {
             if self.op != op::NONE {
@@ -675,12 +748,12 @@ impl Nor {
                 return self.amd_status(off, now);
             }
         } else {
-            if self.mode == mode::STATUS {
+            if read_mode == mode::STATUS {
                 return self.sr;
             }
             // Suspended, with this bank back in read array: the suspended block holds no valid data, nor does
             // anything before the suspend takes effect.
-            if self.suspended && (in_op_sector || !self.is_suspended(now)) {
+            if !other && self.suspended && (in_op_sector || !self.is_suspended(now)) {
                 return self.sr;
             }
         }
@@ -690,7 +763,7 @@ impl Nor {
             kind: AccessKind::Read,
             ..*a
         };
-        match self.mode {
+        match read_mode {
             mode::ID => planes::id_plane(self.cfg.cmdset).read(self, &plane, fx) as u16,
             mode::CFI => planes::CFI.read(self, &plane, fx) as u16,
             mode::STATUS => self.sr,
@@ -706,6 +779,7 @@ impl Nor {
         self.burst_configured = true;
         self.rcr = word_addr as u16;
         self.mode = mode::ARRAY;
+        self.bank_modes = 0;
     }
 
     /// Suspends the running erase after the part's latency, keeping the time owed. An erase that finishes within the
@@ -868,7 +942,7 @@ impl Nor {
                 } else {
                     // A setup not followed by its confirm is a command-sequence error: SR.5 AND SR.4 [D].
                     self.sr |= SR_ERASE_ERR | SR_PROGRAM_ERR | SR_READY;
-                    self.mode = mode::STATUS;
+                    self.set_mode(off, mode::STATUS);
                 }
                 return;
             }
@@ -909,12 +983,12 @@ impl Nor {
         }
         match cmd {
             INTEL_READ_ARRAY => {
-                self.mode = mode::ARRAY;
+                self.set_mode(off, mode::ARRAY);
                 self.n_reset = self.n_reset.wrapping_add(1);
             }
-            INTEL_READ_ID => self.mode = mode::ID,
-            INTEL_CFI_QUERY => self.mode = mode::CFI,
-            INTEL_READ_STATUS => self.mode = mode::STATUS,
+            INTEL_READ_ID => self.set_mode(off, mode::ID),
+            INTEL_CFI_QUERY => self.set_mode(off, mode::CFI),
+            INTEL_READ_STATUS => self.set_mode(off, mode::STATUS),
             INTEL_CLEAR_STATUS => {
                 // RH-20 issues it from its poll's error branch after seeing SR.7 set; it clears only when the device
                 // is ready (RAM 0x0BBE).
@@ -935,7 +1009,7 @@ impl Nor {
                 if self.op == op::ERASE && !self.suspended {
                     // SR.7 and SR.6 follow once the suspend takes effect (`settle`).
                     let _ = self.suspend(now);
-                    self.mode = mode::STATUS;
+                    self.set_mode(self.op_off, mode::STATUS);
                 }
             }
             INTEL_CONFIRM => {
@@ -943,7 +1017,7 @@ impl Nor {
                 if self.op == op::ERASE && self.suspended {
                     self.resume(now);
                     self.sr &= clr(SR_READY | SR_ERASE_SUSP);
-                    self.mode = mode::STATUS;
+                    self.set_mode(self.op_off, mode::STATUS);
                 } else {
                     self.n_ignored_cmd = self.n_ignored_cmd.wrapping_add(1);
                 }
@@ -973,6 +1047,7 @@ impl Nor {
     /// survives power-off and every PURX.
     pub fn reset(&mut self) {
         self.mode = mode::ARRAY;
+        self.bank_modes = 0;
         self.unlock = 0;
         self.pending = pend::NONE;
         self.op = op::NONE;

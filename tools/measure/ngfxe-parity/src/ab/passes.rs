@@ -147,6 +147,10 @@ fn run_unit(
 /// The folder of built-in sounds a program finds beside itself (`ngfxe_host::sounds::BESIDE`).
 pub(super) const SOUNDS: &str = "sounds";
 
+/// The manifest a sounds folder holds, today's first: `sounds.yaml`, or a base's from before the YAML,
+/// `sounds.json` (`ngfxe_host::sounds::MANIFEST`).
+pub(super) const SOUNDS_MANIFESTS: [&str; 2] = ["sounds.yaml", "sounds.json"];
+
 /// A side's built-in sounds beside the binary it runs as: the `sounds/` beside `exe` (the side's tree's, which
 /// `cargo xtask parity ab` puts there) copied whole beside `bin`, whatever the other side left there taken away first
 /// — so each side hears its own set, and one with none finds what it finds itself. Whether it copied.

@@ -208,7 +208,7 @@ const PROGRAM: [(u32, u32); 6] = [
 ];
 
 /// `--swi-log`, `--watch`, `--watch-pc` and `--fold-at` on a hand-made die, with the node's knobs as the assembly
-/// passes them. 05.50 takes no SWI before step 122 M, so the SWI log needs this die.
+/// passes them. 05.50 takes no SWI before step 140 M, so the SWI log needs this die.
 pub(super) fn on_a_hand_made_die() -> Result<(), Failed> {
     let mut c = Checks::new("a hand-made die");
     let (_, build) = ngfxe_catalogue::CATALOGUE
@@ -242,7 +242,9 @@ pub(super) fn on_a_hand_made_die() -> Result<(), Failed> {
     let mut n = TikuBuilder::build(&r, &machine, &knobs, net, media, &Accel::default()).map_err(fail)?;
     let tps = TIME_BASE.master_hz() / TIME_BASE.step_hz();
     let mut out = Vec::new();
-    for s in 0..8 {
+    // the MCU on its reset clock, a cycle a step, the NOR's instructions with the memory's fold: the program, its SWI
+    // taken and returned from, and two passes of its spin in 21 steps
+    for s in 0..32 {
         let _ = n.run_agent(AgentId(0), Time((s + 1) * tps));
         n.device_phase(Time((s + 1) * tps));
     }

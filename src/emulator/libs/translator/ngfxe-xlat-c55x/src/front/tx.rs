@@ -13,6 +13,9 @@ pub(super) enum Wr {
     Mem(Val, Val, Option<Val>),
     /// A port write (port, value), made at the commit before anything else.
     Port(Val, Val),
+    /// Another page's word written (address, value; [`super::BusRules::FAR_WRITES`]), made at the commit as a port
+    /// write is.
+    Far(Val, Val),
 }
 
 /// A member of the bundle being translated: what it wrote (visible to its own reads), its address-phase writes
@@ -51,6 +54,8 @@ pub(super) struct Jump {
 pub(crate) struct Tx {
     pub(super) b: Builder,
     pub(super) opts: FrontOptions,
+    /// The core's facts ([`C55xBus::CORE`] of the bus it runs on).
+    pub(super) facts: CoreFacts,
     /// The bundle's members (0 the first, 1 the second).
     pub(super) m: Vec<Member>,
     /// The running member.
@@ -71,9 +76,11 @@ pub(crate) struct Tx {
     pub(super) local_check: Option<(u32, u32)>,
     /// BRC0's or BRC1's age reset by a load in the block (its entry value no longer holds).
     pub(super) age_reset: [bool; 2],
-    /// At a bundle that is both levels' last, BRC0 as level 0's decision leaves it (`loop_end`).
-    pub(super) pre_extra: Option<(Field, Val)>,
-    /// The calls the block followed and has not returned from: (return address, the system stack's word).
+    /// At a bundle that is both levels' last, BRC0 as level 0's decision leaves it, and whether level 0 goes on
+    /// (`loop_end`).
+    pub(super) pre_extra: Option<(Field, Val, Val)>,
+    /// The calls the block followed and has not returned from: (return address, the system stack's word), or
+    /// the words a fast return's call saved.
     pub(super) rets: Vec<(u32, i64)>,
     /// The P unit's gate's writes before the bundle (a loop's decision), which every member reads; committed first.
     pub(super) pre_view: Vec<(Field, Val)>,
@@ -85,6 +92,15 @@ pub(crate) struct Tx {
     /// A single repeat's iteration is being translated: port accesses and other pages' words are allowed in the loop
     /// and past the block's first bundle.
     pub(super) io_loop: bool,
+    /// A `dbl(Lmem)` read's operand is being formed (`rows::lword`, with [`BusRules::FAR_READS`]): its long word may
+    /// lie in another page, both words then read in one access ([`Tx::read_long`]).
+    pub(super) long_far: bool,
+    /// A single repeat's bundle is a block-repeat loop's last (`loops::repeat`): its iterations but the last decide no
+    /// loop (`unit::p::gate` asks the loop only before the repeat's last), so they run as plain bundles.
+    pub(super) single_at_end: bool,
+    /// The loop's last bundle being made has its BRC tripwire guarded before it (`loops::loop_end` under
+    /// [`Tx::io_at_loop_end`]): its commit takes no such guard, so none follows a read of the I/O space.
+    pub(super) lasts_ahead: bool,
     /// The budget checks' static bundles, in placeholder order ([`ngfxe_xlat::build::BUDGET_MARK`]); the segments'
     /// marks among them.
     pub(super) budget_checks: Vec<u32>,
@@ -111,6 +127,12 @@ pub(crate) struct Tx {
 pub(super) struct BundleState {
     /// The bundle's address (side exits go there).
     pub(super) bpc: u32,
+    /// Its first member, known by the decoded op itself ([`BundleState::place`]): a soft-dual packet's two members
+    /// share one pc.
+    pub(super) first: usize,
+    /// A soft-dual packet's first member read an MMR through its `Xmem` (`L3-SD-XMEM-MMR`): a write through it is the
+    /// interpreter's, which stops there.
+    pub(super) xmem_mmr: bool,
     /// The bundle's end (labels count from it).
     pub(super) next: u32,
     /// The fields the bundle committed.
@@ -122,6 +144,10 @@ pub(super) struct BundleState {
     /// The bundle ends this level's block-repeat loop; and level 0's too ([`Tx::pre_extra`]).
     pub(super) loop_last: Option<usize>,
     pub(super) loop_last0: bool,
+    /// The loop's decision before the bundle (`rpt::loop_end`): whether level `loop_last` goes on; at both levels' last
+    /// bundle, whether level 0 goes on (level 1 ending there).
+    pub(super) loop_on: Option<Val>,
+    pub(super) loop_on0: Option<Val>,
     /// The bundle's guards not yet checked ([`Tx::flush_guards`] at its commit).
     pub(super) pending: Vec<(Val, &'static core::panic::Location<'static>)>,
     /// An MMR read the translator does not map (the bundle is untranslatable).
@@ -132,6 +158,14 @@ pub(super) struct BundleState {
     /// The bundle changes what a block's entry is checked by (INTM cleared, the interrupt enables): the block ends
     /// after it.
     pub(super) end_after: bool,
+    /// A member flushed the pipeline (`Exec::charge`'s `CostClass::Flush`: RETA's store and load): the bundle costs
+    /// the dearer of that class and the plain one, as the core's charge keeps the dearest class a bundle met.
+    pub(super) flush: bool,
+    /// The loop context after the bundle is a value of the run that sets no single repeat up and leaves the queue as
+    /// it was, with [`Tx::calls_in_loops`] (`rows::p`): a return's restore, guarded to hold external levels alone (no
+    /// single repeat, no local level), or a conditional call's context, the cleared one or the one before (a call is
+    /// never repeated, and one in a local loop is refused). [`Tx::setup_due`] needs no more of it.
+    pub(super) no_setup: bool,
     /// The data addresses the bundle formed, and those whose write guard a bus access took ahead of itself
     /// (`Tx::before_bus_access`).
     pub(super) formed: Vec<Val>,
@@ -140,6 +174,13 @@ pub(super) struct BundleState {
     pub(super) attrs: Vec<(Val, Val)>,
     pub(super) io: IoState,
     pub(super) fetch: FetchState,
+    /// The bundle's `copr()` operation (`ngfxe_isa_c55x::copr::of`) and its first member ([`rows::copr_place`]), by
+    /// which a member knows its place: each member's semantics are then its part in the operation (`rows::copr`).
+    #[cfg(feature = "copr")]
+    pub(super) copr: Option<(ngfxe_isa_c55x::copr::Copr, usize)>,
+    /// The operation the computing member held for the commit, which makes the coprocessor's call.
+    #[cfg(feature = "copr")]
+    pub(super) copr_held: Option<rows::Held>,
 }
 
 /// How a bundle reaches the I/O space and the words outside the internal RAM.
@@ -160,6 +201,9 @@ pub(super) struct IoState {
     /// Its addresses outside the internal RAM (another page's words, 23 bits): read through the ports, never written
     /// by a block.
     pub(super) far_addrs: Vec<Val>,
+    /// Its step crossed before another page's word past the block's first bundle ([`BusRules::FAR_READS`]): one
+    /// check a bundle.
+    pub(super) crossed: bool,
 }
 
 /// A bundle's fetch.
@@ -185,6 +229,12 @@ pub(super) struct FetchState {
 }
 
 impl BundleState {
+    /// Which of its bundle's members `o` is, by the decoded op itself: a soft-dual packet's two members share one pc
+    /// (the packet's), so the pc cannot tell them apart. Compared, never followed.
+    pub(super) fn place<B: C55xBus>(o: &Op<B>) -> usize {
+        core::ptr::from_ref(o).addr()
+    }
+
     /// A bundle's state as it starts: `bd`'s addresses, the level `pre` ends, I/O inert under a false `verdict`.
     pub(super) fn start<B: C55xBus>(
         bd: &Bundle<B>,
@@ -194,8 +244,10 @@ impl BundleState {
     ) -> BundleState {
         BundleState {
             bpc: bd.a.pc,
+            first: BundleState::place(&bd.a),
             next: bd.next,
             loop_last: pre.map(|(f, _, _)| usize::from(f != Field::BRC0)),
+            loop_on: pre.map(|(_, _, on)| on),
             io: IoState {
                 inert: matches!(verdict, Some((Val::C(0), _))),
                 ..IoState::default()
@@ -207,10 +259,11 @@ impl BundleState {
 }
 
 impl Tx {
-    pub(super) fn new(opts: FrontOptions, snap: &Regs) -> Tx {
+    pub(super) fn new(opts: FrontOptions, facts: CoreFacts, snap: &Regs) -> Tx {
         Tx {
             b: Builder::new(&KEY_FIELDS),
             opts,
+            facts,
             m: Vec::new(),
             cur: 0,
             op_pc: 0,
@@ -228,6 +281,9 @@ impl Tx {
             xcc_next: None,
             io_bundles: 0,
             io_loop: false,
+            long_far: false,
+            single_at_end: false,
+            lasts_ahead: false,
             budget_checks: Vec::new(),
             marks: Vec::new(),
             static_cycles: Vec::new(),
@@ -485,6 +541,10 @@ impl Tx {
                 Wr::Mem(a, v, Some(d)) => Wr::Mem(a, v, Some(self.b.and(c, d))),
                 w @ Wr::Port(..) => {
                     self.bundle.io.fail = Some("a port write under a condition");
+                    w
+                }
+                w @ Wr::Far(..) => {
+                    self.bundle.io.fail = Some("another page's word written under a condition");
                     w
                 }
             };

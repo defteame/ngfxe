@@ -24,10 +24,10 @@ import {
 
 import { Skeleton } from "@ngfxe/ui-kit/components/form";
 import { List, ListButton } from "@ngfxe/ui-kit/components/list";
-import { formatSize } from "@ngfxe/ui-kit/format";
 
 import type { FileGroup, PersonalList } from "../../core/types";
 import { ALL_FILES, ALL_FILES_WORDS, groupName, listName, LISTS, tally, type Tally } from "../../model/files/listing";
+import { filesSize } from "../../model/files/memoryCard";
 import { heldOf } from "../../model/files/personal";
 import { listingWords, NO_FILE_SYSTEM, START_FOR_LISTS } from "../../model/files/words";
 import { ShowPrebuilt } from "./ShowPrebuilt";
@@ -52,7 +52,7 @@ export const LIST_ICONS: Record<PersonalList, LucideIcon> = {
 };
 
 /** What a kind holds, at its row's end. */
-const held = (t: Tally) => (t.files === 0 ? "None" : `${t.files} · ${formatSize(t.bytes)}`);
+const held = (t: Tally) => (t.files === 0 ? "None" : `${t.files} · ${filesSize(t.bytes)}`);
 
 /** `end`: what it holds (empty: not read yet); null: it is being read. */
 function Row({

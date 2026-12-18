@@ -19,7 +19,7 @@
 //! **Never a step of the gate**: nothing in `validate`, a hook or a test reads the originals folder; this command runs
 //! only when a person names the folder.
 //!
-//! `assets attribution [--check]` ([`attribution`], a step of the gate) writes the assets' `ATTRIBUTION.tsv` from the
+//! `assets attribution [--check]` ([`attribution`], a step of the gate) writes the assets' `ATTRIBUTION.yaml` from the
 //! records; `skins take` ([`take`]) writes a corrected skin package back over its built-in, and the attribution with
 //! it.
 

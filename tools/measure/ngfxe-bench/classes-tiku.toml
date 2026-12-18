@@ -15,28 +15,28 @@
 # `ngfxe run` writes its snapshot and a second run to the same step must equal it section for section.
 #
 # The node runs both DSPs on their own code, so every class names `--dsp lle` (reported with LLE mode's classes). The
-# MCU sleeps once its idle task may (the idle gate): at idle from about 390 M, while one sleep veto holds it awake from
+# MCU sleeps once its idle task may (the idle gate): at idle from about 490 M, while one sleep veto holds it awake from
 # the idle screen until then. Real time is 26 M steps a guest second.
 # A class runs on the build's die and the NAND beside it, the factory's first boot's, camped on the default cell. The
-# call is the network's call at 300 M, answered with Send at 380 M (the radio's trial's timing) and held in the snapshot;
+# call is the network's call at 420 M, answered with Send at 500 M (the radio's trial's timing) and held in the snapshot;
 # a Java game comes with the node's apps.
 
 [held.tiku-idle]
 build = "rh12-v0550"
-steps = "300M"
+steps = "420M"
 
-# the call in: the network calls at 300 M, the phone rings, Send answers it; held in the call
+# the call in: the network calls at 420 M, the phone rings, Send answers it; held in the call
 [held.tiku-call]
 build = "rh12-v0550"
-steps = "420M"
-keys = ["380M:send"]
-prep = ["--call-in", "300M:+15551234"]
+steps = "540M"
+keys = ["500M:send"]
+prep = ["--call-in", "420M:+15551234"]
 
 [class.tiku-boot]
-title = "boot: 6230 05.50 from power-on to its idle screen (drawn at 281 M), 11.5 guest seconds"
+title = "boot: 6230 05.50 from power-on to its idle screen (drawn at 397 M), 15.8 guest seconds"
 build = "rh12-v0550"
 args = ["--dsp", "lle"]
-steps = "300M"
+steps = "410M"
 
 [class.tiku-idle]
 title = "idle: 6230 05.50 at its idle screen, 10 guest seconds"

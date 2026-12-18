@@ -35,7 +35,8 @@ const RECORD: &str = "boot-layout.tsv";
 /// landmark set `ngfxe run` resolves).
 fn open(die: &std::path::Path, points: &[u64]) -> Result<Session, Failed> {
     let pts: Vec<String> = points.iter().map(u64::to_string).collect();
-    let o = ngfxe_args::native::parse_run([
+    let image = std::fs::read(die).map_err(fail)?;
+    let mut args = vec![
         "ngfxe run".to_owned(),
         "--flash".to_owned(),
         die.display().to_string(),
@@ -46,13 +47,19 @@ fn open(die: &std::path::Path, points: &[u64]) -> Result<Session, Failed> {
         // the session names its point files after it and writes none: the frontend would
         "--snapshot-out".to_owned(),
         "s.snap".to_owned(),
-    ])
-    .map_err(|e| fail(format!("the boot leg's options: {e}")))?;
-    let inputs = SessionInputs {
-        image: Some(Ok(std::fs::read(die).map_err(fail)?)),
+    ];
+    // a die whose MCU lays its DSP's program into the shared banks (the later DSP head, the 2300's) runs on the one
+    // fabric: the stand-in's map holds no banks, and its MCU stops at its first write to them
+    if ngfxe_fw_mcu::dsp::late::list_of(&image).is_some() {
+        args.extend(["--dsp".to_owned(), "lle".to_owned()]);
+    }
+    let o = ngfxe_args::native::parse_run(args).map_err(|e| fail(format!("the boot leg's options: {e}")))?;
+    let mut inputs = SessionInputs {
+        image: Some(Ok(image)),
         builtin_signatures: true,
         ..SessionInputs::default()
     };
+    ngfxe_tests::session::lay_beside(&o, &mut inputs);
     Session::open(o, inputs).map_err(|e| fail(format!("the session does not open: {:?}", e.lines)))
 }
 
@@ -136,7 +143,8 @@ fn boot(build: &'static str, c: &mut Checks) -> Result<(), Failed> {
 }
 
 fn main() {
-    // the session opens with its default DSP, the stand-in, so only the builds it covers: the first DSP generation's
+    // Keep the recorded selection. The session opens with the board's default DSP, the stand-in, so only the builds it
+    // covers: the first DSP generation's (a die with the later DSP head opens on its own code, `open`)
     let trials: Vec<Trial> = ngfxe_tests::builds()
         .trialled()
         .selected()

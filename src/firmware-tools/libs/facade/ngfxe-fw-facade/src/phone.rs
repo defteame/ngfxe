@@ -5,10 +5,11 @@
 //! - The formats: [`DCT4_NOR`], a DCT-4 phone's whole NOR image, whose views are `@fm` (the FileManager's files),
 //!   `@cnt` (the bytes of the FAT volume in a sector store), `@pmm` (the permanent memory's live records, named
 //!   `<id>/<sub>` and a piece `<id>/<sub>.<n>`), `@window` (the language or content pack) and `@mcu` (a NOR as read off
-//!   the chip, its MCU in the stored form, is [`crate::nor`]'s, and its view `@die` is such an image); and [`FAT`], a
+//!   the chip, its MCU in the stored form, is [`crate::nor`]'s, and its view `@die` is such an image); [`NAND`], a phone's NAND with its volume at `@cnt`; and [`FAT`], a
 //!   FAT volume's files. What the flash still holds of what is no more has views of its own, where there is any:
-//!   `@fm:all` (the files with the deleted ones and the older copies), `@pmm:history` and `@cnt:history` (the records
+//!   `@fm:all` and `@cnt:all` (the files with the deleted ones and the older copies), `@pmm:history` and `@cnt:history` (the records
 //!   and the sectors no longer live, by their address).
+//! - [`Flash`]: a phone of one memory or two, as the tables read it. A NAND is one phone with the NOR of its name.
 //! - [`tables`]: every file of every store with its facts and its node's path, the records and the pages they are in, every
 //!   file in one zip.
 //! - [`structure`]: what each byte of an image is.
@@ -17,6 +18,7 @@
 //! Everything in `@fm`, `@cnt` and `@pmm` is a person's, so its class is unit data.
 
 pub mod compare;
+mod flash;
 pub mod structure;
 pub mod tables;
 
@@ -25,6 +27,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use ngfxe_bytes::{Memory, Source, Window};
+use ngfxe_fmt_cnt::nand::Kept;
 use ngfxe_fmt_fat::{Limits, Volume};
 use ngfxe_fmt_pm::store::{FRAG_SIMPLE, Fate, RecordRow, dead};
 use ngfxe_fmt_pm::{Space, scan};
@@ -32,17 +35,19 @@ use ngfxe_fw_core::entry::{Entry, EntryOrigin, EntrySource, Name, PartRef};
 use ngfxe_fw_core::format::{Candidate, Container, Format, Probe, ProbeFit, ViewContent, ViewDesc};
 use ngfxe_fw_core::read::read_all;
 use ngfxe_fw_core::{Error, FacetKind, FacetSet, FormatId, OpCtx, Privacy};
-use ngfxe_fw_mcu::DCT4_LINK_BASE;
 use ngfxe_fw_mcu::header::McuHeader;
 use ngfxe_fw_media::{EntryId, History, Layout, MAX_DEPTH, MAX_ENTRIES, Media, Piece, Store};
 use ngfxe_fw_vfs::path::{render_entry, render_view};
 
 pub use compare::{Side, compare};
+pub use flash::{Flash, NAND_ENDING};
 pub use structure::Image;
 pub use tables::{archive, files, records};
 
 /// A DCT-4 phone's whole NOR image.
 pub const DCT4_NOR: FormatId = FormatId::new(ngfxe_fw_proto::phone::DCT4_NOR);
+/// A phone's NAND.
+pub const NAND: FormatId = FormatId::new(ngfxe_fw_proto::phone::NAND);
 /// A FAT volume with 12- or 16-bit tables.
 pub const FAT: FormatId = FormatId::new("phone.fat");
 
@@ -58,13 +63,15 @@ const ALL: &str = "all";
 /// The argument of a store's view that lists what is no longer live in it.
 const HISTORY: &str = "history";
 
+/// The largest NAND read: the 6230's is 8.25 MiB with its spare bytes.
+const NAND_MAX: u64 = 64 << 20;
 /// The largest FAT volume read.
 const VOLUME_MAX: u64 = 64 << 20;
 
 /// The formats here.
 #[must_use]
 pub fn formats() -> Vec<Box<dyn Format>> {
-    vec![Box::new(Dct4Nor), Box::new(FatVolume)]
+    vec![Box::new(Dct4Nor), Box::new(PhoneNand), Box::new(FatVolume)]
 }
 
 /// What a reader refused a node of `format` for.
@@ -242,6 +249,33 @@ fn file_manager(src: &Source, media: &Media<'_>, history: Option<&History<'_>>) 
     out
 }
 
+/// The files of the volume in `media`, read from `src`, with those that are no more: none where it has none.
+fn volume_all(src: &Source, media: &Media<'_>, history: &History<'_>) -> Listing {
+    let mut out = Listing::new(src);
+    if !history.entries().iter().any(|e| e.store == Store::Fat) {
+        return out;
+    }
+    let (folders, files) = steps(media, Store::Fat, Some(history));
+    for f in &folders {
+        out.folder(f);
+    }
+    let own = |bytes: Vec<u8>, pieces: &[Piece]| {
+        let part = |p: &Piece| (PartRef::SelfSource, span(&p.range), p.at);
+        Bytes::Own(Memory::source(bytes), pieces.iter().map(part).collect())
+    };
+    for e in media.entries().iter().filter(|e| e.store == Store::Fat) {
+        let Some(path) = files.get(&e.id.0) else { continue };
+        let bytes = media.read(e.id).ok().map(|b| own(b.into_owned(), &media.pieces(e.id)));
+        out.file(path, e.size, bytes);
+    }
+    for e in history.entries().iter().filter(|e| e.store == Store::Fat) {
+        let Some(path) = files.get(&e.id.0) else { continue };
+        let bytes = history.read(e.id).map(|b| own(b.to_vec(), history.pieces(e.id)));
+        out.file(path, e.size, bytes);
+    }
+    out
+}
+
 /// A record's reference: `158/73`, a piece's `158/73.2`.
 fn record_name(id: u16, sub: u16, fraglink: u8) -> String {
     if fraglink == FRAG_SIMPLE {
@@ -256,38 +290,43 @@ fn address_name(addr: u32) -> String {
     format!("0x{addr:08X}")
 }
 
-/// The data of `r` in an image.
-fn payload(r: &RecordRow) -> Range<u64> {
-    let at = u64::from(r.payload_addr().saturating_sub(DCT4_LINK_BASE));
+/// The data of `r` in an image whose first byte is at `base`.
+fn payload(r: &RecordRow, base: u32) -> Range<u64> {
+    let at = u64::from(r.payload_addr().saturating_sub(base));
     at..at.saturating_add(u64::from(r.len))
 }
 
 /// The records of `image` in use, whose parts are `layout`'s, read from `src`; and those no longer in use, by their address.
 fn permanent_memory(src: &Source, image: &[u8], layout: &Layout) -> (Listing, Listing) {
-    let space = Space::flat(DCT4_LINK_BASE, image);
+    let space = Space::of(layout.geometry.form.order, layout.base, image);
     let (mut live, mut history) = (Listing::new(src), Listing::new(src));
     for r in scan(&space, &layout.geometry, 0).in_use() {
         let name = record_name(r.id, r.sub, r.fraglink);
-        live.file(&name, u64::from(r.len), Some(Bytes::At(payload(r))));
+        live.file(&name, u64::from(r.len), Some(Bytes::At(payload(r, layout.base))));
     }
     for r in dead(&space, &layout.geometry, 0)
         .iter()
         .filter(|r| r.fate() != Fate::Reserved)
     {
-        history.file(&address_name(r.addr), u64::from(r.len), Some(Bytes::At(payload(r))));
+        history.file(
+            &address_name(r.addr),
+            u64::from(r.len),
+            Some(Bytes::At(payload(r, layout.base))),
+        );
     }
     (live, history)
 }
 
-/// The sectors no longer live in the sector store of `image` at `area`, by their address.
-fn old_sectors(src: &Source, image: &[u8], area: &Range<usize>) -> Listing {
+/// The sectors no longer live in the sector store of `image` at `area`, by their address (the image's first byte is at
+/// `base`).
+fn old_sectors(src: &Source, image: &[u8], area: &Range<usize>, base: u32) -> Listing {
     let mut out = Listing::new(src);
     let store = image.get(area.clone()).and_then(ngfxe_fmt_cnt::Store::read);
     for slot in store.iter().flat_map(ngfxe_fmt_cnt::Store::dead) {
         let data = slot.data();
         let placed = data.start.saturating_add(area.start)..data.end.saturating_add(area.start);
         let addr = u32::try_from(slot.at.saturating_add(area.start)).unwrap_or(u32::MAX);
-        let name = address_name(addr.saturating_add(DCT4_LINK_BASE));
+        let name = address_name(addr.saturating_add(base));
         out.file(&name, placed.len() as u64, Some(Bytes::At(span(&placed))));
     }
     out
@@ -349,12 +388,17 @@ impl Format for Dct4Nor {
                 Candidate::new(self.id(), 90, ProbeFit::Exact)
                     .because("a DCT-4 MCU's header at the start of a whole chip", head),
             );
+        } else if chip && Layout::little_endian(p.head) {
+            out.push(Candidate::new(self.id(), 90, ProbeFit::Exact).because(
+                "a little-endian MCU's header at the start of a whole chip",
+                Some(0..0x200),
+            ));
         }
     }
 
     fn open(&self, src: &Source, _c: &Candidate, ctx: &OpCtx<'_>) -> Result<Box<dyn Container>, Error> {
         let image = read_all(src, ctx.limits.node_bytes.min(crate::nor::CHIPS.end), "flash image")?;
-        let layout = Layout::of(&image).map_err(|e| unread(self.id(), &e))?;
+        let layout = Layout::find(&image).map_err(|e| unread(self.id(), &e))?;
         let mut out = Dct4Image {
             src: Arc::clone(src),
             descs: Vec::new(),
@@ -364,15 +408,16 @@ impl Format for Dct4Nor {
         if let Ok(media) = Media::open(&image) {
             out.add(FM, None, View::Files(Arc::new(file_manager(src, &media, None))));
             let history = media.history();
-            if !history.entries().is_empty() {
+            if history.entries().iter().any(|e| e.store == Store::FileManager) {
                 out.add_history(FM, ALL, file_manager(src, &media, Some(&history)));
             }
             if let Some(v) = media.volume() {
                 out.add(CNT, None, View::Own(Memory::source(v.to_vec())));
+                out.add_history(CNT, ALL, volume_all(src, &media, &history));
             }
         }
         if let Some(area) = &layout.sectors {
-            out.add_history(CNT, HISTORY, old_sectors(src, &image, area));
+            out.add_history(CNT, HISTORY, old_sectors(src, &image, area, layout.base));
         }
         let (live, history) = permanent_memory(src, &image, &layout);
         out.add(PMM, None, View::Files(Arc::new(live)));
@@ -420,6 +465,58 @@ impl Container for Dct4Image {
                 container: Some(Box::new(Shared(Arc::clone(l)))),
             },
         })
+    }
+}
+
+/// A phone's NAND ([`NAND`]).
+struct PhoneNand;
+
+/// The copies of the NAND's sectors that are no longer live, by their place.
+fn old_pages(src: &Source, nand: &[u8]) -> Listing {
+    let mut out = Listing::new(src);
+    let store = ngfxe_fmt_cnt::nand::Store::read(nand);
+    for block in store.iter().flat_map(ngfxe_fmt_cnt::nand::Store::blocks) {
+        for c in block.copies.iter().filter(|c| c.kept != Kept::Live) {
+            let place = c.data();
+            out.file(
+                &address_name(u32::try_from(c.at).unwrap_or(u32::MAX)),
+                place.len() as u64,
+                Some(Bytes::At(span(&place))),
+            );
+        }
+    }
+    out
+}
+
+impl Format for PhoneNand {
+    fn id(&self) -> FormatId {
+        NAND
+    }
+
+    fn probe(&self, p: &Probe<'_>, out: &mut Vec<Candidate>) {
+        let block = ngfxe_fmt_cnt::nand::BLOCK;
+        let whole = p.len.is_multiple_of(block as u64) && p.len <= NAND_MAX;
+        // a unit's header at the start of one of its first blocks (the first is the bad blocks' or erased)
+        let unit = p.head.chunks(block).any(|b| b.starts_with(b"SSR200"));
+        if whole && unit {
+            out.push(Candidate::new(self.id(), 85, ProbeFit::Exact).because("a sector store's unit in a NAND", None));
+        }
+    }
+
+    fn open(&self, src: &Source, _c: &Candidate, ctx: &OpCtx<'_>) -> Result<Box<dyn Container>, Error> {
+        let nand = read_all(src, ctx.limits.node_bytes.min(NAND_MAX), "NAND")?;
+        let media = Media::open_nand(&nand).map_err(|e| unread(self.id(), &e))?;
+        let mut out = Dct4Image {
+            src: Arc::clone(src),
+            descs: Vec::new(),
+            views: Vec::new(),
+        };
+        if let Some(v) = media.volume() {
+            out.add(CNT, None, View::Own(Memory::source(v.to_vec())));
+        }
+        out.add_history(CNT, ALL, volume_all(src, &media, &media.history()));
+        out.add_history(CNT, HISTORY, old_pages(src, &nand));
+        Ok(Box::new(out))
     }
 }
 

@@ -37,4 +37,8 @@ public final class String {
     public static native String valueOf(long l);
 
     public static native String valueOf(boolean b);
+
+    public native String toUpperCase();
+
+    public native String trim();
 }

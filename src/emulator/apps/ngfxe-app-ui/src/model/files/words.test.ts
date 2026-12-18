@@ -11,6 +11,8 @@ import {
   deletedKept,
   deletedKinds,
   deleteWords,
+  instanceHolds,
+  unitsKept,
   eventWhen,
   lastReadWords,
   listedWords,
@@ -19,6 +21,7 @@ import {
   momentWords,
   phoneDate,
   readingWords,
+  recoverable,
   repeatWords,
   saveAllWords,
   savedGoes,
@@ -125,9 +128,20 @@ it("a delete asks by the names of a few files or by how many of each kind, and s
     "Delete 8 files from the phone?",
     "4 photos, 1 video, 1 sound and 2 apps and games.",
   ]);
-  expect([deletedKept(1), deletedKept(2)]).toEqual([
+  expect([deletedKept([f("a")]), deletedKept(three)]).toEqual([
     "Snapshots taken before keep it, and it can still be recovered from the phone's memory.",
     "Snapshots taken before keep them, and they can still be recovered from the phone's memory.",
+  ]);
+  // on the memory card: deleted from the card, and recovered from it; on both, from both
+  const song = { ...f("Song.mp3", "sounds"), folder: ["Memory card", "Music files"] };
+  const photo = { ...f("Image001.jpg"), folder: ["Gallery", "Images"] };
+  expect([deleteWords([song]), deletedKept([song])]).toEqual([
+    "Delete Song.mp3 from the memory card?",
+    "Snapshots taken before keep it, and it can still be recovered from the memory card.",
+  ]);
+  expect([deleteWords([song, photo]), deletedKept([song, photo])]).toEqual([
+    "Delete Song.mp3 and Image001.jpg from the phone and its memory card?",
+    "Snapshots taken before keep them, and they can still be recovered from the phone's memory and its memory card.",
   ]);
   const left: Listed = { ...f("a"), id: "a", kind_by: "magic", size: 1, marks: [], folder: [], crc: 1 };
   expect([undeletable([]), savedGoes([left])]).toEqual([null, null]);
@@ -238,4 +252,29 @@ it("a calendar entry says when, how often and when the phone calls", () => {
     "Alarm 2 h before",
     "Alarm 1 day before",
   ]);
+});
+
+it("an exported instance says its memory cards go along, and that files deleted can be recovered from them", () => {
+  expect(instanceHolds("My 6230", 0)).toBe(
+    "My 6230 as one file, with its memory and its settings. Import it to have the phone back.",
+  );
+  expect(instanceHolds("My 6230", 1)).toBe(
+    "My 6230 as one file, with its memory, its memory card and its settings. Import it to have the phone back.",
+  );
+  expect(instanceHolds("My 6230", 2)).toBe(
+    "My 6230 as one file, with its memory, its memory cards and its settings. Import it to have the phone back.",
+  );
+  expect([recoverable(0), recoverable(1), recoverable(2)]).toEqual([
+    "Files deleted on the phone can still be recovered from its memory.",
+    "Files deleted on the phone can still be recovered from its memory and its memory card.",
+    "Files deleted on the phone can still be recovered from its memory and its memory cards.",
+  ]);
+});
+
+it("keeps every number on one line with its unit", () => {
+  const nb = String.fromCharCode(0xa0);
+  expect(unitsKept("The files need 40.0 MB and the memory card has 27.7 MB free.")).toBe(
+    `The files need 40.0${nb}MB and the memory card has 27.7${nb}MB free.`,
+  );
+  expect(unitsKept("512 B, 14.3 KB, 1.2 GB; 3 files")).toBe(`512${nb}B, 14.3${nb}KB, 1.2${nb}GB; 3 files`);
 });

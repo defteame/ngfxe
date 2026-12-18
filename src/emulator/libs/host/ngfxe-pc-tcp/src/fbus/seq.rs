@@ -10,8 +10,8 @@ use std::time::Duration;
 
 use ngfxe_pc::fbus::seq as pc;
 pub use ngfxe_pc::fbus::seq::{
-    AckTiming, AnswerTiming, BadChecksum, Conformance, Exchange, GammuIdentity, GnokiiIdentity, Refusal, Segmentation,
-    SmsRead, WriteResult,
+    AckTiming, AnswerTiming, BadChecksum, Conformance, Exchange, GammuIdentity, GnokiiIdentity, LongRequest, Refusal,
+    SMS_FOLDER_LIST, Segmentation, SmsRead, WriteResult,
 };
 
 use super::decode::PhonebookEntry;
@@ -84,9 +84,9 @@ pub fn read_sms<W: Wire>(link: &mut Link<W>) -> Result<SmsRead, Error> {
 ///
 /// # Errors
 ///
-/// [`Error::NoAnswer`] when the folder list went unanswered.
-pub fn conformance<W: Wire>(link: &mut Link<W>) -> Result<Conformance, Error> {
-    link.run(|l| Box::pin(pc::conformance(l)))
+/// [`Error::NoAnswer`] when `long` went unanswered.
+pub fn conformance<W: Wire>(link: &mut Link<W>, long: Option<LongRequest>) -> Result<Conformance, Error> {
+    link.run(|l| Box::pin(pc::conformance(l, long)))
 }
 
 /// The phone made ready for any tool, whatever the last one left behind ([`ngfxe_pc::fbus::seq::reset`]).

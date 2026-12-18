@@ -158,7 +158,7 @@ pub const BLOCKS: &[Block] = &[
     row(0x0C34_8200, 0x50, "PUP", H, Answer::Pup),
     row(0x0C34_8300, 0x0C, "CODER", H, Answer::Coder),
     row(0x0C34_8400, 0x5A, "UIF", H, Answer::Uif),
-    row(0x0C34_8500, 0x8E, "ACCIF", H, Answer::Accif),
+    row(ACCIF, 0x8E, "ACCIF", H, Answer::Accif),
     row(0x0C34_8600, 0x16, "RXM", H, Answer::Latches(1)),
     row(0x0C34_8700, 0x16, "SCU", H, Answer::Scu),
     row(0x0C34_8800, 0x16, "SIMIF", H, Answer::Simif),
@@ -225,6 +225,8 @@ pub const BLOCKS: &[Block] = &[
 
 /// The on-chip ROM's base \[C:fw: the first megabyte of the MMU's section 192 and the service entries near its top\].
 pub const ROM_BASE: u32 = 0x0C00_0000;
+/// ACCIF, the 2G body's accessory block.
+pub const ACCIF: u32 = 0x0C34_8500;
 /// The first DSP window: the A-DSP's lower piece \[D: the walk of the loaders\].
 pub const ADSP_LO: u32 = 0x0C09_0000;
 /// The C-DSP's window, onto its bytes `0x800000`–`0x83FFFF` \[D\].

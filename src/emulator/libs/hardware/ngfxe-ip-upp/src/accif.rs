@@ -714,6 +714,15 @@ impl Accif {
     pub const fn ir_byte_ticks(&self) -> u64 {
         self.byte_ticks_at(self.reg[(IRBRSR >> 1) as usize], 0x40A9)
     }
+
+    /// Machine ticks one byte of TIKU's third port takes at the LBRSR rate, read as FBRSR is \[C:fw: 05.50's rates for
+    /// the port, `0x54AB20`: 0x4001 for 1.3 Mbit/s, 0xC001 for 921.6 kbit/s, 0x8003 for 460.8 kbit/s\]; 0x0014, the
+    /// value its driver writes first, while LBRSR reads 0 \[S\]. The block itself does nothing with the port: its node
+    /// does.
+    #[must_use]
+    pub const fn l_byte_ticks(&self) -> u64 {
+        self.byte_ticks_at(self.reg[(LBRSR >> 1) as usize], 0x0014)
+    }
 }
 
 impl Device for Accif {
@@ -801,7 +810,7 @@ impl Device for Accif {
 
 // The fast infrared block and the third port ("L"), named as in Nokia's register tool (TIKU's "TikuEdge v1.1", the
 // UPP's offsets): storage only. TIKU's firmware drives them for the 6230's 1.152 Mbit/s infrared and its Bluetooth
-// chip's port.
+// chip's port, whose rings TIKU's node models (`ngfxe-node-tiku`'s `bluetooth`).
 
 /// ACCIFFIRRXR: fast infrared's received word (read-only in the tool).
 pub const FIRRXR: u32 = 0x2E;

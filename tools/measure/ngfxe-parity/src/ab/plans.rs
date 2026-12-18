@@ -208,7 +208,7 @@ mod tests {
     #[test]
     fn the_table_is_the_trials() {
         assert_eq!(all().len(), 5);
-        assert_eq!(builds().len(), 9, "forty-five plans: five on nine builds");
+        assert_eq!(builds().len(), 11, "fifty-five plans: five on eleven builds");
         assert!(all().iter().all(|w| !w.name().is_empty()));
     }
 }

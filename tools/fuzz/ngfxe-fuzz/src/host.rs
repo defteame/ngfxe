@@ -203,11 +203,42 @@ pub fn images(data: &[u8]) {
     );
 }
 
+/// How many flash images a registry's index and its part `named` list, read as a program that runs phones of more than
+/// one medium, of the lay `test-lay`, reads them.
+pub(crate) fn flash_images(index: &[u8], named: &ngfxe_registry::PartRef, part: &[u8]) -> Option<usize> {
+    use ngfxe_images::listing::{Reads, add_part, read};
+    let lays = [ngfxe_images::offer::Lay {
+        procedure: "test-lay".to_owned(),
+        by: ngfxe_images::offer::This {
+            factory: 2,
+            machine_behaviour: 9,
+        },
+    }];
+    let reads = Reads {
+        lays: &lays,
+        ..Reads::ONE
+    };
+    let mut l = read(index, reads).ok()?;
+    add_part(&mut l, named, part, reads).ok()?;
+    Some(l.manifest.images.len())
+}
+
 /// A registry's index and a part it names (`ngfxe_registry::Index::read`, `ngfxe_registry::read::read_part`), as a
 /// person adds a registry: the bytes up to a NUL the index, the rest a part it may name (its size and SHA-256 those of
-/// the bytes). An index that reads writes its JSON, which reads back to the same index.
+/// the bytes). An index that reads writes its JSON, which reads back to the same index. Its flash images are read of both
+/// (`ngfxe_images::listing`), as a program that runs the phones of more than one medium reads them.
 pub fn registry(data: &[u8]) {
     let (index, part) = split_nul(data);
+    let named = ngfxe_registry::PartRef {
+        url: "part.json".to_owned(),
+        size: part.len() as u64,
+        sha256: ngfxe_digest::sha256_hex(part).to_string(),
+        title: String::new(),
+        kinds: Vec::new(),
+        products: Vec::new(),
+        count: None,
+    };
+    let _ = flash_images(index, &named, part);
     let Ok(mut read) = ngfxe_registry::Index::read(index) else {
         return;
     };
@@ -218,14 +249,5 @@ pub fn registry(data: &[u8]) {
         text,
         "an index's JSON did not read back to itself"
     );
-    let named = ngfxe_registry::PartRef {
-        url: "part.json".to_owned(),
-        size: part.len() as u64,
-        sha256: ngfxe_digest::sha256_hex(part).to_string(),
-        title: String::new(),
-        kinds: Vec::new(),
-        products: Vec::new(),
-        count: None,
-    };
     let _ = ngfxe_registry::read_part(part, &named, &mut read);
 }

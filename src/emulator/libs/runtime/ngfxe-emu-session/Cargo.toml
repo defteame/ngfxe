@@ -34,6 +34,8 @@ ngfxe-emu-spec = { workspace = true }
 # probe configuration and the report data of the probes, --watch-pc and the outputs
 ngfxe-emu-instruments = { workspace = true }
 ngfxe-desc = { workspace = true }
+# whether a memory card's file beside a die holds a card
+ngfxe-card = { workspace = true }
 # SHA-256 keys a replay's image and inputs (`replay::sha256`); FNV-1a-64 identities
 ngfxe-digest = { workspace = true }
 # the built-in sounds' identities, which a host's answer is checked against (the hosts decode)

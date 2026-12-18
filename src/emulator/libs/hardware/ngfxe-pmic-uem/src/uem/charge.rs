@@ -6,8 +6,15 @@
 use super::*;
 
 impl Uem {
-    pub(super) fn charge_switch_at(&self, now: Option<u64>) -> (bool, u32) {
+    /// `CharCtrlR` as the charge switch takes it: with the 1 Hz bit set on a part that has that rate alone
+    /// ([`Backend::slow_pwm_only`]).
+    pub(super) fn char_ctrl(&self) -> u16 {
         let c = self.reg[0x0D];
+        if self.backend.slow_pwm_only() { c | cha::HZ1 } else { c }
+    }
+
+    pub(super) fn charge_switch_at(&self, now: Option<u64>) -> (bool, u32) {
+        let c = self.char_ctrl();
         let mut avg = 0u32;
         let mut on = false;
         if self.charger_present && self.power_mode == mode::PWR_ON && c & cha::PWM != 0 && c & cha::SWOFF == 0 {

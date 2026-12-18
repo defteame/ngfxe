@@ -9,6 +9,7 @@
 //! | `KeyWire::Line { port, bit }` | one line of the UIF's keypad ports, grounded while the key is held |
 //! | `KeyWire::Pin { bank, line }` | a PDA GPIO line (`KeyWire::pin_index`) switched to ground: low pressed, high released \[D: an open switch reads high through its pull-up\]; no board of the family wires one, and 05.50 reads neither GPIO bank after boot \[C:run\] |
 //! | `KeyWire::Pmic(Pwronx)` | the power chip's power key |
+//! | `KeyWire::Pmic` of a plug | the charger's jack, the accessory connector or the SIM holder (`crate::plugs`) |
 //!
 //! A line key grounds one of the UIF's held lines (`ngfxe_ip_upp::uif::Uif::ground`, as the UPP node drives the 3220's
 //! Left and Right): a press latches in the port's edge register and raises the keypad interrupt \[C:fw: 05.50's
@@ -31,12 +32,15 @@ use ngfxe_emu_core::build::NodeRefusal;
 use ngfxe_emu_core::surface::Applied;
 
 use crate::TikuNode;
+use crate::plugs::{self, Plug};
 
 /// A key's wire as the node drives it.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub(crate) enum KeyLine {
     /// The power chip's power key.
     Power,
+    /// A plug, or a headset's button (`crate::plugs`).
+    Plug(Plug),
     /// A position of the UIF's matrix.
     Matrix {
         /// The column: a port 0 line.
@@ -82,12 +86,10 @@ pub(crate) fn keys(n: &ResolvedNode) -> Result<Vec<(u16, KeyLine)>, NodeRefusal>
                     return Err(refuse(key, format!("is at ({col}, {row}), past the UIF's matrix")));
                 }
                 KeyWire::Pmic(PmicInput::Pwronx) => KeyLine::Power,
-                KeyWire::Pmic(p) => {
-                    return Err(refuse(
-                        key,
-                        format!("is the power chip's input {p:?}, which the TIKU node does not read"),
-                    ));
-                }
+                KeyWire::Pmic(PmicInput::Charger) => KeyLine::Plug(Plug::Charger),
+                KeyWire::Pmic(PmicInput::Headset) => KeyLine::Plug(Plug::Headset),
+                KeyWire::Pmic(PmicInput::Hook) => KeyLine::Plug(Plug::Hook),
+                KeyWire::Pmic(PmicInput::SimOut) => KeyLine::Plug(Plug::SimOut),
                 KeyWire::Pin { .. } => match wire.pin_index(ngfxe_ip_wd2::gpio::LINES) {
                     Some(l) if l < GPIO_LINES => KeyLine::Gpio { line: l as u8 },
                     _ => return Err(refuse(key, String::from("is on a pin past the PDA GPIO's two banks"))),
@@ -109,8 +111,12 @@ pub(crate) fn keys(n: &ResolvedNode) -> Result<Vec<(u16, KeyLine)>, NodeRefusal>
 impl TikuNode {
     /// Drives key `line`, pressed when `down`.
     pub(crate) fn press(&mut self, line: KeyLine, down: bool) {
+        if let KeyLine::Plug(p) = line {
+            self.move_plug(p, down);
+        }
         let f = &mut *self.fab;
         match line {
+            KeyLine::Plug(_) => {}
             KeyLine::Power => f.d.uem.power_key(&mut f.cx, down),
             KeyLine::Matrix { col, row } => f.d.uif.key(&mut f.cx.fx, u32::from(col), u32::from(row), down),
             KeyLine::Line { port, bit } => f.d.uif.ground(&mut f.cx.fx, u32::from(port), u32::from(bit), down),
@@ -159,6 +165,7 @@ impl TikuNode {
 fn edge_line(line: KeyLine, down: bool, steps: u64) -> String {
     let how = if down { "down" } else { "up" };
     match line {
+        KeyLine::Plug(p) => plugs::edge_line(p, down, steps),
         KeyLine::Power => format!("KEY       step {steps} power {how}"),
         KeyLine::Matrix { col, row } => format!("KEY       step {steps} ({col},{row}) {how}"),
         KeyLine::Line { port, bit } => format!("KEY       step {steps} UIF port {port} line {bit} {how}"),

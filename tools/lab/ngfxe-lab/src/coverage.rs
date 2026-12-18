@@ -9,7 +9,8 @@
 //! - **the row differential**, the row ran from random states in each page model (`ran`), or both machines stopped
 //!   alike on every case (`stops`: a form the model does not define);
 //! - **the program differential**, the row retired inside a random program ([`PROGRAMS_COUNT`] per model and shape, the
-//!   drivers' generator and census: the default programs, interrupts everywhere and soft-dual pairs);
+//!   drivers' generator and census: the default programs, interrupts everywhere, soft-dual pairs and the other paired
+//!   execute-conditionally head);
 //! - **the pair differential**, the row ran as a parallel pair's second member ([`PAIRS_PER_ROW`] pairs a row), and a
 //!   soft-dual class's packets ran in the pair differential's cases (run again from the state they left);
 //! - **the mode matrices**, the row ran under the mode matrices;
@@ -61,9 +62,10 @@ const PROGRAMS_COUNT: u32 = 2_000;
 /// The pairs per row and page model the pair differential column counts (the fast tier's size, `c55x_rows.rs`).
 const PAIRS_PER_ROW: u32 = 64;
 
-/// The rows the program differential's programs retire in each model -- its three shapes (the default, interrupts
-/// everywhere, soft-dual pairs), the long tier's seeds, [`PROGRAMS_COUNT`] programs each -- counted by the drivers'
-/// census on the reference alone (the rows, not the comparison, which is `c55x_sequences.rs`'s).
+/// The rows the program differential's programs retire in each model -- its four shapes (the default, interrupts
+/// everywhere, soft-dual pairs, the other paired execute-conditionally head), the long tier's seeds,
+/// [`PROGRAMS_COUNT`] programs each -- counted by the drivers' census on the reference alone (the rows, not the
+/// comparison, which is `c55x_sequences.rs`'s).
 fn programs_rows(model: PageModel) -> BTreeSet<u16> {
     let one = [Config::new(model)];
     let mut out = BTreeSet::new();
@@ -71,6 +73,7 @@ fn programs_rows(model: PageModel) -> BTreeSet<u16> {
         (0xD17B_0B25 ^ 0x5EED, Sequences::DEFAULT),
         (0xD19B_0B25 ^ 0x5EED, Sequences::INTERRUPTS),
         (0xD19B_50F7 ^ 0x5EED, Sequences::SOFT_DUAL),
+        (0xD19B_9F25 ^ 0x5EED, Sequences::XCC_AFTER),
     ] {
         out.extend(program_census(&one, seed, PROGRAMS_COUNT, 8, 200, &shape).rows);
     }
@@ -94,7 +97,7 @@ fn firmware_rows() -> (BTreeMap<u16, BTreeSet<char>>, usize) {
         let family = build.program.map_or('?', |p| p.letter());
         let img = std::fs::read(&path).unwrap();
         let d = dsp_image(&img).unwrap();
-        let program = Program::new(Flash::of(&img).unwrap(), &d.boot.sections);
+        let program = Program::of(Flash::of(&img).unwrap(), &d.boot);
         let seeds: Vec<u32> = d.vectors.iter().map(|v| v.target).collect();
         let (reach, _) = descend_with_tables(&program, &seeds, &Options::LEAD3, d.boot.cinit.as_ref());
         let shared = |x: &ngfxe_isa_c55x::Insn| {

@@ -7,9 +7,10 @@
 use ngfxe_bytes::hex::digit;
 use ngfxe_emu_proto::options::{
     AbortAt, CellOptions, Content, FBUS_PAYLOAD_MAX, FarSpeech, FbusSend, FbusUntil, FbusWalk, Internet, JedecId,
-    MMIO_WINDOWS_MAX, MmioWindow, NetHost, NetHostEvent, PdchCoding, REWIND_SLOTS_MAX, Rewind, SNAPSHOT_AT_MAX,
-    SettingsFormat, SnapEvent, SnapshotPoint, SpeechCodec, WATCH_MAX,
+    MMIO_WINDOWS_MAX, MmioWindow, NetHost, NetHostEvent, NetTime, PdchCoding, REWIND_SLOTS_MAX, Rewind,
+    SNAPSHOT_AT_MAX, SettingsFormat, SnapEvent, SnapshotPoint, SpeechCodec, WATCH_MAX,
 };
+use ngfxe_emu_proto::sms::{PARTS_MAX, Sender, parts, sender};
 use ngfxe_emu_spec::cnum;
 use ngfxe_emu_spec::count::{parse_count, parse_count_all};
 
@@ -153,7 +154,13 @@ pub fn abort_at(spec: &str) -> Option<AbortAt> {
 /// - `content` (`adapted`, the default, or `served`: what the operator's gateway does with a page);
 /// - `poc` (`on`, `off`: the operator's push-to-talk service, which needs the internet);
 /// - `relay` (`on`, `off`: the phone's own connections to the internet through the host, which needs `internet=host`;
-///   the caller checks).
+///   the caller checks);
+/// - `stream` (`on`, `off`: the operator's streaming server, which needs the internet on a GPRS cell; the caller
+///   checks);
+/// - the network's time: `time` (`on`, the default, or `off`: MM INFORMATION carries it after each registration),
+///   `clock` (seconds since 1970-01-01 00:00 UTC, 2000 to 2099: when the network's clock starts; by default
+///   2026-01-01 00:00 UTC), `zone` (`+HH:MM` or `-HH:MM`, quarter hours from −12:00 to +14:00, daylight saving
+///   included) and `dst` (0 to 2: the hours of daylight saving the zone holds).
 pub fn net_cell(cell: &mut CellOptions, spec: &str) -> bool {
     if spec == "off" {
         cell.on = false;
@@ -175,6 +182,35 @@ pub fn net_cell(cell: &mut CellOptions, spec: &str) -> bool {
         s = after.unwrap_or("");
     }
     true
+}
+
+/// `clock=`'s value: whole decimal seconds since 1970-01-01 00:00 UTC, from 2000 to 2099.
+fn clock_seconds(v: &str) -> Option<u64> {
+    if v.is_empty() || v.len() > 10 || !v.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let t: u64 = v.parse().ok()?;
+    (NetTime::CLOCK_MIN..=NetTime::CLOCK_MAX).contains(&t).then_some(t)
+}
+
+/// `zone=`'s value: `+HH:MM` or `-HH:MM`, a whole number of quarter hours from −12:00 to +14:00, as quarter hours.
+fn zone_quarters(v: &str) -> Option<i8> {
+    let b = v.as_bytes();
+    if b.len() != 6 || b[3] != b':' || !matches!(b[0], b'+' | b'-') {
+        return None;
+    }
+    let two = |d: &[u8]| -> Option<i32> {
+        d.iter()
+            .all(u8::is_ascii_digit)
+            .then(|| i32::from(d[0] - b'0') * 10 + i32::from(d[1] - b'0'))
+    };
+    let (h, m) = (two(&b[1..3])?, two(&b[4..6])?);
+    if m % 15 != 0 || m >= 60 {
+        return None;
+    }
+    let q = (h * 60 + m) / 15 * if b[0] == b'-' { -1 } else { 1 };
+    let q = i8::try_from(q).ok()?;
+    NetTime::ZONE_Q.contains(&q).then_some(q)
 }
 
 /// One `KEY=VALUE` of `--net`.
@@ -226,6 +262,50 @@ fn net_kv(c: &mut CellOptions, k: &str, v: &str) -> bool {
                     true
                 }
                 _ => false,
+            };
+        }
+        "stream" => {
+            return match v {
+                "on" => {
+                    c.stream = true;
+                    true
+                }
+                "off" => {
+                    c.stream = false;
+                    true
+                }
+                _ => false,
+            };
+        }
+        "time" => {
+            return match v {
+                "on" => {
+                    c.time.on = true;
+                    true
+                }
+                "off" => {
+                    c.time.on = false;
+                    true
+                }
+                _ => false,
+            };
+        }
+        "clock" => {
+            return match clock_seconds(v) {
+                Some(t) => {
+                    c.time.clock = Some(t);
+                    true
+                }
+                None => false,
+            };
+        }
+        "zone" => {
+            return match zone_quarters(v) {
+                Some(q) => {
+                    c.time.zone_q = q;
+                    true
+                }
+                None => false,
             };
         }
         "content" => {
@@ -293,6 +373,7 @@ fn net_kv(c: &mut CellOptions, k: &str, v: &str) -> bool {
         "answer" if (0..=600).contains(&x) => c.answer_ms = x as u32 * 1000,
         "gprs" if x == 0 || x == 1 => c.gprs = x == 1,
         "rac" if (0..=255).contains(&x) => c.rac = x as u8,
+        "dst" if (0..=2).contains(&x) => c.time.dst = x as u8,
         "ber" if (0..=1_000_000).contains(&x) => c.air.ber_ppm = x as u32,
         "seed" if (0..=0x7FFF_FFFF).contains(&x) => c.air.seed = x as u32,
         "cs" => match PdchCoding::from_number(x) {
@@ -360,14 +441,8 @@ fn net_steps(s: &[u8]) -> Option<u64> {
     Some(v)
 }
 
-/// A TP address as the SMS encoder takes it: 1..20 digits, `+` first when international.
-fn tp_address_ok(from: &[u8]) -> bool {
-    let d = from.strip_prefix(b"+").unwrap_or(from);
-    !d.is_empty() && d.len() <= 20 && d.iter().all(u8::is_ascii_digit)
-}
-
-/// A host event of `kind`. A message's text may hold up to 160 of any byte (the encoder writes `?` for what the default
-/// alphabet lacks).
+/// A host event of `kind`. A text comes from a number or a name and takes up to [`PARTS_MAX`] messages, a call from a
+/// number ([`ngfxe_emu_proto::sms`]).
 #[must_use]
 pub fn net_host(kind: HostKind, spec: &str) -> Option<NetHostEvent> {
     let b = spec.as_bytes();
@@ -378,8 +453,7 @@ pub fn net_host(kind: HostKind, spec: &str) -> Option<NetHostEvent> {
             let (c1, c2) = (c1?, c2?);
             let at = net_steps(&b[..c1])?;
             let (from, text) = (&spec[c1 + 1..c2], &spec[c2 + 1..]);
-            // the fields' bounds: from < 22 bytes, text < 161; then the encoder's own limits
-            if from.len() >= 22 || text.len() >= 161 || !tp_address_ok(from.as_bytes()) {
+            if sender(from).is_none() || parts(text).count() > PARTS_MAX {
                 return None;
             }
             Some(NetHostEvent {
@@ -397,7 +471,7 @@ pub fn net_host(kind: HostKind, spec: &str) -> Option<NetHostEvent> {
             }
             let at = net_steps(&b[..c1])?;
             let from = &spec[c1 + 1..];
-            if from.len() >= 22 || !tp_address_ok(from.as_bytes()) {
+            if sender(from) != Some(Sender::Number) {
                 return None;
             }
             Some(NetHostEvent {
@@ -805,6 +879,71 @@ mod tests {
         }
     }
 
+    /// The streaming server: its own key, on or off, in any order; the caller judges whether the internet carries it.
+    #[test]
+    fn net_cell_takes_the_streaming_server() {
+        let mut c = CellOptions::default();
+        assert!(!c.stream);
+        assert!(net_cell(&mut c, "stream=on,gprs=1,internet=operator"));
+        assert!(c.stream && c.gprs && c.internet == Internet::Operator);
+        assert!(c.stream_on());
+        assert!(net_cell(&mut c, "stream=off"));
+        assert!(!c.stream);
+        for bad in ["stream=1", "stream=", "stream=On", "stream=yes"] {
+            assert!(!net_cell(&mut c, bad), "{bad}");
+        }
+    }
+
+    /// The network's time: on by default and off; a clock in seconds since 1970 between 2000 and 2099; a zone in
+    /// quarter hours from −12:00 to +14:00 with its sign; daylight saving of 0 to 2 hours.
+    #[test]
+    fn net_cell_takes_the_network_s_time() {
+        let mut c = CellOptions::default();
+        assert_eq!(c.time, NetTime::default());
+        assert!(c.time.on);
+        assert!(net_cell(&mut c, "time=off"));
+        assert!(!c.time.on);
+        assert!(net_cell(&mut c, "time=on,clock=1765900000,zone=+05:45,dst=1"));
+        assert_eq!(
+            c.time,
+            NetTime {
+                on: true,
+                clock: Some(1_765_900_000),
+                zone_q: 23,
+                dst: 1
+            }
+        );
+        assert!(net_cell(&mut c, "zone=-12:00,clock=946684800"));
+        assert_eq!((c.time.zone_q, c.time.clock), (-48, Some(946_684_800)));
+        assert!(net_cell(&mut c, "zone=+14:00,clock=4102444799"));
+        assert_eq!((c.time.zone_q, c.time.clock), (56, Some(4_102_444_799)));
+        assert!(net_cell(&mut c, "zone=-00:00"));
+        assert_eq!(c.time.zone_q, 0);
+        for bad in [
+            "time=1",
+            "time=",
+            "time=On",
+            "clock=",
+            "clock=946684799",
+            "clock=4102444800",
+            "clock=+1765900000",
+            "clock=0x69420000",
+            "clock=1765900000.5",
+            "zone=02:00",
+            "zone=+2:00",
+            "zone=+02:10",
+            "zone=+14:15",
+            "zone=-12:15",
+            "zone=+02-00",
+            "zone=+0200",
+            "dst=3",
+            "dst=-1",
+            "dst=",
+        ] {
+            assert!(!net_cell(&mut CellOptions::default(), bad), "{bad}");
+        }
+    }
+
     /// The burst-level network's keys: in range, whole numbers, the far end's three names.
     #[test]
     fn net_cell_takes_the_airs_keys() {
@@ -872,11 +1011,36 @@ mod tests {
             Some(5_000_000)
         );
         assert!(net_host(HostKind::Sms, "5:123:").is_some(), "an empty text");
-        for bad in ["5:abc:x", "5k:1:x", "0K:1:x", "1.5M:1:x", ":1:x", "5:1", "5::x"] {
+        let longest = "a".repeat(153 * PARTS_MAX);
+        assert!(net_host(HostKind::Sms, &format!("5:123:{longest}")).is_some());
+        assert!(
+            net_host(HostKind::Sms, &format!("5:123:{longest}a")).is_none(),
+            "a part too many"
+        );
+        assert!(
+            net_host(HostKind::Sms, &format!("5:123:{longest}").replacen('a', "ї", 1)).is_none(),
+            "UCS-2 holds less"
+        );
+        assert!(net_host(HostKind::Sms, "5:My Bank:x").is_some(), "a name");
+        assert!(net_host(HostKind::Sms, "5:My-Bank:x").is_some(), "a name with a sign");
+        for bad in [
+            "5:My€Bank:x",
+            "5:Abcdefghijkl:x",
+            "5k:1:x",
+            "0K:1:x",
+            "1.5M:1:x",
+            ":1:x",
+            "5:1",
+            "5::x",
+        ] {
             assert!(net_host(HostKind::Sms, bad).is_none(), "{bad}");
         }
         assert!(net_host(HostKind::Call, "5:1:2").is_none());
         assert!(net_host(HostKind::Call, "5:+").is_none());
+        assert!(
+            net_host(HostKind::Call, "5:MyBank").is_none(),
+            "a call comes from a number"
+        );
         assert!(net_host(HostKind::Hangup, "0").is_some());
         assert!(net_host(HostKind::Hangup, "5:").is_none());
     }

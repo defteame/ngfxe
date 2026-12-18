@@ -17,7 +17,7 @@
   "nhm7-v0620": "2f51d4c53f5bc1fedd8014e8169ccc71f1d695be8250d79cb2d14c734bd7f1ea"
  },
  "_behaviour": {
-  "nhm7-v0620": 31
+  "nhm7-v0620": 34
  },
  "alarm": {
   "*": {
@@ -439,6 +439,46 @@
    ]
   }
  },
+ "network-time-ask": {
+  "*": {
+   "alarm-item": [
+    "59B08C07795DCB14"
+   ],
+   "asks": [
+    "22E5DB77CEF007E2"
+   ],
+   "au-ask": [
+    "CFC840F4A619A057"
+   ],
+   "au-item": [
+    "025054365B005593"
+   ],
+   "au-values": [
+    "D9C76112573D0A8A"
+   ],
+   "clock-item": [
+    "6524D8CC526F93E6"
+   ],
+   "idle": [
+    "B3DC1F8A3D88A067"
+   ],
+   "idle-au": [
+    "B3DC1F8A3D88A067"
+   ],
+   "menu": [
+    "B188715B12E98C59"
+   ],
+   "settings-item": [
+    "05BC1DC4AA91338D"
+   ],
+   "time-item": [
+    "5EF618B8F627F585"
+   ],
+   "time-set": [
+    "55FB7246939DA4A2"
+   ]
+  }
+ },
  "phone-game": {
   "*": {
    "game-list": [
@@ -553,6 +593,31 @@
    ],
    "searching": [
     "308764AD77C47E75"
+   ]
+  }
+ },
+ "service-codes": {
+  "*": {
+   "h3370": [
+    "DCC353D05120017F"
+   ],
+   "h4720": [
+    "DCC353D05120017F"
+   ],
+   "idle": [
+    "B3DC1F8A3D88A067"
+   ],
+   "pccch-off": [
+    "6F23EE3ED1E64235"
+   ],
+   "s3370": [
+    "DCC353D05120017F"
+   ],
+   "s4720": [
+    "DCC353D05120017F"
+   ],
+   "version": [
+    "AF2A3B6C3A0731D9"
    ]
   }
  },

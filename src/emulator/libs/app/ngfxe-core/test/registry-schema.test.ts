@@ -26,6 +26,9 @@ interface ListingCase {
 }
 
 const cases = (raw as unknown as { listings: ListingCase[] }).listings;
+/** The cases of dies of more than one medium, each with its parts' documents. */
+const media = (raw as unknown as { media: { listings: (ListingCase & { parts: { text: string }[] })[] } }).media
+  .listings;
 const ajv = new Ajv2020({ allErrors: true, strict: false });
 const valid = ajv.compile(schema);
 
@@ -53,6 +56,29 @@ describe("the registry's JSON Schema", () => {
     // an index whose entries the reader skips breaks the schema too
     const skipping = registries.find((c) => (c.skipped?.length ?? 0) > 3);
     expect(skipping && verdict(JSON.parse(skipping.text))).not.toBe("valid");
+  });
+
+  it("takes a die of two media as the reader does, entry by entry", () => {
+    const named = (name: string) => media.find((c) => c.name === name);
+    const good = named("a die of two media in its part");
+    expect(verdict(JSON.parse(good?.text ?? ""))).toBe("valid");
+    expect(verdict(JSON.parse(good?.parts[0]?.text ?? ""))).toBe("valid");
+    const bad = named("every way a die of two media is skipped");
+    const part = JSON.parse(bad?.parts[0]?.text ?? "") as { entries: { id: string; kind: string }[] };
+    const skipped = (id: string) => bad?.skipped?.find((s) => s.startsWith(`${id}: `)) ?? null;
+    let refused = 0;
+    for (const e of part.entries) {
+      const why = skipped(e.id);
+      // what no schema can say: a lay this ngfxe does not run, a newer ngfxe, a kind of another time, a name used twice
+      if (why !== null && /none this ngfxe runs|or later|does not read|listed twice/.test(why)) continue;
+      const is = verdict({ ...part, entries: [e] });
+      if (why === null) expect(is, e.id).toBe("valid");
+      else {
+        refused++;
+        expect(is, `${e.id}: ${why}`).not.toBe("valid");
+      }
+    }
+    expect(refused).toBeGreaterThan(5);
   });
 
   it("takes a signature file and refuses a short one", () => {

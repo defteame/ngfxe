@@ -10,6 +10,7 @@ use ngfxe_testkit::synth::fat::{FatFile, FatSpec, volume};
 use ngfxe_testkit::synth::phone::{FileSpec, PhoneSpec, SECTORS_BASE, phone};
 use ngfxe_testkit::synth::pmm::{RecSpec, object};
 use ngfxe_testkit::synth::ppm::{ChunkSpec, FmanEntry, SubSpec, WindowSpec, fman_chunk, window};
+use ngfxe_testkit::synth::{little, nand};
 
 const JPEG: &[u8] = b"\xFF\xD8\xFF\xE0\0\x04JF\xFF\xDA\0\x02\x01\xFF\0\xFF\xD9";
 const GIF: &[u8] = b"GIF89a\x01\0\x01\0\0\0\0\x2C\0\0\0\0\x01\0\x01\0\0\x02\x02\x44\x01\0\x3B";
@@ -559,7 +560,10 @@ fn a_pack_s_set_is_its_files() {
         };
         PrebuiltSet::of_pack(&window(&spec)).unwrap()
     };
-    assert_eq!(set(&[a.clone(), b.clone()]), set(&[b, a]));
+    assert_eq!(set(&[a.clone(), b.clone()]), set(&[b, a.clone()]));
+    // a pack that names the drive, as the 6230's does
+    let on_drive = FmanEntry::file("C:/Gallery/", "a.gif", 0x2_0005, GIF);
+    assert_eq!(set(&[on_drive]), set(&[a]));
 }
 
 /// The 3220's Gallery: a volume in a sector store, its files beside the FileManager's.
@@ -669,4 +673,200 @@ fn a_volume_s_files_beside_the_filemanager_s() {
     let big = m.entries().iter().find(|e| e.path() == marked[0]).unwrap();
     assert!(big.marks.has(Mark::CutShort));
     assert_eq!(big.size, 3000);
+}
+
+/// The 6230: little-endian, linked at 0, its Gallery in a NAND after the NOR. The same files give the same entries as the
+/// big-endian phone's, and those of the volume are beside them, each placed in the NAND.
+#[test]
+fn a_little_endian_phone_s_files_and_its_nand_s() {
+    let gallery = volume(&FatSpec {
+        sectors: 900,
+        per_cluster: 4,
+        files: vec![
+            FatFile::new("predefgallery/predefphotos/Image001.jpg", JPEG),
+            FatFile::new("predefgallery/predefgraphics/big.bin", &[7; 3000]),
+        ],
+        scattered: true,
+    });
+    let nand = nand::store(&gallery, 60);
+    let image = little::image(&spec(), &nand);
+    let m = Media::open(&image).unwrap();
+    let big = phone(&spec());
+    let big = Media::open(&big.die).unwrap();
+    let nor: Vec<_> = m.entries().iter().filter(|e| e.store == Store::FileManager).collect();
+    assert_eq!(nor, big.entries().iter().collect::<Vec<_>>());
+    for e in nor {
+        assert_eq!(m.read(e.id), big.read(e.id), "{}", e.path());
+        assert_eq!(m.extents(e.id), big.extents(e.id), "{}", e.path());
+    }
+    let e = |path: &str| m.entries().iter().find(|e| e.path() == path).unwrap();
+    let photo = e("/predefgallery/predefphotos/Image001.jpg");
+    assert_eq!((photo.store, photo.kind.kind), (Store::Fat, Kind::Jpeg));
+    assert_eq!(m.read(photo.id).unwrap(), JPEG);
+    let long = e("/predefgallery/predefgraphics/big.bin");
+    assert_eq!(m.read(long.id).unwrap(), [7; 3000].as_slice());
+    let of_pieces: Vec<u8> = m
+        .pieces(long.id)
+        .iter()
+        .flat_map(|p| &image[p.range.clone()])
+        .copied()
+        .collect();
+    assert_eq!(of_pieces, [7; 3000]);
+    let held: usize = m.extents(long.id).iter().map(ExactSizeIterator::len).sum();
+    assert_eq!(held, (6 + 1) * 528, "six pages of bytes and one of its folder");
+    let span = m.spans().iter().find(|s| s.end == image.len()).unwrap();
+    assert_eq!(span.len(), nand.len());
+    assert!(m.extents(long.id).iter().all(|r| span.start <= r.start));
+    assert!(m.integrity().at_rest());
+    // the NOR alone: what it holds, and no more
+    let alone = Media::open(&image[..16 << 20]).unwrap();
+    assert_eq!(alone.entries().len(), 6);
+    // the files it came with are told by either image
+    let set = PrebuiltSet::of(&m);
+    assert!(m.entries().iter().all(|e| set.has(e)) && big.entries().iter().all(|e| set.has(e)));
+}
+
+/// A volume before a file was deleted and after: the file's entry marked and its first cluster taken out, its clusters free.
+/// The sectors the volume changed or gave up, by number, and the file's own.
+fn deleted_on(spec: &FatSpec, gone: &str) -> (Vec<u8>, Vec<u8>, Vec<usize>) {
+    let before = volume(spec);
+    let mut after_spec = spec.clone();
+    let f = after_spec.files.iter_mut().find(|f| f.path == gone).unwrap();
+    f.deleted = true;
+    let mut after = volume(&after_spec);
+    // the phone takes the first cluster out of the marked entry
+    let v = ngfxe_fmt_fat::Volume::open(&before).unwrap();
+    let limits = ngfxe_fmt_fat::Limits { entries: 100, depth: 8 };
+    let file = v
+        .files(&limits)
+        .into_iter()
+        .find(|f| format!("{}/{}", f.folder.join("/"), f.name) == gone)
+        .unwrap();
+    after[file.at + 26..file.at + 28].fill(0);
+    let own: Vec<usize> = file
+        .runs
+        .iter()
+        .flat_map(|r| (r.start..r.end).step_by(512))
+        .map(|at| at / 512)
+        .collect();
+    (before, after, own)
+}
+
+const GONE: &str = "predefgallery/predefphotos/Gone.jpg";
+
+fn kept_volume() -> FatSpec {
+    FatSpec {
+        sectors: 900,
+        per_cluster: 1,
+        files: vec![
+            FatFile::new("predefgallery/predefphotos/Image001.jpg", JPEG),
+            FatFile::new(GONE, &[JPEG, &[7; 1500]].concat()),
+            FatFile::new("predefgallery/predefgraphics/big.bin", &[8; 700]),
+        ],
+        scattered: false,
+    }
+}
+
+/// What a deleted file of a volume is told by: an older copy of its entry, of the table's sectors, and the copies its sectors
+/// were given up with. Found the same in a NAND (the 6230's) and in the NOR's sector store (the 3220's); once the store has
+/// cleaned up, the marked entry alone, with nothing of its bytes.
+#[test]
+fn a_volume_s_deleted_file_from_what_its_store_kept() {
+    let (before, after, own) = deleted_on(&kept_volume(), GONE);
+    let sectors = |v: &[u8]| v.chunks(512).map(<[u8]>::to_vec).collect::<Vec<_>>();
+    let (was, is) = (sectors(&before), sectors(&after));
+    let written = |s: &[u8]| s.iter().any(|b| *b != 0xFF);
+    let want = [JPEG, &[7; 1500]].concat();
+    let gone_of = |m: &Media<'_>| {
+        let h = m.history();
+        let found: Vec<(String, bool, bool, Option<Vec<u8>>)> = h
+            .entries()
+            .iter()
+            .filter(|e| e.store == Store::Fat)
+            .map(|e| {
+                (
+                    e.path(),
+                    e.marks.has(Mark::Deleted),
+                    e.marks.has(Mark::NoData),
+                    h.read(e.id).map(<[u8]>::to_vec),
+                )
+            })
+            .collect();
+        found
+    };
+
+    // the 6230's NAND: each changed sector's older copy before its live one, the file's own given up
+    let units = 120u32;
+    let mut pages: Vec<Vec<nand::PageSpec>> = vec![Vec::new(); units as usize];
+    for (n, (old, new)) in was.iter().zip(&is).enumerate() {
+        let unit = &mut pages[n % units as usize];
+        let sector = n as u32;
+        if own.contains(&n) {
+            unit.push(nand::PageSpec {
+                state: nand::GIVEN_UP,
+                ..nand::PageSpec::live(sector, old)
+            });
+        } else if old != new {
+            unit.push(nand::PageSpec::live(sector, old));
+            unit.push(nand::PageSpec::live(sector, new));
+        } else if written(new) {
+            unit.push(nand::PageSpec::live(sector, new));
+        }
+    }
+    let mut chip = vec![0xFF; nand::BLOCK];
+    for (p, k) in pages.iter().zip(0u32..) {
+        chip.extend(nand::unit(k, 1, nand::LIVE, p));
+    }
+    chip.extend(vec![0xFF; nand::BLOCK]);
+    let m = Media::open_nand(&chip).unwrap();
+    assert_eq!(paths(&m).len(), 2, "the live files: {:?}", paths(&m));
+    assert_eq!(gone_of(&m), [(format!("/{GONE}"), true, false, Some(want.clone()))]);
+    let image = little::image(&spec(), &chip);
+    let both = Media::open(&image).unwrap();
+    let h = both.history();
+    let e = h.entries().iter().find(|e| e.store == Store::Fat).unwrap();
+    // its pieces are where its bytes are in the image
+    let at: Vec<u8> = h
+        .pieces(e.id)
+        .iter()
+        .flat_map(|p| &image[p.range.clone()])
+        .copied()
+        .collect();
+    assert_eq!(at, want);
+
+    // the 3220's: a dead copy before the live one, the file's own given up
+    let mut slots = Vec::new();
+    for (n, (old, new)) in was.iter().zip(&is).enumerate() {
+        let sector = n as u32;
+        if own.contains(&n) {
+            slots.push(SlotSpec {
+                status: cnt::GIVEN_UP,
+                ..SlotSpec::live(sector, old)
+            });
+        } else if old != new {
+            slots.push(SlotSpec {
+                status: cnt::DEAD,
+                ..SlotSpec::live(sector, old)
+            });
+            slots.push(SlotSpec::live(sector, new));
+        } else if new.iter().any(|b| *b != 0) {
+            slots.push(SlotSpec::live(sector, new));
+        }
+    }
+    let die = |slots: &[SlotSpec]| {
+        phone(&PhoneSpec {
+            sectors: cnt::store(slots),
+            ..spec()
+        })
+        .die
+    };
+    let d = die(&slots);
+    let m = Media::open(&d).unwrap();
+    assert_eq!(gone_of(&m), [(format!("/{GONE}"), true, false, Some(want))]);
+
+    // cleaned up: no copy but the live ones
+    let live: Vec<SlotSpec> = slots.into_iter().filter(|s| s.status == cnt::LIVE).collect();
+    let d = die(&live);
+    let m = Media::open(&d).unwrap();
+    assert_eq!(gone_of(&m), [(format!("/{GONE}"), true, true, None)]);
 }

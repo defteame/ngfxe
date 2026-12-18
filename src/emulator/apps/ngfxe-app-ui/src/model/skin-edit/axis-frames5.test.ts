@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 // The editor's frame finder (`./axis.ts`'s `viewFrameOf`) held to the crate's (`ngfxe_skin::fit::symmetry` over rings)
-// by the contract's `frames5` cases (`@ngfxe/core/skin-cases.json`): every built-in picture view with keys, the parts
-// its frame is found from (a pinned key left out, a pinned cap counted) with their middles (area centroids of the chord
+// by the contract's frames (`@ngfxe/core/skin-cases`): every built-in picture view with keys, the parts its frame is
+// found from (a pinned key left out, a pinned cap counted) with their middles (area centroids of the chord
 // rings), the frame, its words and its points mirrored. From the case's middles the frame is the crate's to 1e-6 px;
 // from the page's own middles, whose last places the case rounds, its mirror is within 0.01 px.
-import cases from "@ngfxe/core/skin-cases.json" with { type: "json" };
-import type { Skin5Cap, Skin5Key, Skin5View } from "@ngfxe/core";
+import type { Skin5View } from "@ngfxe/core";
+import { SKIN_FRAMES, SKIN_RULES, type SkinCaseFrame } from "@ngfxe/core/skin-cases";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -18,47 +18,11 @@ import {
   SIDE,
   viewFrameOf,
   type Pt,
-  type ViewPart,
 } from "./axis";
 import { CENTRE, PAIRS } from "./pairs";
 
-/** A frame as a case writes it. */
-interface CaseFrame {
-  readonly at: Pt;
-  readonly dir: Pt;
-  readonly keystone: number;
-  readonly skew: number;
-  readonly plane: boolean;
-  readonly pairs: number;
-  readonly centres: number;
-  readonly misfit: number;
-}
-
-/** A view's case. */
-interface Frame5Case {
-  readonly look: string;
-  readonly view: string;
-  readonly keys: readonly Skin5Key[];
-  readonly caps: readonly Skin5Cap[];
-  readonly pairs: readonly { readonly parts: readonly [ViewPart, ViewPart]; readonly middles: readonly [Pt, Pt] }[];
-  readonly centres: readonly { readonly part: ViewPart; readonly middle: Pt }[];
-  readonly frame: CaseFrame | null;
-  readonly words?: string;
-  readonly points?: readonly { readonly at: Pt; readonly mirror: Pt }[];
-}
-
-interface Frames5 {
-  readonly pairs: readonly (readonly [string, string])[];
-  readonly centre: readonly string[];
-  readonly side: readonly string[];
-  readonly keystone_max: number;
-  readonly views: readonly Frame5Case[];
-}
-
-const frames5 = (cases as unknown as { frames5: Frames5 }).frames5;
-
 /** A view of the case's keys and caps, the rest of a view as any. */
-const viewOf = (c: Frame5Case): Skin5View => ({
+const viewOf = (c: SkinCaseFrame): Skin5View => ({
   side: "front",
   frame: [0, 0, 1, 1],
   picture: { file: "front.webp", credit: "the cases'" },
@@ -70,15 +34,16 @@ const apart = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
 describe("the frame of a /5 view, held to the crate's", () => {
   it("the cases' names and limits are the page's", () => {
-    expect(frames5.pairs).toEqual(PAIRS);
-    expect(frames5.centre).toEqual(CENTRE);
-    expect(frames5.side).toEqual(SIDE);
-    expect(frames5.keystone_max).toBe(KEYSTONE_MAX);
-    expect(frames5.views.length).toBeGreaterThanOrEqual(15);
+    const rules = SKIN_RULES.frames;
+    expect(rules.pairs).toEqual(PAIRS);
+    expect(rules.centre).toEqual(CENTRE);
+    expect(rules.side).toEqual(SIDE);
+    expect(rules.keystone_max).toBe(KEYSTONE_MAX);
+    expect(SKIN_FRAMES.length).toBeGreaterThanOrEqual(15);
   });
 
   it("takes the crate's parts, their middles within 1e-6 px", () => {
-    for (const c of frames5.views) {
+    for (const c of SKIN_FRAMES) {
       const at = `${c.look} ${c.view}`;
       const view = viewOf(c);
       const parts = partsOfView(view);
@@ -98,7 +63,7 @@ describe("the frame of a /5 view, held to the crate's", () => {
 
   it("finds the crate's frame from its middles to 1e-6 px, and from the page's own middles to 0.01 px", () => {
     let planes = 0;
-    for (const c of frames5.views) {
+    for (const c of SKIN_FRAMES) {
       const at = `${c.look} ${c.view}`;
       // from the case's middles: the crate's frame and words
       const f = frameOf(

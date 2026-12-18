@@ -245,7 +245,23 @@ export async function until(what: () => boolean, ms = getConfig().asyncUtilTimeo
  *  drawn a timer after it is asked and removed after its lifetime, and on a loaded host both can pass before a test
  *  looks. */
 export function toastSaid(title: string): ToastT | undefined {
-  return sonner.getHistory().find((t): t is ToastT => "title" in t && t.title === title);
+  return sonner.getHistory().find((t): t is ToastT => "title" in t && wordsOf(t.title) === title);
+}
+
+/** A text matcher for words drawn in more than one element (a model's designator in its own span, the kit's
+ *  `keepDesignators`): the innermost element whose whole text they are. */
+export function wordsAre(words: string): (content: string, el: Element | null) => boolean {
+  return (_, el) => el?.textContent === words && ![...el.children].some((c) => c.textContent === words);
+}
+
+/** What a toast's title reads, its words as drawn: a model's designator in its span (the kit's `keepDesignators`). */
+function wordsOf(n: unknown): string {
+  if (typeof n === "string" || typeof n === "number") return String(n);
+  if (Array.isArray(n)) return n.map(wordsOf).join("");
+  if (n !== null && typeof n === "object" && "props" in n) {
+    return wordsOf((n as { props: { children?: unknown } }).props.children);
+  }
+  return "";
 }
 
 /** A phone view's shared parts for a test of its own: a canvas, and the keys the pointers hold (each pointer its own,

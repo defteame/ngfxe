@@ -723,7 +723,7 @@ mod tests {
     }
 
     /// [`the_built_in_skins_are_pinned`]'s hash.
-    const PINNED: &str = "acc6587ca5d99b1eff72e79507a39dcd76f1f7305981e8bf6a57aadbeab68766";
+    const PINNED: &str = "9a4c3e939c2a4d93b097cdc19affc0aee025a7b7e49f11a94e0f6be2c11e025e";
 
     /// The face the windows show is the catalogue's (the one face `ngfxe skin check` and `xtask skins check` fit a
     /// package to): the screen of the catalogue's face of the board, its keypad's keys in order and their kinds (the
@@ -751,14 +751,19 @@ mod tests {
                 .collect();
             assert_eq!(window, f.plugs, "{}", b.id);
             // what each key is for, as the protocol carries it: the phone's power button, headset button and plugs find
-            // the keys the board gives those functions (on these boards, the keys so named). Every board has its
-            // power button, and each board supplies the accessory keys it wires.
+            // the keys the board gives those functions (on these boards, the keys so named, but the 1600's power button,
+            // its End key). Every board has its power button, and each board supplies the accessory keys it wires.
             use ngfxe_app_proto::face::KeyFunction;
             assert_eq!(face.functions.len(), face.names.len(), "{}", b.id);
             let pad = ngfxe_catalogue::face::keypad(b).expect("a keypad");
+            let power = pad
+                .keys
+                .iter()
+                .find(|k| k.functions.contains(&ngfxe_catalogue::face::KeyFunction::Power))
+                .map_or("power", |k| k.name);
             let mut functions = 0;
             for (function, name) in [
-                (KeyFunction::Power, "power"),
+                (KeyFunction::Power, power),
                 (KeyFunction::Hook, "hook"),
                 (KeyFunction::Charger, "charger"),
                 (KeyFunction::Headset, "headset"),

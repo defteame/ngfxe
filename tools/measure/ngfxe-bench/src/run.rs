@@ -15,7 +15,8 @@ use ngfxe_testkit::cpu;
 use crate::machine::{self, BenchRunner, Proxy, Pump};
 
 /// The speed meter: every `every` steps (checked where the network pump runs, every 4,096) and for the whole run, steps
-/// per second of wall and of process CPU time.
+/// per second of wall and of process CPU time; each stretch's line also gives the machine's thread's CPU time, what the
+/// stretch costs on a core of its own whatever else the host runs.
 struct Speed {
     every: u64,
     next: u64,
@@ -25,8 +26,9 @@ struct Speed {
     tl: Instant,
     cl: Option<u64>,
     sl: u64,
-    /// The machine's thread's CPU time at the start.
-    th0: Option<u64>,
+    /// The machine's thread's CPU time at the start, and at the last line, nanoseconds (0: the host has no such clock).
+    th0: u64,
+    thl: u64,
 }
 
 impl Speed {
@@ -41,7 +43,8 @@ impl Speed {
             tl: t,
             cl: c,
             sl: steps,
-            th0: cpu::thread_cpu_ns(),
+            th0: cpu::thread_cpu_ns().unwrap_or(0),
+            thl: cpu::thread_cpu_ns().unwrap_or(0),
         }
     }
 
@@ -59,9 +62,19 @@ impl Speed {
         } else {
             format!("step {steps}")
         };
+        let th = cpu::thread_cpu_ns().unwrap_or(0);
+        // a stretch's line: the machine's thread's share of it
+        let thread = if !whole && self.thl != 0 && th != 0 {
+            format!(
+                ", the machine's thread {:.3} s",
+                th.saturating_sub(self.thl) as f64 / 1e9
+            )
+        } else {
+            String::new()
+        };
         match p {
             Some(p) => println!(
-                "speed     {head} steps: {:.2} M/s of wall time ({w:.3} s), {:.2} M/s of CPU time ({p:.3} s)",
+                "speed     {head} steps: {:.2} M/s of wall time ({w:.3} s), {:.2} M/s of CPU time ({p:.3} s){thread}",
                 rate(w),
                 rate(p)
             ),
@@ -70,15 +83,18 @@ impl Speed {
                 rate(w)
             ),
         }
-        if whole && let (Some(a), Some(b)) = (self.th0, cpu::thread_cpu_ns()) {
+        if whole && self.th0 != 0 && th != 0 {
             println!(
                 "speed     the machine's thread: {:.3} s of CPU time",
-                b.saturating_sub(a) as f64 / 1e9
+                th.saturating_sub(self.th0) as f64 / 1e9
             );
         }
         self.tl = t;
         self.cl = c;
         self.sl = steps;
+        if !whole {
+            self.thl = th;
+        }
         while self.every != 0 && self.next <= steps {
             self.next += self.every;
         }
@@ -371,6 +387,101 @@ pub(crate) fn poll_line(label: &str, l: &ngfxe_node_upp::lle::LleAgent) {
     );
 }
 
+/// `--twice`'s first pass: the run from the start to its end, each `--speed-every` reported, then the machine wound back
+/// to the start by a restore of the snapshot taken there, in place (its translators keep their blocks, each checked by
+/// content at its next entry). Its end's snapshot is written beside `--snapshot-out`'s file (`-pass1`), to be held equal
+/// to the second pass's.
+#[inline(never)]
+fn first_pass(a: &mut ngfxe_assembly::Assembled, o: &machine::Opts, steps: u64) -> Result<(), String> {
+    let id = a.id;
+    let start = a
+        .machine
+        .snapshot(id)
+        .map_err(|e| format!("--twice: the start's snapshot: {e:?}"))?;
+    let s0 = a.machine.steps();
+    let mut r = BenchRunner::new(Speed::start(o.every, s0));
+    println!("twice     the first pass, from step {s0}");
+    let before = Proxy::now(a);
+    let stop = a.machine.run(&mut r, s0.saturating_add(steps));
+    r.pump.report(a.machine.steps(), true);
+    // the first pass's own counts (the translators' reports since the machine was built: the second pass's are the two)
+    println!("{}", Proxy::now(a).since(&before).line());
+    #[cfg(all(feature = "tiku", not(target_arch = "wasm32")))]
+    machine::tiku::say_run(a);
+    if let Some(out) = o.snap_out.as_deref() {
+        let p = format!("{}-pass1.snap", out.strip_suffix(".snap").unwrap_or(out));
+        let bytes = a
+            .machine
+            .snapshot(id)
+            .map_err(|e| format!("--twice: the first pass's end: {e:?}"))?;
+        std::fs::write(&p, bytes).map_err(|e| format!("{p}: {e}"))?;
+    }
+    a.machine
+        .restore(&start, &id, "the first pass's start")
+        .map_err(|e| format!("--twice: the wind back: {e}"))?;
+    println!(
+        "twice     the first pass ended {stop:?}; wound back to step {}: the second pass",
+        a.machine.steps()
+    );
+    Ok(())
+}
+
+/// Before the measured run: a warm start from an earlier run's translator profile (`--profile-in`), then `--twice`'s
+/// first pass. A function of its own: [`run`]'s frame stays under clippy's stack-size threshold.
+#[inline(never)]
+fn prepare(a: &mut ngfxe_assembly::Assembled, o: &machine::Opts, steps: u64) -> Result<(), String> {
+    if let Some(p) = o.profile.as_ref().and_then(|f| f.input.as_deref()) {
+        let bytes = std::fs::read(p).map_err(|e| format!("{p}: {e}"))?;
+        let taken = a.machine.node_mut(0).upp_mut().is_some_and(|n| n.warm_dsp_xlat(&bytes));
+        if !taken {
+            // a run without a translator (`--xlat off`: the interpreter's reference) has none to warm
+            println!("profile   --profile-in {p}: not taken (no translator, or not a profile)");
+        }
+    }
+    if o.twice {
+        first_pass(a, o, steps)?;
+    }
+    Ok(())
+}
+
+/// The files a run writes at its end: `--snapshot-out`'s snapshot, `--profile-out`'s DSP translator profile and
+/// `--store-out`'s translators' store (under the key of `a`'s firmware, [`machine::store_key`]). A function
+/// of its own: [`run`]'s frame stays under clippy's stack-size threshold.
+///
+/// # Errors
+///
+/// The snapshot refused, a file not written.
+#[inline(never)]
+fn outputs(a: &mut ngfxe_assembly::Assembled, o: &machine::Opts) -> Result<(), String> {
+    if let Some(p) = &o.snap_out {
+        let id = a.id;
+        let bytes = a.machine.snapshot(id).map_err(|e| format!("--snapshot-out: {e:?}"))?;
+        std::fs::write(p, bytes).map_err(|e| format!("{p}: {e}"))?;
+    }
+    if let Some(p) = o.profile.as_ref().and_then(|f| f.output.as_ref()) {
+        let bytes = a
+            .machine
+            .nodes()
+            .first()
+            .and_then(ngfxe_assembly::AnyNode::upp)
+            .and_then(ngfxe_node_upp::UppNode::dsp_xlat_profile)
+            .unwrap_or_default();
+        std::fs::write(p, bytes).map_err(|e| format!("{p}: {e}"))?;
+    }
+    if let Some(p) = o.store_out() {
+        let key = machine::store_key(a);
+        let bytes = a
+            .machine
+            .nodes()
+            .first()
+            .and_then(|n| ngfxe_emu_core::PhoneIo::xlat_store(n, &key))
+            .unwrap_or_default();
+        println!("store     {p}: {} byte(s) written", bytes.len());
+        std::fs::write(p, bytes).map_err(|e| format!("{p}: {e}"))?;
+    }
+    Ok(())
+}
+
 /// `run`.
 ///
 /// # Errors
@@ -394,15 +505,7 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
         _ => None,
     };
     let mut a = machine::build(&die, &o, snapshot.as_deref(), ppm.as_deref())?;
-    // a warm start: an earlier run's translator profile
-    if let Some(p) = o.profile_in.as_deref() {
-        let bytes = read(p)?;
-        let taken = a.machine.node_mut(0).upp_mut().is_some_and(|n| n.warm_dsp_xlat(&bytes));
-        if !taken {
-            // a run without a translator (`--xlat off`: the interpreter's reference) has none to warm
-            println!("profile   --profile-in {p}: not taken (no translator, or not a profile)");
-        }
-    }
+    prepare(&mut a, &o, steps)?;
     let s0 = a.machine.steps();
     let before = Proxy::now(&a);
     let dsp_instr = |a: &ngfxe_assembly::Assembled| {
@@ -430,10 +533,19 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
     if o.hashes {
         r.fold();
     }
+    // a TIKU machine, the session's, hears the built-in sounds as the command line's does: those its restored state
+    // calls for before its first step, then those it asks for after each of the command line's slices
+    let mut sounds = crate::sounds::sessions(&a).then(|| crate::sounds::Answers::new(s0, o.hears()));
+    if let Some(s) = sounds.as_mut().filter(|_| snapshot.is_some()) {
+        s.after_load(&mut a);
+    }
     // `--snapshot-at`'s points first, each written beside `--snapshot-out`'s file
     let mut stop = RunStop::Reached;
     for &at in o.snap_at.iter().filter(|&&p| p > s0 && p < until) {
-        stop = a.machine.run(&mut r, at);
+        stop = match sounds.as_mut() {
+            Some(s) => s.run_to(&mut a, &mut r, at),
+            None => a.machine.run(&mut r, at),
+        };
         if stop != RunStop::Reached {
             break;
         }
@@ -451,7 +563,10 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
             _ if let Ok(slice) = std::env::var("NGFXE_MCU_AB") => mcu_ab(&mut a, &mut r, &slice, until),
             (Ok(spec_a), _) => xab(&mut a, &mut r, &spec_a, until)?,
             (_, Ok(slice)) => pab(&mut a, &mut r, &place, &slice, until),
-            _ => a.machine.run(&mut r, until),
+            _ => match sounds.as_mut() {
+                Some(s) => s.run_to(&mut a, &mut r, until),
+                None => a.machine.run(&mut r, until),
+            },
         };
     }
     let end = a.machine.steps();
@@ -567,6 +682,9 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
             );
         }
     }
+    // a TIKU machine's DSPs, and its MCU's translator, since it was made
+    #[cfg(feature = "tiku")]
+    machine::tiku::say_run(&a);
     // `--hashes`: what a person hears and sees, and every line, folded
     if let Some((pcm, lines)) = r.folds {
         let screen = a
@@ -584,21 +702,7 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
             r.lines
         );
     }
-    if let Some(p) = &o.snap_out {
-        let id = a.id;
-        let bytes = a.machine.snapshot(id).map_err(|e| format!("--snapshot-out: {e:?}"))?;
-        std::fs::write(p, bytes).map_err(|e| format!("{p}: {e}"))?;
-    }
-    if let Some(p) = &o.profile_out {
-        let bytes = a
-            .machine
-            .nodes()
-            .first()
-            .and_then(ngfxe_assembly::AnyNode::upp)
-            .and_then(ngfxe_node_upp::UppNode::dsp_xlat_profile)
-            .unwrap_or_default();
-        std::fs::write(p, bytes).map_err(|e| format!("{p}: {e}"))?;
-    }
+    outputs(&mut a, &o)?;
     match stop {
         RunStop::Reached => Ok(()),
         RunStop::Audit(f) => Err(format!("{f}")),

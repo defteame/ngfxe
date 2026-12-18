@@ -14,7 +14,8 @@
 //! its acknowledged mode's V(A), the blocks acknowledged and missing, the final block's tries, and its blocks from V(A)
 //! to V(S), each its scheme and octets; the control blocks and frames queued, the poll, the SGSN, the counters); mark
 //! `NET\x04`; `host_through`; `now`; the counters. The host's script is the restored run's input, `host_i` is derived
-//! from `host_through`, and the two line switches are wiring.
+//! from `host_through`, and the two line switches are wiring. A text the phone is sending in parts is kept only for its
+//! line, and is gone after a load.
 //!
 //! **Checks beyond the layout.** A few fields index an array or bound a copy, so a load refuses them before use: an
 //! enum value that names no state, a `moving_to` outside the channels, more unacknowledged downlink blocks than the
@@ -29,6 +30,7 @@ use ngfxe_emu_state::{Fact, Visit, Visitor, Wire};
 
 use crate::gprs::sgsn::{GmmState, Sgsn};
 use crate::gprs::{CS, CTLQ, DLQ, DlState, Gprs, LLC_MAX, SENT, whole_octets};
+use crate::smsc::FromPhone;
 use crate::{AGCH_Q, DED, Dedicated, SMS_Q, Vnet, VnetCell};
 
 /// The section's leaf, from which the node holding the network composes the name (`net` on the UPP node, a flat name
@@ -407,6 +409,7 @@ impl Visit for Vnet {
         }
         if v.loading() && v.ok() {
             self.mt_n = mt_n;
+            self.mo = FromPhone::default();
         }
         v.field("n->page_left");
         v.u32(&mut self.page_left);

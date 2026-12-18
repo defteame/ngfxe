@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // The open overlays: a kit dialog and menu register while drawn and unregister with them, in opening order; an element
 // in one is known; the page is busy while one is open or a field has the keyboard; an overlay's own ref gets its
-// element too; a modal one keeps toasts clear of it while drawn.
+// element too; each keeps toasts clear of it while open.
 
 import { cleanup, render } from "@testing-library/react";
 import { createRef } from "react";
@@ -85,9 +85,13 @@ describe("the overlays open", () => {
     expect(inOverlay(el)).toBe(false);
   });
 
-  it("keep toasts clear of each open modal, and of no menu", () => {
+  it("keep toasts clear of each: a menu's place and its title, a modal's content", () => {
     const { rerender } = render(<Page dialog={false} menu />);
-    expect(toastClearBoxes()).toEqual([]);
+    // the menu's place and its title's
+    expect(toastClearBoxes()).toHaveLength(2);
+    const menu = document.querySelector('[role="menu"]');
+    expect(menu?.parentElement?.hasAttribute("data-toast-clear")).toBe(true);
+    expect(menu?.getAttribute("aria-labelledby")).toBe(document.querySelector("button")?.id);
     rerender(<Page dialog menu={false} />);
     expect(toastClearBoxes()).toHaveLength(1);
     expect(document.querySelector('[role="dialog"]')?.hasAttribute("data-toast-clear")).toBe(true);

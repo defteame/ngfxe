@@ -51,18 +51,20 @@ impl Lights {
     ///
     /// # Errors
     ///
-    /// [`NodeRefusal`]: a light on a SoC pin, which this node does not drive.
+    /// [`NodeRefusal`]: a light on a SoC pin, which this node does not drive, or on a DLIGHT that follows its level,
+    /// which no board of this node has.
     pub(crate) fn of(n: &ResolvedNode) -> Result<Lights, NodeRefusal> {
         node_lights(n.node)
             .map(|l| match l.source {
-                LightSource::Output(PmicLight::Uem(output)) => Ok(LightRow {
+                LightSource::Output(PmicLight::Uem(output)) if output != LightOutput::DlightLevel => Ok(LightRow {
                     id: l.id,
                     kind: l.kind,
                     rgb: l.rgb,
                     output,
                 }),
                 _ => Err(NodeRefusal(alloc::format!(
-                    "board {}: light '{}' is on a pin of the die, which the TIKU node does not drive",
+                    "board {}: light '{}' is on a pin of the die or on DLIGHT's bare level, which the TIKU node does \
+                     not drive",
                     n.board.id,
                     l.id
                 ))),
@@ -79,7 +81,7 @@ impl Lights {
             kind: r.kind,
             level: if on {
                 match r.output {
-                    LightOutput::Dlight => l.dlight,
+                    LightOutput::Dlight | LightOutput::DlightLevel => l.dlight,
                     LightOutput::Klight => l.klight,
                     LightOutput::Called2 => l.called2,
                 }
@@ -113,7 +115,7 @@ impl TikuNode {
                 rails: self.on,
                 charger,
                 charging: charger && u.charge_switch(f.cx.now).closed,
-                battery_mv: ngfxe_part_power::vbat_mv(u.adc_read(ngfxe_pmic_uem::ADC_CH_VBAT)),
+                battery_mv: d.pack.millivolts(u, f.cx.now),
                 cell_permille: None,
             }),
             headset: Some(Headset {

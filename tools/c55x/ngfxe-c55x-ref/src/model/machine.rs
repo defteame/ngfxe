@@ -24,19 +24,24 @@
 //! - **IDLE** (SPRU375G p. 5-172; US 6,658,578 §9 \[R\]): the CPU waits, the packets ahead of it retired (no INTM in
 //!   flight \[D\]); an interrupt enabled in IER (or NMI, or reset) wakes it; with INTM = 1 execution resumes after
 //!   `idle` without an ISR.
-//! - **Execute conditionally** (pp. 5-159..5-165, the delta register's `L3-XCC-9E`): the form alone (0x96) decides
-//!   for the packet after it; the paired head the decode knob names (0x9E) is a pair's second and decides for the
-//!   instruction before it, the AD-unit form from the address phase and the D-unit form from the execute phase, on
-//!   the state before the packet \[S\]; the other paired head (0x9F), and a 0x96 form that an enable bit pairs with
-//!   the instruction after it, are placements no source gives and no build uses \[U\]: the packet stops; a paired
-//!   head entered on its own (a branch into its pair) makes nothing conditional \[S\].
+//! - **Execute conditionally** (pp. 5-159..5-165, the delta register's `L3-XCC-9E` and `L3-XCC-9F`): the form alone
+//!   (0x96) decides for the packet after it; the paired head the decode knob names (0x9E) is a pair's second and
+//!   decides for the instruction before it, the AD-unit form from the address phase and the D-unit form from the
+//!   execute phase, on the state before the packet \[S\]; the other paired head (0x9F) is a pair's second too, its
+//!   partner running whatever the condition, and decides on the state before its packet for the packet after it as
+//!   the form alone does -- a reading adopted from the firmware's evidence, not from TI's text, which names the use
+//!   ("with a previous instruction") and no opcode for it \[D\]; a 0x96 form that an enable bit pairs with the
+//!   instruction after it is a placement no source gives and no build uses \[U\]: the packet stops; a 0x9E entered on
+//!   its own (a branch into its pair) makes nothing conditional, a 0x9F entered on its own decides for the packet after
+//!   it as the form alone does \[S\].
 //! - **Soft-dual packets** (`Lead3Mdp`, the delta register's `L3-SD-FAMILY`): a parallel pair by the pipeline's phases
 //!   like any other, in the packet's stages below: both members' address stages on the state before the packet -- with
 //!   a memory second the first's operand is the Xmem and the second's the Ymem, dual AR indirect (`L3-SD-MEM`), and
 //!   `L3-DUAL-ONE-MOD` applies across them; with a MAR second the `mar()` row runs whole there on the registers before
 //!   the packet and the first's execute stage reads what it wrote (`L3-SD-MAR`) -- then both execute stages; one write
 //!   a phase, the memory writes held to the packet's end, every stop at the packet's address. An MMR reached through a
-//!   memory second's packet's operand stops (`L3-SD-UNDECIDED` (8)).
+//!   memory second's packet's operand stops (`L3-SD-UNDECIDED` (8)) but for the first member's word read
+//!   (`L3-SD-XMEM-MMR`).
 //! - **Single repeats** (pp. 5-357..5-369): RPTC is decremented in the decode phase of each iteration while it is
 //!   not 0; the iteration that finds it 0 is the last. The conditional repeat tests its condition before each
 //!   iteration; a false condition leaves in RPTC(7-0) the iterations not performed and in CSR the table's value
@@ -70,12 +75,12 @@ mod rules;
 mod stages;
 mod writes;
 
-use rules::{decode_stop, field, member, qualifier, soft_mmr, vec_of, writes_sp};
+use rules::{decode_stop, field, member, qualifier, soft_mmr, soft_mmr_written, vec_of, writes_sp};
 use writes::{apply, conflicts, side_effects, stack_loads};
 
 use alloc::vec::Vec;
 
-use crate::decode::{Decoder, Join, Packet, QUALIFIER_ROWS, SoftClass, XCC_PAIRED_ROWS, xcc_paired_head};
+use crate::decode::{Decoder, Join, Packet, SoftClass, XCC_PAIRED_ROWS, is_copr, xcc_paired_head};
 use crate::fault::Fault;
 use crate::model::addr::{self, Access, Mode, Qual, Target};
 use crate::model::config::Config;
@@ -84,6 +89,10 @@ use crate::model::regs::{self, Reg};
 use crate::model::sem::{self, Stage};
 use crate::model::status::{self, Flag, flag, place, set_flag};
 use crate::shared::{Lines, MachineState, Memory, Outcome, PageModel, RawDecode, RawInsn, Stop, Sym};
+
+/// Why a packet holding one of TI's hardware extensions' encodings stops (`L3-COPR-QUAL`, `L3-COPR-STORE`,
+/// `L3-COPR-K6`): the extensions are a coprocessor beside the core, which this reference does not model.
+const COPR: &str = "copr(): TI's hardware extensions, a coprocessor this reference does not model";
 
 /// A stop raised while a packet's flow change is applied (a call's or an interrupt's context save, a return's restore,
 /// the software reset's vector) names the packet's address, as the packet's other stops do: the flow stage runs after
@@ -110,10 +119,13 @@ fn at_packet(s: Stop, pc: u32) -> Stop {
 /// return is the slow one 10b selects in revision 2 \[S\]; 00b and 01b keep revision 2's reading \[S: no build sets
 /// them\]. Read as the 32-bit stack, A 04.08's interrupt handlers pushed SSP down into the data stack's words and a
 /// function returned into the middle of the code \[C\]; read so, the six builds run 200 M steps with the system stack
-/// at most 16 words deep \[D\] (the register's evidence). No Lead3 reset selects the 32-bit stack.
-fn stack_config(model: PageModel, bits: u8) -> Option<u8> {
+/// at most 16 words deep \[D\] (the register's evidence). No Lead3 reset selects the 32-bit stack. On a die that keeps
+/// the fast return (`fast`, the knob [`crate::model::config::Knobs::lead3_fast_return`]), `Lead3Mdp`'s 10b is the dual 16-bit
+/// stack with fast return.
+fn stack_config(model: PageModel, bits: u8, fast: bool) -> Option<u8> {
     match (model, bits & 3) {
         (_, 3) => None,
+        (PageModel::Lead3Mdp, 2) if fast => Some(0),
         (PageModel::Lead3Mdp, 2) => Some(1),
         (_, b) => Some(b),
     }
@@ -251,6 +263,9 @@ impl Reference {
             Packet::One(a) => (vec_of(a, None), Qual::default(), None, usize::from(a.len)),
             Packet::Two(a, b, j) => {
                 if j == Join::Qualifier {
+                    if is_copr(b.row) {
+                        return Err(undef(COPR));
+                    }
                     self.qualifier_legal(&a, b.row.0, pc)?;
                     let q = qualifier(b.row.0);
                     (vec_of(a, None), q, Some(j), usize::from(a.len) + usize::from(b.len))
@@ -275,6 +290,9 @@ impl Reference {
             Packet::Stop(d) => return Err(decode_stop(pc, d)),
             Packet::Illegal(what) => return Err(Stop::Illegal { pc, what }),
         };
+        if members.iter().any(|m| is_copr(m.insn.row)) {
+            return Err(undef(COPR));
+        }
         let next = (pc + len as u32) & 0xFF_FFFF;
         if join == Some(Join::EnableBit) {
             for m in &members {
@@ -306,11 +324,13 @@ impl Reference {
             }
         }
 
-        // an execute-conditionally's placements no source gives (`L3-XCC-9E`)
+        // an execute-conditionally's placements no source gives (`L3-XCC-9E`), and the other paired head where the knob
+        // does not adopt its reading (`L3-XCC-9F`)
         let second = self.dec.knobs().xcc_second_head;
+        let after = self.dec.knobs().xcc_after_previous;
         for (i, m) in members.iter().enumerate() {
             let r = m.insn.row.0;
-            if xcc_paired_head(r).is_some_and(|h| h != second) {
+            if xcc_paired_head(r).is_some_and(|h| h != second) && !after {
                 return Err(undef(
                     "an execute-conditionally with the paired head the decode knob does not name (by default 0x9F): its \
                      placement is unknown (L3-XCC-9E)",
@@ -388,7 +408,11 @@ impl Reference {
             self.block_end(st, pc, &mut back, &mut ended)?;
         }
 
-        let pre = st.clone();
+        let mut pre = st.clone();
+        if again {
+            // a read of RPTC by the repeated packet finds the iterations left after this one (`L3-RPTC-READ` [S])
+            pre.rptc = pre.rptc.wrapping_add(1);
+        }
         let c54 = flag(self.cfg.model, &pre, Flag::C54cm);
         let mut logs: Vec<Log> = members.iter().map(|_| Log::default()).collect();
         let mut ops: Vec<Ops> = members.iter().map(|_| Ops::default()).collect();
@@ -427,6 +451,36 @@ impl Reference {
             members[1].ad = false;
             members[1].x = false;
         }
+        // the other paired head (0x9F) decides for the packet after the pair, on the state before its own, its partner
+        // running whatever the condition (`L3-XCC-9F`: adopted from the firmware's evidence [D])
+        let mut after_pair: Option<(bool, bool)> = None;
+        if join == Some(Join::XccAfter) && members.len() == 2 {
+            if NOT_CONTROLLABLE.contains(&members[0].insn.row.0) {
+                return Err(undef(
+                    "an execute-conditionally with the head 0x9F paired with an execute-conditionally or a \
+                     program-control instruction",
+                ));
+            }
+            let adf = matches!(members[1].insn.row.0, 225 | 227);
+            let mut c = Ctx {
+                cfg: &self.cfg,
+                st: &pre,
+                mem: &self.mem,
+                insn: &members[1].insn,
+                ops: &ops[1],
+                pc,
+                next,
+                phase: if adf { Phase::Ad } else { Phase::X },
+                log: &mut logs[1],
+            };
+            sem::run(&mut c)?;
+            let Some(Flow::Xcc(adf, v)) = logs[1].flow.take() else {
+                return Err(undef("a paired execute-conditionally without its decision"));
+            };
+            after_pair = Some((adf, v));
+            members[1].ad = false;
+            members[1].x = false;
+        }
 
         // ---- the address stage ----
         self.address_stage(&pre, &mut members, qual, (pc, next), &mut logs, &mut ops)?;
@@ -444,7 +498,7 @@ impl Reference {
             if !m.x {
                 continue;
             }
-            soft_mmr(&self.cfg, m, &ops[i], pc)?;
+            soft_mmr(&self.cfg, i == 0, m, &ops[i], pc)?;
             let mut c = Ctx {
                 cfg: &self.cfg,
                 st: &mid,
@@ -458,10 +512,14 @@ impl Reference {
             };
             sem::run(&mut c)?;
             port_direction(&ops[i], &logs[i], pc)?;
+            soft_mmr_written(&self.cfg, m, &ops[i], &logs[i], pc)?;
         }
         conflicts(self.cfg.model, &logs, Phase::X, pc)?;
         conflicts(self.cfg.model, &logs, Phase::W, pc)?;
         let mut post = mid.clone();
+        if again {
+            post.rptc = st.rptc; // the count as decremented: the repeated packet never writes it (`Ctx::wr`)
+        }
         let late: Vec<Wr> = logs
             .iter()
             .flat_map(|l| l.regs.iter().copied())
@@ -498,11 +556,19 @@ impl Reference {
         w.mem.extend(mems.into_iter().map(|(_, l, v)| (l, v)));
 
         // ---- control flow ----
-        let mut xcc_set: Option<(bool, bool)> = None;
+        let mut xcc_set: Option<(bool, bool)> = after_pair;
         let mut flow: Option<Flow> = None;
         for (i, f) in logs.iter().enumerate().filter_map(|(i, l)| l.flow.map(|f| (i, f))) {
             match f {
-                // a paired head entered on its own (a branch into the middle of its pair) makes nothing conditional [S]
+                // a 0x9F entered on its own (a branch into the middle of its pair) decides for the packet after it as
+                // the form alone does, a 0x9E nothing [S]
+                Flow::Xcc(adf, v)
+                    if members.len() == 1
+                        && after
+                        && xcc_paired_head(members[i].insn.row.0).is_some_and(|h| h != second) =>
+                {
+                    xcc_set = Some((adf, v));
+                }
                 Flow::Xcc(..) if XCC_PAIRED_ROWS.contains(&members[i].insn.row.0) => {}
                 Flow::Xcc(adf, v) => xcc_set = Some((adf, v)),
                 other => {

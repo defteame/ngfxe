@@ -34,7 +34,7 @@ describe("Storage's rows", () => {
     expect(v.rows.map((r) => r.label)).toEqual([
       "Phone instances",
       "Flash images",
-      "DSP translation cache",
+      "Start-up cache",
       "Built-in sounds",
       "Offline files",
     ]);
@@ -48,6 +48,30 @@ describe("Storage's rows", () => {
     for (const usage of [sum + 2_000_000, 1_000, 4_078_500_000, 20_000_000_000]) {
       expect(storageView(use, browser(usage)).used).toBe(sum);
     }
+  });
+
+  it("a kind kept shows at 0 B where it holds nothing (the start-up cache just cleared)", () => {
+    const none: StorageUse = { ...use, parts: use.parts.filter((p) => p.kind !== "dsp") };
+    expect(storageView(none, null).rows.map((r) => r.id)).toEqual(["phones", "images"]);
+    const kept = storageView(none, null, ["dsp"]);
+    expect(kept.rows.map((r) => [r.id, r.bytes])).toEqual([
+      ["phones", 17_000_000],
+      ["images", 16_777_216],
+      ["dsp", 0],
+    ]);
+    // one that holds something is not doubled
+    expect(storageView(use, null, ["dsp"]).rows.filter((r) => r.id === "dsp")).toHaveLength(1);
+  });
+
+  it("shows the start-up cache only where something is stored there", () => {
+    // no session writes a store: an empty start-up cache is no row; one holding what an earlier build wrote is a row
+    // of its size (the same bytes the core counts among the leftovers)
+    const dsp = (bytes: number, files: number): StorageUse => ({
+      ...use,
+      parts: use.parts.map((p) => (p.kind === "dsp" ? { ...p, bytes, files } : p)),
+    });
+    expect(storageView(dsp(0, 0), null).rows.some((r) => r.id === "dsp")).toBe(false);
+    expect(storageView(dsp(4_000, 1), null).rows.find((r) => r.id === "dsp")?.bytes).toBe(4_000);
   });
 
   it("the desktop's: the core's kinds alone, no count", () => {

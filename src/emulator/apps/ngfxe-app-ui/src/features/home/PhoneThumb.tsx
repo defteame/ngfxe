@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
-// A phone's thumbnail: its default picture look's front picture cut to the phone's frame (`frame`, picture pixels) and
-// fitted to the box (the same file the phone view shows, so it is fetched once, lazily), on a small stage
-// (`.thumb-stage`: the stage colour and its floor; the pictures are cutouts) with a dark screen beneath its display (a
-// monochrome one: its empty glass); a drawn-phone glyph on the same stage where there is no picture; a warning where
-// the image cannot run.
+// A phone's thumbnail: the front picture of the picture look it chose (`skin`; none: its default) cut to the phone's
+// frame (`frame`, picture pixels) and fitted to the box (the same file the phone view shows, so it is fetched once,
+// lazily), on a small stage (`.thumb-stage`: the stage colour and its floor; the pictures are cutouts) with a dark
+// screen beneath its display (a monochrome one: its empty glass); a drawn-phone glyph on the same stage where there is
+// no picture; a warning where the image cannot run.
 
 import { TriangleAlertIcon } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -40,18 +40,21 @@ function useSkinUrl(skin: Skin | undefined, view: SkinView | undefined): string 
 
 export function PhoneThumb({
   panel,
+  skin = "",
   ok,
   size,
   className,
 }: {
   panel: Panel | undefined;
+  /** The look it chose (`package/look`), as its options keep it; "" for its default. */
+  skin?: string;
   ok: boolean;
   /** The box's height, CSS pixels (its width 58 % of it). */
   size: number;
   className?: string;
 }) {
-  // the phone's default picture (its default look's default view)
-  const shown = panel?.face ? defaultPhoto(panel.face, "") : null;
+  // the picture look it chose (a phone instance's), else its default; that look's default view
+  const shown = panel?.face ? defaultPhoto(panel.face, skin) : null;
   const ground = panel?.face ? groundUnlit(panel.face) : null;
   const url = useSkinUrl(shown?.skin, shown?.view);
   const [failed, setFailed] = useState(false);

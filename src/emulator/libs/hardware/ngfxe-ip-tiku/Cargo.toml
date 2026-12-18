@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 [package]
 name = "ngfxe-ip-tiku"
-description = "TIKU's own blocks: the memory controller, the pad functions, the GPRS cipher and the block beside the 2G body"
+description = "TIKU's own blocks: the memory controller, the pad functions, the GPRS cipher, the block beside the 2G body, the A-DSP's transfer block and its hardware extensions for image and video"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

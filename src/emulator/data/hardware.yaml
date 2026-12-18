@@ -202,9 +202,13 @@ items:
     code:
       - "ngfxe-parts::upp::UPP8M_V1_1"
   - id: "upp8m-v4"
-    status: "block-revision"
-    model: null
-    lands_in: "ngfxe-node-upp: a SiliconRev row in ngfxe-parts and a revision per block in ngfxe-ip-upp, the SoC table as data (design:soc-as-data)"
+    status: "modelled"
+    model: "ngfxe-node-upp, ngfxe-ip-upp; SiliconRev UPP8M_V4_3_PBGA173 in ngfxe-parts (the 6020), on v3.5's blocks"
+    lands_in: null
+    code:
+      - "ngfxe-parts::upp::UPP8M_V4_3_PBGA173"
+      - "ngfxe-parts::upp::TESTIF_LINES_UPP8M"
+    note: "one SiliconRev row today (v4.3); v4.1 and v4.2 are rows of the same blocks until an image says otherwise [U]"
   - id: "upp8m-v6"
     status: "block-revision"
     model: null
@@ -224,12 +228,16 @@ items:
     lands_in: "ngfxe-node-upp: a SiliconRev row in ngfxe-parts and a revision per block in ngfxe-ip-upp, the SoC table as data (design:soc-as-data)"
   - id: "upp2m-v1"
     status: "block-revision"
-    model: null
-    lands_in: "ngfxe-node-upp: a SiliconRev row in ngfxe-parts and a revision per block in ngfxe-ip-upp, the SoC table as data (design:soc-as-data)"
+    model: "SiliconRev UPP2M_V1_0 in ngfxe-parts, on the UPP8M's blocks of ngfxe-node-upp and ngfxe-ip-upp; no phone has run on it yet"
+    lands_in: "ngfxe-node-upp: what its first phone shows to differ from the UPP8M, a revision per block in ngfxe-ip-upp (design:soc-as-data)"
+    code:
+      - "ngfxe-parts::upp::UPP2M_V1_0"
   - id: "upp2m-v2"
     status: "block-revision"
-    model: null
-    lands_in: "ngfxe-node-upp: a SiliconRev row in ngfxe-parts and a revision per block in ngfxe-ip-upp, the SoC table as data (design:soc-as-data)"
+    model: "SiliconRev UPP2M_V2 in ngfxe-parts, on the UPP8M's blocks of ngfxe-node-upp and ngfxe-ip-upp; no phone has run on it yet"
+    lands_in: "ngfxe-node-upp: what its first phone shows to differ from the UPP8M, a revision per block in ngfxe-ip-upp (design:soc-as-data)"
+    code:
+      - "ngfxe-parts::upp::UPP2M_V2"
   - id: "uppcosto"
     status: "block-revision"
     model: null
@@ -517,9 +525,14 @@ items:
     model: null
     lands_in: "ngfxe-pmic-uem (design:upp-companions) once its register map is read"
   - id: "uemclite"
-    status: "part-model"
-    model: null
-    lands_in: "ngfxe-pmic-uem, the UEMCLite backend (design:upp-companions)"
+    status: "modelled"
+    model: "ngfxe-pmic-uem, Backend::UemcLite, written against the Nokia 1600's 7.02; CompanionPart UEMCLITE_2_2 in ngfxe-parts"
+    lands_in: null
+    code:
+      - "ngfxe-parts::uem::UEMCLITE_2_2"
+      - "ngfxe-parts::uem::SELFTEST_LOOPS_UEMCLITE"
+      - "ModelKey:uemclite"
+      - "ngfxe-pmic-uem::backend::Backend::UemcLite"
   - id: "uemek"
     status: "modelled"
     model: "ngfxe-pmic-uem, Backend::Uemek (the UEM's file at CBUS device 1, eighteen registers at device 2, VersionR type 8 v2.0; survey:dossiers); CompanionPart UEMEK_2_0 in ngfxe-parts, on the 3220's board (survey:dossiers)"
@@ -640,12 +653,17 @@ items:
       - "RH-19"
     code:
       - "ngfxe-parts::rf::MJOELNER_F3_4370867"
+      - "ngfxe-parts::rf::MJOELNER_4370999"
       - "ModelKey:mjoelner"
       - "ngfxe-part-rf::mjoelner::Mjoelner"
   - id: "hugin"
-    status: "part-model"
-    model: null
-    lands_in: "ngfxe-part-rf, a module of its own beside helgo behind the one RF die seam (design:architecture; design:upp-rf)"
+    status: "modelled"
+    model: "ngfxe-part-rf::hugin: the register map RH-64 7.02's DSP code programs; RfPart HUGIN_PLUS_PMB3258"
+    lands_in: null
+    code:
+      - "ngfxe-parts::rf::HUGIN_PLUS_PMB3258"
+      - "ModelKey:hugin"
+      - "ngfxe-part-rf::hugin::Hugin"
   - id: "uppcosto-radio"
     status: "part-model"
     model: null
@@ -704,13 +722,24 @@ items:
     model: null
     lands_in: null
   - id: "nor16"
-    status: "reusable"
-    model: null
-    lands_in: "data: NorGeometry and die rows in ngfxe-parts, a fitting of ngfxe-part-mem (design:part-substitution)"
+    status: "modelled"
+    model: "ngfxe-part-mem::nor; NorDie NOR_16M_VFBGA44 and GEOM_16M_TOP_BOOT in ngfxe-parts, of the UPP2M's boards"
+    lands_in: null
+    code:
+      - "ngfxe-parts::nor::NOR_16M_VFBGA44"
+      - "ngfxe-parts::nor::GEOM_16M_TOP_BOOT"
+      - "ngfxe-parts::nor::NOR_4341373"
+      - "ngfxe-part-mem::nor::die::Nor"
   - id: "nor32"
-    status: "reusable"
-    model: null
-    lands_in: "data: NorGeometry and die rows in ngfxe-parts, a fitting of ngfxe-part-mem (design:part-substitution)"
+    status: "modelled"
+    model: "ngfxe-part-mem::nor; NorDie NOR_32M_VFBGA44 and GEOM_32M_TOP_BOOT in ngfxe-parts, of the UPP2M's boards"
+    lands_in: null
+    code:
+      - "ngfxe-parts::nor::NOR_32M_VFBGA44"
+      - "ngfxe-parts::nor::GEOM_32M_TOP_BOOT"
+      - "ngfxe-parts::nor::TIMING_1V8_BURST_32M"
+      - "ngfxe-parts::nor::NOR_2MX16_VFBGA44"
+      - "ngfxe-part-mem::nor::die::Nor"
   - id: "nor64"
     status: "modelled"
     model: "ngfxe-part-mem::nor; NorDie NOR_COMBO_4341531 and GEOM_64M_TOP_BOOT in ngfxe-parts (the 3100's combination), and the 8310's NOR_4341207"
@@ -854,8 +883,10 @@ items:
     lands_in: "ngfxe-part-display, the controller sized from the panel's facts (design:displays)"
   - id: "display-mono-96x65"
     status: "part-model"
-    model: null
-    lands_in: "ngfxe-part-display, the controller sized from the panel's facts (design:displays)"
+    model: "ngfxe-part-display: the 2300's page-addressed window on the UPP's UIF link"
+    lands_in: "ngfxe-part-display, the remaining controllers sized from their panel facts (design:displays)"
+    code:
+      - "ngfxe-parts::panels::S6B0727"
   - id: "display-mono-96x68"
     status: "part-model"
     model: null
@@ -865,9 +896,13 @@ items:
     model: null
     lands_in: "ngfxe-part-display, the controller sized from the panel's facts (design:displays)"
   - id: "display-colour-96x68"
-    status: "part-model"
-    model: null
-    lands_in: "ngfxe-part-display, the controller sized from the panel's facts (design:displays)"
+    status: "modelled"
+    model: "ngfxe-part-display::panel, the ST7628 of the NAXOS module's TPO panel: a 98 x 70 controller RAM on the 9-bit serial link, cleared at 8 bits a pixel and painted at 16; PanelPart NAXOS_ST7628"
+    lands_in: null
+    code:
+      - "ngfxe-parts::panels::NAXOS_ST7628"
+      - "ModelKey:st7628"
+    note: "the module's other makers' controllers (LDS184, S6B33BD) have no model of their own"
   - id: "display-colour-128x128"
     status: "modelled"
     model: "ngfxe-part-display: a 132 x 132 controller RAM on the 9-bit serial link"
@@ -1040,9 +1075,10 @@ items:
   - id: "bt202-bc3"
     status: "part-model"
     model: null
-    lands_in: "ngfxe-part-wireless: an HCI controller stub at a UART, then a controller with a host peer (survey:tiku-wd2)"
+    lands_in: "ngfxe-part-wireless: the 6230's BlueCore2 module at its UART and lines (bc213143a: the link, the stack's start, its sleep, and a controller with nobody around for the Bluetooth menus), then a controller with a host peer (survey:tiku-wd2)"
     code:
       - "ngfxe-parts::wireless::BC213143A_4370975"
+      - "ngfxe-part-wireless::bc213143a::Bc213143a"
     processor:
       first: "part-model"
       later: "a controller with a host peer"
@@ -1056,9 +1092,10 @@ items:
   - id: "tja4"
     status: "part-model"
     model: null
-    lands_in: "ngfxe-part-wireless: an HCI controller stub at a UART, then a controller with a host peer (survey:tiku-wd2)"
+    lands_in: "ngfxe-part-wireless: on the 6230 from HWID 0720 the BlueCore2 module's model answers it (bc213143a: the firmware tells the two apart nowhere at this interface), then a controller with a host peer (survey:tiku-wd2)"
     code:
       - "ngfxe-parts::wireless::TJA4_4376355"
+      - "ngfxe-part-wireless::bc213143a::Bc213143a"
     processor:
       first: "part-model"
       later: "a controller with a host peer"
@@ -1144,6 +1181,7 @@ items:
     code:
       - "ngfxe-parts::ir::CIM_50M5A"
       - "ngfxe-parts::ir::CIM_50M5"
+      - "ngfxe-parts::ir::CIM_51M5_T"
       - "ngfxe-parts::ir::SD_ON_GENIO10"
       - "ngfxe-part-wireless::cim50m5a::Cim50m5a"
       - "ngfxe-parts::ir::TFDU5102"
@@ -1189,11 +1227,15 @@ items:
     lands_in: null
     note: "no model of it is in the tree; both reference phones carry it, and they run without one [D]"
   - id: "audio-amp"
-    status: "no-model"
-    model: null
+    status: "modelled"
+    model: "ngfxe-node-upp: a loudspeaker amplifier on a GenIO line, the mix played at its level while the line is high; AmplifierPart LM4890_RM4 (the 2300's) and TPA2010D1 (the 1600's) in ngfxe-parts; the 6230's LM4890 has none yet"
     lands_in: "ngfxe-part-audio::lm4890 where a self-test reads it (survey:tiku-wd2)"
     code:
       - "ngfxe-parts::audio::LM4890"
+      - "ngfxe-parts::audio::LM4890_RM4"
+      - "ngfxe-parts::audio::TPA2010D1"
+      - "ModelKey:amplifier"
+      - "ngfxe-node-upp::board::SpeakerAmp"
   - id: "codec-tlv320aic23"
     status: "node"
     model: null
@@ -1353,12 +1395,13 @@ items:
       - "ngfxe-part-power::Battery"
   - id: "battery-bl5c"
     status: "modelled"
-    model: "BatteryPack BL5B in ngfxe-parts (760 or 850 mAh, candidates), BL5C (the TIKU boards') and BL5C_UPP (the 3100's, with the battery scenario's internal resistance); ngfxe-part-power::battery"
+    model: "BatteryPack BL5B in ngfxe-parts (760 or 850 mAh, candidates), BL5C (the TIKU boards'), BL5C_UPP (the 3100's, with the battery scenario's internal resistance) and BL5C_900MAH (the 1600's); ngfxe-part-power::battery"
     lands_in: null
     code:
       - "ngfxe-parts::power::BL5B"
       - "ngfxe-parts::power::BL5C"
       - "ngfxe-parts::power::BL5C_UPP"
+      - "ngfxe-parts::power::BL5C_900MAH"
   - id: "battery-bl4c"
     status: "reusable"
     model: null
@@ -1566,8 +1609,11 @@ items:
     lands_in: "ngfxe-part-display, a controller module (design:displays)"
   - id: "lcd-s6b0727"
     status: "part-model"
-    model: null
-    lands_in: "ngfxe-part-display, a controller module (design:displays)"
+    model: "ngfxe-part-display: the commands the 2300's 8.11 sends, its identity and its pump's answer"
+    lands_in: "ngfxe-part-display, the commands no build read here sends (design:displays)"
+    code:
+      - "ModelKey:s6b0727"
+      - "ngfxe-part-display::panel::PANELS"
   - id: "lcd-s6b0727x"
     status: "part-model"
     model: null

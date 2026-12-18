@@ -52,6 +52,11 @@ fn machine(image: &[u8]) -> Result<Box<Assembled>, Failed> {
 
 /// Gives `n` a fresh, counted translator on the desktop executor, every block made at once, its filter lent when
 /// `lend`.
+#[allow(
+    clippy::large_stack_frames,
+    reason = "a test thread's frame: the counted translator by value before it goes on the heap, some 16 KiB; the test \
+              harness's threads have 2 MiB"
+)]
 fn set_counted(n: &mut UppNode, lend: bool) -> Result<(), Failed> {
     let e = Native::new(NativeOptions::default()).map_err(fail)?;
     let x = n

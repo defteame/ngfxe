@@ -10,13 +10,14 @@ import { KindIcon, kindWords, MarkBadges, phoneTime } from "@ngfxe/preview";
 import { Badge } from "@ngfxe/ui-kit/components/badge";
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { Empty } from "@ngfxe/ui-kit/components/empty";
+import { Callout } from "@ngfxe/ui-kit/components/form";
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ngfxe/ui-kit/components/menu";
 import { SearchField } from "@ngfxe/ui-kit/components/search-field";
 import { Segmented, SegmentedItem } from "@ngfxe/ui-kit/components/segmented";
 import { cn } from "@ngfxe/ui-kit/utils";
 
 import { human } from "../../model/format";
-import { fileItems, fileOf, holdsWords, scopeOf, type FileItem, type Shown } from "../../model/phone";
+import { fileItems, fileOf, holdsWords, memoriesOf, scopeOf, type FileItem, type Shown } from "../../model/phone";
 import type { StudioStore } from "../../store/store";
 import { Waiting } from "../views";
 import { Chip } from "./Chip";
@@ -34,8 +35,10 @@ const TWO_LINES = { alone: 620, beside: 480 };
 /** The files' columns: the name's width what the others leave. */
 const COLUMNS = "grid w-full grid-cols-[minmax(0,1fr)_8.5rem_5rem_9rem] items-center gap-3";
 
-function FileRow({ file, lines, beside }: { file: PhoneFile; lines: 1 | 2; beside: boolean }) {
+function FileRow({ file, lines, beside, chosen }: { file: PhoneFile; lines: 1 | 2; beside: boolean; chosen: boolean }) {
   const date = phoneTime(file.time) ?? "";
+  // on the chosen row's fill every word is in the text's colour, as in the explorer
+  const quiet = chosen ? "text-foreground" : "text-muted-foreground";
   const name = (
     <span className={cn("min-w-0 truncate", file.marks.includes("deleted") && "line-through")} title={file.name}>
       {file.name}
@@ -44,13 +47,13 @@ function FileRow({ file, lines, beside }: { file: PhoneFile; lines: 1 | 2; besid
   if (lines === 2)
     return (
       <span role="gridcell" className="flex min-w-0 flex-1 items-center gap-3">
-        <KindIcon kind={file.kind} className="size-icon shrink-0 text-muted-foreground" />
+        <KindIcon kind={file.kind} className={cn("size-icon shrink-0", quiet)} />
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-center gap-2">
             {name}
-            <MarkBadges marks={file.marks} />
+            <MarkBadges marks={file.marks} filled={chosen} />
           </span>
-          <span className="truncate text-note text-muted-foreground tabular-nums">
+          <span className={cn("truncate text-note tabular-nums", quiet)}>
             {[kindWords(file.kind), human(file.size), date].filter((x) => x !== "").join(" · ")}
           </span>
         </span>
@@ -59,19 +62,19 @@ function FileRow({ file, lines, beside }: { file: PhoneFile; lines: 1 | 2; besid
   return (
     <span className={cn(COLUMNS, beside && "grid-cols-[minmax(0,1fr)_5rem_9rem]")}>
       <span role="gridcell" className="flex min-w-0 items-center gap-2">
-        <KindIcon kind={file.kind} className="size-icon-sm shrink-0 text-muted-foreground" />
+        <KindIcon kind={file.kind} className={cn("size-icon-sm shrink-0", quiet)} />
         {name}
-        <MarkBadges marks={file.marks} />
+        <MarkBadges marks={file.marks} filled={chosen} />
       </span>
       {beside ? null : (
-        <span role="gridcell" className="truncate text-muted-foreground">
+        <span role="gridcell" className={cn("truncate", quiet)}>
           {file.kind === "unknown" ? "Unknown" : kindWords(file.kind)}
         </span>
       )}
       <span role="gridcell" className="text-right tabular-nums">
         {human(file.size)}
       </span>
-      <span role="gridcell" className="truncate text-muted-foreground tabular-nums">
+      <span role="gridcell" className={cn("truncate tabular-nums", quiet)}>
         {date}
       </span>
     </span>
@@ -105,7 +108,7 @@ function Files({ store, s, files }: { store: StudioStore; s: SelectionView; file
   const now = scopeOf(scope, s, files);
   if (now !== scope) setScope(now);
   const file = fileOf(files, s.path);
-  const items = fileItems(files.files, now, filter, shown, file?.path ?? null);
+  const items = fileItems(files.files, now, filter, shown, file?.path ?? null, memoriesOf(files));
   const chosen = items.findIndex((i) => "file" in i && i.file.path === file?.path);
   const beside = width >= BESIDE && file !== null;
   // the list's own width, the pane's room taken
@@ -176,9 +179,9 @@ function Files({ store, s, files }: { store: StudioStore; s: SelectionView; file
             }}
             onOpen={open}
           >
-            {(i) =>
+            {(i, on) =>
               "file" in i ? (
-                <FileRow file={i.file} lines={lines} beside={beside} />
+                <FileRow file={i.file} lines={lines} beside={beside} chosen={on} />
               ) : (
                 <span role="gridcell" className="flex min-w-0 flex-1 items-baseline gap-2">
                   <span className="truncate text-note font-strong text-muted-foreground">{i.folder}</span>
@@ -208,10 +211,12 @@ function Files({ store, s, files }: { store: StudioStore; s: SelectionView; file
   );
 }
 
-/** *Compare with…*: the other flash images open, one of them held against this one; nothing where this is the only one. */
-function CompareWith({ store, image }: { store: StudioStore; image: string }) {
+/** *Compare with…*: the other phones' flash images open, one of them held against this one; nothing where this is the only
+ *  phone. */
+function CompareWith({ store, image, files }: { store: StudioStore; image: string; files: PhoneFiles }) {
   const images = useStore(store, (s) => s.images);
-  const others = images.filter((i) => i.path !== image);
+  const own = [image, ...memoriesOf(files)];
+  const others = images.filter((i) => !own.includes(i.path));
   if (others.length === 0) return null;
   return (
     <div className="ml-auto">
@@ -281,10 +286,11 @@ export function Contents({ store }: { store: StudioStore }) {
               // a sentence: it takes the lines it needs
               <span className="text-body text-warning">{f.verdict}</span>
             )}
-            <CompareWith store={store} image={image} />
+            <CompareWith store={store} image={image} files={f} />
           </>
         ) : null}
       </div>
+      {f?.missing === undefined ? null : <Callout variant="info">{f.missing}</Callout>}
       {shown === "records" ? (
         <Records store={store} s={s} />
       ) : files.state === "failed" ? (

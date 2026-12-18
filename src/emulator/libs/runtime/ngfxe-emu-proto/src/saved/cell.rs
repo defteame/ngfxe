@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The cell's options as a replay log's header holds them: format 6's fields, with the content, push-to-talk and relay
-//! settings in its internet field ([`crate::options::CellOptions`]), and the refusal of a value this build does not
-//! know there.
+//! settings in its internet field ([`crate::options::CellOptions`]), the streaming server's switch after them in
+//! options format 8 ([`CellWire8`]), and the refusal of a value this build does not know in the internet field.
 
 use alloc::string::String;
 
@@ -74,13 +74,14 @@ const INTERNET_WIRE_OPTION: &str =
 /// option's name. `None`: the header failed for another reason (cut short, damaged), which the caller's error reports.
 #[must_use]
 pub(super) fn unknown_value(body: &[u8], format: u16) -> Option<crate::ProtoError> {
-    let cell = if format == super::OPTIONS_FORMAT {
-        postcard::take_from_bytes::<(MediaOptions, BoardOptions, CellWire<u32>)>(body)
+    // the cell's fields up to the internet field are the same in formats 6 to 8; format 6's board has no accessories
+    let cell = if format == super::OPTIONS_UNFITTED {
+        postcard::take_from_bytes::<(MediaOptions, super::wire6::BoardV6, CellWire<u32>)>(body)
             .ok()?
             .0
             .2
     } else {
-        postcard::take_from_bytes::<(MediaOptions, super::wire6::BoardV6, CellWire<u32>)>(body)
+        postcard::take_from_bytes::<(MediaOptions, BoardOptions, CellWire<u32>)>(body)
             .ok()?
             .0
             .2
@@ -90,6 +91,31 @@ pub(super) fn unknown_value(body: &[u8], format: u16) -> Option<crate::ProtoErro
         value: cell.internet,
         known: INTERNET_WIRE_VALUES,
     })
+}
+
+/// [`CellOptions`] as options format 8 writes it: format 7's cell ([`CellWire`], field for field), then the streaming
+/// server's switch, written as off unless the server can run ([`CellOptions::stream_on`]). postcard writes a struct
+/// inside a struct as its fields, so format 8's cell is format 7's bytes and one octet more.
+#[derive(Serialize, Deserialize)]
+pub(crate) struct CellWire8 {
+    cell: CellWire<InternetWire>,
+    stream: bool,
+}
+
+impl From<CellOptions> for CellWire8 {
+    fn from(c: CellOptions) -> CellWire8 {
+        let stream = c.stream_on();
+        CellWire8 { cell: c.into(), stream }
+    }
+}
+
+impl From<CellWire8> for CellOptions {
+    fn from(w: CellWire8) -> CellOptions {
+        CellOptions {
+            stream: w.stream,
+            ..w.cell.into()
+        }
+    }
 }
 
 impl From<CellOptions> for CellWire<InternetWire> {
@@ -177,6 +203,9 @@ impl From<CellWire<InternetWire>> for CellOptions {
             content,
             poc,
             relay,
+            stream: false,
+            // a header of an earlier format ran without the time; format 21 gives it after the header
+            time: crate::options::NetTime::BEFORE,
         }
     }
 }

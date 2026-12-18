@@ -15,10 +15,11 @@ use crate::driver::Job;
 fn remakes(job: &Job, path: &str) -> bool {
     match job {
         Job::Write { path: p, .. }
+        | Job::Cache { path: p, .. }
         | Job::ReplayOpen { path: p, .. }
         | Job::Remove { path: p }
         | Job::Snapshot { path: p, .. } => p == path,
-        Job::Log { .. } | Job::Replay(_) => false,
+        Job::Log { .. } | Job::Replay(_) | Job::Add { .. } => false,
     }
 }
 
@@ -105,7 +106,12 @@ impl Queue {
                     true
                 }
             }),
-            Job::Write { .. } | Job::ReplayOpen { .. } | Job::Remove { .. } | Job::Snapshot { .. } => {}
+            Job::Write { .. }
+            | Job::Cache { .. }
+            | Job::Add { .. }
+            | Job::ReplayOpen { .. }
+            | Job::Remove { .. }
+            | Job::Snapshot { .. } => {}
         }
         Some((job, n))
     }

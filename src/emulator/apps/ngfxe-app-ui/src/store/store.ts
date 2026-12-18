@@ -17,9 +17,12 @@
 
 import { createStore } from "zustand/vanilla";
 
+import { familyOfFiles } from "@ngfxe/core";
+
 import type {
   Core,
   Face,
+  ImportFile,
   Library,
   Look,
   PhoneCommand,
@@ -30,19 +33,20 @@ import type {
 } from "../core/types";
 import { dspAllowed, firmwareOf } from "../model/library/models";
 import { imageFileName, snapshotImageName } from "../model/library/imageName";
+import { changedBy, imagesBefore, type ImagesBefore } from "../model/library/images";
 import { snapshotName } from "../model/library/words";
 import { isTake } from "../model/options/dsp";
 import { takeAt } from "../model/status/takeWords";
 import { keptSounds, soundsKeptOf } from "../model/options/soundsKept";
 import { hostCan } from "./can";
-import { AUDIO_QUEUE_KEY, audioQueueOf, PAGE_DEFAULT } from "./audioQueue";
+import { AUDIO_QUEUE_KEY, audioQueueOf, PAGE_DEFAULT, queueMsOf, type AudioQueue } from "./audioQueue";
 import { portsFound } from "../model/options/links";
 import { checkOptions, defaultOptions } from "../model/options/options";
 import { errorText } from "../shared/lib/text";
 import { contentSlice } from "./content";
 import { filesSlice } from "./files";
 import { personalSlice } from "./personal";
-import { cardOf, phonesSlice } from "./phones";
+import { cardOf, phonesSlice, SWITCH_OFF_MS } from "./phones";
 import { clampScale } from "../model/skin/layout";
 import {
   chosen,
@@ -92,6 +96,23 @@ import type { AppState, AppStore, Deps, Message, PhoneSession, PlayingSound, Sta
 /** How long a Start waits for a phone another tab holds to be let go (a tab that ended), ms: the core's own wait
  *  (`ngfxe-app-driver`'s `web/owner.rs`). */
 const HELD_WAIT_MS = 30_000;
+
+/** How long an import of a family's image waits for a module being loaded before it loads the family's, ms (*Try
+ *  it*'s wait for a family's module). */
+const FAMILY_WAIT_MS = 60_000;
+
+/** The core's sound attached at the queue chosen: its length, and adaptive only where it is (a fixed queue's call as
+ *  before). */
+function attachAt(
+  core: Core,
+  q: AudioQueue,
+  context: AudioContext,
+  destination: AudioNode | undefined,
+): Promise<AudioNode | null> {
+  return q === "adaptive"
+    ? core.attachAudio(context, queueMsOf(q), destination, true)
+    : core.attachAudio(context, q, destination);
+}
 
 export type { PickWhat };
 
@@ -402,8 +423,8 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         ...(links.length > 0 ? { links: tailOf(p.links, links, LINK_TAIL) } : {}),
       });
     };
-    /** The images the library listed when an import of images began (null: none under way). */
-    let importBase: Set<string> | null = null;
+    /** The images the library listed when an import of images began, each with its medium (null: none under way). */
+    let importBase: ImagesBefore | null = null;
     const forgetLog = () => {
       logWaiting = [];
       linksWaiting = [];
@@ -473,17 +494,12 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         noteFamily(lib);
       });
       core.on("report", (report) => {
-        // the images an import of images brought: those the library lists now that it did not before (the library
-        // comes before the report)
+        // the images an import of images brought or changed: those the library lists now that it did not before, and
+        // those that took a medium beside them (the library comes before the report)
         const base = importBase;
         importBase = null;
         const lastImport =
-          base === null
-            ? get().lastImport
-            : {
-                added: (get().library?.images ?? []).map((i) => i.key).filter((k) => !base.has(k)),
-                report,
-              };
+          base === null ? get().lastImport : { added: changedBy(base, get().library?.images ?? []), report };
         set({ report, scanning: false, lastImport });
       });
       core.on("opened", ({ face, folder }) => {
@@ -498,6 +514,12 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       core.on("status", (status) => {
         const p = get().phone;
         patchPhone({ status });
+        if (status.powered && p?.wasOn !== true) patchPhone({ wasOn: true });
+        // *Switch on or off*'s switching off: said until the phone is off, or until it had its time to be
+        const since = p?.poweringOff;
+        if (since != null && (!status.powered || status.guest_ms - since > SWITCH_OFF_MS)) {
+          patchPhone({ poweringOff: null });
+        }
         // an identified accessory pulled out: noticed at the phone's next key press (a plug's is none)
         if (p?.popPortPulled === true && keyPressed(p.face, status)) patchPhone({ popPortPulled: false });
         // a link that asked for a free port has one: the phone keeps it
@@ -687,6 +709,40 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       if (held !== undefined && !s.phone && !s.dspBusy) void get().setFamily(held);
     };
 
+    /** An import of images on a page that offers families apart, wherever it was picked or dropped: today's modules
+     *  read none of a family's images, so where one of `files` is one (the marks at its head, `familyOfFiles`), that
+     *  family's module is loaded first, as its model's page loads it, and the import follows. While a phone runs the
+     *  module cannot change: nothing is taken in, and the person is told why. */
+    const importApart = async (files: ImportFile[]) => {
+      const family = await familyOfFiles(files.map((f) => f.file));
+      if (family !== null && (core.families?.() ?? []).includes(family) && family !== get().family) {
+        const model = familyModel(get().support, family);
+        const stop = (text: string | null) => {
+          importBase = null;
+          set({ scanning: false });
+          if (text === null) return;
+          // said where the person looks: the phone's hint line while one shows (over a drop's "… added"), else Home's
+          if (get().phone) get().showNotice({ text, error: true });
+          else get().say(text, true);
+        };
+        if (get().phone) {
+          stop(`Stop the phone first to add the ${model}'s flash image`);
+          return;
+        }
+        // a module being loaded (the DSP's or a family's) first
+        const until = Date.now() + FAMILY_WAIT_MS;
+        while (get().dspBusy && Date.now() < until) await new Promise((ok) => setTimeout(ok, 50));
+        const said = get().message;
+        await get().setFamily(family);
+        if (get().family !== family) {
+          // its own words say why (a phone started meanwhile, a download running, the module not loaded)
+          stop(get().message !== said ? null : `The ${model} did not load: try again`);
+          return;
+        }
+      }
+      core.importFiles(files, "images");
+    };
+
     /** Opens the phone the store just set up; a refusal becomes the failure view's. */
     const openIt = async (key: string, options: PhoneOptions, from?: RestartFrom) => {
       try {
@@ -819,7 +875,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         // as an import's are)
         if (hostCan(get(), "host_dialogs") && core.pick) {
           if (what === "images" || what === "folder" || what === "instance") {
-            importBase = new Set((get().library?.images ?? []).map((i) => i.key));
+            importBase = imagesBefore(get().library?.images ?? []);
           }
           if (what === "snapshot" && !get().phone) {
             get().say("Start a phone first to load a snapshot", true);
@@ -848,8 +904,13 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         }
         if (files.length === 0) return;
         if (purpose === "images") {
-          importBase = new Set((get().library?.images ?? []).map((i) => i.key));
+          importBase = imagesBefore(get().library?.images ?? []);
           set({ scanning: true, message: null, lastImport: null });
+          // a family's image is read by its own module alone (a Nokia 6230 die picked on Home)
+          if ((core.families?.() ?? []).length > 0) {
+            void importApart(files);
+            return;
+          }
         }
         if (purpose === "snapshot" && !get().phone) {
           get().say("Start a phone first to load a snapshot", true);
@@ -951,8 +1012,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         const options = { ...s.draft };
         const context = deps.audio();
         if (context) {
-          core
-            .attachAudio(context, s.audioQueue, outputOf(s, context))
+          attachAt(core, s.audioQueue, context, outputOf(s, context))
             .then((sink) => deps.haptics?.sink(sink))
             .catch((e: unknown) => {
               console.warn("ngfxe: no sound:", e);
@@ -1044,17 +1104,24 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         closesAsked++;
         core.closePhone();
         get().forgetContent();
-        // another DSP: the core's other module, between the close and the open (*Restart now*)
-        if (change?.dsp !== undefined && change.dsp !== get().dsp && core.setDsp) {
+        // another DSP: the core's other module, between the close and the open (*Restart now*); never the stand-in for a
+        // program it has not admitted (the phone's image's offer, as at power-on)
+        const asked =
+          change?.dsp === undefined ? undefined : dspAllowed(get(), cardOf(get(), p.key)?.image ?? p.key, change.dsp);
+        if (asked !== undefined && asked !== get().dsp && core.setDsp) {
           set({ phone: { ...p, state: "opening" }, dspBusy: true });
           try {
-            await core.setDsp(change.dsp);
-            deps.prefs.set(DSP_KEY, change.dsp);
-            set({ dsp: change.dsp, dspBusy: false, info: await core.ready(), gateway: null });
+            await core.setDsp(asked);
+            deps.prefs.set(DSP_KEY, asked);
+            set({ dsp: asked, dspBusy: false, info: await core.ready(), gateway: null });
           } catch (e) {
             set({ dsp: core.dsp(), dspBusy: false });
             get().showNotice({ text: `The DSP was not switched: ${errorText(e)}`, error: true });
           }
+        }
+        if (change?.off !== undefined) {
+          set({ phone: { ...p, state: "opening", off: true } });
+          await change.off();
         }
         const options = change?.options ?? p.options;
         forgetLog();
@@ -1457,7 +1524,8 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         // the browser keeps its own; a host that keeps one (the desktop's `audio.toml`) keeps it from the command
         if (get().info?.audioQueue == null) deps.prefs.set(AUDIO_QUEUE_KEY, String(q));
         set({ audioQueue: q });
-        core.setAudioQueue(q);
+        if (q === "adaptive") core.setAudioQueue(queueMsOf(q), undefined, true);
+        else core.setAudioQueue(q);
       },
 
       say(text, error = false) {
@@ -1526,8 +1594,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
     const s = store.getState();
     if (context !== heard) {
       heard = context;
-      core
-        .attachAudio(context, s.audioQueue, outputOf(s, context))
+      attachAt(core, s.audioQueue, context, outputOf(s, context))
         .then((sink) => deps.haptics?.sink(sink))
         .catch((e: unknown) => {
           console.warn("ngfxe: no sound:", e);

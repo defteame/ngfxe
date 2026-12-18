@@ -31,6 +31,13 @@ pub static CIM_50M5: IrPart = IrPart {
     nokia_code: Fact::c(4_860_181, "reading:dct4 (parts.irda: CIM-50M5, N350, 4860181)"),
 };
 
+/// Vishay's CIM-51M5-T infrared transceiver (N2600), 9.6 kbit/s to 1.152 Mbit/s, its SD input active high. The same
+/// board's parts list names ROHM's RPM960F-H7 at that position; nothing on the bus tells the two apart.
+pub static CIM_51M5_T: IrPart = IrPart {
+    name: "CIM-51M5-T",
+    nokia_code: Fact::Unknown("the parts list and the schematic that name it print no code"),
+};
+
 /// An IrDA transceiver named for what the firmware drives, its parts list not read: its shutdown on GENIO10, active
 /// high. RH-20's `irda_hal` drives GENIO10 the same way (RM-37 03.10 `0x013A5ED8` = 0, `0x013A5F20` = 1).
 pub static SD_ON_GENIO10: IrPart = IrPart {

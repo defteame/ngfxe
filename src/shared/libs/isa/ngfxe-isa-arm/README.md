@@ -2,7 +2,7 @@
 
 # ngfxe-isa-arm
 
-ARM and Thumb decode tables and a disassembler, with no emulator dependency. A `no_std` library of the `isa` layer,
+ARM and Thumb decode tables, the ARM9TDMI's cycle counts (`arm9`) and a disassembler, with no emulator dependency. A `no_std` library of the `isa` layer,
 used by the ARM core (`ngfxe-cpu-arm`), the translator's ARM front end (`ngfxe-xlat-arm`), the UPP node and the firmware
 tools (`ngfxe-fw-mcu`, `ngfxe-fw-crypt`, `ngfxe-fw-census`); the crate docs list its parts.
 

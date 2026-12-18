@@ -22,6 +22,56 @@ pub struct This {
     pub machine_behaviour: u32,
 }
 
+/// A lay procedure with a pair of its own: its revision, and its machines' behaviour.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Lay {
+    /// The procedure's id, as an entry names it ([`Image::procedure`]).
+    pub procedure: String,
+    /// What this ngfxe makes its dies with.
+    #[serde(flatten)]
+    pub by: This,
+}
+
+/// What this ngfxe makes every die with: one pair for the images of one medium, and one for each lay procedure with
+/// its own. A frontend that runs no such machine names no lay, and is offered none of their images
+/// ([`crate::listing::Reads`]).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Ours {
+    /// For an image that names no procedure.
+    #[serde(flatten)]
+    pub this: This,
+    /// The procedures with a pair of their own.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lays: Vec<Lay>,
+}
+
+impl From<This> for Ours {
+    fn from(this: This) -> Ours {
+        Ours { this, lays: Vec::new() }
+    }
+}
+
+impl Ours {
+    /// The pair `img` is judged by: its procedure's, where it names one.
+    #[must_use]
+    pub fn of(&self, img: &Image) -> This {
+        self.lays
+            .iter()
+            .find(|l| l.procedure == img.procedure)
+            .map_or(self.this, |l| l.by)
+    }
+
+    /// Whether `img` was made by this ngfxe's factory revision and machine behaviour.
+    #[must_use]
+    pub fn made(&self, img: &Image) -> bool {
+        self.of(img)
+            == This {
+                factory: img.factory,
+                machine_behaviour: img.machine_behaviour,
+            }
+    }
+}
+
 /// What the die cache holds of an image's build at its factory revision.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case")]
@@ -98,9 +148,9 @@ pub struct Row {
     pub machine_behaviour: u32,
     /// When the die was made.
     pub made: String,
-    /// The die's size.
+    /// The die's size, every medium of it.
     pub size: u64,
-    /// What comes down (the gzip member's size).
+    /// What comes down (the gzip members' sizes).
     pub download: u64,
     /// What the die cache holds.
     pub local: Local,
@@ -109,6 +159,14 @@ pub struct Row {
     /// The entry's `notes` (empty: none), shown under its firmware.
     #[serde(default)]
     pub notes: String,
+    /// How many other media its die has; absent for none.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub media: usize,
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref, reason = "serde gives a reference")]
+const fn is_zero(n: &usize) -> bool {
+    *n == 0
 }
 
 impl Row {
@@ -141,11 +199,12 @@ impl Row {
             factory: img.factory,
             machine_behaviour: img.machine_behaviour,
             made: img.made.clone(),
-            size: img.image.size,
-            download: img.file.size,
+            size: img.size(),
+            download: img.download(),
             local,
             fit,
             notes: img.notes.clone(),
+            media: img.media.len(),
         }
     }
 
@@ -183,6 +242,11 @@ impl Row {
     pub fn note(&self) -> Option<String> {
         match self.fit {
             Fit::Same => None,
+            // it goes to this ngfxe's own folder (`crate::cache`)
+            Fit::OtherFactory { theirs, ours } if self.media > 0 => Some(format!(
+                "made by factory revision {theirs}; this ngfxe's is {ours}: it runs, and this ngfxe's factory would \
+                 make it anew"
+            )),
             Fit::OtherFactory { theirs, ours } => Some(format!(
                 "made by factory revision {theirs}; this ngfxe's is {ours} (kept in its own r{theirs} folder)"
             )),
@@ -299,10 +363,10 @@ fn version_key(v: &str) -> (Vec<u32>, String) {
 
 /// The offer of a manifest: one group per model, sorted by name; `local` says what the die cache holds of each image.
 #[must_use]
-pub fn offer(m: &Manifest, this: This, local: &dyn Fn(&Image) -> Local) -> Vec<Group> {
+pub fn offer(m: &Manifest, ours: &Ours, local: &dyn Fn(&Image) -> Local) -> Vec<Group> {
     let mut groups: Vec<Group> = Vec::new();
     for img in &m.images {
-        let row = Row::of(img, this, local(img));
+        let row = Row::of(img, ours.of(img), local(img));
         match groups
             .iter_mut()
             .find(|g| g.model == img.model && g.product == img.product)
@@ -367,7 +431,7 @@ pub fn progress_text(done: u64, total: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::manifest::tests::{image, manifest};
+    use crate::manifest::tests::{image, manifest, two_media};
 
     const THIS: This = This {
         factory: 3,
@@ -395,7 +459,7 @@ mod tests {
                 Local::Absent
             }
         };
-        let g = offer(&m, THIS, &here);
+        let g = offer(&m, &THIS.into(), &here);
         assert_eq!(
             g.iter().map(Group::title).collect::<Vec<_>>(),
             ["Another Phone (CD-34)", "Test Phone (AB-12)"]
@@ -433,6 +497,42 @@ mod tests {
             "{json}"
         );
         assert!(json.contains(r#""local":{"kind":"here"}"#), "{json}");
+    }
+
+    /// A die of two media is judged by its lay's own pair, its size and download are all its media's, and one another
+    /// revision made is said without a folder of its own.
+    #[test]
+    fn a_die_of_two_media_is_judged_by_its_lay() {
+        let mut img = two_media("ab12-0200");
+        (img.factory, img.machine_behaviour) = (7, 9);
+        let ours = Ours {
+            this: THIS,
+            lays: vec![Lay {
+                procedure: "test-lay".into(),
+                by: This {
+                    factory: 7,
+                    machine_behaviour: 9,
+                },
+            }],
+        };
+        assert!(ours.made(&img) && ours.made(&image("ab12-0100")));
+        assert!(!Ours::from(THIS).made(&img), "by the one pair it would never fit");
+        let row = Row::of(&img, ours.of(&img), Local::Absent);
+        assert!(row.fits() && row.note().is_none());
+        assert_eq!((row.size, row.download, row.media), (6144, 160, 1));
+        img.factory = 6;
+        let row = Row::of(&img, ours.of(&img), Local::Absent);
+        assert_eq!(
+            row.note().unwrap(),
+            "made by factory revision 6; this ngfxe's is 7: it runs, and this ngfxe's factory would make it anew"
+        );
+        // one medium: the one pair, whatever the lays
+        assert_eq!(ours.of(&image("ab12-0100")), THIS);
+        let json = serde_json::to_string(&Row::of(&image("ab12-0100"), THIS, Local::Absent)).unwrap();
+        assert!(
+            !json.contains("media"),
+            "an image of one medium's row is as it was: {json}"
+        );
     }
 
     #[test]

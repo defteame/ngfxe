@@ -245,19 +245,20 @@ fn settle(tree: &Path, built: &Path, out: &Path) -> Result<PathBuf> {
 /// copied whole to `out/sounds/` —
 /// the folder a program finds beside itself (`ngfxe_host::sounds`) before the repository it was built in, which for a
 /// base is a worktree gone once it is built.
-/// So each side hears its own tree's sounds wherever its binary runs. A tree with none (from before the sounds) copies
-/// nothing; `false` then.
+/// So each side hears its own tree's sounds wherever its binary runs. A folder is known by its manifest, today's
+/// (`ngfxe_host::sounds::MANIFEST`, `sounds.yaml`) or a base's from before the YAML ([`MANIFEST_BEFORE`]). A tree with
+/// none (from before the sounds) copies nothing; `false` then.
 ///
 /// # Errors
 /// A folder that cannot be copied.
 pub(crate) fn sounds_beside(tree: &Path, out: &Path) -> Result<bool> {
     let to = out.join(ngfxe_host::sounds::BESIDE);
     let _ = std::fs::remove_dir_all(&to);
-    let Some(from) = SOUNDS_IN_TREE
-        .iter()
-        .map(|d| tree.join(d))
-        .find(|d| d.join(ngfxe_host::sounds::MANIFEST).is_file())
-    else {
+    let Some(from) = SOUNDS_IN_TREE.iter().map(|d| tree.join(d)).find(|d| {
+        [ngfxe_host::sounds::MANIFEST, MANIFEST_BEFORE]
+            .iter()
+            .any(|m| d.join(m).is_file())
+    }) else {
         return Ok(false);
     };
     crate::util::tree::copy_tree(&from, &to)?;
@@ -269,11 +270,14 @@ pub(crate) fn sounds_beside(tree: &Path, out: &Path) -> Result<bool> {
 /// assets), `assets/sounds/` (before `data/`).
 pub(crate) const SOUNDS_IN_TREE: [&str; 3] = ["modules/ngfxe-assets/sounds", "data/sounds", "assets/sounds"];
 
+/// The sounds' manifest in a tree from before it was YAML: a base's binary looks for it beside itself.
+pub(crate) const MANIFEST_BEFORE: &str = "sounds.json";
+
 #[cfg(test)]
 mod tests {
     use ngfxe_testkit::scratch::TempDir;
 
-    use super::{SOUNDS_IN_TREE, profile_dir, settle, sounds_beside, submodule_args};
+    use super::{MANIFEST_BEFORE, SOUNDS_IN_TREE, profile_dir, settle, sounds_beside, submodule_args};
     use crate::util::process::run_capture;
 
     /// A binary built from a worktree that is then removed (the A/B's base) finds its built-in sounds beside itself:
@@ -307,6 +311,22 @@ mod tests {
         std::fs::create_dir_all(&old).expect("an old tree");
         assert!(!sounds_beside(&old, &out).expect("nothing to place"));
         assert!(!beside.exists(), "another tree's sounds are not this one's");
+    }
+
+    /// A base's tree from before the YAML, its sounds' manifest `sounds.json`, has its folder placed beside its binary
+    /// whole: the base's program looks for that manifest.
+    #[test]
+    fn a_base_from_before_the_yaml_has_its_sounds_placed() {
+        let scratch = TempDir::new("xtask-sounds-json").unwrap();
+        let (tree, out) = (scratch.path().join("tree"), scratch.path().join("out"));
+        let folder = tree.join(SOUNDS_IN_TREE[0]);
+        std::fs::create_dir_all(folder.join("radio")).unwrap();
+        std::fs::write(folder.join(MANIFEST_BEFORE), b"{}").unwrap();
+        std::fs::write(folder.join("radio").join("a.opus"), b"OggS").unwrap();
+        assert!(sounds_beside(&tree, &out).expect("placed"));
+        let beside = out.join(ngfxe_host::sounds::BESIDE);
+        assert!(beside.join(MANIFEST_BEFORE).is_file());
+        assert_eq!(std::fs::read(beside.join("radio").join("a.opus")).unwrap(), b"OggS");
     }
 
     /// The A/B's base worktree takes each submodule from this checkout's own store of it, git's file transport

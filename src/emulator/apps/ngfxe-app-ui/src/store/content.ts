@@ -8,12 +8,9 @@
 // step in words, sending n %, waiting for the phone, installed, or refused in words). The slice only asks and shows;
 // the core checks every byte.
 //
-// A drop goes by what it holds, not where it lands (`../model/input/dropRoute.ts`). With a phone running, its content
-// goes to the phone's install queue and its firmware (a flash image, an exported phone) to the library, both said in
-// words. With none, the firmware is imported and the content refused with "start a phone first" (it is not kept for a
-// later phone: which phone is the person's to say); on a phone that takes no content (its face's `abilities`) it is
-// refused too. The overlay says which before the drop (`dropWords`), and what installs on a phone (`INSTALLABLE`, the
-// same words as the running phone's Actions).
+// A phone that accepts content gets every dropped file except skins. Otherwise the library still
+// takes firmware and the page explains why content cannot be installed. See `dropWords` for the
+// preview and `../model/input/dropRoute.ts` for the file classification.
 
 import type { StoreApi } from "zustand/vanilla";
 
@@ -22,6 +19,7 @@ import { formatPercent, formatSize } from "@ngfxe/ui-kit/format";
 import type { SendWay } from "@ngfxe/core";
 import type { Core, ImportFile, ItemView, PhoneFolder, Via } from "../core/types";
 import type { DragGuess } from "../model/input/dropRoute";
+import { runningEarly, runningInstalls } from "./can";
 import { folderShown } from "./files";
 import type { AppState, ContentSlice, ContentState } from "./state";
 
@@ -59,35 +57,49 @@ export function percent(i: ItemView): number | null {
 }
 
 /** Where a drop's content can go now: the running phone, a phone still starting, none, no install at all (the demo), or
- *  never on this phone. */
-type ContentTarget = "phone" | "starting" | "none" | "unavailable" | "never";
+ *  a phone that takes no content or has no way to receive it yet. */
+type ContentTarget = "phone" | "starting" | "none" | "unavailable" | "early" | "never";
+
+/** What says where content goes. */
+type Where = Pick<AppState, "phone" | "content"> & Partial<Pick<AppState, "library">>;
 
 /** Where content dropped now would go (`ContentTarget`). */
-function contentTarget(s: Pick<AppState, "phone" | "content">): ContentTarget {
+function contentTarget(s: Where): ContentTarget {
   if (!s.content.available) return "unavailable";
   if (!s.phone || typeof s.phone.state === "object" || s.phone.state === "closed") return "none";
-  if (!s.phone.face.abilities.content) return "never";
+  if (!runningInstalls(s)) return runningEarly(s) === null ? "never" : "early";
   return s.phone.state === "running" ? "phone" : "starting";
 }
 
 /** Said of content on a phone that takes none. */
 const NEVER = "nothing installs on this phone";
 
-/** What the drop overlay says before the drop: its title and lines, and what it announces: `install` (all content, to
- *  the phone), `route` (content to the phone, the rest to the list of phones), `library` (all to the list of phones),
- *  `power-on` (content, and no phone to install it on). */
+/** That the running phone takes no content yet. */
+function noneYet(s: Where): string {
+  const early = runningEarly(s);
+  return early === null ? NEVER : `nothing can be installed on the ${early} yet`;
+}
+
+/** What the drop overlay says before the drop: its title and lines, and what it announces: `install` (all of it, to
+ *  the phone), `library` (all to the list of phones), `power-on` (content, and no phone to install it on). */
 export interface DropWords {
-  kind: "install" | "route" | "library" | "power-on";
+  kind: "install" | "library" | "power-on";
   title: string;
   lines: string[];
 }
 
 /** What a drop on a running phone takes, said once in the drop overlay: what the phones take
  *  (`ngfxe_desc::content::ContentKind`, every build's routes), and skins (imported). */
-export const INSTALLABLE = "Java apps, ringtones, pictures, business cards, calendar entries and skins";
+export const INSTALLABLE =
+  "Java apps, music, video clips, ringtones, recordings, pictures, business cards, calendar entries and skins";
 /** What installs on a phone as its content (the running phone's *Actions › Install*): the drop's words without the
  *  skins (a skin is imported on the Skins page, from the configuration's Look, or by dropping its file). */
-export const CONTENT_INSTALLABLE = "Java apps, ringtones, pictures, business cards and calendar entries";
+export const CONTENT_INSTALLABLE =
+  "Java apps, music, video clips, ringtones, recordings, pictures, business cards and calendar entries";
+/** What a drop on a running phone's view does, said in the overlay. */
+export const ON_THE_PHONE = "Each file goes where the phone keeps it; what it doesn't take is turned down, with why";
+/** What a drop into a folder of Phone content does. */
+export const INTO_THE_FOLDER = "Any file goes there; the phone decides what it opens";
 /** Where the firmware of a drop goes, as the overlay says it. */
 const FIRMWARE_ADDED = "Flash images and phone instances: added";
 
@@ -104,26 +116,32 @@ function packageLine(s: Partial<Pick<AppState, "phone" | "info">>): string | nul
 /** The overlay's words for a drag the browser describes as `guess`, given the page's state; `folder`: the folder of the
  *  phone's that Phone content shows, which then takes it. */
 export function dropWords(
-  s: Pick<AppState, "phone" | "content"> & Partial<Pick<AppState, "info">>,
+  s: Where & Partial<Pick<AppState, "info">>,
   guess: DragGuess,
   folder: PhoneFolder | null = null,
 ): DropWords {
   const target = contentTarget(s);
-  if (target === "phone" && folder !== null && guess === "content") {
-    return {
-      kind: "install",
-      title: `Drop to put into ${folder.held.words}`,
-      lines: ["Pictures and sounds go there, anything else where the phone keeps it"],
-    };
-  }
+  // A phone that accepts content takes the entire drop. Otherwise a mixed drop can still import firmware.
   if (target === "phone") {
-    return guess === "content"
-      ? { kind: "install", title: "Drop to install on the phone", lines: [INSTALLABLE] }
-      : { kind: "route", title: "Drop to install or add", lines: [INSTALLABLE, FIRMWARE_ADDED] };
+    return folder !== null
+      ? { kind: "install", title: `Drop to put into ${folder.held.words}`, lines: [INTO_THE_FOLDER] }
+      : { kind: "install", title: "Drop to put on the phone", lines: [ON_THE_PHONE] };
+  }
+  if (s.phone?.face.abilities.content && typeof s.phone.state !== "object" && s.phone.state !== "closed") {
+    if (target === "unavailable") return { kind: "power-on", title: "The demo installs nothing", lines: [] };
+    if (target === "early") {
+      const why = noneYet(s);
+      return { kind: "power-on", title: `${why.charAt(0).toUpperCase()}${why.slice(1)}`, lines: [] };
+    }
+    return { kind: "power-on", title: "The phone is still starting", lines: ["Drop again once it runs"] };
   }
   if (guess === "content") {
     if (target === "unavailable") return { kind: "power-on", title: "The demo installs nothing", lines: [] };
     if (target === "never") return { kind: "power-on", title: "Nothing installs on this phone", lines: [] };
+    if (target === "early") {
+      const why = noneYet(s);
+      return { kind: "power-on", title: `${why.charAt(0).toUpperCase()}${why.slice(1)}`, lines: [] };
+    }
     return target === "starting"
       ? { kind: "power-on", title: "The phone is still starting", lines: ["Drop again once it runs"] }
       : { kind: "power-on", title: "No running phone", lines: ["Start a phone first"] };
@@ -135,9 +153,11 @@ export function dropWords(
       ? "the demo installs nothing"
       : target === "never"
         ? NEVER
-        : target === "starting"
-          ? "drop again once the phone runs"
-          : "start a phone first";
+        : target === "early"
+          ? noneYet(s)
+          : target === "starting"
+            ? "drop again once the phone runs"
+            : "start a phone first";
   return {
     kind: "library",
     title: "Drop to add them",
@@ -191,11 +211,21 @@ export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], ge
     const { menu } = get();
     if (menu.at === "sheet" && menu.sheetOpen) get().setSheet(false);
   };
+  /** That the running phone takes no content yet, where the person looks. */
+  const sayNone = () => {
+    get().showNotice({ text: `Not installed: ${noneYet(get())}`, error: true });
+  };
   // the queue as it changes (the core sends it whole)
   core.on("content", (view) => {
     // a queue that grew opens the panel, for files the host took in itself (its dialog, a drop onto its window) as for
     // the page's own
     const grew = view.items.length > (get().content.view?.items.length ?? 0);
+    if (grew && get().phone && !runningInstalls(get())) {
+      // the host's own files, on a phone that takes none yet: the core refused each as of a kind the phone has not
+      sayNone();
+      core.queue?.({ op: "clear" });
+      return;
+    }
     patch({ view });
     if (grew) show();
   });
@@ -211,6 +241,10 @@ export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], ge
       }
       if (!s.phone) {
         s.say("Start a phone first", true);
+        return;
+      }
+      if (!runningInstalls(s)) {
+        sayNone();
         return;
       }
       // by the phone's Send by, where their kind has it (the queue keeps it for the files to come)
@@ -245,13 +279,18 @@ export function contentSlice(core: Core, set: StoreApi<AppState>["setState"], ge
             ? "the demo installs nothing: run the full emulator to install content"
             : target === "never"
               ? NEVER
-              : target === "starting"
-                ? "drop again once the phone runs"
-                : "start a phone first";
+              : target === "early"
+                ? noneYet(s)
+                : target === "starting"
+                  ? "drop again once the phone runs"
+                  : "start a phone first";
         tell(`${ct} not installed: ${why}${firmware.length > 0 ? `; ${fw} added` : ""}`, true);
         return;
       }
-      get().installFiles(content, folderShown(get()) ?? undefined);
+      // into a folder of the memory card shown: onto the card, the phone switched off and on again for it
+      const shown = folderShown(get());
+      if (shown?.held.card === true) void get().addToCard("", shown, content);
+      else get().installFiles(content, shown ?? undefined);
       if (firmware.length > 0) tell(`Queued ${ct}; added ${fw}`, false);
     },
 

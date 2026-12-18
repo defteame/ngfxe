@@ -731,6 +731,38 @@ impl PhoneIo for UppNode {
         true
     }
 
+    fn take_xlat_caches(&mut self) -> Option<ngfxe_emu_core::XlatCaches> {
+        UppNode::take_xlat_caches(self)
+    }
+
+    fn put_xlat_caches(&mut self, caches: ngfxe_emu_core::XlatCaches) -> Result<(), ngfxe_emu_core::XlatCaches> {
+        UppNode::put_xlat_caches(self, caches)
+    }
+
+    fn xlat_queued(&self) -> usize {
+        UppNode::xlat_queued(self)
+    }
+
+    fn xlat_settle(&mut self, budget_us: u64) -> usize {
+        UppNode::xlat_settle(self, budget_us)
+    }
+
+    fn set_xlat_recording(&mut self, on: bool) {
+        UppNode::set_xlat_recording(self, on);
+    }
+
+    fn xlat_records(&self) -> usize {
+        UppNode::xlat_records(self)
+    }
+
+    fn xlat_store(&self, key: &ngfxe_emu_core::xlat::store::Key) -> Option<Vec<u8>> {
+        UppNode::xlat_store(self, key)
+    }
+
+    fn put_xlat_store(&mut self, bytes: &[u8], key: &ngfxe_emu_core::xlat::store::Key) -> Result<(), &'static str> {
+        UppNode::put_xlat_store(self, bytes, key)
+    }
+
     fn set_switch(&mut self, switch: Switch) -> bool {
         match switch {
             Switch::RewindTriggers(on) => self.fab.sw.rewind = on,

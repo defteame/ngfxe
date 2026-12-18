@@ -10,6 +10,7 @@
 //! | `phones/<product>-<version>-<hash>/` | kept phones, in `crate::folder`'s layout; in the browser also `die.j0`, `die.j1` (the kept die's journal: [`JOURNAL`]) |
 //! | `media/<name>` | pictures for the camera, sounds for the microphone |
 //! | `dsp-xlat/<program>.xlp` | the DSP translator's profiles by DSP program (`ngfxe-app-shell`'s `dsp`) |
+//! | `xlat/<phone>+<version>+<time>.store` | the translators' stores, one for each phone (`ngfxe-app-shell`'s `xlat_store`) |
 //! | `config/keymap.ini`, `config/gui.toml` | the key map, the launcher's memory |
 //! | `skins/<id>/` | the imported skins (the desktop keeps them in its configuration) |
 //!
@@ -17,7 +18,9 @@
 //! `<build>/r<N>/final.nor` (with its `stamp.json` and the factory's translator profile, `dsp-xlat.xlp`) is a die of
 //! the cache, an ngfxe phone folder (`media/upp.nor`) a kept phone, a loose image an image; the rest of a die cache's
 //! build folder (`work/`, `starts/`, logs) is left. A single file is an image whatever its name (flash files have many
-//! names), and each image and die is judged from its bytes before a host keeps it (`ngfxe_app_shell::intake`).
+//! names), and each image and die is judged from its bytes before a host keeps it (`ngfxe_app_shell::intake`). A medium
+//! that lies beside a die or an image (the 6230's NAND, `final.nand` beside `final.nor`) goes with it, picked or
+//! dropped, never judged on its own.
 
 use ngfxe_emu_proto::factory::{self, rev_number};
 
@@ -166,10 +169,19 @@ pub enum Place {
     },
     /// Left out, and why.
     Skip(String),
+    /// A medium beside the import's image at this index ([`medium_beside_image`]: the 6230's NAND picked or dropped
+    /// with its NOR): taken in beside it, under the name it is kept by, never judged on its own; where the image is left
+    /// out, left out with it, unsaid.
+    Beside(usize),
 }
 
 /// Image-like names a dropped folder's loose files are taken by (a die, an MCU image, a flash file).
 const IMAGE_EXTS: [&str; 4] = ["nor", "bin", "fls", "img"];
+
+/// The media that go beside an image picked or dropped with it, by their names' extensions: the 6230's NAND, as the
+/// session reads it beside its image (`ngfxe_emu_session::open::media::beside`). A SIM card's contents or a memory
+/// card are a phone's own, and come in with its folder.
+pub const MEDIA_BESIDE_IMAGE: [&str; 1] = ["nand"];
 
 /// What an import makes of each of `paths`, in order.
 #[must_use]
@@ -195,7 +207,7 @@ pub fn classify(paths: &[String]) -> Vec<Place> {
         })
         .collect();
     let under = |p: &str, root: &str| root.is_empty() || p.strip_prefix(root).is_some_and(|r| r.starts_with('/'));
-    cleaned
+    let places = cleaned
         .iter()
         .map(|c| {
             let Some(p) = c else {
@@ -214,8 +226,8 @@ pub fn classify(paths: &[String]) -> Vec<Place> {
             // the die, its factory stamp, where the app got it (`origin`), and the translator profile its factory left
             let is_die_file =
                 factory::is_die(name) || name == factory::STAMP || name == ORIGIN_FILE || name == factory::PROFILE;
-            // and a medium beside the die (the 6230's NAND)
-            #[cfg(feature = "tiku")]
+            // and a medium beside the die (the 6230's NAND), in every build: a die a build cannot run is left out
+            // whole, with what lies beside it, and a build that can takes it all
             let is_die_file = is_die_file || medium_beside_die(name);
             if let Some((build, rev)) = builds.iter().find(|(b, r)| is_die_file && rev_dir(b, r) == dir) {
                 let b = name_of(build);
@@ -233,7 +245,74 @@ pub fn classify(paths: &[String]) -> Vec<Place> {
             }
             Place::Skip(format!("{p}: not a flash image or a phone"))
         })
-        .collect()
+        .collect::<Vec<Place>>();
+    // a medium beside an image of the same folder (the 6230's NAND beside its NOR, picked or dropped together) goes
+    // with that image, never judged on its own
+    let images: Vec<(usize, &str)> = places
+        .iter()
+        .zip(&cleaned)
+        .enumerate()
+        .filter_map(|(i, (place, c))| match (place, c) {
+            (Place::Image(_), Some(p)) => Some((i, p.as_str())),
+            _ => None,
+        })
+        .collect();
+    let beside: Vec<(usize, usize)> = places
+        .iter()
+        .zip(&cleaned)
+        .enumerate()
+        .filter_map(|(j, (place, c))| {
+            let p = c
+                .as_deref()
+                .filter(|_| matches!(place, Place::Image(_) | Place::Skip(_)))?;
+            // an image-like name first (`final.nor` before a `final.txt` picked with it)
+            let image_like = |q: &str| IMAGE_EXTS.contains(&crate::content::ext_of(name_of(q)).as_str());
+            images
+                .iter()
+                .filter(|(i, q)| *i != j && parent_of(q) == parent_of(p) && medium_beside_image(name_of(p), name_of(q)))
+                .min_by_key(|(_, q)| !image_like(q))
+                .map(|(i, _)| (j, *i))
+        })
+        .collect();
+    let mut places = places;
+    for (j, i) in beside {
+        if let Some(place) = places.get_mut(j) {
+            *place = Place::Beside(i);
+        }
+    }
+    places
+}
+
+/// The files of an import [`classify`] left out ([`Place::Skip`]'s words, each a file's path and why), in a line of the
+/// import's report: one by its path ("r3/factory.log left out: the factory's own file, not a flash image"), more by
+/// their count and the first ("2 files left out, e.g. …"); none, no line.
+#[must_use]
+pub fn skipped_note(skipped: &[String]) -> Option<String> {
+    match skipped {
+        [] => None,
+        [one] => Some(match one.split_once(": ") {
+            Some((path, why)) => format!("{path} left out: {why}"),
+            None => format!("1 file left out: {one}"),
+        }),
+        [first, ..] => Some(format!("{} files left out, e.g. {first}", skipped.len())),
+    }
+}
+
+/// Whether `name` is a medium beside the image `image` of the same folder: one of [`MEDIA_BESIDE_IMAGE`] sharing the
+/// image's stem (`final.nand` beside `final.nor`, `mine.nand` beside `mine.bin`), as the session reads it beside the
+/// image. Neither name is the other.
+#[must_use]
+pub fn medium_beside_image(name: &str, image: &str) -> bool {
+    let split = |n: &str| {
+        n.rsplit_once('.')
+            .map(|(s, e)| (s.to_ascii_lowercase(), e.to_ascii_lowercase()))
+    };
+    match (split(name), split(image)) {
+        (Some((stem, ext)), Some((image_stem, image_ext))) => {
+            stem == image_stem && ext != image_ext && MEDIA_BESIDE_IMAGE.contains(&ext.as_str())
+        }
+        _ => false,
+    }
 }
 
 /// A name in `taken`'s folder not taken yet: `name`, else `stem-2.ext`, `stem-3.ext` …
@@ -292,8 +371,8 @@ mod tests {
         assert_eq!(got[7], Place::Die("dies/ab12-0100/r3/dsp-xlat.xlp".into()));
     }
 
-    /// A die's other medium shares its stem (the 6230's NAND); with the family, a dropped die cache takes it beside its
-    /// die, and a file of that name in a folder with no die stays the factory's.
+    /// A die's other medium shares its stem (the 6230's NAND); a dropped die cache takes it beside its die, whatever the
+    /// build, and a file of that name in a folder with no die stays the factory's.
     #[test]
     fn a_die_s_nand_goes_with_it() {
         assert!(medium_beside_die("final.nand") && medium_beside_die("FINAL.NAND"));
@@ -306,8 +385,67 @@ mod tests {
             "d/ab12-0100/final.nand",
         ]));
         let taken = Place::Die("dies/ab12-0100/r3/final.nand".into());
-        assert_eq!(got[1] == taken, cfg!(feature = "tiku"), "{:?}", got[1]);
+        assert_eq!(got[1], taken);
         assert!(matches!(got[2], Place::Skip(_)), "{:?}", got[2]);
+    }
+
+    /// The files an import leaves out are said in one line of its report: one by its path, more by their count and
+    /// the first, never "file(s)".
+    #[test]
+    fn the_files_left_out_are_said_in_a_line_one_by_its_path_more_by_their_count() {
+        assert_eq!(skipped_note(&[]), None);
+        let factory = "r3/factory.log: the factory's own file, not a flash image".to_owned();
+        assert_eq!(
+            skipped_note(std::slice::from_ref(&factory)).as_deref(),
+            Some("r3/factory.log left out: the factory's own file, not a flash image")
+        );
+        let other = "mine/six.txt: not a flash image or a phone".to_owned();
+        assert_eq!(
+            skipped_note(&[factory, other]).as_deref(),
+            Some("2 files left out, e.g. r3/factory.log: the factory's own file, not a flash image")
+        );
+        assert_eq!(
+            skipped_note(&["not a path this import can use".to_owned()]).as_deref(),
+            Some("1 file left out: not a path this import can use")
+        );
+    }
+
+    /// A NAND picked or dropped with its image goes beside it, loose or in a folder, in either order, never judged on
+    /// its own; one with no image of its stem in its folder is judged as any file is.
+    #[test]
+    fn a_nand_picked_with_its_image_goes_beside_it() {
+        assert_eq!(
+            classify(&p(&["final.nor", "final.nand"])),
+            [Place::Image("images/final.nor".into()), Place::Beside(0)]
+        );
+        assert_eq!(
+            classify(&p(&["final.nand", "final.nor"])),
+            [Place::Beside(1), Place::Image("images/final.nor".into())]
+        );
+        assert_eq!(
+            classify(&p(&["mine/six.nand", "mine/six.txt", "mine/six.nor"])),
+            [
+                Place::Beside(2),
+                Place::Skip("mine/six.txt: not a flash image or a phone".into()),
+                Place::Image("images/six.nor".into()),
+            ]
+        );
+        assert_eq!(
+            classify(&p(&["final.nand"])),
+            [Place::Image("images/final.nand".into())]
+        );
+        assert_eq!(
+            classify(&p(&["mine/six.nor", "other/six.nand"]))[1],
+            Place::Skip("other/six.nand: not a flash image or a phone".into())
+        );
+        assert!(medium_beside_image("FINAL.NAND", "final.nor") && medium_beside_image("mine.nand", "mine.bin"));
+        for (n, i) in [
+            ("final.nor", "final.nand"),
+            ("final.sim", "final.nor"),
+            ("other.nand", "final.nor"),
+        ] {
+            assert!(!medium_beside_image(n, i), "{n} beside {i}");
+        }
     }
 
     #[test]

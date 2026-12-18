@@ -35,7 +35,7 @@
 pub mod blocks;
 mod bus;
 pub mod code;
-mod count;
+pub(crate) mod count;
 pub(crate) mod cpu;
 mod exec_arm;
 mod exec_thumb;

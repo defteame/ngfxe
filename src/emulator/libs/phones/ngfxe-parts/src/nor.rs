@@ -270,6 +270,172 @@ pub static NOR_COMBO_4341531: NorDie = NorDie {
     timing: &TIMING_1V8_BURST_128M,
 };
 
+/// The data sheet of ST's 1.8 V muxed-burst parts of 16 to 64 Mbit, whose ids the UPP2M's firmware lists.
+const M58WR: &str = "doc:Numonyx M58WR016KU M58WR032KU M58WR064KU, Rev 4, February 2011";
+
+/// The 16 Mbit ×16 top-boot sector map: 31 × 64 KiB main sectors, then 8 × 8 KiB parameter sectors at the top; four
+/// banks of 4 Mbit.
+///
+/// The map is the data sheet's of the family the fitted part is taken for ([`NOR_4341373`]). The firmware's permanent
+/// memory agrees: its areas are 8 KiB pages in the top 64 KiB (the area table of 08.11 at `0x01175CAC`).
+pub static GEOM_16M_TOP_BOOT: NorGeometry = NorGeometry {
+    title: "16 Mbit x16 boot-block NOR (top parameter block)",
+    regions: Fact::d(
+        &[
+            NorRegion {
+                first_off: 0x00_0000,
+                sector_bytes: 0x1_0000,
+                count: 31,
+            },
+            NorRegion {
+                first_off: 0x1F_0000,
+                sector_bytes: 0x2000,
+                count: 8,
+            },
+        ],
+        "doc:Numonyx M58WR016KU, Rev 4, February 2011, p.9 and p.13 (39 blocks, the parameter blocks at the top); \
+         ngfxe:docs/architecture/families/upp.md#the-upp2m (the permanent memory's 8 KiB pages in the top 64 KiB)",
+    ),
+    total_bytes: Fact::c(
+        0x0020_0000,
+        "doc:L3 L4 Issue 1 2004-02, engine chapter p.8 and p.29 (\"16 Mbit\"); parts list p.14 (D450, \"1MX16\")",
+    ),
+    bank_bytes: Fact::d(0x0008_0000, M58WR),
+};
+
+/// The 32 Mbit ×16 top-boot sector map: [`GEOM_16M_TOP_BOOT`]'s with 63 main sectors and eight banks.
+pub static GEOM_32M_TOP_BOOT: NorGeometry = NorGeometry {
+    title: "32 Mbit x16 boot-block NOR (top parameter block)",
+    regions: Fact::d(
+        &[
+            NorRegion {
+                first_off: 0x00_0000,
+                sector_bytes: 0x1_0000,
+                count: 63,
+            },
+            NorRegion {
+                first_off: 0x3F_0000,
+                sector_bytes: 0x2000,
+                count: 8,
+            },
+        ],
+        "doc:Numonyx M58WR032KU, Rev 4, February 2011, p.9 and p.13 (71 blocks, the parameter blocks at the top)",
+    ),
+    total_bytes: Fact::c(
+        0x0040_0000,
+        "doc:L3 L4 Issue 1 2005-07, parts list p.33 (D3000, \"2MX16\")",
+    ),
+    bank_bytes: Fact::d(0x0008_0000, M58WR),
+};
+
+/// Program and erase times of the 16 and 32 Mbit parts: the word program time is the data sheet's, the rest the 128
+/// Mbit family's ([`TIMING_1V8_BURST_128M`]), because the pages read of the sheet don't give them.
+pub static TIMING_1V8_BURST_32M: NorTiming = NorTiming {
+    program_ns: Fact::d(
+        10_000,
+        "doc:Numonyx M58WR032KU, Rev 4, February 2011, p.1 (\"10 us by word typical\")",
+    ),
+    erase_us: Fact::s(700_000, "survey:boards (the 128 Mbit family's 32 Kword block)"),
+    erase_small_us: Fact::s(200_000, "survey:boards (the 128 Mbit family's 4 Kword block)"),
+    suspend_ns: Fact::s(20_000, "survey:boards (the 128 Mbit family's maximum)"),
+};
+
+/// The NOR die of [`NOR_4341373`].
+///
+/// The firmware's flash table and its driver list two parts of 16 Mbit that take Intel's command set: 0020/8823 and
+/// 0020/88DE, ST's M58WR016KU and M58MR016C by their data sheets. The first comes in the VFBGA44 this code names, the
+/// second in a TFBGA, as the code 4341439 that the spare parts list gives for the same position. No build compares a
+/// third id: every row's is the wildcard. So the die answers 0020/8823 \[D\], and a unit's id read would settle it.
+pub static NOR_16M_VFBGA44: NorDie = NorDie {
+    title: "16 Mbit 1.8 V muxed-burst NOR die (VFBGA44)",
+    jedec: Fact::Candidates {
+        values: &[
+            (
+                JedecId {
+                    mfr: 0x0020,
+                    dev: 0x8823,
+                    ext: 0x0000,
+                },
+                Ev::d(
+                    "ngfxe:docs/architecture/families/upp.md#the-upp2m (a 16 Mbit row of every build's flash table); \
+                     doc:Numonyx M58WR016KU, Rev 4, February 2011, p.1 (8823h, VFBGA44)",
+                ),
+            ),
+            (
+                JedecId {
+                    mfr: 0x0020,
+                    dev: 0x88DE,
+                    ext: 0x0000,
+                },
+                Ev::s(
+                    "ngfxe:docs/architecture/families/upp.md#the-upp2m (the other 16 Mbit row; ST's M58MR016C, which \
+                     comes in a TFBGA48)",
+                ),
+            ),
+        ],
+        chosen: 0,
+    },
+    geometry: &GEOM_16M_TOP_BOOT,
+    timing: &TIMING_1V8_BURST_32M,
+};
+
+/// Flash package 4341373, 16 Mbit: the NOR of UPP2M v1.0's boards.
+pub static NOR_4341373: MemPackage = MemPackage {
+    nokia_code: Fact::c(4_341_373, "doc:L3 L4 Issue 1 2004-02, parts list p.14 (D450)"),
+    desc: Fact::c(
+        "FLASH 1MX16 1.8/1.8V VFBGA44",
+        "doc:L3 L4 Issue 1 2004-02, parts list p.14 (D450)",
+    ),
+    vendor_die: Fact::Unknown("the parts list names no maker"),
+    nor: Some(&NOR_16M_VFBGA44),
+    ram: None,
+};
+
+/// The NOR die of [`NOR_2MX16_VFBGA44`]: the 32 Mbit member of [`NOR_16M_VFBGA44`]'s family, 0020/8828, which comes in
+/// the VFBGA44 the parts list names \[D\]. The other 32 Mbit part the builds know of that maker, 0020/88DA, is ST's
+/// M58MR032C.
+pub static NOR_32M_VFBGA44: NorDie = NorDie {
+    title: "32 Mbit 1.8 V muxed-burst NOR die (VFBGA44)",
+    jedec: Fact::Candidates {
+        values: &[
+            (
+                JedecId {
+                    mfr: 0x0020,
+                    dev: 0x8828,
+                    ext: 0x0000,
+                },
+                Ev::d(
+                    "census:dct4 (a part every build's flash driver lists); doc:Numonyx M58WR032KU, Rev 4, February \
+                     2011, p.1 (8828h, VFBGA44)",
+                ),
+            ),
+            (
+                JedecId {
+                    mfr: 0x0020,
+                    dev: 0x88DA,
+                    ext: 0x0000,
+                },
+                Ev::s("census:dct4 (the other 32 Mbit part of the maker the flash driver lists)"),
+            ),
+        ],
+        chosen: 0,
+    },
+    geometry: &GEOM_32M_TOP_BOOT,
+    timing: &TIMING_1V8_BURST_32M,
+};
+
+/// The 32 Mbit flash of UPP2M v2's boards. Its parts list prints no code.
+pub static NOR_2MX16_VFBGA44: MemPackage = MemPackage {
+    nokia_code: Fact::Unknown("the parts list prints no code"),
+    desc: Fact::c(
+        "FLASH 2MX16 1.8/1.8V VFBGA44 PBFREE",
+        "doc:L3 L4 Issue 1 2005-07, parts list p.33 (D3000)",
+    ),
+    vendor_die: Fact::Unknown("the parts list names no maker"),
+    nor: Some(&NOR_32M_VFBGA44),
+    ram: None,
+};
+
 /// The TIKU EDGE firmware's flash-part table, which `ngfxe-part-mem`'s test replays.
 const TIKU_TABLE: &str = "ngfxe:src/emulator/libs/hardware/ngfxe-part-mem/tests/support/tiku.rs (05.50's \
                           flash-part table at 0x75247C and its identification routine, read in the image) [C:fw]";

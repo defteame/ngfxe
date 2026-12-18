@@ -8,7 +8,7 @@
 //! usually the file's beginning. An object is written again far more often than its data: an older copy of the object alone
 //! is no copy of the file.
 //!
-//! A record gives its bytes to one file here, as in the live listing.
+//! A record gives its bytes to one file here, as in the live listing. Of a FAT volume's files, `given_up` tells.
 
 use alloc::borrow::Cow;
 use alloc::collections::{BTreeMap, BTreeSet};
@@ -18,19 +18,18 @@ use alloc::vec::Vec;
 use ngfxe_fmt_pm::Space;
 use ngfxe_fmt_pm::filemanager::{Object, REC_FILES, REC_OBJ, ROOT_PARENT, decode_object};
 use ngfxe_fmt_pm::store::{FRAG_MASTER, FRAG_SIMPLE, Fate, RecordRow, dead, fragment_index};
-use ngfxe_fw_mcu::DCT4_LINK_BASE;
 use ngfxe_media::{Hint, Whole, sniff, whole};
 
 use crate::entry::{Attrs, Entry, EntryId, Mark, Marks, PhoneTime, Store};
-use crate::layout::range;
-use crate::{MAX_DEPTH, MAX_ENTRIES, Media, Piece};
+use crate::given_up::{Gone, gone};
+use crate::{Layout, MAX_DEPTH, MAX_ENTRIES, Media, Piece};
 
 /// A file that is no more, found in the flash.
 #[derive(Clone, Debug)]
 struct Found<'a> {
     bytes: Option<Cow<'a, [u8]>>,
     pieces: Vec<Piece>,
-    record: (u16, u16),
+    record: Option<(u16, u16)>,
 }
 
 /// The deleted files and the older copies in an image.
@@ -54,6 +53,7 @@ struct Copy<'a> {
 /// The dead records of an image, by what they belong to.
 struct Dead<'a> {
     space: Space<'a>,
+    layout: Layout,
     rows: Vec<RecordRow>,
     by_addr: BTreeMap<u32, RecordRow>,
     /// The records already given to a file.
@@ -78,7 +78,7 @@ impl<'a> Dead<'a> {
                     complete: true,
                 });
             } else if r.fraglink == FRAG_MASTER
-                && let Some(addrs) = fragment_index(payload)
+                && let Some(addrs) = fragment_index(payload, self.space.order())
             {
                 // the pieces up to the first that is gone, each once
                 let mut seen = BTreeSet::from([r.addr]);
@@ -109,7 +109,7 @@ impl<'a> Dead<'a> {
             .iter()
             .filter_map(|r| {
                 let piece = Piece {
-                    range: range(r.payload_addr(), r.len)?,
+                    range: self.layout.range(r.payload_addr(), r.len)?,
                     at,
                 };
                 at = at.saturating_add(u64::from(r.len));
@@ -135,19 +135,25 @@ impl<'a> Media<'a> {
     /// The files that are no more, as far as the flash still holds them.
     #[must_use]
     pub fn history(&self) -> History<'a> {
-        let space = Space::flat(DCT4_LINK_BASE, self.nor);
+        let space = self.layout.space(self.image);
         let rows = dead(&space, &self.layout.geometry, 0);
         let mut left = Dead {
             by_addr: rows.iter().map(|r| (r.addr, *r)).collect(),
             rows,
             space,
+            layout: self.layout.clone(),
             given: BTreeSet::new(),
         };
         let objects: Vec<(u32, Object)> = left
             .rows
             .iter()
             .filter(|r| r.id == REC_OBJ && r.fate() == Fate::Deleted)
-            .filter_map(|r| Some((r.addr, decode_object(r.sub, r.payload(&left.space)?)?)))
+            .filter_map(|r| {
+                Some((
+                    r.addr,
+                    decode_object(r.sub, r.payload(&left.space)?, left.space.order())?,
+                ))
+            })
             .collect();
         // a folder deleted with what was in it
         let folders: BTreeMap<u16, Object> = objects
@@ -164,7 +170,7 @@ impl<'a> Media<'a> {
             let found = Found {
                 bytes: copy.map(|c| c.bytes),
                 pieces,
-                record: key,
+                record: Some(key),
             };
             let folder = self.folders_of(o, &folders);
             out.add(EntryId(*addr), o, folder, Mark::Deleted, complete, found);
@@ -195,7 +201,7 @@ impl<'a> Media<'a> {
                 let found = Found {
                     bytes: Some(copy.bytes),
                     pieces,
-                    record: key,
+                    record: Some(key),
                 };
                 // what an older copy lacks is in its nature: its size and its end are not held against it
                 let older = Object {
@@ -205,6 +211,9 @@ impl<'a> Media<'a> {
                 };
                 out.add(id, &older, folder.clone(), Mark::OlderCopy, true, found);
             }
+        }
+        for g in self.volume.iter().flat_map(gone) {
+            out.add_gone(g, self.layout.base);
         }
         out.entries
             .sort_by(|a, b| (&a.folder, &a.name, a.id).cmp(&(&b.folder, &b.name, b.id)));
@@ -231,6 +240,47 @@ impl<'a> Media<'a> {
 }
 
 impl<'a> History<'a> {
+    /// A volume's file, in an image whose first byte is at `base`.
+    fn add_gone(&mut self, g: Gone, base: u32) {
+        let f = g.file;
+        let id = EntryId(u32::try_from(g.at).map_or(u32::MAX, |at| at.saturating_add(base)));
+        let attrs = Attrs::Fat(f.attrs);
+        let kind = sniff(&g.bytes, Hint::name(&f.name));
+        let mut marks = Marks::default();
+        marks.add(if g.replaced { Mark::OlderCopy } else { Mark::Deleted });
+        if attrs.forward_locked() {
+            marks.add(Mark::ForwardLocked);
+        }
+        if g.bytes.is_empty() {
+            marks.add(Mark::NoData);
+        } else if g.bytes.len() as u64 != u64::from(f.size) || whole(&g.bytes, kind.kind) == Whole::No {
+            marks.add(Mark::CutShort);
+        }
+        self.entries.push(Entry {
+            id,
+            store: Store::Fat,
+            folder: f.folder,
+            name: f.name,
+            size: g.bytes.len() as u64,
+            recorded_size: Some(f.size),
+            time: f.time.and_then(|t| PhoneTime::new(t.year, t.mdhms)),
+            kind,
+            store_type: None,
+            attrs,
+            marks,
+            crc16: ngfxe_digest::crc::fman16(&g.bytes),
+        });
+        let bytes = (!g.bytes.is_empty()).then_some(Cow::Owned(g.bytes));
+        self.found.insert(
+            id,
+            Found {
+                bytes,
+                pieces: g.pieces,
+                record: None,
+            },
+        );
+    }
+
     fn add(&mut self, id: EntryId, o: &Object, folder: Vec<String>, what: Mark, complete: bool, found: Found<'a>) {
         let bytes = found.bytes.as_deref().unwrap_or_default();
         let attrs = Attrs::FileManager(o.attrs);
@@ -273,8 +323,8 @@ impl<'a> History<'a> {
         self.found.insert(id, found);
     }
 
-    /// The files, by path: each marked [`Mark::Deleted`] or [`Mark::OlderCopy`]. An id is the flash address of the record
-    /// that tells of it.
+    /// The files, by path: each marked [`Mark::Deleted`] or [`Mark::OlderCopy`]. An id is the flash address of the record or
+    /// the directory entry that tells of it.
     #[must_use]
     pub fn entries(&self) -> &[Entry] {
         &self.entries
@@ -295,6 +345,6 @@ impl<'a> History<'a> {
     /// The record its data were in.
     #[must_use]
     pub fn record(&self, id: EntryId) -> Option<(u16, u16)> {
-        self.found.get(&id).map(|f| f.record)
+        self.found.get(&id)?.record
     }
 }

@@ -82,7 +82,7 @@ pub enum Command {
     /// The service centre has a short message for the phone. Slot: the network host pump (item 17) at its next
     /// 4,096-step point, as `--sms-in`.
     SmsIn {
-        /// The originator: digits, `+` first when international.
+        /// The originator: a number or a name ([`crate::sms::sender`]).
         from: String,
         /// The text.
         text: String,
@@ -414,7 +414,7 @@ pub struct Report {
 /// What a replay log starts with: everything a session started from.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReplayHeader {
-    /// The board can record a dedicated headset jack. Encoded in the replay format number.
+    /// The board can record a dedicated headset jack. Format 19 implies it. Later formats carry it after the header.
     #[serde(skip)]
     pub headset_jack: bool,
     /// The session's options.

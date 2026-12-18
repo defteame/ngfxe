@@ -57,10 +57,10 @@ pub(crate) fn inputs(o: &SessionOptions, builtin: bool, now_unix: i64, placement
         ));
     }
     // a flash image's other media, the files beside a `--flash` image named by their slots (none on a board of one
-    // medium): each read, or why not; the session lays each, or lays one that is missing erased and says so
+    // medium): each read, or why not; the session lays each, and refuses a die's medium that is missing by its name
     for (slot, path) in ngfxe_emu_session::open::media::media_beside(o, &i) {
-        i.media
-            .push((slot, frontend::inputs::file_beside(&path, Some(STAGE_MAX))));
+        let most = ngfxe_emu_session::open::media::longest(&slot.0, STAGE_MAX);
+        i.media.push((slot, frontend::inputs::file_beside(&path, Some(most))));
     }
     if let Some(p) = &o.media.pmm {
         i.pmm = Some(frontend::inputs::file(BlobKind::Pmm, p.as_str(), Some(STAGE_MAX)));

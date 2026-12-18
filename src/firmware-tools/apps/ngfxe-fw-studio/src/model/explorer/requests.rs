@@ -16,20 +16,61 @@ impl Explorer {
 
     /// Opens a host file (natively) or a browser file handed over as `handle` (the web), under its name.
     pub fn open(&mut self, root: RootSpec) {
+        self.open_with(root, None);
+    }
+
+    /// Opens `root`, then the host file `mate` beside it, where it is not open: the phone's other memory (its NAND beside
+    /// its NOR), after it so that it comes second.
+    fn open_with(&mut self, root: RootSpec, mate: Option<String>) {
         let label = match &root {
             RootSpec::HostPath { path } => path.clone(),
             RootSpec::File { name, .. } => name.clone(),
         };
         self.say(format!("Opening {label}"));
         let started = (self.clock)();
-        let _ = self.send(Request::Open { root }, Pending::Open { label, started });
+        let _ = self.send(
+            Request::Open { root },
+            Pending::Open {
+                label,
+                started,
+                beside: false,
+                mate,
+            },
+        );
+    }
+
+    /// Opens the host file `path`, the other memory of a phone the person opened (its NAND beside its NOR), unless it is
+    /// open: the selection stays where it is.
+    pub(super) fn open_beside(&mut self, path: &str) {
+        if self.roots.iter().any(|r| r == path) {
+            return;
+        }
+        let root = RootSpec::HostPath { path: path.to_owned() };
+        let started = (self.clock)();
+        let _ = self.send(
+            Request::Open { root },
+            Pending::Open {
+                label: path.to_owned(),
+                started,
+                beside: true,
+                mate: None,
+            },
+        );
     }
 
     /// Opens a deep link: the file, then the node after `#` (its ancestors expanded, it selected).
     pub fn open_link(&mut self, link: DeepLink) {
-        self.open(RootSpec::HostPath {
-            path: link.file.clone(),
-        });
+        self.open_link_with(link, None);
+    }
+
+    /// Opens a deep link, then the host file `mate` beside it: the phone's other memory.
+    pub fn open_link_with(&mut self, link: DeepLink, mate: Option<String>) {
+        self.open_with(
+            RootSpec::HostPath {
+                path: link.file.clone(),
+            },
+            mate,
+        );
         if link.node.is_some() {
             self.deep.push(link);
         }

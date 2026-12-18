@@ -11,7 +11,7 @@ use ngfxe_digest::sha256_hex;
 use ngfxe_emu_factory::{FACTORY_REV, MACHINE_BEHAVIOUR};
 use ngfxe_images::manifest::{Producer, file_name};
 use ngfxe_images::verify::STAMP_SCHEMA;
-use ngfxe_images_publish::publish::{Facts, Publisher};
+use ngfxe_images_publish::publish::{Facts, Others, Publisher};
 use ngfxe_testkit::synth::mcu;
 
 /// When the trials' images were made.
@@ -101,6 +101,29 @@ pub fn publish_build(dir: &Path, build: &str, die: &[u8]) -> String {
 ///
 /// When the folder cannot be written.
 pub fn publish_as(dir: &Path, build: &str, release: &PublishedAs<'_>, die: &[u8]) -> String {
+    publish_of(dir, build, release, die, None, (FACTORY_REV, MACHINE_BEHAVIOUR))
+}
+
+/// The lay procedure [`publish_two`]'s images are made by, and its pair: none of the factory's.
+pub const TWO: (&str, (u32, u32)) = ("test-lay", (71, 72));
+
+/// Publishes `die` with `nand` beside it, a die of two media made by the lay [`TWO`]: its image id.
+///
+/// # Panics
+///
+/// When the folder cannot be written.
+pub fn publish_two(dir: &Path, build: &str, release: &PublishedAs<'_>, die: &[u8], nand: &[u8]) -> String {
+    publish_of(dir, build, release, die, Some(nand), TWO.1)
+}
+
+fn publish_of(
+    dir: &Path,
+    build: &str,
+    release: &PublishedAs<'_>,
+    die: &[u8],
+    nand: Option<&[u8]>,
+    (factory, machine): (u32, u32),
+) -> String {
     let (mut p, _) = Publisher::open(
         dir,
         release.made,
@@ -119,18 +142,29 @@ pub fn publish_as(dir: &Path, build: &str, release: &PublishedAs<'_>, die: &[u8]
         board: release.board.into(),
         board_title: String::new(),
         hwid: (release.board == "rh20-0901").then(|| "0901".into()),
-        factory: FACTORY_REV,
-        machine_behaviour: MACHINE_BEHAVIOUR,
+        factory,
+        machine_behaviour: machine,
         made: release.made.into(),
     };
-    let stamp = serde_json::to_vec(&serde_json::json!({
+    let blob = |b: &[u8]| serde_json::json!({"size": b.len(), "sha256": sha256_hex(b).to_string()});
+    let mut stamp = serde_json::json!({
         "schema": STAMP_SCHEMA,
         "build": build,
-        "key": {"factory": FACTORY_REV, "machine": MACHINE_BEHAVIOUR},
-        "die": {"image": {"size": die.len(), "sha256": sha256_hex(die).to_string()}},
-    }))
-    .expect("json");
-    let img = p.add(&facts, die, Some(&stamp)).expect("published");
+        "key": {"factory": factory, "machine": machine},
+        "die": {"image": blob(die)},
+    });
+    let img = match nand {
+        None => p.add(&facts, die, Some(&serde_json::to_vec(&stamp).expect("json"))),
+        Some(n) => {
+            stamp["die"]["media"] = serde_json::json!([{"slot": "soc.nand", "image": blob(n)}]);
+            let others = Others {
+                procedure: TWO.0,
+                media: &[("final.nand".to_owned(), n.to_vec())],
+            };
+            p.add_media(&facts, die, others, &serde_json::to_vec(&stamp).expect("json"))
+        }
+    }
+    .expect("published");
     p.finish().expect("the manifest");
     img.id
 }

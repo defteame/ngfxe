@@ -66,4 +66,4 @@ pub mod tiku;
 pub mod uem;
 pub mod verify;
 
-pub use facts::{DCT4_LINK_BASE, ImageFacts, image_facts};
+pub use facts::{DCT4_LINK_BASE, ImageFacts, LITTLE_ENDIAN_MARKS, image_facts, little_endian_identity};

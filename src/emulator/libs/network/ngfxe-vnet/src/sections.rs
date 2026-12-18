@@ -29,11 +29,13 @@ pub enum NetSection {
     Mms,
     /// `net.relay`: the relay's links, with the internet through the host and `relay=on`.
     Relay,
+    /// `net.stream`: the operator's streaming server, with its internet and `stream=on`.
+    Stream,
 }
 
 impl NetSection {
     /// Every section, in the order the node registers them.
-    pub const ALL: [NetSection; 7] = [
+    pub const ALL: [NetSection; 8] = [
         NetSection::Net,
         NetSection::Ota,
         NetSection::Ip,
@@ -41,6 +43,7 @@ impl NetSection {
         NetSection::Poc,
         NetSection::Mms,
         NetSection::Relay,
+        NetSection::Stream,
     ];
 
     /// Its key as the node registers it (`ngfxe_bts::Network::sections`): its place in [`NetSection::ALL`].
@@ -66,6 +69,7 @@ impl NetSection {
             NetSection::Poc => ngfxe_ipnet::poc::SECTION,
             NetSection::Mms => ngfxe_ipnet::mms::SECTION,
             NetSection::Relay => ngfxe_ipnet::relay::SECTION,
+            NetSection::Stream => ngfxe_ipnet::stream::SECTION,
         }
     }
 }
@@ -84,6 +88,7 @@ impl Vnet {
             (NetSection::Poc, gprs && ip.poc),
             (NetSection::Mms, gprs && ip.mms),
             (NetSection::Relay, gprs && ip.relay),
+            (NetSection::Stream, gprs && ip.stream),
         ]
         .into_iter()
         .filter_map(|(s, on)| on.then_some(s))
@@ -115,6 +120,11 @@ impl Vnet {
                     r.visit(v);
                 }
             }
+            NetSection::Stream => {
+                if let Some(s) = self.user_plane.ip.stream_mut() {
+                    s.visit(v);
+                }
+            }
         }
     }
 }
@@ -131,40 +141,42 @@ mod tests {
     fn the_sections_are_the_registration_of_record() {
         for gprs in [false, true] {
             for internet in Internet::ALL {
-                for poc in [false, true] {
-                    for relay in [false, true] {
-                        let cell = VnetCell {
-                            gprs,
-                            internet,
-                            poc,
-                            relay,
-                            ..VnetCell::default()
-                        };
-                        let n = Vnet::new(&NetConfig::new(cell, 26_000_000));
-                        let on = internet != Internet::Off;
-                        let host = internet == Internet::Host;
-                        let mut want = alloc::vec!["net"];
-                        if on {
-                            want.push("net.ota");
-                        }
-                        if gprs {
-                            want.push("net.ip");
-                            if host {
-                                want.push("net.inet");
-                            }
-                            if poc && on {
-                                want.push("net.poc");
-                            }
-                            if on {
-                                want.push("net.mms");
-                            }
-                            if relay && host {
-                                want.push("net.relay");
-                            }
-                        }
-                        let got: Vec<_> = n.sections().map(|s| s.leaf().name).collect();
-                        assert_eq!(got, want, "{cell:?}");
+                for (poc, relay, stream) in (0..8).map(|b| (b & 1 != 0, b & 2 != 0, b & 4 != 0)) {
+                    let cell = VnetCell {
+                        gprs,
+                        internet,
+                        poc,
+                        relay,
+                        stream,
+                        ..VnetCell::default()
+                    };
+                    let n = Vnet::new(&NetConfig::new(cell, 26_000_000));
+                    let on = internet != Internet::Off;
+                    let host = internet == Internet::Host;
+                    let mut want = alloc::vec!["net"];
+                    if on {
+                        want.push("net.ota");
                     }
+                    if gprs {
+                        want.push("net.ip");
+                        if host {
+                            want.push("net.inet");
+                        }
+                        if poc && on {
+                            want.push("net.poc");
+                        }
+                        if on {
+                            want.push("net.mms");
+                        }
+                        if relay && host {
+                            want.push("net.relay");
+                        }
+                        if stream && on {
+                            want.push("net.stream");
+                        }
+                    }
+                    let got: Vec<_> = n.sections().map(|s| s.leaf().name).collect();
+                    assert_eq!(got, want, "{cell:?}");
                 }
             }
         }
@@ -176,14 +188,20 @@ mod tests {
         for (k, s) in NetSection::ALL.iter().enumerate() {
             assert_eq!((usize::from(s.key()), NetSection::of_key(s.key())), (k, Some(*s)));
         }
-        assert_eq!(NetSection::of_key(7), None);
+        assert_eq!(NetSection::of_key(8), None);
     }
 
     /// A section the network does not have visits nothing.
     #[test]
     fn a_section_it_has_not_is_empty() {
         let mut n = Vnet::new(&NetConfig::new(VnetCell::default(), 26_000_000));
-        for s in [NetSection::Ota, NetSection::Poc, NetSection::Mms, NetSection::Relay] {
+        for s in [
+            NetSection::Ota,
+            NetSection::Poc,
+            NetSection::Mms,
+            NetSection::Relay,
+            NetSection::Stream,
+        ] {
             let mut w = ngfxe_emu_state::Saver::new(s.leaf().name);
             n.visit_section(s, &mut w);
             assert_eq!(w.finish().map(|b| b.len()), Ok(0), "{s:?}");

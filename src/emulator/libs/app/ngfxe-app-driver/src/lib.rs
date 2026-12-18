@@ -31,6 +31,9 @@ mod keeper;
 #[cfg(any(target_arch = "wasm32", feature = "native", test))]
 mod keeper_wait;
 pub mod kept;
+// the note for a file picked for the camera or the microphone: both hosts' words, built natively for its tests too
+#[cfg(any(target_arch = "wasm32", feature = "native", test))]
+mod picked;
 pub mod probe;
 #[cfg(any(target_arch = "wasm32", feature = "native", test))]
 mod refusals;

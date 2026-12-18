@@ -198,13 +198,18 @@ const fn link_of(v: Via) -> Link {
     }
 }
 
-/// A route: where the content lands, and the link the PC hands it over by.
-fn route_words(r: &Route) -> String {
+/// A route: where the content lands, the folder `into` where a person chose one and the route takes it there, and the link
+/// the PC hands it over by.
+fn route_words(r: &Route, into: Option<&PutInto>) -> String {
     let via = match r.transport {
         Link::Fbus => "cable",
         Link::Irda => "infrared",
     };
-    format!("{} ({via})", r.lands)
+    let lands = match into {
+        Some(i) if goes_into(&r.recipe) => i.words.as_str(),
+        _ => r.lands,
+    };
+    format!("{lands} ({via})")
 }
 
 /// Who said no, from the result of the job an install stopped after.
@@ -352,7 +357,7 @@ impl Flow {
                     e.bytes(),
                     e.route
                         .and_then(|k| e.routes.get(k))
-                        .map_or_else(String::new, |r| route_words(r))
+                        .map_or_else(String::new, |r| route_words(r, e.into.as_ref()))
                 ),
             };
             self.lines.push(line);
@@ -608,7 +613,7 @@ impl Flow {
             e.title,
             e.route
                 .and_then(|r| e.routes.get(r))
-                .map_or_else(String::new, |r| route_words(r))
+                .map_or_else(String::new, |r| route_words(r, e.into.as_ref()))
         );
         self.lines.push(line);
         self.current[lane(link)] = Some(Box::new(Current {
@@ -730,7 +735,7 @@ impl Flow {
                         .iter()
                         .map(|r| RouteView {
                             via: via_of(r.transport),
-                            words: route_words(r),
+                            words: route_words(r, e.into.as_ref()),
                             before: self
                                 .caps
                                 .and_then(|c| c.transport(r.transport))

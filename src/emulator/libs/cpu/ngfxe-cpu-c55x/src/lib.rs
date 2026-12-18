@@ -13,6 +13,7 @@
 //! | [`config`] | the knobs: [`PageModel`] `{Rev2, Lead3Mdp}`, [`StatusLayout`], the INTM window, the unmapped-access policy | the Lead3's deltas |
 //! | [`mmr`] | the memory-mapped registers of both page models (MDP05/MDP67 at `0x2C`/`0x2D`) | SPRU371F Table 2-2; SPRS076 Table 3-9 |
 //! | [`bus`] | [`C55xBus`]: program bytes, data words (the core serves the MMR window), I/O words | SPRU371F ch. 3 |
+//! | [`copr`] | TI's hardware extensions (`copr()`): the core's side of the coprocessor beside the D unit | SPRU098; EP 0 992 895 A1 \[R\] |
 //! | `harness` (feature `harness`) | `BareBus`: flat stores, log-and-latch I/O, the bare peripherals' port rules; tests only | — |
 //! | [`predecode`] | the decoded-bundle cache and its invalidation | speed: a bundle decoded once |
 //! | [`exec`] | the context semantics run in: registers, modes, memory, stacks, parallel pairs | SPRU371F §1.7, §4 |
@@ -52,6 +53,7 @@ pub mod bus;
 mod clock;
 pub mod config;
 mod const_str;
+pub mod copr;
 pub mod cost;
 mod cpu;
 pub mod exec;
@@ -66,6 +68,7 @@ pub mod pollwait;
 pub mod predecode;
 pub mod processor;
 pub mod regs;
+pub mod save;
 pub mod spin;
 pub mod state;
 pub mod status;
@@ -79,6 +82,7 @@ pub mod xlat;
 pub use crate::bus::{BusFault, C55xBus, Quiet};
 pub use crate::clock::Clock;
 pub use crate::config::{Config, IntmWindow, PageModel, StatusLayout, Unmapped};
+pub use crate::copr::{CoprOp, CoprResult};
 pub use crate::cost::{CostClass, CostModel};
 pub use crate::cpu::{Boundary, Last, Lead3, Step};
 pub use crate::exec::{Core, Ea, Exec};
@@ -90,6 +94,7 @@ pub use crate::nopwait::{NopWait, NopWaits};
 pub use crate::pollwait::{PollWait, PollWaits};
 pub use crate::processor::{NMI_LINE, int_line};
 pub use crate::regs::{Regs, StackMode};
+pub use crate::save::C55xSave;
 pub use crate::spin::Spun;
 pub use crate::state::{LEAD3_SECTION, LEAD3_STATE_VERSION};
 pub use crate::status::{Mode, Place};

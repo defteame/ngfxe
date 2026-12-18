@@ -4,12 +4,15 @@
 
 use super::*;
 
-/// With the internet option on, the operator's settings go out after registration, one part per connection, each an
-/// 8-bit SMS-DELIVER from the operator's short code with the ports (49999 from 0xC002) and concatenation in its user
-/// data header. A text message held meanwhile goes first; `net.ota` round-trips half-way.
+/// With the internet option on, the operator's settings are queued at the first registration and held by the service
+/// centre's wait for [`WELCOME_S`], not paged for a pump before; then all go on one connection, each part an 8-bit
+/// SMS-DELIVER from the operator's short code on its own transaction, with the ports (49999 from 0xC002) and
+/// concatenation in its user data header, TP-More-Messages-to-Send clear on all but the last. A text message held
+/// meanwhile goes first on the same connection. The wait is no try. A save during it (the sections `net` and `net.ota`
+/// as they ever were) loads into a network built the same way, which pages at the same pump.
 #[test]
 fn test_settings_to_ms() {
-    use ngfxe_vnet::ota::{self, Settings, SettingsFormat};
+    use ngfxe_vnet::ota::{self, Settings, SettingsFormat, WELCOME_S};
     let cell = VnetCell {
         internet: ngfxe_emu_core::net_options::Internet::Operator,
         ..VnetCell::default()
@@ -17,13 +20,42 @@ fn test_settings_to_ms() {
     let mut t = T::fresh(Some(&cell));
     t.register_ms(false, true);
     let o = t.n.ota.as_deref().expect("the option builds the service");
-    assert!(o.welcomed && o.n_sent == 1);
-    assert_eq!(o.q_n, 2, "the settings take two messages");
+    assert_eq!(
+        (o.welcomed, o.n_sent, o.q_n),
+        (true, 1, 2),
+        "queued at the registration: the settings take two messages"
+    );
+    let at = t.n.sc_retry_at;
+    assert_eq!(at, WELCOME_S * 26_000_000, "held 15 s after the registration");
+    assert_eq!(t.n.page_left, 0, "not paged for");
+
+    // a save during the wait: the twin pages at the same pump
+    let mut twin = Vnet::new(&NetConfig::new(cell, 26_000_000));
+    let sn = ngfxe_emu_state::save(ngfxe_vnet::SECTION.name, &mut t.n).unwrap();
+    let sa = ngfxe_emu_state::save(ota::state::SECTION.name, t.n.ota.as_deref_mut().unwrap()).unwrap();
+    ngfxe_emu_state::load(ngfxe_vnet::SECTION.name, &mut twin, &sn).unwrap();
+    ngfxe_emu_state::load(ota::state::SECTION.name, twin.ota.as_deref_mut().unwrap(), &sa).unwrap();
+    assert_eq!(twin.ota, t.n.ota);
+    for n in [&mut t.n, &mut twin] {
+        n.pump(&mut t.fx, at - 1);
+        assert_eq!(n.page_left, 0, "not paged a pump before its time");
+        n.pump(&mut t.fx, at);
+        assert_eq!(
+            (n.page_left, n.sc_retry_at, n.sc_tries),
+            (PAGE_TRIES, 0, 0),
+            "paged for them at their time, no try counted"
+        );
+    }
+    assert_eq!(twin.ota, t.n.ota);
     let want = ota::message(&Settings::of(&cell), SettingsFormat::Browser, 0, b"001010123456789");
 
-    let first = t.n.ota.as_ref().unwrap().q[0];
-    let part = |tpdu: &[u8], seq: u8| -> Vec<u8> {
-        assert_eq!(tpdu[0], 0x44, "SMS-DELIVER, no more messages, TP-UDHI");
+    let part = |tpdu: &[u8], seq: u8, more: bool| -> Vec<u8> {
+        assert_eq!(
+            tpdu[0],
+            if more { 0x40 } else { 0x44 },
+            "SMS-DELIVER, TP-MMS {}, TP-UDHI",
+            if more { "clear" } else { "set" }
+        );
         let mut num = [0u8; 24];
         let a = sms::addr_decode(&tpdu[1..], true, &mut num) as usize;
         assert_eq!(cstr(&num), ota::SENDER);
@@ -38,34 +70,19 @@ fn test_settings_to_ms() {
         ud[12..].to_vec()
     };
 
-    let tpdu = t.ms_take_sms(51 * 43 + 5);
-    let mut data = part(&tpdu, 1);
-    let o = t.n.ota.as_deref().unwrap();
-    assert_eq!((o.q_n, o.n_delivered, o.in_flight), (1, 1, -1));
-    assert_ne!(o.q[0], first, "the first part went");
-
-    // half-way: `net.ota` round-trips and the twin holds the same
-    let mut twin = Vnet::new(&NetConfig::new(cell, 26_000_000));
-    let sa = ngfxe_emu_state::save(ota::state::SECTION.name, t.n.ota.as_deref_mut().unwrap()).unwrap();
-    ngfxe_emu_state::load(ota::state::SECTION.name, twin.ota.as_deref_mut().unwrap(), &sa).unwrap();
-    assert_eq!(twin.ota, t.n.ota);
+    // a text message arrives before the page is answered: it goes first, on the same connection
+    assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", "Hi"));
+    let tpdus = t.ms_take_batch(51 * 43 + 5, 3);
     assert_eq!(
-        ngfxe_emu_state::save(ota::state::SECTION.name, twin.ota.as_deref_mut().unwrap()).unwrap(),
-        sa
+        tpdus[0][0], 0x00,
+        "the text message's SMS-DELIVER, more messages waiting"
     );
-
-    // a text message arrives: it goes first, and is taken for itself
-    assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", b"Hi"));
-    let tpdu = t.ms_take_sms(51 * 83 + 5);
-    assert_eq!(tpdu[0], 0x04, "the text message's SMS-DELIVER");
-    assert_eq!((t.n.mt_n, t.n.n_sms_mt), (0, 1));
-    assert_eq!(t.n.ota.as_deref().unwrap().q_n, 1, "the settings' part still held");
-
-    let tpdu = t.ms_take_sms(51 * 123 + 5);
-    data.extend_from_slice(&part(&tpdu, 2));
+    let mut data = part(&tpdus[1], 1, true);
+    data.extend_from_slice(&part(&tpdus[2], 2, false));
     assert_eq!(data, want.pdu, "the parts carry the push, in order");
     let o = t.n.ota.as_deref().unwrap();
-    assert_eq!((o.q_n, o.n_delivered, o.n_refused), (0, 2, 0));
+    assert_eq!((o.q_n, o.n_delivered, o.n_refused, o.in_flight), (0, 2, 0, -1));
+    assert_eq!((t.n.mt_n, t.n.n_sms_mt, t.n.page_left), (0, 1, 0));
     roundtrip(&mut t);
 
     // the host's event sends them again, in the format it names
@@ -76,6 +93,132 @@ fn test_settings_to_ms() {
         [0x0B, 0x84],
         "to the push port"
     );
+}
+
+/// A save taken in the middle of a delivery on one connection (the first part taken, the second's CP-DATA on its way)
+/// loads into a network built the same way, which finishes it as the unbroken one: the same TPDUs, the same sections.
+#[test]
+fn a_save_in_the_middle_of_a_delivery_finishes_the_same() {
+    use ngfxe_vnet::ota;
+    let run = |swap: bool| -> (Vec<Vec<u8>>, Vec<u8>, Vec<u8>) {
+        let mut t = welcomed(26_000_000_000);
+        let mut fn_ = t.ms_sms_connect(51 * 43 + 5);
+        let mut tpdus = vec![t.ms_sms_one(&mut fn_, 0, None)];
+        if swap {
+            let cell = t.n.cell;
+            let mut twin = Vnet::new(&NetConfig::new(cell, 26_000_000));
+            let net = ngfxe_emu_state::save(ngfxe_vnet::SECTION.name, &mut t.n).unwrap();
+            let o = ngfxe_emu_state::save(ota::state::SECTION.name, t.n.ota.as_deref_mut().unwrap()).unwrap();
+            ngfxe_emu_state::load(ngfxe_vnet::SECTION.name, &mut twin, &net).unwrap();
+            ngfxe_emu_state::load(ota::state::SECTION.name, twin.ota.as_deref_mut().unwrap(), &o).unwrap();
+            t.n = twin;
+        }
+        tpdus.push(t.ms_sms_one(&mut fn_, 1, None));
+        t.ms_sms_release(&mut fn_);
+        let net = ngfxe_emu_state::save(ngfxe_vnet::SECTION.name, &mut t.n).unwrap();
+        let o = ngfxe_emu_state::save(ota::state::SECTION.name, t.n.ota.as_deref_mut().unwrap()).unwrap();
+        (tpdus, net, o)
+    };
+    let (unbroken, broken) = (run(false), run(true));
+    assert_eq!(unbroken.0.len(), 2);
+    assert!(
+        unbroken == broken,
+        "the restored network finishes the delivery as the unbroken one"
+    );
+}
+
+/// The settings' network, its phone registered and its clock at `now`, past the welcome's time: its welcome's two
+/// messages queued and paged for.
+fn welcomed(now: u64) -> T {
+    let cell = VnetCell {
+        internet: ngfxe_emu_core::net_options::Internet::Operator,
+        ..VnetCell::default()
+    };
+    let mut t = T::fresh(Some(&cell));
+    t.register_ms(false, true);
+    let _ = t.n.clock(now);
+    assert!(now >= t.n.sc_retry_at);
+    t.n.pump(&mut t.fx, now);
+    assert_eq!((t.n.ota.as_deref().unwrap().q_n, t.n.page_left), (2, PAGE_TRIES));
+    t
+}
+
+/// A phone not ready for messages refuses a part with RP cause 111: the service centre keeps it at the head of its queue
+/// and tries again after 30 s, 60 s and 120 s, paging for nothing meanwhile but a text message, which goes as ever. A
+/// part taken then is followed by the next on the same connection; one refused after the third try is dropped, and the
+/// next goes on a new page.
+#[test]
+fn a_part_refused_by_a_phone_not_ready_is_tried_again() {
+    use ngfxe_vnet::ota::RP_NOT_READY;
+    let hz = 26_000_000u64;
+    let mut now = 1_000 * hz;
+    let held = |t: &T| {
+        let o = t.n.ota.as_deref().unwrap();
+        (o.q_n, o.n_delivered, o.n_refused)
+    };
+    for taken_at in 1..=SC_RETRY_S.len() + 1 {
+        let mut t = welcomed(now);
+        let first = t.n.ota.as_deref().unwrap().q[0];
+        let mut mf = 43;
+        for (k, s) in SC_RETRY_S.iter().enumerate().take(taken_at) {
+            t.ms_answer_sms(51 * mf + 5, Some(RP_NOT_READY));
+            mf += 40;
+            let o = t.n.ota.as_deref().unwrap();
+            assert_eq!((o.q[0], o.in_flight), (first, -1), "try {}: the part held", k + 1);
+            assert_eq!(held(&t), (2, 0, k as u32 + 1));
+            assert_eq!(t.n.sc_retry_at, now + s * hz, "its next try due");
+            assert!(!t.n.mnrf && t.n.page_left == 0, "and no page before it");
+            roundtrip(&mut t);
+            if k == 0 {
+                // a text message meanwhile: delivered, the part still waiting
+                assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", "Hi"));
+                assert_eq!(t.ms_take_sms(51 * mf + 5)[0], 0x04, "the text message's SMS-DELIVER");
+                mf += 40;
+                assert_eq!((t.n.mt_n, t.n.n_sms_mt, t.n.page_left), (0, 1, 0));
+                assert_eq!(t.n.sc_retry_at, now + s * hz, "its next try due as before");
+            }
+            t.n.pump(&mut t.fx, now + s * hz - 1);
+            assert_eq!(t.n.page_left, 0, "not a step before its time");
+            now += s * hz;
+            let _ = t.n.clock(now);
+            t.n.pump(&mut t.fx, now);
+            assert_eq!((t.n.page_left, t.n.sc_tries), (PAGE_TRIES, k as u32 + 1), "paged again");
+        }
+        if taken_at > SC_RETRY_S.len() {
+            t.ms_answer_sms(51 * mf + 5, Some(RP_NOT_READY));
+            assert_eq!(held(&t), (1, 0, 4), "refused after the third try: dropped");
+            assert_eq!(t.n.page_left, PAGE_TRIES, "the next part on a new page");
+        } else {
+            let tpdus = t.ms_take_batch(51 * mf + 5, 2);
+            assert_eq!((tpdus[0][0], tpdus[1][0]), (0x40, 0x44), "TP-MMS clear on the first");
+            assert_eq!(
+                held(&t),
+                (0, 2, taken_at as u32),
+                "taken, the next on the same connection"
+            );
+            assert_eq!(t.n.page_left, 0, "nothing left to page for");
+        }
+        assert_eq!((t.n.sc_retry_at, t.n.sc_tries), (0, 0));
+    }
+}
+
+/// A part refused with another cause is dropped at once, and settings asked for end the wait for one refused as not
+/// ready.
+#[test]
+fn another_refusal_drops_the_part_and_new_settings_end_a_wait() {
+    use ngfxe_vnet::ota::RP_NOT_READY;
+    let mut t = welcomed(26_000_000_000);
+    t.ms_answer_sms(51 * 43 + 5, Some(22)); // memory capacity exceeded
+    let o = t.n.ota.as_deref().unwrap();
+    assert_eq!(
+        (o.q_n, o.n_refused, t.n.sc_retry_at, t.n.page_left),
+        (1, 1, 0, PAGE_TRIES)
+    );
+    t.ms_answer_sms(51 * 83 + 5, Some(RP_NOT_READY));
+    assert!(t.n.sc_retry_at != 0 && t.n.page_left == 0);
+    assert!(t.n.settings_to_ms(&mut t.fx, None));
+    assert_eq!((t.n.sc_retry_at, t.n.page_left), (0, PAGE_TRIES));
+    assert_eq!(t.n.ota.as_deref().unwrap().q_n, 3, "the part waiting, then the new two");
 }
 
 /// Without the internet option there is no settings service, and settings are refused.
@@ -247,7 +390,7 @@ fn test_settings_by_what_they_carry_on_a_network_without() {
 /// After the first registration the operator sends every setting the phone takes, in its form: to the 5140's (with
 /// the client) on a GPRS cell with the service, one document naming the browser, the MMS client and the push-to-talk
 /// client, `cp-mms`'s byte for byte; to the 6610i's, the browser and MMS settings, a message each; to the 6220's, the
-/// document without the client's.
+/// document without the client's; to the 2300's, which has no browser, nothing.
 #[test]
 fn test_the_welcome_is_what_the_phone_takes() {
     use ngfxe_vnet::ota::{self, Handset, Settings, SettingsFormat, Takes, browser, prov};
@@ -294,6 +437,14 @@ fn test_the_welcome_is_what_the_phone_takes() {
         welcome(Handset::default()),
         [(browser::PORT, ota::message(&s, SettingsFormat::Browser, 0, imsi).pdu)]
     );
+    // a phone without a browser: nothing
+    assert!(
+        welcome(Handset {
+            takes: Some(Takes::Nothing),
+            poc: false,
+        })
+        .is_empty()
+    );
 }
 
 /// The host's script names settings by what they carry as it names a form (`--settings-in STEP:mms`); an unknown name
@@ -314,13 +465,13 @@ fn test_settings_named_in_the_script() {
             poc: false,
         },
     );
-    for (at, name) in [(100u64, &b"mms"[..]), (200, b"nonsense")] {
-        let mut e = HostEv {
+    for (at, name) in [(100u64, "mms"), (200, "nonsense")] {
+        let e = HostEv {
             at,
             kind: HostKind::Settings,
+            text: String::from(name),
             ..HostEv::default()
         };
-        e.text[..name.len()].copy_from_slice(name);
         t.n.host_add(&e).unwrap();
     }
     t.n.pump(&mut t.fx, 300);

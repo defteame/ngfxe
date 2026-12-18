@@ -286,6 +286,31 @@ protocol: number,
 command: Command, };
 
 /**
+ * The blocks of a second memory two phones differ in (the 6230's NAND).
+ */
+export type ComparedBlocks = {
+/**
+ * Its node in the first phone (private).
+ */
+a: string,
+/**
+ * And in the second.
+ */
+b: string,
+/**
+ * A block's bytes.
+ */
+block: number,
+/**
+ * Those whose bytes differ, by number.
+ */
+blocks: Array<number>,
+/**
+ * The blocks in all.
+ */
+of_blocks: number, };
+
+/**
  * A file two images differ in.
  */
 export type ComparedFile = {
@@ -1290,6 +1315,14 @@ blocks: Array<number>,
  */
 of_blocks: number,
 /**
+ * The flash address of the first block: 0 on a little-endian phone, 16 MiB on the others.
+ */
+base: number,
+/**
+ * The NAND's blocks, where the two phones have one.
+ */
+nand?: ComparedBlocks,
+/**
  * The permanent memory's pages started afresh since.
  */
 pages_afresh: number,
@@ -1388,9 +1421,17 @@ record?: string, };
  */
 export type PhoneFiles = {
 /**
- * The image's node (private).
+ * The image's node (private): the phone's NOR, or its NAND where that is open alone.
  */
 path: string,
+/**
+ * The node of the NAND that is the same phone's (private): the 6230's, beside its NOR.
+ */
+nand?: string,
+/**
+ * What of the phone's memories is not open, in words, with the file to open (public).
+ */
+missing?: string,
 /**
  * Something tells the files that came with the phone, so the others are the person's.
  */

@@ -18,6 +18,7 @@ use ngfxe_emu_machine::{Cadence, Fire, Flow, MachineEvent, RunStop, Runner};
 use ngfxe_emu_script::keys;
 use ngfxe_emu_script::scenario::{Board, Scenario, ScenarioIo, ScnStatus, ScnView};
 use ngfxe_node_upp::lle::one_fabric::DspTiming;
+use ngfxe_part_display::panel::{panel_by_name, parallel_panel_by_name};
 use ngfxe_scenarios::defs::{self, Defs};
 use ngfxe_scenarios::shards;
 use ngfxe_testkit::corpus::repo_root;
@@ -56,10 +57,15 @@ pub fn expanded(script: &str, build: &str) -> Result<Vec<String>, String> {
 /// where the script's regions start. `None` for a board whose main display records no view.
 #[must_use]
 pub fn view_of(board: &ngfxe_desc::Board) -> Option<ScnView> {
-    let v = board.ui_node.roles().find_map(|(_, role)| match role {
-        ngfxe_desc::Role::Display { view: Some(v) } => v.value(),
+    let (part, v) = board.ui_node.roles().find_map(|(part, role)| match role {
+        ngfxe_desc::Role::Display { view: Some(v) } => v.value().map(|v| (part, v)),
         _ => None,
     })?;
+    let Some(ngfxe_desc::PartRef::Panel(fitted)) = part.fit.default_part() else {
+        return None;
+    };
+    let model = fitted.model.value()?.0;
+    let panel = panel_by_name(model).or_else(|| parallel_panel_by_name(model))?;
     let lcd = ngfxe_part_display::LcdView {
         org_row: v.org_row,
         org_col: v.org_col,
@@ -69,7 +75,7 @@ pub fn view_of(board: &ngfxe_desc::Board) -> Option<ScnView> {
     Some(ScnView {
         cols: v.cols,
         rows: v.rows,
-        frame: lcd.frame_rect(),
+        frame: lcd.frame_rect(&panel.frame),
     })
 }
 

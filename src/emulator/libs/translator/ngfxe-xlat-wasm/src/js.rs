@@ -24,6 +24,14 @@
 //! script has started one, the host offers it to the executor ([`Host::maker`]) and hands it its makings on a channel
 //! of its own (its guest's tag, [`Guest::TAG`], beside a number the hook gives no other host); without one, blocks are
 //! made in this worker.
+//!
+//! **Warming**: an engine compiles a generated function at its first call, on the thread that calls it, so the first
+//! entry into a module's functions held the phone's run up (a regroup's module of 60 to 80 functions of about 96 KB:
+//! 0.35 s of the 8310's call in Chrome). Where the hook warms modules, [`Host::submit`] hands each module's bytes to a
+//! maker, which compiles them, calls each function once with [`crate::lower::WARM_ENTRY`] (back at once, touching
+//! nothing) over stand-in imports, and sends the compiled `WebAssembly.Module` back; [`Host::poll`] places it
+//! ([`JsHost::place`]), and the engine, which keeps one compiled module for a page's workers, runs here the code
+//! compiled there. Point (1) above holds: the module is the one these bytes make, compiled by the engine.
 
 #![allow(unsafe_code)] // repo-policy.toml [unsafe]: a generated block called through the table, its trampolines' context
 
@@ -37,7 +45,7 @@ use ngfxe_xlat::frame::Frame;
 use ngfxe_xlat::guest::Guest;
 use wasm_bindgen::{JsCast, JsValue};
 
-use crate::exec::Host;
+use crate::exec::{Host, Submit};
 use crate::lower::{IMPORT_MODULE, IMPORTED_FUNCS, export_name};
 use crate::maker_hook::MakerHook;
 
@@ -66,6 +74,27 @@ extern "C" fn xl_far_read<G: Guest>(cb: *mut u8, word: i64, at: i64) -> i64 {
     cb.far_read(word, at)
 }
 
+/// `far_read2(cb, word, at)` ([`Cb::far_read2`]).
+extern "C" fn xl_far_read2<G: Guest>(cb: *mut u8, word: i64, at: i64) -> i64 {
+    // SAFETY: as `xl_port_read`
+    let cb = unsafe { &mut *cb.cast::<Cb<'_, '_, G>>() };
+    cb.far_read2(word, at)
+}
+
+/// `far_write(cb, frame, word, value, at)` ([`Cb::far_write`]).
+extern "C" fn xl_far_write<G: Guest>(cb: *mut u8, frame: *mut u8, word: i64, value: i64, at: i64) -> i64 {
+    // SAFETY: as `xl_fill`
+    let (cb, frame) = unsafe { (&mut *cb.cast::<Cb<'_, '_, G>>(), &mut *frame.cast::<Frame<G::Part>>()) };
+    cb.far_write(frame, word, value, at)
+}
+
+/// `waits(cb, frame)` ([`Cb::waits`]).
+extern "C" fn xl_waits<G: Guest>(cb: *mut u8, frame: *mut u8) -> i64 {
+    // SAFETY: as `xl_fill`
+    let (cb, frame) = unsafe { (&mut *cb.cast::<Cb<'_, '_, G>>(), &mut *frame.cast::<Frame<G::Part>>()) };
+    cb.waits(frame)
+}
+
 /// `fill(cb, frame, lo, end)` ([`Cb::fill`]).
 extern "C" fn xl_fill<G: Guest>(cb: *mut u8, frame: *mut u8, lo: i64, hi: i64) -> i64 {
     // SAFETY: as `xl_port_read` for `cb`; `frame` is the frame the running block was called with (`JsHost::call`: the
@@ -79,6 +108,14 @@ extern "C" fn xl_cross<G: Guest>(cb: *mut u8, frame: *mut u8, now: i64, cycles: 
     // SAFETY: as `xl_fill`
     let (cb, frame) = unsafe { (&mut *cb.cast::<Cb<'_, '_, G>>(), &mut *frame.cast::<Frame<G::Part>>()) };
     cb.cross(frame, now, cycles)
+}
+
+/// `copr(cb, frame, op, a, b, c)` ([`Cb::copr`]).
+#[cfg(feature = "copr")]
+extern "C" fn xl_copr<G: Guest>(cb: *mut u8, frame: *mut u8, op: i64, a: i64, b: i64, c: i64) -> i64 {
+    // SAFETY: as `xl_fill`
+    let (cb, frame) = unsafe { (&mut *cb.cast::<Cb<'_, '_, G>>(), &mut *frame.cast::<Frame<G::Part>>()) };
+    cb.copr(frame, op, a, b, c)
 }
 
 /// `log_write(cb, word)` ([`Cb::log_write`]).
@@ -101,6 +138,11 @@ pub struct JsHost<G: Guest> {
     filled: Vec<(u32, u32)>,
     /// The maker on a second worker, when the worker's script started one, and this host's channel on it.
     maker: Option<MakerHook>,
+    /// The modules handed to the maker to be warmed ([`Host::submit`]): each one's ticket, bytes (compiled here after
+    /// all where the maker sends no module back) and count of functions.
+    warming: Vec<(u32, Vec<u8>, u32)>,
+    /// The last ticket given.
+    ticket: u32,
     guest: PhantomData<G>,
 }
 
@@ -146,6 +188,32 @@ impl<G: Guest> JsHost<G> {
             let func: JsValue = table.get(f as u32)?.into();
             Reflect::set(&x, &(*name).into(), &func)?;
         }
+        // the coprocessor's call, which only a module whose blocks call it imports (the engine ignores an import a
+        // module does not declare)
+        #[cfg(feature = "copr")]
+        {
+            let f = xl_copr::<G> as extern "C" fn(*mut u8, *mut u8, i64, i64, i64, i64) -> i64 as usize;
+            let func: JsValue = table.get(f as u32)?.into();
+            Reflect::set(&x, &crate::lower::COPR_FUNC.into(), &func)?;
+        }
+        // the long far read's, which only a module whose blocks call it imports
+        {
+            let f = xl_far_read2::<G> as extern "C" fn(*mut u8, i64, i64) -> i64 as usize;
+            let func: JsValue = table.get(f as u32)?.into();
+            Reflect::set(&x, &crate::lower::FAR_READ2_FUNC.into(), &func)?;
+        }
+        // a bundle's waits', which only a module whose blocks take them imports
+        {
+            let f = xl_waits::<G> as extern "C" fn(*mut u8, *mut u8) -> i64 as usize;
+            let func: JsValue = table.get(f as u32)?.into();
+            Reflect::set(&x, &crate::lower::WAITS_FUNC.into(), &func)?;
+        }
+        // a far write's, which only a module whose blocks write outside the fast path imports
+        {
+            let f = xl_far_write::<G> as extern "C" fn(*mut u8, *mut u8, i64, i64, i64) -> i64 as usize;
+            let func: JsValue = table.get(f as u32)?.into();
+            Reflect::set(&x, &crate::lower::FAR_WRITE_FUNC.into(), &func)?;
+        }
         let imports = Object::new();
         Reflect::set(&imports, &IMPORT_MODULE.into(), &x)?;
         let now = Reflect::get(&js_sys::global(), &"performance".into())
@@ -161,6 +229,8 @@ impl<G: Guest> JsHost<G> {
             now,
             filled: Vec::new(),
             maker: MakerHook::find(G::TAG.id),
+            warming: Vec::new(),
+            ticket: 0,
             guest: PhantomData,
         })
     }
@@ -203,6 +273,45 @@ impl<G: Guest> Host<G> for JsHost<G> {
             m.compiled((self.now() - t0) * 1_000.0);
         }
         r
+    }
+
+    /// To the maker to be warmed where it warms modules: it compiles the module, calls each function once with the
+    /// warming entry ([`crate::lower::WARM_ENTRY`]), and sends the compiled module back, so the engine has compiled
+    /// every function before this worker first enters one (it compiles a function at its first call, on the thread
+    /// that calls it: the phone's, here). Else, or where the maker does not take it, compiled now.
+    fn submit(&mut self, module: Vec<u8>, n: u32) -> Submit {
+        let Some(m) = self.maker.as_ref().filter(|m| m.warms()) else {
+            return Submit::Done(self.instantiate(&module, n));
+        };
+        self.ticket = self.ticket.wrapping_add(1);
+        let ticket = self.ticket;
+        if !m.warm(ticket, &module) {
+            return Submit::Done(self.instantiate(&module, n));
+        }
+        self.warming.push((ticket, module, n));
+        Submit::Later(ticket)
+    }
+
+    /// A module the maker warmed, placed in the table; one it sent back without a module (it could not compile or warm
+    /// it, or stopped) compiled here.
+    fn poll(&mut self) -> Option<(u32, Result<u32, &'static str>)> {
+        let (ticket, module) = self.maker.as_ref()?.warmed()?;
+        let i = self.warming.iter().position(|w| w.0 == ticket)?;
+        let (_, bytes, n) = self.warming.swap_remove(i);
+        let r = match module {
+            Some(compiled) => {
+                let t0 = self.now();
+                let r = self
+                    .place(&compiled, n)
+                    .map_err(|_| "the engine did not instantiate a generated module");
+                if let Some(m) = &self.maker {
+                    m.compiled((self.now() - t0) * 1_000.0);
+                }
+                r
+            }
+            None => self.instantiate(&bytes, n),
+        };
+        Some((ticket, r))
     }
 
     fn call(&mut self, index: u32, entry: u32, ctx: &mut Ctx<'_, G>) -> i64 {

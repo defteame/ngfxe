@@ -279,7 +279,11 @@ pub struct Context<'a> {
 /// skipped, with a line saying so.
 pub const DEVICE_CONTENT: &str = "{device-content}";
 
-/// The device content folder, when it holds a `catalogue.tsv`: `given` (`--device-content`), else
+/// The folder every device content folder holds, the functional covers' applications: what [`device_content`] knows
+/// one by.
+pub const DEVICE_CONTENT_MARK: &str = "xpresson-shell-apps";
+
+/// The device content folder, when it holds [`DEVICE_CONTENT_MARK`]: `given` (`--device-content`), else
 /// `NGFXE_DEVICE_CONTENT` when set and not empty, else ngfxe-assets' `device-content/` in the checkout `repo`, where
 /// the assets are mounted.
 #[must_use]
@@ -288,7 +292,7 @@ pub fn device_content(given: Option<&Path>, repo: Option<&Path>) -> Option<PathB
         .map(Path::to_path_buf)
         .or_else(|| ngfxe_host::roots::env_path("NGFXE_DEVICE_CONTENT"))
         .or_else(|| repo.map(|r| r.join("modules").join("ngfxe-assets").join("device-content")))?;
-    d.join("catalogue.tsv").is_file().then_some(d)
+    d.join(DEVICE_CONTENT_MARK).is_dir().then_some(d)
 }
 
 /// The options of `job`'s phases that name a file of the device content ([`DEVICE_CONTENT`]), in order.
@@ -720,6 +724,24 @@ end
             golden: BTreeMap::new(),
             boot: false,
             end_state: false,
+        }
+    }
+
+    /// A device content folder is known by its covers' applications' folder, whichever way it is given; a folder
+    /// without it is none.
+    #[test]
+    fn a_device_content_folder_is_known_by_its_covers_folder() {
+        let dir = scratch("device-content");
+        let content = dir.join("content");
+        std::fs::create_dir_all(&content).unwrap();
+        assert_eq!(device_content(Some(&content), None), None);
+        std::fs::create_dir_all(content.join(DEVICE_CONTENT_MARK)).unwrap();
+        assert_eq!(device_content(Some(&content), None), Some(content.clone()));
+        let repo = dir.join("repo");
+        let mounted = repo.join("modules").join("ngfxe-assets").join("device-content");
+        std::fs::create_dir_all(mounted.join(DEVICE_CONTENT_MARK)).unwrap();
+        if ngfxe_host::roots::env_path("NGFXE_DEVICE_CONTENT").is_none() {
+            assert_eq!(device_content(None, Some(&repo)), Some(mounted));
         }
     }
 

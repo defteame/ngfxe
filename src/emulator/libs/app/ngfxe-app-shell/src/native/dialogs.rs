@@ -107,6 +107,28 @@ impl Ask {
             .any()
     }
 
+    /// The dialog for *Save card image…*: where the raw image goes, `name` proposed.
+    #[must_use]
+    pub fn save_card(name: &str) -> Ask {
+        Ask::new("Save card image", Pick::Save(name.to_owned()))
+            .filter("Card images", &["img"])
+            .any()
+    }
+
+    /// The dialog for a memory card's files, its folder or its image (*Insert card…*); `None` where nothing is asked for.
+    #[must_use]
+    pub fn card(from: ngfxe_app_model::folder::CardFrom) -> Option<Ask> {
+        use ngfxe_app_model::folder::CardFrom;
+        Some(match from {
+            CardFrom::Files => Ask::new("Files for the memory card", Pick::Files).any(),
+            CardFrom::Folder => Ask::new("A folder for the memory card", Pick::Folder),
+            CardFrom::Image => Ask::new("A memory card's image", Pick::File)
+                .filter("Card images", &["img", "ima", "bin", "dd", "mmc"])
+                .any(),
+            CardFrom::Empty | CardFrom::Out => return None,
+        })
+    }
+
     /// The dialog for a skin's *Export*: where its `.ngfxe-skin` goes, `name` proposed.
     #[must_use]
     pub fn export_skin(name: &str) -> Ask {

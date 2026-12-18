@@ -1,0 +1,179 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# THE 6230'S SCENES: what a person does with the phone, each against real time (26 M steps a guest second), in the format
+# of `classes.toml` (its header) and with the held states of `classes-tiku.toml` (its header: a held state is reached by
+# presses from power-on, `keys` in steps from power-on; a class's own `keys` count from its held state's step):
+#
+#   ngfxe-bench classes --aa --classes tools/measure/ngfxe-bench/classes-tiku-scenes.toml --ngfxe <an ngfxe with tiku>
+#
+# Menus opened, a long list scrolled, the ringing tones' previews, a recording played and one made, the camera's
+# viewfinder, a video clip recorded and played back, and the three Java games 05.50 ships (Applications, Games: Beach
+# Rally II, Chess Puzzle, Golf), each played with its keys.
+# The FM radio needs a headset plugged in, which `ngfxe run` does not take on this phone, so it is no class here.
+# Each walk was read on the phone's screens; the phone's clock is never set, so Applications asks for it first.
+
+[held.tiku-idle]
+build = "rh12-v0550"
+steps = "420M"
+
+# Menu, Settings: its list (Profiles first)
+[held.tiku-settings]
+build = "rh12-v0550"
+steps = "520M"
+keys = ["430M:select", "460M:down", "470M:down", "480M:down", "500M:select"]
+
+# Menu, Gallery, Graphics: its list of 51 pictures and the Clip-arts folder, each with a thumbnail
+[held.tiku-gallery]
+build = "rh12-v0550"
+steps = "620M"
+keys = ["430M:select", "460M:down", "470M:down", "480M:down", "490M:down", "510M:select", "550M:down", "560M:down", "570M:down", "590M:select"]
+
+# Menu, Settings, Tone settings, Ringing tone: the list of tones (Nokia tune first)
+[held.tiku-tones]
+build = "rh12-v0550"
+steps = "640M"
+keys = ["430M:select", "460M:down", "470M:down", "480M:down", "500M:select", "540M:down", "560M:select", "600M:down", "620M:select"]
+
+# Menu, Media, Voice recorder: Record, 8.5 guest seconds of the microphone (silence), Stop; the cursor on Play last recorded
+[held.tiku-recorder]
+build = "rh12-v0550"
+steps = "940M"
+keys = ["430M:select", "460M:down", "470M:down", "480M:down", "490M:down", "500M:down", "520M:select", "560M:down", "570M:down", "580M:down", "590M:down", "610M:select", "650M:select", "870M:rsk", "920M:down", "930M:down"]
+
+# Menu, Media, Camera, Standard photo: the viewfinder (the camera's default scene, the test pattern)
+[held.tiku-camera]
+build = "rh12-v0550"
+steps = "620M"
+keys = ["430M:select", "460M:down", "470M:down", "480M:down", "490M:down", "500M:down", "520M:select", "560M:select", "600M:select"]
+
+# Menu, Media, Voice recorder: its menu, the cursor on Record
+[held.tiku-arec]
+build = "rh12-v0550"
+steps = "640M"
+keys = ["430M:select", "460M:down", "470M:down", "480M:down", "490M:down", "500M:down", "520M:select", "560M:down", "570M:down", "580M:down", "590M:down", "610M:select"]
+
+# The camera's viewfinder stepped right through its modes (Portrait photo, Night mode) to Video ("Video 00:15", Record)
+[held.tiku-vmode]
+build = "rh12-v0550"
+steps = "735M"
+keys = ["430M:select", "460M:down", "470M:down", "480M:down", "490M:down", "500M:down", "520M:select", "560M:select", "600M:select", "630M:right", "670M:right", "710M:right"]
+
+# A clip just recorded in Video mode (Record at 740 M; recorded until 990 M, saved to Video clips): its view with Play
+[held.tiku-vclip]
+build = "rh12-v0550"
+steps = "1020M"
+keys = ["430M:select", "460M:down", "470M:down", "480M:down", "490M:down", "500M:down", "520M:select", "560M:select", "600M:select", "630M:right", "670M:right", "710M:right", "740M:select"]
+
+# The walk to the games: Menu, Applications, the clock's three selects (time, time zone, date), Games, Select game (the
+# list at 1,110 M), the game. Beach Rally II at its race's start screen (New game, Single player)
+[held.tiku-brally]
+build = "rh12-v0550"
+steps = "1500M"
+keys = ["590M:select", "620M:8", "680M:select", "740M:select", "820M:select", "950M:select", "1000M:select", "1060M:select", "1130M:select", "1290M:down", "1320M:select", "1400M:select"]
+
+# Chess Puzzle's first puzzle, its clock running
+[held.tiku-chess]
+build = "rh12-v0550"
+steps = "1450M"
+keys = ["590M:select", "620M:8", "680M:select", "740M:select", "820M:select", "950M:select", "1000M:select", "1060M:select", "1115M:down", "1130M:select", "1290M:select"]
+
+# Golf on its first hole (New game, Tournament)
+[held.tiku-golf]
+build = "rh12-v0550"
+steps = "1560M"
+keys = ["590M:select", "620M:8", "680M:select", "740M:select", "820M:select", "950M:select", "1000M:select", "1060M:select", "1115M:down", "1125M:down", "1140M:select", "1320M:select", "1380M:select"]
+
+[class.tiku-menus]
+title = "menus: 6230 05.50, Messages, Call register, Contacts and Settings opened and closed in turn, then Gallery opened, 10 guest seconds"
+build = "rh12-v0550"
+held = "tiku-idle"
+args = ["--dsp", "lle"]
+steps = "260M"
+keys = ["+10M:select", "+40M:select", "+70M:rsk", "+80M:down", "+90M:select", "+120M:rsk", "+130M:down", "+140M:select", "+170M:rsk", "+180M:down", "+190M:select", "+220M:rsk", "+230M:down", "+240M:select"]
+
+[class.tiku-settings]
+title = "settings: 6230 05.50, Profiles, Tone, Display, Time and date and Personal shortcuts settings opened and closed, 10 guest seconds"
+build = "rh12-v0550"
+held = "tiku-settings"
+args = ["--dsp", "lle"]
+steps = "260M"
+keys = ["+20M:select", "+50M:rsk", "+60M:down", "+70M:select", "+100M:rsk", "+110M:down", "+120M:select", "+150M:rsk", "+160M:down", "+170M:select", "+200M:rsk", "+210M:down", "+220M:select", "+250M:rsk"]
+
+[class.tiku-gallery]
+title = "gallery: 6230 05.50, Gallery's Graphics scrolled 25 rows, one every 10 M steps, 10 guest seconds"
+build = "rh12-v0550"
+held = "tiku-gallery"
+args = ["--dsp", "lle"]
+steps = "260M"
+repeat = { key = "down", first = "+10M", every = "10M", times = 25 }
+
+[class.tiku-tones]
+title = "tones: 6230 05.50, the ringing tones' previews (Nokia tune, then Do-mi-so, Low and Bureau 3 guest seconds apart), 10 guest seconds"
+build = "rh12-v0550"
+held = "tiku-tones"
+args = ["--dsp", "lle"]
+steps = "260M"
+keys = ["+60M:down", "+140M:down", "+220M:down"]
+
+[class.tiku-recorder]
+title = "recorder: 6230 05.50, Play last recorded (8 seconds of AMR), 10 guest seconds"
+build = "rh12-v0550"
+held = "tiku-recorder"
+args = ["--dsp", "lle"]
+steps = "260M"
+keys = ["+10M:select"]
+
+[class.tiku-camera]
+title = "camera: 6230 05.50, the viewfinder, 10 guest seconds"
+build = "rh12-v0550"
+held = "tiku-camera"
+args = ["--dsp", "lle"]
+steps = "260M"
+
+[class.tiku-arec]
+title = "voice recorder: 6230 05.50, Record: about 9.5 guest seconds of the microphone's sample recorded (the AMR encoder), 10 guest seconds"
+build = "rh12-v0550"
+held = "tiku-arec"
+args = ["--dsp", "lle"]
+steps = "260M"
+keys = ["+10M:select"]
+
+[class.tiku-vrec]
+title = "video recording: 6230 05.50, the camera's Video mode, Record: about 9 guest seconds recorded (the test pattern, the microphone's sample) and saved, 10 guest seconds"
+build = "rh12-v0550"
+held = "tiku-vmode"
+args = ["--dsp", "lle"]
+steps = "260M"
+keys = ["+5M:select"]
+
+[class.tiku-vplay]
+title = "video playback: 6230 05.50, the clip just recorded played to its end with its sound, 11.5 guest seconds"
+build = "rh12-v0550"
+held = "tiku-vclip"
+args = ["--dsp", "lle"]
+steps = "300M"
+keys = ["+10M:select"]
+
+[class.tiku-race]
+title = "Beach Rally II raced: 6230 05.50 from its race's start screen, up held from the start, steered left and right, 10 guest seconds"
+build = "rh12-v0550"
+held = "tiku-brally"
+args = ["--dsp", "lle"]
+steps = "260M"
+keys = ["+130M:up:120M", "+140M:left:8M", "+170M:right:8M", "+200M:left:8M", "+230M:right:8M"]
+
+[class.tiku-chess-played]
+title = "Chess Puzzle played: 6230 05.50 at its first puzzle, the cursor moved and pieces picked, 10 guest seconds"
+build = "rh12-v0550"
+held = "tiku-chess"
+args = ["--dsp", "lle"]
+steps = "260M"
+keys = ["+20M:down", "+40M:down", "+60M:select", "+80M:up", "+100M:right", "+120M:select", "+150M:left", "+170M:down", "+190M:select", "+210M:up", "+230M:up", "+250M:select"]
+
+[class.tiku-golf-played]
+title = "Golf played: 6230 05.50 on its first hole, started, a swing (drawback, tempo, spin) and the ball's flight, 10 guest seconds"
+build = "rh12-v0550"
+held = "tiku-golf"
+args = ["--dsp", "lle"]
+steps = "260M"
+keys = ["+10M:select", "+40M:select", "+70M:select", "+140M:5", "+160M:5", "+180M:5", "+250M:5"]

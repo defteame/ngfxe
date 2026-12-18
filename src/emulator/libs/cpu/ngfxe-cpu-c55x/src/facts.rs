@@ -3,12 +3,13 @@
 //! The core's facts ([`CoreFacts`]): architectural facts a Lead3 may hold either way, which neither TI's manuals nor
 //! the patents settle and a die's firmware shows. The bus's host states them as a constant of the bus's type
 //! ([`crate::C55xBus::CORE`]), fixed when the core is compiled for its bus; no configuration or state holds them.
-//! [`CoreFacts::REFERENCE`] is the UPP's builds' reading \[S: no code the UPP's builds reach tells the two apart\]; a
-//! die whose firmware needs the other states its own, with the evidence in its node.
+//! [`CoreFacts::REFERENCE`] is the UPP8M's builds' reading \[S: no code those builds reach tells the two apart\]; a
+//! die whose firmware needs the other states its own, with the evidence in its node. The vectors' return may differ
+//! between dies that share a bus type, so a bus may answer it per die ([`crate::C55xBus::vector_return`]).
 //!
 //! | Fact | [`CoreFacts::REFERENCE`] | The other | The evidence for the other \[C:fw: the firmware 05.50 on its two-DSP die's node\] |
 //! |---|---|---|---|
-//! | [`VectorReturn`]: the return the vector bits `10` keep | slow | fast: in RETA and CFCT | its C-DSP returns from its RAM test through RETA after zeroing its own stacks; its A-DSP's task switch saves and loads RETA |
+//! | [`VectorReturn`]: the return the vector bits `10` keep | slow | fast: in RETA and CFCT | its C-DSP returns from its RAM test through RETA after zeroing its own stacks; its A-DSP's task switch saves and loads RETA. The UPP2M's too: the reset handler of its Series 30 builds copies 16 K words over both stacks inside a call, and returns |
 //! | [`VectorSlot`]: a vector's bytes 4–7 | ignored | executed, after the context save | SPRU371F §5.2 asks for NOPs there, which the core would run \[C:doc\]; both DSPs' operating systems put the interrupt's index there (`MOV #k, mmap(@7Fh)` on its A-DSP, `MOV #k, mmap(@4Bh)` on its C-DSP), and their common handlers read it as their table's index (`0x025F6D`, `0x024582`) |
 //! | [`MmapHigh`]: an `mmap()` operand at `60h`–`7Fh` | stops (SPRU374G p. 5-237: past the MMRs) | reaches the word of page 0 | its A-DSP's vectors write word `0x7F` by `mmap()` and its handler reads it back the same way |
 //! | [`St2High`]: bits 12–14 of MMR `0x4B` (`ST2_55`) as read | as the status layout keeps them | 0 | its C-DSP's handler indexes a 32-entry table with the word its vector wrote there (`0x0C`): read with the layout's bits, `0x700C`, it calls through an empty slot |

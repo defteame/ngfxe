@@ -1,23 +1,21 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! Two flash images held against each other: the erase blocks whose bytes differ, the permanent memory's records and the
-//! files of every store added, removed and changed. A record written again elsewhere with the same data is counted apart:
+//! Two flash images held against each other: the erase blocks whose bytes differ (of a phone with a NAND, its blocks too),
+//! the permanent memory's records and the files of every store added, removed and changed. A record written again elsewhere with the same data is counted apart:
 //! a clean-up moves thousands and changes nothing. The records a build writes again at every start are told from the rest
 //! where that build's start was measured.
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use ngfxe_fmt_pm::Space;
 use ngfxe_fmt_pm::store::{FRAG_MASTER, Fate, PageRow, RecordRow, fragment_index};
-use ngfxe_fw_mcu::DCT4_LINK_BASE;
-use ngfxe_fw_mcu::ident::{FwIdent, identify};
+use ngfxe_fw_mcu::ident::FwIdent;
 use ngfxe_fw_media::{Entry, Media, Store};
-use ngfxe_fw_proto::phone::{Change, ComparedFile, ComparedRecord, PhoneCompare};
+use ngfxe_fw_proto::phone::{Change, ComparedBlocks, ComparedFile, ComparedRecord, PhoneCompare};
 use ngfxe_media::names::display_name;
 
 use super::structure::Image;
-use super::tables::{store, uses};
-use super::{CNT, FM, PMM, node_path, record_name, steps, view_path};
+use super::tables::{identity, store, uses};
+use super::{PMM, node_path, record_name, steps, view_path};
 
 /// The flash's erase block.
 const BLOCK: usize = 0x1_0000;
@@ -52,17 +50,18 @@ fn live(image: &Image) -> BTreeMap<Key, (&RecordRow, u32)> {
 /// changes: two that name as many pieces are the same, and the pieces are compared as records of their own.
 fn same(a: (&Image, &RecordRow), b: (&Image, &RecordRow)) -> bool {
     let data = |(image, row): (&Image, &RecordRow)| -> Vec<u8> {
-        row.payload(&Space::flat(DCT4_LINK_BASE, &image.bytes))
+        row.payload(&image.layout.space(&image.flash.bytes))
             .unwrap_or_default()
             .to_vec()
     };
     let (x, y) = (data(a), data(b));
-    let pieces = |d: &[u8]| fragment_index(d).map(|p| p.len());
+    let order = a.0.layout.geometry.form.order;
+    let pieces = |d: &[u8]| fragment_index(d, order).map(|p| p.len());
     x == y || a.1.fraglink == FRAG_MASTER && pieces(&x).is_some() && pieces(&x) == pieces(&y)
 }
 
 fn firmware(image: &Image) -> Option<FwIdent> {
-    identify(image.bytes.get(image.layout.mcu.clone())?, DCT4_LINK_BASE).ok()
+    identity(&image.flash.bytes, &image.layout).ok()
 }
 
 /// The records added, removed and changed from `a` to `b`, and how many were written again with the same data.
@@ -110,10 +109,8 @@ fn records(a: &Side<'_>, b: &Side<'_>, start_up: &[(u16, u16)]) -> (Vec<Compared
 /// The files of `side` by their store and path, with each one's node.
 fn files<'m>(media: &'m Media<'_>, side: &Side<'_>) -> BTreeMap<(Store, String, u32), (&'m Entry, String)> {
     let mut out = BTreeMap::new();
-    for (s, base) in [
-        (Store::FileManager, view_path(side.path, FM, None)),
-        (Store::Fat, format!("{}!", view_path(side.path, CNT, None))),
-    ] {
+    for (s, base) in [Store::FileManager, Store::Fat].map(|s| (s, side.image.flash.base(s, false))) {
+        let Some(base) = base else { continue };
         let (_, nodes) = steps(media, s, None);
         // of two files of one path, the n-th is held to the n-th
         let mut seen: BTreeMap<String, u32> = BTreeMap::new();
@@ -129,7 +126,7 @@ fn files<'m>(media: &'m Media<'_>, side: &Side<'_>) -> BTreeMap<(Store, String, 
 
 /// The files added, removed and changed from `a` to `b`.
 fn compared_files(a: &Side<'_>, b: &Side<'_>) -> Vec<ComparedFile> {
-    let (Ok(x), Ok(y)) = (Media::open(&a.image.bytes), Media::open(&b.image.bytes)) else {
+    let (Ok(x), Ok(y)) = (a.image.flash.media(), b.image.flash.media()) else {
         return Vec::new();
     };
     let (was, is) = (files(&x, a), files(&y, b));
@@ -162,12 +159,36 @@ fn compared_files(a: &Side<'_>, b: &Side<'_>) -> Vec<ComparedFile> {
 /// `b` held against `a`: what changed from the one to the other.
 #[must_use]
 pub fn compare(a: &Side<'_>, b: &Side<'_>) -> PhoneCompare {
-    let (x, y) = (&a.image.bytes, &b.image.bytes);
-    let blocks: Vec<u32> = (0u32..)
-        .zip(x.chunks(BLOCK).zip(y.chunks(BLOCK)))
-        .filter(|(_, (p, q))| p != q)
-        .map(|(i, _)| i)
-        .collect();
+    fn nor(i: &Image) -> &[u8] {
+        let end = i.flash.nand.as_ref().map_or(i.flash.bytes.len(), |(_, at)| *at);
+        i.flash.bytes.get(..end).unwrap_or_default()
+    }
+    let (x, y) = (nor(a.image), nor(b.image));
+    let differ = |x: &[u8], y: &[u8], block: usize| -> Vec<u32> {
+        (0u32..)
+            .zip(x.chunks(block).zip(y.chunks(block)))
+            .filter(|(_, (p, q))| p != q)
+            .map(|(i, _)| i)
+            .collect()
+    };
+    let blocks = differ(x, y, BLOCK);
+    let nand = match (&a.image.flash.nand, &b.image.flash.nand) {
+        (Some((pa, ia)), Some((pb, ib))) => {
+            let (p, q) = (
+                a.image.flash.bytes.get(*ia..).unwrap_or_default(),
+                b.image.flash.bytes.get(*ib..).unwrap_or_default(),
+            );
+            let block = ngfxe_fmt_cnt::nand::BLOCK;
+            Some(ComparedBlocks {
+                a: pa.clone(),
+                b: pb.clone(),
+                block: u32::try_from(block).unwrap_or(u32::MAX),
+                blocks: differ(p, q, block),
+                of_blocks: u32::try_from(p.len().max(q.len()).div_ceil(block)).unwrap_or(u32::MAX),
+            })
+        }
+        _ => None,
+    };
     let of = |image: &Image| -> BTreeMap<u32, PageRow> { image.pages.iter().map(|p| (p.addr, p.clone())).collect() };
     let (was, is) = (of(a.image), of(b.image));
     let afresh = is
@@ -186,6 +207,8 @@ pub fn compare(a: &Side<'_>, b: &Side<'_>) -> PhoneCompare {
         same_firmware,
         blocks,
         of_blocks: u32::try_from(x.len().max(y.len()).div_ceil(BLOCK)).unwrap_or(u32::MAX),
+        base: b.image.layout.base,
+        nand,
         pages_afresh: u32::try_from(afresh).unwrap_or(u32::MAX),
         records,
         moved,

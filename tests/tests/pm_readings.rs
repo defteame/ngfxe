@@ -91,8 +91,9 @@ const PAIRS: [(&str, &str); 28] = [
 
 /// Holds `got` against the golden's `want`; when re-recording (`golden::recording`) nothing is held.
 fn hold<T: PartialEq + std::fmt::Debug>(ck: &mut Checks, what: &str, got: T, want: Option<T>) -> Result<(), Failed> {
+    // recording: the line is kept and counts as the trial's check
     if golden::recording() {
-        return Ok(());
+        return ck.ok(&format!("{what}: recorded"), true);
     }
     match want {
         Some(w) => ck.eq(what, got, w),

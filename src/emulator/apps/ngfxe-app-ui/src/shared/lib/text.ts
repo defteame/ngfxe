@@ -16,6 +16,12 @@ export function sentence(text: string): string {
   return t === "" || /[.!?…]$/.test(t) ? t : `${t}.`;
 }
 
+/** A reason said after a colon (`The memory card was not put in: the files need …`): its first word in lower case where
+ *  it is a plain word, a name's letters kept as they are (`Song.mp3`, `MP3`). */
+export function afterColon(why: string): string {
+  return /^[A-Z][a-z']*$/.test(why.split(" ")[0] ?? "") ? why.charAt(0).toLowerCase() + why.slice(1) : why;
+}
+
 /** A path's last part, its file's name (either kind of slash: a page's path or this computer's). */
 export function baseName(path: string): string {
   return path.split(/[\\/]/).pop() ?? path;

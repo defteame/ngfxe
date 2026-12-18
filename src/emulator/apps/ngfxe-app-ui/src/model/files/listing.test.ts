@@ -110,6 +110,13 @@ describe("a place", () => {
       "All files",
       "Apps and games",
     ]);
+    // a folder on the memory card by its whole path, the card first; the card's own folder by its name
+    const card = (...path: string[]) => placeName({ at: "folder", path: ["Memory card", ...path] });
+    expect([card(), card("Music files"), card("Music files", "Old")]).toEqual([
+      "Memory card",
+      "Memory card › Music files",
+      "Memory card › Music files › Old",
+    ]);
     expect(up(deep)).toEqual({ at: "folder", path: ["Gallery"] });
     expect(up(ALL_FILES)).toEqual(KINDS);
     expect(up(KINDS)).toBeNull();

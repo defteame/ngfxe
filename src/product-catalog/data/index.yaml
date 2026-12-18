@@ -3780,11 +3780,11 @@ products:
     released: "2005-06"
     form_factor: null
     line: null
-    weight_g: null
-    size_mm: null
-    volume_cc: null
+    weight_g: 85
+    size_mm: "104 x 44.7 x 17.2"
+    volume_cc: 69
     display_in: null
-    battery_mah: null
+    battery_mah: 900
     photos: 1
     packages: 21
     mcu_sw_versions: 18
@@ -3802,8 +3802,9 @@ products:
       - "pa-fem"
       - "audio-amp"
       - "led-driver"
+      - "battery-bl5c"
       - "display-colour-96x68"
-      - "combo-nor128-psram16"
+      - "nor32"
       - "arm7tdmi-be32"
       - "lead3-one-program"
       - "blocks-upp-25"
@@ -3813,7 +3814,6 @@ products:
     questions: 0
     unknown_cells:
       - "memory.user_drive"
-      - "parts.battery"
       - "boards.hwid"
       - "boards.sw_prerequisites"
   - folder: "dct4/1600b-rh65"
@@ -9464,21 +9464,22 @@ products:
       - "pa-fem"
       - "stv0900"
       - "ir-rpm960"
+      - "ir-other"
       - "led-driver"
       - "display-colour-128x128"
       - "combo-nor128-utram16"
+      - "battery-bl5b"
       - "arm7tdmi-be32"
       - "lead3-one-program"
       - "blocks-upp-24"
       - "lcd-color-amazon"
     conflicts_with_the_record: 1
     conflicts_with_the_firmware: 0
-    conflicts_in_the_documents: 1
+    conflicts_in_the_documents: 2
     questions: 0
     unknown_cells:
       - "identity.released"
       - "memory.user_drive"
-      - "parts.battery"
       - "boards.hwid"
       - "boards.sw_prerequisites"
   - folder: "dct4/6020b-rm31"

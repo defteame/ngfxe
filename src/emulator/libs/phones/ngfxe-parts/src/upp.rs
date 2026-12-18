@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! UPP8M silicon revisions (L4), by die marking, with their core, DSP and self-test facts: v3.01B2, v3.5 (in the
-//! 144-ball and the 173-ball package), v2.2 and v1.1.
+//! Silicon revisions of the UPP line (L4), by die marking, with their core, DSP and self-test facts: UPP8M v3.01B2,
+//! v3.5 (in the 144-ball and the 173-ball package), v4.3, v2.2 and v1.1, and UPP2M v1.0 and v2, the same blocks with
+//! less RAM.
 //!
 //! The literals name no handset; a board picks one by reference. Facts equal on every die are still written per die:
 //! each is measured per die, with its own evidence, and is not a rule of the family.
@@ -378,9 +379,12 @@ pub static UPP8M_V3_01B2: SiliconRev = SiliconRev {
         genio_float_level: GENIO_FLOAT_HIGH,
         testif_lines: Fact::Known(&TESTIF_LINES_UPP8M, TESTIF_EV),
         boot_rom_thumb_return: None,
+        boot_rom_status: None,
         timer_start_on_reload: None,
         codec_enabled_at_reset: None,
         api_ram_bytes: None,
+        dsp_fast_return: None,
+        mcu_sound: None,
     }),
 };
 
@@ -428,9 +432,12 @@ pub static UPP8M_V3_5: SiliconRev = SiliconRev {
         genio_float_level: GENIO_FLOAT_HIGH,
         testif_lines: Fact::Known(&TESTIF_LINES_UPP8M, TESTIF_EV),
         boot_rom_thumb_return: None,
+        boot_rom_status: None,
         timer_start_on_reload: None,
         codec_enabled_at_reset: None,
         api_ram_bytes: None,
+        dsp_fast_return: None,
+        mcu_sound: None,
     }),
 };
 
@@ -506,9 +513,79 @@ pub static UPP8M_V3_5_PBGA173: SiliconRev = SiliconRev {
             ),
         ),
         boot_rom_thumb_return: None,
+        boot_rom_status: None,
         timer_start_on_reload: None,
         codec_enabled_at_reset: None,
         api_ram_bytes: None,
+        dsp_fast_return: None,
+        mcu_sound: None,
+    }),
+};
+
+/// UPP8M v4.3 in the 173-ball package: the die after v3.5 on boards of the same build, on v3.5's blocks and Lead3.
+///
+/// What is the same, as read: the firmware written for it holds v3.5's GenIO pin table, self-test connection table and
+/// hardware block table byte for byte, and its releases list both v3 ids beside the v4 ones, so one image serves both
+/// dies \[C:fw\]. What differs, as read: the id. The wiring of a block no build reads differently is v3.5's, borrowed.
+pub static UPP8M_V4_3_PBGA173: SiliconRev = SiliconRev {
+    id: "upp8m-v4.3-pbga173",
+    title: "UPP8M v4.3 (UPP8430E, PBGA173)",
+    soc: SocKind::Upp,
+    marking: Fact::c(
+        "UPP8430E",
+        "doc:Service Schematics 2.0 (2005-02-11), p.9: the board's photo, D2800",
+    ),
+    nokia_code: Fact::Unknown("the parts list that fits it prints no code column"),
+    process: Fact::Unknown("no document read names it"),
+    package: Fact::c(
+        "PBGA173",
+        "doc:L3 L4 Issue 1 2005-01, parts list p.18: D2800 UPP8M V4.3, PBGA_N173",
+    ),
+    cores: &[ARM7TDMI_BE32],
+    // v3.5's Lead3: the later DSP generation's program runs on these facts
+    dsps: &[LEAD3_V3],
+    facts: SocFacts::Upp(UppRevFacts {
+        // Every build written for the die holds one table of ids, each with the core's supply setting it wants: 0x2141,
+        // 0x2140 and 0x2142 are its v4 ids, all on one setting that no v3 id has [C:fw]. Nokia's service software names
+        // them v4.0, v4.1, and v4.2 or v4.3. 0x2143 stands in the containers' lists alone. A read of DSPMIF+0x00 on a
+        // unit would settle it.
+        asic_id: Fact::d(
+            0x2142,
+            "census:dct4 (the releases for boards that fit the v4 dies list 2140 to 2143 beside the v3 ids); \
+             survey:boards (the builds' own table of ids knows three v4 ids, 2141, 2140 and 2142, and Nokia's service \
+             software names the third v4.2 or v4.3); the parts list and the board's photo name this die v4.3",
+        ),
+        pdram: Fact::c(
+            PDRAM_1MIB,
+            "doc:L3 L4 Issue 1 2005-01, system module p.16: 8 Mbit of SRAM inside the UPP",
+        ),
+        dsp_window: DSP_WINDOW,
+        flash_cs0: FLASH_CS0,
+        flash_raw_alias: Fact::d(
+            0x0900_0000,
+            "survey:boards (v3.5's: its images read through it, and one image serves both dies)",
+        ),
+        entry: ENTRY,
+        genio_pins: Fact::d(
+            48,
+            "survey:boards (the firmware's GenIO pin table and its five bank tables are v3.5's, one digest on both \
+             dies' builds)",
+        ),
+        genio_float_level: Fact::s(1, "survey:boards (v3.5's pull-up), borrowed"),
+        testif_lines: Fact::Known(
+            &TESTIF_LINES_UPP8M,
+            Ev::d(
+                "survey:boards (the self-test's connection table and function table, 288 bytes, byte-identical to the \
+                 v3.5 builds' in the seven images read that were written for this die)",
+            ),
+        ),
+        boot_rom_thumb_return: None,
+        boot_rom_status: None,
+        timer_start_on_reload: None,
+        codec_enabled_at_reset: None,
+        api_ram_bytes: None,
+        dsp_fast_return: None,
+        mcu_sound: None,
     }),
 };
 
@@ -550,9 +627,12 @@ pub static UPP8M_V2_2: SiliconRev = SiliconRev {
         genio_float_level: GENIO_FLOAT_HIGH,
         testif_lines: Fact::Known(&TESTIF_LINES_UPP8M, TESTIF_EV),
         boot_rom_thumb_return: None,
+        boot_rom_status: None,
         timer_start_on_reload: None,
         codec_enabled_at_reset: None,
         api_ram_bytes: None,
+        dsp_fast_return: None,
+        mcu_sound: None,
     }),
 };
 
@@ -597,11 +677,204 @@ pub static UPP8M_V1_1: SiliconRev = SiliconRev {
         genio_float_level: Fact::s(1, EARLY_UPP),
         testif_lines: Fact::s(&TESTIF_LINES_UPP8M, EARLY_UPP),
         boot_rom_thumb_return: Some(Fact::d(true, EARLY_UPP)),
+        boot_rom_status: None,
         timer_start_on_reload: Some(Fact::s(true, EARLY_UPP)),
         codec_enabled_at_reset: Some(Fact::d(
             true,
             "ngfxe:docs/architecture/families/upp.md#early-upp-bring-up (UIF audio frames in the 06.04 startup tone)",
         )),
         api_ram_bytes: Some(Fact::d(0x1000, EARLY_UPP)),
+        dsp_fast_return: None,
+        mcu_sound: None,
     }),
+};
+
+// --- the UPP2M: the UPP8M's blocks with less RAM -------------------------------------------------
+//
+// Read in the 2300's builds (05.60, 06.64, 08.11; 07.36 of its sister type) and in Nokia's documents. One build serves
+// both dies: the product's later boards fit v2, from 06.64 on.
+
+/// The UPP2M's ARM core, as [`ARM7TDMI_BE32`]: no document names it, so it is derived from the images.
+const UPP2M_CORE: CoreFacts = CoreFacts {
+    kind: Fact::d(
+        CoreKind::Arm7tdmi,
+        "census:dct4 (the builds are ARMv4T code and set up no MMU, as the UPP8M's)",
+    ),
+    endian: Fact::c(Endian::Be32, "census:dct4 (the builds' code and words are big-endian)"),
+    ids: CoreIds::None,
+};
+
+/// The NOR as the UPP2M's Lead3 executes it in place: the UPP8M's window, its first 2 MiB.
+const UPP2M_FLASH: DspFlash = DspFlash::Window(DspWindow {
+    dsp: Some(0x0080_0000),
+    mcu: 0x0100_0000,
+    bytes: 0x0020_0000,
+});
+
+/// The UPP2M's DSP. Its windows are the UPP8M's: the firmware's own table of them has the same addresses, row for row.
+/// The MCU unpacks two sections of its program before it releases it; the rest runs from the flash.
+const LEAD3_UPP2M: DspFacts = DspFacts {
+    id: UPP8M_DSP_ID,
+    kind: Fact::d(
+        DspKind::Lead3,
+        "ngfxe:docs/architecture/families/upp.md#the-upp2m (the MCU starts it as a UPP8M's Lead3, by the same \
+         registers, and its program is the same instruction set)",
+    ),
+    revision: Fact::Unknown("no document names the revision of a UPP2M's Lead3"),
+    role: Fact::d(
+        UPP8M_DSP_ROLE,
+        "census:dct4 (the image holds one DSP program), so the radio's blocks are its",
+    ),
+    interface: Fact::c(
+        DspInterface::Mdi,
+        "census:dct4 (the builds' tasks and names are the MDI's)",
+    ),
+    accelerators: Fact::Unknown("no document lists a hardware accelerator for a UPP2M's Lead3"),
+    program: Fact::c(
+        UPP8M_DSP_PROGRAM,
+        "ngfxe:docs/architecture/families/upp.md#the-upp2m (the program is in the MCU's image; the MCU unpacks two of \
+         its sections into the shared banks first)",
+    ),
+    rom: Fact::Unknown("no document and no image names a ROM beside a UPP2M's Lead3"),
+    pll: Fact::s(
+        UPP8M_PLL,
+        "survey:dsp (the UPP8M's formula; the firmware sets DSPPLL at the same address)",
+    ),
+    body: DspBody::Lead3Megacell(Lead3MegacellFacts {
+        internal_ram: Fact::s(
+            DspRamGeometry {
+                words: 0x1_0000,
+                daram_words: None,
+            },
+            "survey:dsp (the UPP8M's, by its programs' use; no build of the UPP2M was run when this was written)",
+        ),
+        local_map: Fact::s(
+            DmaLocalMap::High,
+            "survey:dsp (the v2.2 die's; the DMA driver of a UPP2M's program is not read)",
+        ),
+        banks: Fact::Known(&UPP8M_BANKS, Ev::c(UPP2M_BANKS_EV)),
+        bank_moves: Fact::Known(
+            &UPP8M_BANK_MOVES,
+            Ev::s("survey:dsp (the UPP8M's; a UPP2M's build is not read for it)"),
+        ),
+        api_ram: Fact::Known(
+            &UPP8M_API_RAM,
+            Ev::d(
+                "census:dct4 (the linker's table declares the windows 0x05000000 and 0x05100000; their layout is the \
+                 UPP8M's, survey:dsp)",
+            ),
+        ),
+        rhea: Fact::d(
+            UPP8M_RHEA,
+            "census:dct4 (the linker's table of the hardware blocks is the UPP8M v2.2 builds', row for row)",
+        ),
+        flash: Fact::c(
+            UPP2M_FLASH,
+            "ngfxe:docs/architecture/families/upp.md#the-upp2m (the last row of the firmware's window table)",
+        ),
+    }),
+};
+
+/// The shared banks' evidence on a UPP2M.
+const UPP2M_BANKS_EV: &str = "ngfxe:docs/architecture/families/upp.md#the-upp2m (the firmware's window table: the \
+                              same DSP and MCU addresses; the ownership word the start writes gives the DSP banks 2 to \
+                              6 and 8); the banks' numbers and sizes are the UPP8M's, survey:dsp";
+
+/// The facts of a UPP2M die: its ASIC id, the rest alike on both.
+const fn upp2m(asic_id: Fact<u16>) -> UppRevFacts {
+    UppRevFacts {
+        asic_id,
+        // The part holds 2 Mbit. 08.11 uses 0x00000-0x21FFF and 0xE0000-0xEFFFF and hands 0xF0000 (bank 8) to the DSP:
+        // 264 KiB, so some of it repeats somewhere. Where is not known, so the model backs the whole window, in which a
+        // build that stays within its areas can't tell the difference [S].
+        pdram: Fact::s(
+            PDRAM_1MIB,
+            "doc:L3 L4 Issue 1 2004-02, engine chapter p.29 (2 Mbit of SRAM inside the part); \
+             ngfxe:docs/architecture/families/upp.md#the-upp2m (the window is the UPP8M's, all of it backed, because \
+             where the silicon repeats its RAM is unknown)",
+        ),
+        dsp_window: Fact::c(
+            MemWindow {
+                base: 0x007F_FF00,
+                bytes: 0x100,
+            },
+            "ngfxe:docs/architecture/families/upp.md#the-upp2m (the firmware writes the DSP's vectors there)",
+        ),
+        flash_cs0: Fact::c(0x0100_0000, "census:dct4 (the builds' link address)"),
+        flash_raw_alias: Fact::c(
+            0x0900_0000,
+            "ngfxe:docs/architecture/families/upp.md#the-upp2m (05.60 and 08.11 read their raw header through \
+             0x0900003A)",
+        ),
+        entry: Fact::c(
+            EntryRule {
+                branch_at: 0x0100_0100,
+                pc_at_branch: 0x0100_0108,
+            },
+            "census:dct4 (the builds' entry, the target of the ARM branch at 0x01000100)",
+        ),
+        genio_pins: Fact::s(48, "survey:boards (the UPP8M's three 16-bit banks; the board wires 32)"),
+        genio_float_level: Fact::s(1, "survey:boards (the UPP8M's)"),
+        testif_lines: Fact::s(&TESTIF_LINES_UPP8M, "survey:boards (the UPP8M's)"),
+        boot_rom_thumb_return: None,
+        boot_rom_status: Some(Fact::d(
+            0x0080,
+            "ngfxe:docs/architecture/families/upp.md#the-boot-roms-status (the net monitor of the firmware turns itself \
+             off only without bits 0, 1 and 4, and the phones were sold without one; their SIM lock asks for bit 7)",
+        )),
+        timer_start_on_reload: None,
+        codec_enabled_at_reset: None,
+        api_ram_bytes: Some(Fact::d(
+            0x1000,
+            "ngfxe:docs/architecture/families/upp.md#the-upp2m (the firmware clears 30 bytes at 0x05000FE0)",
+        )),
+        dsp_fast_return: Some(Fact::d(
+            true,
+            "ngfxe:docs/architecture/families/upp.md#the-dsps-stacks (the reset handler of four of the five builds read \
+             copies 16 K words over both its stacks inside a call, and returns)",
+        )),
+        mcu_sound: Some(Fact::d(
+            true,
+            "ngfxe:docs/architecture/families/upp.md#the-main-processors-sound (the firmware makes its ringing tones on \
+             the main processor and sends their words to UIFCRDB by DMA; its driver's registers are written on no other \
+             die)",
+        )),
+    }
+}
+
+/// UPP2M v1.0.
+pub static UPP2M_V1_0: SiliconRev = SiliconRev {
+    id: "upp2m-v1.0",
+    title: "UPP2M v1.0 (F751627, C035; 4377005)",
+    soc: SocKind::Upp,
+    marking: Fact::c("F751627", "doc:L3 L4 Issue 1 2004-02, parts list p.14 (D400)"),
+    nokia_code: Fact::c(4_377_005, "doc:L3 L4 Issue 1 2004-02, parts list p.14 (D400)"),
+    process: Fact::c("C035", "doc:L3 L4 Issue 1 2004-02, parts list p.14 (D400)"),
+    package: Fact::c("UBGA144", "doc:L3 L4 Issue 1 2004-02, parts list p.14 (D400)"),
+    cores: &[UPP2M_CORE],
+    dsps: &[LEAD3_UPP2M],
+    facts: SocFacts::Upp(upp2m(Fact::c(
+        0x1201,
+        "ngfxe:docs/architecture/families/upp.md#the-upp2m (Nokia's service software names the id; the firmware's own \
+         table lists it)",
+    ))),
+};
+
+/// UPP2M v2: what differs from v1.0 is not read. The software of v1.0's boards runs on it from 06.64 on, and no older
+/// build does (`doc:Service Bulletin, New UPP version supported in MCU SW 6.64`).
+pub static UPP2M_V2: SiliconRev = SiliconRev {
+    id: "upp2m-v2",
+    title: "UPP2M v2",
+    soc: SocKind::Upp,
+    marking: Fact::Unknown("no document read prints the marking"),
+    nokia_code: Fact::Unknown("no document read prints the code"),
+    process: Fact::Unknown("no document read names the process"),
+    package: Fact::Unknown("the parts lists print the outline alone: 10X10, against v1.0's 12X12"),
+    cores: &[UPP2M_CORE],
+    dsps: &[LEAD3_UPP2M],
+    facts: SocFacts::Upp(upp2m(Fact::c(
+        0x2201,
+        "ngfxe:docs/architecture/families/upp.md#the-upp2m (Nokia's service software names the id; the firmware's own \
+         table lists it)",
+    ))),
 };

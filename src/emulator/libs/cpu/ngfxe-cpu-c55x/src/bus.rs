@@ -21,7 +21,7 @@
 
 use ngfxe_emu_core::{IrqInputs, Origin, StepCrossing};
 
-use crate::facts::CoreFacts;
+use crate::facts::{CoreFacts, VectorReturn};
 
 /// Why the bus refused an access.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -60,6 +60,14 @@ pub trait C55xBus: StepCrossing {
     /// branches on this constant before forming a data address (`crate::exec`'s `data_ea!`), so with the reference's
     /// fact it uses [`crate::exec::Ea::data_in`] with no branch.
     const MMR_EVERY_PAGE: bool = matches!(Self::CORE.mmr_pages, crate::facts::MmrPages::Every);
+
+    /// The return this die keeps for the Lead3's vector bits `10`, asked at each reset's vector fetch:
+    /// [`C55xBus::CORE`]'s, unless one bus type hosts dies of both kinds and this one's differs. The stack
+    /// configuration it selects is a register, so no code of the core is compiled for the answer, and a translator
+    /// reads the configuration as it reads any other state.
+    fn vector_return(&self) -> VectorReturn {
+        Self::CORE.vector_return
+    }
 
     /// Program space: fills `buf` from `addr` on (24-bit addresses) and returns how many leading bytes some store backs
     /// (0 when nothing decodes `addr`); bytes past that are unspecified. No side effect: the pre-decode cache is a
@@ -139,6 +147,13 @@ pub trait C55xBus: StepCrossing {
         let _ = (port, n);
     }
 
+    /// In a run apart (`crate::xlat::Blocks::private_run`): each granule (32 data words, its number the word address
+    /// over 32) of the DSP's own memory the bus saved since it was last asked, before the run first wrote it, handed to
+    /// `saved` in the order saved; a translator's blocks may then write it. Nothing by default.
+    fn take_saved(&mut self, saved: &mut dyn FnMut(u32)) {
+        let _ = saved;
+    }
+
     /// The memory's side of the cost model: the master ticks (wait states) the core waits to fetch the `len` program
     /// bytes at `addr`. Asked once per decoded bundle and kept with it: the answer is the address's, as the bus maps
     /// it. Charged for each execution that fetches the bundle ([`crate::Lead3::bundle`]), not for a single repeat's
@@ -190,6 +205,22 @@ pub trait C55xBus: StepCrossing {
     /// tripwires the bundle starts from, to undo it. Asked before each bundle. `false` (the default): never stalls (the
     /// bare harness), and the core keeps nothing.
     fn may_stall(&mut self) -> bool {
+        false
+    }
+
+    /// TI's hardware extensions for image and video (`copr()`, SPRU098): the coprocessor beside the core runs `op` and
+    /// gives back the accumulators it writes ([`crate::copr`]). `None` (the default): the bus carries no coprocessor,
+    /// and the core stops where its code would use one ([`crate::Stop::Copr`]).
+    fn copr(&mut self, op: &crate::copr::CoprOp) -> Option<crate::copr::CoprResult> {
+        let _ = op;
+        None
+    }
+
+    /// Whether this bus, before it answers a stall ([`BusFault::Stall`]), puts back everything the bundle's earlier
+    /// accesses changed (its writes; it lets no port access through first), so a bundle that wrote may still run again
+    /// whole. `false` (the default): a stall after the bundle's own write or port access stops the core, since nothing
+    /// takes the write back.
+    fn undoes_writes(&self) -> bool {
         false
     }
 }

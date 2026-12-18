@@ -46,7 +46,7 @@ pub const CTDB: u32 = super::CTDB;
 pub const CRDB: u32 = super::CRDB;
 /// `UIFCRCR`'s offset: the MCU's start.
 pub const CRCR: u32 = super::CRCR;
-/// `UIFCSER`'s offset: a latch no build touches.
+/// `UIFCSER`'s offset: a latch here, which only the UPP2M's builds touch ([`super::wave`]).
 pub const CSER: u32 = super::CSER;
 /// `UIFCSTR`'s offset: a latch except bit 2, the frame sync while the interface runs ([`SYNC`]).
 pub const CSTR: u32 = super::CSTR;

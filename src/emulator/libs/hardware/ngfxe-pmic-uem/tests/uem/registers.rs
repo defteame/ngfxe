@@ -29,9 +29,9 @@ fn test_backend_identity() {
     // The catalogue's model key picks the register model; both UEMK parts name it.
     assert_eq!(Backend::from_model_key("uemk-edge"), Some(k));
     assert_eq!(
-        Backend::from_model_key("uemc-lite"),
+        Backend::from_model_key("uemc"),
         None,
-        "no register model answers UEMCLite"
+        "no register model answers the UEMC"
     );
 }
 

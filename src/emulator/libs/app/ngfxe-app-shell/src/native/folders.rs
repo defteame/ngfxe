@@ -20,9 +20,10 @@
 
 use std::path::{Path, PathBuf};
 
-use ngfxe_app_model::folder::{self, ImageStamp};
+use ngfxe_app_model::folder::{self, CardStep, ImageStamp, MEDIA_DIR};
 use ngfxe_app_model::options::PhoneOptions;
 use ngfxe_app_model::store::layout;
+use ngfxe_app_proto::library::CardSlot;
 use ngfxe_host::files::{self, AtomicError, AtomicStep};
 
 /// The roots.
@@ -116,6 +117,12 @@ impl Roots {
         self.data.join(crate::dsp::PROGRAMS).join(format!("{id}.xlp"))
     }
 
+    /// The translators' stores' folder ([`crate::xlat_store`]): `<data>/xlat`.
+    #[must_use]
+    pub fn xlat_stores(&self) -> PathBuf {
+        self.data.join(crate::xlat_store::DIR)
+    }
+
     /// The key map.
     #[must_use]
     pub fn keymap(&self) -> PathBuf {
@@ -162,12 +169,13 @@ fn plainly(path: &Path, text: &str) -> Result<(), String> {
         .map_err(|e| files::refusal(&e.error).to_owned())
 }
 
-/// Writes a phone's kept state into its folder `dir`, all of it or none: `files`, each its path there and its bytes.
+/// Writes a phone's kept state into its folder `dir`, all of it or none: `files`, each its path there and its bytes, and
+/// `adds`, what goes to the end of a file there (a memory card's pieces).
 ///
 /// # Errors
 /// The host's: the folder holds the state before, whole.
-pub fn keep_together(dir: &Path, files: &[(String, Vec<u8>)]) -> Result<(), AtomicError> {
-    files::write_together(dir, folder::COMMIT_FILE, files)
+pub fn keep_together(dir: &Path, files: &[(String, Vec<u8>)], adds: &[files::Added<'_>]) -> Result<(), AtomicError> {
+    files::write_and_add_together(dir, folder::COMMIT_FILE, files, adds)
 }
 
 /// Copies `from` to `to` through `to.tmp` and a rename, as [`write_atomic`] writes: `to` is either as it was or the
@@ -293,7 +301,7 @@ impl PhoneDir {
     /// The kept die.
     #[must_use]
     pub fn die(&self) -> PathBuf {
-        self.path.join(folder::MEDIA_DIR).join(folder::NOR_FILE)
+        self.path.join(MEDIA_DIR).join(folder::NOR_FILE)
     }
 
     /// The backup domain.
@@ -378,18 +386,24 @@ impl PhoneDir {
     /// # Errors
     /// Why not, in a person's words: the files must not be read yet.
     pub fn finish(&self) -> Result<(), String> {
-        files::finish_together(&self.path, folder::COMMIT_FILE).map_err(|e| files::refusal(&e.error).to_owned())
+        files::finish_together(&self.path, folder::COMMIT_FILE).map_err(|e| files::refusal(&e.error).to_owned())?;
+        self.settle_cards()
     }
 
     /// Forgets the kept state (*Reset*: the die, what is kept beside it (the SIM card's contents, a 6230's NAND) and the
-    /// RTC; snapshots and screenshots stay).
+    /// RTC; snapshots, screenshots and the memory card stay).
     ///
     /// # Errors
     /// The host's.
     pub fn reset(&self) -> Result<(), String> {
         // a write of it cut short goes with it
         let commit = self.path.join(folder::COMMIT_FILE);
-        for p in [commit, self.die(), self.rtc()].into_iter().chain(self.media_beside()) {
+        let named = |p: &PathBuf| {
+            p.file_name()
+                .is_some_and(|n| folder::reset_beside(&n.to_string_lossy()))
+        };
+        let beside = self.media_beside().into_iter().filter(named);
+        for p in [commit, self.die(), self.rtc()].into_iter().chain(beside) {
             match std::fs::remove_file(&p) {
                 Ok(()) => {}
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
@@ -399,8 +413,80 @@ impl PhoneDir {
         Ok(())
     }
 
+    /// The memory card in the phone's slot.
+    #[must_use]
+    pub fn card(&self) -> PathBuf {
+        self.path.join(MEDIA_DIR).join(folder::CARD_FILE)
+    }
+
+    /// The memory card taken out last.
+    #[must_use]
+    pub fn card_out(&self) -> PathBuf {
+        self.path.join(MEDIA_DIR).join(folder::CARD_OUT_FILE)
+    }
+
+    /// The sizes of both, read off their files' first bytes.
+    #[must_use]
+    pub fn card_slot(&self) -> CardSlot {
+        let size = |p: PathBuf| {
+            use std::io::Read as _;
+            let f = std::fs::File::open(p).ok()?;
+            let len = f.metadata().ok()?.len();
+            let mut head = Vec::new();
+            f.take(24).read_to_end(&mut head).ok()?;
+            ngfxe_card::Image::size_in(&head, len)
+        };
+        CardSlot {
+            card: size(self.card()),
+            out: size(self.card_out()),
+        }
+    }
+
+    /// A memory card that a move left on its way put where it belongs (`ngfxe_app_model::folder::card_left`).
+    fn settle_cards(&self) -> Result<(), String> {
+        let aside = self.card().with_file_name(folder::CARD_MOVING_FILE);
+        if !aside.exists() {
+            return Ok(());
+        }
+        let r = match folder::card_left(self.card().exists(), self.card_out().exists()) {
+            Some(to) => std::fs::rename(&aside, aside.with_file_name(to)),
+            None => std::fs::remove_file(&aside),
+        };
+        r.map_err(|e| files::refusal(&e).to_owned())
+    }
+
+    /// Puts a memory card in the slot, or takes it out, by `steps` (`ngfxe_app_model::folder::card_steps`); `new`: the one that
+    /// goes in. Its file is whole beside its place before any card moves.
+    ///
+    /// # Errors
+    /// Why not, in a person's words: the cards are as they were, or the one that was in is the one taken out.
+    pub fn move_cards(&self, steps: &[CardStep], new: Option<&[u8]>) -> Result<(), String> {
+        self.settle_cards()?;
+        let (card, out) = (self.card(), self.card_out());
+        let aside = card.with_file_name(folder::CARD_MOVING_FILE);
+        let said = |e: std::io::Error| files::refusal(&e).to_owned();
+        if let Some(b) = new {
+            write_atomic(&aside, b)?;
+        }
+        let moved = |from: &Path, to: &Path| std::fs::rename(from, to).map_err(said);
+        for s in steps {
+            match s {
+                CardStep::DropOut => std::fs::remove_file(&out).map_err(said)?,
+                CardStep::TakeOut => moved(&card, &out)?,
+                CardStep::PutNew => moved(&aside, &card)?,
+                CardStep::PutBack => moved(&out, &card)?,
+                CardStep::Swap => {
+                    moved(&out, &aside)?;
+                    moved(&card, &out)?;
+                    moved(&aside, &card)?;
+                }
+            }
+        }
+        Ok(())
+    }
+
     /// What is kept beside the die (`ngfxe_app_model::folder::beside_die`): the SIM card's contents (`upp.sim`), a
-    /// 6230's NAND (`upp.nand`).
+    /// 6230's NAND (`upp.nand`) and memory card (`upp.mmc`).
     #[must_use]
     pub fn media_beside(&self) -> Vec<PathBuf> {
         let Some(media) = self.die().parent().map(Path::to_path_buf) else {
@@ -610,7 +696,9 @@ mod tests {
         let (nand, sim) = (p.die().with_extension("nand"), p.die().with_extension("sim"));
         write_atomic(&nand, &[4, 5]).unwrap();
         write_atomic(&sim, &[6]).unwrap();
-        assert_eq!(p.media_beside(), [nand.clone(), sim.clone()]);
+        let card = p.die().with_extension("mmc");
+        write_atomic(&card, &[7]).unwrap();
+        assert_eq!(p.media_beside(), [card.clone(), nand.clone(), sim.clone()]);
         let o = PhoneOptions {
             scale: 4,
             ..PhoneOptions::default()
@@ -619,6 +707,28 @@ mod tests {
         assert_eq!(p.options(&PhoneOptions::default()).scale, 4);
         p.reset().unwrap();
         assert!(!p.has_die() && !p.rtc().exists() && !nand.exists() && !sim.exists());
+        assert!(card.exists(), "the memory card stays in");
+        // put in, taken out, changed for the other, and a move that was cut short
+        let there = || [p.card(), p.card_out()].map(|f| std::fs::read(f).ok());
+        p.move_cards(&[CardStep::TakeOut, CardStep::PutNew], Some(&[8]))
+            .unwrap();
+        assert_eq!(there(), [Some(vec![8]), Some(vec![7])]);
+        p.move_cards(&[CardStep::Swap], None).unwrap();
+        assert_eq!(there(), [Some(vec![7]), Some(vec![8])]);
+        std::fs::rename(p.card_out(), p.card().with_file_name(folder::CARD_MOVING_FILE)).unwrap();
+        std::fs::rename(p.card(), p.card_out()).unwrap();
+        p.finish().unwrap();
+        assert_eq!(
+            there(),
+            [Some(vec![8]), Some(vec![7])],
+            "the change that was cut short is finished"
+        );
+        p.move_cards(&[CardStep::DropOut, CardStep::TakeOut], None).unwrap();
+        assert_eq!(there(), [None, Some(vec![8])]);
+        assert_eq!(p.card_slot(), CardSlot::default(), "neither is a card's file");
+        let image = ngfxe_card::Image::blank(ngfxe_card::SECTORS_32_MB).unwrap();
+        p.move_cards(&[CardStep::PutNew], Some(&image.to_file())).unwrap();
+        assert_eq!((p.card_slot().card, p.card_slot().out), (Some(32_112_640), None));
         assert!(p.options_path().exists(), "a reset keeps the options");
         assert_eq!(kept_phones(&roots).len(), 1);
     }

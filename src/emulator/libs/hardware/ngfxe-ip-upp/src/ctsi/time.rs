@@ -293,6 +293,55 @@ impl Ctsi {
         due
     }
 
+    /// The next tick at which a tick acts, for a node that skips the ticks between (the TIKU node; the UPP's ticks every
+    /// input edge, [`Ctsi::tick_due`]): the input edge at which the MCU timer matches (`project`'s count) or the sleep
+    /// clock arrives at RET or loads, the call timer's period while it runs, the timing engine's next event (LLE mode).
+    /// A tick before it only takes input edges, which raise nothing another model or a processor sees at once; such a
+    /// node takes them as their own ticks would have ([`Ctsi::settle`]) before each tick and each save.
+    #[must_use]
+    pub fn acting_due(&self) -> u64 {
+        // the edges, counted from the last taken, to the timer's next match: its first increment after MTPCR + 1, each
+        // next MTPLR + 1 later, the match at the increment that brings MTCR to MTITR
+        let first = u64::from(self.mtpcr) + 1;
+        let per = u64::from(self.mtplr) + 1;
+        let dist = match self.mtitr.wrapping_sub(self.mtcr) {
+            0 => 0x10000,
+            d => u64::from(d),
+        };
+        let r_match = first.saturating_add(clock::mul_sat(dist - 1, per));
+        // the sleep clock's next arrival (HLE mode: SCC stepping onto RET, a RET equal to SCC a lap away) or load
+        let (to_arrival, to_load) = match self.lle.as_deref() {
+            Some(h) => self.scc_distances(&h.tdma),
+            None => match self.ret.wrapping_sub(self.scc) & SCC_MASK {
+                0 => (u64::from(SCC_MOD), u64::MAX),
+                d => (u64::from(d), u64::MAX),
+            },
+        };
+        let mut due = self.edge_at(self.edges_done.saturating_add(r_match.min(to_arrival).min(to_load)));
+        if self.ct_running {
+            due = due.min(self.ct_next);
+        }
+        if let Some(h) = self.lle.as_deref() {
+            due = due.min(h.tdma.due(&h.latch));
+        }
+        due
+    }
+
+    /// The input edges by tick `now` that a node's skipped ticks left ([`Ctsi::acting_due`]), taken as their own ticks
+    /// would have taken them: a tick at the last of them, so the timer and the sleep clock in closed form and the
+    /// timing engine synced to that edge's tick, not to `now`. With none left, nothing. Between the edges and `now`
+    /// nothing acts, so a node calls it before its tick at `now` and before a save, which then holds the bytes a tick at
+    /// every edge leaves.
+    pub fn settle<P: CtsiPorts + ?Sized>(&mut self, now: u64, fx: &mut Effects, ports: &mut P) {
+        if now < self.next_edge {
+            return;
+        }
+        let by = self.edges_by(now);
+        if by > self.edges_done {
+            self.sync_with(self.edge_at(by), fx, ports, true);
+        }
+    }
+
     /// The sleep clock's distances, in its edges, to its next arrival at RET and to the timing engine's armed load
     /// (`u64::MAX` with none armed), as `tdma` stands (LLE mode): after a restart the arrival is RET + 1 edges away,
     /// else RET − SCC, 0 being a whole period ([`SCC_MOD`]).

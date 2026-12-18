@@ -4,8 +4,8 @@
 //! (`survey:content`). The family's shared routes, steps and limits are in [`crate::shared::content`].
 
 use ngfxe_desc::content::{
-    ContentCaps, ContentKind, ContentLimits, FolderCaps, FsFolder, InstallRecipe, JavaPlatform, Route, SettingsOta,
-    Transport, TransportCaps, UserStep,
+    ContentCaps, ContentKind, ContentLimits, FolderCaps, FsFolder, InstallRecipe, JavaPlatform, Route, SettingsNote,
+    SettingsOta, Transport, TransportCaps, UserStep,
 };
 use ngfxe_desc::{Ev, Fact};
 
@@ -158,6 +158,17 @@ const JAVA: JavaPlatform = JavaPlatform {
 
 // --- the builds -----------------------------------------------------------------------------------------------------
 
+/// The note the operator's settings bring up, and the presses to save them, in the phone's words.
+const NOTE: SettingsNote = SettingsNote {
+    received: "Connection settings received",
+    save: "Options, then Save",
+};
+
+/// Where the note's words were read.
+const NOTE_EV: &str = "ngfxe:tests/scenarios/scenarios.toml (settings-in on rh20-0634: the note, and its Options View, \
+                       Save and Discard) [C:run]; the same note on 04.08 and 06.34 in both DSP modes (ngfxe-vnet's \
+                       ota/prov.rs) [C]";
+
 /// 6220, MCU 04.08.
 pub static RH20_0408: ContentCaps = ContentCaps {
     id: "rh20-0408",
@@ -170,7 +181,10 @@ pub static RH20_0408: ContentCaps = ContentCaps {
     limits: LIMITS_0408,
     java: JAVA,
     settings_ota: Fact::c(SettingsOta::ClientProvisioning, SETTINGS),
+    settings_note: Fact::c(NOTE, NOTE_EV),
     browser_home: Fact::c("Services › Home", HOME),
+    unopened: &[],
+    mp3_first_frame: Fact::Unknown("no MP3 is taken"),
 };
 
 /// 6220, MCU 06.34.
@@ -185,5 +199,8 @@ pub static RH20_0634: ContentCaps = ContentCaps {
     limits: LIMITS_0634,
     java: JAVA,
     settings_ota: Fact::c(SettingsOta::ClientProvisioning, SETTINGS),
+    settings_note: Fact::c(NOTE, NOTE_EV),
     browser_home: Fact::c("Services › Home", HOME),
+    unopened: &[],
+    mp3_first_frame: Fact::Unknown("no MP3 is taken"),
 };

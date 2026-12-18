@@ -9,7 +9,7 @@ fn test_sms_to_ms() {
     let mut t = T::fresh(None);
     t.register_ms(false, true);
     let mut b = [0u8; 23];
-    assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", b"Hi there"));
+    assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", "Hi there"));
     // IMSI ...789 mod 16 = 5: paged in CCCH block 1 + 5 of even multiframes only; every other block is the fill.
     assert!(t.dl(UmChan::Ccch, 0, 6, 51 * 41 + 36, &mut b));
     assert_eq!(b[4], 0x01);
@@ -43,7 +43,7 @@ fn test_sms_to_ms() {
     assert_eq!(cstr(&num), b"+15551234");
     let mut text = [0u8; 20];
     assert_eq!(tp[16], 8);
-    ie::gsm7_unpack(&tp[17..], 8, &mut text);
+    ie::gsm7_unpack(&tp[17..], 0, 8, &mut text);
     assert_eq!(cstr(&text), b"Hi there");
     // CP-ACK, then RP-ACK in CP-DATA (TI flag set: the network's transaction).
     t.ms_i(3, &[0x89, 0x04], fn_ + 15);
@@ -142,7 +142,7 @@ fn an_unanswered_page_is_tried_again_by_the_service_centre() {
     let hz = 26_000_000u64;
     let mut now = 1_000 * hz;
     let _ = t.n.clock(now);
-    assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", b"Hi"));
+    assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", "Hi"));
     assert_eq!(t.n.page_left, PAGE_TRIES);
     let mut mf = 42;
     for (k, s) in SC_RETRY_S.iter().enumerate() {
@@ -180,7 +180,7 @@ fn the_phones_next_contact_alerts_the_service_centre() {
     let mut t = T::fresh(None);
     t.register_ms(false, true);
     let _ = t.n.clock(1_000 * 26_000_000);
-    assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", b"Hi"));
+    assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", "Hi"));
     pages_unanswered(&mut t, 42, PAGE_TRIES);
     assert!(t.n.mnrf && t.n.sc_retry_at != 0);
     // `test_sms_from_ms`'s CM SERVICE REQUEST.
@@ -194,5 +194,193 @@ fn the_phones_next_contact_alerts_the_service_centre() {
     assert!(!t.n.mnrf, "the service centre alerted");
     assert_eq!((t.n.sc_retry_at, t.n.sc_tries), (0, 0));
     assert_eq!(t.n.mt_n, 1, "the message still held, for the page after this channel");
+    roundtrip(&mut t);
+}
+
+/// What an SMS-DELIVER from +15551234 carries: its text, and the header of a longer text's part. Whether more
+/// messages wait ([`more`]) is the caller's to check.
+fn delivered(tpdu: &[u8]) -> (String, Option<[u8; 6]>) {
+    assert_eq!(tpdu[0] & !(0x40 | sms::TP_MMS), 0x00, "SMS-DELIVER");
+    let mut num = [0u8; 24];
+    let a = sms::addr_decode(&tpdu[1..], true, &mut num) as usize;
+    assert_eq!(cstr(&num), b"+15551234");
+    let header = (tpdu[0] & 0x40 != 0).then(|| tpdu[a + 11..a + 17].try_into().unwrap());
+    // read as the phone's own messages are, an SMS-SUBMIT with the same address, protocol, coding and user data
+    let mut submit = vec![0x01 | (tpdu[0] & 0x40), 0];
+    submit.extend_from_slice(&tpdu[1..a + 3]);
+    submit.extend_from_slice(&tpdu[a + 10..]);
+    let s = sms::submit_decode(&submit).unwrap();
+    (String::from_utf8(cstr(&s.text).to_vec()).unwrap(), header)
+}
+
+/// Whether an SMS-DELIVER says more messages wait: TP-More-Messages-to-Send clear (23.040 s9.2.3.2).
+fn more(tpdu: &[u8]) -> bool {
+    tpdu[0] & sms::TP_MMS == 0
+}
+
+/// A text of more than one message goes in parts, all on one connection, each on the network's next transaction with
+/// TP-More-Messages-to-Send clear on all but the last, and each under the standard's header (23.040 s9.2.3.24.1): the
+/// text's reference, its parts and this one's number. The next text has another reference.
+#[test]
+fn a_long_text_goes_in_parts() {
+    let mut t = T::fresh(None);
+    t.register_ms(false, true);
+    let plain: String = ('a'..='z').cycle().take(310).collect();
+    let other: String = "Їжак 😀 ".chars().cycle().take(100).collect();
+    assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", &plain));
+    assert_eq!(t.n.mt_n, 3, "153, 153 and 4 characters");
+    assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", &other));
+    assert_eq!(t.n.mt_n, 5, "114 units of UCS-2: 67 and the rest");
+    // the parts held are saved and restored like any message
+    let mut twin = Vnet::new(&NetConfig::new(t.n.cell, 26_000_000));
+    round_trip_bytes(ngfxe_vnet::SECTION.name, &mut t.n, &mut twin);
+    assert_eq!(twin.mt, t.n.mt);
+
+    let mut tpdus = t.ms_take_batch(51 * 43 + 5, 5).into_iter();
+    let mut references = Vec::new();
+    for (text, of) in [(&plain, 3), (&other, 2)] {
+        let mut whole = String::new();
+        let mut reference = None;
+        for seq in 1..=of {
+            let tpdu = tpdus.next().unwrap();
+            assert_eq!(more(&tpdu), tpdus.len() > 0, "more messages wait but after the last");
+            let (part, header) = delivered(&tpdu);
+            let [len, iei, n, r, parts, at] = header.unwrap();
+            assert_eq!((len, iei, n, parts, at), (5, 0x00, 3, of, seq));
+            assert_eq!(*reference.get_or_insert(r), r, "one reference for the text");
+            whole.push_str(&part);
+        }
+        assert_eq!(whole, *text);
+        references.push(reference);
+    }
+    assert_ne!(references[0], references[1]);
+    assert_eq!((t.n.mt_n, t.n.n_sms_mt), (0, 5));
+    roundtrip(&mut t);
+}
+
+/// A text from a name: the phone is told the name as the text's originator (23.040 s9.1.2.5, alphanumeric).
+#[test]
+fn a_text_may_come_from_a_name() {
+    let mut t = T::fresh(None);
+    t.register_ms(false, true);
+    assert!(t.n.sms_to_ms(&mut t.fx, b"MyBank", "Your code is 1234"));
+    let tpdu = t.ms_take_sms(51 * 43 + 5);
+    assert_eq!(
+        tpdu[1..4],
+        [11, 0xD0, 0xCD],
+        "11 half-octets, alphanumeric, then 'M' and the first bit of 'y'"
+    );
+    let mut num = [0u8; 24];
+    let a = sms::addr_decode(&tpdu[1..], true, &mut num) as usize;
+    assert_eq!((a, cstr(&num)), (8, &b"MyBank"[..]));
+    roundtrip(&mut t);
+}
+
+/// A text of one message outside ASCII: in the default alphabet where it has the characters, else in UCS-2, and no
+/// header.
+#[test]
+fn a_text_goes_in_the_alphabet_it_needs() {
+    let mut t = T::fresh(None);
+    t.register_ms(false, true);
+    let mut rach = 51 * 43 + 5;
+    for (text, dcs) in [("Grüße: 5 €", 0x00), ("Привіт 😀", 0x08), ("[ok]", 0x00)] {
+        assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", text));
+        assert_eq!(t.n.mt_n, 1);
+        let tpdu = t.ms_take_sms(rach);
+        rach += 51 * 40;
+        assert!(!more(&tpdu), "no more messages waiting");
+        assert_eq!(tpdu[8], dcs, "TP-DCS of {text:?}");
+        assert_eq!(delivered(&tpdu), (String::from(text), None));
+    }
+    roundtrip(&mut t);
+}
+
+/// The phone refuses a part (RP-ERROR, cause 22, its memory full) on the connection that brought the one before: the
+/// rest of that text is not sent and the network releases the channel; what is held after it goes on the next page.
+#[test]
+fn a_refused_part_takes_the_rest_of_its_text_along() {
+    let mut t = T::fresh(None);
+    t.register_ms(false, true);
+    assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", &"a".repeat(400)));
+    assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", "Hi"));
+    assert_eq!(t.n.mt_n, 4);
+    let mut fn_ = t.ms_sms_connect(51 * 43 + 5);
+    let tpdu = t.ms_sms_one(&mut fn_, 0, None);
+    assert!(more(&tpdu));
+    assert_eq!(delivered(&tpdu).1.map(|h| h[5]), Some(1));
+    let tpdu = t.ms_sms_one(&mut fn_, 1, Some(22));
+    assert_eq!(delivered(&tpdu).1.map(|h| h[5]), Some(2));
+    t.ms_sms_release(&mut fn_);
+    assert_eq!((t.n.mt_n, t.n.n_sms_mt), (1, 1), "the third part is gone too");
+    assert_eq!(delivered(&t.ms_take_sms(51 * 123 + 5)), (String::from("Hi"), None));
+    roundtrip(&mut t);
+}
+
+/// What the service centre does not take: a text of more messages than [`PARTS_MAX`], one it has no room for, and one
+/// from no number. It says which, and holds nothing of it.
+#[test]
+fn the_service_centre_says_why_it_does_not_take_a_text() {
+    let mut t = T::telling();
+    let longest = "a".repeat(153 * PARTS_MAX);
+    let no = |t: &mut T, from: &str, text: &str, why: &str| {
+        let held = t.n.mt_n;
+        t.lines();
+        assert!(!t.n.sms_to_ms(&mut t.fx, from.as_bytes(), text));
+        assert_eq!(t.n.mt_n, held);
+        assert_eq!(t.lines(), [format!("NET  sms for the phone from {from}: {why}")]);
+    };
+    no(&mut t, "+15551234", &format!("{longest}a"), "the text is too long");
+    no(&mut t, "Sam€1", "Hi", "that is neither a number nor a name");
+    for _ in 0..2 {
+        assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", &longest));
+    }
+    no(&mut t, "+15551234", &longest, "the service centre is full");
+    assert!(
+        t.n.sms_to_ms(&mut t.fx, b"+15551234", "Hi"),
+        "room for a short one still"
+    );
+}
+
+/// The phone's SMS-SUBMIT to 12345 of `part` in UCS-2, `place` in its text: the reference, the parts, its number.
+fn part_from_the_phone(place: [u8; 3], part: &str) -> Vec<u8> {
+    let [reference, of, seq] = place;
+    let ud: Vec<u8> = part.encode_utf16().flat_map(u16::to_be_bytes).collect();
+    // TP-UDHI, no validity period; the header's six octets count in TP-UDL
+    let mut tpdu = vec![0x41, 0x07, 0x05, 0x81, 0x21, 0x43, 0xF5, 0x00, 0x08, ud.len() as u8 + 6];
+    tpdu.extend_from_slice(&[5, 0, 3, reference, of, seq]);
+    tpdu.extend_from_slice(&ud);
+    tpdu
+}
+
+/// A longer text from the phone comes in parts, each on its own connection, and one line tells it whole. A text that
+/// another follows before its last part is told with what is here of it.
+#[test]
+fn the_phones_parts_are_told_as_one_text() {
+    let mut t = T::telling();
+    t.register_ms(false, true);
+    t.lines();
+    let mut rach = 51 * 43 + 5;
+    let mut send = |t: &mut T, place: [u8; 3], part: &str| {
+        t.ms_send_sms(rach, &part_from_the_phone(place, part));
+        rach += 51 * 40;
+        let lines = t.lines();
+        lines.into_iter().filter(|l| l.contains("sms")).collect::<Vec<_>>()
+    };
+    assert_eq!(send(&mut t, [9, 3, 1], "Перша "), [""; 0]);
+    assert_eq!(send(&mut t, [9, 3, 2], "друга "), [""; 0]);
+    assert_eq!(
+        send(&mut t, [9, 3, 3], "третя"),
+        ["NET  sms from the phone to 12345 via +15550100 in 3 parts: \"Перша друга третя\""]
+    );
+    assert_eq!(send(&mut t, [10, 2, 1], "one "), [""; 0]);
+    assert_eq!(
+        send(&mut t, [11, 2, 1], "two "),
+        ["NET  sms from the phone to 12345, 1 of its 2 parts: \"one \""]
+    );
+    assert_eq!(
+        send(&mut t, [11, 2, 2], "parts"),
+        ["NET  sms from the phone to 12345 via +15550100 in 2 parts: \"two parts\""]
+    );
+    assert_eq!(t.n.n_sms_mo, 6);
     roundtrip(&mut t);
 }

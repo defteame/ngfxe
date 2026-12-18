@@ -24,7 +24,7 @@
 
 use std::collections::BTreeMap;
 
-use ngfxe_emu_proto::options::{FarSpeech, SessionOptions, SpeechCodec};
+use ngfxe_emu_proto::options::{FarSpeech, NetTime, SessionOptions, SpeechCodec};
 use serde::{Deserialize, Serialize};
 
 /// The largest scale of the screen ([`PhoneOptions::scale`]) and of a screenshot, in screen pixels per phone pixel; the
@@ -37,6 +37,18 @@ pub const SOUNDS_KEPT: u32 = 20;
 pub const SOUNDS_KEPT_MIN: u32 = 5;
 /// The most.
 pub const SOUNDS_KEPT_MAX: u32 = 100;
+
+/// *Realistic LCD*'s strength as it starts, percent: the display part's own values ([`PhoneOptions::lcd_strength`]).
+pub const LCD_STRENGTH: u32 = 100;
+/// The least it may be: the grid, the shadow and the grain are faint, but there.
+pub const LCD_STRENGTH_MIN: u32 = 25;
+/// The most: the grid and the shadow are twice as strong as the part's own.
+pub const LCD_STRENGTH_MAX: u32 = 200;
+/// The steps it goes in.
+pub const LCD_STRENGTH_STEP: u32 = 25;
+/// The strength from which the grain stays as it is: there it is about 8 %, as strong as photographs of such displays
+/// show it. Stronger, it is the one thing of the three that no longer looks like a real display, but coarse.
+pub const LCD_GRAIN_MAX: u32 = 150;
 
 /// Which SIM.
 #[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -255,6 +267,11 @@ pub struct PhoneOptions {
     /// pixels, their shadow and the glass's grain; off, its pixels flat. A colour display is drawn the same either way.
     /// A file without the key reads as on.
     pub realistic_lcd: bool,
+    /// *Strength* of *Realistic LCD*: how strong the lines, the shadow and the grain are together, percent of the
+    /// display part's own values; changed at once while the phone runs (Live). Drawn as [`LCD_STRENGTH_MIN`] to
+    /// [`LCD_STRENGTH_MAX`]; it counts only with [`PhoneOptions::realistic_lcd`]. A file without the key reads as
+    /// [`LCD_STRENGTH`].
+    pub lcd_strength: u32,
     /// *Buzzer sound*: how the buzzer of a phone that has one sounds, changed at once while the phone runs (Live). It
     /// is the host's own setting: never the session's options, and no snapshot holds it, so a host gives it to the
     /// session after every open. A file without the key reads as brighter.
@@ -266,6 +283,26 @@ pub const KEEP_SOUNDS_WEB: bool = true;
 
 /// Whether a phone in the desktop app keeps its captured sounds where it does not say: not until a person turns it on.
 pub const KEEP_SOUNDS_DESKTOP: bool = false;
+
+/// The network's time as the apps give it, from the computer's: its clock as the phone starts (`unix`, seconds since
+/// 1970) and its zone (`offset_min` minutes east of UTC, daylight saving included, of which `dst_min` minutes are
+/// daylight saving), sent by the network after each registration. The zone is taken to the nearest quarter hour within
+/// −12:00 and +14:00, the daylight saving to whole hours up to 2; a clock outside 2000 to 2099 leaves the network on its
+/// own epoch. A phone takes it where its *Auto-update of date and time* says so.
+#[must_use]
+pub fn computer_time(unix: i64, offset_min: i32, dst_min: i32) -> NetTime {
+    let q = (f64::from(offset_min) / 15.0).round();
+    let lo = f64::from(*NetTime::ZONE_Q.start());
+    let hi = f64::from(*NetTime::ZONE_Q.end());
+    NetTime {
+        on: true,
+        clock: u64::try_from(unix)
+            .ok()
+            .filter(|t| (NetTime::CLOCK_MIN..=NetTime::CLOCK_MAX).contains(t)),
+        zone_q: q.clamp(lo, hi) as i8,
+        dst: u8::try_from(((dst_min + 30) / 60).clamp(0, 2)).unwrap_or(0),
+    }
+}
 
 impl Default for PhoneOptions {
     /// The memory kept; the operator network emulated with the internet on (through this computer, pages not converted,
@@ -310,6 +347,7 @@ impl Default for PhoneOptions {
             send_by: String::new(),
             keep_sounds: None,
             realistic_lcd: true,
+            lcd_strength: LCD_STRENGTH,
             buzzer: BuzzerChoice::Brighter,
         }
     }
@@ -719,9 +757,9 @@ impl PhoneOptions {
     /// `far_end`, the far end is `idle` and the built-in sample becomes silence; without `camera` or `mic_file`, `ask`
     /// becomes the test card or the built-in sample; without one of the internet's keys, that option is off (pages
     /// converted); without `charger`, `headset` or `sim_holder`, charger and headset out and SIM in; without
-    /// `pop_port`, or with `empty`, nothing plugged in; without `realistic_lcd`, it is on; without `buzzer`, it is
-    /// brighter. `internet = false` (no longer written), or no `internet` and no `internet_host` key, means no internet
-    /// beyond the operator and no push-to-talk.
+    /// `pop_port`, or with `empty`, nothing plugged in; without `realistic_lcd`, it is on; without `lcd_strength`, it is
+    /// the display part's own; without `buzzer`, it is brighter. `internet = false` (no longer written), or no `internet`
+    /// and no `internet_host` key, means no internet beyond the operator and no push-to-talk.
     ///
     /// # Errors
     /// The TOML parser's message.
@@ -742,6 +780,8 @@ impl PhoneOptions {
         let sounds_said = table.contains_key("keep_sounds");
         // no `realistic_lcd`: on, whatever the base says
         let lcd_said = table.contains_key("realistic_lcd");
+        // no `lcd_strength`: the display part's own, whatever the base says
+        let strength_said = table.contains_key("lcd_strength");
         // no `buzzer`: brighter, whatever the base says
         let buzzer_said = table.contains_key("buzzer");
         // no key for one of the internet's options: it stays off and pages converted; nothing is turned on under an
@@ -786,6 +826,9 @@ impl PhoneOptions {
             o.keep_sounds = None;
         }
         o.realistic_lcd |= !lcd_said;
+        if !strength_said {
+            o.lcd_strength = LCD_STRENGTH;
+        }
         if !buzzer_said {
             o.buzzer = BuzzerChoice::Brighter;
         }
@@ -824,6 +867,31 @@ fn pin_ok(pin: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The computer's clock and zone as the network's: the clock as it is, the zone to the quarter hour within the
+    /// world's, the daylight saving to whole hours up to 2; a clock before 2000 or after 2099 leaves the epoch.
+    #[test]
+    fn the_network_s_time_is_the_computer_s() {
+        let t = computer_time(1_765_900_000, 120, 0);
+        assert_eq!(
+            t,
+            NetTime {
+                on: true,
+                clock: Some(1_765_900_000),
+                zone_q: 8,
+                dst: 0
+            }
+        );
+        assert_eq!(computer_time(1_765_900_000, -300, 60).zone_q, -20);
+        assert_eq!(computer_time(1_765_900_000, -300, 60).dst, 1);
+        assert_eq!(computer_time(1_765_900_000, 345, 0).zone_q, 23); // Nepal, +05:45
+        assert_eq!(computer_time(1_765_900_000, 20 * 60, 0).zone_q, 56);
+        assert_eq!(computer_time(1_765_900_000, -13 * 60, 0).zone_q, -48);
+        assert_eq!(computer_time(1_765_900_000, 0, 180).dst, 2);
+        assert_eq!(computer_time(0, 0, 0).clock, None);
+        assert_eq!(computer_time(5_000_000_000, 0, 0).clock, None);
+        assert_eq!(computer_time(-1, 0, 0).clock, None);
+    }
 
     /// The microphone's source reads every string and writes it back as it was: the four words and any path.
     #[test]
@@ -1113,11 +1181,13 @@ mod tests {
             skin: "my-drawn".into(),
             views: vec!["front".into(), "back".into()],
             realistic_lcd: false,
+            lcd_strength: 175,
             buzzer: BuzzerChoice::Softer,
             ..PhoneOptions::default()
         };
         let back = PhoneOptions::from_toml(&o.to_toml(), &PhoneOptions::default()).unwrap();
         assert_eq!(back, o);
+        assert!(o.to_toml().contains("lcd_strength = 175"));
         assert!(o.to_toml().contains("buzzer = \"softer\""));
         assert!(o.to_toml().contains("look = \"drawn\""));
         assert!(o.to_toml().contains("skin = \"my-drawn\""));
@@ -1136,6 +1206,10 @@ mod tests {
         assert!(
             partial.realistic_lcd,
             "on where the file doesn't say, whatever the base does"
+        );
+        assert_eq!(
+            partial.lcd_strength, LCD_STRENGTH,
+            "the display's own where the file doesn't say, whatever the base does"
         );
         assert_eq!(
             partial.buzzer,

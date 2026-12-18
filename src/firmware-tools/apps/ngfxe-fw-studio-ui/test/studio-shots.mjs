@@ -21,12 +21,13 @@
 // and with a die: `tree`, `details` (a region chosen), `die`, `hex`, `bottom` (the jobs, log and diagnostics),
 // `bottom-log` and `bottom-diagnostics` (its other tabs), `toast` (a path copied). With a phone: `phone-files`,
 // `phone-tree` (the files in the explorer), `phone-file` (one chosen), `phone-preview`, `phone-save-all`, `phone-deleted`
-// (a deleted file chosen), `phone-records`, `phone-hex` (a record's bytes and what they are) and `phone-die` (its pages);
-// with a die too, `compare` (the phone held against it). And the studio's own controls in their states, each a strip (the
-// shot matrix's `stripFor`: at rest, under the pointer, with the keyboard's focus, focused by a press where it is a field,
-// and held), its findings in the JSON beside it: `strip-settings`, `strip-commands` (the palette's hint), `strip-open`
-// (the explorer's Open…), and with a die `strip-tree-row`, `strip-tab` (a view's tab not chosen), `strip-export` and
-// `strip-go-to` (the hex view's field). A state the page cannot reach is said and left out; exit 1 where any was.
+// (a deleted file chosen), `phone-records`, `phone-record` (one chosen), `phone-hex` (a record's bytes and what they are)
+// and `phone-die` (its pages); with a die too, `compare` (the phone held against it). And the studio's own controls in
+// their states, each a strip (the shot matrix's `stripFor`: at rest, under the pointer, with the keyboard's focus, focused
+// by a press where it is a field, and held), its findings in the JSON beside it: `strip-settings`, `strip-commands` (the
+// palette's hint), `strip-open` (the explorer's Open…), and with a die `strip-tree-row`, `strip-tab` (a view's tab not
+// chosen), `strip-export` and `strip-go-to` (the hex view's field). A state the page cannot reach is said and left out;
+// exit 1 where any was.
 
 import { mkdirSync } from "node:fs";
 import { basename, resolve } from "node:path";
@@ -234,6 +235,11 @@ try {
           await s.button("Contents");
           await p.press('[role="radio"]', "Records");
           await until(() => p.has(listed("Records")), TIMEOUT_MS, "the records");
+        });
+        await state("phone-record", async () => {
+          await p.press(`${listed("Records")}[aria-rowindex="3"]`);
+          await until(() => p.has(`${listed("Records")}[aria-selected="true"]`), 5000, "the record chosen");
+          await sleep(300);
         });
         await state("phone-hex", async () => {
           await s.button("Hex");

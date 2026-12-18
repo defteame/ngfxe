@@ -14,6 +14,7 @@
 //! | [`encode`] | bytes from a row and field values (round trips, synthetic fixtures) | — |
 //! | [`disasm`] | TI mnemonic syntax | SPRU374G |
 //! | [`soft_dual`] | the Lead3's soft-dual packets: two instructions in one encoding under the heads `0x8A`–`0x8F`, decoded to their two members, and their encoder | SPRU374G §2.4; US 6,658,578 FIG. 47 \[R\]; the delta register's `L3-SD-*` |
+//! | [`copr`] | TI's hardware extensions' instructions (`copr()`): the three encodings and how a bundle's instructions make one operation | SPRU098; EP 0 992 895 A1 \[R\]; the delta register's `L3-COPR-*` |
 //!
 //! Every Table 6-1 row is here with its length and fields. The operand templates follow the manual's syntax; where the
 //! manual names two fields of one kind without saying which is which, the order was chosen \[S\]: the `MAXDIFF`
@@ -24,9 +25,10 @@
 //! the AMR codec against 3GPP TS 26.074, `SQDST`/`ABDST`/`LMS`'s dataflow, a gain and its inverse as unsigned
 //! coefficients \[D\]); radare2 reads the `MAXDIFF` family's as here \[R\]. The Lead3 rows are
 //! the six `MDP05`/`MDP67` moves and `NOP_16`, which decode; the six extended-register rows, listed stops in the
-//! Lead3's reading ([`decode::Unknown::Listed`]); and the soft-dual packet under the heads `8A`–`8F` ([`soft_dual`]: a
-//! form the delta register leaves undecided decodes as the head's unknown form). The other heads Table 6-1 leaves
-//! unassigned (`0A 0B 6B 88 89 93 97 9B B9 BA FD FE FF`) decode as [`decode::Unknown::Head`].
+//! Lead3's reading ([`decode::Unknown::Listed`]); the soft-dual packet under the heads `8A`–`8F` ([`soft_dual`]: a
+//! form the delta register leaves undecided decodes as the head's unknown form); and the hardware extensions' three
+//! encodings ([`copr`]): the qualifier `9B`, `copr(k6)` and the `EB` store. The other heads Table 6-1 leaves unassigned
+//! (`0A 0B 6B 88 89 93 97 B9 BA FD FE FF`) decode as [`decode::Unknown::Head`].
 //!
 //! The manuals are TI's public documentation, read for facts; the bit patterns are re-typed in this crate's own
 //! notation and no table or text of theirs is copied (`LICENSING.md#facts-only-sources`). No decoder of another
@@ -35,6 +37,7 @@
 
 #![no_std]
 
+pub mod copr;
 pub mod decode;
 pub mod disasm;
 pub mod encode;

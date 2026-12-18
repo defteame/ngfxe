@@ -7,12 +7,15 @@ import { useRef, useState } from "react";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { Empty } from "@ngfxe/ui-kit/components/empty";
+import { Callout, Spinner } from "@ngfxe/ui-kit/components/form";
 
 import { listOf } from "../../model/files/listing";
+import { memoryFree } from "../../model/files/memoryCard";
 import { partsOf, talkAt } from "../../model/files/personal";
-import { ADD_RUNNING } from "../../model/files/words";
+import { ADD_CARD, ADD_RUNNING } from "../../model/files/words";
 import { sentence } from "../../shared/lib/text";
-import { useAppStore } from "../../store/context";
+import { useApp, useAppStore } from "../../store/context";
+import { CardAddAsk } from "./CardAddAsk";
 import { DeleteAsk } from "./DeleteAsk";
 import { FileList } from "./FileList";
 import { FilePreview } from "./FilePreview";
@@ -44,6 +47,7 @@ function Failed({ f }: { f: Files }) {
 
 export function FilesBrowser({ f }: { f: Files }) {
   const [shown, setShown] = useState<string | null>(null);
+  const doing = useApp((s) => s.cardDoing);
   const { place } = f;
   const box = useRef<HTMLDivElement>(null);
   useOwnScroll(box, place);
@@ -62,6 +66,12 @@ export function FilesBrowser({ f }: { f: Files }) {
       data-files-read={f.view?.state ?? "none"}
     >
       <FilesHead f={f} />
+      {doing === null ? null : (
+        // the memory card being changed (a running phone off for it meanwhile): what is being done, said plainly, turning
+        <Callout variant="primary" icon={<Spinner />} role="status" data-card-doing="">
+          {doing}
+        </Callout>
+      )}
       {talk !== null ? (
         <TalkView key={talk.id} f={f} talk={talk} onOpen={setShown} />
       ) : list !== null ? (
@@ -81,8 +91,13 @@ export function FilesBrowser({ f }: { f: Files }) {
           }}
         />
       )}
+      {place.at === "folder" && place.path.length === 0 && f.view?.memory !== undefined ? (
+        <p className="text-note text-muted-foreground tabular-nums" data-memory-free="">
+          Phone memory: {memoryFree(f.view.memory)}
+        </p>
+      ) : null}
       {!f.running && place.at === "folder" && place.path.length === 0 ? (
-        <p className="text-note text-muted-foreground">{ADD_RUNNING}</p>
+        <p className="text-note text-muted-foreground">{f.view?.card === undefined ? ADD_RUNNING : ADD_CARD}</p>
       ) : null}
       <DeleteAsk
         f={f}
@@ -97,6 +112,7 @@ export function FilesBrowser({ f }: { f: Files }) {
         }}
       />
       <FilePreview f={f} files={previewed} shown={shown} onShow={setShown} />
+      <CardAddAsk />
     </div>
   );
 }

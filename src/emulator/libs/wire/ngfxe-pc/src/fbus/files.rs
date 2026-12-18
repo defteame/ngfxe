@@ -35,6 +35,12 @@ impl At {
     pub fn path(folder: &[&str], name: &str) -> At {
         At::Path(fs::path(folder, name))
     }
+
+    /// The file `name` in the folder `folder` of the memory card, its names from the card's top.
+    #[must_use]
+    pub fn on_card(folder: &[&str], name: &str) -> At {
+        At::Path(fs::path_on(fs::CARD_DRIVE, folder, name))
+    }
 }
 
 impl fmt::Display for At {

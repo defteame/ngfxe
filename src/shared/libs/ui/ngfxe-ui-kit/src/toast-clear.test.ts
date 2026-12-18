@@ -1,12 +1,19 @@
 // SPDX-License-Identifier: MPL-2.0
-// The modals a toast keeps clear of: held while drawn, marked, said to whoever listens as they come and go, grow and come
-// to rest, and let go once.
+// The overlays a toast keeps clear of: held while drawn, marked, said to whoever listens as they come and go, grow and
+// come to rest, and let go once; a menu by its place and its title, until it starts to close.
 
 import { createElement } from "react";
 import { render } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { keepToastClear, onToastClear, toastClearBoxes, toastClearVersion, useToastClear } from "./toast-clear";
+import {
+  keepMenuClear,
+  keepToastClear,
+  onToastClear,
+  toastClearBoxes,
+  toastClearVersion,
+  useToastClear,
+} from "./toast-clear";
 
 describe("what a toast keeps clear of", () => {
   afterEach(() => {
@@ -69,6 +76,42 @@ describe("what a toast keeps clear of", () => {
     expect(heard).toBe(2);
     expect(toastClearVersion()).toBe(before + 2);
     off();
+  });
+
+  it("holds a menu's place and its title, said once as it is put there, until it starts to close", async () => {
+    const title = document.body.appendChild(document.createElement("button"));
+    title.id = "a-title";
+    title.getBoundingClientRect = () => new DOMRect(1138, 8, 28, 28);
+    // the element that puts the menu beside its title, above the window until it has
+    const place = document.body.appendChild(document.createElement("div"));
+    let box = new DOMRect(0, -1070, 190, 535);
+    place.getBoundingClientRect = () => box;
+    const menu = place.appendChild(document.createElement("div"));
+    menu.setAttribute("aria-labelledby", "a-title");
+    menu.setAttribute("data-state", "open");
+    const before = toastClearVersion();
+    const release = keepMenuClear(menu);
+    expect(place.hasAttribute("data-toast-clear")).toBe(true);
+    box = new DOMRect(976, 52, 190, 535);
+    place.style.transform = "translate(976px, 52px)";
+    await Promise.resolve();
+    expect(toastClearVersion()).toBe(before + 2);
+    expect(toastClearBoxes()).toEqual([
+      { left: 976, top: 52, width: 190, height: 535 },
+      { left: 1138, top: 8, width: 28, height: 28 },
+    ]);
+    // its content fades and grows in within its place: nothing more to say
+    menu.dispatchEvent(new Event("animationend", { bubbles: true }));
+    expect(toastClearVersion()).toBe(before + 2);
+    // let go as it starts to close, while it still fades out
+    menu.setAttribute("data-state", "closed");
+    await Promise.resolve();
+    expect(toastClearBoxes()).toEqual([]);
+    expect(place.hasAttribute("data-toast-clear")).toBe(false);
+    release();
+    expect(toastClearVersion()).toBe(before + 3);
+    title.remove();
+    place.remove();
   });
 
   it("holds a modal's content while it is drawn", () => {

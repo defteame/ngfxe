@@ -56,9 +56,10 @@ async function opfsRoot(): Promise<Dir | null> {
   }
 }
 
-/** The service worker's caches, bytes: the browser's own figure where it gives one, else every kept answer's body. */
-async function offlineBytes(details: Record<string, number> | undefined): Promise<number> {
-  if (details?.caches !== undefined) return details.caches;
+/** The service worker's caches, bytes: every kept answer's body, counted here. The browser's own figure for them
+ *  (`estimate()`'s `usageDetails.caches`) is padded and goes stale: after *Clear all data* it went on counting caches
+ *  long gone, three times what was there. */
+async function offlineBytes(): Promise<number> {
   if (typeof caches === "undefined") return 0;
   let n = 0;
   try {
@@ -76,12 +77,12 @@ async function offlineBytes(details: Record<string, number> | undefined): Promis
 export async function browserUse(): Promise<BrowserUse | null> {
   const st = (navigator as { storage?: StorageManager }).storage;
   if (!st?.estimate) return null;
-  const e: (StorageEstimate & { usageDetails?: Record<string, number> }) | null = await st.estimate().catch(() => null);
+  const e: StorageEstimate | null = await st.estimate().catch(() => null);
   const out: BrowserUse = {
     usage: e?.usage ?? null,
     quota: e?.quota ?? null,
     sounds: 0,
-    offline: await offlineBytes(e?.usageDetails),
+    offline: await offlineBytes(),
     other: 0,
   };
   const root = await opfsRoot();

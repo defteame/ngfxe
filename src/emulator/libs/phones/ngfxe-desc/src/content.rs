@@ -2,8 +2,8 @@
 
 //! What a build takes as content, and how (`docs/architecture/apps.md#content-install`): its transports, the PC's
 //! recipe per kind and transport, the firmware's limits and the person's steps on the phone, each fact with its
-//! evidence. Also the form of operator settings over the air it takes ([`SettingsOta`]) and the way its browser opens
-//! the operator's home page ([`ContentCaps::browser_home`]).
+//! evidence. Also the form of operator settings over the air it takes ([`SettingsOta`]), the note it shows when they
+//! arrive ([`SettingsNote`]) and the way its browser opens the operator's home page ([`ContentCaps::browser_home`]).
 //!
 //! **The firmware installs; the PC only carries.** A [`Route`] is how a PC hands one kind of content to the phone's own
 //! software over one [`Transport`] ([`InstallRecipe`]). A kind's routes are listed in the order a frontend should
@@ -63,17 +63,27 @@ pub enum ContentKind {
     Midi,
     /// A Nokia ringing tone in the Smart Messaging binary form (`.nrt`, `.ott`).
     NokiaTone,
+    /// An AMR recording: narrowband speech in its file form (`#!AMR`, RFC 4867 §5).
+    Amr,
     /// An electronic business card (vCard 2.1 or 3.0).
     VCard,
     /// A calendar entry (vCalendar 1.0).
     VCalendar,
+    /// An MP3 music file: MPEG-1, 2 or 2.5 audio, layer III.
+    Mp3,
+    /// An AAC music file in ADTS frames (`.aac`); not AAC in an MP4 file (`.m4a`), which is a [`ContentKind::File`].
+    Aac,
+    /// A 3GP video clip: an ISO base media file of a `3gp` brand.
+    ThreeGp,
+    /// Any other file, put into a folder a person chose as a PC's file browser puts one: the phone decides what it opens.
+    File,
 }
 
 impl FactValue for ContentKind {}
 
 impl ContentKind {
     /// Every kind, in a fixed order.
-    pub const ALL: [ContentKind; 10] = [
+    pub const ALL: [ContentKind; 15] = [
         ContentKind::MidletSuite,
         ContentKind::Jpeg,
         ContentKind::Gif,
@@ -82,8 +92,13 @@ impl ContentKind {
         ContentKind::Wbmp,
         ContentKind::Midi,
         ContentKind::NokiaTone,
+        ContentKind::Amr,
         ContentKind::VCard,
         ContentKind::VCalendar,
+        ContentKind::Mp3,
+        ContentKind::Aac,
+        ContentKind::ThreeGp,
+        ContentKind::File,
     ];
 
     /// The kind, for a person.
@@ -97,8 +112,13 @@ impl ContentKind {
             ContentKind::Wbmp => "a WBMP picture",
             ContentKind::Midi => "a MIDI tone",
             ContentKind::NokiaTone => "a Nokia ringing tone",
+            ContentKind::Amr => "an AMR recording",
             ContentKind::VCard => "a business card (vCard)",
             ContentKind::VCalendar => "a calendar entry (vCalendar)",
+            ContentKind::Mp3 => "an MP3 music file",
+            ContentKind::Aac => "an AAC music file",
+            ContentKind::ThreeGp => "a 3GP video clip",
+            ContentKind::File => "a file",
         }
     }
 }
@@ -118,6 +138,12 @@ pub enum FsFolder {
     Photos,
     /// The Gallery's tones (`predefgallery/predeftones`).
     Tones,
+    /// The Gallery's recordings (`predefgallery/predefrecordings`).
+    Recordings,
+    /// The Gallery's music (`predefgallery/predefmusic`; "Music files").
+    Music,
+    /// The Gallery's video clips (`predefgallery/predefvideos`; "Video clips").
+    Videos,
 }
 
 impl FactValue for FsFolder {}
@@ -152,6 +178,9 @@ pub enum InstallRecipe {
         /// Where it goes.
         folder: FsFolder,
     },
+    /// The same messages by path, into the folder a person chose and only there (a PC's file browser putting any file
+    /// into a folder it shows): with none chosen the build does not take the file.
+    FsPathInto,
     /// IrOBEX folder browsing (PC Suite's file-transfer service): a new folder for the suite under `game` or `other`,
     /// then PUT of the JAD and JAR; the phone types them by name.
     ObexFolderSuite {
@@ -225,6 +254,10 @@ pub struct FolderCaps {
     /// Its alias path from the root, for IrOBEX folder browsing and the messages by path
     /// (`["predefjava", "predefgames"]`; empty where neither reaches it).
     pub aliases: &'static [&'static str],
+    /// Its path for IrOBEX folder browsing on a build that starts that elsewhere than at the root (the 6230's 05.50: in the
+    /// Gallery, `["predefgraphics"]`). Serialised only where there is one.
+    #[cfg_attr(feature = "serde", serde(skip_serializing_if = "Option::is_none"))]
+    pub browse: Option<&'static [&'static str]>,
     /// Its object id on the Phonet file system's drive 1 (`0x0001xxxx`, for the messages by id); `None` where only the
     /// messages by path reach it (the S40 second edition's Gallery). Serialised as the id itself where there is one.
     pub id: Option<u32>,
@@ -281,6 +314,19 @@ impl SettingsOta {
     }
 }
 
+/// The note a build's firmware shows when the operator's settings arrive, and the way its menus save them from there, in
+/// its own words: the note's title (`Connection settings received`) and the presses to *Save* (`Options, then Save`).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct SettingsNote {
+    /// The note's title, as the screen spells it.
+    pub received: &'static str,
+    /// The presses from the note to *Save*, by the soft keys' and the menu items' words.
+    pub save: &'static str,
+}
+
+impl FactValue for SettingsNote {}
+
 /// The Java platform a build's firmware runs, as its User-Agent names it (`Profile/MIDP-2.0 Configuration/CLDC-1.1`). A
 /// Java app asking for a later one is taken with a warning naming the build; the phone's Java application manager
 /// judges it.
@@ -291,6 +337,20 @@ pub struct JavaPlatform {
     pub profile: Fact<&'static str>,
     /// The configuration (`MicroEdition-Configuration`'s form): `CLDC-1.0`, `CLDC-1.1`.
     pub configuration: Fact<&'static str>,
+}
+
+/// A form of file the build's own software keeps but does not open, as its Gallery says it ("File format not supported"):
+/// put into a folder a person chose, it goes with a note; dropped on the phone, it is refused.
+#[derive(Clone, Copy, Debug)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize))]
+pub struct Unopened {
+    /// The form, by the extension a file of it gets (`"wav"`, `"m4a"`, `"mp4"`, `"nth"`): the phone types a file by its
+    /// name, and the check names each file by what its bytes are.
+    pub ext: &'static str,
+    /// What the phone does not do, after its name (`"doesn't play WAV files."`; a second sentence may say what it does).
+    pub words: &'static str,
+    /// How it is known.
+    pub ev: Ev,
 }
 
 /// What one build takes as content.
@@ -318,9 +378,26 @@ pub struct ContentCaps {
     /// The form of operator settings over the air it takes: what the network must send for the phone to announce them,
     /// and what an app's command may promise.
     pub settings_ota: Fact<SettingsOta>,
+    /// The note it shows when the operator's settings arrive, and how its menus save them, in its own words.
+    pub settings_note: Fact<SettingsNote>,
     /// The way its menus take its browser to the operator's home page once the operator's settings are saved, in the
     /// menus' words (`Services › Home`): where an app offered over the air appears.
     pub browser_home: Fact<&'static str>,
+    /// The forms of file its software keeps but does not open (none known for a build where nothing was measured).
+    pub unopened: &'static [Unopened],
+    /// Whether its music player checks each frame of an MP3 against its first and stops on a difference beyond the
+    /// bitrate and padding (a tag frame written with other flags than the music's).
+    pub mp3_first_frame: Fact<bool>,
+}
+
+impl FolderCaps {
+    /// Its path for IrOBEX folder browsing, from where the phone starts it.
+    pub const fn browsed(&self) -> &'static [&'static str] {
+        match self.browse {
+            Some(path) => path,
+            None => self.aliases,
+        }
+    }
 }
 
 impl ContentCaps {
@@ -347,6 +424,19 @@ impl ContentCaps {
     /// Whether the build takes `kind` by any route.
     pub fn takes(&self, kind: ContentKind) -> bool {
         self.routes_of(kind).next().is_some()
+    }
+
+    /// The phone by its model's name, as a person calls it (`Nokia 6230`): the title before its type designator.
+    pub fn model(&self) -> &'static str {
+        match self.title.split_once(" (") {
+            Some((model, _)) => model,
+            None => self.title,
+        }
+    }
+
+    /// What the build's software says of a form of file it keeps but does not open (`ext` in lower case).
+    pub fn unopened(&self, ext: &str) -> Option<&'static Unopened> {
+        self.unopened.iter().find(|u| u.ext == ext)
     }
 }
 

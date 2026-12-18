@@ -11,12 +11,12 @@
 //   (Radix's runs a task after its content is gone, later on a loaded machine) gives way to an overlay opened meanwhile
 //   (`closeFocus`); otherwise a menu opened just after a dialog closed is shown and loses the focus.
 //
-// An overlay is known by the ref its content takes (`useOverlayRef`). A modal one (dialog, sheet, drawer) also keeps
-// toasts clear of its content while drawn (`./toast-clear.ts`).
+// An overlay is known by the ref its content takes (`useOverlayRef`). It also keeps toasts clear of it: a modal one
+// (dialog, sheet, drawer) of its content while drawn, a menu or a popover of its place while open (`./toast-clear.ts`).
 
 import { useMemo, type Ref, type RefCallback } from "react";
 
-import { keepToastClear } from "./toast-clear";
+import { keepMenuClear, keepToastClear } from "./toast-clear";
 
 /** An overlay's kind: a dialog (a question, a sheet), a menu (a dropdown, a menu bar's, an action sheet), a drawer (a
  *  sheet a finger drags), a popover (controls beside their trigger). */
@@ -114,8 +114,8 @@ function give<T>(ref: Ref<T> | undefined, el: T | null): (() => void) | undefine
   };
 }
 
-/** The kinds of overlay a toast keeps clear of: the modal ones. */
-const MODAL: readonly OverlayKind[] = ["dialog", "drawer"];
+/** The kinds that stand beside their title, in an element that puts them there. */
+const BESIDE: readonly OverlayKind[] = ["menu", "popover"];
 
 /** An overlay content's ref, and whether an overlay has opened since this one last closed (including this content
  *  opened again; false before it ever closed). */
@@ -145,7 +145,7 @@ export function overlayRef<T extends Element>(kind: OverlayKind, forwarded?: Ref
     if (el === null) return;
     mine = { kind, el, at: ++opened };
     add(mine);
-    if (MODAL.includes(kind)) clear = keepToastClear(el);
+    clear = BESIDE.includes(kind) ? keepMenuClear(el) : keepToastClear(el);
     theirs = give(forwarded, el);
     return gone;
   };

@@ -8,6 +8,7 @@
 #![allow(dead_code, reason = "each test file uses its own part of the fixture")]
 
 pub(crate) mod net;
+pub(crate) mod tone;
 
 use ngfxe_catalogue::{FirmwareIdentity, resolve};
 use ngfxe_emu_core::build::{Accel, BootState, LaidMedia, NodeBuildOptions};

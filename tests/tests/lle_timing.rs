@@ -9,7 +9,8 @@
 //! until v10's handler, taking the compare's `HW_GenFTCInt1` (IIDR7 bit 1, unmasked by the timing initialisation)
 //! through the routes, sets the wait's flag and disarms the compare. With no m2d record pending the loop then sleeps
 //! (`0x42166A`): every mask closed but the m2d state machine's, `IER0` v12 and v14 only, the deep `IDLE`, until the MCU
-//! posts. The trial holds that in three phases:
+//! posts. The 1600's 07.02 waits for two such compares a pass before it sleeps, and its compare has matched once
+//! before `main`'s first idle (its row's `frame_waits`). The trial holds that in three phases:
 //!
 //! - A, no MCU: the DSP's own compare produces the frame interrupt v10 takes; the main loop passes its `IDLE`, then
 //!   sleeps;
@@ -60,8 +61,18 @@ fn builds() -> Vec<(&'static str, u16, u16)> {
         .collect()
 }
 
-/// The boot's budget to `main`'s first idle.
-const BOOT_BUDGET: u64 = 3_000_000;
+/// The build's frame compare waits a pass and the compare's matches before `main`'s first idle: its row's
+/// (`Facts::frame_waits`), else the first generation's one and none.
+fn frame_waits(build: &str) -> (u64, u64) {
+    ngfxe_tests::builds()
+        .get(build)
+        .and_then(|b| b.upp())
+        .and_then(|f| f.frame_waits)
+        .map_or((1, 0), |w| (w.per_pass, w.before_idle))
+}
+
+/// The boot's budget to `main`'s first idle (the bare harness's, `lead3::BOOT_BUDGET`).
+const BOOT_BUDGET: u64 = ngfxe_tests::lead3::BOOT_BUDGET;
 /// Phase A's guest time from the first idle, in milliseconds.
 const PHASE_A_MS: u64 = 20;
 /// Phase B's guest time, in milliseconds, and the MCU's posts' period.
@@ -272,7 +283,7 @@ fn debug_idle(core: &Lead3<DspBus>, bus: &DspBus, build: &str, t: &Tally) {
 /// the CTSI as the node builds it.
 fn boot(build: &str, asic: u16, r2: u16, c: &mut Checks) -> Result<(Lead3<DspBus>, DspBus), Failed> {
     let nor = read_image(build)?;
-    let mut bus = DspBus::die(&nor, asic);
+    let mut bus = DspBus::die(build, &nor, asic);
     bus.rig.d.ctsi.set_clock(SYSCLK_HZ, 32_768).map_err(fail)?;
     let mut core: Lead3<DspBus> = Lead3::new(Config::lead3());
     for (off, v) in [
@@ -346,11 +357,16 @@ fn trial_body(build: &str, asic: u16, r2: u16, c: &mut Checks) -> Result<(), Fai
         "the engine counts frames",
         frames_a >= frames0 + PHASE_A_MS * 1_000 / 4_615 - 1,
     )?;
-    c.eq("phase A: GPFTCITR1 matched once", hits_a[1], 1)?;
+    let (waits, before) = frame_waits(build);
     c.eq(
-        "phase A: v10 taken once, nothing else",
+        "phase A: GPFTCITR1 matched once a wait (and before the idle as the row says)",
+        u64::from(hits_a[1]),
+        before + waits,
+    )?;
+    c.eq(
+        "phase A: v10 taken once a wait, nothing else",
         a.vectors.clone(),
-        BTreeMap::from([(10u8, 1u64)]),
+        BTreeMap::from([(10u8, waits)]),
     )?;
     let first = a.first_v10.unwrap_or(u64::MAX);
     c.ok(
@@ -358,9 +374,9 @@ fn trial_body(build: &str, asic: u16, r2: u16, c: &mut Checks) -> Result<(), Fai
         first < 5_000 * QB_TICKS * MASTER_PER_TICK,
     )?;
     c.eq(
-        "phase A: one pass past the IDLE, then idle again",
+        "phase A: one pass past its waits' IDLEs, then idle again",
         (a.wakes, a.idles),
-        (1, 1),
+        (waits, waits),
     )?;
     c.eq("the sleep: IER0 v12 and v14 alone", sleep_ier[0], (1 << 12) | (1 << 14))?;
     let h = bus.rig.d.ctsi.dsp_half().unwrap();
@@ -399,11 +415,11 @@ fn trial_body(build: &str, asic: u16, r2: u16, c: &mut Checks) -> Result<(), Fai
         b.vectors.get(&14).copied().unwrap_or(0),
     );
     c.eq("phase B: v14 once per post", v14, b.posts)?;
-    c.eq("phase B: v10 once per pass, a pass per post", v10, b.posts)?;
+    c.eq("phase B: v10 once a wait, a pass per post", v10, waits * b.posts)?;
     c.eq(
-        "phase B: the main loop passes both its IDLEs once per post (the sleep's, woken by v14; the wait's, by v10)",
+        "phase B: the main loop passes its IDLEs once per post (the sleep's, woken by v14; each wait's, by v10)",
         (b.wakes, b.idles),
-        (2 * b.posts, 2 * b.posts),
+        ((1 + waits) * b.posts, (1 + waits) * b.posts),
     )?;
     c.eq("phase B: an F2/04 per F2/03", f2_04.len() as u64, b.posts)?;
     c.ok(

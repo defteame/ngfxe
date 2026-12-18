@@ -2,9 +2,12 @@
 
 //! The recipe of the 3220's 06.22 landmark set: the two landmarks the emulator intercepts, cut from 06.22 itself, where
 //! the DCT-4 set's windows match neither, and the DCT-4 set's other four as they are (they resolve on 06.22). The
-//! 06.22 build names it (`ngfxe_products_upp`'s RH-37 rows); every other build keeps the DCT-4 set, so the replay logs
-//! recorded with it still replay. The donor is the decrypted MCU image the factory's die of 06.22 holds, cut from the
-//! die and held to the die stamp's SHA-256 of it; it lies in the corpus beside the decrypted siblings, not among them.
+//! 06.22 build names it (`ngfxe_products_upp`'s RH-37 rows), and the 6020's 05.22 does too (its RM-30 rows): the set's
+//! windows match the 6020's builds from 04.50 to 05.22, the two once each (05.22: `0x0138B898`, `0x010CA7A8`), where
+//! the DCT-4 set's match neither, and neither 03.52 nor 03.92, where the DCT-4 set resolves all six. Every other build
+//! keeps the DCT-4 set, so the replay logs recorded with it still replay. The donor is the decrypted MCU image the
+//! factory's die of 06.22 holds, cut from the die and held to the die stamp's SHA-256 of it; it lies in the corpus
+//! beside the decrypted siblings, not among them.
 
 use ngfxe_fw_mcu::sig::{Isa, Kind};
 

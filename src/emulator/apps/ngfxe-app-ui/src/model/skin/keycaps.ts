@@ -4,7 +4,7 @@
 // then unknown keys), each PC key a cap; only keys this phone has. `../../features/phone/menu/KeymapSummary.tsx` draws
 // it.
 
-import { keyTitle } from "./keys";
+import { type KeyFace, keyTitle } from "./keys";
 
 /** A PC key as a key cap: what is written on it, and its name in the key map. */
 export interface Cap {
@@ -80,10 +80,10 @@ export interface SummaryLine {
   split: boolean;
 }
 
-function item(key: string, bound: readonly string[]): SummaryItem {
+function item(key: string, bound: readonly string[], face?: KeyFace): SummaryItem {
   return {
     keys: [key],
-    title: `${keyTitle(key)}: ${bound.length === 0 ? "no keyboard key" : bound.join(", ")}`,
+    title: `${keyTitle(key, face)}: ${bound.length === 0 ? "no keyboard key" : bound.join(", ")}`,
     caps: bound.map(capOf),
     range: false,
   };
@@ -163,10 +163,14 @@ const ARROWS: Record<string, string> = { up: "Up", down: "Down", left: "Left", r
 
 /**
  * The key map as lines: `names` — the phone's keys (its face's) —, `bindings` — each phone key's PC keys,
- * in the key map's words. The navigation key's arms are one line of four arrows where each is pressed by its arrow
+ * in the key map's words; a key named by `face`'s guide in words of its own is called by them. The navigation key's arms are one line of four arrows where each is pressed by its arrow
  * alone. A key the families do not know comes last, a line each.
  */
-export function keySummary(names: readonly string[], bindings: Record<string, string[]>): SummaryLine[] {
+export function keySummary(
+  names: readonly string[],
+  bindings: Record<string, string[]>,
+  face?: KeyFace,
+): SummaryLine[] {
   const has = (k: string) => names.includes(k);
   const known = new Set<string>(DIGIT_KEYS);
   const families: Omit<SummaryLine, "split">[][] = [];
@@ -175,7 +179,7 @@ export function keySummary(names: readonly string[], bindings: Record<string, st
     for (const [k, label] of family) {
       known.add(k);
       if (k === "digits") lines.push(...digitLines(DIGIT_KEYS.filter(has), bindings));
-      else if (has(k)) lines.push({ id: k, label, items: [item(k, bindings[k] ?? [])] });
+      else if (has(k)) lines.push({ id: k, label, items: [item(k, bindings[k] ?? [], face)] });
     }
     // the arrows say which arm they press: one line
     const arms = lines.filter((l) => l.id in ARROWS);
@@ -194,6 +198,6 @@ export function keySummary(names: readonly string[], bindings: Record<string, st
   }
   const others = names.filter((n, i) => !known.has(n) && names.indexOf(n) === i);
   if (others.length > 0)
-    families.push(others.map((k) => ({ id: k, label: keyTitle(k), items: [item(k, bindings[k] ?? [])] })));
+    families.push(others.map((k) => ({ id: k, label: keyTitle(k, face), items: [item(k, bindings[k] ?? [], face)] })));
   return families.flatMap((lines, f) => lines.map((l, i) => ({ ...l, split: f > 0 && i === 0 })));
 }

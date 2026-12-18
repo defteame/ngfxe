@@ -8,9 +8,12 @@
 /// Every stated cell, by folder: (designator, value).
 #[rustfmt::skip]
 pub(crate) const PRODUCT_FILE: &[(&str, &str)] = &[
+    ("RH-64", "optional"),
+    ("RM-4", "optional"),
     ("RH-19", "optional"),
     ("RH-37", "optional"),
     ("NPL-5", "optional"),
+    ("RM-30", "optional"),
     ("RH-20", "optional"),
     ("RM-37", "optional"),
     ("NHL-4JX", "optional"),

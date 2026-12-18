@@ -165,6 +165,15 @@ describe("the lines", () => {
       ["slide", false, "slide: no keyboard key"],
     ]);
   });
+
+  it("call a key as its phone's guide does where that has words of its own", () => {
+    const names = ["select", "1"];
+    const face = { names, titles: ["Navi key", null] };
+    const titles = (f?: typeof face) =>
+      keySummary(names, { select: ["Enter"], "1": ["1"] }, f).map((l) => l.items[0]?.title);
+    expect(titles()).toEqual(["Middle selection key: Enter", "Key 1: 1"]);
+    expect(titles(face)).toEqual(["Navi key: Enter", "Key 1: 1"]);
+  });
 });
 
 async function phone(): Promise<Harness> {

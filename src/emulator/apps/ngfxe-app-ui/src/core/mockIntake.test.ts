@@ -21,6 +21,6 @@ describe("the demo core's import", () => {
     expect(leftOutWhy("demo.ngfxe-skin")).toBe("a skin: import it in the Skin editor (Import…)");
     expect(leftOutWhy("setup.exe")).toMatch(/New from firmware files/);
     expect(leftOutWhy("notes.txt")).toBe("not a flash image");
-    expect(leftOutWhy("talk.amr")).toBe("not a flash image");
+    expect(leftOutWhy("talk.amr")).toBe("a recording: install it on a running phone (Phone › Install content…)");
   });
 });

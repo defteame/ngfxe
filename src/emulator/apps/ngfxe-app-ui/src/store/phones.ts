@@ -26,6 +26,8 @@ import { offeredFor } from "../model/library/packageFiles";
 import { formOfBytes, formsOf, MAGIC_BYTES } from "../model/library/packageForms";
 import { chosenEntry, referenceOf, variantName } from "../model/library/variants";
 import { DEFAULT_DSP } from "../model/options/dsp";
+import { NEW_CARD_DEFAULT, newCardOf } from "../model/files/memoryCard";
+import { unitsKept } from "../model/files/words";
 import { inDesktop } from "../core/env";
 import { internetViaServer } from "../core/flags";
 import { readListen, samePort, writeListen } from "../model/options/links";
@@ -33,10 +35,11 @@ import { checkOptions, defaultOptions, defaultsFor } from "../model/options/opti
 import { overSaved, save, startedOrStopped } from "../model/options/saved";
 import { isMediaField, mediaSplit } from "../model/options/mediaLive";
 import { keptSounds, soundsKeptOf } from "../model/options/soundsKept";
-import { errorText } from "../shared/lib/text";
+import { afterColon, errorText } from "../shared/lib/text";
 import { hostCan } from "./can";
 import type { AppState, Flow, PhonesSlice } from "./state";
 import { where } from "../model/library/words";
+import { hasPowerKey } from "../model/skin/keys";
 import type { SummaryHost } from "../model/options/summary";
 import { familyOfPhone, familyOfferedFor } from "../model/library/families";
 
@@ -118,6 +121,8 @@ function flow0(): Flow {
     busy: false,
     error: null,
     configuring: false,
+    card: NEW_CARD_DEFAULT,
+    cardFiles: [],
   };
 }
 
@@ -152,6 +157,18 @@ export function newPhoneName(s: Pick<AppState, "library" | "support">, image: st
     : "My phone";
 }
 
+/** The look a phone instance last chose (`package/look`; "" for its product's default): the skin its options keep,
+ *  which it starts with, so its card on Home shows it as it runs. */
+export function phoneSkin(s: Pick<AppState, "library" | "savesWaiting">, key: string): string {
+  return phoneOptions(s, key).skin;
+}
+
+/** The running phone's name: its card's, else (a phone started straight from its flash image, which has no card) the
+ *  name a new phone of that image would get; null for neither. */
+export function phoneName(s: Pick<AppState, "library" | "support">, key: string): string | null {
+  return cardOf(s, key)?.name ?? (imageOf(s, key) ? newPhoneName(s, key) : null);
+}
+
 /** What the host gives a new phone's options, in the summaries' terms: the internet beyond the operator (through
  *  ngfxe's gateway in a browser whose page names its relay, else through this computer) and the relay (the direct
  *  connections), where the host has them (`forNewPhone`). */
@@ -180,8 +197,8 @@ export function revisionsOf(s: Pick<AppState, "support">, product: string | null
   return s.support?.models.find((m) => m.product === product)?.revisions ?? NO_REVISIONS;
 }
 
-/** How long the running phone's world settles before its settings are kept with it, milliseconds. */
-export const SENSORS_KEPT_MS = 500;
+/** How long what a slider moves on the running phone settles before it is kept with the phone, milliseconds. */
+export const SETTLED_MS = 500;
 
 export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get: () => AppState): PhonesSlice {
   const patchFlow = (p: Partial<Flow>) => {
@@ -189,15 +206,15 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
   };
   /** The revision a model's build is for, at first: its first that runs (none known yet: null). */
   const firstRuns = (product: string): string | null => revisionsOf(get(), product).find((r) => r.runs)?.board ?? null;
-  /** The settings of the running phone's world, kept with it once they stop moving (a slider sends each step; the
-   *  phone's record is written once, `SENSORS_KEPT_MS` after the last). */
-  let sensorsTimer: ReturnType<typeof setTimeout> | undefined;
-  const keepSensors = (key: string) => {
-    clearTimeout(sensorsTimer);
-    sensorsTimer = setTimeout(() => {
+  /** What a slider moves on the running phone, the settings of its world and its LCD's strength, kept with it once they
+   *  stop moving (a slider sends each step; the phone's record is written once, `SETTLED_MS` after the last). */
+  let settledTimer: ReturnType<typeof setTimeout> | undefined;
+  const keepSettled = (key: string) => {
+    clearTimeout(settledTimer);
+    settledTimer = setTimeout(() => {
       const p = get().phone;
       if (p?.key === key) core.remember(key, p.options);
-    }, SENSORS_KEPT_MS);
+    }, SETTLED_MS);
   };
   const keepSnapshots = (key: string, list: SnapshotInfo[]) => {
     set({ snapshotsOf: { ...get().snapshotsOf, [key]: list } });
@@ -401,13 +418,13 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
     async switchOffAndStop() {
       const p = get().phone;
       if (!p) return;
-      if (!p.status.powered || !p.face.names.includes("power")) {
+      if (!p.status.powered || !hasPowerKey(p.face)) {
         get().stop(true);
         return;
       }
       set({ switchingOff: true, stopProblem: null });
       if (p.status.paused) get().phoneCommand({ cmd: "resume" });
-      get().phoneCommand({ cmd: "power" });
+      get().pressPower();
       const t0 = Date.now();
       const g0 = p.status.guest_ms;
       // the machine's time as last seen, and when it last moved
@@ -428,6 +445,14 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
       set({ switchingOff: false });
       if (get().phone?.session !== p.session) return;
       get().stop(true, off ? undefined : "It was stopped before it switched off");
+    },
+
+    pressPower() {
+      const p = get().phone;
+      if (!p) return;
+      get().phoneCommand({ cmd: "power" });
+      if (p.status.powered) set({ phone: { ...p, poweringOff: p.status.guest_ms } });
+      else get().showNotice({ text: "Power key held", error: false });
     },
 
     chooseView(product, view) {
@@ -451,7 +476,19 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
         get().letGoFiles();
         set({ flow: { ...flow0(), product, board: firstRuns(product) } });
       }
-      set({ route: "model", sheet: null, ask: null, ...(f.product !== product ? { lastImport: null } : {}) });
+      // Home's last import goes on to the page of a model it brought or changed, its rows marked there as an import on
+      // the page marks them
+      const last = get().lastImport;
+      const images = get().library?.images ?? [];
+      const brought =
+        get().route === "home" &&
+        last?.added.some((k) => images.find((i) => i.key === k)?.product === product) === true;
+      set({
+        route: "model",
+        sheet: null,
+        ask: null,
+        ...(f.product !== product && !brought ? { lastImport: null } : {}),
+      });
       // a model of a family the page offers apart: its family's module, so its images and its files are known
       const family = familyOfferedFor(product, core.families?.() ?? []);
       if (family !== null && family !== get().family) void get().setFamily(family);
@@ -504,6 +541,9 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
     async createPhone(start) {
       const f = get().flow;
       if (f.image === null || f.busy) return null;
+      // the memory card it starts with, where its face has a slot: as the dialog showed it, before the library is listed again
+      const panel = get().library?.panels.find(([k]) => k === f.image)?.[1];
+      const card = panel?.face?.card_slot === true ? newCardOf(f.card, f.cardFiles) : null;
       const options = { ...get().draft, board: f.board ?? "" };
       const wrong = checkOptions(options);
       if (wrong !== null) {
@@ -513,6 +553,16 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
       patchFlow({ busy: true, error: null });
       try {
         const key = await core.makePhone(f.image, f.name, options, f.dsp);
+        // made and put into its slot before it first starts; what went wrong is said, and the phone is made all the same
+        if (card !== null && core.makeCard && core.insertCard) {
+          try {
+            const made = await core.makeCard(card);
+            if (made !== null) await core.insertCard(key, made, false);
+          } catch (err) {
+            // "put in" kept on one line, as each number with its unit
+            get().say(unitsKept(`The memory card was not put\u00a0in: ${afterColon(errorText(err))}`), true);
+          }
+        }
         // back on its model's page as it was (the phone among Home's saved ones)
         set({ route: "model", flow: { ...flow0(), product: f.product, board: f.board } });
         get().say(`Created ${cardOf(get(), key)?.name ?? "the phone instance"}`);
@@ -527,7 +577,12 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
     async loadSupport() {
       if (get().support !== null) return;
       try {
-        set({ support: await core.firmware() });
+        const support = await core.firmware().catch((e: unknown) => {
+          // the core was changed for its other module meanwhile: that one is asked
+          if (!get().dspBusy) throw e;
+          return core.firmware();
+        });
+        set({ support });
       } catch (e) {
         get().say(`Firmware list not loaded: ${errorText(e)}`, true);
       }
@@ -746,7 +801,7 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
         const phone = get().phone;
         if (phone) {
           set({ phone: { ...phone, options: { ...phone.options, sensors: nowPatch.sensors } } });
-          keepSensors(phone.key);
+          keepSettled(phone.key);
         }
       }
       // whether and how many sounds kept whole it keeps: the page's list and its folder's at once (the oldest let go,
@@ -802,6 +857,14 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
           const options = { ...phone.options, realistic_lcd: nowPatch.realistic_lcd };
           core.remember(phone.key, options);
           set({ phone: { ...phone, options } });
+        }
+      }
+      // how strongly that shows: each step of its slider at once, kept with the phone once it settles
+      if (nowPatch.lcd_strength !== undefined) {
+        const phone = get().phone;
+        if (phone) {
+          set({ phone: { ...phone, options: { ...phone.options, lcd_strength: nowPatch.lcd_strength } } });
+          keepSettled(phone.key);
         }
       }
       // how its buzzer sounds: the machine's at once, kept with the phone

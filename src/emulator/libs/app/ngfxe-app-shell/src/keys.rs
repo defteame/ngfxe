@@ -6,9 +6,9 @@
 //!
 //! A text is read as the web reads it (`ngfxe_app_model::keymap::parse`), against the running phone's keys when one
 //! runs and among the key vocabulary ([`vocabulary`]: every key of every registered board), so a line for a key this
-//! phone lacks but another has is left out with a note, never an error (one key map serves phones with different key
-//! sets; a name no board uses stays an error). A text with an error is not used: the previous map stays, and the
-//! bindings carry the errors.
+//! phone lacks but another has is left out, never an error (one key map serves phones with different key sets; a name
+//! no board uses stays an error), and with a note only where the line is the person's own, not the built-in map's. A
+//! text with an error is not used: the previous map stays, and the bindings carry the errors.
 
 use ngfxe_app_model::keymap::{self, KeyMap, PhoneKeys};
 use ngfxe_app_proto::protocol::KeyBindings;
@@ -161,53 +161,49 @@ mod tests {
         assert_eq!(sorted.len(), v.len(), "each name once");
     }
 
-    /// The built-in map on a registered board's keys: no error, and a note for each line alone that binds a key the
-    /// board lacks and another board has (most boards lack `select`, the 3220 the volume keys, the 6230 the plugs);
-    /// every other line binds normally.
+    /// The built-in map untouched, as the editor checks it and as a phone's opening reads it, on every registered
+    /// board's keys: nothing to say, neither an error nor a note, though most boards lack a key it binds (`select`; the
+    /// 3220's the volume keys, the 6230's the plugs); those lines alone are left out, but where the board has the key
+    /// that stands in for one (the 2300's Navi key and C for the soft and call keys), which the line presses.
     #[test]
-    fn the_built_in_map_reads_whole_on_the_registered_boards() {
+    fn the_built_in_map_has_nothing_to_say_on_the_registered_boards() {
         let built_in = KeyMap::builtin();
+        let mut lacking = 0;
         for b in CATALOGUE.boards() {
             let pad = ngfxe_catalogue::face::keypad(b).expect("a keypad");
             let names: Vec<&str> = pad.keys.iter().map(|k| k.name).collect();
             let mut keys = Keys::new();
+            let checked = keys.check(&keymap::web_default_text(), Some(&names), "the test");
             let r = keys.read(keymap::web_default_text(), Some(&names), "the test");
-            assert!(r.bindings.errors.is_empty(), "{}: {:?}", b.id, r.bindings.errors);
-            // the keys the notes name, one note per line: a key can have two lines (the charger's `C`, and `F11`,
-            // which the web's own section unbinds after), so each key once
-            let mut noted: Vec<&str> = r
-                .bindings
-                .notes
-                .iter()
-                .map(|n| {
-                    n.split_once(": '")
-                        .and_then(|(_, rest)| rest.split_once("' is not a key of this phone"))
-                        .map(|(key, _)| key)
-                        .unwrap_or_else(|| panic!("{}: {n}", b.id))
-                })
-                .collect();
-            noted.sort_unstable();
-            noted.dedup();
-            let mut lacking: Vec<&str> = built_in
+            for said in [&checked, &r.bindings] {
+                assert!(said.errors.is_empty(), "{}: {:?}", b.id, said.errors);
+                assert!(said.notes.is_empty(), "{}: {:?}", b.id, said.notes);
+            }
+            let kept: Vec<_> = built_in
                 .entries
                 .iter()
-                .map(|e| e.target.as_str())
-                .filter(|t| !names.contains(t))
+                .filter_map(|e| {
+                    let t = e.target.as_str();
+                    if names.contains(&t) {
+                        return Some((e.key, t));
+                    }
+                    keymap::STAND_INS
+                        .iter()
+                        .find(|(absent, other)| absent.eq_ignore_ascii_case(t) && names.contains(other))
+                        .map(|&(_, other)| (e.key, other))
+                })
                 .collect();
-            lacking.sort_unstable();
-            lacking.dedup();
-            assert_eq!(noted, lacking, "{}: {:?}", b.id, r.bindings.notes);
             let map = r.map.expect("the map is used");
-            assert!(
-                map.entries.iter().all(|e| names.contains(&e.target.as_str())),
-                "{}",
-                b.id
-            );
+            let read: Vec<_> = map.entries.iter().map(|e| (e.key, e.target.as_str())).collect();
+            assert_eq!(read, kept, "{}", b.id);
+            lacking += usize::from(kept.len() < built_in.len());
         }
+        assert!(lacking > 0, "a board that lacks a key of the map");
     }
 
-    /// A phone whose keys are not a superset of the built-in map's (no volume keys: a smaller matrix) reads the
-    /// built-in map with a note per line it lacks, and the map is used; a name no board has is still an error.
+    /// A phone whose keys are not a superset of the built-in map's (no volume keys: a smaller matrix) reads a person's
+    /// map with a note for each line of theirs it has no key for, and the map is used; a name no board has is still an
+    /// error.
     #[test]
     fn a_line_for_a_key_the_phone_lacks_is_a_note_and_the_map_is_used() {
         let v = vocabulary();
@@ -223,20 +219,20 @@ mod tests {
         let gone = [bound[bound.len() - 1], bound[bound.len() - 2]];
         let phone = without(&gone);
         let mut keys = Keys::new();
-        let r = keys.read(keymap::web_default_text(), Some(&phone), "the test");
-        assert!(r.bindings.errors.is_empty(), "{:?}", r.bindings.errors);
-        let lines = built_in
-            .entries
-            .iter()
-            .filter(|e| gone.contains(&e.target.as_str()))
-            .count();
-        assert_eq!(r.bindings.notes.len(), lines, "a note a line: {:?}", r.bindings.notes);
-        assert!(
-            r.bindings
-                .notes
-                .iter()
-                .all(|n| n.contains("is not a key of this phone"))
+        // the built-in map with a line of the person's own for each of the two
+        let theirs = format!(
+            "{}\n[keys]\nKeyV = {}\nKeyB = {}\n",
+            keymap::web_default_text(),
+            gone[0],
+            gone[1]
         );
+        let r = keys.read(theirs.clone(), Some(&phone), "the test");
+        assert!(r.bindings.errors.is_empty(), "{:?}", r.bindings.errors);
+        let notes = &r.bindings.notes;
+        assert_eq!(notes.len(), gone.len(), "a note for each line of theirs: {notes:?}");
+        for (n, key) in notes.iter().zip(gone) {
+            assert!(n.contains(&format!("'{key}' is not a key of this phone")), "{n}");
+        }
         let map = r.map.expect("the map is used");
         assert!(map.entries.iter().all(|e| !gone.contains(&e.target.as_str())));
         assert!(!map.is_empty());
@@ -245,8 +241,8 @@ mod tests {
             "the page is told no binding to a key the phone lacks"
         );
         // the check an editor asks for says the same
-        let checked = keys.check(&keymap::web_default_text(), Some(&phone), "the test");
-        assert!(checked.errors.is_empty() && checked.notes.len() == lines);
+        let checked = keys.check(&theirs, Some(&phone), "the test");
+        assert!(checked.errors.is_empty() && checked.notes == r.bindings.notes);
         // a name no board calls a key: an error, and the map before stays
         let bad = format!("{}\n[keys]\nKeyQ = warp\n", keymap::web_default_text());
         let r = keys.read(bad, Some(&phone), "the test");

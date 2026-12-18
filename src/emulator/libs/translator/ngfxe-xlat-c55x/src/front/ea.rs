@@ -10,7 +10,7 @@ use ngfxe_cpu_c55x::status::Mode;
 use ngfxe_cpu_c55x::xlat::{
     Dual, Modifier, Op, Ptr, Size, ar_modifier, cdp_modifier, cmem_modifier, dual_kind, dual_modifier,
 };
-use ngfxe_cpu_c55x::{C55xBus, Stop};
+use ngfxe_cpu_c55x::{C55xBus, MmrPages, Stop};
 use ngfxe_isa_c55x::operand::MemMode;
 
 use alloc::vec::Vec;
@@ -214,21 +214,17 @@ pub(super) fn stage(t: &mut Tx, p: Ptr, m: Modifier, size: Size, circ: bool) -> 
         // the Lead3's bit-reversed pointer configured circular (`L3-REV-CIRC`): held to no buffer (BK not read, no
         // buffer rule), moved with reverse carry as a linear one is, its BSAxx added to the address
         let update = Some(rev_move(t, v, t0, m == Modifier::PostSubT0B));
-        let bsa = t.rd_ad(bsa_f);
-        let off = t.b.add(bsa, v);
-        let ok = t.b.bin(Bin::LeU, off, Val::C(0xFFFF));
-        t.guard(ok)?;
-        return Ok(Stage {
-            ptr: p,
-            offset: off,
-            update,
-        });
+        return based(t, p, bsa_f, v, update);
+    }
+    // On the Lead3 only a move uses BK (L3-CIRC-INDEX). A plain read or write still adds BSAxx and checks the sum.
+    if matches!(m, Modifier::None) {
+        return based(t, p, bsa_f, v, None);
     }
     let (bk, mask, index) = circ_buffer(t, k, v)?;
     let signed = |t: &mut Tx, x: Val| t.b.sext(x, 16);
     let step = |t: &mut Tx, d: Val, prog: bool| circ_step(t, v, index, mask, bk, d, prog);
     let (idx_v, update) = match m {
-        Modifier::None => (v, None),
+        Modifier::None => unreachable!(),
         Modifier::PostInc => (v, Some(step(t, Val::C(unit), false)?)),
         Modifier::PostDec => (v, Some(step(t, Val::C(-unit), false)?)),
         Modifier::PostAddT0 => {
@@ -272,16 +268,16 @@ pub(super) fn stage(t: &mut Tx, p: Ptr, m: Modifier, size: Size, circ: bool) -> 
         }
         Modifier::PostAddT0B | Modifier::PostSubT0B => unreachable!(),
     };
-    // the offset: BSA plus the index, not past FFFFh
-    let bsa = t.rd_ad(bsa_f);
-    let off = t.b.add(bsa, idx_v);
-    let ok = t.b.bin(Bin::LeU, off, Val::C(0xFFFF));
+    based(t, p, bsa_f, idx_v, update)
+}
+
+/// A circular pointer's stage: its offset BSAxx (`bsa`) plus the index `v`, guarded not past FFFFh.
+fn based(t: &mut Tx, ptr: Ptr, bsa: Field, v: Val, update: Option<Val>) -> Translated<Stage> {
+    let bsa = t.rd_ad(bsa);
+    let offset = t.b.add(bsa, v);
+    let ok = t.b.bin(Bin::LeU, offset, Val::C(0xFFFF));
     t.guard(ok)?;
-    Ok(Stage {
-        ptr: p,
-        offset: off,
-        update,
-    })
+    Ok(Stage { ptr, offset, update })
 }
 
 /// `a::move_ta`'s move of a circular ARn (ARnLC set) by the signed value `d`, a programmed step inside its buffer
@@ -335,10 +331,22 @@ pub(super) fn smem<B: C55xBus>(t: &mut Tx, o: &Op<B>, size: Size) -> Translated<
 
 /// The single operand's address and its stage (the update not made).
 fn locate<B: C55xBus>(t: &mut Tx, o: &Op<B>, size: Size) -> Translated<(Option<Stage>, Val)> {
-    // a soft-dual member: its dual operand stands for its operand byte (`L3-SD-MEM`), Table 6-2's MMM codes
+    // a soft-dual member: its dual operand stands for its operand byte (`L3-SD-MEM`), Table 6-2's MMM codes. The first
+    // member's word reaches an MMR as a single operand's does, where its offset or its pointer's entry value puts it
+    // there (`L3-SD-XMEM-MMR`: the D bus; a write through it then stops, `Tx::write`); the second's `Ymem` and a long
+    // word are open (`L3-SD-UNDECIDED`): the fast path's guard leaves the block, and the interpreter stops there
     if let Some(code) = o.dual_code() {
         let (p, m) = dual_ptr(code);
         let circ = circular(t, qcirc(o)?, p)?;
+        if size == Size::Word && super::tx::BundleState::place(o) == t.bundle.first {
+            let (g, a) = indirect_in(t, p, m, size, circ, false)?;
+            if let Val::C(x) = a
+                && x & super::rows::MMR_TAG != 0
+            {
+                t.bundle.xmem_mmr = true;
+            }
+            return Ok((g, a));
+        }
         let g = stage(t, p, m, size, circ)?;
         let pg = page(t, p)?;
         let a = t.data(pg, g.offset)?;
@@ -463,17 +471,44 @@ fn locate<B: C55xBus>(t: &mut Tx, o: &Op<B>, size: Size) -> Translated<(Option<S
     }
 }
 
-/// An indirect operand's address: the fast path's (guarded), or an MMR (`ngfxe_cpu_c55x::exec::Ea::data_in`) where
-/// the offset is a constant there or the pointer's entry value puts it there. In the second case the pointer is taken
-/// at that value, checked at the entry (a context save's `PSH dbl(*ARn+)` over the MMRs).
+/// Whether a pointer's word below 60h of page `page` is an MMR, as the core's MMR pages have it
+/// ([`MmrPages`], `ngfxe_cpu_c55x::exec::Ea::data_on`). A direct or an absolute operand there is one on every core.
+///
+/// # Errors
+/// A page not known at translation on a core some of whose pages hold memory there.
+fn mmr_in(t: &Tx, page: Val) -> Translated<bool> {
+    match (t.facts.mmr_pages, page) {
+        (MmrPages::Every, _) => Ok(true),
+        (MmrPages::Below(p), Val::C(c)) => Ok(c < i64::from(p)),
+        (MmrPages::Below(_), Val::V(_)) => Err(no("an MMR or memory, by a page not known")),
+    }
+}
+
+/// An indirect operand's address: the fast path's (guarded), or an MMR ([`mmr_in`]) where the offset is a constant
+/// there or the pointer's entry value puts it there. In the second case the pointer is taken at that value, checked at
+/// the entry (a context save's `PSH dbl(*ARn+)` over the MMRs; a loop reading an accumulator's word through a pointer
+/// that does not move).
 fn indirect(t: &mut Tx, p: Ptr, m: Modifier, size: Size, circ: bool) -> Translated<(Option<Stage>, Val)> {
+    indirect_in(t, p, m, size, circ, true)
+}
+
+/// [`indirect`], its plain path's word another page's where `far` ([`data_sized`]: a single operand's), else the fast
+/// path's alone (`Tx::data`: a soft-dual member's, whose word in another page stays the interpreter's).
+fn indirect_in(t: &mut Tx, p: Ptr, m: Modifier, size: Size, circ: bool, far: bool) -> Translated<(Option<Stage>, Val)> {
     let tag = |off: i64| Val::C(super::rows::MMR_TAG | off);
+    let plain = |t: &mut Tx, pg: Val, off: Val| {
+        if far {
+            data_sized(t, pg, off, size)
+        } else {
+            t.data(pg, off)
+        }
+    };
     let (cp, pend) = (t.b.checkpoint(), t.bundle.pending.len());
     let g = stage(t, p, m, size, circ)?;
     let pg = page(t, p)?;
     match (pg, g.offset) {
-        // the MMRs are words 00h-5Fh of every page (`Ea::data_in`): the page need not be known
-        (_, Val::C(off)) if off < i64::from(MMR_END) => return Ok((Some(g), tag(off))),
+        // where the MMRs are in every page, it need not be known
+        (pg, Val::C(off)) if off < i64::from(MMR_END) && mmr_in(t, pg)? => return Ok((Some(g), tag(off))),
         (_, Val::V(_)) if !circ => {
             // the snapshot's pointer reaches an MMR here: try the block specialised to it
             let f = ptr_field(p);
@@ -490,8 +525,10 @@ fn indirect(t: &mut Tx, p: Ptr, m: Modifier, size: Size, circ: bool) -> Translat
                         && off < i64::from(MMR_END)
                     {
                         // the page as the access reads it (the CDP-page tripwire's check)
-                        page(t, p)?;
-                        return Ok((Some(g2), tag(off)));
+                        let pg = page(t, p)?;
+                        if mmr_in(t, pg)? {
+                            return Ok((Some(g2), tag(off)));
+                        }
                     }
                 }
                 // not an MMR at the snapshot either: the plain path (the page formed again: the rollback took its
@@ -500,21 +537,23 @@ fn indirect(t: &mut Tx, p: Ptr, m: Modifier, size: Size, circ: bool) -> Translat
                 t.bundle.pending.truncate(pend);
                 let g = stage(t, p, m, size, circ)?;
                 let pg = page(t, p)?;
-                let a = data_sized(t, pg, g.offset, size)?;
+                let a = plain(t, pg, g.offset)?;
                 return Ok((Some(g), a));
             }
         }
         _ => {}
     }
-    let a = data_sized(t, pg, g.offset, size)?;
+    let a = plain(t, pg, g.offset)?;
     Ok((Some(g), a))
 }
 
 /// A data address for an operand of `size`: a word may lie in another page ([`Tx::data_far`]); a long word only in
-/// the internal RAM (its second half's address is formed from the first's).
+/// the internal RAM (its second half's address is formed from the first's), but for a `dbl(Lmem)` read that takes
+/// both words in one access (`rows::lword`, [`Tx::long_far`]).
 fn data_sized(t: &mut Tx, page: Val, off: Val, size: Size) -> Translated<Val> {
     match size {
         Size::Word => t.data_far(page, off),
+        Size::Long if t.long_far => t.data_far(page, off),
         Size::Long => t.data(page, off),
     }
 }

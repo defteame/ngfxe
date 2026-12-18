@@ -3,8 +3,8 @@
 //! **The IR**: one block of guest code as a small structured program over 64-bit integer variables, which every
 //! executor runs or lowers one to one. What a field, the memory, an attribute or a port is comes from the guest
 //! ([`crate::guest::Guest`]); the examples below are the C55x's. [`Inst::Attr`], [`Inst::Fetched`], [`Inst::Fill`],
-//! [`Inst::PortRead`], [`Inst::PortWrite`], [`Inst::FarRead`] and [`Inst::Cross`] are optional guest services
-//! ([`crate::guest`]), which only the C55x's front end makes.
+//! [`Inst::PortRead`], [`Inst::PortWrite`], [`Inst::FarRead`], [`Inst::FarRead2`], [`Inst::FarWrite`], [`Inst::Cross`]
+//! and [`Inst::Waits`] are optional guest services ([`crate::guest`]), which only the C55x's front end makes.
 //!
 //! - **Values** are `i64`: a constant or a variable. Every variable is defined before it is used: the builder loads
 //!   every field it caches in the prologue.
@@ -190,6 +190,33 @@ pub enum Inst {
         /// The instruction's address (the access's origin).
         at: u32,
     },
+    /// Reads two units outside the fast path's memory in one access through the guest's ports
+    /// ([`crate::guest::Guest::far_read2`]: the C55x's long word at a 23-bit address, its most significant word there
+    /// and its least at the address with bit 0 flipped, both checked before either is read): `dst` the value, the first
+    /// unit in the high half, `ok` the access's code.
+    FarRead2 {
+        /// The value read (32 bits).
+        dst: Var,
+        /// What the access did.
+        ok: Var,
+        /// The first unit's address.
+        word: Val,
+        /// The instruction's address (the access's origin).
+        at: u32,
+    },
+    /// Writes a unit outside the fast path's memory through the guest's ports ([`crate::guest::Guest::far_write`]: the
+    /// C55x's data word at a 23-bit address, refused where the write could meet decoded code or would be more than a
+    /// plain store): `ok` what the access did ([`crate::exec::Access::code`]).
+    FarWrite {
+        /// What the access did.
+        ok: Var,
+        /// The unit's address.
+        word: Val,
+        /// The value.
+        value: Val,
+        /// The instruction's address (the access's origin).
+        at: u32,
+    },
     /// Writes the I/O value at the port ([`crate::guest::Guest::port_write`]): `ok` what the access did
     /// ([`crate::exec::Access::code`]).
     PortWrite {
@@ -231,9 +258,10 @@ pub enum Inst {
         frozen: bool,
     },
     /// The machine's step crossed inside a block ([`crate::exec::cross_in`]), before an I/O instruction past the
-    /// block's first (the C55x's single repeat's iterations): `dst` 1 when the budget's counter `now` is below the
-    /// frame's edge ([`crate::frame::Head::edge`]) or once the run crossed the step there
-    /// ([`crate::guest::Guest::cross_past`]); else 0, and the block leaves before the instruction.
+    /// block's first (the C55x's single repeat's iterations, another page's word read past the block's first bundle):
+    /// `dst` 1 when the budget's counter `now` is below the frame's edge ([`crate::frame::Head::edge`]) or once the run
+    /// crossed the step there ([`crate::guest::Guest::cross_past`]); else 0, and the block leaves before the
+    /// instruction.
     Cross {
         /// 0 or 1.
         dst: Var,
@@ -241,6 +269,36 @@ pub enum Inst {
         now: Val,
         /// The budget counts cycles (the machine's time: a step may be crossed).
         cycles: bool,
+    },
+    /// The waits a bundle's bus access met, taken from the guest's ports in the block
+    /// ([`crate::guest::Guest::waits`]: the C55x's waited end, which then goes on as any end): `dst` the cycles they
+    /// add, rounded as the core rounds a bundle's, or -1 with nothing taken where the bus wants the core back (the block
+    /// leaves as without it).
+    Waits {
+        /// The cycles, or -1.
+        dst: Var,
+    },
+    /// A coprocessor's operation ([`crate::guest::Guest::copr`]; the C55x's `copr()`, TI's hardware extensions): the
+    /// guest's coprocessor runs operation `op` (a constant the guest's front end and helper agree on) on `a`, `b` and
+    /// `c`; `dst` and `dst2` are its two results, `ok` what it did ([`crate::exec::Access::code`]: 0 refused with
+    /// nothing done, 1 done). Its effect is the coprocessor's own state, which no other instruction reads; a front end
+    /// makes it past every guard of its instruction, before any of its writes.
+    #[cfg(feature = "copr")]
+    Copr {
+        /// The first result.
+        dst: Var,
+        /// The second.
+        dst2: Var,
+        /// What it did.
+        ok: Var,
+        /// The operation, the guest's constant.
+        op: u32,
+        /// Its first operand.
+        a: Val,
+        /// Its second.
+        b: Val,
+        /// Its third.
+        c: Val,
     },
     /// `if c != 0 { then } else { otherwise }`.
     If(Val, Vec<Inst>, Vec<Inst>),
@@ -273,9 +331,11 @@ pub struct Func {
     /// Chain points: the exit sites, ascending, whose successor a linking executor ([`crate::exec::Caps::chains`])
     /// may enter from the block's own code; chain point `k` is `chains[k]` (its link, [`crate::exec::Link`]). A block
     /// with no I/O has them at its ends (a computed pc's end once the pc is written). A block with I/O has them only
-    /// when it reaches I/O in its first bundle alone (`front::IoMode::FirstBundle`), and not at the ends a waited
-    /// access leaves by (the dispatcher counts the waits and asks the bus after them); otherwise none (the dispatcher
-    /// holds its successors to the step's edge).
+    /// under the C55x's `front::IoMode::FirstBundle` (its port accesses in its first bundle alone, another page's
+    /// words past it with the step crossed first), and not at the ends a waited access leaves by for the dispatcher (it
+    /// counts the waits and asks the bus after them: always, but where the block takes the waits itself, `Inst::Waits`,
+    /// and the bus does not want the core back); otherwise none (the dispatcher holds its successors to the step's
+    /// edge).
     pub chains: Vec<u16>,
     /// The frame's counter the run's budget counts ([`crate::frame::STEPS`] or [`crate::frame::CYCLES`]): what a chain
     /// point checks against [`crate::frame::Head::budget`].
@@ -316,9 +376,17 @@ impl Inst {
             | Inst::Fetched { dst: d, .. }
             | Inst::Fill { dst: d, .. }
             | Inst::Cross { dst: d, .. }
+            | Inst::Waits { dst: d }
+            | Inst::FarWrite { ok: d, .. }
             | Inst::PortWrite { ok: d, .. } => f(*d),
-            Inst::PortRead { dst, ok, .. } | Inst::FarRead { dst, ok, .. } => {
+            Inst::PortRead { dst, ok, .. } | Inst::FarRead { dst, ok, .. } | Inst::FarRead2 { dst, ok, .. } => {
                 f(*dst);
+                f(*ok);
+            }
+            #[cfg(feature = "copr")]
+            Inst::Copr { dst, dst2, ok, .. } => {
+                f(*dst);
+                f(*dst2);
                 f(*ok);
             }
             Inst::Store(..)
@@ -347,9 +415,13 @@ impl Inst {
             | Inst::Attr(_, a)
             | Inst::PortRead { port: a, .. }
             | Inst::FarRead { word: a, .. }
+            | Inst::FarRead2 { word: a, .. }
             | Inst::Cross { now: a, .. }
             | Inst::If(a, ..) => v(a),
-            Inst::Bin(_, _, a, b) | Inst::Write(a, b, _) | Inst::PortWrite { port: a, value: b, .. } => {
+            Inst::Bin(_, _, a, b)
+            | Inst::Write(a, b, _)
+            | Inst::PortWrite { port: a, value: b, .. }
+            | Inst::FarWrite { word: a, value: b, .. } => {
                 v(a);
                 v(b);
             }
@@ -358,9 +430,16 @@ impl Inst {
                 v(a);
                 v(b);
             }
+            #[cfg(feature = "copr")]
+            Inst::Copr { a, b, c, .. } => {
+                v(a);
+                v(b);
+                v(c);
+            }
             Inst::Load(..)
             | Inst::Fetched { .. }
             | Inst::Fill { .. }
+            | Inst::Waits { .. }
             | Inst::Loop(_)
             | Inst::Continue(_)
             | Inst::Break(_)
@@ -379,9 +458,13 @@ impl Inst {
             | Inst::Attr(_, a)
             | Inst::PortRead { port: a, .. }
             | Inst::FarRead { word: a, .. }
+            | Inst::FarRead2 { word: a, .. }
             | Inst::Cross { now: a, .. }
             | Inst::If(a, ..) => f(a),
-            Inst::Bin(_, _, a, b) | Inst::Write(a, b, _) | Inst::PortWrite { port: a, value: b, .. } => {
+            Inst::Bin(_, _, a, b)
+            | Inst::Write(a, b, _)
+            | Inst::PortWrite { port: a, value: b, .. }
+            | Inst::FarWrite { word: a, value: b, .. } => {
                 f(a);
                 f(b);
             }
@@ -390,9 +473,16 @@ impl Inst {
                 f(a);
                 f(b);
             }
+            #[cfg(feature = "copr")]
+            Inst::Copr { a, b, c, .. } => {
+                f(a);
+                f(b);
+                f(c);
+            }
             Inst::Load(..)
             | Inst::Fetched { .. }
             | Inst::Fill { .. }
+            | Inst::Waits { .. }
             | Inst::Loop(_)
             | Inst::Continue(_)
             | Inst::Break(_)
@@ -583,6 +673,16 @@ mod tests {
                 vec![2],
             ),
             (
+                Inst::FarRead2 {
+                    dst: 1,
+                    ok: 5,
+                    word: Val::V(2),
+                    at: 0,
+                },
+                vec![1, 5],
+                vec![2],
+            ),
+            (
                 Inst::PortWrite {
                     ok: 5,
                     port: Val::V(2),
@@ -621,6 +721,17 @@ mod tests {
                 vec![1],
                 vec![2],
             ),
+            (Inst::Waits { dst: 1 }, vec![1], vec![]),
+            (
+                Inst::FarWrite {
+                    ok: 5,
+                    word: Val::V(2),
+                    value: Val::V(3),
+                    at: 0,
+                },
+                vec![5],
+                vec![2, 3],
+            ),
             (
                 Inst::If(Val::V(2), vec![Inst::Set(6, Val::V(7))], vec![Inst::Exit(1)]),
                 vec![],
@@ -654,6 +765,29 @@ mod tests {
         }
     }
 
+    /// The coprocessor's operation: its two results and its code, in order; its three operands, in order; never a pure
+    /// definition (its effect is the coprocessor's state).
+    #[cfg(feature = "copr")]
+    #[test]
+    fn a_coprocessor_operation_defines_three_and_reads_three() {
+        let mut x = Inst::Copr {
+            dst: 1,
+            dst2: 4,
+            ok: 5,
+            op: 0x2D,
+            a: Val::V(2),
+            b: Val::C(7),
+            c: Val::V(3),
+        };
+        let (mut d, mut u, mut m) = (Vec::new(), Vec::new(), Vec::new());
+        x.for_each_def(|v| d.push(v));
+        x.for_each_use(|v| u.push(v));
+        x.for_each_use_mut(|a| m.push(*a));
+        assert_eq!((d, u), (vec![1, 4, 5], vec![2, 3]));
+        assert_eq!(m, vec![Val::V(2), Val::C(7), Val::V(3)]);
+        assert_eq!(x.pure_def(), None);
+    }
+
     /// A pure definition: its variable; a read that may leave, a port's access, a fill, a crossing and a store not.
     #[test]
     fn a_pure_definition_changes_its_variable_alone() {
@@ -671,7 +805,10 @@ mod tests {
             None,
             None,
             None,
+            None,
             Some(1),
+            None,
+            None,
             None,
             None,
             None,

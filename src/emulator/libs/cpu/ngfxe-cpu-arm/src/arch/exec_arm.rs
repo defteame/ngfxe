@@ -301,6 +301,8 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
     fn mul(&mut self, op: u32, mop: MulOp, s: bool) {
         let rm = self.regs.r[(op & 0xF) as usize];
         let rs = self.regs.r[((op >> 8) & 0xF) as usize];
+        // the multiplier's early termination, by its operand as it was
+        self.extra = ngfxe_isa_arm::arm9::multiplier(rs, ngfxe_isa_arm::arm9::signed(mop));
         let hi_i = ((op >> 16) & 0xF) as usize;
         let lo_i = ((op >> 12) & 0xF) as usize;
         match mop {
@@ -450,14 +452,18 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
         }
     }
 
-    /// Sets a user-bank register.
+    /// Sets a user-bank register; one another mode's bank holds is counted ([`ArchEvents::bank_writes`]).
+    ///
+    /// [`ArchEvents::bank_writes`]: crate::arch::ArchEvents::bank_writes
     #[inline]
     fn set_user_reg(&mut self, i: usize, v: u32) {
         let m = self.regs.bank_mode;
         if (8..=12).contains(&i) && m == mode::FIQ {
             self.regs.banked[0][2 + i - 8] = v;
+            self.bank_writes = self.bank_writes.wrapping_add(1);
         } else if (13..=14).contains(&i) && crate::regs::select_bank(m) != 0 {
             self.regs.banked[0][i - 13] = v;
+            self.bank_writes = self.bank_writes.wrapping_add(1);
         } else {
             self.regs.r[i] = v;
         }
@@ -613,6 +619,7 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
     // --- the coprocessor ----------------------------------------------------------------------------------------
 
     fn mcr(&mut self, op: u32) {
+        self.cp_writes = self.cp_writes.wrapping_add(1);
         let rd = ((op >> 12) & 0xF) as usize;
         let v = self.store_value(rd);
         let privileged = self.privileged();

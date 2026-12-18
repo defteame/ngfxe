@@ -101,7 +101,7 @@ const fn s(
 
 /// The table: first what xtask reads ([`v`], and the slot's mark, which xtask alone sets), then what it sets for the
 /// programs it starts ([`s`]).
-pub(crate) const VARS: [Var; 58] = [
+pub(crate) const VARS: [Var; 59] = [
     // ---- read by xtask
     v(
         AB_CACHE_GB,
@@ -380,6 +380,13 @@ pub(crate) const VARS: [Var; 58] = [
         "its step",
         "the trial builds it",
         "the gateway the step built",
+    ),
+    s(
+        "NGFXE_SAME_CLI",
+        "ngfxe-bench's same",
+        "its step",
+        "the trial fails without it",
+        "the ngfxe (with tiku) the step built, whose runs the bench's must equal",
     ),
     s(
         "NGFXE_DESKTOP_EXE",

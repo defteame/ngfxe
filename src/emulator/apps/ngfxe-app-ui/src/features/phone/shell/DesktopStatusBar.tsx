@@ -11,6 +11,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 
+import { keepDesignators } from "@ngfxe/ui-kit/components/designators";
 import { Tip } from "@ngfxe/ui-kit/components/tooltip";
 import { cn } from "@ngfxe/ui-kit/utils";
 import { DiagSlot, StatusBar } from "../../chrome";
@@ -135,7 +136,7 @@ export function DesktopStatusBar({
     const name = phone.face.names[hover] ?? "";
     const plug = phone.face.kinds[hover] === "plug";
     const keys = bindings?.[name] ?? [];
-    text = `${keyTitle(name)}${plug ? ": plug in or out" : ""}`;
+    text = `${keyTitle(name, phone.face)}${plug ? ": plug in or out" : ""}`;
     tail = keys.length > 0 ? keys.join(", ") : null;
   } else if (phone && soundHeld && phone.options.sound) {
     text = heldHint(touch);
@@ -168,7 +169,7 @@ export function DesktopStatusBar({
           )}
           {text === null ? null : (
             <span className={cn("block min-w-0 truncate", TONE[tone])} data-hint-words="">
-              {text}
+              {keepDesignators(text)}
             </span>
           )}
           {tail === null ? null : (

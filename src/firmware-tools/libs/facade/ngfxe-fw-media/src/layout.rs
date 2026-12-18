@@ -1,26 +1,23 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! Where an image's parts are: the MCU software, the language window, the permanent memory's pages and the sector store,
-//! each found through the firmware in the image itself.
+//! each found through the firmware in the image itself. A little-endian phone's (the 6230's) is linked at 0, and its sector
+//! store is in its NAND, which lies after the NOR in the image.
 
 use core::ops::Range;
 
 use ngfxe_fmt_cnt::BLOCK;
-use ngfxe_fmt_pm::{Geometry, GeometryError};
+use ngfxe_fmt_pm::geometry::Form;
+use ngfxe_fmt_pm::{Geometry, GeometryError, Space};
 use ngfxe_fmt_ppm::Ppm;
 use ngfxe_fw_mcu::DCT4_LINK_BASE;
 use ngfxe_fw_mcu::header::McuHeader;
 use ngfxe_fw_mcu::span::mcu_span;
+use ngfxe_fw_mcu::tiku::header::{marked, parse};
 
-/// The offset of flash address `addr` in an image.
-pub(crate) fn offset(addr: u32) -> Option<usize> {
+/// The offset of flash address `addr` in a big-endian image.
+fn offset(addr: u32) -> Option<usize> {
     usize::try_from(addr.checked_sub(DCT4_LINK_BASE)?).ok()
-}
-
-/// The image range of `len` bytes at flash address `addr`.
-pub(crate) fn range(addr: u32, len: u32) -> Option<Range<usize>> {
-    let at = offset(addr)?;
-    Some(at..at.checked_add(usize::try_from(len).ok()?)?)
 }
 
 /// An image's parts, as ranges of it.
@@ -35,10 +32,79 @@ pub struct Layout {
     /// The area of a sector store, from its first block to the permanent memory: the 3220's. A store in use takes blocks
     /// past its last one.
     pub sectors: Option<Range<usize>>,
+    /// The NAND, where the image goes on past its NOR: the permanent memory's pages are the NOR's last.
+    pub nand: Option<Range<usize>>,
+    /// The flash address of the image's first byte.
+    pub base: u32,
 }
 
 impl Layout {
-    /// The parts of `nor`, a whole NOR image.
+    /// The parts of `image`, a phone's NOR of either byte order, and after it its NAND where it has one.
+    ///
+    /// # Errors
+    /// [`GeometryError`] when no firmware in it names the permanent memory's pages.
+    pub fn find(image: &[u8]) -> Result<Layout, GeometryError> {
+        if marked(image) {
+            Layout::little(image)
+        } else {
+            Layout::of(image)
+        }
+    }
+
+    /// The parts of `image`, a little-endian one: its MCU software ends with its header's window.
+    fn little(image: &[u8]) -> Result<Layout, GeometryError> {
+        let end = parse(image).window.and_then(|[_, end]| usize::try_from(end).ok());
+        let mcu = 0..end.map_or(image.len(), |e| e.min(image.len()));
+        let geometry = Geometry::locate_as(Form::LITTLE, image.get(mcu.clone()).unwrap_or_default())?;
+        let pages = geometry.device(0).into_iter();
+        let nor = pages.filter_map(|p| usize::try_from(p.addr.checked_add(p.sector)?).ok());
+        let nand = nor.max().filter(|end| *end < image.len()).map(|end| end..image.len());
+        // the pack is in the first block past the software
+        let window = mcu
+            .end
+            .checked_next_multiple_of(BLOCK)
+            .and_then(|at| Some(at..at.checked_add(Ppm::parse(image.get(at..)?).ok()?.len()?)?));
+        Ok(Layout {
+            mcu,
+            window,
+            geometry,
+            sectors: None,
+            nand,
+            base: 0,
+        })
+    }
+
+    /// The parts of a NAND of `len` bytes without its NOR.
+    pub(crate) const fn nand_alone(len: usize) -> Layout {
+        Layout {
+            mcu: 0..0,
+            window: None,
+            geometry: Geometry::none(Form::LITTLE),
+            sectors: None,
+            nand: Some(0..len),
+            base: 0,
+        }
+    }
+
+    /// Whether `image` is a little-endian phone's, whose Gallery is in a NAND.
+    #[must_use]
+    pub fn little_endian(image: &[u8]) -> bool {
+        marked(image)
+    }
+
+    /// The flash of `image`, the one this is the layout of.
+    #[must_use]
+    pub fn space<'a>(&self, image: &'a [u8]) -> Space<'a> {
+        Space::of(self.geometry.form.order, self.base, image)
+    }
+
+    /// The image range of `len` bytes at flash address `addr`.
+    pub(crate) fn range(&self, addr: u32, len: u32) -> Option<Range<usize>> {
+        let at = usize::try_from(addr.checked_sub(self.base)?).ok()?;
+        Some(at..at.checked_add(usize::try_from(len).ok()?)?)
+    }
+
+    /// The parts of `nor`, a whole big-endian NOR image.
     ///
     /// # Errors
     /// [`GeometryError`] when no firmware in it names the permanent memory's pages.
@@ -58,6 +124,8 @@ impl Layout {
             window,
             geometry,
             sectors,
+            nand: None,
+            base: DCT4_LINK_BASE,
         })
     }
 }

@@ -17,7 +17,8 @@ fn gain_increases_at_each_setting_in_both_bands() {
     let words = [0x0225, 0x0025, 0x004D, 0x8225, 0x8025, 0x804D, 0x80D9, 0x8119, 0x8019];
     for (band, expected) in [
         (Band::Gsm900, [-10, 0, 10, 15, 25, 35, 45, 55, 65]),
-        (Band::Dcs1800, [-10, 0, 10, 20, 30, 40, 50, 60, 70]),
+        // the DSP's own DCS1800 table: the LNA's step is 25 dB there too
+        (Band::Dcs1800, [-10, 0, 10, 15, 25, 35, 45, 55, 65]),
     ] {
         assert_eq!(words.map(|w| gain_db(band, w)), expected.map(Some));
         assert_eq!(words.map(|w| gain_db(band, w & !1)), expected.map(Some));

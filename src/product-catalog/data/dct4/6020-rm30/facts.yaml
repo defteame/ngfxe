@@ -508,10 +508,17 @@ silicon:
       evidence: "[C:fw]"
       source: "prior:matrix: 02-rm30-parts p. 11, 18, 20"
       note: "the two documents differ"
+    - value: "the board's photo: D2800 is marked UPP8430E"
+      evidence: "[C:fw]"
+      source: "doc:rm30/Schematics 2.0 2005-02-11 p. 9"
     - value: "by the images: the containers accept the ASIC ids 1130 1131 2140 2141 2142 2143 3160 3161"
       evidence: "[C:fw]"
       source: "census:dct4 ASIC ids"
       note: "which id is which die is not in the images"
+    - value: "ASIC id 2142 for the fitted v4.3: of the v4 ids the builds' own table of dies holds 2141, 2140 and 2142 only, and Nokia's service software names them v4.0, v4.1, and v4.2 or v4.3"
+      evidence: "[D]"
+      source: "survey:6020 (the table in seven builds, 03.52 to 05.22)"
+      note: "one read of the id on a phone would settle it"
   arm_core:
     - value: "MCU \"based on ARM7 RISC MCU core\", max 50 MHz"
       evidence: "[C:fw]"
@@ -585,6 +592,10 @@ parts:
     - value: "ITU-T keypad as a 5x4 UPP matrix + 3 directly connected lines (COL5 on GENIO0); 5-way joystick, volume keys, PoC key"
       evidence: "[C:fw]"
       source: "doc:rm30/07-rm30-sysmod p. 30; 01-rm30-general p. 7"
+    - value: "the matrix of ROW0-ROW4 by COL1-COL4 holds the digits, the soft keys, Send, End, Up and Down, and on ROW0 volume up (COL4, S2300) and volume down (COL1, S2301); the stick's Left grounds ROW5, its Right COL0 and its centre GENIO 0; the push-to-talk key (S2302) grounds GENIO 2"
+      evidence: "[C:fw]"
+      source: "doc:rm30/Schematics 2.0 2005-02-11 p. 7; survey:6020 (the builds' key table, and each key pressed on 05.22)"
+      note: "the drawing prints 5 where the 3 key is"
     - value: "by the images: the keypad driver kbd_genio"
       evidence: "[C:fw]"
       source: "census:dct4 flash, names and platform"
@@ -605,9 +616,13 @@ parts:
     evidence: "[C:fw]"
     source: "doc:rm30/01-rm30-general p. 7"
   irda:
-    value: "IR module RPM960F-H7 (N2600), SIR/MIR, 9600 bit/s .. 1.152 Mbit/s"
-    evidence: "[C:fw]"
-    source: "doc:rm30/07-rm30-sysmod p. 32; prior:matrix"
+    - value: "IR module RPM960F-H7 (N2600), SIR/MIR, 9600 bit/s .. 1.152 Mbit/s"
+      evidence: "[C:fw]"
+      source: "doc:rm30/07-rm30-sysmod p. 32; prior:matrix"
+    - value: "a CIM-51M5-T drawn at N2600, its shutdown on GENIO 10, active high; the special handling bulletin lists a CIM-51M5"
+      evidence: "[C:fw]"
+      source: "doc:rm30/Schematics 2.0 2005-02-11 p. 5; doc:rm30/07-rm30-sysmod p. 32; doc:rm30/Service Bulletins/rm30-007"
+      note: "the documents differ on the maker"
   usb:
     value: "none listed"
     evidence: "[C:fw]"
@@ -629,9 +644,9 @@ parts:
     evidence: "[C:fw]"
     source: "doc:rm30/01-rm30-general p. 7"
   battery:
-    value: null
-    evidence: "[U]"
-    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+    value: "BL-5B Li-ion, 760 mAh; its BSI resistor 75 kOhm; an NTC on the PWB gives the battery's temperature"
+    evidence: "[C:fw]"
+    source: "doc:rm30/07-rm30-sysmod p. 21"
   unusual:
     value: "EDGE; PoC key; the system chapter's feature list repeats the 3220's (grips, FCI) while the general chapter lists IR, PoC and RTC battery"
     evidence: "[C:fw]"
@@ -751,6 +766,10 @@ hardware:
     basis: "documents"
     from:
       - "parts.irda"
+  - item: "ir-other"
+    basis: "documents"
+    from:
+      - "parts.irda"
   - item: "led-driver"
     basis: "documents"
     from:
@@ -763,6 +782,10 @@ hardware:
     basis: "documents"
     from:
       - "memory.flash"
+  - item: "battery-bl5b"
+    basis: "documents"
+    from:
+      - "parts.battery"
   - item: "arm7tdmi-be32"
     basis: "firmware"
     from:
@@ -787,6 +810,11 @@ open_questions:
       record: "UPP8M v4.3 in the parts list (the matrix, prior:work)"
       finding: "'UPP8M V4.2E' in the system chapter's key-component table"
       source: "reading:dct4: 07-rm30-sysmod p. 15"
+    - about: "parts.irda"
+      kind: "documents"
+      record: "RPM960F-H7 in the parts list (the matrix)"
+      finding: "a CIM-51M5-T in the schematics, a CIM-51M5 in the special handling bulletin"
+      source: "doc:rm30/Schematics 2.0 2005-02-11 p. 5; doc:rm30/Service Bulletins/rm30-007"
     - about: "identity.label"
       kind: "record"
       record: "DCT-4 (prior:work keeps 'DCT-4.5' for TIKU; prior:matrix labels it 'DCT4')"
@@ -811,7 +839,7 @@ sources:
       first_version: "03.52"
       last_version: "05.22"
   documents:
-    - "doc:rm30: L3 L4 Issue 1 2005-01 (general, sysmod; parts via the matrix)"
+    - "doc:rm30: L3 L4 Issue 1 2005-01 (general, sysmod; parts via the matrix), Schematics 2.0 2005-02-11, Service Bulletins (rm30-007)"
   documents_status: null
   web:
     - key: "nokia-2004-11-02-d"

@@ -98,11 +98,11 @@ fn pm_of(r: &BuildRecipe) -> &str {
     r.pm.as_deref().unwrap_or_default()
 }
 
-/// Whether `r`'s procedure lays its die at once, with no extraction: the image lay (`dct4-image`) and an early package's
-/// (`dct4-ppm`).
+/// Whether `r`'s procedure lays its die at once, with no extraction: the image lay (`dct4-image`), an early package's
+/// (`dct4-ppm`) and a Series 30 one's (`dct4-s30`).
 fn laid_at_once(r: &BuildRecipe) -> bool {
-    use ngfxe_emu_factory::procedure::{dct4_image, dct4_ppm};
-    [dct4_image::PROCEDURE, dct4_ppm::PROCEDURE].contains(&r.procedure)
+    use ngfxe_emu_factory::procedure::{dct4_image, dct4_ppm, dct4_s30};
+    [dct4_image::PROCEDURE, dct4_ppm::PROCEDURE, dct4_s30::PROCEDURE].contains(&r.procedure)
 }
 
 // ---------------------------------------------------------------------------------------------------------------

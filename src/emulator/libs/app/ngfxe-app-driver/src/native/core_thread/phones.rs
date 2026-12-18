@@ -69,6 +69,7 @@ pub(super) fn facts(roots: &Roots, found: &Found, defaults: &PhoneOptions) -> (V
             die,
             options: dir.options(defaults),
             snapshots: snapshot_count(&dir),
+            cards: dir.card_slot(),
         });
     }
     let images = found
@@ -84,6 +85,18 @@ pub(super) fn facts(roots: &Roots, found: &Found, defaults: &PhoneOptions) -> (V
             } else {
                 ImageSource::File
             },
+            // a medium lying beside it (the 6230's NAND beside its NOR), where a session reads it
+            media: ngfxe_app_model::store::layout::MEDIA_BESIDE_IMAGE
+                .iter()
+                .find_map(|slot| {
+                    std::fs::metadata(ngfxe_emu_session::open::media::beside(
+                        &i.path.display().to_string(),
+                        slot,
+                    ))
+                    .ok()
+                    .filter(std::fs::Metadata::is_file)
+                    .map(|m| m.len())
+                }),
             img: i.clone(),
         })
         .collect();
@@ -286,7 +299,7 @@ impl Core {
         self.phones_changed(Some(cards::phone_key(&to.slug())));
     }
 
-    /// `remove` of a phone's key: its folder, all of it (not while it runs).
+    /// `remove` of a phone's key: its folder, all of it (not while it runs), and its translators' stores.
     pub(super) fn remove_phone(&mut self, key: &str) {
         let Some(dir) = self.phone_dir(key).filter(|d| d.path.is_dir()) else {
             return self.notice(Notice::error(format!("{key} is not a phone")));
@@ -297,6 +310,19 @@ impl Core {
         let _ = self.services.keeper.flush(KEEPER_WAIT);
         if let Err(e) = std::fs::remove_dir_all(&dir.path) {
             self.notice(Notice::not_deleted(NotDeleted::Phone(e.to_string())));
+        } else {
+            // its translators' stores once it is gone, every version's: no phone takes them now (one that does not go
+            // is a leftover)
+            let phone = dir.slug();
+            for e in std::fs::read_dir(self.roots.xlat_stores())
+                .into_iter()
+                .flatten()
+                .flatten()
+            {
+                if ngfxe_app_shell::xlat_store::of_phone(&e.file_name().to_string_lossy(), &phone) {
+                    let _ = std::fs::remove_file(e.path());
+                }
+            }
         }
         self.phones_changed(None);
     }
@@ -427,7 +453,8 @@ impl Core {
 
 /// The start die a snapshot names (`ngfxe_app_shell::startdie`): among the folder's replays' start dies, newest first,
 /// then the image, the one whose hash the snapshot's head holds; `None` when none matches or the snapshot does not read
-/// (the launch then falls back as both hosts do: `ngfxe_app_shell::launch::snapshot_from`).
+/// (the launch then falls back as both hosts do: `ngfxe_app_shell::launch::snapshot_from`). Of two that are the same die, the one
+/// with the snapshot's memory card beside it, or with none.
 pub(super) fn snapshot_named(dir: &PhoneDir, snap: &Path, image: &Path) -> Option<PathBuf> {
     use std::io::Read as _;
     let mut head = [0u8; snapshot::HEAD];
@@ -435,7 +462,42 @@ pub(super) fn snapshot_named(dir: &PhoneDir, snap: &Path, image: &Path) -> Optio
         .and_then(|mut f| f.read_exact(&mut head))
         .ok()
         .and_then(|()| snapshot::die_of(&head))?;
-    ngfxe_app_shell::native::launch::start_die(&dir.replays(), image, die).map(|(p, _)| p)
+    let find = |fits: &dyn Fn(&Path) -> bool| {
+        let found = ngfxe_app_shell::native::launch::start_die(&dir.replays(), image, die, fits);
+        found.map(|(p, _)| p)
+    };
+    let with_card = || {
+        // only a phone of several media may have a card in
+        let several = snapshot::d4sn::version_of(&head) == Some(snapshot::d4sn::VERSION_4);
+        let file = several.then(|| std::fs::read(snap).ok()).flatten()?;
+        find(&|die| {
+            use ngfxe_emu_session::open::media::{MMC, beside};
+            // a replay's card is kept packed beside its name, as its die is
+            let at = beside(&die.display().to_string(), MMC);
+            let card = ngfxe_app_shell::native::launch::read_from(Path::new(&at)).ok();
+            snapshot::card_fits(&file, card.as_deref())
+        })
+    };
+    with_card().or_else(|| find(&|_| true))
+}
+
+/// The start the snapshot `snap` was taken on (`ngfxe_app_shell::startdie::Start`): the die its head names
+/// (`ngfxe_emu_session::snapshot::die_of`), and for a phone of several media the memory card it was laid with, which
+/// its `mmc.medium` records (`snapshot::card_of`: the snapshot read whole); `None` where it does not read.
+pub(super) fn start_of(snap: &Path) -> Option<ngfxe_app_shell::startdie::Start> {
+    use std::io::Read as _;
+    let mut head = [0u8; snapshot::HEAD];
+    let die = std::fs::File::open(snap)
+        .and_then(|mut f| f.read_exact(&mut head))
+        .ok()
+        .and_then(|()| snapshot::die_of(&head))?;
+    let several = snapshot::d4sn::version_of(&head) == Some(snapshot::d4sn::VERSION_4);
+    let card = if several {
+        snapshot::card_of(&std::fs::read(snap).ok()?)
+    } else {
+        None
+    };
+    Some(ngfxe_app_shell::startdie::Start { die, card })
 }
 
 /// The firmware this ngfxe runs and builds: the factory's table as the protocol carries it (`cargo xtask gen ts` holds

@@ -17,20 +17,26 @@
 //! predecessor's answers still in flight, as two executors of one guest would take each other's, and run a block made
 //! from other code at the pc of its own making.
 //!
+//! **Warming** (a hook that has `warm` and `warmed`): `warm(ticket, bytes, channel)` hands a module the host would
+//! compile over to a maker, which compiles it, calls each of its functions once with the warming entry
+//! ([`crate::lower::WARM_ENTRY`]) and sends the compiled `WebAssembly.Module` back; `warmed(channel)` gives
+//! `[ticket, module]` (`module` null where the maker could not) or `undefined`. A hook without them warms nothing.
+//!
 //! Calls into JavaScript alone: nothing here is part of the argument `js`'s `unsafe` rests on.
 
 use alloc::vec::Vec;
 
-use js_sys::{Array, Function, Object, Reflect, Uint8Array};
+use js_sys::{Array, Function, Object, Reflect, Uint8Array, WebAssembly};
 use wasm_bindgen::{JsCast, JsValue};
 
-/// The second worker's hook `ngfxeXlatMaker`: the object, its `post`, `take` and `close`, and the channel it opened for
-/// this host.
+/// The second worker's hook `ngfxeXlatMaker`: the object, its `post`, `take` and `close`, its `warm` and `warmed` where
+/// it has them, and the channel it opened for this host.
 pub(crate) struct MakerHook {
     obj: Object,
     post: Function,
     take: Function,
     close: Option<Function>,
+    warm: Option<(Function, Function)>,
     channel: JsValue,
 }
 
@@ -55,9 +61,39 @@ impl MakerHook {
             post: f("post")?,
             take: f("take")?,
             close: f("close"),
+            warm: f("warm").zip(f("warmed")),
             obj,
             channel,
         })
+    }
+
+    /// Whether the hook warms modules (`warm` and `warmed`) and a maker still works.
+    pub(crate) fn warms(&self) -> bool {
+        self.warm.is_some() && self.alive()
+    }
+
+    /// A module handed over to be compiled and warmed on this host's channel (`warm`): whether a maker took it.
+    pub(crate) fn warm(&self, ticket: u32, module: &[u8]) -> bool {
+        let Some((warm, _)) = &self.warm else {
+            return false;
+        };
+        let bytes = Uint8Array::from(module);
+        warm.call3(&self.obj, &JsValue::from(ticket), &bytes, &self.channel)
+            .is_ok_and(|v| v.is_truthy())
+    }
+
+    /// A warmed module on this host's channel (`warmed`): its ticket and the compiled module (none where the maker
+    /// could not compile or warm it, or stopped), or none yet.
+    pub(crate) fn warmed(&self) -> Option<(u32, Option<WebAssembly::Module>)> {
+        let (_, warmed) = self.warm.as_ref()?;
+        let got = warmed.call1(&self.obj, &self.channel).ok()?;
+        if !Array::is_array(&got) {
+            return None;
+        }
+        let a: Array = got.unchecked_into();
+        let ticket = a.get(0).as_f64()? as u32;
+        let module = a.get(1).dyn_into::<WebAssembly::Module>().ok();
+        Some((ticket, module))
     }
 
     /// The host gone (`close`): the hook drops its channel's answers, those still to come too.

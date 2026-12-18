@@ -56,7 +56,15 @@ export interface Remote extends Sized {
   mirrors?: string[];
 }
 
-/** One pre-built image, as the manifest lists it. */
+/** One of an image's other media (`Medium`): the file beside its die (`final.nand`), its bytes and where they come
+ *  from. */
+export interface Medium {
+  name: string;
+  image: Sized;
+  file: Remote;
+}
+
+/** One pre-built image, as the manifest lists it, or a registry's index for one of more than one medium. */
 export interface Image {
   id: string;
   build: string;
@@ -75,6 +83,10 @@ export interface Image {
   stamp: Remote | null;
   /** The entry's notes (an addition to /1): empty when it has none, or when they are not one line of text. */
   notes: string;
+  /** Its other media; empty for a die of one medium, every image of a manifest. */
+  media: Medium[];
+  /** The lay procedure that made a die of more than one medium (`Ours`' lays); empty for one of one medium. */
+  procedure: string;
 }
 
 /** A manifest. */
@@ -89,6 +101,23 @@ export interface Manifest {
 export interface This {
   factory: number;
   machine_behaviour: number;
+}
+
+/** A lay procedure with a pair of its own (`offer::Lay`). */
+export interface Lay extends This {
+  procedure: string;
+}
+
+/** What this ngfxe makes every die with (`offer::Ours`): one pair for the images of one medium, and one for each lay
+ *  with its own. A page that offers no such lay's phones names none, and is offered none of their images. */
+export interface Ours extends This {
+  lays?: readonly Lay[];
+}
+
+/** What a reader takes of a registry (`listing::Reads`): its ngfxe version, and the lays whose dies it runs. */
+export interface Reads {
+  version: string;
+  lays: readonly Lay[];
 }
 
 /** What the die cache holds of an image's build at its factory revision. */
@@ -123,6 +152,8 @@ export interface Row {
   fit: Fit;
   /** The offer's notes on it (empty: none). */
   notes: string;
+  /** How many other media its die has; left out for none. */
+  media?: number;
 }
 
 /** The rows of one model. */
@@ -139,6 +170,19 @@ export interface Group {
 /** An image's file name in a published folder. */
 export const fileName = (id: string): string => `${id}.nor.gz`;
 
+/** The file name in a published folder of the medium `ext` (`nand`) of an image. */
+export const mediumFileName = (id: string, ext: string): string => `${id}.${ext}.gz`;
+
+/** `medium_ext`: the own name of a medium kept beside a die as `name` (`final.nand`: `nand`), null for a name that is
+ *  not one beside the die. */
+export function mediumExt(name: string): string | null {
+  const ext = /^final\.([a-z0-9]{1,16})$/.exec(name)?.[1];
+  return ext === undefined || ext === "nor" ? null : ext;
+}
+
+/** The most other media of an image. */
+export const MEDIA_MAX = 3;
+
 function checkRemote(what: string, r: Remote, max: number): string | null {
   if (!registry.isUrl(r.url)) {
     return `${what}.url \`${r.url}\` is neither a plain relative path nor an http(s) URL`;
@@ -151,6 +195,58 @@ function checkRemote(what: string, r: Remote, max: number): string | null {
   }
   return null;
 }
+
+/** A medium and its gzip member checked; `at` before their fields' names (empty for the die's own). */
+function checkMember(at: string, image: Sized, file: Remote): string | null {
+  if (image.size === 0 || image.size > IMAGE_MAX) {
+    return `${at}image.size ${image.size} is not 1 to ${IMAGE_MAX} bytes`;
+  }
+  if (!registry.isSha256(image.sha256)) {
+    return `${at}image.sha256 is not 64 lower-case hex digits`;
+  }
+  const bad = checkRemote(`${at}file`, file, FILE_MAX);
+  if (bad !== null) {
+    return bad;
+  }
+  if (file.encoding !== GZIP) {
+    const enc = file.encoding === null ? "None" : `Some(${debugStr(file.encoding)})`;
+    return `${at}file.encoding is ${enc}; ${SCHEMA} files are \`${GZIP}\``;
+  }
+  return null;
+}
+
+/** An image's other media checked: at most [[MEDIA_MAX]], each beside the die under a name of its own, with the lay that
+ *  made the die and the stamp that names them all. */
+function checkMedia(img: Image): string | null {
+  if (img.media.length === 0) {
+    return null;
+  }
+  if (img.media.length > MEDIA_MAX) {
+    return `it has ${img.media.length} other media: at most ${MEDIA_MAX}`;
+  }
+  for (const [i, m] of img.media.entries()) {
+    if (mediumExt(m.name) === null) {
+      return `medium \`${m.name}\` is not a name beside the die (\`final.nand\`)`;
+    }
+    if (img.media.slice(0, i).some((o) => o.name === m.name)) {
+      return `medium \`${m.name}\` is listed twice`;
+    }
+    const bad = checkMember(`${m.name}.`, m.image, m.file);
+    if (bad !== null) {
+      return bad;
+    }
+  }
+  if (!registry.isSafeName(img.procedure)) {
+    return `procedure \`${img.procedure}\` is not a safe name`;
+  }
+  return img.stamp === null ? "it has no stamp: a die of more than one medium has one" : null;
+}
+
+/** What an image's die is in all, every medium of it. */
+export const imageSize = (img: Image): number => img.media.reduce((n, m) => n + m.image.size, img.image.size);
+
+/** What comes down for it: its members. */
+export const downloadSize = (img: Image): number => img.media.reduce((n, m) => n + m.file.size, img.file.size);
 
 /** `Image::check`: why an entry is refused, or null. */
 export function checkImage(img: Image): string | null {
@@ -185,19 +281,9 @@ export function checkImage(img: Image): string | null {
   if (img.factory === 0 || img.machine_behaviour === 0) {
     return "factory and machine_behaviour are counted from 1";
   }
-  if (img.image.size === 0 || img.image.size > IMAGE_MAX) {
-    return `image.size ${img.image.size} is not 1 to ${IMAGE_MAX} bytes`;
-  }
-  if (!registry.isSha256(img.image.sha256)) {
-    return "image.sha256 is not 64 lower-case hex digits";
-  }
-  const file = checkRemote("file", img.file, FILE_MAX);
-  if (file !== null) {
-    return file;
-  }
-  if (img.file.encoding !== GZIP) {
-    const enc = img.file.encoding === null ? "None" : `Some(${debugStr(img.file.encoding)})`;
-    return `file.encoding is ${enc}; ${SCHEMA} files are \`${GZIP}\``;
+  const member = checkMember("", img.image, img.file) ?? checkMedia(img);
+  if (member !== null) {
+    return member;
   }
   if (img.stamp !== null) {
     const stamp = checkRemote("stamp", img.stamp, STAMP_MAX);
@@ -334,6 +420,9 @@ function imageOf(i: number, v: unknown): Image {
     file: f.remote("file"),
     stamp: f.optRemote("stamp"),
     notes: notesOf(f.opt("notes")),
+    // a manifest's images are of one medium each
+    media: [],
+    procedure: "",
   };
 }
 
@@ -408,6 +497,9 @@ export function readManifest(bytes: Uint8Array): Manifest {
 
 // ---- the offer (offer.rs)
 
+/** `Ours::of`: the pair an image is judged by, its lay's where it names one. */
+export const oursOf = (ours: Ours, img: Image): This => ours.lays?.find((l) => l.procedure === img.procedure) ?? ours;
+
 /** `Row::of`: an image's row; the factory revision decides the fit before the machine behaviour. */
 export function rowOf(img: Image, ours: This, local: Local): Row {
   const fit: Fit =
@@ -429,11 +521,12 @@ export function rowOf(img: Image, ours: This, local: Local): Row {
     factory: img.factory,
     machine_behaviour: img.machine_behaviour,
     made: img.made,
-    size: img.image.size,
-    download: img.file.size,
+    size: imageSize(img),
+    download: downloadSize(img),
     local,
     fit,
     notes: img.notes,
+    ...(img.media.length === 0 ? {} : { media: img.media.length }),
   };
 }
 
@@ -463,6 +556,10 @@ export function note(r: Row): string | null {
     case "same":
       return null;
     case "other-factory":
+      // one of more than one medium goes to this ngfxe's own folder
+      if (r.media !== undefined) {
+        return `made by factory revision ${r.fit.theirs}; this ngfxe's is ${r.fit.ours}: it runs, and this ngfxe's factory would make it anew`;
+      }
       return `made by factory revision ${r.fit.theirs}; this ngfxe's is ${r.fit.ours} (kept in its own r${r.fit.theirs} folder)`;
     case "other-machine":
       return `made by machine behaviour ${r.fit.theirs}; this ngfxe's is ${r.fit.ours}: it runs, and this ngfxe's factory would make it anew`;
@@ -512,10 +609,10 @@ const cmpNum = (a: number, b: number): number => (a === b ? 0 : a < b ? -1 : 1);
 
 /** `offer::offer`: per model, by name; each model's rows by board, firmware, then the newest factory revision and
  *  machine behaviour, then id. */
-export function offer(m: Manifest, ours: This, local: (img: Image) => Local): Group[] {
+export function offer(m: Manifest, ours: Ours, local: (img: Image) => Local): Group[] {
   const groups: Group[] = [];
   for (const img of m.images) {
-    const row = rowOf(img, ours, local(img));
+    const row = rowOf(img, oursOf(ours, img), local(img));
     const g = groups.find((x) => x.model === img.model && x.product === img.product);
     if (g) {
       g.rows.push(row);
@@ -566,14 +663,36 @@ export function progressText(done: number, total: number): string {
 
 // ---- the die cache's layout (cache.rs)
 
-/** Where an image's die goes, below the cache's `dies/`: exactly where the factory would have put it. */
-export const imageDie = (img: Pick<Image, "build" | "factory">): string => `${img.build}/r${img.factory}/final.nor`;
+/** What an image, or its row, says of where its die goes. */
+interface Placed {
+  build: string;
+  factory: number;
+  media?: number | readonly unknown[];
+}
+
+/** The folder an image goes to, below the cache's `dies/`: exactly where the factory would have put it. One of one
+ *  medium to its own revision's; one of more than one to the factory's (`rev`, this ngfxe's factory revision), where the
+ *  person's own build of the firmware is. */
+export function imageDir(img: Placed, rev: number): string {
+  const others = typeof img.media === "object" ? img.media.length : (img.media ?? 0);
+  return `${img.build}/r${others === 0 ? img.factory : rev}`;
+}
+
+/** Where its die goes. */
+export const imageDie = (img: Placed, rev: number): string => `${imageDir(img, rev)}/final.nor`;
+
+/** Where one of its other media goes: beside its die. */
+export const imageMedium = (img: Placed, m: Medium, rev: number): string => `${imageDir(img, rev)}/${m.name}`;
 
 /** Where its stamp goes. */
-export const imageStamp = (img: Image): string => `${img.build}/r${img.factory}/stamp.json`;
+export const imageStamp = (img: Placed, rev: number): string => `${imageDir(img, rev)}/stamp.json`;
 
 /** Where its file waits while it comes down. */
 export const partialOf = (img: Image): string => `.partial/${fileName(img.id)}.part`;
+
+/** Where the file of one of its other media waits while it comes down. */
+export const mediumPartial = (img: Image, m: Medium): string =>
+  `.partial/${mediumFileName(img.id, mediumExt(m.name) ?? "")}.part`;
 
 // ---- what came down (verify.rs, gzip.rs)
 
@@ -729,23 +848,54 @@ export async function gunzip(gz: Uint8Array, limit: number): Promise<Uint8Array>
 
 /** `verify::open_image`: the die out of what came down, or why not. The die itself is taken only when it is exactly
  *  the manifest's (a server that sent the member with `Content-Encoding: gzip`, which `fetch` honours unasked). */
-export async function openImage(img: Image, got: Uint8Array): Promise<{ die: Uint8Array } | { error: string }> {
+export const openImage = (img: Image, got: Uint8Array): Promise<{ die: Uint8Array } | { error: string }> =>
+  openMember("image file", "die", img.image, img.file, got);
+
+/** `verify::open_medium`: one of an image's other media out of what came down for it, checked as the die is. */
+export const openMedium = (m: Medium, got: Uint8Array): Promise<{ die: Uint8Array } | { error: string }> =>
+  openMember("other medium's file", "other medium", m.image, m.file, got);
+
+/** A member's content, or why not; the file and what it holds by their names in the words. */
+async function openMember(
+  fileWords: string,
+  imageWords: string,
+  image: Sized,
+  file: Remote,
+  got: Uint8Array,
+): Promise<{ die: Uint8Array } | { error: string }> {
   const n = got.length;
-  if (n === img.image.size && n !== img.file.size && (await sha256Hex(got)) === img.image.sha256) {
+  if (n === image.size && n !== file.size && (await sha256Hex(got)) === image.sha256) {
     return { die: got };
   }
-  const file = await check("image file", img.file.size, img.file.sha256, got);
-  if (file !== null) {
-    return { error: file };
+  const why = await check(fileWords, file.size, file.sha256, got);
+  if (why !== null) {
+    return { error: why };
   }
   let die: Uint8Array;
   try {
-    die = await gunzip(got, img.image.size);
+    die = await gunzip(got, image.size);
   } catch (e) {
     return { error: `the image file does not inflate: ${errorText(e)}` };
   }
-  const bad = await check("die", img.image.size, img.image.sha256, die);
+  const bad = await check(imageWords, image.size, image.sha256, die);
   return bad === null ? { die } : { error: bad };
+}
+
+/** `stamps_media`: whether a stamp's `die.media` (`named`) lists exactly the media `want`, each by its own name (the last
+ *  part of its slot), size and SHA-256. */
+function stampsMedia(named: unknown, want: readonly Medium[]): boolean {
+  const list: unknown[] = Array.isArray(named) ? named : [];
+  const is = (s: unknown, m: Medium): boolean => {
+    if (!isObject(s)) return false;
+    const slot = typeof s.slot === "string" ? s.slot : "";
+    const image = isObject(s.image) ? s.image : {};
+    return (
+      mediumExt(m.name) === slot.slice(slot.lastIndexOf(".") + 1) &&
+      image.size === m.image.size &&
+      image.sha256 === m.image.sha256
+    );
+  };
+  return list.length === want.length && want.every((m) => list.some((s) => is(s, m)));
 }
 
 /** `verify::check_stamp`: why a factory stamp does not come with `img`, or null. */
@@ -782,6 +932,8 @@ export async function checkStamp(img: Image, stamp: Uint8Array): Promise<string 
     ["machine behaviour", num(["key", "machine"]) === img.machine_behaviour],
     ["die's SHA-256", text(["die", "image", "sha256"]) === img.image.sha256],
     ["die's size", num(["die", "image", "size"]) === img.image.size],
+    // an image of one medium is held to what it always was: what else its stamp says is the factory's
+    ["list of other media", img.media.length === 0 || stampsMedia(at(["die", "media"]), img.media)],
   ];
   const bad = facts.find(([, ok]) => !ok);
   return bad ? words(`its ${bad[0]} is not the entry's`) : null;
@@ -853,8 +1005,13 @@ export function resolve(manifest: string, reference: string): { url: string } | 
 
 // ---- what a source offers (listing.rs): a registry's flash images, or a manifest as it is
 
-/** The kind this twin reads. */
+/** The kind of a die of one medium. */
 export const KIND = "flash-image/1";
+/** The kind of a die of more than one medium, read by a page that runs its lay. */
+export const KIND_MEDIA = "flash-image/2";
+
+/** The kinds a reader reads (`Reads::kinds`). */
+const kindsOf = (reads: Reads): string[] => (reads.lays.length === 0 ? [KIND] : [KIND, KIND_MEDIA]);
 
 /** What a source offers (`Listing`). */
 export interface Listing {
@@ -865,9 +1022,9 @@ export interface Listing {
   skipped: string[];
 }
 
-/** `Listing::parts`: the parts still to read, those that may hold flash images. */
-export const partsOf = (l: Listing): registry.PartRef[] =>
-  l.index === null ? [] : l.index.parts.filter((p) => registry.mayHold(p, [KIND]));
+/** `Listing::parts`: the parts still to read, those that may hold flash images `reads` reads. */
+export const partsOf = (l: Listing, reads: Reads): registry.PartRef[] =>
+  l.index === null ? [] : l.index.parts.filter((p) => registry.mayHold(p, kindsOf(reads)));
 
 /** A `data` field that is a string, or the words (thrown). */
 function dataText(d: Record<string, unknown>, name: string, required: boolean): string {
@@ -902,10 +1059,49 @@ function remoteOf(f: registry.File, encoding: string | null): Remote {
   return { url: p[0] ?? "", encoding, size: f.size, sha256: f.sha256, mirrors: p.slice(1) };
 }
 
+/** `media_of`: a [[KIND_MEDIA]] entry's other media and its lay, or why not (thrown as words). A file of a role it does
+ *  not know is left out where it is marked optional, and refuses the entry where it is not. */
+function mediaOf(e: registry.Entry, lays: readonly Lay[]): { media: Medium[]; procedure: string } {
+  for (const [i, f] of e.files.entries()) {
+    const known = i === 0 || f.role === "image" || f.role === "medium" || f.role === "stamp";
+    if (known && f.optional) {
+      throw new registry.Why(`its \`${f.role}\` is marked optional: a die is never laid without it`);
+    }
+    if (i > 0 && f.role === "image") {
+      throw new registry.Why("it has more than one `image`");
+    }
+    if (!known && !f.optional) {
+      throw new registry.Why(`it needs a file of role \`${f.role}\`, which this ngfxe does not know`);
+    }
+  }
+  const media = e.files
+    .filter((f) => f.role === "medium")
+    .map((f) => {
+      if (f.unpacked === null || f.encoding !== GZIP) {
+        throw new registry.Why(`its medium \`${f.name}\` is not one gzip member (\`encoding\` \`gzip\`)`);
+      }
+      return {
+        name: f.name,
+        image: { size: f.unpacked.size, sha256: f.unpacked.sha256 },
+        file: remoteOf(f, GZIP),
+      };
+    });
+  if (media.length === 0) {
+    throw new registry.Why(`it has no \`medium\`: a die of one medium is a \`${KIND}\``);
+  }
+  const procedure = dataText(e.data, "procedure", true);
+  if (!lays.some((l) => l.procedure === procedure)) {
+    throw new registry.Why(`its lay \`${procedure}\` is none this ngfxe runs`);
+  }
+  return { media, procedure };
+}
+
 /** `flash_image`: an entry as an image, or why not (thrown as words). */
-export function flashImage(e: registry.Entry, version: string): Image {
+export function flashImage(e: registry.Entry, reads: Reads): Image {
+  const { version, lays } = reads;
   const kind = registry.kindOf(e.kind);
-  if (kind?.name !== "flash-image" || kind.major !== 1) {
+  const ofMedia = kind?.major === 2 && lays.length > 0;
+  if (kind?.name !== "flash-image" || (kind.major !== 1 && !ofMedia)) {
     throw new registry.Why(`\`${e.kind}\` is a kind this ngfxe does not read`);
   }
   if (e.requires.ngfxe !== "") {
@@ -936,6 +1132,7 @@ export function flashImage(e: registry.Entry, version: string): Image {
     throw new registry.Why("its `stamp` is encoded: a stamp is served as it is");
   }
   const d = e.data;
+  const { media, procedure } = ofMedia ? mediaOf(e, lays) : { media: [], procedure: "" };
   const product = dataText(d, "product", true);
   if (e.requires.products.length === 0) {
     throw new registry.Why("its `requires.products` names no product");
@@ -971,6 +1168,8 @@ export function flashImage(e: registry.Entry, version: string): Image {
     file: remoteOf(image, GZIP),
     stamp: stamp === null ? null : remoteOf(stamp, null),
     notes: first === "" || registry.isShort(first, NOTES_MAX) ? first : "",
+    media,
+    procedure,
   };
   const why = checkImage(img);
   if (why !== null) {
@@ -980,10 +1179,10 @@ export function flashImage(e: registry.Entry, version: string): Image {
 }
 
 /** Each entry as an image, or a skip. */
-function take(l: Listing, entries: registry.Entry[], version: string): void {
+function take(l: Listing, entries: registry.Entry[], reads: Reads): void {
   for (const e of entries) {
     try {
-      l.manifest.images.push(flashImage(e, version));
+      l.manifest.images.push(flashImage(e, reads));
     } catch (why) {
       l.skipped.push(`${e.id}: ${errorText(why)}`);
     }
@@ -992,7 +1191,7 @@ function take(l: Listing, entries: registry.Entry[], version: string): void {
 
 /** `listing::read`: what a source published, an index of the registry's family, else a manifest (thrown as a
  *  `ManifestError` or a `RegistryError` in the Rust's words). */
-export function readListing(bytes: Uint8Array, version: string): Listing {
+export function readListing(bytes: Uint8Array, reads: Reads): Listing {
   let parsed: unknown;
   try {
     parsed = parseJson(bytes);
@@ -1015,7 +1214,7 @@ export function readListing(bytes: Uint8Array, version: string): Listing {
     index: read.index,
     skipped: [...read.skipped],
   };
-  take(l, read.index.entries, version);
+  take(l, read.index.entries, reads);
   return l;
 }
 
@@ -1035,7 +1234,7 @@ export async function addPart(
   l: Listing,
   part: registry.PartRef,
   bytes: Uint8Array,
-  version: string,
+  reads: Reads,
 ): Promise<string | null> {
   if (l.index === null) {
     return "a manifest has no parts";
@@ -1058,6 +1257,6 @@ export async function addPart(
     }
   }
   l.skipped.push(...read.skipped);
-  take(l, l.index.entries.slice(from), version);
+  take(l, l.index.entries.slice(from), reads);
   return null;
 }

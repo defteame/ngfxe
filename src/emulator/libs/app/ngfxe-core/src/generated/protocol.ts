@@ -399,8 +399,8 @@ dies: Array<DieSupport>,
  */
 dsp: Array<string>,
 /**
- * How far the emulator's tests know it: omitted for a build they run; `not_tested` for a version no build
- * registers ([`FirmwareFile::unlisted`]), which a page shows on the build's card.
+ * How far the emulator's tests know it: omitted for a verified build; `not_fully_tested` for one being brought up;
+ * `not_tested` for a version no build registers ([`FirmwareFile::unlisted`]). A page shows it on the build's card.
  */
 trial?: Trial, };
 
@@ -576,6 +576,24 @@ export type CameraChoice = "ask" | "pattern" | "none" | "file" | "live";
 export type Capability = "page_audio" | "host_audio" | "page_capture" | "downloads" | "host_files" | "import" | "export" | "premade" | "content" | "probe" | "persist_storage" | "host_links" | "host_dialogs" | "host_capture" | "host_dsp" | "image_server" | "tcp_links" | "internet" | "relay" | "build_images" | "phone_files";
 
 /**
+ * Where a memory card comes from that goes into a phone's slot.
+ */
+export type CardFrom = "empty" | "files" | "folder" | "image" | "out";
+
+/**
+ * A phone's memory card slot.
+ */
+export type CardSlot = {
+/**
+ * The card in it: its size, bytes.
+ */
+card?: number,
+/**
+ * The card taken out last, which can be put back: its size, bytes.
+ */
+out?: number, };
+
+/**
  * What a page asks of the core: `{ type: … }` on the wire.
  */
 export type Command = { "type": "hello",
@@ -658,7 +676,71 @@ name: string,
 /**
  * The snapshot's file ([`crate::library::SnapshotInfo::file`]).
  */
-snapshot?: string, } | { "type": "open",
+snapshot?: string, } | { "type": "make_card",
+/**
+ * What it is made of.
+ */
+from: CardFrom,
+/**
+ * Its size in megabytes (32, 64 or 128); 0 for one that has its own.
+ */
+mb: number, } | { "type": "insert_card",
+/**
+ * The phone's key.
+ */
+key: string,
+/**
+ * Where the card comes from.
+ */
+from: CardFrom,
+/**
+ * The card taken out before may be deleted: the person was asked.
+ */
+replace: boolean, } | { "type": "take_out_card",
+/**
+ * The phone's key.
+ */
+key: string,
+/**
+ * As [`Command::InsertCard`]'s.
+ */
+replace: boolean, } | { "type": "save_card",
+/**
+ * The phone's key (empty: the running phone's).
+ */
+key: string,
+/**
+ * The file's name proposed.
+ */
+name: string, } | { "type": "pick_card_files" } | { "type": "card_add",
+/**
+ * The phone's key.
+ */
+key: string,
+/**
+ * The card's folder ([`super::PhoneFolder::held`], on the card).
+ */
+folder: FolderHeld, } | { "type": "card_delete",
+/**
+ * The phone's key.
+ */
+key: string,
+/**
+ * The files ([`super::PhoneFile::held`], on the card).
+ */
+files: Array<FileHeld>, } | { "type": "read_card",
+/**
+ * The phone's key.
+ */
+key: string, } | { "type": "write_card",
+/**
+ * The phone's key.
+ */
+key: string,
+/**
+ * The card read, as [`Event::CardRead`] told it: another one there now is not written over.
+ */
+digest: string, } | { "type": "open",
 /**
  * The row's key.
  */
@@ -694,7 +776,12 @@ margin?: number | null,
  * A monochrome display's cells flat. Null, left out or false: with what shows in its glass from near, the lines
  * between the cells, their shadow and the glass's grain ([`crate::glass::GlassDetail`]).
  */
-plain?: boolean | null, } | { "type": "audio" } | { "type": "write_config",
+plain?: boolean | null,
+/**
+ * How strongly those are drawn, percent of the display part's own values
+ * ([`PhoneOptions::lcd_strength`]). Null or left out: 100.
+ */
+strength?: number | null, } | { "type": "audio" } | { "type": "write_config",
 /**
  * The file's name (`keymap.ini`).
  */
@@ -1006,7 +1093,7 @@ name: string,
 /**
  * Its text.
  */
-text: string, } | { "type": "devices" } | { "type": "storage" } | { "type": "remove_leftovers" } | { "type": "clear_data" } | { "type": "dsp",
+text: string, } | { "type": "devices" } | { "type": "storage" } | { "type": "remove_leftovers" } | { "type": "clear_data" } | { "type": "clear_cache" } | { "type": "dsp",
 /**
  * The choice.
  */
@@ -1014,7 +1101,18 @@ dsp: DspMode, } | { "type": "audio_queue",
 /**
  * The milliseconds.
  */
-ms: number, } | { "type": "online",
+ms: number,
+/**
+ * What a key leaves queued of a held cushion, milliseconds; null or left out: the target
+ * ([`super::sound_ring::KEY_FLOOR_MS`], the key's sound at once). A run's own setting (the timing legs').
+ */
+floor_ms?: number | null,
+/**
+ * Adaptive (`true`): the sound at once, in step with the picture, while the machine keeps up; the first run
+ * dry, trim or stall arms the queue, `ms` long ([`super::sound_ring::ADAPTIVE_ARMED_MS`] the app's), and it
+ * goes again once the machine keeps up. Null or left out: the queue as set, from the first sound.
+ */
+adaptive?: boolean | null, } | { "type": "online",
 /**
  * The page is online (`navigator.onLine`).
  */
@@ -1659,6 +1757,11 @@ dsp?: DspMode | null,
  */
 audio_queue?: number | null,
 /**
+ * Whether that queue is adaptive ([`Command::AudioQueue`]'s `adaptive`), as its host keeps it; left out by a
+ * host that keeps none.
+ */
+audio_adaptive?: boolean | null,
+/**
  * What its host could do but cannot now, with the reason (the internet without a relay, or without the site's
  * access code); empty from a core that does not say.
  */
@@ -1860,7 +1963,15 @@ mics: Array<string>,
 /**
  * Why a list could not be had.
  */
-error?: string | null, } | { "type": "saved",
+error?: string | null, } | { "type": "memory_card",
+/**
+ * The phone's key; empty for one made.
+ */
+key: string,
+/**
+ * It was; false: the person gave the host's dialog up, and nothing changed.
+ */
+done: boolean, } | { "type": "saved",
 /**
  * Its name.
  */
@@ -1872,7 +1983,19 @@ path?: string | null, } | { "type": "drag",
 /**
  * What the files hold; null: none is over the window any more.
  */
-guess: DragGuess | null, } | { "type": "made",
+guess: DragGuess | null, } | { "type": "card_files",
+/**
+ * The folder.
+ */
+folder: FolderHeld, } | { "type": "card_read",
+/**
+ * The phone's key.
+ */
+key: string,
+/**
+ * The card's digest as the core tells it (16 hexadecimal digits), which [`Command::WriteCard`] gives back.
+ */
+digest: string, } | { "type": "made",
 /**
  * The new phone's key.
  */
@@ -1959,6 +2082,11 @@ kinds: Array<KeyKind>,
  */
 functions: Array<Array<KeyFunction>>,
 /**
+ * The words the phone's user guide has for each key where they are the guide's own (a Navi key), in the same
+ * order; `null` for a key it names as the apps do. Omitted when it names none so.
+ */
+titles?: Array<string | null>,
+/**
  * The screen's visible columns (the main display's: [`Face::displays`]' first).
  */
 lcd_w: number,
@@ -2032,6 +2160,10 @@ send_ways?: Array<SendWay>,
  */
 files?: boolean,
 /**
+ * It has a slot for a memory card.
+ */
+card_slot?: boolean,
+/**
  * It has a buzzer, whose sound a person may choose (its options' `buzzer`,
  * [`crate::protocol::PhoneCommand::Buzzer`]). Omitted where it has none.
  */
@@ -2073,7 +2205,12 @@ content: boolean,
 /**
  * It has a camera.
  */
-camera: boolean, };
+camera: boolean,
+/**
+ * It has packet data, so it reaches the internet: its browser, its Java apps, its multimedia messages. One without
+ * has the operator's calls and texts alone, and the app offers no internet for it.
+ */
+packet_data: boolean, };
 
 /**
  * An accessory a connector takes: its id, its name, the key that carries it, and the words for it while plugged in.
@@ -2345,7 +2482,11 @@ crc?: number,
 /**
  * Where it is a Java app's folder: the app, which goes whole.
  */
-app?: AppHeld, };
+app?: AppHeld,
+/**
+ * It is on the memory card, its folders those from the card's top.
+ */
+card?: boolean, };
 
 /**
  * What a file offered for a build is, by its content ([`FirmwareFile::kind`]), beside its role, so a file in a form
@@ -2544,9 +2685,17 @@ messages?: Array<MultimediaMessage>,
  */
 apps?: Array<PhoneApp>,
 /**
- * The Gallery's folders, by path.
+ * The Gallery's folders, by path, and the memory card's: its top and each of its folders.
  */
 folders?: Array<PhoneFolder>,
+/**
+ * How full the phone's memory is, where that is known: the Gallery's own volume, of a phone that keeps one (the 6230).
+ */
+memory?: Space,
+/**
+ * How full the memory card in the slot is, where its files can be read.
+ */
+card?: Space,
 /**
  * Why it could not be read, with [`FilesState::Failed`].
  */
@@ -2771,13 +2920,18 @@ export type FolderHeld = {
  */
 id?: number,
 /**
- * Its path: the names from the top, its own the last, as the phone has them.
+ * Its path: the names from the top, its own the last, as the phone has them; on the card, from the card's top (none: the
+ * card's top itself).
  */
 path: Array<string>,
 /**
- * The same for a person (`Gallery › Graphics`).
+ * The same for a person (`Gallery › Graphics`, `Memory card › Music files`).
  */
-words: string, };
+words: string,
+/**
+ * It is on the memory card.
+ */
+card?: boolean, };
 
 /**
  * A form a firmware package comes in, and whether a build takes it ([`Support::forms`]).
@@ -2941,7 +3095,12 @@ dsp?: Array<string> | null,
  * The variant it is of, where the factory made it of another than the product's reference variant (from its
  * stamp); omitted for every other image.
  */
-variant?: ImageVariant, };
+variant?: ImageVariant,
+/**
+ * The medium kept beside it, by its size in bytes, where one came with it: the 6230's NAND (its Gallery), picked
+ * or dropped with its NOR, or beside a die's; omitted where none lies beside it.
+ */
+media?: number, };
 
 /**
  * A registry's offer ([`crate::protocol::Command::ImageOffer`]'s answer).
@@ -3211,9 +3370,15 @@ phones: number,
  */
 left_out: Array<LeftOut>,
 /**
- * The rest, a line each: a skin imported, a picture's or a sound's path, a folder's other files.
+ * The rest, a line each: a skin imported, a picture's or a sound's path, a folder's other files, an image already
+ * imported.
  */
-notes: Array<string>, };
+notes: Array<string>,
+/**
+ * The media kept beside their images, where the import kept any: the 6230's NAND, picked or dropped with its NOR
+ * (or, on the desktop, lying beside it already, where a session reads it).
+ */
+media?: number, };
 
 /**
  * What the host has done for the phone's internet: the launchers' status.
@@ -4107,7 +4272,8 @@ product: string,
  */
 revision: string,
 /**
- * The board id of that revision (the catalogue's).
+ * The board id of that revision (the catalogue's); where nothing here identifies its image, the board its record
+ * says it was made as (a family's whose machine this host does not run: the page tells the family by it).
  */
 board: string,
 /**
@@ -4151,7 +4317,11 @@ dsp?: Array<string> | null,
 /**
  * Its own files can be read from its flash (*Phone content…*, *Export all content…*).
  */
-files?: boolean, };
+files?: boolean,
+/**
+ * Its memory card slot, where the model has one (*Memory card…*).
+ */
+card_slot?: CardSlot, };
 
 /**
  * A command for the running phone (`{ type: "phone", cmd: … }`), applied between slices.
@@ -4198,7 +4368,7 @@ connector: string,
  */
 accessory: string, } | { "cmd": "sms",
 /**
- * The sender's number.
+ * The sender: a number or a name (`ngfxe_emu_proto::sms::sender`).
  */
 from: string,
 /**
@@ -4570,6 +4740,13 @@ keep_sounds?: boolean,
  */
 realistic_lcd: boolean,
 /**
+ * *Strength* of *Realistic LCD*: how strong the lines, the shadow and the grain are together, percent of the
+ * display part's own values; changed at once while the phone runs (Live). Drawn as [`LCD_STRENGTH_MIN`] to
+ * [`LCD_STRENGTH_MAX`]; it counts only with [`PhoneOptions::realistic_lcd`]. A file without the key reads as
+ * [`LCD_STRENGTH`].
+ */
+lcd_strength: number,
+/**
  * *Buzzer sound*: how the buzzer of a phone that has one sounds, changed at once while the phone runs (Live). It
  * is the host's own setting: never the session's options, and no snapshot holds it, so a host gives it to the
  * session after every open. A file without the key reads as brighter.
@@ -4861,7 +5038,24 @@ speed?: Array<SpeedSwitch>,
  * stretch (26,000,000: one guest second), the run's wall time so far goes into [`ProbeResult::stamps`], so a
  * call's cold and steady windows come from one run.
  */
-stamp?: number | null, };
+stamp?: number | null,
+/**
+ * The die's other media (the 6230's NAND beside its NOR), each by the name of its file beside the image
+ * (`final.nand` beside `final.nor`); their bytes travel after the snapshot's and the scene's, in this order. Left out
+ * or empty: none, and a die whose board keeps other media is refused by their names.
+ */
+media?: Array<string>,
+/**
+ * `--store-in`'s name: a translators' store an earlier probe kept ([`ProbeRequest::keep_store`]), taken by the
+ * session's translators as a phone's next start takes its store; its bytes travel after the die's other media.
+ * Left out: none, and the translators start cold.
+ */
+store?: string | null,
+/**
+ * `--store-out`: the translators keep records of their blocks from the session's start, and the store they come to
+ * travels beside the answer ([`ProbeResult::store_bytes`]).
+ */
+keep_store?: boolean, };
 
 /**
  * What a probe came to (JSON).
@@ -4953,7 +5147,17 @@ stamp_maker_ms?: Array<number>,
  * A fixed integer loop's time in the probe's worker before and after the run, milliseconds: the same work each
  * time, so a slower or throttled core shows beside the run's rates. Left out where the probe does not time one.
  */
-calibration_ms?: Array<number>, };
+calibration_ms?: Array<number>,
+/**
+ * The session's line on the store it was given ([`ProbeRequest::store`]): taken, or why not. Left out when none
+ * was.
+ */
+store?: string | null,
+/**
+ * The size of the store kept ([`ProbeRequest::keep_store`]), bytes; its bytes travel beside the answer. Left out
+ * when none was asked for, or the machine has no translators.
+ */
+store_bytes?: number | null, };
 
 /**
  * What a frontend asks of the install queue: the protocol's `content` command (`ngfxe_app_proto::protocol`) and the
@@ -6074,6 +6278,19 @@ rate: number,
 channels: number, };
 
 /**
+ * How full a place of the phone's is, bytes.
+ */
+export type Space = {
+/**
+ * What its files and folders take.
+ */
+used: number,
+/**
+ * What there is for them.
+ */
+size: number, };
+
+/**
  * A speed switch of the phone's node (the session's `SessionInputs::speed`, the node's `PhoneIo::set_speed`): its name
  * as the node lists it (`mcu-xlat`, the MCU's translator) and whether it is on. It changes the run's speed, never the
  * machine.
@@ -6345,7 +6562,7 @@ compile: number, };
  * How far an image of a variant is known: the facts a page words wherever the image shows (its card, a build's end,
  * the images' list, the phone's page), by the catalogue's rule on its die id (`ngfxe_catalogue::support::trial`).
  */
-export type Trial = "not_trialled" | "not_tested";
+export type Trial = "not_trialled" | "not_tested" | "not_fully_tested";
 
 /**
  * A capability the host lacks, and why, for people (the page shows the option disabled with the reason).
@@ -6889,13 +7106,19 @@ export const BLOB_HEADER = 8;
 /** The first request id of the worker's own layers (`protocol::envelope::LAYER_REQS`): a page's ids, the envelope's `req`, are below it. */
 export const LAYER_REQS = 2147483648;
 
-/** The sound's ring before the speakers, every host's rules (`protocol::sound_ring`): its input's rate (Hz), the fill it aims at (ms), a sample under `quiet` (of 32,768) is silence, the silence before a loud sample that makes it an onset (16 kHz samples), and no onset this long after a key (ms). */
+/** The sound's ring before the speakers, every host's rules (`protocol::sound_ring`): its input's rate (Hz), the fill it aims at (ms), a sample under `quiet` (of 32,768) is silence, the silence before a loud sample that makes it an onset (16 kHz samples), no onset this long after a key (ms), what a key leaves queued of a held cushion (ms), the cushion an adaptive queue arms (ms), and the queue's cushion let go once the machine kept up this long (ms), past this much of a silence (16 kHz samples), the fill within these percents of a held cushion's goal while it keeps up. */
 export const SOUND_RING = {
   rate: 16000,
   target_ms: 50,
   quiet: 256,
   onset_quiet: 4800,
   key_holdoff_ms: 300,
+  key_floor_ms: 50,
+  adaptive_armed_ms: 1500,
+  drain_calm_ms: 10000,
+  drain_silence: 16000,
+  steady_low_pct: 75,
+  steady_high_pct: 125,
 } as const;
 
 /** The sound's queues offered, milliseconds (`sound_ring::QUEUES_MS`): off, then the lengths. */
@@ -6952,10 +7175,17 @@ export const CONTENT_EXTS: readonly string[] = [
   "ott",
   "amr",
   "vcf",
-  "vcs"
+  "vcs",
+  "mp3",
+  "aac",
+  "3gp",
+  "m4a",
+  "wav",
+  "mp4",
+  "nth"
 ];
 
-/** The content kinds *Install content…*'s picker offers: all but AMR speech, which no build takes. */
+/** The content kinds *Install content…*'s picker offers: all of them (a build that does not take one says so). */
 export const CONTENT_OFFERED: readonly string[] = [
   "jar",
   "jad",
@@ -6969,8 +7199,12 @@ export const CONTENT_OFFERED: readonly string[] = [
   "midi",
   "nrt",
   "ott",
+  "amr",
   "vcf",
-  "vcs"
+  "vcs",
+  "mp3",
+  "aac",
+  "3gp"
 ];
 
 /** The names the list of phones takes whatever their bytes (`ngfxe_app_model::content::FIRMWARE_EXTS`). */
@@ -7378,6 +7612,15 @@ export const CONFIG_ITEMS: readonly ConfigItem[] = [
     "applies": "view"
   },
   {
+    "id": "lcd_strength",
+    "field": true,
+    "group": "view",
+    "label": "LCD strength",
+    "kind": "live",
+    "why": "",
+    "applies": "view"
+  },
+  {
     "id": "sensors",
     "field": true,
     "group": "world",
@@ -7752,6 +7995,14 @@ export const PARAMS: readonly AddressParam[] = [
     "what": "the DSP the page starts with (hle, lle): the tests', kept by this browser"
   },
   {
+    "name": "audio.floor",
+    "what": "what a key leaves queued of a held sound cushion, milliseconds: a timing run's (left out, the queue's target)"
+  },
+  {
+    "name": "audio.armed",
+    "what": "the cushion an adaptive sound queue arms, milliseconds: a timing run's (left out, 1.5 s)"
+  },
+  {
     "name": "phones",
     "what": "the demo core: none before any phone is made"
   },
@@ -7786,6 +8037,14 @@ export const PARAMS: readonly AddressParam[] = [
   {
     "name": "phonefiles",
     "what": "the demo core: the phone's own files in another state (none, being read, not read, one being written)"
+  },
+  {
+    "name": "card",
+    "what": "the demo core: the demo phones with a slot for a memory card, and what is in it at the start: an empty slot (`none`), an empty card of 32 MB (`empty`), one with a song and a clip (`songs`), a full one of 128 MB (`full`), or one with a song and a clip and another taken out before (`out`)"
+  },
+  {
+    "name": "cardwait",
+    "what": "the demo core: how long a change of the memory card takes, in milliseconds (at most 120000), the wait while a running phone is off for it"
   },
   {
     "name": "personal",
@@ -7889,6 +8148,7 @@ export const DEFAULT_OPTIONS: PhoneOptions = {
   "sounds_kept": 20,
   "send_by": "",
   "realistic_lcd": true,
+  "lcd_strength": 100,
   "buzzer": "brighter"
 };
 
@@ -7898,6 +8158,11 @@ export const MAX_SCALE = 8;
 /** The fewest and the most sounds kept whole a phone keeps, its options' `sounds_kept` (`ngfxe_app_model::options::SOUNDS_KEPT_MIN`, `SOUNDS_KEPT_MAX`). */
 export const SOUNDS_KEPT_MIN = 5;
 export const SOUNDS_KEPT_MAX = 100;
+
+/** *Realistic LCD*'s strength, its options' `lcd_strength`: the least, the most and the steps between, percent of the display's own (`ngfxe_app_model::options::LCD_STRENGTH_MIN`, `LCD_STRENGTH_MAX`, `LCD_STRENGTH_STEP`). */
+export const LCD_STRENGTH_MIN = 25;
+export const LCD_STRENGTH_MAX = 200;
+export const LCD_STRENGTH_STEP = 25;
 
 /** Whether a phone keeps its captured sounds where its options do not say (`keep_sounds` unset): in a browser, and in the desktop app (`ngfxe_app_model::options::KEEP_SOUNDS_WEB`, `KEEP_SOUNDS_DESKTOP`). */
 export const KEEP_SOUNDS_WEB = true;
@@ -7917,6 +8182,14 @@ export const OTA_APPEARS = "The app appears on the operator's home page: on the 
 /** A multimedia message to the phone: who it is from unless the person says (`ngfxe_app_model::mms::DEFAULT_FROM`), and a picture's octets at most (`mms::PICTURE_MAX`). */
 export const MMS_DEFAULT_FROM = "+15551234";
 export const MMS_PICTURE_MAX = 296960;
+
+/** A text to the phone (`ngfxe_net_vocab::sms`): the alphabet it goes in where it can, a place a character (the escape, U+001B, is none); the characters that take two places of it; the places in a message that is a text's only one and in one of several, in that alphabet and in UCS-2; the most messages a text goes in; the most digits of the number and characters of the name it comes from. */
+export const SMS_GSM7 = "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞ\u001bÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà";
+export const SMS_GSM7_MORE = "\f^{}\\[~]|€";
+export const SMS_ROOM = { gsm7: [160, 153], ucs2: [70, 67] } as const;
+export const SMS_PARTS_MAX = 6;
+export const SMS_NUMBER_MAX = 20;
+export const SMS_NAME_MAX = 11;
 
 /** The speech codecs the network can assign a call, by their names in `PhoneOptions.codec` (`--net codec=`'s; `SpeechCodec::ALL`): the first is the default, which an empty `codec` means too. */
 export const SPEECH_CODECS = ["fr", "efr", "amr12.2", "amr10.2", "amr7.95", "amr7.4", "amr6.7", "amr5.9", "amr5.15", "amr4.75"] as const;

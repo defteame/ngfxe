@@ -2,17 +2,20 @@
 
 # ngfxe-xlat-arm
 
-The translator's ARM7TDMI front end: the UPP MCU's ARM and Thumb code turned into the engine's IR (`ngfxe-xlat`) a
+The translator's ARM front ends. The ARM7TDMI's: the UPP MCU's ARM and Thumb code turned into the engine's IR (`ngfxe-xlat`) a
 block at a time, each instruction exactly as `ngfxe-cpu-arm`'s handler does it, registers, flags, cycles and counts
 included, so a translated run leaves the machine as the interpreter would. Layer `translator`, `no_std`, no `unsafe`;
-the UPP node runs it (`mcu_xlat`: when a run may start, its budget, the code pages, the landing).
+the UPP node and the TIKU node each run their guest (`mcu_xlat`: when a run may start, its budget, the code pages, the
+landing).
 
 - `guest`: `Arm7`, the guest ABI: mGBA's registers and a soft TLB over the MCU's memory, every access big-endian, and
   the lockstep's journal.
 - `front`: blocks of ARM and Thumb instructions through static branches, and the forms left to the interpreter
   (exceptions, PSR writes, halfword or byte loads into R15 and the like).
 - `dispatch`: blocks by pc and state, made when hot, here or on another worker (`copies`, `wire`), linked, never into
-  a stop, and dropped when their code is written.
+  a stop, and dropped when their code is written. One code over either guest (`guests`).
+- `ti925t`: the second guest, the TI925T of TIKU's phones: its own `guest` (little-endian, no cycles or shifter leftovers)
+  and `front`, each instruction as `ngfxe-cpu-arm`'s architecture core does it, making the same block type.
 
 Each instruction's side exit comes before it counts or writes, so a run always ends at an instruction boundary.
 
@@ -20,7 +23,9 @@ Each instruction's side exit comes before it counts or writes, so a run always e
 
 `tests/singlestep.rs` runs [SingleStepTests/ARM7TDMI](https://github.com/SingleStepTests/ARM7TDMI)'s vectors (MIT,
 kept outside git: `NGFXE_SINGLESTEP`) as one-instruction blocks against the interpreter, on the safe executor and on
-the desktop one; the bench's `exact` command holds the journaled lockstep in the machine.
+the desktop one; the bench's `exact` command holds the journaled lockstep in the machine. `tests/singlestep_ti925t.rs`
+runs the same vectors, and random code of many instructions, through the TI925T's front end against the architecture
+core.
 
 ## Credits
 

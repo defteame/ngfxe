@@ -1,0 +1,340 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The two DSPs' translated code (`ngfxe-xlat-c55x`, `docs/architecture/processors-and-dsp.md#the-code-translator`): a
+//! translator a DSP, since the two run different programs at the same addresses, in the runs that cross steps
+//! (`crate::dsp_batch`); a step's end leaves a block no room.
+//!
+//! A block's memory is the DSP's own internal RAM ([`Ram`] for [`Fab`]): 80 K words, all of data page 0 and a quarter of page
+//! 1, lent whole. Everything else goes through the interpreter's own calls on the fabric ([`FabPorts`]): a port, which is an
+//! event on this node and ends the run in its step, so a block holds one in its first bundle only; a data word read
+//! outside the internal RAM; and the A-DSP's hardware extensions for image and video (`copr()`), whose coprocessor no
+//! other master sees, so a block may hold their bundles anywhere (`COPR_DSP`). An access the bus would refuse, stall,
+//! count or print about is left to the interpreter with nothing done (`Fab::dsp_read_refused`). A write outside the
+//! internal RAM is the interpreter's, and so is everything while
+//! a step observer is set.
+//!
+//! Code written while it runs reaches the blocks as it reaches the core's pre-decoded bundles: the DSP's own writes by the
+//! core's pages, the MCU's and the other DSP's by the ranges owed (`ngfxe_subsys_lead3::instance`), handed over before a run.
+//!
+//! The switch [`crate::levers::DSP_XLAT`]; not state.
+
+use alloc::boxed::Box;
+use alloc::string::String;
+use alloc::vec::Vec;
+
+use ngfxe_cpu_c55x::copr::{CoprOp, CoprResult};
+use ngfxe_cpu_c55x::{C55xBus, Config, ICacheModel};
+use ngfxe_emu_bus::words;
+use ngfxe_emu_core::StepCrossing;
+use ngfxe_subsys_lead3::bus as lead3;
+use ngfxe_subsys_lead3::instance::{Lead3Instance, MEM, Role};
+use ngfxe_subsys_lead3::run::{DspXlat, XlatSend};
+use ngfxe_xlat::exec::{Access, Executor};
+use ngfxe_xlat_c55x::dispatch::{DispatchOptions, Dispatcher, Ram};
+use ngfxe_xlat_c55x::frame::{Geometry, MMR_END, Ram80K};
+use ngfxe_xlat_c55x::front::{BusRules, FrontOptions, IoMode, Unit};
+use ngfxe_xlat_c55x::{C55x, Ports, origin};
+
+use crate::fabric::Fab;
+use crate::node::TikuNode;
+
+/// The DSPs' internal RAM as the translator's fast path has it.
+pub type DspRam = Ram80K;
+
+/// The desktop's executor, compiling on `spawn`'s threads (the host's, as the builder lent them) when given, else on the
+/// machine's.
+#[cfg(not(target_arch = "wasm32"))]
+fn dsp_executor(
+    spawn: Option<&ngfxe_emu_core::build::Spawner>,
+) -> Result<ngfxe_xlat_native::Native<C55x<DspRam>>, String> {
+    let opts = ngfxe_xlat_native::NativeOptions::default();
+    match spawn {
+        Some(s) => ngfxe_xlat_native::Native::background(opts, None, &|job| s.spawn(job)),
+        None => ngfxe_xlat_native::Native::new(opts),
+    }
+}
+
+/// The browser's executor: the run-time wasm executor, blocks made on the second worker when the worker's script started
+/// one (`crate::xlat_maker`), else in the core's worker.
+#[cfg(target_arch = "wasm32")]
+fn dsp_executor(
+    spawn: Option<&ngfxe_emu_core::build::Spawner>,
+) -> Result<ngfxe_xlat_wasm::exec::WasmExec<C55x<DspRam>, ngfxe_xlat_wasm::js::JsHost<C55x<DspRam>>>, String> {
+    let _ = spawn;
+    let host = ngfxe_xlat_wasm::js::JsHost::<C55x<DspRam>>::new().map_err(|_| String::from("no WebAssembly here"))?;
+    Ok(ngfxe_xlat_wasm::exec::WasmExec::new(
+        host,
+        ngfxe_xlat_wasm::exec::WasmOptions::default(),
+    ))
+}
+
+/// The meetings of an address before its block is made, unless the executor names its own count: the UPP node's.
+const HOT: u32 = 1_024;
+
+/// The meetings of a DSP's address before its block is made, fewer than both executors' own 1,024: much of TIKU's DSP
+/// code is warm rather than hot \[C: under load, a held call's 10 guest seconds took 2 to 23 % less wall time at 128
+/// than at 1,024 natively in three sets of runs and 8.7 % less in Chrome, paired by round; the race 4.5 % and 9.8 %
+/// less, the games and the start about the same; twice the C-DSP's blocks made, the browser's maker busy 0.3 s more\].
+const DSP_HOT: Option<u32> = Some(128);
+
+/// The DSP whose bus carries TI's hardware extensions (`Fab::copr`: the A-DSP, the second): its translator takes their
+/// bundles into blocks (`FrontOptions::copr`), the coprocessor called through [`FabPorts`].
+const COPR_DSP: usize = 1;
+
+/// The data words of `d`'s fast path that are not plain internal RAM at their own offset.
+fn slow_words(d: &Lead3Instance) -> Vec<(u32, u32)> {
+    let view = &d.views[MEM];
+    let plain = |w: u32| {
+        let b = words::byte_of(w);
+        view.region_fast(b).is_some_and(|i| {
+            d.role(i) == Some(Role::Iram)
+                && d.wait_of(i) == 0
+                && view
+                    .region(i)
+                    .and_then(|r| r.backing.map(|k| (r.base, k)))
+                    .is_some_and(|(base, k)| k.store == d.iram && k.offset == base)
+        })
+    };
+    let mut out: Vec<(u32, u32)> = Vec::new();
+    for w in MMR_END..DspRam::RAM_WORDS {
+        if plain(w) {
+            continue;
+        }
+        match out.last_mut() {
+            Some(r) if r.1 == w => r.1 = w + 1,
+            _ => out.push((w, w + 1)),
+        }
+    }
+    out
+}
+
+/// A translator over `exec` for a DSP core of knobs `cfg`, the words `slow` marked slow: run-ahead's budget in cycles, a port
+/// access in a block's first bundle only, another page's words read in any bundle and as long words (`BusRules::FAR_READS`:
+/// a read is no event, and [`FabPorts`] refuses one the bus would count, refuse or stall), a waited end's waits taken in
+/// the block (`BusRules::WAITS_IN_CODE`: [`FabPorts`] holds every access's waits), another page's words written
+/// (`BusRules::FAR_WRITES`: [`FabPorts`] writes a plain store of the DSP's own memory alone), the hardware extensions'
+/// bundles in blocks where `copr` says its bus carries them, and blocks for runs apart where `apart` says the DSP's
+/// windows' first runs may run in them (the C-DSP's, `crate::dsps_apart`: their write guards mind the granules such a
+/// run has not saved).
+fn translator<E: Executor<C55x<DspRam>>>(
+    exec: E,
+    cfg: &Config,
+    slow: &[(u32, u32)],
+    hot: Option<u32>,
+    copr: bool,
+    apart: bool,
+) -> Dispatcher<E, DspRam> {
+    let hot = hot.or(exec.caps().hot).unwrap_or(HOT);
+    let mut x = Dispatcher::of(
+        exec,
+        DispatchOptions {
+            front: FrontOptions {
+                cost: cfg.cost,
+                unit: Unit::Cycles,
+                icache: cfg.icache == ICacheModel::Lead3,
+                io: IoMode::FirstBundle,
+                link_rechecks: true,
+                copr,
+                // the C-DSP's runs apart: its write guards mind the granules such a run has not saved
+                bus: if apart {
+                    BusRules::ALL.with(BusRules::PRIVATE_RUNS)
+                } else {
+                    BusRules::ALL
+                },
+                ..FrontOptions::default()
+            },
+            hot,
+            ..DispatchOptions::default()
+        },
+    );
+    for &(lo, hi) in slow {
+        x.mark_slow(lo, hi);
+    }
+    x
+}
+
+impl TikuNode {
+    /// Sets DSP `k`'s translator to one over `exec`, its blocks made after `hot` meetings (the executor's count or the
+    /// node's without one); `false` without the DSPs or where a DSP's internal RAM cannot be lent whole. Not state.
+    pub fn use_dsp_executor<E>(&mut self, k: usize, exec: E, hot: Option<u32>) -> bool
+    where
+        E: Executor<C55x<DspRam>> + XlatSend + 'static,
+        E::Code: XlatSend,
+    {
+        let Some(a) = self.dsps.as_deref_mut().and_then(|d| d.get_mut(k)) else {
+            return false;
+        };
+        let d = &self.fab.dsps[k & 1];
+        if self.fab.stores.bytes(d.iram).len() < DspRam::WINDOW_BYTES {
+            return false;
+        }
+        let x: DspXlat<Fab> = Box::new(translator(
+            exec,
+            a.agent.core().config(),
+            &slow_words(d),
+            hot,
+            k == COPR_DSP,
+            k == crate::dsp_views::CDSP,
+        ));
+        a.xlat = Some(x);
+        true
+    }
+
+    /// Turns the DSPs' translators on (the desktop executor's, compiling on the host's threads when it lent them) or off.
+    /// Whether they are as asked: `false` for a host the executor does not know, which interprets.
+    pub fn set_dsp_xlat(&mut self, on: bool) -> bool {
+        if !on {
+            for a in self.dsps.as_deref_mut().into_iter().flatten() {
+                a.xlat = None;
+            }
+            return true;
+        }
+        (0..2).all(|k| {
+            if self.dsps.as_deref().is_some_and(|d| d[k].xlat.is_some()) {
+                return true;
+            }
+            dsp_executor(self.spawn.as_ref()).is_ok_and(|e| self.use_dsp_executor(k, e, DSP_HOT))
+        })
+    }
+
+    /// The report of DSP `k`'s translator, when one is set.
+    #[must_use]
+    pub fn dsp_xlat_report(&self, k: usize) -> Option<String> {
+        let x = self.dsps.as_deref()?.get(k)?.xlat.as_deref()?;
+        let mut s = String::new();
+        let _ = x.report(&mut s);
+        Some(s)
+    }
+}
+
+/// The running DSP's internal RAM, lent to a block whole; its ports reach the rest meanwhile, and no port access touches the
+/// internal RAM (the megacell's DMA moves its words at a device phase).
+impl Ram for Fab {
+    fn with_parts(&mut self, f: &mut dyn FnMut(&mut [u8], &mut dyn Ports)) {
+        let id = self.dsps[self.dsp_index()].iram;
+        let mut ram = self.stores.lend(id);
+        if ram.len() >= DspRam::WINDOW_BYTES {
+            f(&mut ram, &mut FabPorts { fab: self, wait: 0 });
+        }
+        self.stores.put_back(id, ram);
+    }
+
+    /// The block's reads and writes of the internal RAM, counted as the bus counts them (the counts are state).
+    fn counted(&mut self, reads: u64, writes: u64) {
+        let k = self.dsp_index();
+        let c = self.dsps[k].views[MEM].counters_mut();
+        c.n_reads = c.n_reads.wrapping_add(reads);
+        c.n_writes = c.n_writes.wrapping_add(writes);
+    }
+}
+
+/// A block's ports over the fabric: the interpreter's own calls for the running DSP, and the waits they met, held for the
+/// dispatcher.
+struct FabPorts<'a> {
+    fab: &'a mut Fab,
+    wait: u64,
+}
+
+impl FabPorts<'_> {
+    /// An access the bus completed: `Waited` when it waited or the bus wants the core back, so the block leaves after this
+    /// bundle.
+    fn done(&mut self) -> Access {
+        let w = C55xBus::take_wait(self.fab);
+        self.wait += w;
+        if w != 0 || StepCrossing::yield_after_step(self.fab) {
+            Access::Waited
+        } else {
+            Access::Done
+        }
+    }
+}
+
+impl Ports for FabPorts<'_> {
+    /// Every port answers on this node: a block's register or the RHEA's latch. In a private run (`crate::dsps_apart`)
+    /// none does: the block leaves with nothing done, and the interpreter's bundle stops before the port.
+    fn read(&mut self, port: u16, at: u32) -> (u16, Access) {
+        if self.fab.apart.on {
+            return (0, Access::Refused);
+        }
+        match C55xBus::io_read(self.fab, port, origin(at)) {
+            Ok(v) => (v, self.done()),
+            Err(_) => (0, Access::Refused),
+        }
+    }
+
+    fn write(&mut self, port: u16, value: u16, at: u32) -> Access {
+        if self.fab.apart.on {
+            return Access::Refused;
+        }
+        match C55xBus::io_write(self.fab, port, value, origin(at)) {
+            Ok(()) => self.done(),
+            Err(_) => Access::Refused,
+        }
+    }
+
+    fn take_wait(&mut self) -> u64 {
+        core::mem::take(&mut self.wait)
+    }
+
+    fn data_read(&mut self, word: u32, at: u32) -> (u16, Access) {
+        if self.fab.dsp_read_refused(word) {
+            return (0, Access::Refused);
+        }
+        match C55xBus::read(self.fab, word, origin(at)) {
+            Ok(v) => (v, self.done()),
+            Err(_) => (0, Access::Refused),
+        }
+    }
+
+    /// A long word's two reads as the interpreter makes them (`Exec::read32`: the word at `word`, then the one at
+    /// `word ^ 1`), both checked first: refused with nothing read where either would be.
+    fn data_read2(&mut self, word: u32, at: u32) -> (u32, Access) {
+        let second = word ^ 1;
+        if self.fab.dsp_read_refused(word) || self.fab.dsp_read_refused(second) {
+            return (0, Access::Refused);
+        }
+        let Ok(hi) = C55xBus::read(self.fab, word, origin(at)) else {
+            return (0, Access::Refused);
+        };
+        let Ok(lo) = C55xBus::read(self.fab, second, origin(at)) else {
+            return (0, Access::Refused);
+        };
+        (u32::from(hi) << 16 | u32::from(lo), self.done())
+    }
+
+    /// A plain store of the running DSP's own memory (`Fab::dsp_write_refused` lets nothing else through), as the
+    /// interpreter's write makes it, then its waits.
+    fn data_write(&mut self, word: u32, value: u16, at: u32) -> Access {
+        if self.fab.dsp_write_refused(word) {
+            return Access::Refused;
+        }
+        match C55xBus::write(self.fab, word, value, origin(at)) {
+            Ok(()) => self.done(),
+            Err(_) => Access::Refused,
+        }
+    }
+
+    fn cache_burst(&mut self) -> u8 {
+        C55xBus::cache_burst(self.fab)
+    }
+
+    /// A cache fill, left to the interpreter where it would report.
+    fn fill(&mut self, addr: u32, bytes: u32) -> Option<u64> {
+        (lead3::fetch_report_sites(self.fab, addr, bytes) == (None, None))
+            .then(|| lead3::fill_ticks(self.fab, addr, bytes))
+    }
+
+    fn yield_after_step(&mut self) -> bool {
+        StepCrossing::yield_after_step(self.fab)
+    }
+
+    fn cross_step(&mut self, local: u64) -> Option<u64> {
+        StepCrossing::cross_step(self.fab, local)
+    }
+
+    /// The A-DSP's hardware extensions: the bus's own call, as the interpreter makes it (`Fab::copr`; `None` for the
+    /// C-DSP, which has none).
+    fn copr(&mut self, op: &CoprOp) -> Option<CoprResult> {
+        C55xBus::copr(self.fab, op)
+    }
+}

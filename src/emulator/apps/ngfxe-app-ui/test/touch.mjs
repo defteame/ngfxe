@@ -731,13 +731,14 @@ export async function touchApp({ page, url, devices: ids, shots }) {
         if (k5.dialogs > 0) await escape();
         await viewGone().catch(() => null);
       }
-      // a dialog: Actions' Incoming text message…, closed by a tap outside
+      // a dialog: Actions' Incoming call…, closed by a tap outside (Incoming text message… takes a phone's whole
+      // height, its form growing, so nothing of the page stands outside it to tap)
       await openMenu();
       await tab("actions");
       await tapOn(
-        "Menu: Incoming text message… tapped",
+        "Menu: Incoming call… tapped",
         `${sheetMenu} [data-menu-group="network"] button`,
-        "Incoming text message",
+        "Incoming call",
         (m) => m.dialogs?.[1] === 1,
       );
       await sleep(300);

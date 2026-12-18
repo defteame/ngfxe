@@ -18,9 +18,13 @@
 //! - The acknowledge: the routine every handler calls writes the source's bit to `ATTN` (as it writes CTSI's `IIDR`
 //!   for a CTSI source), and a write of 1 clears that bit of `REQUEST`. The tool marks `ATTN` read-only; the software
 //!   writes it.
-//! - The handlers that were read (a timer's, the SDMA's completion) acknowledge first and service after, so a line
-//!   still high while serviced would re-enter at once. Their lines latch edges: `REQUEST`'s bit is set when the input
-//!   rises and stays until acknowledged; a still-high input does not set it again \[D\].
+//! - The handlers that were read for the lines the node models acknowledge their source, so those lines latch edges:
+//!   `REQUEST`'s bit is set when the input rises and stays until acknowledged; a still-high input does not set it again
+//!   \[D\]. The SDMA's completions disable and acknowledge first and service after, the card port's disable first and
+//!   acknowledge last, and the panel's tearing line is disabled at entry, then acknowledged and enabled again when its
+//!   next frame is wanted \[C:fw: 05.50's `0x3354`, `0x11ACD2`, `0x11AD0E`, `0x11AD74`, `0x95E32`, `0x95E56`\].
+//!   Timer4's handler acknowledges nothing: its line is a level, high from the counter's zero until the count is set
+//!   again ([`crate::timer`]).
 //! - The handlers of the other sources, the cascades among them (CTSI's lines into bank 0 bits 26 and 27), were not
 //!   read \[U\]. Each line's sense is the node's wiring ([`IcvConfig::edge`]: 1 = edge, 0 = level). A level line's
 //!   `REQUEST` bit follows its input: set while high, cleared when it falls; an acknowledge while it is high leaves it
@@ -145,7 +149,8 @@ pub struct Icv {
     /// `PERMIT` writes at depth 0.
     #[state]
     pub n_stray_permits: u64,
-    /// Raises of a line.
+    /// Rises of a line's input: a line held high and raised again (a level line at each look at the node's lines)
+    /// counts once.
     #[state]
     pub n_raises: u64,
 }
@@ -218,9 +223,11 @@ impl Icv {
         let m = 1u32 << bit;
         let rising = self.input[b] & m == 0;
         self.input[b] |= m;
+        if rising {
+            self.n_raises = self.n_raises.wrapping_add(1);
+        }
         if rising || self.edge[b] & m == 0 {
             self.request[b] |= m;
-            self.n_raises = self.n_raises.wrapping_add(1);
         }
         Ok(())
     }

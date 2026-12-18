@@ -3,8 +3,8 @@
 //! The host's atomic write (`ngfxe_host::files::write_atomic`) on the file system: the whole file through either
 //! temporary and no temporary left; a failure says its step and where, keeps what was there and removes the
 //! temporary. Files written together (`files::write_together`): all of them or none, wherever it stops. Also a
-//! `/`-separated path under a folder (`files::under`) and a file's SHA-256 read in pieces
-//! (`files::sha256_file`).
+//! `/`-separated path under a folder (`files::under`), a file's SHA-256 read in pieces (`files::sha256_file`), and a
+//! file read from its packed copy beside its own name (`files::read_or_packed`).
 
 use std::path::{Path, PathBuf};
 
@@ -167,4 +167,29 @@ fn a_file_set_aside_replaces_none_set_aside_before() {
         assert_eq!(std::fs::read(d.join(name)).unwrap(), [n as u8]);
     }
     assert!(files::set_aside(&p).is_err(), "none there");
+}
+
+#[test]
+fn a_file_kept_packed_beside_its_name_reads_as_itself() {
+    use files::ReadError;
+    let d = scratch("packed");
+    let die: Vec<u8> = (0..300_000u32).map(|i| (i % 251) as u8).collect();
+    let plain = d.join("start.nor");
+    let at = plain.to_str().expect("a path");
+    // a packed copy alone reads as the file, and so does the file itself where it is there (the plain name first)
+    std::fs::write(d.join("start.nor.gz"), ngfxe_host::gzip::pack(&die)).unwrap();
+    assert_eq!(files::read_or_packed(at, None).as_deref(), Ok(&die[..]));
+    assert_eq!(files::read_again_or_packed(at, Some(300_000)).as_deref(), Ok(&die[..]));
+    std::fs::write(&plain, b"the plain one").unwrap();
+    assert_eq!(files::read_or_packed(at, None).as_deref(), Ok(&b"the plain one"[..]));
+    std::fs::remove_file(&plain).unwrap();
+    // its limit holds for what it inflates to; a packed copy that does not inflate does not open
+    assert_eq!(files::read_or_packed(at, Some(299_999)), Err(ReadError::CannotOpen));
+    std::fs::write(d.join("start.nor.gz"), b"not packed").unwrap();
+    assert_eq!(files::read_or_packed(at, None), Err(ReadError::CannotOpen));
+    // neither there: missing, as the plain read says
+    std::fs::remove_file(d.join("start.nor.gz")).unwrap();
+    assert_eq!(files::read_or_packed(at, None), Err(ReadError::Missing));
+    assert_eq!(files::read(at, None), Err(ReadError::Missing));
+    let _ = std::fs::remove_dir_all(&d);
 }

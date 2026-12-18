@@ -115,6 +115,10 @@ pub fn selected_die_or_skip(test: &str, build: &str) -> Option<std::path::PathBu
         ngfxe_testkit::trial::say(&format!("{test}: not in NGFXE_BUILDS"));
         return None;
     }
+    #[cfg(feature = "tiku")]
+    if build == tiku::BUILD {
+        return tiku::die_or_skip(test);
+    }
     die_or_skip(test, build)
 }
 

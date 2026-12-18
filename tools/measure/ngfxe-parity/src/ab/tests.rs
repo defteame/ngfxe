@@ -23,7 +23,7 @@ fn each_side_runs_with_its_own_sounds_beside_it() {
         std::fs::write(side.join("ngfxe"), b"a program").unwrap();
     }
     std::fs::create_dir_all(a.join(passes::SOUNDS).join("radio")).unwrap();
-    std::fs::write(a.join(passes::SOUNDS).join("sounds.json"), b"{}").unwrap();
+    std::fs::write(a.join(passes::SOUNDS).join(passes::SOUNDS_MANIFESTS[0]), b"{}").unwrap();
     std::fs::write(a.join(passes::SOUNDS).join("radio").join("a.ogg"), b"OggS").unwrap();
     std::fs::create_dir_all(bin.parent().unwrap()).unwrap();
     let beside = bin.parent().unwrap().join(passes::SOUNDS);

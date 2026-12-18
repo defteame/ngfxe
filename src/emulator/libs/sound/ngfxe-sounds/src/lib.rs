@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The built-in sounds' identities (from sounds.json), the Ogg Opus reader, and behind features the decoder and the
+//! The built-in sounds' identities (from sounds.yaml), the Ogg Opus reader, and behind features the decoder and the
 //! manifest.
 //!
 //! No sound is in a binary. The machine names a decoding ([`Form`]) or a call's speech frames ([`Frames`]) by its
@@ -31,7 +31,7 @@ pub use set::*;
 /// it), the manifest, its credits and its readme.
 pub const DIR: &str = "modules/ngfxe-assets/sounds";
 /// The manifest's name in [`DIR`]: what the set is generated from, and what marks a folder of sounds.
-pub const MANIFEST: &str = "sounds.json";
+pub const MANIFEST: &str = "sounds.yaml";
 
 /// A stored Ogg Opus file under [`DIR`].
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
@@ -67,8 +67,9 @@ pub struct Form {
     pub sha256: [u8; 32],
 }
 
-/// The speech codecs the far end's frames are stored in. There is no enhanced full rate: its frames are the same 244
-/// bits as AMR 12.2's. The manifest names each by [`Codec::name`], and reading it refuses any other name.
+/// The speech codecs an item's frames are stored in: a call's far end takes the full rate's and AMR 12.2's, the
+/// operator's streaming server AMR's in the mode its channel carries. There is no enhanced full rate: its frames are the
+/// same 244 bits as AMR 12.2's. The manifest names each by [`Codec::name`], and reading it refuses any other name.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "manifest", derive(serde::Serialize, serde::Deserialize))]
 pub enum Codec {
@@ -78,6 +79,15 @@ pub enum Codec {
     /// AMR 12.2 kbit/s (26.090): 244 bits a frame, s(1..244) in 26.090's order.
     #[cfg_attr(feature = "manifest", serde(rename = "amr122"))]
     Amr12_2,
+    /// AMR 10.2 kbit/s: 204 bits a frame, s(1..204) in 26.090's order.
+    #[cfg_attr(feature = "manifest", serde(rename = "amr102"))]
+    Amr10_2,
+    /// AMR 7.95 kbit/s: 159 bits a frame, s(1..159) in 26.090's order.
+    #[cfg_attr(feature = "manifest", serde(rename = "amr795"))]
+    Amr7_95,
+    /// AMR 4.75 kbit/s: 95 bits a frame, s(1..95) in 26.090's order.
+    #[cfg_attr(feature = "manifest", serde(rename = "amr475"))]
+    Amr4_75,
 }
 
 impl Codec {
@@ -87,6 +97,9 @@ impl Codec {
         match self {
             Codec::Fr => 260,
             Codec::Amr12_2 => 244,
+            Codec::Amr10_2 => 204,
+            Codec::Amr7_95 => 159,
+            Codec::Amr4_75 => 95,
         }
     }
 
@@ -102,6 +115,9 @@ impl Codec {
         match self {
             Codec::Fr => "fr",
             Codec::Amr12_2 => "amr122",
+            Codec::Amr10_2 => "amr102",
+            Codec::Amr7_95 => "amr795",
+            Codec::Amr4_75 => "amr475",
         }
     }
 }
@@ -208,10 +224,16 @@ mod tests {
 
     #[test]
     fn the_manifest_names_each_codec_by_its_name() {
-        for c in [Codec::Fr, Codec::Amr12_2] {
+        for c in [
+            Codec::Fr,
+            Codec::Amr12_2,
+            Codec::Amr10_2,
+            Codec::Amr7_95,
+            Codec::Amr4_75,
+        ] {
             // every codec listed: a new one fails to compile here until it is
             match c {
-                Codec::Fr | Codec::Amr12_2 => {}
+                Codec::Fr | Codec::Amr12_2 | Codec::Amr10_2 | Codec::Amr7_95 | Codec::Amr4_75 => {}
             }
             let json = alloc::format!("\"{}\"", c.name());
             assert_eq!(serde_json::to_string(&c).unwrap(), json);

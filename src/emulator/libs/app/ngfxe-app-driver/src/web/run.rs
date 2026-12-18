@@ -69,7 +69,8 @@ pub(super) fn command(w: &Shared, c: Command, x: Extras) {
             dim,
             margin,
             plain,
-        } => display(w, Drawing::asked(scale, dim, margin, plain), x.canvas),
+            strength,
+        } => display(w, Drawing::asked(scale, dim, margin, plain, strength), x.canvas),
         Command::Audio => match x.port {
             Some(p) => take_audio_port(w, p),
             None => notice(w, Notice::error("`audio` came without the worklet's port")),
@@ -150,11 +151,17 @@ pub(super) fn command(w: &Shared, c: Command, x: Extras) {
         // the web's DSP choice is the page's own (its worker's module), and so is its sound's queue (its worklet's);
         // the driver's model ring takes it beside the worklet
         Command::Dsp { .. } => {}
-        Command::AudioQueue { ms } => {
+        Command::AudioQueue { ms, floor_ms, adaptive } => {
             let mut wb = w.borrow_mut();
+            let floor = floor_ms.unwrap_or(ngfxe_app_proto::protocol::sound_ring::KEY_FLOOR_MS);
+            let adaptive = adaptive.unwrap_or(false);
             wb.audio_queue = ms;
+            wb.audio_floor = floor;
+            wb.audio_adaptive = adaptive;
             if let Some(p) = wb.phone.as_mut() {
                 p.audio_queue(ms);
+                p.audio_floor(floor);
+                p.audio_adaptive(adaptive);
             }
         }
         // the page's network, or the page shown again: the way to the gateway waits for it, or tries again at once
@@ -436,6 +443,19 @@ pub(super) fn kick_keeper(w: &Shared) {
             match job {
                 Job::Write { path, bytes } => {
                     if let Err(e) = store.write(&path, &bytes).await {
+                        w2.borrow_mut().services.beside_lost |= beside_die(&path);
+                        file_refused(&w2, &path, &e);
+                    }
+                }
+                // a cache's file: one refused is no loss, noted in the console alone
+                Job::Cache { path, bytes } => {
+                    if let Err(e) = store.write(&path, &bytes).await {
+                        noted(&path, &e);
+                    }
+                }
+                Job::Add { path, add } => {
+                    if let Err(e) = store.add(&path, (add.at, add.after), &add.bytes).await {
+                        w2.borrow_mut().services.beside_lost = true;
                         file_refused(&w2, &path, &e);
                     }
                 }
@@ -489,6 +509,11 @@ pub(super) fn kick_keeper(w: &Shared) {
         }
         w2.borrow_mut().keeping = false;
     });
+}
+
+/// Whether the file `path` lies beside a phone's die: what was refused of it is given again.
+fn beside_die(path: &str) -> bool {
+    ngfxe_app_model::folder::beside_die(layout::name_of(path))
 }
 
 /// A file of the running phone's that is not tried again was refused for `raw`.

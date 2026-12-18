@@ -1242,6 +1242,13 @@ export function visualChecks(
       } else if (showsBox(n)) edge ??= r.top;
     }
     if (mid === null) continue;
+    // a line of words beside a control (a card's size and its Change…): the line's edge the tallest of it, the box a
+    // control on that line draws
+    for (const c of controlCell.querySelectorAll(CENTRED)) {
+      if (!shown(c) || c.closest(GLYPHS)) continue;
+      const r = c.getBoundingClientRect();
+      if (r.width >= 1 && r.top <= mid && r.bottom >= mid) edge = Math.min(edge, r.top);
+    }
     const lc = labelCell.getBoundingClientRect();
     const cc = controlCell.getBoundingClientRect();
     const columns = cc.left >= lc.right - 1 && cc.top < lc.bottom;

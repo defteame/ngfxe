@@ -1,0 +1,276 @@
+{
+  "note": "cargo xtask gen ts: texts and the short messages each takes; senders and what each is",
+  "cases": [
+    {
+      "name": "nothing",
+      "of": "",
+      "times": 0,
+      "then": "",
+      "messages": [
+        0
+      ]
+    },
+    {
+      "name": "a full message",
+      "of": "a",
+      "times": 160,
+      "then": "",
+      "messages": [
+        160
+      ]
+    },
+    {
+      "name": "one character more",
+      "of": "a",
+      "times": 161,
+      "then": "",
+      "messages": [
+        153,
+        8
+      ]
+    },
+    {
+      "name": "two full parts",
+      "of": "a",
+      "times": 306,
+      "then": "",
+      "messages": [
+        153,
+        153
+      ]
+    },
+    {
+      "name": "a third part",
+      "of": "a",
+      "times": 307,
+      "then": "",
+      "messages": [
+        153,
+        153,
+        1
+      ]
+    },
+    {
+      "name": "accents and Greek capitals the alphabet has",
+      "of": "éÜΔ",
+      "times": 53,
+      "then": "ñ",
+      "messages": [
+        160
+      ]
+    },
+    {
+      "name": "an emoji: UCS-2, two places",
+      "of": "a",
+      "times": 68,
+      "then": "😀",
+      "messages": [
+        69
+      ]
+    },
+    {
+      "name": "one place more",
+      "of": "a",
+      "times": 69,
+      "then": "😀",
+      "messages": [
+        67,
+        3
+      ]
+    },
+    {
+      "name": "Cyrillic, a full message",
+      "of": "ї",
+      "times": 70,
+      "then": "",
+      "messages": [
+        70
+      ]
+    },
+    {
+      "name": "Cyrillic, two parts",
+      "of": "ї",
+      "times": 71,
+      "then": "",
+      "messages": [
+        67,
+        4
+      ]
+    },
+    {
+      "name": "two places each: the euro sign and brackets",
+      "of": "€[",
+      "times": 40,
+      "then": "",
+      "messages": [
+        80
+      ]
+    },
+    {
+      "name": "one such sign more",
+      "of": "€[",
+      "times": 40,
+      "then": "~",
+      "messages": [
+        76,
+        5
+      ]
+    },
+    {
+      "name": "a sign that starts the next part whole",
+      "of": "a",
+      "times": 152,
+      "then": "€bbbbbbbbbb",
+      "messages": [
+        152,
+        11
+      ]
+    },
+    {
+      "name": "an emoji that starts the next part whole",
+      "of": "ї",
+      "times": 66,
+      "then": "😀їїїїїїїїїї",
+      "messages": [
+        66,
+        11
+      ]
+    },
+    {
+      "name": "new lines, and a tab sent as a question mark",
+      "of": "a\tb\n",
+      "times": 40,
+      "then": "",
+      "messages": [
+        160
+      ]
+    },
+    {
+      "name": "a curly apostrophe is outside the alphabet",
+      "of": "it’s ",
+      "times": 14,
+      "then": "b",
+      "messages": [
+        67,
+        4
+      ]
+    }
+  ],
+  "senders": [
+    {
+      "from": "+15551234",
+      "is": "number",
+      "why": null
+    },
+    {
+      "from": "5551234",
+      "is": "number",
+      "why": null
+    },
+    {
+      "from": "12345678901234567890",
+      "is": "number",
+      "why": null
+    },
+    {
+      "from": "123456789012345678901",
+      "is": null,
+      "why": "long"
+    },
+    {
+      "from": "+",
+      "is": "name",
+      "why": null
+    },
+    {
+      "from": "",
+      "is": null,
+      "why": "blank"
+    },
+    {
+      "from": "MyBank",
+      "is": "name",
+      "why": null
+    },
+    {
+      "from": "My Bank 24",
+      "is": "name",
+      "why": null
+    },
+    {
+      "from": "12a",
+      "is": "name",
+      "why": null
+    },
+    {
+      "from": "Abcdefghijk",
+      "is": "name",
+      "why": null
+    },
+    {
+      "from": "Abcdefghijkl",
+      "is": null,
+      "why": "long"
+    },
+    {
+      "from": "+MyBank",
+      "is": "name",
+      "why": null
+    },
+    {
+      "from": "My-Bank",
+      "is": "name",
+      "why": null
+    },
+    {
+      "from": "Zürich",
+      "is": "name",
+      "why": null
+    },
+    {
+      "from": "A&B £5 @ é",
+      "is": "name",
+      "why": null
+    },
+    {
+      "from": "My€Bank",
+      "is": null,
+      "why": "€"
+    },
+    {
+      "from": "[Bank]",
+      "is": null,
+      "why": "["
+    },
+    {
+      "from": "Банк",
+      "is": null,
+      "why": "Б"
+    },
+    {
+      "from": "ç",
+      "is": null,
+      "why": "ç"
+    },
+    {
+      "from": "Abcdefghijk€",
+      "is": null,
+      "why": "€"
+    },
+    {
+      "from": "A\tB",
+      "is": null,
+      "why": "\t"
+    },
+    {
+      "from": "😀",
+      "is": null,
+      "why": "😀"
+    },
+    {
+      "from": "   ",
+      "is": null,
+      "why": "blank"
+    }
+  ]
+}

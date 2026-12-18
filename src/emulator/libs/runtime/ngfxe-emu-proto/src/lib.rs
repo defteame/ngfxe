@@ -58,6 +58,8 @@ pub use ngfxe_net_vocab::gateway;
 pub use ngfxe_net_vocab::internet;
 /// The push-to-talk link's wire facts, from `ngfxe-net-vocab`.
 pub use ngfxe_net_vocab::poc;
+/// A text's alphabets and parts, from `ngfxe-net-vocab`.
+pub use ngfxe_net_vocab::sms;
 
 use alloc::vec::Vec;
 use core::fmt;

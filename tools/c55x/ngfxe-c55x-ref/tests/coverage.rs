@@ -102,13 +102,15 @@ fn the_coverage_table() {
     let not_executed: Vec<u16> = t.iter().filter(|l| !l.executed).map(|l| l.row).collect();
     assert!(not_decoded.is_empty(), "rows that do not decode: {not_decoded:?}");
     assert!(not_executed.is_empty(), "rows that never execute: {not_executed:?}");
-    // the delta register's adopted encodings decode and execute under the Lead3 too
+    // the delta register's adopted encodings decode and execute under the Lead3 too, but for TI's hardware
+    // extensions', which stop: a coprocessor this reference does not model
     let mut ut = RefUnderTest::new();
     let lead3 = row_differential(&mut ut, &[Config::new(PageModel::Lead3Mdp)], 0xC0FE, 4);
     for f in &ngfxe_c55x_ref::decode::DELTA_FORMS {
-        let row = ngfxe_c55x_ref::decode::delta_row(f.id, f.form).0;
+        let row = ngfxe_c55x_ref::decode::delta_row(f.id, f.form);
+        let ran = lead3.rows.get(&row.0).map_or(0, |(_, ran)| *ran);
         assert!(
-            lead3.rows.get(&row).is_some_and(|(_, ran)| *ran > 0),
+            ran > 0 || ngfxe_c55x_ref::decode::is_copr(row),
             "{} never executes",
             f.syn
         );
@@ -139,15 +141,20 @@ fn an_unknown_form_stops_and_reports() {
             let mut m = machine(model, st.clone(), Memory::new(9), &[h, 0x5A, 0x5A, 0x5A]);
             let before = (m.st.clone(), m.mem.clone());
             let o = m.step(&Lines::default());
-            assert_eq!(
-                o,
-                Outcome::Stop(Stop::Unknown {
+            // under the Lead3, 9Bh is the hardware extensions' qualifier copr() (L3-COPR-QUAL): alone, illegal
+            let want = if model == PageModel::Lead3Mdp && h == 0x9B {
+                Stop::Illegal {
+                    pc: CODE,
+                    what: "a qualifier with no instruction before it",
+                }
+            } else {
+                Stop::Unknown {
                     pc: CODE,
                     head: h,
                     first16: u16::from(h) << 8 | 0x5A,
-                }),
-                "{model:?} head {h:02x}"
-            );
+                }
+            };
+            assert_eq!(o, Outcome::Stop(want), "{model:?} head {h:02x}");
             assert_eq!((m.st.clone(), m.mem.clone()), before, "a stop changes nothing");
         }
     }

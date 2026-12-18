@@ -1589,8 +1589,11 @@ fn clear_clashes(us: &mut [Unit], caps: &[CapUnits], axis: Option<Axis>) {
     }
 }
 
-/// The built-in packages' fit list, from the workspace's root (`docs/formats/skin.md`, The built-in packages).
-pub(crate) const FIT_LIST: &str = super::skins!("/fit-list.json");
+/// The built-in packages' fit list, from the workspace's root (`docs/formats/skin.md`, The built-in packages): YAML in
+/// ngfxe-yaml's subset, `low:` and its entries.
+pub(crate) const FIT_LIST: &str = super::skins!("/fit-list.yaml");
+/// The fit list's schema, in `schemas/`.
+pub(crate) const FIT_LIST_SCHEMA: &str = "ngfxe.skins.fit-list-1.schema.json";
 
 /// The outlines whose score the check takes below its threshold ([`low_list`]).
 pub(crate) struct Low {
@@ -1604,21 +1607,57 @@ pub(crate) struct Low {
 /// A list that cannot be read, or is not of the list's form.
 pub(crate) fn low_list(root: &Path) -> Result<Low> {
     let f = root.join(FIT_LIST);
-    let v: Value =
-        serde_json::from_str(&std::fs::read_to_string(&f).with_context(|| format!("cannot read {}", f.display()))?)
-            .with_context(|| format!("{}: not JSON", f.display()))?;
-    let names = v
-        .get("low")
-        .and_then(Value::as_array)
-        .with_context(|| format!("{}: no `low` list", f.display()))?
+    let text = std::fs::read_to_string(&f).with_context(|| format!("cannot read {}", f.display()))?;
+    let v = ngfxe_yaml::parse(&text).map_err(|e| anyhow::anyhow!("{FIT_LIST}: not ngfxe-yaml's subset: {e}"))?;
+    let list = v.get("low").with_context(|| format!("{FIT_LIST}: no `low` list"))?;
+    let names = list
+        .items()
         .iter()
         .map(|e| {
             e.as_str()
                 .map(str::to_owned)
-                .with_context(|| format!("{}: an entry that is no name: {e}", f.display()))
+                .with_context(|| format!("{FIT_LIST}: an entry that is no name: {e:?}"))
         })
         .collect::<Result<_>>()?;
     Ok(Low { names })
+}
+
+/// The fit list's text: its `low` entries one a line, in ngfxe-yaml's subset as the file holds them.
+pub(crate) fn fit_list_text(names: &[String]) -> String {
+    let low = names.iter().map(|n| ngfxe_yaml::Value::Str(n.clone())).collect();
+    ngfxe_yaml::emit_with(
+        &ngfxe_yaml::Value::Map(vec![("low".to_owned(), ngfxe_yaml::Value::Seq(low))]),
+        ngfxe_yaml::Strings::ByWidth,
+    )
+}
+
+/// What is wrong with the fit list's text, apart from its entries ([`low_list`] reads those): what its schema refuses,
+/// and a text not in its canonical form ([`fit_list_text`]).
+///
+/// # Errors
+/// The list or its schema cannot be read.
+pub(crate) fn fit_list_problems(root: &Path) -> Result<Vec<String>> {
+    let text = std::fs::read_to_string(root.join(FIT_LIST)).with_context(|| format!("cannot read {FIT_LIST}"))?;
+    Ok(list_findings(&crate::util::schema::load(root, FIT_LIST_SCHEMA)?, &text))
+}
+
+/// What the schema `schema` refuses in a fit list's text `text`, and whether it is not in its canonical form.
+fn list_findings(schema: &Value, text: &str) -> Vec<String> {
+    let v = match ngfxe_yaml::parse(text) {
+        Ok(v) => v,
+        Err(e) => return vec![format!("{FIT_LIST}: not ngfxe-yaml's subset: {e}")],
+    };
+    let mut out: Vec<String> = crate::util::schema::validate(schema, &crate::util::schema::json_of(&v))
+        .into_iter()
+        .map(|p| format!("{FIT_LIST}: {p} ({}/{FIT_LIST_SCHEMA})", crate::util::schema::DIR))
+        .collect();
+    if ngfxe_yaml::emit_with(&v, ngfxe_yaml::Strings::ByWidth) != text {
+        out.push(format!(
+            "{FIT_LIST}: not in its canonical form (each entry a line `  - \"<package>/<look>/<view>/<key>\"` below \
+             `low:`; `cargo xtask assets attribution` writes it so)"
+        ));
+    }
+    out
 }
 
 /// `skins check`'s scores: every built-in picture view's keys and caps scored against the package's own picture (so a
@@ -1863,7 +1902,30 @@ pub(crate) fn check_sides(r: &mut crate::util::report::Report, sides: &Sides, fo
 
 #[cfg(test)]
 mod tests {
-    use super::{Score, above_floor, pair_passes, side_keys, together};
+    use super::{FIT_LIST_SCHEMA, Score, above_floor, fit_list_text, list_findings, pair_passes, side_keys, together};
+
+    /// The fit list is held to its schema and its canonical form: as `skins take` writes it, nothing; a key the schema
+    /// has not, an entry that is no outline, or the text laid out otherwise, a finding.
+    #[test]
+    fn the_fit_list_is_held_to_its_schema_and_its_form() {
+        let root = crate::util::tree::repo_root();
+        let schema = crate::util::schema::load(&root, FIT_LIST_SCHEMA).unwrap();
+        let names = vec!["zz-1/blue/front/1".to_owned(), "zz-1/blue/front/up_down".to_owned()];
+        let text = fit_list_text(&names);
+        assert_eq!(
+            text,
+            "low:\n  - \"zz-1/blue/front/1\"\n  - \"zz-1/blue/front/up_down\"\n"
+        );
+        assert_eq!(list_findings(&schema, &text), Vec::<String>::new());
+        assert_eq!(fit_list_text(&[]), "low: []\n");
+        for bad in [
+            format!("{text}\nmore: 1\n"),
+            text.replace("zz-1/blue/front/1", "zz-1 front"),
+            text.replace("  - ", "    - "),
+        ] {
+            assert!(!list_findings(&schema, &bad).is_empty(), "{bad}");
+        }
+    }
 
     fn score(samples: usize, on: f64, mean: f64, worst: f64) -> Score {
         Score {

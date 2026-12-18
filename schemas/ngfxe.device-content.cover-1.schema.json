@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ngfxe.com/schemas/ngfxe.device-content.cover-1.schema.json",
+  "title": "ngfxe device content: a cover's record, version 1",
+  "description": "A functional cover's record, cover.yaml in its folder of the assets repository's device content (device-content/<kind>/<cover>/, modules/ngfxe-assets/ in ngfxe): its type, name, phones, functions and sources, and its memory image where one is archived. Written in ngfxe's YAML subset; this schema holds the YAML read as JSON. `cargo xtask assets attribution --check` holds the record to further rules: its id its folder's name, its text in its canonical form, every file of its memory/ folder named here. Unknown fields are refused everywhere.",
+  "$ref": "#/$defs/cover",
+  "$defs": {
+    "cover": {
+      "type": "object",
+      "description": "The cover.",
+      "additionalProperties": false,
+      "required": ["id", "type", "name", "fits", "fcc_id", "functions", "installs", "evidence", "sources"],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/slug",
+          "description": "Its folder's name: its product type and name in lower case with hyphens."
+        },
+        "type": {
+          "type": "string",
+          "pattern": "^[A-Z]+-[0-9A-Z]+$",
+          "description": "Nokia's product type, as CC-70D."
+        },
+        "name": { "type": "string", "minLength": 1, "description": "The cover's name, as Nokia gave it." },
+        "fits": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/slug" },
+          "description": "The phones it fits, each by its type designator in lower case."
+        },
+        "fcc_id": {
+          "type": ["string", "null"],
+          "description": "Its FCC ID, or null where none was found."
+        },
+        "functions": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1 },
+          "description": "What it has: LEDs, a sensor, a reader, its own memory."
+        },
+        "installs": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/slug" },
+          "description": "The applications it installs, each by its slug, as found."
+        },
+        "evidence": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Where each fact comes from, with its evidence tag."
+        },
+        "sources": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/source" },
+          "description": "Each document read, recorded by its address and digest and never committed."
+        },
+        "memory": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/memory" },
+          "description": "Its memory image, each archived byte for byte in the cover's memory/ folder; absent where none is."
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "description": "A document read.",
+      "additionalProperties": false,
+      "required": ["what", "file", "url", "archived_url", "retrieved", "size", "sha256"],
+      "properties": {
+        "what": { "type": "string", "minLength": 1, "description": "What it is." },
+        "file": { "type": "string", "minLength": 1, "description": "Its file's name, as found." },
+        "url": { "type": "string", "minLength": 1, "description": "Where it was found." },
+        "archived_url": { "$ref": "#/$defs/archived" },
+        "retrieved": { "$ref": "#/$defs/date", "description": "The day it was fetched." },
+        "size": { "$ref": "#/$defs/size" },
+        "sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "memory": {
+      "type": "object",
+      "description": "A memory image of the cover, archived byte for byte.",
+      "additionalProperties": false,
+      "required": ["file", "url", "archived_url", "retrieved", "size", "sha256"],
+      "properties": {
+        "file": { "$ref": "#/$defs/name", "description": "Its name in the memory/ folder." },
+        "url": { "type": "string", "minLength": 1, "description": "Where it was found." },
+        "archived_url": { "$ref": "#/$defs/archived" },
+        "retrieved": { "$ref": "#/$defs/date", "description": "The day it was fetched." },
+        "size": { "$ref": "#/$defs/size" },
+        "sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "slug": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "name": {
+      "type": "string",
+      "pattern": "^[^/\\\\]+$",
+      "description": "A file's name, with no folder in it."
+    },
+    "archived": {
+      "type": ["string", "null"],
+      "description": "The archive's copy, with its timestamp, or null where there is none."
+    },
+    "date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+    "size": { "type": "integer", "minimum": 0, "description": "Its size in bytes." },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "Its SHA-256, in lower-case hex." }
+  }
+}

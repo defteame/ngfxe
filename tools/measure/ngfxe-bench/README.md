@@ -28,9 +28,34 @@ The 6230's classes (the TIKU family, being brought up) are in [`classes-tiku.tom
 bench without the family runs the others as before. A bench built with the feature `tiku` runs a TIKU die in `run`, and
 `classes --classes tools/measure/ngfxe-bench/classes-tiku.toml --ngfxe EXE` runs them against an `ngfxe` built with it.
 The family's run takes no scripted user yet, so its held states are reached by presses to a step, in one `ngfxe run`
-checked by a second. After its `speed` lines, `run` prints a
+checked by a second. What a person does with the phone, each scene against real time, is in
+[`classes-tiku-scenes.toml`](classes-tiku-scenes.toml), run the same way: menus opened, a long list scrolled, the ringing
+tones' previews, a recording played, the camera's viewfinder and the three Java games played with their keys. After its `speed` lines, `run` prints a
 deterministic proxy (steps by kind, sleep skips, bus accesses, device phases), which native and wasm runs of a class
 must agree on. A change meant to leave a hot path alone is proven with `cargo xtask code-diff` rather than timed.
+
+## The real-time suite
+
+Whether the 6230 keeps real time under heavy load, in the browser and on the desktop: the rows of
+[`js/rt-rows.mjs`](js/rt-rows.mjs), each a stretch from a held state. Heavy Java, the project's own MIDlet suite
+`tests/midlets/rt-load` (3D, sprites, per-pixel effects, collector churn, floating point, music, record store writes, and
+all of them at once for five minutes), each scene flat out by the phone's own clock with its counts drawn as cells on
+its bottom rows; the Gallery's large JPEGs zoomed and panned; every ringing tone previewed, the heaviest tune and the MP3
+and AAC played, calls ringing with them; the camera's viewfinder in each mode and photos taken; QCIF clips at 30 frames a
+second from the phone's memory and the card. Their media are the project's own (`tests/media`, the assets'
+`test-media`).
+
+[`js/rt-suite.mjs`](js/rt-suite.mjs) makes the die's card, the held states for one set of the phone's options (`bare`
+as `ngfxe run` opens a phone, `a` the desktop app's network, `w` a page's), the page's list of the rows for
+[`js/paced.mjs`](js/paced.mjs) and each row's arguments for the scene tool (`ngfxe-app-driver`'s `scene_speed`) and the
+Chrome harness ([`js/app.mjs`](js/app.mjs)); it reads a scene's cells from a screenshot ([`js/cells.mjs`](js/cells.mjs)).
+`paced.mjs --shots DIR` keeps each row's end screen with its cells, and every row reports where the renderer's time went
+(the machine, the worker's own work, the page, the rest of the renderer with the audio among it); `--fake-camera` gives
+Chrome a camera of its own. `rt-suite.mjs walk` holds a row's end screen to what its walk must show (a heavy-load
+scene's own cells, else the scene tool's end screen at the same step): a timing whose walk went elsewhere is no verdict.
+[`js/tunes.mjs`](js/tunes.mjs) writes the suite's two MIDI files. The timing legs are for a
+quiet host; `tests/tests/tiku_load.rs` runs the rows with no timing, judged by what the phone shows and sounds, in the
+default tier.
 
 ## Credits
 

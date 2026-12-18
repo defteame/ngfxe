@@ -475,9 +475,9 @@ impl MdiWords {
 impl DspBus {
     /// The bus over the die's DSP layout (the top bank whole where its program asks it, `crate::lead3::die_bus`; the
     /// MDI where it lays it out) and a fresh rig.
-    pub fn die(nor: &[u8], asic_id: u16) -> DspBus {
+    pub fn die(build: &str, nor: &[u8], asic_id: u16) -> DspBus {
         DspBus {
-            mem: crate::lead3::die_bus(nor),
+            mem: crate::lead3::die_bus(build, nor),
             mdi: MdiWords::of_die(nor),
             rig: BareRig::new(asic_id),
             cursor_reads: [0; 4],
@@ -508,6 +508,9 @@ impl DspBus {
 }
 
 impl C55xBus for DspBus {
+    fn vector_return(&self) -> ngfxe_cpu_c55x::VectorReturn {
+        self.mem.vector_return()
+    }
     fn fetch(&mut self, addr: u32, buf: &mut [u8]) -> usize {
         self.mem.fetch(addr, buf)
     }

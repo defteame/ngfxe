@@ -52,6 +52,8 @@ static SETUP: UemSetup = UemSetup {
     lights: Fact::Unknown("a toy"),
     thermometer: None,
     buzzer: None,
+    fm_input: None,
+    volume: &[],
 };
 
 static NODE: Node = Node {

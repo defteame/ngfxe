@@ -154,10 +154,10 @@ export const TOKENS = {
     default: "color-mix(in oklab, var(--foreground) 14%, transparent)",
   },
   thumb: colour("surface", "a segmented control's or a tab strip's chosen thumb"),
-  // navigation takes no hue: the section or page a menu shows is marked with the words' colour alone, laid over the
-  // menu's ground firmly enough that a dark rail shows it (`STEPS`)
+  // navigation takes no hue: the section or page a menu shows and the row chosen in a tree are marked with the words'
+  // colour alone, laid over their ground firmly enough that a dark rail shows it (`STEPS`)
   "nav-current": {
-    ...colour("fill", "the section or page shown, in a side menu or a bar's links"),
+    ...colour("fill", "the section or page shown, in a side menu or a bar's links, and a tree's chosen row"),
     default: "color-mix(in oklab, var(--foreground) 12%, transparent)",
   },
   glass: {
@@ -839,7 +839,19 @@ export type ContrastGround = ModeToken | `${ModeToken}@${string}`;
 export const CONTRAST: readonly { text: ModeToken; ground: readonly ContrastGround[]; min: number }[] = [
   {
     text: "foreground",
-    ground: ["background", "card", "popover", "muted", "hover", "pressed", "tint-pressed", "nav-current"],
+    ground: [
+      "background",
+      "card",
+      "popover",
+      "muted",
+      "hover",
+      "pressed",
+      "tint-pressed",
+      "nav-current",
+      // a tree's chosen row in a panel, and in one opened over the canvas
+      "nav-current@card",
+      "nav-current@popover",
+    ],
     min: 4.5,
   },
   { text: "card-foreground", ground: ["card"], min: 4.5 },
@@ -947,8 +959,9 @@ export const STEPS: readonly {
   { step: "selected", ground: ["background", "card", "popover"], min: 1.1, max: 1.6 },
   { step: "selected-card", rest: "card", ground: ["card"], min: 1.1, max: 1.6 },
   { step: "selected-popover", rest: "popover", ground: ["popover"], min: 1.1, max: 1.6 },
-  // the section or page shown in a menu: no line and no hue say it, so its fill is a firmer step than a hover's
-  { step: "nav-current", ground: ["background", "menu-bar"], min: 1.25, max: 1.6 },
+  // the section or page shown in a menu, the row chosen in a tree: no line and no hue say it, so the fill is a firmer
+  // step than a hover's
+  { step: "nav-current", ground: ["background", "card", "popover", "menu-bar"], min: 1.25, max: 1.6 },
   // the filled actions' steps: their own words' colour laid over their fill, the same tier as every other hover
   { step: "primary-hover", rest: "primary", ground: ["background", "card", "popover"], min: 1.12, max: 1.18 },
   {

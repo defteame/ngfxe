@@ -72,7 +72,8 @@ pub fn version_of(s: &str) -> Option<SwVersion> {
     None
 }
 
-/// Every tested build, in the catalogue's order, narrowed by `NGFXE_LINK_BUILDS`.
+/// Every tested build with a die of its own (its package pinned), in the catalogue's order, narrowed by
+/// `NGFXE_LINK_BUILDS`.
 ///
 /// # Panics
 ///
@@ -82,6 +83,7 @@ pub fn builds() -> Vec<Build> {
         .trialled()
         .named_by("NGFXE_LINK_BUILDS")
         .into_iter()
+        .filter(|b| b.build.pins.is_some())
         .map(|b| Build {
             name: String::from(b.id),
             product: String::from(b.product.designator),

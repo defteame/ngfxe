@@ -3,8 +3,9 @@
 //! The checks (the usage's section of that name), each also a step of `validate --tier fast`: every `check-*`
 //! command's module, `guard`, the skins' checks and their fitting (`skins check`, `skins fit`, `skins schema`), the
 //! built-in sounds' (`sounds check`, `credits`, `build`), `clippy-conf`, the derived files' records
-//! (`derived_allow`), which the guard, the size check and the originals' check read, and `check-no-model-names`
-//! (`model_names`, whose vocabulary's catalog half the product catalog's generator writes).
+//! (`derived_allow`), which the guard, the size check and the originals' check read, the device content's records
+//! (`device_content`) and the test media's (`test_media`), which the guard and the assets' attribution read, and
+//! `check-no-model-names` (`model_names`, whose vocabulary's catalog half the product catalog's generator writes).
 
 pub(crate) mod chip_names;
 pub(crate) mod citations;
@@ -13,6 +14,7 @@ pub(crate) mod compositions;
 pub(crate) mod copies;
 pub(crate) mod debt;
 pub(crate) mod derived_allow;
+pub(crate) mod device_content;
 pub(crate) mod docs;
 pub(crate) mod errors;
 pub(crate) mod facts;
@@ -33,6 +35,7 @@ pub(crate) mod size;
 pub(crate) mod skins;
 pub(crate) mod sounds;
 pub(crate) mod spdx;
+pub(crate) mod test_media;
 pub(crate) mod twins;
 pub(crate) mod unsafe_code;
 pub(crate) mod unused_deps;

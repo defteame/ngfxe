@@ -8,7 +8,9 @@
 //! These are the DCT-4 image platform's facts (the image's format, not a die's), read by the emulator's image opener
 //! (`ngfxe-emu-session`'s `open::dct4`: an image's identity, its format's check, `ngfxe identify`), the app's shell and
 //! the tools. Where a machine starts is its node's own (its die's boot contract, `UppRevFacts::entry`), which for a
-//! DCT-4 image on a UPP die is the same reset branch.
+//! DCT-4 image on a UPP die is the same reset branch. A little-endian image (the TIKU family's) is told apart by the
+//! marks at its head ([`LITTLE_ENDIAN_MARKS`]) and named by its own rule ([`little_endian_identity`]), which every
+//! build reads, its family's machine or not.
 
 use crate::entry::{EntryError, EntryRule, entry_decode, entry_word};
 use crate::ident::{FwIdent, IdentError, identify};
@@ -49,6 +51,33 @@ pub fn image_facts(stage: &[u8]) -> ImageFacts {
         entry: entry_decode(mcu, DCT4_LINK_BASE, EntryRule::DCT4),
         ppm_base: ngfxe_bytes::endian::be_u32(stage, 0x8C),
     }
+}
+
+/// The marks a little-endian image (the TIKU family's) carries at its head, plaintext whether it is enciphered or not:
+/// each one's offset and bytes (`ngfxe_fw_core::tiku`'s `MAGIC` and `MARK`), as a reader that tells these images from
+/// DCT-4's by their head alone checks them (the web page's family marks, written from these).
+pub const LITTLE_ENDIAN_MARKS: [(usize, [u8; 4]); 2] = [
+    (ngfxe_fw_core::tiku::MAGIC_AT, ngfxe_fw_core::tiku::MAGIC),
+    (ngfxe_fw_core::tiku::MARK_AT, ngfxe_fw_core::tiku::MARK),
+];
+
+/// The identity block of the staged image `stage` where it is a little-endian one (its header's two marks,
+/// [`LITTLE_ENDIAN_MARKS`]), read over its MCU span by [`crate::tiku::ident`]'s rule (linked at flash address 0): the
+/// bytes up to its enciphered window's end, or the image's where its header names no window, less the erased bytes
+/// before it. `None` for any other image.
+#[must_use]
+pub fn little_endian_identity(stage: &[u8]) -> Option<Result<FwIdent, IdentError>> {
+    use crate::tiku::{header, ident};
+    if !header::marked(stage) {
+        return None;
+    }
+    let head = header::parse(stage)
+        .window
+        .and_then(|[_, end]| usize::try_from(end).ok())
+        .and_then(|end| stage.get(..end))
+        .unwrap_or(stage);
+    let used = head.iter().rposition(|b| *b != 0xFF).map_or(0, |i| i.saturating_add(1));
+    Some(ident::identify(head.get(..used).unwrap_or_default(), 0))
 }
 
 impl ImageFacts {

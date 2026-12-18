@@ -143,6 +143,11 @@ fn file(v: &Value) -> Result<File, String> {
         (true, false) => return Err("`unpacked` without `encoding`".to_owned()),
         _ => {}
     }
+    let optional = match get(o, "optional") {
+        None => false,
+        Some(Value::Bool(b)) => *b,
+        Some(_) => return Err("the field `optional` is not true or false".to_owned()),
+    };
     Ok(File {
         role,
         name,
@@ -153,6 +158,7 @@ fn file(v: &Value) -> Result<File, String> {
         media,
         encoding,
         unpacked,
+        optional,
     })
 }
 

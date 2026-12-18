@@ -4,7 +4,7 @@
 //! the self-tests.
 //!
 //! A part needs a new model only when its register map differs: the two UEMK parts share one, the UEMEK and the UEME
-//! another. Each sharing literal says why.
+//! another, and the UEMCLite has its own. Each sharing literal says why.
 
 use ngfxe_desc::companion::uem::{UemCond, UemFacts, UemLoop};
 use ngfxe_desc::{CompanionFacts, CompanionPart, Ev, Fact, ModelKey};
@@ -166,6 +166,63 @@ pub static UEM_4370805: CompanionPart = CompanionPart {
         "ngfxe:docs/architecture/families/upp.md#early-upp-bring-up",
     ),
     facts: CompanionFacts::Uem(UEMK_FACTS),
+};
+
+/// UEMCLite's loops, in the firmware's order: the UEMK's, except that EARDATA → MICDATA needs a second bit, `CBCtrl4R`
+/// (the write port of `0x1C`) bit 7, beside `AudioBiasR` bit 3. The loop test of the Nokia 1600's 7.02 (`0x01105CF6`)
+/// clears `AudioCtrlR` bits 10-13, sets both bits for the phase that must pass, clears both for the one that must fail
+/// and restores them all; the others touch the UEMK's bits \[C:fw\].
+pub static SELFTEST_LOOPS_UEMCLITE: [UemLoop; 7] = [
+    UemLoop {
+        from: "EARDATA",
+        to: "MICDATA",
+        gate: None,
+        gate_level: 1,
+        idle: 0,
+        conds: &[
+            UemCond {
+                reg: 0x0A,
+                mask: 0x0008,
+                eq: 0x0008,
+                device: None,
+            },
+            UemCond {
+                reg: 0x1C,
+                mask: 0x0080,
+                eq: 0x0080,
+                device: None,
+            },
+        ],
+    },
+    SELFTEST_LOOPS_UEMK[1],
+    SELFTEST_LOOPS_UEMK[2],
+    SELFTEST_LOOPS_UEMK[3],
+    SELFTEST_LOOPS_UEMK[4],
+    SELFTEST_LOOPS_UEMK[5],
+    SELFTEST_LOOPS_UEMK[6],
+];
+
+/// UEMCLite V2.2, the low-cost UEM of the late small phones: five power modes, no backup cell, one light output and the
+/// UEM's other blocks (the charger, the A/D, the audio codec, the vibra's and the buzzer's PWM). The Nokia 1600's board
+/// fits it. Answered by the `uemclite` register model, written against that phone's 7.02.
+pub static UEMCLITE_2_2: CompanionPart = CompanionPart {
+    id: "uemclite-2.2",
+    title: "UEMCLite V2.2 WD ENA (TFBGA120)",
+    nokia_code: Fact::Unknown("the parts list prints no code"),
+    model: Fact::c(
+        ModelKey("uemclite"),
+        "survey:firmware (7.02: its power chip's field words, the register, the width and the bits of \
+         each field)",
+    ),
+    facts: CompanionFacts::Uem(UemFacts {
+        cbus_device: Fact::c(1, "survey:firmware (7.02: the device its register routines address)"),
+        adc_channels: Fact::c(14, "survey:firmware (7.02: the read routine's bound 13, 0x01101748)"),
+        adc_bits: Fact::c(10, "survey:firmware (7.02: CBusADCR and ADCSmpR read under 0x03FF)"),
+        loops: Fact::Known(
+            &SELFTEST_LOOPS_UEMCLITE,
+            Ev::d("survey:firmware (7.02: the enables its loop tests set and clear; the pairs are the UEMK's)"),
+        ),
+    }),
 };
 
 /// The UEMEK's loops, in the firmware's order: the UEMK's seven, except that EARDATA → MICDATA is enabled by the second

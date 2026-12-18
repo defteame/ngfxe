@@ -3,14 +3,14 @@
 // walked with the keys, the chosen one's bytes asked for once and shown, its facts, one saved and all saved with the
 // switch for what came with the phone, the records; and the bytes let go with their files.
 
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 
 import type { Command, PhoneFile, PhoneFiles, PhoneRecords, SelectionView } from "@ngfxe/fw-studio-client";
 
 import { StudioApp } from "../../app/App";
-import { fileItems, holdsWords, recordItems, savedBy, scopeOf } from "../../model/phone";
+import { fileItems, holdsWords, memoriesOf, recordItems, savedBy, scopeOf } from "../../model/phone";
 import { createStudioStore } from "../../store/store";
 
 const IMAGE = "upp.nor";
@@ -154,6 +154,8 @@ function nth<T>(list: readonly T[], i: number): T {
 
 const grid = (name = "Files") => screen.getByRole("grid", { name });
 
+const classes = (e: Element | null) => (e?.getAttribute("class") ?? "").split(/\s+/);
+
 describe("the files", () => {
   it("stand under their folders at once, with what is known of each", () => {
     rig(files());
@@ -180,6 +182,25 @@ describe("the files", () => {
     expect(within(grid()).getAllByRole("row")).toHaveLength(2);
     await userEvent.type(screen.getByRole("searchbox", { name: "Filter the files" }), "x");
     expect(screen.getByText("No file matches the filter.")).toBeInTheDocument();
+  });
+
+  it("mark the chosen one as the explorer does, without the accent, its words and marks as clear as the others'", () => {
+    const { select } = rig(files(), SUN.path);
+    const chosen = () => within(grid()).getByRole("row", { selected: true });
+    const words = (row: HTMLElement) => classes(within(row).getByText("GIF picture"));
+    expect(chosen()).toHaveTextContent(/^Sun\.gif/);
+    expect(classes(chosen())).toContain("bg-nav-current");
+    expect(chosen().className).not.toMatch(/selected|shadow/);
+    expect(words(chosen())).toContain("text-foreground");
+    expect(classes(within(chosen()).getByText("Pre-built").parentElement)).toContain("bg-background");
+    // the others keep the secondary words, their marks as they are everywhere
+    const moon = () => within(grid()).getByRole("row", { name: /^Moon\.gif/ });
+    expect(classes(moon())).not.toContain("bg-nav-current");
+    expect(words(moon())).toContain("text-muted-foreground");
+    expect(classes(within(moon()).getByText("May be cut short").parentElement)).not.toContain("bg-background");
+    select(MOON.path);
+    expect(chosen()).toBe(moon());
+    expect(classes(moon())).toContain("bg-nav-current");
   });
 
   it("one is saved by itself; all in one zip, with or without what came with the phone", async () => {
@@ -288,6 +309,24 @@ describe("the records", () => {
     expect(of("select").at(-1)).toEqual({ type: "select", path: `${IMAGE}!/@pmm:history/0x01A00800`, region: null });
     expect(screen.queryByRole("button", { name: /^Not finished/ })).toBeNull();
   });
+
+  it("mark the chosen one without the accent too, what it is used for and its state as clear as the others'", async () => {
+    const { store, select } = rig(files());
+    await userEvent.click(screen.getByRole("radio", { name: "Records" }));
+    act(() => {
+      store.getState().apply({ type: "records", records: { state: "done", value: RECORDS, error: null } });
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Deleted 1" }));
+    select(`${IMAGE}!/@pmm:history/0x01A00800`);
+    const chosen = within(grid("Records")).getByRole("row", { selected: true });
+    expect(chosen).toHaveTextContent(/^158\/9/);
+    expect(classes(chosen)).toContain("bg-nav-current");
+    expect(chosen.className).not.toMatch(/selected|shadow/);
+    expect(classes(within(chosen).getByText("Files' contents"))).toContain("text-foreground");
+    expect(classes(within(chosen).getByText("Deleted on the phone").parentElement)).toContain("bg-background");
+    const other = nth(within(grid("Records")).getAllByRole("row"), 0);
+    expect(classes(within(other).getByText("Files' names and folders"))).toContain("text-muted-foreground");
+  });
 });
 
 describe("what the phone no longer has", () => {
@@ -340,6 +379,68 @@ describe("what the phone no longer has", () => {
     const older = within(screen.getByRole("region", { name: "Sun.gif" }));
     expect(older.queryByRole("button", { name: "Save…" })).toBeNull();
     expect(older.getByRole("button", { name: "Show as hex" })).toBeInTheDocument();
+  });
+});
+
+describe("a phone of two memories", () => {
+  const NAND = "upp.nand";
+  const BIG = file(["Gallery", "Images"], "big.jpg", {
+    path: `${NAND}!/@cnt!/Gallery/Images/big.jpg`,
+    store: "fat",
+    kind: "jpeg",
+  });
+  const GONE = file(["Gallery", "Images"], "gone.jpg", {
+    path: `${NAND}!/@cnt:all/Gallery/Images/gone.jpg`,
+    store: "fat",
+    kind: "jpeg",
+    marks: ["deleted"],
+  });
+
+  it("lists the files of both under either, the deleted ones in their folders", () => {
+    const f = files({ nand: NAND, files: [MOON, SUN, TONE, BIG, GONE], deleted: 1 });
+    const shown = { deleted: true, older: false };
+    expect(memoriesOf(f)).toEqual([IMAGE, NAND]);
+    for (const whole of [IMAGE, NAND]) {
+      expect(fileItems(f.files, whole, "", shown, null, memoriesOf(f)).filter((i) => "file" in i)).toHaveLength(5);
+    }
+    const gallery = fileItems(f.files, `${NAND}!/@cnt`, "", shown, null, memoriesOf(f));
+    expect(gallery.map((i) => ("file" in i ? i.file.name : i.folder))).toEqual([
+      "Gallery › Images",
+      "big.jpg",
+      "gone.jpg",
+    ]);
+    expect(fileItems(f.files, `${NAND}!/@cnt:all/Gallery`, "", shown, null, memoriesOf(f))).toHaveLength(3);
+  });
+
+  it("says what is missing where one is open alone, and offers no compare with its own other memory", async () => {
+    const missing = "This phone keeps its Gallery in a second memory, its NAND, which is not open. Open upp.nand too.";
+    rig(files({ missing }));
+    expect(screen.getByText(missing)).toBeInTheDocument();
+    cleanup();
+    const { store } = rig(files({ nand: NAND }));
+    expect(screen.queryByText(missing)).toBeNull();
+    act(() => {
+      store.getState().apply({
+        type: "images",
+        images: [
+          { path: IMAGE, name: IMAGE },
+          { path: NAND, name: NAND },
+        ],
+      });
+    });
+    expect(screen.queryByRole("button", { name: "Compare with…" })).toBeNull();
+    act(() => {
+      store.getState().apply({
+        type: "images",
+        images: [
+          { path: IMAGE, name: IMAGE },
+          { path: "other.nor", name: "other.nor" },
+        ],
+      });
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Compare with…" }));
+    const menu = within(screen.getByRole("menu"));
+    expect(menu.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["other.nor"]);
   });
 });
 

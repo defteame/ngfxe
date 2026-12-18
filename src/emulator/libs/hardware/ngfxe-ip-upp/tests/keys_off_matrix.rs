@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! Keys off the keypad's matrix: a key on a GenIO pin, through the PUP's GenIO interrupt lines as the 3220's keypad and
-//! cover drivers set them, and a key on one line of a UIF port.
+//! cover drivers and the 2300's keypad driver set them, and a key on one line of a UIF port.
 
 mod support;
 
 use ngfxe_device_bench::{Bench, round_trip, round_trip_bytes};
 use ngfxe_emu_core::Effects;
 use ngfxe_ip_upp::fixture;
-use ngfxe_ip_upp::pup::{self, LINES, MODE_EDGES, Pup, PupPorts};
+use ngfxe_ip_upp::pup::{self, LINES, MODE_EDGES, MODE_FALL, Pup, PupPorts};
 use ngfxe_ip_upp::uif::cbus::{self, CbusConfig};
 use ngfxe_ip_upp::uif::{self, Uif, UifConfig, UifLines, UifPorts};
 use support::bench;
@@ -93,24 +93,109 @@ fn two_lines_each_raise_their_own_source() {
     assert_eq!((f.fab.raises(0x412), f.fab.raises(0x413)), (2, 1));
 }
 
-/// A line routed to a candidate not read, a mode not read, lines 0 and 1, an unwired block, a pin no line watches: no
-/// raise. The model raises only what was measured.
+/// The push-to-talk key's line 7 on GenIO 2 (selector 8, mode at bits 10–11), beside the select key's line 5, as the
+/// 6020's 05.22 writes them: each key raises its own source.
+#[test]
+fn the_push_to_talk_key_raises_line_7() {
+    let mut f = bench("genio-lines-ptt");
+    let mut p = Pup::new();
+    p.wire_lines(fixture::wiring::GENIO_LINES);
+    for pin in [0, 2] {
+        drive(&mut f, &mut p, pin, true);
+    }
+    // 05.22's writes: +0x1A <- 0x80E0, +0x16 <- 0x0880
+    pup_wr(&mut f, &mut p, pup::PISR2, 0x80E0);
+    pup_wr(&mut f, &mut p, pup::ESR, 0x0880);
+    assert_eq!((p.line_pin(5), p.line_pin(7)), (Some(0), Some(2)));
+    assert_eq!((p.line_mode(5), p.line_mode(7)), (Some(MODE_EDGES), Some(MODE_EDGES)));
+    drive(&mut f, &mut p, 2, false);
+    assert_eq!((f.fab.raises(0x411), f.fab.raises(0x413)), (1, 0));
+    drive(&mut f, &mut p, 0, false);
+    assert_eq!((f.fab.raises(0x411), f.fab.raises(0x413)), (1, 1));
+    drive(&mut f, &mut p, 2, true);
+    assert_eq!((f.fab.raises(0x411), f.fab.raises(0x413)), (2, 1));
+    assert_eq!(f.fab.log.len(), 3);
+}
+
+/// The selectors' candidates against the firmware's own table of them (the same in every build read): eight rows of
+/// sixteen pins.
+#[test]
+fn the_candidates_are_the_firmwares_table() {
+    #[rustfmt::skip]
+    const TABLE: [[u32; 16]; LINES] = [
+        [ 0,  1,  2,  3,  4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14, 15],
+        [ 4,  5,  6,  7,  8,  9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+        [ 8,  9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23],
+        [12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27],
+        [16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31],
+        [20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33,  0,  1],
+        [24, 25, 26, 27, 28, 29, 30, 31, 32, 33,  0,  1,  2,  3,  4,  5],
+        [28, 29, 30, 31, 32, 33,  0,  1,  2,  3,  4,  5,  6,  7,  8,  9],
+    ];
+    let mut f = bench("genio-lines-table");
+    let mut p = Pup::new();
+    for (line, row) in TABLE.iter().enumerate() {
+        for (slot, pin) in (0u16..).zip(row) {
+            assert_eq!(pup::route(line, slot), *pin, "line {line}, selector {slot}");
+            // through the registers: four lines to a selector register, 4 bits a line
+            let (off, shift) = if line < 4 {
+                (pup::PISR1, 4 * line)
+            } else {
+                (pup::PISR2, 4 * (line - 4))
+            };
+            pup_wr(&mut f, &mut p, off, u32::from(slot) << shift);
+            assert_eq!(p.line_pin(line), Some(*pin), "line {line}, selector {slot}");
+        }
+    }
+    assert_eq!(p.line_pin(LINES), None);
+}
+
+/// The 2300's six keys on GenIO pins, as its 8.11 sets their lines: each press raises its line's own source once, and a
+/// release none, since its mode takes the fall alone.
+#[test]
+fn six_keys_on_pins_raise_when_they_fall() {
+    let mut f = bench("genio-lines-fall");
+    let mut p = Pup::new();
+    p.wire_lines(fixture::wiring::GENIO_LINES);
+    // the engine chapter's keyboard table: #, *, Up, 0, 1 and the left soft key on lines 2 to 7
+    let keys = [(2, 20), (3, 21), (4, 25), (5, 1), (6, 27), (7, 28)];
+    for (_, pin) in keys {
+        drive(&mut f, &mut p, pin, true);
+    }
+    // 8.11's writes
+    pup_wr(&mut f, &mut p, pup::PISR1, 0x9C00);
+    pup_wr(&mut f, &mut p, pup::PISR2, 0x03F9);
+    pup_wr(&mut f, &mut p, pup::ESR, 0x0555);
+    for (line, pin) in keys {
+        assert_eq!(p.line_pin(line), Some(pin), "line {line}");
+        assert_eq!(p.line_mode(line), Some(MODE_FALL), "line {line}");
+        let source = 0x418 - line as u16;
+        drive(&mut f, &mut p, pin, false);
+        assert_eq!(f.fab.raises(source), 1, "line {line}: the press");
+        drive(&mut f, &mut p, pin, true);
+        assert_eq!(f.fab.raises(source), 1, "line {line}: the release");
+    }
+    assert_eq!(f.fab.log.len(), 6);
+}
+
+/// A line routed to another pin, a mode not read, lines 0 and 1, an unwired block, a pin no line watches: no raise. The
+/// model raises only in the modes that were measured.
 #[test]
 fn what_was_not_read_raises_nothing() {
     let mut f = bench("genio-lines-3");
     let mut p = Pup::new();
     p.wire_lines(fixture::wiring::GENIO_LINES);
     drive(&mut f, &mut p, 0, true);
-    // line 5 on selector 13: a candidate not read
+    // line 5 on selector 13: GenIO 33
     pup_wr(&mut f, &mut p, pup::PISR2, 0x00D0);
     pup_wr(&mut f, &mut p, pup::ESR, 0x0080);
-    assert_eq!(p.line_pin(5), None);
+    assert_eq!(p.line_pin(5), Some(33));
     drive(&mut f, &mut p, 0, false);
     assert_eq!(f.fab.log.len(), 0);
-    // routed, but in modes 0, 1 and 3
+    // routed, but in modes 0 and 3
     drive(&mut f, &mut p, 0, true);
     pup_wr(&mut f, &mut p, pup::PISR2, 0x00E0);
-    for mode in [0u32, 1, 3] {
+    for mode in [0u32, 3] {
         pup_wr(&mut f, &mut p, pup::ESR, mode << 6);
         drive(&mut f, &mut p, 0, false);
         drive(&mut f, &mut p, 0, true);

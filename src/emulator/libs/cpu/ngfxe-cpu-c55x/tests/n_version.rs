@@ -48,6 +48,12 @@ fn programs_soft_dual_slice() {
 
 #[test]
 #[ignore = "the mutation tests' slice: the fast tier runs these drivers in ngfxe-tests; cargo mutants and tests/faults.rs run them here"]
+fn programs_xcc_after_slice() {
+    Suite::ProgramsXccAfter.smoke();
+}
+
+#[test]
+#[ignore = "the mutation tests' slice: the fast tier runs these drivers in ngfxe-tests; cargo mutants and tests/faults.rs run them here"]
 fn modes_slice() {
     Suite::Modes.smoke();
 }

@@ -12,7 +12,7 @@
 use crate::image::{PhoneImage, firmware_words, model_words, revision_words};
 use ngfxe_app_model::folder::{self, ImageStamp, PhoneRecord};
 use ngfxe_app_model::options::PhoneOptions;
-use ngfxe_app_proto::library::{ImageCard, ImageSource, ImageVariant, PhoneCard, Trial};
+use ngfxe_app_proto::library::{CardSlot, ImageCard, ImageSource, ImageVariant, PhoneCard, Trial};
 
 /// The key prefix of a phone's row (`phone:<folder>`).
 const PHONE_KEY: &str = "phone:";
@@ -84,6 +84,8 @@ pub struct FolderFacts {
     pub options: PhoneOptions,
     /// Its snapshots (the person's, not the rewind ring's).
     pub snapshots: u32,
+    /// Its memory card and the one taken out, by their files' sizes; none of either on a phone without the slot.
+    pub cards: CardSlot,
 }
 
 /// A firmware image as a host read it.
@@ -95,6 +97,8 @@ pub struct ImageFacts {
     pub img: PhoneImage,
     /// Where it came from.
     pub source: ImageSource,
+    /// The size of the medium kept beside it (the 6230's NAND beside its NOR), where one is.
+    pub media: Option<u64>,
 }
 
 impl FolderFacts {
@@ -185,6 +189,7 @@ pub fn cards(folders: &[FolderFacts], images: &[ImageFacts]) -> (Vec<PhoneCard>,
                 refusal: img.refusal.filter(|_| !img.ok),
                 dsp: (!img.dsp.is_empty()).then(|| img.dsp.clone()),
                 variant: variant_of(img),
+                media: i.media,
             }
         })
         .collect();
@@ -203,6 +208,7 @@ fn variant_of(img: &PhoneImage) -> Option<ImageVariant> {
     let trial = match ngfxe_catalogue::support::trial(build)? {
         ngfxe_catalogue::support::Trial::NotTrialled => Trial::NotTrialled,
         ngfxe_catalogue::support::Trial::NotTested => Trial::NotTested,
+        ngfxe_catalogue::support::Trial::NotFullyTested => Trial::NotFullyTested,
     };
     let name = img
         .variant
@@ -245,7 +251,11 @@ pub(crate) fn board_of(options: &PhoneOptions, img: Option<&PhoneImage>) -> Stri
 fn phone_card(f: &FolderFacts, images: &[ImageFacts]) -> PhoneCard {
     let image = f.image(images);
     let img = f.machine(images);
-    let board = board_of(&f.options, img);
+    // where nothing here identifies its image (a family this host's machine does not run), the board it was made as
+    let board = Some(board_of(&f.options, img))
+        .filter(|b| !b.is_empty())
+        .or_else(|| f.record.as_ref().map(|r| r.board.clone()))
+        .unwrap_or_default();
     let name = f
         .record
         .as_ref()
@@ -274,6 +284,10 @@ fn phone_card(f: &FolderFacts, images: &[ImageFacts]) -> PhoneCard {
         why,
         dsp: img.filter(|i| !i.dsp.is_empty()).map(|i| i.dsp.clone()),
         files: img.and_then(|i| i.machine.as_ref()).is_some_and(|m| m.face.files),
+        card_slot: img
+            .and_then(|i| i.machine.as_ref())
+            .is_some_and(|m| m.face.card_slot)
+            .then_some(f.cards),
     }
 }
 
@@ -378,6 +392,11 @@ mod tests {
 
     #[test]
     fn a_duplicate_takes_the_memory_the_snapshots_and_the_translators_profile() {
+        let card = |name: &str| duplicated(&format!("{}/{name}", folder::MEDIA_DIR));
+        assert!(
+            card(folder::CARD_FILE) && !card(folder::CARD_OUT_FILE),
+            "the memory card that is in"
+        );
         for rel in [
             "media/upp.nor",
             "media/upp.sim",
@@ -429,6 +448,7 @@ mod tests {
             key: "dies/b/r3/final.nor".into(),
             img: img("AB-12", "01.08", 1, true),
             source: ImageSource::ReadyMade,
+            media: None,
         };
         let images = vec![a.clone()];
         let made = FolderFacts {
@@ -477,6 +497,7 @@ mod tests {
         assert!(m.why.is_none());
         assert!(phones[0].memory && phones[0].image.as_deref() == Some("dies/b/r3/final.nor"));
         assert!(phones[1].why.as_deref().is_some_and(|w| w.contains("no longer here")));
+        assert_eq!(phones[1].board, "", "its record names no board");
         assert_eq!(cards.len(), 1);
         assert_eq!(cards[0].used_by, ["phone:my-phone", &format!("phone:{}", old.slug)]);
         assert_eq!(cards[0].source, ImageSource::ReadyMade);
@@ -486,6 +507,43 @@ mod tests {
             "AB-12 V 1.0",
             "a designator the catalogue does not name stays"
         );
+    }
+
+    /// A phone whose own die nothing here identifies (one brought in from a host that runs its family's machine) keeps the
+    /// board its record says it was made as, which tells a page that offers the family which module runs it; one that
+    /// identifies keeps its own.
+    #[test]
+    fn a_phone_this_host_cannot_identify_keeps_the_board_it_was_made_as() {
+        let record = |board: &str| PhoneRecord {
+            name: "Brought in".into(),
+            image: "dies/zz37-0100/r3/final.nor".into(),
+            board: board.into(),
+            imported: true,
+            ..PhoneRecord::default()
+        };
+        let brought = FolderFacts {
+            slug: "brought-in".into(),
+            record: Some(record("zz37-0100")),
+            die: Some(img("", "", 9, false)),
+            ..FolderFacts::default()
+        };
+        let (phones, _) = cards(&[brought], &[]);
+        let p = &phones[0];
+        assert_eq!((p.board.as_str(), p.revision.as_str()), ("zz37-0100", "zz37-0100"));
+        assert!(
+            p.why.as_deref().is_some_and(|w| w.contains("has no identity block")),
+            "{:?}",
+            p.why
+        );
+        assert_eq!((p.model.as_str(), p.product.as_str()), ("?", ""));
+        // an empty board in the record: none
+        let blank = FolderFacts {
+            slug: "blank".into(),
+            record: Some(record("")),
+            die: Some(img("", "", 9, false)),
+            ..FolderFacts::default()
+        };
+        assert_eq!(cards(&[blank], &[]).0[0].board, "");
     }
 
     /// An image's mark by its die id: none for a reference build's reference die, untested variant for its other

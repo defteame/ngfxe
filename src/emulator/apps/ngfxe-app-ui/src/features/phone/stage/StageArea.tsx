@@ -54,6 +54,7 @@ import { midDrag, type Room, type RoomChange, SETTLE_MS, useStageRoom } from "..
 import {
   chromeInset,
   type FloatSize,
+  toastLaneSizes,
   useFloatProfile,
   useFloaters,
   useMeasureFloater,
@@ -73,6 +74,7 @@ import { STAGE } from "../registry/stage";
 import { useDrawnCorner } from "../face/corner";
 import { useBarStowed } from "../shell/BarToggle";
 import { HeldBadge } from "../shell/HeldBadge";
+import { CardOff, cardOffScreens, useCardOff } from "./CardOff";
 import { SceneView } from "./SceneView";
 import { useDensity, useRealStep, useSizeGestures } from "./SizeControl";
 import type { StageTransition } from "./StageTransition";
@@ -245,6 +247,10 @@ export function StageArea({
 }) {
   const store = useAppStore();
   const panelOpen = useApp((s) => s.menu.panelOpen);
+  // off for a change of its memory card: what is being done (`./CardOff.tsx`), said over the phone unless the menu's
+  // sheet lies over it
+  const cardOff = useCardOff();
+  const sheetOver = useApp((s) => s.menu.at === "sheet" && s.menu.sheetOpen);
   const { shell, menu: mode, turned } = useShellLayout();
   const phoneShell = shell === "phone";
   const docked = !phoneShell && mode === "dock";
@@ -301,8 +307,8 @@ export function StageArea({
   const fitRoom = useMemo(() => (drawn ? { ...room, keep: beside } : room), [room, beside, drawn]);
   // what floats on the stage, in its possible shapes, the first leaving every key and screen clear: nothing (the
   // controls are the bars'), except on a sideways phone's window the status over its controls (away in the immersive
-  // view); the immersive view's handle at the top's middle or left corner; each as measured where drawn
-  // (`../../../shared/layout/occluders.ts`)
+  // view), on an upright one the toasts' lane above the bar or along the top; the immersive view's handle at the
+  // top's middle or left corner; each as measured where drawn (`../../../shared/layout/occluders.ts`)
   const corners = useMemo(
     () =>
       floatingSets(room, {
@@ -312,7 +318,7 @@ export function StageArea({
         stowed,
         inset,
         // the status and controls under the column stand beside the phone, not over it
-        sizes: docks.right > 0 ? { ...floaters, aside: null } : floaters,
+        sizes: { ...floaters, ...(docks.right > 0 ? { aside: null } : {}), lane: toastLaneSizes() },
       }),
     [room, floaters, inset, immersive.on, phoneShell, turned, stowed, docks.right],
   );
@@ -554,6 +560,8 @@ export function StageArea({
                 "relative outline-hidden select-none [-webkit-touch-callout:none]",
                 larger ? "touch-pan-x touch-pan-y" : "touch-none",
                 styles.stageFocus,
+                // off for its card: its screens dark, as with its battery out
+                cardOff !== null && cardOffScreens,
               )}
               data-phone-keys=""
               role="application"
@@ -566,6 +574,7 @@ export function StageArea({
             >
               <SceneView presenter={presenter} scene={scene} status={phone.status} />
               {touchAreas ? <TouchAreas scene={scene} reach={reach} /> : null}
+              <CardOff box={box} covered={sheetOver} />
             </div>
           </div>
         </div>

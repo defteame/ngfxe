@@ -40,6 +40,10 @@ pub const SHARD_RH37: &str = "tests/golden/scenarios/upp/rh37.json";
 /// Applications is its ninth item).
 pub const SHARD_NPL5: &str = "tests/golden/scenarios/upp/npl5.json";
 
+/// The golden shard of the menu set `rm30` (the 6020's own menus: the five-way key's select opens the menu, Push to
+/// talk is its seventh item, Web its tenth).
+pub const SHARD_RM30: &str = "tests/golden/scenarios/upp/rm30.json";
+
 /// A verified build's own columns: what [`Verified::build`] does not fix.
 #[derive(Clone, Copy, Debug)]
 pub struct Verified {

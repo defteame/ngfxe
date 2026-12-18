@@ -100,10 +100,11 @@ export function FindingsDrawer({ onShow, inset }: { onShow: (i: number) => void;
                 data-finding={f.error ? "error" : "note"}
                 data-finding-n={String(i + 1)}
                 className={cn(
-                  // the hover and pressed steps laid over the row, so the one shown keeps its tint and line
+                  // the one the canvas shows has the neutral fill and no line, as the structure's chosen row: the list
+                  // says where one is; the hover and pressed steps are laid over it
                   interactive({ focus: "inside", fill: "quiet", icon: "none", dim: false }),
                   "flex w-full items-start gap-2 rounded-sm px-1 py-0.5 text-left text-note",
-                  at === i && "bg-selected shadow-[inset_0_0_0_1px_var(--selected-border)]",
+                  at === i && "bg-nav-current",
                 )}
                 onClick={() => {
                   onShow(i);

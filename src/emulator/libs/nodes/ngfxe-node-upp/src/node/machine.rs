@@ -104,6 +104,11 @@ impl Node for UppNode {
                     l.visit(v);
                 }
             }
+            Sec::UifWave => {
+                if let Some(w) = f.d.wave.as_deref_mut() {
+                    w.visit(v);
+                }
+            }
             Sec::Pup => f.d.pup.visit(v),
             Sec::Stwire => {
                 if let Some(w) = f.d.stwire.as_mut() {
@@ -208,6 +213,9 @@ impl Node for UppNode {
             Sec::MfiDelay => {
                 if let Some(d) = f.d.lle.as_deref_mut().and_then(|l| l.rx_delay.as_deref_mut()) {
                     d.visit(v);
+                    if v.loading() {
+                        d.loading();
+                    }
                 }
             }
             Sec::NetAir => {
@@ -373,6 +381,10 @@ impl Node for UppNode {
         }
         // one fabric: any store may have changed under the pre-decoded code
         self.fab.owe_all_code();
+        // the MCU translator's blocks kept across it run before its start (`crate::mcu_xlat`)
+        if let Some(x) = self.mcu_xlat.as_deref_mut() {
+            x.loaded();
+        }
         self.cpu.set_steps(self.fab.cx.steps);
         self.cpu.settle(&mut self.fab);
         // LLE mode: the lines back to the core; the tap stands at the restored cursors
@@ -389,6 +401,10 @@ impl Node for UppNode {
         {
             let d = &mut self.fab.d;
             d.outputs.loaded(&d.pup, &d.uem);
+        }
+        // a snapshot without the receive delay line's section: the line empty (`crate::lle::air::RxDelay::loaded`)
+        if let Some(d) = self.fab.d.lle.as_deref_mut().and_then(|l| l.rx_delay.as_deref_mut()) {
+            d.loaded();
         }
         // a snapshot without the accessory line's section: set the line up empty (`crate::accline`)
         {

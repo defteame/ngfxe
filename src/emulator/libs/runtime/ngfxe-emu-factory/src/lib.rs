@@ -33,7 +33,7 @@ pub use recipe::{
     BuildRecipe, Library, NoLibrary, Root, Trust, find, for_variant, recipe, recipes, recipes_bare, runs_here,
 };
 pub use stamp::Stamp;
-pub use variant::{NOT_TESTED, NOT_TRIALLED, Variant, VariantStamp};
+pub use variant::{NOT_FULLY_TESTED, NOT_TESTED, NOT_TRIALLED, Variant, VariantStamp};
 
 /// The revision of the lay procedure `p` ([`procedure::Procedure::revision`]); `None` for a procedure this factory does
 /// not lay.
@@ -90,3 +90,21 @@ const _: () = {
     send::<Stamp>();
     send::<FactoryError>();
 };
+
+/// The lay procedures of this build whose dies have a pair of their own ([`pair_of`]): each one's id and pair, once, in
+/// the catalogue's order. The procedures of `ngfxe_emu_proto::OF_FACTORY_REV` have the one pair every other image is
+/// judged by, and are not among them. Native alone: a page reads them from `lays.json`.
+#[cfg(not(target_arch = "wasm32"))]
+#[must_use]
+pub fn own_pairs() -> Vec<(&'static str, (u32, u32))> {
+    let mut out: Vec<(&'static str, (u32, u32))> = Vec::new();
+    for (_, b) in ngfxe_catalogue::CATALOGUE.builds() {
+        let Some(r) = recipe(b.id, &NoLibrary) else { continue };
+        let id = r.procedure.0;
+        if ngfxe_emu_proto::OF_FACTORY_REV.contains(&id) || out.iter().any(|(p, _)| *p == id) {
+            continue;
+        }
+        out.extend(pair_of(&r).map(|pair| (id, pair)));
+    }
+    out
+}

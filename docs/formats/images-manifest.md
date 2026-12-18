@@ -23,6 +23,9 @@ Where the folder is read and written:
 | the folder written | `ngfxe-images-publish` |
 | the twin of the reader in the web app's core, held to the Rust by the cases `cargo xtask gen ts` writes | `src/emulator/libs/app/ngfxe-core/src/images/` |
 
+A manifest's images have one medium each. A die of more than one (a NAND beside its NOR) is listed in the registry index
+alone, as [`flash-image/2`](registry.md#flash-image2): a reader of this format would install it without the rest.
+
 ## The published folder
 
 ```text
@@ -30,6 +33,8 @@ registry.json         the registry index (ngfxe.registry/1)
 manifest.json         the manifest (ngfxe.images/1)
 <id>.nor.gz           each image: its die as one gzip member (RFC 1952)
 <id>.stamp.json       each image: the factory's stamp of its die (ngfxe.factory.stamp/1)
+<id>.nand.gz          an image of more than one medium: each other medium as one gzip member, by its name
+part-<sha256>.json    the index's part that lists those images; only where there are any
 ```
 
 `ngfxe factory publish --out DIR` writes the folder, adding to what is there:
@@ -38,7 +43,8 @@ manifest.json         the manifest (ngfxe.images/1)
 - An entry is dropped when its files are gone or their size has changed. An entry whose files are absolute URLs is
   kept.
 
-Each file is written whole through a rename, the members and stamps first, then `manifest.json`, then `registry.json`.
+Each file is written whole through a rename. The members and stamps come first, then `manifest.json`, the index part
+if present and finally `registry.json`.
 
 Members get the gzip header `1F 8B 08 00 00 00 00 00 02 FF` and DEFLATE at level 9 by
 [miniz_oxide](https://crates.io/crates/miniz_oxide), so they reproduce byte for byte with that implementation only.
@@ -227,8 +233,10 @@ domain. Answer such a request with `Access-Control-Allow-Origin` set to the page
 
 ## The object store
 
-`ngfxe factory publish --s3 URL --index URL` publishes straight to an S3-compatible store instead of a folder. It
-writes neither `registry.json` nor `manifest.json`.
+The factory sends images with multiple flash memories through a folder and the checked `--from` step below. Every medium
+has its own gzip member. Publication directly from the cache (`ngfxe factory publish --s3 URL --index URL`)
+takes images of one medium. Neither route writes a public `registry.json` or `manifest.json`. The deploy
+makes those from the index.
 
 - The store is addressed path-style (`http(s)://ENDPOINT/BUCKET`, and the index `http(s)://ENDPOINT/BUCKET/PREFIX`).
 - Requests are signed with
@@ -238,13 +246,15 @@ writes neither `registry.json` nor `manifest.json`.
 - The region comes from `--region`, else `NGFXE_S3_REGION`, else `auto`.
 - `--dry-run` says what would be written.
 
-Each member and stamp is written once, under its own SHA-256 (`files/<sha256>.nor.gz`, `files/<sha256>.stamp.json`),
-as immutable. A key that holds other bytes fails that image.
+Each member and stamp is written once, under its own SHA-256 (`files/<sha256>.nor.gz`,
+`files/<sha256>.nand.gz`, `files/<sha256>.stamp.json`), as immutable. A key that holds other bytes fails that image.
 
-Then comes an index entry, `<id>.json` under the index. It is the image's manifest entry with `file.url` and
-`stamp.url` set to those keys. An existing index entry must name the same member and die, and is never rewritten.
+Then comes an index entry, `<id>.json` under the index. It gives the image with each file named by its key.
+An existing entry must name the same die, including every other medium, and is never rewritten.
 
-ngfxe writes no list of the entries. A list built from the index entries is an `ngfxe.images/1` manifest.
+Only images of one medium appear in the `ngfxe.images/1` offer. The signed registry's index names a
+[part](registry.md#flash-image2) for images with several media where the environment offers any. The part
+is written before the index and named by its SHA-256.
 
 ### Presigned links
 
@@ -252,10 +262,13 @@ A machine without the store's key uploads through presigned links. To publish th
 
 1. `ngfxe factory presign --s3 URL --out FILE` writes an `ngfxe.links/1` file. It also takes `--get`,
    `--expires SECONDS` (default 3600, at most a week), `--name NAME` and `--region`.
-2. `ngfxe factory publish --out DIR --upload LINKS` sends the folder through that file, its manifest last. It needs a
-   link for every file the folder's manifest names and for `manifest.json`, and no other.
-3. The machine with the key then publishes from that staging with `--s3 … --index … --from DIR|URL`. It checks every
-   file, holds each die to its build's tested die and makes its entry again.
+2. `ngfxe factory publish --out DIR --upload LINKS` sends every member and stamp through its own link. The
+   last link, `manifest.json`, carries the folder's manifest when all images have one medium. For a batch
+   with several media it carries a self-contained `ngfxe.registry/1` index in private staging. The folder
+   stays unchanged. The set of links must match the batch exactly.
+3. The machine with the key publishes from that staging with `--s3 … --index … --from DIR|URL`. It checks the
+   board's expected media, the stamp, and the packed and unpacked bytes of each member. It holds the main
+   image to the build's recorded hash and reconstructs the complete entry before publishing it.
 
 The fields of an `ngfxe.links/1` file:
 

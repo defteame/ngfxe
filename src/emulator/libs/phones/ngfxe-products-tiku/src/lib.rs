@@ -57,7 +57,7 @@ pub static FAMILY: Family = Family {
 /// What the `tiku` family's crates model. The assembly's feature `tiku` bundles `ngfxe-node-tiku` (the assembly's
 /// `node-tiku`), which composes the TIKU die around `ngfxe-cpu-arm`'s TI925T and two Lead3 megacells. Both DSP cores run
 /// their own code in an LLE build; the row lists no DSP core and no stand-in. Its models are those its boards name: the
-/// power chip, the current gauge, the RF die and the display port's two panels.
+/// power chip, the current gauge, the RF die, the display port's two panels and the Bluetooth module.
 pub const CAPABILITIES: Capabilities = Capabilities {
     socs: &[SocKind::Tiku],
     silicon: &["tikuedge-v1.11"],
@@ -70,6 +70,7 @@ pub const CAPABILITIES: Capabilities = Capabilities {
         ModelKey("helgo"),
         ModelKey("lr38860"),
         ModelKey("seiko-4850339"),
+        ModelKey("bc213143a"),
     ],
     procedures: &[ProcedureId("dct4-tiku")],
     max_nodes: 1,

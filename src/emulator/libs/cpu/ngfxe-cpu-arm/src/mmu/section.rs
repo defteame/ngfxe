@@ -354,6 +354,44 @@ impl Mmu for SectionMmu {
 }
 
 impl SectionMmu {
+    /// Where an access of `va`'s byte goes, or `None` where it would fault: nothing recorded. The TLB takes the entry as
+    /// an access's does.
+    pub fn ask<B: ArmBus>(&mut self, bus: &mut B, va: u32, write: bool, privileged: bool) -> Option<u32> {
+        let acc = Access {
+            write,
+            privileged,
+            size: 1,
+        };
+        self.data_unrecorded(bus, va, acc).ok()
+    }
+
+    /// Whether `va`'s megabyte lies at its own address and its instructions may be fetched: by the entry the TLB holds,
+    /// else by the one in the table, which `read` reads (its physical address in, the entry or `None` out). Nothing is
+    /// cached or counted. With the MMU off, always.
+    #[must_use]
+    pub fn flat(&self, va: u32, privileged: bool, read: impl FnOnce(u32) -> Option<u32>) -> bool {
+        if self.control & C1_M == 0 {
+            return true;
+        }
+        let mva = self.modify(va);
+        let held = self.tlb.get((mva >> 20) as usize).copied().unwrap_or(NONE);
+        let e = match held {
+            NONE => read((self.ttb & 0xFFFF_C000) | ((mva >> 20) << 2)).unwrap_or(0),
+            e => e,
+        };
+        let domain = (self.dacr >> (2 * ((e >> 5) & 0xF))) & 3;
+        mva == va
+            && e & 3 == 0b10
+            && e & SECTION_BASE == va & SECTION_BASE
+            && (domain == 3 || (domain == 1 && allowed((e >> 10) & 3, self.control, false, privileged)))
+    }
+
+    /// Where the first-level table lies: its 16 KiB's physical address, with the MMU on.
+    #[must_use]
+    pub fn table(&self) -> Option<u32> {
+        self.enabled().then_some(self.ttb & 0xFFFF_C000)
+    }
+
     /// [`Mmu::data`] without the recording.
     #[inline]
     fn data_unrecorded<B: ArmBus>(&mut self, bus: &mut B, va: u32, acc: Access) -> Result<u32, Fault> {
@@ -509,6 +547,61 @@ mod tests {
         // the TLB untouched: the access walks the table once
         assert_eq!(m.data(&mut t, 0x0010_0004, R), Ok(0x4560_0004));
         assert_eq!(t.walks, 1);
+    }
+
+    #[test]
+    fn flat_is_a_fetchable_megabyte_at_its_own_address_by_the_tlb_then_the_table() {
+        let entry = |t: &Table, at: u32| {
+            let i = at.wrapping_sub(TABLE) as usize;
+            t.ram
+                .get(i..i + 4)
+                .map(|b| u32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+        };
+        let mut t = Table::new();
+        t.set(0x001, section(0x001, 3, 0));
+        t.set(0x002, section(0x123, 3, 0)); // elsewhere
+        t.set(0x003, section(0x003, 1, 0)); // privileged alone
+        t.set(0x004, 0b01); // a coarse table's entry
+        assert!(SectionMmu::new().flat(0x0020_0000, true, |_| None), "the MMU off");
+        let mut m = on(&mut t, 0);
+        let flat = |m: &SectionMmu, t: &Table, va, privileged| m.flat(va, privileged, |at| entry(t, at));
+        assert!(flat(&m, &t, 0x0012_3456, true) && flat(&m, &t, 0x0012_3456, false));
+        assert!(!flat(&m, &t, 0x0020_0000, true) && !flat(&m, &t, 0x0040_0000, true));
+        assert!(flat(&m, &t, 0x0030_0000, true) && !flat(&m, &t, 0x0030_0000, false));
+        assert!(!m.flat(0x0010_0000, true, |_| None), "a table that does not read");
+        // the TLB's entry stands over the table's until it is invalidated
+        assert_eq!(m.data(&mut t, 0x0010_0000, R), Ok(0x0010_0000));
+        t.set(0x001, section(0x456, 3, 0));
+        assert!(flat(&m, &t, 0x0010_0000, true));
+        m.invalidate(0x0010_0000);
+        assert!(!flat(&m, &t, 0x0010_0000, true));
+        // a domain with no access, and the process id over the low 32 MiB
+        m.set_dacr(0);
+        assert!(!flat(&m, &t, 0x0030_0000, true));
+        m.set_dacr(3);
+        assert!(flat(&m, &t, 0x0030_0000, true));
+        m.set_fcse(1 << 25);
+        t.set(0x023, section(0x003, 3, 0));
+        assert!(
+            !flat(&m, &t, 0x0030_0000, true),
+            "a modified address is another megabyte's"
+        );
+    }
+
+    #[test]
+    fn a_question_records_no_fault_and_fills_the_tlb_as_an_access() {
+        let mut t = Table::new();
+        t.set(0x001, section(0x123, 0, 0));
+        let mut m = on(&mut t, C1_R);
+        assert_eq!(m.table(), Some(TABLE));
+        assert_eq!(m.ask(&mut t, 0x0010_0004, false, true), Some(0x1230_0004));
+        assert_eq!(m.ask(&mut t, 0x0010_0004, true, true), None, "read-only");
+        assert_eq!(m.ask(&mut t, 0x0050_0000, false, true), None, "no entry");
+        assert_eq!(
+            (m.fsr(), m.far(), t.walks),
+            (0, 0, 2),
+            "nothing recorded; one walk a megabyte held"
+        );
     }
 
     #[test]

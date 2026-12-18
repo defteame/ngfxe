@@ -28,12 +28,15 @@ const RETI: &str = "0100100E xxxxx101";
 const ABS23: u32 = 0x31;
 
 /// A bus over the RAM harness whose [`WINDOW`] holds every data access while `held`, and says so before each bundle
-/// ([`C55xBus::may_stall`]) unless `unannounced`.
+/// ([`C55xBus::may_stall`]) unless `unannounced`. With `undoes`, it puts back the bundle's own writes before it answers
+/// a stall ([`C55xBus::undoes_writes`]), from the old words it kept since the bundle began.
 struct Gate {
     inner: BareBus,
     held: bool,
     stalls: u64,
     unannounced: bool,
+    undoes: bool,
+    kept: Vec<(u32, u16)>,
 }
 
 impl Gate {
@@ -48,15 +51,17 @@ impl C55xBus for Gate {
     }
     fn read(&mut self, word: u32, at: Origin) -> Result<u16, BusFault> {
         if self.holds(word) {
-            self.stalls += 1;
-            return Err(BusFault::Stall);
+            return Err(self.stall());
         }
         self.inner.read(word, at)
     }
     fn write(&mut self, word: u32, value: u16, at: Origin) -> Result<(), BusFault> {
         if self.holds(word) {
-            self.stalls += 1;
-            return Err(BusFault::Stall);
+            return Err(self.stall());
+        }
+        if self.undoes {
+            let old = self.inner.word(word).unwrap_or(0);
+            self.kept.push((word, old));
         }
         self.inner.write(word, value, at)
     }
@@ -70,7 +75,22 @@ impl C55xBus for Gate {
         self.inner.irq_inputs()
     }
     fn may_stall(&mut self) -> bool {
+        self.kept.clear();
         self.held && !self.unannounced
+    }
+    fn undoes_writes(&self) -> bool {
+        self.undoes
+    }
+}
+
+impl Gate {
+    /// A stall: the bundle's own writes put back first when the bus undoes them.
+    fn stall(&mut self) -> BusFault {
+        self.stalls += 1;
+        while let Some((w, old)) = self.kept.pop() {
+            self.inner.put_words(w, &[old]);
+        }
+        BusFault::Stall
     }
 }
 
@@ -88,6 +108,8 @@ fn gated(code: &[u8]) -> (Lead3<Gate>, Gate) {
             held: true,
             stalls: 0,
             unannounced: false,
+            undoes: false,
+            kept: Vec::new(),
         },
     )
 }
@@ -210,6 +232,30 @@ fn a_write_before_the_held_access_stops_instead() {
     let rep = c.take_stop().unwrap();
     assert!(matches!(rep.stop, Stop::Invalid(w) if w.contains("stalled")), "{rep}");
     assert_eq!(bus.inner.word(WINDOW.0 - 1), Some(0x0011), "the write that happened");
+}
+
+/// The same bundle on a bus that puts back the bundle's own write before it answers the stall: undone and run again
+/// whole once let through, both words written then.
+#[test]
+fn a_write_before_the_held_access_the_bus_put_back_is_undone_too() {
+    let mut a = Asm::default();
+    a.ins(MOV_AC_DBL, &[(b'M', ABS23), (b's', 0)], Some(WINDOW.0 - 1), &[]);
+    let (mut c, mut bus) = gated(&a.bytes);
+    bus.undoes = true;
+    c.regs_mut().ac[0] = 0x0011_2233;
+    let at = c.regs().pc;
+    assert_eq!(c.step(&mut bus), Step::Idle);
+    assert!(c.stalled() && c.stopped().is_none());
+    assert_eq!(bus.inner.word(WINDOW.0 - 1), Some(0), "the write put back");
+    assert_eq!((c.regs().pc, c.instret(), c.cycles()), (at, 0, 0), "undone");
+    bus.held = false;
+    assert_eq!(c.step(&mut bus), Step::Ran);
+    assert_eq!(
+        (bus.inner.word(WINDOW.0 - 1), bus.inner.word(WINDOW.0)),
+        (Some(0x0011), Some(0x2233)),
+        "the whole bundle, once"
+    );
+    assert_eq!(c.instret(), 1);
 }
 
 /// A stall the bus did not announce ([`C55xBus::may_stall`] false before the bundle): the core kept nothing to undo the

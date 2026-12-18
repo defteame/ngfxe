@@ -559,16 +559,10 @@ impl<N: StepNode> Machine<N> {
                 return Some(RunStop::Ended);
             }
         }
-        // e. the interactive frame, every 1/60 s
+        // e. the interactive frame's countdown, on its 1/60 s grid: while on it stops and fires nothing (no runner
+        //    takes it but the off branch's iterations), so no batch ends for it
         if self.cad.window {
-            self.rs.win_left -= 1;
-            if self.rs.win_left <= 0 {
-                self.rs.win_left = reload(clock.frame_steps());
-                self.nodes[0].end_quiet(false);
-                if self.fire(runner, Cadence::Window, 0..0, false) == Flow::End {
-                    return Some(RunStop::Ended);
-                }
-            }
+            self.rs.frame_down(1);
         }
         // f. the FBUS script, every 256 steps
         if self.cad.fbus_script && n1 & FBUS_SCRIPT_MASK == 0 {

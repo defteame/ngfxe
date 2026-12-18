@@ -452,6 +452,25 @@ pub struct Segmentation {
     pub bytes: usize,
 }
 
+/// A request whose answer is longer than one frame, for the segmentation probe.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct LongRequest {
+    /// The message type.
+    pub typ: u8,
+    /// The payload after the header (`00 01 00`).
+    pub body: &'static [u8],
+    /// The answer's message ids.
+    pub answer: &'static [u8],
+}
+
+/// The SMS folder list (`14 00 01 00 12 00 00`), answered in several frames by a phone that keeps its messages in
+/// folders.
+pub const SMS_FOLDER_LIST: LongRequest = LongRequest {
+    typ: 0x14,
+    body: &[0x12, 0x00, 0x00],
+    answer: &[0x13],
+};
+
 /// The Level 0–1 probes, as the PC sees them.
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Conformance {
@@ -467,8 +486,8 @@ pub struct Conformance {
     pub object_with_no_task: Refusal,
     /// A message id a served resource does not know.
     pub unknown_msgid: Refusal,
-    /// An answer longer than one frame.
-    pub segmentation: Segmentation,
+    /// An answer longer than one frame; `None` when none was asked for.
+    pub segmentation: Option<Segmentation>,
 }
 
 /// Probe (3): one request on a clean slate, 6 s for an answer.
@@ -494,12 +513,14 @@ async fn probe(link: &mut Link, typ: u8, payload: &[u8]) -> Refusal {
 
 /// Probes FBUS Levels 0–1 from the PC: (1) a request is ACKed and answered; (2) a bad checksum is dropped silently
 /// and the retransmission with a good one is acted on; (3) an unserved resource, the same with an explicit receiver
-/// object, and an unknown message id get `COMMON_MESSAGE` 0xF0 or silence; (4) the SMS folder list spans frames.
+/// object, and an unknown message id get `COMMON_MESSAGE` 0xF0 or silence; (4) the answer to `long` (the tools pass
+/// [`SMS_FOLDER_LIST`]) spans frames. With `long` `None`, for a phone with no answer longer than one frame, (4) is
+/// left out.
 ///
 /// # Errors
 ///
-/// [`Error::NoAnswer`] when the folder list went unanswered.
-pub async fn conformance(link: &mut Link) -> Result<Conformance, Error> {
+/// [`Error::NoAnswer`] when `long` went unanswered.
+pub async fn conformance(link: &mut Link, long: Option<LongRequest>) -> Result<Conformance, Error> {
     let ver = hdr(&[0x07, 0x01, 0x00]);
     // (1)
     let t0 = link.now();
@@ -545,15 +566,18 @@ pub async fn conformance(link: &mut Link) -> Result<Conformance, Error> {
     let object_with_no_task = probe(link, 0x99, &[0x08, 0x01, 0x00, 0x01]).await;
     let unknown_msgid = probe(link, 0x1B, &hdr(&[0x7E])).await;
     // (4)
-    let m = link
-        .request(0x14, &hdr(&[0x12, 0x00, 0x00]), None, Some(&[0x13]))
-        .await?;
-    let segmentation = Segmentation {
-        frames: m.frames.len(),
-        largest_block: m.frames.iter().map(|f| f.block.len() - 2).max().unwrap_or(0),
-        ftg: m.frames.iter().map(super::Frame::ftg).collect(),
-        first_seq_has_0x40: m.frames.first().is_some_and(|f| f.seq() & SEQ_FIRST_FRAME != 0),
-        bytes: m.payload.len(),
+    let segmentation = match long {
+        Some(r) => {
+            let m = link.request(r.typ, &hdr(r.body), None, Some(r.answer)).await?;
+            Some(Segmentation {
+                frames: m.frames.len(),
+                largest_block: m.frames.iter().map(|f| f.block.len() - 2).max().unwrap_or(0),
+                ftg: m.frames.iter().map(super::Frame::ftg).collect(),
+                first_seq_has_0x40: m.frames.first().is_some_and(|f| f.seq() & SEQ_FIRST_FRAME != 0),
+                bytes: m.payload.len(),
+            })
+        }
+        None => None,
     };
     Ok(Conformance {
         ack,

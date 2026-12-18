@@ -96,23 +96,26 @@ pub fn sound_answer(sha256: [u8; 32], d: ngfxe_host::sounds::Data) -> SoundAnswe
     }
 }
 
-/// A file the options name, as the session takes it. One longer than `limit` bytes is not read, and the refusal gives
-/// its length.
+/// A file the options name, as the session takes it: the file itself, else its copy kept packed beside its name (a
+/// phone folder's replay keeps its start die so, and its log names the plain name: [`files::read_or_packed`]). One
+/// longer than `limit` bytes is not read, and the refusal gives its length.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn file(kind: BlobKind, path: &str, limit: Option<u64>) -> Input<Vec<u8>> {
-    files::read(path, limit).map_err(|e| match e {
+    files::read_or_packed(path, limit).map_err(|e| match e {
         ReadError::Missing | ReadError::CannotOpen => InputError::cannot_open(kind, path),
         ReadError::Unread(n) => InputError::unread(kind, path, n),
     })
 }
 
-/// A file that lies beside a die and may be missing (`ngfxe_emu_session::open::media`): not there is [`InputWhy::Missing`]
-/// and starts with a new card or an erased medium; there and not to be read, after a moment's patience, is a refusal.
+/// A file that lies beside a die and may be missing (`ngfxe_emu_session::open::media`), or its copy kept packed beside
+/// its name ([`files::read_again_or_packed`], as a replay keeps the media its session started with): not there is
+/// [`InputWhy::Missing`] and starts with a new card or an erased medium; there and not to be read, after a moment's
+/// patience, is a refusal.
 ///
 /// [`InputWhy::Missing`]: ngfxe_emu_session::inputs::InputWhy::Missing
 #[cfg(not(target_arch = "wasm32"))]
 pub fn file_beside(path: &str, limit: Option<u64>) -> Input<Vec<u8>> {
-    files::read_again(path, limit).map_err(|e| match e {
+    files::read_again_or_packed(path, limit).map_err(|e| match e {
         ReadError::Missing => InputError::missing(BlobKind::Image, path),
         ReadError::CannotOpen => InputError::cannot_open(BlobKind::Image, path),
         ReadError::Unread(n) => InputError::unread(BlobKind::Image, path, n),

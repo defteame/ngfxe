@@ -40,6 +40,7 @@ fn every_content_fact_cites_its_source() {
     for c in CAPS {
         fact(&format!("{} sw", c.id), &c.sw, &mut bad);
         fact(&format!("{} settings_ota", c.id), &c.settings_ota, &mut bad);
+        fact(&format!("{} settings_note", c.id), &c.settings_note, &mut bad);
         fact(&format!("{} browser_home", c.id), &c.browser_home, &mut bad);
         fact(&format!("{} java profile", c.id), &c.java.profile, &mut bad);
         fact(&format!("{} java configuration", c.id), &c.java.configuration, &mut bad);
@@ -132,9 +133,19 @@ fn check(c: &ContentCaps) {
             c.id
         );
     }
-    // a route for every kind its transports carry; a calendar entry only with infrared (only the inbox takes one)
+    // a route for every kind its transports carry; a calendar entry only with infrared (only the inbox takes one); an
+    // AMR recording, music, a video clip and any other file on none of these phones
     for k in ContentKind::ALL {
-        if k != ContentKind::VCalendar || c.transport(Transport::Irda).is_some() {
+        let none = [
+            ContentKind::Amr,
+            ContentKind::Mp3,
+            ContentKind::Aac,
+            ContentKind::ThreeGp,
+            ContentKind::File,
+        ];
+        if none.contains(&k) {
+            assert!(!c.takes(k), "{} {k:?}", c.id);
+        } else if k != ContentKind::VCalendar || c.transport(Transport::Irda).is_some() {
             assert!(c.takes(k), "{} {k:?}", c.id);
         }
     }
@@ -147,7 +158,7 @@ fn check(c: &ContentCaps) {
             InstallRecipe::FsFile { folder, .. } => has_id(folder),
             InstallRecipe::ObexFolderSuite { game, other } => has_path(game) && has_path(other),
             InstallRecipe::FsPathFile { folder } | InstallRecipe::ObexFolderFile { folder } => has_path(folder),
-            InstallRecipe::ObexInbox { .. } | InstallRecipe::PhonebookWrite => true,
+            InstallRecipe::ObexInbox { .. } | InstallRecipe::PhonebookWrite | InstallRecipe::FsPathInto => true,
         };
         assert!(
             reaches,
@@ -159,7 +170,7 @@ fn check(c: &ContentCaps) {
             InstallRecipe::ObexFolderSuite { .. } => {
                 r.kind == ContentKind::MidletSuite && r.transport == Transport::Irda
             }
-            InstallRecipe::FsFile { .. } | InstallRecipe::FsPathFile { .. } => {
+            InstallRecipe::FsFile { .. } | InstallRecipe::FsPathFile { .. } | InstallRecipe::FsPathInto => {
                 r.kind != ContentKind::MidletSuite && r.transport == Transport::Fbus
             }
             InstallRecipe::ObexFolderFile { .. } | InstallRecipe::ObexInbox { .. } => {
@@ -182,6 +193,14 @@ fn check(c: &ContentCaps) {
         matches!(c.settings_ota, Fact::Known(_, ev) if ev.tag == Tag::C),
         "{}",
         c.id
+    );
+    // the note the settings bring up, read on each build: its title, and the presses to Save from it
+    assert!(
+        matches!(c.settings_note, Fact::Known(n, ev)
+            if ev.tag == Tag::C && n.received.ends_with(" received") && n.save.ends_with(", then Save")),
+        "{}: {:?}",
+        c.id,
+        c.settings_note
     );
     // the way to the operator's home page, walked on each build: a menu, then its first item, Home
     assert!(
@@ -373,8 +392,17 @@ fn the_3220_takes_by_id_and_by_path_over_the_cable_alone() {
         let f = c.folder(role).expect("a Gallery folder");
         assert_eq!((f.id, f.name, f.aliases), (None, name, &["predefgallery", name][..]));
     }
-    // a suite by id, every picture and tone by path, a card by the phonebook write: one route a kind
-    for k in ContentKind::ALL.into_iter().filter(|k| *k != ContentKind::VCalendar) {
+    // a suite by id, every picture and tone by path, a card by the phonebook write: one route a kind (no AMR recording,
+    // music, video clip or other file)
+    let none = [
+        ContentKind::VCalendar,
+        ContentKind::Amr,
+        ContentKind::Mp3,
+        ContentKind::Aac,
+        ContentKind::ThreeGp,
+        ContentKind::File,
+    ];
+    for k in ContentKind::ALL.into_iter().filter(|k| !none.contains(k)) {
         let routes: Vec<&InstallRecipe> = c.routes_of(k).map(|r| &r.recipe).collect();
         let ok = match k {
             ContentKind::MidletSuite => matches!(routes[..], [InstallRecipe::FsSuite { .. }]),
@@ -395,4 +423,34 @@ fn the_3220_takes_by_id_and_by_path_over_the_cable_alone() {
         [Some(524_288), Some(140_000), Some(10_240), Some(32_768), Some(30_000)]
     );
     assert_eq!(c.settings_ota.value(), Some(SettingsOta::ClientProvisioning));
+}
+
+/// The note each build shows when the operator's settings arrive, as its screen spells it, and the presses to Save:
+/// three titles among the phones, and the one build whose note opens with Show.
+#[test]
+fn each_build_says_the_settings_came_in_its_own_words() {
+    let words = |id: &str| {
+        by_id(id)
+            .and_then(|c| c.settings_note.value())
+            .map(|n| (n.received, n.save))
+    };
+    let options = "Options, then Save";
+    for id in ["rh20-0408", "rh20-0634", "npl5-v0317"] {
+        assert_eq!(words(id), Some(("Connection settings received", options)), "{id}");
+    }
+    for id in [
+        "rh19-v0310",
+        "rh19-v0631",
+        "rm37-0310",
+        "rm37-0410",
+        "rm37-0420",
+        "rm37-0440",
+        "nhl4jx-v0541",
+    ] {
+        assert_eq!(words(id), Some(("Service settings received", options)), "{id}");
+    }
+    assert_eq!(
+        words("rh37-v0622"),
+        Some(("Configuration sett. received", "Show, then Save"))
+    );
 }

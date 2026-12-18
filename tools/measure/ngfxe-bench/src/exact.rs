@@ -76,6 +76,47 @@ fn held_start(
     Ok((s.snap, bytes, info.steps, s.args))
 }
 
+/// The two machines' answers to their built-in sounds, where they are the session's (a TIKU machine's,
+/// `crate::sounds`), each from step `s0` where its options let it hear them (`hears`), those a restored state calls for
+/// answered now; boxed and apart from [`exact`], whose frame would pass the stack-size lint's 16 KiB with them.
+#[inline(never)]
+fn sounds_of(
+    a: &mut ngfxe_assembly::Assembled,
+    b: &mut ngfxe_assembly::Assembled,
+    s0: u64,
+    restored: bool,
+    hears: (bool, bool),
+) -> Option<Box<(crate::sounds::Answers, crate::sounds::Answers)>> {
+    if !crate::sounds::sessions(b) {
+        return None;
+    }
+    let mut pair = Box::new((
+        crate::sounds::Answers::new(s0, hears.0),
+        crate::sounds::Answers::new(s0, hears.1),
+    ));
+    if restored {
+        pair.0.after_load(a);
+        pair.1.after_load(b);
+    }
+    Some(pair)
+}
+
+/// Both machines run to step `at` (in the command line's slices, their sounds answered, where `sounds` has them):
+/// their stops. Apart from [`exact`], as [`sounds_of`].
+#[inline(never)]
+fn run_both(
+    a: &mut ngfxe_assembly::Assembled,
+    b: &mut ngfxe_assembly::Assembled,
+    (ra, rb): (&mut BenchRunner<()>, &mut BenchRunner<()>),
+    sounds: Option<&mut (crate::sounds::Answers, crate::sounds::Answers)>,
+    at: u64,
+) -> (RunStop, RunStop) {
+    match sounds {
+        Some((x, y)) => (x.run_to(a, ra, at), y.run_to(b, rb, at)),
+        None => (a.machine.run(ra, at), b.machine.run(rb, at)),
+    }
+}
+
 /// `exact`: `Ok(true)` when every class's every point is the same.
 ///
 /// # Errors
@@ -155,11 +196,12 @@ pub(crate) fn exact(ask: &Ask) -> Result<bool, String> {
         ra.fold();
         rb.fold();
         let s0 = b.machine.steps();
+        let mut sounds = sounds_of(&mut a, &mut b, s0, snapshot.is_some(), (oa.hears(), ob.hears()));
         let mut same = 0u64;
         let mut why: Option<String> = None;
         for i in 1..=ask.points {
             let at = s0 + c.steps * i / ask.points;
-            let (sa, sb) = (a.machine.run(&mut ra, at), b.machine.run(&mut rb, at));
+            let (sa, sb) = run_both(&mut a, &mut b, (&mut ra, &mut rb), sounds.as_deref_mut(), at);
             if sa != sb {
                 why = Some(format!(
                     "at step {at}: the reference stopped {sa:?}, the machine {sb:?}"
@@ -225,6 +267,11 @@ pub(crate) fn exact(ask: &Ask) -> Result<bool, String> {
                 );
                 all_same &= differ == 0;
             }
+        }
+        // a TIKU machine's MCU translator
+        #[cfg(feature = "tiku")]
+        {
+            all_same &= machine::tiku::say_exact(&c.name, &b);
         }
         all_same &= why.is_none();
     }

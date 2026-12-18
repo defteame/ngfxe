@@ -9,14 +9,19 @@
 //! | c1 | the control register | the control register (bits 6:4 read as one); the MMU takes M, A, S, R |
 //! | c2, c3 | the table base, the domains | the MMU's (a regime change) |
 //! | c5, c6 | the fault status, the fault address (`c6, c0, 2`: a second address register, `c6, c0, 1`: zero) | written |
-//! | c7 | undefined | the cache operations, whole and by line: legal no-ops; an instruction-cache invalidation is a code hint |
+//! | c7 | undefined | the cache operations, whole and by line: legal no-ops; an instruction-cache invalidation is a code hint; `c7, c0, 4` waits for an interrupt |
 //! | c8 | undefined | the TLB invalidated, whole (`opc2` 0) or one entry (`opc2` 1) |
 //! | c9 | zero | ignored (the cache lockdown) |
 //! | c10 (`crm` 0, 1, 4, 8) | zero | ignored (the TLB lockdown) |
 //! | c13 | the FCSE process id (`opc2` 0), the context id (`opc2` 1) | written |
-//! | c15 | TI's: the configuration (`c1`), the dirty-index bounds `I_max` (`c2`) and `I_min` (`c3`), the thread id (`c4`), the status (`c8`, zero) | the same; `c15, c8` waits for an interrupt |
+//! | c15 | TI's: the configuration (`c1`), the dirty-index bounds `I_max` (`c2`) and `I_min` (`c3`), the thread id (`c4`), the status (`c8`, zero) | the same; `c15, c8, 2` and `c15, c8, 0` wait for an interrupt |
 //!
 //! Every access is privileged: one made in User mode is undefined, as is every register not in the table.
+//!
+//! The waits for an interrupt: TI's MPU subsystems guide (SPRU671, its tables 10 and 13) names `c7, c0, 4` the wait and
+//! keeps `c15, c8, 2` as the wait older code makes \[C:doc\]; QEMU's TI925T waits on a write of `c15, c8, 0`, the status
+//! register TI's table only reads \[S\]. All three wait here. The 6230's 05.50 makes none of them: it stops its MCU's
+//! clock through its clock controller, and its crash record alone reads the status \[C:fw\] \[C:run\].
 //!
 //! The values — the main id `0x54029252` (`0x54029152` when the configuration's bit 5 is set: the TI915T), the
 //! cache type `0x05109149`, the control register's reset value `0x00000070`, `I_max` and `I_min` reset to 0 and `0xFF0`
@@ -195,6 +200,8 @@ impl Coprocessor<SectionMmu> for Ti925tCp15 {
                 self.r.ifar = value;
                 CpWrite::Done
             }
+            // TI's wait for an interrupt (SPRU671's table 10), no cache operation
+            (7, 0, 0, 4) => CpWrite::Wait,
             (7, 0, _, _) => {
                 // every cache operation: a legal no-op; the dirty-index bounds read "clean" after it
                 self.r.i_max = I_MAX_CLEAN;
@@ -242,7 +249,8 @@ impl Coprocessor<SectionMmu> for Ti925tCp15 {
                 self.r.thread = value & 0xFFFF;
                 CpWrite::Done
             }
-            (15, 0, 8, 0) => CpWrite::Wait,
+            // TI's wait kept for older code (SPRU671's table 13), and QEMU's on the status register
+            (15, 0, 8, 2 | 0) => CpWrite::Wait,
             _ => return None,
         })
     }
@@ -403,10 +411,27 @@ mod tests {
         assert_eq!(rd(&mut c, &m, 13, 0, 1), Some(7));
     }
 
+    /// TI's wait (`c7, c0, 4`), the one TI keeps for older code (`c15, c8, 2`) and QEMU's on the status register
+    /// (`c15, c8, 0`) all wait; TI's is no cache operation (the dirty-index bounds stay as they were); the status reads
+    /// zero, and its other forms stay undefined.
     #[test]
-    fn the_status_write_waits_for_an_interrupt() {
+    fn the_three_waits_for_an_interrupt() {
         let (mut c, mut m) = (Ti925tCp15::default(), SectionMmu::new());
-        assert_eq!(wr(&mut c, &mut m, 15, 8, 0, 0), Some(CpWrite::Wait));
+        wr(&mut c, &mut m, 15, 2, 0, 0x40);
+        for (crn, crm, opc2) in [(7, 0, 4), (15, 8, 2), (15, 8, 0)] {
+            assert_eq!(
+                wr(&mut c, &mut m, crn, crm, opc2, 0),
+                Some(CpWrite::Wait),
+                "c{crn}, c{crm}, {opc2}"
+            );
+        }
+        assert_eq!(rd(&mut c, &m, 15, 2, 0), Some(0x40), "no cache operation");
+        assert_eq!(rd(&mut c, &m, 15, 8, 0), Some(0));
+        assert_eq!(rd(&mut c, &m, 15, 8, 2), None);
+        assert_eq!(wr(&mut c, &mut m, 15, 8, 1, 0), None);
+        // the cache operations beside TI's wait stay operations
+        assert_eq!(wr(&mut c, &mut m, 7, 0, 0, 0), Some(CpWrite::Done));
+        assert_eq!(rd(&mut c, &m, 15, 2, 0), Some(I_MAX_CLEAN));
     }
 
     #[test]

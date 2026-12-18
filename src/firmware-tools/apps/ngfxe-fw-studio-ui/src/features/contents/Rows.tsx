@@ -37,8 +37,8 @@ export function Rows<T>({
   choosable?: (item: T) => boolean;
   onChoose: (item: T) => void;
   onOpen?: (item: T) => void;
-  /** A row's cells. */
-  children: (item: T) => ReactNode;
+  /** A row's cells, on the chosen row's fill or not. */
+  children: (item: T, chosen: boolean) => ReactNode;
 }) {
   const box = useRef<HTMLDivElement>(null);
   const [view, setView] = useState({ top: 0, height: 400 });
@@ -124,8 +124,9 @@ export function Rows<T>({
                 data-chosen={i === chosen ? "" : undefined}
                 className={cn(
                   "absolute inset-x-0 flex cursor-default items-center px-3 text-body select-none",
-                  on && i === chosen && "bg-selected shadow-[inset_0_0_0_1px_var(--selected-border)]",
-                  on && i !== chosen && "hover:overlay-hover",
+                  // the choice is the explorer's beside it and says where one is: the same neutral fill and no line
+                  on && i === chosen && "bg-nav-current",
+                  on && "hover:overlay-hover",
                 )}
                 style={{ top: i * height, height }}
                 onClick={() => {
@@ -135,7 +136,7 @@ export function Rows<T>({
                   if (on) onOpen?.(item);
                 }}
               >
-                {children(item)}
+                {children(item, on && i === chosen)}
               </div>
             );
           })}

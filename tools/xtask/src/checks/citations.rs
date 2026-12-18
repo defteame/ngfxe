@@ -73,11 +73,12 @@ fn out_of_scope(path: &str) -> bool {
     path == "tools/xtask/src/checks/citations.rs"
 }
 
-/// The pinned files: each one's bytes are an identity that saved data names, with the digest it feeds. The check
+/// The pinned files: what each one records is an identity that saved data names, with the digest it feeds. The check
 /// passes over them and names them, and nothing edits them for a citation.
 pub(crate) const PINNED: [(&str, &str); 1] = [(
-    "modules/ngfxe-assets/sounds/sounds.json",
-    "the built-in sounds' identity, `ngfxe_sounds::SET_SHA256`, which a replay log's header names",
+    "modules/ngfxe-assets/sounds/sounds.yaml",
+    "the built-in sounds' identity, `ngfxe_sounds::SET_SHA256` (the SHA-256 of its records as JSON), which a replay log's \
+     header names",
 )];
 
 /// Whether a path is a pinned file ([`PINNED`]).
@@ -476,7 +477,7 @@ pub(crate) fn judge(root: &Path, source: Source) -> Result<Report> {
     r.note(format!("{total} citations in {} files", by.len()));
     r.note(applied(list.as_deref()));
     for (path, why) in PINNED {
-        r.note(format!("{path}: pinned, passed over -- its bytes are {why}"));
+        r.note(format!("{path}: pinned, passed over -- what it records is {why}"));
     }
     for (path, found) in &by {
         r.fail(format!(
@@ -794,7 +795,7 @@ pub(crate) fn self_test() -> Report {
     }
     // the sounds' manifest is pinned (its bytes the set's identity); a file beside it is not
     for (path, want) in [
-        ("modules/ngfxe-assets/sounds/sounds.json", true),
+        ("modules/ngfxe-assets/sounds/sounds.yaml", true),
         ("modules/ngfxe-assets/sounds/CREDITS.md", false),
     ] {
         if pinned(path) != want {

@@ -48,7 +48,8 @@ impl Uem {
         }
         let now = cx.now;
         self.charge_note(now);
-        self.power_on_reset(cx);
+        // the battery stayed in, so the clock ran on
+        self.power_on_reset(cx, true);
         self.on_at = now;
         self.n_power_ons = self.n_power_ons.wrapping_add(1);
         match self.on_cause {
@@ -96,7 +97,7 @@ impl Uem {
     /// A power mode's name, `None` past the backend's modes.
     #[must_use]
     pub fn power_mode_name(&self, m: u8) -> Option<&'static str> {
-        self.backend.power_mode_names().get(usize::from(m)).copied()
+        self.backend.state_name(m)
     }
 
     /// PURX is asserted.
@@ -134,7 +135,8 @@ impl Uem {
     /// ("internally acknowledged at the rising edge of the PURX signal", RH-20 service manual \[C\]) and clears no
     /// register. A power-on reset, and a software reset alike, takes the power-on path: the register file to its reset
     /// values (the RTC's backup domain kept once started), every source masked, no event, the watchdog at its longest,
-    /// `PWR_ON` with PURX released.
+    /// `PWR_ON` with PURX released. On a part without a backup cell ([`Backend::has_backup_battery`]) a power-on reset
+    /// is the battery put in, so the clock starts anew; switched off and on with its battery in, it runs on.
     pub fn reset(&mut self, kind: ResetKind, cx: &mut Ctx) {
         match kind {
             ResetKind::Block => {}
@@ -146,13 +148,15 @@ impl Uem {
                 }
                 self.wd_schedule(cx);
             }
-            ResetKind::PowerOn | ResetKind::Software => self.power_on_reset(cx),
+            ResetKind::PowerOn => self.power_on_reset(cx, false),
+            ResetKind::Software => self.power_on_reset(cx, true),
         }
     }
 
-    fn power_on_reset(&mut self, cx: &mut Ctx) {
+    /// `supplied`: the battery was in all the time.
+    fn power_on_reset(&mut self, cx: &mut Ctx, supplied: bool) {
         let now = cx.now;
-        let rtc_kept = self.rtc_started && self.backend.has_backup_battery();
+        let rtc_kept = self.rtc_started && (supplied || self.backend.has_backup_battery());
         let rtc_regs = [self.reg[0x02], self.reg[0x03], self.reg[0x04]];
         self.reg = [0; NREGS];
         if rtc_kept {

@@ -44,3 +44,5 @@ upp = ["dep:ngfxe-products-upp"]
 # The `tiku` family: selects ngfxe-products-tiku, never behaviour. In bring-up: `ngfxe-node-tiku` runs the 6230's
 # firmware to its idle screen, but no picker offers its boards and no default bundle turns it on.
 tiku = ["dep:ngfxe-products-tiku"]
+# The image tools need the pins of dev's families too. This does not register them in CATALOGUE.
+hosted-images = ["upp", "dep:ngfxe-products-tiku"]

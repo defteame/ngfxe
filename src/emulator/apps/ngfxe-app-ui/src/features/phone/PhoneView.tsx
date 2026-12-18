@@ -19,6 +19,7 @@ import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useStat
 import { seeHeldNotices, useHeldNotices, useToastsShown } from "@ngfxe/ui-kit/components/sonner";
 import { overlayOpen } from "@ngfxe/ui-kit/overlay";
 
+import { lcdStrengthOf } from "../../model/options/lcdStrength";
 import { glassMargin } from "../../model/skin/layout";
 import { PHONE, type Scene } from "../../model/skin/scene";
 import { shownSkin } from "../../model/skin/shown";
@@ -182,9 +183,10 @@ export function PhoneView({ phone }: { phone: PhoneSession }) {
   }, [core, canvas]);
   const margin = glassMargin(phone.face, phone.scale);
   const plain = !phone.options.realistic_lcd;
+  const strength = lcdStrengthOf(phone.options);
   useEffect(() => {
-    core.displayScale(phone.scale, margin, plain);
-  }, [core, phone.scale, margin, plain]);
+    core.displayScale(phone.scale, margin, plain, strength);
+  }, [core, phone.scale, margin, plain, strength]);
   useMonitorDpi();
 
   // the skin shown, through its presenter: the one the options name, else the look's default, else Generic (a picture

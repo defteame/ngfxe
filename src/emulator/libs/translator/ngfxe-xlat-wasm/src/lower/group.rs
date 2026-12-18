@@ -4,10 +4,11 @@
 
 use super::*;
 
-/// A group function: runs the `entry` parameter's block. At a chain point whose cell holds a link into this function
-/// at the frame's generation, the link routine makes `HeldLink::holds`' budget and checks and `HeldLink::enter`'s work,
-/// then runs the successor by a tail call of the function itself (`index`), which the engines count toward their
-/// optimising tier. Any other exit returns its block's slot plus one above bit 32.
+/// A group function: runs the `entry` parameter's block ([`WARM_ENTRY`]: none, back with 0 at once). At a chain point
+/// whose cell holds a link into this function at the frame's generation, the link routine makes `HeldLink::holds`'
+/// budget and checks and `HeldLink::enter`'s work, then runs the successor by a tail call of the function itself
+/// (`index`), which the engines count toward their optimising tier. Any other exit returns its block's slot plus one
+/// above bit 32.
 #[must_use]
 pub fn lower_group<G: Guest>(blocks: &[GroupBlock<'_>], index: u32, opts: Lowering) -> Function {
     let nvars = blocks.iter().map(|b| b.frag.nvars).max().unwrap_or(0);
@@ -27,6 +28,14 @@ pub fn lower_group<G: Guest>(blocks: &[GroupBlock<'_>], index: u32, opts: Loweri
             fit: Vec::new(),
             guest: PhantomData,
         };
+        // a warming call ([`WARM_ENTRY`]): back at once, before any field, memory, link, call or count
+        l.i(I::LocalGet(ENTRY));
+        l.i(I::I32Const(WARM_ENTRY.cast_signed()));
+        l.i(I::I32Eq);
+        l.i(I::If(BlockType::Empty));
+        l.i(I::I64Const(0));
+        l.i(I::Return);
+        l.i(I::End);
         let linked = blocks.iter().any(|b| !b.cells.is_empty());
         // block $link { block $done { block $case(k-1) { … block $case0 { br_table entry } <block 0> <its links>
         // br $done } … } return exit } <the link routine>

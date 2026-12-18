@@ -62,6 +62,17 @@ pub struct CellFields<'a> {
     pub poc: bool,
     /// `relay`: the phone's own internet connections, through the host (needs `internet`).
     pub relay: bool,
+    /// `stream`: the operator's streaming server (needs `internet` on a GPRS cell).
+    pub stream: bool,
+    /// `time`: MM INFORMATION carries the network's time.
+    pub time: bool,
+    /// `clock`: the network's clock as the run begins (a boot, or a snapshot restored), seconds after 2000-01-01 00:00
+    /// UTC; none: the cell's epoch at tick 0.
+    pub start: Option<u64>,
+    /// `zone`: the network's local time zone, quarter hours east of UTC.
+    pub zone_q: i8,
+    /// `dst`: the hours of daylight saving the zone holds.
+    pub dst: u8,
 }
 
 /// The default cell with `--net`'s keys applied. Names are copied over the default's bytes as `strcpy` would: a name
@@ -84,8 +95,16 @@ pub fn vnet_cell(f: &CellFields<'_>) -> VnetCell {
         content: f.content,
         poc: f.poc,
         relay: f.relay,
+        stream: f.stream,
+        time: f.time,
+        zone_q: f.zone_q,
+        dst: f.dst,
         ..VnetCell::default()
     };
+    if let Some(s) = f.start {
+        c.start = s;
+        c.start_given = true;
+    }
     c.set_names(f.name, f.short_name);
     c
 }
@@ -157,6 +176,11 @@ mod air_tests {
                 content: d.content,
                 poc: d.poc,
                 relay: d.relay,
+                stream: d.stream,
+                time: d.time,
+                start: None,
+                zone_q: d.zone_q,
+                dst: d.dst,
             }
         }
         let d = VnetCell::default();

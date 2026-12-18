@@ -265,10 +265,11 @@ pub const DELAY_STATE_VERSION: u32 = 1;
 /// The blocks the line holds at once: a delay a block's duration short of this many blocks fits ([`RxDelay::fits`]).
 pub const DELAY_BLOCKS: usize = 16;
 
-/// The receive delay's known-limitations row: the Mjoelner's is fitted, not measured.
+/// The receive delay's known-limitations row: the Mjoelner's, the HAGAR 5's and the Hugin+'s are fitted, not measured.
 #[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
 const DEBT: &[Fidelity] = &[
-    // the Mjoelner's receive delay is fitted to centre its build's SCH decoder, not measured on a phone
+    // the Mjoelner's, the HAGAR 5's and the Hugin+'s receive delays are each fitted to centre their builds' SCH
+    // searches, not measured on a phone
     Fidelity {
         device: "rx-delay",
         rung: Rung::L1,
@@ -301,6 +302,9 @@ pub struct RxDelay {
     /// Blocks dropped at a window's close.
     #[state]
     pub n_dropped: u64,
+    /// A load visited the section ([`RxDelay::loading`]).
+    #[skip(transient)]
+    loaded: bool,
 }
 
 impl RxDelay {
@@ -315,6 +319,20 @@ impl RxDelay {
             n: 0,
             n_delivered: 0,
             n_dropped: 0,
+            loaded: false,
+        }
+    }
+
+    /// A load visited the section.
+    pub const fn loading(&mut self) {
+        self.loaded = true;
+    }
+
+    /// After a load: a snapshot without the section (one saved before the board's RF part named its delay,
+    /// `ngfxe_catalogue::corrections::RX_DELAYS`) leaves the line as a fresh machine's, empty. The mark is cleared.
+    pub fn loaded(&mut self) {
+        if !core::mem::replace(&mut self.loaded, false) {
+            *self = RxDelay::new(self.ticks);
         }
     }
 

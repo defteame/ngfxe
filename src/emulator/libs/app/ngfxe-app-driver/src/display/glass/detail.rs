@@ -23,6 +23,12 @@
 //! parts, `kept` is what a clear body keeps back, and `l = (1 − c − e) × c ÷ (c + e)` the lines beside dark bodies. With
 //! no shadow, grain, lines and nothing kept back that is the flat painting.
 //!
+//! How strong all that is, a person chooses (`ngfxe_app_model::options::PhoneOptions::lcd_strength`): at 100 % by the
+//! part's own values, and else so many times as wide a line, as much kept back, as strong a grain (up to
+//! [`LCD_GRAIN_MAX`]) and as much light lost to the shadow, though never more than in the part's deepest. The lines
+//! beside dark bodies stay in the part's own shadow: in a stronger one they would go out just as they grow wider, and
+//! in a weaker one shine as they grow finer.
+//!
 //! The glass without a dark cell is kept as a picture: a frame is that picture, the dark cells' shadow on it, and their
 //! bodies over both.
 
@@ -30,6 +36,7 @@ use core::f64::consts::{PI, SQRT_2};
 use core::ops::Range;
 
 use libm::{erf, sqrt};
+use ngfxe_app_model::options::LCD_GRAIN_MAX;
 use ngfxe_app_proto::glass::{FaceGlass, GlassDetail, encoded, linear};
 use ngfxe_digest::mix::splitmix64;
 
@@ -64,13 +71,22 @@ struct Row {
     shadows: Vec<(usize, u32)>,
 }
 
+impl Row {
+    /// How much of it bodies cover.
+    fn filled(&self) -> f64 {
+        self.bodies.iter().map(|b| b.1).sum()
+    }
+}
+
 /// A drawing's size: the cells across and down, the canvas pixels a cell across, and those of glass round the cells.
 type Size = ([usize; 2], u32, usize);
 
-/// What the size of a drawing decides, made once for it.
+/// What the size of a drawing and its strength decide, made once for them.
 #[derive(Clone, Debug)]
 struct Layout {
     size: Size,
+    /// How strongly what shows from near is drawn, percent of the glass's own values.
+    strength: u32,
     /// Canvas pixels across and down.
     canvas: [usize; 2],
     /// How much of each canvas column of a cell its body covers.
@@ -78,6 +94,8 @@ struct Layout {
     /// A cell's shadow across, of [`ONE`]: it begins `before` canvas pixels left of the cell.
     shadow: Vec<u32>,
     before: usize,
+    /// How much of the light the deepest shadow takes by the glass's own values, of [`ONE`].
+    deepest: u32,
     rows: Vec<Row>,
     /// Each canvas pixel's place among the glass's colours ([`STEPS`]) with no dark cell near.
     places: Vec<u16>,
@@ -101,8 +119,8 @@ struct Colours {
     empty: Vec<[u8; 4]>,
 }
 
-/// Paints a glass with what shows in it from near (module head). It keeps what a drawing's size and the phone's light
-/// decide, for as long as they stay.
+/// Paints a glass with what shows in it from near (module head). It keeps what a drawing's size, its strength and the
+/// phone's light decide, for as long as they stay.
 #[derive(Clone, Debug)]
 pub(super) struct Detailed {
     glass: FaceGlass,
@@ -126,16 +144,20 @@ impl Detailed {
     }
 
     /// How dark each cell is (0 to 255, row-major; none: the empty glass of a phone that shows no picture) into `out`,
-    /// at a light of `light` percent. There is a cell at least.
-    pub(super) fn paint(&mut self, dark: Option<&[u8]>, size: Size, light: u8, out: &mut Picture) {
-        if self.layout.take_if(|l| l.size != size).is_some() {
+    /// at a light of `light` percent, what shows from near `strength` percent as strong as the glass's own values have
+    /// it. There is a cell at least.
+    pub(super) fn paint(&mut self, dark: Option<&[u8]>, size: Size, strength: u32, light: u8, out: &mut Picture) {
+        let made_for = |l: &Layout| l.size == size && l.strength == strength;
+        if self.layout.take_if(|l| !made_for(l)).is_some() {
             self.colours = None;
         }
         self.colours.take_if(|c| c.light != light);
-        let layout = self.layout.get_or_insert_with(|| Layout::new(&self.glass, size));
+        let layout = self
+            .layout
+            .get_or_insert_with(|| Layout::new(&self.glass, size, strength));
         let colours = self
             .colours
-            .get_or_insert_with(|| Colours::new(&self.glass, light, &layout.places, &self.srgb));
+            .get_or_insert_with(|| Colours::new(&self.glass, light, layout, &self.srgb));
 
         let across = layout.canvas[0];
         out.width = across as u32;
@@ -159,10 +181,11 @@ impl Detailed {
             for run in shade.runs() {
                 let pixels = line[run.start * 4..run.end * 4].chunks_exact_mut(4);
                 for ((px, &lost), &at) in pixels.zip(&shade.lost()[run.clone()]).zip(&places[run]) {
-                    px.copy_from_slice(&colours.clear[shaded(at, lost)]);
+                    px.copy_from_slice(&colours.clear[shaded(at, layout.loses(lost))]);
                 }
             }
             // the bodies over it
+            let down = row.filled();
             ink.fill(0.0);
             for &(r, share) in row.bodies.iter().filter(|b| has_dark[b.0]) {
                 for (ink, &d) in ink.iter_mut().zip(&dark[r * cols..]) {
@@ -171,8 +194,10 @@ impl Detailed {
             }
             for (k, ink) in ink.iter().enumerate().filter(|c| *c.1 > 0.0) {
                 for (x, body) in (layout.left(k)..).zip(&layout.body) {
-                    let px = colours.covered(ink * body, shaded(places[x], shade.lost()[x]), &self.srgb);
-                    line[x * 4..][..4].copy_from_slice(&px);
+                    let lost = shade.lost()[x];
+                    let levels = [layout.loses(lost), lost >> 16].map(|lost| level(shaded(places[x], lost)));
+                    let bodies = layout.held(down * body);
+                    line[x * 4..][..4].copy_from_slice(&colours.covered(ink * body, bodies, levels, &self.srgb));
                 }
             }
         }
@@ -239,7 +264,7 @@ impl<'a> Shade<'a> {
 }
 
 impl Layout {
-    fn new(glass: &FaceGlass, size: Size) -> Layout {
+    fn new(glass: &FaceGlass, size: Size, strength: u32) -> Layout {
         let GlassDetail {
             line,
             shadow,
@@ -257,7 +282,11 @@ impl Layout {
         let cell = [n as f64, high.max(1) as f64 / rows.max(1) as f64];
         let um: [f64; 2] = core::array::from_fn(|i| f64::from(glass.pitch[i].max(1)) / cell[i]);
         let line: [f64; 2] = core::array::from_fn(|i| f64::from(line[i]) / um[i]);
-        let drawn = if scale < LINES_FROM { [0.0; 2] } else { line };
+        let drawn = if scale < LINES_FROM {
+            [0.0; 2]
+        } else {
+            line.map(|line| line * times(strength))
+        };
         // where a body begins and ends along an axis, with this line after it
         let ends = |at: usize, axis: usize, line: [f64; 2]| {
             let start = at as f64 * cell[axis];
@@ -296,19 +325,37 @@ impl Layout {
                 .collect();
             Row { bodies, shadows }
         };
+        let grain_light = f64::from(grain_light) / 1000.0 * times(strength.min(LCD_GRAIN_MAX));
         let mut layout = Layout {
             size,
+            strength,
             canvas,
             body: (0..n)
                 .map(|i| (ends(0, 0, drawn).1 - i as f64).clamp(0.0, 1.0))
                 .collect(),
             shadow: across,
             before: before as usize,
+            deepest: ONE * u32::from(dark.min(100)) / 100,
             rows: (0..canvas[1]).map(row).collect(),
-            places: uneven(canvas, um, margin, f64::from(grain), f64::from(grain_light) / 1000.0),
+            places: uneven(canvas, um, margin, f64::from(grain), grain_light),
         };
         layout.cover();
         layout
+    }
+
+    /// How much of its light a canvas pixel loses to the shadow, of [`ONE`], where by the glass's own values it loses
+    /// `lost` of 65,536 × [`ONE`].
+    fn loses(&self, lost: u32) -> u32 {
+        let own = lost >> 16;
+        (own.saturating_mul(self.strength) / 100).min(own.max(self.deepest))
+    }
+
+    /// The share of a canvas pixel bodies cover, `share` of it, as the colour beside dark ones is made from it: what they
+    /// leave open in [`COVERS`] steps by the glass's own values, and at another strength in steps so many times as wide,
+    /// as the lines are. Half a step counts as covered, as where no dark cell is near ([`Layout::cover`]).
+    fn held(&self, share: f64) -> f64 {
+        let step = times(self.strength) / f64::from(COVERS);
+        1.0 - ((1.0 - share) / step - 0.5).ceil() * step
     }
 
     /// The canvas column a column of cells begins at.
@@ -320,7 +367,7 @@ impl Layout {
     fn cover(&mut self) {
         let cells = self.left(0)..self.left(self.size.0[0]);
         for (row, places) in self.rows.iter().zip(self.places.chunks_exact_mut(self.canvas[0])) {
-            let down: f64 = row.bodies.iter().map(|b| b.1).sum();
+            let down = row.filled();
             for (at, body) in places[cells.clone()].iter_mut().zip(self.body.iter().cycle()) {
                 *at += (down * body * f64::from(COVERS)).round() as u16 * STEPS as u16;
             }
@@ -329,8 +376,8 @@ impl Layout {
 }
 
 impl Colours {
-    /// The colours at `light` percent, and the glass whose pixels have these places with no dark cell near.
-    fn new(glass: &FaceGlass, light: u8, places: &[u16], srgb: &[u8]) -> Colours {
+    /// The colours at `light` percent, and the glass of this layout with no dark cell near.
+    fn new(glass: &FaceGlass, light: u8, layout: &Layout, srgb: &[u8]) -> Colours {
         let through = f64::from(glass.detail.own_light.min(100)) / 100.0;
         let room = glass.ground.map(linear);
         let own: [f64; 3] = {
@@ -341,10 +388,10 @@ impl Colours {
         let even = own.map(|v| v * (1.0 - through));
         let ink = glass.ink_light(light);
         let [r, g, b] = ink.map(encoded);
-        let kept = f64::from(glass.detail.clear.min(1000)) / 1000.0;
+        let kept = (f64::from(glass.detail.clear) / 1000.0 * times(layout.strength)).min(1.0);
         let clear: Vec<[u8; 4]> = (0..(COVERS + 1) * STEPS)
             .map(|at| {
-                let level = f64::from(at % STEPS) / f64::from(GROUND);
+                let level = level(at as usize);
                 let let_by = 1.0 - kept * f64::from(at / STEPS) / f64::from(COVERS);
                 let [r, g, b] = core::array::from_fn(|i| look_up(srgb, (above[i] * level + even[i]) * let_by));
                 [r, g, b, u8::MAX]
@@ -357,34 +404,43 @@ impl Colours {
             ink,
             kept,
             dark: [r, g, b, u8::MAX],
-            empty: places.iter().map(|&at| clear[usize::from(at)]).collect(),
+            empty: layout.places.iter().map(|&at| clear[usize::from(at)]).collect(),
             clear,
         }
     }
 
-    /// A pixel at this place, `ink` of it covered by dark bodies.
-    fn covered(&self, ink: f64, at: usize, srgb: &[u8]) -> [u8; 4] {
+    /// A pixel covered by `bodies`, `ink` of it by dark ones, whose reflector is at these levels of the light from above:
+    /// as strongly as asked, and in the glass's own shadow.
+    fn covered(&self, ink: f64, bodies: f64, [level, own]: [f64; 2], srgb: &[u8]) -> [u8; 4] {
         if ink > 0.999 {
             return self.dark;
         }
-        let level = (at % STEPS as usize) as f64 / f64::from(GROUND);
-        // all the bodies in the pixel; the rest of it is lines, as many of them beside dark bodies as these have of it
-        let bodies = ((at / STEPS as usize) as f64 / f64::from(COVERS)).max(ink);
+        // the rest of it is lines, as many of them beside dark bodies as these have of the bodies
+        let bodies = bodies.max(ink);
         let lines = (1.0 - bodies) * ink / bodies.max(1e-6);
         let let_by = 1.0 - ink - self.kept * (bodies - ink);
         let [r, g, b] = core::array::from_fn(|i| {
-            let glass = self.above[i] * level * let_by + self.even[i] * (let_by - lines);
-            look_up(srgb, self.ink[i] * ink + glass)
+            let above = self.above[i] * level * let_by + self.above[i] * (own - level) * lines;
+            look_up(srgb, self.ink[i] * ink + (above + self.even[i] * (let_by - lines)))
         });
         [r, g, b, u8::MAX]
     }
 }
 
-/// The place among the glass's colours of a pixel at `at` whose reflector loses `lost` of its light, of 65,536 ×
-/// [`ONE`].
+/// What a strength multiplies the glass's own values by: at 100 % 1, which leaves each as it is.
+fn times(strength: u32) -> f64 {
+    f64::from(strength) / 100.0
+}
+
+/// The place among the glass's colours of a pixel at `at` whose reflector loses `lost` of its light, of [`ONE`].
 fn shaded(at: u16, lost: u32) -> usize {
     let step = u32::from(at) % STEPS;
-    (u32::from(at) - step + step * ONE.saturating_sub(lost >> 16) / ONE) as usize
+    (u32::from(at) - step + step * ONE.saturating_sub(lost) / ONE) as usize
+}
+
+/// The light from above at a place among the glass's colours: 1 at [`GROUND`].
+fn level(at: usize) -> f64 {
+    (at % STEPS as usize) as f64 / f64::from(GROUND)
 }
 
 /// The sRGB value of a light, 1 and more as the brightest.
@@ -470,6 +526,7 @@ fn noise(column: i32, row: i32) -> f32 {
 mod tests {
     use super::*;
     use crate::display::{MAX_SCALE, glass::Painter};
+    use ngfxe_app_model::options::{LCD_STRENGTH, LCD_STRENGTH_MAX, LCD_STRENGTH_MIN, LCD_STRENGTH_STEP};
 
     /// Cells of 0.32 × 0.42 mm, with all that shows from near.
     const GLASS: FaceGlass = FaceGlass {
@@ -524,8 +581,17 @@ mod tests {
     }
 
     fn painted(glass: FaceGlass, rgb: Option<&[u8]>, scale: u32, margin: u32, light: u8) -> Picture {
+        strong(LCD_STRENGTH, glass, rgb, scale, margin, light)
+    }
+
+    /// The same, what shows from near `strength` percent as strong as the glass's own.
+    fn strong(strength: u32, glass: FaceGlass, rgb: Option<&[u8]>, scale: u32, margin: u32, light: u8) -> Picture {
         let mut p = Picture::default();
-        assert!(Painter::new(glass).paint_detailed(rgb, SIZE, scale, margin, light, &mut p));
+        let mut painter = Painter::new(glass);
+        if strength != LCD_STRENGTH {
+            painter.strength(strength);
+        }
+        assert!(painter.paint_detailed(rgb, SIZE, scale, margin, light, &mut p));
         p
     }
 
@@ -571,33 +637,39 @@ mod tests {
         }
     }
 
-    /// The same picture has the same bytes every time, and those of the pinned digest on each host that runs this test.
+    /// The same picture has the same bytes every time, and those of the pinned digest on each host that runs this test:
+    /// by the glass's own values, a quarter as strong and twice as strong.
     #[test]
     fn a_drawing_is_the_same_every_time() {
         let words = picture(&WORDS);
-        let mut painter = Painter::new(GLASS);
-        let mut p = Picture::default();
-        let mut all = Vec::new();
-        for scale in (1..=MAX_SCALE).rev() {
-            for light in [0, 60, 100] {
-                assert!(painter.paint_detailed(Some(&words), SIZE, scale, 2 * scale, light, &mut p));
-                assert_eq!(
-                    p,
-                    painted(GLASS, Some(&words), scale, 2 * scale, light),
-                    "scale {scale}"
-                );
-                all.extend_from_slice(&p.rgba);
+        let pinned = [
+            (100, 0x67a9_ca59_e90f_3986),
+            (25, 0x44c3_dcd3_32d5_404e),
+            (200, 0xdd29_cbaa_34de_f316),
+        ];
+        let drawn = pinned.map(|(strength, _)| {
+            let mut painter = Painter::new(GLASS);
+            painter.strength(strength);
+            let mut p = Picture::default();
+            let mut all = Vec::new();
+            for scale in (1..=MAX_SCALE).rev() {
+                for light in [0, 60, 100] {
+                    assert!(painter.paint_detailed(Some(&words), SIZE, scale, 2 * scale, light, &mut p));
+                    assert_eq!(
+                        p,
+                        strong(strength, GLASS, Some(&words), scale, 2 * scale, light),
+                        "scale {scale}, {strength} %"
+                    );
+                    all.extend_from_slice(&p.rgba);
+                }
             }
-        }
-        assert_eq!(
-            ngfxe_digest::fnv::fnv1a64_of(&all),
-            0x67a9_ca59_e90f_3986,
-            "the pinned pictures"
-        );
+            (strength, ngfxe_digest::fnv::fnv1a64_of(&all))
+        });
+        assert_eq!(drawn, pinned, "the pinned pictures: {drawn:#x?}");
     }
 
     /// A painter that keeps what it can draws as a new one does, whichever alone has changed since its last picture: the
-    /// size, the margin, the cells, the light, or whether the phone shows a picture at all.
+    /// size, the margin, the cells, the light, the strength, or whether the phone shows a picture at all.
     #[test]
     fn a_change_leaves_nothing_of_the_last_drawing() {
         let words = picture(&WORDS);
@@ -605,26 +677,158 @@ mod tests {
         let (words, bar) = (Some(&words[..]), Some(&bar[..]));
         let mut painter = Painter::new(GLASS);
         let mut p = Picture::default();
-        for (step, (rgb, scale, margin, light)) in [
-            (words, 4, 3, 100),
-            (words, 5, 3, 100),
-            (words, 3, 3, 100),
-            (words, 3, 8, 100),
-            (bar, 3, 8, 100),
-            (bar, 3, 8, 45),
-            (None, 3, 8, 45),
-            (None, 2, 8, 45),
-            (None, 2, 0, 45),
-            (bar, 2, 0, 45),
-            (words, 8, 0, 45),
-            (None, 8, 0, 0),
-            (words, 8, 0, 0),
+        for (step, (rgb, scale, margin, light, strength)) in [
+            (words, 4, 3, 100, 100),
+            (words, 5, 3, 100, 100),
+            (words, 3, 3, 100, 100),
+            (words, 3, 3, 100, 200),
+            (words, 3, 3, 100, 25),
+            (words, 3, 8, 100, 25),
+            (bar, 3, 8, 100, 25),
+            (bar, 3, 8, 45, 25),
+            (bar, 3, 8, 45, 100),
+            (None, 3, 8, 45, 100),
+            (None, 3, 8, 45, 150),
+            (None, 2, 8, 45, 150),
+            (None, 2, 0, 45, 150),
+            (bar, 2, 0, 45, 150),
+            (words, 8, 0, 45, 150),
+            (words, 8, 0, 45, 100),
+            (None, 8, 0, 0, 100),
+            (words, 8, 0, 0, 100),
         ]
         .into_iter()
         .enumerate()
         {
+            painter.strength(strength);
             assert!(painter.paint_detailed(rgb, SIZE, scale, margin, light, &mut p));
-            assert_eq!(p, painted(GLASS, rgb, scale, margin, light), "step {step}");
+            assert_eq!(p, strong(strength, GLASS, rgb, scale, margin, light), "step {step}");
+        }
+    }
+
+    /// The steps of the strength, weakest first.
+    fn steps() -> impl Iterator<Item = u32> {
+        (LCD_STRENGTH_MIN..=LCD_STRENGTH_MAX).step_by(LCD_STRENGTH_STEP as usize)
+    }
+
+    /// By the glass's own values a pixel beside dark bodies has the cover it has beside clear ones, half a step and all.
+    #[test]
+    fn a_dark_cell_changes_no_cover_by_the_own_values() {
+        let [own, weak] = [100, 25].map(|strength| Layout::new(&GLASS, ([24, 16], 4, 0), strength));
+        for share in (0..=4 * COVERS).map(|i| f64::from(i) / f64::from(4 * COVERS)) {
+            let clear = (share * f64::from(COVERS)).round() / f64::from(COVERS);
+            assert!((own.held(share) - clear).abs() < 1e-12, "{share}");
+            assert!(
+                (weak.held(share) - share).abs() < 1e-12,
+                "{share}: a quarter as wide a step"
+            );
+        }
+    }
+
+    /// Each step of the strength makes the shadow deeper, the grid clearer in a dark field and the field of cells
+    /// darker, lit and unlit, and none of them much more than the others; the grain grows with them up to its most and
+    /// stays.
+    #[test]
+    fn every_part_follows_the_strength() {
+        let smooth = FaceGlass {
+            detail: GlassDetail {
+                grain_light: 0,
+                ..GLASS.detail
+            },
+            ..GLASS
+        };
+        // a stem one cell wide, and nothing but dark cells
+        let stem = ["............#..........."; 16];
+        let (stem, dark, clear) = (picture(&stem), [0; 24 * 16 * 3], [u8::MAX; 24 * 16 * 3]);
+        // a share of the light at each step: each more than the last, and none by a third of the whole way
+        let even = |what: &str, shares: &[f64]| {
+            let third = (shares[shares.len() - 1] - shares[0]) / 3.0;
+            let grows = |w: &[f64]| w[0] < w[1] && w[1] < w[0] + third;
+            assert!(shares.windows(2).all(grows), "{what}: {shares:?}");
+        };
+        for scale in 2..=MAX_SCALE {
+            for at in [0, 100] {
+                let of =
+                    |p: &Picture, x: Range<u32>, y: Range<u32>| light(p, |a, b| x.contains(&a) && y.contains(&b)).0;
+                let middle = |p: &Picture| p.height / 4..p.height * 3 / 4;
+                let beside = |strength: u32| {
+                    let p = strong(strength, smooth, Some(&stem), scale, 0, at);
+                    1.0 - of(&p, 13 * scale..14 * scale, middle(&p)) / of(&p, scale..4 * scale, middle(&p))
+                };
+                even(
+                    &format!("the shadow, scale {scale}, light {at}"),
+                    &steps().map(beside).collect::<Vec<_>>(),
+                );
+                let field = |strength: u32| {
+                    let p = strong(strength, smooth, Some(&clear), scale, scale, at);
+                    1.0 - of(&p, scale..p.width - scale, scale..p.height - scale) / of(&p, 0..p.width, 0..1)
+                };
+                even(
+                    &format!("the field, scale {scale}, light {at}"),
+                    &steps().map(field).collect::<Vec<_>>(),
+                );
+                if scale >= LINES_FROM {
+                    let lines = |strength: u32| {
+                        let p = strong(strength, smooth, Some(&dark), scale, 0, at);
+                        let cells = 6 * scale..18 * scale;
+                        let bright = light(&p, |x, y| {
+                            cells.contains(&x) && x % scale == scale - 1 && middle(&p).contains(&y)
+                        });
+                        bright.0 - linear(if at == 0 { GLASS.ink } else { GLASS.ink_lit }[1])
+                    };
+                    even(
+                        &format!("the grid, scale {scale}, light {at}"),
+                        &steps().map(lines).collect::<Vec<_>>(),
+                    );
+                }
+            }
+            let grain = |strength: u32| {
+                let (mean, spread) = light(&strong(strength, GLASS, None, scale, 0, 0), |_, _| true);
+                // less what whole 8-bit levels add to it: an even spread over one of them
+                let level = encoded(mean);
+                let [all, rounding] = [spread / mean, (linear(level + 1) / linear(level) - 1.0) / sqrt(12.0)];
+                sqrt(all * all - rounding * rounding)
+            };
+            let own = grain(LCD_STRENGTH);
+            for strength in steps() {
+                let (grain, want) = (grain(strength), own * times(strength.min(LCD_GRAIN_MAX)));
+                assert!(
+                    (grain / want - 1.0).abs() < 0.1,
+                    "the grain, scale {scale}, {strength} %: {grain}, wanted {want}"
+                );
+            }
+        }
+    }
+
+    /// However strong it is asked, the shadow nowhere takes more of the light than it does by the glass's own values
+    /// under a wide dark field.
+    #[test]
+    fn a_stronger_shadow_is_never_darker_than_the_deepest() {
+        let smooth = FaceGlass {
+            detail: GlassDetail {
+                line: [0, 0],
+                clear: 0,
+                grain_light: 0,
+                ..GLASS.detail
+            },
+            ..GLASS
+        };
+        // the glass below a wide dark field
+        let mut field = [u8::MAX; 24 * 16 * 3];
+        field[..24 * 12 * 3].fill(0);
+        for scale in 1..=MAX_SCALE {
+            let shade = |strength: u32| {
+                let p = strong(strength, smooth, Some(&field), scale, 0, 0);
+                let (below, middle) = (p.height * 12 / 16, p.width / 2);
+                let at = |y: u32| linear(p.rgba[((y * p.width + middle) * 4 + 1) as usize]);
+                (below + 1..p.height).map(at).fold(f64::MAX, f64::min) / linear(GLASS.ground[1])
+            };
+            let deepest = 1.0 - f64::from(GLASS.detail.dark) / 100.0;
+            assert!(
+                shade(LCD_STRENGTH_MAX) > deepest - 0.01,
+                "scale {scale}: {} of {deepest}",
+                shade(LCD_STRENGTH_MAX)
+            );
         }
     }
 
@@ -698,7 +902,8 @@ mod tests {
         }
     }
 
-    /// Small letters stay as dark against the glass as they are flat, within a tenth, lit and unlit, at every scale.
+    /// Small letters stay as dark against the glass as they are flat, within a tenth, lit and unlit, at every scale, and
+    /// within a fifth at the most strength.
     #[test]
     fn letters_stay_as_dark_as_flat() {
         let words = picture(&WORDS);
@@ -712,9 +917,14 @@ mod tests {
                     let dark = is_dark(scale, p.height);
                     1.0 - light(p, dark).0 / light(p, |x, y| !dark(x, y)).0
                 };
-                let near = contrast(&painted(GLASS, Some(&words), scale, 0, at));
                 let flat = contrast(&flat(GLASS, Some(&words), scale, 0, at));
-                assert!(near > 0.9 * flat, "scale {scale}, light {at}: {near} of {flat}");
+                for (strength, least) in [(LCD_STRENGTH_MIN, 0.9), (LCD_STRENGTH, 0.9), (LCD_STRENGTH_MAX, 0.8)] {
+                    let near = contrast(&strong(strength, GLASS, Some(&words), scale, 0, at));
+                    assert!(
+                        near > least * flat,
+                        "scale {scale}, light {at}, {strength} %: {near} of {flat}"
+                    );
+                }
             }
         }
     }

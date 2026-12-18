@@ -21,7 +21,7 @@ use crate::common::{
 };
 use crate::options::{
     AbortAt, AirOptions, BootromDiscovery, CellOptions, Content, DspChoice, FarSpeech, FbusScript, FbusSend, FbusUntil,
-    FbusWalk, ImageSource, Internet, JedecId, MicOptions, MmioWindow, NetHost, NetHostEvent, PdchCoding,
+    FbusWalk, ImageSource, Internet, JedecId, MicOptions, MmioWindow, NetHost, NetHostEvent, NetTime, PdchCoding,
     PhoneFolderRef, Rewind, SessionOptions, SettingsFormat, SnapEvent, SnapshotPoint, SpeechCodec, Watchdog,
 };
 use crate::payload::{
@@ -160,11 +160,20 @@ pub fn options(g: &mut G) -> SessionOptions {
         content: g.pick(&Content::ALL),
         poc: false,
         relay: false,
+        stream: false,
+        time: NetTime {
+            on: g.b(),
+            clock: g.opt(|g| g.u()),
+            zone_q: g.u() as i8,
+            dst: g.u() as u8,
+        },
     };
     // the push-to-talk service: only with the internet (written as off without it)
     o.net.cell.poc = o.net.cell.internet != Internet::Off && g.b();
     // the relay: only with the internet through the host (written as off without it)
     o.net.cell.relay = o.net.cell.internet == Internet::Host && g.b();
+    // the streaming server: only with the operator's internet on a GPRS cell that is on (written as off without it)
+    o.net.cell.stream = o.net.cell.mms_on() && g.b();
     o.net.host = g.vec(16, |g| NetHostEvent {
         at: g.u(),
         what: match g.n(4) {

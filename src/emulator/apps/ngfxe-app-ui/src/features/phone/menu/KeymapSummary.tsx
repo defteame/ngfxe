@@ -92,7 +92,7 @@ interface KeymapSummaryProps {
 /** The Keyboard section's lists. */
 export function KeymapSummary({ face, keymap, keysDown, held, shortcuts, actions }: KeymapSummaryProps) {
   const id = useId();
-  const lines = keySummary(face.names, keymap?.bindings ?? {});
+  const lines = keySummary(face.names, keymap?.bindings ?? {}, face);
   const down = (name: string) => {
     const k = face.names.indexOf(name);
     return k >= 0 && (keyDown({ keys_down: keysDown }, k) || held.has(k));

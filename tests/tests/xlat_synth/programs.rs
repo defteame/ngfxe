@@ -95,8 +95,8 @@ pub(super) fn page_main(rng: &mut Rng, dec: &Decoder, model: RefModel) -> Vec<u8
             // MOV Smem, MDP05 / MDP67: 11011100 MMMMMMMM 1101xx10 / 1110xx10
             2 => vec![0xDC, m, 0xD2],
             3 => vec![0xDC, m, 0xE2],
-            // MOV MDP05, Smem: 11100101 MMMMMMMM 110110xx
-            4 => vec![0xE5, m, 0xD8],
+            // MOV MDP05 / MDP67, Smem: 11100101 MMMMMMMM 110110xx / 111010xx
+            4 => vec![0xE5, m, if rng.chance(1, 2) { 0xD8 } else { 0xE8 }],
             // MOV TAx, SP: 0101001E SSSS1000 (a T or AR register)
             _ => vec![0x52, (4 + rng.below(12) as u8) << 4 | 8],
         });

@@ -38,6 +38,38 @@ pub fn is_window(b: &[u8]) -> bool {
     ngfxe_fw_write::die::checks::window_magic(b)
 }
 
+/// Whether `b` starts as a NAI file does: a `LIST` chunk of the form `NAI\0` \[C: the 1600's 07.02, its
+/// `rh640_nai7.02aa`\].
+#[must_use]
+pub fn is_nai(b: &[u8]) -> bool {
+    b.get(..4) == Some(b"LIST") && b.get(8..12) == Some(b"NAI\0")
+}
+
+/// A Series 30 package's NAI file (`bytes`, its flash file, parsed under `limits`) as a [`Window`]: its container's
+/// CPU space flattened, with the base the container lays it at and its erase areas; deciphered under its build's key
+/// (`cipher`, asked for only then) where the build has the phone read it enciphered.
+///
+/// # Errors
+/// What parsing the container fails with; [`Error::Mismatch`] for a file that is no NAI file, deciphered or not.
+pub fn nai(bytes: Vec<u8>, limits: &Limits, cipher: impl FnOnce() -> Option<DataCipher>) -> Result<Window, Error> {
+    let c = FlashFile::parse(bytes, limits)?;
+    let (base, flat) = c.flash_cpu_bytes()?;
+    if is_nai(&flat) {
+        return Ok(of_container(&c, base, flat));
+    }
+    if c.model.role == FlashContent::DataFile
+        && let Some(k) = cipher()
+        && let Some((at, plain)) = k.decrypt(&c)?
+        && is_nai(&plain)
+    {
+        return Ok(of_container(&c, at, plain));
+    }
+    Err(Error::Mismatch {
+        node: None,
+        what: format!("flattens to 0x{base:08X} but is no NAI file, deciphered or not").into(),
+    })
+}
+
 /// The window of `bytes`: the bytes themselves when they are one, else their container (parsed under `limits`)
 /// flattened, which must start as a window does.
 ///

@@ -47,6 +47,16 @@ interface Cases {
   sources: { text: string; kind: "http" | "folder" | "error"; manifest: string | null; error: string | null }[];
   resolves: { manifest: string; reference: string; url: string | null; error: string | null }[];
   listings: ListingCase[];
+  /** The same of dies of more than one medium, their entries as serde writes them. */
+  media: {
+    ours: rules.Ours & { lays: rules.Lay[] };
+    folder: number;
+    rows: { image: unknown; local: rules.Local; is: RowCase }[];
+    path: { image: unknown; die: string; stamp: string; medium: string; partial: string; medium_partial: string };
+    stamps: { image: unknown; cases: { name: string; stamp: string; error: string | null; prefix: boolean }[] };
+    opens: { name: string; medium: unknown; got: string; is: string | null; error: string | null }[];
+    listings: ListingCase[];
+  };
   registry: string;
 }
 interface ListingCase {
@@ -65,6 +75,12 @@ interface ListingCase {
 const cases = raw as unknown as Cases;
 const bytes = (s: string): Uint8Array => new TextEncoder().encode(s);
 const unbase64 = (s: string): Uint8Array => new Uint8Array(Buffer.from(s, "base64"));
+
+/** An entry of more than one medium: what a manifest's reader takes of it, and its media and lay. */
+function readTwo(v: unknown): rules.Image {
+  const o = v as { media: rules.Medium[]; procedure: string };
+  return { ...rules.readImage(v), media: o.media, procedure: o.procedure };
+}
 
 /** A refusal against the case's: equal, or — the parser's own words — starting with it. */
 function sameWords(got: string | null, want: string | null, prefix: boolean | undefined): void {
@@ -117,17 +133,22 @@ function imageJson(img: rules.Image): Record<string, unknown> {
     file: remote(img.file),
     ...(img.stamp === null ? {} : { stamp: remote(img.stamp) }),
     ...(img.notes === "" ? {} : { notes: img.notes }),
+    ...(img.media.length === 0
+      ? {}
+      : { media: img.media.map((m) => ({ name: m.name, image: m.image, file: remote(m.file) })) }),
+    ...(img.procedure === "" ? {} : { procedure: img.procedure }),
     mirrors: img.file.mirrors ?? [],
     stamp_mirrors: img.stamp === null ? null : (img.stamp.mirrors ?? []),
   };
 }
 
 /** The twin's reading of a listing case: the index, its parts, what it offers. */
-async function listingCase(c: ListingCase): Promise<void> {
+async function listingCase(c: ListingCase, lays: readonly rules.Lay[] = []): Promise<void> {
+  const reads = { version: c.version, lays };
   let l: rules.Listing | null = null;
   let error: string | null = null;
   try {
-    l = rules.readListing(bytes(c.text), c.version);
+    l = rules.readListing(bytes(c.text), reads);
   } catch (e) {
     error = (e as Error).message;
   }
@@ -135,12 +156,12 @@ async function listingCase(c: ListingCase): Promise<void> {
   if (l === null) {
     return;
   }
-  for (const p of rules.partsOf(l)) {
+  for (const p of rules.partsOf(l, reads)) {
     const text = c.parts.find((x) => x.url === p.url)?.text;
     const said =
       text === undefined
         ? `the registry's part \`${p.url}\`: not there`
-        : await rules.addPart(l, p, bytes(text), c.version);
+        : await rules.addPart(l, p, bytes(text), reads);
     if (said !== null) {
       l.skipped.push(said);
     }
@@ -161,7 +182,7 @@ async function listingCase(c: ListingCase): Promise<void> {
             homepage: index.homepage,
             publisher: index.publisher?.name ?? null,
             signing: index.signing?.key ?? null,
-            parts: rules.partsOf(l).map((p) => p.url),
+            parts: rules.partsOf(l, reads).map((p) => p.url),
           },
   }).toEqual({ made: c.made, images: c.images, skipped: c.skipped, registry: c.registry });
 }
@@ -256,7 +277,66 @@ describe("the ready-made images' rules, held to ngfxe-images by its cases", () =
   it("puts a die, its stamp and its partial file where the Rust does", () => {
     for (const c of cases.paths) {
       const img = rules.readImage(c.image);
-      expect([rules.imageDie(img), rules.imageStamp(img), rules.partialOf(img)]).toEqual([c.die, c.stamp, c.partial]);
+      // an image of one medium goes to its own revision's folder, whatever this ngfxe's
+      const rev = cases.media.folder + 5;
+      expect([rules.imageDie(img, rev), rules.imageStamp(img, rev), rules.partialOf(img)]).toEqual([
+        c.die,
+        c.stamp,
+        c.partial,
+      ]);
+    }
+  });
+
+  it("judges, places, checks and opens a die of two media as the Rust does", async () => {
+    const { ours, folder, rows, path, stamps, opens } = cases.media;
+    expect(rows.length).toBeGreaterThan(1);
+    for (const c of rows) {
+      const img = readTwo(c.image);
+      const r = rules.rowOf(img, rules.oursOf(ours, img), c.local);
+      expect({
+        row: r,
+        revision: rules.revision(r),
+        firmware: rules.firmwareText(r),
+        state: rules.state(r),
+        note: rules.note(r),
+        fits: rules.fits(r),
+        action: rules.action(r),
+      }).toEqual(c.is);
+      expect(rules.imageDie(r, folder)).toBe(rules.imageDie(img, folder));
+    }
+    const img = readTwo(path.image);
+    const [m] = img.media;
+    if (m === undefined) throw new Error("a case of two media without its other");
+    expect({
+      image: path.image,
+      die: rules.imageDie(img, folder),
+      stamp: rules.imageStamp(img, folder),
+      medium: rules.imageMedium(img, m, folder),
+      partial: rules.partialOf(img),
+      medium_partial: rules.mediumPartial(img, m),
+    }).toEqual(path);
+    expect(stamps.cases.filter((c) => c.error !== null).length).toBeGreaterThan(5);
+    for (const c of stamps.cases) {
+      sameWords(await rules.checkStamp(readTwo(stamps.image), bytes(c.stamp)), c.error, c.prefix);
+    }
+    for (const c of opens) {
+      const r = await rules.openMedium(c.medium as rules.Medium, unbase64(c.got));
+      expect("die" in r ? { is: await rules.sha256Hex(r.die), error: null } : { is: null, error: r.error }).toEqual({
+        is: c.is,
+        error: c.error,
+      });
+    }
+  });
+
+  it("reads dies of two media only with their lay, as the Rust does, words included", async () => {
+    const [without, ...withLay] = cases.media.listings;
+    if (without === undefined) throw new Error("no listing of dies of two media");
+    // as an app from before them: the same images, no part asked for, nothing said
+    await listingCase(without);
+    expect([without.images?.length, without.skipped?.length, without.registry?.parts]).toEqual([1, 0, []]);
+    expect(withLay.some((c) => (c.skipped?.length ?? 0) > 9)).toBe(true);
+    for (const c of withLay) {
+      await listingCase(c, cases.media.ours.lays);
     }
   });
 

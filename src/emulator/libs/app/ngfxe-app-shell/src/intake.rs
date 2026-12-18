@@ -5,8 +5,10 @@
 //! bytes before anything is written or remembered, as a listing identifies one ([`identify_file`]). Only an image of a
 //! phone ngfxe runs is kept (the browser's storage) or listed (the desktop's recent list): one that runs, of a model
 //! the support table lists ([`Models::runs`]). Any other is left out, and the import's report says why ([`judge`]): not
-//! a flash image; the firmware of a phone ngfxe does not run, named as Home names it; or where the file belongs instead
-//! (a skin on the Skins page, phone content by *Install content…*, firmware files on their model's page).
+//! a flash image; the firmware of a phone ngfxe does not run, named as Home names it; the flash image of a model this
+//! version leaves out, one being brought up ([`held_back_words`]: its family's images are read by their own rule here,
+//! whatever the build); or where the file belongs instead (a skin on the Skins page, phone content by *Install
+//! content…*, firmware files on their model's page).
 //!
 //! Never judged: the rest of a firmware set taken in beside an image, which fails identification on its own and is used
 //! with it. That is a die cache's stamp, origin and DSP translator profile beside a die (a listing reads them there),
@@ -268,7 +270,10 @@ mod tests {
         for ext in content::offered() {
             assert!(elsewhere(&format!("x.{ext}")).is_some(), "{ext}");
         }
-        assert_eq!(elsewhere("x.amr"), None, "no build takes AMR speech: not offered");
+        assert_eq!(
+            elsewhere("x.amr").as_deref(),
+            Some("a recording: install it on a running phone (Phone › Install content…)")
+        );
         assert_eq!(elsewhere("x.nor"), None);
         assert_eq!(elsewhere("noname"), None);
         assert!(elsewhere("X.NGFXE-SKIN").is_some_and(|w| w.starts_with("a skin:")));

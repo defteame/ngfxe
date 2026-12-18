@@ -4,11 +4,12 @@
 //! again. Derived state: never saved, rebuilt on demand.
 //!
 //! A bundle is what one boundary executes: an instruction, and the next one when that is a pair's second
-//! ([`Insn::pairs_with_previous`]: the parallel-enable bit \[D\], or an opcode that marks the position, the `0x9E`
-//! `XCC`/`XCCPART`, the delta register's `L3-XCC-9E` \[D\]). The bundle's end is the base of a relative label and the
-//! return address \[D\]. A soft-dual packet (heads `0x8A`–`0x8F`, the delta register's `L3-SD-FAMILY`) is one bundle
-//! of its two instructions ([`ngfxe_isa_c55x::soft_dual`]), each its row's revision-2 encoding, a memory member
-//! carrying the dual operand that stands for its operand byte; it pairs with nothing around it.
+//! ([`Insn::pairs_with_previous`]: the parallel-enable bit \[D\], or an opcode that marks the position, the `0x9E` and
+//! `0x9F` `XCC`/`XCCPART`, the delta register's `L3-XCC-9E` and `L3-XCC-9F` \[D\]). The bundle's end is the base of a
+//! relative label and the return address \[D\]. A soft-dual packet (heads `0x8A`–`0x8F`, the delta register's
+//! `L3-SD-FAMILY`) is one bundle of its two instructions ([`ngfxe_isa_c55x::soft_dual`]), each its row's revision-2
+//! encoding, a memory member carrying the dual operand that stands for its operand byte; it pairs with nothing around
+//! it.
 //!
 //! Invalidation: a bundle depends on every byte its decode read, the next instruction's too (its E bit decides the
 //! pairing). The cache marks the 256-byte program pages holding such bytes; a write to a marked page drops the bundles
@@ -20,11 +21,12 @@
 use alloc::boxed::Box;
 use alloc::vec;
 
+use ngfxe_isa_c55x::copr::Copr;
 use ngfxe_isa_c55x::decode::{Form, Insn, MAX_LEN, RowId, Rows, Unknown, decode, decode_with};
 use ngfxe_isa_c55x::field::{self, sext};
 use ngfxe_isa_c55x::operand::{MemMode, mem_mode};
 use ngfxe_isa_c55x::soft_dual::Member;
-use ngfxe_isa_c55x::table::{Cite, ROWS, Row, SOFT_DUAL_ROW};
+use ngfxe_isa_c55x::table::{Cite, Qual, ROWS, Row, SOFT_DUAL_ROW};
 
 use crate::bus::C55xBus;
 use crate::config::PageModel;
@@ -199,6 +201,8 @@ struct Second<B: C55xBus> {
     op: Op<B>,
     /// The soft-dual packet the bundle is (its two instructions `a` and `b`), decoded whole.
     soft_dual: Option<Insn>,
+    /// The hardware extensions' operation the pair is, if it holds one of their encodings ([`crate::copr`]).
+    copr: Option<Copr>,
 }
 
 impl<B: C55xBus> Clone for Second<B> {
@@ -206,6 +210,7 @@ impl<B: C55xBus> Clone for Second<B> {
         Second {
             op: self.op,
             soft_dual: self.soft_dual,
+            copr: self.copr,
         }
     }
 }
@@ -295,6 +300,20 @@ impl<B: C55xBus> Bundle<B> {
         self.second.as_deref().and_then(|s| s.soft_dual)
     }
 
+    /// The hardware extensions' operation a parallel pair or soft-dual packet is, if it holds one of their encodings
+    /// ([`crate::copr`]); a lone bundle's runs as its instruction's semantics.
+    #[must_use]
+    pub fn copr(&self) -> Option<&Copr> {
+        self.second.as_deref().and_then(|s| s.copr.as_ref())
+    }
+
+    /// Whether the bundle holds one of the hardware extensions' encodings ([`crate::copr`]): `copr()` on an instruction,
+    /// `copr(k6)` or the 24-bit store.
+    #[must_use]
+    pub fn holds_copr(&self) -> bool {
+        ngfxe_isa_c55x::copr::holds(&self.a.insn) || self.b().is_some_and(|b| ngfxe_isa_c55x::copr::holds(&b.insn))
+    }
+
     /// A stop the decode found (an unknown opcode, a row outside the page model) and its instruction's address.
     #[must_use]
     pub fn stop(&self) -> Option<(u32, Stop)> {
@@ -356,23 +375,33 @@ pub(crate) fn decode_bundle<B: C55xBus, S: C55xBus + ?Sized>(
         bundle.second = Some(Box::new(Second {
             op: member(p.second, pc, table),
             soft_dual: Some(a.insn),
+            copr: ngfxe_isa_c55x::copr::of(&p.first.insn, Some(&p.second.insn), true),
         }));
         bundle.next = (pc + u32::from(p.len)) & PROG_MASK;
         bundle.fetch_wait = saturated(bus.fetch_wait(pc, u32::from(p.len)));
         bundle.cacheable = bus.cacheable(pc);
         return with_rules(bundle);
     }
-    // the next instruction joins this one when it is a pair's second (its E bit, or the 0x9E XCC/XCCPART the decoder
-    // marks). Bytes the page model reads as no instruction (a Lead3 row under revision 2) carry no enable bit: a pair
-    // is two instructions, one with a parallel enable bit (SPRU374G §2.2) \[C:doc\]. So this one runs alone, as the
-    // N-version reference runs it, and those bytes stop at their own boundary.
+    // the next instruction joins this one when it is a pair's second (its E bit, or the 0x9E or 0x9F XCC/XCCPART the
+    // decoder marks). Bytes the page model reads as no instruction (a Lead3 row under revision 2) carry no enable bit:
+    // a pair is two instructions, one with a parallel enable bit (SPRU374G §2.2) \[C:doc\]. So this one runs alone, as
+    // the N-version reference runs it, and those bytes stop at their own boundary.
     let rest = bytes.get(a.size() as usize..).unwrap_or(&[]);
     if !rest.is_empty() {
         let b = op(rest, bundle.next, table, page);
         if matches!(b.insn.form, Form::Known(_)) && op_stop(&b, page).is_none() && b.insn.pairs_with_previous() {
             bundle.next = (bundle.next + b.size()) & PROG_MASK;
-            bundle.second = Some(Box::new(Second { op: b, soft_dual: None }));
+            let copr = ngfxe_isa_c55x::copr::of(&bundle.a.insn, Some(&b.insn), false);
+            bundle.second = Some(Box::new(Second {
+                op: b,
+                soft_dual: None,
+                copr,
+            }));
         }
+    }
+    // a lone instruction of the hardware extensions': their operation is its semantics (`crate::copr`)
+    if bundle.second.is_none() && ngfxe_isa_c55x::copr::holds(&bundle.a.insn) {
+        bundle.a.handler = Some(crate::copr::lone);
     }
     bundle.fetch_wait = saturated(bus.fetch_wait(pc, bundle.next.wrapping_sub(pc) & PROG_MASK));
     bundle.cacheable = bus.cacheable(pc);
@@ -411,9 +440,11 @@ pub(crate) fn op_stop<B: C55xBus>(o: &Op<B>, page: PageModel) -> Option<Stop> {
 /// decode, so such a row stops as [`Stop::NotInModel`].
 pub(crate) fn op<B: C55xBus>(bytes: &[u8], pc: u32, table: &Table<B>, page: PageModel) -> Op<B> {
     let mut insn = decode(bytes);
-    // revision 2 has no soft-dual packet: its heads are unassigned there (the delta register's L3-SD-FAMILY)
+    // revision 2 has no soft-dual packet: its heads are unassigned there (the delta register's L3-SD-FAMILY); nor the
+    // hardware extensions' qualifier copr(), whose byte is no qualifier there (L3-COPR-QUAL)
     let packet = insn.known().is_some_and(|k| k.row == SOFT_DUAL_ROW);
-    if page == PageModel::Rev2 && (packet || matches!(insn.form, Form::Unknown(Unknown::Listed(..)))) {
+    let copr = insn.quals().has(Qual::Copr);
+    if page == PageModel::Rev2 && (packet || copr || matches!(insn.form, Form::Unknown(Unknown::Listed(..)))) {
         insn = decode_with(bytes, Rows::Rev2);
     }
     op_of(insn, pc, table)
@@ -698,6 +729,9 @@ impl<B: C55xBus> Cache<B> {
             return 0;
         }
         self.epoch.writes += 1;
+        if hi - lo == 2 && hi <= SPACE {
+            return self.invalidate_word(lo, hi);
+        }
         let mut dropped = 0;
         let meets = |a: u32, b: u32| a < hi && lo < b;
         for (tag, st) in self.tags.iter_mut().zip(self.entries.iter()) {
@@ -705,6 +739,28 @@ impl<B: C55xBus> Cache<B> {
             if *tag != EMPTY && (meets(a, b.min(SPACE)) || (b > SPACE && meets(0, b - SPACE))) {
                 *tag = EMPTY;
                 dropped += 1;
+            }
+        }
+        dropped
+    }
+
+    /// A word write can only meet a bundle starting in the word or up to `FETCH - 1` bytes before it.
+    /// Check both ways at each such address, including starts across the wrap. The exact span includes
+    /// the lookahead for a pair and can be shorter than the fetch window.
+    fn invalidate_word(&mut self, lo: u32, hi: u32) -> u32 {
+        let mut dropped = 0;
+        for back in 0..=FETCH as u32 {
+            let pc = (hi - 1).wrapping_sub(back) & PROG_MASK;
+            let first = WAYS * Self::set(pc);
+            for slot in first..first + WAYS {
+                if self.tags[slot] != pc {
+                    continue;
+                }
+                let (_, end) = self.entries[slot].span();
+                if (pc < hi && lo < end) || (end > SPACE && lo < end - SPACE) {
+                    self.tags[slot] = EMPTY;
+                    dropped += 1;
+                }
             }
         }
         dropped
@@ -727,7 +783,77 @@ mod tests {
     use ngfxe_isa_c55x::field::letters;
     use ngfxe_isa_c55x::table::ROWS;
 
-    use super::MAX_FIELDS;
+    use super::{Cache, EMPTY, FETCH, MAX_FIELDS, PROG_MASK, SPACE, WAYS};
+    use crate::harness::BareBus;
+
+    /// Keep the full scan as a reference, including the case where a page stays marked after eviction.
+    fn compare_invalidation(c: &mut Cache<BareBus>, lo: u32, hi: u32) {
+        let mut tags = c.tags.clone();
+        let mut epoch = c.epoch;
+        let mut dropped = 0;
+        if hi > lo && c.marked(lo, hi) {
+            epoch.writes += 1;
+            let meets = |a: u32, b: u32| a < hi && lo < b;
+            for (tag, st) in tags.iter_mut().zip(c.entries.iter()) {
+                let (a, b) = st.span();
+                if *tag != EMPTY && (meets(a, b.min(SPACE)) || (b > SPACE && meets(0, b - SPACE))) {
+                    *tag = EMPTY;
+                    dropped += 1;
+                }
+            }
+        }
+        let (pages, victim, misses) = (c.pages.clone(), c.victim.clone(), c.misses);
+        assert_eq!(c.invalidate(lo, hi), dropped, "drops at {lo:X}..{hi:X}");
+        assert!(c.tags == tags, "tags at {lo:X}..{hi:X}");
+        assert_eq!(c.epoch, epoch);
+        assert!(c.pages == pages && c.victim == victim);
+        assert_eq!(c.misses, misses);
+    }
+
+    /// Seed only the fields that invalidation inspects. Give the other way a different page with the same set.
+    fn seed(c: &mut Cache<BareBus>, pc: u32, len: u32, way: usize) {
+        let set = Cache::<BareBus>::set(pc);
+        let alias = pc ^ (1 << 13) ^ (1 << 2);
+        assert_eq!(Cache::<BareBus>::set(alias), set);
+        for (slot, start) in [(set * WAYS + way, pc), (set * WAYS + (way ^ 1), alias)] {
+            c.tags[slot] = start;
+            c.entries[slot].a.pc = start;
+            c.entries[slot].end = start + len;
+            c.mark_span(start, start + len);
+        }
+        c.victim[set] = way as u8;
+    }
+
+    #[test]
+    fn a_word_write_matches_the_full_scan_in_both_ways_and_across_wrap() {
+        let mut c = Cache::<BareBus>::new();
+        compare_invalidation(&mut c, 0, 2);
+        for lo in [0u32, 1, 0xFE, 0xFF, 0x100, 0x800, SPACE - 2] {
+            for way in 0..WAYS {
+                for back in 0..=FETCH as u32 + 2 {
+                    let pc = (lo + 2).wrapping_sub(back) & PROG_MASK;
+                    for len in [1, 2, FETCH as u32] {
+                        c.flush();
+                        seed(&mut c, pc, len, way);
+                        compare_invalidation(&mut c, lo, lo + 2);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn writes_match_the_full_scan_with_overlapping_bundles_and_stale_page_marks() {
+        let mut c = Cache::<BareBus>::new();
+        for pc in 0xF0..0x112 {
+            seed(&mut c, pc, 12, (pc & 1) as usize);
+        }
+        compare_invalidation(&mut c, 0x100, 0x102);
+        compare_invalidation(&mut c, 0x100, 0x102);
+        compare_invalidation(&mut c, 0x100, 0x100);
+        compare_invalidation(&mut c, 0x105, 0x106);
+        compare_invalidation(&mut c, 0xF8, 0x200);
+    }
 
     /// The compile-time table gives the pattern scan's fields: every row's letters, and each field's width and value
     /// for each single bit of the opcode word (extraction gathers bits, so the 64 single bits decide it), all ones and

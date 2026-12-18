@@ -12,7 +12,7 @@ const on = { ...DEFAULT_OPTIONS, network: true, poc: true, far_end: "" };
 /** A phone with the keys `names`, with or without multimedia messages. */
 const phone = (names: string[], multimedia = true): Pick<Face, "names" | "abilities"> => ({
   names,
-  abilities: { multimedia, java: true, html: true, files: true, content: true, camera: true },
+  abilities: { multimedia, java: true, html: true, files: true, content: true, camera: true, packet_data: true },
 });
 const shown = (rows: ReturnType<typeof serviceRows>) => rows.map((r) => `${serviceTitle(r)} | ${r.what}`);
 

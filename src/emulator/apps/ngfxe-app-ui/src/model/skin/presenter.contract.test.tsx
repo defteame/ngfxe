@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 // The presenters' contract: one suite run against each presenter over the same faces (the registered boards' as the
 // shell makes them, each with its built-in picture look and Generic, and a test phone that opens, of two poses and two
-// displays: `@ngfxe/core/skin-cases.json`, written by `cargo xtask gen ts` from the shell's skins and `ngfxe_skin`'s
+// displays: `@ngfxe/core/skin-cases`, written by `cargo xtask gen ts` from the shell's skins and `ngfxe_skin`'s
 // hit test). A new presenter passes it or is not a presenter. Keys are hit at their tap cases: a picture look's at the
 // crate's (every point of its pictures, at several scales and pixel ratios), Generic's at its drawing's (a grid over
 // each key's shape). The lights' cases need `Face.lights` (no view places a light without it).
 
 import { glassOf, pictureSize } from "@ngfxe/core";
-import cases from "@ngfxe/core/skin-cases.json" with { type: "json" };
+import { SKIN_FACES, type SkinCasePoint } from "@ngfxe/core/skin-cases";
 import { act, fireEvent, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
@@ -22,15 +22,6 @@ import { boundsOf } from "./drawn";
 import { contains, pictureToScene, PHONE, type Box, type Hit, type Scene } from "./scene";
 import { SceneView } from "../../features/phone/stage/SceneView";
 import { emptyStatus } from "../status/status";
-
-interface Point {
-  at: [number, number];
-  key?: number;
-  move?: number;
-}
-
-const FACES = cases.faces as unknown as { name: string; face: Face }[];
-const CASES = cases.cases as unknown as { face: number; skin: string; view: string; points: Point[] }[];
 
 const SCALES = [1, 2, 3];
 const DPRS = [1, 1.5, 2];
@@ -62,11 +53,11 @@ function holds(outer: Box, inner: Box): boolean {
   );
 }
 
-const SUITE = FACES.flatMap(({ name: faceName, face }, faceIndex) =>
-  presentersOf(face).map((p) => ({ title: `${faceName}: ${name(p)}`, face, faceIndex, p })),
+const SUITE = SKIN_FACES.flatMap(({ name: faceName, face, cases }) =>
+  presentersOf(face).map((p) => ({ title: `${faceName}: ${name(p)}`, face, cases, p })),
 );
 
-describe.each(SUITE)("the presenter — $title", ({ face, faceIndex, p }) => {
+describe.each(SUITE)("the presenter — $title", ({ face, cases, p }) => {
   it("shows each pose's views and no other's", () => {
     const every = new Set(poses(face).flatMap((pose) => ids(p, pose)));
     for (const pose of poses(face)) {
@@ -172,14 +163,14 @@ describe.each(SUITE)("the presenter — $title", ({ face, faceIndex, p }) => {
   });
 
   it("hits every key a view places at its tap cases, and at no other", () => {
-    const expected = (pt: Point): Hit | null =>
+    const expected = (pt: SkinCasePoint): Hit | null =>
       pt.key !== undefined
         ? { device: PHONE, key: pt.key }
         : pt.move !== undefined
           ? { device: PHONE, move: pt.move }
           : null;
     if (p.kind === "picture") {
-      const mine = CASES.filter((c) => c.face === faceIndex && c.skin === ref(p));
+      const mine = cases.filter((c) => c.skin === ref(p));
       expect(mine.length).toBeGreaterThan(0);
       for (const c of mine) {
         const pose = poses(face).find((x) => ids(p, x).includes(c.view));
@@ -427,15 +418,16 @@ describe.each(SUITE)("the presenter — $title", ({ face, faceIndex, p }) => {
 
 describe("the contract's faces", () => {
   it("hold a test phone that opens, of two poses and two displays, beside every registered board's", () => {
-    const fold = FACES.at(-1)?.face;
+    const fold = SKIN_FACES.at(-1)?.face;
     expect(fold?.poses.map((p) => p.id)).toEqual(["closed", "open"]);
     expect(fold?.displays.map((d) => d.id)).toEqual(["main", "cover"]);
-    expect(FACES.length).toBeGreaterThanOrEqual(3);
-    for (const { face } of FACES) expect(face.skins.some((s) => s.package === "" && s.id === "generic")).toBe(true);
+    expect(SKIN_FACES.length).toBeGreaterThanOrEqual(3);
+    for (const { face } of SKIN_FACES)
+      expect(face.skins.some((s) => s.package === "" && s.id === "generic")).toBe(true);
   });
 
   it("show the test fold's poses each with its own display, the photo's and Generic's alike", () => {
-    const fold = FACES.at(-1)?.face;
+    const fold = SKIN_FACES.at(-1)?.face;
     if (!fold) throw new Error("no fold");
     for (const p of presentersOf(fold)) {
       const closed: Scene = p.layout({ pose: 0, views: p.shown(0), scale: 2, dpr: 1 });

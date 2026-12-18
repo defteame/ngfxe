@@ -14,6 +14,8 @@
 mod a;
 mod acc;
 mod alu;
+#[cfg(feature = "copr")]
+mod copr;
 mod mac;
 mod mem;
 mod p;
@@ -22,11 +24,12 @@ mod special;
 #[cfg(test)]
 mod tests;
 
-use ngfxe_cpu_c55x::C55xBus;
+use ngfxe_cpu_c55x::facts::ST2_HIGH;
 use ngfxe_cpu_c55x::regs::Reg;
 use ngfxe_cpu_c55x::regs::loop_ctx::{BLOCK, COND, Kind, Levels, SINGLE};
 use ngfxe_cpu_c55x::status::Mode;
 use ngfxe_cpu_c55x::xlat::{self as core_x, Op, Size};
+use ngfxe_cpu_c55x::{C55xBus, St2High};
 
 use alloc::vec;
 use alloc::vec::Vec;
@@ -37,6 +40,9 @@ use super::{Translated, Tx, no};
 use crate::field::{C55xFields, Field};
 use ngfxe_xlat::build::Untranslatable;
 use ngfxe_xlat::ir::Val;
+
+#[cfg(feature = "copr")]
+pub(super) use copr::{Held, member as copr_member, place as copr_place};
 
 /// The 40-bit mask (the accumulators', [`ngfxe_cpu_c55x::regs::AC_MASK`]).
 pub(super) const M40: i64 = ngfxe_cpu_c55x::regs::AC_MASK as i64;
@@ -60,6 +66,11 @@ pub(super) fn mmr_read(t: &mut Tx, a: u8) -> Translated<Val> {
         M::Ifr1 => t.rd(Field::IFR1),
         // ST0_55 as a whole; the Lead3's aliases protect nothing (`L3-ALIAS-OPEN`)
         M::St(0) | M::StAlias(0) => st0_view(t),
+        // ST2_55's bits 12-14 as the core reads them (`ngfxe_cpu_c55x::facts::St2High`), its alias as the layout keeps it
+        M::St(2) if matches!(t.facts.st2_high, St2High::Zero) => {
+            let v = t.rd(Field::ST[2]);
+            t.b.and(v, Val::C(i64::from(!ST2_HIGH)))
+        }
         M::St(i) | M::StAlias(i) => t.rd(Field::ST[usize::from(i & 3)]),
         M::AcL(n) => {
             let v = ac(t, n);
@@ -483,9 +494,16 @@ fn word<B: C55xBus>(t: &mut Tx, o: &Op<B>) -> Translated<Val> {
     Ok(t.read(a))
 }
 
-/// The long word at the row's `Lmem` operand: (high, low) words.
+/// The long word at the row's `Lmem` operand: (high, low) words; with [`super::BusRules::FAR_READS`] another
+/// page's too, both its words read in one access ([`Tx::read_long`]).
 fn lword<B: C55xBus>(t: &mut Tx, o: &Op<B>) -> Translated<(Val, Val)> {
-    let a = ea::smem(t, o, Size::Long)?;
+    t.long_far = t.opts.bus.has(super::BusRules::FAR_READS);
+    let a = ea::smem(t, o, Size::Long);
+    t.long_far = false;
+    let a = a?;
+    if t.is_far(a) {
+        return Ok(t.read_long(a));
+    }
     let hi = t.read(a);
     let a1 = t.b.xor(a, Val::C(1));
     let lo = t.read(a1);

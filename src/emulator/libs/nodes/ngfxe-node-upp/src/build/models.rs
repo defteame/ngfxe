@@ -37,7 +37,10 @@ pub(super) fn fabric(
     let w51 = stores.add_zeroed("w-05100000", 0x1000);
     let w70 = stores.add_zeroed("w-07000000", 0x2000);
     let nor_store = stores.add_zeroed("nor", bf.flash_bytes as usize);
-    let rom = BootRom::for_node(o.bootrom_legacy, bf.boot_rom_thumb_return);
+    let mut rom = BootRom::for_node(o.bootrom_legacy, bf.boot_rom_thumb_return);
+    if let Some(status) = bf.boot_rom_status {
+        rom.set_status(status);
+    }
     let rom_store = stores.add("bootrom", Box::from(&rom.image()[..]));
     // one arena for the MCU's memories, owned by the NOR: the translator's soft TLB reaches each as an offset from one
     // base, and each store still saves on its own. PDRAM and the optional SRAM are zeroed, so nothing is copied (the
@@ -60,6 +63,9 @@ pub(super) fn fabric(
     let mut brain = Brain::new(&wiring::brain());
     brain.bind_dma();
     brain.bind_dma_due();
+    if bf.mcu_sound {
+        brain.bind_ring();
+    }
     // the probes, installed only when one is armed; the poll detector with --poll-k
     let probes = Probes::arm(&o.run.probes).map_err(|e| err(format!("{e}")))?;
     let mut obs = Observer::with_probe(probes);
@@ -139,6 +145,12 @@ fn models(
     let nor = nor(bf, o, die, stores, ids.nor)?;
     let osmo = o.osmo.then(|| Osmo::new(OSMO, !o.run.quiet));
     let mut d = devs(a, b, p, nor, osmo, ids.mdi, net);
+    // the codec interface's other side, on a die whose main processor sends sound
+    d.wave = bf.mcu_sound.then(|| Box::new(UifWave::new(bf.machine_hz)));
+    // the loudspeaker amplifier the mix plays louder while it is on
+    d.speaker_amp = bf.speaker_amp;
+    // the phone's sounds at their defaults, against which the mix plays the codec's sound
+    d.volume = bf.volume.clone();
     // LLE mode's blocks and the MDI's interrupt logic, over the API RAM as it stands (crate::lle)
     if o.dsp.runs_own_code() {
         let testif = d.stwire.is_none();
@@ -178,7 +190,8 @@ fn models(
 }
 
 /// LLE mode's RF front end ([`crate::lle::rf`]): the board's RF die if fitted, as the model its part names
-/// (`ngfxe_part_rf::RfDie::of`), its reset input at the line's present level, and the UEM's DBUS target.
+/// (`ngfxe_part_rf::RfDie::of`), its reset input, if the board draws one, at the line's present level, and the UEM's
+/// DBUS target.
 fn lle_rf(bf: &BoardFacts, pup: &Pup) -> Result<crate::lle::rf::LleRf, NodeRefusal> {
     let rf = lle_fact(bf.rf.as_ref())?;
     Ok(match rf {
@@ -189,9 +202,11 @@ fn lle_rf(bf: &BoardFacts, pup: &Pup) -> Result<crate::lle::rf::LleRf, NodeRefus
                     r.model, r.part
                 )));
             };
-            let line = u32::from(r.reset_genio);
-            d.set_reset(pup.out(line) == r.reset_active_high);
-            crate::lle::rf::LleRf::new(Some(d), Some((line, r.reset_active_high)))
+            let reset = r.reset.map(|(line, high)| (u32::from(line), high));
+            if let Some((line, high)) = reset {
+                d.set_reset(pup.out(line) == high);
+            }
+            crate::lle::rf::LleRf::new(Some(d), reset)
         }
         None => crate::lle::rf::LleRf::new(None, None),
     })
@@ -257,6 +272,8 @@ fn chip_a(bf: &BoardFacts, o: &UppOptions, cx: &mut Ctx) -> Result<Box<ChipA>, N
     uem.bind_timer(wiring::CB_UEM_WDOG, 0);
     uem.set_destructive(o.run.wdt_strict);
     uem.connect_int(wiring::UEM_INT);
+    uem.set_light_by_level(bf.light_by_level);
+    uem.set_fm_by_mic3(bf.fm_by_mic3);
     Ok(Box::new(ChipA { ctsi, pll, uem }))
 }
 
@@ -268,6 +285,7 @@ fn chip_b(bf: &BoardFacts, o: &UppOptions, cx: &mut Ctx, uem: &mut Uem) -> Resul
     let mut uif = Uif::new(&wiring::uif(hz, bf.cbus_hz)).map_err(|e| err(format!("the UIF: {e:?}")))?;
     let mut pup = Pup::new();
     pup.wire_lines(wiring::GENIO_LINES);
+    pup.wire_mbus(wiring::MBUS);
     // keys off the matrix: a released pin key holds its pin high; a port line key attaches the UIF's held lines (a
     // section only such boards register)
     let mut port_keys = [0u8; 2];
@@ -429,6 +447,7 @@ fn parts(
     let tones = audio.source("dsp");
     let midi = audio.source("dsp-midi");
     debug_assert_eq!(tones, Some(DSP_SOURCE));
+    debug_assert_eq!(midi, Some(MIDI_SOURCE));
     dsp.attach_audio(tones.zip(midi).map(|(t, m)| (t.0, m.0)));
     let dsp = match &o.dsp {
         DspSetup::Hle => DspSlot::Hle(dsp),
@@ -736,5 +755,8 @@ fn devs(
         rhea: None,
         banks: None,
         lle: None,
+        wave: None,
+        speaker_amp: None,
+        volume: Box::default(),
     })
 }

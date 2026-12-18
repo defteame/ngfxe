@@ -272,6 +272,10 @@ RESET    reason 0x0D PANIC
     assert_eq!(report::expected_boots(&r, false), 3);
     let r2 = report::parse_run(&rules, &format!("{out}OSMO text \"HW init done, entering main().\"\n"));
     assert_ne!(r2.boots, report::expected_boots(&r2, false), "one too many");
+    // the reset's line comes before each of them; a Series 30 build prints it alone
+    let reset = "OSMO ts=2218 port=0xEF ch=(unbound)(0) text \"Reset, ctsi.CTSIARR, uem.UEMStatusR\"\n";
+    assert_eq!(report::parse_run(&rules, &format!("{reset}{out}")).boots, 3);
+    assert_eq!(report::parse_run(&rules, &reset.repeat(2)).boots, 2);
     // the first boot happened in the run that made the snapshot
     let pr = Parsed {
         power_ons: 1,
@@ -915,7 +919,7 @@ fn the_statuses() {
             .filter(|st| *st != Status::Pending)
             .count()
     };
-    assert_eq!((runs(false), runs(true)), (145, 167));
+    assert_eq!((runs(false), runs(true)), (163, 169));
 }
 
 #[test]
@@ -951,15 +955,16 @@ fn every_golden_names_a_reachable_checkpoint() {
             }
         }
     }
-    // the 4,385: the first scenarios' 2,841; gallery-tones 96; voice-tag and voice-tag-silent 6; settings-in and
+    // the 4,499: the first scenarios' 2,841; gallery-tones 96; voice-tag and voice-tag-silent 6; settings-in and
     // settings-oma-refused 119; browser-home 123; browser-gateway 200; internet-page 45; internet-late and
     // internet-late-short 90; internet-content and internet-served 24 (their own); settings-cp 61; camera-portrait 6
     // (its own); radio-search 22; mms-in and mms-out 94; car-kit and loopset 38; in-call-echo and in-call-hold 12;
     // accessory-plug 8; internet-deck, internet-deck-served, internet-ota, internet-app and internet-app-served 437
-    // (the internet row's); internet-jnet 163 (the internet row's, the 5140's pending)
+    // (the internet row's); internet-jnet 163 (the internet row's, the 5140's pending); service-codes 42;
+    // network-time 24 and network-time-ask 48
     assert_eq!(
-        n, 4385,
-        "the pinned screen hashes (the first scenarios' 2,841 and the later ones' 1,544, each listed above)"
+        n, 4499,
+        "the pinned screen hashes (the first scenarios' 2,841 and the later ones' 1,658, each listed above)"
     );
 }
 
@@ -1262,8 +1267,8 @@ fn accepting_an_unchanged_recording_changes_nothing() {
     }
     // among them internet-content and internet-served (from internet-page), camera-portrait (camera), ptt-group
     // (ptt-on), call-echo-test and call-hold-music (call-out), voice-recorder-built-in (voice-recorder),
-    // internet-deck-served (internet-deck) and internet-app-served (internet-app)
-    assert_eq!(d.golden_sources().len(), 16, "the scenarios with goldens-from");
+    // internet-deck-served (internet-deck), internet-app-served (internet-app) and mms-out-stand-in (mms-out)
+    assert_eq!(d.golden_sources().len(), 17, "the scenarios with goldens-from");
     assert!(taken > 0, "{taken} checkpoint(s) are held to another scenario's golden");
     let mut after = g.clone();
     review::take(&prop, &mut after, &d.golden_sources(), &mut |_| {});

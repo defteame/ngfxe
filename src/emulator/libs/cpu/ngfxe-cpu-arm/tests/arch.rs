@@ -10,9 +10,11 @@ use ngfxe_cpu_arm::{
 use ngfxe_emu_core::{ClockDomain, IrqInputs, Origin, Processor, RunExit, RunOn, Time};
 use ngfxe_emu_state::{load, save};
 
-/// 1 MiB of little-endian RAM at 0; anything past it is refused and not executable.
+/// 1 MiB of little-endian RAM at 0; anything past it is refused and not executable. Its fetches take `fold` eighths of a
+/// cycle (the wait state `seq16`).
 struct Ram {
     ram: Vec<u8>,
+    fold: u8,
 }
 
 const RAM: u32 = 0x10_0000;
@@ -21,6 +23,7 @@ impl Ram {
     fn new() -> Self {
         Self {
             ram: vec![0; RAM as usize],
+            fold: 0,
         }
     }
     fn w32(&mut self, a: u32, v: u32) {
@@ -64,7 +67,10 @@ impl ArmBus for Ram {
             base: 0,
             mask: RAM - 1,
             id: 0,
-            waits: WaitStates::ZERO,
+            waits: WaitStates {
+                seq16: self.fold,
+                ..WaitStates::ZERO
+            },
         })
     }
     fn fetch32(&mut self, _id: u32, off: u32) -> [u8; 4] {
@@ -411,7 +417,7 @@ fn a_clock_stop_from_outside_is_the_cores_wait() {
         (jumped.local(), jumped.counts().steps),
         (stepped.local(), stepped.counts().steps)
     );
-    assert_eq!(jumped.local(), Time(360), "19 edges of 360/19 by 360");
+    assert_eq!(jumped.local(), Time(360), "152 eighths of 360/19 by 360: 19 cycles");
     assert!(jumped.waiting());
     // a running core is left as it is
     let mut running = core::<Ti925tLe>();
@@ -424,27 +430,44 @@ fn a_clock_stop_from_outside_is_the_cores_wait() {
     assert_eq!((jumped.gpr(1), jumped.counts().fiq), (1, 0));
 }
 
+/// The clock is a ratio and the count its eighths: at 123.5 MHz of a 2.34 GHz master a cycle is 360/19 ticks and an
+/// eighth 45/19. An instruction runs if its first eighth ends by the limit, so a run stops at the first instruction
+/// boundary at or past the limit's count.
 #[test]
 fn the_clock_is_a_ratio() {
     let mut bus = Ram::new();
-    // b .
-    bus.arm(ENTRY, &[b(ENTRY, ENTRY)]);
-    let mut cpu = core::<Arm7tdmiLe>();
-    // 123.5 MHz of a 2.34 GHz master: 360/19 master ticks an instruction
+    // nineteen MOVs (a cycle each), then b . (three)
+    let at = ENTRY + 4 * 19;
+    let mut code = vec![mov(1, 1, 0); 19];
+    code.push(b(at, at));
+    bus.arm(ENTRY, &code);
+    let mut cpu = core::<Ti925tLe>();
     cpu.set_clock(ClockDomain::new(2_340_000_000, 123_500_000).unwrap());
     assert_eq!(cpu.clock().ratio(), (360, 19));
     assert_eq!(cpu.run(&mut bus, Time(360)), RunExit::Limit);
-    assert_eq!(cpu.counts().steps, 19, "19 instructions end by 360 ticks");
+    assert_eq!(
+        (cpu.counts().steps, cpu.count()),
+        (19, 152),
+        "360 ticks are 152 eighths: 19 cycles"
+    );
     assert_eq!(cpu.local(), Time(360));
-    assert_eq!(cpu.run(&mut bus, Time(378)), RunExit::Limit);
-    assert_eq!(cpu.counts().steps, 19, "the 20th ends at ceil(20 × 360 / 19) = 379");
-    assert_eq!(cpu.run(&mut bus, Time(379)), RunExit::Limit);
+    // the branch's first eighth ends at ceil(153 × 45 / 19) = 363: a run to 362 runs nothing, one to 363 runs it whole
+    assert_eq!(cpu.run(&mut bus, Time(362)), RunExit::Limit);
+    assert_eq!(cpu.counts().steps, 19);
+    assert_eq!(cpu.run(&mut bus, Time(363)), RunExit::Limit);
+    assert_eq!((cpu.counts().steps, cpu.count()), (20, 176));
+    // the next starts at 176; its first eighth ends at ceil(177 × 45 / 19) = 420
+    assert_eq!(cpu.run(&mut bus, Time(419)), RunExit::Limit);
     assert_eq!(cpu.counts().steps, 20);
-    // a new rate takes effect from the last instruction's end
+    assert_eq!(cpu.local(), Time(417), "ceil(176 × 45 / 19)");
+    // a new rate takes effect from the last instruction's end: two ticks a cycle, b . six
     cpu.set_clock(ClockDomain::new(2, 1).unwrap());
-    assert_eq!(cpu.local(), Time(379));
-    assert_eq!(cpu.run(&mut bus, Time(389)), RunExit::Limit);
-    assert_eq!(cpu.counts().steps, 25);
+    assert_eq!((cpu.local(), cpu.count()), (Time(417), 0));
+    assert_eq!(cpu.run(&mut bus, Time(417 + 12)), RunExit::Limit);
+    assert_eq!((cpu.counts().steps, cpu.count()), (22, 48));
+    // a rate set with the origin kept: the count goes on in the new unit
+    cpu.set_rate(ClockDomain::new(4, 1).unwrap());
+    assert_eq!((cpu.local(), cpu.count()), (Time(417 + 24), 48));
 }
 
 #[test]
@@ -474,7 +497,7 @@ fn the_state_section_round_trips() {
     run_n(&mut cpu, &mut bus, 50);
     let (regs, counts) = (cpu.regs().clone(), cpu.counts().clone());
     // a fresh core loads the section and runs the 50 instructions alike
-    let mut bus2 = Ram { ram: ram_at };
+    let mut bus2 = Ram { ram: ram_at, fold: 0 };
     let mut cpu2 = Arm::<Ti925tLe, Ram>::new();
     load(SECTION.name, &mut cpu2, &snap).unwrap();
     assert_eq!((cpu2.mmu().ttb(), cpu2.mmu().dacr()), (TABLE, 1));
@@ -508,4 +531,338 @@ fn ti_s_clean_loop_ends_at_once() {
     run_n(&mut cpu, &mut bus, 11);
     assert_eq!((cpu.gpr(0), cpu.gpr(1), cpu.gpr(3)), (0xFF0, 0, 1), "one turn, then on");
     assert_eq!(cpu.counts().steps, 11);
+}
+
+/// A mark set again is the core as the instructions up to it left it, both counts with it: ordinary instructions moved no
+/// event.
+#[test]
+fn a_mark_set_again_is_the_core_as_it_was() {
+    let mut bus = Ram::new();
+    bus.arm(
+        ENTRY,
+        &[
+            mov(0, 5, 0),
+            mov(1, 0x80, 12), // r1 = 0x8000
+            0xE290_0001,      // adds r0, r0, #1   (loop:)
+            str(0, 1, 0),
+            ldr(2, 1, 0),
+            0xE128_F002, // msr cpsr_f, r2: the flags only
+            b(ENTRY + 24, ENTRY + 8),
+        ],
+    );
+    let (mut a, mut b) = (core::<Ti925tLe>(), core::<Ti925tLe>());
+    let mut ba = Ram {
+        ram: bus.ram.clone(),
+        fold: bus.fold,
+    };
+    run_n(&mut a, &mut ba, 3);
+    run_n(&mut b, &mut bus, 3);
+    let (m, e) = (b.mark(), b.events());
+    run_n(&mut b, &mut bus, 11);
+    assert_eq!(b.events(), e, "plain instructions move no event");
+    assert_ne!(b.mark(), m);
+    b.set_mark(&m);
+    assert_eq!((a.regs(), a.counts(), a.count()), (b.regs(), b.counts(), b.count()));
+    assert_eq!(b.mark(), m);
+}
+
+/// The events move with what a mark does not hold: an exception, a mode change, a coprocessor write (the MMU's regime
+/// with it), a wait. A coprocessor read moves none.
+#[test]
+fn the_events_move_with_what_a_mark_does_not_hold() {
+    let mut bus = Ram::new();
+    bus.arm(
+        ENTRY,
+        &[
+            mrc(3, 1, 0, 0), // the control register: nothing moves
+            mov(0, 1, 0),    // r0 = 1
+            mcr(0, 3, 0, 0), // the domains: a write, a new regime
+            0xE321_F0D2,     // msr cpsr_c, #0xD2: IRQ mode, I and F set
+            SWI,             // an exception
+        ],
+    );
+    let mut cpu = core::<Ti925tLe>();
+    let e0 = cpu.events();
+    run_n(&mut cpu, &mut bus, 2);
+    assert_eq!(cpu.events(), e0);
+    run_n(&mut cpu, &mut bus, 1);
+    let e1 = cpu.events();
+    assert_eq!((e1.cp_writes, e1.regime != e0.regime), (e0.cp_writes + 1, true));
+    run_n(&mut cpu, &mut bus, 1);
+    let e2 = cpu.events();
+    assert_eq!((e2.bank_mode, e2.exceptions), (mode::IRQ, e1.exceptions));
+    run_n(&mut cpu, &mut bus, 1);
+    assert_eq!(cpu.events().exceptions[1], e2.exceptions[1] + 1, "the SWI counted");
+    // the wait: a write of c15, c8
+    let mut bus = Ram::new();
+    bus.arm(ENTRY, &[mcr(0, 15, 8, 0)]);
+    let mut cpu = core::<Ti925tLe>();
+    let e0 = cpu.events();
+    run_n(&mut cpu, &mut bus, 1);
+    let e = cpu.events();
+    assert!(e.waiting && e.cp_writes == e0.cp_writes + 1 && e.regime == e0.regime);
+}
+
+/// The core after `n` interpreted instructions from now, its mark and the counts.
+fn stepped(cpu: &Arm<Ti925tLe, Ram>, bus: &Ram, n: u64) -> ngfxe_cpu_arm::arch::ArchMark {
+    let mut c = Arm::<Ti925tLe, Ram>::new();
+    c.reset(ENTRY);
+    c.set_cpsr(cpu.cpsr());
+    c.regs_mut().r = cpu.regs().r;
+    let mut b = Ram {
+        ram: bus.ram.clone(),
+        fold: bus.fold,
+    };
+    let base = cpu.mark();
+    for _ in 0..n {
+        c.run_step(&mut b);
+    }
+    let mut m = c.mark();
+    m.steps = base.steps + c.counts().steps;
+    m.since = base.since + c.count();
+    m.fold = base.fold + c.census().fold;
+    m
+}
+
+/// The counts since the head at each of the first `n` instruction boundaries from it (the head's 0 first), stepped.
+fn counts_stepped(cpu: &Arm<Ti925tLe, Ram>, bus: &Ram, n: u64) -> Vec<u64> {
+    let mut c = Arm::<Ti925tLe, Ram>::new();
+    c.reset(ENTRY);
+    c.set_cpsr(cpu.cpsr());
+    c.regs_mut().r = cpu.regs().r;
+    let mut b = Ram {
+        ram: bus.ram.clone(),
+        fold: bus.fold,
+    };
+    let mut out = vec![0];
+    for _ in 0..n {
+        c.run_step(&mut b);
+        out.push(c.count());
+    }
+    out
+}
+
+/// A counting loop's closed form against the interpreter, ARM and Thumb, every condition it takes, from memory with no
+/// fold and with one: each instruction of a short loop and each count's boundary, and for one too long to step, the
+/// last two from a head the arithmetic says it passes. The loops of 0, 1 and 2^32 − 1 turns back.
+#[test]
+fn a_counting_loop_in_closed_form_is_the_interpreter_s() {
+    const CONDS: [u32; 6] = [0x2, 0x8, 0x1, 0xA, 0xC, 0x5];
+    let xs = [0u32, 1, 2, 3, 7, 0x7FFF_FFFF, 0x8000_0000, 0x8000_0001, 0xFFFF_FFFF];
+    let mut taken = 0;
+    for (thumb, fold) in [(false, 0u8), (true, 0), (false, 6), (true, 6)] {
+        for &cond in &CONDS {
+            for k in [1u32, 3, 7] {
+                for &x0 in &xs {
+                    let mut bus = Ram::new();
+                    bus.fold = fold;
+                    let rd = 4;
+                    if thumb {
+                        // SUB r4, #k; Bcc back; MOV r5, #1
+                        bus.thumb(
+                            ENTRY,
+                            &[(0x3800 | rd << 8 | k) as u16, (0xD0FD | cond << 8) as u16, 0x2501],
+                        );
+                    } else {
+                        // SUBS r4, r4, #k; Bcc back; MOV r5, #1
+                        bus.arm(ENTRY, &[0xE254_4000 | k, cond << 28 | 0x0AFF_FFFD, mov(5, 1, 0)]);
+                    }
+                    let mut cpu = core::<Ti925tLe>();
+                    if thumb {
+                        cpu.set_cpsr(cpu.cpsr() | psr::T);
+                    }
+                    cpu.set_gpr(rd as usize, x0);
+                    let Some(l) = cpu.count_loop(&mut bus) else {
+                        // only a loop that never ends: NE from a start no multiple of k reaches
+                        assert_eq!(cond, 0x1, "x0 {x0:#x} k {k}");
+                        continue;
+                    };
+                    taken += 1;
+                    let n = l.insns();
+                    // the ARM9TDMI's: a decrement a cycle, a branch three taken and one falling through, each with
+                    // the fold
+                    let f = u64::from(fold);
+                    assert_eq!(l.cost(), [8 + f, 24 + f, 8 + f]);
+                    // a run to a count stops at the first boundary at or past it, or at the exit
+                    let count_at = |m: u64| l.mark_after(m).since - l.base().since;
+                    let end = count_at(n);
+                    let near = [0, 1, 7, 8, 9, 8 + f, 9 + f, 32 + 2 * f, 33 + 2 * f];
+                    for d in near.into_iter().chain([end.saturating_sub(1), end, end + 1]) {
+                        let m = l.boundary(d);
+                        assert!(
+                            m <= n && (m == n || count_at(m) >= d),
+                            "x0 {x0:#x} k {k} cond {cond:#x} d {d}"
+                        );
+                        assert!(
+                            m == 0 || count_at(m - 1) < d,
+                            "x0 {x0:#x} k {k} cond {cond:#x} d {d}: {m} not the first"
+                        );
+                    }
+                    if n <= 64 {
+                        // every count's boundary as the interpreter's own: the first at or past it
+                        let counts = counts_stepped(&cpu, &bus, n);
+                        for d in 0..=counts[n as usize] + 1 {
+                            let want = counts.iter().position(|&c| c >= d).map_or(n, |m| m as u64);
+                            assert_eq!(l.boundary(d), want, "x0 {x0:#x} k {k} cond {cond:#x} d {d}");
+                        }
+                        for m in 0..=n {
+                            assert_eq!(
+                                l.mark_after(m),
+                                stepped(&cpu, &bus, m),
+                                "x0 {x0:#x} k {k} cond {cond:#x} m {m}"
+                            );
+                        }
+                        // past the exit: the next instruction is the one after the branch
+                        let mut c = core::<Ti925tLe>();
+                        c.set_mark(&l.mark_after(n));
+                        c.run_step(&mut bus);
+                        assert_eq!(c.gpr(5), 1);
+                        continue;
+                    }
+                    // too long to step: the last two instructions of iteration j, from the head the closed form gives
+                    for j in [1, 2, l.iterations() / 2, l.iterations() - 1, l.iterations()] {
+                        let at = l.mark_after(2 * (j - 1));
+                        let mut c = core::<Ti925tLe>();
+                        c.set_mark(&at);
+                        let want = l.mark_after(2 * j);
+                        let got = stepped(&c, &bus, 2);
+                        assert_eq!(got, want, "x0 {x0:#x} k {k} cond {cond:#x} iteration {j}");
+                    }
+                    if thumb && cond == 0x1 && k == 1 && x0 == 0xFFFF_FFFF {
+                        assert_eq!(l.iterations(), 0xFFFF_FFFF, "2^32 - 1 turns");
+                    }
+                }
+            }
+        }
+    }
+    assert!(taken > 300, "{taken} loops");
+    // 0 turns back: BCS from 0 falls through at once; 1: BNE from 2 by 1
+    for (x0, cond, iters) in [(0u32, 0x2u32, 1u64), (2, 0x1, 2), (0, 0x1, 1 << 32)] {
+        let mut bus = Ram::new();
+        bus.arm(ENTRY, &[0xE254_4001, cond << 28 | 0x0AFF_FFFD]);
+        let mut cpu = core::<Ti925tLe>();
+        cpu.set_gpr(4, x0);
+        assert_eq!(cpu.count_loop(&mut bus).map(|l| l.iterations()), Some(iters));
+    }
+}
+
+/// Not a counting loop: the decrement of another register than the branch tests' shape, a branch elsewhere, a branch
+/// always, a decrement that sets no flags, a wait.
+#[test]
+fn only_the_shape_is_a_counting_loop() {
+    let cases: [[u32; 2]; 4] = [
+        [0xE254_4001, 0x0AFF_FFFC], // the branch two words back
+        [0xE254_4001, 0xEAFF_FFFD], // always: never ends
+        [0xE244_4001, 0x1AFF_FFFD], // SUB, no flags
+        [0xE253_4001, 0x1AFF_FFFD], // SUBS r4, r3, #1
+    ];
+    for code in cases {
+        let mut bus = Ram::new();
+        bus.arm(ENTRY, &code);
+        let mut cpu = core::<Ti925tLe>();
+        cpu.set_gpr(4, 10);
+        assert!(cpu.count_loop(&mut bus).is_none(), "{code:x?}");
+    }
+    let mut bus = Ram::new();
+    bus.arm(ENTRY, &[0xE254_4001, 0x1AFF_FFFD]);
+    let mut cpu = core::<Ti925tLe>();
+    cpu.set_gpr(4, 10);
+    assert_eq!(cpu.count_loop(&mut bus).map(|l| l.iterations()), Some(10));
+    cpu.wait_for_interrupt();
+    assert!(cpu.count_loop(&mut bus).is_none(), "a waiting core runs nothing");
+}
+
+/// A user-bank `LDM^` in a mode with its own bank writes another mode's registers, which a mark does not hold: an
+/// event. In System mode, whose bank is the User mode's, it moves none.
+#[test]
+fn a_user_bank_load_in_a_banked_mode_is_an_event() {
+    let mut bus = Ram::new();
+    bus.w32(0x8000, 0x1234_5678);
+    bus.w32(0x8004, 0x9ABC_DEF0);
+    // ldmia r1, {r13, r14}^
+    let ldm_user = 0xE8D1_6000;
+    bus.arm(ENTRY, &[mov(1, 0x80, 12), ldm_user, ldm_user]);
+    let mut cpu = core::<Ti925tLe>();
+    run_n(&mut cpu, &mut bus, 2);
+    let e = cpu.events();
+    assert_eq!(e.bank_writes, 0, "System mode's bank is the User mode's");
+    assert_eq!((cpu.gpr(13), cpu.gpr(14)), (0x1234_5678, 0x9ABC_DEF0));
+    cpu.set_cpsr(mode::IRQ | psr::I | psr::F);
+    let m = cpu.mark();
+    run_n(&mut cpu, &mut bus, 1);
+    let moved = cpu.events();
+    assert_eq!(moved.bank_writes, 2, "the User mode's r13 and r14, from IRQ mode");
+    assert_eq!(cpu.mark().r[..15], m.r[..15], "the IRQ mode's own registers stand");
+}
+
+/// A save set again puts the core back across what a mark does not hold: a coprocessor write to the MMU (a new regime)
+/// and to CP15, and a data abort (another mode's registers, its count, the fault registers). The save, then a mark taken
+/// after it, set the core where the ordinary instructions up to the mark left it, as the state section saves it.
+#[test]
+fn a_save_then_a_mark_set_the_core_back_across_events() {
+    let mut bus = Ram::new();
+    bus.arm(
+        ENTRY,
+        &[
+            mov(0, 5, 0),
+            mov(1, 0x80, 12), // r1 = 0x8000
+            0xE290_0001,      // adds r0, r0, #1
+            str(0, 1, 0),
+            mov(2, 1, 0),     // r2 = 1
+            mcr(2, 3, 0, 0),  // the domains: a new regime
+            mcr(2, 13, 0, 1), // CP15's context register
+            mov(4, 2, 6),     // r4 = 0x200000, past the RAM
+            ldr(3, 4, 0),     // a data abort
+        ],
+    );
+    let mut cpu = core::<Ti925tLe>();
+    run_n(&mut cpu, &mut bus, 2);
+    let (s, e, far, census) = (cpu.save(), cpu.events(), cpu.mmu().far(), *cpu.census());
+    let at_save = save(SECTION.name, &mut cpu).unwrap();
+    run_n(&mut cpu, &mut bus, 2);
+    assert_eq!(cpu.events(), e, "ordinary instructions");
+    let m = cpu.mark();
+    let at_mark = save(SECTION.name, &mut cpu).unwrap();
+    assert_eq!(run_n(&mut cpu, &mut bus, 5), StepResult::DataAbort);
+    let moved = cpu.events();
+    assert_eq!(
+        (moved.cp_writes, moved.exceptions[3], moved.bank_mode),
+        (e.cp_writes + 2, e.exceptions[3] + 1, mode::ABORT)
+    );
+    assert!(moved.regime != e.regime && cpu.mmu().far() == 0x20_0000 && far == 0);
+    cpu.restore(&s);
+    cpu.set_mark(&m);
+    assert_eq!(
+        save(SECTION.name, &mut cpu).unwrap(),
+        at_mark,
+        "the save, then the mark"
+    );
+    cpu.restore(&s);
+    assert_eq!(save(SECTION.name, &mut cpu).unwrap(), at_save, "the save alone");
+    assert_eq!((cpu.save(), *cpu.census()), (s, census));
+}
+
+/// A coprocessor write that leaves CP15's and the MMU's registers as a save holds them (a cache's operation, the TLB's)
+/// moves nothing a set-back to the save puts back; one that writes a register does.
+#[test]
+fn a_cache_operation_leaves_the_coprocessors_as_saved() {
+    let mut bus = Ram::new();
+    bus.arm(
+        ENTRY,
+        &[
+            mcr(0, 7, 7, 0),  // both caches invalidated: the dirty bounds read clean
+            mcr(0, 7, 10, 4), // the write buffer drained
+            mcr(0, 8, 7, 0),  // the TLB flushed
+            mov(2, 1, 0),
+            mcr(2, 3, 0, 0), // the domains written
+        ],
+    );
+    let mut cpu = core::<Ti925tLe>();
+    run_n(&mut cpu, &mut bus, 1);
+    let (s, e) = (cpu.save(), cpu.events());
+    run_n(&mut cpu, &mut bus, 2);
+    assert_eq!(cpu.events().cp_writes, e.cp_writes + 2);
+    assert!(cpu.coprocessors_as(&s), "a cache's and the TLB's operations");
+    run_n(&mut cpu, &mut bus, 2);
+    assert!(!cpu.coprocessors_as(&s), "the domains");
 }

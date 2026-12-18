@@ -3,11 +3,13 @@
 //! The architecture core's state section: one [`Visitor`] visit saves and loads it.
 //!
 //! Its leaf is `arm` (`tiku.mcu.arm` on a node). In order: the current mode's registers, CPSR, SPSR and bank mode,
-//! every bank and banked SPSR, the wait, the counts and last abort, the clock's origin and the instructions since it,
-//! then the MMU's and the coprocessor's visits ([`SectionMmu`]: table base, domains, fault registers, control bits,
-//! FCSE id; [`Ti925tCp15`]: its registers; nothing for [`NoMmu`] and [`NoCoprocessor`]).
+//! every bank and banked SPSR, the wait, the counts and last abort, the clock's origin and the eighths of a cycle since
+//! it (version 2; version 1 counted instructions), then the MMU's and the coprocessor's visits ([`SectionMmu`]: table
+//! base, domains, fault registers, control bits, FCSE id; [`Ti925tCp15`]: its registers; nothing for [`NoMmu`] and
+//! [`NoCoprocessor`]).
 //!
-//! Not saved: the fetch window, the MMU's TLB (a load empties it), the clock's rate (the node's) and the breakpoints.
+//! Not saved: the fetch window, the MMU's TLB (a load empties it), the clock's rate (the node's), the breakpoints and
+//! the census (a load starts it again).
 //!
 //! Loading refuses a bank mode that is no mode's (FORMAT).
 //!
@@ -32,7 +34,7 @@ use crate::variant::CoreVariant;
 /// The core's section leaf.
 pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("arm", STATE_VERSION);
 /// The section's version.
-pub const STATE_VERSION: u32 = 1;
+pub const STATE_VERSION: u32 = 2;
 
 /// The visit of one abort record.
 fn visit_abort(v: &mut dyn Visitor, a: &mut CpuAbort) {
@@ -114,6 +116,7 @@ where
         if v.ok() && v.loading() {
             self.run.t0 = Time(t0);
             self.dabt = None;
+            self.census = crate::arch::Census::default();
             self.drop_window();
         }
     }

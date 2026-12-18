@@ -25,9 +25,20 @@ const TAIL_S: usize = 3;
 /// −6 dBFS), on the 8310 16 dB lower, since its radio opens at the sixth of ten volumes; silence is 0.
 const FLOOR_RMS: f64 = 0.003;
 
-/// The headset in, out and in again at the idle screen, each change a new screen.
+/// The idle screen, once it has held still that long: 100M steps, and on the 2300 and the 1600 150M, as their start-up
+/// pictures hold still for longer than 100M (the 1600's for 132M; their menu scenarios wait as long). A headset put in
+/// during that picture is serviced by the firmware (its interrupt taken, the accessory line's ADC read, the hook polled),
+/// but the 2300's idle screen then comes up without the headset's icon: seen in the emulator \[C:run\], not tried on a
+/// real phone.
+fn idle_wait(menus: &str) -> &'static str {
+    match menus {
+        "rm4" | "rh64" => "screen idle settle=150M timeout=1500M\n",
+        _ => "screen idle settle=100M timeout=1500M\n",
+    }
+}
+
+/// After the idle screen ([`idle_wait`]), the headset in, out and in again, each change a new screen.
 const HEADSET: &str = "\
-screen idle settle=100M timeout=1500M
 press headset
 screen idle-headset timeout=1500M new
 press headset
@@ -37,7 +48,8 @@ screen idle-again timeout=1500M new
 ";
 
 /// Keys from the idle screen to the tuner for each menu set (as in the scenario `radio-search`): the 6220's Media ›
-/// Radio, the 6610i's and 7250i's Radio, the 5140's Media › Radio behind its centre key, the 8310's Radio.
+/// Radio, the 6610i's and 7250i's Radio, the 5140's Media › Radio behind its centre key, the 8310's Radio, the 2300's
+/// Radio four up from where its menu opens.
 fn to_radio(menus: &str) -> Option<&'static str> {
     Some(match menus {
         "rh20" => {
@@ -56,14 +68,28 @@ fn to_radio(menus: &str) -> Option<&'static str> {
             "key lsk\nscreen menu new\nkey down\nkey down\nkey down\nkey down\nkey down\nkey down\nkey down\n\
                    key down\nkey down\nscreen radio-item new\nkey lsk\n"
         }
+        "rm4" => "key select\nscreen menu new\nkey up\nkey up\nkey up\nkey up\nscreen radio-item new\nkey select\n",
         _ => return None,
     })
 }
 
-/// Opens the tuner, holds up for the chip's search, waits for the station and lets its programme play.
-const SEARCH: &str = "\
-screen radio settle=100M timeout=1500M new
-key up hold=40M
+/// The keys that start the chip's search from the tuner: up held, or on the 2300 its Options › Search, then up (as in
+/// the scenario `radio-search`).
+fn search(menus: &str) -> &'static str {
+    match menus {
+        "rm4" => {
+            "key select\nscreen radio-options new\nkey down\nkey down\nscreen radio-search new\nkey select\n\
+                   screen searching new\nkey up\n"
+        }
+        _ => "key up hold=40M\n",
+    }
+}
+
+/// Opens the tuner; then the search ([`search`]).
+const TUNER: &str = "screen radio settle=100M timeout=1500M new\n";
+
+/// Waits for the station and lets its programme play.
+const STATION: &str = "\
 screen station new settle=100M timeout=1500M
 wait 120M
 end
@@ -99,7 +125,7 @@ fn rms(s: &[i16]) -> f64 {
 }
 
 /// The headset taken, let go and taken again (its idle-screen icon comes and goes). With the FM receiver, Radio's
-/// search (up held) stops on the next station up, whose programme fills the last [`TAIL_S`] seconds of `--audio-out`
+/// search ([`search`]) stops on the next station up, whose programme fills the last [`TAIL_S`] seconds of `--audio-out`
 /// above [`FLOOR_RMS`].
 #[test]
 #[ignore = "a firmware trial: the default tier's headset step (cargo xtask validate --tier default)"]
@@ -117,7 +143,8 @@ fn the_headset_is_taken_and_the_radio_heard_on_every_build() {
             continue;
         };
         let radio = fm.contains(&id);
-        let mut script = String::from(HEADSET);
+        let mut script = String::from(idle_wait(b.menus));
+        script.push_str(HEADSET);
         if radio {
             let Some(keys) = to_radio(b.menus) else {
                 panic!(
@@ -126,7 +153,9 @@ fn the_headset_is_taken_and_the_radio_heard_on_every_build() {
                 );
             };
             script.push_str(keys);
-            script.push_str(SEARCH);
+            script.push_str(TUNER);
+            script.push_str(search(b.menus));
+            script.push_str(STATION);
         } else {
             script.push_str("end\n");
         }

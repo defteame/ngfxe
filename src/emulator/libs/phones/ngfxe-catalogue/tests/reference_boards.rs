@@ -552,7 +552,7 @@ fn reassemble(board: &Board) -> RefBoard {
     };
     let lights = v(&setup.lights);
     let light = |o: LightOutput| match o {
-        LightOutput::Dlight => 0,
+        LightOutput::Dlight | LightOutput::DlightLevel => 0,
         LightOutput::Klight => 1,
         LightOutput::Called2 => 2,
     };

@@ -1,43 +1,47 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The PC's and the network's GSM text agree: deliberate copies, one in each layer that may not reach the other
-//! (`ngfxe-pc` is `wire`, `ngfxe-gsm` is `radio`), held equal here on generated inputs.
+//! The wire's and the network's GSM text agree: deliberate copies, one in each layer that may not reach the other
+//! (`ngfxe-phonet` and `ngfxe-pc` are `wire`, `ngfxe-gsm` is `radio`), held equal here on generated inputs.
 //!
-//! - GSM 03.38 packed septets: the PC's `fbus::decode::unpack_gsm7` gives the default alphabet, the network's
-//!   `ie::gsm7_unpack` its ASCII form (`ascii_form`), on inputs both take (the network's reader expects every septet's
-//!   octets; the PC's stops at the end of its bytes).
+//! - GSM 03.38's two tables: `ngfxe_phonet::text`'s and the network's words' (`ngfxe_emu_core::sms`).
+//! - GSM 03.38 packed septets: the network's `ie::gsm7_unpack` reads what `ngfxe_phonet::text::gsm7` does, from any
+//!   septet on, on inputs both take (the network's reader expects every septet's octets; the wire's stops at the end of
+//!   its bytes), but for a control character, which the network writes as `?`.
 //! - GSM 04.08 BCD numbers: the PC's `gsm_number` and the network's `sms::addr_decode` (an RP address, its first octet
 //!   counting the octets after it) give the same digits, `+` first for an international number.
 
+use ngfxe_emu_core::sms::{GSM7, GSM7_MORE, sent};
 use ngfxe_gsm::{ie, sms};
-use ngfxe_pc::fbus::decode::{GSM7, gsm_number, unpack_gsm7};
+use ngfxe_pc::fbus::decode::gsm_number;
+use ngfxe_phonet::text;
 use ngfxe_testkit::Rng;
 
-/// The network's form of the PC's character: itself where it is ASCII and not the escape, `'?'` elsewhere.
-fn ascii_form(c: char) -> u8 {
-    if c.is_ascii() && c != '\x1b' { c as u8 } else { b'?' }
+/// The network's reading of `septets` septets of `packed` from `first` on, without its NUL.
+fn network_text(packed: &[u8], first: usize, septets: usize) -> String {
+    let mut out = vec![0u8; 3 * septets + 1];
+    let n = ie::gsm7_unpack(packed, first as u32, septets as u32, &mut out) as usize;
+    out.truncate(n);
+    String::from_utf8(out).unwrap()
 }
 
-/// The network's reading of `septets` septets of `packed`, without its NUL.
-fn network_text(packed: &[u8], septets: usize) -> Vec<u8> {
-    let mut out = vec![0u8; septets + 1];
-    let n = ie::gsm7_unpack(packed, septets as u32, &mut out) as usize;
-    assert_eq!(n, septets, "every septet read");
-    out.truncate(n);
-    out
+/// The wire's, its control characters as the network writes them.
+fn wire_text(packed: &[u8], first: usize, septets: usize) -> String {
+    text::gsm7(packed, first, septets).chars().map(sent).collect()
+}
+
+#[test]
+fn the_tables_are_one() {
+    assert_eq!(text::GSM7, GSM7);
+    assert_eq!(text::GSM7_MORE, GSM7_MORE);
 }
 
 #[test]
 fn each_septet_reads_alike() {
     for g in 0..128u8 {
-        let pc: Vec<char> = unpack_gsm7(&[g], 1).chars().collect();
-        assert_eq!(pc, [GSM7.chars().nth(usize::from(g)).unwrap()], "septet {g:#04x}");
-        assert_eq!(
-            network_text(&[g], 1),
-            [ascii_form(pc[0])],
-            "septet {g:#04x}: the PC reads {:?}",
-            pc[0]
-        );
+        assert_eq!(network_text(&[g], 0, 1), wire_text(&[g], 0, 1), "septet {g:#04x}");
+        // after an escape
+        let pair = [0x1B | g << 7, g >> 1];
+        assert_eq!(network_text(&pair, 0, 2), wire_text(&pair, 0, 2), "0x1b {g:#04x}");
     }
 }
 
@@ -47,22 +51,21 @@ fn packed_text_reads_alike() {
     for _ in 0..2000 {
         let len = rng.below(48) as usize;
         let packed = rng.bytes(len);
-        let septets = rng.below((packed.len() * 8 / 7 + 1) as u64) as usize;
-        let pc = unpack_gsm7(&packed, septets);
-        assert_eq!(pc.chars().count(), septets, "{packed:02x?}");
-        let want: Vec<u8> = pc.chars().map(ascii_form).collect();
+        let all = packed.len() * 8 / 7;
+        let first = rng.below((all + 1) as u64) as usize;
+        let septets = rng.below((all - first + 1) as u64) as usize;
         assert_eq!(
-            network_text(&packed, septets),
-            want,
-            "{septets} septet(s) of {packed:02x?}"
+            network_text(&packed, first, septets),
+            wire_text(&packed, first, septets),
+            "{septets} septet(s) of {packed:02x?} from {first}"
         );
     }
-    // ASCII text packed by the network reads back the same on the PC
+    // ASCII text packed by the network reads back the same on the wire
     let text = b"Hello, world? 0123456789 @$_ (#%&*+-./:;<=>)\r\n";
     let mut packed = [0u8; 64];
     let (octets, septets) = ie::gsm7_pack(text, &mut packed);
     assert_eq!(
-        unpack_gsm7(&packed[..octets as usize], septets as usize).as_bytes(),
+        text::gsm7(&packed[..octets as usize], 0, septets as usize).as_bytes(),
         text
     );
 }

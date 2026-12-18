@@ -33,6 +33,10 @@ pub const GAUGE_MODEL: &str = ngfxe_part_power::zocus::MODEL_KEY;
 /// The RF die's register model (`ngfxe-part-rf`'s HELGO), on SCU's RF bus (`crate::radio`).
 pub const RF_MODEL: &str = ngfxe_part_rf::helgo::MODEL_KEY;
 
+/// The Bluetooth module's model (`ngfxe-part-wireless`'s BlueCore2 module), on the accessory block's third port
+/// (`crate::bluetooth`).
+pub const BLUETOOTH_MODEL: &str = ngfxe_part_wireless::bc213143a::MODEL_KEY;
+
 /// Whether this crate has a revision row for the die `id`.
 #[must_use]
 pub fn has_revision(id: &str) -> bool {
@@ -41,7 +45,7 @@ pub fn has_revision(id: &str) -> bool {
 
 /// The part models the family's boards name.
 pub fn model_keys() -> impl Iterator<Item = &'static str> {
-    [COMPANION_MODEL, GAUGE_MODEL, RF_MODEL]
+    [COMPANION_MODEL, GAUGE_MODEL, RF_MODEL, BLUETOOTH_MODEL]
         .into_iter()
         .chain(PARALLEL_PANELS.iter().map(|p| p.name))
 }
@@ -50,11 +54,11 @@ pub fn model_keys() -> impl Iterator<Item = &'static str> {
 mod tests {
     use super::*;
 
-    /// The companion's key names a backend of its model; five models in all; only the TIKUEDGE die has a revision row.
+    /// The companion's key names a backend of its model; six models in all; only the TIKUEDGE die has a revision row.
     #[test]
     fn the_companion_s_key_is_its_model_s() {
         assert!(ngfxe_pmic_uem::Backend::from_model_key(COMPANION_MODEL).is_some());
-        assert_eq!(model_keys().count(), 5);
+        assert_eq!(model_keys().count(), 6);
         assert!(has_revision("tikuedge-v1.11") && !has_revision("upp8m-v3.5"));
     }
 }

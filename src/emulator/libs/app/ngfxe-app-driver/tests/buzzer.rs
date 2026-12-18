@@ -2,8 +2,8 @@
 
 //! *Buzzer sound* (`PhoneOptions::buzzer`) from the app to the phone, through the driver, on the synthetic test
 //! program (no firmware byte in git): a phone with a buzzer starts with its options' choice, also from a snapshot, and
-//! takes another while it runs; a snapshot loaded into it changes nothing of it. A phone without a buzzer has none to
-//! set.
+//! takes another while it runs, heard at once, not after the sound the host has queued; a snapshot loaded into it
+//! changes nothing of it. A phone without a buzzer has none to set.
 
 #![cfg(not(target_arch = "wasm32"))]
 #![allow(
@@ -28,11 +28,12 @@ const WITH: &str = "nhm7-0801";
 /// One without.
 const WITHOUT: &str = "rm37";
 
-/// A host that keeps the last snapshot handed to the person, and nothing else.
+/// A host that keeps the last snapshot handed to the person, and counts how often its queued sound was cut short.
 #[derive(Default)]
 struct Window {
     now: u64,
     snapshot: Option<Vec<u8>>,
+    cuts: u32,
 }
 
 impl Host for Window {
@@ -46,6 +47,9 @@ impl Host for Window {
     fn frame(&mut self, _header: &FrameHeader, _rgb: &[u8]) {}
     fn pcm(&mut self, _first: u64, _samples: &[i16]) {}
     fn audio_flush(&mut self) {}
+    fn audio_key(&mut self) {
+        self.cuts += 1;
+    }
     fn persist(&mut self, _p: &Persist<'_>) -> Result<Given, String> {
         Ok(Given::Kept)
     }
@@ -84,6 +88,7 @@ fn started(board: &str, buzzer: BuzzerChoice, snapshot: Option<Vec<u8>>, h: &mut
         sound: true,
         keep_live: false,
         xlat_profiles: Vec::new(),
+        xlat_store: None,
         plugs: Vec::new(),
         sensors: Vec::new(),
         takes: Vec::new(),
@@ -109,14 +114,16 @@ fn a_buzzer_sounds_as_the_phone_s_options_say_from_its_start_and_while_it_runs()
     }
     p.command(PhoneCmd::SaveSnapshot, &mut h);
     let snapshot = h.snapshot.take().expect("the snapshot handed to the person");
-    // the other while it runs and back, each with that snapshot loaded into the phone, and each kept and the phone
-    // started again, anew and from the snapshot: always the person's
-    for (choice, tone) in [
-        (BuzzerChoice::Softer, BuzzerTone::Soft),
-        (BuzzerChoice::Brighter, BuzzerTone::Bright),
+    assert_eq!(h.cuts, 0, "the sound queued so far, left alone");
+    // the other while it runs and back, each heard at once, each with that snapshot loaded into the phone, and each
+    // kept and the phone started again, anew and from the snapshot: always the person's
+    for (cuts, choice, tone) in [
+        (1, BuzzerChoice::Softer, BuzzerTone::Soft),
+        (2, BuzzerChoice::Brighter, BuzzerTone::Bright),
     ] {
         p.command(PhoneCmd::Buzzer(choice), &mut h);
         assert_eq!(p.session().buzzer_tone(), Some(tone), "changed while it runs");
+        assert_eq!(h.cuts, cuts, "what was queued with the other one, cut short");
         p.load("a.snap", snapshot.clone(), &mut h);
         assert_eq!(p.session().buzzer_tone(), Some(tone), "after a load");
         for from in [None, Some(snapshot.clone())] {
@@ -134,4 +141,5 @@ fn a_phone_without_a_buzzer_has_none_to_set() {
     assert_eq!(p.session().buzzer_tone(), None);
     p.command(PhoneCmd::Buzzer(BuzzerChoice::Softer), &mut h);
     assert_eq!(p.session().buzzer_tone(), None);
+    assert_eq!(h.cuts, 0, "its queued sound left alone");
 }

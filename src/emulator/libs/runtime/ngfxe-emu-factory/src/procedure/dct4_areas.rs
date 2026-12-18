@@ -231,6 +231,7 @@ mod tests {
                 areas: window,
             }),
             ucp_at: None,
+            nai: None,
             pmm: None,
             before_extract_ms: 0,
             before_extract_from: String::new(),

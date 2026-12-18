@@ -3,9 +3,10 @@
 //! `check-twins`: a TypeScript twin of a Rust rule is held to the Rust by cases the Rust writes
 //! (`docs/architecture/apps.md`: the images' twin; `cargo xtask gen ts` writes the cases).
 //!
-//! `repo-policy.toml [twins]` lists each twin: its file, the Rust it follows, its cases and the test that replays them.
-//! A row fails when a file is missing, when the twin's head (its leading comments) does not name its cases file, and
-//! when neither the test nor a module it imports by a relative path imports the cases. A twin no cases hold says
+//! `repo-policy.toml [twins]` lists each twin: its file, the Rust it follows, its cases (a file, or a folder of them
+//! that one module reads) and the test that replays them. A row fails when a file is missing, when the twin's head (its
+//! leading comments) does not name its cases, and when neither the test nor a module it imports by a relative path
+//! imports them (a folder's by its name: `@ngfxe/core/skin-cases`). A twin no cases hold says
 //! why (`uncased`); only the twins [`UNCASED`] holds may, and one with cases now fails until its `uncased` is dropped.
 //! A source of the pages whose head calls it a twin and that no row lists fails, unless `mentions` says its head
 //! names another file's twin.
@@ -101,13 +102,12 @@ fn file_name(path: &str) -> &str {
 fn judge(t: &Twins, all: &BTreeSet<String>, texts: &BTreeMap<String, String>, closed: &[&str], r: &mut Report) {
     let word = Regex::new(r"(?i)\btwins?\b").expect("a valid pattern");
     let mut listed: BTreeSet<&str> = BTreeSet::new();
+    // a file of the tree, or a folder with one in it
+    let there = |at: &str| all.contains(at) || all.iter().any(|p| p.starts_with(&format!("{at}/")));
     for row in &t.rows {
         let at = format!("[twins] `{}`", row.twin);
         listed.insert(row.twin.as_str());
-        if !all
-            .iter()
-            .any(|p| p == &row.rust || p.starts_with(&format!("{}/", row.rust)))
-        {
+        if !there(&row.rust) {
             r.fail(format!(
                 "{at}: no Rust at `{}` (moved or gone: update the row)",
                 row.rust
@@ -126,8 +126,8 @@ fn judge(t: &Twins, all: &BTreeSet<String>, texts: &BTreeMap<String, String>, cl
         match (row.cases.as_deref(), row.test.as_deref(), why) {
             (Some(cases), Some(test), None) => {
                 let name = file_name(cases);
-                if !all.contains(cases) {
-                    r.fail(format!("{at}: no cases file `{cases}`"));
+                if !there(cases) {
+                    r.fail(format!("{at}: no cases `{cases}`"));
                 }
                 if !head(src).contains(name) {
                     r.fail(format!("{at}: its head names no `{name}` (the cases that hold it)"));
@@ -198,22 +198,22 @@ pub(crate) fn check(root: &Path) -> Result<Report> {
 
 /// The scopes `check-twins` holds to the tree: each row's files and Rust, each mention.
 pub(crate) fn scopes(t: &Twins) -> Vec<(String, bool)> {
+    // a path without a dot is a folder
+    let whole = |p: &str| format!("{p}{}", if p.contains('.') { "" } else { "/**" });
     let mut v = Vec::new();
     for row in &t.rows {
         v.push((row.twin.clone(), false));
-        v.push((
-            format!("{}{}", row.rust, if row.rust.contains('.') { "" } else { "/**" }),
-            true,
-        ));
-        v.extend(row.cases.iter().chain(&row.test).map(|p| (p.clone(), false)));
+        v.push((whole(&row.rust), true));
+        v.extend(row.cases.iter().map(|p| (whole(p), true)));
+        v.extend(row.test.iter().map(|p| (p.clone(), false)));
     }
     v.extend(t.mentions.iter().map(|m| (m.path.clone(), false)));
     v
 }
 
 /// Negative controls: a head read to its first line of code; an import found as a string and not in prose; a twin held
-/// by its test, by a module its test imports, and an excused one each pass; a head that names no cases, a test that
-/// imports none, a missing file, a new `uncased`, an `uncased` with cases now and an unlisted head calling its file a
+/// by its test, by a module its test imports, by a folder of cases, and an excused one each pass; a head that names no
+/// cases, a test that imports none, a missing file, a folder with no cases in it, a new `uncased`, an `uncased` with cases now and an unlisted head calling its file a
 /// twin each fail; a mention passes.
 pub(crate) fn self_test() -> Report {
     let mut r = Report::new("check-twins --self-test");
@@ -240,6 +240,8 @@ pub(crate) fn self_test() -> Report {
 rows = [
   { twin = "web/held.ts", rust = "rust/a.rs", cases = "gen/a-cases.json", test = "web/held.test.ts" },
   { twin = "web/through.ts", rust = "rust", cases = "gen/a-cases.json", test = "web/through.test.ts" },
+  { twin = "web/many.ts", rust = "rust/a.rs", cases = "gen/b-cases", test = "web/many.test.ts" },
+  { twin = "web/none.ts", rust = "rust/a.rs", cases = "gen/c-cases", test = "web/none.test.ts" },
   { twin = "web/blind.ts", rust = "rust/a.rs", cases = "gen/a-cases.json", test = "web/blind.test.ts" },
   { twin = "web/unread.ts", rust = "rust/a.rs", cases = "gen/a-cases.json", test = "web/held.ts" },
   { twin = "web/excused.ts", rust = "rust/a.rs", uncased = "x" },
@@ -271,6 +273,10 @@ mentions = [{ path = "web/mention.ts", why = "x" }]
             "web/kit.ts",
             "import c from \"../gen/a-cases.json\";\nexport const k = c;\n",
         ),
+        ("web/many.ts", "// the twin of a (gen/b-cases)\nexport const m = 1;\n"),
+        ("web/many.test.ts", "import { B } from \"@x/core/b-cases\";\n"),
+        ("web/none.ts", "// the twin of a (gen/c-cases)\nexport const n = 1;\n"),
+        ("web/none.test.ts", "import { C } from \"@x/core/c-cases\";\n"),
         ("web/blind.ts", "// the twin of a\nexport const c = 1;\n"),
         ("web/blind.test.ts", "import { c } from \"./blind\";\n"),
         ("web/unread.ts", "// the twin (a-cases.json)\nexport const d = 1;\n"),
@@ -291,10 +297,11 @@ mentions = [{ path = "web/mention.ts", why = "x" }]
     .map(|(p, s)| (p.to_owned(), s.to_owned()))
     .collect();
     let mut all: BTreeSet<String> = texts.keys().cloned().collect();
-    all.extend(["rust/a.rs".to_owned(), "gen/a-cases.json".to_owned()]);
+    all.extend(["rust/a.rs", "gen/a-cases.json", "gen/b-cases/one.json"].map(str::to_owned));
     let mut got = Report::new("x");
     judge(&t, &all, &texts, &["web/excused.ts", "web/cased-excuse.ts"], &mut got);
     let want = [
+        "[twins] `web/none.ts`: no cases `gen/c-cases`",
         "[twins] `web/blind.ts`: its head names no `a-cases.json`",
         "[twins] `web/blind.ts`: `web/blind.test.ts` imports no `a-cases.json`",
         "[twins] `web/unread.ts`: `web/held.ts` imports no `a-cases.json`",

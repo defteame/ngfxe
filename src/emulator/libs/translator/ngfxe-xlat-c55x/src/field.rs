@@ -271,6 +271,12 @@ pub trait C55xFields: Sized {
     const AGE_BASE_MPNMC: Field = Field::new(86);
     /// DBSTAT, the debug status `RETI` restores.
     const DBSTAT: Field = Field::new(87);
+    /// RETA, the fast return's address.
+    const RETA: Field = Field::new(88);
+    /// CFCT, the fast return's loop context.
+    const CFCT: Field = Field::new(89);
+    /// frame write guard's extra bits ([`crate::frame::Part::wextra`]): [`crate::frame::SAVE`] in a run apart.
+    const WEXTRA: Field = Field::new(90);
 }
 
 impl C55xFields for Field {
@@ -305,7 +311,7 @@ const fn stack_mode(v: i64) -> StackMode {
 }
 
 /// How many fields.
-pub const COUNT: usize = 88;
+pub const COUNT: usize = 91;
 
 /// The P unit's hidden state in the register file.
 const FLOW: usize = offset_of!(Regs, flow);
@@ -402,9 +408,23 @@ pub const FIELDS: [FieldInfo; COUNT] = [
     FieldInfo::slot("frame BRC1 age base", offset_of!(Frame, head.ages) + 8),
     FieldInfo::slot("frame MPNMC age base", offset_of!(Frame, head.ages) + 16),
     FieldInfo::reg("DBSTAT", offset_of!(Regs, dbstat), W::B16),
+    FieldInfo::reg("RETA", offset_of!(Regs, reta), W::B32),
+    FieldInfo::reg("CFCT", offset_of!(Regs, cfct), W::B8),
+    FieldInfo::slot("frame write extra", offset_of!(Frame, guest.wextra)).read_only(),
 ];
 
-/// Field `f` of the register file `r` and the frame `fr`, zero-extended.
+/// [`FIELDS`] for a frame whose write extra ([`C55xFields::WEXTRA`], [`crate::frame::Part::wextra`]) lies at `wextra`:
+/// past the attribute table, which each geometry sizes, so the 64 K preset's place is not the 80 K one's. Every other
+/// field lies where it does in every geometry. The guest's table ([`crate::C55x`]).
+#[must_use]
+pub const fn fields(wextra: usize) -> [FieldInfo; COUNT] {
+    let mut t = FIELDS;
+    t[<Field as C55xFields>::WEXTRA.index()] = FieldInfo::slot("frame write extra", wextra).read_only();
+    t
+}
+
+/// Field `f` of the register file `r` and the frame `fr`, zero-extended; 0 for the frame's write extra, whose place is
+/// the geometry's (the guest's getter reads it, `crate::C55x`).
 #[must_use]
 #[inline]
 pub fn get<X>(r: &Regs, fr: &ngfxe_xlat::frame::Frame<X>, f: Field) -> i64 {
@@ -491,6 +511,8 @@ pub fn get<X>(r: &Regs, fr: &ngfxe_xlat::frame::Frame<X>, f: Field) -> i64 {
         85 => fr.head.ages[1],
         86 => fr.head.ages[2],
         87 => i64::from(r.dbstat),
+        88 => i64::from(r.reta),
+        89 => i64::from(r.cfct),
         _ => 0,
     }
 }
@@ -581,6 +603,8 @@ pub fn set<X>(r: &mut Regs, fr: &mut ngfxe_xlat::frame::Frame<X>, f: Field, v: i
         85 => fr.head.ages[1] = v,
         86 => fr.head.ages[2] = v,
         87 => r.dbstat = v as u16,
+        88 => r.reta = v as u32,
+        89 => r.cfct = v as u8,
         _ => {}
     }
 }

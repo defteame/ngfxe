@@ -47,6 +47,8 @@ either way.
 | `try` | Try it: the phone an id names, opened at once (made from a flash image of the registry, then reused) |
 | `start` | the access link's page (pass/?start): on a gated site, the installed app's start — on to the app with a code the site takes, else a form for one |
 | `dsp` | the DSP the page starts with (hle, lle): the tests', kept by this browser |
+| `audio.floor` | what a key leaves queued of a held sound cushion, milliseconds: a timing run's (left out, the queue's target) |
+| `audio.armed` | the cushion an adaptive sound queue arms, milliseconds: a timing run's (left out, 1.5 s) |
 | `phones` | the demo core: none before any phone is made |
 | `logs` | the demo core: lines printed a tick at full speed |
 | `ready` | the demo core: what this browser holds of the made-up registry's flash images |
@@ -56,6 +58,8 @@ either way.
 | `view` | the kit's gallery (`kit`, on the demo core): every token and component in both densities |
 | `fetch` | the demo core: how a flash image of the registry downloads (slow, or failing part way) |
 | `phonefiles` | the demo core: the phone's own files in another state (none, being read, not read, one being written) |
+| `card` | the demo core: the demo phones with a slot for a memory card, and what is in it at the start: an empty slot (`none`), an empty card of 32 MB (`empty`), one with a song and a clip (`songs`), a full one of 128 MB (`full`), or one with a song and a clip and another taken out before (`out`) |
+| `cardwait` | the demo core: how long a change of the memory card takes, in milliseconds (at most 120000), the wait while a running phone is off for it |
 | `personal` | the demo core: the phone's contacts, messages, calendar and calls read in another state (held half way, waiting, failed, empty, cut short) |
 | `save` | the demo core: a save of the phone's files that stops half way (`held`) |
 | `host` | the demo core as the desktop app's host (`desktop`): a save asks where first |

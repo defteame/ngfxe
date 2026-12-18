@@ -282,6 +282,8 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
             ThumbAluOp::Cmp => self.t_cmp(a, !b, 1),
             ThumbAluOp::Cmn => self.t_cmp(a, b, 0),
             ThumbAluOp::Mul => {
+                // ARM's `MULS Rd, Rs, Rd`: the multiplier operand is Rd as it was
+                self.extra = ngfxe_isa_arm::arm9::multiplier(a, true);
                 let r = a.wrapping_mul(b);
                 self.regs.r[rd] = r;
                 // C left as it was (UNPREDICTABLE on ARMv4; ARMv5 keeps it)

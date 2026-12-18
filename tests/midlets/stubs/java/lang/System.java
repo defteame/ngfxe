@@ -9,4 +9,6 @@ public final class System {
     public static native long currentTimeMillis();
 
     public static native String getProperty(String key);
+
+    public static native void arraycopy(Object src, int srcPosition, Object dst, int dstPosition, int length);
 }

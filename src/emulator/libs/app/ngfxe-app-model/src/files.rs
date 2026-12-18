@@ -2,7 +2,8 @@
 
 //! A phone's own files as a change names them: a file to delete by where it is and what it was when it was listed
 //! ([`FileHeld`]), or a Java app's folder with all that is in it ([`AppHeld`]), a folder to put files into ([`FolderHeld`]), and what a delete did ([`FilesDeleted`]). The running
-//! phone makes the change itself, asked over its cable; nothing writes its flash.
+//! phone makes the change itself, asked over its cable; nothing writes its flash. A file or a folder on the memory card says so
+//! (`card`): with the phone switched off, the card is changed as a card reader changes it.
 
 use ngfxe_media::personal::When;
 use serde::{Deserialize, Serialize};
@@ -61,6 +62,10 @@ pub struct FileHeld {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub app: Option<AppHeld>,
+    /// It is on the memory card, its folders those from the card's top.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub card: bool,
 }
 
 /// A Java app of the phone's as it was listed: what is in its folder. All of it is compared before any is deleted, and an
@@ -98,10 +103,15 @@ pub struct FolderHeld {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub id: Option<u32>,
-    /// Its path: the names from the top, its own the last, as the phone has them.
+    /// Its path: the names from the top, its own the last, as the phone has them; on the card, from the card's top (none: the
+    /// card's top itself).
     pub path: Vec<String>,
-    /// The same for a person (`Gallery › Graphics`).
+    /// The same for a person (`Gallery › Graphics`, `Memory card › Music files`).
     pub words: String,
+    /// It is on the memory card.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub card: bool,
 }
 
 impl core::fmt::Debug for FolderHeld {

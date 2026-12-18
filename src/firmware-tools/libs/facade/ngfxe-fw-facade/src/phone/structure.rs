@@ -1,24 +1,26 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! What a flash image's bytes are: its software, the language pack's chunks, the sector store's blocks and sectors, the
-//! permanent memory's pages and records, and the fields of a file's object. Each run is named from the outermost thing in,
-//! and by its file where it is one's.
+//! permanent memory's pages and records, and the fields of a file's object; and a NAND's units and pages, their sectors and
+//! their spare bytes. Each run is named from the outermost thing in, and by its file where it is one's. The runs are of the
+//! phone's [`Flash`]: its NAND's after its NOR's.
 
 use std::collections::BTreeMap;
 use std::ops::Range;
 
+use ngfxe_fmt_cnt::nand::{self, Kept};
 use ngfxe_fmt_cnt::{Slot, Store as Sectors};
 use ngfxe_fmt_pm::filemanager::{REC_OBJ, decode_object};
+use ngfxe_fmt_pm::scan;
 use ngfxe_fmt_pm::store::{FRAG_MASTER, Fate, PAGE_HDR, PageRow, REC_HDR, RecordRow, dead, page_state_name};
-use ngfxe_fmt_pm::{Space, scan};
 use ngfxe_fmt_ppm::Ppm;
 use ngfxe_fw_core::Error;
-use ngfxe_fw_mcu::DCT4_LINK_BASE;
-use ngfxe_fw_media::{Entry, Layout, Media, Piece};
+use ngfxe_fw_media::{Entry, Layout, Piece};
 use ngfxe_fw_proto::ByteRange;
 use ngfxe_fw_proto::phone::{HexSpan, SpanFile, SpanKind};
 
-use super::{DCT4_NOR, record_name, span, unread};
+use super::flash::Flash;
+use super::{record_name, span};
 
 /// The most runs one answer names.
 const MAX_SPANS: usize = 4096;
@@ -26,8 +28,8 @@ const MAX_SPANS: usize = 4096;
 /// A flash image read once, for the tables and the structure asked of it.
 #[derive(Debug)]
 pub struct Image {
-    /// Its bytes.
-    pub bytes: Vec<u8>,
+    /// Its memories.
+    pub flash: Flash,
     /// Where its parts are.
     pub layout: Layout,
     /// The permanent memory's pages, by address.
@@ -36,6 +38,8 @@ pub struct Image {
     pub rows: Vec<RecordRow>,
     /// The sector store's copies, each with whether it is live, by place in the image.
     slots: Vec<(Slot, bool)>,
+    /// The NAND's units, their places the image's.
+    units: Vec<nand::Block>,
     /// The language pack's chunks: each one's range, its header's length and its tag.
     chunks: Vec<(Range<usize>, usize, String)>,
     /// The file whose bytes start at a place of the image, and the file's offset there.
@@ -93,25 +97,16 @@ impl Spans {
     }
 }
 
-/// `addr` as an offset of the image.
-fn offset(addr: u32) -> u64 {
-    u64::from(addr.saturating_sub(DCT4_LINK_BASE))
-}
-
-/// `len` bytes of the image from flash address `addr`.
-fn at(addr: u32, len: u32) -> Range<u64> {
-    let from = offset(addr);
-    from..from.saturating_add(u64::from(len))
-}
-
 impl Image {
-    /// The image `bytes`.
+    /// The phone's `flash`, read.
     ///
     /// # Errors
-    /// [`Error::Unsupported`] when no firmware in it names the permanent memory's pages.
-    pub fn read(bytes: Vec<u8>) -> Result<Image, Error> {
-        let layout = Layout::of(&bytes).map_err(|e| unread(DCT4_NOR, &e))?;
-        let space = Space::flat(DCT4_LINK_BASE, &bytes);
+    /// [`Error::Unsupported`] when no firmware in its NOR names the permanent memory's pages, or a NAND alone holds no volume.
+    pub fn read(flash: Flash) -> Result<Image, Error> {
+        let media = flash.media()?;
+        let layout = media.layout().clone();
+        let bytes = &flash.bytes;
+        let space = layout.space(bytes);
         let live = scan(&space, &layout.geometry, 0);
         let mut rows: Vec<RecordRow> = live.in_use().copied().collect();
         let mut pages = live.pages;
@@ -140,30 +135,53 @@ impl Image {
                 (placed, CHUNK_HEADER.min(r.len()), c.tag_text())
             }));
         }
-        let mut files = BTreeMap::new();
-        if let Ok(media) = Media::open(&bytes) {
-            let mut add = |e: &Entry, pieces: &[Piece]| {
-                for p in pieces {
-                    files.insert(p.range.start, (ngfxe_media::names::display_name(&e.name), p.at));
+        let mut units = Vec::new();
+        if let Some(area) = &layout.nand
+            && let Some(store) = bytes.get(area.clone()).and_then(nand::Store::read)
+        {
+            units = store.blocks();
+            for b in &mut units {
+                b.at = b.at.saturating_add(area.start);
+                for c in &mut b.copies {
+                    c.at = c.at.saturating_add(area.start);
                 }
-            };
-            let history = media.history();
-            for e in history.entries() {
-                add(e, history.pieces(e.id));
-            }
-            for e in media.entries() {
-                add(e, &media.pieces(e.id));
             }
         }
+        let mut files = BTreeMap::new();
+        let mut add = |e: &Entry, pieces: &[Piece]| {
+            for p in pieces {
+                files.insert(p.range.start, (ngfxe_media::names::display_name(&e.name), p.at));
+            }
+        };
+        let history = media.history();
+        for e in history.entries() {
+            add(e, history.pieces(e.id));
+        }
+        for e in media.entries() {
+            add(e, &media.pieces(e.id));
+        }
+        drop(media);
         Ok(Image {
             layout,
             pages,
             rows,
             slots,
+            units,
             chunks,
             files,
-            bytes,
+            flash,
         })
+    }
+
+    /// `addr` as an offset of the image.
+    fn offset(&self, addr: u32) -> u64 {
+        u64::from(addr.saturating_sub(self.layout.base))
+    }
+
+    /// `len` bytes of the image from flash address `addr`.
+    fn at(&self, addr: u32, len: u32) -> Range<u64> {
+        let from = self.offset(addr);
+        from..from.saturating_add(u64::from(len))
     }
 
     /// The runs that meet `want`, a range of the image, by their start.
@@ -178,6 +196,7 @@ impl Image {
         );
         self.pack(&mut s);
         self.sectors(&mut s);
+        self.nand(&mut s);
         for p in &self.pages {
             self.page(p, &mut s);
         }
@@ -215,7 +234,7 @@ impl Image {
             if !s.meets(&span(&whole)) {
                 continue;
             }
-            let name = format!("Block at 0x{:08X}", block.saturating_add(DCT4_LINK_BASE as usize));
+            let name = format!("Block at 0x{:08X}", block.saturating_add(self.layout.base as usize));
             let from = self.slots.partition_point(|(x, _)| x.at < block);
             let mine = self
                 .slots
@@ -249,14 +268,82 @@ impl Image {
         }
     }
 
+    /// A NAND's blocks: a unit's header and its pages, each a sector's bytes and its spare ones.
+    fn nand(&self, s: &mut Spans) {
+        let Some(area) = &self.layout.nand else { return };
+        if !s.meets(&span(area)) {
+            return;
+        }
+        let units: BTreeMap<usize, &nand::Block> = self.units.iter().map(|b| (b.at, b)).collect();
+        for (k, block) in (area.start..area.end).step_by(nand::BLOCK).enumerate() {
+            let whole = block..block.saturating_add(nand::BLOCK).min(area.end);
+            if !s.meets(&span(&whole)) {
+                continue;
+            }
+            let Some(unit) = units.get(&block) else {
+                s.add(span(&whole), SpanKind::Free, &[format!("NAND block {k}")], None);
+                continue;
+            };
+            let name = format!(
+                "NAND block {k}, unit {}{}",
+                unit.unit,
+                if unit.given_up { ", written anew elsewhere" } else { "" }
+            );
+            let header = block..block.saturating_add(nand::PAGE);
+            s.add(
+                span(&header),
+                SpanKind::Page,
+                &[name.clone(), String::from("The unit's header")],
+                None,
+            );
+            let mut free = header.end;
+            for c in &unit.copies {
+                let state = match c.kept {
+                    Kept::Live => "live",
+                    Kept::Older => "older copy",
+                    Kept::GivenUp => "given up",
+                    Kept::Writing => "being written",
+                };
+                let sector = format!("Sector {}, {state}", c.sector);
+                let data = c.data();
+                let kind = if c.kept == Kept::Live {
+                    SpanKind::Live
+                } else {
+                    SpanKind::Dead
+                };
+                let file = self.file(data.start as u64).filter(|_| c.kept == Kept::Live);
+                s.add(
+                    span(&data),
+                    kind,
+                    &[name.clone(), sector.clone(), String::from("Data")],
+                    file,
+                );
+                let spare = data.end..c.at.saturating_add(nand::PAGE);
+                s.add(
+                    span(&spare),
+                    SpanKind::Header,
+                    &[name.clone(), sector, String::from("Spare bytes")],
+                    None,
+                );
+                free = spare.end;
+            }
+            s.add(
+                span(&(free..whole.end)),
+                SpanKind::Free,
+                &[name, String::from("Free")],
+                None,
+            );
+        }
+    }
+
     fn page(&self, p: &PageRow, s: &mut Spans) {
-        if !s.meets(&at(p.addr, p.sector)) {
+        if !s.meets(&self.at(p.addr, p.sector)) {
             return;
         }
         let page = format!("Page {}", p.page);
         if p.state == 0 {
             s.add(
-                at(p.addr, p.sector),
+                self.at(p.addr, p.sector),
                 SpanKind::Free,
                 &[page, String::from("Erased")],
                 None,
@@ -269,7 +356,7 @@ impl Image {
             p.generation,
             p.addr
         );
-        s.add(at(p.addr, PAGE_HDR), SpanKind::Page, &[page.clone(), head], None);
+        s.add(self.at(p.addr, PAGE_HDR), SpanKind::Page, &[page.clone(), head], None);
         let from = self.rows.partition_point(|r| r.addr < p.addr);
         let end = p.addr.saturating_add(p.sector);
         let mut free = p.addr.saturating_add(PAGE_HDR);
@@ -281,37 +368,42 @@ impl Image {
             .take_while(|r| r.addr < end)
         {
             free = r.addr.saturating_add(r.total);
-            if s.meets(&at(r.addr, r.total)) {
+            if s.meets(&self.at(r.addr, r.total)) {
                 self.record(r, &page, s);
             }
         }
         // the last two bytes say the page is whole
         let mark = end.saturating_sub(2);
         s.add(
-            offset(free)..offset(mark),
+            self.offset(free)..self.offset(mark),
             SpanKind::Free,
             &[page.clone(), String::from("Free")],
             None,
         );
-        s.add(at(mark, 2), SpanKind::Page, &[page, String::from("End mark")], None);
+        s.add(
+            self.at(mark, 2),
+            SpanKind::Page,
+            &[page, String::from("End mark")],
+            None,
+        );
     }
 
     fn record(&self, r: &RecordRow, page: &str, s: &mut Spans) {
         let fate = r.fate();
         let name = format!("Record {}, {}", record_name(r.id, r.sub, r.fraglink), fate_words(fate));
         let inner = |what: &str| [page.to_owned(), name.clone(), what.to_owned()];
-        s.add(at(r.addr, REC_HDR), SpanKind::Header, &inner("Header"), None);
-        let data = at(r.payload_addr(), r.len);
+        s.add(self.at(r.addr, REC_HDR), SpanKind::Header, &inner("Header"), None);
+        let data = self.at(r.payload_addr(), r.len);
         let live = fate == Fate::Live;
         let object = r.id == REC_OBJ
-            && r.payload(&Space::flat(DCT4_LINK_BASE, &self.bytes))
-                .and_then(|p| decode_object(r.sub, p))
+            && r.payload(&self.layout.space(&self.flash.bytes))
+                .and_then(|p| decode_object(r.sub, p, self.layout.geometry.form.order))
                 .is_some();
         if object {
             for (k, (from, what)) in FIELDS.iter().enumerate() {
                 let to = FIELDS.get(k.saturating_add(1)).map_or(r.len, |(next, _)| *next);
                 let kind = if live { SpanKind::Field } else { SpanKind::Dead };
-                let field = at(r.payload_addr().saturating_add(*from), to.saturating_sub(*from));
+                let field = self.at(r.payload_addr().saturating_add(*from), to.saturating_sub(*from));
                 s.add(field, kind, &inner(what), None);
             }
         } else {
@@ -323,7 +415,7 @@ impl Image {
             let kind = if live { SpanKind::Live } else { SpanKind::Dead };
             s.add(data.clone(), kind, &inner(what), self.file(data.start));
         }
-        let pad = data.end..at(r.addr, r.total).end;
+        let pad = data.end..self.at(r.addr, r.total).end;
         s.add(pad, SpanKind::Pad, &inner("Left over"), None);
     }
 }

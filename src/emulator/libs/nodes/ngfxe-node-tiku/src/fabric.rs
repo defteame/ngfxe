@@ -18,6 +18,7 @@ use ngfxe_emu_instruments::observer::Observer;
 use ngfxe_emu_instruments::probe::Probes;
 use ngfxe_emu_instruments::trace::{Dr4tWriter, Header};
 use ngfxe_ip_wd2::brain::{Brain, Row};
+use ngfxe_ip_wd2::icv::Icv;
 use ngfxe_subsys_lead3::instance::{Lead3Instance, MEM};
 
 use crate::devs::{Devs, Fabric};
@@ -26,6 +27,7 @@ use crate::map;
 use crate::ports::{Contacts, UemOnCbus, UemPeers};
 use crate::rhea_latch::RheaLatch;
 use crate::runner::Runner;
+use crate::watch::{Access, Watch, WatchMode};
 use crate::wiring;
 
 /// Master ticks per node tick: 2.34 GHz over the 26 MHz step.
@@ -127,6 +129,24 @@ pub struct Fab {
     /// The speed switches, and whether a DSP's input may have moved since the DSPs were last sampled
     /// ([`crate::levers`]). Not state.
     pub levers: crate::levers::Levers,
+    /// The MCU's step in its lead's part, the node's numbering (`cx.now`'s): set before each interpreted step there, the
+    /// step a kept window write is stamped with (`crate::lead_window`).
+    pub(crate) lead_now: u64,
+    /// The lead keeps the MCU's writes into the window ([`crate::levers::MCU_LEAD_WINDOW_WRITES`], a lead beside one
+    /// DSP): set at its start, down at its end.
+    pub(crate) lead_window_on: bool,
+    /// The writes it kept.
+    pub(crate) lead_window: crate::lead_window::LeadWindow,
+    /// What the cores last took in (`crate::marks`): the MCU's lines at its last look, the DSPs' inputs at their last
+    /// sampling. Not state: a load marks both stale.
+    pub seen: crate::marks::Seen,
+    /// The runner ended the quiet window at a grid point of its cadences, for the next phase
+    /// (`crate::levers::GRID_WINDOW`). Not state: a load ends the window.
+    pub(crate) grid_point: bool,
+    /// The MCU runs a stretch: past its steps' ends, the node's clock behind ([`crate::stretch`]). Not state.
+    pub(crate) long: bool,
+    /// Where the translated blocks' code lies and which of it was written ([`crate::code`]). Not state.
+    pub code: crate::code::CodePages,
     /// The source the part names for the last bus abort the CPU took.
     pub abort_source: &'static str,
     /// What stops the run at the step's tail.
@@ -145,6 +165,34 @@ pub struct Fab {
     /// The selector: the agent whose core runs on the fabric, 0 the MCU, 1 the C-DSP, 2 the A-DSP
     /// ([`crate::dsp_bus`]). Not state: set around each DSP's run.
     pub running: u8,
+    /// The DSPs' runs by how they ended, the device phases and the samplings ([`crate::run_ends`]). Not state.
+    pub ends: crate::run_ends::RunEnds,
+    /// The blocks' dues kept between phases ([`crate::dues`]). Not state.
+    pub dues: crate::dues::Dues,
+    /// The DSPs' quiet port accesses so far (`crate::quiet`), for the wait-loop skip. Not state.
+    pub(crate) quiet_accesses: u64,
+    /// The watch of the MCU's accesses ([`crate::watch`]): off as built. Not state.
+    pub watch: Watch,
+    /// During the MCU's lead's DSP part (`crate::mcu_lead`), the running DSP's writes into its SDRAM window (which the
+    /// MCU can read) are kept in `dsp_writes`: the SDRAM's offset, the bytes before, the bytes written. Not state.
+    pub(crate) dsp_writes_kept: bool,
+    pub(crate) dsp_writes: alloc::vec::Vec<(u32, [u8; 2], [u8; 2])>,
+    /// The lead's DSP parts' data reads and fetches of the SDRAM window that met a kept MCU write of a later step
+    /// (`crate::mcu_lead`, `mcu-lead.window-writes`). Not state.
+    pub(crate) lead_meets: [u64; 2],
+    /// The MCU's accesses its leads refused, by kind (`crate::mcu_lead::LeadRefusals`). Not state.
+    pub(crate) lead_refusals: crate::mcu_lead::LeadRefusals,
+    /// A write into the SDRAM window the plain path just refused in a lead, counted there: the full path it goes on to
+    /// counts it no more. Not state.
+    pub(crate) lead_refused_window: bool,
+    /// Each DSP's decoded code owed for the other DSP's writes into the memory both reach, the RAM they share and the
+    /// SDRAM window (`crate::dsp_bus`'s peer writes), handed to it before its next run as the MCU's API RAM stores are
+    /// (`Fab::api_written`). Not state: a load drops all decoded code.
+    pub(crate) peer_code: [ngfxe_subsys_lead3::code::CodeWrites; 2],
+    /// A DSP's private run on the bus ([`crate::dsps_apart`]): off but in a window. Not state.
+    pub(crate) apart: crate::dsps_apart::Private,
+    /// The two DSPs' windows: their cap, their rest and their census ([`crate::dsps_apart`]). Not state.
+    pub(crate) apart_w: crate::dsps_apart::DspsApart,
 }
 
 /// The MCU's address space as the flash check reads it: the little-endian bus (the shared bus type implements
@@ -173,6 +221,28 @@ impl FlashSpace for Space<'_, '_> {
         let at = b.offset.wrapping_add(addr.wrapping_sub(r.base)) as usize;
         self.0.stores.bytes(b.store).get(at..at.checked_add(len as usize)?)
     }
+}
+
+/// The CTSI's outputs (its IRQ, its FIQ) into the two controllers, and the controllers' lines as the core's inputs.
+fn cascade((irq, fiq): (bool, bool), icv: &mut Icv, ficv: &mut Icv) -> ngfxe_emu_core::IrqInputs {
+    for (on, (bank, bit), c) in [
+        (irq, wiring::CASCADE_IRQ, &mut *icv),
+        (fiq, wiring::CASCADE_FIQ, &mut *ficv),
+    ] {
+        if on {
+            let _ = c.raise(bank, bit);
+        } else {
+            c.lower(bank, bit);
+        }
+    }
+    let mut lines = 0;
+    if icv.line() {
+        lines |= ngfxe_cpu_arm::IRQ_LINE.0;
+    }
+    if ficv.line() {
+        lines |= ngfxe_cpu_arm::FIQ_LINE.0;
+    }
+    ngfxe_emu_core::IrqInputs(lines)
 }
 
 /// The ROM's one-word fetch window id, which no region has.
@@ -205,6 +275,13 @@ impl Fab {
             quiet_until: 0,
             lines_stale: true,
             levers: crate::levers::Levers::default(),
+            lead_now: 0,
+            lead_window_on: false,
+            lead_window: crate::lead_window::LeadWindow::default(),
+            seen: crate::marks::Seen::default(),
+            grid_point: false,
+            long: false,
+            code: crate::code::CodePages::default(),
             abort_source: "",
             stop: None,
             fetch: FetchCache::NONE,
@@ -214,6 +291,18 @@ impl Fab {
             rhea_latch: Default::default(),
             shared_past: Default::default(),
             running: 0,
+            ends: crate::run_ends::RunEnds::default(),
+            dues: crate::dues::Dues::default(),
+            quiet_accesses: 0,
+            watch: Watch::default(),
+            dsp_writes_kept: false,
+            dsp_writes: alloc::vec::Vec::new(),
+            lead_meets: [0; 2],
+            lead_refusals: crate::mcu_lead::LeadRefusals::default(),
+            lead_refused_window: false,
+            peer_code: Default::default(),
+            apart: crate::dsps_apart::Private::default(),
+            apart_w: crate::dsps_apart::DspsApart::default(),
         }
     }
 
@@ -256,6 +345,62 @@ impl Fab {
         self.flush_lines();
     }
 
+    /// Whether nothing waits for the step's end: no effect to apply, no line, record or abort, no store's watch hit, no
+    /// block refused, no stop, no reset latched (a quiet port's access, `crate::quiet`).
+    pub(crate) fn nothing_pending(&self) -> bool {
+        let fx = &self.cx.fx;
+        !fx.is_live()
+            && !fx.has_diags()
+            && !fx.has_trace()
+            && fx.pending_abort().is_none()
+            && self.d.lines.is_empty()
+            && !self.stores.has_hits()
+            && self.d.refused.is_none()
+            && self.stop.is_none()
+            && !self.d.latch.pending
+    }
+
+    /// A grid point's phase made light (`crate::levers::GRID_WINDOW`): where no block is due by now, nothing waits to be
+    /// applied, no model was touched, no infrared half-word would move and no probe looks, the blocks' ticks would
+    /// change nothing, so they are left. What the runner moved for a core is marked stale as a phase marks it, and the
+    /// window is weighed again from the blocks' dues, which show what the runner gave them. Whether it was.
+    fn grid_is_light(&mut self) -> bool {
+        let due = self.tick_due();
+        if due <= self.cx.now
+            || self.cx.fx.touched()
+            || !self.nothing_pending()
+            || self.ir_would_move()
+            || self.obs.probe.get().is_some()
+        {
+            self.ends.grids[1] += 1;
+            return false;
+        }
+        let (mcu, dsps) = if self.levers.phase_marks {
+            crate::marks::moved(&self.seen, &self.d, self.levers.phase_rows)
+        } else {
+            (true, true)
+        };
+        self.lines_stale |= mcu;
+        self.levers.dsp_stale |= dsps;
+        self.quiet_until = due;
+        self.ends.grids[0] += 1;
+        true
+    }
+
+    /// The CTSI's input edges by now that the quiet window passed over, taken as their own ticks would have taken them
+    /// (`crate::levers::CTSI_EDGES`): before a save, and before the switch goes off. None of them acts, so nothing is
+    /// raised to drain.
+    pub(crate) fn settle_ctsi(&mut self) {
+        self.dues.stale |= crate::dues::block::CTSI;
+        let mut ports = ngfxe_ip_upp::ctsi::Ports {
+            ack: (),
+            sim_clock: (),
+            regevent: (),
+            resetpath: (),
+        };
+        self.d.ctsi.ctsi.settle(self.cx.now, &mut self.cx.fx, &mut ports);
+    }
+
     /// Moves lines printed with no `Effects` at hand into the context's stream.
     pub(crate) fn flush_lines(&mut self) {
         if !self.d.lines.is_empty() {
@@ -282,7 +427,11 @@ impl Fab {
     /// A CPU load through the bus's full path.
     #[inline(never)]
     fn cpu_read(&mut self, pa: u32, w: Width, ctx: &Origin) -> Data {
+        if self.watch.mode != WatchMode::Off && !self.watched_full(pa, false) {
+            return Data::ok(0);
+        }
         let ac = self.cpu_ac(ctx);
+        let load = self.quiet_load();
         let v = {
             let mut bus = Bus {
                 views: slice::from_mut(&mut self.view),
@@ -298,14 +447,18 @@ impl Fab {
                 Width::W32 => bus.read32(&ac, pa),
             }
         };
-        let abort = self.after_cpu_access();
+        let abort = self.after_cpu_access(load);
         Data { value: v, abort }
     }
 
     /// A CPU store through the bus's full path.
     #[inline(never)]
     fn cpu_write(&mut self, pa: u32, w: Width, value: u32, ctx: &Origin) -> Ack {
+        if self.watch.mode != WatchMode::Off && !self.watched_full(pa, true) {
+            return Ack::OK;
+        }
         let ac = self.cpu_ac(ctx);
+        let load = self.quiet_load();
         {
             let mut bus = Bus {
                 views: slice::from_mut(&mut self.view),
@@ -324,17 +477,22 @@ impl Fab {
         self.api_written(pa, w);
         self.sdma_started(ctx.pc);
         Ack {
-            abort: self.after_cpu_access(),
+            abort: self.after_cpu_access(load),
         }
     }
 
     /// Runs the SDMA channels the MCU's store started: one that BRAIN's `DRSR` routes to the display port moves at once
-    /// ([`Fab::sdma_move`]); others stay register stores.
+    /// ([`Fab::sdma_move`]), one on the camera port at a picture's end ([`Fab::camera_tick`]), infrared's as its rings ask
+    /// (`crate::infrared`), the memory card port's as its blocks ask (`crate::card`); others stay register stores.
     fn sdma_started(&mut self, pc: u32) {
         while let Some(ch) = self.d.sdma.take_started() {
             let drsr = self.d.brain.out[Row::Drsr as usize];
-            if (drsr >> (4 * ch)) & 0xF == wiring::SDMA_DIF_REQUEST {
-                self.sdma_move(ch, pc);
+            match (drsr >> (4 * ch)) & 0xF {
+                wiring::SDMA_DIF_REQUEST => self.sdma_move(ch, pc),
+                wiring::SDMA_RING_REQUEST => self.ir_transfers(),
+                // a block of the card's, where the port waits for one (`crate::card`)
+                _ if self.d.slot.is_some() => self.card_moves(),
+                _ => {}
             }
         }
     }
@@ -401,6 +559,79 @@ impl Fab {
         self.drain();
     }
 
+    /// The camera's pictures at `now` (`crate::camera`): each picture's end gives its words to the channel running on
+    /// the port's FIFO, then raises the port's event.
+    fn camera_tick(&mut self, now: u64) {
+        let hz = crate::TIME_BASE.step_hz();
+        loop {
+            let d = &mut *self.d;
+            let Some(c) = d.camera.as_deref_mut() else { return };
+            let (edge, more) = c.advance(&mut d.ccp, now, hz);
+            if edge == crate::camera::Edge::End {
+                self.camera_copy();
+                let d = &mut *self.d;
+                if let Some(c) = d.camera.as_deref_mut() {
+                    c.sensor.pass_frame();
+                }
+                d.ccp.frame_end();
+                d.camera_line();
+            }
+            if !more {
+                return;
+            }
+        }
+    }
+
+    /// The picture that just ended, word by word from the port's FIFO to the memory of the channel running on it: as
+    /// many as it still asks for. A channel that has all its words is done, as [`Fab::sdma_move`] leaves one.
+    fn camera_copy(&mut self) {
+        use ngfxe_ip_wd2::sdma::{CHANNELS, START, Sdma, reg};
+        let drsr = self.d.brain.out[Row::Drsr as usize];
+        let s = &self.d.sdma;
+        let Some(ch) = (0..CHANNELS).find(|&ch| {
+            (drsr >> (4 * ch)) & 0xF == wiring::SDMA_CCP_REQUEST
+                && s.word(ch, reg::COMMAND) & START != 0
+                && Sdma::mcu_address(s.word(ch, reg::SRCP)) == ngfxe_ip_wd2::ccp::BASE + ngfxe_ip_wd2::ccp::FIFODATAR
+        }) else {
+            return;
+        };
+        let (mut dst, step) = (s.word(ch, reg::DSTP), s.word(ch, reg::DSTI));
+        let asked = s.word(ch, reg::COUNT) as usize + 1;
+        let Some(words) = self.d.camera.as_deref_mut().map(crate::camera::CameraPins::words) else {
+            return;
+        };
+        let ac = AccessCtx {
+            master: crate::masters::SDMA,
+            origin: Origin { pc: 0, lr: 0, mode: 0 },
+            attrs: AccessAttrs::DMA,
+            time: Time(ticks(self.cx.now)),
+        };
+        let n = words.len().min(asked);
+        {
+            let mut bus = Bus {
+                views: slice::from_mut(&mut self.view),
+                view: 0,
+                stores: &mut self.stores,
+                devs: &mut *self.d,
+                ctx: &mut self.cx,
+                obs: &mut self.obs,
+            };
+            for &w in &words[..n] {
+                bus.write32(&ac, Sdma::mcu_address(dst), w);
+                dst = dst.wrapping_add(step);
+            }
+        }
+        let s = &mut self.d.sdma;
+        s.set_word(ch, reg::DSTP, dst);
+        if n < asked {
+            s.set_word(ch, reg::COUNT, (asked - n - 1) as u32);
+            return;
+        }
+        s.set_word(ch, reg::COMMAND, 0);
+        self.d.raise(wiring::sdma_line(ch));
+        self.drain();
+    }
+
     /// After an MCU store into an API RAM, queues the DSP's pre-decoded code over the halfwords touched for dropping,
     /// since the A-DSP executes there (`Fab::api_fetch`). MCU byte `x` is store byte `x ^ 1`
     /// ([`crate::devs::ApiWindow`]).
@@ -414,11 +645,14 @@ impl Fab {
         }
     }
 
-    /// After a CPU access: the lines, a refused block's stop, and whether the CPU takes a bus abort.
+    /// After a CPU access that found `load` before it: the lines and the DSPs' inputs marked stale unless it was quiet
+    /// (`crate::mcu_quiet`), a refused block's stop, and whether the CPU takes a bus abort.
     #[inline]
-    fn after_cpu_access(&mut self) -> bool {
-        self.lines_stale = true;
-        self.levers.dsp_stale = true;
+    fn after_cpu_access(&mut self, load: crate::mcu_quiet::Load) -> bool {
+        if !self.quiet_since(load) {
+            self.lines_stale = true;
+            self.levers.dsp_stale = true;
+        }
         self.flush_lines();
         if let Some(r) = self.d.refused.take() {
             self.stop = Some(format!(
@@ -479,6 +713,63 @@ impl Fab {
         self.plain_access() && !self.cx.fx.tracing()
     }
 
+    /// A plain load while the watch is on ([`crate::watch`]): read, then logged for a recorded pass. A load the view
+    /// declines takes the full path, where the watch sees it.
+    #[cold]
+    #[inline(never)]
+    fn watched_read(&mut self, pa: u32, w: Width) -> Option<u32> {
+        let v = self.view.read_plain(&self.stores, pa, w)?;
+        match self.watch.mode {
+            WatchMode::Pass => self.watch.log.push(Access::new(false, pa, w, v)),
+            WatchMode::Off | WatchMode::Lead => {}
+        }
+        Some(v)
+    }
+
+    /// A plain store while the watch is on: written, then logged for a recorded pass. One the view declines takes the
+    /// full path.
+    #[cold]
+    #[inline(never)]
+    fn watched_write(&mut self, pa: u32, w: Width, value: u32) -> bool {
+        // the lead: a place the DSPs can read refused before the write, the bytes it replaces journaled
+        if self.watch.mode == WatchMode::Lead && !self.lead_write(pa, w.bytes()) {
+            self.lead_refusals.note(0, pa);
+            self.lead_refused_window = true;
+            self.watch.foul = true;
+            return false;
+        }
+        if !(self.plain_store() && self.view.write_plain(&mut self.stores, pa, w, value)) {
+            return false;
+        }
+        match self.watch.mode {
+            WatchMode::Pass => self.watch.log.push(Access::new(true, pa, w, value)),
+            WatchMode::Off | WatchMode::Lead => {}
+        }
+        true
+    }
+
+    /// Before a full access at `pa` (a `write` or a read) while the watch is on: whether it acts. A recorded pass is
+    /// fouled by it, and it acts; the lead is fouled by it, and it does not (counted by kind).
+    #[cold]
+    #[inline(never)]
+    fn watched_full(&mut self, pa: u32, write: bool) -> bool {
+        match self.watch.mode {
+            WatchMode::Pass => {
+                self.watch.foul = true;
+                true
+            }
+            WatchMode::Lead => {
+                // a window write the plain path refused comes here next, counted there already
+                if !core::mem::take(&mut self.lead_refused_window) {
+                    self.lead_refusals.note(1 + usize::from(write), pa);
+                }
+                self.watch.foul = true;
+                false
+            }
+            WatchMode::Off => true,
+        }
+    }
+
     /// Stops the run on a fetch from the boot ROM outside its declared entries, naming the address and the caller.
     #[cold]
     fn rom_fetch(&mut self, pa: u32, ctx: &Origin) {
@@ -528,38 +819,43 @@ impl Fab {
     /// The CTSI's two outputs into the controllers, then the controllers' two lines as the core's inputs.
     pub(crate) fn lines(&mut self) -> ngfxe_emu_core::IrqInputs {
         let d = &mut *self.d;
-        let (irq, fiq) = (d.ctsi.irq_active(), d.ctsi.ctsi.fiq_active());
-        let (bank, bit) = wiring::CASCADE_IRQ;
-        if irq {
-            let _ = d.icv.raise(bank, bit);
-        } else {
-            d.icv.lower(bank, bit);
-        }
-        let (bank, bit) = wiring::CASCADE_FIQ;
-        if fiq {
-            let _ = d.ficv.raise(bank, bit);
-        } else {
-            d.ficv.lower(bank, bit);
-        }
-        let mut lines = 0;
-        if d.icv.line() {
-            lines |= ngfxe_cpu_arm::IRQ_LINE.0;
-        }
-        if d.ficv.line() {
-            lines |= ngfxe_cpu_arm::FIQ_LINE.0;
-        }
+        let active = (d.ctsi.irq_active(), d.ctsi.ctsi.fiq_active());
+        let lines = cascade(active, &mut d.icv, &mut d.ficv);
         self.lines_stale = false;
-        ngfxe_emu_core::IrqInputs(lines)
+        self.seen.mcu = Some(crate::marks::mcu_of(d));
+        lines
+    }
+
+    /// Whether [`Fab::lines`] would show the core a line up, with nothing worked into the controllers: for a batch that
+    /// ends before the step in which they are.
+    pub(crate) fn lines_would_wake(&self) -> bool {
+        self.lines_peek().0 != 0
+    }
+
+    /// The lines [`Fab::lines`] would give the core, with nothing worked into the controllers.
+    pub(crate) fn lines_peek(&self) -> ngfxe_emu_core::IrqInputs {
+        let d = &*self.d;
+        let active = (d.ctsi.irq_active(), d.ctsi.ctsi.fiq_active());
+        cascade(active, &mut d.icv.clone(), &mut d.ficv.clone())
     }
 
     /// The device phase at the context's `now`, skipped inside the quiet window unless forced or a model was touched:
     /// the blocks tick in order, each raise applied before the next, then the scheduler's due events, then the next
-    /// quiet window.
+    /// quiet window, then the stale marks of what moved since the cores took their inputs in (`crate::marks`; all of
+    /// them without the switch).
     pub(crate) fn device_phase(&mut self, forced: bool) {
         let now = self.cx.now;
         if !forced && now < self.quiet_until && !self.cx.fx.touched() {
             return;
         }
+        if core::mem::take(&mut self.grid_point) && !forced && self.grid_is_light() {
+            return;
+        }
+        // something falls due, or the phase is forced: its ticks act, and every due is worked out again (`crate::dues`)
+        if forced || now >= self.quiet_until || self.cx.sched.next() <= now || self.moved_falls_due(now) {
+            self.dues.all_stale();
+        }
+        self.ends.phase(forced, now >= self.quiet_until);
         for p in &mut self.d.pll {
             p.tick(now);
         }
@@ -570,7 +866,17 @@ impl Fab {
                 regevent: (),
                 resetpath: (),
             };
+            let edges = self.d.ctsi.ctsi.edges_done;
+            // the input edges the quiet window passed over, as their own ticks would have taken them (`crate::levers`)
+            if self.levers.ctsi_edges {
+                self.d.ctsi.ctsi.settle(now, &mut self.cx.fx, &mut ports);
+            }
             self.d.ctsi.ctsi.tick(now, &mut self.cx.fx, &mut ports);
+            // an input edge taken may have started the timing engine, whose events its next acting tick then counts
+            // (`crate::dues`)
+            if self.d.ctsi.ctsi.edges_done != edges {
+                self.dues.stale |= crate::dues::block::CTSI;
+            }
         }
         self.drain();
         self.d.uem.tick_rtc(&mut self.cx);
@@ -586,6 +892,7 @@ impl Fab {
                 ports: UemPeers {
                     simif: &mut d.simif,
                     card: d.card.as_deref_mut(),
+                    pack: d.pack,
                     probe: self.obs.probe.get_mut(),
                 },
                 gauge: d.zocus.as_mut(),
@@ -608,7 +915,11 @@ impl Fab {
         self.drain();
         self.d.accif.tick(&mut self.cx.fx, now);
         self.drain();
+        self.ir_transfers();
+        self.bt_tick(now);
         self.radio_tick(now);
+        // the radio's paths hear and send up to now in every phase, which moves its due (`crate::dues`)
+        self.dues.stale |= crate::dues::block::RADIO;
         self.codec_tick(now);
         let t = Time(ticks(now));
         for k in 0..self.d.counters.len() {
@@ -618,11 +929,26 @@ impl Fab {
                 self.drain();
             }
         }
+        self.camera_tick(now);
+        let waited = self.d.waits_for_tearing();
+        if self.d.tearing.advance(waited, now, crate::TIME_BASE.step_hz()) {
+            let (bank, bit) = wiring::TEARING_LINE;
+            self.d.raise(wiring::icv(bank as u16, bit as u16));
+        }
+        if self.d.slot.is_some() {
+            self.card_tick(now);
+        }
         self.run_due();
         let _ = self.cx.fx.take_touched();
         self.quiet_until = self.tick_due();
-        self.lines_stale = true;
-        self.levers.dsp_stale = true;
+        let (mcu, dsps) = if self.levers.phase_marks {
+            crate::marks::moved(&self.seen, &self.d, self.levers.phase_rows)
+        } else {
+            (true, true)
+        };
+        self.lines_stale |= mcu;
+        self.levers.dsp_stale |= dsps;
+        self.ends.marked(mcu, dsps);
         self.take_trace();
     }
 
@@ -648,7 +974,8 @@ impl Fab {
     }
 
     /// Ends the codec interface's frames due by `now`: each frame's words go to the mixer in clips (`crate::codec`), a
-    /// pair's lone word is dropped, and `HW_AudioInt` is raised. No microphone is modelled: its words are silence.
+    /// pair's lone word is dropped, the microphone's next sample goes in through the power chip's microphone path
+    /// (`ngfxe_ip_upp::uif::codec::mic_word`, silence while the path is off), and `HW_AudioInt` is raised.
     ///
     /// The interface runs while started (`UIFCRCR`'s run bits, set by the A-DSP), whatever the power chip's converters
     /// do, unlike the UPP's (`ngfxe_ip_upp::uif::codec`, \[S\]): the codec model sees the sound's path always on and
@@ -657,10 +984,23 @@ impl Fab {
     /// frame; gated by the converter, key tones started after the MCU had ended them and were not heard; free-running,
     /// they sound for ~120 ms from ~2.1 M steps after the press.\]
     fn codec_tick(&mut self, now: u64) {
+        let audio = self.d.uem.codec_control();
+        // the volume the phone's writes set, against its defaults
+        let gain = ngfxe_pmic_uem::level::volume_q16(&self.d.volume, self.d.uem.sound_out());
         while self.d.codec.due() <= now {
             let at = self.d.codec.due();
             self.d.stereo.end_frame();
-            if let Some(clip) = self.d.codec.end_frame(0) {
+            let d = &*self.d;
+            let mut heard = [0i16];
+            if d.mic.is_live() {
+                d.mic.read_heard(at, 0, &mut heard);
+            } else {
+                d.mic
+                    .read(u32::try_from(d.codec.mic_sample()).unwrap_or(u32::MAX), &mut heard);
+            }
+            let word = ngfxe_ip_upp::uif::codec::mic_word(heard[0], audio);
+            if let Some(mut clip) = self.d.codec.end_frame(word) {
+                ngfxe_pmic_uem::level::scale(&mut clip, gain);
                 // a full queue refuses the clip and counts it
                 let _ = self
                     .d
@@ -669,7 +1009,6 @@ impl Fab {
             }
             self.d.raise(wiring::UIF_CODEC);
         }
-        let audio = self.d.uem.codec_control();
         self.d
             .codec
             .set_paths(now, true, audio & ngfxe_pmic_uem::audio::MIC_ON != 0);
@@ -685,6 +1024,7 @@ impl Fab {
                     let mut peers = UemPeers {
                         simif: &mut d.simif,
                         card: d.card.as_deref_mut(),
+                        pack: d.pack,
                         probe: None,
                     };
                     d.uem.wdog_service(cx, &mut peers);
@@ -697,27 +1037,64 @@ impl Fab {
         self.drain();
     }
 
-    /// The earliest due of the models and the scheduler, in node ticks.
-    pub(crate) fn tick_due(&self) -> u64 {
-        let d = &self.d;
+    /// The earliest due of the models and the scheduler, in node ticks: each block's worked out again where it may have
+    /// moved since the last time, else as kept (`crate::dues`); every one with the switch off.
+    pub(crate) fn tick_due(&mut self) -> u64 {
+        use crate::dues::{BLOCKS_N, block};
+        let moved = core::mem::take(&mut self.d.due_moved);
+        let kept = core::mem::take(&mut self.dues.stale) | moved;
+        let stale = if self.dues.on { kept } else { block::ALL };
+        self.dues.n_weighed[usize::from(stale != block::ALL)] += 1;
         let mut due = u64::MAX;
-        for p in &d.pll {
-            due = due.min(p.tick_due());
-        }
-        due = due.min(d.ctsi.ctsi.tick_due());
-        due = due.min(d.uem.tick_due());
-        due = due.min(d.uif.cbus.tick_due(self.cx.fx.in_callback()));
-        due = due.min(d.uif.tick_due(None::<&ngfxe_ip_upp::uif::NoCamera>));
-        due = due.min(d.accif.tick_due());
-        due = due.min(d.codec.due());
-        due = due.min(d.radio_due());
-        for c in &d.counters {
-            let t = c.next_due();
-            if !t.is_never() {
-                due = due.min(t.0.div_ceil(TPS));
-            }
+        for k in 0..BLOCKS_N {
+            let moved = stale & (1 << k) != 0;
+            let worked = (moved || self.dues.check).then(|| self.block_due(k));
+            due = due.min(self.dues.take(k, worked, moved));
         }
         due.min(self.cx.sched.next())
+    }
+
+    /// The due of block `k`, by its index in `crate::dues::block`, in node ticks.
+    fn block_due(&self, k: usize) -> u64 {
+        let d = &self.d;
+        match k {
+            0 => d.pll.iter().map(|p| p.tick_due()).min().unwrap_or(u64::MAX),
+            // the CTSI's next acting tick, or every input edge of its sleep clock (`crate::levers::CTSI_EDGES`)
+            1 if self.levers.ctsi_edges => d.ctsi.ctsi.acting_due(),
+            1 => d.ctsi.ctsi.tick_due(),
+            2 => d.uem.tick_due(),
+            3 => d.uif.cbus.tick_due(self.cx.fx.in_callback()),
+            4 => d.uif.tick_due(None::<&ngfxe_ip_upp::uif::NoCamera>),
+            5 => d.accif.tick_due(),
+            6 => d.codec.due(),
+            7 => d.radio_due(),
+            8 => d.tearing.due(),
+            9 => d.camera.as_deref().map_or(u64::MAX, crate::camera::CameraPins::due),
+            10 => d.bt.as_deref().map_or(u64::MAX, |bt| {
+                let p = bt.pins;
+                bt.due((d.pup.out(p.reset), d.pup.out(p.wake), d.pup.out(p.rts)))
+            }),
+            11 => d.slot.as_deref().map_or(u64::MAX, |s| s.run.due()),
+            12 => d
+                .counters
+                .iter()
+                .map(|c| c.next_due())
+                .filter(|t| !t.is_never())
+                .map(|t| t.0.div_ceil(TPS))
+                .min()
+                .unwrap_or(u64::MAX),
+            _ => u64::MAX,
+        }
+    }
+
+    /// Whether a block an access since the last phase reached falls due by `now`: its tick acts in this phase, and what
+    /// it moves may move any other block's due (`crate::dues`). True where every due is to be worked out anyway.
+    fn moved_falls_due(&self, now: u64) -> bool {
+        let moved = self.d.due_moved | self.dues.stale;
+        if !self.dues.on || moved == crate::dues::block::ALL {
+            return true;
+        }
+        (0..crate::dues::BLOCKS_N).any(|k| moved & (1 << k) != 0 && self.block_due(k) <= now)
     }
 
     /// The die's reset: every block to its reset, the latch blocks forgotten, the trace window left alone.
@@ -736,6 +1113,9 @@ impl Fab {
         Device::reset(&mut d.pup, kind, &mut self.cx);
         Device::reset(&mut d.simif, kind, &mut self.cx);
         Device::reset(&mut d.accif, kind, &mut self.cx);
+        if let Some(bt) = d.bt.as_deref_mut() {
+            bt.reset_state();
+        }
         Device::reset(&mut d.sti, kind, &mut self.cx);
         d.latch.reset_state();
         for k in 0..2 {
@@ -744,6 +1124,8 @@ impl Fab {
             Device::reset(&mut d.api[k], kind, &mut self.cx);
             Device::reset(&mut d.rhea[k], kind, &mut self.cx);
         }
+        Device::reset(&mut d.xfer, kind, &mut self.cx);
+        d.hwe.reset_state();
         Device::reset(&mut d.dsptimer, kind, &mut self.cx);
         Device::reset(&mut d.dspsio, kind, &mut self.cx);
         Device::reset(&mut d.funcif, kind, &mut self.cx);
@@ -762,6 +1144,10 @@ impl Fab {
             Device::reset(g, kind, &mut self.cx);
         }
         Device::reset(&mut d.mmc, kind, &mut self.cx);
+        if let Some(s) = d.slot.as_deref_mut() {
+            s.run.reset();
+        }
+        d.card_supply();
         Device::reset(&mut d.ccp, kind, &mut self.cx);
         Device::reset(&mut d.dif, kind, &mut self.cx);
         d.codec.reset();
@@ -776,6 +1162,10 @@ impl Fab {
             c.rx.n_staged = 0;
         }
         d.radio.resample(&d.pup);
+        // as is the camera's shutdown line: low
+        if let Some(c) = d.camera.as_deref_mut() {
+            c.follow(&mut d.pup, &mut self.cx.fx);
+        }
         for l in &mut d.latches {
             Device::reset(l, kind, &mut self.cx);
         }
@@ -788,6 +1178,8 @@ impl Fab {
         self.d.nor.reset(&mut self.cx.fx);
         self.drain();
         self.quiet_until = 0;
+        self.dues.all_stale();
+        self.grid_point = false;
         self.lines_stale = true;
         self.levers.dsp_stale = true;
     }
@@ -807,6 +1199,15 @@ impl Fab {
             i.dsp_shared,
         ] {
             self.stores.bytes_mut(id).fill(0);
+        }
+        self.code.changed();
+    }
+
+    /// Takes the writes into the marked code pages ([`crate::code`]); one test where nothing was written.
+    #[inline]
+    pub(crate) fn note_code(&mut self) {
+        if self.stores.has_hits() {
+            self.code.note(&mut self.stores);
         }
     }
 
@@ -897,6 +1298,9 @@ impl ArmBus for Fab {
             2 => Width::W16,
             _ => Width::W32,
         };
+        if self.watch.mode != WatchMode::Off {
+            return self.watched_read(pa, w);
+        }
         self.view.read_plain(&self.stores, pa, w)
     }
 
@@ -907,7 +1311,18 @@ impl ArmBus for Fab {
             2 => Width::W16,
             _ => Width::W32,
         };
+        if self.watch.mode != WatchMode::Off {
+            return self.watched_write(pa, w, value);
+        }
         self.plain_store() && self.view.write_plain(&mut self.stores, pa, w, value)
+    }
+
+    /// In a stretch, the node's clock goes to the instruction's step (the stretch module).
+    #[inline(always)]
+    fn instruction_ends(&mut self, end: impl FnOnce() -> Time) {
+        if self.long {
+            self.step_of(end());
+        }
     }
 
     /// A translation table word for the MMU's walk, read as the shared default reads it but not counted among the
@@ -916,10 +1331,18 @@ impl ArmBus for Fab {
     /// walk more after a load moved `n_reads`, the only byte that differed 4 M steps on\].
     fn table_read(&mut self, pa: u32) -> Data {
         let reads = self.view.counters().n_reads;
+        // the walk is the MMU's, never watched; in a lead it may not leave the plain path
+        let mode = core::mem::take(&mut self.watch.mode);
         let d = match self.read_plain(pa, 4) {
             Some(v) => Data::ok(v),
+            None if mode == WatchMode::Lead => {
+                self.lead_refusals.note(3, pa);
+                self.watch.foul = true;
+                Data::ok(0)
+            }
             None => self.read32(pa, &Origin::default()),
         };
+        self.watch.mode = mode;
         self.view.counters_mut().n_reads = reads;
         d
     }
@@ -953,6 +1376,13 @@ impl ArmBus for Fab {
     }
 
     fn fetch_fault_source(&mut self, pa: u32, size: u8, ctx: &Origin, out: &mut SourceBuf) {
+        // a lead's fetch that faults is not kept: nothing is asked of the devices, and no stop is raised
+        if self.watch.mode == WatchMode::Lead {
+            self.lead_refusals.note(4, pa);
+            self.watch.foul = true;
+            out.set("a fetch in the MCU's lead");
+            return;
+        }
         let ac = self.cpu_ac(ctx);
         if pa.wrapping_sub(map::ROM_BASE) < crate::build::ROM_BYTES {
             self.rom_fetch(pa, ctx);

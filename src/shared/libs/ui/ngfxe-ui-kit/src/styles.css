@@ -462,6 +462,36 @@
   transition: revert-layer;
 }
 
+/* a toast's icon on its words' first line, however many lines they take (sonner centres it on all of them): at the
+   top of their row, down by half of what the line has over the icon's 1rem; in a bar's band, one line, centred on it
+   as the words are. Its words, as a dialog's, end on a line of more than one word (`text-wrap: pretty`) */
+.toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"] > [data-icon] {
+  align-self: flex-start;
+  margin-block-start: calc((var(--text-body--line-height) - 1rem) / 2);
+}
+
+.toast-lane-compact[data-sonner-toaster] [data-sonner-toast][data-styled="true"] > [data-icon] {
+  align-self: center;
+  margin-block-start: 0;
+}
+
+.toaster[data-sonner-toaster] [data-sonner-toast] [data-content] {
+  text-wrap: pretty;
+}
+
+/* a toast with its buttons (*Dismiss*, an action): beside its words where they keep a column of 16rem, else under
+   them at the end, so the words are never squeezed into a narrow column beside the buttons (a lane measures the
+   toast as laid out, its buttons' row too). The words never leave their icon's line: their column asks at most what
+   the line has beside the icon */
+.toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:has(> [data-button]) {
+  flex-wrap: wrap;
+  row-gap: 0.5rem;
+}
+
+.toaster[data-sonner-toaster] [data-sonner-toast][data-styled="true"]:has(> [data-button]) > [data-content] {
+  flex: 1 1 min(16rem, 100% - 2rem);
+}
+
 /* a menu's title given the focus back as its menu closes after a pointer's choice shows no ring: the focus came by
    script from a row the pointer chose, which the browser would ring; a key brings the ring back (`./open-focus.ts`'s
    `data-input`). Unlayered, over the controls' own ring */
@@ -543,6 +573,24 @@
   max-height: var(--toast-room);
   padding-block: 0.375rem;
   --toast-close-top: calc(0.375rem + (var(--text-body--line-height) - var(--toast-close)) / 2);
+}
+
+/* a toast standing on a lane's foot (just above a phone's bar) comes and goes where it stands, fading: sonner slides
+   it in from under its foot and out under it, over the bar's controls, where a press meant for View or Menu would be
+   the toast's (a toast is made anew, sliding in, each time it moves between sonner's places, as a sheet opens and
+   closes) */
+.toast-lane[data-sonner-toaster][data-y-position="bottom"] [data-sonner-toast] {
+  --y: translateY(0);
+}
+
+/* a toast over the bar's row (in its band, or across the bar where no lane on the stage is clear): a press outside its
+   own buttons (its close, action, Dismiss) is the bar's, so View and Menu answer while it shows */
+.toast-over-bar[data-sonner-toaster] [data-sonner-toast] {
+  pointer-events: none;
+}
+
+.toast-over-bar[data-sonner-toaster] [data-sonner-toast] :is(button, a) {
+  pointer-events: auto;
 }
 
 /* toasts on an upright phone-shaped window (`phone-upright`): sonner's own layout for a narrow window, across it under

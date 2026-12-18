@@ -8,16 +8,19 @@
 //! Each list pairs inputs with the Rust's answers: [`Manifest::read`] (`manifests`), [`Row::of`] (`fits`),
 //! [`offer::offer`] (`catalogues`), [`verify::check_stamp`] (`stamps`), [`verify::open_image`] (`opens`), the size
 //! and progress texts, the die cache's paths, [`Source`] (`sources`, `resolves`), and [`listing::read`] with
-//! [`listing::add_part`] (`listings`). A refusal that ends in serde's words keeps only its start (`prefix`).
+//! [`listing::add_part`] (`listings`); and the same of dies of more than one medium (`media`), judged by their lay's own
+//! pair ([`ours`]). A refusal that ends in serde's words keeps only its start (`prefix`).
 //!
 //! Every input is synthetic: no real product, no firmware byte (the dies are patterns).
 
 use ngfxe_digest::{base64, sha256_hex};
 use serde_json::{Value, json};
 
-use ngfxe_images::listing::{self, entry_of};
-use ngfxe_images::manifest::{Blob, GZIP, Image, Manifest, Producer, Remote, file_name, image_id, stamp_name};
-use ngfxe_images::offer::{self, Local, Row, This};
+use ngfxe_images::listing::{self, Reads, entry_of, media_part};
+use ngfxe_images::manifest::{
+    Blob, GZIP, Image, Manifest, Medium, Producer, Remote, file_name, image_id, medium_file_name, stamp_name,
+};
+use ngfxe_images::offer::{self, Lay, Local, Ours, Row, This};
 use ngfxe_images::source::{Location, Source};
 use ngfxe_images::verify::{self, STAMP_SCHEMA};
 use ngfxe_images::{cache, gzip};
@@ -53,6 +56,7 @@ fn cases() -> Value {
         "sources": sources(),
         "resolves": resolves(),
         "listings": listings(),
+        "media": media(),
         "registry": ngfxe_signing::REGISTRY,
     })
 }
@@ -92,7 +96,47 @@ fn image(build: &str) -> Image {
             mirrors: Vec::new(),
         }),
         notes: String::new(),
+        media: Vec::new(),
+        procedure: String::new(),
     }
+}
+
+/// What the cases of dies of more than one medium are judged by: [`THIS`], and a lay's own pair.
+fn ours() -> Ours {
+    Ours {
+        this: THIS,
+        lays: vec![Lay {
+            procedure: "test-lay".to_owned(),
+            by: This {
+                factory: 7,
+                machine_behaviour: 9,
+            },
+        }],
+    }
+}
+
+/// An entry of a synthetic build with a NAND beside its NOR, made by that lay.
+fn two_media(build: &str) -> Image {
+    let mut i = made_by(image(build), 7, 9);
+    if let Some(s) = &mut i.stamp {
+        s.url = stamp_name(&i.id);
+    }
+    i.media = vec![Medium {
+        name: "final.nand".to_owned(),
+        image: Blob {
+            size: 2 << 20,
+            sha256: sha256_hex(format!("nand {build}").as_bytes()).to_string(),
+        },
+        file: Remote {
+            url: medium_file_name(&i.id, "nand"),
+            encoding: Some(GZIP.to_owned()),
+            size: 250_000,
+            sha256: sha256_hex(format!("nand file {build}").as_bytes()).to_string(),
+            mirrors: Vec::new(),
+        },
+    }];
+    i.procedure = "test-lay".to_owned();
+    i
 }
 
 /// The entry with another factory revision or machine behaviour (its id and file name follow).
@@ -471,7 +515,7 @@ fn catalogue_case(name: &str, manifest: &str, m: &Manifest, local: &[(&str, Loca
             .find(|(id, _)| *id == img.id)
             .map_or(Local::Absent, |(_, l)| l.clone())
     };
-    let groups = offer::offer(m, THIS, &judge);
+    let groups = offer::offer(m, &THIS.into(), &judge);
     json!({
         "name": name,
         "manifest": manifest,
@@ -786,8 +830,14 @@ fn flash(build: &str) -> Value {
 
 /// One listing case: the text, its parts (URL and text), and what reading them gives.
 fn listing_case(name: &str, text: &str, parts: &[(&str, String)]) -> Value {
+    listing_read(name, text, parts, &[])
+}
+
+/// The same, by a reader that runs `lays` beside.
+fn listing_read(name: &str, text: &str, parts: &[(&str, String)], lays: &[Lay]) -> Value {
+    let reads = Reads { version: "0.1.0", lays };
     let parts_json: Vec<Value> = parts.iter().map(|(u, t)| json!({ "url": u, "text": t })).collect();
-    match listing::read(text.as_bytes(), "0.1.0") {
+    match listing::read(text.as_bytes(), reads) {
         Err(e) => {
             // only the refusal's start: `prefix`
             let prefix = e.not_json();
@@ -800,9 +850,9 @@ fn listing_case(name: &str, text: &str, parts: &[(&str, String)]) -> Value {
             json!({ "name": name, "text": text, "parts": parts_json, "version": "0.1.0", "error": error, "prefix": prefix })
         }
         Ok(mut l) => {
-            for p in l.parts() {
+            for p in l.parts(reads) {
                 let said = match parts.iter().find(|(u, _)| *u == p.url) {
-                    Some((_, t)) => listing::add_part(&mut l, &p, t.as_bytes(), "0.1.0").err(),
+                    Some((_, t)) => listing::add_part(&mut l, &p, t.as_bytes(), reads).err(),
                     None => Some(format!("the registry's part `{}`: not there", p.url)),
                 };
                 l.skipped.extend(said);
@@ -812,7 +862,7 @@ fn listing_case(name: &str, text: &str, parts: &[(&str, String)]) -> Value {
                     "name": i.name, "sequence": i.sequence, "terms": i.terms, "takedown": i.takedown,
                     "homepage": i.homepage, "publisher": i.publisher.as_ref().map(|p| p.name.clone()),
                     "signing": i.signing.as_ref().map(|s| s.key.clone()),
-                    "parts": l.parts().iter().map(|p| p.url.clone()).collect::<Vec<_>>(),
+                    "parts": l.parts(reads).iter().map(|p| p.url.clone()).collect::<Vec<_>>(),
                 })
             });
             json!({
@@ -976,6 +1026,229 @@ fn listings() -> Vec<Value> {
         "a manifest of today's format",
         &manifest_of(vec![image("ab12-0100")]).to_json(),
         &[],
+    ));
+    out
+}
+
+/// The cases of dies of more than one medium.
+fn media() -> Value {
+    let img = two_media("ab12-0300");
+    let older = {
+        let mut i = img.clone();
+        i.factory = 6;
+        i
+    };
+    let rows: Vec<Value> = [(&img, Local::Absent), (&older, Local::Other { sha256: "e".repeat(64) })]
+        .into_iter()
+        .map(|(i, l)| json!({ "image": i, "local": l, "is": row_json(&Row::of(i, ours().of(i), l.clone())) }))
+        .collect();
+    let m = &img.media[0];
+    json!({
+        "ours": ours(),
+        // the factory's folder, where such a die goes whatever its lay's revision
+        "folder": ngfxe_emu_proto::FACTORY_REV,
+        "rows": rows,
+        "path": {
+            "image": img,
+            "die": cache::image_die(&img),
+            "stamp": cache::image_stamp(&img),
+            "medium": cache::image_medium(&img, m),
+            "partial": cache::partial(&img),
+            "medium_partial": cache::medium_partial(&img, m),
+        },
+        "stamps": media_stamps(),
+        "opens": media_opens(),
+        "listings": media_listings(),
+    })
+}
+
+/// Stamps of a die of two media: its own, and each that names other media than the entry's; the entry held once.
+fn media_stamps() -> Value {
+    let mut img = two_media("ab12-0300");
+    img.stamp = None;
+    let nand = json!({
+        "slot": "soc.nand",
+        "image": { "size": img.media[0].image.size, "sha256": img.media[0].image.sha256 },
+    });
+    let mut bare = nand.clone();
+    bare["slot"] = json!("nand");
+    let mut other = nand.clone();
+    other["image"]["sha256"] = json!("0".repeat(64));
+    let mut size = nand.clone();
+    size["image"]["size"] = json!(1);
+    let mut slot = nand.clone();
+    slot["slot"] = json!("soc.sram");
+    let cases: Vec<Value> = [
+        ("the stamp of the entry", json!([nand])),
+        ("a medium named without its chip", json!([bare])),
+        ("no list of media", Value::Null),
+        ("an empty list of media", json!([])),
+        ("another NAND", json!([other])),
+        ("a NAND of another size", json!([size])),
+        ("another medium", json!([slot])),
+        ("a medium more than the entry's", json!([nand, slot])),
+        ("a list of media that is not one", json!({ "soc.nand": nand })),
+    ]
+    .into_iter()
+    .map(|(name, list)| {
+        let text = stamp_text(&img, |v| {
+            if !list.is_null() {
+                v["die"]["media"] = list;
+            }
+        });
+        let mut c = stamp_case(name, &img, &text);
+        if let Some(o) = c.as_object_mut() {
+            o.remove("image");
+        }
+        c
+    })
+    .collect();
+    json!({ "image": img, "cases": cases })
+}
+
+/// A medium's member opened, and one that is not its.
+fn media_opens() -> Vec<Value> {
+    let nand = die_like(900);
+    let gz = gzip::gzip(&nand);
+    let mut m = two_media("ab12-0300").media.remove(0);
+    (m.image.size, m.image.sha256) = (nand.len() as u64, sha256_hex(&nand).to_string());
+    (m.file.size, m.file.sha256) = (gz.len() as u64, sha256_hex(&gz).to_string());
+    let mut tampered = gz.clone();
+    tampered[30] ^= 0x10;
+    let mut wrong = m.clone();
+    wrong.image.sha256 = "0".repeat(64);
+    [
+        ("the member", &m, gz.clone()),
+        ("the medium, inflated on the way", &m, nand),
+        ("the member with a byte changed", &m, tampered),
+        ("a member that is not the entry's medium", &wrong, gz),
+    ]
+    .into_iter()
+    .map(|(name, m, got)| {
+        let (is, error) = match verify::open_medium(m, &got) {
+            Ok(d) => (json!(sha256_hex(&d).to_string()), Value::Null),
+            Err(e) => (Value::Null, json!(e.to_string())),
+        };
+        json!({ "name": name, "medium": m, "got": base64(&got), "is": is, "error": error })
+    })
+    .collect()
+}
+
+/// An index with dies of two media in their part: read without their lay, with it, and with every way an entry is
+/// skipped.
+fn media_listings() -> Vec<Value> {
+    let lays = ours().lays;
+    let entry = |img: &Image| entry_of(img, "2026-11-04T09:00:00Z");
+    let with_part = |entries: Vec<Value>| {
+        let text = format!("{}\n", json!({ "schema": "ngfxe.registry.part/1", "entries": entries }));
+        let sha256 = sha256_hex(text.as_bytes()).to_string();
+        let part = json!({
+            "url": format!("part-{sha256}.json"), "size": text.len(), "sha256": sha256, "kinds": ["flash-image/2"],
+        });
+        (
+            index_text(vec![flash("ab12-0100")], |v| v["parts"] = json!([part])),
+            text,
+            sha256,
+        )
+    };
+    let two = two_media("ab12-0300");
+    let (part, text) = media_part(&[entry(&two)]).unwrap_or_default();
+    let index = index_text(vec![flash("ab12-0100")], |v| v["parts"] = json!([part]));
+    let url = part.url.as_str();
+    let mut out = vec![
+        listing_read(
+            "a reader without the lay asks for no part",
+            &index,
+            &[(url, text.clone())],
+            &[],
+        ),
+        listing_read("a die of two media in its part", &index, &[(url, text.clone())], &lays),
+        listing_read(
+            "the part with a byte changed",
+            &index,
+            &[(url, text.replacen('2', "3", 1))],
+            &lays,
+        ),
+        listing_read(
+            "a die of two media among the index's own entries",
+            &index_text(vec![serde_json::to_value(entry(&two)).unwrap_or(Value::Null)], |_| {}),
+            &[],
+            &lays,
+        ),
+    ];
+    let edit = |build: &str, f: &dyn Fn(&mut Value)| {
+        let mut v = serde_json::to_value(entry(&two_media(build))).unwrap_or(Value::Null);
+        // its optional words go: the file holds every case whole
+        for at in [
+            "/notice",
+            "/version",
+            "/data/firmware_date",
+            "/data/board_title",
+            "/data/made",
+        ] {
+            if let Some(field) = v.pointer_mut(at) {
+                *field = Value::Null;
+            }
+        }
+        if let Some(o) = v.as_object_mut() {
+            o.retain(|_, x| !x.is_null());
+        }
+        if let Some(d) = v["data"].as_object_mut() {
+            d.retain(|_, x| !x.is_null());
+        }
+        f(&mut v);
+        v
+    };
+    let drop_at = |v: &mut Value, i: usize| {
+        if let Some(f) = v["files"].as_array_mut() {
+            f.remove(i);
+        }
+    };
+    // a file of a role no reader knows yet, marked so
+    let add_state = |v: &mut Value, optional: Value| {
+        if let Some(f) = v["files"].as_array_mut() {
+            f.push(json!({
+                "role": "state", "path": "s.gz", "size": 9, "sha256": "9".repeat(64), "type": "application/gzip",
+                "optional": optional,
+            }));
+        }
+    };
+    let bad = vec![
+        edit("ab12-0301", &|v| v["files"][1]["role"] = json!("later")),
+        edit("ab12-0302", &|v| drop_at(v, 1)),
+        edit("ab12-0303", &|v| drop_at(v, 2)),
+        edit("ab12-0304", &|v| v["files"][1]["name"] = json!("final.nor")),
+        edit("ab12-0305", &|v| {
+            if let Some(f) = v["files"][1].as_object_mut() {
+                f.remove("encoding");
+                f.remove("unpacked");
+            }
+        }),
+        edit("ab12-0306", &|v| v["data"]["procedure"] = Value::Null),
+        edit("ab12-0307", &|v| v["data"]["procedure"] = json!("other-lay")),
+        edit("ab12-0308", &|v| {
+            let again = v["files"][1].clone();
+            if let Some(f) = v["files"].as_array_mut() {
+                f.insert(1, again);
+            }
+        }),
+        edit("ab12-0309", &|v| {
+            v["files"][1]["unpacked"]["size"] = json!((64u64 << 20) + 1)
+        }),
+        edit("ab12-0310", &|v| v["requires"]["ngfxe"] = json!("99.0.0")),
+        edit("ab12-0311", &|v| v["kind"] = json!("flash-image/3")),
+        edit("ab12-0312", &|_| {}),
+        edit("ab12-0313", &|v| add_state(v, json!(true))),
+        edit("ab12-0314", &|v| add_state(v, json!(false))),
+        edit("ab12-0315", &|v| add_state(v, json!("yes"))),
+        edit("ab12-0316", &|v| v["files"][1]["optional"] = json!(true)),
+    ];
+    let (index, text, sha) = with_part(bad);
+    out.push(listing_read(
+        "every way a die of two media is skipped",
+        &index,
+        &[(&format!("part-{sha}.json"), text)],
+        &lays,
     ));
     out
 }

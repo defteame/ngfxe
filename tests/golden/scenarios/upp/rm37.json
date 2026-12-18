@@ -18,18 +18,18 @@
   "rm37-0440"
  ],
  "_dies": {
-  "nhl4jx-v0541": "0e39c8fa1373541aef9a11a7f8f530aa7653c33190a97215ca1a238421986595",
-  "rm37-0310": "a10d7a439849daf4ac0492fb9ecb243b7ac290720b89560e35e9644be847faaf",
-  "rm37-0410": "4aa2b2c6ed7e2f67dd732b216382a904d0d409dcf7f8810df83103c9953b7ed2",
-  "rm37-0420": "6c3c11345a485e6d90b45faa91f7298c0401848a0b797d5de76f059cfec14415",
-  "rm37-0440": "c855a32a2ed7c21b6e9a05abd79c29c4593ee9684063e0468f1f631e559c36c5"
+  "nhl4jx-v0541": "7ff62994bfacfe6589b9910a3ebe9b8d38e0f5010a3d0f9c4d698875077e8326",
+  "rm37-0310": "fe76c5649afe1d334b28bf449940aa883e8cb0abfd47d4438f4ff2e1bd0ccedb",
+  "rm37-0410": "d18721d055dd89b39da613db617c3d4074d1a9a9a58412d96130ee1549b07c6d",
+  "rm37-0420": "478c0233abc14f242b783a7a4d2a075218d04fc53187d7f0d1a32bc2d4757957",
+  "rm37-0440": "e93406ee505b1ba7db8a1888075847f49d1a0182dea3f3ab74f8e46411fd89ad"
  },
  "_behaviour": {
-  "nhl4jx-v0541": 31,
-  "rm37-0310": 31,
-  "rm37-0410": 31,
-  "rm37-0420": 31,
-  "rm37-0440": 31
+  "nhl4jx-v0541": 34,
+  "rm37-0310": 34,
+  "rm37-0410": 34,
+  "rm37-0420": 34,
+  "rm37-0440": 34
  },
  "accessory-plug": {
   "rm37-0440": {
@@ -716,31 +716,26 @@
    "camera-item": [
     "532B3637F6654ED6"
    ],
-   "camera-modes": [
-    "0A748B7201E79CF0"
-   ],
-   "idle": [
-    "5E0FDF4BCF8F7741"
-   ],
-   "menu": [
-    "78EF98BC6CA7A687"
-   ]
-  },
-  "nhl4jx-v0541": {
    "camera-item-after": [
     "532B3637F6654ED6"
    ],
-   "camera-modes-after": [
+   "camera-modes": [
     "0A748B7201E79CF0"
    ],
-   "folders": [
-    "6B3031D870A0F0CF"
+   "camera-modes-after": [
+    "0A748B7201E79CF0"
    ],
    "gallery": [
     "C9C965B1BC4B5704"
    ],
    "gallery-item": [
     "A1AF85856DC085E1"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "78EF98BC6CA7A687"
    ],
    "photo": [
     "E799B3B17BBD3326"
@@ -753,6 +748,11 @@
    ],
    "photos": [
     "82DEC3029B42D9A9"
+   ]
+  },
+  "nhl4jx-v0541": {
+   "folders": [
+    "6B3031D870A0F0CF"
    ],
    "viewfinder": [
     "2061283E45A10D65"
@@ -762,143 +762,47 @@
    ]
   },
   "rm37-0310": {
-   "camera-item-after": [
-    "D692FE8F4DA3B2BE"
-   ],
-   "camera-modes-after": [
-    "6B396AE190125958"
-   ],
    "folders": [
-    "FADF48D22C4275EF"
-   ],
-   "gallery": [
-    "17D19A7DD91BECC4"
-   ],
-   "gallery-item": [
-    "82758DAFB2E39CAD"
-   ],
-   "photo": [
-    "CE00F6B8F053488E"
-   ],
-   "photo-open": [
-    "07F0AEE5059B34FA"
-   ],
-   "photo-options": [
-    "426BBAF9E042E3BC"
-   ],
-   "photos": [
-    "632F1A20ADEFD319"
+    "6CE3ACCDCA01BA5B"
    ],
    "viewfinder": [
     "2D358032259E31D9"
    ],
    "viewfinder-after": [
-    "7B279A08411C266D"
+    "2D358032259E31D9"
    ]
   },
   "rm37-0410": {
-   "camera-item-after": [
-    "D692FE8F4DA3B2BE"
-   ],
-   "camera-modes-after": [
-    "6B396AE190125958"
-   ],
    "folders": [
-    "FADF48D22C4275EF"
-   ],
-   "gallery": [
-    "17D19A7DD91BECC4"
-   ],
-   "gallery-item": [
-    "82758DAFB2E39CAD"
-   ],
-   "photo": [
-    "CE00F6B8F053488E"
-   ],
-   "photo-open": [
-    "07F0AEE5059B34FA"
-   ],
-   "photo-options": [
-    "426BBAF9E042E3BC"
-   ],
-   "photos": [
-    "632F1A20ADEFD319"
+    "6CE3ACCDCA01BA5B"
    ],
    "viewfinder": [
     "2D358032259E31D9"
    ],
    "viewfinder-after": [
-    "7B279A08411C266D"
+    "2D358032259E31D9"
    ]
   },
   "rm37-0420": {
-   "camera-item-after": [
-    "D692FE8F4DA3B2BE"
-   ],
-   "camera-modes-after": [
-    "6B396AE190125958"
-   ],
    "folders": [
-    "FADF48D22C4275EF"
-   ],
-   "gallery": [
-    "17D19A7DD91BECC4"
-   ],
-   "gallery-item": [
-    "82758DAFB2E39CAD"
-   ],
-   "photo": [
-    "CE00F6B8F053488E"
-   ],
-   "photo-open": [
-    "07F0AEE5059B34FA"
-   ],
-   "photo-options": [
-    "426BBAF9E042E3BC"
-   ],
-   "photos": [
-    "632F1A20ADEFD319"
+    "6CE3ACCDCA01BA5B"
    ],
    "viewfinder": [
     "2D358032259E31D9"
    ],
    "viewfinder-after": [
-    "7B279A08411C266D"
+    "2D358032259E31D9"
    ]
   },
   "rm37-0440": {
-   "camera-item-after": [
-    "D692FE8F4DA3B2BE"
-   ],
-   "camera-modes-after": [
-    "6B396AE190125958"
-   ],
    "folders": [
-    "FADF48D22C4275EF"
-   ],
-   "gallery": [
-    "17D19A7DD91BECC4"
-   ],
-   "gallery-item": [
-    "82758DAFB2E39CAD"
-   ],
-   "photo": [
-    "CE00F6B8F053488E"
-   ],
-   "photo-open": [
-    "07F0AEE5059B34FA"
-   ],
-   "photo-options": [
-    "426BBAF9E042E3BC"
-   ],
-   "photos": [
-    "632F1A20ADEFD319"
+    "6CE3ACCDCA01BA5B"
    ],
    "viewfinder": [
     "2D358032259E31D9"
    ],
    "viewfinder-after": [
-    "7B279A08411C266D"
+    "2D358032259E31D9"
    ]
   }
  },
@@ -2723,6 +2627,72 @@
    ]
   }
  },
+ "network-time": {
+  "*": {
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "78EF98BC6CA7A687"
+   ],
+   "settings": [
+    "E84E4BB3D0BA53C3"
+   ]
+  },
+  "nhl4jx-v0541": {
+   "time-set": [
+    "96AF2F927F25A0D3"
+   ]
+  },
+  "rm37-0310": {
+   "time-set": [
+    "236936018EA9846E"
+   ]
+  },
+  "rm37-0410": {
+   "time-set": [
+    "236936018EA9846E"
+   ]
+  },
+  "rm37-0420": {
+   "time-set": [
+    "236936018EA9846E"
+   ]
+  },
+  "rm37-0440": {
+   "time-set": [
+    "236936018EA9846E"
+   ]
+  }
+ },
+ "network-time-ask": {
+  "*": {
+   "asks": [
+    "4DC9B5BCCA2BEC12"
+   ],
+   "au-ask": [
+    "E2ADAC08BB8F67B8"
+   ],
+   "au-values": [
+    "BF5C83C5E48E1756"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "idle-au": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "menu": [
+    "78EF98BC6CA7A687"
+   ],
+   "settings": [
+    "E84E4BB3D0BA53C3"
+   ],
+   "time-set": [
+    "47EC1246EBE03EEF"
+   ]
+  }
+ },
  "pin-at-boot": {
   "*": {
    "idle": [
@@ -2845,6 +2815,53 @@
    ],
    "radio-item": [
     "39FEC47337B53628"
+   ]
+  }
+ },
+ "service-codes": {
+  "*": {
+   "h3370": [
+    "52FA1C514D6D6869"
+   ],
+   "h4720": [
+    "862D4079B40D7ED9"
+   ],
+   "idle": [
+    "5E0FDF4BCF8F7741"
+   ],
+   "pccch-off": [
+    "45966CC861999087"
+   ],
+   "s3370": [
+    "DCDF06CA89FE98B1"
+   ],
+   "s4720": [
+    "2C360133335A20B1"
+   ]
+  },
+  "nhl4jx-v0541": {
+   "version": [
+    "A731E60976645C21"
+   ]
+  },
+  "rm37-0310": {
+   "version": [
+    "0F00149F7A640125"
+   ]
+  },
+  "rm37-0410": {
+   "version": [
+    "ABAA12290825D70D"
+   ]
+  },
+  "rm37-0420": {
+   "version": [
+    "63E02E9BEEA62639"
+   ]
+  },
+  "rm37-0440": {
+   "version": [
+    "7D25D444CC5CD771"
    ]
   }
  },

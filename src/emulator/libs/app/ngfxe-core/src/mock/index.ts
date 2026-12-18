@@ -146,7 +146,7 @@ export class MockCore implements NgfxeCore {
   private started = 0;
   private dead = false;
   private canvas: HTMLCanvasElement | null = null;
-  private display: Required<DisplayOptions> = { scale: 1, dim: true, margin: 0, plain: false };
+  private display: Required<DisplayOptions> = { scale: 1, dim: true, margin: 0, plain: false, strength: 100 };
   private picture: Picture | null = null;
   private audio: AudioWorkletNode | null = null;
   private pcmFirst = 0;
@@ -631,6 +631,38 @@ export class MockCore implements NgfxeCore {
     return d;
   }
 
+  async makeCard(): Promise<null> {
+    await this.readyP;
+    return null;
+  }
+
+  async insertCard(): Promise<void> {
+    await this.readyP;
+    throw new Error("Memory card: the mock's phones have no slot for one");
+  }
+
+  async takeOutCard(): Promise<void> {
+    await this.insertCard();
+  }
+
+  async saveCard(): Promise<DownloadEvent> {
+    await this.readyP;
+    throw new Error("Save card image: there is no memory card");
+  }
+
+  async pickCardFiles(): Promise<boolean> {
+    await this.readyP;
+    return false;
+  }
+
+  async cardAdd(): Promise<void> {
+    await this.insertCard();
+  }
+
+  async cardDelete(): Promise<void> {
+    await this.insertCard();
+  }
+
   async exportImage(key: string, name: string, snapshot?: string): Promise<DownloadEvent> {
     await this.readyP;
     if (snapshot === undefined && !this.entries.some((x) => x.key === key)) {
@@ -692,6 +724,10 @@ export class MockCore implements NgfxeCore {
   }
 
   clearData(): Promise<StorageEvent> {
+    return this.stored();
+  }
+
+  clearCache(): Promise<StorageEvent> {
     return this.stored();
   }
 
@@ -897,6 +933,7 @@ export class MockCore implements NgfxeCore {
       // the mock's phones have colour displays, with no glass to draw round them or to show from near
       margin: 0,
       plain: false,
+      strength: 100,
     };
     this.picture = null;
     this.draw();

@@ -7,7 +7,7 @@ import { act, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { App } from "../../app/App";
-import { renderIn, started } from "../../test/harness";
+import { renderIn, started, wordsAre } from "../../test/harness";
 import { HomeStatusLine } from "./HomeStatusLine";
 
 /** A phone turned on its side: a finger alone, a window too short for a tablet's (happy-dom's window: its media
@@ -46,7 +46,7 @@ describe("Home's status line", () => {
     act(() => {
       h.store.setState({ message: { text: words, error: true } });
     });
-    expect(screen.getByText(words)).toHaveAttribute("title", words);
+    expect(screen.getByText(wordsAre(words))).toHaveAttribute("title", words);
   });
 
   it("stands only while it has something to say, its words a live region all the while", async () => {

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The manifest (`modules/ngfxe-assets/sounds/sounds.json`, schema [`SCHEMA`]) as data: a record per piece (the unit
+//! The manifest (`modules/ngfxe-assets/sounds/sounds.yaml`, schema [`SCHEMA`]) as data: a record per piece (the unit
 //! of credit) and per stored file. A piece records the source file fetched, never the file: sources stay outside the
-//! repository. Each output has one renderer here: the canonical text ([`Manifest::text`]), the credits file
-//! ([`credits`]), the pages' credits ([`web_credits`]) and the set's Rust ([`set_rs`]).
+//! repository. Each output has one renderer here: the canonical text ([`Manifest::text`], `ngfxe-yaml`'s subset, its
+//! paragraphs by width), the set's identity ([`Manifest::identity`]), the credits file ([`credits`]), the pages'
+//! credits ([`web_credits`]) and the set's Rust ([`set_rs`]).
 //!
 //! `cargo xtask sounds check` holds the manifest to `docs/decisions.md#sound-licences`: an allowed licence, worldwide;
 //! a CC BY piece's credit, page, changes and alternate; every file recorded.
@@ -12,23 +13,35 @@ use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
+use ngfxe_yaml::{Strings, Value as Yaml};
 use serde::{Deserialize, Serialize};
 
 use crate::Codec;
 
-/// The manifest's schema.
-pub const SCHEMA: &str = "ngfxe.sounds/1";
+/// The manifest's schema: its version, a whole number.
+pub const SCHEMA: u32 = 1;
+/// The folder, under the sounds' folder, that keeps each earlier manifest a set extends ([`Manifest::extends`]), byte
+/// for byte, named by its SHA-256 (`history/<sha256>.json`): its identity's text ([`Manifest::identity`]), read by
+/// [`Manifest::from_identity`].
+pub const HISTORY: &str = "history";
 
 /// The manifest.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
-    /// [`SCHEMA`].
-    pub schema: String,
+    /// [`SCHEMA`]. The identity's JSON names it `ngfxe.sounds/<n>` ([`Manifest::identity`]).
+    #[serde(serialize_with = "schema_name")]
+    pub schema: u32,
     /// What the folder is, in a sentence.
     pub about: String,
     /// The rules the set follows, as headings of `docs/decisions.md`.
     pub rules: Vec<String>,
+    /// The earlier sets this one holds unchanged, oldest first, each by its identity (the SHA-256 of its manifest,
+    /// lowercase hex, kept in [`HISTORY`]): every file an earlier set records is here with the same bytes and digests,
+    /// and its decodings and frames too ([`additions_only`]), so a replay log that names it still replays. Absent from
+    /// a set that extends none, so the earlier manifests keep their bytes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub extends: Vec<String>,
     /// The pieces, each credited once however many files are made of it.
     pub pieces: Vec<Piece>,
     /// The stored files.
@@ -163,7 +176,7 @@ pub struct Recipe {
     pub bitrate: u32,
     /// Music (Opus's audio application) or the telephone's sound (its VoIP one).
     pub music: bool,
-    /// The codecs whose frames are made of it (`fr`, `amr122`).
+    /// The codecs whose frames are made of it (`fr`, `amr122`, `amr102`, `amr795`, `amr475`).
     pub frames: Vec<Codec>,
 }
 
@@ -185,7 +198,7 @@ pub struct Form {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Frames {
-    /// The codec (`fr` or `amr122`).
+    /// The codec ([`Codec::name`]).
     pub codec: Codec,
     /// Its path under `modules/ngfxe-assets/sounds/`.
     pub file: String,
@@ -199,21 +212,128 @@ pub struct Frames {
     pub by: String,
 }
 
-impl Manifest {
-    /// Parses `text`.
-    ///
-    /// # Errors
-    /// The parser's message.
-    pub fn parse(text: &str) -> Result<Manifest, String> {
-        serde_json::from_str(text).map_err(|e| e.to_string())
+/// The schema as the identity's JSON names it: `ngfxe.sounds/1`.
+fn schema_name<S: serde::Serializer>(schema: &u32, s: S) -> Result<S::Ok, S::Error> {
+    s.serialize_str(&format!("ngfxe.sounds/{schema}"))
+}
+
+/// A value of the YAML as JSON, for serde to read the records from.
+fn json_of(v: &Yaml) -> serde_json::Value {
+    match v {
+        Yaml::Null => serde_json::Value::Null,
+        Yaml::Bool(b) => serde_json::Value::Bool(*b),
+        Yaml::Int(n) => serde_json::Value::from(*n),
+        Yaml::Str(s) | Yaml::Text(s) => serde_json::Value::String(s.clone()),
+        Yaml::Seq(items) => serde_json::Value::Array(items.iter().map(json_of).collect()),
+        Yaml::Map(entries) => serde_json::Value::Object(entries.iter().map(|(k, v)| (k.clone(), json_of(v))).collect()),
+    }
+}
+
+/// A JSON text read as the YAML's values, each object's keys in the text's order (the records' fields in theirs).
+struct InOrder(Yaml);
+
+impl<'de> Deserialize<'de> for InOrder {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        d.deserialize_any(InOrderVisitor).map(InOrder)
+    }
+}
+
+struct InOrderVisitor;
+
+impl<'de> serde::de::Visitor<'de> for InOrderVisitor {
+    type Value = Yaml;
+
+    fn expecting(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("null, a boolean, an integer, a string, a list or an object")
     }
 
-    /// Its canonical text: pretty JSON, two spaces, a newline at the end.
+    fn visit_unit<E: serde::de::Error>(self) -> Result<Yaml, E> {
+        Ok(Yaml::Null)
+    }
+
+    fn visit_bool<E: serde::de::Error>(self, b: bool) -> Result<Yaml, E> {
+        Ok(Yaml::Bool(b))
+    }
+
+    fn visit_i64<E: serde::de::Error>(self, n: i64) -> Result<Yaml, E> {
+        Ok(Yaml::Int(n))
+    }
+
+    fn visit_u64<E: serde::de::Error>(self, n: u64) -> Result<Yaml, E> {
+        i64::try_from(n)
+            .map(Yaml::Int)
+            .map_err(|_| E::custom("an integer out of range"))
+    }
+
+    fn visit_str<E: serde::de::Error>(self, s: &str) -> Result<Yaml, E> {
+        Ok(Yaml::Str(s.into()))
+    }
+
+    fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut a: A) -> Result<Yaml, A::Error> {
+        let mut items = Vec::new();
+        while let Some(InOrder(v)) = a.next_element()? {
+            items.push(v);
+        }
+        Ok(Yaml::Seq(items))
+    }
+
+    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut a: A) -> Result<Yaml, A::Error> {
+        let mut entries = Vec::new();
+        while let Some((k, InOrder(v))) = a.next_entry::<String, InOrder>()? {
+            entries.push((k, v));
+        }
+        Ok(Yaml::Map(entries))
+    }
+}
+
+impl Manifest {
+    /// Parses `text`, the manifest's YAML.
+    ///
+    /// # Errors
+    /// The reader's message, or the field that is missing, unknown or of another type.
+    pub fn parse(text: &str) -> Result<Manifest, String> {
+        let v = ngfxe_yaml::parse(text)?;
+        serde_json::from_value(json_of(&v)).map_err(|e| e.to_string())
+    }
+
+    /// Its canonical text: `ngfxe-yaml`'s subset, its fields in the records' order, a string a paragraph where its line
+    /// would be wider than 120 columns ([`Strings::ByWidth`]).
     #[must_use]
     pub fn text(&self) -> String {
+        let mut v = serde_json::from_str::<InOrder>(&self.identity()).map_or(Yaml::Null, |v| v.0);
+        // the YAML names its schema by its number
+        if let Yaml::Map(entries) = &mut v
+            && let Some((_, schema)) = entries.iter_mut().find(|(k, _)| k == "schema")
+        {
+            *schema = Yaml::Int(i64::from(self.schema));
+        }
+        ngfxe_yaml::emit_with(&v, Strings::ByWidth)
+    }
+
+    /// The text the set's identity is the SHA-256 of ([`crate::SET_SHA256`], which a replay log's header names): the
+    /// records as pretty JSON, two spaces, a newline at the end, the schema named `ngfxe.sounds/<n>`. It is byte for
+    /// byte the manifest as it was written when it was JSON (`sounds.json`), so the identity outlived the change of
+    /// format.
+    #[must_use]
+    pub fn identity(&self) -> String {
         let mut s = serde_json::to_string_pretty(self).unwrap_or_default();
         s.push('\n');
         s
+    }
+
+    /// Reads `text`, a set's identity ([`Manifest::identity`]): the JSON an earlier set's manifest is kept as in
+    /// [`HISTORY`], its schema named `ngfxe.sounds/<n>`.
+    ///
+    /// # Errors
+    /// The JSON reader's message, a schema not so named, or the field that is missing, unknown or of another type.
+    pub fn from_identity(text: &str) -> Result<Manifest, String> {
+        let mut v: serde_json::Value = serde_json::from_str(text).map_err(|e| e.to_string())?;
+        let named = v.get("schema").and_then(serde_json::Value::as_str).unwrap_or_default();
+        let Some(n) = named.strip_prefix("ngfxe.sounds/").and_then(|n| n.parse::<u32>().ok()) else {
+            return Err(format!("the schema `{named}` is not `ngfxe.sounds/<n>`"));
+        };
+        v["schema"] = serde_json::Value::from(n);
+        serde_json::from_value(v).map_err(|e| e.to_string())
     }
 
     /// The piece of `id`.
@@ -221,6 +341,35 @@ impl Manifest {
     pub fn piece(&self, id: &str) -> Option<&Piece> {
         self.pieces.iter().find(|p| p.id == id)
     }
+}
+
+/// Whether `now` holds everything `earlier` records, unchanged and in its place: each item's file with its bytes and
+/// SHA-256, its decodings (rate, channels, samples, SHA-256) and its frames files (codec, file, bytes, SHA-256, count,
+/// encoder) first in their lists, in their order, any new ones after them. What a replay log of the earlier set asks
+/// for is then in `now` by the same SHA-256, and what is read by its place (a call's far end loops by an item's first
+/// frames file) reads the same. Pieces and words may change.
+///
+/// # Errors
+/// The first earlier file that changed, went or moved, by its path.
+pub fn additions_only(earlier: &Manifest, now: &Manifest) -> Result<(), String> {
+    for e in &earlier.items {
+        let Some(n) = now.items.iter().find(|n| n.id == e.id) else {
+            return Err(format!("{}: the earlier set's item is gone", e.file));
+        };
+        if (&n.file, n.bytes, &n.sha256) != (&e.file, e.bytes, &e.sha256) {
+            return Err(format!("{}: the earlier set's file changed", e.file));
+        }
+        if n.forms.get(..e.forms.len()) != Some(e.forms.as_slice()) {
+            return Err(format!(
+                "{}: the earlier set's decodings changed, went or moved",
+                e.file
+            ));
+        }
+        if let Some((_, f)) = e.frames.iter().enumerate().find(|(k, f)| n.frames.get(*k) != Some(*f)) {
+            return Err(format!("{}: the earlier set's frames changed, went or moved", f.file));
+        }
+    }
+    Ok(())
 }
 
 /// A level as text: `−20 dBFS`.
@@ -283,6 +432,9 @@ pub fn changes(item: &Item, made: bool) -> String {
             .map(|c| match c {
                 Codec::Fr => "GSM full rate",
                 Codec::Amr12_2 => "AMR 12.2 kbit/s",
+                Codec::Amr10_2 => "AMR 10.2 kbit/s",
+                Codec::Amr7_95 => "AMR 7.95 kbit/s",
+                Codec::Amr4_75 => "AMR 4.75 kbit/s",
             })
             .collect();
         w.push(format!("coded into speech frames ({})", names.join(", ")));
@@ -340,7 +492,7 @@ pub fn internal_citation(text: &str) -> Option<&'static str> {
 #[must_use]
 pub fn credits(m: &Manifest) -> String {
     let mut s = String::from(
-        "<!-- Generated by `cargo xtask sounds credits` from sounds.json (`sounds check` holds it); do not edit. -->\n\n\
+        "<!-- Generated by `cargo xtask sounds credits` from sounds.yaml (`sounds check` holds it); do not edit. -->\n\n\
          # The built-in sounds: credits\n\n\
          The music among the emulator's built-in sounds (the FM radio's stations, a call's hold music, and the tune \
          a call's far end plays) and its licences. It is not under the code's licence (MPL-2.0): each piece is \
@@ -413,7 +565,7 @@ pub fn web_credits(m: &Manifest) -> String {
         })
         .collect();
     let v = serde_json::json!({
-        "_comment": "@generated by cargo xtask gen ts from modules/ngfxe-assets/sounds/sounds.json; do not edit. \
+        "_comment": "@generated by cargo xtask gen ts from modules/ngfxe-assets/sounds/sounds.yaml; do not edit. \
                      The built-in sounds' credits.",
         "pieces": pieces,
         "others": OTHERS,
@@ -450,8 +602,8 @@ fn bytes_lit(hex: &str) -> String {
 }
 
 /// The set's Rust (`src/emulator/libs/sound/ngfxe-sounds/src/set.rs`, `cargo xtask gen sounds`): [`SET_SHA256`] from
-/// `set_sha256` (lowercase hex SHA-256 of the manifest's canonical text), a static per item, then [`ITEMS`] in the
-/// manifest's order.
+/// `set_sha256` (lowercase hex SHA-256 of [`Manifest::identity`]), a static per item, then [`ITEMS`] in the manifest's
+/// order.
 ///
 /// [`ITEMS`]: crate::ITEMS
 /// [`SET_SHA256`]: crate::SET_SHA256
@@ -459,7 +611,7 @@ fn bytes_lit(hex: &str) -> String {
 pub fn set_rs(m: &Manifest, set_sha256: &str) -> String {
     let mut s = String::from(
         "// SPDX-License-Identifier: MPL-2.0\n\
-         // @generated by cargo xtask gen sounds from modules/ngfxe-assets/sounds/sounds.json; do not edit.\n\n\
+         // @generated by cargo xtask gen sounds from modules/ngfxe-assets/sounds/sounds.yaml; do not edit.\n\n\
          //! The set: every stored file of `modules/ngfxe-assets/sounds/`, with the decodings the machine takes and the frames it \
          sends.\n\n",
     );
@@ -469,10 +621,18 @@ pub fn set_rs(m: &Manifest, set_sha256: &str) -> String {
         "use crate::Item;\n"
     });
     s.push_str(&format!(
-        "\n/// The set's identity: the SHA-256 of `modules/ngfxe-assets/sounds/sounds.json` as it is (what a replay log's header names).\n\
+        "\n/// The set's identity: the SHA-256 of the manifest's records as JSON (`manifest::Manifest::identity`), what a replay log's header names.\n\
          #[rustfmt::skip]\npub const SET_SHA256: [u8; 32] = {};\n",
         bytes_lit(set_sha256)
     ));
+    s.push_str(
+        "\n/// The earlier sets this one holds unchanged (the manifest's `extends`, oldest first): a replay log that names \
+         one still replays.\n#[rustfmt::skip]\npub const EXTENDS: &[[u8; 32]] = &[\n",
+    );
+    for e in &m.extends {
+        s.push_str(&format!("    {},\n", bytes_lit(e)));
+    }
+    s.push_str("];\n");
     let mut names = Vec::new();
     for i in &m.items {
         let name = const_name(&i.id);

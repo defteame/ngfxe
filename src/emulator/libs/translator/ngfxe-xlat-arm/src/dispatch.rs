@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! **The dispatcher**: the MCU's blocks by pc and state ([`key`]), made at the hot count here or away from their
-//! [`crate::copies`], run within a budget of steps, and dropped when their code is written.
+//! **The dispatcher**: an ARM guest's blocks ([`ArmGuest`]: the ARM7TDMI's or the TI925T's) by pc and state ([`key`]),
+//! made at the hot count here or away from their [`crate::copies`], run within a budget of the guest's unit
+//! ([`ArmGuest::UNIT`]: the ARM7TDMI's steps, the TI925T's eighths of a cycle), and dropped when their code is written.
 //!
 //! **Chaining**: a static exit links to the block at its target. A computed exit (`BX`, `POP {pc}`, `MOV pc`,
 //! `LDR pc`, `ADD pc`) is a chain point whose ways check the exit pc and state in turn; where none holds, the run
@@ -9,6 +10,14 @@
 //!
 //! **Exact**: the dispatcher decides which steps run translated, never what a step does. Every block is exact at every
 //! exit, and a block made from copies is checked against the code as it stands when it comes back ([`Copies::hash`]).
+//!
+//! **Kept by content**: a block is a function of its code and literal bytes, its key, the windows it was made under and
+//! the source's leave to translate each of its instructions ([`Src::ok`]). Where code may have changed with no write the
+//! machine hears of (a load, a power-on, more writes than are kept, a changed view, the blocks carried into another
+//! machine), the machine moves the code epoch ([`Dispatcher::revalidate`]) and keeps its blocks: each is checked at its
+//! first entry after ([`Dispatcher::enter`]): kept where its bytes hash the same, its windows still hold and the source
+//! lets each of its instructions run translated; dropped where its bytes or windows differ; and held, not run, while an
+//! instruction may not run translated yet (the UPP's poll detector has not seen it since its reset).
 
 use alloc::boxed::Box;
 use alloc::vec::Vec;
@@ -23,8 +32,12 @@ use ngfxe_xlat::guest::Block as _;
 use ngfxe_xlat::util::FxMap;
 
 use crate::copies::{Copied, Copier, Copies};
-use crate::front::{Block, FrontOptions, ResumeSite, Src, make_with};
-use crate::guest::{Arm7, Regs};
+use crate::front::{Block, FrontOptions, ResumeSite, Src, Window};
+use crate::guest::Arm7;
+use crate::guests::ArmGuest;
+
+mod store;
+pub use store::{Record, records_bytes, records_of};
 
 /// A block's identity: its pc, its state in bit 0 (a Thumb pc is even, an ARM one a multiple of 4).
 #[must_use]
@@ -161,12 +174,57 @@ struct Kept<C> {
     thumb: bool,
     /// Its resume points ([`Block::resumes`]).
     resumes: Vec<ResumeSite>,
+    /// The content hash of its spans as made ([`Copies::hash`]).
+    hash: u64,
+    /// The code epoch it was last found unchanged at ([`Dispatcher::revalidate`]).
+    verified: u64,
+    /// The code epoch its bytes and windows were last found the same at, its instructions not all runnable yet: a
+    /// later check in that epoch asks only those ([`Verdict::NotYet`]).
+    hashed: u64,
+    /// Its instructions ([`Block::len`]): its first spans hold them, the rest are its literals.
+    insns: u32,
+    /// The windows it was made under: an index into [`Dispatcher::win_sets`].
+    wins: u16,
+    /// Its checks in a row that found an instruction the source does not let a block run yet ([`Src::ok`]).
+    waits: u32,
+    /// Its place in the order the run first used its blocks: made here, or found unchanged at its first entry where it
+    /// came from a store (`u32::MAX`: not used yet). A store loads in this order ([`Dispatcher::records`]).
+    first: u32,
+    /// The block as the wire carries it, while its dispatcher keeps records for a store ([`Dispatcher::record`]).
+    wire: Option<Box<[u8]>>,
 }
 
 impl<C> Kept<C> {
     /// The state its static exit at `site` leaves in ([`Block::exit_thumb`]'s rule).
     fn exit_thumb(&self, site: u16) -> bool {
         crate::front::exit_thumb(self.thumb, &self.flips, site)
+    }
+
+    /// Whether the source lets each of its instructions run translated now ([`Src::ok`]). Its first spans are its code,
+    /// `insns` instructions of its state's width; where they do not add up to that, every halfword of every span is
+    /// asked (a literal the source refuses then holds it back: slower, never wrong).
+    fn runnable(&self, src: &dyn Src) -> bool {
+        let width = if self.thumb { 2 } else { 4 };
+        let mut left = self.insns;
+        for &(lo, hi) in &self.spans {
+            if left == 0 {
+                return true;
+            }
+            let n = hi.wrapping_sub(lo) / width;
+            if n > left || n * width != hi.wrapping_sub(lo) {
+                break;
+            }
+            if !(0..n).all(|i| src.ok(lo.wrapping_add(i * width))) {
+                return false;
+            }
+            left -= n;
+        }
+        if left == 0 {
+            return true;
+        }
+        self.spans
+            .iter()
+            .all(|&(lo, hi)| (lo & !1..hi).step_by(2).all(|a| src.ok(a)))
     }
 }
 
@@ -176,6 +234,21 @@ struct Away {
     /// The flushes before it ([`Dispatcher::flush`]: a block made before one is never kept).
     flushes: u64,
     rounds: u8,
+    /// The code epoch it was handed away at: a block back in a later one is checked at its first entry.
+    epoch: u64,
+    /// The windows its copies hold (an index into [`Dispatcher::win_sets`]).
+    wins: u16,
+}
+
+/// What a block's check by content found ([`Dispatcher::enter`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Verdict {
+    /// Its bytes hash the same, its windows hold and every instruction may run translated: it runs.
+    Kept,
+    /// Its bytes or its windows changed: it is dropped.
+    Stale,
+    /// An instruction may not run translated yet: it is held, and dropped after a hot count's worth of checks.
+    NotYet,
 }
 
 /// What the dispatcher did (never saved).
@@ -217,6 +290,22 @@ pub struct Stats {
     pub flushes: u64,
     /// Declines ([`DispatchOptions::decline`]).
     pub declined: u64,
+    /// Code epochs moved ([`Dispatcher::revalidate`]).
+    pub revalidations: u64,
+    /// Blocks checked by content after the code epoch moved ([`Dispatcher::enter`]).
+    pub checked: u64,
+    /// ... and dropped there: their bytes or windows changed.
+    pub changed: u64,
+    /// Checks that held a block back: an instruction of it may not run translated yet ([`Src::ok`]).
+    pub not_yet: u64,
+    /// Blocks dropped after a hot count's worth of such checks.
+    pub given_up: u64,
+    /// Blocks it held when it was carried into another machine ([`Dispatcher::carried_in`]).
+    pub carried: u64,
+    /// Blocks taken from a store ([`Dispatcher::preload`]), compiled and held to be checked at their first entry.
+    pub loaded: u64,
+    /// A store's records it could not read back (another build's bytes): left to be made as they turn hot.
+    pub unread: u64,
 }
 
 /// What the dispatcher holds at a key ([`Dispatcher::probe`]).
@@ -224,6 +313,8 @@ pub struct Stats {
 pub enum Probe {
     /// A block ready to run, at its start (0) or at one of its resume points (`n`: its `n`-th).
     Ready(Ref, u16),
+    /// A block made before the code epoch last moved, not checked since ([`Dispatcher::enter`] checks it).
+    Unchecked(Ref, u16),
     /// A block whose code is not ready yet, or a making in flight.
     Busy,
     /// Nothing: its meetings count toward the hot count ([`Dispatcher::meet`]).
@@ -231,12 +322,12 @@ pub enum Probe {
 }
 
 impl Probe {
-    /// The block ready to run, if one is.
+    /// The block ready to run, if one is (an unchecked one is not, until [`Dispatcher::enter`] checks it).
     #[must_use]
     pub const fn ready(self) -> Option<(Ref, u16)> {
         match self {
             Probe::Ready(r, e) => Some((r, e)),
-            Probe::Busy | Probe::Cold => None,
+            Probe::Unchecked(..) | Probe::Busy | Probe::Cold => None,
         }
     }
 }
@@ -252,8 +343,8 @@ pub struct Ran {
     pub thumb: bool,
     /// How the last block left.
     pub kind: ExitKind,
-    /// The straight-line steps of the resume point the run entered at (0 at a block's start): the frame's step counter
-    /// runs this far ahead of the run's own steps.
+    /// The straight-line part of the budget's counter ([`ArmGuest::UNIT`]) of the resume point the run entered at (0 at
+    /// a block's start): the frame's counter runs this far ahead of the run's own.
     pub owed: u64,
 }
 
@@ -275,11 +366,11 @@ struct Looker<'a, C> {
     found: &'a Cell<u64>,
 }
 
-impl<C> Lookup<Arm7> for Looker<'_, C> {
+impl<G: ArmGuest, C> Lookup<G> for Looker<'_, C> {
     fn next(
         &self,
         site: u16,
-        regs: &mut Regs,
+        regs: &mut G::Regs,
         frame: &mut Frame<()>,
         ready: &mut dyn FnMut(u64) -> bool,
     ) -> Option<u64> {
@@ -293,13 +384,13 @@ impl<C> Lookup<Arm7> for Looker<'_, C> {
         if ex.kind != ExitKind::End {
             return None;
         }
-        let counter = frame.head.counters[STEPS].wrapping_add(ex.counts[STEPS] as u64);
+        let counter = frame.head.counters[G::UNIT].wrapping_add(ex.counts[G::UNIT] as u64);
         if counter >= frame.head.budget {
             return None;
         }
         let (pc, thumb) = match ex.pc {
             Some(pc) => (pc, v.exit_thumb(site)),
-            None => (regs.pc, regs.thumb),
+            None => G::exit(regs),
         };
         let k = key(pc, thumb);
         let (jk, bits, e) = self.jc[jc_slot(k)];
@@ -316,8 +407,7 @@ impl<C> Lookup<Arm7> for Looker<'_, C> {
         } else {
             resume_of(&tv.resumes, e)?.counts
         };
-        regs.pc = pc;
-        regs.thumb = thumb;
+        G::set_exit(regs, pc, thumb);
         frame.head.enter_hop(
             core::array::from_fn(|i| ex.counts[i] - owed[i]),
             u64::from(e),
@@ -329,8 +419,8 @@ impl<C> Lookup<Arm7> for Looker<'_, C> {
     }
 }
 
-/// The dispatcher over executor `E`.
-pub struct Dispatcher<E: Executor<Arm7>> {
+/// The dispatcher of guest `G` over executor `E`.
+pub struct Dispatcher<E: Executor<G>, G: ArmGuest = Arm7> {
     /// The executor.
     pub exec: E,
     /// Its options.
@@ -355,7 +445,7 @@ pub struct Dispatcher<E: Executor<Arm7>> {
     /// The frame.
     pub frame: Box<Frame<()>>,
     /// The register file (its soft TLB inside).
-    pub regs: Box<Regs>,
+    pub regs: Box<G::Regs>,
     /// The counts.
     pub stats: Stats,
     /// The run loop's lookups answered.
@@ -373,11 +463,37 @@ pub struct Dispatcher<E: Executor<Arm7>> {
     /// The links a chain point holds in the executor's code ([`Caps::link_ways`](ngfxe_xlat::exec::Caps::link_ways));
     /// at least one, fixed for its life.
     exec_ways: usize,
+    /// The code epoch ([`Dispatcher::revalidate`]): a block not found unchanged at it is checked at its next entry.
+    code_epoch: u64,
+    /// The window lists its blocks were made under, each once ([`Kept::wins`]).
+    win_sets: Vec<Vec<Window>>,
+    /// Each set's last check against the source's windows: the code epoch it was found to hold at (`u64::MAX`: not
+    /// at this one).
+    win_held: Vec<u64>,
+    /// The next place in the order of first use ([`Kept::first`]).
+    first_seq: u32,
+    /// Writes a block's wire bytes, while records are kept for a store ([`Dispatcher::record`]).
+    recorder: Option<store::PutBlock>,
+    /// Reads a record's block back ([`Dispatcher::preload`]).
+    decoder: Option<store::GetBlock>,
+    /// A store's records not taken in yet, in the order of first use ([`Dispatcher::preload`]), and their keys.
+    pending: alloc::collections::VecDeque<Record>,
+    pending_keys: FxMap<u32, ()>,
+    /// The reasons read back with them.
+    reasons: ngfxe_xlat::wire::Reasons,
 }
 
-impl<E: Executor<Arm7>> Dispatcher<E> {
+/// Whether every window of `made` lies inside one of `now` with the same wait states: a block made under `made` is
+/// the same under `now` (its own window, its static exits' and the windows its computed exits check are all there,
+/// alike; a window `now` adds is one its guards leave to the interpreter).
+fn windows_hold(made: &[Window], now: &[Window]) -> bool {
+    made.iter()
+        .all(|m| now.iter().any(|n| n.base <= m.base && m.end <= n.end && n.ws == m.ws))
+}
+
+impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
     /// A dispatcher over `exec`.
-    pub fn new(exec: E, mut opts: DispatchOptions) -> Dispatcher<E> {
+    pub fn new(exec: E, mut opts: DispatchOptions) -> Dispatcher<E, G> {
         let caps = exec.caps();
         // resume points only for an executor that runs a block from them
         opts.resumes &= caps.resumes;
@@ -397,7 +513,7 @@ impl<E: Executor<Arm7>> Dispatcher<E> {
             resume_at: FxMap::default(),
             epoch: 0,
             frame,
-            regs: Regs::boxed(),
+            regs: G::regs(),
             stats: Stats::default(),
             looked: Cell::new(0),
             ends: FxMap::default(),
@@ -406,6 +522,159 @@ impl<E: Executor<Arm7>> Dispatcher<E> {
             dc: alloc::vec![NO_DECLINE; 1 << DC_BITS].into_boxed_slice(),
             exec_chains: caps.chains,
             exec_ways: usize::from(caps.link_ways).max(1),
+            code_epoch: 0,
+            win_sets: Vec::new(),
+            win_held: Vec::new(),
+            first_seq: 0,
+            recorder: None,
+            decoder: None,
+            pending: alloc::collections::VecDeque::new(),
+            pending_keys: FxMap::default(),
+            reasons: ngfxe_xlat::wire::Reasons::default(),
+        }
+    }
+
+    /// The index of window list `w` among the sets ([`Kept::wins`]), added if new.
+    fn win_set(&mut self, w: Vec<Window>) -> u16 {
+        if let Some(i) = self.win_sets.iter().position(|s| *s == w) {
+            return u16::try_from(i).unwrap_or(u16::MAX);
+        }
+        self.win_sets.push(w);
+        self.win_held.push(u64::MAX);
+        u16::try_from(self.win_sets.len() - 1).unwrap_or(u16::MAX)
+    }
+
+    /// **Moves the code epoch**: code may have changed with no write the dispatcher hears of (a load, a power-on, more
+    /// writes than the machine keeps, a changed view). Every block is kept, unchecked until its next entry
+    /// ([`Dispatcher::enter`]), when its bytes are hashed again and its windows and instructions looked at; every link,
+    /// the jump cache, the refusals and the declines go. A making in flight is checked the same way when it comes back.
+    pub fn revalidate(&mut self) {
+        self.code_epoch += 1;
+        self.jc.fill((u32::MAX, 0, 0));
+        self.frame.head.link_gen += 1;
+        self.failed.clear();
+        self.dc.fill(NO_DECLINE);
+        self.stats.revalidations += 1;
+    }
+
+    /// **Taken into another machine** (the same executor, its code with it): every block is checked at its next entry
+    /// as after a load ([`Dispatcher::revalidate`]), the register file's soft TLB and the frame's links start empty, and
+    /// the heat and the stops start again (the new machine's own). Counts the blocks it brought.
+    pub fn carried_in(&mut self) {
+        self.revalidate();
+        self.hc.fill((u32::MAX, 0));
+        self.stops.clear();
+        self.regs = G::regs();
+        self.remark();
+        self.stats.carried += self.blocks.len() as u64;
+    }
+
+    /// The code epoch now ([`Dispatcher::revalidate`]).
+    #[must_use]
+    pub const fn code_epoch(&self) -> u64 {
+        self.code_epoch
+    }
+
+    /// The makings handed away and not taken back yet ([`Dispatcher::collect`]).
+    #[must_use]
+    pub fn in_flight(&self) -> usize {
+        self.away.len()
+    }
+
+    /// **The checked entry at a key**: the block ready to run at (`pc`, `thumb`), as [`Dispatcher::probe`] finds it,
+    /// one made before the code epoch moved checked first (kept, held or dropped): its bytes hashed through `src` and
+    /// compared, its windows held against the source's, each of its instructions' leave asked. `None`: none ready, or
+    /// the one there changed (dropped) or may not run yet (held).
+    pub fn enter(&mut self, pc: u32, thumb: bool, src: &dyn Src) -> Option<(Ref, u16)> {
+        match self.probe(pc, thumb) {
+            Probe::Ready(r, e) => Some((r, e)),
+            Probe::Unchecked(r, e) => match self.check(r, src) {
+                Verdict::Kept => {
+                    let k = key(pc, thumb);
+                    if !self.stops.contains(&k) {
+                        self.jc[jc_slot(k)] = (k, r.bits(), e);
+                    }
+                    Some((r, e))
+                }
+                Verdict::Stale | Verdict::NotYet => None,
+            },
+            Probe::Busy | Probe::Cold => None,
+        }
+    }
+
+    /// Checks block `r`, made before the code epoch moved: kept (found unchanged at this epoch), dropped or held.
+    fn check(&mut self, r: Ref, src: &dyn Src) -> Verdict {
+        let epoch = self.code_epoch;
+        let Some(k) = self.blocks.get(r) else {
+            return Verdict::Stale;
+        };
+        if k.verified == epoch {
+            return Verdict::Kept;
+        }
+        let same = k.hashed == epoch || {
+            self.stats.checked += 1;
+            let wins = usize::from(k.wins);
+            let held = self.win_held.get(wins).is_some_and(|&e| e == epoch) || {
+                let now = src.windows();
+                let ok = self.win_sets.get(wins).is_some_and(|m| windows_hold(m, &now));
+                if ok && let Some(h) = self.win_held.get_mut(wins) {
+                    *h = epoch;
+                }
+                ok
+            };
+            held && Copies::<G>::hash(&k.spans, src) == k.hash
+        };
+        let verdict = if !same {
+            Verdict::Stale
+        } else if k.runnable(src) {
+            Verdict::Kept
+        } else {
+            Verdict::NotYet
+        };
+        match verdict {
+            Verdict::Kept => {
+                let first = self.first_seq;
+                let mut used = false;
+                if let Some(k) = self.blocks.get_mut(r) {
+                    k.verified = epoch;
+                    k.waits = 0;
+                    // a block from a store or another run, used here for the first time
+                    if k.first == u32::MAX {
+                        k.first = first;
+                        used = true;
+                    }
+                }
+                if used {
+                    let _ = self.next_first();
+                }
+            }
+            Verdict::Stale => {
+                self.stats.changed += 1;
+                self.drop_block(r);
+            }
+            Verdict::NotYet => {
+                self.stats.not_yet += 1;
+                let hot = self.opts.hot;
+                let waits = self.blocks.get_mut(r).map_or(0, |k| {
+                    k.hashed = epoch;
+                    k.waits = k.waits.saturating_add(1);
+                    k.waits
+                });
+                // held for as long as a key takes to turn hot: then its key is made again from what may run now
+                if waits >= hot {
+                    self.stats.given_up += 1;
+                    self.drop_block(r);
+                }
+            }
+        }
+        verdict
+    }
+
+    /// Drops block `r` (unchecked since the code epoch moved, so nothing links to it in this generation).
+    fn drop_block(&mut self, r: Ref) {
+        if self.blocks.remove(r, |k| k.key).is_some() {
+            self.stats.dropped += 1;
+            self.purge_resumes();
         }
     }
 
@@ -420,7 +689,8 @@ impl<E: Executor<Arm7>> Dispatcher<E> {
     pub fn find(&mut self, pc: u32, thumb: bool, src: &dyn Copier) -> Option<Ref> {
         match self.probe(pc, thumb) {
             Probe::Ready(r, 0) => Some(r),
-            Probe::Ready(..) => None,
+            Probe::Unchecked(_, 0) => self.enter(pc, thumb, src).map(|(r, _)| r),
+            Probe::Ready(..) | Probe::Unchecked(..) => None,
             Probe::Busy => None,
             Probe::Cold => {
                 if self.meet(pc, thumb) {
@@ -444,9 +714,14 @@ impl<E: Executor<Arm7>> Dispatcher<E> {
         }
         if let Some(&s) = self.blocks.slots_of(&k).first() {
             let r = self.blocks.current(s);
-            let ready = self.blocks.get(r).is_some_and(|b| self.exec.ready(&b.code));
+            let (ready, checked) = self.blocks.get(r).map_or((false, false), |b| {
+                (self.exec.ready(&b.code), b.verified == self.code_epoch)
+            });
             if !ready {
                 return Probe::Busy;
+            }
+            if !checked {
+                return Probe::Unchecked(r, 0);
             }
             if !self.stops.contains(&k) {
                 self.jc[j] = (k, r.bits(), 0);
@@ -458,6 +733,9 @@ impl<E: Executor<Arm7>> Dispatcher<E> {
             && let Some(&(r, e)) = self.resume_at.get(&k)
         {
             match self.blocks.get(r) {
+                Some(b) if self.exec.ready(&b.code) && b.verified != self.code_epoch => {
+                    return Probe::Unchecked(r, e);
+                }
                 Some(b) if self.exec.ready(&b.code) => {
                     // the run loop's lookup finds it too
                     if !self.stops.contains(&k) {
@@ -473,6 +751,16 @@ impl<E: Executor<Arm7>> Dispatcher<E> {
         }
         if !self.awaiting.is_empty() && self.awaiting.contains_key(&k) {
             return Probe::Busy;
+        }
+        // a store's record for the key, not taken in yet: taken in now, ahead of the others
+        if !self.pending_keys.is_empty()
+            && self.pending_keys.contains_key(&k)
+            && let Some(r) = self.take_pending(k)
+        {
+            return match self.blocks.get(r) {
+                Some(b) if self.exec.ready(&b.code) => Probe::Unchecked(r, 0),
+                _ => Probe::Busy,
+            };
         }
         Probe::Cold
     }
@@ -567,7 +855,7 @@ impl<E: Executor<Arm7>> Dispatcher<E> {
                 self.stats.deferred += 1;
                 return None;
             }
-            let mut copies = Copies::take(src, pc);
+            let mut copies = Copies::<G>::take(src, pc);
             if self.opts.split {
                 // the entries of the blocks whose keys lie in the copied pages
                 let pages: Vec<u32> = copies.pages().collect();
@@ -594,12 +882,14 @@ impl<E: Executor<Arm7>> Dispatcher<E> {
                 src,
                 dispatcher: &*self,
             };
-            make_with(&with, pc, thumb, &opts)
+            G::make(&with, pc, thumb, &opts)
         };
         match made {
             Ok(b) => {
                 let code = self.exec.compile(b.func());
-                let r = self.keep(k, b, code);
+                let hash = Copies::<G>::hash(&b.spans, src);
+                let wins = self.win_set(src.windows());
+                let r = self.keep(k, b, code, (hash, wins, true));
                 let ready = self.blocks.get(r).is_some_and(|b| self.exec.ready(&b.code));
                 ready.then_some(r)
             }
@@ -612,8 +902,17 @@ impl<E: Executor<Arm7>> Dispatcher<E> {
 
     /// Hands key `k`'s making to the executor as a job or as data (`Executor::make_copied`, the browser's second
     /// worker); made here when the executor takes neither.
-    fn hand_away(&mut self, k: u32, pc: u32, thumb: bool, copies: Copies, rounds: u8, src: &dyn Copier) -> Option<Ref> {
+    fn hand_away(
+        &mut self,
+        k: u32,
+        pc: u32,
+        thumb: bool,
+        copies: Copies<G>,
+        rounds: u8,
+        src: &dyn Copier,
+    ) -> Option<Ref> {
         let caps = self.exec.caps();
+        let wins = self.win_set(copies.parts().0.to_vec());
         let making = Copied {
             pc,
             thumb,
@@ -638,6 +937,8 @@ impl<E: Executor<Arm7>> Dispatcher<E> {
                 key: k,
                 flushes: self.stats.flushes,
                 rounds,
+                epoch: self.code_epoch,
+                wins,
             },
         );
         self.awaiting.insert(k, id);
@@ -645,8 +946,13 @@ impl<E: Executor<Arm7>> Dispatcher<E> {
     }
 
     /// Takes the makings that came back (at each run's top): a block is kept unless its code changed since its copies
-    /// (checked by content: its pages were not marked as code while it was away).
+    /// (checked by content: its pages were not marked as code while it was away). One handed away before the code epoch
+    /// last moved is kept unchecked, and checked at its first entry ([`Dispatcher::enter`]). A store's records waiting
+    /// are taken in a few at a time first ([`Dispatcher::preload`]).
     pub fn collect(&mut self, src: &dyn Copier) {
+        if !self.pending.is_empty() {
+            self.feed();
+        }
         if self.away.is_empty() {
             return;
         }
@@ -659,7 +965,7 @@ impl<E: Executor<Arm7>> Dispatcher<E> {
             match made {
                 Made::Block(b, hash) => {
                     // its code as it stands: a page not marked yet takes writes the epoch never hears of
-                    if a.flushes != self.stats.flushes || Copies::hash(&b.spans, src) != hash {
+                    if a.flushes != self.stats.flushes || Copies::<G>::hash(&b.spans, src) != hash {
                         self.stats.stale += 1;
                         continue;
                     }
@@ -673,14 +979,15 @@ impl<E: Executor<Arm7>> Dispatcher<E> {
                         None => self.exec.compile(b.func()),
                     };
                     self.stats.made_away += 1;
-                    self.keep(a.key, *b, code);
+                    // made before the code epoch moved: checked at its first entry
+                    self.keep(a.key, *b, code, (hash, a.wins, a.epoch == self.code_epoch));
                 }
                 Made::More(addrs) => {
                     if a.rounds + 1 >= MAX_ROUNDS {
                         let _ = self.make_here(a.key, pc, thumb, src);
                     } else {
                         self.stats.rounds += 1;
-                        let mut c = Copies::take(src, pc);
+                        let mut c = Copies::<G>::take(src, pc);
                         c.add(src, &addrs);
                         let _ = self.hand_away(a.key, pc, thumb, c, a.rounds + 1, src);
                     }
@@ -698,11 +1005,39 @@ impl<E: Executor<Arm7>> Dispatcher<E> {
         self.stats.failed += 1;
     }
 
-    fn keep(&mut self, k: u32, mut b: Block, code: E::Code) -> Ref {
+    /// Keeps block `b` of key `k`, made in this run, with its code; `meta`: its bytes' hash, its windows' set, and
+    /// whether it stands checked at the code epoch now. Its wire bytes kept for a store where records are kept.
+    fn keep(&mut self, k: u32, b: Block, code: E::Code, meta: (u64, u16, bool)) -> Ref {
         *self.ends.entry(b.why).or_insert(0) += 1;
         self.stats.made += 1;
         self.stats.insns += u64::from(b.len);
         self.stats.ir += b.func.size() as u64;
+        let wire = self.recorder.map(|put| {
+            let mut v = Vec::new();
+            put(&b, &mut v);
+            v.into_boxed_slice()
+        });
+        let first = self.next_first();
+        self.hold(k, b, code, meta, (first, wire))
+    }
+
+    /// The next place in the order of first use ([`Kept::first`]).
+    fn next_first(&mut self) -> u32 {
+        let f = self.first_seq;
+        self.first_seq = self.first_seq.saturating_add(1).min(u32::MAX - 1);
+        f
+    }
+
+    /// Holds block `b` of key `k` with its code (made here or away, or taken from a store); `(hash, wins, checked)` as
+    /// [`Dispatcher::keep`]'s, `(first, wire)` its place in the order of first use and its wire bytes.
+    fn hold(
+        &mut self,
+        k: u32,
+        mut b: Block,
+        code: E::Code,
+        (hash, wins, checked): (u64, u16, bool),
+        (first, wire): (u32, Option<Box<[u8]>>),
+    ) -> Ref {
         let handle = self.exec.handle(&code);
         self.fresh.extend_from_slice(&b.spans);
         let resumes = core::mem::take(&mut b.resumes);
@@ -719,6 +1054,18 @@ impl<E: Executor<Arm7>> Dispatcher<E> {
             exits: b.exits,
             flips: b.flips,
             dyns: b.dyns,
+            hash,
+            verified: if checked {
+                self.code_epoch
+            } else {
+                self.code_epoch.wrapping_sub(1)
+            },
+            hashed: self.code_epoch.wrapping_sub(1),
+            insns: b.len,
+            wins,
+            waits: 0,
+            first,
+            wire,
         };
         let r = self.blocks.insert(k, kept);
         // a block begins here: no other block's resume point stands for the key
@@ -774,7 +1121,7 @@ impl<E: Executor<Arm7>> Dispatcher<E> {
         }
     }
 
-    /// The steps block `r` needs to be entered (`u64::MAX` for none).
+    /// The budget block `r` needs to be entered, in the guest's unit (`u64::MAX` for none).
     #[must_use]
     pub fn need(&self, r: Ref) -> u64 {
         self.blocks.get(r).map_or(u64::MAX, |b| b.need)
@@ -786,7 +1133,8 @@ impl<E: Executor<Arm7>> Dispatcher<E> {
         self.blocks.get(r).map_or(&[], |b| &b.spans)
     }
 
-    /// One run from block `r` within `budget` steps over `mem` (the arena): the exit applied, its successor linked.
+    /// One run from block `r` within `budget` (the guest's unit) over `mem` (the arena): the exit applied, its successor
+    /// linked.
     pub fn run(&mut self, r: Ref, mem: &mut [u8], budget: u64) -> Ran {
         self.run_at(r, 0, mem, budget)
     }
@@ -802,7 +1150,7 @@ impl<E: Executor<Arm7>> Dispatcher<E> {
         }
         self.frame
             .head
-            .start_run(budget.wrapping_add(owed[STEPS] as u64), u64::MAX, u64::from(e));
+            .start_run(budget.wrapping_add(owed[G::UNIT] as u64), u64::MAX, u64::from(e));
         self.stats.runs += 1;
         let mut ports = ();
         let looker = Looker {
@@ -868,7 +1216,7 @@ impl<E: Executor<Arm7>> Dispatcher<E> {
                 (pc, thumb)
             }
             None => {
-                let (pc, thumb) = (self.regs.pc, self.regs.thumb);
+                let (pc, thumb) = G::exit(&self.regs);
                 if exit.kind == ExitKind::End
                     && let Some(p) = point
                     && self.blocks.get(left).is_some_and(|k| k.dyns.contains(&site))
@@ -883,7 +1231,7 @@ impl<E: Executor<Arm7>> Dispatcher<E> {
             pc,
             thumb,
             kind: exit.kind,
-            owed: owed[STEPS] as u64,
+            owed: owed[G::UNIT] as u64,
         }
     }
 
@@ -901,7 +1249,7 @@ impl<E: Executor<Arm7>> Dispatcher<E> {
         Link {
             to: &to.code,
             entry,
-            need: u64::try_from(exit.counts[STEPS]).unwrap_or(0) + to.need,
+            need: u64::try_from(exit.counts[G::UNIT]).unwrap_or(0) + to.need,
             delta: core::array::from_fn(|i| exit.counts[i] - owed[i]),
             generation: self.frame.head.link_gen,
             edge_need: 0,
@@ -964,13 +1312,13 @@ impl<E: Executor<Arm7>> Dispatcher<E> {
         }
         let checks = [
             KeyCheck {
-                field: crate::guest::PC,
+                field: G::PC,
                 mask: u32::MAX,
                 value: pc,
                 ne: false,
             },
             KeyCheck {
-                field: crate::guest::THUMB,
+                field: G::THUMB,
                 mask: 1,
                 value: u32::from(thumb),
                 ne: false,
@@ -981,15 +1329,15 @@ impl<E: Executor<Arm7>> Dispatcher<E> {
         self.stats.links += 1;
     }
 
-    /// The block and entry a link to key `to` enters: a block's start, else a resume point.
+    /// The block and entry a link to key `to` enters: a block's start, else a resume point; never a block unchecked since
+    /// the code epoch moved.
     fn target(&self, to: u32) -> Option<(Ref, u16)> {
+        let checked = |r: Ref| self.blocks.get(r).is_some_and(|b| b.verified == self.code_epoch);
         if let Some(&s) = self.blocks.slots_of(&to).first() {
-            return Some((self.blocks.current(s), 0));
+            let r = self.blocks.current(s);
+            return checked(r).then_some((r, 0));
         }
-        self.resume_at
-            .get(&to)
-            .copied()
-            .filter(|(r, _)| self.blocks.get(*r).is_some())
+        self.resume_at.get(&to).copied().filter(|&(r, _)| checked(r))
     }
 
     /// Sets the stops: waiting loops' heads the interpreter must meet at a step's top. Where they changed, every link
@@ -1052,6 +1400,14 @@ impl<E: Executor<Arm7>> Dispatcher<E> {
         self.fresh.drain(..)
     }
 
+    /// Every live block's spans handed out again by [`Dispatcher::take_fresh_spans`]: the machine's code pages dropped
+    /// their marks whole (a load, a power-on, a carry into another machine) while the blocks stay.
+    pub fn remark(&mut self) {
+        for b in self.blocks.iter() {
+            self.fresh.extend_from_slice(&b.spans);
+        }
+    }
+
     /// The blocks the table holds.
     #[must_use]
     pub fn len(&self) -> usize {
@@ -1071,22 +1427,22 @@ impl<E: Executor<Arm7>> Dispatcher<E> {
 }
 
 /// A source that also knows the dispatcher's entries ([`Src::entry`]).
-struct Entries<'a, E: Executor<Arm7>> {
+struct Entries<'a, E: Executor<G>, G: ArmGuest> {
     src: &'a dyn Src,
-    dispatcher: &'a Dispatcher<E>,
+    dispatcher: &'a Dispatcher<E, G>,
 }
 
-impl<E: Executor<Arm7>> Src for Entries<'_, E> {
+impl<E: Executor<G>, G: ArmGuest> Src for Entries<'_, E, G> {
     fn code32(&self, pc: u32) -> u32 {
         self.src.code32(pc)
     }
     fn code16(&self, pc: u32) -> u16 {
         self.src.code16(pc)
     }
-    fn window(&self, pc: u32) -> Option<crate::front::Window> {
+    fn window(&self, pc: u32) -> Option<Window> {
         self.src.window(pc)
     }
-    fn windows(&self) -> Vec<crate::front::Window> {
+    fn windows(&self) -> Vec<Window> {
         self.src.windows()
     }
     fn ok(&self, pc: u32) -> bool {

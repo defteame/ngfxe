@@ -21,6 +21,16 @@
 //! the page draws one and hit-tests the other without parsing outlines. A look the app cannot draw (a 3D model) is
 //! never in the face; the library names it ([`SkinKind::Model`]).
 
+#![cfg_attr(
+    feature = "ts",
+    allow(
+        clippy::large_stack_frames,
+        reason = "ts-rs builds the Face declaration, with its keys' titles, in one frame. The two generated inline \
+                  functions reserve 8,496 bytes or more each on x64 Windows in dev builds. Only the generator uses \
+                  this feature"
+    )
+)]
+
 use ngfxe_emu_proto::common::{KeyId, PlugAt};
 use serde::{Deserialize, Serialize};
 
@@ -73,6 +83,11 @@ pub struct Face {
     /// What each key is for, in the same order (none for most keys).
     #[serde(default)]
     pub functions: Vec<Vec<KeyFunction>>,
+    /// The words the phone's user guide has for each key where they are the guide's own (a Navi key), in the same
+    /// order; `null` for a key it names as the apps do. Omitted when it names none so.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<Option<String>>>", optional))]
+    pub titles: Vec<Option<String>>,
     /// The screen's visible columns (the main display's: [`Face::displays`]' first).
     pub lcd_w: u16,
     /// Its visible rows.
@@ -132,6 +147,10 @@ pub struct Face {
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
     pub files: bool,
+    /// It has a slot for a memory card.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub card_slot: bool,
     /// It has a buzzer, whose sound a person may choose (its options' `buzzer`,
     /// [`crate::protocol::PhoneCommand::Buzzer`]). Omitted where it has none.
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
@@ -164,6 +183,9 @@ pub struct FaceAbilities {
     pub content: bool,
     /// It has a camera.
     pub camera: bool,
+    /// It has packet data, so it reaches the internet: its browser, its Java apps, its multimedia messages. One without
+    /// has the operator's calls and texts alone, and the app offers no internet for it.
+    pub packet_data: bool,
 }
 
 impl Default for FaceAbilities {
@@ -175,6 +197,7 @@ impl Default for FaceAbilities {
             files: true,
             content: true,
             camera: true,
+            packet_data: true,
         }
     }
 }

@@ -144,8 +144,11 @@ pub struct XStats {
     pub unmapped: u64,
     /// Code writes that reached marked pages.
     pub code_writes: u64,
-    /// Flushes (the view changed, a load or a power-on).
+    /// Flushes.
     pub flushes: u64,
+    /// Code epochs moved: code that may have changed with no write to show where (a load, a power-on, a region
+    /// changed, the pages dropped whole), the blocks kept and checked by content at their next entry.
+    pub revalidations: u64,
     /// Stop sets taken from the waiting loop's recognition.
     pub stop_sets: u64,
     /// Quiet device phases runs went past, taken in their places.
@@ -251,8 +254,11 @@ pub struct McuXlat {
     pub first: Vec<String>,
     /// A buffer of the waiting loop's stops.
     stop_buf: Vec<u32>,
-    /// The step it starts at ([`McuXlatSetup::start`]).
+    /// The step it starts making blocks at ([`McuXlatSetup::start`]).
     start: u64,
+    /// It holds blocks made before the code epoch last moved by a load or a carry, or a store's: those run before the
+    /// start too.
+    carried: bool,
 }
 
 impl McuXlat {
@@ -305,15 +311,51 @@ impl McuXlat {
             first: Vec::new(),
             stop_buf: Vec::new(),
             start: setup.start,
+            carried: false,
         };
         x.map_journal();
         Ok(x)
     }
 
-    /// Whether it works at step `s` ([`McuXlatSetup::start`]).
+    /// A load: blocks it holds are kept, checked by content at their next entry, and run before the start.
+    pub(crate) fn loaded(&mut self) {
+        self.carried |= !self.dispatcher.is_empty();
+    }
+
+    /// Whether it works at step `s`: from its start ([`McuXlatSetup::start`]), and before it where it holds blocks
+    /// carried in or kept across a load (they run; nothing is made before the start).
     #[inline(always)]
     pub(crate) const fn live_at(&self, s: u64) -> bool {
-        s >= self.start
+        s >= self.start || self.carried
+    }
+
+    /// Takes the place of `own`, this node's translator, as another machine's translator carried in: its blocks kept,
+    /// each checked by content at its next entry, and run before the start; what it followed of its machine (the view,
+    /// the code pages' marks, the stops, the TLB) read again from this one; set as `own` was. `false`, nothing changed,
+    /// where its blocks cannot run here (another mode, another arena) or a check is pending.
+    fn carried_in(&mut self, own: &McuXlat, f: &Fab) -> bool {
+        if self.mode != own.mode
+            || self.owner != own.owner
+            || self.dispatcher.opts.journal != own.dispatcher.opts.journal
+            || self.pending.is_some()
+        {
+            return false;
+        }
+        self.dispatcher.opts = own.dispatcher.opts;
+        self.start = own.start;
+        self.phases = own.phases;
+        self.heads = own.heads;
+        self.away = own.away;
+        self.paused = own.paused;
+        self.dispatcher.carried_in();
+        self.carried = true;
+        self.view_gen = f.view.generation();
+        self.shape = f.view.regions().to_vec();
+        self.marks = 0;
+        self.stops_gen = u64::MAX;
+        self.stop_buf.clear();
+        self.clear_tlb();
+        true
     }
 
     /// Whether a run is offered only at a head ([`McuXlatSetup::heads`]).
@@ -390,6 +432,8 @@ impl McuXlat {
             "mcuxlat   {} block(s) made ({} away, {} instruction(s), {} of IR, {} round(s), {} entered at a resume point, {} put off, {} stale, {} refused), {} run(s) over {} \
              step(s), {} hop(s) ({} by the lookup), {} link(s), {} side exit(s) ({} at a run's first instruction), {} \
              dropped ({} through a new stop); {} cold, {} declined ({} decline(s) of a key whose runs made under {} step(s) each); TLB {} fill(s), {} refused; {} code write(s), {} flush(es), {} \
+             code epoch(s) moved ({} block(s) checked by content, {} changed, {} held back, {} given up, {} carried in, {} \
+             from a store), {} \
              stop set(s), {} quiet phase(s) gone past ({} the screen refresh's units, {} TLB write entries refused for their bytes); runs ended {} at a chain point, {} at the budget, {} at a stop, {} at another \
              recheck, {} at a side exit, {} back to back; bounded by the batch's end {}, the next due {}, a due past quiet ones \
              {}\nmcuxlat   not tried:",
@@ -419,6 +463,13 @@ impl McuXlat {
             x.unmapped,
             x.code_writes,
             x.flushes,
+            x.revalidations,
+            s.checked,
+            s.changed,
+            s.not_yet,
+            s.given_up,
+            s.carried,
+            s.loaded,
             x.stop_sets,
             x.phases,
             x.lcd_units,
@@ -537,6 +588,101 @@ impl UppNode {
     #[must_use]
     pub fn mcu_xlat_mode(&self) -> McuXlatMode {
         self.mcu_xlat.as_deref().map_or(McuXlatMode::Off, |x| x.mode)
+    }
+
+    /// The MCU's translator carried in from another machine (`crate::xlat_caches`) in place of this node's own, its
+    /// blocks' pages marked afresh before any runs; whether it was taken.
+    pub(crate) fn mcu_xlat_put(&mut self, mut x: Box<McuXlat>) -> bool {
+        let Some(own) = self.mcu_xlat.as_deref() else {
+            return false;
+        };
+        if !x.carried_in(own, &self.fab) {
+            return false;
+        }
+        // the code pages dropped whole, the carried blocks' marked again at the next run's top
+        self.cpu.drop_code();
+        self.mcu_xlat = Some(x);
+        true
+    }
+
+    /// The MCU's translator given up for another machine: the node interprets after, its code pages off.
+    pub(crate) fn mcu_xlat_take(&mut self) -> Option<Box<McuXlat>> {
+        let x = self.mcu_xlat.take()?;
+        self.fab.xlat_ilog = None;
+        self.mcu_wait.set_blind(false);
+        self.cpu.set_code_pages(false);
+        Some(x)
+    }
+
+    /// The blocks the MCU's translator holds.
+    pub(crate) fn mcu_xlat_blocks(x: &McuXlat) -> usize {
+        x.dispatcher.len()
+    }
+
+    /// The MCU's translator's makings and compiles in flight.
+    pub(crate) fn mcu_xlat_queued(&self) -> usize {
+        self.mcu_xlat
+            .as_deref()
+            .map_or(0, |x| ngfxe_xlat::exec::Executor::in_flight(&x.dispatcher.exec))
+    }
+
+    /// Waits up to `budget_us` for the MCU's translator's makings in flight, takes back those done (their code checked
+    /// against the memory as it stands); the makings still in flight.
+    pub(crate) fn mcu_xlat_settle(&mut self, budget_us: u64) -> usize {
+        let Some(x) = self.mcu_xlat.as_deref_mut() else {
+            return 0;
+        };
+        let left = ngfxe_xlat::exec::Executor::settle(&mut x.dispatcher.exec, budget_us);
+        let stops = core::mem::take(&mut x.stop_buf);
+        x.dispatcher.collect(&source::NodeSrc {
+            f: &self.fab,
+            stops: &stops,
+        });
+        x.stop_buf = stops;
+        left
+    }
+
+    /// The MCU's translator keeps a record of each block it makes from now on, for a store kept between runs (or
+    /// stops).
+    pub(crate) fn mcu_xlat_record(&mut self, on: bool) {
+        if let Some(x) = self.mcu_xlat.as_deref_mut() {
+            x.dispatcher.record(on);
+        }
+    }
+
+    /// The MCU's translator's records for a store (the wire's version and the guest's tag first); `None` without a
+    /// translator.
+    pub(crate) fn mcu_xlat_store(&self) -> Option<Vec<u8>> {
+        let x = self.mcu_xlat.as_deref()?;
+        Some(ngfxe_xlat_arm::dispatch::records_bytes::<Arm7>(&x.dispatcher.records()))
+    }
+
+    /// How many records the MCU's translator holds for a store, counted without making them (0 without a translator).
+    pub(crate) fn mcu_xlat_records(&self) -> usize {
+        self.mcu_xlat.as_deref().map_or(0, |x| x.dispatcher.record_count())
+    }
+
+    /// Whether the MCU's translator reads a store's part `bytes` (the wire's version and the guest's tag, its records
+    /// whole); true without a translator (the part is passed over).
+    pub(crate) fn mcu_xlat_reads(&self, bytes: &[u8]) -> bool {
+        self.mcu_xlat.is_none() || ngfxe_xlat_arm::dispatch::records_of::<Arm7>(bytes).is_some()
+    }
+
+    /// A store's records taken by the MCU's translator, each compiled between its runs and checked by content at its
+    /// first entry; whether it read them (another build's or another guest's are refused whole).
+    pub(crate) fn mcu_xlat_take_store(&mut self, bytes: &[u8]) -> bool {
+        let Some(x) = self.mcu_xlat.as_deref_mut() else {
+            return false;
+        };
+        match ngfxe_xlat_arm::dispatch::records_of::<Arm7>(bytes) {
+            Some(recs) => {
+                x.dispatcher.preload(recs);
+                // its blocks run before the start, as carried ones do
+                x.carried = true;
+                true
+            }
+            None => false,
+        }
     }
 
     /// [`UppNode::set_mcu_xlat`] with its blocks made as `setup` says (a new translator whatever there was).

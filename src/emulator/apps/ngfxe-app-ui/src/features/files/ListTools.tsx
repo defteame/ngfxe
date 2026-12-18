@@ -21,6 +21,7 @@ export function ListTools({ f }: { f: Files }) {
             <Checkbox
               aria-label="Select all"
               checked={every}
+              disabled={f.cardBusy}
               onCheckedChange={() => {
                 f.choose(every ? new Set() : new Set(files.map(fileMark)));
               }}

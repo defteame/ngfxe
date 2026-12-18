@@ -333,10 +333,13 @@ pub fn resolve(t: &ProductTypeIni, v: Option<&ProductCodeIni>, sel: &VariantSele
     let letter_v;
     let v = match sel {
         VariantSelector::Letter(l) => {
+            // the pack of that letter, with the content pack and the NAI file of the same letter, as a product code's
+            // file names all three by one id (`PpmId=aa`, `NaiId1=aa`: RH-64's 07.02)
             letter_v = ProductCodeIni {
                 product_type: t.product_type.clone(),
                 ppm_id: Some(l.clone()),
                 content_package_id: Some(l.clone()),
+                nai_id1: Some(l.clone()),
                 ..ProductCodeIni::default()
             };
             Some(&letter_v)
@@ -478,6 +481,21 @@ mod tests {
         assert_eq!(s.content.file.as_deref(), Some("xx0000_01.00.ucp_vod_a"));
         assert_eq!(s.ppm.outcome, TargetOutcome::Missing(MissingReason::NotInPackageSet));
         assert!(!s.complete());
+    }
+
+    /// A letter no product code names takes the NAI file of its letter, as it takes the content pack of its letter: a
+    /// Series 30 package's pack is complete with it, and incomplete without it.
+    #[test]
+    fn a_letter_takes_the_nai_file_of_its_letter() {
+        let t = pt(
+            "[ProductInfo]\nProductType=XX-00\n[Flashing]\nImageFile=xx00_01.000\nPPMFile=xx00_01.00?\nNaiFile1=xx0_nai1.00?\n",
+        );
+        let f = Folder::new(vec!["xx00_01.000", "xx00_01.00ib", "xx0_nai1.00ib", "xx00_01.00mb"]);
+        let s = resolve(&t, None, &VariantSelector::Letter("ib".into()), &f);
+        assert_eq!(s.nai.as_ref().and_then(|n| n.file.as_deref()), Some("xx0_nai1.00ib"));
+        assert!(s.complete());
+        let s = resolve(&t, None, &VariantSelector::Letter("mb".into()), &f);
+        assert!(s.nai.as_ref().is_some_and(|n| n.file.is_none()) && !s.complete());
     }
 
     #[test]

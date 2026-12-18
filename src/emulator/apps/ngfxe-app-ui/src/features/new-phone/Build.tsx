@@ -70,7 +70,7 @@ import {
 } from "../../model/library/packageFiles";
 import { NewPhoneActions } from "./NewPhoneActions";
 import { VariantChoice } from "./Variant";
-import { chosenEntry, NOT_TESTED, NOT_TESTED_WORDS, variantName } from "../../model/library/variants";
+import { buildMark, chosenEntry, variantName } from "../../model/library/variants";
 import {
   formName,
   formsNotTaken,
@@ -235,6 +235,7 @@ function BuildCard({
   const listed = useApp((s) => s.variants[b.build]);
   const slug = useApp((s) => s.chosenVariant[b.build]);
   const chosen = listed && !listed.loading ? chosenEntry(listed.entries, slug) : undefined;
+  const own = buildMark(b.trial);
   // the variant list is asked for once the card has its files
   const ready = offered.some((f) => f.builds.includes(b.build) && f.role !== "product_file" && f.role != null);
   const files = neededFiles(b, offered);
@@ -291,17 +292,17 @@ function BuildCard({
       </AlertDialog>
       <div className="flex flex-wrap items-center gap-3">
         <span className="font-heading text-section-title font-semibold">{b.firmware}</span>
-        {b.trial === "not_tested" ? (
+        {own !== null ? (
           <Badge variant="warning" size="note" data-trial={b.trial}>
-            {NOT_TESTED}
+            {own.mark}
           </Badge>
         ) : null}
         {revisions !== "" ? <span className="text-note text-muted-foreground">{revisions}</span> : null}
       </div>
-      {/* an untested version: what that means */}
-      {b.trial === "not_tested" ? (
+      {/* the build's own mark (an untested version, or one not fully tested): what it means */}
+      {own !== null ? (
         <p className="text-body text-warning" data-not-tested="">
-          {NOT_TESTED_WORDS}
+          {own.words}
         </p>
       ) : null}
       <div className="flex flex-col gap-1.5">

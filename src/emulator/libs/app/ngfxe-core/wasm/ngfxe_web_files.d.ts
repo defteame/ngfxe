@@ -33,6 +33,40 @@ export interface SaveStep {
   type?: string;
 }
 
+/** A new memory card, the person's files given to it one by one. A time is a year, then its month, day, hour, minute and second. */
+export class NewCard {
+  free(): void;
+  constructor();
+  /** A file for the card by its path, with the time it was last changed. */
+  add(path: string, bytes: Uint8Array, year: number, time: Uint8Array): void;
+  /** The card's file: one of `mb` megabytes (0: the smallest the apps offer that holds the files), formatted at the time
+   *  given. Throws in words for a person. */
+  make(mb: number, year: number, time: Uint8Array): Uint8Array;
+}
+
+/** The card's file of a card's image. Throws where it is none. */
+export function card_of_image(image: Uint8Array): Uint8Array;
+
+/** A memory card's files changed as a card reader changes them, on the card's file the core read for the page. A time is a
+ *  year, then its month, day, hour, minute and second. Each throws in words for a person, the card as it was. */
+export class CardChange {
+  free(): void;
+  /** The card whose file is `card`. Throws where it is none. */
+  constructor(card: Uint8Array);
+  /** Why files of these `names` and `lens` can't go into `folder` (its names from the card's top), said before any is
+   *  read: what they take as the card holds them (their bytes in whole clusters, their folders' entries) is more than is
+   *  free. */
+  too_much(folder: string[], names: string[], lens: BigUint64Array): string | undefined;
+  /** A file for the card by its name, with the time it was last changed. */
+  give(name: string, bytes: Uint8Array, year: number, time: Uint8Array): void;
+  /** The files given put into `folder` (its names from the card's top), all of them or none: their paths on the card. */
+  add(folder: string[], year: number, time: Uint8Array): string[];
+  /** The file `name` of `folder` (its names from the card's top) deleted. */
+  delete(folder: string[], name: string): void;
+  /** The card's file as it is now. */
+  file(): Uint8Array;
+}
+
 /** One phone's own files. */
 export class PhoneFiles {
   free(): void;
@@ -62,6 +96,8 @@ export class PhoneFiles {
     changed: Float64Array,
     bytes: Uint8Array,
   ): void;
+  /** The memory card in the phone as its file, at the phone's own time, microseconds. */
+  card(file: Uint8Array, guest_us: number): void;
   /** The listing (the protocol's `FilesView`, JSON) when it changed since the last call. */
   news(): string | undefined;
   /** A file's bytes. Throws when it is not in the listing. */

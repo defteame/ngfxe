@@ -382,8 +382,9 @@ fn a_first_schema_skin_folder_dropped_on_the_window_is_refused_in_the_schemas_wo
 }
 
 /// Files dropped on the window that would be images are judged before the recent list takes them: a real image listed
-/// by path; a file no phone runs, and a die cache's die no phone runs (with its stamp), left out, a line each; a die
-/// cache's real die listed; a phone folder's files, none an image, taken as they come.
+/// by path, a NAND beside it left there unjudged; a file no phone runs, and a die cache's die no phone runs (with its
+/// stamp), left out, a line each; a die cache's real die listed; a phone folder's files, none an image, taken as they
+/// come.
 #[test]
 fn files_dropped_on_the_window_are_judged_before_the_list_takes_them() {
     let scratch = TempDir::new("native-import-judged").expect("a scratch directory");
@@ -406,6 +407,9 @@ fn files_dropped_on_the_window_are_judged_before_the_list_takes_them() {
     std::fs::write(&mine, runnable()).unwrap();
     let notes = d.join("notes.bin");
     std::fs::write(&notes, "notes, not a phone's flash\n".repeat(100)).unwrap();
+    // a NAND picked beside its image (the 6230's): never judged on its own, left beside it
+    let nand = d.join("mine.nand");
+    std::fs::write(&nand, vec![0xFF_u8; 0x2000]).unwrap();
     // a die cache: one build's die a phone runs, another's none does, each with its stamp
     let cache = d.join("cache");
     for (build, die) in [("good-0100", runnable()), ("junk-0100", vec![0x5A; 0x4000])] {
@@ -420,7 +424,7 @@ fn files_dropped_on_the_window_are_judged_before_the_list_takes_them() {
     std::fs::write(folder.join("media").join("upp.nor"), vec![0xA5; 4096]).unwrap();
     std::fs::write(folder.join("rtc.txt"), b"seconds=5\n").unwrap();
 
-    let paths: Vec<String> = [&mine, &notes, &cache, &folder]
+    let paths: Vec<String> = [&mine, &nand, &notes, &cache, &folder]
         .iter()
         .map(|p| p.display().to_string())
         .collect();
@@ -430,6 +434,7 @@ fn files_dropped_on_the_window_are_judged_before_the_list_takes_them() {
     assert_eq!((&r["images"], &r["phones"]), (&json!(2), &json!(1)), "{r}");
     let left = left_of(&r);
     assert!(left.contains(&"notes.bin: not a flash image".to_owned()), "{left:?}");
+    assert!(!left.iter().any(|l| l.starts_with("mine.nand")), "{left:?}");
     // a folder's file named by its path in the folder dropped
     assert!(
         left.contains(&"cache/junk-0100/r1/final.nor: not a flash image".to_owned()),
@@ -461,11 +466,68 @@ fn files_dropped_on_the_window_are_judged_before_the_list_takes_them() {
         "{keys:?}"
     );
     assert!(
-        !keys.contains(&notes.display().to_string()) && !keys.contains(&junk),
+        !keys.contains(&notes.display().to_string())
+            && !keys.contains(&junk)
+            && !keys.contains(&nand.display().to_string()),
         "{keys:?}"
     );
     // the files the person gave are where they were
-    assert!(notes.is_file() && mine.is_file());
+    assert!(notes.is_file() && mine.is_file() && nand.is_file());
+    core.stop();
+}
+
+/// An image picked alone with a NAND lying beside it on disk: the NAND is told as kept (a session reads it from there),
+/// and nothing is said of it. The same file picked again is one image still, said plainly and not counted again. The
+/// image's card names the NAND by its size while it lies there, and none once it is gone.
+#[test]
+fn a_nand_beside_its_image_is_kept_and_the_same_file_again_is_said_so() {
+    let scratch = TempDir::new("native-import-beside").expect("a scratch directory");
+    let d = scratch.path();
+    let roots = Roots::under(&d.join("data"));
+    std::fs::create_dir_all(&roots.config).unwrap();
+    let (tx, rx) = channel();
+    let core = NativeCore::start(Options::new(roots, false), Arc::new(Tap(Mutex::new(tx)))).unwrap();
+    let send = |c: Value| core.post(json!({ "protocol": PROTOCOL, "command": c }).to_string());
+    let long = Duration::from_secs(120);
+    send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    next(&rx, "the library", long, |e| {
+        e["type"] == "library" && e["busy"] == false
+    });
+    let mine = d.join("mine.nor");
+    std::fs::write(&mine, runnable()).unwrap();
+    std::fs::write(d.join("mine.nand"), vec![0xFF_u8; 0x2000]).unwrap();
+    let pick = || send(json!({ "type": "drop", "paths": [mine.display().to_string()] }));
+    pick();
+    let (_, r) = until(&rx, "the import's report", long, |e| e["type"] == "import_report");
+    assert_eq!(
+        (&r["images"], &r["media"], &r["notes"]),
+        (&json!(1), &json!(1), &json!([])),
+        "{r}"
+    );
+    assert!(left_of(&r).is_empty(), "{r}");
+    // the same file again: one image, said so
+    pick();
+    let (_, r) = until(&rx, "the second import's report", long, |e| {
+        e["type"] == "import_report"
+    });
+    assert_eq!(
+        (&r["images"], &r["notes"]),
+        (&json!(0), &json!(["mine.nor was already imported"])),
+        "{r}"
+    );
+    let lib = next(&rx, "the library after the imports", long, |e| {
+        e["type"] == "library" && e["busy"] == false
+    });
+    assert_eq!(image_keys(&lib), [mine.display().to_string()], "{lib}");
+    // its card says what lies beside it, by its size: the row says both flash memories, and their size together
+    assert_eq!(lib["images"][0]["media"], json!(0x2000), "{lib}");
+    // the NAND gone: the image alone, its card naming none
+    std::fs::remove_file(d.join("mine.nand")).unwrap();
+    send(json!({ "type": "refresh" }));
+    let lib = next(&rx, "the library without the NAND", long, |e| {
+        e["type"] == "library" && e["busy"] == false && e["images"][0].get("media").is_none()
+    });
+    assert_eq!(image_keys(&lib), [mine.display().to_string()], "{lib}");
     core.stop();
 }
 
@@ -524,6 +586,48 @@ fn the_list_s_files_no_phone_runs_go_at_the_next_scan_once() {
     core.stop();
 }
 
+/// A synthetic TIKU image (`ngfxe_testkit::synth::tiku`: the header's marks over seeded noise, no firmware) whose
+/// identity block names the 6230 (RH-12) as its builds spell the field (`RH12_-`): the image of a model a build without
+/// its family leaves out, for the test of that build alone.
+#[cfg(not(feature = "tiku"))]
+fn tiku_6230() -> Vec<u8> {
+    use ngfxe_testkit::synth::tiku::{TikuSpec, image};
+    let mut img = image(&TikuSpec::typical(7));
+    let block = b"V 05.50\n17-10-05\nRH12_-\n(test)\0";
+    img[0x8000..0x8000 + block.len()].copy_from_slice(block);
+    img
+}
+
+/// A NAND picked with its NOR, the NOR left out (the 6230's, its family not in this build), is left out with it for the
+/// same reason: the report names both files, nothing taken in.
+#[cfg(not(feature = "tiku"))]
+#[test]
+fn a_nand_picked_with_an_image_left_out_is_left_out_with_it() {
+    let scratch = TempDir::new("native-import-held-back").expect("a scratch directory");
+    let d = scratch.path();
+    let (core, rx, _) = core_over(&d.join("data"), Arc::new(ngfxe_app_shell::native::dialogs::NoDialogs));
+    let (nor, nand) = (d.join("final.nor"), d.join("final.nand"));
+    std::fs::write(&nor, tiku_6230()).unwrap();
+    std::fs::write(&nand, vec![0xFF_u8; 0x2000]).unwrap();
+    core.post(
+        json!({ "protocol": PROTOCOL, "command": { "type": "drop", "paths": [nor.display().to_string(), nand.display().to_string()] } })
+            .to_string(),
+    );
+    let (_, r) = until(&rx, "the import's report", Duration::from_secs(120), |e| {
+        e["type"] == "import_report"
+    });
+    let why = "This is the Nokia 6230's flash image (RH-12). The 6230 isn't available in this version of ngfxe yet.";
+    assert_eq!(
+        (&r["images"], left_of(&r)),
+        (
+            &json!(0),
+            vec![format!("final.nor: {why}"), format!("final.nand: {why}")]
+        ),
+        "{r}"
+    );
+    core.stop();
+}
+
 /// Every dialog answered with the one file `0` (a save dialog's).
 struct SaveTo(std::path::PathBuf);
 
@@ -554,8 +658,8 @@ fn core_over(
 }
 
 /// A phone that never ran, exported, comes back on a computer without its flash image, and starts and runs: its zip
-/// carries the memory it would start with (its image laid as its first die on the board's NOR), so the import takes it
-/// as any other instance.
+/// carries the memory it would start with (its image laid as its first die on the board's NOR, and the medium lying
+/// beside its image, a 6230's NAND, beside that die), so the import takes it as any other instance.
 #[test]
 fn a_phone_that_never_ran_exported_comes_back_without_its_image_and_runs() {
     let scratch = TempDir::new("native-import-never-ran").expect("a scratch directory");
@@ -567,9 +671,16 @@ fn a_phone_that_never_ran_exported_comes_back_without_its_image_and_runs() {
     let send = |c: Value| core.post(json!({ "protocol": PROTOCOL, "command": c }).to_string());
     let mine = d.join("mine.bin");
     std::fs::write(&mine, runnable()).unwrap();
+    // a medium beside it, as a 6230's NAND lies beside its NOR
+    let nand: Vec<u8> = (0..=250_u8).cycle().take(0x2000).collect();
+    std::fs::write(d.join("mine.nand"), &nand).unwrap();
     send(json!({ "type": "drop", "paths": [mine.display().to_string()] }));
     let (_, r) = until(&rx, "the image's import", long, |e| e["type"] == "import_report");
-    assert_eq!((&r["images"], left_of(&r)), (&json!(1), Vec::<String>::new()), "{r}");
+    assert_eq!(
+        (&r["images"], &r["media"], left_of(&r)),
+        (&json!(1), &json!(1), Vec::<String>::new()),
+        "{r}"
+    );
     // made once the scan that follows the import lists it
     let image = mine.display().to_string();
     let lib = next(&rx, "the library with the image", long, |e| {
@@ -595,6 +706,12 @@ fn a_phone_that_never_ran_exported_comes_back_without_its_image_and_runs() {
         .unwrap_or_else(|| panic!("no memory in {:?}", files.iter().map(|(n, _)| n).collect::<Vec<_>>()));
     assert_eq!(nor.1.len(), 16 << 20);
     assert_eq!(nor.1.get(..runnable().len()), Some(&runnable()[..]));
+    // and the medium beside its image, beside its memory, as it is
+    let beside = files
+        .iter()
+        .find(|(n, _)| n.ends_with("/media/upp.nand"))
+        .map(|(_, b)| b);
+    assert_eq!(beside, Some(&nand), "the NAND beside its image");
     // another computer, with no image of it: the zip dropped is taken in, and the phone starts and runs
     let (core, rx, _) = core_over(&d.join("two"), Arc::new(ngfxe_app_shell::native::dialogs::NoDialogs));
     let send = |c: Value| core.post(json!({ "protocol": PROTOCOL, "command": c }).to_string());

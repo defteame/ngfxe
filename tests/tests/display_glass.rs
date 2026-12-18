@@ -20,7 +20,7 @@ use ngfxe_tests::rig::{Rig, runner, upp_of};
 use ngfxe_tests::{fail, read_image};
 
 /// The products whose boards show the whole glass.
-const ON_GLASS: &[&str] = &["RH-20", "RM-37", "RH-37", "NPL-5", "NHL-4JX", "RH-19"];
+const ON_GLASS: &[&str] = &["RH-20", "RM-37", "RH-37", "RM-30", "NPL-5", "NHL-4JX", "RH-19"];
 
 /// The start-up screen read: on the 3220 the screens between about 125 M and 225 M are cleared white \[C:run\].
 const START_UP: u64 = 150_000_000;
@@ -33,12 +33,12 @@ const FIRST: u16 = 1;
 const LAST: u16 = 130;
 
 /// What the glass's edge shows at the start-up screen, the idle screen and the main menu \[C:run\]. The 12-bit panels'
-/// power-on clear writes every cell white and none of these screens paints the edge; the 3220's 06.22 clears all
-/// 132 x 132 cells in each screen's background colour: white on the start-up screens and in the menus, black under the
-/// idle screen's wallpaper.
+/// power-on clear writes every cell white and none of these screens paints the edge; the 3220's 06.22 and the 6020's
+/// 05.22 clear all 132 x 132 cells in each screen's background colour: white on the start-up screens and in the menus,
+/// black under the idle screen's wallpaper.
 fn edges(build: &str) -> [u16; 3] {
     match build {
-        "rh37-v0622" => [0xFFFF, 0x0000, 0xFFFF],
+        "rh37-v0622" | "rm30-v0522" | "rm30-v0352" => [0xFFFF, 0x0000, 0xFFFF],
         _ => [0x0FFF; 3],
     }
 }

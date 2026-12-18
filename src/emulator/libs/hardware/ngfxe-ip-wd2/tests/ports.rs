@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The display port through a test double of the panel, and the camera and card ports, which are stores.
+//! The display port through a test double of the panel, the camera port's pictures, and the card port, a store.
 
 use ngfxe_device_bench::Bench;
 use ngfxe_emu_bus::Device;
@@ -74,28 +74,28 @@ fn a_transfer_reaches_the_panel_and_drains() {
     assert_eq!((dif::BASE, dif::SPAN), (0x0C3C_B000, 0x0C));
 }
 
+/// The port as the driver starts it, with no picture coming in: its latches, `+0x3C`'s strobe, an empty FIFO, and bits
+/// 12–11 of the status saying so.
 #[test]
-fn the_camera_port_stores_and_reads_no_sensor() {
+fn the_camera_port_starts_with_no_picture() {
     let mut b = Bench::new("wd2");
     let mut c = Ccp::new();
-    // the start's writes, and +0x3C's strobe as the firmware makes it
     for (off, v) in [
         (ccp::BUSCLKENR, 1),
         (ccp::LNR, 0x78),
-        (ccp::CLR, 0xA0),
-        (ccp::FSCMR, 0xFF),
-        (ccp::LECLR, 0x9D),
+        (ccp::CLR, 0x20),
+        (ccp::LSCLR, 0xFF00_0000),
+        (ccp::FECLR, 0xFF00_0003),
     ] {
         b.wr32(&mut c, off, v);
         assert_eq!(b.rd32(&mut c, off), v);
     }
+    assert!(c.clocked());
     let r = b.rd32(&mut c, ccp::R3C);
     b.wr32(&mut c, ccp::R3C, r | 1);
     assert_eq!(b.rd32(&mut c, ccp::R3C), 1);
-    let r = b.rd32(&mut c, ccp::R3C);
-    b.wr32(&mut c, ccp::R3C, r & !1);
-    // no sensor: the status and the pixels read 0; the mask is kept
-    b.wr32(&mut c, ccp::STATUSMASKR, 0x0F);
+    b.wr32(&mut c, ccp::R3C, r);
+    b.wr32(&mut c, ccp::STATUSMASKR, 0x3FF);
     let m = b.rd32(&mut c, ccp::STATUSMASKR);
     b.wr32(&mut c, ccp::STATUSMASKR, m & !8);
     assert_eq!(
@@ -104,9 +104,35 @@ fn the_camera_port_stores_and_reads_no_sensor() {
             b.rd32(&mut c, ccp::FIFODATAR),
             b.rd32(&mut c, ccp::STATUSMASKR)
         ),
-        (0, 0, 7)
+        (ccp::BETWEEN, 0, 0x3F7)
     );
     assert_eq!((ccp::BASE, ccp::SPAN), (0x0C3C_A000, 0x40));
+}
+
+/// A picture's end is an event a read clears; the port's line is high while it waits unmasked, and the driver's handler
+/// drops it by masking everything or by reading the status.
+#[test]
+fn a_picture_s_end_holds_the_line_while_it_waits_unmasked() {
+    let mut b = Bench::new("wd2");
+    let mut c = Ccp::new();
+    b.wr32(&mut c, ccp::STATUSMASKR, 0x3FF);
+    c.frame_start();
+    assert_eq!(b.rd32(&mut c, ccp::STATUSR), 0, "a picture coming in");
+    c.frame_end();
+    assert!(!c.asserted(), "masked");
+    b.wr32(&mut c, ccp::STATUSMASKR, 0x3F7);
+    assert!(c.asserted(), "one that waits, once it is unmasked");
+    assert_eq!(b.rd32(&mut c, ccp::STATUSR), ccp::BETWEEN | ccp::FRAME_END);
+    assert!(!c.asserted(), "the read cleared it");
+    assert_eq!(b.rd32(&mut c, ccp::STATUSR), ccp::BETWEEN);
+    // the next one, masked away first
+    c.frame_start();
+    assert!(!c.asserted());
+    c.frame_end();
+    assert!(c.asserted());
+    b.wr32(&mut c, ccp::STATUSMASKR, 0x3FF);
+    assert!(!c.asserted());
+    assert_eq!(c.n_frames, 2);
 }
 
 /// An empty slot: a command's start bit falls as it is written, `STATUS` says no card answered, and the data's and the
@@ -120,6 +146,7 @@ fn a_command_on_the_empty_slot_ends_at_once_with_no_response() {
         nets: mmc::MmcNets {
             response: Some(NetId(RESPONSE)),
             data: Some(NetId(DATA)),
+            word: None,
         },
         ..Mmc::new()
     };
@@ -139,6 +166,11 @@ fn a_command_on_the_empty_slot_ends_at_once_with_no_response() {
     );
     assert_eq!(b.rd32(&mut m, mmc::STATUS), mmc::STATUS_NO_RESPONSE);
     assert_ne!(mmc::STATUS_NO_RESPONSE & 0x6E3, 0, "a bit of the driver's error mask");
+    assert_eq!(
+        mmc::STATUS_NO_RESPONSE,
+        1 << 6,
+        "no response in time, not bit 7's no data in time"
+    );
     assert_eq!(b.fab.raised(), [DATA, RESPONSE]);
 }
 

@@ -38,10 +38,24 @@ impl<G: Guest> Cb<'_, '_, G> {
         pack(v, a)
     }
 
+    /// `far_read2(cb, word, at)` ([`Guest::far_read2`]): two units read in one access, as [`Cb::port_read`].
+    #[inline(always)]
+    pub fn far_read2(&mut self, word: i64, at: i64) -> i64 {
+        let (v, a) = G::far_read2(self.ports, word, at as u32);
+        pack(v, a)
+    }
+
     /// `port_write(cb, port, value, at)` ([`Guest::port_write`]): the access's code.
     #[inline(always)]
     pub fn port_write(&mut self, port: i64, value: i64, at: i64) -> i64 {
         G::port_write(self.ports, port, value, at as u32).code()
+    }
+
+    /// `far_write(cb, frame, word, value, at)` ([`Guest::far_write`] over `frame` and the run's ports): the access's
+    /// code.
+    #[inline(always)]
+    pub fn far_write(&mut self, frame: &mut Frame<G::Part>, word: i64, value: i64, at: i64) -> i64 {
+        G::far_write(frame, self.ports, word, value, at as u32).code()
     }
 
     /// `fill(cb, frame, lo, end)` (`Inst::Fill`, [`Guest::fill`]): a fetch's own misses filled over `frame`, the end
@@ -52,11 +66,28 @@ impl<G: Guest> Cb<'_, '_, G> {
         G::fill(frame, self.ports, lo as u32, hi, frozen)
     }
 
+    /// `waits(cb, frame)` (`Inst::Waits`, [`Guest::waits`] over `frame` and the run's ports): the cycles a bundle's
+    /// waits add, or −1 with nothing taken.
+    #[inline(always)]
+    pub fn waits(&mut self, frame: &mut Frame<G::Part>) -> i64 {
+        G::waits(frame, self.ports)
+    }
+
     /// `cross(cb, frame, now, cycles)` (`Inst::Cross`, [`cross_in`] over `frame` and the run's ports): 1 when the
     /// instruction after it may start where the run stands, else 0 — called past the frame's edge.
     #[inline(always)]
     pub fn cross(&mut self, frame: &mut Frame<G::Part>, now: i64, cycles: i64) -> i64 {
         cross_in::<G>(frame, self.ports, now as u64, cycles != 0)
+    }
+
+    /// `copr(cb, frame, op, a, b, c)` (`Inst::Copr`, [`Guest::copr`]): the coprocessor's first result and what it did,
+    /// [`pack`]ed (the guest's results are narrower than 62 bits); the second is left in the frame, where the block's
+    /// code reads it ([`Guest::COPR`]).
+    #[cfg(feature = "copr")]
+    #[inline(always)]
+    pub fn copr(&mut self, frame: &mut Frame<G::Part>, op: i64, a: i64, b: i64, c: i64) -> i64 {
+        let (x, _, acc) = G::copr(frame, self.ports, op as u32, a, b, c);
+        pack(x, acc)
     }
 
     /// `log_write(cb, word)`: a unit the block wrote (its index or address as the lowering formed it,
@@ -75,8 +106,8 @@ pub const CODE_BITS: u32 = 2;
 /// A packed answer's code: the mask of its [`CODE_BITS`].
 pub const CODE_MASK: i64 = (1 << CODE_BITS) - 1;
 
-/// A read helper's answer (`port_read`, `far_read`): the value shifted left by [`CODE_BITS`], or'ed with the
-/// access's code — what a block's code unpacks into the IR's value and `ok` variables.
+/// A read helper's answer (`port_read`, `far_read`, `far_read2`): the value shifted left by [`CODE_BITS`], or'ed with
+/// the access's code — what a block's code unpacks into the IR's value and `ok` variables.
 #[must_use]
 #[inline(always)]
 pub const fn pack(value: i64, a: Access) -> i64 {

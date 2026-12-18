@@ -99,6 +99,17 @@ pub(in crate::native) enum Asked {
         /// What is written.
         from: CopyFrom,
     },
+    /// What a memory card is made of (*Insert card…*).
+    Card(folder::CardFrom, u32),
+    /// Files for a card there is (*Add files…* into one of its folders).
+    CardFiles,
+    /// *Save card image…*: the file's name and where the card is.
+    SaveCard {
+        /// The file's name.
+        name: String,
+        /// The card's file.
+        card: PathBuf,
+    },
     /// A save of a phone's own files: the key they were opened with, what it takes, whether it is one file, and whether
     /// it is a zip.
     PhoneFiles {
@@ -147,7 +158,7 @@ impl ImageFrom {
                 let bytes = std::fs::read(file).map_err(|e| format!("{}: {e}", file.display()))?;
                 let die = bytes.get(..snapshot::HEAD).and_then(snapshot::die_of);
                 let (_, laid) = die
-                    .and_then(|die| start_die(replays, image, die))
+                    .and_then(|die| start_die(replays, image, die, |_| true))
                     .ok_or_else(|| NO_START_DIE.to_owned())?;
                 folders::write_atomic(to, &snapshot::flash(&bytes, &laid)?)
             }
@@ -172,7 +183,8 @@ pub(in crate::native) enum Routed {
 }
 
 /// An import's work while its files are judged ([`Core::import`], on its own thread): the report so far, the files to
-/// judge (each with its folder, by index), and each folder with the files it left (none for an image or a phone).
+/// judge (each with its folder, by index), each folder with the files it left (none for an image or a phone), and the
+/// media picked beside images.
 #[derive(Default)]
 pub(in crate::native) struct Import {
     /// The report so far.
@@ -182,6 +194,9 @@ pub(in crate::native) struct Import {
     judge: Vec<(PathBuf, String, Option<usize>)>,
     /// The folders, each with how many of its files it left.
     folders: Vec<(PathBuf, usize)>,
+    /// Each medium picked beside an image (the 6230's NAND beside its NOR), and that image: left out with it, for its
+    /// reason, where it is.
+    beside: Vec<(PathBuf, PathBuf)>,
 }
 
 /// A file an import would list, judged from its bytes (`ngfxe_app_shell::intake`; `models`: the models ngfxe runs, read
@@ -382,7 +397,8 @@ fn zip_into(dir: &Path, at: &Path, history: bool, first: &[(String, Vec<u8>)]) -
     let mut zip = ngfxe_app_shell::zip::Stream::new();
     for (rel, p) in walk(dir) {
         let own = rel.split_once('/').map_or(rel.as_str(), |(_, own)| own);
-        if !travel::goes(own, history) {
+        // a file `first` stands in for goes once, as `first` has it: never two of one name in the zip
+        if !travel::goes(own, history) || first.iter().any(|(f, _)| f == own) {
             continue;
         }
         let bytes = std::fs::read(&p).map_err(|e| format!("{rel} does not read: {e}"))?;
@@ -401,11 +417,13 @@ fn zip_into(dir: &Path, at: &Path, history: bool, first: &[(String, Vec<u8>)]) -
 }
 
 /// What the zip of a phone that never ran adds, by its path in the folder: the memory it would start with, its flash
-/// image laid as its first die (`ngfxe_app_shell::startdie::first_die`), so the zip brings the phone back, whole, on a
-/// computer without that image. Nothing for a phone with a memory of its own.
+/// image laid as its first die (`ngfxe_app_shell::startdie::first_die`), and each medium lying beside the image (a
+/// 6230's NAND, `layout::MEDIA_BESIDE_IMAGE`) beside that die, where a session reads it, so the zip brings the phone
+/// back, whole, on a computer without that image. Nothing for a phone with a memory of its own.
 ///
 /// # Errors
-/// Its image does not read, or does not lay: an export without it would bring nothing back.
+/// Its image or a medium beside it does not read, or the image does not lay: an export without it would not bring the
+/// phone back as it would start.
 fn first_memory(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
     let d = folders::PhoneDir::new(dir.to_path_buf());
     if d.has_die() {
@@ -427,7 +445,21 @@ fn first_memory(dir: &Path) -> Result<Vec<(String, Vec<u8>)>, String> {
         .strip_prefix(dir)
         .map(|r| r.to_string_lossy().replace('\\', "/"))
         .map_err(|_| "its memory's place is outside its folder".to_owned())?;
-    Ok(vec![(rel, die)])
+    let mut first = vec![(rel.clone(), die)];
+    for slot in layout::MEDIA_BESIDE_IMAGE {
+        let at = ngfxe_emu_session::open::media::beside(&record.image, slot);
+        match std::fs::read(&at) {
+            Ok(b) => first.push((ngfxe_emu_session::open::media::beside(&rel, slot), b)),
+            // none there: the phone starts with that medium erased, here as there
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => {
+                return Err(format!(
+                    "it has never run and the {slot} beside its flash image does not read ({at}: {e})"
+                ));
+            }
+        }
+    }
+    Ok(first)
 }
 
 impl Core {
@@ -490,6 +522,9 @@ impl Core {
                 self.write_export(name, dir, history, paths.into_iter().next());
             }
             Asked::ExportImage { name, from } => self.write_image(name, from, paths.into_iter().next()),
+            Asked::Card(from, mb) => self.card_of(from, mb, paths),
+            Asked::CardFiles => self.card_files_picked(paths),
+            Asked::SaveCard { name, card } => self.write_card(name, card, paths.into_iter().next()),
             Asked::ExportSkin { name, package } => self.write_skin(name, &package, paths.into_iter().next()),
             Asked::SaveCopy { name, from } => self.write_copy(name, from, paths.into_iter().next()),
             Asked::PhoneFiles { key, what, one, zip } => {
@@ -520,27 +555,40 @@ impl Core {
         }
     }
 
-    /// A picture or a sound for the phone's options, by its path (the page's `imported`: the options name it).
+    /// A picture or a sound for the phone's options, by its path (the page's `imported`: the options name it), and the
+    /// note both hosts give of it (`crate::picked`).
     fn imported_file(&self, purpose: ImportFor, p: &Path) {
         let path = p.display().to_string();
-        self.post(&Event::Imported {
-            purpose,
-            path: path.clone(),
-        });
-        let what = if purpose == ImportFor::Camera {
-            "camera"
-        } else {
-            "microphone"
-        };
-        self.post(&Event::ImportReport(Box::new(ImportReport::notes(vec![format!(
-            "{what}: {path}"
-        )]))));
+        let note = crate::picked::note(purpose, &path);
+        self.post(&Event::Imported { purpose, path });
+        self.post(&Event::ImportReport(Box::new(ImportReport::notes(
+            note.into_iter().collect(),
+        ))));
     }
 
-    /// Files and folders dropped onto the window (`Command::Drop`): each by what it holds.
+    /// On a phone that accepts content, drops go to its install queue, including files in folders.
+    /// Otherwise each file goes by its own type so firmware still reaches the library. Skins always
+    /// go to the skin importer.
     pub(super) fn drop_paths(&mut self, paths: Vec<PathBuf>) {
         let (mut skins, mut content, mut firmware, mut package, mut archives) =
             (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        if self.phone.as_ref().is_some_and(|p| p.face().abilities.content) {
+            for p in paths {
+                match route(&p) {
+                    Routed::Skin => skins.push(p),
+                    _ if p.is_dir() => content.extend(walk(&p).into_iter().map(|(_, f)| f)),
+                    _ => content.push(p),
+                }
+            }
+            if !skins.is_empty() {
+                let report = self.install_skins(&skins);
+                self.skins_changed(report);
+            }
+            if !content.is_empty() {
+                self.dropped_content(content);
+            }
+            return;
+        }
         for p in paths {
             match route(&p) {
                 Routed::Skin => skins.push(p),
@@ -563,8 +611,21 @@ impl Core {
             self.import(&firmware);
         }
         if !content.is_empty() {
-            let folder = self.drop_into.clone();
-            self.install_content(&content, folder.as_ref());
+            self.dropped_content(content);
+        }
+    }
+
+    /// Content dropped onto the window: onto the memory card where a folder of it is shown (kept for the page's
+    /// `Command::CardAdd`, which switches a running phone off and on again for it, the person asked), else installed, into
+    /// the folder shown where there is one.
+    fn dropped_content(&mut self, content: Vec<PathBuf>) {
+        let folder = self.drop_into.clone();
+        match folder {
+            Some(f) if f.card => {
+                self.card_files = content;
+                self.post(&Event::CardFiles { folder: f });
+            }
+            f => self.install_content(&content, f.as_ref()),
         }
     }
 
@@ -584,7 +645,20 @@ impl Core {
     pub(super) fn import(&mut self, paths: &[PathBuf]) {
         let mut work = Import::default();
         let mut skins = false;
+        // a medium beside a file picked with it (the 6230's NAND beside its NOR, in the same folder): never judged on
+        // its own; it stays beside its image, where a session reads it, or is left out with it
+        let image_of = |p: &PathBuf| {
+            paths
+                .iter()
+                .find(|o| *o != p && o.parent() == p.parent() && layout::medium_beside_image(&name_of(p), &name_of(o)))
+        };
         for p in paths {
+            if p.is_file()
+                && let Some(image) = image_of(p)
+            {
+                work.beside.push((p.clone(), image.clone()));
+                continue;
+            }
             if p.is_dir() {
                 self.import_folder(p, &mut work);
             } else if !p.is_file() {
@@ -636,21 +710,49 @@ impl Core {
             mut report,
             judge,
             folders,
+            beside,
         } = work;
-        for ((p, _, _), verdict) in judge.iter().zip(verdicts) {
+        let mut media = 0;
+        for ((p, name, _), verdict) in judge.iter().zip(verdicts) {
             match verdict {
                 Ok(()) => {
-                    self.recent.add(&p.display().to_string(), self.windows);
-                    report.images += 1;
+                    let path = p.display().to_string();
+                    // the same file listed already: said so, not counted as imported (an image is its file here)
+                    if self.recent.has(&path, self.windows) {
+                        report.notes.push(format!("{name} was already imported"));
+                    } else {
+                        report.images += 1;
+                    }
+                    self.recent.add(&path, self.windows);
+                    // a NAND lying beside it, picked with it or not: a session reads it from there
+                    let beside = |slot: &&str| ngfxe_emu_session::open::media::beside(&path, slot);
+                    if layout::MEDIA_BESIDE_IMAGE
+                        .iter()
+                        .any(|s| Path::new(&beside(s)).is_file())
+                    {
+                        media += 1;
+                    }
                 }
-                Err(l) => report.left_out.push(l),
+                Err(l) => {
+                    // what was picked beside it (its NAND) is left out with it, for its reason: both files named
+                    let with: Vec<LeftOut> = beside
+                        .iter()
+                        .filter(|(_, image)| image == p)
+                        .map(|(m, _)| LeftOut::new(name_of(m), l.why.clone()))
+                        .collect();
+                    report.left_out.push(l);
+                    report.left_out.extend(with);
+                }
             }
         }
+        report.media = (media > 0).then_some(media);
         for (dir, skipped) in &folders {
             if *skipped > 0 {
-                report
-                    .notes
-                    .push(format!("{}: {skipped} other file(s) left", dir.display()));
+                report.notes.push(format!(
+                    "{}: {skipped} other {} left",
+                    dir.display(),
+                    if *skipped == 1 { "file" } else { "files" }
+                ));
             }
         }
         self.imported(report);
@@ -727,6 +829,8 @@ impl Core {
                     }
                 }
                 Place::Skip(_) => skipped += 1,
+                // beside its image in the folder, where a session reads it
+                Place::Beside(_) => {}
             }
         }
         let abs_of = |rel: &str| ngfxe_host::files::under(&base, rel);

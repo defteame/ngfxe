@@ -256,3 +256,28 @@ fn memory_the_bus_does_not_call_cacheable_and_the_manuals_machine_wait_as_before
     assert_eq!(c.cycles() - p.cycles(), 16 * 2);
     assert!(cb.fills.is_empty());
 }
+
+/// A save (`Lead3::save`) put back (`Lead3::restore`) after a run: the registers, the time, the counts and the cache as
+/// they were, the cache marked changed for a mirror; the same run again ends where the first did.
+#[test]
+fn a_save_puts_the_core_and_its_cache_back() {
+    let ((mut c, mut cb), _) = cores(Config::lead3(), &nops(16), SLOW, 3);
+    assert!(c.set_mode(Mode::Caen, true));
+    let s = c.save();
+    let before = (*c.regs(), c.cycles(), c.instret(), c.local(), c.icache().clone());
+    steps(&mut c, &mut cb, 16);
+    let after = (*c.regs(), c.cycles(), c.instret(), c.local(), c.icache().clone());
+    assert_ne!(after, before);
+    let changes = c.icache().changes;
+    c.restore(&s);
+    assert_eq!(
+        (*c.regs(), c.cycles(), c.instret(), c.local(), c.icache().clone()),
+        before
+    );
+    assert!(c.icache().changes > changes, "the mirror told");
+    steps(&mut c, &mut cb, 16);
+    assert_eq!(
+        (*c.regs(), c.cycles(), c.instret(), c.local(), c.icache().clone()),
+        after
+    );
+}

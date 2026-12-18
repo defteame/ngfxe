@@ -918,6 +918,47 @@ fn the_desktop_core_marks_and_saves_a_phone_s_files() {
     assert!(files.len() == 1 && files[0]["marks"][0] == "prebuilt", "{files:?}");
 }
 
+/// A phone's NAND beside its NOR opens with it, the NOR still the one chosen.
+#[test]
+fn the_desktop_core_opens_a_phone_s_nand_beside_its_nor() {
+    let s = TempDir::new("fw-studio-nand").unwrap();
+    let nor = s.path().join("final.nor");
+    std::fs::write(&nor, support::phone(true)).unwrap();
+    std::fs::write(s.path().join("final.nand"), [0xFF; 4096]).unwrap();
+    let script = Arc::new(Script {
+        save: Mutex::new(None),
+        picks: Mutex::new(vec![nor.clone()]),
+    });
+    let ev = Events::default();
+    let core = CoreThread::start(
+        Box::new(ev.clone()),
+        Options::default(),
+        script,
+        Arc::new(Closes::default()),
+    )
+    .unwrap();
+    post(&core, r#"{"type":"hello","protocol":1}"#);
+    post(&core, r#"{"type":"pick"}"#);
+    let status = ev.wait("both open", |e| e["type"] == "status" && e["status"]["roots"] == 2);
+    assert_eq!(status["status"]["notice"], "Opened final.nand beside it");
+    ev.wait("the files", |e| e["type"] == "files" && e["files"]["state"] == "done");
+    let nor = nor.display().to_string();
+    let chosen: Vec<serde_json::Value> =
+        ev.0.lock()
+            .unwrap()
+            .iter()
+            .filter_map(|j| serde_json::from_str::<serde_json::Value>(j).ok())
+            .map(|v| v["event"].clone())
+            .filter(|e| e["type"] == "selection" && !e["selection"].is_null())
+            .map(|e| e["selection"]["path"].clone())
+            .collect();
+    assert!(
+        !chosen.is_empty() && chosen.iter().all(|p| p == nor.as_str()),
+        "{chosen:?}"
+    );
+    drop(core);
+}
+
 #[test]
 fn the_desktop_core_keeps_the_recent_list_lists_the_cache_and_writes_exports() {
     let s = TempDir::new("fw-studio-core").unwrap();

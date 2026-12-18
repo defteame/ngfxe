@@ -37,7 +37,8 @@ pub const STATE_VERSION: u32 = 1;
 pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("bootrom", STATE_VERSION);
 
 /// The status word the `k = 14` entry (`0x0084_001D`) returns: bits 4 and 7 set, the R&D bit 8 clear. Nokia's x86
-/// builds of 2003.06–2005.05 store this constant in place of the ROM call \[C\]; the silicon's value is \[U\].
+/// builds of 2003.06–2005.05 store this constant in place of the ROM call \[C\]; the silicon's value is \[U\]. A die whose
+/// firmware shows more of it states its own (`UppRevFacts::boot_rom_status`).
 pub const STATUS_NOKIA_HLE: u32 = 0x0090;
 
 /// The eight exception vectors the ROM lays at `0x00–0x1F`: `LDR PC,[PC,#0x18]`, big-endian. Vector `n` takes its
@@ -217,6 +218,17 @@ impl BootRom {
                 Service::RetConst => e.body_off + 2,
             };
             self.emit16(return_at, MOV_PC_LR);
+        }
+    }
+
+    /// Gives the status entry the word of a die that states its own ([`STATUS_NOKIA_HLE`] otherwise). The old ROM
+    /// without the service table has no such entry and stays as it is.
+    pub fn set_status(&mut self, status: u32) {
+        for i in 0..self.nentry as usize {
+            if self.entry[i].svc == Service::RetConst {
+                self.entry[i].ret_r0 = status;
+                self.emit32(self.entry[i].body_off + 4, status);
+            }
         }
     }
 
@@ -578,6 +590,25 @@ mod tests {
         let mut fx = Effects::default();
         assert!(rom.observe(BASE + 0x0004, &mut fx));
         assert_eq!(rom.undeclared().len(), 1);
+    }
+
+    /// A die's own status word goes into the entry's record and its literal, and nothing else moves; the old ROM has no
+    /// such entry.
+    #[test]
+    fn a_die_states_its_own_status_word() {
+        let standard = BootRom::for_node(false, false);
+        let mut rom = standard.clone();
+        rom.set_status(0x0080);
+        let st = rom.entries().iter().find(|e| e.name == "brom_status").unwrap();
+        assert_eq!((st.body_off, st.ret_r0), (0x130, 0x0080));
+        let moved: Vec<usize> = (0..SIZE as usize)
+            .filter(|&i| rom.image()[i] != standard.image()[i])
+            .collect();
+        assert_eq!(moved, [0x137]);
+        let legacy = BootRom::for_node(true, false);
+        let mut same = legacy.clone();
+        same.set_status(0x0080);
+        assert_eq!(same.image(), legacy.image());
     }
 
     /// The laid image: traps everywhere, the jump table's branches, the bodies, the status constant.

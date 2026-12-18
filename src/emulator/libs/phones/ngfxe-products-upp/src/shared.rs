@@ -22,5 +22,7 @@ pub mod dsp;
 pub mod keypad;
 pub mod rf;
 pub mod selftest;
+pub mod settings;
 pub mod tuning;
 pub mod uem;
+pub mod volume;

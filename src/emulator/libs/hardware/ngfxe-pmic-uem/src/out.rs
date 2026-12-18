@@ -17,6 +17,11 @@
 //! * `BuzzFreqR` 0x18: the buzzer's 14-bit frequency word, `F = 2^21 / (cbus / f - 1)` (04.08 `0x0136D568`); the
 //!   tone played is its inverse `f = cbus * F / (F + 2^21)`, what the firmware asked for \[D\].
 //!
+//! The Series 30 builds drive the same output another way \[C:fw, C:run\]. They never write `DriverR` bit 0 and write
+//! the display level as it is: 15 at 100 %, 0 at 0 %. Off, the S40 builds leave bit 0 clear and the level at 15, so one
+//! state of the registers is dark on their boards and lit on these. The circuits behind the pin differ then, an LED
+//! driver's enable there and a transistor here \[D\], and the board says which it has ([`Uem::set_light_by_level`]).
+//!
 //! On a UEMEK the lights are three outputs, each an 8-bit level \[C:fw\]:
 //!
 //! * the display light: switched by `DriverR` bit 0, its level device 2's `0x09`, written inverted (255 − level);
@@ -28,6 +33,13 @@
 //!
 //! A level is a percentage of 255 \[D\]: the firmware writes a percentage through a cube curve, so the register holds
 //! the output level. The vibra and the buzzer are the UEM's on both parts.
+//!
+//! On a UEMCLite \[C:fw: the Nokia 1600's 7.02\]:
+//!
+//! * the screen light is `DriverPWMR` bits 3:0 alone, 0 off and 15 full, written as `(16 x percent - 50) / 100`
+//!   (`0x01104186`). There is no key light: the routine for it writes nothing, and one light chain serves both;
+//! * the buzzer is switched by bit 14 of `BuzzFreqR`, set after the tone's word and the PWM (`0x0110184A`);
+//! * the vibra is `(level << 4) | 0x0B` on and `0x0D` for level 15, which reads as on the UEMK.
 
 use crate::uemek::{self, Uemek};
 use crate::{Backend, Uem};
@@ -38,6 +50,8 @@ const DRIVER_SUPPLY: u16 = 0x0004;
 /// `DriverR` bit 5 on a UEMEK: CALLED2 on at full.
 const DRIVER_CALLED2: u16 = 0x0020;
 const DRIVER_BUZZER: u16 = 0x0080;
+/// `BuzzFreqR` bit 14 on a UEMCLite: the buzzer on.
+const BUZZ_ON: u16 = 0x4000;
 const VCLK_ON: u16 = 0x0008;
 /// Set only in the level-15 encoding 0x0D.
 const VCLK_FULL: u16 = 0x0004;
@@ -71,7 +85,7 @@ pub struct Vibra {
 /// The buzzer.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug, Default)]
 pub struct Buzzer {
-    /// `DriverR` bit 7 and a frequency word to play.
+    /// `DriverR` bit 7 (a UEMCLite's `BuzzFreqR` bit 14) and a frequency word to play.
     pub on: bool,
     /// The tone, milli-hertz.
     pub freq_mhz: u32,
@@ -84,6 +98,11 @@ pub struct Buzzer {
 /// An inverted brightness nibble as a percentage.
 const fn level_percent(inverted_nibble: u16) -> u8 {
     ((15 - (inverted_nibble & 0xF) as u32) * 100 / 15) as u8
+}
+
+/// A four-bit output level, not inverted, as a percentage.
+const fn level4_percent(nibble: u16) -> u8 {
+    ((nibble & 0xF) as u32 * 100 / 15) as u8
 }
 
 /// An 8-bit output level as a percentage.
@@ -118,7 +137,7 @@ const fn uemek_lights(drv: u16, pwm: u16, ek: &Uemek) -> Lights {
 }
 
 impl Uem {
-    /// The light drivers: the UEMK's two, or a UEMEK's three.
+    /// The light drivers: the UEMK's two, a UEMEK's three, or a UEMCLite's one.
     #[must_use]
     pub fn lights(&self) -> Lights {
         let drv = self.reg[0x10];
@@ -126,8 +145,16 @@ impl Uem {
         if let Some(ek) = self.uemek() {
             return uemek_lights(drv, pwm, ek);
         }
+        if self.backend() == Backend::UemcLite {
+            return Lights {
+                dlight: level4_percent(pwm),
+                ..Lights::default()
+            };
+        }
         Lights {
-            dlight: if drv & DRIVER_DISPLAY != 0 {
+            dlight: if self.light_by_level {
+                level4_percent(pwm)
+            } else if drv & DRIVER_DISPLAY != 0 {
                 level_percent(pwm)
             } else {
                 0
@@ -135,7 +162,7 @@ impl Uem {
             klight: match self.backend() {
                 // The early driver converts a requested 0% to nibble 0 and 100% to nibble 15. It fades up and
                 // repeats the full level on key activity while DriverR bit 1 stays clear [C:fw, C:run].
-                Backend::Uem44 => (u32::from((pwm >> 4) & 0x0F) * 100 / 15) as u8,
+                Backend::Uem44 => level4_percent(pwm >> 4),
                 _ if drv & DRIVER_KEYPAD != 0 => level_percent(pwm >> 4),
                 _ => 0,
             },
@@ -145,9 +172,15 @@ impl Uem {
     }
 
     /// Whether the FM receiver's sound is routed to the outputs. The early UEM uses the MIC3 route in `AudioCtrlR`,
-    /// UEMK_EDGE clears bits 13–8, and UEMEK selects input 7 on device 2's `0x16` \[C:run, D\].
+    /// UEMK_EDGE clears bits 13–8, and UEMEK selects input 7 on device 2's `0x16` \[C:run, D\]. A board that wires its
+    /// receiver to MIC3 ([`Uem::set_fm_by_mic3`]) is heard by the MIC3 route on any of them: the Series 30 software opens
+    /// it as the early UEM's does (`0x7234` on the 2300's 08.11) \[C:run\].
     #[must_use]
     pub fn fm_route(&self) -> bool {
+        if self.fm_by_mic3 {
+            return self.reg[crate::reg::AUDIO_CTRL] & crate::audio::FM_ROUTE_EARLY_MASK
+                == crate::audio::FM_ROUTE_EARLY;
+        }
         match self.uemek() {
             Some(ek) => (ek.reg[uemek::INPUT_REG] >> uemek::INPUT_SHIFT) & 7 == uemek::INPUT_FM,
             None if self.backend() == Backend::Uem44 => {
@@ -160,12 +193,13 @@ impl Uem {
     /// How loud the FM receiver's sound reaches the outputs, in Q16: 65,536 is the station as it comes. On the early
     /// UEM the radio's ten volumes are ten settings of the route's two amplifiers, from `0x720F` to `0x72A4`
     /// \[C:run\], 3.5 to 4.5 dB apart by the amplifiers' steps ([`crate::audio`]). The loudest is the station as it
-    /// comes, and nothing is louder, so a station never clips \[S\]. The later companions' radio plays as it comes at
-    /// every volume: their settings are not followed yet.
+    /// comes, and nothing is louder, so a station never clips \[S\]. A board that wires its receiver to MIC3 sets the
+    /// same two amplifiers (08.11: `0x7234` and `0x723A`) \[C:run\]. The later companions' own FM input plays as it
+    /// comes at every volume: their settings are not followed yet.
     #[must_use]
     pub fn fm_gain(&self) -> u32 {
         const AS_IT_COMES: u32 = 1 << 16;
-        if self.backend() != Backend::Uem44 {
+        if self.backend() != Backend::Uem44 && !self.fm_by_mic3 {
             return AS_IT_COMES;
         }
         let word = usize::from(self.reg[crate::reg::AUDIO_CTRL]);
@@ -220,7 +254,11 @@ impl Uem {
             pwm: (self.reg[0x13] & BUZZ_PWM_MASK) as u8,
             word,
         };
-        if self.reg[0x10] & DRIVER_BUZZER == 0 || word == 0 || cbus_hz == 0 {
+        let switched = match self.backend() {
+            Backend::UemcLite => self.reg[0x18] & BUZZ_ON != 0,
+            _ => self.reg[0x10] & DRIVER_BUZZER != 0,
+        };
+        if !switched || word == 0 || cbus_hz == 0 {
             return out;
         }
         out.freq_mhz = (u64::from(cbus_hz) * 1000 * u64::from(word) / (u64::from(word) + (1 << 21))) as u32;

@@ -9,6 +9,7 @@ import { join } from "node:path";
 
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { SMS_PARTS_MAX } from "@ngfxe/core";
 import theme from "@ngfxe/theme-default";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 
@@ -24,6 +25,7 @@ import { freeze, onTestsClock, runningOn, settled } from "../../test/clock";
 import { renderIn, running, started } from "../../test/harness";
 import { SIDE } from "../../model/lights/ambient";
 import { sideTip } from "../../model/skin/sideKeys";
+import { SETTLED_MS } from "../../store/phones";
 import { DITHER_AFTER_MS } from "./stage/Stage";
 import { runningPhone } from "../../test/app";
 
@@ -585,6 +587,86 @@ describe("the menus and dialogs", () => {
     });
   });
 
+  it("send a text from a name, and say why where the sender is neither a number nor a name", async () => {
+    const h = await phone();
+    const user = userEvent.setup();
+    const cmd = vi.spyOn(h.core, "command");
+    act(() => {
+      h.store.getState().runCommand("sms");
+    });
+    const dialog = await screen.findByRole("dialog", { name: "Incoming text message" });
+    const from = within(dialog).getByLabelText("From");
+    const send = within(dialog).getByRole("button", { name: "Send" });
+    expect(from).toBeValid();
+    // the character a name can't hold, said; then a name too long; then nothing
+    for (const [value, words] of [
+      ["My€Bank", "“€” can't be in a sender's name"],
+      ["Abcdefghijkl", "A sender's name is 11 characters at most"],
+      ["", "A number, or a name of up to 11 characters"],
+    ] as const) {
+      fireEvent.change(from, { target: { value } });
+      expect(from).toBeInvalid();
+      expect(from).toHaveAccessibleDescription(words);
+      expect(send).toBeDisabled();
+    }
+    // the alphabet's signs and letters beside the English ones
+    fireEvent.change(from, { target: { value: "My-Bank" } });
+    expect(from).toBeValid();
+    await user.type(within(dialog).getByLabelText("Text"), "Your code is 1234");
+    await user.click(send);
+    expect(cmd).toHaveBeenCalledWith({ cmd: "sms", from: "My-Bank", text: "Your code is 1234" });
+  });
+
+  it("call the phone from its dialog, and only from a number", async () => {
+    const h = await phone();
+    const user = userEvent.setup();
+    const cmd = vi.spyOn(h.core, "command");
+    act(() => {
+      h.store.getState().runCommand("call");
+    });
+    const dialog = await screen.findByRole("dialog", { name: "Incoming call" });
+    const from = within(dialog).getByLabelText("From");
+    const call = within(dialog).getByRole("button", { name: "Call the phone" });
+    fireEvent.change(from, { target: { value: "MyBank" } });
+    expect(from).toHaveAccessibleDescription("A number: digits, with + first for an international one");
+    expect(call).toBeDisabled();
+    fireEvent.change(from, { target: { value: "+15550123" } });
+    expect(from).toBeValid();
+    await user.click(call);
+    expect(cmd).toHaveBeenCalledWith({ cmd: "call", from: "+15550123" });
+  });
+
+  it("say how many texts a longer one goes in, from the second on, and where it is too long", async () => {
+    const h = await phone();
+    const user = userEvent.setup();
+    const cmd = vi.spyOn(h.core, "command");
+    act(() => {
+      h.store.getState().runCommand("sms");
+    });
+    const dialog = await screen.findByRole("dialog", { name: "Incoming text message" });
+    const field = within(dialog).getByLabelText("Text");
+    const write = (text: string) => {
+      fireEvent.change(field, { target: { value: text } });
+    };
+    write("a".repeat(160));
+    expect(field).not.toHaveAccessibleDescription();
+    write("a".repeat(161));
+    expect(field).toHaveAccessibleDescription("2 texts");
+    // one letter outside the network's alphabet: the whole text takes more room
+    write("a".repeat(160) + "ї");
+    expect(field).toHaveAccessibleDescription("3 texts");
+    write("a".repeat(153 * SMS_PARTS_MAX + 1));
+    expect(field).toHaveAccessibleDescription(`Too long: ${String(SMS_PARTS_MAX)} texts at most`);
+    expect(field).toBeInvalid();
+    const send = within(dialog).getByRole("button", { name: "Send" });
+    expect(send).toBeDisabled();
+    const longest = "a".repeat(153 * SMS_PARTS_MAX);
+    write(longest);
+    expect(field).toBeValid();
+    await user.click(send);
+    expect(cmd).toHaveBeenCalledWith({ cmd: "sms", from: "+15550100", text: longest });
+  });
+
   it("send the operator's settings from Phone: the internet's, the MMS settings, all", async () => {
     const h = await phone();
     const user = userEvent.setup();
@@ -751,13 +833,33 @@ describe("the menus and dialogs", () => {
       act(() => {
         h.store.getState().changeRunning({ realistic_lcd: on });
       });
-      expect(drawn).toHaveBeenLastCalledWith(h.store.getState().phone?.scale, 0, !on);
+      expect(drawn).toHaveBeenLastCalledWith(h.store.getState().phone?.scale, 0, !on, 100);
       expect(kept).toHaveBeenLastCalledWith(
         h.store.getState().phone?.key,
         expect.objectContaining({ realistic_lcd: on }),
       );
       expect(h.store.getState().pending.options).toEqual({});
     }
+  });
+
+  it("change how strong Realistic LCD is while the phone runs: each step drawn at once, kept once it settles", async () => {
+    const h = await phone();
+    const drawn = vi.spyOn(h.core, "displayScale");
+    const kept = vi.spyOn(h.core, "remember");
+    vi.useFakeTimers();
+    for (const lcd_strength of [125, 150, 175]) {
+      act(() => {
+        h.store.getState().changeRunning({ lcd_strength });
+      });
+      expect(drawn).toHaveBeenLastCalledWith(h.store.getState().phone?.scale, 0, false, lcd_strength);
+      expect(h.store.getState().pending.options).toEqual({});
+    }
+    expect(kept).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(SETTLED_MS);
+    vi.useRealTimers();
+    expect(kept.mock.calls).toEqual([
+      [h.store.getState().phone?.key, expect.objectContaining({ lcd_strength: 175, realistic_lcd: true })],
+    ]);
   });
 
   it("change the buzzer's sound while the phone runs: Live, the phone asked for it at once, kept after a restart", async () => {
@@ -838,6 +940,9 @@ describe("the menus and dialogs", () => {
     });
     const dialog = await screen.findByRole("dialog", { name: "Edit keyboard map" });
     expect(await within(dialog).findByText(/^\d+ keys bound$/)).toBeInTheDocument();
+    // the built-in map binds a key this phone lacks (the navigation key's centre): nothing to say of it
+    expect(h.store.getState().phone?.face.names).not.toContain("select");
+    expect(within(dialog).queryByRole("list", { name: "Notes" })).toBeNull();
     // nothing changed yet: Save waits and says why, the dismiss closes
     expect(within(dialog).getByRole("button", { name: "Save" })).toBeDisabled();
     expect(within(dialog).getByText("No changes")).toBeInTheDocument();

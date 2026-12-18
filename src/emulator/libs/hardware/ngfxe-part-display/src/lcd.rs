@@ -11,10 +11,8 @@ use ngfxe_emu_core::surface::PixelFormat;
 use ngfxe_emu_core::{Effects, Fidelity, FrameSource, ResetKind, ResultCode, Rung};
 
 use crate::cmds::{CmdSpec, NARGS_STREAM, cmd_spec_in};
-use crate::geometry::{
-    COLMOD_12BPP, COLMOD_16BPP, LcdView, MONO_PAGE_BYTES, MONO_PAGES, MONO_W, PIXEL_OFF, RAM_CELLS, RAM_H, RAM_W,
-};
-use crate::panel::{CmdSet, PanelDesc};
+use crate::geometry::{COLMOD_8BPP, COLMOD_12BPP, COLMOD_16BPP, LcdView, PIXEL_OFF, RAM_CELLS, RAM_H, RAM_W};
+use crate::panel::{CmdSet, PageRam, PanelDesc};
 
 /// The byte a panel with `dummy_read` sends before its answer \[S\]: the parallel panels' driver drops it, so nothing
 /// observes its value.
@@ -31,8 +29,8 @@ pub struct Lcd {
     /// The visible window (build facts).
     view: LcdView,
 
-    /// Controller RAM, one cell per pixel: RGB444 in the low 12 bits at COLMOD 0x03, RGB565 at 0x05. Power-on content
-    /// is 0, so a painted cell can be told apart \[S\].
+    /// Controller RAM, one cell per pixel: RGB444 in the low 12 bits at COLMOD 0x03, RGB565 at 0x05 and, widened, at
+    /// 0x02. Power-on content is 0, so a painted cell can be told apart \[S\].
     ram: Box<[u16; RAM_CELLS]>,
     /// The "did the glass change" probe: bumped by every painted cell, every mode that changes which rows are lit, and
     /// every reset.
@@ -155,10 +153,15 @@ impl Lcd {
     ///
     /// # Errors
     ///
-    /// [`ResultCode::ErrInval`] when the view does not fit the controller RAM (`org + size > 132` on either axis).
+    /// [`ResultCode::ErrInval`] when the view does not fit the controller RAM (`org + size > 132` on either axis; a
+    /// monochrome panel's own columns and rows).
     pub fn new(panel: &'static PanelDesc, view: &LcdView) -> Result<Lcd, ResultCode> {
-        if u32::from(view.org_row) + u32::from(view.rows) > u32::from(RAM_H)
-            || u32::from(view.org_col) + u32::from(view.cols) > u32::from(RAM_W)
+        let (rows, cols) = match panel.cmds {
+            CmdSet::Mono(ram) => (ram.rows(), ram.cols),
+            CmdSet::Serial | CmdSet::Parallel => (RAM_H, RAM_W),
+        };
+        if u32::from(view.org_row) + u32::from(view.rows) > u32::from(rows)
+            || u32::from(view.org_col) + u32::from(view.cols) > u32::from(cols)
         {
             return Err(ResultCode::ErrInval);
         }
@@ -234,15 +237,11 @@ impl Lcd {
         &self.view
     }
 
-    /// Where the firmware's frame lies in the visible window ([`LcdView::frame_rect`]): at (1, 1) on the glass; the
-    /// whole window on a monochrome panel, whose frame is its view.
+    /// Where the firmware's frame, the panel's ([`PanelDesc::frame`]), lies in the visible window
+    /// ([`LcdView::frame_rect`]): at (1, 1) on a colour phone's glass; the whole window on a monochrome panel.
     #[must_use]
     pub const fn frame_rect(&self) -> [u16; 4] {
-        if self.is_mono() {
-            [0, 0, self.view.cols, self.view.rows]
-        } else {
-            self.view.frame_rect()
-        }
+        self.view.frame_rect(&self.panel.frame)
     }
 
     /// The controller RAM, row-major (`page * 132 + col`).
@@ -332,8 +331,13 @@ impl Lcd {
     /// One RAMWR payload byte: at 12 bpp two pixels in three bytes, RGB444, the PCF8833 packing
     /// `byte0 = R1<<4|G1, byte1 = B1<<4|R2, byte2 = G2<<4|B2` (\[C\]: the firmware's test pattern); at 16 bpp two bytes
     /// a pixel, MSB first (\[C:fw\] on the parallel panels: 05.50's test pattern swaps each pixel's bytes so its high
-    /// byte leaves first; on the serial link nothing measures it \[S\]).
+    /// byte leaves first; on the serial link nothing measures it \[S\]); at 8 bpp one byte, RGB332, stored as RGB565
+    /// by the straight levels the 98 × 70 module's start-up sends as its colour set \[C:fw\].
     fn ramwr_byte(&mut self, b: u8) {
+        if self.colmod == COLMOD_8BPP {
+            self.store_pixel(rgb565_of_332(b));
+            return;
+        }
         if self.colmod == COLMOD_16BPP {
             self.pix_buf[usize::from(self.pix_n)] = b;
             self.pix_n += 1;
@@ -355,25 +359,57 @@ impl Lcd {
         }
     }
 
-    /// Whether this is the DCT4 page-addressed monochrome controller.
-    #[must_use]
-    const fn is_mono(&self) -> bool {
-        matches!(self.panel.cmds, CmdSet::Mono)
+    /// Whether the cells hold RGB565: at 16 bpp, and at 8 bpp, whose pixels are widened as they are stored.
+    const fn wide(&self) -> bool {
+        matches!(self.colmod, COLMOD_16BPP | COLMOD_8BPP)
     }
 
-    /// The packed byte behind a monochrome page and column. The existing controller RAM remains the backing store so
-    /// colour snapshots retain their exact section layout; mono uses its first six 84-cell rows.
+    /// The picture RAM of a DCT4 page-addressed monochrome controller; `None` on a colour panel.
+    #[must_use]
+    const fn page_ram(&self) -> Option<PageRam> {
+        match self.panel.cmds {
+            CmdSet::Mono(ram) => Some(ram),
+            CmdSet::Serial | CmdSet::Parallel => None,
+        }
+    }
+
+    /// The packed byte behind a monochrome page and column; 0 on a colour panel and outside the page RAM. The existing
+    /// controller RAM remains the backing store so colour snapshots retain their exact section layout: a page is the
+    /// first cells of one of its rows.
     #[must_use]
     pub fn mono_page_byte(&self, page: u16, col: u16) -> u8 {
-        if !self.is_mono() || page >= MONO_PAGES || col >= MONO_PAGE_BYTES {
-            return 0;
+        match self.page_ram() {
+            Some(ram) if page < ram.pages && col < ram.cols => {
+                self.ram[usize::from(page) * usize::from(RAM_W) + usize::from(col)] as u8
+            }
+            _ => 0,
         }
-        self.ram[usize::from(page) * usize::from(RAM_W) + usize::from(col)] as u8
     }
 
     /// The glass may show something else now without a pixel written.
     fn glass_changed(&mut self) {
         self.fb_generation = self.fb_generation.wrapping_add(1);
+    }
+
+    /// All points of a monochrome glass on, or its RAM shown again. The firmware repeats the second every few seconds,
+    /// which changes nothing.
+    fn mono_all_points(&mut self, on: bool) {
+        if self.all_pixels_on != on {
+            self.all_pixels_on = on;
+            self.glass_changed();
+        }
+    }
+
+    /// The page-addressed controller's software reset: its registers as after power-on, the display off among them, and
+    /// its RAM kept \[C:doc: PCF8814 data sheet, 2003, table 10 and 11.2\]. All points on, which is that chip's reset
+    /// value too, stays off here: nothing shows it while the display is off, and each driver sets it before display on.
+    fn mono_reset(&mut self) {
+        self.display_on = false;
+        self.inverted = false;
+        self.all_pixels_on = false;
+        self.wr_page = 0;
+        self.wr_col = 0;
+        self.glass_changed();
     }
 
     // --- lifecycle -----------------------------------------------------------------------------------------------
@@ -538,7 +574,7 @@ impl Lcd {
         }
         let row = self.view.org_row + row;
         let col = self.view.org_col + col;
-        if self.is_mono() {
+        if self.page_ram().is_some() {
             let page = row / 8;
             let bit = row & 7;
             return u16::from((self.mono_page_byte(page, col) >> bit) & 1);
@@ -561,8 +597,8 @@ impl Lcd {
     /// the partial area.
     #[must_use]
     pub fn row_driven(&self, ram_row: u16) -> bool {
-        if self.is_mono() {
-            return self.reset_pin && self.display_on && ram_row < MONO_PAGES * 8;
+        if let Some(ram) = self.page_ram() {
+            return self.reset_pin && self.display_on && ram_row < ram.rows();
         }
         if !self.reset_pin || !self.sleep_out || !self.display_on {
             return false;
@@ -573,7 +609,7 @@ impl Lcd {
     /// Idle mode keeps the MSB of each channel (PCF8833 table 9 \[R\]): RGB444 channels become 0 or 0xF, RGB565 keeps
     /// the top bit of its 5/6/5.
     fn idle_colours(&self, px: u16) -> u16 {
-        if self.colmod == COLMOD_16BPP {
+        if self.wide() {
             return (if px & 0x8000 != 0 { 0xF800 } else { 0 })
                 | (if px & 0x0400 != 0 { 0x07E0 } else { 0 })
                 | (if px & 0x0010 != 0 { 0x001F } else { 0 });
@@ -590,13 +626,14 @@ impl Lcd {
         if row >= self.view.rows || col >= self.view.cols {
             return PIXEL_OFF;
         }
-        if self.is_mono() {
-            // A set bit is a dark dot. INVON swaps the two, and an undriven row exposes the white background.
+        if self.page_ram().is_some() {
+            // A set bit is a dark dot. INVON swaps the two, and an undriven row exposes the white background;
             if !self.row_driven(self.view.org_row + row) {
                 return 0x0FFF;
             }
-            let on = self.view_pixel(row, col) != 0;
-            return if on ^ self.inverted { 0x0000 } else { 0x0FFF };
+            // all points on goes before the inversion [C:doc: PCF8814 data sheet, 2003, table 11]
+            let on = self.all_pixels_on || (self.view_pixel(row, col) != 0) ^ self.inverted;
+            return if on { 0x0000 } else { 0x0FFF };
         }
         if !self.row_driven(self.view.org_row + row) {
             return PIXEL_OFF;
@@ -625,8 +662,8 @@ impl Lcd {
     }
 
     /// The visible screen as RGB888, row-major, three bytes a pixel; the screen hash is FNV-1a-64 over these bytes
-    /// (`docs/formats/hash-folds.md#the-screen-hash`). At COLMOD 0x05 RGB565 is scaled `× 255 / 31` and `× 255 / 63`
-    /// (truncating), otherwise RGB444 `× 17`. Inversion is not applied (INVON restores true colour on a
+    /// (`docs/formats/hash-folds.md#the-screen-hash`). RGB565 cells (COLMOD 0x05 and 0x02) are scaled `× 255 / 31` and
+    /// `× 255 / 63` (truncating), RGB444 `× 17`. Inversion is not applied (INVON restores true colour on a
     /// normally-inverted glass \[D\]), and an undriven row is black.
     ///
     /// # Errors
@@ -637,7 +674,7 @@ impl Lcd {
         if out.len() < self.view.cells() * 3 {
             return Err(ResultCode::ErrInval);
         }
-        let wide = self.colmod == COLMOD_16BPP;
+        let wide = self.wide();
         for r in 0..self.view.rows {
             for c in 0..self.view.cols {
                 let px = u32::from(self.glass_pixel(r, c));
@@ -681,7 +718,7 @@ impl FrameSource for Lcd {
         self.fb_generation
     }
     fn format(&self) -> PixelFormat {
-        if self.colmod == COLMOD_16BPP {
+        if self.wide() {
             PixelFormat::Rgb565
         } else {
             PixelFormat::Rgb444
@@ -693,6 +730,13 @@ impl FrameSource for Lcd {
     fn frame_rect(&self) -> [u16; 4] {
         Lcd::frame_rect(self)
     }
+}
+
+/// An 8-bit pixel (RGB332) as RGB565, each colour's levels spread evenly: red and green 0, 9 .. 63, blue 0, 21, 42, 63
+/// in 6 bits, red and blue halved to 5 \[C:fw: the colour set's tables\].
+const fn rgb565_of_332(b: u8) -> u16 {
+    let (r, g, bl) = ((b >> 5) as u16, ((b >> 2) & 7) as u16, (b & 3) as u16);
+    ((r * 9 / 2) << 11) | ((g * 9) << 5) | (bl * 21 / 2)
 }
 
 // --- the command handlers: they take only the panel ------------------------------------------------------------------
@@ -828,7 +872,7 @@ pub(crate) fn h_colmod(s: &mut Lcd, ix: u16, v: u8) {
 /// one nibble of the column; the values are ranges rather than a DCS register with operands.
 pub(crate) fn h_mono_command(s: &mut Lcd) {
     match s.cur_op {
-        op @ 0xB0..=0xB7 => {
+        op @ 0xB0..=0xBF => {
             s.wr_page = u16::from(op - 0xB0);
         }
         op @ 0x10..=0x1F => {
@@ -853,17 +897,20 @@ pub(crate) fn h_mono_command(s: &mut Lcd) {
             s.inverted = true;
             s.glass_changed();
         }
+        op @ 0xA4..=0xA5 => s.mono_all_points(op == 0xA5),
+        0xE2 => s.mono_reset(),
         _ => {}
     }
 }
 
 /// One packed 1bpp byte on the page-addressed monochrome controller. Bit 0 is the first (top) row in the selected 8-row
-/// page. Bytes advance across the 84 columns and then to the next of six pages, as in the measured continuous 504-byte
-/// refresh \[C:run\].
+/// page. Bytes advance across the page's columns and then to the next page, as in the measured continuous 504-byte
+/// refresh of the 84 × 48 panel \[C:run\].
 pub(crate) fn h_mono_data(s: &mut Lcd, _ix: u16, v: u8) {
+    let Some(ram) = s.page_ram() else { return };
     let page = s.wr_page;
     let col = s.wr_col;
-    if page < MONO_PAGES && col < MONO_W {
+    if page < ram.pages && col < ram.cols {
         s.ram[usize::from(page) * usize::from(RAM_W) + usize::from(col)] = u16::from(v);
         s.n_pixels = s.n_pixels.wrapping_add(1);
         s.fb_generation = s.fb_generation.wrapping_add(1);
@@ -871,9 +918,9 @@ pub(crate) fn h_mono_data(s: &mut Lcd, _ix: u16, v: u8) {
         s.n_pixels_dropped = s.n_pixels_dropped.wrapping_add(1);
     }
     s.wr_col = col + 1;
-    if s.wr_col >= MONO_W {
+    if s.wr_col >= ram.cols {
         s.wr_col = 0;
-        s.wr_page = (page + 1) % MONO_PAGES;
+        s.wr_page = (page + 1) % ram.pages;
     }
 }
 // The read commands: the dispatcher cleared the FIFO on the command word, so a read sequence never returns a leftover.
@@ -887,6 +934,15 @@ pub(crate) fn h_rddid2(s: &mut Lcd) {
 }
 pub(crate) fn h_rddid3(s: &mut Lcd) {
     let v = s.panel.id3;
+    s.rq_answer(v);
+}
+pub(crate) fn h_rddid4(s: &mut Lcd) {
+    let v = s.panel.id4;
+    s.rq_answer(v);
+}
+/// The voltage monitor: the pump works whenever it is asked \[S\].
+pub(crate) fn h_rdpump(s: &mut Lcd) {
+    let v = s.panel.pump;
     s.rq_answer(v);
 }
 /// 0xD4 / 0xD5: LDS172-class vendor read registers. The X4 script writes the same opcodes, so the panel decides.

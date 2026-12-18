@@ -492,5 +492,20 @@ fn cell_spec(c: &CellOptions) -> Result<Option<String>, Inexpressible> {
     if c.content != d.content {
         kv.push(format!("content={}", c.content.name()));
     }
+    let (t, dt) = (&c.time, &d.time);
+    if t.on != dt.on {
+        kv.push(format!("time={}", if t.on { "on" } else { "off" }));
+    }
+    if let Some(clock) = t.clock.filter(|_| t.clock != dt.clock) {
+        kv.push(format!("clock={clock}"));
+    }
+    if t.zone_q != dt.zone_q {
+        let m = i32::from(t.zone_q.unsigned_abs()) * 15;
+        let sign = if t.zone_q < 0 { '-' } else { '+' };
+        kv.push(format!("zone={sign}{:02}:{:02}", m / 60, m % 60));
+    }
+    if t.dst != dt.dst {
+        kv.push(format!("dst={}", t.dst));
+    }
     Ok((!kv.is_empty()).then(|| kv.join(",")))
 }

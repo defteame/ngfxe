@@ -36,6 +36,7 @@ use ngfxe_app_model::content::module::PcModule;
 use ngfxe_app_model::content::{ContentFile, QueueCmd, Stage, Via};
 use ngfxe_app_model::personal::{NoSim, PersonalFound, PersonalList, PersonalState, words};
 use ngfxe_content::fixture;
+use ngfxe_desc::content::{ContentKind, InstallRecipe, Transport};
 use ngfxe_emu_proto::api::{Command, ReplayEntry};
 use ngfxe_emu_proto::common::{HostPath, LinkId, MediaSlot};
 use ngfxe_emu_proto::options::{DspChoice, ImageSource, SessionOptions};
@@ -49,7 +50,7 @@ use ngfxe_testkit::scratch::TempDir;
 use ngfxe_testkit::trial::say;
 use ngfxe_tests::hostlink;
 use ngfxe_tests::session::infrared_on;
-use ngfxe_tests::session::{Linked, Logged, in_process, in_thread, replay_and_hold};
+use ngfxe_tests::session::{Linked, Logged, in_process, in_thread, lay_beside, replay_and_hold};
 
 /// The identity's fields both ways must agree on (not `seconds`: the clocks differ).
 const FIELDS: [&str; 6] = ["imei", "revision", "date", "product", "model", "ppm"];
@@ -124,6 +125,9 @@ fn notes(d: &Linked, link: LinkId, id: JobId) -> Vec<&str> {
 /// The FBUS and IrDA checks on a driven session; its replay log to `dir/session.ngrl`.
 fn drive(test: &str, build: &str, die: &Path, dir: &Path, reference: &serde_json::Value) -> Logged {
     let mut d = Linked::open(test, die, |_, _| {});
+    if build == ngfxe_tests::tiku::BUILD {
+        d.run_to(ngfxe_tests::tiku::AT_REST);
+    }
     boot_to_rest(&mut d);
     assert!(
         !d.s.link_open(LinkId::FBUS) && !d.s.link_open(LinkId::IR),
@@ -298,6 +302,7 @@ impl Page {
             ..SessionInputs::default()
         };
         configure(&mut options, &mut inputs);
+        lay_beside(&options, &mut inputs);
         let launch = Launch {
             options,
             inputs,
@@ -314,6 +319,7 @@ impl Page {
             sound: false,
             keep_live: false,
             xlat_profiles: Vec::new(),
+            xlat_store: None,
             plugs: Vec::new(),
             sensors: Vec::new(),
             takes: Vec::new(),
@@ -435,7 +441,8 @@ fn web_core_identify(test: &str, die: &Path, reference: &serde_json::Value) {
 
 /// A phone as a session left it.
 struct Left {
-    die: Vec<u8>,
+    /// Its media, each by its slot, the die the first.
+    media: Vec<(String, Vec<u8>)>,
     /// The SIM card's file.
     sim: Vec<u8>,
     /// Its keys' names.
@@ -470,9 +477,9 @@ fn left(test: &str, build: &str, die: &Path) -> Left {
         d.s.keypad()
             .map_or_else(Vec::new, |p| p.keys.iter().map(|k| k.name.to_string()).collect());
     let end = d.finish();
-    let die = ngfxe_emu_session::surface::read_whole(&*end.media[0].1).expect("the die");
+    let whole = |m| ngfxe_emu_session::surface::read_whole(m).expect("a medium").to_vec();
     Left {
-        die: die.to_vec(),
+        media: end.media.iter().map(|(s, m)| (s.0.clone(), whole(&**m))).collect(),
         sim: end.sim.unwrap_or_else(|| panic!("{test}: nothing on the card")),
         keys,
     }
@@ -544,9 +551,17 @@ fn at_start(test: &str, build: &str, die: &Path, left: &Left) -> Page {
     assert_eq!(of_card(&found), (3, 2), "{test}: the card's texts and contacts");
     assert!(found.iter().all(|(f, _)| f.no_sim.is_none() && f.lost == 0), "{test}");
     assert_eq!(said, [words::STARTING], "{test}");
-    assert_eq!(
-        found[0].0.list, Calls,
-        "{test}: what needs no card does not wait for it"
+    // the 6230 has got to the card's contacts by the time it first answers, the others to nothing of it
+    let came: Vec<_> = found.iter().map(|(f, t)| (f.list, *t)).collect();
+    let order: Vec<_> = came.iter().map(|(l, _)| *l).collect();
+    let want = if build == ngfxe_tests::tiku::BUILD {
+        vec![Contacts, Calls, Messages]
+    } else {
+        vec![Calls]
+    };
+    assert!(
+        order.starts_with(&want),
+        "{test}: what needs no card does not wait for it: {came:?}"
     );
     let last = found.iter().map(|(_, t)| *t).max().unwrap_or_default();
     say(&format!(
@@ -615,8 +630,13 @@ fn both_links(page: &mut Page, build: &str) {
             via: Some(Via::Infrared),
         });
         let mut big = fixture::jpeg();
-        // trailing bytes are no part of the picture: it takes some ten seconds to send
-        big.resize(30_000, 0);
+        // trailing bytes are no part of the picture: it takes some ten seconds to send. By folder browsing it goes in
+        // packets of 1 KiB; an inbox takes it in packets of the phone's size (the 6020's 32,767 bytes [C:run]), so
+        // there it is three packets' worth, its progress seen before the end
+        let to_inbox = ngfxe_catalogue::caps::by_id(build)
+            .and_then(|c| c.route(ContentKind::Jpeg, |t| t == Transport::Irda))
+            .is_some_and(|r| matches!(r.recipe, InstallRecipe::ObexInbox { .. }));
+        big.resize(if to_inbox { 100_000 } else { 30_000 }, 0);
         let _ = page.pc().add(vec![file("Big.jpg", big)]);
         page.pc().command(QueueCmd::Prefer { via: None });
         let began = page.now();
@@ -669,7 +689,15 @@ fn asked(build: &str) {
     let scratch = TempDir::new(&format!("vpc-asked-{build}")).unwrap_or_else(|e| panic!("{test}: {e}"));
     let left = left(&test, build, &die);
     let start = scratch.path().join("start.nor");
-    std::fs::write(&start, &left.die).expect("the die written");
+    for (i, (slot, bytes)) in left.media.iter().enumerate() {
+        let own = slot.rsplit_once('.').map_or(slot.as_str(), |(_, own)| own);
+        let at = if i == 0 {
+            start.clone()
+        } else {
+            start.with_extension(own)
+        };
+        std::fs::write(at, bytes).expect("a medium written");
+    }
     let mut page = at_start(&test, build, &start, &left);
     page.run_to(600_000_000);
     both_links(&mut page, build);
@@ -720,7 +748,13 @@ asked! {
     what_is_asked_of_the_cable_on_rh19_v0631 => "rh19-v0631";
     what_is_asked_of_the_cable_on_rh20_0634 => "rh20-0634";
     what_is_asked_of_the_cable_on_rh37_v0622 => "rh37-v0622";
+    what_is_asked_of_the_cable_on_rm30_v0522 => "rm30-v0522";
     what_is_asked_of_the_cable_on_rm37_0440 => "rm37-0440";
+}
+
+#[cfg(feature = "tiku")]
+asked! {
+    what_is_asked_of_the_cable_on_rh12_v0550 => "rh12-v0550";
 }
 
 macro_rules! trials {
@@ -744,4 +778,9 @@ trials! {
     the_virtual_pc_on_rm37_0410 => "rm37-0410";
     the_virtual_pc_on_rm37_0420 => "rm37-0420";
     the_virtual_pc_on_rm37_0440 => "rm37-0440";
+}
+
+#[cfg(feature = "tiku")]
+trials! {
+    the_virtual_pc_on_rh12_v0550 => "rh12-v0550";
 }

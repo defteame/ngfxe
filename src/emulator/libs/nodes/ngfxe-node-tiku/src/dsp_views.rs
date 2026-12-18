@@ -396,6 +396,19 @@ fn io_view(id: ViewId, geometry: DecodeGeometry, rhea: RheaFacts, stores: &Store
         };
         io.add(r, stores)
             .map_err(|e| err(format!("the A-DSP's RHEA bridge: {e:?}")))?;
+        // its transfer block at port 0x1800 (`crate::xfer`)
+        let r = Region {
+            widths: widths::W16,
+            dev: Some(crate::devs::id::XFER_ADSP),
+            ..Region::new(
+                "XFER.ADSP",
+                u32::from(ngfxe_ip_tiku::xfer::FIRST_PORT) * 2,
+                ngfxe_ip_tiku::xfer::SIZE,
+                kind::MMIO,
+            )
+        };
+        io.add(r, stores)
+            .map_err(|e| err(format!("the A-DSP's transfer block: {e:?}")))?;
     }
     Ok(io)
 }

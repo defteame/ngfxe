@@ -7,10 +7,10 @@
 //! the cards are both hosts' ([`crate::library`], [`crate::cards`]); the scan over storage, the images identified, the
 //! library's model and the machine behaviour a kept phone is judged by are the session driver's, as on the desktop.
 
-use ngfxe_app_model::folder::ImageStamp;
+use ngfxe_app_model::folder::{CARD_FILE, CARD_OUT_FILE, ImageStamp, MEDIA_DIR};
 use ngfxe_app_model::options::PhoneOptions;
 use ngfxe_app_model::store::layout::{self, IMAGES, ORIGIN_FILE, PhoneDir};
-use ngfxe_app_proto::library::ImageSource;
+use ngfxe_app_proto::library::{CardSlot, ImageSource};
 use ngfxe_emu_proto::factory::{self, DIE};
 
 use super::phones::record_of;
@@ -134,5 +134,19 @@ pub async fn folder_facts(
         die,
         options: phone_options(store, &d, defaults).await,
         snapshots: snapshot_count(store, &d).await,
+        cards: card_slot(store, &d).await,
     })
+}
+
+/// A phone folder's memory card and the one taken out.
+async fn card_slot(store: &Store, d: &PhoneDir) -> CardSlot {
+    let size = async |name: &str| {
+        let at = format!("{}/{MEDIA_DIR}/{name}", d.path);
+        let (head, len) = store.read_head(&at, 24).await.ok().flatten()?;
+        ngfxe_card::Image::size_in(&head, len)
+    };
+    CardSlot {
+        card: size(CARD_FILE).await,
+        out: size(CARD_OUT_FILE).await,
+    }
 }

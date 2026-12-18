@@ -3,7 +3,7 @@
 //! What this node crate models, as tables. The `upp` family declares the same as its `Capabilities`
 //! (`ngfxe-products-upp`), which the catalogue judges every board against; `ngfxe-assembly`'s `tests/capabilities.rs`
 //! holds the two equal. [`board::board_facts`](crate::board::board_facts) refuses a die of the line without a revision
-//! row (a UPP2M, a UPP8M v6, a UPPCosto).
+//! row (a UPP4M, a UPP8M v6, a UPPCosto).
 
 use alloc::vec::Vec;
 
@@ -15,13 +15,18 @@ use ngfxe_pmic_uem::Backend;
 pub const LINE: SocKind = SocKind::Upp;
 
 /// The dies the node's blocks were built and checked against, by `SiliconRev` id. `upp8m-v3.5-pbga173` (the 3220's) is
-/// v3.5's die in its 173-ball package.
+/// v3.5's die in its 173-ball package; `upp8m-v4.3-pbga173` (the 6020's) runs on v3.5's blocks, as one image serves
+/// both. The UPP2M has the UPP8M's blocks at the UPP8M's addresses, by its firmware's own table of them
+/// (`docs/architecture/families/upp.md#the-upp2m`).
 pub const REVISIONS: &[&str] = &[
     "upp8m-v3.01b2",
     "upp8m-v3.5",
     "upp8m-v2.2",
     "upp8m-v3.5-pbga173",
     "upp8m-v1.1",
+    "upp8m-v4.3-pbga173",
+    "upp2m-v1.0",
+    "upp2m-v2",
 ];
 
 /// The MCU core: `ngfxe-cpu-arm`'s ARM7TDMI, big-endian.
@@ -45,8 +50,13 @@ pub fn has_revision(id: &str) -> bool {
     REVISIONS.contains(&id)
 }
 
+/// The key a loudspeaker amplifier's part names: the board's amplifier point takes any amplifier part
+/// (`board::parts::speaker_amp`).
+const AMPLIFIER: &str = "amplifier";
+
 /// The part models its builder resolves, by key: the companion's register models, panels, camera accelerators, the RF
-/// dies (`ngfxe_part_rf::MODEL_KEYS`, LLE mode only) and the compass (MagIC).
+/// dies (`ngfxe_part_rf::MODEL_KEYS`, LLE mode only), the compass (MagIC) and a loudspeaker amplifier on a GenIO line
+/// (any amplifier part at a board's amplifier point: the mix plays at its level while the line is high).
 #[must_use]
 pub fn model_keys() -> Vec<&'static str> {
     let mut keys: Vec<&'static str> = Backend::ALL.iter().map(|b| b.model_key()).collect();
@@ -54,6 +64,7 @@ pub fn model_keys() -> Vec<&'static str> {
     keys.extend(ngfxe_part_camera::CAM_PARTS.iter().map(|p| p.id));
     keys.extend(ngfxe_part_rf::MODEL_KEYS);
     keys.push(ngfxe_part_sensor::MODEL_KEY);
+    keys.push(AMPLIFIER);
     keys
 }
 
@@ -89,7 +100,8 @@ mod tests {
                 || ngfxe_part_display::panel::panel_by_name(k).is_some()
                 || ngfxe_part_camera::cam_part(k).is_some()
                 || ngfxe_part_rf::MODEL_KEYS.contains(k)
-                || *k == ngfxe_part_sensor::MODEL_KEY;
+                || *k == ngfxe_part_sensor::MODEL_KEY
+                || *k == AMPLIFIER;
             assert!(answered, "{k}");
         }
         for s in ngfxe_catalogue::CATALOGUE.silicon_revs() {

@@ -114,6 +114,9 @@ pub enum LightOutput {
     /// The firmware's display light (`DriverR` bit 0, level `DriverPWMR` 3:0; on the UEMEK, level in the second
     /// device's `0x09`).
     Dlight,
+    /// The same output on a board whose LED circuit follows its level as it is: `DriverPWMR` 3:0, 15 at full and 0
+    /// dark, with no switch (`DriverR` bit 0 stays clear). The Series 30 boards.
+    DlightLevel,
     /// The firmware's keypad light (`DriverR` bit 1, `DriverPWMR` 7:4; on the UEMEK all eight bits).
     Klight,
     /// The UEMEK's third output, CALLED2 (the second device's `0x1A` bits 0 and 2, its level `0x07`): the chip's driver
@@ -123,6 +126,18 @@ pub enum LightOutput {
 }
 
 impl FactValue for LightOutput {}
+
+/// Where a board wires its FM receiver's sound into a UEM-lineage power chip, where that is not the input the chip's
+/// model routes the radio from ([`UemSetup::fm_input`]).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum FmInput {
+    /// The third microphone input, `MIC3P` and `MIC3N`. The software opens it for the radio with `AudioCtrlR` bit 14 set
+    /// and `MicSel` (bits 11 and 10) clear, as on the early UEM, and sets the station's level with the route's two
+    /// amplifiers (bits 7 to 0) \[C:run\].
+    Mic3,
+}
+
+impl FactValue for FmInput {}
 
 /// A UEM-lineage power chip's pin that a connector line lands on, named as in the service manuals' system module
 /// chapters.
@@ -170,6 +185,40 @@ pub struct LightRouting {
 
 impl FactValue for LightRouting {}
 
+/// An output of the power chip that carries the phone's sound (`ngfxe_pmic_uem::level::Output`).
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
+pub enum SoundOutput {
+    /// EARP/EARN, the earpiece's bridge.
+    Ear,
+    /// HF and HFCM, and a UEMEK's HFR.
+    Hf,
+    /// XEAR.
+    Xear,
+    /// A UEMEK's IHF power amplifier, PAOUTP/PAOUTN.
+    Pa,
+}
+
+/// One of the phone's sounds with its own setting at the phone's default: the output it leaves the power chip on, with
+/// or without the microphone's converter, and the code the firmware writes to that output's amplifier then. The model
+/// plays what leaves the same output in the same state by how far the code written now is from this one, in the part's
+/// own dB a code (`ngfxe_pmic_uem::level`): so each sound at its default plays as its words come, as before any volume
+/// was followed, and a setting moved plays as far from it as the phone's amplifier is set. A sound on an output and
+/// state the board has no row for plays as its words come.
+///
+/// Read from the firmware's own writes at its defaults \[C:run\]. Sounds without a setting of their own (the start-up
+/// tune, the call's end tone) leave on a row's output and play as far from that row's code as the phone sets them.
+#[derive(Clone, Copy, Debug)]
+pub struct VolumeRef {
+    /// Which sound, for people (`"ringing tone"`).
+    pub name: &'static str,
+    /// The output.
+    pub output: SoundOutput,
+    /// Whether the microphone's converter is on as well: a call.
+    pub mic: Fact<bool>,
+    /// The amplifier's code at the default.
+    pub code: Fact<u8>,
+}
+
 /// A board's setup of its UEM; the default scenario is a charged battery with nothing plugged in. The battery and the
 /// phone's draw are the board's ([`Board::battery`](crate::board::Board::battery),
 /// [`Board::draw_ma`](crate::board::Board::draw_ma)).
@@ -190,6 +239,14 @@ pub struct UemSetup {
     /// The buzzer on the buzzer output. `None`: the board has none, or its part isn't described; the pulses are then
     /// played as they are. Not in the machine digest ([`BuzzerPart`]).
     pub buzzer: Option<&'static BuzzerPart>,
+    /// Where the FM receiver's sound enters the chip, where the board wires it otherwise than the chip's model routes the
+    /// radio. `None`: as the model routes it, from the UEMK_EDGE's and the UEMEK's own FM input, or through MIC3 on the
+    /// early UEM; the 8310's board wires its receiver to MIC3 and gets there by its chip, so it says nothing (saying
+    /// [`FmInput::Mic3`] would move its digest). In the machine digest only where it is set.
+    pub fm_input: Option<Fact<FmInput>>,
+    /// The phone's sounds at their default settings ([`VolumeRef`]); empty where not read, and every sound then plays
+    /// as its words come, whatever its setting. Not in the machine digest: the machine never hears itself.
+    pub volume: &'static [VolumeRef],
 }
 
 /// A thermometer on the power chip's A/D (the 5140's NTC): an NTC at the foot of a divider from a supply, both ends of
@@ -250,8 +307,11 @@ digest_fields!(HeadsetLevels {
 
 digest_fields!(StatusBits { set => "set", clear => "clear" });
 
+digest_keys!(FmInput { Mic3 => "mic3" });
+
 digest_keys!(LightOutput {
     Dlight => "dlight",
+    DlightLevel => "dlight-level",
     Klight => "klight",
     Called2 => "called2",
 });
@@ -267,7 +327,7 @@ digest_fields!(UemThermometer {
     beta_k => "beta-k",
 });
 
-/// A setup without its buzzer.
+/// A setup without its buzzer and its sounds' levels.
 impl DigestRecord for UemSetup {
     fn entries(&self, w: &mut DigestWriter<'_>) {
         let UemSetup {
@@ -279,6 +339,9 @@ impl DigestRecord for UemSetup {
             thermometer,
             // how the phone's pulses sound: the machine never hears them, so snapshots and dies do not depend on it
             buzzer: _,
+            fm_input,
+            // how loud its sounds play, likewise
+            volume: _,
         } = self;
         w.field("adc", adc);
         w.field("charger", charger);
@@ -286,6 +349,10 @@ impl DigestRecord for UemSetup {
         w.field("backup", backup);
         w.field("lights", lights);
         w.field("thermometer", thermometer);
+        // set on the boards that need it alone, so no other board's digest moves
+        if let Some(input) = fm_input {
+            w.field("fm-input", input);
+        }
     }
 }
 

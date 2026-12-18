@@ -92,6 +92,50 @@ pub static RH37_0622: AccessoryTable = AccessoryTable {
     ),
 };
 
+/// The 6020's 05.22.
+pub static RM30_0522: AccessoryTable = AccessoryTable {
+    ids: &[
+        id(1, 1, 1),
+        id(1, 2, 1),
+        id(2, 0, 1),
+        id(2, 1, 8),
+        id(2, 1, 3),
+        id(2, 1, 4),
+        id(2, 1, 6),
+        id(2, 1, 1),
+        id(3, 0, 1),
+        id(5, 0, 1),
+        id(2, 2, 3),
+        id(2, 2, 1),
+        id(1, 3, 1),
+    ],
+    ev: Ev::c(
+        "survey:content (the accessory table, found by its first row); survey:content: 05.22's accessory table at \
+         0x0183625E, thirteen rows before its end [C:fw]",
+    ),
+};
+
+/// The 6020's 03.52: 05.22's without (2, 1, 8) and (2, 1, 4), so the 5140's 3.17's.
+pub static RM30_0352: AccessoryTable = AccessoryTable {
+    ids: &[
+        id(1, 1, 1),
+        id(1, 2, 1),
+        id(2, 0, 1),
+        id(2, 1, 3),
+        id(2, 1, 6),
+        id(2, 1, 1),
+        id(3, 0, 1),
+        id(5, 0, 1),
+        id(2, 2, 3),
+        id(2, 2, 1),
+        id(1, 3, 1),
+    ],
+    ev: Ev::c(
+        "survey:content (the accessory table, found by its first row); survey:content: 03.52's accessory table at \
+         0x0109C152, eleven rows before its end [C:fw]",
+    ),
+};
+
 /// The 5140's 3.17.
 pub static NPL5_0317: AccessoryTable = AccessoryTable {
     ids: &[
@@ -119,7 +163,9 @@ mod tests {
     /// Every release build's table holds the five identities the catalogue offers.
     #[test]
     fn every_table_holds_the_five_offered() {
-        for t in [&RH20_0408, &RH20_0634, &RM37_NHL4, &RH37_0622, &NPL5_0317] {
+        for t in [
+            &RH20_0408, &RH20_0634, &RM37_NHL4, &RH37_0622, &RM30_0522, &RM30_0352, &NPL5_0317,
+        ] {
             for i in [id(1, 1, 1), id(1, 2, 1), id(2, 0, 1), id(2, 1, 1), id(2, 2, 1)] {
                 assert!(t.holds(i), "{i:?}");
             }

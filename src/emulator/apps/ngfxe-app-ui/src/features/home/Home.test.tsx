@@ -372,8 +372,8 @@ describe("Home", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Import phone instance…" }));
     const sheet = await configure(user, "Everyday phone");
+    // the camera's and the microphone's file: no file yet, so the picker first
     await user.selectOptions(within(sheet).getByLabelText("Camera input"), "file");
-    await user.click(within(sheet).getByRole("button", { name: "Choose…" }));
     await user.selectOptions(within(sheet).getByLabelText("Microphone input"), "file");
     // the skin packages': the Look row's door is the Skins page, which imports them; the photo's note stands under the
     // look it explains, before the row's buttons (on a narrow form; under the row on a wide one)
@@ -572,11 +572,11 @@ describe("Home", () => {
     const sheet = await configure(user, "Everyday phone");
     const network = within(sheet).getByRole("checkbox", { name: NETWORK });
     const internet = within(sheet).getByRole("checkbox", { name: INTERNET });
-    const poc = within(sheet).getByRole("checkbox", { name: POC });
     expect(network).toBeChecked();
     expect(internet).toBeChecked();
     expect(internet).toBeEnabled();
-    expect(poc).toBeEnabled();
+    // a phone without the key has no push-to-talk to choose
+    expect(within(sheet).queryByRole("checkbox", { name: POC })).toBeNull();
     // the operator's own internet is the network's: no option of its own
     expect(within(sheet).queryByRole("checkbox", { name: /operator's internet/i })).toBeNull();
     expect(sheet.querySelector('[data-option="internet"]')).toBeNull();
@@ -584,7 +584,6 @@ describe("Home", () => {
     // the network off: the internet beyond it off with a short reason, and the operator's services with it
     await user.click(network);
     expect(internet).toBeDisabled();
-    expect(poc).toBeDisabled();
     expect(sheet.querySelector('[data-reason="internet_host"]')).toHaveTextContent(NEEDS_NETWORK);
     expect(within(sheet).getByRole("textbox", { name: "Operator name" })).toBeDisabled();
     await user.click(network);

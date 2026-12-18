@@ -4,7 +4,8 @@
 //! browser's page reads it, held to `src/emulator/libs/app/ngfxe-core/src/generated/firmware.json` by this crate's own
 //! tests, never by a program that links the catalogue; and beside it, for each family being brought up, its models in
 //! `firmware-<family>.json`: the rows the table would list were the family offered (whatever the build's features),
-//! which a page adds to the table where it offers the family. `the_support_table_is_current` runs with the crate's
+//! which a page adds to the table where it offers the family; and in `lays.json` what such a family's pre-built images are
+//! judged by, its lay procedures with a revision of their own ([`lays`]). `the_support_table_is_current` runs with the crate's
 //! tests and writes nothing; `write_the_support_table`, ignored, writes the files. `cargo xtask gen ts [--check]` runs
 //! the pair with the rest of `gen ts`. The protocol crate's test checks that each file reads as the protocol's
 //! `Support`.
@@ -22,7 +23,7 @@ const DIR: &str = "src/emulator/libs/app/ngfxe-core/src/generated";
 const EVERY_FAMILY: [&Family; 2] = [&ngfxe_products_upp::FAMILY, &ngfxe_products_tiku::FAMILY];
 
 /// A table as its file's text: JSON, pretty-printed, a line feed at its end.
-fn json(t: &Support) -> String {
+fn json(t: &impl serde::Serialize) -> String {
     let mut text = serde_json::to_string_pretty(t).expect("the table serialises");
     text.push('\n');
     text
@@ -65,12 +66,58 @@ fn brought_up() -> Vec<(&'static str, Support)> {
         .collect()
 }
 
+/// The number after `before` in the source `file` of the repository, read as text: the catalogue links no factory and no
+/// machine.
+fn number(file: &str, before: &str) -> u32 {
+    let bytes = ngfxe_testkit::files::read(&ngfxe_testkit::corpus::repo_root().join(file)).expect("a source here");
+    let text = String::from_utf8(bytes).expect("a source is UTF-8");
+    let mut found = text.split(before).skip(1);
+    let rest = found.next().unwrap_or_else(|| panic!("{file}: no `{before}`"));
+    assert!(found.next().is_none(), "{file}: `{before}` twice");
+    let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+    digits
+        .parse()
+        .unwrap_or_else(|_| panic!("{file}: no number after `{before}`"))
+}
+
+/// The lay procedures with a revision of their own of the families being brought up, each with its family: what this
+/// ngfxe makes its dies with, its revision and its machines' behaviour (`ngfxe_emu_factory::own_pairs`, which the command
+/// line's tests hold this file to). A page judges a family's pre-built images by it with today's families' module loaded,
+/// which does not know them.
+fn lays() -> serde_json::Value {
+    let mut rows: Vec<serde_json::Value> = Vec::new();
+    for f in EVERY_FAMILY.iter().filter(|f| f.status == FamilyStatus::Bringup) {
+        for p in f.products {
+            for (_, rule) in p.builds.iter().filter_map(|b| p.package_of(b)) {
+                let id = rule.procedure.0;
+                let row = serde_json::json!({
+                    "family": f.name,
+                    "procedure": id,
+                    "factory": number(
+                        "src/emulator/libs/runtime/ngfxe-emu-proto/src/factory.rs",
+                        &format!("(\"{id}\", "),
+                    ),
+                    "machine_behaviour": number(
+                        &format!("src/emulator/libs/nodes/ngfxe-node-{}/src/lib.rs", f.name),
+                        "pub const BEHAVIOUR: u32 = ",
+                    ),
+                });
+                if !rows.contains(&row) {
+                    rows.push(row);
+                }
+            }
+        }
+    }
+    rows.into()
+}
+
 /// One run of the pair: each file held to what the catalogue makes.
 fn run(mut g: Generator) {
     g.keep(&format!("{DIR}/firmware.json"), &json(&table()), "the Rust types make");
     for (name, t) in brought_up() {
         g.keep(&format!("{DIR}/firmware-{name}.json"), &json(&t), "the Rust types make");
     }
+    g.keep(&format!("{DIR}/lays.json"), &json(&lays()), "the sources say");
     g.finish();
 }
 
@@ -80,7 +127,7 @@ fn the_support_table_is_current() {
 }
 
 #[test]
-#[ignore = "writes src/emulator/libs/app/ngfxe-core/src/generated/firmware.json and each family's in bring-up"]
+#[ignore = "writes src/emulator/libs/app/ngfxe-core/src/generated/firmware.json, each family's in bring-up and lays.json"]
 fn write_the_support_table() {
     run(Generator::write("ts"));
 }

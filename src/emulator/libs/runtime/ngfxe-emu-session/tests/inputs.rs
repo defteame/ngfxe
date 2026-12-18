@@ -511,3 +511,28 @@ fn a_start_holds_the_power_key_as_long_as_its_board_says() {
     assert_eq!(held("nhm7-0801", Some(26_000_000)), until(26_000_000));
     assert_eq!(held("nhm7-0801", Some(0)), until(0));
 }
+
+/// What the app's *Switch on or off* asks of the session: how long the board holds the power key at a start (eight
+/// seconds on the 8310, one on the others), and while the start's own hold still holds it, when it lets go; nothing
+/// where a start held none.
+#[test]
+fn the_power_press_reads_the_boards_start_and_the_starts_own_hold() {
+    let open = |board: &str, hold: Option<u64>| {
+        let mut o = SessionOptions::default();
+        o.media.image = Some(ImageSource::Firmware(HostPath(String::from("synthetic.img"))));
+        o.board.id = Some(String::from(board));
+        o.machine.power_hold = hold;
+        o.run.interactive = true;
+        let inputs = SessionInputs {
+            image: Some(Ok(synthetic::synthetic_image())),
+            ..SessionInputs::default()
+        };
+        Session::open(o, inputs).expect("the synthetic program opens")
+    };
+    let s = open("nhm7-0801", None);
+    assert_eq!((s.start_hold_ms(), s.start_held_until_ms()), (8_000, Some(8_000)));
+    let s = open("rm37", None);
+    assert_eq!((s.start_hold_ms(), s.start_held_until_ms()), (1_000, Some(1_000)));
+    let s = open("nhm7-0801", Some(0));
+    assert_eq!((s.start_hold_ms(), s.start_held_until_ms()), (8_000, None));
+}

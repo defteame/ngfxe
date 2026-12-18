@@ -324,6 +324,29 @@ fn put_card(at: &str, card: Option<&[u8]>) -> Result<Option<String>, String> {
     r.map(|()| said).map_err(|_| format!("cannot write {at}"))
 }
 
+/// The memory card the phone was left with, as its file `at` beside the die `--nor-out` wrote; with none in, no file is left
+/// there. A card that lies there already is somebody's: unless it is the one this run had in (`own`), it is moved aside, and the
+/// line that says so is returned.
+///
+/// # Errors
+/// Why it was not, in words: what lay there is still there.
+fn put_memory_card(at: &str, card: Option<&[u8]>, own: bool) -> Result<Option<String>, String> {
+    let path = Path::new(at);
+    let mut said = None;
+    if !own && path.symlink_metadata().is_ok() {
+        let to = files::set_aside(path)
+            .map_err(|e| format!("another memory card lies at {at} and cannot be moved aside: {e}"))?;
+        said = Some(format!(
+            "another memory card lay at {at}; it is kept as {}",
+            to.display()
+        ));
+    }
+    if let Some(c) = card {
+        files::write_atomic(path, &files::process_tmp(path), c).map_err(|_| format!("cannot write {at}"))?;
+    }
+    Ok(said)
+}
+
 /// Opens the session and runs it (a plain run or a replay), then its end.
 fn session(con: &mut Console, mut o: SessionOptions, front: &Front, log: Option<&Log>, dsp: &DspRequest) -> u8 {
     // a replay gives the session what the logged one had: the built-in set only when its header holds a landmark set
@@ -476,17 +499,41 @@ fn session(con: &mut Console, mut o: SessionOptions, front: &Front, log: Option<
     if let Err(code) = ports::poc_open(con, &mut out, front, &s) {
         return code;
     }
-    if !files.is_empty() {
-        let until_done = o.run.steps == 0;
-        out.install = Some(Box::new(Installing::new(
-            &s,
-            files,
-            front.install_at,
-            front.install_over,
-            until_done,
-        )));
+    if !files.is_empty()
+        && let Err(code) = installing(con, &mut out, &s, files, front, o.run.steps == 0)
+    {
+        return code;
     }
     opened(con, s, &o, front, log, out, &clock)
+}
+
+/// The --install files queued on the open session, into --install-into's folder where one is named (a folder it can't
+/// take refused in words: [`exit::USAGE`]). Apart from [`session`], whose frame would grow past clippy's stack threshold.
+#[inline(never)]
+fn installing(
+    con: &mut Console,
+    out: &mut Out,
+    s: &Session,
+    files: Vec<ContentFile>,
+    front: &Front,
+    until_done: bool,
+) -> Result<(), u8> {
+    let into = match front.install_into.as_deref().map(install::folder).transpose() {
+        Ok(into) => into,
+        Err(why) => {
+            con.line(To::Err, &format!("ngfxe run: {why}"));
+            return Err(exit::USAGE);
+        }
+    };
+    out.install = Some(Box::new(Installing::new(
+        s,
+        files,
+        front.install_at,
+        front.install_over,
+        into,
+        until_done,
+    )));
+    Ok(())
 }
 
 /// The run's links: each link's far end the PC tool's endpoint the options named, and the virtual PC.
@@ -660,6 +707,26 @@ fn finish(
                 &ngfxe_fw_write::lay::nor_out_line(p.as_str(), die.len()),
             );
         }
+        // the phone's other memories (the 6230's NAND) beside the die, as a run from that die reads them; a memory card
+        // is the person's, written below as its file
+        for (slot, m) in f.media.iter().skip(1) {
+            let own = slot.0.rsplit_once('.').map_or(slot.0.as_str(), |(_, own)| own);
+            if own == media::MMC {
+                continue;
+            }
+            let at = media::beside(p.as_str(), own);
+            let bytes = ngfxe_emu_session::surface::read_whole(&**m);
+            let Some(len) = bytes.ok().and_then(|b| files::write(&at, &b).ok().map(|()| b.len())) else {
+                out.print
+                    .say(con, Stream::Stderr, &format!("ngfxe run: cannot write {at}"));
+                return exit::REJECTED;
+            };
+            out.print.wrote(con, own, &at, len);
+            if !quiet {
+                let line = format!("{:<9} {at} ({len} bytes)", format!("{own}-out"));
+                out.print.say(con, Stream::Stdout, &line);
+            }
+        }
         // what was put on the SIM card, beside the die: a run from that die lays it back
         let at = media::beside(p.as_str(), media::SIM);
         let place = |p: &str| std::fs::canonicalize(p).ok();
@@ -684,6 +751,28 @@ fn finish(
                     out.print.say(con, Stream::Stderr, &format!("ngfxe run: {why}"));
                     return exit::REJECTED;
                 }
+            }
+        }
+        // the memory card, beside the die too; one that lies beside the die this run started from is the run's own
+        let mmc = media::beside(p.as_str(), media::MMC);
+        if f.broken.is_none() && (f.card.is_some() || !same) {
+            match put_memory_card(&mmc, f.card.as_deref(), same) {
+                Ok(aside) => {
+                    if let Some(a) = aside {
+                        out.print.say(con, Stream::Stderr, &format!("ngfxe run: {a}"));
+                    }
+                }
+                Err(why) => {
+                    out.print.say(con, Stream::Stderr, &format!("ngfxe run: {why}"));
+                    return exit::REJECTED;
+                }
+            }
+        }
+        if let Some(card) = &f.card {
+            out.print.wrote(con, "card", &mmc, card.len());
+            if !quiet {
+                let line = format!("card-out  {mmc} ({} bytes)", card.len());
+                out.print.say(con, Stream::Stdout, &line);
             }
         }
         if let Some(card) = &f.sim {

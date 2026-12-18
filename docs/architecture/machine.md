@@ -62,8 +62,9 @@ frame are whole numbers of ticks.
 - The public step (`Steps`) is one tick of the ungated reference clock. `steps` and `now` advance together, through
   sleep and power-off too.
 - On the UPP boards the MCU executes one instruction per step while its clock runs, an emulator convention [S]. The
-  TIKU node's MCU runs on a clock domain of its own (123.5 MHz [S]), every instruction that starts before the step's
-  end.
+  TIKU node's MCU runs at 26 MHz after reset and at 123.5 MHz [S] on its PLL. Each instruction costs the ARM9TDMI's
+  cycles plus the cost of the memory it came from, counted in eighths of a cycle. The core runs each instruction
+  that starts before the step ends.
 - Clock domains are exact ratios (`ClockDomain`). A clock that divides no master, such as the 32,768 Hz sleep clock,
   is `num / den` ticks a cycle, so no error accumulates.
 
@@ -93,16 +94,19 @@ The cadences (`Cadence`), in order:
 2. the host links, every 1 ms;
 3. the outputs and sound, every 10 ms;
 4. a scenario's poll, every 262,144 steps;
-5. the interactive session's frame, every 1/60 s;
+5. the interactive session's frame, every off-branch iteration (while on, only its countdown, kept on its 1/60 s grid
+   and saved, which ends no batch);
 6. an FBUS script, every 256 steps;
 7. the network's host script, every 4,096 steps;
 8. a screenshot.
 
 ### The fast variants
 
-- The plain batch runs many MCU steps in one node call. The TIKU node's plain batch runs only while both DSPs are
-  gated. Each of its steps is the general step's own node calls, with none of the machine's work between them
-  (`ngfxe-node-tiku`'s `plain`).
+- The plain batch runs many MCU steps in one node call. With both DSPs gated, the TIKU node runs consecutive
+  instructions in one stretch until a step needs the machine's attention (`ngfxe-node-tiku`'s `plain`, `stretch`).
+  It can skip whole turns of a recognised wait or delay loop (`mcu_wait`). With a DSP awake, the node can run the
+  DSP batch while the MCU waits, or let the MCU run ahead and reconcile the processors at the next event
+  (`mcu_lead`). Otherwise it interleaves their work step by step.
 - The sleep skip jumps over steps while the MCU's clock is stopped, nothing was touched and every agent is gated.
 - The switched-off jump passes the steps until a wake.
 
@@ -274,14 +278,19 @@ in the bytes a file holds.
 
 ### Options and replay logs
 
-The replay log (magic `NGRL`, `REPLAY_FORMAT` 19, formats 10 to 19 are read) opens with a header in
+The replay log (magic `NGRL`, `REPLAY_FORMAT` 21, formats 10 to 21 are read) opens with a header in
 [postcard](https://github.com/jamesmunns/postcard) (a compact binary encoding of Rust data). The header pins the
 options (`SessionOptions`), the SHA-256 of each start medium and host blob, the real-time clock's state and the
 behaviour number.
 
-After the header comes one record per command, keyed `(epoch, step)`. A snapshot load adds one to the epoch. The
-options have a format of their own inside the header (7, `OPTIONS_FORMAT`; 6 in log format 10), and a build writes
-the oldest format that holds the value.
+Commands are keyed by `(epoch, step)`. A snapshot load adds one to the epoch. Log format 10 uses options format
+6, formats 11 to 19 use 7 and formats 20 and 21 use 8 (`OPTIONS_FORMAT`). Format 19 adds records for the dedicated
+headset jack. Format 20 adds the streaming server option and stores the headset flag after the header, before
+the records. Format 21 adds the network's time after the headset flag (`NetTime`: whether MM INFORMATION carries it,
+the clock it starts from, its zone and daylight saving); a log of an earlier format ran without it. In the apps that is
+the computer's clock and time zone as the phone started, so a replay log, and a phone instance exported with its
+history, tells when and in which time zone each session ran. The writer chooses the oldest format that holds the
+session.
 
 `ngfxe run --replay LOG` reproduces an interactive session exactly. Its RTC starts from the state the header pins: the
 `--rtc` file the options name, which a kept phone keeps on after the session, is neither read nor written, and `--rtc`
@@ -294,9 +303,10 @@ A machine's media are a list, each node's own (`PhoneIo::media`, read off its pa
 and `tiku.nand`.
 
 A die is a set of files sharing a stem. `--flash` names the image's medium, and each other medium is the file beside it
-named by its slot (`final.nor`, `final.nand`). A medium with no file beside the image is laid erased, and the run says
-so. The replay log pins each medium by its SHA-256, so a replay with another file, or none, is refused by the medium's
-name.
+named by its slot (`final.nor`, `final.nand`). A missing medium stops the run with a message naming it. The
+factory requests an erased NAND for the phone to format on its first boot. An MCU image (`--firmware`) also starts
+with erased NAND. Both paths report this. A replay checks the SHA-256 of every medium and names a missing or
+mismatched file.
 
 #### The SIM card
 
@@ -318,7 +328,9 @@ left there where nothing was.
 
 ### Versions and the behaviour number
 
-A section of another version is refused, never migrated.
+A section of another version is refused, never migrated. The one exception: a version raised where the saved bytes stayed
+the same (a section's fields named, which moves its shape) reads the version before it as its own (`Leaf::reading_from`),
+so the snapshots saved before still load: `net.air` 4 reads 3.
 
 A section may be optional, so that a snapshot without it still restores: a scenario's section, and the Pop-Port's
 accessory line (`accline`). A snapshot of a phone made without the line lacks it. The node then makes the line as a
@@ -391,6 +403,9 @@ moves file that recorded it.
 | 29 | an MMS message's `Date` counts from 1970, as the MMS format does: a message at the default epoch is dated 2026-01-01, not 1996 | [`2026-12-02-mms-date`](../../tests/golden/moves/2026-12-02-mms-date.moves) |
 | 30 | a new downlink TBF waits until the phone has left the last one's T3192: assigned there, the 6220 kept the old TBF's final ack and its page was lost until TCP sent it again; with pages converted, the operator's gateway passes a Java app's descriptor and archive whatever the browser's `Accept` names, so the 5140 and the 3220 download apps; the operator's TCP takes its first round trip from the handshake and keeps its retransmission timer running while data is outstanding, its timeout never shorter than the initial 4 s (RFC 6298; the 6220 in LLE mode acknowledges a page's first segment up to 3.3 s after it went), so a slow page is not sent twice and a segment lost after a partial ACK goes again in time | [`2026-12-04-downlink-t3193`](../../tests/golden/moves/2026-12-04-downlink-t3193.moves) |
 | 31 | the network's own name is "ngfxe" (it was "ngfxe Test Net"), as its short name and the SIM's provider name already were: the phone keeps it in its permanent memory, so the dies, the boots and the starts move, and the idle and settings screens show it; with pages converted, a Java app's HTTP request (no browser `Accept-Charset` and not a picture's types, or over WSP its own `Accept`) gets its answer as served, not made into a page | [`2026-12-04-network-name`](../../tests/golden/moves/2026-12-04-network-name.moves) |
+| 32 | LLE mode's radio: an RX run waits at `0x0180001F` for its open window's close, where it went on at the next frame's strobe, and the 8310's HAGAR 5 delivers its samples 92 quarter bits late (`mfi.delay`), so the 8310 finds a cell from -50 to -100 dBm. The 7250i, the 5140 and the 3100 move with the wait alone: the FSM's count of runs sent on at a close (`n_closed`) is one higher from before step 25 M of the boot, and from there the DSP's timing moves by up to about a symbol. No screen moves | [`2026-12-16-8310-cell-search`](../../tests/golden/moves/2026-12-16-8310-cell-search.moves) |
+| 33 | each phone's sounds at its own volume: the power chip's codes set each source's level; the dies' sound sections moved | [`2026-12-16-volume`](../../tests/golden/moves/2026-12-16-volume.moves) |
+| 34 | the network sends its time after each registration (MM INFORMATION's time zone, universal time and daylight saving, 2026-01-01 00:00 UTC on the command line), and ngfxe's factory makes the dies with Auto-update of date and time On (permanent-memory record 96/0), so a new phone sets its clock as it registers; every die but the 8310's moves | [`2026-12-16-network-time`](../../tests/golden/moves/2026-12-16-network-time.moves) |
 
 The UPP8M v3 dies' ids corrected (2026-12-10,
 [`2026-12-10-upp-die-ids`](../../tests/golden/moves/2026-12-10-upp-die-ids.moves)) moved the 6220's, the 3220's and the
@@ -416,6 +431,26 @@ up. No golden runs on a TIKU build, so a bump has a moves file only where it sha
 | 7 | the radio: the RF die, MFI's paths, CODER, the C-DSP's routes and the DSPs' mailbox, on the network the node is handed: the phone camps, calls with the far end heard, and sends and receives short messages |
 | 8 | a loaded machine runs on as the one that saved it: the DSP PLL's lock rate is in the saved state, and the MCU's read count leaves out the MMU's table walks, which follow its TLB (not state) |
 | 9 | the idle gate: the MCU's clock stops at the idle routine's store to `CCR.CLEAR` bit 23 until an interrupt, and the sleep skip jumps the steps it sleeps through; from the first sleep (step 163.8 M of the boot) the firmware's steps move |
+| 10 | MFI's receive FSM: its program counter is the register the C-DSP reads and writes, and a run ends at the program's closing control entry: the packet channel's frames come out in their blocks, so the phone attaches to GPRS and its data goes through. The DSPs' mailbox's doorbell answers the C-DSP before each deep sleep, sound or no sound: the idle phone keeps the cell and answers its pages |
+| 11 | the plugs, the camera and the microphone: the battery reads a full cell and takes the charger's current, the current gauge reads it, and the charger, a headset with its button and the SIM card's holder are the power chip's inputs; the FM radio's station is a second mixer source; the camera's sensor answers on its two GENIO lines, its port's interrupt is a level and its pictures reach memory through the copy engine, and the panel's tearing interrupt comes while the firmware waits for it; the interrupt controllers count a line's rises, not every raise of a line already high; a call and the recorder hear the built-in phrase where no microphone is given. With the sensor there the boot's first sleep comes at step 147.9 M |
+| 12 | the MCU's time: each instruction takes the ARM9TDMI's cycles (ARM's table, the load interlocks with the next instructions, a multiply's operand) and, fetched from the NOR or the SDRAM, three quarters of a cycle more for the caches' misses; the MCU runs on its 26 MHz reset clock until the firmware sets BRAIN's `SCR` bit 0. The firmware's delay calibration stores 963 where it stored 1924, and the start's later steps move: from the factory's die the idle screen comes at about step 397 M, where it came at 281 M. The factory's stage C sends the factory set after the phone's own NORMAL announce (`dct4-tiku` revision 3) |
+| 13 | the Bluetooth chip: the BlueCore2 module answers on the accessory block's third port and its five GenIO lines (the port's rings both ways, their interrupts and SDMA's request 3; PUP's lines 2 and 3 routed to GenIO 16 and 12); it starts with the phone and sleeps, so nothing holds the phone from its deepest sleep and the idle task takes its deep path; the Bluetooth menus are answered with nobody around |
+| 14 | the A-DSP's transfer block: its four channels at the A-DSP's ports `0x1800`–`0x184F` move a started channel's words at once through the A-DSP's own view of its data space, the end on the CTSI's bank 5 bit 15 at the A-DSP's vector 6; music at 44.1 kHz plays, its output's table coming from the flash window through the block |
+| 15 | the A-DSP's hardware extensions for image and video: its `copr()` instructions (the qualifier 0x9B, `copr(k6)`, the EB slot's store) run on the DCT/IDCT, the motion estimation and the pixel interpolation (`ngfxe-ip-tiku`'s `hwe`, a section of the A-DSP's), so a video recording runs to its end and is saved; a soft-dual packet's first member reads an MMR through its Xmem (`L3-SD-XMEM-MMR`), so the player opens a clip at its first frame |
+| 16 | Timer4's line into the IRQ controller is a level: the counter holds it high from a zero until its count is set again (`COUNT`, `DELTA`), as 05.50's deadline-queue handler acknowledges nothing at the controller; a periodic deadline (the media player's 20 ms clock) takes one interrupt a period instead of keeping the MCU in its interrupt, and a deadline armed again after the queue emptied is taken at its zero: a video clip plays to its end with its sound |
+| 17 | the card port's blocks after the first of a write are wanted as their command starts: 05.50's driver arms the copy engine's channel before it starts each block, and the node moves the block at the port's next tick, where it waited for a channel's start that had come already. A write of many blocks goes at the card's pace: the phone's own writes to its memory card, and a PC's over the cable at the cable's (0.40 s for 4,000 bytes, where each block after the first waited for the driver to give up and write it alone, 2.0 s) |
+| 18 | the operator's settings after the first registration go out 15 s later, held in the service centre's wait, and the service centre sends what it holds on one connection ([`2026-12-10-settings-one-connection`](../../tests/golden/moves/2026-12-10-settings-one-connection.moves); the UPP node keeps its number and its sections, so its snapshots restore as before): the 6230 takes the settings the first time, at 24.3, 27.2 and 29.5 s after power-on, where it refused the first part at 11.9 s and took the three at 46.0, 51.4 and 56.3 s |
+| 19 | the empty card slot reports a response timeout on bit 6 of `STATUS`. The card port reports work in progress and unread words, ends a response independently of the last read and times the busy interval after a status response |
+| 20 | an RX run waits at `0x0180001F` for its open window's close, with the UPP node's ([`2026-12-16-8310-cell-search`](../../tests/golden/moves/2026-12-16-8310-cell-search.moves)): a run the next frame's strobe sent on with its window still open now goes on at the close. In the 6230's packet data one run in 70 s waits so, and the FSM's count of runs sent on at a close moves; its traffic and screens are the same |
+| 21 | the 6230's sounds at its own volume: the UEME's codes set each sound's level against the board's references (`UemSetup::volume`), as the UPP node's 33 does; its key tones, its ringing tone and a call play as before |
+| 22 | the network sends its time after each registration, with the UPP node's 34 ([`2026-12-16-network-time`](../../tests/golden/moves/2026-12-16-network-time.moves)) |
+
+A change that leaves every TIKU run as it was takes no number. One DSP's writes into the memory both DSPs reach, the
+RAM they share and the SDRAM window, drop the other DSP's decoded code there, as the MCU's stores into an API RAM
+always did (`ngfxe-node-tiku`'s `src/dsp_bus.rs`, its peer writes). That is latent in 05.50: across the bench's 16
+TIKU classes no range handed over met a page of the other DSP's decoded code (the C-DSP wrote 100 to 132 words of that
+memory a class, 1,684 in the boot and 14,146 in the call; the A-DSP 0 to 2, and 13,528 in the call), every class is
+byte-identical against the node before it (`dsp-code.own`), and nothing recorded continues differently.
 
 ## Determinism
 
@@ -450,8 +485,13 @@ A step is pure when nothing is due at its end and the DSP did nothing anything e
 Running the DSP through consecutive pure steps in one run is exact. The step in which an event happens is taken whole.
 The next device phase's due, the machine's horizon and the MCU waking bound a run before it starts.
 
-With two DSPs, one runs past a step's end only while the other is gated. While both run, each stops at every step's
-boundary, by index. A gated DSP wakes only where a crossing run has ended anyway.
+The ordinary two-DSP path stops at each step boundary in index order while both DSPs run. A gated DSP wakes
+only where a crossing run would end anyway.
+
+On TIKU, `dsps-apart` is on by default. The C-DSP runs first through a window of steps, stopping before an access
+the A-DSP could observe. The node copies the private blocks (MFI, coder and SCU) before passing their quiet ports.
+The A-DSP runs up to the C-DSP's stopping point. If it stops earlier, the node rolls back the C-DSP and the
+copied state (`ngfxe-node-tiku`'s `dsps_apart`).
 
 The node supplies the MCU's gate as a predicate (`StepNode::step_agent_runs`). A core asks its bus whether to yield or
 cross through one trait (`StepCrossing`). `ngfxe-emu-machine`'s `tests/run_ahead.rs` holds a node of an MCU and two
@@ -461,14 +501,15 @@ DSPs to the rule.
 
 | Lever | Where |
 |---|---|
-| the DSP-only batch: many DSP steps in one node call while the MCU sleeps | `ngfxe-node-upp`'s `src/dsp_batch.rs` |
+| the DSP-only batch: many DSP steps in one node call while the MCU sleeps | `src/dsp_batch.rs` of `ngfxe-node-upp` and of `ngfxe-node-tiku` |
 | run-ahead: the core asks the bus at each step's edge whether to cross it | `Lead3::run_ahead`, `StepCrossing::cross_step` |
 | the wait-loop skip: a DSP loop that only reads, fast-forwarded | `ngfxe-cpu-c55x`'s `src/spin.rs` |
 | a repeated `NOP`, a loop on a steady port: passed as time | `ngfxe-cpu-c55x`'s `src/nopwait.rs`, `src/pollwait.rs` |
-| quiet ports and device phases: not events | `ngfxe-node-upp`'s `src/quiet.rs`, `src/phases.rs` |
-| the MCU's idle loop, run virtually | `ngfxe-node-upp`'s `src/mcu_wait.rs` |
-| the MCU lead: the MCU first over its pure stretch, then the DSP | `ngfxe-node-upp`'s `src/mcu_lead.rs` |
-| an MCU delay loop in closed form | `ngfxe-cpu-arm`'s `src/mgba/count.rs` |
+| quiet ports and device phases: not events | `ngfxe-node-upp`'s `src/quiet.rs`, `src/phases.rs`; `ngfxe-node-tiku`'s `src/quiet.rs`, the MCU's device accesses that touch nothing (`src/mcu_quiet.rs`), the blocks' dues kept between phases (`src/dues.rs`), its CTSI ticked at its acting edges alone (`ngfxe-ip-upp`'s `Ctsi::acting_due`, `Ctsi::settle`), its phases marking stale only what moved since the cores looked (`src/marks.rs`), and a grid point's phase light where nothing is due (`src/levers.rs`'s `GRID_WINDOW`) |
+| the MCU's idle loop, run virtually | `ngfxe-node-upp`'s `src/mcu_wait.rs`; in the TIKU node's stretch, its `src/mcu_wait.rs` |
+| the MCU lead: the MCU first over its pure stretch, then the DSP | `ngfxe-node-upp`'s `src/mcu_lead.rs`; the TIKU node's `src/mcu_lead.rs`, its translated runs `src/mcu_xlat/lead.rs` |
+| the two DSPs apart: a window of pure steps, the C-DSP through it first, then the A-DSP | the TIKU node's `src/dsps_apart.rs` |
+| an MCU delay loop in closed form | `ngfxe-cpu-arm`'s `src/mgba/count.rs`, and `src/arch/count.rs` for the TI925T |
 | translated blocks inside these runs | [the code translator](processors-and-dsp.md#the-code-translator) |
 
 HLE mode does not run ahead. Its DSP is a model in the device phase, not a core.

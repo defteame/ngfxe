@@ -14,10 +14,10 @@
   "rh37-v0622"
  ],
  "_dies": {
-  "rh37-v0622": "2b485126d32f669cf556318987aa220d9dda023fd38571f32a0310bdea055ff4"
+  "rh37-v0622": "4b37cb1bdd8fa7e461d9d7c296d77b44dcc16f5634a17d763db03047d2a42df8"
  },
  "_behaviour": {
-  "rh37-v0622": 31
+  "rh37-v0622": 34
  },
  "alarm": {
   "*": {
@@ -319,7 +319,7 @@
     "52DAA5743DFD5804"
    ],
    "images": [
-    "26013FD582EAE19D"
+    "C81181D1FE6F9145"
    ],
    "media": [
     "840AE6E2D14CD748"
@@ -1045,6 +1045,50 @@
    ]
   }
  },
+ "network-time": {
+  "*": {
+   "idle": [
+    "52DAA5743DFD5804"
+   ],
+   "menu": [
+    "90406CBA5A2AAA50"
+   ],
+   "settings": [
+    "2FD6311A139F1B38"
+   ],
+   "time-set": [
+    "4044FA5F3FAF5B9D"
+   ]
+  }
+ },
+ "network-time-ask": {
+  "*": {
+   "asks": [
+    "0BCF54DFD0348457"
+   ],
+   "au-ask": [
+    "F9621925FA44F83F"
+   ],
+   "au-values": [
+    "F2C183BA1899D7EC"
+   ],
+   "idle": [
+    "52DAA5743DFD5804"
+   ],
+   "idle-au": [
+    "52DAA5743DFD5804"
+   ],
+   "menu": [
+    "90406CBA5A2AAA50"
+   ],
+   "settings": [
+    "2FD6311A139F1B38"
+   ],
+   "time-set": [
+    "D92F180437EEC0C1"
+   ]
+  }
+ },
  "pin-at-boot": {
   "*": {
    "idle": [
@@ -1078,6 +1122,31 @@
    ],
    "idle-again": [
     "52DAA5743DFD5804"
+   ]
+  }
+ },
+ "service-codes": {
+  "*": {
+   "h3370": [
+    "6F44DC929679B8E3"
+   ],
+   "h4720": [
+    "280195E7550AEEA4"
+   ],
+   "idle": [
+    "52DAA5743DFD5804"
+   ],
+   "s3370": [
+    "3742F54E8710A6A3"
+   ],
+   "s4720": [
+    "5BCD82A9ACB17390"
+   ],
+   "sh7230": [
+    "C31D4E2AB28A57F1"
+   ],
+   "version": [
+    "DB52BC66F361573B"
    ]
   }
  },

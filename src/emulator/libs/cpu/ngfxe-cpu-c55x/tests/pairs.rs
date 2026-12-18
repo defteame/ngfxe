@@ -321,6 +321,45 @@ fn an_accumulator_s_bits_are_written_apart() {
 }
 
 #[test]
+fn a_9f_xccpart_s_overflow_test_meets_its_partner_s_overflow() {
+    // MOV AC1, AC0 || XCCPART overflow(AC0) (9Fh), ACOV0 set: the move runs whatever the condition (L3-XCC-9F) and
+    // overflows, setting ACOV0 in the execute phase, where the test clears it, as in the 9Eh pair below: the clear
+    // stands under the Lead3 (L3-PAIR-STATUS [S]), revision 2 stops; the XCC form tests in the address phase, so ACOV0
+    // ends set. The test was true either way: MOV #3, AR4 after the pair runs
+    const XCC9F: &str = "10011111 0CCCCCCC";
+    const XCCPART9F: &str = "10011111 1CCCCCCC";
+    const OVERFLOW_AC0: u32 = 0x60;
+    for n in 0..4u32 {
+        let src = (n + 1) % 4;
+        for (xcc, both) in [(XCCPART9F, true), (XCC9F, false)] {
+            let mut a = Asm::default();
+            a.ins(MOV_SRC_DST, &[(b'S', src), (b'D', n)], None, &[]);
+            a.ins(xcc, &[(b'C', OVERFLOW_AC0 + n)], None, &[]);
+            a.ins("0011110E kkkkDDDD", &[(b'k', 3), (b'D', 12)], None, &[]);
+            let (mut c, mut bus) = core(Config::lead3(), &a);
+            c.regs_mut().ac[src as usize] = 0x00_8000_0000;
+            set(&mut c, Mode::M40, false);
+            set(&mut c, Mode::Satd, false);
+            set(&mut c, Mode::acov(n as u8), true);
+            step(&mut c, &mut bus);
+            assert_eq!(c.regs().ac[n as usize], 0x00_8000_0000, "{xcc} AC{n}");
+            assert_eq!(c.mode(Mode::acov(n as u8)), !both, "{xcc} AC{n}");
+            assert_eq!(c.tripwires().count(Trip::PairStatus), u64::from(both), "{xcc} AC{n}");
+            step(&mut c, &mut bus);
+            assert_eq!(c.regs().ar[4], 3, "{xcc} AC{n}: the next bundle ran");
+            if both {
+                let (mut c, mut bus) = core(Config::rev2(), &a);
+                c.regs_mut().ac[src as usize] = 0x00_8000_0000;
+                set(&mut c, Mode::M40, false);
+                set(&mut c, Mode::Satd, false);
+                set(&mut c, Mode::acov(n as u8), true);
+                assert!(written_twice(&stop(&mut c, &mut bus)), "{xcc} AC{n}, revision 2");
+            }
+        }
+    }
+}
+
+#[test]
 fn a_paired_xccpart_s_overflow_test_meets_the_overflow_it_controls() {
     // MOV AC1, AC0 || XCCPART overflow(AC0) (9Eh), ACOV0 set. The D-unit form tests and clears ACOV0 in the execute
     // phase ("When this condition is used, the corresponding ACOVx is cleared to 0", SPRU375G Table 1-3), where the

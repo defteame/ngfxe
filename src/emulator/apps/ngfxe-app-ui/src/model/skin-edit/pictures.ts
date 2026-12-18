@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // A skin's pictures as the editor handles them: views' names and keys, whether the skin may be exported (the core's
-// rule, `Folder::check_to_export`, held by `@ngfxe/core/skin-cases.json`'s `export` and `svgSize`; the words are the
+// rule, `Folder::check_to_export`, held by `@ngfxe/core/skin-cases`'s `export` and `svgSize`; the words are the
 // core's), an SVG drawing's size, and a picture replaced (`docs/formats/skin.md`, Pictures).
 
 import {

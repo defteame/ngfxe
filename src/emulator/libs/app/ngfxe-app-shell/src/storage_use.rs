@@ -12,7 +12,9 @@
 //!   cache holds only installed dies and their stamps); on the desktop, an empty one only (`ngfxe factory` keeps its
 //!   work there while it builds);
 //! - a phone folder that is no phone (neither a memory of its own nor a record) and no flash image's: what a phone
-//!   deleted or an image removed left.
+//!   deleted or an image removed left;
+//! - a translators' store no session reads: while stores are not written every one, else one of another version of
+//!   ngfxe or of a phone folder that is gone or one of these ([`crate::xlat_store::leftovers`]).
 //!
 //! Nothing a phone reads is a leftover: a phone's folder with its memory or its record, a flash image's own folder
 //! (its options, its snapshots), an image, a die and its revision.
@@ -56,7 +58,7 @@ pub fn kind_of(path: &str) -> StorageKind {
         (PHONES, _) => StorageKind::Phones,
         (DIES, Some(PARTIAL)) => StorageKind::Downloads,
         (IMAGES | DIES, _) => StorageKind::Images,
-        (crate::dsp::PROGRAMS, _) => StorageKind::Dsp,
+        (crate::dsp::PROGRAMS | crate::xlat_store::DIR, _) => StorageKind::Dsp,
         (SKINS | SKIN_DRAFTS, _) => StorageKind::Skins,
         (CONFIG, _) => StorageKind::Settings,
         _ => StorageKind::Other,
@@ -74,9 +76,11 @@ fn files_under<'a>(l: &'a Listing, dir: &'a str) -> impl Iterator<Item = &'a (St
 }
 
 /// The leftovers in `l` (module head), each a path to remove whole, folders before files under none of them;
-/// `images`: the folders the flash images' own phones keep (`phones/<slug>`, the image's slug).
+/// `images`: the folders the flash images' own phones keep (`phones/<slug>`, the image's slug); `build`: the running
+/// build's identity, where stores are written and a store another version wrote is one (`None`: only a gone phone's
+/// store is; every store while stores are not written).
 #[must_use]
-pub fn leftovers(l: &Listing, images: &BTreeSet<String>, dies: Dies) -> Vec<String> {
+pub fn leftovers(l: &Listing, images: &BTreeSet<String>, dies: Dies, build: Option<&str>) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     // the die caches' folders: a build's, then its revisions'
     let partial = format!("{DIES}/{PARTIAL}");
@@ -112,6 +116,9 @@ pub fn leftovers(l: &Listing, images: &BTreeSet<String>, dies: Dies) -> Vec<Stri
             out.push(dir.clone());
         }
     }
+    // the translators' stores no session reads (every one while stores are not written)
+    let stores = crate::xlat_store::leftovers(l, build, &out);
+    out.extend(stores);
     // the parts and the temporaries, file by file (the host skips those in use)
     for (p, _) in &l.files {
         if (under(p, &partial) || under(p, WRITING)) && !out.iter().any(|o| under(p, o)) {
@@ -243,7 +250,7 @@ mod tests {
             ("images/own.nor", 100),
         ]);
         let images = BTreeSet::from(["ab-12-v01.00-01020304".to_owned()]);
-        let left = leftovers(&l, &images, Dies::Installed);
+        let left = leftovers(&l, &images, Dies::Installed, None);
         assert_eq!(
             left,
             [
@@ -283,9 +290,9 @@ mod tests {
                 "dies/ab12-0200/r1".into(),
             ],
         };
-        assert_eq!(leftovers(&l, &BTreeSet::new(), Dies::Shared), ["dies/aa34-v0300"]);
+        assert_eq!(leftovers(&l, &BTreeSet::new(), Dies::Shared, None), ["dies/aa34-v0300"]);
         assert_eq!(
-            leftovers(&l, &BTreeSet::new(), Dies::Installed),
+            leftovers(&l, &BTreeSet::new(), Dies::Installed, None),
             ["dies/aa34-v0300", "dies/ab12-0100", "dies/ab12-0200"]
         );
     }
@@ -296,6 +303,6 @@ mod tests {
             files: vec![(memory("busy"), None)],
             folders: vec!["phones".into(), "phones/busy".into(), "phones/busy/media".into()],
         };
-        assert!(leftovers(&l, &BTreeSet::new(), Dies::Installed).is_empty());
+        assert!(leftovers(&l, &BTreeSet::new(), Dies::Installed, None).is_empty());
     }
 }

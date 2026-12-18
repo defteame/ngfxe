@@ -3,7 +3,9 @@
 //! The die cache on disk: what it holds of an image, a checked image installed where the factory would put it
 //! ([`crate::cache`]), and the whole fetch ([`fetch`]). Nothing unchecked is ever written under a die's name, nothing
 //! is written inside a git work tree (dies are Nokia's firmware), and another die of the build (the person's own
-//! build, another image's) is replaced only when asked.
+//! build, another image's) is replaced only when asked. Another die is one whose first medium is another: a die of two
+//! media whose NOR is the image's and whose NAND is missing or wrong is the same one, half there, and comes again
+//! unasked.
 
 use std::fmt;
 use std::io::Read;
@@ -15,8 +17,8 @@ use ngfxe_host::files::{self, AtomicError, AtomicStep};
 use ngfxe_host::files::inside_git_tree;
 
 use crate::cache;
-use crate::listing::{self, Listing};
-use crate::manifest::{Image, MANIFEST_MAX, ManifestError, STAMP_MAX};
+use crate::listing::{self, Listing, Reads};
+use crate::manifest::{Image, MANIFEST_MAX, ManifestError, Medium, Remote, STAMP_MAX};
 use crate::net::{Client, NetError, Progress};
 use crate::offer::Local;
 use crate::source::{Location, Source};
@@ -155,13 +157,13 @@ impl DieCache {
         if !meta.is_file() {
             return Local::Absent;
         }
-        let stamped = std::fs::read(self.path(&cache::image_stamp(img)))
+        let stamp = std::fs::read(self.path(&cache::image_stamp(img)))
             .ok()
-            .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok())
-            .and_then(|v| {
-                let img = v.get("die")?.get("image")?;
-                Some((img.get("size")?.as_u64()?, img.get("sha256")?.as_str()?.to_owned()))
-            });
+            .and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok());
+        let stamped = stamp.as_ref().and_then(|v| {
+            let img = v.get("die")?.get("image")?;
+            Some((img.get("size")?.as_u64()?, img.get("sha256")?.as_str()?.to_owned()))
+        });
         let sha = match stamped {
             Some((size, sha)) if !exact && size == meta.len() => sha,
             _ => match std::fs::read(&die) {
@@ -169,19 +171,40 @@ impl DieCache {
                 Err(_) => return Local::Absent,
             },
         };
-        if sha == img.image.sha256 && meta.len() == img.image.size {
+        if sha != img.image.sha256 || meta.len() != img.image.size {
+            return Local::Other { sha256: sha };
+        }
+        // this die's first medium: whole only with its others, else fetched again (module docs)
+        let named = !exact && stamp.is_some_and(|v| verify::stamps_media(&v, &img.media));
+        if img.media.iter().all(|m| self.holds(img, m, named)) {
             Local::Here
         } else {
-            Local::Other { sha256: sha }
+            Local::Absent
         }
     }
 
-    /// Installs a checked die and its stamp where the factory puts them: the old stamp removed first (it described
-    /// another die), then the die and the new stamp each written whole through a rename.
+    /// Whether the cache holds `img`'s medium `m`: by its size where the stamp names it (`named`), else by its hash.
+    fn holds(&self, img: &Image, m: &Medium, named: bool) -> bool {
+        let at = self.path(&cache::image_medium(img, m));
+        let sized = std::fs::metadata(&at).is_ok_and(|f| f.is_file() && f.len() == m.image.size);
+        sized && (named || std::fs::read(&at).is_ok_and(|b| ngfxe_digest::sha256_hex(&b).as_str() == m.image.sha256))
+    }
+
+    /// Installs a checked die, its other media (`media`, in the image's order) and its stamp where the factory puts
+    /// them: the old stamp removed first (it described another die), then the other media, the die and the new stamp,
+    /// each written whole through a rename. A stamp is therefore never beside a die whose other media are not its own.
     ///
     /// # Errors
-    /// The host's; a cache inside a git work tree is refused.
-    pub fn install(&self, img: &Image, die: &[u8], stamp: Option<&[u8]>) -> Result<PathBuf, String> {
+    /// The host's; a cache inside a git work tree is refused; not every medium given.
+    pub fn install(&self, img: &Image, die: &[u8], media: &[Vec<u8>], stamp: Option<&[u8]>) -> Result<PathBuf, String> {
+        if media.len() != img.media.len() {
+            return Err(format!(
+                "{}: {} other media for its {}",
+                img.id,
+                media.len(),
+                img.media.len()
+            ));
+        }
         if inside_git_tree(&self.root) {
             return Err(format!(
                 "refusing to write {}: it is inside a git work tree (a flash image is Nokia's firmware)",
@@ -194,6 +217,9 @@ impl DieCache {
             Ok(()) => {}
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
             Err(e) => return Err(format!("cannot remove {}: {e}", stamp_path.display())),
+        }
+        for (m, bytes) in img.media.iter().zip(media) {
+            write_atomic(&self.path(&cache::image_medium(img, m)), bytes)?;
         }
         write_atomic(&path, die)?;
         if let Some(s) = stamp {
@@ -268,13 +294,13 @@ fn not_found(e: &FetchError, loc: &Location) -> bool {
     }
 }
 
-/// What a source offers ([`crate::listing`]): its index, else a folder's manifest. Each part that may hold flash
-/// images is fetched and checked by its size and SHA-256; a part that fails is listed among the skips, and the rest
-/// are read.
+/// What a source offers ([`crate::listing`]) of what `reads` takes: its index, else a folder's manifest. Each part that
+/// may hold flash images it reads is fetched and checked by its size and SHA-256; a part that fails is listed among the
+/// skips, and the rest are read.
 ///
 /// # Errors
 /// The transfer's, or the refusal of what came.
-pub fn fetch_listing(client: &Client, source: &Source) -> Result<Got, FetchError> {
+pub fn fetch_listing(client: &Client, source: &Source, reads: Reads<'_>) -> Result<Got, FetchError> {
     let first = source.manifest();
     let (bytes, at) = match get_small(client, &first, MANIFEST_MAX) {
         Ok(b) => (b, source.clone()),
@@ -284,13 +310,13 @@ pub fn fetch_listing(client: &Client, source: &Source) -> Result<Got, FetchError
         },
         Err(e) => return Err(e),
     };
-    let mut l = listing::read(&bytes, listing::VERSION).map_err(|e| FetchError::Listing(e.to_string()))?;
-    for part in l.parts() {
+    let mut l = listing::read(&bytes, reads).map_err(|e| FetchError::Listing(e.to_string()))?;
+    for part in l.parts(reads) {
         let got = at
             .resolve(&part.url)
             .and_then(|loc| get_small(client, &loc, part.size).map_err(|e| e.to_string()));
         let said = match got {
-            Ok(b) => listing::add_part(&mut l, &part, &b, listing::VERSION).err(),
+            Ok(b) => listing::add_part(&mut l, &part, &b, reads).err(),
             Err(e) => Some(format!("the registry's part `{}`: {e}", part.url)),
         };
         l.skipped.extend(said);
@@ -394,48 +420,25 @@ pub fn fetch(
             Local::Absent => {}
         }
     }
+    let io = Io { client, source, cancel };
+    // the members in turn, their progress one download's
+    let mut sum = Sum {
+        total: (!img.media.is_empty()).then(|| img.download()),
+        ..Sum::default()
+    };
     let part = cache.path(&cache::partial(img));
-    let mut resumed = 0;
-    let mut track = |p: Progress| {
-        resumed = p.resumed;
-        progress(p);
-    };
-    // the file's place, then its mirrors: a transfer that fails tries the next (the same bytes, so the partial
-    // file resumes); a cancel, or the last place's failure, ends it
-    let places: Vec<&str> = std::iter::once(img.file.url.as_str())
-        .chain(img.file.mirrors.iter().map(String::as_str))
-        .collect();
-    let mut got = None;
-    let mut last = None;
-    for (i, place) in places.iter().enumerate() {
-        let loc = source.resolve(place).map_err(FetchError::Refused)?;
-        let tried = match &loc {
-            Location::Url(u) => client
-                .download(u, &part, img.file.size, &mut track, cancel)
-                .map_err(FetchError::Net)
-                .and_then(|()| std::fs::read(&part).map_err(|e| FetchError::Io(format!("{}: {e}", part.display())))),
-            Location::Path(p) => read_local(p, img.file.size, &mut track, cancel),
-        };
-        match tried {
-            Ok(b) => {
-                got = Some(b);
-                break;
-            }
-            Err(FetchError::Net(NetError::Cancelled)) => return Err(FetchError::Net(NetError::Cancelled)),
-            Err(e) if i + 1 < places.len() => last = Some(e),
-            Err(e) => return Err(e),
-        }
+    let got = io.member(&img.file, &part, &mut |p| progress(sum.at(p)))?;
+    let die = opened(verify::open_image(img, &got), &part)?;
+    sum.next(got.len() as u64);
+    let mut parts = vec![part];
+    let mut media = Vec::with_capacity(img.media.len());
+    for m in &img.media {
+        let part = cache.path(&cache::medium_partial(img, m));
+        let got = io.member(&m.file, &part, &mut |p| progress(sum.at(p)))?;
+        media.push(opened(verify::open_medium(m, &got), &part)?);
+        sum.next(got.len() as u64);
+        parts.push(part);
     }
-    let Some(got) = got else {
-        return Err(last.unwrap_or(FetchError::Net(NetError::Cancelled)));
-    };
-    let die = match verify::open_image(img, &got) {
-        Ok(d) => d,
-        Err(e) => {
-            let _ = std::fs::remove_file(&part);
-            return Err(FetchError::Verify(e));
-        }
-    };
     let stamp = match &img.stamp {
         Some(r) => {
             let loc = source.resolve(&r.url).map_err(FetchError::Refused)?;
@@ -445,24 +448,104 @@ pub fn fetch(
         }
         None => None,
     };
-    let path = cache.install(img, &die, stamp.as_deref()).map_err(FetchError::Io)?;
-    let _ = std::fs::remove_file(&part);
-    if let Some(dir) = part.parent() {
+    let path = cache
+        .install(img, &die, &media, stamp.as_deref())
+        .map_err(FetchError::Io)?;
+    for part in &parts {
+        let _ = std::fs::remove_file(part);
+    }
+    if let Some(dir) = parts.first().and_then(|p| p.parent()) {
         let _ = std::fs::remove_dir(dir); // only when no other download waits there
     }
     Ok(Fetched::Installed {
         path,
-        bytes: (got.len() as u64).saturating_sub(resumed),
-        resumed,
+        bytes: sum.done.saturating_sub(sum.resumed),
+        resumed: sum.resumed,
         was,
     })
+}
+
+/// The progress of an image's members as one download's.
+#[derive(Default)]
+struct Sum {
+    /// What comes down in all, for an image of more than one member; one member's own is its transfer's.
+    total: Option<u64>,
+    /// The members that came: their bytes, and how many of those were there before.
+    done: u64,
+    resumed: u64,
+    /// Where the member coming down resumed.
+    now: u64,
+}
+
+impl Sum {
+    /// The member's progress as the download's.
+    fn at(&mut self, p: Progress) -> Progress {
+        self.now = p.resumed;
+        Progress {
+            done: self.done + p.done,
+            total: self.total.unwrap_or(p.total),
+            resumed: self.resumed + p.resumed,
+        }
+    }
+
+    /// A member of `bytes` came whole.
+    fn next(&mut self, bytes: u64) {
+        self.done += bytes;
+        self.resumed += self.now;
+        self.now = 0;
+    }
+}
+
+/// What a member opened to; a file that fails its check is removed, never resumed.
+fn opened(r: Result<Vec<u8>, VerifyError>, part: &Path) -> Result<Vec<u8>, FetchError> {
+    r.map_err(|e| {
+        let _ = std::fs::remove_file(part);
+        FetchError::Verify(e)
+    })
+}
+
+/// A download's means.
+struct Io<'a> {
+    client: &'a Client,
+    source: &'a Source,
+    cancel: &'a AtomicBool,
+}
+
+impl Io<'_> {
+    /// The member `file`, down into `part` (a partial file resumes) or read where it is: its place, then its mirrors. A
+    /// transfer that fails tries the next (the same bytes, so the partial file resumes); a cancel, or the last place's
+    /// failure, ends it.
+    fn member(&self, file: &Remote, part: &Path, track: &mut dyn FnMut(Progress)) -> Result<Vec<u8>, FetchError> {
+        let places: Vec<&str> = std::iter::once(file.url.as_str())
+            .chain(file.mirrors.iter().map(String::as_str))
+            .collect();
+        let mut last = None;
+        for (i, place) in places.iter().enumerate() {
+            let loc = self.source.resolve(place).map_err(FetchError::Refused)?;
+            let tried = match &loc {
+                Location::Url(u) => self
+                    .client
+                    .download(u, part, file.size, track, self.cancel)
+                    .map_err(FetchError::Net)
+                    .and_then(|()| std::fs::read(part).map_err(|e| FetchError::Io(format!("{}: {e}", part.display())))),
+                Location::Path(p) => read_local(p, file.size, track, self.cancel),
+            };
+            match tried {
+                Ok(b) => return Ok(b),
+                Err(FetchError::Net(NetError::Cancelled)) => return Err(FetchError::Net(NetError::Cancelled)),
+                Err(e) if i + 1 < places.len() => last = Some(e),
+                Err(e) => return Err(e),
+            }
+        }
+        Err(last.unwrap_or(FetchError::Net(NetError::Cancelled)))
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::gzip;
-    use crate::manifest::tests::image;
+    use crate::manifest::tests::{image, two_media};
     use ngfxe_digest::sha256_hex;
     use ngfxe_testkit::scratch::TempDir;
 
@@ -519,5 +602,114 @@ mod tests {
         // this very die: left
         let r = fetch(&client, &source, &cache, &img, false, &mut |_| {}, &cancel);
         assert_eq!(r, Ok(Fetched::AlreadyHere(cache.die(&img))));
+    }
+
+    /// A folder that serves one synthetic die of two media with its stamp: the entry, its two media and the source.
+    fn served_two(dir: &Path) -> (Image, Vec<u8>, Vec<u8>, Source) {
+        let (_, die, source) = served(dir);
+        let nand: Vec<u8> = (0..9_000u32).map(|i| (i % 11) as u8).collect();
+        let mut img = two_media("ab12-0200");
+        let blob = |b: &[u8]| (b.len() as u64, sha256_hex(b).to_string());
+        let put = |r: &mut Remote, b: &[u8]| {
+            (r.size, r.sha256) = blob(b);
+            write_atomic(&dir.join(&r.url), b).unwrap();
+        };
+        (img.image.size, img.image.sha256) = blob(&die);
+        put(&mut img.file, &gzip::gzip(&die));
+        (img.media[0].image.size, img.media[0].image.sha256) = blob(&nand);
+        put(&mut img.media[0].file, &gzip::gzip(&nand));
+        let stamp = serde_json::to_vec(&serde_json::json!({
+            "schema": verify::STAMP_SCHEMA,
+            "build": img.build,
+            "key": {"factory": img.factory, "machine": img.machine_behaviour},
+            "die": {
+                "image": {"size": img.image.size, "sha256": img.image.sha256},
+                "media": [{"slot": "soc.nand", "image": {"size": img.media[0].image.size,
+                                                         "sha256": img.media[0].image.sha256}}],
+            },
+        }))
+        .unwrap();
+        put(img.stamp.as_mut().unwrap(), &stamp);
+        (img, die, nand, source)
+    }
+
+    /// Every medium of a die comes and is checked before any is installed; its progress is one download's.
+    #[test]
+    fn a_die_of_two_media_is_installed_whole() {
+        let scratch = TempDir::new("images-two").expect("a scratch directory");
+        let dir = scratch.path().join("served");
+        let (img, die, nand, source) = served_two(&dir);
+        let cache = DieCache::new(scratch.path().join("dies"));
+        let (client, cancel) = (Client::new(), AtomicBool::new(false));
+        let nand_at = cache.path(&cache::image_medium(&img, &img.media[0]));
+        assert_eq!(cache.local(&img), Local::Absent);
+        let mut seen: Vec<Progress> = Vec::new();
+        let r = fetch(&client, &source, &cache, &img, false, &mut |p| seen.push(p), &cancel).unwrap();
+        assert!(matches!(r, Fetched::Installed { bytes, resumed: 0, .. } if bytes == img.download()));
+        assert!(seen.iter().all(|p| p.total == img.download()) && seen.is_sorted_by_key(|p| p.done));
+        assert_eq!(seen.last().map(|p| p.done), Some(img.download()));
+        assert_eq!(std::fs::read(cache.die(&img)).unwrap(), die);
+        assert_eq!(std::fs::read(&nand_at).unwrap(), nand);
+        assert_eq!((cache.local(&img), cache.local_exact(&img)), (Local::Here, Local::Here));
+        // a bad member of the other medium: refused, and nothing of the image installed
+        let bad = DieCache::new(scratch.path().join("bad"));
+        let gz = dir.join(&img.media[0].file.url);
+        let mut bytes = std::fs::read(&gz).unwrap();
+        bytes[20] ^= 1;
+        write_atomic(&gz, &bytes).unwrap();
+        let e = fetch(&client, &source, &bad, &img, false, &mut |_| {}, &cancel).unwrap_err();
+        assert!(e.to_string().starts_with("the other medium's file's SHA-256 is"), "{e}");
+        assert!(!bad.die(&img).exists() && !bad.path(&cache::image_medium(&img, &img.media[0])).exists());
+    }
+
+    /// The person's own die is never replaced unasked: another first medium is another die, whatever is beside it, and
+    /// asks. The image's own first medium with its other medium missing or wrong is half an install, and comes again.
+    #[test]
+    fn a_die_of_two_media_replaces_another_only_when_asked() {
+        let scratch = TempDir::new("images-two-kept").expect("a scratch directory");
+        let (img, die, nand, source) = served_two(&scratch.path().join("served"));
+        let (client, cancel) = (Client::new(), AtomicBool::new(false));
+        let nand_of = |c: &DieCache| c.path(&cache::image_medium(&img, &img.media[0]));
+        // their build: another NOR, with this image's NAND, another, or none
+        for (i, theirs) in [Some(nand.clone()), Some(vec![7u8; nand.len()]), None]
+            .iter()
+            .enumerate()
+        {
+            let cache = DieCache::new(scratch.path().join(format!("theirs-{i}")));
+            let own = vec![0xA5u8; die.len()];
+            write_atomic(&cache.die(&img), &own).unwrap();
+            if let Some(n) = theirs {
+                write_atomic(&nand_of(&cache), n).unwrap();
+            }
+            assert!(matches!(cache.local(&img), Local::Other { .. }), "{i}");
+            let e = fetch(&client, &source, &cache, &img, false, &mut |_| {}, &cancel).unwrap_err();
+            assert!(matches!(e, FetchError::AnotherDie { .. }), "{i}: {e}");
+            assert_eq!(std::fs::read(cache.die(&img)).unwrap(), own, "{i}: kept");
+            assert_eq!(
+                std::fs::read(nand_of(&cache)).ok(),
+                *theirs,
+                "{i}: and what is beside it"
+            );
+            fetch(&client, &source, &cache, &img, true, &mut |_| {}, &cancel).unwrap();
+            assert_eq!(cache.local_exact(&img), Local::Here, "{i}: replaced when asked");
+        }
+        // this image's own, half there
+        for (i, half) in [None, Some(vec![7u8; nand.len()]), Some(nand[1..].to_vec())]
+            .iter()
+            .enumerate()
+        {
+            let cache = DieCache::new(scratch.path().join(format!("half-{i}")));
+            write_atomic(&cache.die(&img), &die).unwrap();
+            if let Some(n) = half {
+                write_atomic(&nand_of(&cache), n).unwrap();
+            }
+            assert_eq!(
+                (cache.local(&img), cache.local_exact(&img)),
+                (Local::Absent, Local::Absent),
+                "{i}"
+            );
+            fetch(&client, &source, &cache, &img, false, &mut |_| {}, &cancel).unwrap();
+            assert_eq!(std::fs::read(nand_of(&cache)).unwrap(), nand, "{i}");
+        }
     }
 }

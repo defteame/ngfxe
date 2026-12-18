@@ -45,12 +45,13 @@ const fn kind(ext: &'static str, offered: bool, words: &'static str) -> ContentK
     ContentKind { ext, offered, words }
 }
 
-/// The content kinds by extension (`ngfxe_content::sniff`'s kinds: a Java app and its descriptor, pictures, tones, AMR
-/// speech, a card, a calendar entry). The picker offers all but AMR speech, which no build takes (a dropped one still
-/// goes to the install flow, which says so). Both hosts route a drop by it (the desktop's core, the page's
-/// `dropRoute`), the picker offers it, and an import sends matching files to *Install content…*; the page gets them
-/// from `gen ts` (`CONTENT_EXTS`, `CONTENT_OFFERED`).
-pub const KINDS: [ContentKind; 15] = [
+/// The content kinds by extension (`ngfxe_content::sniff`'s kinds: a Java app and its descriptor, pictures, tones, an
+/// AMR recording, music and video clips, a card, a calendar entry), and the phones' media no phone here opens (an M4A, a
+/// WAV, an MP4, a theme), which are content too: a phone says why it does not take one. The picker offers the kinds a
+/// phone takes; a build that takes no kind of them says so in the install flow. Both hosts route a drop by it (the
+/// desktop's core, the page's `dropRoute`), the picker offers it, and an import sends matching files to *Install
+/// content…*; the page gets them from `gen ts` (`CONTENT_EXTS`, `CONTENT_OFFERED`).
+pub const KINDS: [ContentKind; 22] = [
     kind("jar", true, "a Java app"),
     kind("jad", true, "a Java app's descriptor"),
     kind("jpg", true, "a picture"),
@@ -63,9 +64,16 @@ pub const KINDS: [ContentKind; 15] = [
     kind("midi", true, "a ringtone"),
     kind("nrt", true, "a ringtone"),
     kind("ott", true, "a ringtone"),
-    kind("amr", false, "AMR speech"),
+    kind("amr", true, "a recording"),
     kind("vcf", true, "a business card"),
     kind("vcs", true, "a calendar entry"),
+    kind("mp3", true, "music"),
+    kind("aac", true, "music"),
+    kind("3gp", true, "a video clip"),
+    kind("m4a", false, "music"),
+    kind("wav", false, "a sound"),
+    kind("mp4", false, "a video"),
+    kind("nth", false, "a theme"),
 ];
 
 /// The names the list of phones takes whatever their bytes (the store's image names: a die, an MCU image, a flash file;
@@ -340,20 +348,27 @@ pub struct ContentView {
 mod tests {
     use super::*;
 
-    /// One table: each kind once, the picker offering all but AMR speech, no firmware or package name a content kind's.
+    /// One table: each kind once, the picker offering what a phone takes, no firmware or package name a content kind's.
     #[test]
     fn the_extension_table_is_one_of_each() {
         let mut kinds: Vec<&str> = KINDS.iter().map(|k| k.ext).collect();
         kinds.sort_unstable();
         kinds.dedup();
         assert_eq!(kinds.len(), KINDS.len(), "a kind twice");
-        assert_eq!(offered().count(), KINDS.len() - 1);
-        assert!(is_content("amr") && !offered().any(|k| k == "amr"));
+        assert_eq!(offered().count(), 18);
+        assert!(is_content("amr") && offered().any(|k| k == "amr"));
+        for e in ["mp3", "aac", "3gp"] {
+            assert!(offered().any(|k| k == e), "{e}");
+        }
+        // content, though no phone here opens it: a drop goes to the phone, which says why it turns it down
+        for e in ["m4a", "wav", "mp4", "nth"] {
+            assert!(is_content(e) && !offered().any(|k| k == e), "{e}");
+        }
         for e in FIRMWARE_EXTS.iter().chain(&PACKAGE_EXTS) {
             assert!(!is_content(e), "{e}");
         }
         assert_eq!(offered_words("jpeg"), Some("a picture"));
-        assert_eq!(offered_words("amr"), None);
+        assert_eq!(offered_words("amr"), Some("a recording"));
     }
 
     #[test]

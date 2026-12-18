@@ -259,6 +259,80 @@ fn test_stop_and_size32_and_ch1() {
     assert_eq!(t.b.raised, [fixture::wiring::BRAIN_DMA_CH1.0]);
 }
 
+/// The sound driver's start on a die with the ring (`hw_wav.c`, the 1600's 07.02 at `0x01106F60`): the boot write
+/// clears the two bits, the driver sets one after the other, and its size is the buffer's words less one. Channel 1
+/// goes round the buffer, raising its net at each round's end, its count from 0 again, until the stop bit. Channel 0
+/// goes once all the same.
+#[test]
+fn channel_1_goes_round_on_a_die_with_the_ring() {
+    let mut t = setup();
+    t.brain.bind_ring();
+    t.w16(0x0610_0000, brain::MEMCTLR_BOOT);
+    assert_eq!(t.r16(0x0610_0000), 0);
+    t.w16(0x0610_0000, 0x20);
+    t.fw_dma_start(1, 5, false);
+    t.run(PORT_BYTE_TICKS * 10);
+    assert_eq!(
+        (t.brain.dma[1].active, t.brain.dma[1].n_units),
+        (false, 5),
+        "one bit alone"
+    );
+    t.w16(0x0610_0000, 0x08);
+    assert_eq!(t.r16(0x0610_0000), u32::from(brain::RING), "a set/clear pair");
+    let mut t2 = setup();
+    core::mem::swap(&mut t.b, &mut t2.b);
+    t.fw_dma_start(1, 5, false);
+    let t0 = t.f.cx.now;
+    t.run(PORT_BYTE_TICKS * 5);
+    assert_eq!(
+        (t.r16(0x0610_0026), t.b.raised.len()),
+        (5, 0),
+        "the sixth unit still to come"
+    );
+    t.run(PORT_BYTE_TICKS);
+    assert_eq!((t.r16(0x0610_0026), t.b.raised.len()), (0, 1), "a round's end");
+    assert!(t.brain.dma[1].active);
+    // the screen refreshed over channel 0 meanwhile: once
+    t.fw_dma_start(0, 3, false);
+    t.run(PORT_BYTE_TICKS * 14);
+    assert!(!t.brain.dma[0].active);
+    assert_eq!(t.brain.dma[0].n_units, 3);
+    // the request line serves both here, so count channel 1's own units
+    let moved = t.brain.dma[1].n_units - 5;
+    assert_eq!(u64::from(t.r16(0x0610_0026)), moved % 6);
+    let rounds =
+        t.b.raised
+            .iter()
+            .filter(|&&n| n == fixture::wiring::BRAIN_DMA_CH1.0)
+            .count() as u64;
+    assert_eq!((rounds, t.brain.dma[1].n_completed), (moved / 6, 1 + moved / 6));
+    assert!(rounds >= 2, "{rounds} rounds in {} ticks", t.f.cx.now - t0);
+    // the next round starts at the address the register holds then
+    assert_eq!(t.brain.dma[1].start, t0, "requests since the start, not the round's");
+    t.w32(0x0610_002C, 0x0003_0110);
+    t.run(PORT_BYTE_TICKS * 6);
+    assert!((0x0003_0110..0x0003_0116).contains(&t.brain.dma[1].ram));
+    // the driver's stop
+    t.w16(0x0610_0020, 0x0002);
+    let n = t.brain.dma[1].n_units;
+    t.run(PORT_BYTE_TICKS * 20);
+    assert_eq!((t.brain.dma[1].n_units, t.brain.dma[1].n_aborted), (n, 1));
+}
+
+/// On every other die `MIfMemCtlR` is a latch and channel 1 goes once, whatever the latch holds.
+#[test]
+fn without_the_ring_mifmemctlr_is_a_latch() {
+    let mut t = setup();
+    for v in [brain::MEMCTLR_BOOT, 0x20, 0x08, brain::RING] {
+        t.w16(0x0610_0000, v);
+        assert_eq!(t.r16(0x0610_0000), u32::from(v));
+    }
+    t.fw_dma_start(1, 5, false);
+    t.run(PORT_BYTE_TICKS * 20);
+    assert_eq!((t.brain.dma[1].active, t.brain.dma[1].n_units), (false, 5));
+    assert_eq!(t.b.raised.len(), 1);
+}
+
 /// A transfer restored half-way into a new bench (the RAM and the port's latch carried alongside) moves the rest of
 /// the buffer and completes once, like the original.
 #[test]

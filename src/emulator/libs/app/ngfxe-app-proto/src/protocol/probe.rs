@@ -71,6 +71,23 @@ pub struct ProbeRequest {
     /// call's cold and steady windows come from one run.
     #[cfg_attr(feature = "ts", ts(optional = nullable))]
     pub stamp: Option<u64>,
+    /// The die's other media (the 6230's NAND beside its NOR), each by the name of its file beside the image
+    /// (`final.nand` beside `final.nor`); their bytes travel after the snapshot's and the scene's, in this order. Left out
+    /// or empty: none, and a die whose board keeps other media is refused by their names.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<String>>", optional))]
+    pub media: Vec<String>,
+    /// `--store-in`'s name: a translators' store an earlier probe kept ([`ProbeRequest::keep_store`]), taken by the
+    /// session's translators as a phone's next start takes its store; its bytes travel after the die's other media.
+    /// Left out: none, and the translators start cold.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
+    pub store: Option<String>,
+    /// `--store-out`: the translators keep records of their blocks from the session's start, and the store they come to
+    /// travels beside the answer ([`ProbeResult::store_bytes`]).
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub keep_store: bool,
 }
 
 /// What a probe came to (JSON).
@@ -133,4 +150,14 @@ pub struct ProbeResult {
     /// time, so a slower or throttled core shows beside the run's rates. Left out where the probe does not time one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub calibration_ms: Vec<f64>,
+    /// The session's line on the store it was given ([`ProbeRequest::store`]): taken, or why not. Left out when none
+    /// was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
+    pub store: Option<String>,
+    /// The size of the store kept ([`ProbeRequest::keep_store`]), bytes; its bytes travel beside the answer. Left out
+    /// when none was asked for, or the machine has no translators.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional = nullable))]
+    pub store_bytes: Option<u64>,
 }

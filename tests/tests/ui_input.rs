@@ -47,7 +47,7 @@ impl Rig {
         self.at(self.t + ms);
     }
 
-    /// Past any pointer's minimum and gap: the keys a pointer let go are up, and a next press is at once.
+    /// A slice long enough for the current minimum to pass.
     fn settle(&mut self) {
         self.run(MIN_HOLD_MS + MIN_GAP_MS);
     }
@@ -88,8 +88,11 @@ fn repeat_is_one_press(r: &mut Rig) {
     }
     r.kd(Code::F1, N); // a down without the flag
     r.ku(Code::F1, N);
+    assert!(r.input.is_down(r.key("lsk")));
+    r.run(MIN_HOLD_MS);
     assert_eq!(r.log(), "lsk+ lsk-");
     assert_eq!(r.input.n_repeats_dropped, 26);
+    r.run(MIN_GAP_MS);
 }
 
 fn many_holders(r: &mut Rig) {
@@ -127,6 +130,9 @@ fn release_follows_press(r: &mut Rig) {
     // Ctrl with a key that has no Ctrl+ line presses nothing
     assert!(!r.input.pc_key(Code::Digit5, Mods::CTRL, true, false));
     r.ku(Code::Digit5, Mods::CTRL);
+    r.run(MIN_HOLD_MS);
+    assert!(r.input.is_down(r.key("5")));
+    r.run(MIN_HOLD_MS);
     assert_eq!(r.log(), "rsk+ rsk- 5+ 5-");
     r.input.set_map(r.map.clone());
 }
@@ -148,6 +154,7 @@ fn plugs(r: &mut Rig) {
     // the headset's button is a key, held while held
     r.kd(Code::KeyK, N);
     r.ku(Code::KeyK, N);
+    r.run(MIN_HOLD_MS);
     assert_eq!(r.log(), "hook+ hook-");
 }
 
@@ -207,6 +214,7 @@ fn unmapped(r: &mut Rig) {
     r.input.pointer(Some(999), true); // off any key
     r.input.pointer(Some(999), false);
     r.input.pointer(None, false);
+    r.run(MIN_HOLD_MS);
     assert_eq!(r.log(), "#+ #-");
 }
 
@@ -308,8 +316,7 @@ fn release_naming_no_key(r: &mut Rig) {
     r.settle();
 }
 
-/// A pointer's quick tap is held at least its minimum of machine time, so the firmware reads it (keyboard presses have
-/// no minimum); a long press lasts as long as it is held.
+/// A quick pointer tap is held for the minimum machine time. A long press lasts as long as it is held.
 fn quick_tap_held_its_minimum(r: &mut Rig) {
     r.settle();
     let _ = r.log();
@@ -367,6 +374,9 @@ fn stream(r: &mut Rig) {
         r.kr(Code::Digit5, N);
     }
     r.ku(Code::Digit5, N);
+    r.run(MIN_HOLD_MS);
+    r.run(MIN_GAP_MS);
+    r.run(MIN_HOLD_MS);
     r.input.pointer(Some(send), true); // the green key, clicked
     r.input.pointer(Some(send), false);
     r.settle(); // held its minimum of the machine's time
@@ -374,6 +384,7 @@ fn stream(r: &mut Rig) {
     r.kd(Code::NumpadSubtract, N); // NumpadSubtract: end too, while F4 is held
     r.ku(Code::F4, N);
     r.ku(Code::NumpadSubtract, N);
+    r.run(MIN_HOLD_MS);
     r.kd(Code::KeyC, N); // C: the charger
     r.ku(Code::KeyC, N);
     assert_eq!(r.log(), "5+ 5- 5+ 5- send+ send- end+ end- charger+");

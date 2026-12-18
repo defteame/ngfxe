@@ -7,13 +7,22 @@
 // message, ./maker-ring.ts) an answer goes there, else (or when the ring has no room) as a message. Its making time and
 // count (`{ busy, made }`) go as a message at most every 100 ms while it makes (the measurement page keeps them beside
 // its stamps). Each module's maker entry runs it with its glue (./worker-maker-lle.ts, ./worker-maker-tiku.ts).
+//
+// It also warms the modules the core's worker would compile (`{ warm, bytes }`, ./maker-warm.ts): each one compiled
+// here and its functions called once, the compiled module sent back (`{ warmed, module }`, null where it could not), so
+// the engine compiles them on this thread rather than on the phone's. Warming uses nothing of the LLE module's own: it
+// does not wait for the module to load, and a maker whose module failed to load still warms.
 
 import { ringWriter } from "./maker-ring.ts";
+import { warmModule } from "./maker-warm.ts";
 
 interface Job {
   id: number;
   job: Uint8Array;
   ring?: SharedArrayBuffer;
+  /** A module to warm, by the hook's number for it, with its bytes. */
+  warm?: number;
+  bytes?: Uint8Array<ArrayBuffer>;
 }
 
 interface Scope {
@@ -60,8 +69,18 @@ export async function runMakerWorker(glue: MakerGlue): Promise<void> {
     scope.postMessage({ id: j.id, out: null, dead: true });
   }
 
+  /** A module warmed (./maker-warm.ts) and sent back, at once (it needs nothing of the glue's); its time counts as
+   *  making's. */
+  function warm(n: number, bytes: Uint8Array<ArrayBuffer>): void {
+    const t0 = performance.now();
+    const module = warmModule(bytes);
+    busyMs += performance.now() - t0;
+    scope.postMessage({ warmed: n, module });
+  }
+
   scope.onmessage = (ev) => {
     if (ev.data.ring) write = ringWriter(ev.data.ring);
+    else if (typeof ev.data.warm === "number" && ev.data.bytes) warm(ev.data.warm, ev.data.bytes);
     else if (ready) make(ev.data);
     else early.push(ev.data);
   };

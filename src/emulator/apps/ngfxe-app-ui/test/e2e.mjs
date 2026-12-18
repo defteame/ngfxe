@@ -58,12 +58,26 @@
 //   cable-turns  contacts, messages and an export read while cards wait for infrared and the phone starts
 //            (`./cable-turns.mjs`)
 //   phone-files  the phone's own files listed, previewed, saved and exported, running and stopped (`./phone-files.mjs`)
-//   export-image  the image's file saved as kept and imported again: the same bytes, listed as Imported
+//   card-handson  (--shots DIR, --card-mp3 FILE; --die: a 6230's) a person's tasks with the 6230's memory card, a shot after
+//            each: a new phone instance and its card, an MP3 put on the running phone's card and played (heard), found,
+//            deleted, the instance exported and imported in a fresh browser (`./card-handson.mjs`)
+//   card-export  (--card-zip, --card-file, --card-out) a phone's zip with a memory card, the card taken out before and a
+//            snapshot comes in, its card listed in Phone content with how full it is, and all three go out again in its
+//            export (`./card-export.mjs`)
+//   export-image  the image's file saved as kept and imported again: the same bytes, so the image kept, said so
 //   storage  Settings › Storage… with the die imported and a phone made: each kind's size, no leftovers; Clear all
 //            data, asked first, loads the page again with nothing kept (`test_storage`)
 //   export   Export phone: a zip of media/upp.nor (16 MiB) and rtc.txt; the instance deleted, the zip imported by
 //            *Import phone instance…*: listed with its memory and runs; imported again: not overwritten
 //   import, drop  --folder (an ngfxe phone folder) by the folder picker, or dropped: kept, powered on
+//   tiku-home  --die a 6230 die (its final.nand beside it) brought in on Home: at `?flag.models.early=on` its two
+//            files picked, its folder picked and its folder dropped, each on a fresh page (the family's module loads,
+//            the image is listed as the 6230's); without the flag its two files picked (left out as the 6230's flash
+//            image, not in this version); nothing ever said not to be a flash image; on its page its NOR alone, then
+//            both of its files: one image, which takes its NAND, and the page's line for each; a phone made of it and
+//            exported, its zip imported on a fresh page (the family's module once the import has answered: no import
+//            said to have failed); with --upp FILE a shipped phone's image picked twice: one image, the second said
+//            plainly (`tikuHome`)
 //   links    FBUS and IrDA addresses typed, the phone powered on: a PC tool's TCP client reaches FBUS through
 //            `ngfxe bridge` (the version request ACKed), an IrDA client connects
 //   links-reach  nothing reaches the bridge's ports until a link is on, then each is tried in order (links-reach.mjs)
@@ -71,7 +85,7 @@
 //            result
 //   shots    *Screenshot* and *Save snapshot* downloads, then (closed, reloaded) Export phone's zip holds both
 //   photo    the phone with its photo from the app's skins/<id>/: the screen on its display; the view's tap cases
-//            (`skin-cases.json`) found at every point by the browser and the presenter alike
+//            (`skin-cases/`) found at every point by the browser and the presenter alike
 //   photo-boxes  the photo's hotspots and picture one box (`test_photo_boxes`)
 //   side-keys  the volume rocker and power key are hotspots on the photo: marks only near their key, each volume key
 //            held changes the screen, the power key held switches the phone off and on
@@ -91,8 +105,8 @@
 //   skins-page-*  the Skins page's scenes (`./skins-page-scenes.mjs`), mostly on the demo core; --mode, --shots
 //   install  (--jar FILE) the JAR dropped over the phone: the overlay says it installs on the phone, the PC module
 //            sends it over the emulated cable, Menu › Games lists it and runs it
-//   install-page  (--jar2 FILE --folder DIR) a game and a phone folder dropped together elsewhere: each goes by what it
-//            holds
+//   install-page  (--jar2 FILE --folder DIR) a game dropped on the running phone view's title, then a phone
+//            folder dropped on Home after stopping the phone
 //   retired  `?notice=link-retired`: the notice on Home, dismissed
 //   discard  Stop's choice that keeps nothing (`test_discard`)
 //   load     the page starts, the core answers, no exception, nothing asked of the browser
@@ -124,9 +138,9 @@
 //            be the tested image, started; a version no build lists (--build) marked untested
 //   build-loose, build-folder, build-rar  the same from the three flash files, the unpacked folder or a .rar
 import { createHash, randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { gunzipSync } from "node:zlib";
 
 import { firefoxDownloads, launchFirefox, openFirefoxPage } from "../../../../../tools/browser/bidi.mjs";
@@ -147,6 +161,8 @@ import { cableTurnsScene } from "./cable-turns.mjs";
 import { phoneFilesScene } from "./phone-files.mjs";
 import { ownerScenes } from "./owner.mjs";
 import { exportNames } from "./import-names.mjs";
+import { cardExport } from "./card-export.mjs";
+import { cardHandsOn } from "./card-handson.mjs";
 import { bfcacheScenes } from "./bfcache.mjs";
 import { immersive } from "./immersive.mjs";
 import { quietLogs } from "./logs.mjs";
@@ -670,20 +686,21 @@ async function genericTaps(p) {
   })()`);
 }
 
-/** The shown photo view's tap cases in the browser: `@ngfxe/core`'s generated `skin-cases.json` (what the skin crate's
+/** The shown photo view's tap cases in the browser: `@ngfxe/core`'s generated `skin-cases/` (what the skin crate's
  *  hit test finds at each point) found by the browser where the page laid the picture out (the element under each
  *  point) and by the presenter (`window.__ngfxe.hit`), once the toasts are gone. A point outside the window is scrolled
  *  into it first. */
 async function photoTaps(p) {
-  const all = JSON.parse(
-    readFileSync(new URL("../../../libs/app/ngfxe-core/src/generated/skin-cases.json", import.meta.url), "utf8"),
-  );
+  const dir = new URL("../../../libs/app/ngfxe-core/src/generated/skin-cases/", import.meta.url);
+  const faces = readdirSync(dir).flatMap((f) => JSON.parse(readFileSync(new URL(f, dir), "utf8")).faces ?? []);
   await toastsGone(p);
   const shown = await p.eval("window.__ngfxe.scene()");
   const view = shown?.scene.items[shown.scene.anchor]?.view;
-  const c = all.cases.find((x) => x.skin === shown?.skin && x.view === view);
+  const [c, names] =
+    faces
+      .flatMap((f) => f.cases.map((x) => [x, f.face.names]))
+      .find(([x]) => x.skin === shown?.skin && x.view === view) ?? [];
   if (!c) return { ok: false, error: `no tap cases for ${shown?.skin} ${view}` };
-  const names = all.faces[c.face].face.names;
   const r = await p.eval(`(() => {
     ${INTO_VIEW}
     const points = ${JSON.stringify(c.points)};
@@ -1333,8 +1350,9 @@ async function test_export() {
   }
 }
 
-/** `export-image`: the die imported, its row's file saved (a download of its bytes as kept) and imported again: an
- *  image like any other with the same bytes (its SHA-256 in storage), listed as Imported and lit a moment. */
+/** `export-image`: the die imported, its row's file saved (a download of its bytes as kept) and imported again: the
+ *  same bytes, so the image already kept (its SHA-256 in storage), said plainly and counted as no new image, still
+ *  listed as Imported. */
 async function test_export_image() {
   const { b, p, errors } = await page();
   const dl = await downloads(b);
@@ -1356,22 +1374,32 @@ async function test_export_image() {
     const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
     const exported = sha(readFileSync(file));
     const original = sha(readFileSync(die));
-    // the file uploaded again: an image of its own, the same bytes
-    const before = (await state(p)).firmwareImages.map((i) => i.key);
+    // the file uploaded again: the same bytes, so the image already kept, said plainly and counted as none
+    const was = await state(p);
+    const before = was.firmwareImages.map((i) => i.key);
+    const reported = JSON.stringify(was.report);
     await p.setFiles("ngfxe_open", [file]);
-    const back = await until(
+    const again = await until(
       async () => {
         const s = await state(p);
-        return s.model.scanning ? null : (s.firmwareImages.find((i) => !before.includes(i.key)) ?? null);
+        // its own report, with its note (the die's import before had none)
+        return s &&
+          s.report !== null &&
+          JSON.stringify(s.report) !== reported &&
+          !s.model.scanning &&
+          (s.report.notes ?? []).length > 0
+          ? s
+          : null;
       },
       120000,
       "the exported file taken in again",
     );
-    const stored = await p.eval(`window.__ngfxe.hash(${JSON.stringify(back.key)})`);
+    const back = again.firmwareImages.find((i) => i.key === key);
+    const stored = await p.eval(`window.__ngfxe.hash(${JSON.stringify(key)})`);
     const row = await until(
       () =>
         p.eval(`(() => {
-          const li = [...document.querySelectorAll("li[data-image]")].find((e) => e.dataset.key === ${JSON.stringify(back.key)});
+          const li = [...document.querySelectorAll("li[data-image]")].find((e) => e.dataset.key === ${JSON.stringify(key)});
           return li ? { kind: li.dataset.kind, lit: li.hasAttribute("data-highlight") } : null;
         })()`),
       15000,
@@ -1380,13 +1408,27 @@ async function test_export_image() {
     const checks = {
       exported_as_kept: exported === original,
       named_after_its_firmware: /^[A-Z0-9-]+ V [\w.]+.*\.nor$/.test(basename(file)),
+      taken_as_the_one_kept:
+        again.report.images === 0 &&
+        JSON.stringify(again.report.notes) === JSON.stringify([`${basename(file)} was already imported`]) &&
+        again.firmwareImages.every((i) => before.includes(i.key)),
       back_as_an_image:
-        back.why === null && back.product === made.image.product && back.firmware === made.image.firmware,
+        back !== undefined &&
+        back.why === null &&
+        back.product === made.image.product &&
+        back.firmware === made.image.firmware,
       the_same_bytes: stored.sha256 === original,
       listed_as_imported: row.kind === "imported",
       no_errors: errors.length === 0,
     };
-    return { ok: Object.values(checks).every(Boolean), checks, file: basename(file), row, errors };
+    return {
+      ok: Object.values(checks).every(Boolean),
+      checks,
+      file: basename(file),
+      report: again.report,
+      row,
+      errors,
+    };
   } finally {
     await b.close();
     dl.remove();
@@ -1486,6 +1528,324 @@ async function importFolder(how) {
       report: s.report,
       row,
       imported: imported(row),
+      errors,
+    };
+  } finally {
+    await b.close();
+  }
+}
+
+/** A 6230 die brought in on Home (`tiku-home`). Where the page offers its family (`?flag.models.early=on`), today's
+ *  modules read none of its images, so each way in loads the family's module first: its two files by the images'
+ *  picker, its folder by the folder picker, its folder dropped on the page, each on a fresh page; the import's report,
+ *  the image listed as the 6230's (RH-12) and runnable, nothing left out as not a flash image, the family's module kept
+ *  for the next load. Where the page does not offer it (the flag off, as in a version that holds the 6230 back): its two
+ *  files picked are left out as the 6230's flash image, not in this version, nothing said not to be a flash image. A
+ *  phone made of it and exported (*Export phone instance…*), as made and after a run, its zip imported on a fresh page:
+ *  listed, the family's module started once the import has answered, the phone starting and running from what its zip
+ *  carries, and no error on the console (no import said to have failed). */
+async function tikuHome() {
+  // the die's folder, as the factory leaves it: final.nor, final.nand, its stamp and log
+  const folder = dirname(die);
+  const early = withQuery(url, "flag.models.early", "on");
+  // the die's own files said not to be a flash image anywhere in the report (a note may name the factory's log, which is
+  // none)
+  const notAnImage = (r) =>
+    [...(r.left_out ?? []).map((l) => `${l.name}: ${l.why}`), ...(r.notes ?? [])].some(
+      (l) => /final\.(nor|nand)/.test(l) && /not a flash image/.test(l),
+    );
+  // the files this browser keeps
+  const stored = (p) =>
+    p.eval(`(async () => {
+      const d = await (await navigator.storage.getDirectory()).getDirectoryHandle("ngfxe").catch(() => null);
+      const names = [];
+      async function walk(h, at) {
+        for await (const [n, e] of h.entries()) {
+          if (e.kind === "file") names.push(at + n);
+          else await walk(e, at + n + "/");
+        }
+      }
+      if (d) await walk(d, "");
+      return names;
+    })()`);
+  const runs = [];
+  for (const how of ["files", "folder", "drop", "held back"]) {
+    const { b, p, errors } = await page({ at: how === "held back" ? url : early });
+    try {
+      if (how === "files" || how === "held back") {
+        await p.setFiles("ngfxe_open", [die, join(folder, "final.nand")]);
+      } else if (how === "folder") {
+        await p.setFiles("ngfxe_folder", [folder]);
+      } else {
+        const data = { items: [], files: [folder], dragOperationsMask: 1 };
+        for (const type of ["dragEnter", "dragOver", "drop"]) {
+          await p.send("Input.dispatchDragEvent", { type, x: 200, y: 200, data });
+        }
+      }
+      const s = await until(
+        async () => {
+          const s = await state(p);
+          return s && s.report !== null && !s.model.scanning && !s.dspBusy ? s : null;
+        },
+        300000,
+        `the import's report (${how})`,
+      );
+      const image = s.firmwareImages.find((i) => i.product === "RH-12") ?? null;
+      const leftOut = s.report.left_out ?? [];
+      const family = await p.eval(`localStorage.getItem("ngfxe.family")`);
+      const kept = await stored(p);
+      const checks =
+        how === "held back"
+          ? {
+              not_listed: image === null,
+              nothing_kept: !kept.some((n) => n.startsWith("images/") || n.startsWith("dies/")),
+              // both files named, the NAND left out with its NOR for the same reason
+              said_what_it_is:
+                leftOut.map((l) => l.name).join(",") === "final.nor,final.nand" &&
+                leftOut.every(
+                  (l) =>
+                    l.why ===
+                    "This is the Nokia 6230's flash image (RH-12). The 6230 isn't available in this version of ngfxe yet.",
+                ),
+              none_not_an_image: !notAnImage(s.report),
+              no_errors: errors.length === 0,
+            }
+          : {
+              listed: image !== null && image.why === null,
+              // the NAND kept beside the image: picked loose, `images/final.nand`; with its die's folder, in the die's
+              nand_beside:
+                how === "files"
+                  ? kept.includes("images/final.nand")
+                  : kept.some((n) => /^dies\/.+\/final\.nand$/.test(n)),
+              none_not_an_image: !notAnImage(s.report),
+              family_kept: family === "tiku",
+              no_errors: errors.length === 0,
+            };
+      runs.push({
+        how,
+        ok: Object.values(checks).every(Boolean),
+        checks,
+        image,
+        kept,
+        report: s.report,
+        message: s.message,
+        errors,
+      });
+    } finally {
+      await b.close();
+    }
+  }
+  runs.push(await tikuAddedAgain(folder, early, stored));
+  runs.push(await tikuInstanceFresh(folder, early, false));
+  runs.push(await tikuInstanceFresh(folder, early, true));
+  // a shipped phone's image picked twice: one image, the second import said plainly (`--upp FILE`)
+  const upp = opt("--upp");
+  if (upp) runs.push(await sameFileTwice(upp, stored));
+  return { ok: runs.every((r) => r.ok), runs };
+}
+
+/** A 6230 phone instance's zip imported on a fresh page (`*Import phone instance…*`), today's modules running: its
+ *  library lists the family's phone before the import's answer, and the page starts the family's module from it; that
+ *  start waits for the answer, so the console holds no failed import ("the core was ended"). The phone is made of the
+ *  die on another page and exported from its card, as made (never run, the case people meet: its zip carries the memory
+ *  it would start with, the die laid from its image and the NAND beside it, so the phone comes back on a page without
+ *  that image and starts and runs) or, `ran`, run a while and stopped first (its folder holds its own memory). */
+async function tikuInstanceFresh(folder, early, ran) {
+  // made and exported on a page of its own
+  const zip = await (async () => {
+    const { b, p } = await page({ at: early });
+    const dl = await downloads(b);
+    try {
+      await p.setFiles("ngfxe_open", [die, join(folder, "final.nand")]);
+      const s = await until(
+        async () => {
+          const s = await state(p);
+          return s && !s.model.scanning && !s.dspBusy && s.firmwareImages.some((i) => i.product === "RH-12" && !i.why)
+            ? s
+            : null;
+        },
+        300000,
+        "the 6230's image listed",
+      );
+      const made = await makePhone(
+        p,
+        s.firmwareImages.find((i) => i.product === "RH-12" && !i.why),
+      );
+      if (ran) {
+        await powerOn(p, 30_000_000, made.name);
+        await askStop(p);
+        await answerStop(p, "Stop");
+        await stateWhen(p, (st) => !st.phone.open && !st.closing, 120000, "the 6230 stopped");
+      }
+      await exportCard(p, made.name);
+      return await dl.wait(".zip");
+    } finally {
+      await b.close();
+    }
+  })();
+  // its memory in the zip, the NAND beside it as long as the die's
+  const names = zipNames(readFileSync(zip)) ?? [];
+  const nand = statSync(join(folder, "final.nand")).size;
+  const { b, p, errors, logs } = await page({ at: early });
+  try {
+    await p.setFiles("ngfxe_instance", [zip]);
+    // the page as it stood, for a failure's words
+    const seen = async () => {
+      const s = await state(p);
+      return {
+        phones: s?.phones.map((ph) => [ph.name, ph.product, ph.board, ph.why]),
+        scanning: s?.model.scanning,
+        dspBusy: s?.dspBusy,
+        message: s?.message,
+        report: s?.report,
+        family: await p.eval(`localStorage.getItem("ngfxe.family")`),
+      };
+    };
+    const s = await until(
+      async () => {
+        const s = await state(p);
+        return s && !s.model.scanning && !s.dspBusy && s.phones.some((ph) => ph.product === "RH-12") ? s : null;
+      },
+      300000,
+      "the 6230's phone listed from its zip",
+    ).catch(async (e) => {
+      throw new Error(`${e.message}: ${JSON.stringify({ ...(await seen()), errors, logs: logs.slice(-12) })}`);
+    });
+    // a late refusal has its moment to be logged
+    await sleep(3000);
+    const family = await p.eval(`localStorage.getItem("ngfxe.family")`);
+    // the phone it brings back starts and runs, from the memory its zip carries
+    const phone = s.phones.find((ph) => ph.product === "RH-12" && ph.why === null);
+    const run = phone
+      ? await powerOn(p, 2_000_000, phone.name).then(
+          (r) => ({ state: r.phone.state, steps: r.phone.steps }),
+          (e) => ({ why: e.message }),
+        )
+      : { why: "not listed" };
+    const failed = errors.filter((e) => /an import failed/.test(e));
+    const checks = {
+      listed: phone !== undefined,
+      carries_its_memory: names.some((n) => n.name.endsWith("/media/upp.nor")),
+      // never run: the NAND beside its image as it is; run: the NAND as the phone left it
+      carries_its_nand: names.some((n) => n.name.endsWith("/media/upp.nand") && (ran || n.size === nand)),
+      family_kept: family === "tiku",
+      starts_and_runs: run.state === "running",
+      no_failed_import: failed.length === 0,
+      no_errors: errors.length === 0,
+    };
+    return {
+      how: `a phone instance's zip on a fresh page (${ran ? "run and stopped" : "never run"})`,
+      ok: Object.values(checks).every(Boolean),
+      checks,
+      zip: names,
+      run,
+      phones: s.phones.map((ph) => [ph.name, ph.product, ph.why]),
+      report: s.report,
+      errors,
+    };
+  } finally {
+    await b.close();
+  }
+}
+
+/** The import's report once it is in, the library listed after it. */
+async function reportIn(p, what) {
+  return until(
+    async () => {
+      const s = await state(p);
+      return s && s.report !== null && !s.model.scanning && !s.dspBusy ? s : null;
+    },
+    300000,
+    what,
+  );
+}
+
+/** On the 6230's page: its NOR alone, then both of its files. The first leaves the Gallery out and the page's line says
+ *  so and how to keep it; the second is the same image, which takes its NAND: one image, said plainly, and the line
+ *  says both of its flash memories are here. */
+async function tikuAddedAgain(folder, early, stored) {
+  const line = (p) => p.eval(`document.querySelector("[data-upload-line]")?.textContent ?? null`);
+  const { b, p, errors } = await page({ at: early });
+  try {
+    await toModel(p, "RH-12");
+    await p.setFiles("ngfxe_open", [die]);
+    const first = await reportIn(p, "the NOR's report");
+    const alone = await line(p);
+    await p.setFiles("ngfxe_open", [die, join(folder, "final.nand")]);
+    const s = await until(
+      async () => {
+        const s = await state(p);
+        // the second report: the first had no note
+        return s && s.report !== null && !s.model.scanning && (s.report.notes ?? []).length > 0 ? s : null;
+      },
+      300000,
+      "the second report",
+    );
+    const both = await line(p);
+    const kept = await stored(p);
+    const images = s.firmwareImages.filter((i) => i.product === "RH-12");
+    const checks = {
+      first_one_image: first.report.images === 1 && first.report.media == null,
+      first_line:
+        alone ===
+        "One of its two flash memories, the NOR. The Gallery is in the other, the NAND, so it starts empty. To keep the Gallery, add both files together.",
+      again_said_plainly:
+        s.report.images === 0 &&
+        s.report.media === 1 &&
+        JSON.stringify(s.report.notes) === JSON.stringify(["final.nor was already imported; its NAND was added"]),
+      one_image: images.length === 1,
+      nand_beside: kept.includes("images/final.nand") && !kept.some((n) => /^images\/final-\d+\./.test(n)),
+      both_line: both === "Both of its flash memories: the NOR, and the NAND with the Gallery.",
+      no_errors: errors.length === 0,
+    };
+    return {
+      how: "added again",
+      ok: Object.values(checks).every(Boolean),
+      checks,
+      alone,
+      both,
+      first: first.report,
+      report: s.report,
+      kept,
+      errors,
+    };
+  } finally {
+    await b.close();
+  }
+}
+
+/** A shipped phone's image picked twice on Home: one image listed, the second import said plainly and counted as none. */
+async function sameFileTwice(file, stored) {
+  const { b, p, errors } = await page();
+  try {
+    await p.setFiles("ngfxe_open", [file]);
+    const first = await reportIn(p, "the first report");
+    await p.setFiles("ngfxe_open", [file]);
+    const name = basename(file);
+    const s = await until(
+      async () => {
+        const s = await state(p);
+        // the second report: the first had no note
+        return s && s.report !== null && !s.model.scanning && (s.report.notes ?? []).length > 0 ? s : null;
+      },
+      300000,
+      "the second report",
+    );
+    const kept = (await stored(p)).filter((n) => n.startsWith("images/"));
+    const checks = {
+      first_one_image: first.report.images === 1,
+      again_said_plainly:
+        s.report.images === 0 && JSON.stringify(s.report.notes) === JSON.stringify([`${name} was already imported`]),
+      one_image: s.firmwareImages.length === 1 && kept.length === 1,
+      no_errors: errors.length === 0,
+    };
+    return {
+      how: "same file twice",
+      ok: Object.values(checks).every(Boolean),
+      checks,
+      first: first.report,
+      report: s.report,
+      kept,
       errors,
     };
   } finally {
@@ -3155,9 +3515,8 @@ async function dragAndDrop(p, at, files) {
   return words;
 }
 
-/** A game installed by a real drag (`where`: `"phone"` over the stage; `"page"` elsewhere, with a phone folder from
- *  `--folder` that goes to the phones), then listed first in Menu › Games and run (its canvas's colour on screen). The
- *  overlay says before the drop where each goes; a JAR among the phones fails at once. */
+/** Drop the game over the phone or elsewhere on its page. Verify that the first game in Menu › Games runs
+ *  and shows its colour. On the second visit, drop a phone folder on Home and check its import separately. */
 async function installByDrop(where) {
   const jar = opt(where === "phone" ? "--jar" : "--jar2");
   const folder = where === "page" ? opt("--folder") : null;
@@ -3192,9 +3551,8 @@ async function installByDrop(where) {
     if (onPhone !== (where === "phone")) {
       throw new Error(`the drop's point ${JSON.stringify(at)} is ${onPhone ? "" : "not "}over the phone`);
     }
-    const words = await dragAndDrop(p, at, folder ? [jar, folder] : [jar]);
-    // before the drop the overlay said what happens: the JAR installs on the phone, a folder goes to the phones
-    if (!/install/i.test(words) || !/phone/i.test(words) || (folder && !/phone instances/i.test(words))) {
+    const words = await dragAndDrop(p, at, [jar]);
+    if (!/Drop to put on the phone/i.test(words)) {
       throw new Error(`before the drop the overlay said: ${JSON.stringify(words)}`);
     }
     let said = null;
@@ -3207,11 +3565,10 @@ async function installByDrop(where) {
         said ??= s?.notice?.text ?? null;
         const item = s?.content.items[0];
         if (item?.stage === "refused") throw new Error(`refused: ${item.words}\n${s.log.join("\n")}`);
-        const library = !folder || s.phones.some(imported);
-        return item?.stage === "installed" && library ? s : null;
+        return item?.stage === "installed" ? s : null;
       },
       900000,
-      folder ? "the JAR installed and the folder among your phones" : "the JAR installed",
+      "the JAR installed",
     );
     // over the cable: the route taken, and the FBUS link's own lines (the virtual PC came and went)
     const item = done.content.items[0];
@@ -3245,14 +3602,23 @@ async function installByDrop(where) {
       );
     });
     await keep("canvas");
+    let library = [];
+    let folderOverlay = null;
+    if (folder) {
+      await stop(p);
+      folderOverlay = await dragAndDrop(p, await centre(p, "h1"), [folder]);
+      const home = await stateWhen(p, (s) => s.phones.some(imported), 60000, "the folder among your phones");
+      library = home.phones.filter(imported);
+    }
     return {
       ok: errors.length === 0,
       where,
       overlay: words,
+      folder_overlay: folderOverlay,
       notice: said,
       installed: item,
       cable,
-      library: done.phones.filter(imported),
+      library,
       report: done.report,
       links: done.links,
       lcd,
@@ -4381,15 +4747,15 @@ const NOTE_WAIT_MS = 90000;
 /** The operator's settings notes a first start shows, answered where they cover the idle screen: each waited for in
  *  machine time, then answered by its keys (`note`: `takesSettingsNote`'s sequences: the 6610i's two, Options › View ›
  *  Save; the 6220's and 5140's one, Options › Save; null: nothing). `expect.idle` is the caller's own picture of the
- *  idle screen, taken as soon as it held still (the first note comes about 21.5 s in, so a later picture could be the
+ *  idle screen, taken as soon as it held still (the first note comes about 24 s in, so a later picture could be the
  *  note).
  *
- *  A note is a screen of another shape (`otherShape`, whatever the light) held still for 2 s; nothing is pressed before
- *  it, and after its keys the screen holds still 3 s so its *Settings saved* is gone. The display's light and the
- *  moving signal bars are not notes: taken for one, the presses went into Messages. A note that never comes within
- *  `NOTE_WAIT_MS` fails the scene, since every first start of these phones shows them. Returns the notes' records (when
- *  waited for, seen and answered, the pace, the light: `up_at_call`, `pace_pct`, `then`) and whether the idle screen is
- *  back (`idle_again`). */
+ *  A note is a screen of another shape (`otherShape`, whatever the light) held still for 2 s with the display lit;
+ *  nothing is pressed before it, and after its keys the screen holds still 3 s so its *Settings saved* is gone. The
+ *  display's light and the moving signal bars are not notes: taken for one, the presses went into Messages. A note that
+ *  never comes within `NOTE_WAIT_MS` fails the scene, since every first start of these phones shows them. Returns the
+ *  notes' records (when waited for, seen and answered, the pace, the light: `up_at_call`, `pace_pct`, `then`) and
+ *  whether the idle screen is back (`idle_again`). */
 async function answerSettings(p, expect) {
   const { idle = null, note = null } = expect ?? {};
   if (!note || note.length === 0) return null;
@@ -4403,15 +4769,19 @@ async function answerSettings(p, expect) {
     const end = from + NOTE_WAIT_MS;
     const upAtCall = otherScreen(await screen(p), idle);
     let seen = null;
+    // a note lights the display: with its light out the idle screen under a photo's glass can read as another shape
+    // (the 3220's NFC Shell, 10 % of its middle apart)
+    const lightOn = (s) => (s?.phone.display_light ?? 100) > 0;
     // a screen of another shape that holds still: one picture apart (a capture between two layouts) is not the note
     while (!seen) {
       const s = await untilMachine(
         p,
-        async (s) => ((s?.phone.guest_ms ?? 0) >= end ? "none" : otherScreen(await screen(p), idle) ? s : null),
+        async (s) =>
+          (s?.phone.guest_ms ?? 0) >= end ? "none" : lightOn(s) && otherScreen(await screen(p), idle) ? s : null,
         "the operator's settings note",
       );
       if (s === "none") break;
-      if (otherScreen(await stillScreen(p, 2000, 60000), idle)) seen = s;
+      if (otherScreen(await stillScreen(p, 2000, 60000), idle) && lightOn(await state(p))) seen = s;
     }
     if (!seen) {
       throw new Error(
@@ -4930,9 +5300,12 @@ const needsDie = new Set([
   "kept-cut",
   "export",
   "export-names",
+  "card-export",
+  "card-handson",
   "export-image",
   "import",
   "drop",
+  "tiku-home",
   "links",
   "probe",
   "shots",
@@ -5039,10 +5412,18 @@ const all = {
   ...bfcacheScenes({ page, importDie, at: withQuery(url, "dsp", "hle") }),
   export: test_export,
   "export-names": () => exportNames({ page, importDie, downloads }),
+  "card-handson": () =>
+    cardHandsOn({ page, downloads, die, SOUND_TAP, heard }, { shots: opt("--shots"), mp3: opt("--card-mp3") }),
+  "card-export": () =>
+    cardExport(
+      { page, importDie, downloads },
+      { zip: opt("--card-zip"), card: opt("--card-file"), out: opt("--card-out") },
+    ),
   "export-image": test_export_image,
   storage: test_storage,
   import: () => importFolder("import"),
   drop: () => importFolder("drop"),
+  "tiku-home": tikuHome,
   links: test_links,
   "links-reach": reach.test_links_reach,
   install: () => installByDrop("phone"),

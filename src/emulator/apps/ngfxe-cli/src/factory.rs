@@ -616,13 +616,22 @@ fn mark_word(build: &str) -> Option<String> {
     ngfxe_emu_factory::variant::mark(build).map(str::to_uppercase)
 }
 
-/// What an image's mark means, in the factory's words (`ngfxe_emu_factory::variant::not_trialled`, `not_tested`).
+/// What an image's mark means, in the factory's words (`ngfxe_emu_factory::variant::not_trialled`, `not_tested`,
+/// `not_fully_tested`).
 fn mark_words(r: &BuildRecipe) -> Option<String> {
     let m = ngfxe_emu_factory::variant::mark(&r.build)?;
+    let build = ngfxe_catalogue::ids::parse_die_id(&r.build).0;
     Some(if m == ngfxe_emu_factory::NOT_TESTED {
-        let model = ngfxe_emu_factory::unlisted::Unlisted::by_id(ngfxe_catalogue::ids::parse_die_id(&r.build).0)
+        let model = ngfxe_emu_factory::unlisted::Unlisted::by_id(build)
             .map_or_else(|| r.product.clone(), |u| String::from(u.model()));
         ngfxe_emu_factory::variant::not_tested(&model, &r.firmware)
+    } else if m == ngfxe_emu_factory::NOT_FULLY_TESTED {
+        // the model as the unlisted version's words name it (`6020`)
+        let model = ngfxe_catalogue::CATALOGUE
+            .build(build)
+            .and_then(|(p, _)| p.names.first())
+            .map_or_else(|| r.product.clone(), |n| String::from(n.trim_start_matches("Nokia ")));
+        ngfxe_emu_factory::variant::not_fully_tested(&model, &r.firmware)
     } else {
         ngfxe_emu_factory::variant::not_trialled(&r.firmware)
     })

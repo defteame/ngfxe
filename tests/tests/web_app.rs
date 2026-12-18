@@ -365,8 +365,10 @@ fn the_same_journey_with_the_phones_own_dsp_code_translated() {
 /// (`?view=kit`) and every page (the flagged skin editor too, its known findings listed by their words in a list that
 /// may only shrink) keep text and heights to tokens, targets at 44 px, no tooltip-only names and no hover-only
 /// affordances; with the CPU four times slower, no layout shift or long frame while Home scrolls; no toast over a key
-/// or the screen; bars and panels hide and show with every frame continuous; dark unless a mode is chosen, from the
-/// first frame; a key held on a photo darkens translucently with a light edge.
+/// or the screen, but an error in the immersive view with no clear lane at the page's top, never over the phone's bar,
+/// and a press at View is View's under a toast across the bar; bars and panels hide and show with every frame
+/// continuous; dark unless a mode is chosen, from the first frame; a key held on a photo darkens translucently with a
+/// light edge.
 #[test]
 #[ignore = "gate: the web build (cargo xtask validate --tier default)"]
 fn the_design_system_holds_on_both_devices() {
@@ -772,9 +774,10 @@ fn the_phones_keys_are_held_for_the_machines_time() {
     );
 }
 
-/// On each first-release phone, the 3100 and the 8310, with every picture look it offers, in an iPhone's viewport and a
-/// desktop window: after running, after every key is scrolled into view, and after a resize and a size step, the
-/// hotspots keep the picture's box, unscrolled, and the presenter's hit test at each key's hotspot finds that key.
+/// On each first-release phone, the 3100, the 8310, the 6020, the 1600 and the 2300, with every picture look it offers,
+/// in an iPhone's viewport and a desktop window: after running, after every key is scrolled into view, and after a
+/// resize and a size step, the hotspots keep the picture's box, unscrolled, and the presenter's hit test at each key's
+/// hotspot finds that key.
 #[test]
 #[ignore = "gate: real dies and the web build (cargo xtask validate --tier default)"]
 fn the_photos_hotspots_stay_on_its_picture_on_every_phone() {
@@ -796,6 +799,9 @@ fn the_photos_hotspots_stay_on_its_picture_on_every_phone() {
         "rh37-v0622",
         "rh19-v0631",
         "nhm7-v0620",
+        "rm30-v0522",
+        "rh64-v0702",
+        "rm4-v0811",
     ] {
         let Some(die) = ngfxe_tests::die_or_skip(&format!("{test}: {build}"), build) else {
             continue;
@@ -1005,10 +1011,10 @@ fn a_release_build_carries_no_diagnostics() {
     assert!(found.is_empty(), "{test}: a release carries the diagnostics: {found:?}");
 }
 
-/// A finger's touch areas on each first-release phone (6220, 6610i, 7250i, 5140, 3220), the 3100 and the 8310, photo and
-/// drawn, in an iPhone's viewport (and an Android's on the 6220): no point 1.5 mm outside a key is dead, a 3 mm finger
-/// beside each key presses it, a double tap never zooms. On the 6220, taps of 30 and 60 ms, also with the CPU four times
-/// slower, register once each.
+/// A finger's touch areas on each first-release phone (6220, 6610i, 7250i, 5140, 3220), the 3100, the 8310, the 6020,
+/// the 1600 and the 2300, photo and drawn, in an iPhone's viewport (and an Android's on the 6220): no point 1.5 mm
+/// outside a key is dead, a 3 mm finger beside each key presses it, a double tap never zooms. On the 6220, taps of 30
+/// and 60 ms, also with the CPU four times slower, register once each.
 #[test]
 #[ignore = "gate: real dies and the web build (cargo xtask validate --tier default)"]
 fn a_finger_presses_the_key_it_reaches_on_every_phone() {
@@ -1030,6 +1036,9 @@ fn a_finger_presses_the_key_it_reaches_on_every_phone() {
         ("rh37-v0622", &[][..]),
         ("rh19-v0631", &[][..]),
         ("nhm7-v0620", &[][..]),
+        ("rm30-v0522", &[][..]),
+        ("rh64-v0702", &[][..]),
+        ("rm4-v0811", &[][..]),
     ] {
         let Some(die) = ngfxe_tests::die_or_skip(&format!("{test}: {build}"), build) else {
             continue;
@@ -1483,7 +1492,8 @@ fn stop_and_delete_keeps_nothing_of_the_phone_and_leaves_its_firmware_image() {
 }
 
 /// The RH-20 04.08 die imported, exported from its row (its bytes as kept, named after its firmware) and imported
-/// again: a separate image with the same SHA-256 in storage, listed as *Imported*.
+/// again: the same bytes, so the image already kept, said plainly ("… was already imported") and counted as no new
+/// image, its SHA-256 in storage the die's, listed as *Imported*.
 #[test]
 #[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
 fn an_exported_image_comes_back_in_as_an_equal_image() {
@@ -1567,6 +1577,38 @@ fn a_phone_folder_comes_into_the_app_by_the_picker_and_by_a_drop() {
             "{test}: among your phones with its memory: {r}"
         );
     }
+}
+
+/// A 6230 die (`rh12-v0550`, its NAND beside it) brought in on Home (`tiku-home`). Where the page offers its family,
+/// its two files picked, its folder picked and its folder dropped, each on a fresh page: today's modules read none of
+/// its images, so each loads the family's module first, and the image is listed as the 6230's, the family's module kept
+/// for the next load. Where the page does not offer it, its two files picked are left out as the 6230's flash image,
+/// not in this version. Never is a file of it said not to be a flash image. On its page, its NOR alone and then both of
+/// its files are one image, which takes its NAND, each said plainly, with the page's line for each. A phone made of it
+/// and exported, as made (never run: its zip carries the die laid from its image and the NAND beside it) and after a
+/// run, its zip imported on a fresh page, is listed, the family's module started once the import has answered, and
+/// starts and runs, with no error on the console. A shipped phone's image (`rh20-0408`) picked twice is one image, the
+/// second import said plainly.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_6230_die_picked_or_dropped_on_home_loads_its_family_s_module_first() {
+    let test = "web_app::a_6230_die_picked_or_dropped_on_home_loads_its_family_s_module_first";
+    let Some(die) = ngfxe_tests::die_or_skip(test, "rh12-v0550") else {
+        return;
+    };
+    let Some(dist) = dist_or_skip(test, &["app/index.html"], "web app") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else {
+        return;
+    };
+    if !chrome_or_skip(test) {
+        return;
+    }
+    // a shipped phone's image for the same file picked twice, where it is here
+    let upp = ngfxe_tests::die_or_skip(&format!("{test} (rh20-0408)"), "rh20-0408").map(|d| d.display().to_string());
+    let extra: Vec<&str> = upp.as_deref().map(|u| vec!["--upp", u]).unwrap_or_default();
+    on_this_die(test, &dist, &die, &node, "", &extra, &["tiku-home"]);
 }
 
 /// FBUS and IrDA addresses typed into the Configure sheet: a PC tool's TCP client reaches the phone's FBUS through
@@ -1767,8 +1809,14 @@ fn replays_exactly(test: &str, zip: &Path, die: &Path) {
         .find(|n| n.ends_with("/session.ngrl"))
         .unwrap_or_else(|| panic!("{test}: no session log in the zip"));
     let log_path = root.join(log);
+    // the session's copy of the die it started from, where it made one: packed beside the name its log gives (as 0.4
+    // kept it, that name itself), which `ngfxe run` reads either way
     let start = log_path.with_file_name("start.nor");
-    let flash = if start.is_file() { start } else { die.to_path_buf() };
+    let flash = if start.is_file() || start.with_file_name("start.nor.gz").is_file() {
+        start
+    } else {
+        die.to_path_buf()
+    };
     let (_, records) = decode_replay(&std::fs::read(&log_path).expect("the log")).expect("a log");
     let snaps: Vec<(u64, &str, &[u8])> = files
         .iter()
@@ -2572,7 +2620,7 @@ fn a_hosted_page_without_its_code_says_why_and_its_links_are_off() {
 
 /// The phone powered on with its photo, for the 04.08 die and the 6610i (`rm37-0310`): the cutouts (lossless WebP with
 /// transparency) load from the app's `skins/<id>/` with the screen on the photo's display, and the browser's layout and
-/// the presenter find the same key at every tap case of `skin-cases.json`.
+/// the presenter find the same key at every tap case of the view (`skin-cases/`).
 #[test]
 #[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
 fn the_app_shows_the_phones_photo() {
@@ -3127,7 +3175,7 @@ fn installed_by_drop(test: &str, r: &serde_json::Value, game: &str) {
     assert_eq!(r["cable"], true, "{test}: over the cable: {r}");
     let overlay = r["overlay"].as_str().unwrap_or_default();
     assert!(
-        overlay.contains("install") && overlay.contains("phone"),
+        overlay.contains("Drop to put on the phone"),
         "{test}: before the drop the overlay said: {overlay}"
     );
 }
@@ -3155,9 +3203,8 @@ fn content_installs_over_the_emulated_cable_in_the_app() {
     installed_by_drop(test, &r[0], "NgWeb");
 }
 
-/// A drop goes by what it holds, not where it lands: a game and a phone folder dropped together on the phone view's
-/// title; the overlay says where each goes, the game installs over the cable and runs, and the folder is listed among
-/// the phones.
+/// A game dropped over the running phone view's title installs over the cable and runs. A phone folder
+/// dropped on Home after the phone stops goes to the library. Check the preview before each drop.
 #[test]
 #[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
 fn content_dropped_anywhere_on_the_page_installs_and_firmware_goes_to_the_library() {
@@ -3187,7 +3234,9 @@ fn content_dropped_anywhere_on_the_page_installs_and_firmware_goes_to_the_librar
         r[0]
     );
     assert!(
-        r[0]["overlay"].as_str().is_some_and(|o| o.contains("phone instances")),
+        r[0]["folder_overlay"]
+            .as_str()
+            .is_some_and(|o| o.contains("phone instances")),
         "{test}: before the drop: {}",
         r[0]
     );
@@ -3270,4 +3319,83 @@ fn the_app_takes_this_computers_camera_and_microphone() {
         r[1]["screens"]["camera-denied"], r[2]["screens"]["camera-asking"],
         "{test}"
     );
+}
+
+/// A phone instance's zip with a memory card in its folder, as the desktop app exports one: the RH-20 04.08 die with a
+/// 128 MB card holding a megabyte of music, the 32 MB card taken out before and a snapshot (`card-export`). It comes in by
+/// *Import phone instance…*; its *Phone content…* lists the card's folder beside the phone memory's with how full it is,
+/// and the card's file; its export, with its history, holds both cards whole and the snapshot.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_phone_with_a_memory_card_comes_in_and_goes_out_with_it_in_the_app() {
+    let test = "web_app::a_phone_with_a_memory_card_comes_in_and_goes_out_with_it_in_the_app";
+    let Some((dist, die, node)) = die_inputs(test) else {
+        return;
+    };
+    let scratch = TempDir::new("web-card").unwrap_or_else(|e| panic!("{test}: a scratch directory: {e}"));
+    let d = scratch.path();
+    let now = ngfxe_app_files::PhoneTime::new(2005, [1, 1, 12, 0, 0]).expect("a time");
+    let music: Vec<u8> = (0..1_000_000_u32).map(|n| (n * 7 % 251) as u8).collect();
+    let given = [ngfxe_app_files::card::Given {
+        path: String::from("Music files/Long.mp3"),
+        data: Some(music),
+        time: None,
+    }];
+    let sectors = ngfxe_app_files::card::SIZES[2].1;
+    let card = ngfxe_app_files::card::new_card(sectors, now, &given)
+        .expect("a 128 MB card")
+        .to_file();
+    let card_at = d.join("card.mmc");
+    std::fs::write(&card_at, &card).expect("the card's file");
+    let old = [ngfxe_app_files::card::Given {
+        path: String::from("Images/Old.jpg"),
+        data: Some(b"\xff\xd8\xff an old picture".to_vec()),
+        time: None,
+    }];
+    let taken_out = ngfxe_app_files::card::new_card(ngfxe_app_files::card::SIZES[0].1, now, &old)
+        .expect("a 32 MB card")
+        .to_file();
+    let out_at = d.join("card-out.mmc");
+    std::fs::write(&out_at, &taken_out).expect("the file of the card taken out");
+    let mut zip = ngfxe_app_shell::zip::Zip::new();
+    let image = std::fs::read(&die).expect("the die");
+    zip.add("card-phone/media/upp.nor", &image, 1_790_000_000)
+        .expect("the die in");
+    zip.add("card-phone/media/upp.mmc", &card, 1_790_000_000)
+        .expect("the card in");
+    zip.add("card-phone/media/upp.mmc.out", &taken_out, 1_790_000_000)
+        .expect("the card taken out in");
+    zip.add("card-phone/snapshots/snap-1.snap", b"a snapshot's bytes", 1_790_000_000)
+        .expect("the snapshot in");
+    let zip_at = d.join("card-phone.zip");
+    std::fs::write(&zip_at, zip.finish().expect("a zip")).expect("the zip's file");
+    let (z, c, o) = (
+        zip_at.display().to_string(),
+        card_at.display().to_string(),
+        out_at.display().to_string(),
+    );
+    let extra = [
+        "--card-zip",
+        z.as_str(),
+        "--card-file",
+        c.as_str(),
+        "--card-out",
+        o.as_str(),
+    ];
+    let Some(r) = on_this_die(test, &dist, &die, &node, "", &extra, &["card-export"]) else {
+        return;
+    };
+    for check in [
+        "taken_in",
+        "card_beside_the_memory",
+        "card_says_how_full",
+        "card_files_listed",
+        "export_holds_the_card",
+        "the_card_whole",
+        "the_one_taken_out_whole",
+        "the_snapshot_with_it",
+        "no_errors",
+    ] {
+        assert_eq!(r[0]["checks"][check], true, "{test}: {check}: {}", r[0]);
+    }
 }

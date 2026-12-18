@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // *Settings › Storage…*: what ngfxe keeps here, by kind, with sizes (the core's answer and, in a browser, what the page
-// keeps beside it: `../../model/storage/use.ts`), what no phone uses (*Remove leftovers…*) and *Clear all data…*, each
-// asked first. In a browser: the size used (what ngfxe keeps, never the browser's own count) of the quota, and whether
+// keeps beside it: `../../model/storage/use.ts`), the start-up cache's *Clear* (nothing of the person's, so not
+// asked; its row stays at 0 B once cleared, and says nothing of the person's is lost), what no phone uses
+// (*Remove leftovers…*) and *Clear all data…*, each asked first. In a browser: the size used (what ngfxe keeps, never the browser's own count) of the quota, and whether
 // the browser keeps it. In the desktop app: the folders, *Open folder*, and for a portable copy where it keeps its data
 // (`./DataHomeDialog.tsx`). Read when it opens and after each action;
 // *Clear all data* loads the page again. Mounted once opened (`App.tsx`).
@@ -23,7 +24,7 @@ import { Spinner } from "@ngfxe/ui-kit/components/form";
 import { KeyValue, KeyValueList } from "@ngfxe/ui-kit/components/key-value-list";
 import { PathLine } from "@ngfxe/ui-kit/components/path-line";
 import { SectionHead } from "@ngfxe/ui-kit/components/section-label";
-import { formatBytes, formatSize } from "@ngfxe/ui-kit/format";
+import { formatBytes, formatSize, sumAsShown } from "@ngfxe/ui-kit/format";
 import { Dialog } from "@ngfxe/ui-kit/patterns/dialog";
 
 import { dataHome, type DataHome } from "../../core/env";
@@ -42,10 +43,13 @@ export const STORAGE_WORDS = {
   counting: "Counting…",
   kept: "Kept by the browser.",
   mayClear: "The browser may clear it when short of space. Export what you want to keep.",
+  clearCache: "Clear",
+  clearCacheName: "Clear the start-up cache",
+  cacheNote: "Clearing frees this space. Nothing of yours is lost.",
   leftovers: "Leftovers",
   noLeftovers: "None.",
   leftoverNote:
-    "Unfinished downloads, files a deleted phone or flash image left, and empty folders. No phone uses them.",
+    "Unfinished downloads, files a deleted phone or flash image left, start-up caches of other versions of ngfxe, and empty folders. No phone uses them.",
   removeLeftovers: "Remove leftovers…",
   askLeftovers: "Remove leftovers?",
   askLeftoversWords: (files: number, size: string) =>
@@ -68,9 +72,25 @@ export const STORAGE_WORDS = {
   close: "Close",
 } as const;
 
+/** A figure of the dialog's, in tenths whatever its size and in megabytes up to 9,999.9: the rows read against the size
+ *  they add up to, in one unit (the quota beside it is the kit's plain size). */
+function size(bytes: number): string {
+  return formatSize(bytes, { tenths: true });
+}
+
+/** How long an opening waits for its figures before it shows itself counting: an answer sooner (the core idle) opens
+ *  the dialog with its figures, never a moment of "Counting…" in a dialog a third of its size. */
+export const COUNTING_AFTER_MS = 300;
+
+/** The size used as the rows read: what their figures add up to, not their exact sum rounded, which can say a tenth
+ *  more or less than the figures shown (the exact count stays in the tooltip). */
+function shownUsed(rows: readonly { bytes: number }[]): number {
+  return sumAsShown(rows.map((r) => r.bytes));
+}
+
 /** `n` leftovers and their size, in words. */
 function leftoverWords(files: number, bytes: number): string {
-  return `${files} ${files === 1 ? "item" : "items"}, ${formatSize(bytes)}`;
+  return `${files} ${files === 1 ? "item" : "items"}, ${size(bytes)}`;
 }
 
 export function StorageDialog() {
@@ -83,8 +103,33 @@ export function StorageDialog() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ask, setAsk] = useState<"leftovers" | "clear" | null>(null);
+  // the start-up cache cleared while the dialog is open: its row stays, at 0 B
+  const [cacheCleared, setCacheCleared] = useState(false);
   const [home, setHome] = useState<DataHome | null>(null);
   const [where, setWhere] = useState(false);
+  // the figures of an earlier opening go as it opens again (the dialog stays mounted once opened, and an answer can
+  // take seconds while a phone runs): "Counting…" until this opening's answer, never the last one's figures
+  const [wasOpen, setWasOpen] = useState(open);
+  // shown with its figures, or once they keep it waiting ([`COUNTING_AFTER_MS`])
+  const [slow, setSlow] = useState(false);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setReport(null);
+      setError(null);
+      setCacheCleared(false);
+      setSlow(false);
+    }
+  }
+  useEffect(() => {
+    if (!open) return;
+    const t = setTimeout(() => {
+      setSlow(true);
+    }, COUNTING_AFTER_MS);
+    return () => {
+      clearTimeout(t);
+    };
+  }, [open]);
   const close = () => {
     store.getState().closeDialog();
   };
@@ -125,28 +170,38 @@ export function StorageDialog() {
       },
     );
   };
-  const view = report === null ? null : storageView(report.use, report.browser);
+  const view = report === null ? null : storageView(report.use, report.browser, cacheCleared ? ["dsp"] : []);
   const stopping = report?.use.busy ?? null;
   const left = report?.use.leftover_files ?? 0;
   return (
     <>
       <Dialog
-        open={open}
+        open={open && (report !== null || error !== null || slow)}
         onClose={close}
         title={STORAGE_WORDS.title}
         description={hostFiles ? STORAGE_WORDS.desktop : STORAGE_WORDS.browser}
         footerStart={
-          <Button
-            variant="destructive-soft"
-            disabled={report === null || busy || stopping !== null}
-            title={stopping ?? undefined}
-            data-storage-clear=""
-            onClick={() => {
-              setAsk("clear");
-            }}
-          >
-            {STORAGE_WORDS.clear}
-          </Button>
+          // the action, and while a phone runs why it waits, beside it at the foot (under it on a phone), where the
+          // greyed button is: a body that scrolls on a phone would hide it below the fold
+          <>
+            <Button
+              variant="destructive-soft"
+              disabled={report === null || busy || stopping !== null}
+              title={stopping ?? undefined}
+              data-storage-clear=""
+              onClick={() => {
+                setAsk("clear");
+              }}
+            >
+              {STORAGE_WORDS.clear}
+            </Button>
+            {stopping !== null ? (
+              // a note, in the muted words: between the foot's buttons it would read as one more
+              <span className="text-muted-foreground" data-storage-busy="">
+                {STORAGE_WORDS.busy}
+              </span>
+            ) : null}
+          </>
         }
         footer={
           // the dismiss, as every dialog's Close is: Storage has no primary action of its own
@@ -166,20 +221,55 @@ export function StorageDialog() {
               <section className="flex flex-col gap-2" aria-label={STORAGE_WORDS.title}>
                 <p className="text-body tabular-nums" data-storage-used={view.used} title={formatBytes(view.used)}>
                   {view.quota !== null && view.quota > 0
-                    ? `${formatSize(view.used)} used of ${formatSize(view.quota)}`
-                    : `${formatSize(view.used)} used`}
+                    ? `${size(shownUsed(view.rows))} used of ${formatSize(view.quota)}`
+                    : `${size(shownUsed(view.rows))} used`}
                 </p>
                 {report?.browser ? (
                   <p className="text-note text-muted-foreground">
                     {persisted === true ? STORAGE_WORDS.kept : STORAGE_WORDS.mayClear}
                   </p>
                 ) : null}
-                <KeyValueList data-storage-rows="">
-                  {view.rows.map((r) => (
-                    <KeyValue key={r.id} label={r.label} data-storage-row={r.id} title={formatBytes(r.bytes)}>
-                      {formatSize(r.bytes)}
-                    </KeyValue>
-                  ))}
+                {/* on a phone the sheet's height is the room: the rows a little closer, so the whole fits above the
+                    foot with a phone running (its note there too) */}
+                <KeyValueList className="phone:gap-y-2" data-storage-rows="">
+                  {view.rows.map((r) =>
+                    r.id === "dsp" ? (
+                      // the start-up cache: its size, its Clear on the content's edge (no question: nothing of the
+                      // person's goes), and that nothing of theirs is lost
+                      <KeyValue key={r.id} label={r.label} data-storage-row={r.id} title={formatBytes(r.bytes)}>
+                        <span className="flex flex-col gap-0.5">
+                          <span className="flex items-baseline justify-between gap-3">
+                            <span data-storage-cache-size="">{size(r.bytes)}</span>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              pull="end"
+                              // the size's line keeps the rows' rhythm: the button stands out of it, above and below
+                              className="-my-[calc((var(--spacing-control-sm)-var(--text-body--line-height))/2)]"
+                              disabled={r.bytes === 0 || busy}
+                              aria-label={STORAGE_WORDS.clearCacheName}
+                              data-storage-cache-clear=""
+                              onClick={() => {
+                                run(
+                                  () => core.clearCache(),
+                                  () => {
+                                    setCacheCleared(true);
+                                  },
+                                );
+                              }}
+                            >
+                              {STORAGE_WORDS.clearCache}
+                            </Button>
+                          </span>
+                          <span className="text-note text-muted-foreground">{STORAGE_WORDS.cacheNote}</span>
+                        </span>
+                      </KeyValue>
+                    ) : (
+                      <KeyValue key={r.id} label={r.label} data-storage-row={r.id} title={formatBytes(r.bytes)}>
+                        {size(r.bytes)}
+                      </KeyValue>
+                    ),
+                  )}
                 </KeyValueList>
               </section>
               <section className="flex flex-col gap-1" aria-label={STORAGE_WORDS.leftovers}>
@@ -244,11 +334,6 @@ export function StorageDialog() {
                   ))}
                 </section>
               ) : null}
-              {stopping !== null ? (
-                <p className="text-note text-muted-foreground" data-storage-busy="">
-                  {STORAGE_WORDS.busy}
-                </p>
-              ) : null}
               {error !== null ? (
                 <p className="text-destructive" role="alert">
                   {error}
@@ -272,7 +357,7 @@ export function StorageDialog() {
                 ? hostFiles
                   ? STORAGE_WORDS.askClearDesktop
                   : STORAGE_WORDS.askClearBrowser
-                : STORAGE_WORDS.askLeftoversWords(left, formatSize(report?.use.leftovers ?? 0))}
+                : STORAGE_WORDS.askLeftoversWords(left, size(report?.use.leftovers ?? 0))}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

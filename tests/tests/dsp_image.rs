@@ -732,7 +732,7 @@ fn image_trial(build: &'static str, name: String) -> Trial {
         let r = report(&img, &d).ok_or_else(|| fail(format!("{build}: the DSP region does not open")))?;
         check_descent(c, build, &r, &rec)?;
         let steps: Vec<(&str, Reach)> = if rec.earlier.is_some() {
-            let program = Program::new(Flash::of(&img).unwrap(), &d.boot.sections);
+            let program = Program::of(Flash::of(&img).unwrap(), &d.boot);
             let seeds: Vec<u32> = d.vectors.iter().map(|v| v.target).collect();
             steps()
                 .into_iter()
@@ -767,7 +767,7 @@ fn decode_over_firmware(build: &'static str, name: String) -> Trial {
         let img = read_image(build)?;
         let d = dsp_image(&img).map_err(|e| fail(format!("{build}: {e}")))?;
         let flash = Flash::of(&img).unwrap();
-        let program = Program::new(flash, &d.boot.sections);
+        let program = Program::of(flash, &d.boot);
         let seeds: Vec<u32> = d.vectors.iter().map(|v| v.target).collect();
         let (reach, _) = descend_with_tables(&program, &seeds, &Options::LEAD3, d.boot.cinit.as_ref());
         let sweep = linear(&flash);

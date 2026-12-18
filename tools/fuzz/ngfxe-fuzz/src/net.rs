@@ -65,7 +65,7 @@ pub fn gsm(data: &[u8]) {
         2 => {
             let septets = u32::try_from(rest.len() * 8 / 7).unwrap_or(0);
             let mut out = [0u8; 256];
-            let _ = ie::gsm7_unpack(rest, septets.min(u32::from(sel)), &mut out);
+            let _ = ie::gsm7_unpack(rest, 0, septets.min(u32::from(sel)), &mut out);
         }
         3 => {
             let mut num = [0u8; 48];

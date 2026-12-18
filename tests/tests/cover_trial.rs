@@ -28,9 +28,10 @@ const SUITE: &str = "CoverTrial";
 const PUSH_STEPS: u64 = 600_000_000;
 /// Inside the push: on 06.22, 640 of the JAR's 2,327 bytes written at 420 M.
 const MID_PUSH: u64 = 420_000_000;
-/// A step inside the first read's 26 bytes (13.2981 s, 12 read). On 06.22 at behaviour 31 the read runs from about
-/// 345.73 M (2 read) to 345.79 M (all 26), run ends 10 K steps apart [C:run].
-const MID_READ: u64 = 345_750_000;
+/// A step inside the first read's 26 bytes (13.3031 s, 13 read). On 06.22, with the network's time, the read runs
+/// from about 345.86 M (4 read) to 345.91 M (all 26), run ends 10 K steps apart; without it, from 345.73 M to
+/// 345.79 M [C:run].
+const MID_READ: u64 = 345_880_000;
 
 /// `run --flash DIE --mute` with `more`.
 fn run(die: &Path, more: &[&str]) -> (u8, String, String) {
@@ -305,8 +306,8 @@ fn lcif_probe(test: &str) -> Option<String> {
     }
 }
 
-/// Opens the pushed probe from the idle screen: Menu › Applications › Collection › Select application (the unset clock
-/// asks for the time, zone and date first), the probe listed first ([`PROBE_LISTED`]), Open, its form
+/// Opens the pushed probe from the idle screen: Menu › Applications › Collection › Select application (the clock set
+/// by the network's time, so nothing is asked first), the probe listed first ([`PROBE_LISTED`]), Open, its form
 /// ([`PROBE_REFUSED`]). The push ends long before the menu opens.
 const OPEN_PROBE: &str = "\
 screen idle region=0,112,128,16 settle=100M timeout=1500M
@@ -323,12 +324,6 @@ wait 60M
 key select
 wait 60M
 key down
-key select
-wait 100M
-key select
-wait 400M
-key select
-wait 100M
 key select
 wait 100M
 key select

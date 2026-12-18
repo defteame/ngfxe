@@ -6,6 +6,8 @@ package java.lang;
 public final class Class {
     private Class() {}
 
+    public static native Class forName(String className) throws ClassNotFoundException;
+
     public native String getName();
 
     public native boolean isInstance(Object obj);

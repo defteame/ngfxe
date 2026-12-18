@@ -43,7 +43,7 @@ pub(crate) fn is_paging_block(imsi: &[u8], fn_: u32, blk: u8) -> bool {
 impl Vnet {
     /// Pages the subscriber if the network holds a call or messages for it and it is registered and not on a channel.
     pub(crate) fn page(&mut self, fx: &mut Effects) {
-        if (self.mt_n == 0 && !self.ota_held() && self.call.state != CallState::MtPaging) || !self.sub.registered {
+        if (self.mt_n == 0 && !self.ota_due() && self.call.state != CallState::MtPaging) || !self.sub.registered {
             return;
         }
         let me = cstr(&self.sub.imsi);

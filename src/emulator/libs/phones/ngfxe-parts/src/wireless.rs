@@ -3,7 +3,7 @@
 //! The radios beside the cellular one (L6): Bluetooth chips. A chip's host interface (a UART, a PCM link) and its wake
 //! and reset lines are the board's.
 
-use ngfxe_desc::{BluetoothPart, Fact};
+use ngfxe_desc::{BluetoothPart, Fact, ModelKey};
 
 /// CSR's BC213143A (BlueCore2), on the TIKU EDGE boards up to HWID 0700: a UART and a PCM link.
 pub static BC213143A_4370975: BluetoothPart = BluetoothPart {
@@ -12,12 +12,20 @@ pub static BC213143A_4370975: BluetoothPart = BluetoothPart {
         4_370_975,
         "survey:tiku-wd2: CSR BC213143A (BlueCore2) 4370975 up to HWID 0700", // not-a-model-name: the part's own range
     ),
-    model: Fact::Unknown("no Bluetooth model exists yet"),
+    model: Fact::c(
+        ModelKey("bc213143a"),
+        "the TIKU firmware the survey read, at the module's UART and lines: its link, its start and its sleep \
+         (survey:tiku-wd2, ngfxe-part-wireless's bc213143a)",
+    ),
 };
 
 /// ST's TJA4, on the TIKU EDGE boards from HWID 0720 with its peripheral parts: a UART and a PCM link.
 pub static TJA4_4376355: BluetoothPart = BluetoothPart {
     name: "ST TJA4",
     nokia_code: Fact::c(4_376_355, "survey:tiku-wd2: ST TJA4 4376355 from HWID 0720"), // not-a-model-name: its own range
-    model: Fact::Unknown("no Bluetooth model exists yet"),
+    model: Fact::d(
+        ModelKey("bc213143a"),
+        "the same firmware drives it on the same lines with the same link, start and sleep: nothing in 05.50 tells the \
+         two modules apart at this interface (survey:tiku-wd2, ngfxe-part-wireless's bc213143a)",
+    ),
 };

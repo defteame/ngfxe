@@ -30,6 +30,7 @@ fn plant(r: &BuildRecipe, host: &MemHost, machine: u32) -> Vec<u8> {
             ppm: fp.clone(),
             pmm: Some(fp),
             pmm_base: Some("0x01A00000".to_owned()),
+            nai: None,
         },
         lay: None,
         stage_a: Some(StageA {
@@ -79,23 +80,32 @@ fn plant(r: &BuildRecipe, host: &MemHost, machine: u32) -> Vec<u8> {
 /// build, so no reference die's key, cache directory or image id moves. The DCT-4 procedures record the factory's
 /// revision, the TIKU procedure its own; the protocol's `OF_FACTORY_REV` equals the procedure table's.
 pub(super) fn pairs_are_per_build() -> Result<(), Failed> {
-    use ngfxe_emu_factory::procedure::{PROCEDURES, dct4_areas, dct4_image, dct4_ppm, dct4_tiku};
+    use ngfxe_emu_factory::procedure::{PROCEDURES, dct4_areas, dct4_image, dct4_ppm, dct4_s30, dct4_tiku};
     use ngfxe_emu_factory::{FACTORY_REV, MACHINE_BEHAVIOUR, revision_of_record};
     let mut c = Checks::new("pairs");
-    c.eq(
-        "the protocol's procedures of record by the factory's revision: the table's",
-        ngfxe_emu_proto::OF_FACTORY_REV.to_vec(),
-        PROCEDURES
-            .iter()
-            .filter(|p| p.of_record == FACTORY_REV)
-            .map(|p| p.id.0)
-            .collect::<Vec<_>>(),
-    )?;
+    // the protocol's procedures of record by the factory's revision are the table's that record it, and every other
+    // records its own revision, whatever its number (the TIKU procedure's may be the factory's by chance)
+    for name in ngfxe_emu_proto::OF_FACTORY_REV {
+        c.eq(
+            &format!("{name}: one of the table's procedures"),
+            PROCEDURES.iter().any(|p| p.id.0 == name),
+            true,
+        )?;
+    }
+    for p in &PROCEDURES {
+        let by_factory = ngfxe_emu_proto::OF_FACTORY_REV.contains(&p.id.0);
+        c.eq(
+            &format!("{}: its revision of record, the factory's or its own", p.id.0),
+            p.of_record,
+            if by_factory { FACTORY_REV } else { p.revision },
+        )?;
+    }
     for p in [
         dct4::PROCEDURE,
         dct4_image::PROCEDURE,
         dct4_areas::PROCEDURE,
         dct4_ppm::PROCEDURE,
+        dct4_s30::PROCEDURE,
     ] {
         c.eq(
             &format!("{}: its revision of record", p.0),

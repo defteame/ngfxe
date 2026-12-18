@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: MPL-2.0
+// The running phone's state word: Off while it is switched off for a change of its memory card, not Starting;
+// Switching off from *Switch on or off*'s press on a phone that is on until it is off, then Off; never Off before it
+// was on (a start).
+import { describe, expect, it } from "vitest";
+
+import type { PhoneSession } from "../../../store/store";
+import { phoneState, STATE_TONE } from "./phoneState";
+
+const status = { paused: false } as PhoneSession["status"];
+
+describe("the phone's state in one word", () => {
+  it("is Starting while it opens, Off while it is off for its card, Paused, Running, or Stopped", () => {
+    expect(phoneState({ state: "opening", status })).toBe("Starting");
+    expect(phoneState({ state: "opening", status, off: true })).toBe("Off");
+    // the session before closing while it is off for its card: Off all the same
+    expect(phoneState({ state: "closed", status, off: true })).toBe("Off");
+    expect(STATE_TONE.Off).toBe("quiet");
+    expect(phoneState({ state: "running", status: { ...status, paused: true } })).toBe("Paused");
+    expect(phoneState({ state: "running", status })).toBe("Running");
+  });
+});
+
+const statusOf = (powered: boolean, paused = false) => ({ powered, paused }) as unknown as PhoneSession["status"];
+
+describe("the phone's state", () => {
+  it("says Switching off… from the press until the phone is off, then Off; Running otherwise", () => {
+    expect(phoneState({ state: "running", status: statusOf(true), poweringOff: 2_000 })).toBe("Switching off…");
+    expect(STATE_TONE["Switching off…"]).toBe("warn");
+    expect(phoneState({ state: "running", status: statusOf(false), poweringOff: null, wasOn: true })).toBe("Off");
+    expect(STATE_TONE.Off).toBe("quiet");
+    // not yet on: still starting, never Off
+    expect(phoneState({ state: "running", status: statusOf(false) })).toBe("Running");
+    expect(phoneState({ state: "running", status: statusOf(true), poweringOff: null })).toBe("Running");
+    expect(phoneState({ state: "running", status: statusOf(true, true) })).toBe("Paused");
+  });
+});

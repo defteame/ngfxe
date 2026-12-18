@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! A probe run by the core: a session unpaced to a step count, in ticks, its folds posted.
+//! A probe run by the core: a session unpaced to a step count, in ticks, its folds posted, and the translators' store
+//! it kept beside them where it was asked to keep one.
 
 use ngfxe_app_proto::protocol::{Event, ProbeRequest};
 use wasm_bindgen::JsValue;
@@ -8,7 +9,7 @@ use wasm_bindgen::JsValue;
 use super::makers::{maker_busy_ms, makings};
 use super::run::schedule;
 use super::{Shared, answer};
-use crate::probe::Probe;
+use crate::probe::{Probe, ProbeStore};
 use ngfxe_app_shell::web::files;
 
 /// A probe running in the core's slices.
@@ -56,8 +57,14 @@ pub(super) fn probe_tick(w: &Shared) {
         let ms = perf.now() - run.t0;
         // the calibration after the run (and before it, at its start): a slower core shows itself
         run.probe.note_calibration(calibrate(&perf));
+        // the store kept, before the session ends: its bytes beside the answer
+        let kept = run.probe.kept_store();
         let r = run.probe.finish(ms);
-        super::answer_to(w, run.req, Event::Probe(Box::new(r)));
+        let blob = kept
+            .and_then(|b| super::blob_of(&b, "application/octet-stream"))
+            .map(JsValue::from);
+        let port = w.borrow().services.port.clone();
+        super::post_req(&port, &Event::Probe(Box::new(r)), blob.as_ref(), run.req);
     }
 }
 
@@ -87,7 +94,9 @@ fn calibrate(perf: &web_sys::Performance) -> f64 {
     perf.now() - t0
 }
 
-/// Starts a probe: the image, then the snapshot and the scene when the request names them, travel beside it.
+/// Starts a probe: the image, then the snapshot and the scene when the request names them, then the die's other media,
+/// then the translators' store it takes ([`ProbeRequest::store`]), travel beside it. A store is taken and kept under
+/// the build's identity the worker script handed over (`crate::web::exports::build_identity`).
 pub(super) async fn start_probe(w: &Shared, mut req: ProbeRequest, sliced: bool, files: Vec<JsValue>) {
     // LLE mode's DSP translator: as the request says, else as the page's `hello` asked
     if req.xlat.is_none() {
@@ -126,7 +135,8 @@ pub(super) async fn start_probe(w: &Shared, mut req: ProbeRequest, sliced: bool,
     } else {
         None
     };
-    let scene = if req.camera.is_some() {
+    // a picture's bytes only where the camera names one (`pattern` and `none` come with no file)
+    let scene = if req.camera.as_deref().is_some_and(|c| c != "pattern" && c != "none") {
         match it.next() {
             Some(f) => match files::read(f).await {
                 Ok(b) => Some(b),
@@ -137,7 +147,34 @@ pub(super) async fn start_probe(w: &Shared, mut req: ProbeRequest, sliced: bool,
     } else {
         None
     };
-    match Probe::open(&req, image, snapshot, scene) {
+    // the die's other media, by their names
+    let mut media = Vec::new();
+    for name in &req.media {
+        let Some(f) = it.next() else {
+            return fail(
+                w,
+                format!("the probe names {name} beside its image and has no file for it"),
+            );
+        };
+        match files::read(f).await {
+            Ok(b) => media.push((name.clone(), b)),
+            Err(e) => return fail(w, e),
+        }
+    }
+    // the translators' store given, under the build's identity
+    let given = if req.store.is_some() {
+        match it.next() {
+            Some(f) => match files::read(f).await {
+                Ok(b) => Some(b),
+                Err(e) => return fail(w, e),
+            },
+            None => return fail(w, "the probe names a store and has no file for it".to_owned()),
+        }
+    } else {
+        None
+    };
+    let store = crate::web::exports::build_identity().map(|build| ProbeStore { build, given });
+    match Probe::open(&req, image, snapshot, scene, media, store) {
         Ok(mut probe) => {
             probe.note_calibration(calibrate(&w.borrow().services.perf));
             let t0 = w.borrow().services.perf.now();

@@ -87,6 +87,22 @@
         ],
         [
           {
+            "text": "Photo: DYVER, "
+          },
+          {
+            "text": "CC BY-SA 4.0",
+            "href": "https://creativecommons.org/licenses/by-sa/4.0/"
+          },
+          {
+            "text": ", via "
+          },
+          {
+            "text": "Wikimedia Commons",
+            "href": "https://commons.wikimedia.org/wiki/File:Nokia_1600,_Silber_-_2.jpg"
+          }
+        ],
+        [
+          {
             "text": "Nokia Design Team, Eero Miettinen, Nokia Oy: Nokia 8310, 2001. Photo: Frode Larsen / "
           },
           {
@@ -351,7 +367,14 @@
             "href": "https://www.ti.com/lit/ug/spru375g/spru375g.pdf"
           },
           {
-            "text": " instruction sets) and patents ("
+            "text": " instruction sets, the "
+          },
+          {
+            "text": "hardware extensions for image and video",
+            "href": "https://www.ti.com/lit/pdf/spru098"
+          },
+          {
+            "text": ") and patents ("
           },
           {
             "text": "US 6,658,578",
@@ -363,6 +386,20 @@
           {
             "text": "US 6,363,470",
             "href": "https://patents.google.com/patent/US6363470B1"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "EP 0 992 895",
+            "href": "https://patents.google.com/patent/EP0992895A1"
+          },
+          {
+            "text": ", "
+          },
+          {
+            "text": "US 6,930,689",
+            "href": "https://patents.google.com/patent/US6930689B1"
           },
           {
             "text": ")"

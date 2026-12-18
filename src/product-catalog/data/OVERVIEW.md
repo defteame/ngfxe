@@ -393,7 +393,7 @@ In the tables, *Carried by* links four product types and counts the rest (the wh
 | Item | Generation | Also printed | Nokia codes | What it is | Product types | Its own processor | Carried by |
 |---|---|---|---|---|---:|---|---|
 | 16 Mbit NOR | `dct3` `dct4` |  |  | a 16 Mbit NOR flash die | 31 | — | [1100](dct4/1100-rh18/facts.yaml) `RH-18`, [1100](dct4/1100-rh36/facts.yaml) `RH-36`, [1100](dct4/1100-rh38/facts.yaml) `RH-38`, [1220](dct4/1220-nkc1/facts.yaml) `NKC-1` and 27 more |
-| 32 Mbit NOR | `dct3` `dct4` |  |  | a 32 Mbit NOR flash die | 35 | — | [30](dct4/30-tme3/facts.yaml) `TME-3`, [31](dct4/31-tme4/facts.yaml) `TME-4`, [32](dct4/32-dtx3/facts.yaml) `DTX-3`, [1110](dct4/1110-rh69/facts.yaml) `RH-69` and 31 more |
+| 32 Mbit NOR | `dct3` `dct4` |  |  | a 32 Mbit NOR flash die | 36 | — | [30](dct4/30-tme3/facts.yaml) `TME-3`, [31](dct4/31-tme4/facts.yaml) `TME-4`, [32](dct4/32-dtx3/facts.yaml) `DTX-3`, [1110](dct4/1110-rh69/facts.yaml) `RH-69` and 32 more |
 | 64 Mbit NOR | `dct4` |  |  | a 64 Mbit NOR flash die | 43 | — | [610](dct4/610-tfe4/facts.yaml) `TFE-4`, [616](dct4/616-rv1/facts.yaml) `RV-1`, [810](dct4/810-tfe4r/facts.yaml) `TFE-4R`, [2112](dct4/2112-rh57/facts.yaml) `RH-57` and 39 more |
 | 128 Mbit NOR | `dct4` |  |  | a 128 Mbit NOR flash die | 35 | — | [2680 slide](dct4/2680-slide-rm392/facts.yaml) `RM-392`, [2680 slide](dct4/2680-slide-rm393/facts.yaml) `RM-393`, [2680 slide](dct4/2680-slide-rm500/facts.yaml) `RM-500`, [3230](dct4/3230-rm51/facts.yaml) `RM-51` and 31 more |
 | 256 Mbit NOR | `dct4` |  |  | a 256 Mbit NOR flash die or pair | 6 | — | [2330 classic](dct4/2330-classic-rm512/facts.yaml) `RM-512`, [2330 classic](dct4/2330-classic-rm513/facts.yaml) `RM-513`, [2865](dct4/2865-rm193/facts.yaml) `RM-193`, [3152](dct4/3152-rm61/facts.yaml) `RM-61` and 2 more |
@@ -402,7 +402,7 @@ In the tables, *Carried by* links four product types and counts the rest (the wh
 | 64 Mbit NOR + 16 Mbit PSRAM combo | `dct4` |  |  | a combo package | 2 | — | [6015](dct4/6015-rh55/facts.yaml) `RH-55`, [6030b](dct4/6030b-rm225/facts.yaml) `RM-225` |
 | 128 Mbit NOR + 8 Mbit SRAM combo | `dct4` |  | 4341445, 4341501 | a combo package (the 6220's and the 6610i's) | 11 | — | [3105](dct4/3105-rh48/facts.yaml) `RH-48`, [3300b](dct4/3300b-nem2/facts.yaml) `NEM-2`, [6108](dct4/6108-rh4/facts.yaml) `RH-4`, [6220](dct4/6220-rh20/facts.yaml) `RH-20` and 7 more |
 | 128 Mbit NOR + 16 Mbit UtRAM combo | `dct4` |  | 4347029, 4347043 | a combo package (the 6220's from hardware id 0913; the later alternative on the 7250 and the 7250i, by bulletin; the 3220's under its own code) | 15 | — | [3125](dct4/3125-rh61/facts.yaml) `RH-61`, [3205](dct4/3205-rm11/facts.yaml) `RM-11`, [3220](dct4/3220-rh37/facts.yaml) `RH-37`, [3220b](dct4/3220b-rh49/facts.yaml) `RH-49` and 11 more |
-| 128 Mbit NOR + 16 Mbit PSRAM combo | `dct4` |  |  | a combo package | 18 | — | [1600](dct4/1600-rh64/facts.yaml) `RH-64`, [1600b](dct4/1600b-rh65/facts.yaml) `RH-65`, [2366i](dct4/2366i-rm155/facts.yaml) `RM-155`, [2610](dct4/2610-rh86/facts.yaml) `RH-86` and 14 more |
+| 128 Mbit NOR + 16 Mbit PSRAM combo | `dct4` |  |  | a combo package | 17 | — | [1600b](dct4/1600b-rh65/facts.yaml) `RH-65`, [2366i](dct4/2366i-rm155/facts.yaml) `RM-155`, [2610](dct4/2610-rh86/facts.yaml) `RH-86`, [2610](dct4/2610-rh87/facts.yaml) `RH-87` and 13 more |
 | 256 Mbit NOR + 32 Mbit PSRAM combo | `dct4` |  |  | a combo package | 23 | — | [1680 classic](dct4/1680-classic-rm394/facts.yaml) `RM-394`, [1680 classic](dct4/1680-classic-rm395/facts.yaml) `RM-395`, [1680 classic](dct4/1680-classic-rm490/facts.yaml) `RM-490`, [1681 classic](dct4/1681-classic-rh118/facts.yaml) `RH-118` and 19 more |
 | SDRAM | `dct4` `bb5` | K4M28163PF, K4M51163PE, MT48H4M16LF, K4S64163 |  | external synchronous DRAM (TIKU, WD2 and the OMAP side on DCT-4; the application engine and the first RAP engines on BB5): 8 or 16 MiB by the DCT-4 images | 81 | — | [2865](dct4/2865-rm193/facts.yaml) `RM-193`, [3152](dct4/3152-rm61/facts.yaml) `RM-61`, [3155](dct4/3155-rm41/facts.yaml) `RM-41`, [3230](dct4/3230-rm51/facts.yaml) `RM-51` and 77 more |
 | NAND flash | `dct4` `bb5` | TH58MBG04G1XG, KAK13N006C |  | NAND flash beside the NOR: the user drive of the TIKU phones and the later Series 40 phones; on BB5 the application engine's boot and file store beside the cellular engine's NOR | 71 | — | [6111](dct4/6111-rm82/facts.yaml) `RM-82`, [6170](dct4/6170-rm47/facts.yaml) `RM-47`, [6170b](dct4/6170b-rm48/facts.yaml) `RM-48`, [6230](dct4/6230-rh12/facts.yaml) `RH-12` and 67 more |
@@ -548,7 +548,7 @@ In the tables, *Carried by* links four product types and counts the rest (the wh
 | Item | Generation | Also printed | Nokia codes | What it is | Product types | Its own processor | Carried by |
 |---|---|---|---|---|---:|---|---|
 | RPM960 IrDA transceiver | `dct4` | RPM960-H7E3A, RPM960-H14E3A |  | an IrDA transceiver module on the SoC's IR block | 18 | — | [3200](dct4/3200-rh30/facts.yaml) `RH-30`, [3200](dct4/3200-rh31/facts.yaml) `RH-31`, [6020](dct4/6020-rm30/facts.yaml) `RM-30`, [6020b](dct4/6020b-rm31/facts.yaml) `RM-31` and 14 more |
-| other IrDA transceivers (TFDU5102, CIM-50M5A, TFBS5607) | `dct3` `dct4` `bb5` | TFDU5102, TFDU5103, CIM-50M5A, CIM-51M5, CIM-93M4, TFBS5607 |  | IrDA transceiver modules of other makers | 72 | — | [3230](dct4/3230-rm51/facts.yaml) `RM-51`, [3600](dct4/3600-nhm10/facts.yaml) `NHM-10`, [3650](dct4/3650-nhl8/facts.yaml) `NHL-8`, [5100](dct4/5100-npm6/facts.yaml) `NPM-6` and 68 more |
+| other IrDA transceivers (TFDU5102, CIM-50M5A, TFBS5607) | `dct3` `dct4` `bb5` | TFDU5102, TFDU5103, CIM-50M5A, CIM-51M5, CIM-93M4, TFBS5607 |  | IrDA transceiver modules of other makers | 73 | — | [3230](dct4/3230-rm51/facts.yaml) `RM-51`, [3600](dct4/3600-nhm10/facts.yaml) `NHM-10`, [3650](dct4/3650-nhl8/facts.yaml) `NHL-8`, [5100](dct4/5100-npm6/facts.yaml) `NPM-6` and 69 more |
 
 ### USB
 
@@ -638,11 +638,11 @@ In the tables, *Carried by* links four product types and counts the rest (the wh
 | Item | Generation | Also printed | Nokia codes | What it is | Product types | Its own processor | Carried by |
 |---|---|---|---|---|---:|---|---|
 | BLD-3 | `dct4` |  |  | a battery pack | 5 | — | [3205](dct4/3205-rm11/facts.yaml) `RM-11`, [3300](dct4/3300-nem1/facts.yaml) `NEM-1`, [6610i](dct4/6610i-rm37/facts.yaml) `RM-37`, [7250](dct4/7250-nhl4j/facts.yaml) `NHL-4J` and 1 more |
-| BL-5C | `dct4` `bb5` |  |  | a battery pack | 56 | — | [1100](dct4/1100-rh18/facts.yaml) `RH-18`, [1112](dct4/1112-rh92/facts.yaml) `RH-92`, [1650](dct4/1650-rm305/facts.yaml) `RM-305`, [2118](dct4/2118-rh77/facts.yaml) `RH-77` and 52 more |
+| BL-5C | `dct4` `bb5` |  |  | a battery pack | 57 | — | [1100](dct4/1100-rh18/facts.yaml) `RH-18`, [1112](dct4/1112-rh92/facts.yaml) `RH-92`, [1600](dct4/1600-rh64/facts.yaml) `RH-64`, [1650](dct4/1650-rm305/facts.yaml) `RM-305` and 53 more |
 | BL-4C | `dct4` `bb5` |  |  | a battery pack | 21 | — | [1202](dct4/1202-rh112/facts.yaml) `RH-112`, [2220 slide](dct4/2220-slide-rm591/facts.yaml) `RM-591`, [2690](bb5/2690-rm635/facts.yaml) `RM-635`, [3500 classic](bb5/3500-classic-rm272/facts.yaml) `RM-272` and 17 more |
 | BLC-2 | `dct4` |  |  | a battery pack | 6 | — | [2220](dct4/2220-rh40/facts.yaml) `RH-40`, [2260](dct4/2260-rh41/facts.yaml) `RH-41`, [3360](dct4/3360-npw1pa/facts.yaml) `NPW-1PA`, [3586](dct4/3586-rh44/facts.yaml) `RH-44` and 2 more |
 | BL-6C | `dct4` `bb5` |  |  | a battery pack | 9 | — | [3152](dct4/3152-rm61/facts.yaml) `RM-61`, [3155](dct4/3155-rm41/facts.yaml) `RM-41`, [6012](dct4/6012-rm20/facts.yaml) `RM-20`, [6235](dct4/6235-rm60/facts.yaml) `RM-60` and 5 more |
-| BL-5B | `dct4` `bb5` |  |  | a battery pack | 18 | — | [3220](dct4/3220-rh37/facts.yaml) `RH-37`, [3220b](dct4/3220b-rh49/facts.yaml) `RH-49`, [3230](dct4/3230-rm51/facts.yaml) `RM-51`, [5140](dct4/5140-npl5/facts.yaml) `NPL-5` and 14 more |
+| BL-5B | `dct4` `bb5` |  |  | a battery pack | 19 | — | [3220](dct4/3220-rh37/facts.yaml) `RH-37`, [3220b](dct4/3220b-rh49/facts.yaml) `RH-49`, [3230](dct4/3230-rm51/facts.yaml) `RM-51`, [5140](dct4/5140-npl5/facts.yaml) `NPL-5` and 15 more |
 | BL-4B | `dct4` `bb5` |  |  | a battery pack | 7 | — | [2660](dct4/2660-rm292/facts.yaml) `RM-292`, [6111](dct4/6111-rm82/facts.yaml) `RM-82`, [7370](bb5/7370-rm70/facts.yaml) `RM-70`, [7373](bb5/7373-rm209/facts.yaml) `RM-209` and 3 more |
 | BLB-2 | `dct4` |  |  | a battery pack | 3 | — | [6340](dct4/6340-npm2nx/facts.yaml) `NPM-2NX`, [7650](dct4/7650-nhl2na/facts.yaml) `NHL-2NA`, [8310](dct4/8310-nhm7/facts.yaml) `NHM-7` |
 | BMC-3 | `dct4` |  |  | a battery pack | 3 | — | [2220](dct4/2220-rh40/facts.yaml) `RH-40`, [2260](dct4/2260-rh41/facts.yaml) `RH-41`, [3360](dct4/3360-npw1pa/facts.yaml) `NPW-1PA` |
@@ -985,7 +985,7 @@ With builds read, and alone in their combination:
 | 1 | TIKUEDGE v1.x / TIKUEDGE v2.0 | UEMEK | a Helgo the documents do not version | 128 Mbit NOR / SDRAM / NAND flash | colour 208 x 208 / a panel on the 8-bit parallel display interface (DIF) | S40 2nd | [6230i](dct4/6230i-rm72/facts.yaml) `RM-72` |
 | 1 | TIKUEDGE v1.x / TIKUEDGE v2.0 | [U] | [U] | [U] | [U] | S40 2nd | [6230i](dct4/6230i-rm73/facts.yaml) `RM-73` |
 | 1 | TIKUEDGE v2.0 | UEMEK | HELGO85 / HELGO86 (EDGE) | 128 Mbit NOR / SDRAM / NAND flash | colour 208 x 104 | S40 2nd | [7380](dct4/7380-rm111/facts.yaml) `RM-111` |
-| 1 | UPP2M v2.x | UEMCLite (LITTI, Liteplus) | Hugin+ (PMB3258) | 32 Mbit NOR | colour 96 x 68 (98 x 70 glass) | S30 | [2310](dct4/2310-rm189/facts.yaml) `RM-189` |
+| 1 | UPP2M v2.x | UEMCLite (LITTI, Liteplus) | Hugin+ (PMB3258) | 128 Mbit NOR + 16 Mbit PSRAM combo | colour 96 x 68 (98 x 70 glass) | S30 | [1600b](dct4/1600b-rh65/facts.yaml) `RH-65` |
 | 1 | UPP4M v3 | UEMCLite (LITTI, Liteplus) | Hugin+ (PMB3258) | 128 Mbit NOR + 16 Mbit PSRAM combo | colour 128 x 128 (130 x 130 glass) | S40 2nd | [6030](dct4/6030-rm74/facts.yaml) `RM-74` |
 | 1 | UPP4M v3 | UEMCLite (LITTI, Liteplus) | Hugin+ (PMB3258) | 64 Mbit NOR + 16 Mbit PSRAM combo | colour 128 x 128 (130 x 130 glass) | S40 2nd | [6030b](dct4/6030b-rm225/facts.yaml) `RM-225` |
 | 1 | UPP4M v3 | UEMCLite (LITTI, Liteplus) | [U] | 128 Mbit NOR | colour 128 x 160 (132 x 162 glass) | S40 2nd | [6060](dct4/6060-rh97/facts.yaml) `RH-97` |
@@ -1501,7 +1501,7 @@ DCT-4 library's shelves alone, with no document read, so it is a row of the last
 
 <!-- @generated begin overview-open: `cargo xtask catalog gen` -->
 
-Questions in the products' files: 401 open (154 close by census, 55 close by documents, 103 close by firmware, 89 close by hardware), 41 of them narrowed by the census; 15 answered. Conflicts kept, both statements each: 153 of the record with the documents, 77 of the images with the record or the documents, 100 of Nokia's documents with each other.
+Questions in the products' files: 401 open (154 close by census, 55 close by documents, 103 close by firmware, 89 close by hardware), 41 of them narrowed by the census; 15 answered. Conflicts kept, both statements each: 153 of the record with the documents, 77 of the images with the record or the documents, 101 of Nokia's documents with each other.
 <!-- @generated end overview-open -->
 
 Beyond the table, the questions that cross product types:

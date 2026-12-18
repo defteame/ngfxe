@@ -545,7 +545,7 @@ end
 # The settings (one note: Show, then Save), the clock, then the message's note at the idle screen (notified once the
 # clock is set: `args-rh37`) and the message (Show: the centre key), once its slide has played.
 [scenario.mms-in]
-args-rh37 = ["--net", "gprs=1,internet=operator", "--mms-in", "5500M:+15551234:Hello from the network:{scene}"]
+args-rh37 = ["--net", "gprs=1,internet=operator", "--mms-in", "5500M:+15551234:Hello from the network:{scene}", "--net", "time=off"]
 script-rh37 = """
 screen idle region={softkeys} settle=100M timeout=1500M
 screen received settle=30M timeout=2500M new
@@ -693,6 +693,44 @@ key select
 wait 130M
 key end
 screen clk-idle region={softkeys} new
+"""
+# net-time-ask: Settings > Time and date settings > Auto-update of date & time, the third item, to Confirm first: the
+# list of values opens on On, ngfxe's factory's; then the idle. net-time-end: switched off, its memory written.
+# net-time-yes: the phone's question answered. time-date: the Time and date list, whose first row is the clock.
+net-time-ask-rh37 = """
+key select
+screen menu new
+key down*3
+key select
+screen settings new
+key down*6
+key select
+wait 60M
+key down*2
+key select
+screen au-values new
+key down
+screen au-ask new
+key select
+wait 100M
+key end
+screen idle-au region={softkeys} new
+"""
+net-time-end-rh37 = """
+key power hold=40M
+off timeout=1000M
+"""
+net-time-yes-rh37 = """
+key select
+"""
+time-date-rh37 = """
+key select
+screen menu new
+key down*3
+key select
+screen settings new
+key down*6
+key select
 """
 # welcome: the operator's settings saved (as in browser-home)
 welcome-rh37 = """

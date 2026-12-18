@@ -99,6 +99,8 @@ pub struct Opfs {
 struct Opening {
     promise: Promise,
     _file: FileSystemFileHandle,
+    /// The storage worker owns this handle until it reports the append and closes the file.
+    appending: bool,
 }
 
 /// How long an access handle is waited for before the request is given up (a request the browser never answers would
@@ -145,24 +147,36 @@ impl Opfs {
         }
     }
 
-    /// One request for `path`'s handle ([`Self::handle`]); when refused, whether another context holds the file
-    /// (`NoModificationAllowedError`).
-    async fn ask(&self, path: &str, create: bool) -> Result<Option<SyncFile>, (String, bool)> {
+    /// Join the current operation or start an open. A lookup may yield to another caller.
+    async fn opening(&self, path: &str, create: bool) -> Result<Option<(Opening, Share)>, String> {
         let joined = self.owners.borrow_mut().join(path);
-        let (opening, share) = match joined {
-            Some(j) => j,
-            None => {
-                let fh = match Store::file(&self.root, path, create).await {
-                    Ok(fh) => fh,
-                    Err(e) if create => return Err((e, false)),
-                    Err(_) => return Ok(None),
-                };
-                // looked up: a handle someone asked for meanwhile is shared, else this one is asked for now
-                self.owners.borrow_mut().claim(path, || Opening {
-                    promise: fh.create_sync_access_handle(),
-                    _file: fh.clone(),
-                })
+        if joined.is_some() {
+            return Ok(joined);
+        }
+        let fh = match Store::file(&self.root, path, create).await {
+            Ok(fh) => fh,
+            Err(e) if create => return Err(e),
+            Err(_) => return Ok(None),
+        };
+        Ok(Some(self.owners.borrow_mut().claim(path, || Opening {
+            promise: fh.create_sync_access_handle(),
+            _file: fh,
+            appending: false,
+        })))
+    }
+
+    /// One request for `path`'s handle. Only an open refused by another context may be retried.
+    async fn ask(&self, path: &str, create: bool) -> Result<Option<SyncFile>, (String, bool)> {
+        let (opening, share) = loop {
+            let Some((opening, share)) = self.opening(path, create).await.map_err(|e| (e, false))? else {
+                return Ok(None);
+            };
+            if !opening.appending {
+                break (opening, share);
             }
+            // The appender alone receives the outcome. A reader opens the file as it stands afterwards.
+            let _ = JsFuture::from(opening.promise).await;
+            self.owners.borrow_mut().finished(&share);
         };
         let answer = answer_within(&opening.promise, ANSWER_MS).await;
         let h = match answer {
@@ -201,6 +215,52 @@ impl Opfs {
                     .is_some_and(|n| n == "NoModificationAllowedError");
                 Err((format!("{path}: {}", js_err(&e)), held))
             }
+        }
+    }
+
+    /// Append on the storage worker. False means the caller still owns the bytes and must do
+    /// the append locally. An issued write is never repeated after an uncertain outcome.
+    async fn try_append(&self, path: &str, bytes: &[u8]) -> Result<bool, String> {
+        let until = self.started + LETTING_GO_MS;
+        loop {
+            let Some(send) = Reflect::get(&js_sys::global(), &"ngfxeAppend".into())
+                .ok()
+                .and_then(|h| h.dyn_into::<Function>().ok())
+            else {
+                return Ok(false);
+            };
+            if self.owners.borrow().users(path) != 0 {
+                return Ok(false);
+            }
+            let file = Store::file(&self.root, path, true).await?;
+            // From this second check through dispatch and reservation there is no yield. Never
+            // compete with a local file that was opened while the browser looked up the path.
+            if self.owners.borrow().users(path) != 0 {
+                return Ok(false);
+            }
+            let answer = send
+                .call3(&JsValue::UNDEFINED, &file, &Uint8Array::from(bytes), &ANSWER_MS.into())
+                .map_err(|e| js_err(&e))?;
+            if answer.is_undefined() {
+                return Ok(false);
+            }
+            let promise = answer.dyn_into::<Promise>().map_err(|_| "invalid append request")?;
+            let (job, share) = self.owners.borrow_mut().claim(path, || Opening {
+                promise,
+                _file: file,
+                appending: true,
+            });
+            let result = JsFuture::from(job.promise).await;
+            self.owners.borrow_mut().finished(&share);
+            let Err(e) = result else { return Ok(true) };
+            let flag = |name: &str| Reflect::get(&e, &name.into()).ok().and_then(|v| v.as_bool()) == Some(true);
+            if !flag("opening") {
+                return Err(js_err(&e));
+            }
+            if !flag("held") || js_sys::Date::now() >= until {
+                return Err(format!("{path}: {}", js_err(&e)));
+            }
+            sleep_ms(25).await;
         }
     }
 
@@ -752,6 +812,34 @@ impl Store {
         }
     }
 
+    /// A file's first `n` bytes (all of it where it is shorter); `None` when it does not exist. In OPFS a file no
+    /// handle of this core holds is read that far through its `File` and no further (a snapshot's head, among a
+    /// folder's snapshots of megabytes each); else as [`Store::read`] reads it, then cut.
+    ///
+    /// # Errors
+    /// It exists and does not read.
+    pub async fn head(&self, path: &str, n: usize) -> Result<Option<Vec<u8>>, String> {
+        if let Store::Opfs(o) = self
+            && o.owners.borrow().users(path) == 0
+        {
+            let Ok(fh) = Store::file(&o.root, path, false).await else {
+                return Ok(None);
+            };
+            let file: web_sys::File = JsFuture::from(fh.get_file())
+                .await
+                .map_err(|e| js_err(&e))?
+                .dyn_into()
+                .map_err(|_| "not a file".to_owned())?;
+            let part = file.slice_with_f64_and_f64(0.0, n as f64).map_err(|e| js_err(&e))?;
+            let buf = JsFuture::from(part.array_buffer()).await.map_err(|e| js_err(&e))?;
+            return Ok(Some(Uint8Array::new(&buf).to_vec()));
+        }
+        Ok(self.read(path).await?.map(|mut b| {
+            b.truncate(n);
+            b
+        }))
+    }
+
     /// Writes `bytes` as the whole of `path` (folders made as needed), all at once.
     ///
     /// # Errors
@@ -833,11 +921,39 @@ impl Store {
         })
     }
 
+    /// Adds `bytes` to the file `path` at `at`, where the eight bytes before them are `after`; what lay there of a write that was
+    /// cut short goes.
+    ///
+    /// # Errors
+    /// The storage's, and a file that is not the one they were made for.
+    pub async fn add(&self, path: &str, (at, after): (u64, u64), bytes: &[u8]) -> Result<(), String> {
+        let f = self
+            .open_existing(path)
+            .await
+            .ok_or_else(|| format!("{path}: not there"))?;
+        let before = f.read_at(at.saturating_sub(8), 8).map(|b| b == after.to_le_bytes());
+        let r = match before {
+            Ok(true) => f
+                .truncate(at)
+                .and_then(|()| f.write_at(at, bytes))
+                .and_then(|()| f.flush()),
+            Ok(false) => Err(format!("{path}: another file than it was")),
+            Err(e) => Err(e),
+        };
+        f.close();
+        r
+    }
+
     /// Appends `bytes` to `path` (made when missing).
     ///
     /// # Errors
     /// The storage's.
     pub async fn append(&self, path: &str, bytes: &[u8]) -> Result<(), String> {
+        if let Store::Opfs(o) = self
+            && o.try_append(path, bytes).await?
+        {
+            return Ok(());
+        }
         let f = self.open(path).await?;
         let r = f.size().and_then(|n| f.write_at(n, bytes)).and_then(|()| f.flush());
         f.close();
@@ -932,13 +1048,34 @@ impl Store {
 
     /// A file's bytes through its `File` (no handle).
     async fn bytes_of(fh: &FileSystemFileHandle) -> Result<Vec<u8>, String> {
-        let file: web_sys::File = JsFuture::from(fh.get_file())
-            .await
-            .map_err(|e| js_err(&e))?
-            .dyn_into()
-            .map_err(|_| "not a file".to_owned())?;
+        let file = Self::file_of(fh).await?;
         let buf = JsFuture::from(file.array_buffer()).await.map_err(|e| js_err(&e))?;
         Ok(Uint8Array::new(&buf).to_vec())
+    }
+
+    /// The `File` of a handle.
+    async fn file_of(fh: &FileSystemFileHandle) -> Result<web_sys::File, String> {
+        let file = JsFuture::from(fh.get_file()).await.map_err(|e| js_err(&e))?;
+        file.dyn_into().map_err(|_| "not a file".to_owned())
+    }
+
+    /// The first `n` bytes of a file, fewer where it is shorter, and its whole length, with no handle asked for and the rest not
+    /// read (OPFS); `None` where there is none.
+    ///
+    /// # Errors
+    /// The storage's.
+    pub async fn read_head(&self, path: &str, n: usize) -> Result<Option<(Vec<u8>, u64)>, String> {
+        let Store::Opfs(o) = self else {
+            let all = self.read(path).await?;
+            return Ok(all.map(|b| (b.get(..n).unwrap_or(&b).to_vec(), b.len() as u64)));
+        };
+        let Ok(fh) = Store::file(&o.root, path, false).await else {
+            return Ok(None);
+        };
+        let file = Self::file_of(&fh).await?;
+        let head = file.slice_with_f64_and_f64(0.0, n as f64).map_err(|e| js_err(&e))?;
+        let buf = JsFuture::from(head.array_buffer()).await.map_err(|e| js_err(&e))?;
+        Ok(Some((Uint8Array::new(&buf).to_vec(), file.size() as u64)))
     }
 
     /// An open file that already exists (in OPFS, shared if open); `None` when it does not, or cannot be opened.
@@ -1379,6 +1516,32 @@ impl SyncFile {
                     .map_err(|e| js_err(&e))
             }
             SyncFile::Memory { .. } => Ok(()),
+        }
+    }
+
+    /// Its `n` bytes from `at` on, fewer where it ends before.
+    ///
+    /// # Errors
+    /// The storage's.
+    pub fn read_at(&self, at: u64, n: usize) -> Result<Vec<u8>, String> {
+        let part = |all: &[u8]| {
+            let rest = usize::try_from(at)
+                .ok()
+                .and_then(|at| all.get(at..))
+                .unwrap_or_default();
+            rest.get(..n).unwrap_or(rest).to_vec()
+        };
+        match self {
+            SyncFile::Opfs(f) => {
+                let mut b = vec![0u8; n];
+                let o = FileSystemReadWriteOptions::new();
+                o.set_at(at as f64);
+                let got = f.handle.read_with_u8_array_and_options(&mut b, &o);
+                b.truncate(got.map_err(|e| js_err(&e))? as usize);
+                Ok(b)
+            }
+            SyncFile::Idb(f) => Ok(part(&f.data.borrow())),
+            SyncFile::Memory { store, path } => Ok(part(&store.get(path).unwrap_or_default())),
         }
     }
 

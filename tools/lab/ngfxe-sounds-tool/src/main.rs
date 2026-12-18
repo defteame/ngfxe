@@ -7,7 +7,7 @@
 //! SHA-256, the decodings the machine takes, its far end's frames). `cargo xtask sounds build` runs it.
 //!
 //! ```text
-//! ngfxe-sounds-tool build --sources DIR [--only ID,...] [--check]
+//! ngfxe-sounds-tool build --sources DIR [--only ID,...] [--check] [--extends EARLIER]
 //! ngfxe-sounds-tool codecs --fr DIR --amr DIR --amr-decoder EXE
 //! ngfxe-sounds-tool digests [--sounds DIR]
 //! ngfxe-sounds-tool decode FILE --rate R --channels C --out RAW
@@ -26,6 +26,13 @@
 //! made of the manifest (CREDITS.md and the set's Rust) is xtask's, which `sounds build` makes after it. ffmpeg is
 //! NGFXE_FFMPEG, else the one on PATH: a re-making with another version of it may differ (the sources' MP3 decoding and
 //! the resampling are its), and says so.
+//!
+//! **`--extends EARLIER`** makes a set that only adds to the earlier one, whose manifest EARLIER is (its `sounds.yaml`,
+//! or the `sounds.json` it was before, as the assets' history holds it): the new manifest names it in `extends` and its
+//! identity's JSON (`Manifest::identity`, the old JSON's bytes as they were) is kept in the folder's `history/`, by its
+//! SHA-256, so a replay log that names the earlier set still replays. Every write checks each set
+//! the manifest extends against its kept bytes, and refuses to write when one of its files changed or went
+//! (`ngfxe_sounds::manifest::additions_only`).
 //!
 //! **codecs** holds the two encoders' frames to the 3GPP material (outside the repository: `NGFXE_ORACLE_FR`,
 //! `NGFXE_ORACLE_AMR`, and 26.073's reference decoder built out of tree): libgsm's parameters for 46.010's
@@ -75,13 +82,13 @@ fn main() -> ExitCode {
 
 /// Each command's options.
 const OPTIONS: [(&str, &[&str]); 4] = [
-    ("build", &["--sources", "--only", "--check"]),
+    ("build", &["--sources", "--only", "--check", "--extends"]),
     ("codecs", &["--fr", "--amr", "--amr-decoder"]),
     ("digests", &["--sounds"]),
     ("decode", &["--rate", "--channels", "--out"]),
 ];
 
-const USAGE: &str = "usage: ngfxe-sounds-tool build --sources DIR [--only ID,...] [--check]
+const USAGE: &str = "usage: ngfxe-sounds-tool build --sources DIR [--only ID,...] [--check] [--extends EARLIER]
        ngfxe-sounds-tool codecs --fr DIR --amr DIR --amr-decoder EXE
        ngfxe-sounds-tool digests [--sounds DIR]
        ngfxe-sounds-tool decode FILE --rate R --channels C --out RAW";
@@ -115,6 +122,7 @@ fn run(args: &[String]) -> Result<bool> {
                 Path::new(sources),
                 &only,
                 args.iter().any(|a| a == "--check"),
+                value(args, "--extends").map(Path::new),
             )
         }
         Some("decode") => {
@@ -295,7 +303,7 @@ fn make(m: &Manifest, item: &Item, sources: &Path, ff: &ffmpeg::Ffmpeg) -> Resul
         for &codec in &r.frames {
             let (bytes, count) = match codec {
                 Codec::Fr => frames::fr(ff, &pcm8)?,
-                Codec::Amr12_2 => frames::amr122(ff, &pcm8)?,
+                Codec::Amr12_2 | Codec::Amr10_2 | Codec::Amr7_95 | Codec::Amr4_75 => frames::amr(ff, &pcm8, codec)?,
             };
             frames.push((
                 Frames {
@@ -318,8 +326,9 @@ fn make(m: &Manifest, item: &Item, sources: &Path, ff: &ffmpeg::Ffmpeg) -> Resul
     })
 }
 
-/// `build`: every item (or `only`'s) made again; with `check` compared, else written — the files and the manifest.
-fn build(root: &Path, sources: &Path, only: &[String], check: bool) -> Result<bool> {
+/// `build`: every item (or `only`'s) made again; with `check` compared, else written — the files and the manifest,
+/// which also extends the set whose manifest `extends` is, when given.
+fn build(root: &Path, sources: &Path, only: &[String], check: bool, extends: Option<&Path>) -> Result<bool> {
     let dir = root.join(DIR);
     let mpath = dir.join(MANIFEST);
     let text = std::fs::read_to_string(&mpath).with_context(|| format!("cannot read {}", mpath.display()))?;
@@ -393,6 +402,28 @@ fn build(root: &Path, sources: &Path, only: &[String], check: bool) -> Result<bo
         );
         return Ok(differ == 0);
     }
+    if let Some(earlier) = extends {
+        let text = std::fs::read_to_string(earlier).with_context(|| format!("cannot read {}", earlier.display()))?;
+        // the earlier set's identity: the JSON it was written as, kept as it is, or the YAML's records as JSON
+        let (before, identity) = if text.trim_start().starts_with('{') {
+            let m = Manifest::from_identity(&text).map_err(|e| anyhow!("{}: {e}", earlier.display()))?;
+            (m, text)
+        } else {
+            let m = Manifest::parse(&text).map_err(|e| anyhow!("{}: {e}", earlier.display()))?;
+            let identity = m.identity();
+            (m, identity)
+        };
+        let sha = ngfxe_digest::sha256_hex(identity.as_bytes()).to_string();
+        let history = dir.join(manifest::HISTORY);
+        std::fs::create_dir_all(&history)?;
+        std::fs::write(history.join(format!("{sha}.json")), identity.as_bytes())?;
+        for e in before.extends.iter().chain([&sha]) {
+            if !m.extends.contains(e) {
+                m.extends.push(e.clone());
+            }
+        }
+    }
+    extended(&dir, &m)?;
     std::fs::write(&mpath, m.text())?;
     let total: u64 = m
         .items
@@ -406,9 +437,28 @@ fn build(root: &Path, sources: &Path, only: &[String], check: bool) -> Result<bo
     Ok(true)
 }
 
+/// Holds the manifest `m` to every set it extends: each earlier manifest kept in `dir`'s history by its SHA-256, and
+/// each of its files still in `m` unchanged. Refuses (before anything is written) a set that changed or dropped one.
+fn extended(dir: &Path, m: &Manifest) -> Result<()> {
+    for sha in &m.extends {
+        let path = dir.join(manifest::HISTORY).join(format!("{sha}.json"));
+        let bytes =
+            std::fs::read(&path).with_context(|| format!("the set extends {sha}: cannot read {}", path.display()))?;
+        if ngfxe_digest::sha256_hex(&bytes).to_string() != *sha {
+            bail!("{}: its SHA-256 is not its name", path.display());
+        }
+        let earlier =
+            Manifest::from_identity(std::str::from_utf8(&bytes)?).map_err(|e| anyhow!("{}: {e}", path.display()))?;
+        manifest::additions_only(&earlier, m)
+            .map_err(|why| anyhow!("the set extends {sha} and only adds to it, so it cannot be written: {why}"))?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
-    use super::run;
+    use super::{extended, run};
+    use ngfxe_sounds::manifest::{HISTORY, Manifest};
 
     fn args(words: &[&str]) -> Vec<String> {
         words.iter().map(|w| (*w).to_owned()).collect()
@@ -424,5 +474,60 @@ mod tests {
         let e = run(&args(&["build", "--sources", "--check"])).unwrap_err().to_string();
         assert_eq!(e, "build needs --sources DIR");
         assert!(run(&args(&["digests", "--sound", "Z:/none"])).is_err());
+    }
+
+    /// A manifest that extends an earlier set is written only when it holds every file of it unchanged: a file added
+    /// passes; a file changed, or the earlier manifest missing or not its name's, is refused.
+    #[test]
+    fn a_set_that_extends_an_earlier_one_must_only_add_to_it() {
+        let root = ngfxe_testkit::corpus::repo_root();
+        let text = std::fs::read_to_string(root.join(ngfxe_sounds::DIR).join(ngfxe_sounds::MANIFEST)).unwrap();
+        let mut earlier = Manifest::parse(&text).unwrap();
+        earlier.extends.clear();
+        let bytes = earlier.identity().into_bytes();
+        let sha = ngfxe_digest::sha256_hex(&bytes).to_string();
+        let tmp = ngfxe_testkit::scratch::TempDir::new("sounds-extends").unwrap();
+        let dir = tmp.path();
+        let now = |f: fn(&mut Manifest)| {
+            let mut m = earlier.clone();
+            m.extends = vec![sha.clone()];
+            f(&mut m);
+            m
+        };
+        // the earlier manifest not kept: refused
+        assert!(extended(dir, &now(|_| {})).is_err());
+        std::fs::create_dir_all(dir.join(HISTORY)).unwrap();
+        std::fs::write(dir.join(HISTORY).join(format!("{sha}.json")), &bytes).unwrap();
+        // only additions: written
+        extended(dir, &now(|_| {})).unwrap();
+        extended(
+            dir,
+            &now(|m| {
+                let mut more = m.items[0].clone();
+                more.id = String::from("calls/more");
+                more.file = String::from("calls/more.opus");
+                m.items.push(more);
+            }),
+        )
+        .unwrap();
+        // a file changed, or gone: refused, by its file
+        let e = extended(dir, &now(|m| m.items[0].sha256 = "11".repeat(32)))
+            .unwrap_err()
+            .to_string();
+        assert!(e.contains("only adds to it, so it cannot be written"), "{e}");
+        assert!(e.contains(&earlier.items[0].file), "{e}");
+        assert!(
+            extended(
+                dir,
+                &now(|m| {
+                    m.items.remove(0);
+                })
+            )
+            .is_err()
+        );
+        // the kept manifest not its name's: refused
+        std::fs::write(dir.join(HISTORY).join(format!("{sha}.json")), b"{}").unwrap();
+        let e = extended(dir, &now(|_| {})).unwrap_err().to_string();
+        assert!(e.contains("its SHA-256 is not its name"), "{e}");
     }
 }

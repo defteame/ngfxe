@@ -3,6 +3,7 @@
 // depends on another slice's code or on the store.
 
 import type { StoreApi } from "zustand/vanilla";
+import type { NewCardChoice } from "../model/files/memoryCard";
 
 import type {
   SkinChecked,
@@ -25,6 +26,7 @@ import type {
   CoreInfo,
   Download,
   FilesExport,
+  NewMemoryCard,
   PersonalData,
   PersonalFound,
   PersonalList,
@@ -142,6 +144,8 @@ export interface Message {
 export interface PhoneSession {
   /** Its row in the library. */
   key: string;
+  /** Switched off for a change of its memory card, to start again after it: its state says *Off*, not *Starting*. */
+  off?: boolean;
   /** The options it runs with. */
   options: PhoneOptions;
   /** What its camera and microphone started with: what decides which of their changes it takes at once
@@ -176,6 +180,12 @@ export interface PhoneSession {
   /** An identified accessory pulled out of the Pop-Port that the phone has not noticed yet: it does at its next key
    *  press (`../model/options/connectorWords.ts`'s `POP_PORT_PULLED`). */
   popPortPulled?: boolean;
+  /** *Switch on or off* pressed while the phone is on: the machine's time then (ms), kept until the phone is off, or
+   *  until [[SWITCH_OFF_MS]] of its time went by without that (`pressPower`). The phone's state says "Switching off…":
+   *  the core presses once the phone takes it, the start's own hold over, which on some phones is seconds later. */
+  poweringOff?: number | null;
+  /** The phone has been on in this session: off after that, its state says Off (before, it is still starting). */
+  wasOn?: boolean;
 }
 
 /** One decision of the key listener (the test drivers read the last 64). */
@@ -297,6 +307,9 @@ export interface Flow {
   /** The new phone's dialog is open (a firmware image's *Start*) over the page it was asked from, until it is given
    *  up or the phone is made. */
   configuring: boolean;
+  /** The memory card a new phone with a slot starts with, and the files or the image chosen for it in a browser. */
+  card: NewCardChoice;
+  cardFiles: readonly File[];
 }
 
 /** A sheet Home opens over itself: a phone's configuration, or its snapshots. */
@@ -400,6 +413,10 @@ export interface PhonesSlice {
    *  stops it (Stop's dialog); stops it at once when it is not off within [[SWITCH_OFF_MS]] of machine time, or when
    *  the machine stands still (`switchOffWaits`). */
   switchOffAndStop(): Promise<void>;
+  /** *Switch on or off*: the power key pressed by the core, as long and as late as the phone takes it. On a phone that
+   *  is on, its state says "Switching off…" until it is off (`PhoneSession.poweringOff`); otherwise a notice says the
+   *  key is held. */
+  pressPower(): void;
   /** Stop's *Switch off and stop* under way (the dialog says so). */
   switchingOff: boolean;
   /** Stop's *Stop and delete this phone instance*: stops the phone, then, once its files are written (the core
@@ -700,6 +717,13 @@ export interface PersonalSlice {
   forgetPersonal(): void;
 }
 
+/** Files for the memory card of the running phone, and where they go: `files` none where the host's dialog picked them. */
+export interface CardAsk {
+  key: string;
+  folder: PhoneFolder;
+  files?: File[];
+}
+
 /** The slice's fields and actions. A phone's `key` is its row's in the library, or `""` for the running phone. */
 export interface FilesSlice {
   /** Each phone's files something on the page shows, by key. */
@@ -710,6 +734,17 @@ export interface FilesSlice {
   exportOpen: string | null;
   /** The phone *Export phone instance…* is open for (its key). */
   instanceOpen: string | null;
+  /** The phone *Memory card…* is open for (its key). */
+  cardOpen: string | null;
+  /** A card is being made, put in, taken out or saved: one thing at a time. */
+  cardBusy: boolean;
+  /** What is being done to a phone's memory card while it is, in words (`Putting Summer.mp3 on the memory card…`): said
+   *  in *Phone content* while the phone is off for it. */
+  cardDoing: string | null;
+  /** What went wrong with it, said in the dialog. */
+  cardWrong: string | null;
+  /** Files for the memory card of the running phone, waiting for the person to have it switched off and on again for them. */
+  cardAsk: CardAsk | null;
   /** The end of a save, where nothing else on the page says it (a toast does). */
   filesSaid: { text: string; more?: string; left: boolean } | null;
   /** A copy written where the host's save dialog said (*Export outlines as SVG…*), said as a save is, in a toast. */
@@ -725,8 +760,9 @@ export interface FilesSlice {
   /** *Export all content…*: the `lists` of the running phone's personal data read first, then all of it written. */
   exportFiles(key: string, what: FilesExport, lists?: readonly PersonalList[]): Promise<void>;
   cancelFiles(key: string): void;
-  /** Has the running phone delete files (the person was asked). */
-  deleteFiles(files: readonly Listed[]): Promise<void>;
+  /** Deletes files of the phone `key` (`""`, the default: the running phone's), the person asked: the running phone's over its
+   *  cable, a stopped phone's on its memory card as a card reader deletes them. */
+  deleteFiles(files: readonly Listed[], key?: string): Promise<void>;
   /** Adds files to the running phone through its install queue, into a folder of its Gallery or (none) each where the phone
    *  keeps its kind: those given, or those picked in the host's own dialog. */
   addFiles(folder: PhoneFolder | null, files?: File[]): void;
@@ -740,6 +776,21 @@ export interface FilesSlice {
   showExport(key: string | null): void;
   /** *Export phone instance…* of a phone (null: closed). */
   showInstance(key: string | null): void;
+  showCard(key: string | null): void;
+  /** Makes a memory card and puts it into the phone `key`, or the one taken out. A running phone is switched off and on again for
+   *  it, once the card is made; `replace`: the card taken out before may be deleted. What went wrong is said. */
+  insertCard(key: string, card: NewMemoryCard, replace: boolean): Promise<void>;
+  /** Takes its memory card out, in the same way; `replace`: the card taken out before may be deleted. */
+  takeOutCard(key: string, replace: boolean): Promise<void>;
+  /** Saves its memory card as a raw image. */
+  saveCard(key: string): Promise<void>;
+  /** Puts files into a folder of the memory card of the phone `key` (`""`: the running phone): those given, or those picked in the
+   *  host's own dialog, or (`held`) those the host holds already (dropped onto its window). A running phone is switched off and
+   *  on again for it, the person asked first (`cardAsk`). */
+  addToCard(key: string, folder: PhoneFolder, files?: File[], held?: boolean): Promise<void>;
+  /** The person's answer to `cardAsk`: the running phone switched off, the files put on its card, and the phone started again;
+   *  or nothing done. */
+  answerCardAsk(go: boolean): Promise<void>;
   /** Forgets the running phone's files: it closed, or another opened. */
   forgetFiles(): void;
 }
@@ -755,10 +806,12 @@ export type TryStage =
   | { kind: "starting" }
   | { kind: "failed"; failure: TryFailure };
 
-/** A *Try it* under way: its id, the model's name (null: the id names none) and its stage. */
+/** A *Try it* under way: its id, the model's name (null: the id names none), whether the model is still being brought
+ *  up (marked *Early*) and its stage. */
 export interface TryState {
   id: string;
   model: string | null;
+  early: boolean;
   stage: TryStage;
 }
 
@@ -943,8 +996,9 @@ export interface AppState
   message: Message | null;
   /** The last import's report; null before any. */
   report: ImportReport | null;
-  /** The last import of images, for the page that asked: the images it brought (their keys: its model's page lists
-   *  them, lit a moment) and its report (a file not imported says why); null once that page is left. */
+  /** The last import of images, for the page that asked: the images it brought or changed (their keys: its model's
+   *  page lists them, lit a moment; a NAND joining an image changes it) and its report (a file not imported says why);
+   *  null once that page is left, but for Home's going on to the page of a model it brought. */
   lastImport: { added: readonly string[]; report: ImportReport } | null;
   phone: PhoneSession | null;
   /** A phone was closed and the core is still writing its files (a snapshot or a screenshot just taken among them),
@@ -1051,8 +1105,11 @@ export interface AppState
   /** The sound kept whole playing stopped. */
   stopSound(): void;
   /** The running phone started again (a failure's recovery, *Restart now*): from its memory or a snapshot, with new
-   *  options and DSP where given. */
-  restart(from: RestartFrom, change?: { options?: PhoneOptions; dsp?: DspMode }): Promise<void>;
+   *  options and DSP where given. `off`: done while it is switched off. */
+  restart(
+    from: RestartFrom,
+    change?: { options?: PhoneOptions; dsp?: DspMode; off?: () => Promise<void> },
+  ): Promise<void>;
   /** Closes the phone (stopped at once) once its files are saved; `note`: said after the stopped line; `deleting`:
    *  it is deleted once they are (said so, not that it is saved). */
   closePhone(note?: string, deleting?: boolean): void;

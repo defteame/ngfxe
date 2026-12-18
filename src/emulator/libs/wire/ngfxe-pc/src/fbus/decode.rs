@@ -78,8 +78,7 @@ pub fn gsm_number(b: &[u8]) -> String {
 
 pub use ngfxe_phonet::text::GSM7;
 
-/// `septets` characters of packed GSM 7-bit text, fewer when the bytes end first. The network's copy is
-/// `ngfxe_gsm::ie::gsm7_unpack` (ASCII, `'?'` where there is none); `tests/tests/gsm_text.rs` checks the two agree.
+/// `septets` characters of packed GSM 7-bit text, fewer when the bytes end first.
 #[must_use]
 pub fn unpack_gsm7(b: &[u8], septets: usize) -> String {
     let table: Vec<char> = GSM7.chars().collect();

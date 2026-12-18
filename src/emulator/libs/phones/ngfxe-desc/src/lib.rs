@@ -72,7 +72,7 @@ pub use connector::{
 };
 pub use digest::{DigestRecord, MachineDigest};
 pub use fact::{Cite, Ev, Fact, FactValue, Missing, Tag};
-pub use keys::{Key, KeyFunction, KeyWire, Keypad, PmicInput};
+pub use keys::{Key, KeyFunction, KeyTitle, KeyWire, Keypad, PmicInput};
 pub use light::{DrawnLight, Edge, Light, LightPin, LightPlace, LightSource, PmicLight};
 pub use link::{Endpoint, Link, LinkKind, NetRole};
 pub use media::{MediaKind, MediaSlot, MediaSource, NodeMedium};

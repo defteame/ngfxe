@@ -11,7 +11,7 @@ use std::path::Path;
 use anyhow::Result;
 use ngfxe_testkit::glob::glob_match;
 
-use super::desktop::{desktop_build, gateway_build};
+use super::desktop::{cli_build, desktop_build, gateway_build};
 use super::firmware_profile;
 use super::runner::{
     Outcome, Runner, allowed_skips, cargo_step, cargo_step_env, mimic_outcome, nextest_step, nextest_step_env,
@@ -747,6 +747,10 @@ fn run_trial(root: &Path, log: &str, t: &Trial, builds: Option<&str>) -> (Outcom
             Ok(exe) => program = Some(exe.display().to_string()),
             Err(not) => return not,
         },
+        Needs::Cli => match cli_build(root) {
+            Ok(exe) => program = Some(exe.display().to_string()),
+            Err(not) => return not,
+        },
     }
     let mut envs: Vec<(&str, String)> = Vec::new();
     for e in t.envs {
@@ -796,8 +800,9 @@ impl Threads {
     }
 }
 
-/// The features a package's trials are built with, beyond its own defaults: the desktop's core is one of the driver's.
-const TRIAL_FEATURES: [(&str, &str); 1] = [("ngfxe-app-driver", "native")];
+/// The features a package's trials are built with, beyond its own defaults: the desktop's core is one of the driver's;
+/// the bench's TIKU machine, which its `same` trial runs, is the bench's `tiku`.
+const TRIAL_FEATURES: [(&str, &str); 2] = [("ngfxe-app-driver", "native"), ("ngfxe-bench", "tiku")];
 
 /// The row's cargo arguments, `threads` its thread count: `--` only when something follows it.
 fn trial_args(t: &Trial, threads: Option<usize>) -> Vec<String> {
@@ -849,14 +854,36 @@ pub(crate) fn test_targets() -> BTreeSet<&'static str> {
 /// (or `--include-ignored`), whose filters select the test as libtest selects it — a positional filter a substring of
 /// its name (its name with `--exact`), no `--skip` a substring of it (its name with `--exact`). `test` `None` asks of
 /// the target whole: a libtest-mimic target's trials are named at run time, and a row naming it covers them (its
-/// tier's switch, an `Env::Set`, registers them unignored).
+/// tier's switch, an `Env::Set`, registers them unignored). A feature bundle's row (a family's trials, built with its
+/// feature) covers by the same rule from its command line: its package after `-p`, its targets after `--test`, its
+/// test arguments after `--`, which must ask for the ignored tests even of the target whole.
 pub(crate) fn covers(package: &str, target: &str, test: Option<&str>) -> bool {
-    trials().any(|(_, t)| {
+    let by_trial = trials().any(|(_, t)| {
         if t.package != package || !t.tests.contains(&target) {
             return false;
         }
         let Some(name) = test else { return true };
         selects(t.args, name)
+    });
+    by_trial
+        || feature_runs().any(|(p, targets, args)| {
+            p == package
+                && targets.contains(&target)
+                && test.map_or_else(|| selects(args, ""), |name| selects(args, name))
+        })
+}
+
+/// The feature bundles' rows as cargo runs them: the package (`-p`), the test targets (`--test`) and the arguments
+/// after `--`.
+fn feature_runs() -> impl Iterator<Item = (&'static str, Vec<&'static str>, &'static [&'static str])> {
+    STEPS.iter().filter_map(|r| match r.run {
+        Run::Feature(args, _) => {
+            let package = args.windows(2).find(|w| w[0] == "-p").map(|w| w[1])?;
+            let targets = args.windows(2).filter(|w| w[0] == "--test").map(|w| w[1]).collect();
+            let after = args.iter().position(|a| *a == "--").map_or(&[][..], |i| &args[i + 1..]);
+            Some((package, targets, after))
+        }
+        _ => None,
     })
 }
 
@@ -1068,6 +1095,7 @@ doctests fast
 no_std fast
 features-all fast
 features-catalogue fast
+features-xlat-without-copr fast
 features-assembly-without-lle fast
 features-assembly-with-tiku fast
 features-tiku-trials fast
@@ -1158,11 +1186,14 @@ features-toy-family default
 features-family-no-node default upp
 features-tiku-alone default tiku
 features-tiku-boot default tiku
+features-tiku-content default tiku
+features-tiku-radio default tiku
 features-driver-alone default
 firmware-trials default
 golden-trials default upp
 scenarios-default default upp
 midlets default
+features-tiku-load default tiku
 phone-media default upp
 nor-dump default
 internet default upp
@@ -1185,11 +1216,11 @@ coverage default upp
 accessory default upp
 headset default upp
 web-dsp default upp
-desktop-core default upp
 desktop-trials default upp
 linux-leg default
 deploy-check default
 web-build default
+desktop-core default upp
 web-themes default
 web-core default upp
 web-sounds default
@@ -1203,6 +1234,9 @@ desktop-studio default
 web-live default upp
 metrics default
 audit-sampled default upp
+features-tiku-radio-long long tiku
+features-tiku-devices-long long tiku
+bench-same long tiku
 scenarios-long long upp
 scenarios-bare long upp
 scenarios-bare-long long upp
@@ -1224,6 +1258,7 @@ c55x-replay-boots long upp
 lle-liveness-determinism long upp
 lle-soaks long upp
 lle-sound long upp
+volume long upp
 dsp-amr long upp
 lle-ladder long upp
 lle-gprs long upp
@@ -1506,6 +1541,19 @@ parity-tier-ab parity
             "desktop_core",
             Some("a_persons_package_is_identified")
         ));
+        // a family's trials, built with its feature: the long tier's rows ask for the 6230's ignored trials on the
+        // network and its Bluetooth trial; the default tier's run them unignored only
+        assert!(covers("ngfxe-tests", "tiku_radio", None));
+        assert!(covers(
+            "ngfxe-tests",
+            "tiku_radio",
+            Some("tiku: a Java app over the air")
+        ));
+        assert!(covers("ngfxe-tests", "tiku_devices", Some("tiku: the Bluetooth chip")));
+        assert!(
+            !covers("ngfxe-tests", "tiku_boot", None),
+            "no row asks for its ignored tests"
+        );
         // the audit's trials, named at run time: `<leg> <build>`
         assert!(covers("ngfxe-tests", "audit_boots", Some("sampled ab12-0100")));
         assert!(covers(

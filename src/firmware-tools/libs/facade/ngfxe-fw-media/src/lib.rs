@@ -3,11 +3,13 @@
 //! The files of a phone's flash image: its stores found and composed once, for the apps, the studio and the command
 //! lines.
 //!
-//! [`Media::open`] takes a whole NOR image as the emulator keeps it (16 MiB at `0x01000000`) and finds the stores through
-//! the firmware in it: the permanent memory by the tables in the MCU, the FileManager in its records, and on the 3220 the
-//! sector store before it, whose FAT volume holds the Gallery. [`Media::entries`] are the live files of all of them;
-//! [`Media::read`] gives one's bytes. A deleted file is never among them.
+//! [`Media::open`] takes a whole NOR image as the emulator keeps it (16 MiB) and finds the stores through the firmware in
+//! it: the permanent memory by the tables in the MCU, the FileManager in its records, and on the 3220 the sector store before
+//! it, whose FAT volume holds the Gallery. The 6230 has a second memory, a NAND with the Gallery in it: its image is the NOR's
+//! and the NAND's, one after the other. [`Media::entries`] are the live files of all of them; [`Media::read`] gives one's
+//! bytes. A deleted file is never among them.
 //!
+//! - [`card`]: a memory card's files, and a new card made from files.
 //! - [`entry`]: an [`Entry`] and what it says of a file.
 //! - [`Layout`]: where an image's parts are.
 //! - [`prebuilt`]: the files a phone came with ([`PrebuiltSet`]), which [`Media::mark`] marks.
@@ -35,7 +37,10 @@
 
 extern crate alloc;
 
+pub mod card;
 pub mod entry;
+#[cfg(feature = "analysis")]
+mod given_up;
 #[cfg(feature = "analysis")]
 pub mod history;
 pub mod integrity;
@@ -51,10 +56,10 @@ use alloc::vec::Vec;
 use core::fmt;
 use core::ops::Range;
 
-use ngfxe_fmt_pm::{GeometryError, Scan, Space, scan};
+use ngfxe_fmt_pm::{GeometryError, Scan, scan};
 use ngfxe_fmt_ppm::Ppm;
-use ngfxe_fw_mcu::DCT4_LINK_BASE;
 
+pub use card::Card;
 pub use entry::{Attrs, Entry, EntryId, Folder, Mark, Marks, PhoneTime, Store};
 #[cfg(feature = "analysis")]
 pub use history::History;
@@ -81,6 +86,8 @@ pub enum Refusal {
     NoEntry(EntryId),
     /// The file's bytes are not in the image.
     NoData(EntryId),
+    /// No volume is in the NAND.
+    NoVolume,
 }
 
 impl fmt::Display for Refusal {
@@ -90,6 +97,7 @@ impl fmt::Display for Refusal {
             Refusal::TooMany(n) => write!(f, "this image claims {n} files and folders, more than a phone holds"),
             Refusal::NoEntry(id) => write!(f, "no file {id} in this image"),
             Refusal::NoData(id) => write!(f, "the bytes of file {id} are not in this image"),
+            Refusal::NoVolume => f.write_str("no phone's files are in this NAND"),
         }
     }
 }
@@ -108,7 +116,7 @@ pub struct Piece {
 /// A phone's flash image, its stores found and its live files listed. It borrows the image.
 #[derive(Clone, Debug)]
 pub struct Media<'a> {
-    nor: &'a [u8],
+    image: &'a [u8],
     objects: Objects<'a>,
     volume: Option<InSectors<'a>>,
     spans: Vec<Range<usize>>,
@@ -132,17 +140,37 @@ fn merged(mut ranges: Vec<Range<usize>>) -> Vec<Range<usize>> {
 }
 
 impl<'a> Media<'a> {
-    /// The files of `nor`, a whole NOR image.
+    /// The files of `image`, a whole NOR image, and after it the phone's NAND where it has one, whole with its pages' spare
+    /// bytes.
     ///
     /// # Errors
     /// [`Refusal::NoStores`] when nothing in it says where a phone's files are, [`Refusal::TooMany`] past
     /// [`MAX_ENTRIES`].
-    pub fn open(nor: &'a [u8]) -> Result<Media<'a>, Refusal> {
-        let layout = Layout::of(nor).map_err(Refusal::NoStores)?;
-        let space = Space::flat(DCT4_LINK_BASE, nor);
+    pub fn open(image: &'a [u8]) -> Result<Media<'a>, Refusal> {
+        Media::laid(image, Layout::find(image).map_err(Refusal::NoStores)?)
+    }
+
+    /// The files of `nand`, a phone's NAND without its NOR: the Gallery alone.
+    ///
+    /// # Errors
+    /// [`Refusal::NoVolume`] when it has none, [`Refusal::TooMany`] past [`MAX_ENTRIES`].
+    pub fn open_nand(nand: &'a [u8]) -> Result<Media<'a>, Refusal> {
+        let media = Media::laid(nand, Layout::nand_alone(nand.len()))?;
+        match media.volume {
+            Some(_) => Ok(media),
+            None => Err(Refusal::NoVolume),
+        }
+    }
+
+    fn laid(image: &'a [u8], layout: Layout) -> Result<Media<'a>, Refusal> {
+        let space = layout.space(image);
         let records: Scan = scan(&space, &layout.geometry, 0);
-        let objects = Objects::read(&space, &layout.geometry, &records);
-        let volume = layout.sectors.clone().and_then(|area| InSectors::read(nor, area));
+        let objects = Objects::read(&space, &layout, &records);
+        let volume = match (&layout.sectors, &layout.nand) {
+            (Some(area), _) => InSectors::read(image, area.clone()),
+            (None, Some(area)) => InSectors::in_nand(image, area.clone()),
+            (None, None) => None,
+        };
         let count = objects.len().saturating_add(volume.as_ref().map_or(0, InSectors::len));
         if count > MAX_ENTRIES {
             return Err(Refusal::TooMany(count));
@@ -166,7 +194,7 @@ impl<'a> Media<'a> {
         entries.sort_by(|a, b| (&a.folder, &a.name, a.id).cmp(&(&b.folder, &b.name, b.id)));
         folders.sort_by(|a, b| (&a.folder, &a.name, a.id).cmp(&(&b.folder, &b.name, b.id)));
         Ok(Media {
-            nor,
+            image,
             objects,
             volume,
             spans: merged(spans),
@@ -232,6 +260,13 @@ impl<'a> Media<'a> {
         self.volume.as_ref().map(InSectors::bytes)
     }
 
+    /// The bytes the files and folders of that volume take, and those there are for them: how full the phone's memory is,
+    /// where it keeps its Gallery on such a volume.
+    #[must_use]
+    pub fn volume_space(&self) -> Option<(u64, u64)> {
+        ngfxe_fmt_fat::Volume::open(self.volume()?).ok().map(|v| v.space())
+    }
+
     /// Where in the image the bytes of the file of `id` are, in the file's order. A volume's sector that is not live has no
     /// place: the pieces before and after it stand `at` their own offsets of the file.
     #[must_use]
@@ -263,7 +298,7 @@ impl<'a> Media<'a> {
     /// The language pack's window in the image, when it holds one.
     #[must_use]
     pub fn window(&self) -> Option<&'a [u8]> {
-        self.nor.get(self.layout.window.clone()?)
+        self.image.get(self.layout.window.clone()?)
     }
 
     /// The window's chunk of `tag` (`MIDI`, the sound bank; `TEXT`), whole, as it lies in the image.

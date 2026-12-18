@@ -171,6 +171,7 @@ mod tests {
                 areas: vec![(0x0182_0000, 0x01A3_FFFF)],
             }),
             ucp_at: None,
+            nai: None,
             pmm: None,
             before_extract_ms: 0,
             before_extract_from: String::new(),

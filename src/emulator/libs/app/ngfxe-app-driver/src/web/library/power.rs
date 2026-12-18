@@ -9,8 +9,8 @@ use std::collections::VecDeque;
 use std::rc::Rc;
 
 use ngfxe_app_model::command::{Notice, PhoneState};
-use ngfxe_app_model::folder::{REPLAY_LOG, START_DIE};
-use ngfxe_app_model::options::{KEEP_SOUNDS_WEB, PhoneOptions, SimChoice};
+use ngfxe_app_model::folder::{GZ, REPLAY_LOG, START_DIE, START_HASH};
+use ngfxe_app_model::options::{KEEP_SOUNDS_WEB, PhoneOptions, SimChoice, computer_time};
 use ngfxe_app_proto::library::RestartFrom;
 use ngfxe_app_proto::protocol::{DspMode, Event};
 use ngfxe_emu_proto::api::BlobKind;
@@ -23,7 +23,7 @@ use ngfxe_hostlink::frontend::inputs as host_inputs;
 
 use super::config::{save_recent, use_keymap};
 use super::scan::{put_with, refresh, row, settle};
-use super::{keeper_caught_up, now_unix, sleep_ms, store_of};
+use super::{keeper_caught_up, now_unix, sleep_ms, store_of, zone};
 use crate::driver::{KeptSuite, Launch, Live, Phone};
 use crate::dsp;
 use crate::web::host::{Kept, plain};
@@ -49,45 +49,276 @@ async fn replay_numbers(store: &Store, replays: &str) -> Vec<u64> {
 
 /// The die a snapshot restores onto (`ngfxe_app_shell::startdie`): among the folder's replays' start dies, newest
 /// first, then the image, the one whose hash the snapshot names, with its path and bytes; `None` when none matches (or
-/// the snapshot does not read).
+/// the snapshot does not read). Of two that are the same die, the one with the snapshot's memory card beside it, or with none.
+/// A replay's copy is read only where the hash kept beside it is the snapshot's.
 pub(super) async fn snapshot_start(
     store: &Store,
     dir: &PhoneDir,
     snap: &str,
     image: &str,
 ) -> Option<(String, Vec<u8>)> {
-    let head = store.read(snap).await.ok().flatten()?;
+    let head = store.head(snap, snapshot::HEAD).await.ok().flatten()?;
     let die = snapshot::die_of(head.get(..snapshot::HEAD)?)?;
     let replays = dir.replays();
     let ns = replay_numbers(store, &replays).await;
     let candidates = startdie::candidates(ns, |n| format!("{replays}/{n}/{START_DIE}"), image.to_owned());
+    // only a phone of several media may have a memory card in: its snapshot read whole for the card it was taken with
+    let several = snapshot::d4sn::version_of(&head) == Some(snapshot::d4sn::VERSION_4);
+    let file = if several {
+        store.read(snap).await.ok().flatten()
+    } else {
+        None
+    };
+    let mut first = None;
     for c in candidates {
-        if let Ok(Some(b)) = store.read(&c).await
+        let read = if c == image {
+            store.read(&c).await.ok().flatten()
+        } else {
+            let folder = c.rsplit_once('/').map_or("", |(f, _)| f);
+            if start_hash(store, folder).await != Some(die) {
+                continue;
+            }
+            read_kept(store, &c).await.ok().flatten()
+        };
+        if let Some(b) = read
             && startdie::die_hash(&b) == die
         {
-            return Some((c, b));
+            let fits = match &file {
+                Some(f) => super::media::card_fits(store, f, &c).await,
+                None => !several,
+            };
+            if fits {
+                return Some((c, b));
+            }
+            first = first.or(Some((c, b)));
         }
     }
-    None
+    first
+}
+
+/// A file a session starts from as this storage keeps it (an image, a kept die, a replay's copy of its start media):
+/// the file itself, else its copy kept packed beside its name ([`GZ`]), inflated (at most a stage's worth). `None`:
+/// neither is there.
+///
+/// # Errors
+/// The storage's, or why the packed copy does not inflate.
+pub(super) async fn read_kept(store: &Store, path: &str) -> Result<Option<Vec<u8>>, String> {
+    if let Some(b) = store.read(path).await? {
+        return Ok(Some(b));
+    }
+    let packed = format!("{path}{GZ}");
+    let Some(gz) = store.read(&packed).await? else {
+        // a replay's card, kept once for every start that had it
+        return read_shared_card(store, path).await;
+    };
+    let most = usize::try_from(ngfxe_app_shell::image::STAGE_MAX).unwrap_or(usize::MAX);
+    ngfxe_host::gzip::unpack(&gz, most)
+        .map(Some)
+        .map_err(|why| format!("{packed}: {why}"))
+}
+
+/// The file of the card `card` among a phone's replays' shared cards (`startdie::SHARED_CARDS`), `replays` their folder.
+pub(super) fn shared_card(replays: &str, card: (u32, u64)) -> String {
+    format!(
+        "{replays}/{}/{}",
+        startdie::SHARED_CARDS,
+        startdie::shared_card_name(card)
+    )
+}
+
+/// The card a replay folder's start had, as its `start.hash` names it; `None` where it names none, or nothing yet.
+pub(super) async fn card_named(store: &Store, folder: &str) -> Option<(u32, u64)> {
+    let text = store.read(&format!("{folder}/{START_HASH}")).await.ok().flatten()?;
+    startdie::card_of_text(&text).flatten()
+}
+
+/// Sets the card line of a replay folder's `start.hash`, its die's line kept.
+///
+/// # Errors
+/// The storage's, or that it holds no die's hash.
+pub(super) async fn name_card(store: &Store, folder: &str, card: Option<(u32, u64)>) -> Result<(), String> {
+    let at = format!("{folder}/{START_HASH}");
+    let text = store.read(&at).await?.ok_or_else(|| format!("{at} is gone"))?;
+    let t = startdie::with_card_line(&text, card).ok_or_else(|| format!("{at}: no die's hash on it"))?;
+    store.write(&at, t.as_bytes()).await
+}
+
+/// Names a card kept already on a replay folder's `start.hash` (a start that has it writes nothing more); whether it is
+/// kept.
+pub(super) async fn name_shared_card(store: &Store, folder: &str, card: (u32, u64)) -> bool {
+    let replays = folder.rsplit_once('/').map_or("", |(f, _)| f);
+    store.exists(&shared_card(replays, card)).await && name_card(store, folder, Some(card)).await.is_ok()
+}
+
+/// A replay folder's card (`path`, its `start.mmc`) read from the shared cards, as its `start.hash` names it; `None`
+/// where the path is no replay's card, or it names none.
+///
+/// # Errors
+/// The storage's.
+pub(super) async fn read_shared_card(store: &Store, path: &str) -> Result<Option<Vec<u8>>, String> {
+    let copy = format!(
+        "{}.{}",
+        START_DIE.trim_end_matches(".nor"),
+        ngfxe_emu_session::open::media::MMC
+    );
+    let Some((folder, name)) = path.rsplit_once('/') else {
+        return Ok(None);
+    };
+    if name != copy {
+        return Ok(None);
+    }
+    let Some(card) = card_named(store, folder).await else {
+        return Ok(None);
+    };
+    let replays = folder.rsplit_once('/').map_or("", |(f, _)| f);
+    store.read(&shared_card(replays, card)).await
+}
+
+/// Removes the phone's shared cards no replay folder names any more (`startdie::SHARED_CARDS`): a start's last step,
+/// once its own folder names its card.
+async fn sweep_cards(store: &Store, dir: &PhoneDir) {
+    let root = dir.replays();
+    let mut named = Vec::new();
+    for n in replay_numbers(store, &root).await {
+        if let Some(card) = card_named(store, &format!("{root}/{n}")).await {
+            named.push(startdie::shared_card_name(card));
+        }
+    }
+    let cards = format!("{root}/{}", startdie::SHARED_CARDS);
+    for (name, is_dir) in store.list(&cards).await.unwrap_or_default() {
+        if !is_dir && !named.contains(&name) {
+            let _ = store.remove(&format!("{cards}/{name}")).await;
+        }
+    }
+}
+
+/// Keeps `bytes` as a replay folder's copy by the name its session's log gives (`copy`), packed beside that name
+/// ([`GZ`]): a folder holds about half of a die or less for each session it keeps.
+///
+/// # Errors
+/// The storage's.
+pub(super) async fn keep_copy(store: &Store, copy: &str, bytes: &[u8]) -> Result<(), String> {
+    store
+        .write(&format!("{copy}{GZ}"), &ngfxe_host::gzip::pack(bytes))
+        .await
+}
+
+/// Keeps `die`, the die a session starts from, as its replay folder's copy ([`keep_copy`]: `replay`'s `start.nor`) with
+/// its hash beside it ([`START_HASH`]), and gives the copy's name.
+///
+/// # Errors
+/// The copy's write (the hash's is no matter: it is written again at its first need).
+async fn keep_start(store: &Store, replay: &str, die: &[u8]) -> Result<String, String> {
+    let copy = format!("{replay}/{START_DIE}");
+    keep_copy(store, &copy, die).await?;
+    let hash = startdie::hash_text(startdie::die_hash(die));
+    let _ = store.write(&format!("{replay}/{START_HASH}"), hash.as_bytes()).await;
+    Ok(copy)
+}
+
+/// A replay folder's start die's hash: the one kept beside its copy, else, in a folder an earlier version wrote, its
+/// copy read and hashed, and the hash written beside it; `None` where it keeps no copy.
+async fn start_hash(store: &Store, folder: &str) -> Option<u64> {
+    let at = format!("{folder}/{START_HASH}");
+    if let Ok(Some(b)) = store.read(&at).await
+        && let Some(h) = startdie::hash_of_text(&b)
+    {
+        return Some(h);
+    }
+    let die = read_kept(store, &format!("{folder}/{START_DIE}"))
+        .await
+        .ok()
+        .flatten()?;
+    let h = startdie::die_hash(&die);
+    let _ = store.write(&at, startdie::hash_text(h).as_bytes()).await;
+    Some(h)
+}
+
+/// The starts a phone folder's snapshots were taken on (`startdie::Start`): each die from its head (`snapshot::die_of`),
+/// and for a phone of several media the memory card it was laid with (`snapshot::card_of`: the snapshot read whole).
+async fn snapshot_starts(store: &Store, dir: &PhoneDir) -> Vec<startdie::Start> {
+    let folder = dir.snapshots();
+    let mut starts = Vec::new();
+    for (name, is_dir) in store.list(&folder).await.unwrap_or_default() {
+        if is_dir || !name.ends_with(".snap") {
+            continue;
+        }
+        let path = format!("{folder}/{name}");
+        let Ok(Some(head)) = store.head(&path, snapshot::HEAD).await else {
+            continue;
+        };
+        let Some(die) = head.get(..snapshot::HEAD).and_then(snapshot::die_of) else {
+            continue;
+        };
+        let card = if snapshot::d4sn::version_of(&head) == Some(snapshot::d4sn::VERSION_4) {
+            let Ok(Some(file)) = store.read(&path).await else {
+                continue;
+            };
+            snapshot::card_of(&file)
+        } else {
+            None
+        };
+        starts.push(startdie::Start { die, card });
+    }
+    starts
+}
+
+/// A replay folder's start as a snapshot restores onto it (`startdie::Start`): its die's hash ([`start_hash`]) and the
+/// memory card copied beside its die, as `start.hash` says it on its second line, else read from the copy (packed or
+/// not) and written there; no card where it keeps none.
+async fn start_key(store: &Store, folder: &str) -> Option<startdie::Start> {
+    let die = start_hash(store, folder).await?;
+    let at = format!("{folder}/{START_HASH}");
+    if let Ok(Some(text)) = store.read(&at).await
+        && let Some(card) = startdie::card_of_text(&text)
+    {
+        return Some(startdie::Start { die, card });
+    }
+    let copy =
+        ngfxe_emu_session::open::media::beside(&format!("{folder}/{START_DIE}"), ngfxe_emu_session::open::media::MMC);
+    let card = read_kept(store, &copy)
+        .await
+        .ok()
+        .flatten()
+        .and_then(|b| ngfxe_card::Image::open(&b).ok())
+        .map(|c| (c.sectors(), c.digest()));
+    let start = startdie::Start { die, card };
+    let _ = store.write(&at, startdie::start_text(&start).as_bytes()).await;
+    Some(start)
 }
 
 /// The next replay folder's path in a phone folder (the oldest beyond [`ngfxe_app_model::folder::REPLAYS_KEPT`]
-/// pruned), and the last one's `start.nor` if it keeps one.
+/// pruned, but for those whose start die a kept snapshot was taken on), and the last one's `start.nor` if it keeps
+/// one (packed beside that name, or as it is: [`read_kept`]).
 async fn next_replay(store: &Store, dir: &PhoneDir) -> (String, Option<String>) {
-    let ns = replay_numbers(store, &dir.replays()).await;
-    // which is next and which go is both hosts' rule
-    let r = plan::replays(ns);
+    let root = dir.replays();
+    let ns = replay_numbers(store, &root).await;
+    // which is next and which go is both hosts' rule; a folder's hash looked at only where a snapshot may need it
+    let wanted = if plan::prunable(&ns).is_empty() {
+        Vec::new()
+    } else {
+        snapshot_starts(store, dir).await
+    };
+    let mut keys = Vec::new();
+    if !wanted.is_empty() {
+        for &n in &ns {
+            if let Some(k) = start_key(store, &format!("{root}/{n}")).await {
+                keys.push((n, k));
+            }
+        }
+    }
+    let r = plan::replays(ns.clone(), &plan::needed(&ns, &keys, &wanted));
     let last_start = match r.last {
         Some(n) => {
-            let p = format!("{}/{n}/{START_DIE}", dir.replays());
-            store.exists(&p).await.then_some(p)
+            let p = format!("{root}/{n}/{START_DIE}");
+            (store.exists(&p).await || store.exists(&format!("{p}{GZ}")).await).then_some(p)
         }
         None => None,
     };
     for old in r.pruned {
-        let _ = store.remove(&format!("{}/{old}", dir.replays())).await;
+        let _ = store.remove(&format!("{root}/{old}")).await;
     }
-    (format!("{}/{}", dir.replays(), r.next), last_start)
+    (format!("{root}/{}", r.next), last_start)
 }
 
 /// Deletes the oldest of a phone folder's whole sounds, leaving the newest `kept` (both hosts' rule:
@@ -107,6 +338,50 @@ async fn prune_takes(store: &Store, dir: &PhoneDir, kept: usize) -> Vec<String> 
         let _ = store.remove(&format!("{folder}/{n}")).await;
     }
     takes.iter().map(|n| format!("{folder}/{n}")).collect()
+}
+
+/// The translators' store of the phone folder `dir` (`ngfxe_app_shell::xlat_store`) for a session: records kept from
+/// the start (`inputs.xlat_record`), and where stores are taken (`xlat_store::TAKEN`) the newest of this version for it
+/// taken (`inputs.xlat_store`; another module's of the version is refused by its key); the stores beyond the cap
+/// removed first (another version's, then the oldest; this phone's stay). Where the session keeps the store; `None`
+/// while stores are not written (`xlat_store::WRITTEN`: no records kept, none taken, none removed) or before the worker
+/// script handed over the build's identity (`crate::web::exports::set_build`).
+async fn xlat_store(
+    store: &Store,
+    dir: &PhoneDir,
+    inputs: &mut SessionInputs,
+) -> Option<Box<crate::driver::StorePlace>> {
+    use ngfxe_app_shell::xlat_store::{self as xs, CAP, DIR};
+    if !xs::WRITTEN {
+        return None;
+    }
+    let build = crate::web::exports::build_identity()?;
+    let phone = dir.slug().to_owned();
+    let mut l = ngfxe_app_shell::storage_use::Listing::default();
+    for (name, folder) in store.list(DIR).await.unwrap_or_default() {
+        if !folder {
+            let p = format!("{DIR}/{name}");
+            let n = store.size(&p).await.ok().flatten();
+            l.files.push((p, n));
+        }
+    }
+    let stores = xs::stores(&l);
+    for p in xs::over_cap(&stores, &build, CAP, &phone) {
+        let _ = store.remove(&p).await;
+    }
+    if xs::TAKEN
+        && let Some(k) = xs::newest(&stores, &phone, &build)
+        && let Ok(Some(b)) = store.read(&k.path).await
+    {
+        inputs.xlat_store = ngfxe_emu_session::XlatStore::of(b, &build);
+    }
+    inputs.xlat_record = true;
+    Some(Box::new(crate::driver::StorePlace {
+        dir: DIR.to_owned(),
+        old: xs::own(&stores, &phone, &build),
+        phone,
+        build,
+    }))
 }
 
 /// The Java apps offered over the air the phone's folder keeps (`folder::OTA_DIR`), in name order: each descriptor
@@ -246,8 +521,13 @@ pub(in crate::web) async fn power_on(
     let newer_card = journal
         .as_ref()
         .is_some_and(|j| j.with.iter().any(|(rel, _)| rel != "rtc.txt"));
-    if o.keep_state && o.sim != SimChoice::None && !newer_card {
-        match super::media::card_ready(&store, &dir.die()).await {
+    let sim = (o.sim != SimChoice::None && !newer_card).then_some(&crate::kept::SIM_CARD);
+    for own in sim
+        .into_iter()
+        .chain([&crate::kept::MEMORY_CARD])
+        .filter(|_| o.keep_state)
+    {
+        match super::media::card_ready(&store, &dir.die(), own).await {
             Ok(None) => {}
             Ok(Some(n)) => notice(w, n),
             Err(why) => {
@@ -280,13 +560,17 @@ pub(in crate::web) async fn power_on(
     let planned = plan::plan(&img, &o, &place, |p| {
         (p == o.camera_file && camera_ok) || (p == o.mic_file.as_str() && mic_ok)
     });
-    let l = match planned {
+    let mut l = match planned {
         Ok(l) => l,
         Err(why) => {
             refuse(w, vec![why]);
             return;
         }
     };
+    // the network's time: the computer's clock and zone as the phone starts, in the session's options (so its replay
+    // log holds them)
+    let (offset, dst) = zone();
+    l.options.net.cell.time = computer_time(now_unix(), offset, dst);
     let face = {
         let installed = Rc::clone(&w.borrow().skins);
         library::face_with_installed(&img, &installed.packages)
@@ -354,7 +638,7 @@ pub(in crate::web) async fn power_on(
     so.machine.dsp = dsp_choice.clone();
     let read = match held {
         Some(b) => Ok(Some(b)),
-        None => store.read(&start_from).await,
+        None => read_kept(&store, &start_from).await,
     };
     let Ok(Some(mut bytes)) = read else {
         w.borrow_mut().opening = None;
@@ -362,12 +646,14 @@ pub(in crate::web) async fn power_on(
         return;
     };
     // a session from the kept die opens from the replay's copy of it, so its log names a file that stays; so does one
-    // from a snapshot, so the snapshots taken in it find their die (`ngfxe_app_shell::startdie`)
-    if plan::copies_start(from_kept_die, snap.is_some(), whole) {
-        let copy = format!("{replay}/{START_DIE}");
-        if store.write(&copy, &bytes).await.is_ok() {
-            so.media.image = Some(ImageSource::Flash(HostPath(copy)));
-        }
+    // from a snapshot, so the snapshots taken in it find their die (`ngfxe_app_shell::startdie`). The copy is kept
+    // packed beside the name the log gives, with its hash
+    let own_card = super::media::own_card(&dir);
+    let card = whole && store.exists(&own_card).await;
+    if plan::copies_start(from_kept_die, snap.is_some(), whole, card)
+        && let Ok(copy) = keep_start(&store, &replay, &bytes).await
+    {
+        so.media.image = Some(ImageSource::Flash(HostPath(copy)));
     }
     let mut inputs = Box::new(SessionInputs {
         image: Some(Ok(core::mem::take(&mut bytes))),
@@ -381,7 +667,21 @@ pub(in crate::web) async fn power_on(
             _ => Err(InputError::cannot_open(BlobKind::Restore, s)),
         });
     }
-    super::media::read_beside(&store, &so, &start_from, &newer, &mut inputs).await;
+    let own = snap.is_none().then_some(own_card.as_str());
+    let card_job = super::media::read_beside(&store, &so, &start_from, own, &newer, &mut inputs).await;
+    sweep_cards(&store, &dir).await;
+    // the card in the phone's folder, where the snapshot has another
+    let mut card = crate::kept::CardAtStart::default();
+    if o.keep_state && snap.is_some() {
+        card = match super::media::card_at_start(&store, &dir, &inputs).await {
+            Ok(c) => c,
+            Err(why) => {
+                w.borrow_mut().opening = None;
+                refuse(w, vec![why]);
+                return;
+            }
+        };
+    }
     // LLE mode's DSP translator, on unless the page turned it off (`?xlat=off`); its warm start is the profiles kept
     // for the phone (its folder's, its program's, its factory's), and it is kept again in the first two (`dsp`)
     let xlat = w.borrow().xlat;
@@ -410,6 +710,8 @@ pub(in crate::web) async fn power_on(
         }
         inputs.dsp_xlat_profile = ngfxe_app_shell::dsp::warm_start(read);
     }
+    // the translators' store kept for this phone and build: taken, and written again as it grows
+    let xlat_store = xlat_store(&store, &dir, &mut inputs).await;
     if o.keep_state {
         let now = now_unix();
         let clock = match newer.iter().find(|(p, _)| *p == dir.rtc()).map(|(_, b)| b.clone()) {
@@ -440,6 +742,7 @@ pub(in crate::web) async fn power_on(
     // the folder: its options, its record of the image, the launcher's memory. Options refused here are refused with the
     // phone's state: said once, by the phone (`Phone::look_kept`)
     w.borrow_mut().services.refusals = crate::refusals::Refusals::default();
+    w.borrow_mut().services.beside_lost = false;
     if let Err(e) = store.write(&dir.options_path(), o.to_toml().as_bytes()).await {
         let why = plain(&dir.options_path(), &e);
         w.borrow_mut().services.refusals.file(why);
@@ -492,6 +795,7 @@ pub(in crate::web) async fn power_on(
         sound: o.sound,
         keep_live,
         xlat_profiles,
+        xlat_store,
         plugs: l.plugs.clone(),
         sensors: l.sensors.clone(),
         takes,
@@ -524,6 +828,9 @@ pub(in crate::web) async fn power_on(
             if o.keep_state {
                 // a session started from the kept die, restoring nothing, holds what the file holds
                 let as_kept = from_kept_die && snap.is_none();
+                if !as_kept {
+                    p.beside_anew();
+                }
                 let with = p.kept_with(now_unix());
                 let opened = Box::pin(open_kept(&store, &dir, &p.kept_medium(), &with, as_kept, journal)).await;
                 match opened {
@@ -538,6 +845,13 @@ pub(in crate::web) async fn power_on(
                         keep_later = true;
                     }
                 }
+            }
+            if let Some(n) = card.said.take() {
+                notice(w, n);
+            }
+            // the phone's cards in the list as they are now
+            if card.moves() {
+                Box::pin(refresh(w)).await;
             }
             // its kept state is written under its machine's behaviour from now on (`crate::kept`)
             if o.keep_state {
@@ -576,6 +890,8 @@ pub(in crate::web) async fn power_on(
                 let mut wb = w.borrow_mut();
                 let mut p = p;
                 p.audio_queue(wb.audio_queue);
+                p.audio_floor(wb.audio_floor);
+                p.audio_adaptive(wb.audio_adaptive);
                 p.trace_ports_logged(wb.trace_ports);
                 wb.phone = Some(p);
                 wb.phones = wb.phones.wrapping_add(1);
@@ -599,6 +915,15 @@ pub(in crate::web) async fn power_on(
             crate::web::phone_files::reopened(w);
             kick_keeper(w);
             schedule(w);
+            // a card new to the replays kept once the machine runs, off the start's path
+            if let Some(job) = card_job {
+                let store = store.clone();
+                wasm_bindgen_futures::spawn_local(async move {
+                    if let Err(why) = job.run(&store).await {
+                        web_sys::console::info_1(&format!("the replay's memory card not kept: {why}").into());
+                    }
+                });
+            }
             if keep_later {
                 let w2 = Rc::clone(w);
                 wasm_bindgen_futures::spawn_local(async move {
@@ -611,6 +936,9 @@ pub(in crate::web) async fn power_on(
                 let mut wb = w.borrow_mut();
                 wb.opening = None;
                 wb.pending.clear();
+            }
+            if card.moves() {
+                super::media::card_back(&store, &dir, &card).await;
             }
             kick_keeper(w);
             refuse(w, lines);

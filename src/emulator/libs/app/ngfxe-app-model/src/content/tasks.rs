@@ -71,12 +71,11 @@ const fn list_of(l: PersonalList) -> List {
 
 /// The PC engine's file.
 fn ref_of(f: &FileHeld) -> FileRef {
+    let folder: Vec<&str> = f.folder.iter().map(String::as_str).collect();
     let at = match f.id {
         Some(id) => At::Id(id),
-        None => {
-            let folder: Vec<&str> = f.folder.iter().map(String::as_str).collect();
-            At::path(&folder, &f.name)
-        }
+        None if f.card => At::on_card(&folder, &f.name),
+        None => At::path(&folder, &f.name),
     };
     let inside = |x: &FileHeld| FileRef {
         parent: f.id,

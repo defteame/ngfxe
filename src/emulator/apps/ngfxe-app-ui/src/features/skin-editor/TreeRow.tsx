@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 // A row of the Structure panel's trees: a `treeitem` (level, open, selected, `data-node`) of fixed parts (twisty, lead
 // dot or icon, words cut to one line, state marks, status, and a ⋯ that is never a tab stop and holds every action),
-// its children in a `group` under it. Every row keeps the ⋯'s room (`reserve`) so statuses line up; the row the canvas
-// shows is marked by an accent bar (`current`). Under a finger rows are 44 px tall. The keys are the tree's
-// (`./PackageTree.tsx`, `./Checklist.tsx`).
+// its children in a `group` under it. Every row keeps the ⋯'s room (`reserve`) so statuses line up. A tree says where one
+// is, and navigation takes no accent: the chosen row has the neutral fill (`--nav-current`) and all its words in the
+// text's colour, the row the canvas shows a bar in it (`current`). Under a finger rows are 44 px tall. The keys are the
+// tree's (`./PackageTree.tsx`, `./Checklist.tsx`).
 
 import { ChevronDownIcon, ChevronRightIcon, type LucideIcon } from "lucide-react";
 import {
@@ -162,13 +163,13 @@ export function TreeRow({
     >
       <div
         className={cn(
-          // the row whose ⋯ menu is open shaded as under the pointer
-          "relative flex min-h-control-sm min-w-0 items-center gap-1.5 rounded-sm border border-transparent pr-0.5 hover:overlay-hover has-[[data-state=open]]:bg-hover pressed:overlay-pressed",
-          selected && "border-selected-border bg-selected",
+          // the row whose ⋯ menu is open shaded as under the pointer, the step laid over a chosen row's fill
+          "relative flex min-h-control-sm min-w-0 items-center gap-1.5 rounded-sm border border-transparent pr-0.5 hover:overlay-hover has-[[data-state=open]]:overlay-hover pressed:overlay-pressed",
+          selected && "bg-nav-current",
           partner && !selected && "border-mirror-border",
           // the row on the move outlined, its words as legible as ever
           dragging && "border-dashed border-muted-foreground",
-          // a name edited in place: its field inset, its ring clear of the next row's selection line
+          // a name edited in place: its field inset, its ring clear of the next row
           editing && "py-0.5",
           fingerRow,
         )}
@@ -176,14 +177,14 @@ export function TreeRow({
         style={{ paddingLeft: `calc(var(--spacing) * 2 + ${String(level - 1)} * var(--spacing-indent))` }}
       >
         {current ? (
-          <span aria-hidden="true" className="absolute inset-y-1.5 left-0.5 w-0.75 rounded-full bg-primary" />
+          <span aria-hidden="true" className="absolute inset-y-1.5 left-0.5 w-0.75 rounded-full bg-foreground" />
         ) : null}
         {drop === undefined ? null : (
           <span
             aria-hidden="true"
             data-drop={drop}
             className={cn(
-              // between the rows, past the row's own border (a selected row's is drawn in the same blue)
+              // between the rows, past the row's own edge: what a drop does is an action's, so in the accent
               "absolute inset-x-0 z-(--z-raised) h-0.5 rounded-full bg-primary",
               drop === "before" ? "-top-1" : "-bottom-1",
             )}
@@ -222,7 +223,7 @@ export function TreeRow({
         {Icon === undefined ? null : (
           <Icon
             aria-hidden="true"
-            className={cn("size-icon-sm shrink-0", current ? "text-primary" : "text-muted-foreground")}
+            className={cn("size-icon-sm shrink-0", current || selected ? "text-foreground" : "text-muted-foreground")}
           />
         )}
         {swatch === undefined || swatch === null ? null : <Swatch colour={swatch} />}
@@ -232,7 +233,7 @@ export function TreeRow({
             // one line under a pointer, cut, the whole name in a tooltip; under a finger two lines, then cut
             editing ? "flex" : fingerRow === undefined ? "truncate" : "line-clamp-2 break-words",
             current && "font-strong",
-            dim && "text-muted-foreground",
+            dim && !selected && "text-muted-foreground",
           )}
           title={editing || typeof label !== "string" ? undefined : label}
         >
@@ -242,7 +243,14 @@ export function TreeRow({
           <>
             {marks === undefined ? null : <span className="-my-1 flex shrink-0 items-center">{marks}</span>}
             {status === undefined ? null : (
-              <span className="flex shrink-0 items-center text-note text-muted-foreground tabular-nums">{status}</span>
+              <span
+                className={cn(
+                  "flex shrink-0 items-center text-note tabular-nums",
+                  selected ? "text-foreground" : "text-muted-foreground",
+                )}
+              >
+                {status}
+              </span>
             )}
             {more !== undefined ? (
               <span className="flex shrink-0 items-center">{more}</span>

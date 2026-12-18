@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! PUP at `0x06010200`: the GenIO pin banks, with the MBUS and GenIO USARTs as plain latches.
+//! PUP at `0x06010200`: the GenIO pin banks, the MBUS USART's sending side and its two interrupt lines, and the GenIO
+//! USART as plain latches.
 //!
 //! The firmware drives GenIO from tables \[C\]. The 04.08 pin table holds 8 bytes per pin, and each bank table lists
 //! set, clear, status, direction and pull registers: pins 0-15 PSR1/PCR1/PSTR1/DCR1/PUPDR1, 16-31 the `2` set, 32-33
@@ -15,12 +16,28 @@
 //! registers.
 //!
 //! GenIO interrupt lines: eight, each routed to one of sixteen candidate pins by a 4-bit selector (lines 0–3 in
-//! `PUPGENIOPISR1`, 4–7 in `PUPGENIOPISR2` \[C:fw\]) and each with a 2-bit mode in `PUPGENIOESR`. Line *n* is the
-//! CTSI's source `0x418` − *n*, group 3's bit *n* \[D\]. The 3220's 04.94 writes mode 2 for line 5 at bits 6–7 and for
-//! line 6 at bits 8–9 \[C:run\], so a line's mode sits at bits 2(*n* − 2) for lines 2–7 \[D: two points\]; lines 0 and
-//! 1's are \[U\]. A pin whose level the board changes ([`Pup::drive`]) raises each line routed to it in [`MODE_EDGES`];
-//! only [`LINE_ROUTES`]'s candidates are known. The seven verified builds write none of the three registers in a 400
-//! M-step boot \[C:run\].
+//! `PUPGENIOPISR1`, 4–7 in `PUPGENIOPISR2` \[C:fw\]; the candidates are [`route`]'s) and each with a 2-bit mode in
+//! `PUPGENIOESR`. Line *n* is the CTSI's source `0x418` − *n*, group 3's bit *n* \[D\]. A line's mode sits at bits
+//! 2(*n* − 2) for lines 2–7 \[C:fw: the routine that sets a source's mode to 2, the 6020's 05.22 `0x0117B0AA`\],
+//! and the 2300's 8.11 writes bits 0–11 in one go, mode 1 for each of its six key lines \[C:fw\]. Lines 0 and 1's
+//! are \[U\]. A pin whose level the board changes ([`Pup::drive`]) raises each line routed to it, in [`MODE_EDGES`]
+//! on either edge and in [`MODE_FALL`] when it falls. The seven verified builds write none of the three registers in
+//! a 400 M-step boot \[C:run\]; TIKU's 05.50 routes two lines at its Bluetooth port's start.
+//!
+//! The MBUS USART ([`mbus`]) \[C:fw: the NHM-7's 06.20 driver, `0x012D6F94..0x012D7210`, and its link layer's
+//! handlers, `0x012C8FDC` and `0x012C902C`\]. The driver turns the USART on with CR1 bits 2:1 last, after the baud and
+//! the idle time (CTSI `+0x46`, `+0x11A`). It starts a frame by unmasking the bus-idle interrupt; that handler turns
+//! receiving on and transmitting off, ends the receiver's frame, and sends the first byte if SR bit 6 (the bus line)
+//! reads high, else it waits for the next idle. It writes the byte to DR and turns transmitting on; the USART's
+//! interrupt then comes for each byte sent (SR bit 4), whose handler writes the next, and for each byte received (SR
+//! bit 5), whose handler unmasks the bus-idle interrupt again and, while sending, drops the byte: the single-wire bus
+//! brings the phone's own bytes back. After the last byte it turns transmitting off; the next bus idle ends the frame.
+//! Modelled: SR bit 6 reads the line in either mode (`crate::stwire`); a byte goes out at once and comes back at once
+//! ("until transfer timing is modelled", as CR2's command); CR2's enables and SR's error bits as the driver uses them;
+//! both lines are levels the node's wiring routes ([`Pup::wire_mbus`]). The bus is idle whenever the USART is on, since
+//! a byte takes no time and no peer talks: the idle time is not counted, and no byte from elsewhere or error arrives.
+//! The released UPP phones use the USART only for the pin-direct self-test and never turn it on \[C:run: 6220, 6610i,
+//! 7250i, 3220, 5140 and 3100, 400 M steps\], so their lines stay low.
 
 pub mod accline;
 
@@ -60,6 +77,10 @@ pub const PSTR2: u32 = 0x0C;
 pub const MBUS_CR2: u32 = 0x1C;
 /// `PUPMBUSUSARTSR`.
 pub const MBUS_SR: u32 = 0x1E;
+/// `PUPMBUSUSARTCR1`.
+pub const MBUS_CR1: u32 = 0x20;
+/// `PUPMBUSUSARTDR`.
+pub const MBUS_DR: u32 = 0x22;
 /// `PUPGENIOPSR3`.
 pub const PSR3: u32 = 0x2C;
 /// `PUPGENIOPCR3`.
@@ -83,39 +104,79 @@ pub const PISR1: u32 = 0x18;
 /// `PUPGENIOPISR2`: lines 4–7's.
 pub const PISR2: u32 = 0x1A;
 
-/// The GenIO interrupt lines.
-pub const LINES: usize = 8;
-/// A line's mode that raises on either edge of its pin \[C:run\]; the other modes are \[U\]. The keyboard server reads
-/// the select key's pin on each raise and tells a press from a release by its level: with a raise on the fall alone,
-/// the 3220's 04.94 holds select down for ever.
-pub const MODE_EDGES: u16 = 2;
-
-/// One candidate of a GenIO interrupt line's selector.
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
-pub struct LineRoute {
-    /// The line, 0–7.
-    pub line: u8,
-    /// The selector's value.
-    pub slot: u8,
-    /// The GenIO pin it routes the line to.
-    pub pin: u8,
+/// The MBUS USART's bits the model uses \[C:fw: the NHM-7's 06.20 driver, its tests at `0x012D6FF6`, `0x012D71C2`,
+/// `0x012D71E4` and `0x012D71FA`\].
+pub mod mbus {
+    /// SR bits 2:0: the receiver's errors; writing 1 clears one (the driver's `SR |= 7` before it turns receiving on,
+    /// `0x012D7016`) \[D\]. None is raised here.
+    pub const SR_ERRORS: u16 = 0x0007;
+    /// SR bit 4: the byte written to DR has gone out (the interrupt's transmit case).
+    pub const SR_SENT: u16 = 0x0010;
+    /// SR bit 5: a byte received, in DR; reading DR clears it (the interrupt's receive case).
+    pub const SR_RECEIVED: u16 = 0x0020;
+    /// SR bit 6: the bus line's level, read before a frame's first byte (1: idle).
+    pub const SR_LINE: u16 = 0x0040;
+    /// CR2 bit 3: turns the transmit case's enable off (after a frame's last byte, `0x012D703E`).
+    pub const CR2_TX_OFF: u16 = 0x0008;
+    /// CR2 bit 4: turns the receive and error cases' enable off (a frame received or broken, `0x012D7036`).
+    pub const CR2_RX_OFF: u16 = 0x0010;
+    /// CR2 bit 9: pin-direct mode, the self-test's (`crate::stwire`).
+    pub const CR2_DIRECT: u16 = 0x0200;
+    /// CR2 bit 11: turns the transmit case's enable on, and reads it.
+    pub const CR2_TX_ON: u16 = 0x0800;
+    /// CR2 bit 12: turns the receive and error cases' enable on, and reads it.
+    pub const CR2_RX_ON: u16 = 0x1000;
+    /// CR2 bit 15: the reset command, complete at readback: both enables off, SR's cases cleared.
+    pub const CR2_COMMAND: u16 = 0x8000;
+    /// CR1 bits 2:1: the USART on, set last by the driver's set-up \[D: its order\].
+    pub const CR1_ON: u16 = 0x0006;
 }
 
-/// The known candidates of the UPP8M's 8 × 16 (the firmware's routing table): line 5's slot 14 is GenIO 0, the
-/// 3220's select key \[C:run: the keypad's pin driver routes it so, 04.94 `0x010CF2DB`\]; line 6's slot 1 is GenIO 25,
-/// the cover's interrupt \[C:run: the cover's driver, 04.94 `0x010F44DF`; C:fw the pin\].
-pub const LINE_ROUTES: [LineRoute; 2] = [
-    LineRoute {
-        line: 5,
-        slot: 14,
-        pin: 0,
-    },
-    LineRoute {
-        line: 6,
-        slot: 1,
-        pin: 25,
-    },
-];
+/// The MBUS USART's known-limitations row: a byte takes no time and only the phone's own bytes come back; no error is
+/// raised; the bus counts as idle whenever the USART is on (the idle interrupt as a level, inferred).
+#[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
+const DEBT: &[Fidelity] = &[Fidelity {
+    device: "mbus-usart",
+    rung: Rung::L1,
+    target: Rung::L2,
+}];
+
+/// The MBUS USART's two interrupt lines, as the node wires them ([`Pup::wire_mbus`]).
+#[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
+pub struct MbusNets {
+    /// The USART's interrupt: a byte sent, or one received, with its case enabled.
+    pub usart: NetId,
+    /// The bus-idle interrupt.
+    pub idle: NetId,
+}
+
+/// The GenIO interrupt lines.
+pub const LINES: usize = 8;
+/// A line's mode that raises on either edge of its pin \[C:run\]. The keyboard server reads the select key's pin on
+/// each raise and tells a press from a release by its level: with a raise on the fall alone, the 3220's 04.94 holds
+/// select down for ever.
+pub const MODE_EDGES: u16 = 2;
+/// A line's mode that raises when its pin falls: what the 2300's 8.11 writes for its six key lines (`0x010E3BA0`).
+/// Its engine chapter calls their interrupts falling edge ones \[C:fw\]. Modes 0 and 3 are \[U\].
+pub const MODE_FALL: u16 = 1;
+
+/// The GenIO pins the lines' selectors count over: banks 0 and 1 and bank 2's two, pins 0–33.
+pub const LINE_PINS: u32 = 34;
+
+/// The GenIO pin that GenIO interrupt line `line`'s selector `slot` names: a line's sixteen candidates start four pins
+/// after the line before's and run on from the last pin to GenIO 0.
+///
+/// The firmware holds the candidates as a table, eight rows of sixteen pin numbers, and searches a line's row for a pin
+/// to find its selector \[C:fw: the 6020's 05.22, table `0x0180F57C`, routine `0x010C9A10`\]. In all 35 builds read the
+/// table is this rule, and so are the routes the 6230's 05.50 makes for its Bluetooth module's CTS and host wake-up
+/// line at its port's start: line 2's slot 8, GenIO 16, and line 3's slot 0, GenIO 12 \[C:run: `0x54A50C`–`0x54A576`\].
+/// The 2300's (UPP2M) six keys on GenIO pins follow it too: its 8.11 writes the six selectors (`0x010E3B72`,
+/// `0x010E3B88`), and the engine chapter's keyboard table names each key's pin and line \[C:fw\] (`#`, `*`, Up, 0, 1
+/// and the left soft key on lines 2 to 7: GenIO 20, 21, 25, 1, 27 and 28).
+#[must_use]
+pub const fn route(line: usize, slot: u16) -> u32 {
+    (4 * line as u32 + slot as u32) % LINE_PINS
+}
 
 /// The section's version.
 pub const STATE_VERSION: u32 = 1;
@@ -206,6 +267,9 @@ pub struct Pup {
     /// raises.
     #[skip(wiring)]
     lines: Option<[NetId; LINES]>,
+    /// The MBUS USART's interrupt lines' nets (the node's wiring); `None`: not wired, neither line raises.
+    #[skip(wiring)]
+    mbus: Option<MbusNets>,
 }
 
 impl Default for Pup {
@@ -229,6 +293,7 @@ impl Pup {
             n_edges: [0; PINS],
             owed: Owed::Nothing,
             lines: None,
+            mbus: None,
         }
     }
 
@@ -237,20 +302,71 @@ impl Pup {
         self.lines = Some(nets);
     }
 
-    /// GenIO interrupt line `line`'s pin, its selector's value looked up in [`LINE_ROUTES`]; `None` for an unknown
-    /// candidate.
+    /// Wires the MBUS USART's two interrupt lines, which a register write raises and lowers as they change and
+    /// [`Pup::mbus_hold`] keeps up.
+    pub const fn wire_mbus(&mut self, nets: MbusNets) {
+        self.mbus = Some(nets);
+    }
+
+    /// Whether the MBUS USART is on: CR1's enables set, outside pin-direct mode.
+    #[must_use]
+    pub const fn mbus_on(&self) -> bool {
+        let cr2 = self.reg[(MBUS_CR2 >> 1) as usize];
+        cr2 & mbus::CR2_DIRECT == 0 && self.reg[(MBUS_CR1 >> 1) as usize] & mbus::CR1_ON != 0
+    }
+
+    /// The MBUS USART's two lines, `(usart, idle)`: the interrupt is high while a case is pending and enabled (a byte
+    /// sent, with CR2 bit 11; a byte received or an error, with CR2 bit 12); the bus is idle whenever the USART is on (a
+    /// byte takes no time, and no peer talks) \[D: the line as a level; the idle time is not counted\].
+    #[must_use]
+    pub const fn mbus_lines(&self) -> (bool, bool) {
+        let on = self.mbus_on();
+        let sr = self.reg[(MBUS_SR >> 1) as usize];
+        let cr2 = self.reg[(MBUS_CR2 >> 1) as usize];
+        let sent = sr & mbus::SR_SENT != 0 && cr2 & mbus::CR2_TX_ON != 0;
+        let received = sr & (mbus::SR_RECEIVED | mbus::SR_ERRORS) != 0 && cr2 & mbus::CR2_RX_ON != 0;
+        (on && (sent || received), on)
+    }
+
+    /// Raises a wired line that rose since `before` and lowers one that fell.
+    fn mbus_follow(&self, before: (bool, bool), fx: &mut Effects) {
+        let Some(n) = self.mbus else {
+            return;
+        };
+        let after = self.mbus_lines();
+        for (was, is, net) in [(before.0, after.0, n.usart), (before.1, after.1, n.idle)] {
+            if is && !was {
+                fx.raise(net);
+            } else if was && !is {
+                fx.lower(net);
+            }
+        }
+    }
+
+    /// Raises each wired line that is high. The lines are levels: an acknowledge at the CTSI clears the pending bit,
+    /// and a line still high sets it again (the node calls this after a CTSIIIDR write).
+    pub fn mbus_hold(&self, fx: &mut Effects) {
+        let Some(n) = self.mbus else {
+            return;
+        };
+        let (usart, idle) = self.mbus_lines();
+        if usart {
+            fx.raise(n.usart);
+        }
+        if idle {
+            fx.raise(n.idle);
+        }
+    }
+
+    /// GenIO interrupt line `line`'s pin, the one its selector names ([`route`]); `None` past the last line.
     #[must_use]
     pub fn line_pin(&self, line: usize) -> Option<u32> {
-        let (off, shift) = if line < 4 {
-            (PISR1, 4 * line)
-        } else {
-            (PISR2, 4 * (line - 4))
+        let (off, shift) = match line {
+            0..4 => (PISR1, 4 * line),
+            4..LINES => (PISR2, 4 * (line - 4)),
+            _ => return None,
         };
-        let slot = (self.reg[(off >> 1) as usize] >> shift) & 0xF;
-        LINE_ROUTES
-            .iter()
-            .find(|r| usize::from(r.line) == line && u16::from(r.slot) == slot)
-            .map(|r| u32::from(r.pin))
+        Some(route(line, (self.reg[(off >> 1) as usize] >> shift) & 0xF))
     }
 
     /// GenIO interrupt line `line`'s mode; `None` for lines 0 and 1, whose field is unknown.
@@ -263,7 +379,7 @@ impl Pup {
 
     /// The board drives GenIO `pin` to `level` from outside the chip (a key: pressed low, released high). It acts as
     /// [`Pup::set_input`] with the pin driven, and a change of level raises each GenIO interrupt line routed to the pin
-    /// in [`MODE_EDGES`]. It runs outside a register access, so the caller drains the raises.
+    /// whose mode takes that edge. It runs outside a register access, so the caller drains the raises.
     pub fn drive(&mut self, pin: u32, level: bool, fx: &mut Effects) {
         let was = self.level(pin);
         self.set_input(pin, true, level);
@@ -274,7 +390,12 @@ impl Pup {
             return;
         };
         for (line, net) in nets.iter().enumerate() {
-            if self.line_pin(line) == Some(pin) && self.line_mode(line) == Some(MODE_EDGES) {
+            let takes = match self.line_mode(line) {
+                Some(MODE_EDGES) => true,
+                Some(MODE_FALL) => !level,
+                _ => false,
+            };
+            if takes && self.line_pin(line) == Some(pin) {
                 fx.raise(*net);
             }
         }
@@ -350,19 +471,59 @@ impl Pup {
         self.reg[(a.off >> 1) as usize] = v as u16;
     }
 
-    /// `PUPMBUSUSARTSR`: a latch whose read passes through the board's filter (pin-direct MBUS).
+    /// `PUPMBUSUSARTSR`: a latch whose read passes through the board's filter (bit 6: the bus line, `crate::stwire`).
     fn rd_msr(&mut self, _: &Access, _: &mut Effects) -> u32 {
         self.owed = Owed::Filter { off: MBUS_SR };
         u32::from(self.reg[(MBUS_SR >> 1) as usize])
     }
 
+    /// A latch but for the USART's cases: an error clears where 1 is written, and the sent and received bits are the
+    /// USART's (pin-direct mode's TX level, bit 7, stays a latch).
     fn wr_msr(&mut self, _: &Access, _: &mut Effects, v: u32) {
-        self.reg[(MBUS_SR >> 1) as usize] = v as u16;
+        let old = self.reg[(MBUS_SR >> 1) as usize];
+        let v = v as u16;
+        let cases = mbus::SR_SENT | mbus::SR_RECEIVED;
+        self.reg[(MBUS_SR >> 1) as usize] =
+            (v & !(cases | mbus::SR_ERRORS)) | (old & cases) | (old & mbus::SR_ERRORS & !v);
     }
 
-    /// The MBUS command starts on bit 15. Until transfer timing is modelled, it is complete at readback.
+    /// A command register over a latch. The MBUS command starts on bit 15; until transfer timing is modelled, it is
+    /// complete at readback, and it turns both enables off and clears SR's cases. Bits 12 and 11 turn the receive and
+    /// transmit enables on and bits 4 and 3 off; bits 12 and 11 read them \[D: the driver turns receiving on and
+    /// transmitting off with two writes, 0x1000 then 8 (`0x012C8FE2`, `0x012C8FE6`), and its interrupt tests bits 12
+    /// and 11 as the enables\]. The other bits are latches (bit 9: pin-direct mode).
     fn wr_mcr2(&mut self, _: &Access, _: &mut Effects, v: u32) {
-        self.reg[(MBUS_CR2 >> 1) as usize] = v as u16 & !0x8000;
+        use mbus::{CR2_COMMAND, CR2_RX_OFF, CR2_RX_ON, CR2_TX_OFF, CR2_TX_ON};
+        let v = v as u16;
+        let ons = CR2_RX_ON | CR2_TX_ON;
+        let offs = CR2_RX_OFF | CR2_TX_OFF;
+        let reset = v & CR2_COMMAND != 0;
+        let kept = if reset {
+            0
+        } else {
+            self.reg[(MBUS_CR2 >> 1) as usize] & ons
+        };
+        let ens = (kept | (v & ons)) & !((v & offs) << 8);
+        self.reg[(MBUS_CR2 >> 1) as usize] = (v & !(CR2_COMMAND | ons | offs)) | ens;
+        if reset {
+            self.reg[(MBUS_SR >> 1) as usize] &= !(mbus::SR_SENT | mbus::SR_RECEIVED | mbus::SR_ERRORS);
+        }
+    }
+
+    /// `PUPMBUSUSARTDR`'s read: the byte received; it clears SR bit 5.
+    fn rd_mdr(&mut self, _: &Access, _: &mut Effects) -> u32 {
+        self.reg[(MBUS_SR >> 1) as usize] &= !mbus::SR_RECEIVED;
+        u32::from(self.reg[(MBUS_DR >> 1) as usize])
+    }
+
+    /// `PUPMBUSUSARTDR`'s write: with the USART on, the byte goes out at once (SR bit 4), and the single-wire bus brings
+    /// it back to the receiver (bit 5, the byte in DR) \[D: the UEM's MBUS pad is one line for both pins; the driver
+    /// ignores what it receives while it sends, `0x012C90CC`'s state 7\].
+    fn wr_mdr(&mut self, _: &Access, _: &mut Effects, v: u32) {
+        self.reg[(MBUS_DR >> 1) as usize] = v as u16;
+        if self.mbus_on() {
+            self.reg[(MBUS_SR >> 1) as usize] |= mbus::SR_SENT | mbus::SR_RECEIVED;
+        }
     }
 
     /// A read with the board wired. The table dispatches, then a STATUS or MBUS SR read's value passes through the
@@ -376,7 +537,9 @@ impl Pup {
             return u32::from(l.read(a.off));
         }
         self.owed = Owed::Nothing;
+        let mbus = self.mbus_lines();
         let v = REGS.read(self, a, fx);
+        self.mbus_follow(mbus, fx);
         match core::mem::take(&mut self.owed) {
             Owed::Filter { off } => match ports.rd_filter(off, v as u16, self) {
                 Some(f) => u32::from(f),
@@ -399,11 +562,13 @@ impl Pup {
             return;
         }
         self.owed = Owed::Nothing;
+        let mbus = self.mbus_lines();
         REGS.write(self, a, value, fx);
         if let Owed::SetOut { bank, newv } = core::mem::take(&mut self.owed) {
             self.set_out(bank, newv, ports, fx);
         }
         ports.after_write(self, fx);
+        self.mbus_follow(mbus, fx);
     }
 
     /// Drives GenIO `pin` from outside the chip; `driven = false` releases it, and its status reads the output latch.
@@ -535,8 +700,8 @@ const SLOTS: [Slot<Pup>; NREGS] = [
     slot(PISR2, "PUPGENIOPISR2", Rung::L0, Pup::rd_latch, Pup::wr_latch),
     slot(MBUS_CR2, "PUPMBUSUSARTCR2", Rung::L1, Pup::rd_latch, Pup::wr_mcr2),
     slot(MBUS_SR, "PUPMBUSUSARTSR", Rung::L0, Pup::rd_msr, Pup::wr_msr),
-    slot(0x20, "PUPMBUSUSARTCR1", Rung::L0, Pup::rd_latch, Pup::wr_latch),
-    slot(0x22, "PUPMBUSUSARTDR", Rung::L0, Pup::rd_latch, Pup::wr_latch),
+    slot(MBUS_CR1, "PUPMBUSUSARTCR1", Rung::L0, Pup::rd_latch, Pup::wr_latch),
+    slot(MBUS_DR, "PUPMBUSUSARTDR", Rung::L0, Pup::rd_mdr, Pup::wr_mdr),
     slot(0x24, "PUPGENIOUSARTCR2", Rung::L0, Pup::rd_latch, Pup::wr_latch),
     slot(0x26, "PUPGENIOUSARTSR", Rung::L0, Pup::rd_latch, Pup::wr_latch),
     slot(0x28, "PUPGENIOUSARTCR1", Rung::L0, Pup::rd_latch, Pup::wr_latch),

@@ -36,6 +36,14 @@ impl<B: C55xBus + Ram + 'static, E: Executor<C55x<R>>, R: Geometry> ngfxe_cpu_c5
         self.spare = Some(core::mem::replace(&mut self.filter, filter));
     }
 
+    fn private_runs(&self) -> bool {
+        self.opts.front.bus.has(front::BusRules::PRIVATE_RUNS)
+    }
+
+    fn private_run(&mut self, on: bool) {
+        Dispatcher::private_run(self, on);
+    }
+
     /// An offer the lent filter `lent` did not refuse: `lent` is swapped in for the offer, and the makings in flight are
     /// noted in it after.
     fn run_offered(
@@ -48,7 +56,7 @@ impl<B: C55xBus + Ram + 'static, E: Executor<C55x<R>>, R: Geometry> ngfxe_cpu_c5
     ) -> u64 {
         core::mem::swap(&mut self.filter, lent);
         let n = self.offered(core, bus, limit, edge);
-        self.filter.away = !self.jobs.is_empty();
+        self.filter.away = !self.jobs.is_empty() || !self.pending.is_empty();
         core::mem::swap(&mut self.filter, lent);
         n
     }
@@ -102,6 +110,65 @@ impl<B: C55xBus + Ram + 'static, E: Executor<C55x<R>>, R: Geometry> ngfxe_cpu_c5
         }
     }
 
+    /// **Taken to another core**: the code epoch and the configuration it last met forgotten, so the next offer's sync
+    /// keeps every block checked by content at its next entry and marks its pages in that core; the entry records and
+    /// the instruction cache's mirror start again.
+    fn rebind(&mut self) {
+        self.epoch = CodeEpoch {
+            writes: u64::MAX,
+            flushes: u64::MAX,
+        };
+        self.cfg_ok = None;
+        self.cache_seen = u64::MAX;
+        self.forget_entries();
+    }
+
+    /// The executor's makings and compiles in flight.
+    fn in_flight(&self) -> usize {
+        self.exec.in_flight()
+    }
+
+    /// The live variants.
+    fn blocks(&self) -> usize {
+        self.cache.len()
+    }
+
+    /// The executor's wait ([`Executor::settle`]).
+    fn settle(&mut self, budget_us: u64) -> usize {
+        self.exec.settle(budget_us)
+    }
+
+    /// Records kept of the blocks made from now on ([`Dispatcher::record`]).
+    fn keep_records(&mut self, on: bool) {
+        self.record(on);
+    }
+
+    /// The records of its blocks ([`Dispatcher::records`]) as bytes, the wire's version and the C55x's tag first.
+    fn store_bytes(&self) -> Vec<u8> {
+        records_bytes::<C55x<R>>(&self.records())
+    }
+
+    /// How many records it holds ([`Dispatcher::record_count`]).
+    fn store_records(&self) -> usize {
+        self.record_count()
+    }
+
+    /// Whether a store's records read ([`records_of`]).
+    fn reads_store(&self, bytes: &[u8]) -> bool {
+        records_of::<C55x<R>>(bytes).is_some()
+    }
+
+    /// A store's records taken ([`Dispatcher::preload`]); another build's or another guest's bytes refused whole.
+    fn take_store(&mut self, bytes: &[u8]) -> bool {
+        match records_of::<C55x<R>>(bytes) {
+            Some(recs) => {
+                self.preload(recs);
+                true
+            }
+            None => false,
+        }
+    }
+
     /// The counts ([`Stats`]), then why no block ran, commonest first.
     fn report(&self, out: &mut dyn core::fmt::Write) -> core::fmt::Result {
         let s = self.stats();
@@ -109,8 +176,8 @@ impl<B: C55xBus + Ram + 'static, E: Executor<C55x<R>>, R: Geometry> ngfxe_cpu_c5
             out,
             "xlat      {} block entries ({} linked, {} of them in the blocks' code, {} at a resume point), {} bundle(s) \
              and {} instruction(s) run translated; {} block(s) made ({} IR instructions), {} failed, {} in the cache; \
-             {} content check(s), {} dropped, {} flush(es); exits: {} variant, {} end, {} side; {} link(s) set in the \
-             code",
+             {} content check(s), {} dropped, {} flush(es), {} from a store; exits: {} variant, {} end, {} side; {} \
+             link(s) set in the code",
             s.entries,
             s.linked,
             s.hops,
@@ -124,6 +191,7 @@ impl<B: C55xBus + Ram + 'static, E: Executor<C55x<R>>, R: Geometry> ngfxe_cpu_c5
             s.verified,
             s.dropped,
             s.flushes,
+            s.loaded,
             s.exits[0],
             s.exits[1],
             s.exits[2],
@@ -185,8 +253,8 @@ impl<B: C55xBus + Ram + 'static, E: Executor<C55x<R>>, R: Geometry> ngfxe_cpu_c5
         writeln!(
             out,
             "xlat      the first looks' slow path: {} with no record of the pair, {} with a record not enough; {} side \
-             exit(s) followed",
-            s.slow[0], s.slow[1], s.side_follows
+             exit(s) followed; {} lookup(s) of an exit's successor that found nothing, {} not made again",
+            s.slow[0], s.slow[1], s.side_follows, s.misses[0], s.misses[1]
         )?;
         if s.short != 0 {
             writeln!(
@@ -327,6 +395,10 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
     /// the offer's checks, then a chain or the dispatcher's look.
     #[inline]
     fn offered<B: C55xBus + Ram + 'static>(&mut self, core: &mut Lead3<B>, bus: &mut B, limit: u64, edge: u64) -> u64 {
+        // in a run apart, the granules saved since the last offer are the blocks' to write
+        if self.private.is_some() {
+            self.take_saved(bus);
+        }
         if self.opts.front.unit == front::Unit::Cycles && limit > core.clock().local {
             // the core's readiness, its steady state, the entry record's refusal and the key
             match self.offer(core, bus) {

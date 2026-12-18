@@ -187,7 +187,7 @@ pub fn proto() -> Vec<Vec<u8>> {
     ]
 }
 
-/// Replay logs: a default header and key records.
+/// Replay logs with keys, and a streaming session with a headset jack.
 pub fn replay_log() -> Vec<Vec<u8>> {
     let header = ReplayHeader {
         headset_jack: false,
@@ -210,7 +210,18 @@ pub fn replay_log() -> Vec<Vec<u8>> {
             log.extend(b);
         }
     }
-    vec![log]
+    let mut seeds = vec![log];
+    let mut streaming = header;
+    streaming.headset_jack = true;
+    let cell = &mut streaming.options.net.cell;
+    cell.on = true;
+    cell.gprs = true;
+    cell.internet = ngfxe_emu_proto::options::Internet::Operator;
+    cell.stream = true;
+    if let Ok(log) = encode_replay_header(&streaming) {
+        seeds.push(log);
+    }
+    seeds
 }
 
 /// `--keys` specs after a packed key code.
@@ -949,14 +960,26 @@ pub fn one_page_named_often() -> Vec<u8> {
     with(2, &pmm::crowd())
 }
 
-/// A sector store with live, dead and double copies.
+/// A sector store with live, dead and double copies, and a NAND of three units, one of them twice.
 pub fn cnt() -> Vec<Vec<u8>> {
     use ngfxe_testkit::synth::cnt::{DEAD, SlotSpec, block};
+    use ngfxe_testkit::synth::nand::{GIVEN_UP, LIVE, PageSpec, unit};
+    let page = |sector: u32, b: u8| PageSpec::live(sector, &[b; 512]);
+    let given_up = PageSpec {
+        state: GIVEN_UP,
+        ..page(3, 4)
+    };
+    let nand = [
+        unit(0, 1, LIVE, &[page(0, 1), page(3, 2), page(0, 3), given_up]),
+        unit(1, 4, LIVE, &[page(1, 5)]),
+        unit(1, 5, LIVE, &[page(1, 5), page(4, 6)]),
+        unit(2, 1, LIVE, &[page(2, 7)]),
+    ];
     let mut slots: Vec<SlotSpec> = (0..8).map(|n| SlotSpec::live(n % 6, &[n as u8; 512])).collect();
     slots[3].status = DEAD;
     let mut b = block(0xFFC0, 1, &slots);
     b.truncate(8 + 8 * 520);
-    vec![b]
+    vec![b, nand.concat()]
 }
 
 /// The pictures [`crate::media::frames`] decodes: the gateway's own GIF and WBMP, and the GIF grown to an animation that
@@ -1672,7 +1695,8 @@ pub fn images() -> Vec<Vec<u8>> {
     ]
 }
 
-/// A registry's index of entries of two kinds, with a part, then a NUL and the part ([`crate::host::registry`]).
+/// A registry's index of entries of two kinds, with a part, then a NUL and the part ([`crate::host::registry`]); and an
+/// index whose part lists a flash image of two media.
 pub fn registry_index() -> Vec<Vec<u8>> {
     const PART: &str = r#"{ "schema": "ngfxe.registry.part/1", "entries": [
   { "id": "tune-3", "kind": "ringtone/1", "title": "A third tune", "licence": "CC0-1.0", "added": "2026-11-10T09:00:00Z",
@@ -1698,7 +1722,58 @@ pub fn registry_index() -> Vec<Vec<u8>> {
     let mut both = read.index.to_json().into_bytes();
     both.push(0);
     both.extend_from_slice(PART.as_bytes());
-    vec![both, index.into_bytes()]
+    vec![both, index.into_bytes(), registry_media()]
+}
+
+/// An index with no entry of its own, a NUL, and its part: a flash image of two media, with a file its readers do not
+/// know and may leave out.
+fn registry_media() -> Vec<u8> {
+    let sha = |c: char| c.to_string().repeat(64);
+    let file = |role: &str, name: &str, at: char, of: &str| {
+        format!(
+            r#"{{ "role": "{role}",{name} "path": "a-{role}.gz", "size": 40, "sha256": "{}", "type": "application/gzip"{of} }}"#,
+            sha(at)
+        )
+    };
+    let unpacked = |at: char, size: u32| {
+        let hash = sha(at);
+        format!(r#", "encoding": "gzip", "unpacked": {{ "size": {size}, "sha256": "{hash}" }}"#)
+    };
+    let files = [
+        file("image", "", 'a', &unpacked('b', 16_777_216)),
+        file("medium", r#" "name": "final.nand","#, 'c', &unpacked('d', 8_650_752)),
+        file("stamp", "", 'e', ""),
+        file("state", "", 'f', r#", "optional": true"#),
+    ]
+    .join(", ");
+    let part = format!(
+        r#"{{ "schema": "ngfxe.registry.part/1", "entries": [
+  {{ "id": "ab12-0200-r2-m9", "kind": "flash-image/2", "title": "Test Phone (AB-12), V 02.00", "licence": "NOASSERTION",
+    "added": "2026-12-07T09:00:00Z", "requires": {{ "products": ["AB-12"] }}, "files": [{files}],
+    "data": {{ "board": "ab12-0100", "build": "ab12-0200", "factory": 2, "firmware": "02.00", "hwid": "0100",
+      "machine_behaviour": 9, "model": "Test Phone", "procedure": "test-lay", "product": "AB-12" }} }}
+] }}"#
+    );
+    let index = format!(
+        r#"{{ "schema": "ngfxe.registry/1", "name": "Images", "updated": "2026-12-07T09:00:00Z", "sequence": 1,
+  "parts": [{{ "url": "part.json", "size": {}, "sha256": "{}", "kinds": ["flash-image/2"] }}], "entries": [] }}"#,
+        part.len(),
+        ngfxe_digest::sha256_hex(part.as_bytes())
+    );
+    let named = ngfxe_registry::Index::read(index.as_bytes())
+        .expect("the seed index reads")
+        .index
+        .parts
+        .remove(0);
+    assert_eq!(
+        crate::host::flash_images(index.as_bytes(), &named, part.as_bytes()),
+        Some(1),
+        "the seed's image of two media reads"
+    );
+    let mut both = index.into_bytes();
+    both.push(0);
+    both.extend_from_slice(part.as_bytes());
+    both
 }
 
 /// How a connection to a PC tool's port starts, by [`crate::net::link_guard`]'s selector: a browser's request, TLS hello and

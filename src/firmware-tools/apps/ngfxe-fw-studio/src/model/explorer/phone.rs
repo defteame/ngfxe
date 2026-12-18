@@ -3,10 +3,13 @@
 //! A phone's flash image: the one a node is in, its files and records, a file's bytes for a preview, a file saved and all
 //! of them saved.
 //!
+//! A phone with a NAND (the 6230) has two images, its NOR and its NAND, each a node: either holds the phone's files, and
+//! with the other open the engine answers for both. The NAND is then no image of its own to hold against another.
+//!
 //! A person's names appear on the page alone. A line of the log, a notice and a job name a file by what the engine calls
 //! it there ([`PhoneFile::label`]), and a place in a store by the image it is in.
 
-use ngfxe_fw_proto::phone::{DCT4_NOR_STORED, HexSpan, PhoneFile, PhoneMark, PhoneStore, RecordState, SpanFile};
+use ngfxe_fw_proto::phone::{DCT4_NOR_STORED, HexSpan, NAND, PhoneFile, PhoneMark, PhoneStore, RecordState, SpanFile};
 use ngfxe_fw_proto::studio::ImageRef;
 use ngfxe_fw_proto::{ByteRange, NodeKindDto};
 
@@ -53,13 +56,37 @@ pub fn is_record(text: &str) -> bool {
 }
 
 impl NodeState {
-    /// Whether it is a phone's flash image: a view of one's stores has its format too, and is none; a view whose own
+    /// Whether it is a phone's NOR or NAND image: a view of one's stores has its format too, and is none; a view whose own
     /// bytes are one is (a NOR as read's `@die`).
     fn is_image(&self) -> bool {
         let format = self.record.info.as_ref().and_then(|i| i.format.as_ref());
         let own = self.record.kind != NodeKindDto::View || self.record.size.is_some();
-        own && format.is_some_and(|f| f.id == DCT4_NOR)
+        own && format.is_some_and(|f| f.id == DCT4_NOR || f.id == NAND)
     }
+}
+
+/// The name of the phone's other memory beside the file `path`: `final.nand` for `final.nor` and the other way round, in
+/// the same letters' case. `None` for a file of neither ending.
+#[must_use]
+pub fn other_memory(path: &str) -> Option<String> {
+    let (stem, ending) = path.rsplit_once('.')?;
+    if stem.is_empty() || stem.ends_with(['/', '\\']) {
+        return None;
+    }
+    let other = match ending.to_ascii_lowercase().as_str() {
+        "nor" => "nand",
+        "nand" => "nor",
+        _ => return None,
+    };
+    let upper = ending.bytes().all(|b| b.is_ascii_uppercase());
+    Some(format!(
+        "{stem}.{}",
+        if upper {
+            other.to_ascii_uppercase()
+        } else {
+            other.to_owned()
+        }
+    ))
 }
 
 impl Explorer {
@@ -78,22 +105,63 @@ impl Explorer {
         ancestors(root, path).into_iter().rev().find(|p| is_image(p))
     }
 
-    /// The phones' flash images that are open.
+    /// The phones' flash images that are open: of a phone with a NAND whose NOR is open, the NOR alone.
     #[must_use]
     pub fn images(&self) -> Vec<ImageRef> {
         let of = |(path, n): (&String, &NodeState)| ImageRef {
             path: path.clone(),
             name: n.record.name.clone(),
         };
-        self.nodes.iter().filter(|(_, n)| n.is_image()).map(of).collect()
+        // a NAND whose NOR is open, by the engine's word or by its name beside it
+        let held = |path: &str| {
+            let told = self
+                .nodes
+                .values()
+                .filter_map(|n| n.files.done())
+                .any(|f| f.nand.as_deref() == Some(path) && f.path != path);
+            let named = path.to_ascii_lowercase().ends_with(".nand")
+                && other_memory(path).is_some_and(|nor| self.nodes.get(&nor).is_some_and(NodeState::is_image));
+            told || named
+        };
+        self.nodes
+            .iter()
+            .filter(|(p, n)| n.is_image() && !held(p))
+            .map(of)
+            .collect()
     }
 
-    /// Holds the flash image `b` against `a`, or against itself asks nothing.
+    /// Whether the images `a` and `b` are one phone's: the same, or its NOR and its NAND.
+    fn one_phone(&self, a: &str, b: &str) -> bool {
+        let memories = |i: &str| {
+            let f = self.nodes.get(i).and_then(|n| n.files.done());
+            f.map(|f| [Some(f.path.clone()), f.nand.clone()])
+        };
+        a == b
+            || other_memory(a).as_deref() == Some(b)
+            || [a, b].iter().any(|i| {
+                memories(i).is_some_and(|m| m.contains(&Some(a.to_owned())) && m.contains(&Some(b.to_owned())))
+            })
+    }
+
+    /// A phone's memory was opened or closed: what was read of every image is read again, with its other memory or without.
+    pub(super) fn memories_changed(&mut self) {
+        for n in self.nodes.values_mut().filter(|n| n.is_image()) {
+            n.files = Fetch::NotAsked;
+            n.records = Fetch::NotAsked;
+        }
+        self.structure = None;
+        self.phone_changes += 1;
+        if let Some(path) = self.selection.as_ref().map(|s| s.path().to_owned()) {
+            self.ensure_files(&path);
+        }
+    }
+
+    /// Holds the flash image `b` against `a`, or against itself (or its own other memory) asks nothing.
     pub fn compare(&mut self, a: &str, b: &str) {
         let (Some(a), Some(b)) = (self.image_of(a), self.image_of(b)) else {
             return;
         };
-        if a == b {
+        if self.one_phone(&a, &b) {
             return;
         }
         let id = self.send(
@@ -179,6 +247,7 @@ impl Explorer {
             "fm" => ("Files", files(PhoneStore::FileManager).unwrap_or_default()),
             "fm:all" => ("Files with deleted ones", String::new()),
             "cnt" => ("Gallery volume", files(PhoneStore::Fat).unwrap_or_default()),
+            "cnt:all" => ("Gallery with deleted ones", String::new()),
             "cnt:history" => ("Old sectors", String::new()),
             "pmm" => ("Records", String::new()),
             "pmm:history" => ("Old records", String::new()),
@@ -399,7 +468,17 @@ impl Explorer {
 
 #[cfg(test)]
 mod tests {
-    use super::{is_record, view_of};
+    use super::{is_record, other_memory, view_of};
+
+    #[test]
+    fn a_nor_s_other_memory_is_its_nand_beside_it() {
+        assert_eq!(other_memory("d/r3/final.nor").as_deref(), Some("d/r3/final.nand"));
+        assert_eq!(other_memory("d/r3/final.nand").as_deref(), Some("d/r3/final.nor"));
+        assert_eq!(other_memory("D:\\p\\UPP.NOR").as_deref(), Some("D:\\p\\UPP.NAND"));
+        for no in ["final.bin", "final", "d/.nor", "final.nor.bak"] {
+            assert_eq!(other_memory(no), None, "{no}");
+        }
+    }
 
     #[test]
     fn a_record_s_reference_is_its_id_and_sub() {

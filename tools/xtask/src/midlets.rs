@@ -5,9 +5,9 @@
 //!
 //! A suite is a folder of `tests/midlets/` with its `suite.toml` (its name, vendor, version, configuration, profile,
 //! permissions, Nokia category and MIDlets: what its JAD and manifest carry) and its sources under `src/`. They compile
-//! against **the repository's stubs** (`tests/midlets/stubs/`: the CLDC 1.1 and MIDP 2.0 declarations the suites use,
-//! written from JSR-139 and JSR-118, never packaged), with no Nokia or Sun SDK, for class version 47 (`-source 1.3
-//! -target 1.3`), which a CLDC 1.1 phone reads.
+//! against **the repository's stubs** (`tests/midlets/stubs/`: the CLDC 1.1, MIDP 2.0 and Mobile Media API
+//! declarations the suites use, written from JSR-139, JSR-118 and JSR-135, never packaged), with no Nokia or Sun SDK,
+//! for class version 47 (`-source 1.3 -target 1.3`), which a CLDC 1.1 phone reads.
 //!
 //! The tools are outside the repository: **a JDK 8** (`NGFXE_JDK`, its home; or one unpacked under
 //! `<target>/xtask-tools/` as `jdk*`; or `javac` on `PATH`) — a later JDK cannot write class version 47 — and

@@ -57,6 +57,9 @@ const FIRST_RELEASE: u64 = 13_714_614;
 /// How far past its DSP's release a machine runs to find it: the later generation's MCU releases its DSP at 39.8 M
 /// steps (06.22 \[C:run\]).
 const RELEASE_BY: u64 = 100_000_000;
+/// 06.34's first receive window, its search's start (17.5 M steps, `LleRuns::sti_to`'s reading \[C:run\]): a build
+/// whose row places its search (`Facts::search_at`) has the stretches as far past it.
+const FIRST_SEARCH: u64 = 17_500_000;
 /// How the build's MCU waits before [`END`] and in [`AUDIT_WAIT`]'s stretch, from its row (`McuWait`).
 fn wait_of(name: &str) -> Option<McuWait> {
     ngfxe_tests::builds()
@@ -281,10 +284,23 @@ fn release_of(image: &[u8]) -> Result<u64, Failed> {
     Err(fail(format!("no DSP release by step {RELEASE_BY}")))
 }
 
-/// A stretch set on the first generation, shifted by how much later than [`FIRST_RELEASE`] the build releases its DSP
-/// (`release`): the first generation's stretches stay as set, the later generation's sit as far past its release.
-fn shifted((from, to): (u64, u64), release: u64) -> (u64, u64) {
-    let shift = release.saturating_sub(FIRST_RELEASE);
+/// How far the stretches set on the first generation move on build `name`, which releases its DSP at `release`: as
+/// much later than [`FIRST_RELEASE`] as it releases it, so the first generation's stay as set and the later
+/// generation's sit as far past its release; or, where its row places its search ([`FIRST_SEARCH`]), as much later as
+/// its search starts (the Series 30's, which starts it long after the release).
+fn shift_of(name: &str, release: u64) -> u64 {
+    match ngfxe_tests::builds()
+        .get(name)
+        .and_then(|b| b.upp())
+        .and_then(|f| f.search_at)
+    {
+        Some(search) => search.saturating_sub(FIRST_SEARCH),
+        None => release.saturating_sub(FIRST_RELEASE),
+    }
+}
+
+/// A stretch set on the first generation, moved by `shift` ([`shift_of`]).
+fn shifted((from, to): (u64, u64), shift: u64) -> (u64, u64) {
     (from + shift, to + shift)
 }
 
@@ -342,16 +358,17 @@ fn image(name: &str) -> Result<Vec<u8>, Failed> {
     read_image(name)
 }
 
-/// The three audits, each placed by the build's DSP release ([`shifted`]).
+/// The three audits, each placed by the build's DSP release or its search ([`shift_of`]).
 fn full_audit(name: &str, image: &[u8], c: &mut Checks) -> Result<(), Failed> {
     let release = release_of(image)?;
+    let shift = shift_of(name, release);
     say(&format!(
         "{name}: the DSP released at step {release}; the audits {:?}, {:?}, {:?}",
-        shifted(AUDIT, release),
-        shifted(AUDIT_WAIT, release),
-        shifted(AUDIT_LEAD, release)
+        shifted(AUDIT, shift),
+        shifted(AUDIT_WAIT, shift),
+        shifted(AUDIT_LEAD, shift)
     ));
-    full_audit_over(name, image, (Which::Search, shifted(AUDIT, release)), Audit::Full, c)?;
+    full_audit_over(name, image, (Which::Search, shifted(AUDIT, shift)), Audit::Full, c)?;
     let whole = Audit::Sampled(Sampling {
         every: u32::MAX,
         extra: 0,
@@ -366,13 +383,13 @@ fn full_audit(name: &str, image: &[u8], c: &mut Checks) -> Result<(), Failed> {
         .is_some_and(|b| b.first_dsp_generation())
         || wait_of(name).is_some()
     {
-        full_audit_over(name, image, (Which::Wait, shifted(AUDIT_WAIT, release)), whole, c)?;
+        full_audit_over(name, image, (Which::Wait, shifted(AUDIT_WAIT, shift)), whole, c)?;
     } else {
         say(&format!(
             "{name}: no waiting-loop audit: the later DSP generation's MCU waits are not read (its row names none)"
         ));
     }
-    full_audit_over(name, image, (Which::Lead, shifted(AUDIT_LEAD, release)), whole, c)
+    full_audit_over(name, image, (Which::Lead, shifted(AUDIT_LEAD, shift)), whole, c)
 }
 
 fn one_build(name: &'static str, c: &mut Checks) -> Result<(), Failed> {

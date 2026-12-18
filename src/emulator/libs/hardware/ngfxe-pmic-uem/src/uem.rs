@@ -25,13 +25,13 @@ use ngfxe_emu_state::{Visit, Visitor};
 use crate::backend::Backend;
 use crate::cbus::Transfer;
 use crate::consts::{
-    ADC_CH_HEAD, ADC_CH_HOOK, ADC_CH_ICHAR, ADC_CH_VCHAR, ADC_CHANNELS, ADC_DEFAULT, ADC_MASK, CBCTRL_CH_SHIFT,
-    CBCTRL_SELFCLR, CBCTRL_START, IM1R_RESET, IM2R_RESET, NEVER, NREGS, OUTPUT_REGS, POWERUP_US, RTCCALR_RESET,
-    RTCHAR_LOAD, RTCHAR_RESET, RTCMAR_RESET, RTCSR_READY, SECONDS_PER_DAY, STATUS_CHARGER, STATUS_PWRONX,
-    STATUS_SIMCARD, WD_MAX_EVENTS, WDR_MASK, WDR_RESET, cha, int, mode, off_cause, on_cause,
+    ADC_CH_HEAD, ADC_CH_HOOK, ADC_CH_ICHAR, ADC_CH_VBAT, ADC_CH_VCHAR, ADC_CHANNELS, ADC_DEFAULT, ADC_MASK,
+    CBCTRL_CH_SHIFT, CBCTRL_SELFCLR, CBCTRL_START, IM1R_RESET, IM2R_RESET, NEVER, NREGS, OUTPUT_REGS, POWERUP_US,
+    RTCCALR_RESET, RTCHAR_LOAD, RTCHAR_RESET, RTCMAR_RESET, RTCSR_READY, SECONDS_PER_DAY, STATUS_CHARGER,
+    STATUS_PWRONX, STATUS_SIMCARD, WD_MAX_EVENTS, WDR_MASK, WDR_RESET, cha, int, mode, off_cause, on_cause,
 };
 use crate::ports::{ChargeSwitch, PortCall, PortQueue, UemPorts};
-use crate::regs::{READERS, REG_BITS, reg_bits, reg_name};
+use crate::regs::{REG_BITS, reg_bits, reg_name};
 use crate::uemek::{self, Uemek};
 
 /// `SecR1R..SecR4R`, the read port of registers 0x1B-0x1E: the UEM security response, four build facts. At least one
@@ -105,6 +105,12 @@ pub struct Uem {
     /// is there is wiring (the backend's); what it holds is saved in [`uemek::SECTION`], never in this section.
     #[skip(wiring)]
     uemek: Option<Uemek>,
+    /// Whether the board's lights follow DLIGHT's level as it is ([`Uem::set_light_by_level`]).
+    #[skip(wiring)]
+    pub(crate) light_by_level: bool,
+    /// Whether the board wires its FM receiver to MIC3 ([`Uem::set_fm_by_mic3`]).
+    #[skip(wiring)]
+    pub(crate) fm_by_mic3: bool,
     /// The last value written to each register's write port.
     #[state]
     pub reg: [u16; NREGS],
@@ -354,9 +360,11 @@ impl Uem {
         Ok(Uem {
             backend,
             uemek: match backend {
-                Backend::UemkEdge | Backend::Uem44 => None,
+                Backend::UemkEdge | Backend::Uem44 | Backend::UemcLite => None,
                 Backend::Uemek => Some(Uemek::new()),
             },
+            light_by_level: false,
+            fm_by_mic3: false,
             reg: [0; NREGS],
             secr: SecurityResponse([0x0001, 0, 0, 0]),
             status_set: 0,
@@ -486,6 +494,19 @@ impl Uem {
     /// default is permissive; the runner's is strict (`--wdt-permissive` clears it).
     pub fn set_destructive(&mut self, on: bool) {
         self.destructive_watchdog = on;
+    }
+
+    /// Whether the board's light circuit follows DLIGHT's level as it is, 15 at full and 0 dark, with no switch
+    /// ([`Uem::lights`]). A board's wiring: no reset moves it and no section holds it.
+    pub fn set_light_by_level(&mut self, on: bool) {
+        self.light_by_level = on;
+    }
+
+    /// Whether the board wires its FM receiver's sound to MIC3, so that the radio is heard by the early UEM's route and
+    /// level whatever the register model ([`Uem::fm_route`], [`Uem::fm_gain`]). A board's wiring: no reset moves it and
+    /// no section holds it.
+    pub fn set_fm_by_mic3(&mut self, on: bool) {
+        self.fm_by_mic3 = on;
     }
 
     /// Connects UEMINT to the fabric as `source`. Unconnected, the UEM still latches and answers; it raises nothing.

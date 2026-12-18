@@ -551,6 +551,14 @@ impl Mfi {
         }
     }
 
+    /// This block with its FSMs on the chip's facts `facts` ([`fsm::FsmFacts`]; [`Mfi::new`] and [`Mfi::with_clocks`]
+    /// take the UPP's).
+    #[must_use]
+    pub fn with_fsm_facts(mut self, facts: fsm::FsmFacts) -> Mfi {
+        self.fsm.facts = facts;
+        self
+    }
+
     /// The Lead3 interrupt request the MFI drives while a block waits unacknowledged; the node routes it to the UPP8M's
     /// vector 2 (`ngfxe_node_upp::wiring::MFI_RX_VECTOR`) \[D\].
     #[must_use]
@@ -631,6 +639,10 @@ impl Device for Mfi {
         if a.off & !1 == fsm::FSMCR && Side::of(a, self.latches.dsp) == Side::Dsp {
             return u32::from(self.fsm.control(v as u16));
         }
+        // the DSP's read of MFIRXFSMPCR where it is the RX FSM's program counter ([`fsm::FsmFacts`])
+        if a.off & !1 == fsm::RXPCR && self.fsm.facts.rx_pc_register() && Side::of(a, self.latches.dsp) == Side::Dsp {
+            return u32::from(self.fsm.pc);
+        }
         v
     }
 
@@ -645,6 +657,9 @@ impl Device for Mfi {
         }
         if off & !1 == RXSR {
             return Some(u32::from(self.rx.ring.oldest().unwrap_or(0)));
+        }
+        if off & !1 == fsm::RXPCR && self.fsm.facts.rx_pc_register() {
+            return Some(u32::from(self.fsm.pc));
         }
         Some(self.latches.peek(off))
     }

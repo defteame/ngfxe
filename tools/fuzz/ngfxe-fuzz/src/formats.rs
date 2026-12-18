@@ -6,6 +6,7 @@
 //! `ngfxe-testkit`'s fuzzing limits; then the crate's direct entry points.
 
 use ngfxe_bytes::{IoError, Memory, Source};
+use ngfxe_fmt_pm::geometry::Form;
 use ngfxe_fmt_pm::{FileManager, Geometry, PmFile, Space, scan};
 use ngfxe_fw_codec::is_chunk;
 use ngfxe_fw_core::ctx::DefaultCtx;
@@ -203,15 +204,20 @@ fn geometry() -> Option<Geometry> {
 
 /// Permanent memory (`ngfxe_fmt_pm`): the `.pm` text; the geometry locator over the bytes; the store scan and the
 /// FileManager over hostile flash under a real geometry (selector bit 0), or over the input as a whole image with the
-/// geometry in it (bit 1), where each page is read once and the records are no more than the image holds; a fragment index
-/// and one object decoded.
+/// geometry in it (bit 1; with bit 2 a little-endian one), where each page is read once and the records are no more than the
+/// image holds; a fragment index and one object decoded.
 pub fn pm(data: &[u8]) {
     let (sel, rest) = pick(data);
     let _ = PmFile::parse(rest);
-    if let Ok(g) = Geometry::locate(rest)
+    let (form, base) = if sel & 4 == 4 {
+        (Form::LITTLE, 0)
+    } else {
+        (Form::BIG, ngfxe_fmt_pm::geometry::FLASH_LO)
+    };
+    if let Ok(g) = Geometry::locate_as(form, rest)
         && sel & 2 == 2
     {
-        let space = Space::flat(ngfxe_fmt_pm::geometry::FLASH_LO, rest);
+        let space = Space::of(form.order, base, rest);
         for d in 0..g.devices.len() {
             let s = scan(&space, &g, d);
             let mut pages: Vec<_> = s.pages.iter().map(|p| (p.addr, p.addr + p.sector)).collect();
@@ -230,9 +236,9 @@ pub fn pm(data: &[u8]) {
         let s = scan(&space, &g, 0);
         let _ = FileManager::read(&space, &s);
     }
-    let _ = ngfxe_fmt_pm::store::fragment_index(rest);
+    let _ = ngfxe_fmt_pm::store::fragment_index(rest, form.order);
     let (id, obj) = take_u64(rest, 2);
-    let _ = ngfxe_fmt_pm::filemanager::decode_object(id as u16, obj);
+    let _ = ngfxe_fmt_pm::filemanager::decode_object(id as u16, obj, form.order);
 }
 
 /// Symbian images (`ngfxe_fmt_symbian`): the registry walked, the summary, the ROM, extension-ROM and ROFS headers,

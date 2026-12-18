@@ -17,11 +17,11 @@ import type { BuildSupport, Trial, VariantOffer } from "../../core/types";
 import { cn } from "@ngfxe/ui-kit/utils";
 import { useApp, useAppStore } from "../../store/context";
 import {
+  buildMark,
   chosenEntry,
   entryMark,
   grouped,
   languagesOf,
-  NOT_TESTED,
   NOT_TRIALLED,
   OPERATOR_WORDS,
   search,
@@ -146,6 +146,7 @@ export function VariantChoice({ b, ready, can }: { b: BuildSupport; ready: boole
   const current = chosenEntry(entries, slug);
   if (current === undefined) return null;
   const langs = languagesOf(current).join(", ");
+  const own = buildMark(b.trial);
   return (
     <div
       className="flex flex-col gap-1.5"
@@ -161,15 +162,13 @@ export function VariantChoice({ b, ready, can }: { b: BuildSupport; ready: boole
             <span className="font-medium">{variantName(current)}</span>
             {langs !== "" && langs !== variantName(current) ? ` — ${langs}` : ""}
           </span>
-          {/* of a version no build registers, every variant untested (the card says why) */}
+          {/* of a version no build registers or a build being brought up, every variant carries the build's mark (the
+              card says why) */}
           <span
-            className={cn(
-              "text-body",
-              current.reference && b.trial !== "not_tested" ? "text-muted-foreground" : "text-warning",
-            )}
+            className={cn("text-body", current.reference && own === null ? "text-muted-foreground" : "text-warning")}
           >
-            {b.trial === "not_tested"
-              ? `${current.reference ? "its model's reference variant, " : ""}${NOT_TESTED}`
+            {own !== null
+              ? `${current.reference ? "its model's reference variant, " : ""}${own.mark}`
               : current.reference
                 ? TRIALLED
                 : NOT_TRIALLED}

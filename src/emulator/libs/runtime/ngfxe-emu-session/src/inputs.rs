@@ -11,6 +11,8 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
 
+use ngfxe_emu_core::XlatCaches;
+
 use ngfxe_emu_proto::api::BlobKind;
 use ngfxe_emu_proto::common::{MediaSlot, RtcState};
 use ngfxe_emu_proto::payload::{Pcm, Scene};
@@ -119,6 +121,10 @@ pub struct SessionInputs {
     /// What lies beside the image, by slot ([`media_beside`](crate::open::media::media_beside)): a die's other media and
     /// the kept SIM card's contents.
     pub media: Vec<(MediaSlot, Input<Vec<u8>>)>,
+    /// A die's other media laid erased on purpose, by their board names (`tiku.nand`): the factory's first boot, whose
+    /// NAND the phone formats itself. Each is laid with a line that says so. A die's medium neither given in
+    /// [`SessionInputs::media`] nor named here is refused by its name, never laid erased unasked.
+    pub erased: Vec<MediaSlot>,
     /// `--rtc`: the backup cell the file held, advanced by the host time that passed; an inner `None`: no file, a new
     /// cell.
     pub rtc: Option<Input<Option<RtcState>>>,
@@ -172,7 +178,119 @@ pub struct SessionInputs {
     /// (`BlobKind::Sounds`, `ngfxe_sounds::SET_SHA256`; replay format 13). False: the machine still asks and hears
     /// silence. Not state.
     pub sounds: bool,
+    /// Translators an earlier session of this process or worker gave up (`Session::take_xlat_caches`), taken in place
+    /// of the machine's own right after its build and the `--snapshot-in` restore, each block checked by content at its
+    /// next entry. Left in the slot where the machine takes none. Not state.
+    pub xlat_caches: XlatSlot,
+    /// The translators keep a record of each block they make, for a store kept between runs (`Session::xlat_store`).
+    /// Not state.
+    pub xlat_record: bool,
+    /// A store an earlier run of this phone's firmware kept (`Session::xlat_store`), taken by the machine's translators
+    /// right after its build and the `--snapshot-in` restore: each record compiled as its processor meets code, checked
+    /// by content at its first entry. A store another build wrote, one of other firmware or another target, a damaged
+    /// or cut short one, is refused with a line saying why, and the translators start cold. Not state.
+    pub xlat_store: XlatStore,
 }
+
+/// A store's bytes for a session to take ([`SessionInputs::xlat_store`]), with the identity of the build taking it (a
+/// store another build wrote is refused): shared by the inputs' clones, equal to every other in any comparison, and no
+/// part of a run.
+#[derive(Clone, Default)]
+pub struct XlatStore(Option<(alloc::sync::Arc<[u8]>, String)>);
+
+impl XlatStore {
+    /// A store of `bytes` (`Session::xlat_store`'s), taken by the build `build` (its identity, as it writes stores).
+    #[must_use]
+    pub fn of(bytes: Vec<u8>, build: &str) -> XlatStore {
+        XlatStore(Some((bytes.into(), build.to_owned())))
+    }
+
+    /// Its bytes and the build taking it; `None` without a store.
+    #[must_use]
+    pub fn get(&self) -> Option<(&[u8], &str)> {
+        self.0.as_ref().map(|(b, w)| (&b[..], w.as_str()))
+    }
+}
+
+impl fmt::Debug for XlatStore {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.get() {
+            Some((b, w)) => write!(f, "XlatStore({} bytes for {w})", b.len()),
+            None => f.write_str("XlatStore(none)"),
+        }
+    }
+}
+
+/// Every store equals every other: a store is no part of a run.
+impl PartialEq for XlatStore {
+    fn eq(&self, other: &XlatStore) -> bool {
+        let _ = other;
+        true
+    }
+}
+
+impl Eq for XlatStore {}
+
+/// A slot for translators carried between sessions ([`SessionInputs::xlat_caches`]): shared by the inputs' clones (the
+/// first session opened takes what it holds), equal to every other in any comparison, and no part of a run.
+#[derive(Clone, Default)]
+pub struct XlatSlot(Shared);
+
+/// The slot's cell, behind a lock: natively the inputs move to a session's thread; on wasm32 the worker's one thread
+/// holds it (the translators there hold the engine's handles, so the slot is not `Send` there).
+type Shared = alloc::sync::Arc<std::sync::Mutex<Option<XlatCaches>>>;
+
+impl XlatSlot {
+    /// A slot holding `caches`.
+    #[must_use]
+    pub fn of(caches: XlatCaches) -> XlatSlot {
+        let s = XlatSlot::default();
+        s.put(caches);
+        s
+    }
+
+    /// What it holds, to change: `f` over the cell.
+    fn with<T>(&self, f: impl FnOnce(&mut Option<XlatCaches>) -> T) -> T {
+        f(&mut self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner))
+    }
+
+    /// Takes what it holds.
+    #[must_use]
+    pub fn take(&self) -> Option<XlatCaches> {
+        self.with(Option::take)
+    }
+
+    /// Puts `caches` in it, in place of what it held.
+    pub fn put(&self, caches: XlatCaches) {
+        self.with(|c| *c = Some(caches));
+    }
+
+    /// Whether it holds translators.
+    #[must_use]
+    pub fn holds(&self) -> bool {
+        self.with(|c| c.is_some())
+    }
+}
+
+impl fmt::Debug for XlatSlot {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(if self.holds() {
+            "XlatSlot(full)"
+        } else {
+            "XlatSlot(empty)"
+        })
+    }
+}
+
+/// Every slot equals every other: what a slot holds is no part of a run.
+impl PartialEq for XlatSlot {
+    fn eq(&self, other: &XlatSlot) -> bool {
+        let _ = other;
+        true
+    }
+}
+
+impl Eq for XlatSlot {}
 
 #[cfg(test)]
 mod tests {

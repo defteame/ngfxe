@@ -344,21 +344,75 @@ mod tests {
         // screen by a step alone, the call by the network's call and Send
         assert!(c.held.is_empty());
         let f = &c.fixed["tiku-idle"];
-        assert_eq!((f.step, f.keys.as_str(), f.prep.len()), (300_000_000, "", 0));
+        assert_eq!((f.step, f.keys.as_str(), f.prep.len()), (420_000_000, "", 0));
         let call = &c.fixed["tiku-call"];
-        assert_eq!((call.step, call.keys.as_str()), (420_000_000, "380000000:send"));
-        assert_eq!(call.prep, ["--call-in", "300M:+15551234"]);
+        assert_eq!((call.step, call.keys.as_str()), (540_000_000, "500000000:send"));
+        assert_eq!(call.prep, ["--call-in", "420M:+15551234"]);
         assert!(c.classes.iter().all(|k| k.build == f.build), "{c:?}");
         // every class LLE mode's and busy, the menu's walk the main menu's round
         assert!(c.classes.iter().all(|c| c.lle && !c.sleeping), "{c:?}");
         let menu = &c.classes[2];
-        let spec = menu.keys_spec(300_000_000);
+        let spec = menu.keys_spec(420_000_000);
         assert!(
-            spec.starts_with("310000000:select,330000000:down,350000000:down"),
+            spec.starts_with("430000000:select,450000000:down,470000000:down"),
             "{spec}"
         );
-        assert!(spec.ends_with("530000000:down"), "{spec}");
+        assert!(spec.ends_with("650000000:down"), "{spec}");
         assert_eq!(spec.split(',').count(), 12);
+    }
+
+    /// The 6230's scenes: held states reached by presses alone, each class 10 guest seconds of LLE mode with its keys.
+    #[test]
+    fn the_tiku_family_s_scenes_parse() {
+        let c = Classes::parse(include_str!("../classes-tiku-scenes.toml")).unwrap();
+        let names: Vec<&str> = c.classes.iter().map(|c| c.name.as_str()).collect();
+        assert_eq!(
+            names,
+            [
+                "tiku-menus",
+                "tiku-settings",
+                "tiku-gallery",
+                "tiku-tones",
+                "tiku-recorder",
+                "tiku-camera",
+                "tiku-arec",
+                "tiku-vrec",
+                "tiku-vplay",
+                "tiku-race",
+                "tiku-chess-played",
+                "tiku-golf-played"
+            ]
+        );
+        assert!(c.held.is_empty());
+        assert!(c.fixed.values().all(|f| f.prep.is_empty()), "{c:?}");
+        assert_eq!(c.fixed["tiku-recorder"].step, 940_000_000);
+        assert!(c.fixed["tiku-tones"].keys.ends_with("620000000:select"), "{c:?}");
+        // ten guest seconds each, the clip's playback to its end
+        let ten = |k: &&Class| {
+            k.steps
+                == if k.name == "tiku-vplay" {
+                    300_000_000
+                } else {
+                    260_000_000
+                }
+        };
+        assert!(c.classes.iter().all(|k| k.lle && ten(&k)), "{c:?}");
+        assert_eq!(c.fixed["tiku-vclip"].step, 1_020_000_000);
+        assert!(
+            c.fixed["tiku-vclip"].keys.ends_with("710000000:right,740000000:select"),
+            "{c:?}"
+        );
+        let class = |name: &str| c.classes.iter().find(|k| k.name == name).unwrap();
+        // the race: up held from the countdown's end, steered left and right
+        let race = class("tiku-race").keys_spec(1_500_000_000);
+        assert!(
+            race.starts_with("1630000000:up:120000000,1640000000:left:8000000"),
+            "{race}"
+        );
+        // the gallery: 25 rows, one every 10 M steps
+        let rows = class("tiku-gallery").keys_spec(620_000_000);
+        assert_eq!(rows.matches(":down").count(), 25, "{rows}");
+        assert!(rows.starts_with("630000000:down,640000000:down"), "{rows}");
     }
 
     /// A state reached by presses to a step: its keys as `--keys` spells them, in digits; a malformed one refused.

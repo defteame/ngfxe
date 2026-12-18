@@ -6,6 +6,8 @@
 //! air by; a frame clock at the machine's 26 MHz with no block, synchronisation, call or far end; and one section,
 //! `net`, saved empty.
 
+pub(crate) mod asm;
+
 use ngfxe_bts::speech::{FarForm, Plan};
 use ngfxe_bts::{Engine, Layout, Network};
 use ngfxe_emu_core::surface::SoundContent;

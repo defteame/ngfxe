@@ -1,22 +1,66 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! A FAT volume's files as entries: the 3220's Gallery, in a sector store between the language window and the permanent
-//! memory.
+//! memory, and the 6230's, in its NAND.
 
 use alloc::collections::{BTreeMap, BTreeSet};
 use alloc::vec::Vec;
 use core::ops::Range;
 
-use ngfxe_fmt_cnt::{SECTOR, Store as Sectors};
+use ngfxe_fmt_cnt::{SECTOR, Store as InNor, nand};
 use ngfxe_fmt_fat::{File, Limits, Volume};
 use ngfxe_media::{Hint, Whole, sniff, whole};
 
 use crate::entry::{Attrs, DIRECTORY_ENTRY, Entry, EntryId, Folder, Mark, Marks, PhoneTime, Store};
 use crate::{MAX_DEPTH, MAX_ENTRIES, Piece};
 
+/// A sector store.
+#[derive(Clone, Debug)]
+enum Sectors<'a> {
+    Nor(InNor<'a>),
+    Nand(nand::Store<'a>),
+}
+
+impl Sectors<'_> {
+    /// The volume its sectors make.
+    fn volume(&self) -> Vec<u8> {
+        match self {
+            Sectors::Nor(s) => s.volume(),
+            Sectors::Nand(s) => s.volume(),
+        }
+    }
+
+    /// Where in its area the copy of `sector` in use is, with what says so, and where the sector's bytes are in it.
+    fn place(&self, sector: u32) -> Option<(Range<usize>, Range<usize>)> {
+        match self {
+            Sectors::Nor(s) => s.slot(sector).map(|s| (s.range(), s.data())),
+            Sectors::Nand(s) => s.page(sector).map(|p| {
+                let data = p.start..p.start.saturating_add(SECTOR);
+                (p, data)
+            }),
+        }
+    }
+
+    fn twice(&self) -> &BTreeSet<u32> {
+        match self {
+            Sectors::Nor(s) => s.twice(),
+            Sectors::Nand(s) => s.twice(),
+        }
+    }
+
+    fn changing(&self) -> usize {
+        match self {
+            Sectors::Nor(s) => s.changing(),
+            Sectors::Nand(s) => s.changing(),
+        }
+    }
+}
+
 /// A volume in a sector store of an image.
 #[derive(Clone, Debug)]
 pub(crate) struct InSectors<'a> {
+    #[cfg(feature = "analysis")]
+    image: &'a [u8],
     sectors: Sectors<'a>,
     /// Where the store's area is in the image.
     area: Range<usize>,
@@ -28,7 +72,19 @@ pub(crate) struct InSectors<'a> {
 impl<'a> InSectors<'a> {
     /// The volume in the sector store at `area` of `nor`: `None` when its blocks make none.
     pub(crate) fn read(nor: &'a [u8], area: Range<usize>) -> Option<InSectors<'a>> {
-        let sectors = Sectors::read(nor.get(area.clone())?)?;
+        InSectors::of(nor, Sectors::Nor(InNor::read(nor.get(area.clone())?)?), area)
+    }
+
+    /// The volume in the NAND at `area` of `image`: `None` when its units make none.
+    pub(crate) fn in_nand(image: &'a [u8], area: Range<usize>) -> Option<InSectors<'a>> {
+        InSectors::of(image, Sectors::Nand(nand::Store::read(image.get(area.clone())?)?), area)
+    }
+
+    #[cfg_attr(
+        not(feature = "analysis"),
+        allow(unused_variables, reason = "what is no more is read from it")
+    )]
+    fn of(image: &'a [u8], sectors: Sectors<'a>, area: Range<usize>) -> Option<InSectors<'a>> {
         let bytes = sectors.volume();
         let limits = Limits {
             entries: MAX_ENTRIES.saturating_add(1),
@@ -41,6 +97,8 @@ impl<'a> InSectors<'a> {
             .map(|f| (EntryId::in_volume(f.at), f))
             .collect();
         Some(InSectors {
+            #[cfg(feature = "analysis")]
+            image,
             sectors,
             area,
             bytes,
@@ -59,6 +117,47 @@ impl<'a> InSectors<'a> {
 
     pub(crate) fn span(&self) -> Range<usize> {
         self.area.clone()
+    }
+
+    /// The copies of each sector that are not in use, the newest first: their bytes' places in the store's area.
+    #[cfg(feature = "analysis")]
+    pub(crate) fn older(&self) -> BTreeMap<u32, Vec<Range<usize>>> {
+        match &self.sectors {
+            Sectors::Nor(s) => s.older(),
+            Sectors::Nand(s) => s.older(),
+        }
+    }
+
+    /// The bytes at `place` of the store's area.
+    #[cfg(feature = "analysis")]
+    pub(crate) fn in_area(&self, place: &Range<usize>) -> Option<&'a [u8]> {
+        self.image.get(self.in_image(place.start)..self.in_image(place.end))
+    }
+
+    /// The image offset of `at` of the store's area.
+    #[cfg(feature = "analysis")]
+    pub(crate) const fn in_image(&self, at: usize) -> usize {
+        self.area.start.saturating_add(at)
+    }
+
+    /// The image offset of byte `at` of the volume.
+    #[cfg(feature = "analysis")]
+    pub(crate) fn place_of(&self, at: usize) -> Option<usize> {
+        let sector = at.checked_div(SECTOR).and_then(|s| u32::try_from(s).ok())?;
+        let (_, data) = self.sectors.place(sector)?;
+        Some(self.in_image(data.start).saturating_add(at & (SECTOR - 1)))
+    }
+
+    /// Whether the volume has `sector`.
+    #[cfg(feature = "analysis")]
+    pub(crate) fn is_live(&self, sector: u32) -> bool {
+        self.sectors.place(sector).is_some()
+    }
+
+    /// The live files and folders, as the volume has them.
+    #[cfg(feature = "analysis")]
+    pub(crate) fn files(&self) -> impl Iterator<Item = &File> {
+        self.files.values()
     }
 
     /// The sectors there are two live copies of.
@@ -98,12 +197,12 @@ impl<'a> InSectors<'a> {
                 // up to the sector's end
                 let to = (from | (SECTOR - 1)).saturating_add(1).min(run.end);
                 let len = to.saturating_sub(from);
-                let slot = from.checked_div(SECTOR).and_then(|s| u32::try_from(s).ok());
-                if let Some(slot) = slot.and_then(|s| self.sectors.slot(s)) {
+                let sector = from.checked_div(SECTOR).and_then(|s| u32::try_from(s).ok());
+                if let Some((_, data)) = sector.and_then(|s| self.sectors.place(s)) {
                     let start = self
                         .area
                         .start
-                        .saturating_add(slot.data().start)
+                        .saturating_add(data.start)
                         .saturating_add(from & (SECTOR - 1));
                     out.push(Piece {
                         range: start..start.saturating_add(len),
@@ -123,11 +222,8 @@ impl<'a> InSectors<'a> {
             .map(Self::sectors_of)
             .unwrap_or_default()
             .into_iter()
-            .filter_map(|s| self.sectors.slot(s))
-            .filter_map(|s| {
-                let r = s.range();
-                Some(self.area.start.checked_add(r.start)?..self.area.start.checked_add(r.end)?)
-            })
+            .filter_map(|s| self.sectors.place(s))
+            .filter_map(|(r, _)| Some(self.area.start.checked_add(r.start)?..self.area.start.checked_add(r.end)?))
             .collect()
     }
 
@@ -162,7 +258,7 @@ impl<'a> InSectors<'a> {
                 marks.add(Mark::ForwardLocked);
             }
             let sectors = Self::sectors_of(f);
-            let gone = f.short || sectors.iter().any(|s| self.sectors.slot(*s).is_none());
+            let gone = f.short || sectors.iter().any(|s| self.sectors.place(*s).is_none());
             if taken.is_none() || bytes.is_empty() && f.size > 0 {
                 marks.add(Mark::NoData);
             } else if gone || whole(&bytes, kind.kind) == Whole::No {

@@ -1,8 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The A-DSP's sound to the host: the UPP's codec interface model (`ngfxe_ip_upp::uif::codec::UifCodec`) takes the
-//! A-DSP's earpiece words, and the node's mixer (`ngfxe_part_audio::Audio`) plays the clips it returns, as in the UPP
-//! node's LLE mode.
+//! The A-DSP's sound to the host and the microphone's to the A-DSP: the UPP's codec interface model
+//! (`ngfxe_ip_upp::uif::codec::UifCodec`) takes the A-DSP's earpiece words, the node's mixer (`ngfxe_part_audio::Audio`)
+//! plays the clips it returns, and each frame's microphone word is the microphone's sample through the power chip's
+//! microphone path (`ngfxe_ip_upp::uif::codec::mic_word`), as in the UPP node's LLE mode. The microphone
+//! (`ngfxe_part_audio::Mic`) is a `--mic` file, the built-in "Test phrase" (no `--mic`, `crate::sounds`), the host's live
+//! sound or silence; with the path off, or with silence, the word is 0, as before the microphone was fitted.
 //!
 //! Five stereo pairs a frame \[C:fw, C:run\]: 05.50's A-DSP, at each `HW_AudioInt` (vector 4, `0x024868`), reads five
 //! `UIFCTDB` words and writes ten `UIFCRDB` words, the start-up tune's in equal pairs (a frame every 125 µs, so pairs
@@ -20,7 +23,7 @@ use ngfxe_emu_state::{Visit, Visitor};
 /// The codec interface's known-limitations row.
 #[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
 const DEBT: &[Fidelity] = &[
-    // stereo folded to mono, no microphone
+    // stereo folded to mono; the microphone through the UPP's path model
     Fidelity {
         device: "codec-sink",
         rung: Rung::L1,
@@ -28,7 +31,7 @@ const DEBT: &[Fidelity] = &[
     },
 ];
 
-/// The mixer source the codec's clips play on (the only one).
+/// The mixer source the codec's clips play on (the FM radio's is `crate::fm::SOURCE`).
 pub const SOURCE: ngfxe_part_audio::SourceId = ngfxe_part_audio::SourceId(0);
 /// Its name in the mixer's report.
 pub const SOURCE_NAME: &str = "codec";

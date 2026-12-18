@@ -276,6 +276,7 @@ pub const ITEMS: &[Item] = &[
     view("views", "Views"),
     view("scale", "Screen size"),
     view("realistic_lcd", "Realistic LCD"),
+    view("lcd_strength", "LCD strength"),
     live_field("sensors", Group::World, "Sensors", Applies::Sensor),
     setting("keymap", Group::Keys, "Keyboard map", Kind::Live, Some(Applies::Keymap)),
 ];
@@ -360,6 +361,7 @@ mod tests {
             "send_by" => o.send_by = "infrared".into(),
             "keep_sounds" => o.keep_sounds = Some(false),
             "realistic_lcd" => o.realistic_lcd = !o.realistic_lcd,
+            "lcd_strength" => o.lcd_strength = 50,
             "buzzer" => o.buzzer = BuzzerChoice::Softer,
             _ => return None,
         }

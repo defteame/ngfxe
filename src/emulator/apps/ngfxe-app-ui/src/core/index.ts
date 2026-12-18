@@ -31,7 +31,7 @@ export async function createCore(
 ): Promise<Core> {
   if (kind === "demo") {
     const { createMockCore } = await import("./mock");
-    const { isFilesDemo } = await import("./mockFiles");
+    const { isCardDemo, isFilesDemo } = await import("./mockFiles");
     const { isLightScript } = await import("./mockLights");
     const { isPersonalDemo } = await import("./mockPersonal");
     const q = new URLSearchParams(search);
@@ -42,6 +42,7 @@ export async function createCore(
     const skins = q.get("skins");
     const compass = q.get("compass");
     const phoneFiles = q.get("phonefiles");
+    const card = q.get("card");
     const personal = q.get("personal");
     return createMockCore({
       noPhones: q.get("phones") === "none",
@@ -88,6 +89,9 @@ export async function createCore(
       ...(Number(q.get("sounds") ?? "0") > 0 ? { sounds: Math.min(100, Number(q.get("sounds"))) } : {}),
       // The demo phones' own files in another state, a save of them held half way, a host that asks where a save goes
       ...(isFilesDemo(phoneFiles) ? { phoneFiles } : {}),
+      // The demo phones with a slot for a memory card, and what is in it; a change of the card taking its time
+      ...(isCardDemo(card) ? { card } : {}),
+      ...(Number(q.get("cardwait") ?? "0") > 0 ? { cardWait: Math.min(120_000, Number(q.get("cardwait"))) } : {}),
       // Its contacts and messages read in another state
       ...(isPersonalDemo(personal) ? { personal } : {}),
       saveHeld: q.get("save") === "held",

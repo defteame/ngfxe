@@ -17,13 +17,25 @@
 //
 // The queue: the page's setting, this node's `queue` parameter in seconds (0 off, 0.4, 0.8, 1.5, 2; 1.5 by default,
 // kept per browser). A sound that starts after 300 ms of silence, with only silence queued and no key in the last
-// 300 ms (the core posts each key: a key's own sound plays at once), waits until that much of it is queued: a later
+// 300 ms of wall time or incoming sound (a key's own sound plays at once), waits until that much of it is queued: a later
 // start nobody hears buys a cushion against the machine's slow stretches. The ring then holds that much (its goal),
 // silences included, so a rest keeps its length and the next sound has its cushion at once. The goal falls back to
 // the target when the cushion is spent (a run dry re-primes at the target, so no gap is longer than without a queue)
 // and at a key (the queue is cut back to the target, so the key's sound, or the melody or ring it stops, is heard at
-// once; logged as a trim). The desktop's ring does the same (src/emulator/libs/app/ngfxe-app-driver/src/native/audio.rs).
+// once; logged as a trim; a run may set a floor, the node's `floor` parameter, kept at a key instead of the target).
+// The desktop's ring does the same (src/emulator/libs/app/ngfxe-app-driver/src/native/audio.rs).
 // Also logged: each queued sound's wait (kind 13) and each key's sound played at once (kind 14).
+//
+// The cushion goes once the machine keeps up: for 10 s no run dry, resync's trim or stall, and a held cushion's fill
+// within 75 % to 125 % of its goal (lower, the machine fell behind; higher, it is catching up: a pacing debt paid
+// back); a key's cut is the person's, not the machine's. Then a silence past its first second (shorter rests keep
+// their length) is not kept while the ring holds more than its target. While it is let go the goal follows the fill
+// down as it plays, never under the target (a jump would trim the sound still queued before the silence); a loud
+// sample ends it, leaving the cushion where it was. The sound after the silence is back in step with the picture, and
+// no sound after a silence queues again (it plays at once) until the machine stops keeping up, which arms the queue
+// again. Ten seconds: a row with a slow second every few (a camera's photos) keeps its cushion. Counted with the
+// samples flushed. Adaptive (the node's `adaptive` parameter): calm from the start and after a pause or a restore, so
+// the sound plays at once, in step, until the first run dry, trim or stall arms the queue (that gap is heard once).
 //
 // A "vibra-on" counts as a loud sample (`loud`). After 300 ms of silence it is the onset and queues like sound, so the
 // sound after it keeps the machine's spacing however late it reaches the sink. Otherwise it restarts the 300 ms quiet
@@ -71,6 +83,14 @@ const WORKLET_NAME = "ngfxe-pcm";
 const QUIET = SOUND_RING.quiet / 32768;
 const ONSET_QUIET = SOUND_RING.onset_quiet;
 const KEY_HOLDOFF_MS = SOUND_RING.key_holdoff_ms;
+const KEY_HOLDOFF_SAMPLES = (KEY_HOLDOFF_MS * IN_RATE) / 1000;
+// what a key leaves queued of a held cushion by default (the target: the key's sound at once), seconds
+const KEY_FLOOR_S = SOUND_RING.key_floor_ms / 1000;
+// the cushion's drain (module head): the machine kept up this long, and the silence kept whole before it starts
+const DRAIN_CALM_MS = SOUND_RING.drain_calm_ms;
+const DRAIN_SILENCE = SOUND_RING.drain_silence;
+const STEADY_LOW = SOUND_RING.steady_low_pct / 100;
+const STEADY_HIGH = SOUND_RING.steady_high_pct / 100;
 const MAX_STEER = 0.005;
 const GAIN = 0.01;
 const SMOOTHING = 0.05;
@@ -99,11 +119,17 @@ class NgfxePcm extends AudioWorkletProcessor {
   private gapSamples = 0; // its output samples of silence so far
   private gaps: number[] = []; // [start ms, length µs, kind] … not yet posted
   private queue = 0; // samples; 0: off (the node's `queue` parameter)
+  private floor = TARGET; // samples: what a key leaves queued of a held cushion (the node's `floor` parameter)
+  private adaptive = false; // the node's `adaptive` parameter: calm (in step) from the start and after a flush
   private goal = TARGET; // the fill the ring primes to and steers toward: TARGET, or a queued sound's
   private sinceLoud = 1 << 30; // input samples since the last loud one
+  private keyLeft = 0; // samples left in the key interval, including any silence the sink lets go
   private keyAt = 0; // Date.now() of the last key the core said
   private onsets = 0;
   private onsetAt = 0; // Date.now() of a queued onset not playing yet; 0: none
+  private steadyFrom = Date.now(); // since when the machine has kept up: the last run dry, resync's trim, stall, flush
+  private calm = false; // the cushion let go in a long silence: no onset queues until the machine stops keeping up
+  private draining = false; // a silence's rest let go now: the goal follows the fill down (a loud sample ends it)
   private readonly reportEvery = Math.max(1, Math.round((sampleRate * 0.25) / 128));
   // the vibra in the sound (module head): its marks, the motor where the page gave its model, the page's port, and the
   // states taken for the next quantum: [output sample, 1 on | 0 off]…
@@ -117,6 +143,14 @@ class NgfxePcm extends AudioWorkletProcessor {
   static get parameterDescriptors(): ParamDescriptor[] {
     return [
       { name: "queue", defaultValue: 0, minValue: 0, maxValue: AUDIO_QUEUE_MAX_MS / 1000, automationRate: "k-rate" },
+      {
+        name: "floor",
+        defaultValue: KEY_FLOOR_S,
+        minValue: 0,
+        maxValue: AUDIO_QUEUE_MAX_MS / 1000,
+        automationRate: "k-rate",
+      },
+      { name: "adaptive", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },
     ];
   }
 
@@ -130,6 +164,7 @@ class NgfxePcm extends AudioWorkletProcessor {
         this.flush();
       } else if (event.data === "key") {
         this.keyAt = Date.now();
+        this.keyLeft = KEY_HOLDOFF_SAMPLES;
         this.cutQueue();
       } else if (vibra !== undefined) {
         // placed where the sound before it ends; an on is also a sound's start (module head: placed first, so an onset
@@ -184,7 +219,15 @@ class NgfxePcm extends AudioWorkletProcessor {
     this.take(this.marks.pass(n), 0);
   }
 
+  // The machine stopped keeping up (a run dry, a resync's trim, a stall, a flush): the queue armed again.
+  private unsteady(): void {
+    this.steadyFrom = Date.now();
+    this.calm = false;
+  }
+
   private flush(): void {
+    this.unsteady();
+    this.calm = this.adaptive; // adaptive: in step again after a pause or a restore, until a slowdown arms the queue
     this.closeGap(); // a pause or a restore ends the silence a listener heard as a gap
     this.letGo(this.count);
     this.flushed += this.count;
@@ -193,27 +236,37 @@ class NgfxePcm extends AudioWorkletProcessor {
     this.primed = false;
     this.goal = TARGET;
     this.onsetAt = 0;
+    this.keyLeft = 0;
   }
 
-  // A key while a queued sound waits (module head): the queue is cut back to the target, so the key's own sound, or the
-  // sound it stops, is heard at once; logged as a trim (kind 2).
+  // A key while a queued sound waits (module head): the queue is cut back to the target (or a run's floor, the node's
+  // `floor` parameter: that much kept, the key's sound that much later), so the key's own sound, or the sound it
+  // stops, is heard at once; logged as a trim (kind 2).
   private cutQueue(): void {
     if (this.goal > TARGET) {
-      this.keepNewest(TARGET, true);
-      this.goal = TARGET;
-      this.fillAvg = TARGET;
+      // the floor's worth kept (the target unless a run set more), never more than the cushion held
+      const keep = Math.min(this.goal, Math.max(TARGET, this.floor));
+      this.keepNewest(keep, true);
+      this.goal = keep;
+      this.fillAvg = keep;
     }
   }
 
   // A sound's start: a loud sample about to be stored, or a vibra-on just placed (module head). After 300 ms of
-  // silence, with only silence queued, the queue on, the ring at its target and no key in the last 300 ms, it is the
+  // silence, with only silence queued, the queue on, the ring at its target and both key intervals over, it is the
   // onset: the queued silence is dropped (except around states sent in it: below), playing resumes once the queue's
   // samples are in, and the wait is logged (kind 13); a key's own sound, never queued, is logged too (kind 14). Either
   // way the quiet count restarts here.
-  private loud(): void {
-    if (this.queue > 0 && this.goal === TARGET && this.sinceLoud >= ONSET_QUIET && this.sinceLoud >= this.count) {
+  private loud(offset = 0): void {
+    if (
+      this.queue > 0 &&
+      !this.calm &&
+      this.goal === TARGET &&
+      this.sinceLoud >= ONSET_QUIET &&
+      this.sinceLoud >= this.count
+    ) {
       const now = Date.now();
-      if (now - this.keyAt > KEY_HOLDOFF_MS) {
+      if (now - this.keyAt > KEY_HOLDOFF_MS && offset >= this.keyLeft) {
         // an open run dry was silence (nothing loud for 300 ms): nobody heard it, and the queue starts here
         this.gapStart = 0;
         this.gapSamples = 0;
@@ -233,6 +286,7 @@ class NgfxePcm extends AudioWorkletProcessor {
       }
     }
     this.sinceLoud = 0;
+    this.draining = false; // a sound ends a silence being let go (module head)
   }
 
   private push(buffer: unknown): void {
@@ -240,13 +294,20 @@ class NgfxePcm extends AudioWorkletProcessor {
       return;
     }
     const samples = new Int16Array(buffer, PCM_HEADER);
-    // eslint-disable-next-line @typescript-eslint/prefer-for-of -- the audio thread: an indexed loop makes no iterator
+    // the cushion's drain (module head): a queued sound's cushion held, the machine keeping up
+    const steady = this.goal > TARGET && Date.now() - this.steadyFrom >= DRAIN_CALM_MS;
     for (let i = 0; i < samples.length; i++) {
       const v = (samples[i] ?? 0) / 32768;
       if (Math.abs(v) >= QUIET) {
-        this.loud();
+        this.loud(i);
       } else {
         this.sinceLoud++;
+        if (this.sinceLoud >= DRAIN_SILENCE && this.count > TARGET && (this.calm || steady)) {
+          this.calm = true;
+          this.draining = true;
+          this.flushed++;
+          continue;
+        }
       }
       if (this.count === CAPACITY) {
         this.overflow++;
@@ -256,6 +317,7 @@ class NgfxePcm extends AudioWorkletProcessor {
       this.count++;
       this.marks.written++;
     }
+    this.keyLeft = Math.max(0, this.keyLeft - samples.length);
     this.received += samples.length;
     if (this.lastRender === 0) {
       this.keepNewest(TARGET, false); // not rendering yet (suspended until a click): only the newest samples
@@ -293,6 +355,13 @@ class NgfxePcm extends AudioWorkletProcessor {
 
   process(_inputs: Float32Array[][], outputs: Float32Array[][], parameters: Record<string, Float32Array>): boolean {
     this.queue = Math.round((parameters.queue?.[0] ?? 0) * IN_RATE);
+    this.floor = Math.round((parameters.floor?.[0] ?? KEY_FLOOR_S) * IN_RATE);
+    const adaptive = (parameters.adaptive?.[0] ?? 0) >= 0.5;
+    if (adaptive !== this.adaptive) {
+      // switched on: calm, in step with the picture, until a slowdown arms the queue; off: the queue as set
+      this.adaptive = adaptive;
+      this.calm = adaptive;
+    }
     const out = outputs[0]?.[0];
     if (!out) {
       return true;
@@ -306,15 +375,28 @@ class NgfxePcm extends AudioWorkletProcessor {
       this.keepNewest(this.goal, false); // what is queued past the goal is latency, not sound
       this.primed = false;
       if (heard && this.count < this.goal) this.goal = TARGET; // the cushion spent: primed again at the target
+      if (heard) this.unsteady();
       if (heard && this.count < TARGET && this.gapStart === 0) {
         this.gapStart = now; // the re-priming's silence after the stop is heard too
         this.gapSamples = 0;
       }
     }
     this.lastRender = now;
+    // the cushion let go: while a silence's rest is let go, the goal follows the fill down as it plays (module head)
+    if (this.draining && this.goal > TARGET) this.goal = Math.min(this.goal, Math.max(TARGET, this.count));
+    // a held cushion's fill out of its band: the machine fell behind, or is catching up (module head)
+    if (
+      this.goal > TARGET &&
+      this.primed &&
+      !this.draining &&
+      (this.count < this.goal * STEADY_LOW || this.count > this.goal * STEADY_HIGH)
+    ) {
+      this.unsteady();
+    }
     if (this.primed && this.count > 2 * this.goal) {
       this.keepNewest(this.goal, true); // the burst after a stall: resynchronised, not steered
       this.fillAvg = this.goal;
+      this.unsteady();
     }
     const fill = this.count;
     if (!this.primed) {
@@ -369,6 +451,7 @@ class NgfxePcm extends AudioWorkletProcessor {
       this.underrunSamples += missing;
       this.primed = false;
       this.goal = TARGET; // the cushion spent: primed again at the target, no gap longer than without a queue
+      this.unsteady();
       if (this.gapStart === 0) {
         this.gapStart = now + ((out.length - missing) * 1000) / sampleRate;
         this.gapSamples = 0;

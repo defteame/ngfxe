@@ -118,3 +118,22 @@ fn the_relay_needs_the_internet_through_this_computer() {
     }
     assert!(!run("gprs=1,internet=operator,relay=off").expect("off").net.cell.relay);
 }
+
+/// The streaming server: taken with the operator's internet or the internet through this computer on a GPRS cell,
+/// refused without either.
+#[test]
+fn the_streaming_server_needs_the_internet_on_a_gprs_cell() {
+    let run = |net: &str| native::parse_run(["ngfxe run", "--net", net, "img.bin"]);
+    for net in ["gprs=1,internet=operator,stream=on", "gprs=1,internet=host,stream=on"] {
+        let o = run(net).expect(net);
+        assert!(o.net.cell.stream && o.net.cell.stream_on(), "{net}");
+    }
+    for net in ["gprs=1,stream=on", "internet=operator,stream=on", "stream=on"] {
+        let e = run(net).expect_err(net).to_string();
+        assert!(
+            e.contains("the streaming server needs the operator's internet on a GPRS cell"),
+            "{net}: {e}"
+        );
+    }
+    assert!(!run("gprs=1,internet=operator,stream=off").expect("off").net.cell.stream);
+}

@@ -13,9 +13,8 @@
 //! - **The keys** ([`keypad::KEYPAD_RH12`]), shared by the three boards. The default look is the built-in package
 //!   `rh-12`'s picture look `graphite`, its front.
 //!
-//! **Not written**: the plugs (power chip inputs, which the node does not read), the connectors (their lines are the
-//! UEME's pins) and the content caps (measured on a die, and none is laid). Both lights follow the UEME's DLIGHT
-//! (`UEM_SETUP`).
+//! The plugs are the UEME's inputs, at the connectors ([`connectors::CONNECTORS_RH12`]) and as keys. Both lights follow
+//! the UEME's DLIGHT (`UEM_SETUP`). What 05.50 takes as content is [`content`]'s.
 //!
 //! Sources: its level 3/4 parts list (the hardware matrix's 6230 row), schematics, bulletins and images. RH-12 and
 //! RH-28 (6230b) share one manual and one electrical parts list; only the UI board and the antenna differ. The family's
@@ -24,11 +23,12 @@
 //! there are written here and on the die: the SDRAM's base, the MMC host, the DSPs' windows, the core and the CBUS
 //! devices. The ADC tables and the NOR's identity are unread and stay unknown.
 
+pub mod connectors;
 pub mod content;
 pub mod keypad;
 
 use ngfxe_desc::companion::uem::{
-    AdcReading, ChargerLevels, HeadsetLevels, LightOutput, LightRouting, StatusBits, UemSetup,
+    AdcReading, ChargerLevels, HeadsetLevels, LightOutput, LightRouting, SoundOutput, StatusBits, UemSetup, VolumeRef,
 };
 use ngfxe_desc::media::{MediaKind, MediaSlot, MediaSource};
 use ngfxe_desc::soc::tiku::{PinUse, TikuPin, TikuPoint};
@@ -309,15 +309,22 @@ static N130_ST: Part = Part {
 
 // --- the nodes ----------------------------------------------------------------------------------------------------------
 
+/// 05.50's A/D scales \[C:fw\]: with no calibration record (none is laid) the firmware takes its own defaults, 2.8283
+/// mV a count and, by channel, an offset and a gain on that: VBAT 2500 mV + 1.0163 x (2.8744 mV a count), VCHAR 5.8 x
+/// (16.404 mV a count), ICHAR 0.47 mA a mV (1.3293 mA a count).
+const SCALES: &str = "survey:firmware: 05.50's default calibration (0x74A898: the converter, 28283 / 10000 mV a count; \
+                      0x74A8C0, 0x74A8C8, 0x74A8D0: VBAT 2500 mV and 10163 / 10000, VCHAR 58000 / 10000, ICHAR 4700 / \
+                      10000), taken where its calibration records are absent (0xBEED4), applied at 0xBE9AA";
+
 /// The board's A/D inputs. BSI (channel 6) is the battery's identification resistor: 75 kOhm for a normal battery; the
 /// service battery's 3.3 kOhm and the test battery's 6.8 kOhm read 0x0021 and 0x0041 \[C: doc:rh12/system module p.
 /// 20\]. BTEMP (channel 1) is the board's 47 kOhm thermistor at 25 C \[C: doc:rh12/schematics, sheet A-21\]. Both read
 /// through a 100 kOhm pull-up to full scale, `1023 R / (R + 100k)` \[D: 05.50's power-up reason tests the median of
 /// five BSI samples against the windows 0x0D-0x2D and 0x2E-0x5D; only a pull-up of 72-144 kOhm puts the service and
-/// test batteries in them, survey:tiku-6230; 100 kOhm is the round value inside\]. VBAT (channel 12, a charged battery)
-/// and the headset detect line (channel 5, pulled up with nothing plugged in) take the UEM family's boards' readings,
-/// the UEMEK's included \[S\]; at the model's default `0x0180` on VBAT, 05.50 shows its low battery note at about step
-/// 180 M \[C:run\]. PATEMP keeps the model's default: its channel is not read \[U\].
+/// test batteries in them, survey:tiku-6230; 100 kOhm is the round value inside\]. VBAT (channel 12) is a full cell at
+/// rest, 4.18 V; the node raises it while the charger's current flows (`ngfxe-node-tiku`'s `battery`). The headset
+/// detect line (channel 5) is pulled up with nothing plugged in. PATEMP keeps the model's default: its channel is not
+/// read \[U\].
 static UEM_ADC: [AdcReading; 4] = [
     AdcReading {
         channel: 6,
@@ -331,9 +338,10 @@ static UEM_ADC: [AdcReading; 4] = [
     },
     AdcReading {
         channel: 12,
-        value: 0x0300,
-        ev: Ev::s(
-            "survey:boards (the UEM family's boards: the low-battery note's threshold 0x240 measured on their firmware); survey:tiku-6230 (05.50 shows its low battery note at the model's 0x0180) [C]",
+        value: 0x0248,
+        ev: Ev::d(
+            "a full Li-ion cell's 4.18 V (doc:rh12/SM p.20: the BL-5C charged to 4.2 V) by 05.50's default scale, \
+             2500 mV and 2.8744 mV a count (survey:firmware: 0x74A898, 0x74A8C0)",
         ),
     },
     AdcReading {
@@ -343,21 +351,38 @@ static UEM_ADC: [AdcReading; 4] = [
     },
 ];
 
-/// The board's UEME setup: its A/D inputs, backup-cell bits and lights; the charger and accessory levels are not read.
+/// The board's UEME setup: its A/D inputs, the charger's and the accessory connector's levels, its backup-cell bits and
+/// its lights.
 static UEM_SETUP: UemSetup = UemSetup {
     adc: &UEM_ADC,
+    // the UEM boards' charger by this phone's scales: 5.82 V and 544 mA, inside the windows 05.50's charger
+    // identification takes, 5250..9550 mV (0x9DE80) and 170..930 mA (0x9DEB4)
     charger: ChargerLevels {
-        vchar_in: Fact::Unknown("the charger thresholds are not read"),
-        vchar_out: Fact::Unknown("the charger thresholds are not read"),
-        ichar_on: Fact::Unknown("the charger thresholds are not read"),
-        ichar_off: Fact::Unknown("the charger thresholds are not read"),
+        vchar_in: Fact::d(0x0163, SCALES),
+        vchar_out: Fact::d(
+            0x0002,
+            "survey:boards (the UEM family's boards: the input with no charger)",
+        ),
+        ichar_on: Fact::s(0x0199, SCALES),
+        ichar_off: Fact::d(
+            0x0004,
+            "survey:boards (the UEM family's boards: the charge switch open)",
+        ),
     },
+    // 05.50's accessory server compares the counts with the UPP builds' thresholds: channel 5 above 0x27F is nothing
+    // plugged in (0xAF736), channel 13 at 0x200 or below the button pressed (0xB105C)
     headset: HeadsetLevels {
-        detect_in: Fact::Unknown("the accessory levels are not read"),
-        detect_out: Fact::Unknown("the accessory levels are not read"),
-        hook_open: Fact::Unknown("the accessory levels are not read"),
-        hook_up: Fact::Unknown("the accessory levels are not read"),
-        hook_down: Fact::Unknown("the accessory levels are not read"),
+        detect_in: Fact::c(0x0000, "survey:boards (\"non-ACI accessory => ACI line ~0 V\")"),
+        detect_out: Fact::d(0x03F0, "survey:boards (the UEM family's boards: the line at rest)"),
+        hook_open: Fact::d(
+            0x03F5,
+            "survey:boards (the UEM family's boards: HookInt with nothing plugged in)",
+        ),
+        hook_up: Fact::d(0x0296, "survey:boards (the UEM family's boards: the microphone's bias)"),
+        hook_down: Fact::d(
+            0x0195,
+            "survey:boards (the UEM family's boards: the button shorting it)",
+        ),
     },
     backup: Fact::s(
         StatusBits {
@@ -379,7 +404,38 @@ static UEM_SETUP: UemSetup = UemSetup {
     ),
     thermometer: None,
     buzzer: None,
+    fm_input: None,
+    volume: &VOLUME,
 };
+
+/// Where [`VOLUME`] was read.
+const VOLUME_RUN: &str = "ngfxe:src/emulator/apps/ngfxe-cli (`ngfxe run --uem-log` on 05.50's factory die from \
+                          power-on at its defaults: a key tone, a ringing tone and a call answered, the UEME's audio \
+                          registers logged) [C:run]";
+
+/// The 6230's sounds at their defaults (`ngfxe_pmic_uem::level`), as 05.50 writes them: device 2's `0x16` output
+/// select and left attenuator for the earpiece, its `0x17` for the loudspeaker's amplifier (the gain in bits 5:1). Its
+/// start-up tune goes out on the amplifier at 19, below the ringing tone's 21 \[C:run\].
+static VOLUME: [VolumeRef; 3] = [
+    VolumeRef {
+        name: "key tones",
+        output: SoundOutput::Ear,
+        mic: Fact::c(false, VOLUME_RUN),
+        code: Fact::c(5, VOLUME_RUN),
+    },
+    VolumeRef {
+        name: "ringing tone",
+        output: SoundOutput::Pa,
+        mic: Fact::c(false, VOLUME_RUN),
+        code: Fact::c(21, VOLUME_RUN),
+    },
+    VolumeRef {
+        name: "a call",
+        output: SoundOutput::Ear,
+        mic: Fact::c(true, VOLUME_RUN),
+        code: Fact::c(6, VOLUME_RUN),
+    },
+];
 
 /// Evidence for [`SELFTEST_NETS`], the nets the power-up loop tests close between the die and its UEME. Their pins
 /// carry the names of the UPP8M–UEM interface, which the TIKU EDGE die keeps: the pads the pin-function block's
@@ -534,7 +590,7 @@ pub static RH12_0660: Board = Board {
     draw_ma: Fact::Unknown("nothing measures it"),
     legality: &[],
     bulletins: &[],
-    connectors: &[],
+    connectors: &connectors::CONNECTORS_RH12,
 };
 
 /// HWID 0700, PWB ez4a_11: [`RH12_0660`] with other keyboard filters and four passive changes no firmware reads.
@@ -557,7 +613,7 @@ pub static RH12_0700: Board = Board {
     draw_ma: Fact::Unknown("nothing measures it"),
     legality: &[],
     bulletins: &[],
-    connectors: &[],
+    connectors: &connectors::CONNECTORS_RH12,
 };
 
 /// HWID 0720: ST's Bluetooth chip in place of CSR's.
@@ -580,7 +636,7 @@ pub static RH12_0720: Board = Board {
     draw_ma: Fact::Unknown("nothing measures it"),
     legality: &[],
     bulletins: &[],
-    connectors: &[],
+    connectors: &connectors::CONNECTORS_RH12,
 };
 
 // --- the pairing, its package and its variant ---------------------------------------------------------------------------
@@ -666,6 +722,11 @@ static PINS_0550: BuildPins = BuildPins {
         sha256: "1c72832b24ed1261cffabe9c5ef426d2f3a6486a273ccd771296173c4f88ba08",
     }),
     board: &RH12_0660,
+    settings: Fact::Unknown(
+        "the factory writes a record again only in the DCT-4's big-endian store; the 6230's is little-endian, so \
+         Auto-update of date and time stays Off, Nokia's default (record 96/0 holds twelve words after the factory \
+         set, item 8 3, Off [C:run])",
+    ),
     ev: Ev::c(folder!(
         "builds.yaml (the build's two packages, their sizes and \
          SHA-256s; doc:rh12/SB-034: DP 174.0 adds a product code); ngfxe:ngfxe-fw extract of both packages (DP 172.0's \
@@ -766,7 +827,7 @@ pub static V0550: Build = Build {
     ),
     accessory_ids: None,
     status: BuildStatus::Bringup {
-        die: Some("7ec19da0ae1b6933bdfa552b1630bc83ad5131546bc10a13968fa2d9bd0d2c84"),
+        die: Some("db722a1a8a79a6f903020e55e5b0dd645af6c1285c532bdc8eefe9c2fcde2908"),
         bare_die: None,
     },
     ev: Ev::c(folder!(
@@ -1002,6 +1063,7 @@ pub static PRODUCT: Product = Product {
             folder!("spec.media: multimedia messages up to 100 kB with SMIL [W]"),
         ),
         java: Fact::c(true, folder!("firmware.java: MIDP 1.0 2.0, CLDC 1.1 [C:fw]")),
+        browser: Fact::c(true, folder!("spec.media: a WAP 2.0 XHTML browser [W]")),
         html: Fact::c(true, folder!("spec.media: a WAP 2.0 XHTML browser [W]")),
         files: Fact::c(true, folder!("memory.user_drive: NAND (file system) + the MMC [C:fw]")),
     },

@@ -16,6 +16,7 @@
 //!
 //! Nothing of a die is kept: the trial compares and prints counts. `NGFXE_BUILDS` narrows the builds.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ops::Range;
 use std::path::Path;
@@ -38,13 +39,24 @@ use ngfxe_tests::session::{HostLinks, Linked, Pump};
 const SENDS: usize = 16;
 
 fn die(build: &str) -> Result<std::path::PathBuf, Failed> {
+    #[cfg(feature = "tiku")]
+    if build == ngfxe_tests::tiku::BUILD {
+        return ngfxe_tests::tiku::die_or_skip("phone_media").ok_or_else(|| fail("no die"));
+    }
     ngfxe_testkit::corpus::die_or_why(build).map_err(fail)
+}
+
+/// The phone's memory in the die's file at `path`: its NOR, and after it the NAND that lies beside it.
+fn memory(path: &Path) -> Result<Vec<u8>, Failed> {
+    ngfxe_app_files::native::read_flash(path)
+        .map(|(flash, _)| flash)
+        .map_err(fail)
 }
 
 /// The die as the factory left it.
 fn factory(build: &str, ck: &mut Checks) -> Result<(), Failed> {
     let path = die(build)?;
-    let nor = std::fs::read(&path).map_err(fail)?;
+    let nor = memory(&path)?;
     let m = Media::open(&nor).map_err(fail)?;
     ck.ok(&format!("{build}: {}", m.integrity()), m.integrity().at_rest())?;
     for e in m.entries() {
@@ -53,10 +65,7 @@ fn factory(build: &str, ck: &mut Checks) -> Result<(), Failed> {
     }
     // the pack's files, on the die the phone's first boot left: a later start removes some
     let work = path.with_file_name("work");
-    let (Ok(pack), Ok(unpacked)) = (
-        std::fs::read(work.join("ucp.win")),
-        std::fs::read(work.join("stageA.nor")),
-    ) else {
+    let (Ok(pack), Ok(unpacked)) = (std::fs::read(work.join("ucp.win")), memory(&work.join("stageA.nor"))) else {
         return Ok(());
     };
     let set = PrebuiltSet::of_pack(&pack).ok_or_else(|| fail("the content pack does not read"))?;
@@ -85,7 +94,7 @@ fn run(build: &str, dir: &Path, steps: &str, more: &[String]) -> Result<(String,
     if ran.code != 0 {
         return Err(fail(format!("ngfxe run ended with {}: {}", ran.code, ran.err)));
     }
-    Ok((ran.out + &ran.err, std::fs::read(&after).map_err(fail)?))
+    Ok((ran.out + &ran.err, memory(&after)?))
 }
 
 /// An object as both sides give it: whether it is a folder, its path, its size, its type and its attributes in hex.
@@ -168,7 +177,7 @@ fn as_walked(build: &str, ck: &mut Checks) -> Result<(), Failed> {
 /// other.
 fn as_asked_by_path(build: &str, ck: &mut Checks) -> Result<(), Failed> {
     let dir = TempDir::new("phone-media").map_err(fail)?;
-    let nor = std::fs::read(die(build)?).map_err(fail)?;
+    let nor = memory(&die(build)?)?;
     let m = Media::open(&nor).map_err(fail)?;
     // the name, the size (a folder's is its bytes'), the time and the attributes
     let all: Vec<(String, Option<u64>, String, String)> = m
@@ -263,16 +272,33 @@ struct Watch {
 
 impl Watch {
     fn look(&mut self, s: &Session) {
+        // the memories, each with where it begins in the reader's image of them
         let media = s.media();
-        let nor = media.first().and_then(|(_, m)| m.as_slice()).unwrap_or_default();
-        let now = |r: &Range<usize>| nor.get(r.clone()).unwrap_or_default();
+        let mut at = 0;
+        let parts: Vec<(usize, &[u8])> = media
+            .iter()
+            .filter_map(|(_, m)| m.as_slice())
+            .map(|b| {
+                at += b.len();
+                (at - b.len(), b)
+            })
+            .collect();
+        let now = |r: &Range<usize>| {
+            let part = parts.iter().rfind(|(from, _)| *from <= r.start);
+            part.and_then(|(from, b)| b.get(r.start - from..r.end - from))
+                .unwrap_or_default()
+        };
         if self.spans.iter().zip(&self.last).all(|(r, l)| now(r) == l.as_slice()) {
             return;
         }
         self.last = self.spans.iter().map(|r| now(r).to_vec()).collect();
+        let flash: Cow<'_, [u8]> = match parts[..] {
+            [(_, one)] => Cow::Borrowed(one),
+            _ => Cow::Owned(parts.iter().flat_map(|(_, b)| b.iter().copied()).collect()),
+        };
         self.looks += 1;
         let at = s.status().guest_us / 1000;
-        let here = match Media::open(nor) {
+        let here = match Media::open(&flash) {
             Ok(m) => held(&m),
             Err(e) => {
                 self.odd.entry(String::new()).or_insert(format!("at {at} ms: {e}"));
@@ -353,7 +379,9 @@ impl Writing {
             .filter(|(path, _)| path.is_empty() || after.get(*path) == w.before.get(*path))
             .map(|(path, how)| format!("{path} {how}"))
             .collect();
-        ck.ok(&format!("{what}: the phone wrote"), w.looks > 2)?;
+        // a NAND takes a sector at once, so a delete there is done in two changes
+        let least = if self.d.s.media().len() > 1 { 2 } else { 3 };
+        ck.ok(&format!("{what}: the phone wrote, {} looks", w.looks), w.looks >= least)?;
         ck.ok(
             &format!(
                 "{what}: {} looks; what does not change was not there in some: {} things, {:?}",
@@ -366,20 +394,20 @@ impl Writing {
     }
 
     fn flash(&self) -> Vec<u8> {
-        let media = self.d.s.media();
-        let nor = media.first().map(|(_, m)| m.whole());
-        nor.and_then(Result::ok)
-            .map(std::borrow::Cow::into_owned)
-            .unwrap_or_default()
+        self.d.flash()
     }
 }
 
-/// The keys from the idle screen to a photo taken, by the build's menus.
-fn photo(build: &str) -> &'static str {
+/// The keys from the idle screen to a photo taken, by the build's menus. The 6020's 03.52 has been at rest long enough
+/// for its theme's moving screen saver, which the first key only wakes \[C:run\]: End first.
+fn shot(build: &str) -> &'static str {
+    if build == "rm30-v0352" {
+        return "end select down down down down down select select select";
+    }
     match build.split('-').next().unwrap_or_default() {
         "rh20" => "lsk down down down down down lsk lsk lsk lsk",
-        "npl5" => "select down down down down down select select select select",
-        "rh37" => "select down down down down down select select select",
+        "npl5" | "rh12" => "select down down down down down select select select select",
+        "rh37" | "rm30" => "select down down down down down select select select",
         _ => "lsk down down down down down down lsk lsk lsk",
     }
 }
@@ -391,6 +419,7 @@ fn found_by(e: &Entry) -> FileRef {
         at: match e.store {
             Store::Fat => At::Path(fs::path(&folders, &e.name)),
             Store::FileManager => At::Id(e.id.0),
+            Store::Card => panic!("{}: a flash image has no memory card in", e.name),
         },
         name: e.name.clone(),
         parent: None,
@@ -410,12 +439,15 @@ fn as_it_writes(build: &str, ck: &mut Checks) -> Result<(), Failed> {
         return Ok(());
     }
     p.run_ms(13_000);
-    let (to_viewfinder, capture) = photo(build).rsplit_once(' ').unwrap_or_default();
-    for k in to_viewfinder.split_whitespace() {
+    let (before_it, capture) = shot(build).rsplit_once(' ').unwrap_or_default();
+    let there = |p: &Writing| -> Result<BTreeSet<String>, Failed> {
+        Ok(held(&Media::open(&p.flash()).map_err(fail)?).into_keys().collect())
+    };
+    for k in before_it.split_whitespace() {
         p.d.press(k);
     }
     p.run_ms(4_000);
-    let old: BTreeSet<String> = held(&Media::open(&p.flash()).map_err(fail)?).into_keys().collect();
+    let old = there(&p)?;
     p.watched("a photo", ck, |p| {
         p.d.press(capture);
         p.run_ms(15_000);
@@ -435,36 +467,40 @@ fn as_it_writes(build: &str, ck: &mut Checks) -> Result<(), Failed> {
     ck.eq("gone with it", left.into_keys().filter(|k| !old.contains(k)).count(), 0)
 }
 
+type Body = fn(&str, &mut Checks) -> Result<(), Failed>;
+
+/// The trials of the build `b`: each one's name, whether it runs the phone, and its body.
+fn of_build(b: &str) -> Vec<(String, bool, Body)> {
+    let mut all: Vec<(&str, bool, Body)> = vec![
+        ("the factory's die", false, factory),
+        ("as the phone walks its files", true, as_walked),
+        ("as the phone writes", true, as_it_writes),
+    ];
+    // where the phone's file service takes paths, the Gallery is in a volume
+    if ngfxe_catalogue::caps::by_id(b).is_some_and(|c| c.folders.iter().any(|f| f.id.is_none())) {
+        all.push(("as the phone answers by path", true, as_asked_by_path));
+    }
+    all.into_iter()
+        .map(|(what, runs, body)| (format!("phone_media {b}: {what}"), runs, body))
+        .collect()
+}
+
 fn main() {
     cli_runs::serve();
     let mut trials: Vec<Trial> = Vec::new();
     for b in ngfxe_tests::builds().trialled().selected().family("upp").files().ids() {
-        trials.push(trial::on_die(
-            &format!("phone_media {b}: the factory's die"),
-            b,
-            false,
-            move |ck| factory(b, ck),
-        ));
-        trials.push(trial::on_die(
-            &format!("phone_media {b}: as the phone walks its files"),
-            b,
-            true,
-            move |ck| as_walked(b, ck),
-        ));
-        trials.push(trial::on_die(
-            &format!("phone_media {b}: as the phone writes"),
-            b,
-            true,
-            move |ck| as_it_writes(b, ck),
-        ));
-        // where the phone's file service takes paths, the Gallery is in a volume
-        if ngfxe_catalogue::caps::by_id(b).is_some_and(|c| c.folders.iter().any(|f| f.id.is_none())) {
-            trials.push(trial::on_die(
-                &format!("phone_media {b}: as the phone answers by path"),
-                b,
-                true,
-                move |ck| as_asked_by_path(b, ck),
-            ));
+        for (name, runs, body) in of_build(b) {
+            trials.push(trial::on_die(&name, b, runs, move |ck| body(b, ck)));
+        }
+    }
+    // the die is made where the cache has none, so each needs the firmware and is run by `--ignored`
+    #[cfg(feature = "tiku")]
+    {
+        use ngfxe_testkit::Root;
+        use ngfxe_tests::tiku::{BUILD, ZIP};
+        for (name, _, body) in of_build(BUILD) {
+            let t = trial::root_trial(&name, Root::Firmwares, &[ZIP], move |_, ck| body(BUILD, ck));
+            trials.push(t.with_ignored_flag(true));
         }
     }
     trial::run_within_jobs(trials);

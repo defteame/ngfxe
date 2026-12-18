@@ -21,6 +21,14 @@ path = "src/main.rs"
 name = "bringup"
 required-features = ["tiku"]
 
+[[test]]
+name = "native_card"
+required-features = ["tiku", "native"]
+
+[[test]]
+name = "xlat_store"
+required-features = ["tiku"]
+
 # No virtual PC feature: a phone's far ends lend the cable to the PC's own module (`ngfxe_hostlink::PcCable`), in the
 # browser and natively. `cargo xtask web` refuses `ngfxe-pc` in the machine module's graph.
 [features]
@@ -77,12 +85,15 @@ ngfxe-hostlink = { workspace = true }
 ngfxe-digest = { workspace = true }
 # the blur of a glass's shadow and grain, the same on every host
 libm = { workspace = true }
+# a memory card's file, made of an image the person chose
+ngfxe-card = { workspace = true }
 # `native`: the internet through this computer (the web build fetches through `ngfxe-gateway`)
 ngfxe-host-fetch = { workspace = true, optional = true }
 serde_json = { workspace = true }
 # `native`: what a dropped file is
 ngfxe-content = { workspace = true, optional = true }
-# `native`: a phone's own files, read in a helper process
+# `native`: a phone's own files, read in a helper process, and a memory card's changed as a card reader changes them (a
+# browser's page changes them in its files module: `cargo xtask web` refuses a reader in the machine modules)
 ngfxe-app-files = { workspace = true, optional = true, features = ["native"] }
 # `native`: the factory's table and builds, and its answers in the protocol's types
 ngfxe-emu-factory = { workspace = true, optional = true }

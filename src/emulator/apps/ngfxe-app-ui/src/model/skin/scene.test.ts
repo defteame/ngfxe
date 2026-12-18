@@ -236,6 +236,25 @@ describe("as large as fits", () => {
     expect(
       floatingSets(room, { phone: false, turned: false, immersive: false, stowed: true, inset: INSET, sizes: hidden }),
     ).toEqual([[]]);
+    // the toasts' lane on an upright phone's window: one line just above the bar, else two along the stage's top;
+    // none turned on its side, in the immersive view, with the bar hidden, or on the desktop
+    const lane = { ...sizes, lane: { one: 32, two: 52 } };
+    expect(floatingSets(room, { phone: true, turned: false, immersive: false, inset: INSET, sizes: lane })).toEqual([
+      [{ x: 8, y: 600 - 4 - 32, w: 800 - 16, h: 32 }],
+      [{ x: 8, y: 8, w: 800 - 16, h: 52 }],
+    ]);
+    expect(floatingSets(room, { phone: true, turned: true, immersive: false, inset: INSET, sizes: lane })).toEqual([
+      [cornerBox(room, sizes.aside, INSET)],
+    ]);
+    expect(floatingSets(room, { phone: true, turned: false, immersive: true, inset: INSET, sizes: lane })).toEqual([
+      [cornerBox(room, sizes.handle, 0)],
+    ]);
+    expect(
+      floatingSets(room, { phone: true, turned: false, immersive: false, stowed: true, inset: INSET, sizes: lane }),
+    ).toEqual([[]]);
+    expect(floatingSets(room, { phone: false, turned: false, immersive: false, inset: INSET, sizes: lane })).toEqual([
+      [],
+    ]);
     // nothing measured yet: nothing kept clear of, the shapes the same in number
     const none = { aside: null, handle: null };
     expect(floatingSets(room, { phone: false, turned: false, immersive: true, inset: INSET, sizes: none })).toEqual([

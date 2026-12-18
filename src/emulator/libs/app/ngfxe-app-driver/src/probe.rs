@@ -12,6 +12,10 @@
 //!
 //! The request is JSON ([`ProbeRequest`]) for test drivers in JavaScript; its options are the few the test boots and
 //! speed classes use, as `ngfxe run` reads them.
+//!
+//! The translators' store ([`ProbeStore`]): a probe may take a store an earlier one kept and keep its own, under the
+//! build's identity as the app does (`ngfxe_app_shell::xlat_store`), so a measure compares a phone's first start with
+//! its next.
 
 /// What to run and what it came to: the protocol's types (JSON; `ngfxe_app_proto::protocol`).
 pub use ngfxe_app_proto::protocol::{ProbeRequest, ProbeResult};
@@ -36,6 +40,19 @@ pub struct Probe {
     /// The steps between the clock's stamps (`ProbeRequest::stamp`; 0: none) and the step the next is due at.
     stamp: u64,
     next_stamp: u64,
+    /// The build's identity a store is kept under, where the request asked to keep one ([`ProbeRequest::keep_store`]).
+    keep_store: Option<String>,
+}
+
+/// The translators' store of a probe ([`ProbeRequest::store`], [`ProbeRequest::keep_store`]): the identity of the build
+/// taking and keeping it (its version and the SHA-256 of its own program, as the app's stores are written: a store
+/// another build kept is refused), and the store given, if any.
+#[derive(Debug, Default)]
+pub struct ProbeStore {
+    /// The build's identity.
+    pub build: String,
+    /// The store given (`--store-in`'s bytes).
+    pub given: Option<Vec<u8>>,
 }
 
 /// The first of the marks `next`, `next + every`, … past `steps` (`every` > 0; saturating).
@@ -82,15 +99,19 @@ pub fn options_of(req: &ProbeRequest) -> SessionOptions {
 
 impl Probe {
     /// A probe of `image` as `req` asks, from `snapshot` when given, with `scene`'s bytes (a PNG, BMP or PPM) in
-    /// front of the camera when `--camera` names a picture.
+    /// front of the camera when `--camera` names a picture, the die's other `media` beside the image, each by its
+    /// file's name ([`ProbeRequest::media`]), and the translators' `store` where the request takes or keeps one.
     ///
     /// # Errors
-    /// A picture that does not decode; the session's refusal, in its words.
+    /// A picture that does not decode; a store asked for without the build's identity; the session's refusal, in its
+    /// words.
     pub fn open(
         req: &ProbeRequest,
         image: Vec<u8>,
         snapshot: Option<Vec<u8>>,
         scene: Option<Vec<u8>>,
+        media: Vec<(String, Vec<u8>)>,
+        store: Option<ProbeStore>,
     ) -> Result<Probe, String> {
         let o = options_of(req);
         let mut inputs = SessionInputs {
@@ -99,6 +120,31 @@ impl Probe {
             restore: snapshot.map(Ok),
             ..SessionInputs::default()
         };
+        // each medium given beside the image, in the slot whose file it is named as (a medium no slot names is refused)
+        if !media.is_empty() {
+            let beside = ngfxe_emu_session::open::media::media_beside(&o, &inputs);
+            let name = |p: &str| p.rsplit(['/', '\\']).next().unwrap_or(p).to_owned();
+            for (given, bytes) in media {
+                let Some((slot, _)) = beside.iter().find(|(_, p)| name(p) == name(&given)) else {
+                    return Err(format!(
+                        "{given}: no medium of this phone is kept in a file of that name"
+                    ));
+                };
+                inputs.media.push((slot.clone(), Ok(bytes)));
+            }
+        }
+        // the translators' store: the one given taken, records kept from the start where the request keeps one
+        if (req.store.is_some() || req.keep_store) && store.is_none() {
+            return Err("the probe's store needs the build's identity, and the core has none".to_owned());
+        }
+        let mut keep_store = None;
+        if let Some(s) = store {
+            if let Some(b) = s.given {
+                inputs.xlat_store = ngfxe_emu_session::XlatStore::of(b, &s.build);
+            }
+            inputs.xlat_record = req.keep_store;
+            keep_store = req.keep_store.then_some(s.build);
+        }
         // the host switches (`crate::switches`): LLE mode's DSP translator on unless the request turns it off, and the
         // node's speed switches the request names (the core's own fill in what a request leaves out)
         let speed: Vec<(String, bool)> = req.speed.iter().map(|s| (s.name.clone(), s.on)).collect();
@@ -141,6 +187,7 @@ impl Probe {
             hashes: !req.no_hashes,
             stamp: req.stamp.unwrap_or(0),
             next_stamp: start.saturating_add(req.stamp.unwrap_or(0)),
+            keep_store,
         })
     }
 
@@ -173,6 +220,9 @@ impl Probe {
                 self.fnv = ngfxe_digest::fnv::fnv1a64(self.fnv, b"\n");
                 if l.text.starts_with("FOLD") {
                     self.result.folds.push(l.text.clone());
+                } else if l.text.starts_with("store ") {
+                    // the store given: taken, or why not (the opening's line)
+                    self.result.store = Some(l.text.clone());
                 }
             }
         }
@@ -221,6 +271,15 @@ impl Probe {
     #[must_use]
     pub fn steps(&self) -> u64 {
         self.session.steps()
+    }
+
+    /// The translators' store the session came to, where the request keeps one ([`ProbeRequest::keep_store`]), its
+    /// size noted in the result ([`ProbeResult::store_bytes`]): taken before [`Probe::finish`], which ends the session.
+    /// `None` where none is kept, or the machine has no translators.
+    pub fn kept_store(&mut self) -> Option<Vec<u8>> {
+        let b = self.session.xlat_store(self.keep_store.as_deref()?)?;
+        self.result.store_bytes = Some(u64::try_from(b.len()).unwrap_or(u64::MAX));
+        Some(b)
     }
 
     /// What the probe came to, `ms` of wall time after it started (the caller's clock): the end's snapshot and hashes
@@ -275,7 +334,7 @@ pub fn run(
     scene: Option<Vec<u8>>,
     clock: &dyn Fn() -> f64,
 ) -> ProbeResult {
-    match Probe::open(req, image, snapshot, scene) {
+    match Probe::open(req, image, snapshot, scene, Vec::new(), None) {
         Ok(mut p) => {
             let t0 = clock();
             while !p.done() {
@@ -354,6 +413,27 @@ mod tests {
             serde_json::to_string(&stamped)
                 .unwrap()
                 .contains(r#""stamps":[[26000000,1000.5]]"#)
+        );
+    }
+
+    /// A store taken and kept: the request's fields read, neither on the wire unless asked for, and a store asked for
+    /// without the build's identity refused before the session opens.
+    #[test]
+    fn a_store_is_asked_for_and_needs_the_builds_identity() {
+        let r: ProbeRequest =
+            serde_json::from_str(r#"{"steps": 5, "image": "d/final.nor", "store": "a.store", "keep_store": true}"#)
+                .unwrap();
+        assert_eq!((r.store.as_deref(), r.keep_store), (Some("a.store"), true));
+        for plain in [
+            serde_json::to_string(&ProbeRequest::default()).unwrap(),
+            serde_json::to_string(&ProbeResult::default()).unwrap(),
+        ] {
+            assert!(!plain.contains("store"), "{plain}");
+        }
+        let refused = run(&r, vec![0u8; 4096], None, None, &|| 0.0);
+        assert!(
+            refused.error.as_deref().is_some_and(|e| e.contains("build's identity")),
+            "{refused:?}"
         );
     }
 

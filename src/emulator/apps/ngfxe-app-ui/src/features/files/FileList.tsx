@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
-// The files of a place: its folders first (in *All files*), then a row a file: its check box, its thumbnail and two lines of
-// words (the row opens its preview), its Delete… where the phone deletes it, and its Save. The rows are one stop for the
-// keyboard's Tab, as a list is: the arrows, Home and End move between them, Enter opens, Space chooses, Ctrl+A (⌘A)
-// chooses them all. In *Apps and games* a row is an app, with its own icon, its maker and its version.
+// The files of a place: its folders first (in *All files*), then a row a file: its check box, its thumbnail and its words,
+// its name over its facts (a memory card's file in a kind with where it is between them; the row opens its preview), its
+// Delete… where the phone deletes it, and its Save. The rows are one stop for the keyboard's Tab, as a list is: the
+// arrows, Home and End move between them, Enter opens, Space chooses, Ctrl+A (⌘A) chooses them all. In *Apps and games*
+// a row is an app, with its own icon, its maker and its version.
 
 import { CheckIcon, ChevronRightIcon, FolderIcon, SaveIcon, Trash2Icon } from "lucide-react";
 import { useRef, useState, type KeyboardEvent } from "react";
@@ -18,11 +19,13 @@ import { Tip } from "@ngfxe/ui-kit/components/tooltip";
 import { count, formatSize } from "@ngfxe/ui-kit/format";
 import { cn } from "@ngfxe/ui-kit/utils";
 
-import type { PhoneFile } from "../../core/types";
+import type { PhoneFile, Space } from "../../core/types";
 import { idsOf, type Listed } from "../../model/files/apps";
 import { appsAt, fileMark, folderFact, noneAt, type FolderRow } from "../../model/files/listing";
+import { CARD_FOLDER, cardUsed, filesSize, onCard } from "../../model/files/memoryCard";
 import { searches } from "../../model/files/order";
 import { appFacts, listingWords, NOTHING_FOUND, saveWords } from "../../model/files/words";
+import { MemoryCardIcon } from "../../shared/picture/cardIcon";
 import { useAppStore } from "../../store/context";
 import { AppTile } from "./AppTile";
 import { OnlyPrebuilt } from "./OnlyPrebuilt";
@@ -43,33 +46,68 @@ const CLEAR = "scroll-mb-32 [&_button]:scroll-mb-32";
 const nameOf = (f: PhoneFile) => f.name ?? "File";
 const folderKey = (name: string) => `folder ${name}`;
 
-/** A row's words in two lines: its name, and under it its badges and facts, each whole: one that has no room is left out (it
- *  wraps to a line out of sight). The opened file has them all. */
-function Words({ name, marks = [], facts }: { name: string; marks?: PhoneFile["marks"]; facts: readonly string[] }) {
+/** A row's words: its name; where it is, on a line of its own where given (`place`); then its badges and facts, each
+ *  whole: where they do not fit on one line they wrap onto a second, nothing left out (a single fact longer than the
+ *  row is cut, its words in its tooltip). A dot parts each fact from the one before it on its line: the line drawn a
+ *  dot's width to the left of the row's clipped edge, so the dot before a line's first fact is out of sight. */
+function Words({
+  name,
+  marks = [],
+  place = null,
+  facts,
+}: {
+  name: string;
+  marks?: PhoneFile["marks"];
+  place?: string | null;
+  facts: readonly string[];
+}) {
   const badges = badgesOf(marks).length > 0;
   return (
     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
       <span className="truncate text-body font-strong text-foreground" title={name} dir="auto">
         {name}
       </span>
-      <span className="flex h-badge min-w-0 flex-wrap items-center gap-y-2 overflow-hidden text-note text-muted-foreground tabular-nums">
-        {badges ? (
-          <span className="flex shrink-0 gap-1 pr-2">
-            <MarkBadges marks={marks} />
-          </span>
-        ) : null}
-        {facts.map((x, i) => (
-          <span key={x} className="flex h-badge max-w-full min-w-0 items-center whitespace-pre">
-            {i === 0 ? null : <span aria-hidden="true"> · </span>}
-            <span className="truncate">{x}</span>
-          </span>
-        ))}
+      {place === null ? null : (
+        <span className="truncate text-note text-muted-foreground" title={place}>
+          {place}
+        </span>
+      )}
+      <span className="flex min-h-badge min-w-0 overflow-hidden text-note text-muted-foreground tabular-nums">
+        <span className="-ml-3 flex min-w-0 flex-1 flex-wrap items-center">
+          {badges ? (
+            <span className="ml-3 flex shrink-0 gap-1">
+              <MarkBadges marks={marks} />
+            </span>
+          ) : null}
+          {facts.map((x, i) => (
+            <span key={x} className="flex min-h-badge max-w-full min-w-0 items-center whitespace-pre">
+              {/* the first fact's place for a dot is empty: a gap after the badges, out of sight at the line's start */}
+              <span aria-hidden="true" className="w-3 shrink-0 text-center">
+                {i === 0 ? null : " · "}
+              </span>
+              <span className="truncate" title={x}>
+                {x}
+              </span>
+            </span>
+          ))}
+        </span>
       </span>
     </span>
   );
 }
 
-function Folder({ folder, tabbable, onOpen }: { folder: FolderRow; tabbable: boolean; onOpen: () => void }) {
+function Folder({
+  folder,
+  card,
+  tabbable,
+  onOpen,
+}: {
+  folder: FolderRow;
+  /** How full the memory card is, where this is its folder. */
+  card?: Space | undefined;
+  tabbable: boolean;
+  onOpen: () => void;
+}) {
   return (
     <li className={cn("flex items-center gap-1 py-1 pr-1.5 pl-1", CLEAR, LIST_ROW_LINE)} data-folder={folder.name}>
       <button type="button" className={OPENS} data-row="" tabIndex={tabbable ? 0 : -1} onClick={onOpen}>
@@ -77,9 +115,13 @@ function Folder({ folder, tabbable, onOpen }: { folder: FolderRow; tabbable: boo
           aria-hidden="true"
           className="flex size-finger shrink-0 items-center justify-center rounded-md bg-tint text-muted-foreground"
         >
-          <FolderIcon className="size-icon" />
+          {/* the memory card's folder its own icon, as the card is offered everywhere */}
+          {card === undefined ? <FolderIcon className="size-icon" /> : <MemoryCardIcon className="size-icon" />}
         </span>
-        <Words name={folder.name} facts={[count(folder.files, "file"), formatSize(folder.bytes)]} />
+        <Words
+          name={folder.name}
+          facts={[count(folder.files, "file"), card === undefined ? filesSize(folder.bytes) : cardUsed(card)]}
+        />
         <ChevronRightIcon aria-hidden="true" className="size-icon-xs shrink-0 text-muted-foreground" />
       </button>
     </li>
@@ -109,9 +151,13 @@ function FileRow({
   // in a kind, the folder is a fact of the row; in a folder it is where one stands, and a search says it first
   const folder = f.place.at === "group" ? folderFact(file) : null;
   const below = f.place.at === "folder" ? file.folder.slice(f.place.path.length).join(" › ") : "";
+  // a file on the memory card, in a kind: where it is on a line of its own, over its facts
+  const place = file.app === undefined && folder !== null && onCard(file) ? folder : null;
   const facts =
     file.app === undefined
-      ? [...(below === "" ? [] : [below]), ...rowFacts(file, formatSize, folder === null ? [] : [folder])]
+      ? place !== null
+        ? rowFacts(file, filesSize)
+        : [...(below === "" ? [] : [below]), ...rowFacts(file, filesSize, folder === null ? [] : [folder])]
       : appFacts(file.app, formatSize);
   const stop = tabbable ? 0 : -1;
   return (
@@ -125,6 +171,8 @@ function FileRow({
       <Checkbox
         checked={chosen}
         tabIndex={stop}
+        // nothing chosen or saved while the memory card is changed (its phone off for it)
+        disabled={f.cardBusy}
         aria-label={`Choose ${name}`}
         onCheckedChange={(on) => {
           onChoose(on === true);
@@ -151,16 +199,16 @@ function FileRow({
         ) : (
           <AppTile row={file} icons={f.icons} />
         )}
-        <Words name={name} marks={file.marks} facts={facts} />
+        <Words name={name} marks={file.marks} place={place} facts={facts} />
       </button>
-      {f.deletes && file.held !== undefined ? (
+      {f.deletable(file) ? (
         <Tip tip="Delete…">
           <Button
             variant="ghost"
             size="icon-sm"
             tabIndex={stop}
             aria-label={`Delete…: ${name}`}
-            disabled={f.busy !== null}
+            disabled={f.busy !== null || f.cardBusy}
             data-delete-file=""
             onClick={() => {
               f.askDelete([file]);
@@ -177,7 +225,7 @@ function FileRow({
           tabIndex={stop}
           aria-label={`${save}: ${name}`}
           loading={saving}
-          disabled={f.busy !== null && !saving}
+          disabled={(f.busy !== null && !saving) || f.cardBusy}
           data-save-file=""
           data-saved={saved ? "" : undefined}
           onClick={() => {
@@ -283,6 +331,7 @@ export function FileList({ f, onOpen }: { f: Files; onOpen: (file: PhoneFile) =>
           <Folder
             key={folderKey(x.name)}
             folder={x}
+            card={x.path.length === 1 && x.path[0] === CARD_FOLDER ? f.view?.card : undefined}
             tabbable={i === at}
             onOpen={() => {
               f.go({ at: "folder", path: x.path });

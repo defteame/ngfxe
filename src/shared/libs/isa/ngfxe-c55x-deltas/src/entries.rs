@@ -144,8 +144,8 @@ pub const ENTRIES: &[Entry] = &[
         kind: Kind::Stop,
         standing: Standing::Stop,
         tag: Tag::U,
-        title: "0x5E/0x5F with any other second byte outside SWAP's",
-        pattern: "0101 111E 01xx xxxx; 0101 111E 10xx xxxx except 1000 0000; 0101 111E 11xx xxxx", // not-a-model-name: opcode bit patterns
+        title: "0x5E/0x5F with a second byte 1xxx xxxx outside NOP_16's (01xx xxxx is copr(k6), L3-COPR-K6)",
+        pattern: "0101 111E 10xx xxxx except 1000 0000; 0101 111E 11xx xxxx", // not-a-model-name: opcode bit patterns
         evidence: &[ev(
             Tag::C,
             "firmware",
@@ -591,11 +591,59 @@ pub const ENTRIES: &[Entry] = &[
                      or DELAY or MACM[R]Z; (7) a member that changes the flow -- BCC L16, ARn_mod != #0, the one \
                      memory-head row that branches (the patent's P_MOD class; no build uses it in a packet); (8) an \
                      MMR reached through a memory-class operand (which buses a Lead3 soft-dual's operands take is \
-                     open). The decoder reports (1)-(7) as the head's unknown form. Open and not modelled: SPRU374G \
-                     section 2.3's resource conflicts -- two coef(Cmem) members, a long-word access beside another in \
-                     its direction, an operator twice -- which a packet runs through as its members' combined effect, \
-                     as any pair does until Table 4-1 is typed (survey:dsp) [S]",
+                     open), but for the first member's word read, which both readings put on the D bus \
+                     (L3-SD-XMEM-MMR): the Ymem read or written, the Xmem written, a long word through either. The \
+                     decoder reports (1)-(7) as the head's unknown form. Open and not modelled: SPRU374G section 2.3's \
+                     resource conflicts -- two coef(Cmem) members, a long-word access beside another in its direction, \
+                     an operator twice -- which a packet runs through as its members' combined effect, as any pair \
+                     does until Table 4-1 is typed (survey:dsp) [S]",
         test: "stays a stop until a reached site needs one",
+        knob: "",
+    },
+    Entry {
+        id: "L3-SD-XMEM-MMR",
+        kind: Kind::Behaviour,
+        standing: Standing::Adopted,
+        tag: Tag::D,
+        title: "a soft-dual packet's first member reads a memory-mapped register through its Xmem",
+        pattern: "",
+        evidence: &[
+            ev(
+                Tag::R,
+                "US6658578",
+                "section 5.7 and Table 47: a soft-dual's Xmem is read on the D bus (its Ymem on the C bus, its writes on \
+                the E or the F bus by the pair's classes)",
+            ),
+            ev(
+                Tag::C,
+                "SPRU371F",
+                "Table 6-20: of the buses revision 2's dual instructions take, the C bus (a dual read's Ymem) and the F \
+                bus (a dual write's Xmem) cannot reach an MMR; the D bus, which carries a dual read's Xmem, reaches \
+                them",
+            ),
+            ev(
+                Tag::C,
+                "tiku-firmware",
+                "the A-DSP's video player, which the MCU loads as a clip plays: in the loop at 0x841081-0x8410A6, with \
+                DP 0, MPYM @24h, T3, AC2 and ADD dual(@29h), T2, AC3 reach AC2L and AC3 through their MMRs, and the \
+                packet MOV *AR0 << T1, AC0 || MOV AR4, *AR2+ at 0x8410A6 reads through AR0 = 0024h, AC2L's MMR, the \
+                word the loop's MPYM reads",
+            ),
+            ev(
+                Tag::D,
+                "tiku-firmware",
+                "the loop keeps a random state in AC2 (XOR AR7, AC2; MPYM @24h, T3, AC2) and takes its next value from \
+                AC2L >> 13 through AR0, the dither of the pixels it clips and stores through AR2: the code wants the \
+                register, which the D bus gives",
+            ),
+        ],
+        hypothesis: "a word read through a soft-dual's first member's Xmem at an MMR's offset reads the register, as \
+            revision 2's dual instructions' Xmem read on the D bus does and the patent's soft-dual reads do; a write \
+            through the Xmem, a long word through it (a long read takes the C bus too) and any access through the \
+            Ymem stay stops (L3-SD-UNDECIDED (8))",
+        test: "the core's tests/soft_dual.rs (a first member's word read of AC2L; the Ymem, an Xmem write and an Xmem \
+            long word stop) and the reference's tests/soft_dual.rs (T0 = *AR2 with AR2 at AR0's MMR; the Ymem and an \
+            Xmem write stop); the TIKU devices trial plays a recorded clip",
         knob: "",
     },
     Entry {
@@ -662,13 +710,14 @@ pub const ENTRIES: &[Entry] = &[
         kind: Kind::Stop,
         standing: Standing::Stop,
         tag: Tag::U,
-        title: "the other unassigned heads: 0x6B, 0x93, 0x97, 0x9B, 0xBA, 0xFD, 0xFE, 0xFF (and 0xB9, X-B9)",
-        pattern: "0110 1011; 1001 0011; 1001 0111; 1001 1011; 1011 1010; 1111 1101; 1111 1110; 1111 1111", // not-a-model-name: opcode bit patterns
+        title: "the other unassigned heads: 0x6B, 0x93, 0x97, 0xBA, 0xFD, 0xFE, 0xFF (and 0xB9, X-B9; 0x9B is copr(), \
+                L3-COPR-QUAL)",
+        pattern: "0110 1011; 1001 0011; 1001 0111; 1011 1010; 1111 1101; 1111 1110; 1111 1111", // not-a-model-name: opcode bit patterns
         evidence: &[
             ev(
                 Tag::C,
                 "SPRU374G",
-                "Table 6-1 leaves them unassigned (with 0A 0B 88-8F B9: 19 heads)",
+                "Table 6-1 leaves them unassigned (with 0A 0B 88-8F 9B B9: 19 heads)",
             ),
             ev(
                 Tag::C,
@@ -1016,6 +1065,46 @@ pub const ENTRIES: &[Entry] = &[
                      Supersedes L3-MMR-5C's stop for reads",
         test: "the core's stop suite (an_unknown_mmr_stops_and_a_declared_one_does_not); the reference's Table 2-2 \
                trial; a call with the adaptive multi-rate in LLE mode (survey:dsp's lle_codecs amr)",
+        knob: "",
+    },
+    Entry {
+        id: "L3-RPTC-READ",
+        kind: Kind::Mmr,
+        standing: Standing::Adopted,
+        tag: Tag::S,
+        title: "RPTC (MMR 0x44) read by the instruction a single repeat repeats: the iterations left after this one; a \
+            write stops",
+        pattern: "",
+        evidence: &[
+            ev(
+                Tag::C,
+                "SPRU374G",
+                "p. 5-390: RPTC 'must not be accessed when it is being decremented in the repeat single mechanism' \
+                (pp. 5-392, 5-395, 5-396 and 5-411 too); no page says what such an access reads",
+            ),
+            ev(
+                Tag::C,
+                "firmware",
+                "the reset handler of the Series 30 builds whose DSP program the MCU unpacks (four read) copies by \
+                records of source, destination and length until a length of 0. Their list holds two records and no such \
+                end, so the loop takes the first row of the table behind it as a third: 0x8000 bytes from 0x80 to \
+                0x2000, RPT CSR over a MOV of data words 0x40-0x403F to 0x1000-0x4FFF. Word 0x44 is RPTC",
+            ),
+            ev(
+                Tag::D,
+                "firmware",
+                "the phones start, so the silicon does not stop there. The value stays unseen: the copy carries it \
+                from word 0x1004 to four more (0x1FC4, 0x2F84, 0x3F44, 0x4F04), and up to the idle screen no code \
+                reads one of the five before it is written again; a run in which that read answers another value is \
+                the same to its end",
+            ),
+        ],
+        hypothesis: "under the Lead3 the repeated instruction's read of RPTC returns the iterations left after the one \
+                     it runs in [S: the firmware's use does not show the value]; its write keeps the stop, and so does \
+                     either access under revision 2",
+        test: "the core's tests/p_repeat.rs (rptc_read_through_its_mmr_under_a_single_repeat) and the reference's \
+               tests/sequencer/repeat.rs (rptc_read_under_a_single_repeat); the start of a Series 30 build whose list \
+               has no end",
         knob: "",
     },
     Entry {
@@ -1856,6 +1945,15 @@ pub const ENTRIES: &[Entry] = &[
                 record; the machine's runs of A 04.08 are the same to the step under either return over 200 M steps \
                 (survey:dsp): no reached code reads a stacked return address but through a return",
             ),
+            ev(
+                Tag::D,
+                "firmware",
+                "the smaller base band of the Series 30 phones keeps the fast return: in four of the five builds read \
+                for it the reset handler copies 16 K words over both its stacks from inside a call (L3-RPTC-READ's \
+                third record: words 0x1000-0x4FFF, SP 0x2B54 and SSP 0x2C16 among them) and returns, so the return \
+                address was not on the stacks but in RETA and CFCT. Its die states so to the core \
+                (C55xBus::vector_return)",
+            ),
         ],
         hypothesis: "the Lead3's stack is the patent's: SP and SSP are two independent pointers; the automatic \
             context switches -- a call, an interrupt's entry, INTR and TRAP (one word on each stack for the return \
@@ -1863,8 +1961,9 @@ pub const ENTRIES: &[Entry] = &[
             and RETI -- move both, one word a slot; every push and pop moves SP alone, one word or two (the dual \
             pushes' two words both on the data stack); so does every other write of SP (AADD K8, SP, a load of SP, a \
             memory-mapped write); vector 0's bits 29-28 = 10, every build's, select it as revision 2's dual 16-bit \
-            stack with slow return [D for the stacks, S for the return: revision 2's bit]; 00 and 01 keep revision \
-            2's reading [S: no build sets them]; revision 2 keeps the manuals' three configurations",
+            stack with slow return [D for the stacks, S for the return: revision 2's bit], or with fast return on a \
+            die whose firmware shows it [D]; 00 and 01 keep revision 2's reading [S: no build sets them]; revision 2 \
+            keeps the manuals' three configurations",
         test: "tests/tests/lle_machine.rs: family A past the soft-dual work's stop (its return into 0x850001); the \
             core's tests/p_flow.rs (the configurations each vector 0 selects; an interrupt deep in the stacks leaves \
             the interrupted function's return) and tests/smoke.rs; the reference's own tests; the trace replay of the six \
@@ -1935,11 +2034,12 @@ pub const ENTRIES: &[Entry] = &[
                 Tag::C,
                 "firmware",
                 "the table reach holds 2,120 (A 04.08), 2,123 (A 06.34) and 2,001 (each B build) 9Eh forms and no 9Fh \
-                form; the instruction before a 9Eh is never a program-control instruction, a pair's second member or \
-                longer than four bytes, while the one after it is a branch, call, return, repeat or XCC -- none of \
-                which an XCC may make conditional (SPRU374G p. 5-508) -- at 505, 506 and 473 sites; the instruction \
-                after a 96h (1,226 sites on A 04.08, 1,138 on B 03.10) is never one, and no 96h is followed by an \
-                instruction whose enable bit is set",
+                form (that survey's: the table reach of today finds one 9Fh a build, L3-XCC-9F); the instruction \
+                before a 9Eh is never a program-control instruction, a pair's second member or longer than four bytes, \
+                while the one after it is a branch, call, return, repeat or XCC -- none of which an XCC may make \
+                conditional (SPRU374G p. 5-508) -- at 505, 506 and 473 sites; the instruction after a 96h (1,226 sites \
+                on A 04.08, 1,138 on B 03.10) is never one, and no 96h is followed by an instruction whose enable bit \
+                is set",
             ),
             ev(
                 Tag::D,
@@ -1951,10 +2051,80 @@ pub const ENTRIES: &[Entry] = &[
             ),
         ],
         hypothesis: "the decoder pairs a 9Eh with the instruction before it, no enable bit needed, and its condition \
-                     decides for that instruction: XCC from the address phase, XCCPART from the execute phase; the \
-                     placement a 9Fh encodes is unknown [U], and so is a 96h paired by an enable bit after it -- no \
-                     build uses either, and the ISS stops at both",
+                     decides for that instruction: XCC from the address phase, XCCPART from the execute phase; a 96h \
+                     paired by an enable bit after it is unknown [U] -- no build uses one, and the ISS stops at it (a \
+                     9Fh's placement: L3-XCC-9F)",
         test: "the image descent (the reached pairs), the program differential (the paired form in both page models), the P unit's tests",
+        knob: "",
+    },
+    Entry {
+        id: "L3-XCC-9F",
+        kind: Kind::Clarification,
+        standing: Standing::Adopted,
+        tag: Tag::D,
+        title: "a 9Fh XCC/XCCPART pairs with the instruction before it and decides for the bundle after the pair",
+        pattern: "1001 1111 0CCC CCCC (XCC); 1001 1111 1CCC CCCC (XCCPART)", // not-a-model-name: opcode bit patterns
+        evidence: &[
+            ev(
+                Tag::C,
+                "SPRU374G",
+                "pp. 5-508 to 5-512: besides alone, before two paralleled instructions and paralleled with the \
+                conditional instruction, XCC and XCCPART 'may be executed with a previous instruction' \
+                (previous_instruction || XCC cond, then the conditional instruction) and 'with a previous instruction \
+                and two paralleled instructions' (previous_instruction || XCC cond, then instruction_1 || \
+                instruction_2); the assembler selects the opcode by the position in a paralleled pair, and the pages \
+                do not say which opcode is which use",
+            ),
+            ev(
+                Tag::C,
+                "SPRU375G",
+                "pp. 5-160, 5-161 and 5-163: the same five uses in the algebraic syntax, no opcode named for any",
+            ),
+            ev(
+                Tag::C,
+                "firmware",
+                "the table reach holds one 9Fh in each of the six builds (and in the three later UPP builds), in the \
+                same library routine: POP T2 paired with XCCPART TC1, then the pair MOV pair(HI(AC2)), dbl(*AR0) || \
+                MOV #-1, T1; its loop body tests the same condition with a lone 96h (MOV *AR3, T2, then XCCPART TC1, \
+                then a pair of the same kind); no recorded run reaches it",
+            ),
+            ev(
+                Tag::C,
+                "tiku-firmware",
+                "fifteen 9Fh forms in clean code, none in either program's descent (three in an AAC decoder and seven \
+                in a video encoder, met as they ran): the instruction before each is a legal first member of a pair \
+                with it, the one after it never program control, and at seven the one after it is itself the first of \
+                an enable-bit pair (MOV @2, AR4 || XCCPART TC1, then MOV AR3, *AR4 || MOV #0, AR0), which a pair with \
+                the 9Fh could not also hold; the routine above compiled again, MOV *AR3, T2 || XCCPART TC1 (a 9Fh) \
+                where the six builds have the lone 96h",
+            ),
+            ev(
+                Tag::C,
+                "tiku-firmware",
+                "a run-length loop: ADD #1, T0 || XCCPART T1 != #0, then MOV pair(T0), dbl(*AR7) || MOV #-1, T0, then \
+                MOV *AR2+, T1 || XCCPART T1 != #0, then ADD #2, AR7: the pointer moves exactly when a pair was stored \
+                only if the second test reads the T1 the first read, before its partner loads the next; and an \
+                absolute value: SUB AC0, T3 || XCC T0 < #0, then NEG T0, T0",
+            ),
+            ev(
+                Tag::D,
+                "tiku-firmware",
+                "three sites decide it: the routine compiled twice (on A 06.34, ending at 0x843525, its loop body has \
+                the lone 96h; on the TIKU build, flash 0xE4569C, MOV *AR3, T2 || XCCPART TC1 with a 9Fh), the \
+                run-length loop (flash 0xE6EAC5 to 0xE6EAD3), whose second test must read T1 as its pair starts, and \
+                the seven sites where an enable-bit pair follows the 9Fh (flash 0xE4569E, 0xE456BB, 0xE46E1F, \
+                0xE6E2C5, 0xE6EAC7, 0xE6EAE9, 0xE6EC36), which rule out a 9Fh paired with the instruction it makes \
+                conditional. So a 9Fh is the use 'with a previous instruction (and two paralleled instructions)': a \
+                pair's second member whose partner runs whatever the condition, its condition read on the registers \
+                the pair starts from, its verdict deciding for the bundle after the pair as a lone 96h's does",
+            ),
+        ],
+        hypothesis: "the decoder pairs a 9Fh with the instruction before it, no enable bit needed; that instruction \
+                     runs whatever the condition; the condition is evaluated on the state before the pair, as a \
+                     9Eh's is; its verdict decides for the bundle after the pair as a lone 96h's does (XCC: not run; \
+                     XCCPART: its address phase only; a pair: both members); 96h, 9Eh and 9Fh together cover the five \
+                     uses",
+        test: "the P unit's tests (a made-up program a case), the program differential's 9Fh shape (both page models)",
         knob: "",
     },
     Entry {
@@ -2196,6 +2366,136 @@ pub const ENTRIES: &[Entry] = &[
         )],
         hypothesis: "no internal ROM the firmware calls",
         test: "the bare boot, the DSP on the machine (a fetch outside stops and reports)",
+        knob: "",
+    },
+    // -------------------------------------------------------------------------------------------------------------
+    // TI's hardware extensions for image and video (the TIKU A-DSP's video encoder): copr()
+    Entry {
+        id: "L3-COPR-QUAL",
+        kind: Kind::Encoding,
+        standing: Standing::Adopted,
+        tag: Tag::S,
+        title: "0x9B after an instruction: copr(), which makes it one of TI's hardware extensions' instructions",
+        pattern: "1001 1011",
+        evidence: &[
+            ev(
+                Tag::C,
+                "SPRU098",
+                "the extensions' instructions are ACy = copr(k8, ACx, Xmem, Ymem), ACx, ACy = copr(k8, ACx, ACy, \
+                Xmem, Ymem, Cmem), ACy = copr(k8, ACx, ACy) with or without a parallel Lmem = ACz, and ACy = copr(k8, \
+                ACx, Lmem) likewise; bits 7-5 of the code choose the extension (000 the pixel interpolation, 001 the \
+                DCT/IDCT, 010 the motion estimation), bits 4-0 its work this cycle; appendix A's macros give each \
+                cycle's code; no opcode is given",
+            ),
+            ev(
+                Tag::R,
+                "EP0992895A1",
+                "three encodings: an 8-bit qualifier copr() after the instruction it qualifies, a 16-bit copr(k6) and a \
+                24-bit Smem/Lmem = ACx, copr(); the qualifier's code is formed from four 2-bit fields of the qualified \
+                instruction; a pair outside the data-flow tables executes as a no-operation",
+            ),
+            ev(
+                Tag::C,
+                "tiku-firmware",
+                "in the A-DSP's code as a recording runs, 145 bytes 0x9B follow an instruction: 34 after MACM[R][40] \
+                ... >> #16 (head 0x86, the row 010), 106 after the dual MAC MAS::MAC ... >> #16 (head 0x84, 00) and 5 \
+                after MAS::MAS (head 0x85, 01), all in the four clusters of the extensions' code (0x817DC5-0x817E70, \
+                0x818528-0x818B26, 0x81A37E-0x81A568, 0x823175-0x823220); none after any other row there",
+            ),
+            ev(
+                Tag::D,
+                "tiku-firmware",
+                "read with the code 001 g u w U r for the MACM row and 01, the head's bit 0, u w g r for the two dual \
+                MACs, each site's code is the one SPRU098's macro has at the same place: HWE_DCT_8x8 at 0x823175 \
+                (0x24 0x26 0x27 0x25, then 0x24 at the head of each column, 0x22 at the last), HWE_IDCT_8x8 at \
+                0x817DC5 (0x2d 0x29 0x28 0x2c, then 0x2d, 0x2a), HWE_ME_half_1 at 0x818924 (0x52, 0x43, 0x47, 0x46, \
+                0x45, 0x40); the code takes the bits an extension has no use for: rounding, 40-bit, uns(), T3 =",
+            ),
+        ],
+        hypothesis: "a copr()-qualified MACM[R][40] Xmem, Ymem, ACx >> #16, ACy is ACy = copr(k8, ACx, Xmem, Ymem) with k8 = \
+                     001 g u w U r; a qualified dual MAC MAS::MAC (0x84, 00) or MAS::MAS (0x85, 01) is ACx, ACy = copr(k8, \
+                     ACx, ACy, Xmem, Ymem, Cmem), ACx its first accumulator and ACy its second, with k8 = 01, the \
+                     head's bit 0, u w g r; the instruction's own operation does not run; the qualifier on any other \
+                     instruction is no data flow and executes as a no-operation",
+        test: "the core's copr() tests (each data flow's operands and results); the TIKU devices trial records a clip, \
+               which decodes to the picture the camera gave",
+        knob: "",
+    },
+    Entry {
+        id: "L3-COPR-K6",
+        kind: Kind::Encoding,
+        standing: Standing::Adopted,
+        tag: Tag::S,
+        title: "0x5E/0x5F 01kk kkkk: copr(k6), the second of a pair, which makes the instruction before it one of the \
+                extensions'",
+        pattern: "0101 111E 01kk kkkk", // not-a-model-name: opcode bit patterns
+        evidence: &[
+            ev(
+                Tag::R,
+                "EP0992895A1",
+                "a 16-bit copr(k6), executed in parallel with the instruction it makes an extension instruction",
+            ),
+            ev(
+                Tag::C,
+                "tiku-firmware",
+                "66 in the A-DSP's extensions' code, each with its parallel-enable bit, after ADD dbl(Lmem), AC0, AC1 \
+                (46) or SQS AC0, AC1 (20); no 0x5E/0x5F with a second byte 01xx xxxx elsewhere in that code",
+            ),
+            ev(
+                Tag::D,
+                "SPRU098",
+                "with k8 = k6 they are the pixel interpolation's routines of appendix A: the routine at 0x818525 is \
+                BRC0 = #15 then copr(#0x0, AC0, dbl(*AR2+)), copr(#0x10, AC0, dbl(*AR3+)), copr(#0x11, AC0, AC1), \
+                copr(#0x12, AC0, AC1), copr(#0x13, AC0, dbl(*AR2+)), as the macro writes them, and IDCT_8x8's \
+                special copr(#0x2b, AC0, AC1) at 0x817E2E",
+            ),
+        ],
+        hypothesis: "copr(k6) paired with ADD dbl(Lmem), ACx, ACy is ACy = copr(k6, ACx, dbl(Lmem)), with a 0x54-family \
+                     row (ss ACx, dd ACy) ACy = copr(k6, ACx, ACy); any other partner is no data flow and the pair \
+                     executes as a no-operation",
+        test: "as L3-COPR-QUAL",
+        knob: "",
+    },
+    Entry {
+        id: "L3-COPR-STORE",
+        kind: Kind::Encoding,
+        standing: Standing::Adopted,
+        tag: Tag::S,
+        title: "0xEB with bits 3-2 of its third byte 00: dbl(Lmem) = ACx, copr(), a long store beside one of the \
+                extensions' instructions",
+        pattern: "1110 1011 AAAA AAAI kkSS 00kk", // not-a-model-name: opcode bit patterns
+        evidence: &[
+            ev(
+                Tag::C,
+                "SPRU374G",
+                "Table 6-1's 0xEB rows take the third byte's bits 3-2 as 01 (RETA), 10 and 11: 00 is free",
+            ),
+            ev(
+                Tag::R,
+                "EP0992895A1",
+                "a 24-bit Smem/Lmem = ACx, copr(): a store whose partner is an extension instruction",
+            ),
+            ev(
+                Tag::C,
+                "tiku-firmware",
+                "208 in the A-DSP's extensions' code: 126 first of a pair whose second is a 0x54-family row with its \
+                enable bit (ADDRV, SQA, SQAR), 82 second of a soft-dual packet whose first is ADD dbl(Xmem), AC0, AC1",
+            ),
+            ev(
+                Tag::D,
+                "SPRU098",
+                "with k8 the partner's last four bits (a 0x54-family row's OOO r, the ADD's 000 x) then the store's k \
+                bits, they are the macros' ACy = copr(k8, ACx, ACy), dbl(Lmem) = ACz and copr(k8, ACx, dbl(Lmem)), \
+                dbl(Lmem) = ACz: HWE_DCT_8x8's 0x20 0x21 0x33 0x32 at 0x823190, HWE_IDCT_8x8's 0x2f 0x2e 0x3a 0x3b at \
+                0x817DE0, the pixel interpolation's 0x12, 0x13, 0x10, 0x11 from 0x81855A",
+            ),
+        ],
+        hypothesis: "the store, then a 0x54-family row with its enable bit, is ACy = copr(k8, ACx, ACy), dbl(Lmem) = ACz \
+                     (ACx and ACy the row's ss and dd, ACz the store's SS) with k8 = the row's OOO r and the store's k \
+                     bits; a soft-dual packet of ADD dbl(Xmem), ACx, ACy and the store is ACy = copr(k8, ACx, \
+                     dbl(Xmem)), dbl(Ymem) = ACz with k8 = the ADD's 000 x and the k bits; the store writes ACz as the \
+                     pair begins; any other partner is no data flow and the pair executes as a no-operation",
+        test: "as L3-COPR-QUAL",
         knob: "",
     },
 ];

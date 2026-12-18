@@ -93,6 +93,25 @@ fn facts(img: &[u8], d: &DspImage) -> (Value, Vec<String>) {
         };
         lines.push(format!("  {} -> {}  {:>7} B{pad}", h24(s.src), h24(s.dst), s.len));
     }
+    for s in &b.overrun {
+        lines.push(format!(
+            "  {} -> {}  {:>7} B  (past the list's end: its zero is missing)",
+            h24(s.src),
+            h24(s.dst),
+            s.len
+        ));
+    }
+    if let Some(list) = b.own_list {
+        lines.push(format!(
+            "unpacked     by the DSP from the list at {}: {} sections, {} B",
+            h24(list),
+            b.unpacked.len(),
+            b.unpacked.iter().map(|u| u.bytes.len()).sum::<usize>()
+        ));
+        for u in &b.unpacked {
+            lines.push(format!("  -> {}  {:>7} B", h24(u.dst), u.bytes.len()));
+        }
+    }
     for f in &b.fills {
         let words: u64 = f.ranges.iter().map(|r| u64::from(r.words())).sum();
         lines.push(format!(

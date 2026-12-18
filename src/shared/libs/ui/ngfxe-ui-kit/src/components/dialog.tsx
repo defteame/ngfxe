@@ -185,7 +185,8 @@ function DialogContent({
         data-slot="dialog-content"
         data-layout={layout}
         className={cn(
-          "group/dialog fixed inset-0 z-(--z-overlay) flex h-fit max-h-[calc(100dvh-2rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] w-full flex-col gap-4 overflow-clip rounded-xl border border-edge bg-popover p-6 text-popover-foreground shadow-overlay outline-none data-[state=closed]:animate-out data-[state=closed]:duration-(--dur-panel-out) data-[state=closed]:ease-in data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:duration-(--dur-panel) data-[state=open]:ease-(--ease-spring) data-[state=open]:fade-in-0 data-[state=open]:zoom-in-98",
+          // its words' last lines never a word alone (`text-pretty`, which its text inherits)
+          "group/dialog fixed inset-0 z-(--z-overlay) flex h-fit max-h-[calc(100dvh-2rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] w-full flex-col gap-4 overflow-clip rounded-xl border border-edge bg-popover p-6 text-pretty text-popover-foreground shadow-overlay outline-none data-[state=closed]:animate-out data-[state=closed]:duration-(--dur-panel-out) data-[state=closed]:ease-in data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:duration-(--dur-panel) data-[state=open]:ease-(--ease-spring) data-[state=open]:fade-in-0 data-[state=open]:zoom-in-98",
           DIALOG_SIZES[size],
           // on a phone-shaped window a sheet at the bottom: the whole width, the page's gutter at its sides, the home
           // indicator's room below it; on a phone turned on its side, its size's width, centred

@@ -16,9 +16,10 @@ One launcher, two storages: what the library lists, how a launch is planned and 
 decided once, in portable modules; a host only reads and writes.
 
 - Everywhere: `image`, `intake` (a file judged from its bytes before an import keeps it), `face`, `skin` (the built-in
-  packages compiled in and the imported ones), `skincheck`, `skinsvg` and `skinedit` (a skin checked, its outlines
-  to and from SVG, and kept as the editor does), `cards`, `library`, `launch`, `phones`, `keys`, `pins`, `kept`,
-  `journal`, `startdie`, `dsp`, `zip` (*Export phone instance*'s archive), `storage` (the web core's storage as one
+  packages compiled in and the imported ones), `skincheck`, `skinsvg` and `skinedit` (a skin checked, its outlines to
+  and from SVG, and kept as the editor does), `cards`, `library`, `launch`, `phones`, `keys`, `pins`, `kept`, `journal`,
+  `startdie`, `dsp`, `xlat_store` (the translators' stores for each phone and build: for now none written or taken, an
+  earlier build's a leftover), `zip` (*Export phone instance*'s archive), `storage` (the web core's storage as one
   trait) and `storage_use` (what a host keeps, by kind, and what no phone uses: *Storage…*).
 - `native` (feature `native`, the desktop's): its folders, the pre-built images (with `ngfxe-images`), the registries
   kept, the DSP choice, content, the dialogs, and the folder each phone's files were last saved to.

@@ -23,6 +23,7 @@ use alloc::vec::Vec;
 use ngfxe_emu_core::Origin;
 
 use crate::bus::{BusFault, C55xBus};
+use crate::facts::VectorReturn;
 
 pub mod periph;
 
@@ -95,6 +96,8 @@ pub struct BareBus {
     log: Vec<IoAccess>,
     rules: &'static [PortRule],
     rule_state: Vec<RuleState>,
+    /// The die's return for the Lead3's vector bits `10`, where it was told one ([`BareBus::with_vector_return`]).
+    vector_return: Option<VectorReturn>,
 }
 
 impl BareBus {
@@ -137,6 +140,15 @@ impl BareBus {
     #[must_use]
     pub fn peripherals(&self) -> &'static [PortRule] {
         self.rules
+    }
+
+    /// This bus answering `ret` for the die's return for the Lead3's vector bits `10` ([`C55xBus::vector_return`]):
+    /// the harness hosts dies of both kinds, so its host says which die it lays out, as a machine's bus answers for
+    /// its own die. Untold, it answers the reference's.
+    #[must_use]
+    pub fn with_vector_return(mut self, ret: VectorReturn) -> BareBus {
+        self.vector_return = Some(ret);
+        self
     }
 
     /// The reads of `port` its rule answered (0 for a port no rule answers).
@@ -246,6 +258,10 @@ impl BareBus {
 }
 
 impl C55xBus for BareBus {
+    fn vector_return(&self) -> VectorReturn {
+        self.vector_return.unwrap_or(Self::CORE.vector_return)
+    }
+
     fn fetch(&mut self, addr: u32, buf: &mut [u8]) -> usize {
         let mut n = 0;
         while n < buf.len() {

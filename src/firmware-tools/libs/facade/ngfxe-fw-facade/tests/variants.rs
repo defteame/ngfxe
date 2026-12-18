@@ -66,6 +66,7 @@ fn files() -> Vec<(String, Vec<u8>)> {
         ("ab_12.ini".into(), TYPE_INI.as_bytes().to_vec()),
         // the main image: its name is the language pack template's with `0` (ab12_01.00?), and it is no pack
         ("ab12_01.000".into(), vec![0xA5; 64]),
+        ("0000000.ini".into(), code_ini("AB-12", "Bench", "a", "a")),
         ("0510001.ini".into(), code_ini("AB-12", "Euro A", "a", "a")),
         ("0510002.ini".into(), code_ini("AB-12", "SWAP Euro A", "a", "a")),
         ("0510003.ini".into(), code_ini("AB-12", "An Operator", "a", "OPR")),
@@ -123,7 +124,7 @@ fn check(v: &[PackageVariant]) {
     assert_eq!(
         codes,
         [Some("0510001"), Some("0510003"), Some("0510004"), None],
-        "by lowest code, then by letter; another product's row is none of them"
+        "by lowest code, then by letter; another product's row is none of them, nor is the code of zeros"
     );
     let a = &v[0];
     assert_eq!(

@@ -237,7 +237,7 @@ pub fn settled(name: &str, had: Option<&[u8]>) -> Option<Vec<u8>> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::folder::{ImageStamp, MEDIA_DIR, NOR_FILE, PhoneRecord};
+    use crate::folder::{CARD_FILE, CARD_OUT_FILE, ImageStamp, MEDIA_DIR, NOR_FILE, PhoneRecord};
     use ngfxe_emu_proto::api::ReplayHeader;
     use ngfxe_emu_proto::options::MicOptions;
 
@@ -440,6 +440,13 @@ mod tests {
         // the card goes with it, and one moved aside only with the history
         assert!(goes("media/card.sim", false) && goes("media/card.sim.bad2", true));
         assert!(!goes("media/card.sim.bad", false) && !goes("media/card.sim.bad2", false));
+        // the memory card in the slot goes with it whole, and comes in as it went; the one taken out, as one moved aside
+        let card = format!("{MEDIA_DIR}/{CARD_FILE}");
+        let out = format!("{MEDIA_DIR}/{CARD_OUT_FILE}");
+        assert_eq!(given_out(&card, b"card", false).as_deref(), Some(&b"card"[..]));
+        assert_eq!(taken_in(&card, b"card").as_deref(), Some(&b"card"[..]));
+        assert!(goes(&out, true) && !goes(&out, false));
+        assert_eq!(taken_in(&out, b"out").as_deref(), Some(&b"out"[..]));
     }
 
     /// The desktop would put the temporaries in the place of the files `kept.commit` names.

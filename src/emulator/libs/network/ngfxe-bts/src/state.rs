@@ -26,10 +26,11 @@ use super::schedule;
 use super::speech::SEQ_MAX;
 use super::{Bts, Carried, Gather, OnAir};
 
-/// The section's leaf (`net.air` on the UPP node).
-pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("net.air", STATE_VERSION);
+/// The section's leaf (`net.air` on the UPP node). Version 4 names its fields and saves the same bytes as 3, so it
+/// reads 3's sections as its own (0.4.5's snapshots).
+pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("net.air", STATE_VERSION).reading_from(3);
 /// The section's version.
-pub const STATE_VERSION: u32 = 3;
+pub const STATE_VERSION: u32 = 4;
 
 /// Refuses the load with `why`.
 fn refuse(v: &mut dyn Visitor, why: &str) {
@@ -56,15 +57,21 @@ fn visit_chan(v: &mut dyn Visitor, chan: &mut UmChan) {
 }
 
 fn visit_block(v: &mut dyn Visitor, b: &mut UmBlock) {
+    v.field("block.arfcn");
     v.u16(&mut b.arfcn);
+    v.field("block.tn");
     v.u8(&mut b.tn);
+    v.field("block.chan");
     visit_chan(v, &mut b.chan);
+    v.field("block.sub");
     v.u8(&mut b.sub);
+    v.field("block.frame");
     v.u32(&mut b.frame);
 }
 
 /// Four bursts' coded bits, 116 each as bytes; on load a byte past 1 refuses.
 fn visit_bursts(v: &mut dyn Visitor, e: &mut [[u8; 116]; 4]) {
+    v.field("e");
     for b in e.iter_mut() {
         v.bytes(b);
     }
@@ -75,6 +82,7 @@ fn visit_bursts(v: &mut dyn Visitor, e: &mut [[u8; 116]; 4]) {
 
 fn visit_held(v: &mut dyn Visitor, o: &mut OnAir) {
     let mut w = o.what as u8;
+    v.field("held.what");
     v.u8(&mut w);
     if v.ok() && v.loading() {
         o.what = match w {
@@ -85,9 +93,11 @@ fn visit_held(v: &mut dyn Visitor, o: &mut OnAir) {
         };
     }
     visit_block(v, &mut o.block);
+    v.field("held.l2");
     v.bytes(&mut o.l2);
     // the PDCH block whole: its scheme (0 CS-1 … 3 CS-4), its octets
     let mut cs = Cs::ALL.iter().position(|&c| c == o.pdch.cs).unwrap_or(0) as u8;
+    v.field("held.pdch.cs");
     v.u8(&mut cs);
     if v.ok() && v.loading() {
         match Cs::ALL.get(usize::from(cs)) {
@@ -95,14 +105,18 @@ fn visit_held(v: &mut dyn Visitor, o: &mut OnAir) {
             None => return refuse(v, &format!("a held PDCH block's scheme reads {cs}")),
         }
     }
+    v.field("held.pdch.octets");
     v.bytes(&mut o.pdch.octets);
     visit_bursts(v, &mut o.e);
 }
 
 fn visit_gather(v: &mut dyn Visitor, g: &mut Gather) {
+    v.field("gather.live");
     v.bool(&mut g.live);
     visit_block(v, &mut g.block);
+    v.field("gather.last");
     v.u32(&mut g.last);
+    v.field("gather.have");
     v.u8(&mut g.have);
     if v.ok() && v.loading() && g.have > 0xF {
         return refuse(v, &format!("a gathered block's bursts read 0x{:X}", g.have));
@@ -140,31 +154,47 @@ impl Bts {
 impl Visit for Bts {
     fn visit(&mut self, v: &mut dyn Visitor) {
         let l = self.layout;
+        v.field("layout.arfcn");
         v.fact(l.arfcn.fact_bits(), "the cell's ARFCN (--net)");
+        v.field("layout.bsic");
         v.fact(l.bsic.fact_bits(), "the cell's BSIC (--net)");
+        v.field("layout.sdcch_tn");
         v.fact(l.sdcch_tn.fact_bits(), "the cell's SDCCH timeslot");
+        v.field("layout.tch_tn");
         v.fact(l.tch_tn.fact_bits(), "the cell's TCH timeslot");
+        v.field("layout.pdch_tn");
         v.fact(
             l.pdch_tn.map_or(0xFFFF, u64::from),
             "the cell's PDCH timeslot (--net gprs)",
         );
+        v.field("layout.rxlev_dbm");
         v.fact(l.rxlev_dbm.fact_bits(), "the cell's level (--net)");
+        v.field("layout.ticks_per_frame");
         v.fact(l.ticks_per_frame, "the machine's ticks per TDMA frame");
         let c = self.cfg;
+        v.field("cfg.ber_ppm");
         v.fact(c.ber_ppm.fact_bits(), "the injected bit-error rate (--net ber)");
+        v.field("cfg.seed");
         v.fact(c.seed, "the channel's seed (--net seed)");
+        v.field("cfg.speech");
         v.fact(u64::from(c.speech as u8), "the far end's speech (--net speech)");
+        v.field("cfg.codec");
         v.fact(
             u64::from(c.codec.to_u8()),
             "the codec the network assigns (AirConfig::codec)",
         );
+        v.field("cfg.noise_floor");
         v.fact(c.noise_floor.fact_bits(), "the noise floor");
+        v.field("cfg.cs");
         v.fact(
             Cs::ALL.iter().position(|&x| x == c.cs).unwrap_or(0) as u64,
             "the PDCH's coding scheme (--net cs)",
         );
+        v.field("started");
         v.bool(&mut self.started);
+        v.field("next");
         v.u64(&mut self.next);
+        v.field("frame");
         v.u32(&mut self.frame);
         v.mark(0x4149_5201); // "AIR\x01"
         for o in self.held.iter_mut() {
@@ -174,13 +204,18 @@ impl Visit for Bts {
             visit_held(v, o);
         }
         v.mark(0x4149_5202);
+        v.field("tch.active");
         v.bool(&mut self.tch.active);
+        v.field("tch.tx");
         self.tch.tx.visit(v);
+        v.field("tch.rx");
         self.tch.rx.visit(v);
         visit_gather(v, &mut self.tch.group);
         let mut has_prev = self.tch.prev.is_some();
         let mut prev = self.tch.prev.unwrap_or(0);
+        v.field("tch.prev.is_some");
         v.bool(&mut has_prev);
+        v.field("tch.prev");
         v.u32(&mut prev);
         if v.ok() && v.loading() {
             self.tch.prev = has_prev.then_some(prev);
@@ -193,41 +228,48 @@ impl Visit for Bts {
         }
         v.mark(0x4149_5203);
         let f = &mut self.far;
+        v.field("far.ring");
         for r in &mut f.ring {
             v.bytes(r);
         }
+        v.field("far.tags");
         for t in &mut f.tags {
             v.u32(t);
         }
+        v.field("far.seq");
         for s in &mut f.seq {
             v.bytes(s);
         }
+        v.field("far.seq_r");
         v.u16(&mut f.seq_r);
+        v.field("far.seq_n");
         v.u16(&mut f.seq_n);
         if v.ok() && v.loading() && (usize::from(f.seq_r) >= SEQ_MAX || usize::from(f.seq_n) > SEQ_MAX) {
             return refuse(v, "the far end's sequence runs past its ring");
         }
+        v.field("channel.rng");
         v.u64(&mut self.channel.rng.0);
         v.mark(0x4149_5204);
         let s = &mut self.stats;
-        for n in [
-            &mut s.frames,
-            &mut s.dl_blocks,
-            &mut s.dl_facch,
-            &mut s.dl_speech,
-            &mut s.dl_dummy,
-            &mut s.ul_bursts,
-            &mut s.ul_blocks,
-            &mut s.ul_bad,
-            &mut s.ul_lost,
-            &mut s.rach,
-            &mut s.rach_11,
-            &mut s.rach_colour,
-            &mut s.ul_speech,
-            &mut s.ul_speech_bad,
-            &mut s.ul_pdch_cs,
-            &mut s.dl_pdch_cs,
+        for (name, n) in [
+            ("stats.frames", &mut s.frames),
+            ("stats.dl_blocks", &mut s.dl_blocks),
+            ("stats.dl_facch", &mut s.dl_facch),
+            ("stats.dl_speech", &mut s.dl_speech),
+            ("stats.dl_dummy", &mut s.dl_dummy),
+            ("stats.ul_bursts", &mut s.ul_bursts),
+            ("stats.ul_blocks", &mut s.ul_blocks),
+            ("stats.ul_bad", &mut s.ul_bad),
+            ("stats.ul_lost", &mut s.ul_lost),
+            ("stats.rach", &mut s.rach),
+            ("stats.rach_11", &mut s.rach_11),
+            ("stats.rach_colour", &mut s.rach_colour),
+            ("stats.ul_speech", &mut s.ul_speech),
+            ("stats.ul_speech_bad", &mut s.ul_speech_bad),
+            ("stats.ul_pdch_cs", &mut s.ul_pdch_cs),
+            ("stats.dl_pdch_cs", &mut s.dl_pdch_cs),
         ] {
+            v.field(name);
             v.u32(n);
         }
         v.skip(Skip::Derived); // the bursts on the air

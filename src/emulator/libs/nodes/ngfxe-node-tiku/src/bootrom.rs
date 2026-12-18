@@ -19,6 +19,8 @@
 //!   second\].
 //! - A status word ([`STATUS`]) read by one boot-block routine ([`STATUS_VALUE`]). Bit 7 set takes the check of a
 //!   saved block, and bit 8 clear makes the security data read as `0xFF`, the only path a boot reaches.
+//! - A number ([`NUMBER`]) the phone puts into its answer to a PC that asks for the SIM lock's state, as Gammu's identify
+//!   does; it answers "none" where the number is 0 \[C:fw: 05.50's routine at `0x4CB8`\]. No start of the phone asks.
 
 use ngfxe_emu_bus::{Fidelity, Rung};
 
@@ -42,6 +44,11 @@ const DEBT: &[Fidelity] = &[
     },
     Fidelity {
         device: "rom.status",
+        rung: Rung::L0,
+        target: Rung::L1,
+    },
+    Fidelity {
+        device: "rom.number",
         rung: Rung::L0,
         target: Rung::L1,
     },
@@ -90,6 +97,14 @@ pub const STATUS: Entry = Entry {
     body: &[movs_r0(STATUS_VALUE), BX_LR],
 };
 
+/// The number in the SIM lock's state: 0, for which the phone says it has none, as it has no SIM lock here \[S: the part's
+/// is unread\].
+pub const NUMBER: Entry = Entry {
+    off: 0x0FA4,
+    name: "rom_number",
+    body: &[movs_r0(0), BX_LR],
+};
+
 /// The cipher's set-up: returns at once, with no context made.
 pub const CIPHER_INIT: Entry = Entry {
     off: 0x0FA8,
@@ -98,7 +113,7 @@ pub const CIPHER_INIT: Entry = Entry {
 };
 
 /// The entries a run has reached.
-pub const ENTRIES: [Entry; 4] = [DECRYPT, ENCRYPT, STATUS, CIPHER_INIT];
+pub const ENTRIES: [Entry; 5] = [DECRYPT, ENCRYPT, STATUS, NUMBER, CIPHER_INIT];
 
 /// The index of the entry whose body holds the word at `off`.
 #[must_use]
@@ -133,6 +148,14 @@ mod tests {
         }
     }
 
+    #[test]
+    fn every_reached_fetch_word_is_inside_the_rom_window() {
+        for e in ENTRIES {
+            let first = u32::from(e.off) & !3;
+            assert!(first + 4 <= crate::build::ROM_BYTES, "{}", e.name);
+        }
+    }
+
     /// An address no entry declares has no body: the node stops there.
     #[test]
     fn only_a_declared_entry_answers() {
@@ -140,13 +163,14 @@ mod tests {
         assert_eq!(entry_at(0xF9E), Some(2));
         assert_eq!(entry_at(0xF90), Some(1));
         assert_eq!(entry_at(0xF8C), None, "the word's other half");
-        assert_eq!(entry_at(0xFA4), None);
+        assert_eq!(entry_at(0xFA6), Some(3));
+        assert_eq!(entry_at(0xFA0), None);
         assert_eq!(entry_at(0x000), None);
     }
 
     #[test]
     fn the_bodies_are_laid_little_endian() {
-        let mut rom = [0u8; 0x1000];
+        let mut rom = [0u8; crate::build::ROM_BYTES as usize];
         lay(&mut rom);
         assert_eq!(rom[0xF9C..0xFA0], [0x90, 0x20, 0x70, 0x47]);
         assert_eq!(rom[0xFA8..0xFAA], [0x70, 0x47]);

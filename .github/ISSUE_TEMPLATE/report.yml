@@ -25,6 +25,9 @@ body:
         - Nokia 7250i (NHL-4JX)
         - Nokia 3100 or 3120 (RH-19)
         - Nokia 8310 (NHM-7)
+        - Nokia 6020 (RM-30)
+        - Nokia 1600 (RH-64)
+        - Nokia 2300 (RM-4)
         - Not about one phone
     validations:
       required: true

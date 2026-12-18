@@ -109,7 +109,7 @@ pub(super) fn self_test_tree(
                 \"original\": {\"file\": \"main-front-original.tif\"}}, \"frame\": [0, 0, 1, 1]}, {\"side\": \
                 \"back\", \"picture\": {\"file\": \"main-back.webp\", \"credit\": \"c\"}, \"frame\": [0, 0, 1, 1]}]}]}";
     let attribution = format!(
-        "path\tsha256\tbytes\tkind\n{}\t{}\t{}\tskin picture\n",
+        "about: \"a test\"\n\nfiles:\n  - path: \"{}\"\n    sha256: \"{}\"\n    bytes: {}\n    kind: \"skin picture\"\n",
         "skins/zz-5/main-front.webp",
         sha256_hex(cutout),
         cutout.len()

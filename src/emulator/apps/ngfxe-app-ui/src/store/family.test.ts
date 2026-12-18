@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 // A family of models still being brought up, in the store over the demo core given the family's switch: its model's
 // page switches the core to the family's module where the page offers it (never where it does not), the choice kept
-// for the next load while the page or the library holds the family; not while a phone runs.
+// for the next load while the page or the library holds the family; not while a phone runs. A die of the family picked
+// or dropped on Home (its two files, or a die cache's folder) loads the family's module before it is taken in: today's
+// modules read none of its images.
 
 import { describe, expect, it } from "vitest";
 
@@ -9,17 +11,26 @@ import { FAMILIES } from "@ngfxe/core";
 
 import { FAMILY_KEY } from "../core/family";
 import { createMockCore } from "../core/mock";
-import type { Core } from "../core/types";
-import { running, started, wait } from "../test/harness";
+import type { Core, CoreEventName, ImportFile, Library } from "../core/types";
+import { planDrop } from "../model/input/dropRoute";
+import { running, started, until, wait } from "../test/harness";
 
 const FAMILY = FAMILIES[0]?.name ?? "";
 const PRODUCT = FAMILIES[0]?.table.models[0]?.product ?? "";
+const BOARD = FAMILIES[0]?.table.models[0]?.revisions[0]?.board ?? "";
 
-/** The demo core with a family switch: the families it offers, and each switch it was asked for. */
-function withFamilies(offered: string[]): { core: Core; asked: (string | null)[] } {
+/** The demo core with a family switch: the families it offers, each switch it was asked for, and a listing it tells
+ *  the page as a core tells it of a change. */
+function withFamilies(offered: string[]): {
+  core: Core;
+  asked: (string | null)[];
+  list: (lib: Library) => void;
+} {
   const asked: (string | null)[] = [];
   const base = createMockCore({ tickMs: 20 });
   let family: string | null = null;
+  const listeners: ((lib: Library) => void)[] = [];
+  const on = base.on.bind(base) as (event: CoreEventName, cb: (payload: unknown) => void) => () => void;
   const core: Core = Object.assign(Object.create(base) as Core, {
     family: () => family,
     families: () => offered,
@@ -28,8 +39,18 @@ function withFamilies(offered: string[]): { core: Core; asked: (string | null)[]
       family = f;
       return Promise.resolve();
     },
+    on: ((event: CoreEventName, cb: (payload: unknown) => void) => {
+      if (event === "library") listeners.push(cb);
+      return on(event, cb);
+    }) as Core["on"],
   });
-  return { core, asked };
+  return {
+    core,
+    asked,
+    list: (lib) => {
+      for (const l of listeners) l(lib);
+    },
+  };
 }
 
 describe("a family of models still being brought up", () => {
@@ -45,6 +66,62 @@ describe("a family of models still being brought up", () => {
     h.store.getState().openModel("RH-20");
     await wait(20);
     expect(asked).toEqual([FAMILY]);
+  });
+
+  it("asks the family's module for the firmware list where today's was ended before it answered", async () => {
+    const { core } = withFamilies([FAMILY]);
+    const list = core.firmware.bind(core);
+    let ended: (() => void) | null = null;
+    const set = core.setFamily?.bind(core);
+    core.firmware = () =>
+      new Promise((_, no) => {
+        ended = () => {
+          no(new Error("the core was ended"));
+        };
+      });
+    core.setFamily = async (f) => {
+      core.firmware = list;
+      ended?.();
+      await wait(5);
+      await set?.(f);
+    };
+    const h = await started({ tickMs: 20 }, core);
+    const said: string[] = [];
+    h.store.subscribe((s) => {
+      if (s.message?.error === true) said.push(s.message.text);
+    });
+    h.store.setState({ support: null });
+    const asked = h.store.getState().loadSupport();
+    h.store.getState().openModel(PRODUCT);
+    await asked;
+    expect(h.store.getState().support).not.toBeNull();
+    expect(said).toEqual([]);
+  });
+
+  it("is switched to for a phone brought in, by the board it was made as, its model unknown to today's module", async () => {
+    const { core, asked, list } = withFamilies([FAMILY]);
+    const h = await started({ tickMs: 20 }, core);
+    const lib = h.store.getState().library;
+    if (!lib) throw new Error("no library");
+    // an exported phone imported: today's module identifies nothing of its memory, and names the board from its record
+    const first = lib.phones[0];
+    if (!first) throw new Error("no phone");
+    const brought = {
+      ...first,
+      key: "phone:brought-in",
+      name: "Brought in",
+      model: "?",
+      product: "",
+      firmware: "?",
+      board: BOARD,
+      revision: BOARD,
+      image: null,
+      why: "its flash image cannot run: has no identity block: not a DCT-4 MCU image, or an encrypted one",
+    };
+    list({ ...lib, phones: [...lib.phones, brought] });
+    await wait(20);
+    expect(asked).toEqual([FAMILY]);
+    expect(h.store.getState().family).toBe(FAMILY);
   });
 
   it("is never switched to where the page does not offer it", async () => {
@@ -64,5 +141,118 @@ describe("a family of models still being brought up", () => {
     await h.store.getState().setFamily(FAMILY);
     expect(asked).toEqual([]);
     expect(h.store.getState().notice?.text ?? h.store.getState().message?.text).toBe("Stop the phone first");
+  });
+});
+
+/** A die's two files as the factory leaves them, synthetic (no firmware): the NOR with the TIKU header's two marks
+ *  (`7E AD 1B B6` at `+0x100`, `KaeP` at `+0x128`), the NAND erased; each at `dir` (none: picked as files). */
+function die(dir = ""): ImportFile[] {
+  const nor = new Uint8Array(0x4000).fill(0xff);
+  nor.set([0x7e, 0xad, 0x1b, 0xb6], 0x100);
+  nor.set(
+    Array.from("KaeP", (c) => c.charCodeAt(0)),
+    0x128,
+  );
+  const nand = new Uint8Array(0x4000).fill(0xff);
+  return [
+    { path: `${dir}final.nor`, file: new File([nor], "final.nor") },
+    { path: `${dir}final.nand`, file: new File([nand], "final.nand") },
+  ];
+}
+
+/** The demo core with a family switch, each switch and each import of images it was asked for in their order. */
+function asked(offered: string[]): { core: Core; order: string[] } {
+  const { core } = withFamilies(offered);
+  const order: string[] = [];
+  const set = core.setFamily?.bind(core);
+  core.setFamily = async (f) => {
+    order.push(`module ${f ?? "today's"}`);
+    await set?.(f);
+  };
+  core.importFiles = (files, purpose) => {
+    order.push(`${purpose}: ${files.map((f) => f.path).join(", ")}`);
+  };
+  return { core, order };
+}
+
+describe("a die of a family apart picked or dropped on Home", () => {
+  it("picked as its two files, the NOR and the NAND, loads the family's module and is then taken in", async () => {
+    const { core, order } = asked([FAMILY]);
+    const h = await started({ tickMs: 20 }, core);
+    h.store.getState().importFiles(die(), "images");
+    await until(() => order.length === 2);
+    expect(order).toEqual([`module ${FAMILY}`, "images: final.nor, final.nand"]);
+    expect(h.store.getState().family).toBe(FAMILY);
+  });
+
+  it("picked as a die cache's folder, loads the family's module and is then taken in whole", async () => {
+    const { core, order } = asked([FAMILY]);
+    const h = await started({ tickMs: 20 }, core);
+    const dir = "rh12-v0550/r3/";
+    const stamp = { path: `${dir}stamp.json`, file: new File(['{"build":"rh12-v0550"}'], "stamp.json") };
+    const log = { path: `${dir}factory.log`, file: new File(["made"], "factory.log") };
+    // as the folder picker hands them: the browser's order, the NOR not first
+    h.store.getState().importFiles([log, ...die(dir).reverse(), stamp], "images");
+    await until(() => order.length === 2);
+    expect(order).toEqual([
+      `module ${FAMILY}`,
+      `images: ${dir}factory.log, ${dir}final.nand, ${dir}final.nor, ${dir}stamp.json`,
+    ]);
+  });
+
+  it("dropped, goes to the phones by the same way", async () => {
+    const { core, order } = asked([FAMILY]);
+    const h = await started({ tickMs: 20 }, core);
+    const plan = await planDrop([], die());
+    expect(plan.content).toEqual([]);
+    h.store.getState().dropFiles(plan);
+    await until(() => order.length === 2);
+    expect(order).toEqual([`module ${FAMILY}`, "images: final.nor, final.nand"]);
+  });
+
+  it("is taken in at once where the page runs the family's module already", async () => {
+    const { core, order } = asked([FAMILY]);
+    const h = await started({ tickMs: 20 }, core);
+    await h.store.getState().setFamily(FAMILY);
+    order.length = 0;
+    h.store.getState().importFiles(die(), "images");
+    await until(() => order.length === 1);
+    expect(order).toEqual(["images: final.nor, final.nand"]);
+  });
+
+  it("leaves today's images to today's modules, and asks nothing where the page offers no family", async () => {
+    const today = { path: "mine.nor", file: new File([new Uint8Array(0x4000).fill(0xff)], "mine.nor") };
+    const offered = asked([FAMILY]);
+    const h = await started({ tickMs: 20 }, offered.core);
+    h.store.getState().importFiles([today], "images");
+    await until(() => offered.order.length === 1);
+    expect(offered.order).toEqual(["images: mine.nor"]);
+    const none = asked([]);
+    const g = await started({ tickMs: 20 }, none.core);
+    g.store.getState().importFiles(die(), "images");
+    expect(none.order).toEqual(["images: final.nor, final.nand"]);
+  });
+
+  it("is not taken in while a phone runs, and says why on the phone's hint line", async () => {
+    const { core, order } = asked([FAMILY]);
+    const h = await started({ tickMs: 20 }, core);
+    await h.store.getState().powerOn();
+    await running(h);
+    h.store.getState().importFiles(die(), "images");
+    await until(() => h.store.getState().notice?.error === true);
+    expect(h.store.getState().notice?.text).toBe("Stop the phone first to add the Nokia 6230's flash image");
+    expect(order).toEqual([]);
+    expect(h.store.getState().scanning).toBe(false);
+  });
+
+  it("dropped on a running phone, says why in place of its drop's words", async () => {
+    const { core, order } = asked([FAMILY]);
+    const h = await started({ tickMs: 20 }, core);
+    await h.store.getState().powerOn();
+    await running(h);
+    h.store.getState().dropFiles(await planDrop([], die()));
+    await until(() => h.store.getState().notice?.error === true);
+    expect(h.store.getState().notice?.text).toBe("Stop the phone first to add the Nokia 6230's flash image");
+    expect(order).toEqual([]);
   });
 });

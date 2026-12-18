@@ -29,7 +29,7 @@
 //! `parts.connector` names the Pop-Port and no charging plug, but RM-37's manual, which serves the 7250 line, gives the
 //! same DC connector and Pop-Port (its system module chapter p.25-26).
 
-use ngfxe_desc::companion::uem::UemSetup;
+use ngfxe_desc::companion::uem::{SoundOutput, UemSetup, VolumeRef};
 use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
     Attach, Band, Board, Build, BuildPins, Companion, CompanionSetup, Digest, DspDefaults, DspImpl, Ev, Fact, FilePin,
@@ -41,6 +41,7 @@ use ngfxe_parts::{camera, combo, fm, ir, panels, power, rf, uem, upp};
 
 use crate::shared;
 use crate::shared::builds::{self, Verified};
+use crate::shared::volume;
 
 pub mod content;
 
@@ -187,6 +188,13 @@ static FM: Part = Part {
     ev: Ev::c("survey:dossiers (TEA5767HN 4341427 on the 6610i's lines)"),
 };
 
+/// The 7250i's sounds at their defaults ([`volume`]).
+static VOLUME: [VolumeRef; 3] = [
+    volume::key_tones(SoundOutput::Ear, 7),
+    volume::ringing(SoundOutput::Xear, 3),
+    volume::call(0xC),
+];
+
 /// The board's UEMK 4.4 setup: the shared scenario and levels ([`shared::uem`]) and DLIGHT on both LED groups. 5.41
 /// drives DLIGHT alone for both, as the 6610i's firmware does; the system-module chapter's KLIGHT is not followed, as
 /// on the 6610i.
@@ -201,6 +209,8 @@ static UEM_SETUP: UemSetup = UemSetup {
     ),
     thermometer: None,
     buzzer: None,
+    fm_input: None,
+    volume: &VOLUME,
 };
 
 /// D200, UEMK 4.4 (4370825), on every board.
@@ -434,6 +444,7 @@ static PINS_0541: BuildPins = BuildPins {
         sha256: "c5645aff4e7e95594cd8fd7fb27bc63c4efea29342390e198d42aec09e57e78f",
     }),
     board: &NHL4JX_1040,
+    settings: Fact::d(&shared::settings::AUTO_UPDATE_10, shared::settings::AUTO_UPDATE_WHY),
     ev: Ev::c(
         "survey:boards (the package and its members, the catalog's builds.yaml of dct4/7250i-nhl4jx); the \
          stamps of ngfxe factory build (their inputs' sizes and SHA-256s, the MCU image's) [C:run]",
@@ -457,8 +468,8 @@ pub static V0541: Build = Verified {
         524_028,
     )],
     accessory_ids: &shared::accessory_ids::RM37_NHL4,
-    die: "0e39c8fa1373541aef9a11a7f8f530aa7653c33190a97215ca1a238421986595",
-    bare_die: Some("7e32e25e1956351294702cd6b1a2f74269cab35b5828cefa5ec9a048f4bb6abf"),
+    die: "7ff62994bfacfe6589b9910a3ebe9b8d38e0f5010a3d0f9c4d698875077e8326",
+    bare_die: Some("daba312521ce7ccc075d1e83d48f32c7c53a829b7b212cbf7976a83bdaf47055"),
     shard: builds::SHARD_RM37,
     ev: Ev::c(
         "the product catalog, its folder dct4/7250i-nhl4jx, builds.yaml: the build \

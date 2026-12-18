@@ -55,10 +55,11 @@ pub trait Host {
     /// The output's queued sound dropped (a pause, a restore: stale sound is latency).
     fn audio_flush(&mut self);
     /// The kept state now, all of it or none: the die (its changed blocks, 64 KiB each, or whole) with the SIM card's
-    /// contents, the clock and the die's other media. Whatever stops it, the folder holds the last state kept, whole, and
-    /// the phone starts from that. In the browser's OPFS the die's blocks, the card and the clock are one record of the
-    /// journal, written at once; in IndexedDB all are one transaction, and natively one write together by the keeper,
-    /// both answered later ([`Host::kept_late`]).
+    /// contents, the clock, the die's other media and a memory card's pieces. Whatever stops it, the folder holds the last
+    /// state kept, whole, and the phone starts from that. In the browser's OPFS the die's blocks, the SIM card and the clock
+    /// are one record of the journal, written at once, and the other media and the memory card follow it; in IndexedDB all
+    /// are one transaction, and natively one write together by the keeper (the memory card's pieces laid in it), both
+    /// answered later ([`Host::kept_late`]).
     ///
     /// # Errors
     /// Why it was not kept, in a person's words.
@@ -67,6 +68,15 @@ pub trait Host {
     /// not kept, in a person's words.
     fn kept_late(&mut self) -> Option<Result<i64, String>> {
         None
+    }
+    /// Whether this host adds to the end of a file beside the die ([`Persist::added`]), where the file is long and little of
+    /// it changed.
+    fn adds(&self) -> bool {
+        false
+    }
+    /// Whether a file beside the die given before was not written, once: what was given is not in the folder.
+    fn beside_lost(&mut self) -> bool {
+        false
     }
     /// Why another of the phone's files (its log, a sound) is refused now, or was since this was last asked, in a person's
     /// words. A log is tried again at each [`Host::persist`].
@@ -105,7 +115,8 @@ pub trait Host {
     fn makings_done(&self) -> u64 {
         0
     }
-    /// A key went down or up: the sound's output plays a key's own sound at once, never after the queue.
+    /// A key went down or up, or the buzzer got its other sound: the output cuts its queue short, so a key's own sound
+    /// and that change are heard at once, never after the queue.
     fn audio_key(&mut self) {}
     /// The sink the sound goes to now, by its own number: 0 none (the default: a host that plays the sound itself, or a
     /// page whose sink is not attached yet), another for each sink attached; the motor's state is sent again to each
@@ -203,6 +214,9 @@ pub struct Persist<'a> {
     pub with: &'a [(String, Vec<u8>)],
     /// The die's other media that changed, each whole by its path in storage.
     pub media: &'a [(String, Vec<u8>)],
+    /// What changed on a memory card since its file was written, for that file's end, by its path in storage: kept with the
+    /// rest, where the host adds to a file ([`Host::adds`]).
+    pub added: &'a [(String, ngfxe_card::Addition)],
     /// The time, seconds since 1970.
     pub unix: i64,
 }
@@ -233,6 +247,22 @@ pub enum Job {
         path: String,
         /// Its bytes.
         bytes: Vec<u8>,
+    },
+    /// A cache's file written whole (the translators' store, LLE mode's DSP translator profile): one the storage refuses
+    /// is no loss (the phone's next start is colder) and is not said to the person; the host notes it in its log.
+    Cache {
+        /// Its path in storage.
+        path: String,
+        /// Its bytes.
+        bytes: Vec<u8>,
+    },
+    /// What changed on the memory card since its file was written, at the file's end: the web's, after the state it belongs to
+    /// ([`Persist::added`]).
+    Add {
+        /// The file's path in storage.
+        path: String,
+        /// Where, and what.
+        add: ngfxe_card::Addition,
     },
     /// Lines for `session.log` (the folder's path).
     Log {

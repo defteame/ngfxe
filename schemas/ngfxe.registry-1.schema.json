@@ -203,6 +203,10 @@
         {
           "if": { "properties": { "kind": { "const": "flash-image/1" } }, "required": ["kind"] },
           "then": { "$ref": "#/$defs/flashImage1" }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "flash-image/2" } }, "required": ["kind"] },
+          "then": { "$ref": "#/$defs/flashImage2" }
         }
       ]
     },
@@ -229,6 +233,10 @@
         "sha256": { "$ref": "#/$defs/sha256", "description": "Of the bytes as they come down." },
         "type": { "type": "string", "pattern": "^[a-z]+/[a-z0-9][a-z0-9.+-]{0,126}$" },
         "encoding": { "const": "gzip", "description": "One gzip member (RFC 1952), unpacked after the check." },
+        "optional": {
+          "type": "boolean",
+          "description": "True: a reader that does not know its role may leave it out. Absent or false: the entry needs it. Its kind says whether its readers go by it."
+        },
         "unpacked": {
           "type": "object",
           "required": ["size", "sha256"],
@@ -298,6 +306,75 @@
             "made": {
               "$ref": "#/$defs/longerText",
               "description": "When the die was made, as the factory writes it (a UTC time); empty when unknown."
+            }
+          }
+        }
+      }
+    },
+    "flashImage2": {
+      "description": "flash-image/2: a die of more than one medium (a NAND beside its NOR), published by ngfxe factory publish in a part of its own kind.",
+      "required": ["requires"],
+      "properties": {
+        "requires": { "$ref": "#/$defs/flashImage1/properties/requires" },
+        "files": {
+          "prefixItems": [
+            {
+              "$ref": "#/$defs/flashImage1/properties/files/prefixItems/0",
+              "properties": { "optional": { "const": false } }
+            }
+          ],
+          "items": {
+            "oneOf": [
+              {
+                "description": "One of its other media as one gzip member, named as its file beside the die.",
+                "properties": {
+                  "role": { "const": "medium" },
+                  "optional": { "const": false },
+                  "name": { "pattern": "^final\\.(?!nor$)[a-z0-9]{1,16}$" },
+                  "size": { "minimum": 1, "maximum": 67121152 },
+                  "unpacked": { "properties": { "size": { "minimum": 1, "maximum": 67108864 } } }
+                },
+                "required": ["name", "encoding", "unpacked"]
+              },
+              {
+                "description": "The factory's stamp, served as it is; it names every medium.",
+                "properties": {
+                  "role": { "const": "stamp" },
+                  "optional": { "const": false },
+                  "size": { "minimum": 1, "maximum": 1048576 }
+                },
+                "not": { "required": ["encoding"] }
+              },
+              {
+                "description": "A file of another role, which a reader that does not know it leaves out. It is never a medium.",
+                "properties": {
+                  "role": { "not": { "enum": ["image", "medium", "stamp"] } },
+                  "optional": { "const": true }
+                },
+                "required": ["optional"]
+              }
+            ]
+          },
+          "allOf": [
+            {
+              "contains": { "properties": { "role": { "const": "medium" } }, "required": ["role"] },
+              "minContains": 1,
+              "maxContains": 3
+            },
+            {
+              "contains": { "properties": { "role": { "const": "stamp" } }, "required": ["role"] },
+              "minContains": 1,
+              "maxContains": 1
+            }
+          ]
+        },
+        "data": {
+          "$ref": "#/$defs/flashImage1/properties/data",
+          "required": ["procedure"],
+          "properties": {
+            "procedure": {
+              "$ref": "#/$defs/safeName",
+              "description": "The factory's lay procedure that made the die: its revision and machines judge whether it fits."
             }
           }
         }

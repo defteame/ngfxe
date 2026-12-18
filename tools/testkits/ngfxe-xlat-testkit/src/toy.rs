@@ -957,6 +957,14 @@ pub struct Checked {
 /// The first difference, or a scenario that did not exercise what it must (a link, a side exit, a fault, an
 /// interrupt, a TLB miss refilled, a DMA's invalidation, a flush survived).
 pub fn check<E: Executor<Toy>>(exec: E) -> Result<Checked, alloc::string::String> {
+    check_back(exec).map(|(c, _)| c)
+}
+
+/// [`check`], and the executor back, for what it counted itself.
+///
+/// # Errors
+/// [`check`]'s.
+pub fn check_back<E: Executor<Toy>>(exec: E) -> Result<(Checked, E), alloc::string::String> {
     use alloc::format;
     let (program, events, total) = scenario();
     let mut a = Machine::new(&program);
@@ -1012,7 +1020,7 @@ pub fn check<E: Executor<Toy>>(exec: E) -> Result<Checked, alloc::string::String
     if let Some((_, why)) = lacking.iter().find(|(l, _)| *l) {
         return Err(format!("the scenario did not exercise it: {why} ({s:?})"));
     }
-    Ok(Checked { stats: s, aborts, irqs })
+    Ok((Checked { stats: s, aborts, irqs }, runner.exec))
 }
 
 #[cfg(test)]

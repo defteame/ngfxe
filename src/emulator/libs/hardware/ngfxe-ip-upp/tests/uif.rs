@@ -537,6 +537,95 @@ fn test_pup_genio() {
     assert_eq!(pup::PSR1, 0x02);
 }
 
+/// The MBUS USART: the released phones' pin-direct self-test raises nothing and leaves the latches as they were; the
+/// NHM-7's 06.20 driver turns the USART on (the bus-idle line rises) and sends a frame byte by byte, each byte coming
+/// back on the single-wire bus; the USART's line is high while a sent or received byte's case is enabled. CR2 turns the
+/// enables on and off; SR's errors clear where 1 is written. An unwired PUP raises nothing, and [`Pup::mbus_hold`]
+/// raises the lines that are high.
+#[test]
+fn test_pup_mbus_usart() {
+    use ngfxe_device_bench::Cmd;
+    use pup::{MBUS_CR1, MBUS_CR2, MBUS_DR, MBUS_SR, MbusNets};
+    const NETS: MbusNets = MbusNets {
+        usart: NetId(11),
+        idle: NetId(0x40A),
+    };
+    let mut f = bench("devtest_pup_mbus");
+    let mut o = PinObs::default();
+    // the self-test (6220's 0x0127DA48): pin-direct mode, TX high, then low, then off
+    let mut p = Pup::new();
+    p.wire_mbus(NETS);
+    pup_wr(&mut f, &mut p, &mut o, MBUS_CR2, 0x0200);
+    pup_wr(&mut f, &mut p, &mut o, MBUS_SR, 0x0080);
+    assert_eq!(pup_rd(&mut f, &mut p, &mut o, MBUS_SR), 0x0080);
+    assert_eq!(pup_rd(&mut f, &mut p, &mut o, MBUS_CR2), 0x0200);
+    for (off, v) in [(MBUS_SR, 0x0000), (MBUS_SR, 0x0000), (MBUS_CR2, 0)] {
+        pup_wr(&mut f, &mut p, &mut o, off, v);
+    }
+    assert!(f.fab.log.is_empty());
+    assert_eq!(p.reg[(MBUS_SR >> 1) as usize], 0);
+    assert!(!p.mbus_on());
+    // the driver's set-up (0x012D6F94): off, a command, on last; then the errors cleared and receiving on
+    pup_wr(&mut f, &mut p, &mut o, MBUS_CR1, 0);
+    pup_wr(&mut f, &mut p, &mut o, MBUS_CR2, 0x0003);
+    pup_wr(&mut f, &mut p, &mut o, MBUS_CR2, 0x8000);
+    assert_eq!(
+        pup_rd(&mut f, &mut p, &mut o, MBUS_CR2),
+        0,
+        "the command is complete at readback"
+    );
+    assert!(f.fab.log.is_empty());
+    pup_wr(&mut f, &mut p, &mut o, MBUS_CR1, 0x0006);
+    assert_eq!(f.fab.log, [Cmd::Raise(0x40A)], "the USART on: the bus is idle");
+    pup_wr(&mut f, &mut p, &mut o, MBUS_SR, 0x0007);
+    assert_eq!(pup_rd(&mut f, &mut p, &mut o, MBUS_SR), 0, "writing 1 clears an error");
+    pup_wr(&mut f, &mut p, &mut o, MBUS_CR2, 0x1000);
+    assert_eq!(f.fab.log.len(), 1);
+    // a frame's first byte (0x012D6FF6): out at once and back at once, received while receiving is on
+    pup_wr(&mut f, &mut p, &mut o, MBUS_DR, 0x001F);
+    assert_eq!(pup_rd(&mut f, &mut p, &mut o, MBUS_SR) & 0x0030, 0x0030);
+    assert_eq!(f.fab.log[1..], [Cmd::Raise(11)]);
+    assert_eq!(pup_rd(&mut f, &mut p, &mut o, MBUS_DR), 0x001F, "the echo");
+    assert_eq!(f.fab.log[2..], [Cmd::Lower(11)], "read, and transmitting not on yet");
+    pup_wr(&mut f, &mut p, &mut o, MBUS_CR2, 0x0800);
+    assert_eq!(pup_rd(&mut f, &mut p, &mut o, MBUS_CR2), 0x1800, "both enables on");
+    assert_eq!(f.fab.log[3..], [Cmd::Raise(11)]);
+    // the next byte (0x012C9084) and its echo: the line stays high
+    pup_wr(&mut f, &mut p, &mut o, MBUS_DR, 0x0000);
+    assert_eq!(pup_rd(&mut f, &mut p, &mut o, MBUS_DR), 0x0000);
+    assert_eq!(f.fab.log.len(), 4);
+    // after the last byte: transmitting off, the line falls
+    pup_wr(&mut f, &mut p, &mut o, MBUS_CR2, 0x0008);
+    assert_eq!(pup_rd(&mut f, &mut p, &mut o, MBUS_CR2), 0x1000);
+    assert_eq!(f.fab.log[4..], [Cmd::Lower(11)]);
+    // an acknowledge's hold: the idle line only
+    f.rd_with(MBUS_SR, 2, |_, fx| {
+        p.mbus_hold(fx);
+        0
+    });
+    assert_eq!(f.fab.log[5..], [Cmd::Raise(0x40A)]);
+    // receiving off; the reset command clears SR's cases; CR1 cleared turns the idle line off
+    pup_wr(&mut f, &mut p, &mut o, MBUS_CR2, 0x0010);
+    assert_eq!(pup_rd(&mut f, &mut p, &mut o, MBUS_CR2), 0);
+    pup_wr(&mut f, &mut p, &mut o, MBUS_CR2, 0x8000);
+    assert_eq!(p.reg[(MBUS_SR >> 1) as usize] & 0x0037, 0);
+    pup_wr(&mut f, &mut p, &mut o, MBUS_CR1, 0);
+    assert_eq!(f.fab.log[6..], [Cmd::Lower(0x40A)]);
+    // unwired: the same driver raises nothing
+    let mut q = Pup::new();
+    let mut g = bench("devtest_pup_mbus_unwired");
+    for (off, v) in [
+        (MBUS_CR1, 0x0006),
+        (MBUS_CR2, 0x1000),
+        (MBUS_DR, 0x001F),
+        (MBUS_CR2, 0x0800),
+    ] {
+        g.wr_with(off, 2, v, |a, v, fx| q.write_with(a, v, fx, &mut o));
+    }
+    assert!(g.fab.log.is_empty());
+    assert_eq!(q.mbus_lines(), (true, true));
+}
+
 /// The accessory line's engine as a board fits it at PUP, its accessory answering a measurement.
 struct Fitted {
     engine: AccLine,

@@ -183,6 +183,9 @@ edges = [
   "ngfxe-digest -> ngfxe-bytes",
   # keys and signatures are written in hex; a key's fingerprint is its SHA-256
   "ngfxe-signing -> ngfxe-digest",
+  # a card's file: its fields, its image as a byte source; its check and an image's digest
+  "ngfxe-card -> ngfxe-bytes",
+  "ngfxe-card -> ngfxe-digest",
   # fixed-offset little-endian reads
   "ngfxe-zip -> ngfxe-bytes",
   # member CRC-32s
@@ -269,6 +272,8 @@ edges = [
   "ngfxe-xlat-c55x -> ngfxe-xlat-native",
   # the sound set's SHA-256 pair (a test's)
   "ngfxe-sounds -> ngfxe-digest",
+  # the manifest's YAML, read and written canonically (feature `manifest`)
+  "ngfxe-sounds -> ngfxe-yaml",
 ]
 
 [layers.tracks]
@@ -387,8 +392,8 @@ rules = [
     { crate = "ngfxe-catalog-facts", why = "the product catalog's library: its generated files through the one atomic write" },
   ] },
   { crate = "ngfxe-net-vocab", why = "the network's words both the machine and its hosts keep: the machine's side takes them through the framework, a host's through the protocol, each re-exporting them under its own path, so no crate of either side names the vocabulary's crate itself", only_from = [
-    { crate = "ngfxe-emu-core", why = "the machine's side: the --net options' choices the network takes as they are (`net_options`), the relay's rules and limits (`relay`), a page's bound (`internet`), the push-to-talk link's wire facts (`poc`)" },
-    { crate = "ngfxe-emu-proto", why = "a host's side: the --net options' choices with serde's derives, the saved options' (`options`), the relay's rules and limits and its failures' words (`relay`), a page's bound (`internet`), the push-to-talk link's wire facts (`poc`), the hosted gateway's routes and wire versions (`gateway`)" },
+    { crate = "ngfxe-emu-core", why = "the machine's side: the --net options' choices the network takes as they are (`net_options`), the relay's rules and limits (`relay`), a page's bound (`internet`), the push-to-talk link's wire facts (`poc`), the alphabets and parts of a text (`sms`)" },
+    { crate = "ngfxe-emu-proto", why = "a host's side: the --net options' choices with serde's derives, the saved options' (`options`), the relay's rules and limits and its failures' words (`relay`), a page's bound (`internet`), the push-to-talk link's wire facts (`poc`), the alphabets and parts of a text (`sms`), the hosted gateway's routes and wire versions (`gateway`)" },
   ] },
 ]
 
@@ -416,9 +421,12 @@ files = [
   { file = "tests/golden/python-defects.md", by = ["src/firmware-tools/libs/formats/ngfxe-fmt-phoenix/tests/corpus.rs"], why = "the register of the first tools' defects: the trials hold their documented differences to the register's rows" },
   { file = "tests/scenarios/builds.toml", by = ["tools/testkits/ngfxe-trial-builds/src/lib.rs"], why = "each build's menu set, which the build table gives the trials: one file, the scenario tiers' (their runner reads it at run time)" },
   { file = "rust-toolchain.toml", by = ["tools/xtask/src/util/workspace.rs"], why = "the toolchain's pin, read once when xtask is built" },
-  { file = "src/hosting/apps/ngfxe-gateway/contract.json", by = ["src/emulator/libs/app/ngfxe-app-model/src/gateway/health.rs"], why = "the gateway's contract, whose refusals' words and wait the app's retry is held to in its tests: one file, the gateway's" },
+  { file = "src/hosting/apps/ngfxe-gateway/contract.json", by = [
+    "src/emulator/libs/app/ngfxe-app-factory/src/support.rs",
+    "src/emulator/libs/app/ngfxe-app-model/src/gateway/health.rs",
+  ], why = "the gateway's contract, whose counted models are held to the phones the apps offer, and the app's retry to its refusals' words and wait, in their tests: one file, the gateway's" },
   { file = "schemas/ngfxe.files.entry-1.schema.json", by = ["src/emulator/apps/ngfxe-cli/tests/files.rs", "src/firmware-tools/libs/facade/ngfxe-fw-media/src/json.rs"], why = "the published schema of a phone's file, which what the command lines print is held to: one file, the schema's" },
-  { file = "schemas/examples/registry.json", by = ["src/emulator/libs/host/ngfxe-images/src/listing.rs", "src/emulator/libs/host/ngfxe-images-publish/src/publish.rs", "src/emulator/libs/host/ngfxe-registry/src/tests.rs"], why = "the published example index, which the reader reads whole and the writer writes back byte for byte: one file, the schema's" },
+  { file = "schemas/examples/registry.json", by = ["src/emulator/libs/app/ngfxe-app-shell/src/native/premade.rs", "src/emulator/libs/host/ngfxe-images/src/listing.rs", "src/emulator/libs/host/ngfxe-images-publish/src/publish.rs", "src/emulator/libs/host/ngfxe-registry/src/tests.rs"], why = "the published example index, which the reader reads whole and the writer writes back byte for byte: one file, the schema's" },
 ]
 
 [crates] # package = [layer, class]
@@ -433,6 +441,7 @@ ngfxe-assembly = ["assembly", "ns"]
 ngfxe-bench = ["dev", "dev"]
 ngfxe-bts = ["radio", "ns"]
 ngfxe-bytes = ["base", "ns"]
+ngfxe-card = ["base", "ns"]
 ngfxe-c55x-deltas = ["isa", "ns"]
 ngfxe-c55x-kit = ["dev", "dev"]
 ngfxe-c55x-radare = ["dev", "dev"]
@@ -561,6 +570,7 @@ ngfxe-xlat-native = ["translator", "std-h"]
 ngfxe-xlat-wasm = ["translator", "ns"]
 ngfxe-xlat-web = ["dev", "dev"]
 ngfxe-xlat-testkit = ["dev", "dev"]
+ngfxe-yaml = ["base", "ns"]
 ngfxe-zip = ["base", "ns"]
 xtask = ["dev", "dev"]
 
@@ -586,9 +596,9 @@ zones = [ # first match wins; a binding zone's cap is not lifted by a record ([d
   # the catalog's facts: index.yaml (about 620 KiB) is the largest
   { path = "src/product-catalog/data/**", max_kib = 1024 },
   { path = "tests/golden/**", max_kib = 256 },
-  # the skin cases `gen ts` writes, which grow with each built-in skin (outline path data and chord rings, a point a
-  # line: about 1.2 MB of 1.93 MB)
-  { path = "src/emulator/libs/app/ngfxe-core/src/generated/skin-cases.json", max_kib = 2560 },
+  # the skin cases `gen ts` writes, a file a product: each grows with the product's looks alone (the largest, four looks
+  # in seven views: 577 KiB)
+  { path = "src/emulator/libs/app/ngfxe-core/src/generated/skin-cases/**", max_kib = 1024 },
   { path = "LICENSE", max_kib = 256 },
   { path = "**", max_kib = 256 },
 ]
@@ -603,15 +613,19 @@ allow = [] # { path, sha256, reason } for a deliberate binary: none; what a rule
 # The guard's and the size check's allow rows, derived from records, never listed by hand. A file its record names with
 # its SHA-256 (and size) passes both under the record's rule (`docs/decisions.md#rules-the-checks-name`):
 # - a built-in skin's picture (modules/ngfxe-assets/skins/<id>/<file>): named with its sha256 and bytes by any object of
-#   its skin.json (older formats in history too), or by its row of the assets' ATTRIBUTION.tsv (an ngfxe.skin/5
-#   manifest records neither; `assets attribution --check` holds the rows to the files). Originals are kept outside the
-#   repository: the guard refuses a file a manifest names as an original (`skin-original`, `skin-original-held`), except
-#   the two press photos committed before the originals left (`originals.before`), for clones that keep the commits
-#   before the repository's first;
-# - the built-in sounds: sounds.json names each stored file with its bytes and SHA-256 (`cargo xtask sounds check`); an
-#   unnamed file in sounds/ is refused (`sound-record`), the manifest, credits and readme apart;
-# - device content: catalogue.tsv names each archived file in its kind's folder (`content`) with its size and SHA-256;
-#   an unnamed file, or one outside its kind's folder, is refused (`content-record`);
+#   its skin.json (older formats in history too), or by its entry of the assets' ATTRIBUTION.yaml (an ngfxe.skin/5
+#   manifest records neither; `assets attribution --check` holds the entries to the files). Originals are kept outside
+#   the repository: the guard refuses a file a manifest names as an original (`skin-original`, `skin-original-held`),
+#   except the two press photos committed before the originals left (`originals.before`), for clones that keep the
+#   commits before the repository's first;
+# - the built-in sounds: sounds.yaml names each stored file with its bytes and SHA-256 (`cargo xtask sounds check`), and
+#   each earlier set it extends, kept in sounds/history/ under its SHA-256; an unnamed file in sounds/ is refused
+#   (`sound-record`), the manifest, credits and readme apart;
+# - device content: the record of its folder (an application's app.yaml, a cover's cover.yaml) names each archived file
+#   with its size and SHA-256; an unnamed file, or one out of its place, is refused (`content-record`);
+# - the test media: test-media.yaml names each file the project made with its size and SHA-256 (its licence and the
+#   line of the folder's README that makes it again); an unnamed file in test-media/ is refused (`test-media-record`),
+#   the record and the readme apart;
 # - a product's facts.yaml (src/product-catalog/data/<generation>/<model>-<designator>/, `photos`) names each picture's
 #   display copy in the assets, product-catalog/<generation>/<folder>/<name>.webp (`file_sha256`, `file_bytes`), a WebP
 #   in plain git (`docs/decisions.md#catalog-pictures`).
@@ -628,6 +642,7 @@ skins = { originals = { rule = "skin-photographs", before = ["1ea191a79a620105b4
 photos = { rule = "catalog-pictures", originals = { rule = "catalog-originals-kept-out", until = "449e8a5e63670bde4a134a997c887d8412ba589a" } }
 sounds = { rule = "sound-licences" }
 device-content = { rule = "archived-device-content" }
+test-media = { rule = "synthetic-test-media" }
 
 [clippy]
 # Crates also linted alone (`validate`'s `clippy-alone` row: `--no-deps -p <crate>`, `-D warnings`): each allows or
@@ -832,6 +847,7 @@ rows = [
   { what = "the receive path's tuning", places = ["src/emulator/libs/phones/ngfxe-products-upp/src/shared/tuning.rs", "src/emulator/libs/hardware/ngfxe-part-rf/src/helgo.rs", "src/emulator/libs/nodes/ngfxe-node-upp/src/lle/air.rs"], test = "src/emulator/libs/nodes/ngfxe-node-upp/tests/rx_tuning.rs::the_made_receive_tuning_is_the_model_s" },
   { what = "the Lead3 DSP's bus", places = ["src/emulator/libs/nodes/ngfxe-node-upp/src/lle/one_fabric/bus.rs", "src/emulator/libs/nodes/ngfxe-subsys-lead3/src/bus.rs"], test = "src/emulator/libs/nodes/ngfxe-node-upp/tests/lle/bus_copy.rs::the_node_s_dsp_bus_is_the_lead3_subsystem_s" },
   { what = "a DSP data read's refusals", places = ["src/emulator/libs/nodes/ngfxe-node-upp/src/lle/crates/xlat.rs", "src/emulator/libs/nodes/ngfxe-node-upp/src/lle/one_fabric/bus.rs", "src/emulator/libs/nodes/ngfxe-subsys-lead3/src/bus.rs"], test = "src/emulator/libs/nodes/ngfxe-node-upp/tests/lle/bus_copy.rs::the_node_s_dsp_bus_is_the_lead3_subsystem_s" },
+  { what = "a TIKU DSP data read's refusals", places = ["src/emulator/libs/nodes/ngfxe-node-tiku/src/dsp_xlat.rs", "src/emulator/libs/nodes/ngfxe-node-tiku/src/dsp_bus.rs", "src/emulator/libs/nodes/ngfxe-subsys-lead3/src/bus.rs"], test = "src/emulator/libs/nodes/ngfxe-node-tiku/tests/dsp_bus_copy.rs::the_translator_s_read_refusals_are_the_bus_s" },
   { what = "the relay's refused addresses, which the hosted guard refuses with 6to4's relays", places = ["src/emulator/libs/network/ngfxe-net-vocab/src/relay.rs", "src/emulator/libs/host/ngfxe-host-fetch/src/guard.rs"], test = "src/emulator/libs/host/ngfxe-host-fetch/src/guard.rs::the_hosted_guard_refuses_the_relays_addresses_and_6to4" },
   { what = "the window's look", places = ["src/emulator/apps/ngfxe-desktop/src/look.rs", "src/firmware-tools/apps/ngfxe-fw-studio/src/shell/look.rs"], test = "src/emulator/apps/ngfxe-desktop/src/look.rs::the_firmware_studios_look_is_the_same_code" },
   { what = "the update's commands", places = ["src/emulator/apps/ngfxe-desktop/src/update.rs", "src/firmware-tools/apps/ngfxe-fw-studio/src/shell/update.rs"], test = "src/emulator/apps/ngfxe-desktop/src/update.rs::the_firmware_studios_update_commands_are_the_same_code" },
@@ -886,6 +902,7 @@ patterns = [
 readers = [
   { crate = "ngfxe-bytes", reads = "byte sources, hexadecimal, Base64 and percent-encoding" },
   { crate = "ngfxe-zip", reads = "ZIP archives" },
+  { crate = "ngfxe-card", reads = "a memory card's file and raw image" },
   { crate = "ngfxe-media", reads = "a phone's and a person's files, their names and headers" },
   { crate = "ngfxe-media-image", reads = "a phone's and the web's pictures" },
   { crate = "ngfxe-net-vocab", reads = "the network's options and the relay's words" },
@@ -940,10 +957,11 @@ rows = [
   { twin = "src/emulator/libs/app/ngfxe-core/src/images/registry.ts", rust = "src/emulator/libs/host/ngfxe-registry", cases = "src/emulator/libs/app/ngfxe-core/src/generated/images-cases.json", test = "src/emulator/libs/app/ngfxe-core/test/images-rules.test.ts" },
   { twin = "src/emulator/libs/app/ngfxe-core/src/keys.ts", rust = "src/emulator/libs/app/ngfxe-app-model/src/tap.rs", cases = "src/emulator/libs/app/ngfxe-core/src/generated/tap-cases.json", test = "src/emulator/libs/app/ngfxe-core/test/keys.test.ts" },
   { twin = "src/emulator/libs/app/ngfxe-core/src/glass.ts", rust = "src/emulator/libs/app/ngfxe-app-proto/src/glass.rs", cases = "src/emulator/libs/app/ngfxe-core/src/generated/glass-cases.json", test = "src/emulator/libs/app/ngfxe-core/test/glass.test.ts" },
+  { twin = "src/emulator/libs/app/ngfxe-core/src/sms.ts", rust = "src/emulator/libs/network/ngfxe-net-vocab/src/sms.rs", cases = "src/emulator/libs/app/ngfxe-core/src/generated/sms-cases.json", test = "src/emulator/libs/app/ngfxe-core/test/sms.test.ts" },
   { twin = "src/emulator/apps/ngfxe-app-ui/src/model/options/options.ts", rust = "src/emulator/libs/app/ngfxe-app-model/src/options.rs", cases = "src/emulator/libs/app/ngfxe-core/src/generated/options-cases.json", test = "src/emulator/apps/ngfxe-app-ui/src/model/options/options.test.ts" },
   { twin = "src/emulator/apps/ngfxe-app-ui/src/model/skin/ring.ts", rust = "src/emulator/libs/app/ngfxe-skin/src/ring.rs", cases = "src/emulator/libs/app/ngfxe-core/src/generated/ring-cases.json", test = "src/emulator/apps/ngfxe-app-ui/src/model/skin/ring.test.ts" },
-  { twin = "src/emulator/apps/ngfxe-app-ui/src/model/skin-edit/pictures.ts", rust = "src/emulator/libs/app/ngfxe-skin/src/v5", cases = "src/emulator/libs/app/ngfxe-core/src/generated/skin-cases.json", test = "src/emulator/apps/ngfxe-app-ui/src/model/skin-edit/pictures.test.ts" },
-  { twin = "src/emulator/apps/ngfxe-app-ui/src/model/skin-edit/axis.ts", rust = "src/emulator/libs/app/ngfxe-skin/src/fit", cases = "src/emulator/libs/app/ngfxe-core/src/generated/skin-cases.json", test = "src/emulator/apps/ngfxe-app-ui/src/model/skin-edit/axis-frames5.test.ts" },
+  { twin = "src/emulator/apps/ngfxe-app-ui/src/model/skin-edit/pictures.ts", rust = "src/emulator/libs/app/ngfxe-skin/src/v5", cases = "src/emulator/libs/app/ngfxe-core/src/generated/skin-cases", test = "src/emulator/apps/ngfxe-app-ui/src/model/skin-edit/pictures.test.ts" },
+  { twin = "src/emulator/apps/ngfxe-app-ui/src/model/skin-edit/axis.ts", rust = "src/emulator/libs/app/ngfxe-skin/src/fit", cases = "src/emulator/libs/app/ngfxe-core/src/generated/skin-cases", test = "src/emulator/apps/ngfxe-app-ui/src/model/skin-edit/axis-frames5.test.ts" },
   { twin = "src/emulator/apps/ngfxe-app-ui/src/core/mockIntake.ts", rust = "src/emulator/libs/app/ngfxe-app-shell/src/intake.rs", cases = "src/emulator/libs/app/ngfxe-core/src/generated/intake-cases.json", test = "src/emulator/apps/ngfxe-app-ui/src/core/mockIntake.ts" },
   { twin = "src/emulator/apps/ngfxe-app-ui/src/model/sounds/farEnd.ts", rust = "src/emulator/libs/network/ngfxe-vnet/src/farend.rs", cases = "src/emulator/libs/app/ngfxe-core/src/generated/sound-credits.json", test = "src/emulator/apps/ngfxe-app-ui/src/model/sounds/credits.test.ts" },
   { twin = "src/firmware-tools/apps/ngfxe-fw-studio-ui/src/model/format.ts", rust = "src/firmware-tools/apps/ngfxe-fw-studio/src/model/paths.rs", cases = "src/firmware-tools/apps/ngfxe-fw-studio/tests/human-sizes.json", test = "src/firmware-tools/apps/ngfxe-fw-studio-ui/src/model/format.test.ts" },
@@ -1089,8 +1107,8 @@ allow = [
   { path = "src/emulator/libs/app/ngfxe-app-driver/src/native/keeper.rs", hits = 2, until = "kept: the phone folder's media/upp.nor" },
   { path = "src/emulator/libs/app/ngfxe-app-shell/src/zip.rs", hits = 1, until = "kept: the phone folder's media/upp.nor" },
   { path = "src/emulator/libs/app/ngfxe-app-shell/src/storage.rs", hits = 3, until = "kept: the phone folder's media/upp.nor" },
-  { path = "src/emulator/libs/app/ngfxe-app-model/src/folder.rs", hits = 5, until = "media as lists" },
-  { path = "src/emulator/libs/app/ngfxe-app-model/src/store/layout.rs", hits = 5, until = "kept: the phone folder's media/upp.nor" },
+  { path = "src/emulator/libs/app/ngfxe-app-model/src/folder.rs", hits = 6, until = "media as lists" },
+  { path = "src/emulator/libs/app/ngfxe-app-model/src/store/layout.rs", hits = 3, until = "kept: the phone folder's media/upp.nor" },
   # phone features from the board: the apps' words for the LLE DSP core
   { path = "src/emulator/libs/app/ngfxe-app-driver/src/web/library/config.rs", hits = 1, until = "phone features from the board" },
   # a saved field's label in a schema fixture, never renamed
@@ -1101,7 +1119,7 @@ allow = [
   # TIKU image adds 8 names in `open.rs` and `open/tiku.rs`
   { path = "src/emulator/libs/runtime/ngfxe-emu-session/src/open/tiku.rs", hits = 13, until = "the image platforms as plug-ins" },
   { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/procedure.rs", hits = 7, until = "the image platforms as plug-ins" },
-  { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/procedure/dct4_tiku.rs", hits = 8, until = "the image platforms as plug-ins" },
+  { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/procedure/dct4_tiku.rs", hits = 9, until = "the image platforms as plug-ins" },
   { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/inputs.rs", hits = 1, until = "the image platforms as plug-ins" },
   { path = "src/emulator/libs/runtime/ngfxe-emu-proto/src/factory.rs", hits = 1, until = "the image platforms as plug-ins" },
   # a person's own package of a build its procedure makes by name only (the TIKU bring-up lay), behind the family's

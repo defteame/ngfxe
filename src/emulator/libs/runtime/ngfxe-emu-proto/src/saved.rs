@@ -1,39 +1,49 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The replay log's magic, formats, writer and reader, re-exported at the crate's root (the crate's docs, "On disk").
-//! `wire6` holds format 10's header and its options' format 6; `cell` holds the cell's options as format 6's fields
-//! hold them.
+//! `wire6` holds format 10's header and its options' format 6; `wire7` holds formats 11 to 19's header and its options'
+//! format 7; `cell` holds the cell's options as format 6's fields hold them, and format 8's cell after them.
 
 mod cell;
 mod wire6;
+mod wire7;
 
 use alloc::vec::Vec;
 
-pub(crate) use cell::{CellWire, InternetWire};
+pub(crate) use cell::CellWire8;
 
 use crate::ProtoError;
 use crate::api::{BlobKind, ReplayHeader, ReplayRecord};
-use crate::options::SessionOptions;
+use crate::options::{NetTime, SessionOptions};
 // what the formats' docs link to
 #[cfg(doc)]
 use crate::{api::Command, api::ReplayEntry, common::PlugAt, payload};
 
-/// The options' format inside a replay log's header: 6 in log format 10 (`wire6`), 7 in 11 and later. Bump it with
-/// [`REPLAY_FORMAT`] when [`SessionOptions`] changes shape, and read the old one into the new. The cell's content,
-/// push-to-talk and relay settings have no field in either format: they ride in the internet field
-/// (`options::CellOptions`).
-pub const OPTIONS_FORMAT: u16 = 7;
+/// A replay log has options format 6 in log format 10 (`wire6`), 7 in 11 to 19 (`wire7`) and 8 in 20 and 21.
+/// Bump it with [`REPLAY_FORMAT`] when [`SessionOptions`] changes shape, and read the old one into the new. The cell's
+/// content, push-to-talk and relay settings have no field in any format: they ride in the internet field
+/// (`options::CellOptions`). Format 8 adds the streaming server's switch after the cell
+/// (`options::CellOptions::stream`). The network's time has no field either: log format 21 writes it after the header.
+pub const OPTIONS_FORMAT: u16 = 8;
 /// The replay log's magic.
 pub const REPLAY_MAGIC: [u8; 4] = *b"NGRL";
 /// The newest replay-log format. Bump it when a replay type or [`SessionOptions`] changes shape, and read the old one
 /// into the new. The writer takes the oldest format that holds the log ([`encode_replay_header`]); formats below 10
-/// are refused ([`Saved::oldest`]). A log may hold the records of every format up to its own. Format 19 adds the
-/// dedicated headset jack to the supported plug records.
-pub const REPLAY_FORMAT: u16 = 19;
-/// Format 18 adds the kept SIM card among the header's start media ([`SIM_SLOT`]).
-const REPLAY_KEPT_SIM: u16 = 18;
+/// are refused ([`Saved::oldest`]). A log may hold the records of every format up to its own. Format 19 adds plug
+/// records for the dedicated headset jack. Format 20 carries options format 8 for the streaming server and a boolean
+/// after the header for the headset jack. Format 21 adds the network's time ([`NetTime`]): the header in options format
+/// 8, then whether the board records the dedicated headset jack, then the time. A log of an earlier format ran with the
+/// time off ([`NetTime::BEFORE`]). A build without the server or the time refuses such a log by its number.
+pub const REPLAY_FORMAT: u16 = 21;
+/// Format 20: the streaming server's switch in options format 8 and the headset flag after the header, the time off.
+const REPLAY_STREAM: u16 = 20;
+/// Format 19 adds the dedicated headset jack to the supported plug records, with the earlier options layout.
+const REPLAY_HEADSET_JACK: u16 = 19;
 /// The slot the kept SIM card's contents are pinned under in the header's start media, as the session is given them.
 pub const SIM_SLOT: &str = "sim";
+/// Format 18 adds the kept SIM card among the header's start media ([`SIM_SLOT`]): an older build would start the phone
+/// with a new card.
+const REPLAY_SIM: u16 = 18;
 /// Format 17 adds the relay's answers ([`Command::RelayAnswer`], the internet port's
 /// [`payload::NetOutcome::Address`]).
 const REPLAY_RELAY: u16 = 17;
@@ -93,6 +103,8 @@ fn format_prefix(bytes: &[u8]) -> Result<(u16, &[u8]), ProtoError> {
 
 /// Options format 6, in a log of format 10 (`wire6`).
 const OPTIONS_UNFITTED: u16 = 6;
+/// Options format 7, in a log of formats 11 to 19 (`wire7`).
+const OPTIONS_FITTED: u16 = 7;
 /// Format 10: the header as `wire6` writes it, with options format 6.
 const REPLAY_UNFITTED: u16 = 10;
 /// Format 11: the current header, with options format 7 (an accessory fitted); no records beyond format 10's.
@@ -125,7 +137,7 @@ fn pop_port_on(o: &SessionOptions) -> bool {
 /// The connector an identified accessory is fitted at, and plugged into.
 const POP_PORT: &str = "pop-port";
 
-/// Whether a log's session started with a kept SIM card: it is written as [`REPLAY_KEPT_SIM`] or later.
+/// Whether a log's session started with a kept SIM card: it is written as [`REPLAY_SIM`] or later.
 fn sim_kept(h: &ReplayHeader) -> bool {
     h.start_media.iter().any(|(s, _)| s.0 == SIM_SLOT)
 }
@@ -137,16 +149,39 @@ fn relay_on(o: &SessionOptions) -> bool {
     o.net.cell.relay_on()
 }
 
+/// Whether a session with options `o` runs the operator's streaming server (`--net stream=on` with the operator's
+/// internet on a GPRS cell): its options are written in [`OPTIONS_FORMAT`] 8, so its log is [`REPLAY_STREAM`] or later.
+fn stream_on(o: &SessionOptions) -> bool {
+    o.net.cell.stream_on()
+}
+
+/// Whether a session with options `o` gives the network's time otherwise than a log before format 21 did (the time
+/// off): its log is written as [`REPLAY_FORMAT`].
+fn net_time_on(o: &SessionOptions) -> bool {
+    o.net.cell.time != NetTime::BEFORE
+}
+
 /// The start of a replay log: [`REPLAY_MAGIC`], its format and the header. The format is the oldest that holds the
-/// log: 10 for a session with nothing fitted, no push-to-talk, no built-in sounds, no internet for the phone and a new
-/// SIM card; otherwise 19 with a dedicated headset jack, 18 with a kept SIM card, 17 with the relay, 16 with
-/// the Pop-Port fitted, 15 with the internet for the phone, 13 with the built-in sounds, 12 with push-to-talk,
-/// else 11.
+/// log: 21 for a session with the network's time (the default); otherwise 20 for a session with the streaming server
+/// (options format 8 and the headset flag); otherwise 10 for a session with nothing fitted, no push-to-talk, no built-in
+/// sounds, no internet for the phone and a new SIM card; otherwise 19 with a dedicated headset jack, 18 with a kept SIM
+/// card, 17 with the relay, 16 with the Pop-Port fitted, 15 with the internet for the phone, 13 with the built-in
+/// sounds, 12 with push-to-talk, else 11. The earlier formats keep their original bytes.
 ///
 /// # Errors
 /// [`ProtoError::Encode`] if postcard refuses the value (it does not).
 pub fn encode_replay_header(header: &ReplayHeader) -> Result<Vec<u8>, ProtoError> {
     let mut out = Vec::from(REPLAY_MAGIC);
+    if net_time_on(&header.options) {
+        out.extend_from_slice(&REPLAY_FORMAT.to_le_bytes());
+        let out = postcard::to_extend(header, out).map_err(|_| ProtoError::Encode)?;
+        return postcard::to_extend(&(header.headset_jack, header.options.net.cell.time), out)
+            .map_err(|_| ProtoError::Encode);
+    }
+    if stream_on(&header.options) {
+        out.extend_from_slice(&REPLAY_STREAM.to_le_bytes());
+        return postcard::to_extend(&(header, header.headset_jack), out).map_err(|_| ProtoError::Encode);
+    }
     let poc = poc_on(&header.options);
     let mms = mms_on(&header.options);
     let sounds = sounds_on(header);
@@ -159,9 +194,9 @@ pub fn encode_replay_header(header: &ReplayHeader) -> Result<Vec<u8>, ProtoError
         }
         _ => {
             let format = if header.headset_jack {
-                REPLAY_FORMAT
+                REPLAY_HEADSET_JACK
             } else if sim {
-                REPLAY_KEPT_SIM
+                REPLAY_SIM
             } else if relay {
                 REPLAY_RELAY
             } else if pop_port_on(&header.options) {
@@ -176,7 +211,7 @@ pub fn encode_replay_header(header: &ReplayHeader) -> Result<Vec<u8>, ProtoError
                 REPLAY_FITTED
             };
             out.extend_from_slice(&format.to_le_bytes());
-            postcard::to_extend(header, out)
+            postcard::to_extend(&wire7::HeaderV19Ref::of(header), out)
         }
     }
     .map_err(|_| ProtoError::Encode)
@@ -190,11 +225,37 @@ pub fn encode_replay_record(record: &ReplayRecord) -> Result<Vec<u8>, ProtoError
     postcard::to_allocvec(record).map_err(|_| ProtoError::Encode)
 }
 
-/// A replay log's header as formats 11 to 19 write it, and the bytes after it. An option value this build does not know
-/// is refused by the option's name. Not inlined: the two header readers keep separate frames.
+/// A format-21 header: in options format 8, then the headset jack and the network's time; and the bytes after it.
 #[inline(never)]
-fn replay_header(rest: &[u8]) -> Result<(ReplayHeader, &[u8]), ProtoError> {
-    postcard::take_from_bytes(rest).map_err(|_| cell::unknown_value(rest, OPTIONS_FORMAT).unwrap_or(ProtoError::Decode))
+fn replay_header_21(rest: &[u8]) -> Result<(ReplayHeader, &[u8]), ProtoError> {
+    let ((mut header, jack, time), records) = postcard::take_from_bytes::<(ReplayHeader, bool, NetTime)>(rest)
+        .map_err(|_| cell::unknown_value(rest, OPTIONS_FORMAT).unwrap_or(ProtoError::Decode))?;
+    header.headset_jack = jack;
+    header.options.net.cell.time = time;
+    Ok((header, records))
+}
+
+/// The streaming header (format 20) and its headset flag, followed by the unread records. The header readers have
+/// separate frames.
+#[inline(never)]
+fn replay_header_20(rest: &[u8]) -> Result<(ReplayHeader, &[u8]), ProtoError> {
+    let ((mut header, headset_jack), records) = postcard::take_from_bytes::<(ReplayHeader, bool)>(rest)
+        .map_err(|_| cell::unknown_value(rest, OPTIONS_FORMAT).unwrap_or(ProtoError::Decode))?;
+    // Only a running server uses this format. A switch set on a cell that cannot stream would
+    // otherwise disappear when the header was written again.
+    if !stream_on(&header.options) {
+        return Err(ProtoError::Decode);
+    }
+    header.headset_jack = headset_jack;
+    Ok((header, records))
+}
+
+/// A header of formats 11 to 19 read into a [`ReplayHeader`] (`wire7`), and the bytes after it.
+#[inline(never)]
+fn replay_header_19(rest: &[u8]) -> Result<(ReplayHeader, &[u8]), ProtoError> {
+    postcard::take_from_bytes::<wire7::HeaderV19>(rest)
+        .map(|(h, r)| (ReplayHeader::from(h), r))
+        .map_err(|_| cell::unknown_value(rest, OPTIONS_FITTED).unwrap_or(ProtoError::Decode))
 }
 
 /// A format-10 header read into a [`ReplayHeader`], and the bytes after it (`wire6`).
@@ -235,12 +296,14 @@ pub fn split_replay(bytes: &[u8]) -> Result<(ReplayHeader, &[u8]), ProtoError> {
     };
     let (format, rest) = format_prefix(rest)?;
     match format {
-        REPLAY_FORMAT => replay_header(rest).map(|(mut header, records)| {
+        REPLAY_FORMAT => replay_header_21(rest),
+        REPLAY_STREAM => replay_header_20(rest),
+        REPLAY_HEADSET_JACK => replay_header_19(rest).map(|(mut header, records)| {
             header.headset_jack = true;
             (header, records)
         }),
-        REPLAY_KEPT_SIM | REPLAY_RELAY | REPLAY_PLUG | REPLAY_OTA | REPLAY_MMS | REPLAY_SOUNDS | REPLAY_POC
-        | REPLAY_FITTED => replay_header(rest),
+        REPLAY_SIM | REPLAY_RELAY | REPLAY_PLUG | REPLAY_OTA | REPLAY_MMS | REPLAY_SOUNDS | REPLAY_POC
+        | REPLAY_FITTED => replay_header_19(rest),
         REPLAY_UNFITTED => replay_header_10(rest),
         _ => Err(ProtoError::Format(Saved::ReplayLog, format)),
     }

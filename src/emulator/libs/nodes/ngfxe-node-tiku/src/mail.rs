@@ -45,6 +45,12 @@ const DEBT: &[Fidelity] = &[
         rung: Rung::L1,
         target: Rung::L2,
     },
+    // the C-DSP's awake flag as a doorbell, and a doorbell's acknowledge as its answer (`DSPS`)
+    Fidelity {
+        device: "sleep-answer",
+        rung: Rung::L1,
+        target: Rung::L2,
+    },
 ];
 
 /// One DSP's mailbox facts.
@@ -125,9 +131,18 @@ impl Visit for MailLines {
 /// Its lines \[C:fw: the A-DSP's bank 9 handler, `0x02357B`, signals events `0x100` and `0x101` for `CTSIIIDR9` bits 0
 /// and 1, beside its MCU mail's bits 4 and 2 (events `0xFE`, `0xFF`); the C-DSP's, `0x022A2B`, events `0x10A` and
 /// `0x10B` for bits 7 and 6, beside its MCU mail's 8 and 9 (`0x105`, `0x106`)\]. Which of a pair is "there is mail" is
-/// \[D\], by the MCU pairs' order (its event first). They are raised by the MCU mailboxes' rule \[S\]: after a run of
-/// the C-DSP that posted, the A-DSP's "there is mail" while mail waits; after one that took mail, its "the C-DSP took
-/// mail"; the A-DSP's runs alike to the C-DSP's lines. Neither DSP writes a register after posting \[C:fw\].
+/// \[D\], by the MCU pairs' order (its event first).
+///
+/// They are a doorbell each way and its answer \[S: derived from the firmware, not measured on a 6230; known-limitations
+/// row `ngfxe-node-tiku::sleep-answer`\]. A DSP rings its peer's "there is mail" by a post (while mail
+/// waits), and the C-DSP also by a change of its awake flag, the word after the cursors ([`AWAKE`]); neither DSP writes
+/// a register after either \[C:fw\]. The peer's acknowledge of that line answers the ringer: its "the peer took it".
+/// The flag's doorbell is read from the C-DSP's deep sleep: it clears the flag, acknowledges its answer's line, and
+/// waits for the line to come up again with its interrupts off (`0x025890`–`0x0258AE`) \[C:fw\]. While the A-DSP
+/// plays a sound its idle loop does not read the flag (`0x80ED7D`), and told of mail with none waiting it writes only
+/// the line's mask and its acknowledge (`0x80E385`) \[C:fw, C:run\]: that acknowledge is all that can end the wait,
+/// which would else last as long as the sound (the start-up tune's 4.4 s), and the sleep clock's calibration, the
+/// timing after the next deep sleep and the cell would be lost with it \[C:run\].
 pub const DSPS: DspsFacts = DspsFacts {
     cursors: 0x468,
     rings: (0x1F4, 0x1F4),
@@ -154,7 +169,10 @@ pub struct DspsFacts {
     pub c_took: (u32, u32),
 }
 
-/// One DSP's side of the DSPs' mailbox: the cursors its runs move and the peer's lines they raise.
+/// The C-DSP's awake flag, counted with the cursors: 1 while it runs, 0 in its deep sleep \[C:fw: `0x0229C9`\].
+pub const AWAKE: u32 = 4;
+
+/// One DSP's side of the DSPs' mailbox: the cursor its posts move, its own doorbell's line and the peer's lines.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub struct DspsSide {
     /// The cursor its posts move.
@@ -163,14 +181,23 @@ pub struct DspsSide {
     pub ring_out: u16,
     /// The peer's tail of that ring.
     pub peer_take: u32,
-    /// The cursor its takes move.
-    pub take: u32,
-    /// The peer's ring's size.
-    pub ring_in: u16,
+    /// The awake flag ([`AWAKE`]) is its own.
+    pub flag: bool,
+    /// Its own "there is mail", whose acknowledge answers the peer.
+    pub own_in: (u32, u32),
     /// The peer's "there is mail".
     pub peer_in: (u32, u32),
     /// The peer's "took mail".
     pub peer_took: (u32, u32),
+}
+
+impl DspsSide {
+    /// Whether the DSP's run rings the peer: it moved its head from `posted.0` to `posted.1`, inside its ring, and mail
+    /// waits past the peer's tail `taken`; or it changed its awake flag (`awake`, before and after; the C-DSP's alone).
+    #[must_use]
+    pub const fn rings(&self, posted: (u16, u16), taken: u16, awake: (u16, u16)) -> bool {
+        (posted.0 != posted.1 && posted.1 < self.ring_out && posted.1 != taken) || (self.flag && awake.0 != awake.1)
+    }
 }
 
 impl DspsFacts {
@@ -182,8 +209,8 @@ impl DspsFacts {
                 post: POST,
                 ring_out: self.rings.0,
                 peer_take: TOOK,
-                take: TAIL,
-                ring_in: self.rings.1,
+                flag: true,
+                own_in: self.c_in,
                 peer_in: self.a_in,
                 peer_took: self.a_took,
             }
@@ -192,8 +219,8 @@ impl DspsFacts {
                 post: HEAD,
                 ring_out: self.rings.1,
                 peer_take: TAIL,
-                take: TOOK,
-                ring_in: self.rings.0,
+                flag: false,
+                own_in: self.a_in,
                 peer_in: self.c_in,
                 peer_took: self.c_took,
             }
@@ -206,7 +233,7 @@ pub const DSPS_SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("mail.dsps"
 /// Its version.
 pub const DSPS_VERSION: u32 = 1;
 
-/// How often one DSP's runs raised the peer's lines on the DSPs' mailbox.
+/// How often one DSP raised the peer's lines on the DSPs' mailbox.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct DspsLines {
     /// The peer's "there is mail" raised.
@@ -236,4 +263,25 @@ pub fn cursor(api: &[u8], at: u32, c: u32) -> u16 {
 #[must_use]
 pub const fn covers(off: u32, width: u32, w: u32) -> bool {
     off < 2 * w + 2 && off + width > 2 * w
+}
+
+#[cfg(test)]
+mod tests {
+    use super::DSPS;
+
+    #[test]
+    fn a_post_and_the_c_dsps_awake_flag_ring_the_peer() {
+        let (c, a) = (DSPS.side(0), DSPS.side(1));
+        for s in [c, a] {
+            assert!(!s.rings((3, 3), 0, (1, 1)), "nothing moved");
+            assert!(s.rings((3, 5), 3, (1, 1)), "a post");
+            assert!(!s.rings((3, 5), 5, (1, 1)), "a post the peer has taken");
+            assert!(!s.rings((3, 0x1F4), 3, (1, 1)), "a head outside the ring");
+        }
+        assert!(
+            c.rings((3, 3), 3, (1, 0)) && c.rings((3, 3), 3, (0, 1)),
+            "the C-DSP's flag"
+        );
+        assert!(!a.rings((3, 3), 3, (1, 0)), "the flag is not the A-DSP's");
+    }
 }

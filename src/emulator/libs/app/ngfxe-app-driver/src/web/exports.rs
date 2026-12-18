@@ -43,6 +43,30 @@ pub fn machine_behaviour() -> u32 {
     ngfxe_emu_session::MACHINE_BEHAVIOUR
 }
 
+thread_local! {
+    /// This build's identity for its translators' stores ([`set_build`]), once the worker script hands it over.
+    static BUILD: RefCell<Option<String>> = const { RefCell::new(None) };
+}
+
+/// This module's identity for its translators' stores (`ngfxe_app_shell::xlat_store`): `@ngfxe/core`'s worker script
+/// hands over the SHA-256 of the module's `.wasm` (as lower-case hex) once it runs, and stores are kept and taken
+/// under it with ngfxe's version, so a store another build of the module wrote is never read. A phone that opens before
+/// keeps none.
+#[wasm_bindgen]
+pub fn set_build(module_sha256: &str) {
+    let ok = module_sha256.len() == 64 && module_sha256.bytes().all(|b| b.is_ascii_hexdigit());
+    if ok {
+        let id = format!("ngfxe {}+{module_sha256}", env!("CARGO_PKG_VERSION"));
+        BUILD.with(|b| *b.borrow_mut() = Some(id));
+    }
+}
+
+/// This build's identity for its translators' stores ([`set_build`]); `None` before the worker script handed it over.
+#[must_use]
+pub(crate) fn build_identity() -> Option<String> {
+    BUILD.with(|b| b.borrow().clone())
+}
+
 #[cfg(feature = "dsp-lle")]
 thread_local! {
     /// The maker of [`xlat_make`], in a worker that makes blocks.
@@ -150,6 +174,8 @@ pub fn start(port: JsValue) -> Result<CoreHandle, JsValue> {
         requests: VecDeque::new(),
         serving: None,
         audio_queue: 0,
+        audio_floor: ngfxe_app_proto::protocol::sound_ring::KEY_FLOOR_MS,
+        audio_adaptive: false,
         trace_ports: false,
         keep_live: false,
         phone: None,

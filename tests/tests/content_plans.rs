@@ -138,9 +138,16 @@ fn what_the_java_manager_lists_as_broken_is_refused_in_words() {
     // a JAD alone
     let r = gather(&[Item::new("x.jad", &synth::jad("X", b"12345", "x.jar"))]);
     assert!(r[0].as_ref().unwrap_err().why.contains("without its JAR"));
-    // an AMR, a text
-    let r = gather(&[Item::new("r.amr", b"#!AMR\n\0"), Item::new("n.txt", b"notes")]);
-    assert!(r.iter().all(Result::is_err));
+    // an AMR recording is content; a wideband one and a text are not
+    let r = gather(&[
+        Item::new("r.amr", b"#!AMR\n\0"),
+        Item::new("w.amr", b"#!AMR-WB\n\0"),
+        Item::new("n.txt", b"notes"),
+    ]);
+    assert!(matches!(&r[0], Ok(Content::Amr(..))), "{r:?}");
+    assert!(r[1].as_ref().unwrap_err().why.contains("wideband"), "{r:?}");
+    // a text is a file of no kind, which only a folder a person chose takes
+    assert!(matches!(&r[2], Ok(Content::File(..))), "{r:?}");
     // a MIDP-2.0 suite: a warning on a MIDP-1.0 build, none on a MIDP-2.0 one (a build's platform comes from its
     // firmware's User-Agent)
     let m2 = synth::manifest("New", "").replace("MIDP-1.0", "MIDP-2.0");
@@ -219,10 +226,20 @@ fn the_six_builds_are_found_and_take_every_kind() {
         assert!(std::ptr::eq(caps::for_build(c.designator, sw).unwrap(), *c));
         assert!(std::ptr::eq(caps::by_id(c.id).unwrap(), *c));
         // every kind; a calendar entry only where the build has infrared (only the inbox takes one; the 3220 has
-        // none)
+        // none), an AMR recording only where the Gallery keeps recordings (the 6230)
         let ir = c.transport(Transport::Irda);
+        let recordings = c.folder(ngfxe_desc::content::FsFolder::Recordings).is_some();
+        assert_eq!(c.takes(ContentKind::Amr), recordings, "{}", c.id);
+        // music, clips and any file into a chosen folder only where the Gallery keeps music (the 6230)
+        let music = c.folder(ngfxe_desc::content::FsFolder::Music).is_some();
         for k in ContentKind::ALL {
-            if k != ContentKind::VCalendar || ir.is_some() {
+            let media = matches!(
+                k,
+                ContentKind::Mp3 | ContentKind::Aac | ContentKind::ThreeGp | ContentKind::File
+            );
+            if media {
+                assert_eq!(c.takes(k), music, "{} takes {k:?}", c.id);
+            } else if (k != ContentKind::VCalendar || ir.is_some()) && (k != ContentKind::Amr || recordings) {
                 assert!(c.takes(k), "{} takes {k:?}", c.id);
             }
         }
@@ -360,6 +377,43 @@ fn a_game_by_infrared_folder_browsing() {
     let _ = ObexTarget::Inbox;
 }
 
+/// The 6230's infrared starts in the Gallery: a picture goes straight into its folder, where the cable names the whole path,
+/// and a Java app goes over the cable alone, into the folder of its kind by number.
+#[cfg(feature = "tiku")]
+#[test]
+fn a_phone_whose_infrared_starts_in_the_gallery() {
+    let c = caps::by_id(ngfxe_tests::tiku::BUILD).unwrap();
+    let path = |o: &Options<'_>| -> Vec<String> {
+        one(&[Item::new("a.gif", &synth::gif())], c, o)
+            .ops
+            .iter()
+            .filter_map(|o| match o {
+                PcOp::ObexSetPath { name, create: false } => Some(name.clone()),
+                PcOp::FsPathWriteFile { path, .. } => Some(path.clone()),
+                _ => None,
+            })
+            .collect()
+    };
+    assert_eq!(path(&opts(IRDA)), ["predefgraphics"]);
+    assert_eq!(path(&opts(FBUS)), [r"A:\predefgallery\predefgraphics\a.gif"]);
+    let jar = synth::jar(
+        "NgTest",
+        1,
+        "Nokia-MIDlet-Category: Game
+",
+    );
+    let game = [Item::new("NgTest.jar", &jar)];
+    assert_eq!(
+        one(&game, c, &Options::default()).ops[0],
+        PcOp::FsCheckFolder {
+            id: 0x0001_0005,
+            name: String::from("games")
+        }
+    );
+    let why = plan_all(&game, c, &opts(IRDA)).remove(0).unwrap_err().why;
+    assert!(why.contains("only over the cable"), "{why}");
+}
+
 #[test]
 fn the_limits_of_each_build_refuse_in_words() {
     // a suite of 70,000 bytes: runs on 04.08 (79,000) and 06.34 (85,000), not on RM-37 (65,536)
@@ -375,10 +429,10 @@ fn the_limits_of_each_build_refuse_in_words() {
             assert!(e.why.contains("runs suites of at most 65536 bytes"), "{e}");
         }
     }
-    // a picture of 600 kB: refused everywhere (512 KiB on RH-20 and the 3220, 64 KiB on RM-37)
+    // a picture of 600 kB: refused wherever the phone has a bound (512 KiB on RH-20 and the 3220, 64 KiB on RM-37)
     let mut huge = synth::bmp(8, 8);
     huge.resize(600 * 1024, 0);
-    for c in caps::all() {
+    for c in caps::all().filter(|c| c.limits.file_max.value().is_some()) {
         let r = plan_all(&[Item::new("huge.bmp", &huge)], c, &Options::default());
         assert!(r[0].as_ref().unwrap_err().why.contains("keeps in one file"), "{}", c.id);
     }
@@ -510,4 +564,159 @@ fn a_plan_is_the_same_twice() {
         );
         let _ = plan(&gather(&items)[0].clone().unwrap(), c, &Options::default()).unwrap();
     }
+}
+
+/// The trials' media (`tests/media/README.md`): a 4 s tone as MP3 with LAME's Info frame, a 3 s one as AAC in ADTS frames,
+/// and a 3 s clip of one colour with the tone, H.263 and AMR in 3GP.
+const MP3: &[u8] = include_bytes!("../media/tone660-info.mp3");
+const AAC: &[u8] = include_bytes!("../media/tone660.aac");
+const CLIP: &[u8] = include_bytes!("../media/clip660.3gp");
+
+/// A folder a person chose, as the phone names it and as a person reads it.
+#[cfg(feature = "tiku")]
+fn chosen(path: &[&str], words: &str) -> ngfxe_content::plan::PutInto {
+    ngfxe_content::plan::PutInto {
+        id: None,
+        path: path.iter().map(|p| (*p).to_owned()).collect(),
+        words: words.to_owned(),
+    }
+}
+
+/// The 6230 takes music and clips into its Gallery's folders by path, and any file into a folder a person chose; what
+/// 05.50 does not play goes into such a folder with a note, and is refused elsewhere in the phone's words.
+#[cfg(feature = "tiku")]
+#[test]
+fn the_6230_takes_music_clips_and_any_file_and_says_what_it_does_not_play() {
+    let c = caps::by_id("rh12-v0550").unwrap();
+    for (name, bytes, kind, lands, folder) in [
+        (
+            "Tone.mp3",
+            MP3,
+            ContentKind::Mp3,
+            "Gallery › Music files",
+            "predefmusic",
+        ),
+        (
+            "Tone.aac",
+            AAC,
+            ContentKind::Aac,
+            "Gallery › Music files",
+            "predefmusic",
+        ),
+        (
+            "Clip.3gp",
+            CLIP,
+            ContentKind::ThreeGp,
+            "Gallery › Video clips",
+            "predefvideos",
+        ),
+    ] {
+        let p = one(&[Item::new(name, bytes)], c, &opts(FBUS));
+        assert_eq!((p.kind, p.lands.as_str()), (kind, lands), "{name}");
+        assert!(p.warnings.is_empty(), "{name}: {:?}", p.warnings);
+        let path = format!("A:\\predefgallery\\{folder}\\{name}");
+        assert!(
+            p.ops
+                .iter()
+                .any(|o| matches!(o, PcOp::FsPathWriteFile { path: at, .. } if *at == path)),
+            "{name}: {:?}",
+            p.ops
+        );
+    }
+    // a file 05.50 keeps but does not play: into a chosen folder with a note, refused where none was chosen
+    let graphics = chosen(&["predefgallery", "predefgraphics"], "Gallery › Graphics");
+    let into = Options {
+        transports: FBUS,
+        into: Some(&graphics),
+        ..Options::default()
+    };
+    for (name, bytes, says) in [
+        (
+            "Song.wav",
+            &b"RIFF\0\0\0\0WAVEfmt something else"[..],
+            "The Nokia 6230 doesn't play WAV files.",
+        ),
+        (
+            "Song.m4a",
+            &b"\0\0\0\x1cftypM4A \0\0\x02\0M4A mp42isom"[..],
+            "The Nokia 6230 doesn't play M4A files. It plays MP3 and AAC (.aac).",
+        ),
+        (
+            "Film.mp4",
+            &b"\0\0\0\x1cftypisom\0\0\x02\0isomiso2mp41"[..],
+            "The Nokia 6230 doesn't play MP4 videos. It plays 3GP.",
+        ),
+        (
+            "Paper.pdf",
+            &b"%PDF-1.4 a file"[..],
+            "The Nokia 6230 doesn't open PDF files.",
+        ),
+    ] {
+        let r = plan_all(&[Item::new(name, bytes)], c, &opts(FBUS));
+        assert_eq!(r[0].as_ref().unwrap_err().why, says, "{name}");
+        let p = one(&[Item::new(name, bytes)], c, &into);
+        assert_eq!(p.lands, "Gallery › Graphics", "{name}");
+        assert_eq!(
+            p.warnings,
+            [format!(
+                "{says} It keeps this one; opening it says \"File format not supported\"."
+            )],
+            "{name}"
+        );
+    }
+    // an MP3 whose first frame is a tag frame as ffmpeg writes it: it goes, and the phone's trouble with it is said
+    let mut ffmpeg = MP3.to_vec();
+    ffmpeg[3] = 0xC0;
+    let p = one(&[Item::new("Tone.mp3", &ffmpeg)], c, &opts(FBUS));
+    assert_eq!(p.warnings.len(), 1, "{:?}", p.warnings);
+    assert!(
+        p.warnings[0].starts_with("The Nokia 6230 stops on this MP3"),
+        "{:?}",
+        p.warnings
+    );
+    // a long file says how long the cable takes, and what is quicker
+    let mut long = MP3.to_vec();
+    long.resize(1_000_000, 0);
+    let p = one(&[Item::new("Long.mp3", &long)], c, &opts(FBUS));
+    assert!(
+        p.warnings
+            .iter()
+            .any(|w| w.starts_with("About 2 minutes over the cable") && w.ends_with("add it to its memory card.")),
+        "{:?}",
+        p.warnings
+    );
+}
+
+/// The UPP builds take no music, no clips and no other file: each is refused in the build's words, as before, whatever
+/// its name. A build with no content caps (the 6020's 03.52) has nothing to plan with and is left out.
+#[test]
+fn the_upp_builds_still_refuse_music_clips_and_other_files() {
+    let other = b"%PDF-1.4 a file".to_vec();
+    let wav = b"RIFF\0\0\0\0WAVEfmt something else".to_vec();
+    let mut checked = Vec::new();
+    for c in caps::all().filter(|c| c.folder(ngfxe_desc::content::FsFolder::Music).is_none()) {
+        checked.push(c.id);
+        for (name, bytes, why) in [
+            ("Tone.mp3", MP3, format!("{} does not take an MP3 music file", c.title)),
+            ("Tone.aac", AAC, format!("{} does not take an AAC music file", c.title)),
+            ("Clip.3gp", CLIP, format!("{} does not take a 3GP video clip", c.title)),
+            (
+                "Song.wav",
+                &wav[..],
+                String::from("a file of a kind the phones do not take"),
+            ),
+            (
+                "Paper.pdf",
+                &other[..],
+                String::from("a file of a kind the phones do not take"),
+            ),
+        ] {
+            let r = plan_all(&[Item::new(name, bytes)], c, &Options::default());
+            assert_eq!(r[0].as_ref().unwrap_err().why, why, "{}: {name}", c.id);
+        }
+    }
+    let with_caps: Vec<&str> = (ngfxe_tests::builds().family("upp").trialled().files().ids().into_iter())
+        .filter(|id| caps::by_id(id).is_some())
+        .collect();
+    assert_eq!(checked, with_caps);
 }

@@ -14,8 +14,10 @@ use ngfxe_ip_lead3::dsptimer::DspTimer;
 use ngfxe_ip_lead3::rhea::Rhea;
 use ngfxe_ip_tiku::funcif::Funcif;
 use ngfxe_ip_tiku::gprscip::Gprscip;
+use ngfxe_ip_tiku::hwe::Hwe;
 use ngfxe_ip_tiku::tc::Tc;
 use ngfxe_ip_tiku::unnamed_c349::C349;
+use ngfxe_ip_tiku::xfer::Xfer;
 use ngfxe_ip_upp::accif::Accif;
 use ngfxe_ip_upp::ctsi::{self, tiku::TikuCtsi};
 use ngfxe_ip_upp::dspmif::DspMif;
@@ -64,6 +66,8 @@ pub mod id {
     pub const RHEA_ADSP: DevId = DevId(BLOCKS.len() as u16 + 3);
     /// The MCU's windows onto the two API RAMs, C-DSP first (`ApiWindow`).
     pub const API_RAM: [DevId; 2] = [DevId(BLOCKS.len() as u16 + 4), DevId(BLOCKS.len() as u16 + 5)];
+    /// The A-DSP's transfer block, on its I/O view only (`crate::xfer`; 05.50's block table has no row for it).
+    pub const XFER_ADSP: DevId = DevId(BLOCKS.len() as u16 + 6);
 }
 
 /// The MCU's window onto an API RAM: MCU halfword `2w` is DSP word `w`, so MCU byte `x` is store byte `x ^ 1`; the
@@ -138,6 +142,11 @@ pub struct Devs {
     pub api: [Api; 2],
     /// The two DSPs' RHEA bridges.
     pub rhea: [Rhea; 2],
+    /// The A-DSP's transfer block (`crate::xfer`).
+    pub xfer: Xfer,
+    /// The A-DSP's hardware extensions for image and video, the coprocessor its `copr()` instructions drive
+    /// (`crate::dsp_bus`).
+    pub hwe: Hwe,
     /// The C-DSP's timer.
     pub dsptimer: DspTimer,
     /// The C-DSP's serial port.
@@ -200,16 +209,27 @@ pub struct Devs {
     pub(crate) latches: Vec<Latches>,
     /// The power chip.
     pub uem: Uem,
+    /// The battery as the power chip's converter reads it (`crate::battery`): wiring, not state.
+    pub pack: crate::battery::Pack,
     /// The board's lights on the power chip's outputs (`crate::outputs`): wiring, not state.
     pub(crate) lights: crate::outputs::Lights,
+    /// The code each sound's way out has at its default setting (`ngfxe_pmic_uem::level::volume_q16`): the board's,
+    /// not state.
+    pub(crate) volume: Box<[ngfxe_pmic_uem::level::SoundOut]>,
     /// The current gauge on the power chip's CBUS lines.
     pub zocus: Option<Zocus>,
     /// The FM tuner on the GPIO pins.
     pub tuner: Option<TunerPins>,
     /// The IrDA transceiver's shutdown line.
     pub ir: Option<IrPins>,
+    /// The Bluetooth module on the accessory block's third port and its GenIO lines (`crate::bluetooth`).
+    pub bt: Option<Box<crate::bluetooth::Bt>>,
+    /// The camera's sensor on its pins (`crate::camera`).
+    pub(crate) camera: crate::camera::Fitted,
     /// The panel on the display port.
     pub panel: Option<Box<PanelOnDif>>,
+    /// The panel's frame pulse (`crate::tearing`).
+    pub(crate) tearing: crate::tearing::Tearing,
     /// The UIF's codec interface (`ngfxe_ip_upp::uif::codec`): audio words between the power chip's codec and the
     /// A-DSP, in frames whose end raises `HW_AudioInt` \[C:fw: 05.50's A-DSP starts it with `UIFCTDB` … `UIFCRCR`
     /// (ports `0x421B`–`0x421D`); its vector 4 handler acknowledges `CTSIIIDR5` bit 5 and reads `UIFCSTR` (`0x421F`),
@@ -217,13 +237,21 @@ pub struct Devs {
     pub codec: ngfxe_ip_upp::uif::codec::UifCodec,
     /// The A-DSP's stereo pairs folded into the codec interface's words (`crate::codec`).
     pub stereo: crate::codec::Stereo,
-    /// The mixer the host hears (`ngfxe_part_audio::Audio`); its only source is the codec interface (`crate::codec`).
+    /// The mixer the host hears (`ngfxe_part_audio::Audio`): the codec interface (`crate::codec`) and the FM radio
+    /// (`crate::fm`).
     pub audio: Box<ngfxe_part_audio::Audio>,
+    /// The microphone (`crate::codec`): a `--mic` file, the built-in sample, the host's live sound, or silence. Not
+    /// state: a file or the sample is heard by the codec's frame count, a live sound as it comes.
+    pub mic: ngfxe_part_audio::Mic,
+    /// The microphone's default is the built-in sample (`crate::config::TikuOptions::mic_sample`).
+    pub mic_default: bool,
     /// The power-up loop tests' wiring (`ngfxe_ip_upp::stwire`), where the board has its nets. Its line latches follow
     /// `FIFCTLR` (`Devs::mirror_lines`); its read filter covers PUP's status reads and the MBUS pad's pin-direct reads.
     pub stwire: Option<Box<ngfxe_ip_upp::stwire::StWire>>,
     /// The SIM card in the holder, where the run fits one (`--sim`).
     pub(crate) card: Option<Box<crate::ports::Card>>,
+    /// The memory card in its slot, where the session lays one (`crate::card`).
+    pub(crate) slot: Option<Box<crate::card::CardSlot>>,
     /// The NOR die.
     pub nor: NorAttach,
     /// The NAND's adapter.
@@ -236,6 +264,15 @@ pub struct Devs {
     pub lines: Vec<Diag>,
     /// The fabric's selector, copied for the DSPs' bus (`crate::dsp_bus`): not state.
     pub running: u8,
+    /// The MCU's quiet accesses' rows that are on (`crate::mcu_quiet`, the switch `mcu-quiet`); none: off. Not state.
+    pub(crate) mcu_quiet: u8,
+    /// While that rule is on: the device accesses taken, those of them declared quiet, and the CTSI's among those. Not
+    /// state.
+    pub(crate) quiet_counts: (u32, u32, u32),
+    /// The row of the last access declared quiet. Not state.
+    pub(crate) quiet_row: crate::mcu_quiet::Row,
+    /// The blocks whose due the accesses since the window was last weighed may have moved (`crate::dues`). Not state.
+    pub(crate) due_moved: u16,
 }
 
 impl Devs {
@@ -247,6 +284,23 @@ impl Devs {
     /// `net` lowered.
     pub fn lower(&mut self, net: NetId) {
         lower_into(&mut self.ctsi, &mut self.icv, &mut self.ficv, net);
+    }
+
+    /// Whether the firmware waits for the panel's next frame: its tearing line on, and that interrupt enabled.
+    pub(crate) fn waits_for_tearing(&self) -> bool {
+        let (bank, bit) = wiring::TEARING_LINE;
+        (self.icv.mask[bank as usize] >> bit) & 1 != 0 && self.panel.as_deref().is_some_and(|p| p.lcd.tearing())
+    }
+
+    /// The camera port's line into the FIQ controller as it stands: after every access to the port and every picture,
+    /// as the dispatcher reads the controller right after the port's handler.
+    pub(crate) fn camera_line(&mut self) {
+        let (bank, bit) = wiring::CCP_LINE;
+        if self.ccp.asserted() {
+            let _ = self.ficv.raise(bank, bit);
+        } else {
+            self.ficv.lower(bank, bit);
+        }
     }
 
     /// Copies `FIFCTLR` into the loop wiring's connection-test latches: bits 0–9 to lines 0–9 (TESTIF's `TIFCTLPC`),
@@ -303,6 +357,8 @@ impl Devs {
             stwire: self.stwire.as_deref_mut(),
             uem: &self.uem,
             radio: &mut self.radio,
+            camera: self.camera.as_deref_mut(),
+            bt: self.bt.as_deref().map(|b| b.pins),
         };
         match value {
             Some(v) => {
@@ -342,6 +398,7 @@ impl Devs {
                 );
             }
             id::RHEA_ADSP => return Device::read(&mut self.rhea[1], a, fx),
+            id::XFER_ADSP => return Device::read(&mut self.xfer, a, fx),
             _ => {}
         }
         let Some(b) = BLOCKS.get(usize::from(dev.0)) else {
@@ -355,7 +412,8 @@ impl Devs {
                 ngfxe_ip_upp::uif::codec::tiku::read(&mut self.codec, a, crate::masters::ADSP)
             }
             Answer::Uif => self.uif.read_with(a, fx, &mut UifPorts::none()),
-            Answer::Accif => Device::read(&mut self.accif, a, fx),
+            Answer::Accif => crate::bluetooth::read(self.bt.as_deref_mut(), a, fx)
+                .unwrap_or_else(|| crate::infrared::read(&mut self.accif, a, fx)),
             Answer::Simif => Device::read(&mut self.simif, a, fx),
             Answer::Pll(k) => Device::read(&mut self.pll[usize::from(k)], a, fx),
             Answer::Sti => Device::read(&mut self.sti, a, fx),
@@ -373,8 +431,12 @@ impl Devs {
             Answer::Sdma => Device::read(&mut self.sdma, a, fx),
             Answer::Counter(k) => Device::read(&mut self.counters[usize::from(k)], a, fx),
             Answer::Gpio(k) => self.gpio[usize::from(k)].read_with(a, fx, &mut gpio::NoBoard),
-            Answer::Mmc => Device::read(&mut self.mmc, a, fx),
-            Answer::Ccp => Device::read(&mut self.ccp, a, fx),
+            Answer::Mmc => self.mmc_read(a, fx),
+            Answer::Ccp => {
+                let v = Device::read(&mut self.ccp, a, fx);
+                self.camera_line();
+                v
+            }
             Answer::Dif => self.dif.read_with(a, fx, &mut PanelPort(self.panel.as_deref_mut())),
             Answer::Gprscip => Device::read(&mut self.gprscip, a, fx),
             Answer::C349 => Device::read(&mut *self.c349, a, fx),
@@ -447,12 +509,10 @@ impl Devs {
             }
             id::RHEA_ADSP => {
                 ngfxe_ip_lead3::rhea::tiku::write(&mut self.rhea[1], a, value, fx);
-                // the A-DSP's idle configuration with the clock generator's domain: the C-DSP's event
-                // (`crate::dsp::CLOCK_IDLE`)
-                if a.off & !1 == ngfxe_ip_lead3::rhea::ICR && self.rhea[1].icr() & crate::dsp::CLOCK_DOMAIN != 0 {
-                    let (bank, bit) = crate::dsp::CLOCK_IDLE;
-                    let _ = self.ctsi.raise_at(bank, bit);
-                }
+                return;
+            }
+            id::XFER_ADSP => {
+                Device::write(&mut self.xfer, a, value, fx);
                 return;
             }
             _ => {}
@@ -462,16 +522,16 @@ impl Devs {
         };
         match b.answer {
             Answer::Ctsi => {
+                // a DSP taking the doorbell its peer rang on their mailbox: the peer's answer (`crate::mail::DSPS`)
+                let k = usize::from(a.master == crate::masters::ADSP);
+                let d = crate::mail::DSPS.side(k);
+                let taken = a.off & !1 == ctsi::tiku::IIDR9
+                    && (k == 1 || a.master == crate::masters::CDSP)
+                    && u32::from(self.ctsi.pending_word(d.own_in.0 as usize)) & value & (1 << d.own_in.1) != 0;
                 self.ctsi_io(a, Some(value), fx);
-                // the C-DSP acknowledging its sleep handshake's event: the A-DSP's wake (`crate::dsp::CLOCK_ASK`)
-                let (bank, bit) = crate::dsp::CLOCK_IDLE;
-                if a.master == crate::masters::CDSP
-                    && a.off & !1 == ctsi::tiku::IIDR9
-                    && bank == 8
-                    && value & (1 << bit) != 0
-                {
-                    let (bank, bit) = crate::dsp::CLOCK_ASK;
-                    let _ = self.ctsi.raise_at(bank, bit);
+                if taken {
+                    let _ = self.ctsi.raise_at(d.peer_took.0, d.peer_took.1);
+                    self.dsps_mail[k].n_took += 1;
                     fx.touch();
                 }
             }
@@ -494,7 +554,7 @@ impl Devs {
                 fx.touch();
             }
             Answer::Uif => self.uif.write_with(a, value, fx, &mut UifPorts::none()),
-            Answer::Accif => Device::write(&mut self.accif, a, value, fx),
+            Answer::Accif => crate::bluetooth::write(self.bt.as_deref_mut(), &mut self.accif, a, value, fx),
             Answer::Simif => Device::write(&mut self.simif, a, value, fx),
             Answer::Pll(k) => Device::write(&mut self.pll[usize::from(k)], a, value, fx),
             Answer::Sti => Device::write(&mut self.sti, a, value, fx),
@@ -510,16 +570,26 @@ impl Devs {
             }
             Answer::Tc => Device::write(&mut self.tc, a, value, fx),
             Answer::Brain => Device::write(&mut self.brain, a, value, fx),
-            Answer::Icv => Device::write(&mut self.icv, a, value, fx),
+            Answer::Icv => {
+                Device::write(&mut self.icv, a, value, fx);
+                if self.waits_for_tearing() {
+                    // the panel's next pulse is due
+                    fx.touch();
+                }
+            }
             Answer::Ficv => Device::write(&mut self.ficv, a, value, fx),
             Answer::Sdma => Device::write(&mut self.sdma, a, value, fx),
             Answer::Counter(k) => Device::write(&mut self.counters[usize::from(k)], a, value, fx),
             Answer::Gpio(k) => {
                 self.gpio[usize::from(k)].write_with(a, value, fx, &mut gpio::NoBoard);
                 crate::ports::after_gpio(self.tuner.as_mut(), &mut self.gpio, fx);
+                self.card_supply();
             }
-            Answer::Mmc => Device::write(&mut self.mmc, a, value, fx),
-            Answer::Ccp => Device::write(&mut self.ccp, a, value, fx),
+            Answer::Mmc => self.mmc_write(a, value, fx),
+            Answer::Ccp => {
+                Device::write(&mut self.ccp, a, value, fx);
+                self.camera_line();
+            }
             Answer::Dif => {
                 self.dif
                     .write_with(a, value, fx, &mut PanelPort(self.panel.as_deref_mut()));
@@ -558,6 +628,7 @@ impl Devs {
             id::NOR => return None,
             id::NAND => return self.nand.peek(off, w),
             id::RHEA_ADSP => return Device::peek(&self.rhea[1], off, w),
+            id::XFER_ADSP => return Device::peek(&self.xfer, off, w),
             _ => {}
         }
         match BLOCKS.get(usize::from(dev.0))?.answer {
@@ -569,7 +640,9 @@ impl Devs {
             Answer::Pup => Device::peek(&self.pup, off, w),
             Answer::Uif if ngfxe_ip_upp::uif::codec::owns(off) => Some(self.codec.peek(off)),
             Answer::Uif => Some(self.uif.peek_with::<ngfxe_ip_upp::uif::NoPanel>(off, None)),
-            Answer::Accif => Device::peek(&self.accif, off, w),
+            Answer::Accif => {
+                crate::bluetooth::peek(self.bt.as_deref(), off).or_else(|| Device::peek(&self.accif, off, w))
+            }
             Answer::Simif => Device::peek(&self.simif, off, w),
             Answer::Pll(k) => Device::peek(&self.pll[usize::from(k)], off, w),
             Answer::Sti => Device::peek(&self.sti, off, w),
@@ -631,8 +704,8 @@ impl EffectSink for Fabric<'_> {
 fn raise_into(ctsi: &mut TikuCtsi, icv: &mut Icv, ficv: &mut Icv, lines: &mut Vec<Diag>, net: NetId) {
     let r = match wiring::net(net) {
         Net::Source(id) => ctsi.ctsi.raise_source(id).map_err(|e| alloc::format!("{e}")),
-        Net::Icv(bank, bit) => pulse(icv, bank, bit),
-        Net::Ficv(bank, bit) => pulse(ficv, bank, bit),
+        Net::Icv(bank, bit) => raise_line(icv, bank, bit),
+        Net::Ficv(bank, bit) => raise_line(ficv, bank, bit),
     };
     if let Err(text) = r {
         lines.push(Diag::Line {
@@ -642,11 +715,14 @@ fn raise_into(ctsi: &mut TikuCtsi, icv: &mut Icv, ficv: &mut Icv, lines: &mut Ve
     }
 }
 
-/// Raises and lowers a controller's line: its blocks raise commands, never levels, so each raise latches its request.
-/// The CTSI's cascades are levels, driven by `Fab::lines`.
-fn pulse(c: &mut Icv, bank: u32, bit: u32) -> Result<(), alloc::string::String> {
+/// Raises a controller's line. An edge line's block raises a command, so the line is raised and lowered at once and
+/// each raise latches its request; a level line stays high until its block lowers it (Timer4's,
+/// [`wiring::TIMER4_LINE`]). The CTSI's cascades are levels too, driven by `Fab::lines`.
+fn raise_line(c: &mut Icv, bank: u32, bit: u32) -> Result<(), alloc::string::String> {
     c.raise(bank, bit).map_err(|e| alloc::format!("{e}"))?;
-    c.lower(bank, bit);
+    if c.edge[bank as usize] & (1 << bit) != 0 {
+        c.lower(bank, bit);
+    }
     Ok(())
 }
 
@@ -677,11 +753,26 @@ pub fn bus_fault(kind: BusFaultKind) -> Option<BusFault> {
 }
 
 impl DeviceSet for Devs {
+    /// One read, declared quiet where it is (`crate::mcu_quiet`), the blocks whose due it may move marked
+    /// (`crate::dues`).
     fn read(&mut self, dev: DevId, a: &Access, stores: &mut Stores, fx: &mut Effects) -> u32 {
-        self.read_dev(dev, a, stores, fx)
+        self.due_moved |= crate::dues::of(dev, false);
+        let Some(b) = self.quiet_before(dev, a, fx) else {
+            return self.read_dev(dev, a, stores, fx);
+        };
+        let v = self.read_dev(dev, a, stores, fx);
+        self.quiet_after(b, fx);
+        v
     }
+    /// One write, declared quiet where it is (`crate::mcu_quiet`), the blocks whose due it may move marked
+    /// (`crate::dues`).
     fn write(&mut self, dev: DevId, a: &Access, value: u32, stores: &mut Stores, fx: &mut Effects) {
+        self.due_moved |= crate::dues::of(dev, true);
+        let b = self.quiet_before(dev, a, fx);
         self.write_dev(dev, a, value, stores, fx);
+        if let Some(b) = b {
+            self.quiet_after(b, fx);
+        }
     }
     fn raise(&mut self, net: NetId) {
         Devs::raise(self, net);

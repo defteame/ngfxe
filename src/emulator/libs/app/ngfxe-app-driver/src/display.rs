@@ -7,12 +7,13 @@
 //! Screenshots are the session's and never dimmed.
 //!
 //! A monochrome display is drawn by its glass instead ([`glass`]): its cells' shape, its colours by its light, the
-//! glass round the cells as far as the page asks ([`Drawing::margin`]), and what shows in it from near, unless the page
-//! asks for it flat ([`Drawing::plain`]).
+//! glass round the cells as far as the page asks ([`Drawing::margin`]), and what shows in it from near, as strongly as
+//! the page asks ([`Drawing::strength`]), unless it asks for it flat ([`Drawing::plain`]).
 //!
 //! [`Screen`] keeps the last frame and redraws when the picture, its light or the scale changed, so a light that goes
 //! out without a new frame dims the canvas too.
 
+use ngfxe_app_model::options::{LCD_STRENGTH, LCD_STRENGTH_MAX, LCD_STRENGTH_MIN};
 use ngfxe_app_proto::face::Face;
 use ngfxe_app_proto::status::dim_factor;
 
@@ -37,17 +38,22 @@ pub struct Drawing {
     pub margin: u32,
     /// A monochrome display's cells drawn flat, without the lines between them, their shadow and the glass's grain.
     pub plain: bool,
+    /// How strongly those are drawn where it isn't, percent of the display part's own values: [`LCD_STRENGTH_MIN`] to
+    /// [`LCD_STRENGTH_MAX`].
+    pub strength: u32,
 }
 
 impl Drawing {
-    /// What the page's `display` command asks for: no margin, and a glass as it looks from near, unless it says.
+    /// What the page's `display` command asks for: no margin, and a glass as it looks from near by the display part's
+    /// own values, unless it says.
     #[must_use]
-    pub fn asked(scale: u32, dim: bool, margin: Option<u32>, plain: Option<bool>) -> Drawing {
+    pub fn asked(scale: u32, dim: bool, margin: Option<u32>, plain: Option<bool>, strength: Option<u32>) -> Drawing {
         Drawing {
             scale,
             dim,
             margin: margin.unwrap_or_default(),
             plain: plain.unwrap_or_default(),
+            strength: strength.unwrap_or(LCD_STRENGTH),
         }
     }
 
@@ -56,6 +62,7 @@ impl Drawing {
         Drawing {
             scale: self.scale.clamp(1, MAX_SCALE),
             margin: self.margin.min(MAX_MARGIN),
+            strength: self.strength.clamp(LCD_STRENGTH_MIN, LCD_STRENGTH_MAX),
             ..self
         }
     }
@@ -111,8 +118,9 @@ pub fn render(rgb: &[u8], w: u16, h: u16, scale: u32, dim_pct: u32, out: &mut Pi
 }
 
 /// What a [`Screen`] drew last: the frame's generation, its light (a colour display's dimming, percent; a glass's light,
-/// `None` while it is empty), the picture's scale, its margin and whether a glass was drawn flat.
-type Drawn = (Option<u64>, Option<u32>, u32, u32, bool);
+/// `None` while it is empty), the picture's scale, its margin and how strongly what shows in a glass from near was drawn
+/// (`None`: flat).
+type Drawn = (Option<u64>, Option<u32>, u32, u32, Option<u32>);
 
 /// What the canvas shows and whether it must be drawn again.
 #[derive(Clone, Debug)]
@@ -244,12 +252,13 @@ impl Screen {
     pub fn draw(&mut self) -> Option<&Picture> {
         let scale = if self.drawn_whole() { self.how.scale } else { 1 };
         let (dim, light) = (self.dim_pct(), self.glass_light());
-        let (shown, margin, plain) = if self.glass.is_some() {
-            (light.map(u32::from), self.how.margin, self.how.plain)
+        let (shown, margin, near) = if self.glass.is_some() {
+            let near = (!self.how.plain).then_some(self.how.strength);
+            (light.map(u32::from), self.how.margin, near)
         } else {
-            (Some(dim), 0, false)
+            (Some(dim), 0, None)
         };
-        let now = (self.generation, shown, scale, margin, plain);
+        let now = (self.generation, shown, scale, margin, near);
         if self.w == 0 || self.h == 0 || self.drawn == Some(now) {
             return None;
         }
@@ -260,7 +269,12 @@ impl Screen {
             Some(glass) => {
                 let cells = self.driven.then_some(self.rgb.as_slice());
                 let size = [self.w, self.h];
-                let paint = if plain { Painter::paint } else { Painter::paint_detailed };
+                let paint = if let Some(strength) = near {
+                    glass.strength(strength);
+                    Painter::paint_detailed
+                } else {
+                    Painter::paint
+                };
                 paint(glass, cells, size, scale, margin, light.unwrap_or(0), &mut self.picture)
             }
             None => render(&self.rgb, self.w, self.h, scale, dim, &mut self.picture),
@@ -297,6 +311,7 @@ mod tests {
             dim,
             margin: 0,
             plain: true,
+            strength: LCD_STRENGTH,
         }
     }
 
@@ -449,7 +464,8 @@ mod tests {
         }
     }
 
-    /// The page's command as it comes: what it leaves out is no margin, and the look from near.
+    /// The page's command as it comes: what it leaves out is no margin, and the look from near by the display's own
+    /// values.
     #[test]
     fn the_page_asks_for_a_drawing() {
         use ngfxe_app_proto::protocol::{Command, envelope};
@@ -460,7 +476,8 @@ mod tests {
                     dim,
                     margin,
                     plain,
-                }) => Drawing::asked(scale, dim, margin, plain),
+                    strength,
+                }) => Drawing::asked(scale, dim, margin, plain, strength),
                 other => panic!("{rest}: {other:?}"),
             };
         let near = Drawing {
@@ -470,6 +487,50 @@ mod tests {
         assert_eq!(asked(""), near);
         assert_eq!(asked(r#","margin":9,"plain":false"#), Drawing { margin: 9, ..near });
         assert_eq!(asked(r#","plain":true"#), at(3, true));
+        assert_eq!(asked(r#","strength":150"#), Drawing { strength: 150, ..near });
+    }
+
+    /// A glass is drawn again at once as the page asks for it stronger or weaker, within the range; what isn't there
+    /// isn't drawn again: a flat glass, a colour display.
+    #[test]
+    fn a_glass_is_as_strong_as_the_page_asks() {
+        let face = mono();
+        let rgb: Vec<u8> = (0..8).flat_map(|i| [if i % 2 == 0 { 255 } else { 0 }; 3]).collect();
+        let how = |plain: bool, strength: u32| Drawing {
+            plain,
+            strength,
+            ..at(4, true)
+        };
+        let mut s = Screen::new(how(false, LCD_STRENGTH));
+        s.opening(&face);
+        s.frame(4, 2, 1, &rgb);
+        s.light(true, 100);
+        let own = s.draw().cloned().expect("drawn");
+        let mut seen = vec![own.clone()];
+        for strength in [LCD_STRENGTH_MIN, LCD_STRENGTH_MAX] {
+            s.set(how(false, strength));
+            let p = s.draw().cloned().expect("drawn again");
+            assert!(!seen.contains(&p), "{strength} %: a picture of its own");
+            assert!(s.draw().is_none(), "nothing changed");
+            // past the range, the end nearest
+            let far = if strength < LCD_STRENGTH { 0 } else { 1000 };
+            s.set(how(false, far));
+            assert_eq!(s.draw(), None, "{far} %: the range's end, as it is");
+            seen.push(p);
+        }
+        s.set(how(false, LCD_STRENGTH));
+        assert_eq!(s.draw(), Some(&own), "and as it was");
+        s.set(how(true, LCD_STRENGTH));
+        assert!(s.draw().is_some());
+        s.set(how(true, LCD_STRENGTH_MIN));
+        assert!(s.draw().is_none(), "flat, there is nothing to make weaker");
+
+        let mut s = Screen::new(how(false, LCD_STRENGTH));
+        s.frame(4, 2, 1, &rgb);
+        s.light(true, 50);
+        assert!(s.draw().is_some());
+        s.set(how(false, LCD_STRENGTH_MIN));
+        assert!(s.draw().is_none(), "a colour display has no glass");
     }
 
     /// A glass is drawn with what shows in it from near or flat, as the page asks: again at once when that changes, and

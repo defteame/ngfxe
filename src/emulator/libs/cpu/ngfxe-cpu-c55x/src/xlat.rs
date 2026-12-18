@@ -93,6 +93,61 @@ pub trait Blocks<B: C55xBus> {
         false
     }
 
+    /// Taken to another core (its blocks carried into another machine, its executor and their code with them): what it
+    /// keeps of a core (its pages' marks, the code epoch) is read again from the next core that offers it bundles, and
+    /// each block is checked by content at its next entry, as after a restore. Nothing by default.
+    fn rebind(&mut self) {}
+
+    /// Its makings in flight: handed to its executor and not done there. None by default.
+    fn in_flight(&self) -> usize {
+        0
+    }
+
+    /// The blocks it holds (a report's count). None by default.
+    fn blocks(&self) -> usize {
+        0
+    }
+
+    /// Waits up to `budget_us` microseconds for a making in flight to be done, where its executor can wait (natively);
+    /// the blocks done come into its cache at its next offer. Returns the makings still in flight. Waits for none by
+    /// default.
+    fn settle(&mut self, budget_us: u64) -> usize {
+        let _ = budget_us;
+        0
+    }
+
+    /// Keeps a record of each block it makes from now on for a store kept between runs (`true`), or stops. Nothing by
+    /// default.
+    fn keep_records(&mut self, on: bool) {
+        let _ = on;
+    }
+
+    /// The records of its blocks for a store, as bytes a later run's [`Blocks::take_store`] reads (the wire's version
+    /// and its guest's tag first). Empty by default.
+    fn store_bytes(&self) -> alloc::vec::Vec<u8> {
+        alloc::vec::Vec::new()
+    }
+
+    /// How many records [`Blocks::store_bytes`] holds, counted without making them. None by default.
+    fn store_records(&self) -> usize {
+        0
+    }
+
+    /// Whether it reads a store's records ([`Blocks::store_bytes`]' bytes): its wire's version and its guest's tag, the
+    /// records whole. False by default.
+    fn reads_store(&self, bytes: &[u8]) -> bool {
+        let _ = bytes;
+        false
+    }
+
+    /// Takes a store's records ([`Blocks::store_bytes`]' bytes), each compiled as the core is offered bundles and
+    /// checked by content at its first entry: whether it read them (another build's or another guest's are refused
+    /// whole). False by default.
+    fn take_store(&mut self, bytes: &[u8]) -> bool {
+        let _ = bytes;
+        false
+    }
+
     /// Lends its offers' filter for a run, boxed (lent and given back by its pointer), so the core refuses those offers
     /// itself ([`OfferFilter::refuse`]) without a call. The core gives it back ([`Blocks::return_filter`]) when the run
     /// returns; meanwhile the translator is called only through [`Blocks::run_offered`]. `None` by default: every offer
@@ -105,6 +160,20 @@ pub trait Blocks<B: C55xBus> {
     #[allow(clippy::boxed_local)] // the filter goes back by its pointer; the box is the translator's
     fn return_filter(&mut self, filter: Box<OfferFilter>) {
         let _ = filter;
+    }
+
+    /// Whether its blocks may run in a **run apart** ([`Blocks::private_run`]). `false` by default: such a run is the
+    /// interpreter's.
+    fn private_runs(&self) -> bool {
+        false
+    }
+
+    /// A **run apart** from another master starts (`on`) or ends: a run whose changes are kept to be put back (a node's
+    /// DSP that runs ahead of another privately), its bus saving each granule (32 data words) of the DSP's own memory
+    /// before the run first writes it and handing them over ([`C55xBus::take_saved`]). In one, a block writes only into
+    /// a granule saved so far; every other write is the interpreter's, whose bus saves it first. Nothing by default.
+    fn private_run(&mut self, on: bool) {
+        let _ = on;
     }
 
     /// [`Blocks::run_blocks`] for an offer the lent `filter` did not refuse, without asking it again. The translator
@@ -325,6 +394,13 @@ pub fn row_flags(row: ngfxe_isa_c55x::decode::RowId) -> u8 {
 #[must_use]
 pub fn nonrepeatable(row: ngfxe_isa_c55x::decode::RowId, insn: &ngfxe_isa_c55x::decode::Insn) -> bool {
     p::rows::nonrepeatable(row, insn)
+}
+
+/// Whether the bundle stops the core while a local loop is the innermost running: a call, a return, an indirect branch
+/// or a software interrupt (SPRU374G p. 5-399).
+#[must_use]
+pub fn stops_in_local<B: C55xBus>(bundle: &Bundle<B>) -> bool {
+    p::stops_in_local(bundle)
 }
 
 /// Whether `o` runs wholly in the address phase (its writes the address phase's, which a pair's second reads).

@@ -662,6 +662,18 @@ pub trait PhoneIo {
 
     // --- the SIM card ------------------------------------------------------------------------------------------------
 
+    /// A number that is another after each change of the memory card in its slot; `None` for an empty slot, or a node without
+    /// one. It counts nothing a machine does: a restored machine's starts again.
+    fn memory_card_changes(&self) -> Option<u64> {
+        None
+    }
+
+    /// The memory card in its slot now, whose file a kept phone has beside its media; `None` as for
+    /// [`PhoneIo::memory_card_changes`]. It shares its sectors with the card in the machine until that writes them.
+    fn memory_card(&self) -> Option<ngfxe_card::Image> {
+        None
+    }
+
     /// What is on the card in the SIM holder now, in the card's own form, which a kept phone saves beside its media;
     /// `None` for an empty holder, or a node without one.
     fn sim_card(&self) -> Option<Vec<u8>> {
@@ -731,6 +743,70 @@ pub trait PhoneIo {
     fn set_switch(&mut self, switch: Switch) -> bool {
         let _ = switch;
         false
+    }
+
+    // --- the translators' caches (not state) -------------------------------------------------------------------------
+
+    /// Gives up its translators with what they made ([`XlatCaches`](crate::xlat::XlatCaches): their blocks, executors
+    /// and code) for another machine of this process or worker; it interprets after. `None` without translators.
+    fn take_xlat_caches(&mut self) -> Option<crate::xlat::XlatCaches> {
+        None
+    }
+
+    /// Takes the translators another machine gave up in place of its own, each block checked by content at its next
+    /// entry and run from there whatever the hot count, the start and the declines say; set as its own were. Given back
+    /// where it takes none (another node's, or no translator here).
+    ///
+    /// # Errors
+    ///
+    /// The caches, given back.
+    fn put_xlat_caches(&mut self, caches: crate::xlat::XlatCaches) -> Result<(), crate::xlat::XlatCaches> {
+        Err(caches)
+    }
+
+    /// Its translators' makings and compiles in flight (none by default).
+    fn xlat_queued(&self) -> usize {
+        0
+    }
+
+    /// Waits up to `budget_us` microseconds for its translators' makings in flight, where they can be waited for
+    /// (natively, each translator's compiler threads; in the browser it takes in what is done and waits for nothing),
+    /// and takes in what is done. Returns the makings still in flight.
+    fn xlat_settle(&mut self, budget_us: u64) -> usize {
+        let _ = budget_us;
+        0
+    }
+
+    /// Its translators keep a record of each block they make from now on, for a store kept between runs (`true`), or
+    /// stop. Nothing by default.
+    fn set_xlat_recording(&mut self, on: bool) {
+        let _ = on;
+    }
+
+    /// How many records its translators hold for a store ([`PhoneIo::xlat_store`]), counted without making them: a host
+    /// writes the store again only when it grew. None by default.
+    fn xlat_records(&self) -> usize {
+        0
+    }
+
+    /// The store of its translators' blocks ([`crate::xlat::store`]) under `key` (the build writing it, the firmware,
+    /// the target): each translator's records of the blocks it holds and kept records of. `None` without translators
+    /// (by default).
+    fn xlat_store(&self, key: &crate::xlat::store::Key) -> Option<Vec<u8>> {
+        let _ = key;
+        None
+    }
+
+    /// Takes a store a node of its kind wrote under `key` ([`PhoneIo::xlat_store`]): each translator's records compiled
+    /// as its processor meets code and checked by content at their first entry.
+    ///
+    /// # Errors
+    ///
+    /// Why it was not taken, in words (another build's, other firmware's, another target's, another kind of phone's,
+    /// damaged or cut short, no translator here): the translators start cold. No translator by default.
+    fn put_xlat_store(&mut self, bytes: &[u8], key: &crate::xlat::store::Key) -> Result<(), &'static str> {
+        let _ = (bytes, key);
+        Err(crate::xlat::store::NO_TRANSLATOR)
     }
 
     // --- the report --------------------------------------------------------------------------------------------------

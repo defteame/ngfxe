@@ -56,6 +56,7 @@ pub const fn trial(t: table::Trial) -> Trial {
     match t {
         table::Trial::NotTrialled => Trial::NotTrialled,
         table::Trial::NotTested => Trial::NotTested,
+        table::Trial::NotFullyTested => Trial::NotFullyTested,
     }
 }
 
@@ -125,5 +126,32 @@ mod tests {
         let ours = serde_json::to_value(support()).unwrap();
         assert_eq!(ours, theirs);
         assert!(!support().models.is_empty());
+    }
+
+    /// The models the gateway lists for the web app's opt-in counts are the phones the apps offer, each by its short
+    /// name (`Nokia 6220` → `6220`): a phone the list leaves out would be counted as `other`.
+    #[test]
+    fn the_gateway_counts_every_phone_offered_by_name() {
+        let contract: serde_json::Value =
+            serde_json::from_str(include_str!("../../../../../hosting/apps/ngfxe-gateway/contract.json")).unwrap();
+        let listed: Vec<&str> = contract["counts"]["models"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|m| m.as_str().unwrap())
+            .collect();
+        let table = support();
+        let mut offered: Vec<&str> = table
+            .models
+            .iter()
+            .map(|m| m.model.strip_prefix("Nokia ").unwrap_or(&m.model))
+            .collect();
+        offered.sort_unstable();
+        offered.dedup();
+        assert_eq!(
+            listed, offered,
+            "counts.models in the gateway's contract.json (left) is the list of phones the apps offer (right); change it \
+             there, then run `cargo xtask gen ts`"
+        );
     }
 }

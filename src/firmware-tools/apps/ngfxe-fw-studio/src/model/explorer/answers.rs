@@ -65,37 +65,12 @@ impl Explorer {
         };
         self.keep_diagnostics(&a.terminal);
         match p {
-            Pending::Open { label, started } => match is_ok(&a.terminal) {
-                Ok(Body::Node(r)) => {
-                    let path = r.path.clone();
-                    if self.roots.iter().any(|x| x == &path) {
-                        self.say(format!("{label} is already open"));
-                    } else {
-                        self.roots.push(path.clone());
-                        self.nodes.insert(path.clone(), NodeState::new((**r).clone()));
-                        self.measuring.insert(path.clone(), started);
-                        self.say(format!("Opened {}", r.name));
-                    }
-                    let link = self
-                        .deep
-                        .iter()
-                        .position(|d| d.file == label)
-                        .map(|k| self.deep.remove(k));
-                    self.expanded.insert(path.clone());
-                    self.ensure_children(&path);
-                    self.ensure_die(&path);
-                    match link.and_then(|l| l.target(&path)) {
-                        Some(target) => self.go_to(&path, &target),
-                        None => self.select(Sel::Node(path)),
-                    }
-                    self.rows_dirty = true;
-                }
-                Ok(_) => {}
-                Err(e) => {
-                    self.deep.retain(|d| d.file != label);
-                    self.say(format!("Cannot open {label}: {}", e.message));
-                }
-            },
+            Pending::Open {
+                label,
+                started,
+                beside,
+                mate,
+            } => self.opened(&a.terminal, label, started, beside, mate),
             Pending::Info(path) => {
                 if let Some(n) = self.nodes.get_mut(&path) {
                     n.info = None;
@@ -186,6 +161,10 @@ impl Explorer {
             }
             Pending::Files(path) => {
                 let Some(n) = self.nodes.get_mut(&path) else { return };
+                // asked again since: another memory of the phone was opened or closed
+                if !matches!(n.files, Fetch::Loading(asked) if asked == id) {
+                    return;
+                }
                 n.files = match is_ok(&a.terminal) {
                     Ok(Body::Files(f)) => Fetch::Done(f.clone()),
                     Ok(_) => Fetch::NotAsked,
@@ -195,6 +174,9 @@ impl Explorer {
             }
             Pending::Records(path) => {
                 let Some(n) = self.nodes.get_mut(&path) else { return };
+                if !matches!(n.records, Fetch::Loading(asked) if asked == id) {
+                    return;
+                }
                 n.records = match is_ok(&a.terminal) {
                     Ok(Body::Records(r)) => Fetch::Done(r.clone()),
                     Ok(_) => Fetch::NotAsked,
@@ -268,7 +250,60 @@ impl Explorer {
                 if is_ok(&a.terminal).is_ok() {
                     self.forget_root(&path);
                     self.say(String::from("Closed"));
+                    self.memories_changed();
                 }
+            }
+        }
+    }
+
+    /// A root opened, or not: kept and chosen (its deep link's node where it came with one), then the phone's other
+    /// memory beside it, `mate`, opened after it; one opened `beside` is kept as it is, and not chosen.
+    fn opened(&mut self, t: &Terminal, label: String, started: f64, beside: bool, mate: Option<String>) {
+        match is_ok(t) {
+            Ok(Body::Node(r)) if beside => {
+                let path = r.path.clone();
+                if !self.roots.iter().any(|x| x == &path) {
+                    self.roots.push(path.clone());
+                    self.nodes.insert(path.clone(), NodeState::new((**r).clone()));
+                    self.say(format!("Opened {} beside it", r.name));
+                    self.memories_changed();
+                    self.rows_dirty = true;
+                }
+            }
+            Ok(Body::Node(r)) => {
+                let path = r.path.clone();
+                if self.roots.iter().any(|x| x == &path) {
+                    self.say(format!("{label} is already open"));
+                } else {
+                    self.roots.push(path.clone());
+                    self.nodes.insert(path.clone(), NodeState::new((**r).clone()));
+                    self.measuring.insert(path.clone(), started);
+                    self.say(format!("Opened {}", r.name));
+                    self.memories_changed();
+                }
+                if let Some(m) = mate {
+                    self.open_beside(&m);
+                }
+                let link = self
+                    .deep
+                    .iter()
+                    .position(|d| d.file == label)
+                    .map(|k| self.deep.remove(k));
+                self.expanded.insert(path.clone());
+                self.ensure_children(&path);
+                self.ensure_die(&path);
+                match link.and_then(|l| l.target(&path)) {
+                    Some(target) => self.go_to(&path, &target),
+                    None => self.select(Sel::Node(path)),
+                }
+                self.rows_dirty = true;
+            }
+            Ok(_) => {}
+            // a memory beside that does not open is no more than not there
+            Err(_) if beside => {}
+            Err(e) => {
+                self.deep.retain(|d| d.file != label);
+                self.say(format!("Cannot open {label}: {}", e.message));
             }
         }
     }

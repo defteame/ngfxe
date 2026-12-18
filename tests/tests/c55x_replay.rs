@@ -39,7 +39,7 @@ use lead3::{LIVE, SOFTWARE, kernel_builds};
 use ngfxe_c55x_ref::model::{Config as RefConfig, Reference};
 use ngfxe_c55x_ref::shared::{Lines, MachineState, Memory, Outcome as RefOutcome, PageModel as RefPage};
 use ngfxe_cpu_c55x::trace::{Kind, NREGS, Outcome, Reader, Record, id};
-use ngfxe_cpu_c55x::vector_address;
+use ngfxe_cpu_c55x::{VectorReturn, vector_address};
 use ngfxe_fw_mcu::dsp::dsp_image;
 use ngfxe_isa_c55x::decode::decode;
 use ngfxe_testkit::golden;
@@ -206,12 +206,14 @@ fn outcome_text(o: RefOutcome) -> String {
     }
 }
 
-/// Replays the LSD1 `trace` (its first `limit` records) on the reference.
-fn replay(trace: &[u8], limit: u64) -> Result<Report, Failed> {
+/// Replays the LSD1 `trace` (its first `limit` records) on the reference, as `build`'s die reads its reset vector
+/// (`lead3::vector_return`).
+fn replay(build: &str, trace: &[u8], limit: u64) -> Result<Report, Failed> {
     let (h, reader) = Reader::open(trace).map_err(|e| fail(format!("{e:?}")))?;
     let mut regs = h.regs;
     let mut cfg = RefConfig::new(RefPage::Lead3Mdp);
     cfg.knobs.intm_window = 5;
+    cfg.knobs.lead3_fast_return = lead3::vector_return(build) == VectorReturn::Fast;
     let mut r = Reference::new(cfg, state_of(&regs), Memory::new(0x4C53_4431));
     // each data word the core wrote, with its last value (`inject`)
     let mut written: BTreeMap<u32, u16> = BTreeMap::new();
@@ -508,7 +510,7 @@ fn isr_replays(build: &'static str, c: &mut Checks) -> Result<(), Failed> {
     c.ok("the boot reached its first idle", b.gate.is_some())?;
     let mut rows = Vec::new();
     let mut failed = Vec::new();
-    let rep = replay(&b.trace, BOOT_PREFIX)?;
+    let rep = replay(build, &b.trace, BOOT_PREFIX)?;
     match judge(c, build, "boot-prefix", &b.trace, &rep) {
         Ok(row) => rows.push(row),
         Err(e) => failed.push(e),
@@ -520,7 +522,7 @@ fn isr_replays(build: &'static str, c: &mut Checks) -> Result<(), Failed> {
         } else {
             lead3::isr(build, &snap, &b.bus, v)
         };
-        let rep = replay(&r.trace, u64::MAX)?;
+        let rep = replay(build, &r.trace, u64::MAX)?;
         match judge(c, build, &format!("isr v{v:02}"), &r.trace, &rep) {
             Ok(row) => rows.push(row),
             Err(e) => failed.push(e),
@@ -538,7 +540,7 @@ fn boot_replay(build: &'static str, c: &mut Checks) -> Result<(), Failed> {
     let img = dsp_image(&nor).map_err(|e| fail(format!("{build}: {e}")))?;
     let b = lead3::boot(build, &nor, img.boot.init.unwrap(), img.boot.main.unwrap());
     c.ok("the boot reached its first idle", b.gate.is_some())?;
-    let rep = replay(&b.trace, u64::MAX)?;
+    let rep = replay(build, &b.trace, u64::MAX)?;
     let row = judge(c, build, "full-boot", &b.trace, &rep)?;
     golden::pin(c, GOLDEN, RECORD, build, &[row], Some("replay full-boot"))
 }
@@ -552,7 +554,7 @@ fn soft_dual_replays(build: &'static str, c: &mut Checks) -> Result<(), Failed> 
     let snap = lead3::snapshot(&mut b.core);
     let mut rows = Vec::new();
     for (what, trace) in soft_dual::traced(build, &snap, &b.bus.inner).map_err(fail)? {
-        let rep = replay(&trace, u64::MAX)?;
+        let rep = replay(build, &trace, u64::MAX)?;
         rows.push(judge(c, build, what, &trace, &rep)?);
     }
     golden::pin(c, GOLDEN, RECORD, build, &rows, Some("replay soft-dual"))
@@ -656,7 +658,7 @@ fn machine_replay(build: &'static str, c: &mut Checks, until: dsp_trace::Until, 
             b.core.instret()
         );
     }
-    let rep = replay(&t.trace, u64::MAX)?;
+    let rep = replay(build, &t.trace, u64::MAX)?;
     let _ = judge(c, build, what, &t.trace, &rep)?;
     c.eq("the machine's DSP replays with 0 divergences", rep.divergences, 0)
 }

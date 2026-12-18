@@ -534,6 +534,62 @@ impl mfi::DbusTarget for Wire {
     }
 }
 
+/// A far end that takes whole 24-bit words: what it heard.
+#[derive(Default)]
+struct Words(Vec<u32>);
+
+impl scu::RfBusTarget for Words {
+    fn transfer(&mut self, addr: u8, bits: u8, data: u32) -> Option<u32> {
+        panic!("a frame with an address field: {addr:02X}, {bits} bits, {data:06X}")
+    }
+
+    fn takes_words(&self) -> bool {
+        true
+    }
+
+    fn word(&mut self, word: u32) {
+        self.0.push(word);
+    }
+}
+
+/// A die that takes whole words hears the same 24 bits by each of the three ways RH-64 7.02 sends them: at once through
+/// the SCU, at a time through its scheduled slot, and from a radio program.
+#[test]
+fn a_whole_word_is_the_same_by_all_three_ways() {
+    let mut f = bench("lle");
+    let mut s = Scu::new(DSP);
+    f.as_dsp(DSP);
+    // the receive word of ARFCN 62, the gain of the AGC's setting 8, the synthesiser's off word, the receiver's mode
+    for w in [0x96_19DCu32, 0xC0_28DA, 0x20_0004, 0x84_0330] {
+        let mut heard = Words::default();
+        let mut wr = |f: &mut Bench, s: &mut Scu, off: u32, v: u32| {
+            f.wr_with(off, 2, v, |a, v, fx| s.write_bus(a, v, fx, &mut heard));
+        };
+        // 25 bits: the word's first three, a 0, its other 21; then the write that starts it
+        wr(&mut f, &mut s, scu::DLR, 24);
+        wr(&mut f, &mut s, scu::LDR, w & 0xFFFF);
+        wr(&mut f, &mut s, scu::HDR, ((w >> 21) << 6) | ((w >> 16) & 0x1F));
+        wr(&mut f, &mut s, scu::AR, 0);
+        // another length is no word
+        wr(&mut f, &mut s, scu::DLR, 15);
+        wr(&mut f, &mut s, scu::AR, 0x0408);
+        assert_eq!(heard.0, [w], "at once");
+
+        f.wr16(&mut s, scu::SCLDR, w & 0xFFFF);
+        f.wr16(&mut s, scu::SCAR, 0x1E00 | (w >> 16));
+        assert_eq!(s.scheduled_word(), Some(w), "at a time");
+
+        let entry = (1 << 31) | (w << 5) | 0x1E;
+        assert_eq!(
+            mfi::fsm::Op::of_words(entry),
+            mfi::fsm::Op::RfWord { word: w },
+            "in a program"
+        );
+    }
+    // a slot never written holds no word
+    assert_eq!(Scu::new(DSP).scheduled_word(), None);
+}
+
 /// The serial units as bus masters (see `ngfxe_ip_upp::scu` and `mfi`): a DSP write of the address register with its
 /// start bit sends the frame (the address field, `DLR + 1` bits of `HDR:LDR`), and a read's answer lands in the data
 /// registers. The idle flag reads 1 throughout. A write without the start bit, or by the MCU, only latches; with

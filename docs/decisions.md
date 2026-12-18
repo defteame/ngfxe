@@ -222,8 +222,8 @@ the phone's own look needs it, for example to show the keypad with its light off
 Its credit then says what was changed and from which picture.
 
 Each picture is named by its package's manifest (`skin.json`) with its credit, its terms, its source and its archive
-copy. Its digest is computed from the file. The guard passes a skin's picture as its row of the assets'
-`ATTRIBUTION.tsv` records it, a row made from the manifest. `cargo xtask skins check` refuses a file in a package's
+copy. Its digest is computed from the file. The guard passes a skin's picture as its entry of the assets'
+`ATTRIBUTION.yaml` records it, an entry made from the manifest. `cargo xtask skins check` refuses a file in a package's
 folder that its manifest does not name, `skin.json` and `README.md` apart.
 
 [`skin-licensed-pictures`](#skin-licensed-pictures) widens this rule.
@@ -268,7 +268,7 @@ the assets' `product-catalog/<generation>/<folder>/`, each:
 
 - recorded in its folder's `facts.yaml` with its digest, size, source and archive copy;
 - within the zone's size cap;
-- a row of the assets' `ATTRIBUTION.tsv`, published with their notice.
+- an entry of the assets' `ATTRIBUTION.yaml`, published with their notice.
 
 ## `catalog-originals-kept-out`
 
@@ -286,8 +286,10 @@ silent:
 - an echo test;
 - a microphone sound.
 
-Each file of a sound is recorded in `modules/ngfxe-assets/sounds/sounds.json` with its digest. The guard refuses any
-other file there but the manifest, `CREDITS.md` and `README.md`.
+The manifest `modules/ngfxe-assets/sounds/sounds.yaml` records each sound file and its digest. The guard allows
+the listed files, the manifest, `CREDITS.md`, `README.md` and earlier sets under `sounds/history/`. Each earlier
+set is kept as its identity's JSON, named by its SHA-256. A set that only adds files can play replay logs naming the
+earlier set. Changing or dropping a file breaks that compatibility. The reader names the old set when refusing its log.
 
 ## `sound-licences`
 
@@ -318,6 +320,13 @@ The device content is what ngfxe provides to the phones that comes neither from 
 is first the software that Nokia's accessories brought into the phones, the covers' and shells' applications.
 
 The device content is kept as archived, byte for byte, in the assets repository
-(`modules/ngfxe-assets/device-content/`, a folder for each kind). Each file is a row of its `catalogue.tsv`, with its
-kind's folder, its size and SHA-256, and a row of the assets' `ATTRIBUTION.tsv`, published with the notice. The guard
-passes such a file only as its catalogue records it, in its kind's folder.
+(`modules/ngfxe-assets/device-content/`, a folder for each kind). Each file is named by the record of its folder (an
+application's `app.yaml`, a cover's `cover.yaml`) with its size and SHA-256, and is an entry of the assets'
+`ATTRIBUTION.yaml`, published with the notice. The guard passes such a file only as the record of its folder names it.
+
+## `synthetic-test-media`
+
+The real-time suite's pictures, sounds and clips in `modules/ngfxe-assets/test-media/` come from synthetic
+sources. The project's Mozilla Public License 2.0 covers them. Each entry of `test-media.yaml` gives the file's
+size, SHA-256, licence and the line of the folder's README that reproduces it. The guard checks the files against
+those entries. They have no entries in the assets' `ATTRIBUTION.yaml`.

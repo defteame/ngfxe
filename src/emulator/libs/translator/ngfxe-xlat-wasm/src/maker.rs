@@ -127,7 +127,34 @@ pub fn answer<G: Wire>(bytes: &[u8], reasons: &mut Reasons) -> Got<(Made<G::Bloc
     let code = i.bytes()?.to_vec();
     let nvars = i.u32()?;
     let unit = i.u8()?;
-    Ok((made, Some(Frag { code, nvars, unit })))
+    // whether its code calls the coprocessor: its block's, which crossed whole
+    #[cfg(feature = "copr")]
+    let copr = match &made {
+        Made::Block(b, _) => crate::lower::calls_copr::<G>(b.func()),
+        _ => false,
+    };
+    // whether it calls the long far read, a bundle's waits and a far write: as its block's
+    let (far2, waits, far_write) = match &made {
+        Made::Block(b, _) => (
+            crate::lower::calls_far2(b.func()),
+            crate::lower::calls_waits(b.func()),
+            crate::lower::calls_far_write(b.func()),
+        ),
+        _ => (false, false, false),
+    };
+    Ok((
+        made,
+        Some(Frag {
+            code,
+            nvars,
+            unit,
+            #[cfg(feature = "copr")]
+            copr,
+            far2,
+            waits,
+            far_write,
+        }),
+    ))
 }
 
 #[cfg(test)]

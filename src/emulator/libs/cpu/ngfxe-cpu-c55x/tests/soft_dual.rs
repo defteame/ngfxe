@@ -350,21 +350,51 @@ fn an_address_phase_first_and_a_memory_second() {
 }
 
 #[test]
-fn an_mmr_through_a_dual_operand_stops() {
-    // MOV *AR2, AC0 || MOV *AR3, AC1 with the Ymem or the Xmem at an MMR's offset: which bus a soft-dual operand takes
-    // is open (L3-SD-UNDECIDED (8)), so both stop
+fn the_first_members_word_read_reaches_an_mmr() {
+    // MOV *AR0, AC0 || MOV AR4, *AR2 with AR0 at AC2L's offset (the A-DSP's video player reads AC2L so, its dither's
+    // state, at 0x8410A6): both readings of the buses give the Xmem read the D bus, which reaches the MMRs
+    // (L3-SD-XMEM-MMR); under the Lead3 the MMRs are every main data page's first 96 words
     let p = encode_memory(
         &enc(MOV_SMEM_DST, &[(b'D', 0)]),
-        &enc(MOV_SMEM_DST, &[(b'D', 1)]),
+        &enc(MOV_SRC_SMEM, &[(b'S', arc(4))]),
+        xy(0, 0),
         xy(2, 0),
-        xy(3, 0),
     )
     .unwrap();
-    for (a2, a3) in [(0x0100, 0x0012), (0x0012, 0x0100)] {
+    let (mut c, mut bus) = core(Config::lead3(), &program(&p));
+    let r = c.regs_mut();
+    r.mdp05 = 0x05;
+    (r.ar[0], r.ar[2], r.ar[4]) = (0x0024, 0x0100, 0x0ABC);
+    r.ac[2] = 0x00_1234_0567;
+    step(&mut c, &mut bus);
+    assert_eq!(c.regs().ac[0], 0x0567, "AC2L, through its MMR");
+    assert_eq!(bus.writes, [(0x05_0100, 0x0ABC)]);
+    assert!(bus.reads.is_empty(), "no memory read: the word is the register's");
+}
+
+#[test]
+fn an_mmr_through_the_other_operands_stops() {
+    // the buses the evidence leaves open stop (L3-SD-UNDECIDED (8)): the Ymem at an MMR's offset (read, the C bus,
+    // which reaches none under revision 2; or written), the Xmem written there (the E bus by US 6,658,578, the F bus,
+    // which reaches none, by revision 2's dual writes), and a long word through the Xmem (a long read takes the C bus
+    // too)
+    let packets = [
+        // MOV *AR2, AC0 || MOV *AR3, AC1, the Ymem at an MMR
+        (MOV_SMEM_DST, (b'D', 0), MOV_SMEM_DST, (b'D', 1), (0x0100, 0x0012)),
+        // MOV AC0, *AR2 || MOV AC1, *AR3, the Ymem at an MMR
+        (MOV_SRC_SMEM, (b'S', 0), MOV_SRC_SMEM, (b'S', 1), (0x0100, 0x0012)),
+        // the same, the Xmem at an MMR
+        (MOV_SRC_SMEM, (b'S', 0), MOV_SRC_SMEM, (b'S', 1), (0x0012, 0x0100)),
+        // MOV dbl(*AR2), AC0 || MOV AC1, *AR3, the Xmem at an MMR
+        (MOV_DBL_AC, (b'd', 0), MOV_SRC_SMEM, (b'S', 1), (0x0024, 0x0100)),
+    ];
+    for (i, (a, fa, b, fb, (a2, a3))) in packets.into_iter().enumerate() {
+        let p = encode_memory(&enc(a, &[fa]), &enc(b, &[fb]), xy(2, 0), xy(3, 0)).unwrap();
         let (mut c, mut bus) = core(Config::lead3(), &program(&p));
         c.regs_mut().mdp05 = 0x05;
         (c.regs_mut().ar[2], c.regs_mut().ar[3]) = (a2, a3);
-        assert!(matches!(stop(&mut c, &mut bus), Stop::Invalid(_)));
+        assert!(matches!(stop(&mut c, &mut bus), Stop::Invalid(_)), "packet {i}");
+        assert!(bus.writes.is_empty(), "packet {i}: nothing written");
     }
 }
 

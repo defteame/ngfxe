@@ -31,7 +31,9 @@ import { allowedBy, dspOfferOf } from "../../model/library/models";
 import { revisionsFor, revisionWords } from "../../model/library/revisions";
 import { DEFAULT_DSP } from "../../model/options/dsp";
 import { checkOptions } from "../../model/options/options";
+import { NEW_CARD_DEFAULT } from "../../model/files/memoryCard";
 import { changedSections, newDefaults } from "../../model/options/summary";
+import { hostCan } from "../../store/can";
 import { useApp, useAppStore } from "../../store/context";
 import { forNewPhone, imageOf, revisionsOf } from "../../store/phones";
 import { panelOf } from "../../store/store";
@@ -118,6 +120,7 @@ export function NewPhoneDialog() {
   const offer = useApp((s) => dspOfferOf(s, s.flow.image));
   const face = panel?.face ?? null;
   const host = useSummaryHost(face);
+  const asks = useApp((s) => hostCan(s, "host_dialogs"));
   const revision = useRevision();
   const id = useId();
   const name = useRef<HTMLInputElement>(null);
@@ -127,7 +130,10 @@ export function NewPhoneDialog() {
   // a new phone's defaults: LLE, the phone's own DSP code (never the page's running module, nor the last phone's),
   // unless the image's build does not offer it (then its first)
   const defaults = { ...newDefaults(face), dsp: allowedBy(offer, DEFAULT_DSP) };
-  const changed = changedSections(draft, f.dsp, defaults, host).size > 0;
+  // the card it starts with too, where it has a slot for one
+  const changed =
+    changedSections(draft, f.dsp, defaults, host).size > 0 ||
+    (panel?.face?.card_slot === true && f.card !== NEW_CARD_DEFAULT);
   const why = f.name.trim() === "" ? "Name needed" : f.image === null ? "No flash image" : checkOptions(draft);
   // a failed start: its words in sight at the body's end
   useEffect(() => {
@@ -205,7 +211,7 @@ export function NewPhoneDialog() {
                     aria-describedby={changed ? undefined : `${id}-defaults`}
                     onClick={() => {
                       act().setDraft(forNewPhone(act(), defaults.options, f.board));
-                      act().setFlow({ dsp: defaults.dsp });
+                      act().setFlow({ dsp: defaults.dsp, card: NEW_CARD_DEFAULT, cardFiles: [] });
                     }}
                   >
                     <RotateCcwIcon /> Reset to defaults
@@ -226,6 +232,15 @@ export function NewPhoneDialog() {
                 face={face}
                 image={f.image}
                 revision={image ? revision : undefined}
+                card={{
+                  kind: "new",
+                  choice: f.card,
+                  files: f.cardFiles,
+                  asks,
+                  onChange: (card, cardFiles) => {
+                    act().setFlow({ card, cardFiles });
+                  },
+                }}
               />
             </div>
             {f.error !== null ? (

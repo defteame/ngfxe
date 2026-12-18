@@ -53,6 +53,7 @@ pub mod snapshot;
 pub(crate) mod sounds;
 pub mod surface;
 pub mod trace;
+mod xlat;
 
 pub use api::{Finish, GuestDuration, OpenError, RunStop, Status};
 pub use identity::{IdentityFacts, fold_mode, identity_list, mode_identities};
@@ -66,13 +67,16 @@ pub use ngfxe_assembly::{behaviour, board_behaviour};
 pub fn behaviour_of_board(id: &str) -> Option<u32> {
     ngfxe_catalogue::CATALOGUE.board(id).and_then(board_behaviour)
 }
-pub use inputs::{CoverSuiteFiles, Input, InputError, InputWhy, SessionInputs};
+pub use inputs::{CoverSuiteFiles, Input, InputError, InputWhy, SessionInputs, XlatSlot, XlatStore};
 pub use live::LiveStatus;
 /// Makes LLE mode's DSP translator on a second worker in the browser (feature `xlat-wasm`).
 #[cfg(all(feature = "xlat-wasm", target_arch = "wasm32", target_os = "unknown"))]
 pub use ngfxe_assembly::XlatMaker;
-/// How a build takes the operator's settings over the air ([`Session::settings_ota`]).
-pub use ngfxe_desc::content::SettingsOta;
+/// How a build takes the operator's settings over the air ([`Session::settings_ota`]), and the note it shows for them
+/// ([`Session::settings_note`]).
+pub use ngfxe_desc::content::{SettingsNote, SettingsOta};
+/// A machine's translators carried to a later session of this process or worker ([`SessionInputs::xlat_caches`]).
+pub use ngfxe_emu_core::XlatCaches;
 /// The frontend's way to start a thread ([`SessionInputs::spawn`]).
 pub use ngfxe_emu_core::build::{Job, Spawner};
 /// A message the scripted PC on the FBUS cable received from the phone ([`Session::drain_fbus_received`]).
@@ -81,6 +85,10 @@ pub use ngfxe_emu_script::fbus::FbusReceived;
 /// reads it ([`cnum`]).
 pub use ngfxe_emu_spec::{cnum, spec};
 pub use session::{AUDIO_RATE, Frame, Session, snap_path};
+/// A built-in sound's answer checked against the SHA-256 the machine named, as the session checks a frontend's
+/// (`Command::SoundAnswer`): the content to give the machine (`PhoneIo::sound_supply`), for a tool that runs the machine
+/// out of its session (`Session::into_assembled`).
+pub use sounds::content as sound_content;
 pub use surface::Inspector;
 
 /// The machine-behaviour number of the reference boards (the UPP node's): what a reader with no board in hand judges
@@ -88,11 +96,16 @@ pub use surface::Inspector;
 pub const MACHINE_BEHAVIOUR: u32 = ngfxe_assembly::BEHAVIOUR_OF_RECORD;
 
 // Every type a session thread or a worker takes or gives is `Send` and `Sync`. `Session: Send` is asserted in
-// `session.rs`.
+// `session.rs`. The inputs natively only: on wasm32 the translators they may carry hold the engine's handles in the
+// worker's one thread (`ngfxe_emu_core::xlat`), and the inputs are made and used there.
+#[cfg(not(target_arch = "wasm32"))]
+const _: () = {
+    const fn send_sync<T: Send + Sync>() {}
+    send_sync::<SessionInputs>();
+};
 const _: () = {
     const fn send_sync<T: Send + Sync>() {}
     send_sync::<SessionOptions>();
-    send_sync::<SessionInputs>();
     send_sync::<Command>();
     send_sync::<Event>();
     send_sync::<Status>();

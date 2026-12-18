@@ -213,7 +213,7 @@ const Key = memo(function Key({
     <g
       className={styles.dkey}
       role="button"
-      aria-label={keyName(name)}
+      aria-label={keyName(name, face)}
       aria-pressed={down}
       data-key={name}
       data-kind={k.kind}
@@ -435,7 +435,7 @@ export function DrawnPhone({ presenter, scene, index, status }: ItemProps) {
               u={d.u}
               nav={d.nav}
               down={keyDown(status, k.key) || ui.held.has(k.key)}
-              tip={k.kind === "side" ? sideTip(name, bindings?.[name] ?? []) : null}
+              tip={k.kind === "side" ? sideTip(name, bindings?.[name] ?? [], face) : null}
               grid={grid}
             />
           );

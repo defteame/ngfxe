@@ -20,7 +20,7 @@ async function phone(): Promise<Harness> {
 }
 
 describe("the sound's queue, set in the Status section", () => {
-  it("offers off, 0.4, 0.8, 1.5 and 2 s, the browser's 1.5 s chosen, its cost beside it", async () => {
+  it("offers off, adaptive, 0.4, 0.8, 1.5 and 2 s, the browser's 1.5 s chosen, its cost beside it", async () => {
     await phone();
     const select = await screen.findByRole("combobox", { name: "Sound buffer" });
     expect(
@@ -29,6 +29,7 @@ describe("the sound's queue, set in the Status section", () => {
         .map((o) => [o.getAttribute("value"), o.textContent]),
     ).toEqual([
       ["0", "Off"],
+      ["adaptive", "Adaptive"],
       ["400", "0.4 s"],
       ["800", "0.8 s"],
       ["1500", "1.5 s"],
@@ -52,5 +53,11 @@ describe("the sound's queue, set in the Status section", () => {
     expect(h.store.getState().audioQueue).toBe(800);
     expect(h.deps.stored.get("ngfxe.audioQueue")).toBe("800");
     expect(said).toHaveBeenLastCalledWith(800);
+    // adaptive: kept as its word, given the core as the cushion it arms, adaptive
+    await user.selectOptions(select, "Adaptive");
+    expect(h.store.getState().audioQueue).toBe("adaptive");
+    expect(h.deps.stored.get("ngfxe.audioQueue")).toBe("adaptive");
+    expect(said).toHaveBeenLastCalledWith(1500, undefined, true);
+    expect(select).toHaveValue("adaptive");
   });
 });

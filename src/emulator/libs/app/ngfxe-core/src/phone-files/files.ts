@@ -4,6 +4,7 @@
 // the browser). What either says arrives as the core's events (`files`, `files_saving`).
 
 import type { Capability, Command, Event, FileGroup, FilesSaved, PersonalData } from "../generated/protocol.ts";
+import type { CardChange, NewMemoryCard } from "./messages.ts";
 
 /** What *Export all content…* takes. */
 export interface FilesExport {
@@ -30,6 +31,11 @@ export interface PhoneFilesHost {
   picture?(key: string, id: string): Promise<Blob>;
   save(key: string, ids: readonly string[], personal?: PersonalData): Promise<FilesSaved>;
   export(key: string, what: FilesExport): Promise<FilesSaved>;
+  /** A memory card's file, where this side makes one: the desktop's host does it itself. */
+  newCard?(card: NewMemoryCard): Promise<Blob>;
+  /** A memory card's file changed as a card reader changes it, where this side changes one: the desktop's core does it
+   *  itself. */
+  changeCard?(card: Blob, change: CardChange): Promise<Blob>;
   /** What tells a phone's pre-built files is made and kept now, the phone just made (nothing where the host does it). */
   prepare(key: string): void;
   /** The core is gone: every reader ended, every request refused with `why`. */

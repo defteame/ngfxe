@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ngfxe.com/schemas/ngfxe.device-content.app-1.schema.json",
+  "title": "ngfxe device content: an application's record, version 1",
+  "description": "An application's record, app.yaml in its folder of the assets repository's device content (device-content/<kind>/<cover>/apps/<app>/, modules/ngfxe-assets/ in ngfxe): where its files were found, each file archived byte for byte in the folder's original/, the attributes of its JADs, what was read of it. Each file is a member of the download its source names, at <url>!/<name>. Written in ngfxe's YAML subset; this schema holds the YAML read as JSON. `cargo xtask assets attribution --check` holds the record to further rules: its slug and accessory its folders' names, its text in its canonical form, every file of its original/ folder named here with its size. Unknown fields are refused everywhere.",
+  "$ref": "#/$defs/app",
+  "$defs": {
+    "app": {
+      "type": "object",
+      "description": "The application.",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "slug",
+        "accessory",
+        "role",
+        "vendor",
+        "version",
+        "retrieved",
+        "source",
+        "files",
+        "jad_shared",
+        "facts"
+      ],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "description": "The JAD's MIDlet-Name." },
+        "slug": { "$ref": "#/$defs/slug", "description": "Its folder's name, a short slug of its name." },
+        "accessory": { "$ref": "#/$defs/slug", "description": "Its cover's folder's name." },
+        "role": { "enum": ["cover-browser", "application", "game"], "description": "What it is to the cover." },
+        "vendor": { "type": "string", "minLength": 1, "description": "The JAD's MIDlet-Vendor: whose it is." },
+        "version": { "type": "string", "minLength": 1, "description": "The JAD's MIDlet-Version." },
+        "retrieved": { "$ref": "#/$defs/date", "description": "The day its files were fetched." },
+        "source": { "$ref": "#/$defs/source" },
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/file" },
+          "description": "Each file, as found."
+        },
+        "jad_shared": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/attribute" },
+          "description": "The attributes all its JADs share, verbatim, in their order."
+        },
+        "facts": { "$ref": "#/$defs/facts" }
+      }
+    },
+    "source": {
+      "type": "object",
+      "description": "Where its files were found.",
+      "additionalProperties": false,
+      "required": ["url", "archived_url", "how_found"],
+      "properties": {
+        "url": { "type": "string", "minLength": 1, "description": "The download that holds its files." },
+        "archived_url": {
+          "type": ["string", "null"],
+          "description": "The archive's copy of the download, with its timestamp, or null where there is none."
+        },
+        "how_found": { "type": "string", "minLength": 1, "description": "The search, in a sentence." }
+      }
+    },
+    "file": {
+      "type": "object",
+      "description": "A file, archived byte for byte in the folder's original/.",
+      "additionalProperties": false,
+      "required": ["name", "kind", "size", "sha256"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[^/\\\\]+$",
+          "description": "Its name in original/ and in the download, with no folder in it."
+        },
+        "kind": { "enum": ["jad", "jar", "other"], "description": "What it is." },
+        "size": { "type": "integer", "minimum": 0, "description": "Its size in bytes." },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "Its SHA-256, in lower-case hex." },
+        "jad_own": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/attribute" },
+          "description": "A JAD's attributes of its own, verbatim, in their order; the others are in jad_shared."
+        }
+      }
+    },
+    "attribute": {
+      "type": "object",
+      "description": "A JAD's attribute, as written in it.",
+      "additionalProperties": false,
+      "required": ["name", "value"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "description": "Its name." },
+        "value": { "type": "string", "description": "Its value." }
+      }
+    },
+    "facts": {
+      "type": "object",
+      "description": "What was read of it, each statement with its evidence tag.",
+      "additionalProperties": false,
+      "required": ["signed", "certificate", "lcif", "notes"],
+      "properties": {
+        "signed": { "type": "boolean", "description": "Whether its JADs are signed." },
+        "certificate": { "type": "string", "description": "Its certificate, as read." },
+        "lcif": { "type": "string", "description": "What it does over the cover's connection (lcif)." },
+        "notes": { "type": "string", "description": "What else was read." }
+      }
+    },
+    "slug": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "date": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }
+  }
+}

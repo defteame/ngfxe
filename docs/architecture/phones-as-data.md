@@ -96,7 +96,7 @@ is classified. The test also checks that every fact cites a source or says why i
 
 `ngfxe-parts` holds the parts boards fit, never products:
 
-- the UPP8M and TIKU die revisions;
+- the UPP8M, UPP2M and TIKU die revisions;
 - the UEM power chips;
 - memories (NOR, RAM, combined chips, NAND);
 - panels;
@@ -158,6 +158,7 @@ stand-in nothing measures. A rule there names its source.
 | Nokia 7250i, NHL-4JX | `nhl4jx-1040`, `nhl4jx-1455`, `nhl4jx-1465` | MCU 05.41 (Verified) | `dct4` | `nhl-4jx/green` |
 | Nokia 3100, RH-19 | `rh19-2701` | MCU 06.31, 03.10 (Verified) | `dct4-areas` | `rh-19/blue` |
 | Nokia 8310, NHM-7 | `nhm7-0801` | MCU 06.20 (Verified) | `dct4-ppm` | `nhm-7/blue` |
+| Nokia 6020, RM-30 | `rm30-r1` | MCU 05.22 (Verified); 03.52 (Bringup) | `dct4-image` | `rm-30/graphite` |
 | Nokia 6230, RH-12 (`tiku`) | `rh12-0660`, `rh12-0700`, `rh12-0720` | eleven, MCU 03.14 to 05.50 (Bringup) | `dct4-tiku` | `rh-12/graphite` |
 
 A phone can be held back from the apps until it is verified at real time: its product is listed in
@@ -221,8 +222,8 @@ A build of a modelled product that no product file lists still resolves and runs
 A die is a build and a variant laid on a board: the factory-fresh flash image a phone starts from, `final.nor`. Its id
 is the build's id, with the variant's slug for a variant other than the reference one, and `-bare` for a die laid
 without a product file (`ngfxe_catalogue::ids`). Where a build's reference die is itself laid without one (the 3220's
-06.22, the 5140's 03.17, the 3100's 03.10, the 8310's 06.20, the 6230's 05.50), that die keeps the build's id, with no
-`-bare`.
+06.22, the 5140's 03.17, the 3100's 03.10, the 8310's 06.20, the 6020's 05.22 and 03.52, the 6230's 05.50), that die
+keeps the build's id, with no `-bare`.
 
 ### The factory
 
@@ -237,7 +238,12 @@ which boots and factory commands the phone is run through, each stage an emulato
 | `dct4-image` | packages whose image puts its content at an address of its own: lays everything where the image's layout says, then sets the factory state the same way |
 | `dct4-areas` | `dct4` for packages whose containers place the flash areas elsewhere |
 | `dct4-ppm` | packages of early phones, which hold a main image and language packs and no content (the 8310's): lays the image and one language pack where their containers say, the pack deciphered with the image's key. The phone formats its permanent memory in its first start, and the factory state is set the same way |
+| `dct4-s30` | Series 30 packages (the 2300's): the lay of `dct4-ppm`, then the full factory set, as the package asks |
 | `dct4-tiku` | a TIKU build (the 6230's): the package's own first boot, both DSPs on their own code. The phone formats its erased NAND, unpacks the content pack from the flash window over the FBUS cable's request, gets the language pack over the window and a full factory set; `ngfxe factory build <build>` makes it with the feature `tiku` |
+
+After the factory state is set, the factory writes ngfxe's own settings on the die (`BuildPins::settings`), each
+record written again as the phone writes it: the new copy at the free end of a page, the old one marked as replaced.
+There is one so far, Auto-update of date and time On, where Nokia's phones left the factory with it Off.
 
 The die goes into `NGFXE_CACHE/dies/<die id>/r<N>/` as `final.nor`, beside `stamp.json`. The stamp holds the recipe,
 the inputs' SHA-256s, the procedure's revision and the behaviour number, which key the cache. Where the factory booted

@@ -11,6 +11,7 @@ import type {
   ContentView,
   DragGuess,
   FilesDeleted,
+  FolderHeld,
   FilesDeleting,
   FilesExport,
   FilesSaved,
@@ -32,10 +33,16 @@ import type {
   ProbeResult,
   RelayHealth,
   StorageUse,
+  MadeCard,
+  NewMemoryCard,
 } from "@ngfxe/core";
 import type { Decoder, FileView } from "@ngfxe/preview";
 
 export type {
+  CardFrom,
+  CardSlot,
+  MadeCard,
+  NewMemoryCard,
   BatteryChoice,
   BuildProgress,
   BuildSupport,
@@ -94,7 +101,9 @@ export type {
   PhoneCard,
   PhoneFile,
   PhoneFolder,
+  FolderHeld,
   RevisionSupport,
+  Space,
   SnapshotInfo,
   Support,
   Capability,
@@ -350,9 +359,9 @@ export interface CoreInfo {
   /** What the host could do but cannot now, and why (the internet through this computer without a relay, or without the
    *  site's access code): the app shows the option disabled with the reason. */
   unavailable: readonly Unavailable[];
-  /** How much sound the host queues before it plays, milliseconds (`host_audio`: the desktop's `audio.toml`); null
-   *  where the page keeps its own (per browser). */
-  audioQueue: number | null;
+  /** How much sound the host queues before it plays, milliseconds, or "adaptive" (`host_audio`: the desktop's
+   *  `audio.toml`); null where the page keeps its own (per browser). */
+  audioQueue: number | "adaptive" | null;
 }
 
 /** What the core tells the app, by event name. */
@@ -393,6 +402,9 @@ export interface CoreEvents {
   /** Files dragged over the host's window (the desktop's shell, whose own drop handling hides the page's drag events):
    *  what their drop would do, or null once they left or were dropped. */
   drag: DragGuess | null;
+  /** Files dropped onto the host's window while a folder of the memory card is shown, kept by the host for `cardAdd`: the
+   *  folder. */
+  cardFiles: { folder: FolderHeld };
   /** The host's window was asked to close while a phone runs (the desktop's close button): the app asks as Stop asks,
    *  and closes the window (`closeWindow`) once the phone has stopped. */
   closeAsked: null;
@@ -513,6 +525,17 @@ export interface Core extends CoreAsIs, CoreWhereHad {
   /** `NgfxeCore.saveText`: a text file the page made where the host's save dialog says (`host_dialogs`): where it
    *  went, null when the dialog was cancelled; rejects with why. None where the host has no dialogs. */
   saveText?(name: string, text: string): Promise<string | null>;
+  /** `NgfxeCore.makeCard`, `insertCard`, `takeOutCard`, `saveCard`: a phone's memory card. Absent where no phone has a slot (the
+   *  demo). */
+  makeCard?: (card: NewMemoryCard) => Promise<MadeCard | null>;
+  insertCard?: (key: string, card: MadeCard, replace: boolean) => Promise<void>;
+  takeOutCard?: (key: string, replace: boolean) => Promise<void>;
+  saveCard?: (key: string, name: string) => Promise<void>;
+  /** `NgfxeCore.pickCardFiles`, `cardAdd`, `cardDelete`: the files on the memory card of a phone that does not run, changed as a
+   *  card reader changes them. */
+  pickCardFiles?: () => Promise<boolean>;
+  cardAdd?: (key: string, folder: PhoneFolder, files: readonly File[]) => Promise<void>;
+  cardDelete?: (key: string, files: readonly PhoneFile[]) => Promise<void>;
   /** The DSP every phone this core powers on runs with (`NgfxeCore.dsp`). */
   dsp(): DspMode;
   /** Runs every phone from now on with this DSP (the launcher's choice, with no phone running): the machine's core
@@ -537,12 +560,18 @@ export interface Core extends CoreAsIs, CoreWhereHad {
    *  display as not drawn. */
   attachSubDisplay?(display: number, canvas: HTMLCanvasElement): () => void;
   /** The screen's scale, screen pixels per phone pixel; and of a monochrome display's glass, how many screen pixels on
-   *  every side the core draws round its cells (`glassMargin`; none by default), and whether its pixels are flat
-   *  (`plain`; by default as they look on the glass). */
-  displayScale(scale: number, margin?: number, plain?: boolean): void;
+   *  every side the core draws round its cells (`glassMargin`; none by default), whether its pixels are flat (`plain`;
+   *  by default as they look on the glass), and where they aren't how strongly that shows, percent of the display's own
+   *  (`strength`; 100 by default). */
+  displayScale(scale: number, margin?: number, plain?: boolean, strength?: number): void;
   /** `NgfxeCore.attachAudio`: its sink, or null where the page plays none of the core's sound (the desktop's host plays
    *  it; the demo has none). */
-  attachAudio(context: AudioContext, queueMs: number, destination?: AudioNode): Promise<AudioNode | null>;
+  attachAudio(
+    context: AudioContext,
+    queueMs: number,
+    destination?: AudioNode,
+    adaptive?: boolean,
+  ): Promise<AudioNode | null>;
   /** `NgfxeCore.attachCamera`, the page's stream by its name. */
   attachCamera(stream: MediaStream, name: string): Promise<LiveAttached>;
   /** `NgfxeCore.attachMic`, the page's stream by its name, in `context` (null: one of its own). */
@@ -634,6 +663,9 @@ export interface Core extends CoreAsIs, CoreWhereHad {
   /** Deletes everything the core keeps (`NgfxeCore.clearData`; refused while a phone runs: `use.busy`), then in a
    *  browser what the page keeps; the page loads again after (`StorageReport.reload`). */
   clearData(): Promise<StorageReport>;
+  /** Clears the start-up cache (`NgfxeCore.clearCache`; a running phone runs on); resolves with what is kept
+   *  after. */
+  clearCache(): Promise<StorageReport>;
 }
 
 /** What the page reads of the browser itself (none in the desktop app). */

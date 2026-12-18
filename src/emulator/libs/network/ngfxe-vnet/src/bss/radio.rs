@@ -22,6 +22,9 @@ impl AirL2 for Vnet {
 
     fn clock(&mut self, now: u64) -> AirClock {
         let k = now / self.ticks_per_frame;
+        if self.run_from.is_none() {
+            self.run_from = Some(self.now); // the run's first reading: 0, or the clock a snapshot restored
+        }
         if now > self.now {
             self.now = now; // the network's own clock
         }

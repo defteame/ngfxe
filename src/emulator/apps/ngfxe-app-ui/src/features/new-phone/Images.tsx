@@ -5,8 +5,9 @@
 // - line 1: version, date and source badge (*Registry*, *Built from firmware*, *Imported*), in that order at every
 //   width; the version as the factory spells it (`V 04.07`), the phone's own spelling in its tooltip where that is
 //   another (*The phone calls it V a4.07*);
-// - line 2: hardware revision, variant if any, size; a registry image not here yet ends it with *6.1 MB to download*,
-//   an update with *update available* (on a line of their own on a narrow row);
+// - line 2: hardware revision, what a model of two flash memories brought (*NOR and NAND*, *NOR only*), variant if
+//   any, size (its NAND's with it); a registry image not here yet ends it with *6.1 MB to download*, an update with
+//   *update available* (on a line of their own on a narrow row);
 // - one outline button per row: Start on an image here, Download and start on a registry image not here yet (its words
 //   the only mark of an image not here). It opens the new phone's dialog; an image not here is downloaded first, in the
 //   row (the button shows progress, a thin bar runs along the row's foot, an × cancels); cancelled, the row is as it
@@ -32,26 +33,34 @@ import {
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "@ngfxe/ui-kit/components/button";
+import { keepDesignators } from "@ngfxe/ui-kit/components/designators";
 import { Callout, Progress, Spinner } from "@ngfxe/ui-kit/components/form";
 import { Empty } from "@ngfxe/ui-kit/components/empty";
 import { ActionList, ActionRow, RowIconButton } from "@ngfxe/ui-kit/components/list";
-import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ngfxe/ui-kit/components/menu";
+import { Menu, MenuContent, MenuItem, MenuItemText, MenuTrigger } from "@ngfxe/ui-kit/components/menu";
 import { Tip } from "@ngfxe/ui-kit/components/tooltip";
 import { formatBytes, formatSize } from "@ngfxe/ui-kit/format";
 import type { ImageCard } from "../../core/types";
 import { firmwareOf, unbroken } from "../../model/library/models";
-import { imageEntries, versionOf, type ImageEntry, type ImageKind } from "../../model/library/images";
+import {
+  imageEntries,
+  memoriesOf,
+  versionOf,
+  withMedia,
+  type ImageEntry,
+  type ImageKind,
+} from "../../model/library/images";
 import { trialWords } from "../../model/library/variants";
 import { registryWords, updateWords } from "../../model/library/readyMadeWords";
 import { refusalWords } from "../../model/library/words";
 import { useShellLayout } from "../../shared/layout/ShellProvider";
-import { exportImageWords } from "../../store/can";
+import { exportImageWords, exportNotYet } from "../../store/can";
 import { useApp, useAppStore } from "../../store/context";
 import { revisionsOf } from "../../store/phones";
+import { imageSize } from "../../store/premade";
 import { useReadyMade } from "./useReadyMade";
 
 const NO_IMAGES: ImageCard[] = [];
-const NO_KEYS: readonly string[] = [];
 
 /** Each kind's word (one neutral badge for the three: a source is no state). */
 const KINDS: Record<ImageKind, string> = {
@@ -69,10 +78,21 @@ function KindBadge({ kind, tip }: { kind: ImageKind; tip?: string | null }) {
   );
 }
 
-/** How long a row just added stays highlighted, ms. */
+/** How long a row just added or changed stays highlighted, ms. */
 const HIGHLIGHT_MS = 2400;
 
-function ImageRow({ e, product, added }: { e: ImageEntry; product: string; added: boolean }) {
+/** A row of the list; `added`: the last import, where it brought or changed this row's image (null otherwise). */
+function ImageRow({
+  e,
+  product,
+  model,
+  added,
+}: {
+  e: ImageEntry;
+  product: string;
+  model: string;
+  added: object | null;
+}) {
   const store = useAppStore();
   const act = store.getState;
   const ready = e.ready;
@@ -96,7 +116,11 @@ function ImageRow({ e, product, added }: { e: ImageEntry; product: string; added
   const hwid = revision !== null ? revision.name : (row?.revision ?? image?.revision ?? "");
   const variant = image?.variant ?? null;
   const why = image?.why ?? null;
-  const size = image && here ? image.size : (row?.size ?? image?.size ?? 0);
+  const kept = useApp((s) => (image && here ? imageSize(s, image) : null));
+  // a kept image's NAND with it, where it came with it (the 6230's two flash memories)
+  const size = kept !== null ? withMedia(kept, image) : (row?.size ?? image?.size ?? 0);
+  const memories = image && here ? memoriesOf(image) : null;
+  const noFile = exportNotYet(product, model);
   const label = `${e.version}${e.date !== "" ? ` (${e.date})` : ""}${variant ? ` · ${variant.name}` : ""}${
     hwid !== "" ? ` · ${hwid}` : ""
   } · ${KINDS[e.kind]}`;
@@ -119,16 +143,16 @@ function ImageRow({ e, product, added }: { e: ImageEntry; product: string; added
   const download = !here && row !== null;
   const updating = running && then === undefined;
   const cannot = why !== null || unsupported;
-  // a row just added: brought into sight and lit a moment
+  // a row an import just brought or changed: brought into sight and lit a moment, again for each import that does
   const ref = useRef<HTMLLIElement>(null);
-  const [seen, setSeen] = useState(false);
-  const lit = added && !seen;
+  const [seen, setSeen] = useState<object | null>(null);
+  const lit = added !== null && seen !== added;
   useEffect(() => {
-    if (!added) return;
+    if (added === null) return;
     const li = ref.current;
     if (li && typeof li.scrollIntoView === "function") li.scrollIntoView({ block: "nearest", behavior: "smooth" });
     const off = setTimeout(() => {
-      setSeen(true);
+      setSeen(added);
     }, HIGHLIGHT_MS);
     return () => {
       clearTimeout(off);
@@ -157,10 +181,12 @@ function ImageRow({ e, product, added }: { e: ImageEntry; product: string; added
       </span>
       {/* its parts a space apart, as the dots inside the first one stand */}
       <span className="flex min-w-0 flex-wrap items-center gap-x-1 text-note text-muted-foreground tabular-nums">
-        <span>
-          {[hwid, variant ? `${variant.name} (${trialWords(variant.trial)})` : "", formatSize(size)]
-            .filter((x) => x !== "")
-            .join(" · ")}
+        <span data-image-facts="">
+          {keepDesignators(
+            [hwid, memories ?? "", variant ? `${variant.name} (${trialWords(variant.trial)})` : "", formatSize(size)]
+              .filter((x) => x !== "")
+              .join(" · "),
+          )}
         </span>
         {/* what comes down, on a line of its own on a narrow row */}
         {!here && row ? (
@@ -274,8 +300,8 @@ function ImageRow({ e, product, added }: { e: ImageEntry; product: string; added
           </RowIconButton>
         </MenuTrigger>
         <MenuContent align="end" title={label}>
-          <MenuItem onSelect={save} item="export-image">
-            <SaveIcon /> {exportWords}
+          <MenuItem onSelect={save} item="export-image" disabled={noFile !== null}>
+            <SaveIcon /> {noFile === null ? exportWords : <MenuItemText title={exportWords} note={noFile} />}
           </MenuItem>
           <MenuItem variant="destructive" onSelect={remove} item="remove-image">
             <Trash2Icon /> {gone}…
@@ -284,13 +310,16 @@ function ImageRow({ e, product, added }: { e: ImageEntry; product: string; added
       </Menu>
     ) : (
       <>
-        <Tip tip={exportWords}>
+        <Tip
+          tip={noFile === null ? exportWords : `${exportWords}: ${noFile.charAt(0).toLowerCase()}${noFile.slice(1)}`}
+        >
           <Button
             variant="ghost"
             size="icon-sm"
             aria-label={`Export flash image ${label}`}
+            aria-disabled={noFile !== null || undefined}
             data-export-image=""
-            onClick={save}
+            onClick={noFile === null ? save : undefined}
           >
             <SaveIcon />
           </Button>
@@ -335,7 +364,7 @@ export function Images({ product, model }: { product: string; model: string }) {
   const support = useApp((s) => s.support);
   const catalog = useApp((s) => s.images.catalog);
   const error = useApp((s) => s.images.error);
-  const added = useApp((s) => s.lastImport?.added ?? NO_KEYS);
+  const last = useApp((s) => s.lastImport);
   const entries = useMemo(
     () =>
       imageEntries(
@@ -372,7 +401,13 @@ export function Images({ product, model }: { product: string; model: string }) {
       {entries.length > 0 ? (
         <ActionList aria-label={`Flash images of the ${model}`} title={catalog?.source} data-images="">
           {entries.map((e) => (
-            <ImageRow key={e.id} e={e} product={product} added={e.key !== null && added.includes(e.key)} />
+            <ImageRow
+              key={e.id}
+              e={e}
+              product={product}
+              model={model}
+              added={e.key !== null && last?.added.includes(e.key) === true ? last : null}
+            />
           ))}
         </ActionList>
       ) : !loading ? (

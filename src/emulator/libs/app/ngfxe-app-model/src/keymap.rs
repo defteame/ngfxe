@@ -10,8 +10,11 @@
 //!
 //! Errors are collected, one line each (`line 12: …`), and a text with any is not used at all: the core keeps the map
 //! it had and the page shows them. Notes are not errors: a Win32 virtual-key number is read through a US layout, with a
-//! note; a line for a key this phone lacks but another phone has ([`PhoneKeys::known`]) is left out with a note, so one
-//! map serves phones with different key sets (a name no phone uses stays an error).
+//! note; a line for a key this phone lacks but another phone has ([`PhoneKeys::known`]) is left out, so one map serves
+//! phones with different key sets (a name no phone uses stays an error), with a note where the line is the person's: the
+//! built-in map's own lines are for every phone, and one a phone has no key for is nobody's slip. Where the phone has a
+//! key that does the absent one's work ([`STAND_INS`]: the Navi key and C of a phone without soft keys), the line
+//! presses that one.
 //!
 //! One reader ([`parse`]), the page's, on both hosts: `[keys]`, then two sections for pages, `[keys.web]` (lines over
 //! `[keys]`: `PC KEY = PHONE KEY` binds, `PC KEY =` unbinds) and `[shortcuts.web]` (the app's shortcuts,
@@ -132,7 +135,8 @@ pub struct PhoneKeys<'a> {
     /// The phone's keys, by its board's names.
     pub phone: &'a [&'a str],
     /// The key vocabulary: every name a phone ngfxe knows calls a key (the hosts give the registered boards' keys). A
-    /// line naming one of these that `phone` lacks is left out with a note; a name in neither is an error.
+    /// line naming one of these that `phone` lacks is left out, with a note unless the built-in map has the same line; a
+    /// name in neither is an error.
     pub known: &'a [&'a str],
 }
 
@@ -150,24 +154,42 @@ impl<'a> PhoneKeys<'a> {
     }
 }
 
+/// The keys that do another key's work on a phone without it, each `(absent, the one that stands in)`. A phone with one
+/// key under its display (the Nokia 2300's Navi key) confirms, calls and answers with it, and clears, goes back and,
+/// held, returns to the idle screen with C.
+pub const STAND_INS: [(&str, &str); 4] = [
+    ("lsk", "select"),
+    ("send", "select"),
+    ("rsk", "clear"),
+    ("end", "clear"),
+];
+
+/// The key of `phone` that stands in for `name`, which it lacks ([`STAND_INS`]): its board's spelling.
+fn stand_in<'a>(name: &str, phone: &[&'a str]) -> Option<&'a str> {
+    let (_, other) = STAND_INS.iter().find(|(absent, _)| absent.eq_ignore_ascii_case(name))?;
+    phone.iter().find(|k| k.eq_ignore_ascii_case(other)).copied()
+}
+
 /// What a line's value names.
 enum Target {
     /// A key of the phone: its board's spelling of the name.
     Key(String),
-    /// A key of another phone, which this one lacks: the line is left out, and this is its note.
-    Absent(String),
+    /// A key of another phone, which this one lacks: the line is left out.
+    Absent,
 }
 
 /// The phone key a line's value names, checked against `targets`; `Err` with the line's error.
 fn target_of(n: u32, value: &str, targets: Option<PhoneKeys<'_>>) -> Result<Target, String> {
     let target = match targets {
-        Some(t) => match t.phone.iter().find(|name| name.eq_ignore_ascii_case(value)) {
-            Some(name) => (*name).to_owned(),
-            None if t.known.iter().any(|name| name.eq_ignore_ascii_case(value)) => {
-                return Ok(Target::Absent(format!(
-                    "line {n}: '{value}' is not a key of this phone: the line is left out"
-                )));
-            }
+        Some(t) => match t
+            .phone
+            .iter()
+            .copied()
+            .find(|name| name.eq_ignore_ascii_case(value))
+            .or_else(|| stand_in(value, t.phone))
+        {
+            Some(name) => name.to_owned(),
+            None if t.known.iter().any(|name| name.eq_ignore_ascii_case(value)) => return Ok(Target::Absent),
             None => {
                 return Err(format!(
                     "line {n}: '{value}' is not a key of this phone (its keys: {})",
@@ -181,6 +203,18 @@ fn target_of(n: u32, value: &str, targets: Option<PhoneKeys<'_>>) -> Result<Targ
         return Err(format!("line {n}: '{target}' is too long for a phone key's name"));
     }
     Ok(Target::Key(target))
+}
+
+/// The note of a line left out ([`Target::Absent`]); `None` where the built-in map's `[keys]` has the same line, the
+/// same key pressing the same phone key: its lines are for every phone. `built_in` is that map, read when first needed.
+fn left_out(n: u32, key: KeySpec, value: &str, built_in: &mut Option<KeyMap>) -> Option<String> {
+    // with no phone's keys to judge by, nothing is absent: this reading ends here
+    let own = built_in.get_or_insert_with(|| read(DEFAULT_TEXT, None).map);
+    let has = own
+        .entries
+        .iter()
+        .any(|e| e.key == key && e.target.eq_ignore_ascii_case(value));
+    (!has).then(|| format!("line {n}: '{value}' is not a key of this phone: the line is left out"))
 }
 
 /// The key of a line, or its error.
@@ -223,6 +257,7 @@ fn web_shortcut(p: &mut Lines, n: u32, key: &str, value: &str) {
 /// The text's lines read ([`Lines`]).
 fn read(text: &str, targets: Option<PhoneKeys<'_>>) -> Lines {
     let mut p = Lines::default();
+    let mut built_in = None;
     for next in IniReader::new(text) {
         let ln = match next {
             IniNext::Pair(ln) => ln,
@@ -270,8 +305,8 @@ fn read(text: &str, targets: Option<PhoneKeys<'_>>) -> Lines {
             } else {
                 match target_of(n, value, targets) {
                     Ok(Target::Key(t)) => Some(t),
-                    Ok(Target::Absent(note)) => {
-                        p.notes.push(note);
+                    Ok(Target::Absent) => {
+                        p.notes.extend(left_out(n, key, value, &mut built_in));
                         continue;
                     }
                     Err(e) => {
@@ -289,8 +324,8 @@ fn read(text: &str, targets: Option<PhoneKeys<'_>>) -> Lines {
         }
         let target = match target_of(n, value, targets) {
             Ok(Target::Key(t)) => t,
-            Ok(Target::Absent(note)) => {
-                p.notes.push(note);
+            Ok(Target::Absent) => {
+                p.notes.extend(left_out(n, key, value, &mut built_in));
                 continue;
             }
             Err(e) => {
@@ -342,7 +377,8 @@ impl Parsed {
 
 /// Parses key-map text: `[keys]`, then `[keys.web]` over it, the shortcuts moved by `[shortcuts.web]`, on a host that
 /// is (or is not) macOS. `targets` are the phone's keys (`None`: not checked): a line naming a key the phone lacks is
-/// left out with a note where another phone has the key ([`PhoneKeys::known`]), an error where none does. Also errors:
+/// left out where another phone has the key ([`PhoneKeys::known`]), with a note unless the built-in map has the same
+/// line, and an error where none does. Also errors:
 /// a line that is not `KEY = VALUE`, a section other than the three, an unknown PC key or modifier, a PC key given
 /// twice, more than [`MAX_LINES`] lines, and a bound key the browser keeps ([`browser_keeps`]) or one of the page's
 /// shortcuts, each with its line and reason. A `; comment` may follow a value.
@@ -477,17 +513,45 @@ mod tests {
         // changes only on purpose
         let lf = DEFAULT_TEXT.replace("\r\n", "\n");
         let hex = ngfxe_digest::sha256_hex(lf.as_bytes());
-        assert_eq!(hex, "3e9d1f6776d74da6b6d578d819c19ee25e00518c9a4e66c813a79a7775d2cee9");
+        assert_eq!(hex, "094168669bcc9b8898ac8e183c97f49f919f2b9bfe17874413f3790734be91ee");
         let p = parse(&web_default_text(), None, false);
         assert!(p.is_ok() && p.notes.is_empty(), "{:?}", p.errors);
         // the words a person reads at the top of their first keymap.ini: the app's, on both hosts, and where the text is
+        // kept on each, never where it is in ngfxe's source
         for words in [DEFAULT_TEXT, WEB_TEXT] {
             assert!(
-                !words.contains("native window") && !words.contains("data/keymaps"),
+                !words.contains("native window") && !words.contains("data/keymaps") && !words.contains("source tree"),
                 "{words}"
             );
         }
+        let head: Vec<&str> = lf.lines().take_while(|l| !l.starts_with("; Each line")).collect();
+        assert!(
+            head.contains(&";   the desktop app on Windows:  %APPDATA%\\ngfxe\\keymap.ini"),
+            "{head:?}"
+        );
+        assert!(head.iter().all(|l| l.chars().count() <= 80), "{head:?}");
         assert!(p.map.len() >= 40);
+    }
+
+    /// On a phone without soft keys a line for one presses the key that does its work, with no note; on a phone that
+    /// has the key itself, and on one that has neither, nothing stands in. The lines are the built-in map's own, so
+    /// where they are left out they say nothing.
+    #[test]
+    fn the_key_under_the_display_stands_in_for_the_soft_keys() {
+        let known = ["lsk", "rsk", "send", "end", "select", "clear", "up"];
+        let text = in_page("[keys]\nEnter = lsk\nF2 = rsk\nF3 = Send\nF4 = end\nSpace = select\n");
+        let pressed = |phone: &[&str]| {
+            let p = parse(&text, Some(PhoneKeys::among(phone, &known)), false);
+            assert!(p.is_ok(), "{:?}", p.errors);
+            let at = |c: Code| p.map.lookup(KeySpec::new(c, Mods::NONE)).map(str::to_owned);
+            let keys = [Code::Enter, Code::F2, Code::F3, Code::F4, Code::Space].map(at);
+            (keys.map(|k| k.unwrap_or_default()), p.notes.len())
+        };
+        let navi = ["select", "clear", "select", "clear", "select"].map(str::to_owned);
+        assert_eq!(pressed(&["select", "clear", "up"]), (navi, 0));
+        let all = ["lsk", "rsk", "send", "end", "select"].map(str::to_owned);
+        assert_eq!(pressed(&known), (all, 0));
+        assert_eq!(pressed(&["up"]), ([const { String::new() }; 5], 0));
     }
 
     /// A line for a key this phone lacks and another phone has ([`PhoneKeys::known`]) is left out with a note, and the
@@ -496,7 +560,7 @@ mod tests {
     fn a_key_another_phone_has_is_a_note_and_a_name_no_phone_has_an_error() {
         let phone = ["1", "lsk"];
         let known = ["1", "lsk", "volup"];
-        let text = "[keys]\nDigit1 = 1\nPageUp = VolUp\nKeyQ = warp\n";
+        let text = "[keys]\nDigit1 = 1\nKeyV = VolUp\nKeyQ = warp\n";
         let p = parse(&in_page(text), Some(PhoneKeys::among(&phone, &known)), false);
         assert_eq!(
             p.errors,
@@ -508,14 +572,14 @@ mod tests {
         );
         assert_eq!(p.map.len(), 1);
         let ok = parse(
-            &in_page("[keys]\nDigit1 = 1\nPageUp = volup\n"),
+            &in_page("[keys]\nDigit1 = 1\nKeyV = volup\n"),
             Some(PhoneKeys::among(&phone, &known)),
             false,
         );
-        assert!(ok.is_ok() && ok.notes.len() == 1 && ok.map.lookup(KeySpec::new(Code::PageUp, Mods::NONE)).is_none());
+        assert!(ok.is_ok() && ok.notes.len() == 1 && ok.map.lookup(KeySpec::new(Code::KeyV, Mods::NONE)).is_none());
         // the web's sections read by the same rule: a `[keys.web]` line for an absent key is left out too
         let web = parse(
-            &format!("[keys]\nDigit1 = 1\n{WEB_TEXT}\n[keys.web]\nPageUp = volup\n"),
+            &format!("[keys]\nDigit1 = 1\n{WEB_TEXT}\n[keys.web]\nKeyV = volup\n"),
             Some(PhoneKeys::among(&phone, &known)),
             false,
         );
@@ -526,6 +590,27 @@ mod tests {
         let strict = parse(&in_page(text), Some(PhoneKeys::of(&phone)), false);
         assert_eq!(strict.errors.len(), 2, "{:?}", strict.errors);
         assert!(strict.notes.is_empty());
+    }
+
+    /// A line the built-in map has too (the same key for the same phone key, however either is written) is left out
+    /// without a note on a phone that lacks the key: the map is for every phone, and nobody typed a wrong name.
+    #[test]
+    fn the_built_in_maps_own_line_for_a_key_the_phone_lacks_is_left_out_without_a_note() {
+        let phone = ["1", "lsk"];
+        let known = ["1", "lsk", "select", "volup"];
+        let judged = |keys: &str| parse(&in_page(keys), Some(PhoneKeys::among(&phone, &known)), false);
+        let own = judged("[keys]\n1 = 1\nSpace = select\nPAGEUP = VolUp ; the side\n");
+        assert!(own.is_ok() && own.notes.is_empty(), "{:?} {:?}", own.errors, own.notes);
+        assert_eq!(own.map.len(), 1, "both are left out");
+        // the same phone key on another PC key, or on that key with a modifier, is the person's own line
+        let theirs = judged("[keys]\nSpace = select\nKeyV = select\nAlt+PageUp = volup\n");
+        assert_eq!(
+            theirs.notes,
+            [
+                "line 3: 'select' is not a key of this phone: the line is left out",
+                "line 4: 'volup' is not a key of this phone: the line is left out"
+            ]
+        );
     }
 
     #[test]

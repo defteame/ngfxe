@@ -26,13 +26,22 @@ enum Op {
     Attr(u32, u32),
     PortRd(u32, u32, u32, u32),
     FarRd(u32, u32, u32, u32),
+    /// Two units read outside the fast path in one access ([`Guest::far_read2`]): `dst`, `ok`, the address, the origin.
+    FarRd2(u32, u32, u32, u32),
     PortWr(u32, u32, u32, u32),
+    /// A write outside the fast path ([`Guest::far_write`]): `ok`, the address, the value, the origin.
+    FarWr(u32, u32, u32, u32),
     /// The cache block's check: `dst`, block, tag, lines.
     Fetched(u32, u8, u16, u8),
     /// A bundle's own fetch, its misses filled ([`Guest::fill`]): `dst`, its first byte, its end, the cache frozen.
     Fill(u32, u32, u32, bool),
+    /// A bundle's waits taken in the block ([`Guest::waits`]): `dst`.
+    Waits(u32),
     /// The step crossed inside the block ([`cross_in`]): `dst`, the counter now, the budget in cycles.
     Cross(u32, u32, bool),
+    /// A coprocessor's operation ([`Guest::copr`]): its operands in [`Code::coprs`] at this index.
+    #[cfg(feature = "copr")]
+    Copr(u32),
     /// Jump unless the slot is non-zero.
     Jz(u32, u32),
     Jmp(u32),
@@ -58,6 +67,22 @@ pub struct Code {
     /// Each operation inside a loop (the `ops` feature's count).
     #[cfg(feature = "ops")]
     in_loop: Vec<bool>,
+    /// The coprocessor's operations' operands, apart so that an operation keeps its size.
+    #[cfg(feature = "copr")]
+    coprs: Vec<CoprArgs>,
+}
+
+/// A coprocessor's operation's slots and constant ([`Op::Copr`]): its results' and code's, its operation, its operands'.
+#[cfg(feature = "copr")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct CoprArgs {
+    dst: u32,
+    dst2: u32,
+    ok: u32,
+    op: u32,
+    a: u32,
+    b: u32,
+    c: u32,
 }
 
 impl Code {
@@ -85,6 +110,9 @@ struct Lower {
     /// Every loop's operations, `[head, end)` (the `ops` feature's count).
     #[cfg(feature = "ops")]
     ranges: Vec<(u32, u32)>,
+    /// The coprocessor's operations' operands ([`Code::coprs`]).
+    #[cfg(feature = "copr")]
+    coprs: Vec<CoprArgs>,
 }
 
 impl Lower {
@@ -162,15 +190,47 @@ impl Lower {
                 let w = self.slot(*word);
                 self.ops.push(Op::FarRd(*dst, *ok, w, *at));
             }
+            Inst::FarRead2 { dst, ok, word, at } => {
+                let w = self.slot(*word);
+                self.ops.push(Op::FarRd2(*dst, *ok, w, *at));
+            }
+            Inst::FarWrite { ok, word, value, at } => {
+                let (w, v) = (self.slot(*word), self.slot(*value));
+                self.ops.push(Op::FarWr(*ok, w, v, *at));
+            }
             Inst::PortWrite { ok, port, value, at } => {
                 let (p, v) = (self.slot(*port), self.slot(*value));
                 self.ops.push(Op::PortWr(*ok, p, v, *at));
             }
             Inst::Fetched { dst, block, tag, lines } => self.ops.push(Op::Fetched(*dst, *block, *tag, *lines)),
             Inst::Fill { dst, lo, hi, frozen } => self.ops.push(Op::Fill(*dst, *lo, *hi, *frozen)),
+            Inst::Waits { dst } => self.ops.push(Op::Waits(*dst)),
             Inst::Cross { dst, now, cycles } => {
                 let n = self.slot(*now);
                 self.ops.push(Op::Cross(*dst, n, *cycles));
+            }
+            #[cfg(feature = "copr")]
+            Inst::Copr {
+                dst,
+                dst2,
+                ok,
+                op,
+                a,
+                b,
+                c,
+            } => {
+                let (a, b, c) = (self.slot(*a), self.slot(*b), self.slot(*c));
+                let i = self.coprs.len() as u32;
+                self.coprs.push(CoprArgs {
+                    dst: *dst,
+                    dst2: *dst2,
+                    ok: *ok,
+                    op: *op,
+                    a,
+                    b,
+                    c,
+                });
+                self.ops.push(Op::Copr(i));
             }
             Inst::If(c, t, e) => {
                 let c = self.slot(*c);
@@ -233,6 +293,8 @@ fn lower(f: &Func) -> Code {
         loops: Vec::new(),
         #[cfg(feature = "ops")]
         ranges: Vec::new(),
+        #[cfg(feature = "copr")]
+        coprs: Vec::new(),
     };
     l.block(&f.prologue);
     if !f.resumes.is_empty() {
@@ -270,6 +332,8 @@ fn lower(f: &Func) -> Code {
         entries,
         #[cfg(feature = "ops")]
         in_loop,
+        #[cfg(feature = "copr")]
+        coprs: l.coprs,
     }
 }
 
@@ -304,13 +368,28 @@ pub struct Safe {
     pub ops_loop: u64,
 }
 
-/// The kinds the `ops` feature counts ([`op_kind`]).
+/// The kinds the `ops` feature counts ([`op_kind`]): the coprocessor's operation one more with the feature `copr`.
 #[cfg(feature = "ops")]
-pub const OP_KINDS: usize = 42;
+pub const OP_KINDS: usize = OP_BASE.len() + if cfg!(feature = "copr") { 1 } else { 0 };
 
 /// The names of the kinds the `ops` feature counts.
 #[cfg(feature = "ops")]
-const OP_NAMES: [&str; OP_KINDS] = [
+const OP_NAMES: [&str; OP_KINDS] = {
+    let mut names = [""; OP_KINDS];
+    let mut i = 0;
+    while i < OP_BASE.len() {
+        names[i] = OP_BASE[i];
+        i += 1;
+    }
+    if OP_KINDS > OP_BASE.len() {
+        names[OP_BASE.len()] = "copr";
+    }
+    names
+};
+
+/// The kinds every build counts.
+#[cfg(feature = "ops")]
+const OP_BASE: [&str; 45] = [
     "mov",
     "add",
     "sub",
@@ -353,6 +432,9 @@ const OP_NAMES: [&str; OP_KINDS] = [
     "ret",
     "entry",
     "cross",
+    "far read2",
+    "waits",
+    "far write",
 ];
 
 /// An operation's kind, for the `ops` feature's counts.
@@ -405,6 +487,11 @@ const fn op_kind(op: &Op) -> usize {
         Op::Ret => 39,
         Op::Entry => 40,
         Op::Cross(..) => 41,
+        Op::FarRd2(..) => 42,
+        Op::Waits(_) => 43,
+        Op::FarWr(..) => 44,
+        #[cfg(feature = "copr")]
+        Op::Copr(_) => 45,
     }
 }
 
@@ -526,8 +613,16 @@ impl<G: Guest> Executor<G> for Safe {
                     s[d as usize] = x;
                     s[ok as usize] = a.code();
                 }
+                Op::FarRd2(d, ok, w, at) => {
+                    let (x, a) = G::far_read2(ctx.ports, s[w as usize], at);
+                    s[d as usize] = x;
+                    s[ok as usize] = a.code();
+                }
                 Op::PortWr(ok, p, v, at) => {
                     s[ok as usize] = G::port_write(ctx.ports, s[p as usize], s[v as usize], at).code();
+                }
+                Op::FarWr(ok, w, v, at) => {
+                    s[ok as usize] = G::far_write(ctx.frame, ctx.ports, s[w as usize], s[v as usize], at).code();
                 }
                 Op::Fetched(d, block, tag, lines) => {
                     s[d as usize] = i64::from(G::fetched(ctx.frame, block, tag, lines));
@@ -535,8 +630,26 @@ impl<G: Guest> Executor<G> for Safe {
                 Op::Fill(d, lo, hi, frozen) => {
                     s[d as usize] = G::fill(ctx.frame, ctx.ports, lo, hi, frozen);
                 }
+                Op::Waits(d) => {
+                    s[d as usize] = G::waits(ctx.frame, ctx.ports);
+                }
                 Op::Cross(d, n, cycles) => {
                     s[d as usize] = cross_in::<G>(ctx.frame, ctx.ports, s[n as usize] as u64, cycles);
+                }
+                #[cfg(feature = "copr")]
+                Op::Copr(i) => {
+                    let k = code.coprs[i as usize];
+                    let (x, y, acc) = G::copr(
+                        ctx.frame,
+                        ctx.ports,
+                        k.op,
+                        s[k.a as usize],
+                        s[k.b as usize],
+                        s[k.c as usize],
+                    );
+                    s[k.dst as usize] = x;
+                    s[k.dst2 as usize] = y;
+                    s[k.ok as usize] = acc.code();
                 }
                 Op::Jz(c, to) => {
                     if s[c as usize] == 0 {

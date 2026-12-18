@@ -5,10 +5,11 @@
 //!
 //! | procedure | messages |
 //! |---|---|
-//! | location updating (24.008 s4.4) | REQUEST → \[AUTHENTICATION\] → ACCEPT, then MM INFORMATION (s4.3.6, the network's name) and CHANNEL RELEASE (44.018 s3.4.13) |
+//! | location updating (24.008 s4.4) | REQUEST → \[AUTHENTICATION\] → ACCEPT, then MM INFORMATION (s4.3.6: the network's names, and its time unless `time=off`) and CHANNEL RELEASE (44.018 s3.4.13) |
 //! | IMSI detach (24.008 s4.3.4) | the network releases |
-//! | short message to the MS | paged (44.018 s3.3.2), PAGING RESPONSE → \[AUTHENTICATION\] → the network sets SAPI 3 up (44.006 s5.4.1) → CP-DATA (RP-DATA, SMS-DELIVER) → the MS's CP-ACK and CP-DATA (RP-ACK) → CP-ACK → CHANNEL RELEASE (24.011 s5, s6) |
+//! | short message to the MS | paged (44.018 s3.3.2), PAGING RESPONSE → \[AUTHENTICATION\] → the network sets SAPI 3 up (44.006 s5.4.1) → CP-DATA (RP-DATA, SMS-DELIVER) → the MS's CP-ACK and CP-DATA (RP-ACK) → CP-ACK → the next message held, if any, the same way on the next transaction (24.011 s5.4) → CHANNEL RELEASE (24.011 s5, s6) |
 //! | short message from the MS | CM SERVICE REQUEST (type 4) → \[AUTHENTICATION\] → CM SERVICE ACCEPT; the MS sets SAPI 3 up and sends CP-DATA (RP-DATA, SMS-SUBMIT) → CP-ACK, CP-DATA (RP-ACK) → its CP-ACK → CHANNEL RELEASE |
+//! | a service the network lacks (supplementary services), or a second call | CM SERVICE REJECT, then CHANNEL RELEASE unless a call or a message already runs on the channel (24.008 s4.5.1.1) |
 //!
 //! Messages from the mobile carry N(SD) in bits 7..8 of the MM message type (24.007 §11.2.3.2.3), masked off here.
 
@@ -50,9 +51,12 @@ impl Vnet {
         self.say(fx, "CHANNEL RELEASE");
     }
 
-    /// 24.008 s9.2.15a: the network's name for the display.
+    /// 24.008 s9.2.15a: the network's names for the display, then its time as real networks send it (unless
+    /// `time=off`): the local time zone (10.5.3.8), the universal time with the zone (10.5.3.9) and the daylight saving
+    /// (10.5.3.12), in the IEs' order. The phones measured set their clock from 10.5.3.9 alone, where their *Auto-update
+    /// of date and time* is On (or Confirm first, after asking) **\[C:run\]**.
     fn mm_information(&mut self, fx: &mut Effects, di: usize) {
-        let mut m = [0u8; 64];
+        let mut m = [0u8; L3_MAX];
         let mut k = 0usize;
         m[k] = PD_MM;
         k += 1;
@@ -60,6 +64,12 @@ impl Vnet {
         k += 1;
         k += ie::network_name(0x43, cstr(&self.cell.name_long), &mut m[k..]) as usize;
         k += ie::network_name(0x45, cstr(&self.cell.name_short), &mut m[k..]) as usize;
+        if self.cell.time {
+            let (q, now) = (self.cell.zone_q, self.seconds());
+            k += ie::local_time_zone(q, &mut m[k..]) as usize;
+            k += ie::universal_time(now, q, &mut m[k..]) as usize;
+            k += ie::daylight_saving(self.cell.dst, &mut m[k..]) as usize;
+        }
         self.send0(di, &m[..k]);
         self.say(fx, "MM INFORMATION");
     }
@@ -81,7 +91,7 @@ impl Vnet {
         self.say(fx, "LOCATION UPDATING ACCEPT");
         self.mm_information(fx, di);
         self.rr_release(fx, di);
-        self.ota_registered(fx); // the operator's settings, the first time
+        self.ota_registered(fx); // the operator's settings, the first time: held for now
         self.sc_alert(fx, "a location update");
         self.page(fx); // anything held for it: page now
     }
@@ -111,23 +121,38 @@ impl Vnet {
     /// Sends the head of the queue as an SMS-DELIVER in RP-DATA (24.011 §7.3.1.1); with no text message held, the
     /// operator's settings' next part, if any.
     fn sms_mt_send(&mut self, fx: &mut Effects, di: usize) {
-        let st = sms::scts(self.seconds());
+        let st = sms::scts_in(self.seconds(), self.cell.zone_q);
         if self.mt_n == 0 && self.ota_send(fx, di, &st) {
             return;
         }
-        let s = self.mt[0];
         let mut tpdu = [0u8; 180];
-        let tl = sms::deliver(cstr(&s.from), cstr(&s.text), &st, &mut tpdu) as usize;
+        let tl = self.mt[0].deliver(&st, &mut tpdu);
+        if self.mt_n > 1 || self.ota_due() {
+            tpdu[0] &= !sms::TP_MMS; // more messages wait (23.040 s9.2.3.2)
+        }
         self.sms_rp_data(di, &tpdu[..tl]);
         self.say(fx, "CP-DATA (RP-DATA, SMS-DELIVER)");
     }
 
-    /// RP-DATA to the MS carrying `tpdu`, in CP-DATA on the network's transaction 0: the service centre as originator,
-    /// no destination (24.011 §7.3.1.1); then waits for the MS's CP-ACK.
+    /// The next message held, on the connection that delivered one, on the network's next transaction (24.011 s5.4:
+    /// short message transfers concatenated on one RR connection); with nothing held, CHANNEL RELEASE.
+    fn sms_mt_next(&mut self, fx: &mut Effects, di: usize) {
+        if self.mt_n == 0 && !self.ota_due() {
+            self.ded[di].sms = SmsState::Idle;
+            self.rr_release(fx, di);
+            return;
+        }
+        let d = &mut self.ded[di];
+        d.sms_ti = (d.sms_ti + 1) % 7; // the network's transaction identifiers are 0 to 6, flag 0 (24.007 s11.2.3.1.3)
+        self.sms_mt_send(fx, di);
+    }
+
+    /// RP-DATA to the MS carrying `tpdu`, in CP-DATA on the network's transaction (0 on a new connection, the next for
+    /// each further message on it): the service centre as originator, no destination (24.011 §7.3.1.1); then waits for
+    /// the MS's CP-ACK.
     pub(crate) fn sms_rp_data(&mut self, di: usize, tpdu: &[u8]) {
         let tl = tpdu.len();
         let mut m = [0u8; L3_MAX];
-        self.ded[di].sms_ti = 0x0; // flag 0: the network originates
         self.ded[di].sms_mr = self.rp_ref;
         self.rp_ref = self.rp_ref.wrapping_add(1);
         let mut k = cp_header(self.ded[di].sms_ti, CP_DATA, &mut m);
@@ -151,12 +176,13 @@ impl Vnet {
 
     /// Delivers what is held on the connection the MS set up in answer to a page.
     fn sms_mt_start(&mut self, fx: &mut Effects, di: usize) {
-        if self.mt_n == 0 && !self.ota_held() {
+        if self.mt_n == 0 && !self.ota_due() {
             self.rr_release(fx, di);
             return;
         }
         self.ded[di].purpose = Purpose::MtSms;
         self.ded[di].sms = SmsState::MtLink;
+        self.ded[di].sms_ti = 0x0; // flag 0: the network originates
         if self.ded[di].l2[1].establish() {
             self.say(fx, "SAPI 3: SABM");
         } else {
@@ -287,7 +313,11 @@ impl Vnet {
             // in progress).
             self.send0(di, &[PD_MM, mm::CM_SERV_REJECT, if call { 34 } else { 32 }]);
             self.say(fx, "CM SERVICE REJECT");
-            self.rr_release(fx, di);
+            // The channel stays while a call or a message runs on it: the 1600 asks for a supplementary service 35
+            // seconds after it starts, on whatever connection it has then [C:run].
+            if self.ded[di].purpose == Purpose::None {
+                self.rr_release(fx, di);
+            }
             return;
         }
         self.ded[di].purpose = if call { Purpose::MoCall } else { Purpose::MoSms };
@@ -344,14 +374,13 @@ impl Vnet {
                 vout!(
                     self,
                     fx,
-                    "NET  sms delivered to the phone (from {})",
-                    CStr(&self.mt[0].from)
+                    "NET  sms delivered to the phone (from {}{})",
+                    CStr(&self.mt[0].from),
+                    self.mt[0].which()
                 );
                 self.mt_pop();
             }
-            self.ded[di].sms = SmsState::Idle;
-            self.rr_release(fx, di);
-            self.page(fx); // the next one, on a new page
+            self.sms_mt_next(fx, di);
             return;
         }
         if mti == RP_ERROR_MS && state == SmsState::MtRpAck {
@@ -361,7 +390,7 @@ impl Vnet {
             let cause = if len >= 4 { rp[3] & 0x7F } else { 0 };
             if !self.ota_answered(fx, di, false, cause) {
                 vout!(self, fx, "NET  sms refused by the phone (RP cause {cause}); dropped");
-                self.mt_pop();
+                self.mt_drop();
             }
             self.ded[di].sms = SmsState::Idle;
             self.rr_release(fx, di);
@@ -387,14 +416,7 @@ impl Vnet {
             self.ded[di].sms_mr = rp[1];
             inc(&mut self.n_sms_mo);
             if let Some(sub) = sub {
-                vout!(
-                    self,
-                    fx,
-                    "NET  sms from the phone to {} via {}: \"{}\"",
-                    CStr(&sub.to),
-                    CStr(&smsc),
-                    CStr(&sub.text)
-                );
+                self.sms_from_ms(fx, &smsc, &sub);
             } else {
                 vout!(
                     self,

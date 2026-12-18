@@ -6,12 +6,12 @@
 //! **Two file systems** \[C:run\]: 06.22 (Series 40's second edition) serves the Phonet file system by id over the
 //! cable, as the six do; its FileManager holds the Java suites (`java/games`, `java/applications`, with their own ids).
 //! Beside it, messages by path reach the Gallery, a FAT volume in the content image (`A:\predefgallery\…`). So a suite
-//! goes by id, a picture or a tone by path ([`InstallRecipe::FsPathFile`]), a card by gnokii's phonebook write. **No
-//! infrared** (the catalog's `parts.irda`), so no inbox and no route for a calendar entry. The browser's download and
-//! multimedia messages need the later generation's GPRS and are not routes here.
+//! goes by id, a picture or a tone by path (`FsPathFile`), a card by gnokii's phonebook write. **No infrared** (the
+//! catalog's `parts.irda`), so no inbox and no route for a calendar entry. The browser's download and multimedia
+//! messages need the later generation's GPRS and are not routes here.
 
 use ngfxe_desc::content::{
-    ContentCaps, ContentKind, ContentLimits, FolderCaps, FsFolder, InstallRecipe, JavaPlatform, Route, SettingsOta,
+    ContentCaps, ContentKind, ContentLimits, FolderCaps, FsFolder, JavaPlatform, Route, SettingsNote, SettingsOta,
     Transport, TransportCaps,
 };
 use ngfxe_desc::{Ev, Fact};
@@ -63,18 +63,6 @@ static TRANSPORTS: [TransportCaps; 1] = [TransportCaps {
 }];
 
 // --- the routes -----------------------------------------------------------------------------------------------------
-
-/// A picture or a tone by path into a Gallery folder.
-const fn path_file(kind: ContentKind, folder: FsFolder, lands: &'static str, ev: Ev) -> Route {
-    Route {
-        kind,
-        transport: Transport::Fbus,
-        recipe: InstallRecipe::FsPathFile { folder },
-        lands,
-        after: &[],
-        ev,
-    }
-}
 
 /// 06.22's routes, all over the cable.
 static ROUTES_0622: [Route; 9] = [
@@ -128,25 +116,14 @@ static ROUTES_0622: [Route; 9] = [
 
 // --- the folders ----------------------------------------------------------------------------------------------------
 
-/// A Gallery folder by path: no id, its aliases and its name in the volume.
-const fn by_path(role: FsFolder, aliases: &'static [&'static str], name: &'static str) -> FolderCaps {
-    FolderCaps {
-        folder: role,
-        aliases,
-        id: None,
-        name,
-        ev: Ev::c(TREE_0622),
-    }
-}
-
 /// The Java folders by id in the FileManager (by path, `A:\predefjava` answers "no such path"); the Gallery's by path,
 /// shown as Graphics (`predefgraphics`), Images (`predefphotos`, the camera's) and Tones (`predeftones`).
 static FOLDERS_0622: [FolderCaps; 5] = [
     folder(FsFolder::Games, &[], 0x0001_0008, "games", TREE_0622),
     folder(FsFolder::Applications, &[], 0x0001_0007, "applications", TREE_0622),
-    by_path(FsFolder::Graphics, GRAPHICS, "predefgraphics"),
-    by_path(FsFolder::Photos, PHOTOS, "predefphotos"),
-    by_path(FsFolder::Tones, TONES, "predeftones"),
+    path_folder(FsFolder::Graphics, GRAPHICS, "predefgraphics", TREE_0622),
+    path_folder(FsFolder::Photos, PHOTOS, "predefphotos", TREE_0622),
+    path_folder(FsFolder::Tones, TONES, "predeftones", TREE_0622),
 ];
 
 // --- the limits -----------------------------------------------------------------------------------------------------
@@ -206,6 +183,16 @@ const JAVA: JavaPlatform = JavaPlatform {
 
 // --- the builds -----------------------------------------------------------------------------------------------------
 
+/// The note the operator's settings bring up, and the presses to save them, in the phone's words.
+const NOTE: SettingsNote = SettingsNote {
+    received: "Configuration sett. received",
+    save: "Show, then Save",
+};
+
+/// Where the note's words were read.
+const NOTE_EV: &str = "ngfxe:tests/scenarios/menus/rh37.toml (settings-in on rh37-v0622: the note with the set's name, \
+                       Show, then the details' Save) [C:run]";
+
 /// 3220, MCU 06.22.
 pub static RH37_0622: ContentCaps = ContentCaps {
     id: "rh37-v0622",
@@ -218,5 +205,8 @@ pub static RH37_0622: ContentCaps = ContentCaps {
     limits: LIMITS,
     java: JAVA,
     settings_ota: Fact::c(SettingsOta::ClientProvisioning, SETTINGS_0622),
+    settings_note: Fact::c(NOTE, NOTE_EV),
     browser_home: Fact::c("Web › Home", HOME),
+    unopened: &[],
+    mp3_first_frame: Fact::Unknown("no MP3 is taken"),
 };

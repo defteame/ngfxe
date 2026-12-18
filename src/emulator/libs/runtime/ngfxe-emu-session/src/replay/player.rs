@@ -20,7 +20,7 @@
 use alloc::format;
 use alloc::string::String;
 
-use ngfxe_emu_proto::api::{Command, ReplayEntry, ReplayHeader, ReplayRecord};
+use ngfxe_emu_proto::api::{BlobKind, Command, ReplayEntry, ReplayHeader, ReplayRecord};
 use ngfxe_emu_script::net::{PUMP, next_pump};
 
 /// Whether the record is a supply (a live camera frame or microphone sound the logged session took in, or a built-in
@@ -68,7 +68,9 @@ pub fn command(r: &ReplayRecord) -> Option<Command> {
 }
 
 /// What differs between the log's header and the session's (the same inputs make the same header): `None` when the
-/// session starts from what the logged one did.
+/// session starts from what the logged one did. A log that names an earlier set of the built-in sounds which this set
+/// holds unchanged (`ngfxe_sounds::EXTENDS`: only additions) has the same sounds: each it was given is here by its
+/// SHA-256.
 #[must_use]
 pub fn header_difference(logged: &ReplayHeader, now: &ReplayHeader) -> Option<String> {
     // the machine behaviour first: another machine could not replay it faithfully
@@ -117,7 +119,7 @@ pub fn header_difference(logged: &ReplayHeader, now: &ReplayHeader) -> Option<St
     if logged.blobs != now.blobs {
         for (k, h) in &logged.blobs {
             match now.blobs.iter().find(|(k2, _)| k2 == k) {
-                Some((_, h2)) if h2 == h => {}
+                Some((_, h2)) if h2 == h || (*k == BlobKind::Sounds && extended(h, h2)) => {}
                 Some(_) => {
                     return Some(format!(
                         "the {k:?} input is not the logged session's (its SHA-256 differs)"
@@ -126,12 +128,22 @@ pub fn header_difference(logged: &ReplayHeader, now: &ReplayHeader) -> Option<St
                 None => return Some(format!("the logged session had a {k:?} input and this one has none")),
             }
         }
-        return Some(String::from("this session has an input the logged one did not"));
+        if now.blobs.len() != logged.blobs.len()
+            || now.blobs.iter().any(|(k, _)| !logged.blobs.iter().any(|(l, _)| l == k))
+        {
+            return Some(String::from("this session has an input the logged one did not"));
+        }
     }
     if logged.rtc != now.rtc {
         return Some(String::from("the RTC state is not the logged session's"));
     }
     None
+}
+
+/// Whether a log that names the sound set `logged` replays with this session's set `now`: this build's set, which
+/// holds `logged` unchanged ([`ngfxe_sounds::EXTENDS`]).
+fn extended(logged: &[u8; 32], now: &[u8; 32]) -> bool {
+    *now == ngfxe_sounds::SET_SHA256 && ngfxe_sounds::EXTENDS.contains(logged)
 }
 
 /// The warning a replay of a log that records no machine behaviour gives: it replays, unchecked.
@@ -188,6 +200,41 @@ mod tests {
                 "the log records no machine behaviour: it cannot be checked against this \
                  machine's (2)"
             )
+        );
+    }
+
+    /// A log that names an earlier set of the built-in sounds this one holds unchanged (`ngfxe_sounds::EXTENDS`)
+    /// replays; a log of another set is refused by name, and so is a log of this set in a session of an earlier one (an
+    /// older build's) and a session with an input the log had not.
+    #[test]
+    fn a_log_of_an_earlier_sound_set_this_one_extends_replays() {
+        let with = |set: [u8; 32]| ReplayHeader {
+            blobs: alloc::vec![(BlobKind::Sounds, set)],
+            ..header(None)
+        };
+        let now = with(ngfxe_sounds::SET_SHA256);
+        assert_eq!(header_difference(&with(ngfxe_sounds::SET_SHA256), &now), None);
+        for earlier in ngfxe_sounds::EXTENDS {
+            assert_eq!(
+                header_difference(&with(*earlier), &now),
+                None,
+                "an earlier set this one extends"
+            );
+            assert_eq!(
+                header_difference(&now, &with(*earlier)).as_deref(),
+                Some("the Sounds input is not the logged session's (its SHA-256 differs)"),
+                "a log of this set where the session has an earlier one"
+            );
+        }
+        assert_eq!(
+            header_difference(&with([0x5A; 32]), &now).as_deref(),
+            Some("the Sounds input is not the logged session's (its SHA-256 differs)")
+        );
+        let mut more = with(ngfxe_sounds::SET_SHA256);
+        more.blobs.push((BlobKind::Image, [1; 32]));
+        assert_eq!(
+            header_difference(&now, &more).as_deref(),
+            Some("this session has an input the logged one did not")
         );
     }
 

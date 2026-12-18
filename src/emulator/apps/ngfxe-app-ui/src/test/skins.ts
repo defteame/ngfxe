@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // The unit tests' skins: a bar phone's face with a screen of its size, and a picture look of one front view from a
 // picture's size, its frame and where it draws the main display (the built-in packages' own are in the contract's
-// faces, `@ngfxe/core/skin-cases.json`).
+// faces, `@ngfxe/core/skin-cases`).
 
 import type { FaceGlass } from "@ngfxe/core";
 
@@ -37,7 +37,7 @@ export function barFace(w = 128, h = 128, skins: Skin[] = [], names: string[] = 
   return {
     names,
     kinds: names.map((n) => (["charger", "headset", "simout"].includes(n) ? "plug" : "press")),
-    functions: names.map(() => []),
+    functions: names.map((n) => (n === "power" ? ["power"] : [])),
     lcd_w: w,
     lcd_h: h,
     title: "t",
@@ -48,7 +48,15 @@ export function barFace(w = 128, h = 128, skins: Skin[] = [], names: string[] = 
     skins,
     connectors: [],
     lights: [],
-    abilities: { multimedia: true, java: true, html: true, files: true, content: true, camera: true },
+    abilities: {
+      multimedia: true,
+      java: true,
+      html: true,
+      files: true,
+      content: true,
+      camera: true,
+      packet_data: true,
+    },
   };
 }
 

@@ -485,3 +485,19 @@ fn a_frame_that_is_none_ends_the_helper() {
     }
     assert!(t.is_finished());
 }
+
+/// A NAND's file beside its phone's NOR is read after it; a flash image alone, and a NAND asked for by its own name, are
+/// what they are.
+#[test]
+fn a_nand_beside_its_nor_is_read_after_it() {
+    use ngfxe_app_files::native::read_flash;
+    let t = TempDir::new("nand-beside").unwrap();
+    let nor = t.path().join("upp.nor");
+    std::fs::write(&nor, [1; 10]).unwrap();
+    assert_eq!(read_flash(&nor), Ok((vec![1; 10], 10)));
+    let nand = t.path().join("upp.nand");
+    std::fs::write(&nand, [2; 6]).unwrap();
+    assert_eq!(read_flash(&nor), Ok(([vec![1; 10], vec![2; 6]].concat(), 10)));
+    assert_eq!(read_flash(&nand), Ok((vec![2; 6], 6)));
+    assert!(read_flash(&t.path().join("none.nor")).is_err());
+}

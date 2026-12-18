@@ -36,6 +36,9 @@ pub enum ImageRole {
     /// A content image a variant lays at its own address with its content in place (the 3220's at `0x01A40000`); no
     /// first boot extracts it (procedure `dct4-image`).
     ContentImage,
+    /// The NAI file a Series 30 package lays at its own address beside the main image and the language pack (the
+    /// 1600's `NaiFile1`, at `0x01380000`): the main menu's look and its items are in it.
+    Nai,
 }
 
 // Machine digest keys (`crate::digest`): the image a media slot is laid from.
@@ -45,6 +48,7 @@ digest_keys!(ImageRole {
     Ppm => "ppm",
     Ucp => "ucp",
     ContentImage => "content-image",
+    Nai => "nai",
 });
 
 /// A software version in its identity form. A form is named by its shape, never by a generation.
@@ -320,7 +324,8 @@ pub struct Product {
 }
 
 /// What a phone's own software can do that not every phone's can, the same in every version of it. An app leaves out
-/// the actions a phone can never use, and offers those a fact is unknown for. No machine reads them.
+/// the actions a phone can never use, and offers those a fact is unknown for. No machine reads them; the network reads
+/// the browser's (a phone without one is sent no settings).
 ///
 /// What else an app's offers go by is read where it is recorded: the board's parts (a camera), and the routes by which
 /// its builds take content ([`Product::takes_content`]).
@@ -330,6 +335,9 @@ pub struct Abilities {
     pub multimedia: Fact<bool>,
     /// Java apps: it installs and runs MIDlet suites.
     pub java: Fact<bool>,
+    /// A browser: it opens WAP pages, WML at least, and takes the operator's settings for them over the air. One
+    /// without is sent none.
+    pub browser: Fact<bool>,
     /// HTML pages: its browser reads them, XHTML's among them. One that reads WML alone opens hardly a site of
     /// today's web as served, so an app starts a new phone of it with pages converted.
     pub html: Fact<bool>,
@@ -344,6 +352,7 @@ impl Abilities {
         Abilities {
             multimedia: Fact::Unknown(why),
             java: Fact::Unknown(why),
+            browser: Fact::Unknown(why),
             html: Fact::Unknown(why),
             files: Fact::Unknown(why),
         }

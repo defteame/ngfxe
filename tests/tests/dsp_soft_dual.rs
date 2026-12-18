@@ -94,7 +94,7 @@ fn census(build: &'static str, c: &mut Checks) -> Result<(), Failed> {
     let nor = read_image(build)?;
     let d: DspImage = dsp_image(&nor).map_err(|e| fail(format!("{build}: {e}")))?;
     let flash = Flash::of(&nor).map_err(fail)?;
-    let program = Program::new(flash, &d.boot.sections);
+    let program = Program::of(flash, &d.boot);
     let seeds: Vec<u32> = d.vectors.iter().map(|v| v.target).collect();
     let vectors = descend(&program, &seeds, &Options::LEAD3);
     let (reach, _) = descend_with_tables(&program, &seeds, &Options::LEAD3, d.boot.cinit.as_ref());

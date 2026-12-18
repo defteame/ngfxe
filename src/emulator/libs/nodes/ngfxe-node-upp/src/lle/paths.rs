@@ -6,6 +6,7 @@
 use super::*;
 use ngfxe_bts::Network;
 use ngfxe_ip_upp::mfi::fsm::Raised;
+use ngfxe_ip_upp::uif::wave::UifWave;
 use ngfxe_part_rf::hagar;
 
 impl LleDevs {
@@ -14,13 +15,31 @@ impl LleDevs {
     /// microphone's next sample (from `mic`) goes in through [`codec::mic_word`], and `HW_AudioInt` is raised. The
     /// frames run while either `uem_audio` bit is set ([`audio::CODEC_ON`], [`audio::MIC_ON`]) \[S\]; with bit 12 alone
     /// they would stop 2.4 M steps after the recorder's `E8/1C` while the MCU goes on recording (RH-20 04.08) \[D\].
-    /// `uem_audio` is the companion's codec control (`ngfxe_pmic_uem::Uem::codec_control`).
-    pub(crate) fn codec_tick(&mut self, now: u64, uem_audio: u16, mic: &Mic, audio: &mut Audio, fx: &mut Effects) {
+    /// `uem_audio` is the companion's codec control (`ngfxe_pmic_uem::Uem::codec_control`), `gain` the volume the
+    /// earpiece's words play at (Q16, `crate::sounds::volume_q16`). While the MCU has the interface (`wave`, on a die
+    /// whose main processor sends sound), the DSP's words are counted there and not heard.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "the phase lends each of the devices' fields apart"
+    )]
+    pub(crate) fn codec_tick(
+        &mut self,
+        now: u64,
+        uem_audio: u16,
+        gain: u32,
+        level_q16: u32,
+        mic: &Mic,
+        audio: &mut Audio,
+        wave: Option<&mut UifWave>,
+        fx: &mut Effects,
+    ) {
         if self.codec_unfitted {
             return;
         }
+        let mut mcu = wave.filter(|w| w.on);
         while self.codec.due() <= now {
             let at = self.codec.due();
+            let words = self.codec.tx_n;
             let mut heard = [0i16];
             if mic.is_live() {
                 mic.read_heard(at, 0, &mut heard);
@@ -28,7 +47,13 @@ impl LleDevs {
                 mic.read(u32::try_from(self.codec.mic_sample()).unwrap_or(u32::MAX), &mut heard);
             }
             // the host's sample through the companion's microphone path
-            if let Some(clip) = self.codec.end_frame(codec::mic_word(heard[0], uem_audio)) {
+            let clip = self.codec.end_frame(codec::mic_word(heard[0], uem_audio));
+            if let Some(w) = mcu.as_deref_mut() {
+                w.unheard(words, clip.is_some());
+            } else if let Some(mut clip) = clip {
+                // at the phone's volume, then the loudspeaker amplifier's level while it is on
+                ngfxe_pmic_uem::level::scale(&mut clip, gain);
+                crate::sounds::louder(&mut clip, level_q16);
                 // a full queue refuses and counts the clip
                 let _ = audio.pcm(crate::build::DSP_SOURCE, at, codec::OUT_RATE_HZ, &clip);
             }
@@ -316,16 +341,21 @@ impl LleDevs {
         }
     }
 
-    /// The SCU's scheduled frame at a `SCSBFTCR` match at machine tick `now` (`ngfxe_ip_upp::scu::Scu::scheduled`): to a
-    /// die whose model takes scheduled frames (`ngfxe_part_rf::RfDie::takes_scheduled`), the receive path heard up to it
-    /// first, as for a DSP write; nothing for another die or when nothing is queued.
+    /// The SCU's scheduled frame at a `SCSBFTCR` match at machine tick `now` (`ngfxe_ip_upp::scu::Scu::scheduled`): to
+    /// a die whose model takes scheduled frames (`ngfxe_part_rf::RfDie::takes_scheduled`), the receive path heard up to
+    /// it first, as for a DSP write; nothing for another die or when nothing is queued. A die that takes whole words
+    /// gets the slot's word (`ngfxe_ip_upp::scu::Scu::scheduled_word`).
     pub(crate) fn scheduled_frame(&mut self, now: u64, fx: &mut Effects) {
-        if !self
-            .rf
-            .die
-            .as_deref()
-            .is_some_and(ngfxe_part_rf::RfDie::takes_scheduled)
-        {
+        let Some(die) = self.rf.die.as_deref().filter(|d| d.takes_scheduled()) else {
+            return;
+        };
+        if die.takes_words() {
+            if let Some(word) = self.scu.scheduled_word() {
+                self.before_rf_write(now, fx);
+                if let Some(d) = self.rf.die.as_deref_mut() {
+                    d.word(word);
+                }
+            }
             return;
         }
         let Some((addr, bits, data)) = self.scu.scheduled() else {

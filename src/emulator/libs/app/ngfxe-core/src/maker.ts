@@ -21,7 +21,12 @@
 //   slices) and `warmAhead` (how many of a warm start's makings may run ahead of their first meeting; left out: the
 //   translator's own) are measurement switches;
 // - `answers` counts the answers taken through the ring and as messages (evidence of the path for a driver; the
-//   executor does not read it).
+//   executor does not read it);
+// - `warm(ticket, bytes, channel)` hands a module the executor would compile to the maker holding the least, which
+//   compiles it and calls each function once (./maker-warm.ts), so the engine compiles them there and not at their
+//   first entry on the core's thread; `warmed(channel)` returns `[ticket, module]` (the compiled `WebAssembly.Module`,
+//   null where the maker could not, or stopped) or `undefined`. Warmed modules come back as messages, taken between
+//   slices, and wait on nothing: until one is placed its blocks run as before.
 //
 // Without the hook (a scope with no `Worker`, the page's `?xlatmaker=off`) the core's worker makes its blocks itself.
 // A maker that fails answers every making it held as lost, and the core makes those again elsewhere or itself. When an
@@ -50,6 +55,11 @@ export interface XlatMaker {
   close(channel: number): void;
   post(id: number, job: Uint8Array, channel?: number): boolean;
   take(channel?: number): [number, Uint8Array | null] | undefined;
+  /** A module to compile and warm (./maker-warm.ts) under the executor's `ticket`: whether a maker took it. */
+  warm(ticket: number, bytes: Uint8Array, channel?: number): boolean;
+  /** A warmed module for `channel` (any channel's for none): `[ticket, module]`, `module` null where the maker could
+   *  not compile or warm it, or stopped; `undefined` while none is back. */
+  warmed(channel?: number): [number, WebAssembly.Module | null] | undefined;
 }
 
 /** A making's channel and its executor's id (module head), keyed by the hook's own number toward the workers. */
@@ -64,14 +74,17 @@ type Waiting = [number, Uint8Array | null, boolean];
 /** The channel of a making posted with none. */
 const NO_CHANNEL = -1;
 
-/** What a maker posts back: a making's answer (`out` null when it could not make it), that it stopped, or its time
- *  spent making so far (`busy`, ms) and its count of makings (`made`). */
+/** What a maker posts back: a making's answer (`out` null when it could not make it), that it stopped, its time
+ *  spent making so far (`busy`, ms) and its count of makings (`made`), or a module it warmed (`warmed`, the hook's
+ *  number for it; `module` null where it could not). */
 interface Answer {
   id?: number;
   out?: Uint8Array | null;
   dead?: boolean;
   busy?: number;
   made?: number;
+  warmed?: number;
+  module?: WebAssembly.Module | null;
 }
 
 /** The ring's bytes (./maker-ring.ts): a few hundred answers (a block is ~9 KB on average [C]). */
@@ -91,11 +104,13 @@ export function canShare(scope: unknown = globalThis): boolean {
   return typeof g.SharedArrayBuffer === "function" && g.crossOriginIsolated === true;
 }
 
-/** One maker of the pool: its worker, the makings it holds, and its ring's reader (cross-origin isolated). */
+/** One maker of the pool: its worker, the makings and the modules to warm it holds, and its ring's reader (cross-origin
+ *  isolated). */
 interface Maker {
   worker: Worker;
   busyMs: number;
   held: Set<number>;
+  warming: Set<number>;
   read: (() => [number, Uint8Array] | undefined) | null;
   alive: boolean;
 }
@@ -107,6 +122,19 @@ export function useMaker(workers: Worker[], switches: MakerSwitches = {}): XlatM
   const answers = new Map<number, Waiting[]>();
   // the makings in flight by the hook's own number (the ring's id is 32 bits)
   const makings = new Map<number, Making>();
+  // the modules being warmed, by the hook's own number (`id` the executor's ticket), and each channel's warmed modules
+  // not yet taken, in the order they came
+  const warmings = new Map<number, Making>();
+  const warmedOf = new Map<number, [number, WebAssembly.Module | null][]>();
+  /** The warmed module (or null) of the hook's warming `n`, queued for its channel. */
+  const deliverWarm = (n: number, module: WebAssembly.Module | null): void => {
+    const k = warmings.get(n);
+    if (!k) return;
+    warmings.delete(n);
+    let q = warmedOf.get(k.channel);
+    if (!q) warmedOf.set(k.channel, (q = []));
+    q.push([k.id, module]);
+  };
   let seq = 0;
   let posted = 0;
   let opened = 0;
@@ -140,12 +168,15 @@ export function useMaker(workers: Worker[], switches: MakerSwitches = {}): XlatM
       worker.postMessage({ ring });
       read = ringReader(ring);
     }
-    return { worker, busyMs: 0, held: new Set<number>(), read, alive: true };
+    return { worker, busyMs: 0, held: new Set<number>(), warming: new Set<number>(), read, alive: true };
   });
   const stop = (m: Maker) => {
     m.alive = false;
     for (const n of m.held) deliver(n, null, false);
     m.held.clear();
+    // the modules it held to warm: compiled by the core after all
+    for (const n of m.warming) deliverWarm(n, null);
+    m.warming.clear();
     hook.alive = makers.some((x) => x.alive);
   };
   const hook: XlatMaker = {
@@ -177,6 +208,8 @@ export function useMaker(workers: Worker[], switches: MakerSwitches = {}): XlatM
       // its answers not taken are dropped, and those still to come find no making (their makers still count them)
       answers.delete(channel);
       for (const [n, k] of makings) if (k.channel === channel) makings.delete(n);
+      warmedOf.delete(channel);
+      for (const [n, k] of warmings) if (k.channel === channel) warmings.delete(n);
     },
     post(id, job, channel = NO_CHANNEL) {
       let best: Maker | null = null;
@@ -206,12 +239,34 @@ export function useMaker(workers: Worker[], switches: MakerSwitches = {}): XlatM
       }
       return queued(channel);
     },
+    warm(ticket, bytes, channel = NO_CHANNEL) {
+      // the maker holding the least: warming takes it as long as a making or two
+      let best: Maker | null = null;
+      for (const m of makers) {
+        if (m.alive && (best === null || m.held.size + m.warming.size < best.held.size + best.warming.size)) best = m;
+      }
+      if (best === null) return false;
+      seq = (seq % 0xffff_ffff) + 1;
+      warmings.set(seq, { channel, id: ticket });
+      best.warming.add(seq);
+      best.worker.postMessage({ warm: seq, bytes }, [bytes.buffer]);
+      return true;
+    },
+    warmed(channel) {
+      for (const [c, q] of warmedOf) {
+        if (channel !== undefined && c !== channel) continue;
+        const w = q.shift();
+        if (w) return w;
+      }
+      return undefined;
+    },
   };
   for (const m of makers) {
     m.worker.onmessage = (ev: MessageEvent<Answer>) => {
       const a = ev.data;
       if (typeof a.busy === "number") m.busyMs = a.busy;
       if (typeof a.id === "number" && m.held.delete(a.id)) deliver(a.id, a.out ?? null, false);
+      if (typeof a.warmed === "number" && m.warming.delete(a.warmed)) deliverWarm(a.warmed, a.module ?? null);
       if (a.dead) stop(m);
     };
     m.worker.onerror = (ev) => {

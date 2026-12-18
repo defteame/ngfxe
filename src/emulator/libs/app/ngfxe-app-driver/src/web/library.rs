@@ -44,6 +44,19 @@ pub(super) fn now_unix() -> i64 {
     (js_sys::Date::now() / 1_000.0) as i64
 }
 
+/// The browser's time zone now (`Date`'s offset): minutes east of UTC, daylight saving included, and the minutes of
+/// daylight saving in it (the offset now less the lesser of 1 January's and 1 July's), as `ngfxe_host::local::zone`
+/// reads the system's natively.
+pub(super) fn zone() -> (i32, i32) {
+    let now = js_sys::Date::new_0();
+    let east = |d: &js_sys::Date| -(d.get_timezone_offset() as i32);
+    let year = now.get_full_year();
+    let jan = js_sys::Date::new_with_year_month_day(year, 0, 1);
+    let jul = js_sys::Date::new_with_year_month_day(year, 6, 1);
+    let off = east(&now);
+    (off, (off - east(&jan).min(east(&jul))).max(0))
+}
+
 /// A request from the page, in its turn.
 #[allow(
     clippy::large_stack_frames,
@@ -109,6 +122,17 @@ pub async fn request(w: &Shared, msg: Command, x: Extras) {
         Command::ExportImage { key, name, snapshot } => {
             Box::pin(files::export_image(w, &key, &name, snapshot.as_deref())).await;
         }
+        Command::InsertCard { key, from, replace } => {
+            Box::pin(media::move_cards(w, &key, Some(from), replace, x.files.first())).await;
+        }
+        Command::TakeOutCard { key, replace } => Box::pin(media::move_cards(w, &key, None, replace, None)).await,
+        Command::SaveCard { key, name } => Box::pin(media::save_card(w, &key, &name)).await,
+        Command::CardAdd { .. } | Command::CardDelete { .. } => {
+            super::failed(w, "Memory card: a browser's page changes the card itself");
+        }
+        Command::ReadCard { key } => Box::pin(media::read_card(w, &key)).await,
+        Command::WriteCard { key, digest } => Box::pin(media::write_card(w, &key, &digest, &x.files)).await,
+        Command::PickCardFiles => super::failed(w, "Memory card: a browser's page picks the files itself"),
         Command::Open {
             key,
             options,
@@ -223,6 +247,7 @@ pub async fn request(w: &Shared, msg: Command, x: Extras) {
         Command::Storage => Box::pin(super::storage::storage(w)).await,
         Command::RemoveLeftovers => Box::pin(super::storage::remove_leftovers(w)).await,
         Command::ClearData => Box::pin(super::storage::clear(w)).await,
+        Command::ClearCache => Box::pin(super::storage::clear_cache(w)).await,
         // a phone's own files: its flash to the page's files worker (`super::phone_files`)
         Command::OpenFiles { key } => Box::pin(super::phone_files::open(w, &key, x.port)).await,
         Command::RefreshFiles { key } => Box::pin(super::phone_files::read(w, &key)).await,
@@ -265,6 +290,7 @@ pub async fn request(w: &Shared, msg: Command, x: Extras) {
         | Command::StopPersonal
         | Command::DeleteFiles { .. }
         | Command::StopDelete
+        | Command::MakeCard { .. }
         | Command::Pick { .. }
         | Command::Drop { .. }
         | Command::OpenFolder { .. }
@@ -384,3 +410,4 @@ pub async fn sleep_ms(ms: i32) {
 
 /// What lies beside a die, read for a phone's start: the SIM card's contents, the 6230's NAND.
 mod media;
+pub(super) use media::kept_card;

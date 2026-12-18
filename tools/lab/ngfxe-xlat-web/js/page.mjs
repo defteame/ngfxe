@@ -2,10 +2,12 @@
 // The measurement page: the harness in a dedicated module worker -- as the web app runs its core -- over worlds picked
 // from this device, or named in the address
 // (`?run=gate|ab|warm|entry&world=URL&world=URL&rounds=N&cfg=SPEC&compile=sync|async|worker`, how the drivers run it:
-// js/browser.mjs). Every line the worker says is shown and kept in `window.__xl` ({ done, lines, results, error }) for
-// a driver to read.
+// js/browser.mjs), or a leg no world feeds (`?run=toy|wide|copr|mmr|rptcc`). Every line the worker says is shown and
+// kept in `window.__xl` ({ done, lines, results, error }) for a driver to read.
 
 const $ = (id) => document.getElementById(id);
+/// The legs no world feeds (worker.mjs's): their results are kept as the gate's are.
+const LEGS = ["toy", "wide", "copr", "mmr", "rptcc"];
 const out = $("out");
 const state = { done: false, lines: [], results: [], error: null, engine: navigator.userAgent };
 window.__xl = state;
@@ -53,7 +55,7 @@ function start(job) {
     const m = e.data;
     if (m.say) {
       show(m.say);
-      if (["ab", "gate", "warm"].includes(m.say.kind)) state.results.push(m.say);
+      if (["ab", "gate", "warm", ...LEGS].includes(m.say.kind)) state.results.push(m.say);
     } else if (m.error) {
       state.error = m.error;
       show(`error: ${m.error}`);
@@ -73,7 +75,7 @@ function start(job) {
 
 $("go").addEventListener("click", () => {
   const files = [...$("files").files];
-  if (!files.length && $("cmd").value !== "entry") {
+  if (!files.length && $("cmd").value !== "entry" && !LEGS.includes($("cmd").value)) {
     show("pick a world first");
     return;
   }

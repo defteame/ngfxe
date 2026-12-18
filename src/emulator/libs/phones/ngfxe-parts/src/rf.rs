@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! RF transceiver dies (L6) on the UPP's RF control bus: the Helgo family, all answered by one model
-//! (`ngfxe-part-rf`'s `helgo`), and the MJOELNER, answered by its own (`mjoelner`).
+//! (`ngfxe-part-rf`'s `helgo`), and the MJOELNER, the HAGAR 5 and the HUGIN +, each answered by its own (`mjoelner`,
+//! `hagar`, `hugin`).
 //!
 //! The HELGO73A drops in for the HLGA618A on one board with two passive changes (the NHL-4JX's SB-014: "Helga618A can
 //! be used with HWID1455"). Both DSP code families drive the two through one register map and read the die's version
@@ -14,6 +15,11 @@
 //!
 //! The MJOELNER is another family, with its own register map and model, and its own chain's transmit lead, 29 quarter
 //! bits \[S, fitted\], and receive delay, 104 quarter bits \[S, fitted\].
+//!
+//! The HAGAR 5 (the 8310's) has its own model, `ngfxe-part-rf`'s `hagar`, a transmit lead of 62 quarter bits \[S\] and
+//! a receive delay of 92 \[S, fitted to the centre of its build's SCH search, as the MJOELNER's\].
+//!
+//! The HUGIN + is another again: whole words in place of an address field, and no reset line on its boards.
 
 use ngfxe_desc::{Fact, ModelKey, RfPart};
 
@@ -30,7 +36,19 @@ pub static HAGAR5_4370781: RfPart = RfPart {
         62,
         "ngfxe:docs/architecture/families/upp.md#early-upp-bring-up",
     )),
-    rx_delay: None,
+    rx_delay: Some(Fact::s(
+        92,
+        "fitted to the centre: it centres the coarse FCCH alignment's measured range in the SCH search window. The DSP \
+         loads CTSIFTC with 0x238 + 8 x the FCCH peak's age when the samples reach it (0x835626, C:fw), so a chain \
+         that delivers later puts that frame later (D). Its SCH code correlates the training sequence at 29 positions \
+         and expects position 14 (0x837240, 0x82F5C4, C:fw), which falls at the frame the bursts settle it at, 94.5 \
+         to 99.0 quarter bits after the cell's (C:run). The coarse alignment less the delay spans -46 to +54 quarter \
+         bits over 227 finds (-50 to -100 dBm, ARFCN 62 and 700, delays 0, 76, 92 and 104, C:run); 92 puts that \
+         range at positions 1.8 to 26.9, and every search then decodes the SCH at its first find, at every level in \
+         both bands (C:run). Its program opens the SCH window at CTSIRTR 4591, in the MJOELNER program's 4575 to \
+         4599 (C:run). The System Module gives the chain but no latency \
+         (ngfxe:docs/architecture/families/upp.md#the-rf-ic)",
+    )),
 };
 
 /// The family's model (`ngfxe-part-rf`'s `helgo`).
@@ -158,5 +176,65 @@ pub static MJOELNER_F3_4370867: RfPart = RfPart {
          x the peak's distance, C:fw), so it expects its chain to deliver its samples later (D). The RF chapter gives \
          the chain (base band amplifiers, two low-pass filters, DC compensation and the AGC's steps, then the \
          companion's converters) but no latency (survey:boards)",
+    )),
+};
+
+/// HUGIN + (PMB3258 V1.1, N7600): a direct-conversion transceiver with the modulator and the synthesiser inside, its
+/// 26 MHz reference from a VCXO the companion's AFC steers. It hangs on the RF bus alone, with no reset line
+/// (`UppPoint::RfBusNoReset`). Its model is `ngfxe-part-rf`'s `hugin`, its register map as the Nokia 1600's 7.02
+/// programs it; nothing of it is ever read back.
+pub static HUGIN_PLUS_PMB3258: RfPart = RfPart {
+    name: "HUGIN +",
+    nokia_code: Fact::Unknown("the parts list prints no code for N7600"), // not-a-model-name: its place on the board
+    model: Fact::d(
+        ModelKey("hugin"),
+        "its register map as 7.02's DSP code programs it: whole 24-bit words, the register in the low three \
+         bits, the synthesiser's divider exact for every channel of four bands (survey:firmware; ngfxe-part-rf's \
+         hugin)",
+    ),
+    version: Fact::u(
+        0,
+        "the DSP's code reads nothing back from the part, and the model reads no version (survey:firmware (7.02); \
+         ngfxe-part-rf's hugin)",
+    ),
+    tx_lead: Some(Fact::s(
+        76,
+        "fitted to the middle of what the network takes (survey:firmware (7.02)): from 44 to 108 every burst of a \
+         registration and of a call's set-up is heard, timing -32 to +32 quarter bits, so it may move 32 to either \
+         side; at 40 and at 112 forty of forty-one are lost and the phone does not get in (C:run). At 76 they arrive \
+         at timing 0. No document gives the chain's latency",
+    )),
+    rx_delay: Some(Fact::s(
+        88,
+        "fitted to the centre (survey:firmware (7.02)): the DSP's search takes the SCH's burst only 12 to 44 symbols \
+         into its window (C:run). With no delay the burst stands 40 to 56 symbols in, and of twelve starts at \
+         different moments of the cell's multiframe one finds it in the first window; with 88 (22 symbols) it stands \
+         21 to 33 in, and all twelve do (C:run). No document gives the chain's latency",
+    )),
+};
+
+/// MJOELNER (PMB3347; LFBGA80, N600): the dual-band board's version of the PMB3346, with that one's model and its
+/// chain's lead and delay. A build of the board finds the cell, registers and takes a call on them \[C:run\].
+pub static MJOELNER_4370999: RfPart = RfPart {
+    name: "MJOELNER",
+    nokia_code: Fact::c(4_370_999, "doc:L3 L4 Issue 1 2004-02, parts list p.14 (N600)"),
+    model: Fact::d(
+        ModelKey("mjoelner"),
+        "doc:L3 L4 Issue 1 2004-02, engine chapter p.8 (a Mjoelner too); survey:runs (the build measured tunes both its \
+         directions, sets its gain, camps, registers and takes a call on the PMB3346's register map (C:run))",
+    ),
+    version: Fact::u(
+        0,
+        "survey:runs (no register of the part reads a version back in the measured runs, and the model reads none)",
+    ),
+    tx_lead: Some(Fact::s(
+        29,
+        "survey:runs (the PMB3346's, fitted on another board; the bursts of the build measured arrive at timing 0 with \
+         it (C:run))",
+    )),
+    rx_delay: Some(Fact::s(
+        104,
+        "survey:runs (the PMB3346's, fitted on another board; the build measured takes its synchronisation and its \
+         blocks with it (C:run), and where they lie in its window is not measured)",
     )),
 };

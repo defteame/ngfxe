@@ -6,9 +6,14 @@
 //!   with nothing behind the mailbox, step side by side through the MCU's boot to the DSP's start
 //!   (`DSP_DMIfCtrlR1 ← 0x0AA9`) and on. At every checkpoint the MCU's registers, its step count, its PDRAM and the
 //!   lines the runs printed are the same, though the one fabric splits the MCU's PDRAM and serves its windows onto the
-//!   banks through a device.
-//! - The boot window: the vector table the MCU copied through its window onto the small banks is what the DSP fetches
-//!   at its boot window's program address and at the reset page's alias.
+//!   banks through a device. A build whose MCU lays the DSP's program into the banks itself (the later form of the DSP
+//!   region, `ngfxe_fw_mcu::dsp::late`: the Series 30's) has no HLE map to be compared with: that map holds no banks,
+//!   and the MCU's first write to them is a data abort \[C:run: 8.11 at step 134,206, `--dsp null`\]. Its one fabric
+//!   runs alone to the DSP's start and on.
+//! - The boot window: the vector table the MCU copied through its window onto the small banks (from its place in the
+//!   region, `Region::vectors_at`, as many bytes as the region says) is what the DSP fetches at its boot window's
+//!   program address and at the reset page's alias. In the later form, the sections the MCU unpacked are at their DSP
+//!   addresses through the program view too.
 //! - The copy table through the views: with the DSP's I/O attached (the RHEA dual view, `UppNode::attach_dsp_io`), a
 //!   Lead3 started from its hardware reset on the node's fabric runs the reset handler to `init` (the vector through
 //!   the alias, the handler in flash, its copies, fills and records through the DSP's data view). Every section of the
@@ -43,8 +48,6 @@ const TO_INIT: u64 = 20_000_000;
 const ON: u64 = 2_000_000;
 /// The flash's MCU base: the die's first byte.
 const FLASH: u32 = 0x0100_0000;
-/// The vector table the MCU copies into the boot window: 254 bytes from flash `0x01000106`.
-const VECTORS: (u32, usize) = (0x0100_0106, 254);
 /// The reset vector's page, the program bytes the boot alias shows the boot window at.
 const RESET_PAGE: u32 = 0x00FF_FF00;
 
@@ -95,7 +98,13 @@ fn one_build(build: &str, c: &mut Checks) -> Result<(), Failed> {
         &image,
         ngfxe_tests::rig::one_fabric(ngfxe_tests::rig::asks(&image, true)?),
     )?;
-    let mut stage = machine(&image, MemoryMap::Hle)?;
+    // the HLE map beside it, where it can run the MCU's boot
+    let laid = facts.region.late_list.is_some();
+    let mut stage = if laid {
+        None
+    } else {
+        Some(machine(&image, MemoryMap::Hle)?)
+    };
     let (mut r1, mut r0) = (runner(), runner());
     // --- the MCU, side by side: to the DSP's start, and on, nothing running behind the mailbox ----------------------
     let mut at = 0;
@@ -103,18 +112,28 @@ fn one_build(build: &str, c: &mut Checks) -> Result<(), Failed> {
     loop {
         at += CHUNK;
         let s1 = one.machine.run(&mut r1, at);
-        let s0 = stage.machine.run(&mut r0, at);
-        c.eq(
-            &format!("the runs stop alike at {at}"),
-            format!("{s1:?}"),
-            format!("{s0:?}"),
-        )?;
-        c.eq(&format!("the MCU at {at}"), mcu(upp(&mut one)), mcu(upp(&mut stage)))?;
-        if started.is_none() && upp(&mut one).fab().devs().dspmif().started() {
-            c.ok(
-                "both machines start the DSP",
-                upp(&mut stage).fab().devs().dspmif().started(),
+        if let Some(stage) = stage.as_mut() {
+            let s0 = stage.machine.run(&mut r0, at);
+            c.eq(
+                &format!("the runs stop alike at {at}"),
+                format!("{s1:?}"),
+                format!("{s0:?}"),
             )?;
+            c.eq(&format!("the MCU at {at}"), mcu(upp(&mut one)), mcu(upp(stage)))?;
+        } else {
+            c.eq(
+                &format!("the run reaches {at}"),
+                format!("{s1:?}"),
+                "Reached".to_owned(),
+            )?;
+        }
+        if started.is_none() && upp(&mut one).fab().devs().dspmif().started() {
+            if let Some(stage) = stage.as_mut() {
+                c.ok(
+                    "both machines start the DSP",
+                    upp(stage).fab().devs().dspmif().started(),
+                )?;
+            }
             started = Some(at);
         }
         match started {
@@ -127,12 +146,14 @@ fn one_build(build: &str, c: &mut Checks) -> Result<(), Failed> {
     }
     let started = started.unwrap_or(0);
     let ((l1, bank), (l0, _)) = (lines(&r1), lines(&r0));
-    c.eq("the lines the runs printed", l1, l0)?;
+    if stage.is_some() {
+        c.eq("the lines the runs printed", l1, l0)?;
+    }
     if !bank.is_empty() {
         say(&format!("{build}: the MCU in banks the DSP held: {}", bank.join(" | ")));
     }
     // --- the boot window, as the MCU left it ---------------------------------------------------------------------
-    let (vt, n) = VECTORS;
+    let (vt, n) = (facts.region.vectors_at, usize::from(facts.region.table_bytes));
     let want: Vec<u8> = image[(vt - FLASH) as usize..(vt - FLASH) as usize + n].to_vec();
     {
         let n1 = upp(&mut one);
@@ -168,6 +189,23 @@ fn one_build(build: &str, c: &mut Checks) -> Result<(), Failed> {
             fetch(f, boot_dsp, n),
             want,
         )?;
+    }
+    // --- in the later form, the sections the MCU unpacked, through the program view ----------------------------------
+    if let Some(list) = ngfxe_fw_mcu::dsp::late::list_of(&image) {
+        let laid = ngfxe_fw_mcu::dsp::late::sections(&image, list)
+            .ok_or_else(|| fail(format!("{build}: the later form's list does not read")))?;
+        for s in &laid {
+            c.eq(
+                &format!(
+                    "the unpacked section 0x{:06X} + {} through the program view",
+                    s.dst,
+                    s.bytes.len()
+                ),
+                fetch(upp(&mut one).fab_mut(), s.dst, s.bytes.len()),
+                s.bytes.clone(),
+            )?;
+        }
+        c.ok("the MCU unpacked its sections", !laid.is_empty())?;
     }
     // --- the Lead3 from its reset, on the node's fabric, to `init` -----------------------------------------------
     let init = facts
@@ -266,8 +304,13 @@ fn one_build(build: &str, c: &mut Checks) -> Result<(), Failed> {
         .filter(|(_, x)| x.reads + x.writes != 0)
         .map(|(b, x)| format!("bank {b} r={} w={}", x.reads, x.writes))
         .collect();
+    let maps = if stage.is_some() {
+        "the MCU alike on both maps"
+    } else {
+        "the MCU on the one fabric alone (it lays the DSP's program)"
+    };
     say(&format!(
-        "{build}: the MCU alike on both maps to step {at}, the DSP started by step {started}; the handler to init 0x{init:06X} in {to_init} instructions, then \
+        "{build}: {maps} to step {at}, the DSP started by step {started}; the handler to init 0x{init:06X} in {to_init} instructions, then \
          {on} more to pc 0x{:06X} ({}); data view {} reads {} writes {} unmapped; I/O view {} reads {} writes {} \
          unmapped, {} port(s) no model declares [{}]; banks the MCU held: [{}]",
         core.regs().pc,

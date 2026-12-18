@@ -360,8 +360,14 @@ fn put_opts(o: &mut Out<'_>, f: &front::FrontOptions) {
     o.u32(f.max_bundles);
     o.u32(f.segment);
     o.bytes(&f.cost.cycles);
-    // the slow pages' flag in bit 0, the fast path's pages past the first above it
-    o.u8(u8::from(f.slow_pages) | (f.pages - 1) << 1);
+    // the slow pages' flag in bit 0, the fast path's pages past the first in bit 1, the recheck ends checked in the
+    // block in bit 2 (the hardware extensions' coprocessor on the bus in bit 3, with the feature `copr`), the far reads
+    // in bit 4, the waited ends taken in the block in bit 5, the far writes in bit 6, blocks for runs apart in bit 7
+    let rules = f.bus.bits() << 4;
+    #[cfg(not(feature = "copr"))]
+    o.u8(u8::from(f.slow_pages) | (f.pages - 1) << 1 | u8::from(f.link_rechecks) << 2 | rules);
+    #[cfg(feature = "copr")]
+    o.u8(u8::from(f.slow_pages) | (f.pages - 1) << 1 | u8::from(f.link_rechecks) << 2 | u8::from(f.copr) << 3 | rules);
     o.u8(match f.io {
         IoMode::Never => 0,
         IoMode::FirstBundle => 1,
@@ -386,8 +392,16 @@ fn get_opts(i: &mut In<'_>) -> Got<front::FrontOptions> {
     let cost = CostModel {
         cycles: i.bytes()?.try_into().map_err(|_| BAD)?,
     };
-    let (slow_pages, pages) = match i.u8()? {
-        b @ 0..=3 => (b & 1 != 0, (b >> 1) + 1),
+    let flags = i.u8()?;
+    let bus = front::BusRules::from_bits(flags >> 4 & 0xF).ok_or(BAD)?;
+    #[cfg(not(feature = "copr"))]
+    let (slow_pages, pages, link_rechecks) = match flags & !0xF0 {
+        b @ 0..=7 => (b & 1 != 0, (b >> 1 & 1) + 1, b & 4 != 0),
+        _ => return Err(BAD),
+    };
+    #[cfg(feature = "copr")]
+    let (slow_pages, pages, link_rechecks, copr) = match flags & !0xF0 {
+        b @ 0..=15 => (b & 1 != 0, (b >> 1 & 1) + 1, b & 4 != 0, b & 8 != 0),
         _ => return Err(BAD),
     };
     let io = match i.u8()? {
@@ -418,6 +432,10 @@ fn get_opts(i: &mut In<'_>) -> Got<front::FrontOptions> {
             p => Some(u16::try_from(p).map_err(|_| BAD)?),
         },
         pages,
+        link_rechecks,
+        #[cfg(feature = "copr")]
+        copr,
+        bus,
     })
 }
 
@@ -490,13 +508,13 @@ impl Copied {
 
 // ---- the block ---------------------------------------------------------------------------------------------------------
 
-fn put_key(o: &mut Out<'_>, k: Key) {
+pub(crate) fn put_key(o: &mut Out<'_>, k: Key) {
     for w in k.words() {
         o.u64(w);
     }
 }
 
-fn get_key(i: &mut In<'_>) -> Got<Key> {
+pub(crate) fn get_key(i: &mut In<'_>) -> Got<Key> {
     Ok(Key::from_words([i.u64()?, i.u64()?, i.u64()?, i.u64()?, i.u64()?]))
 }
 
@@ -533,7 +551,7 @@ fn get_resume(i: &mut In<'_>) -> Got<ResumeSite> {
     })
 }
 
-fn put_block(o: &mut Out<'_>, b: &Block) {
+pub(crate) fn put_block(o: &mut Out<'_>, b: &Block) {
     put_code(o, &b.func, &b.exits);
     o.u32(b.pc);
     put_spans(o, &b.span);
@@ -559,7 +577,7 @@ fn put_block(o: &mut Out<'_>, b: &Block) {
     });
 }
 
-fn get_block(i: &mut In<'_>, reasons: &mut Reasons) -> Got<Block> {
+pub(crate) fn get_block(i: &mut In<'_>, reasons: &mut Reasons) -> Got<Block> {
     let (func, exits) = get_code(i, COUNT)?;
     let pc = i.u32()?;
     let span = get_spans(i)?;
@@ -714,6 +732,8 @@ mod tests {
                 io: IoMode::FirstBundle,
                 icache: true,
                 poll_port: Some(0x821F),
+                // every rule, the C-DSP's runs apart too: the round trip carries flag bit 7
+                bus: front::BusRules::ALL.with(front::BusRules::PRIVATE_RUNS),
                 ..front::FrontOptions::default()
             },
             snap: busy_regs(),
@@ -739,6 +759,7 @@ mod tests {
         out.push(0xAB);
         let (back, rest) = Copied::get::<crate::frame::Ram64K>(&out).expect("the copies read back");
         assert_eq!(back, c);
+        assert!(back.opts.bus.has(front::BusRules::PRIVATE_RUNS), "runs apart read back");
         assert_eq!(rest, &[0xAB]);
         // every truncation is refused, never misread
         for n in 0..out.len() - 1 {

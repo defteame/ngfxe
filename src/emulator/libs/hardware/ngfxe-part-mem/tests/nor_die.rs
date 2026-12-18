@@ -734,11 +734,11 @@ fn test_nor_intel() {
         "status on the bus as soon as a program starts"
     );
     assert_eq!(f.rd(MAIN_SECTOR + 0x10), SR_READY);
-    f.wr(CMD_OFF, INTEL_READ_ARRAY);
+    f.wr(MAIN_SECTOR, INTEL_READ_ARRAY);
     assert_eq!(f.rd(MAIN_SECTOR + 0x10), 0xBEEF);
     f.wr(MAIN_SECTOR + 0x12, INTEL_PROGRAM2);
     f.wr(MAIN_SECTOR + 0x12, 0x00FF);
-    f.wr(CMD_OFF, INTEL_READ_ARRAY);
+    f.wr(MAIN_SECTOR, INTEL_READ_ARRAY);
     assert_eq!(f.rd(MAIN_SECTOR + 0x12), 0x00FF);
     // Buffered programming (RAM 0x0C48) [C].
     f.wr(MAIN_SECTOR + 0x100, INTEL_WRITE_BUFFER);
@@ -748,7 +748,7 @@ fn test_nor_intel() {
     f.wr(MAIN_SECTOR + 0x104, 0x3333);
     f.wr(MAIN_SECTOR + 0x106, 0x4444);
     f.wr(MAIN_SECTOR + 0x100, INTEL_CONFIRM);
-    f.wr(CMD_OFF, INTEL_READ_ARRAY);
+    f.wr(MAIN_SECTOR, INTEL_READ_ARRAY);
     assert_eq!(f.rd(MAIN_SECTOR + 0x100), 0x1111);
     assert_eq!(f.rd(MAIN_SECTOR + 0x106), 0x4444);
 
@@ -773,21 +773,21 @@ fn test_nor_intel() {
         SR_VPP_LOW,
         "the error latches until 0x50"
     );
-    f.wr(CMD_OFF, INTEL_CLEAR_STATUS);
-    assert_eq!(f.rd(CMD_OFF) & SR_ERROR_MASK, 0);
+    f.wr(MAIN_SECTOR, INTEL_CLEAR_STATUS);
+    assert_eq!(f.rd(MAIN_SECTOR) & SR_ERROR_MASK, 0);
     f.nor.fault = fault::NONE;
     f.nor.cfg.t_program = 0;
 
     // --- 5. Block erase 0x20/0xD0, and the sector boundary ---
-    f.wr(CMD_OFF, INTEL_READ_ARRAY);
+    f.wr(MAIN_SECTOR, INTEL_READ_ARRAY);
     f.wr(PARAM_SECTOR + 0x40, INTEL_PROGRAM1);
     f.wr(PARAM_SECTOR + 0x40, 0xC0DE);
-    f.wr(CMD_OFF, INTEL_READ_ARRAY);
+    f.wr(MAIN_SECTOR, INTEL_READ_ARRAY);
     assert_eq!(f.rd(PARAM_SECTOR + 0x40), 0xC0DE);
     f.wr(MAIN_SECTOR, INTEL_ERASE_SETUP);
     f.wr(MAIN_SECTOR, INTEL_CONFIRM);
     assert_eq!(f.rd(MAIN_SECTOR), SR_READY);
-    f.wr(CMD_OFF, INTEL_READ_ARRAY);
+    f.wr(MAIN_SECTOR, INTEL_READ_ARRAY);
     assert_eq!(f.rd(MAIN_SECTOR + 0x10), 0xFFFF);
     assert_eq!(f.rd(MAIN_SECTOR + 0xFFFE), 0xFFFF);
     assert_eq!(
@@ -799,13 +799,13 @@ fn test_nor_intel() {
     f.wr(MAIN_SECTOR, INTEL_ERASE_SETUP);
     f.wr(MAIN_SECTOR, 0x0000);
     assert_eq!(f.rd(MAIN_SECTOR) & SR_ERROR_MASK, SR_ERASE_ERR | SR_PROGRAM_ERR);
-    f.wr(CMD_OFF, INTEL_CLEAR_STATUS);
-    f.wr(CMD_OFF, INTEL_READ_ARRAY);
+    f.wr(MAIN_SECTOR, INTEL_CLEAR_STATUS);
+    f.wr(MAIN_SECTOR, INTEL_READ_ARRAY);
 
     // --- 6. Erase suspend / resume, in RH-20's order (RAM 0x0E0C..0x0E4C) [C] ---
     f.wr(PARAM_SECTOR + 0x60, INTEL_PROGRAM1);
     f.wr(PARAM_SECTOR + 0x60, 0x600D);
-    f.wr(CMD_OFF, INTEL_READ_ARRAY);
+    f.wr(MAIN_SECTOR, INTEL_READ_ARRAY);
     f.nor.cfg.t_erase = 1000;
     f.wr(MAIN_SECTOR, INTEL_ERASE_SETUP);
     f.wr(MAIN_SECTOR, INTEL_CONFIRM);
@@ -821,7 +821,7 @@ fn test_nor_intel() {
         "and SR.6 says SUSPENDED (RAM 0x0E22)"
     );
     assert_eq!(f.nor.n_suspend, 1);
-    f.wr(CMD_OFF, INTEL_READ_ARRAY);
+    f.wr(MAIN_SECTOR, INTEL_READ_ARRAY);
     assert_eq!(f.rd(PARAM_SECTOR + 0x60), 0x600D, "another block reads as the array");
     f.tick(100_000);
     assert_eq!(
@@ -835,7 +835,7 @@ fn test_nor_intel() {
     assert_eq!(f.rd(MAIN_SECTOR) & SR_READY, 0);
     f.tick(1000);
     assert_eq!(f.rd(MAIN_SECTOR) & SR_READY, SR_READY);
-    f.wr(CMD_OFF, INTEL_READ_ARRAY);
+    f.wr(MAIN_SECTOR, INTEL_READ_ARRAY);
     assert_eq!(f.rd(MAIN_SECTOR), 0xFFFF);
     assert_eq!(f.rd(PARAM_SECTOR + 0x60), 0x600D);
     f.nor.cfg.t_erase = 0;
@@ -870,6 +870,72 @@ fn test_nor_intel() {
 
     assert_eq!(f.ctx.fx.counters().n_unknown_writes, 0);
     assert_eq!(f.ctx.fx.counters().n_defer_posted, 0);
+}
+
+/// The Intel set on a part with banks: a command moves the read mode of the bank it addresses, and no other.
+#[test]
+fn test_nor_intel_banks() {
+    let mut f = Fx::new("nor.banks", Cmdset::Intel, MFR_INTEL, 0x8876, 0x0002);
+    assert!(PARAM_SECTOR / f.nor.cfg.geom.bank_bytes == MAIN_SECTOR / f.nor.cfg.geom.bank_bytes);
+    f.die_mut()[0] = 0x47;
+    f.die_mut()[1] = 0x00;
+
+    // --- 1. A program: its bank answers status to the end and past it; the code's bank reads the array throughout ---
+    f.nor.cfg.t_program = 50;
+    f.wr(MAIN_SECTOR + 0x10, INTEL_PROGRAM1);
+    f.wr(MAIN_SECTOR + 0x10, 0xBEEF);
+    assert_eq!(f.rd(0x0), 0x4700);
+    assert!(f.nor.reads_array(0x0, f.ctx.now));
+    assert_eq!(f.rd(MAIN_SECTOR + 0x10) & SR_READY, 0);
+    f.tick(50);
+    assert_eq!(f.rd(MAIN_SECTOR + 0x10), SR_READY);
+    assert_eq!(f.nor.op, op::NONE, "the operation has ended");
+    assert_eq!(f.rd(PARAM_SECTOR), SR_READY, "the bank's other sectors, too");
+    assert!(!f.nor.reads_array(PARAM_SECTOR, f.ctx.now));
+    assert_eq!(f.rd(0x0), 0x4700, "the code's bank never left the array");
+    assert!(f.nor.reads_array(0x0, f.ctx.now));
+
+    // --- 2. Read identifier in another bank, then its read array: the first bank stays in status ---
+    f.wr(CMD_OFF, INTEL_READ_ID);
+    assert_eq!(f.rd(CMD_OFF), MFR_INTEL);
+    assert_eq!(f.rd(MAIN_SECTOR + 0x10), SR_READY);
+    f.wr(CMD_OFF, INTEL_READ_ARRAY);
+    assert_eq!(f.rd(CMD_OFF), 0xFFFF);
+    assert_eq!(f.rd(MAIN_SECTOR + 0x10), SR_READY);
+    f.wr(MAIN_SECTOR, INTEL_READ_ARRAY);
+    assert_eq!(f.rd(MAIN_SECTOR + 0x10), 0xBEEF);
+    assert_eq!(f.nor.bank_modes, 0);
+
+    // --- 3. A bank in read identifier answers so while another bank works ---
+    f.wr(CMD_OFF, INTEL_READ_ID);
+    f.wr(MAIN_SECTOR + 0x12, INTEL_PROGRAM1);
+    f.wr(MAIN_SECTOR + 0x12, 0x1234);
+    assert_eq!(f.rd(CMD_OFF), MFR_INTEL);
+    assert!(!f.nor.reads_array(CMD_OFF, f.ctx.now));
+    f.tick(50);
+
+    // --- 4. The modes are state, and a reset drops them ---
+    let mut g = Fx::new("nor.banks-b", Cmdset::Intel, MFR_INTEL, 0x8876, 0x0002);
+    g.nor.cfg.t_program = 50;
+    g.ctx.now = f.ctx.now;
+    assert!(f.nor.bank_modes != 0);
+    state_roundtrip(&mut f, &mut g);
+    assert_eq!(g.rd(CMD_OFF), MFR_INTEL);
+    assert_eq!(g.rd(MAIN_SECTOR), SR_READY);
+    f.nor.reset();
+    assert_eq!(f.nor.bank_modes, 0);
+    assert_eq!(f.rd(MAIN_SECTOR + 0x12), 0x1234);
+
+    // --- 5. A one-bank part answers as a whole ---
+    f.nor.cfg.geom.bank_bytes = 0;
+    f.wr(MAIN_SECTOR + 0x14, INTEL_PROGRAM1);
+    f.wr(MAIN_SECTOR + 0x14, 0x0001);
+    f.tick(50);
+    assert_eq!(f.rd(0x0), SR_READY);
+    assert!(!f.nor.reads_array(0x0, f.ctx.now));
+    f.wr(0x0, INTEL_READ_ARRAY);
+    assert_eq!(f.rd(MAIN_SECTOR + 0x14), 0x0001);
+    assert_eq!(f.nor.bank_modes, 0);
 }
 
 #[test]
@@ -1141,4 +1207,49 @@ fn test_nor_dirty_map() {
     assert!(a.die() == b.die());
     assert_eq!(b.dirty_chunks(), 2);
     assert_eq!(b.nor.dirty_misses(&b.stores, None, 0), 0);
+}
+
+/// The die's reads key (`Nor::reads_key`) moves with what another master's read of the die answers, and with nothing
+/// else: unlock cycles, a reset in read array, the identifier's reads and a status read while the part works leave it;
+/// a command that leaves read array, a program's word, an operation's end and a buffered program's words move it.
+#[test]
+fn the_reads_key_moves_with_what_another_master_reads() {
+    let mut f = Fx::new("nor.key", Cmdset::Amd, MFR_SAMSUNG, 0x22F8, 0x701D);
+    f.nor.cfg.t_program = 50;
+    let k0 = f.nor.reads_key();
+    f.wr(CMD_OFF + 0x0AAA, AMD_UNLOCK1);
+    f.wr(CMD_OFF + 0x0554, AMD_UNLOCK2);
+    assert_eq!(f.nor.reads_key(), k0, "unlock cycles");
+    f.wr(CMD_OFF, AMD_RESET);
+    assert_eq!(f.nor.reads_key(), k0, "a reset in read array");
+    assert_eq!(f.rd(MAIN_SECTOR), 0xFFFF);
+    assert_eq!(f.nor.reads_key(), k0, "an array read");
+    f.amd_unlock(CMD_OFF, AMD_AUTOSELECT, CMD_OFF + 0x0AAA);
+    let id = f.nor.reads_key();
+    assert_ne!(id, k0, "autoselect leaves read array");
+    assert_eq!(f.rd(CMD_OFF), 0x00EC);
+    assert_eq!(f.nor.reads_key(), id, "an identifier's read");
+    f.wr(CMD_OFF, AMD_RESET);
+    assert_eq!(f.nor.reads_key(), k0, "read array again");
+    f.amd_unlock(CMD_OFF, AMD_PROGRAM, CMD_OFF + 0x0AAA);
+    assert_eq!(f.nor.reads_key(), k0, "a program's command, before its word");
+    f.wr(MAIN_SECTOR + 0x40, 0x1234);
+    let busy = f.nor.reads_key();
+    assert_ne!(busy, k0, "a program's word");
+    let _ = f.rd(MAIN_SECTOR + 0x40);
+    assert_eq!(f.nor.reads_key(), busy, "a status read while the part works");
+    f.tick(50);
+    let _ = f.rd(MAIN_SECTOR + 0x40);
+    assert_ne!(f.nor.reads_key(), busy, "the program's end");
+
+    let mut g = Fx::new("nor.key-intel", Cmdset::Intel, MFR_INTEL, 0x8876, 0x0002);
+    g.wr(MAIN_SECTOR + 0x100, INTEL_WRITE_BUFFER);
+    g.wr(MAIN_SECTOR + 0x100, 0x0001); // 2 words: N - 1
+    let count = g.nor.reads_key();
+    g.wr(MAIN_SECTOR + 0x100, 0x1111);
+    assert_ne!(
+        g.nor.reads_key(),
+        count,
+        "a buffered program's word goes into the array at once"
+    );
 }

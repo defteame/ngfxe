@@ -98,6 +98,8 @@ pub struct Log {
     pub st1_alias: bool,
     /// The instruction read a word of I/O space through its port qualifier ([`port_direction`] judges it).
     pub io_read: core::cell::Cell<bool>,
+    /// The instruction wrote an MMR through a memory operand (a soft-dual's Xmem's write: `L3-SD-UNDECIDED` (8)).
+    pub mmr_write: bool,
 }
 
 /// The port qualifiers' directions, judged per instruction once it ran: `readport()` may qualify "any instruction
@@ -344,9 +346,10 @@ impl Ctx<'_> {
     /// RPTC (MMR 44h) accessed by a packet a single repeat repeats (CFCT's bit 7 set before it): the counter "must not
     /// be accessed when it is being decremented in the repeat single mechanism" (SPRU375G pp. 5-361, 5-363, 5-365,
     /// 5-368, 5-369; the conditional repeat's is the same counter \[S\]), and what such an access reads or leaves no
-    /// page says \[U\]; the core stops too.
-    fn rptc_in_repeat(&self, off: u8) -> R {
-        if off == 0x44 && self.st.loop_ctx & 0x80 != 0 {
+    /// page says \[U\]; the core stops too. The Lead3 reads it: the iterations left after this one (`L3-RPTC-READ`
+    /// \[S\]), which is what the packet's state holds.
+    fn rptc_in_repeat(&self, off: u8, write: bool) -> R {
+        if off == 0x44 && self.st.loop_ctx & 0x80 != 0 && (write || self.cfg.model == PageModel::Rev2) {
             return Err(self.undef(
                 "RPTC accessed by the instruction a single repeat repeats (SPRU375G p. 5-361: \"must not be accessed \
                  when it is being decremented\")",
@@ -364,7 +367,7 @@ impl Ctx<'_> {
         match t {
             Target::Data(a) => match self.mmr_of(a) {
                 Some(off) => {
-                    self.rptc_in_repeat(off)?;
+                    self.rptc_in_repeat(off, false)?;
                     mmr::read(self.st, self.cfg.model, off).ok_or(Stop::UnknownMmr { pc: self.pc, addr: a })
                 }
                 None => Ok(self.mem.data_word(a)),
@@ -385,7 +388,8 @@ impl Ctx<'_> {
         match t {
             Target::Data(a) => match self.mmr_of(a) {
                 Some(off) => {
-                    self.rptc_in_repeat(off)?;
+                    self.rptc_in_repeat(off, true)?;
+                    self.log.mmr_write = true;
                     let ws = mmr::write(self.st, self.cfg.model, off, v).map_err(|e| match e {
                         mmr::WriteError::Unknown => Stop::UnknownMmr { pc: self.pc, addr: a },
                         mmr::WriteError::ReadOnly => {

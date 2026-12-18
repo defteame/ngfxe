@@ -29,6 +29,9 @@ const inner = () => screen.getByTestId("panel").firstElementChild as HTMLElement
 describe("the kit's motion", () => {
   it("draws a panel shown at first where it stands, slides it in when shown again, out before it goes", () => {
     const { rerender } = render(<Panel open />);
+    // its box clips the slide and never scrolls: what is brought into view is its scroller's to scroll
+    expect(screen.getByTestId("panel").className).toContain("overflow-clip");
+    expect(screen.getByTestId("panel").className).not.toContain("overflow-hidden");
     // first drawn: no motion
     expect(inner().getAttribute("data-state")).toBe("open");
     expect(inner().className).not.toContain("slide-in-from-left");
@@ -125,7 +128,8 @@ describe("the kit's motion", () => {
     );
     const stow = screen.getByTestId("stow");
     const face = stow.firstElementChild as HTMLElement;
-    expect(stow.className).toContain("overflow-hidden");
+    // clipped, and never scrolled by what is brought into view in it
+    expect(stow.className).toContain("overflow-clip");
     expect(face.hasAttribute("inert")).toBe(false);
     expect(face.className).not.toContain("translate-y-full");
     rerender(
@@ -141,7 +145,7 @@ describe("the kit's motion", () => {
         <button type="button">View</button>
       </Stow>,
     );
-    expect(stow.className).not.toContain("overflow-hidden");
+    expect(stow.className).not.toContain("overflow-clip");
     expect(face.className).toContain("opacity-0");
     expect(face.className).toContain("translate-x-2");
   });

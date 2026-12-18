@@ -15,8 +15,9 @@
 //!   run requires ([`Mem::fits`], checked here for each access; the C55x's `mem + 2·(w & 0xFFFF)`), or a TLB's entry
 //!   inside the register file and its unit at `mem + ((va + addend) & (bytes − 1) & !(width − 1))`; the attribute
 //!   table's bytes at `frame + attr + (p & (len − 1))` ([`Guest::ATTR`]: the C55x's granules, `& 0x7FF`); the fetch
-//!   mirror's words at `frame + mirror + 4·b`, `b` a static block index under [`Guest::MIRROR`]'s length; the
-//!   trampolines, called with `cb`. No other address is formed, whatever the IR holds. An address's mask is left out
+//!   mirror's words at `frame + mirror + 4·b`, `b` a static block index under [`Guest::MIRROR`]'s length; with the
+//!   feature `copr`, the coprocessor's second result, read at its word in the guest part (the guest's `COPR` table);
+//!   the trampolines, called with `cb`. No other address is formed, whatever the IR holds. An address's mask is left out
 //!   only where the instruction that made the value bounds it already (a 16-bit load, a mask, a constant, a right shift
 //!   of such: `Lower::fits`).
 //! - **Chain points** ([`Imports::chain`]): an exit at one leaves as any exit does, its value [`chain_exit`]'s — the
@@ -43,6 +44,15 @@ pub(crate) struct Imports {
     pub(crate) write: FuncRef,
     /// `far_read(cb, word, at) -> word << 2 | code`.
     pub(crate) far: FuncRef,
+    /// `far_read2(cb, word, at) -> long << 2 | code`: two units in one access (`Inst::FarRead2`); declared only in a
+    /// block that holds one.
+    pub(crate) far2: Option<FuncRef>,
+    /// `waits(cb, frame) -> cycles or -1`: a bundle's waits taken in the block (`Inst::Waits`, the guest's
+    /// `Guest::waits`); declared only in a block that holds one.
+    pub(crate) waits: Option<FuncRef>,
+    /// `far_write(cb, frame, word, value, at) -> code`: a write outside the fast path (`Inst::FarWrite`, the guest's
+    /// `Guest::far_write` over the frame and the run's ports); declared only in a block that holds one.
+    pub(crate) far_write: Option<FuncRef>,
     /// `log_write(cb, word)`: a data word written ([`crate::NativeOptions::log_writes`]).
     pub(crate) log: FuncRef,
     /// `fill(cb, frame, lo, hi | frozen << 31) -> cycles or -1` ([`fill_end`]): a bundle's own fetch, its misses filled
@@ -51,6 +61,11 @@ pub(crate) struct Imports {
     /// `cross(cb, frame, now, cycles) -> 0|1`: the machine's step crossed inside the block (`Inst::Cross`:
     /// `ngfxe_xlat::exec::cross_in` over the frame and the run's ports), past the frame's edge.
     pub(crate) cross: FuncRef,
+    /// `copr(cb, frame, op, a, b, c) -> first << 2 | code`: a coprocessor's operation (`Inst::Copr`, the guest's
+    /// `Guest::copr`), its second result left in the frame at the guest's table; declared only in a block that holds
+    /// one.
+    #[cfg(feature = "copr")]
+    pub(crate) copr: Option<FuncRef>,
     /// The chain points' exits marked ([`chain_exit`]): the executor follows links.
     pub(crate) chain: bool,
 }
@@ -67,6 +82,11 @@ const fn mirror_at<G: Guest>() -> i32 {
 }
 /// The entry's offset in the frame (0 the block's start, `n` its `n`-th resume point).
 const ENTRY: i32 = core::mem::offset_of!(Head, entry) as i32;
+/// The coprocessor's second result's offset in the frame (`Guest::COPR`).
+#[cfg(feature = "copr")]
+const fn copr_at<G: Guest>() -> i32 {
+    (part_offset::<G::Part>() + G::COPR.offset) as i32
+}
 
 /// Builds `f`'s code into `func` (signature `(i64, i64, i64, i64) -> i64`) with the trampolines `imports`, as `opts`
 /// asks; `fc` is the target's frontend configuration.
@@ -132,6 +152,11 @@ fn layout_holds<G: Guest>() {
     assert!(
         part_offset::<G::Part>() + G::MIRROR.offset + 4 * G::MIRROR.len <= frame,
         "the mirror outside the frame"
+    );
+    #[cfg(feature = "copr")]
+    assert!(
+        part_offset::<G::Part>() + G::COPR.offset + 8 * G::COPR.len <= frame,
+        "the coprocessor's result outside the frame"
     );
     if let Mem::Tlb { offset, bits, .. } = G::MEM {
         assert!(
@@ -773,6 +798,15 @@ impl<'a, G: Guest> Lower<'a, G> {
                 let r = self.b.inst_results(call)[0];
                 self.def(*dst, r);
             }
+            Inst::Waits { dst } => {
+                let waits = self
+                    .imports
+                    .waits
+                    .expect("a bundle's waits' call, declared in a block that holds one");
+                let call = self.b.ins().call(waits, &[self.cb, self.frame]);
+                let r = self.b.inst_results(call)[0];
+                self.def(*dst, r);
+            }
             Inst::PortRead { dst, ok, port, at } => {
                 let p = self.val(*port);
                 let at = self.b.ins().iconst(types::I64, i64::from(*at));
@@ -807,6 +841,58 @@ impl<'a, G: Guest> Lower<'a, G> {
                 let call = self.b.ins().call(self.imports.far, &[self.cb, w, at]);
                 let r = self.b.inst_results(call)[0];
                 self.unpack(r, *dst, *ok);
+            }
+            Inst::FarRead2 { dst, ok, word, at } => {
+                let far2 = self
+                    .imports
+                    .far2
+                    .expect("a long far read's call, declared in a block that holds one");
+                let w = self.val(*word);
+                let at = self.b.ins().iconst(types::I64, i64::from(*at));
+                let call = self.b.ins().call(far2, &[self.cb, w, at]);
+                let r = self.b.inst_results(call)[0];
+                self.unpack(r, *dst, *ok);
+            }
+            #[cfg(feature = "copr")]
+            Inst::Copr {
+                dst,
+                dst2,
+                ok,
+                op,
+                a,
+                b,
+                c,
+            } => {
+                match self.imports.copr {
+                    // the guest's call, then its second result from the frame (the call wrote it there)
+                    Some(copr) if G::COPR.len != 0 => {
+                        let (a, b, c) = (self.val(*a), self.val(*b), self.val(*c));
+                        let op = self.b.ins().iconst(types::I64, i64::from(*op));
+                        let call = self.b.ins().call(copr, &[self.cb, self.frame, op, a, b, c]);
+                        let r = self.b.inst_results(call)[0];
+                        self.unpack(r, *dst, *ok);
+                        let second = self.b.ins().load(types::I64, flags, self.frame, copr_at::<G>());
+                        self.def(*dst2, second);
+                    }
+                    // a guest without a coprocessor: refused, nothing called
+                    _ => {
+                        let zero = self.b.ins().iconst(types::I64, 0);
+                        self.def(*dst, zero);
+                        self.def(*dst2, zero);
+                        self.def(*ok, zero);
+                    }
+                }
+            }
+            Inst::FarWrite { ok, word, value, at } => {
+                let far_write = self
+                    .imports
+                    .far_write
+                    .expect("a far write's call, declared in a block that holds one");
+                let (w, v) = (self.val(*word), self.val(*value));
+                let at = self.b.ins().iconst(types::I64, i64::from(*at));
+                let call = self.b.ins().call(far_write, &[self.cb, self.frame, w, v, at]);
+                let r = self.b.inst_results(call)[0];
+                self.def(*ok, r);
             }
             Inst::PortWrite { ok, port, value, at } => {
                 let (p, v) = (self.val(*port), self.val(*value));

@@ -46,7 +46,7 @@
 //   content  (--jar) A at the idle screen, *Install content…* with the JAR: installed over the emulated cable by the PC
 //            module, run from Menu › Games
 //   drag     (--jar2, --folder) files dragged over the window: the overlay says what a drop would do and goes when they
-//            leave; dropped together, the game installs on the phone and the folder goes to the phone instances; on a
+//            leave. The game installs on the running phone. On Home the folder goes to the phone instances. On a
 //            model's page a package file dragged in is offered for its build, never taken as a flash image
 //   images   (--images URL --good ID) a new app's registry off; a registry added from *Settings › Registries…* (kept in
 //            `registries.toml`); the banner's Enable turns ngfxe's on; an image fetched into the die cache by its
@@ -985,8 +985,12 @@ async function test_dialogs(p) {
   await configure(p, a.name);
   const picture = opt("picture");
   if (picture) {
-    await choose(p, "camera", "file");
-    await dialog([picture], "Camera input: a picture file", () => click(p, "button", "Choose…"));
+    // "Picture file" chosen with no picture yet asks the host's dialog at once; with one, its Choose… picks another
+    const none = ((await state(p)).draft?.camera_file ?? "") === "";
+    await dialog([picture], "Camera input: a picture file", async () => {
+      await choose(p, "camera", "file");
+      if (!none) await click(p, "button", "Choose…");
+    });
     r.picture = await stateWhen(p, (x) => x.draft?.camera_file === picture, 30000, "the picture taken").then(
       () => true,
       () => state(p).then((x) => x.draft?.camera_file ?? null),
@@ -1282,26 +1286,28 @@ async function test_drag(p) {
     10000,
     "the overlay gone",
   ).catch(() => false);
-  // again with the folder too, then dropped: the game to the phone, the folder to the phone instances
-  await p.host({ drag: { enter: [jar2, folder] } });
-  const both = await until(
-    async () => {
-      const w = await overlayWords(p);
-      return w.trim() !== "" ? w : null;
-    },
-    10000,
-    "the drop overlay (both)",
-  ).catch(() => "");
-  await p.host({ drag: { drop: [jar2, folder] } });
+  await p.host({ drag: { enter: [jar2] } });
+  await p.host({ drag: { drop: [jar2] } });
   const after = await until(
     async () => ((await overlayWords(p)).trim() === "" ? true : null),
     10000,
     "the overlay gone after the drop",
   ).catch(() => false);
-  const { s: done, item } = await installed(p, basename(jar2, ".jar"), (x) => x.phones.some(imported));
-  s = done;
-  // a firmware package's file dropped onto the window on a model's page: the build's
+  const { item } = await installed(p, basename(jar2, ".jar"));
+  // The same window accepts a phone folder on Home once the phone has closed.
   await closePhone(p);
+  await p.host({ drag: { enter: [folder] } });
+  const overFolder = await until(
+    async () => {
+      const w = await overlayWords(p);
+      return w.trim() !== "" ? w : null;
+    },
+    10000,
+    "the drop overlay for a phone folder",
+  );
+  await p.host({ drag: { drop: [folder] } });
+  s = await stateWhen(p, (x) => x.phones.some(imported), 60000, "the folder among your phones");
+  // a firmware package's file dropped onto the window on a model's page: the build's
   const product = imageOf(await state(p), buildA).product;
   await toModel(p, product);
   const pkg = join(folder, "..", "rh20_408.exe");
@@ -1325,10 +1331,9 @@ async function test_drag(p) {
   const taken = afterPkg.firmwareImages.some((i) => i.key.includes("rh20_408"));
   return {
     ok:
-      /install/i.test(over) &&
-      /phone/i.test(over) &&
+      /Drop to put on the phone/i.test(over) &&
       gone === true &&
-      /phone instances/i.test(both) &&
+      /phone instances/i.test(overFolder) &&
       after === true &&
       item.stage === "installed" &&
       s.phones.some(imported) &&
@@ -1337,7 +1342,7 @@ async function test_drag(p) {
       afterPkg.route === "model" &&
       !taken,
     overlay: over,
-    overlay_both: both,
+    overlay_folder: overFolder,
     overlay_package: overPkg,
     offered,
     taken_as_image: taken,
@@ -1743,6 +1748,11 @@ async function test_sounds(p) {
 async function test_pop_port(p) {
   if ((await state(p)).phone.open) await closePhone(p);
   const a = await phoneOf(p, buildA);
+  // no operator network: its settings note comes over the 6220's idle screen about 22 s into each start, so the screen
+  // with the car kit's icon would be told from the one after the start again by the note
+  await configure(p, a.name);
+  await setOption(p, "network", false);
+  await saveConfig(p);
   const set = async (value) => {
     await menuSection(p, "config");
     // the select chosen by the keyboard (`choose`): a click would open the system's own list, which takes the window's
@@ -2151,8 +2161,9 @@ async function streamFlows(p) {
 }
 
 /** A message the channel loses on its way (`lost`): the test host consumes the next skin picture, as Tauri's channel
- *  can lose one, while A starts with the skin's photo. The page goes on hearing the core past it, and the picture,
- *  asked again, is shown. */
+ *  can lose one, and A starts with the skin's photo. The page goes on hearing the core past it, and the picture,
+ *  asked again, is shown. The loss is set before the look is chosen: Home's card shows the look a phone chose, and
+ *  asks for its picture as soon as it is saved, so the page already has it when A starts. */
 async function test_lost(p) {
   const skin = opt("skin");
   if (!skin) return { ok: false, error: "lost needs --skin FILE (a .ngfxe-skin)" };
@@ -2167,10 +2178,11 @@ async function test_lost(p) {
     60000,
     "the installed skin in the Look select",
   );
-  await choose(p, "look", "photo:e2e-skin/main");
-  await saveConfig(p);
+  // the picture's first ask lost: Home's card's, once the look is saved (or A's own, if it asks first)
   const before = (await p.host({})).channel;
   await p.host({ lose: "blob" });
+  await choose(p, "look", "photo:e2e-skin/main");
+  await saveConfig(p);
   // started: the page may not hear it start (the picture lost ahead of the state's word)
   const started = await powerOnRow(p, a.name).then(
     () => true,

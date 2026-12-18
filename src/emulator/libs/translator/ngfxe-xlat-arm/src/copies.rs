@@ -10,11 +10,14 @@
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 use core::cell::Cell;
+use core::marker::PhantomData;
 
 use ngfxe_digest::fnv::{FNV1A64_OFFSET, fnv1a64_u32_le};
 use ngfxe_xlat::exec::Made;
 
-use crate::front::{Block, FrontOptions, Src, Window, make_with};
+use crate::front::{Block, FrontOptions, Src, Window};
+use crate::guest::Arm7;
+use crate::guests::ArmGuest;
 
 /// A code page's bytes: 4 KiB.
 pub const CODE_PAGE: u32 = 0x1000;
@@ -42,13 +45,18 @@ pub trait Copier: Src {
     fn stops(&self) -> Vec<u32>;
 }
 
-/// The page holding `a`, copied through `src`'s [`Src`] reads.
+/// The page holding `a` of the ARM7TDMI's code, copied through `src`'s [`Src`] reads.
 pub fn page_of(src: &dyn Src, a: u32) -> Option<CodePage> {
+    page_as::<Arm7>(src, a)
+}
+
+/// The page holding `a` of guest `G`'s code, copied through `src`'s [`Src`] reads.
+pub fn page_as<G: ArmGuest>(src: &dyn Src, a: u32) -> Option<CodePage> {
     let base = a & !(CODE_PAGE - 1);
     src.window(base)?;
     let mut bytes = alloc::vec![0u8; CODE_PAGE as usize].into_boxed_slice();
     for (k, w) in bytes.chunks_exact_mut(4).enumerate() {
-        w.copy_from_slice(&src.code32(base + 4 * k as u32).to_be_bytes());
+        w.copy_from_slice(&G::bytes(src.code32(base + 4 * k as u32)));
     }
     let mut ok = [0u64; OK_WORDS];
     for i in 0..(CODE_PAGE / 2) as usize {
@@ -59,9 +67,9 @@ pub fn page_of(src: &dyn Src, a: u32) -> Option<CodePage> {
     Some(CodePage { base, bytes, ok })
 }
 
-/// A making's copies: a [`Src`] over what was copied.
+/// A making's copies: a [`Src`] over what was copied of guest `G`'s code.
 #[derive(Clone, Debug)]
-pub struct Copies {
+pub struct Copies<G: ArmGuest = Arm7> {
     windows: Vec<Window>,
     pages: Vec<CodePage>,
     stops: Vec<u32>,
@@ -69,18 +77,20 @@ pub struct Copies {
     entries: Vec<u32>,
     /// The first address read that the copies lack.
     missing: Cell<Option<u32>>,
+    guest: PhantomData<G>,
 }
 
-impl Copies {
+impl<G: ArmGuest> Copies<G> {
     /// Copies the windows, the stops and the pages holding `[pc, pc + 256)` from `c`.
     #[must_use]
-    pub fn take(c: &dyn Copier, pc: u32) -> Copies {
+    pub fn take(c: &dyn Copier, pc: u32) -> Copies<G> {
         let mut x = Copies {
             windows: c.windows(),
             pages: Vec::new(),
             stops: c.stops(),
             entries: Vec::new(),
             missing: Cell::new(None),
+            guest: PhantomData,
         };
         x.add(c, &[pc, pc.wrapping_add(COPIED - 1)]);
         x
@@ -115,7 +125,7 @@ impl Copies {
         pages: Vec<CodePage>,
         stops: Vec<u32>,
         mut entries: Vec<u32>,
-    ) -> Copies {
+    ) -> Copies<G> {
         entries.sort_unstable();
         Copies {
             windows,
@@ -123,6 +133,7 @@ impl Copies {
             stops,
             entries,
             missing: Cell::new(None),
+            guest: PhantomData,
         }
     }
 
@@ -173,7 +184,7 @@ impl Copies {
 
 /// A making as data: the copies, the key and the options, so the block can be made where no closure goes.
 #[derive(Clone, Debug)]
-pub struct Copied {
+pub struct Copied<G: ArmGuest = Arm7> {
     /// Where the block begins.
     pub pc: u32,
     /// Its state: Thumb.
@@ -183,21 +194,21 @@ pub struct Copied {
     /// Ask for a further round where the copies lack a page ([`Made::More`]), else keep the block.
     pub rounds: bool,
     /// The copies.
-    pub copies: Copies,
+    pub copies: Copies<G>,
 }
 
-impl Copied {
+impl<G: ArmGuest> Copied<G> {
     /// Makes the block, as the dispatcher's own job does: the block and its content hash, a further round, or why no
     /// instruction translates.
     #[must_use]
     pub fn make(&self) -> Made<Block> {
-        let b = make_with(&self.copies, self.pc, self.thumb, &self.opts);
+        let b = G::make(&self.copies, self.pc, self.thumb, &self.opts);
         if let Some(a) = self.copies.missing().filter(|_| self.rounds) {
             return Made::More(alloc::vec![a]);
         }
         match b {
             Ok(b) => {
-                let h = Copies::hash(&b.spans, &self.copies);
+                let h = Copies::<G>::hash(&b.spans, &self.copies);
                 Made::Block(Box::new(b), h)
             }
             Err(why) => Made::Failed(why),
@@ -205,13 +216,13 @@ impl Copied {
     }
 }
 
-impl Src for Copies {
+impl<G: ArmGuest> Src for Copies<G> {
     fn code32(&self, pc: u32) -> u32 {
-        self.bytes::<4>(pc).map_or(0, u32::from_be_bytes)
+        self.bytes::<4>(pc).map_or(0, G::word)
     }
 
     fn code16(&self, pc: u32) -> u16 {
-        self.bytes::<2>(pc).map_or(0, u16::from_be_bytes)
+        self.bytes::<2>(pc).map_or(0, G::half)
     }
 
     fn window(&self, pc: u32) -> Option<Window> {
@@ -240,7 +251,7 @@ impl Src for Copies {
         if a & 3 != 0 {
             return None;
         }
-        self.bytes::<4>(a).map(u32::from_be_bytes)
+        self.bytes::<4>(a).map(G::word)
     }
 }
 
@@ -271,13 +282,13 @@ mod tests {
         c.lay(0x2FFE, &0xE7FFu16.to_be_bytes());
         c.lay(0x3000, &[0x21, 0x02, 0x47, 0x70]);
         let direct = make(&c, 0x2FF0, true, false).expect("a block");
-        let x = Copies::take(&c, 0x2FF0);
+        let x: Copies = Copies::take(&c, 0x2FF0);
         let first = make(&x, 0x2FF0, true, false).expect("a block");
         assert_eq!(x.missing(), None, "both pages were copied (pc + 255 reaches the next)");
         assert_eq!((first.len, &first.spans), (direct.len, &direct.spans));
-        assert_eq!(Copies::hash(&first.spans, &x), Copies::hash(&direct.spans, &c));
+        assert_eq!(<Copies>::hash(&first.spans, &x), <Copies>::hash(&direct.spans, &c));
         // a block whose code goes on in a page not copied
-        let mut x2 = Copies::take(&c, 0x2FF0);
+        let mut x2: Copies = Copies::take(&c, 0x2FF0);
         x2.pages.retain(|p| p.base == 0x2000);
         let short = make(&x2, 0x2FF0, true, false).expect("a block");
         assert!(x2.missing().is_some() && short.len < direct.len);

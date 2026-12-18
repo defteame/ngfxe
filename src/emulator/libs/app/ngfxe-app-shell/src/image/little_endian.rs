@@ -3,14 +3,15 @@
 //! The little-endian image platform's reading (the TIKU family's images), as the session's opener reads them
 //! (`ngfxe_emu_session::open`'s second platform): an image carrying the header's two marks (`header::marked`) with an
 //! enciphered window and an entry inside it; its MCU span the bytes up to the window's end, less the erased bytes
-//! before it; its identity block read over that span by `ngfxe-fw-mcu`'s rule for these images; its entry the header's;
-//! linked at flash address 0. Every other image is read as DCT-4's ([`super::image_machine`]), whose refusals this one
-//! keeps, in their order. Built with the family alone (the shell's `tiku`), so the modules without it compile as they
-//! did.
+//! before it; its identity block read over that span by `ngfxe-fw-mcu`'s rule for these images
+//! (`ngfxe_fw_mcu::little_endian_identity`, which every build has, so one without the family still names such an image);
+//! its entry the header's; linked at flash address 0. Every other image is read as DCT-4's ([`super::image_machine`]),
+//! whose refusals this one keeps, in their order. Built with the family alone (the shell's `tiku`), so the modules
+//! without it compile as they did.
 
 use ngfxe_catalogue::FirmwareIdentity;
 use ngfxe_fw_mcu::ident::IdentError;
-use ngfxe_fw_mcu::tiku::{header, ident};
+use ngfxe_fw_mcu::tiku::header;
 
 use super::{ImageMachine, ResolveError, send_ways};
 
@@ -24,13 +25,11 @@ pub(super) fn image_machine(name: &str, image: &[u8]) -> Option<Result<ImageMach
         return None;
     }
     let h = header::parse(image);
-    let (Some([_, end]), Some(entry)) = (h.window, h.entry) else {
+    let (Some(_), Some(entry)) = (h.window, h.entry) else {
         return None;
     };
-    // the MCU span: up to the window's end (or the image's), less the erased bytes before it
-    let head = image.get(..end as usize).unwrap_or(image);
-    let used = head.iter().rposition(|b| *b != 0xFF).map_or(0, |i| i.saturating_add(1));
-    let ident = ident::identify(head.get(..used).unwrap_or_default(), LINK_BASE);
+    // the identity over the MCU span: up to the window's end, less the erased bytes before it
+    let ident = ngfxe_fw_mcu::little_endian_identity(image)?;
     Some(resolved(name, ident, entry))
 }
 
@@ -81,8 +80,9 @@ fn resolved(
             .collect(),
         browser_home: content.and_then(|c| c.browser_home.value()),
         send_ways: content.map(send_ways).unwrap_or_default(),
-        // its stores (a little-endian one on the NOR, the Gallery on the NAND) are not read yet
-        files: false,
+        files: content.is_some(),
+        // every board of the family has the slot (`ngfxe-products-tiku`'s `rh12::MMC`)
+        card_slot: true,
     })
 }
 

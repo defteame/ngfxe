@@ -24,7 +24,8 @@ pub enum Cadence {
     Outputs,
     /// d. The scenario's poll, every 262,144 steps; [`Flow::End`] ends the run.
     Scenario,
-    /// e. The interactive session's frame, every 1/60 s and every off-branch iteration.
+    /// e. The interactive session's frame, every off-branch iteration (while on, its countdown alone is kept on its
+    ///    1/60 s grid, ending no batch).
     Window,
     /// f. The FBUS script's pump, every 256 steps, never while off; [`Flow::End`]: the script is done.
     FbusScript,

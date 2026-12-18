@@ -129,7 +129,7 @@ pub(super) fn build<'o>(o: &'o SessionOptions, inputs: &SessionInputs) -> Result
     if let Some(Err(e)) = &inputs.signatures {
         image.landmarks = LandmarkSource::Unavailable(format!("{}: {}", e.why, e.path));
     }
-    // --- the board's other media: each given beside the image, or erased with its line ---------------------------
+    // --- the board's other media: each given beside the image, or erased as asked, with its line; else refused -------
     if let Err(e) = media::lay_others(o, inputs, &mut image) {
         return Err(h.refuse_after(e));
     }

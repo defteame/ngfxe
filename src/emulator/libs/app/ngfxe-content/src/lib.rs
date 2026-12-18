@@ -6,7 +6,9 @@
 //! matched with what the build takes (`ngfxe_desc::content::ContentCaps`) and turned into an install plan, the route
 //! and its ordered PC operations as data, then carried out as the virtual PC's jobs (`ngfxe_pc::job`) over the phone's
 //! own cable or infrared, each built from the phone's answers to the ones before ([`Install`]). The phone's firmware
-//! does the installing; nothing here writes the phone. The modules are listed in the README.
+//! does the installing; nothing here writes the phone. Music and video clips are told from their frames ([`audio`]);
+//! any other file goes only into a folder a person chose, as a PC's file browser puts one. The modules are listed in the
+//! README.
 //!
 //! The Phonet file system's requests and answers that carry a plan's file-system operations, and the phone's file CRC
 //! they are checked with, are [`ngfxe_phonet::fs`]'s; a JAR is read by `ngfxe-zip` on a JAR's rules ([`zip`]); the kinds,
@@ -25,6 +27,7 @@
 
 extern crate alloc;
 
+pub mod audio;
 #[cfg(feature = "fixture")]
 pub mod fixture;
 pub mod install;

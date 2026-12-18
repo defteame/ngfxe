@@ -52,6 +52,15 @@
 //! dividers) \[C:run\]. The node sends the frame at the CTSI's match ([`Scu::scheduled`]) to a die whose model takes
 //! scheduled frames (`ngfxe_part_rf::RfDie::takes_scheduled`): the Mjoelner's; the Helgo's tune rules stand in for them
 //! (the known limitation `ngfxe-node-upp::helgo-scheduled`).
+//!
+//! A die that takes whole words ([`RfBusTarget::takes_words`]: the Hugin+ of RH-64) gets 24-bit words with no address
+//! field \[C:fw: RH-64 7.02\]:
+//! - at once (`0x81CB4E`): `SCUDLR` 24, so a frame of 25 bits; the word's bits 15–0 in `SCULDR`, its bits 20–16 in
+//!   `SCUHDR`'s bits 4–0 and its bits 23–21 in `SCUHDR`'s bits 8–6, bit 5 between them 0 ([`word_of_frame`]); then 0 to
+//!   `SCUAR`, so that write alone is the start \[D\];
+//! - at a time (`0x019BD9`, `0x01A766`): `SCUSCAR` holds the word's bits 23–16 in its bits 7–0 beside the length's 15,
+//!   `SCUSCLDR` its bits 15–0 ([`Scu::scheduled_word`]). With nothing left to send the code sets the compare past the
+//!   frame and leaves the slot as it was \[C\].
 
 use ngfxe_emu_bus::{Device, Fidelity, Rung};
 use ngfxe_emu_core::{Access, Ctx, Effects, MasterId, ResetKind, Width};
@@ -101,11 +110,37 @@ pub const PORT: SerialPort = SerialPort {
     addr: AR_ADDR,
 };
 
+/// The unit's frame to a die that takes whole words ([`RfBusTarget::takes_words`]): no address field, and any DSP write
+/// of `SCUAR` starts it \[D\].
+pub const WORD_PORT: SerialPort = SerialPort {
+    start: 0,
+    addr: 0,
+    ..PORT
+};
+/// That frame's bits: the 24-bit word and the 0 the code puts after its first three \[C\].
+pub const WORD_FRAME_BITS: u8 = 25;
+/// `SCUSCAR`'s length field, less one, for a scheduled word: its low 16 bits \[C\].
+pub const SCAR_WORD_LEN: u32 = 15;
+
+/// The 24-bit word in a 25-bit frame's data: its bits 24–22 over its bits 20–0.
+#[must_use]
+pub const fn word_of_frame(data: u32) -> u32 {
+    (((data >> 22) & 7) << 21) | (data & 0x1F_FFFF)
+}
+
 /// The RF bus's far end, which the unit's transfers reach (the node adapts the RF die to it).
 pub trait RfBusTarget {
     /// One transfer: `addr` the frame's 6-bit address field (bit 0 set for a read), `bits` the data's length, `data`
     /// what a write carries. Returns a read's answer; `None` for a write, or when nothing answers.
     fn transfer(&mut self, addr: u8, bits: u8, data: u32) -> Option<u32>;
+
+    /// Whether the far end takes whole 24-bit words ([`RfBusTarget::word`]) in place of frames with an address field.
+    fn takes_words(&self) -> bool {
+        false
+    }
+
+    /// One 24-bit word, to a far end that takes them ([`RfBusTarget::takes_words`]).
+    fn word(&mut self, _: u32) {}
 }
 
 /// No RF die on the bus: every transfer goes unanswered.
@@ -166,9 +201,19 @@ impl Scu {
     }
 
     /// A write by either side with the RF bus behind the unit: the latch as [`Device::write`] keeps it, and a DSP write
-    /// of `SCUAR` with its start bit sends the frame, a read's answer landing in `SCUHDR`:`SCULDR`.
+    /// of `SCUAR` with its start bit sends the frame, a read's answer landing in `SCUHDR`:`SCULDR`. To a far end that
+    /// takes whole words every DSP write of `SCUAR` sends one, if `SCUDLR` has a word's length ([`WORD_FRAME_BITS`]).
     pub fn write_bus(&mut self, a: &Access, value: u32, fx: &mut Effects, bus: &mut impl RfBusTarget) {
         self.latches.write(a, value, fx);
+        if bus.takes_words() {
+            self.latches.send_frame(&WORD_PORT, a, value, |_, bits, data| {
+                if bits == WORD_FRAME_BITS {
+                    bus.word(word_of_frame(data));
+                }
+                None
+            });
+            return;
+        }
         self.latches
             .send_frame(&PORT, a, value, |addr, bits, data| bus.transfer(addr, bits, data));
     }
@@ -186,6 +231,14 @@ impl Scu {
         let bits = (((ar >> SCAR_LEN_SHIFT) & 0x1F) + 1) as u8;
         let data = (self.latches.peek(SCHDR) << 16) | self.latches.peek(SCLDR);
         Some((reg << 1, bits, data & width_mask(bits)))
+    }
+
+    /// The scheduled word, for a far end that takes whole words, sent at the CTSI's `SCSBFTCR` match: `SCUSCAR`'s bits
+    /// 7–0 over `SCUSCLDR`; `None` when the slot holds no word's length ([`SCAR_WORD_LEN`]).
+    #[must_use]
+    pub fn scheduled_word(&self) -> Option<u32> {
+        let ar = self.latches.peek(SCAR);
+        ((ar >> SCAR_LEN_SHIFT) & 0x1F == SCAR_WORD_LEN).then(|| ((ar & 0xFF) << 16) | self.latches.peek(SCLDR))
     }
 
     /// Sends the scheduled frame ([`Scu::scheduled`]) to `bus` at once: the NHM-7's path at the CTSI's serial compare,

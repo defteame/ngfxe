@@ -3,9 +3,17 @@
 
 import { describe, expect, it } from "vitest";
 
-import { baseName, dashes, errorText, sentence } from "./text";
+import { afterColon, baseName, dashes, errorText, sentence } from "./text";
 
 describe("the page's small words", () => {
+  it("start a reason said after a colon in lower case, a name's letters kept", () => {
+    expect(afterColon("The files need 40.0 MB.")).toBe("the files need 40.0 MB.");
+    expect(afterColon("A file to delete is gone.")).toBe("a file to delete is gone.");
+    expect(afterColon("MP3 files only.")).toBe("MP3 files only.");
+    expect(afterColon("Song.mp3: too large")).toBe("Song.mp3: too large");
+    expect(afterColon("")).toBe("");
+  });
+
   it("say what was thrown, an error by its message", () => {
     expect(errorText(new Error("no"))).toBe("no");
     expect(errorText("plain")).toBe("plain");

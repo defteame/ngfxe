@@ -23,7 +23,7 @@ import { ModelPage } from "../features/home/ModelPage";
 import { Skins } from "../features/skins";
 import { loadSkinEditor } from "../features/skin-editor";
 import { chunk, HomeBar, onChunkFailed } from "../features/chrome";
-import { loadExportDialog, loadFilesDialog, loadInstanceDialog } from "../features/files";
+import { loadExportDialog, loadFilesDialog, loadInstanceDialog, loadMemoryCardDialog } from "../features/files";
 import { PhoneScreen } from "../features/phone/PhoneScreen";
 import { TryIt } from "../features/try/TryIt";
 import { CommandPalette } from "./CommandPalette";
@@ -38,6 +38,7 @@ import { ThemeProvider } from "@ngfxe/ui-kit/ThemeProvider";
 import { Toasts } from "./Toasts";
 import { hostCan } from "../store/can";
 import { useApp, useAppStore, useCore } from "../store/context";
+import { phoneName } from "../store/phones";
 import { useDrop } from "./useDrop";
 import { browserCounts, watchCounts } from "../store/counts";
 import { countsUrl } from "../model/counts/counts";
@@ -83,6 +84,7 @@ const DiagnosticsDialog = chunk(() =>
 const FilesDialog = chunk(loadFilesDialog);
 const ExportDialog = chunk(loadExportDialog);
 const InstanceDialog = chunk(loadInstanceDialog);
+const MemoryCardDialog = chunk(loadMemoryCardDialog);
 
 /** The page in its appearance: the theme's provider over the store's mode and hue (the commands, the palette and the
  *  menus read and set them there), with density and theme kept per device. */
@@ -117,9 +119,7 @@ function AppBody() {
   const dsp = useApp((s) => s.dsp);
   // the running phone's name (its face's title for a phone with none), with its speed
   const title = useApp((s) =>
-    s.phone
-      ? titleOf(s.library?.phones.find((p) => p.key === s.phone?.key)?.name ?? s.phone.face.title, s.phone.status)
-      : undefined,
+    s.phone ? titleOf(phoneName(s, s.phone.key) ?? s.phone.face.title, s.phone.status) : undefined,
   );
   const running = title !== undefined;
   const route = useApp((s) => s.route);
@@ -142,6 +142,7 @@ function AppBody() {
   const filesOpen = useOpenedOnce(useApp((s) => s.filesOpen !== null));
   const exportOpen = useOpenedOnce(useApp((s) => s.exportOpen !== null));
   const instanceOpen = useOpenedOnce(useApp((s) => s.instanceOpen !== null));
+  const cardOpen = useOpenedOnce(useApp((s) => s.cardOpen !== null));
   const privacyOpen = useOpenedOnce(useApp((s) => s.dialog === "privacy"));
   const [warm, setWarm] = useState(false);
   useEffect(() => {
@@ -287,6 +288,11 @@ function AppBody() {
       {instanceOpen ? (
         <Suspense fallback={null}>
           <InstanceDialog />
+        </Suspense>
+      ) : null}
+      {cardOpen ? (
+        <Suspense fallback={null}>
+          <MemoryCardDialog />
         </Suspense>
       ) : null}
       {sourceOpen ? <ImageSourceDialog /> : null}

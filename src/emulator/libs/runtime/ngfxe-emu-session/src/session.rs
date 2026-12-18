@@ -20,7 +20,7 @@ use alloc::vec::Vec;
 
 use ngfxe_assembly::Assembled;
 use ngfxe_desc::Keypad;
-use ngfxe_desc::content::SettingsOta;
+use ngfxe_desc::content::{SettingsNote, SettingsOta};
 use ngfxe_emu_core::inspect::{Inspect, TraceStart, names};
 use ngfxe_emu_core::surface::{self as io, BuzzerTone, Light, LightKind, PhoneIo, SurfaceParts};
 use ngfxe_emu_core::{ResultCode, StepNode};
@@ -129,6 +129,8 @@ pub struct Session {
     pub(crate) speed: Vec<(String, bool)>,
     /// What the SIM card held as made ([`Session::sim_card`]), before a kept one was laid on it.
     pub(crate) sim_made: Option<Vec<u8>>,
+    /// The machine's counts sampled for the quiet signal ([`Session::mcu_asleep_share`]).
+    pub(crate) asleep: crate::xlat::Asleep,
 }
 
 // The session moves whole to a session thread or a worker, so it is `Send`. Natively only: on wasm32 it is made in its
@@ -165,6 +167,24 @@ impl Session {
         self.drivers.pad
     }
 
+    /// How long a person holds the power key to switch the board's phone on, ms: its key set's time
+    /// (`Keypad::start_hold_ms`), a second where it says none.
+    #[must_use]
+    pub fn start_hold_ms(&self) -> u64 {
+        self.keypad()
+            .and_then(|k| k.start_hold_ms.value())
+            .map_or(1_000, u64::from)
+    }
+
+    /// While the start's own hold still holds the power key (its release queued at a step the machine has not reached),
+    /// the machine millisecond it lets go at; `None` once it has, and where the start held none.
+    #[must_use]
+    pub fn start_held_until_ms(&self) -> Option<u64> {
+        let (at, now) = (self.assembled.power_hold, self.steps());
+        let hz = self.machine_hz().max(1);
+        (at != 0 && now < at).then(|| self.tick() * 1_000 / hz + (at - now) * 1_000 / hz)
+    }
+
     /// The options the session was opened with.
     #[must_use]
     pub fn options(&self) -> &SessionOptions {
@@ -191,6 +211,15 @@ impl Session {
         &self.assembled
     }
 
+    /// The machine, taken out of the session as it opened it (built from its options, its `--keys` queued, its
+    /// `--snapshot-in` restored, its speed switches set), for a tool that runs it with a runner of its own, as the speed
+    /// bench does: the machine a person's session runs. The tool answers its built-in sounds as a frontend does, those
+    /// a restored state calls for first (`PhoneIo::sounds_waiting`).
+    #[must_use]
+    pub fn into_assembled(self) -> Box<Assembled> {
+        self.assembled
+    }
+
     /// The machine-behaviour number of the machine this session runs (its node kind's): what a kept phone's state is
     /// written under.
     #[must_use]
@@ -207,6 +236,17 @@ impl Session {
             .build
             .and_then(|b| b.content)
             .and_then(|c| c.settings_ota.value())
+    }
+
+    /// The note the opened build shows when the operator's settings arrive, and how to save them, in its own words;
+    /// `None` for an image no registered build names, or a build whose words nobody read.
+    #[must_use]
+    pub fn settings_note(&self) -> Option<SettingsNote> {
+        self.assembled
+            .resolved
+            .build
+            .and_then(|b| b.content)
+            .and_then(|c| c.settings_note.value())
     }
 
     /// Whether the phone keeps files: a model without a file system does not. One nobody has read counts as keeping some,
@@ -273,6 +313,7 @@ impl Session {
         let stop = loop {
             let stop = self.assembled.machine.run(&mut *self.drivers, until);
             self.after_slice();
+            self.note_asleep();
             match stop {
                 MachineStop::Point(p) => self.take_point(p.0),
                 MachineStop::Rewind => self.capture(),
@@ -815,6 +856,21 @@ impl Session {
         }
     }
 
+    /// A number that is another after each change of the memory card, from the first node whose slot has one
+    /// (`PhoneIo::memory_card_changes`): while it stays, the card's file is what it was. `None` with the slot empty.
+    #[must_use]
+    pub fn memory_card_changes(&self) -> Option<u64> {
+        let nodes = self.assembled.machine.nodes();
+        nodes.iter().find_map(PhoneIo::memory_card_changes)
+    }
+
+    /// The memory card now, whose file a kept phone has beside its die ([`crate::open::media::MMC`]). `None` with the slot
+    /// empty.
+    #[must_use]
+    pub fn memory_card(&self) -> Option<ngfxe_card::Image> {
+        self.assembled.machine.nodes().iter().find_map(PhoneIo::memory_card)
+    }
+
     /// What is on the SIM card now, from the first node whose holder has one (`PhoneIo::sim_card`): what a kept phone
     /// saves beside its die ([`crate::open::media::SIM`]). `None` with the holder empty.
     #[must_use]
@@ -845,6 +901,7 @@ impl Session {
             sim: self
                 .sim_card()
                 .filter(|c| broken.is_none() && self.sim_made.as_ref() != Some(c)),
+            card: self.memory_card().filter(|_| broken.is_none()).map(|c| c.to_file()),
             report: self.report,
             exit: self.exit,
             broken,

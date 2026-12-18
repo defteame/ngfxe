@@ -37,7 +37,7 @@ use crate::regs::PC;
 use crate::variant::CoreVariant;
 
 /// The conditions a counting loop may branch back on.
-const CONDS: [u32; 6] = [0x2, 0x8, 0x1, 0xA, 0xC, 0x5];
+pub(crate) const CONDS: [u32; 6] = [0x2, 0x8, 0x1, 0xA, 0xC, 0x5];
 
 /// A counting loop recognised at its head ([`Arm7tdmi::count_loop`]): the core's state there and what every later
 /// instruction of the loop is a function of.
@@ -105,7 +105,7 @@ impl CountLoop {
 }
 
 /// N, Z, C, V of `m − n` as `_subtractionS` sets them (bits 31:28).
-const fn sub_flags(m: u32, n: u32) -> u32 {
+pub(crate) const fn sub_flags(m: u32, n: u32) -> u32 {
     subtraction_flags(m, n, m.wrapping_sub(n))
 }
 
@@ -122,7 +122,7 @@ const fn inv_odd(a: u32) -> u32 {
 
 /// The iterations a decrement by `k` from `x0` runs before the branch on `cond` falls through; `None` for a condition
 /// not handled or a loop that never ends.
-fn iterations(x0: u32, k: u32, cond: u32) -> Option<u64> {
+pub(crate) fn iterations(x0: u32, k: u32, cond: u32) -> Option<u64> {
     if k == 0 || k >= 1 << 31 {
         return None;
     }

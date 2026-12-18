@@ -1,25 +1,38 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The far end's frames (the full rate and AMR 12.2 alone): an item's 8 kHz samples through ffmpeg's encoders, each
-//! frame's bits put in the order the far end hands the channel coder, and packed bit k as bit `k mod 8` of octet
-//! `k div 8` (`ngfxe_gsm::coding::octets_of_bits`).
+//! An item's speech frames (a call's far end takes the full rate's and AMR 12.2's; the operator's streaming server
+//! AMR's in 12.2, 10.2, 7.95 and 4.75 kbit/s): its 8 kHz samples through ffmpeg's encoders, each frame's bits put in
+//! the order the far end hands the channel coder, and packed bit k as bit `k mod 8` of octet `k div 8`
+//! (`ngfxe_gsm::coding::octets_of_bits`).
 //!
 //! - **The full rate**: libgsm's frames (33 octets: the signature `0xD`, then 46.010 Table 1.1's 76 parameters,
 //!   most significant bit first) read as parameters and put in 45.003 Table 2's order, d(0..259)
 //!   (`ngfxe_gsm::coding::tch_fs::fr::d_of_params`).
-//! - **AMR 12.2 kbit/s**: OpenCORE's frames as RFC 4867's storage format carries them (a table-of-contents octet, then
-//!   the bits in their order of importance, most significant first) read back to 26.090's order s(1..244) through
-//!   45.003 §3.9.4.2's sorting (`ngfxe_gsm::coding::tch_afs::s_of_d`). The enhanced full rate's frames are these bits
-//!   (the far end's preliminary coding, 45.003 §3.1.1).
+//! - **AMR**: OpenCORE's frames in one mode as RFC 4867's storage format carries them (a table-of-contents octet, then
+//!   the bits in their order of importance, most significant first) read back to 26.090's order s(1..Kd) through
+//!   45.003 §3.9.4.2's sorting for the mode (`ngfxe_gsm::coding::tch_afs::s_of_d`). The enhanced full rate's frames
+//!   are 12.2's bits (the far end's preliminary coding, 45.003 §3.1.1).
 
 use std::path::Path;
 
 use anyhow::{Context, Result, bail};
 use ngfxe_gsm::coding::octets_of_bits;
-use ngfxe_gsm::coding::tch_afs::{Mode, s_of_d};
+use ngfxe_gsm::coding::tch_afs::{MAX_BITS, Mode, s_of_d};
 use ngfxe_gsm::coding::tch_fs::fr;
+use ngfxe_sounds::Codec;
 
 use crate::ffmpeg::{Ffmpeg, samples};
+
+/// An AMR codec's mode, its frame type in RFC 4867's table of contents and its bit rate as ffmpeg takes it.
+fn amr_mode(codec: Codec) -> Option<(Mode, u8, &'static str)> {
+    match codec {
+        Codec::Amr12_2 => Some((Mode::Afs12_2, 7, "12.2k")),
+        Codec::Amr10_2 => Some((Mode::Afs10_2, 6, "10.2k")),
+        Codec::Amr7_95 => Some((Mode::Afs7_95, 5, "7.95k")),
+        Codec::Amr4_75 => Some((Mode::Afs4_75, 0, "4.75k")),
+        Codec::Fr => None,
+    }
+}
 
 /// The bits of `bytes` from bit `at`, most significant first, `n` of them.
 fn take_msb(bytes: &[u8], at: &mut usize, n: u8) -> u16 {
@@ -61,38 +74,44 @@ pub(crate) fn fr(ff: &Ffmpeg, pcm: &[i16]) -> Result<(Vec<u8>, u64)> {
     Ok((out, (raw.len() / 33) as u64))
 }
 
-/// OpenCORE's 12.2 kbit/s frames (an `.amr` file): each frame's bits s(1..244) in 26.090's order.
-fn amr_frames(raw: &[u8]) -> Result<Vec<[u8; 244]>> {
+/// OpenCORE's frames in `mode`, of frame type `ft` (an `.amr` file): each frame's bits s(1..Kd) in 26.090's order.
+fn amr_frames(raw: &[u8], mode: Mode, ft: u8) -> Result<Vec<Vec<u8>>> {
     let body = raw
         .strip_prefix(b"#!AMR\n")
         .context("not an AMR storage file (#!AMR)")?;
+    let kd = mode.bits();
+    let size = 1 + kd.div_ceil(8);
     let mut out = Vec::new();
-    for f in body.chunks(32) {
-        if f.len() != 32 || (f[0] >> 3) & 15 != 7 {
+    for f in body.chunks(size) {
+        if f.len() != size || (f[0] >> 3) & 15 != ft {
             bail!(
-                "a frame that is not a 12.2 kbit/s speech frame (its table of contents {:#04x})",
+                "a frame that is not a speech frame of {kd} bits (frame type {ft}; its table of contents {:#04x})",
                 f[0]
             );
         }
-        let mut d = [0u8; 244];
+        let mut d = [0u8; MAX_BITS];
         let mut at = 0usize;
-        for b in &mut d {
+        for b in &mut d[..kd] {
             *b = take_msb(&f[1..], &mut at, 1) as u8;
         }
-        let mut s = [0u8; 244];
-        s_of_d(Mode::Afs12_2, &d, &mut s);
+        let mut s = vec![0u8; kd];
+        s_of_d(mode, &d[..kd], &mut s);
         out.push(s);
     }
     Ok(out)
 }
 
-/// AMR 12.2's frames of `pcm` (8 kHz mono): the file's bytes and the frames' count.
-pub(crate) fn amr122(ff: &Ffmpeg, pcm: &[i16]) -> Result<(Vec<u8>, u64)> {
-    let raw = ff.encode8k(pcm, &["-c:a", "libopencore_amrnb", "-b:a", "12.2k", "-f", "amr"])?;
-    let frames = amr_frames(&raw)?;
-    let mut out = Vec::with_capacity(frames.len() * 31);
+/// AMR's frames of `pcm` (8 kHz mono) in `codec`'s mode: the file's bytes and the frames' count.
+pub(crate) fn amr(ff: &Ffmpeg, pcm: &[i16], codec: Codec) -> Result<(Vec<u8>, u64)> {
+    let Some((mode, ft, rate)) = amr_mode(codec) else {
+        bail!("{} is not an AMR mode", codec.name());
+    };
+    let raw = ff.encode8k(pcm, &["-c:a", "libopencore_amrnb", "-b:a", rate, "-f", "amr"])?;
+    let frames = amr_frames(&raw, mode, ft)?;
+    let octets = codec.octets();
+    let mut out = Vec::with_capacity(frames.len() * octets);
     for s in &frames {
-        let mut o = [0u8; 31];
+        let mut o = vec![0u8; octets];
         octets_of_bits(s, &mut o);
         out.extend_from_slice(&o);
     }
@@ -127,7 +146,7 @@ pub(crate) fn oracle(fr_dir: &Path, amr_dir: &Path, amr_decoder: &Path) -> Resul
     // so the first two frames, the input's homing frame and the one after it, are left out)
     let inp = samples(&std::fs::read(amr_dir.join("T_INP").join("T00.INP")).context("T_INP/T00.INP")?);
     let raw = ff.encode8k(&inp, &["-c:a", "libopencore_amrnb", "-b:a", "12.2k", "-f", "amr"])?;
-    let got = amr_frames(&raw)?;
+    let got = amr_frames(&raw, Mode::Afs12_2, 7)?;
     let mut serial: Vec<u8> = Vec::with_capacity(got.len() * 500);
     for s in &got {
         let mut w = vec![0u16; 250];

@@ -39,6 +39,14 @@ fn escape(path: &str) -> String {
     out
 }
 
+/// A pack's path as the phone has it: the 6230's pack names the drive of the Gallery's volume (`C:/predefgallery/…`), and a
+/// phone's path has none.
+fn on_phone(path: &str) -> &str {
+    path.strip_prefix(|c: char| c.is_ascii_uppercase())
+        .and_then(|p| p.strip_prefix(':'))
+        .unwrap_or(path)
+}
+
 impl PrebuiltSet {
     /// Every file of `media`, an image as it left the factory.
     #[must_use]
@@ -63,7 +71,7 @@ impl PrebuiltSet {
                 .map(|e| {
                     let data = window.get(e.data.clone()).unwrap_or_default();
                     (
-                        escape(&e.full_path()),
+                        escape(on_phone(&e.full_path())),
                         data.len() as u64,
                         ngfxe_digest::crc::fman16(data),
                     )

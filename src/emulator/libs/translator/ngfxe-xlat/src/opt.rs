@@ -198,9 +198,10 @@ fn width_of(v: Val, widths: &[u8]) -> u8 {
 /// executor's), whether a sum and a left shift are bounded, and the variables that live in their fields' homes.
 #[derive(Clone, Copy, Debug)]
 pub struct WidthRules<'a> {
-    /// The bits a port's or a far word's value fits in ([`Inst::PortRead`]'s, [`Inst::FarRead`]'s `dst`).
+    /// The bits a port's or a far word's value fits in ([`Inst::PortRead`]'s, [`Inst::FarRead`]'s `dst`; twice that
+    /// [`Inst::FarRead2`]'s, at most 64).
     pub port_value: u8,
-    /// The bits a port write's result fits in ([`Inst::PortWrite`]'s `ok`).
+    /// The bits a port write's result fits in ([`Inst::PortWrite`]'s `ok`, [`Inst::FarWrite`]'s too).
     pub port_write_ok: u8,
     /// A sum of two values narrower than 64 bits fits one bit more than the wider, a left shift by a constant
     /// `0..64` its operand's bits plus the shift; else (and without this) either fits 64.
@@ -237,6 +238,23 @@ pub fn value_bits(
         let mut grew = false;
         for x in prologue.iter().chain(body).chain(epilogue) {
             x.walk(&mut |y| {
+                // a coprocessor's operation: its two results any value, its code 0 or 1 (three definitions, where
+                // `result_bits` gives two)
+                #[cfg(feature = "copr")]
+                if let Inst::Copr { dst, dst2, ok, .. } = *y {
+                    for (d, b) in [(dst, 64), (dst2, 64), (ok, 2)] {
+                        if rules.pinned.get(d as usize).is_some_and(Option::is_some) {
+                            continue;
+                        }
+                        if let Some(c) = w.get_mut(d as usize)
+                            && b > *c
+                        {
+                            *c = b;
+                            grew = true;
+                        }
+                    }
+                    return;
+                }
                 for (d, b) in result_bits(y, &w, field_bits, rules).into_iter().flatten() {
                     if rules.pinned.get(d as usize).is_some_and(Option::is_some) {
                         continue;
@@ -266,11 +284,12 @@ fn result_bits(x: &Inst, w: &[u8], field_bits: &dyn Fn(Field) -> u8, rules: &Wid
         Inst::Read(d, _, acc) => one(d, acc.w.bits()),
         Inst::Attr(d, _) => one(d, 8),
         Inst::Fetched { dst, .. } | Inst::Cross { dst, .. } => one(dst, 1),
-        Inst::Fill { dst, .. } => one(dst, 64),
+        Inst::Fill { dst, .. } | Inst::Waits { dst } => one(dst, 64),
         Inst::PortRead { dst, ok, .. } | Inst::FarRead { dst, ok, .. } => {
             [Some((dst, rules.port_value)), Some((ok, 2))]
         }
-        Inst::PortWrite { ok, .. } => one(ok, rules.port_write_ok),
+        Inst::FarRead2 { dst, ok, .. } => [Some((dst, rules.port_value.saturating_mul(2).min(64))), Some((ok, 2))],
+        Inst::PortWrite { ok, .. } | Inst::FarWrite { ok, .. } => one(ok, rules.port_write_ok),
         Inst::Select(d, _, a, b) => one(d, of(a).max(of(b))),
         Inst::Un(d, op, a) => one(
             d,
@@ -318,6 +337,9 @@ fn result_bits(x: &Inst, w: &[u8], field_bits: &dyn Fn(Field) -> u8, rules: &Wid
         | Inst::Continue(_)
         | Inst::Break(_)
         | Inst::Exit(_) => [None, None],
+        // its three, in `value_bits`
+        #[cfg(feature = "copr")]
+        Inst::Copr { .. } => [None, None],
     }
 }
 

@@ -15,4 +15,10 @@ public class Display {
     public native void setCurrent(Displayable nextDisplayable);
 
     public native void callSerially(Runnable r);
+
+    public native boolean isColor();
+
+    public native int numColors();
+
+    public native int numAlphaLevels();
 }

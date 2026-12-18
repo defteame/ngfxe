@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ngfxe.com/schemas/ngfxe.assets.attribution-1.schema.json",
+  "title": "ngfxe assets attribution, version 1",
+  "description": "ATTRIBUTION.yaml at the root of the assets repository (modules/ngfxe-assets/ in ngfxe): every file there that is not the ngfxe project's own, whose it is, where it was found and when, on what terms, and what the project did to it. Made from the records by `cargo xtask assets attribution` in ngfxe, never edited by hand. Written in ngfxe's YAML subset; this schema holds the YAML read as JSON. Unknown fields are refused everywhere.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["about", "files"],
+  "properties": {
+    "about": { "type": "string", "minLength": 1, "description": "What the file is." },
+    "files": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/file" },
+      "description": "An entry per file, in the order of their paths."
+    }
+  },
+  "$defs": {
+    "file": {
+      "type": "object",
+      "description": "A file and what its record says of it; each text on one line, its spaces single.",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "sha256",
+        "bytes",
+        "kind",
+        "rights_holder",
+        "credit",
+        "source_url",
+        "archive_url",
+        "date_read",
+        "terms",
+        "made_by_ngfxe"
+      ],
+      "properties": {
+        "path": { "type": "string", "minLength": 1, "description": "Its path from the repository's root." },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "Its SHA-256, in lower-case hex." },
+        "bytes": { "type": "integer", "minimum": 0, "description": "Its size in bytes." },
+        "kind": { "type": "string", "minLength": 1, "description": "What it is, as its record says." },
+        "rights_holder": { "type": "string", "minLength": 1, "description": "Whose it is." },
+        "credit": { "type": "string", "minLength": 1, "description": "The credit it is given." },
+        "source_url": {
+          "type": ["string", "null"],
+          "description": "Where it was found, or null where its record names no place."
+        },
+        "archive_url": {
+          "type": ["string", "null"],
+          "description": "An archive's copy, or null where there is none."
+        },
+        "date_read": {
+          "anyOf": [{ "type": "null" }, { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }],
+          "description": "The day it was found or read, or null where its record gives none."
+        },
+        "terms": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The terms it is under, or that none were recorded."
+        },
+        "made_by_ngfxe": { "type": "string", "minLength": 1, "description": "What the project did to it." }
+      }
+    }
+  }
+}

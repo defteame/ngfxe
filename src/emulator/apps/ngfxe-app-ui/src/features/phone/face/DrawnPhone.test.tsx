@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
-// The drawn phone on every face of the presenters' contract (`@ngfxe/core/skin-cases.json`: the registered boards' and
+// The drawn phone on every face of the presenters' contract (`@ngfxe/core/skin-cases`: the registered boards' and
 // a test phone that opens): its keys, the side keys' tooltip, its lights and sound shown on the phone, and no words
 // under its screen (their levels are the status bar's).
 
-import cases from "@ngfxe/core/skin-cases.json" with { type: "json" };
+import { SKIN_FACES } from "@ngfxe/core/skin-cases";
 import { act } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
@@ -16,8 +16,6 @@ import { renderIn, started, testPhoneUi } from "../../../test/harness";
 import { monoFace } from "../../../test/skins";
 import { PhoneUiContext } from "../PhoneUi";
 import { SceneView } from "../stage/SceneView";
-
-const FACES = cases.faces as unknown as { name: string; face: Face }[];
 
 async function drawn(face: Face, status: PhoneStatus, corner = 1) {
   const h = await started();
@@ -37,7 +35,7 @@ async function drawn(face: Face, status: PhoneStatus, corner = 1) {
   return { view, scene, root: view.container, h };
 }
 
-describe.each(FACES)("the drawn phone — $name", ({ face }) => {
+describe.each(SKIN_FACES)("the drawn phone — $name", ({ face }) => {
   it("draws each key it places once, its cap the presenter's shape, a button named for people", async () => {
     const { root, scene, view } = await drawn(face, { ...emptyStatus(), powered: true });
     const item = scene.items[0];
@@ -126,7 +124,7 @@ describe.each(FACES)("the drawn phone — $name", ({ face }) => {
 
 describe("the drawn phone's star key", () => {
   it("has the plus sign beside its asterisk, and key 0 its figure alone", async () => {
-    const face = FACES[0]?.face;
+    const face = SKIN_FACES[0]?.face;
     if (!face) throw new Error("no face");
     const { root, view } = await drawn(face, { ...emptyStatus(), powered: true });
     const star = root.querySelector('[data-key="*"]');
@@ -142,7 +140,7 @@ describe("the drawn phone's star key", () => {
 
 describe("the drawn phone's keyboard focus", () => {
   it("is marked only when a Tab brought the focus to its stage: never by the stage's own focus, nor after a pointer", async () => {
-    const face = FACES[0]?.face;
+    const face = SKIN_FACES[0]?.face;
     if (!face) throw new Error("no face");
     const h = await started();
     const p = genericPresenter(face, null);
@@ -219,7 +217,7 @@ describe("the drawn phone's monochrome screen", () => {
 
 describe("the drawn phone's screen", () => {
   it("is filtered where the phone is drawn smaller than its pixels, each pixel its nearest everywhere else", async () => {
-    const face = FACES[0]?.face;
+    const face = SKIN_FACES[0]?.face;
     if (!face) throw new Error("no face");
     // laid out at the window's own ratio, and finer (a phone too large for the stage even at scale 1)
     for (const [dpr, want] of [

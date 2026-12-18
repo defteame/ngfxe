@@ -11,8 +11,9 @@
 // - `jank`: the phone's window under a 4× slower CPU (Home scrolled, a model's page, the menu's sheet, a dialog): no
 //   layout shift, frames over 20 ms counted;
 // - `toasts`: a toast over the running phone at Fit, on desktop and phone windows, never over a key or a screen; in the
-//   immersive view a notice is held (the handle counts it) and only an error brings the bars back, its toast on the
-//   phone's bar;
+//   immersive view a notice is held (the handle counts it) and only an error brings the bars back, its toast just
+//   above the phone's bar or along the top, or, where neither is clear at its height, at the page's top, never over
+//   the bar; a toast that stays, with *Settings* opened over it, steps aside once and stands over none of its rows;
 // - `motion`: what moves keeps its continuity at every frame: the phone's bar hidden and shown (the toggle fixed, the
 //   stage taking the bar's row, the phone easing, never jumping), the desktop's panel (the dock's room changed at the
 //   first frame, the panel moving in one piece within two frames of the press), the Privacy dialog's open and close,
@@ -459,8 +460,8 @@ export function uiScenes({ page, opt, url, withQuery }) {
   }
 
   /** Where a toast stands over the running phone as laid out: the toasts shown, the boxes of the phone's keys and
-   *  screens under any of them (from the presenter's scene), the top bar's band, the immersive view's state, the size.
-   */
+   *  screens under any of them (from the presenter's scene), the top bar's band, whether a press at the phone's bar's
+   *  View button reaches it (`view_reached`, null with no such button), the immersive view's state, the size. */
   const toastFacts = (p) =>
     p.eval(`(() => {
       const sc = window.__ngfxe.scene();
@@ -482,15 +483,36 @@ export function uiScenes({ page, opt, url, withQuery }) {
       const toasts = [...document.querySelectorAll("[data-sonner-toast]")]
         .filter((t) => t.dataset.visible !== "false")
         .map((t) => t.getBoundingClientRect());
-      const under = [];
-      for (const t of toasts)
-        for (const [what, k] of marks)
-          if (ox + k.x < t.right && t.left < ox + k.x + k.w && oy + k.y < t.bottom && t.top < oy + k.y + k.h) under.push(what);
+      const over = (t) =>
+        marks.filter(([, k]) => ox + k.x < t.right && t.left < ox + k.x + k.w && oy + k.y < t.bottom && t.top < oy + k.y + k.h);
+      const under = toasts.flatMap((t) => over(t).map(([what]) => what));
       const bar = (document.querySelector("[data-toast-band]") ?? document.querySelector("header"))?.getBoundingClientRect();
+      // the first toast's own box in a phone's two lanes (just above the bar, along the stage's top), whether each
+      // would keep clear of every key and screen
+      const t0 = toasts[0];
+      const clearAt = (top) =>
+        over({ left: t0.left, right: t0.left + t0.width, top, bottom: top + t0.height }).length === 0;
+      const lanes = t0 && bar ? { foot: clearAt(bar.top - 4 - t0.height), top: clearAt(8) } : null;
+      // the page's own place at the top (a finger's page: under its top bar's height)
+      const probe = document.createElement("div");
+      probe.style.cssText = "position:fixed;left:0;width:1px;height:1px;visibility:hidden;top:calc(env(safe-area-inset-top, 0px) + var(--toast-under-bar))";
+      document.body.append(probe);
+      const pageTop = Math.round(probe.getBoundingClientRect().top);
+      probe.remove();
+      // a press at the phone's bar's View button: the button's, even under a toast across the bar (a press there
+      // outside the toast's own buttons is the bar's)
+      const view = document.querySelector("[data-phone-controls] [data-stage-view]");
+      const vr = view?.getBoundingClientRect();
+      const shown = vr && vr.width > 0;
+      const viewAt = shown ? document.elementFromPoint(vr.left + vr.width / 2, vr.top + vr.height / 2) : null;
+      const viewReached = shown ? view.contains(viewAt) : null;
       return {
         toasts: toasts.map((r) => [r.left, r.top, r.width, r.height].map(Math.round)),
         marks: marks.length,
         under,
+        lanes,
+        page_top: pageTop,
+        view_reached: viewReached,
         bar: bar ? [Math.round(bar.top), Math.round(bar.bottom)] : null,
         immersive: document.querySelector("[data-immersive]")?.dataset.immersive ?? null,
         size: ph.size,
@@ -560,12 +582,13 @@ export function uiScenes({ page, opt, url, withQuery }) {
             await sleep(900);
             const f = await toastFacts(p);
             await keep(p, `toast-${w.tag}-${name.split(" ")[0].toLowerCase()}`);
-            const ok = f !== null && f.toasts.length > 0 && f.size === "fit" && f.under.length === 0;
+            const ok =
+              f !== null && f.toasts.length > 0 && f.size === "fit" && f.under.length === 0 && f.view_reached !== false;
             out.push({ window: w.tag, phone: name, ok, ...f });
           } else {
             // the phone full screen: a notice (two screenshots') held, nothing drawn, the bars away, the handle's badge
-            // counting it; then an error (a snapshot the demo fails to save) brings the bars back with its toast on the
-            // phone's bar
+            // counting it; then an error (a snapshot the demo fails to save) brings the bars back with its toast in its
+            // lane
             const badge = () =>
               p.eval(`document.querySelector("[data-bars-handle] [data-held-notices]")?.dataset.heldNotices ?? "0"`);
             const counts = [];
@@ -586,13 +609,21 @@ export function uiScenes({ page, opt, url, withQuery }) {
             await keep(p, `toast-${w.tag}-${name.split(" ")[0].toLowerCase()}-error`);
             // where a phone's window has its toasts (the kit's `toastLane`): on the bar that came back, its foot a few
             // pixels above the bar's top; or, where the words' height there would cover a key (a photo's keys reach
-            // low), along the stage's top; over no key or screen either way
+            // low), along the stage's top; over no key or screen either way. An error stays until it is dismissed, so
+            // it never stands in the bar's band or over its controls: where neither lane is clear at its height, it
+            // takes the page's own place at the top, over the phone, clear of the bar
             const onBar = (f?.toasts ?? []).every(
               ([, top, , h]) =>
                 f.bar !== null &&
                 top >= 0 &&
                 ((top + h <= f.bar[0] + 0.5 && top + h >= f.bar[0] - 8.5) || (top <= 8.5 && top + h < f.bar[0])),
             );
+            const atPageTop =
+              f !== null &&
+              f.lanes !== null &&
+              !f.lanes.foot &&
+              !f.lanes.top &&
+              f.toasts.every(([, top, , h]) => Math.abs(top - f.page_top) <= 1 && top + h <= f.bar[0] + 0.5);
             const ok =
               quiet !== null &&
               quiet.toasts.length === 0 &&
@@ -604,8 +635,7 @@ export function uiScenes({ page, opt, url, withQuery }) {
               f.size === "fit" &&
               f.immersive === "peek" &&
               f.bar[0] >= -0.5 &&
-              f.under.length === 0 &&
-              onBar;
+              ((f.under.length === 0 && onBar) || atPageTop);
             out.push({ window: w.tag, phone: name, ok, held: { counts, drawn, bars: quiet?.immersive }, ...f });
           }
           // its toasts gone in their own time (removing a toast's node from under the page's tree breaks it when its
@@ -642,13 +672,85 @@ export function uiScenes({ page, opt, url, withQuery }) {
       }
     }
     const rows = out.filter((r) => r.phone);
+    const menu = await toastAndMenu();
     return {
       ok:
         rows.length === 2 * WINDOWS.length &&
         rows.every((r) => r.ok) &&
+        menu.ok &&
         out.every((r) => (r.errors ?? []).length === 0),
       rows,
+      menu,
     };
+  }
+
+  /** A toast that stays (the error of a snapshot the demo fails to save) and *Settings* opened over its place: it steps
+   *  aside in one move, stands over nothing of the menu, and stays there as the menu closes. The window is a narrower
+   *  desktop's, where the toast stands under the top bar at its right, as a longer notice does on a wider one: a short
+   *  one there fits in the bar, clear of the menu. */
+  async function toastAndMenu() {
+    const view = { width: 900, height: 820, deviceScaleFactor: 1, mobile: false };
+    const { b, p, errors } = await page({
+      at: demo({ fail: "snapshot" }),
+      extra: [`--window-size=${view.width},${view.height}`, MOUSE],
+    });
+    const places = () => p.eval(`window.__places`);
+    try {
+      await p.send("Emulation.setDeviceMetricsOverride", view);
+      await press(p, false, 'button[aria-label="Start Demo phone"]');
+      await until(() => running(p), 30000, "the running phone");
+      await sleep(1800);
+      await ctrl(p, "s", "KeyS", 83);
+      await until(() => has(p, "[data-sonner-toast][data-type='error']"), 10000, "the error's toast");
+      await sleep(900);
+      // every place it stands in from now on, read at each frame
+      await p.eval(`(() => {
+        const at = () => {
+          const r = document.querySelector("[data-sonner-toast]")?.getBoundingClientRect();
+          return r ? [r.left, r.top, r.width, r.height].map(Math.round) : null;
+        };
+        window.__places = [at()];
+        const look = () => {
+          const now = at();
+          if (JSON.stringify(now) !== JSON.stringify(window.__places.at(-1))) window.__places.push(now);
+          requestAnimationFrame(look);
+        };
+        requestAnimationFrame(look);
+      })()`);
+      await press(p, false, 'header button[aria-label="Settings"]');
+      const menuBox = await until(
+        () =>
+          p.eval(`(() => {
+            const r = document.querySelector('[role="menu"][data-state="open"]')?.getBoundingClientRect();
+            return r ? [r.left, r.top, r.width, r.height].map(Math.round) : null;
+          })()`),
+        10000,
+        "the Settings menu",
+      );
+      await sleep(600);
+      await keep(p, "toast-menu-900");
+      const opened = await places();
+      await p.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" });
+      await p.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Escape", code: "Escape" });
+      await until(() => p.eval(`!document.querySelector('[role="menu"]') || null`), 10000, "the menu gone");
+      await sleep(400);
+      const closed = await places();
+      const [from, to] = opened;
+      const over = (t) =>
+        t[0] < menuBox[0] + menuBox[2] &&
+        menuBox[0] < t[0] + t[2] &&
+        t[1] < menuBox[1] + menuBox[3] &&
+        menuBox[1] < t[1] + t[3];
+      return {
+        // it stood where the menu opens, and one move took it clear
+        ok: opened.length === 2 && over(from) && to !== null && !over(to) && closed.length === 2 && errors.length === 0,
+        menu: menuBox,
+        places: closed,
+        errors,
+      };
+    } finally {
+      await b.close();
+    }
   }
 
   /** The boxes of what a frame shows, read at every frame the page draws for `ms` after `act()` (in the page). */

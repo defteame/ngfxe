@@ -187,14 +187,24 @@ fn a_restore_at_every_point_reaches_the_uninterrupted_end() {
     }
 }
 
-/// The fast shape's MCU runs several instructions a step (104 MHz on a 26 MHz step: four), and its one DSP runs
-/// ahead as the twin's do.
+/// The fast shape's MCU runs several instructions a step (104 MHz on a 26 MHz step: four cycles; its program's
+/// instructions a wake in the steps the ARM9TDMI's cycles give, `run_ahead::mcu_wake`), and its one DSP runs ahead as
+/// the twin's do.
 #[test]
 fn the_fast_mcu_runs_several_instructions_a_step() {
+    let (per_wake, steps) = run_ahead::mcu_wake(Shape::Fast);
+    assert!(
+        per_wake >= 2 * steps,
+        "{per_wake} instructions in {steps} steps a wake: several a step"
+    );
     let a = run(machine(Shape::Fast, Knobs::ON));
     let s = a.m.nodes()[0].stats();
     assert_eq!(s.mcu_exceptions, 0);
-    assert!(s.mcu_steps > 0 && s.mcu_instructions >= 3 * s.mcu_steps, "{s:?}");
+    // each wake runs its instructions in at most that many steps (the first, from reset, without the branch)
+    assert!(
+        s.mcu_steps > 0 && (s.mcu_instructions + per_wake) * steps >= s.mcu_steps * per_wake,
+        "{s:?}, {per_wake} instructions in {steps} steps a wake"
+    );
     assert!(s.crossed[0] > 0, "{s:?}");
 }
 

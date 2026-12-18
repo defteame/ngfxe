@@ -135,6 +135,7 @@ pub(super) async fn hello(
             capabilities,
             dsp: None,
             audio_queue: None,
+            audio_adaptive: None,
             unavailable,
         },
     );

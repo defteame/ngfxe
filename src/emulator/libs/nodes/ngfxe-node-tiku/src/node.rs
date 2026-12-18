@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! [`TikuNode`]: the node as the machine drives it ([`Node`], [`StepNode`]) over [`crate::fabric`]. A step runs the
-//! MCU's instructions that end inside it (the TI925T's clock a ratio of the master) and recomputes the core's two lines
-//! after every device access. The node runs the general step only.
+//! MCU's instructions that start inside it (the TI925T's clock a ratio of the master, its instructions' times the
+//! ARM9TDMI's cycles, `crate::clock`) and recomputes the core's two lines after every device access.
 
 use alloc::boxed::Box;
 use alloc::format;
@@ -48,11 +48,17 @@ enum Sec {
     Pup,
     Simif,
     Accif,
+    /// The Bluetooth module, where fitted (optional: older snapshots lack it).
+    Bt,
+    /// The accessory block's third port's rings, with the module (optional).
+    LPort,
     Sti,
     DspMif(u8),
     Mmi(u8),
     Api(u8),
     Rhea(u8),
+    Xfer,
+    Hwe,
     DspTimer,
     DspSio,
     Funcif,
@@ -67,7 +73,16 @@ enum Sec {
     Rtc(u8),
     Gpio(u8),
     Mmc,
+    MmcRun,
+    MmcCard,
+    MmcMedium,
     Ccp,
+    /// The camera's sensor, its bus and its pictures' time, where one is fitted.
+    Sensor,
+    SensorBus,
+    Pictures,
+    /// The panel's frame pulse.
+    Tearing,
     Dif,
     Lcd,
     LcdBus,
@@ -136,6 +151,17 @@ pub struct TikuNode {
     secs: Vec<Sec>,
     /// The rails are up.
     pub(crate) on: bool,
+    /// The MCU runs on its PLL's clock, as BRAIN last selected it (`crate::clock`). Not state: BRAIN's is.
+    pub(crate) mcu_on_pll: bool,
+    /// The MCU's translator, where it is on ([`crate::mcu_xlat`]). Not state.
+    pub(crate) mcu_xlat: Option<Box<crate::mcu_xlat::McuXlat>>,
+    /// The MCU's lead over an awake DSP ([`crate::mcu_lead`]). Not state.
+    pub(crate) mcu_lead: Box<crate::mcu_lead::McuLead>,
+    /// The MCU's waiting loops ([`crate::mcu_wait`]). Not state.
+    pub(crate) mcu_wait: Box<crate::mcu_wait::McuWait>,
+    /// The host's threads, for the translator's compiler (the builder's `Accel`).
+    #[cfg(dsp_xlat)]
+    pub(crate) spawn: Option<ngfxe_emu_core::build::Spawner>,
 }
 
 impl TikuNode {
@@ -155,6 +181,12 @@ impl TikuNode {
             decls: Vec::new(),
             secs: Vec::new(),
             on: true,
+            mcu_on_pll: false,
+            mcu_xlat: None,
+            mcu_lead: Box::default(),
+            mcu_wait: Box::default(),
+            #[cfg(dsp_xlat)]
+            spawn: None,
         }
     }
 
@@ -202,6 +234,10 @@ impl TikuNode {
         add(Sec::Pup, Place::ONLY, &ngfxe_ip_upp::pup::SECTION);
         add(Sec::Simif, Place::ONLY, &ngfxe_ip_upp::simif::SECTION);
         add(Sec::Accif, Place::ONLY, &ngfxe_ip_upp::accif::SECTION);
+        if self.fab.d.bt.is_some() {
+            add(Sec::Bt, Place::ONLY, &ngfxe_part_wireless::bc213143a::SECTION);
+            add(Sec::LPort, Place::ONLY, &crate::bluetooth::SECTION);
+        }
         add(Sec::Sti, Place::ONLY, &ngfxe_ip_upp::sti::tiku::SECTION);
         for k in 0..2u8 {
             let at = Place::instance(DSPS[usize::from(k)]);
@@ -210,6 +246,8 @@ impl TikuNode {
             add(Sec::Api(k), at, &ngfxe_ip_lead3::api::SECTION);
             add(Sec::Rhea(k), at, &ngfxe_ip_lead3::rhea::SECTION);
         }
+        add(Sec::Xfer, Place::core(crate::AGENTS[2]), &ngfxe_ip_tiku::xfer::SECTION);
+        add(Sec::Hwe, Place::core(crate::AGENTS[2]), &ngfxe_ip_tiku::hwe::SECTION);
         add(
             Sec::DspTimer,
             Place::instance(DSPS[0]),
@@ -252,6 +290,25 @@ impl TikuNode {
         if self.fab.d.radio.cell.is_some() {
             add(Sec::NetAir, Place::ONLY, &ngfxe_bts::state::SECTION);
         }
+        self.register_later_sections(&mut add);
+        let (secs, decls) = t
+            .finish()
+            .map_err(|e| NodeRefusal(format!("the node's sections: {e}")))?;
+        self.secs = secs;
+        self.decls = decls;
+        // a snapshot taken before the Bluetooth module, the A-DSP's transfer block or its hardware extensions were
+        // modelled loads with them at their reset (`crate::bluetooth`, `crate::xfer`, `crate::dsp_bus`)
+        for sec in [Sec::Bt, Sec::LPort, Sec::Xfer, Sec::Hwe] {
+            if let Some(i) = self.secs.iter().position(|s| *s == sec) {
+                self.decls[i] = self.decls[i].or_absent();
+            }
+        }
+        Ok(())
+    }
+
+    /// [`TikuNode::register_sections`]' second half, in their order: the WD2 blocks, the media and the parts on them,
+    /// the cores and the DSPs' own. Apart, so neither function's frame passes clippy's stack limit.
+    fn register_later_sections(&self, add: &mut dyn FnMut(Sec, Place, &ngfxe_emu_core::Leaf)) {
         add(Sec::Gprscip, Place::ONLY, &ngfxe_ip_tiku::gprscip::SECTION);
         add(Sec::Brain, Place::ONLY, &ngfxe_ip_wd2::brain::SECTION);
         add(Sec::Icv, Place::instance("icv"), &ngfxe_ip_wd2::icv::SECTION);
@@ -267,12 +324,24 @@ impl TikuNode {
             add(Sec::Gpio(k as u8), Place::instance(n), &ngfxe_ip_wd2::gpio::SECTION);
         }
         add(Sec::Mmc, Place::ONLY, &ngfxe_ip_wd2::mmc::SECTION);
+        // a memory card, where the session lays one
+        if self.fab.d.slot.is_some() {
+            add(Sec::MmcRun, Place::ONLY, &ngfxe_ip_wd2::mmc::run::SECTION);
+            add(Sec::MmcCard, Place::ONLY, &ngfxe_part_mem::mmc::CARD_SECTION);
+            add(Sec::MmcMedium, Place::ONLY, &ngfxe_part_mem::mmc::MEDIUM_SECTION);
+        }
         add(Sec::Ccp, Place::ONLY, &ngfxe_ip_wd2::ccp::SECTION);
+        if self.fab.d.camera.is_some() {
+            add(Sec::Sensor, Place::ONLY, &ngfxe_part_camera::tcm8100::SECTION);
+            add(Sec::SensorBus, Place::ONLY, &ngfxe_emu_core::pins::i2c::SECTION);
+            add(Sec::Pictures, Place::ONLY, &crate::camera::SECTION);
+        }
         add(Sec::Dif, Place::ONLY, &ngfxe_ip_wd2::dif::SECTION);
         // the display panel, where the board fits one
         if self.fab.d.panel.is_some() {
             add(Sec::Lcd, Place::ONLY, &ngfxe_part_display::state::SECTION);
             add(Sec::LcdBus, Place::ONLY, &ngfxe_part_display::parallel::SECTION);
+            add(Sec::Tearing, Place::ONLY, &crate::tearing::SECTION);
             add(Sec::LcdTe, Place::ONLY, &ngfxe_part_display::state::TE_SECTION);
         }
         // a SIM card, where the run fits one
@@ -309,12 +378,6 @@ impl TikuNode {
                 add(Sec::DspAgent(k), at, &ngfxe_subsys_lead3::agent::SECTION);
             }
         }
-        let (secs, decls) = t
-            .finish()
-            .map_err(|e| NodeRefusal(format!("the node's sections: {e}")))?;
-        self.secs = secs;
-        self.decls = decls;
-        Ok(())
     }
 
     /// Updates the agents' info: the MCU's gate (`crate::idle`) and local time to the node's, each DSP sampled again
@@ -334,17 +397,18 @@ impl TikuNode {
 
     /// Recomputes the core's lines.
     #[inline]
-    fn sync(&mut self) {
+    pub(crate) fn sync(&mut self) {
         let lines = self.fab.lines();
         Processor::set_irq_inputs(&mut *self.cpu, lines);
     }
 
-    /// The die's reset: the blocks, the NOR, the core at the entry.
+    /// The die's reset: the blocks, the NOR, the core at the entry on its reset clock.
     fn soc_reset(&mut self) {
         self.fab.soc_reset();
         self.reset_dsps();
         Processor::reset(&mut *self.cpu, ResetKind::PowerOn);
         self.cpu.set_local(Time(ticks(self.fab.cx.now)));
+        self.clock_from_brain();
         self.sync();
     }
 
@@ -387,6 +451,7 @@ impl Node for TikuNode {
             if self.fab.lines_stale {
                 self.sync();
                 self.take_idle_stop();
+                self.take_clock_switch();
             }
             if exit != RunExit::Yield || self.fab.stop.is_some() {
                 break;
@@ -400,6 +465,7 @@ impl Node for TikuNode {
             }
             exit = RunOn::run(&mut *self.cpu, &mut *self.fab, limit);
         }
+        self.fab.note_code();
         self.fab.cx.steps = self.fab.cx.steps.wrapping_add(1);
         self.fab.take_trace();
         self.refresh_agents();
@@ -436,6 +502,10 @@ impl Node for TikuNode {
             v.fail(ResultCode::ErrInval, format!("no section {index}"));
             return;
         };
+        // a save holds the CTSI as a tick at every input edge leaves it (`crate::levers::CTSI_EDGES`)
+        if !v.loading() && self.fab.levers.ctsi_edges {
+            self.fab.settle_ctsi();
+        }
         let f = &mut *self.fab;
         match s {
             Sec::Ctx => f.cx.visit(v),
@@ -484,11 +554,21 @@ impl Node for TikuNode {
             Sec::Pup => f.d.pup.visit(v),
             Sec::Simif => f.d.simif.visit(v),
             Sec::Accif => f.d.accif.visit(v),
+            Sec::Bt | Sec::LPort => {
+                if let Some(bt) = f.d.bt.as_deref_mut() {
+                    match s {
+                        Sec::Bt => bt.chip.visit(v),
+                        _ => bt.ring.visit(v),
+                    }
+                }
+            }
             Sec::Sti => f.d.sti.visit(v),
             Sec::DspMif(k) => f.d.dspmif[usize::from(k)].visit(v),
             Sec::Mmi(k) => f.d.mmi[usize::from(k)].visit(v),
             Sec::Api(k) => f.d.api[usize::from(k)].visit(v),
             Sec::Rhea(k) => f.d.rhea[usize::from(k)].visit(v),
+            Sec::Xfer => f.d.xfer.visit(v),
+            Sec::Hwe => f.d.hwe.visit(v),
             Sec::DspTimer => f.d.dsptimer.visit(v),
             Sec::DspSio => f.d.dspsio.visit(v),
             Sec::Funcif => f.d.funcif.visit(v),
@@ -530,7 +610,31 @@ impl Node for TikuNode {
             Sec::Rtc(k) => f.d.counters[5 + usize::from(k)].visit(v),
             Sec::Gpio(k) => f.d.gpio[usize::from(k)].visit(v),
             Sec::Mmc => f.d.mmc.visit(v),
+            Sec::MmcRun => {
+                if let Some(s) = f.d.slot.as_deref_mut() {
+                    s.run.visit(v);
+                }
+            }
+            Sec::MmcCard => {
+                if let Some(s) = f.d.slot.as_deref_mut() {
+                    s.card.visit(v);
+                }
+            }
+            Sec::MmcMedium => {
+                if let Some(s) = f.d.slot.as_deref_mut() {
+                    s.card.medium().visit(v);
+                }
+            }
             Sec::Ccp => f.d.ccp.visit(v),
+            Sec::Sensor | Sec::SensorBus | Sec::Pictures => {
+                if let Some(c) = f.d.camera.as_deref_mut() {
+                    match s {
+                        Sec::Sensor => c.sensor.visit(v),
+                        Sec::SensorBus => c.bus.visit(v),
+                        _ => c.turn.visit(v),
+                    }
+                }
+            }
             Sec::Dif => f.d.dif.visit(v),
             Sec::Lcd => {
                 if let Some(p) = f.d.panel.as_deref_mut() {
@@ -542,6 +646,7 @@ impl Node for TikuNode {
                     p.bus.visit(v);
                 }
             }
+            Sec::Tearing => f.d.tearing.visit(v),
             Sec::UifCodec => f.d.codec.visit(v),
             Sec::Stereo => f.d.stereo.visit(v),
             Sec::Audio => f.d.audio.visit(v),
@@ -616,7 +721,14 @@ impl Node for TikuNode {
     }
 
     fn loaded(&mut self) {
+        // no waiting loop held: its record belongs to the run before the load
+        self.mcu_wait.reset();
+        self.fab.code.changed();
+        // the cores' decoded code goes with the load
+        self.fab.peer_code = Default::default();
         self.fab.quiet_until = 0;
+        self.fab.dues.all_stale();
+        self.fab.grid_point = false;
         self.fab.levers.dsp_stale = true;
         self.fab.sync_flash();
         if let Some(ag) = self.dsps.as_deref_mut() {
@@ -626,6 +738,7 @@ impl Node for TikuNode {
             }
         }
         self.cpu.drop_window();
+        self.clock_from_brain();
         self.sync();
         self.refresh_agents();
     }
@@ -648,16 +761,42 @@ impl StepNode for TikuNode {
     }
 
     fn end_quiet(&mut self, lines_stale: bool) {
-        self.fab.quiet_until = 0;
+        let f = &mut *self.fab;
+        f.quiet_until = 0;
+        // the runner's inputs reach the blocks here (`crate::dues`)
+        f.dues.all_stale();
+        // a grid point's phase may be light (`crate::levers::GRID_WINDOW`); the off branch's and a reset's not
+        f.grid_point = !lines_stale && f.levers.grid_window;
         if lines_stale {
-            self.fab.lines_stale = true;
-            self.fab.levers.dsp_stale = true;
+            f.lines_stale = true;
+            f.levers.dsp_stale = true;
         }
     }
 
-    /// The MCU's plain batch while both DSPs are gated (`crate::plain`).
+    /// The MCU's plain batch while both DSPs are gated (`crate::plain`), a DSP's while the MCU waits
+    /// (`crate::dsp_batch`). With a DSP awake beside the MCU ([`StepNode::plain_interleaves`]), the DSP's batch with the
+    /// MCU virtual in its held waiting loop (`crate::mcu_wait`), else, with the MCU's lead on, the plain batch beside the
+    /// DSP (`crate::mcu_lead`), else none: the general step.
     fn run_plain(&mut self, a: AgentId, until_step: u64, events: &[u16]) -> Plain {
-        self.plain_batch(a, until_step, events)
+        if a != AgentId(0) {
+            return self.dsp_batch(until_step, events);
+        }
+        if self.agents[1..].iter().any(|g| g.gate().is_open()) {
+            if self.wait_enter() {
+                return self.dsp_batch_with(crate::dsp_batch::Rest::Virtual, until_step, events);
+            }
+            if !self.fab.levers.mcu_lead {
+                return Plain::default();
+            }
+        }
+        self.plain_batch(until_step, events)
+    }
+
+    /// With the MCU's lead on ([`crate::levers::MCU_LEAD`]) the plain batch takes the steps in which a DSP runs beside
+    /// the MCU too (`crate::plain`); and while the MCU holds a waiting loop it may stand virtual in beside an awake DSP
+    /// (`crate::mcu_wait`).
+    fn plain_interleaves(&self) -> bool {
+        self.fab.levers.mcu_lead || (self.mcu_wait_on() && self.mcu_wait.holds())
     }
 
     /// While the MCU's clock is stopped (`crate::idle`).
@@ -691,6 +830,8 @@ impl StepNode for TikuNode {
 
     fn off_tick(&mut self) -> Option<&'static str> {
         let f = &mut *self.fab;
+        // the power chip ticks outside a phase (`crate::dues`)
+        f.dues.all_stale();
         f.d.uem.tick_rtc(&mut f.cx);
         f.drain();
         let released = {
@@ -698,6 +839,7 @@ impl StepNode for TikuNode {
             let mut peers = UemPeers {
                 simif: &mut d.simif,
                 card: d.card.as_deref_mut(),
+                pack: d.pack,
                 probe: None,
             };
             d.uem.power_tick(&mut f.cx, &mut peers)

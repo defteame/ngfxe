@@ -5,7 +5,7 @@
 //!
 //! | Part | What | The C55x's | The ARM's |
 //! |---|---|---|---|
-//! | [`Guest::Regs`], [`Guest::FIELDS`] | **the context layout**: the register file a block's fields live in, each field's name, width, place (the register file or the frame) and offset | `ngfxe_cpu_c55x::regs::Regs`, 88 fields | `guest::Regs` (mGBA's registers, the soft TLB inside), 32 fields |
+//! | [`Guest::Regs`], [`Guest::FIELDS`] | **the context layout**: the register file a block's fields live in, each field's name, width, place (the register file or the frame) and offset | `ngfxe_cpu_c55x::regs::Regs`, 90 fields | `guest::Regs` (mGBA's registers, the soft TLB inside), 32 fields |
 //! | [`Guest::Part`] | the frame's guest part, after the engine's [`Head`](crate::frame::Head) | the cache mirror, the attributes, the step crossing's clock | none |
 //! | [`Guest::PC`], [`Guest::BUDGET`], [`Guest::COUNTERS`], [`Guest::AGES`] | the fields the engine writes or checks itself: an exit's pc, the budget, the six counters, the ages a link's check reads as the run makes them | PC; the frame's; BRC0, BRC1, MPNMC's ages | a computed exit's pc; the frame's; none |
 //! | [`Guest::MEM`] | **the memory lowering** ([`Mem`]): a window, or a soft TLB with its slow-path exit | the internal RAM's window of data words | a soft TLB over the MCU's arena |
@@ -32,10 +32,11 @@
 //! **Optional services** a guest may leave out: the attribute table ([`Guest::ATTR`],
 //! [`Inst::Attr`](crate::ir::Inst::Attr)), the fetch mirror and a fetch's fill ([`Guest::MIRROR`], [`Guest::fill`];
 //! `Inst::Fetched`, `Inst::Fill`), port reads and writes and a far read ([`Guest::port_read`], [`Guest::port_write`],
-//! [`Guest::far_read`]), the step crossed in a run ([`Guest::cross_past`], [`Guest::cross`]; `Inst::Cross`) and the
-//! ages ([`Guest::AGES`]). One left out is refused or empty ([`Table::NONE`], no ages, the helpers' defaults). The C55x
-//! uses them all; the ARM and the toy guest use none (the ARM's I/O leaves the block through its soft TLB's slow
-//! path).
+//! [`Guest::far_read`]), the step crossed in a run ([`Guest::cross_past`], [`Guest::cross`]; `Inst::Cross`), the
+//! ages ([`Guest::AGES`]) and, with the feature `copr`, a coprocessor's operation (`Guest::copr`, `Guest::COPR`;
+//! `Inst::Copr`). One left out is refused or empty ([`Table::NONE`], no ages, the helpers' defaults). The C55x uses
+//! them all (the coprocessor where its bus carries one); the ARM and the toy guest use none (the ARM's
+//! I/O leaves the block through its soft TLB's slow path).
 
 use crate::build::ExitSite;
 use crate::exec::{Access, HeldLink};
@@ -132,6 +133,12 @@ pub trait Guest: Sized + 'static {
     /// above bit 8 and its lines' validity bits below), or [`Table::NONE`].
     const MIRROR: Table;
 
+    /// The 64-bit word in the guest part where [`Guest::copr`] leaves its second result, for a lowering's code to read
+    /// after the call ([`Inst::Copr`](crate::ir::Inst::Copr)'s `dst2`), or [`Table::NONE`]: no coprocessor (the
+    /// executors then make no call, and the operation is refused).
+    #[cfg(feature = "copr")]
+    const COPR: Table = Table::NONE;
+
     /// Field `f` of `r` and `fr`, zero-extended from its width (the safe executor's load).
     fn get(r: &Self::Regs, fr: &Frame<Self::Part>, f: Field) -> i64;
 
@@ -168,8 +175,22 @@ pub trait Guest: Sized + 'static {
         Access::Refused
     }
 
+    /// A write outside the fast path's memory (`Inst::FarWrite`), over the frame (where the guest keeps what it checks
+    /// first) and the run's ports: what the access did, nothing written where refused. Refused by default.
+    fn far_write(fr: &mut Frame<Self::Part>, p: &mut Self::Ports<'_>, addr: i64, value: i64, at: u32) -> Access {
+        let _ = (fr, p, addr, value, at);
+        Access::Refused
+    }
+
     /// A read outside the fast path's memory (`Inst::FarRead`): the value and what the access did. Refused by default.
     fn far_read(p: &mut Self::Ports<'_>, addr: i64, at: u32) -> (i64, Access) {
+        let _ = (p, addr, at);
+        (0, Access::Refused)
+    }
+
+    /// Two units read outside the fast path's memory in one access (`Inst::FarRead2`): the value, the first unit high,
+    /// and what the access did; refused with nothing read where either unit would be. Refused by default.
+    fn far_read2(p: &mut Self::Ports<'_>, addr: i64, at: u32) -> (i64, Access) {
         let _ = (p, addr, at);
         (0, Access::Refused)
     }
@@ -178,6 +199,29 @@ pub trait Guest: Sized + 'static {
     fn fill(fr: &mut Frame<Self::Part>, p: &mut Self::Ports<'_>, lo: u32, hi: u32, frozen: bool) -> i64 {
         let _ = (fr, p, lo, hi, frozen);
         -1
+    }
+
+    /// A bundle's waits taken in the block (`Inst::Waits`): the cycles they add, or −1 with nothing taken where the
+    /// bus wants the core back. −1 by default: a waited end leaves the block.
+    fn waits(fr: &mut Frame<Self::Part>, p: &mut Self::Ports<'_>) -> i64 {
+        let _ = (fr, p);
+        -1
+    }
+
+    /// A coprocessor's operation (`Inst::Copr`): `op` on `a`, `b` and `c` by the guest's coprocessor, through the run's
+    /// ports. Its two results, the second also left in the guest part's word [`Guest::COPR`] names, and what it did:
+    /// refused (nothing done) or done. Refused by default.
+    #[cfg(feature = "copr")]
+    fn copr(
+        fr: &mut Frame<Self::Part>,
+        p: &mut Self::Ports<'_>,
+        op: u32,
+        a: i64,
+        b: i64,
+        c: i64,
+    ) -> (i64, i64, Access) {
+        let _ = (fr, p, op, a, b, c);
+        (0, 0, Access::Refused)
     }
 
     /// The step crossed inside a block, past the frame's edge (`Inst::Cross`; the executors check the edge

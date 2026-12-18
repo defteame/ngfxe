@@ -65,6 +65,12 @@ impl Recent {
         self.recent.retain(|p| !path_same(p, path, windows));
     }
 
+    /// Whether `path` is listed.
+    #[must_use]
+    pub fn has(&self, path: &str, windows: bool) -> bool {
+        self.recent.iter().any(|p| path_same(p, path, windows))
+    }
+
     /// Puts `path` first, once, keeping at most [`RECENT_MAX`].
     pub fn add(&mut self, path: &str, windows: bool) {
         if path.is_empty() {

@@ -10,6 +10,7 @@
 //!   replacement-unit rows, and an operator's row that lays a retail entry's files, fold into it. An entry is known by
 //!   its lowest product code ([`PackageVariant::code`], the die id's code) and that code's group, the retail group's in
 //!   every entry that holds one (`Euro E`, not the operator's row beside it).
+//! - The code of zeros is no phone's: a package may hold one for the bench (`RM-4`'s 08.11, `WorstCase`). It is no row.
 //! - A language pack no product code names (06.34's `I`, `O` and `X`) is an entry of its own, by its letter (`code`
 //!   absent, no rows): the package's product-type file names its files by a letter as it names a code's
 //!   (`VariantSelector::Letter`), with the content pack of the same letter. A file the letter's template names that
@@ -70,6 +71,8 @@ pub struct PackageVariant {
     /// The content pack's flash file; `None` for a package that flashes none, or that lacks the entry's
     /// ([`PackageVariant::complete`] tells them apart).
     pub content: Option<String>,
+    /// The NAI file (`NaiFile1`, a Series 30 package's), where the package names one for the entry's first row.
+    pub nai: Option<String>,
     /// The language pack's letter, as its header spells it (`E`).
     pub letter: Option<String>,
     /// The language pack's languages, in its order (the phone's language list's).
@@ -223,6 +226,9 @@ fn read_pack(
     }
 }
 
+/// The product code no phone has: a package's own stand-in for the bench.
+const NO_CODE: &str = "0000000";
+
 /// The key an entry is kept by: the files it lays.
 type Key = (Option<String>, Option<String>, Option<String>);
 
@@ -231,6 +237,12 @@ struct Building {
     rows: Vec<VariantRow>,
     version: Option<String>,
     complete: bool,
+    nai: Option<String>,
+}
+
+/// The NAI file a flash set names, where its folder holds it.
+fn nai_of(set: &FlashSet) -> Option<String> {
+    set.nai.as_ref().and_then(|t| t.file.clone())
 }
 
 /// The variants of `root`'s package for the product `designator` (`"RH-20"`: its product-type file's name). Entries
@@ -254,6 +266,7 @@ pub fn variants(s: &Session, root: NodeId, designator: &str, ctx: &OpCtx<'_>) ->
         .iter()
         .filter(|(n, _)| is_code_file_name(n))
         .filter_map(|(n, k)| n.get(..7).map(|c| (c, *k)))
+        .filter(|(code, _)| *code != NO_CODE)
         .collect();
     codes.sort_unstable();
     for (code, node) in codes {
@@ -270,6 +283,7 @@ pub fn variants(s: &Session, root: NodeId, designator: &str, ctx: &OpCtx<'_>) ->
             rows: Vec::new(),
             version: v.image_file_version.clone().or_else(|| t.image_file_version.clone()),
             complete,
+            nai: nai_of(&set),
         });
         e.complete &= complete;
         e.rows.push(VariantRow {
@@ -301,6 +315,7 @@ pub fn variants(s: &Session, root: NodeId, designator: &str, ctx: &OpCtx<'_>) ->
                 rows: Vec::new(),
                 version: t.image_file_version.clone(),
                 complete,
+                nai: nai_of(&set),
             },
         ));
     }
@@ -355,6 +370,7 @@ pub fn variants(s: &Session, root: NodeId, designator: &str, ctx: &OpCtx<'_>) ->
             container,
             ppm,
             content,
+            nai: b.nai,
             letter: lang.letter,
             languages: lang.languages,
             content_files: cont.files,

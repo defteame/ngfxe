@@ -21,4 +21,6 @@ public class Thread implements Runnable {
     public static native void yield();
 
     public static native Thread currentThread();
+
+    public final native void join() throws InterruptedException;
 }

@@ -292,7 +292,8 @@ pub(crate) fn soft<B: C55xBus, const P: bool>(x: &mut Exec<'_, B, P>, o: &Op<B>,
 pub(crate) fn reset<B: C55xBus, const P: bool>(x: &mut Exec<'_, B, P>) -> Result<(), Stop> {
     x.software_reset();
     let (ivpd, page) = (x.r().ivpd(), x.cfg().page);
-    let (mode, t) = reset_record(ivpd, page, B::CORE.vector_return, |a, b| x.fetch_program(a, b))?;
+    let ret = x.vector_return();
+    let (mode, t) = reset_record(ivpd, page, ret, |a, b| x.fetch_program(a, b))?;
     x.put_stack(mode);
     x.charge(CostClass::Interrupt);
     x.jump(t)

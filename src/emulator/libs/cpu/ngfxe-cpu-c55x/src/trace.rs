@@ -23,7 +23,7 @@ use ngfxe_isa_c55x::table::Flow;
 
 use crate::bus::{BusFault, C55xBus};
 use crate::cpu::{Lead3, Step};
-use crate::facts::CoreFacts;
+use crate::facts::{CoreFacts, VectorReturn};
 use crate::regs::Regs;
 use crate::unit::p::vector_address;
 
@@ -550,6 +550,10 @@ impl<B: C55xBus> C55xBus for TraceBus<B> {
     /// The traced bus's facts, so the core runs as on its die.
     const CORE: CoreFacts = B::CORE;
 
+    fn vector_return(&self) -> VectorReturn {
+        self.inner.vector_return()
+    }
+
     fn fetch(&mut self, addr: u32, buf: &mut [u8]) -> usize {
         self.inner.fetch(addr, buf)
     }
@@ -596,6 +600,11 @@ impl<B: C55xBus> C55xBus for TraceBus<B> {
 
     fn irq_inputs(&mut self) -> Option<IrqInputs> {
         self.inner.irq_inputs()
+    }
+
+    /// The inner bus's coprocessor (TI's hardware extensions), unrecorded: LSD1 has no record for it.
+    fn copr(&mut self, op: &crate::copr::CoprOp) -> Option<crate::copr::CoprResult> {
+        self.inner.copr(op)
     }
 }
 

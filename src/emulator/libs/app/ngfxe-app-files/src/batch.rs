@@ -691,7 +691,7 @@ fn export_path(r: &Row, suites: &BTreeMap<&[String], String>) -> String {
     let kind = r.entry.saved_as();
     let folders: Vec<String> = e.folder.iter().map(|f| shown(f)).collect();
     match (r.place, folders.as_slice()) {
-        (Place::Gallery, _) => zip_path(folders.iter().map(String::as_str), &e.name, kind),
+        (Place::Gallery | Place::Card, _) => zip_path(folders.iter().map(String::as_str), &e.name, kind),
         (Place::Java, [_, .., last]) => {
             let suite = suites.get(e.folder.as_slice()).unwrap_or(last);
             zip_path([APPS, suite.as_str()], &e.name, kind)

@@ -14,6 +14,7 @@ use ngfxe_emu_proto::common::{HostPath, KeyId, LinkId};
 use ngfxe_emu_proto::options::{ImageSource, SessionOptions};
 use ngfxe_emu_proto::payload::SnapshotCause;
 use ngfxe_emu_proto::{decode_replay, encode_replay_header, encode_replay_record};
+use ngfxe_emu_session::open::media;
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
 use ngfxe_emu_state::d4sn;
 use ngfxe_emu_state::diff::{self, DiffOptions};
@@ -48,7 +49,19 @@ fn opened(die: &Path, configure: impl FnOnce(&mut SessionOptions, &mut SessionIn
         ..SessionInputs::default()
     };
     configure(&mut o, &mut inputs);
+    lay_beside(&o, &mut inputs);
     Session::open(o, inputs).map_err(|e| format!("the session does not open: {:?}", e.lines))
+}
+
+/// Gives `inputs` the media that lie beside the image `o` names (the 6230's NAND), read from their files, where the trial
+/// gave none. The SIM card is the trial's own to give.
+pub fn lay_beside(o: &SessionOptions, inputs: &mut SessionInputs) {
+    for (slot, path) in media::media_beside(o, inputs) {
+        if slot.0 != media::SIM && !inputs.media.iter().any(|(s, _)| *s == slot) && Path::new(&path).is_file() {
+            let bytes = ngfxe_hostlink::frontend::inputs::file_beside(&path, None);
+            inputs.media.push((slot, bytes));
+        }
+    }
 }
 
 /// A session as a frontend holds it, with its replay log and the snapshots `Command::SaveSnapshot` gave. A driver runs
@@ -125,6 +138,20 @@ impl Frontend {
     /// [`Frontend::drain_with`] with nothing for the trial.
     pub fn drain(&mut self) {
         self.drain_with(|_| {});
+    }
+
+    /// The phone's memory as the files' reader takes it: its NOR, and after it the NAND where it has one.
+    ///
+    /// # Panics
+    ///
+    /// When a medium does not read whole.
+    #[must_use]
+    pub fn flash(&self) -> Vec<u8> {
+        let media = self.s.media();
+        media
+            .iter()
+            .flat_map(|(_, m)| m.whole().expect("read whole").into_owned())
+            .collect()
     }
 
     /// The main display's picture, hashed.
@@ -527,6 +554,9 @@ pub fn sections_differing(a: &[u8], b: &[u8]) -> String {
 /// read.
 #[must_use]
 pub fn infrared_on(build: &str) -> Vec<String> {
+    if build == crate::tiku::BUILD {
+        return crate::tiku::INFRARED_ON.split(' ').map(String::from).collect();
+    }
     let lines = crate::scn::expanded("use infrared-on", build)
         .unwrap_or_else(|why| panic!("{build}: no keys that turn infrared on: {why}"));
     lines

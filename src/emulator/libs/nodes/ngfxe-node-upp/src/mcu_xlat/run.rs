@@ -4,6 +4,7 @@
 
 use super::source::{NodeSrc, fill, get, put};
 use super::*;
+use ngfxe_subsys_lead3::instance::MCU_SPACE;
 
 impl UppNode {
     /// Why no translated run may start at this step's top (an index into [`NO`]); `wait`: the waiting loop's
@@ -71,6 +72,8 @@ impl UppNode {
             let (pc, thumb) = (self.cpu.exec_pc(), self.cpu.is_thumb());
             if x.dispatcher.cold_meet(pc, thumb) {
                 x.stats.cold += 1;
+                // a store's records come in meanwhile
+                x.dispatcher.take_in();
                 return false;
             }
             // a declined key (its runs short): the interpreter runs it
@@ -92,34 +95,51 @@ impl UppNode {
     }
 
     /// Takes in code writes, view changes and the waiting loop's stops before a run, dropping the blocks they reach.
+    ///
+    /// Where code may have changed with no write to show where -- a load or a power-on (everything owed: a write over
+    /// the whole space), the pages dropped whole (a switch, an instrument's bus, more ranges than they keep), a region
+    /// changed (the NOR's burst wait states as the boot sets them, a load of another view) -- the code epoch moves: the
+    /// blocks stay, each checked by content, windows and seen instructions at its next entry
+    /// (`ngfxe_xlat_arm::dispatch::Dispatcher::revalidate`), their pages marked again where the marks went, and the TLB
+    /// empties.
     fn xlat_follow(&mut self, x: &mut McuXlat) {
         // before a block runs, the code pages take the DSP's writes to MCU code that agent 1's last run still owes
         if self.fab.dsp.is_some() {
             self.fab.hand_arm_code(&mut self.cpu);
         }
-        // the view moved: drop the blocks and the TLB only if a region changed (the NOR window's round trip to MMIO
+        // the view moved: the blocks are checked again only if a region changed (the NOR window's round trip to MMIO
         // around a program or erase keeps them, as no run starts while the die is busy)
+        let mut moved = false;
         if self.fab.view.generation() != x.view_gen {
             x.view_gen = self.fab.view.generation();
             if self.fab.view.regions() != x.shape.as_slice() {
                 x.shape = self.fab.view.regions().to_vec();
-                // every block and mark goes (the take below reports it)
-                self.cpu.drop_code();
+                moved = true;
             }
         }
         let d = &mut x.dispatcher;
         let mut n = 0u64;
         let whole = self.cpu.take_code_writes(|r| {
+            // everything owed (a load, a power-on): no write, the whole space
+            if r.start == MCU_SPACE.start && r.end >= MCU_SPACE.end {
+                moved = true;
+                return;
+            }
             let hi = r.end.min(u64::from(u32::MAX)) as u32;
             d.invalidate(r.start as u32, hi);
             n += 1;
         });
         x.stats.code_writes += n;
         if whole {
-            // a load, a reset, an instrument's bus, a view change or more ranges than the pages keep
-            x.dispatcher.flush();
+            // the marks went with the pages: every live block's are marked again (`xlat_mark`)
+            x.dispatcher.remark();
+        }
+        if whole || moved {
+            x.dispatcher.revalidate();
             x.clear_tlb();
-            x.stats.flushes += 1;
+            x.stats.revalidations += 1;
+            // blocks kept across a load run before the start too
+            x.carried |= !x.dispatcher.is_empty();
         }
         x.retag(&self.cpu);
         let g = self.mcu_wait.stops_gen();
@@ -163,16 +183,18 @@ impl UppNode {
         }
         let pc = self.cpu.exec_pc();
         let thumb = self.cpu.is_thumb();
-        // a cold key (no block, none being made) only has its meeting counted
+        // a cold key (no block, none being made) only has its meeting counted, from the start on (before it only
+        // carried blocks run)
         let hot = match x.dispatcher.probe(pc, thumb) {
             Probe::Cold => {
-                if !x.dispatcher.meet(pc, thumb) {
+                if self.fab.cx.steps < x.start || !x.dispatcher.meet(pc, thumb) {
                     x.stats.cold += 1;
+                    x.dispatcher.take_in();
                     return false;
                 }
                 true
             }
-            Probe::Ready(..) | Probe::Busy => false,
+            Probe::Ready(..) | Probe::Unchecked(..) | Probe::Busy => false,
         };
         self.xlat_follow(x);
         let (r, ok) = {
@@ -187,7 +209,7 @@ impl UppNode {
             let r = if hot {
                 x.dispatcher.make_hot(pc, thumb, &src).map(|r| (r, 0))
             } else {
-                x.dispatcher.probe(pc, thumb).ready()
+                x.dispatcher.enter(pc, thumb, &src)
             };
             let ok = r.is_some() && self.xlat_window_ok(pc, &src);
             x.stop_buf = stops;

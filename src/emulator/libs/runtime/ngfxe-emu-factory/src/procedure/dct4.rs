@@ -10,6 +10,7 @@
 //! | the check | — | `ngfxe_fw_facade::fm::compare` |
 //! | FINAL — the window erased, the language pack laid | `--flash stageA.nor --ppm ppm.win --steps 0 --nor-out laid.nor` | [`final_lay`] |
 //! | C — the factory set, the switch-off | `--flash laid.nor --net off --steps 1500000000 --fbus-send 900000000:43:00010001000000000002 --fbus-send 1100000000:15:000100050000 --nor-out final.nor` | [`stage_c`] |
+//! | ngfxe's own settings | — on the die stage C left, each record written again as the phone writes it (Auto-update of date and time On) | `crate::make::settings` |
 //!
 //! Pinned machine options: no landmark set (panic interception off), IRQ delivery on, the built-in SIM, and no network
 //! in stage C (a phone in a factory fixture camps on no cell, so the die does not depend on the virtual cell). Each
@@ -64,6 +65,13 @@ pub const PN_NVD: u8 = 0x43;
 /// `NVD_SET_DEFAULT_REQ` (`01`) with the 32-bit level *User Data* (`0x02`, the last byte): the message of Phoenix's
 /// Factory Set dialog, as Nokia's R&D help spells its example \[C:fw: Phoenix's R&D help, its Factory Set example\].
 pub const NVD_USER_DATA: [u8; 10] = [0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02];
+/// `NVD_SET_DEFAULT_REQ` (as [`NVD_USER_DATA`] frames it) with the 32-bit level mask *Full* (`0x01`): the TIKU and
+/// Series 30 packages state `FactorySetLevel=0`, which Nokia's flashing template calls the full factory set \[C:fw:
+/// `RH_12.ini`, `RM_4.INI`; the mask's bits are PN_NVD's levels, `COMM_NVD_FS_FULL` 1, `USER_DATA` 2\]. A mask of 0
+/// sets nothing: the phone answers it with status 1 \[C:run: 05.50\].
+pub const NVD_FACTORY_SET: [u8; 10] = [0x00, 0x01, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01];
+/// Stage C's answer to the full factory set, as the stamp names it.
+pub const FACTORY_SET_ANSWER: &str = "factory set Full: NVD_SET_DEFAULT_RESP, status 0";
 /// PN_MTC, the phone's modes.
 pub const PN_MTC: u8 = 0x15;
 /// MTC power off: `05 00 00`.
@@ -83,6 +91,8 @@ pub mod names {
     pub const UCP: &str = "ucp.win";
     /// The PPM window.
     pub const PPM: &str = "ppm.win";
+    /// The NAI file, deciphered (a Series 30 package's, `dct4-ppm`'s lay).
+    pub const NAI: &str = "nai.bin";
     /// The flat PMM.
     pub const PMM: &str = "pmm.flat";
     /// Stage A's die.

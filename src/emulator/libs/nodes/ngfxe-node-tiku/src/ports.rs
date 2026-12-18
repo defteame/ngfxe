@@ -70,17 +70,22 @@ impl SimClockPort for SimClock<'_> {
     }
 }
 
-/// The power chip's peers: the SIM UART's supply, the card, and the `--uem-log` probe on the CBUS path.
+/// The power chip's peers: the SIM UART's supply, the card, the battery, and the `--uem-log` probe on the CBUS path.
 pub(crate) struct UemPeers<'a> {
     /// The UART.
     pub simif: &'a mut Simif,
     /// The card, if any.
     pub card: Option<&'a mut Card>,
+    /// The battery (`crate::battery`).
+    pub pack: crate::battery::Pack,
     /// The probe, for accesses from the CBUS.
     pub probe: Option<&'a mut Probe>,
 }
 
 impl UemPorts for UemPeers<'_> {
+    fn adc_input(&mut self, _: &Ctx, channel: u8, stored: u16, charge: ngfxe_pmic_uem::ChargeSwitch) -> u16 {
+        self.pack.reading(channel, stored, charge)
+    }
     fn sim_supply(&mut self, cx: &mut Ctx, sugr: u16, cbcreg: u16) {
         let mut k = self.card.as_deref_mut().map(Contacts);
         self.simif.supply(cx, sugr, cbcreg, k.as_mut());
@@ -142,8 +147,9 @@ impl CbusTarget for UemOnCbus<'_> {
         self.uem.answers(device) || self.gauge.as_deref().is_some_and(|z| z.device() == device)
     }
     fn read<S: EffectSink + ?Sized>(&mut self, cx: &mut Ctx, sink: &mut S, t: &CbusTransfer) -> u32 {
+        let ma = self.ports.pack.out_ma(self.uem.charge_switch(cx.now));
         if let Some(z) = self.gauge_at(t.device) {
-            return u32::from(z.read(t.reg));
+            return u32::from(z.read(t.reg, ma));
         }
         self.uem.cbus_read(cx, sink, &mut self.ports, &transfer(t))
     }
@@ -172,7 +178,7 @@ pub struct TunerPins {
 }
 
 /// A GPIO line's level as the chip leaves it: the latch for an output, 0 for an undriven input (as `DATAIN` reads).
-fn left(banks: &[Gpio; 2], line: u32) -> bool {
+pub(crate) fn left(banks: &[Gpio; 2], line: u32) -> bool {
     banks
         .get((line / gpio::LINES) as usize)
         .and_then(|g| g.driven(line))
@@ -249,7 +255,8 @@ impl DifPorts for PanelPort<'_> {
     }
 }
 
-/// The board on PUP's GENIO lines: the IrDA shutdown, which powers the controller's infrared, and the panel's reset.
+/// The board on PUP's GENIO lines: the IrDA shutdown, which powers the controller's infrared, the panel's reset, and
+/// the camera's bus and shutdown.
 pub(crate) struct Genio<'a> {
     /// The controller.
     pub accif: &'a mut Accif,
@@ -263,6 +270,11 @@ pub(crate) struct Genio<'a> {
     pub uem: &'a Uem,
     /// The radio: the RF die's reset and the amplifier's mode line (`crate::radio`).
     pub radio: &'a mut crate::radio::Radio,
+    /// The camera's sensor, where the board fits one (`crate::camera`).
+    pub camera: Option<&'a mut crate::camera::CameraPins>,
+    /// The Bluetooth module's pins, where the board fits one: a write moving the host's lines to it touches the node,
+    /// so the module sees them at once (`crate::bluetooth`).
+    pub bt: Option<crate::bluetooth::BtPins>,
 }
 
 /// The power chip's registers for the loops' enables (`stwire::UemPort`): its own file and a UEMEK's second device.
@@ -279,7 +291,12 @@ impl ngfxe_ip_upp::stwire::UemPort for UemRegs<'_> {
 }
 
 impl PupPorts for Genio<'_> {
-    fn on_pin(&mut self, pin: u32, level: bool, _: &mut Effects) {
+    fn on_pin(&mut self, pin: u32, level: bool, fx: &mut Effects) {
+        if let Some(bt) = self.bt
+            && (pin == bt.reset || pin == bt.wake || pin == bt.rts)
+        {
+            fx.touch();
+        }
         if let Some(ir) = self.ir
             && pin == ir.sd
         {
@@ -296,6 +313,11 @@ impl PupPorts for Genio<'_> {
     fn rd_filter(&mut self, off: u32, v: u16, pup: &Pup) -> Option<u16> {
         let uem = UemRegs(self.uem);
         self.stwire.as_deref_mut().map(|w| w.read_filter(off, v, pup, &uem))
+    }
+    fn after_write(&mut self, pup: &mut Pup, fx: &mut Effects) {
+        if let Some(c) = self.camera.as_deref_mut() {
+            c.follow(pup, fx);
+        }
     }
 }
 
@@ -322,6 +344,8 @@ mod tests {
             stwire: None,
             uem: &uem,
             radio: &mut radio,
+            camera: None,
+            bt: None,
         };
         g.on_pin(23, true, &mut fx);
         assert!(!g.accif.ir.powered);

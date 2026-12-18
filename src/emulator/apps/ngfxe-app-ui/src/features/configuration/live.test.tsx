@@ -79,6 +79,10 @@ describe("this device's camera and microphone", () => {
     expect(mic.value).toBe("demand");
     await user.selectOptions(mic, "file");
     expect(h.deps.picked).toEqual(["mic"]);
+    // a picture not picked yet: the picker first, the camera as it was until one is
+    await user.selectOptions(camera, "file");
+    expect(h.deps.picked).toEqual(["mic", "camera"]);
+    expect(camera.value).toBe("live:c2");
 
     // what the phone takes in from them is never kept: nothing to choose
     expect(screen.queryByLabelText("Save live camera and microphone with recordings")).toBeNull();

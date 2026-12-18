@@ -38,7 +38,7 @@ const KNOWN: &[(&str, &[&str], &str)] = &[(
 
 /// The builds whose product file names a set of their own; every other build resolves its pairing's, the DCT-4
 /// set.
-const OWN_SETS: &[(&str, &SetDef<'static>)] = &[("rh37-v0622", &DCT4_0622)];
+const OWN_SETS: &[(&str, &SetDef<'static>)] = &[("rh37-v0622", &DCT4_0622), ("rm30-v0522", &DCT4_0622)];
 
 /// The identity of the set `build` resolves.
 fn set_identity(build: &str) -> [u8; 32] {
@@ -262,6 +262,11 @@ fn rh20_0634() {
 #[test]
 fn rh37_v0622() {
     trial("rh37-v0622");
+}
+
+#[test]
+fn rm30_v0522() {
+    trial("rm30-v0522");
 }
 
 #[test]

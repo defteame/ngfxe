@@ -13,6 +13,9 @@
 # read one error fewer each: their one file in fragments is no longer taken for a record there are several of (E-DUP,
 # where the reference reader leaves the fragment link out). Pages, records, the other errors and warnings and the
 # verdicts as recorded.
+# 2026-12-16 (MACHINE_BEHAVIOUR 34, the network's time: Auto-update of date and time On, written after stage C, and
+# stage A's longer MM INFORMATION): the reading digests of RH-20 04.08's two rows, 06.34's `final.nor` and RM-37
+# 03.10's two moved, re-recorded with NGFXE_TRIAL_RECORD; pages, records, errors, warnings and verdicts as recorded.
 input	pages	records	errors	warnings	text	python
 1100-RH18.pm into dec_0408.bin	103	25	0	7	1c86c2c942b81a1e	same
 1220.PM into dec_0408.bin	8	14	0	0	5961c0e799c97f2f	same
@@ -68,12 +71,12 @@ A1_6610.pm into dec_0408.bin	103	47	0	0	d15980a409a520c1	same
 A1_7250.pm into dec_0408.bin	103	47	0	0	77753faa11776c1f	same
 N-GAGE.pm into dec_0408.bin	103	56	0	0	5e2eb8258ec6b0e8	same
 N-Gage QD.pm into dec_0408.bin	103	55	0	0	ac291438fc6e86ab	same
-dies:rh20-0408/r3/final.nor	103	2877	100	103	e7ee4595ee3fb688	same
+dies:rh20-0408/r3/final.nor	103	2877	100	103	a647c6912f50cbca	same
 dies:rh20-0408/r3/work/pmm.flat	103	61	0	0	f823d5708f9f7704	same
-dies:rh20-0408/r3/work/stageA.nor	103	2844	99	96	726acfcd365fd2fd	same
-dies:rh20-0634/r3/final.nor	103	2464	100	101	57550050958d690f	pmm-multi-device
+dies:rh20-0408/r3/work/stageA.nor	103	2844	99	96	d22d46c2b0808137	same
+dies:rh20-0634/r3/final.nor	103	2464	100	101	8024727f6ae30fb4	pmm-multi-device
 dies:rh20-0634/r3/work/stageA.nor	103	2418	99	100	c4b334b089173a6c	pmm-multi-device
-dies:rm37-0310/r3/final.nor	102	1296	100	74	aa855276f1202e30	pmm-multi-device
-dies:rm37-0310/r3/work/stageA.nor	102	1270	98	68	1e1c7fb699f0e18f	pmm-multi-device
+dies:rm37-0310/r3/final.nor	102	1296	100	74	767a8933aecc36d4	pmm-multi-device
+dies:rm37-0310/r3/work/stageA.nor	102	1270	98	68	3f5f89ffd9db955b	pmm-multi-device
 n36big.pm into dec_0408.bin	103	50	0	0	7f72040b7cf15f00	same
 n7650.pm into dec_0408.bin	103	49	0	0	db941a797b4d53f1	same

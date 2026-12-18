@@ -539,6 +539,9 @@ fn live_camera_and_microphone_on_a_real_die() {
 struct InUse {
     d: Driven,
     menus: &'static str,
+    /// The idle screen's moving screen saver is on after the walk's 20 s at rest (the 6020's 03.52 \[C:run\]): the
+    /// first key only wakes it, so End goes first.
+    wake: bool,
     phase: &'static str,
     uses: ngfxe_app_driver::driver::Uses,
     now: (bool, bool),
@@ -549,13 +552,14 @@ struct InUse {
 }
 
 impl InUse {
-    fn open(test: &str, die: &Path, menus: &'static str) -> InUse {
+    fn open(test: &str, die: &Path, menus: &'static str, wake: bool) -> InUse {
         // the apps' own DSP: the phone's own code
         let mut d = Driven::open_as(test, die, false, false, ngfxe_emu_proto::options::DspChoice::Lle);
         d.s.keep_live_inputs(false);
         InUse {
             d,
             menus,
+            wake,
             phase: "boot",
             uses: ngfxe_app_driver::driver::Uses::new(),
             now: (false, false),
@@ -607,9 +611,16 @@ impl InUse {
         self.run_for(30_000_000);
     }
 
-    /// The menu set's select key: the 3220's and the 5140's centre key, the left soft key elsewhere.
+    /// After a rest: End where the idle screen's screen saver has come on ([`InUse::wake`]), else nothing.
+    fn woken(&mut self) {
+        if self.wake {
+            self.key("end");
+        }
+    }
+
+    /// The menu set's select key: the 3220's, the 6020's and the 5140's centre key, the left soft key elsewhere.
     fn ok(&self) -> &'static str {
-        if matches!(self.menus, "rh37" | "npl5") {
+        if matches!(self.menus, "rh37" | "rm30" | "npl5") {
             "select"
         } else {
             "lsk"
@@ -640,6 +651,7 @@ impl InUse {
         self.run_for(520_000_000);
         self.set_phase("camera");
         let ok = self.ok();
+        self.woken();
         self.key(ok);
         for _ in 0..if self.menus == "rm37" { 6 } else { 5 } {
             self.key("down");
@@ -648,7 +660,7 @@ impl InUse {
         if self.menus != "rm37" {
             self.key(ok);
         }
-        if self.menus != "rh37" {
+        if !matches!(self.menus, "rh37" | "rm30") {
             self.key(ok);
         }
         self.run_for(210_000_000);
@@ -660,12 +672,13 @@ impl InUse {
         self.run_for(260_000_000);
         if self.menus != "rm37" {
             self.set_phase("recorder");
+            self.woken();
             self.key(ok);
             for _ in 0..5 {
                 self.key("down");
             }
             self.key(ok);
-            for _ in 0..if self.menus == "rh37" { 1 } else { 2 } {
+            for _ in 0..if matches!(self.menus, "rh37" | "rm30") { 1 } else { 2 } {
                 self.key("down");
             }
             self.key(ok);
@@ -677,6 +690,7 @@ impl InUse {
             self.run_for(260_000_000);
         }
         self.set_phase("call");
+        self.woken();
         for k in ["5", "5", "5", "0", "1", "0", "0"] {
             self.key(k);
         }
@@ -707,7 +721,7 @@ const PHASES: [&str; 10] = [
 /// the recorder and the call only, let go after each.
 fn in_use(build: &str, die: &Path, menus: &'static str) {
     let test = format!("live_media::in_use::{build}");
-    let mut u = InUse::open(&test, die, menus);
+    let mut u = InUse::open(&test, die, menus, build == "rm30-v0352");
     u.walk();
     let said: Vec<String> = u
         .edges
@@ -752,7 +766,7 @@ fn the_phone_uses_its_camera_and_microphone_only_when_a_person_would() {
     let mut ran = 0;
     // one build of each product with a camera, through its menu set; the 6230's node models no camera or microphone
     let mut products = Vec::new();
-    for menus in ["rh20", "rm37", "rh37", "npl5"] {
+    for menus in ["rh20", "rm37", "rh37", "npl5", "rm30"] {
         for b in ngfxe_tests::builds().trialled().camera().menus(menus).selected().ids() {
             let product = b.split('-').next().unwrap_or(b);
             if products.contains(&product) {

@@ -11,21 +11,24 @@
 //! stops there.
 //!
 //! Which instruction is conditional depends on the opcode, which "the assembler selects … depending on the instruction
-//! position in a paralleled pair" (the page names no position; the delta register's `L3-XCC-9E` settles it):
+//! position in a paralleled pair" (the pages name five uses and no opcode for any; the delta register's `L3-XCC-9E`
+//! and `L3-XCC-9F` settle them):
 //!
 //! | Head | Position | Conditional | Tag |
 //! |---|---|---|---|
 //! | `0x96` alone | a bundle of its own | the next bundle (an instruction or a pair) | \[C:doc\]: form "executed alone"; on every build the instruction after a `0x96` is never one it could not control |
 //! | `0x96` first of a pair | its partner carries the E bit | unknown | \[U\]: no build has one; the core stops |
 //! | `0x9E` | the second of a pair with the instruction before it (the decoder marks it, [`ngfxe_isa_c55x::Insn::pairs_with_previous`]) | that instruction | \[D\] (`L3-XCC-9E`): the placement "paralleled with" its conditional instruction, stored after it. On every build the instruction before a `0x9E` is never a program-control one and makes a legal pair with it, while the one after it is 505 times on 04.08 a branch, call, return, repeat or `XCC`, which no `XCC` may control |
-//! | `0x9F` | unknown | unknown | \[U\]: never used by the firmware; the core stops |
+//! | `0x9F` | the second of a pair with the instruction before it (the decoder marks it too), which runs whatever the condition | the next bundle (an instruction or a pair), as a standalone `0x96`'s | \[D\] (`L3-XCC-9F`): the uses "with a previous instruction" and "with a previous instruction and two paralleled instructions" (pp. 5-509, 5-512). On the TIKU build the instruction before each `0x9F` makes a legal pair with it, and at seven of fifteen sites the one after it is itself an enable-bit pair, which no pair with the `0x9F` could also hold; a run-length loop needs the condition read on the registers before the pair |
 //!
 //! A standalone `XCC`'s verdict waits for the next bundle ([`crate::regs::FlowState::xcc`]); no interrupt is taken
-//! between them \[S: the pipeline holds the pair of them\].
+//! between them \[S: the pipeline holds the pair of them\]. A `0x9F`'s verdict, taken in the gate on the registers the
+//! pair starts from (as a `0x9E`'s is), waits the same way.
 
 use crate::Exec;
 use crate::bus::C55xBus;
 use crate::exec::View;
+use crate::fault::Fault;
 use crate::predecode::{Bundle, Op};
 use crate::stop::Stop;
 use crate::unit::cond::{self, Cond};
@@ -67,11 +70,11 @@ fn verdict<B: C55xBus, const P: bool>(x: &mut Exec<'_, B, P>, o: &Op<B>) -> Resu
     })
 }
 
-/// The status bit (register, mask) a paired `0x9E` `XCCPART`'s `overflow(ACx)` test clears in the execute phase ("When
-/// this condition is used, the corresponding ACOVx is cleared to 0", SPRU375G Table 1-3; the D-unit form tests in the
-/// execute phase, the `XCC` form in the address phase, SPRU371F Table 1-4) \[C:doc\]. `None` otherwise.
+/// The status bit (register, mask) a paired `0x9E` or `0x9F` `XCCPART`'s `overflow(ACx)` test clears in the execute
+/// phase ("When this condition is used, the corresponding ACOVx is cleared to 0", SPRU375G Table 1-3; the D-unit form
+/// tests in the execute phase, the `XCC` form in the address phase, SPRU371F Table 1-4) \[C:doc\]. `None` otherwise.
 pub(crate) fn overflow_clear<B: C55xBus, const P: bool>(x: &Exec<'_, B, P>, o: &Op<B>) -> Option<(u8, u16)> {
-    if !(o.insn.head() == 0x9E && is_xcc(o) && is_part(o)) {
+    if !(matches!(o.insn.head(), 0x9E | 0x9F) && is_xcc(o) && is_part(o)) {
         return None;
     }
     let Cond::Overflow(n, _) = Cond::decode(o.f(b'C')) else {
@@ -203,7 +206,8 @@ where
 /// decided.
 ///
 /// # Errors
-/// A conditional instruction that is a program-control one; a `0x9F` form; a `0x96` form paired by an enable bit.
+/// A conditional instruction that is a program-control one; a `0x96` form paired by an enable bit; a `0x9F` form paired
+/// with an `XCC` or a program-control instruction.
 pub(crate) fn gate<B: C55xBus, const P: bool>(
     x: &mut Exec<'_, B, P>,
     bundle: &Bundle<B>,
@@ -217,13 +221,6 @@ where
         return Ok(run);
     }
     let a = &bundle.a;
-    for o in [Some(a), bundle.b()].into_iter().flatten() {
-        if o.insn.head() == 0x9F && is_xcc(o) {
-            return Err(Stop::Invalid(
-                "XCC/XCCPART with head 9Fh: the pair position this opcode encodes is unknown [U]",
-            ));
-        }
-    }
     // a standalone XCC's verdict on this bundle
     let pending = x.r().xcc();
     if pending != 0 {
@@ -254,6 +251,26 @@ where
             let ra = apply(x, a, v)?;
             Ok((run.0 && ra, run.1))
         }
+        // a 0x9F second half decides for the bundle after the pair, as a standalone 0x96 does: its condition on the
+        // registers the pair starts from, its partner running whatever the condition (`L3-XCC-9F`)
+        Some(b) if b.insn.head() == 0x9F && is_xcc(b) => {
+            if is_xcc(a) || rows::has(a.row, rows::CONTROL) {
+                return Err(Stop::Invalid(
+                    "XCC/XCCPART with head 9Fh paired with an XCC or a program-control instruction: no use pairs them \
+                     (SPRU374G pp. 5-508 to 5-512)",
+                ));
+            }
+            if x.fault(Fault::Xcc9fPartner) {
+                let v = verdict(x, b)?;
+                let ra = apply(x, a, v)?;
+                return Ok((run.0 && ra, run.1));
+            }
+            if !x.fault(Fault::Xcc9fLate) {
+                let v = verdict(x, b)?;
+                x.put_xcc(v as u8);
+            }
+            Ok(run)
+        }
         // a 0x96 first half paired by its partner's enable bit: no build has one, and its placement is unknown
         Some(_) if a.insn.head() == 0x96 && is_xcc(a) => Err(Stop::Invalid(
             "XCC/XCCPART with head 96h as the first of an enable-bit pair: the placement is unknown [U] (L3-XCC-9E)",
@@ -263,12 +280,13 @@ where
     }
 }
 
-/// `XCC cond`, `XCCPART cond` (p. 5-508, p. 5-511): a standalone `0x96` notes its verdict for the next bundle; a lone
-/// `0x9E` evaluates its condition for its side effect (an overflow test clears ACOVx). In a pair, the gate decides.
+/// `XCC cond`, `XCCPART cond` (p. 5-508, p. 5-511): a standalone `0x96` notes its verdict for the next bundle, and so
+/// does a `0x9F` entered on its own (a branch into its pair) \[S\]; a lone `0x9E` evaluates its condition for its side
+/// effect (an overflow test clears ACOVx). In a pair, the gate decides.
 pub(crate) fn row<B: C55xBus, const P: bool>(x: &mut Exec<'_, B, P>, o: &Op<B>) -> Result<(), Stop> {
     let alone = x.bundle_pc() == o.pc && x.next() == o.pc.wrapping_add(o.size());
     match o.insn.head() {
-        0x96 if alone => {
+        0x96 | 0x9F if alone => {
             let v = verdict(x, o)?;
             x.put_xcc(v as u8);
             Ok(())
@@ -276,4 +294,19 @@ pub(crate) fn row<B: C55xBus, const P: bool>(x: &mut Exec<'_, B, P>, o: &Op<B>) 
         0x9E if alone => cond::eval(x, o.f(b'C')).map(|_| ()),
         _ => Ok(()),
     }
+}
+
+/// [`Fault::Xcc9fLate`]'s reading, after a bundle ran: a `0x9F` second half's condition read on the registers its pair
+/// left, its verdict then left for the next bundle. Nothing without the fault.
+///
+/// # Errors
+/// The condition's stops.
+pub(crate) fn late<B: C55xBus, const P: bool>(x: &mut Exec<'_, B, P>, bundle: &Bundle<B>) -> Result<(), Stop> {
+    if x.fault(Fault::Xcc9fLate)
+        && let Some(b) = bundle.b().filter(|b| b.insn.head() == 0x9F && is_xcc(b))
+    {
+        let v = verdict(x, b)?;
+        x.put_xcc(v as u8);
+    }
+    Ok(())
 }

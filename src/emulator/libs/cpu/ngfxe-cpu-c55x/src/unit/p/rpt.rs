@@ -208,6 +208,12 @@ fn failing_iteration<B: C55xBus, const P: bool>(x: &mut Exec<'_, B, P>, bundle: 
 where
     for<'x> Exec<'x, B, P>: crate::exec::RunOp<B>,
 {
+    // the hardware extensions' operations: no code of the A-DSP's runs one under a conditional repeat
+    if bundle.holds_copr() {
+        return Err(Stop::Copr(
+            "a conditional repeat's failing iteration of a hardware-extension bundle: no evidence decides its stores",
+        ));
+    }
     let before = x.save();
     // a soft-dual packet (the delta register's L3-SD-FAMILY): its one address phase, then the packet as it runs for
     // its stores, the registers left as the address phase alone leaves them
@@ -215,7 +221,8 @@ where
         xcc::soft_address_only(x, &bundle.a, b)?;
         let ad = x.save();
         x.restore(&before);
-        crate::exec::run_pair(x, &bundle.a, b, (true, true), true).map_err(|(_, s)| s)?;
+        crate::exec::run_pair(x, &bundle.a, b, (true, true), true, |x, o, _| crate::cpu::op(x, o))
+            .map_err(|(_, s)| s)?;
         x.restore(&ad);
         return Ok(());
     }
@@ -311,6 +318,13 @@ fn last_rules<B: C55xBus>(bundle: &Bundle<B>) -> Result<(), Stop> {
     if bundle.b().is_none() && xcc::is_xcc(&bundle.a) && bundle.a.insn.head() == 0x96 {
         return Err(Stop::Invalid(
             "a standalone XCC or XCCPART as a block-repeat loop's last instruction (p. 5-399)",
+        ));
+    }
+    // a 0x9F decides for the bundle after its pair (`L3-XCC-9F`): "This instruction cannot be used as the last
+    // instruction in a repeat loop structure" (pp. 5-509, 5-512)
+    if bundle.b().is_some_and(|b| xcc::is_xcc(b) && b.insn.head() == 0x9F) {
+        return Err(Stop::Invalid(
+            "an XCC or XCCPART with head 9Fh as a block-repeat loop's last instruction (pp. 5-509, 5-512)",
         ));
     }
     Ok(())
@@ -439,21 +453,24 @@ pub(crate) fn local_rules<B: C55xBus, const P: bool>(x: &Exec<'_, B, P>, bundle:
     let Some((_, Kind::Local)) = Levels::of(x.r().loop_ctx())?.innermost() else {
         return Ok(());
     };
-    for o in [Some(&bundle.a), bundle.b()].into_iter().flatten() {
-        if !rows::has(o.row, rows::CONTROL) {
-            continue;
-        }
-        let allowed = matches!(o.row().flow, Flow::Jump | Flow::CondJump)
-            || rows::has(o.row, rows::REPEATS_NEXT)
-            || o.row().syntax.starts_with("RPTBLOCAL")
-            || xcc::is_xcc(o);
-        if !allowed {
-            return Err(Stop::Invalid(
-                "a call, a return, an indirect branch or a software interrupt inside a local repeat block (p. 5-399)",
-            ));
-        }
+    if stops_in_local(bundle) {
+        return Err(Stop::Invalid(
+            "a call, a return, an indirect branch or a software interrupt inside a local repeat block (p. 5-399)",
+        ));
     }
     Ok(())
+}
+
+/// Both the interpreter and the translator reject these transfers while the innermost repeat is local.
+/// The core can reach a handler outside the loop while that repeat is still active.
+pub(crate) fn stops_in_local<B: C55xBus>(bundle: &Bundle<B>) -> bool {
+    [Some(&bundle.a), bundle.b()].into_iter().flatten().any(|o| {
+        rows::has(o.row, rows::CONTROL)
+            && !(matches!(o.row().flow, Flow::Jump | Flow::CondJump)
+                || rows::has(o.row, rows::REPEATS_NEXT)
+                || o.row().syntax.starts_with("RPTBLOCAL")
+                || xcc::is_xcc(o))
+    })
 }
 
 /// After a bundle that changed the flow to `t` (from the bundle at `from`): the levels whose loop `t` leaves end;

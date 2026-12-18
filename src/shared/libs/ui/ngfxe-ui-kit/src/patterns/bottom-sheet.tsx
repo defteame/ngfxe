@@ -3,8 +3,8 @@
 // (`surface="panel"`, with its handle) and a menu's action sheet under a finger (`surface="actions"`). Modal, on the
 // sheets' one surface (the popover's fill, the floating edge, the overlay's shadow, round top corners). It rises
 // on the panels' spring, follows a drag, closes on a drag down or a flick and stops at `snapPoints`. A press outside
-// belongs to the sheet (`../outsidePress.ts`) unless another overlay stands over it. Named by `title`; an action sheet
-// draws its own title (`BottomSheetTitle`).
+// belongs to the sheet (`../outsidePress.ts`) unless another overlay stands over it, or it is on a toast, which takes
+// it. Named by `title`; an action sheet draws its own title (`BottomSheetTitle`).
 
 import { Drawer as DrawerPrimitive } from "@base-ui/react/drawer";
 import {
@@ -21,7 +21,7 @@ import {
 
 import { usePortalContainer } from "../layout";
 import { openOverlays, overlayRef } from "../overlay";
-import { outsidePress } from "../outsidePress";
+import { onToast, outsidePress } from "../outsidePress";
 import { cn } from "../utils";
 
 /** A detent: a share of the window's height (0 to 1), or pixels. */
@@ -68,8 +68,13 @@ function BottomSheet({
       <DrawerPrimitive.Root
         open={open}
         onOpenChange={(o, why) => {
-          // an Escape a dialog over the sheet took (it prevents its default) closes that dialog alone
+          // an Escape a dialog over the sheet took (it prevents its default) closes that dialog alone; a press on a
+          // toast is the toast's
           if (!o && why.reason === "escape-key" && why.event.defaultPrevented) {
+            why.cancel();
+            return;
+          }
+          if (!o && why.reason === "outside-press" && onToast(why.event.target)) {
             why.cancel();
             return;
           }

@@ -11,6 +11,11 @@
 //
 // A variant of the core's LLE maker worker, not a copy: it loads the bench's module by its glue's URL (Bun: its bytes),
 // not the web core's, and holds answers back on the exactness sweep's schedule (`delay`, `seed`).
+//
+// It warms the modules the machine's side would compile, as the core's maker does (`{ warm, bytes }`, the core's
+// src/emulator/libs/app/ngfxe-core/src/maker-warm.ts): each one compiled here, instantiated over stand-in imports and
+// its functions called once with the warming entry (-1: back with 0 at once), the compiled module sent back (`{ warmed,
+// module }`, null where it could not or the scope cannot post one), held back on the sweep's schedule too.
 
 import { ringWriter } from "./maker-ring.mjs";
 
@@ -32,6 +37,48 @@ function hold() {
 function send(id, out) {
   if (write && write(id, out)) return;
   self.postMessage({ id, out }, [out.buffer]);
+}
+
+/** The stand-in memory every warmed module imports (a generated module asks for one page at least). */
+let standIn = null;
+
+/** A function no warming call reaches. */
+function unreached() {
+  throw new Error("a warming call reached an import");
+}
+
+/** `bytes` compiled and each function called once with the warming entry: the compiled module, or null. */
+function warmed(bytes) {
+  try {
+    const module = new WebAssembly.Module(bytes);
+    const imports = {};
+    for (const i of WebAssembly.Module.imports(module)) {
+      const ns = (imports[i.module] ??= {});
+      if (i.kind === "memory") ns[i.name] = standIn ??= new WebAssembly.Memory({ initial: 1 });
+      else if (i.kind === "function") ns[i.name] = unreached;
+      else return null;
+    }
+    const instance = new WebAssembly.Instance(module, imports);
+    for (const e of WebAssembly.Module.exports(module)) {
+      if (e.kind === "function" && instance.exports[e.name](0, 0, 0, 0, -1) !== 0n) return null;
+    }
+    return module;
+  } catch {
+    return null;
+  }
+}
+
+function warm(n, bytes) {
+  const module = warmed(bytes);
+  const answer = () => {
+    try {
+      self.postMessage({ warmed: n, module });
+    } catch {
+      self.postMessage({ warmed: n, module: null });
+    }
+  };
+  if (delay > 0) setTimeout(answer, hold());
+  else answer();
 }
 
 function make(j) {
@@ -70,6 +117,7 @@ self.onmessage = async (e) => {
     for (const j of early.splice(0)) make(j);
     return;
   }
-  if (mod === null && !dead) early.push(m);
+  if (typeof m.warm === "number") warm(m.warm, m.bytes);
+  else if (mod === null && !dead) early.push(m);
   else make(m);
 };

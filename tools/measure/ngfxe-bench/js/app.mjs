@@ -9,14 +9,20 @@
 //     between them (the phone's own placement), with no landmark set, as `run` runs and the held states were taken;
 //   - the whole-run `speed` line is printed at the end, so an A/B reads it as it reads `run`'s.
 //
-//   node app.mjs (--dist DIR | --url URL) [--engine chrome|webkit] [--xlat on|off|ab] [--mcu-xlat on|off|ab]
-//                  [--maker on|off|ab|rounds]
+//   node app.mjs (--dist DIR | --url URL) [--engine chrome|webkit] [--family NAME] [--xlat on|off|ab]
+//                  [--mcu-xlat on|off|ab] [--switch NAME] [--speed-off NAME]... [--speed-on NAME]... [--maker on|off|ab|rounds]
 //                  [--ring on|off|ab] [--slice N] [--makers N] [--not-isolated] [--rounds N] [--hashes] [--stamp N]
+//                  [--then STEPS[@DIE][+snap]]... [--profile FILE]
 //                  run DIE --steps N [--snapshot-in FILE] [--net off|gprs=1] [--camera FILE|pattern|none]
-//                  [--keys SPEC] [--quiet] [--dsp hle|lle]
+//                  [--keys SPEC] [--quiet] [--dsp hle|lle] [--store-in FILE] [--store-out FILE]
+//
+// `--family NAME` runs the core in that family's machine module (`tiku`: the 6230's, which runs every phone), as a page
+// that holds one of its phones does: the early models offered and the family kept in the page's storage.
 //
 // `--dsp lle` runs the phone's own DSP code: the page loads the core's LLE module (`?dsp=lle`) and the probe asks for
-// LLE mode, so the bench's LLE classes run in the browser as `run --dsp lle` runs natively.
+// LLE mode, so the bench's LLE classes run in the browser as `run --dsp lle` runs natively. A die's other media go with it
+// as `run` finds them, the files beside it named by their slots (the 6230's `final.nand` beside `final.nor`, a memory
+// card's `final.mmc`).
 //
 // LLE mode's DSP is translated there by default (the browser executor in the core's worker). `--xlat off` asks the probe
 // for the interpreter alone; `--xlat ab` runs the two alternately in one page, `--rounds` times each (a line a run: its
@@ -24,7 +30,11 @@
 // each run's end (the snapshot of the whole machine and the die), which must be the same for every run.
 // `--mcu-xlat on|off` asks the probe for the MCU's translator on or off (the node's speed switch `mcu-xlat` in the
 // request's `speed`; left out, the core's build decides); `--mcu-xlat ab` runs the two alternately in one page (the
-// interpreted MCU first in odd rounds), printing the translator's first line after each run. `--engine webkit` runs the
+// interpreted MCU first in odd rounds), printing the translator's first line after each run. `--switch NAME` turns
+// another of the node's speed switches the same way (`--switch ctsi-edges --mcu-xlat ab`: the switch on and off
+// alternately, the pairs' median ratio). `--speed-off NAME` (again for more) turns the node's speed switch NAME off in
+// each run's request (`mcu-wait`: the 6230's MCU runs its waiting loops, for a lever's A/B against a run without it);
+// `--speed-on NAME` turns one on (`mcu-lead.always-back`, off as the 6230's node is built). `--engine webkit` runs the
 // app in Playwright's WebKit (Safari's engine; `NGFXE_PLAYWRIGHT` names the folder holding its node_modules), which
 // gives wall time only.
 //
@@ -44,6 +54,20 @@
 // already serves (the Docker stack, with the real app's headers) instead of serving DIST. Each page's isolation is read,
 // not assumed: the page's `crossOriginIsolated`, and whether the core's worker's maker answers through the ring.
 //
+// `--then STEPS[@DIE][+snap]` (again for more) runs the probe once more in the same page after the run, from the die's
+// start (DIE, else the run's; with `+snap` from the run's `--snapshot-in` instead) for STEPS steps: the phone before
+// closed and the next started in the same core's worker, with
+// the maker still holding the makings of the one before when the run before was short (a phone restarted, another
+// started). Each prints its speed, its stop if any, and with `--hashes` its end. `--profile FILE` (Chrome) records the
+// core's worker's CPU profile over the first run into FILE (a `.cpuprofile`; a named build, `NGFXE_WASM_NAMES`, names
+// its functions).
+//
+// `--store-in FILE` gives the session's translators a store an earlier run kept, taken as a phone's next start takes
+// its store, and `--store-out FILE` keeps the records of the blocks they make from the start and writes the store they
+// come to (the last run's, with `--rounds`) to FILE, as `run --store-in`, `--store-out` do natively: a phone's first
+// start against its next. Both are kept under the web build's identity (its version and the SHA-256 of its core's
+// module), so a store another build kept is refused, said on a `store` line. The `--then` runs take and keep none.
+//
 // `--stamp N` asks the probe to stamp the worker's clock at the end of each slice that crosses another N steps from the
 // start (`ProbeRequest::stamp`; 26000000: each guest second) and prints them as a `stamps` line (`<steps>:<ms>` each);
 // with 26 M a stamp it also prints the run's 20 gs window rates (`windows`: a call's cold 0-20 gs and its steady state
@@ -53,7 +77,8 @@
 // come before it, as for `run`. CPU time is the renderer processes' (CDP's SystemInfo.getProcessInfo) from the request
 // to the answer: the worker's thread, the page's idle main thread, V8's compiles and the session's opening.
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
 import { basename, extname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { launch, openPage, until } from "../../../browser/cdp.mjs";
@@ -61,14 +86,19 @@ import { siteHeaders } from "../../../browser/site-headers.mjs";
 import { median } from "./stats.mjs";
 
 const USAGE =
-  "usage: node app.mjs (--dist DIR | --url URL) [--engine chrome|webkit] [--xlat on|off|ab] [--mcu-xlat on|off|ab] [--maker on|off|ab|rounds] [--ring on|off|ab] [--makers N] [--slice N] [--not-isolated] [--rounds N] [--hashes] [--stamp N] run DIE " +
+  "usage: node app.mjs (--dist DIR | --url URL) [--engine chrome|webkit] [--family NAME] [--xlat on|off|ab] [--mcu-xlat on|off|ab] [--switch NAME] [--speed-off NAME]... [--speed-on NAME]... [--maker on|off|ab|rounds] [--ring on|off|ab] [--makers N] [--slice N] [--not-isolated] [--rounds N] [--hashes] [--stamp N] [--then STEPS[@DIE][+snap]]... [--profile FILE] run DIE " +
   "--steps N [--snapshot-in FILE] [--net off|gprs=1] [--camera FILE|pattern|none] [--keys SPEC] [--quiet] " +
-  "[--dsp hle|lle]";
+  "[--dsp hle|lle] [--store-in FILE] [--store-out FILE]";
 const argv = process.argv.slice(2);
 let dist = null;
 let engine = "chrome";
 let xlat = null;
 let mcuXlat = null;
+const speedOff = [];
+const speedOn = [];
+let family = null;
+// the node's speed switch `--mcu-xlat` turns
+let switchName = "mcu-xlat";
 let maker = "on";
 let slice = 0;
 let makers = 0;
@@ -78,6 +108,8 @@ let at = null;
 let rounds = 1;
 let hashes = false;
 let stamp = 0;
+const thens = [];
+let profile = null;
 while (argv.length && argv[0] !== "run") {
   const k = argv.shift();
   if (k === "--dist") {
@@ -88,6 +120,14 @@ while (argv.length && argv[0] !== "run") {
     xlat = argv.shift();
   } else if (k === "--mcu-xlat") {
     mcuXlat = argv.shift();
+  } else if (k === "--speed-off") {
+    speedOff.push(String(argv.shift()));
+  } else if (k === "--speed-on") {
+    speedOn.push(String(argv.shift()));
+  } else if (k === "--family") {
+    family = argv.shift();
+  } else if (k === "--switch") {
+    switchName = argv.shift();
   } else if (k === "--maker") {
     maker = argv.shift();
   } else if (k === "--slice") {
@@ -108,6 +148,14 @@ while (argv.length && argv[0] !== "run") {
     hashes = true;
   } else if (k === "--stamp") {
     stamp = Number(argv.shift());
+  } else if (k === "--then") {
+    // STEPS[@DIE][+snap]: `+snap` restores the run's own snapshot first (a held state opened again)
+    const t = String(argv.shift());
+    const snap = t.endsWith("+snap");
+    const [n, d] = (snap ? t.slice(0, -5) : t).split("@");
+    thens.push({ steps: Number(n), die: d || null, snap });
+  } else if (k === "--profile") {
+    profile = argv.shift();
   } else {
     console.error(`app.mjs: unknown option ${k}\n${USAGE}`);
     process.exit(2);
@@ -124,6 +172,8 @@ if (
   !["on", "off", "ab"].includes(ring) ||
   !(slice >= 0) ||
   !(stamp >= 0) ||
+  thens.some((t) => !(t.steps > 0)) ||
+  (profile !== null && engine !== "chrome") ||
   [maker === "ab", xlat === "ab", ring === "ab", mcuXlat === "ab"].filter((x) => x).length > 1
 ) {
   console.error(USAGE);
@@ -136,6 +186,9 @@ if (slice > 0) request.slice = slice;
 if (stamp > 0) request.stamp = stamp;
 let snapshot = null;
 let scene = null;
+// the translators' store taken (`--store-in`) and the file the one kept goes to (`--store-out`)
+let storeIn = null;
+let storeOut = null;
 for (let i = 1; i < argv.length; i++) {
   const k = argv[i];
   const v = () => argv[++i];
@@ -178,6 +231,16 @@ for (let i = 1; i < argv.length; i++) {
     case "--speed-every":
       v(); // the whole-run line is always printed
       break;
+    case "--store-in": {
+      const f = v();
+      request.store = basename(f);
+      storeIn = resolve(f);
+      break;
+    }
+    case "--store-out":
+      storeOut = resolve(v());
+      request.keep_store = true;
+      break;
     default:
       console.error(`app.mjs: ${k} is not an option the browser's probe takes\n${USAGE}`);
       process.exit(2);
@@ -187,8 +250,35 @@ if (!(request.steps > 0)) {
   console.error(`app.mjs: run needs --steps\n${USAGE}`);
   process.exit(2);
 }
-// the input's files in order: the image, then the snapshot and the scene when there are
-const files = [resolve(die), ...(snapshot ? [snapshot] : []), ...(scene ? [scene] : [])];
+// the page holds the file it was given as picked: a store written over it would not read again in a later run
+if (storeIn !== null && storeIn === storeOut) {
+  console.error(
+    `app.mjs: --store-in and --store-out name one file (${storeIn}): give the kept store another\n${USAGE}`,
+  );
+  process.exit(2);
+}
+// the die's other media, as `run` finds them: the files beside it named by their slots (the 6230's `final.nand` beside
+// `final.nor`, and a memory card's `final.mmc` where one is in its slot)
+const beside = [".nand", ".mmc"].map((x) => resolve(die).replace(/\.[^./\\]*$/, "") + x).filter((f) => existsSync(f));
+if (beside.length > 0) request.media = beside.map((f) => basename(f));
+// the input's files in order: the image, then the snapshot, the scene, the die's other media and the store when there
+// are; then each `--then`'s die and its other media
+const files = [
+  resolve(die),
+  ...(snapshot ? [snapshot] : []),
+  ...(scene ? [scene] : []),
+  ...beside,
+  ...(storeIn ? [storeIn] : []),
+];
+for (const t of thens) {
+  const d = resolve(t.die ?? die);
+  const other = [".nand"].map((x) => d.replace(/\.[^./\\]*$/, "") + x).filter((f) => existsSync(f));
+  t.at = files.length;
+  t.media = other.length;
+  t.image = basename(d);
+  t.mediaNames = other.map((f) => basename(f));
+  files.push(d, ...other);
+}
 
 // the web build's files with the build's own headers (without isolation's three when not isolated), and this runner's
 // media types and `no-cache` over them; a folder's page for a path ending in `/`; no links, as the probe needs none
@@ -244,6 +334,8 @@ const urlOf = (withMaker, withRing = ring !== "off") => {
   const q = u.searchParams;
   // always named: the page's own default is the phone's own DSP code, the bench's the request's
   q.set("dsp", request.dsp === "lle" ? "lle" : "hle");
+  // a family's machine module (`--family`): the early models offered, the family kept as the page keeps it
+  if (family !== null) q.set("flag.models.early", "on");
   if (!withMaker) q.set("xlatmaker", "off");
   else if (maker === "rounds") q.set("xlatmaker", "rounds");
   if (withMaker && makers > 0) q.set("xlatmakers", String(makers));
@@ -252,7 +344,7 @@ const urlOf = (withMaker, withRing = ring !== "off") => {
 };
 
 /** Evaluated in the core's worker: whether the worker is cross-origin isolated and its maker's answers come through
- *  the ring. */
+ *  the ring, and the makers' time making and the engine's compile time on the core's worker so far (ms). */
 const MAKER_STATE = `(() => {
   const h = self.ngfxeXlatMaker;
   return {
@@ -261,6 +353,8 @@ const MAKER_STATE = `(() => {
     alive: h ? h.alive : null,
     ring: h ? h.ring : null,
     answers: h && h.answers ? { ...h.answers } : null,
+    busyMs: h && typeof h.busyMs === "number" ? h.busyMs : null,
+    compileMs: h && typeof h.compileMs === "number" ? h.compileMs : null,
   };
 })()`;
 
@@ -283,7 +377,7 @@ async function open(url) {
       cpu: null,
       maker: async () => {
         for (const w of page.workers().reverse()) {
-          if (!/worker-lle/.test(w.url())) continue;
+          if (!/worker-(lle|tiku)/.test(w.url())) continue;
           const v = await w.evaluate(MAKER_STATE).catch(() => null);
           if (v) return v;
         }
@@ -315,7 +409,7 @@ async function open(url) {
     // the LLE worker that answers (the last attached first: a worker the page replaced may still be listed)
     maker: async () => {
       for (const w of p.workers().reverse()) {
-        if (w.type !== "worker" || !/worker-lle/.test(w.url)) continue;
+        if (w.type !== "worker" || !/worker-(lle|tiku)/.test(w.url)) continue;
         const v = await p.evalIn(w.session, MAKER_STATE).catch(() => null);
         if (v) return v;
       }
@@ -325,6 +419,18 @@ async function open(url) {
       const { processInfo } = await cb.cdp.send("SystemInfo.getProcessInfo");
       return processInfo.filter((x) => x.type === "renderer").reduce((a, x) => a + x.cpuTime, 0);
     },
+    // the core's worker's CPU profile (`--profile`): started on its session, stopped into its JSON
+    profiler: async () => {
+      const w = p
+        .workers()
+        .reverse()
+        .find((x) => x.type === "worker" && /worker-(lle|tiku)/.test(x.url));
+      if (!w) throw new Error("--profile: no core's worker to profile");
+      await cb.cdp.send("Profiler.enable", {}, w.session);
+      await cb.cdp.send("Profiler.setSamplingInterval", { interval: 500 }, w.session);
+      await cb.cdp.send("Profiler.start", {}, w.session);
+      return async () => (await cb.cdp.send("Profiler.stop", {}, w.session)).profile;
+    },
     close: () => cb.close(),
   };
 }
@@ -332,14 +438,23 @@ async function open(url) {
 /** A page of the app opened and made ready for the probe (its file input holding the run's files). */
 async function ready(url) {
   const p = await open(url);
-  const s = await until(
-    async () => {
-      const s = await p.state();
-      return s && s.phase !== "starting" && !s.model.scanning ? s : null;
-    },
-    60000,
-    "the web app's launcher",
-  );
+  const started = () =>
+    until(
+      async () => {
+        const s = await p.state();
+        return s && s.phase !== "starting" && !s.model.scanning ? s : null;
+      },
+      60000,
+      "the web app's launcher",
+    );
+  let s = await started();
+  // a family's machine module: the page keeps the family (`ngfxe.family`) and starts that module when opened again
+  if (family !== null && s.phase === "ready") {
+    await p.eval(`localStorage.setItem("ngfxe.family", ${JSON.stringify(family)})`);
+    await p.eval("setTimeout(() => location.reload(), 0)");
+    await new Promise((ok) => setTimeout(ok, 2000));
+    s = await started();
+  }
   if (s.phase !== "ready") {
     throw new Error(`the web app did not start: ${s.startError}`);
   }
@@ -362,6 +477,31 @@ async function ready(url) {
         )
       : null;
   return p;
+}
+
+/** The store a run kept (`--store-out`), taken from the page in pieces and written to its file; a run that kept none
+ *  (its machine without translators) says so. */
+async function keptStore(pg, res) {
+  const n = res.store_bytes ?? 0;
+  if (!(n > 0)) {
+    console.log("store     the run kept no store (its machine has no translators)");
+    return;
+  }
+  const parts = [];
+  const PIECE = 4 << 20;
+  for (let at = 0; at < n; at += PIECE) {
+    const b64 = await pg.eval(`(async () => {
+      const a = new Uint8Array(await window.__benchStore.slice(${at}, ${at + PIECE}).arrayBuffer());
+      let s = "";
+      for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000));
+      return btoa(s);
+    })()`);
+    parts.push(Buffer.from(b64, "base64"));
+  }
+  const bytes = Buffer.concat(parts);
+  if (bytes.length !== n) throw new Error(`the store kept: ${bytes.length} of ${n} bytes taken from the page`);
+  await writeFile(storeOut, bytes);
+  console.log(`store     kept: ${n} bytes, written to ${storeOut}`);
 }
 
 /** How a page's maker answers, as text: the ring, messages, or none. */
@@ -407,8 +547,19 @@ try {
   for (const [k, x, m, u] of plan) {
     const pg = (maker === "ab" || ring === "ab") && !m ? other : b;
     let req = x === null ? request : { ...request, xlat: x };
-    if (u !== null) req = { ...req, speed: [{ name: "mcu-xlat", on: u }] };
+    if (u !== null) req = { ...req, speed: [{ name: switchName, on: u }] };
+    if (speedOff.length > 0 || speedOn.length > 0)
+      req = {
+        ...req,
+        speed: [
+          ...(req.speed ?? []),
+          ...speedOn.map((name) => ({ name, on: true })),
+          ...speedOff.map((name) => ({ name, on: false })),
+        ],
+      };
     const c0 = pg.cpu ? await pg.cpu() : 0;
+    // the core's worker's CPU profile over the first run (`--profile`)
+    let stopProfile = profile !== null && done.length === 0 ? await pg.profiler() : null;
     // the probe's whole call: the session's opening and the snapshot's restore before the first slice, and the answer
     // after the last (the phone's start, which the run's own wall time leaves out)
     const tc = performance.now();
@@ -418,15 +569,28 @@ try {
       let n = 1;
       if (${snapshot ? "true" : "false"}) more.snapshot = f[n++];
       if (${scene ? "true" : "false"}) more.scene = f[n++];
-      return JSON.stringify(await window.__ngfxe.probe(${JSON.stringify(req)}, f[0], more));
+      more.media = Array.from(f).slice(n, n + ${beside.length});
+      if (${storeIn ? "true" : "false"}) more.store = f[n + ${beside.length}];
+      const r = await window.__ngfxe.probe(${JSON.stringify(req)}, f[0], more);
+      // the store kept stays in the page for this driver to take in pieces (keptStore)
+      window.__benchStore = r.kept_store ?? null;
+      delete r.kept_store;
+      return JSON.stringify(r);
     })()`);
     const callMs = performance.now() - tc;
+    if (stopProfile) {
+      await writeFile(profile, JSON.stringify(await stopProfile()));
+      stopProfile = null;
+      console.log(`profile   the core's worker over run ${k}: ${profile}`);
+    }
     const c = pg.cpu ? (await pg.cpu()) - c0 : 0;
     const res = JSON.parse(value);
     if (res.error) {
       throw new Error(res.error);
     }
     done.push({ k, x, m, u, res });
+    if (res.store) console.log(res.store);
+    if (storeOut !== null) await keptStore(pg, res);
     const wall = res.ms / 1e3;
     const rate = (t) => (t > 0 ? res.ran / t / 1e6 : 0).toFixed(2);
     if (plan.length === 1) {
@@ -442,9 +606,11 @@ try {
       const rt = wall > 0 ? res.ran / 26e6 / wall : 0;
       const what =
         mcuXlat === "ab"
-          ? u
-            ? "the MCU's code translated"
-            : "the MCU's code interpreted"
+          ? switchName !== "mcu-xlat"
+            ? `${switchName} ${u ? "on" : "off"}`
+            : u
+              ? "the MCU's code translated"
+              : "the MCU's code interpreted"
           : maker === "ab"
             ? m
               ? "blocks made on the second worker"
@@ -466,6 +632,8 @@ try {
     const lines = (res.xlat ?? "").split(/\r?\n/);
     const first = lines[0];
     if (first) console.log(`xlat      ${first.replace(/^xlat\s+/, "")}`);
+    for (const l of lines.slice(1).filter((l) => /^xlat\s+\d+ block entries/.test(l)))
+      console.log(`xlat      ${l.replace(/^xlat\s+/, "")}`);
     for (const l of lines.filter((l) => /^xlat\s+wasm:/.test(l))) console.log(`xlat      ${l.replace(/^xlat\s+/, "")}`);
     // the MCU's code as it ran (translated as the core is built; the result's `mcu_xlat` is its translator's report
     // when one ran), and the translator's first line
@@ -535,7 +703,9 @@ try {
     }
     const ends = new Set(done.map((d) => d.res.snapshot_sha256));
     console.log(
-      `median    the MCU interpreted ${i.toFixed(3)}x, translated ${t.toFixed(3)}x real time` +
+      (switchName !== "mcu-xlat"
+        ? `median    ${switchName} off ${i.toFixed(3)}x, on ${t.toFixed(3)}x real time`
+        : `median    the MCU interpreted ${i.toFixed(3)}x, translated ${t.toFixed(3)}x real time`) +
         (i > 0 && t > 0 ? ` (x${(t / i).toFixed(3)})` : "") +
         (pairs.length > 0
           ? `; paired x${median(pairs).toFixed(3)} (${Math.min(...pairs).toFixed(2)}-${Math.max(...pairs).toFixed(2)})`
@@ -554,12 +724,53 @@ try {
     );
     if (hashes && ends.size !== 1) code = 1;
   }
+  // `--then`: the probe again in the same page, from each die's start: the phone before closed and the next started
+  // in the same core's worker
+  for (const [i, t] of thens.entries()) {
+    const req = { ...request, steps: t.steps, image: t.image };
+    delete req.store;
+    delete req.keep_store;
+    // the translators as the run asked (`--xlat`, `--mcu-xlat` on or off)
+    if (xlat === "on" || xlat === "off") req.xlat = xlat === "on";
+    if (mcuXlat === "on" || mcuXlat === "off") req.speed = [{ name: "mcu-xlat", on: mcuXlat === "on" }];
+    if (!t.snap) delete req.snapshot;
+    delete req.keys;
+    if (t.mediaNames.length > 0) req.media = t.mediaNames;
+    else delete req.media;
+    const value = await b.eval(`(async () => {
+      const f = document.getElementById("bench_probe").files;
+      const more = { media: Array.from(f).slice(${t.at + 1}, ${t.at + 1 + t.media}) };
+      if (${t.snap && snapshot ? "true" : "false"}) more.snapshot = f[1];
+      return JSON.stringify(await window.__ngfxe.probe(${JSON.stringify(req)}, f[${t.at}], more));
+    })()`);
+    const res = JSON.parse(value);
+    if (res.error) throw new Error(`--then ${i + 1}: ${res.error}`);
+    const wall = res.ms / 1e3;
+    console.log(
+      `then      ${i + 1}: ${t.image}, ${res.ran} steps, ${(wall > 0 ? res.ran / wall / 1e6 : 0).toFixed(2)} M/s of ` +
+        `wall time (${wall.toFixed(3)} s)` +
+        (res.stop ? `; stop: ${res.stop} at step ${res.steps}` : "; ran on"),
+    );
+    const first = (res.xlat ?? "").split(/\r?\n/)[0];
+    if (first) console.log(`then      ${i + 1}: xlat ${first.replace(/^xlat\s+/, "")}`);
+    const mcu = (res.mcu_xlat ?? "").split(/\r?\n/)[0];
+    if (mcu) console.log(`then      ${i + 1}: mcuxlat ${mcu.replace(/^mcuxlat\s+/, "")}`);
+    if (hashes)
+      console.log(`then      ${i + 1}: end step ${res.steps}: snapshot ${res.snapshot_sha256}, die ${res.die_sha256}`);
+    if (res.stop) code = 1;
+  }
   // the answers each page's maker gave, by the path they came (the ring's evidence)
   for (const pg of pages) {
     const st = request.dsp === "lle" ? await pg.maker().catch(() => null) : null;
     if (st?.answers) {
       console.log(
         `answers   page ${pg === b ? "a" : "b"}: ${st.answers.ring} through the ring, ${st.answers.messages} as messages`,
+      );
+    }
+    if (st && (st.busyMs !== null || st.compileMs !== null)) {
+      console.log(
+        `maker     page ${pg === b ? "a" : "b"}: the makers busy ${(st.busyMs ?? 0).toFixed(1)} ms, the engine's ` +
+          `compiles on the core's worker ${(st.compileMs ?? 0).toFixed(1)} ms (the page's life so far)`,
       );
     }
   }

@@ -78,12 +78,6 @@ impl Phone {
         }
     }
 
-    fn flash(&self) -> Vec<u8> {
-        let media = self.d.s.media();
-        let (_, nor) = media.first().expect("the phone's flash");
-        nor.whole().expect("read whole").into_owned()
-    }
-
     fn job(&mut self, job: Job) -> Outcome {
         let what = job.what();
         let (_, r) = self.d.job(job, Duration::from_secs(600));
@@ -138,7 +132,7 @@ fn kept_and_replaced(p: &mut Phone, build: &str, die: &std::path::Path) -> Strin
     let Some(parent) = folder.id else {
         return String::from("its pictures folder is a volume's");
     };
-    let r = read(p.flash());
+    let r = read(p.d.flash());
     let in_folder = |r: &Reader| -> Vec<(String, bool, u32)> {
         r.rows()
             .iter()
@@ -185,7 +179,7 @@ fn kept_and_replaced(p: &mut Phone, build: &str, die: &std::path::Path) -> Strin
     };
     assert_eq!(p.fs(fs::write(id, 0, &picture(12_000))), Answer::Written { result: 1 });
     p.run_ms(2_000);
-    let now = in_folder(&read(p.flash()));
+    let now = in_folder(&read(p.d.flash()));
     let pre = |name: &str| now.iter().find(|(n, ..)| n == name).map(|(_, pre, _)| *pre);
     assert_eq!(
         pre(&kept),
@@ -232,7 +226,7 @@ fn place(r: &Row) -> At {
 /// Every file's bytes, held to the phone's.
 fn bytes(p: &mut Phone) -> String {
     let test = p.test.clone();
-    let r = at_rest(&test, p.flash());
+    let r = at_rest(&test, p.d.flash());
     let (mut files, mut bytes) = (0, 0);
     for row in r.rows() {
         let at = place(row);
@@ -271,6 +265,15 @@ fn suites(build: &str) -> &'static [(&'static str, &'static str, Option<[u32; 2]
             ("E-mail", "5.01", None),
             ("Fitness coach", "1.14", ICON),
         ],
+        "rh12-v0550" => &[
+            ("Beach Rally II", "1.11", ICON),
+            ("Chess Puzzle", "2.4", Some([41, 41])),
+            ("Converter II", "1.0", ICON),
+            ("E-mail", "5.05", None),
+            ("Golf", "0.24", ICON),
+            ("Translator", "1.2", ICON),
+            ("World clock II", "1.3", ICON),
+        ],
         "rh20-0408" => &[
             ("Backgammon", "0.5", Some([16, 17])),
             ("Converter II", "2.3", ICON),
@@ -305,6 +308,14 @@ fn suites(build: &str) -> &'static [(&'static str, &'static str, Option<[u32; 2]
             ("Phantom Spider", "0.14", Some([15, 15])),
             ("Water Rapids", "1.95", ICON),
         ],
+        "rm30-v0522" => &[
+            ("Backgammon II", "2.51", ICON),
+            ("Beach Rally", "1.5", ICON),
+            ("Bowling", "1.8", Some([12, 12])),
+            ("Converter II", "1.17", Some([32, 32])),
+            ("E-mail", "5.05", None),
+            ("Puzzle", "1.0", ICON),
+        ],
         "rm37-0310" => &[
             ("Bounce", "1.23", ICON),
             ("Chess Puzzle", "2.3", Some([41, 41])),
@@ -323,8 +334,8 @@ fn suites(build: &str) -> &'static [(&'static str, &'static str, Option<[u32; 2]
 /// The Java apps of the phone's `flash`, held to [`suites`]: each with its JAR and its descriptor, and all came with it.
 fn apps(test: &str, build: &str, die: &std::path::Path, flash: Vec<u8>) -> String {
     let mut r = at_rest(test, flash);
-    r.prebuilt_of(&std::fs::read(die).expect("the die"), MadeFrom::Factory)
-        .expect("its files");
+    let (came, _) = ngfxe_app_files::native::read_flash(die).expect("the die");
+    r.prebuilt_of(&came, MadeFrom::Factory).expect("its files");
     let view = r.view();
     let sides = |id: &str| {
         let (png, _) = r.bytes(id, None).expect("an icon's bytes");
@@ -427,9 +438,12 @@ fn install(test: &str, build: &str, die: &std::path::Path) {
     ];
     let (code, out, err) = in_process(&save);
     assert_eq!(code, 0, "{test}: {out}\n{err}");
+    // what the phone keeps for itself from its first start after the factory's
+    let own = |name: &String| build == ngfxe_tests::tiku::BUILD && name == "FIM_perm_id";
     let mut saved: Vec<String> = std::fs::read_dir(d.join("out"))
         .expect("the folder")
         .map(|e| e.expect("a file").file_name().to_string_lossy().into_owned())
+        .filter(|n| !own(n))
         .collect();
     saved.sort();
     assert_eq!(
@@ -455,7 +469,7 @@ struct Followed {
 
 impl Followed {
     fn new(p: &Phone) -> Followed {
-        let flash = p.flash();
+        let flash = p.d.flash();
         let mut reader = Reader::new("");
         let head = Head {
             whole: true,
@@ -477,7 +491,7 @@ impl Followed {
     fn watch(&mut self, p: &mut Phone, ms: u64) {
         for _ in 0..ms / 200 {
             p.run_ms(200);
-            let now = p.flash();
+            let now = p.d.flash();
             let guest_us = p.d.s.status().guest_us;
             let blocks: Vec<u32> = (0..now.len() / BLOCK)
                 .filter(|b| now[b * BLOCK..(b + 1) * BLOCK] != self.last[b * BLOCK..(b + 1) * BLOCK])
@@ -536,48 +550,50 @@ impl Followed {
     }
 }
 
-/// The keys from the idle screen to a photo taken, and to a clip and a sound that are being recorded (none: the phone has
-/// no such recorder), by the build's menus.
-fn keys(build: &str) -> (&'static str, Option<[&'static str; 2]>) {
+/// The keys from the idle screen to a photo taken, and to a clip and a sound that are being recorded, by the build's
+/// menus; none for what the phone has not (the 6230 cannot save a clip on its node).
+fn keys(build: &str) -> [Option<&'static str>; 3] {
     match build.split('-').next().unwrap_or_default() {
-        "rh20" => (
-            "lsk down down down down down lsk lsk lsk lsk",
-            Some([
-                "lsk down down down down down lsk lsk down down down lsk lsk",
-                "lsk down down down down down lsk down down lsk lsk",
-            ]),
-        ),
-        "npl5" => (
-            "select down down down down down select select select select",
-            Some([
-                "select down down down down down select select down down down select select",
-                "select down down down down down select down down select select",
-            ]),
-        ),
-        "rh37" => (
-            "select down down down down down select select select",
-            Some([
-                "select down down down down down select select lsk select down down down select select",
-                "select down down down down down select down select select",
-            ]),
-        ),
-        _ => ("lsk down down down down down down lsk lsk lsk", None),
+        "rh20" => [
+            Some("lsk down down down down down lsk lsk lsk lsk"),
+            Some("lsk down down down down down lsk lsk down down down lsk lsk"),
+            Some("lsk down down down down down lsk down down lsk lsk"),
+        ],
+        "npl5" => [
+            Some("select down down down down down select select select select"),
+            Some("select down down down down down select select down down down select select"),
+            Some("select down down down down down select down down select select"),
+        ],
+        "rh37" | "rm30" => [
+            Some("select down down down down down select select select"),
+            Some("select down down down down down select select lsk select down down down select select"),
+            Some("select down down down down down select down select select"),
+        ],
+        "rh12" => [
+            Some("select down down down down down select select select select"),
+            None,
+            Some("select down down down down down select down down down down select select"),
+        ],
+        _ => [Some("lsk down down down down down down lsk lsk lsk"), None, None],
     }
 }
 
 /// A photo taken, a clip and a sound recorded, followed every 0.2 s.
 fn stability(p: &mut Phone, build: &str) -> String {
     let test = p.test.clone();
-    let (photo, recorders) = keys(build);
+    let [photo, clip, sound] = keys(build);
     let mut f = Followed::new(p);
     let mut before: BTreeSet<String> = f.reader.rows().iter().map(|r| r.id.clone()).collect();
-    let (to_viewfinder, capture) = photo.rsplit_once(' ').expect("keys");
-    p.press(to_viewfinder);
-    f.watch(p, 4_000);
-    p.press(capture);
-    f.watch(p, 25_000);
-    let mut said = vec![f.one_new(&test, &mut before, FileGroup::Photos)];
-    for (keys, group) in recorders.iter().flatten().zip([FileGroup::Photos, FileGroup::Sounds]) {
+    let mut said = Vec::new();
+    if let Some((to_viewfinder, capture)) = photo.and_then(|k| k.rsplit_once(' ')) {
+        p.press(to_viewfinder);
+        f.watch(p, 4_000);
+        p.press(capture);
+        f.watch(p, 25_000);
+        said.push(f.one_new(&test, &mut before, FileGroup::Photos));
+    }
+    for (keys, group) in [(clip, FileGroup::Photos), (sound, FileGroup::Sounds)] {
+        let Some(keys) = keys else { continue };
         p.press("end end");
         f.watch(p, 2_000);
         p.press(keys);
@@ -598,7 +614,7 @@ fn stability(p: &mut Phone, build: &str) -> String {
     }
 
     // what was taken is what the file is once the phone is at rest
-    let rest = at_rest(&test, p.flash());
+    let rest = at_rest(&test, p.d.flash());
     for (id, (name, bytes)) in &f.taken {
         if let Some(r) = rest.row(id).filter(|r| r.place == Place::Gallery) {
             assert!(*bytes == r.data, "{test}: {name} was taken before it was whole");
@@ -615,8 +631,8 @@ fn trial(build: &str) {
     };
     let mut p = Phone::open(&test, build, &die);
     let read = bytes(&mut p);
-    let apps = apps(&test, build, &die, p.flash());
-    let counts = prebuilt_counts(&test, &die, &p.flash());
+    let apps = apps(&test, build, &die, p.d.flash());
+    let counts = prebuilt_counts(&test, &die, &p.d.flash());
     let kept = kept_and_replaced(&mut p, build, &die);
     drop(p);
     install(&test, build, &die);
@@ -652,8 +668,14 @@ trials! {
     phone_files_on_rh20_0408 => "rh20-0408";
     phone_files_on_rh20_0634 => "rh20-0634";
     phone_files_on_rh37_v0622 => "rh37-v0622";
+    phone_files_on_rm30_v0522 => "rm30-v0522";
     phone_files_on_rm37_0310 => "rm37-0310";
     phone_files_on_rm37_0410 => "rm37-0410";
     phone_files_on_rm37_0420 => "rm37-0420";
     phone_files_on_rm37_0440 => "rm37-0440";
+}
+
+#[cfg(feature = "tiku")]
+trials! {
+    phone_files_on_rh12_v0550 => "rh12-v0550";
 }

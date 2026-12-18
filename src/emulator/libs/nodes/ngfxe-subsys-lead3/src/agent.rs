@@ -35,7 +35,7 @@
 use alloc::format;
 use core::fmt;
 
-use ngfxe_cpu_c55x::{C55xBus, Config, Lead3, StopReport};
+use ngfxe_cpu_c55x::{C55xBus, C55xSave, Config, Lead3, StopReport};
 use ngfxe_emu_core::{AddrRange, GateReasons, IrqInputs, Processor, ResultCode, RunExit, Time};
 use ngfxe_emu_state::{Visit, Visitor};
 
@@ -257,6 +257,55 @@ impl<B: C55xBus> Agent<B> {
     pub fn loaded(&mut self) {
         self.core.set_irq_inputs(self.lines);
     }
+
+    /// [`Agent::run_ahead_with`] for a run apart from another master that may see what it does (a node's DSPs run
+    /// apart): its bus stalls the first access the other could see ([`ngfxe_cpu_c55x::BusFault::Stall`]), and that ends
+    /// the run before the access, the bundle undone to run again at the next run, the gate open (no [`STALL`], no stall
+    /// counted). [`RunExit::Gated`] then means that stop ([`Lead3::stalled`]) or an `IDLE` (the gate holding it, as in
+    /// any run). A stop is left latched and uncounted, for the run that takes it.
+    pub fn run_apart(
+        &mut self,
+        bus: &mut B,
+        limit: Time,
+        edge: Time,
+        blocks: Option<&mut dyn ngfxe_cpu_c55x::xlat::Blocks<B>>,
+    ) -> RunExit {
+        if !self.gate.is_open() {
+            return RunExit::Gated;
+        }
+        self.stats.runs = self.stats.runs.wrapping_add(1);
+        let exit = self.core.run_ahead_with(bus, limit, edge, blocks);
+        if exit == RunExit::Gated && !self.core.stalled() {
+            self.gate.hold(GateReasons::IDLE);
+            self.stats.idles = self.stats.idles.wrapping_add(1);
+        }
+        exit
+    }
+
+    /// The agent's state now, for [`Agent::restore`]: its core's ([`Lead3::save`]), its gate and its lines.
+    #[must_use]
+    pub fn save(&self) -> AgentSave {
+        AgentSave {
+            core: self.core.save(),
+            gate: self.gate,
+            lines: self.lines,
+        }
+    }
+
+    /// Puts the agent back to `s` ([`Lead3::restore`] for its core). The counts stay this process's.
+    pub fn restore(&mut self, s: &AgentSave) {
+        self.core.restore(&s.core);
+        self.gate = s.gate;
+        self.lines = s.lines;
+    }
+}
+
+/// An agent's state at one point ([`Agent::save`]).
+#[derive(Clone, Debug)]
+pub struct AgentSave {
+    core: C55xSave,
+    gate: GateReasons,
+    lines: IrqInputs,
 }
 
 impl<B: C55xBus> Visit for Agent<B> {

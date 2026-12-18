@@ -233,6 +233,11 @@ impl Command {
     /// Not an object, an unknown `type`, a field missing or of another type.
     pub fn from_value(v: &Value) -> Result<Command, JsonError> {
         let f = tagged(v, "type")?;
+        // a memory card's, by a helper of their own: their tags in the match would push this frame past clippy's stack
+        // threshold
+        if MEMORY_CARD.contains(&f.tag) {
+            return memory_card(&f);
+        }
         Ok(match f.tag {
             // returned as they are, never through `?`: each helper's temporaries would push this frame past clippy's
             // stack threshold
@@ -249,18 +254,14 @@ impl Command {
                 without_history: f.opt_boolean("without_history")?.unwrap_or_default(),
             },
             "export_image" => return export_image(&f),
-            "open" => Command::Open {
-                key: f.string("key")?,
-                options: f.serde("options")?,
-                from: f.restart("from")?,
-                dsp: f.opt_unit("dsp", &DSPS)?,
-            },
+            "open" | "remember" | "probe" => return options(&f),
             "phone" => Command::Phone(PhoneCommand::from_value(v)?),
             "display" => Command::Display {
                 scale: f.uint("scale")?,
                 dim: f.boolean("dim")?,
                 margin: f.opt_uint("margin")?,
                 plain: f.opt_boolean("plain")?,
+                strength: f.opt_uint("strength")?,
             },
             "audio" => Command::Audio,
             "write_config" => Command::WriteConfig {
@@ -269,10 +270,6 @@ impl Command {
             },
             "check_keymap" => Command::CheckKeymap {
                 text: f.string("text")?,
-            },
-            "probe" => Command::Probe {
-                request: f.serde("request")?,
-                sliced: f.boolean("sliced")?,
             },
             "hash" => Command::Hash {
                 path: f.string("path")?,
@@ -286,10 +283,6 @@ impl Command {
             | "skin_save" | "skin_save_copy" | "skin_new" | "skin_check" | "skin_import_svg" | "skin_export_svg" => {
                 return skins(&f);
             }
-            "remember" => Command::Remember {
-                key: f.string("key")?,
-                options: f.serde("options")?,
-            },
             "live_camera" => Command::LiveCamera {
                 name: f.opt_string("name")?,
             },
@@ -311,8 +304,8 @@ impl Command {
             },
             "catalog" | "fetch_image" | "cancel_image" | "install" | "content" | "pick" | "drop" | "drop_into"
             | "open_folder" | "save_sound" | "save_text" | "devices" | "close_window" | "hold_close" | "dsp"
-            | "audio_queue" | "online" | "storage" | "remove_leftovers" | "clear_data" | "read_personal"
-            | "stop_personal" | "delete_files" | "stop_delete" => {
+            | "audio_queue" | "online" | "storage" | "remove_leftovers" | "clear_data" | "clear_cache"
+            | "read_personal" | "stop_personal" | "delete_files" | "stop_delete" => {
                 return services(&f);
             }
             "make_phone" | "edit_phone" | "copy_phone" | "snapshots" | "name_snapshot" | "remove_snapshot"
@@ -397,6 +390,82 @@ fn skins(f: &Fields<'_>) -> Result<Command, JsonError> {
     })
 }
 
+/// The commands that carry a phone's options or a probe's request, the largest of them, read apart for the same reason
+/// as [`skins`].
+#[inline(never)]
+fn options(f: &Fields<'_>) -> Result<Command, JsonError> {
+    Ok(match f.tag {
+        "open" => Command::Open {
+            key: f.string("key")?,
+            options: f.serde("options")?,
+            from: f.restart("from")?,
+            dsp: f.opt_unit("dsp", &DSPS)?,
+        },
+        "remember" => Command::Remember {
+            key: f.string("key")?,
+            options: f.serde("options")?,
+        },
+        "probe" => Command::Probe {
+            request: f.serde("request")?,
+            sliced: f.boolean("sliced")?,
+        },
+        other => return Err(JsonError(format!("unknown variant `{other}` of `type`"))),
+    })
+}
+
+/// The tags of a memory card's commands ([`memory_card`]).
+const MEMORY_CARD: [&str; 9] = [
+    "make_card",
+    "insert_card",
+    "take_out_card",
+    "save_card",
+    "pick_card_files",
+    "card_add",
+    "card_delete",
+    "read_card",
+    "write_card",
+];
+
+/// A phone's memory card made, put in, taken out, saved or changed, read apart for the same reason as [`hello`].
+#[inline(never)]
+fn memory_card(f: &Fields<'_>) -> Result<Command, JsonError> {
+    if f.tag == "make_card" {
+        return Ok(Command::MakeCard {
+            from: f.serde("from")?,
+            mb: f.serde("mb").unwrap_or_default(),
+        });
+    }
+    if f.tag == "pick_card_files" {
+        return Ok(Command::PickCardFiles);
+    }
+    let key = f.string("key")?;
+    if f.tag == "save_card" {
+        let name = f.string("name")?;
+        return Ok(Command::SaveCard { key, name });
+    }
+    if f.tag == "card_add" {
+        let folder = f.serde("folder")?;
+        return Ok(Command::CardAdd { key, folder });
+    }
+    if f.tag == "card_delete" {
+        let files = f.serde("files")?;
+        return Ok(Command::CardDelete { key, files });
+    }
+    if f.tag == "read_card" {
+        return Ok(Command::ReadCard { key });
+    }
+    if f.tag == "write_card" {
+        let digest = f.string("digest")?;
+        return Ok(Command::WriteCard { key, digest });
+    }
+    let replace = f.opt_boolean("replace")?.unwrap_or_default();
+    if f.tag == "take_out_card" {
+        return Ok(Command::TakeOutCard { key, replace });
+    }
+    let from = f.serde("from")?;
+    Ok(Command::InsertCard { key, from, replace })
+}
+
 /// *Export flash image…* (`export_image`), read apart for the same reason as [`hello`].
 #[inline(never)]
 fn export_image(f: &Fields<'_>) -> Result<Command, JsonError> {
@@ -476,6 +545,7 @@ fn services(f: &Fields<'_>) -> Result<Command, JsonError> {
         "storage" => Command::Storage,
         "remove_leftovers" => Command::RemoveLeftovers,
         "clear_data" => Command::ClearData,
+        "clear_cache" => Command::ClearCache,
         "close_window" => Command::CloseWindow,
         "hold_close" => Command::HoldClose {
             hold: f.boolean("hold")?,
@@ -483,7 +553,11 @@ fn services(f: &Fields<'_>) -> Result<Command, JsonError> {
         "dsp" => Command::Dsp {
             dsp: f.unit("dsp", &DSPS)?,
         },
-        "audio_queue" => Command::AudioQueue { ms: f.uint("ms")? },
+        "audio_queue" => Command::AudioQueue {
+            ms: f.uint("ms")?,
+            floor_ms: f.opt_uint("floor_ms")?,
+            adaptive: f.opt_boolean("adaptive")?,
+        },
         "online" => Command::Online {
             online: f.boolean("online")?,
         },

@@ -30,7 +30,9 @@ use ngfxe_catalogue::CATALOGUE;
 use ngfxe_desc::companion::ccont::CcontFacts;
 use ngfxe_desc::companion::retu::RetuFacts;
 use ngfxe_desc::companion::tahvo::TahvoFacts;
-use ngfxe_desc::companion::uem::{AdcReading, ChargerLevels, HeadsetLevels, UemFacts, UemSetup, UemThermometer};
+use ngfxe_desc::companion::uem::{
+    AdcReading, ChargerLevels, HeadsetLevels, SoundOutput, UemFacts, UemSetup, UemThermometer, VolumeRef,
+};
 use ngfxe_desc::media::{MediaKind, MediaSlot};
 use ngfxe_desc::soc::mad::{MadPoint, MadRevFacts};
 use ngfxe_desc::soc::omap1::{Omap1Point, Omap1RevFacts};
@@ -43,9 +45,9 @@ use ngfxe_desc::{
     ChargerPart, Clock, ClockGraph, ClockSource, CodecPart, Companion, CompanionFacts, CompanionPart, CompanionSetup,
     CompassPart, Component, Connector, ConnectorPoint, CoreFacts, CoreIds, DspBody, DspFacts, DspProgram, EepromPart,
     Endpoint, Ev, Fact, FactValue, Family, FirmwarePairing, Fitment, FmPart, GlassDetail, GlassLook, ImageIdentity,
-    ImageRole, IrPart, Key, Keypad, Lead3MegacellFacts, Legality, Link, LinkKind, MemPackage, NandPart, Node, NorDie,
-    NorGeometry, NorTiming, PackageRule, PanelPart, Part, PartRef, Product, RamDie, RfPart, SiliconRev, SocFacts, Tag,
-    Variant,
+    ImageRole, IrPart, Key, KeyTitle, Keypad, Lead3MegacellFacts, Legality, Link, LinkKind, MemPackage, NandPart, Node,
+    NorDie, NorGeometry, NorTiming, PackageRule, PanelPart, Part, PartRef, Product, RamDie, RfPart, SiliconRev,
+    SocFacts, Tag, Variant,
 };
 use ngfxe_desc::{AmplifierPart, BluetoothPart, BuzzerPart, CurrentGaugePart, UsbTransceiverPart};
 
@@ -203,11 +205,13 @@ impl Walker {
         let Abilities {
             multimedia,
             java,
+            browser,
             html,
             files,
         } = abilities;
         self.fact(&format!("{designator}.abilities.multimedia"), multimedia);
         self.fact(&format!("{designator}.abilities.java"), java);
+        self.fact(&format!("{designator}.abilities.browser"), browser);
         self.fact(&format!("{designator}.abilities.html"), html);
         self.fact(&format!("{designator}.abilities.files"), files);
         for l in *legality {
@@ -258,8 +262,10 @@ impl Walker {
                 product_file: _,
                 mcu: _,
                 board,
+                settings,
                 ev,
             } = p;
+            self.fact(&format!("{id}.pins.settings"), settings);
             self.board(board);
             self.ev(&format!("{id}.pins"), ev);
         }
@@ -368,10 +374,29 @@ impl Walker {
             );
             self.node(id, n);
         }
-        let Keypad { keys, start_hold_ms } = keys;
+        let Keypad {
+            keys,
+            titles,
+            start_hold_ms,
+        } = keys;
         // a board without a key set has no power key to hold
         if !keys.is_empty() {
             self.fact(&format!("{id}.keys.start_hold_ms"), start_hold_ms);
+        }
+        // a guide's words for a key: a key of the set, once, in words, with the guide and its page
+        for (i, t) in titles.iter().enumerate() {
+            let KeyTitle { name, title, ev } = t;
+            self.prose.push(*title);
+            self.ev(&format!("{id}.keys.titles.{name}"), ev);
+            assert!(
+                keys.iter().any(|k| k.name == *name),
+                "{id}: a title for key '{name}', which the set has not"
+            );
+            assert!(
+                !titles[..i].iter().any(|u| u.name == *name),
+                "{id}: key '{name}' titled twice"
+            );
+            assert!(!title.trim().is_empty(), "{id}: key '{name}' titled with no words");
         }
         for key in *keys {
             let Key {
@@ -515,9 +540,12 @@ impl Walker {
                     genio_float_level,
                     testif_lines,
                     boot_rom_thumb_return,
+                    boot_rom_status,
                     timer_start_on_reload,
                     codec_enabled_at_reset,
                     api_ram_bytes,
+                    dsp_fast_return,
+                    mcu_sound,
                 } = u;
                 self.fact(&format!("{id}.asic_id"), asic_id);
                 self.fact(&format!("{id}.pdram"), pdram);
@@ -531,6 +559,9 @@ impl Walker {
                 if let Some(return_mode) = boot_rom_thumb_return {
                     self.fact(&format!("{id}.boot_rom_thumb_return"), return_mode);
                 }
+                if let Some(status) = boot_rom_status {
+                    self.fact(&format!("{id}.boot_rom_status"), status);
+                }
                 if let Some(start) = timer_start_on_reload {
                     self.fact(&format!("{id}.timer_start_on_reload"), start);
                 }
@@ -539,6 +570,12 @@ impl Walker {
                 }
                 if let Some(bytes) = api_ram_bytes {
                     self.fact(&format!("{id}.api_ram_bytes"), bytes);
+                }
+                if let Some(fast) = dsp_fast_return {
+                    self.fact(&format!("{id}.dsp_fast_return"), fast);
+                }
+                if let Some(sound) = mcu_sound {
+                    self.fact(&format!("{id}.mcu_sound"), sound);
                 }
             }
             SocFacts::Wd2(f) => {
@@ -699,6 +736,8 @@ impl Walker {
             lights,
             thermometer,
             buzzer,
+            fm_input,
+            volume,
         } = s;
         for a in *adc {
             let AdcReading {
@@ -740,6 +779,9 @@ impl Walker {
         }
         self.fact(&format!("{what}.backup"), backup);
         self.fact(&format!("{what}.lights"), lights);
+        if let Some(f) = fm_input {
+            self.fact(&format!("{what}.fm_input"), f);
+        }
         if let Some(t) = thermometer {
             let UemThermometer {
                 supply_channel,
@@ -775,6 +817,28 @@ impl Walker {
                 );
             }
         }
+        for (i, r) in volume.iter().enumerate() {
+            let VolumeRef {
+                name,
+                output,
+                mic,
+                code,
+            } = r;
+            assert!(!name.is_empty(), "{what}.volume[{i}]: names its sound");
+            self.fact(&format!("{what}.volume.{name}.mic"), mic);
+            self.fact(&format!("{what}.volume.{name}"), code);
+            let max = if *output == SoundOutput::Pa { 23 } else { 25 };
+            assert!(
+                code.value().is_some_and(|c| c <= max),
+                "{what}.volume.{name}: a code of its amplifier's table"
+            );
+            assert!(
+                volume[..i]
+                    .iter()
+                    .all(|o| (o.output, o.mic.value()) != (*output, mic.value())),
+                "{what}.volume.{name}: one reference for each way out"
+            );
+        }
     }
 
     fn part(&mut self, what: &str, p: &Part) {
@@ -805,7 +869,7 @@ impl Walker {
     fn attach(&mut self, what: &str, a: &Attach) {
         match a {
             Attach::Upp(point) => match point {
-                UppPoint::FlashCs0 | UppPoint::CameraSensor => {}
+                UppPoint::FlashCs0 | UppPoint::CameraSensor | UppPoint::RfBusNoReset => {}
                 UppPoint::ExtRam { base, window } => {
                     self.fact(&format!("{what}.ram.base"), base);
                     self.fact(&format!("{what}.ram.window"), window);
@@ -823,6 +887,9 @@ impl Walker {
                     self.fact(&format!("{what}.ir.sd_active_high"), sd_active_high);
                 }
                 UppPoint::Cbus { device } => self.fact(&format!("{what}.cbus.device"), device),
+                UppPoint::Amplifier { shutdown_genio } => {
+                    self.fact(&format!("{what}.amplifier.shutdown_genio"), shutdown_genio);
+                }
                 UppPoint::Genio3Wire { wr, clk, data } => {
                     self.fact(&format!("{what}.3wire.wr"), wr);
                     self.fact(&format!("{what}.3wire.clk"), clk);
@@ -1144,9 +1211,13 @@ impl Walker {
                     name: _,
                     nokia_code,
                     model,
+                    gain_q16,
+                    level_q16,
                 } = x;
                 self.fact(&format!("{what}.amplifier.nokia_code"), nokia_code);
                 self.fact(&format!("{what}.amplifier.model"), model);
+                self.fact(&format!("{what}.amplifier.gain_q16"), gain_q16);
+                self.fact(&format!("{what}.amplifier.level_q16"), level_q16);
             }
         }
     }

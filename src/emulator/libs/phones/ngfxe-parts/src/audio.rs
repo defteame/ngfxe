@@ -2,7 +2,7 @@
 
 //! Audio parts (L6) beside the power companion's codec: loudspeaker amplifiers, and buzzers on its buzzer output.
 
-use ngfxe_desc::{AmplifierPart, BuzzerPart, BuzzerPoint, Fact};
+use ngfxe_desc::{AmplifierPart, BuzzerPart, BuzzerPoint, Fact, ModelKey};
 
 /// National's LM4890, the TIKU EDGE boards' loudspeaker amplifier (N150), fed by the power companion's amplifier
 /// outputs; a die pin drives its shutdown.
@@ -14,6 +14,77 @@ pub static LM4890: AmplifierPart = AmplifierPart {
          0.4W/2.6V(LM4890ITLX)USMD9')",
     ),
     model: Fact::Unknown("its shutdown is the board's pin: no model of its own is designed yet"),
+    gain_q16: Fact::Unknown("the board's gain resistors are not read"),
+    level_q16: Fact::Unknown("no model plays through it yet"),
+};
+
+/// National's LM4890 as the Nokia 2300's board sets it (N180, the same part as [`LM4890`]): bridged between the power
+/// chip's HF and HFCM outputs and the loudspeaker, on while its shutdown input is high.
+///
+/// - **Its gain** \[C\]: the bridged gain is 2 x Rf / Ri; the 2300's drawing has 12 kOhm in (R181, R159) and 22 kOhm in the
+///   feedback (R180, R158), so 3.67 V/V, 11.3 dB.
+/// - **Its level in the mix** \[D\]: the model plays the released phones' words without their own output stages, so the
+///   2300's loudspeaker path is played 6.6 dB up, at which its ringing tone is as loud as the 6610i's, each at its own
+///   default volume (both measured). 6.6 dB is within the 11.3 dB, and the ringing tone's peaks stay far from clipping.
+///
+/// Its sources: the RM-4/RM-5 service manual (level 3/4, Issue 1 2004-02; `doc:rh18/L3 L4 Issue 1 2004-02 RM-4 RM-5/`):
+/// its parts list p.14 (N180), its engine chapter p.17, table 12 (GENIO\[14\] on the amplifier's shutdown) and its
+/// schematics p.14 (the gain resistors); the loudness runs on the 2300's 8.11 and the 6610i's 4.20.
+pub static LM4890_RM4: AmplifierPart = AmplifierPart {
+    name: "LM4890",
+    nokia_code: Fact::c(
+        4_341_429,
+        "survey:boards (the board's level 3/4 parts list, Issue 1 2004-02 p.14: N180 4341429, 'AF AMP \
+         0.4W/2.6V(LM4890ITLX)USMD9')",
+    ),
+    model: Fact::d(
+        ModelKey("amplifier"),
+        "doc:TI LM4890 data sheet (SNAS138L) p.1 (the shutdown pin, active low); survey:boards (the board's engine \
+         chapter p.17, table 12: GENIO[14] on the Boomer's shutdown)",
+    ),
+    gain_q16: Fact::c(
+        240_299,
+        "doc:TI LM4890 data sheet (SNAS138L) p.19 (AVD = 2 x Rf / Ri); survey:boards (the board's schematics p.14: \
+         R181, R159 12 kOhm; R180, R158 22 kOhm): 3.67 V/V",
+    ),
+    level_q16: Fact::d(
+        140_113,
+        "survey:runs (6.6 dB: a released phone's ringing tone at its default against this board's at its own, rms \
+         over their sounding parts 1,443 against 678 (C:run)); within the part's 11.3 dB",
+    ),
+};
+
+/// TI's TPA2010D1, the Nokia 1600's loudspeaker amplifier (N2150): a filter-free class D amplifier between the power
+/// chip's earpiece output and the loudspeaker, on while its shutdown input is high.
+///
+/// - **Its gain** \[C\]: TI sets it as 2 x 150 kOhm / RI, with RI at least 15 kOhm (20 V/V); the 1600's drawing has 18 kOhm
+///   in both inputs (R2158, R2159), so 16.7 V/V, 24.4 dB.
+/// - **Its level in the mix** \[D\]: the model plays the released phones' words without their own output stages, so the
+///   1600's loudspeaker path is played 12 dB up, at which its ringing tone is as loud as the 6610i's at the same volume
+///   bits (both measured). The 6610i's own stage, an LM4855 the firmware programs, is not computed. 12 dB is within the
+///   24.4 dB, and the ringing tone's peaks stay far from clipping.
+///
+/// Its sources: the RH-64/RH-70 schematics 1.0, 2005-07-12 (`doc:rh64/Schematics 1.0 2005-07-12 RH-64 RH-70`)
+/// p.3 (its shutdown on GenIO 14, the gain resistors R2158 and R2159); the loudness runs on the 1600's 7.02 and
+/// the 6610i.
+pub static TPA2010D1: AmplifierPart = AmplifierPart {
+    name: "TPA2010D1",
+    nokia_code: Fact::Unknown("the parts list prints no code for N2150"),
+    model: Fact::d(
+        ModelKey("amplifier"),
+        "doc:TI TPA2010D1 data sheet (SLOS417D) p.3 (SHUTDOWN: active low); survey:boards (the board's schematics \
+         1.0, 2005-07-12, p.3: its shutdown on GenIO 14)",
+    ),
+    gain_q16: Fact::c(
+        1_092_267,
+        "doc:TI TPA2010D1 data sheet (SLOS417D) p.4 (RI at least 15 kOhm), p.11 (Gain = 2 x 150 kOhm / RI); \
+         survey:boards (the board's schematics 1.0, 2005-07-12, p.3: R2158, R2159 18 kOhm): 16.7 V/V",
+    ),
+    level_q16: Fact::d(
+        260_904,
+        "survey:runs (12 dB: a released phone's ringing tone at its default against this board's, the first two \
+         stretches' rms 1,382 and 1,621 against 316 and 433 (C:run)); within the part's 24.4 dB",
+    ),
 };
 
 const fn down(hz: u16, down_db: u8) -> BuzzerPoint {

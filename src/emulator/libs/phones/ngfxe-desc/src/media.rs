@@ -72,6 +72,18 @@ pub fn of(node: &'static Node) -> impl Iterator<Item = NodeMedium> {
     })
 }
 
+/// The slots the factory lays beside the board's main image, in node and part order. A person's removable
+/// card never travels with the factory's image.
+pub fn laid_on(board: &crate::Board) -> impl Iterator<Item = &'static str> {
+    board
+        .nodes
+        .iter()
+        .copied()
+        .flat_map(of)
+        .filter(|m| m.source == MediaSource::Laid)
+        .map(|m| m.name)
+}
+
 /// What a media slot is made of.
 #[derive(Clone, Copy, Debug)]
 pub enum MediaKind {

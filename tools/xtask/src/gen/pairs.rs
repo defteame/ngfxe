@@ -41,9 +41,11 @@ pub(crate) struct Generated {
 }
 
 /// `gen ts`: the web core's generated folder, `src/emulator/libs/app/ngfxe-core/src/generated/` (the protocol with the
-/// tap rule's and the options check's cases, the pre-built images' cases, the firmware this ngfxe runs and builds, the
-/// skins' tap cases per view with each built-in picture view's mirror frame, the `ngfxe.skin/5` outlines as the skin
-/// crate's ring draws them, the import's intake cases, the sounds' credits, the site's header policy, what the operator
+/// tap rule's and the options check's cases, the pre-built images' cases, the firmware this ngfxe runs and builds, what
+/// its lays with their own revision are judged by, the skins' tap cases per view with each built-in picture view's
+/// mirror frame, a file a product in `skin-cases/`, the `ngfxe.skin/5` outlines as the skin crate's ring draws them,
+/// the import's intake cases with the marks a family's images carry at their head, the sounds' credits, the site's
+/// header policy, what the operator
 /// network answers, the app's opt-in counts, a skin package's manifest as its schema describes it, `skin-5.ts`); the
 /// firmware studio's protocol in `src/firmware-tools/libs/facade/ngfxe-fw-studio-client/src/generated/`; a desktop
 /// program's updates in
@@ -170,7 +172,7 @@ pub(crate) const FLAG_MAP: Generated = Generated {
 };
 
 /// `gen sounds`: the built-in sounds' set as Rust (`ngfxe-sounds`' `src/set.rs`) from their manifest
-/// (`modules/ngfxe-assets/sounds/sounds.json`): each file's bytes and SHA-256, the decodings the machine takes, the far
+/// (`modules/ngfxe-assets/sounds/sounds.yaml`): each file's bytes and SHA-256, the decodings the machine takes, the far
 /// end's frames.
 pub(crate) const SOUNDS: Generated = Generated {
     what: "sounds",

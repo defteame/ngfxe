@@ -60,6 +60,10 @@ interface LcdProps {
   round?: Round | null;
   /** Beneath the phone's picture, whose window shows it, rather than over it (default). */
   beneath?: boolean;
+  /** Without the box's own black behind the canvas: a colour display in a picture cut through there. Where the box's
+   *  edge covers part of a device pixel that the canvas, laid on whole ones, leaves out, the picture's casing beneath
+   *  shows (`behindCut`), not a pixel half black. */
+  clear?: boolean;
 }
 
 /** The canvas's placement in its box turned by `rotate` (CSS pixels of a `w × h` box): its size and transform; none
@@ -136,6 +140,7 @@ export function Lcd({
   rotate = 0,
   round = null,
   beneath = false,
+  clear = false,
 }: LcdProps) {
   const { canvas } = usePhoneUi();
   // a core that dims the screen itself (the machine's) needs no veil; the mock draws it undimmed
@@ -201,6 +206,7 @@ export function Lcd({
         ...(at ? { left: `${at.left}px`, top: `${at.top}px` } : {}),
         ...(round === null ? {} : roundStyle(round, dpr, rotate)),
         ...(beneath ? { zIndex: 0 } : {}),
+        ...(clear ? { backgroundColor: "transparent" } : {}),
       }}
       data-lcd=""
     >

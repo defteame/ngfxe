@@ -89,6 +89,23 @@ pub(super) fn built_bare(r: &BuildRecipe, c: &mut Checks) -> Result<(), Failed> 
             None,
         )?;
     }
+    profile_and_stamp(&bare, b, &cache, c)?;
+    // again: served from the cache, nothing built
+    let again = personal::build(r, installer, None, &cache).map_err(fail)?;
+    c.eq(
+        &format!("{id}: served once there"),
+        (again.cached, again.reference, again.sha256),
+        (true, true, pinned),
+    )?;
+    println!("factory: {id} built from the installer alone in {secs:.1} s");
+    Ok(())
+}
+
+/// The translator's profile beside `bare`'s die where the factory booted the DSP's own code, and its stamp's checks
+/// ([`bare_stamp`]); apart from [`built_bare`], whose stack it would outgrow.
+#[inline(never)]
+fn profile_and_stamp(bare: &BuildRecipe, b: &str, cache: &CacheOnly, c: &mut Checks) -> Result<(), Failed> {
+    let id = bare.build.as_str();
     // the DSP's own code leaves the translator's profile beside the die (the warm start of phones made from it)
     let lle = matches!(bare.dsp, ngfxe_emu_proto::options::DspChoice::Lle);
     let profile = cache.read(&ngfxe_emu_factory::profile_path(id));
@@ -103,17 +120,14 @@ pub(super) fn built_bare(r: &BuildRecipe, c: &mut Checks) -> Result<(), Failed> 
         ),
         (lle, lle),
     )?;
-    let stamp = Box::new(ngfxe_emu_factory::read_stamp(&cache, id).ok_or_else(|| fail("no stamp"))?);
-    bare_stamp(&stamp, &bare, b, c)?;
-    // again: served from the cache, nothing built
-    let again = personal::build(r, installer, None, &cache).map_err(fail)?;
-    c.eq(
-        &format!("{id}: served once there"),
-        (again.cached, again.reference, again.sha256),
-        (true, true, pinned),
-    )?;
-    println!("factory: {id} built from the installer alone in {secs:.1} s");
-    Ok(())
+    stamp_of(cache, bare, b, c)
+}
+
+/// [`bare_stamp`] on the stamp beside the die, read in a frame of its own (a stamp is large).
+#[inline(never)]
+fn stamp_of(cache: &CacheOnly, bare: &BuildRecipe, b: &str, c: &mut Checks) -> Result<(), Failed> {
+    let stamp = ngfxe_emu_factory::read_stamp(cache, bare.build.as_str()).ok_or_else(|| fail("no stamp"))?;
+    bare_stamp(&stamp, bare, b, c)
 }
 
 /// The stamp of a die laid without a product file: its id and verdict, a key naming no product file, the store laid,

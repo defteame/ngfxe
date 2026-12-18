@@ -16,8 +16,12 @@
 //! - The own name is the pack's first string for the language \[C:fw\]; the English name and the tag are \[D\], from
 //!   the id (the prior work's id table), the own name and the pack (an edition's region).
 //!
+//! - The Series 30 phones' packs (`RH-64`'s 07.02, `RM-4`'s 08.11) number the languages from `0x28` on in an order of
+//!   their own: [`S30_PACK_LANGUAGES`] holds those numbers, and the names the main table lacks \[C:fw\]. Every other
+//!   name of theirs has the main table's number.
+//!
 //! The trial `tests/tests/package_variants.rs` reads every language pack of the registered builds' packages and of the
-//! corpus, and fails on a name not here or an id other than its row's. The tools show a name the table lacks by its
+//! corpus, and fails on a name not here or an id other than its row's (in either numbering). The tools show a name the table lacks by its
 //! pack name alone.
 //!
 //! Not in the table \[C:run\] (a walk of the whole DCT-4 library, 2,337 packages, made before the rows `EN20` and
@@ -158,11 +162,72 @@ pub const PACK_LANGUAGES: &[PackLanguage] = &[
     PackLanguage { name: "ZU00", id: 0x31, tag: "zu", english: "Zulu", own: "IsiZulu", src: FW },
 ];
 
-/// The row of `name` (exactly as the pack spells it).
+/// The Series 30 packs' own numbers (`RH-64`'s 07.02, `RM-4`'s 08.11): from `0x28` on they number the languages in an
+/// order of their own (Tagalog `0x28`, Hindi `0x29`, Ukrainian `0x2A` …), and they name 23 languages the main table
+/// lacks. A name both tables hold has the main table's names. The own names of the languages the main table lacks are
+/// the languages' own names in their own script \[D\], not read from the packs.
+const S30: &str = "[C:fw] the Series 30 packs: RH-64's 07.02 (and RM-4's 08.11, the same numbers)";
+/// The own name, for a language the main table lacks.
+const S30_D: &str = "[C:fw] the Series 30 packs: RH-64's 07.02 (and RM-4's 08.11, the same numbers); the own name [D]: the language's \
+                     own name in its script, not read from the pack";
+
+/// The Series 30 packs' numbers where they differ from [`PACK_LANGUAGES`]'s, and the names it lacks, sorted by name.
+#[rustfmt::skip]
+pub const S30_PACK_LANGUAGES: &[PackLanguage] = &[
+    PackLanguage { name: "AF00", id: 0x2B, tag: "af", english: "Afrikaans", own: "Afrikaans", src: S30 },
+    PackLanguage { name: "AZ00", id: 0x40, tag: "az", english: "Azerbaijani", own: "Azərbaycanca", src: S30_D },
+    PackLanguage { name: "BN00", id: 0x39, tag: "bn", english: "Bengali", own: "বাংলা", src: S30_D },
+    PackLanguage { name: "FA00", id: 0x30, tag: "fa", english: "Persian", own: "فارسی", src: S30 },
+    PackLanguage { name: "GU00", id: 0x38, tag: "gu", english: "Gujarati", own: "ગુજરાતી", src: S30_D },
+    PackLanguage { name: "HA00", id: 0x43, tag: "ha", english: "Hausa", own: "Hausa", src: S30_D },
+    PackLanguage { name: "HI00", id: 0x29, tag: "hi", english: "Hindi", own: "हिन्दी", src: S30 },
+    PackLanguage { name: "HY00", id: 0x4A, tag: "hy", english: "Armenian", own: "Հայերեն", src: S30_D },
+    PackLanguage { name: "IG00", id: 0x44, tag: "ig", english: "Igbo", own: "Igbo", src: S30_D },
+    PackLanguage { name: "IS00", id: 0x32, tag: "is", english: "Icelandic", own: "Íslenska", src: S30 },
+    PackLanguage { name: "KA00", id: 0x48, tag: "ka", english: "Georgian", own: "ქართული", src: S30_D },
+    PackLanguage { name: "KK00", id: 0x42, tag: "kk", english: "Kazakh", own: "Қазақ тілі", src: S30_D },
+    PackLanguage { name: "KN00", id: 0x3B, tag: "kn", english: "Kannada", own: "ಕನ್ನಡ", src: S30_D },
+    PackLanguage { name: "KY00", id: 0x4F, tag: "ky", english: "Kyrgyz", own: "Кыргызча", src: S30_D },
+    PackLanguage { name: "MK00", id: 0x34, tag: "mk", english: "Macedonian", own: "Македонски", src: S30_D },
+    PackLanguage { name: "ML00", id: 0x3C, tag: "ml", english: "Malayalam", own: "മലയാളം", src: S30_D },
+    PackLanguage { name: "MN00", id: 0x49, tag: "mn", english: "Mongolian", own: "Монгол", src: S30_D },
+    PackLanguage { name: "MR00", id: 0x37, tag: "mr", english: "Marathi", own: "मराठी", src: S30_D },
+    PackLanguage { name: "PA00", id: 0x3D, tag: "pa", english: "Punjabi", own: "ਪੰਜਾਬੀ", src: S30_D },
+    PackLanguage { name: "SI00", id: 0x3E, tag: "si", english: "Sinhala", own: "සිංහල", src: S30_D },
+    PackLanguage { name: "SQ00", id: 0x33, tag: "sq", english: "Albanian", own: "Shqip", src: S30_D },
+    PackLanguage { name: "ST00", id: 0x2F, tag: "st", english: "Sesotho", own: "Sesotho", src: S30 },
+    PackLanguage { name: "SW00", id: 0x2E, tag: "sw", english: "Swahili", own: "Kiswahili", src: S30 },
+    PackLanguage { name: "TA00", id: 0x36, tag: "ta", english: "Tamil", own: "தமிழ்", src: S30_D },
+    PackLanguage { name: "TE00", id: 0x3A, tag: "te", english: "Telugu", own: "తెలుగు", src: S30_D },
+    PackLanguage { name: "TG00", id: 0x4D, tag: "tg", english: "Tajik", own: "Тоҷикӣ", src: S30_D },
+    PackLanguage { name: "TK01", id: 0x4C, tag: "tk", english: "Turkmen", own: "Türkmençe", src: S30_D },
+    PackLanguage { name: "TL00", id: 0x28, tag: "tl", english: "Tagalog", own: "Pilipino", src: S30 },
+    PackLanguage { name: "UK00", id: 0x2A, tag: "uk", english: "Ukrainian", own: "Українська", src: S30 },
+    PackLanguage { name: "UR00", id: 0x31, tag: "ur", english: "Urdu", own: "اردو", src: S30 },
+    PackLanguage { name: "UZ00", id: 0x41, tag: "uz", english: "Uzbek", own: "Oʻzbekcha", src: S30_D },
+    PackLanguage { name: "XH00", id: 0x2D, tag: "xh", english: "Xhosa", own: "Xhosa", src: S30 },
+    PackLanguage { name: "YO00", id: 0x45, tag: "yo", english: "Yoruba", own: "Yorùbá", src: S30_D },
+    PackLanguage { name: "ZU00", id: 0x2C, tag: "zu", english: "Zulu", own: "IsiZulu", src: S30 },
+];
+
+/// The row of `name` in `rows`, sorted by name.
+fn row_of(rows: &'static [PackLanguage], name: &str) -> Option<&'static PackLanguage> {
+    rows.binary_search_by(|r| r.name.cmp(name))
+        .ok()
+        .and_then(|i| rows.get(i))
+}
+
+/// The row of `name` (exactly as the pack spells it): the main table's, else the Series 30 packs'.
 #[must_use]
 pub fn pack_language(name: &str) -> Option<&'static PackLanguage> {
-    PACK_LANGUAGES
-        .binary_search_by(|r| r.name.cmp(name))
-        .ok()
-        .and_then(|i| PACK_LANGUAGES.get(i))
+    row_of(PACK_LANGUAGES, name).or_else(|| row_of(S30_PACK_LANGUAGES, name))
+}
+
+/// The row of `name` numbered `id`, in either numbering: the main table's, or the Series 30 packs'.
+#[must_use]
+pub fn pack_language_numbered(name: &str, id: u32) -> Option<&'static PackLanguage> {
+    [PACK_LANGUAGES, S30_PACK_LANGUAGES]
+        .into_iter()
+        .filter_map(|rows| row_of(rows, name))
+        .find(|r| r.id == id)
 }

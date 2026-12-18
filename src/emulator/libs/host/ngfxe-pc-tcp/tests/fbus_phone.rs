@@ -306,7 +306,7 @@ fn conformance_script() -> Script {
 #[test]
 fn the_level_0_1_probes_give_their_verdicts() {
     let mut link = Link::new(Phone::new(conformance_script()), Dialect::Gnokii);
-    let c = seq::conformance(&mut link).unwrap();
+    let c = seq::conformance(&mut link, Some(seq::SMS_FOLDER_LIST)).unwrap();
     assert_eq!(c.ack.seq, "00");
     assert_eq!(c.ack.wall_ms, Some(1.0));
     assert_eq!(c.answer.wall_ms, Some(2.0));
@@ -322,17 +322,29 @@ fn the_level_0_1_probes_give_their_verdicts() {
         Some("1B 01 37 00 f0 01 7e 00 00 00 00")
     );
     assert_eq!(c.unknown_msgid.sub.as_deref(), Some("01"));
-    assert_eq!(c.segmentation.frames, 3);
-    assert_eq!(c.segmentation.ftg, [3, 2, 1]);
-    assert_eq!(c.segmentation.largest_block, 120);
-    assert_eq!(c.segmentation.bytes, 358);
-    assert!(c.segmentation.first_seq_has_0x40);
+    let sg = c.segmentation.expect("the folder list asked for");
+    assert_eq!(sg.frames, 3);
+    assert_eq!(sg.ftg, [3, 2, 1]);
+    assert_eq!(sg.largest_block, 120);
+    assert_eq!(sg.bytes, 358);
+    assert!(sg.first_seq_has_0x40);
     let phone = link.into_wire();
     // the bad frame went out once with its checksum broken, then whole, with the same sequence byte
     let bad: Vec<&Got> = phone.got.iter().filter(|g| !g.good).collect();
     assert_eq!(bad.len(), 1);
     let again = phone.got.iter().filter(|g| g.good && g.block == bad[0].block).count();
     assert_eq!(again, 1);
+}
+
+#[test]
+fn with_no_long_request_the_probes_leave_segmentation_out() {
+    let mut link = Link::new(Phone::new(conformance_script()), Dialect::Gnokii);
+    let c = seq::conformance(&mut link, None).unwrap();
+    assert!(c.ack.wall_ms.is_some() && c.bad_checksum.retransmission_answered);
+    assert_eq!(c.unknown_msgid.sub.as_deref(), Some("01"));
+    assert_eq!(c.segmentation, None);
+    let phone = link.into_wire();
+    assert!(phone.got.iter().all(|g| g.typ != 0x14), "nothing of type 0x14 sent");
 }
 
 #[test]

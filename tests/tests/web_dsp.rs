@@ -91,13 +91,13 @@ impl ngfxe_app_driver::driver::Host for PageHost {
     fn job(&mut self, j: ngfxe_app_driver::driver::Job) {
         use ngfxe_app_driver::driver::Job;
         match j {
-            Job::Write { path, .. } | Job::Snapshot { path, .. } => self.files.push(path),
+            Job::Write { path, .. } | Job::Cache { path, .. } | Job::Snapshot { path, .. } => self.files.push(path),
             Job::ReplayOpen { path, header } => {
                 self.files.push(path);
                 self.replay = header;
             }
             Job::Replay(b) => self.replay.extend_from_slice(&b),
-            Job::Log { .. } | Job::Remove { .. } => {}
+            Job::Log { .. } | Job::Add { .. } | Job::Remove { .. } => {}
         }
     }
     fn download(&mut self, name: &str, bytes: Vec<u8>) {
@@ -161,6 +161,7 @@ fn the_web_cores_lle_phone_names_its_artefacts_and_keeps_its_sounds_as_the_deskt
         sound: false,
         keep_live: false,
         xlat_profiles: Vec::new(),
+        xlat_store: None,
         plugs: Vec::new(),
         sensors: Vec::new(),
         takes: Vec::new(),
@@ -492,6 +493,7 @@ fn the_web_cores_settings_command_answers_what_is_true_of_the_phone() {
             sound: false,
             keep_live: false,
             xlat_profiles: Vec::new(),
+            xlat_store: None,
             plugs: Vec::new(),
             sensors: Vec::new(),
             takes: Vec::new(),
@@ -615,6 +617,7 @@ fn the_web_cores_lle_log_replays_to_its_machine_natively() {
         sound: false,
         keep_live: false,
         xlat_profiles: Vec::new(),
+        xlat_store: None,
         plugs: Vec::new(),
         sensors: Vec::new(),
         takes: Vec::new(),

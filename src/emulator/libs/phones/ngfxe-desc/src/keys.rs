@@ -185,11 +185,26 @@ impl Key {
     }
 }
 
+/// A key's name for people where its phone's user guide gives it one of its own: the apps call a key by its name's
+/// usual words (`select`, the middle selection key), and a guide that calls it otherwise (a Navi key) is followed.
+#[derive(Clone, Copy, Debug)]
+pub struct KeyTitle {
+    /// The key's name in its set ([`Key::name`]).
+    pub name: &'static str,
+    /// The guide's words for it.
+    pub title: &'static str,
+    /// The guide and its page.
+    pub ev: Ev,
+}
+
 /// A key set, in script order. A key's index is its session id (`KeyId`), frozen in replay logs.
 #[derive(Clone, Copy, Debug)]
 pub struct Keypad {
     /// The keys.
     pub keys: &'static [Key],
+    /// The keys its phone's user guide names in words of its own ([`KeyTitle`]), at most one each; empty where the
+    /// guide reads as the apps do.
+    pub titles: &'static [KeyTitle],
     /// How long a person holds the power key to switch the phone on, milliseconds: a start told nothing else
     /// (`--power-hold`). A phone's software looks at the key once it has come up and switches itself off where it is
     /// up by then, as for a key touched by accident.
@@ -200,6 +215,7 @@ impl Keypad {
     /// No keys, for a board without a key set.
     pub const NONE: Keypad = Keypad {
         keys: &[],
+        titles: &[],
         start_hold_ms: Keypad::START_HOLD_MS,
     };
 
@@ -218,6 +234,11 @@ impl Keypad {
     pub fn with(&self, function: KeyFunction) -> Option<(usize, &'static Key)> {
         self.keys.iter().enumerate().find(|(_, k)| k.has(function))
     }
+
+    /// The user guide's words for the key `name` ([`Keypad::titles`]), or `None` where the guide reads as the apps do.
+    pub fn title(&self, name: &str) -> Option<&'static str> {
+        self.titles.iter().find(|t| t.name == name).map(|t| t.title)
+    }
 }
 
 #[cfg(test)]
@@ -225,7 +246,7 @@ mod tests {
     extern crate alloc;
     use alloc::vec::Vec;
 
-    use super::{Key, KeyFunction, KeyWire, Keypad, PmicInput};
+    use super::{Key, KeyFunction, KeyTitle, KeyWire, Keypad, PmicInput};
     use crate::fact::Ev;
 
     const fn key(name: &'static str, functions: &'static [KeyFunction]) -> Key {
@@ -317,6 +338,25 @@ mod tests {
         assert!(pad.with(KeyFunction::Hook).is_none());
         assert!(Keypad::NONE.with(KeyFunction::Power).is_none());
         assert!(Keypad::NONE.key("1").is_none());
+    }
+
+    /// A key's title is its guide's, where the set gives one; every other key has none.
+    #[test]
+    fn a_keys_title_is_its_guides() {
+        static KEYS: [Key; 2] = [key("select", &[]), key("1", &[])];
+        static TITLES: [KeyTitle; 1] = [KeyTitle {
+            name: "select",
+            title: "Navi key",
+            ev: Ev::c("a test"),
+        }];
+        let pad = Keypad {
+            keys: &KEYS,
+            titles: &TITLES,
+            ..Keypad::NONE
+        };
+        assert_eq!(pad.title("select"), Some("Navi key"));
+        assert_eq!(pad.title("1"), None);
+        assert_eq!(Keypad::NONE.title("select"), None);
     }
 
     /// A key's wires by node: one on one node, two on one node (a power key on the matrix and the power chip), one on
@@ -432,6 +472,6 @@ impl DigestRecord for Key {
     }
 }
 
-digest_fields!(Keypad { keys => "keys" } skip { start_hold_ms });
+digest_fields!(Keypad { keys => "keys" } skip { start_hold_ms, titles });
 
 digest_record!(KeyWire, Key);

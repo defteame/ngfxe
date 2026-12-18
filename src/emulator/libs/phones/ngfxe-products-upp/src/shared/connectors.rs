@@ -125,8 +125,8 @@ pub const POP_PORT: Connector = Connector {
     ),
 };
 
-/// The Pop-Port of the UEMEK boards (RH-37, NPL-5): [`POP_PORT`]'s lines, with the accessory supply switched by the
-/// power chip's own output, [`UemPin::Vout`].
+/// The Pop-Port of the UEMEK boards (RH-37, NPL-5, RM-30): [`POP_PORT`]'s lines, with the accessory supply switched by
+/// the power chip's own output, [`UemPin::Vout`].
 pub const POP_PORT_UEMEK: Connector = Connector {
     points: &[
         POP_PORT.points[0],
@@ -224,6 +224,9 @@ const COVER_LINES_5140: &str = "survey:dossiers (SDA on GenIO 22, SCL on GenIO 2
 
 /// The family's boards' connectors: the DC jack, the Pop-Port, the SIM holder.
 pub static CONNECTORS: [Connector; 3] = [CHARGER_JACK, POP_PORT, SIM];
+
+/// An UEMEK board's without a cover (the 6020's): the jack, [`POP_PORT_UEMEK`] and the SIM holder.
+pub static CONNECTORS_UEMEK: [Connector; 3] = [CHARGER_JACK, POP_PORT_UEMEK, SIM];
 
 /// The 3220's: the jack, [`POP_PORT_UEMEK`], the SIM holder and [`COVER`].
 pub static CONNECTORS_COVER: [Connector; 4] = [CHARGER_JACK, POP_PORT_UEMEK, SIM, COVER];

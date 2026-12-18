@@ -2,7 +2,7 @@
 
 //! The content caps of a build as a frontend finds them: by the image identity's designator and version spelling, over
 //! the enabled families: the builds whose caps were measured (the six tested builds, the 7250i's 5.41, the 3220's
-//! 06.22, the 3100's 06.31 and 03.10), and nothing else.
+//! 06.22, the 6020's 05.22, the 3100's 06.31 and 03.10), and nothing else.
 
 #[test]
 fn a_build_is_found_by_its_identity_s_spelling() {
@@ -15,6 +15,7 @@ fn a_build_is_found_by_its_identity_s_spelling() {
         ("RM-37", "4.40", "rm37-0440"),
         ("NHL-4JX", "5.41", "nhl4jx-v0541"),
         ("RH-37", "06.22", "rh37-v0622"),
+        ("RM-30", "05.22", "rm30-v0522"),
         ("RH-19", "6.31", "rh19-v0631"),
         ("RH-19", "03.10", "rh19-v0310"),
     ] {
@@ -105,17 +106,19 @@ fn without_member(s: &str, key: &str) -> String {
 /// The six tested builds' and the 7250i's caps serialise to pinned JSON (each build's length and FNV-1a fingerprint,
 /// the evidence's citations included), so a field added, renamed or moved, or a value changed, shows here. `java` (each
 /// build's Java platform) is taken out before the pin and checked on its own: MIDP-1.0 and CLDC-1.0 on all seven, each
-/// tagged `C`; so is `browser_home` (the way to the operator's home page): Services › Home on all seven, tagged `C`.
+/// tagged `C`; so is `browser_home` (the way to the operator's home page): Services › Home on all seven, tagged `C`;
+/// and `settings_note` (the note the operator's settings bring up): each build's own title, then Options and Save, tagged
+/// `C`.
 #[test]
 fn the_seven_builds_caps_serialise_as_they_did() {
     for (id, len, fnv) in [
-        ("rh20-0408", 0x2500, 0xAA03_DDD7_88E6_CC2C),
-        ("rh20-0634", 0x26AB, 0x2928_0438_7118_6B2A),
-        ("rm37-0310", 0x2365, 0xE9D0_BCEA_41F9_B210),
-        ("rm37-0410", 0x2563, 0x322E_595A_5300_4778),
-        ("rm37-0420", 0x2563, 0x3575_B7C4_6CAF_D758),
-        ("rm37-0440", 0x2563, 0x2F3C_7FC7_4B8C_274C),
-        ("nhl4jx-v0541", 0x266A, 0xCDFE_5503_9B80_3B5B),
+        ("rh20-0408", 0x253E, 0x840E_D5EF_DC16_B6F1),
+        ("rh20-0634", 0x26E9, 0x0C1F_BB4F_B44B_AEF7),
+        ("rm37-0310", 0x23A3, 0xD3F2_1D56_BAC2_D66D),
+        ("rm37-0410", 0x25A1, 0x255A_9001_AB1A_35B5),
+        ("rm37-0420", 0x25A1, 0x20C1_7915_7FFB_ABD5),
+        ("rm37-0440", 0x25A1, 0x65C2_B16B_8C00_2DD1),
+        ("nhl4jx-v0541", 0x26A8, 0x747E_5BA0_354F_9DCA),
     ] {
         let c = ngfxe_catalogue::caps::by_id(id).unwrap_or_else(|| panic!("{id}: its caps"));
         let full = serde_json::to_string(c).expect("serialises");
@@ -135,11 +138,29 @@ fn the_seven_builds_caps_serialise_as_they_did() {
             "{id}: browser_home: {}",
             v["browser_home"]
         );
-        let s = without_member(&without_member(&full, "java"), "browser_home");
+        let note = &v["settings_note"]["Known"];
+        let title = if id.starts_with("rh20") {
+            "Connection settings received"
+        } else {
+            "Service settings received"
+        };
+        assert!(
+            note[0]["received"] == title && note[0]["save"] == "Options, then Save" && note[1]["tag"] == "C",
+            "{id}: settings_note: {}",
+            v["settings_note"]
+        );
+        let s = without_member(
+            &without_member(&without_member(&full, "java"), "browser_home"),
+            "settings_note",
+        );
         assert!(!s.contains("\"java\""), "{id}: the java member taken out");
         assert!(
             !s.contains("\"browser_home\""),
             "{id}: the browser_home member taken out"
+        );
+        assert!(
+            !s.contains("\"settings_note\""),
+            "{id}: the settings_note member taken out"
         );
         assert_eq!(
             (s.len(), ngfxe_digest::fnv::fnv1a64_of(s.as_bytes())),

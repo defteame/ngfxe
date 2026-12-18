@@ -10,12 +10,15 @@ use core::fmt;
 use ngfxe_media::{Kind, Sniffed};
 
 /// A file's or a folder's id, stable as long as the phone does not write: in the FileManager the number the phone's own
-/// file service gives it (`0x0001006C`), in a FAT volume where its directory entry is, the top bit set.
+/// file service gives it (`0x0001006C`), in a FAT volume where its directory entry is, the top bit set, and the one below it on
+/// a memory card.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct EntryId(pub u32);
 
 /// What tells a volume's ids from the FileManager's.
 const IN_VOLUME: u32 = 0x8000_0000;
+/// What tells a memory card's from the phone's own volume's.
+const ON_CARD: u32 = 0xC000_0000;
 
 /// A FAT directory entry's bytes.
 pub(crate) const DIRECTORY_ENTRY: usize = 32;
@@ -26,6 +29,18 @@ impl EntryId {
     pub fn in_volume(at: usize) -> EntryId {
         // a volume is smaller than the 64 GiB its entries could be numbered in
         EntryId(IN_VOLUME | u32::try_from(at / DIRECTORY_ENTRY).unwrap_or(u32::MAX))
+    }
+
+    /// The id of the file whose directory entry is at `at` of a memory card's volume.
+    #[must_use]
+    pub fn on_card(at: usize) -> EntryId {
+        EntryId(ON_CARD | u32::try_from(at / DIRECTORY_ENTRY).unwrap_or(u32::MAX))
+    }
+
+    /// Whether it is a memory card's.
+    #[must_use]
+    pub const fn is_on_card(self) -> bool {
+        self.0 & ON_CARD == ON_CARD
     }
 
     /// Whether it is a volume's.
@@ -48,6 +63,8 @@ pub enum Store {
     FileManager,
     /// A FAT volume in a sector store (the 3220's Gallery).
     Fat,
+    /// A memory card.
+    Card,
 }
 
 impl Store {
@@ -57,6 +74,7 @@ impl Store {
         match self {
             Store::FileManager => "file-manager",
             Store::Fat => "fat",
+            Store::Card => "card",
         }
     }
 }

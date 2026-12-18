@@ -28,8 +28,12 @@ use crate::guest::Guest;
 use crate::ir::{Acc, Bin, Func, Inst, Order, Un, Val};
 
 /// The format's version: the first byte of every message, raised whenever the bytes of any type change (both ends are
-/// one build).
-pub const VERSION: u8 = 10;
+/// one build), or what a kept block means: 14 without the feature `copr`; 15 with it, whose IR may hold a
+/// coprocessor's operation (tag 20), so that a kept making of a build without it is never taken for one of a build with
+/// it (since the long far read, tag 21). Raised from 10 and 11 to 12 and 13 when the C55x's blocks for runs apart came
+/// to mind the frame's `wextra` in their write guards (a kept block of an earlier build would write in such a run past
+/// what it saved), then to 14 and 15 for the long far read.
+pub const VERSION: u8 = if cfg!(feature = "copr") { 15 } else { 14 };
 
 /// Why a message could not be read.
 pub const BAD: &str = "a making's bytes the codec cannot read";
@@ -486,6 +490,20 @@ fn put_inst(o: &mut Out<'_>, x: &Inst) {
             put_val(o, *word);
             o.u32(*at);
         }
+        Inst::FarRead2 { dst, ok, word, at } => {
+            o.u8(21);
+            o.u32(*dst);
+            o.u32(*ok);
+            put_val(o, *word);
+            o.u32(*at);
+        }
+        Inst::FarWrite { ok, word, value, at } => {
+            o.u8(23);
+            o.u32(*ok);
+            put_val(o, *word);
+            put_val(o, *value);
+            o.u32(*at);
+        }
         Inst::PortWrite { ok, port, value, at } => {
             o.u8(11);
             o.u32(*ok);
@@ -534,6 +552,29 @@ fn put_inst(o: &mut Out<'_>, x: &Inst) {
             o.u32(*dst);
             put_val(o, *now);
             o.bool(*cycles);
+        }
+        Inst::Waits { dst } => {
+            o.u8(22);
+            o.u32(*dst);
+        }
+        #[cfg(feature = "copr")]
+        Inst::Copr {
+            dst,
+            dst2,
+            ok,
+            op,
+            a,
+            b,
+            c,
+        } => {
+            o.u8(20);
+            o.u32(*dst);
+            o.u32(*dst2);
+            o.u32(*ok);
+            o.u32(*op);
+            put_val(o, *a);
+            put_val(o, *b);
+            put_val(o, *c);
         }
     }
 }
@@ -602,6 +643,29 @@ fn get_inst(i: &mut In<'_>, depth: u32, fields: usize) -> Got<Inst> {
             dst: i.u32()?,
             now: get_val(i)?,
             cycles: i.bool()?,
+        },
+        22 => Inst::Waits { dst: i.u32()? },
+        23 => Inst::FarWrite {
+            ok: i.u32()?,
+            word: get_val(i)?,
+            value: get_val(i)?,
+            at: i.u32()?,
+        },
+        #[cfg(feature = "copr")]
+        20 => Inst::Copr {
+            dst: i.u32()?,
+            dst2: i.u32()?,
+            ok: i.u32()?,
+            op: i.u32()?,
+            a: get_val(i)?,
+            b: get_val(i)?,
+            c: get_val(i)?,
+        },
+        21 => Inst::FarRead2 {
+            dst: i.u32()?,
+            ok: i.u32()?,
+            word: get_val(i)?,
+            at: i.u32()?,
         },
         _ => return Err(BAD),
     })
@@ -884,6 +948,12 @@ mod tests {
                     port: Val::C(0x1234),
                     at: 0x10_2030,
                 },
+                Inst::FarRead2 {
+                    dst: 7,
+                    ok: 8,
+                    word: Val::V(0),
+                    at: 0x84_7504,
+                },
                 Inst::Fetched {
                     dst: 6,
                     block: 3,
@@ -901,6 +971,13 @@ mod tests {
                     now: Val::V(1),
                     cycles: true,
                 },
+                Inst::Waits { dst: 9 },
+                Inst::FarWrite {
+                    ok: 8,
+                    word: Val::C(0x41_2345),
+                    value: Val::V(0),
+                    at: 0x84_478A,
+                },
                 Inst::Exit(3),
             ],
             epilogue: alloc::vec![Inst::Store(Field::new(4), Val::V(0))],
@@ -913,6 +990,36 @@ mod tests {
         for n in 0..out.len() - 1 {
             assert!(func_of(&out[..n]).is_err(), "{n} bytes read as block code");
         }
+    }
+
+    /// A coprocessor's operation crosses whole, its operands constants and variables alike; the version names the
+    /// feature.
+    #[cfg(feature = "copr")]
+    #[test]
+    fn a_coprocessor_operation_crosses_whole() {
+        let f = Func {
+            nvars: 7,
+            prologue: alloc::vec![Inst::Load(0, Field::new(4))],
+            body: alloc::vec![
+                Inst::Copr {
+                    dst: 1,
+                    dst2: 2,
+                    ok: 3,
+                    op: 0x0B2D,
+                    a: Val::V(0),
+                    b: Val::C(-1),
+                    c: Val::C(0x3300_2200_1100),
+                },
+                Inst::Exit(1),
+            ],
+            ..Func::default()
+        };
+        let out = func_bytes(&f);
+        assert_eq!(func_of(&out), Ok(f));
+        for n in 0..out.len() - 1 {
+            assert!(func_of(&out[..n]).is_err(), "{n} bytes read as block code");
+        }
+        assert_eq!(VERSION, 15);
     }
 
     /// The zig-zag map: small magnitudes to small numbers, both ends of the range to the top, each undone.

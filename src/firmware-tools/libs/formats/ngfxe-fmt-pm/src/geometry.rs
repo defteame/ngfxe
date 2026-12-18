@@ -39,12 +39,40 @@
 
 use alloc::vec::Vec;
 
-use ngfxe_bytes::endian::{be_u16, be_u32};
+use ngfxe_bytes::endian::Order;
 
 /// The lowest flash address of a DCT-4 NOR.
 pub const FLASH_LO: u32 = 0x0100_0000;
 /// The end of the 16 MiB flash window.
 pub const FLASH_HI: u32 = 0x0200_0000;
+
+/// What differs between the images that carry the tables: their words' byte order, and where their flash is linked. The
+/// layouts are the same, and so are the records the phone writes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Form {
+    /// The byte order of the tables and of the pages.
+    pub order: Order,
+    /// The addresses a page may have: the first, and the one past the last.
+    pub flash: (u32, u32),
+}
+
+impl Form {
+    /// The big-endian images, their flash linked at 16 MiB.
+    pub const BIG: Form = Form {
+        order: Order::Big,
+        flash: (FLASH_LO, FLASH_HI),
+    };
+    /// The little-endian images, their flash linked at 0 \[C:fw: the 6230's 05.50\]. The first block is the boot code's,
+    /// never a page's, so a run of zero words is no table.
+    pub const LITTLE: Form = Form {
+        order: Order::Little,
+        flash: (0x0001_0000, 0x0100_0000),
+    };
+
+    fn is_page_addr(&self, v: u32) -> bool {
+        (self.flash.0..self.flash.1).contains(&v) && v & 0x1FFF == 0
+    }
+}
 /// The largest record id a directory holds.
 pub const MAX_ID: u16 = 400;
 /// At most this many device records are looked for.
@@ -138,6 +166,8 @@ pub struct PageSlot {
 /// The PMM geometry of an image.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Geometry {
+    /// The image's form: the byte order its pages are read in too.
+    pub form: Form,
     /// The image offset of the first device record.
     pub devices_at: usize,
     /// Padding bytes between the last device record and the page table.
@@ -181,24 +211,16 @@ pub enum GeometryError {
     },
 }
 
-fn is_page_addr(v: u32) -> bool {
-    (FLASH_LO..FLASH_HI).contains(&v) && v & 0x1FFF == 0
-}
-
-fn word(img: &[u8], at: usize) -> Option<u32> {
-    be_u32(img, at)
-}
-
 /// Whether eight words from `o` are a 64 KiB progression of 64 KiB-aligned flash addresses.
-fn progression_at(img: &[u8], o: usize) -> bool {
-    let Some(v) = word(img, o) else { return false };
-    if !(FLASH_LO..FLASH_HI).contains(&v) || v & 0xFFFF != 0 {
+fn progression_at(form: Form, img: &[u8], o: usize) -> bool {
+    let Some(v) = form.order.u32(img, o) else { return false };
+    if !form.is_page_addr(v) || v & 0xFFFF != 0 {
         return false;
     }
     (0u32..8).all(|k| {
         let at = o.checked_add(4usize.saturating_mul(k as usize));
         let want = v.checked_add(0x1_0000u32.saturating_mul(k));
-        matches!((at.and_then(|a| word(img, a)), want), (Some(w), Some(x)) if w == x)
+        matches!((at.and_then(|a| form.order.u32(img, a)), want), (Some(w), Some(x)) if w == x)
     })
 }
 
@@ -208,10 +230,10 @@ const fn record_len(n_cats: usize) -> usize {
 }
 
 /// A device record of `n_cats` categories at `at`, when it is one: chained categories and a zero last byte.
-fn device_at(img: &[u8], at: usize, n_cats: usize) -> Option<Device> {
+fn device_at(order: Order, img: &[u8], at: usize, n_cats: usize) -> Option<Device> {
     let len = record_len(n_cats);
     let rec = img.get(at..at.checked_add(len)?)?;
-    let first_page = be_u16(rec, 0)?;
+    let first_page = order.u16(rec, 0)?;
     let class = *rec.get(2)?;
     let mut categories = Vec::with_capacity(n_cats);
     let mut next = 0u32;
@@ -233,14 +255,20 @@ fn device_at(img: &[u8], at: usize, n_cats: usize) -> Option<Device> {
 
 /// The device records before a table of `n_pages` pages at `table_at`: `(devices_at, pad, devices)`, the 10-byte
 /// records (three categories), else the later images' (four).
-fn devices_before(img: &[u8], table_at: usize, n_pages: usize) -> Option<(usize, usize, Vec<Device>)> {
+fn devices_before(order: Order, img: &[u8], table_at: usize, n_pages: usize) -> Option<(usize, usize, Vec<Device>)> {
     [CATEGORIES_OF_RECORD, CATEGORIES_OF_RECORD.saturating_add(1)]
         .into_iter()
-        .find_map(|n_cats| devices_of(img, table_at, n_pages, n_cats))
+        .find_map(|n_cats| devices_of(order, img, table_at, n_pages, n_cats))
 }
 
 /// [`devices_before`] for records of `n_cats` categories.
-fn devices_of(img: &[u8], table_at: usize, n_pages: usize, n_cats: usize) -> Option<(usize, usize, Vec<Device>)> {
+fn devices_of(
+    order: Order,
+    img: &[u8],
+    table_at: usize,
+    n_pages: usize,
+    n_cats: usize,
+) -> Option<(usize, usize, Vec<Device>)> {
     let len = record_len(n_cats);
     for k in 1..=MAX_DEVICES {
         for pad in [0usize, 2] {
@@ -255,7 +283,7 @@ fn devices_of(img: &[u8], table_at: usize, n_pages: usize, n_cats: usize) -> Opt
             for i in 0..k {
                 let Some(d) = at
                     .checked_add(i.saturating_mul(len))
-                    .and_then(|a| device_at(img, a, n_cats))
+                    .and_then(|a| device_at(order, img, a, n_cats))
                 else {
                     break;
                 };
@@ -275,11 +303,14 @@ fn devices_of(img: &[u8], table_at: usize, n_pages: usize, n_cats: usize) -> Opt
 
 /// The first class-size table at or after `from`: the five sizes, else, in an image whose flash has no 128 KiB sector,
 /// the first four alone (the 3100's 03.10, whose 64 Mbit part's sectors are 8 and 64 KiB \[C\]).
-fn class_sizes_from(img: &[u8], from: usize) -> Option<usize> {
+fn class_sizes_from(order: Order, img: &[u8], from: usize) -> Option<usize> {
     let mut want = [0u8; 20];
     for (k, v) in CLASS_SIZES.iter().enumerate() {
         want.get_mut(k.checked_mul(4)?..k.checked_mul(4)?.checked_add(4)?)?
-            .copy_from_slice(&v.to_be_bytes());
+            .copy_from_slice(&match order {
+                Order::Big => v.to_be_bytes(),
+                Order::Little => v.to_le_bytes(),
+            });
     }
     let tail = img.get(from..)?;
     [20, 16]
@@ -294,6 +325,7 @@ fn class_sizes_from(img: &[u8], from: usize) -> Option<usize> {
 /// The directory between the id list at `ids_at` and the class sizes at `sizes_at`, for the page table `pages` of
 /// `devices`: `(terminated, types)`, the layout whose page classes fit the table.
 fn directory(
+    order: Order,
     img: &[u8],
     ids_at: usize,
     sizes_at: usize,
@@ -316,7 +348,7 @@ fn directory(
         if n == 0 || n.saturating_mul(14) > hi {
             continue;
         }
-        if let Some(types) = types_at(img, ids_at, n, terminated, max_category(devices)) {
+        if let Some(types) = types_at(order, img, (ids_at, n), terminated, max_category(devices)) {
             let class_at = ids_at
                 .checked_add(n.checked_mul(14)?)?
                 .checked_add(if terminated { 2 } else { 0 })?;
@@ -380,17 +412,23 @@ fn max_category(devices: &[Device]) -> u8 {
 }
 
 /// The `n` record types of a list at `ids_at`, when they pass the acceptance test (categories up to `max_cat`).
-fn types_at(img: &[u8], ids_at: usize, n: usize, terminated: bool, max_cat: u8) -> Option<Vec<RecordType>> {
+fn types_at(
+    order: Order,
+    img: &[u8],
+    (ids_at, n): (usize, usize),
+    terminated: bool,
+    max_cat: u8,
+) -> Option<Vec<RecordType>> {
     let desc_at = ids_at
         .checked_add(n.checked_mul(2)?)?
         .checked_add(if terminated { 2 } else { 0 })?;
-    if terminated && be_u16(img, ids_at.checked_add(n.checked_mul(2)?)?)? != 0 {
+    if terminated && order.u16(img, ids_at.checked_add(n.checked_mul(2)?)?)? != 0 {
         return None;
     }
     let mut seen = alloc::collections::BTreeSet::new();
     let mut out = Vec::with_capacity(n);
     for j in 0..n {
-        let id = be_u16(img, ids_at.checked_add(j.checked_mul(2)?)?)?;
+        let id = order.u16(img, ids_at.checked_add(j.checked_mul(2)?)?)?;
         let valid_id = if j == 0 {
             id == 0
         } else {
@@ -406,9 +444,9 @@ fn types_at(img: &[u8], ids_at: usize, n: usize, terminated: bool, max_cat: u8) 
         }
         out.push(RecordType {
             id,
-            quota: be_u32(desc, 0)?,
-            count_a: be_u16(desc, 4)?,
-            count_b: be_u16(desc, 6)?,
+            quota: order.u32(desc, 0)?,
+            count_a: order.u16(desc, 4)?,
+            count_b: order.u16(desc, 6)?,
             category: *desc.get(8)?,
         });
     }
@@ -416,36 +454,70 @@ fn types_at(img: &[u8], ids_at: usize, n: usize, terminated: bool, max_cat: u8) 
 }
 
 impl Geometry {
-    /// Locates the geometry in `img`, a decrypted MCU image whose index 0 is the flash base (a whole die works too:
-    /// the tables lie inside its MCU span).
+    /// The geometry of a memory with no permanent memory in it, read in `form`: no pages and no record types.
+    #[must_use]
+    pub const fn none(form: Form) -> Geometry {
+        Geometry {
+            form,
+            devices_at: 0,
+            devices_pad: 0,
+            devices: Vec::new(),
+            table_at: 0,
+            pages: Vec::new(),
+            ids_at: 0,
+            id_list_terminated: false,
+            desc_at: 0,
+            types: Vec::new(),
+            class_at: 0,
+            page_class: Vec::new(),
+            sizes_at: 0,
+        }
+    }
+
+    /// Locates the geometry in `img`, a decrypted big-endian MCU image whose index 0 is the flash base (a whole die works
+    /// too: the tables lie inside its MCU span).
     ///
     /// # Errors
     /// [`GeometryError::NoPageTable`] when no candidate table exists; [`GeometryError::Unresolved`] when candidates
     /// exist but none resolves.
     pub fn locate(img: &[u8]) -> Result<Geometry, GeometryError> {
+        Geometry::locate_as(Form::BIG, img)
+    }
+
+    /// [`Geometry::locate`] in an image of `form`.
+    ///
+    /// # Errors
+    /// As [`Geometry::locate`].
+    pub fn locate_as(form: Form, img: &[u8]) -> Result<Geometry, GeometryError> {
         let mut last_candidate = None;
         let mut o = 0usize;
         while o.checked_add(32).is_some_and(|e| e <= img.len()) {
-            if !progression_at(img, o) {
+            if !progression_at(form, img, o) {
                 o = o.saturating_add(4);
                 continue;
             }
             let mut start = o;
             while let Some(p) = start.checked_sub(4) {
-                if word(img, p).is_some_and(is_page_addr) {
+                if form.order.u32(img, p).is_some_and(|v| form.is_page_addr(v)) {
                     start = p;
                 } else {
                     break;
                 }
             }
             let mut end = o;
-            while word(img, end).is_some_and(is_page_addr) {
+            while form.order.u32(img, end).is_some_and(|v| form.is_page_addr(v)) {
                 end = end.saturating_add(4);
             }
             let n_pages = end.saturating_sub(start) / 4;
             if n_pages >= MIN_PAGES {
                 last_candidate = Some(start);
-                if let Some(g) = Geometry::resolve(img, start, end, n_pages) {
+                // little-endian, the list's 0 and the id after it read as one page more where that id is below 256
+                let more = usize::from(form.order == Order::Little);
+                let found = (0..=more).find_map(|k| {
+                    let end = end.checked_sub(k.checked_mul(4)?)?;
+                    Geometry::resolve(form, img, (start, end), n_pages.checked_sub(k)?)
+                });
+                if let Some(g) = found {
                     return Ok(g);
                 }
             }
@@ -458,14 +530,15 @@ impl Geometry {
         )
     }
 
-    fn resolve(img: &[u8], table_at: usize, table_end: usize, n_pages: usize) -> Option<Geometry> {
-        let (devices_at, devices_pad, devices) = devices_before(img, table_at, n_pages)?;
+    fn resolve(form: Form, img: &[u8], (table_at, table_end): (usize, usize), n_pages: usize) -> Option<Geometry> {
+        let order = form.order;
+        let (devices_at, devices_pad, devices) = devices_before(order, img, table_at, n_pages)?;
         let pages = (0..n_pages)
-            .map(|i| word(img, table_at.checked_add(i.checked_mul(4)?)?))
+            .map(|i| order.u32(img, table_at.checked_add(i.checked_mul(4)?)?))
             .collect::<Option<Vec<u32>>>()?;
         let ids_at = table_end;
-        let sizes_at = class_sizes_from(img, ids_at)?;
-        let (terminated, types) = directory(img, ids_at, sizes_at, &pages, &devices)?;
+        let sizes_at = class_sizes_from(order, img, ids_at)?;
+        let (terminated, types) = directory(order, img, ids_at, sizes_at, &pages, &devices)?;
         let n = types.len();
         let desc_at = ids_at
             .checked_add(n.checked_mul(2)?)?
@@ -476,6 +549,7 @@ impl Geometry {
             return None;
         }
         Some(Geometry {
+            form,
             devices_at,
             devices_pad,
             devices,

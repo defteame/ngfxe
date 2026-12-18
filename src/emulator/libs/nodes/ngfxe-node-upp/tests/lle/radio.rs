@@ -200,7 +200,7 @@ fn the_serial_units_reach_the_rf_die_and_the_uems_dbus_target() {
         (rf_part.part, rf_part.model, rf_part.version),
         ("HELGO73A", "helgo", 0x0A)
     );
-    assert_eq!((rf_part.reset_genio, rf_part.reset_active_high), (6, true));
+    assert_eq!(rf_part.reset, Some((6, true)));
     let mut n = node(&bf, &lle_options(), false);
     // the version at boot (the code keeps bits 15-12)
     assert_eq!(rf(&mut n, 0x1D, 16, 0), 0xA000);
@@ -420,6 +420,83 @@ fn the_scheduled_frame_reaches_the_mjoelner_at_the_scsbftcr_match() {
     assert_eq!(helgo_of(&h).transfers(), (1, 0));
 }
 
+/// The board with a Hugin+ and no reset line to it (`UppPoint::RfBusNoReset`).
+fn hugin_board() -> BoardFacts {
+    let mut bf = facts(BOARD);
+    let rf_part = bf.rf.as_ref().unwrap().expect("the board fits an RF die");
+    bf.rf = Ok(Some(ngfxe_node_upp::board::RfFacts {
+        part: "HUGIN +",
+        model: ngfxe_part_rf::hugin::MODEL_KEY,
+        reset: None,
+        ..rf_part
+    }));
+    bf
+}
+
+/// The board's RF die, a Hugin+.
+fn hugin_of(n: &UppNode) -> &ngfxe_part_rf::Hugin {
+    let die = n.fab().devs().lle().unwrap().rf.die.as_deref();
+    die.and_then(RfDie::hugin).expect("a Hugin+")
+}
+
+/// A Hugin+ on the node: the DSP's 25-bit write sends it a whole word at once, the scheduled slot another at the CTSI's
+/// `SCSBFTCR` match and not before; no line holds it in reset; its section carries it.
+#[test]
+fn a_hugin_takes_whole_words_at_once_and_at_the_scsbftcr_match() {
+    use ngfxe_part_rf::{Band, hugin};
+    let mut n = node(&hugin_board(), &lle_options(), false);
+    dsp_wr(&mut n, P_FTCLR, 4_999);
+    let send = |n: &mut UppNode, w: u32| {
+        assert_eq!(dsp_rd(n, P_SCUAR) & 0x1000, 0x1000, "idle");
+        dsp_wr(n, P_SCUDLR, 24);
+        dsp_wr(n, P_SCULDR, w as u16);
+        dsp_wr(n, P_SCUHDR, (((w >> 21) << 6) | ((w >> 16) & 0x1F)) as u16);
+        dsp_wr(n, P_SCUAR, 0);
+    };
+    let queue = |n: &mut UppNode, w: u32, ftc: u16| {
+        dsp_wr(n, P_SCUSCLDR, w as u16);
+        dsp_wr(n, P_SCUSCAR, 0x1E00 | (w >> 16) as u16);
+        dsp_wr(n, P_SCSBFTCR, ftc);
+    };
+    // ARFCN 62 of EGSM900 for receiving, 947.4 MHz, and setting 8 of the AGC in a lower band
+    let (rx, tx) = (
+        hugin::synth_word(true, false, 9_474),
+        hugin::synth_word(false, false, 9_024),
+    );
+    let gain = 0xC0_28DA;
+    send(&mut n, rx);
+    send(&mut n, gain);
+    let h = hugin_of(&n);
+    assert_eq!((h.rx_tuned(), h.gain()), (Some((Band::Gsm900, 62)), Some(21)));
+    assert_eq!((h.words(), h.n_addressed), (2, 0));
+    queue(&mut n, tx, 300);
+    let mut k = 0;
+    while !scsb_pending(&n) {
+        assert_eq!(hugin_of(&n).words(), 2, "nothing before the match (step {k})");
+        let _ = steps(&mut n, 1);
+        k += 1;
+        assert!(k < 20_000, "no match");
+    }
+    let h = hugin_of(&n);
+    assert_eq!((h.tx_tuned(), h.rx_tuned()), (Some((Band::Gsm900, 62)), None));
+    assert_eq!((h.words(), h.n_retunes), (3, 2));
+    // GenIO 6 is another part's line on such a board
+    n.fab_mut().write(By::Cpu(MCU_PC), 2, PUP_SET, 1 << 6);
+    assert_eq!((hugin_of(&n).in_reset, hugin_of(&n).n_resets), (false, 0));
+    let names = sections_of(&mut n)
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect::<Vec<_>>();
+    assert!(names.iter().any(|s| s == "rf.hugin"), "{names:?}");
+    assert!(!names.iter().any(|s| s == "rf.helgo"), "{names:?}");
+    let mut b = node(&hugin_board(), &lle_options(), false);
+    carry(&mut n, &mut b);
+    assert_eq!(hugin_of(&b), hugin_of(&n));
+    let mut r = String::new();
+    n.write_lle_report(&mut r).unwrap();
+    assert!(r.contains("rf.hugin  the RF die: 3 word(s)"), "{r}");
+}
+
 /// GenIO 6 high holds the RF die in reset (the board's `UppPoint::RfBus`): its registers clear and reads get no answer
 /// until the line falls.
 #[test]
@@ -585,6 +662,60 @@ fn the_rx_fsm_sends_the_band_at_its_start_and_the_gains_from_the_strobe() {
     assert_eq!(fsm(&n).rx, ngfxe_ip_upp::mfi::fsm::IDLE);
 }
 
+/// Saved while the RX run waits at `WAIT_CLOSE` for its window's close (`ngfxe_ip_upp::mfi::fsm::RX_CLOSE`: a
+/// search's window held open over the next frame's strobe): a twin carried from the sections holds the wait as the
+/// unbroken node does, goes on at the close with it, through the power-down to the program's end, and every section of
+/// the two stays the same at each point.
+#[test]
+fn a_twin_carried_while_the_run_waits_for_the_close_runs_on_as_the_unbroken_node() {
+    use ngfxe_ip_upp::mfi::fsm::{EVENT_END, IDLE, RX_CLOSE, WAIT_CLOSE};
+    let bf = facts(BOARD);
+    // the measuring program's shape: the band, the strobe's event, the gain, an event, the wait, the power-down
+    let program = [
+        rf_entry(2, 0x6801),
+        event_entry(1),
+        wait_entry(60),
+        rf_entry(13, 0x8005),
+        event_entry(1),
+        WAIT_CLOSE,
+        rf_entry(13, 0x0025),
+        rf_entry(2, 0xFFFF),
+        event_entry(0) | EVENT_END,
+    ];
+    let mut n = node(&bf, &lle_options(), false);
+    for (k, w) in program.into_iter().enumerate() {
+        entry(&mut n, k as u16, w);
+    }
+    let fsm = |n: &UppNode| n.fab().devs().lle().unwrap().mfi.fsm.clone();
+    let open = |n: &UppNode| n.fab().devs().lle().unwrap().mfi.rx.open;
+    dsp_wr(&mut n, P_FSMCR, 0x0400);
+    dsp_wr(&mut n, P_FTCLR, 4_999);
+    dsp_wr(&mut n, P_RTR, 200);
+    dsp_wr(&mut n, P_RTCSR, 1);
+    let _ = step_until(&mut n, 20_000, open).expect("the window opens");
+    // the next frame's strobe, 5,000 quarter bits on, sends the run on to the wait, the window still open
+    let _ = step_until(&mut n, 130_000, |n| fsm(n).rx == RX_CLOSE).expect("the run waits at 0x0180001F");
+    assert!(open(&n));
+    let mut b = node(&bf, &lle_options(), false);
+    carry(&mut n, &mut b);
+    assert_eq!(fsm(&b).rx, RX_CLOSE);
+    assert_eq!(sections_of(&mut n), sections_of(&mut b));
+    // a frame and more on, over the next strobe: both still wait, alike
+    let _ = steps(&mut n, 130_000);
+    let _ = steps(&mut b, 130_000);
+    assert_eq!((fsm(&n).rx, fsm(&n).n_closed), (RX_CLOSE, 0));
+    assert_eq!(sections_of(&mut n), sections_of(&mut b));
+    // the DSP closes the window: both go on at the close, through the power-down, to the end
+    dsp_wr(&mut n, P_RTCCR, 1);
+    dsp_wr(&mut b, P_RTCCR, 1);
+    let _ = steps(&mut n, 100);
+    let _ = steps(&mut b, 100);
+    let f = fsm(&n);
+    assert_eq!((f.rx, f.n_closed, f.n_ends), (IDLE, 1, 1));
+    assert_eq!(fsm(&b), f);
+    assert_eq!(sections_of(&mut n), sections_of(&mut b));
+}
+
 /// A block's 32 words as `Iq` samples, I then Q.
 fn samples(w: &[u16]) -> Vec<ngfxe_um::iq::Iq> {
     w.chunks(2)
@@ -595,11 +726,13 @@ fn samples(w: &[u16]) -> Vec<ngfxe_um::iq::Iq> {
         .collect()
 }
 
-/// Reads `count` blocks as the DSP does: 32 words at each request.
+/// Reads `count` blocks as the DSP does: 32 words at each request, each within a block's time and the board's receive
+/// delay (its delay line's, `ngfxe_node_upp::lle::air::RxDelay`: the HAGAR 5's 92 quarter bits on the NHM-7).
 fn take_blocks(n: &mut UppNode, count: usize) -> Vec<Vec<ngfxe_um::iq::Iq>> {
+    let delay = n.fab().devs().lle().unwrap().rx_delay.as_deref().map_or(0, |d| d.ticks);
     let mut out = Vec::new();
     while out.len() < count {
-        let _ = step_until(n, 2_000, v2_up).expect("a block");
+        let _ = step_until(n, 2_000 + delay, v2_up).expect("a block");
         let w: Vec<u16> = (0..32).map(|_| dsp_rd(n, P_RXSR)).collect();
         out.push(samples(&w));
         let _ = steps(n, 1);
@@ -626,6 +759,8 @@ fn the_nhm7_hears_the_cell_through_hagar() {
         assert_eq!(samples.start, strobe + delay * samples.period, "{word:#06x}");
         let _ = take_blocks(&mut n, 4);
         let l = n.fab().devs().lle().unwrap();
+        // the HAGAR 5's receive delay: 92 quarter bits of 24 machine ticks
+        assert_eq!(l.rx_delay.as_deref().map(|d| d.ticks), Some(92 * 24));
         let Some(RfDie::Hagar(h)) = l.rf.die.as_deref() else {
             panic!("the board fits HAGAR");
         };

@@ -41,6 +41,11 @@ pub(crate) struct Front {
     /// switched on in the phone's menu)
     #[arg(long, value_name = "LINK", value_parser = p_link, requires = "install", help_heading = "Install")]
     pub(super) install_over: Option<ngfxe_desc::content::Transport>,
+    /// Put the --install files into this folder of the phone's Gallery, as Phone content's Add files… does: any file
+    /// goes there, over the cable, and the phone decides what it opens. The folder by its names from the top, `/` between,
+    /// as Phone content shows them (`Gallery/Music files`) or as the phone has them (`predefgallery/predefmusic`)
+    #[arg(long, value_name = "FOLDER", requires = "install", help_heading = "Install")]
+    pub(super) install_into: Option<String>,
     /// A Java app in the cover's memory (its JAD, with the JAR its MIDlet-Jar-URL names beside it), installed once the
     /// cover links; needs --fit cover=fun-shell, not with --log or --replay
     #[arg(long, value_name = "FILE.jad", conflicts_with_all = ["replay", "log"], help_heading = "Install")]

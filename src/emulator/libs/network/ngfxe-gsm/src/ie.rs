@@ -6,6 +6,8 @@
 //! that writes a NUL-terminated string writes the string and its NUL and leaves the bytes after it untouched: such
 //! buffers are saved whole, stale tail included.
 
+use ngfxe_emu_core::sms::{ESCAPE, GSM7, GSM7_MORE, sent};
+
 /// The bytes of `b` before its first NUL (all of `b` when there is none).
 #[must_use]
 pub fn cstr(b: &[u8]) -> &[u8] {
@@ -159,17 +161,22 @@ const fn gsm7_of(c: u8) -> u8 {
     }
 }
 
-/// The ASCII form of a default-alphabet septet, `'?'` where it has none.
-const fn ascii_of(g: u8) -> u8 {
-    match g {
-        0x00 => b'@',
-        0x02 => b'$',
-        0x11 => b'_',
-        0x0A => b'\n',
-        0x0D => b'\r',
-        0x20..=0x23 | 0x25..=0x3F | b'A'..=b'Z' | b'a'..=b'z' => g,
-        _ => b'?',
+/// Writes septet number `at` of packed text into `out` (23.038 s6.1.2.1.1), whose octets there are still clear.
+pub(crate) fn put_septet(out: &mut [u8], at: usize, septet: u8) {
+    let (octet, bit) = (at * 7 / 8, at * 7 % 8);
+    let s = septet & 0x7F;
+    out[octet] |= s << bit;
+    if bit > 1 {
+        out[octet + 1] |= s >> (8 - bit);
     }
+}
+
+/// Septet number `at` of packed text.
+const fn septet_at(inp: &[u8], at: usize) -> u8 {
+    let (octet, bit) = (at * 7 / 8, at * 7 % 8);
+    let low = inp[octet] >> bit;
+    let high = if bit > 1 { inp[octet + 1] << (8 - bit) } else { 0 };
+    (low | high) & 0x7F
 }
 
 /// Packs ASCII `text` into GSM 7-bit septets in `out` (23.038 s6.1.2.1.1), `'?'` for a character outside the default
@@ -182,35 +189,43 @@ pub fn gsm7_pack(text: &[u8], out: &mut [u8]) -> (u32, u32) {
     }
     out[..bytes as usize].fill(0);
     for (i, &c) in text.iter().enumerate() {
-        let s = u32::from(gsm7_of(c)) & 0x7F;
-        let bit = i as u32 * 7;
-        out[(bit / 8) as usize] |= (s << (bit % 8)) as u8;
-        if bit % 8 > 1 {
-            out[(bit / 8 + 1) as usize] |= (s >> (8 - bit % 8)) as u8;
-        }
+        put_septet(out, i, gsm7_of(c));
     }
     (bytes, n)
 }
 
-/// Unpacks `septets` septets from `inp` into `out` as NUL-terminated ASCII, `'?'` for a septet with no ASCII form;
-/// returns the characters written. `inp` must hold the septets' octets. The PC layer's copy, giving the whole
-/// alphabet as Unicode, is `ngfxe_pc::fbus::decode::unpack_gsm7`; `tests/tests/gsm_text.rs` holds the two equal.
-pub fn gsm7_unpack(inp: &[u8], septets: u32, out: &mut [u8]) -> u32 {
-    let cap = out.len();
-    let mut k = 0usize;
-    let mut i = 0u32;
-    while i < septets && k + 1 < cap {
-        let bit = i * 7;
-        let mut v = u32::from(inp[(bit / 8) as usize]) >> (bit % 8);
-        if bit % 8 > 1 {
-            v |= u32::from(inp[(bit / 8 + 1) as usize]) << (8 - bit % 8);
+/// Unpacks `septets` septets of `inp`, from septet `first` on, into `out` as NUL-terminated UTF-8 ([`put_text`]);
+/// returns the octets before the NUL. An escape and the septet after it are one character of the second table, or the
+/// first table's where the second has none (23.038 s6.2.1.1). `inp` must hold the septets' octets. The wire layer's
+/// copy is `ngfxe_phonet::text::gsm7`; `tests/tests/gsm_text.rs` holds the two equal.
+pub fn gsm7_unpack(inp: &[u8], first: u32, septets: u32, out: &mut [u8]) -> u32 {
+    let mut escaped = false;
+    let chars = (first..first + septets).filter_map(|i| {
+        let s = septet_at(inp, i as usize);
+        if s == ESCAPE && !escaped {
+            escaped = true;
+            return None;
         }
-        out[k] = ascii_of((v & 0x7F) as u8);
-        k += 1;
-        i += 1;
+        let second = GSM7_MORE.iter().find(|&&(k, _)| escaped && k == s).map(|&(_, c)| c);
+        escaped = false;
+        second.or_else(|| GSM7.chars().nth(usize::from(s)))
+    });
+    put_text(out, chars)
+}
+
+/// Writes `text` into `out` as NUL-terminated UTF-8, up to the last character that fits whole, `'?'` for a control
+/// character ([`sent`]); returns the octets before the NUL.
+pub fn put_text(out: &mut [u8], text: impl Iterator<Item = char>) -> u32 {
+    let mut k = 0usize;
+    for c in text {
+        let c = sent(c);
+        if k + c.len_utf8() >= out.len() {
+            break;
+        }
+        k += c.encode_utf8(&mut out[k..]).len();
     }
-    if cap != 0 {
-        out[k] = 0;
+    if let Some(z) = out.get_mut(k) {
+        *z = 0;
     }
     k as u32
 }
@@ -230,6 +245,43 @@ pub fn network_name(iei: u8, name: &[u8], o: &mut [u8]) -> u32 {
     o[1] = (n + 1) as u8;
     o[2] = (0x80 | spare) as u8; // ext, GSM 7-bit, no CI
     n + 3
+}
+
+/// Local Time Zone, 24.008 10.5.3.8, as TV with IEI 0x46 (2 octets): `q` quarter hours east of UTC
+/// ([`crate::sms::zone_octet`]). Returns the octets written, 0 when they do not fit.
+pub fn local_time_zone(q: i8, o: &mut [u8]) -> u32 {
+    if o.len() < 2 {
+        return 0;
+    }
+    o[0] = 0x46;
+    o[1] = crate::sms::zone_octet(q);
+    2
+}
+
+/// Universal Time and Local Time Zone, 24.008 10.5.3.9, as TV with IEI 0x47 (8 octets): the year, month, day, hour,
+/// minute and second of `secs` seconds after 2000-01-01 00:00:00 UTC, in UTC, as 23.040's time stamp writes them, then
+/// the local time zone, `q` quarter hours east of UTC. Returns the octets written, 0 when they do not fit.
+pub fn universal_time(secs: u64, q: i8, o: &mut [u8]) -> u32 {
+    if o.len() < 8 {
+        return 0;
+    }
+    let t = crate::sms::scts(secs);
+    o[0] = 0x47;
+    o[1..7].copy_from_slice(&t[..6]);
+    o[7] = crate::sms::zone_octet(q);
+    8
+}
+
+/// Network Daylight Saving Time, 24.008 10.5.3.12, as TLV with IEI 0x49 (3 octets): the `hours` (0 to 2, more taken as
+/// 2) the local time zone holds for daylight saving. Returns the octets written, 0 when they do not fit.
+pub fn daylight_saving(hours: u8, o: &mut [u8]) -> u32 {
+    if o.len() < 3 {
+        return 0;
+    }
+    o[0] = 0x49;
+    o[1] = 1;
+    o[2] = hours.min(2);
+    3
 }
 
 /// BCD semi-octets of an ASCII number into `o` (24.008 10.5.4.7 style: low nibble first, 0xF filler); returns the
@@ -285,6 +337,25 @@ pub fn bcd_decode(o: &[u8], digits: &mut [u8]) -> u32 {
 mod tests {
     use super::*;
 
+    /// The network's time for MM INFORMATION (24.008 10.5.3.8, 10.5.3.9, 10.5.3.12): the zone, the universal time with
+    /// the zone, the daylight saving; each refuses a buffer too short.
+    #[test]
+    fn the_network_s_time() {
+        let mut o = [0u8; 8];
+        assert_eq!(local_time_zone(8, &mut o), 2);
+        assert_eq!(o[..2], [0x46, 0x80]);
+        // 2026-01-01 00:01:05 UTC, the local zone UTC-5
+        assert_eq!(universal_time(9497 * 86400 + 65, -20, &mut o), 8);
+        assert_eq!(o, [0x47, 0x62, 0x10, 0x10, 0x00, 0x10, 0x50, 0x0A]);
+        assert_eq!(daylight_saving(1, &mut o), 3);
+        assert_eq!(o[..3], [0x49, 0x01, 0x01]);
+        assert_eq!(daylight_saving(5, &mut o), 3);
+        assert_eq!(o[2], 2);
+        assert_eq!(local_time_zone(0, &mut o[..1]), 0);
+        assert_eq!(universal_time(0, 0, &mut o[..7]), 0);
+        assert_eq!(daylight_saving(0, &mut o[..2]), 0);
+    }
+
     /// Worked examples: LAIs (24.008 10.5.1.3), a frequency bit map, 23.038's packing example, an IMSI's digits and
     /// BCD.
     #[test]
@@ -307,7 +378,7 @@ mod tests {
         assert_eq!(sep, 10);
         assert_eq!(k, 9); // the size in 23.038's example
         assert_eq!(p[..4], [0xE8, 0x32, 0x9B, 0xFD]);
-        gsm7_unpack(&p, sep, &mut s);
+        gsm7_unpack(&p, 0, sep, &mut s);
         assert_eq!(cstr(&s), b"hellohello");
 
         let imsi_bcd = [0x08u8, 0x09, 0x10, 0x10, 0x10, 0x32, 0x54, 0x76, 0x98];
@@ -388,7 +459,7 @@ mod tests {
         assert_eq!(o[..3], [0x43, 6, 0x85]);
         let mut name = [0u8; 40];
         let septets = u32::from(o[1] - 1) * 8 / 7;
-        gsm7_unpack(&o[3..], septets, &mut name);
+        gsm7_unpack(&o[3..], 0, septets, &mut name);
         assert_eq!(cstr(&name), b"ngfxe");
         assert_eq!(network_name(0x45, b"", &mut o), 0);
         assert_eq!(network_name(0x45, b"x", &mut o[..3]), 0);

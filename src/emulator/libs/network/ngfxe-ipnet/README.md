@@ -3,8 +3,8 @@
 # ngfxe-ipnet
 
 The operator's IP network behind the GGSN: IPv4, UDP, a deterministic TCP, DNS, the operator's gateway over HTTP and
-WAP 1.x with its built-in sites, the MMSC, push-to-talk, the suites offered over the air, the internet port and the
-relay. Layer `world`, `no_std`; the virtual network's GGSN (`ngfxe-vnet`) hands it every packet a phone's PDP context
+WAP 1.x with its built-in sites, the MMSC, push-to-talk, the suites offered over the air, the internet port, the
+relay and the operator's streaming server. Layer `world`, `no_std`; the virtual network's GGSN (`ngfxe-vnet`) hands it every packet a phone's PDP context
 sends, and the session's host side serves what it asks of the internet.
 
 The network is `10.64.0.0/16`, inside the machine, with the gateway at `10.64.0.1`. There a phone finds the
@@ -20,10 +20,48 @@ The network is deterministic: all of it is state, time is the machine's, and not
 source. Its TCP is the crate's own, so a snapshot can hold a connection mid-transfer. The crate docs (`src/lib.rs`)
 map the modules.
 
+## Streaming
+
+With `--net stream=on` the gateway is the operator's streaming server: RTSP on TCP 554 and its one clip in RTP over
+UDP from port 6970 (`src/stream.rs`). Streams come from it alone, never from the internet, and it fetches nothing: a
+phone's request names its maker's description of it (`x-wap-profile`), which the server never asks for. The clip is the
+project's four test patterns one after another (counting pips, arpeggio, glide, keypad tones; 32 s), built-in sounds
+the host gives. It goes in the AMR mode the cell's one packet-data timeslot carries in real time: 4.75 kbit/s at CS-1
+(the default, and the stand-in's only scheme), 7.95 at CS-2, 10.2 at CS-3, 12.2 at CS-4, 20 frames a packet. On the
+6230: Menu > Media > Media player > Go to address, `rtsp://operator`.
+
+The clip is audio alone. The 6230's 05.50 refuses every description that holds an AMR track and an H.263 track: about
+a second after the server answers its DESCRIBE it resets the connection, sends no SETUP and shows nothing, and the
+player then keeps that verdict for the address (Load again sends nothing at all). It takes either track alone. Every
+description tried had `v=0`, `o=- 1 1 IN IP4 10.64.0.1`, `s=ngfxe`, `c=IN IP4 0.0.0.0`, `t=0 0`, `a=control:*` and
+`a=range:npt=0-30.000`, and its AMR track `m=audio 0 RTP/AVP 97`, `a=rtpmap:97 AMR/8000/1`, `a=fmtp:97 octet-align=1`
+and `b=AS:13` unless the row says otherwise. Its video track was `m=video 0 RTP/AVP 96` with `a=rtpmap:96` and its
+control:
+
+| The video track | The audio track | 05.50 |
+|---|---|---|
+| H263-2000, QCIF, the controls absolute, after the audio | AMR | resets, no SETUP |
+| H263-2000, QCIF, `b=AS:40` | AMR | resets, no SETUP |
+| H263-1998, `a=framesize:96 176-144`, `b=AS:20` | AMR | resets, no SETUP |
+| H263-2000, `a=fmtp:96 profile=0;level=10`, `a=framesize:96 128-96`, `b=AS:20` | AMR | resets, no SETUP |
+| H263-2000, no `fmtp`, `b=AS:20` | AMR | resets, no SETUP |
+| H263-1998, `a=framesize:96 128-96`, `b=AS:20` | AMR | resets, no SETUP |
+| H263-2000, `profile=0;level=10`, 128-96, `b=AS:8` | AMR | resets, no SETUP |
+| H263-2000, `profile=0;level=10`, `a=cliprect:0,0,144,176`, 176-144, `a=framerate:10.0`, `b=AS:20` | AMR | resets, no SETUP |
+| H263-1998, `a=fmtp:96 SQCIF=2;QCIF=2`, `b=AS:20` | AMR | resets, no SETUP |
+| H263 (RFC 2190, payload type 34), `b=AS:20` | AMR | resets, no SETUP |
+| H263-2000, `profile=0;level=10`, `b=AS:5` | AMR | resets, no SETUP |
+| H263-2000, `profile=0;level=10`, no `b=AS` | AMR, no `b=AS` | resets, no SETUP |
+| H263-2000, `profile=0;level=10`; only the session's `b=AS:18` | AMR, no `b=AS` | resets, no SETUP |
+| H263-2000, `profile=0;level=10`, `b=AS:5`, after the audio | AMR | resets, no SETUP |
+| H263-2000, `profile=0;level=10`, `b=AS:20`; and `b=AS:30` | none | SETUP, PLAY |
+| none | AMR; and `b=AS:25` | SETUP, PLAY |
+
 ## Sources
 
-Written from the IETF's RFC 791, 792, 768, 9293, 6298, 1035, 9110, 9112, 6265 and 3261, the WAP Forum's WAP-224 (WTP),
-WAP-230 (WSP) and WAP-192 (WBXML), and OMA's MMS encapsulation; the push-to-talk service follows what the 5140's
-client was measured to send [C:run].
+Written from the IETF's RFC 791, 792, 768, 9293, 6298, 1035, 9110, 9112, 6265 and 3261, RFC 2326 (RTSP), 3550 (RTP and
+RTCP), 4566 (SDP) and 4867 (AMR's RTP payload), the WAP Forum's WAP-224 (WTP), WAP-230 (WSP) and WAP-192 (WBXML), and
+OMA's MMS encapsulation; the push-to-talk service follows what the 5140's client was measured to send [C:run], and the
+streaming server what the 6230's player asks [C:run].
 
 Design: [the phone's internet](../../../../../docs/architecture/apps.md#the-phones-internet).

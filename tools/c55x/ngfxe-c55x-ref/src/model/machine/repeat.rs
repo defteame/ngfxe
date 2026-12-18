@@ -25,7 +25,7 @@ impl Reference {
             // an illegal pair (longer than six bytes, or a qualifier after it) still spans both its members' bytes:
             // judged as the pair it is, not by its first byte [S, the core's reading too]
             Packet::Illegal(_) => match self.dec.decode(&bytes) {
-                RawDecode::Insn(a) if !QUALIFIER_ROWS.contains(&a.row.0) => {
+                RawDecode::Insn(a) if !crate::decode::is_qualifier(a.row) => {
                     match self.dec.decode(&bytes[usize::from(a.len)..]) {
                         RawDecode::Insn(b) => (u32::from(a.len) + u32::from(b.len), true),
                         _ => (u32::from(a.len), false),
@@ -82,7 +82,7 @@ impl Reference {
                     if !m.x {
                         continue;
                     }
-                    soft_mmr(&self.cfg, m, &ops[i], pc)?;
+                    soft_mmr(&self.cfg, i == 0, m, &ops[i], pc)?;
                     let mut c = Ctx {
                         cfg: &self.cfg,
                         st: &mid,
@@ -96,6 +96,7 @@ impl Reference {
                     };
                     sem::run(&mut c)?;
                     port_direction(&ops[i], &xlogs[i], pc)?;
+                    soft_mmr_written(&self.cfg, m, &ops[i], &xlogs[i], pc)?;
                 }
                 for l in &xlogs {
                     w.mem.extend(l.mem.iter().copied());

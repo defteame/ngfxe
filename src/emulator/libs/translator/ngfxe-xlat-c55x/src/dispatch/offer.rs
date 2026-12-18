@@ -52,7 +52,8 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         let o = &self.opts;
         self.filter
             .set(o.hot, o.cold, o.front.unit == front::Unit::Cycles, o.min_start);
-        self.filter.away = !self.jobs.is_empty();
+        // makings in flight or a store's records to take in: the translator polls every few offers
+        self.filter.away = !self.jobs.is_empty() || !self.pending.is_empty();
     }
 
     /// **The entry record's refusal** of the offer at (`pc`, `key`), as [`Dispatcher::first_found`] would answer from

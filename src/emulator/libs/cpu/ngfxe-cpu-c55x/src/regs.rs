@@ -85,8 +85,8 @@ impl StackMode {
     /// switches (calls, returns, an interrupt's context, `RETI`) move both, every other write of SP (pushes, pops)
     /// moves SP alone: revision 2's dual 16-bit stack, [`StackMode::DualSlow`] \[D; R: US 6,658,578 §4.15\]. Read as
     /// the 32-bit stack, the firmware's 75-word system stack above its data stack overflows into the data stack under
-    /// an interrupt's pushes, and family A's L1 returns into the middle of code. The slow return is the UPP's reading
-    /// \[S\]: the patent describes both kinds and no code the UPP's builds reach tells them apart. `00` and `01` keep
+    /// an interrupt's pushes, and family A's L1 returns into the middle of code. The slow return is the UPP8M's reading
+    /// \[S\]: the patent describes both kinds and no code that die's builds reach tells them apart. `00` and `01` keep
     /// revision 2's reading \[S\]: no build sets them.
     #[must_use]
     pub const fn of_vector(bits: u8, page: crate::config::PageModel) -> Option<StackMode> {
@@ -97,10 +97,11 @@ impl StackMode {
     }
 
     /// [`StackMode::of_vector`] on a die whose return for the Lead3's `10` is `ret`, as the bus's host states it
-    /// ([`crate::C55xBus::CORE`]). [`crate::VectorReturn::Fast`] reads that `10` as [`StackMode::DualFast`], TIKU's
-    /// \[C:fw, C:run: 05.50's C-DSP calls its RAM test, which ends by zeroing its page 0 from word `0x60` (its own
-    /// stacks among them) and returns: through RETA it goes on, while a return popped from the zeroed stacks lands at
-    /// 0; its A-DSP's task switch saves RETA among a task's context, loads it from the next task's, and returns\].
+    /// ([`crate::C55xBus::vector_return`]). [`crate::VectorReturn::Fast`] reads that `10` as [`StackMode::DualFast`],
+    /// TIKU's \[C:fw, C:run: 05.50's C-DSP calls its RAM test, which ends by zeroing its page 0 from word `0x60` (its
+    /// own stacks among them) and returns: through RETA it goes on, while a return popped from the zeroed stacks lands
+    /// at 0; its A-DSP's task switch saves RETA among a task's context, loads it from the next task's, and returns\],
+    /// and the UPP2M's \[C:fw, C:run: its reset handler copies 16 K words over both stacks from inside a call\].
     #[must_use]
     #[inline(always)]
     pub const fn of_vector_on(

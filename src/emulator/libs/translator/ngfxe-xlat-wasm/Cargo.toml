@@ -12,6 +12,10 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# A coprocessor's operations (the engine's `copr`): their call imported by the modules whose blocks hold one.
+copr = ["ngfxe-xlat/copr"]
+
 [dependencies]
 ngfxe-xlat = { workspace = true }
 # the module encoder (Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT; no_std + alloc without default features)

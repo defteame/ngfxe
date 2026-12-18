@@ -106,7 +106,7 @@ struct Kernel {
 
 fn kernel(image: &[u8]) -> Result<Kernel, Failed> {
     let d = dsp_image(image).map_err(|e| fail(format!("{e}")))?;
-    let program = Program::new(Flash::of(image).map_err(fail)?, &d.boot.sections);
+    let program = Program::of(Flash::of(image).map_err(fail)?, &d.boot);
     let modes = Modes {
         c54cm: false,
         arms: true,
@@ -146,7 +146,7 @@ fn kernel(image: &[u8]) -> Result<Kernel, Failed> {
     // the kernel to its return: RH-20's returns after 107 instructions; the 3100's, which keeps a derotation path per
     // search mode, runs longer before its energy store and AGC test
     let k = walk(k1, 240);
-    let ptr = find(&k, &|t| t.starts_with("MOV *(#") && t.ends_with("), AR4"))
+    let ptr = find(&k, &|t| absolute(t, "AR4"))
         .and_then(|i| between(&k[i], "#", ")"))
         .ok_or_else(|| fail("kernel: no ring pointer"))?;
     let ring = find(&k, &|t| t.ends_with(", BSA45"))
@@ -161,13 +161,20 @@ fn kernel(image: &[u8]) -> Result<Kernel, Failed> {
         ar2.first().ok_or_else(|| fail("kernel: no flag word"))?,
         ar2.get(1).ok_or_else(|| fail("kernel: no energy pointer"))?,
     );
-    let b = find(&k, &|t| t.starts_with("BTSTNOT #1, *AR3")).ok_or_else(|| fail("kernel: no AGC test"))?;
-    let agc = k[..b]
-        .iter()
-        .rev()
-        .find(|t| t.starts_with("MOV #") && t.ends_with(", AR3"))
-        .and_then(|t| between(t, "#", ","))
-        .ok_or_else(|| fail("kernel: no AGC word"))?;
+    // the AGC word's bit 1: tested through AR3 (`MOV #k, AR3` before `BTSTNOT #1, *AR3`), or in place at its absolute
+    // address, `BTST #1, *abs16(#k), TC1` (the 1600's 07.02)
+    let agc = match find(&k, &|t| t.starts_with("BTSTNOT #1, *AR3")) {
+        Some(b) => k[..b]
+            .iter()
+            .rev()
+            .find(|t| t.starts_with("MOV #") && t.ends_with(", AR3"))
+            .and_then(|t| between(t, "#", ",")),
+        None => k
+            .iter()
+            .find(|t| t.starts_with("BTST #1, *abs16(#") || t.starts_with("BTST #1, *(#"))
+            .and_then(|t| between(t, "(#", ")")),
+    }
+    .ok_or_else(|| fail("kernel: no AGC test"))?;
     Ok(Kernel {
         count,
         mode,

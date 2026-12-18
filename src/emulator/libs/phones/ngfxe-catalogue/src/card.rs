@@ -66,8 +66,9 @@ fn fits(board: &Board, want: impl Fn(&Role) -> bool, is: impl Fn(&PartRef) -> bo
 pub(crate) fn has_camera(board: &Board) -> bool {
     fits(
         board,
-        |role| matches!(role, Role::CameraHost),
-        |p| matches!(p, PartRef::CameraHwa(_)),
+        // Some boards connect the sensor directly, others through an accelerator.
+        |role| matches!(role, Role::CameraHost | Role::CameraSensor),
+        |p| matches!(p, PartRef::CameraHwa(_) | PartRef::CameraModule(_)),
     )
 }
 
@@ -169,9 +170,24 @@ mod tests {
     use super::*;
     use crate::CATALOGUE;
 
+    /// On a board whose camera has an accelerator the sensor behind it says nothing more: the card has a camera exactly
+    /// where the accelerator is fitted. Only a board with a sensor and no accelerator point has one by its sensor.
+    #[test]
+    fn a_sensor_counts_where_no_accelerator_could() {
+        for b in CATALOGUE.boards() {
+            let host = |r: &Role| matches!(r, Role::CameraHost);
+            let sensor = |r: &Role| matches!(r, Role::CameraSensor);
+            let accelerator = fits(b, host, |p| matches!(p, PartRef::CameraHwa(_)));
+            let module = fits(b, sensor, |p| matches!(p, PartRef::CameraModule(_)));
+            let has_host = b.nodes.iter().any(|n| n.roles().any(|(_, r)| host(&r)));
+            let card = board_card(b.id).expect("a card");
+            assert_eq!(card.camera, if has_host { accelerator } else { module }, "{}", b.id);
+        }
+    }
+
     /// Every registered board has a card with its die where its node's silicon maps the NOR (`0x01000000` on the UPP, 0
-    /// on TIKU), 16 MiB but on the 8310's and the 3100's 64 Mbit dies (8 MiB), and its display modules, the pinned
-    /// default first.
+    /// on TIKU), 16 MiB but on the 8310's and the 3100's 64 Mbit dies (8 MiB), the 1600's 32 Mbit one (4 MiB) and the
+    /// 2300's 16 Mbit one (2 MiB), and its display modules, the pinned default first.
     #[test]
     fn every_registered_board_has_a_card() {
         let mut n = 0;
@@ -180,8 +196,12 @@ mod tests {
             assert_eq!(c.board_id, b.id);
             assert!(!c.board_title.is_empty() && !c.silicon_id.is_empty() && !c.companion_id.is_empty());
             let base = if b.step_node.id == "tiku" { 0 } else { 0x0100_0000 };
-            let bytes = if b.id == "nhm7-0801" || b.id.starts_with("rh19-") {
+            let bytes = if b.id == "rm4-0532" {
+                0x0020_0000
+            } else if b.id == "nhm7-0801" || b.id.starts_with("rh19-") {
                 0x0080_0000
+            } else if b.id == "rh64-r1" {
+                0x0040_0000
             } else {
                 0x0100_0000
             };

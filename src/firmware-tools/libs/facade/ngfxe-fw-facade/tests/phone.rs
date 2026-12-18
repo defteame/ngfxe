@@ -617,3 +617,140 @@ fn the_structure_covers_every_page() {
     // a file's own bytes have no structure here
     assert!(structure(&s, &f.files[0].path, ByteRange::new(0, 64)).is_empty());
 }
+
+/// The 6230's two memories: a NOR from 0, little-endian, and the NAND its Gallery is in.
+fn little_phone(gallery: &[(&str, &[u8])]) -> (Vec<u8>, Vec<u8>) {
+    use ngfxe_testkit::synth::{little, nand};
+    let files = gallery.iter().map(|(p, b)| fat::FatFile::new(p, b)).collect();
+    let volume = fat::volume(&fat::FatSpec {
+        sectors: 900,
+        per_cluster: 4,
+        files,
+        scattered: false,
+    });
+    let chip = nand::store(&volume, 60);
+    let both = little::image(
+        &PhoneSpec {
+            files: vec![FileSpec::new("Gallery/Graphics/Sun.gif", 0x2_0005, GIF)],
+            ..PhoneSpec::default()
+        },
+        &chip,
+    );
+    (both[..16 << 20].to_vec(), chip)
+}
+
+/// A 6230's NOR and NAND are one phone where both are open, by their names: either's files are the phone's, its Gallery's
+/// nodes in the NAND, its records the NOR's; the hex view of either is told by its own offsets. One open without the other
+/// lists what it holds and says which file to open.
+#[test]
+fn a_nor_and_its_nand_are_one_phone() {
+    let (nor, nand) = little_phone(&[("predefgallery/predefphotos/Zanzibar.jpg", GIF)]);
+    let (other_nor, _) = little_phone(&[]);
+    let s = server(vec![
+        ("a.nor", nor.clone()),
+        ("a.nand", nand.clone()),
+        ("b.nor", other_nor),
+    ]);
+    let top = children(&s, "a.nand");
+    let names: Vec<&str> = top.records.iter().map(|r| r.name.as_str()).collect();
+    assert_eq!(names, ["@cnt"]);
+    let all = files(&s, "a.nor");
+    assert_eq!(
+        (all.path.as_str(), all.nand.as_deref(), all.missing.as_deref()),
+        ("a.nor", Some("a.nand"), None)
+    );
+    assert_eq!(files(&s, "a.nand"), all, "either memory gives the phone");
+    let stores: Vec<(PhoneStore, u32)> = all.stores.iter().map(|s| (s.store, s.files)).collect();
+    assert_eq!(stores, [(PhoneStore::FileManager, 1), (PhoneStore::Fat, 1)]);
+    let photo = all.files.iter().find(|f| f.store == PhoneStore::Fat).unwrap();
+    assert_eq!(photo.path, "a.nand!/@cnt!/predefgallery/predefphotos/Zanzibar.jpg");
+    assert_eq!(read(&s, &photo.path), GIF);
+    // the records are the NOR's, whichever is asked
+    assert_eq!(records(&s, "a.nor").view, "a.nor!/@pmm");
+    assert_eq!(records(&s, "a.nand"), records(&s, "a.nor"));
+    // the NAND's bytes, as its own offsets: a unit's header, a sector and its spare bytes
+    let unit = structure(&s, "a.nand", ByteRange::new(0x2100, 0x2100 + 528 * 2));
+    let words: Vec<String> = unit.iter().map(|x| x.words.join(" / ")).collect();
+    assert!(words.iter().any(|w| w.ends_with("The unit's header")), "{words:?}");
+    assert!(unit.iter().all(|x| x.range.end <= 0x2100 + 528 * 16), "{words:?}");
+    // the NOR alone, and the NAND alone
+    let alone = files(&s, "b.nor");
+    assert_eq!(alone.stores.len(), 1);
+    assert!(
+        alone.missing.as_deref().is_some_and(|m| m.contains("Open b.nand too")),
+        "{:?}",
+        alone.missing
+    );
+    // a phone's folder, exported: its memories side by side
+    let stored = |name: &str, data: Vec<u8>| zip::Entry {
+        name: name.to_owned(),
+        data,
+        method: zip::Method::Stored,
+    };
+    let kept = zip::build(
+        &[
+            stored(
+                "phone.toml",
+                b"name = \"My phone\"
+"
+                .to_vec(),
+            ),
+            stored("media/upp.nor", nor),
+            stored("media/upp.nand", nand.clone()),
+        ],
+        &[],
+    );
+    let s = server(vec![("kept.zip", kept)]);
+    let f = files(&s, "kept.zip!/media/upp.nor");
+    assert_eq!(
+        (f.nand.as_deref(), f.missing.as_deref(), f.files.len()),
+        (Some("kept.zip!/media/upp.nand"), None, 2)
+    );
+    let s = server(vec![("c.nand", nand)]);
+    let gallery = files(&s, "c.nand");
+    assert_eq!((gallery.path.as_str(), gallery.files.len()), ("c.nand", 1));
+    assert!(
+        gallery.missing.as_deref().is_some_and(|m| m.contains("Open c.nor too")),
+        "{:?}",
+        gallery.missing
+    );
+}
+
+/// Two 6230s held against each other: the NOR's blocks and the NAND's, and the files of both.
+#[test]
+fn two_phones_of_two_memories_are_held_against_each_other() {
+    let (a_nor, a_nand) = little_phone(&[("predefgallery/predefphotos/One.jpg", GIF)]);
+    let (b_nor, b_nand) = little_phone(&[
+        ("predefgallery/predefphotos/One.jpg", GIF),
+        ("predefgallery/predefphotos/Two.jpg", GIF),
+    ]);
+    let s = server(vec![
+        ("a.nor", a_nor),
+        ("a.nand", a_nand),
+        ("b.nor", b_nor),
+        ("b.nand", b_nand),
+    ]);
+    let a = ask(
+        &s,
+        Request::Compare {
+            a: "a.nor".into(),
+            b: "b.nand".into(),
+        },
+    );
+    let Body::Compare(c) = ok(&a) else { panic!() };
+    assert_eq!((c.a.as_str(), c.b.as_str(), c.base), ("a.nor", "b.nor", 0));
+    let nand = c.nand.as_ref().unwrap();
+    assert!(!nand.blocks.is_empty() && nand.block == 528 * 16, "{nand:?}");
+    let added: Vec<&str> = c
+        .files
+        .iter()
+        .filter(|f| f.change == Change::Added)
+        .map(|f| f.name.as_str())
+        .collect();
+    assert_eq!(added, ["predefgallery › predefphotos › Two.jpg"]);
+    // a little-endian NOR's map: from 0
+    let a = ask(&s, Request::Die { path: "a.nor".into() });
+    let Body::Die(d) = ok(&a) else { panic!() };
+    assert_eq!(d.base, 0);
+    assert!(d.regions.iter().any(|r| r.kind == ngfxe_fw_proto::die::RegionKind::Pmm));
+}

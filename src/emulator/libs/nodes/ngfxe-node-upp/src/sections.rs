@@ -72,6 +72,7 @@ pub const FLAT: &[(&str, &str)] = &[
     ("rf.helgo", "rf.helgo"),
     ("rf.hagar", "rf.hagar"),
     ("rf.mjoelner", "rf.mjoelner"),
+    ("rf.hugin", "rf.hugin"),
     ("osmo", "osmo"),
     // the network
     ("net", "net"),
@@ -81,6 +82,7 @@ pub const FLAT: &[(&str, &str)] = &[
     ("net.poc", "net.poc"),
     ("net.mms", "net.mms"),
     ("net.relay", "net.relay"),
+    ("net.stream", "net.stream"),
     ("net.air", "net.air"),
     // the instruments and the node's own bindings
     ("polldet", "polldet"),

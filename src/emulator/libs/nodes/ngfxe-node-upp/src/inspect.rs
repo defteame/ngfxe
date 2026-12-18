@@ -26,6 +26,7 @@ use ngfxe_ip_upp::pup::Pup;
 use ngfxe_ip_upp::resetpath::ResetPath;
 use ngfxe_ip_upp::stwire::StWire;
 use ngfxe_ip_upp::uif::Uif;
+use ngfxe_ip_upp::uif::wave::UifWave;
 use ngfxe_part_audio::{Audio, Mic};
 use ngfxe_part_display::Lcd;
 use ngfxe_part_mem::nor::NorAttach;
@@ -375,6 +376,12 @@ impl Devs {
     /// LLE mode's own blocks, mutably.
     pub fn lle_mut(&mut self) -> Option<&mut LleDevs> {
         self.lle.as_deref_mut()
+    }
+
+    /// The codec interface fed by the MCU; `None` on a die whose main processor sends no sound.
+    #[must_use]
+    pub fn wave(&self) -> Option<&UifWave> {
+        self.wave.as_deref()
     }
 }
 

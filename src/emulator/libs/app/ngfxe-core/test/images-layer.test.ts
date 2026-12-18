@@ -101,6 +101,8 @@ interface Quirks {
   stall?: { file: string; at: number; times: number };
   /** The layer's stall time, ms (a test's, short). */
   stallMs?: number;
+  /** The core keeps a die's other media (a family's module). */
+  media?: boolean;
   /** The member's every fetch fails as a browser's does when the network gives up ("Failed to fetch"). */
   memberFails?: boolean;
   /** A `HEAD` (the layer's probe after a failure) gets no answer: only an abort ends it. */
@@ -276,6 +278,7 @@ function rig(quirks: Quirks = {}, edit?: (p: Published) => void): Rig {
     fetch: server(pub.files, quirks, seen),
     partials: () => Promise.resolve(parts),
     ...(quirks.stallMs === undefined ? {} : { stallMs: quirks.stallMs }),
+    ...(quirks.media === undefined ? {} : { media: quirks.media }),
   });
   const send = (command: object, beside: object = {}) =>
     port.onmessage?.({ data: { protocol: PROTOCOL, command, ...beside } } as MessageEvent);
@@ -695,5 +698,200 @@ describe("the ready-made images in the worker", () => {
       kind: "failed",
       why: `\`${ID}\` is not in the registry index: read the registry first`,
     });
+  });
+});
+
+/** The lay a page that offers its phones sends beside `catalog`; its revision is not the factory's (3). */
+const LAYS = [{ procedure: "test-lay", factory: 7, machine_behaviour: 9 }];
+const TWO = "ab12-0200-r7-m9";
+/** Where its files go: the factory's folder, not `r7`. */
+const DIR = "dies/ab12-0200/r3";
+
+/** The rig's server with a registry's index in place of the manifest's: the rig's image, and in a part of their kind a
+ *  die of two media, whose NOR and NAND are `nor` and `nand`. */
+function withTwo(quirks: Quirks = {}): { r: Rig; nor: Uint8Array; nand: Uint8Array } {
+  const nor = die().map((b) => b ^ 0x55);
+  const nand = die().slice(0, 300_000);
+  const blob = (b: Uint8Array) => ({ size: b.length, sha256: sha(b) });
+  const r = rig({ media: true, ...quirks }, (p) => {
+    const enc = (v: unknown) => new TextEncoder().encode(JSON.stringify(v));
+    const gz = (b: Uint8Array) => new Uint8Array(gzipSync(b));
+    const file = (role: string, name: string, b: Uint8Array, of?: Uint8Array) => {
+      p.files.set(`${BASE}${name}`, b);
+      return {
+        role,
+        path: name,
+        ...blob(b),
+        type: of ? "application/gzip" : "application/json",
+        ...(of ? { encoding: "gzip", unpacked: blob(of) } : {}),
+      };
+    };
+    const stampOf = (build: string, factory: number, machine: number, d: Uint8Array, media?: object) =>
+      enc({
+        schema: "ngfxe.factory.stamp/1",
+        build,
+        key: { factory, machine },
+        die: { image: blob(d), ...(media ? { media: [media] } : {}) },
+      });
+    const entry = (id: string, kind: string, build: string, files: object[], data: object) => ({
+      id,
+      kind,
+      title: "Test Phone (AB-12), V 01.00",
+      files,
+      licence: "NOASSERTION",
+      added: "2026-11-04T09:00:00Z",
+      requires: { products: ["AB-12"] },
+      data: {
+        board: "ab12-0100",
+        build,
+        firmware: "01.00",
+        hwid: "0100",
+        model: "Test Phone",
+        product: "AB-12",
+        ...data,
+      },
+    });
+    const one = entry(
+      ID,
+      "flash-image/1",
+      BUILD,
+      [file("image", `${ID}.nor.gz`, p.member, p.die), file("stamp", `${ID}.stamp.json`, stampOf(BUILD, 3, 2, p.die))],
+      { factory: 3, machine_behaviour: 2 },
+    );
+    const two = entry(
+      TWO,
+      "flash-image/2",
+      "ab12-0200",
+      [
+        file("image", `${TWO}.nor.gz`, gz(nor), nor),
+        { ...file("medium", `${TWO}.nand.gz`, gz(nand), nand), name: "final.nand" },
+        file("stamp", `${TWO}.stamp.json`, stampOf("ab12-0200", 7, 9, nor, { slot: "soc.nand", image: blob(nand) })),
+        // a file of a role no reader knows yet, which is not on the server: left out, never asked for
+        { ...file("state", `${TWO}.state.gz`, gz(nand)), optional: true },
+      ],
+      { factory: 7, machine_behaviour: 9, procedure: "test-lay" },
+    );
+    p.files.delete(`${BASE}${TWO}.state.gz`);
+    const part = enc({ schema: "ngfxe.registry.part/1", entries: [two] });
+    const url = `part-${sha(part)}.json`;
+    p.files.set(`${BASE}${url}`, part);
+    p.files.set(
+      `${BASE}registry.json`,
+      enc({
+        schema: "ngfxe.registry/1",
+        name: "a test",
+        updated: "2026-11-04T09:00:00Z",
+        sequence: 1,
+        parts: [{ url, ...blob(part), kinds: ["flash-image/2"] }],
+        entries: [one],
+      }),
+    );
+  });
+  return { r, nor, nand };
+}
+
+async function fetchedTwo(r: Rig, replace = false): Promise<ImageEvent["transfer"]> {
+  const from = r.page.length;
+  r.send({ type: "fetch_image", id: TWO, replace });
+  return (await r.until(endOf(TWO), from)).transfer;
+}
+
+const rowsOf = (c: ImageOffer) => c.groups.flatMap((g) => g.rows);
+const rowOfTwo = (c: ImageOffer) => rowsOf(c).find((x) => x.id === TWO);
+
+describe("an image of two media in the worker", () => {
+  it("is not asked for, offered or mentioned where the page does not offer its phones", async () => {
+    const { r } = withTwo();
+    const c = await listed(r);
+    expect(rowsOf(c).map((x) => x.id)).toEqual([ID]);
+    expect(c.registry?.skipped).toEqual([]);
+    expect(r.seen.some((s) => s.url.includes("part-"))).toBe(false);
+  });
+
+  it("is judged by its lay, downloaded whole into the factory's folder, and its progress is one download's", async () => {
+    const { r, nor, nand } = withTwo();
+    const c = await listed(r, { lays: LAYS });
+    expect(rowOfTwo(c)).toMatchObject({ fits: true, note: null, action: "download", size: nor.length + nand.length });
+    expect(await fetchedTwo(r)).toEqual({ kind: "done", key: `${DIR}/final.nor` });
+    const imp = r.core.find((x) => x.type === "import");
+    expect(imp?.paths, "the other media first, the stamp after the die").toEqual([
+      `${DIR}/final.nand`,
+      `${DIR}/final.nor`,
+      `${DIR}/stamp.json`,
+      `${DIR}/origin`,
+    ]);
+    expect(sha(r.store.get(`${DIR}/final.nor`) ?? new Uint8Array())).toBe(sha(nor));
+    expect(sha(r.store.get(`${DIR}/final.nand`) ?? new Uint8Array())).toBe(sha(nand));
+    const running = r.page.flatMap((e) => (e.type === "image" && e.transfer.kind === "running" ? [e.transfer] : []));
+    const total = rowOfTwo(c)?.download;
+    expect(new Set(running.map((t) => t.total))).toEqual(new Set([total]));
+    const done = running.map((t) => t.done);
+    expect(done).toEqual([...done].sort((a, b) => a - b));
+    expect(done.at(-1)).toBe(total);
+    expect(rowOfTwo(await listed(r, { lays: LAYS }))).toMatchObject({ action: "power_on", key: `${DIR}/final.nor` });
+    expect(
+      r.seen.some((s) => s.url.includes(".state")),
+      "the optional file",
+    ).toBe(false);
+    for (const n of ["nor", "nand"]) {
+      expect((await r.parts.open(`dies/.partial/${TWO}.${n}.gz.part`)).size(), `${n}'s part is gone`).toBe(0);
+    }
+  });
+
+  it("never replaces the person's own image unasked, and fetches half an install again without asking", async () => {
+    const { r, nor, nand } = withTwo();
+    const own = { nor: new Uint8Array(nor.length).fill(1), nand: new Uint8Array(nand.length).fill(2) };
+    r.store.set(`${DIR}/final.nor`, own.nor);
+    r.store.set(`${DIR}/final.nand`, own.nand);
+    expect(rowOfTwo(await listed(r, { lays: LAYS }))).toMatchObject({ action: "replace", key: null });
+    expect(await fetchedTwo(r)).toEqual({
+      kind: "failed",
+      why: "storage holds another flash image of ab12-0200: replace it to download this one",
+    });
+    expect([r.store.get(`${DIR}/final.nor`), r.store.get(`${DIR}/final.nand`)]).toEqual([own.nor, own.nand]);
+    expect(
+      r.seen.some((s) => s.url.endsWith(".gz")),
+      "nothing came",
+    ).toBe(false);
+    expect(await fetchedTwo(r, true)).toMatchObject({ kind: "done" });
+    expect(r.store.get(`${DIR}/final.nand`)).toEqual(nand);
+    // its own NOR, the NAND wrong and then gone
+    for (const half of [own.nand, undefined]) {
+      if (half) r.store.set(`${DIR}/final.nand`, half);
+      else r.store.delete(`${DIR}/final.nand`);
+      expect(rowOfTwo(await listed(r, { lays: LAYS }))).toMatchObject({ action: "download", key: null });
+      expect(await fetchedTwo(r)).toMatchObject({ kind: "done" });
+      expect(r.store.get(`${DIR}/final.nand`)).toEqual(nand);
+    }
+  });
+
+  it("installs nothing when one medium fails its check, and keeps the other's part for the next try", async () => {
+    const { r } = withTwo();
+    await listed(r, { lays: LAYS });
+    const at = `${BASE}${TWO}.nand.gz`;
+    const good = r.pub.files.get(at) ?? new Uint8Array();
+    r.pub.files.set(
+      at,
+      good.map((b, i) => (i === 40 ? b ^ 1 : b)),
+    );
+    const end = await fetchedTwo(r);
+    expect(end.kind === "failed" ? end.why : "").toMatch(
+      /^the other medium's file's SHA-256 is .* \(nothing was installed\)$/,
+    );
+    expect([...r.store.keys()]).toEqual([]);
+    r.pub.files.set(at, good);
+    const from = r.seen.length;
+    expect(await fetchedTwo(r)).toMatchObject({ kind: "done" });
+    expect(
+      r.seen.slice(from).some((s) => s.url.endsWith(".nor.gz")),
+      "the NOR had come",
+    ).toBe(false);
+  });
+
+  it("is refused before anything comes by a core that keeps no other media", async () => {
+    const { r } = withTwo({ media: false });
+    await listed(r, { lays: LAYS });
+    expect(await fetchedTwo(r)).toMatchObject({ kind: "failed" });
+    expect(r.seen.some((s) => s.url.endsWith(".gz"))).toBe(false);
   });
 });

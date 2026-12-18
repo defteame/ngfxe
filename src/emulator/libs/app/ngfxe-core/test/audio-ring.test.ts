@@ -8,6 +8,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { setSinkQueue } from "../src/audio.ts";
 import { AUDIO_QUEUE_MAX_MS, CAPACITY, IN_RATE, TARGET } from "../src/audio-ring.ts";
 
 describe("the sound's ring", () => {
@@ -24,5 +25,24 @@ describe("the sound's ring", () => {
     expect(worklet).toMatch(/maxValue: AUDIO_QUEUE_MAX_MS \/ 1000/);
     expect(worklet).toMatch(/from "\.\/audio-ring\.ts"/);
     expect(worklet).not.toMatch(/const CAPACITY =/);
+  });
+});
+
+describe("a change of queue", () => {
+  it("clears adaptive mode and a run's key floor when the page selects a fixed length or off", () => {
+    for (const ms of [1500, 0]) {
+      const values = new Map<string, number>();
+      const parameters = new Map(
+        ["queue", "floor", "adaptive"].map((name) => [
+          name,
+          { setValueAtTime: (value: number) => values.set(name, value) },
+        ]),
+      );
+      const node = { context: { currentTime: 0 }, parameters } as unknown as AudioWorkletNode;
+      setSinkQueue(node, 1500, 250, true);
+      expect(Object.fromEntries(values)).toEqual({ queue: 1.5, floor: 0.25, adaptive: 1 });
+      setSinkQueue(node, ms);
+      expect(Object.fromEntries(values)).toEqual({ queue: ms / 1000, floor: TARGET / IN_RATE, adaptive: 0 });
+    }
   });
 });

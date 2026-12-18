@@ -63,7 +63,8 @@ pub struct Cadences {
     pub links: bool,
     /// A scenario is loaded, running or ended: the 262,144-step poll (item 17d).
     pub scenario: bool,
-    /// An interactive session: its 1/60 s frame (item 17e).
+    /// An interactive session: its 1/60 s frame (item 17e): while the phone is off each iteration of the off branch
+    /// jumps a frame at most and the session waits for the power key; while on, only its countdown, kept on its grid.
     pub window: bool,
     /// An FBUS script: its 256-step pump (item 17f).
     pub fbus_script: bool,

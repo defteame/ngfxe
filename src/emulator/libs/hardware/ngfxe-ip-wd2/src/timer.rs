@@ -9,16 +9,19 @@
 //!
 //! The firmware \[C:fw: the 6230's 05.50\]:
 //!
-//! - Timer4 serves a queue of one-shot deadlines, not a periodic tick (the operating system's tick is the CTSI's
-//!   \[C:run\]). It is armed with `MODE ← 1`, `PRESCALER ← 0`, `COUNT ← n` when the queue stops being empty and
+//! - Timer4 serves a queue of deadlines, not the operating system's tick (that is the CTSI's \[C:run\]). An entry is
+//!   one-shot or periodic: the media player's clock is a 20 ms one \[C:fw: its callers at `0x13F1E0` and `0x13F25C`;
+//!   C:run\]. The counter is armed with `MODE ← 1`, `PRESCALER ← 0`, `COUNT ← n` when the queue stops being empty and
 //!   stopped with `MODE ← 0` when it empties. An earlier deadline reads `COUNT` as `r` and writes `DELTA ← n − r`; each
 //!   expiry writes the next interval to `DELTA`.
 //! - Timer0–3 and the RTCs go through the image's timer table (a number, the base, the count's mask, the largest
 //!   prescaler, the clock). The prescaler is `⌊t / max⌋` when the wanted count is too large, and the count then
 //!   `t / (p + 1)`. `MODE ← 1` runs and `0` stops; `COUNT` is read back for the time left.
-//! - Timer4's handler is registered on interrupt id `0x47E`, the IRQ controller's bank 0 bit 7, at the dispatcher's
-//!   priority slot 58 \[C:fw: its own registration\]. The table's numbers beside it, 54–57 for Timer0–3 and 59–60 for
-//!   the RTCs, are read as slots too; the lines they stand for are unread \[D\].
+//! - Timer4's handler (`0x5F4`) is registered on interrupt id `0x47E`, the IRQ controller's bank 0 bit 7, at the
+//!   dispatcher's priority slot 58 \[C:fw: its own registration\]. The table's numbers beside it, 54–57 for Timer0–3
+//!   and 59–60 for the RTCs, are read as slots too; the lines they stand for are unread \[D\]. The handler acknowledges
+//!   nothing at the controller: at a zero it writes `DELTA` while its queue holds an entry, and when the queue empties
+//!   it disables the source and stops the counter.
 //!
 //! The model:
 //!
@@ -29,11 +32,14 @@
 //! - `DELTA` adds to the count modulo the count's width, keeping the phase \[D: the tick's `DELTA ← n − r` after
 //!   reading `r` makes the count `n`, and the interval it adds at each expiry keeps the schedule clear of the handler's
 //!   latency\]. It reads 0.
-//! - Reaching zero raises the counter's interrupt, a command to the interrupt fabric, which latches it; the block keeps
-//!   no pending bit (`STATE` is never read) \[S\]. The count runs on, wrapping to `2^width − 1` \[D: an interval added
-//!   at expiry keeps the schedule only if the count went on counting through the handler's latency; no code reads the
-//!   count between the zero and the add, so the wrap is inferred\]. It raises at `1 → 0` \[S\], one count before the
-//!   other choice, `0 → 2^width − 1`.
+//! - Reaching zero raises the counter's line, which stays high until the count is set again: a write of `COUNT` or
+//!   `DELTA` lowers it \[D: Timer4's handler, which acknowledges nothing, re-arms with `DELTA`; a request latched until
+//!   an acknowledge would take the core into the handler again at once, and a periodic entry would keep it there\]. A
+//!   stop leaves the line as it is: the source is disabled first \[S\]. The block keeps no pending bit (`STATE` is
+//!   never read) \[S\]. The count runs on, wrapping to `2^width − 1` \[D: an interval added at expiry keeps the
+//!   schedule only if the count went on counting through the handler's latency; no code reads the count between the
+//!   zero and the add, so the wrap is inferred\]. It raises at `1 → 0` \[S\], one count before the other choice,
+//!   `0 → 2^width − 1`.
 //! - `PRESCALER` keeps its low [`CounterConfig::prescaler_bits`] \[D: the timer table's largest prescaler, `0xFFF` for
 //!   the timers, `0x3FF` for the RTCs\]. `ID`, `STATE` and `PERIOD`, which nothing reads or writes, are latches \[U\].
 //!
@@ -363,6 +369,7 @@ impl Counter {
         } else {
             self.at_epoch = count & self.mask();
         }
+        self.rearmed(fx);
     }
 
     fn wr_delta(&mut self, a: &Access, fx: &mut Effects, v: u32) {
@@ -376,6 +383,14 @@ impl Counter {
             let k = self.counts_by(a.time);
             let now = self.count_at(a.time);
             self.next_zero = k + self.to_zero(now);
+        }
+        self.rearmed(fx);
+    }
+
+    /// The count set again (`COUNT`, `DELTA`): the line a zero raised falls.
+    fn rearmed(&self, fx: &mut Effects) {
+        if let Some(net) = self.irq {
+            fx.lower(net);
         }
     }
 

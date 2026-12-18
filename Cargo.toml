@@ -22,7 +22,7 @@ exclude = [
 ]
 
 [workspace.package]
-version = "0.4.5"                                # lockstep (`docs/decisions.md#versioning`)
+version = "0.4.6"                                # lockstep (`docs/decisions.md#versioning`)
 edition = "2024"
 rust-version = "1.96"                            # Cranelift 0.136's minimum (the DSP translator's native executor)
 license = "MPL-2.0"                              # `docs/decisions.md#licence`
@@ -34,6 +34,7 @@ publish = false                                  # nothing goes to crates.io
 # (`cargo xtask check-homes`).
 # ---- internal ----
 ngfxe-bytes = { path = "src/shared/libs/base/ngfxe-bytes" }
+ngfxe-card = { path = "src/shared/libs/base/ngfxe-card" }
 ngfxe-digest = { path = "src/shared/libs/base/ngfxe-digest" }
 ngfxe-catalog-facts = { path = "src/product-catalog/libs/facts/ngfxe-catalog-facts" }
 ngfxe-jpeg = { path = "src/shared/libs/base/ngfxe-jpeg" }
@@ -41,6 +42,7 @@ ngfxe-media = { path = "src/shared/libs/base/ngfxe-media" }
 ngfxe-media-image = { path = "src/shared/libs/base/ngfxe-media-image" }
 ngfxe-signing = { path = "src/shared/libs/base/ngfxe-signing" }
 ngfxe-zip = { path = "src/shared/libs/base/ngfxe-zip" }
+ngfxe-yaml = { path = "src/shared/libs/base/ngfxe-yaml" }
 ngfxe-pc = { path = "src/emulator/libs/wire/ngfxe-pc" }
 ngfxe-sounds = { path = "src/emulator/libs/sound/ngfxe-sounds" }
 ngfxe-fw-core = { path = "src/firmware-tools/libs/foundation/ngfxe-fw-core" }

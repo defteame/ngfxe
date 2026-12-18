@@ -151,13 +151,13 @@ export function FilePreview({
             >
               <ChevronRightIcon />
             </Button>
-            {f.deletes && file.held !== undefined ? (
+            {f.deletable(file) ? (
               <Tip tip="Delete…">
                 <Button
                   variant="ghost"
                   size="icon"
                   aria-label="Delete…"
-                  disabled={f.busy !== null}
+                  disabled={f.busy !== null || f.cardBusy}
                   data-delete-shown=""
                   onClick={() => {
                     setAsked([file]);
@@ -183,7 +183,7 @@ export function FilePreview({
       }
       footer={
         <Button
-          disabled={f.busy !== null && !saving}
+          disabled={(f.busy !== null && !saving) || f.cardBusy}
           loading={saving}
           data-save-shown=""
           onClick={() => {

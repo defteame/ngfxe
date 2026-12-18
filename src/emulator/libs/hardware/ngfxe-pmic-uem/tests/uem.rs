@@ -4,8 +4,9 @@
 //! no ARM core, no firmware, no board data. Every test that drives a UEM ends with the section round trip
 //! (`Bench::round_trip_at_end`).
 //!
-//! The parts in `uem/` hold the tests by subject (`adc::test_uem_adc`); `uemek` tests the UEMEK, and `ueme` the 6230's
-//! UEME on the UEMEK's model. This file holds the call sites and `purx_at` they share.
+//! The parts in `uem/` hold the tests by subject (`adc::test_uem_adc`); `uemek` tests the UEMEK, `ueme` the 6230's
+//! UEME on the UEMEK's model, and `uemclite` the 1600's UEMCLite. This file holds the call sites and `purx_at` they
+//! share.
 
 #[path = "uem/adc.rs"]
 mod adc;
@@ -20,6 +21,8 @@ mod power;
 #[path = "uem/registers.rs"]
 mod registers;
 mod support;
+#[path = "uem/uemclite.rs"]
+mod uemclite;
 #[path = "uem/ueme.rs"]
 mod ueme;
 #[path = "uem/uemek.rs"]

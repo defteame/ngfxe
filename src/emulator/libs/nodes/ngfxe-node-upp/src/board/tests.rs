@@ -297,13 +297,13 @@ fn an_unanswered_companion_is_refused() {
 #[test]
 fn a_die_with_no_revision_row_is_refused() {
     let (b, n, s, c) = base();
-    let other = leak(SiliconRev { id: "upp2m-v2.0", ..*s });
+    let other = leak(SiliconRev { id: "upp4m-v3.0", ..*s });
     let e = board_facts(b, n, other, c).unwrap_err();
     assert_eq!(
         (e.what, e.why.as_str()),
         (
             "the die's block revision",
-            "silicon upp2m-v2.0 has no block revision in this node crate"
+            "silicon upp4m-v3.0 has no block revision in this node crate"
         )
     );
 }

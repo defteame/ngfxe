@@ -136,13 +136,18 @@ fn runs_java(b: &TestBuild) -> bool {
         .is_some_and(|c| c.java.profile.value().is_some_and(|p| p.starts_with("MIDP")))
 }
 
-/// The cells of `b`: on each DSP it offers, each scenario of [`CELLS`] it runs, with the cell's name.
-fn cells(b: &TestBuild) -> Vec<(String, &'static str, &'static str)> {
+/// The cells of `b`: on each DSP it offers, each scenario of [`CELLS`] it runs, with the cell's name. A scenario whose
+/// builds leave `b` out (`without`: a phone with no browser) has no cell on it.
+fn cells(b: &TestBuild, d: Option<&defs::Defs>) -> Vec<(String, &'static str, &'static str)> {
     let java = runs_java(b);
+    let runs = |name: &str| {
+        d.and_then(|d| d.scenario(name))
+            .is_none_or(|s| s.builds.iter().any(|x| x == b.id))
+    };
     let mut out = Vec::new();
     for dsp in offered(b) {
         for (scenario, what, needs_java) in CELLS {
-            if java || !needs_java {
+            if (java || !needs_java) && runs(scenario) {
                 out.push((dsp.clone(), scenario, what));
             }
         }
@@ -191,7 +196,7 @@ fn every_product_has_its_cells(c: &mut Checks) -> Result<(), Failed> {
     }
     for b in &builds {
         c.ok(&format!("{}: a DSP to run on", b.id), !offered(b).is_empty())?;
-        for (dsp, name, cell) in cells(b) {
+        for (dsp, name, cell) in cells(b, Some(&d)) {
             let s = d.scenario(name).ok_or_else(|| fail(format!("no scenario {name}")))?;
             c.eq(&format!("{name}: the row runs it"), s.row.as_deref(), Some("internet"))?;
             // a pending cell is listed with why, and holds no goldens or end yet
@@ -440,7 +445,7 @@ fn main() {
     let unoptimised = profile().filter(|p| !PROFILES.contains(&p.as_str()));
     for b in row_builds().into_iter().filter(|b| chosen.has(b.id)) {
         let build = b.id;
-        for (dsp, scenario, what) in cells(&b) {
+        for (dsp, scenario, what) in cells(&b, d.as_ref().ok()) {
             let name = format!("internet_row {dsp} {build} {what}");
             // pending on this build: listed with why, not run
             let pending = d

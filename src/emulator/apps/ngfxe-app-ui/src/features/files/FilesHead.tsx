@@ -74,7 +74,24 @@ function Refresh({ f }: { f: Files }) {
 /** Beside a phone the head is narrow: its buttons have their words alone there, so that they and a place's name are whole. */
 const WORDS = "@max-sm:[&_svg]:hidden";
 /** A place's name, smaller in the narrowest one (under a finger, where the buttons are large). */
-const NAME = "min-w-0 truncate font-heading text-section-title font-semibold @max-[19.5rem]:text-body";
+const NAME = "min-w-0 font-heading text-section-title font-semibold @max-[19.5rem]:text-body";
+
+/** A place's name in its heading, whole: a folder of the memory card's by its path (`Memory card › Music files`), the
+ *  card's part on a line of its own where the two do not fit on one; any other on one line, cut where it must be. */
+function Heading({ name }: { name: string }) {
+  const at = name.lastIndexOf(" › ");
+  if (at < 0)
+    return (
+      <h3 className={cn(NAME, "truncate")} title={name}>
+        {name}
+      </h3>
+    );
+  return (
+    <h3 className={cn(NAME, "wrap-break-word")} title={name} data-files-path="">
+      <span className="whitespace-nowrap">{name.slice(0, at + 2)}</span> <span>{name.slice(at + 3)}</span>
+    </h3>
+  );
+}
 
 export function FilesHead({ f }: { f: Files }) {
   const store = useAppStore();
@@ -125,9 +142,7 @@ export function FilesHead({ f }: { f: Files }) {
         >
           <ChevronLeftIcon />
         </Button>
-        <h3 className={NAME} title={nameAt(f, f.place)}>
-          {nameAt(f, f.place)}
-        </h3>
+        <Heading name={nameAt(f, f.place)} />
         {came ? (
           <span className="shrink-0 pl-1">
             <MarkBadges marks={["prebuilt"]} />

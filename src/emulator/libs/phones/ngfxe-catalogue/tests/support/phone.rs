@@ -103,6 +103,7 @@ pub(crate) static PINS: BuildPins = BuildPins {
         sha256: "0303030303030303030303030303030303030303030303030303030303030303",
     }),
     board: &XX4JX_1040,
+    settings: Fact::d(&[], "ngfxe:synthetic"),
     ev: Ev::c("a test's"),
 };
 

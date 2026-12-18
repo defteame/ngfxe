@@ -16,11 +16,12 @@ const FAMILY = FAMILIES[0]?.name ?? "";
 const TABLE = FAMILIES[0]?.table ?? { models: [], forms: [] };
 const PRODUCT = TABLE.models[0]?.product ?? "";
 const BUILD = TABLE.models[0]?.builds[0]?.build ?? "";
+const BOARD = TABLE.models[0]?.revisions[0]?.board ?? "";
 
 const image = (key: string, product: string, build: string): ImageCard =>
   ({ key, product, build, model: "", why: product === "" ? "cannot run" : null }) as unknown as ImageCard;
-const phone = (key: string, product: string, img: string | null): PhoneCard =>
-  ({ key, product, image: img, name: key, model: "" }) as unknown as PhoneCard;
+const phone = (key: string, product: string, img: string | null, board = ""): PhoneCard =>
+  ({ key, product, image: img, name: key, model: "", board }) as unknown as PhoneCard;
 const lib = (images: ImageCard[], phones: PhoneCard[]): Library => ({ images, phones }) as unknown as Library;
 
 describe("the families of models still being brought up", () => {
@@ -54,6 +55,18 @@ describe("the families of models still being brought up", () => {
     expect(offers(today, "RH-20")).toBe(true);
     expect(offers(null, PRODUCT)).toBe(false);
     expect(offers(null, "RH-20")).toBe(true);
+  });
+
+  it("find a phone brought in by the board it was made as, its image not here", () => {
+    expect(BOARD).not.toBe("");
+    // as today's core lists it: no model, no image here, the board its record names
+    const brought = lib([], [phone("phone:b", "", null, BOARD)]);
+    expect(familyHeld(brought, FAMILY)).toBe(true);
+    expect(familyOfPhone(brought, "phone:b", [FAMILY])).toBe(FAMILY);
+    expect(familyOfPhone(brought, "phone:b", [])).toBeNull();
+    const today = lib([], [phone("phone:t", "", null, "rh20-0901")]);
+    expect(familyHeld(today, FAMILY)).toBe(false);
+    expect(familyOfPhone(today, "phone:t", [FAMILY])).toBeNull();
   });
 
   it("word the family by its model's name", () => {

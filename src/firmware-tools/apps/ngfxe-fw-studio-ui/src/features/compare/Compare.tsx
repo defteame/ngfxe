@@ -23,8 +23,7 @@ import type { StudioStore } from "../../store/store";
 import { Waiting } from "../views";
 import { Pair } from "./Pair";
 
-/** The flash's first address, and its erase block. */
-const FLASH = 0x0100_0000;
+/** The NOR's erase block. */
 const BLOCK = 0x1_0000;
 
 const TONE: Record<Change, "success" | "destructive" | "warning"> = {
@@ -40,35 +39,75 @@ interface Opened {
   b: string | null;
 }
 
-/** The erase blocks in the flash's order, those that differ marked; one opens in the hex view of the second image. */
-function Blocks({ store, c }: { store: StudioStore; c: PhoneCompare }) {
-  const differ = new Set(c.blocks);
+/** A memory's erase blocks as the second image has them: its node, the first block's address, a block's bytes. */
+interface Memory {
+  path: string;
+  base: number;
+  block: number;
+  blocks: readonly number[];
+  of: number;
+}
+
+/** A strip's most cells: a memory of more blocks has a few to a cell. */
+const CELLS = 256;
+
+/** The erase blocks in the flash's order, those that differ marked, a few to a cell in a large memory; one opens in the hex
+ *  view of the second image, at the first block of the cell that differs. */
+function Blocks({ store, m, what }: { store: StudioStore; m: Memory; what: string }) {
+  const differ = new Set(m.blocks);
+  const per = Math.max(1, Math.ceil(m.of / CELLS));
   return (
     <div
       role="group"
-      aria-label={`${c.blocks.length} of ${c.of_blocks} blocks differ`}
-      className="flex h-5 w-full gap-px overflow-hidden rounded-sm ring-1 ring-border"
+      aria-label={`${m.blocks.length} of ${m.of} ${what} differ`}
+      className="flex h-5 w-full min-w-0 gap-px overflow-hidden rounded-sm ring-1 ring-border"
     >
-      {Array.from({ length: c.of_blocks }, (_, i) => {
-        const at = hex8(FLASH + i * BLOCK);
-        return differ.has(i) ? (
+      {Array.from({ length: Math.ceil(m.of / per) }, (_, k) => {
+        const held = Array.from({ length: Math.min(per, m.of - k * per) }, (_, j) => k * per + j);
+        const first = held.find((i) => differ.has(i));
+        if (first === undefined) return <span key={k} className="min-w-0 flex-1 bg-secondary" />;
+        const at = hex8(m.base + first * m.block);
+        const n = held.filter((i) => differ.has(i)).length;
+        const from = hex8(m.base + k * per * m.block);
+        return (
           <button
-            key={i}
+            key={k}
             type="button"
             tabIndex={-1}
-            title={`The block at ${at} differs`}
+            title={per === 1 ? `The block at ${at} differs` : `${n} of the ${per} blocks from ${from} differ`}
             aria-label={`The block at ${at}`}
             className="min-w-0 flex-1 bg-warning hover:bg-foreground"
             onClick={() => {
-              store.getState().send({ type: "select", path: c.b, region: null });
+              store.getState().send({ type: "select", path: m.path, region: null });
               store.getState().send({ type: "hex_goto", text: at });
               store.getState().setTab("hex");
             }}
           />
-        ) : (
-          <span key={i} className="min-w-0 flex-1 bg-secondary" />
         );
       })}
+    </div>
+  );
+}
+
+/** The NOR's blocks, and of phones with a NAND its blocks under them, each strip named. */
+function MemoryBlocks({ store, c }: { store: StudioStore; c: PhoneCompare }) {
+  const nor: Memory = { path: c.b, base: c.base, block: BLOCK, blocks: c.blocks, of: c.of_blocks };
+  const nand = c.nand ?? null;
+  if (nand === null) return <Blocks store={store} m={nor} what="blocks" />;
+  const strip = (name: string, m: Memory, what: string) => (
+    <div className="flex items-center gap-3">
+      <span className="w-12 shrink-0 text-note text-muted-foreground">{name}</span>
+      <Blocks store={store} m={m} what={what} />
+    </div>
+  );
+  return (
+    <div className="flex flex-col gap-1.5">
+      {strip("NOR", nor, "NOR blocks")}
+      {strip(
+        "NAND",
+        { path: nand.b, base: 0, block: nand.block, blocks: nand.blocks, of: nand.of_blocks },
+        "NAND blocks",
+      )}
     </div>
   );
 }
@@ -238,7 +277,7 @@ function Report({ store, c }: { store: StudioStore; c: PhoneCompare }) {
       {c.same_firmware ? null : (
         <Callout variant="warning">The images hold different firmware: most of what differs is the firmware's.</Callout>
       )}
-      <Blocks store={store} c={c} />
+      <MemoryBlocks store={store} c={c} />
       <section aria-label="Files" className="flex flex-col gap-2">
         <Heading>Files</Heading>
         {c.files.length === 0 ? (

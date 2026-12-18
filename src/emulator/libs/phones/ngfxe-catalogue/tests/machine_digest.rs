@@ -18,7 +18,7 @@
 use ngfxe_catalogue::{
     CATALOGUE, Catalogue, FirmwareIdentity, is_reference, machine_config_id, machine_digest, pinned_digest,
 };
-use ngfxe_desc::companion::uem::UemSetup;
+use ngfxe_desc::companion::uem::{SoundOutput, UemSetup, VolumeRef};
 use ngfxe_desc::digest::{DigestRecord, DigestWriter, FORMAT, Sink, encode};
 use ngfxe_desc::media::MediaSlot;
 use ngfxe_desc::soc::tiku::TikuRevFacts;
@@ -293,9 +293,12 @@ fn redoc_upp(f: &UppRevFacts) -> UppRevFacts {
         genio_float_level: redoc(f.genio_float_level),
         testif_lines: redoc(f.testif_lines),
         boot_rom_thumb_return: f.boot_rom_thumb_return.map(redoc),
+        boot_rom_status: f.boot_rom_status.map(redoc),
         timer_start_on_reload: f.timer_start_on_reload.map(redoc),
         codec_enabled_at_reset: f.codec_enabled_at_reset.map(redoc),
         api_ram_bytes: f.api_ram_bytes.map(redoc),
+        dsp_fast_return: f.dsp_fast_return.map(redoc),
+        mcu_sound: f.mcu_sound.map(redoc),
     }
 }
 
@@ -483,6 +486,44 @@ fn a_board_s_buzzer_moves_no_digest() {
                 ..*b
             };
             assert_eq!(machine_digest(&c), machine_digest(b), "{}: {}", b.id, buzzer.is_some());
+            assert_eq!(machine_config_id(&c), machine_config_id(b), "{}", b.id);
+        }
+    }
+}
+
+/// A board's volume references are how loud its sounds play (`ngfxe_desc::companion::uem::VolumeRef`): every registered
+/// board keeps its digest without them and with others, so recording them makes none of its dies or snapshots out of
+/// date.
+#[test]
+fn a_board_s_volume_references_move_no_digest() {
+    static OTHERS: [VolumeRef; 1] = [VolumeRef {
+        name: "key tones",
+        output: SoundOutput::Ear,
+        mic: Fact::c(false, "ngfxe:test"),
+        code: Fact::c(3, "ngfxe:test"),
+    }];
+    let with = |c: &Companion, volume: &'static [VolumeRef]| match c.setup {
+        CompanionSetup::Uem(s) => Companion {
+            setup: CompanionSetup::Uem(leak(UemSetup { volume, ..*s })),
+            ..*c
+        },
+        CompanionSetup::Unrecorded(_) => *c,
+    };
+    for b in CATALOGUE.boards() {
+        for volume in [&[][..], &OTHERS[..]] {
+            let n = b.step_node;
+            let node: &'static Node = leak(Node {
+                companions: leak_all(n.companions.iter().map(|c| with(c, volume)).collect()),
+                ..*n
+            });
+            let same = |of: &'static Node| if core::ptr::eq(of, n) { node } else { of };
+            let c = Board {
+                step_node: node,
+                ui_node: same(b.ui_node),
+                nodes: leak_all(b.nodes.iter().map(|&of| same(of)).collect()),
+                ..*b
+            };
+            assert_eq!(machine_digest(&c), machine_digest(b), "{}: {}", b.id, volume.len());
             assert_eq!(machine_config_id(&c), machine_config_id(b), "{}", b.id);
         }
     }

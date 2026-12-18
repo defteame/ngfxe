@@ -223,6 +223,8 @@ pub(crate) enum Sec {
     Uif,
     /// The UIF port lines that keys ground, on a board with such a key.
     UifLines,
+    /// The codec interface fed by the MCU, on a die whose main processor sends sound.
+    UifWave,
     Pup,
     Stwire,
     Simif,
@@ -584,10 +586,19 @@ impl UppNode {
         self.sounds_tick();
     }
 
-    /// The mixer rendered to `now`, each block handed to `sink`.
+    /// The mixer rendered to `now`, each block handed to `sink`. With the stand-in, its two sources are first set to the
+    /// volume the phone's writes select now (`crate::sounds::volume_q16`): its tones last while the phone moves the
+    /// volume, so they follow it in the mix, 10 ms at a time. In LLE mode the codec's clips carry the volume
+    /// (`crate::lle`).
     pub fn audio_render(&mut self, sink: impl FnMut(&[i16])) {
         let now = self.fab.cx.now;
-        self.fab.d.audio.render(now, sink);
+        let d = &mut self.fab.d;
+        if d.dsp.hle().is_some() {
+            let gain = crate::sounds::volume_q16(d);
+            d.audio.set_gain(crate::build::DSP_SOURCE, gain);
+            d.audio.set_gain(crate::build::MIDI_SOURCE, gain);
+        }
+        d.audio.render(now, sink);
     }
 
     // --- power -----------------------------------------------------------------------------------------------------

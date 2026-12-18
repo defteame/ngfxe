@@ -26,18 +26,27 @@ function hasFiles(e: DragEvent): boolean {
   return e.dataTransfer?.types.includes("Files") === true;
 }
 
-/** Files dragged over the page: what the drop will do is said while they are over it (`dropWords`, from what the
- *  browser tells of them before the drop). Dropped anywhere, each goes by what it holds, not where it lands
- *  (`../model/input/dropRoute.ts`): content to the running phone's install queue, firmware (folders walked) to the list
- *  of phones. A host whose window takes the drop itself (the desktop's shell: the page sees no drag) says what the
- *  dragged files hold (the core's `drag`), and the same words show; it is told the folder of the phone's that Phone content
- *  shows, so that what is dropped goes there as it does here. */
+/** The overlay previews where a file will go. Phones that accept content take the whole drop except
+ *  skins. Otherwise firmware can still go to the library. The desktop shell reports what it sees via
+ *  the core's `drag` event and receives the folder currently open in Phone content. */
 export function useDrop(store: AppStore, core: Core): DropWords | null {
   const [over, setOver] = useState<DropWords | null>(null);
   useEffect(
     () =>
       core.on("drag", (guess) => {
         setOver(guess === null ? null : dropWords(store.getState(), guess, folderShown(store.getState())));
+      }),
+    [store, core],
+  );
+  // what the host's window was given while a folder of the memory card is shown: the host holds it, and the card takes it
+  useEffect(
+    () =>
+      core.on("cardFiles", ({ folder }) => {
+        const s = store.getState();
+        const shown = folderShown(s);
+        const to =
+          shown?.held.card === true && shown.held.words === folder.words ? shown : { folder: [], held: folder };
+        void s.addToCard("", to, undefined, true);
       }),
     [store, core],
   );
@@ -104,7 +113,8 @@ export function useDrop(store: AppStore, core: Core): DropWords | null {
           return;
         }
       }
-      void planDrop(entries, loose).then((plan) => {
+      // on a running phone's view everything is the phone's content: nothing goes to the list of phones
+      void planDrop(entries, loose, { toPhone: s.phone?.face.abilities.content === true }).then((plan) => {
         store.getState().dropFiles(plan);
       });
     };

@@ -29,15 +29,79 @@ pub enum FilesFeed<'a> {
     Restored,
     /// The phone has no file system ([`Session::keeps_files`]): there is nothing to read in its flash, and none follows.
     NoFiles,
+    /// Its memory card as its file, at the phone's own time, microseconds: before its flash the first time, then as it changed.
+    Card(&'a [u8], u64),
+}
+
+/// A phone's memory as its files are read from it, in 64 KiB blocks: the die's, then those of its NAND where it has one (the
+/// 6230), whose number goes on from the die's.
+pub struct Memory<'a> {
+    die: Cow<'a, [u8]>,
+    nand: Cow<'a, [u8]>,
+}
+
+impl<'a> Memory<'a> {
+    /// The memory the session `s` holds now; `None` where it has none to hand over.
+    pub(super) fn of(s: &'a Session) -> Option<Memory<'a>> {
+        let m = Memory {
+            die: crate::kept::medium(s),
+            nand: crate::kept::nand(s),
+        };
+        (!m.die.is_empty()).then_some(m)
+    }
+
+    /// How many blocks the die has: the NAND's first.
+    fn of_die(&self) -> usize {
+        self.die.len().div_ceil(BLOCK)
+    }
+
+    /// How many blocks.
+    fn blocks(&self) -> usize {
+        self.of_die() + self.nand.len().div_ceil(BLOCK)
+    }
+
+    /// The block `b`; the last of a medium may be shorter, one past the end is empty.
+    #[must_use]
+    pub fn block(&self, b: usize) -> &[u8] {
+        let (of, b) = match b.checked_sub(self.of_die()) {
+            Some(b) => (&self.nand, b),
+            None => (&self.die, b),
+        };
+        of.chunks(BLOCK).nth(b).unwrap_or_default()
+    }
+
+    /// The blocks that differ from `was`, a copy ([`Memory::copy`]); all of them where it has another size.
+    pub(super) fn differing(&self, was: &[u8]) -> Vec<usize> {
+        if was.len() != self.die.len() + self.nand.len() {
+            return (0..self.blocks()).collect();
+        }
+        let (die, nand) = was.split_at(self.die.len());
+        let mut blocks = differing(&self.die, die);
+        blocks.extend(differing(&self.nand, nand).iter().map(|b| b + self.of_die()));
+        blocks
+    }
+
+    /// The whole memory, the NAND after the die.
+    pub(super) fn copy(&self) -> Vec<u8> {
+        [&*self.die, &*self.nand].concat()
+    }
+
+    /// Copies `blocks` into `into`, a copy of its size.
+    pub(super) fn lay(&self, into: &mut [u8], blocks: &[usize]) {
+        for &b in blocks {
+            let block = self.block(b);
+            into[b * BLOCK..][..block.len()].copy_from_slice(block);
+        }
+    }
 }
 
 /// The phone's flash at a moment.
 pub struct Flash<'a> {
-    /// The whole die.
-    pub die: &'a [u8],
+    /// The whole memory.
+    pub memory: Memory<'a>,
     /// The 64 KiB blocks to hand over: none, the flash is as it was last handed over.
     pub blocks: Cow<'a, [usize]>,
-    /// The blocks are the whole die (the first time, and after [`FilesFeed::Restored`]).
+    /// The blocks are the whole memory (the first time, and after [`FilesFeed::Restored`]).
     pub whole: bool,
     /// The blocks seen to change since the phone started, each with the phone's own time then, microseconds.
     pub changed: &'a [(usize, u64)],
@@ -92,10 +156,12 @@ pub(super) struct Watch {
     again: bool,
     /// A phone that keeps nothing: its flash as last handed over, and the changes seen since.
     own: Option<(Vec<u8>, Changes)>,
+    /// The memory card's count of changes as last handed over.
+    card: Option<u64>,
 }
 
 /// The blocks of `die` that differ from `was` (all of them where it has another size).
-pub(super) fn differing(die: &[u8], was: &[u8]) -> Vec<usize> {
+pub(crate) fn differing(die: &[u8], was: &[u8]) -> Vec<usize> {
     if die.len() != was.len() {
         return (0..die.len().div_ceil(BLOCK)).collect();
     }
@@ -153,6 +219,7 @@ impl<E: Opens> Phone<E> {
         if let Some(w) = self.files.as_mut() {
             w.whole = false;
             w.asked_us = None;
+            w.card = None;
         }
     }
 
@@ -174,25 +241,37 @@ impl<E: Opens> Phone<E> {
         }
     }
 
-    /// After a write of the kept state that the folder took: its changed `blocks` to the reader.
+    /// The memory card to the reader, where one is in and it changed.
+    fn feed_card<H: Host>(&mut self, h: &mut H) {
+        let now = self.s.memory_card_changes();
+        let Some(w) = self.files.as_mut().filter(|w| w.card != now) else {
+            return;
+        };
+        if let Some(card) = self.s.memory_card() {
+            // a card just opened with the phone's files was not seen to change
+            let at = w.card.map_or(0, |_| guest_us(&self.s));
+            h.files(&FilesFeed::Card(&card.to_file(), at));
+        }
+        w.card = now;
+    }
+
+    /// After a write of the kept state that the folder took: the memory's changed `blocks` to the reader.
     pub(super) fn feed_kept<H: Host>(&mut self, h: &mut H, blocks: &[usize]) {
         if !self.s.keeps_files() {
             return;
         }
+        self.feed_card(h);
         let Some(w) = self.files.as_mut() else { return };
         w.own = None;
-        let die = crate::kept::medium(&self.s);
-        if die.is_empty() {
-            return;
-        }
+        let Some(memory) = Memory::of(&self.s) else { return };
         let whole = !core::mem::replace(&mut w.whole, true);
         h.files(&FilesFeed::Flash(Flash {
-            die: &die,
             blocks: if whole {
-                (0..die.len().div_ceil(BLOCK)).collect()
+                (0..memory.blocks()).collect()
             } else {
                 Cow::Borrowed(blocks)
             },
+            memory,
             whole,
             changed: self.kept.changes(),
             guest_us: guest_us(&self.s),
@@ -209,23 +288,23 @@ impl<E: Opens> Phone<E> {
         if !self.s.keeps_files() {
             return;
         }
+        self.feed_card(h);
         let Some(w) = self.files.as_mut() else { return };
-        let die = crate::kept::medium(&self.s);
-        if die.is_empty() || self.s.status().broken.is_some() {
+        let Some(memory) = Memory::of(&self.s).filter(|_| self.s.status().broken.is_none()) else {
             return;
-        }
+        };
         let now = guest_us(&self.s);
         let whole = !core::mem::replace(&mut w.whole, true) || w.own.is_none();
         let (was, changes) = w.own.get_or_insert_with(Default::default);
-        let blocks = differing(&die, was);
+        let blocks = memory.differing(was);
         if whole {
-            *was = die.to_vec();
+            *was = memory.copy();
         } else {
             changes.seen(&blocks, now);
-            lay(was, &die, &blocks);
+            memory.lay(was, &blocks);
         }
         h.files(&FilesFeed::Flash(Flash {
-            die: &die,
+            memory,
             blocks: Cow::Owned(blocks),
             whole,
             changed: changes.all(),
@@ -272,5 +351,30 @@ mod tests {
         lay(&mut was, &die, &[1]);
         assert_eq!(was, die);
         assert_eq!(differing(&die, &[]), [0, 1, 2], "a copy of another size: all of it");
+    }
+
+    /// The NAND's blocks go on from the die's, and a copy of both has them in that order.
+    #[test]
+    fn a_nand_s_blocks_come_after_the_die_s() {
+        let die = vec![1_u8; 2 * BLOCK];
+        let mut nand = vec![2_u8; BLOCK + 10];
+        let of = |nand: &[u8]| Memory {
+            die: Cow::Owned(die.clone()),
+            nand: Cow::Owned(nand.to_vec()),
+        };
+        let m = of(&nand);
+        assert_eq!(m.blocks(), 4);
+        assert_eq!(
+            (m.block(1)[0], m.block(2)[0], m.block(3).len(), m.block(4).len()),
+            (1, 2, 10, 0)
+        );
+        let mut was = m.copy();
+        assert!(m.differing(&was).is_empty());
+        nand[BLOCK + 3] = 7;
+        let now = of(&nand);
+        assert_eq!(now.differing(&was), [3]);
+        now.lay(&mut was, &[3]);
+        assert_eq!(was, now.copy());
+        assert_eq!(now.differing(&die), [0, 1, 2, 3], "a copy of the die alone");
     }
 }

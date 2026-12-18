@@ -17,6 +17,8 @@ use crate::request::ByteRange;
 
 /// The format id of a DCT-4 phone's whole NOR image: the node whose files and records these are.
 pub const DCT4_NOR: &str = "phone.dct4-nor";
+/// The format id of a phone's NAND (the 6230's), which holds its Gallery: one phone with the NOR of its name.
+pub const NAND: &str = "phone.nand";
 
 /// The format id of a DCT-4 phone's whole NOR as read off the chip, its MCU in the stored form: its view `@die` is the
 /// flash image made from it, a [`DCT4_NOR`].
@@ -29,7 +31,7 @@ pub const DCT4_NOR_STORED: &str = "phone.dct4-nor-stored";
 pub enum PhoneStore {
     /// The FileManager, in the permanent memory's records.
     FileManager,
-    /// A FAT volume in a sector store (the 3220's Gallery).
+    /// A FAT volume in a sector store (the 3220's Gallery, the 6230's in its NAND).
     Fat,
 }
 
@@ -122,8 +124,16 @@ pub struct PhoneStoreFacts {
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 pub struct PhoneFiles {
-    /// The image's node (private).
+    /// The image's node (private): the phone's NOR, or its NAND where that is open alone.
     pub path: String,
+    /// The node of the NAND that is the same phone's (private): the 6230's, beside its NOR.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub nand: Option<String>,
+    /// What of the phone's memories is not open, in words, with the file to open (public).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub missing: Option<String>,
     /// Something tells the files that came with the phone, so the others are the person's.
     pub prebuilt_known: bool,
     /// The phone was not writing when the image was taken.
@@ -343,6 +353,22 @@ pub struct ComparedFile {
     pub b: Option<String>,
 }
 
+/// The blocks of a second memory two phones differ in (the 6230's NAND).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct ComparedBlocks {
+    /// Its node in the first phone (private).
+    pub a: String,
+    /// And in the second.
+    pub b: String,
+    /// A block's bytes.
+    pub block: u32,
+    /// Those whose bytes differ, by number.
+    pub blocks: Vec<u32>,
+    /// The blocks in all.
+    pub of_blocks: u32,
+}
+
 /// Two flash images held against each other (`ngfxe.fw.phone-compare/1`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
@@ -357,6 +383,13 @@ pub struct PhoneCompare {
     pub blocks: Vec<u32>,
     /// The blocks in all.
     pub of_blocks: u32,
+    /// The flash address of the first block: 0 on a little-endian phone, 16 MiB on the others.
+    #[serde(default)]
+    pub base: u32,
+    /// The NAND's blocks, where the two phones have one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub nand: Option<ComparedBlocks>,
     /// The permanent memory's pages started afresh since.
     pub pages_afresh: u32,
     /// The records added, removed and changed, by reference.

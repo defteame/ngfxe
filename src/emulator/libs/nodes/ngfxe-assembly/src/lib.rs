@@ -65,7 +65,7 @@ pub use assemble::{
 };
 #[cfg(feature = "node-upp")]
 pub use build::BEHAVIOUR_OF_RECORD;
-pub use build::{NodeKnobs, behaviour, board_behaviour, boot_medium, node_crate_builds};
+pub use build::{NodeKnobs, behaviour, board_behaviour, boot_medium, card_medium, node_crate_builds};
 pub use dsp::{DspSlotInfo, dsp_slots, dsp_slots_on};
 pub use facts::MachineFacts;
 #[cfg(feature = "node-upp")]
@@ -82,26 +82,32 @@ pub(crate) fn lst1_silent_windows() -> [(u32, u32); 1] {
 
 pub use runner::{BasicRunner, Line, machine_event_line};
 
-/// The DSP translator's block maker for a second browser worker (`xlat-wasm`), reached through this crate so the app
-/// links no node crate. It touches no machine: a job in, a block out.
-#[cfg(all(
-    feature = "node-upp",
-    feature = "xlat-wasm",
-    target_arch = "wasm32",
-    target_os = "unknown"
-))]
+/// The translators' block maker for a second browser worker (`xlat-wasm`), reached through this crate so the app links no
+/// node crate: each job to the maker of the node whose guest its tag names (the TIKU node's DSPs and TI925T, the UPP's
+/// DSP and ARM7TDMI). It touches no machine: a job in, a block out.
+#[cfg(all(feature = "xlat-wasm", target_arch = "wasm32", target_os = "unknown"))]
 #[derive(Default)]
-pub struct XlatMaker(ngfxe_node_upp::lle::crates::xlat::XlatMaker);
+pub struct XlatMaker {
+    #[cfg(feature = "node-upp")]
+    upp: ngfxe_node_upp::lle::crates::xlat::XlatMaker,
+    #[cfg(feature = "node-tiku")]
+    tiku: ngfxe_node_tiku::xlat_maker::XlatMaker,
+}
 
-#[cfg(all(
-    feature = "node-upp",
-    feature = "xlat-wasm",
-    target_arch = "wasm32",
-    target_os = "unknown"
-))]
+#[cfg(all(feature = "xlat-wasm", target_arch = "wasm32", target_os = "unknown"))]
 impl XlatMaker {
     /// Makes the block a job asks for (both byte forms are the executor's).
     pub fn make(&mut self, job: &[u8]) -> alloc::vec::Vec<u8> {
-        self.0.make(job)
+        #[cfg(feature = "node-tiku")]
+        if ngfxe_node_tiku::xlat_maker::XlatMaker::takes(job) {
+            return self.tiku.make(job);
+        }
+        #[cfg(feature = "node-upp")]
+        return self.upp.make(job);
+        #[cfg(not(feature = "node-upp"))]
+        {
+            let _ = job;
+            alloc::vec::Vec::new()
+        }
     }
 }

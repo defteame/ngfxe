@@ -13,6 +13,7 @@ its code through the surface in `xlat`.
 - Every unknown (an undecoded form, an undeclared MMR, an access nothing decodes) stops the run with a `StopReport`,
   never a silent no-op.
 - The decoder is `ngfxe-isa-c55x`'s; the Lead3's status-bit layout comes from `ngfxe-c55x-deltas`.
+- `save`: the core's state copied in memory (`C55xSave`), for a node that runs the core ahead and may set it back.
 
 Features: `trace` writes and reads LSD1 instruction traces ([the format](../../../../../docs/formats/lsd1.md));
 `harness` is the bare test harness (`BareBus`) and `faults` the mutation tests' planted defects, both for tests and never shipped.

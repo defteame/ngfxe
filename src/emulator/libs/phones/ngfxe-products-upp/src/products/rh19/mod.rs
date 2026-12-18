@@ -35,7 +35,7 @@
 //! 4347037 (MCU SW 5.02 or later, SB-015), the UEMC 4376401 (SB-026) and UPP8M v4.x 4377013 with MCU SW 6.11 or later
 //! (SB-030), and the RoHS boards (HWID 3xxx, SB-022).
 
-use ngfxe_desc::companion::uem::UemSetup;
+use ngfxe_desc::companion::uem::{SoundOutput, UemSetup, VolumeRef};
 use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
     Attach, Band, Board, Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, Companion, CompanionSetup, Digest,
@@ -45,7 +45,7 @@ use ngfxe_desc::{
 };
 use ngfxe_parts::{combo, panels, power, rf, uem, upp};
 
-use crate::shared::{self, builds};
+use crate::shared::{self, builds, volume};
 
 pub mod content;
 
@@ -141,6 +141,13 @@ static RF: Part = Part {
     ev: Ev::c(folder!("silicon.rf: MJOELNER RF ASIC, LFBGA80, N601, 4370867")),
 };
 
+/// The 3100's sounds at their defaults ([`volume`]).
+static VOLUME: [VolumeRef; 3] = [
+    volume::key_tones(SoundOutput::Ear, 5),
+    volume::ringing(SoundOutput::Xear, 4),
+    volume::call(8),
+];
+
 /// The board's UEMK setup: the family's scenario and levels ([`shared::uem`]) and DLIGHT on both LED groups: DLIGHT
 /// enables the TK11851 step-up converter that drives the two display and six keypad LEDs (the baseband chapter p.30;
 /// the schematic p.5), as on the 6610i. The backup bits are the family's charged cell's, though the board fits no cell
@@ -157,6 +164,8 @@ static UEM_SETUP: UemSetup = UemSetup {
     ),
     thermometer: None,
     buzzer: None,
+    fm_input: None,
+    volume: &VOLUME,
 };
 
 /// D200, UEMK 4376001 "W-DOG ENA", answered as UEMK 4.4 (4370825): its builds' UEM driver tables are the 6610i's.
@@ -197,7 +206,7 @@ const SB_018: Ev = Ev::c(
 /// HWID 2701 to 2704.
 pub static RH19_2701: Board = Board {
     id: "rh19-2701",
-    title: "Nokia 3100 (RH-19), HWID 2701-2704",
+    title: "Nokia 3100 (RH-19), HWID 2701–2704",
     hwid: Fact::c(
         HwidRange {
             first: "2701",
@@ -321,6 +330,7 @@ static PINS_0631: BuildPins = BuildPins {
         sha256: "885166e8f939d641be4dc80a922bcb3ff5cea32565e9dfbe3bbf9e7af9567ebd",
     }),
     board: &RH19_2701,
+    settings: Fact::d(&shared::settings::AUTO_UPDATE_10, shared::settings::AUTO_UPDATE_WHY),
     ev: PINS_EV,
 };
 
@@ -346,6 +356,7 @@ static PINS_0310: BuildPins = BuildPins {
         sha256: "837e2f2a751c58b1c149c107ed56e4bae8b6bfad4cdca6059176cc6a973dd899",
     }),
     board: &RH19_2701,
+    settings: Fact::d(&shared::settings::AUTO_UPDATE_10, shared::settings::AUTO_UPDATE_WHY),
     ev: PINS_EV,
 };
 
@@ -368,9 +379,9 @@ pub static V0631: Build = Build {
     )],
     accessory_ids: None,
     status: BuildStatus::Verified {
-        die: "34db4e39a68fce593ac67dec45943f8a389895dcd7a8a026b4d9309ac2d791d4",
+        die: "05eb5611b58e40260ab3e281931fd0f569ea472bb0563d07fde629c05af9a7d6",
         shard: builds::SHARD_RH19,
-        bare_die: Some("3b40eae5896e78e4dc3380e83b1f5c70d88e91eddae45d6e27133473d3fa9ddb"),
+        bare_die: Some("b018f6cfb23e178d1d38bf2754929e1269f7828431c0bd73bab3094217f5d0dc"),
         dsp: builds::OWN_CODE,
     },
     ev: Ev::c(folder!(
@@ -396,7 +407,7 @@ pub static V0310: Build = Build {
     )],
     accessory_ids: None,
     status: BuildStatus::Verified {
-        die: "b078faac5fc6d805e01c39b36d2da2424e02084a487bdc519b7bfe37c1d91b94",
+        die: "e64ca55ff1b12601cd81d81aff297c78489ee249116d48de78b205dea8a9a55e",
         shard: builds::SHARD_RH19,
         bare_die: None,
         dsp: builds::OWN_CODE,

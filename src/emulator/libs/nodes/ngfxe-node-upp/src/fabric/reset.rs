@@ -20,6 +20,9 @@ impl Fab {
             self.drain();
         }
         self.d.uif.reset_with(&mut self.cx);
+        if let Some(w) = self.d.wave.as_deref_mut() {
+            w.reset();
+        }
         self.drain();
         Device::reset(&mut self.d.pup, kind, &mut self.cx);
         // the board's lights on pins as the reset left the latches (it fires no observer)

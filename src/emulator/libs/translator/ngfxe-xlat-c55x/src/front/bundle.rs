@@ -45,11 +45,32 @@ pub(super) fn bundle<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, pre: Option<(Field,
     if bd.stop().is_some() || bd.rule != 0 || bd.second_alone {
         return Err(no("a bundle the gate decides"));
     }
+    // TI's hardware extensions: the coprocessor is the bus's, reached by the interpreter ([`COPR`])
+    #[cfg(not(feature = "copr"))]
+    if bd.holds_copr() {
+        return Err(no(COPR));
+    }
+    // ... or by the block, where the options say the bus carries one ([`FrontOptions::copr`])
+    #[cfg(feature = "copr")]
+    let copr = if bd.holds_copr() { Some(copr_of(t, bd)?) } else { None };
     // program addresses 000000h-0000BFh are the MMR block's: a fetch there stops (`Lead3::bundle`)
     if bd.a.pc < 0xC0 {
         return Err(no(
             "a fetch from the MMR block's program addresses (the interpreter stops)",
         ));
+    }
+    // a local loop running allows no call, return, indirect branch or software interrupt, wherever the loop lies (an
+    // interrupt's entry in a vector's slot may leave one running, `unit::p::rpt`'s `local_rules`)
+    if core_x::stops_in_local(bd) {
+        let lc = t.b.known(Field::LOOP_CTX).ok_or(no("the loop context unknown"))?;
+        if Levels::of(lc as u8)
+            .ok()
+            .and_then(|l| l.innermost())
+            .is_some_and(|(_, k)| k == Kind::Local)
+            && !t.mode(Mode::C54cm)?
+        {
+            return Err(no("a call or a return in a local loop (the interpreter stops)"));
+        }
     }
     // memory that waits is fetched through the instruction cache (`Lead3::bundle`) unless a single repeat iterates the
     // bundle or a local loop's queue holds it; a repeat's set-up fetches are charged after the bundle
@@ -73,11 +94,17 @@ pub(super) fn bundle<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, pre: Option<(Field,
     }
     // a standalone XCC's verdict pending for this bundle (`xcc::gate`), taken as it starts
     let pending = t.xcc_next.take();
+    #[cfg(feature = "copr")]
+    if copr.is_some() && pending.is_some() {
+        return Err(no(COPR_XCC));
+    }
     // a conditional execution in the bundle: a lone XCC/XCCPART, or a 0x9E one as the pair's second (the gate's
-    // verdict on the first)
+    // verdict on the first); a 0x9F one as the pair's second is the interpreter's (its verdict, for the bundle after
+    // the pair, then enters the next block as a standalone XCC's does)
     let lone_xcc = bd.b().is_none() && core_x::is_xcc(&bd.a);
     let xcc = match bd.b() {
         Some(b) if bd.xcc && core_x::is_xcc(b) && b.insn.head() == 0x9E && !core_x::is_xcc(&bd.a) => Some(b),
+        Some(b) if bd.xcc && core_x::is_xcc(b) && b.insn.head() == 0x9F => return Err(no(XCC_9F)),
         _ if bd.xcc && !lone_xcc => return Err(no("a conditional execution the translator does not take")),
         _ => None,
     };
@@ -90,8 +117,9 @@ pub(super) fn bundle<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, pre: Option<(Field,
         ));
     }
     let lc = t.b.known(Field::LOOP_CTX).ok_or(no("the loop context unknown"))?;
-    if lc as u8 & BLOCK != 0 && pre.is_none() {
-        // a bundle that ends a block-repeat iteration only in `block_loop`
+    if lc as u8 & BLOCK != 0 && pre.is_none() && !t.single_at_end {
+        // a bundle that ends a block-repeat iteration only in `block_loop`, at a loop's end (`loop_end`), or as a single
+        // repeat's iteration before its last
         let (lo, hi) = (bd.a.pc, bd.next);
         let active = innermost(lc as u8).map_or(0, |i| i + 1);
         for l in 0..active {
@@ -105,6 +133,10 @@ pub(super) fn bundle<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, pre: Option<(Field,
         }
     }
     t.bundle = BundleState::start(bd, pre, pending, fetch);
+    #[cfg(feature = "copr")]
+    {
+        t.bundle.copr = copr.map(|c| (c, rows::copr_place(&bd.a)));
+    }
     // a segment's mark (outside loops; a loop's head checks its own): the budget checked for the bundles to the next
     // mark. Marks fall at bundles 1, 2, 4, 8, ... up to a segment apart, so a block asks one bundle at its entry and a
     // short budget runs at least half of what it allows
@@ -153,10 +185,11 @@ pub(super) fn bundle<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, pre: Option<(Field,
         };
         t.wr(f, v);
         t.wr(seen, v);
-        if let Some((f0, v0)) = t.pre_extra.take() {
+        if let Some((f0, v0, on0)) = t.pre_extra.take() {
             t.wr(f0, v0);
             t.wr(Field::BRC_SEEN0, v0);
             t.bundle.loop_last0 = true;
+            t.bundle.loop_on0 = Some(on0);
         }
         t.pre_view = reg_writes(&t.m[0].writes);
     }
@@ -189,6 +222,10 @@ pub(super) fn bundle<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, pre: Option<(Field,
         conditional(t, 0, c, part, ad_only, before);
         if t.m[0].jump.is_some() {
             return Err(no("XCC on a flow change"));
+        }
+        // the flush is charged where the row runs: under a verdict not known true, the interpreter's
+        if t.bundle.flush && c != Val::C(1) {
+            return Err(no("XCC on a pipeline flush"));
         }
         // the XCC row itself: nothing (`xcc::row` in a pair)
         return commit(t, bd, true, lc);
@@ -261,6 +298,10 @@ pub(super) fn bundle<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, pre: Option<(Field,
             let ad_only = core_x::address_phase_only(op);
             conditional(t, k, c, part, ad_only, if k == 0 { gate } else { 0 });
         }
+        // the flush is charged where the row runs: under a verdict not known true, the interpreter's
+        if t.bundle.flush && c != Val::C(1) {
+            return Err(no("XCC on a pipeline flush"));
+        }
         if t.bundle.brc_set.iter().any(|&b| b) {
             return Err(no("XCC on a BRC load"));
         }
@@ -268,6 +309,24 @@ pub(super) fn bundle<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, pre: Option<(Field,
         t.wr(Field::XCC, Val::C(0));
     }
     commit(t, bd, pair.is_some(), lc)
+}
+
+/// The `copr()` operation of a bundle that holds one of TI's hardware extensions' encodings, where the block may make
+/// it: the bus carries the coprocessor ([`FrontOptions::copr`]), and no conditional execution decides the bundle (a
+/// paired `XCC`; a standalone one's verdict is refused where it is taken).
+#[cfg(feature = "copr")]
+fn copr_of<B: C55xBus>(t: &Tx, bd: &Bundle<B>) -> Translated<ngfxe_isa_c55x::copr::Copr> {
+    if !t.opts.copr {
+        return Err(no(COPR));
+    }
+    if bd.xcc {
+        return Err(no(COPR_XCC));
+    }
+    let c = match bd.b() {
+        Some(_) => bd.copr().copied(),
+        None => ngfxe_isa_c55x::copr::of(&bd.a.insn, None, false),
+    };
+    c.ok_or(no(COPR))
 }
 
 /// Member `k`'s writes from its `from`-th made conditional on `c` (0/1): a register write becomes a select of the new
@@ -315,6 +374,10 @@ fn conditional(t: &mut Tx, k: usize, c: Val, part: bool, ad_only: bool, from: us
             Wr::Mem(a, v, None) => Wr::Mem(a, v, Some(c)),
             Wr::Mem(a, v, Some(d)) => Wr::Mem(a, v, Some(t.b.and(c, d))),
             w @ Wr::Port(..) => w,
+            w @ Wr::Far(..) => {
+                t.bundle.io.fail = Some("another page's word written under a condition");
+                w
+            }
         });
     }
     if let Some(m) = t.m.get_mut(k) {
@@ -324,7 +387,9 @@ fn conditional(t: &mut Tx, k: usize, c: Val, part: bool, ad_only: bool, from: us
 
 /// A lone `XCC`/`XCCPART` (`xcc::row`): a standalone `0x96` notes its verdict for the next bundle (`FlowState::xcc`:
 /// 1 runs, 2 skipped, 3 its address phase only), which is translated under it; a lone `0x9E` evaluates its condition
-/// for its side effect (an overflow test clears ACOVx). Not inside a loop (the verdict would cross an iteration).
+/// for its side effect (an overflow test clears ACOVx). A `0x9E` or `0x9F` alone is a branch into its pair, a bundle
+/// the gate decides, refused before this; a `0x9F` that comes here all the same is the interpreter's ([`XCC_9F`]). Not
+/// inside a loop (the verdict would cross an iteration).
 fn xcc_alone<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, lc: i64) -> Translated<Next> {
     let o = &bd.a;
     if t.b.loops > 0 || t.bundle.loop_last.is_some() || t.pre_view.iter().any(|_| true) {
@@ -346,7 +411,7 @@ fn xcc_alone<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, lc: i64) -> Translated<Next
             let _ = rows::cond(t, code)?;
             commit(t, bd, false, lc)
         }
-        _ => Err(no("XCC/XCCPART with head 9Fh (its position unknown: the core stops)")),
+        _ => Err(no(XCC_9F)),
     }
 }
 
@@ -355,12 +420,14 @@ fn xcc_alone<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, lc: i64) -> Translated<Next
 /// second's address-phase pointer updates, and the second's reads the first's. One dual operand's AR updated by both
 /// to one value is one write (`L3-DUAL-ONE-MOD`, guarded); any other register both write, in one phase or across the
 /// two, is the interpreter's (a stop or a tripwire there).
+///
+/// An address-phase first (`AMAR`) forms its update from the registers before the packet, as its address (`run_pair`'s
+/// address-phase first), and the second's execute phase reads what it left. Its reads are all the address phase's
+/// (`Tx::rd_ad` under `ad_pre`), which no member's view reaches: not the second's updates computed ahead, nor the
+/// writes of an address-phase second, which runs first ([`second_first`]).
 fn soft<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, lc: i64) -> Translated<Next> {
     let (a, b) = (&bd.a, bd.b().ok_or(no("a soft-dual packet without its second"))?);
     use core_x::{address_phase_only as adp, row_flags as flags};
-    if adp(a) {
-        return Err(no("an address-phase first member of a soft-dual packet"));
-    }
     if flags(a.row) & core_x::STACK != 0 || flags(b.row) & core_x::STACK != 0 {
         return Err(no("a stack member of a soft-dual packet"));
     }

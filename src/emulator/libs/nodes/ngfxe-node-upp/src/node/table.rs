@@ -47,6 +47,11 @@ impl UppNode {
         if let Some(i) = self.secs.iter().position(|s| *s == Sec::AccLine) {
             self.decls[i] = self.decls[i].or_absent();
         }
+        // so may the receive delay line's: a snapshot saved before the board's RF part named its delay (0.4.5's of the
+        // 8310, `ngfxe_catalogue::corrections::RX_DELAYS`) restores with the line empty
+        if let Some(i) = self.secs.iter().position(|s| *s == Sec::MfiDelay) {
+            self.decls[i] = self.decls[i].or_absent();
+        }
         Ok(())
     }
 
@@ -87,6 +92,9 @@ impl UppNode {
         t.add(Sec::Uif, &ngfxe_ip_upp::uif::SECTION);
         if f.d.uif.lines().is_some() {
             t.add(Sec::UifLines, &ngfxe_ip_upp::uif::LINES_SECTION);
+        }
+        if f.d.wave.is_some() {
+            t.add(Sec::UifWave, &ngfxe_ip_upp::uif::wave::SECTION);
         }
         t.add(Sec::Pup, &ngfxe_ip_upp::pup::SECTION);
         if f.d.stwire.is_some() {

@@ -31,7 +31,7 @@ pub(crate) mod xcc;
 
 pub use intr::{PRIORITY, vector_address};
 pub(crate) use intr::{reset_record, vector_record};
-pub(crate) use rpt::local_body;
+pub(crate) use rpt::{local_body, stops_in_local};
 pub(crate) use xcc::overflow_clear as xcc_overflow_clear;
 
 use crate::bus::C55xBus;
@@ -297,6 +297,7 @@ fn qualifier_fits<B: C55xBus>(o: &Op<B>) -> u8 {
 /// A branch a local loop forbids; a loop context the levels cannot encode.
 pub fn after<B: C55xBus, const P: bool>(x: &mut Exec<'_, B, P>, bundle: &Bundle<B>) -> Result<(), Stop> {
     x.port_direction()?;
+    xcc::late(x, bundle)?;
     let n: u8 = if bundle.b().is_some() { 2 } else { 1 };
     let flow = x.flow();
     let wrote_brc0 = tripwires(x, n, flow.is_some());

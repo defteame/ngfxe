@@ -20,15 +20,17 @@ mod settings;
 mod state;
 
 use ngfxe_device_bench::round_trip_bytes;
-use ngfxe_emu_core::Effects;
+use ngfxe_emu_core::sms::PARTS_MAX;
 use ngfxe_emu_core::surface::HostKind;
+use ngfxe_emu_core::{Diag, Effects};
 use ngfxe_gsm::csn1::CsnReader;
 use ngfxe_gsm::ie::{self, cstr};
 use ngfxe_gsm::rlcmac;
 use ngfxe_gsm::sms;
 use ngfxe_gsm::tdma;
 use ngfxe_vnet::{
-    AirL2, CallState, DlState, GmmState, HostEv, NetConfig, PAGE_TRIES, SC_RETRY_S, UmBlock, UmChan, Vnet, VnetCell,
+    AirL2, CallState, DlState, GmmState, HostEv, Lines, NetConfig, PAGE_TRIES, SC_RETRY_S, UmBlock, UmChan, Vnet,
+    VnetCell,
 };
 
 /// Every device test ends here: `net` saved, loaded into a twin built the same way and saved again, byte for byte.
@@ -85,6 +87,17 @@ impl T {
             tn: 1,
             pfn: 0,
         }
+    }
+
+    /// A network that prints the host's lines ([`T::lines`]).
+    fn telling() -> T {
+        T::with(&NetConfig {
+            lines: Lines {
+                trace: false,
+                host: true,
+            },
+            ..NetConfig::new(VnetCell::default(), 26_000_000)
+        })
     }
 
     fn block(&self, chan: UmChan, tn: u8, sub: u8, fn_: u32) -> UmBlock {
@@ -201,11 +214,15 @@ impl T {
         assert!(l3.len() == 7 && l3[0] == 0x05 && l3[1] == 0x02); // LU ACCEPT
         assert!(l3[2] == 0x00 && l3[3] == 0xF1 && l3[4] == 0x10);
         let l3 = self.ms_take_i(&mut fn_); // MM INFORMATION
-        // both names, "ngfxe" in 8 octets each
-        assert!(l3.len() == 18 && l3[0] == 0x05 && l3[1] == 0x32 && l3[2] == 0x43);
+        // both names, "ngfxe" in 8 octets each, then the network's time: the zone (UTC), the universal time on the
+        // epoch's day, 2026-01-01, with the zone, no daylight saving
+        assert!(l3.len() == 31 && l3[0] == 0x05 && l3[1] == 0x32 && l3[2] == 0x43);
+        assert_eq!(l3[18..20], [0x46, 0x00]);
+        assert_eq!(l3[20..24], [0x47, 0x62, 0x10, 0x10]);
+        assert_eq!(l3[27..31], [0x00, 0x49, 0x01, 0x00]);
         let mut name = [0u8; 40];
         let septets = u32::from(l3[3] - 1) * 8 / 7;
-        ie::gsm7_unpack(&l3[5..], septets, &mut name);
+        ie::gsm7_unpack(&l3[5..], 0, septets, &mut name);
         assert!(cstr(&name).starts_with(b"ngfxe"));
         let l3 = self.ms_take_i(&mut fn_); // CHANNEL RELEASE
         assert!(l3.len() == 3 && l3[0] == 0x06 && l3[1] == 0x0D);
@@ -421,32 +438,118 @@ impl T {
     /// Takes one message on a new connection (access in frame `rach` with a PAGING RESPONSE) and returns its TPDU
     /// after the CP and RP acknowledgements, the CHANNEL RELEASE and the MS's DISC.
     fn ms_take_sms(&mut self, rach: u32) -> Vec<u8> {
+        self.ms_answer_sms(rach, None)
+    }
+
+    /// [`T::ms_take_sms`], or the message refused: an RP-ERROR with `cause` for the RP-ACK.
+    fn ms_answer_sms(&mut self, rach: u32, cause: Option<u8>) -> Vec<u8> {
+        let mut fn_ = self.ms_sms_connect(rach);
+        let tpdu = self.ms_sms_one(&mut fn_, 0, cause);
+        self.ms_sms_release(&mut fn_);
+        tpdu
+    }
+
+    /// Takes `n` messages on one connection (access in frame `rach` with a PAGING RESPONSE), each on the network's next
+    /// transaction (24.011 s5.4), then the CHANNEL RELEASE and the MS's DISC; returns their TPDUs.
+    fn ms_take_batch(&mut self, rach: u32, n: u8) -> Vec<Vec<u8>> {
+        let mut fn_ = self.ms_sms_connect(rach);
+        let tpdus = (0..n).map(|ti| self.ms_sms_one(&mut fn_, ti, None)).collect();
+        self.ms_sms_release(&mut fn_);
+        tpdus
+    }
+
+    /// The access in frame `rach` with a PAGING RESPONSE and the network's SABM on SAPI 3; the frame reached.
+    fn ms_sms_connect(&mut self, rach: u32) -> u32 {
         const PR: [u8; 16] = [
             0x06, 0x27, 0x07, 0x03, 0x33, 0x19, 0xA2, 0x08, 0x09, 0x10, 0x10, 0x10, 0x32, 0x54, 0x76, 0x98,
         ];
         let mut fn_ = 0;
         self.ms_access(0x80, rach, &PR, &mut fn_);
         assert_eq!(self.ms_wait(3, &mut fn_), Err(()), "the network's SABM on SAPI 3");
-        let l3 = self.ms_wait(3, &mut fn_).unwrap();
+        fn_
+    }
+
+    /// One message on the connection, on the network's transaction `ti`: its CP-DATA (RP-DATA), the MS's CP-ACK and
+    /// RP-ACK (or RP-ERROR with `cause`), the network's CP-ACK; returns its TPDU.
+    fn ms_sms_one(&mut self, fn_: &mut u32, ti: u8, cause: Option<u8>) -> Vec<u8> {
+        let l3 = self.ms_wait(3, fn_).unwrap();
         assert!(
-            l3[0] == 0x09 && l3[1] == 0x01 && l3[3] == 0x01,
-            "CP-DATA (RP-DATA n->ms)"
+            l3.len() > 5 && l3[0] == (ti << 4) | 0x09 && l3[1] == 0x01 && l3[3] == 0x01,
+            "CP-DATA (RP-DATA n->ms) on transaction {ti}: {l3:02X?}"
         );
         let oa = usize::from(l3[5]) + 1;
         let tpdu = l3[5 + oa + 2..].to_vec();
-        self.ms_i(3, &[0x89, 0x04], fn_ + 15);
+        let me = 0x89 | (ti << 4); // the MS answers with the flag set
+        self.ms_i(3, &[me, 0x04], *fn_ + 15);
+        *fn_ += 51;
+        match cause {
+            None => self.ms_i(3, &[me, 0x01, 0x02, 0x02, l3[4]], *fn_ + 15),
+            Some(c) => self.ms_i(3, &[me, 0x01, 0x04, 0x04, l3[4], 0x01, c], *fn_ + 15),
+        }
+        assert_eq!(self.ms_wait(3, fn_).unwrap(), [(ti << 4) | 0x09, 0x04]); // CP-ACK
+        tpdu
+    }
+
+    /// Sends the SMS-SUBMIT `tpdu` through the service centre +15550100 on a new connection (access in frame `rach`
+    /// with a CM SERVICE REQUEST), as one RP-DATA over as many segments as it takes.
+    fn ms_send_sms(&mut self, rach: u32, tpdu: &[u8]) {
+        const CSR: [u8; 16] = [
+            0x05, 0x24, 0x74, 0x03, 0x33, 0x19, 0xA2, 0x08, 0x09, 0x10, 0x10, 0x10, 0x32, 0x54, 0x76, 0x98,
+        ];
+        let mut fn_ = 0;
+        self.ms_access(0xE0, rach, &CSR, &mut fn_);
+        assert_eq!(self.ms_wait(0, &mut fn_).unwrap(), [0x05, 0x21]); // CM SERVICE ACCEPT
+        let mut b = [0u8; 23];
+        self.ms_send(3, 0x3F, &[], fn_ + 15);
         fn_ += 51;
-        self.ms_i(3, &[0x89, 0x01, 0x02, 0x02, l3[4]], fn_ + 15);
-        assert_eq!(self.ms_wait(3, &mut fn_).unwrap(), [0x09, 0x04]); // CP-ACK
-        let l3 = self.ms_wait(0, &mut fn_).unwrap();
-        assert!(l3.len() == 3 && l3[0] == 0x06 && l3[1] == 0x0D); // CHANNEL RELEASE
-        self.ms_send(0, 0x53, &[], fn_ + 15); // DISC
+        assert!(self.dl(UmChan::Sdcch, 1, 0, fn_, &mut b));
+        assert!(b[0] == 0x0D && b[1] == 0x73); // UA on SAPI 3
+        self.ms[1] = MsLink::new();
+        let mut m = vec![0x09, 0x01, tpdu.len() as u8 + 10]; // CP-DATA, TI 0
+        m.extend_from_slice(&[0x00, 0x2A, 0x00, 0x05, 0x91, 0x51, 0x55, 0x10, 0x00]); // RP-DATA, MR 0x2A
+        m.push(tpdu.len() as u8);
+        m.extend_from_slice(tpdu);
+        let last = m.len().div_ceil(20) - 1;
+        for (i, part) in m.chunks(20).enumerate() {
+            let mut f = [0x2Bu8; 23];
+            f[0] = 0x0D;
+            f[1] = (self.ms[1].vr << 5) | (self.ms[1].vs << 1);
+            f[2] = ((part.len() as u8) << 2) | if i < last { 0x02 } else { 0 } | 0x01;
+            f[3..3 + part.len()].copy_from_slice(part);
+            self.ul(UmChan::Sdcch, 1, 0, fn_ + 15, &f);
+            self.ms[1].vs = (self.ms[1].vs + 1) & 7;
+            fn_ += 51;
+        }
+        assert_eq!(self.ms_wait(3, &mut fn_).unwrap(), [0x89, 0x04]); // CP-ACK
+        assert_eq!(self.ms_wait(3, &mut fn_).unwrap(), [0x89, 0x01, 2, 0x03, 0x2A]); // the service centre's RP-ACK
+        self.ms_i(3, &[0x09, 0x04], fn_ + 15);
+        self.ms_sms_release(&mut fn_);
+    }
+
+    /// The CHANNEL RELEASE, the MS's DISC, and the channel free again.
+    fn ms_sms_release(&mut self, fn_: &mut u32) {
+        let l3 = self.ms_wait(0, fn_).unwrap();
+        assert!(
+            l3.len() == 3 && l3[0] == 0x06 && l3[1] == 0x0D,
+            "CHANNEL RELEASE: {l3:02X?}"
+        );
+        self.ms_send(0, 0x53, &[], *fn_ + 15); // DISC
         let mut b = [0u8; 23];
         for _ in 0..30 {
-            fn_ += 51;
-            self.dl(UmChan::Sdcch, 1, 0, fn_, &mut b);
+            *fn_ += 51;
+            self.dl(UmChan::Sdcch, 1, 0, *fn_, &mut b);
         }
         assert!(!self.n.ded[0].active, "the channel is free again");
-        tpdu
+    }
+
+    /// The lines the network printed since the last call; none but with [`Lines`] on.
+    fn lines(&mut self) -> Vec<String> {
+        let mut lines = Vec::new();
+        self.fx.drain_diags(|d| {
+            if let Diag::Line { text, .. } = d {
+                lines.push(text);
+            }
+        });
+        lines
     }
 }

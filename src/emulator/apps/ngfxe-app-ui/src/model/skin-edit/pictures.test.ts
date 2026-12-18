@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Skin5Package, Skin5PictureLook, Skin5Point, Skin5View } from "@ngfxe/core";
-import cases from "@ngfxe/core/skin-cases.json" with { type: "json" };
+import { SKIN_RULES } from "@ngfxe/core/skin-cases";
 
 import { docOf, viewAt } from "./document";
 import {
@@ -153,8 +153,8 @@ describe("a /5 package's pictures", () => {
   });
 
   it("faults the fields the core's export rule faults (the cases' `export`)", () => {
-    expect(cases.export.length).toBeGreaterThan(8);
-    for (const c of cases.export) {
+    expect(SKIN_RULES.export.length).toBeGreaterThan(8);
+    for (const c of SKIN_RULES.export) {
       const doc = docOf(
         pkg({ kind: "picture", id: "a", title: "A", views: [view("front", "front.webp", c.picture)] }),
         new Map(),
@@ -168,8 +168,8 @@ describe("a /5 package's pictures", () => {
   });
 
   it("takes an SVG drawing's size where the core's profile does (the cases' `svgSize`)", () => {
-    expect(cases.svgSize.length).toBeGreaterThan(8);
-    for (const c of cases.svgSize) {
+    expect(SKIN_RULES.svgSize.length).toBeGreaterThan(8);
+    for (const c of SKIN_RULES.svgSize) {
       const read = svgSize(c.svg);
       expect("size" in read ? read.size : null, c.svg).toEqual(c.size);
     }

@@ -358,7 +358,7 @@ fn a_frame_on_gprs_alerts_the_service_centre() {
     let mut t = T::fresh(Some(&c));
     t.register_ms(false, true);
     let _ = t.n.clock(1_000 * 26_000_000);
-    assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", b"Hi"));
+    assert!(t.n.sms_to_ms(&mut t.fx, b"+15551234", "Hi"));
     let mut b = [0u8; 23];
     for i in 0..PAGE_TRIES {
         assert!(t.dl(UmChan::Ccch, 0, 6, 51 * (42 + 2 * i) + 36, &mut b));

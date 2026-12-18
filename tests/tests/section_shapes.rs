@@ -7,7 +7,10 @@
 //!
 //! A line that differs fails, printed old and new with the rule it breaks: a shape that moves takes a new version, and
 //! a version does not move with the same shape in a refactor. `NGFXE_TRIAL_RECORD=<a directory outside the tree>`
-//! writes `shapes.tsv` anew there; a golden move names each line it moves old → new.
+//! writes a fresh table there. A golden move names each line it moves old → new.
+//!
+//! With the TIKU trials enabled, a second table (shapes-tiku.tsv) checks those boards on a synthetic little-endian
+//! image, with their own DSP modes. The original UPP table and the two-node proof run in both builds.
 
 #![allow(clippy::print_stderr)]
 
@@ -40,7 +43,7 @@ use ngfxe_testkit::{golden, scratch};
 const GOLDEN: &str = include_str!("../golden/schema/shapes.tsv");
 const RECORD: &str = "shapes.tsv";
 
-/// The modes each registered board is built in: the four DSP implementations, and two with every optional part on, so
+/// The modes each registered UPP board is built in: the four DSP implementations, and two with every optional part on, so
 /// every section the node can register is in the golden.
 const MODES: [(&str, &[&str]); 6] = [
     ("hle", &["--dsp", "hle"]),
@@ -55,7 +58,7 @@ const MODES: [(&str, &[&str]); 6] = [
             "--battery",
             "50",
             "--net",
-            "gprs=1,internet=host,poc=on,relay=on",
+            "gprs=1,internet=host,poc=on,relay=on,stream=on",
         ],
     ),
     (
@@ -66,10 +69,66 @@ const MODES: [(&str, &[&str]); 6] = [
             "--battery",
             "50",
             "--net",
-            "gprs=1,internet=host,poc=on,relay=on",
+            "gprs=1,internet=host,poc=on,relay=on,stream=on",
         ],
     ),
 ];
+
+/// The machines in one recorded table. Each family has its own flash layout and supported modes.
+struct Cases {
+    family: &'static str,
+    modes: &'static [(&'static str, &'static [&'static str])],
+    image: fn() -> Vec<u8>,
+    header: &'static str,
+    two_nodes: bool,
+}
+
+impl Cases {
+    fn boards(&self) -> Vec<&'static str> {
+        CATALOGUE
+            .families
+            .iter()
+            .filter(|f| f.name == self.family)
+            .flat_map(|f| f.products)
+            .flat_map(|p| p.boards)
+            .map(|b| b.id)
+            .collect()
+    }
+}
+
+const UPP: Cases = Cases {
+    family: "upp",
+    modes: &MODES,
+    image: synthetic::synthetic_image,
+    header: HEADER,
+    two_nodes: true,
+};
+
+#[cfg(feature = "tiku")]
+const TIKU: Cases = Cases {
+    family: "tiku",
+    modes: &[
+        ("null", &["--dsp", "null"]),
+        ("lle", &["--dsp", "lle"]),
+        (
+            "lle+all",
+            &[
+                "--dsp",
+                "lle",
+                "--net",
+                "gprs=1,internet=host,poc=on,relay=on,stream=on",
+            ],
+        ),
+    ],
+    image: || {
+        use ngfxe_testkit::synth::tiku::{TikuSpec, image};
+        image(&TikuSpec::typical(7))
+    },
+    header: "# TIKU section shapes at reset on synthetic MCU images. Columns and order as in shapes.tsv.\n\
+             # Modes are null, lle and lle+all (GPRS, host internet, push to talk, relay and streaming).\n\
+             # Re-record with NGFXE_TRIAL_RECORD and the tiku feature on tests/tests/section_shapes.rs.\n",
+    two_nodes: false,
+};
 
 /// The two-node proof's "board" and its modes.
 const TWO_NODES: &str = "cmt+ape";
@@ -173,14 +232,14 @@ fn lines_of<N: StepNode>(m: &Machine<N>, sch: &Schema, ids: &[&str]) -> (Vec<Lin
 }
 
 /// `ngfxe run synthetic.img --board BOARD` with `flags`, as a session (nothing is run).
-fn open(board: &str, flags: &[&str]) -> Session {
+fn open(board: &str, flags: &[&str], image: Vec<u8>) -> Session {
     let mut args = vec!["ngfxe run", "synthetic.img", "--board", board, "--quiet"];
     args.extend_from_slice(flags);
     let mut o = ngfxe_args::native::parse_run(args.iter().map(|s| (*s).to_owned()))
         .unwrap_or_else(|e| panic!("{board} {flags:?}: {e}"));
     o.run.interactive = true;
     let inputs = SessionInputs {
-        image: Some(Ok(synthetic::synthetic_image())),
+        image: Some(Ok(image)),
         ..SessionInputs::default()
     };
     Session::open(o, inputs).unwrap_or_else(|e| panic!("{board} {flags:?}: {:?}", e.lines))
@@ -509,7 +568,7 @@ type Where = (String, String);
 /// Every machine of the golden, as built: its section lines and registration orders, each with the machines it holds
 /// on.
 #[allow(clippy::type_complexity, reason = "two maps of what holds where")]
-fn machines() -> (BTreeMap<Line, BTreeSet<Where>>, BTreeMap<String, BTreeSet<Where>>) {
+fn machines(cases: &Cases) -> (BTreeMap<Line, BTreeSet<Where>>, BTreeMap<String, BTreeSet<Where>>) {
     let mut lines: BTreeMap<Line, BTreeSet<Where>> = BTreeMap::new();
     let mut orders: BTreeMap<String, BTreeSet<Where>> = BTreeMap::new();
     let mut add = |at: Where, got: (Vec<Line>, String)| {
@@ -518,22 +577,26 @@ fn machines() -> (BTreeMap<Line, BTreeSet<Where>>, BTreeMap<String, BTreeSet<Whe
             lines.entry(l).or_default().insert(at.clone());
         }
     };
-    for b in CATALOGUE.boards() {
-        for (mode, flags) in MODES {
-            let mut s = open(b.id, flags);
-            let (file, sch) = s.schema().unwrap_or_else(|e| panic!("{} {mode}: {e}", b.id));
+    let boards = cases.boards();
+    assert!(!boards.is_empty(), "no boards for {}", cases.family);
+    for b in boards {
+        for &(mode, flags) in cases.modes {
+            let mut s = open(b, flags, (cases.image)());
+            let (file, sch) = s.schema().unwrap_or_else(|e| panic!("{b} {mode}: {e}"));
             let snap = d4sn::File::parse(&file, "the schema's file").expect("a snapshot");
-            assert_eq!(schema::check(&snap, &sch, 8), Vec::<String>::new(), "{} {mode}", b.id);
+            assert_eq!(schema::check(&snap, &sch, 8), Vec::<String>::new(), "{b} {mode}");
             add(
-                (b.id.to_owned(), mode.to_owned()),
+                (b.to_owned(), mode.to_owned()),
                 lines_of(&s.assembled().machine, &sch, &[]),
             );
         }
     }
-    for (k, mode) in TWO_NODE_MODES.iter().enumerate() {
-        let mut m = two_nodes(k == 1);
-        let (_, sch) = record(&mut m);
-        add((TWO_NODES.to_owned(), (*mode).to_owned()), lines_of(&m, &sch, &IDS));
+    if cases.two_nodes {
+        for (k, mode) in TWO_NODE_MODES.iter().enumerate() {
+            let mut m = two_nodes(k == 1);
+            let (_, sch) = record(&mut m);
+            add((TWO_NODES.to_owned(), (*mode).to_owned()), lines_of(&m, &sch, &IDS));
+        }
     }
     (lines, orders)
 }
@@ -549,9 +612,9 @@ fn spell(set: &BTreeSet<String>, all: &[String]) -> String {
 
 /// Where a line holds, as the golden spells it: `(boards, modes)` pairs, the boards that hold it in the same modes
 /// together, the two-node proof apart.
-fn spelled(at: &BTreeSet<Where>) -> Vec<(String, String)> {
-    let boards: Vec<String> = CATALOGUE.boards().map(|b| b.id.to_owned()).collect();
-    let modes: Vec<String> = MODES.iter().map(|m| m.0.to_owned()).collect();
+fn spelled(cases: &Cases, at: &BTreeSet<Where>) -> Vec<(String, String)> {
+    let boards: Vec<String> = cases.boards().into_iter().map(str::to_owned).collect();
+    let modes: Vec<String> = cases.modes.iter().map(|m| m.0.to_owned()).collect();
     let two_modes: Vec<String> = TWO_NODE_MODES.iter().map(|m| (*m).to_owned()).collect();
     let mut by_board: BTreeMap<&str, BTreeSet<String>> = BTreeMap::new();
     for (b, m) in at {
@@ -572,11 +635,11 @@ fn spelled(at: &BTreeSet<Where>) -> Vec<(String, String)> {
 }
 
 /// The golden's text for what was built.
-fn render() -> String {
-    let (lines, orders) = machines();
+fn render(cases: &Cases) -> String {
+    let (lines, orders) = machines(cases);
     let mut body: Vec<String> = Vec::new();
     for (line, at) in &lines {
-        for (b, m) in spelled(at) {
+        for (b, m) in spelled(cases, at) {
             let mut cells = line.cells().to_vec();
             cells.push(b);
             cells.push(m);
@@ -587,12 +650,12 @@ fn render() -> String {
     body.sort();
     let mut order: Vec<String> = Vec::new();
     for (names, at) in &orders {
-        for (b, m) in spelled(at) {
+        for (b, m) in spelled(cases, at) {
             order.push(format!("order\t{b}\t{m}\t{}\t{names}", names.split(' ').count()));
         }
     }
     order.sort();
-    let mut out = String::from(HEADER);
+    let mut out = String::from(cases.header);
     for l in body.iter().chain(&order) {
         out.push_str(l);
         out.push('\n');
@@ -605,9 +668,9 @@ const HEADER: &str = "\
 # The section shapes' golden (tests/tests/section_shapes.rs): every section a
 # registered board's machine saves as built -- on the synthetic trial's program, no step run -- in each DSP mode (hle,
 # null, lle, shadow; hle+all and lle+all with every optional part on: a modelled cell, a GPRS cell, the operator's
-# settings, the internet through the host, the push-to-talk service, the relay), and every section of the two-node proof
-# `cmt+ape` (a registered board's UPP node built as one of two nodes under `cmt`, the toy phone node under `ape`, in
-# the machine's tree layout).
+# settings, the internet through the host, the push-to-talk service, the relay, the streaming server), and every section
+# of the two-node proof `cmt+ape` (a registered board's UPP node built as one of two nodes under `cmt`, the toy phone
+# node under `ape`, in the machine's tree layout).
 #
 # A section's line: kind (the node's kind; `-` the machine's own), id (the id the layout put the node's sections under;
 # `-` in the one-node layout of record, which adds none), section (its name in the snapshot), then WHAT THE NODE
@@ -663,10 +726,39 @@ fn verdict(old: &str, new: &str) -> &'static str {
     }
 }
 
+/// Every registered board belongs to exactly one table, even when the catalogue gains a family.
+#[test]
+fn the_tables_cover_every_registered_board() {
+    let cases = [
+        &UPP,
+        #[cfg(feature = "tiku")]
+        &TIKU,
+    ];
+    let mut tested = cases.into_iter().flat_map(Cases::boards).collect::<Vec<_>>();
+    let mut boards = CATALOGUE.boards().map(|b| b.id).collect::<Vec<_>>();
+    tested.sort_unstable();
+    boards.sort_unstable();
+    assert_eq!(tested, boards);
+}
+
 /// Every section of every machine of the golden is its recorded line.
 #[test]
 fn the_section_shapes_are_the_recorded_ones() {
-    let now = render();
+    check_table(&UPP, RECORD, GOLDEN);
+}
+
+#[cfg(feature = "tiku")]
+#[test]
+fn the_tiku_section_shapes_are_the_recorded_ones() {
+    check_table(
+        &TIKU,
+        "shapes-tiku.tsv",
+        include_str!("../golden/schema/shapes-tiku.tsv"),
+    );
+}
+
+fn check_table(cases: &Cases, record: &str, golden: &str) {
+    let now = render(cases);
     if let Some(dir) = std::env::var_os(golden::RECORD_VAR).filter(|v| !v.is_empty()) {
         let dir = std::path::PathBuf::from(dir);
         assert!(
@@ -675,15 +767,20 @@ fn the_section_shapes_are_the_recorded_ones() {
             dir.display()
         );
         std::fs::create_dir_all(&dir).expect("the record's directory");
-        std::fs::write(dir.join(RECORD), &now).expect("the record");
+        std::fs::write(dir.join(record), &now).expect("the record");
         eprintln!(
             "section_shapes: recorded {} ({} lines)",
-            dir.join(RECORD).display(),
+            dir.join(record).display(),
             now.lines().count()
         );
         return;
     }
-    let (want, got) = (keyed(GOLDEN), keyed(&now));
+    let (want, got) = (keyed(golden), keyed(&now));
+    let records = golden
+        .lines()
+        .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+        .count();
+    assert_eq!(want.len(), records, "{record} has duplicate keys");
     let mut moved = Vec::new();
     // a line under the same key that is not the golden's; a section whose machines changed pairs up by its name
     let name = |key: &str| key.split(" @ ").next().unwrap_or(key).to_owned();
@@ -728,7 +825,7 @@ fn the_section_shapes_are_the_recorded_ones() {
     }
     assert!(
         moved.is_empty(),
-        "the section shapes' golden (tests/golden/schema/shapes.tsv) does not hold -- {} line(s):\n{}\n\nA deliberate \
+        "the section shapes' golden (tests/golden/schema/{record}) does not hold -- {} line(s):\n{}\n\nA deliberate \
          move re-records it ({}=<a directory outside the tree>) and names each line old -> new.",
         moved.len(),
         moved.join("\n"),
@@ -736,7 +833,7 @@ fn the_section_shapes_are_the_recorded_ones() {
     );
     // the file as recorded, to the byte (the header and the order of the lines too)
     assert_eq!(
-        GOLDEN, now,
+        golden, now,
         "the golden's text is not what the check writes: re-record it"
     );
 }
@@ -770,10 +867,4 @@ fn a_moved_line_is_named_with_the_rule() {
         assert!(v.contains(said), "{v}");
     }
     assert!(verdict("order\trm37\thle\t37\ta", "order\trm37\thle\t37\tb").contains("order"));
-    // the golden's keys are one per line: no two lines of a section on the same machines
-    let lines = GOLDEN
-        .lines()
-        .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
-        .count();
-    assert_eq!(keyed(GOLDEN).len(), lines);
 }

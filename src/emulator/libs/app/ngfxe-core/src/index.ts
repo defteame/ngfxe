@@ -36,6 +36,9 @@ export {
   FLAGS_STORED,
   KEEP_SOUNDS_DESKTOP,
   KEEP_SOUNDS_WEB,
+  LCD_STRENGTH_MAX,
+  LCD_STRENGTH_MIN,
+  LCD_STRENGTH_STEP,
   MAX_SCALE,
   MMS_DEFAULT_FROM,
   MMS_PICTURE_MAX,
@@ -47,6 +50,8 @@ export {
   POP_PORT_LINE,
   PROTOCOL,
   SHORTCUT_NAMES,
+  SMS_NAME_MAX,
+  SMS_PARTS_MAX,
   SOUNDS_KEPT_MAX,
   SOUNDS_KEPT_MIN,
   SPEECH_CODECS,
@@ -57,18 +62,30 @@ export { BRIDGE_LINKS } from "./client.ts";
 // the event emitter both cores keep their listeners in, for an app's own core
 export { Emitter } from "./events.ts";
 export { NGFXE_REGISTRY } from "./images/ngfxe.ts";
-// the families whose modules a page loads only for them, and their models
-export { FAMILIES, familyOfBuild, familyOfProduct, isFamily, withFamilies, type Family } from "./families.ts";
+// the families whose modules a page loads only for them, their models, and the marks their images carry at their head
+export {
+  FAMILIES,
+  FAMILY_HEAD,
+  familyOfBoard,
+  familyOfBuild,
+  familyOfFiles,
+  familyOfHead,
+  familyOfProduct,
+  isFamily,
+  withFamilies,
+  type Family,
+} from "./families.ts";
 export { dropEntries, filesOfDrop, walkEntries, type DroppedFile } from "./files.ts";
 export { reportOf } from "./report.ts";
 export { Held, modifierOf, shortcutOf, targetOf } from "./keys.ts";
 export { dimFactor, exactSize } from "./display.ts";
 export { glassOf, pictureSize } from "./glass.ts";
+export { smsCount, smsNoSender, smsSender } from "./sms.ts";
 // what a browser must have for the web core (./needs.ts), checked before the core and each phone start
 export { NEEDS, WASM_PROBE, lacking, lackingWords } from "./needs.ts";
 export type { BrowserScope, Need, NeedAt } from "./needs.ts";
 // the longest queue the sound's ring holds
-export { AUDIO_QUEUE_MAX_MS } from "./audio-ring.ts";
+export { ADAPTIVE_ARMED_MS, AUDIO_QUEUE_MAX_MS } from "./audio-ring.ts";
 // the sink's output that carries the vibra motor (its speed, the buzz's envelope)
 export { MOTOR_OUTPUT } from "./motor.ts";
 export type { MessageShape, TransportStats } from "@ngfxe/host-web/transport";

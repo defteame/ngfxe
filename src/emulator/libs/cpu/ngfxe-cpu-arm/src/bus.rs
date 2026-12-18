@@ -165,6 +165,17 @@ pub trait ArmBus: ngfxe_emu_core::StepCrossing {
         false
     }
 
+    /// Before a full access and a refused fetch: the instruction being run ends at `end()` of the core's time. A node
+    /// that lets the core run past its steps' ends ([`crate::arch::stretch`]) moves its clock to that instruction's step.
+    /// Nothing by default.
+    #[inline(always)]
+    fn instruction_ends(&mut self, end: impl FnOnce() -> ngfxe_emu_core::Time)
+    where
+        Self: Sized,
+    {
+        let _ = end;
+    }
+
     /// A word read at `pa` (the bus word for an unaligned `pa`).
     fn read32(&mut self, pa: u32, origin: &Origin) -> Data;
     /// A halfword read at `pa`, zero-extended.

@@ -108,16 +108,27 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         self.cache_seen = ic.changes;
     }
 
-    /// Syncs the frame's code pages and the cache with the core's code: the pages copied when they grew, every block
-    /// dropped when the core's cache was flushed.
-    pub(super) fn sync<B: C55xBus>(&mut self, core: &Lead3<B>) {
+    /// Syncs the frame's code pages and the cache with the core's code: the pages copied when they grew; where the
+    /// core's cache was flushed (a restore, a reset, the translator taken to another core: [`Dispatcher::rebind`]),
+    /// every block kept, checked by content at its next entry, its pages marked in the core again (a flush cleared
+    /// them).
+    pub(super) fn sync<B: C55xBus>(&mut self, core: &mut Lead3<B>) {
         let e = core.code_epoch();
         if e.flushes != self.epoch.flushes {
-            self.cache.clear();
+            self.cache.unverify_all();
             self.stats.flushes += 1;
             self.code_bits.cells_mut().fill(0);
             for a in self.frame.guest.attr.cells_mut().iter_mut() {
                 *a &= !CODE;
+            }
+            for v in self.cache.variants() {
+                for &(lo, hi) in &v.span {
+                    core.mark_code(lo, hi);
+                }
+            }
+            // the blocks dropped as useless stay refused, from this core's code epoch on (another core counts its own)
+            for w in self.useless.values_mut() {
+                *w = e.writes as u32;
             }
             // a restore loads the instruction cache too: mirror it whole again
             self.cache_seen = u64::MAX;
@@ -144,6 +155,10 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         }
         debug_assert!((0..R::PAGES).all(|p| !bit(self.code_bits.cells(), p)
             || self.frame.guest.attr.cells()[p * crate::frame::PAGE_GRANULES] & CODE != 0));
+        // the far pages' slots too, for blocks' far writes (under that rule alone)
+        if self.opts.front.bus.has(front::BusRules::FAR_WRITES) {
+            self.frame.guest.far_sync(pages);
+        }
     }
 
     /// The variant to enter first, the state checked: found in the entry table (a block met here before, a pc not hot
@@ -157,21 +172,21 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         bus: &mut B,
         pre: Option<Pre>,
     ) -> Result<Entry, &'static str> {
-        // a core whose facts are not the reference's (`ngfxe_cpu_c55x::facts`) is not the translator's model (a
-        // constant of the bus's type, so the check is resolved at compile time)
-        if !B::CORE.is_reference() {
-            return Err(
-                "not enterable: a core whose facts are not the reference's, which the translator does not model",
-            );
-        }
         self.fill_handle = usize::MAX;
-        // every few offers: take back the blocks made off the machine's thread, hand off a warm start's makings ahead
-        if !self.jobs.is_empty() || (self.warm_go && self.warm_next < self.warm_profile.len()) {
+        // every few offers: take back the blocks made off the machine's thread, hand off a warm start's makings ahead,
+        // take in a store's next records
+        if !self.jobs.is_empty()
+            || (self.warm_go && self.warm_next < self.warm_profile.len())
+            || !self.pending.is_empty()
+        {
             self.filter.poll -= 1;
             if self.filter.poll == 0 {
                 self.filter.poll = POLL;
                 self.receive(core, bus);
                 self.warm_ahead(core, bus);
+                if !self.pending.is_empty() {
+                    self.feed(core);
+                }
             }
         }
         // the cold filter first: a pc with no block met fewer than `hot` times is refused at once
@@ -274,8 +289,12 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         key: Key,
         fresh: bool,
     ) -> Result<Entry, &'static str> {
+        // a store's record for the pair, not taken in yet: taken in now, ahead of the others (its entry record set)
+        let pc = core.regs().pc;
+        if self.pending_at(pc) {
+            let _ = self.take_pending(core, pc, key);
+        }
         let regs = core.regs();
-        let pc = regs.pc;
         let (mine, seen, flags, alt) = {
             let i = rec_slot(pc, key);
             let s = self.recs[i];
@@ -332,6 +351,7 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             self.stats.firsts[1] += 1;
             return Ok((r, 0));
         }
+
         // a block that holds this bundle, entered there (unless one refused this state before)
         if self.opts.front.resumes && !(mine && seen == Seen::Direct) {
             let frame = &*self.frame;

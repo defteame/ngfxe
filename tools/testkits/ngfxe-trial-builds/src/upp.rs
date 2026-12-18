@@ -768,6 +768,23 @@ pub enum LightsCase {
     Grips,
     /// A torch: lit by holding `#`, and staying lit.
     Torch,
+    /// The display's and the keypad's, the keypad's switched on by the start-up a moment after the display's, lit
+    /// together from then on: the 6020's keypad light is GenIO 19's, lit only with the display's, and its 05.22 sets
+    /// the line 0.9 s after the display's light comes on \[C:run: the die rm30-v0522, LIGHTS at 27.6 M and 51.8 M
+    /// steps\].
+    Gated,
+}
+
+// --- the main loop's frame waits ---------------------------------------------------------------------------------
+
+/// How the DSP's main loop waits for its frame compares (`lle_timing`): each wait arms `CTSIGPFTCITR1` ahead of FTC and
+/// idles until v10's handler disarms it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FrameWaits {
+    /// The waits a pass of the loop makes before it sleeps.
+    pub per_pass: u64,
+    /// The compare's matches before `main`'s first idle.
+    pub before_idle: u64,
 }
 
 /// One build's row.
@@ -826,9 +843,9 @@ pub struct Facts {
     /// synthesiser at work (RM-37 04.40's from 73.8 M to 193.5 M steps) — and the phone's registration through its own
     /// DSP code (the location update accepted at ~0.19–0.20 G steps) to the idle screen.
     pub web_lle_boot: Option<u64>,
-    /// The snapshot plans sample it (`snapshot_plans`, and the A/B's `--long` leg: five plans on each of nine builds
+    /// The snapshot plans sample it (`snapshot_plans`, and the A/B's `--long` leg: five plans on each of eleven builds
     /// — both RH-20 builds and RM-37's first on the DSP stand-in they were recorded on, and the 5140, the 7250i, the
-    /// 3220, the 8310 and both of the 3100's on the DSP's own code).
+    /// 3220, the 8310, both of the 3100's and both of the 6020's on the DSP's own code).
     pub snapshot_plans: bool,
     /// Where its DSP program keeps the kernels the bare-harness trials call; `None` until they are read (a build added
     /// has its row before its kernels are read, and the trials that call them run on the rows that have them).
@@ -843,6 +860,13 @@ pub struct Facts {
     pub dsp_image: Option<DspFacts>,
     /// Where the internet row's cells end (`internet_row`); `None` where they were not measured.
     pub internet: Option<Internet>,
+    /// The DSP's first receive window, its search's start, where it comes well after the DSP's release (the Series 30's
+    /// MCU starts its stack after the power key's second) \[C:run\]: `lle_interleave` places its audits as far past it as
+    /// the first generation's sit past 06.34's. `None`: placed by the release.
+    pub search_at: Option<u64>,
+    /// The main loop's frame waits where they are not the first generation's (one a pass, no match before `main`'s
+    /// first idle) \[C:run: `lle_timing`\]. `None`: those.
+    pub frame_waits: Option<FrameWaits>,
 }
 
 impl Facts {
@@ -881,6 +905,8 @@ impl Facts {
             lights: None,
             dsp_image: None,
             internet: None,
+            search_at: None,
+            frame_waits: None,
         }
     }
 }
@@ -898,10 +924,10 @@ pub static NHL4JX_0541: Facts = Facts {
     internet: Some(Internet {
         hle: None,
         lle: InternetEnds {
-            deck: 3_121_348_608,
-            served: 3_147_563_008,
-            java: Some([2_850_029_568, 3_398_172_672, 3_398_172_672]),
-            jnet: Some(3_892_576_256),
+            deck: 3_247_177_728,
+            served: 3_273_392_128,
+            java: Some([2_977_693_696, 3_524_001_792, 3_524_001_792]),
+            jnet: Some(4_014_211_072),
         },
     }),
     snapshot_plans: true,
@@ -916,8 +942,8 @@ pub static NHM7_0620: Facts = Facts {
     internet: Some(Internet {
         hle: None,
         lle: InternetEnds {
-            deck: 2_494_562_304,
-            served: 2_504_523_776,
+            deck: 2_666_528_768,
+            served: 2_686_189_568,
             java: None,
             jnet: None,
         },
@@ -944,10 +970,10 @@ pub static NPL5_0317: Facts = Facts {
     internet: Some(Internet {
         hle: None,
         lle: InternetEnds {
-            deck: 2_494_038_016,
-            served: 2_520_252_416,
-            java: Some([2_505_834_496, 2_758_541_312, 2_763_259_904]),
-            jnet: Some(3_290_955_776),
+            deck: 2_664_955_904,
+            served: 2_691_432_448,
+            java: Some([2_677_014_528, 2_934_964_224, 2_934_964_224]),
+            jnet: Some(3_459_252_224),
         },
     }),
     snapshot_plans: true,
@@ -963,10 +989,10 @@ pub static RH19_0631: Facts = Facts {
     internet: Some(Internet {
         hle: None,
         lle: InternetEnds {
-            deck: 2_772_434_944,
-            served: 2_798_911_488,
-            java: Some([2_514_747_392, 3_055_026_176, 3_055_026_176]),
-            jnet: Some(3_365_666_816),
+            deck: 2_903_506_944,
+            served: 2_929_721_344,
+            java: Some([2_634_285_056, 3_175_612_416, 3_175_612_416]),
+            jnet: Some(3_503_292_416),
         },
     }),
     snapshot_plans: true,
@@ -980,10 +1006,10 @@ pub static RH19_0310: Facts = Facts {
     internet: Some(Internet {
         hle: None,
         lle: InternetEnds {
-            deck: 2_776_104_960,
-            served: 2_802_581_504,
-            java: Some([2_438_725_632, 3_052_142_592, 3_052_142_592]),
-            jnet: Some(4_368_629_760),
+            deck: 2_912_944_128,
+            served: 2_939_158_528,
+            java: Some([2_573_467_648, 3_186_622_464, 3_186_622_464]),
+            jnet: Some(4_570_480_640),
         },
     }),
     snapshot_plans: true,
@@ -1113,18 +1139,20 @@ pub static RH20_0408: Facts = Facts {
     }),
     internet: Some(Internet {
         hle: Some(InternetEnds {
-            deck: 2_962_751_488,
-            served: 2_988_965_888,
-            java: Some([3_244_818_432, 3_239_575_552, 3_239_575_552]),
-            jnet: Some(3_712_745_472),
+            deck: 2_900_885_504,
+            served: 2_928_672_768,
+            java: Some([3_168_272_384, 3_194_748_928, 3_194_748_928]),
+            jnet: Some(3_641_442_304),
         }),
         lle: InternetEnds {
-            deck: 2_877_816_832,
-            served: 2_901_671_936,
-            java: Some([3_158_835_200, 3_243_769_856, 3_243_769_856]),
-            jnet: Some(3_937_927_168),
+            deck: 3_047_686_144,
+            served: 3_072_851_968,
+            java: Some([3_331_588_096, 3_342_073_856, 3_342_073_856]),
+            jnet: Some(3_829_661_696),
         },
     }),
+    search_at: None,
+    frame_waits: None,
 };
 
 /// RH-20 (the 6220), MCU 06.34.
@@ -1232,18 +1260,20 @@ pub static RH20_0634: Facts = Facts {
     }),
     internet: Some(Internet {
         hle: Some(InternetEnds {
-            deck: 2_975_334_400,
-            served: 2_991_063_040,
-            java: Some([3_285_450_752, 3_210_477_568, 3_207_856_128]),
-            jnet: Some(3_679_191_040),
+            deck: 2_901_934_080,
+            served: 2_928_934_912,
+            java: Some([3_211_526_144, 3_135_766_528, 3_135_242_240]),
+            jnet: Some(3_616_538_624),
         }),
         lle: InternetEnds {
-            deck: 2_829_058_048,
-            served: 2_856_058_880,
-            java: Some([3_158_573_056, 3_083_337_728, 3_083_337_728]),
-            jnet: Some(3_586_129_920),
+            deck: 3_010_723_840,
+            served: 3_027_763_200,
+            java: Some([3_375_628_288, 3_255_566_336, 3_253_469_184]),
+            jnet: Some(3_758_358_528),
         },
     }),
+    search_at: None,
+    frame_waits: None,
 };
 
 /// RH-37 (the 3220), MCU 06.22 (verified): its die's UPP generation's two values (UPP8M v3.5 in its 173-ball package,
@@ -1303,12 +1333,60 @@ pub static RH37_0622: Facts = Facts {
     internet: Some(Internet {
         hle: None,
         lle: InternetEnds {
-            deck: 2_534_408_192,
-            served: 2_559_574_016,
-            java: Some([2_555_641_856, 2_812_280_832, 2_812_018_688]),
-            jnet: Some(3_215_458_304),
+            deck: 2_707_161_088,
+            served: 2_732_064_768,
+            java: Some([2_722_365_440, 2_991_849_472, 2_996_043_776]),
+            jnet: Some(3_386_376_192),
         },
     }),
+    search_at: None,
+    frame_waits: None,
+};
+
+/// RH-64 (the 1600), MCU 07.02 (brought up): its die's UPP generation's id (UPP2M v2) and the start value its MCU
+/// writes to `DSP_DMIfCtrlR2` before the DSP's release, 0x197C: bank 8 given to the DSP from the start, bank 7 kept
+/// \[C:run: the die rh64-v0702, DSPMIF's writes logged\]. Its DSP's main loop waits for two frame compares a pass before
+/// it sleeps: it arms `CTSIGPFTCITR1` 449 or 450 quarter bits ahead (`0x40652B`), idles, takes v10, arms it again and
+/// idles once more, and each compare matches at the FTC it was armed for; the compare has matched once before `main`'s
+/// first idle \[C:run: `lle_timing`'s compare trace, phases A and B\]. The MCU releases its DSP at step 19,898,658;
+/// the DSP's boot reaches `main`'s first idle at step 45,768,155 (4,852,696 instructions), and its first receive
+/// window opens at step 49,652,977 \[C:run: `c55x_replay`'s machine-boot and machine-sync traces\]. `lights` holds it as a
+/// plain phone.
+pub static RH64_0702: Facts = Facts {
+    lights: Some(LightsCase::Plain),
+    search_at: Some(49_652_977),
+    frame_waits: Some(FrameWaits {
+        per_pass: 2,
+        before_idle: 1,
+    }),
+    ..Facts::unmeasured("rh64-v0702", 0x2201, 0x197C)
+};
+
+/// RM-30 (the 6020), MCU 05.22 (brought up): its die's UPP generation's id (UPP8M v4.3) and the start value its MCU
+/// writes to `DSP_DMIfCtrlR2` before the DSP's release, 0x50FC, as the 3220's and the 5140's builds do \[C:run: the die
+/// rm30-v0522, DSPMIF's writes logged\]. `lights` holds its keypad's light to the display's once its start-up has set
+/// the keypad's line. Its internet cells run under the DSP's own code alone: the stand-in has not been admitted for its
+/// DSP program \[C:run: the internet row's cells on its die, each `SCN result PASS step=`\].
+pub static RM30_0522: Facts = Facts {
+    lights: Some(LightsCase::Gated),
+    snapshot_plans: true,
+    internet: Some(Internet {
+        hle: None,
+        lle: InternetEnds {
+            deck: 2_681_470_976,
+            served: 2_706_636_800,
+            java: Some([2_691_956_736, 2_967_207_936, 2_967_470_080]),
+            jnet: Some(3_646_423_040),
+        },
+    }),
+    ..Facts::unmeasured("rm30-v0522", 0x2142, 0x50FC)
+};
+
+/// RM-30 (the 6020), MCU 03.52 (brought up): as 05.22, the same start value \[C:run: the die rm30-v0352, DSPMIF's
+/// writes logged\]. Nothing else read.
+pub static RM30_0352: Facts = Facts {
+    snapshot_plans: true,
+    ..Facts::unmeasured("rm30-v0352", 0x2142, 0x50FC)
 };
 
 /// RM-37 (the 6610i), MCU 03.10.
@@ -1317,7 +1395,7 @@ pub static RM37_0310: Facts = Facts {
     program: Some(ProgramFamily::B),
     upp_id: 0x1120,
     dmif_ctrl_r2: 0x18FC,
-    batch: Some(batch_b((4, 513))),
+    batch: Some(batch_b((4, 482))),
     lle_runs: Some(LleRuns {
         sti_to: 12_000_000,
         saves: [8_500_000, 150_000_000, 300_000_000],
@@ -1386,18 +1464,20 @@ pub static RM37_0310: Facts = Facts {
     dsp_image: Some(DSP_IMAGE_B),
     internet: Some(Internet {
         hle: Some(InternetEnds {
-            deck: 3_347_578_880,
-            served: 3_374_055_424,
-            java: Some([3_075_473_408, 3_627_810_816, 3_627_810_816]),
-            jnet: Some(4_094_164_992),
+            deck: 3_138_650_112,
+            served: 3_164_864_512,
+            java: Some([2_867_855_360, 3_419_668_480, 3_419_668_480]),
+            jnet: Some(3_884_449_792),
         }),
         lle: InternetEnds {
-            deck: 3_121_348_608,
-            served: 3_147_300_864,
-            java: Some([2_845_573_120, 3_392_143_360, 3_392_143_360]),
-            jnet: Some(4_001_890_304),
+            deck: 3_246_129_152,
+            served: 3_272_343_552,
+            java: Some([2_970_877_952, 3_519_021_056, 3_519_021_056]),
+            jnet: Some(4_013_948_928),
         },
     }),
+    search_at: None,
+    frame_waits: None,
 };
 
 /// RM-37 (the 6610i), MCU 04.10.
@@ -1463,18 +1543,20 @@ pub static RM37_0410: Facts = Facts {
     dsp_image: Some(DSP_IMAGE_B),
     internet: Some(Internet {
         hle: Some(InternetEnds {
-            deck: 3_347_578_880,
-            served: 3_374_055_424,
-            java: Some([3_075_473_408, 3_627_810_816, 3_627_810_816]),
-            jnet: Some(4_094_164_992),
+            deck: 3_138_650_112,
+            served: 3_164_864_512,
+            java: Some([2_867_855_360, 3_419_668_480, 3_419_668_480]),
+            jnet: Some(3_884_449_792),
         }),
         lle: InternetEnds {
-            deck: 3_072_065_536,
-            served: 3_098_017_792,
-            java: Some([2_796_814_336, 3_343_646_720, 3_343_646_720]),
-            jnet: Some(3_829_399_552),
+            deck: 3_221_225_472,
+            served: 3_247_177_728,
+            java: Some([2_946_498_560, 3_493_068_800, 3_493_068_800]),
+            jnet: Some(3_989_045_248),
         },
     }),
+    search_at: None,
+    frame_waits: None,
 };
 
 /// RM-37 (the 6610i), MCU 04.20.
@@ -1540,18 +1622,20 @@ pub static RM37_0420: Facts = Facts {
     dsp_image: Some(DSP_IMAGE_B),
     internet: Some(Internet {
         hle: Some(InternetEnds {
-            deck: 3_347_578_880,
-            served: 3_374_055_424,
-            java: Some([3_088_842_752, 3_628_597_248, 3_628_597_248]),
-            jnet: Some(4_094_164_992),
+            deck: 3_139_174_400,
+            served: 3_165_388_800,
+            java: Some([2_868_117_504, 3_420_717_056, 3_420_717_056]),
+            jnet: Some(3_884_711_936),
         }),
         lle: InternetEnds {
-            deck: 3_072_065_536,
-            served: 3_098_017_792,
-            java: Some([2_797_600_768, 3_344_695_296, 3_344_695_296]),
-            jnet: Some(3_841_982_464),
+            deck: 3_223_322_624,
+            served: 3_249_537_024,
+            java: Some([2_949_382_144, 3_499_622_400, 3_499_622_400]),
+            jnet: Some(3_989_045_248),
         },
     }),
+    search_at: None,
+    frame_waits: None,
 };
 
 /// RM-37 (the 6610i), MCU 04.40.
@@ -1617,18 +1701,32 @@ pub static RM37_0440: Facts = Facts {
     dsp_image: Some(DSP_IMAGE_B),
     internet: Some(Internet {
         hle: Some(InternetEnds {
-            deck: 3_347_578_880,
-            served: 3_374_055_424,
-            java: Some([3_088_842_752, 3_628_597_248, 3_628_597_248]),
-            jnet: Some(4_094_164_992),
+            deck: 3_139_174_400,
+            served: 3_165_126_656,
+            java: Some([2_868_117_504, 3_420_717_056, 3_420_717_056]),
+            jnet: Some(3_884_711_936),
         }),
         lle: InternetEnds {
-            deck: 3_072_065_536,
-            served: 3_098_017_792,
-            java: Some([2_797_600_768, 3_344_695_296, 3_344_695_296]),
-            jnet: Some(3_841_982_464),
+            deck: 3_223_322_624,
+            served: 3_249_537_024,
+            java: Some([2_949_382_144, 3_499_622_400, 3_499_622_400]),
+            jnet: Some(3_989_045_248),
         },
     }),
+    search_at: None,
+    frame_waits: None,
+};
+
+/// RM-4 (the 2300), MCU 8.11 (in bring-up): its die's id (UPP2M v1.0) and the start value its MCU writes to
+/// `DSP_DMIfCtrlR2` before the DSP's release, 0x197C \[C:run: the die rm4-v0811, DSPMIF's writes logged: 0x0000, then
+/// 0x197C and `DSP_DMIfCtrlR1` 0x0AA9\], as the 1600's 7.02 writes. Its DSP program is the Series 30's later head
+/// (`ngfxe_fw_mcu::dsp::late`), a family no trial models (`None`). Its DSP's first receive window at step 40,737,881,
+/// 16.4 M steps after its release (24,356,984) \[C:run: `c55x_replay`'s machine-sync trace\]. `lights` holds it as a
+/// plain phone.
+pub static RM4_0811: Facts = Facts {
+    lights: Some(LightsCase::Plain),
+    search_at: Some(40_737_881),
+    ..Facts::unmeasured("rm4-v0811", 0x1201, 0x197C)
 };
 
 /// The row of the build `id`, where the family has one.
@@ -1663,8 +1761,12 @@ pub static FACTS: &[&Facts] = &[
     &RH20_0408,
     &RH20_0634,
     &RH37_0622,
+    &RH64_0702,
+    &RM30_0522,
+    &RM30_0352,
     &RM37_0310,
     &RM37_0410,
     &RM37_0420,
     &RM37_0440,
+    &RM4_0811,
 ];

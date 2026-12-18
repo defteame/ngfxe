@@ -4,7 +4,8 @@
 //! (`src/emulator/libs/app/ngfxe-core/src/phone-files/run.ts`): one phone's files each.
 
 use js_sys::{Array, Object, Reflect, Uint8Array};
-use ngfxe_app_files::{About, Batch, Head, MadeFrom, Next, Reader, ZipOut};
+use ngfxe_app_files::card::{Given, Image, Picked, add_files, delete_files, new_card_of, too_much};
+use ngfxe_app_files::{About, Batch, Head, MadeFrom, Next, PhoneTime, Reader, ZipOut};
 use ngfxe_app_proto::protocol::{FileGroup, FilesSource, FilesState, PersonalData};
 use wasm_bindgen::prelude::wasm_bindgen;
 use wasm_bindgen::{JsError, JsValue};
@@ -31,6 +32,130 @@ fn object(fields: &[(&str, JsValue)]) -> Object {
         let _ = Reflect::set(&o, &JsValue::from_str(name), v);
     }
     o
+}
+
+/// A date and a time of the person's clock, as the page has them: the year, then the month, day, hour, minute and second.
+fn time_of(year: u16, rest: &[u8]) -> Option<PhoneTime> {
+    PhoneTime::new(year, rest.try_into().ok()?)
+}
+
+/// A new memory card, the person's files given to it one by one.
+#[wasm_bindgen]
+#[derive(Default)]
+pub struct NewCard {
+    files: Vec<Given>,
+}
+
+#[wasm_bindgen]
+impl NewCard {
+    /// A card with nothing on it yet.
+    #[wasm_bindgen(constructor)]
+    #[must_use]
+    pub fn new() -> NewCard {
+        NewCard::default()
+    }
+
+    /// A file for the card by its path under what the person chose, with the time it was last changed.
+    pub fn add(&mut self, path: String, bytes: Vec<u8>, year: u16, time: &[u8]) {
+        self.files.push(Given {
+            path,
+            data: Some(bytes),
+            time: time_of(year, time),
+        });
+    }
+
+    /// The card's file: one of `mb` megabytes (0: the smallest the apps offer that holds the files), formatted at the time
+    /// given.
+    ///
+    /// # Errors
+    /// In words for a person.
+    pub fn make(self, mb: u32, year: u16, time: &[u8]) -> Result<Vec<u8>, JsError> {
+        let now = time_of(year, time).ok_or_else(|| JsError::new("This computer's clock is not set."))?;
+        let card = new_card_of(mb, now, &self.files).map_err(|e| JsError::new(&e))?;
+        Ok(card.to_file())
+    }
+}
+
+/// The card's file of a card's image the person chose.
+///
+/// # Errors
+/// In words for a person: it is none.
+#[wasm_bindgen]
+pub fn card_of_image(image: &[u8]) -> Result<Vec<u8>, JsError> {
+    let card = Image::open(image).map_err(|e| JsError::new(&e.to_string()))?;
+    Ok(card.to_file())
+}
+
+/// A memory card's files changed as a card reader changes them (`ngfxe_app_files::card`), on the card's file the core read
+/// for the page (`Command::ReadCard`), which takes it back (`Command::WriteCard`): the person's files given one by one and
+/// put into a folder, or files deleted. The core's module links no reader of a card's files.
+#[wasm_bindgen]
+pub struct CardChange {
+    card: Image,
+    files: Vec<Given>,
+}
+
+#[wasm_bindgen]
+impl CardChange {
+    /// The card whose file is `card`.
+    ///
+    /// # Errors
+    /// In words for a person: it is no card's file.
+    #[wasm_bindgen(constructor)]
+    pub fn new(card: &[u8]) -> Result<CardChange, JsError> {
+        let card = Image::open(card).map_err(|e| JsError::new(&e.to_string()))?;
+        Ok(CardChange {
+            card,
+            files: Vec::new(),
+        })
+    }
+
+    /// Why files of these `names` and `lens` can't go into `folder` (its names from the card's top), said before any is
+    /// read: what they take as the card holds them (their bytes in whole clusters, their folders' entries) is more than
+    /// is free.
+    #[must_use]
+    pub fn too_much(&self, folder: Vec<String>, names: Vec<String>, lens: Vec<u64>) -> Option<String> {
+        let files: Vec<Picked> = names
+            .into_iter()
+            .zip(lens)
+            .map(|(path, len)| Picked { path, len })
+            .collect();
+        too_much(&self.card, &folder, &files)
+    }
+
+    /// A file for the card by its name, with the time it was last changed.
+    pub fn give(&mut self, name: String, bytes: Vec<u8>, year: u16, time: &[u8]) {
+        self.files.push(Given {
+            path: name,
+            data: Some(bytes),
+            time: time_of(year, time),
+        });
+    }
+
+    /// The files given put into `folder` (its names from the card's top) at the time given, all of them or none: their
+    /// paths on the card, a file beside one of its name given a number.
+    ///
+    /// # Errors
+    /// In words for a person: they do not fit; the card is as it was.
+    pub fn add(&mut self, folder: Vec<String>, year: u16, time: &[u8]) -> Result<Vec<String>, JsError> {
+        let now = time_of(year, time).ok_or_else(|| JsError::new("This computer's clock is not set."))?;
+        let files = std::mem::take(&mut self.files);
+        add_files(&mut self.card, &folder, &files, now).map_err(|e| JsError::new(&e))
+    }
+
+    /// The file `name` of `folder` (its names from the card's top) deleted.
+    ///
+    /// # Errors
+    /// In words for a person: it is no longer there; the card is as it was.
+    pub fn delete(&mut self, folder: Vec<String>, name: String) -> Result<(), JsError> {
+        delete_files(&mut self.card, &[(folder, name)]).map_err(|e| JsError::new(&e))
+    }
+
+    /// The card's file as it is now.
+    #[must_use]
+    pub fn file(&self) -> Vec<u8> {
+        self.card.to_file()
+    }
 }
 
 /// One phone's own files.
@@ -90,6 +215,11 @@ impl PhoneFiles {
     pub fn dropped(&mut self, state: &str) -> Result<(), JsError> {
         self.reader.dropped(named::<FilesState>(state)?);
         Ok(())
+    }
+
+    /// The memory card in the phone's slot, as its file; `guest_us`: the phone's own time it changed at, microseconds.
+    pub fn card(&mut self, file: &[u8], guest_us: f64) {
+        self.reader.card(Some(file), guest_us as u64);
     }
 
     /// The phone's flash could not be had, and why.

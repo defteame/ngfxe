@@ -53,7 +53,7 @@ pub struct MdiReport {
 #[must_use]
 pub fn report(img: &[u8], d: &DspImage) -> Option<DspReport> {
     let flash = Flash::of(img).ok()?;
-    let program = Program::new(flash, &d.boot.sections);
+    let program = Program::of(flash, &d.boot);
     let seeds: Vec<u32> = d.vectors.iter().map(|v| v.target).collect();
     let reach = descend(&program, &seeds, &Options::LEAD3);
     let lin = linear(&flash);

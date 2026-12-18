@@ -51,3 +51,7 @@ export function factory_revision(): number;
 
 /** The machine behaviour the module runs: the other half of a pre-built image's fit. */
 export function machine_behaviour(): number;
+
+/** This build's identity for its translators' stores: the SHA-256 of the module's .wasm (64 lower-case hexadecimal
+ *  digits), handed over by the worker script once the module runs; a phone that opens before keeps no store. */
+export function set_build(module_sha256: string): void;

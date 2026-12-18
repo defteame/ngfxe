@@ -131,9 +131,15 @@ describe("the landing site's build", () => {
         .filter((f) => f.endsWith(".schema.json"))
         .sort();
       expect(names).toEqual([
+        "ngfxe.assets.attribution-1.schema.json",
+        "ngfxe.device-content.app-1.schema.json",
+        "ngfxe.device-content.cover-1.schema.json",
         "ngfxe.files.entry-1.schema.json",
         "ngfxe.registry-1.schema.json",
         "ngfxe.skin-5.schema.json",
+        "ngfxe.skins.fit-list-1.schema.json",
+        "ngfxe.sounds-1.schema.json",
+        "ngfxe.test-media-1.schema.json",
       ]);
       // the schemas alone: never the examples beside them
       expect(files(out).filter((f) => f.startsWith("schemas/"))).toEqual(names.map((n) => `schemas/${n}`));

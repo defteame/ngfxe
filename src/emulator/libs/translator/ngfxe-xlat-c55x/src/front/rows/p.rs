@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! **The P unit's rows** (`ngfxe_cpu_c55x::unit::p` registers them): `NOP`, the status bits' `BSET`/`BCLR k4`, the
-//! branches, calls and returns (the slow return of the Lead3's stacks, `RETI`), `BCC` on a pointer's modification and
+//! branches, calls and returns (the two stack configurations with two stacks, `RETI`), `BCC` on a pointer's modification and
 //! on a compare, the repeats (`RPT`, `RPTB`/`RPTBLOCAL`, `RPTADD`/`RPTSUB CSR`).
 
 use super::*;
@@ -97,12 +97,24 @@ fn status_bit(t: &mut Tx, reg: u8, bit: u8, set: bool) -> Translated<()> {
     Ok(())
 }
 
-/// A call's save (`flow::save_return`, the slow return): SP and SSP down by one, `ctx:ret(23-16)` on the system stack,
-/// `ret(15-0)` on the data stack, the loop context cleared; the Lead3's stack configuration only.
-fn call_effects(t: &mut Tx) -> Translated<()> {
-    if t.key.stack != ngfxe_cpu_c55x::StackMode::DualSlow {
-        return Err(no("a stack configuration other than the slow return's"));
+/// Whether the stack configuration's calls keep the return address in RETA and the loop context in CFCT (the fast return,
+/// `StackMode::fast_return`). The 32-bit stack's are the interpreter's.
+fn fast_return(t: &Tx) -> Translated<bool> {
+    match t.key.stack {
+        ngfxe_cpu_c55x::StackMode::DualFast => Ok(true),
+        ngfxe_cpu_c55x::StackMode::DualSlow => Ok(false),
+        ngfxe_cpu_c55x::StackMode::Single32 => Err(no("a call or a return on the 32-bit stack")),
     }
+}
+
+/// [`Tx::rets`]' entry of a call whose saved words the block does not know (a fast return's, RETA or CFCT from before it).
+const UNKNOWN_SAVE: (u32, i64) = (u32::MAX, 0);
+
+/// A call's save (`flow::save_return`): SP and SSP down by one, `ctx:ret(23-16)` on the system stack, `ret(15-0)` on the data
+/// stack, the loop context cleared. The fast return saves CFCT and RETA there instead and keeps the new return address and
+/// context in them.
+fn call_effects(t: &mut Tx) -> Translated<()> {
+    let fast = fast_return(t)?;
     let ret = i64::from(t.bundle.next & 0xFF_FFFF);
     let Val::C(ctx) = t.rd(Field::LOOP_CTX) else {
         return Err(no("the loop context unknown"));
@@ -114,30 +126,60 @@ fn call_effects(t: &mut Tx) -> Translated<()> {
     let ssp1 = t.b.sub(ssp, Val::C(1));
     let ssp1 = t.b.zext(ssp1, 16);
     let (ad, as_) = (t.data(sph, sp1)?, t.data(sph, ssp1)?);
+    let (data, system, saved) = if fast {
+        let (reta, cfct) = (t.rd(Field::RETA), t.rd(Field::CFCT));
+        let saved = match (reta, cfct) {
+            (Val::C(r), Val::C(c)) => (r as u32, ((c & 0xFF) << 8) | ((r >> 16) & 0xFF)),
+            _ => UNKNOWN_SAVE,
+        };
+        let data = t.b.and(reta, Val::C(0xFFFF));
+        let hi = t.b.shru(reta, 16);
+        let hi = t.b.and(hi, Val::C(0xFF));
+        let c = t.b.shl(cfct, 8);
+        (data, t.b.or(c, hi), saved)
+    } else {
+        let sys = ((ctx & 0xFF) << 8) | ((ret >> 16) & 0xFF);
+        (Val::C(ret & 0xFFFF), Val::C(sys), (ret as u32, sys))
+    };
     t.wr_ad(Field::SP, sp1);
     t.wr_ad(Field::SSP, ssp1);
-    let sys = ((ctx & 0xFF) << 8) | ((ret >> 16) & 0xFF);
-    t.bundle.call_push = Some((ret as u32, sys));
-    let system = Val::C(sys);
+    t.bundle.call_push = Some(saved);
     t.write(as_, system)?;
-    t.write(ad, Val::C(ret & 0xFFFF))?;
+    t.write(ad, data)?;
+    if fast {
+        t.wr(Field::RETA, Val::C(ret));
+        t.wr(Field::CFCT, Val::C(ctx & 0xFF));
+    }
     t.wr(Field::LOOP_CTX, Val::C(0));
+    if t.calls_in_loops() {
+        // a conditional call's context after it, the cleared or the one before: no single repeat set up
+        // (`Tx::setup_due`)
+        t.bundle.no_setup = true;
+    }
     Ok(())
 }
 
-/// A return's restore (`flow::restore_return`, the slow return): the system stack's word then the data stack's, SP and
-/// SSP up by one, the loop context restored (`rpt::restored`'s rules guarded; a restored block repeat is left to the
-/// interpreter, which computes its queue). Returns the return address.
-fn ret_effects(t: &mut Tx, follow: bool) -> Translated<Val> {
-    if t.key.stack != ngfxe_cpu_c55x::StackMode::DualSlow {
-        return Err(no("a stack configuration other than the slow return's"));
-    }
+/// A return's restore (`flow::restore_return`): the system stack's word then the data stack's, SP and SSP up by one, the loop
+/// context restored (`rpt::restored`'s rules guarded; a restored block repeat is left to the interpreter, which computes its
+/// queue). The slow return's address and context are the stacks' words; the fast return's RETA and CFCT, which then take
+/// those. Returns the return address.
+fn ret_effects(t: &mut Tx, follow: bool, taken: Option<Val>) -> Translated<Val> {
+    let fast = fast_return(t)?;
+    let kept = if fast {
+        // copies: both registers are written below
+        let (reta, cfct) = (t.rd(Field::RETA), t.rd(Field::CFCT));
+        Some((t.b.copy(reta), t.b.copy(cfct)))
+    } else {
+        None
+    };
     let sph = t.rd(Field::SPH);
     let (sp, ssp) = (t.rd(Field::SP), t.rd(Field::SSP));
     let (as_, ad) = (t.data(sph, ssp)?, t.data(sph, sp)?);
     let mut s = t.read(as_);
     let mut d = t.read(ad);
-    if let Some((ra, sys)) = if follow { t.ret_top() } else { None } {
+    if let Some((ra, sys)) = if follow { t.ret_top() } else { None }
+        && (ra, sys) != UNKNOWN_SAVE
+    {
         // the return from a call the block followed: the words it saved, guarded; then all is known
         let a = t.b.eq(s, Val::C(sys));
         let b = t.b.eq(d, Val::C(i64::from(ra) & 0xFFFF));
@@ -145,24 +187,59 @@ fn ret_effects(t: &mut Tx, follow: bool) -> Translated<Val> {
         t.guard(ok)?;
         (s, d) = (Val::C(sys), Val::C(i64::from(ra) & 0xFFFF));
     }
-    let ctx = t.b.shru(s, 8);
+    let word_ctx = t.b.shru(s, 8);
+    let ctx = kept.map_or(word_ctx, |(_, cfct)| cfct);
     // the restored context guarded to hold no block repeat and no single repeat (`rpt::restored` then drops bits 5-4
     // alone), so the loop context after the return is 0, a constant the block and its exit's key hold (else only the
-    // run knows it, and the next bundle's fetch and set-up and the successor's key are unknown)
-    let rest = t.b.and(ctx, Val::C(i64::from(SINGLE | COND | BLOCK)));
-    let ok = t.b.eqz(rest);
+    // run knows it, and the next bundle's fetch and set-up and the successor's key are unknown). With calls inside
+    // loops (`Tx::calls_in_loops`), external levels may come back running (codes 0, 2 and 7: no local loop, so the
+    // queue stays empty; no single repeat): the context then a value of the run unless the block followed the call,
+    // and a conditional return's guard holds only where it returns
+    let calls = t.calls_in_loops();
+    let ok = if calls {
+        let single = t.b.and(ctx, Val::C(i64::from(SINGLE | COND)));
+        let no_single = t.b.eqz(single);
+        let code = t.b.and(ctx, Val::C(i64::from(BLOCK)));
+        let none = t.b.eqz(code);
+        let one = t.b.eq(code, Val::C(2));
+        let two = t.b.eq(code, Val::C(7));
+        let ext = t.b.or(none, one);
+        let ext = t.b.or(ext, two);
+        let ok = t.b.and(no_single, ext);
+        match taken {
+            Some(c) => {
+                let stays = t.b.eqz(c);
+                t.b.or(ok, stays)
+            }
+            None => ok,
+        }
+    } else {
+        let rest = t.b.and(ctx, Val::C(i64::from(SINGLE | COND | BLOCK)));
+        t.b.eqz(rest)
+    };
     t.guard(ok)?;
+    let restored = if calls {
+        // no single repeat set up after it, the queue empty (`Tx::setup_due`)
+        t.bundle.no_setup = true;
+        let c = t.b.and(ctx, Val::C(i64::from(BLOCK)));
+        t.b.copy(c)
+    } else {
+        Val::C(0)
+    };
     let hi = t.b.and(s, Val::C(0xFF));
     let hi = t.b.shl(hi, 16);
-    let tg = t.b.or(hi, d);
+    let word_ret = t.b.or(hi, d);
     let sp1 = t.b.add(sp, Val::C(1));
     let sp1 = t.b.zext(sp1, 16);
     let ssp1 = t.b.add(ssp, Val::C(1));
     let ssp1 = t.b.zext(ssp1, 16);
     t.wr_ad(Field::SP, sp1);
     t.wr_ad(Field::SSP, ssp1);
-    t.wr(Field::LOOP_CTX, Val::C(0));
-    Ok(tg)
+    t.wr(Field::LOOP_CTX, restored);
+    let Some((reta, _)) = kept else { return Ok(word_ret) };
+    t.wr(Field::RETA, word_ret);
+    t.wr(Field::CFCT, word_ctx);
+    Ok(reta)
 }
 
 /// `Exec::pop_both` (a return's restore, `RETI`'s): the words at the system and the data stacks' tops (SPH:SSP, then
@@ -245,6 +322,21 @@ pub(super) fn rows<B: C55xBus>(t: &mut Tx, o: &Op<B>, d: Decoded<'_>) -> Arm {
             t.bundle.repeat_set = true;
             Ok(())
         }
+        // RPTCC k8, cond (`rpt::rptcc`): RPTC's high byte the condition, its low byte the count; the conditional
+        // single repeat marked
+        "0000000E xCCCCCCC kkkkkkkk" => {
+            let count = i64::from(o.f(b'C') & 0x7F) << 8 | i64::from(o.f(b'k') & 0xFF);
+            let Val::C(lc) = t.rd(Field::LOOP_CTX) else {
+                return Err(no("the loop context unknown").into());
+            };
+            t.wr(Field::RPTC, Val::C(count));
+            t.wr(
+                Field::LOOP_CTX,
+                Val::C((lc & !i64::from(SINGLE | COND)) | i64::from(SINGLE | COND)),
+            );
+            t.bundle.repeat_set = true;
+            Ok(())
+        }
         // RPTBLOCAL, RPTB (`rpt::rptb`): the loop's addresses, its level
         "0100101E 1lllllll" | "0000111E llllllll llllllll" => {
             let local = bits.starts_with("0100101E");
@@ -293,7 +385,7 @@ pub(super) fn rows<B: C55xBus>(t: &mut Tx, o: &Op<B>, d: Decoded<'_>) -> Arm {
             }
             Ok(())
         }
-        // CALL L16, CALL P24 (the slow return of the Lead3's stacks): the return address and the loop context saved
+        // CALL L16, CALL P24: the return address and the loop context saved
         "0000100E LLLLLLLL LLLLLLLL" | "01101100 PPPPPPPP PPPPPPPP PPPPPPPP" => {
             if bits.starts_with("01101100") && t.mode(Mode::C54cm)? {
                 return Err(no("a far call under C54CM (BRAF)").into());
@@ -329,16 +421,16 @@ pub(super) fn rows<B: C55xBus>(t: &mut Tx, o: &Op<B>, d: Decoded<'_>) -> Arm {
             call_effects(t)?;
             t.charge_flow(CostClass::CallInd, Val::C(1), tg, CostClass::CallInd)
         }
-        // RET (the slow return): the return address and the loop context from the stacks
+        // RET: the return address and the loop context restored
         "0100100E xxxxx100" => {
-            let tg = ret_effects(t, true)?;
+            let tg = ret_effects(t, true, None)?;
             t.charge_flow(CostClass::Return, Val::C(1), tg, CostClass::Return)
         }
         // RETI (`intr::reti`): the return address and the loop context, then ST1_55 and DBSTAT, then ST2_55 and
         // ST0_55's flags from the stacks (the read-only bits kept, the INTM window ended); the block ends there, since
         // restoring INTM changes what an entry is checked by
         "0100100E xxxxx101" => {
-            let tg = ret_effects(t, false)?;
+            let tg = ret_effects(t, false, None)?;
             let (st1, dbstat) = pop_both(t)?;
             let (st2, st0) = pop_both(t)?;
             for (i, v) in [(1u8, st1), (2u8, st2)] {
@@ -362,7 +454,7 @@ pub(super) fn rows<B: C55xBus>(t: &mut Tx, o: &Op<B>, d: Decoded<'_>) -> Arm {
         "0000001E xCCCCCCC xxxxxxxx" => {
             let c = cond(t, o.f(b'C'))?;
             let mark = t.mark();
-            let tg = ret_effects(t, false)?;
+            let tg = ret_effects(t, false, Some(c))?;
             t.conditional_since(mark, c);
             t.charge_flow(CostClass::Return, c, tg, CostClass::CondNotTaken)
         }

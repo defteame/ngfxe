@@ -16,12 +16,22 @@ import type {
 } from "../../core/types";
 import type { Listed } from "./apps";
 import { appsAt, countIn, listName, type Place } from "./listing";
+import { onCard } from "./memoryCard";
 
 export const FILES_TITLE = "Phone content";
+/** The memory card's dialog and the menu items that open it. */
+export const CARD_TITLE = "Memory card";
 export const EXPORT_ALL = "Export all content…";
 export const ADD_FILES = "Add files…";
 /** Where a phone that does not run takes none. */
 export const ADD_RUNNING = "Files can be added while the phone runs.";
+/** The same of a phone with a memory card in: its card takes files now. */
+export const ADD_CARD = "Files can be added to the phone's memory while it runs, and to its memory card now.";
+/** The question before the running phone is switched off for files on its memory card. */
+export const CARD_ADD_TITLE = "Switch the phone off to add to its card?";
+export const CARD_ADD_WHY =
+  "The memory card is under the phone's battery. The phone is switched off, the files are put on the card, and the phone starts again.";
+export const CARD_ADD_GO = "Switch off and add";
 export const EXPORT_INSTANCE = "Export phone instance";
 /** Under the lists of a phone without a file system: what else saves what is on it. */
 export const NO_FILE_SYSTEM = `This phone has no file system, so there are no files to save. ${EXPORT_INSTANCE}… saves the whole phone, Screenshot saves its screen, and Captured sounds keeps what it plays.`;
@@ -30,6 +40,28 @@ export const LEAVE_HISTORY = "Leave out snapshots, replays, screenshots, capture
 /** What an exported instance holds that its person may have deleted: with its history, and always. */
 export const HOLDS_HISTORY = "Snapshots and replays keep files deleted since.";
 export const RECOVERABLE = "Files deleted on the phone can still be recovered from its memory.";
+
+/** Every number of `text` kept on one line with its unit (`40.0 MB`, never `40.0` at a line's end and `MB` on the next):
+ *  a no-break space between them. */
+export function unitsKept(text: string): string {
+  return text.replace(/(\d)[ \u00a0](B|KB|MB|GB|TB)\b/g, "$1\u00a0$2");
+}
+
+/** What *Export phone instance…* says it takes, of a phone `name` with `cards` memory cards (the one in it, the one
+ *  taken out): all of them go along. */
+export function instanceHolds(name: string, cards: number): string {
+  const what =
+    cards === 0
+      ? "its memory and its settings"
+      : `its memory, its memory ${cards === 1 ? "card" : "cards"} and its settings`;
+  return `${name} as one file, with ${what}. Import it to have the phone back.`;
+}
+
+/** Where files deleted on a phone with `cards` memory cards can still be recovered from: each is in the zip. */
+export const recoverable = (cards: number): string =>
+  cards === 0
+    ? RECOVERABLE
+    : `Files deleted on the phone can still be recovered from its memory and its memory ${cards === 1 ? "card" : "cards"}.`;
 /** What a search leaves empty. */
 export const NOTHING_FOUND = "Nothing found.";
 /** The filter of what is shown, and what a list says that it leaves empty. */
@@ -136,7 +168,21 @@ const NOUNS: Record<FileGroup, readonly [one: string, many: string]> = {
 };
 const VIDEOS = ["video", "videos"] as const;
 
-type Asked = Pick<PhoneFile, "name" | "kind" | "group">;
+type Asked = Pick<PhoneFile, "name" | "kind" | "group"> & { folder?: PhoneFile["folder"] };
+
+/** Where the files *Delete…* asks about lie: on the phone's memory, on its memory card, or on both. */
+function deletedFrom(all: readonly Asked[]): "phone" | "card" | "both" {
+  const card = all.filter((f) => f.folder !== undefined && onCard({ folder: f.folder })).length;
+  return card === 0 ? "phone" : card === all.length ? "card" : "both";
+}
+
+/** What *Delete…* deletes them from, and where they can still be recovered from after, by where they lie. */
+const FROM = { phone: "the phone", card: "the memory card", both: "the phone and its memory card" } as const;
+const RECOVERED_FROM = {
+  phone: "the phone's memory",
+  card: "the memory card",
+  both: "the phone's memory and its memory card",
+} as const;
 
 /** How many files there are of each kind: `3 photos`, `1 sound`. */
 function ofEachKind(all: readonly Asked[]): string[] {
@@ -153,12 +199,13 @@ const NAMED = 3;
 
 /** What *Delete…* asks: a few files by their names, more by how many they are, and what where they are of one kind. */
 export function deleteWords(all: readonly Asked[]): string {
+  const from = FROM[deletedFrom(all)];
   if (all.length <= NAMED) {
     const names = all.map((f) => f.name ?? "a file without a name");
-    return `Delete ${andList(names)} from the phone?`;
+    return `Delete ${andList(names)} from ${from}?`;
   }
   const kinds = ofEachKind(all);
-  return `Delete ${kinds.length === 1 ? (kinds[0] ?? "") : `${all.length} files`} from the phone?`;
+  return `Delete ${kinds.length === 1 ? (kinds[0] ?? "") : `${all.length} files`} from ${from}?`;
 }
 
 /** What they are, where *Delete…* names none and they are of several kinds. */
@@ -167,9 +214,9 @@ export function deletedKinds(all: readonly Asked[]): string | null {
   return kinds.length < 2 ? null : `${andList(kinds)}.`;
 }
 
-/** What keeps them after. */
-export const deletedKept = (n: number): string =>
-  `Snapshots taken before keep ${n === 1 ? "it, and it" : "them, and they"} can still be recovered from the phone's memory.`;
+/** What keeps them after: the snapshots, and where they lie. */
+export const deletedKept = (all: readonly Asked[]): string =>
+  `Snapshots taken before keep ${all.length === 1 ? "it, and it" : "them, and they"} can still be recovered from ${RECOVERED_FROM[deletedFrom(all)]}.`;
 
 /** That what the apps among them saved goes too; null without an app. */
 export function savedGoes(all: readonly Listed[]): string | null {

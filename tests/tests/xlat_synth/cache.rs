@@ -120,6 +120,117 @@ fn rewritten_code_runs_anew_and_unchanged_bytes_come_back_untranslated() {
     let _ = made2;
 }
 
+/// A flush of the core's code (a restore, a reset) keeps the blocks: each is hashed again at its next entry and runs
+/// without being translated again where its bytes are the same; bytes changed under a flush, with no write heard, drop
+/// the block at its entry and the code is translated anew. A translator taken to other cores ([`Blocks::rebind`]: its
+/// blocks carried into another machine) runs its blocks there the same way. Every step the interpreter's.
+#[test]
+fn a_flush_of_the_cores_code_keeps_the_blocks_checked_by_content() {
+    let opts = DispatchOptions {
+        front: FrontOptions {
+            resumes: false,
+            ..FrontOptions::default()
+        },
+        ..DispatchOptions::default()
+    };
+    let (mut a, mut b, mut ba, mut bb) = loop_case(1);
+    let mut xl = Dispatcher::new(Safe::new(), opts);
+    lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut xl, 300).unwrap();
+    let (made, checked) = (xl.stats.translated, xl.stats.verified);
+    assert!(
+        made > 0 && xl.stats.steps > 200,
+        "the loop ran translated: {:?}",
+        xl.stats
+    );
+    // the cores' code flushed, as a restore flushes it: kept, checked, nothing translated again
+    a.flush_code();
+    b.flush_code();
+    let steps = xl.stats.steps;
+    lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut xl, 300).unwrap();
+    assert_eq!(xl.stats.translated, made, "translated again: {:?}", xl.stats);
+    assert!(
+        xl.stats.verified > checked && xl.stats.steps > steps + 200,
+        "checked by content and run: {:?}",
+        xl.stats
+    );
+    // the bytes changed under a flush (a load of other code): the block dropped at its entry, the new bytes translated
+    while b.regs().pc != synth::CODE {
+        let _ = a.step(&mut ba);
+        let _ = b.step(&mut bb);
+    }
+    let at = synth::CODE as usize;
+    for bus in [&mut ba, &mut bb] {
+        bus.ram[at + 1] = 2 << 4;
+    }
+    a.flush_code();
+    b.flush_code();
+    let dropped = xl.stats.dropped;
+    lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut xl, 300).unwrap();
+    assert!(
+        xl.stats.dropped > dropped && xl.stats.translated > made,
+        "the changed block dropped and made anew: {:?}",
+        xl.stats
+    );
+    // carried to other cores of the same code: rebound, its blocks checked by content there and run where their entry
+    // checks pass (a core whose instruction cache holds other lines takes variants of its own)
+    let (mut a2, mut b2, mut ba2, mut bb2) = loop_case(2);
+    Blocks::<SynthBus>::rebind(&mut xl);
+    let (checked2, steps2, flushes2) = (xl.stats.verified, xl.stats.steps, xl.stats.flushes);
+    lockstep(&mut a2, &mut b2, &mut ba2, &mut bb2, &mut xl, 300).unwrap();
+    assert!(
+        xl.stats.verified > checked2 && xl.stats.flushes == flushes2 + 1 && xl.stats.steps > steps2 + 200,
+        "checked and run in the new cores: {:?}",
+        xl.stats
+    );
+}
+
+/// A store's records: a translator keeping records gives its blocks as bytes (another guest's reader refuses them); a
+/// new translator takes them ([`Dispatcher::preload`]) and runs them on new cores, each taken in at an offers' poll,
+/// compiled, and checked by content at its first entry. Every step the interpreter's.
+#[test]
+fn a_stores_records_run_in_a_new_translator_checked_by_content() {
+    let opts = DispatchOptions {
+        front: FrontOptions {
+            resumes: false,
+            ..FrontOptions::default()
+        },
+        ..DispatchOptions::default()
+    };
+    let (mut a, mut b, mut ba, mut bb) = loop_case(1);
+    let mut xl = Dispatcher::new(Safe::new(), opts);
+    xl.record(true);
+    lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut xl, 300).unwrap();
+    let recs = xl.records();
+    assert!(
+        !recs.is_empty() && recs.len() == xl.cache.len(),
+        "a record a block: {} of {}",
+        recs.len(),
+        xl.cache.len()
+    );
+    let bytes = ngfxe_xlat_c55x::dispatch::records_bytes::<C55x>(&recs);
+    assert!(
+        ngfxe_xlat_c55x::dispatch::records_of::<ngfxe_xlat_testkit::toy::Toy>(&bytes).is_none(),
+        "another guest's reader refuses them"
+    );
+    let back = ngfxe_xlat_c55x::dispatch::records_of::<C55x>(&bytes).expect("read back");
+    assert_eq!(back, recs);
+    let (mut a2, mut b2, mut ba2, mut bb2) = loop_case(1);
+    let mut fresh = Dispatcher::new(Safe::new(), opts);
+    fresh.record(true);
+    fresh.preload(back);
+    lockstep(&mut a2, &mut b2, &mut ba2, &mut bb2, &mut fresh, 300).unwrap();
+    assert!(
+        fresh.stats.loaded > 0 && fresh.stats.verified > 0 && fresh.stats.steps > 200,
+        "taken in, checked by content and run: {:?}",
+        fresh.stats
+    );
+    assert_eq!(
+        fresh.records().len(),
+        fresh.cache.len(),
+        "the records go on with their blocks, and those made here are kept"
+    );
+}
+
 /// Long straight code through the instruction cache, evicted every pass: thirty `ADD`s, a call of twenty more at
 /// `synth::SUB` (8 KiB away, on the same cache blocks), four more and a branch back. Every pass misses main's lines
 /// again and blocks fill them inside the block; run as run-ahead offers it, to random limits.

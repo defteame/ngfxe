@@ -82,7 +82,7 @@ repository or of a build. Takedown requests: [SECURITY.md](SECURITY.md#takedown-
 
 The built-in sounds (the radio's stations, a call's far end, a default microphone) are in the assets repository's
 `sounds/` (`modules/ngfxe-assets/sounds/`). They are not under the code's licence: each keeps its own, as
-`sounds.json` records. The music is three pieces by Kevin MacLeod, CC BY 4.0; their credits, with what was changed, are
+`sounds.yaml` records. The music is three pieces by Kevin MacLeod, CC BY 4.0; their credits, with what was changed, are
 in the assets' `sounds/CREDITS.md` and in the apps, and go with every build that carries the sounds
 ([the rules](docs/decisions.md#sound-licences)). ngfxe generates every other built-in sound itself (CC0-1.0). A call's
 speech frames are coded by libgsm (its own permissive terms) and OpenCORE AMR (Apache-2.0), through FFmpeg.
@@ -92,7 +92,7 @@ speech frames are coded by libgsm (its own permissive terms) and OpenCORE AMR (A
 The skins' pictures, the software Nokia's covers and shells brought into the phones (archived as published) and the
 product catalog's pictures of the phones (`product-catalog/`, a folder per product type) are in
 [ngfxe-assets](https://github.com/defteame/ngfxe-assets), the submodule at `modules/ngfxe-assets`. They keep their
-rights holders' terms: the assets' `NOTICE.md` says whose they are, and its `ATTRIBUTION.tsv` lists each file with its
+rights holders' terms: the assets' `NOTICE.md` says whose they are, and its `ATTRIBUTION.yaml` lists each file with its
 source and what the project did to it. The Nokia 8310's skin has two looks: Nokia's press photograph, with the keypad's
 light taken out for the phone with its light off, and a photograph from the National Museum in Norway, CC BY 4.0.
 [NOTICE](NOTICE) has their credits and what was changed. The product catalog's facts and records

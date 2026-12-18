@@ -8,9 +8,10 @@
 //! and the first refusal stands. Taken, the die keeps the snapshot's id for the rest of the session, and a snapshot
 //! taken then carries it; a fresh start answers the board's own.
 //!
-//! Snapshots saved before the colour phones showed the whole glass (`ngfxe_catalogue::corrections::VIEWS`): on the
-//! boards outside the reference set the header names the configuration hash from before. Where no die-id try applies,
-//! such a snapshot is tried once more under the identity its header names, the die as it is ([`glass_try`]).
+//! Snapshots saved before the colour phones showed the whole glass (`ngfxe_catalogue::corrections::VIEWS`), and before
+//! the 8310's HAGAR 5 named its receive delay (`ngfxe_catalogue::corrections::RX_DELAYS`): on the boards outside the
+//! reference set the header names the configuration hash from before. Where no die-id try applies, such a snapshot is
+//! tried once more under the identity its header names, the die as it is ([`glass_try`]).
 
 use alloc::format;
 use alloc::string::String;
@@ -84,7 +85,7 @@ pub(crate) fn other_try(a: &Assembled, first: &SnapId, file: &[u8]) -> Option<Ot
 /// that try and set back to `first`'s after it. The second try's refusal leaves the die as it was and returns the
 /// first refusal, or the second's where it was tried under the header's configuration from before (whose refusal then
 /// names what is wrong); a broken machine (its undo failed) is never tried again. Where no die-id try applies, a
-/// snapshot under the board's configuration from before the glass takes [`glass_try`].
+/// snapshot under the board's configuration from before the glass or the receive delay takes [`glass_try`].
 ///
 /// # Errors
 ///
@@ -127,9 +128,10 @@ pub(crate) fn restore_either(
 }
 
 /// The try for a snapshot this machine refused under `first` whose header names the configuration hash its board had
-/// before its view became the whole glass (`ngfxe_catalogue::corrections::view_before`): restored under that identity,
-/// the identity list set for the try and set back after it. Its refusal is the one that names what is wrong (another
-/// die, not another machine); a snapshot whose header names any other configuration keeps the first refusal.
+/// before its view became the whole glass or its RF part named its receive delay
+/// (`ngfxe_catalogue::corrections::digest_before`): restored under that identity, the identity list set for the try
+/// and set back after it. Its refusal is the one that names what is wrong (another die, not another machine); a
+/// snapshot whose header names any other configuration keeps the first refusal.
 fn glass_try(
     a: &mut Assembled,
     dsp: &DspChoice,
@@ -140,7 +142,7 @@ fn glass_try(
     refused: LoadError,
 ) -> Result<SnapInfo, LoadError> {
     let board = a.resolved.board;
-    let Some(v) = ngfxe_catalogue::corrections::view_before(board.id) else {
+    let Some(v) = ngfxe_catalogue::corrections::digest_before(board.id) else {
         return Err(refused);
     };
     let header = match read_header(file, "") {

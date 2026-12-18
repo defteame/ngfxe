@@ -81,6 +81,14 @@ fn due(unkept: Option<&Unkept>, why: &str, now_us: u64) -> bool {
     why != PERIODIC || unkept.is_none_or(|u| u.since_unix.is_none() || now_us >= u.due_us)
 }
 
+/// Whether the DSP translator's profile is written with the `n`th periodic write since the phone opened (from 1): with
+/// the first, the second and the fourth, while a new phone makes most of its blocks, then with every sixth, once a
+/// minute. It only makes a later start faster, it is new nearly every time while the phone is busy, and in a browser
+/// each place it is kept in takes two flushes of the disk on the thread that runs the phone.
+fn profile_due(n: u32) -> bool {
+    matches!(n, 1 | 2 | 4) || n.is_multiple_of(6)
+}
+
 /// A write refused at `now_us`, the state's (`state`: when the one the folder holds was kept) or another file's: whether
 /// an episode begins with it. One already under way has its wait doubled for the state's.
 fn refused(unkept: &mut Option<Unkept>, now_us: u64, state: Option<i64>) -> bool {
@@ -136,15 +144,58 @@ pub(super) struct Kept {
     catching_up: u8,
     /// Where the DSP translator's profile is kept, and the entries each place holds.
     xlat_profiles: Vec<(String, u32)>,
+    /// Where the translators' store is kept, and what was last written there (boxed: the phone's opening keeps a small
+    /// frame).
+    store: Option<Box<StoreKeeping>>,
+    /// The periodic writes since the phone opened ([`profile_due`]).
+    periodic: u32,
 }
 
+/// Where a phone's translators' store is kept (`ngfxe_app_shell::xlat_store`), as the host opening the phone found it
+/// ([`super::Launch::xlat_store`]).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct StorePlace {
+    /// The stores' folder as the host's jobs name paths (the browser's `xlat`, the desktop's `<data>/xlat`).
+    pub dir: String,
+    /// The phone folder's name (`phones/<phone>`).
+    pub phone: String,
+    /// The build's identity: its version and the SHA-256 of its own program.
+    pub build: String,
+    /// The phone's stores of this version the folder holds, by the host's paths: removed once a newer one is written.
+    pub old: Vec<String>,
+}
+
+/// A store kept as the session runs ([`Kept::keep_xlat_store`]).
+struct StoreKeeping {
+    /// Where.
+    place: StorePlace,
+    /// The records the store last written held (those taken at the opening, until one is).
+    records: usize,
+    /// The wall time it was last written at.
+    at: u64,
+}
+
+/// The MCU asleep at least this per mille of a guest second: the phone is quiet, waiting for its person, and its
+/// store may be written ([`Kept::keep_xlat_store`]).
+const STORE_QUIET: u32 = 900;
+/// The least wall time between two stores written while the session runs, microseconds.
+const STORE_EVERY_US: u64 = 60_000_000;
+/// The records a store written while the session runs adds at least.
+const STORE_GROWN: usize = 64;
+
+/// The kept state's writes a translators' store follows at once where it grew: the phone closing, switched off or
+/// paused, or the page asking as it goes away ([`Kept::keep_xlat_store`]). Any other (the periodic write, a reading of
+/// the phone's files, which a page asks for every few seconds while its files are shown, a reset) writes it only while
+/// the phone is quiet, a minute apart and with more blocks, never in the middle of a boot.
+const STORE_AT_ONCE: [&str; 4] = ["close", "power-off", "pause", "asked"];
+
 impl Kept {
-    /// The kept state at `paths` (none: kept nowhere) and the translator's profile at `xlat_profiles`, last written at
-    /// wall time `now` (`unix`: the same moment, seconds since 1970); `as_kept`: the folder's die is the one the phone
-    /// starts from.
+    /// The kept state at `paths` (none: kept nowhere), the translator's profile at `xlat_profiles` and the translators'
+    /// store at `store` (holding `records` as taken), last written at wall time `now` (`unix`: the same moment, seconds
+    /// since 1970); `as_kept`: the folder's die is the one the phone starts from.
     pub(super) fn new(
         paths: Option<(String, String)>,
-        xlat_profiles: Vec<(String, u32)>,
+        (xlat_profiles, store, records): (Vec<(String, u32)>, Option<Box<StorePlace>>, usize),
         (now, unix): (u64, i64),
         as_kept: bool,
     ) -> Kept {
@@ -160,6 +211,14 @@ impl Kept {
             unkept: None,
             catching_up: 0,
             xlat_profiles,
+            store: store.map(|place| {
+                Box::new(StoreKeeping {
+                    place: *place,
+                    records,
+                    at: now,
+                })
+            }),
+            periodic: 0,
         }
     }
 
@@ -182,8 +241,15 @@ impl Kept {
     }
 
     /// Writes LLE mode's DSP translator profile into each place it is kept (the phone's folder, its DSP program's) that
-    /// holds other entries, one job per place, at the kept state's pace and at the end.
-    fn keep_xlat_profile<H: Host>(&mut self, h: &mut H, s: &Session) {
+    /// holds other entries, one job per place: with some of the periodic writes ([`profile_due`]) and with every write
+    /// for another reason (`why`: a pause, a power-off or reset, files changed, one asked for, the close).
+    fn keep_xlat_profile<H: Host>(&mut self, h: &mut H, s: &Session, why: &str) {
+        if why == PERIODIC {
+            self.periodic += 1;
+            if !profile_due(self.periodic) {
+                return;
+            }
+        }
         if self.xlat_profiles.is_empty() {
             return;
         }
@@ -197,12 +263,51 @@ impl Kept {
         for (path, kept) in &mut self.xlat_profiles {
             if *kept != n {
                 *kept = n;
-                h.job(Job::Write {
+                h.job(Job::Cache {
                     path: path.clone(),
                     bytes: bytes.clone(),
                 });
             }
         }
+    }
+
+    /// Writes the translators' store (`ngfxe_app_shell::xlat_store`) where it holds more records than the one last
+    /// written, then removes the phone's older ones: at once as the phone closes, is switched off or paused, or the
+    /// page asks ([`STORE_AT_ONCE`]); at every other write of the kept state (its pace, [`PERIODIC`], a reading of its
+    /// files) only while the phone is quiet ([`STORE_QUIET`]), [`STORE_EVERY_US`] apart and for [`STORE_GROWN`] more
+    /// records at least, so a session left running keeps a store though it never ends.
+    fn keep_xlat_store<H: Host>(&mut self, h: &mut H, s: &Session, why: &str) {
+        let Some(k) = self.store.as_mut() else {
+            return;
+        };
+        let n = s.xlat_records();
+        if n <= k.records {
+            return;
+        }
+        if !STORE_AT_ONCE.contains(&why) {
+            let quiet = s.mcu_asleep_share().is_some_and(|m| m >= STORE_QUIET);
+            let now = h.wall_us();
+            if !quiet || now.saturating_sub(k.at) < STORE_EVERY_US || n < k.records.saturating_add(STORE_GROWN) {
+                return;
+            }
+        }
+        let Some(bytes) = s.xlat_store(&k.place.build) else {
+            return;
+        };
+        let name = ngfxe_app_shell::xlat_store::name_of(&k.place.phone, &k.place.build, h.unix());
+        let path = format!("{}/{name}", k.place.dir);
+        h.job(Job::Cache {
+            path: path.clone(),
+            bytes,
+        });
+        for old in core::mem::take(&mut k.place.old) {
+            if old != path {
+                h.job(Job::Remove { path: old });
+            }
+        }
+        k.place.old.push(path);
+        k.records = n;
+        k.at = h.wall_us();
     }
 
     /// The die's blocks that differ from the copy (all of them without one of its size, or to be written whole).
@@ -221,6 +326,19 @@ impl Kept {
     /// The phone went back to a snapshot, its time with it: no change of a block is known any more.
     pub(super) fn forget_changes(&mut self) {
         self.changes.forget();
+    }
+
+    /// The start-up cache was cleared under the phone (*Storage…*'s Clear): its store and its DSP translator
+    /// profiles are gone, so each is written again as if none were kept, at its next chance and as the phone closes.
+    /// The paths of its stores stay listed: one written while the host cleared (a browser's keeper writes as the phone
+    /// runs) goes once the next is written, and one gone already is no matter.
+    fn cache_cleared(&mut self) {
+        for (_, kept) in &mut self.xlat_profiles {
+            *kept = 0;
+        }
+        if let Some(k) = self.store.as_mut() {
+            k.records = 0;
+        }
     }
 
     /// The die's `blocks` written: the copy holds them as `die` has them (the whole die, without a copy of its size).
@@ -313,6 +431,14 @@ impl<E: Opens> Phone<E> {
         self.kept.wanted.is_some()
     }
 
+    /// The host cleared the start-up cache (*Storage…*'s Clear) while the phone runs: it runs on, and its store and
+    /// its DSP translator profiles are written again, the store at its next quiet minute with new blocks and as the
+    /// phone closes. The host waits for the keeper's writes given before it clears; a store written meanwhile goes
+    /// with the next one written.
+    pub fn cache_cleared(&mut self) {
+        self.kept.cache_cleared();
+    }
+
     /// Keeps the state from now on: the host opened its keep after all, writing its die whole as `medium` (the base
     /// each commit is diffed against). Reported once; `false` where nothing waited to be kept.
     pub fn keep_on<H: Host>(&mut self, h: &mut H, medium: Vec<u8>) -> bool {
@@ -333,6 +459,26 @@ impl<E: Opens> Phone<E> {
         true
     }
 
+    /// Whether the phone may be in the middle of a write to its memory card: an image made now could hold half of a file.
+    #[must_use]
+    pub fn card_busy(&self) -> bool {
+        self.beside.card_busy(self.s.status().guest_us)
+    }
+
+    /// The memory card as the session holds it now; `None` with none in.
+    #[cfg(target_arch = "wasm32")]
+    #[must_use]
+    pub fn memory_card(&self) -> Option<ngfxe_card::Image> {
+        self.s.memory_card()
+    }
+
+    /// The folder holds none of what lies beside the die as the session opened it (from a snapshot, or another die): each is
+    /// written at the next write of the state.
+    #[cfg(target_arch = "wasm32")]
+    pub fn beside_anew(&mut self) {
+        self.beside.forget();
+    }
+
     /// Writes the kept state now: the die's changed blocks, the SIM card, the clock and the other media, as one.
     pub(super) fn persist<H: Host>(&mut self, h: &mut H, why: &str) {
         self.look_kept(h);
@@ -340,7 +486,8 @@ impl<E: Opens> Phone<E> {
         if !due(self.kept.unkept.as_ref(), why, self.kept.at) {
             return;
         }
-        self.kept.keep_xlat_profile(h, &self.s);
+        self.kept.keep_xlat_profile(h, &self.s, why);
+        self.kept.keep_xlat_store(h, &self.s, why);
         let Some((die_path, _)) = self.kept.paths.clone() else {
             self.feed_unkept(h);
             return;
@@ -349,8 +496,22 @@ impl<E: Opens> Phone<E> {
             return;
         }
         let t = h.wall_us();
+        // a file beside the die that was not written, or not added to: each whole again
+        if h.beside_lost() {
+            self.beside.forget();
+        }
         let die = crate::kept::medium(&self.s);
         let blocks = self.kept.dirty(&die);
+        // once a keep: the files a medium beside the die is written whole in, the NAND's blocks for the reader of the files,
+        // and a memory card's pieces for its file's end
+        let beside = self.beside.changed(&self.s, &die_path, h.adds());
+        // the NAND's blocks go on from the die's, for the reader of the files
+        let of_die = die.len().div_ceil(BLOCK);
+        let all: Vec<usize> = blocks
+            .iter()
+            .copied()
+            .chain(beside.nand.iter().map(|b| of_die + b))
+            .collect();
         let unix = h.unix();
         let given = h.persist(&Persist {
             dir: &self.dir,
@@ -359,19 +520,20 @@ impl<E: Opens> Phone<E> {
             whole: self.kept.whole,
             blocks: &blocks,
             with: &self.kept_with(unix),
-            media: &self.beside.changed(&self.s, &die_path),
+            media: &beside.files,
+            added: &beside.added,
             unix,
         });
         match given {
             Ok(given) => {
                 self.kept.written(&die, &blocks);
-                self.kept.changes.seen(&blocks, self.s.status().guest_us);
+                self.kept.changes.seen(&all, self.s.status().guest_us);
                 self.stats.persists += 1;
                 self.stats.blocks += blocks.len() as u64;
                 if given == Given::Kept {
                     self.was_kept(h, unix);
                 }
-                self.feed_kept(h, &blocks);
+                self.feed_kept(h, &all);
             }
             Err(e) => {
                 self.beside.forget();
@@ -456,9 +618,14 @@ impl<E: Opens> Phone<E> {
         }
         let begun = h.wall_us();
         let now = self.s.status().guest_us;
+        let Some(memory) = files::Memory::of(&self.s) else {
+            return;
+        };
         // changed since the last write of the kept state, or at one before it
-        let mut seen = crate::kept::medium(&self.s).into_owned();
-        let mut changed = if self.kept.dirty(&seen).is_empty() {
+        let same = self.kept.dirty(&crate::kept::medium(&self.s)).is_empty()
+            && !self.beside.nand_changed(&crate::kept::nand(&self.s));
+        let mut seen = memory.copy();
+        let mut changed = if same {
             self.kept.changes().iter().map(|(_, at)| *at).max().unwrap_or(0)
         } else {
             now
@@ -474,11 +641,13 @@ impl<E: Opens> Phone<E> {
         while !at_rest(self) && h.wall_us().saturating_sub(begun) < most_us {
             self.slice(GuestDuration::Micros(LOOK_US), h);
             let now = self.s.status().guest_us;
-            let die = crate::kept::medium(&self.s);
-            let blocks = files::differing(&die, &seen);
+            let Some(memory) = files::Memory::of(&self.s) else {
+                break;
+            };
+            let blocks = memory.differing(&seen);
             if !blocks.is_empty() {
                 changed = now;
-                files::lay(&mut seen, &die, &blocks);
+                memory.lay(&mut seen, &blocks);
             } else if quiet(now, changed) {
                 break;
             }
@@ -513,7 +682,7 @@ impl<E: Opens> Phone<E> {
 
 #[cfg(test)]
 mod tests {
-    use super::{PERIODIC, RETRY_FIRST_US, RETRY_MOST_US, due, kept, not_kept, refused, take_line};
+    use super::{PERIODIC, RETRY_FIRST_US, RETRY_MOST_US, due, kept, not_kept, profile_due, refused, take_line};
 
     #[test]
     fn a_write_not_kept_is_said_once_tried_again_ever_later_and_its_end_said() {
@@ -576,6 +745,13 @@ mod tests {
         assert!(!refused(&mut u, 20, None));
         assert!(u.as_ref().is_some_and(|u| u.since_unix.is_none()) && due(u.as_ref(), PERIODIC, 21));
         assert!(kept(&mut u).is_some());
+    }
+
+    /// Of the periodic writes, one every ten seconds: at 10, 20, 40 and 60 s, then once a minute.
+    #[test]
+    fn the_profile_goes_with_a_new_phones_first_writes_then_once_a_minute() {
+        let with: Vec<u32> = (1..=24).filter(|n| profile_due(*n)).collect();
+        assert_eq!(with, [1, 2, 4, 6, 12, 18, 24]);
     }
 
     #[test]

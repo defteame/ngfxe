@@ -6,6 +6,10 @@
 # refuses a key both files hold.
 
 [macros]
+# sc-pccch (service-codes): *#7230# said, then the reset
+sc-pccch-rm37 = """
+use sc-pccch-note
+"""
 # welcome: the operator's settings on a GPRS cell, saved: internet, then MMS (the OTA settings format: a note each,
 # the second soon after the first)
 welcome-rm37 = """
@@ -70,6 +74,44 @@ key lsk
 wait 130M
 key end
 screen clk-idle region={softkeys} new
+"""
+# net-time-ask: Settings > Time and date settings > Auto-update of date & time, the third item, to Confirm first: the
+# list of values opens on On, ngfxe's factory's; then the idle. net-time-end: switched off, its memory written.
+# net-time-yes: the phone's question answered. time-date: the Time and date list, whose first row is the clock.
+net-time-ask-rm37 = """
+key lsk
+screen menu new
+key down*4
+key lsk
+screen settings new
+key down*1
+key lsk
+wait 60M
+key down*2
+key lsk
+screen au-values new
+key down
+screen au-ask new
+key lsk
+wait 100M
+key end
+screen idle-au region={softkeys} new
+"""
+net-time-end-rm37 = """
+key power hold=40M
+off timeout=1000M
+"""
+net-time-yes-rm37 = """
+key lsk
+"""
+time-date-rm37 = """
+key lsk
+screen menu new
+key down*4
+key lsk
+screen settings new
+key down*1
+key lsk
 """
 inet-goto-rm37 = """
 use welcome
@@ -2359,7 +2401,7 @@ end
 # 3000M, before the screen saver (the clock) comes on, 2,950M after the phone is idle: a recording would take the clock
 # for the note.
 [scenario.mms-in]
-args-rm37 = ["--dsp", "lle", "--net", "gprs=1,internet=operator", "--mms-in", "3000M:+15551234:Hello from the network:{scene}"]
+args-rm37 = ["--dsp", "lle", "--net", "gprs=1,internet=operator", "--mms-in", "3000M:+15551234:Hello from the network:{scene}", "--net", "time=off"]
 script-rm37 = """
 use welcome
 screen mms-received region=16,48,90,24 settle=30M timeout=4000M new
@@ -2371,7 +2413,7 @@ end
 # Messages > Multimedia msgs. > Create message; a text; Options > Insert image > Graphics, its first picture, Insert;
 # Options > Send to number, 5550100, OK. End at once; the echo's note a minute later, Show.
 [scenario.mms-out]
-args-rm37 = ["--dsp", "lle", "--net", "gprs=1,internet=operator", "--mms-echo"]
+args-rm37 = ["--dsp", "lle", "--net", "gprs=1,internet=operator", "--mms-echo", "--net", "time=off"]
 script-rm37 = """
 use welcome
 key lsk

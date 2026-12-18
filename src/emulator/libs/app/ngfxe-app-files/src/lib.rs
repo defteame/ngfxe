@@ -10,6 +10,7 @@
 //! - [`messages`]: the multimedia messages of the phone's own store, as messages with their parts;
 //! - [`places`]: what the phone's folders are for, and their names for a person;
 //! - [`batch`]: the files a save or *Export all content…* takes, each with a safe, free name ([`Batch`]), and the README;
+//! - [`card`]: a memory card made from a person's files, and what is told of one;
 //! - [`mod@zip`]: a batch as a zip, given out piece by piece;
 //! - `native` (feature `native`): a batch written to a person's disk, and the files helper the desktop app reads a phone's
 //!   files in.
@@ -19,6 +20,7 @@
 
 pub mod apps;
 pub mod batch;
+pub mod card;
 pub mod messages;
 #[cfg(feature = "native")]
 pub mod native;

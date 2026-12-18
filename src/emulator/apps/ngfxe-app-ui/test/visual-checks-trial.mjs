@@ -169,6 +169,14 @@ const PAGE = `<!doctype html><meta charset="utf-8"><title>trial</title>
     <div data-slot="form-row-label" style="padding-top:6px"><label>DSP</label></div>
     <div data-slot="form-row-control"><button role="radio" aria-checked="false" data-slot="radio-card" class="ok-state" style="display:flex;flex-direction:column;align-items:flex-start;border:1px solid #767676;padding:5px 12px 5px;background:#fff;color:#222;font:inherit"><span>LLE</span><span>Exact, slower</span></button></div>
   </div>
+  <div data-slot="form-row" aria-label="row-line-bad" style="display:grid;row-gap:6px">
+    <div data-slot="form-row-label"><label>Memory card</label></div>
+    <div data-slot="form-row-control" style="padding-top:4px"><div style="display:flex;align-items:center;gap:8px"><span>32 MB card in the phone</span><button class="b ok-state" style="height:32px">Change…</button></div></div>
+  </div>
+  <div data-slot="form-row" aria-label="row-line-ok" style="display:grid;row-gap:6px">
+    <div data-slot="form-row-label"><label>Memory card</label></div>
+    <div data-slot="form-row-control"><div style="display:flex;align-items:center;gap:8px"><span>32 MB card in the phone</span><button class="b ok-state" style="height:32px">Change…</button></div></div>
+  </div>
   <div data-config-row="model" aria-label="row-config-bad" style="display:grid;row-gap:6px">
     <div><span>Model</span></div>
     <div><p style="margin:0;padding-top:8px">Demo Phone</p></div>
@@ -279,6 +287,8 @@ const CASES = [
   ["form-row", "row-config-bad", "row-config-ok"],
   ["form-row", "row-check-bad", "row-check-ok"],
   ["form-row", "row-card-bad", "row-card-ok"],
+  // words beside a control on the control's line: the line's edge is the control's box, not the words' own line
+  ["form-row", "row-line-bad", "row-line-ok"],
   ["scrollbar", "scroll-hit-bad", "scroll-hit-ok"],
   ["scrollbar", "scroll-hit-bad", "scroll-textarea-ok"],
   ["panel-head", "panel-head-bad", "panel-head-ok"],

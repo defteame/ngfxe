@@ -53,7 +53,7 @@ import {
   type Talk,
   type Text,
 } from "../../model/files/personal";
-import { hostCan, keepsFiles, takesContent } from "../../store/can";
+import { hostCan, keepsFiles, runningInstalls } from "../../store/can";
 import { useApp, useAppStore, useCore } from "../../store/context";
 import type { FilesBusy, ListRead, PersonalSlice } from "../../store/state";
 import { iconsOf, ROW_ICON } from "./icons";
@@ -87,6 +87,8 @@ export interface Files {
   /** Its files can be shown and saved now. */
   ready: boolean;
   busy: FilesBusy | null;
+  /** A phone's memory card is being changed (its phone off for it): nothing else is added or deleted meanwhile. */
+  cardBusy: boolean;
   saved: ReadonlySet<string>;
   /** A dialog of the host's follows a save (its words end in "…"). */
   asks: boolean;
@@ -122,11 +124,14 @@ export interface Files {
   templates: readonly Text[];
   /** The running phone deletes files of its Gallery and its apps on request (those with `held`); `asked`: those a person is asked about. */
   deletes: boolean;
+  /** Whether a file can be deleted here: the running phone's that it deletes, or one on a stopped phone's memory card. */
+  deletable: (file: Listed) => boolean;
   asked: readonly Listed[] | null;
   askDelete: (files: readonly Listed[] | null) => void;
-  /** *Add files…* stands here: the phone runs, and takes files. */
+  /** *Add files…* stands here: the phone runs, and takes files, or the folder shown is on its memory card. */
   adds: boolean;
-  /** The folder shown, where files can be put into it; null elsewhere, and of a phone that does not run here. */
+  /** The folder shown, where files can be put into it: the running phone's, or one on the memory card of any phone; null
+   *  elsewhere. */
   into: PhoneFolder | null;
   /** A contact's name by a number; empty where none has it. */
   nameOf: (number: string) => string;
@@ -228,6 +233,7 @@ export function useFiles(phone: string): Files {
   const state = useApp((s) => s.phoneFiles[phone]);
   const asks = useApp((s) => hostCan(s, "host_dialogs"));
   const keeps = useApp((s) => phone !== "" || keepsFiles(s));
+  const cardBusy = useApp((s) => s.cardBusy);
   const view = state?.view ?? null;
   const listed = view?.files ?? NO_FILES;
   const gone = state?.gone ?? NOTHING;
@@ -262,8 +268,8 @@ export function useFiles(phone: string): Files {
   const chosen = useMemo(() => stillThere(here.chosen, listing.files), [here.chosen, listing]);
 
   const [asked, askDelete] = useState<readonly Listed[] | null>(null);
-  const { pictures, readPersonal, deleteFiles } = useCore();
-  const installs = useApp(takesContent);
+  const { pictures, readPersonal, deleteFiles, cardAdd, cardDelete } = useCore();
+  const installs = useApp(runningInstalls);
   const thumbs = useMemo(
     () => new Thumbs({ bytes: (f) => store.getState().fileBytes(phone, f.id), decoder: pictures?.decode ?? null }),
     [store, phone, pictures],
@@ -281,7 +287,9 @@ export function useFiles(phone: string): Files {
     [everyTemplate, prebuilt],
   );
   const takes = phone === "" && installs;
-  const into = takes && view?.state === "ready" ? folderAt(folders, place) : null;
+  // the running phone's folders take files over its cable, the card's whether the phone runs or not
+  const shown = view?.state === "ready" ? folderAt(folders, place) : null;
+  const into = shown?.held.card === true ? (cardAdd === undefined ? null : shown) : takes ? shown : null;
   const contacts = lists?.contacts.found?.found.contacts ?? null;
   const nameOf = useMemo(() => namesOf(contacts ?? []), [contacts]);
   return {
@@ -293,6 +301,7 @@ export function useFiles(phone: string): Files {
     groups,
     ready,
     busy: state?.busy ?? null,
+    cardBusy,
     saved: state?.saved ?? NOTHING,
     asks,
     place,
@@ -335,9 +344,14 @@ export function useFiles(phone: string): Files {
     talks,
     templates,
     deletes: phone === "" && deleteFiles !== undefined,
+    deletable: (x) =>
+      x.held !== undefined &&
+      (phone === ""
+        ? deleteFiles !== undefined
+        : x.held.card === true && x.app === undefined && cardDelete !== undefined),
     asked,
     askDelete,
-    adds: takes && addsAt(place, into),
+    adds: (takes && addsAt(place, into)) || into?.held.card === true,
     into,
     nameOf,
   };

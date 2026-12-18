@@ -204,10 +204,11 @@ pub fn snapshot_from(named: Option<&str>, last_start: Option<&str>, image: &str,
 
 /// Whether the session opens from a copy of its start die in its replay folder (`start.nor`): one from the kept die
 /// does, so its log names a file that stays; so does one that restores a snapshot onto a whole die, so the snapshots
-/// taken in it find their die ([`crate::startdie`]).
+/// taken in it find their die ([`crate::startdie`]). `card`: the phone's slot has a memory card in and its image is a whole die;
+/// one that starts from its image is copied too then, since the card lies beside the die the session opens.
 #[must_use]
-pub const fn copies_start(from_kept_die: bool, snapshot: bool, whole: bool) -> bool {
-    (from_kept_die && !snapshot) || (snapshot && whole)
+pub const fn copies_start(from_kept_die: bool, snapshot: bool, whole: bool, card: bool) -> bool {
+    ((from_kept_die || card) && !snapshot) || (snapshot && whole)
 }
 
 /// A phone folder's replay folders, by number ([`replays`]).
@@ -217,7 +218,8 @@ pub struct Replays {
     pub last: Option<u64>,
     /// The next session's.
     pub next: u64,
-    /// The oldest, to remove: the folder keeps `REPLAYS_KEPT` (`ngfxe_app_model::folder`), counting the new one.
+    /// The oldest, to remove: the folder keeps `REPLAYS_KEPT` (`ngfxe_app_model::folder`), counting the new one, and
+    /// those a kept snapshot needs.
     pub pruned: Vec<u64>,
 }
 
@@ -228,18 +230,54 @@ pub fn replay_numbers(names: impl IntoIterator<Item = impl AsRef<str>>) -> Vec<u
     names.into_iter().filter_map(|n| n.as_ref().parse().ok()).collect()
 }
 
-/// The next replay folder and the ones to prune, from the folder's numbered entries in any order ([`replay_numbers`]).
+/// The next replay folder and the ones to prune, from the folder's numbered entries in any order ([`replay_numbers`]):
+/// all but the newest `REPLAYS_KEPT` (counting the new one) go, but for those of `needed`, the folders whose start die
+/// a kept snapshot restores onto ([`crate::startdie`]).
 #[must_use]
-pub fn replays(mut numbers: Vec<u64>) -> Replays {
+pub fn replays(mut numbers: Vec<u64>, needed: &[u64]) -> Replays {
     numbers.sort_unstable();
     let last = numbers.last().copied();
     let keep_from = (numbers.len() + 1).saturating_sub(REPLAYS_KEPT);
     numbers.truncate(keep_from);
+    numbers.retain(|n| !needed.contains(n));
     Replays {
         last,
         next: last.map_or(1, |n| n + 1),
         pruned: numbers,
     }
+}
+
+/// The replay folders [`replays`] would prune but for a snapshot, oldest first, from the folder's numbered entries in
+/// any order: those a host looks into for [`needed`].
+#[must_use]
+pub fn prunable(numbers: &[u64]) -> Vec<u64> {
+    replays(numbers.to_vec(), &[]).pruned
+}
+
+/// The replay folders a kept snapshot needs among those [`replays`] would prune ([`replays`]' `needed`): for each start
+/// a snapshot names (`wanted`, read from the snapshots: the die's hash, and wherever a host keeps more media, what else
+/// the snapshot checks as it restores) that no folder kept anyway holds, the newest folder that holds it. `keys`: each
+/// folder's start, by the same key, where it keeps a copy ([`crate::startdie::die_hash`]). So the folder keeps at most
+/// one start per start its snapshots were taken on, besides the newest.
+#[must_use]
+pub fn needed<K: PartialEq + Copy>(numbers: &[u64], keys: &[(u64, K)], wanted: &[K]) -> Vec<u64> {
+    let prunable = prunable(numbers);
+    let held = |n: &u64| keys.iter().find(|(m, _)| m == n).map(|&(_, k)| k);
+    let kept: Vec<K> = numbers
+        .iter()
+        .filter(|n| !prunable.contains(n))
+        .filter_map(held)
+        .collect();
+    let mut out: Vec<u64> = Vec::new();
+    for want in wanted.iter().filter(|w| !kept.contains(w)) {
+        if let Some(n) = prunable.iter().rev().copied().find(|n| held(n) == Some(*want))
+            && !out.contains(&n)
+        {
+            out.push(n);
+        }
+    }
+    out.sort_unstable();
+    out
 }
 
 #[cfg(test)]
@@ -540,18 +578,23 @@ pub(crate) mod tests {
         assert_eq!(snapshot_from(None, None, image, false), (image.to_owned(), false));
         assert_eq!(snapshot_from(None, None, image, true), (image.to_owned(), true));
         // the replay folder's copy of the start die
-        assert!(copies_start(true, false, true) && copies_start(false, true, true));
-        assert!(!copies_start(false, false, true) && !copies_start(false, true, false));
+        assert!(copies_start(true, false, true, false) && copies_start(false, true, true, false));
+        assert!(!copies_start(false, false, true, false) && !copies_start(false, true, false, false));
         assert!(
-            !copies_start(true, true, false),
+            !copies_start(true, true, false, false),
             "a snapshot onto an MCU image starts from the image"
         );
+        assert!(
+            copies_start(false, false, true, true),
+            "a memory card lies beside the die"
+        );
+        assert!(!copies_start(false, true, false, true), "a snapshot's own card does");
     }
 
     #[test]
     fn the_folder_keeps_the_newest_replays_counting_the_new_one() {
         assert_eq!(
-            replays(Vec::new()),
+            replays(Vec::new(), &[]),
             Replays {
                 last: None,
                 next: 1,
@@ -563,13 +606,46 @@ pub(crate) mod tests {
             [3, 1, 2],
             "the names that are numbers"
         );
-        let some = replays(vec![3, 1, 2]);
-        assert_eq!((some.last, some.next, some.pruned.len()), (Some(3), 4, 0));
+        let some = replays(vec![2, 1], &[]);
+        assert_eq!((some.last, some.next, some.pruned.len()), (Some(2), 3, 0));
         // one short of the bound: nothing goes; at the bound the oldest goes; over it, every one beyond
         let n = REPLAYS_KEPT as u64;
-        assert!(replays((1..n).collect()).pruned.is_empty());
-        assert_eq!(replays((1..=n).rev().collect()).pruned, [1]);
-        let over = replays((10..10 + n + 2).collect());
+        assert!(replays((1..n).collect(), &[]).pruned.is_empty());
+        assert_eq!(replays((1..=n).rev().collect(), &[]).pruned, [1]);
+        let over = replays((10..10 + n + 2).collect(), &[]);
         assert_eq!((over.pruned.as_slice(), over.next), (&[10, 11, 12][..], 10 + n + 2));
+    }
+
+    /// The newest three stay, counting the new one, and every older one a kept snapshot needs; an older one nothing
+    /// needs any more (its snapshot deleted) goes at the next start.
+    #[test]
+    fn the_newest_three_stay_and_those_a_snapshot_needs() {
+        assert_eq!(REPLAYS_KEPT, 3);
+        let eight: Vec<u64> = (1..=8).collect();
+        assert_eq!(prunable(&eight), [1, 2, 3, 4, 5, 6]);
+        let r = replays(eight.clone(), &[2, 5]);
+        assert_eq!((r.pruned.as_slice(), r.last, r.next), (&[1, 3, 4, 6][..], Some(8), 9));
+        // the snapshot of 5 deleted: it goes at the next start, with 7 (no longer among the newest); 2 stays while its
+        // snapshot does
+        let after: Vec<u64> = [2, 5, 7, 8, 9].into();
+        assert_eq!(replays(after, &[2]).pruned, [5, 7]);
+        // a needed folder among the newest is no matter
+        assert_eq!(replays(vec![1, 2, 3], &[3]).pruned, [1]);
+        assert!(prunable(&[1, 2]).is_empty());
+    }
+
+    /// A snapshot keeps the newest folder its die is in, and none where a folder kept anyway holds it.
+    #[test]
+    fn a_snapshot_needs_the_newest_folder_its_die_is_in() {
+        let numbers: Vec<u64> = (1..=8).rev().collect();
+        // 1 to 6 would go, 7 and 8 stay: die A is in 1 and 3, B in 2, C in 5 and 7 (kept), D in 8 (kept), E in none
+        let hashes = [(1, 0xA), (2, 0xB), (3, 0xA), (5, 0xC), (7, 0xC), (8, 0xD)];
+        assert_eq!(needed(&numbers, &hashes, &[0xA, 0xB, 0xC, 0xD, 0xE, 0xA]), [2, 3]);
+        assert_eq!(replays(numbers.clone(), &[2, 3]).pruned, [1, 4, 5, 6]);
+        // no snapshot: none; nothing to prune: none
+        assert!(needed(&numbers, &hashes, &[]).is_empty());
+        assert!(needed(&[1, 2], &[(1, 0xA)], &[0xA]).is_empty());
+        // a folder that keeps no copy (no hash) is needed by none
+        assert!(needed(&numbers, &[(4, 0xF)], &[0xA]).is_empty());
     }
 }

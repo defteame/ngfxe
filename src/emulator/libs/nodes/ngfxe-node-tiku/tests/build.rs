@@ -416,6 +416,44 @@ fn a_word_one_dsp_writes_in_their_shared_ram_the_other_reads() {
     }
 }
 
+/// DSP `k` writes `v` to its port `p`.
+fn dsp_out(n: &mut TikuNode, k: usize, p: u16, v: u16) {
+    let f = n.fab_mut();
+    f.running = 1 + k as u8;
+    f.d.running = f.running;
+    let at = Origin { pc: 0, lr: 0, mode: 0 };
+    assert!(C55xBus::io_write(f, p, v, at).is_ok(), "DSP {k}'s port 0x{p:04X}");
+    f.running = 0;
+    f.d.running = 0;
+}
+
+/// A DSP's acknowledge of the doorbell its peer rang answers the peer, once: the A-DSP's of `CTSIIIDR9` bit 0 the
+/// C-DSP's bit 6, the C-DSP's of bit 7 the A-DSP's bit 1. One of a line that is not up, of an answer or by the other DSP
+/// answers nothing.
+#[test]
+fn a_dsp_s_acknowledge_of_its_doorbell_answers_the_peer() {
+    const IIDR9: u16 = 0x4094;
+    let d = ngfxe_node_tiku::mail::DSPS;
+    let pending = |n: &TikuNode| n.fab().d.ctsi.pending_word(8);
+    for (k, rung, answer) in [(ADSP, d.a_in.1, d.c_took.1), (CDSP, d.c_in.1, d.a_took.1)] {
+        let mut n = build(Some(&die(&[]))).unwrap();
+        dsp_out(&mut n, k, IIDR9, 1 << rung);
+        assert_eq!(pending(&n), 0, "DSP {k}: nothing was up");
+        assert!(n.fab_mut().d.ctsi.raise_at(8, rung).is_ok());
+        dsp_out(&mut n, k, IIDR9, 1 << rung);
+        assert_eq!(
+            pending(&n),
+            1 << answer,
+            "DSP {k}: the doorbell taken, its peer answered"
+        );
+        dsp_out(&mut n, 1 - k, IIDR9, 1 << answer);
+        assert_eq!(pending(&n), 0, "DSP {k}: the answer taken, nothing rung");
+        assert!(n.fab_mut().d.ctsi.raise_at(8, rung).is_ok());
+        dsp_out(&mut n, 1 - k, IIDR9, 1 << rung);
+        assert_eq!(pending(&n), 0, "DSP {k}: its peer's acknowledge answers nothing");
+    }
+}
+
 /// On TIKU every bank a DSP reaches is its own (no register hands it to another master), so the subsystem's
 /// foreign-bank line never prints.
 #[test]
@@ -629,4 +667,204 @@ fn a_part_of_another_kind_on_the_fm_or_ir_pins_is_refused() {
         refusal(build_on(&r)),
         "the part on the IrDA transceiver's pins is not an IrDA transceiver"
     );
+}
+
+/// A node with a memory card in its slot: `card` as its file, or an empty slot.
+fn with_card(card: Option<&ngfxe_card::Image>) -> Result<TikuNode, NodeRefusal> {
+    let mut media = media(Some(&die(&[])));
+    if let Some(c) = card {
+        media.media.push(LaidMedium {
+            slot: ngfxe_node_tiku::MMC_SLOT,
+            bytes: c.to_file().into_boxed_slice(),
+        });
+    }
+    TikuBuilder::build(
+        &board(),
+        &NodeBuildOptions::default(),
+        &TikuOptions::default(),
+        support::Quiet::off(),
+        media,
+        &Accel::default(),
+    )
+}
+
+/// The names of the node's sections.
+fn sections(n: &TikuNode) -> Vec<String> {
+    n.sections().iter().map(|d| d.name.as_str().to_owned()).collect()
+}
+
+/// With the slot empty the node is the one without a card: its media and its sections. A card adds its own, after the others.
+#[test]
+fn an_empty_slot_adds_nothing_and_a_card_its_own() {
+    let (bare, laid) = (with_card(None).unwrap(), build(Some(&die(&[]))).unwrap());
+    assert_eq!(sections(&bare), sections(&laid));
+    assert_eq!(
+        (bare.media(), bare.memory_card_changes(), bare.memory_card()),
+        (2, None, None)
+    );
+    let blank = ngfxe_card::Image::blank(ngfxe_card::SECTORS_32_MB).unwrap();
+    let n = with_card(Some(&blank)).unwrap();
+    let more: Vec<String> = sections(&n)
+        .into_iter()
+        .filter(|s| !sections(&bare).contains(s))
+        .collect();
+    assert_eq!(more, ["mmc.run", "mmc.card", "mmc.medium"]);
+    assert_eq!((n.media(), n.memory_card()), (3, Some(blank)));
+    let m = n.medium(2).unwrap();
+    assert_eq!((m.name, m.len()), ("mmc", 32_112_640));
+    // no card's bytes in the slot
+    let mut bad = media(Some(&die(&[])));
+    bad.media.push(LaidMedium {
+        slot: ngfxe_node_tiku::MMC_SLOT,
+        bytes: Box::new(*b"a photo"),
+    });
+    let r = TikuBuilder::build(
+        &board(),
+        &NodeBuildOptions::default(),
+        &TikuOptions::default(),
+        support::Quiet::off(),
+        bad,
+        &Accel::default(),
+    );
+    assert!(refusal(r).contains("the memory card: "));
+}
+
+/// The 6230's card driver (05.50) against the node's own bus, reconstructed from its accesses: the port's registers, the supply's
+/// pin, the copy engine's channel and BRAIN's routing.
+struct Driver {
+    n: TikuNode,
+    steps: u64,
+}
+
+impl Driver {
+    const PORT: u32 = 0x0C3C_8000;
+    const SDMA: u32 = 0x0C3A_3000;
+
+    fn wr(&mut self, at: u32, v: u32) {
+        let _ = self.n.fab_mut().write32(at, v, &Origin::default());
+    }
+
+    fn rd(&mut self, at: u32) -> u32 {
+        self.n.fab_mut().read32(at, &Origin::default()).value
+    }
+
+    /// Whether interrupt `id` (counted down from bank 3's `0x4E5`) is latched; acknowledged.
+    fn raised(&mut self, id: u32) -> bool {
+        let (request, attn) = (0x0C3A_1000 + 3 * 0x40 + 0x14, 0x0C3A_1000 + 3 * 0x40 + 0x10);
+        let bit = 1 << (0x4E5 - id);
+        let up = self.rd(request) & bit != 0;
+        if up {
+            self.wr(attn, bit);
+        }
+        up
+    }
+
+    /// Time passes until `id` is raised; a second of it at most.
+    fn wait(&mut self, id: u32) {
+        let tps = TIME_BASE.ticks_per_step();
+        for _ in 0..26_000_000 / 64 {
+            if self.raised(id) {
+                return;
+            }
+            self.steps += 64;
+            self.n.device_phase(Time(self.steps * tps));
+        }
+        panic!("interrupt 0x{id:X} never came");
+    }
+
+    /// A command of `kind`; its response's words, read as the driver's handler does.
+    fn command(&mut self, index: u32, arg: u32, kind: u32, words: usize) -> Vec<u32> {
+        self.wr(Self::PORT + 0x1C, index);
+        self.wr(Self::PORT + 0x20, arg);
+        self.wr(Self::PORT + 4, kind << 2 | 1);
+        assert_eq!(self.rd(Self::PORT + 4) & 1, 0, "the start bit falls");
+        let mut out = Vec::new();
+        for _ in 0..words {
+            self.wait(0x4DC);
+            out.push(self.rd(Self::PORT + 0x20));
+        }
+        if words > 0 {
+            self.wait(0x4DD);
+            assert_eq!(self.rd(Self::PORT + 0x18) & 0x6E3, 0, "no error");
+        }
+        out
+    }
+
+    /// Channel 2 armed for a block between the port and the SDRAM at `at`, as the driver's routine arms one.
+    fn arm(&mut self, at: u32, to_card: bool) {
+        let (ch, port) = (Self::SDMA + 2 * 0x40, 0x103C_8024);
+        let (from, to) = if to_card {
+            ((at, 4, 32), (port, 0, 8))
+        } else {
+            ((port, 0, 8), (at, 4, 32))
+        };
+        for (off, v) in [
+            (0x14, from.0),
+            (0x18, from.1),
+            (0x1C, from.2),
+            (0x20, to.0),
+            (0x24, to.1),
+            (0x28, to.2),
+        ] {
+            self.wr(ch + off, v);
+        }
+        self.wr(ch + 0x2C, 511);
+        // BRAIN's DRSR: channel 2's nibble, request 2
+        self.wr(0x0C3A_0098, 0xF << 8);
+        self.wr(0x0C3A_0094, 2 << 8);
+        self.wr(ch + 8, 2);
+    }
+}
+
+#[test]
+fn the_driver_s_commands_and_blocks_go_through_the_node() {
+    const BUFFER: u32 = 0x0A10_0000;
+    let mut card = ngfxe_card::Image::blank(ngfxe_card::SECTORS_32_MB).unwrap();
+    let pattern: [u8; 512] = std::array::from_fn(|i| (i * 7 + i / 256) as u8);
+    card.write(5, &pattern);
+    let mut d = Driver {
+        n: with_card(Some(&card)).unwrap(),
+        steps: 0,
+    };
+    // the supply on: line 23 of bank 0 an output, then high
+    d.wr(0x0C3C_7014, !(1 << 23));
+    d.wr(0x0C3C_700C, 1 << 23);
+    d.wr(0x0C3A_0018, 0x7C0);
+    d.wr(0x0C3A_0014, 0x4C0);
+    d.command(0, 0, 0, 0);
+    d.wait(0x4DD);
+    assert_eq!(d.command(1, 0x8001_8000, 2, 1), [0x80FF_8000]);
+    assert_eq!(d.rd(Driver::PORT + 0x1C), 0x3F, "no index");
+    assert_eq!(d.command(2, 0, 3, 4).len(), 4);
+    d.command(3, 0x10000, 1, 1);
+    let csd = d.command(9, 0x10000, 3, 4);
+    assert_eq!((csd[1] >> 16) & 0xF, 9);
+    d.command(7, 0x10000, 1, 1);
+    assert_eq!(d.command(13, 0x10000, 1, 1), [0x900]);
+    d.wr(Driver::PORT + 8, 512);
+    d.wr(Driver::PORT + 0x10, 51_458);
+    // a read: the block in the SDRAM byte for byte, the channel's line up and the channel at rest
+    d.arm(BUFFER, false);
+    d.command(17, 5 * 512, 8, 1);
+    d.wait(0x4DF);
+    let word = |d: &mut Driver, k: u32| d.rd(BUFFER + 4 * k).to_le_bytes();
+    let got: Vec<u8> = (0..128).flat_map(|k| word(&mut d, k)).collect();
+    assert_eq!(got, pattern);
+    assert_eq!(d.rd(Driver::SDMA + 2 * 0x40 + 8), 0);
+    assert_ne!(d.rd(0x0C3A_1014) & 1 << 10, 0, "channel 2's line");
+    assert_eq!(d.n.memory_card_changes(), Some(0), "a read changes nothing");
+    // the same block written to the next sector; armed after the command, as late as it may be
+    d.command(24, 6 * 512, 5, 1);
+    d.arm(BUFFER, true);
+    d.wait(0x4DF);
+    let now = d.n.memory_card().unwrap();
+    assert_eq!((now.sector(6), now.sector(5)), (Some(&pattern), Some(&pattern)));
+    assert_eq!(d.n.memory_card_changes(), Some(1));
+    // the supply off: no one answers
+    d.wr(0x0C3C_7010, 1 << 23);
+    d.wr(Driver::PORT + 0x1C, 13);
+    d.wr(Driver::PORT + 0x20, 0x10000);
+    d.wr(Driver::PORT + 4, 1 << 2 | 1);
+    d.wait(0x4DD);
+    assert_ne!(d.rd(Driver::PORT + 0x18) & 0x6E3, 0);
 }

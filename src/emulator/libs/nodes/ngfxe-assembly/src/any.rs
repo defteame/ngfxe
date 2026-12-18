@@ -24,7 +24,7 @@ use ngfxe_emu_core::surface::{
 use ngfxe_emu_core::{
     AgentId, AgentInfo, DiagEvent, FrameSource, Inspect, Inspection, InspectorInfo, Jump, MediaView, Node, NodeClock,
     PhoneIo, Plain, PowerMode, PowerNote, PowerWake, ResetNote, RunExit, SectionDecl, StepNode, Time, TraceCounts,
-    TraceStart,
+    TraceStart, XlatCaches,
 };
 #[cfg(feature = "node-tiku")]
 use ngfxe_emu_machine::Layout;
@@ -221,6 +221,12 @@ impl PhoneIo for AnyNode {
     fn rtc(&self) -> Option<RtcBackup> {
         each!(self, n => PhoneIo::rtc(&**n))
     }
+    fn memory_card_changes(&self) -> Option<u64> {
+        each!(self, n => PhoneIo::memory_card_changes(&**n))
+    }
+    fn memory_card(&self) -> Option<ngfxe_card::Image> {
+        each!(self, n => PhoneIo::memory_card(&**n))
+    }
     fn sim_card(&self) -> Option<Vec<u8>> {
         each!(self, n => PhoneIo::sim_card(&**n))
     }
@@ -253,6 +259,30 @@ impl PhoneIo for AnyNode {
     }
     fn report(&mut self, ask: &ReportAsk<'_>, out: &mut Vec<ReportSection>) {
         each!(self, n => PhoneIo::report(&mut **n, ask, out));
+    }
+    fn take_xlat_caches(&mut self) -> Option<XlatCaches> {
+        each!(self, n => PhoneIo::take_xlat_caches(&mut **n))
+    }
+    fn put_xlat_caches(&mut self, caches: XlatCaches) -> Result<(), XlatCaches> {
+        each!(self, n => PhoneIo::put_xlat_caches(&mut **n, caches))
+    }
+    fn xlat_queued(&self) -> usize {
+        each!(self, n => PhoneIo::xlat_queued(&**n))
+    }
+    fn xlat_settle(&mut self, budget_us: u64) -> usize {
+        each!(self, n => PhoneIo::xlat_settle(&mut **n, budget_us))
+    }
+    fn set_xlat_recording(&mut self, on: bool) {
+        each!(self, n => PhoneIo::set_xlat_recording(&mut **n, on));
+    }
+    fn xlat_records(&self) -> usize {
+        each!(self, n => PhoneIo::xlat_records(&**n))
+    }
+    fn xlat_store(&self, key: &ngfxe_emu_core::xlat::store::Key) -> Option<Vec<u8>> {
+        each!(self, n => PhoneIo::xlat_store(&**n, key))
+    }
+    fn put_xlat_store(&mut self, bytes: &[u8], key: &ngfxe_emu_core::xlat::store::Key) -> Result<(), &'static str> {
+        each!(self, n => PhoneIo::put_xlat_store(&mut **n, bytes, key))
     }
 }
 

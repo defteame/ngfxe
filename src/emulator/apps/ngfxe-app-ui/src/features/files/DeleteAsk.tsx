@@ -39,12 +39,12 @@ export function DeleteAsk({
   // what was asked about, while the dialog closes
   const [last, setLast] = useState<readonly Listed[]>([]);
   if (files !== null && files !== last) setLast(files);
-  const held = last.filter((x) => x.held !== undefined);
+  const held = last.filter(f.deletable);
   const said = [
     deletedKinds(held),
     savedGoes(held),
-    deletedKept(held.length),
-    undeletable(last.filter((x) => x.held === undefined)),
+    deletedKept(held),
+    undeletable(last.filter((x) => !f.deletable(x))),
   ];
   // the row after the deleted ones, or before them where they were the last
   const next = useRef<string | null>(null);
@@ -75,7 +75,7 @@ export function DeleteAsk({
               const asked = new Set(last.map(fileMark));
               next.current = rowAfter(f.listing.files, asked);
               f.choose(new Set([...f.chosen].filter((m) => !asked.has(m))));
-              void store.getState().deleteFiles(held);
+              void store.getState().deleteFiles(held, f.phone);
             }}
           >
             Delete

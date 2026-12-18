@@ -25,10 +25,13 @@ import type {
   KeyInput,
   LiveOptions,
   LiveSource,
+  MadeCard,
   MicOptions,
   MicSource,
   MotorModel,
+  NewMemoryCard,
   NgfxeCore,
+  ProbeAnswer,
   ProbeFiles,
   Ready,
   SavedEvent,
@@ -49,7 +52,8 @@ import { abortError, failure, imageEnd, noPersonal } from "./answers.ts";
 import { streamCamera } from "./camera.ts";
 import { Emitter } from "./events.ts";
 import { type Builds, CoreBuilds, PageBuilds } from "./factory/builds.ts";
-import { withFamilies } from "./families.ts";
+import { laysOf, withFamilies } from "./families.ts";
+import type { Lay } from "./images/rules.ts";
 import type { Factory } from "./factory/host.ts";
 import { CoreFiles, type FilesExport, type PhoneFilesHost } from "./phone-files/files.ts";
 import { type FilesWorker, PageFiles } from "./phone-files/page.ts";
@@ -82,7 +86,6 @@ import type {
   PhoneStatus,
   PickFor,
   ProbeRequest,
-  ProbeResult,
   QueueCmd,
   RestartFrom,
   ShortcutName,
@@ -110,6 +113,8 @@ interface Beside {
   pixels?: ArrayBuffer;
   /** How a `catalog`'s registry and its downloads are asked (the images layer): `include` sends the site's cookies. */
   credentials?: RequestCredentials;
+  /** Beside `catalog`: the lays whose images of more than one medium the page is offered (`./families.ts`). */
+  lays?: readonly Lay[];
 }
 
 /** Bytes to send with a command: a `Blob` as is; a buffer or typed array as its own `ArrayBuffer`. */
@@ -118,6 +123,21 @@ function fileOf(v: Blob | ArrayBuffer | Uint8Array): Blob | ArrayBuffer {
     return v.slice().buffer;
   }
   return v;
+}
+
+/** A reason said after a colon: its first word in lower case where it is a plain word (`The files need …`), a name's
+ *  letters kept (`Song.mp3`, `MP3`), as the core joins a card's (`ngfxe_app_driver`'s `after_colon`). */
+function afterColon(why: string): string {
+  return /^[A-Z][a-z']*$/.test(why.split(" ")[0] ?? "") ? why.charAt(0).toLowerCase() + why.slice(1) : why;
+}
+
+/** What a memory card's change in a page's files worker comes to, its failure said as the core says a card's. */
+async function cardSaid(changed: Promise<Blob>): Promise<Blob> {
+  try {
+    return await changed;
+  } catch (e) {
+    throw new Error(`Memory card: ${afterColon(errorText(e))}`, { cause: e });
+  }
 }
 
 /** The default registry (no `images` option): this origin's `/images/`, where the site serves a published folder
@@ -189,7 +209,7 @@ export class Client implements NgfxeCore {
   private readonly readyP: Promise<Ready>;
   private dead: string | null = null;
   private text: string | null = null;
-  private display: Required<DisplayOptions> = { scale: 1, dim: true, margin: 0, plain: false };
+  private display: Required<DisplayOptions> = { scale: 1, dim: true, margin: 0, plain: false, strength: 100 };
   /** The live camera attached. */
   private camera: CameraLink | null = null;
   /** The page's sound node, once attached (its queue is the page's setting). */
@@ -508,7 +528,13 @@ export class Client implements NgfxeCore {
         return;
       }
       case "file_bytes":
-        // a phone's file travels with the message (`blob`): its request's alone
+      case "card_read":
+        // a phone's file, or its memory card's, travels with the message (`blob`): its request's alone
+        this.answer(req, e, env.blob instanceof Blob ? env.blob : null);
+        return;
+      case "probe":
+        // the translators' store a probe kept travels with its answer (`blob`)
+        if (!own) this.events.emit(e.type, e);
         this.answer(req, e, env.blob instanceof Blob ? env.blob : null);
         return;
       case "need_frame":
@@ -709,6 +735,99 @@ export class Client implements NgfxeCore {
     });
   }
 
+  /** Makes a memory card to put in. In a browser `files` are what goes on it, each by its path, or the one image; the desktop's
+   *  host asks for them itself, and keeps the card it made. Null: the person gave its dialog up. */
+  async makeCard(card: NewMemoryCard): Promise<MadeCard | null> {
+    const { from, mb = 0 } = card;
+    const host = this.phoneFiles;
+    if (host.newCard !== undefined) return { from, file: new File([await host.newCard(card)], "card") };
+    return (await this.cardMoved({ type: "make_card", from, mb })) ? { from } : null;
+  }
+
+  /** Puts a card into the slot of a phone that does not run: the one made, or the one taken out. */
+  async insertCard(key: string, { from, file }: MadeCard, replace = false): Promise<void> {
+    await this.cardMoved({ type: "insert_card", key, from, replace }, file ?? []);
+  }
+
+  /** Takes the memory card out of a phone that does not run; it is kept to be put back. */
+  async takeOutCard(key: string, replace = false): Promise<void> {
+    await this.cardMoved({ type: "take_out_card", key, replace });
+  }
+
+  private cardMoved(command: Command, files: File | readonly File[] = []): Promise<boolean> {
+    const beside = files instanceof File ? [files] : [...files];
+    return new Promise<boolean>((ok, fail) => {
+      this.ask(
+        command,
+        (e) => {
+          if (e.type === "memory_card") ok(e.done);
+          else if (e.type === "failed") fail(new Error(e.message));
+          else return false;
+          return true;
+        },
+        beside.length === 0 ? {} : { beside: { files: beside } },
+      );
+    });
+  }
+
+  pickCardFiles(): Promise<boolean> {
+    return this.cardMoved({ type: "pick_card_files" });
+  }
+
+  async cardAdd(key: string, folder: PhoneFolder, files: readonly File[] = []): Promise<void> {
+    const host = this.phoneFiles;
+    if (host.changeCard === undefined) {
+      await this.cardMoved({ type: "card_add", key, folder: folder.held }, files);
+      return;
+    }
+    const read = await this.readCard(key);
+    const given = files.map((f) => ({ name: f.name, time: f.lastModified, file: f }));
+    const changed = await cardSaid(host.changeCard(read.card, { add: { folder: folder.held.path, files: given } }));
+    await this.cardMoved({ type: "write_card", key, digest: read.digest }, new File([changed], "card"));
+  }
+
+  async cardDelete(key: string, files: readonly PhoneFile[]): Promise<void> {
+    const held = files.flatMap((f) => (f.held === undefined ? [] : [f.held]));
+    const host = this.phoneFiles;
+    if (host.changeCard === undefined) {
+      await this.cardMoved({ type: "card_delete", key, files: held });
+      return;
+    }
+    const gone = held.filter((h) => h.card === true).map((h) => ({ folder: h.folder, name: h.name }));
+    const read = await this.readCard(key);
+    const changed = await cardSaid(host.changeCard(read.card, { delete: gone }));
+    await this.cardMoved({ type: "write_card", key, digest: read.digest }, new File([changed], "card"));
+  }
+
+  /** The memory card of the phone `key`, which does not run, as its file, and the digest that puts it back changed
+   *  (`write_card`): a browser's page changes its cards in a files worker, as the core's module links no reader of them. */
+  private readCard(key: string): Promise<{ card: Blob; digest: string }> {
+    return new Promise((ok, fail) => {
+      this.ask({ type: "read_card", key }, (e, blob) => {
+        if (e.type === "card_read") {
+          // never an empty card in place of the file the message came without
+          if (blob === null) fail(new Error("Memory card: the core's message came without the card's file"));
+          else ok({ card: blob, digest: e.digest });
+        } else if (e.type === "failed") fail(new Error(e.message));
+        else return false;
+        return true;
+      });
+    });
+  }
+
+  /** A phone's memory card as a raw image (*Save card image…*): the file, or where the desktop's host wrote it. */
+  saveCard(key: string, name: string): Promise<DownloadEvent | SavedEvent> {
+    return new Promise<DownloadEvent | SavedEvent>((ok, fail) => {
+      this.ask({ type: "save_card", key, name }, (e, blob) => {
+        if (e.type === "download" && blob !== null) ok({ ...e, blob });
+        else if (e.type === "saved") ok(e);
+        else if (e.type === "failed") fail(new Error(e.message));
+        else return false;
+        return true;
+      });
+    });
+  }
+
   pick(what: PickFor, folder?: PhoneFolder): void {
     this.send({ type: "pick", what, ...(folder === undefined ? {} : { folder: folder.held }) });
   }
@@ -736,6 +855,12 @@ export class Client implements NgfxeCore {
   clearData(): Promise<StorageEvent> {
     const p = this.next("storage");
     this.send({ type: "clear_data" });
+    return p;
+  }
+
+  clearCache(): Promise<StorageEvent> {
+    const p = this.next("storage");
+    this.send({ type: "clear_cache" });
     return p;
   }
 
@@ -962,16 +1087,24 @@ export class Client implements NgfxeCore {
     this.send(this.drawn(options));
   }
 
-  /** The display's command with `options` taken over what it was last drawn by; no margin and not plain are left out. */
+  /** The display's command with `options` taken over what it was last drawn by; no margin, not plain and the display's
+   *  own strength are left out. */
   private drawn(options: DisplayOptions): Extract<Command, { type: "display" }> {
     this.display = {
       scale: options.scale ?? this.display.scale,
       dim: options.dim ?? this.display.dim,
       margin: options.margin ?? this.display.margin,
       plain: options.plain ?? this.display.plain,
+      strength: options.strength ?? this.display.strength,
     };
-    const { margin, plain, ...rest } = this.display;
-    return { type: "display", ...rest, ...(margin > 0 ? { margin } : {}), ...(plain ? { plain } : {}) };
+    const { margin, plain, strength, ...rest } = this.display;
+    return {
+      type: "display",
+      ...rest,
+      ...(margin > 0 ? { margin } : {}),
+      ...(plain ? { plain } : {}),
+      ...(strength === 100 ? {} : { strength }),
+    };
   }
 
   async attachAudio(
@@ -979,15 +1112,17 @@ export class Client implements NgfxeCore {
     destination?: AudioNode,
     queueMs = 0,
     motor?: MotorModel,
+    floorMs?: number,
+    adaptive?: boolean,
   ): Promise<AudioWorkletNode> {
     const { sinkNode } = await import("./audio.ts");
-    const node = await sinkNode(context, destination, queueMs, motor);
+    const node = await sinkNode(context, destination, queueMs, motor, floorMs, adaptive);
     this.sink = node;
     // the page's own port goes to the node before the core's, so the sink has it before any core message (./motor.ts)
     this.hearSink(node, context);
     this.send({ type: "audio" }, { port: node.port }, [node.port]);
-    // the core's model of the worklet's ring takes the queue too
-    this.send({ type: "audio_queue", ms: queueMs });
+    // the core's model of the worklet's ring takes the queue too, and a run's key floor
+    this.send({ type: "audio_queue", ms: queueMs, floor_ms: floorMs ?? null, adaptive: adaptive ?? null });
     return node;
   }
 
@@ -1050,15 +1185,15 @@ export class Client implements NgfxeCore {
     }
   }
 
-  setAudioQueue(ms: number): void {
+  setAudioQueue(ms: number, floorMs?: number, adaptive?: boolean): void {
     const sink = this.sink;
     if (sink) {
       void import("./audio.ts").then(({ setSinkQueue }) => {
-        setSinkQueue(sink, ms);
+        setSinkQueue(sink, ms, floorMs, adaptive);
       });
     }
     // a host that plays the sound itself keeps it (`host_audio`); the web core gives it to its model of the ring
-    this.send({ type: "audio_queue", ms });
+    this.send({ type: "audio_queue", ms, floor_ms: floorMs ?? null, adaptive: adaptive ?? null });
   }
 
   async attachCamera(source: MediaStream | CameraSource, options: LiveOptions = {}): Promise<LiveSource> {
@@ -1194,7 +1329,7 @@ export class Client implements NgfxeCore {
     return this.text;
   }
 
-  probe(request: ProbeRequest, image: Blob | ArrayBuffer | Uint8Array, more: ProbeFiles = {}): Promise<ProbeResult> {
+  probe(request: ProbeRequest, image: Blob | ArrayBuffer | Uint8Array, more: ProbeFiles = {}): Promise<ProbeAnswer> {
     const files: (Blob | ArrayBuffer)[] = [fileOf(image)];
     if (request.snapshot != null) {
       if (!more.snapshot) {
@@ -1205,11 +1340,25 @@ export class Client implements NgfxeCore {
     if (request.camera != null && more.scene) {
       files.push(fileOf(more.scene));
     }
+    const media = request.media ?? [];
+    if ((more.media ?? []).length !== media.length) {
+      return Promise.reject(new Error("the request names the die's other media: give each one's bytes"));
+    }
+    for (const m of more.media ?? []) {
+      files.push(fileOf(m));
+    }
+    if (request.store != null) {
+      if (!more.store) {
+        return Promise.reject(new Error("the request names a translators' store: give its bytes"));
+      }
+      files.push(fileOf(more.store));
+    }
     return new Promise((ok, fail) => {
       this.ask(
         { type: "probe", request, sliced: true },
-        (e) => {
-          if (e.type === "probe") ok(e);
+        (e, blob) => {
+          // the store kept travels beside the answer
+          if (e.type === "probe") ok(blob === null ? e : { ...e, kept_store: blob });
           else if (e.type === "failed") fail(new Error(e.message));
           else return false;
           return true;
@@ -1440,7 +1589,12 @@ export class Client implements NgfxeCore {
     // the `images` registry is asked with its credentials (the site's cookies: an environment's own, behind its gate);
     // any other with the browser's default
     const credentials = s === this.images ? this.imagesCredentials : null;
-    this.send({ type: "catalog", server: s }, credentials === null ? {} : { credentials });
+    // the lays of the families the page offers: their images are listed too
+    const lays = laysOf(this.families);
+    this.send(
+      { type: "catalog", server: s },
+      { ...(credentials === null ? {} : { credentials }), ...(lays.length === 0 ? {} : { lays }) },
+    );
     return r;
   }
 

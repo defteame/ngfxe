@@ -640,12 +640,14 @@ Which program holds what:
   `README.md`.
 - Lights lie on the phone's pixels, and each side key on the side the product catalog's facts give.
 - An outline whose fit score is below the threshold is refused, unless it is pinned, a side key, a key of a cap (its
-  cap is scored), or listed as `low` in the assets repository's `skins/fit-list.json`.
+  cap is scored), or listed as `low` in the assets repository's `skins/fit-list.yaml`.
 - SVG views are not fitted or scored.
 
-`skins/fit-list.json` is `{ "low": ["<package>/<look>/<side>/<key>", …] }`. On a phone of several poses an entry has
-`@` and the view's poses after the side, joined by `+` (`front@open`, `back@closed+open`). An entry names a cap by its
-keys joined by `_`. The check refuses a stale entry. The reason for an entry is in the commit that adds it.
+`skins/fit-list.yaml` is a `low:` list of entries `<package>/<look>/<side>/<key>`, each a line `  - "…"`, in
+ngfxe's YAML subset ([`ngfxe.skins.fit-list-1.schema.json`](https://ngfxe.com/schemas/ngfxe.skins.fit-list-1.schema.json)).
+On a phone of several poses an entry has `@` and the view's poses after the side, joined by `+` (`front@open`,
+`back@closed+open`). An entry names a cap by its keys joined by `_`. The check refuses a stale entry and a list not in
+its canonical form. The reason for an entry is in the commit that adds it.
 
 The mirror frame (the fit's and the skin editor's) is found, never stored. It is found from the face's named pairs and
 middle keys, a part's middle being the area centroid of its chord ring. It has three parts:

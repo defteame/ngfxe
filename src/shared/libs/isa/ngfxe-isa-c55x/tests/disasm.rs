@@ -307,19 +307,30 @@ fn the_parallel_bit_and_the_qualifier_rules() {
     let d = decode(&[0x23, 0x9E]);
     assert!(d.parallel() && d.pairs_with_previous());
     assert!(!decode(&[0x22, 0x9E]).parallel());
-    // the 0x9E XCC/XCCPART is a second by its opcode, without an enable bit (L3-XCC-9E); 0x96 and 0x9F are not
+    // the 0x9E and 0x9F XCC/XCCPART are seconds by their opcode, without an enable bit (L3-XCC-9E, L3-XCC-9F); 0x96 is
+    // not
     for (bytes, second) in [
         ([0x9E, 0x64], true),
         ([0x9E, 0xE4], true),
         ([0x96, 0x64], false),
-        ([0x9F, 0x64], false),
+        ([0x96, 0xE4], false),
+        ([0x9F, 0x64], true),
+        ([0x9F, 0xE4], true),
     ] {
         let d = decode(&bytes);
         assert!(!d.parallel(), "{bytes:02X?}");
         assert_eq!(d.pairs_with_previous(), second, "{bytes:02X?}");
     }
     let marked: Vec<&str> = ROWS.iter().filter(|r| r.second).map(|r| r.bits).collect();
-    assert_eq!(marked, ["10011110 0CCCCCCC", "10011110 1CCCCCCC"]); // not-a-model-name: opcode bit patterns
+    assert_eq!(
+        marked,
+        [
+            "10011110 0CCCCCCC", // not-a-model-name: opcode bit patterns
+            "10011110 1CCCCCCC", // not-a-model-name: opcode bit patterns
+            "10011111 0CCCCCCC", // not-a-model-name: opcode bit patterns
+            "10011111 1CCCCCCC", // not-a-model-name: opcode bit patterns
+        ]
+    );
     // a qualifier belongs to the instruction before it; two distinct ones at most; a repeat is a stray
     let d = decode(&[0xA0, 0x61, 0x9D, 0x99, 0x20]);
     let k = d.known().unwrap();

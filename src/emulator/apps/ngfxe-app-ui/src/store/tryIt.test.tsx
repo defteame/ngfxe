@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // *Try it*'s slice (`tryIt.ts`) over `@ngfxe/core`'s mock and its offer (`MOCK_IMAGES`).
 
+import { FAMILIES } from "@ngfxe/core";
 import { MOCK_IMAGES } from "@ngfxe/core/mock";
 import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -16,6 +17,27 @@ import { serviceOf } from "./tryIt";
 const FETCHED: TryTable = { mk: { build: "mock-0020", model: "Mock Phone" } };
 const HERE: TryTable = { mk: { build: "mock-0010", model: "Mock Phone" } };
 const ABSENT: TryTable = { mk: { build: "nosuch-0100", model: "Mock Phone" } };
+
+/** A family of models still being brought up, and a build of it. */
+const FAMILY = FAMILIES[0]?.name ?? "";
+const BUILD = FAMILIES[0]?.table.models[0]?.builds[0]?.build ?? "";
+
+/** The mock with a family switch: the families its page offers, each switch asked for, and why one fails. */
+function withFamily(offered: string[], why?: string): { core: Core; asked: (string | null)[] } {
+  const asked: (string | null)[] = [];
+  let family: string | null = null;
+  const core: Core = Object.assign(Object.create(ngMock()) as Core, {
+    family: () => family,
+    families: () => offered,
+    setFamily: (f: string | null) => {
+      asked.push(f);
+      if (why !== undefined) return Promise.reject(new Error(why));
+      family = f;
+      return Promise.resolve();
+    },
+  });
+  return { core, asked };
+}
 
 /** The phone stopped, its files written. */
 async function stopped(h: Harness): Promise<void> {
@@ -112,6 +134,50 @@ describe("Try it", () => {
       stage: { failure: { kind: "unknown" } },
     });
     expect(listed).not.toHaveBeenCalled();
+  });
+
+  it("loads the module of a family offered apart before it asks the registry, and says the phone is early", async () => {
+    const { core, asked } = withFamily([FAMILY]);
+    const h = await started(undefined, core);
+    renderIn(h, <App />);
+    let early = false;
+    const listed: (string | null)[] = [];
+    const real = h.store.getState();
+    h.store.setState({
+      listImages: () => {
+        listed.push(h.store.getState().family);
+        early ||= document.querySelector("[data-try] [data-early]") !== null;
+        return real.listImages();
+      },
+    });
+    await act(() => h.store.getState().startTry("fam", { fam: { build: BUILD, model: "Mock Phone" } }));
+    expect(asked).toEqual([FAMILY]);
+    expect(new Set(listed)).toEqual(new Set([FAMILY]));
+    expect(early).toBe(true);
+    // the mock's registry has no image of it
+    expect(h.store.getState().tryIt).toMatchObject({ early: true, stage: { failure: { kind: "none" } } });
+    // again: the module runs already
+    await act(() => h.store.getState().startTry("fam", { fam: { build: BUILD, model: "Mock Phone" } }));
+    expect(asked).toEqual([FAMILY]);
+  });
+
+  it("knows no id of a family the page does not offer, and says why its module did not load", async () => {
+    const none = withFamily([]);
+    const h = await started(undefined, none.core);
+    await h.store.getState().startTry("fam", { fam: { build: BUILD, model: "Mock Phone" } });
+    expect(h.store.getState().tryIt).toEqual({
+      id: "fam",
+      model: null,
+      early: false,
+      stage: { kind: "failed", failure: { kind: "unknown" } },
+    });
+    expect(none.asked).toEqual([]);
+
+    const broken = withFamily([FAMILY], "the file did not come");
+    const b = await started(undefined, broken.core);
+    await b.store.getState().startTry("fam", { fam: { build: BUILD, model: "Mock Phone" } });
+    expect(b.store.getState().tryIt?.stage).toMatchObject({ kind: "failed", failure: { kind: "make" } });
+    expect(JSON.stringify(b.store.getState().tryIt?.stage)).toContain("the file did not come");
   });
 
   it("says a service that did not answer, and Try again tries again", async () => {

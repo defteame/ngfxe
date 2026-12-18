@@ -24,7 +24,7 @@
 //! from and on which every golden was recorded. rh20-0913 is the bench unit, the project's physical RH-20 (UPP8M v3.5,
 //! the A-die combo, 06.34), paired with 06.34 for validation (`--board rh20-0913`).
 
-use ngfxe_desc::companion::uem::UemSetup;
+use ngfxe_desc::companion::uem::{SoundOutput, UemSetup, VolumeRef};
 use ngfxe_desc::soc::upp::UppPoint;
 use ngfxe_desc::{
     Attach, Band, BatteryPack, Board, Build, BuildPins, Companion, CompanionSetup, Digest, DspDefaults, DspImpl, Ev,
@@ -36,6 +36,7 @@ use ngfxe_parts::{camera, combo, fm, ir, panels, power, rf, uem, upp};
 
 use crate::shared;
 use crate::shared::builds::{self, Verified};
+use crate::shared::volume;
 
 pub mod content;
 
@@ -172,6 +173,13 @@ static FM: Part = Part {
     ev: Ev::c("survey:boards"),
 };
 
+/// The 6220's sounds at their defaults ([`volume`]).
+static VOLUME: [VolumeRef; 3] = [
+    volume::key_tones(SoundOutput::Ear, 7),
+    volume::ringing(SoundOutput::Xear, 4),
+    volume::call(0xA),
+];
+
 /// The board's UEMK_EDGE setup: the shared scenario and levels ([`shared::uem`]) and DLIGHT on both LED groups:
 /// "white LEDs are used for LCD and keypad lighting. Two LEDs are used for LCD lighting and eight LEDs for
 /// keyboard. A step up DC-DC converter is used as a LED driver ... Driver is controlled by UEM via DLIGHT PWM output"
@@ -185,6 +193,8 @@ static UEM_SETUP: UemSetup = UemSetup {
     lights: Fact::c(shared::uem::DLIGHT_LIGHTS_BOTH, "survey:boards (N300)"),
     thermometer: None,
     buzzer: None,
+    fm_input: None,
+    volume: &VOLUME,
 };
 
 /// The pack every RH-20 board is sold with: the BLD-3, 780 mAh.
@@ -407,6 +417,7 @@ static PINS_0408: BuildPins = BuildPins {
         sha256: MCU_0408,
     }),
     board: &RH20_0901,
+    settings: Fact::d(&shared::settings::AUTO_UPDATE_10, shared::settings::AUTO_UPDATE_WHY),
     ev: Ev::c(
         "survey:boards; the factory's recipe of record (once tests/scenarios/builds.toml's); the stamp of ngfxe factory build \
          rh20-0408 (its inputs' sizes and SHA-256s, the MCU image's) [C:run]",
@@ -434,6 +445,7 @@ static PINS_0634: BuildPins = BuildPins {
         sha256: MCU_0634,
     }),
     board: &RH20_0901,
+    settings: Fact::d(&shared::settings::AUTO_UPDATE_12, shared::settings::AUTO_UPDATE_WHY),
     ev: Ev::c(
         "survey:boards; the factory's recipe of record (once tests/scenarios/builds.toml's); the stamp of ngfxe factory build \
          rh20-0634 (its inputs' sizes and SHA-256s, the MCU image's) [C:run]",
@@ -451,8 +463,8 @@ pub static B0408: Build = Verified {
     recorded_dsp: builds::STAND_IN,
     dsp_programs: &[shared::dsp::program(DSP_0408, DSP_BYTES)],
     accessory_ids: &shared::accessory_ids::RH20_0408,
-    die: "c1f9b0a63085bde96ab6031689ab6ac3842386317046143d5f0db153cde5d8fb",
-    bare_die: Some("a5eca2545c5ddeb839a3e9696aceee7093a05c1d52a98c082045f1d5080476f4"),
+    die: "8da24b2c7cf7ec4e2b5855fa2fd4189ddaf2352963154eaa5ba1e9165cf7cf9e",
+    bare_die: Some("4e127ec9f5ba2d7c77f910d6c97fa49461f8e4805732c3adbbe6153e897e85dd"),
     shard: builds::SHARD_RH20,
     ev: Ev::c(
         "survey:boards (the 04.08 build's identity block \"V 04.08\", RH-20); its die the goldens' \
@@ -472,8 +484,8 @@ pub static B0634: Build = Verified {
     recorded_dsp: builds::STAND_IN,
     dsp_programs: &[shared::dsp::program(DSP_0634, DSP_BYTES)],
     accessory_ids: &shared::accessory_ids::RH20_0634,
-    die: "8686f6fdb5a03762035ee6dceb1e6462c402540709735093b9fba22bc17e8e83",
-    bare_die: Some("80992a97859cd6f446c91dc61e67bc77fb3b134704f4a46b803b9d8009d42da9"),
+    die: "e1176afb745fa7131cb9f750416bc9038c821d9cdd5a4b18ee2ee7b67ed29b57",
+    bare_die: Some("614f614d707e4dc96c929a29edc12d3bc7d7f617f533e02b55515a4b53744870"),
     shard: builds::SHARD_RH20,
     ev: Ev::c(
         "survey:boards (the 06.34 build, the bench unit's); its die the goldens' \

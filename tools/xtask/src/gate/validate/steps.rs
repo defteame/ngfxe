@@ -154,6 +154,9 @@ pub(super) enum Needs {
     /// The hosted site's relay, `ngfxe-gateway`, built first ([`super::desktop::gateway_build`]), named to the trial by
     /// an [`Env::Program`] (`NGFXE_GATEWAY_EXE`).
     Gateway,
+    /// The command line, `ngfxe` with the feature `tiku`, built first ([`super::desktop::cli_build`]), named to the
+    /// trial by an [`Env::Program`] (`NGFXE_SAME_CLI`).
+    Cli,
 }
 
 /// One row of the table.
@@ -286,6 +289,29 @@ pub(super) static STEPS: &[Row] = &[
         Run::Feature(
             &["check", "-p", "ngfxe-catalogue", "--no-default-features", "--locked"],
             "ngfxe-catalogue does not build without its upp family (--no-default-features)",
+        ),
+    ),
+    // the translator's crates as a build without a family whose DSP has TI's hardware extensions compiles them (their
+    // feature `copr` off, which only a node turns on): `features-all` and the tests build them with it
+    Row::new(
+        "features-xlat-without-copr",
+        "check-features: the translator's crates without the hardware extensions' operation (copr off)",
+        In::Fast,
+        Run::Feature(
+            &[
+                "check",
+                "-p",
+                "ngfxe-xlat",
+                "-p",
+                "ngfxe-xlat-c55x",
+                "-p",
+                "ngfxe-xlat-native",
+                "-p",
+                "ngfxe-xlat-wasm",
+                "--all-targets",
+                "--locked",
+            ],
+            "the translator's crates do not build with their feature copr off, as a build without the tiku family has them",
         ),
     ),
     // the assembly's tests without LLE mode: the workspace's run turns its `dsp-lle` on through ngfxe-emu-session, the
@@ -618,8 +644,9 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("tiku"),
-    // the family's firmware on its node to its scheduler, its bring-up die laid from its package, and its die made by
-    // the first boot (needs NGFXE_FIRMWARES)
+    // the family's firmware on its node to its scheduler, its bring-up die laid from its package, its die made by the
+    // first boot, its plugs, radio, camera and memory card worked on that die (needs NGFXE_FIRMWARES), and its two
+    // memories and a card saved, loaded and replayed on a hand-made die (needs none)
     Row::new(
         "features-tiku-boot",
         "check-features: the tiku family's firmware trials",
@@ -639,14 +666,83 @@ pub(super) static STEPS: &[Row] = &[
                 "tiku_bringup",
                 "--test",
                 "tiku_first_boot",
+                "--test",
+                "tiku_devices",
+                "--test",
+                "tiku_card",
+                "--test",
+                "tiku_media",
                 "--locked",
             ],
-            "the tiku family's firmware no longer reaches its scheduler on its node, its bring-up die moved, or its \
-             first boot no longer makes its die",
+            "the tiku family's firmware no longer reaches its scheduler on its node, its bring-up die moved, its first \
+             boot no longer makes its die, a plug, the FM radio, the camera or the memory card no longer works, or a \
+             machine with its two memories and a card no longer saves, loads and replays exactly",
         ),
     )
     .of("tiku")
     .at_once(),
+    // what the five phones' steps hold of content (personal-data, phone-files, content-install, virtual-pc), here; the filter is
+    // the family's one build with a die, so no other family's trial runs twice
+    Row::new(
+        "features-tiku-content",
+        "check-features: content on the tiku family's phone: its files and lists read, files put and deleted, installs",
+        In::Default,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "tiku",
+                "--test",
+                "phone_media",
+                "--test",
+                "phone_files",
+                "--test",
+                "phone_changes",
+                "--test",
+                "personal_data",
+                "--test",
+                "content_install",
+                "--test",
+                "hostlink_fbus",
+                "--test",
+                "virtual_pc",
+                "--locked",
+                "--",
+                "--ignored",
+                "v0550",
+            ],
+            "a phone of the tiku family no longer takes content over its cable and by infrared, or its files, its lists or a \
+             change to them are read otherwise than the phone has them",
+        ),
+    )
+    .of("tiku"),
+    // the phone on the virtual network, the shortest trials that show it: the camp, a call in, a message in and out, the
+    // GPRS attach (needs NGFXE_FIRMWARES); the rest are the long tier's
+    Row::new(
+        "features-tiku-radio",
+        "check-features: the tiku family's phone on the network",
+        In::Default,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "tiku",
+                "--test",
+                "tiku_radio",
+                "--locked",
+            ],
+            "the tiku family's phone no longer camps, takes a call, sends and receives messages or attaches to GPRS",
+        ),
+    )
+    .of("tiku"),
     // the app driver's tests and examples as `cargo test -p` builds them: the workspace's run turns its `native` on
     // through the desktop, so a target that needs a feature it does not name builds only there
     Row::new(
@@ -695,6 +791,33 @@ pub(super) static STEPS: &[Row] = &[
         In::Default,
         Run::Step(midlets_step),
     ),
+    // the real-time suite's rows on the tiku family's phone with no timing (tools/measure/ngfxe-bench/js/rt-rows.mjs):
+    // the heavy load's scenes (tests/midlets/rt-load, built by the row above) each to its end with its counts in its
+    // cells, two clips, a large JPEG zoomed, a call ringing with the vibra and the light, a photo taken; each a run of
+    // `ngfxe` judged by what the guest shows, so a loaded host cannot turn it red (needs NGFXE_CACHE's die)
+    Row::new(
+        "features-tiku-load",
+        "check-features: the real-time suite's rows on the tiku family's phone, with no timing",
+        In::Default,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "tiku",
+                "--test",
+                "tiku_load",
+                "--locked",
+            ],
+            "the real-time suite's rows no longer run on the tiku family's phone: a scene of the heavy load ends \
+             without its counts or below its floor, or a clip, a large JPEG, a ringing call or a photo no longer shows \
+             or sounds as it did",
+        ),
+    )
+    .of("tiku"),
     // each build's files as its reader gives them from the flash, against the phone's own listing over the cable
     Row::new(
         "phone-media",
@@ -1022,31 +1145,6 @@ pub(super) static STEPS: &[Row] = &[
             needs: Needs::Nothing,
         }),
     ).of("upp"),
-    // the desktop's core natively on one die (a phone over the protocol, the translator profile, the warm start,
-    // snapshots) and a person's package identified; the factory build is the long tier's
-    Row::new(
-        "desktop-core",
-        "the desktop's core natively: a phone, the LLE warm start, the phones and snapshots, a person's package \
-         (desktop_core)",
-        In::Default,
-        Run::Trial(Trial {
-            package: "ngfxe-tests",
-            tests: &["desktop_core"],
-            args: &[
-                "--ignored",
-                "--skip",
-                DESKTOP_FACTORY_BUILD,
-                "--skip",
-                DESKTOP_FOLDER_BUILD,
-                "--skip",
-                DESKTOP_UNLISTED_BUILD,
-            ],
-            threads: Threads::QuotaUpTo(6),
-            envs: &[],
-            harness: Harness::Libtest,
-            needs: Needs::Nothing,
-        }),
-    ).of("upp").gui(),
     // the desktop's core with a phone's files: listed, saved and exported by the files helper, a file whole though its phone
     // was stopped as it wrote it; a phone its firmware reset, started again from its kept memory on every shipped model
     Row::new(
@@ -1072,6 +1170,32 @@ pub(super) static STEPS: &[Row] = &[
         Run::Check(crate::ship::deploy::check::check),
     ),
     Row::new("web-build", "wasm build (cargo xtask web)", In::Default, Run::Check(crate::ship::web::build::gate)),
+    // the desktop's core natively on one die (a phone over the protocol, the translator profile, the warm start,
+    // snapshots) and a person's package identified; the factory build is the long tier's. After the wasm build: a
+    // phone's snapshot goes to the browser's core of the build just made (`NGFXE_WEB_DIST`), never to an older one
+    Row::new(
+        "desktop-core",
+        "the desktop's core natively: a phone, the LLE warm start, the phones and snapshots, a person's package \
+         (desktop_core)",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["desktop_core"],
+            args: &[
+                "--ignored",
+                "--skip",
+                DESKTOP_FACTORY_BUILD,
+                "--skip",
+                DESKTOP_FOLDER_BUILD,
+                "--skip",
+                DESKTOP_UNLISTED_BUILD,
+            ],
+            threads: Threads::QuotaUpTo(6),
+            envs: &[Env::WebDist("NGFXE_WEB_DIST")],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ).of("upp").gui(),
     // the development shape over the build just made (a pages-only build, every theme), held to differ from it by the
     // themes alone: the check dev makes after a push, made before landing where the UI's closure moved
     Row::new(
@@ -1245,6 +1369,76 @@ pub(super) static STEPS: &[Row] = &[
         }),
     ).on_builds("upp"),
     // ---- the long tier ----------------------------------------------------------------------------------------
+    // the rest of the phone's trials on the network: left alone, a call out, the browser, the multimedia messages, a Java
+    // app over the air (needs NGFXE_FIRMWARES, and `cargo xtask midlets` for the last)
+    Row::new(
+        "features-tiku-radio-long",
+        "check-features: the tiku family's phone on the network (the long trials)",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "tiku",
+                "--test",
+                "tiku_radio",
+                "--locked",
+                "--",
+                "--ignored",
+            ],
+            "the tiku family's phone left alone loses the cell, or its calls out, browser, multimedia messages or \
+             Java apps over the air fail",
+        ),
+    )
+    .of("tiku"),
+    // the phone's Bluetooth menus with nobody around: on, a search, hidden and shown, renamed, off (about ten minutes of
+    // run; needs NGFXE_FIRMWARES)
+    Row::new(
+        "features-tiku-devices-long",
+        "check-features: the tiku family's phone's Bluetooth (the long trial)",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "tiku",
+                "--test",
+                "tiku_devices",
+                "--locked",
+                "--",
+                "--ignored",
+            ],
+            "the tiku family's phone no longer switches Bluetooth on and off, searches, hides and shows itself or takes \
+             a new name",
+        ),
+    )
+    .of("tiku"),
+    // the speed bench's TIKU machine is the one `ngfxe run` runs: the 6230's idle, call and recorder states made by both
+    // from power-on with the same presses, and a stretch of each class from them, byte for byte (`ngfxe-bench same`;
+    // ngfxe built with tiku first; the 6230's die from ngfxe factory's cache, without which the trial fails)
+    Row::new(
+        "bench-same",
+        "bench: the bench runs the machine the command line runs (same: the tiku family's idle, call and recorder)",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-bench",
+            tests: &["same"],
+            args: &["--ignored"],
+            threads: Threads::One,
+            envs: &[Env::Program("NGFXE_SAME_CLI")],
+            harness: Harness::Libtest,
+            needs: Needs::Cli,
+        }),
+    )
+    .of("tiku"),
     Row::new(
         "scenarios-long",
         "scenario tier (long)",
@@ -1512,6 +1706,23 @@ pub(super) static STEPS: &[Row] = &[
             needs: Needs::Nothing,
         }),
     ).on_builds("upp"),
+    // each sound at the level its setting gives it: the defaults at the boards' references, a call's volume key, the
+    // loudest profile's key tone by its code's gain
+    Row::new(
+        "volume",
+        "each sound at its setting's level -- the defaults, a call's volume, the loudest profile (volume_trial)",
+        In::Long,
+        Run::Trial(Trial {
+            package: "ngfxe-tests",
+            tests: &["volume_trial"],
+            args: &["--ignored"],
+            threads: Threads::Own,
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    )
+    .on_builds("upp"),
     // T00-T20 and T22 on 04.08 in the eight modes, MR475 phased as pinned; needs NGFXE_ORACLE_AMR
     Row::new(
         "dsp-amr",

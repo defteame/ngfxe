@@ -61,7 +61,7 @@ fn withdraw(root: &Path, args: &[&str]) -> Result<bool> {
     ok &= crate::assets::attribution::write(root)?.print();
     if ok {
         println!(
-            "catalog withdraw: commit the assets first (the pictures and ATTRIBUTION.tsv), then ngfxe (the facts and \
+            "catalog withdraw: commit the assets first (the pictures and ATTRIBUTION.yaml), then ngfxe (the facts and \
              the assets' gitlink)"
         );
     }

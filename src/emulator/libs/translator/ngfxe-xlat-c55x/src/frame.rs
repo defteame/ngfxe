@@ -147,6 +147,11 @@ pub const CODE: u8 = 1;
 pub const SLOW: u8 = 2;
 /// [`Part::attr`]: the core's memory-mapped registers (below [`MMR_END`]); every access there is the interpreter's.
 pub const MMR: u8 = 4;
+/// [`Part::attr`]: in a run apart (`ngfxe_cpu_c55x::xlat::Blocks::private_run`), a write here is the interpreter's,
+/// whose bus saves the granule before the run first writes it (`ngfxe_cpu_c55x::C55xBus::take_saved`). A translator
+/// that makes blocks for such runs ([`crate::front::BusRules::PRIVATE_RUNS`]) holds it on every granule but those
+/// the run in progress has saved; its blocks' write guards mind it while [`Part::wextra`] holds it, in such a run alone.
+pub const SAVE: u8 = 8;
 
 /// **The C55x's frame**.
 pub type Frame<R = Ram64K> = ngfxe_xlat::frame::Frame<Part<R>>;
@@ -177,7 +182,27 @@ pub struct Part<R: Geometry = Ram64K> {
     /// The mirror as one word per block (tag above bit 8, validity bits below; [`Part::line_word`]), so a fetch check
     /// is one load, a mask and a comparison.
     pub cline: [u32; CACHE_BLOCKS],
+    /// The coprocessor's second result, where its call leaves it for the block's code (`Guest::copr`, the hardware
+    /// extensions' operation: ACy's final value). Last, so that no other offset moves.
+    #[cfg(feature = "copr")]
+    pub copr: u64,
+    /// The attribute bits a write guard minds beside [`CODE`], [`SLOW`] and [`MMR`] (the blocks of a translator for runs
+    /// apart, [`crate::front::BusRules::PRIVATE_RUNS`]): [`SAVE`] in a run apart, else none (set by the dispatcher).
+    /// Before the far pages' fields: no other block's offset moves.
+    pub wextra: u64,
+    /// **The far pages' decoded code** (`front::BusRules::FAR_WRITES`, [`Part::far_code_near`]): the data page each
+    /// slot holds, page `p` in slot `p % FAR_SLOTS` (0 for none: page 0 is never far).
+    pub far_pages: [u64; FAR_SLOTS],
+    /// Each slot's page's decoded-code bits over its 128 KB: `Lead3::code_pages`' eight words there (a bit a 256-byte
+    /// program page), synced by the dispatcher with the window's code pages ([`Part::far_sync`]).
+    pub far_code: [[u64; 8]; FAR_SLOTS],
+    /// A page a block's far write found no slot for (its write refused), given one by the dispatcher after the run
+    /// ([`Part::far_page`]); 0 for none. Last, past every other field: no block's offset moves.
+    pub far_wanted: u64,
 }
+
+/// The data pages whose decoded code the frame holds for blocks' far writes ([`Part::far_pages`]).
+pub const FAR_SLOTS: usize = 4;
 
 // what a run sets and reads back in the frame's first three lines, the block that left in the second (the head's,
 // `ngfxe_xlat::frame::Head::last`)
@@ -189,7 +214,7 @@ const _: () = assert!(core::mem::offset_of!(Frame<Ram80K>, guest.cross) + size_o
 // the 64 K preset's frame, field by field: a change here moves every block's offsets and the run's cache lines
 const _: () = {
     use core::mem::offset_of;
-    assert!(size_of::<Frame>() == 4104);
+    assert!(size_of::<Frame>() == if cfg!(feature = "copr") { 4416 } else { 4408 });
     assert!(offset_of!(Part, attr) == 136);
     assert!(offset_of!(Part, ctag) == 2184);
     assert!(offset_of!(Part, cvalid) == 2696);
@@ -245,6 +270,12 @@ impl<R: Geometry> Default for Part<R> {
             filled_blocks: [0; CACHE_BLOCKS / 64],
             clock: (18, 1),
             cross: Cross::default(),
+            #[cfg(feature = "copr")]
+            copr: 0,
+            wextra: 0,
+            far_pages: [0; FAR_SLOTS],
+            far_code: [[0; 8]; FAR_SLOTS],
+            far_wanted: 0,
         }
     }
 }
@@ -285,6 +316,54 @@ impl<R: Geometry> Part<R> {
     /// Sets `bits` on the pages of the data words `[lo, hi)`.
     pub fn mark_words(&mut self, lo: u32, hi: u32, bits: u8) {
         self.mark_bytes(lo.saturating_mul(2), hi.saturating_mul(2), bits);
+    }
+
+    /// Whether a block's write of far data word `w` (23 bits) may meet the core's decoded code, the write then the
+    /// interpreter's: its bytes, or the `FETCHED_WINDOW` bytes before them (a fetching bundle's reach, where the
+    /// interpreter trips), in a page its slot's bits mark ([`Part::far_code`]). True where the word's page holds no
+    /// slot here, the page then asked for ([`Part::far_wanted`]); and for page 0, never far.
+    pub fn far_code_near(&mut self, w: u32) -> bool {
+        let page = w >> 16;
+        if page == 0 {
+            return true;
+        }
+        let s = page as usize % FAR_SLOTS;
+        if self.far_pages.get(s) != Some(&u64::from(page)) {
+            self.far_wanted = u64::from(page);
+            return true;
+        }
+        // the word's first byte in its page; a reach back past the page's start is refused (the front's MMR guard keeps
+        // a far write's offset clear of it)
+        let b = (w & 0xFFFF) << 1;
+        let Some(from) = b.checked_sub(ngfxe_cpu_c55x::tripwire::FETCHED_WINDOW) else {
+            return true;
+        };
+        let Some(bits) = self.far_code.get(s) else {
+            return true;
+        };
+        (from >> 8..=(b + 1) >> 8).any(|q| bits.get((q / 64) as usize).is_none_or(|x| x >> (q % 64) & 1 != 0))
+    }
+
+    /// Gives data page `p` its slot ([`Part::far_pages`]), the page there before dropped, with the core's decoded-code
+    /// bits (`pages`: `Lead3::code_pages`).
+    pub fn far_page(&mut self, p: u64, pages: &[u64]) {
+        if let Some(slot) = self.far_pages.get_mut((p % FAR_SLOTS as u64) as usize) {
+            *slot = p;
+        }
+        self.far_sync(pages);
+    }
+
+    /// Every slot's bits again from the core's decoded-code pages (`pages`: `Lead3::code_pages`); a word past them
+    /// marks all its pages (the writes there refused).
+    pub fn far_sync(&mut self, pages: &[u64]) {
+        for (&p, bits) in self.far_pages.iter().zip(self.far_code.iter_mut()) {
+            if p != 0 {
+                let at = p as usize * 8;
+                for (i, w) in bits.iter_mut().enumerate() {
+                    *w = pages.get(at + i).copied().unwrap_or(u64::MAX);
+                }
+            }
+        }
     }
 }
 
@@ -383,10 +462,62 @@ mod tests {
         assert_eq!(p.attr[0x800 + PAGE_GRANULES], 0);
     }
 
-    /// Each preset's frame: the 80 K table's growth is the 80 K frame's alone.
+    /// **A far write's code check**: refused where the page holds no slot (and the page asked for), where the word's
+    /// bytes or the 64 before them meet a marked 256-byte page of its slot, where that reach would start in the page
+    /// before, and on page 0; let through elsewhere; the bits as the core's after a sync.
+    #[test]
+    fn a_far_write_is_checked_against_its_page_s_decoded_code() {
+        let mut p = Part::<Ram64K>::default();
+        // the core's map: program page 0x8204 (bytes 820400-8204FF: words 410200-41027F) decoded
+        let mut pages = alloc::vec![0u64; 1024];
+        let mark = |pages: &mut [u64], q: usize| pages[q / 64] |= 1 << (q % 64);
+        mark(&mut pages, 0x8204);
+        assert!(p.far_code_near(0x41_0100), "no slot yet");
+        assert_eq!(p.far_wanted, 0x41);
+        p.far_wanted = 0;
+        p.far_page(0x41, &pages);
+        assert_eq!(p.far_pages[0x41 % super::FAR_SLOTS], 0x41);
+        assert!(
+            !p.far_code_near(0x41_0100),
+            "page 0x8202, 64 bytes after 0x8201: none decoded"
+        );
+        assert!(p.far_code_near(0x41_0200), "in the decoded page");
+        assert!(p.far_code_near(0x41_027F), "its last word");
+        assert!(
+            p.far_code_near(0x41_0280),
+            "the next page's first word, in the fetch window's reach"
+        );
+        assert!(p.far_code_near(0x41_029F), "the window's last word");
+        assert!(!p.far_code_near(0x41_02A0), "past the window's reach");
+        assert!(
+            p.far_code_near(0x41_001F),
+            "a reach that would start in the page before"
+        );
+        assert!(!p.far_code_near(0x41_0020), "its first byte 64 past the page's start");
+        assert!(p.far_code_near(0x0100), "page 0: never far");
+        assert_eq!(p.far_wanted, 0, "nothing asked for while the slot held its page");
+        // another page of the slot: refused and asked for, the slot's page kept until the dispatcher gives it
+        assert!(p.far_code_near(0x45_0100));
+        assert_eq!(p.far_wanted, 0x45);
+        assert!(!p.far_code_near(0x41_0100));
+        // the core decodes page 0x8202 later: the sync brings it
+        mark(&mut pages, 0x8202);
+        assert!(!p.far_code_near(0x41_0100), "not synced yet");
+        p.far_sync(&pages);
+        assert!(p.far_code_near(0x41_0100));
+        // a page given another slot's page drops it
+        p.far_page(0x45, &pages);
+        assert!(p.far_code_near(0x41_0300));
+        assert_eq!(p.far_wanted, 0x41);
+    }
+
+    /// Each preset's frame: the 80 K table's growth is the 80 K frame's alone; the coprocessor's word (the feature
+    /// `copr`) is eight bytes more in both, as is the write guards' extra bits' word (`wextra`) in every build; the far
+    /// pages' slots 296 more in both.
     #[test]
     fn each_preset_has_its_frame() {
-        assert_eq!(size_of::<Frame>(), 4104);
-        assert_eq!(size_of::<Frame<Ram80K>>(), 4104 + 2048);
+        let copr = if cfg!(feature = "copr") { 8 } else { 0 };
+        assert_eq!(size_of::<Frame>(), 4104 + 8 + 296 + copr);
+        assert_eq!(size_of::<Frame<Ram80K>>(), 4104 + 8 + 296 + 2048 + copr);
     }
 }

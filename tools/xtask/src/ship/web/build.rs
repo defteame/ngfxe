@@ -210,8 +210,9 @@ fn refuse_unchecked(named: bool, require: bool) -> Result<()> {
 }
 
 /// What a web build is made from besides the workspace crates its modules link: the UI packages, the core, the UI kit,
-/// the locks and the toolchain, the data it copies and the local environment it renders.
-const STAMP_INPUTS: [&str; 15] = [
+/// the locks and the toolchain, the data it copies, the local environment it renders, and the assets (a submodule,
+/// stamped by its own working tree: the skins the cores compile in and the pages copy, and the sounds).
+const STAMP_INPUTS: [&str; 16] = [
     "src/emulator/apps/ngfxe-app-ui",
     "src/firmware-tools/apps/ngfxe-fw-studio-ui",
     "src/emulator/libs/app/ngfxe-core",
@@ -227,6 +228,7 @@ const STAMP_INPUTS: [&str; 15] = [
     ".cargo",
     "data",
     "deploy/env",
+    "modules/ngfxe-assets",
 ];
 
 /// The build's inputs (`ngfxe_testkit::web_stamp`): [`STAMP_INPUTS`] and the folder of every workspace crate a module
@@ -309,6 +311,26 @@ mod tests {
         .expect("the themes' Vite plugin");
         assert!(vite.contains(r#"THEMES_VARIABLE = "NGFXE_UI_THEMES""#));
         assert!(vite.contains(r#"v === "default" || v === "all""#));
+    }
+
+    /// The assets are an input of the stamp, the folder that holds the skins the cores compile in and the pages copy
+    /// and the sounds the pages copy, a submodule of its own: a skin or a sound changed makes a build stale. Read from
+    /// `.gitmodules`, which every copy of the tree holds: the Linux leg's copy is one git work tree, with no `.git` of
+    /// the submodule's own.
+    #[test]
+    fn the_stamp_takes_the_assets() {
+        let root = crate::util::tree::repo_root();
+        let gitmodules = std::fs::read_to_string(root.join(".gitmodules")).expect(".gitmodules");
+        for dir in [crate::checks::skins::DIR, ngfxe_sounds::DIR] {
+            let input = STAMP_INPUTS
+                .iter()
+                .find(|i| dir.starts_with(&format!("{i}/")))
+                .unwrap_or_else(|| panic!("{dir}: in no input of the stamp"));
+            assert!(
+                gitmodules.lines().any(|l| l.trim() == format!("path = {input}")),
+                "{input}: a submodule, stamped by its own working tree\n{gitmodules}"
+            );
+        }
     }
 
     /// A build without the checked wasm-opt goes on with its named line, and is refused under the firmware profile.

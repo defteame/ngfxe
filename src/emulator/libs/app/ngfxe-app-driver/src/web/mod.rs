@@ -69,7 +69,7 @@ use web_sys::{Blob, MessagePort, OffscreenCanvas};
 
 #[cfg(feature = "dsp-lle")]
 pub use self::exports::xlat_make;
-pub use self::exports::{CoreHandle, factory_revision, machine_behaviour, main, start};
+pub use self::exports::{CoreHandle, factory_revision, machine_behaviour, main, set_build, start};
 use self::host::{Services, with_phone};
 use self::live::{take_audio_port, to_phone};
 use self::probe::{ProbeRun, start_probe};
@@ -122,6 +122,10 @@ pub struct Core {
     serving: Option<u32>,
     /// The sound's queue the page chose (its worklet's: `audio_queue`, milliseconds), for its phones' model rings.
     audio_queue: u32,
+    /// What a key leaves queued of a held cushion, milliseconds (`audio_queue`'s `floor_ms`: a run's own setting).
+    audio_floor: u32,
+    /// Whether the page's queue is adaptive (`audio_queue`'s `adaptive`).
+    audio_adaptive: bool,
     /// Whether the firmware trace transport's message-port lines are kept in the browser's log: off unless the page's
     /// `hello` names `trace-ports` in `log` (`?trace-ports=on`).
     trace_ports: bool,
@@ -258,6 +262,20 @@ fn answer(w: &Shared, e: Event) {
 fn answer_to(w: &Shared, req: Option<u32>, e: Event) {
     let port = w.borrow().services.port.clone();
     post_req(&port, &e, None, req);
+}
+
+/// An answer of the request being served with bytes beside it (`blob`, of media type `kind`): a memory card's file
+/// ([`Event::CardRead`]). False where the browser would not make a file of them.
+fn answer_blob(w: &Shared, e: &Event, bytes: &[u8], kind: &str) -> bool {
+    let Some(b) = blob_of(bytes, kind) else {
+        return false;
+    };
+    let (port, req) = {
+        let wb = w.borrow();
+        (wb.services.port.clone(), wb.serving)
+    };
+    post_req(&port, e, Some(&b), req);
+    true
 }
 
 /// The request being served failed: its only failure answer (the page shows it as an error notice and refuses the

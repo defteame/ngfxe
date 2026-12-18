@@ -3,7 +3,10 @@
 //! Conditional execution, hand-derived from SPRU374G pp. 5-507 to 5-513 and SPRU371F Table 1-4: `XCC` controls its
 //! instruction from the address phase (false: not read at all), `XCCPART` from the execute phase (false: the address
 //! phase still runs). Opcode positions: `0x96` alone; `0x9E` second of a pair, conditioning the first (the delta
-//! register's `L3-XCC-9E`); `0x9F` and an enable-bit-paired `0x96` unknown.
+//! register's `L3-XCC-9E`); `0x9F` second of a pair, its partner running whatever the condition, conditioning the
+//! bundle after the pair on the registers the pair starts from (`L3-XCC-9F`); an enable-bit-paired `0x96` unknown.
+//! Each case is a made-up program; the `0x9F`'s two rules each have a planted defect that one of them catches
+//! (`ngfxe_cpu_c55x::fault`'s `Xcc9fPartner`, `Xcc9fLate`).
 
 mod support;
 
@@ -15,6 +18,10 @@ const XCC96: &str = "10010110 0CCCCCCC";
 const XCCPART96: &str = "10010110 1CCCCCCC";
 const XCC9E: &str = "10011110 0CCCCCCC";
 const XCCPART9E: &str = "10011110 1CCCCCCC";
+const XCC9F: &str = "10011111 0CCCCCCC";
+const XCCPART9F: &str = "10011111 1CCCCCCC";
+/// The condition `T1 != #0`.
+const T1_NOT_ZERO: u32 = 0x15;
 const TC1: u32 = 0x64;
 const MOV_SMEM: &str = "1010DDDD MMMMMMMM";
 const MOV_K4: &str = "0011110E kkkkDDDD";
@@ -316,11 +323,160 @@ fn what_xcc_cannot_control_stops() {
         let (mut c, mut bus) = core_with(Config::lead3(), &a.bytes);
         assert!(matches!(stop_of(&mut c, &mut bus, 2), Stop::Invalid(_)), "{bits}");
     }
-    // the 9Fh form's position is unknown [U]: it stops
+}
+
+#[test]
+fn the_9f_form_runs_with_the_instruction_before_it_and_decides_for_the_next_bundle() {
+    // MOV #1, AR1 || XCC TC1 (encoded MOV, then 9Fh): one bundle of two, the move whatever TC1 is; MOV #3, AR4 after
+    // the pair is the conditional one, as after a standalone 96h; MOV #5, AR5 after that runs either way
+    for (xcc, tc1, ar4) in [
+        (XCC9F, true, 3),
+        (XCC9F, false, 0),
+        (XCCPART9F, true, 3),
+        (XCCPART9F, false, 0),
+    ] {
+        let mut a = Asm::default();
+        a.ins(MOV_K4, &[(b'k', 1), (b'D', 9)], None, &[]);
+        a.ins(xcc, &[(b'C', TC1)], None, &[]);
+        a.ins(MOV_K4, &[(b'k', 3), (b'D', 12)], None, &[]);
+        a.ins(MOV_K4, &[(b'k', 5), (b'D', 13)], None, &[]);
+        let (mut c, mut bus) = core_with(Config::lead3(), &a.bytes);
+        set(&mut c, Mode::Tc1, tc1);
+        run(&mut c, &mut bus, 1);
+        assert_eq!(
+            (c.regs().pc, c.instret(), c.regs().ar[1]),
+            (CODE + 4, 2, 1),
+            "{xcc} TC1 {tc1}: one bundle of two, the move run"
+        );
+        run(&mut c, &mut bus, 2);
+        assert_eq!((c.regs().ar[4], c.regs().ar[5]), (ar4, 5), "{xcc} TC1 {tc1}");
+    }
+}
+
+#[test]
+fn a_9f_verdict_takes_the_pair_after_it_whole() {
+    // MOV #1, AR1 || XCC TC1 (9Fh), then MOV #3, AR4 || MOV #2, AR6: the pair after runs or not as one, the use "with a
+    // previous instruction and two paralleled instructions" (p. 5-509); a false XCCPART runs neither move either (they
+    // execute in the execute phase)
+    for (xcc, tc1, moved) in [
+        (XCC9F, true, (3, 2)),
+        (XCC9F, false, (0, 0)),
+        (XCCPART9F, true, (3, 2)),
+        (XCCPART9F, false, (0, 0)),
+    ] {
+        let mut a = Asm::default();
+        a.ins(MOV_K4, &[(b'k', 1), (b'D', 9)], None, &[]);
+        a.ins(xcc, &[(b'C', TC1)], None, &[]);
+        a.ins(MOV_K4, &[(b'k', 3), (b'D', 12)], None, &[]);
+        a.par(MOV_K4, &[(b'k', 2), (b'D', 14)]);
+        let r = go(&a, tc1, 2);
+        assert_eq!((r.ar[1], (r.ar[4], r.ar[6])), (1, moved), "{xcc} TC1 {tc1}");
+    }
+}
+
+#[test]
+fn a_false_9f_xccpart_keeps_the_next_bundle_s_address_phase() {
+    // MOV #1, AR1 || XCCPART TC1 (9Fh), then MOV *AR2+, AR3: false, AR2 still steps and nothing is loaded (p. 5-511);
+    // under a false XCC neither happens
+    for (xcc, ar2) in [(XCCPART9F, 0x2001), (XCC9F, 0x2000)] {
+        let mut a = Asm::default();
+        a.ins(MOV_K4, &[(b'k', 1), (b'D', 9)], None, &[]);
+        a.ins(xcc, &[(b'C', TC1)], None, &[]);
+        a.ins(MOV_SMEM, &[(b'D', 11), (b'M', ar(2, 0b0001))], None, &[]);
+        let r = go(&a, false, 2);
+        assert_eq!((r.ar[1], r.ar[2], r.ar[3]), (1, ar2, 0), "{xcc}");
+    }
+}
+
+#[test]
+fn a_9f_reads_its_condition_on_the_registers_its_pair_starts_from() {
+    // the run-length loop's shape: MOV #k, T1 || XCCPART T1 != #0 (9Fh), then MOV #3, AR4. The test reads T1 as the
+    // pair starts, not as its partner leaves it: T1 = 5 and the partner writing 0, AR4 is loaded; T1 = 0 and the
+    // partner writing 7, it is not. Both forms
+    for xcc in [XCCPART9F, XCC9F] {
+        for (t1, k, ar4) in [(5u16, 0u32, 3u16), (0, 7, 0)] {
+            let mut a = Asm::default();
+            a.ins(MOV_K4, &[(b'k', k), (b'D', 5)], None, &[]);
+            a.ins(xcc, &[(b'C', T1_NOT_ZERO)], None, &[]);
+            a.ins(MOV_K4, &[(b'k', 3), (b'D', 12)], None, &[]);
+            let (mut c, mut bus) = core_with(Config::lead3(), &a.bytes);
+            c.regs_mut().t[1] = t1;
+            run(&mut c, &mut bus, 2);
+            assert_eq!(
+                (c.regs().t[1], c.regs().ar[4]),
+                (k as u16, ar4),
+                "{xcc} T1 {t1}, written {k}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_9f_entered_on_its_own_decides_for_the_next_bundle() {
+    // a branch into the middle of MOV #1, AR1 || XCC TC1 (9Fh): the 9Fh runs alone and, as a standalone 96h, decides
+    // for MOV #3, AR4 after it [S]; the frame trips
+    for (tc1, ar4) in [(true, 3), (false, 0)] {
+        let mut a = Asm::default();
+        a.ins(MOV_K4, &[(b'k', 1), (b'D', 9)], None, &[]);
+        a.ins(XCC9F, &[(b'C', TC1)], None, &[]);
+        a.ins(MOV_K4, &[(b'k', 3), (b'D', 12)], None, &[]);
+        let (mut c, mut bus) = core_with(Config::lead3(), &a.bytes);
+        c.force_pc(CODE + 2);
+        set(&mut c, Mode::Tc1, tc1);
+        run(&mut c, &mut bus, 2);
+        assert_eq!((c.regs().ar[1], c.regs().ar[4]), (0, ar4), "TC1 {tc1}");
+        assert_eq!(c.tripwires().count(Trip::PairSecondAlone), 1, "TC1 {tc1}");
+    }
+}
+
+#[test]
+fn what_a_9f_cannot_do_stops() {
+    let pair = |a: &mut Asm, first: (&str, Vec<(u8, u32)>)| {
+        a.ins(first.0, &first.1, None, &[]);
+        a.ins(XCC9F, &[(b'C', TC1)], None, &[]);
+    };
+    let mov = || (MOV_K4, vec![(b'k', 1), (b'D', 9)]);
+    // the bundle after the pair a branch, which no XCC may control (p. 5-509)
     let mut a = Asm::default();
-    a.ins("10011111 0CCCCCCC", &[(b'C', TC1)], None, &[]);
+    pair(&mut a, mov());
+    a.ins("0100101E 0LLLLLLL", &[(b'L', 0x10)], None, &[]);
     let (mut c, mut bus) = core_with(Config::lead3(), &a.bytes);
-    assert!(matches!(stop_of(&mut c, &mut bus, 1), Stop::Invalid(_)));
+    set(&mut c, Mode::Tc1, true);
+    assert!(
+        matches!(stop_of(&mut c, &mut bus, 2), Stop::Invalid(_)),
+        "a branch after it"
+    );
+    assert_eq!(c.regs().ar[1], 1, "the pair ran, the branch did not");
+    // its partner an XCC or a branch: no use pairs them
+    for first in [(XCC96, vec![(b'C', TC1)]), ("0100101E 0LLLLLLL", vec![(b'L', 0x10)])] {
+        let mut a = Asm::default();
+        pair(&mut a, first.clone());
+        let (mut c, mut bus) = core_with(Config::lead3(), &a.bytes);
+        assert!(
+            matches!(stop_of(&mut c, &mut bus, 1), Stop::Invalid(w) if w.contains("9Fh paired with")),
+            "{}",
+            first.0
+        );
+        assert_eq!(c.regs().pc, CODE, "{}: nothing ran", first.0);
+    }
+    // the pair as a block-repeat loop's last bundle: its verdict would cross into the next iteration (pp. 5-509, 5-512)
+    let mut a = Asm::default();
+    pair(&mut a, mov());
+    let (mut c, mut bus) = core_with(Config::lead3(), &a.bytes);
+    let r = c.regs_mut();
+    (r.loop_ctx, r.rsa[0], r.rea[0], r.brc[0]) = (2, CODE, CODE, 1);
+    let why = stop_of(&mut c, &mut bus, 1);
+    assert!(
+        matches!(why, Stop::Invalid(w) if w.contains("9Fh as a block-repeat")),
+        "at a loop's end: {why:?}"
+    );
+    // under a standalone XCC's verdict: an XCC controlling an XCC
+    let mut a = Asm::default();
+    a.ins(XCC96, &[(b'C', TC1)], None, &[]);
+    pair(&mut a, mov());
+    let (mut c, mut bus) = core_with(Config::lead3(), &a.bytes);
+    set(&mut c, Mode::Tc1, true);
+    assert!(matches!(stop_of(&mut c, &mut bus, 2), Stop::Invalid(_)), "under a 96h");
 }
 
 #[test]

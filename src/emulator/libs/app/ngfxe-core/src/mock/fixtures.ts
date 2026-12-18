@@ -155,7 +155,7 @@ export const MOCK_FACE: Face = {
       default: "sim-card",
     },
   ],
-  abilities: { multimedia: true, java: true, html: true, files: true, content: true, camera: true },
+  abilities: { multimedia: true, java: true, html: true, files: true, content: true, camera: true, packet_data: true },
 };
 
 /** What is in each of the mock phone's connectors, in their order (the status's `attached`). */

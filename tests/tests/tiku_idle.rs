@@ -2,14 +2,18 @@
 
 //! The 6230's idle gate on 05.50's firmware (`NGFXE_FIRMWARES`) laid raw: the MCU's clock stopped at the idle routine's
 //! store to BRAIN's `CCR.CLEAR` bit 23 until an interrupt, and the machine's sleep skip over the steps it sleeps through
-//! (`ngfxe-node-tiku`'s `idle`), with no cell on the air. Needs `--features tiku`. No firmware byte is kept.
+//! (`ngfxe-node-tiku`'s `idle`), with no cell on the air; and the CTSI's due at its acting ticks only, its sleep clock's
+//! edges between taken before each save (`ngfxe_node_tiku::levers::CTSI_EDGES`). Needs `--features tiku`. No firmware
+//! byte is kept.
 
 use ngfxe_desc::ResolvedNode;
 use ngfxe_emu_core::build::{Accel, LaidMedia, LaidMedium, NodeBuildOptions};
+use ngfxe_emu_core::surface::PhoneIo as _;
 use ngfxe_emu_core::{GateReasons, Node as _};
 use ngfxe_emu_machine::{Fire, Flow, Machine, MachineConfig, RunStop, Runner};
 use ngfxe_emu_session::open::tiku::{self, DieBoard, ImageFlag, Nor};
 use ngfxe_emu_state::d4sn::SnapId;
+use ngfxe_node_tiku::levers::CTSI_EDGES;
 use ngfxe_node_tiku::{TIME_BASE, TikuBuilder, TikuNode, TikuOptions};
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
 use ngfxe_testkit::{Corpus, Root};
@@ -91,15 +95,19 @@ fn mcu_stopped(m: &M) -> bool {
     m.nodes()[0].agents()[0].gate().holds(GateReasons::CLOCK_CONTROL)
 }
 
-/// Before the idle task's first sleep (about step 163.8 M of 05.50's boot) nothing is skipped \[C:run\].
-const BEFORE_FIRST_SLEEP: u64 = 160_000_000;
-/// The idle screen's sleep veto ends at about step 389.6 M \[C:run\]; from here the MCU sleeps between interrupts.
-const ASLEEP_FROM: u64 = 390_000_000;
+/// Before the idle task's first sleep (about step 230.3 M of 05.50's boot) nothing is skipped \[C:run\].
+const BEFORE_FIRST_SLEEP: u64 = 228_000_000;
+/// At idle the MCU sleeps between interrupts. On this lay (the image alone: no language pack, no content) the A-DSP
+/// keeps awake for stretches of seconds, never at `IDLE`, its mail unchanged, as it does on the machine before the
+/// ARM9TDMI's cycles (there from about step 500 M to 970 M): here from about 470 M to 725 M and from 840 M to 1,095 M,
+/// the MCU asleep at the idle store meanwhile; between them both DSPs rest and the sleep skip jumps nearly every step
+/// (725–840 M, 1,095–1,200 M) \[C:run\]. The idle stretch is looked at in the first of those rests.
+const ASLEEP_FROM: u64 = 730_000_000;
 /// How far the idle stretch is looked at.
 const ASLEEP_FOR: u64 = 60_000_000;
 
-/// The MCU sleeps once its idle task may: no step is skipped before the first sleep; at idle, past the sleep veto,
-/// the sleep skip jumps most steps and the MCU's clock is stopped between its interrupts.
+/// The MCU sleeps once its idle task may: no step is skipped before the first sleep; at idle, while both DSPs rest, the
+/// sleep skip jumps most steps and the MCU's clock is stopped between its interrupts.
 fn sleeps_at_idle(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     let mut m = machine(fw)?;
     run(&mut m, BEFORE_FIRST_SLEEP)?;
@@ -121,14 +129,15 @@ fn sleeps_at_idle(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
         ASLEEP_FROM + ASLEEP_FOR
     ));
     c.ok(
-        "at idle, past the sleep veto, the sleep skip jumps more than half the steps",
+        "at idle, both DSPs resting, the sleep skip jumps more than half the steps",
         idle > ASLEEP_FOR / 2,
     )?;
     Ok(())
 }
 
-/// Where the round trip looks for a stopped MCU: inside the boot's first sleeping stretch \[C:run\].
-const SAVE_FROM: u64 = 200_000_000;
+/// Where the round trip looks for a stopped MCU: inside the boot's first sleeping stretch (about steps 230.3 M to 262 M)
+/// \[C:run\].
+const SAVE_FROM: u64 = 235_000_000;
 /// How far both machines run on from the save.
 const RUN_ON: u64 = 4_000_000;
 
@@ -175,6 +184,132 @@ fn round_trip_asleep(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
     Ok(())
 }
 
+/// The points the edges' trial saves at, inside the idle stretch past the sleep veto: an odd count of steps apart, so
+/// most fall inside a sleep skip, between the sleep clock's edges.
+const EDGES_EVERY: u64 = 1_000_003;
+/// How many.
+const EDGES_POINTS: u64 = 8;
+/// The steps a search for the MCU timer's match goes forward at a time.
+const MATCH_STRIDE: u64 = 997;
+/// How far it looks.
+const MATCH_WITHIN: u64 = 52_000_000;
+
+/// The sleep clock's input edges by the machine's step that the CTSI has not taken yet: its next edge at or before now.
+fn edges_outstanding(m: &M) -> bool {
+    let f = m.nodes()[0].fab();
+    f.d.ctsi.ctsi.next_edge <= f.cx.now
+}
+
+/// The MCU timer's matches so far.
+fn matches(m: &M) -> u64 {
+    m.nodes()[0].fab().d.ctsi.ctsi.n_match
+}
+
+/// Two machines from power-on: the CTSI due at its acting ticks only (as built), and at every edge of its sleep clock.
+fn both(fw: &Corpus) -> Result<(M, M), Failed> {
+    let on = machine(fw)?;
+    let mut off = machine(fw)?;
+    if !off.node_mut(0).set_speed(CTSI_EDGES, false) {
+        return Err(fail(format!("the node has no switch {CTSI_EDGES}")));
+    }
+    Ok((on, off))
+}
+
+/// Runs both machines to `at` and compares their saves there: `true` when the first had edges outstanding.
+fn same_at(on: &mut M, off: &mut M, at: u64, c: &mut Checks, id: &SnapId) -> Result<(bool, Vec<u8>), Failed> {
+    run(on, at)?;
+    run(off, at)?;
+    let outstanding = edges_outstanding(on);
+    let a = on.snapshot(*id).map_err(|e| fail(e.why))?;
+    let b = off.snapshot(*id).map_err(|e| fail(e.why))?;
+    c.ok(
+        &format!(
+            "step {at}{}: the save with the CTSI's edges skipped is the one with every edge ticked: {}",
+            if outstanding { ", edges outstanding" } else { "" },
+            sections_differing(&b, &a)
+        ),
+        a == b,
+    )?;
+    Ok((outstanding, a))
+}
+
+/// The step by which the MCU timer has matched since step `from`, found on a machine restored from `here` and run
+/// forward [`MATCH_STRIDE`] steps at a time: the end of the stride the match falls in. Each machine in a function of
+/// its own, so no one frame holds more than two.
+fn match_after(fw: &Corpus, here: &[u8], from: u64, id: &SnapId, c: &mut Checks) -> Result<u64, Failed> {
+    let mut s = machine(fw)?;
+    s.restore(here, id, "the search's start").map_err(fail)?;
+    let n = matches(&s);
+    let mut t = from;
+    while matches(&s) == n && t < from + MATCH_WITHIN {
+        t += MATCH_STRIDE;
+        run(&mut s, t)?;
+    }
+    c.ok(
+        &format!("the MCU timer matches within {MATCH_WITHIN} steps of step {from}"),
+        matches(&s) != n,
+    )?;
+    Ok(t)
+}
+
+/// A machine restored from `saved`, the save at step `at`, run to step `end`: its save there.
+fn restored_to(fw: &Corpus, saved: &[u8], at: u64, end: u64, id: SnapId) -> Result<Vec<u8>, Failed> {
+    let mut b = machine(fw)?;
+    b.restore(saved, &id, &format!("the save at step {at}")).map_err(fail)?;
+    run(&mut b, end)?;
+    b.snapshot(id).map_err(|e| fail(e.why))
+}
+
+/// The CTSI's due at its acting ticks only: at points inside the idle stretch's sleep skips, where its sleep clock's
+/// edges since its last tick are outstanding, the machine saves the bytes of the one that ticks every edge (the switch
+/// off); just before and just after the MCU timer's match as well; and a machine restored from a save with edges
+/// outstanding runs on as both do.
+fn ctsi_edges_saved_as_ticked(fw: &Corpus, c: &mut Checks) -> Result<(), Failed> {
+    let id = SnapId::default();
+    let (mut on, mut off) = both(fw)?;
+    let mut outstanding = 0;
+    let mut kept = None;
+    for k in 1..=EDGES_POINTS {
+        let at = ASLEEP_FROM + k * EDGES_EVERY;
+        let (o, saved) = same_at(&mut on, &mut off, at, c, &id)?;
+        if o {
+            outstanding += 1;
+            kept.get_or_insert((at, saved));
+        }
+    }
+    say(&format!(
+        "{outstanding} of {EDGES_POINTS} points with the sleep clock's edges outstanding"
+    ));
+    c.ok(
+        "most points fall with edges outstanding",
+        outstanding * 2 >= EDGES_POINTS,
+    )?;
+    // the MCU timer's match: found on a machine restored from here, then both saved one stride before and after it
+    let from = on.steps();
+    let here = on.snapshot(id).map_err(|e| fail(e.why))?;
+    let t = match_after(fw, &here, from, &id, c)?;
+    say(&format!(
+        "the MCU timer's match between steps {} and {t}",
+        t - MATCH_STRIDE
+    ));
+    let (before, _) = same_at(&mut on, &mut off, t - MATCH_STRIDE, c, &id)?;
+    let _ = same_at(&mut on, &mut off, t, c, &id)?;
+    say(&format!("before the match: edges outstanding {before}"));
+    // a machine restored from a save with edges outstanding runs on as both
+    let (at, saved) = kept.ok_or_else(|| fail("no point with edges outstanding"))?;
+    let end = on.steps() + RUN_ON;
+    let got = restored_to(fw, &saved, at, end, id)?;
+    let (_, want) = same_at(&mut on, &mut off, end, c, &id)?;
+    c.ok(
+        &format!(
+            "restored from step {at}, the machine ends at step {end} as both: {}",
+            sections_differing(&want, &got)
+        ),
+        got == want,
+    )?;
+    Ok(())
+}
+
 fn main() {
     trial::run(vec![
         trial::root_trial(
@@ -189,6 +324,13 @@ fn main() {
             Root::Firmwares,
             &[ZIP],
             round_trip_asleep,
+        ),
+        trial::root_trial(
+            "tiku: the CTSI's due at its acting ticks only -- saves inside sleep skips, around the timer's match and a \
+             restore are as with every edge ticked",
+            Root::Firmwares,
+            &[ZIP],
+            ctsi_edges_saved_as_ticked,
         ),
     ]);
 }

@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use ngfxe_c55x_kit::dct4::BARE_PERIPHERALS;
 use ngfxe_c55x_kit::dct4::call::{TRAMPOLINE, map_trampoline};
 use ngfxe_cpu_c55x::trace::{Kind, Reader, TraceBus, Tracer};
-use ngfxe_cpu_c55x::{BareBus, Config, LEAD3_SECTION, Lead3, Mode, Step, StopReport};
+use ngfxe_cpu_c55x::{BareBus, Config, LEAD3_SECTION, Lead3, Mode, Step, StopReport, VectorReturn};
 use ngfxe_emu_core::{IrqInputs, Processor};
 use ngfxe_isa_c55x::decode::{Unknown, decode};
 use ngfxe_isa_c55x::encode::{encode, row_of};
@@ -36,8 +36,10 @@ pub const SOFTWARE: u8 = 27;
 /// The API RAM's data words.
 pub const API_RAM: std::ops::RangeInclusive<u32> = 0x6000..=0x63F7;
 
-/// How far a boot may run before it must have reached its first idle.
-pub const BOOT_BUDGET: u64 = 3_000_000;
+/// How far a boot may run before it must have reached its first idle: the UPP8M's builds idle within 3 M instructions;
+/// the UPP2M's reset handler copies and fills its RAM first, and the 1600's 7.02 idles at 4,852,696 \[C:run\]; the
+/// budget leaves room over that. A rig that boots through the devices holds its boot to the same.
+pub const BOOT_BUDGET: u64 = 8_000_000;
 
 /// How far a handler may run.
 const ISR_BUDGET: u64 = 2_000_000;
@@ -45,20 +47,51 @@ const ISR_BUDGET: u64 = 2_000_000;
 /// The core the trials run: the Lead3 preset on a traced bare bus.
 pub type Core = Lead3<TraceBus<BareBus>>;
 
+/// The return `build`'s DSP die keeps for the Lead3's vector bits `10` (`TestBuild::dsp_fast_return`): what its bare
+/// bus answers the core and what the reference replays its traces with, as the machine's bus answers for its die.
+#[must_use]
+pub fn vector_return(build: &str) -> VectorReturn {
+    if crate::builds().get(build).is_some_and(|b| b.dsp_fast_return()) {
+        VectorReturn::Fast
+    } else {
+        VectorReturn::Slow
+    }
+}
+
 /// A die's bare bus, traced: the DSP layout with the bare peripherals, the top bank whole where the die's DSP program
-/// asks it ([`crate::rig::asks`]; the later generation's reset handler copies a section there).
-pub fn bare(nor: &[u8]) -> TraceBus<BareBus> {
-    TraceBus::new(die_bus(nor).with_peripherals(&BARE_PERIPHERALS))
+/// asks it ([`crate::rig::asks`]; the later generation's reset handler copies a section there), answering `build`'s
+/// die's return ([`vector_return`]).
+pub fn bare(build: &str, nor: &[u8]) -> TraceBus<BareBus> {
+    TraceBus::new(die_bus(build, nor).with_peripherals(&BARE_PERIPHERALS))
 }
 
 /// [`bare`] without the peripherals and the tracer: the memory of the bare harness and the bare rig
 /// (`crate::lle::DspBus`).
 #[must_use]
-pub(crate) fn die_bus(nor: &[u8]) -> BareBus {
-    if crate::rig::asks(nor, true).is_ok_and(|a| a.top_bank) {
+pub(crate) fn die_bus(build: &str, nor: &[u8]) -> BareBus {
+    let mut b = if crate::rig::asks(nor, true).is_ok_and(|a| a.top_bank) {
         with_top_bank(nor)
     } else {
         ngfxe_c55x_kit::dct4::die(nor)
+    };
+    lay_late(&mut b, nor);
+    b.with_vector_return(vector_return(build))
+}
+
+/// In the later form of the DSP region (`ngfxe_fw_mcu::dsp::late`), what the MCU lays before it releases the DSP: the
+/// vectors from their own place in the flash in the boot window, and the sections of its list, unpacked, in RAM at
+/// their DSP addresses. The earlier form's die is left as it is.
+fn lay_late(b: &mut BareBus, nor: &[u8]) {
+    use ngfxe_fw_mcu::dsp::late;
+    let Some(list) = late::list_of(nor) else { return };
+    let at = (late::VECTORS_AT - 0x0100_0000) as usize;
+    if let Some(v) = nor.get(at..at + usize::from(late::VECTOR_BYTES)) {
+        let mut window = [0u8; 256];
+        window[..v.len()].copy_from_slice(v);
+        b.load(ngfxe_c55x_kit::dct4::BOOT_WINDOW, &window);
+    }
+    for s in late::sections(nor, list).unwrap_or_default() {
+        b.load(s.dst, &s.bytes);
     }
 }
 
@@ -145,7 +178,7 @@ pub struct Boot {
 /// Boots `nor` (whose reset handler calls `init` at `init` and enters `main` at `main`, `ngfxe-fw-mcu::dsp`'s walk)
 /// from the reset vector until the core idles, stops, or retires [`BOOT_BUDGET`] instructions.
 pub fn boot(build: &str, nor: &[u8], init: u32, main: u32) -> Box<Boot> {
-    let mut bus = bare(nor);
+    let mut bus = bare(build, nor);
     let mut core: Core = Lead3::new(Config::lead3());
     let mut t = Tracer::new(&format!("{build} boot"), &core);
     let mut b = Box::new(Boot {

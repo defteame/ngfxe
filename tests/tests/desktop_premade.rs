@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use ngfxe_app_proto::premade::{ImageOfferAction, RegistryChange};
 use ngfxe_app_shell::native::folders::Roots;
 use ngfxe_app_shell::native::library;
-use ngfxe_app_shell::native::premade::{Defaults, Notify, Premade, Settings, This};
+use ngfxe_app_shell::native::premade::{Defaults, Lay, Notify, Ours, Premade, Settings, This};
 use ngfxe_app_shell::native::registries;
 use ngfxe_emu_factory::{FACTORY_REV, MACHINE_BEHAVIOUR};
 use ngfxe_images::offer::{self, Local, Transfer};
@@ -70,10 +70,14 @@ fn registries_toml(roots: &Roots) -> String {
 /// The rows `ngfxe_images::offer` makes from the server's manifest, nothing in the die cache.
 fn groups_of(server: &str) -> Vec<offer::Group> {
     let source = ngfxe_images::source::Source::parse(server).unwrap();
-    let m = ngfxe_images::store::fetch_listing(&ngfxe_images::net::Client::new(), &source)
-        .map(|g| g.listing.manifest)
-        .unwrap();
-    offer::offer(&m, THIS, &|_| Local::Absent)
+    let m = ngfxe_images::store::fetch_listing(
+        &ngfxe_images::net::Client::new(),
+        &source,
+        ngfxe_images::listing::Reads::ONE,
+    )
+    .map(|g| g.listing.manifest)
+    .unwrap();
+    offer::offer(&m, &THIS.into(), &|_| Local::Absent)
 }
 
 /// The registry setting is kept in `registries.toml` and the environment's server wins over it; a synthetic die
@@ -258,6 +262,114 @@ fn another_die_of_the_build_is_kept_until_replace_is_asked() {
     assert_eq!(p.transfers().get(&id), Some(&Transfer::Done));
     assert!(p.take_installed());
     assert_eq!(std::fs::read(&path).unwrap(), die);
+}
+
+/// The judge of a host that runs the two-media lay too ([`premade::TWO`]).
+fn with_two() -> Ours {
+    let (procedure, (factory, machine_behaviour)) = premade::TWO;
+    Ours {
+        this: THIS,
+        lays: vec![Lay {
+            procedure: procedure.to_owned(),
+            by: This {
+                factory,
+                machine_behaviour,
+            },
+        }],
+    }
+}
+
+/// An image of two media (a NAND beside its NOR) in a registry's folder beside one of one medium. A host that does not
+/// run its lay is offered the other alone, and its registry's row says nothing of it, as a host from before such images.
+/// One that does is offered both, its own lay's pair judging it, and downloads both media into the factory's folder.
+/// Where that folder holds the person's own build, the same question is asked as for any image and nothing is replaced
+/// before its answer.
+#[test]
+fn an_image_of_two_media_is_offered_and_kept_whole() {
+    let scratch = TempDir::new("desktop-premade-two").expect("a scratch directory");
+    let d = scratch.path();
+    let (one, die) = (synthetic_die(), premade::synthetic_die(0x4000, 3));
+    let nand: Vec<u8> = (0..0x3000u32).map(|i| (i % 253) as u8).collect();
+    let release = PublishedAs::default();
+    let first = published(&d.join("pub"), "zz-premade-o1", &one);
+    let build = "zz-premade-t2";
+    let id = premade::publish_two(&d.join("pub"), build, &release, &die, &nand);
+    let server = d.join("pub").display().to_string();
+    let rows = |p: &Premade| -> Vec<ngfxe_app_proto::premade::ImageOfferRow> {
+        let c = p.protocol_offer(&|_| None);
+        assert_eq!(c.error, None, "{c:?}");
+        c.groups.iter().flat_map(|g| g.rows.iter().cloned()).collect()
+    };
+
+    // a host without the lay
+    let roots = Roots::under(&d.join("without"));
+    let mut p = Premade::with(&roots, THIS, Some(server.clone()), None);
+    p.reload();
+    p.wait();
+    assert_eq!(
+        rows(&p).iter().map(|r| r.id.as_str()).collect::<Vec<_>>(),
+        [first.as_str()]
+    );
+    let status = p.protocol_offer(&|_| None).registries[0].status.clone();
+    assert!(
+        status.contains("1 flash image") && !status.contains("skipped"),
+        "{status}"
+    );
+
+    // a host with it
+    let roots = Roots::under(&d.join("with"));
+    let mut p = Premade::with(&roots, with_two(), Some(server.clone()), None);
+    p.reload();
+    p.wait();
+    let row = |p: &Premade| rows(p).into_iter().find(|r| r.id == id).unwrap();
+    let r = row(&p);
+    assert!(r.fits && r.note.is_none(), "{r:?}");
+    assert_eq!(r.size, (die.len() + nand.len()) as u64);
+    assert_eq!(r.action, ImageOfferAction::Download);
+    let folder = roots.caches[0].join(build).join(format!("r{FACTORY_REV}"));
+    let held = |n: &str| std::fs::read(folder.join(n)).ok();
+
+    // the person's own build, made after the offer was listed, its NAND beside it: both kept until asked
+    let (own, own_nand) = (vec![0xA5u8; die.len()], vec![0x5Au8; nand.len()]);
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::write(folder.join("final.nor"), &own).unwrap();
+    std::fs::write(folder.join("final.nand"), &own_nand).unwrap();
+    p.download(&id, false);
+    p.wait();
+    assert_eq!(
+        p.transfers().get(&id),
+        Some(&Transfer::Failed {
+            why: format!("the cache holds another flash image of {build}: replace it to download this one"),
+        })
+    );
+    assert!(
+        held("final.nor") == Some(own) && held("final.nand") == Some(own_nand),
+        "their image kept"
+    );
+    assert_eq!(row(&p).action, ImageOfferAction::Replace);
+    p.download(&id, true);
+    p.wait();
+    assert_eq!(p.transfers().get(&id), Some(&Transfer::Done));
+    assert!(held("final.nor").as_ref() == Some(&die) && held("final.nand").as_ref() == Some(&nand));
+    assert!(held("stamp.json").is_some());
+    assert_eq!(row(&p).action, ImageOfferAction::PowerOn);
+    assert!(
+        !roots.caches[0]
+            .join(build)
+            .join(format!("r{}", premade::TWO.1.0))
+            .exists(),
+        "one image of the build"
+    );
+
+    // the registry gone, its last list kept: a host with the lay still lists both, one without it the other alone
+    std::fs::rename(d.join("pub"), d.join("gone")).unwrap();
+    for (ours, want) in [(with_two(), 2), (THIS.into(), 1)] {
+        let mut p = Premade::with(&roots, ours, Some(server.clone()), None);
+        p.reload();
+        p.wait();
+        let listed: usize = p.protocol_offer(&|_| None).groups.iter().map(|g| g.rows.len()).sum();
+        assert_eq!(listed, want);
+    }
 }
 
 /// ngfxe's registry is off and asks nothing until turned on; its banner is offered until closed or a choice is made,

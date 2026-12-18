@@ -14,7 +14,8 @@
 //!   one from an installer (named by its code) and one from loose files (named by its letter), are known as the same
 //!   phone. A reference die's stamp has none.
 //! - The marks: [`NOT_TRIALLED`] for another variant of a tested version, [`NOT_TESTED`] for a version no build
-//!   registers (`crate::unlisted`). [`mark`] gives a die's mark by the catalogue's rule.
+//!   registers (`crate::unlisted`), [`NOT_FULLY_TESTED`] for a build being brought up. [`mark`] gives a die's mark by
+//!   the catalogue's rule.
 
 use ngfxe_desc::{Build, ImageRole, Product};
 /// A package's table of variants as the tools read it (`ngfxe_fw_facade::package`), for the factory's hosts.
@@ -45,13 +46,24 @@ pub fn not_tested(model: &str, firmware: &str) -> String {
     format!("Untested version: ngfxe's tests do not run the {model}'s V {firmware}.")
 }
 
-/// The mark of the die `die` (its die id): [`NOT_TRIALLED`], [`NOT_TESTED`], or none for a tested image (the
-/// catalogue's rule, `ngfxe_catalogue::support::trial`).
+/// The mark of a build being brought up, whatever its variant: the second line of its name wherever it shows.
+pub const NOT_FULLY_TESTED: &str = "not fully tested";
+
+/// What [`NOT_FULLY_TESTED`] means for a build of version `firmware` (`03.52`) of the model `model` (`6020`), in
+/// `ngfxe factory`'s words (the app's twin is `model/library/variants.ts`).
+#[must_use]
+pub fn not_fully_tested(model: &str, firmware: &str) -> String {
+    format!("Not fully tested: ngfxe's tests cover only part of the {model}'s V {firmware}.")
+}
+
+/// The mark of the die `die` (its die id): [`NOT_TRIALLED`], [`NOT_TESTED`], [`NOT_FULLY_TESTED`], or none for a
+/// tested image (the catalogue's rule, `ngfxe_catalogue::support::trial`).
 #[must_use]
 pub fn mark(die: &str) -> Option<&'static str> {
     ngfxe_catalogue::support::trial(die).map(|t| match t {
         ngfxe_catalogue::support::Trial::NotTrialled => NOT_TRIALLED,
         ngfxe_catalogue::support::Trial::NotTested => NOT_TESTED,
+        ngfxe_catalogue::support::Trial::NotFullyTested => NOT_FULLY_TESTED,
     })
 }
 
@@ -72,6 +84,8 @@ pub struct Variant {
     pub ppm: String,
     /// The content's flash file: a content pack, or a content image. Empty for a package that flashes none.
     pub content: String,
+    /// The NAI file, where the package names one (a Series 30 package's `NaiFile1`).
+    pub nai: Option<String>,
 }
 
 impl Variant {
@@ -87,6 +101,7 @@ impl Variant {
             mcu: e.mcu.clone(),
             ppm: e.ppm.clone()?,
             content: e.content.clone().or_else(|| e.complete.then(String::new))?,
+            nai: e.nai.clone(),
         })
     }
 
@@ -311,6 +326,7 @@ mod tests {
             content: Some(String::from(content)),
             letter: Some(String::from(letter)),
             languages: langs.to_vec(),
+            nai: None,
             content_files: Some(3),
             complete: true,
         }
@@ -431,6 +447,10 @@ mod tests {
             not_tested("Demo", "01.20"),
             "Untested version: ngfxe's tests do not run the Demo's V 01.20."
         );
+        assert_eq!(
+            not_fully_tested("Demo", "01.10"),
+            "Not fully tested: ngfxe's tests cover only part of the Demo's V 01.10."
+        );
         // the marks by die id: none for a tested build's reference variant, untested variant for its others,
         // untested version for a version no build registers
         let (p, b) = ngfxe_catalogue::CATALOGUE
@@ -441,6 +461,12 @@ mod tests {
         assert_eq!(mark(&format!("{}-pack-e", b.id)), Some(NOT_TRIALLED));
         let unlisted = format!("{}-v9998", ngfxe_catalogue::ids::slug(p.designator));
         assert_eq!(mark(&unlisted), Some(NOT_TESTED));
+        // and not fully tested for a build being brought up, its die pinned or not
+        let (_, b) = ngfxe_catalogue::CATALOGUE
+            .builds()
+            .find(|(_, b)| matches!(b.status, ngfxe_desc::BuildStatus::Bringup { .. }))
+            .expect("a build being brought up");
+        assert_eq!(mark(b.id), Some(NOT_FULLY_TESTED));
     }
 
     #[test]

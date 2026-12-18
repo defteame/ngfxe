@@ -634,7 +634,7 @@ fn run(io: Io, job: Job, seed: u64) -> Waiting<'static, Result<Outcome, JobError
         }),
         Job::Conformance => Box::pin(async move {
             let mut l = Link::new(io, Dialect::Gnokii);
-            seq::conformance(&mut l)
+            seq::conformance(&mut l, Some(seq::SMS_FOLDER_LIST))
                 .await
                 .map(Outcome::Conformance)
                 .map_err(JobError::Fbus)

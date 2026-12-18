@@ -44,10 +44,9 @@ pub(crate) fn upp_facts(f: &ngfxe_node_upp::board::BoardFacts) -> alloc::boxed::
     })
 }
 
-/// A TIKU board's facts on the step clock `machine_hz`. `ngfxe_node_tiku::board_facts` reads no panel or IrDA
-/// transceiver, so the options identity names no panel unless `--lcd` does, and `--ir-tcp` is refused; adding them
-/// would change what such a run is. The NOR has no raw alias; the entry is read off the image's header word
-/// ([`ngfxe_node_tiku::ENTRY_WORD_AT`]).
+/// A TIKU board's facts on the step clock `machine_hz`. `ngfxe_node_tiku::board_facts` reads no panel, so the options
+/// identity names no panel unless `--lcd` does; adding it would change what such a run is. The NOR has no raw alias; the
+/// entry is read off the image's header word ([`ngfxe_node_tiku::ENTRY_WORD_AT`]).
 #[cfg(feature = "node-tiku")]
 pub(crate) fn tiku_facts(f: &ngfxe_node_tiku::BoardFacts, machine_hz: u64) -> alloc::boxed::Box<MachineFacts> {
     alloc::boxed::Box::new(MachineFacts {
@@ -55,7 +54,7 @@ pub(crate) fn tiku_facts(f: &ngfxe_node_tiku::BoardFacts, machine_hz: u64) -> al
         machine_hz,
         nor_jedec: f.nor_jedec,
         panels: Vec::new(),
-        ir: None,
+        ir: f.ir,
         flash_base: f.flash_base,
         flash_raw_alias: 0,
         entry_branch_at: ngfxe_node_tiku::ENTRY_WORD_AT,
