@@ -429,7 +429,7 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 | Start-up, menus, keys and screen | works | switched off and on, a setting kept (the language), an alarm that switches the phone on; every main-menu item and the lists under it; Snake Xenzia started, turned and paused |
 | Lights | works | the display's and the keypad's, lit together |
 | Vibra | untested | |
-| Tones and ringtones | partial | the start-up beep's tone as its DSP makes it; the main processor's tones by their path's own test, not yet by a run of the phone |
+| Tones and ringtones | partial | the start-up beep's tone as its DSP makes it; the start-up tune, its ringing tone Wakeup, made by its main processor in a run of the phone |
 | Calls with voice | works | in and out, cleared at either end; the echo test and music on hold ([Calls](known-limitations.md#by-feature), [Speech in a call](known-limitations.md#by-feature), [Network](known-limitations.md#by-feature)) |
 | Text messages | works | received and read; written with predictive text and sent |
 | Multimedia messages | not on this phone | |
@@ -471,7 +471,7 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 | Start-up, menus, keys and screen | works | switched off and on, a setting kept (the language), an alarm set; every main-menu item opened; Snake II started, turned and paused; 30 minutes of idle and menu use |
 | Lights | works | the display's and the keypad's, lit together |
 | Vibra | untested | |
-| Tones and ringtones | partial | the start-up beep's tone as its DSP makes it; the main processor's tones by their path's own test, not yet by a run of the phone |
+| Tones and ringtones | partial | the start-up sound is one short beep, as its DSP makes it, and its firmware asks for no tune; a call's ringing tone made by its main processor in a run of the phone |
 | Calls with voice | works | in and out, cleared at either end; the echo test and music on hold ([Calls](known-limitations.md#by-feature), [Speech in a call](known-limitations.md#by-feature), [Network](known-limitations.md#by-feature)) |
 | Text messages | works | received and read; written with predictive text and sent |
 | Multimedia messages | not on this phone | |
