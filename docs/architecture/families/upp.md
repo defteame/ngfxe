@@ -442,6 +442,17 @@ set and `MicSel` clear, and its volume steps move the route's amplifiers (`0x723
 FM input, which the 6220's family uses, stays closed. The board states the wiring (`UemSetup::fm_input`,
 `FmInput::Mic3`), and the companion then hears the station by the MIC3 route.
 
+### The 2300's start-up sound
+
+08.11 asks for one sound as it starts, tone `0x15` of its table at `0x01166EA8` (`0x01082676`): one short note, which
+the DSP makes. The 1600's 07.02 asks for the same tone [C:run].
+
+08.11 plays no start-up tune. Its tunes are made on the main processor and asked for by number (`0x01082A42`), and
+that function's callers ring, sound the alarm clock and a message's alert, and play the choices in the tone settings
+[D: the callers read]. None of them runs from power-on to the idle screen, with or without a PIN [C:run], and the user
+guide lists no start-up tone among the settings [C:fw: the user guide, issue 1]. The 1600's 07.02 has a call of its own
+in its start sequence (`0x0106F4F6`), which plays its ringing tone Wakeup [C:fw, C:run].
+
 ### The 96 x 65 monochrome display
 
 The display module has 96 x 65 cells of one bit. Its driver is one of three, for controllers of Philips (OM6218),

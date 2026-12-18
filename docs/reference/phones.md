@@ -459,6 +459,8 @@ The desktop app uses your computer's own connection, camera and microphone. Each
   returns to the idle screen. The computer's keys for the soft keys and the call keys press these two.
 - Its ringing and message tones are made by its main processor and played through its loudspeaker's amplifier, about
   as loud as the 6610i's ([the table](known-limitations.md#the-table)). It has no buzzer.
+- It beeps once as it starts and plays no tune, as its own software asks
+  ([the 2300's start-up sound](../architecture/families/upp.md#the-2300s-start-up-sound)).
 - It has no browser, packet data, multimedia messages, Java or files. The two apps leave out what it cannot do: the
   internet row and the settings sent over the air, multimedia messages, Java apps, *Install content…* and the camera.
 - The headset has a socket of its own.
