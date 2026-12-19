@@ -402,7 +402,7 @@ impl Tasks {
         let Some(cur) = self.running.as_mut().filter(|_| link == Transport::Fbus) else {
             return;
         };
-        let id = cur.id;
+        let (id, asking) = (cur.id, cur.task.is_none());
         let list = match &cur.task {
             Some(Waiting {
                 task: Task::List(l), ..
@@ -416,10 +416,10 @@ impl Tasks {
                     self.asked.get_or_insert(now);
                 }
                 // a phone that was starting may still not be there, or not have got to the card: a list is read once there
-                // is something to count
+                // is something to count; a delete runs on a phone that answered
                 let starts = match list {
                     Some(l) => self.row(l).is_some_and(|r| r.why.as_deref() == Some(words::STARTING)),
-                    None => self.asked.is_some_and(|t| t < now),
+                    None => asking && self.asked.is_some_and(|t| t < now),
                 };
                 self.next_waits(starts.then_some(words::STARTING));
             }

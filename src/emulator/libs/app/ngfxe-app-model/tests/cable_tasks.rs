@@ -607,6 +607,45 @@ fn a_delete_is_stopped_and_the_reads_go_on() {
     }
 }
 
+/// The phone is said to be starting while it is asked who it is again, never once it answered: a delete under way on a
+/// phone that answered says nothing of it, however long the asking took.
+#[test]
+fn a_delete_on_a_phone_that_answered_is_not_said_to_wait_for_it() {
+    let mut b = Bench::default();
+    let card = FileHeld {
+        folder: vec!["Music files".into()],
+        card: true,
+        ..held("a.mp3", None)
+    };
+    b.r.delete(vec![card]);
+    assert_eq!(b.r.deleting_changed().map(|d| d.why), Some(None));
+    b.pump();
+    b.end(silent());
+    b.now += 2 * S;
+    b.pump();
+    let id = JobId(b.port.0.len() as u32);
+    b.say(Update::Started {
+        id,
+        what: String::new(),
+    });
+    assert_eq!(
+        b.r.deleting_changed().map(|d| d.why),
+        Some(Some(words::STARTING.to_owned())),
+        "asked again: still starting"
+    );
+    b.say(Update::Finished { id, result: up() });
+    b.now += S / 20;
+    let id = b.pump().expect("the delete");
+    assert!(matches!(b.port.0.last(), Some(Job::FsDelete(_))));
+    b.say(Update::Started {
+        id,
+        what: String::new(),
+    });
+    assert_eq!(b.r.deleting_changed().map(|d| d.why), Some(None), "the phone answered");
+    b.say(Update::Counted { id, done: 0, total: 1 });
+    assert!(b.r.deleting_changed().is_none_or(|d| d.why.is_none()));
+}
+
 /// An install's item and a list take the cable in turn, and neither comes between the jobs of the other.
 #[test]
 fn installs_and_lists_take_turns() {
