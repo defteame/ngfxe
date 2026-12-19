@@ -61,6 +61,12 @@
 //   card-handson  (--shots DIR, --card-mp3 FILE; --die: a 6230's) a person's tasks with the 6230's memory card, a shot after
 //            each: a new phone instance and its card, an MP3 put on the running phone's card and played (heard), found,
 //            deleted, the instance exported and imported in a fresh browser (`./card-handson.mjs`)
+//   card-delete  (--shots DIR, --card-mp3 A,B; --die: a 6230's) two MP3s put on a new phone's card, the phone settled,
+//            each deleted over the cable from Phone content (one with the phone's menu open), and one again while the
+//            phone starts: each done in a minute of its time, the phone on (`./card-delete.mjs`)
+//   install-cancel  (--shots DIR, --card-mp3 LARGE,SHORT; --die: a 6230's) the large MP3 cancelled in the install queue
+//            while it is sent, the short one installed after it, nothing left of the large one; Cancel all cancels
+//            every row still to go (`./card-delete.mjs`)
 //   card-export  (--card-zip, --card-file, --card-out) a phone's zip with a memory card, the card taken out before and a
 //            snapshot comes in, its card listed in Phone content with how full it is, and all three go out again in its
 //            export (`./card-export.mjs`)
@@ -173,6 +179,7 @@ import { phoneFilesScene } from "./phone-files.mjs";
 import { ownerScenes } from "./owner.mjs";
 import { exportNames } from "./import-names.mjs";
 import { cardExport } from "./card-export.mjs";
+import { cardDeleteScene } from "./card-delete.mjs";
 import { cardHandsOn } from "./card-handson.mjs";
 import { bfcacheScenes } from "./bfcache.mjs";
 import { immersive } from "./immersive.mjs";
@@ -5425,6 +5432,8 @@ const needsDie = new Set([
   "export-names",
   "card-export",
   "card-handson",
+  "card-delete",
+  "install-cancel",
   "export-image",
   "import",
   "drop",
@@ -5537,6 +5546,10 @@ const all = {
   "export-names": () => exportNames({ page, importDie, downloads }),
   "card-handson": () =>
     cardHandsOn({ page, downloads, die, SOUND_TAP, heard }, { shots: opt("--shots"), mp3: opt("--card-mp3") }),
+  "card-delete": () =>
+    cardDeleteScene({ page, die }, { shots: opt("--shots", null), mp3s: opt("--card-mp3").split(",") }),
+  "install-cancel": () =>
+    cardDeleteScene({ page, die }, { shots: opt("--shots", null), mp3s: opt("--card-mp3").split(","), cancel: true }),
   "card-export": () =>
     cardExport(
       { page, importDie, downloads },
