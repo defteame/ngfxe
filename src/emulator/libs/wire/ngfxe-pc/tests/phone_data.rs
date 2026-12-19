@@ -19,7 +19,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use ngfxe_media::personal::{Keeper, MessageKind, When};
-use ngfxe_pc::fbus::files::{At, Deleted, FileDone, FileRead, FileRef};
+use ngfxe_pc::fbus::files::{At, Deleted, FileDone, FileRead, FileRef, SUMMED_AT_MOST};
 use ngfxe_pc::fbus::personal::{List, PersonalRead};
 use ngfxe_pc::job::JobError;
 use ngfxe_pc::virtual_pc::line;
@@ -63,6 +63,8 @@ struct Store {
     no_sim: Option<u8>,
     /// Entries (memory, location) that get no answer.
     silent: Vec<(u8, u16)>,
+    /// The files the phone was asked to sum.
+    summed: usize,
 }
 
 fn block(kind: u8, data: &[u8]) -> Vec<u8> {
@@ -224,7 +226,10 @@ impl Store {
                 o[0xC8..0xD0].copy_from_slice(&f.time);
                 a.extend(o);
             }
-            fs::CRC => a.extend(fs::fs_crc16(&f.data).to_be_bytes()),
+            fs::CRC => {
+                a.extend(fs::fs_crc16(&f.data).to_be_bytes());
+                self.summed += 1;
+            }
             fs::READ => {
                 let from = u32::from_be_bytes([p[10], p[11], p[12], p[13]]) as usize;
                 let len = usize::from(u16::from_be_bytes([p[16], p[17]]));
@@ -653,6 +658,44 @@ fn a_file_is_deleted_only_while_it_is_the_one_that_was_chosen() {
         "a photo took its place"
     );
     assert_eq!(del(empty, other(|h| h.data.truncate(1))), (FileDone::Changed, 1));
+}
+
+/// A file larger than the phone is asked to sum is known by its name, size and time: the phone sums a file in one go, and
+/// its watchdog resets it when that takes too long. A smaller one is summed.
+#[test]
+fn a_large_file_is_deleted_by_its_name_size_and_time_never_summed() {
+    let with = |n: u32, change: fn(&mut Held)| {
+        let mut s = contacts();
+        let h = s.files.get_mut(&0x0001_002A).unwrap();
+        h.data = (0..n).map(|i| i as u8).collect();
+        let f = chosen(&s);
+        change(s.files.get_mut(&0x0001_002A).unwrap());
+        let (_, end, after) = run(Job::FsDelete(vec![f]), s);
+        let after = after.borrow();
+        match end {
+            Ok(Outcome::Deleted(Deleted { files })) => (files[0], after.files.len(), after.summed),
+            e => panic!("{e:?}"),
+        }
+    };
+    let large = SUMMED_AT_MOST + 1;
+    assert_eq!(with(large, |_| {}), (FileDone::Deleted, 0, 0), "not summed");
+    assert_eq!(
+        with(large, |h| h.data[8_999] ^= 1),
+        (FileDone::Deleted, 0, 0),
+        "its bytes are not read"
+    );
+    assert_eq!(
+        with(large, |h| h.data.push(0)),
+        (FileDone::Changed, 1, 0),
+        "another size"
+    );
+    assert_eq!(
+        with(large, |h| h.time[6] = 1),
+        (FileDone::Changed, 1, 0),
+        "another time"
+    );
+    assert_eq!(with(SUMMED_AT_MOST, |_| {}), (FileDone::Deleted, 0, 1), "summed");
+    assert_eq!(with(SUMMED_AT_MOST, |h| h.data[8_999] ^= 1), (FileDone::Changed, 1, 1));
 }
 
 /// A game's folder, with the three files it holds.

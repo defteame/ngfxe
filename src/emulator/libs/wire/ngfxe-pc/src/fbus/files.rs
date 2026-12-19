@@ -20,6 +20,12 @@ use super::{Error, Link};
 /// How long the phone may take over a request: a delete in a large folder is the longest.
 const TIMEOUT: Duration = Duration::from_secs(30);
 
+/// The largest file the phone is asked to sum before it is deleted, bytes. The phone sums a file in one go, its file
+/// system's task busy all along, and its own watchdog resets it once one task has run 12 s on end: the 6230 summed a
+/// 6.4 MB MP3 on its card for over 12 s, reset (`MTC:WD … Spinning task … Max run time: 12 s`) and then switched itself
+/// off \[C:run\]. A larger file is known by its name, size and time alone \[S\].
+pub const SUMMED_AT_MOST: u32 = 1 << 20;
+
 /// Where a file is.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub enum At {
@@ -54,7 +60,8 @@ impl fmt::Display for At {
 }
 
 /// A file as it was when it was chosen, or made. A field that is `None` was not known and is not compared; but a file with
-/// no CRC is deleted only while it is empty, since nothing else tells what is in it. A folder is one too, to be deleted,
+/// no CRC is deleted only while it is empty, since nothing else tells what is in it. One of more than [`SUMMED_AT_MOST`]
+/// bytes is deleted by its size and the rest, its CRC not asked for. A folder is one too, to be deleted,
 /// never read: an empty one by `store_type` [`fs::FOLDER`], another by the files it [holds](FileRef::holds).
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct FileRef {
@@ -185,6 +192,9 @@ async fn check(link: &mut Link, f: &FileRef, delete: bool) -> Result<There, Erro
                         a => There::Refused(result(&a)),
                     });
                 };
+                if too_large(f) {
+                    return Ok(There::Same);
+                }
                 match ask(link, &fs::crc(*id)).await? {
                     Answer::Crc { result: 1, crc: now } if now == crc => Ok(There::Same),
                     Answer::Crc { result: 1, .. } => Ok(There::Changed),
@@ -215,6 +225,9 @@ async fn check(link: &mut Link, f: &FileRef, delete: bool) -> Result<There, Erro
                         There::Same
                     });
                 };
+                if too_large(f) {
+                    return Ok(There::Same);
+                }
                 let handle = match ask(link, &fs::open_read(path)).await? {
                     Answer::Opened { result: 0, handle } => handle,
                     a => return Ok(There::Refused(result(&a))),
@@ -235,6 +248,11 @@ async fn check(link: &mut Link, f: &FileRef, delete: bool) -> Result<There, Erro
             a => Ok(There::Refused(result(&a))),
         },
     }
+}
+
+/// Whether `f` is larger than the phone is asked to sum ([`SUMMED_AT_MOST`]): its size, compared already, says it is.
+fn too_large(f: &FileRef) -> bool {
+    f.size.is_some_and(|n| n > SUMMED_AT_MOST)
 }
 
 /// An answer's result, for a refusal.

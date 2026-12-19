@@ -10,6 +10,7 @@
 //!   the same from the card;
 //! - a file on the card deleted over the cable as a running phone's *Delete…* asks it (`ngfxe_app_model::content::tasks`),
 //!   by its path on `B:`, compared first with the file the card's listing named: the card no longer has it.
+//! - a large MP3 on the card deleted over the cable, the phone on throughout.
 //!
 //! The media are the trials' own (`tests/media/README.md`).
 
@@ -409,4 +410,71 @@ fn a_file_on_the_card_is_deleted_over_the_cable_by_its_path() {
         names.iter().any(|n| n.ends_with("tone660-info.mp3")),
         "{test}: {names:?}"
     );
+}
+
+/// A card with an MP3 of 9 MB on it, as a person's music is: the trial's tone, its bytes over and over.
+fn card_with_large_music() -> Image {
+    let now = PhoneTime::new(2005, [1, 1, 12, 0, 0]).expect("a time");
+    let mut card = new_card(SECTORS_32_MB, now, &[]).expect("an empty card");
+    let large = Given {
+        path: String::from("large.mp3"),
+        data: Some(MP3.repeat(730)),
+        time: None,
+    };
+    add_files(&mut card, &[String::from("Music files")], &[large], now).expect("room for the music");
+    card
+}
+
+/// A file of 9 MB on the card deleted over the cable: done, and the phone stays on. Asked to sum such a file first, the
+/// phone's own watchdog reset it after 12 s of its file system's task, and it switched itself off.
+#[test]
+fn a_large_file_on_the_card_is_deleted_over_the_cable_and_the_phone_stays_on() {
+    use ngfxe_emu_proto::payload::PowerState;
+    let test = "tiku_content (a large file deleted from the card)";
+    let card = card_with_large_music();
+    let mut reader = Reader::new("k");
+    reader.card(Some(&card.to_file()), 0);
+    let held: FileHeld = reader
+        .view()
+        .files
+        .iter()
+        .find(|f| f.view.name.as_deref() == Some("large.mp3"))
+        .and_then(|f| f.held.clone())
+        .expect("the MP3, named for a delete");
+    let Some(mut d) = phone(test, Some(&card)) else { return };
+    let at = guest_of(&d.s);
+    d.pump.tasks.delete(vec![held]);
+    let done = loop {
+        if let Some(done) = d.pump.tasks.take_deleted().pop() {
+            break done;
+        }
+        assert_eq!(
+            d.s.status().power,
+            PowerState::On,
+            "{test}: the phone switched itself off"
+        );
+        assert!(
+            guest_of(&d.s) < at + Duration::from_secs(60),
+            "{test}: the delete did not end"
+        );
+        d.slice(d.link_step);
+    };
+    ngfxe_testkit::trial::say(&format!(
+        "{test}: deleted in {:?} of the phone's time",
+        guest_of(&d.s) - at
+    ));
+    assert_eq!((done.files, done.left_out.len(), done.error), (1, 0, None), "{test}");
+    // the phone runs on, and its card no longer has the file
+    let end = guest_of(&d.s) + Duration::from_secs(20);
+    while guest_of(&d.s) < end {
+        assert_eq!(
+            d.s.status().power,
+            PowerState::On,
+            "{test}: the phone switched itself off after"
+        );
+        d.slice(d.link_step);
+    }
+    let now = Card::open(&d.s.memory_card().expect("the card")).expect("its files");
+    let names: Vec<String> = now.entries().iter().map(ngfxe_fw_media::Entry::path).collect();
+    assert!(!names.iter().any(|n| n.ends_with("large.mp3")), "{test}: {names:?}");
 }
