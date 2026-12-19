@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // A read of the phone's personal data as it goes: how far it is and how long it still takes, or what it waits for, that
-// the phone runs slower meanwhile, and Stop. Where it ended without its list: why, and the way to read it. It stands where
+// the phone runs slower meanwhile, and Cancel. Where it ended without its list: why, and the way to read it. It stands where
 // the list will, or at the foot under what is shown already (`./FilesFoot.tsx`): nothing moves as it comes and goes.
 
 import { Button } from "@ngfxe/ui-kit/components/button";
@@ -24,7 +24,7 @@ export function ListReading({ list, read }: { list: PersonalList; read: ListRead
     return (
       <Empty variant="row" role={row.state === "failed" ? "alert" : "status"} data-list-ended={row.state}>
         <span className="min-w-0 flex-1 wrap-break-word">
-          {row.state === "failed" ? (row.why ?? "It could not be read.") : "Reading was stopped."}
+          {row.state === "failed" ? (row.why ?? "It could not be read.") : "Reading was cancelled."}
         </span>
         <Button
           variant="outline"
@@ -52,7 +52,7 @@ export function ListReading({ list, read }: { list: PersonalList; read: ListRead
             store.getState().stopPersonal();
           }}
         >
-          Stop
+          Cancel
         </Button>
       </div>
       {row.state === "waiting" ? null : (

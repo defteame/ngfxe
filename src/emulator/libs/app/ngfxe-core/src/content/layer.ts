@@ -96,8 +96,8 @@ async function bytesOf(f: unknown): Promise<Uint8Array> {
 const NO_PHONE = "Start the phone first: its contacts and messages are read while it runs.";
 /** Why files are not deleted: no phone runs (`words::NO_PHONE`, ngfxe-app-model's src/files.rs). */
 const NO_PHONE_TO_CHANGE = "Start the phone first: its files are changed while it runs.";
-/** A delete that was stopped (`words::STOPPED`, ngfxe-app-model's src/files.rs). */
-const DELETE_STOPPED = "Stopped. The list shows what is left.";
+/** A delete that was cancelled (`words::STOPPED`, ngfxe-app-model's src/files.rs). */
+const DELETE_STOPPED = "Cancelled. The list shows what is left.";
 
 /** The layer (module head). */
 export class Content {

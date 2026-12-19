@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // *Export all content…* while the phone is read: its lists as a checklist, each ticked as it is done, the one being read
-// with how far it is and how long it still takes; that the phone runs slower meanwhile, and Stop. The files follow.
+// with how far it is and how long it still takes; that the phone runs slower meanwhile, and Cancel. The files follow.
 
 import { CheckIcon, CircleIcon } from "lucide-react";
 
@@ -92,7 +92,7 @@ export function ExportReading({
             store.getState().stopPersonal();
           }}
         >
-          Stop
+          Cancel
         </Button>
       </div>
     </div>

@@ -54,7 +54,7 @@ async function opened(p, kind, limit) {
   const list = await until(
     async () => {
       const l = await p.eval(LIST);
-      const words = l?.reading?.replace(/Stop$/, "").trim();
+      const words = l?.reading?.replace(/Cancel$/, "").trim();
       if (words && !/\d/.test(words) && !said.includes(words)) said.push(words);
       return l !== null && l.reading === null && (l.read || l.ended !== null) ? l : null;
     },

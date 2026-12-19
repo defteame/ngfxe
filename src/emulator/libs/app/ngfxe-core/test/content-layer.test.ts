@@ -398,7 +398,7 @@ describe("the content layer", () => {
     const stopped = (list: PersonalList) => ({ list, state: "stopped", done: 0, total: 0 });
     expect(seen).toEqual([
       { type: "personal", rows: [stopped("messages"), stopped("calls")] },
-      { type: "files_deleted", files: 0, error: "Stopped. The list shows what is left." },
+      { type: "files_deleted", files: 0, error: "Cancelled. The list shows what is left." },
     ]);
     // the module came after all: nothing that was stopped is begun, and what is asked now is
     had(there[0], "load")({ VirtualPc: FakePc });

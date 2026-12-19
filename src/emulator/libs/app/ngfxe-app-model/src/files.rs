@@ -187,8 +187,8 @@ pub mod words {
     pub const NO_CABLE: &str = "This phone's files can't be changed.";
     /// One is under way.
     pub const BUSY: &str = "Other files are being deleted. Try again when that is done.";
-    /// The person stopped it.
-    pub const STOPPED: &str = "Stopped. The list shows what is left.";
+    /// The person cancelled it.
+    pub const STOPPED: &str = "Cancelled. The list shows what is left.";
     /// The phone stopped answering.
     pub const SILENT: &str = "The phone didn't answer. The list shows what is left.";
 }

@@ -52,8 +52,8 @@ describe("a list of personal data", () => {
     const { user } = await at("Contacts", { personal: "held" });
     expect(await within(region()).findByText(/^\d+ of 340 contacts/)).toBeInTheDocument();
     expect(within(region()).getByText("The phone runs slower while it is read.")).toBeInTheDocument();
-    await user.click(within(region()).getByRole("button", { name: "Stop" }));
-    expect(await within(region()).findByText("Reading was stopped.")).toBeInTheDocument();
+    await user.click(within(region()).getByRole("button", { name: "Cancel" }));
+    expect(await within(region()).findByText("Reading was cancelled.")).toBeInTheDocument();
     expect(within(region()).getByRole("button", { name: "Read" })).toBeInTheDocument();
   });
 
@@ -83,7 +83,7 @@ describe("a list of personal data", () => {
       h.store.getState().phoneCommand({ cmd: "pause" });
     });
     expect(await within(region()).findByText("The phone is paused: it is read once it goes on.")).toBeInTheDocument();
-    expect(within(region()).getByRole("button", { name: "Stop" })).toBeInTheDocument();
+    expect(within(region()).getByRole("button", { name: "Cancel" })).toBeInTheDocument();
   });
 
   it("says what is missing of it, and that there is nothing where there is nothing", async () => {
@@ -285,7 +285,7 @@ describe("Export all content… of a running phone", () => {
       "Calls",
       "Files",
     ]);
-    await user.click(dialog.getByRole("button", { name: "Stop" }));
+    await user.click(dialog.getByRole("button", { name: "Cancel" }));
     expect(await dialog.findByRole("button", { name: "Export" })).toBeEnabled();
     expect(h.deps.saved).toEqual([]);
   });

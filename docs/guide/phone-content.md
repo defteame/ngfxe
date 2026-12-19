@@ -88,7 +88,7 @@ same as *Install content…*. The files go through the same queue
 its kind. In a folder of the Gallery, pictures and tones go into that folder. Files dropped on the page go the same way.
 
 *Delete…* is in a file's row, in its preview and for the files you ticked. It deletes them from the phone, and asks
-first.
+first. *Cancel* at the foot ends a delete: what was deleted by then stays deleted, and the list shows what is left.
 
 - It deletes files in the Gallery's folders. The phone's own files, and one it is still writing, are left.
 - On the 6220, the 6610i, the 7250i and the 3100, *Delete…* also deletes games and applications, the pre-built ones
@@ -101,7 +101,7 @@ Snapshots taken before still hold a deleted file, and it can still be recovered 
 ## Contacts, messages, calendar and calls
 
 These are read over the phone's cable, as a PC reads them, so the phone has to run. It runs slower while it is read,
-and *Stop* ends the read. Nothing on the phone changes: a message you have not opened stays unread.
+and *Cancel* ends the read. Nothing on the phone changes: a message you have not opened stays unread.
 
 A phone that has just started takes up to some ten seconds to get to its SIM card, where it keeps most texts. A list
 waits for that. Without a card, or before its PIN is given, you get what the phone itself keeps, and the list says so.

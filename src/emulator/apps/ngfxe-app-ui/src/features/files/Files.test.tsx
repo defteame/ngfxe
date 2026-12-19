@@ -227,7 +227,7 @@ describe("Phone content beside a running phone", () => {
     expect(row.getByText("Being written")).toBeInTheDocument();
     await user.click(row.getByRole("button", { name: "Save: Image013.jpg" }));
     expect(await screen.findByText("Image013.jpg is being written. It is saved at the next keep.")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Stop" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() => {
       expect(screen.queryByText(/is being written/)).toBeNull();
     });
@@ -827,7 +827,7 @@ describe("Export all content…", () => {
       h.store.getState().showExport("phone:everyday");
     });
     expect(await screen.findByText(/^Saving \d+ of \d+ files$/)).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Stop" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Export" })).toBeEnabled();
     });

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // The bar at the browser's foot: what is chosen, its Save and its Delete…; with nothing chosen, *Save all* of what is shown;
-// while a save is under way, how far it has come and Stop. Under personal data, its own (`./PersonalFoot.tsx`), and over it
+// while a save is under way, how far it has come and Cancel. Under personal data, its own (`./PersonalFoot.tsx`), and over it
 // a read of what is shown.
 
 import { SaveIcon, Trash2Icon, XIcon } from "lucide-react";

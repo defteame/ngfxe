@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // A save, an export or a delete under way, at the browser's foot and in *Export all content…*: how far it has come, what it
-// waits for, and Stop.
+// waits for, and Cancel.
 
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { Progress } from "@ngfxe/ui-kit/components/form";
@@ -27,7 +27,7 @@ export function Saving({ phone, busy }: { phone: string; busy: FilesBusy }) {
             store.getState().cancelFiles(phone);
           }}
         >
-          Stop
+          Cancel
         </Button>
       </div>
       <Progress aria-label={doing} aria-valuetext={words} value={busy.of === 0 ? 0 : (busy.done / busy.of) * 100} />
