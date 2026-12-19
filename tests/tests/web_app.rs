@@ -1012,9 +1012,10 @@ fn a_release_build_carries_no_diagnostics() {
 }
 
 /// A finger's touch areas on each first-release phone (6220, 6610i, 7250i, 5140, 3220), the 3100, the 8310, the 6020,
-/// the 1600 and the 2300, photo and drawn, in an iPhone's viewport (and an Android's on the 6220): no point 1.5 mm
-/// outside a key is dead, a 3 mm finger beside each key presses it, a double tap never zooms. On the 6220, taps of 30
-/// and 60 ms, also with the CPU four times slower, register once each.
+/// the 1600, the 2300 and the 6230 (its NAND beside its die, on a page that offers its family), photo and drawn, in an
+/// iPhone's viewport (and an Android's on the 6220): no point 1.5 mm outside a key is dead, a 3 mm finger beside each
+/// key presses it, a double tap never zooms. On the 6220, taps of 30 and 60 ms, also with the CPU four times slower,
+/// register once each.
 #[test]
 #[ignore = "gate: real dies and the web build (cargo xtask validate --tier default)"]
 fn a_finger_presses_the_key_it_reaches_on_every_phone() {
@@ -1028,17 +1029,18 @@ fn a_finger_presses_the_key_it_reaches_on_every_phone() {
     if !chrome_or_skip(test) {
         return;
     }
-    for (build, extra) in [
-        ("rh20-0408", &["--devices", "iphone,android", "--taps", "30,60"][..]),
-        ("rm37-0310", &[][..]),
-        ("nhl4jx-v0541", &[][..]),
-        ("npl5-v0317", &[][..]),
-        ("rh37-v0622", &[][..]),
-        ("rh19-v0631", &[][..]),
-        ("nhm7-v0620", &[][..]),
-        ("rm30-v0522", &[][..]),
-        ("rh64-v0702", &[][..]),
-        ("rm4-v0811", &[][..]),
+    for (build, query, extra) in [
+        ("rh20-0408", "", &["--devices", "iphone,android", "--taps", "30,60"][..]),
+        ("rm37-0310", "", &[][..]),
+        ("nhl4jx-v0541", "", &[][..]),
+        ("npl5-v0317", "", &[][..]),
+        ("rh37-v0622", "", &[][..]),
+        ("rh19-v0631", "", &[][..]),
+        ("nhm7-v0620", "", &[][..]),
+        ("rm30-v0522", "", &[][..]),
+        ("rh64-v0702", "", &[][..]),
+        ("rm4-v0811", "", &[][..]),
+        ("rh12-v0550", "?flag.models.early=on", &[][..]),
     ] {
         let Some(die) = ngfxe_tests::die_or_skip(&format!("{test}: {build}"), build) else {
             continue;
@@ -1048,7 +1050,7 @@ fn a_finger_presses_the_key_it_reaches_on_every_phone() {
             &dist,
             &die,
             &node,
-            "",
+            query,
             extra,
             &["touch-keys"],
         );

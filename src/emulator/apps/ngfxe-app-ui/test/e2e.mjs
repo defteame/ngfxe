@@ -138,7 +138,16 @@
 //            be the tested image, started; a version no build lists (--build) marked untested
 //   build-loose, build-folder, build-rar  the same from the three flash files, the unpacked folder or a .rar
 import { createHash, randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { gunzipSync } from "node:zlib";
@@ -417,10 +426,12 @@ async function page({
 }
 
 /** The die imported by the flash image picker on a model's page and made into a phone, not started (a scene's setup,
- *  `makePhone`): the phone's card and the image (`image`). */
+ *  `makePhone`): the phone's card and the image (`image`). A die with a NAND beside it (a 6230's `final.nand`, as the
+ *  factory leaves it) is picked with it, as a person picks both. */
 async function importDie(p) {
   const before = (await state(p)).firmwareImages.map((i) => i.key);
-  await p.setFiles("ngfxe_open", [die]);
+  const nand = join(dirname(die), "final.nand");
+  await p.setFiles("ngfxe_open", existsSync(nand) ? [die, nand] : [die]);
   const s = await until(
     async () => {
       const s = await state(p);
