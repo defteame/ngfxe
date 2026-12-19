@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // A family of models still being brought up, in the store over the demo core given the family's switch: its model's
 // page switches the core to the family's module where the page offers it (never where it does not), the choice kept
-// for the next load while the page or the library holds the family; not while a phone runs. A die of the family picked
+// for the next load while the page or the library holds the family; not while a phone runs. The skin editor opening a
+// package of the family's model switches it too, and its check waits for that module. A die of the family picked
 // or dropped on Home (its two files, or a die cache's folder) loads the family's module before it is taken in: today's
 // modules read none of its images.
 
@@ -141,6 +142,65 @@ describe("a family of models still being brought up", () => {
     await h.store.getState().setFamily(FAMILY);
     expect(asked).toEqual([]);
     expect(h.store.getState().notice?.text ?? h.store.getState().message?.text).toBe("Stop the phone first");
+  });
+
+  it("is switched to as the skin editor opens a package of its model, the editor's check asked of its module", async () => {
+    const { core, asked } = withFamilies([FAMILY]);
+    // the family's module comes up a moment after it is asked for; each check names the module that answered it
+    const set = core.setFamily?.bind(core);
+    core.setFamily = async (f) => {
+      await wait(30);
+      await set?.(f);
+    };
+    const checked: (string | null)[] = [];
+    const check = core.skinCheck.bind(core);
+    core.skinCheck = (manifest, board) => {
+      checked.push(core.family?.() ?? null);
+      return check(manifest, board);
+    };
+    const h = await started({ tickMs: 20 }, core);
+    const pkg = (id: string, fits: string[]) => ({
+      id,
+      title: id,
+      built_in: true,
+      skins: [],
+      fits,
+      findings: [],
+      files: [],
+    });
+    h.store.setState({
+      skins: { packages: [pkg("today", ["RH-20"]), pkg("early", [PRODUCT])], drafts: [], used: 0, notices: [] },
+    });
+    // today's model's package: no switch
+    h.store.getState().editSkin("today", "library");
+    await wait(20);
+    expect(asked).toEqual([]);
+    h.store.getState().closeSkinEditor();
+    // the family's: its module first, and the check waits for it
+    h.store.getState().editSkin("early", "library");
+    await h.store.getState().checkSkin("{}");
+    expect(asked).toEqual([FAMILY]);
+    expect(checked).toEqual([FAMILY]);
+    expect(h.store.getState().family).toBe(FAMILY);
+  });
+
+  it("is not switched to for the skin editor where the page does not offer it", async () => {
+    const { core, asked } = withFamilies([]);
+    const h = await started({ tickMs: 20 }, core);
+    h.store.setState({
+      skins: {
+        packages: [
+          { id: "early", title: "early", built_in: true, skins: [], fits: [PRODUCT], findings: [], files: [] },
+        ],
+        drafts: [],
+        used: 0,
+        notices: [],
+      },
+    });
+    h.store.getState().editSkin("early", "library");
+    await wait(20);
+    expect(asked).toEqual([]);
+    expect(h.store.getState().family).toBeNull();
   });
 });
 

@@ -8,16 +8,21 @@
 // (`openSkinPackage`: its manifest's text and pictures, read by the editor's session), the core's check of what the
 // editor holds (`checkSkin`), its saves (`saveSkin` in place, `saveSkinCopy` as a copy of the person's own: the core
 // checks and writes the package, refusing in its words), and its drafts (`keepSkinDraft`, `readSkinDraft`;
-// `skinKeeping` while a keep is pending, `skinKept` once the way back kept one).
+// `skinKeeping` while a keep is pending, `skinKept` once the way back kept one). A package of a model the page offers
+// apart (a family's, `../core/family.ts`) is edited on its family's module, which knows the phone.
 
 import type { StoreApi } from "zustand/vanilla";
 
 import type { SkinPackage } from "@ngfxe/core";
 
 import type { Core } from "../core/types";
+import { familyOfferedFor } from "../model/library/families";
 import { newSkin, newSkinId } from "../model/skin/newSkin";
 import { errorText } from "../shared/lib/text";
 import type { AppState, SkinLibraryView, SkinsSlice } from "./state";
+
+/** How long the editor's check waits for a module being loaded (a family's, or the DSP's) before it asks, ms. */
+const MODULE_WAIT_MS = 60_000;
 
 export function skinsSlice(
   core: Pick<
@@ -37,6 +42,7 @@ export function skinsSlice(
     | "skinSaveCopy"
     | "skinNew"
     | "remove"
+    | "families"
   >,
   set: StoreApi<AppState>["setState"],
   get: () => AppState,
@@ -119,7 +125,11 @@ export function skinsSlice(
     openSkinPackage(pkg) {
       return core.skinOpen(pkg);
     },
-    checkSkin(manifest) {
+    async checkSkin(manifest) {
+      // a module being loaded (the family's, for a package of its model: `editSkin`) first, so the core that answers
+      // knows the phone the package fits
+      const until = Date.now() + MODULE_WAIT_MS;
+      while (get().dspBusy && Date.now() < until) await new Promise((ok) => setTimeout(ok, 50));
       return core.skinCheck(manifest);
     },
     saveSkin(id, manifest, more) {
@@ -133,6 +143,13 @@ export function skinsSlice(
         editing: draft === undefined ? { package: pkg, door } : { package: pkg, door, draft },
         route: door === "library" ? "skin-editor" : get().route,
       });
+      // a package of a model the page offers apart: its family's module, as the model's page loads it, so the
+      // editor's check knows the phone (today's modules do not hold it); not while a phone runs
+      const offered = core.families?.() ?? [];
+      const fits = get().skins?.packages.find((p) => p.id === pkg)?.fits ?? [];
+      const family = fits.map((d) => familyOfferedFor(d, offered)).find((f) => f !== null) ?? null;
+      const s = get();
+      if (family !== null && family !== s.family && !s.phone) void s.setFamily(family);
     },
     closeSkinEditor(kept) {
       const door = get().editing?.door;
