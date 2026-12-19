@@ -4,11 +4,11 @@
 //! written as Béziers, which the skin editor shows as a control polygon and reshapes as one (the fitter's splines are
 //! written so). A run is read off the ring, never marked: two neighbouring spans are of one B-spline when the control
 //! point read from the first (2·c₂ − c₁) is the one read from the next (2·c₁ − c₂), within [`TOLERANCE`]. The built-in
-//! packages hold 4,358 points inside runs over 598 outlines, the cutouts' holes among them. The fitter's outlines hold
-//! most: 2,655 points on the 7250i's, the 5140's, the 6220's, the 3220's and the 6610i's, and 496 on the 3100's blue
-//! front. The 1600's two looks hold 447 and 483, the 2300's 144, the 8310's two 35 and 70, the holes in the cutouts of
-//! the 3220's three fronts, the red 5140's and the 6220's two 25, and the 6020's two looks 0 and 3. Outlines drawn by
-//! hand, as the 6230's, have few such points or none, where neighbours happen to meet this condition.
+//! packages hold 4,884 points inside runs over 598 outlines, the cutouts' holes among them. The fitter's outlines hold
+//! most: 2,655 points on the 7250i's, the 5140's, the 6220's, the 3220's and the 6610i's. The 1600's two looks hold 547
+//! and 863, the 2300's 593, the 3100's blue front 94, the 8310's two 35 and 72, and the holes in the cutouts of the
+//! 3220's three fronts, the red 5140's and the 6220's two 25. Outlines drawn by hand, as the 6230's and the 6020's,
+//! have few such points or none, where neighbours happen to meet this condition.
 
 use ngfxe_skin::ring::{Ring, px2};
 
@@ -75,7 +75,7 @@ fn the_built_in_outlines_keep_their_spline_runs() {
     }
     assert!(outlines >= 598, "the built-in outlines: {outlines}");
     assert_eq!(
-        points, 4_358,
+        points, 4_884,
         "points inside uniform B-spline runs over {outlines} built-in outlines"
     );
 }
