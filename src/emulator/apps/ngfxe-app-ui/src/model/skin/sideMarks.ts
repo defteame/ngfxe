@@ -9,9 +9,12 @@
 //   midline to a few photo pixels — so the rocker's slant and the rim's stay — and shortened a little at its ends;
 // - **shown only near its key**: the pointer inside its hit area or within [[NEAR_PX]] CSS pixels of it, that key's
 //   mark alone (`nearestSide`), nothing elsewhere on the phone; a press and keyboard focus show it too (the CSS).
+//
+// Only a long, thin outline is marked so (`sideShaped`). A key named as a side key but round or squarish sits on the
+// phone's face (the Nokia 2300's power key) and is drawn as a face key: squeezed, it would leave a sliver across it.
 
 import type { SkinOutline } from "../../core/types";
-import { polygonOutline } from "./outline";
+import { outlineExtent, polygonOutline } from "./outline";
 
 /** How near the pointer must come to a side key for its mark to show, CSS pixels (within 12–16). */
 export const NEAR_PX = 14;
@@ -22,6 +25,21 @@ export const MARK_THICK = 5;
 
 /** The share of the hit area's length a mark keeps (the widening rounded its ends). */
 const MARK_LONG = 0.88;
+
+/** The least ratio of an outline's long side to its short side for a side mark. A side key on a photo is a rocker or a
+ *  rim, long and thin: the built-in skins' least is 1.71 (RH-20's pink volume rocker), most are 2 to 5. A key on the
+ *  face is about 1 (the Nokia 2300's round power key, 1.0 to 1.02). 1.5 lies between the two, with room on both
+ *  sides. */
+export const SIDE_ASPECT = 1.5;
+
+/** Whether an outline is long and thin enough for a side mark: its chord ring's box at least [[SIDE_ASPECT]] times as
+ *  long as it is wide, either way round. */
+export function sideShaped(outline: Pick<SkinOutline, "chords">): boolean {
+  const [x0, y0, x1, y1] = outlineExtent(outline);
+  const w = x1 - x0;
+  const h = y1 - y0;
+  return Math.max(w, h) >= SIDE_ASPECT * Math.min(w, h);
+}
 
 type Pt = [number, number];
 

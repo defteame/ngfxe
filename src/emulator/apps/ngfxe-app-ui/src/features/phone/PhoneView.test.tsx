@@ -1058,6 +1058,53 @@ describe("the photo", () => {
     expect(sideTip("voldown", [])).toBe("Volume down");
   });
 
+  it("shades a round key of a side key's name as a face key, named in its tooltip, with no side mark", async () => {
+    const h = await phone("dies/cd34-0200/r1/final.nor");
+    // the Nokia 2300's power key: round, on the face; the volume rocker long and thin beside it
+    act(() => {
+      const p = h.store.getState().phone;
+      if (!p) throw new Error("no phone");
+      const at = (n: string) => p.face.names.indexOf(n);
+      const skin = p.face.skins[0];
+      const view = skin?.views[0];
+      if (!skin || !view) throw new Error("no photo");
+      const keys: SkinView["keys"] = [
+        { key: at("volup"), outline: outlineOf({ rect: [44, 300, 24, 90] }) },
+        { key: at("power"), outline: outlineOf({ ellipse: [380, 62, 72, 72] }) },
+      ];
+      h.store.setState({
+        phone: {
+          ...p,
+          face: {
+            ...p.face,
+            skins: [{ ...skin, views: [{ ...view, keys: [...view.keys, ...keys] }] }, ...p.face.skins.slice(1)],
+          },
+        },
+      });
+    });
+    const hot = await screen.findByRole("group", { name: "The phone's keys on its picture" });
+    const power = await within(hot).findByRole("button", { name: "Power key" });
+    expect([...hot.querySelectorAll("[data-side]")].map((g) => g.getAttribute("data-key"))).toEqual(["volup"]);
+    // the face key's shade, edge and hit along its own outline, no mark squeezed out of it
+    expect(power).not.toHaveClass("hotSide");
+    expect([...power.children].map((c) => c.getAttribute("class"))).toEqual(["shade", "edge", "hit"]);
+    expect(power.querySelector(".sideMark")).toBeNull();
+    const rocker = within(hot).getByRole("button", { name: "Volume up" });
+    expect([...rocker.children].map((c) => c.getAttribute("class"))).toEqual(["hit", "sideMark"]);
+    // pressed as any key, and named with its shortcuts as a side key is
+    const press = vi.spyOn(h.core, "pressKey");
+    fireEvent.pointerDown(power, { button: 0, pointerId: 6 });
+    expect(power).toHaveAttribute("data-down");
+    fireEvent.pointerUp(power, { button: 0, pointerId: 6 });
+    const k = h.store.getState().phone?.face.names.indexOf("power");
+    expect(press.mock.calls).toEqual([
+      [k, true],
+      [k, false],
+    ]);
+    await userEvent.setup().hover(power);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(/^Power key/);
+  });
+
   it("stands the phone on its stage; on Screen light the stage's light follows the screen", async () => {
     // the screen as the page reads it back: its top half red, its bottom half black (the stage's sample, `ambient.ts`)
     vi.stubGlobal("OffscreenCanvas", undefined);

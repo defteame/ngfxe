@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 // The side keys' marks: a mark hugs its key — a few photo pixels across, inside the widened hit area, the slant kept —
-// and shows only near its key, that key alone.
+// and shows only near its key, that key alone; a key of a side key's name outlined round or squarish has none.
 
 import { describe, expect, it } from "vitest";
 
-import { outlineOf } from "../../core/mockOutlines";
+import { faceOutline, outlineOf } from "../../core/mockOutlines";
 import { outlineExtent } from "./outline";
-import { MARK_THICK, markOf, markPolygon, nearestSide, NEAR_PX, type Box } from "./sideMarks";
+import { MARK_THICK, markOf, markPolygon, nearestSide, NEAR_PX, SIDE_ASPECT, sideShaped, type Box } from "./sideMarks";
 
 // RH-20's skin's widened outlines (modules/ngfxe-assets/skins/rh-20/skin.json): the rocker's upper half, the power
 // key's rim
@@ -81,6 +81,42 @@ describe("a side key's mark", () => {
     expect(y1).toBeLessThanOrEqual(12.5 + 1e-9);
     // drawn as the polygon it is
     expect(markOf(outlineOf({ rect: [10, 10, 30, 100] })).d).toBe("M 22.5 16 L 27.5 16 L 27.5 104 L 22.5 104 Z");
+  });
+});
+
+describe("a key of a side key's name", () => {
+  it("is marked as a side key where its outline is long and thin, the rocker and the rim", () => {
+    expect(sideShaped(outlineOf({ polygon: VOLUP }))).toBe(true);
+    expect(sideShaped(outlineOf({ polygon: POWER }))).toBe(true);
+    expect(sideShaped(outlineOf({ ellipse: [0, 0, 100, 20] }))).toBe(true);
+  });
+
+  it("is a face key where its outline is round or squarish: the Nokia 2300's power key, before and after its fit", () => {
+    // modules/ngfxe-assets/skins/rm-4/skin.json: the C key's outline reflected (72.1 by 71.0), then a circle (72 by 72)
+    const reflected = faceOutline([
+      [577.22, 868.66, 33.68],
+      [506.68, 869.9, 31.79],
+      [508.34, 939.67, 33.85],
+      [578.78, 939.67, 36.57],
+    ]);
+    const circle = faceOutline([
+      [510, 870, 36],
+      [582, 870, 36],
+      [582, 942, 36],
+      [510, 942, 36],
+    ]);
+    expect(sideShaped(reflected)).toBe(false);
+    expect(sideShaped(circle)).toBe(false);
+    expect(sideShaped(outlineOf({ ellipse: [0, 0, 72, 72] }))).toBe(false);
+    expect(sideShaped(outlineOf({ rect: [0, 0, 40, 30], r: 6 }))).toBe(false);
+  });
+
+  it("is a side key from SIDE_ASPECT to one, either way round, and a face key short of it", () => {
+    expect(SIDE_ASPECT).toBe(1.5);
+    expect(sideShaped(outlineOf({ rect: [10, 10, 30, 45] }))).toBe(true);
+    expect(sideShaped(outlineOf({ rect: [10, 10, 45, 30] }))).toBe(true);
+    expect(sideShaped(outlineOf({ rect: [10, 10, 30, 44.9] }))).toBe(false);
+    expect(sideShaped(outlineOf({ rect: [10, 10, 44.9, 30] }))).toBe(false);
   });
 });
 

@@ -30,7 +30,8 @@
 // shape drawn (the highlight every skin shares, `Face.module.css`, `--hl-*`), never hit. The edge keys (volume rocker,
 // power key, where outlined) keep their widened outline as what is clicked and draw a mark hugging the key, shown only
 // while the pointer is near it (`../../../model/skin/sideMarks.ts`: one listener sets `data-near`, no render), with a
-// tooltip naming the key and its shortcut.
+// tooltip naming the key and its shortcut. A key of those names outlined round or squarish is on the face (the Nokia
+// 2300's power key): shaded as a face key is, with the same tooltip.
 //
 // A view's moves (a clamshell's hinge or lip, grabbed to change the pose) are drawn with the keys, shown under the
 // pointer and named for the pose they lead to; a click shows that pose (`shownPose`) and its views.
@@ -48,7 +49,7 @@ import type { Core, SkinCap, SkinOutline } from "../../../core/types";
 import { useApp, useAppStore, useCore } from "../../../store/context";
 import { keyTitle } from "../../../model/skin/keys";
 import { L, onItsSide } from "../../../model/skin/layout";
-import { markOf, nearestSide } from "../../../model/skin/sideMarks";
+import { markOf, nearestSide, sideShaped } from "../../../model/skin/sideMarks";
 import { outlineExtent } from "../../../model/skin/outline";
 import { Lcd, roundInPicture } from "./Lcd";
 import { ScreenCopy } from "./ScreenCopy";
@@ -199,8 +200,9 @@ function CapShade({ part }: { part: CapPart }) {
   );
 }
 
-/** A key on the picture: its outline, pressed and held as a drawn key; a side key (`tip` given) marked and named in a
- *  tooltip; a cap's key shaded along its cap. Rendered again only when it goes down or up. */
+/** A key on the picture: its outline, pressed and held as a drawn key; a side key (`side`) marked; a side key's name
+ *  (`tip` given) named in a tooltip, on the face too; a cap's key shaded along its cap. Rendered again only when it goes
+ *  down or up. */
 const Hot = memo(function Hot({
   core,
   ui,
@@ -210,6 +212,7 @@ const Hot = memo(function Hot({
   plug,
   outline,
   down,
+  side,
   tip,
   hidden,
   part,
@@ -223,6 +226,9 @@ const Hot = memo(function Hot({
   plug: boolean;
   outline: SkinOutline;
   down: boolean;
+  /** On the phone's edge (a side key's name and a long, thin outline, `sideShaped`): marked only near the pointer,
+   *  not shaded along its outline. */
+  side: boolean;
   tip: string | null;
   /** Exposed in another view of the scene: hidden from assistive technology here. */
   hidden: boolean;
@@ -231,17 +237,22 @@ const Hot = memo(function Hot({
 }) {
   const hot = (
     <g
-      className={tip === null ? styles.hot : `${styles.hot ?? ""} ${styles.hotSide ?? ""}`}
+      className={side ? `${styles.hot ?? ""} ${styles.hotSide ?? ""}` : styles.hot}
       role="button"
       aria-label={title}
       aria-pressed={down}
       aria-hidden={hidden ? true : undefined}
       data-key={name}
-      data-side={tip === null ? undefined : ""}
+      data-side={side ? "" : undefined}
       data-down={down ? "" : undefined}
       {...holdHandlers(core, ui, index, plug)}
     >
-      {tip === null ? (
+      {side ? (
+        <>
+          <Shape outline={outline} className={styles.hit} />
+          <Shape outline={markOf(outline)} className={styles.sideMark} />
+        </>
+      ) : (
         <>
           {part ? (
             <CapShade part={part} />
@@ -252,11 +263,6 @@ const Hot = memo(function Hot({
             </>
           )}
           <Shape outline={outline} className={styles.hit} />
-        </>
-      ) : (
-        <>
-          <Shape outline={outline} className={styles.hit} />
-          <Shape outline={markOf(outline)} className={styles.sideMark} />
         </>
       )}
     </g>
@@ -718,6 +724,7 @@ export function PhotoPhone({ presenter, scene, index, status }: ItemProps) {
                 plug={face.kinds[k.key] === "plug"}
                 outline={k.outline}
                 down={keyDown(status, k.key) || ui.held.has(k.key)}
+                side={SIDE_KEYS.has(name) && sideShaped(k.outline)}
                 tip={SIDE_KEYS.has(name) ? sideTip(name, bindings?.[name] ?? [], face) : null}
                 hidden={exposedIn(scene, k.key) !== index}
                 part={parts.get(k.key)}
