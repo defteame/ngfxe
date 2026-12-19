@@ -598,9 +598,48 @@ impl TikuNode {
         }
     }
 
+    /// A running program operation can finish at its next edge. The bound in `mcu_lead_step` ends the lead there.
+    /// Require each window to send data accesses to the device, so the lead stops before a status read, a command or
+    /// a table walk can reach the die. The MCU interpreter still fetches from the existing executable backing.
+    fn lead_during_program(&self, k: usize) -> bool {
+        use ngfxe_emu_bus::kind;
+        use ngfxe_part_mem::nor::die::{fault, mode, op, pend};
+
+        let f = &*self.fab;
+        let flash = &f.d.nor;
+        let die = &flash.nor;
+        if !f.levers.lead_program
+            || self.lead_dsp() != Some(k)
+            || die.op != op::PROGRAM
+            || die.mode != mode::ARRAY
+            || die.bank_modes != 0
+            || die.pending != pend::NONE
+            || die.unlock != 0
+            || die.fault != fault::NONE
+            || die.suspended
+            || die.op_failed
+            || die.busy_until <= f.cx.now
+            || die.next_edge(f.cx.now) != Some(die.busy_until)
+        {
+            return false;
+        }
+        let device = |id: ngfxe_emu_core::RegionId| {
+            f.view.region(id.0).is_some_and(|r| {
+                r.kind == kind::MMIO
+                    && r.dev == Some(flash.dev())
+                    && !r.writable
+                    && r.backing.is_some_and(|b| b.store == f.ids.nor)
+            })
+        };
+        let (main, alias) = flash.kinds();
+        main == kind::MMIO
+            && flash.region().is_some_and(device)
+            && flash.alias().is_none_or(|id| alias == kind::MMIO && device(id))
+    }
+
     /// Why a lead may not start at this step's top, by [`McuLeadStats::no`]'s index past the bound's; `None` where it may:
     /// the MCU runs and no interrupt is due to it (1), nothing waits at the step's end and no instrument looks at a step
-    /// (2), the NOR answers its array (3), the DSP is not behind the node's clock (4), which its run would take back
+    /// (2), the NOR answers its array or meets the program rule (3), the DSP is not behind the clock (4)
     /// (`run_dsp_to`). Stale lines were worked out at this top, as the MCU's run would first.
     fn lead_calm(&self, k: usize) -> Option<usize> {
         let (cpu, f) = (&*self.cpu, &*self.fab);
@@ -626,7 +665,7 @@ impl TikuNode {
         {
             return Some(2);
         }
-        if !f.d.nor.transparent() {
+        if !f.d.nor.transparent() && !self.lead_during_program(k) {
             return Some(3);
         }
         (self.dsp_step(k) < f.cx.now).then_some(4)

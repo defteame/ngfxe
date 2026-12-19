@@ -1018,6 +1018,135 @@ fn lead_same_switched(code: &[u32], programs: [&[u8]; 2], xlat: bool, extra: &[&
     [on, back, both]
 }
 
+/// Program the last bank while running code from the first. Each pass writes two words in RAM and then reads the
+/// busy sector. A read on or after the completion edge can retire the program.
+fn programming_node(both: bool) -> TikuNode {
+    use ngfxe_part_mem::nor::Cmdset;
+
+    let n = build([&[], &[]]);
+    let f = n.fab();
+    let flash = &f.d.nor;
+    let r = f.view.region(flash.region().unwrap().0).unwrap();
+    let mut a = Asm::default();
+    a.lit(6, sdram() + 0x1000)
+        .lit(7, r.base + r.size - 0x1000)
+        .lit(9, r.base + 0x0AAA)
+        .lit(10, r.base + 0x0554)
+        .lit(11, 0x0C30_5504)
+        .lit(12, 0x0C34_5504)
+        .lit(3, CTSI + 2)
+        .lit(4, if both { 0x0401 } else { 1 });
+    let command = |a: &mut Asm, rd: u32, byte: u32| {
+        a.op(0xE3A0_1000 | byte).op(0xE1C0_10B0 | rd << 16); // MOV r1, #byte then STRH r1, [rd]
+    };
+    if flash.nor.cfg.cmdset == Cmdset::Amd {
+        for (reg, byte) in [(9, 0xAA), (10, 0x55), (9, 0xA0)] {
+            command(&mut a, reg, byte);
+        }
+    } else {
+        command(&mut a, 7, 0x40);
+    }
+    command(&mut a, 7, 0x5A);
+    command(&mut a, 7, 0xFF);
+    a.op(0xE3A0_1B01).op(0xE1CB_10B0); // MOV r1, #0x400 then STRH r1, [r11]
+    if both {
+        a.op(0xE1CC_10B0);
+    }
+    a.op(0xE1C3_40B0) // STRH r4, [r3] releases the processors
+        .label("poll")
+        .op(0xE3A0_5010) // MOV r5, #16
+        .label("work")
+        .op(0xE596_2000) // LDR r2, [r6]
+        .op(0xE282_2001) // ADD r2, r2, #1
+        .op(0xE586_2000) // STR r2, [r6]
+        .op(0xE586_4004) // STR r4, [r6, #4]
+        .op(0xE255_5001) // SUBS r5, r5, #1
+        .b(0x1A, "work")
+        .op(0xE1D7_40B0) // LDRH r4, [r7]
+        .b(0xEA, "poll");
+    let mut c = Vec::new();
+    work(&mut c, 50);
+    again(&mut c);
+    let mut n = build_with(&a.done(), &[], [&c, &c]);
+    n.fab_mut().d.nor.nor.cfg.t_program = 5001;
+    assert!(n.set_speed(MCU_WAIT, false));
+    n
+}
+
+#[test]
+fn a_program_lead_keeps_the_flash_edge_and_the_ram_writes() {
+    use ngfxe_node_tiku::levers::MCU_LEAD_PROGRAM;
+    use ngfxe_part_mem::nor::die::op;
+    for (both, enabled, back, direct) in [
+        (false, true, false, false),
+        (false, true, true, false),
+        (false, true, false, true),
+        (false, false, false, false),
+        (true, true, false, false),
+    ] {
+        let mut slow = programming_node(both);
+        let mut fast = programming_node(both);
+        assert!(fast.set_speed(MCU_LEAD_PROGRAM, enabled));
+        assert!(fast.set_speed(MCU_LEAD_BACK, back));
+        assert!(fast.set_speed(MCU_LEAD_DIRECT_STEP, direct));
+        let mut lines = [Vec::new(), Vec::new()];
+        run(&mut slow, 2001, &mut lines[0]);
+        run_beside(&mut fast, 2001, &mut lines[1]);
+        let d = &slow.fab().d.nor.nor;
+        assert_eq!((d.op, d.n_program), (op::PROGRAM, 1));
+        let edge = d.busy_until;
+        assert!(edge > 2001);
+        let stats = fast.mcu_lead_stats();
+        assert_eq!(stats.steps > 0, enabled && !both, "{stats:?}");
+        assert_eq!(stats.xlat_runs, 0);
+        for p in [2001, edge - 1, edge, edge + 1, edge + 2001] {
+            run(&mut slow, p, &mut lines[0]);
+            run_beside(&mut fast, p, &mut lines[1]);
+            assert_eq!(lines[0], lines[1]);
+            for (want, got) in state(&mut slow).iter().zip(state(&mut fast)) {
+                assert!(*want == got, "section {} at {p}, back {back}, direct {direct}", want.0);
+            }
+        }
+        assert_eq!(fast.fab().d.nor.nor.op, op::NONE);
+        assert_eq!(fast.core().gpr(4), 0x5A);
+    }
+}
+
+#[test]
+fn a_program_lead_requires_a_stable_running_operation() {
+    use ngfxe_node_tiku::levers::MCU_LEAD_PROGRAM;
+    use ngfxe_part_mem::nor::die::{fault, mode, op, pend};
+    for case in [
+        "plain", "suspend", "failure", "fault", "unlock", "command", "status", "erase", "bank",
+    ] {
+        let mut n = programming_node(false);
+        let mut lines = Vec::new();
+        run_beside(&mut n, 2001, &mut lines);
+        let d = &mut n.fab_mut().d.nor.nor;
+        assert_eq!(d.op, op::PROGRAM);
+        match case {
+            "plain" => {}
+            "suspend" => d.suspended = true,
+            "failure" => d.op_failed = true,
+            "fault" => d.fault = fault::ERASE,
+            "unlock" => d.unlock = 1,
+            "command" => d.pending = pend::AMD_PROGRAM,
+            "status" => d.mode = mode::STATUS,
+            "erase" => d.op = op::ERASE,
+            "bank" => d.bank_modes = 1,
+            _ => unreachable!(),
+        }
+        assert!(n.set_speed(MCU_LEAD_PROGRAM, true));
+        let before = n.mcu_lead_stats();
+        run_beside(&mut n, 2401, &mut lines);
+        let after = n.mcu_lead_stats();
+        assert_eq!(after.steps > before.steps, case == "plain", "{case}: {after:?}");
+        if case != "plain" {
+            assert!(after.no[3] > before.no[3], "{case}");
+        }
+    }
+}
+
 /// A timer read or a trace write can stop a lead. Take the step that contains it in the usual order.
 #[test]
 fn a_refused_access_needs_no_second_lead() {
