@@ -24,6 +24,9 @@ pub mod dsp;
 // *Export phone instance*'s zip as an import knows one: both hosts', built natively for its tests too
 #[cfg(any(target_arch = "wasm32", feature = "native", test))]
 mod exported;
+// *Export flash image…*'s files (an image's NAND beside its NOR): both hosts' rule, built natively for its tests too
+#[cfg(any(target_arch = "wasm32", feature = "native", test))]
+mod image_export;
 // the browser's keeper's queue: the web core's alone, built natively for its tests
 #[cfg(any(target_arch = "wasm32", test))]
 mod keeper;

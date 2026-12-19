@@ -64,8 +64,8 @@ pub(super) enum In {
     Answered(Asked, Vec<PathBuf>, Option<u32>),
     /// *Export phone instance*'s zip written, or why not (its name, the path), and the request it answers.
     Exported(String, Result<PathBuf, String>, Option<u32>),
-    /// *Export image…*'s file written (where), or why not, and the request it answers.
-    ImageExported(String, Result<PathBuf, String>, Option<u32>),
+    /// *Export flash image…*'s files written (where, and the files beside it), or why not, and the request it answers.
+    ImageExported(String, Result<(PathBuf, Vec<PathBuf>), String>, Option<u32>),
     /// A memory card's file made for a phone, or why not.
     CardMade(Result<Vec<u8>, String>, Option<u32>),
     /// *Save card image…*'s file written, or why not.

@@ -37,7 +37,7 @@ import { keepDesignators } from "@ngfxe/ui-kit/components/designators";
 import { Callout, Progress, Spinner } from "@ngfxe/ui-kit/components/form";
 import { Empty } from "@ngfxe/ui-kit/components/empty";
 import { ActionList, ActionRow, RowIconButton } from "@ngfxe/ui-kit/components/list";
-import { Menu, MenuContent, MenuItem, MenuItemText, MenuTrigger } from "@ngfxe/ui-kit/components/menu";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ngfxe/ui-kit/components/menu";
 import { Tip } from "@ngfxe/ui-kit/components/tooltip";
 import { formatBytes, formatSize } from "@ngfxe/ui-kit/format";
 import type { ImageCard } from "../../core/types";
@@ -54,7 +54,7 @@ import { trialWords } from "../../model/library/variants";
 import { registryWords, updateWords } from "../../model/library/readyMadeWords";
 import { refusalWords } from "../../model/library/words";
 import { useShellLayout } from "../../shared/layout/ShellProvider";
-import { exportImageWords, exportNotYet } from "../../store/can";
+import { exportImageWords } from "../../store/can";
 import { useApp, useAppStore } from "../../store/context";
 import { revisionsOf } from "../../store/phones";
 import { imageSize } from "../../store/premade";
@@ -82,17 +82,7 @@ function KindBadge({ kind, tip }: { kind: ImageKind; tip?: string | null }) {
 const HIGHLIGHT_MS = 2400;
 
 /** A row of the list; `added`: the last import, where it brought or changed this row's image (null otherwise). */
-function ImageRow({
-  e,
-  product,
-  model,
-  added,
-}: {
-  e: ImageEntry;
-  product: string;
-  model: string;
-  added: object | null;
-}) {
+function ImageRow({ e, product, added }: { e: ImageEntry; product: string; added: object | null }) {
   const store = useAppStore();
   const act = store.getState;
   const ready = e.ready;
@@ -120,7 +110,6 @@ function ImageRow({
   // a kept image's NAND with it, where it came with it (the 6230's two flash memories)
   const size = kept !== null ? withMedia(kept, image) : (row?.size ?? image?.size ?? 0);
   const memories = image && here ? memoriesOf(image) : null;
-  const noFile = exportNotYet(product, model);
   const label = `${e.version}${e.date !== "" ? ` (${e.date})` : ""}${variant ? ` · ${variant.name}` : ""}${
     hwid !== "" ? ` · ${hwid}` : ""
   } · ${KINDS[e.kind]}`;
@@ -300,8 +289,8 @@ function ImageRow({
           </RowIconButton>
         </MenuTrigger>
         <MenuContent align="end" title={label}>
-          <MenuItem onSelect={save} item="export-image" disabled={noFile !== null}>
-            <SaveIcon /> {noFile === null ? exportWords : <MenuItemText title={exportWords} note={noFile} />}
+          <MenuItem onSelect={save} item="export-image">
+            <SaveIcon /> {exportWords}
           </MenuItem>
           <MenuItem variant="destructive" onSelect={remove} item="remove-image">
             <Trash2Icon /> {gone}…
@@ -310,16 +299,13 @@ function ImageRow({
       </Menu>
     ) : (
       <>
-        <Tip
-          tip={noFile === null ? exportWords : `${exportWords}: ${noFile.charAt(0).toLowerCase()}${noFile.slice(1)}`}
-        >
+        <Tip tip={exportWords}>
           <Button
             variant="ghost"
             size="icon-sm"
             aria-label={`Export flash image ${label}`}
-            aria-disabled={noFile !== null || undefined}
             data-export-image=""
-            onClick={noFile === null ? save : undefined}
+            onClick={save}
           >
             <SaveIcon />
           </Button>
@@ -405,7 +391,6 @@ export function Images({ product, model }: { product: string; model: string }) {
               key={e.id}
               e={e}
               product={product}
-              model={model}
               added={e.key !== null && last?.added.includes(e.key) === true ? last : null}
             />
           ))}

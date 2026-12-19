@@ -579,6 +579,24 @@ pub(super) fn try_download(w: &Shared, name: &str, bytes: &[u8], kind: &str) -> 
     true
 }
 
+/// [`try_download`] of several files answering one request (*Export flash image…*'s image and the NAND beside it), in
+/// order: every file is made first, then each posted, so none is handed over unless all are. Else the name of the first
+/// the browser makes no file of (the caller reports it in its own words).
+pub(super) fn try_downloads(w: &Shared, files: &[(String, Vec<u8>)], kind: &str) -> Result<(), String> {
+    let mut made = Vec::with_capacity(files.len());
+    for (name, bytes) in files {
+        made.push((name, blob_of(bytes, kind).ok_or_else(|| name.clone())?));
+    }
+    let (port, req) = {
+        let wb = w.borrow();
+        (wb.services.port.clone(), wb.serving)
+    };
+    for (name, b) in made {
+        post_req(&port, &Event::Download { name: name.clone() }, Some(&b), req);
+    }
+    Ok(())
+}
+
 /// [`try_download`] of a file whose bytes are `parts`, `Uint8Array`s one after another.
 pub(super) fn try_download_parts(w: &Shared, name: &str, parts: &Array, kind: &str) -> bool {
     let opts = web_sys::BlobPropertyBag::new();

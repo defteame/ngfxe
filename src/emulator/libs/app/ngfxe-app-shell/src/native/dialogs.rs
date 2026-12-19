@@ -62,8 +62,9 @@ impl Ask {
     #[must_use]
     pub fn of(what: PickFor, dir: Option<PathBuf>) -> Ask {
         let a = match what {
+            // a NAND beside its image (the 6230's `.nand`, as *Export flash image…* writes it) is picked with it
             PickFor::Images => Ask::new("Import flash images", Pick::Files)
-                .filter("Flash images", &["nor", "fls", "bin", "img"])
+                .filter("Flash images", &["nor", "nand", "fls", "bin", "img"])
                 .any(),
             PickFor::Folder => Ask::new("Import a folder", Pick::Folder),
             PickFor::Instance => Ask::new("Import phone instance", Pick::File)
@@ -223,7 +224,7 @@ mod tests {
     fn each_picker_asks_for_its_kind_with_its_filters() {
         let a = Ask::of(PickFor::Images, None);
         assert_eq!(a.pick, Pick::Files);
-        assert_eq!(a.filters[0].1, ["nor", "fls", "bin", "img"]);
+        assert_eq!(a.filters[0].1, ["nor", "nand", "fls", "bin", "img"]);
         assert_eq!(a.filters.last().map(|f| f.0.as_str()), Some("All files"));
         assert_eq!(Ask::of(PickFor::Folder, None).pick, Pick::Folder);
         // an exported instance's zip: a file, the zips first

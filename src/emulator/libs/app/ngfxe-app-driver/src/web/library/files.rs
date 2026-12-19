@@ -15,6 +15,7 @@ use super::power::snapshot_start;
 use super::scan::{refresh, row};
 use super::{NO_STORE, STAGE_MS, keeper_caught_up, not_answered, now_unix, store_of, wait_for_keeper, within};
 use crate::exported::{self, Taken};
+use crate::image_export;
 use crate::keeper_wait;
 use crate::web::phone_command;
 use crate::web::{Shared, answer, failed, files, notice};
@@ -733,37 +734,60 @@ pub(super) async fn export(w: &Shared, key: &str, history: bool) {
 }
 
 /// *Export flash image…*: a flash image's bytes as kept, downloaded under `name` (a die's own file name is `final.nor`
-/// whatever its firmware, so the page names it). Imported again, the file is an image like any other. Like *Export
-/// phone instance*, it never fails silently: its read is bounded ([`STAGE_MS`]), a download the browser cannot make is
-/// reported, and every ending with nothing exported says so ("...: nothing exported", the words the page's wait knows).
-/// With `snapshot`, the flash image of the phone `key` as that snapshot of it holds it.
+/// whatever its firmware, so the page names it), and each medium kept beside it (the 6230's NAND) downloaded after it
+/// under the same name with its own extension (`crate::image_export`). Imported again together, the files are an image
+/// like any other. Like *Export phone instance*, it never fails silently: each read is bounded ([`STAGE_MS`]), a
+/// download the browser cannot make is reported, and every ending with nothing exported says so ("...: nothing
+/// exported", the words the page's wait knows). Every file is read and made before the first is handed over, so an
+/// export that fails hands over none. With `snapshot`, the flash image of the phone `key` as that snapshot of it holds
+/// it, its NAND too.
 pub(super) async fn export_image(w: &Shared, key: &str, name: &str, snapshot: Option<&str>) {
     let Some(store) = store_of(w) else {
         failed(w, format!("Export flash image: {NO_STORE}: nothing exported"));
         return;
     };
-    let read = async {
-        match snapshot {
-            Some(file) => Box::pin(image_in(w, &store, key, file)).await.map(Some),
-            None => store.read(key).await,
-        }
+    let files = match snapshot {
+        Some(file) => match within(STAGE_MS, Box::pin(image_in(w, &store, key, file))).await {
+            Some(Ok(media)) => Ok(image_export::of_media(name, media)),
+            Some(Err(e)) => Err(e),
+            None => Err(not_answered(&format!("reading {key}"))),
+        },
+        None => Box::pin(kept_image(&store, key, name)).await,
     };
-    let why = match within(STAGE_MS, read).await {
-        Some(Ok(Some(b))) => {
-            if crate::web::try_download(w, name, &b, "application/octet-stream") {
-                return;
-            }
-            format!("the browser would not make a file of {name}")
-        }
-        Some(Ok(None)) => format!("{key} is not in this browser's storage"),
-        Some(Err(e)) => e,
-        None => not_answered(&format!("reading {key}")),
+    let why = match files {
+        Ok(files) => match crate::web::try_downloads(w, &files, "application/octet-stream") {
+            Ok(()) => return,
+            Err(refused) => format!("the browser would not make a file of {refused}"),
+        },
+        Err(why) => why,
     };
     failed(w, format!("Export flash image: {why}: nothing exported"));
 }
 
-/// The flash image the snapshot `file` of the phone `key` holds.
-async fn image_in(w: &Shared, store: &Store, key: &str, file: &str) -> Result<Vec<u8>, String> {
+/// The kept image `key`'s files for its export ([`export_image`]): the image under `name`, then each medium kept beside
+/// it under its name beside that one (none where it has none). Each read is bounded on its own ([`STAGE_MS`]), and one
+/// that does not answer is said by its file.
+async fn kept_image(store: &Store, key: &str, name: &str) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let image = match within(STAGE_MS, store.read(key)).await {
+        Some(Ok(Some(b))) => b,
+        Some(Ok(None)) => return Err(format!("{key} is not in this browser's storage")),
+        Some(Err(e)) => return Err(e),
+        None => return Err(not_answered(&format!("reading {key}"))),
+    };
+    let mut files = vec![(name.to_owned(), image)];
+    for (at, out) in image_export::beside_files(key, name) {
+        match within(STAGE_MS, store.read(&at)).await {
+            Some(Ok(Some(b))) => files.push((out, b)),
+            Some(Ok(None)) => {}
+            Some(Err(e)) => return Err(e),
+            None => return Err(not_answered(&format!("reading {at}"))),
+        }
+    }
+    Ok(files)
+}
+
+/// The phone's media as the snapshot `file` of the phone `key` holds them, its flash image first.
+async fn image_in(w: &Shared, store: &Store, key: &str, file: &str) -> Result<Vec<snapshot::Medium>, String> {
     let dir = crate::web::phones::folder_with(w, key, file)
         .ok_or_else(|| format!("{file} is not a snapshot of that phone"))?;
     keeper_caught_up(w).await;
@@ -773,7 +797,7 @@ async fn image_in(w: &Shared, store: &Store, key: &str, file: &str) -> Result<Ve
     let (_, laid) = snapshot_start(store, &dir, file, &image)
         .await
         .ok_or_else(|| NO_START_DIE.to_owned())?;
-    snapshot::flash(&bytes, &laid)
+    snapshot::media(&bytes, &laid)
 }
 
 /// A stored file's SHA-256 and size (the running phone's kept die read through its open handle: `store`'s owners).

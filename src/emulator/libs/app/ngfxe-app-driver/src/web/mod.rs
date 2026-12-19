@@ -73,7 +73,7 @@ pub use self::exports::{CoreHandle, factory_revision, machine_behaviour, main, s
 use self::host::{Services, with_phone};
 use self::live::{take_audio_port, to_phone};
 use self::probe::{ProbeRun, start_probe};
-use self::run::{display_blank, kick_keeper, phone_command, schedule, try_download, try_download_parts};
+use self::run::{display_blank, kick_keeper, phone_command, schedule, try_download, try_download_parts, try_downloads};
 use crate::driver::Phone;
 use ngfxe_app_shell::web::store::{Store, js_err};
 use ngfxe_app_shell::web::{files, set_timeout};

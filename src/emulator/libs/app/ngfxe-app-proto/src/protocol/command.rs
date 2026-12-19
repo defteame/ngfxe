@@ -456,8 +456,11 @@ pub enum Command {
         without_history: bool,
     },
     /// A flash image saved as a file (*Export flash image…*), its bytes as kept, under `name`: in a browser an
-    /// [`Event::Download`], on the desktop where its save dialog says ([`Event::Saved`]). The file imports again like
-    /// any image file. With `snapshot`, a phone's flash image as that snapshot of it holds it.
+    /// [`Event::Download`], on the desktop where its save dialog says ([`Event::Saved`]). A NAND kept beside the image
+    /// (the 6230's) goes out with it, beside it under the same name with its own extension (`RH-12 V 05.50.nand`): in a
+    /// browser a second download of the same request just after the first, on the desktop written beside the file. The
+    /// files import again like any image's, the NAND picked with its image. With `snapshot`, a phone's flash image as
+    /// that snapshot of it holds it, its NAND too.
     ExportImage {
         /// The image's key (as the library lists it); with `snapshot`, the phone's (an empty key: the running phone's).
         key: String,

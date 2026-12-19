@@ -61,6 +61,7 @@ use ngfxe_emu_session::snapshot;
 
 use super::{Core, In, Pace};
 use crate::exported::{self, Taken};
+use crate::image_export;
 use crate::native::blob_message;
 use ngfxe_app_shell::native::dialogs::Ask;
 
@@ -150,17 +151,51 @@ pub(in crate::native) enum ImageFrom {
 }
 
 impl ImageFrom {
-    /// Writes the image to `to`, whole or not at all.
-    fn write(&self, to: &Path) -> Result<(), String> {
-        match self {
-            ImageFrom::File(from) => folders::copy_atomic(from, to),
+    /// Writes the image to `to` and each medium kept beside it (the 6230's NAND) beside that, under the same name with
+    /// its own extension (`crate::image_export`): each file whole or not at all, the image's own last, so a failed
+    /// export leaves none (a medium written before a failure is taken away again). Returns the files written beside it.
+    fn write(&self, to: &Path) -> Result<Vec<PathBuf>, String> {
+        let name = to.display().to_string();
+        let mut beside = Vec::new();
+        let r = match self {
+            ImageFrom::File(from) => {
+                let at = from.display().to_string();
+                let mut media = image_export::beside_files(&at, &name)
+                    .map(|(from, to)| (PathBuf::from(from), PathBuf::from(to)))
+                    .filter(|(from, _)| from.is_file());
+                media
+                    .try_for_each(|(from, out)| {
+                        folders::copy_atomic(&from, &out)?;
+                        beside.push(out);
+                        Ok::<(), String>(())
+                    })
+                    .and_then(|()| folders::copy_atomic(from, to))
+            }
             ImageFrom::Snapshot { file, replays, image } => {
                 let bytes = std::fs::read(file).map_err(|e| format!("{}: {e}", file.display()))?;
                 let die = bytes.get(..snapshot::HEAD).and_then(snapshot::die_of);
                 let (_, laid) = die
                     .and_then(|die| start_die(replays, image, die, |_| true))
                     .ok_or_else(|| NO_START_DIE.to_owned())?;
-                folders::write_atomic(to, &snapshot::flash(&bytes, &laid)?)
+                let mut files = image_export::of_media(&name, snapshot::media(&bytes, &laid)?).into_iter();
+                let nor = files.next().map(|(_, b)| b).unwrap_or_default();
+                files
+                    .try_for_each(|(out, b)| {
+                        let out = PathBuf::from(out);
+                        folders::write_atomic(&out, &b)?;
+                        beside.push(out);
+                        Ok::<(), String>(())
+                    })
+                    .and_then(|()| folders::write_atomic(to, &nor))
+            }
+        };
+        match r {
+            Ok(()) => Ok(beside),
+            Err(e) => {
+                for out in &beside {
+                    let _ = std::fs::remove_file(out);
+                }
+                Err(e)
             }
         }
     }
@@ -1461,7 +1496,7 @@ impl Core {
         let spawned = std::thread::Builder::new()
             .name("ngfxe-export-image".to_owned())
             .spawn(move || {
-                let r = from.write(&to).map(|()| to);
+                let r = from.write(&to).map(|beside| (to, beside));
                 let _ = me.send(In::ImageExported(name, r, req));
             });
         if spawned.is_err() {
@@ -1469,11 +1504,11 @@ impl Core {
         }
     }
 
-    /// *Export image…*'s file written, or why not.
-    pub(super) fn image_exported(&mut self, name: String, r: Result<PathBuf, String>) {
+    /// *Export flash image…*'s files written (the image's, and those beside it), or why not.
+    pub(super) fn image_exported(&mut self, name: String, r: Result<(PathBuf, Vec<PathBuf>), String>) {
         match r {
-            Ok(p) => {
-                self.notice(Notice::info(format!("Exported: {} (the flash image)", p.display())));
+            Ok((p, beside)) => {
+                self.notice(Notice::info(image_words(&p, &beside)));
                 self.post(&Event::Saved {
                     name,
                     path: Some(p.display().to_string()),
@@ -1549,10 +1584,61 @@ impl Core {
     }
 }
 
+/// What *Export flash image…* wrote, said: the image's file, then the files beside it by name (the NAND, in the same
+/// folder).
+fn image_words(p: &Path, beside: &[PathBuf]) -> String {
+    let at = format!("Exported: {} (the flash image)", p.display());
+    if beside.is_empty() {
+        return at;
+    }
+    let names: Vec<String> = beside.iter().map(|b| name_of(b)).collect();
+    format!("{at} and {} beside it", names.join(", "))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use ngfxe_testkit::scratch::TempDir;
+
+    /// *Export flash image…* of an image with a NAND beside it (the 6230's): both files where the save dialog said, the
+    /// NAND beside the image's under its name, each as kept, and said; one with none, its one file; a failed export leaves
+    /// neither.
+    #[test]
+    fn an_image_goes_out_with_its_nand_beside_it_or_not_at_all() {
+        let scratch = TempDir::new("native-export-image").unwrap();
+        let d = scratch.path();
+        let (dies, out) = (d.join("dies").join("r3"), d.join("out"));
+        std::fs::create_dir_all(&dies).unwrap();
+        std::fs::write(dies.join("final.nor"), b"nor").unwrap();
+        std::fs::write(dies.join("final.nand"), b"nand").unwrap();
+        let to = out.join("RH-12 V 05.50.nor");
+        let beside = ImageFrom::File(dies.join("final.nor")).write(&to).unwrap();
+        assert_eq!(beside, [out.join("RH-12 V 05.50.nand")]);
+        assert_eq!(std::fs::read(&to).unwrap(), b"nor");
+        assert_eq!(std::fs::read(&beside[0]).unwrap(), b"nand");
+        assert_eq!(
+            image_words(&to, &beside),
+            format!(
+                "Exported: {} (the flash image) and RH-12 V 05.50.nand beside it",
+                to.display()
+            )
+        );
+        // one of one flash memory: its file alone, said as before
+        std::fs::write(d.join("upp.nor"), b"upp").unwrap();
+        let one = out.join("RH-20 V 04.08.nor");
+        let beside = ImageFrom::File(d.join("upp.nor")).write(&one).unwrap();
+        assert!(beside.is_empty());
+        assert!(!out.join("RH-20 V 04.08.nand").exists());
+        assert_eq!(
+            image_words(&one, &beside),
+            format!("Exported: {} (the flash image)", one.display())
+        );
+        // the image's file cannot be written (a folder of that name is there): its NAND not left behind
+        let blocked = out.join("Blocked.nor");
+        std::fs::create_dir_all(blocked.join("inside")).unwrap();
+        assert!(ImageFrom::File(dies.join("final.nor")).write(&blocked).is_err());
+        assert!(!out.join("Blocked.nand").exists());
+    }
 
     #[test]
     fn a_drop_goes_by_what_it_holds() {

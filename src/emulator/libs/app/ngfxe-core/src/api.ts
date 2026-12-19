@@ -439,8 +439,10 @@ export interface NgfxeCore {
    *  its snapshots and replay logs, which keep files the person deleted since. */
   exportPhone(key: string, options?: { history?: boolean }): Promise<DownloadEvent | SavedEvent>;
   /** A flash image's file as kept, named `name` (*Export flash image…*): a `download`, or written where the host's
-   *  save dialog says (`saved`). With `snapshot`, one of the phone `key`'s (`""`: the running phone's): its flash image as
-   *  that snapshot holds it. */
+   *  save dialog says (`saved`). An image with a NAND kept beside it (the 6230's) has it go out too, beside the image
+   *  under the same name with its own extension (`RH-12 V 05.50.nand`): a second `download` just after the answer, or
+   *  written beside the image's file. With `snapshot`, one of the phone `key`'s (`""`: the running phone's): its flash
+   *  image as that snapshot holds it, its NAND too. */
   exportImage(key: string, name: string, snapshot?: string): Promise<DownloadEvent | SavedEvent>;
   /** A copy of the running phone's sound kept whole (`sound-lle-…wav`), written where the host's save dialog says, the
    *  Downloads folder and its name proposed (`host_dialogs`): `saved`, a null path when cancelled. A browser's page

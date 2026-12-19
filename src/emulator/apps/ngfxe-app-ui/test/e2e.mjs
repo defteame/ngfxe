@@ -64,7 +64,9 @@
 //   card-export  (--card-zip, --card-file, --card-out) a phone's zip with a memory card, the card taken out before and a
 //            snapshot comes in, its card listed in Phone content with how full it is, and all three go out again in its
 //            export (`./card-export.mjs`)
-//   export-image  the image's file saved as kept and imported again: the same bytes, so the image kept, said so
+//   export-image  the image's file saved as kept and imported again: the same bytes, so the image kept, said so; with a
+//            6230's die (its final.nand beside it, the page at `?flag.models.early=on`) its NAND saved beside it too,
+//            both files taken in on a fresh page and a phone of them started, and a snapshot's flash image the same way
 //   storage  Settings › Storage… with the die imported and a phone made: each kind's size, no leftovers; Clear all
 //            data, asked first, loads the page again with nothing kept (`test_storage`)
 //   export   Export phone: a zip of media/upp.nor (16 MiB) and rtc.txt; the instance deleted, the zip imported by
@@ -226,6 +228,7 @@ import {
   modelView,
   otherShape,
   overlayWords,
+  phoneMenu,
   powerOn,
   pressFor,
   pressPhone,
@@ -1363,9 +1366,14 @@ async function test_export() {
 
 /** `export-image`: the die imported, its row's file saved (a download of its bytes as kept) and imported again: the
  *  same bytes, so the image already kept (its SHA-256 in storage), said plainly and counted as no new image, still
- *  listed as Imported. */
+ *  listed as Imported. A die with a NAND beside it (a 6230's `final.nand`, on a page that offers its family): its NAND
+ *  saved too, a download of its own beside the image's under the same name, as kept, and taken with it again
+ *  (`exportedTiku`: both files on a fresh page, and a snapshot's flash image likewise). */
 async function test_export_image() {
-  const { b, p, errors } = await page();
+  const nand = join(dirname(die), "final.nand");
+  const two = existsSync(nand);
+  const early = withQuery(url, "flag.models.early", "on");
+  const { b, p, errors } = await page(two ? { at: early } : {});
   const dl = await downloads(b);
   try {
     const made = await importDie(p);
@@ -1382,14 +1390,16 @@ async function test_export_image() {
       { taken: (s) => JSON.stringify(s?.downloads) !== handed || null, refusal: true, once: true },
     );
     const file = await dl.wait(".nor");
+    const nandFile = two ? await dl.wait(".nand") : null;
     const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
     const exported = sha(readFileSync(file));
     const original = sha(readFileSync(die));
-    // the file uploaded again: the same bytes, so the image already kept, said plainly and counted as none
+    // the file uploaded again (with its NAND): the same bytes, so the image already kept, said plainly and counted as
+    // none
     const was = await state(p);
     const before = was.firmwareImages.map((i) => i.key);
     const reported = JSON.stringify(was.report);
-    await p.setFiles("ngfxe_open", [file]);
+    await p.setFiles("ngfxe_open", nandFile ? [file, nandFile] : [file]);
     const again = await until(
       async () => {
         const s = await state(p);
@@ -1416,12 +1426,19 @@ async function test_export_image() {
       15000,
       "its row",
     );
+    const note = `${basename(file)} was already imported${nandFile ? "; its NAND was added" : ""}`;
     const checks = {
       exported_as_kept: exported === original,
       named_after_its_firmware: /^[A-Z0-9-]+ V [\w.]+.*\.nor$/.test(basename(file)),
+      // a NAND beside the image: its own file, as kept, under the image's name with its own extension
+      nand_beside_it:
+        !two ||
+        (nandFile !== null &&
+          basename(nandFile) === basename(file).replace(/\.nor$/, ".nand") &&
+          sha(readFileSync(nandFile)) === sha(readFileSync(nand))),
       taken_as_the_one_kept:
         again.report.images === 0 &&
-        JSON.stringify(again.report.notes) === JSON.stringify([`${basename(file)} was already imported`]) &&
+        JSON.stringify(again.report.notes) === JSON.stringify([note]) &&
         again.firmwareImages.every((i) => before.includes(i.key)),
       back_as_an_image:
         back !== undefined &&
@@ -1432,18 +1449,113 @@ async function test_export_image() {
       listed_as_imported: row.kind === "imported",
       no_errors: errors.length === 0,
     };
+    // both files on a fresh page, and a snapshot's flash image the same way
+    const trips = two ? await exportedTiku(p, dl, made, { file, nandFile, early }) : [];
     return {
-      ok: Object.values(checks).every(Boolean),
+      ok: Object.values(checks).every(Boolean) && trips.every((t) => t.ok),
       checks,
       file: basename(file),
+      nand: nandFile && basename(nandFile),
       report: again.report,
       row,
+      trips,
       errors,
     };
   } finally {
     await b.close();
     dl.remove();
   }
+}
+
+/** A 6230's exported files brought back (`export-image` with its NAND): the image's two files imported together on a
+ *  fresh page (the family's module loads) are the 6230's image again, its NOR and its NAND each the same bytes as
+ *  exported, and a phone made of it starts and runs. Then the phone `made` of the die on `p` is started, a snapshot
+ *  saved and the phone stopped; the snapshot's *Export flash image* (its ⋯ in the phone's Snapshots) saves its NOR and
+ *  its NAND beside it under the snapshot's name, which a fresh page takes in, and starts, the same way. */
+async function exportedTiku(p, dl, made, { file, nandFile, early }) {
+  const sha = (bytes) => createHash("sha256").update(bytes).digest("hex");
+  /** The files picked on a fresh page: the image they make, its two files as kept, a phone made of it run. */
+  const fresh = async (how, nor, nandAt) => {
+    const { b: fb, p: fp, errors } = await page({ at: early });
+    try {
+      await fp.setFiles("ngfxe_open", [nor, nandAt]);
+      const s = await reportIn(fp, `the import's report (${how})`);
+      const image = s.firmwareImages.find((i) => i.product === made.image.product && i.why === null) ?? null;
+      const keptNor = image ? await fp.eval(`window.__ngfxe.hash(${JSON.stringify(image.key)})`) : null;
+      const nandKey = image ? image.key.replace(/\.[^./]*$/, ".nand") : null;
+      const keptNand = nandKey ? await fp.eval(`window.__ngfxe.hash(${JSON.stringify(nandKey)})`) : null;
+      const phone = image ? await makePhone(fp, image) : null;
+      const run = phone
+        ? await powerOn(fp, 2_000_000, phone.name).then(
+            (r) => ({ state: r.phone.state, steps: r.phone.steps }),
+            (e) => ({ why: e.message }),
+          )
+        : { why: "no image listed" };
+      const checks = {
+        one_image_with_its_nand:
+          s.report.images === 1 && s.report.media === 1 && (s.report.left_out ?? []).length === 0,
+        the_6230_s: image !== null,
+        nor_as_exported: keptNor?.sha256 === sha(readFileSync(nor)),
+        nand_as_exported: keptNand?.sha256 === sha(readFileSync(nandAt)),
+        starts_and_runs: run.state === "running",
+        no_errors: errors.length === 0,
+      };
+      return {
+        how,
+        ok: Object.values(checks).every(Boolean),
+        checks,
+        image: image?.key ?? null,
+        run,
+        report: s.report,
+        errors,
+      };
+    } finally {
+      await fb.close();
+    }
+  };
+  const trips = [await fresh("the image's two files on a fresh page", file, nandFile)];
+  // a snapshot of the phone made of the die, its flash image exported from the snapshot's menu
+  const snapped = await (async () => {
+    await powerOn(p, 2_000_000, made.name);
+    await click(p, '[role="menuitem"]', "Emulator");
+    await click(p, '[role="menuitem"]', "Save snapshot");
+    await handed(p, ".snap");
+    await stop(p);
+    await until(
+      async () => {
+        const s = await state(p);
+        return s?.closing === false ? s : null;
+      },
+      150000,
+      "the stopped phone's files written",
+    );
+    await phoneMenu(p, made.name, "Snapshots");
+    const opener = '[role="dialog"] button[aria-label^="Actions for "]';
+    await until(() => p.eval(`!!document.querySelector(${JSON.stringify(opener)}) || null`), 30000, "a snapshot's ⋯");
+    const at = await settledCentre(p, opener, "");
+    await p.click(at.x, at.y);
+    await until(
+      () => p.eval(`!!document.querySelector('[role="menu"] [data-item="export-image"]') || null`),
+      10000,
+      "the snapshot's Export flash image",
+    );
+    const item = await settledCentre(p, '[role="menu"] [data-item="export-image"]', "");
+    await p.click(item.x, item.y);
+    const nor = await dl.wait(".nor");
+    const nandAt = await dl.wait(".nand");
+    return { nor, nandAt };
+  })();
+  const sizeOf = (f) => readFileSync(f).length;
+  const trip = await fresh("a snapshot's flash image on a fresh page", snapped.nor, snapped.nandAt);
+  const named = basename(snapped.nandAt) === basename(snapped.nor).replace(/\.nor$/, ".nand");
+  const whole = sizeOf(snapped.nor) === sizeOf(file) && sizeOf(snapped.nandAt) === sizeOf(nandFile);
+  trips.push({
+    ...trip,
+    ok: trip.ok && named && whole,
+    checks: { ...trip.checks, named_as_its_image: named, both_whole: whole },
+    files: [basename(snapped.nor), basename(snapped.nandAt)],
+  });
+  return trips;
 }
 
 /** Settings › Storage…: the die imported and a phone made of it, the dialog's rows (the flash image a die's size, the

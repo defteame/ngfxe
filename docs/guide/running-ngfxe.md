@@ -128,11 +128,11 @@ firmware*, then those *Imported*. On an image:
 |---|---|
 | *Start* | starts a new phone instance from the image |
 | *Download and start* | downloads the image first, checked byte for byte. × cancels, and a later try resumes |
-| *Export flash image* | saves the image as a file |
+| *Export flash image* | saves the image as a file. The 6230's image is two files, its NOR and its NAND, with one name (`.nor` and `.nand`): import both together |
 | *Remove*, or *Delete* for an imported image | takes the image away. A phone instance made from it needs it only until its first run |
 
 A snapshot's ⋯ menu has *Export flash image* too. There it saves the phone's flash memory as it was when the snapshot
-was taken (`ngfxe snapshot media` on the command line).
+was taken, the 6230's NAND beside it (`ngfxe snapshot media` on the command line).
 
 A version reads as its build's card spells it (*V 04.07*). Where the phone spells it another way (*V a4.07*), the
 version's tooltip says so.

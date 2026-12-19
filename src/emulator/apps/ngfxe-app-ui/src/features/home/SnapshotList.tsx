@@ -40,11 +40,11 @@ import {
 } from "@ngfxe/ui-kit/components/empty";
 import { Input } from "@ngfxe/ui-kit/components/form";
 import { ActionList, ActionRow, RowIconButton, RowWords } from "@ngfxe/ui-kit/components/list";
-import { Menu, MenuContent, MenuItem, MenuItemText, MenuTrigger } from "@ngfxe/ui-kit/components/menu";
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "@ngfxe/ui-kit/components/menu";
 import { formatBytes, formatSize } from "@ngfxe/ui-kit/format";
 import { useOpenerFocus } from "@ngfxe/ui-kit/opener-focus";
 import type { SnapshotInfo } from "../../core/types";
-import { exportImageWords, exportNotYet } from "../../store/can";
+import { exportImageWords } from "../../store/can";
 import { useApp, useAppStore } from "../../store/context";
 import { cardOf } from "../../store/phones";
 import { moment, snapshotName } from "../../model/library/words";
@@ -108,10 +108,6 @@ function Row({ phone, s, running }: { phone: string; s: SnapshotInfo; running: b
   const name = snapshotName(s);
   const act = store.getState;
   const exportWords = useApp(exportImageWords);
-  const noFile = useApp((x) => {
-    const card = cardOf(x, phone);
-    return card === undefined ? null : exportNotYet(card.product, card.model);
-  });
   // the time where the name is not already it (the rewind capture has its own words)
   const named = s.name !== "" || s.rewind;
   const size = <span title={formatBytes(s.size)}>{formatSize(s.size)}</span>;
@@ -195,12 +191,11 @@ function Row({ phone, s, running }: { phone: string; s: SnapshotInfo; running: b
             )}
             <MenuItem
               item="export-image"
-              disabled={noFile !== null}
               onSelect={() => {
                 void act().exportSnapshotImage(phone, s);
               }}
             >
-              <SaveIcon /> {noFile === null ? exportWords : <MenuItemText title={exportWords} note={noFile} />}
+              <SaveIcon /> {exportWords}
             </MenuItem>
             <MenuItem
               variant="destructive"

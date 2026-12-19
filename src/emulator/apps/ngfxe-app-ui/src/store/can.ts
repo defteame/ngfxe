@@ -5,7 +5,7 @@
 
 import type { Capability, CoreInfo, Face, Library, PhoneCard } from "../core/types";
 import { isEarly } from "../model/library/families";
-import { modelName, notYet } from "../model/library/models";
+import { modelName } from "../model/library/models";
 import type { ContentState } from "./state";
 
 /** Whether the core's host has said it can do `cap` (false until it has). */
@@ -16,12 +16,6 @@ export function hostCan(s: { info: CoreInfo | null }, cap: Capability): boolean 
 /** *Export flash image*'s words: the host's picker asks where the file goes, and they say so. */
 export function exportImageWords(s: { info: CoreInfo | null }): string {
   return hostCan(s, "host_files") ? "Export flash image…" : "Export flash image";
-}
-
-/** Why no flash image of `product` (`model`: its name) is exported yet, else null: a file holds one flash memory, and the
- *  models still being brought up have two. *Export phone instance…* has both. */
-export function exportNotYet(product: string, model: string): string | null {
-  return isEarly(product) ? notYet(modelName(model, product)) : null;
 }
 
 /** Whether the running phone keeps files: one without a file system has its lists alone (its face's `abilities`). */

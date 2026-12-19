@@ -1115,6 +1115,42 @@ describe("the client", () => {
     }
   });
 
+  it("saves an image's NAND beside it, as a download of its own after the answer; a given-up one drops both, said once", async () => {
+    const { fake, core } = await started();
+    const downloads: string[] = [];
+    const notices: string[] = [];
+    core.on("download", (d) => downloads.push(d.name));
+    core.on("notice", (n) => notices.push(n.text));
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      // both files go to the page, the answer the image's own
+      const p = core.exportImage("dies/rh12-v0550/r3/final.nor", "RH-12 V 05.50.nor");
+      const a = await fake.next("export_image");
+      fake.answer(a, { type: "download", name: "RH-12 V 05.50.nor" }, new Blob(["nor"]));
+      fake.answer(a, { type: "download", name: "RH-12 V 05.50.nand" }, new Blob(["nand"]));
+      expect((await p).name).toBe("RH-12 V 05.50.nor");
+      // given up: its image and its NAND, late, neither saved, said once
+      const q = core.exportImage("images/b.nor", "RH-12 V 05.50 b.nor");
+      const refused = expect(q).rejects.toThrow("Export flash image: no file came in 90 s: nothing exported");
+      const b = await fake.next("export_image");
+      await vi.advanceTimersByTimeAsync(90_000);
+      await refused;
+      fake.answer(b, { type: "download", name: "RH-12 V 05.50 b.nor" }, new Blob(["late"]));
+      fake.answer(b, { type: "download", name: "RH-12 V 05.50 b.nand" }, new Blob(["late"]));
+      // the next export its own file alone (every message before its answer has come by then)
+      const r = core.exportImage("images/c.nor", "AB-12 V 03.00.nor");
+      const c = await fake.next("export_image");
+      fake.answer(c, { type: "download", name: "AB-12 V 03.00.nor" }, new Blob(["nor"]));
+      expect((await r).name).toBe("AB-12 V 03.00.nor");
+      expect(downloads).toEqual(["RH-12 V 05.50.nor", "RH-12 V 05.50.nand", "AB-12 V 03.00.nor"]);
+      expect(notices).toEqual([
+        "Export flash image: RH-12 V 05.50 b.nor arrived too late and was not saved: export again",
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("waits as long as the person takes on a host with its own save dialog", async () => {
     const { fake, core } = await started(undefined, ["host_dialogs"]);
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });

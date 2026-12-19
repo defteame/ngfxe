@@ -157,7 +157,8 @@ export const BRIDGE_LINKS = "bridge";
 
 /** How long an export whose file is a download waits for the core, ms: a backstop for a core that died or went silent.
  *  The core bounds each stage itself (its keeper wait 30 s, then a stage over its 30 s: 60 s; *Export flash image*'s
- *  one read 30 s) and names the stage that did not answer, so its words come first. 30 s more covers slow lookups, and
+ *  reads 30 s each, the image's and the NAND's beside it: 60 s) and names the stage that did not answer, so its words
+ *  come first. 30 s more covers slow lookups, and
  *  the page still gives up 30 s before a scene's 120 s wait for the zip ends. A given-up export stays given up
  *  (`abandoned`). */
 const EXPORT_SILENT_MS = 90_000;
@@ -200,9 +201,10 @@ export class Client implements NgfxeCore {
    *  they go in the order asked whatever their files' sizes. */
   private bringing: Promise<unknown> = Promise.resolve();
   /** Exports given up (`EXPORT_SILENT_MS`) whose answer has not come, by request id, with their message prefix
-   *  ("Export", "Export flash image"). A late file is never saved, only reported once; late failure words are shown as
-   *  they come (the person was told nothing was exported). */
-  private readonly abandoned = new Map<number, string>();
+   *  ("Export", "Export flash image") and whether a late file was reported. A late file is never saved, and reported
+   *  once: an image's NAND that comes after it is dropped unsaid. Late failure words are shown as they come (the person
+   *  was told nothing was exported). Kept until the id is given again. */
+  private readonly abandoned = new Map<number, { prefix: string; told: boolean }>();
   private readonly held = new Held();
   /** The running phone's pace as the page asked for it, held until the core's statuses agree (./pace.ts). */
   private pace = new Pace();
@@ -381,6 +383,8 @@ export class Client implements NgfxeCore {
   private ask(command: Command, take: Take, o: AskOptions = {}): number {
     this.lastReq = this.lastReq >= LAYER_REQS - 1 ? 1 : this.lastReq + 1;
     const req = this.lastReq;
+    // an id given again: what a given-up request of the same id left is not this one's
+    this.abandoned.delete(req);
     if (this.dead !== null) {
       take({ type: "failed", message: this.dead }, null);
       return req;
@@ -486,15 +490,18 @@ export class Client implements NgfxeCore {
         }
         break;
       case "download": {
-        // a given-up export's file arriving after all: not saved, reported once with its export's prefix (`abandoned`)
+        // a given-up export's file arriving after all: not saved, reported once with its export's prefix, and any file
+        // of it after that (an image's NAND) dropped unsaid (`abandoned`)
         const late = req === null ? undefined : this.abandoned.get(req);
-        if (req !== null && late !== undefined) {
-          this.abandoned.delete(req);
-          this.events.emit("notice", {
-            type: "notice",
-            text: `${late}: ${e.name} arrived too late and was not saved: export again`,
-            error: true,
-          });
+        if (late !== undefined) {
+          if (!late.told) {
+            late.told = true;
+            this.events.emit("notice", {
+              type: "notice",
+              text: `${late.prefix}: ${e.name} arrived too late and was not saved: export again`,
+              error: true,
+            });
+          }
           return;
         }
         // the file travels with the message (`blob`): a message without it is refused in words (its request too), never
@@ -682,7 +689,7 @@ export class Client implements NgfxeCore {
       if (!this.capabilities.includes("host_dialogs") && this.pending.has(req)) {
         silent = setTimeout(() => {
           this.pending.delete(req);
-          this.abandoned.set(req, "Export");
+          this.abandoned.set(req, { prefix: "Export", told: false });
           fail(new Error(`Export: no zip came in ${String(EXPORT_SILENT_MS / 1000)} s: nothing exported`));
         }, EXPORT_SILENT_MS);
       }
@@ -692,7 +699,8 @@ export class Client implements NgfxeCore {
   exportImage(key: string, name: string, snapshot?: string): Promise<DownloadEvent | SavedEvent> {
     return new Promise<DownloadEvent | SavedEvent>((ok, fail) => {
       let silent: ReturnType<typeof setTimeout> | undefined;
-      // its answer: the file (a download, or written where a host's own save dialog said), or its failure
+      // its answer: the file (a download, or written where a host's own save dialog said), or its failure; an image's
+      // NAND comes as a download of its own just after the answer, which the page saves as it saves any
       const of = snapshot === undefined ? {} : { snapshot };
       const req = this.ask({ type: "export_image", key, name, ...of }, (e, blob) => {
         if (e.type === "download" && blob !== null) ok({ ...e, blob });
@@ -707,7 +715,7 @@ export class Client implements NgfxeCore {
       if (!this.capabilities.includes("host_dialogs") && this.pending.has(req)) {
         silent = setTimeout(() => {
           this.pending.delete(req);
-          this.abandoned.set(req, "Export flash image");
+          this.abandoned.set(req, { prefix: "Export flash image", told: false });
           fail(new Error(`Export flash image: no file came in ${String(EXPORT_SILENT_MS / 1000)} s: nothing exported`));
         }, EXPORT_SILENT_MS);
       }

@@ -120,7 +120,7 @@ describe("a phone still being brought up", () => {
     expect(screen.getByText(`ngfxe can't show the ${MODEL}'s content yet.`)).toBeTruthy();
   });
 
-  it("exports no flash image yet, and says what an imported one holds", async () => {
+  it("exports its flash image as any phone's, from its row: the core sends its NAND beside it", async () => {
     const h = await started({ tickMs: 20 });
     const { library } = h.store.getState();
     const image = library?.images.find((i) => i.why == null);
@@ -128,15 +128,50 @@ describe("a phone still being brought up", () => {
     renderIn(h, <App />);
     const exported = vi.spyOn(h.core, "exportImage");
     act(() => {
-      const images = [{ ...image, product: PRODUCT, model: `${MODEL} (${PRODUCT})` }];
+      const images = [{ ...image, product: PRODUCT, model: `${MODEL} (${PRODUCT})`, media: 8_000_000 }];
       h.store.setState({ library: { ...library, images } });
       h.store.getState().openModel(PRODUCT);
     });
     const save = await screen.findByRole("button", { name: /^Export flash image/ });
-    expect(save).toHaveAttribute("aria-disabled", "true");
+    expect(save).not.toHaveAttribute("aria-disabled");
     await userEvent.setup().click(save);
-    expect(exported).not.toHaveBeenCalled();
+    // one command, the file named after the 6230 and its firmware; its NAND goes out beside it under the same name
+    await waitFor(() => {
+      expect(exported).toHaveBeenCalledTimes(1);
+    });
+    const [key, name, snapshot] = exported.mock.calls[0] ?? [];
+    expect([key, snapshot]).toEqual([image.key, undefined]);
+    expect(name).toMatch(new RegExp(`^${PRODUCT} .+\\.nor$`));
     expect(screen.getByText(/^Both of its flash memories/)).toBeInTheDocument();
+  });
+
+  it("exports a snapshot's flash image of one of its phones, from the snapshot's menu", async () => {
+    const h = await started({ tickMs: 20 });
+    const { library } = h.store.getState();
+    const card = library?.phones.find((p) => p.key === "phone:everyday");
+    if (!library || !card) throw new Error("no such phone");
+    renderIn(h, <App />);
+    const exported = vi.spyOn(h.core, "exportImage");
+    act(() => {
+      const phones = library.phones.map((p) =>
+        p === card ? { ...p, product: PRODUCT, model: `${MODEL} (${PRODUCT})` } : p,
+      );
+      h.store.setState({ library: { ...library, phones } });
+    });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: `Actions for ${card.name}` }));
+    await user.click(await screen.findByRole("menuitem", { name: /Snapshots/ }));
+    const sheet = await screen.findByRole("dialog", { name: `Snapshots of ${card.name}` });
+    await user.click(await within(sheet).findByRole("button", { name: "Actions for Before the update" }));
+    const item = await screen.findByRole("menuitem", { name: "Export flash image" });
+    expect(item.getAttribute("aria-disabled") ?? item.getAttribute("data-disabled")).toBeNull();
+    await user.click(item);
+    await waitFor(() => {
+      expect(exported).toHaveBeenCalledTimes(1);
+    });
+    const [key, name, snapshot] = exported.mock.calls[0] ?? [];
+    expect([key, name]).toEqual([card.key, `${card.name} Before the update.nor`]);
+    expect(snapshot).toEqual(expect.any(String));
   });
 
   it("says what its last import kept: the NOR alone, or both of its flash memories", async () => {

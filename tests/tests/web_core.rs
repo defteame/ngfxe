@@ -1206,6 +1206,77 @@ fn an_image_export_never_hangs_whatever_stage_the_storage_holds_back() {
     }
 }
 
+/// A 6230's flash image goes out with its NAND, or not at all (`export-image-bounds.ts --nand`, the TIKU family's module
+/// holding the die and the NAND beside it, picked together): both files come as kept, the NAND named as the image with
+/// its own extension and the answer the image's; with the NAND's read held back, or the file refused (`Blob`), it ends
+/// with one error naming the stage (the NAND's file, read within 30 s) and no file at all, and the core answers the next
+/// request.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_6230_image_goes_out_with_its_nand_or_not_at_all() {
+    let test = "web_core::a_6230_image_goes_out_with_its_nand_or_not_at_all";
+    let Some(die) = ngfxe_tests::die_or_skip(test, "rh12-v0550") else {
+        return;
+    };
+    let nand = die.with_file_name("final.nand");
+    if !nand.is_file() {
+        skip(test, &format!("no NAND beside {}", die.display()));
+        return;
+    }
+    let Some(dist) = dist_or_skip(test, &["ngfxe_web_machine_tiku_bg.wasm"], "web build") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else { return };
+    let cases = ["both", "read", "handoff"];
+    let script = repo_root().join("src/emulator/libs/app/ngfxe-core/test/export-image-bounds.ts");
+    let results: Vec<(&str, serde_json::Value)> = std::thread::scope(|s| {
+        let runs: Vec<_> = cases
+            .iter()
+            .map(|&c| {
+                let (node, script, dist, die, nand) = (&node, &script, &dist, &die, &nand);
+                s.spawn(move || {
+                    let out = Command::new(node)
+                        .arg(script)
+                        .arg("--wasm")
+                        .arg(dist)
+                        .arg("--image")
+                        .arg(die)
+                        .arg("--nand")
+                        .arg(nand)
+                        .args(["--case", c])
+                        .output()
+                        .expect("node runs");
+                    let text = String::from_utf8_lossy(&out.stdout);
+                    let line = text.lines().rev().find(|l| l.starts_with('{')).unwrap_or_else(|| {
+                        panic!(
+                            "{test}: {c}: no answer from export-image-bounds.ts: {text} {}",
+                            String::from_utf8_lossy(&out.stderr)
+                        )
+                    });
+                    let r: serde_json::Value =
+                        serde_json::from_str(line).unwrap_or_else(|e| panic!("{test}: {c}: {e}: {line}"));
+                    (c, r)
+                })
+            })
+            .collect();
+        runs.into_iter().map(|h| h.join().expect("a case's run")).collect()
+    });
+    for (c, r) in &results {
+        say(&format!("{test}: {c}: {r}"));
+    }
+    for (c, r) in &results {
+        assert_eq!(r["nand"], true, "{test}: {c}: the NAND given: {r}");
+        assert_eq!(
+            r["checks"]["held"], true,
+            "{test}: {c}: the stage was never held back (the stand-in's hold, the runtime's refusal): {r}"
+        );
+        assert_eq!(
+            r["ok"], true,
+            "{test}: {c}: the image's export with its NAND did not end as it should: {r}"
+        );
+    }
+}
+
 /// A duplicate never hangs when the storage stops answering (`duplicate-bounds.ts`): with one stage held back at a time
 /// (the keeper's wait, the folder's listing, a file's read, a write into the copy), each ends within the stage's bound
 /// (30 s; the keeper's 5 s) with one error naming the stage and no copy left, and the core answers the next request;
