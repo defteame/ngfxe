@@ -272,6 +272,38 @@ fn an_exported_phone_s_zip_comes_back_under_any_name_in_the_desktop_app() {
     remove(&inp.root);
 }
 
+/// *Export flash image…* on a model's page, written where the save dialog is answered (`export-image`): A's image one
+/// file as kept. With the 6230's die and its NAND in the cache, copied in when the corpus holds them, and a shell that
+/// runs it (built with `tiku`): two files with one name, each as kept, taken back together as one image with its NAND,
+/// a phone of it running; a snapshot's flash image the same way.
+#[test]
+#[ignore = "gate: the desktop shell, WebView2 and the dies (cargo xtask validate --tier default)"]
+fn an_image_goes_out_where_the_dialog_says_and_comes_back_in_the_desktop_app() {
+    let test = "desktop_app::an_image_goes_out_where_the_dialog_says_and_comes_back_in_the_desktop_app";
+    let Some(inp) = inputs(test, "export-image") else {
+        return;
+    };
+    // the 6230's die with its NAND beside it, where the corpus has both
+    if let Ok(die) = ngfxe_testkit::corpus::die_or_why("rh12-v0550")
+        && die.with_extension("nand").is_file()
+    {
+        let cache = inp.data.join("dies");
+        cache_copy(&cache, "rh12-v0550", &die);
+        let rev = die.parent().and_then(Path::file_name).expect("the die's revision");
+        let to = cache.join("rh12-v0550").join(rev).join("final.nand");
+        std::fs::copy(die.with_extension("nand"), to).expect("the NAND copied");
+    }
+    let out = inp.root.join("out");
+    let r = e2e(
+        test,
+        &inp,
+        &["--out".to_owned(), out.display().to_string()],
+        &["export-image"],
+    );
+    assert_eq!(r[0]["checks"]["one_file_as_kept"], true, "{test}: {}", r[0]);
+    remove(&inp.root);
+}
+
 /// Content installs over the emulated cable by *Install content…* and runs; the drop overlay shows while files are
 /// over the window. Drop a game on the running phone, then a phone folder on Home (`content`, `drag`).
 #[test]

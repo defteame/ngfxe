@@ -32,6 +32,11 @@
 //            *Import phone instance…* (--cache), the camera picture (--picture) and microphone WAV (--wav), *Open
 //            folder* (noted), Export phone (--out), a dialog given up, Load snapshot…
 //   import-names  (--out DIR) Export phone's zip back in under any name, as in the web tier (`./import-names.mjs`)
+//   export-image  (--out DIR) a model's page's Export flash image…, written where the save dialog is answered: A's
+//            image one file, as kept, nothing beside it. With the 6230's die and its NAND in the cache (`--c`, default
+//            rh12-v0550; a shell built with `tiku`): two files with one name, X.nor and X.nand, each as kept; both
+//            picked by Choose a file… are one image with its NAND, and a phone of it starts and runs. A snapshot of
+//            that phone: its flash image out and back the same way
 //   skin     (--skin: the tiers' test package of four views) imported from the Skins page, chosen in the Look select, A
 //            started on it (its picture a blob message from the core); the views' journeys (`viewsJourney`); the skin
 //            removed, the phone back on its default skin with the notice
@@ -70,6 +75,7 @@
 //   close    (A, last: it ends the shell) the window's close button while the phone runs: Stop's dialog (four choices),
 //            Cancel keeps it running; closed again and Stop: the phone stops, the window closes and the shell exits,
 //            the clock written
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
@@ -118,6 +124,7 @@ import {
   restoredIn,
   runFor,
   screen,
+  settledCentre,
   state,
   stageAlone,
   stageFacts,
@@ -2413,12 +2420,142 @@ async function test_import_names(p) {
   return { ok: Object.values(checks).every(Boolean), checks, proposed, taken };
 }
 
+async function test_export_image(p) {
+  const out = opt("out");
+  if (!out) return { ok: false, error: "export-image needs --out DIR" };
+  if ((await state(p)).phone.open) await closePhone(p);
+  const dir = join(out, "export-image");
+  mkdirSync(dir, { recursive: true });
+  const sha = (f) => createHash("sha256").update(readFileSync(f)).digest("hex");
+  const nandOf = (f) => f.replace(/\.[^.\\/]*$/, ".nand");
+  /** `act` (a click that asks the save dialog) answered with `to`: once `to` is written (any NAND beside it first). */
+  const savedAt = async (to, act) => {
+    await p.host({ answer: [[to]] });
+    await act();
+    await until(() => (existsSync(to) && statSync(to).size > 0) || null, 120000, `${basename(to)} written`);
+  };
+  /** What the image `key`'s row on its model's page says of its flash memories ("NOR and NAND", "NOR only"). */
+  const memories = (key) =>
+    until(
+      () =>
+        p.eval(`(() => {
+          const li = document.querySelector(${JSON.stringify(`li[data-image][data-key=${JSON.stringify(key)}]`)});
+          const said = li ? /NOR and NAND|NOR only/.exec(li.textContent ?? "") : null;
+          return said ? said[0] : null;
+        })()`),
+      15000,
+      "the row's flash memories",
+    ).catch(() => null);
+  /** The image `image`'s Export flash image… on its model's page, saved as `to`. */
+  const exportRow = async (image, to) => {
+    await toModel(p, image.product);
+    await modelView(p, "image");
+    const button = `li[data-image][data-key=${JSON.stringify(image.key)}] button[data-export-image]`;
+    await savedAt(to, async () => {
+      const at = await settledCentre(p, button, "");
+      await p.click(at.x, at.y);
+    });
+  };
+  /** `files` picked by Choose a file… on the page of `product`: the image they make (by its key, the first file), the
+   *  import's report, and a phone of it made, started and run a little. */
+  const takenBack = async (product, files, name) => {
+    await toModel(p, product);
+    await modelView(p, "image");
+    await p.host({ answer: [files] });
+    await clickSettled(p, "button", "Choose a file…");
+    const s = await stateWhen(
+      p,
+      (x) => !x.model.scanning && x.firmwareImages.some((i) => i.key === files[0]),
+      120000,
+      `${basename(files[0])} listed`,
+    );
+    const image = s.firmwareImages.find((i) => i.key === files[0]);
+    const said = await memories(image.key);
+    const made = await makePhone(p, image, name);
+    await powerOnRow(p, made.name);
+    const ran = await runTo(p, 2_000_000);
+    return { image, said, report: s.report, made, running: ran.phone.state === "running", steps: ran.phone.steps };
+  };
+  const s0 = await launcher(p);
+  // A's image: one file, as kept, nothing beside it
+  step("export-image: A's image");
+  const a = imageOf(s0, buildA);
+  const aTo = join(dir, "A.nor");
+  await exportRow(a, aTo);
+  const one = { file: basename(aTo), as_kept: sha(aTo) === sha(a.key), nothing_beside: !existsSync(nandOf(aTo)) };
+  // the 6230's, where this shell runs it and its NAND is in the cache beside its die
+  const tikuBuild = opt("c", "rh12-v0550");
+  const tiku = s0.firmwareImages.find((i) => i.why === null && i.key.includes(tikuBuild)) ?? null;
+  let two = null;
+  if (tiku !== null) {
+    step("export-image: the 6230's image");
+    const nor = join(dir, "RH-12 V 05.50.nor");
+    await exportRow(tiku, nor);
+    const listed = await memories(tiku.key);
+    const back = await takenBack(tiku.product, [nor, nandOf(nor)], "Exported 6230");
+    // a snapshot of that phone, its flash image from the snapshot's menu in its Snapshots
+    step("export-image: a snapshot's flash image");
+    const folder = (await state(p)).phone.folder;
+    const before = filesUnder(folder, ".snap");
+    await menu(p, "Emulator", "Save snapshot");
+    await until(() => filesUnder(folder, ".snap").find((f) => !before.includes(f)) ?? null, 60000, "the snapshot");
+    await closePhone(p);
+    await phoneMenu(p, back.made.name, "Snapshots");
+    const opener = '[role="dialog"] button[aria-label^="Actions for "]';
+    const at = await settledCentre(p, opener, "");
+    await p.click(at.x, at.y);
+    const snapNor = join(dir, "Snapshot.nor");
+    await savedAt(snapNor, async () => {
+      const item = await settledCentre(p, '[role="menu"] [data-item="export-image"]', "");
+      await p.click(item.x, item.y);
+    });
+    // the Snapshots sheet closed as a person closes it
+    const esc = { code: "Escape", key: "Escape", windowsVirtualKeyCode: 27 };
+    await until(
+      async () => {
+        if (!(await p.eval(`!!document.querySelector('[role="dialog"], [role="menu"]')`))) return true;
+        await p.send("Input.dispatchKeyEvent", { type: "keyDown", ...esc });
+        await p.send("Input.dispatchKeyEvent", { type: "keyUp", ...esc });
+        return null;
+      },
+      10000,
+      "the Snapshots sheet closed",
+    );
+    const snapBack = await takenBack(tiku.product, [snapNor, nandOf(snapNor)], "Snapshot 6230");
+    await closePhone(p);
+    two = {
+      files: [basename(nor), basename(nandOf(nor))],
+      listed_with_its_nand: listed === "NOR and NAND",
+      nor_as_kept: sha(nor) === sha(tiku.key),
+      nand_as_kept: sha(nandOf(nor)) === sha(nandOf(tiku.key)),
+      one_image_with_its_nand: back.report?.images === 1 && back.report?.media === 1 && back.said === "NOR and NAND",
+      starts_and_runs: back.running,
+      snapshot_files: existsSync(nandOf(snapNor)) && statSync(snapNor).size === statSync(nor).size,
+      snapshot_back_with_its_nand:
+        snapBack.report?.images === 1 && snapBack.report?.media === 1 && snapBack.said === "NOR and NAND",
+      snapshot_starts_and_runs: snapBack.running,
+      reports: [back.report, snapBack.report],
+    };
+  }
+  const checks = {
+    one_file_as_kept: one.as_kept && one.nothing_beside,
+    ...(two === null ? {} : Object.fromEntries(Object.entries(two).filter(([k]) => k !== "files" && k !== "reports"))),
+  };
+  return {
+    ok: Object.values(checks).every(Boolean),
+    checks,
+    one,
+    two: two ?? `no image of ${tikuBuild} in the cache that this shell runs (one built without tiku)`,
+  };
+}
+
 const TESTS = {
   launcher: test_launcher,
   window: test_window,
   phone: test_phone,
   dialogs: test_dialogs,
   "import-names": test_import_names,
+  "export-image": test_export_image,
   skin: test_skin,
   // The Skins page (`skin-library.mjs`): its files in and out by the host's dialogs, answered here
   "skin-library": async (p) => {
