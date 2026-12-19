@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 // The phone's install queue: the files dropped on the phone or picked with *Phone › Install content…*, each installed
 // the way it would install by cable: its route (the build's first for its kind, or the person's choice where there are
-// more), its state, progress and the phone's words, with Install again, Remove and Clear finished. A card beside the
-// phone, never over its keys or screens (`../stage/StageArea.tsx` lays the phone out in the room it leaves): the person
-// may have a step to take on the phone (turning infrared on) meanwhile.
+// more), its state, progress and the phone's words, with Cancel (and Cancel all) while it waits or is sent, Install
+// again, Remove and Clear finished once it ended. A card beside the phone, never over its keys or screens
+// (`../stage/StageArea.tsx` lays the phone out in the room it leaves): the person may have a step to take on the phone
+// (turning infrared on) meanwhile.
 
-import { CheckCircle2Icon, FileUpIcon, PackageIcon, RefreshCwIcon, Trash2Icon, XIcon } from "lucide-react";
+import { BanIcon, CheckCircle2Icon, FileUpIcon, PackageIcon, RefreshCwIcon, Trash2Icon, XIcon } from "lucide-react";
 import { useId } from "react";
 
 import { LIST_ROW_LINE, List } from "@ngfxe/ui-kit/components/list";
@@ -17,7 +18,16 @@ import { FLOATING } from "@ngfxe/ui-kit/components/surface";
 import { formatBytes, formatSize } from "@ngfxe/ui-kit/format";
 import type { ItemView, Via } from "../../../core/types";
 import { cn } from "@ngfxe/ui-kit/utils";
-import { EACH_OWN, ended, otherWayWords, percent, sendVia, stageWords, VIA_WORDS } from "../../../store/content";
+import {
+  cancellable,
+  EACH_OWN,
+  ended,
+  otherWayWords,
+  percent,
+  sendVia,
+  stageWords,
+  VIA_WORDS,
+} from "../../../store/content";
 import { useApp, useAppStore } from "../../../store/context";
 
 function Item({ item, chosen }: { item: ItemView; chosen: Via | null }) {
@@ -32,7 +42,11 @@ function Item({ item, chosen }: { item: ItemView; chosen: Via | null }) {
       ? "text-destructive"
       : item.stage.stage === "installed"
         ? "font-medium text-success"
-        : "text-foreground";
+        : item.stage.stage === "cancelled"
+          ? item.stage.words === ""
+            ? "text-muted-foreground"
+            : "text-warning"
+          : "text-foreground";
   return (
     <li
       className={cn("flex flex-col gap-2 px-4 py-3", LIST_ROW_LINE)}
@@ -102,6 +116,19 @@ function Item({ item, chosen }: { item: ItemView; chosen: Via | null }) {
         </span>
       ))}
       <div className="flex flex-wrap justify-end gap-1 empty:hidden">
+        {/* waiting or being sent: cancelled, what the phone took of it taken back; the queue goes on */}
+        {cancellable(item) ? (
+          <Button
+            variant="ghost"
+            size="xs"
+            data-cancel-item=""
+            onClick={() => {
+              act().contentCommand({ op: "cancel", item: item.id });
+            }}
+          >
+            <BanIcon /> Cancel
+          </Button>
+        ) : null}
         {done ? (
           <Button
             variant="ghost"
@@ -113,7 +140,7 @@ function Item({ item, chosen }: { item: ItemView; chosen: Via | null }) {
             <RefreshCwIcon /> Install again
           </Button>
         ) : null}
-        {!running ? (
+        {done ? (
           <Button
             variant="ghost"
             size="xs"
@@ -216,6 +243,18 @@ export function InstallPanel() {
           }}
         >
           Clear finished
+        </Button>
+        {/* everything waiting or being sent: the queue stops */}
+        <Button
+          variant="ghost"
+          size="sm"
+          data-cancel-all=""
+          disabled={!items.some(cancellable)}
+          onClick={() => {
+            act().contentCommand({ op: "cancel_all" });
+          }}
+        >
+          Cancel all
         </Button>
       </div>
       {items.length === 0 ? (

@@ -32,6 +32,9 @@ impl PcPort for Port {
         self.0.push(job);
         Ok(JobId(self.0.len() as u32))
     }
+
+    // nothing here is cancelled
+    fn stop(&mut self, _: Transport, _: JobId) {}
 }
 
 const S: Duration = Duration::from_secs(1);

@@ -21,7 +21,7 @@ use std::borrow::Cow;
 use std::time::Duration;
 
 use ngfxe_app_model::content::ContentFile;
-use ngfxe_app_model::content::flow::{Flow, FlowOptions, PcPort};
+use ngfxe_app_model::content::flow::{CANCELLED, Flow, FlowOptions, PcPort};
 use ngfxe_app_model::files::FolderHeld;
 use ngfxe_emu_proto::common::LinkId;
 use ngfxe_emu_session::Session;
@@ -116,6 +116,10 @@ impl PcPort for Port<'_> {
                 .push(format!("the {} link opened for the virtual PC", t.name()));
         }
         Ok(id)
+    }
+
+    fn stop(&mut self, link: Transport, id: JobId) {
+        self.links.stop_job(link, id, CANCELLED);
     }
 }
 

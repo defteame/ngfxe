@@ -9,11 +9,12 @@ use ngfxe_content::fixture as synth;
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use ngfxe_app_model::content::flow::{Flow, FlowOptions, PcPort};
+use ngfxe_app_model::content::flow::{CANCELLED, Flow, FlowOptions, PcPort};
 use ngfxe_app_model::content::{ContentFile, QueueCmd, RefusedBy, Stage, Via};
 use ngfxe_bytes::endian::be_u32;
 use ngfxe_catalogue::caps;
 use ngfxe_desc::content::{ContentCaps, FsFolder, Transport as Link};
+use ngfxe_pc::fbus::files::{At, Deleted, FileDone, FileRef};
 use ngfxe_pc::fbus::seq::{Exchange, GnokiiIdentity, Script, ScriptResult};
 use ngfxe_pc::irda::session::{FolderPutResult, Sent};
 use ngfxe_pc::job::{Job, JobError, Outcome};
@@ -21,10 +22,11 @@ use ngfxe_pc::{JobId, Transport, Update, irda};
 use ngfxe_phonet::fs as phonet;
 use ngfxe_phonet::fs::fs_crc16;
 
-/// The fake virtual PC: the jobs given, numbered per link from 1.
+/// The fake virtual PC: the jobs given, numbered per link from 1, and those stopped.
 #[derive(Default)]
 struct Port {
     jobs: Vec<(Transport, JobId, Job)>,
+    stopped: Vec<(Transport, JobId)>,
     next: [u32; 2],
     /// Why a job cannot run (a phone without the link), when set.
     refuse: Option<String>,
@@ -41,6 +43,10 @@ impl PcPort for Port {
         let id = JobId(*n);
         self.jobs.push((t, id, job));
         Ok(id)
+    }
+
+    fn stop(&mut self, link: Transport, id: JobId) {
+        self.stopped.push((link, id));
     }
 }
 
@@ -72,6 +78,12 @@ impl Phone {
         match req[3] {
             phonet::DETAILS => {
                 let id = be_u32(req, 6).unwrap();
+                if let Some(b) = self.files.get(&id) {
+                    let mut v = head(0x15);
+                    v.extend_from_slice(&[0; 4]);
+                    v.extend_from_slice(&phonet::object("", b.len() as u32, 0, phonet::ROOT, None));
+                    return v;
+                }
                 let name = self.caps.folders.iter().find(|f| f.id == Some(id)).unwrap().name;
                 let mut v = head(0x15);
                 v.extend_from_slice(&[0; 4]);
@@ -103,6 +115,36 @@ impl Phone {
             }
             m => panic!("a request the phone was not asked in the runs: {m:#04x}"),
         }
+    }
+
+    /// A delete as the virtual PC's engine does it: each file only while it holds what `files` says.
+    fn delete(&mut self, id: JobId, files: &[FileRef]) -> Vec<Update> {
+        let done = files
+            .iter()
+            .map(|f| {
+                let At::Id(n) = f.at else { panic!("{f:?}") };
+                let holds = self.files.get(&n).is_some_and(|b| match f.crc {
+                    Some(crc) => fs_crc16(b) == crc,
+                    None => b.is_empty(),
+                });
+                if holds {
+                    self.files.remove(&n);
+                    FileDone::Deleted
+                } else {
+                    FileDone::Changed
+                }
+            })
+            .collect();
+        vec![
+            Update::Started {
+                id,
+                what: String::from("delete"),
+            },
+            Update::Finished {
+                id,
+                result: Ok(Outcome::Deleted(Deleted { files: done })),
+            },
+        ]
     }
 
     /// gnokii's identify: the phone answers who it is (synthetic values).
@@ -190,6 +232,7 @@ fn drive(
         let ups = match &job {
             Job::Script(s) => phone.run(id, s),
             Job::Identify { .. } => phone.identify(id),
+            Job::FsDelete(files) => phone.delete(id, files),
             j => other(id, j),
         };
         for u in ups {
@@ -596,4 +639,115 @@ fn the_person_chooses_a_route_and_the_list_is_kept_tidy() {
             .filter(|(_, b)| b.content.is_some())
             .count()
     );
+}
+
+/// A person cancels: an item waiting its turn at once; the one being sent has its job stopped, the part the phone took
+/// deleted, and the queue goes on with the next. Cancel all stops the queue.
+#[test]
+fn a_cancel_stops_an_item_takes_back_its_part_and_the_queue_goes_on() {
+    let c = caps::by_id("rh20-0408").unwrap();
+    let bmp = synth::bmp(64, 64);
+    let midi = synth::midi(&[60, 64, 67]);
+    let mut flow = Flow::new(Some(c));
+    let ids = flow.add(vec![
+        file("b.bmp", bmp.clone()),
+        file("t.mid", midi.clone()),
+        file("p.gif", synth::gif()),
+    ]);
+    assert_eq!(ids, [1, 2, 3]);
+    flow.command(QueueCmd::Cancel { item: 3 });
+    let cancelled = Stage::Cancelled { words: String::new() };
+    assert_eq!(flow.view().items[2].stage, cancelled, "a waiting item at once");
+    let (mut port, mut phone) = (Port::default(), Phone::new(c));
+    // the picture runs up to its writes; the phone takes two pieces of them
+    let (t, id) = loop {
+        flow.pump(&mut port, Duration::ZERO);
+        let (t, id, job) = port.last().cloned().unwrap();
+        let ups = match &job {
+            Job::Script(s) if s.total > 0 => {
+                for st in s.steps.iter().take(2) {
+                    let _ = phone.answer(&st.payload);
+                }
+                flow.update(
+                    t,
+                    &Update::Progress {
+                        id,
+                        done: 8192,
+                        total: s.total,
+                    },
+                );
+                break (t, id);
+            }
+            Job::Script(s) => phone.run(id, s),
+            Job::Identify { .. } => phone.identify(id),
+            j => panic!("{j:?}"),
+        };
+        for u in ups {
+            flow.update(t, &u);
+        }
+    };
+    assert!(
+        phone.files.values().any(|b| b[..] == bmp[..8192]),
+        "two pieces on the phone"
+    );
+    flow.command(QueueCmd::Cancel { item: 1 });
+    assert_eq!(flow.view().items[0].stage, Stage::Cancelling);
+    let jobs = port.jobs.len();
+    flow.pump(&mut port, Duration::ZERO);
+    assert_eq!(port.stopped, [(t, id)], "the job stopped");
+    assert_eq!(port.jobs.len(), jobs, "nothing else until it ends");
+    // a progress the link sent before it stopped moves nothing
+    flow.update(
+        t,
+        &Update::Progress {
+            id,
+            done: 12288,
+            total: bmp.len() as u64,
+        },
+    );
+    assert_eq!(flow.view().items[0].stage, Stage::Cancelling);
+    let stopped = Err(JobError::Stopped(String::from(CANCELLED)));
+    flow.update(t, &Update::Finished { id, result: stopped });
+    let seen = drive(&mut flow, &mut port, &mut phone, &mut |_, j| panic!("{j:?}"));
+    assert_eq!(seen[&1].last(), Some(&cancelled));
+    assert_eq!(
+        seen[&2].last(),
+        Some(&Stage::Installed {
+            words: String::from("t.mid: in Gallery › Tones")
+        }),
+        "the queue goes on"
+    );
+    assert_eq!(
+        seen[&3],
+        std::slice::from_ref(&cancelled),
+        "the cancelled one never ran"
+    );
+    let kept: Vec<Vec<u8>> = phone.files.values().filter(|b| !b.is_empty()).cloned().collect();
+    assert_eq!(kept, std::slice::from_ref(&midi), "the tone alone");
+    let lines = flow.take_lines();
+    for want in ["3 p.gif: cancelled", "1 b.bmp: cancelling", "1 b.bmp: cancelled"] {
+        assert!(lines.iter().any(|l| l == want), "no line {want:?} in {lines:#?}");
+    }
+    assert_eq!(flow.counts(), (1, 0), "a cancel is no refusal");
+    // Cancel all: the one running and the one waiting; the queue stops
+    flow.command(QueueCmd::Clear);
+    flow.add(vec![file("u.mid", midi.clone()), file("v.mid", midi)]);
+    flow.pump(&mut port, Duration::ZERO);
+    let (t, id, job) = port.last().cloned().unwrap();
+    assert!(matches!(job, Job::Identify { .. }), "{job:?}");
+    flow.command(QueueCmd::CancelAll);
+    flow.pump(&mut port, Duration::ZERO);
+    assert_eq!(port.stopped.last(), Some(&(t, id)));
+    flow.update(
+        t,
+        &Update::Finished {
+            id,
+            result: Err(JobError::Stopped(String::from(CANCELLED))),
+        },
+    );
+    flow.pump(&mut port, Duration::ZERO);
+    let v = flow.view();
+    assert!(v.items.iter().all(|i| i.stage == cancelled), "{:?}", v.items);
+    assert_eq!(port.last().unwrap().1, id, "nothing more ran");
+    assert!(!flow.busy());
 }

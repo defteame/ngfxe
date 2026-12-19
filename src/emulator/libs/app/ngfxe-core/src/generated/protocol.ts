@@ -5183,7 +5183,11 @@ item: number, } | { "op": "remove",
 /**
  * The item.
  */
-item: number, } | { "op": "clear" };
+item: number, } | { "op": "clear" } | { "op": "cancel",
+/**
+ * The item.
+ */
+item: number, } | { "op": "cancel_all" };
 
 /**
  * Who said no.
@@ -6336,7 +6340,11 @@ words: string,
 /**
  * Who said no.
  */
-by: RefusedBy, };
+by: RefusedBy, } | { "stage": "cancelling" } | { "stage": "cancelled",
+/**
+ * The words.
+ */
+words: string, };
 
 /**
  * A kind of what a host keeps.

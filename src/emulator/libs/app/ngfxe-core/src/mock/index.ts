@@ -1720,18 +1720,22 @@ export class MockCore implements NgfxeCore {
     this.postContent();
   }
 
-  /** An item's pretend transfer: four steps, then installed. */
+  /** An item's pretend transfer: four steps, then installed (unless it ended meanwhile: cancelled). */
   private async send(id: number): Promise<void> {
+    const going = () => {
+      const item = this.items.find((i) => i.id === id);
+      return item?.stage.stage === "checked" || item?.stage.stage === "sending" ? item : null;
+    };
     for (const done of [0, 400, 800, 1000]) {
       await new Promise((ok) => setTimeout(ok, 5));
-      const item = this.items.find((i) => i.id === id);
-      if (!item || item.stage.stage === "installed" || item.stage.stage === "refused") {
+      const item = going();
+      if (!item) {
         return;
       }
       item.stage = { stage: "sending", done, total: 1000 };
       this.postContent();
     }
-    const item = this.items.find((i) => i.id === id);
+    const item = going();
     if (item) {
       item.stage = {
         stage: "installed",
@@ -1743,8 +1747,21 @@ export class MockCore implements NgfxeCore {
   }
 
   queue(cmd: QueueCmd): void {
-    const ended = (i: ItemView) => i.stage.stage === "installed" || i.stage.stage === "refused";
+    const ended = (i: ItemView) =>
+      i.stage.stage === "installed" || i.stage.stage === "refused" || i.stage.stage === "cancelled";
+    const cancel = (i: ItemView) => {
+      if (!ended(i)) {
+        i.stage = { stage: "cancelled", words: "" };
+        this.log(`INSTALL   ${i.id} ${i.title}: cancelled (the mock)`);
+      }
+    };
     switch (cmd.op) {
+      case "cancel":
+        this.items.filter((i) => i.id === cmd.item).forEach(cancel);
+        break;
+      case "cancel_all":
+        this.items.forEach(cancel);
+        break;
       case "clear":
         this.items = this.items.filter((i) => !ended(i));
         break;

@@ -28,7 +28,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
-use ngfxe_app_model::content::flow::{Flow, PcPort};
+use ngfxe_app_model::content::flow::{CANCELLED, Flow, PcPort};
 use ngfxe_app_model::content::{ContentFile, ItemView, QueueCmd, RefusedBy, Stage};
 use ngfxe_desc::content::{ContentCaps, ContentKind, FsFolder};
 use ngfxe_emu_proto::api::{Command, ReplayEntry};
@@ -68,6 +68,10 @@ impl PcPort for Port<'_> {
             self.s.command(c);
         }
         Ok(id)
+    }
+
+    fn stop(&mut self, link: Transport, id: JobId) {
+        self.links.stop_job(link, id, CANCELLED);
     }
 }
 

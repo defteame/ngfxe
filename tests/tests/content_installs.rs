@@ -330,8 +330,18 @@ fn drive(inst: &mut Install, fs: &mut Fs) -> (Vec<usize>, Next) {
 
 /// [`drive`], with what a person does on the phone before each delete.
 fn drive_with(inst: &mut Install, fs: &mut Fs, person: impl Fn(&mut Fs, &[FileRef])) -> (Vec<usize>, Next) {
+    let n = inst.start();
+    drive_from(inst, fs, n, person)
+}
+
+/// [`drive_with`] from the job `n`.
+fn drive_from(
+    inst: &mut Install,
+    fs: &mut Fs,
+    mut n: Next,
+    person: impl Fn(&mut Fs, &[FileRef]),
+) -> (Vec<usize>, Next) {
     let mut jobs = Vec::new();
-    let mut n = inst.start();
     loop {
         match n {
             Next::Run(Job::FsDelete(files)) => {
@@ -918,4 +928,116 @@ fn a_file_goes_into_the_folder_a_person_chose() {
         let (_, end) = drive(&mut Install::new(plan, JobOptions::default()), &mut fs);
         assert!(matches!(&end, Next::Stopped(w) if w.contains("\"Work\"")), "{end:?}");
     }
+}
+
+/// Runs `inst`'s scripts on `fs` up to the first that `at` picks; the phone answers its first `take` requests, then the
+/// person cancels (the job stopped, its result never handed on): what the install does next.
+fn cancelled_at(inst: &mut Install, fs: &mut Fs, at: impl Fn(&Script) -> bool, take: usize) -> Next {
+    let mut n = inst.start();
+    loop {
+        let Next::Run(Job::Script(s)) = n else { panic!("{n:?}") };
+        if at(&s) {
+            for st in s.steps.iter().take(take) {
+                let _ = fs.answer(&st.payload);
+            }
+            return inst.cancel();
+        }
+        let o = fs.run(&s);
+        n = inst.next(&Ok(o));
+    }
+}
+
+/// The bytes the fake holds in a file called `name`, by number or by path.
+fn held(fs: &Fs, name: &str) -> Option<Vec<u8>> {
+    let by_id = fs.objects.values().find(|o| o.name == name).map(|o| o.bytes.clone());
+    let by_path = fs
+        .files
+        .iter()
+        .find(|(p, _)| p.ends_with(&format!("\\{name}")))
+        .map(|(_, b)| b.clone());
+    by_id.or(by_path)
+}
+
+/// A person cancels an install mid-file: the file cut short is measured (by path closed first) and deleted while it
+/// holds the first bytes sent, by number and by path; one a person changed meanwhile stays, said in words. Cancelled
+/// before anything was made, nothing is asked of the phone; while a file was being made by number, whether it is there
+/// is not known, and the words say so.
+#[test]
+fn a_cancel_mid_file_takes_back_what_was_written() {
+    let bmp = synth::bmp(64, 64);
+    assert!(bmp.len() > 3 * 4096, "four writes or more");
+    let pic = [Item::new("b.bmp", &bmp)];
+    let by_id = caps::by_id("rh20-0408").unwrap();
+    let writes = |s: &Script| s.total > 0;
+    for c in [by_id, by_path(by_id)] {
+        for person in [false, true] {
+            let mut fs = Fs::of(c);
+            let mut inst = Install::new(one(&pic, c, FBUS), JobOptions::default());
+            let n = cancelled_at(&mut inst, &mut fs, writes, 2);
+            assert_eq!(
+                held(&fs, "b.bmp").as_deref(),
+                Some(&bmp[..2 * 4096]),
+                "{}: two pieces taken",
+                c.id
+            );
+            let change = |fs: &mut Fs, _: &[FileRef]| {
+                if person {
+                    for o in fs.objects.values_mut().filter(|o| o.name == "b.bmp") {
+                        o.bytes[0] ^= 0xFF;
+                    }
+                    for b in fs.files.values_mut() {
+                        b[0] ^= 0xFF;
+                    }
+                }
+            };
+            let (jobs, end) = drive_from(&mut inst, &mut fs, n, change);
+            // by number its details; by path the close and its entry; then the delete (no script)
+            let measure = if c.folder(FsFolder::Graphics).unwrap().id.is_some() {
+                1
+            } else {
+                2
+            };
+            assert_eq!(jobs, [measure], "{}", c.id);
+            if person {
+                assert_eq!(
+                    end,
+                    Next::Stopped(String::from(
+                        "b.bmp is still on the phone, cut short: delete it in Phone content"
+                    )),
+                    "{}",
+                    c.id
+                );
+                assert!(held(&fs, "b.bmp").is_some(), "{}: a person's file stays", c.id);
+            } else {
+                assert_eq!(end, Next::Stopped(String::new()), "{}", c.id);
+                assert_eq!(held(&fs, "b.bmp"), None, "{}: nothing left", c.id);
+            }
+            assert!(fs.handles.len() <= 1, "{}", c.id);
+            assert!(inst.ended());
+        }
+    }
+    // before anything was made: nothing asked
+    let mut inst = Install::new(one(&pic, by_id, FBUS), JobOptions::default());
+    let _ = inst.start();
+    assert_eq!(inst.cancel(), Next::Stopped(String::new()));
+    // the file being made by number when the job stopped: its number never came
+    let mut fs = Fs::of(by_id);
+    let mut inst = Install::new(one(&pic, by_id, FBUS), JobOptions::default());
+    let making = |s: &Script| s.steps[0].payload[3] == phonet::CREATE;
+    assert_eq!(
+        cancelled_at(&mut inst, &mut fs, making, 1),
+        Next::Stopped(String::from(
+            "b.bmp may be on the phone, empty: delete it in Phone content"
+        ))
+    );
+    // by path its place is known: the empty file made is deleted
+    let c = by_path(by_id);
+    let mut fs = Fs::of(c);
+    let mut inst = Install::new(one(&pic, c, FBUS), JobOptions::default());
+    let opening = |s: &Script| s.steps[0].payload[3] == phonet::OPEN;
+    let n = cancelled_at(&mut inst, &mut fs, opening, 1);
+    assert_eq!(held(&fs, "b.bmp"), Some(Vec::new()));
+    let (jobs, end) = drive_from(&mut inst, &mut fs, n, |_, _| {});
+    assert_eq!((jobs.len(), end), (0, Next::Stopped(String::new())));
+    assert_eq!(held(&fs, "b.bmp"), None);
 }

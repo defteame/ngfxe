@@ -10,7 +10,8 @@
 //!   the same from the card;
 //! - a file on the card deleted over the cable as a running phone's *Delete…* asks it (`ngfxe_app_model::content::tasks`),
 //!   by its path on `B:`, compared first with the file the card's listing named: the card no longer has it.
-//! - a large MP3 on the card deleted over the cable, the phone on throughout.
+//! - a large MP3 sent over the cable and cancelled midway: nothing of it left (the same file sent again is taken), the
+//!   next item installed, the phone on; and a large one on the card deleted over the cable, the phone on throughout.
 //!
 //! The media are the trials' own (`tests/media/README.md`).
 
@@ -27,7 +28,7 @@ use ngfxe_app_files::card::{Given, Image, SECTORS_32_MB, add_files, new_card};
 use ngfxe_app_files::{PhoneTime, Reader};
 use ngfxe_app_model::content::ContentFile;
 use ngfxe_app_model::content::Stage;
-use ngfxe_app_model::content::flow::{Flow, PcPort};
+use ngfxe_app_model::content::flow::{CANCELLED, Flow, PcPort};
 use ngfxe_app_model::content::tasks::Tasks;
 use ngfxe_app_model::files::FileHeld;
 use ngfxe_emu_proto::api::Command;
@@ -76,6 +77,10 @@ impl PcPort for Port<'_> {
             self.s.command(c);
         }
         Ok(id)
+    }
+
+    fn stop(&mut self, link: Transport, id: JobId) {
+        self.links.stop_job(link, id, CANCELLED);
     }
 }
 
@@ -477,4 +482,78 @@ fn a_large_file_on_the_card_is_deleted_over_the_cable_and_the_phone_stays_on() {
     let now = Card::open(&d.s.memory_card().expect("the card")).expect("its files");
     let names: Vec<String> = now.entries().iter().map(ngfxe_fw_media::Entry::path).collect();
     assert!(!names.iter().any(|n| n.ends_with("large.mp3")), "{test}: {names:?}");
+}
+
+/// Sent over the cable and cancelled midway, a large MP3 leaves nothing on the phone: the next item installs, and the same
+/// file sent again is taken whole (a part left at its path would be refused as a name taken). The phone runs on.
+#[test]
+fn a_send_cancelled_midway_leaves_nothing_and_the_queue_goes_on() {
+    use ngfxe_app_model::content::QueueCmd;
+    use ngfxe_emu_proto::payload::PowerState;
+    let test = "tiku_content (a send cancelled)";
+    let Some(mut d) = phone(test, None) else { return };
+    let large = MP3.repeat(24);
+    let ids = d.pump.flow.add(vec![
+        ContentFile::new("large.mp3", large.clone()),
+        ContentFile::new("tone660-info.mp3", MP3.to_vec()),
+    ]);
+    let stage = |d: &Phone, id: u32| {
+        d.pump
+            .flow
+            .view()
+            .items
+            .into_iter()
+            .find(|i| i.id == id)
+            .map(|i| i.stage)
+    };
+    let end = guest_of(&d.s) + INSTALL;
+    while !matches!(stage(&d, ids[0]), Some(Stage::Sending { done, .. }) if done >= 32 * 1024) {
+        assert!(guest_of(&d.s) < end, "{test}: not sent: {:?}", stage(&d, ids[0]));
+        d.slice(d.link_step);
+    }
+    let at = guest_of(&d.s);
+    d.pump.flow.command(QueueCmd::Cancel { item: ids[0] });
+    assert_eq!(stage(&d, ids[0]), Some(Stage::Cancelling), "{test}");
+    while !stage(&d, ids[0]).is_some_and(|s| s.ended()) {
+        assert!(guest_of(&d.s) < at + INSTALL, "{test}: the cancel did not end");
+        d.slice(d.link_step);
+    }
+    ngfxe_testkit::trial::say(&format!(
+        "{test}: cancelled in {:?} of the phone's time: {:?}",
+        guest_of(&d.s) - at,
+        stage(&d, ids[0])
+    ));
+    assert_eq!(
+        stage(&d, ids[0]),
+        Some(Stage::Cancelled { words: String::new() }),
+        "{test}: nothing kept"
+    );
+    // the queue goes on
+    let end = guest_of(&d.s) + INSTALL;
+    while d.pump.flow.busy() {
+        assert!(guest_of(&d.s) < end, "{test}: the next did not end");
+        d.slice(d.link_step);
+    }
+    assert_eq!(
+        stage(&d, ids[1]),
+        Some(Stage::Installed {
+            words: String::from("tone660-info.mp3: in Gallery › Music files")
+        }),
+        "{test}"
+    );
+    // the same file again, its path free
+    let again = d.pump.flow.add(vec![ContentFile::new("large.mp3", large)]);
+    let end = guest_of(&d.s) + 3 * INSTALL;
+    while d.pump.flow.busy() {
+        assert!(guest_of(&d.s) < end, "{test}: sent again, it did not end");
+        d.slice(d.link_step);
+    }
+    assert_eq!(
+        stage(&d, again[0]),
+        Some(Stage::Installed {
+            words: String::from("large.mp3: in Gallery › Music files")
+        }),
+        "{test}: sent again"
+    );
+    assert_eq!(d.s.status().power, PowerState::On, "{test}: the phone runs on");
 }

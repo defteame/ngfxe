@@ -46,7 +46,13 @@ pub trait PcPort {
     ///
     /// Why the job cannot run: the phone has no such link.
     fn run(&mut self, job: Job) -> Result<JobId, String>;
+
+    /// Stops the job `id` on `link`, whether it runs or waits its turn: it ends [`JobError::Stopped`] as its update says.
+    fn stop(&mut self, link: Transport, id: JobId);
 }
+
+/// Why the virtual PC stopped an item's job that the person cancelled.
+pub const CANCELLED: &str = "cancelled";
 
 /// How the flow plans and runs.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -121,6 +127,9 @@ struct Current {
     started: bool,
     /// The job's result once it finished: the next job is made from it at the next pump.
     result: Option<Result<Outcome, JobError>>,
+    /// The person cancelled it, and since when the install takes back what it wrote ([`Install::cancel`]).
+    cancel: bool,
+    cancelled: bool,
     /// The content's bytes the jobs before this one carried.
     sent_before: u64,
     /// This job's content (its progress's whole), 0 while it said none.
@@ -180,6 +189,8 @@ pub struct Flow {
     held: bool,
     lines: Vec<String>,
     changed: bool,
+    /// The jobs of cancelled items to stop at the next pump.
+    stops: Vec<(Transport, JobId)>,
 }
 
 /// A route's link, for people.
@@ -242,6 +253,7 @@ impl Flow {
             held: false,
             lines: Vec::new(),
             changed: false,
+            stops: Vec::new(),
         }
     }
 
@@ -267,7 +279,41 @@ impl Flow {
                 self.items.retain(|e| !e.stage.ended());
                 self.changed = true;
             }
+            QueueCmd::Cancel { item } => self.cancel(item),
+            QueueCmd::CancelAll => {
+                let all: Vec<u32> = self.items.iter().filter(|e| !e.stage.ended()).map(|e| e.id).collect();
+                for item in all {
+                    self.cancel(item);
+                }
+            }
         }
+    }
+
+    /// Cancels `item`: one waiting its turn ends at once; one being installed has its job stopped at the next pump, and
+    /// what it wrote is taken back before it ends ([`Install::cancel`]). Either ends [`Stage::Cancelled`], and the next
+    /// item goes on. A job that takes back what a refusal left is not stopped: the item ends as refused.
+    fn cancel(&mut self, item: u32) {
+        let Some(k) = self.items.iter().position(|e| e.id == item) else {
+            return;
+        };
+        if self.items[k].stage.ended() {
+            return;
+        }
+        let e = &mut self.items[k];
+        let stage = match self.current.iter_mut().flatten().find(|c| c.item == item) {
+            Some(cur) if cur.cancel => return,
+            Some(cur) => {
+                cur.cancel = true;
+                if let Some(job) = cur.job.filter(|_| !(cur.installing && cur.install.cleaning())) {
+                    self.stops.push(job);
+                }
+                Stage::Cancelling
+            }
+            None => Stage::Cancelled { words: String::new() },
+        };
+        e.stage = stage;
+        self.lines.push(format!("{} {}: {}", e.id, e.title, e.stage.words()));
+        self.changed = true;
     }
 
     /// Whether `item` is being installed.
@@ -474,6 +520,14 @@ impl Flow {
         let e = &mut self.items[k];
         let total = e.bytes();
         let before = e.stage.clone();
+        // cancelled: its stage stays until it ends, and only a job's end moves it on
+        if cur.cancel {
+            if let Update::Finished { result, .. } = u {
+                (cur.job, cur.started, cur.job_total) = (None, false, 0);
+                cur.result = Some(result.clone());
+            }
+            return;
+        }
         match u {
             // another PC job has the link
             Update::Queued { .. } => {
@@ -557,6 +611,9 @@ impl Flow {
     /// Runs what can run at the phone's time `now`, on each link: the job after one that finished, the next item when none is
     /// being installed there.
     pub fn pump(&mut self, port: &mut dyn PcPort, now: Duration) {
+        for (link, id) in core::mem::take(&mut self.stops) {
+            port.stop(link, id);
+        }
         for link in LANES {
             while self.pump_link(link, port, now) {}
         }
@@ -565,6 +622,18 @@ impl Flow {
     /// What can run on `link`; whether there may be more.
     fn pump_link(&mut self, link: Transport, port: &mut dyn PcPort, now: Duration) -> bool {
         if let Some(cur) = self.current[lane(link)].as_mut() {
+            // cancelled, its job stopped or ended: what it wrote is taken back (a job doing so already ends as it would)
+            if cur.cancel && !cur.cancelled && cur.job.is_none() && !(cur.installing && cur.install.cleaning()) {
+                cur.cancelled = true;
+                (cur.again, cur.result) = (None, None);
+                let next = if cur.installing {
+                    cur.install.cancel()
+                } else {
+                    Next::Stopped(String::new())
+                };
+                self.follow(link, next, port, RefusedBy::Stopped);
+                return true;
+            }
             if cur.again.is_some_and(|t| now >= t) {
                 cur.again = None;
                 self.follow(link, ASK, port, RefusedBy::Link);
@@ -625,6 +694,8 @@ impl Flow {
             job: None,
             started: false,
             result: None,
+            cancel: false,
+            cancelled: false,
             sent_before: 0,
             job_total: 0,
             tenth: None,
@@ -706,6 +777,7 @@ impl Flow {
                 }
             }
             Next::Done(words) => Stage::Installed { words },
+            Next::Stopped(words) if cur.cancelled => Stage::Cancelled { words },
             Next::Stopped(words) => Stage::Refused { words, by },
         };
         let e = &mut self.items[k];

@@ -187,6 +187,9 @@ before anything is sent: *Cable*, *Infrared*, or *Best for each file* (each kind
 - A file the chosen way does not take goes by the way that does, and its row says so.
 - A row waiting its turn can still change its way.
 - What waits for infrared does not hold up what goes by cable.
+- *Cancel* on a row that waits or is being sent takes it out of the queue, and the next one goes on. What the phone
+  already took of it is deleted again. If the phone keeps any of it (a file you changed on the phone meanwhile), the
+  row says which file to delete in *Phone content*. *Cancel all* does that for every row that waits or is being sent.
 
 *Java app over the air…*, in the *Network* group, puts a `.jad` and its `.jar` on the operator's home page, as an
 operator offered apps in 2004. To install the app from there:

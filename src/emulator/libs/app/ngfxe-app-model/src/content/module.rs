@@ -18,7 +18,7 @@
 use std::time::Duration;
 
 use crate::content::cable::{Exchanged, PcIdent, Seen};
-use crate::content::flow::{Flow, FlowOptions, OnCable, PcPort};
+use crate::content::flow::{CANCELLED, Flow, FlowOptions, OnCable, PcPort};
 use crate::content::tasks::Tasks;
 use crate::content::{ContentFile, ContentView, QueueCmd};
 use crate::files::{FileHeld, FilesDeleted, FilesDeleting, FolderHeld};
@@ -57,6 +57,12 @@ impl PcPort for Engines {
         let pc = self.pcs[k].get_or_insert_with(|| Pc::new(t, now, SEED));
         pc.push(job)
             .map_err(|j| format!("the {} link cannot take {}", t.name(), j.what()))
+    }
+
+    fn stop(&mut self, link: Transport, id: JobId) {
+        if let Some(pc) = self.pcs[index(link)].as_mut() {
+            pc.stop(id, CANCELLED);
+        }
     }
 }
 

@@ -39,7 +39,7 @@ use core::time::Duration;
 
 use ngfxe_media::personal::When;
 use ngfxe_pc::fbus::Memory;
-use ngfxe_pc::fbus::files::{At, FileRef};
+use ngfxe_pc::fbus::files::{At, Deleted, FileDone, FileRef};
 use ngfxe_pc::fbus::seq::{Script, Step as Request};
 use ngfxe_pc::irda;
 /// The folder-browsing put a plan's folder-browsing route becomes (`ngfxe-pc`'s).
@@ -116,6 +116,8 @@ enum Wait {
     Written,
     /// What a stopped install wrote, deleted.
     Cleaned,
+    /// A cancelled install's file cut short, measured (by path closed first): the plan's file.
+    Measured(usize),
     /// An OBEX job: the operations it carried, the files it puts.
     Obex {
         /// The plan's operations the job carries.
@@ -146,6 +148,14 @@ pub struct Install {
     wrote: Vec<FileRef>,
     /// Why it stops, while what it wrote is being deleted.
     why: Option<String>,
+    /// The person cancelled it ([`Install::cancel`]).
+    cancelled: bool,
+    /// What the clean-up asked the phone to delete, in its order.
+    cleaning: Vec<FileRef>,
+    /// The file a cancel cut short, measured.
+    short: Option<String>,
+    /// A file or folder whose making a cancel cut short, by number: whether the phone made it is not known.
+    maybe: Option<String>,
     /// The next phonebook location to read, and the empty one found.
     read_from: u16,
     location: Option<u16>,
@@ -168,6 +178,10 @@ impl Install {
             handle: None,
             wrote: Vec::new(),
             why: None,
+            cancelled: false,
+            cleaning: Vec::new(),
+            short: None,
+            maybe: None,
             read_from: 1,
             location: None,
             started: false,
@@ -207,9 +221,15 @@ impl Install {
             return end.clone();
         }
         if self.wait == Some(Wait::Cleaned) {
-            // deleted or not: the install stops for what stopped it
+            // deleted or not: the install stops for what stopped it; a cancelled one says what the phone keeps
             let why = self.why.take().unwrap_or_default();
+            let why = if self.cancelled { self.kept(result) } else { why };
             return self.finish(Next::Stopped(why));
+        }
+        if let Some(Wait::Measured(file)) = self.wait {
+            self.wait = None;
+            self.measured(file, result);
+            return Next::Run(self.clean_up());
         }
         match self.judge(result) {
             Ok(()) => self.advance(),
@@ -229,7 +249,141 @@ impl Install {
         self.doing = String::from("deleting what was written");
         let mut made = core::mem::take(&mut self.wrote);
         made.reverse();
+        self.cleaning.clone_from(&made);
         Job::FsDelete(made)
+    }
+
+    /// The person cancelled the install, the job under way stopped first (its result is not handed to
+    /// [`Install::next`]): what was written is taken off the phone, as for a refusal. A file cut short is measured first
+    /// (by path closed, then its entry read; by number its details), so the delete knows it as the phone holds it, the
+    /// first bytes of the plan's file, and deletes it only while it is that. Each job's result goes to
+    /// [`Install::next`]. It ends [`Next::Stopped`] with what the phone still keeps of it in words, empty where it keeps
+    /// nothing.
+    pub fn cancel(&mut self) -> Next {
+        if let Some(end) = &self.end {
+            return end.clone();
+        }
+        self.cancelled = true;
+        self.why = Some(String::new());
+        let wait = self.wait.take();
+        self.maybe = match (wait, self.plan.ops.get(self.k)) {
+            (Some(Wait::File), Some(PcOp::FsWriteFile { file, .. })) => {
+                self.plan.files.get(*file).map(|f| f.name.clone())
+            }
+            (Some(Wait::Folder(_)), Some(PcOp::FsMakeFolder { name, .. })) => Some(name.clone()),
+            _ => None,
+        };
+        // a file being made when the job stopped may be there, empty: by path it is known by its place
+        if wait == Some(Wait::Opened)
+            && let Some(PcOp::FsPathWriteFile { path, .. }) = self.plan.ops.get(self.k)
+        {
+            let (path, name) = (path.clone(), path.rsplit('\\').next().unwrap_or_default().to_owned());
+            self.made(At::Path(path), &name, None, None);
+        }
+        if self.wrote.is_empty() {
+            let why = self.kept(&Ok(Outcome::Deleted(Deleted { files: Vec::new() })));
+            return self.finish(Next::Stopped(why));
+        }
+        let measure = match (wait, self.file, self.handle, self.plan.ops.get(self.k)) {
+            (Some(Wait::Filled(file)), Some(id), _, _) => Some((
+                file,
+                alloc::vec![self.request(String::from("measure what was written"), phonet::details(id), 0)],
+            )),
+            (Some(Wait::PathFilled(file)), _, Some(h), Some(PcOp::FsPathWriteFile { path, .. })) => Some((
+                file,
+                alloc::vec![
+                    self.request(String::from("close what was written"), phonet::close(h), 0),
+                    self.request(String::from("measure what was written"), phonet::list(path), 0),
+                ],
+            )),
+            _ => None,
+        };
+        let job = match measure {
+            Some((file, steps)) => self.script(
+                Wait::Measured(file),
+                String::from("measuring what was written"),
+                steps,
+                0,
+            ),
+            None => self.clean_up(),
+        };
+        Next::Run(job)
+    }
+
+    /// Whether the job awaited takes back what was written: stopped, it would leave that on the phone.
+    #[must_use]
+    pub fn cleaning(&self) -> bool {
+        matches!(self.wait, Some(Wait::Cleaned | Wait::Measured(_)))
+    }
+
+    /// The file being written when the install was cancelled, as the phone holds it now (`result`: the measure's
+    /// answers): its size, and the checksum of the plan's bytes up to it. Not measured, it stays as it was made, deleted
+    /// only while it is empty.
+    fn measured(&mut self, file: usize, result: &Result<Outcome, JobError>) {
+        let size = match result {
+            Ok(Outcome::Script(s)) => match s.answers.last().and_then(|e| phonet::answer(&e.payload)) {
+                Some(Answer::Details { result: 1, size, .. } | Answer::Listed { result: 0, size, .. }) => Some(size),
+                _ => None,
+            },
+            _ => None,
+        };
+        let bytes = self
+            .plan
+            .files
+            .get(file)
+            .map(|f| f.bytes.as_slice())
+            .unwrap_or_default();
+        let (Some(size), Some(f)) = (size, self.wrote.last_mut()) else {
+            return;
+        };
+        let Some(there) = bytes.get(..size as usize) else {
+            return;
+        };
+        f.size = Some(size);
+        f.crc = (!there.is_empty()).then(|| phonet::fs_crc16(there));
+        if there.len() < bytes.len() {
+            self.short = Some(f.name.clone());
+        }
+    }
+
+    /// What the phone keeps of a cancelled install after the clean-up's `result`, in words; empty where nothing.
+    fn kept(&self, result: &Result<Outcome, JobError>) -> String {
+        let left: Vec<&FileRef> = match result {
+            Ok(Outcome::Deleted(d)) => self
+                .cleaning
+                .iter()
+                .zip(&d.files)
+                .filter(|(_, done)| !matches!(done, FileDone::Deleted | FileDone::Gone))
+                .map(|(f, _)| f)
+                .collect(),
+            _ => self.cleaning.iter().collect(),
+        };
+        let mut said = Vec::new();
+        match left.as_slice() {
+            [] => {}
+            [one] => {
+                let part = if self.short.as_ref() == Some(&one.name) {
+                    ", cut short"
+                } else {
+                    ""
+                };
+                said.push(format!(
+                    "{} is still on the phone{part}: delete it in Phone content",
+                    one.name
+                ));
+            }
+            all => {
+                let names: Vec<&str> = all.iter().map(|f| f.name.as_str()).collect();
+                said.push(format!(
+                    "{} are still on the phone: delete them in Phone content",
+                    names.join(", ")
+                ));
+            }
+        }
+        if let Some(name) = &self.maybe {
+            said.push(format!("{name} may be on the phone, empty: delete it in Phone content"));
+        }
+        said.join("; ")
     }
 
     /// `name` of the type `store_type` was made at `at`, in the folder `parent`, with nothing in it yet.
@@ -761,7 +915,7 @@ impl Install {
                 self.handle = None;
                 self.k += 1;
             }
-            Wait::Cleaned => {}
+            Wait::Cleaned | Wait::Measured(_) => {}
             Wait::Read(_, last) => {
                 let Outcome::Phonebook(entries) = o else {
                     return Err(format!("{}: the job read no phonebook", self.doing));

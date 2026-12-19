@@ -204,6 +204,14 @@ pub enum QueueCmd {
     },
     /// The items that ended taken off the list.
     Clear,
+    /// An item that waits or runs cancelled: a waiting one at once, a running one once the phone's side is cleaned up
+    /// (what it wrote deleted, or said to be still there). The queue goes on with the next.
+    Cancel {
+        /// The item.
+        item: u32,
+    },
+    /// Every item that has not ended cancelled: the queue stops.
+    CancelAll,
 }
 
 /// One of the routes the build offers for an item's kind.
@@ -272,13 +280,23 @@ pub enum Stage {
         /// Who said no.
         by: RefusedBy,
     },
+    /// Being cancelled: the link stops and the phone's side is cleaned up.
+    Cancelling,
+    /// Cancelled: what was left on the phone, if anything (empty when nothing was).
+    Cancelled {
+        /// The words.
+        words: String,
+    },
 }
 
 impl Stage {
-    /// Whether the item ended (installed or refused).
+    /// Whether the item ended (installed, refused or cancelled).
     #[must_use]
     pub const fn ended(&self) -> bool {
-        matches!(self, Stage::Installed { .. } | Stage::Refused { .. })
+        matches!(
+            self,
+            Stage::Installed { .. } | Stage::Refused { .. } | Stage::Cancelled { .. }
+        )
     }
 
     /// The percentage sent, while sending (100 once waiting for the phone or installed).
@@ -306,6 +324,9 @@ impl Stage {
             Stage::WaitingPhone { words } => format!("waiting for the phone: {words}"),
             Stage::Installed { words } => format!("installed: {words}"),
             Stage::Refused { words, .. } => format!("refused: {words}"),
+            Stage::Cancelling => "cancelling".to_owned(),
+            Stage::Cancelled { words } if words.is_empty() => "cancelled".to_owned(),
+            Stage::Cancelled { words } => format!("cancelled: {words}"),
         }
     }
 }

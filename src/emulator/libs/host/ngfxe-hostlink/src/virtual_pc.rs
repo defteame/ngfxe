@@ -94,6 +94,11 @@ impl VirtualPc {
         self.pc.drain(out);
     }
 
+    /// Stops the job `id`, running or queued, with `why`; one that ended stays as it ended.
+    pub fn stop(&mut self, id: JobId, why: &str) {
+        self.pc.stop(id, why);
+    }
+
     /// Stops every job, running and queued, with `why`.
     pub fn stop_all(&mut self, why: &str) {
         self.pc.stop_all(why);
@@ -240,6 +245,13 @@ impl<E: Endpoint> Links<FarEnd<E>> {
         let pc = l.endpoint_mut().pc_mut();
         let id = pc.push(job)?;
         Ok((id, open))
+    }
+
+    /// Stops the virtual PC's job `id` on the link of `t` with `why`, running or queued; one that ended stays as it ended.
+    pub fn stop_job(&mut self, t: Transport, id: JobId, why: &str) {
+        if let Some(l) = self.link(link_of(t)) {
+            l.endpoint_mut().pc_mut().stop(id, why);
+        }
     }
 
     /// Everything the virtual PC's jobs did since the last call, each with its link, FBUS's first.

@@ -659,6 +659,8 @@ fn queue_cmd(v: &Value) -> Result<QueueCmd, JsonError> {
         "retry" => QueueCmd::Retry { item: f.uint("item")? },
         "remove" => QueueCmd::Remove { item: f.uint("item")? },
         "clear" => QueueCmd::Clear,
+        "cancel" => QueueCmd::Cancel { item: f.uint("item")? },
+        "cancel_all" => QueueCmd::CancelAll,
         other => return Err(JsonError(format!("unknown variant `{other}` of `op`"))),
     })
 }

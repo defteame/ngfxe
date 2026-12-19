@@ -25,7 +25,12 @@ import type { AppState, ContentSlice, ContentState } from "./state";
 
 /** Whether an item ended (installed or refused). */
 export function ended(i: ItemView): boolean {
-  return i.stage.stage === "installed" || i.stage.stage === "refused";
+  return i.stage.stage === "installed" || i.stage.stage === "refused" || i.stage.stage === "cancelled";
+}
+
+/** Whether a person may cancel the item: it waits its turn or is being sent, and no cancel is under way. */
+export function cancellable(i: ItemView): boolean {
+  return !ended(i) && i.stage.stage !== "cancelling";
 }
 
 /** An item's stage in a few words, for the panel and the test drivers (the Rust's `Stage::words`, in sentence case, the
@@ -45,6 +50,10 @@ export function stageWords(i: ItemView): string {
       return `Installed: ${s.words}`;
     case "refused":
       return `Refused: ${s.words}`;
+    case "cancelling":
+      return "Cancelling…";
+    case "cancelled":
+      return s.words === "" ? "Cancelled" : `Cancelled: ${s.words}`;
   }
 }
 

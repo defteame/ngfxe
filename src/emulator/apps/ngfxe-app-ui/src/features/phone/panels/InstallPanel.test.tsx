@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: MPL-2.0
 // The install queue's Send by (`./InstallPanel.tsx`): the ways the phone takes content by, chosen before anything is
 // sent and kept with the phone; the queue told before each install; infrared's step on the phone said in the head; an
-// item whose kind the way does not take said so on its card.
+// item whose kind the way does not take said so on its card. Cancel: an item waiting or being sent, or all of them, and
+// what the phone keeps of a cancelled one said.
 
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import type { ContentView, ItemView, SendWay } from "@ngfxe/core";
 import { renderIn, running, started } from "../../../test/harness";
-import { EACH_OWN, otherWayWords, sendVia } from "../../../store/content";
+import { EACH_OWN, otherWayWords, sendVia, stageWords } from "../../../store/content";
 import { InstallPanel } from "./InstallPanel";
 
 const WAYS: SendWay[] = [
@@ -99,5 +100,67 @@ describe("Send by", () => {
     expect(sendVia("infrared", WAYS)).toBe("infrared");
     expect(sendVia("", WAYS)).toBeNull();
     expect(sendVia("infrared", [{ via: "cable", before: [] }])).toBeNull();
+  });
+});
+
+describe("Cancel", () => {
+  /** The song being sent over the cable, a picture waiting its turn, a tone installed. */
+  const SONG: ItemView = {
+    ...CARD,
+    id: 1,
+    files: ["03 Gutter Vibrations.mp3"],
+    title: "03 Gutter Vibrations.mp3",
+    kind: "a music file",
+    bytes: 6_600_000,
+    routes: [{ via: "cable", words: "Gallery › Music files (cable)", before: [], after: [] }],
+    stage: { stage: "sending", done: 221_000, total: 6_600_000 },
+  };
+  const PICTURE: ItemView = { ...SONG, id: 2, files: ["p.gif"], title: "p.gif", stage: { stage: "checked" } };
+  const TONE: ItemView = { ...SONG, id: 3, files: ["t.mid"], title: "t.mid", stage: { stage: "installed", words: "" } };
+  const card = (title: string) =>
+    within(screen.getByText(title, { selector: "span[title]" }).closest("li") as HTMLElement);
+
+  it("is offered on each item waiting or being sent, and Cancel all on the queue", async () => {
+    const { queue } = await panel(WAYS, { phone: "Demo Phone", items: [SONG, PICTURE, TONE] });
+    expect(
+      card(SONG.title)
+        .getAllByRole("button")
+        .map((b) => b.textContent.trim()),
+    ).toEqual(["Cancel"]);
+    expect(
+      card(PICTURE.title)
+        .getAllByRole("button")
+        .map((b) => b.textContent.trim()),
+    ).toEqual(["Cancel"]);
+    expect(
+      card(TONE.title)
+        .getAllByRole("button")
+        .map((b) => b.textContent.trim()),
+    ).toEqual(["Install again", "Remove"]);
+    fireEvent.click(card(SONG.title).getByRole("button", { name: "Cancel" }));
+    expect(queue).toHaveBeenLastCalledWith({ op: "cancel", item: 1 });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel all" }));
+    expect(queue).toHaveBeenLastCalledWith({ op: "cancel_all" });
+  });
+
+  it("says a cancel under way and what the phone keeps; nothing left to cancel, Cancel all is off", async () => {
+    const cancelling: ItemView = { ...SONG, stage: { stage: "cancelling" } };
+    const kept: ItemView = {
+      ...PICTURE,
+      stage: { stage: "cancelled", words: "p.gif is still on the phone, cut short: delete it in Phone content" },
+    };
+    await panel(WAYS, { phone: "Demo Phone", items: [cancelling, kept, TONE] });
+    expect(card(SONG.title).getByRole("status")).toHaveTextContent("Cancelling…");
+    expect(card(SONG.title).queryAllByRole("button")).toEqual([]);
+    expect(card(PICTURE.title).getByRole("status")).toHaveTextContent(
+      "Cancelled: p.gif is still on the phone, cut short: delete it in Phone content",
+    );
+    expect(
+      card(PICTURE.title)
+        .getAllByRole("button")
+        .map((b) => b.textContent.trim()),
+    ).toEqual(["Install again", "Remove"]);
+    expect(screen.getByRole("button", { name: "Cancel all" })).toBeDisabled();
+    expect(stageWords({ ...SONG, stage: { stage: "cancelled", words: "" } })).toBe("Cancelled");
   });
 });
