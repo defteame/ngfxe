@@ -53,24 +53,24 @@ mod tests {
     /// name with no extension gaining one.
     #[test]
     fn the_nand_goes_out_under_the_image_s_name() {
-        let files: Vec<_> = beside_files("dies/rh12-v0550/r3/final.nor", "RH-12 V 05.50.nor").collect();
+        let files: Vec<_> = beside_files("dies/ab12-0100/r3/final.nor", "Phone V 01.00.nor").collect();
         assert_eq!(
             files,
             [(
-                "dies/rh12-v0550/r3/final.nand".to_owned(),
-                "RH-12 V 05.50.nand".to_owned()
+                "dies/ab12-0100/r3/final.nand".to_owned(),
+                "Phone V 01.00.nand".to_owned()
             )]
         );
         let files: Vec<_> = beside_files(
             r"C:\ngfxe\images\mine.bin",
-            "My 6230 Snapshot of 2026-12-19 10-00 UTC.nor",
+            "My phone Snapshot of 2026-12-19 10-00 UTC.nor",
         )
         .collect();
         assert_eq!(
             files,
             [(
                 r"C:\ngfxe\images\mine.nand".to_owned(),
-                "My 6230 Snapshot of 2026-12-19 10-00 UTC.nand".to_owned()
+                "My phone Snapshot of 2026-12-19 10-00 UTC.nand".to_owned()
             )]
         );
         assert_eq!(
@@ -84,9 +84,9 @@ mod tests {
     #[test]
     fn a_snapshot_s_media_go_out_as_the_image_s_files() {
         let media = vec![
-            medium("tiku.nor", b"nor"),
-            medium("tiku.nand", b"nand"),
-            medium("tiku.other", b"x"),
+            medium("main.nor", b"nor"),
+            medium("main.nand", b"nand"),
+            medium("main.other", b"x"),
         ];
         assert_eq!(
             of_media("Mine Snapshot.nor", media),
@@ -96,7 +96,7 @@ mod tests {
             ]
         );
         assert_eq!(
-            of_media("Mine.nor", vec![medium("upp.nor", b"nor")]),
+            of_media("Mine.nor", vec![medium("main.nor", b"nor")]),
             [("Mine.nor".to_owned(), b"nor".to_vec())]
         );
         assert!(of_media("Mine.nor", Vec::new()).is_empty());
@@ -105,7 +105,7 @@ mod tests {
     /// The files exported, picked together, are taken in as one image: the NAND beside the NOR, in either order.
     #[test]
     fn the_files_exported_import_as_one_image() {
-        let name = "RH-12 V 05.50 Euro A.nor";
+        let name = "Phone V 01.00 Euro A.nor";
         let nand = beside_files("images/final.nor", name).next().expect("a NAND's name").1;
         assert_eq!(
             classify(&[name.to_owned(), nand.clone()]),

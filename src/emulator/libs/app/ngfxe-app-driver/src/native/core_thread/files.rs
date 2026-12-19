@@ -1609,26 +1609,26 @@ mod tests {
         let d = scratch.path();
         let (dies, out) = (d.join("dies").join("r3"), d.join("out"));
         std::fs::create_dir_all(&dies).unwrap();
-        std::fs::write(dies.join("final.nor"), b"nor").unwrap();
-        std::fs::write(dies.join("final.nand"), b"nand").unwrap();
-        let to = out.join("RH-12 V 05.50.nor");
+        folders::write_atomic(&dies.join("final.nor"), b"nor").unwrap();
+        folders::write_atomic(&dies.join("final.nand"), b"nand").unwrap();
+        let to = out.join("Phone V 01.00.nor");
         let beside = ImageFrom::File(dies.join("final.nor")).write(&to).unwrap();
-        assert_eq!(beside, [out.join("RH-12 V 05.50.nand")]);
+        assert_eq!(beside, [out.join("Phone V 01.00.nand")]);
         assert_eq!(std::fs::read(&to).unwrap(), b"nor");
         assert_eq!(std::fs::read(&beside[0]).unwrap(), b"nand");
         assert_eq!(
             image_words(&to, &beside),
             format!(
-                "Exported: {} (the flash image) and RH-12 V 05.50.nand beside it",
+                "Exported: {} (the flash image) and Phone V 01.00.nand beside it",
                 to.display()
             )
         );
         // one of one flash memory: its file alone, said as before
-        std::fs::write(d.join("upp.nor"), b"upp").unwrap();
-        let one = out.join("RH-20 V 04.08.nor");
-        let beside = ImageFrom::File(d.join("upp.nor")).write(&one).unwrap();
+        folders::write_atomic(&d.join("one.nor"), b"one").unwrap();
+        let one = out.join("Other V 02.00.nor");
+        let beside = ImageFrom::File(d.join("one.nor")).write(&one).unwrap();
         assert!(beside.is_empty());
-        assert!(!out.join("RH-20 V 04.08.nand").exists());
+        assert!(!out.join("Other V 02.00.nand").exists());
         assert_eq!(
             image_words(&one, &beside),
             format!("Exported: {} (the flash image)", one.display())
