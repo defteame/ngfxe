@@ -42,6 +42,7 @@ impl TikuNode {
         }
         let wd0 = self.fab.d.uem.n_wd_starvations;
         let mut p = Plain::default();
+        let mut direct = false;
         while self.fab.cx.steps < until_step {
             // after the first step, an event point already reached that holds now goes to the general step
             if p.steps != 0 && events.iter().any(|&e| StepNode::event_now(&*self, e)) {
@@ -49,6 +50,7 @@ impl TikuNode {
             }
             let dsp_runs = self.agents[1..].iter().any(|g| g.gate().is_open());
             if !dsp_runs {
+                direct = false;
                 // the steps whose ends have nothing to do, the MCU's instructions of them in one run
                 p.steps += self.mcu_stretch(until_step);
             } else if p.steps != 0 && self.wait_enter() {
@@ -62,7 +64,7 @@ impl TikuNode {
                 }
                 break;
             } else if self.fab.levers.mcu_lead
-                && let Lead::Ran(n) = self.mcu_lead_step(until_step, &mut p.halt)
+                && let Lead::Ran(n) = self.mcu_lead_step(until_step, &mut p.halt, &mut direct)
             {
                 // the MCU's lead over the one DSP that runs, its last step's end with it (`crate::mcu_lead`)
                 p.steps += n;

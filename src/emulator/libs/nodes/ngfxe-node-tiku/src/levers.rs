@@ -116,6 +116,8 @@ pub const GRID_WINDOW: &str = "grid-window";
 pub const MCU_LEAD: &str = "mcu-lead";
 /// Every lead set back a step short of its DSP's end (for the tests).
 pub const MCU_LEAD_BACK: &str = "mcu-lead.always-back";
+/// Take the step of a refused access directly when the whole preceding lead was kept. Off as built.
+pub const MCU_LEAD_DIRECT_STEP: &str = "mcu-lead.direct-step";
 /// The MCU's part of a lead translated where it can (`crate::mcu_xlat`'s `lead`), on as built.
 pub const MCU_LEAD_XLAT: &str = "mcu-lead.xlat";
 /// End the lead at a held loop's head only if the recorded registers match (`crate::mcu_wait`). On as built.
@@ -210,6 +212,8 @@ pub struct Levers {
     pub mcu_lead: bool,
     /// [`MCU_LEAD_BACK`] is on.
     pub lead_back: bool,
+    /// [`MCU_LEAD_DIRECT_STEP`] is on.
+    pub lead_direct_step: bool,
     /// [`MCU_LEAD_XLAT`] is on.
     pub lead_xlat: bool,
     /// [`MCU_LEAD_WAIT_CHECK`] is on.
@@ -262,6 +266,7 @@ impl Default for Levers {
             grid_window: true,
             mcu_lead: true,
             lead_back: false,
+            lead_direct_step: false,
             lead_xlat: true,
             lead_wait_check: true,
             lead_bare: false,
@@ -374,6 +379,10 @@ impl TikuNode {
             }
             MCU_LEAD_BACK => {
                 self.fab.levers.lead_back = on;
+                true
+            }
+            MCU_LEAD_DIRECT_STEP => {
+                self.fab.levers.lead_direct_step = on;
                 true
             }
             MCU_LEAD_XLAT => {

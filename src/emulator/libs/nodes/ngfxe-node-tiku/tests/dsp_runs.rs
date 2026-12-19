@@ -20,8 +20,9 @@ use ngfxe_ip_wd2::{icv, timer};
 use ngfxe_isa_c55x::encode::encode_bits;
 use ngfxe_node_tiku::levers::{
     DSP_BATCH, DSP_CODE_OWN, DSP_XLAT, DSPS_APART, DSPS_APART_BACK, DSPS_APART_FALL_BACK, DSPS_APART_FIRST_BLOCKS,
-    MCU_LEAD, MCU_LEAD_BACK, MCU_LEAD_BARE, MCU_LEAD_CLOSED_LOOPS, MCU_LEAD_DSPS, MCU_LEAD_LAZY_MASK,
-    MCU_LEAD_MASK_CHECK, MCU_LEAD_WAIT_CHECK, MCU_LEAD_WINDOW_WRITES, MCU_LEAD_XLAT, MCU_WAIT, QUIET_WRITES,
+    MCU_LEAD, MCU_LEAD_BACK, MCU_LEAD_BARE, MCU_LEAD_CLOSED_LOOPS, MCU_LEAD_DIRECT_STEP, MCU_LEAD_DSPS,
+    MCU_LEAD_LAZY_MASK, MCU_LEAD_MASK_CHECK, MCU_LEAD_WAIT_CHECK, MCU_LEAD_WINDOW_WRITES, MCU_LEAD_XLAT, MCU_WAIT,
+    QUIET_WRITES,
 };
 use ngfxe_node_tiku::mail::{DSPS, MAIL};
 use ngfxe_node_tiku::mcu_xlat::{McuXlatMode, McuXlatSetup};
@@ -1015,6 +1016,30 @@ fn lead_same_switched(code: &[u32], programs: [&[u8]; 2], xlat: bool, extra: &[&
         }
     }
     [on, back, both]
+}
+
+/// A timer read or a trace write can stop a lead. Take the step that contains it in the usual order.
+#[test]
+fn a_refused_access_needs_no_second_lead() {
+    let (c, a) = (dsp_beside(), counting(13, 0x1001, 0x1000));
+    for both in [false, true] {
+        let code = mcu_beside_with(40, both, true, false);
+        for xlat in [false, true] {
+            let programs = [c.as_slice(), a.as_slice()];
+            let off: &[&str] = if xlat { &[] } else { &[MCU_LEAD_XLAT] };
+            let [old, _, _] = lead_same_switched(&code, programs, xlat, &[], off);
+            let baseline = old.mcu_lead_stats();
+            let [new, back, _] = lead_same_switched(&code, programs, xlat, &[MCU_LEAD_DIRECT_STEP], off);
+            let actual = new.mcu_lead_stats();
+            assert_eq!(actual.xlat_runs > 0, xlat);
+            assert!(
+                actual.empty < baseline.empty,
+                "both {both}, xlat {xlat}: {baseline:?} {actual:?}"
+            );
+            assert_eq!(actual.both_leads > 0, both);
+            assert!(back.mcu_lead_stats().dropped > 0);
+        }
+    }
 }
 
 /// The MCU and the C-DSP side by side: most of the steps in leads, each kind of end met.

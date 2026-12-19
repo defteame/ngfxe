@@ -633,8 +633,15 @@ impl TikuNode {
     }
 
     /// A lead from the current step's top, below the batch's bound `until_step` ([`crate::mcu_lead`]); a DSP's stop it
-    /// met goes to `halt`.
-    pub(crate) fn mcu_lead_step(&mut self, until_step: u64, halt: &mut Option<(AgentId, RunExit)>) -> Lead {
+    /// met goes to `halt`. `direct` belongs to this plain batch alone. It asks for one ordinary step where the last
+    /// lead refused an access. The DSP may have changed what the MCU will do there, so the step runs in full.
+    pub(crate) fn mcu_lead_step(
+        &mut self,
+        until_step: u64,
+        halt: &mut Option<(AgentId, RunExit)>,
+        direct: &mut bool,
+    ) -> Lead {
+        let take_step = core::mem::take(direct);
         // the one DSP that runs beside the MCU, or with `mcu-lead.dsps` both (`None`)
         let k = match self.lead_dsp() {
             Some(k) => Some(k),
@@ -682,6 +689,9 @@ impl TikuNode {
             self.mcu_lead.stats.no[why] += 1;
             return Lead::No;
         }
+        if take_step {
+            return Lead::No;
+        }
         // the window's writes kept in a lead beside one DSP (`crate::lead_window`), refused in one over both
         self.fab.lead_window.clear();
         self.fab.lead_window_on = self.fab.levers.window_writes && k.is_some();
@@ -713,8 +723,12 @@ impl TikuNode {
         let back = self.fab.levers.lead_back && led > 1;
         let want = led - u64::from(back);
         let e = n0 + want - 1;
+        // Only keeping all led steps leaves the MCU at the top of the step that contained the access.
+        let refused = self.fab.levers.lead_direct_step && stop == Stop::Refused(0);
         let Some(k) = k else {
-            return self.lead_both(until_step, led, want, kk, halt);
+            let result = self.lead_both(until_step, led, want, kk, halt);
+            *direct = refused && matches!(result, Lead::Ran(n) if n == led);
+            return result;
         };
         self.fab.cx.steps = s + 1;
         self.refresh_agents();
@@ -757,6 +771,7 @@ impl TikuNode {
         }
         // the MCU at the top of step t + 1: set back where the DSP's part ended before the MCU's
         let kept = t - n0 + 1;
+        *direct = refused && kept == led;
         if kept < led {
             self.lead_set_back(kept);
         }
