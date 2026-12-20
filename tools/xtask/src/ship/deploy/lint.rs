@@ -18,6 +18,9 @@
 //! - What a job downloads it holds to the SHA-256 the job that made it gave as an output before anything uses it, and a
 //!   program out of it again in each step that runs it ([`unchecked_artifacts`]): any job of a run can replace an
 //!   artifact, none can change another job's outputs.
+//! - A job holding the signing key (`secrets.NGFXE_REGISTRY_KEY`) runs no program out of the runner's temporary folder
+//!   but the tools job's xtask ([`signing_programs`]): a program fetched in the job shares the runner with the step
+//!   that signs.
 //! - A GitHub Release is looked up first, then edited (`--draft=false`) or made, never a draft; uploads `--clobber`.
 //! - A run that publishes the gateway waits on its deployment (`deploy/argocd/wait.mjs`) before any GitHub Release;
 //!   that job holds its Argo CD and Access tokens alone, writes nothing, builds nothing and uses only checkout.
@@ -597,6 +600,9 @@ pub(crate) fn workflow(file: &str, text: &str, pinned: &regex::Regex, r: &mut Re
         for why in unchecked_artifacts(&job.lines) {
             r.fail(format!(".github/workflows/{file}: the job `{name}` {why}"));
         }
+        for why in signing_programs(&job.lines) {
+            r.fail(format!(".github/workflows/{file}: the job `{name}` {why}"));
+        }
         for why in hidden_gh_failures(&job.lines) {
             r.fail(format!(".github/workflows/{file}: the job `{name}` {why}"));
         }
@@ -824,6 +830,73 @@ pub(crate) fn unchecked_artifacts(lines: &[&str]) -> Vec<String> {
             "downloads `{d}` and never holds it to the SHA-256 the job that made it gave as an output ({TREE_FORM}, or \
              {CHECK_FORM} for a file)"
         ));
+    }
+    why
+}
+
+/// The secret that signs the registry's index and the update manifest.
+pub(crate) const SIGNING_KEY: &str = "secrets.NGFXE_REGISTRY_KEY";
+
+/// The one program a job holding [`SIGNING_KEY`] may run out of the runner's temporary folder: the tools job's xtask.
+static SIGNING_XTASK: std::sync::LazyLock<regex::Regex> =
+    std::sync::LazyLock::new(|| regex::Regex::new(r#"^\$RUNNER_TEMP/[^/"]+/xtask(?:\.exe)?$"#).expect("a pattern"));
+
+/// What a job holding the signing key ([`SIGNING_KEY`]) runs: no program out of the runner's temporary folder but the
+/// tools job's xtask. A program fetched in the job (a build server's binary, a script out of an archive) shares the
+/// runner with the step that signs: its files, GITHUB_ENV and GITHUB_PATH, and any process it leaves running, so the
+/// key is within its reach whichever step's environment holds it. A program counts as run where a command starts with
+/// it, where `chmod` makes it executable, and where a shell is handed it (`bash`, `sh`, `source`, `.`, or `env`,
+/// `nohup`, `setsid`, `sudo` before it). The folder is read only as a quoted path (`"$RUNNER_TEMP/…"`) or in a
+/// downloaded file's check ([`CHECK_FORM`]); any other form of it in such a job is refused.
+pub(crate) fn signing_programs(lines: &[&str]) -> Vec<String> {
+    if !lines.iter().any(|l| l.contains(SIGNING_KEY)) {
+        return Vec::new();
+    }
+    let mut why = Vec::new();
+    for step in steps(lines) {
+        for l in run_lines(&step) {
+            let t = l.trim();
+            if t.is_empty() || t.starts_with('#') {
+                continue;
+            }
+            let named = l.matches("RUNNER_TEMP").count() + l.matches("runner.temp").count();
+            let quoted = TEMP_PATH.captures_iter(l).count();
+            let checked = usize::from(CHECK_LINE.is_match(l));
+            if named > quoted + checked {
+                why.push(format!(
+                    "holds the signing key and names the runner's temporary folder in a form this check cannot read \
+                     (`{t}`): a quoted \"$RUNNER_TEMP/…\" path only"
+                ));
+            }
+            for m in TEMP_PATH.captures_iter(l) {
+                let (Some(whole), Some(path)) = (m.get(0), m.get(1)) else {
+                    continue;
+                };
+                let path = path.as_str();
+                if SIGNING_XTASK.is_match(path) {
+                    continue;
+                }
+                let before = &l[..whole.start()];
+                let words: Vec<&str> = before.split_whitespace().collect();
+                let made_executable = words.len() >= 2 && words[words.len() - 2] == "chmod";
+                let handed = words.last().is_some_and(|w| {
+                    matches!(*w, "bash" | "sh" | "source" | "." | "env" | "nohup" | "setsid" | "sudo")
+                });
+                let how = if made_executable {
+                    "makes executable"
+                } else if handed {
+                    "hands a shell"
+                } else if starts_command(before) {
+                    "runs"
+                } else {
+                    continue;
+                };
+                why.push(format!(
+                    "holds the signing key and {how} `{path}`: a job holding it runs no program out of the runner's \
+                     temporary folder but the tools job's xtask (sign in a job of its own)"
+                ));
+            }
+        }
     }
     why
 }
@@ -1615,6 +1688,69 @@ mod tests {
         ] {
             assert_eq!(control(t), is, "{t}");
         }
+    }
+
+    /// A job holding the signing key runs no program out of the runner's temporary folder but the tools job's xtask:
+    /// the images workflow once ran the build server's binary in the job whose next step signed.
+    #[test]
+    fn a_job_holding_the_signing_key_runs_xtask_alone() {
+        let step = |env: &str, run: &str| {
+            let run: String = run.lines().map(|l| format!("          {l}\n")).collect();
+            format!("      - name: s\n        env:\n{env}        run: |\n{run}")
+        };
+        let job = |steps: &[String]| format!("    environment: images\n    steps:\n{}", steps.concat());
+        let check = |text: &str| signing_programs(&text.lines().collect::<Vec<_>>());
+        let key = "          NGFXE_REGISTRY_KEY: ${{ secrets.NGFXE_REGISTRY_KEY }}\n          XTASK_SHA256: x\n";
+        let store = "          AWS_ACCESS_KEY_ID: ${{ secrets.NGFXE_S3_ACCESS_KEY_ID }}\n";
+        let sign = step(
+            key,
+            "echo \"$XTASK_SHA256  $RUNNER_TEMP/xtask/xtask\" | sha256sum --strict -c -\nchmod +x \
+             \"$RUNNER_TEMP/xtask/xtask\"\n\"$RUNNER_TEMP/xtask/xtask\" images catalogue --env dev \\\n  --files \
+             \"https://$ACCOUNT.r2.cloudflarestorage.com/ngfxe-files\"",
+        );
+        let alone = job(std::slice::from_ref(&sign));
+        assert!(check(&alone).is_empty(), "{:?}", check(&alone));
+        // the build server's binary fetched, made executable and run, a step before the one that signs
+        let binary = step(
+            store,
+            "aws s3 cp --only-show-errors \"s3://ngfxe-ci/staging/$RUN/ngfxe\" \"$RUNNER_TEMP/ngfxe\" --endpoint-url \
+             \"$eu\"\nchmod +x \"$RUNNER_TEMP/ngfxe\"\n\"$RUNNER_TEMP/ngfxe\" factory publish --from \"$eu\"",
+        );
+        let unkeyed = job(std::slice::from_ref(&binary));
+        let both = job(&[binary, sign]);
+        assert_eq!(check(&both).len(), 2, "{:?}", check(&both));
+        assert!(
+            check(&both)[0].contains("makes executable `$RUNNER_TEMP/ngfxe`"),
+            "{:?}",
+            check(&both)
+        );
+        assert!(
+            check(&both)[1].contains("runs `$RUNNER_TEMP/ngfxe`"),
+            "{:?}",
+            check(&both)
+        );
+        assert!(check(&unkeyed).is_empty(), "a job without the key");
+        for (run, what) in [
+            ("bash \"$RUNNER_TEMP/x.sh\"", "a script handed to a shell"),
+            ("ls && \"$RUNNER_TEMP/bin/tool\" --version", "a program after &&"),
+            ("$RUNNER_TEMP/x/run", "an unquoted path"),
+            ("\"${RUNNER_TEMP}/x/run\"", "a braced name"),
+        ] {
+            let one = job(&[step(key, run)]);
+            assert_eq!(check(&one).len(), 1, "{what}: {:?}", check(&one));
+        }
+        // release.yml's update manifest: its folders read and written, only xtask run
+        let manifest = step(
+            key,
+            ".github/scripts/tree-sha256.sh \"$RUNNER_TEMP/desktop\" \"$DESKTOP_SHA256\"\ngh release download \
+             \"$PREVIOUS\" --repo \"$GITHUB_REPOSITORY\" --pattern \"$f\" --dir \"$RUNNER_TEMP/desktop\"\nchmod +x \
+             \"$RUNNER_TEMP/xtask/xtask\"\n\"$RUNNER_TEMP/xtask/xtask\" release update-manifest --version \"$VERSION\" \
+             --dir \"$RUNNER_TEMP/desktop\"\nmkdir -p \"$RUNNER_TEMP/update-manifest\"\ncp \
+             \"$RUNNER_TEMP/desktop/ngfxe-update.json\" \"$RUNNER_TEMP/update-manifest/\"\necho \
+             \"sha256=$(.github/scripts/tree-sha256.sh \"$RUNNER_TEMP/update-manifest\")\" >> \"$GITHUB_OUTPUT\"",
+        );
+        let manifest = job(&[manifest]);
+        assert!(check(&manifest).is_empty(), "{:?}", check(&manifest));
     }
 
     /// A failure of gh's is never hidden: a log is fetched with --allow-escape-sequences (gh gives nothing for a response
