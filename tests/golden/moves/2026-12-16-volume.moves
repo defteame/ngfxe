@@ -70,9 +70,18 @@ allow scenarios/starts/*/*/maker-*.txt
 # Each scenario run's audio line: the sounds above, and the peak a restored start carries.
 expect scenarios/*/*/phase*/run.out
 
-# The snapshot plans (--long only): the mixer in their snapshots and their runs' audio lines.
+# The snapshot plans (--long only): the mixer in their snapshots and their runs' audio lines. On the four builds whose
+# plans run past the first registration their sound as well, checked sample by sample on the kept runs [C:run]: the
+# 6220's start-up tune -6.0 dB (RH-20 04.08 and 06.34, each sample at half) and the last 10 ms of a key tone in the
+# call, at half too; the 6610i's start-up tune -10.0 dB (RM-37 03.10); the 3220's half-millisecond clicks before a tone
+# at 41.8 M and 52.2 M steps +8 dB (RH-37 06.22, the amplifier at 23, the ring's 19), the tone after them as before.
+# These files also differ after the step where each build's boot parts, by the network's time (2026-12-16-network-time).
 allow plans/*/*/**/*.snap#audio
 allow plans/*/*/**/*.out
+allow plans/*/rh20-0408/*/*.wav
+allow plans/*/rh20-0634/*/*.wav
+allow plans/*/rh37-v0622/*/*.wav
+allow plans/*/rm37-0310/*/*.wav
 
 # MACHINE_BEHAVIOUR 32 -> 33: the number in every snapshot's identity list (its `machine` section).
 expect boot/*/*.snap#machine

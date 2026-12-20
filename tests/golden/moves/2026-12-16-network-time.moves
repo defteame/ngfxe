@@ -280,3 +280,53 @@ allow scenarios/sweep-applications/**
 allow scenarios/sweep-extras/**
 allow scenarios/sweep-connectivity/**
 allow scenarios/sweep-services/**
+
+# The snapshot plans (--long only), on the four builds whose plans run past the first registration. Each run is the
+# same as before up to the step where the build's boot above parts, the first trace line that differs, every line
+# before it the same: RH-20 04.08 at 92,369,335 steps, 06.34 at 92,648,059, RH-37 06.22 at 214,604,238, RM-37 03.10
+# at 81,328,116. From there the runs' traces, logs (the same POLL, CTSIRETLR and power-off lines as the boots' logs),
+# screens and snapshots; the points that fall on an event (the first DMA after 100 M, the call, power off), so the
+# steps in their snapshots' names and in the next runs' command lines; and every run restored from a point after it.
+# Checked file by file on the kept runs, against the same builds' boots [C:run: the A/B's boot and plans legs on
+# these four builds, base 0.4.5 (be74d24663), 397 files in 20 units]: before the parting nothing differs but the
+# sections named for RH-37 06.22 (`machine`, `net.air`) and the sound (2026-12-16-volume); every run's exit code
+# holds. The other builds' plans move as their own moves files name; RM-37 04.10, 04.20 and 04.40 run no plans.
+allow plans/life/rh20-0408/*.cmd
+allow plans/life/rh20-0408/*.err
+allow plans/life/rh20-0408/*.out
+allow plans/life/rh20-0408/*/*.png
+allow plans/life/rh20-0408/*/*.snap
+allow plans/rewind-scenario/rh20-0408/*.out
+allow plans/rewind-scenario/rh20-0408/*/*.snap
+allow plans/scenario/rh20-0408/*.err
+allow plans/scenario/rh20-0408/*.out
+allow plans/scenario/rh20-0408/*/*.png
+allow plans/scenario/rh20-0408/*/*.snap
+allow plans/life/rh20-0634/*.out
+allow plans/life/rh20-0634/*/*.png
+allow plans/life/rh20-0634/*/*.snap
+allow plans/rewind-scenario/rh20-0634/*.out
+allow plans/rewind-scenario/rh20-0634/*/*.snap
+allow plans/scenario/rh20-0634/*.out
+allow plans/scenario/rh20-0634/*/*.png
+allow plans/scenario/rh20-0634/*/*.snap
+allow plans/life/rh37-v0622/*.cmd
+allow plans/life/rh37-v0622/*.err
+allow plans/life/rh37-v0622/*.out
+allow plans/life/rh37-v0622/*/*.png
+allow plans/life/rh37-v0622/*/*.snap
+allow plans/scenario/rh37-v0622/*.err
+allow plans/scenario/rh37-v0622/*.out
+allow plans/scenario/rh37-v0622/*/*.snap
+allow plans/life/rm37-0310/*.cmd
+allow plans/life/rm37-0310/*.err
+allow plans/life/rm37-0310/*.out
+allow plans/life/rm37-0310/*/*.png
+allow plans/life/rm37-0310/*/*.snap
+allow plans/rewind-scenario/rm37-0310/*.out
+allow plans/rewind-scenario/rm37-0310/*/*.snap
+allow plans/scenario/rm37-0310/*.err
+allow plans/scenario/rm37-0310/*.out
+allow plans/scenario/rm37-0310/*/*.png
+allow plans/scenario/rm37-0310/*/*.snap
+allow plans/scenario/rm37-0310/*/s
