@@ -86,19 +86,20 @@ fn a_board_s_lights_can_follow_the_level_alone() {
     }
 }
 
-/// On a board whose KLIGHT follows its level as it is (the 1100's torch), the level lights it whatever `DriverR` bit 1
-/// says, and the display light is left as it was: 8.11 writes `0x00FF` and then `0x001F` with the bit clear, and
-/// `0x000F` to put it out \[C:run\]. On the others the bit switches it and its level is written inverted.
+/// On a board whose KLIGHT is lit at any level (the 1100's torch), a level above 0 lights it full whatever `DriverR`
+/// bit 1 says, and the display light is left as it was: 08.11 writes `0x00FF` and then `0x001F` with the bit clear,
+/// and `0x000F` to put it out \[C:run\]. On the others the bit switches it and its level is written inverted.
 #[test]
-fn a_board_s_klight_can_follow_the_level_alone() {
+fn a_board_s_klight_can_be_lit_by_any_level() {
     for by_level in [false, true] {
         let mut u = zeroed();
         u.set_light_by_level(true);
         u.set_klight_by_level(by_level);
-        // (DriverR, DriverPWMR, KLIGHT by its level, KLIGHT switched by bit 1 and written inverted)
+        // (DriverR, DriverPWMR, KLIGHT lit at any level, KLIGHT switched by bit 1 and written inverted)
         for (driver, word, level, switched) in [
             (0, 0x00FF, 100, 0),
-            (0, 0x001F, 6, 0),
+            (0, 0x001F, 100, 0),
+            (0, 0x007F, 100, 0),
             (0, 0x000F, 0, 0),
             (2, 0x00FF, 100, 0),
             (2, 0x000F, 0, 100),

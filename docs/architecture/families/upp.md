@@ -560,6 +560,14 @@ power key [C:doc: the engine chapter's table of the keys; C:run].
 Two yellow-green LEDs light the display and the keys, on DLIGHT, and 08.11 writes its level as the 2300's does [C:doc:
 the engine chapter p.24; C:run]. The flashlight is a white LED (V321) on the UEMK's KLIGHT [C:doc: the schematics p.4].
 08.11 lights it by the output's level alone: Menu > Extras > Flashlight > On writes `DriverPWMR` `0x00FF`, reads two of
-the A/D's channels, then writes `0x001F`, and `DriverR` stays 0 throughout [C:run]. The board states it
-(`LightOutput::KlightLevel`). Nokia gives the LED's current as 20 mA at 25 °C and 6 mA at 85 °C [C:doc: the engine
-chapter p.21]; how 08.11 sets the level from what it reads is not yet known [U].
+the A/D's channels, then writes `0x001F`, and `DriverR` stays 0 throughout [C:run]. Nokia gives the LED's current as
+20 mA at 25 °C and 6 mA at 85 °C [C:doc: the engine chapter p.21], and the level is how 08.11 holds it, at
+`0x010DB276` [C:fw]. It reads the battery's voltage `V` (channel 12) and temperature `T` (channel 1), takes a target
+current `I = min(26.25 - 0.25 T, 20)` mA, the LED's drop `Vf = 3.4 - 0.0045833 T` volts and `X = 0.95 × 10 × I /
+1000` volts, and sets the duty to `X / (V - Vf)`: 100 % where `V - Vf` is no more than `X`, and 0 from 85 °C. With the
+10 as the LED's resistor in ohms [D], the mean current is 0.95 of the target whatever the battery's voltage, so the
+torch's light is steady and the level only follows the battery. The board states it (`LightOutput::KlightLevel`): the
+torch is lit at any level above 0. Each of the five ways the user guide gives lights it on the model: Menu > Extras >
+Flashlight > On, C pressed in standby (lit 1.5 s), a long press of C (lit while held), C pressed twice (lit until C
+again), and in a call C for Options, then Flashlight on, the last of the call's options [C:run; W: the user guide
+p.31]. While it is lit the screen's top line shows a small sun [C:run].

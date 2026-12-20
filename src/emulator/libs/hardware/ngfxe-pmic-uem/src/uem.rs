@@ -108,7 +108,7 @@ pub struct Uem {
     /// Whether the board's lights follow DLIGHT's level as it is ([`Uem::set_light_by_level`]).
     #[skip(wiring)]
     pub(crate) light_by_level: bool,
-    /// Whether the board's KLIGHT LEDs follow its level as it is ([`Uem::set_klight_by_level`]).
+    /// Whether the board's KLIGHT LEDs are lit at any level, with no switch ([`Uem::set_klight_by_level`]).
     #[skip(wiring)]
     pub(crate) klight_by_level: bool,
     /// Whether the board wires its FM receiver to MIC3 ([`Uem::set_fm_by_mic3`]).
@@ -506,9 +506,9 @@ impl Uem {
         self.light_by_level = on;
     }
 
-    /// Whether the board's KLIGHT circuit follows the output's level as it is, `DriverPWMR` 7:4, 15 at full and 0 dark,
-    /// with no switch ([`Uem::lights`]): the 1100's torch, which 8.11 lights without `DriverR` bit 1 \[C:run\]. A
-    /// board's wiring: no reset moves it and no section holds it.
+    /// Whether the board's KLIGHT circuit has no switch and its LEDs are lit at any level of `DriverPWMR` 7:4 above 0
+    /// ([`Uem::lights`]): the 1100's torch, which 08.11 lights without `DriverR` bit 1 and holds at a steady current by
+    /// the level \[C:fw, C:run\]. A board's wiring: no reset moves it and no section holds it.
     pub fn set_klight_by_level(&mut self, on: bool) {
         self.klight_by_level = on;
     }

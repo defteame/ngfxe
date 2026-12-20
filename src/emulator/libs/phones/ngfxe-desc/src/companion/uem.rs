@@ -119,8 +119,9 @@ pub enum LightOutput {
     DlightLevel,
     /// The firmware's keypad light (`DriverR` bit 1, `DriverPWMR` 7:4; on the UEMEK all eight bits).
     Klight,
-    /// KLIGHT on a board whose LED circuit follows its level as it is: `DriverPWMR` 7:4, 15 at full and 0 dark, with no
-    /// switch. The 1100's torch: 8.11 never sets `DriverR` bit 1, and lights it by the level alone \[C:fw, C:run\].
+    /// KLIGHT on a board with no switch, whose firmware holds its LED's mean current by the level in `DriverPWMR` 7:4:
+    /// lit at any level above 0, dark at 0. The 1100's torch: 08.11 never sets `DriverR` bit 1, and sets the level from
+    /// the battery's voltage and temperature for a steady current \[C:fw, C:run\].
     KlightLevel,
     /// CALLED1 (`DriverR` bit 2): on or off, its level in no register \[D: on the 5140's board and the 7610's it
     /// enables an LED supply, and the software of both holds it on through that bit and `CBCRegR` bit 5\].

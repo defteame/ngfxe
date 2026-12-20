@@ -387,8 +387,8 @@ pub struct BoardFacts {
     pub lights_keypad: u8,
     /// Whether the display's LEDs follow DLIGHT's level as it is ([`LightOutput::DlightLevel`]).
     pub light_by_level: bool,
-    /// Whether the board's KLIGHT LEDs follow its level as it is ([`LightOutput::KlightLevel`]): the keypad's by the
-    /// routing, or any light of the node's list.
+    /// Whether the board's KLIGHT LEDs are lit at any level, with no switch ([`LightOutput::KlightLevel`]): the
+    /// keypad's by the routing, or any light of the node's list.
     pub klight_by_level: bool,
     /// Whether the board wires its FM receiver's sound to the companion's MIC3 (`UemSetup::fm_input`).
     pub fm_by_mic3: bool,

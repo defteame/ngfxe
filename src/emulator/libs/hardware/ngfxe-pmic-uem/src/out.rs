@@ -21,8 +21,9 @@
 //! the display level as it is: 15 at 100 %, 0 at 0 %. Off, the S40 builds leave bit 0 clear and the level at 15, so one
 //! state of the registers is dark on their boards and lit on these. The circuits behind the pin differ then, an LED
 //! driver's enable there and a transistor here \[D\], and the board says which it has ([`Uem::set_light_by_level`]).
-//! The 1100's 8.11 drives KLIGHT, its torch, the same way: the level in bits 7:4 and never `DriverR` bit 1 \[C:run\]
-//! ([`Uem::set_klight_by_level`]).
+//! The 1100's 08.11 drives KLIGHT, its torch, by the level in bits 7:4 alone, never `DriverR` bit 1 \[C:run\], and
+//! sets that level from the battery's voltage and temperature so that the LED's mean current stays steady \[C:fw\]:
+//! the torch is lit at any level above 0 ([`Uem::set_klight_by_level`]).
 //!
 //! On a UEMEK the lights are three outputs, each an 8-bit level \[C:fw\]:
 //!
@@ -176,8 +177,15 @@ impl Uem {
                 // The early driver converts a requested 0% to nibble 0 and 100% to nibble 15. It fades up and
                 // repeats the full level on key activity while DriverR bit 1 stays clear [C:fw, C:run].
                 Backend::Uem44 => level4_percent(pwm >> 4),
-                // The 1100's torch: 8.11 writes its level alone and never bit 1 [C:run].
-                _ if self.klight_by_level => level4_percent(pwm >> 4),
+                // The 1100's torch: 08.11 sets the level for a steady current and never sets bit 1, so any level is
+                // the torch lit [C:fw, C:run].
+                _ if self.klight_by_level => {
+                    if (pwm >> 4) & 0xF != 0 {
+                        100
+                    } else {
+                        0
+                    }
+                }
                 _ if drv & DRIVER_KEYPAD != 0 => level_percent(pwm >> 4),
                 _ => 0,
             },

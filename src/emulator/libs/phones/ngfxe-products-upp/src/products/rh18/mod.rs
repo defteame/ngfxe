@@ -291,7 +291,7 @@ static NODE: Node = Node {
 };
 
 /// The board's lights: the display's and the keys' LEDs on one line, DLIGHT, and the flashlight on KLIGHT, each lit by
-/// its level alone \[C:run\]. None signals.
+/// its level alone, the flashlight at any level above 0 \[C:fw, C:run\]. None signals.
 pub static LIGHTS: [Light; 3] = [
     Light {
         id: light::DISPLAY,
@@ -336,8 +336,9 @@ pub static LIGHTS: [Light; 3] = [
             schematics!("p.4 (V321, the flashlight's white LED, from the UEM's KLIGHT through L300 and R309)"),
             "; ",
             manual!("07-rh18-engine p.21 (the flashlight: 20 mA at 25 C, 6 mA at 85 C)"),
-            "; survey:boards (08.11 lights it by DriverPWMR 7:4 alone, never DriverR bit 1) [C:run]; its span on the \
-             top edge chosen [S]"
+            "; survey:boards (08.11 lights it by DriverPWMR 7:4 alone, never DriverR bit 1, at a level it sets from \
+             the battery's voltage and temperature for a mean current of 0.95 x 20 mA to 25 C, 0.25 mA less a \
+             degree above) [C:fw, C:run]; its span on the top edge chosen [S]"
         )),
     },
 ];
