@@ -70,6 +70,22 @@ fn verdict<B: C55xBus, const P: bool>(x: &mut Exec<'_, B, P>, o: &Op<B>) -> Resu
     })
 }
 
+/// The pair reads the condition before either member runs. An XCCPART overflow test writes in
+/// the execute phase, so a load of the status register by its partner still sees the old flag
+/// (SPRU371F Table 1-4, SPRU375G Table 1-3).
+fn paired_verdict<B: C55xBus, const P: bool>(x: &mut Exec<'_, B, P>, o: &Op<B>) -> Result<Verdict, Stop> {
+    if is_part(o)
+        && let Cond::Overflow(n, neg) = Cond::decode(o.f(b'C'))
+    {
+        return Ok(if x.mode(crate::status::Mode::acov(n)) != neg {
+            Verdict::Run
+        } else {
+            Verdict::Address
+        });
+    }
+    verdict(x, o)
+}
+
 /// The status bit (register, mask) a paired `0x9E` or `0x9F` `XCCPART`'s `overflow(ACx)` test clears in the execute
 /// phase ("When this condition is used, the corresponding ACOVx is cleared to 0", SPRU375G Table 1-3; the D-unit form
 /// tests in the execute phase, the `XCC` form in the address phase, SPRU371F Table 1-4) \[C:doc\]. `None` otherwise.
@@ -111,16 +127,16 @@ where
     }
 }
 
-/// A soft-dual packet's address phase alone (the delta register's `L3-SD-FAMILY`): both members' address phases on the
-/// registers before the packet, as in its run ([`crate::cpu`]'s pair); one write per phase, `L3-DUAL-ONE-MOD` between
-/// two dual operands.
+/// Both members read the registers at the start of the pair, even when the execute phase is cancelled.
+/// Only a soft-dual packet can merge two equal pointer updates (`L3-SD-FAMILY`, `L3-DUAL-ONE-MOD`).
 ///
 /// # Errors
 /// A member's address-generation stop; a register both write in the address phase.
-pub(crate) fn soft_address_only<B: C55xBus, const P: bool>(
+pub(crate) fn pair_address_only<B: C55xBus, const P: bool>(
     x: &mut Exec<'_, B, P>,
     a: &Op<B>,
     b: &Op<B>,
+    soft: bool,
 ) -> Result<(), Stop>
 where
     for<'x> Exec<'x, B, P>: crate::exec::RunOp<B>,
@@ -132,7 +148,7 @@ where
     x.member(1, b.pc, View::Start, View::PairStart);
     address_only(x, b)?;
     let cb = x.changed(1);
-    if a.dual.is_some() && b.dual.is_some() {
+    if soft && a.dual.is_some() && b.dual.is_some() {
         x.one_mod_across();
     }
     let pa = x.phases(0, true, ca);
@@ -230,11 +246,11 @@ where
             2 => Verdict::Skip,
             _ => Verdict::Address,
         };
-        // a soft-dual packet's address phase is one: both members' operands from the registers before it
-        if let (Some(b), Some(_), Verdict::Address) = (bundle.b(), bundle.soft_dual(), v) {
+        // XCCPART leaves the whole address phase intact, including the pair's conflict checks.
+        if let (Some(b), Verdict::Address) = (bundle.b(), v) {
             controls(a)?;
             controls(b)?;
-            soft_address_only(x, a, b)?;
+            pair_address_only(x, a, b, bundle.soft_dual().is_some())?;
             return Ok((false, false));
         }
         let ra = apply(x, a, v)?;
@@ -247,7 +263,7 @@ where
     match bundle.b() {
         // the 0x9E second half conditions the first
         Some(b) if b.insn.head() == 0x9E && is_xcc(b) => {
-            let v = verdict(x, b)?;
+            let v = paired_verdict(x, b)?;
             let ra = apply(x, a, v)?;
             Ok((run.0 && ra, run.1))
         }
@@ -261,12 +277,12 @@ where
                 ));
             }
             if x.fault(Fault::Xcc9fPartner) {
-                let v = verdict(x, b)?;
+                let v = paired_verdict(x, b)?;
                 let ra = apply(x, a, v)?;
                 return Ok((run.0 && ra, run.1));
             }
             if !x.fault(Fault::Xcc9fLate) {
-                let v = verdict(x, b)?;
+                let v = paired_verdict(x, b)?;
                 x.put_xcc(v as u8);
             }
             Ok(run)
@@ -292,6 +308,14 @@ pub(crate) fn row<B: C55xBus, const P: bool>(x: &mut Exec<'_, B, P>, o: &Op<B>) 
             Ok(())
         }
         0x9E if alone => cond::eval(x, o.f(b'C')).map(|_| ()),
+        0x9E | 0x9F if is_part(o) => {
+            if !(o.insn.head() == 0x9F && x.fault(Fault::Xcc9fLate))
+                && let Cond::Overflow(n, _) = Cond::decode(o.f(b'C'))
+            {
+                x.set_mode(crate::status::Mode::acov(n), false);
+            }
+            Ok(())
+        }
         _ => Ok(()),
     }
 }

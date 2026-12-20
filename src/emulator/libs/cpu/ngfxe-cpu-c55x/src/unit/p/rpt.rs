@@ -173,7 +173,7 @@ where
             failing_iteration(x, bundle)?;
             for _ in 0..csr {
                 match (bundle.b(), bundle.soft_dual()) {
-                    (Some(b), Some(_)) => xcc::soft_address_only(x, &bundle.a, b)?,
+                    (Some(b), Some(_)) => xcc::pair_address_only(x, &bundle.a, b, true)?,
                     _ => {
                         xcc::address_only(x, &bundle.a)?;
                         if let Some(b) = bundle.b() {
@@ -218,7 +218,7 @@ where
     // a soft-dual packet (the delta register's L3-SD-FAMILY): its one address phase, then the packet as it runs for
     // its stores, the registers left as the address phase alone leaves them
     if let (Some(b), Some(_)) = (bundle.b(), bundle.soft_dual()) {
-        xcc::soft_address_only(x, &bundle.a, b)?;
+        xcc::pair_address_only(x, &bundle.a, b, true)?;
         let ad = x.save();
         x.restore(&before);
         crate::exec::run_pair(x, &bundle.a, b, (true, true), true, |x, o, _| crate::cpu::op(x, o))

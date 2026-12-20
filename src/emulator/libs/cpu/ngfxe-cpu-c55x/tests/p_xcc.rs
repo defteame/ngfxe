@@ -490,3 +490,64 @@ fn an_overflow_test_clears_acovx_once() {
     run(&mut c, &mut bus, 2);
     assert_eq!((c.regs().ar[1], c.mode(Mode::Acov0)), (1, false));
 }
+
+/// The address phases of both members read the registers at the start of the pair (SPRU371F Table 1-4).
+fn conditional_pair(xcc: &str, dst: u32) -> Asm {
+    let mut a = Asm::default();
+    if xcc == XCCPART9F {
+        a.ins(MOV_K4, &[(b'k', 1), (b'D', 9)], None, &[]);
+    }
+    a.ins(xcc, &[(b'C', TC1)], None, &[]);
+    // MOV *AR2+, AR3 || ASUB AR2, dst
+    a.ins(MOV_SMEM, &[(b'D', 11), (b'M', ar(2, 1))], None, &[]);
+    a.par("0001010E SSSSxxxx DDDD1010", &[(b'S', 10), (b'D', dst)]);
+    a
+}
+
+#[test]
+fn a_false_xccpart_reads_the_same_pointer_in_both_address_phases() {
+    for xcc in [XCCPART96, XCCPART9F] {
+        let a = conditional_pair(xcc, 7);
+        let (mut c, mut bus) = core_with(Config::lead3(), &a.bytes);
+        set(&mut c, Mode::Tc1, false);
+        let r = c.regs_mut();
+        r.ar[2] = 0x2000;
+        r.ar[3] = 0x5678;
+        r.t[3] = 0x4567;
+        run(&mut c, &mut bus, 2);
+        let r = c.regs();
+        assert_eq!((r.ar[2], r.ar[3], r.t[3]), (0x2001, 0x5678, 0x2567), "{xcc}");
+    }
+}
+
+#[test]
+fn a_false_xccpart_rejects_two_address_writes_to_one_pointer() {
+    for xcc in [XCCPART96, XCCPART9F] {
+        let a = conditional_pair(xcc, 10);
+        let (mut c, mut bus) = core_with(Config::lead3(), &a.bytes);
+        set(&mut c, Mode::Tc1, false);
+        c.regs_mut().ar[2] = 0x2000;
+        assert!(matches!(stop_of(&mut c, &mut bus, 2), Stop::Invalid(w) if w.contains("written twice")));
+    }
+}
+
+#[test]
+fn a_paired_overflow_test_clears_the_flag_in_its_own_phase() {
+    // MOV *AR2, T3 || XCC[PART] overflow(AC3). AR2 points to ST0_55.
+    // The load sees address-phase writes, then both execute-phase writes take effect.
+    for (xcc, early) in [(XCC9E, true), (XCC9F, true), (XCCPART9E, false), (XCCPART9F, false)] {
+        let mut a = Asm::default();
+        a.ins(MOV_SMEM, &[(b'D', 7), (b'M', ar(2, 0))], None, &[]);
+        a.ins(xcc, &[(b'C', 0x63)], None, &[]);
+        let (mut c, mut bus) = core_with(Config::lead3(), &a.bytes);
+        c.regs_mut().ar[2] = 0x02;
+        set(&mut c, Mode::acov(3), false);
+        let cleared = c.regs().st[0];
+        set(&mut c, Mode::acov(3), true);
+        let start = c.regs().st[0];
+        assert_ne!(start, cleared);
+        run(&mut c, &mut bus, 1);
+        assert_eq!(c.regs().t[3], if early { cleared } else { start }, "{xcc}");
+        assert!(!c.mode(Mode::acov(3)));
+    }
+}
