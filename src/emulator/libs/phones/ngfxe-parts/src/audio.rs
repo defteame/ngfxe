@@ -95,6 +95,40 @@ const fn down(hz: u16, down_db: u8) -> BuzzerPoint {
 const BUZZER_SHEETS: &str = "doc:Same Sky CMT-8530S-SMT-TR data sheet p.2; doc:TDK SDR08540M3-01 data sheet p.3; \
                              their peaks at 3 kHz";
 
+/// [`BUZZER_5140211`]'s response behind the case ([`BuzzerPart::soft`]).
+const SOFT_3KHZ: &[BuzzerPoint] = &[
+    down(250, 16),
+    down(500, 12),
+    down(1_000, 10),
+    down(1_500, 9),
+    down(2_000, 7),
+    down(2_500, 3),
+    down(3_000, 0),
+    down(3_500, 4),
+    down(4_000, 8),
+    down(5_000, 12),
+    down(6_000, 16),
+    down(7_000, 20),
+    down(8_000, 26),
+];
+
+/// [`BUZZER_5140211`]'s response on its own ([`BuzzerPart::bright`]).
+const BRIGHT_3KHZ: &[BuzzerPoint] = &[
+    down(250, 30),
+    down(500, 23),
+    down(1_000, 16),
+    down(1_500, 15),
+    down(2_000, 12),
+    down(2_500, 5),
+    down(3_000, 0),
+    down(3_500, 4),
+    down(4_000, 8),
+    down(5_000, 12),
+    down(6_000, 16),
+    down(7_000, 20),
+    down(8_000, 26),
+];
+
 /// Nokia's 10.4 x 8.7 x 3.1 mm buzzer (the 8310's B301). Nokia's documents say two things of its sound \[C\]: the parts
 /// list "85db3khz 3.0v", and the system module's chapter "Target SPL is 100dB (A) at 5cm"
 /// (`doc:nhm7/L3 L4 Issue 2 2002-03/3-NHM7SYS p.26`). No data sheet and no recording of it was found, so both its
@@ -116,44 +150,30 @@ const BUZZER_SHEETS: &str = "doc:Same Sky CMT-8530S-SMT-TR data sheet p.2; doc:T
 pub static BUZZER_5140211: BuzzerPart = BuzzerPart {
     name: "Buzzer 85db3khz 3.0v 10.4x8.7x3.1",
     nokia_code: Fact::c(5_140_211, "doc:L3 L4 Issue 2 2002-03, parts list p.25 (B301)"),
-    soft: Fact::s(
-        &[
-            down(250, 16),
-            down(500, 12),
-            down(1_000, 10),
-            down(1_500, 9),
-            down(2_000, 7),
-            down(2_500, 3),
-            down(3_000, 0),
-            down(3_500, 4),
-            down(4_000, 8),
-            down(5_000, 12),
-            down(6_000, 16),
-            down(7_000, 20),
-            down(8_000, 26),
-        ],
-        BUZZER_SHEETS,
-    ),
-    bright: Fact::d(
-        &[
-            down(250, 30),
-            down(500, 23),
-            down(1_000, 16),
-            down(1_500, 15),
-            down(2_000, 12),
-            down(2_500, 5),
-            down(3_000, 0),
-            down(3_500, 4),
-            down(4_000, 8),
-            down(5_000, 12),
-            down(6_000, 16),
-            down(7_000, 20),
-            down(8_000, 26),
-        ],
-        BUZZER_SHEETS,
-    ),
+    soft: Fact::s(SOFT_3KHZ, BUZZER_SHEETS),
+    bright: Fact::d(BRIGHT_3KHZ, BUZZER_SHEETS),
     level: Fact::s(
         0x1800,
         "doc:L3 L4 Issue 2 2002-03, system module p.26 (a loud one, no more: the number is chosen)",
     ),
+};
+
+/// Where the 1100's buzzer's sound comes from: the 8310's.
+const AS_BUZZER_5140211: &str = "survey:boards (BUZZER_5140211's: nothing of this one's sound is known)";
+
+/// The 1100's buzzer, between the battery's line and the power chip's buzzer driver. Nokia's documents give its code
+/// and name and nothing of its sound, and no data sheet or recording of it was found: its responses and its level are
+/// [`BUZZER_5140211`]'s, the 8310's buzzer, until one is. Its sources: the parts list
+/// (`doc:rh18/L3 L4 Issue 2 2004-07 RH-18 RH-36 RH-38/02-rh18-parts` p.8) and the service bulletin
+/// (`doc:rh18/Service Bulletins/rh18-004_v7` p.7).
+pub static BUZZER_5140287: BuzzerPart = BuzzerPart {
+    name: "BUZZER ASSY DNS07652",
+    nokia_code: Fact::c(
+        5_140_287,
+        "doc:L3 L4 Issue 2 2004-07, parts list p.8 (I013, Buzzer assembly); doc:Service Bulletin 004 version 7 p.7 \
+         (5140287 BUZZER ASSY DNS07652)",
+    ),
+    soft: Fact::s(SOFT_3KHZ, AS_BUZZER_5140211),
+    bright: Fact::s(BRIGHT_3KHZ, AS_BUZZER_5140211),
+    level: Fact::s(0x1800, AS_BUZZER_5140211),
 };

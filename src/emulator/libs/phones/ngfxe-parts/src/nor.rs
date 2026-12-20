@@ -391,6 +391,21 @@ pub static NOR_4341373: MemPackage = MemPackage {
     ram: None,
 };
 
+/// Flash package 4341321, 16 Mbit: the 1100's D450. No document names its maker, and its builds accept other makers'
+/// 16 Mbit ids too, so its die is [`NOR_4341373`]'s, which those builds list and take \[S\], until a unit's id is read.
+/// The spare parts list gives 4341439 for the same position, the TFBGA48 form. Its source: the parts list
+/// (`doc:rh18/L3 L4 Issue 2 2004-07 RH-18 RH-36 RH-38/02-rh18-parts` p.14).
+pub static NOR_4341321: MemPackage = MemPackage {
+    nokia_code: Fact::c(4_341_321, "doc:L3 L4 Issue 2 2004-07, parts list p.14 (D450)"),
+    desc: Fact::c(
+        "NOR FLASH NMP DCT4 16MBIT 40MHZ",
+        "doc:L3 L4 Issue 2 2004-07, parts list p.14 (D450)",
+    ),
+    vendor_die: Fact::Unknown("the parts list names no maker"),
+    nor: Some(&NOR_16M_VFBGA44),
+    ram: None,
+};
+
 /// The NOR die of [`NOR_2MX16_VFBGA44`]: the 32 Mbit member of [`NOR_16M_VFBGA44`]'s family, 0020/8828, which comes in
 /// the VFBGA44 the parts list names \[D\]. The other 32 Mbit part the builds know of that maker, 0020/88DA, is ST's
 /// M58MR032C.

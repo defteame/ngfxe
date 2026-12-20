@@ -514,10 +514,11 @@ items:
       - "ngfxe-pmic-uem::backend::Backend::UemkEdge"
   - id: "uemk"
     status: "modelled"
-    model: "ngfxe-pmic-uem, Backend::UemkEdge (the build that drives UEMK 4.4 passes every power-up test against it); CompanionPart UEMK_4_4"
+    model: "ngfxe-pmic-uem, Backend::UemkEdge (the build that drives UEMK 4.4 passes every power-up test against it); CompanionPart UEMK_4_4; on the 1100 the buzzer on its output, BuzzerPart BUZZER_5140287 in ngfxe-parts"
     lands_in: null
     code:
       - "ngfxe-parts::uem::UEMK_4_4"
+      - "ngfxe-parts::audio::BUZZER_5140287"
       - "ngfxe-parts::uem::SELFTEST_LOOPS_UEMK"
       - "ModelKey:uemk-edge"
       - "ngfxe-pmic-uem::backend::Backend::UemkEdge"
@@ -676,6 +677,7 @@ items:
     code:
       - "ngfxe-parts::rf::MJOELNER_F3_4370867"
       - "ngfxe-parts::rf::MJOELNER_4370999"
+      - "ngfxe-parts::rf::MJOELNER_4380015"
       - "ngfxe-parts::rx_tuning::mjoelner"
       - "ModelKey:mjoelner"
       - "ngfxe-part-rf::mjoelner::Mjoelner"
@@ -752,6 +754,7 @@ items:
       - "ngfxe-parts::nor::NOR_16M_VFBGA44"
       - "ngfxe-parts::nor::GEOM_16M_TOP_BOOT"
       - "ngfxe-parts::nor::NOR_4341373"
+      - "ngfxe-parts::nor::NOR_4341321"
       - "ngfxe-part-mem::nor::die::Nor"
   - id: "nor32"
     status: "modelled"

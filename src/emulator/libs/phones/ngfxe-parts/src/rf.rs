@@ -255,3 +255,15 @@ pub static MJOELNER_4370999: RfPart = RfPart {
          blocks with it (C:run), and where they lie in its window is not measured)",
     )),
 };
+
+/// MJOELNER (PMB3347; LFBGA80, N600) under the code the 1100's later parts list gives it: [`MJOELNER_4370999`]'s part,
+/// the same name and package, so its model and its chain's lead and delay \[D\]. Its source: the parts list
+/// (`doc:rh18/L3 L4 Issue 2 2004-07 RH-18 RH-36 RH-38/02-rh18-parts` p.15).
+pub static MJOELNER_4380015: RfPart = RfPart {
+    name: "MJOELNER",
+    nokia_code: Fact::c(
+        4_380_015,
+        "doc:L3 L4 Issue 2 2004-07, parts list p.15 (N600, PMB3347 LFBGA80; Issue 1 gives 4370999)",
+    ),
+    ..MJOELNER_4370999
+};
