@@ -555,6 +555,16 @@ set, as for the 2300.
 The 1100's keys are the 2300's lines without left (GenIO 28) and right (P1.2): sixteen keys of their own lines and the
 power key [C:doc: the engine chapter's table of the keys; C:run].
 
+### The 1100's buzzer
+
+The ringing tones are the buzzer's, on the UEMK's buzzer driver [C:doc: the engine chapter p.21]. 08.11 sets each
+note's pitch in `BuzzFreqR` and its loudness in `BPWMR`, `0x40` with a duty of 63 in bits 5:0, the duty a little
+different from note to note [C:run]. The ringing volume's five levels write duties of 2 to 3, 3 to 4, 4 to 7, 6 to 9
+and 6 to 9 again: level 5 drives the buzzer as level 4 does, in the list's preview and when a call rings [C:run]. The
+8310's 06.20 rings at its own default with duties of 5 to 8, and the two sound about as loud on the model (peaks of
+4,616 and 4,802 of 32,767) [C:run]. Nothing of the 1100's buzzer's sound is known: the model gives it the 8310's
+curves and level (`BUZZER_5140287`) [S].
+
 ### The 1100's lights
 
 Two yellow-green LEDs light the display and the keys, on DLIGHT, and 08.11 writes its level as the 2300's does [C:doc:
