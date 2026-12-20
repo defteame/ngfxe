@@ -14,7 +14,7 @@
   "rh64-v0702"
  ],
  "_dies": {
-  "rh64-v0702": "c073ad4c20553ae2d81736d5ed517134a0231526a2bf5159700b5bec09e19942"
+  "rh64-v0702": "9bcbb52c1e4b7f0ad0827ab4e499ff40923451f66be6b30514ecee85ebffa9e5"
  },
  "_behaviour": {
   "rh64-v0702": 34
@@ -65,14 +65,14 @@
  "boot-idle": {
   "*": {
    "idle": [
-    "1CE14F96E04B5448"
+    "CC253B9371C968C0"
    ]
   }
  },
  "call-echo-test": {
   "*": {
    "in-call-echo": [
-    "463AC46EDB51D510"
+    "8770AFF2ECD88BE4"
    ]
   }
  },
@@ -88,7 +88,7 @@
     "995555D731CDF0FD"
    ],
    "in-call": [
-    "22900C7D7492152F"
+    "18995292AAC31287"
    ],
    "ringing": [
     "C9334928D3E24815"
@@ -101,7 +101,7 @@
  "call-hold-music": {
   "*": {
    "in-call-hold": [
-    "985C455AC6A97E01"
+    "8A761494ABA25651"
    ]
   }
  },
@@ -114,7 +114,7 @@
     "995555D731CDF0FD"
    ],
    "in-call": [
-    "22900C7D7492152F"
+    "18995292AAC31287"
    ],
    "ringing": [
     "C9334928D3E24815"
@@ -136,7 +136,7 @@
     "995555D731CDF0FD"
    ],
    "in-call": [
-    "0F1FA195DDF29DE5"
+    "6E0FE722C4ACF09D"
    ]
   }
  },
@@ -149,7 +149,7 @@
     "995555D731CDF0FD"
    ],
    "idle-charging": [
-    "4E030792BD61F7F1"
+    "0A87DAB26994A98C"
    ]
   }
  },
@@ -159,7 +159,7 @@
     "995555D731CDF0FD"
    ],
    "saver": [
-    "44AFF1A3B8634239"
+    "0D7AA116C8EFF541"
    ]
   }
  },
@@ -240,6 +240,22 @@
    ]
   }
  },
+ "network-time": {
+  "*": {
+   "clock": [
+    "8A028159FD1B4514"
+   ],
+   "idle": [
+    "995555D731CDF0FD"
+   ],
+   "menu": [
+    "1653FFB25F0E1984"
+   ],
+   "time-set": [
+    "29D9BD4C7B2C1F85"
+   ]
+  }
+ },
  "network-time-ask": {
   "*": {
    "asks": [
@@ -249,7 +265,7 @@
     "4BB8759DF6B954A1"
    ],
    "au-values": [
-    "46FB6856F10D8287"
+    "CA6B16C1E23BBCA3"
    ],
    "clock": [
     "8A028159FD1B4514"
@@ -267,7 +283,7 @@
     "29D9BD4C7B2C1F85"
    ],
    "time-settings": [
-    "A0D0BFE6B3158A71"
+    "29D9BD4C7B2C1F85"
    ]
   }
  },
@@ -400,7 +416,7 @@
     "8BBECF839C7A4A72"
    ],
    "received": [
-    "A68A3A3E5FCF1487"
+    "051A8DCD3411261F"
    ],
    "saver": [
     "4374E8DC106F9D81"

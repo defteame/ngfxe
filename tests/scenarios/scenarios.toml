@@ -738,8 +738,8 @@ end
 
 [scenario.network-time]
 title       = "a new phone shows the network's date and time after it registers, nothing set by hand"
-# Auto-update of date and time stays Off on the 8310, the 1600 and the 2300: the factory does not write their store.
-without     = ["nhm7-v0620", "rh64-v0702", "rm4-v0811"]
+# Auto-update of date and time stays Off on the 8310: the factory does not write its store.
+without     = ["nhm7-v0620"]
 # ngfxe's factory leaves Auto-update of date and time On (Nokia's left it Off): MM INFORMATION, after the
 # registration, brings the network's time, 2026-01-01 00:00 UTC (the cell's epoch) plus the machine's clock, and the
 # phone sets its clock from it without asking. The first row of the Time and date list shows it [C:run].

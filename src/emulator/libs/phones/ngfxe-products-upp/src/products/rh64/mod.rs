@@ -357,12 +357,9 @@ static PINS_0702: BuildPins = BuildPins {
         sha256: "0f77b05b6632e30615958d51a82dd9355343c1faab82ab9d98513b06d66c0836",
     }),
     board: &RH64_R1,
-    // the store is of the older format, which the factory does not write: Nokia's Off stays (shared::settings)
     settings: Fact::d(
-        &[],
-        "the 1600's store is older than the format the factory writes; Auto-update of date and time stays Off, \
-         Nokia's default (record 0x16's word 27, counted from 0: 0 Off, 2 On, 1 Confirm first, as 07.02 writes it \
-         [C:run]; ngfxe:src/emulator/libs/phones/ngfxe-products-upp/src/shared/settings.rs)",
+        &shared::settings::AUTO_UPDATE_RH64,
+        shared::settings::AUTO_UPDATE_OLDER_WHY,
     ),
     ev: Ev::c(
         "survey:firmware (the package as the library holds it, its members for 0525087.ini; the MCU image decrypted, its \
@@ -389,7 +386,7 @@ pub static V0702: Build = Build {
     accessory_ids: None,
     // the factory's die from the installer alone, which the scenarios' goldens were recorded on
     status: BuildStatus::Bringup {
-        die: Some("c073ad4c20553ae2d81736d5ed517134a0231526a2bf5159700b5bec09e19942"),
+        die: Some("9bcbb52c1e4b7f0ad0827ab4e499ff40923451f66be6b30514ecee85ebffa9e5"),
         bare_die: None,
     },
     ev: Ev::c(folder!(

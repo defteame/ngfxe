@@ -10,9 +10,9 @@ softkeys-rm4 = "12,55,72,10"     # the bottom row between the two icons: "Menu"
 
 [macros]
 # net-time-ask: Settings > Time settings (the second item) > Auto update of date & time, the third item, to Confirm
-# first: the list of values (On, Confirm first, Off) opens on Off, as the 2300 leaves the factory; then back to the
-# idle, the clear key three times. net-time-end: switched off, its memory written. net-time-yes: the phone's question
-# answered. time-date: Settings > Time settings, whose first row is the clock.
+# first: the list of values (On, Confirm first, Off) opens on On, ngfxe's factory's; then back to the idle, the clear
+# key three times. net-time-end: switched off, its memory written. net-time-yes: the phone's question answered.
+# time-date: Settings > Time settings, whose first row is the clock.
 net-time-ask-rm4 = """
 key select
 screen menu new
@@ -25,7 +25,7 @@ screen time-settings new
 key down*2
 key select
 screen au-values new
-key up
+key down
 screen au-ask new
 key select
 wait 100M
@@ -435,15 +435,27 @@ end
 """
 
 [scenario.idle-minute]
-# The uplink's bursts reach the cell at timing 7 (the 8310's at 16), within the cell's window.
+# The uplink's bursts reach the cell at timing 3 (the 8310's at 16), within the cell's window; 7 on the die that kept
+# Auto-update Off, whose clock the network's time does not set. The idle's checkpoints leave out the top rows (y 0-8),
+# where the clock goes on from 00:00 to 00:01 over the minute.
 log-rm4 = ['^vnet: cell 001-01 .* lu-accept=1 ',
-           '^mfi.cell  the uplink: .* 0 lost; .* 0 failed their check; the last: .* timing: 7, ']
+           '^mfi.cell  the uplink: .* 0 lost; .* 0 failed their check; the last: .* timing: 3, ']
 script-rm4 = """
 screen idle region={softkeys} settle=150M timeout=1500M
 wait 300M
-screen idle-bars settle=100M timeout=1500M
+screen idle-bars region=0,9,96,56 settle=100M timeout=1500M
 wait 1400M
-screen idle-bars settle=100M timeout=1500M
+screen idle-bars region=0,9,96,56 settle=100M timeout=1500M
+end
+"""
+
+[scenario.network-time]
+# the 2300's welcome stands still for 132 M steps: its idle is waited for as its other scripts do
+script-rm4 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+wait 600M
+use time-date
+screen time-set settle=5M timeout=600M new
 end
 """
 

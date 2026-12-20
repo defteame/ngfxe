@@ -14,7 +14,7 @@
   "rm4-v0811"
  ],
  "_dies": {
-  "rm4-v0811": "1171b2894b9a0012e2083d6b07322af07a245afc6358985cb7cfb0d02234612c"
+  "rm4-v0811": "fb006412ce656cbeb60bdfffd6c98889c8bc8e509090b6c3a63b716b6f767d0a"
  },
  "_behaviour": {
   "rm4-v0811": 34
@@ -38,14 +38,14 @@
  "boot-idle": {
   "*": {
    "idle": [
-    "6439E7C1621CE017"
+    "DF8DDD512A60DE2F"
    ]
   }
  },
  "call-echo-test": {
   "*": {
    "in-call-echo": [
-    "F14FF7C8F7E57D47"
+    "AF8B2179DEAE7F4B"
    ]
   }
  },
@@ -58,7 +58,7 @@
     "B30A7BD19F5E1C38"
    ],
    "in-call": [
-    "08A9E408DABBC7ED"
+    "703BCCA39C558DF1"
    ],
    "ringing": [
     "70E24C83B4DEA628"
@@ -68,7 +68,7 @@
  "call-hold-music": {
   "*": {
    "in-call-hold": [
-    "C9EAE30F83DE5D5A"
+    "A3B4A513E304D956"
    ]
   }
  },
@@ -81,7 +81,7 @@
     "B30A7BD19F5E1C38"
    ],
    "in-call": [
-    "08A9E408DABBC7ED"
+    "703BCCA39C558DF1"
    ],
    "ringing": [
     "70E24C83B4DEA628"
@@ -100,7 +100,7 @@
     "B30A7BD19F5E1C38"
    ],
    "in-call": [
-    "25B645F99C67616A"
+    "4226BFA475CCEF66"
    ]
   }
  },
@@ -123,7 +123,7 @@
     "B30A7BD19F5E1C38"
    ],
    "idle-bars": [
-    "6439E7C1621CE017"
+    "F5227CB94EF3B7B7"
    ]
   }
  },
@@ -219,6 +219,22 @@
    ]
   }
  },
+ "network-time": {
+  "*": {
+   "idle": [
+    "B30A7BD19F5E1C38"
+   ],
+   "menu": [
+    "E8F7E5AEA85D7B42"
+   ],
+   "settings": [
+    "87C63861796E2768"
+   ],
+   "time-set": [
+    "4B997A6163046E8F"
+   ]
+  }
+ },
  "network-time-ask": {
   "*": {
    "asks": [
@@ -228,7 +244,7 @@
     "0FEEB22FC69CCB50"
    ],
    "au-values": [
-    "2F9B07A990B27625"
+    "0F0C9374EDB61905"
    ],
    "idle": [
     "B30A7BD19F5E1C38"
@@ -246,7 +262,7 @@
     "4B997A6163046E8F"
    ],
    "time-settings": [
-    "FD53CE53BAA9597F"
+    "4B997A6163046E8F"
    ]
   }
  },
@@ -370,22 +386,22 @@
  "service-codes": {
   "*": {
    "h3370": [
-    "F5C0DB8C858D3F27"
+    "4E10CCF522DA893F"
    ],
    "h4720": [
-    "925944050D51EF62"
+    "BA28B4B8BF469243"
    ],
    "idle": [
     "B30A7BD19F5E1C38"
    ],
    "s3370": [
-    "CEB33422857ADC35"
+    "771C724263E2C64D"
    ],
    "s4720": [
-    "1BF6D82569DD269C"
+    "5A496FD6A0286284"
    ],
    "sh7230": [
-    "35500ED02E4C74FF"
+    "118A64E55092A61E"
    ],
    "version": [
     "32621A46A82B6B76"
@@ -444,7 +460,7 @@
     "DA1C3ED1BEE2E52F"
    ],
    "received": [
-    "B73B9770D106FA1C"
+    "29AF4C51535FE804"
    ]
   }
  },

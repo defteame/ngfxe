@@ -423,12 +423,9 @@ static PINS_0811: BuildPins = BuildPins {
         sha256: "288580a4198168865989afaa6d08ceefde5f090016266bf3b0bf5f2b5a875f51",
     }),
     board: &RM4_0532,
-    // the store is of the older format, which the factory does not write: Nokia's Off stays (shared::settings)
     settings: Fact::d(
-        &[],
-        "the 2300's store is older than the format the factory writes; Auto-update of date and time stays Off, \
-         Nokia's default (record 0x16's word 23, counted from 0: 0 Off, 2 On, 1 Confirm first, as 08.11 writes it \
-         [C:run]; ngfxe:src/emulator/libs/phones/ngfxe-products-upp/src/shared/settings.rs)",
+        &shared::settings::AUTO_UPDATE_RM4,
+        shared::settings::AUTO_UPDATE_OLDER_WHY,
     ),
     ev: Ev::c(
         "survey:boards (the package as the library holds it, its members for 0512113.ini; the MCU image decrypted, its \
@@ -454,7 +451,7 @@ pub static V0811: Build = Build {
     )],
     accessory_ids: None,
     status: BuildStatus::Bringup {
-        die: Some("1171b2894b9a0012e2083d6b07322af07a245afc6358985cb7cfb0d02234612c"),
+        die: Some("fb006412ce656cbeb60bdfffd6c98889c8bc8e509090b6c3a63b716b6f767d0a"),
         bare_die: None,
     },
     ev: Ev::c(folder!(

@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-20): the 2300 and the 1600 leave ngfxe's factory with Auto-update of date and time On, as
+# the other phones have since 2026-12-16-network-time. The machine does not change: MACHINE_BEHAVIOUR stays 34.
+#
+# Their store is older than the one the factory wrote: erase-block pages that open with PMMCAT, records of form 3.
+# Both phones keep the setting in record 0x16/0: word 23 of 61 on the 2300, word 27 of 81 on the 1600, Off 0, Confirm
+# first 1, On 2 [C:run: the record written out before and after the setting is changed in each phone's menus]. After
+# stage C's factory set the factory now writes that record again with the word On and every other word as the factory
+# set left it, as the phone writes it: the new copy at the free end of the old copy's page, the old one's status F4 ->
+# A4. Each die differs from the one before in those bytes alone: 130 on the 2300 (page 4, 0x011F81C4 retired,
+# 0x011F8492 written), 170 on the 1600 (0x013C7EEF retired, 0x013C8017 written).
+#
+# [C:run] On screen, both phones now set their clock from the network's time as they register: the idle, the calls'
+# and a message's screens show it (00:00 and on), and the 1600's screen saver shows it with the date. Auto-update's
+# list opens on On. network-time runs on both (it left them out), and fails on the dies before: no time is set. The
+# 8310's store is of an earlier form (12-byte record headers), which the writer refuses: its die holds.
+#
+# The A/B runs both sides on the same dies, so it sees none of this: no line here.
+#
+# Re-recorded, old -> new (SHA-256, the first 16 hex digits, unless said):
+#
+# src/emulator/libs/phones/ngfxe-products-upp/src/products/{rm4,rh64}/mod.rs, each build's `die` (`ngfxe factory
+# build`), and @ngfxe/core's generated firmware.json with them (`cargo xtask gen ts`):
+#   rm4-v0811 die: 1171b2894b9a0012 -> fb006412ce656cbe
+#   rh64-v0702 die: c073ad4c20553ae2 -> 9bcbb52c1e4b7f0a
+#   the other fourteen dies built: as before
+#
+# tests/golden/scenarios/upp/bringup/rm4-v0811.json (`ngfxe scenario record`, looked at, `ngfxe scenario accept`),
+# the clock at the top right:
+#   _dies rm4-v0811: 1171b2894b9a0012 -> fb006412ce656cbe
+#   boot-idle idle: 6439E7C1621CE017 -> DF8DDD512A60DE2F
+#   call-echo-test in-call-echo: F14FF7C8F7E57D47 -> AF8B2179DEAE7F4B
+#   call-far-end in-call, call-in in-call: 08A9E408DABBC7ED -> 703BCCA39C558DF1
+#   call-hold-music in-call-hold: C9EAE30F83DE5D5A -> A3B4A513E304D956
+#   call-out in-call: 25B645F99C67616A -> 4226BFA475CCEF66
+#   idle-minute idle-bars: 6439E7C1621CE017 -> F5227CB94EF3B7B7 (its rows below the clock: y 9 on)
+#   network-time: new (idle, menu, settings, time-set)
+#   network-time-ask au-values: 2F9B07A990B27625 -> 0F0C9374EDB61905 (the list opens on On)
+#   network-time-ask time-settings: FD53CE53BAA9597F -> 4B997A6163046E8F
+#   service-codes h3370: F5C0DB8C858D3F27 -> 4E10CCF522DA893F
+#   service-codes h4720: 925944050D51EF62 -> BA28B4B8BF469243
+#   service-codes s3370: CEB33422857ADC35 -> 771C724263E2C64D
+#   service-codes s4720: 1BF6D82569DD269C -> 5A496FD6A0286284
+#   service-codes sh7230: 35500ED02E4C74FF -> 118A64E55092A61E
+#   sms-in received: B73B9770D106FA1C -> 29AF4C51535FE804
+#
+# tests/golden/scenarios/upp/bringup/rh64-v0702.json, the same way:
+#   _dies rh64-v0702: c073ad4c20553ae2 -> 9bcbb52c1e4b7f0a
+#   boot-idle idle: 1CE14F96E04B5448 -> CC253B9371C968C0
+#   call-echo-test in-call-echo: 463AC46EDB51D510 -> 8770AFF2ECD88BE4
+#   call-far-end in-call, call-in in-call: 22900C7D7492152F -> 18995292AAC31287
+#   call-hold-music in-call-hold: 985C455AC6A97E01 -> 8A761494ABA25651
+#   call-out in-call: 0F1FA195DDF29DE5 -> 6E0FE722C4ACF09D
+#   charger idle-charging: 4E030792BD61F7F1 -> 0A87DAB26994A98C
+#   idle-minute saver: 44AFF1A3B8634239 -> 0D7AA116C8EFF541 (the date under the clock: y 40 on)
+#   network-time: new (idle, menu, clock, time-set)
+#   network-time-ask au-values: 46FB6856F10D8287 -> CA6B16C1E23BBCA3 (the list opens on On)
+#   network-time-ask time-settings: A0D0BFE6B3158A71 -> 29D9BD4C7B2C1F85
+#   sms-in received: A68A3A3E5FCF1487 -> 051A8DCD3411261F
+#
+# tests/golden/schema/boot-layout.tsv (`NGFXE_TRIAL_RECORD`, schema_rows): the later points' snapshots, from about
+# when the clock is set, hold a few rows more or fewer; sections as before. Rows, then layout:
+#   rm4-v0811 s-225000000: 8050 112899112ea1b8de -> 8052 a58f12cfc2aac0f7
+#   rm4-v0811 s-250000000, s-300000000, s-325000000: 8055 e93fb93d904dcbba -> 8057 f23a02cbbba3a4e6
+#   rm4-v0811 s-275000000, s-350000000, s-375000000, s-400000000: 8060 1a357c91f8a60c88 -> 8062 80d2b8a0b8a93979
+#   rh64-v0702 s-125000000: 6034 819aaf2aa686992b -> 6036 76cb4a986182e05f
+#   rh64-v0702 s-150000000: 6033 2507ef3a33c0e497 -> 6031 3ef2121335bd844d
+#   rh64-v0702 s-175000000: 6013 0d2d53013efd2caf -> 6015 ae59be0f75520fdd
+#   rh64-v0702 s-200000000: 6017 930c961e3c533fb4 -> 6019 adc66e3e8d2c2381
+#   rh64-v0702 s-225000000, s-250000000, s-275000000: 6014 33f970413753a506 -> 6016 6868ee514670af61
+#   rh64-v0702 s-325000000: 6021 6723f92c98aaea9f -> 6016 6868ee514670af61
+#
+# tests/scenarios/menus/rm4.toml and rh64.toml: net-time-ask goes down from On to Confirm first (it went up from Off);
+# idle-minute's checkpoints leave the running clock out, and the 2300's last uplink burst is pinned at timing 3 (7 on
+# the die before); network-time's own scripts wait for the welcome, and on the 1600 wake the screen saver first.

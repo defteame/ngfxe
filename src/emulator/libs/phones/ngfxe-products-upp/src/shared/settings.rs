@@ -15,9 +15,15 @@
 //! the menus are the 04.08 6220's, the 6610i's, the 7250i's and the 3100's, twelve where they are the 06.34 6220's,
 //! the 3220's, the 5140's and the 6020's, two more words of the firmware's own. The 3220 keeps no such record until the setting
 //! is first changed. The factory writes the record after its factory set, which sets it back to the firmware's own
-//! (`ngfxe_emu_factory`'s stage C), as the phone writes a record again. The 8310's, the 2300's and the 1600's stores
-//! are of an older format, which the factory does not write: their phones keep Nokia's Off. So does the 6230, whose
-//! store is little-endian.
+//! (`ngfxe_emu_factory`'s stage C), as the phone writes a record again.
+//!
+//! The 2300's and the 1600's stores are of an older format, pages that open with `PMMCAT`. There the setting is a word
+//! of record 0x16/0, Off 0, Confirm first 1, On 2: word 23 of 61 on the 2300, word 27 of 81 on the 1600, counted from
+//! 0. The factory writes the record as the factory set leaves it, that word On, as those phones write it when the
+//! setting is changed \[C:run\]. One more word moves as the phone runs, whatever the setting (word 18 on the 2300, 21
+//! on the 1600, 0 to 1, left Off too): the phone writes it itself, so the factory leaves it. The 8310's store is of
+//! that format's earlier form, which the factory does not write: it keeps Nokia's Off. So does the 6230, whose store
+//! is little-endian.
 
 use ngfxe_desc::{MadePayload, MadeRecord};
 
@@ -46,6 +52,41 @@ pub static AUTO_UPDATE_12: [MadeRecord; 1] = [MadeRecord {
     ]),
 }];
 
+/// Why the setting is written on a phone of the older store: the evidence its build's `settings` carries.
+pub const AUTO_UPDATE_OLDER_WHY: &str = "set On so the phone takes the network's time, ngfxe's choice; Nokia's default \
+                                         is Off: record 0x16/0's word, Off 0, Confirm first 1, On 2, the other words \
+                                         as the factory set leaves them; the record before and after the setting is \
+                                         changed in the menus written out and compared [C:run] \
+                                         (ngfxe:tests/scenarios/scenarios.toml, network-time; \
+                                         ngfxe_products_upp::shared::settings)";
+
+/// *Auto-update of date and time* On, in the 2300's record: word 23 of 61, the rest as 08.11's factory set leaves it.
+pub static AUTO_UPDATE_RM4: [MadeRecord; 1] = [MadeRecord {
+    id: 0x16,
+    sub: 0,
+    payload: MadePayload::Words(&[
+        0x0000, 0x0001, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0044, 0x0000, 0x0000,
+        0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0001, 0x0000, 0x0000, 0x0000, 0x0002, 0x0006, 0x0006, 0x0000, 0x0000,
+        0x0000, 0x0000, 0x0000, 0x0000, 0x0001, 0x0000, 0x0000, 0x0011, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000,
+        0x0000, 0x0000, 0x0000, 0x0000, 0x0067, 0x0000, 0x0067, 0x0000, 0x0000, 0x001E, 0x0000, 0x0000, 0x0000, 0x0000,
+        0x0000, 0x0001, 0x0000, 0x0000, 0x0000,
+    ]),
+}];
+
+/// *Auto-update of date and time* On, in the 1600's record: word 27 of 81, the rest as 07.02's factory set leaves it.
+pub static AUTO_UPDATE_RH64: [MadeRecord; 1] = [MadeRecord {
+    id: 0x16,
+    sub: 0,
+    payload: MadePayload::Words(&[
+        0x0000, 0x0001, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0055, 0x0001, 0x0000,
+        0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0001, 0x0000, 0x0000, 0x0000, 0x0002,
+        0x0006, 0x0006, 0x0006, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0001, 0x0000,
+        0x0000, 0x0011, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0003, 0x006E, 0x0000,
+        0x006E, 0x0000, 0x0000, 0x001E, 0x0000, 0x0000, 0x0000, 0x0000, 0x0000, 0x0001, 0x0000, 0x0000, 0x0000, 0x0000,
+        0x0000, 0x0001, 0x0000, 0x0000, 0x0000, 0x0001, 0x0005, 0x0000, 0x0000, 0x0000, 0x0000,
+    ]),
+}];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -59,6 +100,19 @@ mod tests {
                 (r.bytes().nth(16), r.bytes().nth(17)),
                 (Some(0x00), Some(0x01)),
                 "item 8: On"
+            );
+        }
+    }
+
+    /// The older store's records: On in the setting's word, and each the length its build's record is.
+    #[test]
+    fn the_older_records_set_auto_update_on() {
+        for (r, words, at) in [(&AUTO_UPDATE_RM4[0], 61, 23), (&AUTO_UPDATE_RH64[0], 81, 27)] {
+            assert_eq!((r.id, r.sub, r.len()), (0x16, 0, words * 2));
+            assert_eq!(
+                (r.bytes().nth(at * 2), r.bytes().nth(at * 2 + 1)),
+                (Some(0x00), Some(0x02)),
+                "word {at}: On"
             );
         }
     }

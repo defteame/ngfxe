@@ -29,11 +29,11 @@
             }
           ],
           "no_content": true,
-          "die": "c073ad4c20553ae2d81736d5ed517134a0231526a2bf5159700b5bec09e19942",
+          "die": "9bcbb52c1e4b7f0ad0827ab4e499ff40923451f66be6b30514ecee85ebffa9e5",
           "dies": [
             {
               "id": "rh64-v0702",
-              "sha256": "c073ad4c20553ae2d81736d5ed517134a0231526a2bf5159700b5bec09e19942",
+              "sha256": "9bcbb52c1e4b7f0ad0827ab4e499ff40923451f66be6b30514ecee85ebffa9e5",
               "product_file": false,
               "runs_fully_with": [
                 "lle"
@@ -76,11 +76,11 @@
             }
           ],
           "no_content": true,
-          "die": "1171b2894b9a0012e2083d6b07322af07a245afc6358985cb7cfb0d02234612c",
+          "die": "fb006412ce656cbeb60bdfffd6c98889c8bc8e509090b6c3a63b716b6f767d0a",
           "dies": [
             {
               "id": "rm4-v0811",
-              "sha256": "1171b2894b9a0012e2083d6b07322af07a245afc6358985cb7cfb0d02234612c",
+              "sha256": "fb006412ce656cbeb60bdfffd6c98889c8bc8e509090b6c3a63b716b6f767d0a",
               "product_file": false,
               "runs_fully_with": [
                 "lle"
