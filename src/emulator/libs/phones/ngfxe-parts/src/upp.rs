@@ -861,7 +861,9 @@ pub static UPP2M_V1_0: SiliconRev = SiliconRev {
 };
 
 /// UPP2M v2: what differs from v1.0 is not read. The software of v1.0's boards runs on it from 06.64 on, and no older
-/// build does (`doc:Service Bulletin, New UPP version supported in MCU SW 6.64`).
+/// build does (`doc:Service Bulletin, New UPP version supported in MCU SW 6.64`). It comes in two outlines, 10x10 and
+/// 12x12; the die-id tables read give v2 one id, 0x2201, so the outline is a package's difference \[D\]. The 12x12
+/// is the 1101's (`doc:rh18/Service Bulletins/Spare parts list & SWAP packages (levels 3&4) version 5`).
 pub static UPP2M_V2: SiliconRev = SiliconRev {
     id: "upp2m-v2",
     title: "UPP2M v2",
@@ -869,7 +871,10 @@ pub static UPP2M_V2: SiliconRev = SiliconRev {
     marking: Fact::Unknown("no document read prints the marking"),
     nokia_code: Fact::Unknown("no document read prints the code"),
     process: Fact::Unknown("no document read names the process"),
-    package: Fact::Unknown("the parts lists print the outline alone: 10X10, against v1.0's 12X12"),
+    package: Fact::Unknown(
+        "the parts lists print the outline alone: 10X10 on one phone's, against v1.0's 12X12, and 12X12 on a later \
+         phone's (UPP2M V2.0 LF 12x12 C027 144UBGA: doc:Spare parts list & SWAP packages (levels 3&4) version 5)",
+    ),
     cores: &[UPP2M_CORE],
     dsps: &[LEAD3_UPP2M],
     facts: SocFacts::Upp(upp2m(Fact::c(
