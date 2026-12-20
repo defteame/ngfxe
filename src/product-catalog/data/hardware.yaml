@@ -1421,12 +1421,12 @@ items:
       - "RH-47"
   - id: "arm9-wd2-by-part"
     kind: "core"
-    name: "the ARM9-class core of the later WD2 cores (part number 0x920 tested)"
+    name: "the ARM9-class core of the later WD2 cores (part number 0x926 tested)"
     names: []
     part_numbers: []
-    what: "the boot code of seven WD2 product types reads the main id register and tests its part number against 0x920: one image for two cores"
+    what: "the boot code of eight WD2 product types reads the main id register and tests its part number for 0x926, an ARM926EJ-S (the census records the test's subtrahend, 0x920): one image for two cores; UPP_WD2 v3.2E carries the other, TI's 915T, by the main id read on one RH-51"
     evidence: "[C:fw]"
-    source: "census:dct4 the builds of the product types listed (their firmware cells)"
+    source: "census:dct4 the builds of the product types listed (their firmware cells); survey:rh51-handset"
     products:
       - "NHL-10"
       - "PT-6"

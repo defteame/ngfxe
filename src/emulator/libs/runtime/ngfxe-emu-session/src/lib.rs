@@ -16,8 +16,9 @@
 //!   blob, and the player that gives the records back.
 //! - [`open`]: [`Session::open`]'s build, and an image opener for each image platform, chosen by reading the image
 //!   ([`open::platform`]). [`open::dct4`] reads an image into its identity, its board, the laid media and its
-//!   landmarks; [`open::tiku`] lays a TIKU image raw on its NOR. [`open::entry_only`] answers `ngfxe identify` with no
-//!   machine.
+//!   landmarks; [`open::tiku`] lays a TIKU image raw on its NOR; `open::wd2` (feature `wd2`) names a WD2 core, an
+//!   installer's pair or a die by its ROM and lays its board's boot slot. [`open::entry_only`] answers `ngfxe
+//!   identify` with no machine.
 //! - [`probes`]: the probes' options as the machine's configuration, and the report sections of the probes,
 //!   `--watch-pc` and the outputs.
 //! - [`surface`]: the user's surface ([`Session::panel`], [`Session::network`], [`Session::media`],

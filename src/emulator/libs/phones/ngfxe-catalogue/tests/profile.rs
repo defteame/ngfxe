@@ -1030,13 +1030,18 @@ fn cross_product_by_the_rules() {
 }
 
 /// A node with its board (`ResolvedNode`: what a node crate builds a node from): every registered board's one node (its
-/// step node: `upp`, or `tiku`) is its only node, the board's first, and every key of the board is wired to it once, in the key set's order; a board
-/// of two nodes gives each node the keys wired to it, by the board's key index.
+/// step node: `upp` on a UPP board, its line's on a family's in bring-up) is its only node, the board's first, and every
+/// key of the board is wired to it once, in the key set's order; a board of two nodes gives each node the keys wired to
+/// it, by the board's key index.
 #[test]
 fn a_resolved_node_reads_its_board() {
     use ngfxe_desc::{Key, Keypad, Node, PmicInput, ResolvedNode};
     for b in CATALOGUE.boards() {
-        let r = ResolvedNode::of(b, b.step_node.id).expect("the board's node");
+        let id = b.step_node.id;
+        if b.step_node.silicon.soc == SocKind::Upp {
+            assert_eq!(id, "upp", "{}: a UPP board's node", b.id);
+        }
+        let r = ResolvedNode::of(b, id).expect("the board's node");
         assert!(b.nodes.len() == 1 && std::ptr::eq(r.node, b.nodes[0]), "{}", b.id);
         assert!(std::ptr::eq(r.silicon(), b.nodes[0].silicon) && r.companions().len() == 1);
         let wires: Vec<(usize, KeyWire)> = r.key_wires().collect();

@@ -18,7 +18,8 @@
 //!   build's image may spell another type's); the product code's INI names its type, which chooses among the products a
 //!   package serves.
 //! - [`variants()`]: the package's variants: its product-code files read in one walk, each resolved as [`flash_set`]
-//!   resolves one, rows that lay the same files as one entry, each distinct pack opened once.
+//!   resolves one, rows that lay the same files as one entry, each distinct pack opened once. [`main_images`]: the main
+//!   images those files name, no pack opened.
 
 use std::collections::VecDeque;
 
@@ -35,7 +36,7 @@ mod variants;
 /// A language of a pack, as a variant's entry and `identify` name it (the tools' protocol's).
 pub use ngfxe_fw_proto::identify::LanguageFacts;
 use variants::Files;
-pub use variants::{PackageVariant, VariantRow, variants};
+pub use variants::{PackageVariant, VariantRow, main_images, main_images_or, variants, variants_or};
 
 /// How deep [`find`] descends (format descents and directories).
 const MAX_DEPTH: usize = 8;
@@ -213,11 +214,50 @@ pub fn flash_set(
     code: Option<&str>,
     ctx: &OpCtx<'_>,
 ) -> Result<FlashFiles, Error> {
+    flash_set_or(s, root, designator, code, WithoutTypeFile::Nothing, ctx)
+}
+
+/// What a package that holds no product-type file of its product is read by: nothing (it has no table), or a family's
+/// rules for such a package.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WithoutTypeFile {
+    /// Nothing: the package has no table, as every family's but WD2's.
+    Nothing,
+    /// The WD2 packages' rules ([`crate::wd2::type_rules`]).
+    Wd2Rules,
+}
+
+impl WithoutTypeFile {
+    /// The rules for the product `designator`, if any.
+    pub(crate) fn rules(self, designator: &str) -> Option<ProductTypeIni> {
+        match self {
+            WithoutTypeFile::Nothing => None,
+            WithoutTypeFile::Wd2Rules => crate::wd2::type_rules(designator),
+        }
+    }
+}
+
+/// [`flash_set`], with the rules `without` names where the installation set holds no product-type file of the
+/// designator (as [`variants_or`]).
+///
+/// # Errors
+/// As [`flash_set`].
+pub fn flash_set_or(
+    s: &Session,
+    root: NodeId,
+    designator: &str,
+    code: Option<&str>,
+    without: WithoutTypeFile,
+    ctx: &OpCtx<'_>,
+) -> Result<FlashFiles, Error> {
     // the folder's files, then the members of each solid .dpc among them
     let type_file = product_type_file_name(designator);
     let files = Files::of(s, root, &type_file, ctx)?;
-    let type_ini = files.named(&type_file).ok_or(Error::NotFound)?;
-    let t = ProductTypeIni::from_ini(&Ini::parse(&bytes(s, type_ini)?)).ok_or(Error::NotFound)?;
+    let t = match (files.named(&type_file), without.rules(designator)) {
+        (Some(type_ini), _) => ProductTypeIni::from_ini(&Ini::parse(&bytes(s, type_ini)?)).ok_or(Error::NotFound)?,
+        (None, Some(t)) if !top_level(s, root, ctx)?.is_empty() => t,
+        (None, _) => return Err(Error::NotFound),
+    };
     let v = match code.and_then(|c| files.named(&format!("{c}.ini"))) {
         Some(k) => ProductCodeIni::from_ini(&Ini::parse(&bytes(s, k)?)),
         None => None,

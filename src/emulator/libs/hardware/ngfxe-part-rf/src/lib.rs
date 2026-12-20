@@ -2,9 +2,9 @@
 
 //! The RF die on the UPP's RF control bus: the transceiver's registers as the DSP's own code programs them through
 //! the SCU. One seam, [`RfDie`], holds whichever die a board fits ([`die`]); each family is a module of its own: the
-//! Helgo family ([`helgo`]: the DCT-4 boards' N500, HELGO73A on RH-20, HLGA618A on RM-37, HELGO85 on RH-37 and NPL-5),
-//! HAGAR 5 ([`hagar`]: the NHM-7's), the Mjoelner ([`mjoelner`]: PMB3346, N601 on RH-19) and the Hugin+ ([`hugin`]:
-//! PMB3258, N7600 on RH-64). The GSM band plan they share is the crate's ([`band`]).
+//! Helgo family ([`helgo`]: the DCT-4 boards' N500, HELGO73A on RH-20, HLGA618A on RM-37, HELGO85 on RH-37, NPL-5
+//! and RH-51), HAGAR 5 ([`hagar`]: the NHM-7's), the Mjoelner ([`mjoelner`]: PMB3346, N601 on RH-19) and the Hugin+
+//! ([`hugin`]: PMB3258, N7600 on RH-64). The GSM band plan they share is the crate's ([`band`]).
 //!
 //! The service manual says what crosses the bus: "the frequency band, mode of operation, and synthesizer channel …
 //! exact timing information and receiver gain settings" (SYSMOD p.45) \[R\]. A model follows every RF-bus transfer

@@ -37,11 +37,14 @@ pub struct Build {
     pub menus: String,
 }
 
-/// A version as the phone prints it in an identify, the major number without a leading zero: `4.08`, `6.34`, `3.10`.
+/// A version as the phone prints it in an identify, the major number without a leading zero: `4.08`, `6.34`, `3.10`;
+/// a dotted version as its `sw.txt` spells it (`4.0421.4`).
 #[must_use]
 pub fn shown(v: SwVersion) -> String {
-    let SwVersion::MajorMinor { major, minor } = v;
-    format!("{major}.{minor:02}")
+    match v {
+        SwVersion::MajorMinor { major, minor } => format!("{major}.{minor:02}"),
+        SwVersion::Dotted { .. } => v.id_fragment().to_string(),
+    }
 }
 
 /// The first `MAJOR.MINOR` in `s` that `SwVersion::parse_major_minor` reads, as in the phone's answers (`a4.08`,

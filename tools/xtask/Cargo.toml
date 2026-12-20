@@ -24,6 +24,9 @@ workspace = true
 # RH-12 --pin` and the name checks read them (`cargo run -p xtask --features tiku -- new-product RH-12 --pin`). Off by
 # default: what xtask generates is what a person is offered.
 tiku = ["ngfxe-catalogue/tiku"]
+# The `wd2` family, being brought up -- in no default bundle, as `tiku`: `cargo run -p xtask --features wd2 --
+# new-product RH-51 --pin`.
+wd2 = ["ngfxe-catalogue/wd2"]
 
 [dependencies]
 anyhow = { workspace = true }

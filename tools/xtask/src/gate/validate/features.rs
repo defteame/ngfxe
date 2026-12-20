@@ -2,7 +2,8 @@
 
 //! `check-features` (the feature bundles build): the rows of the steps' table that are feature bundles
 //! ([`super::steps::Run::Feature`]: the fast tier's and the default tier's builds without a family, the table's words
-//! say what each proves), run alone, each on its own line with its time.
+//! say what each proves), run alone, each on its own line with its time. A long-tier one, a firmware run of its own, is
+//! that tier's alone.
 //!
 //! `features-tiku-alike` ([`tiku_alike_step`]): the programs built with the tiku family take it in every crate they
 //! share, as cargo resolves each program's features alone (`cargo tree -p <program> --features tiku`).
@@ -14,13 +15,16 @@ use std::time::Instant;
 use anyhow::Result;
 
 use super::runner::{Outcome, Runner};
-use super::steps::{Run, STEPS};
+use super::steps::{In, Run, STEPS};
 
-/// `check-features`: the feature bundles' rows of the table, in its order.
+/// `check-features`: the feature bundles' rows of the table but the long tier's, in its order.
 pub(crate) fn check_features(root: &Path) -> Result<bool> {
     let t0 = Instant::now();
     let mut r = Runner::new(root, false);
-    for row in STEPS.iter().filter(|s| matches!(s.run, Run::Feature(..))) {
+    for row in STEPS
+        .iter()
+        .filter(|s| matches!(s.run, Run::Feature(..)) && s.tier != In::Long)
+    {
         r.row(row);
     }
     let failed = r.steps.iter().filter(|s| matches!(s.outcome, Outcome::Fail(_))).count();

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The WD2 sketch: the Nokia 6600 (NHL-10), HWID 8214. One node: UPP_WD2 v3.2, an MMU ARM9 (an ARM926EJ-S on this die
-//! \[D\]) running little-endian beside one Lead3; four 64 Mbit NOR dies, 128 Mbit of SDRAM and an MMC card.
+//! The WD2 sketch: the Nokia 6600 (NHL-10), HWID 8214. One node: UPP_WD2 v3.2, an MMU ARM9 (not measured on this die:
+//! v3.2E's TI915T chosen \[S\], an ARM926EJ-S the other candidate) running little-endian beside one Lead3; four 64 Mbit
+//! NOR dies, 128 Mbit of SDRAM and an MMC card.
 //!
 //! Sources: its level 3/4 parts list and three service bulletins (the hardware matrix's 6600 row) and a reading of its
 //! image (NHL105530.C1). ngfxe's survey `survey:tiku-wd2` measured this product's 3.42.1 and 5.53 cores among seven

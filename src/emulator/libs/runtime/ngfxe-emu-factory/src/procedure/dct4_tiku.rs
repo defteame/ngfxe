@@ -56,6 +56,20 @@ pub const PROCEDURE: ProcedureId = ProcedureId("dct4-tiku");
 /// The procedure's revision: its row of `ngfxe_emu_proto::factory::PROCEDURE_REVISIONS`.
 pub const REVISION: u32 = super::revision_of(PROCEDURE);
 
+/// Its row of [`super::PROCEDURES`]: the package's own first boot, its content the content pack; its dies keyed by its
+/// own revision and made by name only ([`recipe`]).
+pub(crate) const ROW: super::Procedure = super::Procedure {
+    id: PROCEDURE,
+    revision: REVISION,
+    of_record: REVISION,
+    boots: true,
+    content: Some(ImageRole::Ucp),
+    product_file: true,
+    without_type_file: ngfxe_fw_facade::package::WithoutTypeFile::Nothing,
+    make: build,
+    by_name: Some(recipe),
+};
+
 /// The stages' media names, the factory's `work/` files (the die does not depend on them).
 pub mod names {
     /// Stage A's NOR as laid: the MCU image and the content pack at its window.
@@ -554,6 +568,39 @@ fn run_stage_c_boot(
     Ok(at)
 }
 
+/// Stage C on FINAL's NOR `laid` and stage A's NAND (`a`'s): its boot to the phone's NORMAL announce
+/// ([`run_stage_c_boot`]), then the factory set and the power-off at the steps that announce sets
+/// ([`stage_c_sends`]), in a frame of its own (a session's options are large).
+#[inline(never)]
+fn run_stage_c(
+    r: &BuildRecipe,
+    host: &dyn Host,
+    opts: &Options,
+    laid: &[u8],
+    a: &Run,
+    say: &mut Say<'_>,
+) -> Result<make::C, FactoryError> {
+    let (slot, nand) = nand_of(a, Stage::StageA)?;
+    let media = || vec![(MediaSlot(String::from(slot)), Ok(nand.to_vec()))];
+    #[cfg(feature = "tiku")]
+    crate::watch::parts(&[told::BOOT]);
+    let normal = run_stage_c_boot(r, laid, media(), a.profile.clone(), say)?;
+    make::check_cancel(host, Stage::StageC)?;
+    let (set, off) = stage_c_sends(normal);
+    #[cfg(feature = "tiku")]
+    crate::watch::parts(&told::STAGE_C);
+    make::stage_c_media(
+        r,
+        host,
+        opts,
+        (stage_c(set), set, off, FACTORY_SET_ANSWER),
+        laid,
+        media(),
+        a.profile.clone(),
+        say,
+    )
+}
+
 /// Makes the die of `r` by the first boot and writes it, its NAND, its work files and its stamp to the cache.
 #[inline(never)]
 pub(crate) fn build(
@@ -613,25 +660,7 @@ pub(crate) fn build(
         make::write(host, &make::work(b, names::LAID), &laid.die)?;
     }
     make::check_cancel(host, Stage::StageC)?;
-    let (slot, nand) = nand_of(&a, Stage::StageA)?;
-    let media = || vec![(MediaSlot(String::from(slot)), Ok(nand.to_vec()))];
-    #[cfg(feature = "tiku")]
-    crate::watch::parts(&[told::BOOT]);
-    let normal = run_stage_c_boot(r, &laid.die, media(), a.profile.clone(), &mut say)?;
-    make::check_cancel(host, Stage::StageC)?;
-    let (set, off) = stage_c_sends(normal);
-    #[cfg(feature = "tiku")]
-    crate::watch::parts(&told::STAGE_C);
-    let c = make::stage_c_media(
-        r,
-        host,
-        opts,
-        (stage_c(set), set, off, FACTORY_SET_ANSWER),
-        &laid.die,
-        media(),
-        a.profile.clone(),
-        &mut say,
-    )?;
+    let c = run_stage_c(r, host, opts, &laid.die, &a, &mut say)?;
     let die_sha = sha256_hex(&c.die).to_string();
     let golden = make::say_die(r, &die_sha, &mut say);
     let mut stamp = make::stamp(

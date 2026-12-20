@@ -18,9 +18,10 @@
 //! | [`data`] | a build's data file (a pack) under the key of the build's own MCU image |
 //!
 //! DCT4Crypt and the TIKU/WD2 transform are decrypted (TIKU's key from Nokia's own checksum at `+0x170`, verified on
-//! every TIKU MCU image). The `.fia` loader cipher and the others have no cipher id (`Encrypted{cipher: None}` belongs
-//! to the format that finds them); the identity ("Claudia") cipher is out of scope. No key value is in this crate:
-//! every key is recovered per image from the image's own bytes, and the constants are the algorithm's bases, facts.
+//! every TIKU MCU image; a WD2 core's key by the statistical mode, proven by Nokia's ROM digests at `0x8F00`). The
+//! `.fia` loader cipher and the others have no cipher id (`Encrypted{cipher: None}` belongs to the format that finds
+//! them); the identity ("Claudia") cipher is out of scope. No key value is in this crate: every key is recovered per
+//! image from the image's own bytes, and the constants are the algorithm's bases, facts.
 
 #![no_std]
 #![warn(

@@ -114,8 +114,13 @@ pub fn media_beside(o: &SessionOptions, inputs: &SessionInputs) -> Vec<(MediaSlo
     if !matches!(spec::sim(&o.sim.spec), Ok(spec::SimCard::None)) {
         files.push((MediaSlot(String::from(SIM)), beside(path.as_str(), SIM)));
     }
-    // no board this build registers holds a second medium (every UPP board): nothing to resolve
-    let two = |b: &'static Board| b.nodes.iter().any(|n| ngfxe_desc::media::of(n).nth(1).is_some());
+    // no board this build registers holds a second medium or a card slot (every UPP board): nothing to resolve
+    let two = |b: &'static Board| {
+        b.nodes.iter().any(|n| {
+            ngfxe_desc::media::of(n).nth(1).is_some()
+                || ngfxe_assembly::card_medium(&ngfxe_desc::ResolvedNode { board: b, node: n }).is_some()
+        })
+    };
     if !ngfxe_catalogue::CATALOGUE.boards().any(two) {
         return files;
     }

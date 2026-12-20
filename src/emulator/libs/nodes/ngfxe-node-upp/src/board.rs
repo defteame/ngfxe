@@ -19,7 +19,7 @@ mod wiring;
 
 use dsp::dsp_map;
 use keys::keys;
-use parts::{camera, compass, fm, ir, light, lights, memory, pack, panels, rf, speaker_amp};
+use parts::{camera, compass, fm, ir, lights, memory, outputs, pack, panels, rf, speaker_amp};
 use wiring::wiring;
 
 use alloc::boxed::Box;
@@ -28,8 +28,10 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
 
-use ngfxe_desc::companion::uem::{LightOutput, SoundOutput, StatusBits, UemSetup, UemThermometer, VolumeRef};
-use ngfxe_desc::light::PmicLight;
+use ngfxe_desc::companion::uem::{
+    LightOutput, LightRouting, SoundOutput, StatusBits, UemSetup, UemThermometer, VolumeRef,
+};
+use ngfxe_desc::light::{LightSource, PmicLight};
 use ngfxe_desc::soc::upp::{UppPoint, UppRevFacts};
 use ngfxe_desc::{
     Attach, BatteryPack, Board, BusKind, BuzzerPart, BuzzerPoint, Companion, CompanionSetup, ConnectorKind,
@@ -675,6 +677,7 @@ pub fn board_facts(
     let cover = cover(board, node)?;
     let pop_port = pop_port(board, node)?;
     let routing = need(&setup.lights, "the light routing")?;
+    let (lights_display, lights_keypad) = outputs(&routing)?;
     let fm_by_mic3 = setup
         .fm_input
         .map(|f| need(&f, "where the FM receiver's sound enters the companion"))
@@ -747,8 +750,8 @@ pub fn board_facts(
         compass: compass(node)?,
         cover,
         pop_port,
-        lights_display: light(routing.display),
-        lights_keypad: light(routing.keypad),
+        lights_display,
+        lights_keypad,
         light_by_level: routing.display == LightOutput::DlightLevel,
         fm_by_mic3,
         lights: lights(node, uem_backend)?,

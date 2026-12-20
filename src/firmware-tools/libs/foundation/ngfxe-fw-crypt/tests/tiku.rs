@@ -4,8 +4,9 @@
 //! slow reference (written in the plaintext's domain, sharing no code or table with this crate) under seeded keys,
 //! never a real key. Covered: the key from Nokia's own checksum, proven (`Supported`); the entry; the round trip;
 //! holes; a window above `0x200` (the 7600's) with the plaintext below it untouched; no end pointer (the WCDMA
-//! builds); a wrong checksum yields no plaintext; the plaintext guard; a WD2 window by the statistical mode,
-//! `Partial`; the engine against the reference.
+//! builds); a wrong checksum yields no plaintext; the plaintext guard; a WD2 window by the statistical mode, `Partial`
+//! with no digest to hold it to, `Supported` when the caller's ROM digest passes, refused when it fails; the engine
+//! against the reference.
 
 use std::sync::Arc;
 
@@ -14,7 +15,7 @@ use ngfxe_fw_core::{CheckKind, CipherId, Error, Guard, KeyMethod, KeyState, Outc
 use ngfxe_fw_crypt::ladder::Step;
 use ngfxe_fw_crypt::lqc::Engine;
 use ngfxe_fw_crypt::tiku::SPEC;
-use ngfxe_fw_crypt::{Candidates, Dispatch, Key, Region, decrypt, dispatch, dispatch_flat_mcu};
+use ngfxe_fw_crypt::{Candidates, Dispatch, ImageOracles, Key, Region, decrypt, dispatch, dispatch_flat_mcu};
 use ngfxe_fw_kb::ciphers::{Oracle, RegionRole};
 use ngfxe_testkit::Rng;
 use ngfxe_testkit::synth::tiku::{self as reft, TikuSpec};
@@ -228,8 +229,9 @@ fn a_wd2_window_by_the_statistical_mode_is_partial() {
     assert_eq!(d.report.key, KeyState::Recovered(KeyMethod::Statistical));
     assert!(
         matches!(d.report.outcome, Outcome::Partial { .. }),
-        "no stored checksum: never Supported"
+        "no stored checksum and no digest to hold it to: Partial"
     );
+    assert_eq!(step(&d.report.steps, Oracle::RomDigest), Some(Verdict::Unverifiable));
     assert_eq!(
         step(&d.report.steps, Oracle::EntryArm),
         Some(Verdict::NotApplicable),
@@ -245,6 +247,72 @@ fn a_wd2_window_by_the_statistical_mode_is_partial() {
     .err()
     .unwrap();
     assert!(matches!(e.error, Error::Rejected { .. }));
+}
+
+/// The caller's ROM digest (`ngfxe-fw-mcu`'s fact in the product), answered as given; every other fact `Unverifiable`.
+struct RomDigestIs(Verdict);
+
+impl ImageOracles for RomDigestIs {
+    fn verdict(&self, oracle: Oracle, _plain: &[u8], _base: u32) -> Verdict {
+        if oracle == Oracle::RomDigest {
+            self.0
+        } else {
+            Verdict::Unverifiable
+        }
+    }
+}
+
+#[test]
+fn nokias_rom_digest_decides_a_wd2_key() {
+    let mut r = Rng::seeded(seed() ^ 6);
+    let (len, end) = (0x3_0000usize, 0x2_8000u32);
+    let plain = reft::wd2_core(len, end, r.u64());
+    let key = r.u16();
+    let mut cipher = plain.clone();
+    reft::encrypt(&mut cipher, key, 0xA000, end as usize, &[], &reft::en_table());
+    let run = |v: Verdict| {
+        decrypt(
+            &region(flat(cipher.clone()), RegionRole::IsaWindow),
+            &wd2(),
+            &Candidates::default(),
+            &RomDigestIs(v),
+        )
+    };
+    // the digests match: the statistical key is proven
+    let d = run(Verdict::Pass).unwrap();
+    assert_eq!((d.plain, d.key), (plain, Key::new(key)));
+    assert_eq!(d.report.outcome, Outcome::Supported);
+    assert_eq!(
+        d.report.steps.iter().map(|s| (s.oracle, s.verdict)).collect::<Vec<_>>(),
+        [
+            (Oracle::RomDigest, Verdict::Pass),
+            (Oracle::EntryArm, Verdict::NotApplicable),
+            (Oracle::RoundTrip, Verdict::Pass)
+        ]
+    );
+    assert!(
+        d.report
+            .checks
+            .iter()
+            .any(|c| c.kind == CheckKind::Wd2RomDigest && c.verdict == Verdict::Pass)
+    );
+    // no table to hold it to: Partial, as before the digests were read
+    let d = run(Verdict::NotApplicable).unwrap();
+    assert!(matches!(d.report.outcome, Outcome::Partial { .. }));
+    // a digest that differs: no plaintext
+    let e = run(Verdict::Fail).expect_err("no output when Nokia's digest differs");
+    assert!(matches!(
+        e.error,
+        Error::Encrypted {
+            key: KeyState::NotRecovered { .. },
+            ..
+        }
+    ));
+    assert!(
+        e.report.diagnostics.iter().any(|d| d.message.contains("RomDigest")),
+        "{:?}",
+        e.report.diagnostics
+    );
 }
 
 #[test]

@@ -9,7 +9,7 @@ use ngfxe_emu_core::pins::three_wire::{self, Config, ThreeWire, ThreeWireTarget}
 use ngfxe_emu_core::{AccessKind, Effects};
 use ngfxe_ip_upp::clock::MASTER_PER_TICK;
 use ngfxe_ip_upp::fixture;
-use ngfxe_ip_upp::uif::cbus::{self, CbusConfig};
+use ngfxe_ip_upp::uif::cbus::{self, CbusConfig, CbusForm};
 use ngfxe_ip_upp::uif::{self, Uif, UifConfig};
 use ngfxe_ip_wd2::gpio::{self, DATADIR, DATAIN, DATASET, Gpio, GpioPorts};
 
@@ -23,6 +23,7 @@ fn uif(f: &mut Bench) -> Uif {
             cb: fixture::wiring::CB_CBUS,
             inst_id: 0,
             bit_ticks: 4,
+            form: CbusForm::Upp,
         },
         kbd_irq: fixture::wiring::UIF_KBD,
         cam_irq: fixture::wiring::UIF_CAM,

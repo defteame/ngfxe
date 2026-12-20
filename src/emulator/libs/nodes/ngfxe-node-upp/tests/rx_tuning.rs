@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! PM record 1's three made receive subs (`ngfxe-products-upp`'s `shared::tuning`, for a die laid without a product
-//! file) held to the model of the RF die on the pairing's board. That crate restates each model's AGC step gains
+//! PM record 1's three made receive subs (`ngfxe-parts`' `rx_tuning`, for a die laid without a product file) held to
+//! the model of the RF die on the pairing's board. That crate restates each model's AGC step gains
 //! (`ngfxe_part_rf::helgo::gain_db` and `lna_db`, `ngfxe_part_rf::mjoelner::gain_db`) and the level read at
 //! `lle::air::CAL_DBM` but cannot see the models. A change to the RF gains or the calibration fails here until the
 //! tuning is made again and its level measured again.
@@ -32,7 +32,7 @@ fn mjoelner_step_word(band: Band, s: usize) -> u16 {
 }
 
 /// The level each model's tuning was measured at: the DSP's reading of 0 dBm through a 0 dB chain, in 1/64 dB
-/// (`shared::tuning::LEVEL`, `shared::tuning::mjoelner::LEVEL`), with the calibration at [`MEASURED_AT`].
+/// (`rx_tuning::LEVEL`, `rx_tuning::mjoelner::LEVEL`), with the calibration at [`MEASURED_AT`].
 const MEASURED: [(&str, i32); 2] = [(helgo::MODEL_KEY, 5036), (mjoelner::MODEL_KEY, 5112)];
 /// The calibration both levels were measured at, dBm.
 const MEASURED_AT: i32 = -57;

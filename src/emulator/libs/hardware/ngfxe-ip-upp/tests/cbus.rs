@@ -12,7 +12,7 @@ use ngfxe_device_bench::{Bench, round_trip, round_trip_bytes};
 use ngfxe_emu_bus::{Device, Slot};
 use ngfxe_emu_core::{Ctx, EffectSink, ResetKind, Width};
 use ngfxe_ip_upp::fixture;
-use ngfxe_ip_upp::uif::cbus::{self, Cbus, CbusConfig, CbusError, CbusTarget, CbusTransfer};
+use ngfxe_ip_upp::uif::cbus::{self, Cbus, CbusConfig, CbusError, CbusForm, CbusTarget, CbusTransfer};
 use support::bench;
 
 // --- the firmware's values the test holds the master to -------------------------------------------------------------
@@ -88,6 +88,11 @@ struct T {
 }
 
 fn fx_init() -> T {
+    fx_init_form(CbusForm::Upp)
+}
+
+/// A master of `form`.
+fn fx_init_form(form: CbusForm) -> T {
     let mut f = bench("cbus");
     f.pc = 0x0134_B418; // the store that carries the start bit
     f.lr = 0x0134_D6A8;
@@ -96,6 +101,7 @@ fn fx_init() -> T {
         cb: fixture::wiring::CB_CBUS,
         inst_id: 1,
         bit_ticks: BIT_TICKS as u32,
+        form,
     })
     .expect("a bit period");
     T {
@@ -456,6 +462,7 @@ fn test_clock_configuration() {
         cb: fixture::wiring::CB_CBUS,
         inst_id: 1,
         bit_ticks: 0,
+        form: CbusForm::Upp,
     });
     assert_eq!(zero.err(), Some(CbusError::ZeroBitPeriod));
     assert_eq!(cbus::bit_ticks(0, CBUS_HZ), 0);
@@ -567,4 +574,143 @@ fn test_state_roundtrip_in_flight() {
         s,
         "cbus      transfers=1 (13 ticks a bit)  busy-polls=15 (at most 15 in one transfer, of 1024)\n"
     );
+}
+
+// --- WD2's form ------------------------------------------------------------------------------------------------------
+
+/// The 7610's boot code's CBUS write (`0x3E38`): the length, the address, the data, then READY polled.
+fn wd2_write(t: &mut T, dlr: u32, ar: u32, data: u32) {
+    t.wr(cbus::CBDLR, dlr);
+    t.wr(cbus::CBAR, ar);
+    t.wr(cbus::CBLDR, data);
+}
+
+// The default form is the UPP's, and a UPP board's master takes it.
+#[test]
+fn test_form_default_is_the_upp() {
+    assert_eq!(CbusForm::default(), CbusForm::Upp);
+    assert_eq!(fixture::wiring::cbus(TEST_TICK_HZ, CBUS_HZ).form, CbusForm::Upp);
+    assert_eq!(fx_init().cbus.form(), CbusForm::Upp);
+    assert_eq!(fx_init_form(CbusForm::Wd2).cbus.form(), CbusForm::Wd2);
+}
+
+// In WD2's form a write with no start bit starts at its data's store, its length the length field plus 1: the boot's
+// write to the UEM's register 0x1B after its MMU's start (UIFCBDLR 0xF, UIFCBAR 0x3B, the data 0x29).
+#[test]
+fn test_wd2_write_starts_at_its_data() {
+    let mut t = fx_init_form(CbusForm::Wd2);
+    t.wr(cbus::CBDLR, 0x0F);
+    t.wr(cbus::CBAR, 0x3B);
+    assert!(t.cbus.ready(), "the address alone starts nothing");
+    assert_eq!(t.cbus.n_started, 0);
+    t.f.pc = 0x0000_3E4C;
+    t.wr(cbus::CBLDR, 0x29);
+    assert!(!t.cbus.ready(), "the data's store started it");
+    assert_eq!(t.cbus.completes_at(), t.f.cx.now + 16 * BIT_TICKS);
+    let _ = t.poll_ready();
+    assert_eq!((t.slave.n_writes, t.slave.n_reads), (1, 0));
+    assert_eq!(
+        (t.slave.last_dev, t.slave.last_reg, t.slave.last_bits),
+        (DEV_UEM, 0x1B, 16)
+    );
+    assert_eq!(t.slave.last_val, 0x29);
+    assert_eq!(t.slave.last_origin_pc, 0x0000_3E4C, "the store that started it");
+    assert_eq!(t.cbus.n_dir_mismatch, 0);
+    // the same stores on the UPP's form start nothing
+    let mut u = fx_init();
+    wd2_write(&mut u, 0x0F, 0x3B, 0x29);
+    let _ = u.poll_ready();
+    assert_eq!((u.cbus.n_started, u.slave.n_writes), (0, 0));
+}
+
+// The boot's two early writes: lengths 0x10 and 8, so 17 and 9 bits, as written; the target takes what it is given.
+#[test]
+fn test_wd2_early_pair_lengths() {
+    let mut t = fx_init_form(CbusForm::Wd2);
+    wd2_write(&mut t, 0x10, 0x3B, 0x61);
+    let _ = t.poll_ready();
+    assert_eq!(
+        (t.slave.last_reg, t.slave.last_bits, t.slave.last_val),
+        (0x1B, 17, 0x61)
+    );
+    wd2_write(&mut t, 0x08, 0x2B, 0x81);
+    let _ = t.poll_ready();
+    assert_eq!((t.slave.last_reg, t.slave.last_bits, t.slave.last_val), (0x0B, 9, 0x81));
+    assert_eq!((t.cbus.n_writes, t.cbus.n_dir_mismatch), (2, 0));
+}
+
+// A write with bit 9 starts at the address's store, as on the UPP, its data sampled at completion; its length
+// register's bits 7:5 (here 100, the boot's A/D conversion: UIFCBDLR 0x8F, UIFCBAR 0x239, the data 0x6800) are kept and
+// cross-check nothing; the data's store after it starts no second transfer.
+#[test]
+fn test_wd2_write_with_bit9() {
+    let mut t = fx_init_form(CbusForm::Wd2);
+    t.wr(cbus::CBDLR, 0x8F);
+    t.wr(cbus::CBAR, 0x239);
+    assert!(!t.cbus.ready(), "bit 9 started it");
+    t.wr(cbus::CBLDR, 0x6800);
+    assert_eq!(t.cbus.n_started, 1, "the data's store starts no second transfer");
+    let _ = t.poll_ready();
+    assert_eq!(
+        (t.slave.last_dev, t.slave.last_reg, t.slave.last_bits),
+        (DEV_UEM, 0x19, 16)
+    );
+    assert_eq!(t.slave.last_val, 0x6800);
+    assert_eq!((t.cbus.n_writes, t.cbus.n_dir_mismatch), (1, 0));
+    assert_eq!(t.cbus.peek(cbus::CBDLR, Width::W16), Some(0x8F), "the field kept");
+    // the UPP's form counts the same stores' directions as a mismatch
+    let mut u = fx_init();
+    wd2_write(&mut u, 0x8F, 0x239, 0x6800);
+    let _ = u.poll_ready();
+    assert_eq!((u.cbus.n_dir_mismatch, u.slave.n_writes), (1, 1));
+}
+
+// A read starts at the address's store with bit 8, as on the UPP, and fills the data registers: the boot's A/D reading
+// (UIFCBDLR 0xF, UIFCBAR 0x13A).
+#[test]
+fn test_wd2_read() {
+    let mut t = fx_init_form(CbusForm::Wd2);
+    t.slave.reg[0x1A] = 0x0180;
+    t.wr(cbus::CBDLR, 0x0F);
+    t.wr(cbus::CBAR, 0x13A);
+    let _ = t.poll_ready();
+    assert_eq!((t.slave.n_reads, t.slave.last_reg, t.slave.last_bits), (1, 0x1A, 16));
+    assert_eq!(t.collect(), 0x0180);
+    assert_eq!((t.cbus.n_writes, t.cbus.n_dir_mismatch), (0, 0));
+}
+
+// In WD2's form a store to UIFCBAR without a start bit is a write's address, not the UPP's device-5 encoding.
+#[test]
+fn test_wd2_device5_address_is_not_the_quirk() {
+    let mut t = fx_init_form(CbusForm::Wd2);
+    wd2_write(&mut t, u32::from(cbus::DLR_WRITE) | 0x07, 0xA0 | 0x03, 0x12);
+    let _ = t.poll_ready();
+    assert_eq!(t.cbus.n_dev5_quirk, 0);
+    assert_eq!(
+        (t.cbus.n_writes, t.cbus.n_no_target),
+        (1, 1),
+        "a write to a device nothing answers"
+    );
+}
+
+// The form is wiring: a WD2 master's section is laid out as the UPP's, and it round-trips in flight.
+#[test]
+fn test_wd2_state_roundtrip() {
+    let mut a = fx_init_form(CbusForm::Wd2);
+    let mut b = fx_init_form(CbusForm::Wd2);
+    wd2_write(&mut a, 0x0F, 0x3B, 0x29);
+    a.advance(BIT_TICKS);
+    assert!(a.cbus.busy);
+    round_trip_bytes("ctx", &mut a.f.cx, &mut b.f.cx);
+    let wd2 = round_trip("upp.cbus", &mut a.cbus, &mut b.cbus);
+    let pa = a.poll_ready();
+    let pb = b.poll_ready();
+    assert_eq!(pa, pb);
+    assert_eq!((b.slave.n_writes, b.slave.last_reg, b.slave.last_val), (1, 0x1B, 0x29));
+    let mut u = fx_init();
+    let mut v = fx_init();
+    u.issue_write(UEM, 0x1B, 0x0F, 0x29);
+    u.advance(BIT_TICKS);
+    let upp = round_trip("upp.cbus", &mut u.cbus, &mut v.cbus);
+    assert_eq!(wd2.len(), upp.len(), "the same section");
 }

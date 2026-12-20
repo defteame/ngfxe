@@ -4,11 +4,13 @@
 //! `register << 16 | mask`; a read masked and shifted down, a write read-modify-written, a write to `0x17` preceded by
 //! its byte lane in `0x16`), and the sequences its callers make — a measurement's set-up and start, the counter's
 //! restart, the period, the trim — each answered; the computation's three checks passed and the battery's current
-//! computed back from the counters; the section's round trip. A level-2 test: no machine.
+//! computed back from the counters; the section's round trip. Then the part where its board wires the interrupt, as the
+//! 7610's cellular software drives it: the periods, the status cleared by a 1, the mask, the interrupt's level, the
+//! periods' section. A level-2 test: no machine.
 
 use ngfxe_emu_state::{load, save};
-use ngfxe_part_power::zocus::{REGS, ROWS, TICKS_PER_UNIT, ZERO_POINT, reg};
-use ngfxe_part_power::{Zocus, zocus};
+use ngfxe_part_power::zocus::{NEVER, PERIOD_END, Period, REGS, ROWS, SLEEP_HZ, TICKS_PER_UNIT, ZERO_POINT, reg};
+use ngfxe_part_power::{Zocus, ZocusConfig, zocus};
 
 /// The driver's read accessor (`0x2B34`): the register's bits under the mask, shifted down to bit 0.
 fn read(z: &mut Zocus, handle: u32) -> u16 {
@@ -37,6 +39,20 @@ fn write(z: &mut Zocus, handle: u32, value: u16) {
     }
     z.write(r, merged);
 }
+
+/// A gauge whose identity reads the 7610's value, its interrupt not wired.
+const THE_7610_S_IDENTITY: ZocusConfig = ZocusConfig {
+    device: 4,
+    id: 0x0400,
+    interrupt: false,
+};
+
+/// The 7610's gauge: its identity, its interrupt wired.
+const WIRED: ZocusConfig = ZocusConfig {
+    device: 4,
+    id: 0x0400,
+    interrupt: true,
+};
 
 /// The handles 05.50's callers load \[C:fw\].
 const SETUP_BIT: u32 = 0x0001_0040;
@@ -86,7 +102,7 @@ fn a_measurement_is_set_up_and_started() {
     assert_eq!(read(&mut z, SETUP_BIT), 1);
     write(&mut z, START_BIT, 1);
     assert_eq!(read(&mut z, START_BIT), 1);
-    assert_eq!(z.read(reg::SETUP, 0), 0x0040);
+    assert_eq!(z.read(reg::STATUS, 0), 0x0040);
 }
 
 /// The counter's restart (`0xBF584`, `0xC05E2`): its enable read, cleared and set; read back 1.
@@ -203,4 +219,150 @@ fn reset_and_the_section() {
     z.reset();
     assert_eq!((read(&mut z, SETUP_BIT), read(&mut z, PERIOD)), (0, 0));
     assert_eq!(zocus::STATE_VERSION, 1);
+}
+
+/// The identity, register `0x00`, reads what the board configures and nothing else: 0 where the board's software never
+/// reads it (the 6230's, `Zocus::new`), the 7610's value where its driver tests the high byte (`(r & 0xFF00) == 0x400`);
+/// a write to it is refused; the section is the same bytes whatever the id, so a board that reads 0 saves as before.
+#[test]
+fn the_identity_is_the_board_s() {
+    let mut plain = Zocus::new(4);
+    assert_eq!((plain.read(reg::ID, 0), plain.id()), (0, 0));
+    let mut z = Zocus::build(&THE_7610_S_IDENTITY);
+    assert_eq!((z.device(), z.id()), (4, 0x0400));
+    assert_eq!(z.read(reg::ID, 0) & 0xFF00, 0x0400);
+    z.write(reg::ID, 0);
+    assert_eq!((z.read(reg::ID, 0), z.refused()), (0x0400, 1));
+    // the 7610's driver's write-and-read test of the period register, 0x55 then 0xAA under the mask 0xFF
+    for v in [0x55, 0xAA] {
+        z.write(reg::PERIOD, v);
+        assert_eq!(z.read(reg::PERIOD, 0), v);
+    }
+    z.write(reg::PERIOD, 0);
+    let a = save("zocus", &mut z).unwrap();
+    let mut b = Zocus::new(4);
+    b.read(reg::ID, 0);
+    b.read(reg::ID, 0);
+    b.write(reg::ID, 0);
+    b.read(reg::PERIOD, 0);
+    b.read(reg::PERIOD, 0);
+    b.write(reg::PERIOD, 0x55);
+    b.write(reg::PERIOD, 0xAA);
+    b.write(reg::PERIOD, 0);
+    assert_eq!(save("zocus", &mut b).unwrap(), a, "the id is no part of the section");
+    let mut back = Zocus::build(&THE_7610_S_IDENTITY);
+    load("zocus", &mut back, &a).unwrap();
+    assert_eq!(back.read(reg::ID, 0), 0x0400, "a load keeps the board's id");
+}
+
+/// Node ticks a second in these tests: the UPP's 26 MHz.
+const HZ: u64 = 26_000_000;
+
+/// A gauge without its interrupt wired keeps the plain register file whatever is written: the status reads back its
+/// 1, the counter's enable starts nothing, the interrupt stays low.
+#[test]
+fn without_the_pin_the_file_is_plain() {
+    let mut z = Zocus::new(4);
+    assert!(!z.wired());
+    write(&mut z, SETUP_BIT, 1);
+    write(&mut z, START_BIT, 0);
+    write(&mut z, ENABLE_BIT, 1);
+    assert_eq!(
+        (z.read(reg::STATUS, 0), z.take_started(), z.interrupt()),
+        (0x0040, false, false)
+    );
+    z.write(reg::STATUS, 0x0040);
+    assert_eq!(z.read(reg::STATUS, 0), 0x0040, "a 1 written is kept, not cleared");
+}
+
+/// The 7610's driver's start (`0x529A4BA8`): the status's bit 6 cleared by a 1, the mask's bit 6 opened, the period
+/// 50 ms, the counter restarted; one period later the bit is set and the interrupt high; its client's 1 (`0x529A5080`)
+/// clears it and the interrupt falls; the mask's 1 (`0x529A4C04`) holds the next periods' bits from the interrupt.
+#[test]
+fn with_the_pin_a_period_s_end_raises_the_interrupt() {
+    let mut z = Zocus::build(&WIRED);
+    let mut p = Period::new();
+    assert!(z.wired());
+    z.period_end();
+    write(&mut z, SETUP_BIT, 1);
+    assert_eq!(z.read(reg::STATUS, 0), 0, "a 1 clears the bit");
+    write(&mut z, START_BIT, 0);
+    write(&mut z, PERIOD, 0);
+    write(&mut z, ENABLE_BIT, 0);
+    write(&mut z, ENABLE_BIT, 1);
+    let t0 = 1_000;
+    p.advance(&mut z, t0, HZ);
+    let unit = u64::from(TICKS_PER_UNIT) * HZ / SLEEP_HZ;
+    assert_eq!((p.due(), z.interrupt()), (t0 + unit, false));
+    p.advance(&mut z, t0 + unit - 1, HZ);
+    assert!(!z.interrupt());
+    p.advance(&mut z, t0 + unit, HZ);
+    assert_eq!(
+        (z.read(reg::STATUS, 0), z.interrupt(), p.ended()),
+        (PERIOD_END, true, 1)
+    );
+    // the handler's read-modify-write of the bit: read 1, written 1, cleared
+    write(&mut z, SETUP_BIT, 1);
+    assert_eq!((read(&mut z, SETUP_BIT), z.interrupt()), (0, false));
+    // the measurement: the bit masked, the period one second
+    write(&mut z, START_BIT, 1);
+    write(&mut z, PERIOD, 19);
+    p.advance(&mut z, t0 + 3 * unit, HZ);
+    assert_eq!(
+        (z.read(reg::STATUS, 0), z.interrupt(), p.ended()),
+        (PERIOD_END, false, 2)
+    );
+    let twenty = 20 * u64::from(TICKS_PER_UNIT) * HZ / SLEEP_HZ;
+    assert_eq!(
+        p.due(),
+        t0 + 2 * unit + twenty,
+        "the next period at the register as it stands"
+    );
+    // the counter off: no period runs
+    write(&mut z, ENABLE_BIT, 0);
+    p.advance(&mut z, t0 + 100 * unit, HZ);
+    assert_eq!((p.due(), p.ended()), (NEVER, 2));
+}
+
+/// Several periods ended between two calls each count; the bit set stays set until a 1 clears it; other status bits
+/// written 1 clear only what is set.
+#[test]
+fn periods_count_and_the_status_clears_by_its_ones() {
+    let mut z = Zocus::build(&WIRED);
+    let mut p = Period::new();
+    write(&mut z, ENABLE_BIT, 1);
+    p.advance(&mut z, 0, HZ);
+    let unit = u64::from(TICKS_PER_UNIT) * HZ / SLEEP_HZ;
+    p.advance(&mut z, 5 * unit, HZ);
+    assert_eq!((p.ended(), p.due()), (5, 6 * unit));
+    z.write(reg::STATUS, 0xFFBF);
+    assert_eq!(z.read(reg::STATUS, 0), PERIOD_END);
+    z.write(reg::STATUS, 0xFFFF);
+    assert_eq!(z.read(reg::STATUS, 0), 0);
+}
+
+/// The periods' section: their end and count, saved and loaded; the gauge's own section is the same bytes wired or
+/// not, and its version stays.
+#[test]
+fn the_periods_section() {
+    let mut z = Zocus::build(&WIRED);
+    let mut p = Period::new();
+    write(&mut z, ENABLE_BIT, 1);
+    p.advance(&mut z, 0, HZ);
+    p.advance(&mut z, 30_000_000, HZ);
+    let bytes = save("zocus.period", &mut p).unwrap();
+    assert_eq!(bytes.len(), 2 * 8);
+    let mut back = Period::new();
+    load("zocus.period", &mut back, &bytes).unwrap();
+    assert_eq!(back, p);
+    let (mut plain, mut wired) = (Zocus::build(&THE_7610_S_IDENTITY), Zocus::build(&WIRED));
+    for g in [&mut plain, &mut wired] {
+        write(g, ENABLE_BIT, 1);
+    }
+    assert_eq!(
+        save("zocus", &mut plain).unwrap(),
+        save("zocus", &mut wired).unwrap(),
+        "the wiring is no part of the gauge's section"
+    );
+    assert_eq!((zocus::STATE_VERSION, zocus::PERIOD_STATE_VERSION), (1, 1));
 }

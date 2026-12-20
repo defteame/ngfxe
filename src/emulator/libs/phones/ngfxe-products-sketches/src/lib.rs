@@ -148,14 +148,14 @@ mod tests {
     /// the 6230's, in `ngfxe-products-tiku`.)
     #[test]
     fn the_wd2_sketch_carries_its_measured_facts() {
-        // 6600: the v3.2 die's core known, the UPP's MDI with its API RAM, the SDRAM at the boot table's RAM row
+        // 6600: the v3.2 die's core not measured, two candidates (v3.2E's measured TI915T chosen, the ARM926EJ-S its
+        // builds allow for); the UPP's MDI with its API RAM, the SDRAM at the boot table's RAM row
         let wd2 = super::products::nhl10::NODE.silicon;
         let core = &wd2.cores[0];
-        assert!(core.kind.is_known(), "one core per die");
-        assert_eq!(
-            (core.kind.value(), core.kind.tag()),
-            (Some(CoreKind::Arm926ejs), Tag::D)
-        );
+        assert!(!core.kind.is_known(), "contested: no unit of this die is measured");
+        assert_eq!((core.kind.value(), core.kind.tag()), (Some(CoreKind::Ti915t), Tag::S));
+        let candidates: Vec<CoreKind> = core.kind.candidates().map(|(k, _)| k).collect();
+        assert_eq!(candidates, [CoreKind::Ti915t, CoreKind::Arm926ejs]);
         assert_eq!(dsp_meets(wd2), [(Some(0x0C10_0000), None, Some(DspInterface::Mdi))]);
         assert_eq!(sdram_base(&super::products::nhl10::NODE), Some(0x0A00_0000));
         // four NOR dies at the banks the schematics' chip selects give (D316 before D315), the medium laid over them

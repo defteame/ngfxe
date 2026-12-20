@@ -80,9 +80,10 @@ pub struct Variant {
     pub languages: Vec<String>,
     /// The main image's flash file, where the package names it per product code (RM-37's 04.40).
     pub mcu: Option<String>,
-    /// The language pack's flash file.
+    /// The language pack's flash file (a WD2 variant's: the variant, its language and operator pack).
     pub ppm: String,
-    /// The content's flash file: a content pack, or a content image. Empty for a package that flashes none.
+    /// The content's flash file: a content pack, or a content image. Empty for a package that flashes none, and for a
+    /// variant that is the whole pack.
     pub content: String,
     /// The NAI file, where the package names one (a Series 30 package's `NaiFile1`).
     pub nai: Option<String>,
@@ -90,7 +91,8 @@ pub struct Variant {
 
 impl Variant {
     /// The variant an entry of a package's table makes; `None` for an entry that lacks a pack. An entry that is
-    /// complete without a content is a package's that flashes none.
+    /// complete without a content is a package's that flashes none; one whose pack states its own id (a WD2 variant, an
+    /// extension ROM: `PackageVariant::pack_id`, its `lang.txt`) is the whole pack, with no content to lack.
     #[must_use]
     pub fn of_entry(e: &PackageVariant) -> Option<Variant> {
         Some(Variant {
@@ -100,7 +102,10 @@ impl Variant {
             languages: e.languages.iter().map(|l| l.name.clone()).collect(),
             mcu: e.mcu.clone(),
             ppm: e.ppm.clone()?,
-            content: e.content.clone().or_else(|| e.complete.then(String::new))?,
+            content: e
+                .content
+                .clone()
+                .or_else(|| (e.complete || e.pack_id.is_some()).then(String::new))?,
             nai: e.nai.clone(),
         })
     }
@@ -191,7 +196,8 @@ fn same_file(a: Option<&str>, b: Option<&str>) -> bool {
 
 /// The entry of `entries` (a package of `build`'s, [`ngfxe_fw_facade::package::variants`]) that is `product`'s
 /// reference variant: the one whose rows hold the catalogue's reference code (`Product.reference_variant`; RH-20's is
-/// not its entry's lowest), else the one that lays the build's pinned members.
+/// not its entry's lowest), else the one that lays the build's pinned members (for a build that pins no content, a
+/// whole pack's: an entry with no content).
 #[must_use]
 pub fn reference_entry(product: &Product, build: &Build, entries: &[PackageVariant]) -> Option<usize> {
     if let Some(code) = product.reference_variant.and_then(|v| v.code.value())
@@ -325,6 +331,7 @@ mod tests {
             ppm: Some(format!("pack.{letter}")),
             content: Some(String::from(content)),
             letter: Some(String::from(letter)),
+            pack_id: None,
             languages: langs.to_vec(),
             nai: None,
             content_files: Some(3),
@@ -430,6 +437,15 @@ mod tests {
             None,
             "an entry that lacks a pack makes none"
         );
+        // a variant that states its own id is the whole pack: no content pack to lack
+        let whole = PackageVariant {
+            pack_id: Some(String::from("26")),
+            letter: None,
+            ..incomplete
+        };
+        let w = Variant::of_entry(&whole).expect("a whole pack's variant");
+        assert_eq!((w.content.as_str(), w.letter.as_deref()), ("", None));
+        assert_eq!(w.slug().as_deref(), Some("0510960"), "known by its product code");
         let early = PackageVariant {
             content: None,
             ..t[0].clone()

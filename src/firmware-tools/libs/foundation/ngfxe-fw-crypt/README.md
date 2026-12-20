@@ -8,9 +8,9 @@ read with the cipher and the key of the build's MCU image. A `fw-foundation` lib
 facade's `decrypt`.
 
 No key is in the repository: every key is recovered from the image's own bytes, and a ladder gives no output unless a
-key verifies. The image checks a ladder needs (end pointer, checksum, banner) are `ngfxe-fw-mcu`'s, passed in by the
-caller. The tests encrypt images made in code with the test kit's slow reference (`ngfxe_testkit::synth::crypt`);
-`ngfxe-tests`' trial `dct4_chain` decrypts real ones.
+key verifies. The image checks a ladder needs (end pointer, checksum, banner, a WD2 core's ROM digests) are
+`ngfxe-fw-mcu`'s, passed in by the caller. The tests encrypt images made in code with the test kit's slow reference
+(`ngfxe_testkit::synth::crypt`); `ngfxe-tests`' trial `dct4_chain` decrypts real ones.
 
 ## Credits
 

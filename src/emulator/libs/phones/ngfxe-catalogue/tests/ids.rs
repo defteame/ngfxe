@@ -45,11 +45,12 @@ pub(crate) struct CatalogFolderBuilds {
     pub(crate) builds: &'static [CatalogFolderBuild],
 }
 
-/// The products of a family this build does not register: the `tiku` family's where its feature is off (each holds
-/// the registered products' rules all the same).
+/// The products of a family this build does not register: the `tiku` and `wd2` families' where their features are off
+/// (each holds the registered products' rules all the same).
 fn unregistered_families() -> impl Iterator<Item = &'static Product> {
     ngfxe_products_tiku::PRODUCTS
         .iter()
+        .chain(ngfxe_products_wd2::PRODUCTS)
         .copied()
         .filter(|p| !CATALOGUE.products().any(|r| std::ptr::eq(r, *p)))
 }
@@ -123,9 +124,14 @@ fn every_build_id_reads_by_its_form_s_grammar() {
                 }
             }
             Some((_, BuildIdTail::Version { fragment: f, digest })) => {
-                // every registered build names its version in the `MM.mm` form (the dotted form is Symbian's and BB5's)
+                // every registered build names its version in its identity's form: `MM.mm`, or the dotted form of a
+                // `SwVersion::Dotted` (Symbian's `sw.txt` version, the wd2 family's)
+                let form = match b.mcu_version() {
+                    Some(SwVersion::Dotted { .. }) => IdForm::Dotted,
+                    _ => IdForm::MajorMinor,
+                };
                 let own = b.mcu_version().map(|v| v.id_fragment().to_string());
-                if !IdForm::MajorMinor.admits(f) || own.as_deref() != Some(f) {
+                if !form.admits(f) || own.as_deref() != Some(f) {
                     failures.push(format!("build `{}`: fragment `{f}`, its version's {own:?}", b.id));
                 }
                 // `ids::build_id`'s spelling; a later build of the same version adds its digest (the collision rule)
@@ -151,7 +157,8 @@ fn every_build_id_reads_by_its_form_s_grammar() {
         }
     }
     fail(&failures);
-    // the grammar on a form no registered build has (the Symbian version whole)
+    // the grammar on the forms whatever is registered (the Symbian version whole is registered only with the wd2
+    // family)
     for (id, form) in [
         ("rh51-v4.0421.4", IdForm::Dotted),
         ("rh51-v7.0642.0ch", IdForm::Dotted),

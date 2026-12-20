@@ -2612,6 +2612,7 @@ dependencies = [
  "ngfxe-mdi",
  "ngfxe-node-tiku",
  "ngfxe-node-upp",
+ "ngfxe-node-wd2",
  "ngfxe-part-camera",
  "ngfxe-part-display",
  "ngfxe-part-mem",
@@ -2742,6 +2743,7 @@ dependencies = [
  "ngfxe-products-sketches",
  "ngfxe-products-tiku",
  "ngfxe-products-upp",
+ "ngfxe-products-wd2",
  "ngfxe-testkit",
  "serde",
  "serde_json",
@@ -2923,6 +2925,7 @@ dependencies = [
  "ngfxe-catalogue",
  "ngfxe-desc",
  "ngfxe-digest",
+ "ngfxe-emu-core",
  "ngfxe-emu-proto",
  "ngfxe-emu-session",
  "ngfxe-fw-core",
@@ -3002,9 +3005,11 @@ dependencies = [
  "ngfxe-emu-state",
  "ngfxe-emu-testkit",
  "ngfxe-fw-core",
+ "ngfxe-fw-facade",
  "ngfxe-fw-mcu",
  "ngfxe-fw-write",
  "ngfxe-sounds",
+ "ngfxe-testkit",
  "proptest",
 ]
 
@@ -3810,6 +3815,41 @@ dependencies = [
 ]
 
 [[package]]
+name = "ngfxe-node-wd2"
+version = "0.4.6"
+dependencies = [
+ "ngfxe-bts",
+ "ngfxe-card",
+ "ngfxe-cpu-arm",
+ "ngfxe-cpu-c55x",
+ "ngfxe-desc",
+ "ngfxe-emu-bus",
+ "ngfxe-emu-core",
+ "ngfxe-emu-instruments",
+ "ngfxe-emu-state",
+ "ngfxe-ip-lead3",
+ "ngfxe-ip-tiku",
+ "ngfxe-ip-upp",
+ "ngfxe-ip-wd2",
+ "ngfxe-mdi",
+ "ngfxe-node-wd2",
+ "ngfxe-part-audio",
+ "ngfxe-part-camera",
+ "ngfxe-part-display",
+ "ngfxe-part-mem",
+ "ngfxe-part-power",
+ "ngfxe-part-rf",
+ "ngfxe-part-sim",
+ "ngfxe-part-trace",
+ "ngfxe-parts",
+ "ngfxe-pmic-uem",
+ "ngfxe-regs",
+ "ngfxe-sounds",
+ "ngfxe-subsys-lead3",
+ "ngfxe-subsys-radio",
+]
+
+[[package]]
 name = "ngfxe-parity"
 version = "0.4.6"
 dependencies = [
@@ -4003,6 +4043,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ngfxe-products-wd2"
+version = "0.4.6"
+dependencies = [
+ "ngfxe-desc",
+ "ngfxe-parts",
+]
+
+[[package]]
 name = "ngfxe-registry"
 version = "0.4.6"
 dependencies = [
@@ -4108,6 +4156,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "ngfxe-subsys-radio"
+version = "0.4.6"
+dependencies = [
+ "ngfxe-bts",
+ "ngfxe-emu-core",
+ "ngfxe-emu-state",
+ "ngfxe-gsm",
+ "ngfxe-ip-upp",
+ "ngfxe-part-rf",
+ "ngfxe-subsys-lead3",
+ "ngfxe-um",
+]
+
+[[package]]
 name = "ngfxe-testkit"
 version = "0.4.6"
 dependencies = [
@@ -4198,12 +4260,14 @@ dependencies = [
  "ngfxe-media",
  "ngfxe-node-tiku",
  "ngfxe-node-upp",
+ "ngfxe-node-wd2",
  "ngfxe-parity",
  "ngfxe-part-audio",
  "ngfxe-part-display",
  "ngfxe-part-input",
  "ngfxe-part-mem",
  "ngfxe-part-rf",
+ "ngfxe-part-trace",
  "ngfxe-part-wireless",
  "ngfxe-parts",
  "ngfxe-pc",

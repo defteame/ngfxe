@@ -477,6 +477,7 @@ mod tests {
                     n => panic!("{n} on a port line"),
                 },
                 KeyWire::Pin { bank, line } => assert_eq!((k.name, bank, line), ("select", 0, 0)),
+                KeyWire::PinMatrix { .. } => panic!("{}: a matrix column on a pin", k.name),
                 KeyWire::Pmic(_) => {
                     let theirs = KEYPAD_22
                         .keys
@@ -547,6 +548,7 @@ mod tests {
                     n => panic!("{n} on a port line"),
                 },
                 KeyWire::Pin { .. } => panic!("{} on a GenIO pin", k.name),
+                KeyWire::PinMatrix { .. } => panic!("{}: a matrix column on a pin", k.name),
                 KeyWire::Pmic(_) => {
                     assert_eq!(wire(theirs), wire(k), "{}", k.name);
                     assert_eq!(theirs.functions, k.functions, "{}", k.name);

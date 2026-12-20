@@ -234,6 +234,7 @@ pub const fn cbus(machine_hz: u64, cbus_hz: u32) -> CbusConfig {
         cb: cb::CBUS,
         inst_id: 0,
         bit_ticks: cbus::bit_ticks(machine_hz, cbus_hz),
+        form: cbus::CbusForm::Upp,
     }
 }
 

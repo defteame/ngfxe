@@ -5,9 +5,9 @@
 //! where the phone's software writes its trace.
 //!
 //! The sink holds no board's values: [`OsmoConfig`], from a node's wiring, gives where the window sits, how wide a port
-//! is, how many there are and the tick its messages are stamped in. Every board speaks the same protocol, whose
-//! constants (the command port, the type byte, the channels) are the part's. Like every model it sees no descriptor
-//! (the descriptor rule), and it names no SoC.
+//! is, how many there are, the tick its messages are stamped in, and the text types the window declares beside `0xC0`.
+//! Every board speaks the same protocol, whose constants (the command port, the type byte, the channels) are the
+//! part's. Like every model it sees no descriptor (the descriptor rule), and it names no SoC.
 //!
 //! `no_std` + `alloc`; no floating point, no host access.
 

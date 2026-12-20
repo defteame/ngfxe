@@ -88,3 +88,24 @@ pub static TCM8100MD_4858009: CameraModulePart = CameraModulePart {
     sensor: Fact::c("TCM8100MD", "survey:tiku-wd2: VGA module TCM8100MD, raw on CCP"),
     size: Fact::c(CellSize { w: 640, h: 480 }, "survey:tiku-wd2: a VGA sensor"),
 };
+
+/// The 7610's camera module: a sensor with a JPEG coder of its own on WD2's camera port, controlled by I²C on two pins.
+/// Its driver names it "TSB" "M-X"; the maker's part number is not known.
+pub static MX_4858045: CameraModulePart = CameraModulePart {
+    title: "CAMERA MODULE",
+    nokia_code: Fact::c(
+        4_858_045,
+        wd2_manual!("02", "partslist p. 6 (I012 'CAMERA MODULE', 4858045)"),
+    ),
+    sensor: Fact::c(
+        "M-X",
+        wd2_builds!(
+            "4.0421.4's camera driver (camxpdd.pdd) names its sensor 'TSB' 'M-X', and nothing else in the image ",
+            "names a sensor"
+        ),
+    ),
+    size: Fact::c(
+        CellSize { w: 1152, h: 864 },
+        wd2_builds!("the camera driver's largest picture, size 0 of the sensor's picture register"),
+    ),
+};

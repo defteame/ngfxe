@@ -497,3 +497,198 @@ pub static NOR_4347041: MemPackage = MemPackage {
     nor: Some(&NOR_K8S2815ETA),
     ram: None,
 };
+
+// --- the NOR of the first UPP_WD2 v3.2E board ----------------------------------------------------------------------
+//
+// No die of the board has answered its ids on a unit, so they are chosen [S]. The boot code reads each chip select's
+// ids and finds them in its build's NOR parts list, whose rows are per build (4.0421.4's: 16 rows, 15 manufacturer and
+// device pairs); the flash driver's ids across the builds, which the product catalog lists, are another table.
+
+/// The C: die's sector map, its media driver's own: 64 KiB sectors, then eight of 8 KiB in the die's top 64 KiB.
+const WD2_MAP_C: &str = wd2_builds!(
+    "(the C: drive's media driver medint.pdd: its sector size at 0x5036C678 is 64 KiB below the die's size less 64 KiB ",
+    "and 8 KiB above, the bound set at 0x5036C714; it takes a die of at most 8 MiB in whole 2 MiB, 0x5036C6F4) [C:fw]"
+);
+
+/// The stack's sector map: 64 KiB sectors, then eight of 8 KiB in the die's top 64 KiB, where the second die keeps the
+/// cellular software's protected permanent memory in 8 KiB blocks.
+const WD2_MAP_STACK: &str = concat!(
+    wd2_builds!(
+        "(the cellular software's permanent memory, its mapping at 0x5289AEC0: 192 KiB at 0x02FC0000 in 64 KiB blocks, ",
+        "then its protected part at 0x02FF0000, the second die's top 64 KiB, in 8 KiB blocks, as it prints them) ",
+        "[C:fw]; "
+    ),
+    "a block the sector it erases as one, as the UEM family's boards' permanent memory pages are (survey:boards) [D]; ",
+    "the stack's first die the same part, one literal for both (",
+    wd2_manual!("02", "partslist p. 19: 'NOR 128M+128M'"),
+    ") [D]"
+);
+
+/// Why a WD2 die is taken as one bank.
+const WD2_ONE_BANK: &str = concat!(
+    "no datasheet of the die is read (",
+    wd2_manual!("02", "partslist p. 19"),
+    " names the part, not its banks): one bank stands in [S]"
+);
+
+/// The 128 Mbit die's sectors: 255 of 64 KiB, then eight of 8 KiB at its top (see [`WD2_MAP_STACK`]).
+const WD2_128M_SECTORS: [NorRegion; 2] = [
+    NorRegion {
+        first_off: 0,
+        sector_bytes: 0x1_0000,
+        count: 255,
+    },
+    NorRegion {
+        first_off: 0xFF_0000,
+        sector_bytes: 0x2000,
+        count: 8,
+    },
+];
+
+/// The 64 Mbit die's sectors: 127 of 64 KiB, then eight of 8 KiB at its top (see [`WD2_MAP_C`]).
+const WD2_64M_SECTORS: [NorRegion; 2] = [
+    NorRegion {
+        first_off: 0,
+        sector_bytes: 0x1_0000,
+        count: 127,
+    },
+    NorRegion {
+        first_off: 0x7F_0000,
+        sector_bytes: 0x2000,
+        count: 8,
+    },
+];
+
+/// Why the WD2 dies take the family's times.
+const WD2_TIMES: &str = "no datasheet of the dies is read: the typical column of the family's 128 Mbit sheet stands in \
+                         (survey:boards: K8S2815E Rev 1.2 §11.0 and §5.22), as for the other boards' dies [S]";
+
+/// The program and erase times of the WD2 board's NOR dies: no sheet of theirs is read, so the 1.8 V burst family's
+/// 128 Mbit figures ([`TIMING_1V8_BURST_128M`]'s) stand in \[S\].
+pub static TIMING_WD2: NorTiming = NorTiming {
+    program_ns: Fact::s(11_500, WD2_TIMES),
+    erase_us: Fact::s(700_000, WD2_TIMES),
+    erase_small_us: Fact::s(200_000, WD2_TIMES),
+    suspend_ns: Fact::s(20_000, WD2_TIMES),
+};
+
+/// The geometry of each die of [`NOR_4347173`]'s stack: its size read, top boot by the cellular software's permanent
+/// memory in the second die's top 64 KiB.
+pub static GEOM_WD2_128M: NorGeometry = NorGeometry {
+    title: "128 Mbit x16 burst NOR, top boot (eight 8 KiB sectors in its top 64 KiB)",
+    regions: Fact::d(&WD2_128M_SECTORS, WD2_MAP_STACK),
+    total_bytes: Fact::c(
+        0x0100_0000,
+        wd2_manual!(
+            "02",
+            "partslist p. 19: D460 'NOR 128M+128M 1.8/1.8V FBGA44', two dies of 128 Mbit"
+        ),
+    ),
+    bank_bytes: Fact::s(0, WD2_ONE_BANK),
+};
+
+/// One die of the 2 x 128 Mbit burst NOR stack [`NOR_4347173`]: each answers its own chip select.
+///
+/// Its ids are 00EC/22F8 \[S\]: Samsung's by the stack's marking, with which the unit's flash timing agrees, and the
+/// family's 128 Mbit A-die's ([`NOR_K8S2815ETA`]'s), a row of the boot code's parts list. Its times are the family's
+/// \[S\].
+pub static NOR_WD2_128M: NorDie = NorDie {
+    title: "128 Mbit 1.8 V burst NOR die, multiplexed address and data (one of a stack's two)",
+    jedec: Fact::s(
+        JedecId {
+            mfr: 0x00EC,
+            dev: 0x22F8,
+            ext: 0x0000,
+        },
+        concat!(
+            "no die has answered its ids, so they are chosen: Samsung by the stack's marking K875615ETA (",
+            wd2_schematics!("sheet A-5"),
+            "), with which the unit's flash timing agrees (",
+            wd2_unit!(
+                "FLASH_config of chip selects 0 to 2 holds 0x2136 in its low bits) [C:hw], the value a run of the ",
+                "boot code writes for its parts list's Samsung types (ngfxe:tests/tests/wd2_mcu_boot.rs) [C:run]; ",
+                "22F8, the family's 128 Mbit A-die's (survey:boards) [D] and a row of the list ("
+            ),
+            wd2_builds!(
+                "the boot code: 4.0421.4's list at flash 0x785C, 16 rows of 15 manufacturer and device pairs) [C:fw]; ",
+                "word 3, which the list compares for no Samsung part, reads zero"
+            )
+        ),
+    ),
+    geometry: &GEOM_WD2_128M,
+    timing: &TIMING_WD2,
+};
+
+/// Flash package 4347173, the 2 x 128 Mbit stack on chip selects 0 and 1. The package holds two 128 Mbit dies, which
+/// one literal describes; a board fits the package once and attaches its die at both chip selects.
+pub static NOR_4347173: MemPackage = MemPackage {
+    nokia_code: Fact::c(4_347_173, wd2_manual!("02", "partslist p. 19 (D460)")),
+    desc: Fact::c(
+        "NOR 128M+128M 1.8/1.8V FBGA44",
+        wd2_manual!("02", "partslist p. 19 (D460)"),
+    ),
+    vendor_die: Fact::c(
+        "K875615ETA",
+        wd2_schematics!("sheet A-5: D460 printed K875615ETA, its two dies' enables on chip selects 0 and 1"),
+    ),
+    nor: Some(&NOR_WD2_128M),
+    ram: None,
+};
+
+/// The geometry of [`NOR_WD2_64M`]: its size read, top boot by its media driver.
+pub static GEOM_WD2_64M: NorGeometry = NorGeometry {
+    title: "64 Mbit x16 burst NOR, top boot (eight 8 KiB sectors in its top 64 KiB)",
+    regions: Fact::c(&WD2_64M_SECTORS, WD2_MAP_C),
+    total_bytes: Fact::c(
+        0x0080_0000,
+        wd2_manual!("02", "partslist p. 19: D462 'FLASH 4MX16 1.8/1.8V FBGA44'"),
+    ),
+    bank_bytes: Fact::s(0, WD2_ONE_BANK),
+};
+
+/// The 64 Mbit burst NOR die of [`NOR_4347113`], on chip select 2: the user's C: drive, which no package writes.
+///
+/// Its ids are 00EC/22FA \[S\]: Samsung's, as the stack's, and the device id the service manuals of boards fitting the
+/// same package quote, a row of the boot code's parts list. Its times are the family's \[S\].
+pub static NOR_WD2_64M: NorDie = NorDie {
+    title: "64 Mbit 1.8 V burst NOR die (4M x 16), multiplexed address and data",
+    jedec: Fact::s(
+        JedecId {
+            mfr: 0x00EC,
+            dev: 0x22FA,
+            ext: 0x0000,
+        },
+        concat!(
+            "no die has answered its ids, so they are chosen: Samsung by the part's marking K8S6415ETA (",
+            wd2_schematics!("sheet A-5"),
+            "), with which the unit's flash timing agrees (",
+            wd2_unit!(
+                "FLASH_config of chip select 2 holds 0x2136 in its low bits, as those of 0 and 1) [C:hw]; 22FA, the ",
+                "device id the service manuals of BB5 boards fitting the same package, 4347113 printed ",
+                "K8S6415ETA-DI7B, quote for their NOR (the product catalog, those boards' memory.flash) [D], and a ",
+                "row of the boot code's parts list ("
+            ),
+            wd2_builds!(
+                "the boot code: 4.0421.4's list at flash 0x785C) [C:fw]; word 3, which the list compares for no ",
+                "Samsung part, reads zero"
+            )
+        ),
+    ),
+    geometry: &GEOM_WD2_64M,
+    timing: &TIMING_WD2,
+};
+
+/// Flash package 4347113, the 64 Mbit NOR on chip select 2.
+pub static NOR_4347113: MemPackage = MemPackage {
+    nokia_code: Fact::c(4_347_113, wd2_manual!("02", "partslist p. 19 (D462)")),
+    desc: Fact::c(
+        "FLASH 4MX16 1.8/1.8V FBGA44",
+        wd2_manual!("02", "partslist p. 19 (D462)"),
+    ),
+    vendor_die: Fact::c(
+        "K8S6415ETA",
+        wd2_schematics!("sheet A-5: D462 printed K8S6415ETA, its enable on chip select 2"),
+    ),
+    nor: Some(&NOR_WD2_64M),
+    ram: None,
+};

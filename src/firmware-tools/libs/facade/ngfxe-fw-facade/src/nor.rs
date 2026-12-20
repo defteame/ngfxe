@@ -32,7 +32,7 @@ use ngfxe_fw_kb::ciphers::{Oracle, RegionRole};
 use ngfxe_fw_mcu::DCT4_LINK_BASE;
 use ngfxe_fw_mcu::header::McuHeader;
 
-use crate::decrypt::{DecryptOpts, checksum_closes, decrypt_region};
+use crate::decrypt::{DecryptOpts, McuOracles, checksum_closes, decrypt_region};
 
 /// A DCT-4 phone's whole NOR as read off the chip, its MCU in the stored form.
 pub const DCT4_NOR_STORED: FormatId = FormatId::new(ngfxe_fw_proto::phone::DCT4_NOR_STORED);
@@ -146,7 +146,7 @@ pub fn unscramble(nor: &[u8]) -> Result<Unscrambled, Error> {
         base: DCT4_LINK_BASE,
         role: RegionRole::Mcu,
     };
-    let d = decrypt_region(&region, &disp, &DecryptOpts::default())?;
+    let d = decrypt_region(&region, &disp, &DecryptOpts::default(), &McuOracles)?;
     let (mut die, report) = (d.plain, d.report);
     if !checksum_closes(&report) {
         return Err(refused(String::from("decrypted, the MCU's checksum does not close")));

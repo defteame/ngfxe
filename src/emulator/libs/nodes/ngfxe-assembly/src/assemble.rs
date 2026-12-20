@@ -222,8 +222,9 @@ pub struct Assembled {
     pub entry_word: u32,
     /// The power key's release step, when held.
     pub power_hold: u64,
-    /// The addresses the panic interception bound (`assert_fail`, `hw_reset_generate`; 0: unbound).
-    pub panic_at: (u32, u32),
+    /// The two landmarks the node bound, by name, with their addresses (0: unbound): the panic interception's
+    /// (`assert_fail`, `hw_reset_generate`), or the ISA tap's on a WD2 node.
+    pub bound: [(&'static str, u32); 2],
 }
 
 #[cfg(feature = "node-upp")]
@@ -261,10 +262,10 @@ impl Assembled {
         self.surface.qualify(0, ngfxe_node_upp::surface::NOR)
     }
 
-    /// The `landmarks` header line: what resolved and the two addresses the panic interception bound.
+    /// The `landmarks` header line: what resolved and the two addresses the node bound, by name.
     #[must_use]
     pub fn landmarks_line(&self) -> String {
-        self.landmarks.line(self.panic_at.0, self.panic_at.1)
+        self.landmarks.line_bound(&self.bound)
     }
 }
 
@@ -300,7 +301,7 @@ pub fn assemble(mut req: Request<'_>) -> Result<Assembled, AssemblyError> {
         node,
         time,
         flash_check,
-        panic_at,
+        bound,
         boot,
         facts,
     } = *built;
@@ -333,7 +334,7 @@ pub fn assemble(mut req: Request<'_>) -> Result<Assembled, AssemblyError> {
         entry: boot.entry,
         entry_word: boot.word,
         power_hold,
-        panic_at,
+        bound,
     })
 }
 
@@ -510,7 +511,7 @@ fn machine(
         snapshot,
         ..MachineConfig::stepped(time)
     };
-    #[cfg(feature = "node-tiku")]
+    #[cfg(any(feature = "node-tiku", feature = "node-wd2"))]
     let cfg = MachineConfig {
         layout: crate::any::layout(&node),
         ..cfg

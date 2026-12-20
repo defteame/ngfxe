@@ -8,8 +8,8 @@
 //!
 //! * `DriverPWMR` 0x0F: bits 3:0 the display level, 7:4 the keypad level, each written inverted
 //!   (`15 - percent * 15 / 100`), so 0 is brightest (`hw_light_display_set`, `hw_light_keypad_set`);
-//! * `DriverR` 0x10: bit 0 the display light on, bit 1 the keypad light on, bit 2 reported only (RM-37 03.10 never
-//!   writes it and its display light still fades), bit 7 the buzzer's enable;
+//! * `DriverR` 0x10: bit 0 the display light on, bit 1 the keypad light on, bit 2 CALLED1 ([`Lights::called1`]; no gate
+//!   of the others: RM-37 03.10 never writes it and its display light still fades), bit 7 the buzzer's enable;
 //! * `VCLKR` 0x11 (write side): the vibra, `(level << 4) | 0x0A` on, `0x0D` for level 15, bit 3 cleared off \[C\];
 //!   bit 3 runs the motor \[D\];
 //! * `BPWMR` 0x13 (write side): the buzzer's PWM, 0..63 in bits 5:0: that many 128ths of the tone's period \[D: the
@@ -24,7 +24,8 @@
 //!
 //! On a UEMEK the lights are three outputs, each an 8-bit level \[C:fw\]:
 //!
-//! * the display light: switched by `DriverR` bit 0, its level device 2's `0x09`, written inverted (255 − level);
+//! * the display light: switched by `DriverR` bit 0, its level device 2's `0x09`, written inverted (255 − level), so
+//!   that the register holds the share of time the output is low ([`Uem::dlight_low`]);
 //! * KLIGHT: switched by `DriverR` bit 1, its level all eight bits of `DriverPWMR`, not inverted;
 //! * CALLED2: switched by device 2's `0x1A` bits 0 and 2, its level `0x07`, not inverted (`crate::uemek`); or by
 //!   `DriverR` bit 5 at full. That is the 5140's torch, which 3.17 lights through bit 5 alone and never through
@@ -65,10 +66,20 @@ pub struct Lights {
     pub dlight: u8,
     /// KLIGHT, the keypad light: percent, 0 when off.
     pub klight: u8,
-    /// `DriverR` bit 2: reported, not a gate.
+    /// `DriverR` bit 2, CALLED1's switch ([`Lights::called1`]): reported, no gate of the other outputs.
     pub driver: bool,
     /// CALLED2, a UEMEK's third light output: percent, 0 when off or on a part without it.
     pub called2: u8,
+}
+
+impl Lights {
+    /// CALLED1: percent, full or 0, as no register gives it a level. `DriverR` bit 2 drives it \[D: CALLED1 enables an
+    /// LED supply on the 5140's board and on the 7610's (the display's and the keypad's on the one, the keypad's on the
+    /// other), and the software of both holds that supply on through `DriverR` bit 2 and `CBCRegR` bit 5\].
+    #[must_use]
+    pub const fn called1(&self) -> u8 {
+        if self.driver { 100 } else { 0 }
+    }
 }
 
 /// The vibra.
@@ -168,6 +179,20 @@ impl Uem {
             },
             driver: drv & DRIVER_SUPPLY != 0,
             called2: 0,
+        }
+    }
+
+    /// DLIGHT's low side: the share of time the output is low, percent, for a board that lights its display by it (the
+    /// 7610's, where a PNP transistor switches the LEDs' supply on while the output is low). The level register holds
+    /// that share itself, a UEMEK's device 2's `0x09` and a UEM's `DriverPWMR` bits 3:0: on the boards lit by the high
+    /// level the software writes the level inverted, and the 7610's writes it as it is \[C:fw\]. `DriverR` bit 0 does
+    /// not gate it \[D: the 7610's software never sets the bit, and its boot code writes 255 for a lit screen\]; that
+    /// the bit switches the output's high side alone is supposed \[S\].
+    #[must_use]
+    pub fn dlight_low(&self) -> u8 {
+        match self.uemek() {
+            Some(ek) => level8_percent(ek.reg[uemek::DLIGHT_LEVEL]),
+            None => (u32::from(self.reg[0x0F] & 0xF) * 100 / 15) as u8,
         }
     }
 

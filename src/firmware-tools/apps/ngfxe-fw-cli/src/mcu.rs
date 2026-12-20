@@ -39,13 +39,14 @@ pub(crate) enum McuCmd {
         image: String,
     },
     /// The DSP image: region, vectors and their classes, the reset handler's copy, fill and initialisation tables,
-    /// IVPD/IVPH and main, read by walking the handler (addresses, lengths, counts and hashes only)
+    /// IVPD/IVPH and main, read by walking the handler (addresses, lengths, counts and hashes only); a decrypted WD2
+    /// core's program read through its DSP's window, with the block the MCU copies and every byte by what claims it
     Dsp {
-        /// A decrypted MCU image or a die
+        /// A decrypted MCU image, a die or a decrypted WD2 core
         #[arg(value_name = "IMG")]
         image: String,
         /// Also the Lead3 descent, the per-KiB coverage, the port, MMR and status-register census, the vectors' CTSI
-        /// table and the MDI's call chains
+        /// table and the MDI's call chains (a DCT-4 image's)
         #[arg(long)]
         census: bool,
     },

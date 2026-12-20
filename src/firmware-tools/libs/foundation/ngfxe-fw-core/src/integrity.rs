@@ -127,6 +127,9 @@ pub enum CheckKind {
     McuChecksum,
     /// TIKU: the LE16 sum of the plaintext over the cipher window to the end pointer, stored at `+0x170`.
     TikuWindowSum,
+    /// WD2: the MD5 of each ROM range the digest table at `0x8F00` names, over the core as the CPU reads it (the
+    /// window deciphered; `NotApplicable` without a table).
+    Wd2RomDigest,
     /// PPM chunk sum (a stored 0 → not applicable).
     PpmChunkSum,
     /// FileManager CCITT CRC.
@@ -166,14 +169,14 @@ impl CheckKind {
             Bb5Cert, Bb5DataSha1, Bb5F7Count, Bb5Xor16, BtLenXor, CfData, ChainToEof, Dct4Anchor4, DpcDirectory,
             FiascoBlockSum, FlsDataSum, FlsHeaderSum, FlsTokenCount, FmanCrc, GzipCrc, IsChunkFinal, IsMd5,
             McuChecksum, McuEndPointer, PeAnomaly, PpmChunkSum, RarCrc, Rec28DataSum, RsaSignature, ScgCabSize,
-            SevenZCrc, TikuWindowSum, VplCrc32, WiseCrc, ZipCrc, ZipCryptoCheckByte,
+            SevenZCrc, TikuWindowSum, VplCrc32, Wd2RomDigest, WiseCrc, ZipCrc, ZipCryptoCheckByte,
         };
         match self {
             CfData | IsChunkFinal | FlsHeaderSum | FlsDataSum | Rec28DataSum | BtLenXor | Bb5Xor16 | PpmChunkSum
             | FmanCrc | FiascoBlockSum | DpcDirectory => FailureClass::Damaged,
             ChainToEof | ScgCabSize | FlsTokenCount | Bb5F7Count => FailureClass::Truncated,
-            IsMd5 | ZipCrc | SevenZCrc | RarCrc | WiseCrc | GzipCrc | McuChecksum | TikuWindowSum | McuEndPointer
-            | Dct4Anchor4 | VplCrc32 | RsaSignature | Bb5DataSha1 => FailureClass::Mismatch,
+            IsMd5 | ZipCrc | SevenZCrc | RarCrc | WiseCrc | GzipCrc | McuChecksum | TikuWindowSum | Wd2RomDigest
+            | McuEndPointer | Dct4Anchor4 | VplCrc32 | RsaSignature | Bb5DataSha1 => FailureClass::Mismatch,
             PeAnomaly | ZipCryptoCheckByte | Bb5Cert => FailureClass::Flag,
         }
     }
@@ -206,6 +209,7 @@ impl CheckKind {
             CheckKind::McuEndPointer => "McuEndPointer",
             CheckKind::McuChecksum => "McuChecksum",
             CheckKind::TikuWindowSum => "TikuWindowSum",
+            CheckKind::Wd2RomDigest => "Wd2RomDigest",
             CheckKind::PpmChunkSum => "PpmChunkSum",
             CheckKind::FmanCrc => "FmanCrc",
             CheckKind::VplCrc32 => "VplCrc32",

@@ -25,6 +25,14 @@
 //! status word, and a register's fourth word, with bit 8 still set; D: else it would wait for ever\]: the last word waits in
 //! `ARGUMENT` until it is read.
 //!
+//! A block with the stop command after it (kinds 7 and 10) shows its command running from the block's start to the stop
+//! command's response's end \[C:fw: after such a block the 7610's driver waits for bit 3 clear, bit 2 clear and its
+//! channel's end, the response's word taken as had (`0x503FB9F0`, its events from `STATUS` at `0x503FB8A0`), then reads
+//! the stop command's status word where bit 8 says one waits (`0x503FB488`); the clean-up it runs after each command
+//! (`0x503FA60C`) stops the port, as an error, where bit 2 or 3 is still set; D: with bit 3 clear through the block,
+//! its wait ends before the stop command goes, and every such read ends stopped and is made again\]. That bit 2 is held
+//! to the stop command's end instead is not ruled out \[U\].
+//!
 //! Chosen \[S\]: a word before the last is held until it is read, the next 32 clocks later: the bus's clock stands while the
 //! port is full. The end comes 8 clocks after the last word is there. The card answers 8 clocks after a command, has a block
 //! ready after [`ACCESS_US`] and a written one stored after [`STORE_US`].
@@ -48,8 +56,8 @@ pub const STATUS_DATA_TIMEOUT: u32 = 1 << 7;
 /// clear is its event of `IrqMMCDataIdle`; D: from the start, or its wait for the data, armed after the response's, would
 /// pass at once\].
 pub const STATUS_DATA_RUNS: u32 = 1 << 2;
-/// `STATUS` bit 3: a command runs, from its start to its response's end \[C:fw: the same driver; clear is its event of
-/// `IrqMMCCmdIdle`\].
+/// `STATUS` bit 3: a command runs, from its start to its response's end, and the stop command after a block from the
+/// block's start (the module's text) \[C:fw: the same driver; clear is its event of `IrqMMCCmdIdle`\].
 pub const STATUS_COMMAND_RUNS: u32 = 1 << 3;
 /// `STATUS` bit 8: a word of the response waits in `ARGUMENT`, until it is read \[C:fw: the same driver; set is its event of
 /// `IrqMMCCmdRdy`, and it reads a response's word only with the bit set\].
@@ -322,6 +330,10 @@ impl Run {
         port.reg[(STATUS >> 2) as usize] = 0;
         if k == kind::STATUS_BUSY || (kind::WRITE..=kind::READ_LAST).contains(&k) {
             set(port, STATUS_DATA_RUNS);
+        }
+        // the stop command after the block runs from the block's start (the module's text)
+        if matches!(k, kind::WRITE_LAST | kind::READ_LAST) {
+            set(port, STATUS_COMMAND_RUNS);
         }
         match k {
             // wanted at once: its channel was armed before this start, so no channel's start will move it

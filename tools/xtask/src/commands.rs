@@ -576,8 +576,8 @@ pub(crate) static COMMANDS: &[Command] = &[
             "check-features",
             Column,
             &[
-                "every feature-bundle row of validate's table (its `features-*` keys), run alone, each",
-                "on its own line with its time",
+                "every feature-bundle row of validate's table (its `features-*` keys) but the long tier's,",
+                "run alone, each on its own line with its time",
             ],
         )],
     ),

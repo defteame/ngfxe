@@ -23,6 +23,8 @@ pub mod keypad;
 pub mod rf;
 pub mod selftest;
 pub mod settings;
-pub mod tuning;
 pub mod uem;
 pub mod volume;
+
+/// The receive tuning the factory makes, by the board's RF die.
+pub use ngfxe_parts::rx_tuning as tuning;

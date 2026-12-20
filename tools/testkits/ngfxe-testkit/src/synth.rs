@@ -21,7 +21,8 @@
 //! signature file, DCP product and variant configurations). The DCT-3 builders ([`dct3`]): gzip members, ZipCrypto and
 //! NFP packages, the Internet Archive's upload database, and the DCT-3 packages (FIASCO streams, version-header images,
 //! NE and Freeman installers, WinZip and Wise self-extractors). [`tiku`]: the TIKU/WD2 cipher's slow reference, written
-//! in the plaintext's domain, and TIKU MCU images and WD2 cores around it. And [`die`]: the parts of the synthetic
+//! in the plaintext's domain, and TIKU MCU images and WD2 cores around it; [`wd2`]: a WD2 core whose ROM runs into its
+//! second die and its variants (an EKA1 extension ROM each), as Phoenix files. And [`die`]: the parts of the synthetic
 //! DCT-4 die the tools' tests share (an MCU image, a language pack, a `.pm`, the runs and the erase areas) and the
 //! family-B installer that carries them — the die itself is assembled by the code under test. [`phone`]: a whole flash
 //! image with a person's files on it, with [`fat`] (FAT12 and FAT16 volumes) and [`cnt`] (the sector store the 3220 keeps
@@ -56,4 +57,5 @@ pub mod rar;
 pub mod sevenz;
 pub mod symbian;
 pub mod tiku;
+pub mod wd2;
 pub mod zip;

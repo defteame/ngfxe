@@ -245,8 +245,8 @@ impl<V: CoreVariant, B: MgbaBus> Default for Arm7tdmi<V, B> {
 impl<V: CoreVariant, B: MgbaBus> Arm7tdmi<V, B> {
     /// A core with its dispatch tables built: not reset, every counter zero, the fetch window empty (reset derives it).
     ///
-    /// A variant whose MMU translates, or that has a coprocessor, is refused at build time (mGBA's core translates
-    /// nothing and asks no coprocessor):
+    /// A variant whose MMU translates, that has a coprocessor or a regime lag, is refused at build time (mGBA's core
+    /// translates nothing, asks no coprocessor and keeps its own prefetch):
     ///
     /// ```compile_fail
     /// use ngfxe_cpu_arm::mgba::lst1::ReplayBus;
@@ -291,6 +291,21 @@ impl<V: CoreVariant, B: MgbaBus> Arm7tdmi<V, B> {
     /// }
     /// let _ = Arm7tdmi::<WithCp15, ReplayBus>::new();
     /// ```
+    ///
+    /// ```compile_fail
+    /// use ngfxe_cpu_arm::mgba::lst1::ReplayBus;
+    /// use ngfxe_cpu_arm::mgba::Arm7tdmi;
+    /// use ngfxe_cpu_arm::{CoreVariant, Endian, NoCoprocessor, NoMmu};
+    ///
+    /// struct Lags;
+    /// impl CoreVariant for Lags {
+    ///     const ENDIAN: Endian = Endian::Big;
+    ///     const REGIME_LAG: u8 = 2;
+    ///     type Mmu = NoMmu;
+    ///     type Cp15 = NoCoprocessor;
+    /// }
+    /// let _ = Arm7tdmi::<Lags, ReplayBus>::new();
+    /// ```
     #[must_use]
     pub fn new() -> Self {
         const { assert!(!V::Mmu::TRANSLATES, "the mGBA core runs on a variant without an MMU") };
@@ -298,6 +313,12 @@ impl<V: CoreVariant, B: MgbaBus> Arm7tdmi<V, B> {
             assert!(
                 !V::Cp15::PRESENT,
                 "the mGBA core runs on a variant without a coprocessor"
+            )
+        };
+        const {
+            assert!(
+                V::REGIME_LAG == 0,
+                "the mGBA core runs on a variant without a regime lag"
             )
         };
         let arm: Box<[Handler<V, B>]> = vec![exec_arm::ill as Handler<V, B>; 0x1000].into_boxed_slice();

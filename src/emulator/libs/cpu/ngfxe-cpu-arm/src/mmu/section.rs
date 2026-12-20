@@ -7,7 +7,7 @@
 //!   8:5) or a fault (`00`). A coarse (`01`) or fine (`11`) entry (a second-level table) is answered as a translation
 //!   fault and counted ([`SectionMmu::second_level`]). The 6230's software builds sections only: its table's builder
 //!   writes ten ranges of sections, every megabyte onto itself, and no build read makes a second-level table. Pages
-//!   are Symbian's need, WD2's.
+//!   are Symbian's need, WD2's: the page MMU ([`PageMmu`](crate::mmu::PageMmu)) walks both levels.
 //! - The checks, in the architecture's order: alignment (with c1's A bit: a halfword at an odd address, a word at an
 //!   address not a multiple of four, whether or not the MMU is on), the walk (an external abort on it), the entry's
 //!   kind, the domain (c3: "no access" and the reserved value fault, "client" checks the access bits, "manager" does
@@ -28,7 +28,7 @@ use alloc::boxed::Box;
 use alloc::vec;
 
 use crate::bus::ArmBus;
-use crate::mmu::{Access, Fault, Mmu, Page};
+use crate::mmu::{Access, Fault, Mmu, MmuRegisters, Page};
 
 /// c1's MMU enable.
 pub const C1_M: u32 = 1 << 0;
@@ -42,7 +42,7 @@ pub const C1_R: u32 = 1 << 9;
 pub const C1_MMU_BITS: u32 = C1_M | C1_A | C1_S | C1_R;
 
 /// The FCSE process id's bits (c13).
-const FCSE_PID: u32 = 0xFE00_0000;
+pub(super) const FCSE_PID: u32 = 0xFE00_0000;
 /// A section's base.
 const SECTION_BASE: u32 = 0xFFF0_0000;
 /// A section's size less one.
@@ -91,7 +91,7 @@ impl Default for SectionMmu {
 
 /// Whether access bits `ap` with c1's S and R allow the access.
 #[inline]
-const fn allowed(ap: u32, control: u32, write: bool, privileged: bool) -> bool {
+pub(super) const fn allowed(ap: u32, control: u32, write: bool, privileged: bool) -> bool {
     match ap {
         0 => match (control & C1_S != 0, control & C1_R != 0) {
             // S: privileged read-only; R: read-only for all; neither, or both (reserved): no access
@@ -408,6 +408,51 @@ impl SectionMmu {
         let e = self.entry(bus, mva)?;
         let base = self.check(e, acc.write, acc.privileged)?;
         Ok(base | (mva & SECTION_MASK))
+    }
+}
+
+impl MmuRegisters for SectionMmu {
+    fn control(&self) -> u32 {
+        SectionMmu::control(self)
+    }
+    fn set_control(&mut self, c1: u32) {
+        SectionMmu::set_control(self, c1);
+    }
+    fn ttb(&self) -> u32 {
+        SectionMmu::ttb(self)
+    }
+    fn set_ttb(&mut self, v: u32) {
+        SectionMmu::set_ttb(self, v);
+    }
+    fn dacr(&self) -> u32 {
+        SectionMmu::dacr(self)
+    }
+    fn set_dacr(&mut self, v: u32) {
+        SectionMmu::set_dacr(self, v);
+    }
+    fn fsr(&self) -> u32 {
+        SectionMmu::fsr(self)
+    }
+    fn set_fsr(&mut self, v: u32) {
+        SectionMmu::set_fsr(self, v);
+    }
+    fn far(&self) -> u32 {
+        SectionMmu::far(self)
+    }
+    fn set_far(&mut self, v: u32) {
+        SectionMmu::set_far(self, v);
+    }
+    fn fcse(&self) -> u32 {
+        SectionMmu::fcse(self)
+    }
+    fn set_fcse(&mut self, v: u32) {
+        SectionMmu::set_fcse(self, v);
+    }
+    fn flush(&mut self) {
+        SectionMmu::flush(self);
+    }
+    fn invalidate(&mut self, va: u32) {
+        SectionMmu::invalidate(self, va);
     }
 }
 

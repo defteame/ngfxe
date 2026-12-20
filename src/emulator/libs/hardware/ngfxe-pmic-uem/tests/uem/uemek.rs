@@ -270,8 +270,15 @@ fn uemek_three_light_outputs() {
     assert_eq!(b.uem[0].lights().dlight, 0);
     put2(&mut b, &mut rec, 0x09, 0x80);
     assert_eq!(b.uem[0].lights().dlight, 49);
-    // KLIGHT: DriverR bit 1, DriverPWMR one 8-bit level, not inverted
+    // its low side is the same level the other way up, and needs no switch
+    assert_eq!(b.uem[0].dlight_low(), 50);
+    b.wr(0x10, 0x0004, PC_LIGHT);
+    assert_eq!((b.uem[0].lights().dlight, b.uem[0].dlight_low()), (0, 50));
+    // CALLED1: DriverR bit 2, full or nothing
+    assert_eq!(b.uem[0].lights().called1(), 100);
     b.wr(0x10, 0x0002, PC_LIGHT);
+    assert_eq!(b.uem[0].lights().called1(), 0);
+    // KLIGHT: DriverR bit 1, DriverPWMR one 8-bit level, not inverted
     b.wr(0x0F, 0xFF, PC_LIGHT);
     assert_eq!(
         b.uem[0].lights(),

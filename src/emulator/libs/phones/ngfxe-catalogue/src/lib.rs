@@ -4,7 +4,7 @@
 //! board.
 //!
 //! - [`CATALOGUE`]: the enabled families' products, boards, pairings and builds in a fixed order (`upp` by default,
-//!   `tiku` off by default); [`Catalogue::reference`] is the four reference boards.
+//!   `tiku` and `wd2` off by default); [`Catalogue::reference`] is the four reference boards.
 //! - [`resolve()`]: image identity → pairing → the first legal board, or `--board`; no default board.
 //! - [`machine_config_hash`]: the configuration hash snapshots and traces carry ([`hash`]).
 //! - [`Catalogue::board_list`]: `--board list`.

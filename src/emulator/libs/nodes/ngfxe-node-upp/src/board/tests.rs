@@ -494,8 +494,8 @@ fn the_keys_are_the_boards_wired_to_this_node() {
     );
 }
 
-/// Pin keys (bank × 16 + line) and port-line keys become the node's wires; a pin past the PUP's 48 or a line past the
-/// UIF's two ports of eight refuses the board; another node's wire is left out.
+/// Pin keys (bank × 16 + line) and port-line keys become the node's wires; a pin past the PUP's 48, a line past the
+/// UIF's two ports of eight or a matrix column on a pin refuses the board; another node's wire is left out.
 #[test]
 fn keys_on_pins_and_lines_are_built_and_past_the_die_refused() {
     let (b, n, s, c) = base();
@@ -535,6 +535,20 @@ fn keys_on_pins_and_lines_are_built_and_past_the_die_refused() {
     assert_eq!(
         e.to_string(),
         "the keys: key 'left' grounds a line of a keypad port (port 2, bit 0) past the UIF's two ports of eight lines"
+    );
+    let column: &'static [(&'static str, KeyWire)] = leak([(
+        n.id,
+        KeyWire::PinMatrix {
+            bank: 1,
+            line: 2,
+            row: 3,
+        },
+    )]);
+    let e = board_facts(with_keys(b, alloc::vec![key("clear", column)]), n, s, c).unwrap_err();
+    assert_eq!(
+        e.to_string(),
+        "the keys: key 'clear' joins a pin of the die (bank 1, line 2) to keypad row 3: a matrix column on a pin, which \
+         the UPP node's keypad does not scan"
     );
     static THEIRS: [(&str, KeyWire); 1] = [("ape", KeyWire::Pin { bank: 1, line: 2 })];
     assert_eq!(

@@ -5,14 +5,14 @@
 //! with no node crate the enum is uninhabited and every forwarded call unreachable.
 
 #![cfg_attr(
-    not(any(feature = "node-upp", feature = "node-tiku")),
+    not(any(feature = "node-upp", feature = "node-tiku", feature = "node-wd2")),
     allow(
         unused_variables,
         reason = "a build with no node crate forwards nothing: no node is ever held"
     )
 )]
 
-#[cfg(any(feature = "node-upp", feature = "node-tiku"))]
+#[cfg(any(feature = "node-upp", feature = "node-tiku", feature = "node-wd2"))]
 use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::vec::Vec;
@@ -26,13 +26,15 @@ use ngfxe_emu_core::{
     PhoneIo, Plain, PowerMode, PowerNote, PowerWake, ResetNote, RunExit, SectionDecl, StepNode, Time, TraceCounts,
     TraceStart, XlatCaches,
 };
-#[cfg(feature = "node-tiku")]
+#[cfg(any(feature = "node-tiku", feature = "node-wd2"))]
 use ngfxe_emu_machine::Layout;
 use ngfxe_emu_state::Visitor;
 #[cfg(feature = "node-tiku")]
 use ngfxe_node_tiku::TikuNode;
 #[cfg(feature = "node-upp")]
 use ngfxe_node_upp::UppNode;
+#[cfg(feature = "node-wd2")]
+use ngfxe_node_wd2::Wd2Node;
 
 /// Every node a machine of this build can hold. Boxed: a node by value makes every frame that moves one large
 /// (`clippy::large_stack_frames`).
@@ -43,8 +45,11 @@ pub enum AnyNode {
     /// A TIKU node (RH-12).
     #[cfg(feature = "node-tiku")]
     Tiku(Box<TikuNode>),
+    /// A WD2 node (RH-51), being brought up.
+    #[cfg(feature = "node-wd2")]
+    Wd2(Box<Wd2Node>),
     /// A build with no node crate holds no node (uninhabited).
-    #[cfg(not(any(feature = "node-upp", feature = "node-tiku")))]
+    #[cfg(not(any(feature = "node-upp", feature = "node-tiku", feature = "node-wd2")))]
     None(core::convert::Infallible),
 }
 
@@ -57,6 +62,8 @@ impl AnyNode {
             AnyNode::Upp(n) => Some(n.as_ref()),
             #[cfg(feature = "node-tiku")]
             AnyNode::Tiku(_) => None,
+            #[cfg(feature = "node-wd2")]
+            AnyNode::Wd2(_) => None,
         }
     }
 
@@ -66,16 +73,23 @@ impl AnyNode {
             AnyNode::Upp(n) => Some(n.as_mut()),
             #[cfg(feature = "node-tiku")]
             AnyNode::Tiku(_) => None,
+            #[cfg(feature = "node-wd2")]
+            AnyNode::Wd2(_) => None,
         }
     }
 }
 
-/// The machine's snapshot layout: the UPP node's flat format, or the TIKU node's sections under its id.
-#[cfg(feature = "node-tiku")]
+/// The machine's snapshot layout: the UPP node's flat format, or the TIKU or WD2 node's sections under its id.
+#[cfg(any(feature = "node-tiku", feature = "node-wd2"))]
 pub(crate) fn layout(node: &AnyNode) -> Layout {
     match node {
+        #[cfg(feature = "node-tiku")]
         AnyNode::Tiku(_) => Layout::Tree {
             node_prefixes: alloc::vec![String::from(ngfxe_node_tiku::NODE)],
+        },
+        #[cfg(feature = "node-wd2")]
+        AnyNode::Wd2(_) => Layout::Tree {
+            node_prefixes: alloc::vec![String::from(ngfxe_node_wd2::NODE)],
         },
         #[cfg(feature = "node-upp")]
         AnyNode::Upp(_) => Layout::Flat,
@@ -90,7 +104,9 @@ macro_rules! each {
             AnyNode::Upp($n) => $e,
             #[cfg(feature = "node-tiku")]
             AnyNode::Tiku($n) => $e,
-            #[cfg(not(any(feature = "node-upp", feature = "node-tiku")))]
+            #[cfg(feature = "node-wd2")]
+            AnyNode::Wd2($n) => $e,
+            #[cfg(not(any(feature = "node-upp", feature = "node-tiku", feature = "node-wd2")))]
             AnyNode::None(never) => match *never {},
         }
     };

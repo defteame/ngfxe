@@ -954,7 +954,7 @@ mod tests {
 
     use super::{
         FIRMWARE_TRIAL_BINARIES, FIRMWARE_TRIALS, ON_DEMAND, Runner, TIERS, alone, archive_filter, covers,
-        feature_gated_clippy_lints, selects, test_host_crates, trial_args, trials, walk,
+        feature_gated_clippy_lints, feature_runs, selects, test_host_crates, trial_args, trials, walk,
     };
     use crate::gate::validate::steps::{Harness, In, Run, STEPS};
     use crate::util::workspace::Member;
@@ -1103,6 +1103,15 @@ features-tiku-alike fast
 features-model-names-with-tiku fast
 features-chip-names-with-tiku fast
 features-skins-with-tiku fast
+features-assembly-with-wd2 fast
+features-factory-with-wd2 fast
+features-wd2-trials fast
+features-session-with-wd2 fast
+features-wd2-identify-trial fast
+features-model-names-with-wd2 fast
+features-chip-names-with-wd2 fast
+features-catalogue-with-wd2 fast
+features-wd2-clippy fast
 features-desktop-test-host-clippy fast
 check-layers-self-test fast
 check-layers fast
@@ -1188,6 +1197,12 @@ features-tiku-alone default tiku
 features-tiku-boot default tiku
 features-tiku-content default tiku
 features-tiku-radio default tiku
+features-wd2-alone default wd2
+features-wd2-factory default wd2
+features-wd2-identify default wd2
+features-wd2-mcu-boot default wd2
+features-wd2-boot default wd2
+fw-wd2-trials default
 features-driver-alone default
 firmware-trials default
 golden-trials default upp
@@ -1262,6 +1277,11 @@ volume long upp
 dsp-amr long upp
 lle-ladder long upp
 lle-gprs long upp
+features-wd2-liveness long wd2
+features-wd2-network long wd2
+features-wd2-card long wd2
+features-wd2-recorder long wd2
+features-wd2-camera long wd2
 long-sounds-variants long
 long-lle-codecs long upp
 long-lle-shadow long upp
@@ -1344,6 +1364,7 @@ parity-tier-ab parity
             ("default", None),
             ("default", Some("upp")),
             ("default", Some("tiku")),
+            ("default", Some("wd2")),
             ("long", None),
             ("archive", None),
             ("parity", None),
@@ -1574,6 +1595,28 @@ parity-tier-ab parity
             "another package's target of that name"
         );
         assert!(covers("ngfxe-tests", "golden_trials", None));
+        // a family's firmware legs, run by its feature bundle's row with --include-ignored, not by its fast row
+        assert!(covers("ngfxe-tests", "wd2_factory", Some("a firmware leg")));
+        let fast = feature_runs()
+            .filter(|(p, tests, _)| *p == "ngfxe-tests" && tests.contains(&"wd2_factory"))
+            .filter(|(_, _, after)| !selects(after, "a firmware leg"))
+            .count();
+        assert_eq!(fast, 1, "the fast row runs its synthetic leg alone");
+        assert!(
+            !covers("ngfxe-emu-factory", "wd2_factory", None),
+            "another package's target"
+        );
+        assert!(covers("ngfxe-tests", "wd2_identify", Some("a firmware leg")));
+        // a libtest-mimic target, judged whole: its trials are named at run time
+        assert!(covers("ngfxe-tests", "wd2_mcu_boot", None));
+        assert!(covers("ngfxe-tests", "wd2_boot", None));
+        // the long tier's rows run their trials unignored: none asks for ignored tests
+        for t in ["wd2_liveness", "wd2_network", "wd2_card", "wd2_recorder", "wd2_camera"] {
+            assert!(
+                !covers("ngfxe-tests", t, None),
+                "{t}: no row asks for its ignored tests"
+            );
+        }
         // libtest's rules, alone
         assert!(selects(&["--ignored"], "x"));
         assert!(

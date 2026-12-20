@@ -23,8 +23,9 @@
 //!   ([`crate::unlisted::Unlisted::recipe`]).
 
 use ngfxe_catalogue::CATALOGUE;
+use ngfxe_catalogue::catalogue::version_spelled;
 use ngfxe_catalogue::support::version_text;
-use ngfxe_desc::{Build, ImageRole, Product, SwVersion};
+use ngfxe_desc::{Build, ImageRole, Product};
 use ngfxe_fw_facade::set::{Member, Set, What};
 
 use crate::inputs::Package;
@@ -122,16 +123,16 @@ pub enum Choice {
     Variant(String),
 }
 
-/// A version as the factory spells it (`6.34` → `06.34`).
+/// A version as the factory spells it (`6.34` → `06.34`; the dotted form whole).
 fn spelled(v: &str) -> Option<String> {
-    SwVersion::parse_major_minor(v).map(version_text)
+    version_spelled(v).map(version_text)
 }
 
 /// The registered builds of the products answering to `designator` whose MCU version is `version` (`6.34`), by id;
 /// else the build no product lists of that version ([`Unlisted::of`]).
 #[must_use]
 pub fn builds_of(designator: &str, version: &str) -> Vec<String> {
-    let Some(v) = SwVersion::parse_major_minor(version) else {
+    let Some(v) = version_spelled(version) else {
         return Vec::new();
     };
     let mut out: Vec<String> = Vec::new();
@@ -258,9 +259,7 @@ pub fn found(set: &Set) -> Vec<Found> {
         let firmware = img.version.as_deref().and_then(spelled);
         // a key no build carries, of a modelled product's version no build registers
         let unlisted = match (&img.key, product.as_deref(), img.version.as_deref()) {
-            (Some(_), Some(d), Some(v)) if builds.is_empty() => {
-                SwVersion::parse_major_minor(v).and_then(|v| Unlisted::of(d, v))
-            }
+            (Some(_), Some(d), Some(v)) if builds.is_empty() => version_spelled(v).and_then(|v| Unlisted::of(d, v)),
             _ => None,
         };
         let languages = (0..set.members.len())

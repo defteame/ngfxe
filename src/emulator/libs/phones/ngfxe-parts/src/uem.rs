@@ -339,3 +339,60 @@ pub static UEME: CompanionPart = CompanionPart {
         ),
     }),
 };
+
+/// UEME v2.0 "WDENA", lead-free, in its TFBGA244 (4376347): the power chip of the first UPP_WD2 v3.2E board (D250),
+/// which a later board revision replaces with the UEMEK v2.0, "backwards compatible". The same UEME v2.0 as [`UEME`]
+/// under its own code, answered by the same model; what its builds read of it beyond the CBUS device is not read.
+pub static UEME_4376347: CompanionPart = CompanionPart {
+    id: "ueme-4376347",
+    title: "UEME v2.0 WDENA, lead-free (TFBGA244, 4376347)",
+    nokia_code: Fact::c(
+        4_376_347,
+        wd2_manual!("02", "partslist p. 19: D250 'UEME v2.0 WDENA' lead-free TFBGA244"),
+    ),
+    model: Fact::d(
+        ModelKey("uemek"),
+        wd2_builds!(
+            "(the retail build's cbus.dll addresses its registers at CBUS device 1 through UIF's CBUS port) [C:fw]; ",
+            "UEME v2.0 by its parts list row, the die the TIKU EDGE boards' builds drive through the UEMEK model's ",
+            "slot table byte for byte (survey:boards) [D]"
+        ),
+    ),
+    facts: CompanionFacts::Uem(UemFacts {
+        cbus_device: Fact::d(
+            1,
+            wd2_builds!(
+                "(cbus.dll's one constant address word, 0x136 at 0x5036A660: register 0x16 of device 1, read, by the ",
+                "UPP's CBUS address layout of register, device and read bit) [C:fw, D]"
+            ),
+        ),
+        adc_channels: Fact::Candidates {
+            values: &[
+                (
+                    16,
+                    Ev::d(
+                        "survey:boards (the UEME v2.0's builds on the TIKU EDGE boards bound the channel at 15: 0-14 on \
+                         the wire, 15 behind the second device's selector, as the UEMEK's) [D]",
+                    ),
+                ),
+                (11, Ev::c(wd2_manual!("07", "sysmod p. 7: 'an 11-channel 10-bit ADC'"))),
+            ],
+            chosen: 0,
+        },
+        adc_bits: Fact::c(10, wd2_manual!("07", "sysmod p. 7, p. 11-12: the 10-bit ADC")),
+        loops: Fact::Known(
+            &SELFTEST_LOOPS_UEMEK,
+            Ev::d(concat!(
+                "survey:boards (the UEME v2.0's loops on the TIKU EDGE boards' builds) [D]; census:dct4 flash, names ",
+                "and platform: the builds name the loop self-tests (ST_EAR_DATA_LOOP_TEST, ST_MBUS_RX_TX_LOOP_TEST, ",
+                "ST_SIM_CLK_LOOP_TEST, ST_SIM_IO_CTRL_LOOP_TEST, ST_TX_IDP_LOOP_TEST) [C:fw]; ",
+                wd2_builds!(
+                    "(4.0421.4's loop tests at 0x52A874CC-0x52A87CC6 set and restore the UEMEK builds' registers around ",
+                    "LOOP(): device 2's 0x15 bits 6-7, 0x16 bits 13-15 and 0x18 bit 3 around EAR_DATA, the write port ",
+                    "of 0x1B bit 10 around the TX loops (cbus.dll's row 0x24 at 0x5036B174: device 1, register 0x1B, ",
+                    "written), 0x0C bit 5 around the SIM, AUX and SLEEP loops, none around MBUS) [C:fw]"
+                )
+            )),
+        ),
+    }),
+};

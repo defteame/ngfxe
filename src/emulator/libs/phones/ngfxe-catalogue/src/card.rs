@@ -73,13 +73,15 @@ pub(crate) fn has_camera(board: &Board) -> bool {
 }
 
 /// The display modules the UI node's main display may be fitted with, by `--lcd` id: the default first, then the others
-/// in descriptor order. A display whose view the roles do not give is refused, as in the face.
+/// in descriptor order; none where the node fits no display (a board whose display is not described yet). A display
+/// whose view the roles do not give is refused, as in the face.
 fn display(board: &Board, node: &Node) -> Result<Vec<&'static str>, String> {
     let at = |why: &str| format!("board {}'s UI node '{}' {why}", board.id, node.id);
     let words = |gap: DisplayGap| at(&gap.words("its display"));
     let shown = ui_display(node);
     let part = match shown {
         Ok((part, _)) => part,
+        Err(DisplayGap::NoDisplay) => return Ok(Vec::new()),
         Err(gap) => gap.part().ok_or_else(|| words(gap))?,
     };
     let id = |r: &PartRef| match r {
@@ -110,8 +112,8 @@ fn display(board: &Board, node: &Node) -> Result<Vec<&'static str>, String> {
 ///
 /// # Errors
 ///
-/// What the descriptors do not give: no flash die on the resolved node, a die whose base or size is unknown, a UI node
-/// with no display or no recorded view.
+/// What the descriptors do not give: no flash die on the resolved node, a die whose base or size is unknown, a UI
+/// node's display with no recorded view.
 pub fn card(r: &Resolved) -> Result<BoardCard, String> {
     let die = crate::media::flash_dies(r.board)?
         .into_iter()
@@ -186,7 +188,7 @@ mod tests {
     }
 
     /// Every registered board has a card with its die where its node's silicon maps the NOR (`0x01000000` on the UPP, 0
-    /// on TIKU), 16 MiB but on the 8310's and the 3100's 64 Mbit dies (8 MiB), the 1600's 32 Mbit one (4 MiB) and the
+    /// on TIKU and WD2), 16 MiB but on the 8310's and the 3100's 64 Mbit dies (8 MiB), the 1600's 32 Mbit one (4 MiB) and the
     /// 2300's 16 Mbit one (2 MiB), and its display modules, the pinned default first.
     #[test]
     fn every_registered_board_has_a_card() {
@@ -195,7 +197,11 @@ mod tests {
             let c = board_card(b.id).expect("a card");
             assert_eq!(c.board_id, b.id);
             assert!(!c.board_title.is_empty() && !c.silicon_id.is_empty() && !c.companion_id.is_empty());
-            let base = if b.step_node.id == "tiku" { 0 } else { 0x0100_0000 };
+            let base = if matches!(b.step_node.id, "tiku" | "wd2") {
+                0
+            } else {
+                0x0100_0000
+            };
             let bytes = if b.id == "rm4-0532" {
                 0x0020_0000
             } else if b.id == "nhm7-0801" || b.id.starts_with("rh19-") {

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The architecture core: ARMv4T as the architecture manual writes it, with the variant's MMU and system control
-//! coprocessor (the TI925T's, [`Ti925tLe`](crate::Ti925tLe), in the 6230).
+//! coprocessor (the TI925T's, [`Ti925tLe`](crate::Ti925tLe), in the 6230; the TI915T's, [`Ti915tLe`](crate::Ti915tLe),
+//! in the 7610).
 //!
 //! [`Arm<V, B>`] runs on the physical bus every core shares ([`ArmBus`]), monomorphic in its variant and its bus.
 //!
@@ -13,20 +14,35 @@
 //! - Instructions are `ngfxe-isa-arm`'s decode classes with the manual's semantics where it defines a result. For
 //!   UNPREDICTABLE forms the core takes the ARM7TDMI's results that SingleStepTests records, except where the
 //!   architecture or the part decides: no ARMv5 form (BLX, BKPT and the `NV` space are undefined or never run), the
-//!   multiplies leave C as it was, MSR writes every bit of the fields it names. This crate's
+//!   multiplies leave C as it was, MSR writes every bit of the fields it names that the variant's PSRs keep (every bit
+//!   unless the variant says otherwise: [`CoreVariant::PSR_BITS`]). This crate's
 //!   `tests/golden/singlestep/README.md` lists where its SingleStepTests results and the mGBA core's differ.
 //! - Aborts are base-restored (the ARM9TDMI's model): an aborted access leaves every register as it was before the
 //!   instruction, and the data abort is taken after it (LR = its address + 8). A store multiple stops at the refused
 //!   access. The MMU records the fault; an external abort (the bus's refusal) is recorded as one.
 //! - `MCR`/`MRC` go to the variant's [`Coprocessor`], and are undefined where it answers nothing or in User mode.
 //!   `MRC` to r15 sets the flags. A write that waits for an interrupt stops the core until one is asserted.
+//! - The regime lag ([`CoreVariant::REGIME_LAG`]), 0 unless a variant states one: an ARM9TDMI executing an `MCR` has
+//!   already fetched the two instructions after it (its decode and fetch stages), so after a control-register write
+//!   that moves the fetch's translation ([`CpWrite::Control`] with the MMU's generation moved: on the TI925T, c1's M,
+//!   which switches the translation, or S or R, which decide whether a section with AP 00 may be fetched) those two
+//!   run under the old translation and the third is the first under the new \[D\]; qembian, a QEMU board for the WD2
+//!   phones, models it for the 6630's secure driver \[R\]. With a lag of `n` the core fetches the `n` instructions
+//!   after each `MCR` before its write (a refused fetch is that instruction's prefetch abort, taken in its place) and
+//!   keeps them where the write is such a one. A taken branch or an exception drops what is kept, as the pipeline
+//!   refills under the new translation; a second control write among them keeps what is still kept and fetches the
+//!   rest. Those rules are the pipeline's reading \[D\], measured on no part \[U\]. The other writes that move the
+//!   translation (the table base, the domains, the TLB, the FCSE id) reach the next fetch at once \[U\].
 //! - Exceptions enter at the vectors' base the coprocessor names (low or high), with the manual's link values. Entry
 //!   sets I, and F too for FIQ and reset. [`processor`] delivers interrupts and keeps time.
 //! - Each instruction takes the ARM9TDMI's cycles (`ngfxe_isa_arm::arm9`: its class's, a multiply's early termination
 //!   by its operand, a load's interlock with the two instructions after it in memory, read in the same 1 KiB block) and
 //!   the fold of the memory it was fetched from: the fetch region's wait state (`WaitStates::seq16`) read as eighths of
 //!   a cycle, the caches' misses spread over every instruction run there. The core's clock counts eighths
-//!   ([`UNITS`]).
+//!   ([`UNITS`]). An instruction the regime lag kept takes its cycles alone: the control write dropped the window, so
+//!   no fold and no interlock read past it \[S\].
+//!
+//! [`CpWrite::Control`]: crate::cp::CpWrite::Control
 
 use alloc::format;
 use core::marker::PhantomData;
@@ -39,7 +55,7 @@ use crate::bus::ArmBus;
 use crate::cp::Coprocessor;
 use crate::mmu::{Fault, Mmu};
 use crate::regs::{self, LR, PC, StepResult, mode, mode_has_spsr, psr, vector};
-use crate::variant::CoreVariant;
+use crate::variant::{CoreVariant, REGIME_LAG_MAX};
 use ngfxe_emu_core::Origin;
 
 pub mod count;
@@ -159,6 +175,58 @@ impl Window {
     };
 }
 
+/// What an instruction's fetch gives: its word, or the prefetch abort's fault (`Err(None)`: the bus's refusal).
+pub(crate) type Fetched = Result<u32, Option<Fault>>;
+
+/// What a regime lag keeps ([`CoreVariant::REGIME_LAG`]): the instructions fetched before a control write moved the
+/// translation, run in order from `pc`.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Prefetched {
+    /// How many are kept (0: none).
+    pub(crate) count: u8,
+    /// The next one's address.
+    pub(crate) pc: u32,
+    /// Their fetches, the next one's first.
+    pub(crate) slots: [Fetched; REGIME_LAG_MAX as usize],
+}
+
+impl Prefetched {
+    /// Nothing kept.
+    pub(crate) const NONE: Self = Self {
+        count: 0,
+        pc: 0,
+        slots: [Ok(0); REGIME_LAG_MAX as usize],
+    };
+
+    /// The fetch kept for `va`, if one is.
+    fn at(&self, va: u32) -> Option<Fetched> {
+        let off = va.wrapping_sub(self.pc);
+        if !off.is_multiple_of(4) || off / 4 >= u32::from(self.count) {
+            return None;
+        }
+        self.slots.get((off / 4) as usize).copied()
+    }
+
+    /// The next fetch kept, taken, when it is `pc`'s. The last one taken leaves [`Prefetched::NONE`], so a state saves
+    /// the same bytes however it came to keep nothing.
+    fn take(&mut self, pc: u32) -> Option<Fetched> {
+        if self.count == 0 || pc != self.pc {
+            return None;
+        }
+        let f = self.slots[0];
+        self.slots.rotate_left(1);
+        if let Some(last) = self.slots.last_mut() {
+            *last = Ok(0);
+        }
+        self.count -= 1;
+        self.pc = pc.wrapping_add(4);
+        if self.count == 0 {
+            *self = Self::NONE;
+        }
+        Some(f)
+    }
+}
+
 /// A data access's abort, noted by the access and taken after the instruction.
 #[derive(Copy, Clone, Debug)]
 pub(crate) struct DataAbort {
@@ -199,6 +267,8 @@ pub struct Arm<V: CoreVariant, B: ArmBus> {
     pub(crate) census: Census,
     window: Window,
     pub(crate) run: processor::RunState,
+    /// What the regime lag keeps (always nothing without one).
+    pub(crate) prefetched: Prefetched,
     _b: PhantomData<B>,
 }
 
@@ -219,9 +289,30 @@ impl<V: CoreVariant, B: ArmBus> Default for Arm<V, B> {
 }
 
 impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
-    /// A core as the part comes out of reset at 0, before its first fetch.
+    /// A core as the part comes out of reset at 0, before its first fetch. A variant whose regime lag is past
+    /// [`REGIME_LAG_MAX`] is refused at build time:
+    ///
+    /// ```compile_fail
+    /// use ngfxe_cpu_arm::mgba::lst1::ReplayBus;
+    /// use ngfxe_cpu_arm::{Arm, CoreVariant, Endian, NoCoprocessor, NoMmu};
+    ///
+    /// struct Deep;
+    /// impl CoreVariant for Deep {
+    ///     const ENDIAN: Endian = Endian::Little;
+    ///     const REGIME_LAG: u8 = 3;
+    ///     type Mmu = NoMmu;
+    ///     type Cp15 = NoCoprocessor;
+    /// }
+    /// let _ = Arm::<Deep, ReplayBus>::new();
+    /// ```
     #[must_use]
     pub fn new() -> Self {
+        const {
+            assert!(
+                V::REGIME_LAG <= REGIME_LAG_MAX,
+                "a regime lag of at most REGIME_LAG_MAX instructions"
+            )
+        };
         let mut c = Self {
             regs: ArchRegs::default(),
             mmu: V::Mmu::default(),
@@ -239,6 +330,7 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
             census: Census::default(),
             window: Window::NONE,
             run: processor::RunState::default(),
+            prefetched: Prefetched::NONE,
             _b: PhantomData,
         };
         c.reset_registers(0);
@@ -400,6 +492,10 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
         self.regs.r[PC] = self.cp15.vectors() | vec;
         self.branched = true;
         self.waiting = false;
+        // the pipeline refills from the vector: what the regime lag keeps is not run
+        if V::REGIME_LAG > 0 {
+            self.prefetched = Prefetched::NONE;
+        }
     }
 
     /// The registers as a reset leaves them, r15 at `entry`.
@@ -413,6 +509,7 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
         self.waiting = false;
         self.dabt = None;
         self.window = Window::NONE;
+        self.prefetched = Prefetched::NONE;
     }
 
     /// A reset of the part, entering at `entry` (the reset vector, or where a boot stage hands over). The counts are
@@ -617,6 +714,39 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
         })
     }
 
+    /// The instruction at `pc` from what the regime lag keeps, when it is the next one kept and the state is ARM's;
+    /// else what is kept is dropped (the core went elsewhere) and `pc` is fetched.
+    #[cold]
+    #[inline(never)]
+    fn take_prefetched(&mut self, bus: &mut B, pc: u32, thumb: bool) -> Fetched {
+        if !thumb && let Some(f) = self.prefetched.take(pc) {
+            return f;
+        }
+        self.prefetched = Prefetched::NONE;
+        self.fetch(bus, pc, thumb)
+    }
+
+    /// The regime lag's instructions after the executing `MCR`, as the pipeline holds them while it executes: those
+    /// still kept from an earlier control write, then fetched now, under the translation its write has not yet moved.
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn prefetch(&mut self, bus: &mut B) -> Prefetched {
+        let first = self.exec_pc.wrapping_add(4);
+        let mut p = Prefetched {
+            count: V::REGIME_LAG,
+            pc: first,
+            ..Prefetched::NONE
+        };
+        for (k, slot) in p.slots.iter_mut().take(usize::from(V::REGIME_LAG)).enumerate() {
+            let va = first.wrapping_add(4 * k as u32);
+            *slot = match self.prefetched.at(va) {
+                Some(f) => f,
+                None => self.fetch(bus, va, false),
+            };
+        }
+        p
+    }
+
     // ------------------------------------------------------------------------------------------------------------
     // the step
 
@@ -627,7 +757,12 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
         let pc = self.regs.r[PC];
         let thumb = self.regs.cpsr & psr::T != 0;
         self.counts.steps = self.counts.steps.wrapping_add(1);
-        let op = match self.fetch(bus, pc, thumb) {
+        let fetched = if V::REGIME_LAG > 0 && self.prefetched.count != 0 {
+            self.take_prefetched(bus, pc, thumb)
+        } else {
+            self.fetch(bus, pc, thumb)
+        };
+        let op = match fetched {
             Ok(op) => op,
             Err(fault) => {
                 self.exec_pc = pc;
@@ -671,6 +806,10 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
             }
             c
         };
+        // a taken branch refills the pipeline from its target: what the regime lag keeps is not run
+        if V::REGIME_LAG > 0 && self.branched {
+            self.prefetched = Prefetched::NONE;
+        }
         if let Some(a) = self.dabt.take() {
             self.data_abort(bus, a);
             self.charge((cycles + arm9::ENTRY) * UNITS + fold, fold);

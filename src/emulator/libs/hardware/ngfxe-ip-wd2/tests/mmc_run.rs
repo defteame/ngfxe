@@ -209,7 +209,7 @@ fn status_tells_what_runs_and_what_waits() {
     assert_eq!(f.rd(STATUS), 0, "the block over");
     // a last block: its data, then the stop command
     f.start(12, 0, kind::READ_LAST);
-    assert_eq!(f.rd(STATUS), D, "no command before the block");
+    assert_eq!(f.rd(STATUS), C | D, "the stop command runs from the block's start");
     f.next();
     f.run.moved(&f.port, f.now);
     assert_eq!(f.next().1, Some(DATA));

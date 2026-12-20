@@ -20,8 +20,8 @@
 //! so the release interrupts too; the keypad acknowledge clears the direct keys' latches with the matrix's
 //! (`crate::ports::KBD_ACK_LINES`).
 //!
-//! Every key starts released ([`TikuNode::release_pins`]). The build refuses any other wire, and one past the UIF's
-//! matrix, its ports or the GPIO's banks.
+//! Every key starts released ([`TikuNode::release_pins`]). The build refuses any other wire (a power chip input other
+//! than the power key, a matrix column on a pin), and one past the UIF's matrix, its ports or the GPIO's banks.
 
 use alloc::format;
 use alloc::string::String;
@@ -94,6 +94,15 @@ pub(crate) fn keys(n: &ResolvedNode) -> Result<Vec<(u16, KeyLine)>, NodeRefusal>
                     Some(l) if l < GPIO_LINES => KeyLine::Gpio { line: l as u8 },
                     _ => return Err(refuse(key, String::from("is on a pin past the PDA GPIO's two banks"))),
                 },
+                KeyWire::PinMatrix { bank, line, row } => {
+                    return Err(refuse(
+                        key,
+                        format!(
+                            "joins a pin (bank {bank}, line {line}) to keypad row {row}: a matrix column on a pin, \
+                             which the TIKU node's keypad does not scan"
+                        ),
+                    ));
+                }
                 KeyWire::Line { port, bit } if port <= 1 && bit <= 7 => KeyLine::Line { port, bit },
                 KeyWire::Line { port, bit } => {
                     return Err(refuse(

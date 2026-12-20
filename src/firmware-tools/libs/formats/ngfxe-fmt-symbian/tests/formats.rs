@@ -15,7 +15,7 @@ use ngfxe_fw_core::entry::{EntryKind, EntrySource};
 use ngfxe_fw_core::format::{Candidate, Container};
 use ngfxe_testkit::Rng;
 use ngfxe_testkit::fw;
-use ngfxe_testkit::synth::symbian::{rofs, rom, version_text};
+use ngfxe_testkit::synth::symbian::{ext_rom_eka1, rofs, rom, tree_data_start, version_text};
 
 /// The formats that claim `b`, and the container the first one opens.
 fn open(b: &[u8]) -> (Vec<Candidate>, Box<dyn Container>) {
@@ -151,4 +151,155 @@ fn a_rofx_counts_from_its_core_and_its_core_files_are_named_but_unreadable() {
     assert!(missing[0].what.contains("2 files"), "{missing:?}");
     let s = summarise(&img).unwrap();
     assert_eq!((s.kind, s.files, s.readable), (ImageKind::Rofs(true), 3, 1));
+}
+
+// ---- a ROM placed in pieces by a layout rule ------------------------------------------------------------------------
+
+/// The base of the placed ROM's tests.
+const PLACED_BASE: u32 = 0x5000_0000;
+/// Where its second piece's virtual space starts (as an offset from the base) and where it lies in the node.
+const SPLIT: u64 = 0x1_0000;
+const SECOND_AT: u64 = 0x4_0000;
+/// Where the extension ROM lies in its node.
+const EXT_IN_NODE: u64 = 0x2_0000;
+const EXT_BASE: u32 = 0x5800_0000;
+
+/// The rule of these tests: an EKA1 core at [`PLACED_BASE`] is split at [`SPLIT`], its second piece at [`SECOND_AT`];
+/// a node long enough holds an extension ROM at [`EXT_IN_NODE`] (its length read from its header, which the rule may
+/// not see: a fixed 4 KiB here).
+fn split_rule(head: &[u8], len: u64) -> Option<ngfxe_fmt_symbian::RomLayout> {
+    use ngfxe_fmt_symbian::{Piece, RomLayout};
+    let h = ngfxe_fmt_symbian::rom::RomHeader::parse(head)?;
+    if h.base != PLACED_BASE {
+        return None;
+    }
+    if len == EXT_IN_NODE + 0x1000 {
+        return Some(RomLayout {
+            rom: vec![Piece {
+                virt: PLACED_BASE,
+                at: 0,
+                len: EXT_IN_NODE,
+            }],
+            extension: vec![Piece {
+                virt: EXT_BASE,
+                at: EXT_IN_NODE,
+                len: 0x1000,
+            }],
+        });
+    }
+    Some(RomLayout {
+        rom: vec![
+            Piece {
+                virt: PLACED_BASE,
+                at: 0,
+                len: SPLIT,
+            },
+            Piece {
+                virt: PLACED_BASE + SPLIT as u32,
+                at: SECOND_AT,
+                len: len - SECOND_AT,
+            },
+        ],
+        extension: Vec::new(),
+    })
+}
+
+/// Every candidate the layout formats give `b`, best first, and the container the first one opens.
+fn open_placed(b: &[u8]) -> (Vec<Candidate>, Box<dyn Container>) {
+    let d = DefaultCtx::default();
+    let probe = fw::head_only(b, None);
+    let fs = ngfxe_fmt_symbian::formats_with(split_rule);
+    let mut cands: Vec<Candidate> = fs.iter().flat_map(|f| fw::probe(f.as_ref(), &probe)).collect();
+    cands.sort_by_key(|c| std::cmp::Reverse(c.confidence));
+    let f = fs.iter().find(|f| f.id() == cands[0].format).unwrap();
+    let c = f.open(&Memory::source(b.to_vec()), &cands[0], &d.ctx()).unwrap();
+    (cands, c)
+}
+
+#[test]
+fn a_placed_rom_is_walked_through_its_pieces() {
+    let mut r = Rng::seeded(4);
+    let (k, tail) = (r.bytes(300), r.bytes(0x3000));
+    // a ROM whose `across` file runs over the split and whose `beyond` file lies past it: the builder lays the root's
+    // files first (k.exe), then a/'s in their order
+    let paths = ["a/across.bin", "a/beyond.bin", "k.exe"];
+    let across_at = (tree_data_start(0x200, &paths) + k.len()).next_multiple_of(4);
+    let across = r.bytes(SPLIT as usize - across_at + 0x100);
+    let img = rom(
+        false,
+        PLACED_BASE,
+        &[(paths[0], &across), (paths[1], &tail), (paths[2], &k)],
+    );
+    assert!(img.len() as u64 > SPLIT + 0x1000);
+    // the node: the first piece at 0, FF between, the second piece at SECOND_AT
+    let mut node = vec![0xFF; SECOND_AT as usize + img.len() - SPLIT as usize];
+    node[..SPLIT as usize].copy_from_slice(&img[..SPLIT as usize]);
+    node[SECOND_AT as usize..].copy_from_slice(&img[SPLIT as usize..]);
+    // read as one run, the tree's files past the split read the FF between the pieces
+    let (_, plain) = open(&node);
+    let got = files(plain.as_ref());
+    let beyond = got.iter().find(|f| f.0 == "a/beyond.bin").unwrap();
+    assert_ne!(beyond.2.as_ref(), Some(&tail), "without the rule");
+    // placed by the rule, every file reads its own bytes
+    let (cands, c) = open_placed(&node);
+    assert_eq!(cands[0].format.as_str(), "symbian.rom.eka1");
+    let got = files(c.as_ref());
+    for (path, want) in [("a/across.bin", &across), ("a/beyond.bin", &tail), ("k.exe", &k)] {
+        let f = got
+            .iter()
+            .find(|f| f.0 == path)
+            .unwrap_or_else(|| panic!("{path} in {got:?}"));
+        assert_eq!(f.2.as_ref(), Some(want), "{path}");
+    }
+    assert_eq!(c.outcome(), Outcome::Supported);
+}
+
+#[test]
+fn an_extension_rom_inside_a_flash_space_is_claimed_there() {
+    let mut r = Rng::seeded(5);
+    let mine = r.bytes(48);
+    let core = rom(false, PLACED_BASE, &[("sys/k.exe", &r.bytes(64))]);
+    let ext = ext_rom_eka1(
+        EXT_BASE,
+        63_230_000_000_000_000,
+        0x1234,
+        &[
+            ("System/Versions/lang.txt", &[b'2', 0, b'6', 0]),
+            ("System/Apps/A/A.r01", &mine),
+            ("System/Apps/A/A.r157", &mine),
+        ],
+    );
+    assert_eq!(ext.len(), 0x1000);
+    let mut node = vec![0xFF; EXT_IN_NODE as usize + ext.len()];
+    node[..core.len()].copy_from_slice(&core);
+    node[EXT_IN_NODE as usize..].copy_from_slice(&ext);
+    let (cands, c) = open_placed(&node);
+    assert_eq!(
+        cands
+            .iter()
+            .map(|c| (c.format.as_str(), c.confidence, c.at))
+            .collect::<Vec<_>>(),
+        [("symbian.ext-rom.eka1", 90, EXT_IN_NODE), ("symbian.rom.eka1", 80, 0)],
+        "the extension above the core it extends"
+    );
+    let got = files(c.as_ref());
+    assert_eq!(
+        got.iter().find(|f| f.0 == "System/Apps/A/A.r01").unwrap().2.as_ref(),
+        Some(&mine)
+    );
+    // its summary, as a variant's extension ROM is read alone: the variant's id and the resources' languages
+    let s = summarise(&ext).unwrap();
+    assert_eq!(s.kind, ImageKind::ExtRom(Kernel::Eka1));
+    assert_eq!(s.versions, [("lang.txt".to_owned(), "26".to_owned())]);
+    assert_eq!(s.languages, [1, 157]);
+    for (name, lang) in [
+        ("A.r01", Some(1)),
+        ("Z/b.R157", Some(157)),
+        ("A.rsc", None),
+        ("A.r1", None),
+        ("A.r123456", None),
+        ("r01", None),
+    ] {
+        assert_eq!(ngfxe_fmt_symbian::resource_language(name), lang, "{name}");
+    }
 }

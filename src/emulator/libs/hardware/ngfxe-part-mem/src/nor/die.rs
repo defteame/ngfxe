@@ -125,6 +125,10 @@ pub struct NorConfig {
     pub cmdset: Cmdset,
     /// What the identify sequence answers.
     pub jedec: NorJedec,
+    /// The device id's words 2 and 3, which an AMD-set part whose word 1 reads `xx7E` answers at autoselect words
+    /// `0x0E` and `0x0F` ([`planes::AMD_AUTOSELECT_WIDE`]). `None`, the default: the die answers words 0 to 3 alone and
+    /// those two reach the discovery hook. A part fact the section does not save: its facts are words 0 to 3.
+    pub device_words: Option<[u16; 2]>,
     /// The Intel read configuration register's reset value \[S\]; that it resets to asynchronous read is \[C\]. The
     /// default 0 matches the reference implementation's recorded runs (a section fact).
     pub rcr_reset: u16,
@@ -150,6 +154,7 @@ impl Default for NorConfig {
             geom: NorGeometry::default(),
             cmdset: Cmdset::Amd,
             jedec: NorJedec::default(),
+            device_words: None,
             rcr_reset: 0,
             t_program: 0,
             t_erase: 0,
@@ -764,7 +769,7 @@ impl Nor {
             ..*a
         };
         match read_mode {
-            mode::ID => planes::id_plane(self.cfg.cmdset).read(self, &plane, fx) as u16,
+            mode::ID => planes::id_plane_of(&self.cfg).read(self, &plane, fx) as u16,
             mode::CFI => planes::CFI.read(self, &plane, fx) as u16,
             mode::STATUS => self.sr,
             _ => self.arr_rd16(stores, off),

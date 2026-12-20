@@ -27,9 +27,14 @@ node-upp = ["dep:ngfxe-node-upp", "dep:ngfxe-pmic-uem", "dep:ngfxe-part-sim"]
 # The `tiku` family, in bring-up, in no default bundle.
 tiku = ["node-tiku", "ngfxe-catalogue/tiku"]
 node-tiku = ["dep:ngfxe-node-tiku"]
+#
+# The `wd2` family, in bring-up, in no default bundle: its node crate builds the MCU side's machine and, in LLE mode, its
+# DSP's.
+wd2 = ["node-wd2", "ngfxe-catalogue/wd2"]
+node-wd2 = ["dep:ngfxe-node-wd2"]
 # LLE mode: each enabled node crate's `dsp-lle` (UPP: agent 1, LLE parts in the models, the megacell's blocks; TIKU: its
-# two DSP cores). `ngfxe-emu-session` turns it on natively; the web has it in its LLE module only.
-dsp-lle = ["ngfxe-node-upp?/dsp-lle", "ngfxe-node-tiku?/dsp-lle"]
+# two DSP cores; WD2: its DSP's core). `ngfxe-emu-session` turns it on natively; the web has it in its LLE module only.
+dsp-lle = ["ngfxe-node-upp?/dsp-lle", "ngfxe-node-tiku?/dsp-lle", "ngfxe-node-wd2?/dsp-lle"]
 # LLE mode's translator, native: each enabled node crate's `xlat-native`. `ngfxe-emu-session` turns it on.
 xlat-native = ["dsp-lle", "ngfxe-node-upp?/xlat-native", "ngfxe-node-tiku?/xlat-native"]
 # LLE mode's translator in the browser: each enabled node crate's `xlat-wasm`. The web core's LLE module and the bench's
@@ -54,6 +59,8 @@ ngfxe-emu-machine = { workspace = true }
 ngfxe-node-upp = { workspace = true, optional = true }
 # the TIKU node crate (`node-tiku`)
 ngfxe-node-tiku = { workspace = true, optional = true }
+# the WD2 node crate (`node-wd2`)
+ngfxe-node-wd2 = { workspace = true, optional = true }
 # the catalogue and resolver, with no family of its own: the features above turn its families on
 ngfxe-catalogue = { workspace = true }
 # the descriptors a board is built from: its nodes, media sources, key pad, DSP pairing

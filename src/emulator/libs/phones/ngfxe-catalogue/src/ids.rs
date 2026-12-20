@@ -69,7 +69,8 @@ pub fn slug(designator: &str) -> String {
         .collect()
 }
 
-/// A new build's id in the `MM.mm` identity form: the id of the first build of its version.
+/// A new build's id in its version's identity form (`rh20-v0515`, `rh51-v4.0421.4`): the id of the first build of its
+/// version.
 #[must_use]
 pub fn build_id(designator: &str, version: SwVersion) -> String {
     let mut s = slug(designator);
@@ -79,8 +80,8 @@ pub fn build_id(designator: &str, version: SwVersion) -> String {
 }
 
 /// The grammar of a build id's version fragment: one per identity form (how a build spells its version), named by
-/// shape, never by generation. `SwVersion` spells the `MM.mm` form; a family adds a form only for a spelling it
-/// measures.
+/// shape, never by generation. `SwVersion` spells the `MM.mm` form, and the dotted form's WD2 shape
+/// (`SwVersion::Dotted`, three numbers and a China build's `ch`); a family adds a form only for a spelling it measures.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum IdForm {
     /// `MM.mm`, the form of every DCT-3 build, most DCT-4 builds and most Series 40 BB5 builds: the two numbers, each
@@ -451,6 +452,42 @@ mod tests {
             ("30.0.011", Dotted, Some("30.0.011")),
         ] {
             assert_eq!(form.fragment(spelled).as_deref(), fragment, "{form:?} {spelled}");
+        }
+    }
+
+    /// `SwVersion::Dotted` is the WD2 shape of the dotted form: every version it reads gives the fragment the form
+    /// gives the same spelling, and the build id spelled from it reads back to that fragment. The form reads more
+    /// (BB5's versions, two numbers, other WD2 shapes, other letters), which `SwVersion` leaves to their own forms.
+    #[test]
+    fn the_dotted_form_agrees_with_sw_version() {
+        for spelled in [
+            "4.0421.4",
+            "7.0642.0ch",
+            "7.0642.0Ch",
+            "5.0509.0",
+            "7.0642.2",
+            "4.0445.0ch",
+        ] {
+            let v = SwVersion::parse_dotted(spelled).unwrap();
+            let fragment = v.id_fragment().to_string();
+            assert_eq!(IdForm::Dotted.fragment(spelled), Some(fragment.clone()), "{spelled}");
+            assert!(IdForm::Dotted.admits(&fragment), "{spelled}");
+            let id = build_id("RH-51", v);
+            assert_eq!(id, alloc::format!("rh51-v{fragment}"));
+            assert_eq!(
+                parse_build_id(&id),
+                Some((
+                    "rh51",
+                    BuildIdTail::Version {
+                        fragment: &fragment,
+                        digest: None
+                    }
+                ))
+            );
+        }
+        for spelled in ["30.0.011", "05.71", "4.0421", "5.53.0", "3.0452.0prc", "4.0421.4ab"] {
+            assert!(IdForm::Dotted.fragment(spelled).is_some(), "{spelled}");
+            assert_eq!(SwVersion::parse_dotted(spelled), None, "{spelled}");
         }
     }
 

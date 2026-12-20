@@ -13,7 +13,7 @@ use ngfxe_emu_core::{AccessAttrs, Effects, NetId};
 use ngfxe_ip_upp::fixture;
 use ngfxe_ip_upp::pup::accline::{self, AccLine, AccLinePort};
 use ngfxe_ip_upp::pup::{self, Pup, PupPorts};
-use ngfxe_ip_upp::uif::cbus::{self, CbusConfig};
+use ngfxe_ip_upp::uif::cbus::{self, CbusConfig, CbusForm};
 use ngfxe_ip_upp::uif::{self, CameraPort, PanelLink, Uif, UifConfig, UifPorts};
 use support::bench;
 
@@ -165,6 +165,7 @@ fn new_uif() -> Uif {
             cb: fixture::wiring::CB_CBUS,
             inst_id: 0,
             bit_ticks: 4,
+            form: CbusForm::Upp,
         },
         kbd_irq: fixture::wiring::UIF_KBD,
         cam_irq: fixture::wiring::UIF_CAM,
@@ -415,6 +416,38 @@ fn test_keypad() {
     assert_eq!(t.uif.n_keys_seen, 3);
     t.key(2, 3, false);
     assert_eq!(t.uif.n_keys_missed, 1);
+}
+
+/// The keypad's rows are the node's wiring: five by default, so a key on row 5 (port 1 line 5) joins nothing; six
+/// where the node names them, so the same key pulls its row low and raises the keypad's interrupt; the block's section
+/// is the same bytes either way.
+#[test]
+fn test_keypad_rows() {
+    let mut t = setup();
+    t.wr(uif::P1DDR, 0x3F00);
+    t.wr(uif::P1PUCR, 0x003F);
+    t.wr(uif::P1IER, 0x3F00);
+    t.wr(uif::P1IMR, 0x003F);
+    t.wr(uif::P0DDR, 0x001F);
+    t.wr(uif::P0DR, 0x00E0);
+    assert_eq!(t.uif.kbd_rows(), uif::KBD_ROWS);
+    let before = ngfxe_emu_state::save(uif::SECTION.name, &mut t.uif).unwrap();
+    t.key(2, 5, true);
+    assert_eq!(
+        (t.rd(uif::P1DR) & 0x3F, t.raises()),
+        (0x3F, 0),
+        "row 5 is no row of five"
+    );
+    t.key(2, 5, false);
+    t.uif.set_kbd_rows(6);
+    assert_eq!(ngfxe_emu_state::save(uif::SECTION.name, &mut t.uif).unwrap(), before);
+    t.key(2, 5, true);
+    assert_eq!(t.rd(uif::P1DR) & 0x3F, 0x1F, "row 5 low");
+    assert_eq!(t.f.fab.raises(fixture::wiring::UIF_KBD.0), 1);
+    t.key(2, 5, false);
+    assert_eq!(t.rd(uif::P1DR) & 0x3F, 0x3F);
+    t.uif.set_kbd_rows(99);
+    assert_eq!(t.uif.kbd_rows(), uif::KBD_ROWS_MAX);
 }
 
 #[test]

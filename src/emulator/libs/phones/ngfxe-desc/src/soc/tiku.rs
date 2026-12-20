@@ -80,7 +80,8 @@ impl TikuPin {
 
 impl FactValue for TikuPin {}
 
-/// What a part's pins on a TIKU node carry ([`TikuPoint::Pins`]): the point's role and its pins' order.
+/// What a part's pins on a TIKU or UPP_WD2 node carry ([`TikuPoint::Pins`],
+/// [`Wd2Point::Pins`](crate::soc::wd2::Wd2Point::Pins)): the point's role and its pins' order.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum PinUse {
     /// An FM tuner on a three-wire bus: write enable, clock, data, the bus's enable, the tuner's reference clock.

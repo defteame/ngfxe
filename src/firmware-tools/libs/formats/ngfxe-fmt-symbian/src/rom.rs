@@ -7,7 +7,9 @@
 //! The discriminator: EKA2 when `iRomHeaderSize` at `+0xC0` is `0x200`; EKA1 when the root directory list at
 //! `+0x94` lies inside `[iRomBase, iRomBase + iRomSize)` (both keep `iRomBase` at `+0x8C`). An extension ROM is EKA2
 //! when `u32 +0x0C == u32 +0x04 + 0x80` with a 4 KiB-aligned base, EKA1 when `u32 +0x14 == u32 +0x0C + 0x80`. Times are
-//! Symbian `TTime`s: microseconds since 0001-01-01, which is 62,135,596,800,000,000 µs before the Unix epoch.
+//! Symbian `TTime`s: microseconds from a zero 719,540 days (62,168,256,000,000,000 µs) before the Unix epoch, the zero
+//! that puts a WD2 build's `iTime` by the date its `sw.txt` spells \[D: 18 of the 7610's builds, 11 on that date, 5 the
+//! evening before, 2 four days after; report 2026-12-10 §6.3\]. Counted from 0001-01-01 they fall 378 days late.
 
 use ngfxe_bytes::endian::{le_u16, le_u32, le_u64};
 

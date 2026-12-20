@@ -174,12 +174,60 @@ pub enum DspError {
     Boot(BootError),
 }
 
+/// Where a DSP sees the flash its program lies in, and what is in its memory before its reset handler runs: DCT-4's
+/// flash executed in place ([`Place::DCT4`]), or a program the MCU partly copies and the DSP reads through a window of
+/// its own (`crate::wd2::dsp`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Place {
+    /// The flash address of the image's first byte.
+    pub link: u32,
+    /// The DSP program byte address of flash `link`.
+    pub program: u32,
+    /// The DSP data word address of flash `link`.
+    pub data: u32,
+    /// A block the MCU copies to the DSP's memory before its release, there at the reset: `(program byte, flash, len)`.
+    pub copied: Option<(u32, u32, u32)>,
+    /// Whether the walk follows a call into a section the handler copied from the flash window before it, as the DSP
+    /// runs it (DCT-4's walk keeps such a call opaque).
+    pub follow_copies: bool,
+}
+
+impl Place {
+    /// DCT-4's: the flash executed in place at program byte `0x800000`, data word `0x400000`.
+    pub const DCT4: Place = Place {
+        link: DCT4_LINK_BASE,
+        program: PROGRAM_BASE,
+        data: DATA_BASE,
+        copied: None,
+        follow_copies: false,
+    };
+
+    /// The flash byte of DSP data word `word`'s most significant byte, where it is an address.
+    #[must_use]
+    pub fn flash_of_word(&self, word: u32) -> Option<u32> {
+        word.checked_sub(self.data)?.checked_mul(2)?.checked_add(self.link)
+    }
+
+    /// The flash byte the window shows at DSP program byte `prog`.
+    #[must_use]
+    pub const fn flash_of_program(&self, prog: u32) -> u32 {
+        prog.wrapping_sub(self.program).wrapping_add(self.link)
+    }
+
+    /// The DSP program byte at which the window shows flash byte `flash`.
+    #[must_use]
+    pub const fn program_of_flash(&self, flash: u32) -> u32 {
+        flash.wrapping_sub(self.link).wrapping_add(self.program)
+    }
+}
+
 /// The flash an image presents to the DSP: the region, program bytes (the flash executed in place and the sections the
-/// reset handler copies) and data words (the flash window).
+/// reset handler copies) and data words (the flash window), by the image's [`Place`].
 #[derive(Clone, Copy, Debug)]
 pub struct Flash<'a> {
     image: &'a [u8],
     region: Region,
+    place: Place,
 }
 
 impl<'a> Flash<'a> {
@@ -211,7 +259,30 @@ impl<'a> Flash<'a> {
                 vectors_at,
                 late_list,
             },
+            place: Place::DCT4,
         })
+    }
+
+    /// The flash of `image`, its program in `region` and seen by the DSP as `place` says; `image` holds the bytes in the
+    /// DSP's order, each data word most significant byte first, from flash `place.link`.
+    #[must_use]
+    pub const fn placed(image: &'a [u8], region: Region, place: Place) -> Flash<'a> {
+        Flash { image, region, place }
+    }
+
+    /// Where the DSP sees it.
+    #[must_use]
+    pub const fn place(&self) -> Place {
+        self.place
+    }
+
+    /// The program byte addresses the region covers, `[lo, hi)`, through the window.
+    #[must_use]
+    pub const fn program(&self) -> (u32, u32) {
+        (
+            self.place.program_of_flash(self.region.start),
+            self.place.program_of_flash(self.region.end),
+        )
     }
 
     /// The region.
@@ -226,25 +297,36 @@ impl<'a> Flash<'a> {
         if flash < self.region.start || flash >= self.region.end {
             return None;
         }
-        let lo = flash.wrapping_sub(DCT4_LINK_BASE) as usize;
-        let hi = self.region.end.wrapping_sub(DCT4_LINK_BASE) as usize;
+        let lo = flash.wrapping_sub(self.place.link) as usize;
+        let hi = self.region.end.wrapping_sub(self.place.link) as usize;
         self.image.get(lo..hi)
     }
 
-    /// The code at program byte address `prog` if the flash executes it in place.
+    /// The code at program byte address `prog` as the DSP finds it before its handler copies anything: the block the
+    /// MCU copied, where the place has one, else the flash executed in place.
     #[must_use]
     pub fn code_xip(&self, prog: u32) -> Option<&'a [u8]> {
-        let (lo, hi) = self.region.program();
+        // the block the MCU copied, in the DSP's memory from its reset
+        if let Some((dst, src, len)) = self.place.copied
+            && prog >= dst
+            && prog.wrapping_sub(dst) < len
+        {
+            let off = prog.wrapping_sub(dst);
+            return self
+                .at_flash(src.wrapping_add(off))
+                .map(|b| b.get(..len.wrapping_sub(off) as usize).unwrap_or(b));
+        }
+        let (lo, hi) = self.program();
         if prog < lo || prog >= hi {
             return None;
         }
-        self.at_flash(flash_of_program(prog))
+        self.at_flash(self.place.flash_of_program(prog))
     }
 
     /// The data word at data word address `word`, if it lies in the region's flash window.
     #[must_use]
     pub fn word(&self, word: u32) -> Option<u16> {
-        be_u16(self.at_flash(checked_flash_of_word(word)?)?, 0)
+        be_u16(self.at_flash(self.place.flash_of_word(word)?)?, 0)
     }
 
     /// The 32 vector records, unclassified ([`VectorClass::Unmapped`] until [`classify`] runs).
@@ -331,7 +413,7 @@ impl<'a> Program<'a> {
                 return Some(s.src.wrapping_add(prog.wrapping_sub(s.dst)));
             }
         }
-        let (lo, hi) = self.flash.region.program();
+        let (lo, hi) = self.flash.program();
         (prog >= lo && prog < hi).then_some(prog)
     }
 

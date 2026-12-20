@@ -55,6 +55,7 @@ fn plant(r: &BuildRecipe, host: &MemHost, machine: u32) -> Vec<u8> {
             off_reason: String::new(),
             sha256: String::new(),
         }),
+        first_boot: None,
         bringup: None,
         die: DieStamp {
             image: fingerprint(&die),
@@ -78,24 +79,35 @@ fn plant(r: &BuildRecipe, host: &MemHost, machine: u32) -> Vec<u8> {
 /// Each registered build's key and image name (`r<N>-m<M>`) carry its procedure's revision and its board's
 /// machine-behaviour number (`ngfxe_emu_factory::pair_of`): `FACTORY_REV` and `MACHINE_BEHAVIOUR` for every registered
 /// build, so no reference die's key, cache directory or image id moves. The DCT-4 procedures record the factory's
-/// revision, the TIKU procedure its own; the protocol's `OF_FACTORY_REV` equals the procedure table's.
+/// revision, the others their own (the same number or not); the protocol's `OF_FACTORY_REV` names the first, in the
+/// procedure table's order.
 pub(super) fn pairs_are_per_build() -> Result<(), Failed> {
     use ngfxe_emu_factory::procedure::{PROCEDURES, dct4_areas, dct4_image, dct4_ppm, dct4_s30, dct4_tiku};
     use ngfxe_emu_factory::{FACTORY_REV, MACHINE_BEHAVIOUR, revision_of_record};
     let mut c = Checks::new("pairs");
-    // the protocol's procedures of record by the factory's revision are the table's that record it, and every other
-    // records its own revision, whatever its number (the TIKU procedure's may be the factory's by chance)
-    for name in ngfxe_emu_proto::OF_FACTORY_REV {
-        c.eq(
-            &format!("{name}: one of the table's procedures"),
-            PROCEDURES.iter().any(|p| p.id.0 == name),
-            true,
-        )?;
-    }
-    for p in &PROCEDURES {
+    // the protocol's list names the procedures keyed by the factory's revision, in the table's order; every other row
+    // is keyed by its own revision, whatever its number (the TIKU procedure's may be the factory's by chance)
+    c.eq(
+        "the protocol's procedures of record by the factory's revision: the table's",
+        ngfxe_emu_proto::OF_FACTORY_REV.to_vec(),
+        PROCEDURES
+            .iter()
+            .filter(|p| ngfxe_emu_proto::OF_FACTORY_REV.contains(&p.id.0))
+            .map(|p| p.id.0)
+            .collect::<Vec<_>>(),
+    )?;
+    for p in PROCEDURES {
         let by_factory = ngfxe_emu_proto::OF_FACTORY_REV.contains(&p.id.0);
         c.eq(
-            &format!("{}: its revision of record, the factory's or its own", p.id.0),
+            &format!(
+                "{}: keyed by {}",
+                p.id.0,
+                if by_factory {
+                    "the factory's revision"
+                } else {
+                    "its own revision"
+                }
+            ),
             p.of_record,
             if by_factory { FACTORY_REV } else { p.revision },
         )?;

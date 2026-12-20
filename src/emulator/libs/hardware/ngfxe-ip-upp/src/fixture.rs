@@ -121,6 +121,7 @@ pub mod wiring {
             cb: CB_CBUS,
             inst_id: 0,
             bit_ticks: cbus::bit_ticks(machine_hz, cbus_hz),
+            form: cbus::CbusForm::Upp,
         }
     }
 

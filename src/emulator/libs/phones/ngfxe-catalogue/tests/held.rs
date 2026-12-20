@@ -3,13 +3,16 @@
 //! The models the apps hold back until they are verified at real time (`ngfxe_catalogue::held::HELD_FROM_APPS`): each
 //! is built in and modelled, so the command line and the gate run it, and the support table (what Home lists, the
 //! quick guide names, the desktop's chooser offers and `gen ts` writes for the page) leaves it out; an image of it is
-//! named by `held_back`. And the versions known not to start here (`NOT_STARTING`).
+//! named by `held_back`. And the models a build may leave out (`HELD_BACK`), and the versions known not to start here
+//! (`NOT_STARTING`).
 
 use ngfxe_catalogue::CATALOGUE;
-use ngfxe_catalogue::held::{HELD_BACK, HELD_FROM_APPS, NOT_STARTING, held_back, held_from_apps, not_starting};
+use ngfxe_catalogue::held::{
+    HELD_BACK, HELD_FROM_APPS, HeldBack, NOT_STARTING, held_back, held_from_apps, not_starting,
+};
 use ngfxe_catalogue::ids::build_id;
 use ngfxe_catalogue::support::{table, unlisted_rule};
-use ngfxe_desc::SwVersion;
+use ngfxe_desc::{FamilyStatus, SwVersion};
 
 #[test]
 fn a_model_the_apps_hold_back_runs_but_reaches_no_table() {
@@ -38,6 +41,23 @@ fn a_model_the_apps_hold_back_runs_but_reaches_no_table() {
     // a model the table offers is held back by neither list
     assert!(t.models.iter().all(|m| held_back(&m.product).is_none()));
     assert!(!held_from_apps("RH-20"));
+}
+
+/// The models a build may leave out are those of the families being brought up, each by its product's own names, in the
+/// catalogue's order: a build without the family says what an image of one is.
+#[test]
+fn every_model_of_a_family_in_bring_up_is_named() {
+    let families = [&ngfxe_products_tiku::FAMILY, &ngfxe_products_wd2::FAMILY];
+    assert!(families.iter().all(|f| f.status == FamilyStatus::Bringup));
+    let products: Vec<HeldBack> = families
+        .iter()
+        .flat_map(|f| f.products)
+        .map(|p| HeldBack {
+            product: p.designator,
+            model: p.model_name(),
+        })
+        .collect();
+    assert_eq!(HELD_BACK, products);
 }
 
 /// A version known not to start here is one of a phone this build models that no build registers: the rule by which the

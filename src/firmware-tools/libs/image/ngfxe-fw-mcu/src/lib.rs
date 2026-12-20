@@ -4,7 +4,7 @@
 //! DSP image.
 //!
 //! Each fact is parsed from the images, one implementation for the tools and the emulator. Most modules read DCT-4
-//! images; [`dct3`] reads DCT-3's, [`tiku`] TIKU's, and [`ident`] has BB5's rule too.
+//! images; [`dct3`] reads DCT-3's, [`tiku`] TIKU's, [`wd2`] WD2 cores', and [`ident`] has BB5's rule too.
 //!
 //! | Module | Facts |
 //! |---|---|
@@ -20,10 +20,11 @@
 //! | [`uem`] | the UEM driver's `uem_bits[]` and power-on table, located by landmark and read from each build |
 //! | [`pmdir`] | the PM record-type directory, the PMM geometry read from it, the SW type the image's validity test expects |
 //! | [`regions`] | the linker's region table (either byte order): the RAM areas, flash windows and hardware blocks' bases, and the initialised regions before them |
-//! | [`verify`] | a decrypt's image oracles: end pointer, checksum, banner |
+//! | [`verify`] | a decrypt's image oracles: end pointer, checksum, banner, a WD2 core's ROM digests |
 //! | [`dct3`] | DCT-3 images: the version block, the fw id, the language pack's header |
 //! | [`dsp`] | the DSP image: region, vector table and classes, the reset handler's tables, `IVPD`/`IVPH`, `main` |
 //! | [`tiku`] | TIKU images (little-endian, two DSPs): the header, the two DSP programs and what loads them, the chip's own tables |
+//! | [`wd2`] | WD2 cores (Symbian on EKA1): the boot memory maps, the ROM's virtual space, Nokia's ROM digests and their check, the DSP program as its own reset handler reads it |
 //!
 //! Each refusal is an error variant named by its result code (`ERR_*`). The corpus tests (`tests/corpus.rs`) hold the
 //! facts of every corpus image and the six dies to the values recorded on the reference implementation.
@@ -65,5 +66,6 @@ pub mod thumb;
 pub mod tiku;
 pub mod uem;
 pub mod verify;
+pub mod wd2;
 
 pub use facts::{DCT4_LINK_BASE, ImageFacts, LITTLE_ENDIAN_MARKS, image_facts, little_endian_identity};

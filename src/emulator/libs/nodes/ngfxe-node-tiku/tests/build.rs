@@ -577,6 +577,38 @@ fn build_on(r: &ResolvedNode) -> Result<TikuNode, NodeRefusal> {
     )
 }
 
+/// A key on a matrix position whose column is a pin is refused in words: the node's keypad scans no such column.
+#[test]
+fn a_matrix_column_on_a_pin_is_refused() {
+    let b = board();
+    let mut keys: Vec<ngfxe_desc::Key> = b.board.keys.keys.to_vec();
+    keys.push(ngfxe_desc::Key {
+        name: "clear",
+        functions: &[],
+        wires: leak([(
+            NODE,
+            ngfxe_desc::KeyWire::PinMatrix {
+                bank: 0,
+                line: 18,
+                row: 2,
+            },
+        )]),
+        ev: ngfxe_desc::Ev::s("a test"),
+    });
+    let board = leak(ngfxe_desc::Board {
+        keys: leak(ngfxe_desc::Keypad {
+            keys: Box::leak(keys.into_boxed_slice()),
+            ..ngfxe_desc::Keypad::NONE
+        }),
+        ..*b.board
+    });
+    let e = refusal(build_on(&ResolvedNode { board, ..b }));
+    assert!(
+        e.contains("key 'clear' joins a pin (bank 0, line 18) to keypad row 2: a matrix column on a pin"),
+        "{e}"
+    );
+}
+
 /// Every registered TIKU board builds: none meets the refusals below.
 #[test]
 fn every_registered_board_builds() {

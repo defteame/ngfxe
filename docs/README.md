@@ -51,7 +51,8 @@ Each crate's `README.md` and its rustdoc (`cargo doc --open`) hold the detail th
 - [Phones as data](architecture/phones-as-data.md): families, descriptors, products, builds and dies, the product
   catalog.
 - [Hardware coverage](architecture/hardware-coverage.md): how far the emulator covers each family, node and part the
-  product catalog lists; the families [`upp`](architecture/families/upp.md) and [`tiku`](architecture/families/tiku.md).
+  product catalog lists; the families [`upp`](architecture/families/upp.md), [`tiku`](architecture/families/tiku.md)
+  and [`wd2`](architecture/families/wd2.md).
 - [The apps](architecture/apps.md): the command line, the web and desktop apps, skins, content, host links, the
   internet, the studio.
 - [The UI](architecture/ui.md): the design system the apps' pages share, its tokens, its densities and its rules.

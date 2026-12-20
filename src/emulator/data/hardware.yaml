@@ -13,9 +13,9 @@ families:
     lands_in: null
   - id: "wd2"
     generation: "dct4"
-    status: "family"
-    model: null
-    lands_in: "ngfxe-ip-wd2, ngfxe-node-wd2, ngfxe-products-wd2 (survey:tiku-wd2)"
+    status: "modelled"
+    model: "ngfxe-node-wd2, ngfxe-ip-wd2, ngfxe-products-wd2 (the 7610, being brought up: its own firmware runs into S60's start; the feature `wd2`, in no default bundle)"
+    lands_in: null
   - id: "tiku"
     generation: "dct4"
     status: "modelled"
@@ -38,9 +38,9 @@ nodes:
     model: "ngfxe-node-upp"
     lands_in: null
   - id: "wd2"
-    status: "family"
-    model: null
-    lands_in: "ngfxe-node-wd2 (survey:tiku-wd2)"
+    status: "modelled"
+    model: "ngfxe-node-wd2"
+    lands_in: null
   - id: "tiku"
     status: "modelled"
     model: "ngfxe-node-tiku"
@@ -255,9 +255,16 @@ items:
     model: null
     lands_in: "ngfxe-ip-wd2 and ngfxe-node-wd2 (survey:tiku-wd2)"
   - id: "upp-wd2-v3"
-    status: "family"
-    model: null
-    lands_in: "ngfxe-ip-wd2 and ngfxe-node-wd2 (survey:tiku-wd2)"
+    status: "modelled"
+    model: "ngfxe-ip-wd2 and ngfxe-node-wd2, as v3.2E"
+    lands_in: null
+    measured_on:
+      - "RH-51"
+    code:
+      - "ngfxe-parts::wd2::UPP_WD2_V3_2E"
+      - "ngfxe-parts::wd2::TESTIF_LINES_WD2"
+      - "ngfxe-node-wd2::map::BLOCKS"
+    note: "the emulator names it upp-wd2-v3.2e (the 7610's silicon.main_asic); v3.2, whose core isn't read, stands in the sketches"
   - id: "tikuedge-v1"
     status: "modelled"
     model: "ngfxe-ip-tiku and ngfxe-node-tiku"
@@ -387,9 +394,13 @@ items:
     model: null
     lands_in: "ngfxe-cpu-arm, the TI925T variant first (survey:tiku-wd2; design:cores (TI925T))"
   - id: "arm9-wd2-by-part"
-    status: "core-variant"
-    model: null
-    lands_in: "ngfxe-cpu-arm: the TI925T variant and an ARM920T-class or ARM926EJ-S variant (design:cores (TI925T, ARM926EJ-S); the WD2 work settles the pairing, survey:tiku-wd2)"
+    status: "modelled"
+    model: "ngfxe-cpu-arm (ARMv4T TI915T, little-endian, with its page MMU and TI's CP15): UPP_WD2 v3.2E's, read on one RH-51"
+    lands_in: null
+    code:
+      - "ngfxe-desc::CoreKind::Ti915t"
+      - "ngfxe-desc::Endian::Le"
+      - "ngfxe-cpu-arm::variant::Ti915tLe"
   - id: "arm926-class"
     status: "core-variant"
     model: null
@@ -437,9 +448,12 @@ items:
     model: null
     lands_in: "ngfxe-subsys-lead3 with two instances, as lead3-two-programs; the head form to be read first (survey:tiku-wd2)"
   - id: "lead3-wd2"
-    status: "family"
-    model: null
-    lands_in: "ngfxe-subsys-lead3, one instance at the WD2 base (survey:tiku-wd2)"
+    status: "modelled"
+    model: "ngfxe-subsys-lead3, one instance, over ngfxe-node-wd2's own views of the die's memories"
+    lands_in: null
+    code:
+      - "ngfxe-node-wd2::dsp::DspAgent"
+      - "ngfxe-subsys-lead3::run::Lead3Agent"
   - id: "da250"
     status: "node"
     model: null
@@ -543,11 +557,13 @@ items:
       - "ngfxe-parts::uem::SELFTEST_LOOPS_UEMEK"
       - "ngfxe-pmic-uem::backend::Backend::Uemek"
   - id: "ueme"
-    status: "reusable"
-    model: null
-    lands_in: "ngfxe-pmic-uem: the UEMEK's register model answers it (ngfxe-parts' UEME, its model key uemek) (design:upp-companions)"
+    status: "modelled"
+    model: "ngfxe-pmic-uem, by the UEMEK's registers (Backend::Uemek); CompanionPart UEME_4376347 in ngfxe-parts, on the 7610's board (design:upp-companions)"
+    lands_in: null
     code:
+      - "ModelKey:uemek"
       - "ngfxe-parts::uem::UEME"
+      - "ngfxe-parts::uem::UEME_4376347"
   - id: "aem"
     status: "unknown"
     model: null
@@ -595,11 +611,12 @@ items:
     lands_in: "ngfxe-pmic-ccont: CCONT alone, on the MAD's serial bus beside the display (design:architecture; at the family's start)"
   - id: "zocus"
     status: "modelled"
-    model: "ngfxe-part-power::zocus at CBUS device 4 on the TIKU node: the register file the firmware's driver names, its counters a fixed zero current (the 6230)"
+    model: "ngfxe-part-power::zocus at CBUS device 4, on the TIKU node (the 6230) and on the WD2 node (the 7610): the register file the firmware's driver names, its counters a fixed zero current; where the board wires its interrupt (the 7610's GPIO 8), its periods' ends, its status cleared by a 1 and the interrupt"
     lands_in: null
     code:
       - "ngfxe-parts::power::ZOCUS_C_4341705"
       - "ngfxe-part-power::zocus::Zocus"
+      - "ngfxe-part-power::zocus::Period"
   - id: "core-smps"
     status: "no-model"
     model: null
@@ -611,6 +628,10 @@ items:
     lands_in: null
     code:
       - "ngfxe-parts::rf::HELGO73A_4370949"
+      - "ngfxe-parts::rx_tuning::RX_TUNING"
+      - "ngfxe-parts::rx_tuning::RX_GSM900"
+      - "ngfxe-parts::rx_tuning::RX_DCS1800"
+      - "ngfxe-parts::rx_tuning::RX_PCS1900"
       - "ModelKey:helgo"
       - "ngfxe-part-rf::helgo::Helgo"
   - id: "hlga618a"
@@ -623,10 +644,11 @@ items:
       - "ngfxe-part-rf::helgo::Helgo"
   - id: "helgo85"
     status: "modelled"
-    model: "ngfxe-part-rf::helgo (the later DSP generation's programs drive its register map, register 2's transmit word their own; survey:dossiers); RfPart HELGO85_4371005 in ngfxe-parts, its version a placeholder, on the 3220's board (survey:dossiers)"
+    model: "ngfxe-part-rf::helgo (the later DSP generation's programs drive its register map, register 2's transmit word their own; survey:dossiers); RfPart HELGO85_4371005 in ngfxe-parts, its version a placeholder, on the 3220's and the 5140's boards (survey:dossiers), and HELGO85_V4_4371005, its version as a unit holds it, on the 7610's (survey:rh51-handset)"
     lands_in: null
     code:
       - "ngfxe-parts::rf::HELGO85_4371005"
+      - "ngfxe-parts::rf::HELGO85_V4_4371005"
       - "ModelKey:helgo"
       - "ngfxe-part-rf::helgo::Helgo"
   - id: "helgo-unversioned"
@@ -654,6 +676,7 @@ items:
     code:
       - "ngfxe-parts::rf::MJOELNER_F3_4370867"
       - "ngfxe-parts::rf::MJOELNER_4370999"
+      - "ngfxe-parts::rx_tuning::mjoelner"
       - "ModelKey:mjoelner"
       - "ngfxe-part-rf::mjoelner::Mjoelner"
   - id: "hugin"
@@ -742,17 +765,20 @@ items:
       - "ngfxe-part-mem::nor::die::Nor"
   - id: "nor64"
     status: "modelled"
-    model: "ngfxe-part-mem::nor; NorDie NOR_COMBO_4341531 and GEOM_64M_TOP_BOOT in ngfxe-parts (the 3100's combination), and the 8310's NOR_4341207"
+    model: "ngfxe-part-mem::nor; NorDie NOR_COMBO_4341531 and GEOM_64M_TOP_BOOT in ngfxe-parts (the 3100's combination), the 8310's NOR_4341207, and the 7610's NOR_4347113, its die NOR_WD2_64M"
     lands_in: null
     code:
       - "ngfxe-parts::nor::NOR_COMBO_4341531"
       - "ngfxe-parts::nor::GEOM_64M_TOP_BOOT"
       - "ngfxe-parts::nor::NOR_4341207"
+      - "ngfxe-parts::nor::NOR_4347113"
+      - "ngfxe-parts::nor::NOR_WD2_64M"
+      - "ngfxe-parts::nor::GEOM_WD2_64M"
       - "ngfxe-part-mem::nor::die::Nor"
     note: "the 8310's die uses the measured boot reply and provisional erase geometry"
   - id: "nor128"
     status: "modelled"
-    model: "ngfxe-part-mem::nor; NorDie K5U28818TM, K5N28168TA and GEOM_128M_TOP_BOOT in ngfxe-parts"
+    model: "ngfxe-part-mem::nor; NorDie K5U28818TM, K5N28168TA and GEOM_128M_TOP_BOOT in ngfxe-parts, and the 7610's NOR_4347173, a stack of two dies NOR_WD2_128M"
     lands_in: null
     code:
       - "ngfxe-parts::nor::NOR_K5U28818TM"
@@ -760,6 +786,10 @@ items:
       - "ngfxe-parts::nor::NOR_COMBO_4341445"
       - "ngfxe-parts::nor::GEOM_128M_TOP_BOOT"
       - "ngfxe-parts::nor::TIMING_1V8_BURST_128M"
+      - "ngfxe-parts::nor::NOR_4347173"
+      - "ngfxe-parts::nor::NOR_WD2_128M"
+      - "ngfxe-parts::nor::GEOM_WD2_128M"
+      - "ngfxe-parts::nor::TIMING_WD2"
       - "ngfxe-part-mem::nor::die::Nor"
   - id: "nor256"
     status: "reusable"
@@ -813,6 +843,8 @@ items:
     code:
       - "ngfxe-parts::ram::SDRAM_4347039"
       - "ngfxe-parts::ram::SDRAM_64M"
+      - "ngfxe-parts::ram::SDRAM_4347179"
+      - "ngfxe-parts::ram::SDRAM_128M_8MX16"
   - id: "nand"
     status: "modelled"
     model: "ngfxe-part-mem::nand, with its spare bytes"
@@ -915,9 +947,13 @@ items:
     model: null
     lands_in: "ngfxe-part-display, the controller sized from the panel's facts (design:displays)"
   - id: "display-colour-176x208"
-    status: "part-model"
-    model: null
-    lands_in: "ngfxe-part-display, the controller sized from the panel's facts (design:displays)"
+    status: "modelled"
+    model: "ngfxe-part-display::dcs16, the 7610's module 4850831 (TFT_4850831 in ngfxe-parts)"
+    lands_in: null
+    measured_on:
+      - "RH-51"
+    code:
+      - "ngfxe-part-display::dcs16::Dcs16"
   - id: "display-colour-208x208"
     status: "part-model"
     model: null
@@ -957,6 +993,7 @@ items:
     code:
       - "ngfxe-parts::panels::LR38860"
       - "ngfxe-parts::panels::SEIKO_4850339"
+      - "ngfxe-parts::panels::TFT_4850831"
   - id: "display-colour-320x240"
     status: "part-model"
     model: null
@@ -1061,6 +1098,7 @@ items:
     lands_in: "ngfxe-part-camera::sensor behind the compact camera port's block, ngfxe-ip-wd2::ccp (survey:tiku-wd2)"
     code:
       - "ngfxe-parts::camera::TCM8100MD_4858009"
+      - "ngfxe-parts::camera::MX_4858045"
   - id: "camera-omap"
     status: "node"
     model: null
@@ -1395,7 +1433,7 @@ items:
       - "ngfxe-part-power::Battery"
   - id: "battery-bl5c"
     status: "modelled"
-    model: "BatteryPack BL5B in ngfxe-parts (760 or 850 mAh, candidates), BL5C (the TIKU boards'), BL5C_UPP (the 3100's, with the battery scenario's internal resistance) and BL5C_900MAH (the 1600's); ngfxe-part-power::battery"
+    model: "BatteryPack BL5B in ngfxe-parts (760 or 850 mAh, candidates), BL5C (the TIKU boards' and the 7610's), BL5C_UPP (the 3100's, with the battery scenario's internal resistance) and BL5C_900MAH (the 1600's); ngfxe-part-power::battery"
     lands_in: null
     code:
       - "ngfxe-parts::power::BL5B"

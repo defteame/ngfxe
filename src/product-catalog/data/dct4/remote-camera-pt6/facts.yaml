@@ -352,9 +352,9 @@ firmware:
     source: "census:dct3 the DCT-3 folder"
     note: "which id is which die is not in the images"
   core:
-    value: "the boot code reads the main id register and tests its part number against 0x920: one image for two cores; architecture level v4t by the instruction forms"
+    value: "the boot code reads the main id register and tests its part number for 0x926 (the census records the test's subtrahend, 0x920): one image for two cores; architecture level v4t by the instruction forms"
     evidence: "[D]"
-    source: "census:dct3 the DCT-3 folder (census:dct4's WD2 rule)"
+    source: "census:dct3 the DCT-3 folder (census:dct4's WD2 rule); survey:wd2-7610 (the boot code)"
   ram:
     value: "external RAM 16 MiB by the boot maps"
     evidence: "[C:fw]"

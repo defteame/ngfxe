@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The 8-bit 8080-style parallel transport: eight data lines, write and read strobes and a D/C line, beside the 9-bit
-//! serial link the UIF engine drives. It reaches the same [`Lcd`] through the same `(dc_data, byte)` seam.
+//! serial link the UIF engine drives. It reaches a controller through the same `(dc_data, byte)` seam ([`LinkTarget`]):
+//! [`Lcd`], or the WD2 boards' [`Dcs16`].
 //!
 //! It takes what the PDA generation's display port hands its panel (`ngfxe_ip_wd2::dif::DifPorts`): a 32-bit `FIFO`
 //! word with the transfer's set-up word (`INIT1`) beside it, and a `FIFO` read. The set-up word is the port's register,
@@ -28,6 +29,7 @@
 use ngfxe_emu_core::{Effects, Fidelity, Rung};
 use ngfxe_emu_state::{Visit, Visitor};
 
+use crate::dcs16::Dcs16;
 use crate::lcd::Lcd;
 
 /// The set-up word's byte count, less one.
@@ -43,6 +45,33 @@ pub const MORE: u32 = 1 << 31;
 pub const STATE_VERSION: u32 = 1;
 /// The transport's section leaf.
 pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("lcd.bus", STATE_VERSION);
+
+/// What a link's bytes reach: a controller's command decoder and its read-back queue.
+pub trait LinkTarget {
+    /// One byte: `dc_data` false a command, true an operand or a pixel.
+    fn write(&mut self, dc_data: bool, byte: u8);
+    /// The next read-back byte: `(true, byte)` when one is queued; otherwise the machine's fault value, counted as
+    /// starved.
+    fn read(&mut self, fx: &Effects) -> (bool, u8);
+}
+
+impl LinkTarget for Lcd {
+    fn write(&mut self, dc_data: bool, byte: u8) {
+        Lcd::write(self, dc_data, byte);
+    }
+    fn read(&mut self, fx: &Effects) -> (bool, u8) {
+        Lcd::read(self, fx)
+    }
+}
+
+impl LinkTarget for Dcs16 {
+    fn write(&mut self, dc_data: bool, byte: u8) {
+        Dcs16::write(self, dc_data, byte);
+    }
+    fn read(&mut self, fx: &Effects) -> (bool, u8) {
+        Dcs16::read(self, fx)
+    }
+}
 
 /// The 8080 transport.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -85,7 +114,7 @@ impl Parallel8080 {
 
     /// A word written into the port's FIFO under the set-up word `setup`: its bytes, bits 0–7 first, as many as the
     /// chunk has left, to `lcd` with the set-up word's D/C line.
-    pub fn write_word(&mut self, lcd: &mut Lcd, setup: u32, word: u32) {
+    pub fn write_word<L: LinkTarget + ?Sized>(&mut self, lcd: &mut L, setup: u32, word: u32) {
         self.n_words = self.n_words.wrapping_add(1);
         if self.left != 0 && setup != self.setup {
             self.n_cut = self.n_cut.wrapping_add(1);
@@ -104,8 +133,8 @@ impl Parallel8080 {
     }
 
     /// A word read from the port's FIFO: the panel's next byte in bits 0–7 (a starved read is the machine's fault
-    /// value, [`Lcd::read`]). A read ends any chunk being written.
-    pub fn read_word(&mut self, lcd: &mut Lcd, fx: &Effects) -> u32 {
+    /// value, [`LinkTarget::read`]). A read ends any chunk being written.
+    pub fn read_word<L: LinkTarget + ?Sized>(&mut self, lcd: &mut L, fx: &Effects) -> u32 {
         self.n_reads = self.n_reads.wrapping_add(1);
         self.left = 0;
         u32::from(lcd.read(fx).1)

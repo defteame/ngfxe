@@ -20,6 +20,14 @@
 //!   version.
 //! - The files lie at the top of the installation set (with a `.dpc`'s members there) or, for files unpacked into a
 //!   folder or an archive of one, in the folder of the product-type file ([`super::beside`]).
+//! - A WD2 package (the 7610's): each product code names its core (`[Flashing] ImageFile`, `ImageFileVersion`) and its
+//!   variant by the variant's whole file name (`[ProductInfo] PpmId`; the type file's `PPMFile=?`, its `ImageFile`
+//!   empty), and there is no content pack (the type file names no `ContentFile`) \[C:fw: the RH-51 packages' INI
+//!   files\]. The variant is no language pack but an EKA1 extension ROM ([`crate::wd2`]): its id is its `lang.txt`'s
+//!   ([`PackageVariant::pack_id`]), its languages its resources' `.rNN` suffixes (Symbian's `TLanguage` codes, named by
+//!   their number), and it has no letter. Such an entry is complete when the package holds its core and its variant
+//!   reads as an extension ROM, with no content named. One package may hold several cores, each under its own codes
+//!   ([`main_images`]).
 //!
 //! Nothing here chooses: the product's reference variant (the default) is the catalogue's
 //! (`Product.reference_variant`), which the factory marks.
@@ -31,16 +39,17 @@ use ngfxe_fmt_dp::manifest::{ProductCodeIni, ProductTypeIni, is_code_file_name, 
 use ngfxe_fmt_dp::resolve::{
     FlashSet, Folder, MissingReason, TargetOutcome, VariantSelector, product_relative, resolve,
 };
+use ngfxe_fmt_phoenix::FlashContent;
 use ngfxe_fmt_ppm::fman;
 use ngfxe_fmt_ppm::model::Ppm;
 use ngfxe_fw_core::{Error, Limits, NodeId, OpCtx};
 use ngfxe_fw_proto::identify::LanguageFacts;
 
-use super::{beside, bytes, last_segment, top_level};
+use super::{WithoutTypeFile, beside, bytes, last_segment, top_level};
 use crate::Session;
 use crate::decrypt::{DataCipher, DecryptOpts, checksum_closes, decrypt_file};
 use crate::phoenix::FlashFile;
-use crate::window;
+use crate::{wd2, window};
 
 /// One row of a package's table: a product code and the group its file names.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -66,21 +75,24 @@ pub struct PackageVariant {
     pub version: Option<String>,
     /// The solid archive the main image lies in (`flashfiles.dpc`), where it lies in one.
     pub container: Option<String>,
-    /// The language pack's flash file.
+    /// The language pack's flash file (a WD2 variant's: the variant itself).
     pub ppm: Option<String>,
     /// The content pack's flash file; `None` for a package that flashes none, or that lacks the entry's
     /// ([`PackageVariant::complete`] tells them apart).
     pub content: Option<String>,
     /// The NAI file (`NaiFile1`, a Series 30 package's), where the package names one for the entry's first row.
     pub nai: Option<String>,
-    /// The language pack's letter, as its header spells it (`E`).
+    /// The language pack's letter, as its header spells it (`E`); none for a WD2 variant.
     pub letter: Option<String>,
-    /// The language pack's languages, in its order (the phone's language list's).
+    /// The language pack's own id where it states one: a WD2 variant's `lang.txt` (`26`).
+    pub pack_id: Option<String>,
+    /// The language pack's languages, in its order (the phone's language list's); a WD2 variant's by their `TLanguage`
+    /// codes, ascending (name `01`, id 1).
     pub languages: Vec<LanguageFacts>,
     /// The content pack's files.
     pub content_files: Option<u64>,
     /// Whether the package holds every file the entry flashes, its main image among them, and each pack it flashes
-    /// reads as a window.
+    /// reads as a window; a WD2 entry's variant reads as an extension ROM, with no content pack named.
     pub complete: bool,
 }
 
@@ -107,7 +119,10 @@ pub(super) struct Files {
 }
 
 impl Files {
-    /// The files of `root`'s package whose product-type file is `type_file`.
+    /// The files of `root`'s package whose product-type file is `type_file`: the installation set's top level, or,
+    /// where `root` holds none (files unpacked into a folder, or the folder of a set that keeps the product's files
+    /// apart, as the 7610's keeps them in `RH-51/`, read at that folder: [`super::product_folder`]), the folder the
+    /// type file lies in.
     pub(super) fn of(s: &Session, root: NodeId, type_file: &str, ctx: &OpCtx<'_>) -> Result<Files, Error> {
         let top = top_level(s, root, ctx)?;
         if top.is_empty() {
@@ -175,7 +190,10 @@ fn template_ids<'a>(template: &str, names: impl Iterator<Item = &'a str>) -> BTr
 #[derive(Clone, Default)]
 struct PackRead {
     window: bool,
+    /// A WD2 variant: an EKA1 extension ROM, read by its tree.
+    extension: bool,
     letter: Option<String>,
+    id: Option<String>,
     languages: Vec<LanguageFacts>,
     files: Option<u64>,
 }
@@ -189,7 +207,19 @@ fn data_cipher(s: &Session, files: &Files, name: &str, limits: &Limits) -> Optio
     checksum_closes(&d.report).then(|| d.data_cipher()).flatten()
 }
 
-/// A pack's file read as a window (its Phoenix container flattened, [`window::window_of`]); `cipher` is its build's.
+/// A language as a WD2 variant's resources name it: its `TLanguage` code, two digits at least (`01`, `157`).
+fn symbian_language(code: u16) -> LanguageFacts {
+    LanguageFacts {
+        name: format!("{code:02}"),
+        id: u32::from(code),
+        tag: None,
+        english: None,
+        own: None,
+    }
+}
+
+/// A pack's file read as a window (its Phoenix container flattened, [`window::window_of`]; `cipher` is its build's), or,
+/// a WD2 variant, as an extension ROM ([`wd2::variant_facts`]).
 fn read_pack(
     s: &Session,
     files: &Files,
@@ -200,10 +230,30 @@ fn read_pack(
     let Some((node, _)) = files.member(name) else {
         return PackRead::default();
     };
-    let Some(w) = bytes(s, node)
-        .ok()
-        .and_then(|b| window::window_of(b, limits, cipher).ok())
-    else {
+    let Ok(b) = bytes(s, node) else {
+        return PackRead::default();
+    };
+    // a WD2 variant is no window: its space runs from flash 0 to its extension ROM in chip select 1, read by its tree
+    let b = if window::is_window(&b) {
+        b
+    } else {
+        match FlashFile::parse(b, limits) {
+            Ok(f) if f.model.role == FlashContent::McuWd2 => {
+                return match wd2::variant_facts(&f) {
+                    Ok(Some(v)) => PackRead {
+                        extension: true,
+                        id: v.id,
+                        languages: v.languages.into_iter().map(symbian_language).collect(),
+                        ..PackRead::default()
+                    },
+                    _ => PackRead::default(),
+                };
+            }
+            Ok(f) => f.bytes,
+            Err(_) => return PackRead::default(),
+        }
+    };
+    let Ok(w) = window::window_of(b, limits, cipher) else {
         return PackRead::default();
     };
     let Ok(p) = Ppm::parse(&w.bytes) else {
@@ -221,7 +271,7 @@ fn read_pack(
             window: true,
             letter: (!letter.is_empty()).then_some(letter),
             languages: window::languages(&p),
-            files: None,
+            ..PackRead::default()
         }
     }
 }
@@ -245,6 +295,99 @@ fn nai_of(set: &FlashSet) -> Option<String> {
     set.nai.as_ref().and_then(|t| t.file.clone())
 }
 
+/// A product's table as its settings files give it, no flash file opened.
+struct Table {
+    /// The files it resolves against.
+    files: Files,
+    /// Its product-type file.
+    product_type: ProductTypeIni,
+    /// Each product code of this product, ascending, with its file and what that lays.
+    codes: Vec<(String, ProductCodeIni, FlashSet)>,
+}
+
+/// The table of `root`'s package for the product `designator`; where its installation set holds no product-type file
+/// of the designator, by the rules `without` names, if any (the caller's, by its family).
+fn table(
+    s: &Session,
+    root: NodeId,
+    designator: &str,
+    without: WithoutTypeFile,
+    ctx: &OpCtx<'_>,
+) -> Result<Table, Error> {
+    let type_file = product_type_file_name(designator);
+    let files = Files::of(s, root, &type_file, ctx)?;
+    let product_type = match (files.named(&type_file), without.rules(designator)) {
+        (Some(type_ini), _) => ProductTypeIni::from_ini(&Ini::parse(&bytes(s, type_ini)?)).ok_or(Error::NotFound)?,
+        // only the installation set's top: a folder of a package's files holds its product-type file to find it by
+        (None, Some(t)) if !top_level(s, root, ctx)?.is_empty() => t,
+        (None, _) => return Err(Error::NotFound),
+    };
+    let folder = files.folder();
+    let mut named: Vec<(&str, NodeId)> = files
+        .top
+        .iter()
+        .filter(|(n, _)| is_code_file_name(n))
+        .filter_map(|(n, k)| n.get(..7).map(|c| (c, *k)))
+        .filter(|(code, _)| *code != NO_CODE)
+        .collect();
+    named.sort_unstable();
+    let mut codes = Vec::new();
+    for (code, node) in named {
+        let Some(v) = ProductCodeIni::from_ini(&Ini::parse(&bytes(s, node)?)) else {
+            continue;
+        };
+        let set = resolve(
+            &product_type,
+            Some(&v),
+            &VariantSelector::Code(code.to_owned()),
+            &folder,
+        );
+        // a code of another product the package also serves is not this product's row
+        if set.mcu.outcome == TargetOutcome::Missing(MissingReason::CodeNotForType) {
+            continue;
+        }
+        codes.push((code.to_owned(), v, set));
+    }
+    Ok(Table {
+        files,
+        product_type,
+        codes,
+    })
+}
+
+/// The main images the product codes of `root`'s package for the product `designator` name, each once, in the codes'
+/// order, those the package holds: what a package flashes whose product-type file names none (a WD2 package's, which
+/// [`super::flash_set`] names only for a code). The version a code's file gives beside one (`ImageFileVersion`) leaves
+/// out a China build's mark (`4.0421.4` for a core that spells `4.0421.4ch` \[C:fw: the RH-51 packages\]), so a caller
+/// asks the image itself.
+///
+/// # Errors
+/// As [`variants()`].
+pub fn main_images(s: &Session, root: NodeId, designator: &str, ctx: &OpCtx<'_>) -> Result<Vec<String>, Error> {
+    main_images_or(s, root, designator, WithoutTypeFile::Nothing, ctx)
+}
+
+/// [`main_images`], by the rules `without` names where the installation set holds no product-type file of the designator
+/// (as [`variants_or`]).
+///
+/// # Errors
+/// As [`variants()`].
+pub fn main_images_or(
+    s: &Session,
+    root: NodeId,
+    designator: &str,
+    without: WithoutTypeFile,
+    ctx: &OpCtx<'_>,
+) -> Result<Vec<String>, Error> {
+    let mut out: Vec<String> = Vec::new();
+    for (_, _, set) in table(s, root, designator, without, ctx)?.codes {
+        if let Some(name) = set.mcu.file.filter(|m| !out.contains(m)) {
+            out.push(name);
+        }
+    }
+    Ok(out)
+}
+
 /// The variants of `root`'s package for the product `designator` (`"RH-20"`: its product-type file's name). Entries
 /// with product codes first, by their lowest code; then the packs no code names, by letter.
 ///
@@ -252,32 +395,33 @@ fn nai_of(set: &FlashSet) -> Option<String> {
 /// [`Error::NotFound`] when the package holds no product-type file of the designator; what walking or reading the
 /// package fails with.
 pub fn variants(s: &Session, root: NodeId, designator: &str, ctx: &OpCtx<'_>) -> Result<Vec<PackageVariant>, Error> {
-    let type_file = product_type_file_name(designator);
-    let files = Files::of(s, root, &type_file, ctx)?;
-    let type_ini = files.named(&type_file).ok_or(Error::NotFound)?;
-    let t = ProductTypeIni::from_ini(&Ini::parse(&bytes(s, type_ini)?)).ok_or(Error::NotFound)?;
+    variants_or(s, root, designator, WithoutTypeFile::Nothing, ctx)
+}
+
+/// [`variants()`], where `root`'s installation set holds no product-type file of the designator read by the rules
+/// `without` names, if any: its product codes' files at the set's top, each naming the product and its own flash
+/// files (the 7610's EA 5.03: [`crate::wd2::type_rules`]). With [`WithoutTypeFile::Nothing`] it is [`variants()`].
+///
+/// # Errors
+/// As [`variants()`].
+pub fn variants_or(
+    s: &Session,
+    root: NodeId,
+    designator: &str,
+    without: WithoutTypeFile,
+    ctx: &OpCtx<'_>,
+) -> Result<Vec<PackageVariant>, Error> {
+    let Table {
+        files,
+        product_type: t,
+        codes,
+    } = table(s, root, designator, without, ctx)?;
     let folder = files.folder();
     let key = |set: &FlashSet| -> Key { (set.mcu.file.clone(), set.ppm.file.clone(), set.content.file.clone()) };
 
-    // the rows: every product-code file of this product, resolved
+    // the rows: every product code of this product
     let mut entries: BTreeMap<Key, Building> = BTreeMap::new();
-    let mut codes: Vec<(&str, NodeId)> = files
-        .top
-        .iter()
-        .filter(|(n, _)| is_code_file_name(n))
-        .filter_map(|(n, k)| n.get(..7).map(|c| (c, *k)))
-        .filter(|(code, _)| *code != NO_CODE)
-        .collect();
-    codes.sort_unstable();
-    for (code, node) in codes {
-        let Some(v) = ProductCodeIni::from_ini(&Ini::parse(&bytes(s, node)?)) else {
-            continue;
-        };
-        let set = resolve(&t, Some(&v), &VariantSelector::Code(code.to_owned()), &folder);
-        // a code of another product the package also serves is not this product's row
-        if set.mcu.outcome == TargetOutcome::Missing(MissingReason::CodeNotForType) {
-            continue;
-        }
+    for (code, v, set) in codes {
         let complete = set.complete() && set.mcu.file.is_some();
         let e = entries.entry(key(&set)).or_insert_with(|| Building {
             rows: Vec::new(),
@@ -287,8 +431,8 @@ pub fn variants(s: &Session, root: NodeId, designator: &str, ctx: &OpCtx<'_>) ->
         });
         e.complete &= complete;
         e.rows.push(VariantRow {
-            code: code.to_owned(),
-            group: v.description.clone(),
+            code,
+            group: v.description,
         });
     }
 
@@ -360,10 +504,16 @@ pub fn variants(s: &Session, root: NodeId, designator: &str, ctx: &OpCtx<'_>) ->
             .as_deref()
             .and_then(|m| files.member(m))
             .and_then(|(_, dpc)| dpc.map(str::to_owned));
+        // an entry complete without a content is a package's that flashes none; a WD2 variant (an extension ROM) is the
+        // whole pack, and no content is named beside it
+        let packs_read = if lang.extension {
+            content.is_none()
+        } else {
+            lang.window && (content.is_none() || cont.window)
+        };
         out.push(PackageVariant {
             code: b.rows.first().map(|r| r.code.clone()),
-            // an entry complete without a content is a package's that flashes none
-            complete: b.complete && lang.window && (content.is_none() || cont.window),
+            complete: b.complete && packs_read,
             rows: b.rows,
             mcu,
             version: b.version,
@@ -372,6 +522,7 @@ pub fn variants(s: &Session, root: NodeId, designator: &str, ctx: &OpCtx<'_>) ->
             content,
             nai: b.nai,
             letter: lang.letter,
+            pack_id: lang.id,
             languages: lang.languages,
             content_files: cont.files,
         });

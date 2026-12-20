@@ -219,7 +219,8 @@ where
         Arm::reset(self, entry);
     }
 
-    /// Nothing to drop: each instruction is fetched as it executes.
+    /// Nothing to drop: each instruction is fetched as it executes, and what a regime lag keeps is the pipeline's,
+    /// which a write to memory does not reach.
     fn invalidate_code(&mut self, range: AddrRange) {
         let _ = range;
     }

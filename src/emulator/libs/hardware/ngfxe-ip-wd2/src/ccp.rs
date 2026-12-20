@@ -17,6 +17,12 @@
 //!   \[D\];
 //! - when the copy ends (`0x24C84`) it wants bits 12–11 at 3 again and bits 6, 8, 9 and 10, the errors, clear.
 //!
+//! The 7610's driver \[C:fw: 4.0421.4's `camxpdd.pdd`\], with the port at `0x0C121000` on WD2's die, writes the same
+//! registers and unmasks a picture's start as well as its end (`STATUSMASKR` ← `0xFFE7`, `0x503E4548`;
+//! [`FRAME_START`], [`FRAME_END`]). Its handler (`0x503E2F40`) queues the picture's work on the start; on the end it
+//! stops the copy engine and takes the picture's length from the words the engine was still to move. It does not read
+//! bits 12–11.
+//!
 //! The model: `STATUSR`'s low eleven bits are events, which a read clears \[D: the driver reads the register before it
 //! unmasks, and does not read what it gets\]. The port's interrupt is a level, high while an event waits unmasked
 //! ([`Ccp::asserted`]) \[C:run: the driver's handler writes no acknowledge to the interrupt controller; with a latched
@@ -73,6 +79,9 @@ pub const R3C: u32 = 0x3C;
 
 /// `STATUSR`'s event for a picture's end \[C:fw: the one the driver unmasks\].
 pub const FRAME_END: u32 = 1 << 3;
+/// `STATUSR`'s event for a picture's start \[C:fw: the 7610's driver unmasks it with the end's; the 6230's keeps it
+/// masked\].
+pub const FRAME_START: u32 = 1 << 4;
 /// `STATUSR`'s bits 12–11, both set between pictures.
 pub const BETWEEN: u32 = 3 << 11;
 /// `STATUSR`'s events: the bits `STATUSMASKR` masks (the driver's `0x3FF`) and the error above them, bit 10.
@@ -134,9 +143,10 @@ impl Ccp {
         self.receiving
     }
 
-    /// A picture starts coming in.
+    /// A picture starts coming in: its event.
     pub const fn frame_start(&mut self) {
         self.receiving = true;
+        self.events |= FRAME_START;
     }
 
     /// The picture ended: its event.

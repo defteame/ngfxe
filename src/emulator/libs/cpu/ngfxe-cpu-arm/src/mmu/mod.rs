@@ -4,13 +4,16 @@
 //!
 //! The architecture core calls [`Mmu`] on every fetch window it derives and every data access. The registers a
 //! translation obeys (c1's MMU bits, the table base, the domains, the fault registers, the TLB) are the MMU type's
-//! state; the coprocessor that writes them names the concrete type, so the trait has no setters. The mGBA core
-//! translates nothing and refuses a variant whose MMU would (`mgba::Arm7tdmi::new`).
+//! state; the coprocessor writes them through [`MmuRegisters`], which ARMv4's two MMUs here have: [`SectionMmu`], the
+//! first level alone (the 6230's), and [`PageMmu`], both levels (the 7610's). The mGBA core translates nothing and
+//! refuses a variant whose MMU would (`mgba::Arm7tdmi::new`).
 
 use crate::bus::ArmBus;
 
+pub mod page;
 pub mod section;
 
+pub use self::page::{PageMmu, TlbCounts};
 pub use self::section::SectionMmu;
 
 /// What a data access is, for the checks a translation makes.
@@ -112,6 +115,44 @@ pub trait Mmu: Clone + Default + 'static {
     /// Moves whenever a page this MMU gave may be stale (the MMU on or off, the table base or the domains written, a
     /// TLB entry invalidated). A core that keeps a fetch window derives it again when this moves.
     fn generation(&self) -> u32;
+}
+
+/// An ARMv4 MMU's registers as a system control coprocessor reads and writes them: c1's MMU bits, the table base (c2),
+/// the domains (c3), the fault status and address (c5, c6), the FCSE process id (c13) and c8's TLB invalidations. Each
+/// MMU type answers as its own methods of the same names do.
+pub trait MmuRegisters: Mmu {
+    /// c1's bits the translation obeys.
+    fn control(&self) -> u32;
+    /// Takes those bits from a write of the control register.
+    fn set_control(&mut self, c1: u32);
+    /// Whether the MMU is on.
+    fn enabled(&self) -> bool {
+        self.control() & 1 != 0
+    }
+    /// c2.
+    fn ttb(&self) -> u32;
+    /// Writes c2.
+    fn set_ttb(&mut self, v: u32);
+    /// c3.
+    fn dacr(&self) -> u32;
+    /// Writes c3.
+    fn set_dacr(&mut self, v: u32);
+    /// c5.
+    fn fsr(&self) -> u32;
+    /// Writes c5.
+    fn set_fsr(&mut self, v: u32);
+    /// c6.
+    fn far(&self) -> u32;
+    /// Writes c6.
+    fn set_far(&mut self, v: u32);
+    /// c13: the FCSE process id.
+    fn fcse(&self) -> u32;
+    /// Writes c13.
+    fn set_fcse(&mut self, v: u32);
+    /// Invalidates the whole TLB.
+    fn flush(&mut self);
+    /// Invalidates the TLB's entry for virtual address `va`.
+    fn invalidate(&mut self, va: u32);
 }
 
 /// No MMU: physical = virtual, nothing checked, nothing recorded, at no cost (the ARM7TDMI's).

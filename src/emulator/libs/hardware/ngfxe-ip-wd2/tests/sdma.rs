@@ -3,8 +3,12 @@
 //! SDMA's device tests, against Nokia's register tool's rows (eight `IOCV` channels).
 
 use ngfxe_device_bench::{Bench, assert_rows, tool_access};
+use ngfxe_emu_bus::{Backing, Bus, DecodeGeometry, DevId, DeviceSet, Le, NoObserver, Region, Stores, View, kind};
+use ngfxe_emu_core::{
+    Access, AccessAttrs, AccessCtx, AddrSpace, Ctx, Effects, FaultPolicy, MasterId, NetId, Origin, Time, ViewId, Width,
+};
 use ngfxe_emu_state::{load, save};
-use ngfxe_ip_wd2::sdma::{self, REGS, Sdma, reg};
+use ngfxe_ip_wd2::sdma::{self, REGS, Sdma, Transfer, reg};
 
 /// SDMA as the register tool lists the "TikuEdge v1.1" device's: `(offset, name, access code)`.
 const TOOL_ROWS: [(u32, &str, u32); 96] = [
@@ -190,4 +194,199 @@ fn a_start_is_handed_over_once() {
     assert_eq!(Sdma::mcu_address(0x103C_B008), 0x0C3C_B008);
     assert_eq!(Sdma::mcu_address(0x1034_857C), 0x0C34_857C);
     assert_eq!(Sdma::mcu_address(0x0A15_5100), 0x0A15_5100);
+}
+
+/// The display port's FIFO as a transfer sees it: every word stored, in order, with its width.
+#[derive(Default)]
+struct Fifo {
+    words: Vec<(u32, Width, u32)>,
+}
+
+impl DeviceSet for Fifo {
+    fn read(&mut self, _: DevId, _: &Access, _: &mut Stores, _: &mut Effects) -> u32 {
+        0
+    }
+    fn write(&mut self, _: DevId, a: &Access, v: u32, _: &mut Stores, _: &mut Effects) {
+        self.words.push((a.off, a.width, v));
+    }
+    fn raise(&mut self, _: NetId) {}
+    fn lower(&mut self, _: NetId) {}
+}
+
+/// The SDRAM's place on both dies, and where the test puts its port.
+const RAM: u32 = 0x0A00_0000;
+const PORT: u32 = 0x0C12_1200;
+
+/// A little-endian fabric: 4 KiB of SDRAM, and a port of 16 bytes ([`Fifo`]).
+struct Fab {
+    view: [View<Le>; 1],
+    stores: Stores,
+    fifo: Fifo,
+    ctx: Ctx,
+    obs: NoObserver,
+}
+
+impl Fab {
+    fn new() -> Fab {
+        let mut stores = Stores::new();
+        let store = stores.add("sdram", vec![0u8; 0x1000].into_boxed_slice());
+        let mut view = [View::<Le>::with_geometry(
+            ViewId(0),
+            AddrSpace::Data,
+            DecodeGeometry::DEFAULT,
+        )];
+        let ram = Region {
+            backing: Some(Backing { store, offset: 0 }),
+            ..Region::new("sdram", RAM, 0x1000, kind::RAM)
+        };
+        view[0].add(ram, &stores).unwrap();
+        let port = Region {
+            dev: Some(DevId(0)),
+            ..Region::new("port", PORT, 0x10, kind::MMIO)
+        };
+        view[0].add(port, &stores).unwrap();
+        let mut ctx = Ctx::new("sdma-transfer");
+        ctx.fx.set_fault_policy(FaultPolicy::Zero);
+        Fab {
+            view,
+            stores,
+            fifo: Fifo::default(),
+            ctx,
+            obs: NoObserver,
+        }
+    }
+
+    fn bus(&mut self) -> Bus<'_, Fifo, NoObserver, Le> {
+        Bus {
+            views: &mut self.view,
+            view: 0,
+            stores: &mut self.stores,
+            devs: &mut self.fifo,
+            ctx: &mut self.ctx,
+            obs: &mut self.obs,
+        }
+    }
+}
+
+/// SDMA's access context in the tests.
+fn master() -> AccessCtx {
+    AccessCtx {
+        master: MasterId(3),
+        origin: Origin {
+            pc: 0x5031_BEC0,
+            lr: 0,
+            mode: 0,
+        },
+        attrs: AccessAttrs::DMA,
+        time: Time(0),
+    }
+}
+
+/// A channel's registers as one transfer, as the 7610's kernel sets channel 1 for the display port (its source a row
+/// of the SDRAM, its destination the port's FIFO in the master's view, words, the FIFO's pointer held); a size other
+/// than 8, 16 or 32 bits gives none.
+#[test]
+fn the_registers_are_one_transfer() {
+    let mut b = Bench::new("sdma-transfer").strict();
+    let mut d = Sdma::new();
+    let o = sdma::CHANNEL;
+    for (r, v) in [
+        (reg::SRCI, 4),
+        (reg::SRCS, 0x20),
+        (reg::DSTP, 0x1012_1208),
+        (reg::DSTI, 0),
+        (reg::DSTS, 0x20),
+        (reg::SRCP, 0x0A1A_2280),
+        (reg::COUNT, 0x6DF),
+    ] {
+        b.wr32(&mut d, o + r, v);
+    }
+    assert_eq!(
+        d.transfer(1),
+        Some(Transfer {
+            src: 0x0A1A_2280,
+            src_step: 4,
+            src_width: Width::W32,
+            dst: 0x1012_1208,
+            dst_step: 0,
+            dst_width: Width::W32,
+            count: 0x6E0,
+        })
+    );
+    b.wr32(&mut d, o + reg::DSTS, 0x18);
+    assert_eq!(d.transfer(1), None, "no element of 24 bits");
+    assert_eq!(d.transfer(0), None, "a channel never set: sizes of 0 bits");
+}
+
+/// A transfer moves its words at once, in order, from the SDRAM into the port's FIFO through the bus (the FIFO's address
+/// taken down from the master's view, its pointer held); the channel is left with its pointers past the last element
+/// and `COMMAND` 0.
+#[test]
+fn a_transfer_moves_its_words_in_order() {
+    let mut f = Fab::new();
+    let ac = master();
+    for k in 0..6u32 {
+        f.bus().write32(&ac, RAM + 0x100 + 4 * k, 0x1111_1111 * (k + 1));
+    }
+    let mut b = Bench::new("sdma-move").strict();
+    let mut d = Sdma::new();
+    let o = sdma::CHANNEL;
+    for (r, v) in [
+        (reg::SRCP, RAM + 0x100),
+        (reg::SRCI, 4),
+        (reg::SRCS, 0x20),
+        (reg::DSTP, PORT + sdma::VIEW_OFFSET + 8),
+        (reg::DSTI, 0),
+        (reg::DSTS, 0x20),
+        (reg::COUNT, 5),
+        (reg::COMMAND, sdma::START),
+    ] {
+        b.wr32(&mut d, o + r, v);
+    }
+    assert_eq!(d.take_started(), Some(1));
+    let mut t = d.transfer(1).expect("a word transfer");
+    t.run(&mut f.bus(), &ac);
+    let want: Vec<(u32, Width, u32)> = (0..6u32).map(|k| (8, Width::W32, 0x1111_1111 * (k + 1))).collect();
+    assert_eq!(f.fifo.words, want);
+    assert_eq!((t.src, t.dst, t.count), (RAM + 0x118, PORT + sdma::VIEW_OFFSET + 8, 0));
+    d.finish(1, &t);
+    assert_eq!(
+        (d.word(1, reg::SRCP), d.word(1, reg::DSTP), d.word(1, reg::COMMAND)),
+        (RAM + 0x118, PORT + sdma::VIEW_OFFSET + 8, 0)
+    );
+    assert_eq!(d.word(1, reg::COUNT), 5, "the count as written");
+}
+
+/// Halfwords from the SDRAM to the SDRAM, each pointer stepping by its own increment: the elements land in order, and a
+/// step of 0 at the source repeats its element.
+#[test]
+fn halfwords_step_by_their_increments() {
+    let mut f = Fab::new();
+    let ac = master();
+    for k in 0..4u32 {
+        f.bus().write16(&ac, RAM + 0x200 + 2 * k, 0xA000 + k as u16);
+    }
+    let mut t = Transfer {
+        src: RAM + 0x200,
+        src_step: 2,
+        src_width: Width::W16,
+        dst: RAM + 0x300,
+        dst_step: 4,
+        dst_width: Width::W16,
+        count: 4,
+    };
+    t.run(&mut f.bus(), &ac);
+    let got: Vec<u16> = (0..4u32).map(|k| f.bus().read16(&ac, RAM + 0x300 + 4 * k)).collect();
+    assert_eq!(got, [0xA000, 0xA001, 0xA002, 0xA003]);
+    let mut held = Transfer {
+        src: RAM + 0x200,
+        src_step: 0,
+        dst: RAM + 0x400,
+        count: 3,
+        ..t
+    };
+    held.run(&mut f.bus(), &ac);
+    let got: Vec<u16> = (0..3u32).map(|k| f.bus().read16(&ac, RAM + 0x400 + 4 * k)).collect();
+    assert_eq!(got, [0xA000; 3]);
+    assert!(f.fifo.words.is_empty(), "nothing reached the port");
 }

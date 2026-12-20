@@ -18,6 +18,9 @@ workspace = true
 # The `tiku` family, in bring-up, in no default bundle: the TIKU node crate and the catalogue's family. Selects crates,
 # never behaviour.
 tiku = ["ngfxe-assembly/tiku"]
+# The `wd2` family, in bring-up, in no default bundle: the WD2 node crate, the catalogue's family, and the tools'
+# facade the WD2 opener reads a core, an installer or a die through (`open::wd2`). Selects crates, never behaviour.
+wd2 = ["ngfxe-assembly/wd2", "dep:ngfxe-fw-facade"]
 dsp-lle = ["ngfxe-assembly/dsp-lle"]
 xlat-wasm = ["dsp-lle", "ngfxe-assembly/xlat-wasm"]
 # The MCU's translator in the browser executor, through the web core's LLE module (the page's `?mcuxlat=off` turns it
@@ -52,6 +55,9 @@ ngfxe-catalogue = { workspace = true }
 ngfxe-fw-core = { workspace = true }
 ngfxe-fw-mcu = { workspace = true }
 ngfxe-fw-write = { workspace = true }
+# the WD2 opener's reading (`wd2`): a WD2 flash file, a core laid with its variant, an installer's members, the ROM drive
+# through the boot memory map
+ngfxe-fw-facade = { workspace = true, optional = true }
 
 # Natively the machine keeps what the web's machine module leaves out for its size budget: LLE mode (the assembly's
 # `dsp-lle`) and the field names the schema writer needs (`schema-names`: `ngfxe snapshot schema`). Every native
@@ -66,3 +72,5 @@ proptest = { workspace = true }
 ngfxe-emu-proto = { workspace = true, features = ["testing"] }
 # the synthetic trial's program for the `--dsp`, input and surface tests
 ngfxe-emu-testkit = { workspace = true }
+# a synthetic WD2 core and its variant, as Phoenix files and in an installer (`open::wd2`'s tests)
+ngfxe-testkit = { workspace = true }

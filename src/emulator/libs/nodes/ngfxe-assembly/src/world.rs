@@ -3,8 +3,8 @@
 //! The world (`docs/architecture/machine.md#the-world`): the virtual network outside the phone, built here and reached
 //! from the host's side here.
 //!
-//! [`upp_network`] and `tiku_network` (with the feature `node-tiku`) build it from [`WorldOptions`] and the node's
-//! knobs. The node whose radio camps on it holds it as the radio layer's port (`ngfxe_bts::Network`) and names no
+//! [`upp_network`], `tiku_network` (with the feature `node-tiku`) and `wd2_network` (`node-wd2`) build it from
+//! [`WorldOptions`] and the node's knobs. The node whose radio camps on it holds it as the radio layer's port (`ngfxe_bts::Network`) and names no
 //! network crate.
 //!
 //! The network is not part of the user's surface (`PhoneIo`). The host reaches it through [`AnyNode::world`]:
@@ -35,8 +35,10 @@ use ngfxe_emu_core::surface::{HostEvent, Network};
 use ngfxe_node_tiku::TikuOptions;
 #[cfg(feature = "node-upp")]
 use ngfxe_node_upp::config::UppOptions;
+#[cfg(feature = "node-wd2")]
+use ngfxe_node_wd2::Wd2Options;
 use ngfxe_vnet::{Handset, HostEv, Vnet, VnetCell};
-#[cfg(any(feature = "node-upp", feature = "node-tiku"))]
+#[cfg(any(feature = "node-upp", feature = "node-tiku", feature = "node-wd2"))]
 use {
     alloc::boxed::Box,
     core::any::Any,
@@ -111,13 +113,33 @@ pub fn upp_network(w: &WorldOptions, o: &UppOptions, hz: u64) -> Result<Box<Vnet
 /// A host's script longer than the network holds.
 #[cfg(feature = "node-tiku")]
 pub fn tiku_network(w: &WorldOptions, o: &TikuOptions, hz: u64) -> Result<Box<Vnet>, NodeRefusal> {
-    let air = w.cell.is_some().then_some(&o.air);
+    own_code_network(w, &o.air, !o.run.quiet, hz)
+}
+
+/// The network a WD2 node's radio camps on, from `w` and the node's knobs `o`, on a machine clocked at `hz`, as
+/// `tiku_network` builds TIKU's.
+///
+/// # Errors
+///
+/// A host's script longer than the network holds.
+#[cfg(feature = "node-wd2")]
+pub fn wd2_network(w: &WorldOptions, o: &Wd2Options, hz: u64) -> Result<Box<Vnet>, NodeRefusal> {
+    own_code_network(w, &o.air, !o.run.quiet, hz)
+}
+
+/// The network of a line whose DSP always runs its own code: the air's settings with a cell on the air, its lines
+/// (`host`) unless the run is quiet.
+#[cfg(any(feature = "node-tiku", feature = "node-wd2"))]
+fn own_code_network(
+    w: &WorldOptions,
+    settings: &ngfxe_vnet::AirConfig,
+    host: bool,
+    hz: u64,
+) -> Result<Box<Vnet>, NodeRefusal> {
+    let air = w.cell.is_some().then_some(settings);
     let mut net = Box::new(Vnet::new(&NetConfig {
-        lines: Lines {
-            trace: false,
-            host: !o.run.quiet,
-        },
-        speech: o.air.speech,
+        lines: Lines { trace: false, host },
+        speech: settings.speech,
         codec: air.map_or(Codec::Fr, |a| a.codec),
         cs: air.map_or(Cs::Cs1, |a| a.cs),
         on_air: w.cell.is_some(),
@@ -138,7 +160,7 @@ pub struct World<'a>(Option<Lent<'a>>);
 
 /// The network a node lends, and what its pump prints into.
 #[cfg_attr(
-    not(any(feature = "node-upp", feature = "node-tiku")),
+    not(any(feature = "node-upp", feature = "node-tiku", feature = "node-wd2")),
     allow(dead_code, reason = "a build without a node crate holds no node with a network")
 )]
 struct Lent<'a> {
@@ -256,7 +278,13 @@ impl AnyNode {
                 let net: &mut dyn Any = net;
                 World(net.downcast_mut::<Vnet>().map(|net| Lent { net, fx, steps }))
             }
-            #[cfg(not(any(feature = "node-upp", feature = "node-tiku")))]
+            #[cfg(feature = "node-wd2")]
+            AnyNode::Wd2(n) => {
+                let (net, fx, steps) = n.network_lent();
+                let net: &mut dyn Any = net;
+                World(net.downcast_mut::<Vnet>().map(|net| Lent { net, fx, steps }))
+            }
+            #[cfg(not(any(feature = "node-upp", feature = "node-tiku", feature = "node-wd2")))]
             AnyNode::None(never) => match *never {},
         }
     }
@@ -296,7 +324,22 @@ impl AnyNode {
                     peer: String::from_utf8_lossy(s.peer).into_owned(),
                 })
             }
-            #[cfg(not(any(feature = "node-upp", feature = "node-tiku")))]
+            #[cfg(feature = "node-wd2")]
+            AnyNode::Wd2(n) => {
+                let port = n.network();
+                let on = port.on_air();
+                let net: &dyn Any = port;
+                let s = net.downcast_ref::<Vnet>()?.status();
+                Some(Network {
+                    cell: on,
+                    registered: s.registered,
+                    rx_dbm: s.rxlev_dbm,
+                    name: String::from_utf8_lossy(s.name).into_owned(),
+                    call: s.call.into(),
+                    peer: String::from_utf8_lossy(s.peer).into_owned(),
+                })
+            }
+            #[cfg(not(any(feature = "node-upp", feature = "node-tiku", feature = "node-wd2")))]
             AnyNode::None(never) => match *never {},
         }
     }

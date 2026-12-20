@@ -73,14 +73,22 @@ impl LandmarkSource {
     /// panic interception bound ([`crate::panic::Panic::assert_va`]).
     #[must_use]
     pub fn line(&self, assert_va: u32, reset_va: u32) -> String {
+        self.line_bound(&[("assert_fail", assert_va), ("hw_reset_generate", reset_va)])
+    }
+
+    /// The runner's `landmarks` line for a node that bound `bound`, each landmark it binds by name with its address (0:
+    /// unbound): the panic interception's two ([`LandmarkSource::line`]), or another instrument's (the ISA tap's,
+    /// [`crate::isa`]).
+    #[must_use]
+    pub fn line_bound(&self, bound: &[(&str, u32)]) -> String {
         match self {
-            LandmarkSource::Resolved(l) => format!(
-                "landmarks {}/{} resolved  assert_fail=0x{:08X} hw_reset_generate=0x{:08X}",
-                l.resolved(),
-                l.total(),
-                assert_va,
-                reset_va
-            ),
+            LandmarkSource::Resolved(l) => {
+                let mut s = format!("landmarks {}/{} resolved ", l.resolved(), l.total());
+                for (name, va) in bound {
+                    s.push_str(&format!(" {name}=0x{va:08X}"));
+                }
+                s
+            }
             LandmarkSource::Unavailable(why) => {
                 format!("landmarks UNAVAILABLE ({why}) -- panic interception is OFF")
             }
@@ -127,6 +135,20 @@ mod tests {
         assert_eq!(l.value("hw_reset_generate"), Some(0x0134_CF3C));
         assert_eq!(l.value("cbus_ready"), None);
         assert_eq!(l.value("nope"), None);
+    }
+
+    /// A node's own landmarks print by their names.
+    #[test]
+    fn a_node_s_bound_landmarks_print_by_name() {
+        assert_eq!(
+            LandmarkSource::Resolved(set()).line_bound(&[("isa_down", 0x5289_8FDC), ("isa_up", 0x5042_6E74)]),
+            "landmarks 2/3 resolved  isa_down=0x52898FDC isa_up=0x50426E74"
+        );
+        assert_eq!(
+            LandmarkSource::Resolved(set())
+                .line_bound(&[("assert_fail", 0x0135_C00E), ("hw_reset_generate", 0x0134_CF3C)]),
+            LandmarkSource::Resolved(set()).line(0x0135_C00E, 0x0134_CF3C)
+        );
     }
 
     #[test]

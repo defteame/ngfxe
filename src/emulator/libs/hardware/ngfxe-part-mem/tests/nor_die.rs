@@ -42,6 +42,17 @@ impl Fx {
 
     /// A die whose cells are laid in `order`.
     fn with_order(name: &'static str, set: Cmdset, jedec: NorJedec, order: CellOrder) -> Fx {
+        Fx::with_words(name, set, jedec, None, order)
+    }
+
+    /// A die that answers the device id's words 2 and 3 as `device_words` gives them, its cells laid in `order`.
+    fn with_words(
+        name: &'static str,
+        set: Cmdset,
+        jedec: NorJedec,
+        device_words: Option<[u16; 2]>,
+        order: CellOrder,
+    ) -> Fx {
         let mut ctx = Ctx::new(name);
         // An unmodelled ID or CFI address is reported, not aborted; the tests assert on the counters.
         ctx.fx.set_fault_policy(FaultPolicy::Ones);
@@ -52,6 +63,7 @@ impl Fx {
             geom: geom_128m_top_boot(),
             cmdset: set,
             jedec,
+            device_words,
             rcr_reset: 0x8000, // asynchronous read [S]
             t_program: 0,
             t_erase: 0,
@@ -367,6 +379,56 @@ fn test_extended_id_is_a_parameter() {
         fold += f.ctx.fx.counters().n_unknown_reads + f.ctx.fx.counters().n_unknown_writes;
     }
     assert_eq!(fold, 0);
+}
+
+/// The device id's words 2 and 3, autoselect words `0x0E` and `0x0F`, which a part whose word 1 reads `xx7E` adds: a
+/// die given them answers them beside words 0 to 3, on every 256-byte repeat of the plane; a die given none, as every
+/// board's die so far, answers words 0 to 3 as before, and the two reach the discovery hook. Spansion's S29NS064J
+/// answers `0001`/`277E`, then `2702`/`2700` (its datasheet's autoselect table) \[C\]. The words are configuration:
+/// the die's section is the same with or without them.
+#[test]
+fn test_device_id_words_2_and_3_where_given() {
+    let id = NorJedec {
+        mfr: MFR_AMD,
+        dev: 0x277E,
+        ext: 0x0000,
+    };
+    let words = |f: &mut Fx, at: u32| -> Vec<u16> {
+        f.amd_unlock(CMD_OFF, AMD_AUTOSELECT, CMD_OFF + 0x0AAA);
+        let w = [0x00, 0x02, 0x04, 0x06, 0x1C, 0x1E]
+            .iter()
+            .map(|o| f.rd(at + o))
+            .collect();
+        f.wr(CMD_OFF, AMD_RESET);
+        assert_eq!(f.nor.mode, mode::ARRAY);
+        w
+    };
+    let given = Some([0x2702, 0x2700]);
+    let mut wide = Fx::with_words("nor.wide", Cmdset::Amd, id, given, CellOrder::Le);
+    let mut plain = Fx::with_words("nor.plain", Cmdset::Amd, id, None, CellOrder::Le);
+    for at in [CMD_OFF, CMD_OFF + 0x100] {
+        assert_eq!(words(&mut wide, at), [0x0001, 0x277E, 0x0000, 0x0000, 0x2702, 0x2700]);
+        assert_eq!(words(&mut plain, at), [0x0001, 0x277E, 0x0000, 0x0000, 0xFFFF, 0xFFFF]);
+    }
+    assert_eq!(wide.ctx.fx.counters().n_unknown_reads, 0);
+    assert_eq!(
+        plain.ctx.fx.counters().n_unknown_reads,
+        4,
+        "words 0x0E and 0x0F reach the discovery hook"
+    );
+
+    // the same section with or without the words, after the same accesses
+    let mut wide_twin = Fx::with_words("nor.wide", Cmdset::Amd, id, given, CellOrder::Le);
+    let mut plain_twin = Fx::with_words("nor.plain", Cmdset::Amd, id, None, CellOrder::Le);
+    let saved_wide = round_trip_bytes("nor", &mut die_section(&mut wide), &mut die_section(&mut wide_twin));
+    let saved_plain = round_trip_bytes("nor", &mut die_section(&mut plain), &mut die_section(&mut plain_twin));
+    assert_eq!(saved_wide, saved_plain);
+
+    // a word between them still reaches the hook on the wide plane
+    wide.amd_unlock(CMD_OFF, AMD_AUTOSELECT, CMD_OFF + 0x0AAA);
+    assert_eq!(wide.rd(CMD_OFF + 0x1A), 0xFFFF);
+    assert_eq!(wide.ctx.fx.counters().n_unknown_reads, 1);
+    wide.wr(CMD_OFF, AMD_RESET);
 }
 
 /// The die's cell order: a little-endian die lays a programmed halfword low byte first, assembles a byte's lane and a

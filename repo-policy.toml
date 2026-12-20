@@ -55,8 +55,9 @@ dsp = { may = ["base", "wire", "emu-framework", "radio"] }
 # the world outside the phone: the operator, its IP network, its gateway
 world = { may = ["base", "emu-framework", "radio"] }
 # a DSP subsystem as nodes compose it (`ngfxe-subsys-lead3`), between the models and the nodes; never a descriptor (the
-# node hands it plain facts) nor the world
-subsystems = { may = ["base", "isa", "emu-framework", "cores", "radio"] }
+# node hands it plain facts) nor the world. `models-ip`, `models-part`: the radio's join (`ngfxe-subsys-radio`) joins the
+# modem front end, an IP block, to the board's RF die, a part
+subsystems = { may = ["base", "isa", "emu-framework", "cores", "radio", "models-ip", "models-part"] }
 # the descriptor vocabulary, the parts' literals
 descriptors = { may = ["base", "emu-framework"] }
 # a family's products, reached only through the catalogue
@@ -179,6 +180,8 @@ dev = { may = ["*"] }
 [layers.peers]
 # Each edge inside one layer, with why
 edges = [
+  # the radio's join hears the noise floor in the DSP's sample format
+  "ngfxe-subsys-radio -> ngfxe-subsys-lead3",
   # the checksums re-export the hex parser and printer
   "ngfxe-digest -> ngfxe-bytes",
   # keys and signatures are written in hex; a key's fingerprint is its SHA-256
@@ -357,10 +360,11 @@ rules = [
 # a dev-dependency on itself is no edge), each with what it takes. `check-layers` fails on an unlisted user, a listed
 # crate with no dependency (a stale row), an unknown crate and a duplicate. A new direct user adds its row.
 rules = [
-  { crate = "ngfxe-fw-facade", why = "the facade: the tools track's operations for the tools' two programs and the emulator's readers of firmware (the factory, the trials); of the runtime's and the apps' crates, which its layer allows, no other reaches it", only_from = [
+  { crate = "ngfxe-fw-facade", why = "the facade: the tools track's operations for the tools' two programs and the emulator's readers of firmware (the factory, the WD2 opener, the trials); of the runtime's and the apps' crates, which its layer allows, no other reaches it", only_from = [
     { crate = "ngfxe-fw-cli", why = "the tools' command line: every operation (a package's members and its census, dct4, the windows, the PM, the FileManager, the dies, identify)" },
     { crate = "ngfxe-fw-studio", why = "the firmware studio: the request dispatcher, the PM, the dies" },
     { crate = "ngfxe-emu-factory", why = "the die factory: a build's image laid from its installers (the packages, the sets, the dies, the PM, dct4)" },
+    { crate = "ngfxe-emu-session", why = "the WD2 opener (`open::wd2`, its feature wd2 alone, in no default bundle, so a default build's session reaches no tools facade): a WD2 core, an installer's pair or a die read and laid as the factory's bring-up lay lays them, through the tools' WD2 lay and the ROM drive its boot memory map gives" },
     { crate = "ngfxe-tests", why = "the trials: the tools track's chain and the factory's inputs, through the facade (the packages, dct4, the dies, the sets)" },
   ] },
   { crate = "ngfxe-fw-media", why = "a phone's files out of its flash image: the one composition of its stores, so its direct users are the surfaces that list them, and none of them reads a store itself", only_from = [
@@ -524,6 +528,7 @@ ngfxe-metrics = ["dev", "dev"]
 ngfxe-net-vocab = ["base", "ns"]
 ngfxe-node-tiku = ["nodes", "ns"]
 ngfxe-node-upp = ["nodes", "ns"]
+ngfxe-node-wd2 = ["nodes", "ns"]
 ngfxe-parity = ["dev", "dev"]
 ngfxe-part-audio = ["models-part", "ns"]
 ngfxe-part-camera = ["models-part", "ns"]
@@ -546,12 +551,14 @@ ngfxe-pmic-uem = ["models-part", "ns"]
 ngfxe-products-sketches = ["products", "ns"]
 ngfxe-products-tiku = ["products", "ns"]     # behind the catalogue's feature `tiku`, in no default bundle
 ngfxe-products-upp = ["products", "ns"]
+ngfxe-products-wd2 = ["products", "ns"]      # behind the catalogue's feature `wd2`, in no default bundle
 ngfxe-scenarios = ["host-adapters", "host"]  # out of the CLI, so the A/B and the trials link it; it starts processes and writes files
 ngfxe-signing = ["base", "std-h"]
 ngfxe-skin = ["app-lib", "std-h"]
 ngfxe-sounds = ["base", "ns"]
 ngfxe-sounds-tool = ["dev", "dev"]
 ngfxe-subsys-lead3 = ["subsystems", "ns"]
+ngfxe-subsys-radio = ["subsystems", "ns"]
 ngfxe-testkit = ["dev", "dev"]
 ngfxe-tests = ["dev", "dev"]
 ngfxe-transcode = ["world", "ns"]
@@ -829,6 +836,7 @@ sites = [
   { path = "tests/tests/dsp_fabric.rs", hits = 1, until = "the HLE composition converged or retired", why = "the UPP's two memory maps compared, until the HLE composition is converged or retired" },
   { path = "src/emulator/libs/nodes/ngfxe-node-tiku/src/dsp.rs", hits = 2, until = "TIKU's DSPs in every TIKU build: the `tiku` feature taking `dsp-lle` in, decided with the 6230's web module", why = "a TIKU build without LLE mode runs with both DSP cores held and no model of them, not a second composition of them; the 6230 has no HLE composition" },
   { path = "src/emulator/libs/nodes/ngfxe-node-tiku/src/node.rs", hits = 2, until = "TIKU's DSPs in every TIKU build: the `tiku` feature taking `dsp-lle` in, decided with the 6230's web module", why = "a TIKU build without LLE mode runs with both DSP cores held and no model of them, not a second composition of them; the 6230 has no HLE composition" },
+  { path = "src/emulator/libs/nodes/ngfxe-node-wd2/src/dsp.rs", hits = 2, until = "the WD2 DSP in every WD2 build: the `wd2` feature taking `dsp-lle` in, decided with the family's web module", why = "a WD2 build without LLE mode runs with its DSP core held over the same views and blocks, not a second composition of them; the 7610 has no HLE composition" },
 ]
 
 [copies]
@@ -844,7 +852,7 @@ rows = [
   { what = "a revision folder's number", places = ["src/shared/libs/host/ngfxe-host/src/roots.rs", "src/emulator/libs/runtime/ngfxe-emu-proto/src/factory.rs"], test = "tests/tests/copies.rs::the_host_reads_a_revision_folder_as_the_factory_does" },
   { what = "the UPP node's wiring", places = ["src/emulator/libs/hardware/ngfxe-ip-upp/src/fixture.rs", "src/emulator/libs/nodes/ngfxe-node-upp/src/wiring.rs"], test = "tests/tests/node_wiring.rs::the_ip_crate_s_tests_wire_the_blocks_as_the_upp_node_does" },
   { what = "a block's section on the UPP node", places = ["src/emulator/libs/hardware/ngfxe-ip-upp/src/fixture.rs", "src/emulator/libs/nodes/ngfxe-node-upp/src/sections.rs"], test = "tests/tests/node_wiring.rs::the_ip_crate_s_tests_name_sections_as_the_upp_node_does" },
-  { what = "the receive path's tuning", places = ["src/emulator/libs/phones/ngfxe-products-upp/src/shared/tuning.rs", "src/emulator/libs/hardware/ngfxe-part-rf/src/helgo.rs", "src/emulator/libs/nodes/ngfxe-node-upp/src/lle/air.rs"], test = "src/emulator/libs/nodes/ngfxe-node-upp/tests/rx_tuning.rs::the_made_receive_tuning_is_the_model_s" },
+  { what = "the receive path's tuning", places = ["src/emulator/libs/phones/ngfxe-parts/src/rx_tuning.rs", "src/emulator/libs/hardware/ngfxe-part-rf/src/helgo.rs", "src/emulator/libs/nodes/ngfxe-node-upp/src/lle/air.rs"], test = "src/emulator/libs/nodes/ngfxe-node-upp/tests/rx_tuning.rs::the_made_receive_tuning_is_the_model_s" },
   { what = "the Lead3 DSP's bus", places = ["src/emulator/libs/nodes/ngfxe-node-upp/src/lle/one_fabric/bus.rs", "src/emulator/libs/nodes/ngfxe-subsys-lead3/src/bus.rs"], test = "src/emulator/libs/nodes/ngfxe-node-upp/tests/lle/bus_copy.rs::the_node_s_dsp_bus_is_the_lead3_subsystem_s" },
   { what = "a DSP data read's refusals", places = ["src/emulator/libs/nodes/ngfxe-node-upp/src/lle/crates/xlat.rs", "src/emulator/libs/nodes/ngfxe-node-upp/src/lle/one_fabric/bus.rs", "src/emulator/libs/nodes/ngfxe-subsys-lead3/src/bus.rs"], test = "src/emulator/libs/nodes/ngfxe-node-upp/tests/lle/bus_copy.rs::the_node_s_dsp_bus_is_the_lead3_subsystem_s" },
   { what = "a TIKU DSP data read's refusals", places = ["src/emulator/libs/nodes/ngfxe-node-tiku/src/dsp_xlat.rs", "src/emulator/libs/nodes/ngfxe-node-tiku/src/dsp_bus.rs", "src/emulator/libs/nodes/ngfxe-subsys-lead3/src/bus.rs"], test = "src/emulator/libs/nodes/ngfxe-node-tiku/tests/dsp_bus_copy.rs::the_translator_s_read_refusals_are_the_bus_s" },
@@ -1072,8 +1080,8 @@ allow = [
   { path = "src/emulator/libs/host/ngfxe-scenarios/src/start.rs", hits = 1, until = "per-node knob tables" },
   # the session filling the UPP node's knobs (`UppOptions`, `--no-osmo`, the UEM's ADC limits, `--mdi-transcript`'s
   # method names, the shadow mode's words)
-  { path = "src/emulator/libs/runtime/ngfxe-emu-session/src/open.rs", hits = 13, until = "per-node knob tables (3); the image platforms as plug-ins (10)" },
-  { path = "src/emulator/libs/runtime/ngfxe-emu-session/src/open/build.rs", hits = 3, until = "per-node knob tables (1); the image platforms as plug-ins (2)" },
+  { path = "src/emulator/libs/runtime/ngfxe-emu-session/src/open.rs", hits = 19, until = "per-node knob tables (3); the image platforms as plug-ins (16)" },
+  { path = "src/emulator/libs/runtime/ngfxe-emu-session/src/open/build.rs", hits = 1, until = "per-node knob tables" },
   { path = "src/emulator/libs/runtime/ngfxe-emu-session/src/open/late.rs", hits = 7, until = "per-node knob tables" },
   { path = "src/emulator/libs/runtime/ngfxe-emu-session/src/command/keys.rs", hits = 2, until = "per-node knob tables" },
   { path = "src/emulator/libs/runtime/ngfxe-emu-session/src/session.rs", hits = 2, until = "per-node knob tables" },
@@ -1114,17 +1122,25 @@ allow = [
   # a saved field's label in a schema fixture, never renamed
   { path = "src/emulator/libs/core/ngfxe-emu-state/tests/schema_writer.rs", hits = 2, until = "kept: a saved field's label of record" },
   # the image platforms as plug-ins (an opener and a lay procedure a family registers): the session's TIKU opener
-  # (`open::tiku`, its reading through `ngfxe-fw-mcu` and `ngfxe-fw-core`, its refusals), the factory's lay procedure
-  # (`dct4_tiku`, `ProcedureId("dct4-tiku")`) and its revision row; `ngfxe identify` on a
-  # TIKU image adds 8 names in `open.rs` and `open/tiku.rs`
+  # (`open::tiku`, its reading through `ngfxe-fw-mcu` and `ngfxe-fw-core`, its refusals), the factory's lay procedures
+  # (each module's row in the procedure table; the TIKU first boot `dct4_tiku`, `ProcedureId("dct4-tiku")`; the WD2
+  # procedure `dct4_wd2`, `ProcedureId("dct4-wd2")`, built with its family's feature alone and laying through the
+  # tools' WD2 lay, `ngfxe_fw_facade::wd2`, through the session's WD2 opener) and their revision rows, which hosts that
+  # do not link the factory read; the session's WD2 opener, a row of its openers taken by data (`open::wd2`, with its
+  # family's feature alone: its module and its row in `open.rs`, the image platform it reads, its reading through
+  # `ngfxe_fw_facade::wd2`, its tests' synthetic core `synth::wd2`; its boards and builds are its platform's family's,
+  # as the catalogue registers them), with TIKU's lay arm beside the dispatch in `open.rs`; `ngfxe identify` on a TIKU
+  # image adds 8 names in `open.rs` and `open/tiku.rs`
   { path = "src/emulator/libs/runtime/ngfxe-emu-session/src/open/tiku.rs", hits = 13, until = "the image platforms as plug-ins" },
+  { path = "src/emulator/libs/runtime/ngfxe-emu-session/src/open/wd2.rs", hits = 2, until = "the image platforms as plug-ins" },
+  { path = "src/emulator/libs/runtime/ngfxe-emu-session/src/open/wd2/tests.rs", hits = 1, until = "the image platforms as plug-ins" },
   { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/procedure.rs", hits = 7, until = "the image platforms as plug-ins" },
   { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/procedure/dct4_tiku.rs", hits = 9, until = "the image platforms as plug-ins" },
+  # (the WD2 procedure's factory set: the TIKU procedure's message and answer, one import; its row's reading of a
+  # package with no product-type file, the WD2 packages' rules)
+  { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/procedure/dct4_wd2.rs", hits = 5, until = "the image platforms as plug-ins" },
   { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/inputs.rs", hits = 1, until = "the image platforms as plug-ins" },
-  { path = "src/emulator/libs/runtime/ngfxe-emu-proto/src/factory.rs", hits = 1, until = "the image platforms as plug-ins" },
-  # a person's own package of a build its procedure makes by name only (the TIKU bring-up lay), behind the family's
-  # feature
-  { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/personal/identify.rs", hits = 2, until = "the image platforms as plug-ins" },
+  { path = "src/emulator/libs/runtime/ngfxe-emu-proto/src/factory.rs", hits = 2, until = "the image platforms as plug-ins" },
   # the tiku family in the apps, behind its feature (the shell, the driver): the feature's name, and the shell's reading
   # of a TIKU image through `ngfxe-fw-mcu` and `ngfxe-fw-core`, as the session's opener reads it
   { path = "src/emulator/libs/app/ngfxe-app-shell/src/image.rs", hits = 2, until = "the image platforms as plug-ins" },

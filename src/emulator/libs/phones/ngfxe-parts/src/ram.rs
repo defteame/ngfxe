@@ -46,3 +46,31 @@ pub static SDRAM_4347039: MemPackage = MemPackage {
     nor: None,
     ram: Some(&SDRAM_64M),
 };
+
+/// The 128 Mbit SDRAM die of [`SDRAM_4347179`]: 16 bits wide, 14 address lines, at 123.5 MHz.
+pub static SDRAM_128M_8MX16: RamDie = RamDie {
+    title: "128 Mbit SDRAM die (8M x 16)",
+    bytes: Fact::c(
+        0x0100_0000,
+        wd2_manual!("02", "partslist p. 19: D461 'SDRAM 8X16 1.8V/1.8V WFBGA60', 128 Mbit"),
+    ),
+    kind: Fact::c(
+        RamKind::Sdram,
+        wd2_manual!("07", "sysmod p. 7-8: SDRAM, 16-bit data, 14-bit address, 123.5 MHz"),
+    ),
+};
+
+/// SDRAM package 4347179, the first UPP_WD2 v3.2E board's D461.
+pub static SDRAM_4347179: MemPackage = MemPackage {
+    nokia_code: Fact::c(4_347_179, wd2_manual!("02", "partslist p. 19 (D461)")),
+    desc: Fact::c(
+        "SDRAM 8X16 1.8V/1.8V WFBGA60",
+        wd2_manual!("02", "partslist p. 19 (D461)"),
+    ),
+    vendor_die: Fact::c(
+        "K4M28163PF-VG75",
+        wd2_schematics!("sheet A-5: D461 printed Samsung K4M28163PF-VG75, 'SDRAM 8MX16'"),
+    ),
+    nor: None,
+    ram: Some(&SDRAM_128M_8MX16),
+};

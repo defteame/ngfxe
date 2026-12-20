@@ -51,8 +51,8 @@ pub const CELL_STATE_VERSION: u32 = 2;
 
 /// The receive chain's calibration \[S, calibrated\]: antenna power plus chain gain, dBm, at which a GMSK signal has
 /// [`REF_AMP`] LSB. At it, the DSP's idle measurement (`RSSI_RESULTS`, the bars) reads the default cell's configured
-/// −62 dBm on RM-37's builds. The factory's receive tuning (`ngfxe-products-upp`'s `shared::tuning::LEVEL`) was
-/// measured at this value; `tests/rx_tuning.rs` fails when it moves.
+/// −62 dBm on RM-37's builds. The factory's receive tuning (`ngfxe-parts`' `rx_tuning::LEVEL`) was measured at this
+/// value; `tests/rx_tuning.rs` fails when it moves.
 pub const CAL_DBM: i16 = -57;
 /// The amplitude at [`CAL_DBM`], LSB ([`FORMAT`]'s).
 pub const REF_AMP: i32 = 16;

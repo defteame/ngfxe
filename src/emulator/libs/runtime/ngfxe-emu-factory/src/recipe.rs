@@ -501,8 +501,9 @@ fn not_offered(r: &BuildRecipe, slots: &[ngfxe_emu_session::dsp::SlotInfo]) -> O
 }
 
 /// The recipe a die id names, its files where `lib` keeps them: a registered build's id names its reference recipe, or
-/// for a build on the TIKU procedure its bring-up recipe, made by name only ([`crate::procedure::dct4_tiku::recipe`]);
-/// `<build id>-bare` names its recipe without a product file. A variant's die id (`<build id>-<code>`) names none here:
+/// for a build on the TIKU procedure its bring-up recipe, made by name only ([`crate::procedure::dct4_tiku::recipe`];
+/// with the feature `wd2`, a WD2 build's, `dct4_wd2::recipe`); `<build id>-bare` names its recipe without a product
+/// file. A variant's die id (`<build id>-<code>`) names none here:
 /// its packs come from its package's table ([`for_variant`]).
 #[must_use]
 pub fn recipe(die: &str, lib: &dyn Library) -> Option<BuildRecipe> {
@@ -512,9 +513,21 @@ pub fn recipe(die: &str, lib: &dyn Library) -> Option<BuildRecipe> {
     }
     let (p, b) = ngfxe_catalogue::CATALOGUE.build(d.build)?;
     match d.source {
-        PmSource::ProductFile => of(p, b, lib).or_else(|| by_name(p, b, lib)),
+        PmSource::ProductFile => of_or_by_name(p, b, lib),
         PmSource::Bare => bare(p, b, lib),
     }
+}
+
+/// The recipe of the registered build `build` of `product`, its files where `lib` keeps them: its reference recipe
+/// ([`of`]), or where it has none, the recipe its procedure makes by name only
+/// ([`crate::procedure::Procedure::by_name`]); `None` where it has neither.
+#[must_use]
+pub(crate) fn of_or_by_name(
+    product: &'static Product,
+    build: &'static Build,
+    lib: &dyn Library,
+) -> Option<BuildRecipe> {
+    of(product, build, lib).or_else(|| by_name(product, build, lib))
 }
 
 /// The recipe of `product`'s `build` that its package rule's procedure makes by name only
@@ -525,12 +538,21 @@ fn by_name(product: &'static Product, build: &'static Build, lib: &dyn Library) 
     (crate::procedure::procedure(rule.procedure)?.by_name?)(product, build, lib)
 }
 
+/// [`by_name`]'s recipe where the build's procedure lays no content ([`content_role`] `None`: its variant is the whole
+/// pack, the WD2 procedure's); `None` otherwise, so a procedure that lays content keeps its variants to its
+/// registered recipes.
+fn whole_pack(product: &'static Product, build: &'static Build, lib: &dyn Library) -> Option<BuildRecipe> {
+    let r = by_name(product, build, lib)?;
+    content_role(r.procedure).is_none().then_some(r)
+}
+
 /// The recipe of `build`'s die of the variant `v` laid from `source`, its files where `lib` keeps them: the build's own
-/// recipe of that source ([`of`], [`bare`]) with the variant's language pack and content, its die id
-/// `<build id>-<code>[-bare]` (`ngfxe_catalogue::ids::variant_die_id`), its title naming the variant, its trust
-/// [`Trust::Unverified`] and [`BuildRecipe::variant`] set. A `v` that lays the build's own packs gives the build's own
-/// recipe, field for field. `None` where the build has no recipe of the source, `v` has no slug, or `v` names another
-/// main image (another build).
+/// recipe of that source ([`of`], [`bare`]; for a procedure that lays no content, the recipe it makes by name, whose
+/// variant is the whole pack) with the variant's language pack and content, its die id `<build id>-<code>[-bare]`
+/// (`ngfxe_catalogue::ids::variant_die_id`), its title naming the variant, its trust [`Trust::Unverified`] and
+/// [`BuildRecipe::variant`] set. A `v` that lays the build's own packs gives the build's own recipe, field for field.
+/// `None` where the build has no recipe of the source, `v` has no slug, or `v` names another main image (another
+/// build).
 #[must_use]
 pub fn for_variant(
     product: &'static Product,
@@ -540,7 +562,7 @@ pub fn for_variant(
     lib: &dyn Library,
 ) -> Option<BuildRecipe> {
     let base = match source {
-        PmSource::ProductFile => of(product, build, lib)?,
+        PmSource::ProductFile => of(product, build, lib).or_else(|| whole_pack(product, build, lib))?,
         PmSource::Bare => bare(product, build, lib)?,
     };
     if v.mcu.as_deref().is_some_and(|m| !m.eq_ignore_ascii_case(&base.mcu)) {
@@ -565,7 +587,7 @@ pub fn for_variant(
 }
 
 /// The reference recipes of every registered build with pins, in the catalogue's order, their files where `lib` keeps
-/// them. A build on the TIKU procedure is made by name only ([`recipe`]).
+/// them. A build on the TIKU procedure or the WD2 procedure is made by name only ([`recipe`]).
 #[must_use]
 pub fn recipes(lib: &dyn Library) -> Vec<BuildRecipe> {
     ngfxe_catalogue::CATALOGUE

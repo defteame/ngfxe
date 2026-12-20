@@ -122,18 +122,28 @@ pub(super) fn pack(b: &BatteryPack) -> Result<PackFacts, Missing> {
 }
 
 /// The number of a light output: 0 DLIGHT (how its level reads is [`BoardFacts::light_by_level`]), 1 KLIGHT, 2 CALLED2.
-pub(super) const fn light(output: LightOutput) -> u8 {
+/// CALLED1 has none, as no board of the family lights an LED by it, and is refused.
+fn light(output: LightOutput) -> Result<u8, Missing> {
     match output {
-        LightOutput::Dlight | LightOutput::DlightLevel => LIGHT_DLIGHT,
-        LightOutput::Klight => LIGHT_KLIGHT,
-        LightOutput::Called2 => LIGHT_CALLED2,
+        LightOutput::Dlight | LightOutput::DlightLevel => Ok(LIGHT_DLIGHT),
+        LightOutput::Klight => Ok(LIGHT_KLIGHT),
+        LightOutput::Called1 => Err(missing(
+            "the lights",
+            "an LED is on CALLED1, which the UPP node does not follow",
+        )),
+        LightOutput::Called2 => Ok(LIGHT_CALLED2),
     }
 }
 
+/// The numbers of the display's light output and of the keypad's ([`light`]).
+pub(super) fn outputs(routing: &LightRouting) -> Result<(u8, u8), Missing> {
+    Ok((light(routing.display)?, light(routing.keypad)?))
+}
+
 /// The node's list of lights for the outputs binding: each light's GenIO pin number and output number ([`light`]);
-/// `None` for a node with no list. A pin past the PUP's GenIO pins, and CALLED2 (the UEMEK's third output) on a power
-/// chip without it, are refused. Never inlined: the node's build is one deep frame already
-/// (`clippy::large_stack_frames`).
+/// `None` for a node with no list. A pin past the PUP's GenIO pins, CALLED2 (the UEMEK's third output) on a power chip
+/// without it, and a light its output's low side lights are refused. Never inlined: the node's build is one deep frame
+/// already (`clippy::large_stack_frames`).
 #[inline(never)]
 pub(super) fn lights(node: &Node, backend: Backend) -> Result<Option<Box<[LightRow]>>, Missing> {
     if node.lights.is_empty() {
@@ -166,7 +176,16 @@ pub(super) fn lights(node: &Node, backend: Backend) -> Result<Option<Box<[LightR
                     format!("light '{}' is on CALLED2, which the board's power chip lacks", l.id),
                 ));
             }
-            Some(PmicLight::Uem(o)) => Some(light(o)),
+            Some(PmicLight::Uem(_)) if matches!(l.source, LightSource::OutputLow(_)) => {
+                return Err(missing(
+                    "the lights",
+                    format!(
+                        "light '{}' is lit by its output's low side, which the UPP node does not read",
+                        l.id
+                    ),
+                ));
+            }
+            Some(PmicLight::Uem(o)) => Some(light(o)?),
             None => None,
         };
         rows.push(LightRow {

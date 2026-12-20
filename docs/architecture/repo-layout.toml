@@ -34,8 +34,8 @@ fetches, the scenario runner."""
 The SoC compositions (one node crate per SoC), the Lead3 DSP subsystem they compose and the assembly that turns a \
 board into a machine."""
 "src/emulator/libs/phones" = """
-The phones as data: the descriptor vocabulary, the parts, the `upp` and `tiku` families' products (`tiku` behind its \
-feature), the sketches, the catalogue and the resolver."""
+The phones as data: the descriptor vocabulary, the parts, the `upp`, `tiku` and `wd2` families' products (`tiku` and \
+`wd2` behind their features), the sketches, the catalogue and the resolver."""
 "src/emulator/libs/runtime" = "The runtime: the session protocol, options, scripts, the session and the factory."
 "src/emulator/libs/sound" = "The built-in sounds: their identities, the Ogg Opus reader, the decoder."
 "src/emulator/libs/translator" = """

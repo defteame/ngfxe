@@ -18,7 +18,7 @@
 //! DSP (the HLE for the six builds), so work on the LLE never moves their dies. The stage runs live in `crate::make`,
 //! which the procedures share.
 
-use ngfxe_desc::ProcedureId;
+use ngfxe_desc::{ImageRole, ProcedureId};
 use ngfxe_digest::sha256_hex;
 use ngfxe_emu_proto::common::HostPath;
 use ngfxe_emu_proto::options::{DspChoice, FbusScript, FbusSend, FbusUntil, ImageSource, MediaOptions, SessionOptions};
@@ -36,6 +36,20 @@ pub const PROCEDURE: ProcedureId = ProcedureId("dct4");
 /// The procedure's revision: the factory's (`ngfxe_emu_proto::FACTORY_REV`), its row of
 /// `ngfxe_emu_proto::factory::PROCEDURE_REVISIONS`.
 pub use ngfxe_emu_proto::FACTORY_REV as REVISION;
+
+/// Its row of [`super::PROCEDURES`]: the phone booted, its first boot extracting the content pack; the recipe the
+/// registered build's.
+pub(crate) const ROW: super::Procedure = super::Procedure {
+    id: PROCEDURE,
+    revision: REVISION,
+    of_record: crate::FACTORY_REV,
+    boots: true,
+    content: Some(ImageRole::Ucp),
+    product_file: true,
+    without_type_file: ngfxe_fw_facade::package::WithoutTypeFile::Nothing,
+    make: build,
+    by_name: None,
+};
 
 /// Phoenix's wait, in ms, between restarting a flashed phone and sending the content extraction, for a package that
 /// states none: every package that states `BeforeExtractDelay` says 5000 (RH-20 DP 14.0's `rh_20.ini`, RM-37's

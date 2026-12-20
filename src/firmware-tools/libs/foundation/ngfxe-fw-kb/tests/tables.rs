@@ -14,7 +14,7 @@ use ngfxe_fw_kb::{bb5, ciphers, dct3, designator, languages, nfp, normalise, pro
 /// The kb's digest (`ngfxe_fw_kb::digest`). Any table change moves it (a hand table edited, the census regenerated, the
 /// product table regenerated after a catalog edit): when a table changed on purpose, set this to the value the failure
 /// prints, in the same commit.
-const PINNED_DIGEST: &str = "1a98f9704473bc200ce27199453581651d94be3eeed7330157f7d2cc1f434038";
+const PINNED_DIGEST: &str = "699f9850be36e2bc289eab8b2b35321672352e07664e64909eddaa93fd791738";
 
 /// The family a main ASIC's line names (a family is the main ASIC's line): the first die of the spelling (before a
 /// `;`), its case, spaces, `_` and `-` ignored: `UPP_WD2…` is `wd2`; `UPP…` (UPP8M, UPP4M, UPP2M, UPP Costo) and `StUF`

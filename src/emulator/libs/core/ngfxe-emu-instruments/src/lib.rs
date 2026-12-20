@@ -11,6 +11,7 @@
 //! | [`bootguard`] | `--fold-at`: `FOLD` lines, the `runner` section's folds | 11, 19, 21 |
 //! | [`panic`](mod@panic) | panic-landmark interception, its report, the `panic` section | 12 |
 //! | [`landmarks`] | resolved landmarks, the `landmarks` line | assembly |
+//! | [`isa`] | the ISA tap at the two entries a Symbian ROM's tables name, its frames' lines | 12 |
 //! | [`flash_check`] | SHA-256 of the guest's MCU span, read through the address space | assembly |
 //! | [`trace`] | DR4T: writer, reader (versions 1 and 2), the boot-order trace fold | 14, device phase |
 //! | [`dr4tcmp`] | two DR4T traces compared, streamed (`ngfxe trace diff`) | — |
@@ -31,6 +32,7 @@ pub mod bootguard;
 pub mod coverage;
 pub mod dr4tcmp;
 pub mod flash_check;
+pub mod isa;
 pub mod knobs;
 pub mod landmarks;
 pub mod observer;

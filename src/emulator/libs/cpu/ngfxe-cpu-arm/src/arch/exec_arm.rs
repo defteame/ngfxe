@@ -8,9 +8,10 @@
 use ngfxe_isa_arm::arm::{AluOp, BlockDir, HalfOp, MulOp, Operand2, Shift, WordOffset, WordOp};
 use ngfxe_isa_arm::{ArmClass, b_offset};
 
-use crate::arch::Arm;
+use crate::arch::{Arm, Prefetched};
 use crate::bus::ArmBus;
 use crate::cp::{Coprocessor, CpReg, CpWrite};
+use crate::mmu::Mmu;
 use crate::regs::{PC, mode, mode_has_spsr, psr};
 use crate::variant::CoreVariant;
 
@@ -187,7 +188,7 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
                 self.branched = true;
             }
             ArmClass::Swi => self.swi(),
-            ArmClass::Mcr => self.mcr(op),
+            ArmClass::Mcr => self.mcr(bus, op),
             ArmClass::Mrc => self.mrc(op),
             ArmClass::Cdp | ArmClass::Ldc | ArmClass::Stc => {
                 if !self.cp15.other(op) {
@@ -199,7 +200,9 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
         }
     }
 
-    /// `BX`: bit 0 chooses Thumb.
+    /// `BX`: bit 0 chooses Thumb. An ARM-state target's bit 1 is ignored: ARMv4T leaves it UNPREDICTABLE, a pre-v6
+    /// core fetches the word below, and software relies on it (a Thumb `bx pc` at a halfword address; qembian, a QEMU
+    /// board for the WD2 phones, found the 6600's NOS doing so \[R\]).
     #[inline(always)]
     pub(crate) fn bx(&mut self, t: u32) {
         if t & 1 != 0 {
@@ -587,8 +590,9 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
         self.write_reg(rd, v);
     }
 
-    /// `MSR`: every bit of the fields it names (`c` 7:0, `x` 15:8, `s` 23:16, `f` 31:24), the CPSR's M\[4\] as one;
-    /// User mode writes the flags only; the SPSR of a mode without one is not written.
+    /// `MSR`: every bit of the fields it names (`c` 7:0, `x` 15:8, `s` 23:16, `f` 31:24) that the variant's PSRs keep
+    /// ([`CoreVariant::PSR_BITS`]), the CPSR's M\[4\] as one; User mode writes the flags only; the SPSR of a mode
+    /// without one is not written.
     fn msr(&mut self, op: u32, spsr: bool, imm: bool) {
         let operand = if imm {
             (op & 0xFF).rotate_right((op >> 7) & 0x1E)
@@ -599,6 +603,7 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
             | (if op & (1 << 17) != 0 { 0x0000_FF00 } else { 0 })
             | (if op & (1 << 18) != 0 { 0x00FF_0000 } else { 0 })
             | (if op & (1 << 19) != 0 { 0xFF00_0000 } else { 0 });
+        mask &= V::PSR_BITS;
         if spsr {
             if mode_has_spsr(self.regs.cpsr & psr::MODE) {
                 self.regs.spsr = (self.regs.spsr & !mask) | (operand & mask);
@@ -618,16 +623,29 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
 
     // --- the coprocessor ----------------------------------------------------------------------------------------
 
-    fn mcr(&mut self, op: u32) {
+    fn mcr(&mut self, bus: &mut B, op: u32) {
         self.cp_writes = self.cp_writes.wrapping_add(1);
         let rd = ((op >> 12) & 0xF) as usize;
         let v = self.store_value(rd);
         let privileged = self.privileged();
+        // with a regime lag: what the pipeline holds as the MCR executes, before its write reaches the translation
+        let ahead = if V::REGIME_LAG > 0 {
+            self.prefetch(bus)
+        } else {
+            Prefetched::NONE
+        };
+        let generation = self.mmu.generation();
         match self.cp15.write(&mut self.mmu, CpReg::of(op), v, privileged) {
             None => self.undefined(),
             // the core keeps no code made from memory, so an instruction-cache invalidation drops nothing
             Some(CpWrite::Done | CpWrite::Code { .. }) => {}
             Some(CpWrite::Regime) => self.drop_window(),
+            Some(CpWrite::Control) => {
+                if V::REGIME_LAG > 0 && self.mmu.generation() != generation {
+                    self.prefetched = ahead;
+                }
+                self.drop_window();
+            }
             Some(CpWrite::Wait) => self.waiting = true,
         }
     }

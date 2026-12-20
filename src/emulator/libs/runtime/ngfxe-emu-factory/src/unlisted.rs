@@ -7,7 +7,8 @@
 //! (`ngfxe_catalogue::support::Trial::NotTested`, by its die id).
 //!
 //! - [`Unlisted`]: what the factory knows of such a build without its files (product, pairing, package rule, version,
-//!   id `<slug>-v<fragment>`), from what its files state ([`Unlisted::of`]) or from its id ([`Unlisted::by_id`]).
+//!   id `<slug>-v<fragment>`), from what its files state ([`Unlisted::of`]) or from its id ([`Unlisted::by_id`]). A
+//!   version is read in either identity form (`05.15`, or the dotted one a WD2 phone's core spells, `5.0509.0`).
 //! - Its recipe ([`Unlisted::recipe`]) follows the product's package rule and the pairing's DSP default: a build no
 //!   product lists runs the DSP's own code, since the stand-in runs only the programs it has admitted. Its trust is
 //!   `Unverified`. It is laid from a product file, or without one ([`bare`]) where the rule lists the source. The
@@ -21,6 +22,7 @@
 //! - A version known not to start here (`ngfxe_catalogue::held::NOT_STARTING`) is no such build: its files are named for
 //!   what they are, with the words a person reads in place of its build (`known_not_to_start`, `no_build`).
 
+use ngfxe_catalogue::catalogue::version_spelled;
 use ngfxe_catalogue::support::{
     FileRole, ModelSupport, pinned_product_file, unlisted_model, unlisted_rule, version_text,
 };
@@ -32,7 +34,7 @@ use ngfxe_emu_proto::options::DspChoice;
 use ngfxe_fw_core::ctx::{DefaultCtx, OpCtx};
 use ngfxe_fw_core::{Error, NodeId};
 use ngfxe_fw_facade::Session;
-use ngfxe_fw_facade::package::FlashFiles;
+use ngfxe_fw_facade::package::{FlashFiles, WithoutTypeFile};
 use ngfxe_fw_facade::set::{Set, What};
 
 use crate::inputs::open_package;
@@ -181,6 +183,8 @@ impl Unlisted {
                 b.files.retain(|f| f.role != FileRole::ProductFile);
                 for d in &mut b.dies {
                     d.id.clone_from(&b.build);
+                    // a rule with no source stated reads as laid from one
+                    d.product_file = false;
                 }
             }
         }
@@ -303,13 +307,16 @@ pub fn refusal(id: &str) -> Option<String> {
     crate::recipe::runs_here(&r).err()
 }
 
-/// The version a build id's `MM.mm` fragment spells (`0515` → 5.15): the split whose numbers spell it back.
+/// The version a build id's fragment spells: the dotted form whole (`5.0509.0`), else the `MM.mm` form's (`0515` →
+/// 5.15), the split whose numbers spell it back.
 fn version_of_fragment(fragment: &str) -> Option<SwVersion> {
-    (1..fragment.len()).find_map(|i| {
-        let major: u16 = fragment.get(..i)?.parse().ok()?;
-        let minor: u16 = fragment.get(i..)?.parse().ok()?;
-        let v = SwVersion::MajorMinor { major, minor };
-        (v.id_fragment().to_string() == fragment).then_some(v)
+    SwVersion::parse_dotted(fragment).or_else(|| {
+        (1..fragment.len()).find_map(|i| {
+            let major: u16 = fragment.get(..i)?.parse().ok()?;
+            let minor: u16 = fragment.get(i..)?.parse().ok()?;
+            let v = SwVersion::MajorMinor { major, minor };
+            (v.id_fragment().to_string() == fragment).then_some(v)
+        })
     })
 }
 
@@ -341,7 +348,8 @@ pub fn bare(r: &BuildRecipe) -> Result<BuildRecipe, String> {
 }
 
 /// A package of a modelled product as its manifests say: the product, its pairing, the MCU version the product-type
-/// INI states (else an early package's main image), and the files it flashes.
+/// INI states (else a main image of an early package's), and the files it flashes. A package of several main images is
+/// one of these for each version.
 pub(crate) struct PackageOf {
     pub(crate) product: &'static Product,
     pub(crate) pairing: &'static FirmwarePairing,
@@ -349,13 +357,26 @@ pub(crate) struct PackageOf {
     pub(crate) files: FlashFiles,
 }
 
-/// Whether `product`'s packages are early ones, laid without a content.
+/// Whether `product`'s packages are of the early form, laid without a content: an early phone's, and a WD2 phone's.
 fn is_early(product: &Product) -> bool {
     product
         .pairings
         .iter()
         .filter_map(|f| f.package)
         .any(|rule| !crate::recipe::lays_content(rule.procedure))
+}
+
+/// What `product`'s package is read by where it holds no product-type file: as its procedure says
+/// ([`crate::procedure::Procedure::without_type_file`]); for a procedure this factory does not lay, not (no table).
+fn without_type_file(product: &Product) -> WithoutTypeFile {
+    product
+        .pairings
+        .iter()
+        .filter_map(|f| f.package)
+        .filter_map(|rule| crate::procedure::procedure(rule.procedure))
+        .map(|p| p.without_type_file)
+        .find(|w| *w != WithoutTypeFile::Nothing)
+        .unwrap_or(WithoutTypeFile::Nothing)
 }
 
 /// Where `product`'s files lie in the package `root`: an early package keeps them in a folder of its installation set,
@@ -371,15 +392,26 @@ pub(crate) fn files_at(s: &Session, root: NodeId, product: &Product, ctx: &OpCtx
     Ok(folder.unwrap_or(root))
 }
 
-/// The version an early package's main image states itself, decrypted: its product-type INI states none.
-fn image_version(s: &Session, at: NodeId, product: &Product, files: &FlashFiles, ctx: &OpCtx<'_>) -> Option<SwVersion> {
-    let name = files.mcu.as_deref()?;
+/// The main images the early package of `product` at `at` flashes, by name: each one its product codes lay (a WD2
+/// package's INI names none itself, and its codes may lay several), else the one `files` names.
+fn main_images(s: &Session, at: NodeId, product: &Product, files: &FlashFiles, ctx: &OpCtx<'_>) -> Vec<String> {
+    let without = without_type_file(product);
+    let laid = ngfxe_fw_facade::package::main_images_or(s, at, product.designator, without, ctx).unwrap_or_default();
+    if laid.is_empty() {
+        files.mcu.iter().cloned().collect()
+    } else {
+        laid
+    }
+}
+
+/// The version an early package's main image `name` states itself, decrypted: its product-type INI states none.
+fn image_version(s: &Session, at: NodeId, product: &Product, name: &str, ctx: &OpCtx<'_>) -> Option<SwVersion> {
     let file = ngfxe_fw_facade::package::find(s, at, name, ctx).ok()?;
     let bytes = ngfxe_fw_facade::package::bytes(s, file).ok()?;
     let set = Set::open(vec![(name.to_owned(), bytes)]).ok()?;
     set.members.into_iter().find_map(|m| match m.what {
         What::MainImage(i) if i.product.as_deref().is_some_and(|d| answers(product, d)) => {
-            SwVersion::parse_major_minor(i.version.as_deref()?)
+            version_spelled(i.version.as_deref()?)
         }
         _ => None,
     })
@@ -387,9 +419,9 @@ fn image_version(s: &Session, at: NodeId, product: &Product, files: &FlashFiles,
 
 /// The packages of the catalogue's products that `root`'s installation set holds: for each product whose pairing reads a
 /// Data Package, the product-type INI of the product's own designator (`Product.designator`; a build's image may spell
-/// another type's) and the MCU version it states, or an early package's main image does. `code` is the product code
-/// whose files to name. None where `root` holds no installation set: loose files, and an archive of them, are read as a
-/// set of files ([`crate::set`]).
+/// another type's) and the MCU version it states, or each version an early package's main images do. `code` is the
+/// product code whose files to name. None where `root` holds no installation set: loose files, and an archive of them,
+/// are read as a set of files ([`crate::set`]).
 pub(crate) fn packages_of(s: &Session, root: NodeId, code: Option<&str>) -> Vec<PackageOf> {
     let d = DefaultCtx::default();
     let ctx = d.ctx();
@@ -409,22 +441,28 @@ pub(crate) fn packages_of(s: &Session, root: NodeId, code: Option<&str>) -> Vec<
         let Ok(at) = files_at(s, root, product, &ctx) else {
             continue;
         };
-        let Ok(files) = ngfxe_fw_facade::package::flash_set(s, at, product.designator, code, &ctx) else {
+        let without = without_type_file(product);
+        let Ok(files) = ngfxe_fw_facade::package::flash_set_or(s, at, product.designator, code, without, &ctx) else {
             continue;
         };
-        let stated = files.version.as_deref().and_then(SwVersion::parse_major_minor);
-        let version = if stated.is_none() && is_early(product) {
-            image_version(s, at, product, &files, &ctx)
-        } else {
-            stated
+        let of = |version, files| PackageOf {
+            product,
+            pairing,
+            version,
+            files,
         };
-        if let Some(version) = version {
-            out.push(PackageOf {
-                product,
-                pairing,
-                version,
-                files,
-            });
+        if let Some(version) = files.version.as_deref().and_then(version_spelled) {
+            out.push(of(version, files));
+        } else if is_early(product) {
+            let mut versions: Vec<SwVersion> = Vec::new();
+            for mcu in main_images(s, at, product, &files, &ctx) {
+                let Some(version) = image_version(s, at, product, &mcu, &ctx).filter(|v| !versions.contains(v)) else {
+                    continue;
+                };
+                versions.push(version);
+                let mcu = Some(mcu);
+                out.push(of(version, FlashFiles { mcu, ..files.clone() }));
+            }
         }
     }
     out
@@ -526,7 +564,7 @@ pub(crate) fn read_installer(name: &str, bytes: &[u8]) -> (Vec<Unlisted>, Vec<(S
 /// version is known not to start here: its phone and version (`RH-20 V 05.15`), with what a person reads in place of
 /// its build.
 pub(crate) fn known_not_to_start(designator: &str, version: &str) -> Option<(String, &'static str)> {
-    let v = SwVersion::parse_major_minor(version)?;
+    let v = version_spelled(version)?;
     let p = CATALOGUE.products().find(|p| answers(p, designator))?;
     let words = held::not_starting(&ids::build_id(p.designator, v))?;
     Some((format!("{} V {}", p.designator, version_text(v)), words))
@@ -540,7 +578,7 @@ pub(crate) fn no_build(id: &str) -> String {
 }
 
 /// The package `bytes` named `name`, read for the build no product lists `id`: the build, its package and its table of
-/// variants.
+/// variants (of an early package, the entries that lay the build's own main image: one may hold other versions' too).
 ///
 /// # Errors
 /// No such build, a package of several products that a product file's code `code` does not choose among, or a table
@@ -561,9 +599,13 @@ pub(crate) fn table(
         .ok_or_else(|| format!("{name}: not a version no build registers"))?;
     let d = DefaultCtx::default();
     let ctx = d.ctx();
-    let entries = files_at(&s, root, u.product, &ctx)
-        .and_then(|at| ngfxe_fw_facade::package::variants(&s, at, u.product.designator, &ctx))
+    let without = without_type_file(u.product);
+    let mut entries = files_at(&s, root, u.product, &ctx)
+        .and_then(|at| ngfxe_fw_facade::package::variants_or(&s, at, u.product.designator, without, &ctx))
         .map_err(|e| format!("{name}: its table of variants: {e}"))?;
+    if is_early(u.product) && p.files.mcu.is_some() {
+        entries.retain(|e| e.mcu == p.files.mcu);
+    }
     Ok((u, p, entries))
 }
 
@@ -652,7 +694,7 @@ fn versions_named(name: &str, member: impl Fn(&BuildPins) -> Option<&'static str
                 continue;
             };
             let spelled: String = rest.chars().take_while(|c| c.is_ascii_digit() || *c == '.').collect();
-            let Some(v) = SwVersion::parse_major_minor(spelled.trim_end_matches('.')) else {
+            let Some(v) = version_spelled(spelled.trim_end_matches('.')) else {
                 continue;
             };
             let Some(u) = p.pairings.iter().find_map(|f| Unlisted::new(p, f, v)) else {
@@ -684,7 +726,7 @@ pub fn models(designator: &str) -> bool {
 #[must_use]
 pub fn why_not(designator: &str, version: Option<&str>) -> String {
     let v = version
-        .map(|x| SwVersion::parse_major_minor(x).map_or_else(|| x.to_owned(), version_text))
+        .map(|x| version_spelled(x).map_or_else(|| x.to_owned(), version_text))
         .map_or_else(String::new, |x| format!(" V {x}"));
     let Some(p) = CATALOGUE.products().find(|p| answers(p, designator)) else {
         return format!("the {designator}{v}: a phone ngfxe does not model, so its firmware is not built");
@@ -846,6 +888,43 @@ mod tests {
             version_of_fragment("0515"),
             Some(SwVersion::MajorMinor { major: 5, minor: 15 })
         );
+        for dotted in ["5.0509.0", "7.0642.0ch"] {
+            let v = version_of_fragment(dotted).unwrap_or_else(|| panic!("{dotted}: a version"));
+            assert_eq!(
+                (Some(v), version_text(v).as_str()),
+                (SwVersion::parse_dotted(dotted), dotted)
+            );
+        }
+        assert_eq!(version_of_fragment("5.0509"), None, "neither form");
+    }
+
+    /// The same of a product whose builds' versions are dotted: another version, and its China build, a line of its
+    /// own, are each known by their id and by what their files state, and named in full where they are refused. A bundle
+    /// with no such product has none to hold; the procedure of the family that has them says they are there.
+    #[test]
+    fn a_dotted_version_no_build_registers_is_known_by_its_id_and_its_facts() {
+        let dotted: Vec<(&'static Product, SwVersion)> = CATALOGUE
+            .builds()
+            .filter_map(|(p, b)| Some((p, b.mcu_version()?)))
+            .filter(|(_, v)| matches!(v, SwVersion::Dotted { .. }))
+            .collect();
+        for (p, registered) in dotted {
+            for spelled in ["9.0998.9", "9.0998.9ch"] {
+                let v = SwVersion::parse_dotted(spelled).expect("the dotted form");
+                let u = Unlisted::of(p.designator, v).unwrap_or_else(|| panic!("{}: {spelled}", p.designator));
+                assert!(core::ptr::eq(u.product, p) && u.version == v, "{spelled}");
+                let id = format!("{}-v{spelled}", ids::slug(p.designator));
+                assert_eq!((u.id(), u.firmware()), (id.clone(), spelled.to_owned()));
+                let by = Unlisted::by_id(&id).unwrap_or_else(|| panic!("{id}: read back"));
+                assert!(core::ptr::eq(by.product, p) && by.version == v, "{id}");
+                assert!(
+                    Unlisted::by_id(&id.to_ascii_uppercase()).is_none(),
+                    "an id is lower case"
+                );
+                assert!(why_not(p.designator, Some(&spelled.to_ascii_uppercase())).contains(spelled));
+            }
+            assert!(Unlisted::of(p.designator, registered).is_none(), "a registered version");
+        }
     }
 
     /// Its recipe: the rule's procedure, unverified, from a product file with no records made, its die id the build's

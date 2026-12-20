@@ -31,6 +31,10 @@ dsp-lle = ["ngfxe-emu-session/dsp-lle"]
 # TIKU factory module (`ngfxe_web_factory_tiku`) with it and `dsp-lle`; the factory's worker loads that one for a TIKU
 # build alone.
 tiku = ["ngfxe-emu-session/tiku", "ngfxe-emu-factory/tiku"]
+# The `wd2` family, in bring-up, in no default bundle: its products in the catalogue, so a WD2 package is identified and
+# its bring-up die made, the phone booted on the DSP's own code (so with `dsp-lle` alone). No web module is built with
+# it yet.
+wd2 = ["ngfxe-emu-session/wd2", "ngfxe-emu-factory/wd2"]
 
 # The factory and the session its stages run; no GUI crate, no PC; LLE mode only with `dsp-lle` (`cargo xtask web`
 # checks both modules' graphs).

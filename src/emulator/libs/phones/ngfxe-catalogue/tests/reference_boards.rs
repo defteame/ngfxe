@@ -442,7 +442,9 @@ fn reassemble(board: &Board) -> RefBoard {
                         PmicInput::SimOut => 5,
                     },
                 ),
-                KeyWire::Pin { .. } | KeyWire::Line { .. } => panic!("{}: a wire no reference board has", key.name),
+                KeyWire::Pin { .. } | KeyWire::PinMatrix { .. } | KeyWire::Line { .. } => {
+                    panic!("{}: a wire no reference board has", key.name)
+                }
             }
         })
         .collect();
@@ -554,6 +556,7 @@ fn reassemble(board: &Board) -> RefBoard {
     let light = |o: LightOutput| match o {
         LightOutput::Dlight | LightOutput::DlightLevel => 0,
         LightOutput::Klight => 1,
+        LightOutput::Called1 => unreachable!("no reference board lights an LED by CALLED1"),
         LightOutput::Called2 => 2,
     };
     let battery = board.battery.expect("a pack");

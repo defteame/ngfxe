@@ -1,0 +1,63 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+
+# ngfxe-node-wd2
+
+The WD2 node: the SoC composition of Nokia's UPP_WD2 dies, an ARM9 (TI's TI915T on v3.2E, read on a unit) and one
+Lead3 DSP, with the UPP's 2G body and DSP-side blocks at new bases beside the PDA generation's blocks. Layer `nodes`,
+`no_std`; the assembly links it under its feature `node-wd2` (in the `wd2` family's bundle, not in a default build).
+
+It is being brought up. It builds the MCU side's machine (`Wd2Builder`, `Wd2Node`) as far as the firmware reaches from
+reset: the TI915T with the die's identity and its two-level MMU, the NOR banks as dies of `ngfxe-part-mem`'s model, the
+SDRAM and the on-chip RAM, the blocks the boot and the kernel's start reach as models (`answer`: TIKU's memory
+controller, the UPP's three PLLs, DSPMIF, UIF with the power chip and the board's current gauge on its CBUS in WD2's
+form, the 2G body's CTSI cascaded into WD2's interrupt controllers, its accessory interface, its SIM UART (SIMIF) and
+its GenIO pins (PUP), TESTIF in WD2's revision, the UPP's STI window, LEAD3MMI's latches, the DSP's large RAM and the
+API RAM as stores in the DSP's order, the display port with the 7610's panel (`ngfxe-part-display`'s DCS controller
+with 16-bit addresses, 176 × 208) and TIKU's DMA, whose display transfer moves at once and raises its channel's
+completion, the PDA GPIO as one bank of TIKU's, WD2's own system controller, interrupt controllers and timers), the
+trace window as the UPP boards' OSMO part at this die's base, the ISA tap at the two entries the session resolves from
+the image's tables (the kernel's debug text and the cellular software's messages are the run's `OSMO` lines), the
+on-chip ROM read as a unit reads it with the entries the cellular software reaches as declared stand-ins (`rom`), and
+every other row of the die's SoC table as a catch-all that logs its accesses (`catchall`).
+
+In LLE mode (the feature `dsp-lle`) the DSP is a Lead3 core over its own views of the node's stores (`dsp_views`,
+`dsp_bus`, `dsp`), the phone's SDRAM among them, where its software lays the sounds it plays. It is released by the
+cellular software's DSP start and held by the rings' gate until its MDI reset. The UPP's MFI and SCU and the megacell's
+RHEA bridge are on its side, the MFI's paths and FSMs run as the UPP's (`radio`): its receiver hears the noise floor,
+and no network hears it. The UPP's codec interface carries its sound to the mixer (`codec`), the node's one sound
+stream. Without the feature the DSP is held.
+
+The boot runs on at virtual addresses once it turns the MMU on, through its power-on check and its ROM digests to its
+hand-off. The kernel's start runs on into its variant and its extensions, and in LLE mode Symbian OS goes on to start
+S60. The run ends at the phone's own power-off. It stops in words where the node lacks what the firmware asks: at a
+CBUS transfer to a device the board fits no part at, at a call into the on-chip ROM no stand-in answers, or at a reset
+of the chip.
+
+The panel's glass is the node's display, so a session's frame and `ngfxe run --screenshot` show the 7610's screen. The
+board's lights are lit as the power chip's outputs stand (`outputs`): the 7610's display while DLIGHT is low, its keypad
+while CALLED1 is high.
+The board's keys reach the keyboard driver as it scans them (`keys`): the UIF's matrix (six rows), a column on a PDA
+GPIO line joined to its rows both ways, the five-way key's GPIO lines with their interrupt sources, the power key on the
+power chip.
+A charger, a headset with its button and the SIM card are put in and pulled out while it runs (`plugs`), each an input
+of the power chip at the board's levels, and the front panel answers them with the rails, the vibra and the battery's
+voltage.
+Its accessory interface's F-UART is the FBUS cable's host port (`fbus`, on the board's test pads), so `--fbus-send`,
+`--fbus-tcp` and the factory's steps reach the cellular software's servers.
+The SIM card in its holder (`sim`; `--sim`: the built-in test card, one with a PIN, or none) talks to the cellular
+software through the UPP's SIM UART, its clock from the CTSI, its supply and its card-detect input at the power chip.
+The camera module (`camera`, where the board fits one) answers its driver on two GenIO lines, switched on by a PDA GPIO
+line; its pictures come in at the camera port (`ngfxe-ip-wd2`'s `ccp`) and go to memory through the DMA at each
+picture's end.
+
+The cellular software's power-up self-tests close their loops through the UPP's self-test wiring (`ngfxe-ip-upp`'s
+`stwire`), made from the board's nets to the UEME, the die's connection-test lines and the UEME's loops: TESTIF (WD2's
+revision of the UPP's, its lines at `+0x1A` and `+0x1C`) switches the UPP's PUP's GenIO pins to the loops, and the
+backup cell's bits are the board's.
+
+Beside the machine it holds the board's facts the assembly asks (`board_facts`: the NOR banks and the SDRAM), the boot
+medium's slot (`wd2.nor`, the banks end to end in base order), the die's SoC table (`map`: every block of the boot
+code's memory map with its evidence), its knobs (`Wd2Options`) and what it models as tables (`capabilities`).
+
+Design: [the machine](../../../../../docs/architecture/machine.md) and its
+[WD2 node's numbers](../../../../../docs/architecture/machine.md#the-wd2-nodes-numbers).

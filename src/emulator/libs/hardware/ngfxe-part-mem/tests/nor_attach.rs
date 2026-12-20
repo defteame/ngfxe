@@ -99,6 +99,42 @@ impl DeviceSet for Devs {
     fn lower(&mut self, _: NetId) {}
 }
 
+/// The attach's configuration for `row`'s die, built in a frame of its own (the fixture's frame stays under clippy's
+/// limit).
+fn attach_config(row: &Row, with_alias: bool, burst_at_reset: bool) -> NorAttachConfig {
+    NorAttachConfig {
+        nor: NorConfig {
+            name: "nor",
+            geom: geom_128m_top_boot(),
+            cmdset: Cmdset::Amd,
+            jedec: NorJedec {
+                mfr: row.mfr,
+                dev: row.dev,
+                ext: row.ext,
+            },
+            device_words: None,
+            rcr_reset: 0x8000, // [S]
+            t_program: T_PROGRAM,
+            t_erase: T_ERASE,
+            t_erase_small: 0,
+            t_suspend: 0,
+            master_per_tick: MASTER_PER_TICK,
+            order: CellOrder::Be,
+        },
+        base: FLASH_BASE,
+        size: DIE_BYTES as u32,
+        alias_base: if with_alias { ALIAS_BASE } else { 0 },
+        exec_ok: true,
+        widths: widths::ALL,
+        burst_at_reset,
+        image_bytes: K_IMAGE.len(),
+        // Distinct non-zero wait states show which table is installed; they claim nothing.
+        ws_async: [[3, 4], [5, 6]],
+        ws_burst: [[1, 1], [2, 2]],
+        ..NorAttachConfig::default()
+    }
+}
+
 /// The fixture: a view, the stores, the context, the attach.
 struct Fx {
     views: [View; 1],
@@ -124,38 +160,14 @@ impl Fx {
         // ZERO, not ABORT: an ID or CFI address the model does not carry is reported, not a stop.
         ctx.fx.set_fault_policy(FaultPolicy::Zero);
         let die = stores.add_zeroed("die", DIE_BYTES);
-        let cfg = NorAttachConfig {
-            nor: NorConfig {
-                name: "nor",
-                geom: geom_128m_top_boot(),
-                cmdset: Cmdset::Amd,
-                jedec: NorJedec {
-                    mfr: row.mfr,
-                    dev: row.dev,
-                    ext: row.ext,
-                },
-                rcr_reset: 0x8000, // [S]
-                t_program: T_PROGRAM,
-                t_erase: T_ERASE,
-                t_erase_small: 0,
-                t_suspend: 0,
-                master_per_tick: MASTER_PER_TICK,
-                order: CellOrder::Be,
-            },
-            base: FLASH_BASE,
-            size: DIE_BYTES as u32,
-            alias_base: if with_alias { ALIAS_BASE } else { 0 },
-            exec_ok: true,
-            widths: widths::ALL,
-            burst_at_reset,
-            image_bytes: K_IMAGE.len(),
-            // Distinct non-zero wait states show which table is installed; they claim nothing.
-            ws_async: [[3, 4], [5, 6]],
-            ws_burst: [[1, 1], [2, 2]],
-            ..NorAttachConfig::default()
-        };
         let image = Some(K_IMAGE.to_vec().into_boxed_slice());
-        let nor = NorAttach::new(cfg, image, &mut stores, die, NOR_DEV)?;
+        let nor = NorAttach::new(
+            attach_config(row, with_alias, burst_at_reset),
+            image,
+            &mut stores,
+            die,
+            NOR_DEV,
+        )?;
         let mut f = Fx {
             views,
             stores,

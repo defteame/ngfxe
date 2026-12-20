@@ -12,7 +12,7 @@ shares with the UPP.
 | `pll` | MCUPLL, DSPPLL and ACCPLL, one model, three instances | `upp.pll.<NAME>`, 80 each |
 | `sti`, `reset_latch`, `resetpath` | the window the reset routine polls, and the reset latch behind the CTSI | `upp.resetpath`, 127 |
 | `testif`, `stwire` | the test interface and the self-test wiring its lines reach | `upp.stwire`, 44 |
-| `uif` | two I/O ports with the keypad interrupt, the LCD's serial engine, the camera port; `uif::cbus`, the CBUS master to the UEM | `upp.uif`, 329; `upp.cbus`, 182 |
+| `uif` | two I/O ports with the keypad interrupt, the LCD's serial engine, the camera port; `uif::cbus`, the CBUS master to the UEM, in the UPP's form or WD2's | `upp.uif`, 329; `upp.cbus`, 182 |
 | `brain` | BRAIN, the memory interface with its two DMA channels | `upp.brain`, 772 |
 | `accif` | the accessory interface: the FBUS UART and the IrDA data path | `upp.accif`, 33,299 |
 | `simif` | the SIM UART | `upp.simif`, 137 |
@@ -51,5 +51,17 @@ TIKU's additions sit beside a block, never inside it: `ctsi::tiku` (nine MCU ban
 | `<agent>.ctsi.tiku` | 466 | banks 8 and 9, the two DSPs' masks, 199 window slots |
 | `<agent>.sti` | 58 | the 13 stores, the counts |
 | `<agent>.resetlatch` | 73 | the request, the last event, the reason, the counters |
+
+## WD2's revisions
+
+The same blocks in Nokia's UPP_WD2 die (the 7610), its 2G body at `0x0C150000`. WD2's revisions sit beside a block
+too: `uif::cbus`'s WD2 form, `dspmif::wd2` (the DSP's hold, read from the MCU's writes alone) and `testif::wd2` (a
+wider window, its connection-test lines at `+0x1A` and `+0x1C`, which it copies into the UPP's latches the self-test
+wiring reads).
+
+| Section | Bytes | Holds |
+|---|---|---|
+| `wd2.dspmif.mcu` | 26 | the MCU's last `R2` write, its writes, releases and holds |
+| `wd2.testif` | 30 | the fifteen latches |
 
 The SIM chain (CBUS → UEM → SIMIF → card) is tested in `ngfxe-node-upp`: this crate may not depend on a part crate.

@@ -1,0 +1,211 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! WD2's timers driven as the 7610's 4.0421.4 drives them: its boot's power-on wait and interrupt handler, its kernel's
+//! tick, busy-wait and software interrupt.
+
+use ngfxe_device_bench::{Bench, round_trip};
+use ngfxe_emu_bus::Device;
+use ngfxe_emu_core::{Ctx, NetId, ResetKind, Time, Timed};
+use ngfxe_ip_wd2::systimer::{
+    self, CLOCK_HZ, COUNT, ID, MODE, PERIOD, PRESCALER, STATE, STRIDE, SysTimerConfig, SysTimers, TIMERS,
+};
+
+/// The WD2 boards' master base: 2.34 GHz (the UPP line's).
+const MASTER_HZ: u64 = 2_340_000_000;
+/// The nets the bench's counters raise: 100 + n.
+const NET0: u16 = 100;
+
+fn block() -> SysTimers {
+    let clock = systimer::clock_on(MASTER_HZ).expect("the timers' clock on the master base");
+    let mut irq = [None; TIMERS];
+    for (n, i) in irq.iter_mut().enumerate() {
+        *i = Some(NetId(NET0 + n as u16));
+    }
+    SysTimers::new(&SysTimerConfig { clock, irq })
+}
+
+/// Master ticks of `n` counts (prescaler 0) from time zero: `ceil(n · 1440 / 19)`.
+fn ticks(n: u64) -> u64 {
+    (n * 1_440).div_ceil(19)
+}
+
+/// Timer `n`'s register `off`.
+const fn at(n: u32, off: u32) -> u32 {
+    n * STRIDE + off
+}
+
+#[test]
+fn the_clock_is_the_mcu_over_four() {
+    // 30.875 MHz on 2.34 GHz: 1,440/19 master ticks a count
+    assert_eq!(CLOCK_HZ * 4, 123_500_000);
+    assert_eq!(systimer::clock_on(MASTER_HZ).map(|d| d.ratio()), Some((1_440, 19)));
+    // the kernel's tick: 482,421 counts in 15,625 us to within a count
+    let counts = CLOCK_HZ * 15_625 / 1_000_000;
+    assert_eq!(counts, 482_421);
+}
+
+#[test]
+fn the_boot_power_on_wait_raises_after_its_count() {
+    let mut b = Bench::new("wd2");
+    let mut t = block();
+    // 0x3A04: MODE 2, PERIOD and COUNT 21,000,000, STATE 0
+    b.wr32(&mut t, at(0, MODE), 2);
+    b.wr32(&mut t, at(0, PERIOD), 21_000_000);
+    b.wr32(&mut t, at(0, COUNT), 21_000_000);
+    b.wr32(&mut t, at(0, STATE), 0);
+    assert_eq!(b.fab.raises(NET0), 0);
+    let due = t.next_due();
+    assert_eq!(due, Time(ticks(21_000_000)), "0.680 s on");
+    b.advance(&mut t, due.0 - 1);
+    assert_eq!((b.rd32(&mut t, at(0, STATE)), b.fab.raises(NET0)), (0, 0));
+    assert_eq!(b.rd32(&mut t, at(0, COUNT)), 1);
+    b.advance(&mut t, due.0);
+    assert_eq!(b.fab.raises(NET0), 1, "the request at the zero");
+    assert_eq!(b.rd32(&mut t, at(0, STATE)), 1);
+    assert_eq!(b.rd32(&mut t, at(0, COUNT)), 21_000_000, "reloaded");
+    // 0x3898, its handler: PERIOD 0, COUNT 0, STATE 1, MODE 0; the wait (0x3A6C) then reads STATE 1
+    b.wr32(&mut t, at(0, PERIOD), 0);
+    b.wr32(&mut t, at(0, COUNT), 0);
+    b.wr32(&mut t, at(0, STATE), 1);
+    b.wr32(&mut t, at(0, MODE), 0);
+    assert_eq!(b.rd32(&mut t, at(0, STATE)), 1);
+    assert_eq!(
+        b.fab.lowers(NET0),
+        0,
+        "the request still high: the handler disables it at the controller"
+    );
+    assert_eq!(t.next_due(), Time::NEVER, "stopped");
+    assert_eq!(t.t[0].zeros, 1);
+}
+
+#[test]
+fn the_kernel_tick_reloads_and_is_acknowledged_at_state() {
+    let mut b = Bench::new("wd2");
+    let mut t = block();
+    // 0x50319FF0 and 0x5031A02C: MODE 2, PERIOD the tick, COUNT the tick, STATE 0
+    b.wr32(&mut t, at(0, MODE), 2);
+    b.wr32(&mut t, at(0, PERIOD), 0x75C75);
+    b.wr32(&mut t, at(0, COUNT), 0x75C75);
+    b.wr32(&mut t, at(0, STATE), 0);
+    for k in 1..=3u64 {
+        let due = t.next_due();
+        assert_eq!(due, Time(ticks(k * 0x75C75)), "tick {k}");
+        b.advance(&mut t, due.0);
+        assert_eq!(b.fab.raises(NET0) as u64, k);
+        // the tick's handler (0x50319EE0): STATE 0
+        b.wr32(&mut t, at(0, STATE), 0);
+        assert_eq!(b.fab.lowers(NET0) as u64, k);
+    }
+    assert_eq!(t.t[0].zeros, 3);
+}
+
+#[test]
+fn the_kernel_busy_wait_runs_once() {
+    let mut b = Bench::new("wd2");
+    let mut t = block();
+    // 0x5031B800: Timer2, MODE 1, PRESCALER 0, COUNT n, then STATE polled
+    for (round, n) in [(1u64, 1_000u32), (2, 50)] {
+        b.wr32(&mut t, at(2, MODE), 1);
+        b.wr32(&mut t, at(2, PRESCALER), 0);
+        b.wr32(&mut t, at(2, STATE), 0);
+        let start = b.t;
+        b.wr32(&mut t, at(2, COUNT), n);
+        let due = t.next_due();
+        assert!(due.0 > start);
+        b.advance(&mut t, due.0);
+        assert_eq!(b.rd32(&mut t, at(2, STATE)), 1, "round {round}");
+        assert_eq!(b.rd32(&mut t, at(2, COUNT)), 0, "a single run stops at 0");
+        assert_eq!(t.next_due(), Time::NEVER);
+        assert_eq!(b.fab.raises(NET0 + 2) as u64, round);
+    }
+}
+
+/// The kernel's tick queue on Timer1 (`0x5031A37C`, `0x5031A428`): a single run started at `0x7FFFFFFF`, `STATE` 0,
+/// then `COUNT` written the first link's counts; 0, a wait of 0 ms, reaches its zero at once and raises its request,
+/// which the handler (`0x5031A3D8`) takes; a run reloaded from `PERIOD` and written 0 still waits a whole turn.
+#[test]
+fn a_single_run_written_zero_ends_at_once() {
+    let mut b = Bench::new("wd2");
+    let mut t = block();
+    b.wr32(&mut t, at(1, MODE), 1);
+    b.wr32(&mut t, at(1, COUNT), 0x7FFF_FFFF);
+    b.wr32(&mut t, at(1, STATE), 0);
+    assert_eq!(b.fab.raises(NET0 + 1), 0);
+    b.wr32(&mut t, at(1, COUNT), 0);
+    assert_eq!(t.next_due(), Time(b.t), "due at once");
+    b.advance(&mut t, b.t);
+    assert_eq!((b.fab.raises(NET0 + 1), b.rd32(&mut t, at(1, STATE))), (1, 1));
+    assert_eq!((b.rd32(&mut t, at(1, COUNT)), t.t[1].zeros), (0, 1));
+    assert_eq!(t.next_due(), Time::NEVER, "a single run stops at its end");
+    // the handler: STATE 1, then the queue empty: MODE 0
+    b.wr32(&mut t, at(1, STATE), 1);
+    b.wr32(&mut t, at(1, MODE), 0);
+    assert_eq!(b.fab.raises(NET0 + 1), 1);
+    // a reloading run written 0 keeps the whole turn
+    b.wr32(&mut t, at(5, MODE), 2);
+    b.wr32(&mut t, at(5, PERIOD), 100);
+    b.wr32(&mut t, at(5, COUNT), 0);
+    assert_eq!(t.t[5].zero_time(), Time(b.t + ticks(1 << 32)));
+}
+
+#[test]
+fn state_written_one_raises_a_software_request() {
+    let mut b = Bench::new("wd2");
+    let mut t = block();
+    // 0x5031A178: Timer4's STATE 1
+    b.wr32(&mut t, at(4, STATE), 1);
+    assert_eq!((b.fab.raises(NET0 + 4), b.rd32(&mut t, at(4, STATE))), (1, 1));
+    b.wr32(&mut t, at(4, STATE), 1);
+    assert_eq!(b.fab.raises(NET0 + 4), 1, "a level: no second raise");
+    b.wr32(&mut t, at(4, STATE), 0);
+    assert_eq!(b.fab.lowers(NET0 + 4), 1);
+}
+
+#[test]
+fn counts_are_32_bits_wide() {
+    let mut b = Bench::new("wd2");
+    let mut t = block();
+    b.wr32(&mut t, at(1, COUNT), 0x7FFF_FFFF);
+    assert_eq!(b.rd32(&mut t, at(1, COUNT)), 0x7FFF_FFFF);
+    b.wr32(&mut t, at(1, MODE), 1);
+    b.advance(&mut t, ticks(5));
+    assert_eq!(b.rd32(&mut t, at(1, COUNT)), 0x7FFF_FFFA);
+    // a running count of 0 reaches its zero a whole turn later
+    b.wr32(&mut t, at(3, MODE), 1);
+    assert_eq!(t.t[3].zero_time(), Time(b.t + ticks(1 << 32)));
+}
+
+#[test]
+fn id_and_period_read_back_and_other_offsets_are_unknown() {
+    let mut b = Bench::new("wd2");
+    let mut t = block();
+    b.wr32(&mut t, at(5, ID), 0x1234_5678);
+    b.wr32(&mut t, at(5, PERIOD), 0x1C2);
+    assert_eq!(
+        (b.rd32(&mut t, at(5, ID)), b.rd32(&mut t, at(5, PERIOD))),
+        (0x1234_5678, 0x1C2)
+    );
+    let (unk_r, unk_w, ..) = b.refused();
+    let _ = b.rd32(&mut t, at(0, 0x1C));
+    b.wr32(&mut t, at(6, MODE), 2);
+    let (r, w, ..) = b.refused();
+    assert_eq!((r - unk_r, w - unk_w), (1, 1));
+}
+
+#[test]
+fn the_block_round_trips_and_resets() {
+    let mut b = Bench::new("wd2");
+    let mut a = block();
+    let mut z = block();
+    b.wr32(&mut a, at(0, MODE), 2);
+    b.wr32(&mut a, at(0, PERIOD), 1_000);
+    b.wr32(&mut a, at(0, COUNT), 1_000);
+    b.advance(&mut a, ticks(1_500));
+    round_trip("wd2.timers", &mut a, &mut z);
+    assert_eq!(z.next_due(), a.next_due());
+    let mut cx = Ctx::new("wd2");
+    a.reset(ResetKind::PowerOn, &mut cx);
+    assert_eq!(a.next_due(), Time::NEVER);
+    assert!(a.t.iter().all(|c| c.mode == 0 && c.state == 0));
+    assert_eq!(a.t[0].zeros, 1, "the zeros' count survives");
+}

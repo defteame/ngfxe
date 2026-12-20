@@ -3,9 +3,9 @@
 //! UPP_WD2 parts (a sketch): the v3.2 die, and the NOR and SDRAM parts a UPP_WD2 board fits.
 //!
 //! Read on one product's parts list and two of its bulletins (the matrix row whose main ASIC is 4370943 / 4377001) and
-//! on `survey:tiku-wd2`, which measured seven cores across both die eras: the core per die, the MDI and its API RAM,
-//! where the DSP's program starts. The product's PWB NH4_055 lists D100 as v2.4 or v3.2 by two resistor straps; its
-//! HWID 8214 bulletin moves to v3.2.
+//! on `survey:tiku-wd2`, which measured seven cores across both die eras: the core test per build, the MDI and its API
+//! RAM, where the DSP's program starts. The product's PWB NH4_055 lists D100 as v2.4 or v3.2 by two resistor straps;
+//! its HWID 8214 bulletin moves to v3.2. The v3.2E die, measured on a unit, is `crate::wd2`'s.
 
 use ngfxe_desc::soc::wd2::Wd2RevFacts;
 use ngfxe_desc::{
@@ -31,9 +31,12 @@ const API_RAM: [DspWindow; 1] = [DspWindow {
 
 /// UPP_WD2 v3.2.
 ///
-/// Its ARM9 is an ARM926EJ-S \[D\]: only the builds for boards that can carry a v3.2 die test MIDR for part `0x926`;
-/// the v2.x-only builds load the TI925T's control value. Its core supply is 1.5 V (R264); another UPP_WD2 product's
-/// bulletin prints the reverse, against its own schematics.
+/// Its ARM9 is not measured. The builds for boards that can carry a v3.2 die test MIDR for part `0x926` (an
+/// ARM926EJ-S) and the v2.x-only builds do not, which once read as "v3.2 and v3.2E carry an ARM926EJ-S" \[D\]. The
+/// measured main id of a v3.2E unit refutes that reading: its boards' builds carry the same test, and the die is TI's
+/// TI915T \[C:hw\] (`crate::wd2::UPP_WD2_V3_2E`). So the test shows what a build allows for, not the die's core; the
+/// v3.2E's core is chosen for v3.2 \[S\], the ARM926EJ-S the other candidate. Its core supply is 1.5 V (R264); another
+/// UPP_WD2 product's bulletin prints the reverse, against its own schematics.
 pub static UPP_WD2_V3_2: SiliconRev = SiliconRev {
     id: "upp-wd2-v3.2",
     title: "UPP_WD2 v3.2 (F751748A; 4377001)",
@@ -50,22 +53,40 @@ pub static UPP_WD2_V3_2: SiliconRev = SiliconRev {
     process: Fact::Unknown("the parts list row prints no process"),
     package: Fact::c("UBGA240", "prior:work (every UPP_WD2 die is UBGA240)"),
     cores: &[CoreFacts {
-        kind: Fact::d(
-            CoreKind::Arm926ejs,
-            "survey:tiku-wd2: the boot code tests the MIDR's part field for 0x926 (twice, before and \
-             after the MMU) and loads the ARM926EJ-S's or the TI925T's control value -- in every build made for a \
-             board that can carry a v3.2 die, and in none of the v2.x-only builds, which read no MIDR and load the \
-             TI925T's, on seven cores [C]; so v3.2 and v3.2E carry an ARM926EJ-S (ARMv5TEJ) and the v2.x dies a TI925T \
-             (ARMv4T) [D]; prior:work (the two MIDR paths). A unit's MIDR would confirm it",
-        ),
+        kind: Fact::Candidates {
+            values: &[
+                (
+                    CoreKind::Ti915t,
+                    Ev::s(concat!(
+                        "survey:tiku-wd2: the boot code tests the MIDR's part field for 0x926 (twice, before and \
+                         after the MMU) and loads the ARM926EJ-S's or the TI925T's control value -- in every build made \
+                         for a board that can carry a v3.2 die, and in none of the v2.x-only builds, on seven cores [C]; ",
+                        wd2_unit!(
+                            "(the main id of a v3.2E unit, read whole: TI's part 0x915, ARMv4T) [C:hw]: a die whose ",
+                            "boards' builds carry the same test is a TI915T, so the test does not show a die's core; ",
+                            "v3.2's core is not measured, and v3.2E's, the same design's later revision, is chosen [S]"
+                        )
+                    )),
+                ),
+                (
+                    CoreKind::Arm926ejs,
+                    Ev::s(
+                        "survey:tiku-wd2: the builds made for boards that can carry a v3.2 die allow for an ARM926EJ-S \
+                         (part 0x926) and load its control value only for it [C]; prior:work (the two MIDR paths); \
+                         that a v3.2 die carries one is not measured [S]",
+                    ),
+                ),
+            ],
+            chosen: 0,
+        },
         endian: Fact::s(
             Endian::Le,
             "design:cores: the byte order the sketch's former core variant (ARM926EJ-S, LE) carried [S]",
         ),
         ids: CoreIds::Cp15 {
             midr: Fact::Unknown(
-                "the boot code tests the part field (0x926) on one path; the whole register is read nowhere, and a \
-                 fact holds the whole register (prior:work)",
+                "the boot code tests the part field (0x926) on one path; no v3.2 unit's register is read, and a fact \
+                 holds the whole register (prior:work); a v3.2E unit's reads 0x54029152, which is that die's",
             ),
             ctr: Fact::Unknown(
                 "the kernel reads the cache type register for its set/way loops (survey:tiku-wd2), but its value \
@@ -158,6 +179,8 @@ pub static UPP_WD2_V3_2: SiliconRev = SiliconRev {
             ],
             chosen: 0,
         },
+        testif_lines: Fact::Unknown("no image of a v3.2 product's self-tests is read"),
+        genio_float_level: Fact::Unknown("no image of a v3.2 product's self-tests is read"),
     }),
 };
 

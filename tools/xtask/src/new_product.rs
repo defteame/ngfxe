@@ -222,18 +222,18 @@ pub(crate) fn board_ids(designator: &str, hwids: &[String]) -> Vec<String> {
     }
 }
 
-/// One `--build` to write: its id, its version, its key and its DSP programs.
+/// One `--build` to write: its id, its version (in its identity form), its key and its DSP programs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct NewBuild {
     pub(crate) id: String,
-    pub(crate) major: u16,
-    pub(crate) minor: u16,
+    pub(crate) version: ngfxe_desc::SwVersion,
     pub(crate) key: String,
     pub(crate) dsp: Vec<(String, i64, String)>,
 }
 
-/// The builds `--build` names, each the folder's one row of that version, their ids by the identity form's grammar
-/// (`MM.mm`) and the collision rule, after the builds the product lists already (`listed`).
+/// The builds `--build` names, each the folder's one row of that version, read in either identity form (`MM.mm`, or
+/// the dotted form a WD2 core's `sw.txt` spells: `ngfxe_catalogue::catalogue::version_spelled`), their ids by the
+/// form's grammar and the collision rule, after the builds the product lists already (`listed`).
 ///
 /// # Errors
 /// A version the folder lists no build of, or two builds of (a build named by its version names one build), or one the
@@ -244,13 +244,15 @@ pub(crate) fn new_builds(
     listed: &[(Option<String>, String)],
 ) -> Result<Vec<NewBuild>> {
     let mut picked = Vec::new();
+    let spelled = ngfxe_catalogue::catalogue::version_spelled;
     for v in versions {
-        let want = ngfxe_desc::SwVersion::parse_major_minor(v)
-            .with_context(|| format!("--build {v}: not a version of the `MM.mm` form"))?;
+        let Some(want) = spelled(v) else {
+            bail!("--build {v}: not a version of the `MM.mm` form or the dotted form");
+        };
         let rows: Vec<&FolderBuild> = f
             .builds
             .iter()
-            .filter(|b| b.version.as_deref().and_then(ngfxe_desc::SwVersion::parse_major_minor) == Some(want))
+            .filter(|b| b.version.as_deref().and_then(spelled) == Some(want))
             .collect();
         match rows.as_slice() {
             [one] if listed.iter().any(|(_, k)| *k == one.key) => {
@@ -280,15 +282,11 @@ pub(crate) fn new_builds(
     Ok(picked
         .into_iter()
         .zip(ids)
-        .map(|((sw, b), id)| {
-            let ngfxe_desc::SwVersion::MajorMinor { major, minor } = sw;
-            NewBuild {
-                id,
-                major,
-                minor,
-                key: b.key.clone(),
-                dsp: b.dsp.clone(),
-            }
+        .map(|((version, b), id)| NewBuild {
+            id,
+            version,
+            key: b.key.clone(),
+            dsp: b.dsp.clone(),
         })
         .collect())
 }

@@ -848,8 +848,7 @@ impl Walker<'_> {
         let insn = self.fetch(pc)?;
         let mut end = pc.wrapping_add(u32::from(insn.len));
         let second = self
-            .flash
-            .code_xip(end)
+            .code(end)
             .map(decode)
             .filter(|i| i.parallel() && i.known().is_some());
         let flow = match second {
@@ -884,7 +883,7 @@ impl Walker<'_> {
                 Some(after)
             }
             Flow::Call(t) => {
-                let followable = frames.len() < self.limits.depth && self.flash.code_xip(t).is_some();
+                let followable = frames.len() < self.limits.depth && self.code(t).is_some();
                 if followable {
                     frames.push(Frame {
                         ret: end,
@@ -909,6 +908,35 @@ impl Walker<'_> {
         })
     }
 
+    /// The code at program byte `pc` as the DSP runs it: the flash's (in place, or the block the MCU copied), else, where
+    /// the place follows them, a section the handler copied from the flash window before.
+    fn code(&self, pc: u32) -> Option<&[u8]> {
+        if let Some(c) = self.flash.code_xip(pc) {
+            return Some(c);
+        }
+        if !self.flash.place().follow_copies {
+            return None;
+        }
+        self.events.iter().rev().find_map(|e| match *e {
+            Ev::Copy {
+                src,
+                dst,
+                words,
+                io: false,
+                ..
+            } => {
+                let word = (pc >> 1).checked_sub(dst).filter(|&w| w < words)?;
+                let off = (word << 1) | (pc & 1);
+                let left = (words << 1).checked_sub(off)?;
+                let from = self.flash.place().flash_of_word(src)?;
+                self.flash
+                    .at_flash(from.wrapping_add(off))
+                    .map(|b| b.get(..left as usize).unwrap_or(b))
+            }
+            _ => None,
+        })
+    }
+
     fn tick(&mut self) -> R<()> {
         self.steps = self.steps.saturating_add(1);
         if self.steps > self.limits.steps {
@@ -919,7 +947,7 @@ impl Walker<'_> {
     }
 
     fn fetch(&self, pc: u32) -> R<Insn> {
-        let code = self.flash.code_xip(pc).ok_or(BootError::NotInFlash(pc))?;
+        let code = self.code(pc).ok_or(BootError::NotInFlash(pc))?;
         let insn = decode(code);
         match insn.form {
             ngfxe_isa_c55x::Form::Known(_) => Ok(insn),
@@ -1003,6 +1031,9 @@ fn assemble(flash: &Flash<'_>, handler: u32, terminal: u32, steps: u32, events: 
     let mut sections: Vec<Section> = Vec::new();
     let mut copy_table: Option<u32> = None;
     let mut copy_pc: Option<u32> = None;
+    // the last record's source word's table address, for a record another routine copies (a walk that follows copies)
+    let mut last_record: Option<u32> = None;
+    let follows = flash.place().follow_copies;
     let mut cinit: Option<Cinit> = None;
     let mut boot_calls: Vec<u32> = Vec::new();
     let mut own_list: Option<u32> = None;
@@ -1064,13 +1095,22 @@ fn assemble(flash: &Flash<'_>, handler: u32, terminal: u32, steps: u32, events: 
             } => {
                 let last3: Vec<_> = reads.iter().rev().take(3).copied().collect();
                 let all_dbl = last3.len() == 3 && last3.iter().all(|r| r.2);
-                if all_dbl && copy_pc.is_none_or(|p| p == pc) {
+                // a record the table's loop hands to a routine of its own in a section it copied first: its three reads
+                // the table's next record's (a walk that follows copies; on WD2 the third record's copy runs in the
+                // internal RAM the second record filled)
+                let next_record = follows
+                    && last3
+                        .get(2)
+                        .zip(last_record)
+                        .is_some_and(|(r, at)| r.1 == at.wrapping_add(6));
+                if all_dbl && (copy_pc.is_none_or(|p| p == pc) || next_record) {
                     // (len, dst, src) in reverse order of reading
                     let (Some(len), Some(d), Some(s)) = (last3.first(), last3.get(1), last3.get(2)) else {
                         return Err(BootError::NoCopyTable);
                     };
-                    copy_pc = Some(pc);
+                    copy_pc.get_or_insert(pc);
                     copy_table.get_or_insert(s.1);
+                    last_record = Some(s.1);
                     let index = sections.len();
                     let rec = Section {
                         src: s.3,
@@ -1184,7 +1224,7 @@ fn sections_pad_at(s: &Section) -> Option<u32> {
 /// Refuses records that cannot be right: an empty one, a source outside the flash executed in place, a destination
 /// inside the flash window but for the top bank ([`TOP_BANK`]), an odd address, or two destinations that overlap.
 fn check_sections(flash: &Flash<'_>, sections: &[Section]) -> Result<(), BootError> {
-    let (lo, hi) = flash.region().program();
+    let (lo, hi) = flash.program();
     for (index, s) in sections.iter().enumerate() {
         let bad = |why| Err(BootError::Record { index, why });
         if s.len == 0 {
@@ -1197,7 +1237,7 @@ fn check_sections(flash: &Flash<'_>, sections: &[Section]) -> Result<(), BootErr
         if s.src < lo || src_end.is_none_or(|e| e > hi) {
             return bad("the source lies outside the DSP region");
         }
-        if s.dst >= super::PROGRAM_BASE && !in_top_bank(s) {
+        if s.dst >= flash.place().program && !in_top_bank(s) {
             return bad("the destination lies in the flash window");
         }
         let end = s.dst.saturating_add(s.len);

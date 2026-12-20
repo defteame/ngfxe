@@ -9,7 +9,7 @@ use ngfxe_device_bench::{Bench, round_trip, round_trip_bytes};
 use ngfxe_emu_core::Effects;
 use ngfxe_ip_upp::fixture;
 use ngfxe_ip_upp::pup::{self, LINES, MODE_EDGES, MODE_FALL, Pup, PupPorts};
-use ngfxe_ip_upp::uif::cbus::{self, CbusConfig};
+use ngfxe_ip_upp::uif::cbus::{self, CbusConfig, CbusForm};
 use ngfxe_ip_upp::uif::{self, Uif, UifConfig, UifLines, UifPorts};
 use support::bench;
 
@@ -240,6 +240,7 @@ fn new_uif() -> Uif {
             cb: fixture::wiring::CB_CBUS,
             inst_id: 0,
             bit_ticks: 4,
+            form: CbusForm::Upp,
         },
         kbd_irq: fixture::wiring::UIF_KBD,
         cam_irq: fixture::wiring::UIF_CAM,

@@ -318,11 +318,13 @@ pub struct Support {
     pub forms: Vec<FormSupport>,
 }
 
-/// A version for people in the `MM.mm` form, as the factory's recipes and the bulletins spell it: `04.08`.
+/// A version for people: in the `MM.mm` form as the factory's recipes and the bulletins spell it (`04.08`), in the
+/// dotted form whole, as `sw.txt` spells it and its build id holds it (`4.0421.4`, `7.0642.0ch`).
 #[must_use]
 pub fn version_text(v: SwVersion) -> String {
     match v {
         SwVersion::MajorMinor { major, minor } => format!("{major:02}.{minor:02}"),
+        SwVersion::Dotted { .. } => format!("{}", v.id_fragment()),
     }
 }
 

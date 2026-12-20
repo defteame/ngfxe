@@ -488,10 +488,11 @@ impl Pup {
     }
 
     /// A command register over a latch. The MBUS command starts on bit 15; until transfer timing is modelled, it is
-    /// complete at readback, and it turns both enables off and clears SR's cases. Bits 12 and 11 turn the receive and
-    /// transmit enables on and bits 4 and 3 off; bits 12 and 11 read them \[D: the driver turns receiving on and
-    /// transmitting off with two writes, 0x1000 then 8 (`0x012C8FE2`, `0x012C8FE6`), and its interrupt tests bits 12
-    /// and 11 as the enables\]. The other bits are latches (bit 9: pin-direct mode).
+    /// complete at readback, and it turns both enables off and clears SR's cases (the 7610's driver sets the rate,
+    /// writes the bit and waits until it reads clear \[C:fw: 4.0421.4, `0x52998A76`-`0x52998A90`\]). Bits 12 and 11
+    /// turn the receive and transmit enables on and bits 4 and 3 off; bits 12 and 11 read them \[D: the driver turns
+    /// receiving on and transmitting off with two writes, 0x1000 then 8 (`0x012C8FE2`, `0x012C8FE6`), and its interrupt
+    /// tests bits 12 and 11 as the enables\]. The other bits are latches (bit 9: pin-direct mode).
     fn wr_mcr2(&mut self, _: &Access, _: &mut Effects, v: u32) {
         use mbus::{CR2_COMMAND, CR2_RX_OFF, CR2_RX_ON, CR2_TX_OFF, CR2_TX_ON};
         let v = v as u16;

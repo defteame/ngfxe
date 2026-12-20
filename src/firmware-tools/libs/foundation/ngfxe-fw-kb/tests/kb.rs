@@ -286,7 +286,12 @@ fn cipher_profiles_dispatch_on_c2_and_c3() {
     assert_eq!(w.profile.roles, &[RegionRole::IsaWindow]);
     assert!(
         !w.profile.oracles.contains(&Oracle::WindowSum),
-        "a WD2 window stores no checksum: never Supported"
+        "a WD2 window stores no checksum"
+    );
+    assert_eq!(
+        w.profile.oracles.first(),
+        Some(&Oracle::RomDigest),
+        "Nokia's ROM digests first: what makes a WD2 decrypt Supported"
     );
     // BB5 is signed plaintext: no profile; a pair across families is not served
     assert!(ciphers::serving(b"BB5", b"BB5 ALGORITHM").is_none());

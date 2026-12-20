@@ -1,0 +1,1176 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! [`Wd2Builder`], the WD2 node's builder: the MCU side's machine from the board's facts and the laid boot slot.
+//!
+//! The core is the die's TI915T (`Arm<Ti915tLe>`: its main id and cache type, a two-instruction regime lag) at the
+//! reset vector; each NOR bank is a die of `ngfxe-part-mem`'s model over its part of the boot slot; the SDRAM and the
+//! on-chip RAM are memories; the SoC table's rows are answered as [`crate::answer`] says. In LLE mode the DSP's views are
+//! built over the stores ([`crate::dsp_views`]) and its agent beside them ([`crate::dsp`]); without it the DSP is held.
+
+use alloc::boxed::Box;
+use alloc::format;
+use alloc::string::{String, ToString};
+use alloc::vec::Vec;
+
+use ngfxe_cpu_arm::{Arm, Ti915tLe};
+use ngfxe_desc::companion::uem::{StatusBits, UemSetup};
+use ngfxe_desc::soc::wd2::{Wd2Bank, Wd2Point};
+use ngfxe_desc::{
+    Attach, CompanionFacts, CompanionSetup, DspBody, DspWindow, Endpoint, Fact, FactValue, Fitment, KeyWire, LinkKind,
+    NetRole, NorDie, PartRef, PllFormula, PmicInput, ResolvedNode, SocFacts,
+};
+use ngfxe_emu_bus::{Backing, Bus, DecodeGeometry, Le, Order, Region, View, kind, widths};
+use ngfxe_emu_core::build::{Accel, LaidMedia, NodeBuildOptions, NodeRefusal};
+use ngfxe_emu_core::lle;
+use ngfxe_emu_core::{
+    AddrSpace, AgentId, AgentInfo, ClockDomain, Ctx, FaultPolicy, GateReasons, Processor, ResetKind, ViewId,
+};
+use ngfxe_emu_instruments::isa::IsaTap;
+use ngfxe_ip_tiku::tc::Tc;
+use ngfxe_ip_upp::accif::Accif;
+use ngfxe_ip_upp::ctsi::Ctsi;
+use ngfxe_ip_upp::dspmif::{DspMif, DspMifConfig, DspMifLleConfig, R1Rule};
+use ngfxe_ip_upp::lead3mmi::Lead3Mmi;
+use ngfxe_ip_upp::pll::{Pll, PllLleConfig};
+use ngfxe_ip_upp::simif::Simif;
+use ngfxe_ip_upp::sti::Sti;
+use ngfxe_ip_upp::stwire::{PinWiring, PwCond, PwLine, PwLoop, PwNet, StWire};
+use ngfxe_ip_upp::testif::wd2::TestIfWd2;
+use ngfxe_ip_upp::uif::Uif;
+use ngfxe_ip_upp::uif::cbus::Cbus;
+use ngfxe_ip_wd2::ccp::Ccp;
+use ngfxe_ip_wd2::dif::Dif;
+use ngfxe_ip_wd2::gpio::Gpio;
+use ngfxe_ip_wd2::mmc::Mmc;
+use ngfxe_ip_wd2::sysctl::SysCtl;
+use ngfxe_ip_wd2::sysicv::SysIcv;
+use ngfxe_ip_wd2::systimer::SysTimers;
+use ngfxe_part_mem::nor::geometry::NOR_MAX_REGIONS;
+use ngfxe_part_mem::nor::{
+    CellOrder, NorAttach, NorAttachConfig, NorConfig, NorGeometry, NorJedec, NorRegion, NorTiming,
+};
+use ngfxe_part_mem::sdram::Sdram;
+use ngfxe_part_power::{Zocus, ZocusConfig};
+use ngfxe_part_trace::Osmo;
+use ngfxe_pmic_uem::Backend;
+use ngfxe_pmic_uem::{BoardLevels, Uem};
+
+use crate::answer::{Answer, answer};
+use crate::board::{BoardFacts, RamWindow, board_facts, package};
+use crate::catchall::CatchAll;
+use crate::codec::Sound;
+use crate::config::Wd2Options;
+use crate::devs::{ChipReset, Devs, nor_id};
+use crate::fabric::{Fab, TPS};
+use crate::gauge::GaugeIrq;
+use crate::map::BLOCKS;
+use crate::node::Wd2Node;
+use crate::outputs::Lights;
+use crate::panel::PanelOnDif;
+use crate::{TIME_BASE, wiring};
+
+/// The view's capacities: the table's rows, the NOR dies and the memories, over the first 256 MiB.
+const VIEW_GEOMETRY: DecodeGeometry = match DecodeGeometry::new(BLOCKS.len() + 8, 0x1000_0000) {
+    Some(g) => g,
+    None => panic!("the view's capacities are within the bus's ceilings"),
+};
+
+fn err(what: impl Into<String>) -> NodeRefusal {
+    NodeRefusal(what.into())
+}
+
+/// A fact the machine needs, or a refusal with its reason ([`Fact::require`]).
+fn need<T: FactValue>(f: &Fact<T>, what: &'static str) -> Result<T, NodeRefusal> {
+    f.require(what).map_err(|m| err(m.to_string()))
+}
+
+/// The NOR die at each flash bank, by base.
+fn nor_dies(n: &ResolvedNode) -> Result<Vec<(u32, &'static NorDie)>, NodeRefusal> {
+    let mut dies = Vec::new();
+    for part in n.node.parts.iter().copied() {
+        for a in part.attach {
+            if let Attach::Wd2(Wd2Point::FlashBank { base }) = a {
+                let base = need(base, "a flash bank's base")?;
+                let at = format!("the flash bank at 0x{base:08X}");
+                let die = package(part, &at)?
+                    .nor
+                    .ok_or_else(|| err(format!("{at}: the package there carries no NOR die")))?;
+                dies.push((base, die));
+            }
+        }
+    }
+    Ok(dies)
+}
+
+/// The NOR model's configuration of `die` at `base`, its cells laid little-endian (the core's bus).
+fn nor_config(base: u32, die: &NorDie) -> Result<NorAttachConfig, NodeRefusal> {
+    let g = die.geometry;
+    let regions = need(&g.regions, "a NOR die's sector map")?;
+    if regions.len() > NOR_MAX_REGIONS {
+        return Err(err(format!(
+            "a NOR die's sector map: {} regions, and the NOR model holds {NOR_MAX_REGIONS}",
+            regions.len()
+        )));
+    }
+    let mut table = [NorRegion::default(); NOR_MAX_REGIONS];
+    for (slot, r) in table.iter_mut().zip(regions) {
+        *slot = NorRegion {
+            first_off: r.first_off,
+            sector_bytes: r.sector_bytes,
+            count: r.count,
+        };
+    }
+    let total = need(&g.total_bytes, "a NOR die's size")?;
+    let bank = need(&g.bank_bytes, "a NOR die's bank size")?;
+    let j = need(&die.jedec, "a NOR die's id")?;
+    let t = die.timing;
+    let timing = NorTiming {
+        basis: die.title,
+        program_ns: need(&t.program_ns, "a NOR die's word program time")?,
+        erase_us: need(&t.erase_us, "a NOR die's sector erase time")?,
+        erase_small_us: need(&t.erase_small_us, "a NOR die's parameter-sector erase time")?,
+        suspend_ns: need(&t.suspend_ns, "a NOR die's erase-suspend latency")?,
+    };
+    let mut nor = NorConfig {
+        name: "nor",
+        geom: NorGeometry::new(g.title, &table[..regions.len()], total, bank),
+        jedec: NorJedec {
+            mfr: j.mfr,
+            dev: j.dev,
+            ext: j.ext,
+        },
+        master_per_tick: TPS,
+        order: CellOrder::Le,
+        ..NorConfig::default()
+    };
+    nor.set_ticks(NorTiming::ticks(Some(&timing), TIME_BASE.step_hz()));
+    Ok(NorAttachConfig {
+        nor,
+        cmdset_explicit: false,
+        base,
+        size: total,
+        alias_base: 0,
+        exec_ok: true,
+        widths: 0,
+        region_name: Some("flash"),
+        alias_name: None,
+        // no fold in either of its modes (`crate::FOLD_WS`)
+        ws_async: crate::FOLD_WS,
+        ws_burst: crate::FOLD_WS,
+        burst_at_reset: false,
+        image_bytes: total as usize,
+    })
+}
+
+/// The die's one DSP's API RAM as the descriptor gives it: its MCU and DSP addresses and its bytes, which must be the
+/// SoC table's `API` row.
+pub(crate) fn api_ram(n: &ResolvedNode) -> Result<DspWindow, NodeRefusal> {
+    let d = n
+        .silicon()
+        .dsps
+        .first()
+        .ok_or_else(|| err("the die names no DSP (the WD2 node runs one)"))?;
+    let DspBody::Lead3Megacell(m) = &d.body else {
+        return Err(err(format!("DSP {}'s megacell is not read", d.id)));
+    };
+    let w = need(&m.api_ram, "the DSP's API RAM")?
+        .first()
+        .copied()
+        .ok_or_else(|| err("the DSP's API RAM: no window"))?;
+    let row = BLOCKS
+        .iter()
+        .find(|b| answer(b) == Answer::Api)
+        .and_then(|b| b.span())
+        .ok_or_else(|| err("the table has no API RAM"))?;
+    if (w.mcu, w.bytes) != (row.base, row.size) {
+        return Err(err(format!(
+            "the DSP's API RAM: the descriptor's 0x{:08X} + 0x{:X}, the table's 0x{:08X} + 0x{:X}",
+            w.mcu, w.bytes, row.base, row.size
+        )));
+    }
+    Ok(w)
+}
+
+/// DSPPLL's reference as the DSP's clock formula gives it (LLE mode's DSP side of the PLL).
+fn dsp_pll_ref(n: &ResolvedNode) -> Result<u32, NodeRefusal> {
+    let d = n
+        .silicon()
+        .dsps
+        .first()
+        .ok_or_else(|| err("the die names no DSP (the WD2 node runs one)"))?;
+    let PllFormula::RefTimesMultOverDivPlusOne { ref_hz } = need(&d.pll, "the DSP's clock formula")?;
+    Ok(ref_hz)
+}
+
+/// The board's RF die on the RF control bus, where it fits one: `ngfxe-part-rf`'s Helgo, its version the part's.
+fn rf_die(n: &ResolvedNode) -> Result<Option<ngfxe_part_rf::RfDie>, NodeRefusal> {
+    let Some(part) = n.node.parts.iter().copied().find(|p| {
+        p.attach
+            .iter()
+            .any(|a| matches!(a, Attach::Wd2(Wd2Point::RfBus { .. })))
+    }) else {
+        return Ok(None);
+    };
+    let fitted = match part.fit {
+        Fitment::NotFitted => return Ok(None),
+        fit => fit
+            .default_part()
+            .ok_or_else(|| err("the RF die: the fitment's default names none of its alternatives"))?,
+    };
+    let PartRef::Rf(rf) = fitted else {
+        return Err(err("the part on the RF control bus is not an RF die"));
+    };
+    let model = need(&rf.model, "the RF die's model")?;
+    let version = need(&rf.version, "the RF die's version field")?;
+    ngfxe_part_rf::RfDie::of(model.0, version)
+        .filter(|d| d.helgo().is_some())
+        .map(Some)
+        .ok_or_else(|| err(format!("no RF die model {:?} in this build", model.0)))
+}
+
+/// The die's id as DSPMIF answers it (the descriptor's chosen value).
+fn asic_id(n: &ResolvedNode) -> Result<u16, NodeRefusal> {
+    let SocFacts::Wd2(f) = n.silicon().facts else {
+        return Err(err("the die's facts are not a WD2 die's"));
+    };
+    need(&f.asic_id, "the die's id")
+}
+
+/// The power chip's setup on the board.
+fn companion_setup(n: &ResolvedNode) -> Result<&'static UemSetup, NodeRefusal> {
+    let c = n.node.companion().ok_or_else(|| err("the node names no companion"))?;
+    let CompanionSetup::Uem(setup) = c.setup else {
+        return Err(err("the board records no setup of its companion"));
+    };
+    Ok(setup)
+}
+
+/// The companion's model and the board's A/D readings (as TIKU's node reads them).
+fn companion(n: &ResolvedNode) -> Result<(Backend, Vec<(u8, u16)>), NodeRefusal> {
+    let c = n.node.companion().ok_or_else(|| err("the node names no companion"))?;
+    let CompanionFacts::Uem(_) = c.part.facts else {
+        return Err(err("the node's companion is no UEM"));
+    };
+    let model = need(&c.part.model, "the companion's model")?;
+    let backend = Backend::from_model_key(model.0)
+        .ok_or_else(|| err(format!("no power chip model {:?} in this build", model.0)))?;
+    let setup = companion_setup(n)?;
+    Ok((backend, setup.adc.iter().map(|r| (r.channel, r.value)).collect()))
+}
+
+/// What the board puts on the power chip's A/D inputs: `adc`, its readings with nothing plugged in, and the levels of a
+/// charger where one of its keys holds the charger, of a headset where one holds the headset or its button. The levels
+/// of a plug no key holds stay 0, the model's word for not given: its readings stay as `adc` or the model has them.
+fn board_levels<'a>(n: &ResolvedNode, adc: &'a [(u8, u16)]) -> Result<BoardLevels<'a>, NodeRefusal> {
+    let mut levels = BoardLevels {
+        adc,
+        ..BoardLevels::default()
+    };
+    let holds = |input: PmicInput| n.key_wires().any(|(_, w)| w == KeyWire::Pmic(input));
+    if holds(PmicInput::Charger) {
+        let c = &companion_setup(n)?.charger;
+        levels.vchar_in = need(&c.vchar_in, "VCHAR with a charger in")?;
+        levels.vchar_out = need(&c.vchar_out, "VCHAR with no charger")?;
+        levels.ichar_on = need(&c.ichar_on, "ICHAR with the charge switch closed")?;
+        levels.ichar_off = need(&c.ichar_off, "ICHAR with the charge switch open")?;
+    }
+    if holds(PmicInput::Headset) || holds(PmicInput::Hook) {
+        let h = &companion_setup(n)?.headset;
+        levels.detect_in = need(&h.detect_in, "the accessory line with a headset in")?;
+        levels.detect_out = need(&h.detect_out, "the accessory line with nothing plugged in")?;
+        levels.hook_open = need(&h.hook_open, "the button's line with nothing plugged in")?;
+        levels.hook_up = need(&h.hook_up, "the button's line with the button up")?;
+        levels.hook_down = need(&h.hook_down, "the button's line with the button down")?;
+    }
+    Ok(levels)
+}
+
+/// The camera module on its pins, where the board fits one and the run one (`--camera none` fits none), with the run's
+/// scene in front of it.
+fn camera(n: &ResolvedNode, scene: Option<&ngfxe_part_camera::Scene>) -> Result<crate::camera::Fitted, NodeRefusal> {
+    let mut found = None;
+    for part in n.node.parts.iter().copied() {
+        for a in part.attach {
+            if let Attach::Wd2(Wd2Point::Ccp { i2c, enable, .. }) = a {
+                if found.is_some() {
+                    return Err(err("two parts attach at the camera port, and the WD2 node models one"));
+                }
+                found = Some((part, i2c, enable));
+            }
+        }
+    }
+    let Some((part, i2c, enable)) = found else {
+        return Ok(None);
+    };
+    let fitted = match part.fit {
+        Fitment::NotFitted => return Ok(None),
+        fit => fit
+            .default_part()
+            .ok_or_else(|| err("the camera port: the fitment's default names none of its alternatives"))?,
+    };
+    let PartRef::CameraModule(module) = fitted else {
+        return Err(err("the part on the camera port is not a camera module"));
+    };
+    let sensor = need(&module.sensor, "the camera module's sensor")?;
+    if sensor != ngfxe_part_camera::tsb_mx::NAME {
+        return Err(err(format!("no camera sensor {sensor:?} in this build")));
+    }
+    let [scl, sda] = need(i2c, "the camera's bus")?;
+    let enable = need(enable, "the camera module's enable")?;
+    if scl.bank != Wd2Bank::Genio || sda.bank != Wd2Bank::Genio || enable.bank != Wd2Bank::Gpio {
+        return Err(err(
+            "the camera's bus or enable is on a bank this node does not wire it from",
+        ));
+    }
+    let pins = [u32::from(scl.line), u32::from(sda.line)];
+    Ok(scene.map(|s| Box::new(crate::camera::CameraPins::new(pins, u32::from(enable.line), s.clone()))))
+}
+
+/// The current gauge at its CBUS device, where the board fits one: ZOCUS's register file, its identity as the board
+/// gives it; and its interrupt where the board wires the pin ([`crate::gauge`]), on a GPIO line with interrupt sources.
+pub(crate) fn zocus(n: &ResolvedNode) -> Result<Option<(Zocus, Option<GaugeIrq>)>, NodeRefusal> {
+    let mut found = None;
+    for part in n.node.parts.iter().copied() {
+        for a in part.attach {
+            if let Attach::Wd2(Wd2Point::Cbus { device, id, interrupt }) = a {
+                if found.is_some() {
+                    return Err(err(
+                        "two parts attach at the CBUS's target point, and the WD2 node models one",
+                    ));
+                }
+                found = Some((part, device, id, interrupt));
+            }
+        }
+    }
+    let Some((part, device, id, interrupt)) = found else {
+        return Ok(None);
+    };
+    let fitted = match part.fit {
+        Fitment::NotFitted => return Ok(None),
+        fit => fit
+            .default_part()
+            .ok_or_else(|| err("the current gauge: the fitment's default names none of its alternatives"))?,
+    };
+    let PartRef::CurrentGauge(g) = fitted else {
+        return Err(err("the part on the CBUS is not a current gauge"));
+    };
+    let model = need(&g.model, "the current gauge's model")?;
+    if model.0 != ngfxe_part_power::zocus::MODEL_KEY {
+        return Err(err(format!("no current gauge model {:?} in this build", model.0)));
+    }
+    let line = match interrupt {
+        None => None,
+        Some(pin) => {
+            let pin = need(pin, "the current gauge's interrupt pin")?;
+            if pin.bank != Wd2Bank::Gpio || pin.line >= crate::keys::GPIO_IRQ_LINES {
+                return Err(err(
+                    "the current gauge's interrupt is on a pin without interrupt sources on the node",
+                ));
+            }
+            Some(pin.line)
+        }
+    };
+    let gauge = Zocus::build(&ZocusConfig {
+        device: need(device, "the current gauge's CBUS device")?,
+        id: need(id, "what the current gauge's identity reads on the board")?,
+        interrupt: line.is_some(),
+    });
+    Ok(Some((gauge, line.map(GaugeIrq::new))))
+}
+
+/// The power-up loop tests' wiring (the UPP's `ngfxe_ip_upp::stwire`) from the die's connection-test lines, the node's
+/// nets to its UEME, the UEME's loops and the backup cell's status bits, as TIKU's node makes it. `None` where the board
+/// has no net; refused where two nets carry one MBUS line.
+fn stwire(n: &ResolvedNode) -> Result<Option<(PinWiring, StatusBits)>, NodeRefusal> {
+    let mut net = Vec::new();
+    let (mut mbus_tx, mut mbus_rx) = (None, None);
+    for l in n.node.links {
+        let LinkKind::Net(role) = l.kind else { continue };
+        let (Endpoint::Soc(upp_pin), Endpoint::Companion(0, peer_pin)) = (l.a, l.b) else {
+            return Err(err(
+                "a self-test net that does not join a pin of the die to its companion's",
+            ));
+        };
+        net.push(PwNet { upp_pin, peer_pin });
+        let slot = match role {
+            NetRole::Signal => continue,
+            NetRole::MbusTx => &mut mbus_tx,
+            NetRole::MbusRx => &mut mbus_rx,
+        };
+        if slot.replace(upp_pin).is_some() {
+            return Err(err("two nets carry one MBUS line, and the wiring has one of each"));
+        }
+    }
+    if net.is_empty() {
+        return Ok(None);
+    }
+    let SocFacts::Wd2(f) = n.silicon().facts else {
+        return Err(err("the die's facts are not a WD2 die's"));
+    };
+    let lines = need(&f.testif_lines, "the die's connection-test lines")?;
+    let float = need(&f.genio_float_level, "the level an undriven GenIO pad reads")?;
+    let c = n.node.companion().ok_or_else(|| err("the node names no companion"))?;
+    let CompanionFacts::Uem(u) = c.part.facts else {
+        return Err(err("the node's companion is no UEM"));
+    };
+    let uloops = need(&u.loops, "the companion's self-test loops")?;
+    let CompanionSetup::Uem(setup) = c.setup else {
+        return Err(err("the board records no setup of its companion"));
+    };
+    let backup = need(&setup.backup, "the backup cell's status bits")?;
+    let line: Vec<PwLine> = lines
+        .iter()
+        .map(|l| PwLine {
+            line: l.line,
+            genio: l.genio,
+            upp_in: l.upp_in,
+            pin: l.pin,
+        })
+        .collect();
+    let loops: Vec<PwLoop> = uloops
+        .iter()
+        .map(|l| PwLoop {
+            from: l.from,
+            to: l.to,
+            gate: l.gate,
+            gate_level: l.gate_level,
+            idle: l.idle,
+            cond: l
+                .conds
+                .iter()
+                .map(|c| PwCond {
+                    reg: c.reg,
+                    mask: c.mask,
+                    eq: c.eq,
+                    device: c.device,
+                })
+                .collect(),
+        })
+        .collect();
+    let wiring = PinWiring {
+        line: line.into(),
+        net: net.into(),
+        loops: loops.into(),
+        mbus_tx,
+        mbus_rx,
+        uem_status_set: backup.set,
+        uem_status_clear: backup.clear,
+        genio_float_level: float,
+    };
+    Ok(Some((wiring, backup)))
+}
+
+/// The NOR dies' stores and sizes, in base order.
+type Banks = Vec<(ngfxe_emu_core::StoreId, u32)>;
+
+/// The power chip the board's companion names, its watchdog on the scheduler (in a frame of its own: the model is
+/// large).
+fn power_chip(n: &ResolvedNode, cx: &mut Ctx, o: &Wd2Options) -> Result<Box<Uem>, NodeRefusal> {
+    let (backend, _) = companion(n)?;
+    let mut uem = Box::new(Uem::new(backend, TIME_BASE.step_hz()).map_err(|e| err(format!("the power chip: {e:?}")))?);
+    cx.sched
+        .register(wiring::cb::UEM_WDOG, "uem-wdog")
+        .map_err(|e| err(format!("scheduler: {e:?}")))?;
+    uem.bind_timer(wiring::cb::UEM_WDOG, 0);
+    uem.set_destructive(o.run.wdt_strict);
+    uem.connect_int(wiring::UEM_INT);
+    Ok(uem)
+}
+
+/// UIF with its CBUS master on the scheduler, its keypad's six rows and their latches the acknowledge clears
+/// ([`crate::keys`]) (in a frame of its own: the model is large).
+fn uif(cx: &mut Ctx) -> Result<Box<Uif>, NodeRefusal> {
+    Cbus::register(&mut cx.sched, wiring::cb::CBUS).map_err(|e| err(format!("scheduler: {e:?}")))?;
+    let mut uif = Box::new(Uif::new(&wiring::uif(TIME_BASE.step_hz())).map_err(|e| err(format!("the UIF: {e:?}")))?);
+    uif.set_kbd_rows(crate::keys::KBD_ROWS);
+    uif.set_ack_lines(crate::keys::KBD_ACK_LINES);
+    Ok(uif)
+}
+
+/// The accessory interface (in a frame of its own: the model is large), its third port empty: the board's Bluetooth
+/// chip has no model, so nothing waits to be sent on the port (`Accif::set_lport_idle`; row
+/// `ngfxe-node-wd2::bluetooth`).
+#[inline(never)]
+fn accif() -> Box<Accif> {
+    let mut a = Box::new(Accif::new(&wiring::accif(TIME_BASE.step_hz())));
+    a.set_lport_idle(true);
+    a
+}
+
+/// The NOR dies, one a bank in base order, each laid from its part of the boot slot (in a frame of its own: a die's
+/// configuration is large).
+#[inline(never)]
+fn nor_banks(
+    n: &ResolvedNode,
+    stores: &mut ngfxe_emu_bus::Stores,
+    facts: &BoardFacts,
+    slot: &[u8],
+) -> Result<(Vec<NorAttach>, Banks), NodeRefusal> {
+    let dies = nor_dies(n)?;
+    let mut nor = Vec::new();
+    let mut banks = Vec::new();
+    let mut at = 0usize;
+    for (k, b) in facts.banks.iter().enumerate() {
+        let die = dies
+            .iter()
+            .find(|d| d.0 == b.base)
+            .map(|d| d.1)
+            .ok_or_else(|| err(format!("no NOR die at 0x{:08X}", b.base)))?;
+        let cfg = nor_config(b.base, die)?;
+        let n_bytes = b.bytes as usize;
+        let image = slot
+            .get(at..at + n_bytes)
+            .ok_or_else(|| err("the boot slot is shorter than the banks"))?;
+        at += n_bytes;
+        let store = stores.add_zeroed("nor", n_bytes);
+        let att = NorAttach::new(cfg, Some(image.to_vec().into_boxed_slice()), stores, store, nor_id(k))
+            .map_err(|e| err(format!("the NOR die at 0x{:08X}: {e:?}", b.base)))?;
+        nor.push(att);
+        banks.push((store, b.bytes));
+    }
+    Ok((nor, banks))
+}
+
+/// The blocks only the DSP reaches ([`crate::devs::DspSide`]): the UPP's MFI with the power chip's DBUS target and the
+/// noise floor, the UPP's SCU with the board's RF die, the UPP's CODER, the megacell's RHEA bridge, the MDI's logic over
+/// the API RAM's bytes `ram` (in a frame of its own: the blocks are large).
+#[inline(never)]
+fn dsp_side(
+    n: &ResolvedNode,
+    o: &Wd2Options,
+    ram: &[u8],
+    net: &dyn ngfxe_bts::Network,
+) -> Result<Option<Box<crate::devs::DspSide>>, NodeRefusal> {
+    let layout = crate::mdi::layout(o.mailbox.as_ref(), api_ram(n)?.bytes)
+        .map_err(|why| err(format!("the DSP program's MDI layout: {why}")))?;
+    let sm = lle::DSP_LLE.then(|| crate::mdi::sm(layout, ram));
+    // the cell's air, with a cell on the air and a DSP to hear it
+    let cell = (lle::DSP_LLE && net.on_air()).then(|| {
+        let layout = ngfxe_bts::Engine::layout(net);
+        Box::new(ngfxe_subsys_radio::CellAir::new(&layout, &o.air))
+    });
+    Ok(Some(Box::new(crate::devs::DspSide::new(rf_die(n)?, cell, layout, sm))))
+}
+
+/// The models, their dies laid from the boot slot.
+#[cfg_attr(
+    target_pointer_width = "64",
+    expect(
+        clippy::large_stack_frames,
+        reason = "each model by value on its way into the one box, once a build, none of them large alone (under the \
+                  limit where a pointer is 32 bits)"
+    )
+)]
+fn devs(
+    n: &ResolvedNode,
+    cx: &mut Ctx,
+    stores: &mut ngfxe_emu_bus::Stores,
+    facts: &BoardFacts,
+    slot: &[u8],
+    (o, net): (&Wd2Options, Box<dyn ngfxe_bts::Network>),
+) -> Result<(Box<Devs>, Banks), NodeRefusal> {
+    let (nor, banks) = nor_banks(n, stores, facts, slot)?;
+    // the API RAM, in the DSP's order (crate::api)
+    let api_ram = stores.add_zeroed("api-ram", api_ram(n)?.bytes as usize);
+    let pll = |cfg| Pll::new(cfg).map_err(|_| err("a PLL settles in zero ticks"));
+    let accpll = pll(&wiring::ACCPLL)?;
+    // LLE mode: DSPPLL's DSP side, its rate the DSP's clock; DSPMIF's DSP side, its accesses the DSP's own; the CTSI's
+    // DSP half (its DSP-side masks and requests)
+    let dsppll = if lle::DSP_LLE {
+        let cfg = PllLleConfig {
+            dsp: crate::masters::DSP,
+            ref_hz: dsp_pll_ref(n)?,
+        };
+        Pll::with_lle(&wiring::DSPPLL, &cfg).map_err(|_| err("a PLL settles in zero ticks"))?
+    } else {
+        pll(&wiring::DSPPLL)?
+    };
+    let pll = pll(&wiring::MCUPLL)?;
+    let uif = uif(cx)?;
+    let uem = power_chip(n, cx, o)?;
+    let simif = Simif::new(&wiring::simif(TIME_BASE.step_hz())).map_err(|_| err("the SIM UART's clock is zero"))?;
+    Simif::register(&mut cx.sched, wiring::cb::SIMIF).map_err(|e| err(format!("scheduler: {e:?}")))?;
+    let mif = DspMifConfig { asic_id: asic_id(n)? };
+    let dspmif = if lle::DSP_LLE {
+        DspMif::with_lle(
+            &mif,
+            &DspMifLleConfig {
+                dsp: crate::masters::DSP,
+                r1_rule: R1Rule::Plain,
+            },
+        )
+    } else {
+        DspMif::new(&mif)
+    };
+    let timers = wiring::timers(TIME_BASE.master_hz()).ok_or_else(|| err("the timers' clock is no ratio"))?;
+    let mut ctsi = Box::new(
+        Ctsi::build(&wiring::ctsi(TIME_BASE.step_hz()), cx.now).map_err(|_| err("the CTSI's clock is refused"))?,
+    );
+    if lle::DSP_LLE {
+        ctsi.attach_dsp_half(crate::masters::DSP);
+    }
+    // the microphone: a `--mic` file, else the built-in sample or silence (`crate::codec`)
+    let mut mic = ngfxe_part_audio::Mic::default();
+    if let Some((pcm, rate)) = &o.mic {
+        mic.load(pcm, *rate).map_err(|_| err("--mic: not a mono 16-bit PCM"))?;
+    }
+    let (zocus, gauge_irq) = zocus(n)?.map_or((None, None), |(z, g)| (Some(z), g));
+    let mut d = Box::new(Devs {
+        nor,
+        tc: Tc::new(),
+        sysctl: SysCtl::new(),
+        icv: SysIcv::new(),
+        ficv: SysIcv::new(),
+        timers: SysTimers::new(&timers),
+        ctsi,
+        chip_reset: ChipReset::default(),
+        accif: accif(),
+        simif,
+        card: o.sim.card().map_err(err)?,
+        pup: Box::default(),
+        testif: TestIfWd2::new(),
+        stwire: None,
+        sti: Sti::new(),
+        pll,
+        dsppll,
+        accpll,
+        dspmif,
+        dsp_hold: ngfxe_ip_upp::dspmif::wd2::McuCtrl2::AT_RESET,
+        lead3mmi: Lead3Mmi::new(),
+        uif,
+        sound: Sound::new(TIME_BASE.step_hz()).map_err(|e| err(format!("the mixer: {e:?}")))?,
+        mic,
+        mic_default: o.mic_sample,
+        sounds: ngfxe_emu_core::surface::SoundStore::default(),
+        uem,
+        zocus,
+        gauge_irq,
+        lights: Lights::of(n)?,
+        sdma: Box::default(),
+        dif: Dif::new(),
+        gpio: Box::new(Gpio::new(0)),
+        mmc: Mmc::new(),
+        slot: None,
+        ccp: Ccp::new(),
+        camera: camera(n, o.camera.as_ref())?,
+        cols: crate::keys::PinColumns::default(),
+        pins: Vec::new(),
+        panel: PanelOnDif::new(n)?,
+        // its lines printed unless the run is quiet, as on the UPP's boards
+        osmo: o.osmo.then(|| Osmo::new(wiring::TRACE, !o.run.quiet)),
+        api_ram,
+        lle: dsp_side(n, o, stores.bytes(api_ram), &*net)?,
+        net,
+        catch: CatchAll::new(),
+    });
+    // the card in the holder, and the power chip's card-detect input, which follows it
+    let fitted = d.card.is_some();
+    d.simif.attach_card(fitted);
+    d.uem.sim_card_det = fitted;
+    // the power-up loop tests' wiring where the board has its nets, and the backup cell's bits the power chip shows
+    if let Some((mut w, backup)) = wiring(n)? {
+        d.testif.mirror(&mut w.testif);
+        d.stwire = Some(w);
+        d.uem.status_set = backup.set;
+        d.uem.status_clear = backup.clear;
+    }
+    Ok((d, banks))
+}
+
+/// The self-test wiring where the board has its nets ([`stwire`]), with the backup cell's bits (in a frame of its own:
+/// the wiring is large).
+#[inline(never)]
+fn wiring(n: &ResolvedNode) -> Result<Option<(Box<StWire>, StatusBits)>, NodeRefusal> {
+    Ok(stwire(n)?.map(|(w, backup)| (Box::new(StWire::new(w)), backup)))
+}
+
+/// The view: the SDRAM, the on-chip RAM, each row of the table at its place, then the NOR dies' windows.
+fn map_view(
+    f: &mut Fab,
+    sdram: (u32, u32),
+    sdram_store: ngfxe_emu_core::StoreId,
+    sram: ngfxe_emu_core::StoreId,
+) -> Result<(), NodeRefusal> {
+    let dsp_ram = f.dsp_ram;
+    let space = |e| err(format!("the view refused a region: {e:?}"));
+    let sd = Sdram::new("sdram", sdram.1);
+    // no fold (`crate::FOLD_WS`)
+    let region = Region {
+        ws: crate::FOLD_WS,
+        ..sd.region(sdram.0, sdram_store, true)
+    };
+    f.view.add(region, &f.mem.stores).map_err(space)?;
+    for (k, b) in BLOCKS.iter().enumerate() {
+        let Some(s) = b.span() else { continue };
+        match answer(b) {
+            Answer::Board => {}
+            Answer::Sram => {
+                let r = Region {
+                    exec_ok: true,
+                    backing: Some(Backing { store: sram, offset: 0 }),
+                    ..Region::new(b.name, s.base, s.size, kind::RAM)
+                };
+                f.view.add(r, &f.mem.stores).map_err(space)?;
+            }
+            Answer::DspMem => {
+                // the large RAM's top, the DSP's words in big-endian 32-bit cells (crate::dsp_views); not executable
+                if s.size != crate::dsp_views::LARGE_RAM_BYTES - crate::dsp_views::MCU_WINDOW_AT {
+                    return Err(err("the DSP memory window is not the large RAM's top"));
+                }
+                let r = Region {
+                    layout: Some(Order::Be32),
+                    backing: Some(Backing {
+                        store: dsp_ram,
+                        offset: crate::dsp_views::MCU_WINDOW_AT,
+                    }),
+                    ..Region::new(b.name, s.base, s.size, kind::RAM)
+                };
+                f.view.add(r, &f.mem.stores).map_err(space)?;
+            }
+            Answer::Rom => {
+                // read as a unit reads it; not executable: the fabric fetches a declared entry's code from its own store,
+                // and any other fetch stops the run (crate::rom)
+                let store = f
+                    .mem
+                    .stores
+                    .add("rom", alloc::vec![crate::rom::FILL; s.size as usize].into_boxed_slice());
+                let r = Region {
+                    writable: false,
+                    backing: Some(Backing { store, offset: 0 }),
+                    ..Region::new(b.name, s.base, s.size, kind::ROM)
+                };
+                f.view.add(r, &f.mem.stores).map_err(space)?;
+            }
+            a => {
+                // a model takes the widths its row records; a catch-all and the API RAM take every width, so each access
+                // is logged or kept
+                let w = if matches!(a, Answer::CatchAll | Answer::Api) || b.widths == 0 {
+                    widths::ALL
+                } else {
+                    b.widths
+                };
+                let r = Region {
+                    widths: w,
+                    dev: Some(ngfxe_emu_bus::DevId(k as u16)),
+                    ..Region::new(b.name, s.base, s.size, kind::MMIO)
+                };
+                f.view.add(r, &f.mem.stores).map_err(space)?;
+            }
+        }
+    }
+    let mut bus = Bus {
+        views: core::slice::from_mut(&mut f.view),
+        view: 0,
+        stores: &mut f.mem.stores,
+        devs: &mut *f.d,
+        ctx: &mut f.cx,
+        obs: &mut f.obs,
+    };
+    let attaches: [fn(&mut Devs) -> &mut NorAttach; 4] = [
+        |d| &mut d.nor[0],
+        |d| &mut d.nor[1],
+        |d| &mut d.nor[2],
+        |d| &mut d.nor[3],
+    ];
+    let n = bus.devs.nor.len();
+    if n > attaches.len() {
+        return Err(err(format!("{n} NOR dies, and the node attaches {}", attaches.len())));
+    }
+    for get in attaches.iter().take(n) {
+        NorAttach::attach(&mut bus, *get).map_err(|e| err(format!("a NOR die's attach: {e:?}")))?;
+    }
+    Ok(())
+}
+
+/// The DSP's views over the fabric's stores ([`crate::dsp_views`]), the SDRAM's `sdram` with its window `at`, its rings'
+/// gate reading (a) ([`crate::dsp`]) (in a frame of its own: the views are large).
+#[inline(never)]
+fn dsp_views(
+    node: &ResolvedNode,
+    f: &mut Fab,
+    sdram: ngfxe_emu_core::StoreId,
+    at: RamWindow,
+) -> Result<(), NodeRefusal> {
+    let df = crate::dsp_views::facts(node)?;
+    if at.bytes < crate::dsp_views::SDRAM_WINDOW_AT + crate::dsp_views::SDRAM_WINDOW_BYTES {
+        return Err(err(format!(
+            "board {}'s SDRAM ({} bytes) ends before the DSP's window onto it",
+            node.board.id, at.bytes
+        )));
+    }
+    let s = crate::dsp_views::DspStores {
+        iram: f.mem.stores.add_zeroed("dsp-iram", df.iram_bytes as usize),
+        ram40: f
+            .mem
+            .stores
+            .add_zeroed("dsp-ram40", crate::dsp_views::RAM40_BYTES as usize),
+        ram: f.dsp_ram,
+        api: f.d.api_ram,
+        sdram: (sdram, at.base),
+        nor: f
+            .mem
+            .banks
+            .first()
+            .map(|b| b.0)
+            .ok_or_else(|| err("no NOR die at flash 0 for the DSP's flash window"))?,
+    };
+    let mut d = Box::new(crate::dsp_views::instance(&df, s, &f.mem.stores)?);
+    d.rings = ngfxe_subsys_lead3::instance::RingsGate::Run;
+    f.dsp = Some(d);
+    Ok(())
+}
+
+/// The WD2 node's builder, in the shape every node crate's builder has ([`ngfxe_emu_core::build`]): the resolved node,
+/// the machine's options, the node's knobs ([`Wd2Options`]) and the laid media (the boot slot at [`crate::NOR_SLOT`]).
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug, Default)]
+pub struct Wd2Builder;
+
+impl Wd2Builder {
+    /// The WD2 node of `node`.
+    ///
+    /// # Errors
+    ///
+    /// [`NodeRefusal`]: a fact the machine needs is unknown, or the boot slot is not laid or not the banks' size.
+    pub fn build(
+        node: &ResolvedNode,
+        machine: &NodeBuildOptions,
+        knobs: &Wd2Options,
+        net: Box<dyn ngfxe_bts::Network>,
+        mut media: LaidMedia,
+        accel: &Accel,
+    ) -> Result<Wd2Node, NodeRefusal> {
+        let _ = accel;
+        let facts = board_facts(node)?;
+        let slot = media
+            .take(crate::NOR_SLOT)
+            .ok_or_else(|| err(format!("no boot slot is laid at {}", crate::NOR_SLOT)))?;
+        if slot.len() != facts.nor_bytes() {
+            return Err(err(format!(
+                "the boot slot is {} bytes, and the board's NOR banks {}",
+                slot.len(),
+                facts.nor_bytes()
+            )));
+        }
+        let mut stores = ngfxe_emu_bus::Stores::new();
+        let mut cx = Ctx::new("wd2");
+        let (mut d, banks) = devs(node, &mut cx, &mut stores, &facts, &slot, (knobs, net))?;
+        drop(slot);
+        // a memory card, where the session lays one (crate::card)
+        if let Some(b) = media.take(crate::MMC_SLOT) {
+            let image = ngfxe_card::Image::open(&b).map_err(|e| err(format!("the memory card: {e}")))?;
+            d.slot = Some(crate::card::CardSlot::new(image, TIME_BASE.step_hz()));
+        }
+        let sdram_store = stores.add_zeroed("sdram", facts.sdram.bytes as usize);
+        let sram_span = BLOCKS
+            .iter()
+            .find(|b| answer(b) == Answer::Sram)
+            .and_then(|b| b.span())
+            .ok_or_else(|| err("the table has no on-chip RAM"))?;
+        let sram_store = stores.add_zeroed("sram", sram_span.size as usize);
+        let rom_bytes = crate::rom::span()
+            .ok_or_else(|| err("the table has no on-chip ROM"))?
+            .size as usize;
+        let rom_code = stores.add_zeroed("rom-code", rom_bytes);
+        crate::rom::lay(stores.bytes_mut(rom_code));
+        // the DSP's large RAM, in its order (crate::dsp_views)
+        let dsp_ram = stores.add_zeroed("dsp-ram", crate::dsp_views::LARGE_RAM_BYTES as usize);
+        let view = View::<Le>::with_geometry(ViewId(0), AddrSpace::Data, VIEW_GEOMETRY);
+        let mut fab = Box::new(Fab::new(view, stores, cx, d, banks, rom_code, dsp_ram));
+        map_view(&mut fab, (facts.sdram.base, facts.sdram.bytes), sdram_store, sram_store)?;
+        // the DSP's views over the stores (crate::dsp_views), in every build; LLE mode runs them
+        dsp_views(node, &mut fab, sdram_store, facts.sdram)?;
+        // the phone on from the first step, past its power-up sequence (as TIKU's node starts it): the board's A/D
+        // readings with nothing plugged in, the power chip at power-on, UIF at its reset
+        {
+            let (_, adc) = companion(node)?;
+            let levels = board_levels(node, &adc)?;
+            let f = &mut *fab;
+            f.d.uem.apply_board(&mut f.cx, &levels);
+            f.drain();
+            if machine.power_key_held {
+                f.d.uem.power_key_level(true);
+            }
+            f.d.uem.reset(ResetKind::PowerOn, &mut f.cx);
+            f.drain();
+            f.d.uif.reset_with(&mut f.cx);
+            f.drain();
+            // the card port's sources as its STATUS stands, nothing running, and the card's supply as its line leaves it
+            crate::card::lines(&f.d.mmc, &mut f.cx.fx);
+            f.d.card_supply();
+            // the camera's bus at rest on its pull-ups, and its port's line (crate::camera)
+            let d = &mut *f.d;
+            if let Some(c) = d.camera.as_deref_mut() {
+                c.follow(&mut d.pup, &mut f.cx.fx);
+            }
+            d.camera_line(&mut f.cx.fx);
+            f.drain();
+        }
+        fab.cx.fx.set_fault_policy(FaultPolicy::Zero);
+        let mut cpu: Box<Arm<Ti915tLe, Fab>> = Box::new(Arm::new());
+        // the ISA tap, armed by two of the core's breakpoints at the entries the image's tables name
+        if let Some(tap) = knobs.landmarks.as_ref().and_then(IsaTap::of) {
+            for entry in [tap.down, tap.up] {
+                if !Processor::debug(&mut *cpu).add_breakpoint(u64::from(entry), true) {
+                    return Err(err("the ISA tap: the core has no breakpoint free"));
+                }
+            }
+            fab.isa = Some(tap);
+            fab.isa_print = !knobs.run.quiet;
+        }
+        let clock =
+            ClockDomain::new(crate::MCU_NUM, crate::MCU_DEN).ok_or_else(|| err("the MCU's clock is no ratio"))?;
+        cpu.set_clock(clock);
+        cpu.set_reset_entry(crate::ENTRY);
+        cpu.reset(crate::ENTRY);
+        let mcu = AgentInfo {
+            id: AgentId(0),
+            master: crate::masters::MCU,
+            domain: clock,
+            local: ngfxe_emu_core::Time(0),
+        };
+        let mut dsp = AgentInfo {
+            id: AgentId(1),
+            master: crate::masters::DSP,
+            ..mcu
+        };
+        dsp.domain.gate.hold(GateReasons::HOLD);
+        let agent = crate::dsp::DspAgent::new();
+        // the MDI's tap, where the DSP runs its own code (crate::mdi)
+        if agent.lead3().is_some()
+            && let Some(l) = fab.d.lle.as_deref()
+        {
+            let ram = fab.mem.stores.bytes(fab.d.api_ram);
+            fab.tap = Some(crate::mdi::TapState::new(&l.layout, ram, !knobs.run.quiet));
+        }
+        let mut n = Wd2Node::of(cpu, fab, [mcu, dsp], agent);
+        // the board's keys on the node (crate::keys), every one released
+        let crate::keys::BoardKeys { keys, cols } = crate::keys::keys(node)?;
+        n.fab.d.pins = keys
+            .iter()
+            .filter_map(|&(_, l)| match l {
+                crate::keys::KeyLine::Pin { line } => Some(line),
+                _ => None,
+            })
+            .collect();
+        // the current gauge's interrupt line beside them, driven low until the gauge raises it (crate::gauge)
+        if let Some(line) = n.fab.d.gauge_irq.as_ref().map(|g| g.line) {
+            if n.fab.d.pins.contains(&line) {
+                return Err(err(format!(
+                    "the current gauge's interrupt shares GPIO {line} with a key"
+                )));
+            }
+            n.fab.d.pins.push(line);
+            n.fab.d.gpio.drive(u32::from(line), Some(false));
+        }
+        n.fab.d.cols.keys = cols;
+        n.keys = keys;
+        n.release_keys();
+        n.register_sections()?;
+        n.refresh_agents();
+        Ok(n)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::boxed::Box;
+
+    use ngfxe_desc::companion::uem::{ChargerLevels, HeadsetLevels};
+    use ngfxe_desc::{Board, ClockGraph, Companion, Ev, Key, Keypad, Link, Node};
+    use ngfxe_parts::{uem, wd2};
+
+    use super::*;
+
+    /// What a test's board leaves unread.
+    const UNREAD: &str = "a test's board";
+
+    /// A charged cell's bits, as the UEM family's boards give them.
+    const CHARGED: StatusBits = StatusBits {
+        set: 0x0800,
+        clear: 0x0020,
+    };
+
+    static SETUP: UemSetup = UemSetup {
+        adc: &[],
+        charger: ChargerLevels {
+            vchar_in: Fact::Unknown(UNREAD),
+            vchar_out: Fact::Unknown(UNREAD),
+            ichar_on: Fact::Unknown(UNREAD),
+            ichar_off: Fact::Unknown(UNREAD),
+        },
+        headset: HeadsetLevels {
+            detect_in: Fact::Unknown(UNREAD),
+            detect_out: Fact::Unknown(UNREAD),
+            hook_open: Fact::Unknown(UNREAD),
+            hook_up: Fact::Unknown(UNREAD),
+            hook_down: Fact::Unknown(UNREAD),
+        },
+        backup: Fact::s(CHARGED, "ngfxe:a test's cell"),
+        lights: Fact::Unknown(UNREAD),
+        thermometer: None,
+        buzzer: None,
+        fm_input: None,
+        volume: &[],
+    };
+
+    /// A net of `role` from the die's `die` to the companion's `uem`.
+    const fn net(role: NetRole, die: &'static str, uem: &'static str) -> Link {
+        Link {
+            kind: LinkKind::Net(role),
+            a: Endpoint::Soc(die),
+            b: Endpoint::Companion(0, uem),
+            ev: Ev::c("ngfxe:a test's net"),
+        }
+    }
+
+    /// The die and the 7610's UEME on one node with `links`.
+    fn node(links: &'static [Link]) -> ResolvedNode {
+        board(links, Vec::new(), &SETUP)
+    }
+
+    /// The same node, its power chip set up as `setup`, its board's keys one for each of `inputs`.
+    fn board(links: &'static [Link], inputs: Vec<PmicInput>, setup: &'static UemSetup) -> ResolvedNode {
+        let keys: Vec<Key> = inputs
+            .into_iter()
+            .map(|input| Key {
+                name: "plug",
+                functions: &[],
+                wires: Box::leak(Box::new([(crate::NODE, KeyWire::Pmic(input))])),
+                ev: Ev::c("ngfxe:a test's key"),
+            })
+            .collect();
+        let node: &'static Node = Box::leak(Box::new(Node {
+            id: crate::NODE,
+            silicon: &wd2::UPP_WD2_V3_2E,
+            companions: Box::leak(Box::new([Companion {
+                part: &uem::UEME_4376347,
+                setup: CompanionSetup::Uem(setup),
+            }])),
+            parts: &[],
+            links,
+            lights: &[],
+        }));
+        static CLOCKS: ClockGraph = ClockGraph {
+            master_hz: Fact::Unknown(UNREAD),
+            clocks: &[],
+        };
+        let board: &'static Board = Box::leak(Box::new(Board {
+            id: "a-test-board",
+            title: "a test's board",
+            hwid: Fact::Unknown(UNREAD),
+            nodes: Box::leak(Box::new([node])),
+            links: &[],
+            clocks: &CLOCKS,
+            bands: Fact::Unknown(UNREAD),
+            step_node: node,
+            ui_node: node,
+            keys: Box::leak(Box::new(Keypad {
+                keys: Box::leak(keys.into_boxed_slice()),
+                ..Keypad::NONE
+            })),
+            battery: None,
+            draw_ma: Fact::Unknown(UNREAD),
+            legality: &[],
+            bulletins: &[],
+            connectors: &[],
+        }));
+        ResolvedNode::of(board, crate::NODE).expect("its node")
+    }
+
+    /// The wiring of the die's lines, the board's nets and the UEME's loops, with the cell's bits; none without a net;
+    /// refused in words where a net leaves the companion or two carry one MBUS line.
+    #[test]
+    fn the_wiring_is_the_board_s() {
+        assert!(stwire(&node(&[])).expect("no net").is_none());
+        static NETS: [Link; 4] = [
+            net(NetRole::Signal, "EarData", "EARDATA"),
+            net(NetRole::Signal, "MicData", "MICDATA"),
+            net(NetRole::MbusTx, "MBusTx", "MBUSTX"),
+            net(NetRole::MbusRx, "MBusRx", "MBUSRX"),
+        ];
+        let (w, backup) = stwire(&node(&NETS)).expect("built").expect("the board's nets");
+        assert_eq!((w.line.len(), w.net.len(), w.loops.len()), (13, 4, 7));
+        assert_eq!((w.mbus_tx, w.mbus_rx), (Some("MBusTx"), Some("MBusRx")));
+        assert_eq!(
+            (backup, w.uem_status_set, w.uem_status_clear, w.genio_float_level),
+            (CHARGED, 0x0800, 0x0020, 1)
+        );
+        assert_eq!(w.line[0].pin, "EarData", "the die's lines, by its pins' names");
+        static ASTRAY: [Link; 1] = [Link {
+            kind: LinkKind::Net(NetRole::Signal),
+            a: Endpoint::Soc("EarData"),
+            b: Endpoint::Soc("MicData"),
+            ev: Ev::c("ngfxe:a test's net"),
+        }];
+        let e = stwire(&node(&ASTRAY)).expect_err("a net off the companion");
+        assert!(
+            e.0.contains("does not join a pin of the die to its companion's"),
+            "{}",
+            e.0
+        );
+        static TWICE: [Link; 2] = [
+            net(NetRole::MbusTx, "MBusTx", "MBUSTX"),
+            net(NetRole::MbusTx, "MBusRx", "MBUSRX"),
+        ];
+        let e = stwire(&node(&TWICE)).expect_err("two TX nets");
+        assert!(e.0.contains("two nets carry one MBUS line"), "{}", e.0);
+    }
+
+    /// A plug's levels are asked of the board whose key holds it: read, they go to the power chip beside the readings;
+    /// unread, the board is refused in words. Without such a key they stay 0.
+    #[test]
+    fn a_plug_s_levels_are_the_board_s() {
+        let adc = [(12, 0x0300)];
+        let bare = BoardLevels {
+            adc: &adc,
+            ..BoardLevels::default()
+        };
+        assert_eq!(board_levels(&node(&[]), &adc), Ok(bare));
+        let power = board(&[], alloc::vec![PmicInput::Pwronx, PmicInput::SimOut], &SETUP);
+        assert_eq!(board_levels(&power, &adc), Ok(bare), "neither a charger nor a headset");
+        let ev = "ngfxe:a test's level";
+        let read: &'static UemSetup = Box::leak(Box::new(UemSetup {
+            charger: ChargerLevels {
+                vchar_in: Fact::s(0x0174, ev),
+                vchar_out: Fact::s(0x0002, ev),
+                ichar_on: Fact::s(0x0180, ev),
+                ichar_off: Fact::s(0x0004, ev),
+            },
+            headset: HeadsetLevels {
+                detect_in: Fact::s(0x0000, ev),
+                detect_out: Fact::s(0x03FF, ev),
+                hook_open: Fact::s(0x0000, ev),
+                hook_up: Fact::s(0x0296, ev),
+                hook_down: Fact::s(0x0195, ev),
+            },
+            ..SETUP
+        }));
+        let charger = BoardLevels {
+            vchar_in: 0x0174,
+            vchar_out: 0x0002,
+            ichar_on: 0x0180,
+            ichar_off: 0x0004,
+            ..bare
+        };
+        assert_eq!(
+            board_levels(&board(&[], alloc::vec![PmicInput::Charger], read), &adc),
+            Ok(charger)
+        );
+        let headset = BoardLevels {
+            detect_out: 0x03FF,
+            hook_up: 0x0296,
+            hook_down: 0x0195,
+            ..bare
+        };
+        for input in [PmicInput::Headset, PmicInput::Hook] {
+            assert_eq!(board_levels(&board(&[], alloc::vec![input], read), &adc), Ok(headset));
+        }
+        for (input, what) in [
+            (PmicInput::Charger, "VCHAR with a charger in"),
+            (PmicInput::Headset, "the accessory line with a headset in"),
+        ] {
+            let e = board_levels(&board(&[], alloc::vec![input], &SETUP), &adc).expect_err("unread");
+            assert!(e.0.contains(what), "{}", e.0);
+        }
+    }
+}

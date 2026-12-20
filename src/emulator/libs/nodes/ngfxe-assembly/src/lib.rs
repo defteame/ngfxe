@@ -12,13 +12,15 @@
 //! * [`behaviour`]: a SoC line's machine-behaviour number, which keys its dies and snapshots.
 //! * [`dsp_slots`]: a resolved board's DSP slots, each with its default and what this build can run.
 //! * [`media`]: a phone's media out of a snapshot, without a machine.
+//! * [`soc_table`]: a die's SoC table as its node crate holds it, each row with its evidence, without a machine.
 //! * [`lst1`]: an LST1 trace replayed on the machine's ARM core, and two traces compared (`ngfxe trace`).
 //!
 //! Features: each node crate is a feature, `node-<slug>`, with its arm in [`AnyNode`], [`NodeKnobs`] and each dispatch
 //! on `SocKind`; `node-upp` also carries `config`, `knobs`, the image flow of [`mod@assemble`], the lines and the trace
-//! window. A family's feature (`upp`, default; `tiku`) bundles its boards' node crates and turns on the catalogue's
-//! family of that name. Without one the crate builds and refuses every line (`cargo xtask check-features` builds it
-//! with no family and with `tiku` alone).
+//! window. A family's feature (`upp`, default; `tiku`; `wd2`) bundles its boards' node crates and turns on the
+//! catalogue's family of that name. The WD2 node crate's machine runs the boot code as far as its hand-off to the
+//! kernel, where its node stops the run in words. Without a family the crate builds and refuses every line (`cargo
+//! xtask check-features` builds it with no family and with `tiku` alone).
 //!
 //! `no_std` + `alloc`; no host access: the caller reads the files.
 
@@ -38,6 +40,7 @@ pub mod lines;
 pub mod lst1;
 pub mod media;
 pub mod runner;
+pub mod soc;
 pub mod surface;
 pub mod world;
 
@@ -70,6 +73,7 @@ pub use dsp::{DspSlotInfo, dsp_slots, dsp_slots_on};
 pub use facts::MachineFacts;
 #[cfg(feature = "node-upp")]
 pub use knobs::{CellFields, air_config, nor_jedec, panel_catalogue, replay_setup, rtc_state, vnet_cell};
+pub use soc::{RowKind, SocRow, soc_table};
 pub use surface::{BoardSurface, Connector, HostLink, Plug, TwoAnswers};
 pub use world::{World, WorldOptions};
 

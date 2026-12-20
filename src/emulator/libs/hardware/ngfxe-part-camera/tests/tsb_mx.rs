@@ -1,0 +1,259 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The 7610's camera module as its driver (4.0421.4's `camxpdd.pdd`) drives it: its identity and registers over the
+//! bus, the picture register's sizes, the header's count, the JPEG stream as the driver's scan takes it back, the test
+//! picture, and the section's round trip.
+
+use ngfxe_emu_core::Effects;
+use ngfxe_emu_core::pins::i2c::I2cTarget;
+use ngfxe_emu_state::{load, save};
+use ngfxe_part_camera::tsb_mx::{ADDRESS, FILL, FULL, Format, HEADER, IDENTITY, TsbMx, escape, reg, stuffed};
+use ngfxe_part_camera::{ImageScene, Scene};
+
+/// The driver's register write (`0x503E3D48`): the part's address, the register, the values.
+fn write(s: &mut TsbMx, r: usize, v: &[u8]) -> bool {
+    let fx = &mut Effects::default();
+    s.addressed(ADDRESS, false, fx) && s.written(r as u8, fx) && v.iter().all(|b| s.written(*b, fx))
+}
+
+/// The driver's register read (`0x503E3DE4`): the register named in a write a stop ends, then a read of `n` bytes.
+fn read(s: &mut TsbMx, r: usize, n: usize) -> Option<Vec<u8>> {
+    let fx = &mut Effects::default();
+    (s.addressed(ADDRESS, false, fx) && s.written(r as u8, fx) && s.addressed(ADDRESS, true, fx))
+        .then(|| (0..n).map(|_| s.read()).collect())
+}
+
+fn on(scene: Scene) -> TsbMx {
+    let mut s = TsbMx::new(scene);
+    s.enable(true);
+    s
+}
+
+/// A picture of one colour.
+fn plain(rgb: [u8; 3]) -> Scene {
+    let px: Vec<u8> = rgb.iter().copied().cycle().take(4 * 3 * 3).collect();
+    Scene::Image(ImageScene::new("plain", 4, 3, px.into()).expect("its pixels fill it"))
+}
+
+/// The driver's scan of a JPEG picture's payload (`0x503E3BB8`): up to three fills off the end and its own `FF 00 00`
+/// written there, then the bytes copied but for each fill after an escape's end, until an escape's end with `00` after
+/// it; the length is the bytes copied less one.
+fn unstuffed(payload: &[u8]) -> Vec<u8> {
+    let mut p = payload.to_vec();
+    let mut end = p.len();
+    for _ in 0..3 {
+        if end > 0 && p[end - 1] == FILL {
+            end -= 1;
+        }
+    }
+    p.truncate(end);
+    p.extend([0xFF, 0, 0]);
+    let mut out = Vec::new();
+    let (mut p2, mut p1) = (0u8, 0u8);
+    let mut i = 0;
+    while i < p.len() {
+        let c = p[i];
+        i += 1;
+        if c == 0 && escape(p2, p1) {
+            match p[i] {
+                FILL => {
+                    out.push(c);
+                    (p2, p1) = (c, FILL);
+                    i += 1;
+                    continue;
+                }
+                0 => break,
+                _ => {}
+            }
+        }
+        out.push(c);
+        (p2, p1) = (p1, c);
+    }
+    out.pop();
+    out
+}
+
+#[test]
+fn it_answers_its_identity_while_on() {
+    let mut s = TsbMx::new(Scene::Pattern);
+    assert_eq!(read(&mut s, reg::ID, 1), None, "off, it answers nothing");
+    s.enable(true);
+    // the driver's power-up: register 2 written, then the identity read
+    assert!(write(&mut s, 0x02, &[0]));
+    assert_eq!(read(&mut s, reg::ID, 1), Some(vec![IDENTITY]));
+    const { assert!(IDENTITY <= 0x52, "the driver's first tables") };
+    // its identity and the stream's registers are its own; another register reads back what was written
+    assert!(write(&mut s, reg::ID, &[0xFF]) && write(&mut s, reg::STATE, &[0xFF]) && write(&mut s, 0x10, &[0x5A]));
+    assert_eq!(read(&mut s, reg::ID, 1), Some(vec![IDENTITY]));
+    assert_eq!(read(&mut s, reg::STATE, 1), Some(vec![0]));
+    // the self-test's complement (`0x503E1368`)
+    assert!(write(&mut s, 0x10, &[!0x5A]));
+    assert_eq!(read(&mut s, 0x10, 1), Some(vec![0xA5]));
+    assert!(!s.addressed(0x50, false, &mut Effects::default()));
+    // switched off and on, it starts again
+    s.enable(false);
+    s.enable(true);
+    assert_eq!(read(&mut s, 0x10, 1), Some(vec![0]));
+}
+
+/// The driver's bank read after power-up (`0x503E0BAC`): `0xEA` registers from register 1 in one read, each what was
+/// written, a write's run filling the registers after its first.
+#[test]
+fn a_run_fills_and_a_read_takes_the_registers_in_turn() {
+    let mut s = on(Scene::Pattern);
+    assert!(write(&mut s, 0x22, &[0x81, 0x36, 0x54, 0xC0, 0x00]));
+    let bank = read(&mut s, 0x01, 0xEA).expect("it answers");
+    assert_eq!(bank[0], IDENTITY);
+    assert_eq!(bank[0x21..0x26], [0x81, 0x36, 0x54, 0xC0, 0x00]);
+    assert_eq!(bank.len(), 0xEA);
+}
+
+/// The driver's formats, each with the value it writes to register 4 and the length it wants (`0x503E5574`).
+#[test]
+fn the_picture_register_names_the_drivers_pictures() {
+    let mut s = on(Scene::Pattern);
+    assert_eq!(s.picture(), None, "no picture until one is named");
+    for (code, size, len) in [
+        (0x23u8, (160, 120), 0x962C),
+        (0x2B, (160, 120), 0x962C),
+        (0x22, (320, 240), 0x2582C),
+        (0x21, (640, 480), 0x9602C),
+        (0x24, (128, 96), 0x602C),
+        (0x26, (176, 144), 0xC62C),
+        (0x25, (352, 288), 0x3182C),
+    ] {
+        assert!(write(&mut s, reg::PICTURE, &[code]));
+        assert_eq!(s.picture(), Some((size, Format::Yuv422)));
+        assert_eq!(s.frame().len(), len, "{code:#04X}");
+    }
+    assert!(write(&mut s, reg::PICTURE, &[0x60]));
+    assert_eq!(s.picture(), Some((FULL, Format::Jpeg)));
+    assert!(write(&mut s, reg::PICTURE, &[0x03]));
+    assert_eq!((s.picture(), s.frame().len()), (None, 0), "its output off");
+}
+
+/// The header's count as the driver reads it (`0x503E375C`): bytes 3, 2 and 1, seven bits each.
+#[test]
+fn the_header_counts_the_pictures() {
+    let mut s = on(Scene::Pattern);
+    assert!(write(&mut s, reg::PICTURE, &[0x24]));
+    for k in 0..300u32 {
+        let f = s.frame();
+        let n = u32::from(f[3] & 0x7F) << 14 | u32::from(f[2] & 0x7F) << 7 | u32::from(f[1] & 0x7F);
+        assert_eq!(n, k);
+        assert!(f[0] == 0 && f[4..HEADER].iter().all(|b| *b == 0));
+        s.pass_frame();
+    }
+}
+
+/// The fills the driver's scan takes out: after `FF 00`, after the scan's other escapes, nowhere else, and to the end
+/// of the word.
+#[test]
+fn the_stream_is_filled_where_the_scan_looks() {
+    let cases: [(&[u8], &[u8]); 4] = [
+        (
+            &[0xFF, 0x00, 0x00, 0x12],
+            &[0xFF, 0x00, FILL, 0x00, 0x12, FILL, FILL, FILL],
+        ),
+        (
+            &[0xFE, 0x01, 0x00, 0x12],
+            &[0xFE, 0x01, 0x00, FILL, 0x12, FILL, FILL, FILL],
+        ),
+        (&[0xFF, 0xDB, 0x00, 0x43], &[0xFF, 0xDB, 0x00, 0x43]),
+        (&[0x00, 0x00, 0xFF, 0xD9], &[0x00, 0x00, 0xFF, 0xD9]),
+    ];
+    for (jpeg, sent) in cases {
+        let mut out = Vec::new();
+        stuffed(jpeg, &mut out);
+        assert_eq!(out, sent, "{jpeg:02X?}");
+    }
+    // any stream that ends as a JPEG stream does comes back whole
+    let mut x = 0x1234_5678u32;
+    for len in [2usize, 3, 4, 5, 100, 4097] {
+        let mut jpeg: Vec<u8> = (0..len)
+            .map(|_| {
+                x ^= x << 13;
+                x ^= x >> 17;
+                x ^= x << 5;
+                // a stream rich in FF and 00
+                [0x00, 0xFF, x as u8, 0x01][(x >> 8) as usize % 4]
+            })
+            .collect();
+        jpeg.extend([0xFF, 0xD9]);
+        let mut out = Vec::new();
+        stuffed(&jpeg, &mut out);
+        assert_eq!(out.len() % 4, 0);
+        assert_eq!(unstuffed(&out), jpeg, "{len}");
+    }
+}
+
+/// A JPEG picture: the header, the stream as the driver takes it back, a whole JPEG of the full size, its length and
+/// state in the registers the driver reads after it (`0x503E3780`).
+#[test]
+fn a_jpeg_picture_tells_its_length() {
+    let mut s = on(Scene::Pattern);
+    assert!(write(&mut s, reg::PICTURE, &[0x60]));
+    let f = s.frame();
+    assert_eq!(f.len() % 4, 0);
+    let jpeg = unstuffed(&f[HEADER..]);
+    assert_eq!(
+        (&jpeg[..2], &jpeg[jpeg.len() - 2..]),
+        (&[0xFF, 0xD8][..], &[0xFF, 0xD9][..])
+    );
+    let told = read(&mut s, reg::LENGTH, 5).expect("it answers");
+    assert_eq!(
+        usize::from(told[0]) << 16 | usize::from(told[1]) << 8 | usize::from(told[2]),
+        jpeg.len()
+    );
+    assert_eq!(told[4] & 0xC0, 0xC0, "both bits the driver wants");
+    // its size, in its start-of-frame segment
+    let sof = jpeg
+        .windows(2)
+        .position(|w| w == [0xFF, 0xC0])
+        .expect("a baseline frame");
+    let hw = |i: usize| u32::from(jpeg[sof + i]) << 8 | u32::from(jpeg[sof + i + 1]);
+    assert_eq!((hw(7), hw(5)), FULL);
+    // a coarser step makes a shorter stream
+    assert!(write(&mut s, reg::QUALITY, &[4]));
+    let coarse = unstuffed(&s.frame()[HEADER..]);
+    assert!(coarse.len() < jpeg.len());
+    assert_eq!(s.scene_reads(), 2);
+}
+
+/// The bytes of two pixels as sent: U, Y, V, Y.
+#[test]
+fn the_pixels_come_as_u_y_v_y() {
+    for (rgb, yuv) in [
+        ([255, 255, 255], [128u8, 255, 128, 255]),
+        ([0, 0, 0], [128, 0, 128, 0]),
+        ([255, 0, 0], [85, 76, 255, 76]),
+        ([0, 0, 255], [255, 29, 107, 29]),
+    ] {
+        let mut s = on(plain(rgb));
+        assert!(write(&mut s, reg::PICTURE, &[0x24]));
+        assert_eq!(s.frame()[HEADER..][..4], yuv, "{rgb:?}");
+    }
+}
+
+/// The driver's test format (`42200200`): its two bytes in every pixel, no picture of the scene.
+#[test]
+fn the_test_picture_is_its_two_bytes() {
+    let mut s = on(Scene::Pattern);
+    assert!(write(&mut s, reg::TEST_FIRST, &[0xA5, 0xA5, 0x80]));
+    assert!(write(&mut s, reg::PICTURE, &[0x21]));
+    let f = s.frame();
+    assert!(f.len() == 0x9602C && f[HEADER..].iter().all(|b| *b == 0xA5));
+    assert_eq!(s.scene_reads(), 0);
+}
+
+#[test]
+fn the_section_round_trips() {
+    let mut s = on(Scene::Pattern);
+    assert!(write(&mut s, reg::PICTURE, &[0x23]));
+    s.pass_frame();
+    let bytes = save("tsb_mx", &mut s).expect("saved");
+    let mut back = TsbMx::new(Scene::Pattern);
+    load("tsb_mx", &mut back, &bytes).expect("loaded");
+    assert_eq!((back.picture(), back.on()), (s.picture(), true));
+    assert_eq!(save("tsb_mx", &mut back).expect("saved"), bytes);
+}

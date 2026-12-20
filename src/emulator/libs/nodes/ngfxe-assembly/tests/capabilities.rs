@@ -78,6 +78,32 @@ fn the_tiku_family_s_row_is_its_node_crate_s_tables() {
     assert_eq!(c.max_nodes, 1, "the machine builds one node");
 }
 
+/// The `wd2` family's row is `ngfxe-node-wd2`'s tables, kind by kind: what the machine is built around.
+#[cfg(feature = "wd2")]
+#[test]
+fn the_wd2_family_s_row_is_its_node_crate_s_tables() {
+    use ngfxe_node_wd2::capabilities as wd2;
+    let c: &Capabilities = &family("wd2").capabilities;
+    assert_eq!(c.socs, [wd2::LINE], "the lines");
+    assert_eq!(
+        set(c.silicon.iter().copied()),
+        set(wd2::REVISIONS.iter().copied()),
+        "the dies with a revision row"
+    );
+    assert_eq!(c.cores, wd2::CORES, "the cores");
+    assert_eq!(c.megacells, wd2::MEGACELLS, "the megacells");
+    assert_eq!(c.dsps, wd2::DSPS, "no DSP core: the DSP runs its own code");
+    assert!(c.stand_ins.is_empty(), "no stand-in answers a WD2 DSP");
+    assert_eq!(c.companions, wd2::COMPANIONS, "the companion lineages");
+    assert_eq!(
+        set(c.models.iter().map(|k| k.0)),
+        set(wd2::model_keys()),
+        "the part models the family's boards name"
+    );
+    assert_eq!(c.models.len(), wd2::model_keys().count(), "each model key once");
+    assert_eq!(c.max_nodes, 1, "the machine builds one node");
+}
+
 /// This build's dispatch builds exactly the lines the enabled families declare.
 #[test]
 fn the_dispatch_builds_the_lines_the_enabled_families_declare() {

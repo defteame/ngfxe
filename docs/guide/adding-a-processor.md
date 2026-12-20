@@ -8,7 +8,7 @@ front end for it. This page is for contributors.
 ngfxe has three instruction-set cores:
 
 - the ARM7TDMI that runs a UPP phone's main firmware (the MCU);
-- the ARMv4T core that runs TIKU's TI925T;
+- the ARMv4T core that runs TIKU's TI925T and the 7610's TI915T;
 - the Lead3, the C55x-family DSP beside the UPP's ARM.
 
 See [processors and the DSP](../architecture/processors-and-dsp.md), and the overview for
@@ -27,12 +27,15 @@ See [processors and the DSP](../architecture/processors-and-dsp.md), and the ove
 The decoder depends on nothing of the emulator, so any tool may use it. The firmware tools decode the DSP's code with
 `ngfxe-isa-c55x`.
 
-A core variant (a byte order, an MMU, a coprocessor) is a type in its core crate, never a crate of its own.
-`ngfxe-cpu-arm` has these, each a `CoreVariant`:
+A core variant (a byte order, an MMU, a coprocessor, a regime lag) is a type in its core crate, never a crate of its
+own. `ngfxe-cpu-arm` has these, each a `CoreVariant`:
 
 - `Arm7tdmiBe32`, the UPP's;
 - `Arm7tdmiLe`;
-- `Ti925tLe`, TIKU's.
+- `Ti925tLe`, TIKU's;
+- `Ti915tLe`, the 7610's.
+
+A die's identification registers are a type of its coprocessor's (`Ti915tIds`).
 
 The decoder, the core and the front end are `no_std` and build for `wasm32-unknown-unknown` as well as natively. They
 hold no host access and no global state (`cargo xtask check-no-globals`). `cargo xtask check-layers` holds their
@@ -52,7 +55,7 @@ dependencies to [the layering rules](../architecture/overview.md#the-layering-ru
    `src/modelled.rs`).
 5. The node, which:
    - builds the core, of a type named in its code (`Arm7tdmi::<Arm7tdmiBe32, Fab>` on the UPP,
-     `Arm<Ti925tLe, Fab>` on TIKU);
+     `Arm<Ti925tLe, Fab>` on TIKU, `Arm<Ti915tLe, Fab>` on WD2);
    - implements the core's bus trait over its fabric;
    - lists the core among its agents (`Node::agents`, each an `AgentInfo` with its bus master and clock domain);
    - runs it from `Node::run_agent`;
@@ -71,6 +74,13 @@ A core is a measured fact of its chip. The SoC revision's descriptor lists:
 
 The vocabulary names kinds no crate runs (`Arm926ejs`, `Lead3Ph3`, `C54x`). A core whose kind no evidence names is
 `Fact::Unknown`. Boards with either are refused.
+
+A kind leaves some of a core's behaviour open, and only a die's software shows which way it goes. The core takes it
+from a type:
+
+- the Lead3 takes its facts from its bus (`C55xBus::CORE`);
+- the ARM takes its regime lag from its variant (`CoreVariant::REGIME_LAG`): 0 unless a die's software relies on the
+  instructions its pipeline has already fetched.
 
 A processor beside the SoC with a program of its own is a node or an item of the product catalog's hardware
 inventory. Its entry's `processor:` block says its instruction set, its program and its interface. How the emulator
@@ -99,9 +109,9 @@ by its megacell's subsystem.
 
 ## A node crate's layout
 
-A node crate (`ngfxe-node-<line>`, in `src/emulator/libs/nodes/`) composes one SoC line's die. The two that exist,
-`ngfxe-node-upp` and `ngfxe-node-tiku`, keep the seams they share in files of the same names. A new one starts from
-them.
+A node crate (`ngfxe-node-<line>`, in `src/emulator/libs/nodes/`) composes one SoC line's die. `ngfxe-node-upp` and
+`ngfxe-node-tiku` keep the seams they share in files of the same names. A new one starts from them, as
+`ngfxe-node-wd2` does.
 
 | File | What it holds |
 |---|---|

@@ -101,6 +101,7 @@ mod tiku {
                 cb: CB_CBUS,
                 inst_id: CBUS_INSTANCE,
                 bit_ticks: cbus::bit_ticks(SYSCLK_HZ, CBUS_HZ),
+                form: cbus::CbusForm::Upp,
             },
             kbd_irq: NetId(0x50D),
             cam_irq: NetId(0x50B),

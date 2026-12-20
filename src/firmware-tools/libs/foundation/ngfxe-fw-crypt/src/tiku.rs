@@ -32,8 +32,9 @@
 //! written byte when the end pointer is `FFFFFFFF`, the WCDMA builds), holes counting nothing. Where the end pointer is
 //! set the sum ends with the MCU span: data regions above it (the 6230's at `0x800000`) are enciphered but not summed.
 //! The sum is DCT-4's (`+0x26`, big-endian from `+0x100`) moved: little-endian, from the window's start, at `+0x170`
-//! \[C: 72 of 72 TIKU images\]. WD2 stores none there (`FFFFFFFF`), and none was found for its window, so a WD2 decrypt
-//! is `Partial` (`DecryptOracle`), never `Supported` ([`crate::ladder`]).
+//! \[C: 72 of 72 TIKU images\]. WD2 stores none there (`FFFFFFFF`): its key is the statistical mode, and what proves it
+//! is Nokia's ROM digest table at `0x8F00`, the MD5 the boot checks over the core as the CPU reads it, the window
+//! deciphered (`ngfxe-fw-mcu`'s `wd2`, the ladder's `RomDigest`; [`crate::ladder`]) \[C:fw\].
 //!
 //! The header (flash `0x000`–`0x1FF`, plaintext), measured on 72 TIKU MCU images of 14 product types and 96 WD2
 //! core windows of 7 image lines; `ngfxe_fw_core::tiku` holds the places of its marks and fields:

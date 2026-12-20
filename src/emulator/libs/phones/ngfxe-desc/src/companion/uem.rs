@@ -108,7 +108,7 @@ pub struct StatusBits {
 
 impl FactValue for StatusBits {}
 
-/// One of a UEM-family part's light outputs: the UEM's two, and the UEMEK's third.
+/// One of a UEM-family part's outputs that light LEDs: the UEM's two with a level, CALLED1, and the UEMEK's CALLED2.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum LightOutput {
     /// The firmware's display light (`DriverR` bit 0, level `DriverPWMR` 3:0; on the UEMEK, level in the second
@@ -119,6 +119,9 @@ pub enum LightOutput {
     DlightLevel,
     /// The firmware's keypad light (`DriverR` bit 1, `DriverPWMR` 7:4; on the UEMEK all eight bits).
     Klight,
+    /// CALLED1 (`DriverR` bit 2): on or off, its level in no register \[D: on the 5140's board and the 7610's it
+    /// enables an LED supply, and the software of both holds it on through that bit and `CBCRegR` bit 5\].
+    Called1,
     /// The UEMEK's third output, CALLED2 (the second device's `0x1A` bits 0 and 2, its level `0x07`): the chip's driver
     /// output 5 on its sheet, which the 3220's board names KLIGHT2 \[C:fw\]; or `DriverR` bit 5 at full, the 5140's
     /// torch \[C:run\].
@@ -153,8 +156,8 @@ pub enum UemPin {
     SimCardDet,
     /// `VOUT`'s switch: the output that turns on the Pop-Port's accessory supply (pin 4). On the UEMEK boards (RH-37,
     /// NPL-5) it is the second device's register `0x19` bit 7, which the firmware sets after six reads of the accessory
-    /// line with an identified accessory there \[C:run\]. The UEM boards switch that supply from a SoC GenIO pin
-    /// ([`crate::PointAt::Pin`]).
+    /// line with an identified accessory there \[C:run\]; the RH-51's software has the same bit for its UEME's
+    /// \[C:fw\]. The UEM boards switch that supply from a SoC GenIO pin ([`crate::PointAt::Pin`]).
     Vout,
 }
 
@@ -313,6 +316,7 @@ digest_keys!(LightOutput {
     Dlight => "dlight",
     DlightLevel => "dlight-level",
     Klight => "klight",
+    Called1 => "called1",
     Called2 => "called2",
 });
 

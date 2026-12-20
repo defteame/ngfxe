@@ -10,8 +10,10 @@
 //! this module.
 //!
 //! The memory view serves both spaces from its stores (data word `w` at byte `2w`, big-endian); no device sits in the
-//! DSP's memory. The API RAM is not fetched. A fetch reads the flash window's array even while the die answers
-//! anything else; that fetch, and any access to a bank the MCU holds, is reported.
+//! DSP's memory. A store that holds a little-endian MCU's halfwords (its NOR, its SDRAM) is read and written by
+//! [`read_le`] and [`write_le`], where the data word is the MCU's halfword; the node says which windows those are. The
+//! API RAM is not fetched. A fetch reads the flash window's array even while the die answers anything else; that
+//! fetch, and any access to a bank the MCU holds, is reported.
 //!
 //! Faults go back to the core as [`BusFault`]s and are counted in the DSP's view: `Unmapped` where nothing decodes,
 //! `Refused` for a write to the flash window or a data read of the die while it answers anything but its array. The
@@ -200,6 +202,20 @@ pub fn fetch<H: Lead3Host + ?Sized>(h: &mut H, addr: u32, buf: &mut [u8]) -> usi
 ///
 /// The [`BusFault`] the core takes.
 pub fn read<H: Lead3Host + ?Sized>(h: &mut H, word: u32, at: Origin) -> Result<u16, BusFault> {
+    read_in::<H, false>(h, word, at)
+}
+
+/// [`read`] from a store that holds a little-endian MCU's halfwords: the data word is the MCU's halfword.
+///
+/// # Errors
+///
+/// As [`read`].
+pub fn read_le<H: Lead3Host + ?Sized>(h: &mut H, word: u32, at: Origin) -> Result<u16, BusFault> {
+    read_in::<H, true>(h, word, at)
+}
+
+/// [`read`], of a store in the MCU's order (`LE`) or the DSP's.
+fn read_in<H: Lead3Host + ?Sized, const LE: bool>(h: &mut H, word: u32, at: Origin) -> Result<u16, BusFault> {
     let b = words::byte_of(word);
     let Some(p) = h.parts() else {
         return Err(BusFault::Unmapped);
@@ -249,8 +265,12 @@ pub fn read<H: Lead3Host + ?Sized>(h: &mut H, word: u32, at: Origin) -> Result<u
     d.wait += d.wait_of(i);
     let at = off as usize;
     match p.stores.bytes(back.store).get(at..at + 2) {
-        Some(&[hi, lo]) => {
-            let v = u16::from_be_bytes([hi, lo]);
+        Some(&[first, second]) => {
+            let v = if LE {
+                u16::from_le_bytes([first, second])
+            } else {
+                u16::from_be_bytes([first, second])
+            };
             d.observed(DspAccessKind::DataRead, word, v);
             Ok(v)
         }
@@ -265,6 +285,25 @@ pub fn read<H: Lead3Host + ?Sized>(h: &mut H, word: u32, at: Origin) -> Result<u
 ///
 /// The [`BusFault`] the core takes.
 pub fn write<H: Lead3Host + ?Sized>(h: &mut H, word: u32, value: u16, at: Origin) -> Result<(), BusFault> {
+    write_in::<H, false>(h, word, value, at)
+}
+
+/// [`write()`] into a store that holds a little-endian MCU's halfwords: the MCU reads the data word as its halfword.
+///
+/// # Errors
+///
+/// As [`write()`].
+pub fn write_le<H: Lead3Host + ?Sized>(h: &mut H, word: u32, value: u16, at: Origin) -> Result<(), BusFault> {
+    write_in::<H, true>(h, word, value, at)
+}
+
+/// [`write`], into a store in the MCU's order (`LE`) or the DSP's.
+fn write_in<H: Lead3Host + ?Sized, const LE: bool>(
+    h: &mut H,
+    word: u32,
+    value: u16,
+    at: Origin,
+) -> Result<(), BusFault> {
     let b = words::byte_of(word);
     let Some(p) = h.parts() else {
         return Err(BusFault::Unmapped);
@@ -307,7 +346,7 @@ pub fn write<H: Lead3Host + ?Sized>(h: &mut H, word: u32, value: u16, at: Origin
     let Some(dst) = p.stores.bytes_mut(back.store).get_mut(at_..at_ + 2) else {
         return Err(BusFault::Unmapped);
     };
-    dst.copy_from_slice(&value.to_be_bytes());
+    dst.copy_from_slice(&if LE { value.to_le_bytes() } else { value.to_be_bytes() });
     if role.shared() {
         d.events += 1;
         p.cx.fx.touch();

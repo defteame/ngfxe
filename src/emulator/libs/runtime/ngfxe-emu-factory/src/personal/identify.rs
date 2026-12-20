@@ -90,18 +90,21 @@ pub(super) fn base(path: &str) -> &str {
     path.rsplit(['/', '\\']).next().unwrap_or(path)
 }
 
-/// The recipes whose flash files (the MCU image, the language pack, the content where it is laid with one) the package
-/// `bytes` holds by their names: an installer, or an archive (`.zip`, `.7z`, `.rar`) of one or of its unpacked files.
-/// An archive holding a build's main image without its reference packs is a set of files (`identify_loose`).
-#[cfg(not(feature = "tiku"))]
+/// The registered builds whose flash files the package `bytes` holds by their names (the MCU image, the language pack,
+/// the content; a member a recipe names none of, a lay's that lays no content, is not looked for): an installer, or an
+/// archive (`.zip`, `.7z`, `.rar`) of one or of its unpacked files. Each build's recipe is its reference recipe, or the
+/// one its procedure makes by name only ([`crate::recipe::of_or_by_name`]: the catalogue's builds and their procedures
+/// say which), so a person's own package of a build in bring-up is identified and built as any other's. An archive
+/// holding a build's main image without its reference packs is a set of files (`identify_loose`).
 pub(super) fn installer_builds(name: &str, bytes: &[u8]) -> Vec<String> {
     let Ok((s, root)) = open_package(name, bytes) else {
         return Vec::new();
     };
     let d = DefaultCtx::default();
     let ctx = d.ctx();
-    recipes(&NoLibrary)
-        .into_iter()
+    CATALOGUE
+        .builds()
+        .filter_map(|(p, b)| crate::recipe::of_or_by_name(p, b, &NoLibrary))
         .filter(|r| {
             let from = match r.dpc.as_deref() {
                 Some(dpc) => match ngfxe_fw_facade::package::find(&s, root, dpc, &ctx) {
@@ -683,36 +686,6 @@ pub(super) fn is_product_file(name: &str, bytes: &[u8]) -> bool {
         let pm = ngfxe_fw_facade::pm::read(bytes);
         pm.is_well_formed() && pm.record_count() > 0
     }
-}
-
-/// [`installer_builds`] with the `tiku` family: every registered build's recipe, those its procedure makes by name only
-/// among them (the TIKU bring-up lay, `crate::procedure::dct4_tiku::recipe`), so a person's own package of such a
-/// build is identified and built as any other's; a flash file a recipe names none of (a lay that lays no content) is
-/// not looked for.
-#[cfg(feature = "tiku")]
-pub(super) fn installer_builds(name: &str, bytes: &[u8]) -> Vec<String> {
-    let Ok((s, root)) = open_package(name, bytes) else {
-        return Vec::new();
-    };
-    let d = DefaultCtx::default();
-    let ctx = d.ctx();
-    CATALOGUE
-        .builds()
-        .filter_map(|(_, b)| crate::recipe::recipe(b.id, &NoLibrary))
-        .filter(|r| {
-            let from = match r.dpc.as_deref() {
-                Some(dpc) => match ngfxe_fw_facade::package::find(&s, root, dpc, &ctx) {
-                    Ok(n) => n,
-                    Err(_) => return false,
-                },
-                None => root,
-            };
-            [&r.mcu, &r.ppm, &r.ucp]
-                .iter()
-                .all(|m| m.is_empty() || ngfxe_fw_facade::package::find(&s, from, m, &ctx).is_ok())
-        })
-        .map(|r| r.build)
-        .collect()
 }
 
 #[cfg(test)]

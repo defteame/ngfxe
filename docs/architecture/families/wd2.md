@@ -1,0 +1,102 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+
+# The `wd2` family
+
+The `wd2` family covers the DCT-4 phones on Nokia's UPP_WD2 dies: the first Series 60 phones. One ARM9 runs Symbian OS
+and the cellular software together, and one Lead3 DSP works beside it. This page is for whoever works on the family:
+what ngfxe builds of it, what each stage of the first phone's boot needs, and the phones it registers.
+
+What each of its phones costs to emulate is [hardware coverage](../hardware-coverage.md). What its first phone does not
+do yet is in [the known limitations](../../reference/known-limitations.md#the-nokia-7610).
+
+## What ngfxe builds of the family
+
+The family is being brought up. Its code:
+
+- its products crate `ngfxe-products-wd2` (the 7610, `RH-51`, with its first board and its launch build 4.0421.4,
+  `Bringup`);
+- its node crate `ngfxe-node-wd2`;
+- its block crate `ngfxe-ip-wd2`, which TIKU's node uses too, beside the UPP's blocks in `ngfxe-ip-upp`;
+- the factory's procedure `dct4-wd2`;
+- the assembly's feature `wd2`, which no default bundle turns on.
+
+The node runs the 7610's own firmware to S60's idle screen and its main menu, with a SIM card in the phone and the DSP
+on its own code. On the built-in network the phone registers and a call connects; the call's uplink is lost after a
+random time. No app offers the family: only a command line built with
+`--features wd2` has it ([the node's README](../../../src/emulator/libs/nodes/ngfxe-node-wd2/README.md)).
+
+## The chip
+
+The die puts two halves on one bus. Its 2G body is the UPP's: the UPP8M's blocks, each `0x06140000` higher. Its PDA
+half has TIKU's blocks at places of their own. A block is named after the UPP's or TIKU's block it matches, unless
+WD2's own code or documents name it. The node's block table
+([`map`](../../../src/emulator/libs/nodes/ngfxe-node-wd2/src/map.rs)) has every row with its evidence.
+
+| Where | What |
+|---|---|
+| `0x00000000`, `0x02000000`, `0x04000000` | the NOR dies on chip selects 0 to 2; the third holds the C: drive |
+| `0x06000000` | the USB controller on chip select 3 |
+| `0x08000000` | the memory controller, TIKU's |
+| `0x0A000000` | the SDRAM |
+| `0x0C000000`, `0x0C004000` | the on-chip ROM and RAM |
+| `0x0C030000` | the DSP's large RAM |
+| `0x0C100000`, `0x0C110000` | the mailbox to the DSP and its doorbell |
+| `0x0C120000`–`0x0C121FFF` | the PDA half: the system controller, the two interrupt controllers, the DMA, the card port, six timers, the GPIO, the camera and display ports |
+| `0x0C140000`–`0x0C14FFFF` | the DSP's side: its memory interface, the three PLLs, the trace port, the pin functions |
+| `0x0C150000`–`0x0C150B11` | the 2G body: CTSI, PUP, UIF, ACCIF, SIMIF and the DSP's radio blocks |
+| `0x0D000000` | the trace window |
+
+### Two systems on one processor
+
+Symbian's kernel and the cellular software share the ARM9. The kernel takes the PDA half's interrupts. The cellular
+software is an extension of it, with its own tasks, and takes the 2G body's, which the CTSI passes on as two of the
+interrupt controllers' sources. Each prints its messages through a port of the trace window, and a run shows both as
+its `OSMO` lines.
+
+### Nokia's two digests
+
+The boot code checks two MD5 digests before it starts the kernel: the core's ROM and the variant's extension ROM. A
+die whose digests do not match stays in the boot. So the lay itself is tested by both.
+
+## The boot, stage by stage
+
+The 7610's boot passes these stages, each a state the emulator must reach:
+
+- B2: the boot code runs;
+- B3: the MMU on, the two digests checked;
+- B4: the kernel's first thread switch, the cellular software's tasks;
+- B8: the DSP at its idle;
+- F: the factory state, then the first start, which formats the C: drive;
+- B5: the power-up self-tests passing on their own;
+- B6: the display;
+- B7: the idle screen;
+- B9: a camp and a call;
+- B10: a tone;
+- B11: an application installed;
+- B12: the browser and the camera.
+
+The table lists them in the order a bring-up needs them, with what must work first.
+
+| Stage | Needs working first |
+|---|---|
+| B2 | the TI915T; the memory controller, the NOR's reads, the SDRAM and the on-chip RAM; the PLLs and the die's id |
+| B3 | the MMU with second-level tables and the vectors at the top of memory |
+| B4 | the interrupt controllers and the timers; the CTSI, UIF with the CBUS master, the power chip and the current gauge; the accessory interface; stand-ins for the on-chip ROM's routines |
+| B8 | the Lead3 on its own code, with its memories, the mailbox and its interrupts |
+| F | the FBUS cable on the test pads; the NOR's erase and program, the third die's eight small blocks at its top |
+| B5 | the self-tests' loops: the pin functions, PUP, the power chip's loops, the backup cell |
+| B6 | the DMA, the display port and the panel |
+| B7 | the keypad and the five-way key; the Bluetooth port; the radio's receive side, which the cellular software's scan waits for; the SIM card |
+| B9 | a network on the air; the sequencers' entry points, the frames the DSP queues for the radio chip; the burst coder's fire code |
+| B10 | the codec's sound to the host, the amplifier's enable |
+| B11 | the card port and the card, Bluetooth with a peer, the USB controller |
+| B12 | the camera port and its sensor |
+
+## The phones registered
+
+The products crate registers the 7610. Its folder and those of the family's other phones are in
+[the product catalog](../../../src/product-catalog/data/dct4/README.md).
+
+| Product | Its catalog folder |
+|---|---|
+| the 7610 `RH-51` | [7610-rh51](../../../src/product-catalog/data/dct4/7610-rh51/facts.yaml) |

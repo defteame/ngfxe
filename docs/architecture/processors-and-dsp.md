@@ -63,8 +63,18 @@ A core's section is named by its instruction set under its agent (`mcu.arm`, `ds
   pipeline, base-restored aborts, a coprocessor seam, an MMU and a clock ratio. Its instructions take the ARM9TDMI's
   cycles (ARM's table, a load's interlock with the instructions after it, a multiply's early termination) and, from a
   memory behind the caches, a fold that stands for the caches' misses; its count is eighths of a cycle. One table in
-  `ngfxe-isa-arm` times the interpreter and the translator's blocks alike. Its variant `Ti925tLe` is TIKU's TI925T (the
-  6230): little-endian, a section MMU with ROM protection, TI's CP15.
+  `ngfxe-isa-arm` times the interpreter and the translator's blocks alike. The phones run two variants of it:
+
+  - `Ti925tLe`, TIKU's TI925T (the 6230): little-endian, a section MMU with ROM protection, TI's CP15.
+  - `Ti915tLe`, the 7610's TI915T (UPP_WD2 v3.2E): little-endian, the same CP15 with the die's own main id and cache
+    type, as read on a phone, and ARMv4's page MMU of two levels, whose TLB keeps an entry until the software
+    invalidates it.
+
+  A variant may state a regime lag (`CoreVariant::REGIME_LAG`), the one place this core shows a pipeline: how many
+  instructions after a write that moves the fetch's translation, as turning the MMU on does, still run as fetched
+  before the write. An ARM9TDMI has fetched two by then, and a taken branch or an exception drops them. `Ti915tLe`
+  states 2. `Ti925tLe` states 0: TIKU's software maps each megabyte onto itself, so it fetches the same words either
+  way.
 
 Beside them:
 
@@ -278,7 +288,7 @@ and skip loudly without them.
 
 | Core | Checks |
 |---|---|
-| ARM | the [SingleStepTests](https://github.com/SingleStepTests/ARM7TDMI) vectors (kept outside git, `NGFXE_SINGLESTEP`): the core fails exactly the vectors mGBA fails; every decode class against mGBA's dispatch tables; the quirks, cycles, tripwire, LST1 and accelerators against the interpreter (`ngfxe-cpu-arm`'s `tests/`); the 6230's image from reset to its MMU on, in step with [Unicorn](https://www.unicorn-engine.org) 2's TI925T run out of process (`tests/tests/tiku_mcu_boot.rs`) |
+| ARM | the [SingleStepTests](https://github.com/SingleStepTests/ARM7TDMI) vectors (kept outside git, `NGFXE_SINGLESTEP`): the core fails exactly the vectors mGBA fails; every decode class against mGBA's dispatch tables; the quirks, cycles, tripwire, LST1 and accelerators against the interpreter (`ngfxe-cpu-arm`'s `tests/`); the 6230's image from reset to its MMU on, in step with [Unicorn](https://www.unicorn-engine.org) 2's TI925T run out of process (`tests/tests/tiku_mcu_boot.rs`); the 7610's from reset to its kernel's first thread switch the same way, with one difference declared, a branch into ARM state at a halfword address, which ARMv4T leaves UNPREDICTABLE (`tests/tests/wd2_boot.rs`) |
 | C55x | the encoding table's round trip; the firmware's DSP code as a decode corpus, compared with a stock [radare2](https://github.com/radareorg/radare2) run out of process; TI's worked examples; the N-version differential against `ngfxe-c55x-ref` (every row, random programs, the mode matrices, the firmware's own paths replayed); mutation testing. The suites (the encoding round trip to the mutation tests) are in [the core's test table](../../src/emulator/libs/cpu/ngfxe-cpu-c55x/README.md#tests) |
 | translators | lockstep against the interpreter over every executor and compile schedule (`tests/tests/xlat_*.rs`); the browser executor in Node and a headless browser (`cargo xtask xlat-web gate`); the engine with a toy guest |
 

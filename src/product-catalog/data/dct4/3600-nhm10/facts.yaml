@@ -926,7 +926,7 @@ open_questions:
     - question: "no service document names the MCU core of UPP_WD2 (every chapter says only \"MCU\"); the pairing v2.x = TI925T, v3.2 / v3.2E = ARM926EJ-S is survey:tiku-wd2's measurement on seven images, applied per die [D]"
       closes_by: "hardware"
       source: "reading:dct4"
-      answer: "narrowed [C:fw]: the boot code of this type loads fixed control values (0x1272, 0x127F) and tests no id register (census:dct4 WD2); which core the die carries is not in the images"
+      answer: "narrowed [C:fw]: the boot code of this type loads fixed control values (0x1272, 0x127F) and tests no id register (census:dct4 WD2); which core the die carries is not in the images. The pairing is wrong for v3.2E, which carries TI's 915T (survey:rh51-handset) and runs the N-Gage QD's builds with the same fixed values, so v2.x is taken for TI's core too [D]"
     - question: "the chip inside the LRB-4 / LRB-5 Bluetooth module and where in the module its firmware is stored"
       closes_by: "hardware"
       source: "reading:dct4"

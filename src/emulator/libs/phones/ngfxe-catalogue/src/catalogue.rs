@@ -29,16 +29,18 @@ pub struct Catalogue {
     pub families: &'static [&'static Family],
 }
 
-/// The families this build enables: `upp` (default), then `tiku` (off by default; its boards are registered). A family
-/// is a build feature that selects crates, never behaviour (the family-feature rule). Only this list and the caps index
-/// ([`crate::caps`]) ask for a family's feature; what the build models comes from the families' capabilities
-/// ([`Catalogue::capabilities`]).
+/// The families this build enables: `upp` (default), then `tiku` and `wd2` (off by default; their boards are
+/// registered). A family is a build feature that selects crates, never behaviour (the family-feature rule). Only this
+/// list and the caps index ([`crate::caps`]) ask for a family's feature; what the build models comes from the families'
+/// capabilities ([`Catalogue::capabilities`]).
 pub static CATALOGUE: Catalogue = Catalogue {
     families: &[
         #[cfg(feature = "upp")]
         &ngfxe_products_upp::FAMILY,
         #[cfg(feature = "tiku")]
         &ngfxe_products_tiku::FAMILY,
+        #[cfg(feature = "wd2")]
+        &ngfxe_products_wd2::FAMILY,
     ],
 };
 
@@ -75,12 +77,13 @@ impl Catalogue {
         self.builds().find(|(_, b)| b.id == id)
     }
 
-    /// The registered build whose MCU image carries `designator` and `version` (as its identity spells it, `"a4.08"`),
-    /// among the builds of the products whose pairings name the designator ([`Catalogue::pairings_of`]) and the builds
-    /// they share ([`Product::shared_builds`]). A build listed under several types counts once. `None` where there is
-    /// none or the version names two builds: a version does not identify a build, [`Catalogue::builds_keyed`] does.
+    /// The registered build whose MCU image carries `designator` and `version` (as its identity spells it, `"a4.08"`,
+    /// or in the dotted form, `"4.0421.4"`: [`version_spelled`]), among the builds of the products whose pairings name
+    /// the designator ([`Catalogue::pairings_of`]) and the builds they share ([`Product::shared_builds`]). A build
+    /// listed under several types counts once. `None` where there is none or the version names two builds: a version
+    /// does not identify a build, [`Catalogue::builds_keyed`] does.
     pub fn build_of(&self, designator: &str, version: &str) -> Option<(&'static Product, &'static Build)> {
-        let sw = SwVersion::parse_major_minor(version)?;
+        let sw = version_spelled(version)?;
         one_build(self.pairings_of(designator).into_iter().flat_map(|(p, _)| {
             p.shared_builds()
                 .filter(move |b| b.mcu_version() == Some(sw) && spells(p, b, designator))
@@ -288,6 +291,13 @@ fn one_build(
     rows.all(|(_, b)| same_build(first.1, b)).then_some(first)
 }
 
+/// A version as an image's identity spells it, in either identity form: `MM.mm` (`"a4.08"`,
+/// [`SwVersion::parse_major_minor`]) or the dotted form `sw.txt` spells (`"4.0421.4"`, [`SwVersion::parse_dotted`]).
+/// The two forms read disjoint spellings, so a spelling names one version or none.
+pub fn version_spelled(spelled: &str) -> Option<SwVersion> {
+    SwVersion::parse_major_minor(spelled).or_else(|| SwVersion::parse_dotted(spelled))
+}
+
 /// The registered build of `product` an image is: by its key where the caller has it, else by a version that names one
 /// build among those the product shares ([`Product::shared_builds`]). A key no build of the product carries matches
 /// none, whatever the version.
@@ -299,7 +309,7 @@ pub(crate) fn build_named(
     if let Some(key) = key {
         return product.shared_builds().find(|b| is_keyed(b, key));
     }
-    let sw = version.and_then(SwVersion::parse_major_minor)?;
+    let sw = version.and_then(version_spelled)?;
     let rows = product.shared_builds().filter(move |b| b.mcu_version() == Some(sw));
     one_build(rows.map(|b| (product, b))).map(|(_, b)| b)
 }

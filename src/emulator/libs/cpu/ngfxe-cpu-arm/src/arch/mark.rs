@@ -7,7 +7,7 @@
 //! and the counts that grow with every instruction (the instructions run, which the state section saves; the clock's
 //! count since its origin, in eighths of a cycle; the eighths of the memory's fold among them, the census's). What else
 //! a run can move is in [`ArchEvents`]: an exception taken, the bank's mode, the wait, a coprocessor write, a write to
-//! another mode's registers, the MMU's regime. Setting a mark again is exact over instructions that moved none of these,
+//! another mode's registers, the MMU's regime, what a regime lag keeps. Setting a mark again is exact over instructions that moved none of these,
 //! which the caller checks by comparing the events before and after. The memory they wrote is the caller's: the bus is
 //! the node's. The census ([`Census`](crate::arch::Census)) moves with the mark: by the instructions and the eighths
 //! between the core and the mark, its fold to the mark's.
@@ -55,6 +55,8 @@ pub struct ArchEvents {
     pub bank_writes: u64,
     /// The MMU's generation: its regime.
     pub regime: u32,
+    /// The instructions the regime lag keeps (always 0 without one, [`CoreVariant::REGIME_LAG`]).
+    pub kept: u8,
 }
 
 impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
@@ -103,6 +105,7 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
             cp_writes: self.cp_writes,
             bank_writes: self.bank_writes,
             regime: self.mmu.generation(),
+            kept: self.prefetched.count,
         }
     }
 }

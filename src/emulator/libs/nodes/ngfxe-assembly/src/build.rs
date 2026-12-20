@@ -10,7 +10,8 @@
 //! `tiku_network` with the feature `node-tiku`). Each arm also runs the flash check at reset through the node's space.
 //!
 //! Each arm needs its node crate's feature (`node-<slug>`). Without it the line is refused, so a family's boards fail
-//! at `boards_assemble` rather than at compile time ([`node_crate_builds`]).
+//! at `boards_assemble` rather than at compile time ([`node_crate_builds`]). The WD2 node crate (`node-wd2`) builds the
+//! MCU side's machine as far as the boot code's MMU start, where its node stops the run in words; it takes no network.
 
 use alloc::boxed::Box;
 use alloc::format;
@@ -18,7 +19,7 @@ use alloc::format;
 use ngfxe_desc::{Board, ResolvedNode, SocKind};
 use ngfxe_emu_core::TimeBase;
 use ngfxe_emu_core::build::{Accel, BootState, LaidMedia, NodeBuildOptions};
-#[cfg(any(feature = "node-upp", feature = "node-tiku"))]
+#[cfg(any(feature = "node-upp", feature = "node-tiku", feature = "node-wd2"))]
 use ngfxe_emu_instruments::flash_check;
 use ngfxe_emu_instruments::flash_check::FlashCheck;
 #[cfg(feature = "node-upp")]
@@ -29,6 +30,10 @@ use ngfxe_node_tiku::{TikuBuilder, TikuOptions};
 use ngfxe_node_upp::UppBuilder;
 #[cfg(feature = "node-upp")]
 use ngfxe_node_upp::config::{DspSetup, UppOptions};
+#[cfg(feature = "node-wd2")]
+use ngfxe_node_wd2::Wd2Builder;
+#[cfg(feature = "node-wd2")]
+use ngfxe_node_wd2::Wd2Options;
 
 use crate::any::AnyNode;
 use crate::assemble::AssemblyError;
@@ -40,7 +45,10 @@ use crate::world::WorldOptions;
 // On 32-bit targets (wasm32) the two arms are close enough in size that the lint stays quiet, so the expectation
 // stands only where pointers are 64 bits wide.
 #[cfg_attr(
-    all(feature = "node-upp", feature = "node-tiku", target_pointer_width = "64"),
+    any(
+        all(feature = "node-upp", feature = "node-tiku", target_pointer_width = "64"),
+        all(feature = "node-upp", feature = "node-wd2", target_pointer_width = "64")
+    ),
     expect(
         clippy::large_enum_variant,
         reason = "one request's knobs, moved once: the UPP's arm stays the value every caller already builds"
@@ -53,8 +61,11 @@ pub enum NodeKnobs {
     /// The TIKU node's options (`node-tiku`).
     #[cfg(feature = "node-tiku")]
     Tiku(TikuOptions),
+    /// The WD2 node's options (`node-wd2`).
+    #[cfg(feature = "node-wd2")]
+    Wd2(Wd2Options),
     /// A build with no node crate holds no knobs (uninhabited).
-    #[cfg(not(any(feature = "node-upp", feature = "node-tiku")))]
+    #[cfg(not(any(feature = "node-upp", feature = "node-tiku", feature = "node-wd2")))]
     None(core::convert::Infallible),
 }
 
@@ -77,7 +88,8 @@ impl From<UppOptions> for NodeKnobs {
 #[cfg(feature = "node-upp")]
 impl NodeKnobs {
     /// The run's options for line `soc`'s node crate: the UPP node takes them all, the TIKU node its `RunKnobs`, SIM
-    /// holder, camera scene, the burst front end's settings and the microphone.
+    /// holder, camera scene, the burst front end's settings and the microphone, the WD2 node its `RunKnobs`, SIM holder,
+    /// whether its trace window is mapped, its DSP program's mailbox layout, the microphone and the camera's scene.
     #[must_use]
     pub fn of_line(soc: SocKind, o: UppOptions) -> NodeKnobs {
         match soc {
@@ -94,6 +106,22 @@ impl NodeKnobs {
                 mic: o.mic,
                 mic_sample: o.mic_sample,
             }),
+            #[cfg(feature = "node-wd2")]
+            SocKind::Wd2 => NodeKnobs::Wd2(Wd2Options {
+                run: o.run,
+                sim: o.sim,
+                air: o.air,
+                osmo: o.osmo,
+                landmarks: None,
+                mailbox: o.mailbox,
+                mic: o.mic,
+                mic_sample: o.mic_sample,
+                camera: match o.camera {
+                    ngfxe_node_upp::config::CameraChoice::Pattern => Some(ngfxe_part_camera::Scene::Pattern),
+                    ngfxe_node_upp::config::CameraChoice::Scene(s, _) => Some(s),
+                    ngfxe_node_upp::config::CameraChoice::None => None,
+                },
+            }),
             _ => NodeKnobs::Upp(o),
         }
     }
@@ -105,6 +133,8 @@ impl NodeKnobs {
             NodeKnobs::Upp(o) => Some(o),
             #[cfg(feature = "node-tiku")]
             NodeKnobs::Tiku(_) => None,
+            #[cfg(feature = "node-wd2")]
+            NodeKnobs::Wd2(_) => None,
         }
     }
 
@@ -114,6 +144,8 @@ impl NodeKnobs {
             NodeKnobs::Upp(o) => Some(o),
             #[cfg(feature = "node-tiku")]
             NodeKnobs::Tiku(_) => None,
+            #[cfg(feature = "node-wd2")]
+            NodeKnobs::Wd2(_) => None,
         }
     }
 
@@ -123,16 +155,20 @@ impl NodeKnobs {
             NodeKnobs::Upp(o) => o.landmarks = landmarks,
             #[cfg(feature = "node-tiku")]
             NodeKnobs::Tiku(_) => {}
+            #[cfg(feature = "node-wd2")]
+            NodeKnobs::Wd2(o) => o.landmarks = landmarks,
         }
     }
 
     /// Whether the machine saves D4SN version 3, for a DSP other than the stand-in. A TIKU node's DSPs are held: its
-    /// sections save nothing of theirs beyond the blocks'.
+    /// sections save nothing of theirs beyond the blocks'. A WD2 node has no landmarks.
     pub(crate) fn v3(&self) -> bool {
         match self {
             NodeKnobs::Upp(o) => !matches!(o.dsp, DspSetup::Hle),
             #[cfg(feature = "node-tiku")]
             NodeKnobs::Tiku(_) => false,
+            #[cfg(feature = "node-wd2")]
+            NodeKnobs::Wd2(_) => false,
         }
     }
 }
@@ -146,12 +182,13 @@ pub(crate) struct Built {
     /// The flash check at reset.
     #[cfg_attr(not(feature = "node-upp"), allow(dead_code, reason = "read by the image's flow"))]
     pub(crate) flash_check: FlashCheck,
-    /// The addresses the panic interception bound (`assert_fail`, `hw_reset_generate`).
+    /// The two landmarks the node bound, by name, with their addresses (0: unbound): the panic interception's
+    /// (`assert_fail`, `hw_reset_generate`) on the UPP's and TIKU's, the ISA tap's on WD2's.
     #[cfg_attr(
         not(feature = "node-upp"),
         allow(dead_code, reason = "read by the image's flow, the UPP's")
     )]
-    pub(crate) panic_at: (u32, u32),
+    pub(crate) bound: [(&'static str, u32); 2],
     /// Its entry, by its die's boot contract.
     #[cfg_attr(
         not(feature = "node-upp"),
@@ -173,7 +210,8 @@ pub const fn node_crate_builds(soc: SocKind) -> bool {
     match soc {
         SocKind::Upp => cfg!(feature = "node-upp"),
         SocKind::Tiku => cfg!(feature = "node-tiku"),
-        SocKind::Wd2 | SocKind::Omap1 | SocKind::Mad | SocKind::Rap => false,
+        SocKind::Wd2 => cfg!(feature = "node-wd2"),
+        SocKind::Omap1 | SocKind::Mad | SocKind::Rap => false,
     }
 }
 
@@ -184,7 +222,8 @@ pub const fn behaviour(soc: SocKind) -> Option<u32> {
     match soc {
         SocKind::Upp => UPP_BEHAVIOUR,
         SocKind::Tiku => TIKU_BEHAVIOUR,
-        SocKind::Wd2 | SocKind::Omap1 | SocKind::Mad | SocKind::Rap => None,
+        SocKind::Wd2 => WD2_BEHAVIOUR,
+        SocKind::Omap1 | SocKind::Mad | SocKind::Rap => None,
     }
 }
 
@@ -199,6 +238,12 @@ const UPP_BEHAVIOUR: Option<u32> = None;
 const TIKU_BEHAVIOUR: Option<u32> = Some(ngfxe_node_tiku::BEHAVIOUR);
 #[cfg(not(feature = "node-tiku"))]
 const TIKU_BEHAVIOUR: Option<u32> = None;
+
+/// The WD2 node crate's number, if linked.
+#[cfg(feature = "node-wd2")]
+const WD2_BEHAVIOUR: Option<u32> = Some(ngfxe_node_wd2::BEHAVIOUR);
+#[cfg(not(feature = "node-wd2"))]
+const WD2_BEHAVIOUR: Option<u32> = None;
 
 /// The UPP line's machine-behaviour number: the line of every published image, golden and saved phone, and the number
 /// used where no board is known.
@@ -225,10 +270,10 @@ pub fn board_behaviour(board: &Board) -> Option<u32> {
 ///
 /// [`AssemblyError::NoNodeCrate`] for a line without a node crate; [`AssemblyError::Node`]: the builder's refusal.
 #[cfg_attr(
-    not(any(feature = "node-upp", feature = "node-tiku")),
+    not(any(feature = "node-upp", feature = "node-tiku", feature = "node-wd2")),
     allow(
         unused_variables,
-        reason = "a build with no node crate builds no node: every line is refused"
+        reason = "a build with no node crate that builds a machine builds no node: every line is refused"
     )
 )]
 pub(crate) fn node(
@@ -252,14 +297,14 @@ pub(crate) fn node(
                 .map(Box::new)
                 .map_err(AssemblyError::Node)?;
             let checked = n.mcu_space(|sp| flash_check::check(sp, base, len, expect));
-            let panic_at = n.panic_at();
+            let (assert_va, reset_va) = n.panic_at();
             let boot = n.boot();
             let facts = crate::facts::upp_facts(n.facts());
             Ok(Box::new(Built {
                 node: AnyNode::Upp(n),
                 time,
                 flash_check: checked,
-                panic_at,
+                bound: [("assert_fail", assert_va), ("hw_reset_generate", reset_va)],
                 boot,
                 facts,
             }))
@@ -283,7 +328,32 @@ pub(crate) fn node(
                 node: AnyNode::Tiku(n),
                 time,
                 flash_check: checked,
-                panic_at: (0, 0),
+                bound: [("assert_fail", 0), ("hw_reset_generate", 0)],
+                boot,
+                facts,
+            }))
+        }
+        #[cfg(feature = "node-wd2")]
+        (SocKind::Wd2, NodeKnobs::Wd2(k)) => {
+            let time = ngfxe_node_wd2::TIME_BASE;
+            let net = crate::world::wd2_network(world, k, time.step_hz()).map_err(AssemblyError::Node)?;
+            let mut n = Wd2Builder::build(node, machine, k, net, media, accel)
+                .map(Box::new)
+                .map_err(AssemblyError::Node)?;
+            let checked = n.fab_mut().space(|sp| flash_check::check(sp, base, len, expect));
+            let boot = BootState {
+                entry: ngfxe_node_wd2::ENTRY,
+                word: n.fab().entry_word(),
+            };
+            let facts = ngfxe_node_wd2::board_facts(node)
+                .map(|f| crate::facts::wd2_facts(&f, n.nor_jedec(), time.step_hz()))
+                .map_err(AssemblyError::Node)?;
+            let bound = n.isa_bound();
+            Ok(Box::new(Built {
+                node: AnyNode::Wd2(n),
+                time,
+                flash_check: checked,
+                bound,
                 boot,
                 facts,
             }))
@@ -292,9 +362,15 @@ pub(crate) fn node(
         (soc @ SocKind::Upp, _) => Err(refused(silicon.id, soc)),
         #[cfg(not(feature = "node-tiku"))]
         (soc @ SocKind::Tiku, _) => Err(refused(silicon.id, soc)),
-        (soc @ (SocKind::Wd2 | SocKind::Omap1 | SocKind::Mad | SocKind::Rap), _) => Err(refused(silicon.id, soc)),
+        #[cfg(not(feature = "node-wd2"))]
+        (soc @ SocKind::Wd2, _) => Err(refused(silicon.id, soc)),
+        (soc @ (SocKind::Omap1 | SocKind::Mad | SocKind::Rap), _) => Err(refused(silicon.id, soc)),
         // a request whose knobs are another line's
-        #[cfg(all(feature = "node-upp", feature = "node-tiku"))]
+        #[cfg(any(
+            all(feature = "node-upp", feature = "node-tiku"),
+            all(feature = "node-upp", feature = "node-wd2"),
+            all(feature = "node-tiku", feature = "node-wd2")
+        ))]
         (soc, _) => Err(refused(silicon.id, soc)),
     }
 }
@@ -328,14 +404,20 @@ pub(crate) fn blank(node: &ResolvedNode) -> Result<(NodeKnobs, LaidMedia, u32), 
             let media = LaidMedia::one(ngfxe_node_tiku::NOR_SLOT, die);
             Ok((NodeKnobs::Tiku(TikuOptions::default()), media, facts.flash_base))
         }
+        #[cfg(feature = "node-wd2")]
+        SocKind::Wd2 => {
+            let facts = ngfxe_node_wd2::board_facts(node).map_err(AssemblyError::Node)?;
+            let die = alloc::vec![0xFFu8; facts.nor_bytes()].into_boxed_slice();
+            let media = LaidMedia::one(ngfxe_node_wd2::NOR_SLOT, die);
+            Ok((NodeKnobs::Wd2(Wd2Options::default()), media, facts.flash_base))
+        }
         #[cfg(not(feature = "node-upp"))]
         soc @ SocKind::Upp => Err(refused(silicon.id, soc)),
         #[cfg(not(feature = "node-tiku"))]
-        soc @ (SocKind::Wd2 | SocKind::Tiku | SocKind::Omap1 | SocKind::Mad | SocKind::Rap) => {
-            Err(refused(silicon.id, soc))
-        }
-        #[cfg(feature = "node-tiku")]
-        soc @ (SocKind::Wd2 | SocKind::Omap1 | SocKind::Mad | SocKind::Rap) => Err(refused(silicon.id, soc)),
+        soc @ SocKind::Tiku => Err(refused(silicon.id, soc)),
+        #[cfg(not(feature = "node-wd2"))]
+        soc @ SocKind::Wd2 => Err(refused(silicon.id, soc)),
+        soc @ (SocKind::Omap1 | SocKind::Mad | SocKind::Rap) => Err(refused(silicon.id, soc)),
     }
 }
 
@@ -351,14 +433,15 @@ pub fn boot_medium(node: &ResolvedNode) -> Result<&'static str, AssemblyError> {
         SocKind::Upp => Ok(ngfxe_node_upp::surface::NOR),
         #[cfg(feature = "node-tiku")]
         SocKind::Tiku => Ok(ngfxe_node_tiku::NOR_SLOT),
+        #[cfg(feature = "node-wd2")]
+        SocKind::Wd2 => Ok(ngfxe_node_wd2::NOR_SLOT),
         #[cfg(not(feature = "node-upp"))]
         soc @ SocKind::Upp => Err(refused(silicon.id, soc)),
         #[cfg(not(feature = "node-tiku"))]
-        soc @ (SocKind::Wd2 | SocKind::Tiku | SocKind::Omap1 | SocKind::Mad | SocKind::Rap) => {
-            Err(refused(silicon.id, soc))
-        }
-        #[cfg(feature = "node-tiku")]
-        soc @ (SocKind::Wd2 | SocKind::Omap1 | SocKind::Mad | SocKind::Rap) => Err(refused(silicon.id, soc)),
+        soc @ SocKind::Tiku => Err(refused(silicon.id, soc)),
+        #[cfg(not(feature = "node-wd2"))]
+        soc @ SocKind::Wd2 => Err(refused(silicon.id, soc)),
+        soc @ (SocKind::Omap1 | SocKind::Mad | SocKind::Rap) => Err(refused(silicon.id, soc)),
     }
 }
 
@@ -369,12 +452,14 @@ pub fn card_medium(node: &ResolvedNode) -> Option<&'static str> {
     match node.silicon().soc {
         #[cfg(feature = "node-tiku")]
         SocKind::Tiku => Some(ngfxe_node_tiku::MMC_SLOT),
+        #[cfg(feature = "node-wd2")]
+        SocKind::Wd2 => Some(ngfxe_node_wd2::MMC_SLOT),
         _ => None,
     }
 }
 
 /// The refusal for a die whose line has no node crate in this build.
-const fn refused(silicon: &'static str, soc: SocKind) -> AssemblyError {
+pub(crate) const fn refused(silicon: &'static str, soc: SocKind) -> AssemblyError {
     AssemblyError::NoNodeCrate {
         silicon,
         line: soc.name(),
@@ -431,13 +516,17 @@ mod tests {
     fn a_lines_machine_behaviour_is_its_node_crates() {
         assert_eq!(behaviour(SocKind::Upp), Some(ngfxe_node_upp::BEHAVIOUR));
         assert_eq!(BEHAVIOUR_OF_RECORD, ngfxe_node_upp::BEHAVIOUR);
-        for line in [SocKind::Wd2, SocKind::Omap1, SocKind::Mad, SocKind::Rap] {
+        for line in [SocKind::Omap1, SocKind::Mad, SocKind::Rap] {
             assert_eq!(behaviour(line), None, "{line:?}");
         }
         #[cfg(feature = "node-tiku")]
         assert_eq!(behaviour(SocKind::Tiku), Some(ngfxe_node_tiku::BEHAVIOUR));
         #[cfg(not(feature = "node-tiku"))]
         assert_eq!(behaviour(SocKind::Tiku), None);
+        #[cfg(feature = "node-wd2")]
+        assert_eq!(behaviour(SocKind::Wd2), Some(ngfxe_node_wd2::BEHAVIOUR));
+        #[cfg(not(feature = "node-wd2"))]
+        assert_eq!(behaviour(SocKind::Wd2), None);
         for b in ngfxe_catalogue::CATALOGUE.boards() {
             if b.nodes.iter().all(|n| n.silicon.soc == SocKind::Upp) {
                 assert_eq!(board_behaviour(b), Some(BEHAVIOUR_OF_RECORD), "{}", b.id);
@@ -516,6 +605,175 @@ mod tests {
             m.media_rows()
                 .all(|r| r.source == ngfxe_emu_machine::MediumSource::Laid && r.digest == 0)
         );
+    }
+
+    /// With `wd2` beside `upp`, the WD2 family's first build resolves by id to its board. It boots from the NOR, its
+    /// blank medium is its banks end to end, all erased, and it is keyed by the WD2 node crate's number. Its machine is
+    /// built, by the dispatch and by `blank_machine`: a WD2 node at the reset vector over the erased banks, the first
+    /// die's id the board's, its one medium the banks end to end, its trace window mapped unless the knobs leave it
+    /// out.
+    #[cfg(feature = "wd2")]
+    #[test]
+    fn a_wd2_build_reaches_its_node_crate_which_builds_its_machine() {
+        use ngfxe_emu_core::{Node, PhoneIo};
+
+        let family = ngfxe_catalogue::CATALOGUE
+            .families
+            .iter()
+            .find(|f| f.name == "wd2")
+            .expect("registered under the feature wd2");
+        let id = family.products[0].builds[0].id;
+        let (product, build) = ngfxe_catalogue::CATALOGUE.build(id).expect("the build, by its id");
+        assert!(matches!(build.status, ngfxe_desc::BuildStatus::Bringup { .. }));
+        let board = product.boards[0];
+        let r = ResolvedNode::of(board, board.step_node.id).expect("its node");
+        assert_eq!(boot_medium(&r), Ok(ngfxe_node_wd2::NOR_SLOT));
+        assert!(node_crate_builds(SocKind::Wd2));
+        assert_eq!(board_behaviour(board), Some(ngfxe_node_wd2::BEHAVIOUR));
+        let facts = ngfxe_node_wd2::board_facts(&r).unwrap_or_else(|e| panic!("{e}"));
+        let (knobs, media, base) = blank(&r).expect("its blank media");
+        assert_eq!(
+            (base, knobs.upp().is_some(), knobs.v3()),
+            (facts.flash_base, false, false)
+        );
+        assert!(matches!(knobs, NodeKnobs::Wd2(_)));
+        let die = media.get(ngfxe_node_wd2::NOR_SLOT).expect("the NOR slot");
+        assert_eq!(die.len(), facts.nor_bytes());
+        assert!(die.iter().all(|&b| b == 0xFF), "an erased NOR");
+        let built = node(
+            &r,
+            &NodeBuildOptions::default(),
+            &knobs,
+            &WorldOptions::default(),
+            media,
+            &Accel::default(),
+            (base, 0, None),
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+        let AnyNode::Wd2(n) = &built.node else {
+            panic!("a WD2 node")
+        };
+        assert_eq!(n.kind(), "wd2");
+        assert_eq!(
+            (built.boot.entry, built.boot.word),
+            (ngfxe_node_wd2::ENTRY, 0xFFFF_FFFF)
+        );
+        assert_eq!(
+            (built.facts.board_id, built.facts.flash_base, built.facts.nor_jedec),
+            (
+                board.id,
+                0,
+                ngfxe_part_mem::nor::NorJedec {
+                    mfr: 0x00EC,
+                    dev: 0x22F8,
+                    ext: 0
+                }
+            )
+        );
+        assert_eq!(n.agents().len(), 2);
+        // the trace window mapped by default, its section registered; without it (`--no-osmo`) its row is a catch-all
+        assert!(
+            n.osmo_line().starts_with("osmo      0x0D000000 + 0x1000000, 256 ports"),
+            "{}",
+            n.osmo_line()
+        );
+        assert!(n.sections().iter().any(|d| d.name == "osmo"));
+        let (_, blank_again, _) = blank(&r).expect("its blank media");
+        let unmapped = NodeKnobs::Wd2(Wd2Options {
+            osmo: false,
+            ..Wd2Options::default()
+        });
+        let off = node(
+            &r,
+            &NodeBuildOptions::default(),
+            &unmapped,
+            &WorldOptions::default(),
+            blank_again,
+            &Accel::default(),
+            (base, 0, None),
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+        let AnyNode::Wd2(off) = &off.node else {
+            panic!("a WD2 node")
+        };
+        assert!(off.osmo_line().contains("OFF (--no-osmo)"));
+        assert!(!off.sections().iter().any(|d| d.name == "osmo"));
+        let m = n.medium(0).expect("the NOR, end to end");
+        assert_eq!((m.name, m.len()), (ngfxe_node_wd2::NOR_SLOT, facts.nor_bytes() as u64));
+        let machine = crate::assemble::blank_machine(board.id).unwrap_or_else(|e| panic!("{e}"));
+        drop(machine);
+    }
+
+    /// The WD2 node's ISA tap takes a frame at each of its two entries through the core's breakpoints, and the run goes
+    /// on through them: on blank media the core walks the erased NOR, which runs nothing, so entries armed at `0x100` and
+    /// `0x200` are reached once each; each capture is counted and its line printed, and the landmarks line names them.
+    #[cfg(feature = "wd2")]
+    #[test]
+    fn a_wd2_node_s_isa_tap_takes_a_frame_at_each_breakpoint() {
+        use ngfxe_emu_core::{AgentId, Diag, Node, Time};
+        use ngfxe_emu_instruments::isa;
+        use ngfxe_emu_instruments::landmarks::{Landmark, Landmarks};
+
+        let id = ngfxe_catalogue::CATALOGUE
+            .families
+            .iter()
+            .find(|f| f.name == "wd2")
+            .expect("registered under the feature wd2")
+            .products[0]
+            .builds[0]
+            .id;
+        let (product, _) = ngfxe_catalogue::CATALOGUE.build(id).expect("the build, by its id");
+        let board = product.boards[0];
+        let r = ResolvedNode::of(board, board.step_node.id).expect("its node");
+        let (_, media, base) = blank(&r).expect("its blank media");
+        let at = |name: &str, va: u32| Landmark {
+            name: name.into(),
+            value: Some(va),
+        };
+        let knobs = NodeKnobs::Wd2(Wd2Options {
+            landmarks: Some(Landmarks {
+                entries: alloc::vec![at(isa::DOWN, 0x100), at(isa::UP, 0x200)],
+            }),
+            ..Wd2Options::default()
+        });
+        let mut built = node(
+            &r,
+            &NodeBuildOptions::default(),
+            &knobs,
+            &WorldOptions::default(),
+            media,
+            &Accel::default(),
+            (base, 0, None),
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(built.bound, [(isa::DOWN, 0x100), (isa::UP, 0x200)]);
+        let AnyNode::Wd2(n) = &mut built.node else {
+            panic!("a WD2 node")
+        };
+        assert!(
+            n.isa_line().ends_with("down 0x00000100, up 0x00000200"),
+            "{}",
+            n.isa_line()
+        );
+        // 1,000 instructions of 360/19 master ticks each
+        let _ = n.run_agent(AgentId(0), Time(19_000));
+        let t = n.fab().isa.as_ref().expect("armed");
+        assert_eq!(t.frames, [1, 1]);
+        let mut lines = alloc::vec::Vec::new();
+        n.take_diags(&mut lines);
+        let frames: alloc::vec::Vec<alloc::string::String> = lines
+            .into_iter()
+            .filter_map(|e| match e.diag {
+                Diag::Line { text, .. } if text.starts_with("ISA  ") => Some(text),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(frames.len(), 2, "{frames:?}");
+        assert!(
+            frames[0].starts_with("ISA  down @") && frames[1].starts_with("ISA  up   @"),
+            "{frames:?}"
+        );
+        assert!(n.core().pc() > 0x200, "the run went on past both entries");
     }
 
     /// The dispatch with default knobs and no media.

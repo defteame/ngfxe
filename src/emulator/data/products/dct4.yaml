@@ -27,7 +27,7 @@ products:
       value: "exists today: the UPP 2G body blocks (ngfxe-ip-upp), the UEMK_EDGE/UEMK 4.4 register backend (ngfxe-pmic-uem), NOR command sets, the STV0900-class camera accelerator as HLE (ngfxe-part-camera), the wd2 parts sketch"
       evidence: "[D]"
       source: "design:architecture manifest row 177; survey:tiku-wd2"
-      note: "new with the family (survey:tiku-wd2's WD2 work): ngfxe-node-wd2, ngfxe-ip-wd2 (PDA BRAIN, interrupt banks, DMA, MMC host, CCP, LCD block, timers, GPIO), the ARM9 core with MMU/CP15, an 8080-style 176x208 panel controller, an MMC card model; new for this phone beyond the 7610/3230: two dies on one product — v2.4 (TI925T [D]) and v3.2/v3.2E (ARM926EJ-S [D]) chosen by HWID, with the core-voltage strap as board data; four NOR dies on all four chip selects (no USB controller on CS3), the user drive on CS1; a Mjoelner RF IC model (PMB3346/PMB3347; ngfxe-part-rf has only Helgo); the LRB-4/LRB-5 Bluetooth module on CBUS + USART/LPRF lines whose firmware the phone image carries and programs; IrDA through the PMIC's level shifter (the UPP IR block); a VGA CCP sensor TCM8100MD; full-size MMC; a 5-way joystick on GenIO lines; cost class F with the family ; prior work's \"cipher\" blocker is lifted (census:dct4 decryption)"
+      note: "new with the family (survey:tiku-wd2's WD2 work): ngfxe-node-wd2, ngfxe-ip-wd2 (PDA BRAIN, interrupt banks, DMA, MMC host, CCP, LCD block, timers, GPIO), the ARM9 core with MMU/CP15, an 8080-style 176x208 panel controller, an MMC card model; new for this phone beyond the 7610/3230: two dies on one product — v2.4 (TI925T [D]) and v3.2/v3.2E (v3.2E TI's 915T [D], v3.2 not read) chosen by HWID, with the core-voltage strap as board data; four NOR dies on all four chip selects (no USB controller on CS3), the user drive on CS1; a Mjoelner RF IC model (PMB3346/PMB3347; ngfxe-part-rf has only Helgo); the LRB-4/LRB-5 Bluetooth module on CBUS + USART/LPRF lines whose firmware the phone image carries and programs; IrDA through the PMIC's level shifter (the UPP IR block); a VGA CCP sensor TCM8100MD; full-size MMC; a 5-way joystick on GenIO lines; cost class F with the family ; prior work's \"cipher\" blocker is lifted (census:dct4 decryption)"
   - designator: "NHL-12"
     vs_reference:
       - value: "in common with the 9500 as design:architecture describes it: OMAP1510 + 64 Mbyte SDRAM on the APE // UPP8M V3.5 F751542I + UEMK_EDGE + 32 Mbit NOR on the CMT // XBUS on OMAP UART2 <-> UPP LPRF UART with two wake lines // XABUS on OMAP MCSI2 <-> UPP DSPSIO // APE reset from PURX and sleep clock from the UEM // TLV320AIC23B + LM4855 audio // BC02 Bluetooth"
@@ -338,7 +338,7 @@ products:
       value: "exists today: the UPP 2G body blocks (ngfxe-ip-upp), the UEMK_EDGE/UEMK 4.4 register backend (ngfxe-pmic-uem), NOR command sets, the STV0900-class camera accelerator as HLE (ngfxe-part-camera), the wd2 parts sketch"
       evidence: "[D]"
       source: "design:architecture manifest row 185; survey:tiku-wd2"
-      note: "new with the family (survey:tiku-wd2's WD2 work): ngfxe-node-wd2, ngfxe-ip-wd2 (PDA BRAIN, interrupt banks, DMA, MMC host, CCP, LCD block, timers, GPIO), the ARM9 core with MMU/CP15, an 8080-style 176x208 panel controller, an MMC card model; this phone needs the least beyond the family: UPP_WD2 v3.2E (ARM926EJ-S [D]) with today's UEMK 4.4 backend; NOR 128 Mbit on CS0 + 64 Mbit on CS1, 128 Mbit SDRAM; no camera, USB, IrDA or FM; hot-swap MMC; LRB-4 Bluetooth module on CBUS + USART (firmware flashed with the phone); Mjoelner PMB3347 RF model; ZOCUS (LM3820) on CBUS; keys 6 x 5 with the rocker in the matrix; display 8-bit parallel with TE on GenIO28; cost class F with the family ; \"cipher\" lifted (census:dct4 decryption)"
+      note: "new with the family (survey:tiku-wd2's WD2 work): ngfxe-node-wd2, ngfxe-ip-wd2 (PDA BRAIN, interrupt banks, DMA, MMC host, CCP, LCD block, timers, GPIO), the ARM9 core with MMU/CP15, an 8080-style 176x208 panel controller, an MMC card model; this phone needs the least beyond the family: UPP_WD2 v3.2E (TI's 915T [D]) with today's UEMK 4.4 backend; NOR 128 Mbit on CS0 + 64 Mbit on CS1, 128 Mbit SDRAM; no camera, USB, IrDA or FM; hot-swap MMC; LRB-4 Bluetooth module on CBUS + USART (firmware flashed with the phone); Mjoelner PMB3347 RF model; ZOCUS (LM3820) on CBUS; keys 6 x 5 with the rocker in the matrix; display 8-bit parallel with TE on GenIO28; cost class F with the family ; \"cipher\" lifted (census:dct4 decryption)"
   - designator: "RH-37"
     status:
       value: "runs today"
@@ -358,23 +358,23 @@ products:
       value: "exists today: the UPP 2G body blocks (ngfxe-ip-upp), the UEMK_EDGE/UEMK 4.4 register backend (ngfxe-pmic-uem), NOR command sets, the STV0900-class camera accelerator as HLE (ngfxe-part-camera), the wd2 parts sketch"
       evidence: "[D]"
       source: "design:architecture manifest row 186; survey:tiku-wd2"
-      note: "new with the family (survey:tiku-wd2's WD2 work): ngfxe-node-wd2, ngfxe-ip-wd2 (PDA BRAIN, interrupt banks, DMA, MMC host, CCP, LCD block, timers, GPIO), the ARM9 core with MMU/CP15, an 8080-style 176x208 panel controller, an MMC card model; this phone needs the least beyond the family: UPP_WD2 v3.2E (ARM926EJ-S [D]) with today's UEMK 4.4 backend; NOR 128 Mbit on CS0 + 64 Mbit on CS1, 128 Mbit SDRAM; no camera, USB, IrDA or FM; hot-swap MMC; LRB-4 Bluetooth module on CBUS + USART (firmware flashed with the phone); Mjoelner PMB3347 RF model; ZOCUS (LM3820) on CBUS; keys 6 x 5 with the rocker in the matrix; display 8-bit parallel with TE on GenIO28; cost class F with the family ; \"cipher\" lifted (census:dct4 decryption); blocker: band (no GSM 900)"
+      note: "new with the family (survey:tiku-wd2's WD2 work): ngfxe-node-wd2, ngfxe-ip-wd2 (PDA BRAIN, interrupt banks, DMA, MMC host, CCP, LCD block, timers, GPIO), the ARM9 core with MMU/CP15, an 8080-style 176x208 panel controller, an MMC card model; this phone needs the least beyond the family: UPP_WD2 v3.2E (TI's 915T [D]) with today's UEMK 4.4 backend; NOR 128 Mbit on CS0 + 64 Mbit on CS1, 128 Mbit SDRAM; no camera, USB, IrDA or FM; hot-swap MMC; LRB-4 Bluetooth module on CBUS + USART (firmware flashed with the phone); Mjoelner PMB3347 RF model; ZOCUS (LM3820) on CBUS; keys 6 x 5 with the rocker in the matrix; display 8-bit parallel with TE on GenIO28; cost class F with the family ; \"cipher\" lifted (census:dct4 decryption); blocker: band (no GSM 900)"
   - designator: "RH-51"
     vs_reference:
       value: "this is the reference (the 7610)"
       evidence: "[D]"
       note: "from the cells of this row"
     lands_note:
-      value: "new family wd2: ngfxe-node-wd2 + ngfxe-ip-wd2 (PDA BRAIN, interrupt banks, DMA, MMC, CCP, LCD/DIF, timers, GPIO) + the UPP 2G body rebased + ARM926EJ-S core variant with MMU/CP15 + UEME/UEMEK backends + ZOCUS + ISP1182 + a Bluetooth HCI part + 176x208 panel + CCP sensor + RS-MMC card"
+      value: "exists today: ngfxe-node-wd2, ngfxe-ip-wd2 (the system controller, interrupt banks, DMA, the display port, timers, GPIO), the UPP 2G body rebased, TI's 915T with its MMU and CP15, the UEME by the UEMEK's registers, ZOCUS, the 176x208 panel; to come: the RS-MMC card behind the MMC host, the sensor behind CCP, ISP1182, a Bluetooth HCI part"
       evidence: "[D]"
-      source: "survey:tiku-wd2; design:architecture manifest row 180: cost class F"
+      source: "src/emulator/libs/nodes/ngfxe-node-wd2; survey:tiku-wd2"
       note: "prior work's \"cipher\" blocker is lifted (census:dct4 decryption)"
   - designator: "RH-52"
     vs_reference:
       value: "as the 7610 RH-51 but for the low band (GSM 850 in place of GSM 900): RF front-end parts and the variant firmware; nothing new for a model"
       evidence: "[D]"
     lands_note:
-      value: "new family wd2: ngfxe-node-wd2 + ngfxe-ip-wd2 (PDA BRAIN, interrupt banks, DMA, MMC, CCP, LCD/DIF, timers, GPIO) + the UPP 2G body rebased + ARM926EJ-S core variant with MMU/CP15 + UEME/UEMEK backends + ZOCUS + ISP1182 + a Bluetooth HCI part + 176x208 panel + CCP sensor + RS-MMC card"
+      value: "new family wd2: ngfxe-node-wd2 + ngfxe-ip-wd2 (PDA BRAIN, interrupt banks, DMA, MMC, CCP, LCD/DIF, timers, GPIO) + the UPP 2G body rebased + a core variant for TI's 915T with MMU/CP15 + UEME/UEMEK backends + ZOCUS + ISP1182 + a Bluetooth HCI part + 176x208 panel + CCP sensor + RS-MMC card"
       evidence: "[D]"
       source: "survey:tiku-wd2; design:architecture manifest row 181: cost class F"
       note: "prior work's \"cipher\" blocker is lifted (census:dct4 decryption); band: no GSM 900 (the radio world needs the 850 band)"
@@ -556,7 +556,7 @@ products:
       evidence: "[D]"
       note: "from the cells above"
     lands_note:
-      value: "new family wd2, the first WD2 phone to bring up (IrDA works with today's PC peer; EGPRS degrades to GPRS): ngfxe-node-wd2, ngfxe-ip-wd2, ARM926EJ-S variant, UEMEK backend, ZOCUS, ISP1182, Bluetooth HCI part, TEA5767 on pins, CCP sensor, RS-MMC"
+      value: "new family wd2, the first WD2 phone to bring up (IrDA works with today's PC peer; EGPRS degrades to GPRS): ngfxe-node-wd2, ngfxe-ip-wd2, the variant for TI's 915T, UEMEK backend, ZOCUS, ISP1182, Bluetooth HCI part, TEA5767 on pins, CCP sensor, RS-MMC"
       evidence: "[D]"
       source: "survey:tiku-wd2; design:architecture manifest row 173: cost class F"
       note: "prior work's \"cipher\" blocker is lifted (census:dct4 decryption)"

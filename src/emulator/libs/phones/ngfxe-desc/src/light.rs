@@ -13,6 +13,7 @@
 //! | Source | Level | The 3220's |
 //! |---|---|---|
 //! | [`LightSource::Output`] | the output's | the display's three white LEDs on DLIGHT |
+//! | [`LightSource::OutputLow`] | the share of time the output is low | none (the 7610's display, its LED supply switched on by a low DLIGHT) |
 //! | [`LightSource::Pin`] | full while the pin is high | none |
 //! | [`LightSource::Gated`] | the output's while the pin is high, else dark | the keypad's pair; the grips' ten LEDs |
 //!
@@ -20,8 +21,8 @@
 //! KLIGHT and CALLED2.
 //!
 //! **An empty list** ([`Node::lights`](crate::node::Node::lights)) means the display and keypad lights on the outputs
-//! the power chip's setup routes (`UemSetup::lights`), as on every registered board but the 3220's and the 5140's; the
-//! 6230's routing is not read, so its boards show no light. [`node_lights`] gives either.
+//! the power chip's setup routes (`UemSetup::lights`), as on every registered board but the 3220's, the 5140's and the
+//! 7610's. [`node_lights`] gives either.
 //!
 //! **Not in the machine digest** (`crate::digest`): the machine never reads a light back but works it out from the pins
 //! and the power chip's registers (saved in their own sections), again at a restore, so snapshots and laid dies do not
@@ -96,6 +97,9 @@ impl LightPin {
 pub enum LightSource {
     /// A power-chip output; the light's level is the output's.
     Output(PmicLight),
+    /// A power-chip output whose low side lights it, as an LED supply a PNP transistor switches on: its level is the
+    /// share of time the output is low.
+    OutputLow(PmicLight),
     /// A SoC pin: full while high, dark while low.
     Pin(LightPin),
     /// A pin gated by a power-chip output: the output's level while the pin is high, dark while low. An LED on its own
@@ -114,7 +118,7 @@ impl LightSource {
     /// The power-chip output the level follows, if any.
     pub const fn output(self) -> Option<PmicLight> {
         match self {
-            LightSource::Output(o) | LightSource::Gated { output: o, .. } => Some(o),
+            LightSource::Output(o) | LightSource::OutputLow(o) | LightSource::Gated { output: o, .. } => Some(o),
             LightSource::Pin(_) => None,
         }
     }
@@ -123,7 +127,7 @@ impl LightSource {
     pub const fn pin(self) -> Option<LightPin> {
         match self {
             LightSource::Pin(p) | LightSource::Gated { pin: p, .. } => Some(p),
-            LightSource::Output(_) => None,
+            LightSource::Output(_) | LightSource::OutputLow(_) => None,
         }
     }
 }
@@ -299,7 +303,8 @@ pub fn board_lights(board: &Board) -> impl Iterator<Item = Light> + '_ {
 
 #[cfg(test)]
 mod tests {
-    use super::{LightPin, is_id};
+    use super::{LightPin, LightSource, PmicLight, is_id};
+    use crate::companion::uem::LightOutput;
 
     #[test]
     fn names_and_pins() {
@@ -337,15 +342,23 @@ mod tests {
         extern crate alloc;
         use alloc::string::ToString;
 
-        use super::PmicLight;
-        use crate::companion::uem::LightOutput;
         for (o, words) in [
             (LightOutput::Dlight, "Dlight"),
             (LightOutput::DlightLevel, "DlightLevel"),
             (LightOutput::Klight, "Klight"),
+            (LightOutput::Called1, "Called1"),
             (LightOutput::Called2, "Called2"),
         ] {
             assert_eq!(PmicLight::Uem(o).to_string(), words);
         }
+    }
+
+    /// A light the output's low side lights is on that output, as the routing's checks read it, and on no pin.
+    #[test]
+    fn a_low_side_is_its_output_s() {
+        let dlight = PmicLight::Uem(LightOutput::Dlight);
+        let low = LightSource::OutputLow(dlight);
+        assert_eq!((low.output(), low.pin()), (Some(dlight), None));
+        assert_ne!(low, LightSource::Output(dlight));
     }
 }

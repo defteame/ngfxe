@@ -123,7 +123,8 @@ pub const INPUT_FM: u16 = 7;
 pub const OUTPUT_REGS: u32 = (1 << 0x07) | (1 << 0x09) | (1 << 0x1A);
 /// `0x07`: CALLED2's 8-bit level, not inverted \[C:fw\].
 pub const CALLED2_LEVEL: usize = 0x07;
-/// `0x09`: the display light's 8-bit level, written inverted \[C:fw\].
+/// `0x09`: the display light's 8-bit level, written inverted \[C:fw\]; as it is on a board whose display the output's
+/// low side lights ([`crate::Uem::dlight_low`]).
 pub const DLIGHT_LEVEL: usize = 0x09;
 /// `0x1A`: CALLED2's switch in bits 0 and 2 \[C:fw\]; on while both are set \[S: the driver writes them together\].
 pub const CALLED2_SWITCH: usize = 0x1A;

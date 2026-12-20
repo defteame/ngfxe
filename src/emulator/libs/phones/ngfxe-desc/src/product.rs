@@ -29,7 +29,8 @@ pub enum ImageRole {
     /// The application engine's image set on a two-node board (the Communicators' `0x28` partition records: an EKA1
     /// core ROM, ROFS, FAT16 user disks, boot loaders), beside the modem's MCU image.
     Ape,
-    /// The language pack (PPM) a variant lays in the MCU image's PPM window.
+    /// The language pack (PPM) a variant lays in the MCU image's PPM window. On a WD2 phone, the variant's file
+    /// (Phoenix's `PpmId`): an EKA1 extension ROM, laid at the addresses its records give, beside the core's ROM.
     Ppm,
     /// The content pack (UCP) a variant's first boot extracts into the file system.
     Ucp,
@@ -63,9 +64,55 @@ pub enum SwVersion {
         /// The minor number.
         minor: u16,
     },
+    /// `MAJOR.BUILD.PATCH`, with `ch` after a China build's: the version Symbian's `\System\Versions\sw.txt` spells
+    /// after its `V ` on WD2 phones, every 7610 core's among them (`4.0421.4`, `7.0642.0ch`) \[C:fw\]. The build is
+    /// four digits, a year's last two and a week (`0421`: 2004's 21st), on or before the core's `sw.txt` date \[D\];
+    /// the major and patch numbers are written with no leading zero. Each number compares as an integer, in order, and
+    /// a China build is a line of its own, ordered only against China builds ([`SwVersion::compare`]). Other WD2 cores
+    /// spell other shapes, which this one does not read: a two-digit middle number (`5.53.0`) and a `prc` line
+    /// (`3.0452.0prc`) \[C:fw\].
+    Dotted {
+        /// The major number (`4`).
+        major: u16,
+        /// The build, its four digits as a number (`0421` is 421).
+        build: u16,
+        /// The patch number (`4`).
+        patch: u16,
+        /// A China build (`ch`).
+        china: bool,
+    },
 }
 
 impl FactValue for SwVersion {}
+
+/// The number of `min` to `max` digits at `b[i..]` (at most four), and where it ends; with `plain`, a number of more
+/// than one digit must not start with `0`. `None` where there is none of that length.
+const fn digits(b: &[u8], i: usize, min: usize, max: usize, plain: bool) -> Option<(u16, usize)> {
+    let mut j = i;
+    let mut v: u16 = 0;
+    while j < b.len() && b[j].is_ascii_digit() {
+        if j - i == max {
+            return None;
+        }
+        v = v * 10 + (b[j] - b'0') as u16;
+        j += 1;
+    }
+    if j - i < min || (plain && j - i > 1 && b[i] == b'0') {
+        return None;
+    }
+    Some((v, j))
+}
+
+/// `a` against `b`.
+const fn order(a: u16, b: u16) -> Ordering {
+    if a < b {
+        Ordering::Less
+    } else if a > b {
+        Ordering::Greater
+    } else {
+        Ordering::Equal
+    }
+}
 
 impl SwVersion {
     /// Parses `MAJOR.MINOR` as the identity block and service bulletins spell it (`"a4.08"`, `"6.34"`, `"03.10"`,
@@ -112,23 +159,75 @@ impl SwVersion {
         })
     }
 
+    /// Parses the dotted form as `sw.txt` spells a version after its `V ` (`"4.0421.4"`, `"7.0642.0ch"`): the major
+    /// number, a dot, the build's four digits, a dot, the patch number, then `ch` (in either case) for a China build,
+    /// and nothing more. The major and patch numbers have 1–4 digits and no leading zero, so a version spells back what
+    /// was read ([`SwVersion::id_fragment`]). `None` otherwise, an `MM.mm` version among them.
+    pub const fn parse_dotted(s: &str) -> Option<SwVersion> {
+        let b = s.as_bytes();
+        let Some((major, i)) = digits(b, 0, 1, 4, true) else {
+            return None;
+        };
+        if i >= b.len() || b[i] != b'.' {
+            return None;
+        }
+        let Some((build, i)) = digits(b, i + 1, 4, 4, false) else {
+            return None;
+        };
+        if i >= b.len() || b[i] != b'.' {
+            return None;
+        }
+        let Some((patch, i)) = digits(b, i + 1, 1, 4, true) else {
+            return None;
+        };
+        let china = match b.len() - i {
+            0 => false,
+            2 if b[i].eq_ignore_ascii_case(&b'c') && b[i + 1].eq_ignore_ascii_case(&b'h') => true,
+            _ => return None,
+        };
+        Some(SwVersion::Dotted {
+            major,
+            build,
+            patch,
+            china,
+        })
+    }
+
     /// The version's fragment in a new build id: each number with at least two digits (4.08 → `0408`, so
-    /// `rh20-v0408`).
+    /// `rh20-v0408`); the dotted form whole, as `sw.txt` spells it (`rh51-v4.0421.4`, `rh51-v7.0642.0ch`).
     pub const fn id_fragment(self) -> IdFragment {
         IdFragment(self)
     }
 
-    /// Orders two versions of one form (`None` across forms).
+    /// Orders two versions of one form (`None` across forms) and, in the dotted form, of one line (`None` between a
+    /// China build and another): each number as an integer, in order.
     pub const fn compare(&self, other: &SwVersion) -> Option<Ordering> {
-        let (SwVersion::MajorMinor { major: am, minor: an }, SwVersion::MajorMinor { major: bm, minor: bn }) =
-            (*self, *other);
-        Some(if am != bm {
-            if am < bm { Ordering::Less } else { Ordering::Greater }
-        } else if an != bn {
-            if an < bn { Ordering::Less } else { Ordering::Greater }
-        } else {
-            Ordering::Equal
-        })
+        match (*self, *other) {
+            (SwVersion::MajorMinor { major: am, minor: an }, SwVersion::MajorMinor { major: bm, minor: bn }) => {
+                Some(order(am, bm).then(order(an, bn)))
+            }
+            (
+                SwVersion::Dotted {
+                    major: am,
+                    build: ab,
+                    patch: ap,
+                    china: ac,
+                },
+                SwVersion::Dotted {
+                    major: bm,
+                    build: bb,
+                    patch: bp,
+                    china: bc,
+                },
+            ) => {
+                if ac != bc {
+                    return None;
+                }
+                Some(order(am, bm).then(order(ab, bb)).then(order(ap, bp)))
+            }
+            (SwVersion::MajorMinor { .. }, SwVersion::Dotted { .. })
+            | (SwVersion::Dotted { .. }, SwVersion::MajorMinor { .. }) => None,
+        }
     }
 }
 
@@ -142,6 +241,12 @@ impl core::fmt::Display for IdFragment {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self.0 {
             SwVersion::MajorMinor { major, minor } => write!(f, "{major:02}{minor:02}"),
+            SwVersion::Dotted {
+                major,
+                build,
+                patch,
+                china,
+            } => write!(f, "{major}.{build:04}.{patch}{}", if china { "ch" } else { "" }),
         }
     }
 }
@@ -523,7 +628,11 @@ impl Capabilities {
 
 #[cfg(test)]
 mod tests {
-    use super::{Abilities, Product};
+    extern crate alloc;
+    use alloc::string::ToString;
+    use core::cmp::Ordering;
+
+    use super::{Abilities, Product, SwVersion};
     use crate::fact::Fact;
 
     const fn product(names: &'static [&'static str]) -> Product {
@@ -550,5 +659,97 @@ mod tests {
     fn a_product_is_named_by_its_first_name_else_its_designator() {
         assert_eq!(product(&["Test 1", "Test 1i"]).model_name(), "Test 1");
         assert_eq!(product(&[]).model_name(), "TP-1");
+    }
+
+    /// The dotted form reads a version as `sw.txt` spells it after its `V `, and spells it back whole; anything else,
+    /// an `MM.mm` version among it, is no dotted version.
+    #[test]
+    fn a_dotted_version_reads_as_sw_txt_spells_it() {
+        let v = |major, build, patch, china| SwVersion::Dotted {
+            major,
+            build,
+            patch,
+            china,
+        };
+        for (spelled, version, fragment) in [
+            ("4.0421.4", v(4, 421, 4, false), "4.0421.4"),
+            ("7.0642.0ch", v(7, 642, 0, true), "7.0642.0ch"),
+            ("7.0642.0CH", v(7, 642, 0, true), "7.0642.0ch"),
+            ("7.0642.2", v(7, 642, 2, false), "7.0642.2"),
+            ("10.0101.12", v(10, 101, 12, false), "10.0101.12"),
+            ("0.0000.0", v(0, 0, 0, false), "0.0000.0"),
+        ] {
+            assert_eq!(SwVersion::parse_dotted(spelled), Some(version), "{spelled}");
+            assert_eq!(version.id_fragment().to_string(), fragment, "{spelled}");
+        }
+        for refused in [
+            "V 4.0421.4", // the line's `V ` is its reader's
+            "4.0421",
+            "4.421.4", // the build has four digits
+            "5.53.0",  // another shape: a two-digit middle number
+            "3.0452.0prc",
+            "4.04210.4",
+            "04.0421.4", // a leading zero would not spell back
+            "4.0421.04",
+            "12345.0421.4",
+            "4.0421.4c",
+            "4.0421.4chx",
+            "4.0421.4 ch",
+            "4.0421.4.1",
+            "4.0421.",
+            ".0421.4",
+            "a4.0421.4",
+            "4.0421.4\0",
+            "",
+        ] {
+            assert_eq!(SwVersion::parse_dotted(refused), None, "{refused:?}");
+        }
+        // the two forms read apart
+        assert_eq!(SwVersion::parse_major_minor("4.0421.4"), None);
+        assert_eq!(SwVersion::parse_dotted("4.08"), None);
+        assert_eq!(SwVersion::parse_dotted("a4.08"), None);
+    }
+
+    /// Dotted versions order by major number, build and patch within their line, the 7610's in the order of their
+    /// dates; a China build is a line of its own, and no version orders against the other form's. `MM.mm` orders as
+    /// it did.
+    #[test]
+    fn dotted_versions_order_within_their_line() {
+        let read = |s: &str| SwVersion::parse_dotted(s).unwrap();
+        let global = [
+            "4.0421.4", "4.0424.4", "4.0427.0", "4.0437.4", "4.0440.2", "4.0441.0", "5.0509.0", "6.0522.0", "7.0642.0",
+            "7.0642.2",
+        ];
+        let china = [
+            "4.0421.4ch",
+            "4.0424.4ch",
+            "4.0437.4ch",
+            "4.0441.0ch",
+            "4.0445.0ch",
+            "5.0509.0ch",
+            "6.0525.0ch",
+            "7.0642.0ch",
+        ];
+        for line in [&global[..], &china[..]] {
+            for w in line.windows(2) {
+                let (a, b) = (read(w[0]), read(w[1]));
+                assert_eq!(a.compare(&b), Some(Ordering::Less), "{} < {}", w[0], w[1]);
+                assert_eq!(b.compare(&a), Some(Ordering::Greater), "{} > {}", w[1], w[0]);
+                assert_eq!(a.compare(&a), Some(Ordering::Equal));
+            }
+        }
+        for g in global {
+            for c in china {
+                assert_eq!(read(g).compare(&read(c)), None, "{g} and {c}: two lines");
+                assert_eq!(read(c).compare(&read(g)), None, "{c} and {g}: two lines");
+            }
+        }
+        let mm = |major, minor| SwVersion::MajorMinor { major, minor };
+        assert_eq!(mm(5, 15).compare(&read("4.0421.4")), None);
+        assert_eq!(read("4.0421.4").compare(&mm(5, 15)), None);
+        assert_eq!(mm(5, 2).compare(&mm(5, 15)), Some(Ordering::Less));
+        assert_eq!(mm(5, 20).compare(&mm(5, 15)), Some(Ordering::Greater));
+        assert_eq!(mm(6, 1).compare(&mm(5, 99)), Some(Ordering::Greater));
+        assert_eq!(mm(4, 8).compare(&mm(4, 8)), Some(Ordering::Equal));
     }
 }

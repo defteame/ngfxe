@@ -50,20 +50,35 @@ pub enum KeyWire {
         /// The port bit.
         bit: u8,
     },
+    /// A keypad matrix position whose column is a SoC general-purpose pin the scan drives, not a port 0 line: the key
+    /// joins the pin to a row, a port 1 line (the 7610's sixth column, a PDA GPIO line beside port 0's five, holds four
+    /// keys; measured on the firmware). The pin is counted as a [`KeyWire::Pin`]'s ([`KeyWire::pin_index`]).
+    PinMatrix {
+        /// The pin's bank, as wide as the SoC's banks.
+        bank: u8,
+        /// The pin in its bank.
+        line: u8,
+        /// The row: a port 1 bit.
+        row: u8,
+    },
 }
 
 impl KeyWire {
-    /// A [`KeyWire::Pin`]'s index, `bank × width + line`, `width` being the SoC's bank width (UPP GenIO 16; PDA GPIO
-    /// 32, so bank 1 line 3 is pin 35). `None` for another wire, a line past the width or an index past `u32`; the node
-    /// checks the pin exists. The 6230's direct keys are [`KeyWire::Line`]s.
+    /// A [`KeyWire::Pin`]'s or a [`KeyWire::PinMatrix`]'s pin index, `bank × width + line`, `width` being the SoC's
+    /// bank width (UPP GenIO 16; PDA GPIO 32, so bank 1 line 3 is pin 35). `None` for another wire, a line past the
+    /// width or an index past `u32`; the node checks the pin exists. The 6230's direct keys are [`KeyWire::Line`]s.
     #[must_use]
     pub const fn pin_index(&self, width: u32) -> Option<u32> {
-        match *self {
-            KeyWire::Pin { bank, line } if (line as u32) < width => match (bank as u32).checked_mul(width) {
-                Some(b) => b.checked_add(line as u32),
-                None => None,
-            },
-            _ => None,
+        let (bank, line) = match *self {
+            KeyWire::Pin { bank, line } | KeyWire::PinMatrix { bank, line, .. } => (bank, line),
+            _ => return None,
+        };
+        if line as u32 >= width {
+            return None;
+        }
+        match (bank as u32).checked_mul(width) {
+            Some(b) => b.checked_add(line as u32),
+            None => None,
         }
     }
 }
@@ -316,6 +331,13 @@ mod tests {
         assert_eq!(KeyWire::Matrix { col: 1, row: 2 }.pin_index(16), None);
         assert_eq!(KeyWire::Pmic(PmicInput::Pwronx).pin_index(16), None);
         assert_eq!(pin(255, 0).pin_index(u32::MAX), None);
+        // a matrix position on a pin: the pin counted alike, its row no part of it
+        let col = |bank, line| KeyWire::PinMatrix { bank, line, row: 5 };
+        assert_eq!(
+            (col(0, 18).pin_index(32), col(1, 2).pin_index(32)),
+            (Some(18), Some(34))
+        );
+        assert_eq!(col(0, 32).pin_index(32), None);
     }
 
     /// A key is found by function, with its index: the first that holds it.
@@ -428,6 +450,12 @@ impl DigestRecord for KeyWire {
                 w.variant("line");
                 w.field("port", port);
                 w.field("bit", bit);
+            }
+            KeyWire::PinMatrix { bank, line, row } => {
+                w.variant("pin-matrix");
+                w.field("bank", bank);
+                w.field("line", line);
+                w.field("row", row);
             }
         }
     }

@@ -22,7 +22,9 @@
 use std::collections::BTreeSet;
 
 use ngfxe_catalogue::CATALOGUE;
-use ngfxe_desc::{Board, Build, Node, PmSource, Product, SiliconRev, SocFacts, SocKind, SwVersion};
+// a row's version in either identity form (`MM.mm`, or the wd2 family's dotted form)
+use ngfxe_catalogue::catalogue::version_spelled;
+use ngfxe_desc::{Board, Build, Node, PmSource, Product, SiliconRev, SocFacts, SocKind};
 use ngfxe_products_sketches as sketches;
 
 #[path = "product_catalog/bb5.rs"]
@@ -178,7 +180,7 @@ fn catalog_build(b: &Build, builds: &'static CatalogFolderBuilds) -> Result<&'st
     let mut rows = builds
         .builds
         .iter()
-        .filter(|(spelled, ..)| spelled.and_then(SwVersion::parse_major_minor) == Some(version));
+        .filter(|(spelled, ..)| spelled.and_then(version_spelled) == Some(version));
     match (rows.next(), rows.next()) {
         (Some(row), None) => Ok(row),
         (None, _) => Err(format!(
@@ -263,7 +265,7 @@ fn agrees(p: &Product, failures: &mut Vec<String>) {
             }
         };
         let (spelled, _, programs) = row;
-        if spelled.and_then(SwVersion::parse_major_minor) != b.mcu_version() {
+        if spelled.and_then(version_spelled) != b.mcu_version() {
             failures.push(format!(
                 "{at}: build `{}` names {:?}, the product catalog's row {spelled:?}",
                 b.id,
@@ -420,6 +422,21 @@ fn the_sketches_are_their_catalog_folders() {
 fn the_tiku_family_s_products_are_their_catalog_folders() {
     let mut failures = Vec::new();
     for p in ngfxe_products_tiku::PRODUCTS {
+        agrees(p, &mut failures);
+        if !p.label.is_known() {
+            failures.push(format!("{}: a registered product's label is known", p.designator));
+        }
+    }
+    fail(&failures);
+}
+
+/// The `wd2` family's products (registered only under feature `wd2`) match their product catalog folders as a
+/// registered product does, whatever this build enables: names, label, family, nodes, builds (their versions in the
+/// dotted form) and DSP programs.
+#[test]
+fn the_wd2_family_s_products_are_their_catalog_folders() {
+    let mut failures = Vec::new();
+    for p in ngfxe_products_wd2::PRODUCTS {
         agrees(p, &mut failures);
         if !p.label.is_known() {
             failures.push(format!("{}: a registered product's label is known", p.designator));

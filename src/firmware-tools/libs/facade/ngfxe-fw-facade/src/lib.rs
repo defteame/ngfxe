@@ -23,6 +23,8 @@
 //! - [`nor`]: a phone's NOR as read off the chip, its MCU in the stored form, and the flash image made from it;
 //! - [`identify`]: what `ngfxe-fw identify` says of a node, one record for every surface;
 //! - [`set`]: the files a person gives for a phone, each identified by its content;
+//! - [`wd2`]: a WD2 core and its variant laid as Phoenix flashes them, a variant's extension ROM, and where a WD2
+//!   core's ROM lies in its flash space (the rule the registry's Symbian formats list it by);
 //! - `phone` (feature `studio`): a phone's whole flash image, its stores as views, its files, records and structure, with
 //!   what it still holds of deleted files;
 //! - `rpc` (feature `studio`): the request dispatcher, where the core's types become the protocol's.
@@ -83,6 +85,7 @@ pub mod registry {
     use ngfxe_fw_vfs::Registry;
 
     /// The default registry: every enabled family's handlers in a fixed family order (a new format adds its line here).
+    /// The Symbian formats read a WD2 core's flash space by its boot memory map ([`crate::wd2::rom_layout`]).
     ///
     /// # Errors
     /// [`Error::InvalidArg`] if two families register one id (a build defect).
@@ -95,7 +98,7 @@ pub mod registry {
             .with(ngfxe_fmt_phoenix::formats())
             .with(ngfxe_fmt_ppm::formats())
             .with(ngfxe_fmt_pm::formats())
-            .with(ngfxe_fmt_symbian::formats())
+            .with(ngfxe_fmt_symbian::formats_with(crate::wd2::rom_layout))
             .with(crate::nor::formats());
         #[cfg(feature = "studio")]
         let families = families.with(crate::phone::formats());
@@ -118,6 +121,7 @@ pub mod pm;
 #[cfg(feature = "studio")]
 pub mod rpc;
 pub mod set;
+pub mod wd2;
 pub mod window;
 
 #[cfg(test)]

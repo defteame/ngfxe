@@ -109,8 +109,11 @@ pub const UICR_CAM_XFER: u32 = 0x0002;
 pub const UICR_CAM_ABORT: u32 = 0x0200;
 /// Keypad columns (port 0 bits 0-4).
 pub const KBD_COLS: usize = 5;
-/// Keypad rows (port 1 bits 0-4).
+/// Keypad rows (port 1 bits 0-4): the UPP boards' matrix, the rows a block scans unless its node names more
+/// ([`Uif::set_kbd_rows`]).
 pub const KBD_ROWS: usize = 5;
+/// The most keypad rows a node may name: port 1's eight lines, one bit each in a column's held keys.
+pub const KBD_ROWS_MAX: usize = 8;
 /// One 9-bit LCD word at ~6.5 MHz \[S\]: a full frame in ~34 ms, inside the firmware's 80 ms refresh timeout.
 pub const LCD_BYTE_TICKS: u32 = 36;
 
@@ -310,6 +313,10 @@ pub struct Uif {
     /// state.
     #[skip(wiring)]
     ack_lines: [u8; 2],
+    /// The keypad's rows, port 1's lines from 0 ([`KBD_ROWS`] unless [`Uif::set_kbd_rows`] names more): wiring, never
+    /// state.
+    #[skip(wiring)]
+    kbd_rows: usize,
     /// The latched value of every owned register, indexed `off >> 1`.
     #[state]
     pub reg: [u16; NREGS],
@@ -458,6 +465,7 @@ impl Uif {
             lines: None,
             rises_on_ier: [0; 2],
             ack_lines: [KBD_ACK_LINES; 2],
+            kbd_rows: KBD_ROWS,
             reg: [0; NREGS],
             port: [UifPort::default(); 2],
             keys: [0; KBD_COLS],
@@ -535,12 +543,12 @@ impl Uif {
             } else {
                 let mut bit = 1u8;
                 if pn == 0 && n < KBD_COLS {
-                    for r in 0..KBD_ROWS {
+                    for r in 0..self.kbd_rows {
                         if (self.keys[n] >> r) & 1 != 0 && Self::driven_low(q, r) {
                             bit = 0;
                         }
                     }
-                } else if pn == 1 && n < KBD_ROWS {
+                } else if pn == 1 && n < self.kbd_rows {
                     for c in 0..KBD_COLS {
                         if (self.keys[c] >> n) & 1 != 0 && Self::driven_low(q, c) {
                             bit = 0;
@@ -560,7 +568,7 @@ impl Uif {
     /// A port read that showed a held key down has seen it (report only).
     fn kbd_note_seen(&mut self, pn: usize, lv: u8) {
         for c in 0..KBD_COLS {
-            for r in 0..KBD_ROWS {
+            for r in 0..self.kbd_rows {
                 let (here, there) = if pn == 0 { (c, r) } else { (r, c) };
                 let p = self.port[pn];
                 let q = self.port[pn ^ 1];
@@ -928,7 +936,7 @@ impl Uif {
     /// Press or release keypad position (column, row) in firmware coordinates: the pins are re-evaluated, so a press
     /// can raise 0x40D. Called outside any device callback (the runner).
     pub fn key(&mut self, fx: &mut Effects, col: u32, row: u32, down: bool) {
-        if col as usize >= KBD_COLS || row as usize >= KBD_ROWS {
+        if col as usize >= KBD_COLS || row as usize >= self.kbd_rows {
             return;
         }
         let (c, m) = (col as usize, 1u8 << row);
@@ -965,6 +973,19 @@ impl Uif {
     /// [`KBD_ACK_LINES`]. The node calls it before the first step on a board with keys past the matrix's lines.
     pub const fn set_ack_lines(&mut self, lines: [u8; 2]) {
         self.ack_lines = lines;
+    }
+
+    /// Makes the keypad's matrix `rows` rows, port 1's lines 0 to `rows - 1`, in place of [`KBD_ROWS`]; past
+    /// [`KBD_ROWS_MAX`] it keeps the most. The node calls it before the first step for a die whose keypad scans more
+    /// rows (the 7610's six). The rows are wiring: no section changes.
+    pub const fn set_kbd_rows(&mut self, rows: usize) {
+        self.kbd_rows = if rows > KBD_ROWS_MAX { KBD_ROWS_MAX } else { rows };
+    }
+
+    /// The keypad's rows ([`Uif::set_kbd_rows`]).
+    #[must_use]
+    pub const fn kbd_rows(&self) -> usize {
+        self.kbd_rows
     }
 
     /// The port lines keys ground, where the block has them.

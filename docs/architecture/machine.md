@@ -452,6 +452,45 @@ TIKU classes no range handed over met a page of the other DSP's decoded code (th
 memory a class, 1,684 in the boot and 14,146 in the call; the A-DSP 0 to 2, and 13,528 in the call), every class is
 byte-identical against the node before it (`dsp-code.own`), and nothing recorded continues differently.
 
+#### The WD2 node's numbers
+
+`ngfxe-node-wd2`'s `BEHAVIOUR`, raised with every change of a WD2 machine's behaviour while the family is brought up.
+No golden runs on a WD2 build.
+
+| Number | What changed |
+|---|---|
+| 1 | the board's facts, the boot medium and the die's SoC table, with no machine yet: the assembly refuses one |
+| 2 | the first machine: the MCU from its reset on the NOR, the SDRAM and the on-chip RAM, the blocks the boot uses, the DSP held; a run stops where the boot turns the MMU on |
+| 3 | the two-level MMU: the boot runs on over its own page tables, to its first transfer to the power chip |
+| 4 | the CBUS master in WD2's form, the six timers and an interrupt controller: the boot passes its power-on check, and a run stops before the kernel's first instruction |
+| 5 | WD2's own interrupt controllers, one for the IRQ and one for the FIQ, and the on-chip ROM read as `0xFF`, as a phone reads it: the kernel starts, and a run stops at its first transfer to the current gauge |
+| 6 | the current gauge, the CTSI, two more PLLs, the accessory interface, and stand-ins for the on-chip ROM's routines: the kernel reaches its first thread switch, and a run stops where the cellular software resets the chip |
+| 7 | the trace window and STI: the kernel's and the cellular software's messages are printed as text, and a stop at a chip reset names its reason |
+| 8 | the DSP's memories and the mailbox in the DSP's order, and in LLE mode the DSP on its own code: it starts and reports, and the cellular software no longer resets the chip for a DSP that failed to start |
+| 9 | in LLE mode the DSP's interrupts: it answers the cellular software's mail, so the newly laid die runs on without a reset |
+| 10 | the panel, with the DMA that feeds it: the screen shows what S60 draws, which is the note that the start-up failed |
+| 11 | the wiring of the power-up self-tests and a charged backup cell: all nine pass, and the cellular software's normal start runs |
+| 12 | the A/D inputs with nothing in the Pop-Port: the phone no longer finds a headset there |
+| 13 | the NOR dies' top 64 KiB as eight blocks of 8 KiB, which an erase there clears one at a time |
+| 14 | the FBUS cable's port: a PC, scripted or over TCP, and the factory reach the cellular software |
+| 15 | the phone's own power-off ends a run as on the other phones, where it stopped with a message |
+| 16 | the panel answers its status read, so the display driver no longer sets it up again and again |
+| 17 | the PDA GPIO and the keypad's matrix and direct keys, with no keys on the 7610's board yet |
+| 18 | the 7610's keys: at rest none is held, where select and the power key were. The power key has to be held past the boot's check of it, about a second after power-on |
+| 19 | the Bluetooth chip's port reads empty, so its driver no longer waits on it for good: S60's start runs on to its "Insert SIM card" note |
+| 20 | in LLE mode the receiver and its sequencers, with no network on the air: the DSP's search for one ends, where it waited on its first channel for good and the cellular software reset the chip for a silent DSP |
+| 21 | the SIM UART with the run's card behind it (`--sim`), and the power chip's card-detect input |
+| 22 | in LLE mode the DSP sees the phone's SDRAM past its own memory: it plays the start-up sound from there, where its first read of it ended the run |
+| 23 | in LLE mode the codec interface, with the mixer behind it: the DSP's sound is heard, where no frame came and the DSP never took a sound's samples |
+| 24 | an acknowledge of the power chip's interrupt leaves it pending while the chip holds its line: a charger, a headset or the SIM card reaches the cellular software, where Symbian's handler, called first, took the interrupt away |
+| 25 | in LLE mode the burst coder: the DSP's fire code is computed for each block it sends and checked for each block it receives, where the block's catch-all read zero, so every block sent carried forty parity bits of 1 and every block received read as good |
+| 26 | in LLE mode the built-in network on the air through the radio's join (`ngfxe-subsys-radio`), and the sequencers on TIKU's facts: the phone camps, registers and calls, where it heard no cell |
+| 27 | the card port, TIKU's, with a memory card in its slot where the session lays one, its blocks through the DMA and its three interrupt sources from its `STATUS`; the empty slot answers that no card responded, where the port was a catch-all that read zero |
+| 28 | the camera port, TIKU's, and the camera module on its two GenIO lines and its enable: S60's start sets it up, its pictures come in and go to memory through the DMA at each picture's end, and Camera shows its viewfinder, where the port was a catch-all that read zero and Camera said "Feature not supported" |
+| 29 | the current gauge's interrupt on GPIO 8, where the board wires it: each integration period's end sets its status, a 1 clears it, and the line is high while the mask lets the status through. The cellular software's gauge sees its interrupt, masks it and measures every second, where it waited for one that never came and stopped measuring |
+| 30 | in LLE mode the DSP's registers in the first words of every data page, the SDRAM window's too: an interrupt during the DSP's copy into the SDRAM saves and restores its registers whole, where its handler saved the SDRAM's words in their place and the DSP stopped at the recorder's start |
+| 31 | the ARM core and clock of the other families: an instruction takes the ARM9TDMI's cycles, counted in eighths (ARM's table, the load interlocks with the next instructions, a multiply's operand), where it took one step of the MCU's clock; the NOR and the SDRAM have no wait states, so no fold rides on it (known-limitations row `ngfxe-node-wd2::mcu-memory`); the TI915T's CP15 waits for an interrupt on `c7, c0, 4` and `c15, c8, 2` as on `c15, c8, 0`, where the first did nothing and the second was undefined; the current gauge's counts are those its driver reads as 0 mA, where its count read the zero point and its samples a whole unit |
+
 ## Determinism
 
 The same image, die, options and inputs give the same bytes anywhere:

@@ -50,8 +50,9 @@ impl SocKind {
 /// says which core crate and variant runs a core in an order ([`Capabilities::cores`](crate::Capabilities::cores)).
 ///
 /// `ngfxe-cpu-arm` runs the TI925T little-endian (`Ti925tLe`) for the `tiku` family, where `ngfxe-node-tiku` runs the
-/// 6230's firmware to its idle screen. No core crate runs the ARM926EJ-S. The catalogue refuses a board whose core no
-/// enabled family runs: an ARM926EJ-S always, a TI925T without the `tiku` family.
+/// 6230's firmware to its idle screen, and the TI915T little-endian (`Ti915tLe`) for the `wd2` family, where
+/// `ngfxe-node-wd2` runs the 7610's. No core crate runs the ARM926EJ-S. The catalogue refuses a board whose core no
+/// enabled family runs: an ARM926EJ-S always, a TI925T without the `tiku` family, a TI915T without the `wd2` family.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum CoreKind {
     /// ARM7TDMI (ARMv4T, ARM + Thumb), no MMU, no CP15.
@@ -59,6 +60,10 @@ pub enum CoreKind {
     /// TI's TI925T ("ARM925T"; the manuals' "ARM925 mega-module"): ARMv4T, an MMU and caches, TI's CP15 with its c15,
     /// measured on a decrypted TIKU image (the record gives the architecture level alone, \[U\]).
     Ti925t,
+    /// TI's TI915T, named by its main id's part, `0x915`, as the TI925T is by its `0x925` \[D\]: ARMv4T, an MMU, the
+    /// TI925T's caches and TI's CP15, its main id and cache type read with `MRC` on a retail RH-51 (the 7610,
+    /// UPP_WD2 v3.2E) \[C:hw\].
+    Ti915t,
     /// ARM926EJ-S (ARMv5TEJ), MMU and caches (CP15-926).
     Arm926ejs,
 }
@@ -71,6 +76,7 @@ impl CoreKind {
         match self {
             CoreKind::Arm7tdmi => "ARM7TDMI",
             CoreKind::Ti925t => "TI925T",
+            CoreKind::Ti915t => "TI915T",
             CoreKind::Arm926ejs => "ARM926EJ-S",
         }
     }
@@ -79,7 +85,7 @@ impl CoreKind {
     pub const fn article(self) -> &'static str {
         match self {
             CoreKind::Arm7tdmi | CoreKind::Arm926ejs => "an",
-            CoreKind::Ti925t => "a",
+            CoreKind::Ti925t | CoreKind::Ti915t => "a",
         }
     }
 }
@@ -540,14 +546,16 @@ digest_keys!(SocKind {
     Rap => "rap",
 });
 
-/// A core and its byte order as one digest key, under `kind`. `"arm7tdmi-be32"`, `"ti925t-le"` and `"arm926ejs-le"` are
-/// pinned.
+/// A core and its byte order as one digest key, under `kind`. `"arm7tdmi-be32"`, `"ti925t-le"`, `"ti915t-le"` and
+/// `"arm926ejs-le"` are pinned.
 #[derive(Clone, Copy)]
 enum CorePair {
     Arm7tdmiBe32,
     Arm7tdmiLe,
     Ti925tBe32,
     Ti925tLe,
+    Ti915tBe32,
+    Ti915tLe,
     Arm926ejsBe32,
     Arm926ejsLe,
 }
@@ -560,6 +568,8 @@ impl CorePair {
             (CoreKind::Arm7tdmi, Endian::Le) => CorePair::Arm7tdmiLe,
             (CoreKind::Ti925t, Endian::Be32) => CorePair::Ti925tBe32,
             (CoreKind::Ti925t, Endian::Le) => CorePair::Ti925tLe,
+            (CoreKind::Ti915t, Endian::Be32) => CorePair::Ti915tBe32,
+            (CoreKind::Ti915t, Endian::Le) => CorePair::Ti915tLe,
             (CoreKind::Arm926ejs, Endian::Be32) => CorePair::Arm926ejsBe32,
             (CoreKind::Arm926ejs, Endian::Le) => CorePair::Arm926ejsLe,
         }
@@ -571,6 +581,8 @@ digest_keys!(CorePair {
     Arm7tdmiLe => "arm7tdmi-le",
     Ti925tBe32 => "ti925t-be32",
     Ti925tLe => "ti925t-le",
+    Ti915tBe32 => "ti915t-be32",
+    Ti915tLe => "ti915t-le",
     Arm926ejsBe32 => "arm926ejs-be32",
     Arm926ejsLe => "arm926ejs-le",
 });
@@ -978,6 +990,7 @@ mod tests {
     enum WasKind {
         Arm7tdmiBe32,
         Arm925Le,
+        Ti915tLe,
         Arm926ejsLe,
     }
 
@@ -986,6 +999,7 @@ mod tests {
     crate::digest::digest_keys!(WasKind {
         Arm7tdmiBe32 => "arm7tdmi-be32",
         Arm925Le => "ti925t-le",
+        Ti915tLe => "ti915t-le",
         Arm926ejsLe => "arm926ejs-le",
     });
 
@@ -1016,6 +1030,7 @@ mod tests {
         for (kind, endian, was) in [
             (CoreKind::Arm7tdmi, Endian::Be32, WasKind::Arm7tdmiBe32),
             (CoreKind::Ti925t, Endian::Le, WasKind::Arm925Le),
+            (CoreKind::Ti915t, Endian::Le, WasKind::Ti915tLe),
             (CoreKind::Arm926ejs, Endian::Le, WasKind::Arm926ejsLe),
         ] {
             let core = bare(Fact::c(kind, "ngfxe:test"), Fact::c(endian, "ngfxe:test"));
@@ -1034,13 +1049,28 @@ mod tests {
         );
         // every pair writes a distinct key
         let mut seen = alloc::vec![nothing];
-        for kind in [CoreKind::Arm7tdmi, CoreKind::Ti925t, CoreKind::Arm926ejs] {
+        for kind in [
+            CoreKind::Arm7tdmi,
+            CoreKind::Ti925t,
+            CoreKind::Ti915t,
+            CoreKind::Arm926ejs,
+        ] {
             for endian in [Endian::Be32, Endian::Le] {
                 let b = bytes(&bare(Fact::c(kind, "ngfxe:test"), Fact::c(endian, "ngfxe:test")));
                 assert!(!seen.contains(&b), "{kind:?} {endian:?}: a key of its own");
                 seen.push(b);
             }
         }
+    }
+
+    /// A core is named as its manual writes it, with its article.
+    #[test]
+    fn a_core_s_name_and_article() {
+        let named = |k: CoreKind| alloc::format!("{} {}", k.article(), k.name());
+        assert_eq!(named(CoreKind::Arm7tdmi), "an ARM7TDMI");
+        assert_eq!(named(CoreKind::Ti925t), "a TI925T");
+        assert_eq!(named(CoreKind::Ti915t), "a TI915T");
+        assert_eq!(named(CoreKind::Arm926ejs), "an ARM926EJ-S");
     }
 
     #[test]

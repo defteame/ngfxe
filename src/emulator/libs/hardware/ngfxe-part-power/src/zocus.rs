@@ -2,8 +2,9 @@
 
 //! ZOCUS, the battery-current gauge (the TIKU EDGE boards' N120, "ZOCUS-C LM3820" in their parts list): a target of
 //! the CBUS master on the power chip's lines, at the device number its board gives (4 on RH-12), clocked by the sleep
-//! clock. Its interrupt pin is not connected, so it raises nothing: the firmware polls it. No document describes its
-//! registers; what is here is the firmware's own view of them.
+//! clock. On the TIKU EDGE boards its interrupt pin is not connected and the firmware polls it; the 7610 wires it to a
+//! GPIO line whose interrupt its software binds. No document describes its registers; what is here is the firmware's
+//! own view of them.
 //!
 //! The registers, as the firmware's driver names them \[C:fw: the 6230's 05.50\]: the driver's two accessors (a
 //! read at `0x2B34`, a read-modify-write at `0x2B6E`) take a handle `register << 16 | mask` and look the register up in
@@ -13,8 +14,8 @@
 //! | Register | Width | Access | The callers |
 //! |---|---|---|---|
 //! | `0x00` | 16 | read | none |
-//! | `0x01` | 16 | read, write | bit 6 written 1 when a measurement is set up, then read back: 0 takes the failure path |
-//! | `0x02` | 16 | read, write | bit 6 written 0 at the set-up, 1 when a measurement starts |
+//! | `0x01` | 16 | read, write | the status: bit 6 written 1 at a measurement's set-up, read back (0: the failure path) |
+//! | `0x02` | 16 | read, write | the mask: bit 6 written 0 at the set-up, 1 when a measurement starts |
 //! | `0x05` | 16 | read, write | bit 2 the counter's enable: read, cleared and set again to restart it |
 //! | `0x0D` | 8 | read, write | the integration period in 50 ms units less one, read back |
 //! | `0x0E` | 16 | read | the accumulated count, offset binary: the computation subtracts `0x7FFF` |
@@ -33,10 +34,26 @@
 //! register is dropped and counted; a register the table has no row for reads 0 and drops writes, counted. The three
 //! counters answer the battery's current, which the node gives with each read, as the counts the driver turns back into
 //! it. No current is integrated: a read answers the current of its own moment for the whole period \[S\]. `0x0F` is
-//! [`TICKS_PER_UNIT`], the sleep clock's ticks in one 50 ms unit, which the driver's window admits. Register `0x00`
-//! reads 0 \[U\]: nothing reads it.
+//! [`TICKS_PER_UNIT`], the sleep clock's ticks in one 50 ms unit, which the driver's window admits. The 7610's node
+//! gives no current, 0 mA, for every read \[S\].
 //!
-//! State: the register file and the counts (the `zocus` section); the device number is compared on load.
+//! Where the board wires the interrupt pin ([`ZocusConfig::interrupt`]), the part keeps time as the 7610's software
+//! wants it \[C:fw: the cellular software's driver writes bit 6 of `0x01` 1 and bit 6 of `0x02` 0, sets the period
+//! to 50 ms, restarts the counter and waits for the interrupt; its handler (`0x52996B2C`) reads `0x01` and calls the
+//! client of each bit set, again while one stays set, and the client of bit 6 writes it 1\]: while the counter is on,
+//! each period's end ([`Period`]) sets bit 6 of `0x01` \[D\]; a 1 written to `0x01` clears its bit \[D\]; the
+//! interrupt is high while a bit of `0x01` is set whose bit in `0x02` is clear \[S: the mask's sense from the
+//! driver's 0 at the set-up and 1 once it is served\]. A period lasts `0x0D` + 1 units of [`TICKS_PER_UNIT`] sleep
+//! clock ticks, from the counter's enable \[S\]. Elsewhere the register file stays plain: `0x01` reads back what was
+//! written, which is what 05.50 reads after its set-up \[S\].
+//!
+//! Register `0x00`, the part's identity, reads what the board's configuration gives ([`ZocusConfig::id`]): the same
+//! part sits on boards whose software never reads it (the 6230's, where it reads 0 \[U\]: [`Zocus::new`]) and on
+//! boards whose software tests it (the 7610's: its CBUS driver wants the high byte 4).
+//!
+//! State: the register file and the counts (the `zocus` section); the device number is compared on load. The id and
+//! the interrupt's wiring are the build's configuration, not state: the section is the same whatever they are. The
+//! periods' time is [`Period`]'s own section (`zocus.period`), only where the pin is wired.
 
 use ngfxe_emu_core::{Fidelity, Rung};
 use ngfxe_emu_state::Visit;
@@ -49,15 +66,29 @@ pub const STATE_VERSION: u32 = 1;
 /// The gauge's section leaf (`tiku.zocus` on the node).
 pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("zocus", STATE_VERSION);
 
+/// The `zocus.period` section's version ([`Period`]).
+pub const PERIOD_STATE_VERSION: u32 = 1;
+/// The periods' section leaf, the module's second: only where the board wires the interrupt.
+pub const PERIOD_SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("zocus", "period", PERIOD_STATE_VERSION);
+
+/// The sleep clock that times the periods, in Hz.
+pub const SLEEP_HZ: u64 = 32_768;
+
 /// The driver's table's rows: registers `0x00` to `0x17`.
 pub const REGS: usize = 24;
 
 /// The registers the driver names.
 pub mod reg {
-    /// Bit 6: written 1 at a measurement's set-up and read back.
-    pub const SETUP: u8 = 0x01;
-    /// Bit 6: 1 starts a measurement.
-    pub const START: u8 = 0x02;
+    /// The part's identity: read-only, its value the board's ([`super::ZocusConfig::id`]).
+    pub const ID: u8 = 0x00;
+    /// The status: bit 6 ([`super::PERIOD_END`]) written 1 at a measurement's set-up and read back. Named for its use
+    /// \[C:fw: the 7610's interrupt handler, `0x52996B2C`, reads it and calls the client of each bit set; cbus.dll's,
+    /// `0x50369F78`, likewise\].
+    pub const STATUS: u8 = 0x01;
+    /// The interrupt's mask: bit 6 written 0 at a measurement's set-up, 1 when it starts. Named for its use \[C:fw: the
+    /// 7610's driver writes the bit 0 before it waits for the interrupt, `0x529A4BA8`, and 1 once it has come,
+    /// `0x529A4C04`\]; that a 1 holds the status from the interrupt is inferred from that order \[D\].
+    pub const MASK: u8 = 0x02;
     /// Bit 2: the counter's enable.
     pub const ENABLE: u8 = 0x05;
     /// The integration period, in 50 ms units less one (8 bits).
@@ -119,6 +150,11 @@ pub const ROWS: [Option<Row>; REGS] = [
     rw(16),
 ];
 
+/// [`reg::STATUS`]'s bit set at a period's end, where the board wires the interrupt.
+pub const PERIOD_END: u16 = 1 << 6;
+/// [`reg::ENABLE`]'s bit that runs the counter.
+pub const COUNTER_ON: u16 = 1 << 2;
+
 /// The zero point the computation subtracts from [`reg::COUNT`] \[C:fw\].
 pub const ZERO_POINT: u16 = 0x7FFF;
 /// What [`reg::REFERENCE`] reads: the sleep clock's ticks in one 50 ms unit, 32,768 × 0.05 \[S: a count inside the
@@ -138,12 +174,33 @@ const fn ticks(ma: i32, units: i64) -> i64 {
     (2 * x + if x < 0 { -d } else { d }) / (2 * d)
 }
 
+/// How a board configures the gauge: where it answers and what its identity reads.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct ZocusConfig {
+    /// The CBUS device it answers at.
+    pub device: u8,
+    /// What register `0x00`, the part's identity, reads.
+    pub id: u16,
+    /// Its interrupt pin is wired: it keeps the periods' time, its status clears where written 1 and the interrupt
+    /// follows it. `false` keeps the plain register file.
+    pub interrupt: bool,
+}
+
 /// The gauge.
 #[derive(Clone, PartialEq, Eq, Debug, Visit)]
 pub struct Zocus {
     /// The CBUS device it answers at.
     #[fact("the board's: the CBUS device number")]
     device: u8,
+    /// What register `0x00` reads: the board's configuration, not saved.
+    #[skip(wiring)]
+    id: u16,
+    /// Its interrupt pin is wired ([`ZocusConfig::interrupt`]): the board's configuration, not saved.
+    #[skip(wiring)]
+    wired: bool,
+    /// The counter's enable has risen since [`Zocus::take_started`] last answered; taken in the same tick.
+    #[skip(transient)]
+    started: bool,
     /// The register file: the writable registers' values.
     #[state]
     reg: [u16; REGS],
@@ -169,11 +226,25 @@ impl Zocus {
         target: Rung::L2,
     };
 
-    /// The gauge at CBUS device `device`, its registers cleared.
+    /// The gauge at CBUS device `device`, its registers cleared, its identity reading 0: a board whose software never
+    /// reads it \[U\].
     #[must_use]
     pub const fn new(device: u8) -> Zocus {
-        Zocus {
+        Zocus::build(&ZocusConfig {
             device,
+            id: 0,
+            interrupt: false,
+        })
+    }
+
+    /// The gauge as a board configures it, its registers cleared.
+    #[must_use]
+    pub const fn build(cfg: &ZocusConfig) -> Zocus {
+        Zocus {
+            device: cfg.device,
+            id: cfg.id,
+            wired: cfg.interrupt,
+            started: false,
             reg: [0; REGS],
             reads: 0,
             writes: 0,
@@ -186,6 +257,64 @@ impl Zocus {
     #[must_use]
     pub const fn device(&self) -> u8 {
         self.device
+    }
+
+    /// What its identity, register `0x00`, reads.
+    #[must_use]
+    pub const fn id(&self) -> u16 {
+        self.id
+    }
+
+    /// Its interrupt pin is wired.
+    #[must_use]
+    pub const fn wired(&self) -> bool {
+        self.wired
+    }
+
+    /// The level of its interrupt pin: high while a status bit is set that the mask lets through; low where the pin is
+    /// not wired.
+    #[must_use]
+    pub const fn interrupt(&self) -> bool {
+        self.wired && self.reg[reg::STATUS as usize] & !self.reg[reg::MASK as usize] != 0
+    }
+
+    /// The status register, as read, without counting a read.
+    #[must_use]
+    pub const fn status(&self) -> u16 {
+        self.reg[reg::STATUS as usize]
+    }
+
+    /// The mask register, as read, without counting a read.
+    #[must_use]
+    pub const fn mask(&self) -> u16 {
+        self.reg[reg::MASK as usize]
+    }
+
+    /// The counter runs.
+    #[must_use]
+    pub const fn counting(&self) -> bool {
+        self.reg[reg::ENABLE as usize] & COUNTER_ON != 0
+    }
+
+    /// A period's length in node ticks at `hz` a second: [`reg::PERIOD`] + 1 units of [`TICKS_PER_UNIT`] sleep clock
+    /// ticks; at least one.
+    #[must_use]
+    pub const fn period_ticks(&self, hz: u64) -> u64 {
+        let units = self.reg[reg::PERIOD as usize] as u64 + 1;
+        let t = units * TICKS_PER_UNIT as u64 * hz / SLEEP_HZ;
+        if t == 0 { 1 } else { t }
+    }
+
+    /// Whether the counter's enable has risen since the last call (a period starts), and forgets it.
+    pub const fn take_started(&mut self) -> bool {
+        let s = self.started;
+        self.started = false;
+        s
+    }
+
+    /// A period's end: [`PERIOD_END`] set in the status.
+    pub const fn period_end(&mut self) {
+        self.reg[reg::STATUS as usize] |= PERIOD_END;
     }
 
     /// The driver's row for register `r`.
@@ -226,6 +355,7 @@ impl Zocus {
         };
         self.reads = self.reads.wrapping_add(1);
         match r {
+            reg::ID => self.id,
             // the driver refuses a count of 0 and one within a unit of the top (0xBF47C)
             reg::COUNT => {
                 let units = i64::from(self.reg[usize::from(reg::PERIOD)]) + 1;
@@ -238,7 +368,6 @@ impl Zocus {
                 (half + ticks(ma, 1) / 2).clamp(1, i64::from(TICKS_PER_UNIT)) as u16
             }
             _ if row.writable => self.reg[usize::from(r)],
-            // register 0: nothing reads it [U]
             _ => 0,
         }
     }
@@ -254,7 +383,15 @@ impl Zocus {
                 } else {
                     (1u16 << row.width) - 1
                 };
-                self.reg[usize::from(r)] = value & mask;
+                let (i, v) = (usize::from(r), value & mask);
+                if self.wired && r == reg::STATUS {
+                    self.reg[i] &= !v;
+                } else {
+                    if self.wired && r == reg::ENABLE && self.reg[i] & COUNTER_ON == 0 && v & COUNTER_ON != 0 {
+                        self.started = true;
+                    }
+                    self.reg[i] = v;
+                }
                 self.writes = self.writes.wrapping_add(1);
             }
         }
@@ -263,6 +400,7 @@ impl Zocus {
     /// A reset of the power chip's supply (PURX): the registers cleared; the counts kept, as a run's record.
     pub const fn reset(&mut self) {
         self.reg = [0; REGS];
+        self.started = false;
     }
 
     /// The gauge's report line.
@@ -282,5 +420,65 @@ impl Zocus {
             (self.reg[usize::from(reg::ENABLE)] >> 2) & 1,
             self.reg[usize::from(reg::PERIOD)]
         )
+    }
+}
+
+/// When a running period ends: never while the counter is off.
+pub const NEVER: u64 = u64::MAX;
+
+/// The gauge's integration periods, where its board wires the interrupt pin: the time the running one ends, from the
+/// counter's enable, and how many have ended. Its node calls [`Period::advance`] after each CBUS transfer to the gauge
+/// and at [`Period::due`].
+#[derive(Clone, PartialEq, Eq, Debug, Visit)]
+pub struct Period {
+    /// When the running period ends, in the node's ticks; [`NEVER`] while none runs.
+    #[state]
+    end: u64,
+    /// Periods ended.
+    #[state]
+    ended: u64,
+}
+
+impl Default for Period {
+    fn default() -> Self {
+        Period::new()
+    }
+}
+
+impl Period {
+    /// None running, none ended.
+    #[must_use]
+    pub const fn new() -> Period {
+        Period { end: NEVER, ended: 0 }
+    }
+
+    /// When the running period ends; [`NEVER`] while none runs.
+    #[must_use]
+    pub const fn due(&self) -> u64 {
+        self.end
+    }
+
+    /// Periods ended.
+    #[must_use]
+    pub const fn ended(&self) -> u64 {
+        self.ended
+    }
+
+    /// Takes gauge `z`'s periods to `now` at `hz` node ticks a second: an enable risen since the last call starts a
+    /// period now; each one ended sets the status's [`PERIOD_END`] and starts the next, at the period register as it
+    /// stands; a counter off runs none.
+    pub fn advance(&mut self, z: &mut Zocus, now: u64, hz: u64) {
+        if z.take_started() {
+            self.end = now.saturating_add(z.period_ticks(hz));
+        }
+        if !z.counting() {
+            self.end = NEVER;
+            return;
+        }
+        while self.end <= now {
+            z.period_end();
+            self.ended = self.ended.wrapping_add(1);
+            self.end = self.end.saturating_add(z.period_ticks(hz));
+        }
     }
 }

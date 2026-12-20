@@ -39,6 +39,20 @@ pub const PROCEDURE: ProcedureId = ProcedureId("dct4-ppm");
 /// The procedure's revision: its row of `ngfxe_emu_proto::factory::PROCEDURE_REVISIONS`.
 pub const REVISION: u32 = super::revision_of(PROCEDURE);
 
+/// Its row of [`super::PROCEDURES`]: the phone booted for the factory set, no content and no product file laid; the
+/// recipe the registered build's.
+pub(crate) const ROW: super::Procedure = super::Procedure {
+    id: PROCEDURE,
+    revision: REVISION,
+    of_record: crate::FACTORY_REV,
+    boots: true,
+    content: None,
+    product_file: false,
+    without_type_file: ngfxe_fw_facade::package::WithoutTypeFile::Nothing,
+    make: build,
+    by_name: None,
+};
+
 /// The die's layout for `inp` on `nor`: the window where the language pack's container lays it, with its erase area,
 /// and the permanent memory's area from the MCU's container.
 ///

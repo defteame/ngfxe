@@ -21,4 +21,4 @@ pub use battery::{
     Battery, BatteryConfig, ICHAR_UA_PER_LSB, VBAT_OFFSET_MV, VBAT_UV_PER_LSB, ichar_ma, vbat_mv, vbat_raw,
 };
 pub use wire::{BatteryWire, ChargeSwitch};
-pub use zocus::Zocus;
+pub use zocus::{Zocus, ZocusConfig};

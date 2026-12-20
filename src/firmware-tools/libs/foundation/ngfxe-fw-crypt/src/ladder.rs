@@ -9,20 +9,23 @@
 //! region's role is recorded as tried; a region no method recovers is `NotRecovered { tried }`, never a guess.
 //!
 //! Verification before any output: the profile's `oracles` run in increasing strength and each verdict is kept.
-//! This crate evaluates `Anchor4` and `RoundTrip`; `EndPointer`, `McuChecksum` and `BannerGrammar` are image facts of
-//! `ngfxe-fw-mcu`, supplied by the caller through [`ImageOracles`] (the facade's `decrypt` composes the decrypt,
-//! never a format crate). Any `Fail` refuses the key; the anchor's miss is forgiven only when the key came from
-//! elsewhere and the checksum then passes (the NPE-4 class). The outcome is `Supported` only when a
-//! plaintext-constraining oracle passed (the MCU checksum or the banner for an MCU), else `Partial` with the
-//! `DecryptOracle` gap. A round trip alone proves nothing (it holds even with `EN` and `DE` swapped), so it runs last.
+//! This crate evaluates `Anchor4` and `RoundTrip`; `EndPointer`, `McuChecksum`, `BannerGrammar` and `RomDigest` are
+//! image facts of `ngfxe-fw-mcu`, supplied by the caller through [`ImageOracles`] (the facade's `decrypt` composes the
+//! decrypt, never a format crate). Any `Fail` refuses the key; the anchor's miss is forgiven only when the key came
+//! from elsewhere and the checksum then passes (the NPE-4 class). The outcome is `Supported` only when a
+//! plaintext-constraining oracle passed (the MCU checksum or the banner for an MCU, TIKU's window sum, a WD2 core's
+//! ROM digest), else `Partial` with the `DecryptOracle` gap. A round trip alone proves nothing (it holds even with
+//! `EN` and `DE` swapped), so it runs last.
 //!
 //! The TIKU/WD2 ladder: the window comes from the image's descriptor ([`crate::tiku::Window`]); the key from
 //! Nokia's own checksum (`WindowSum`). The key-0 plaintext's 16 bit counts over the summed range give every key's sum
 //! at once; the keys whose sum is the stored one are tried by their plaintext's count of `0x0000` halfwords (firmware's
 //! commonest halfword). The verification re-sums the plaintext (`WindowSum`, plaintext-constraining) and decodes the
 //! reset entry at `+0x1E0` (`EntryArm`: an always-condition ARM instruction when the entry lies in the window). A WD2
-//! window stores no checksum: its key is the statistical mode and its outcome `Partial` (`DecryptOracle`), never
-//! `Supported`.
+//! window stores no checksum: its key is the statistical mode, proven by Nokia's ROM digests (`RomDigest`: the MD5 the
+//! boot checks over the core as the CPU reads it, whose core entry covers the window), so a WD2 core whose digests
+//! match is `Supported`, one whose digest differs is refused, and one without a table stays `Partial`
+//! (`DecryptOracle`).
 //!
 //! The recovered key is private: it goes to the caller (a decrypt report or sidecar may carry it) and never into a
 //! check, a diagnostic or a `Debug` string.
@@ -69,8 +72,9 @@ fn windowed(cipher: CipherId) -> bool {
 /// The image facts a verification ladder asks of the caller; their one implementation is `ngfxe-fw-mcu`, which this
 /// crate may not depend on.
 pub trait ImageOracles {
-    /// The verdict of `oracle` (`EndPointer`, `McuChecksum`, `BannerGrammar`, `NetmonTable`) on the decrypted image
-    /// `plain`, whose offset 0 lies at flash address `base`.
+    /// The verdict of `oracle` (`EndPointer`, `McuChecksum`, `BannerGrammar`, `NetmonTable`, `RomDigest`) on the
+    /// decrypted image `plain`, whose offset 0 lies at flash address `base`. A WD2 core's `RomDigest` reads the core
+    /// past `plain` too (the region ends at the window's end; what lies above is plaintext): the caller holds it.
     fn verdict(&self, oracle: Oracle, plain: &[u8], base: u32) -> Verdict;
 }
 
@@ -99,7 +103,8 @@ pub struct Report {
     pub key: KeyState,
     /// The verification steps of the accepted key, in ladder order.
     pub steps: Vec<Step>,
-    /// The steps that have a check kind (`Dct4Anchor4`, `McuEndPointer`, `McuChecksum`), for the node's integrity.
+    /// The steps that have a check kind (`Dct4Anchor4`, `McuEndPointer`, `McuChecksum`, `TikuWindowSum`,
+    /// `Wd2RomDigest`), for the node's integrity.
     pub checks: Vec<Check>,
     /// The region's outcome.
     pub outcome: Outcome,
@@ -580,6 +585,15 @@ impl Ladder<'_> {
                         _ => Verdict::NotApplicable,
                     };
                     checks.push(Check::new(CheckKind::TikuWindowSum, v));
+                    if v == Verdict::Pass {
+                        proven = true;
+                    }
+                    v
+                }
+                (Oracle::RomDigest, RegionRole::IsaWindow) => {
+                    // the caller's fact: Nokia's digests over the whole core, a Pass only when one covers the window
+                    let v = self.oracles.verdict(o, plain, self.base);
+                    checks.push(Check::new(CheckKind::Wd2RomDigest, v));
                     if v == Verdict::Pass {
                         proven = true;
                     }

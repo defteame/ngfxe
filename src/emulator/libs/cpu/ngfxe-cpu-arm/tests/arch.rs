@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The architecture core on a little-endian RAM, its aborts in the base-restored model.
+//! The architecture core on a little-endian RAM, its aborts in the base-restored model, its regime lag, the TI915T's
+//! identity.
 
 use ngfxe_cpu_arm::arch::{SECTION, STATE_VERSION};
 use ngfxe_cpu_arm::{
-    Ack, Arm, Arm7tdmiLe, ArmBus, Data, FIQ_LINE, FetchRegion, IRQ_LINE, LR, PC, SourceBuf, StepResult, Ti925tLe,
-    WaitStates, mode, psr,
+    Ack, Arm, Arm7tdmiLe, ArmBus, CoreVariant, Data, Endian, FIQ_LINE, FetchRegion, IRQ_LINE, LR, MmuRegisters, PC,
+    SectionMmu, SourceBuf, StepResult, Ti915tLe, Ti925tCp15, Ti925tLe, WaitStates, mode, psr,
 };
-use ngfxe_emu_core::{ClockDomain, IrqInputs, Origin, Processor, RunExit, RunOn, Time};
-use ngfxe_emu_state::{load, save};
+use ngfxe_emu_core::{ClockDomain, IrqInputs, Origin, Processor, ResultCode, RunExit, RunOn, Time};
+use ngfxe_emu_state::{Visit, load, save};
 
-/// 1 MiB of little-endian RAM at 0; anything past it is refused and not executable. Its fetches take `fold` eighths of a
-/// cycle (the wait state `seq16`).
+/// Little-endian RAM at 0, 1 MiB unless made larger (a power of two); anything past it is refused and not executable.
+/// Its fetches take `fold` eighths of a cycle (the wait state `seq16`).
 struct Ram {
     ram: Vec<u8>,
     fold: u8,
@@ -21,10 +22,16 @@ const RAM: u32 = 0x10_0000;
 
 impl Ram {
     fn new() -> Self {
+        Self::of(RAM)
+    }
+    fn of(bytes: u32) -> Self {
         Self {
-            ram: vec![0; RAM as usize],
+            ram: vec![0; bytes as usize],
             fold: 0,
         }
+    }
+    fn size(&self) -> u32 {
+        self.ram.len() as u32
     }
     fn w32(&mut self, a: u32, v: u32) {
         self.ram[a as usize..a as usize + 4].copy_from_slice(&v.to_le_bytes());
@@ -45,13 +52,13 @@ impl Ram {
         }
     }
     fn get(&self, pa: u32, n: u32) -> Option<u32> {
-        (pa.checked_add(n)? <= RAM).then(|| {
+        (pa.checked_add(n)? <= self.size()).then(|| {
             let a = pa as usize;
             (0..n as usize).fold(0u32, |v, k| v | (u32::from(self.ram[a + k]) << (8 * k)))
         })
     }
     fn put(&mut self, pa: u32, n: u32, v: u32) -> bool {
-        if pa.checked_add(n).is_none_or(|e| e > RAM) {
+        if pa.checked_add(n).is_none_or(|e| e > self.size()) {
             return false;
         }
         for k in 0..n {
@@ -63,9 +70,9 @@ impl Ram {
 
 impl ArmBus for Ram {
     fn fetch_region(&mut self, pa: u32) -> Option<FetchRegion> {
-        (pa < RAM).then_some(FetchRegion {
+        (pa < self.size()).then_some(FetchRegion {
             base: 0,
-            mask: RAM - 1,
+            mask: self.size() - 1,
             id: 0,
             waits: WaitStates {
                 seq16: self.fold,
@@ -141,11 +148,14 @@ const fn str(rd: u32, rn: u32, off: u32) -> u32 {
 const fn b(from: u32, to: u32) -> u32 {
     0xEA00_0000 | ((to.wrapping_sub(from).wrapping_sub(8) >> 2) & 0x00FF_FFFF)
 }
+const fn bx(rm: u32) -> u32 {
+    0xE12F_FF10 | rm
+}
 const SWI: u32 = 0xEF00_0001;
 const BKPT: u32 = 0xE120_0070;
 const ENTRY: u32 = 0x1000;
 
-fn run_n<V: ngfxe_cpu_arm::CoreVariant>(cpu: &mut Arm<V, Ram>, bus: &mut Ram, n: usize) -> StepResult {
+fn run_n<V: CoreVariant>(cpu: &mut Arm<V, Ram>, bus: &mut Ram, n: usize) -> StepResult {
     let mut r = StepResult::Ran;
     for _ in 0..n {
         r = cpu.step(bus);
@@ -154,7 +164,7 @@ fn run_n<V: ngfxe_cpu_arm::CoreVariant>(cpu: &mut Arm<V, Ram>, bus: &mut Ram, n:
 }
 
 /// A core at `ENTRY` in System mode with interrupts enabled.
-fn core<V: ngfxe_cpu_arm::CoreVariant>() -> Arm<V, Ram> {
+fn core<V: CoreVariant>() -> Arm<V, Ram> {
     let mut cpu = Arm::<V, Ram>::new();
     cpu.reset(ENTRY);
     cpu.set_cpsr(mode::SYSTEM);
@@ -354,6 +364,311 @@ fn a_regime_change_moves_the_fetch_window() {
     );
 }
 
+/// An ARM-state `BX` to an address with bit 1 set runs the word below: ARMv4T leaves it UNPREDICTABLE and a pre-v6
+/// core takes it so. A Thumb `bx pc` at a halfword address (r15 reads + 4, bit 1 set) lands there too, which WD2
+/// software relies on \[R\].
+#[test]
+fn an_arm_state_bx_ignores_bit_1() {
+    let mut bus = Ram::new();
+    bus.arm(ENTRY, &[mov(0, 2, 10), orr(0, 0, 2, 0), bx(0)]); // r0 = 0x2002
+    // the marker at 0x2000; a word read at 0x2002 would be the halves of two instructions
+    bus.arm(0x2000, &[mov(1, 0x11, 0), mov(1, 0x22, 0)]);
+    let mut cpu = core::<Ti925tLe>();
+    run_n(&mut cpu, &mut bus, 3);
+    assert_eq!((cpu.pc(), cpu.is_thumb()), (0x2000, false));
+    assert_eq!(cpu.step(&mut bus), StepResult::Ran);
+    assert_eq!((cpu.gpr(1), cpu.pc()), (0x11, 0x2004));
+    // Thumb's `bx pc` at 0x3002: r15 reads 0x3006, so ARM state at 0x3004
+    bus.thumb(0x3002, &[0x4778]);
+    bus.arm(0x3004, &[mov(2, 0x33, 0)]);
+    cpu.set_cpsr(mode::SYSTEM | psr::T);
+    cpu.set_gpr(PC, 0x3002);
+    assert_eq!(cpu.step(&mut bus), StepResult::Ran);
+    assert_eq!((cpu.pc(), cpu.is_thumb()), (0x3004, false));
+    assert_eq!(cpu.step(&mut bus), StepResult::Ran);
+    assert_eq!(cpu.gpr(2), 0x33);
+}
+
+/// `MSR` of the flags with bit 27 (ARMv5TE's Q) set, as the 7610's EUser makes one (a descriptor's type and length
+/// laid into the flags, `0x50389A20`): the TI915T keeps ARMv4T's bits alone, in the CPSR and in the SPSR; every other
+/// variant, the 6230's TI925T among them, keeps every bit of the field, as before.
+#[test]
+fn the_ti915t_s_msr_keeps_armv4t_s_bits() {
+    assert_eq!(msr_q::<Ti915tLe>(), (0x2000_0000 | mode::SUPERVISOR, 0x2000_0000));
+    assert_eq!(msr_q::<Ti925tLe>(), (0x2800_0000 | mode::SUPERVISOR, 0x2800_0000));
+    assert_eq!(Ti915tLe::PSR_BITS, ngfxe_cpu_arm::PSR_ARMV4T);
+    assert_eq!((Ti925tLe::PSR_BITS, Arm7tdmiLe::PSR_BITS), (u32::MAX, u32::MAX));
+}
+
+/// The CPSR and SPSR after `mov r3, #0x28000000; msr cpsr_f, r3; msr spsr_f, r3` in Supervisor mode on `V`.
+fn msr_q<V: CoreVariant>() -> (u32, u32) {
+    let mut bus = Ram::new();
+    bus.arm(ENTRY, &[mov(3, 0x28, 4), 0xE128_F003, 0xE168_F003]);
+    let mut cpu = core::<V>();
+    cpu.set_cpsr(mode::SUPERVISOR);
+    run_n(&mut cpu, &mut bus, 3);
+    (cpu.cpsr(), cpu.regs().spsr)
+}
+
+/// The table base the regime lag's tests use.
+const TTB: u32 = 0x8000;
+
+/// The TI925T with the regime lag of its ARM9TDMI pipeline, as a die whose software relies on it states it.
+struct Ti925tLag;
+
+impl CoreVariant for Ti925tLag {
+    const ENDIAN: Endian = Endian::Little;
+    const REGIME_LAG: u8 = 2;
+    type Mmu = SectionMmu;
+    type Cp15 = Ti925tCp15;
+}
+
+/// `bytes` of RAM with a table at [`TTB`] that maps megabytes 0 and 1 onto megabyte 0 (AP 11, domain 0), every other
+/// megabyte a fault entry.
+fn tabled(bytes: u32) -> Ram {
+    let mut bus = Ram::of(bytes);
+    bus.w32(TTB, (3 << 10) | 0b10);
+    bus.w32(TTB + 4, (3 << 10) | 0b10);
+    bus
+}
+
+/// A core at `pc` in System mode with the table at [`TTB`] (domain 0 a client), its MMU on or off.
+fn mapped<V: CoreVariant<Mmu: MmuRegisters>>(pc: u32, on: bool) -> Arm<V, Ram> {
+    let mut cpu = core::<V>();
+    cpu.mmu_mut().set_ttb(TTB);
+    cpu.mmu_mut().set_dacr(1);
+    if on {
+        cpu.mmu_mut().set_control(1);
+    }
+    cpu.set_gpr(PC, pc);
+    cpu
+}
+
+/// Code at VA 0x103000 that turns the MMU on and off again: run flat from PA 0x103000 and, translated, from PA 0x3000.
+/// The three instructions after each switch lie at both physical places, `mov rN, #1` where the old translation reads
+/// them and `mov rN, #2` where the new one does: r1–r3 after the MMU comes on, r4–r6 after it goes off.
+fn switching() -> Ram {
+    let mut bus = tabled(2 * RAM);
+    let (flat, translated) = (0x10_3000, 0x3000);
+    bus.arm(
+        flat,
+        &[mov(0, 1, 0), mcr(0, 1, 0, 0), mov(1, 1, 0), mov(2, 1, 0), mov(3, 1, 0)],
+    );
+    bus.arm(
+        translated + 8,
+        &[mov(1, 2, 0), mov(2, 2, 0), mov(3, 2, 0), mov(0, 0, 0), mcr(0, 1, 0, 0)],
+    );
+    bus.arm(translated + 0x1C, &[mov(4, 1, 0), mov(5, 1, 0), mov(6, 1, 0)]);
+    bus.arm(flat + 0x1C, &[mov(4, 2, 0), mov(5, 2, 0), mov(6, 2, 0)]);
+    bus
+}
+
+/// The MMU switched off from the end of megabyte 1 (onto megabyte 0): the next two instructions are the last word of
+/// megabyte 1 and the first of megabyte 2, a fault entry in the old table and flat RAM in the new mapping.
+fn crossing<V: CoreVariant<Mmu: MmuRegisters>>() -> (Arm<V, Ram>, Ram) {
+    let mut bus = tabled(4 * RAM);
+    bus.arm(0x0F_FFF4, &[mov(0, 0, 0), mcr(0, 1, 0, 0), mov(1, 1, 0)]);
+    bus.arm(0x1F_FFFC, &[mov(1, 2, 0), mov(2, 2, 0)]);
+    (mapped::<V>(0x1F_FFF4, true), bus)
+}
+
+/// A regime lag of 2, the ARM9TDMI's: the two instructions after a control write that switches the MMU run as fetched
+/// under the old translation and the third under the new, the MMU coming on and going off alike. Each regime lag test
+/// runs on the TI925T with the lag stated ([`Ti925tLag`]) and on the TI915T, whose variant states it ([`Ti915tLe`]).
+#[test]
+fn a_regime_lag_runs_the_next_two_under_the_old_translation() {
+    runs_the_next_two_under_the_old_translation::<Ti925tLag>();
+    runs_the_next_two_under_the_old_translation::<Ti915tLe>();
+}
+
+fn runs_the_next_two_under_the_old_translation<V: CoreVariant<Mmu: MmuRegisters>>() {
+    let mut bus = switching();
+    let mut cpu = mapped::<V>(0x10_3000, false);
+    for _ in 0..10 {
+        assert_eq!(cpu.step(&mut bus), StepResult::Ran);
+    }
+    let r: Vec<u32> = (1..=6).map(|i| cpu.gpr(i)).collect();
+    assert_eq!(r, [1, 1, 2, 1, 1, 2]);
+    assert_eq!((cpu.pc(), cpu.mmu().enabled()), (0x10_3028, false));
+}
+
+/// Without a regime lag (every variant the phones run, TIKU's included) the fetch after the switch takes the new
+/// translation: the same program reads the new place throughout, as `a_regime_change_moves_the_fetch_window` shows
+/// with an abort.
+#[test]
+fn without_a_regime_lag_the_next_fetch_takes_the_new_translation() {
+    let mut bus = switching();
+    let mut cpu = mapped::<Ti925tLe>(0x10_3000, false);
+    for _ in 0..10 {
+        assert_eq!(cpu.step(&mut bus), StepResult::Ran);
+    }
+    let r: Vec<u32> = (1..=6).map(|i| cpu.gpr(i)).collect();
+    assert_eq!(r, [2, 2, 2, 2, 2, 2]);
+    assert_eq!((cpu.pc(), cpu.mmu().enabled()), (0x10_3028, false));
+}
+
+/// A taken branch or an exception among the instructions a regime lag keeps ends it: the pipeline refills under the
+/// new translation.
+#[test]
+fn a_branch_or_an_exception_ends_the_regime_lag() {
+    a_branch_or_an_exception_ends_it::<Ti925tLag>();
+    a_branch_or_an_exception_ends_it::<Ti915tLe>();
+}
+
+fn a_branch_or_an_exception_ends_it<V: CoreVariant<Mmu: MmuRegisters>>() {
+    // the MMU comes on; the first instruction after it, as fetched before, branches to the second, which is fetched
+    // again under the new translation
+    let mut bus = tabled(2 * RAM);
+    bus.arm(
+        0x10_3000,
+        &[mov(0, 1, 0), mcr(0, 1, 0, 0), b(0x10_3008, 0x10_300C), mov(2, 1, 0)],
+    );
+    bus.arm(0x3008, &[mov(1, 2, 0), mov(2, 2, 0)]);
+    let mut cpu = mapped::<V>(0x10_3000, false);
+    run_n(&mut cpu, &mut bus, 4);
+    assert_eq!((cpu.gpr(1), cpu.gpr(2), cpu.pc()), (0, 2, 0x10_3010));
+    // an interrupt right after the switch, whose vector is the very next address: only the exception's own rule tells
+    // the word kept (PA 0x18) from the vector under the new translation (megabyte 0 onto megabyte 1: PA 0x100018)
+    let mut bus = Ram::of(2 * RAM);
+    bus.w32(TTB, (1 << 20) | (3 << 10) | 0b10);
+    bus.arm(0x10, &[mov(0, 1, 0), mcr(0, 1, 0, 0), mov(1, 1, 0)]);
+    bus.arm(0x10_0018, &[mov(1, 2, 0)]);
+    let mut cpu = mapped::<V>(0x10, false);
+    run_n(&mut cpu, &mut bus, 2);
+    assert_eq!(cpu.deliver(IRQ_LINE), (false, true));
+    assert_eq!(cpu.step(&mut bus), StepResult::Ran);
+    assert_eq!((cpu.gpr(1), cpu.cpsr() & psr::MODE, cpu.gpr(LR)), (2, mode::IRQ, 0x1C));
+}
+
+/// A second control write among the instructions a regime lag keeps keeps what is still kept and fetches the rest
+/// under the translation between the two: three instructions in a row under three translations.
+#[test]
+fn a_control_write_among_the_kept_instructions_keeps_them() {
+    a_control_write_among_them_keeps_them::<Ti925tLag>();
+    a_control_write_among_them_keeps_them::<Ti915tLe>();
+}
+
+fn a_control_write_among_them_keeps_them<V: CoreVariant<Mmu: MmuRegisters>>() {
+    // flat words write 1 and translated ones 2; the MMU comes on, then goes off by the instruction kept after it
+    // (r1 = 0)
+    let mut bus = tabled(2 * RAM);
+    bus.arm(
+        0x10_3000,
+        &[
+            mov(0, 1, 0),
+            mcr(0, 1, 0, 0),
+            mcr(1, 1, 0, 0),
+            mov(2, 1, 0),
+            mov(3, 1, 0),
+            mov(4, 1, 0),
+        ],
+    );
+    bus.arm(0x300C, &[mov(2, 2, 0), mov(3, 2, 0), mov(4, 2, 0)]);
+    let mut cpu = mapped::<V>(0x10_3000, false);
+    run_n(&mut cpu, &mut bus, 6);
+    // r2 as fetched before both writes, r3 between them, r4 after both
+    assert_eq!(
+        (cpu.gpr(2), cpu.gpr(3), cpu.gpr(4), cpu.mmu().enabled()),
+        (1, 2, 1, false)
+    );
+}
+
+/// The instructions a regime lag keeps were fetched under the old translation wherever they lie, past a section's end
+/// too: there the old table refuses what the new mapping would run, and the prefetch abort is taken in that
+/// instruction's place.
+#[test]
+fn a_regime_lag_fetches_past_a_section_under_the_old_translation() {
+    fetches_past_a_section_under_the_old_translation::<Ti925tLag>();
+    fetches_past_a_section_under_the_old_translation::<Ti915tLe>();
+    // without the lag both come from the flat RAM
+    let (mut cpu, mut bus) = crossing::<Ti925tLe>();
+    run_n(&mut cpu, &mut bus, 4);
+    assert_eq!((cpu.gpr(1), cpu.gpr(2), cpu.counts().pabt), (2, 2, 0));
+}
+
+fn fetches_past_a_section_under_the_old_translation<V: CoreVariant<Mmu: MmuRegisters>>() {
+    let (mut cpu, mut bus) = crossing::<V>();
+    run_n(&mut cpu, &mut bus, 3);
+    assert_eq!(
+        cpu.gpr(1),
+        1,
+        "the last word of megabyte 1, as fetched before the switch"
+    );
+    assert_eq!(
+        cpu.step(&mut bus),
+        StepResult::PrefetchAbort,
+        "megabyte 2 in the old table"
+    );
+    assert_eq!(
+        (cpu.pc(), cpu.gpr(LR), cpu.cpsr() & psr::MODE),
+        (0x0C, 0x20_0004, mode::ABORT)
+    );
+    let a = &cpu.counts().last_abort;
+    assert!(a.prefetch && a.addr == 0x20_0000);
+}
+
+/// The lag is a control write's: a table base write, which moves the translation too, reaches the next fetch at once,
+/// as every other write does \[U: the pipeline holds two instructions then as well; no software is known to rely on
+/// it\].
+#[test]
+fn a_table_base_write_reaches_the_next_fetch_with_a_regime_lag_too() {
+    a_table_base_write_reaches_the_next_fetch::<Ti925tLag>();
+    a_table_base_write_reaches_the_next_fetch::<Ti915tLe>();
+}
+
+fn a_table_base_write_reaches_the_next_fetch<V: CoreVariant<Mmu: MmuRegisters>>() {
+    // the table at 0x8000 runs megabyte 1 from megabyte 0; the one at 0xC000 maps it onto itself
+    let mut bus = tabled(2 * RAM);
+    bus.w32(0xC000, (3 << 10) | 0b10);
+    bus.w32(0xC004, (1 << 20) | (3 << 10) | 0b10);
+    bus.arm(0x3000, &[mov(0, 3, 9), mcr(0, 2, 0, 0), mov(1, 1, 0)]); // r0 = 0xC000; c2 = r0
+    bus.arm(0x10_3008, &[mov(1, 2, 0)]);
+    let mut cpu = mapped::<V>(0x10_3000, true);
+    run_n(&mut cpu, &mut bus, 3);
+    assert_eq!((cpu.gpr(1), cpu.mmu().ttb()), (2, 0xC000));
+}
+
+/// What a regime lag keeps is in the section: a core loaded between the switch and the instructions kept runs them as
+/// the saved one does, a fetch the old translation refused included. Loading refuses more kept than the lag, and a
+/// kind no fetch's.
+#[test]
+fn the_state_section_holds_what_the_regime_lag_keeps() {
+    the_section_holds_what_it_keeps::<Ti925tLag>();
+    the_section_holds_what_it_keeps::<Ti915tLe>();
+}
+
+fn the_section_holds_what_it_keeps<V: CoreVariant<Mmu: MmuRegisters + Visit>>()
+where
+    V::Cp15: Visit,
+{
+    let (mut cpu, mut bus) = crossing::<V>();
+    run_n(&mut cpu, &mut bus, 2);
+    let snap = save(SECTION.name, &mut cpu).unwrap();
+    let ram_at = bus.ram.clone();
+    let ran: Vec<StepResult> = (0..3).map(|_| cpu.step(&mut bus)).collect();
+    assert_eq!(ran, [StepResult::Ran, StepResult::PrefetchAbort, StepResult::Ran]);
+    let mut bus2 = Ram { ram: ram_at, fold: 0 };
+    let mut cpu2 = Arm::<V, Ram>::new();
+    load(SECTION.name, &mut cpu2, &snap).unwrap();
+    let ran2: Vec<StepResult> = (0..3).map(|_| cpu2.step(&mut bus2)).collect();
+    assert_eq!(ran2, ran);
+    assert_eq!((cpu2.regs(), cpu2.counts()), (cpu.regs(), cpu.counts()));
+    // what is kept ends the section: its count and next address, then each fetch's kind and value
+    let kept = snap.len() - (1 + 4 + 2 * (1 + 4));
+    let mut bad = snap.clone();
+    bad[kept] = 3;
+    assert_eq!(
+        load(SECTION.name, &mut cpu2, &bad).unwrap_err().code,
+        ResultCode::ErrFormat
+    );
+    let mut bad = snap;
+    bad[kept + 5] = 7;
+    assert_eq!(
+        load(SECTION.name, &mut cpu2, &bad).unwrap_err().code,
+        ResultCode::ErrFormat
+    );
+}
+
 #[test]
 fn high_vectors() {
     let mut bus = Ram::new();
@@ -504,6 +819,139 @@ fn the_state_section_round_trips() {
     run_n(&mut cpu2, &mut bus2, 50);
     assert_eq!((cpu2.regs(), cpu2.counts()), (&regs, &counts));
     assert_eq!(bus2.ram, bus.ram);
+}
+
+/// The TI925T's section byte for byte as it was saved before the regime lag existed, after a program that reaches every
+/// part of it (the MMU on through c3, c2 and c1, a c15 write, a data abort): a variant without a lag saves nothing
+/// more, so TIKU's saved states read and write as before.
+#[test]
+fn a_variant_without_a_regime_lag_saves_its_section_as_before() {
+    let mut bus = Ram::new();
+    bus.w32(TTB, (3 << 10) | 0b10); // megabyte 0 onto itself, AP 11; megabyte 2 a fault entry
+    bus.arm(
+        ENTRY,
+        &[
+            mov(0, 1, 0),
+            mcr(0, 3, 0, 0), // domain 0 a client
+            mov(1, 2, 9),    // r1 = 0x8000
+            mcr(1, 2, 0, 0), // the table base
+            mov(2, 1, 0),
+            mcr(2, 1, 0, 0),  // c1 = M: the MMU on
+            mcr(1, 15, 4, 0), // the thread id
+            mov(3, 2, 6),     // r3 = 0x200000
+            ldr(4, 3, 0),     // megabyte 2: a translation fault
+        ],
+    );
+    let mut cpu = core::<Ti925tLe>();
+    run_n(&mut cpu, &mut bus, 8);
+    assert_eq!(cpu.step(&mut bus), StepResult::DataAbort);
+    let snap = save(SECTION.name, &mut cpu).unwrap();
+    assert_eq!(
+        (snap.len(), ngfxe_digest::sha256_hex(&snap).to_string()),
+        (
+            470,
+            "d076bda79bf11dc0092da3a3bd203bab95134cd22cb9921c97752a0f51b21ec1".to_string()
+        )
+    );
+}
+
+/// The TI915T saves the TI925T's section, then its TLB lockdown, then what its regime lag keeps: TI's CP15 holds the
+/// same registers whatever the die and the page MMU the section MMU's, the program leaves the lockdown at its reset
+/// value (two words of zero), and the data abort that ends it has refilled the pipeline, so nothing is kept (count 0,
+/// address 0, two empty fetches). The program is the one whose TI925T section is pinned above.
+#[test]
+fn the_ti915t_saves_the_ti925t_s_section_then_its_lockdown_and_what_its_lag_keeps() {
+    fn section<V: CoreVariant<Mmu: Visit>>() -> Vec<u8>
+    where
+        V::Cp15: Visit,
+    {
+        let mut bus = Ram::new();
+        bus.w32(TTB, (3 << 10) | 0b10);
+        bus.arm(
+            ENTRY,
+            &[
+                mov(0, 1, 0),
+                mcr(0, 3, 0, 0),
+                mov(1, 2, 9),
+                mcr(1, 2, 0, 0),
+                mov(2, 1, 0),
+                mcr(2, 1, 0, 0),
+                mcr(1, 15, 4, 0),
+                mov(3, 2, 6),
+                ldr(4, 3, 0),
+            ],
+        );
+        let mut cpu = core::<V>();
+        run_n(&mut cpu, &mut bus, 8);
+        assert_eq!(cpu.step(&mut bus), StepResult::DataAbort);
+        save(SECTION.name, &mut cpu).unwrap()
+    }
+    let (ti925t, ti915t) = (section::<Ti925tLe>(), section::<Ti915tLe>());
+    assert_eq!(ti925t.len(), 470);
+    assert_eq!(ti915t.len(), ti925t.len() + 2 * 4 + 1 + 4 + 2 * (1 + 4));
+    assert_eq!(ti915t[..ti925t.len()], ti925t[..]);
+    assert!(
+        ti915t[ti925t.len()..].iter().all(|b| *b == 0),
+        "the lockdown at reset, nothing kept"
+    );
+}
+
+/// The TI915T's TLB lockdown, written by `MCR` and read back by `MRC` (each TLB its own), is in its section: a core
+/// loaded from it reads the same.
+#[test]
+fn the_ti915t_s_tlb_lockdown_is_in_its_section() {
+    let mut bus = Ram::new();
+    bus.arm(
+        ENTRY,
+        &[
+            mov(0, 0x0E, 4),  // r0 = 0x0E000000
+            orr(0, 0, 3, 6),  // r0 = 0x0E300000: base 3, victim 0x23
+            mcr(0, 10, 0, 0), // the data TLB's
+            mov(1, 0x3D, 6),  // r1 = 0x03D00000: victim 0x3D
+            mcr(1, 10, 0, 1), // the instruction TLB's
+            mrc(2, 10, 0, 0),
+            mrc(3, 10, 0, 1),
+        ],
+    );
+    let mut cpu = core::<Ti915tLe>();
+    run_n(&mut cpu, &mut bus, 7);
+    assert_eq!((cpu.gpr(2), cpu.gpr(3)), (0x0E30_0000, 0x03D0_0000));
+    let snap = save(SECTION.name, &mut cpu).unwrap();
+    let mut cpu2 = Arm::<Ti915tLe, Ram>::new();
+    load(SECTION.name, &mut cpu2, &snap).unwrap();
+    assert_eq!(cpu2.cp15().tlb_lockdown(), [0x0E30_0000, 0x03D0_0000]);
+    // the TI925T's model reads both as zero
+    let mut cpu = core::<Ti925tLe>();
+    run_n(&mut cpu, &mut bus, 7);
+    assert_eq!((cpu.gpr(2), cpu.gpr(3)), (0, 0));
+}
+
+/// The TI915T answers its own identity, read on a retail RH-51: the main id `0x54029152` (TI, ARMv4T, part `0x915`,
+/// revision 2) and the cache type `0x05109149` \[C:hw\]. The configuration's OS-type bit, which turns the TI925T's
+/// main id into that one (QEMU's reading \[S\]), is kept and read back, and the main id stays the die's own.
+#[test]
+fn an_mrc_on_the_ti915t_reads_its_own_identity() {
+    let mut bus = Ram::new();
+    bus.arm(
+        ENTRY,
+        &[
+            mrc(0, 0, 0, 0),  // the main id
+            mrc(1, 0, 0, 1),  // the cache type
+            mov(2, 0x20, 0),  // the OS-type bit
+            mcr(2, 15, 1, 0), // into the configuration
+            mrc(3, 0, 0, 0),  // the main id again
+            mrc(4, 15, 1, 0), // the configuration
+        ],
+    );
+    let mut cpu = core::<Ti915tLe>();
+    run_n(&mut cpu, &mut bus, 6);
+    let r: Vec<u32> = (0..=4).map(|i| cpu.gpr(i)).collect();
+    assert_eq!(r, [0x5402_9152, 0x0510_9149, 0x20, 0x5402_9152, 0x20]);
+    // the TI925T answers its own until the bit is set, then the TI915T's; the same caches
+    let mut cpu = core::<Ti925tLe>();
+    run_n(&mut cpu, &mut bus, 6);
+    let r: Vec<u32> = (0..=4).map(|i| cpu.gpr(i)).collect();
+    assert_eq!(r, [0x5402_9252, 0x0510_9149, 0x20, 0x5402_9152, 0x20]);
 }
 
 /// TI's whole-D-cache clean as the 6230's software writes it: clean, read `I_min` and `I_max`, repeat while `I_max` is

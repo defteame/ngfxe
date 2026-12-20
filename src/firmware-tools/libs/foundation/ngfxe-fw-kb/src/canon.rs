@@ -159,6 +159,7 @@ fn oracle(c: &mut Canon, o: Oracle) {
         Oracle::RoundTrip => "round-trip",
         Oracle::WindowSum => "window-sum",
         Oracle::EntryArm => "entry-arm",
+        Oracle::RomDigest => "rom-digest",
     };
     c.str(name);
 }

@@ -13733,7 +13733,7 @@ products:
     conflicts_with_the_record: 0
     conflicts_with_the_firmware: 0
     conflicts_in_the_documents: 0
-    questions: 1
+    questions: 0
     unknown_cells:
       - "identity.released"
   - folder: "dct4/3600-nhm10"
@@ -13932,7 +13932,7 @@ products:
     conflicts_with_the_record: 1
     conflicts_with_the_firmware: 0
     conflicts_in_the_documents: 0
-    questions: 4
+    questions: 3
     unknown_cells: []
   - folder: "dct4/6600-nhl10"
     designator: "NHL-10"
@@ -14062,7 +14062,7 @@ products:
     conflicts_with_the_record: 1
     conflicts_with_the_firmware: 0
     conflicts_in_the_documents: 0
-    questions: 1
+    questions: 0
     unknown_cells: []
   - folder: "dct4/6670b-rh68"
     designator: "RH-68"
@@ -14125,7 +14125,7 @@ products:
     conflicts_with_the_record: 1
     conflicts_with_the_firmware: 0
     conflicts_in_the_documents: 0
-    questions: 1
+    questions: 0
     unknown_cells: []
   - folder: "dct4/7610-rh51"
     designator: "RH-51"
@@ -14191,7 +14191,7 @@ products:
     conflicts_with_the_record: 1
     conflicts_with_the_firmware: 0
     conflicts_in_the_documents: 1
-    questions: 1
+    questions: 0
     unknown_cells: []
   - folder: "dct4/7610b-rh52"
     designator: "RH-52"
@@ -14258,7 +14258,7 @@ products:
     conflicts_with_the_record: 1
     conflicts_with_the_firmware: 0
     conflicts_in_the_documents: 0
-    questions: 1
+    questions: 0
     unknown_cells:
       - "boards.hwid"
   - folder: "dct4/7650-nhl2na"
@@ -14455,7 +14455,7 @@ products:
     conflicts_with_the_record: 0
     conflicts_with_the_firmware: 0
     conflicts_in_the_documents: 0
-    questions: 4
+    questions: 3
     unknown_cells:
       - "boards.hwid"
   - folder: "dct4/n-gage-qd-rh47"
@@ -14519,7 +14519,7 @@ products:
     conflicts_with_the_record: 1
     conflicts_with_the_firmware: 0
     conflicts_in_the_documents: 0
-    questions: 3
+    questions: 2
     unknown_cells:
       - "boards.hwid"
   - folder: "dct4/remote-camera-pt6"

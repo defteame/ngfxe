@@ -16,7 +16,9 @@
 //!
 //! Panels are data ([`panel`]), keyed by the name a board's part list uses. The parallel port's panels
 //! ([`panel::PARALLEL_PANELS`]) reach the same decoder through an 8-bit 8080-style transport ([`parallel`]), fed with
-//! the PDA display port's words, and answer another command table ([`panel::CmdSet`]).
+//! the PDA display port's words, and answer another command table ([`panel::CmdSet`]). The WD2 boards' panel speaks a
+//! DCS set with 16-bit addresses into a RAM of its own size: its controller is [`Dcs16`] ([`dcs16`]), with its own
+//! section, behind the same transport.
 //!
 //! `no_std` + `alloc`; no host access, no global mutable state, no floating point, no allocation per access.
 
@@ -25,6 +27,7 @@
 extern crate alloc;
 
 pub mod cmds;
+pub mod dcs16;
 pub mod geometry;
 mod lcd;
 pub mod panel;
@@ -32,8 +35,9 @@ pub mod parallel;
 pub mod state;
 
 pub use cmds::CmdSpec;
+pub use dcs16::Dcs16;
 pub use geometry::LcdView;
 pub use lcd::Lcd;
 pub use panel::PanelDesc;
-pub use parallel::Parallel8080;
+pub use parallel::{LinkTarget, Parallel8080};
 pub use state::LcdTe;

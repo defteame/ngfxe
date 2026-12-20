@@ -4,17 +4,24 @@
 //!
 //! Its leaf is `arm` (`tiku.mcu.arm` on a node). In order: the current mode's registers, CPSR, SPSR and bank mode,
 //! every bank and banked SPSR, the wait, the counts and last abort, the clock's origin and the eighths of a cycle since
-//! it (version 2; version 1 counted instructions), then the MMU's and the coprocessor's visits ([`SectionMmu`]: table
-//! base, domains, fault registers, control bits, FCSE id; [`Ti925tCp15`]: its registers; nothing for [`NoMmu`] and
-//! [`NoCoprocessor`]).
+//! it (version 2; version 1 counted instructions), then the MMU's and the coprocessor's visits ([`SectionMmu`] and
+//! [`PageMmu`] alike: table base, domains, fault registers, control bits, FCSE id; [`Ti925tCp15`]: its registers, the
+//! same whatever the die, then the TLB lockdown on a die that keeps it ([`TiIds::TLB_LOCKDOWN`]: the TI915T's); nothing
+//! for [`NoMmu`] and [`NoCoprocessor`]), then, for a variant with a regime lag ([`CoreVariant::REGIME_LAG`]: the
+//! TI915T's, [`Ti915tLe`]), what it keeps: the count, the next address, and each of the lag's fetches as a kind (the
+//! word, an MMU fault, the bus's refusal) and a value (the word, the fault's status). A variant with neither saves what
+//! version 2 saved before them.
 //!
 //! Not saved: the fetch window, the MMU's TLB (a load empties it), the clock's rate (the node's), the breakpoints and
 //! the census (a load starts it again).
 //!
-//! Loading refuses a bank mode that is no mode's (FORMAT).
+//! Loading refuses a bank mode that is no mode's, more instructions kept than the lag, and a kind no fetch's (FORMAT).
 //!
 //! [`SectionMmu`]: crate::mmu::SectionMmu
+//! [`PageMmu`]: crate::mmu::PageMmu
 //! [`Ti925tCp15`]: crate::cp::Ti925tCp15
+//! [`TiIds::TLB_LOCKDOWN`]: crate::cp::TiIds::TLB_LOCKDOWN
+//! [`Ti915tLe`]: crate::variant::Ti915tLe
 //! [`NoMmu`]: crate::mmu::NoMmu
 //! [`NoCoprocessor`]: crate::cp::NoCoprocessor
 
@@ -24,10 +31,10 @@ use ngfxe_emu_core::{ResultCode, Time};
 use ngfxe_emu_state::{Visit, Visitor};
 
 use crate::abort::CpuAbort;
-use crate::arch::Arm;
+use crate::arch::{Arm, Prefetched};
 use crate::bus::ArmBus;
-use crate::cp::{NoCoprocessor, Ti925tCp15};
-use crate::mmu::{NoMmu, SectionMmu};
+use crate::cp::{NoCoprocessor, Ti925tCp15, TiIds};
+use crate::mmu::{Fault, NoMmu, PageMmu, SectionMmu};
 use crate::regs::mode;
 use crate::variant::CoreVariant;
 
@@ -35,6 +42,55 @@ use crate::variant::CoreVariant;
 pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("arm", STATE_VERSION);
 /// The section's version.
 pub const STATE_VERSION: u32 = 2;
+
+/// A kept fetch's kind: the word.
+const KEPT_WORD: u8 = 0;
+/// ... an MMU fault, its status register's value beside.
+const KEPT_FAULT: u8 = 1;
+/// ... the bus's refusal.
+const KEPT_REFUSED: u8 = 2;
+
+/// The visit of what a regime lag of `lag` keeps.
+fn visit_prefetched(v: &mut dyn Visitor, p: &mut Prefetched, lag: u8) {
+    v.field("prefetched.count");
+    v.u8(&mut p.count);
+    v.field("prefetched.pc");
+    v.u32(&mut p.pc);
+    for slot in p.slots.iter_mut().take(usize::from(lag)) {
+        let (mut kind, mut value) = match *slot {
+            Ok(word) => (KEPT_WORD, word),
+            Err(Some(f)) => (KEPT_FAULT, f.fsr()),
+            Err(None) => (KEPT_REFUSED, 0),
+        };
+        v.field("prefetched.kind[i]");
+        v.u8(&mut kind);
+        v.field("prefetched.value[i]");
+        v.u32(&mut value);
+        if v.ok() && v.loading() {
+            *slot = match kind {
+                KEPT_WORD => Ok(value),
+                KEPT_FAULT => Err(Some(Fault {
+                    status: (value & 0xF) as u8,
+                    domain: ((value >> 4) & 0xF) as u8,
+                })),
+                KEPT_REFUSED => Err(None),
+                _ => {
+                    let why = format!("section {}: a kept fetch's kind reads {kind}, no fetch's", v.section());
+                    v.fail(ResultCode::ErrFormat, why);
+                    return;
+                }
+            };
+        }
+    }
+    if v.ok() && v.loading() && p.count > lag {
+        let why = format!(
+            "section {}: {} instructions kept, past the regime lag of {lag}",
+            v.section(),
+            p.count
+        );
+        v.fail(ResultCode::ErrFormat, why);
+    }
+}
 
 /// The visit of one abort record.
 fn visit_abort(v: &mut dyn Visitor, a: &mut CpuAbort) {
@@ -113,6 +169,9 @@ where
         v.u64(&mut self.run.since);
         self.mmu.visit(v);
         self.cp15.visit(v);
+        if V::REGIME_LAG > 0 {
+            visit_prefetched(v, &mut self.prefetched, V::REGIME_LAG);
+        }
         if v.ok() && v.loading() {
             self.run.t0 = Time(t0);
             self.dabt = None;
@@ -150,8 +209,37 @@ impl Visit for SectionMmu {
     }
 }
 
-impl Visit for Ti925tCp15 {
-    /// The coprocessor's registers; the MMU visits its registers itself.
+impl Visit for PageMmu {
+    /// The MMU's registers, as the section MMU's; a load empties the TLB.
+    fn visit(&mut self, v: &mut dyn Visitor) {
+        let (mut control, mut ttb, mut dacr, mut fsr, mut far, mut fcse) = (
+            self.control(),
+            self.ttb(),
+            self.dacr(),
+            self.fsr(),
+            self.far(),
+            self.fcse(),
+        );
+        for (name, x) in [
+            ("mmu.control", &mut control),
+            ("mmu.ttb", &mut ttb),
+            ("mmu.dacr", &mut dacr),
+            ("mmu.fsr", &mut fsr),
+            ("mmu.far", &mut far),
+            ("mmu.fcse", &mut fcse),
+        ] {
+            v.field(name);
+            v.u32(x);
+        }
+        if v.ok() && v.loading() {
+            self.load(control, ttb, dacr, fsr, far, fcse);
+        }
+    }
+}
+
+impl<I: TiIds> Visit for Ti925tCp15<I> {
+    /// The coprocessor's registers, then the TLB lockdown on a die that keeps it; the MMU visits its registers itself.
+    /// The identity is the type's, so not saved.
     fn visit(&mut self, v: &mut dyn Visitor) {
         let mut r = self.regs();
         for (name, x) in [
@@ -168,6 +256,17 @@ impl Visit for Ti925tCp15 {
         }
         if v.ok() && v.loading() {
             self.set_regs(r);
+        }
+        if I::TLB_LOCKDOWN {
+            let mut lockdown = self.tlb_lockdown();
+            let [data, code] = &mut lockdown;
+            for (name, x) in [("cp15.tlb_lockdown_d", data), ("cp15.tlb_lockdown_i", code)] {
+                v.field(name);
+                v.u32(x);
+            }
+            if v.ok() && v.loading() {
+                self.set_tlb_lockdown(lockdown);
+            }
         }
     }
 }

@@ -67,6 +67,7 @@ impl Accif {
             }
             RBTXCR => (self.ir.tx_wp << 4) | self.ir.tx_rp,
             RBRXCR => (self.ir.rx_wp << 4) | self.ir.rx_rp,
+            LSSR => u32::from(self.lssr()),
             _ => return None,
         })
     }

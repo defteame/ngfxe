@@ -172,7 +172,9 @@ fn the_feature_registers_the_family() {
     let r = CATALOGUE.resolve(&FirmwareIdentity::default(), Some("rh12-0660"));
     if cfg!(feature = "tiku") {
         assert!(r.is_ok());
-        assert_eq!(CATALOGUE.families.last().map(|f| f.name), Some("tiku"));
+        // right after `upp` (first without it), whatever family is registered after it
+        let at = |name: &str| CATALOGUE.families.iter().position(|f| f.name == name);
+        assert_eq!(at("tiku"), Some(at("upp").map_or(0, |u| u + 1)));
     } else {
         let e = r.expect_err("no such board");
         assert_eq!(e.kind, RefusalKind::NoSuchBoard, "{}", e.why);
@@ -250,7 +252,8 @@ fn the_readers_read_it_by_its_roles() {
             "{lines}"
         );
     }
-    let ours = CATALOGUE.board_list();
+    // the lines of record are the upp family's, whatever else this build registers
+    let ours = WITH_UPP.board_list();
     assert!(list.starts_with(&ours), "the family changes no line of record");
     assert_eq!(
         support_today(&WITH_TIKU, b),
@@ -299,8 +302,8 @@ fn a_node_s_media_are_its_parts_by_their_roles() {
     );
 }
 
-/// The models a build without the family names (`ngfxe_catalogue::held`) are the families' own: every product of every
-/// family in bring-up, by its designator and its marketing name, and no other.
+/// The models a build without the family names (`ngfxe_catalogue::held`) hold the families' own: every product of every
+/// family in bring-up, by its designator and its marketing name, in order (the others' beside them: `tests/held.rs`).
 #[test]
 fn the_models_a_build_may_leave_out_are_those_of_the_families_in_bring_up() {
     let want: Vec<HeldBack> = WITH_TIKU
@@ -313,7 +316,8 @@ fn the_models_a_build_may_leave_out_are_those_of_the_families_in_bring_up() {
             model: p.model_name(),
         })
         .collect();
-    assert_eq!(HELD_BACK, want.as_slice());
+    let named: Vec<HeldBack> = HELD_BACK.iter().filter(|h| want.contains(h)).copied().collect();
+    assert_eq!(named, want);
     assert_eq!(held_back("RH-12").map(|h| h.model), Some("Nokia 6230"));
     assert_eq!(held_back("RH-20"), None);
 }

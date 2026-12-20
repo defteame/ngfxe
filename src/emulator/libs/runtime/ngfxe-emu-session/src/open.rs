@@ -4,8 +4,9 @@
 //! prints what comes before its refusal, then the refusal's line (`OpenError::printed`, then `OpenError::lines`).
 //!
 //! Each image platform has an opener ([`dct4`], [`tiku`]) that reads an image as the person gave it, chosen by reading
-//! the image ([`platform`]): `--firmware` and `--flash` name the flag, never the platform. The DCT-4 opener takes every
-//! image that is not TIKU's, with its refusals.
+//! the image ([`platform`]): `--firmware` and `--flash` name the flag, never the platform. A family in bring-up
+//! registers its opener as a row of data ([`OPENERS`], `wd2`'s with its feature), tried first. The DCT-4 opener takes
+//! every image that is not another's, with its refusals.
 //!
 //! | Stage | Where |
 //! |---|---|
@@ -32,6 +33,8 @@ mod late;
 pub mod media;
 mod start;
 pub mod tiku;
+#[cfg(feature = "wd2")]
+pub mod wd2;
 
 use build::build;
 use header::{header, refused};
@@ -413,13 +416,42 @@ impl Opened {
     }
 }
 
+/// An image platform's opener as a family registers it, a row of data ([`OPENERS`]): the platform it reads, how it
+/// tells an image of it, and its steps, each its module's.
+#[derive(Debug)]
+pub struct Opener {
+    /// The tools' image platform it opens.
+    pub platform: ImagePlatform,
+    /// Whether an image's bytes are of its platform.
+    pub reads_as: fn(&[u8]) -> bool,
+    /// `ngfxe identify`'s answer, with no machine ([`entry_only`]).
+    pub entry_only: fn(&str, &Input<Vec<u8>>, bool) -> dct4::EntryOnly,
+    /// Step 1: the image staged and resolved to a board.
+    pub resolve: fn(&Spec<'_>, Option<&str>) -> Result<Resolution, OpenError>,
+    /// Step 2: the image laid on the board resolved.
+    pub lay: fn(Resolution, &Spec<'_>, dct4::Signatures<'_>) -> Result<Opened, OpenError>,
+}
+
+/// The openers families in bring-up register, each with its family's feature alone, tried before TIKU's and DCT-4's.
+pub static OPENERS: &[&Opener] = &[
+    #[cfg(feature = "wd2")]
+    &wd2::ROW,
+];
+
+/// The row of the image platform `p`, where a family registers one.
+fn opener(p: ImagePlatform) -> Option<&'static Opener> {
+    OPENERS.iter().copied().find(|o| o.platform == p)
+}
+
 /// The image platform an image is opened as: its opener, chosen by reading the image ([`platform`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Platform {
-    /// The DCT-4 opener's ([`dct4`]): every image that is not TIKU's, with that opener's refusals.
+    /// The DCT-4 opener's ([`dct4`]): every image that is no other's, with that opener's refusals.
     Dct4,
     /// TIKU's ([`tiku`]).
     Tiku,
+    /// A platform whose opener a family registers as a row ([`OPENERS`]).
+    Registered(ImagePlatform),
 }
 
 impl Platform {
@@ -429,34 +461,40 @@ impl Platform {
         match self {
             Platform::Dct4 => ImagePlatform::Dct4,
             Platform::Tiku => ImagePlatform::Dct4Tiku,
+            Platform::Registered(p) => p,
         }
     }
 
-    /// Its id in the tools' vocabulary: `dct4`, `dct4-tiku`.
+    /// Its id in the tools' vocabulary: `dct4`, `dct4-tiku`, a registered platform's.
     #[must_use]
     pub const fn name(self) -> &'static str {
         self.image_platform().id()
     }
 
-    /// The platform of an image's bytes: TIKU's where they read as a TIKU image ([`tiku::reads_as`]), else DCT-4's. An
-    /// image the frontend could not read (`None`) is the DCT-4 opener's to refuse. The only place the platform is
-    /// probed.
+    /// The platform of an image's bytes: a registered opener's where its row reads them ([`OPENERS`], in order),
+    /// TIKU's where they read as a TIKU image ([`tiku::reads_as`]), else DCT-4's. An image the frontend could not read
+    /// (`None`) is the DCT-4 opener's to refuse. The only place the platform is probed.
     #[must_use]
     pub fn of(image: Option<&[u8]>) -> Platform {
-        match image {
-            Some(b) if tiku::reads_as(b) => Platform::Tiku,
-            _ => Platform::Dct4,
+        let Some(b) = image else {
+            return Platform::Dct4;
+        };
+        match OPENERS.iter().find(|o| (o.reads_as)(b)) {
+            Some(o) => Platform::Registered(o.platform),
+            None if tiku::reads_as(b) => Platform::Tiku,
+            None => Platform::Dct4,
         }
     }
 }
 
 /// `ngfxe identify`'s answer for the image `name` the frontend read (`image`), with no machine: its platform opener's
-/// ([`dct4::entry_only`], [`tiku::entry_only`]), chosen by reading the image ([`Platform::of`]).
+/// ([`dct4::entry_only`], [`tiku::entry_only`], a registered row's), chosen by reading the image ([`Platform::of`]).
 #[must_use]
 pub fn entry_only(name: &str, image: &Input<Vec<u8>>, quiet: bool) -> dct4::EntryOnly {
     match Platform::of(image.as_deref().ok()) {
         Platform::Tiku => tiku::entry_only(name, image, quiet),
-        Platform::Dct4 => dct4::entry_only(name, image, quiet),
+        Platform::Registered(p) if let Some(o) = opener(p) => (o.entry_only)(name, image, quiet),
+        Platform::Dct4 | Platform::Registered(_) => dct4::entry_only(name, image, quiet),
     }
 }
 
@@ -469,12 +507,29 @@ pub fn platform(spec: &Spec<'_>) -> Platform {
     }
 }
 
-/// The image `spec` names resolved to a board by its platform's opener ([`dct4::resolve`], [`tiku::resolve`]): one
-/// resolution for [`Session::open`] and for the edge that resolves the board before it ([`crate::dsp::at_the_edge`]).
+/// The image `spec` names resolved to a board by its platform's opener ([`dct4::resolve`], [`tiku::resolve`], a
+/// registered row's): one resolution for [`Session::open`] and for the edge that resolves the board before it
+/// ([`crate::dsp::at_the_edge`]).
 pub(crate) fn resolve(spec: &Spec<'_>, board: Option<&str>) -> Result<Resolution, OpenError> {
     match platform(spec) {
-        Platform::Dct4 => dct4::resolve(spec, board),
         Platform::Tiku => tiku::resolve(spec, board),
+        Platform::Registered(p) if let Some(o) = opener(p) => (o.resolve)(spec, board),
+        Platform::Dct4 | Platform::Registered(_) => dct4::resolve(spec, board),
+    }
+}
+
+/// The image `spec` names laid on the board `res` resolved by its platform's opener ([`dct4::lay`], [`tiku::lay`], a
+/// registered row's).
+fn lay(
+    platform: Platform,
+    res: Resolution,
+    spec: &Spec<'_>,
+    signatures: dct4::Signatures<'_>,
+) -> Result<Opened, OpenError> {
+    match platform {
+        Platform::Tiku => tiku::lay(res, spec, signatures),
+        Platform::Registered(p) if let Some(o) = opener(p) => (o.lay)(res, spec, signatures),
+        Platform::Dct4 | Platform::Registered(_) => dct4::lay(res, spec, signatures),
     }
 }
 

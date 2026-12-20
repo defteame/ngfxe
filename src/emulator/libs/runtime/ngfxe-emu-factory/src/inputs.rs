@@ -11,6 +11,7 @@
 //! | the content image | for `dct4-image`: its container flattened at its CPU base, with its erase areas, and the MCU container's areas | [`ngfxe_fw_facade::phoenix::FlashFile`] |
 //! | the PMM | the `.pm` imported over the MCU image as a flat PMM (SW type `auto`); without a product file, the records the factory makes for the product (`PackageRule::made`, as [`crate::recipe::made_text`]) with what its SW-type rule derives from the image, at the writer's base; with neither, no store | [`ngfxe_fw_facade::pm::import`] |
 //! | the delay | the first `*.ini` stating `BeforeExtractDelay` at the package's top level (with no installation set, beside its MCU image; for a set, among its files; for `dct4-tiku`, also beside its `.dpc`, the product's folder), else 5000 ms | [`crate::procedure::dct4::before_extract_delay`] |
+//! | a core and its variant | for the WD2 procedure (with the feature `wd2`): the MCU member and the language-pack member read whole, laid as Phoenix flashes them and checked by its module | `Members`, `crate::procedure::dct4_wd2` |
 
 use ngfxe_bytes::Memory;
 use ngfxe_desc::SwTypeRule;
@@ -107,6 +108,12 @@ pub enum McuHow {
         /// How the key was recovered (`anchor4`, …).
         method: String,
     },
+    /// Decrypted here from the package's container, its key proven by Nokia's ROM digests (a core whose window stores
+    /// no checksum, as a WD2 core's).
+    Proven {
+        /// How the key was recovered (`Statistical`).
+        method: String,
+    },
 }
 
 /// Where a container's CPU space is laid, and the areas it erases (inclusive ends).
@@ -135,15 +142,15 @@ pub struct Inputs {
     pub mcu: Vec<u8>,
     /// How it was obtained.
     pub mcu_how: McuHow,
-    /// The MCU container's erase areas, read for `dct4-image`, `dct4-areas`, `dct4-ppm` and `dct4-tiku` (empty for
-    /// `dct4`).
+    /// The MCU container's erase areas, read for `dct4-image`, `dct4-areas`, `dct4-ppm`, `dct4-tiku` and `dct4-wd2`
+    /// (empty for `dct4`).
     pub mcu_areas: Vec<(u32, u32)>,
     /// The content: the UCP window, the content image flattened (`dct4-image`), or the TIKU content pack's window
-    /// (`dct4-tiku`). Empty for a lay without one (`dct4-ppm`).
+    /// (`dct4-tiku`). Empty for a lay without one (`dct4-ppm`; `dct4-wd2`, whose variant is the whole pack).
     pub ucp: Vec<u8>,
     /// Where the content image is laid and the areas it erases (`dct4-image`; `None` for a UCP window).
     pub content_image: Option<At>,
-    /// The PPM (language pack) window.
+    /// The PPM (language pack) window; for `dct4-wd2`, the variant's extension ROM.
     pub ppm: Vec<u8>,
     /// The language pack's and the content's flash files as the package holds them: their sizes and SHA-256s (a
     /// variant's stamp names them). The content's is of no bytes for a lay without one.
@@ -200,10 +207,10 @@ fn fw_err(stage: Stage, what: &str, e: &ngfxe_fw_core::Error) -> FactoryError {
 
 /// A package's members as a recipe takes them: found by name in one file, through its `.dpc` where the recipe has one,
 /// or taken from a set by name; and the package's `.ini` files the delay is read from.
-struct Members<'p> {
+pub(crate) struct Members<'p> {
     from: From<'p>,
     /// The `.ini` files: the installation set's top level, the files beside the MCU image, or a set's.
-    inis: Vec<(String, Vec<u8>)>,
+    pub(crate) inis: Vec<(String, Vec<u8>)>,
     /// The package's name, for messages.
     name: String,
 }
@@ -239,7 +246,11 @@ pub(crate) fn open_package(name: &str, bytes: &[u8]) -> Result<(Session, NodeId)
 impl<'p> Members<'p> {
     /// The members of `r`'s package; `product_folder`: the `.ini` files beside its `.dpc` (the product's folder) are
     /// read too.
-    fn open(r: &BuildRecipe, package: &'p Package, product_folder: bool) -> Result<Members<'p>, FactoryError> {
+    pub(crate) fn open(
+        r: &BuildRecipe,
+        package: &'p Package,
+        product_folder: bool,
+    ) -> Result<Members<'p>, FactoryError> {
         let name = r.installer.rsplit('/').next().unwrap_or(&r.installer).to_owned();
         let bytes = match package {
             Package::One(b) => b,
@@ -298,7 +309,7 @@ impl<'p> Members<'p> {
     }
 
     /// The member `m`'s bytes.
-    fn member(&self, m: &str) -> Result<Vec<u8>, FactoryError> {
+    pub(crate) fn member(&self, m: &str) -> Result<Vec<u8>, FactoryError> {
         let absent = || FactoryError::failed(Stage::Inputs, format!("{m} is not in {}", self.name));
         match &self.from {
             From::One { s, from } => {

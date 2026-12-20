@@ -17,7 +17,7 @@
 //!
 //! The recipe's key names the procedure and its revision ([`REVISION`]), so a change to this lay moves only its dies.
 
-use ngfxe_desc::ProcedureId;
+use ngfxe_desc::{ImageRole, ProcedureId};
 use ngfxe_digest::sha256_hex;
 use ngfxe_emu_proto::common::HostPath;
 use ngfxe_emu_proto::options::{ImageSource, SessionOptions};
@@ -37,6 +37,20 @@ pub const PROCEDURE: ProcedureId = ProcedureId("dct4-areas");
 
 /// The procedure's revision: its row of `ngfxe_emu_proto::factory::PROCEDURE_REVISIONS`.
 pub const REVISION: u32 = super::revision_of(PROCEDURE);
+
+/// Its row of [`super::PROCEDURES`]: the phone booted, its first boot extracting the content pack; the recipe the
+/// registered build's.
+pub(crate) const ROW: super::Procedure = super::Procedure {
+    id: PROCEDURE,
+    revision: REVISION,
+    of_record: crate::FACTORY_REV,
+    boots: true,
+    content: Some(ImageRole::Ucp),
+    product_file: true,
+    without_type_file: ngfxe_fw_facade::package::WithoutTypeFile::Nothing,
+    make: build,
+    by_name: None,
+};
 
 /// This procedure's own media names, among the factory's `work/` files (the S40 lay's `dct4::names` name the rest).
 pub mod names {

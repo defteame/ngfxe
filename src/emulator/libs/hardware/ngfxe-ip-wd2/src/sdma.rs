@@ -9,16 +9,18 @@
 //! The registers are a store, but `ID` reads [`CHANNEL_ID`] whatever is written \[C:fw: the boot block checks every
 //! channel and asserts on a failure\]. A `COMMAND` write with [`START`] set starts the channel \[C:run: 05.50's driver
 //! writes `2` last, after the pointers, increments, sizes and the count, and `0` to stop\]. The block has no bus: the
-//! node takes the start ([`Sdma::take_started`]) and moves what its reading of the driver covers (the TIKU node's
-//! display transfer). Any other channel stays a store.
+//! node takes the start ([`Sdma::take_started`]) and moves what its reading of the driver covers, the display
+//! transfer: the channel's registers as one [`Transfer`] ([`Sdma::transfer`]), its elements moved through the node's
+//! bus ([`Transfer::run`]) and the channel left as a finished transfer leaves it ([`Sdma::finish`]). Any other channel
+//! stays a store.
 //!
 //! In the master's view, the die's own space (the MCU's from `0x0C000000`) sits [`VIEW_OFFSET`] above the MCU's
 //! \[C:fw: the driver's per-request table names the display port's FIFO `0x103CB008` and ACCIF's receive word
 //! `0x1034857C`; its stop takes the offset off a destination it reads back\]. The SDRAM is where the MCU has it
 //! ([`Sdma::mcu_address`]). The reset values are 0 \[U\].
 
-use ngfxe_emu_bus::{Device, Fidelity, Rung, regs};
-use ngfxe_emu_core::{Access, Ctx, Effects, ResetKind, Width};
+use ngfxe_emu_bus::{Bus, BusObserver, ByteOrder, Device, DeviceSet, Fidelity, Rung, regs};
+use ngfxe_emu_core::{Access, AccessCtx, Ctx, Effects, ResetKind, Width};
 use ngfxe_emu_state::Visit;
 
 /// The block's base on TIKU's die \[C:fw\].
@@ -178,6 +180,94 @@ impl Sdma {
             a - VIEW_OFFSET
         } else {
             a
+        }
+    }
+
+    /// Channel `ch`'s transfer as its registers stand: `COUNT` + 1 elements of `SRCS` bits from `SRCP` (step `SRCI`) to
+    /// `DSTP` (step `DSTI`), each `DSTS` bits wide. `None` where a size is not 8, 16 or 32 bits, which no driver read
+    /// writes: such a start moves nothing.
+    #[must_use]
+    pub const fn transfer(&self, ch: usize) -> Option<Transfer> {
+        let (Some(src_width), Some(dst_width)) = (element(self.word(ch, reg::SRCS)), element(self.word(ch, reg::DSTS)))
+        else {
+            return None;
+        };
+        Some(Transfer {
+            src: self.word(ch, reg::SRCP),
+            src_step: self.word(ch, reg::SRCI),
+            src_width,
+            dst: self.word(ch, reg::DSTP),
+            dst_step: self.word(ch, reg::DSTI),
+            dst_width,
+            count: self.word(ch, reg::COUNT) as u64 + 1,
+        })
+    }
+
+    /// Channel `ch` as transfer `t` leaves it once moved: its pointers past the last element, `COMMAND` 0, so the
+    /// driver's stop finds it idle \[S: what the hardware leaves is not read\].
+    pub fn finish(&mut self, ch: usize, t: &Transfer) {
+        self.set_word(ch, reg::SRCP, t.src);
+        self.set_word(ch, reg::DSTP, t.dst);
+        self.set_word(ch, reg::COMMAND, 0);
+    }
+}
+
+/// The width of an element of `size` bits, a size register's value.
+const fn element(size: u32) -> Option<Width> {
+    match size {
+        0x08 => Some(Width::W8),
+        0x10 => Some(Width::W16),
+        0x20 => Some(Width::W32),
+        _ => None,
+    }
+}
+
+/// A channel's transfer ([`Sdma::transfer`]): its pointers in the master's view, as they advance.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub struct Transfer {
+    /// The next element's source.
+    pub src: u32,
+    /// The source's step (`SRCI`).
+    pub src_step: u32,
+    /// The source's element (`SRCS`).
+    pub src_width: Width,
+    /// The next element's destination.
+    pub dst: u32,
+    /// The destination's step (`DSTI`).
+    pub dst_step: u32,
+    /// The destination's element (`DSTS`).
+    pub dst_width: Width,
+    /// The elements left.
+    pub count: u64,
+}
+
+impl Transfer {
+    /// Moves every element at once through `bus`, each access with `ac` (the master's): a load at the source in its
+    /// width, then a store of it at the destination in its own, both addresses taken to the MCU's
+    /// ([`Sdma::mcu_address`]), the pointers stepping after each element. The transfer's time is not modelled
+    /// (known-limitations row `ngfxe-ip-wd2::sdma`).
+    pub fn run<D, O, B>(&mut self, bus: &mut Bus<'_, D, O, B>, ac: &AccessCtx)
+    where
+        D: DeviceSet + ?Sized,
+        O: BusObserver + ?Sized,
+        B: ByteOrder,
+    {
+        while self.count != 0 {
+            let a = Sdma::mcu_address(self.src);
+            let v = match self.src_width {
+                Width::W8 => u32::from(bus.read8(ac, a)),
+                Width::W16 => u32::from(bus.read16(ac, a)),
+                Width::W32 => bus.read32(ac, a),
+            };
+            let b = Sdma::mcu_address(self.dst);
+            match self.dst_width {
+                Width::W8 => bus.write8(ac, b, v as u8),
+                Width::W16 => bus.write16(ac, b, v as u16),
+                Width::W32 => bus.write32(ac, b, v),
+            }
+            self.src = self.src.wrapping_add(self.src_step);
+            self.dst = self.dst.wrapping_add(self.dst_step);
+            self.count -= 1;
         }
     }
 }

@@ -1372,7 +1372,7 @@ open_questions:
     - question: "no service document names the MCU core of UPP_WD2 (every chapter says only \"MCU\"); the pairing v2.x = TI925T, v3.2 / v3.2E = ARM926EJ-S is survey:tiku-wd2's measurement on seven images, applied per die [D]"
       closes_by: "hardware"
       source: "reading:dct4"
-      answer: "narrowed [C:fw]: the boot code of this type loads fixed control values (0x1272, 0x127F) and tests no id register (census:dct4 WD2); which core the die carries is not in the images"
+      answer: "narrowed [C:fw]: the boot code of this type loads fixed control values (0x1272, 0x127F) and tests no id register (census:dct4 WD2); which core the die carries is not in the images. The pairing is wrong for v3.2E, which carries TI's 915T (survey:rh51-handset) and runs the N-Gage QD's builds with the same fixed values, so v2.x is taken for TI's core too [D]"
     - question: "which UPP_WD2 version order code 4377001 is: 'V2.4 F741973F' (the N-Gage's Issue 2 parts list) or 'V3.1' (the N-Gage QD's 1BQ_07 sheet)"
       closes_by: "firmware"
       source: "reading:dct4"

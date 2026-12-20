@@ -12,7 +12,7 @@ use crate::mmu::Mmu;
 
 pub mod ti925t;
 
-pub use self::ti925t::Ti925tCp15;
+pub use self::ti925t::{Ti915tIds, Ti925tCp15, Ti925tIds, TiIds};
 
 /// The coprocessor register an `MCR` or `MRC` names: `MCR p<cp>, <opc1>, Rd, c<crn>, c<crm>, <opc2>`.
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Hash)]
@@ -61,9 +61,14 @@ impl CpReg {
 pub enum CpWrite {
     /// Nothing a core keeps: carry on.
     Done,
-    /// The translation regime (the MMU on or off, the table base, the domains, a TLB entry invalidated): the core
-    /// drops its fetch window.
+    /// The translation regime (the table base, the domains, a TLB entry invalidated, the FCSE id): the core drops its
+    /// fetch window.
     Regime,
+    /// The control register (the MMU on or off, its fetch permissions, the vectors): the core drops its fetch window,
+    /// and where the MMU's generation moved, a variant with a regime lag
+    /// ([`CoreVariant::REGIME_LAG`](crate::CoreVariant::REGIME_LAG)) runs the instructions after the write as fetched
+    /// before it.
+    Control,
     /// The instruction cache invalidated over `len` bytes from `va` (`len` 0: the whole cache): a hint for whatever
     /// keeps code made from memory (the code pages, a translator).
     Code {

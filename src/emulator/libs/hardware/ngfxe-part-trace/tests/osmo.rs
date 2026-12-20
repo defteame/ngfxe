@@ -10,13 +10,24 @@ use ngfxe_device_bench::Bench;
 use ngfxe_emu_bus::Device;
 use ngfxe_emu_core::{Diag, ResetKind, Stream, Time, Width};
 use ngfxe_emu_state::{load, save};
-use ngfxe_part_trace::osmo::{self, BadBinding, Osmo, OsmoConfig, OsmoMsg, channel, class, text_basis};
+use ngfxe_part_trace::osmo::{
+    self, BadBinding, Osmo, OsmoConfig, OsmoMsg, TEXT_TYPES_MAX, TextForm, channel, class, text_basis,
+};
 
 /// The window the recorded values were taken on, the UPP boards': `1 << 26`, 256 ports of 64 KiB, 90 master ticks a
 /// node tick \[C\].
 const WINDOW: OsmoConfig = OsmoConfig::new(0x0400_0000, 0x0001_0000, 256, 90).expect("the recorded window");
 /// A second board's window: TIKU's geometry \[C:fw\] on a tick of 65 master ticks.
 const OTHER: OsmoConfig = OsmoConfig::new(0x0C40_0000, 0x0400, 256, 65).expect("a second window");
+/// A window that declares two text types of its own beside `0xC0`, a C string and a format string, as the WD2 node
+/// declares the cellular software's: the UPP boards' geometry at another base.
+const DECLARING: OsmoConfig = match OsmoConfig::new(0x0D00_0000, 0x0001_0000, 256, 90) {
+    Some(c) => match c.with_text(0xC3, TextForm::CString) {
+        Some(c) => c.with_text(0xC7, TextForm::Format).expect("a second type"),
+        None => panic!("a first type"),
+    },
+    None => panic!("the window"),
+};
 
 struct Fix {
     cfg: OsmoConfig,
@@ -467,4 +478,106 @@ fn the_line_is_cut_where_the_line_buffer_ends() {
     );
     assert_eq!(f.rendered[0].len(), 511);
     assert!(full.starts_with(&f.rendered[0]));
+}
+
+// --- a window's own text types -----------------------------------------------------------------------------------------
+
+/// A window may declare text types beside `0xC0`: a C string's text ends at its NUL (anything past it prints as its
+/// tail), a format string's text ends at its NUL and its arguments print as their bytes; a type not declared stays
+/// binary, and `0xC0` and a printable body read as on every window.
+#[test]
+fn a_window_s_own_text_types_read_as_their_forms() {
+    let mut f = Fix::on(DECLARING);
+    let port = 0x45;
+    f.bus_write(DECLARING.port_addr(port), 0xC3, 1);
+    f.put_str(port, "a task's line\0");
+    f.close_port(port);
+    f.bus_write(DECLARING.port_addr(port), 0xC7, 1);
+    f.put_str(port, "%d of %s\0");
+    f.bus_write(DECLARING.port_addr(port), 0x2A, 1);
+    f.bus_write(DECLARING.port_addr(port), 0x1020_3040, 4);
+    f.close_port(port);
+    f.bus_write(DECLARING.port_addr(port), 0xC3, 1);
+    f.put_str(port, "cut\0");
+    f.bus_write(DECLARING.port_addr(port), 0xEE, 1);
+    f.close_port(port);
+    f.bus_write(DECLARING.port_addr(port), 0xC3, 1);
+    f.put_str(port, "no end");
+    f.close_port(port);
+    f.bus_write(DECLARING.port_addr(port), 0xC5, 1);
+    f.put_str(port, "x\0");
+    f.close_port(port);
+    f.bus_write(DECLARING.port_addr(port), 0xC0, 1);
+    f.put_str(port, "plain");
+    f.close_port(port);
+    assert_eq!(
+        f.rendered,
+        [
+            "OSMO ts=0 port=0x45 ch=(unbound)(0) text \"a task's line\"",
+            "OSMO ts=0 port=0x45 ch=(unbound)(0) text \"%d of %s\" args len=5 2A10203040",
+            "OSMO ts=0 port=0x45 ch=(unbound)(0) text \"cut\" tail len=1 EE",
+            "OSMO ts=0 port=0x45 ch=(unbound)(0) text \"no end\"",
+            "OSMO ts=0 port=0x45 ch=(unbound)(0) bin len=3 C57800",
+            "OSMO ts=0 port=0x45 ch=(unbound)(0) text \"plain\"",
+        ]
+    );
+    let basis: Vec<(u8, u8)> = f.msgs.iter().map(|m| (m.cls, m.text_basis)).collect();
+    assert_eq!(
+        basis,
+        [
+            (class::TEXT, text_basis::BY_DECLARED),
+            (class::TEXT, text_basis::BY_FORMAT),
+            (class::TEXT, text_basis::BY_DECLARED),
+            (class::TEXT, text_basis::BY_DECLARED),
+            (class::BINARY, text_basis::NONE),
+            (class::TEXT, text_basis::BY_TYPE),
+        ]
+    );
+    assert_eq!(f.msgs[0].trace_flags(), class::TEXT, "the DR4T record's class: text");
+}
+
+/// A window that declares nothing, the UPP boards' and TIKU's, reads the same bytes as it always did: the C string and
+/// the format string binary, their lines byte for byte the ones before any window declared a type.
+#[test]
+fn a_window_that_declares_nothing_reads_them_as_binary() {
+    for cfg in [WINDOW, OTHER] {
+        let mut f = Fix::on(cfg);
+        f.bus_write(cfg.port_addr(0x45), 0xC3, 1);
+        f.put_str(0x45, "a task's line\0");
+        f.close_port(0x45);
+        assert_eq!(
+            f.rendered,
+            ["OSMO ts=0 port=0x45 ch=(unbound)(0) bin len=15 C361207461736B2773206C696E6500"],
+            "{cfg:?}"
+        );
+        assert_eq!((cfg.text_form(0xC3), cfg.text_form(0xC7)), (None, None));
+    }
+}
+
+/// What a window may declare: not `0xC0`, which every window reads as text, nor a type twice, nor more than
+/// [`TEXT_TYPES_MAX`]; the declarations are wiring, so the section is the same with them.
+#[test]
+fn a_window_declares_each_type_once_and_not_0xc0() {
+    assert_eq!(WINDOW.with_text(0xC0, TextForm::CString), None);
+    assert_eq!(DECLARING.with_text(0xC3, TextForm::Format), None, "declared already");
+    assert_eq!(
+        (
+            DECLARING.text_form(0xC3),
+            DECLARING.text_form(0xC7),
+            DECLARING.text_form(0xC0)
+        ),
+        (Some(TextForm::CString), Some(TextForm::Format), None)
+    );
+    let mut c = WINDOW;
+    for k in 0..TEXT_TYPES_MAX {
+        c = c.with_text(0xD0 + k as u8, TextForm::CString).expect("room for it");
+    }
+    assert_eq!(c.with_text(0xE0, TextForm::CString), None, "no room past the last");
+    assert_eq!((DECLARING.base(), DECLARING.window_size()), (0x0D00_0000, 0x0100_0000));
+    let mut a = Osmo::new(WINDOW, false);
+    let mut b = Osmo::new(c, false);
+    assert_eq!(
+        save(osmo::SECTION.name, &mut a).unwrap(),
+        save(osmo::SECTION.name, &mut b).unwrap()
+    );
 }

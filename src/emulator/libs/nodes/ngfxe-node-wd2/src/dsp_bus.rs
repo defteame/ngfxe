@@ -1,0 +1,389 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The DSP's bus: the fabric serves `C55xBus` while the DSP runs ([`Fab::running`]), its memory through the Lead3
+//! subsystem's generic bus (`ngfxe_subsys_lead3::bus`) and its I/O through the node's blocks on its RHEA view
+//! ([`Fab::dsp_port`]), each access as the DSP's master.
+//!
+//! Byte order \[D\]: the generic bus reads every store as the DSP's big-endian words, and the node keeps its stores so
+//! (`crate::dsp_views`) but for the NOR and the SDRAM, which hold the MCU's little-endian halfwords: in their windows a
+//! data word is the MCU's halfword at the same byte (the subsystem's `read_le` and `write_le`), and a fetch from the
+//! NOR exchanges each halfword's bytes (`C55xBus::fetch`) \[C:fw: the reset handler's tables, its copy records' sources
+//! and the code it copies read right only so, TIKU's rule; the SDRAM's by its sounds, `crate::dsp_views`; C:run\].
+//!
+//! The node's side of the subsystem ([`Lead3Side`] for [`Devs`]): the CTSI's system select for the rings' gate
+//! (`crate::dsp`), the NOR die at flash 0, every bank the DSP's (no register of this die is seen to hand the DSP's
+//! memory between masters), the lines quiet once drained.
+
+use ngfxe_cpu_c55x::regs::PROG_MASK;
+use ngfxe_cpu_c55x::{BusFault, C55xBus, CoreFacts, Quiet};
+use ngfxe_emu_bus::{Bus, NoObserver, Stores, words};
+use ngfxe_emu_core::{AccessAttrs, AccessCtx, Origin, StepCrossing, Stream, Time};
+use ngfxe_subsys_lead3::bus::{self as lead3, Lead3Host, Lead3Side, Parts, PartsRef};
+use ngfxe_subsys_lead3::instance::IO;
+
+use crate::devs::Devs;
+use crate::dsp_views::{fetched, in_sdram};
+use crate::fabric::{Fab, ticks};
+
+impl Fab {
+    /// Whether program byte `b` lies in the DSP's flash window.
+    #[inline(always)]
+    fn in_flash(&self, b: u32) -> bool {
+        self.dsp
+            .as_deref()
+            .is_some_and(|d| b.wrapping_sub(d.flash.0) < d.flash.2)
+    }
+
+    /// Whether the store behind program byte `b` holds the MCU's halfwords: the NOR's and the SDRAM's windows.
+    #[inline(always)]
+    fn in_mcu_order(&self, b: u32) -> bool {
+        in_sdram(b) || self.in_flash(b)
+    }
+
+    /// One word of the DSP's I/O at `port` (`value` `None` reads): through its RHEA view to the node's blocks. Every
+    /// access is an event; a port no row of the view holds is unmapped.
+    fn dsp_port(&mut self, port: u16, value: Option<u16>, pc: u32) -> Option<u16> {
+        let ac = AccessCtx {
+            master: crate::masters::DSP,
+            origin: Origin { pc, lr: 0, mode: 0 },
+            attrs: AccessAttrs::CPU,
+            time: Time(ticks(self.cx.now)),
+        };
+        let d = self.dsp.as_deref_mut()?;
+        d.events += 1;
+        let b = words::byte_of(u32::from(port));
+        d.io_region(b)?;
+        // a write the MCU sees, for the MDI transcript while one is written
+        if let (Some(v), Some(log)) = (value, d.reg_log.as_mut()) {
+            log.push((self.cx.now, d.rhea.mcu_base.wrapping_add(b), v));
+        }
+        let mut obs = NoObserver;
+        let v = {
+            let mut bus = Bus {
+                views: &mut d.views,
+                view: IO,
+                stores: &mut self.mem.stores,
+                devs: &mut *self.d,
+                ctx: &mut self.cx,
+                obs: &mut obs,
+            };
+            match value {
+                Some(v) => {
+                    bus.write16(&ac, b, v);
+                    v
+                }
+                None => bus.read16(&ac, b),
+            }
+        };
+        self.drain();
+        Some(v)
+    }
+}
+
+/// The DSP's parts for the subsystem's bus.
+impl Lead3Host for Fab {
+    type Side = Devs;
+
+    #[inline(always)]
+    fn parts(&mut self) -> Option<Parts<'_, Devs>> {
+        if !self.running {
+            return None;
+        }
+        Some(Parts {
+            dsp: self.dsp.as_deref_mut()?,
+            master: crate::masters::DSP,
+            stores: &mut self.mem.stores,
+            cx: &mut self.cx,
+            side: &self.d,
+        })
+    }
+
+    #[inline(always)]
+    fn parts_ref(&self) -> Option<PartsRef<'_, Devs>> {
+        if !self.running {
+            return None;
+        }
+        Some(PartsRef {
+            dsp: self.dsp.as_deref()?,
+            stores: &self.mem.stores,
+            cx: &self.cx,
+            side: &self.d,
+        })
+    }
+
+    #[inline(always)]
+    fn stores(&self) -> &Stores {
+        &self.mem.stores
+    }
+
+    fn flash_fetch_busy(&mut self, a: u32) {
+        let Some(d) = self.dsp.as_deref_mut() else { return };
+        d.n_flash_fetch_busy += 1;
+        if d.n_flash_fetch_busy <= u64::from(ngfxe_subsys_lead3::fabric::ANNOUNCE) {
+            self.cx.fx.print(
+                Stream::Stderr,
+                format_args!(
+                    "[nor] DSP FETCH at program byte 0x{a:06X} while the die answers its status: the array read"
+                ),
+            );
+        }
+    }
+
+    #[inline(always)]
+    fn quiet_accesses(&self) -> u64 {
+        0
+    }
+}
+
+/// The node's side of the subsystem, for the DSP's bus.
+impl Lead3Side for Devs {
+    /// The CTSI's system select: its bit 0 the rings' gate's (`crate::dsp`).
+    #[inline(always)]
+    fn system_select(&self) -> u16 {
+        self.ctsi.system_select()
+    }
+
+    #[inline(always)]
+    fn flash_reads_array(&self, off: u32, now: u64) -> bool {
+        self.nor.first().is_some_and(|a| a.nor.reads_array(off, now))
+    }
+
+    #[inline(always)]
+    fn flash_transparent(&self) -> bool {
+        self.nor.first().is_some_and(|a| a.transparent())
+    }
+
+    #[inline(always)]
+    fn dsp_owns(&self, _: u8) -> bool {
+        true
+    }
+
+    #[inline(always)]
+    fn lines_quiet(&self) -> bool {
+        true
+    }
+}
+
+/// The DSP's bus: the subsystem's for its memory, the node's for its I/O.
+impl C55xBus for Fab {
+    /// The reference's facts, the UPP's builds' (`CoreFacts::REFERENCE`): the die's Lead3 is taken for the UPP
+    /// generation \[D: its program's head, reset handler and API RAM are the UPP builds'\], and a fact the program shows
+    /// otherwise stops the core in words.
+    ///
+    /// The megacell's registers are in the first 96 words of every main data page, the SDRAM window's too: the Lead3's
+    /// page model has them "mapped in each of the 128 Main Data Pages", reached by any data addressing mode (US
+    /// 6,658,578 §1.5.12, §5.11.1) \[R\]. The program's interrupt handlers save MMRs `0x20`–`0x43` through AR0 before
+    /// they clear MDP05 (`0x019EAC`), so in the page the interrupted code left there; its copy of a sound's blocks into
+    /// the SDRAM (`0x0442EA`) runs with MDP05 `0x48` and takes interrupts. With memory in those words, an interrupt
+    /// there restored DPH and MDP05 as `0x55`, and the DSP stopped at the recorder's start \[C:run\].
+    const CORE: CoreFacts = CoreFacts::REFERENCE;
+
+    fn fetch(&mut self, addr: u32, buf: &mut [u8]) -> usize {
+        let a = addr & PROG_MASK;
+        let n = fetched(a, lead3::fetch(self, addr, buf));
+        // the flash window: each halfword's bytes exchanged into the DSP's order
+        let last = a.wrapping_add(n.saturating_sub(1) as u32);
+        if n != 0 && (self.in_flash(a) || self.in_flash(last)) {
+            let base = self.dsp.as_deref().map_or(0, |d| d.flash.0);
+            let nor = self.mem.banks.first().map(|&(s, _)| s);
+            for (i, byte) in buf.iter_mut().enumerate().take(n) {
+                let b = a.wrapping_add(i as u32) & PROG_MASK;
+                if self.in_flash(b)
+                    && let Some(s) = nor
+                    && let Some(&x) = self.mem.stores.bytes(s).get((b.wrapping_sub(base) ^ 1) as usize)
+                {
+                    *byte = x;
+                }
+            }
+        }
+        n
+    }
+
+    fn read(&mut self, word: u32, at: Origin) -> Result<u16, BusFault> {
+        if self.in_mcu_order(words::byte_of(word)) {
+            return lead3::read_le(self, word, at);
+        }
+        lead3::read(self, word, at)
+    }
+
+    fn write(&mut self, word: u32, value: u16, at: Origin) -> Result<(), BusFault> {
+        if self.in_mcu_order(words::byte_of(word)) {
+            return lead3::write_le(self, word, value, at);
+        }
+        lead3::write(self, word, value, at)
+    }
+
+    fn io_read(&mut self, port: u16, at: Origin) -> Result<u16, BusFault> {
+        let v = self.dsp_port(port, None, at.pc).ok_or(BusFault::Unmapped)?;
+        lead3::io_read_done(self, port, v);
+        Ok(v)
+    }
+
+    fn io_write(&mut self, port: u16, value: u16, at: Origin) -> Result<(), BusFault> {
+        self.dsp_port(port, Some(value), at.pc).ok_or(BusFault::Unmapped)?;
+        lead3::io_write_done(self, port, value);
+        Ok(())
+    }
+
+    fn quiet(&mut self) -> Option<Quiet> {
+        lead3::quiet(self)
+    }
+
+    fn skip_quiet(&mut self, reads: u64) {
+        lead3::skip_quiet(self, reads);
+    }
+
+    fn pass_nops(&mut self) -> bool {
+        lead3::pass_nops(self)
+    }
+
+    fn fetch_wait(&mut self, addr: u32, len: u32) -> u64 {
+        lead3::fetch_wait(self, addr, len)
+    }
+
+    fn take_wait(&mut self) -> u64 {
+        lead3::take_wait(self)
+    }
+
+    fn cacheable(&mut self, addr: u32) -> bool {
+        lead3::cacheable(self, addr)
+    }
+
+    fn fill_wait(&mut self, addr: u32, bytes: u32) -> u64 {
+        lead3::fill_wait(self, addr, bytes)
+    }
+
+    fn fetched(&mut self, addr: u32, len: u32) {
+        lead3::fetched(self, addr, len);
+    }
+
+    fn may_stall(&mut self) -> bool {
+        lead3::may_stall(self)
+    }
+}
+
+/// The run's step crossing, by the running agent: the MCU yields after the instruction a stop was set in; the DSP on a
+/// stop or the subsystem's reasons (code owed, a step observer).
+impl StepCrossing for Fab {
+    #[inline(always)]
+    fn yield_after_step(&mut self) -> bool {
+        if !self.running {
+            return self.stop.is_some();
+        }
+        self.stop.is_some() || lead3::yield_after_step(self)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ngfxe_emu_core::Ctx;
+    use ngfxe_subsys_lead3::instance::Lead3Instance;
+
+    use super::*;
+    use crate::dsp_views::{DspStores, LARGE_RAM_BYTES, RAM40_BYTES, facts_of, instance};
+
+    /// The node's blocks with nothing held and nothing waiting.
+    struct Still;
+
+    impl Lead3Side for Still {
+        fn system_select(&self) -> u16 {
+            ngfxe_subsys_lead3::instance::RINGS_READY
+        }
+        fn flash_reads_array(&self, _: u32, _: u64) -> bool {
+            true
+        }
+        fn flash_transparent(&self) -> bool {
+            true
+        }
+        fn dsp_owns(&self, _: u8) -> bool {
+            true
+        }
+        fn lines_quiet(&self) -> bool {
+            true
+        }
+    }
+
+    /// The DSP's views over stores of the 7610's sizes.
+    struct Host {
+        dsp: Lead3Instance,
+        stores: Stores,
+        cx: Ctx,
+    }
+
+    impl Lead3Host for Host {
+        type Side = Still;
+        fn parts(&mut self) -> Option<Parts<'_, Still>> {
+            Some(Parts {
+                dsp: &mut self.dsp,
+                master: crate::masters::DSP,
+                stores: &mut self.stores,
+                cx: &mut self.cx,
+                side: &Still,
+            })
+        }
+        fn parts_ref(&self) -> Option<PartsRef<'_, Still>> {
+            Some(PartsRef {
+                dsp: &self.dsp,
+                stores: &self.stores,
+                cx: &self.cx,
+                side: &Still,
+            })
+        }
+        fn stores(&self) -> &Stores {
+            &self.stores
+        }
+        fn flash_fetch_busy(&mut self, _: u32) {}
+        fn quiet_accesses(&self) -> u64 {
+            0
+        }
+    }
+
+    /// A data word of the SDRAM is the MCU's halfword both ways, at the start-up sound's two places, and the MCU sees
+    /// the DSP's write; beside it the DSP's own RAM keeps the DSP's order.
+    #[test]
+    fn a_word_of_the_sdram_is_the_mcu_s_halfword() {
+        let f = facts_of(&ngfxe_parts::wd2::UPP_WD2_V3_2E.dsps[0]).expect("the DSP's facts");
+        let mut stores = Stores::new();
+        let mut add = |n, b: u32| stores.add_zeroed(n, b as usize);
+        let s = DspStores {
+            iram: add("iram", f.iram_bytes),
+            ram40: add("ram40", RAM40_BYTES),
+            ram: add("ram", LARGE_RAM_BYTES),
+            api: add("api", 0x1000),
+            sdram: (add("sdram", 0x40_0000), 0x0A00_0000),
+            nor: add("nor", 0x40_0000),
+        };
+        let dsp = instance(&f, s, &stores).expect("the views");
+        let mut h = Host {
+            dsp,
+            stores,
+            cx: Ctx::new("a test's DSP"),
+        };
+        let at = Origin::default();
+        let sdram = s.sdram.0;
+        h.stores.bytes_mut(sdram)[0x11_2000..0x11_2002].copy_from_slice(&0x1234_u16.to_le_bytes());
+        assert_eq!(lead3::read_le(&mut h, 0x48_9000, at), Ok(0x1234));
+        assert!(!h.cx.fx.touched(), "a read is no one's business");
+        assert_eq!(lead3::write_le(&mut h, 0x48_A5E0, 0xABCD, at), Ok(()));
+        assert_eq!(h.stores.bytes(sdram)[0x11_4BC0..0x11_4BC2], 0xABCD_u16.to_le_bytes());
+        assert!(h.cx.fx.touched(), "the MCU sees the write");
+        assert_eq!(lead3::write(&mut h, 0x41_0000, 0xABCD, at), Ok(()));
+        assert_eq!(h.stores.bytes(s.ram)[0x2_0000..0x2_0002], 0xABCD_u16.to_be_bytes());
+        assert_eq!(lead3::read(&mut h, 0x41_0000, at), Ok(0xABCD));
+    }
+
+    /// The DSP runs nothing from the SDRAM: a fetch ends where its window starts.
+    #[test]
+    fn a_fetch_ends_at_the_sdram() {
+        assert_eq!(
+            [
+                fetched(0x82_0100, 16),
+                fetched(0x85_FFF8, 16),
+                fetched(0x86_0000, 16),
+                fetched(0xBF_FFFE, 4),
+                fetched(0xC0_0000, 16)
+            ],
+            [16, 8, 0, 0, 16]
+        );
+    }
+}

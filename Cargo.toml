@@ -78,7 +78,9 @@ ngfxe-emu-session = { path = "src/emulator/libs/runtime/ngfxe-emu-session" }
 ngfxe-emu-factory = { path = "src/emulator/libs/runtime/ngfxe-emu-factory" }
 ngfxe-node-upp = { path = "src/emulator/libs/nodes/ngfxe-node-upp" }
 ngfxe-subsys-lead3 = { path = "src/emulator/libs/nodes/ngfxe-subsys-lead3" }
+ngfxe-subsys-radio = { path = "src/emulator/libs/nodes/ngfxe-subsys-radio" }
 ngfxe-node-tiku = { path = "src/emulator/libs/nodes/ngfxe-node-tiku" }
+ngfxe-node-wd2 = { path = "src/emulator/libs/nodes/ngfxe-node-wd2" }
 ngfxe-assembly = { path = "src/emulator/libs/nodes/ngfxe-assembly" }
 ngfxe-emu-proto = { path = "src/emulator/libs/runtime/ngfxe-emu-proto" }
 ngfxe-args = { path = "src/emulator/libs/host/ngfxe-args" }
@@ -125,6 +127,7 @@ ngfxe-parts = { path = "src/emulator/libs/phones/ngfxe-parts" }
 ngfxe-products-upp = { path = "src/emulator/libs/phones/ngfxe-products-upp" }
 ngfxe-products-sketches = { path = "src/emulator/libs/phones/ngfxe-products-sketches" }
 ngfxe-products-tiku = { path = "src/emulator/libs/phones/ngfxe-products-tiku" }
+ngfxe-products-wd2 = { path = "src/emulator/libs/phones/ngfxe-products-wd2" }
 # no family by default: each dependent names the families it reads (the assembly's family features turn them on)
 ngfxe-catalogue = { path = "src/emulator/libs/phones/ngfxe-catalogue", default-features = false }
 ngfxe-content = { path = "src/emulator/libs/app/ngfxe-content" }

@@ -10,6 +10,8 @@ encoder. Layer `models-part`, `no_std`; the UPP node wires it to the UIF's camer
 - `jpeg::encode`: the still's baseline JPEG; the accelerator compresses a photo, not the phone [C].
 - `Tcm8100` (`tcm8100`): the TCM8100MD, the 6230's VGA sensor, whose registers are on an I²C bus and whose pictures go to
   the chip's camera port, with no accelerator between.
+- `TsbMx` (`tsb_mx`): the 7610's camera module, Toshiba's, whose registers are on an I²C bus and whose pictures, its
+  own JPEG stream among them, go to the chip's camera port, with no accelerator between.
 - `Scene`: what the sensor sees, the built-in test card or a picture the host supplies.
 
 ## Latent defects, kept as they are

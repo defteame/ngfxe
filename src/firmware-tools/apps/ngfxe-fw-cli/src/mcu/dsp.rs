@@ -14,8 +14,8 @@ use ngfxe_fw_analyze::c55x::coverage::BlockClass;
 use ngfxe_fw_analyze::c55x::{MdiReport, StatusCensus, report};
 use ngfxe_fw_core::vocab::count;
 use ngfxe_fw_facade::identify::hex32;
-use ngfxe_fw_mcu::dsp::{DspImage, VectorClass, dsp_image, flash_of_word};
-use ngfxe_fw_mcu::facts::DCT4_LINK_BASE;
+use ngfxe_fw_mcu::dsp::{DspError, DspImage, Place, VectorClass, dsp_image};
+use ngfxe_fw_mcu::wd2::dsp::{self as wd2_dsp, Claim, Wd2Dsp};
 use ngfxe_isa_c55x::decode::Unknown;
 use serde_json::{Value, json};
 
@@ -41,12 +41,13 @@ fn sha(bytes: &[u8]) -> String {
     Hex(d.get(..8).unwrap_or_default()).to_string()
 }
 
-/// The facts as JSON, and their text lines.
-fn facts(img: &[u8], d: &DspImage) -> (Value, Vec<String>) {
+/// The facts as JSON, and their text lines, the flash read as `place` lays it.
+fn facts(img: &[u8], d: &DspImage, place: &Place) -> (Value, Vec<String>) {
     let region_sha = img
-        .get(d.region.start.wrapping_sub(DCT4_LINK_BASE) as usize..d.region.end.wrapping_sub(DCT4_LINK_BASE) as usize)
+        .get(d.region.start.wrapping_sub(place.link) as usize..d.region.end.wrapping_sub(place.link) as usize)
         .map(sha)
         .unwrap_or_default();
+    let flash_of_word = |w: u32| place.flash_of_word(w).unwrap_or(0);
     let b = &d.boot;
     let mut lines = vec![format!(
         "region       {}..{}  {} B  sha256 {region_sha}",
@@ -435,6 +436,94 @@ fn mdi_chains(found: Option<&MdiReport>) -> (Value, Vec<String>) {
     )
 }
 
+/// A claim's name in the census.
+fn claim_name(c: Claim) -> String {
+    match c {
+        Claim::Count => "count".to_owned(),
+        Claim::Vectors => "vectors".to_owned(),
+        Claim::BootBlock => "boot block".to_owned(),
+        Claim::Section(k) => format!("section {k}"),
+        Claim::Cinit => "cinit".to_owned(),
+        Claim::Tables => "tables".to_owned(),
+        Claim::Zeros => "zeros".to_owned(),
+        Claim::Unclaimed => "unclaimed".to_owned(),
+    }
+}
+
+/// A WD2 core's program: its head, the block the MCU copies, the facts as a DCT-4 image's through the DSP's window,
+/// and the byte census.
+fn wd2_facts(img: &[u8], w: &Wd2Dsp) -> (Value, Vec<String>) {
+    let place = Place {
+        link: 0,
+        program: wd2_dsp::WINDOW_PROGRAM,
+        data: wd2_dsp::WINDOW_DATA,
+        copied: Some((w.block.2, w.block.0, w.block.1)),
+        follow_copies: true,
+    };
+    let d = DspImage {
+        region: ngfxe_fw_mcu::dsp::Region {
+            start: wd2_dsp::HEAD,
+            end: w.end,
+            table_bytes: w.table_bytes,
+            vectors_at: wd2_dsp::VECTORS_AT,
+            late_list: None,
+        },
+        vectors: w.vectors.clone(),
+        boot: w.boot.clone(),
+    };
+    let (mut j, rest) = facts(img, &d, &place);
+    let mut lines = vec![
+        format!(
+            "head         flash {}: the vector table's {} B, then the boot block's count",
+            hex32(wd2_dsp::HEAD),
+            w.table_bytes
+        ),
+        format!(
+            "boot block   flash {}: {} B, linked at {} (the MCU copies it)",
+            hex32(w.block.0),
+            w.block.1,
+            h24(w.block.2)
+        ),
+        format!(
+            "window       program {} and data {} are flash 0",
+            h24(wd2_dsp::WINDOW_PROGRAM),
+            h24(wd2_dsp::WINDOW_DATA)
+        ),
+    ];
+    lines.extend(rest);
+    let t = wd2_dsp::totals(&w.census);
+    lines.push(format!(
+        "census       {}..{}  {} B: counts {}, vectors {}, boot block {}, sections {}, cinit {}, tables {}, zeros {}, \
+         unclaimed {}",
+        hex32(wd2_dsp::HEAD),
+        hex32(w.end),
+        w.end - wd2_dsp::HEAD,
+        t[0],
+        t[1],
+        t[2],
+        t[3],
+        t[4],
+        t[5],
+        t[6],
+        t[7]
+    ));
+    let mut spans = Vec::new();
+    for &(c, at, n) in &w.census {
+        if c == Claim::Unclaimed {
+            lines.push(format!("  unclaimed {}..{}  {n} B", hex32(at), hex32(at + n)));
+        }
+        spans.push(json!({"claim": claim_name(c), "flash": hex32(at), "bytes": n}));
+    }
+    if let Value::Object(m) = &mut j {
+        m.insert(
+            "wd2".to_owned(),
+            json!({"head": hex32(wd2_dsp::HEAD), "block": {"flash": hex32(w.block.0), "bytes": w.block.1,
+                   "link": h24(w.block.2)}, "end": hex32(w.end), "census": spans}),
+        );
+    }
+    (j, lines)
+}
+
 /// `mcu dsp`.
 pub(crate) fn dsp(cx: &mut Ctx<'_>, image: &str, with_census: bool) -> u8 {
     let b = match crate::io::read_input(cx, image) {
@@ -443,9 +532,36 @@ pub(crate) fn dsp(cx: &mut Ctx<'_>, image: &str, with_census: bool) -> u8 {
     };
     let d = match dsp_image(&b) {
         Ok(d) => d,
+        // no DCT-4 region: a WD2 core's program, read through its DSP's own window
+        Err(e @ DspError::NoEntry) => {
+            let w = match wd2_dsp::read(&b) {
+                Ok(w) => w,
+                Err(w) => {
+                    return cx.fail(
+                        exit::REJECTED,
+                        &format!("{image}: no DSP image: {e}; as a WD2 core's: {w}"),
+                    );
+                }
+            };
+            if with_census {
+                return cx.fail(
+                    exit::REJECTED,
+                    &format!("{image}: a WD2 core's DSP program: --census reads a DCT-4 image's alone"),
+                );
+            }
+            let (j, lines) = wd2_facts(&b, &w);
+            if cx.json {
+                cx.doc(&json!({"schema": "ngfxe.fw.mcu-dsp-wd2/1", "image": image, "dsp": j}));
+            } else {
+                for l in lines {
+                    cx.line(&l);
+                }
+            }
+            return exit::OK;
+        }
         Err(e) => return cx.fail(exit::REJECTED, &format!("{image}: no DSP image: {e}")),
     };
-    let (mut j, mut lines) = facts(&b, &d);
+    let (mut j, mut lines) = facts(&b, &d, &Place::DCT4);
     if with_census {
         match analysis(&b, &d) {
             Some((aj, al)) => {

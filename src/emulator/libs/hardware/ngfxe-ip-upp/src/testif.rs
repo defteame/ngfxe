@@ -18,6 +18,11 @@
 //! (read-modify-write forms, 04.08 `0x01E558`, `0x01E562`, reached through pair-relative labels only). By their names
 //! these are the pin-function-mode selects; which pins they route, and whether the self-test wiring sees it, is \[U\].
 //! RM-37's boot reads and writes `TIFPFMSR1` and `TIFPFMSR2` once each before `main`'s first idle; RH-20's touches none.
+//!
+//! WD2's revision ([`wd2`]) is a block of its own beside this one: a wider window, its connection-test lines at other
+//! offsets.
+
+pub mod wd2;
 
 use ngfxe_emu_bus::{Device, Fidelity, Rung, Side, regs};
 use ngfxe_emu_core::lle::LlePart;

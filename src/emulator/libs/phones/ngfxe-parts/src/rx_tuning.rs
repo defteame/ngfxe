@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The receiver's starting tuning that the DSP's own code asks for at start, made by the factory for a die laid
-//! without a product file, so the die works as if one were given.
+//! without a product file, so the die works as if one were given. It follows the board's RF die, whatever the product
+//! or its chip family, so it stands with the parts.
 //!
 //! What the code asks for \[C\]: soon after release the DSP asks the MCU's permanent-memory server (resource `0x23`:
 //! `23/04`, answered by `23/05`) for 18 fixed-length sub-indices of PM record 1 (category 0, kept by a reflash, quota
@@ -239,7 +240,7 @@ mod tests {
     /// level; the filter and middle words are zero, sub 0's tail the program's own values, and the lengths the ones
     /// RH-19 06.31 asks.
     #[test]
-    fn rh19s_tables_are_the_law() {
+    fn the_mjoelners_tables_are_the_law() {
         use super::mjoelner as m;
         for (words, front, base) in [
             (&m::RX_GSM900[..], m::FRONT_DB[0], m::BASE_DB[0]),

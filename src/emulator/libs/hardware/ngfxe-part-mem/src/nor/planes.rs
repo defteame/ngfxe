@@ -9,7 +9,7 @@ use ngfxe_emu_bus::{RegTable, regs};
 use ngfxe_emu_core::{Access, Effects};
 
 use super::cmd::{CFI_PRI_AMD, CFI_PRI_INTEL, CFI_PRI_WORD, CFI_WORDS};
-use super::die::{Cmdset, Nor};
+use super::die::{Cmdset, Nor, NorConfig};
 
 fn id_rd_mfr(n: &mut Nor, _: &Access, _: &mut Effects) -> u32 {
     u32::from(n.cfg.jedec.mfr)
@@ -32,6 +32,16 @@ fn id_rd_rcr(n: &mut Nor, _: &Access, _: &mut Effects) -> u32 {
     u32::from(n.rcr)
 }
 
+/// The device id's word 2 (a die built without it never has this plane: [`id_plane_of`]).
+fn id_rd_dev_word2(n: &mut Nor, _: &Access, _: &mut Effects) -> u32 {
+    n.cfg.device_words.map_or(0, |w| u32::from(w[0]))
+}
+
+/// The device id's word 3.
+fn id_rd_dev_word3(n: &mut Nor, _: &Access, _: &mut Effects) -> u32 {
+    n.cfg.device_words.map_or(0, |w| u32::from(w[1]))
+}
+
 regs! {
     /// The AMD/JEDEC autoselect plane: word 3 is where RH-20 takes the extended id (`ldrh r1,[r1,#6]` at RAM 0x06E2,
     /// and identically in 06.34 at RAM 0x02B4) \[C\] ×2.
@@ -40,6 +50,21 @@ regs! {
         0x02 DEVICE_ID             L1 off r(id_rd_dev);
         0x04 SECTOR_PROTECT_VERIFY L1 off r(id_rd_protect);
         0x06 EXTENDED_DEVICE_ID    L1 off r(id_rd_ext);
+    }
+}
+
+regs! {
+    /// The autoselect plane of a part whose device id runs to three words, word 1 reading `xx7E`: [`AMD_AUTOSELECT`]'s
+    /// words, then the device id's words 2 and 3 at words `0x0E` and `0x0F`, as Spansion's 1.8 V burst parts give them
+    /// (the S29NS-J and S29WS-J datasheets' autoselect tables) \[C\]. Only a die whose configuration gives the two words
+    /// ([`NorConfig::device_words`]) has it.
+    pub const AMD_AUTOSELECT_WIDE: RegTable<Nor> = "nor.autoselect" {
+        0x00 MANUFACTURER_ID       L1 off r(id_rd_mfr);
+        0x02 DEVICE_ID             L1 off r(id_rd_dev);
+        0x04 SECTOR_PROTECT_VERIFY L1 off r(id_rd_protect);
+        0x06 EXTENDED_DEVICE_ID    L1 off r(id_rd_ext);
+        0x1C DEVICE_ID_WORD_2      L1 off r(id_rd_dev_word2);
+        0x1E DEVICE_ID_WORD_3      L1 off r(id_rd_dev_word3);
     }
 }
 
@@ -60,6 +85,16 @@ pub const fn id_plane(set: Cmdset) -> RegTable<Nor> {
     match set {
         Cmdset::Intel => INTEL_ID,
         Cmdset::Amd => AMD_AUTOSELECT,
+    }
+}
+
+/// The identifier plane of a die: its command set's ([`id_plane`]), but the wide autoselect plane
+/// ([`AMD_AUTOSELECT_WIDE`]) for an AMD-set die whose configuration gives the device id's words 2 and 3.
+#[must_use]
+pub const fn id_plane_of(cfg: &NorConfig) -> RegTable<Nor> {
+    match (cfg.cmdset, cfg.device_words) {
+        (Cmdset::Amd, Some(_)) => AMD_AUTOSELECT_WIDE,
+        (set, _) => id_plane(set),
     }
 }
 
@@ -226,5 +261,39 @@ mod tests {
             (AMD_AUTOSELECT.name, INTEL_ID.name, CFI.name),
             ("nor.autoselect", "nor.read_id", "nor.cfi")
         );
+        // the wide plane: the four words, then words 0x0E and 0x0F; the plain one answers neither
+        assert_eq!(named(&AMD_AUTOSELECT_WIDE), 6);
+        assert_eq!(AMD_AUTOSELECT_WIDE.name, AMD_AUTOSELECT.name);
+        for off in [0x00, 0x02, 0x04, 0x06] {
+            assert!(AMD_AUTOSELECT.slot(off).is_some() && AMD_AUTOSELECT_WIDE.slot(off).is_some());
+        }
+        for off in [0x1C, 0x1E] {
+            assert!(
+                AMD_AUTOSELECT.slot(off).is_none(),
+                "{off:#x} absent from the plain plane"
+            );
+            assert!(AMD_AUTOSELECT_WIDE.slot(off).is_some(), "{off:#x} on the wide plane");
+        }
+    }
+
+    /// A die's plane: the wide one only for an AMD-set die given the device id's words 2 and 3; the default
+    /// configuration, and an Intel-set die given them, keep their command set's.
+    #[test]
+    fn the_wide_plane_is_a_configured_die_s_alone() {
+        let named = |t: &RegTable<Nor>| t.slots.iter().filter(|s| matches!(s, Slot::Reg(_))).count();
+        let plain = NorConfig::default();
+        assert_eq!(plain.device_words, None);
+        assert_eq!(named(&id_plane_of(&plain)), named(&AMD_AUTOSELECT));
+        let wide = NorConfig {
+            device_words: Some([0x2702, 0x2700]),
+            ..NorConfig::default()
+        };
+        assert_eq!(named(&id_plane_of(&wide)), named(&AMD_AUTOSELECT_WIDE));
+        let intel = NorConfig {
+            cmdset: Cmdset::Intel,
+            device_words: Some([0x2702, 0x2700]),
+            ..NorConfig::default()
+        };
+        assert_eq!(named(&id_plane_of(&intel)), named(&INTEL_ID));
     }
 }

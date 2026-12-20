@@ -14,6 +14,10 @@ publish.workspace = true
 # only (the TIKU bring-up lay) identified and built as any other's (`personal`). `ngfxe-app-driver`'s and
 # `ngfxe-web-factory`'s `tiku` turn it on; without it every module builds as it did.
 tiku = ["ngfxe-emu-session/tiku"]
+# The `wd2` family, in bring-up, in no default bundle: a WD2 build's bring-up die (`procedure::dct4_wd2`) made by name
+# from its installer, its core and variant laid as Phoenix flashes them and held to Nokia's ROM digests, then booted for
+# its factory state and its first boot; `publish` refuses it. Without it every module builds as it did.
+wd2 = ["ngfxe-emu-session/wd2"]
 
 [lints]
 workspace = true
@@ -21,6 +25,8 @@ workspace = true
 [dependencies]
 # the phone's runs, as sessions in process
 ngfxe-emu-session = { workspace = true }
+# a procedure's stand-ins as known-limitations rows (`Fidelity`), which `cargo xtask check-debt` reads
+ngfxe-emu-core = { workspace = true }
 # the procedure's revision and the stamp's schema id, for hosts that do not link the factory
 ngfxe-emu-proto = { workspace = true }
 # the inputs: installer -> .dpc -> Phoenix -> DCT4Crypt -> MCU, the windows, .pm -> PMM, the FileManager check

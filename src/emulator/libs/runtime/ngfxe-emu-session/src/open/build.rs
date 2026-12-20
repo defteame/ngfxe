@@ -118,11 +118,7 @@ pub(super) fn build<'o>(o: &'o SessionOptions, inputs: &SessionInputs) -> Result
         },
         builtin: inputs.builtin_signatures && inputs.signatures.is_none(),
     };
-    let laid = match platform {
-        Platform::Dct4 => dct4::lay(res, &spec, signatures),
-        Platform::Tiku => tiku::lay(res, &spec, signatures),
-    };
-    let mut image = match laid {
+    let mut image = match lay(platform, res, &spec, signatures) {
         Ok(i) => Box::new(i),
         Err(e) => return Err(h.refuse_after(e)),
     };

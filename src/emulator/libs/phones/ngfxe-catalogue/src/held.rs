@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The models a build may leave out: those of the families being brought up (their products crates behind a feature,
-//! `tiku`), named for a build without them, so that an image of one says what it is and that it is not in this
+//! `tiku` or `wd2`), named for a build without them, so that an image of one says what it is and that it is not in this
 //! version, never that it is no flash image. A build with the family knows its models from [`crate::CATALOGUE`] and
-//! runs them. Held to the families' own products by the crate's tests (`tests/tiku.rs`).
+//! runs them. Held to the families' own products by the crate's tests (`tests/held.rs`).
 //!
 //! Beside them, the models of a supported family the apps hold back ([`HELD_FROM_APPS`]): a phone being brought up that
 //! has not yet been verified at real time in a browser, at idle, in its menus and in a call, with its internet working.
@@ -24,10 +24,16 @@ pub struct HeldBack {
 }
 
 /// The models of every family in bring-up, in the catalogue's order.
-pub static HELD_BACK: &[HeldBack] = &[HeldBack {
-    product: "RH-12",
-    model: "Nokia 6230",
-}];
+pub static HELD_BACK: &[HeldBack] = &[
+    HeldBack {
+        product: "RH-12",
+        model: "Nokia 6230",
+    },
+    HeldBack {
+        product: "RH-51",
+        model: "Nokia 7610",
+    },
+];
 
 /// The models of a supported family the apps hold back until they are verified at real time, in the catalogue's
 /// order. The commit that records a model's verified real-time figures takes it off.

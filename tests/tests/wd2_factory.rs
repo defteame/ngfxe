@@ -1,0 +1,515 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The WD2 procedure (`ngfxe_emu_factory::procedure::dct4_wd2`), through the factory's own entry
+//! (`ngfxe_emu_factory::ensure`) on a host in memory. Needs `--features wd2`.
+//!
+//! - A synthesised pair (`ngfxe-testkit`'s `synth::wd2`: a core whose ROM runs into its second die and a variant of
+//!   it, in an installer), laid on the 7610's first board by the procedure's lay alone (`dct4_wd2::lay`): the die is
+//!   the board's boot slot (its three NOR dies end to end), both of Nokia's ROM digests match over it.
+//! - Firmware trials (`--ignored`; each skips, and says so, without `NGFXE_FIRMWARES` or the 7610's shelf): the 7610's
+//!   first build, `rh51-v4.0421.4`, made by name from its EA 1.0 installer: its core's plaintext the image its pins
+//!   key; its lay the one recorded, both digests matching over it with the ranges and MD5s measured on the shelf
+//!   \[C:run, 2026-12-11\]; then its factory state, each step held to the phone's own answer on the FBUS cable (the
+//!   factory set, the start-up reason and the receive tuning its rule makes written by the PERM server and read back,
+//!   the power-off) and the phone switching itself off; then its first boot, the reason asked and found, the C: drive
+//!   formatted and set up by the phone's own code, the phone's own write of the reason once its factory settings are
+//!   restored read back (100), the power-off once the drive has settled answered and the phone off; the die the one
+//!   the build pins, a bring-up die, its permanent memory and its C: drive written. The die is made once and kept in
+//!   the die cache (`NGFXE_CACHE`, as `ngfxe factory build` keeps it; about 40 minutes natively). Started again, the
+//!   die mounts its C: drive and keeps it: no question of the reason at EStart's point, its first question the start's
+//!   later read, which finds 100, no block of the drive's die erased, no start-up note, the screen S60's first
+//!   question, the time. The installer's table offering its `.26` as the reference variant, complete.
+//!
+//! No firmware byte is kept.
+
+use ngfxe_bytes::ReadAt;
+use ngfxe_digest::sha256_hex;
+use ngfxe_emu_factory::inputs::Files;
+use ngfxe_emu_factory::procedure::dct4_wd2::{self, FlashView};
+use ngfxe_emu_factory::{BuildRecipe, Host, NoLibrary, Options, Trust, die_path, ensure};
+use ngfxe_emu_proto::api::Event;
+use ngfxe_emu_proto::common::HostPath;
+use ngfxe_emu_proto::options::{DspChoice, ImageSource, SessionOptions};
+use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
+use ngfxe_fw_facade::wd2::{Reading, check};
+use ngfxe_testkit::synth::isc::{IsFile, IsSetSpec, build};
+use ngfxe_testkit::synth::launcher::installer_b;
+use ngfxe_testkit::synth::wd2 as syn;
+use ngfxe_testkit::trial::say;
+use ngfxe_testkit::{Corpus, Root};
+use ngfxe_tests::factory_host::{CacheHost, MemHost};
+
+/// The first build.
+const BUILD: &str = "rh51-v4.0421.4";
+/// Its lay alone, the boot slot the node runs from reset: the core and `.26` laid, both digests matching
+/// \[C:run: `dct4-wd2` r1's die, 2026-12-12\].
+const LAID: &str = "686185555ec1d8c9a2a76f97e7337da80794a5d54cf4e949c0d136d5e69e32cd";
+/// Its factory state's answers on the FBUS cable, in order: (what, step, the first 20 bytes as the PC received them)
+/// \[C:run: behaviour 31\]. A made record's read-back is longer: the factory itself holds it to the record whole. Behaviour
+/// 31's instruction timing moved each step by a few thousand at most (the factory set by about a million), the bytes the
+/// same.
+const FACTORY_STATE: [(&str, u64, &str); 10] = [
+    (
+        "factory set Full: NVD_SET_DEFAULT_RESP, status 0",
+        256_071_680,
+        "01 1b 00 02 00 00 00 00",
+    ),
+    (
+        "the start-up reason written: PERM's answer, status 0",
+        300_173_568,
+        "01 1c 00 03 00 01 05 04 09 00",
+    ),
+    (
+        "the start-up reason read back: status 0, the value written",
+        310_194_432,
+        "01 1c 00 05 00 01 00 00 00 00 00 00 00 0e 00 00 00 02 69 00",
+    ),
+    (MADE_WRITTEN, 315_545_088, "01 1c 00 03 00 01 05 04 0a 00"),
+    (
+        MADE_READ,
+        320_455_680,
+        "01 1c 00 05 00 01 00 00 00 00 00 00 00 7e 00 00 00 72 10 ac",
+    ),
+    (MADE_WRITTEN, 325_528_064, "01 1c 00 03 00 01 05 04 0b 00"),
+    (
+        MADE_READ,
+        330_446_592,
+        "01 1c 00 05 00 01 00 00 00 00 00 00 00 7a 00 00 00 6e 10 ac",
+    ),
+    (MADE_WRITTEN, 335_527_936, "01 1c 00 03 00 01 05 04 0c 00"),
+    (
+        MADE_READ,
+        340_446_464,
+        "01 1c 00 05 00 01 00 00 00 00 00 00 00 7a 00 00 00 6e 10 ac",
+    ),
+    ("power off: 68 00", 360_133_888, "01 24 00 68 00 00"),
+];
+/// The answers to a made record's write and read: PM record 1's subs 0, 4 and 8, the three bands' receive tuning.
+const MADE_WRITTEN: &str = "a record the factory makes written: PERM's answer, status 0";
+const MADE_READ: &str = "the record read back: status 0, the bytes written";
+/// The phone off after the power-off: its step and the power chip's reason, the cellular software's own power-off from
+/// its shutdown timer \[C:run: behaviour 31\].
+const FACTORY_STATE_OFF: (u64, &str) = (
+    613_951_391,
+    "the firmware wrote WDR = 0 (hw_uem_poweroff) -- the run ends here",
+);
+/// The factory state's die, the first boot's input \[C:run\]: the same under behaviour 31.
+const FACTORY_STATE_DIE: &str = "ba6d5227498807b94502138d40286974e1a45d0d18f27d11caf89476570bdf5f";
+/// The first boot as recorded: the step the kernel side asked the start-up reason (found), the bytes the phone wrote
+/// on its C: drive's die, the phone's answers (PERM's read-back of the reason the phone wrote itself, then the
+/// power-off) by their steps, then the phone off and the power chip's reason \[C:run: behaviour 31; the question came
+/// at 91.2 M steps and 363,301 bytes were written under behaviour 30, whose instructions each took one step of the
+/// MCU's clock\].
+const FIRST_BOOT: (u64, u64, [u64; 2], u64, &str) = (
+    99_004_065,
+    363_598,
+    [5_600_194_560, 5_700_133_888],
+    5_722_925_690,
+    "the firmware wrote WDR = 0 (hw_uem_poweroff) -- the run ends here",
+);
+/// The next boot's budget: past S60's start to its first question, the time, which stands from about 500 M \[C:run\].
+const NEXT_TICKS: u64 = 1_000_000_000;
+/// Where EStart asks the start-up reason after a failed mount of the C: drive: at about 99 M steps (the first boot's
+/// question) \[C:run: behaviour 31\]. The start's own first read comes at about 129 M once the SIM card is modelled
+/// \[C:run: behaviour 31\], so a question past this step is another program's.
+const NEXT_ESTART: u64 = 110_000_000;
+/// The next boot's questions of the start-up reason, all past EStart's point: the first the start's later read, which
+/// finds the phone's own 100, so no restore of factory settings follows, and how many in all \[C:run: behaviour 31;
+/// the first came at 108.9 M steps under behaviour 30\].
+const NEXT_REASONS: (u64, usize) = (129_211_688, 6);
+/// The start-up note's screen, "Phone start-up failed. Contact the retailer.", by its digest (`tests/src/wd2.rs`'s
+/// `SCREEN_SHA256`).
+const START_UP_NOTE: &str = ngfxe_tests::wd2::SCREEN_SHA256;
+/// The next boot's screen at its budget, by the digest of its RGB888 rows: S60's question for the time \[C:run\].
+const NEXT_SCREEN: &str = "cc96ec3c57307816627d87eac9f24636d46a5e54b3eef59a64ef816c91dbe035";
+/// The shelf archive and its EA 1.0 installer.
+const SHELF: &str = "7610 RH-51.zip";
+const MEMBER: &str = "7610 RH-51/RH-51_dp_EA_v_1_0_MCU4_0421_4-Jun03-115058.exe";
+
+/// The first board, as the catalogue registers it with the family.
+fn first_board() -> &'static ngfxe_desc::Board {
+    let (_, b) = ngfxe_catalogue::CATALOGUE
+        .build(BUILD)
+        .expect("the first build, with the wd2 family");
+    b.pins.expect("its pins").board
+}
+
+/// Each entry's first and last address, MD5 (hex) and whether it matches, over a die laid on `board`'s banks.
+fn digests_over(die: &[u8], r: &BuildRecipe) -> Vec<(u8, u32, u32, String, bool)> {
+    let banks = dct4_wd2::banks(r).expect("the board's banks");
+    let view = FlashView::over(die, &banks);
+    check(&view)
+        .expect("the die reads")
+        .into_iter()
+        .map(|c| {
+            (
+                c.digest.entry,
+                c.digest.first,
+                c.digest.last,
+                ngfxe_bytes::hex::Hex(&c.digest.md5).to_string(),
+                matches!(c.reading, Reading::Matches(_)),
+            )
+        })
+        .collect()
+}
+
+/// The synthesised pair in an installer: the core, the variant and a product code's file naming both.
+fn synthetic_installer() -> (Vec<u8>, syn::Core, syn::Variant) {
+    let c = syn::core(0x7D02);
+    let v = syn::variant(&c, 0x26, "26", &[1, 2]);
+    let code = b"[ProductInfo]\r\nProductType=XW-01\r\nPpmId=XW01PE10001.26\r\nDescription=Region A\r\n\r\n\
+                 [Flashing]\r\nImageFile=XW01PE10001.C1\r\nImageFileVersion=1.0001.1\r\n"
+        .to_vec();
+    let files = vec![
+        IsFile::new("XW01PE10001.C1", 0, c.file.clone(), false),
+        IsFile::new("XW01PE10001.26", 0, v.file.clone(), false),
+        IsFile::new("0600001.ini", 0, code, true),
+    ];
+    (installer_b(&build(&IsSetSpec::new(&[""], files))).bytes, c, v)
+}
+
+#[test]
+fn a_synthetic_pair_is_laid_into_the_boot_slot_and_held_to_both_digests() {
+    let (installer, c, v) = synthetic_installer();
+    let r = BuildRecipe {
+        build: String::from("wd2-synthetic-pair"),
+        title: String::from("a synthesised core and variant"),
+        product: String::from("XW-01"),
+        firmware: String::from("1.0001.1"),
+        installer: String::from("package.exe"),
+        dpc: None,
+        mcu: String::from("XW01PE10001.C1"),
+        corpus_mcu: None,
+        ucp: String::new(),
+        ppm: String::from("XW01PE10001.26"),
+        nai: None,
+        pm: None,
+        sw_type: None,
+        made: &[],
+        settings: &[],
+        trust: Trust::Unverified,
+        board: first_board(),
+        dsp: DspChoice::Lle,
+        procedure: dct4_wd2::PROCEDURE,
+        variant: None,
+    };
+    let mut host = MemHost::default();
+    host.firmwares.insert(r.installer.clone(), installer);
+    let files = Files::read(&r, &host).expect("its files");
+    let die = dct4_wd2::lay(&r, &host, &files).expect("the die laid");
+    // the board's three dies end to end: 16 MiB at 0, 16 MiB at 0x02000000, 8 MiB at 0x04000000
+    let banks = dct4_wd2::banks(&r).unwrap();
+    assert_eq!(
+        banks.iter().map(|d| (d.base, d.bytes)).collect::<Vec<_>>(),
+        [(0, 0x0100_0000), (0x0200_0000, 0x0100_0000), (0x0400_0000, 0x0080_0000)]
+    );
+    assert_eq!(die.len(), 0x0280_0000);
+    // the core's ROM in die 0 and die 1 as the CPU reads it, the variant's re-stamps over it, its extension in die 1
+    let view = FlashView::over(&die, &banks);
+    let mut at_die1 = vec![0u8; 0x1000];
+    view.read_exact_at(u64::from(syn::DIE1_AT), &mut at_die1).unwrap();
+    assert_eq!(at_die1, c.rom[syn::DIE0 as usize..syn::DIE0 as usize + 0x1000]);
+    let mut ext = vec![0u8; v.extension.len()];
+    view.read_exact_at(u64::from(syn::EXT_AT), &mut ext).unwrap();
+    assert_eq!(ext, v.extension);
+    assert!(
+        die[0x0200_0000..].iter().all(|b| *b == 0xFF),
+        "the C: drive's die erased"
+    );
+    let got = digests_over(&die, &r);
+    assert_eq!(
+        got.iter().map(|g| (g.0, g.4)).collect::<Vec<_>>(),
+        [(0, true), (1, true)],
+        "{got:?}"
+    );
+    // laid again: the same bytes
+    assert_eq!(dct4_wd2::lay(&r, &host, &files).expect("laid again"), die);
+}
+
+/// The installer of the first build, from the shelf, checked against its pins; `None`, said, without the root or the
+/// shelf.
+fn installer_or_skip(test: &str) -> Option<Vec<u8>> {
+    let root = match Corpus::open(Root::Firmwares) {
+        Ok(Some(c)) => c,
+        Ok(None) => {
+            say(&format!("{test}: SKIP: NGFXE_FIRMWARES is not set"));
+            return None;
+        }
+        Err(e) => panic!("{test}: the firmware root: {e}"),
+    };
+    if !root.has(SHELF) {
+        say(&format!("{test}: SKIP: no {SHELF} under the firmware root"));
+        return None;
+    }
+    let bytes = ngfxe_testkit::files::zip_member(&root.path(SHELF), MEMBER)
+        .unwrap_or_else(|e| panic!("{test}: {SHELF}!{MEMBER}: {e}"));
+    let (_, b) = ngfxe_catalogue::CATALOGUE.build(BUILD).expect("the first build");
+    let pins = b.pins.expect("its pins");
+    assert_eq!(
+        (bytes.len() as u64, sha256_hex(&bytes).to_string()),
+        (pins.package.digest.size, pins.package.digest.sha256.to_owned()),
+        "{test}: the installer is the one the pins name"
+    );
+    Some(bytes)
+}
+
+#[test]
+#[ignore = "a firmware trial: the 7610's first build from NGFXE_FIRMWARES"]
+fn the_7610s_first_build_is_laid_then_booted_for_its_factory_state_and_first_boot() {
+    let test = "wd2_factory::the_7610s_first_build_is_laid_then_booted_for_its_factory_state_and_first_boot";
+    let Some(installer) = installer_or_skip(test) else {
+        return;
+    };
+    let dies = match ngfxe_testkit::corpus::cache_root() {
+        Ok(root) => root.join("dies"),
+        Err(e) => {
+            say(&format!("{test}: SKIP: no die cache ({e})"));
+            return;
+        }
+    };
+    let r = ngfxe_emu_factory::recipe(BUILD, &NoLibrary).expect("its recipe, by name");
+    assert_eq!((r.procedure, r.ucp.as_str()), (dct4_wd2::PROCEDURE, ""));
+    // the die made once and kept in the die cache, as `ngfxe factory build` keeps it; its key checked at each use
+    let host = CacheHost {
+        firmwares: [(r.installer.clone(), installer)].into(),
+        dies,
+    };
+    // the lay alone: the boot slot the node runs from reset, held to both digests
+    let files = Files::read(&r, &host).expect("its files");
+    let laid = dct4_wd2::lay(&r, &host, &files).expect("the die laid");
+    assert_eq!(laid.len(), 0x0280_0000, "{test}: the boot slot");
+    assert_eq!(
+        digests_over(&laid, &r),
+        [
+            (
+                0,
+                0x51C0_0000,
+                0x51E0_CFFF,
+                String::from("120c5992aaf7388266a9c8220d21fed8"),
+                true
+            ),
+            (
+                1,
+                0x5000_9000,
+                0x518F_2FFF,
+                String::from("9a5a9a14eadd95fe41a7c02983d0ed82"),
+                true
+            ),
+        ],
+        "{test}"
+    );
+    assert_eq!(sha256_hex(&laid).to_string(), LAID, "{test}: the lay recorded");
+    // the die: the lay booted for its factory state, then its first boot
+    let started = std::time::Instant::now();
+    let ready = ensure(&r, &host, &Options::default()).expect("the die made");
+    say(&format!(
+        "{test}: the die {:?} in {:.1?}",
+        ready.status,
+        started.elapsed()
+    ));
+    let s = &ready.stamp;
+    let (_, b) = ngfxe_catalogue::CATALOGUE.build(BUILD).expect("the first build");
+    let key = b.pins.and_then(|p| p.mcu).expect("its key");
+    assert_eq!(
+        (s.mcu.image.size, s.mcu.image.sha256.as_str()),
+        (key.size, key.sha256),
+        "{test}: the core's plaintext is the image its pins key"
+    );
+    assert!(s.mcu.how.contains("Nokia's ROM digests match"), "{test}: {}", s.mcu.how);
+    assert_eq!(
+        s.lay.as_ref().map(|l| (l.procedure.as_str(), l.sha256.as_str())),
+        Some((format!("dct4-wd2 r{}", dct4_wd2::REVISION).as_str(), LAID)),
+        "{test}: the stamp's lay"
+    );
+    assert!(s.is_bringup(), "{test}: a bring-up die, which publish refuses");
+    assert_eq!(s.key.dsp.as_deref(), Some("lle"), "{test}: the DSP's own code ran");
+    // the factory state: each step answered by the phone, then the phone off; its die
+    let c = s.stage_c.as_ref().expect("its factory state");
+    let answers: Vec<(&str, u64, &str)> = c
+        .answers
+        .iter()
+        .map(|a| (a.what.as_str(), a.at, a.bytes.get(..20 * 3 - 1).unwrap_or(&a.bytes)))
+        .collect();
+    say(&format!(
+        "{test}: the factory state's answers {answers:?}; off at {} ({}); its die {}",
+        c.off_at, c.off_reason, c.sha256
+    ));
+    assert_eq!(answers, FACTORY_STATE, "{test}: the phone's answers, in order");
+    assert_eq!(
+        (c.answered, c.off_at, c.off_reason.as_str(), c.sha256.as_str()),
+        (true, FACTORY_STATE_OFF.0, FACTORY_STATE_OFF.1, FACTORY_STATE_DIE),
+        "{test}: the phone off by its own power-off, its die the one recorded"
+    );
+    // the first boot: the reason asked and found, the C: drive formatted by the phone, its own reason written and read
+    // back, then the phone off
+    let f = s.first_boot.as_ref().expect("its first boot");
+    let first: Vec<(&str, u64, &str)> = f
+        .answers
+        .iter()
+        .map(|a| (a.what.as_str(), a.at, a.bytes.as_str()))
+        .collect();
+    say(&format!(
+        "{test}: the first boot: the reason asked at {}, {} bytes written on the C: drive's die; {first:?}; off at {} \
+         ({})",
+        f.reason_at, f.written, f.off_at, f.off_reason
+    ));
+    assert_eq!(
+        (f.reason_at, f.written, first, f.off_at, f.off_reason.as_str()),
+        (
+            FIRST_BOOT.0,
+            FIRST_BOOT.1,
+            vec![
+                (
+                    "the start-up reason read back: status 0, the phone's 100",
+                    FIRST_BOOT.2[0],
+                    "01 1c 00 05 00 01 00 00 00 00 00 00 00 0e 00 00 00 02 64 00"
+                ),
+                ("power off: 68 00", FIRST_BOOT.2[1], "01 24 00 68 00 00")
+            ],
+            FIRST_BOOT.3,
+            FIRST_BOOT.4
+        ),
+        "{test}: the first boot as recorded"
+    );
+    let die = host.read(&die_path(&r.build)).expect("the die in the cache");
+    assert_eq!(sha256_hex(&die).to_string(), s.die.image.sha256);
+    assert_eq!(f.sha256, s.die.image.sha256, "{test}: the first boot's die is the die");
+    assert_eq!(die.len(), 0x0280_0000, "{test}: the boot slot");
+    let c_drive = &die[0x0200_0000..];
+    assert_eq!(
+        c_drive.iter().filter(|x| **x != 0xFF).count() as u64,
+        f.written,
+        "{test}: the C: drive's die written by the phone, where the lay left it erased"
+    );
+    assert!(laid[0x0200_0000..].iter().all(|x| *x == 0xFF));
+    // the permanent memory, the second die's top 256 KiB in the slot: written by the phone, where the lay left it erased
+    let pmm = 0x0100_0000 + (0x02FC_0000 - 0x0200_0000)..0x0200_0000;
+    assert!(
+        laid[pmm.clone()].iter().all(|x| *x == 0xFF),
+        "{test}: the lay's permanent memory erased"
+    );
+    assert!(
+        die[pmm].iter().any(|x| *x != 0xFF),
+        "{test}: the permanent memory written"
+    );
+    // the die its build pins (a cached stamp's word is its build's)
+    assert_eq!(
+        Some(s.die.image.sha256.as_str()),
+        b.reference_die(),
+        "{test}: the die the build pins"
+    );
+    next_boot(test, die);
+    say(&format!(
+        "{test}: PASS: die {} ({} to its pin when made)",
+        s.die.image.sha256, s.die.golden
+    ));
+}
+
+/// The phone started again from the first boot's die, as a session runs it: its C: drive mounted on flash, so the
+/// kernel side asks no start-up reason at EStart's point (it asks only after a failed mount), the reason never "not
+/// found", its first question the start's later read, which finds the phone's own 100; the drive kept, no block of its
+/// die erased (no format, no restore of factory settings); the start-up note gone from the screen, which shows S60's
+/// question for the time, by its digest.
+fn next_boot(test: &str, die: Vec<u8>) {
+    let mut o = SessionOptions::default();
+    o.media.image = Some(ImageSource::Flash(HostPath(String::from("final.nor"))));
+    // no cell on the air, as the factory's runs
+    o.net.cell.on = false;
+    o.machine.power_hold = Some(dct4_wd2::POWER_PRESS);
+    let inputs = SessionInputs {
+        image: Some(Ok(die)),
+        ..SessionInputs::default()
+    };
+    let mut s = Session::open(o, inputs).unwrap_or_else(|e| panic!("{test}: the session: {:?}", e.lines));
+    let stop = s.run(GuestDuration::Steps(NEXT_TICKS));
+    let mut events = Vec::new();
+    s.drain_events(&mut events);
+    let asked: Vec<(u64, &str)> = events
+        .iter()
+        .filter_map(|e| match e {
+            Event::Osmo(o)
+                if o.line.text.contains(dct4_wd2::REASON_READ) || o.line.text.contains(dct4_wd2::REASON_NOT_FOUND) =>
+            {
+                Some((o.step, o.line.text.as_str()))
+            }
+            _ => None,
+        })
+        .collect();
+    let frames = s.frames();
+    let shown = frames.first().map(|f| sha256_hex(f.rgb).to_string());
+    // the C: drive's die, the slot's third: its blocks erased in the run
+    let erased = match s.assembled().machine.nodes().first() {
+        Some(ngfxe_assembly::any::AnyNode::Wd2(n)) => n.fab().devs().nor.get(2).map(|d| d.nor.n_erase),
+        _ => None,
+    };
+    say(&format!(
+        "{test}: the next boot: {} steps, {stop:?}; the start-up reason's lines (step, text) {asked:?}; the C: drive's \
+         die's erases {erased:?}; the screen {shown:?}",
+        s.steps()
+    ));
+    assert!(matches!(stop, RunStop::Budget), "{test}: the next boot runs its budget");
+    assert!(
+        asked
+            .iter()
+            .all(|(at, t)| *at > NEXT_ESTART && !t.contains(dct4_wd2::REASON_NOT_FOUND)),
+        "{test}: C: mounted on flash: no question of the start-up reason at EStart's point, none \"not found\": {asked:?}"
+    );
+    assert_eq!(
+        (asked.first().map(|(at, _)| *at), asked.len()),
+        (Some(NEXT_REASONS.0), NEXT_REASONS.1),
+        "{test}: the start's later reads, as recorded"
+    );
+    assert_eq!(
+        erased,
+        Some(0),
+        "{test}: C: kept: no block of its die erased, no format and no restore of factory settings"
+    );
+    assert_ne!(shown.as_deref(), Some(START_UP_NOTE), "{test}: the start-up note gone");
+    assert_eq!(
+        shown.as_deref(),
+        Some(NEXT_SCREEN),
+        "{test}: the next boot's screen as recorded"
+    );
+}
+
+#[test]
+#[ignore = "a firmware trial: the 7610's first build from NGFXE_FIRMWARES"]
+fn the_7610s_first_installer_offers_its_26_as_the_reference_variant() {
+    let test = "wd2_factory::the_7610s_first_installer_offers_its_26_as_the_reference_variant";
+    let Some(installer) = installer_or_skip(test) else {
+        return;
+    };
+    let offered = ngfxe_emu_factory::personal::variants("package.exe", &installer);
+    let o = offered
+        .iter()
+        .find(|o| o.build == BUILD)
+        .unwrap_or_else(|| panic!("{test}: no table of {BUILD}: {offered:?}"));
+    let reference = o
+        .reference
+        .and_then(|i| o.entries.get(i))
+        .unwrap_or_else(|| panic!("{test}: no reference entry"));
+    assert_eq!(
+        (
+            reference.ppm.as_deref(),
+            reference.mcu.as_deref(),
+            reference.content.as_deref(),
+            reference.complete
+        ),
+        (Some("RH51PE404214.26"), Some("RH51_52PE404214.C1"), None, true),
+        "{test}"
+    );
+    assert!(reference.codes().any(|c| c == "0514486"), "{test}: its reference code");
+    let v = ngfxe_emu_factory::Variant::of_entry(reference).expect("its variant, the whole pack");
+    let (p, b) = ngfxe_catalogue::CATALOGUE.build(BUILD).expect("the first build");
+    let r = ngfxe_emu_factory::for_variant(p, b, &v, ngfxe_desc::PmSource::ProductFile, &NoLibrary);
+    assert_eq!(
+        r.map(|r| r.build),
+        Some(String::from(BUILD)),
+        "{test}: the reference variant's recipe is the build's own"
+    );
+    say(&format!(
+        "{test}: PASS: {} entries; the reference under {:?}",
+        o.entries.len(),
+        reference.codes().collect::<Vec<_>>()
+    ));
+}

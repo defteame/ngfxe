@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-node-wd2"
+description = "The WD2 node: the UPP_WD2 line's SoC composition, being brought up"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+# the board and node the assembly resolved
+ngfxe-desc = { workspace = true }
+# a builder's refusal
+ngfxe-emu-core = { workspace = true }
+# the access widths the SoC table's rows record
+ngfxe-emu-bus = { workspace = true }
+# the run's knobs every node crate takes
+ngfxe-emu-instruments = { workspace = true }
+# the power chip's, the current gauge's and the RF die's register models, by the keys the family's boards name
+ngfxe-pmic-uem = { workspace = true }
+ngfxe-part-power = { workspace = true }
+ngfxe-part-rf = { workspace = true }
+# the SIM card in the holder (`sim`)
+ngfxe-part-sim = { workspace = true }
+# a memory card's image in the slot (`card`)
+ngfxe-card = { workspace = true }
+# the mixer the host hears the DSP through, and the microphone (`codec`)
+ngfxe-part-audio = { workspace = true }
+# the microphone's built-in sample: its identity (src/sounds.rs)
+ngfxe-sounds = { workspace = true }
+# the machine: the core, the snapshot sections, the NOR dies and the SDRAM
+ngfxe-cpu-arm = { workspace = true }
+ngfxe-emu-state = { workspace = true }
+ngfxe-part-mem = { workspace = true }
+# the blocks the boot code reaches: TIKU's memory controller, the UPP's PLL, DSPMIF and UIF, the PDA generation's
+# display port and WD2's system controller; the 8080 transport's set-up word, which the panel port decodes
+ngfxe-ip-tiku = { workspace = true }
+ngfxe-ip-upp = { workspace = true }
+ngfxe-ip-wd2 = { workspace = true }
+ngfxe-part-display = { workspace = true }
+# the camera module's sensor (`camera`)
+ngfxe-part-camera = { workspace = true }
+# the firmware's trace window on its chip select (`wiring::TRACE`)
+ngfxe-part-trace = { workspace = true }
+# the DSP: a Lead3 agent over the node's bus, its views and the subsystem's generic bus (`dsp_views`, `dsp_bus`, `dsp`)
+ngfxe-subsys-lead3 = { workspace = true }
+ngfxe-cpu-c55x = { workspace = true }
+# the network's port, and the radio's join: the modem front end to the RF die, the noise floor and the cell's air (`radio`)
+ngfxe-bts = { workspace = true }
+ngfxe-subsys-radio = { workspace = true }
+# the megacell's RHEA bridge, whose idle configuration the DSP's idle routine writes and the core reads at IDLE
+ngfxe-ip-lead3 = { workspace = true }
+# the MDI's codec: the rings' layout, the tap and its transcript (`mdi`)
+ngfxe-mdi = { workspace = true }
+
+[features]
+# LLE mode's half: the DSP's core. Without it the node builds with the DSP held.
+dsp-lle = ["ngfxe-subsys-lead3/dsp-lle", "ngfxe-emu-core/dsp-lle"]
+
+[dev-dependencies]
+# `dsp-lle` for this crate's tests
+ngfxe-node-wd2 = { workspace = true, features = ["dsp-lle"] }
+# a board of the family's part literals, built in the tests (the products crate is the catalogue's alone)
+ngfxe-parts = { workspace = true }
+# the UPP8M's block table, at whose offsets the die keeps the 2G body and the DSP side's blocks
+ngfxe-regs = { workspace = true }

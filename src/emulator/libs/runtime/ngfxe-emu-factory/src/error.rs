@@ -19,6 +19,9 @@ pub enum Stage {
     Lay,
     /// Stage C: the factory set and the switch-off.
     StageC,
+    /// The first boot: the phone started from its factory state, its C: drive formatted by its own code, then switched
+    /// off (the WD2 procedure's).
+    FirstBoot,
     /// Writing the die cache.
     Cache,
 }
@@ -34,6 +37,7 @@ impl Stage {
             Stage::Final => "final",
             Stage::Lay => "lay",
             Stage::StageC => "stage C",
+            Stage::FirstBoot => "first boot",
             Stage::Cache => "cache",
         }
     }

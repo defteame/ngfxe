@@ -34,6 +34,20 @@ pub const PROCEDURE: ProcedureId = ProcedureId("dct4-s30");
 /// The procedure's revision: its row of `ngfxe_emu_proto::factory::PROCEDURE_REVISIONS`.
 pub const REVISION: u32 = super::revision_of(PROCEDURE);
 
+/// Its row of [`super::PROCEDURES`]: the phone booted for the full factory set, no content and no product file laid;
+/// the recipe the registered build's.
+pub(crate) const ROW: super::Procedure = super::Procedure {
+    id: PROCEDURE,
+    revision: REVISION,
+    of_record: crate::FACTORY_REV,
+    boots: true,
+    content: None,
+    product_file: false,
+    without_type_file: ngfxe_fw_facade::package::WithoutTypeFile::Nothing,
+    make: build,
+    by_name: None,
+};
+
 /// When stage C sends the factory set: the phone is at its idle screen by about 220 M steps, its permanent memory
 /// formatted, and answers the set within 7 M \[C:run: 08.11\].
 pub const FACTORY_SET_AT: u64 = 400_000_000;

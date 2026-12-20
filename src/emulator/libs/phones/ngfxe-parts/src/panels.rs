@@ -290,6 +290,32 @@ pub static SEIKO_4850339: PanelPart = PanelPart {
     glass: None,
 };
 
+/// The 7610's display module 4850831: a 176 × 208 active-matrix TFT, 65K colours, on the die's 8-bit display port. No
+/// document names its controller; the display model answers what the drivers send.
+pub static TFT_4850831: PanelPart = PanelPart {
+    id: "4850831",
+    title: "Display module 4850831 (176 x 208, 65K colours)",
+    model: Fact::c(
+        ModelKey("4850831"),
+        wd2_builds!(
+            "(the boot's and lcd.ldd's drivers: a DCS command set with 16-bit addresses, an id read and a panel class \
+             made of it; no text names the controller) [C:fw]"
+        ),
+    ),
+    ram: Fact::d(
+        CellSize { w: 176, h: 208 },
+        concat!(
+            wd2_manual!("02", "partslist p. 6: 'LCD_MODULE_176X208'"),
+            "; ",
+            wd2_builds!(
+                "(the boot fills columns 0 to 175 of rows 0 to 207, and no driver opens a window past them) [C:fw]; \
+                 the controller's RAM is taken as the glass [D]"
+            )
+        ),
+    ),
+    glass: None,
+};
+
 /// Module 4850339's controller RAM: 132 × 132 cells, as the serial panels' \[S\]; the controller's own size is not
 /// read.
 const RAM_4850339: Fact<CellSize> = Fact::s(

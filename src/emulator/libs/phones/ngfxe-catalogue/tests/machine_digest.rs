@@ -23,6 +23,7 @@ use ngfxe_desc::digest::{DigestRecord, DigestWriter, FORMAT, Sink, encode};
 use ngfxe_desc::media::MediaSlot;
 use ngfxe_desc::soc::tiku::TikuRevFacts;
 use ngfxe_desc::soc::upp::UppRevFacts;
+use ngfxe_desc::soc::wd2::Wd2RevFacts;
 use ngfxe_desc::{
     Board, Companion, CompanionPart, CompanionSetup, Ev, Fact, FactValue, Family, Fitment, Link, MemPackage, Node,
     Part, PartRef, SiliconRev, SocFacts, Tag,
@@ -563,6 +564,17 @@ fn a_value_changed_moves_the_digest() {
                     }),
                 )
             }
+            // the WD2 die's id is not read: a value where none was moves it as a changed one does
+            SocFacts::Wd2(f) => (
+                SocFacts::Wd2(Wd2RevFacts {
+                    asic_id: Fact::c(0x0082, "ngfxe:test"),
+                    ..*f
+                }),
+                SocFacts::Wd2(Wd2RevFacts {
+                    core_mv: Fact::Unknown("forgotten"),
+                    ..*f
+                }),
+            ),
             _ => panic!("{}: a die of a line that builds", b.id),
         };
         let with_node = |n: Node| {

@@ -136,6 +136,6 @@ firmware trials, and `web_core` in the step `web-core`.
 Some trials hold ngfxe to other programs and data, all kept outside the repository:
 [gnokii](https://github.com/pkot/gnokii) and [Gammu](https://github.com/gammu/gammu) (GPL-2.0), run in their Docker kit
 (`hostlink_tools.rs`); [Unicorn](https://www.unicorn-engine.org) 2 (GPL-2.0), run as a separate program through its
-Python package as the TIKU boot trials' ARM reference (`src/tiku/arm_ref.py`); the
+Python package as the TIKU and WD2 boot trials' ARM reference (`src/tiku/arm_ref.py`); the
 [SingleStepTests/ARM7TDMI](https://github.com/SingleStepTests/ARM7TDMI) vectors (MIT), through the test kit; and 3GPP's
 speech codec test sequences (GSM 46.010 and 46.054, AMR 26.074), which the DSP's decoders are held to.

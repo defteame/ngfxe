@@ -845,6 +845,7 @@ dependencies = [
  "ngfxe-mdi",
  "ngfxe-node-tiku",
  "ngfxe-node-upp",
+ "ngfxe-node-wd2",
  "ngfxe-part-camera",
  "ngfxe-part-display",
  "ngfxe-part-mem",
@@ -1564,6 +1565,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "ngfxe-node-wd2"
+version = "0.4.6"
+dependencies = [
+ "ngfxe-bts",
+ "ngfxe-card",
+ "ngfxe-cpu-arm",
+ "ngfxe-cpu-c55x",
+ "ngfxe-desc",
+ "ngfxe-emu-bus",
+ "ngfxe-emu-core",
+ "ngfxe-emu-instruments",
+ "ngfxe-emu-state",
+ "ngfxe-ip-lead3",
+ "ngfxe-ip-tiku",
+ "ngfxe-ip-upp",
+ "ngfxe-ip-wd2",
+ "ngfxe-mdi",
+ "ngfxe-part-audio",
+ "ngfxe-part-camera",
+ "ngfxe-part-display",
+ "ngfxe-part-mem",
+ "ngfxe-part-power",
+ "ngfxe-part-rf",
+ "ngfxe-part-sim",
+ "ngfxe-part-trace",
+ "ngfxe-pmic-uem",
+ "ngfxe-sounds",
+ "ngfxe-subsys-lead3",
+ "ngfxe-subsys-radio",
+]
+
+[[package]]
 name = "ngfxe-part-audio"
 version = "0.4.6"
 dependencies = [
@@ -1762,6 +1795,20 @@ dependencies = [
  "ngfxe-emu-bus",
  "ngfxe-emu-core",
  "ngfxe-emu-state",
+ "ngfxe-um",
+]
+
+[[package]]
+name = "ngfxe-subsys-radio"
+version = "0.4.6"
+dependencies = [
+ "ngfxe-bts",
+ "ngfxe-emu-core",
+ "ngfxe-emu-state",
+ "ngfxe-gsm",
+ "ngfxe-ip-upp",
+ "ngfxe-part-rf",
+ "ngfxe-subsys-lead3",
  "ngfxe-um",
 ]
 

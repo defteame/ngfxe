@@ -33,8 +33,29 @@ pub(crate) fn build_text(f: &Folder, b: &NewBuild, src: &str) -> String {
     } else {
         "crate::shared"
     };
-    // its MCU image's identity: the descriptors' constructor
-    let mcu = format!("{}::mcu", desc_name(src, "ImageVersion"));
+    // its MCU image's identity: the descriptors' constructor for the `MM.mm` form, the literal for the dotted form
+    let image = desc_name(src, "ImageVersion");
+    let identity = match b.version {
+        ngfxe_desc::SwVersion::MajorMinor { major, minor } => format!("{image}::mcu({}, {major}, {minor})", lit(d)),
+        ngfxe_desc::SwVersion::Dotted {
+            major,
+            build,
+            patch,
+            china,
+        } => format!(
+            "{image} {{ role: {}::Mcu, designator: {}, version: {}::Dotted {{ major: {major}, build: {build}, patch: \
+             {patch}, china: {china} }} }}",
+            desc_name(src, "ImageRole"),
+            lit(d),
+            desc_name(src, "SwVersion")
+        ),
+    };
+    // the version as people read it (`05.41`; the dotted form whole), and as the catalog's row spells it (`5.41`)
+    let shown = ngfxe_catalogue::support::version_text(b.version);
+    let row = match b.version {
+        ngfxe_desc::SwVersion::MajorMinor { major, minor } => format!("{major}.{minor:02}"),
+        ngfxe_desc::SwVersion::Dotted { .. } => b.version.id_fragment().to_string(),
+    };
     let programs: Vec<String> = b
         .dsp
         .iter()
@@ -45,11 +66,9 @@ pub(crate) fn build_text(f: &Folder, b: &NewBuild, src: &str) -> String {
     s.push_str(&doc(
         "///",
         &format!(
-            "MCU SW {:02}.{:02}, added by `cargo xtask new-product --build`: its identity and its DSP program the \
+            "MCU SW {shown}, added by `cargo xtask new-product --build`: its identity and its DSP program the \
              catalog's row of it (the build `{}…`), unverified until its verification gives it its pins, content caps \
              and status.",
-            b.major,
-            b.minor,
             &b.key[..b.key.len().min(16)]
         ),
     ));
@@ -62,18 +81,11 @@ pub(crate) fn build_text(f: &Folder, b: &NewBuild, src: &str) -> String {
     );
     let _ = writeln!(s, "    id: {},", lit(&b.id));
     let _ = writeln!(s, "    kind: {}::Retail,", desc_name(src, "BuildKind"));
+    let _ = writeln!(s, "    title: {},", lit(&format!("{model}{d}, MCU {shown}")));
     let _ = writeln!(
         s,
-        "    title: {},",
-        lit(&format!("{model}{d}, MCU {:02}.{:02}", b.major, b.minor))
-    );
-    let _ = writeln!(
-        s,
-        "    identity: {}::Images(&[{mcu}({}, {}, {})]),",
-        desc_name(src, "BuildIdentity"),
-        lit(d),
-        b.major,
-        b.minor
+        "    identity: {}::Images(&[{identity}]),",
+        desc_name(src, "BuildIdentity")
     );
     s.push_str("    variants: &[],\n    content: None,\n    pins: None,\n    landmarks: None,\n    dsp: None,\n");
     let _ = writeln!(s, "    dsp_programs: &[{}],", programs.join(", "));
@@ -88,18 +100,19 @@ pub(crate) fn build_text(f: &Folder, b: &NewBuild, src: &str) -> String {
         "ev",
         &format!("{ev}::c"),
         &format!(
-            "the product catalog, its folder {}, builds.yaml: the build {} (MCU {}.{:02})",
-            f.path, b.key, b.major, b.minor
+            "the product catalog, its folder {}, builds.yaml: the build {} (MCU {row})",
+            f.path, b.key
         ),
     ));
     s.push_str("};\n");
     s
 }
 
-/// The static a `--build` is written as: `V` and its id's version tail (`nhl4jx-v0541` → `V0541`).
+/// The static a `--build` is written as: `V` and its id's version tail (`nhl4jx-v0541` → `V0541`), a dotted version's
+/// dots as `_` (`xx51-v4.0421.4` → `V4_0421_4`).
 pub(super) fn build_static(id: &str) -> String {
     let tail = id.rsplit_once("-v").map_or(id, |(_, t)| t);
-    format!("V{}", tail.to_ascii_uppercase().replace('-', "_"))
+    format!("V{}", tail.to_ascii_uppercase().replace(['-', '.'], "_"))
 }
 
 /// `--build <version>...` on a product that is written: each build added to its file, `Unverified`.

@@ -22,7 +22,10 @@
 //! laid without a product file under `<build id>-bare`, so two dies of one build never share a place.
 //!
 //! Each revision has its own directory, so trees at different revisions keep their dies; a die in `r<N>` stands for
-//! revision N, whichever implementation of the procedure made it.
+//! revision N, whichever implementation of the procedure made it. The directory names the factory's revision
+//! ([`rev_dir`]), not a procedure's own: a bring-up procedure's new revision makes its die again in the same place, and
+//! [`ensure`] removes the earlier revision's die once its key no longer matches (`cached`; row
+//! `ngfxe-emu-factory::die-cache`).
 //!
 //! Each stage is its own function (a machine's options and a session are large; the library's frames stay small).
 
@@ -32,6 +35,8 @@ use ngfxe_emu_proto::factory;
 use ngfxe_emu_proto::options::DspChoice;
 use ngfxe_emu_session::SessionInputs;
 use ngfxe_fw_facade::die::{Nor, Spec};
+
+use ngfxe_emu_core::{Fidelity, Rung};
 
 use crate::FACTORY_REV;
 use crate::error::{FactoryError, Stage};
@@ -44,6 +49,18 @@ use crate::stamp::{
     AnswerStamp, BoardKey, BringupStamp, DieStamp, Final, HostStamp, Key, Laid, LayStamp, McuStamp, MediumStamp,
     Producer, SCHEMA, StageA, StageC, Stamp, fingerprint,
 };
+
+/// The cache's shortcut, a known-limitations row (`cargo xtask check-debt` reads it).
+#[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
+const DEBT: &[Fidelity] = &[
+    // one directory per build, named by the factory's revision: a procedure's new revision makes its die again there,
+    // and `cached` removes the earlier revision's die once its key no longer matches
+    Fidelity {
+        device: "die-cache",
+        rung: Rung::L1,
+        target: Rung::L2,
+    },
+];
 
 /// The directory of `build` at [`FACTORY_REV`], relative to the cache's `dies/` (the layout `ngfxe_emu_proto::factory`
 /// defines).
@@ -175,7 +192,7 @@ pub(crate) fn write(host: &dyn Host, rel: &str, bytes: &[u8]) -> Result<(), Fact
 
 /// Keeps the MCU image among `b`'s work files where it was decrypted here (the corpus keeps its own copy).
 pub(crate) fn keep_mcu(host: &dyn Host, b: &str, inp: &Inputs) -> Result<(), FactoryError> {
-    if let McuHow::Decrypted { .. } = inp.mcu_how {
+    if let McuHow::Decrypted { .. } | McuHow::Proven { .. } = inp.mcu_how {
         write(host, &work(b, names::MCU), &inp.mcu)?;
     }
     Ok(())
@@ -606,7 +623,12 @@ pub(crate) fn settings(r: &BuildRecipe, die: &mut [u8], say: &mut Say<'_>) -> Re
 }
 
 /// Stage C's run's lines once its answers were found, and what it left.
-fn answered(c: stages::Run, answers: Vec<Answer>, (off_at, off_reason): (u64, String), say: &mut Say<'_>) -> C {
+pub(crate) fn answered(
+    c: stages::Run,
+    answers: Vec<Answer>,
+    (off_at, off_reason): (u64, String),
+    say: &mut Say<'_>,
+) -> C {
     say.line(String::from("stage C: the factory set, answered"));
     say.progress(Progress::FactorySet);
     for x in &answers {
@@ -788,6 +810,7 @@ pub(crate) fn stamp(
             how: match &inp.mcu_how {
                 McuHow::Corpus => String::from("corpus"),
                 McuHow::Decrypted { method } => format!("decrypted, key {method}, checksum = stored"),
+                McuHow::Proven { method } => format!("decrypted, key {method}, Nokia's ROM digests match"),
             },
             image: fingerprint(&inp.mcu),
         },
@@ -816,6 +839,7 @@ pub(crate) fn stamp(
             off_reason: c.off_reason.clone(),
             sha256: sha256_hex(&c.die).to_string(),
         }),
+        first_boot: None,
         bringup: stages.bringup,
         die: DieStamp {
             image: fingerprint(die),

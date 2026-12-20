@@ -14,12 +14,13 @@
 //! rebuilds the dies it reaches); the reference boards' keys carry none, so the six builds' dies keep their keys.
 //! `recipe_digest` is the SHA-256 of the key's canonical JSON.
 //!
-//! The record keeps every intermediate die's SHA-256 (the laid stage-A input, stage A's die, FINAL's, stage C's), the
-//! steps of each answer and the inputs' digests, so a die that moves names the stage it moved in.
+//! The record keeps every intermediate die's SHA-256 (the laid stage-A input, stage A's die, FINAL's, stage C's, the
+//! first boot's), the steps of each answer and the inputs' digests, so a die that moves names the stage it moved in.
 //!
-//! A bring-up die, laid for a node's bring-up with no stage run (the TIKU procedure's first revision made one), has no
-//! `stage_c` and carries `bringup` ([`BringupStamp`]), which `ngfxe factory publish` refuses. Every die this factory
-//! makes has `stage_c` and no `bringup`.
+//! A bring-up die carries `bringup` ([`BringupStamp`]), which `ngfxe factory publish` refuses: the WD2 procedure's
+//! (`dct4-wd2`), booted for its factory state with its `stage_c` and its first boot (`first_boot`), as the TIKU
+//! procedure's first revision's was laid with no stage run. Every other die this factory makes has `stage_c` and no
+//! `bringup`.
 
 use std::collections::BTreeMap;
 
@@ -111,7 +112,8 @@ impl Producer {
 /// The MCU image as laid.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct McuStamp {
-    /// How it was obtained: `corpus`, or `decrypted, key <method>, checksum = stored`.
+    /// How it was obtained: `corpus`, or `decrypted, key <method>, checksum = stored`, or for a core whose key Nokia's
+    /// ROM digests prove (`dct4-wd2`) `decrypted, key <method>, Nokia's ROM digests match`.
     pub how: String,
     /// Its size and SHA-256.
     pub image: Fingerprint,
@@ -120,9 +122,10 @@ pub struct McuStamp {
 /// The laid inputs besides the MCU.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Laid {
-    /// The content: the UCP window, the content image (`dct4-image`), or the content pack's window (`dct4-tiku`).
+    /// The content: the UCP window, the content image (`dct4-image`), or the content pack's window (`dct4-tiku`); empty
+    /// where the variant is the whole pack (`dct4-wd2`).
     pub ucp: Fingerprint,
-    /// The PPM window.
+    /// The PPM window (`dct4-wd2`: the variant's extension ROM).
     pub ppm: Fingerprint,
     /// The flat PMM, when a store was laid; absent otherwise (the area was left erased and the phone wrote its own
     /// content at its first start).
@@ -214,13 +217,31 @@ pub struct StageC {
     pub sha256: String,
 }
 
-/// A bring-up die: laid for the node's bring-up with no stage run, never published. No procedure of this factory makes
-/// one now (the TIKU procedure's first revision did).
+/// The first boot (`dct4-wd2`): the phone started from its factory state's die, its C: drive formatted by its own code
+/// on the start-up reason, then switched off at the PC's request.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FirstBoot {
+    /// The step the kernel side asked the start-up reason, the cellular software finding it.
+    pub reason_at: u64,
+    /// The bytes the phone wrote on the dies the package writes nothing on (its C: drive's), none erased before.
+    pub written: u64,
+    /// Its answers on the FBUS cable: the power-off's.
+    pub answers: Vec<AnswerStamp>,
+    /// The step the phone switched itself off at.
+    pub off_at: u64,
+    /// Why: the power chip's reason.
+    pub off_reason: String,
+    /// The SHA-256 of the die it left: the die.
+    pub sha256: String,
+}
+
+/// A bring-up die, never published: the WD2 procedure makes one (`crate::procedure::dct4_wd2`, with the feature `wd2`),
+/// as the TIKU procedure's first revision did with no stage run.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BringupStamp {
     /// What its lay leaves out.
     pub lacks: String,
-    /// What the NAND holds.
+    /// What the NAND holds; for a board with none, what its other media hold (the field keeps its first name).
     pub nand: String,
 }
 
@@ -277,7 +298,8 @@ pub struct Stamp {
     pub mcu: McuStamp,
     /// The other laid inputs.
     pub laid: Laid,
-    /// The laying by the die's layout (`dct4-image`, `dct4-areas`, `dct4-tiku`; absent from a `dct4` die's stamp).
+    /// The laying by the die's layout (`dct4-image`, `dct4-areas`, `dct4-tiku`, `dct4-wd2`; absent from a `dct4` die's
+    /// stamp).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub lay: Option<LayStamp>,
     /// Stage A (`dct4`, `dct4-areas`, `dct4-tiku`).
@@ -286,9 +308,13 @@ pub struct Stamp {
     /// FINAL (`dct4`, `dct4-areas`, `dct4-tiku`).
     #[serde(rename = "final", default, skip_serializing_if = "Option::is_none")]
     pub final_lay: Option<Final>,
-    /// Stage C (absent from a bring-up die's stamp: nothing ran).
+    /// Stage C (absent from a die laid with no stage run).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stage_c: Option<StageC>,
+    /// The first boot after stage C (`dct4-wd2`); absent from every other die's stamp. Boxed: a stamp is held whole
+    /// on the stack in many places.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_boot: Option<Box<FirstBoot>>,
     /// A bring-up die's mark; absent from every other die's stamp.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bringup: Option<BringupStamp>,

@@ -497,28 +497,17 @@ impl Fab {
         }
     }
 
-    /// Runs a memory-to-display transfer on channel `ch` at once: `COUNT` + 1 elements of `SRCS`/`DSTS` bits from
-    /// `SRCP` (step `SRCI`) to `DSTP` (step `DSTI`) through the bus, then the pointers as left, `COMMAND` 0 and the
-    /// channel's line raised. A size the driver never writes moves nothing. \[S: the port passes each word on as it
-    /// comes (`ngfxe_ip_wd2::dif`); the transfer's time is not modelled (known-limitations row `ngfxe-ip-wd2::sdma`).
-    /// C:run: 05.50's display driver starts channel 1 (the frame, 8,192 words from the SDRAM to the port's FIFO) and
-    /// enables its interrupt id `0x47C`, the IRQ controller's bank 0 bit 9; C:fw: the driver's table gives channel *n*
-    /// the id `0x47D` − *n*\].
+    /// Runs a memory-to-display transfer on channel `ch` at once (`ngfxe_ip_wd2::sdma`'s `Transfer`): `COUNT` + 1
+    /// elements of `SRCS`/`DSTS` bits from `SRCP` (step `SRCI`) to `DSTP` (step `DSTI`) through the bus, then the
+    /// pointers as left, `COMMAND` 0 and the channel's line raised. A size the driver never writes moves nothing. \[S:
+    /// the port passes each word on as it comes (`ngfxe_ip_wd2::dif`); the transfer's time is not modelled
+    /// (known-limitations row `ngfxe-ip-wd2::sdma`). C:run: 05.50's display driver starts channel 1 (the frame, 8,192
+    /// words from the SDRAM to the port's FIFO) and enables its interrupt id `0x47C`, the IRQ controller's bank 0 bit 9;
+    /// C:fw: the driver's table gives channel *n* the id `0x47D` − *n*\].
     fn sdma_move(&mut self, ch: usize, pc: u32) {
-        use ngfxe_ip_wd2::sdma::{Sdma, reg};
-        let s = &self.d.sdma;
-        let width = |size: u32| match size {
-            0x08 => Some(Width::W8),
-            0x10 => Some(Width::W16),
-            0x20 => Some(Width::W32),
-            _ => None,
-        };
-        let (Some(sw), Some(dw)) = (width(s.word(ch, reg::SRCS)), width(s.word(ch, reg::DSTS))) else {
+        let Some(mut t) = self.d.sdma.transfer(ch) else {
             return;
         };
-        let (mut src, si) = (s.word(ch, reg::SRCP), s.word(ch, reg::SRCI));
-        let (mut dst, di) = (s.word(ch, reg::DSTP), s.word(ch, reg::DSTI));
-        let n = u64::from(s.word(ch, reg::COUNT)) + 1;
         let ac = AccessCtx {
             master: crate::masters::SDMA,
             origin: Origin { pc, lr: 0, mode: 0 },
@@ -534,27 +523,9 @@ impl Fab {
                 ctx: &mut self.cx,
                 obs: &mut self.obs,
             };
-            for _ in 0..n {
-                let a = Sdma::mcu_address(src);
-                let v = match sw {
-                    Width::W8 => u32::from(bus.read8(&ac, a)),
-                    Width::W16 => u32::from(bus.read16(&ac, a)),
-                    Width::W32 => bus.read32(&ac, a),
-                };
-                let b = Sdma::mcu_address(dst);
-                match dw {
-                    Width::W8 => bus.write8(&ac, b, v as u8),
-                    Width::W16 => bus.write16(&ac, b, v as u16),
-                    Width::W32 => bus.write32(&ac, b, v),
-                }
-                src = src.wrapping_add(si);
-                dst = dst.wrapping_add(di);
-            }
+            t.run(&mut bus, &ac);
         }
-        let s = &mut self.d.sdma;
-        s.set_word(ch, reg::SRCP, src);
-        s.set_word(ch, reg::DSTP, dst);
-        s.set_word(ch, reg::COMMAND, 0);
+        self.d.sdma.finish(ch, &t);
         self.d.raise(wiring::sdma_line(ch));
         self.drain();
     }

@@ -1,0 +1,282 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The 7610's (WD2, `RH-51`) voice recorder records the microphone and plays it back. Needs `--features wd2` and the
+//! first build's die in the die cache (`NGFXE_CACHE`; `ngfxe factory build rh51-v4.0421.4` makes it): a loud skip
+//! without it.
+//!
+//! The die its build pins, started again as a session runs it, no cell on the air, the DSP's own code running (LLE
+//! mode), the power key pressed as the factory's procedure presses it, the microphone hearing [`tones`] (as
+//! `--mic FILE.wav`). S60's two questions at its first start (the time, the date) answered with OK, then from the idle
+//! screen: Menu, Extras (the seventh row's first), Recorder (Extras' fourth), Record; after [`RECORD`], Stop; then Play,
+//! the recorder's first button. The trial holds:
+//!
+//! - no stop: no reset of the chip, no power-off, nothing the machine's models do not answer;
+//! - the DSP read the microphone's words while the recorder recorded;
+//! - over [`PLAYED_BLOCKS`] blocks of 10 ms in [`TALK`] of the playback carry the tone above [`PLAYED_LEVEL`]. So the
+//!   microphone's sound went into the codec interface, the DSP's encoder and the phone's file, and back out.
+//!
+//! It prints the tone's level and the codec interface's counts, never a sample. No firmware byte is kept.
+
+use ngfxe_assembly::any::AnyNode;
+use ngfxe_digest::sha256_hex;
+use ngfxe_emu_factory::procedure::dct4_wd2;
+use ngfxe_emu_proto::api::Command;
+use ngfxe_emu_proto::common::HostPath;
+use ngfxe_emu_proto::options::{ImageSource, MicOptions, SessionOptions};
+use ngfxe_emu_proto::payload::Pcm;
+use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
+use ngfxe_testkit::trial::{self, Checks, Failed, say};
+use ngfxe_tests::session::Frontend;
+use ngfxe_tests::soak::{SECOND, secs};
+use ngfxe_tests::wd2::BUILD;
+use ngfxe_tests::{fail, read_image};
+
+/// Steps a slice runs at most before the trial looks at the session's events.
+const SLICE: u64 = 4_000_000;
+/// How long a key is held: `ngfxe run --keys`' default.
+const HOLD: u64 = 3_000_000;
+/// The stream's rate.
+const RATE: u64 = ngfxe_part_audio::AUDIO_RATE as u64;
+/// The microphone's rate.
+const MIC_HZ: u32 = 8_000;
+/// The tone, Hz: inside the telephone band.
+const TONE_HZ: f64 = 800.0;
+/// The tone's level, of full scale.
+const TONE_LEVEL: f64 = 12_000.0;
+/// How long the playback is listened to: 4 guest seconds.
+const TALK: u64 = 4 * SECOND;
+/// S60's first question, the time, stands by then \[C:run: the first build's die, its OK there answered\].
+const TIME_ASKED: u64 = 700_000_000;
+/// From the first OK to the second question's OK, the date \[C:run: "Date: 01/01/2004" stands from about 745 M\].
+const DATE_AFTER: u64 = 100_000_000;
+/// From the second OK to the idle screen, and a little more \[C:run: the idle screen from about 820 M\].
+const IDLE_AFTER: u64 = 40_000_000;
+/// To the recorder from the idle screen: Menu, Extras (six rows down from Messaging), Recorder (one down from Notes).
+const TO_RECORDER: &[(&str, u64)] = &[
+    ("menu", VIEW),
+    ("down", KEY),
+    ("down", KEY),
+    ("down", KEY),
+    ("down", KEY),
+    ("down", KEY),
+    ("down", KEY),
+    ("select", VIEW),
+    ("down", KEY),
+    ("select", VIEW),
+];
+/// A menu's key in the recorder's walk: the steps after it.
+const KEY: u64 = 8_000_000;
+/// A key that opens another view: the steps after it \[C:run: the main menu stands 1.2 s after its key, the recorder
+/// 14 M steps after its\].
+const VIEW: u64 = 40_000_000;
+/// How long the recorder records.
+const RECORD: u64 = 5 * SECOND;
+/// From Stop to Play: the recorder's view again, its Play button chosen.
+const SAVED_AFTER: u64 = 3 * SECOND;
+/// The tone's strength in a 10 ms block of the playback for the block to carry it \[S\]: the recording plays back at
+/// about 5,600 \[C:run: 4.0421.4\]; nothing else in the earpiece holds the tone while the microphone's path is off, and
+/// the recorder plays nothing while it records.
+const PLAYED_LEVEL: f64 = 1_000.0;
+/// Blocks of 10 ms with the tone in [`TALK`] for the recording to count as played: the tone is on 0.4 s of each
+/// second, about 40 blocks a second.
+const PLAYED_BLOCKS: usize = 80;
+
+/// The phone in a session, with its sound kept.
+struct Phone {
+    f: Frontend,
+    /// The phone's sound so far, at [`RATE`] from step 0.
+    pcm: Vec<i16>,
+}
+
+impl Phone {
+    /// The session on the die, the microphone hearing `mic` at [`MIC_HZ`] (as `--mic FILE.wav`).
+    fn open_hearing(test: &str, die: Vec<u8>, mic: Vec<i16>) -> Result<Phone, Failed> {
+        let mut o = SessionOptions::default();
+        o.media.image = Some(ImageSource::Flash(HostPath(String::from("final.nor"))));
+        // the sound kept for the trial, as for an app
+        o.run.interactive = true;
+        o.machine.power_hold = Some(dct4_wd2::POWER_PRESS);
+        // no cell on the air, as the factory's runs
+        o.net.cell.on = false;
+        o.mic = Some(MicOptions {
+            wav: HostPath(String::from("tones.wav")),
+        });
+        let inputs = SessionInputs {
+            image: Some(Ok(die)),
+            mic: Some(Ok(Pcm {
+                rate: MIC_HZ,
+                samples: mic,
+            })),
+            ..SessionInputs::default()
+        };
+        let s = Session::open(o, inputs).map_err(|e| fail(format!("the session does not open: {:?}", e.lines)))?;
+        let mut p = Phone {
+            f: Frontend::new(test, s),
+            pcm: Vec::new(),
+        };
+        p.take();
+        Ok(p)
+    }
+
+    /// Takes the session's events and keeps the sound.
+    fn take(&mut self) {
+        self.f.drain();
+        self.f.s.drain_audio(&mut self.pcm);
+    }
+
+    /// Runs to step `to`.
+    fn run_to(&mut self, to: u64) -> Result<(), Failed> {
+        while self.f.s.steps() < to {
+            let n = (to - self.f.s.steps()).min(SLICE);
+            let stop = self.f.s.run(GuestDuration::Steps(n));
+            self.take();
+            match stop {
+                RunStop::Budget => {}
+                other => {
+                    return Err(fail(format!(
+                        "the session stopped at step {}: {other:?}",
+                        self.f.s.steps()
+                    )));
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Presses `name` for [`HOLD`] steps, then runs `after` steps more.
+    fn press(&mut self, name: &str, after: u64) -> Result<(), Failed> {
+        let key = self.f.key(name);
+        self.f.s.command(Command::Key { key, down: true });
+        self.take();
+        let to = self.f.s.steps() + HOLD;
+        self.run_to(to)?;
+        self.f.s.command(Command::Key { key, down: false });
+        self.take();
+        let to = self.f.s.steps() + after;
+        self.run_to(to)
+    }
+
+    /// Presses the keys of `walk` in turn, each with the steps run after it.
+    fn walk(&mut self, walk: &[(&str, u64)]) -> Result<(), Failed> {
+        for &(key, after) in walk {
+            self.press(key, after)?;
+        }
+        Ok(())
+    }
+
+    /// The microphone's words the DSP has read so far.
+    fn mic_read(&self) -> u64 {
+        match self.f.s.assembled().machine.nodes().first() {
+            Some(AnyNode::Wd2(n)) => n.fab().d.sound.codec.n_read,
+            _ => 0,
+        }
+    }
+}
+
+/// The microphone's sound: [`TONE_HZ`] 0.4 s of each second, quiet the rest, for 60 s.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "the host's test tone, synthesised: a test's analysis in floating point, never the machine's"
+)]
+fn tones() -> Vec<i16> {
+    let rate = u64::from(MIC_HZ);
+    (0..60 * rate)
+        .map(|i| {
+            if i % rate < rate * 2 / 5 {
+                let t = i as f64 / rate as f64;
+                (TONE_LEVEL * (2.0 * core::f64::consts::PI * TONE_HZ * t).sin()) as i16
+            } else {
+                0
+            }
+        })
+        .collect()
+}
+
+/// The tone's amplitude in `x` at the mixer's rate (Goertzel).
+#[allow(
+    clippy::disallowed_methods,
+    reason = "the tone's level in the phone's sound: a test's analysis in floating point, never the machine's"
+)]
+fn tone_in(x: &[i16]) -> f64 {
+    let k = 2.0 * core::f64::consts::PI * TONE_HZ / RATE as f64;
+    let c = 2.0 * k.cos();
+    let (mut s1, mut s2) = (0.0f64, 0.0f64);
+    for &v in x {
+        let s0 = f64::from(v) + c * s1 - s2;
+        s2 = s1;
+        s1 = s0;
+    }
+    (s1 * s1 + s2 * s2 - c * s1 * s2).max(0.0).sqrt() / x.len() as f64
+}
+
+/// The voice recorder (the module's text).
+fn voice_recorder(c: &mut Checks) -> Result<(), Failed> {
+    let die = read_image(BUILD)?;
+    let (_, b) = ngfxe_catalogue::CATALOGUE
+        .build(BUILD)
+        .ok_or_else(|| fail("the first build is not registered"))?;
+    c.eq(
+        "the die the build pins",
+        Some(sha256_hex(&die).to_string().as_str()),
+        b.reference_die(),
+    )?;
+    let t0 = std::time::Instant::now();
+    let mut p = Phone::open_hearing("voice recorder", die, tones())?;
+    p.run_to(TIME_ASKED)?;
+    p.press("lsk", DATE_AFTER)?;
+    p.press("lsk", IDLE_AFTER)?;
+    p.walk(TO_RECORDER)?;
+    let before = p.mic_read();
+    p.press("select", RECORD)?;
+    let recorded = p.mic_read() - before;
+    let record_end = p.f.s.steps();
+    p.press("rsk", SAVED_AFTER)?;
+    p.press("select", 0)?;
+    let from = p.f.s.steps() + SECOND / 2;
+    p.run_to(from + TALK)?;
+    let at = |step: u64| ((step * RATE / SECOND) as usize).min(p.pcm.len());
+    let block = (RATE / 100) as usize;
+    // the tone's blocks in each second from the recording's start, for a look when the walk goes astray
+    let start = record_end - RECORD - HOLD;
+    let by_second: Vec<usize> = (start..from + TALK)
+        .step_by(SECOND as usize)
+        .map(|s| {
+            p.pcm[at(s)..at(s + SECOND)]
+                .chunks_exact(block)
+                .filter(|b| tone_in(b) > PLAYED_LEVEL)
+                .count()
+        })
+        .collect();
+    say(&format!(
+        "wd2_recorder: {} s of sound kept; the tone's blocks by second from step {start} ({}): {by_second:?}",
+        p.pcm.len() as u64 / RATE,
+        secs(start)
+    ));
+    let levels: Vec<f64> = p.pcm[at(from)..at(from + TALK)]
+        .chunks_exact(block)
+        .map(tone_in)
+        .collect();
+    let played = levels.iter().filter(|l| **l > PLAYED_LEVEL).count();
+    let loudest = levels.iter().copied().fold(0.0f64, f64::max);
+    say(&format!(
+        "wd2_recorder {BUILD}: the DSP read {recorded} microphone word(s) while the recorder recorded; the tone in the \
+         playback from step {from} ({}): {played} block(s) of 10 ms over {PLAYED_LEVEL:.0}, the loudest {loudest:.0}; \
+         {:.0} s of host time",
+        secs(from),
+        t0.elapsed().as_secs_f64()
+    ));
+    c.ok(
+        &format!("the DSP read the microphone while the recorder recorded ({recorded} word(s))"),
+        recorded > 0,
+    )?;
+    c.ok(
+        &format!("the recording plays the microphone's tone back, over {PLAYED_BLOCKS} blocks"),
+        played > PLAYED_BLOCKS,
+    )?;
+    Ok(())
+}
+
+fn main() {
+    let name = "wd2: the voice recorder -- the microphone's tone recorded and played back";
+    trial::run(vec![trial::on_die(name, BUILD, false, voice_recorder)]);
+}

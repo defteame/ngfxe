@@ -1,0 +1,267 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The phone's sound in LLE mode: the codec interface of the 2G body's UIF (`ngfxe_ip_upp::uif::codec::UifCodec`),
+//! whose frames carry the DSP's words to the power chip's converters, and the mixer the host hears
+//! (`ngfxe_part_audio::Audio`), which plays the clips they fill ([`Sound`]). The interface stands at the UPP's offsets
+//! and the DSP serves it as the UPP's does, so the model is the UPP's, run by the UPP node's rule. Addresses are
+//! 4.0421.4's.
+//!
+//! | Rule | Evidence |
+//! |---|---|
+//! | `HW_AudioInt` ([`wiring::UIF_CODEC`]) announces each frame | \[C:fw\] the DSP's vector 4 handler (`0x019EAC`) serves it and acknowledges its bit (`0x01A288`) |
+//! | five words a frame each way | \[C:fw\] the handler reads five of `UIFCTDB` (`0x019F28`) and writes five to `UIFCRDB` (`0x01A27C`); the program names no other register of the interface |
+//! | the MCU starts it: `UIFCRCR` ← `0x3C00` | \[C:fw\] the cellular software's `0x52A29DAC`, the one routine that names the register |
+//! | it runs while a converter of the power chip is powered | \[S\] the UPP's rule; C:run: as S60's first sound begins, `UIFCRCR` holds `0x3C00` and the power chip's second device `0x3440` at `0x15`, the sound's converter (bit 6) on (`ngfxe_pmic_uem::Uem::codec_control`) |
+//!
+//! The host hears what the DSP writes, whichever output the phone plays it on: the mixer models no routing, as on the
+//! UPP. Each frame's microphone word is the microphone's sample through the power chip's microphone path
+//! (`ngfxe_ip_upp::uif::codec::mic_word`), as in the UPP node's LLE mode. The microphone (`ngfxe_part_audio::Mic`) is a
+//! `--mic` file, the built-in "Test phrase" (no `--mic`, `crate::sounds`), the host's live sound or silence; with the
+//! path off, or with silence, the word is 0, as before the microphone was fitted (known-limitations row
+//! `ngfxe-node-wd2::codec`).
+
+use alloc::boxed::Box;
+use core::fmt;
+
+use ngfxe_emu_bus::{Fidelity, Rung};
+use ngfxe_emu_core::{Effects, ResultCode, lle};
+use ngfxe_ip_upp::uif::codec::{self, UifCodec};
+use ngfxe_part_audio::{Audio, Mic, SourceId};
+use ngfxe_pmic_uem::audio::{CODEC_ON, MIC_ON};
+
+use crate::wiring;
+
+/// The sound's known-limitations row.
+#[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
+const DEBT: &[Fidelity] = &[
+    // the UPP's codec interface by its node's rule: no routing to the phone's outputs; the microphone through the
+    // UPP's path model
+    Fidelity {
+        device: "codec",
+        rung: Rung::L1,
+        target: Rung::L2,
+    },
+];
+
+/// The codec interface and the mixer behind it.
+pub struct Sound {
+    /// UIF's codec interface, which answers its five registers in LLE mode (`owns`).
+    pub codec: UifCodec,
+    /// The mixer (boxed: no build frame holds it by value).
+    pub mixer: Box<Audio>,
+    /// The interface's source in the mixer, its only one (wiring).
+    source: SourceId,
+}
+
+/// Whether the codec interface answers UIF's register at `off`: its five, in LLE mode. Without it no DSP serves the
+/// frames, and UIF's latches answer them.
+#[must_use]
+pub(crate) const fn owns(off: u32) -> bool {
+    lle::DSP_LLE && codec::owns(off)
+}
+
+impl Sound {
+    /// The interface stopped and the mixer silent, on a node of `machine_hz` ticks a second.
+    ///
+    /// # Errors
+    ///
+    /// The mixer's: it refuses the clock or has no source left.
+    pub(crate) fn new(machine_hz: u64) -> Result<Sound, ResultCode> {
+        let mut mixer = Box::new(Audio::new(u32::try_from(machine_hz).unwrap_or(0))?);
+        let source = mixer.source("codec").ok_or(ResultCode::ErrNomem)?;
+        Ok(Sound {
+            codec: UifCodec::new(machine_hz),
+            mixer,
+            source,
+        })
+    }
+
+    /// The device phase's codec interface at node tick `now`, the power chip's converters at `control`
+    /// (`ngfxe_pmic_uem::Uem::codec_control`): each frame ended by then joins its clip, which goes to the mixer once
+    /// full, the microphone's next sample from `mic` goes in through the power chip's microphone path
+    /// (`ngfxe_ip_upp::uif::codec::mic_word`, silence while the path is off), and the frame raises its interrupt; then
+    /// the interface follows the converters.
+    pub(crate) fn tick(&mut self, now: u64, control: u16, mic: &Mic, fx: &mut Effects) {
+        while self.codec.due() <= now {
+            let at = self.codec.due();
+            let mut heard = [0i16];
+            if mic.is_live() {
+                mic.read_heard(at, 0, &mut heard);
+            } else {
+                mic.read(u32::try_from(self.codec.mic_sample()).unwrap_or(u32::MAX), &mut heard);
+            }
+            let word = codec::mic_word(heard[0], control);
+            if let Some(clip) = self.codec.end_frame(word) {
+                // a full queue refuses and counts the clip
+                let _ = self.mixer.pcm(self.source, at, codec::OUT_RATE_HZ, &clip);
+            }
+            fx.raise(wiring::UIF_CODEC);
+        }
+        self.codec
+            .set_paths(now, control & CODEC_ON != 0, control & MIC_ON != 0);
+    }
+
+    /// The running frame's end, in node ticks; never while the interface is stopped.
+    #[must_use]
+    pub(crate) fn due(&self) -> u64 {
+        self.codec.due()
+    }
+
+    /// The sound's report lines: the interface's, then the mixer's.
+    ///
+    /// # Errors
+    ///
+    /// The writer's.
+    pub(crate) fn report(&self, f: &mut impl fmt::Write) -> fmt::Result {
+        self.codec.report(f)?;
+        self.mixer.report(f)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use alloc::vec::Vec;
+
+    use ngfxe_emu_core::{
+        Access, AccessAttrs, AccessKind, AddrSpace, BusChange, Ctx, EffectSink, MasterId, NetId, Origin, Width,
+    };
+    use ngfxe_ip_upp::clock;
+    use ngfxe_ip_upp::uif::codec::{CRCR, CRDB, CTDB, FRAME_WORDS};
+
+    use super::*;
+    use crate::masters::{DSP, MCU};
+
+    /// A frame in node ticks: 125 µs.
+    const FRAME: u64 = 3_250;
+
+    /// The lines a drain raises, in order.
+    #[derive(Default)]
+    struct Raised(Vec<NetId>);
+
+    impl EffectSink for Raised {
+        fn raise(&mut self, net: NetId) {
+            self.0.push(net);
+        }
+        fn lower(&mut self, _: NetId) {}
+        fn bus_change(&mut self, _: BusChange) {}
+    }
+
+    /// The sound with its context, as the node's device phase runs it.
+    struct Rig {
+        s: Sound,
+        mic: Mic,
+        cx: Ctx,
+        raised: Raised,
+    }
+
+    impl Rig {
+        fn new() -> Rig {
+            Rig {
+                s: Sound::new(crate::TIME_BASE.step_hz()).expect("its clock"),
+                mic: Mic::default(),
+                cx: Ctx::new("t"),
+                raised: Raised::default(),
+            }
+        }
+
+        /// An access of `master`'s to the interface's register at `off`, at node tick `now`.
+        fn access(off: u32, kind: AccessKind, master: MasterId, now: u64) -> Access {
+            Access {
+                master,
+                space: AddrSpace::Io,
+                off,
+                width: Width::W16,
+                kind,
+                attrs: AccessAttrs::CPU,
+                origin: Origin::default(),
+                time: clock::time(now),
+            }
+        }
+
+        fn wr(&mut self, master: MasterId, off: u32, v: u16, now: u64) {
+            let a = Rig::access(off, AccessKind::Write, master, now);
+            self.s.codec.write(&a, u32::from(v), DSP);
+        }
+
+        fn rd(&mut self, off: u32, now: u64) -> u16 {
+            let a = Rig::access(off, AccessKind::Read, DSP, now);
+            self.s.codec.read(&a, DSP) as u16
+        }
+
+        fn tick(&mut self, now: u64, control: u16) {
+            self.s.tick(now, control, &self.mic, &mut self.cx.fx);
+            self.cx.drain(&mut self.raised);
+        }
+    }
+
+    /// The interface runs once the MCU has started it and the power chip powers the sound's converter; each frame
+    /// raises the DSP's source, and the words the DSP writes in it reach the mixer in clips of sixteen frames. It stops
+    /// with the converter.
+    #[test]
+    fn the_dsp_s_words_reach_the_mixer() {
+        let mut r = Rig::new();
+        r.wr(MCU, CRCR, 0x3C00, 10);
+        r.tick(10, 0);
+        assert_eq!(r.s.due(), u64::MAX, "started, no converter powered");
+        r.tick(100, CODEC_ON);
+        assert_eq!(r.s.due(), 100 + FRAME);
+        for n in 1..=codec::BATCH as u64 {
+            let end = 100 + n * FRAME;
+            for k in 0..FRAME_WORDS {
+                assert_eq!(r.rd(CTDB, end - 700 + k as u64), 0, "no microphone");
+            }
+            for _ in 0..FRAME_WORDS {
+                r.wr(DSP, CRDB, 1_000, end - 600);
+            }
+            r.tick(end - 1, CODEC_ON);
+            assert_eq!(r.raised.0.len() as u64, n - 1, "not before the frame's end");
+            r.tick(end, CODEC_ON);
+            assert_eq!(r.raised.0.len() as u64, n);
+        }
+        assert!(r.raised.0.iter().all(|&net| net == wiring::UIF_CODEC));
+        let c = r.s.mixer.source_counters(r.s.source).expect("its source");
+        assert_eq!((c.n_clips, c.n_late, c.n_dropped), (1, 0, 0));
+        // heard at their level, but for the two samples the filters rise in
+        let mut heard = Vec::new();
+        r.s.mixer.render(100 + 40 * FRAME, |b| heard.extend_from_slice(b));
+        assert_eq!(heard.iter().filter(|&&x| x == 1_000).count(), codec::CLIP - 2);
+        r.tick(100 + 17 * FRAME, 0);
+        assert_eq!((r.s.due(), r.raised.0.len()), (u64::MAX, 17), "the converter off");
+    }
+
+    /// The microphone's sample reaches the DSP through the power chip's microphone path: each frame's five words are the
+    /// sample through its input and gains while the path is on, and silence once it is off.
+    #[test]
+    fn the_microphone_reaches_the_dsp_through_its_path() {
+        let mut r = Rig::new();
+        r.mic
+            .load(&[10_000; 8_000], ngfxe_part_audio::MIC_RATE)
+            .expect("a mono PCM");
+        // the internal microphone (MicSel 3) at its first amplifier's 20 dB, its converter and the sound's on
+        let on = CODEC_ON | MIC_ON | 0x0C00;
+        let want = codec::mic_word(10_000, on);
+        assert_ne!(want, 0);
+        r.wr(MCU, CRCR, 0x3C00, 10);
+        r.tick(100, on);
+        for n in 1..=4u64 {
+            let end = 100 + n * FRAME;
+            r.tick(end, on);
+            for k in 0..FRAME_WORDS {
+                assert_eq!(r.rd(CTDB, end + 10 + k as u64), want, "frame {n}'s word {k}");
+            }
+        }
+        // the microphone's path off, the sound's on: the frames run on, their words silence
+        let end = 100 + 5 * FRAME;
+        r.tick(end, CODEC_ON);
+        for k in 0..FRAME_WORDS {
+            assert_eq!(r.rd(CTDB, end + 10 + k as u64), 0, "the path off");
+        }
+    }
+
+    /// The interface's five registers are its own in LLE mode; the keyboard's and the CBUS master's are UIF's.
+    #[test]
+    fn the_interface_owns_its_five_registers() {
+        let owned: Vec<u32> = (0..0x42).step_by(2).filter(|&off| owns(off)).collect();
+        assert_eq!(owned, [0x36, 0x38, 0x3A, 0x3C, 0x3E]);
+    }
+}

@@ -13,6 +13,8 @@ const INDEXES: &[&[&ContentCaps]] = &[
     ngfxe_products_upp::content::CAPS,
     #[cfg(feature = "tiku")]
     ngfxe_products_tiku::content::CAPS,
+    #[cfg(feature = "wd2")]
+    ngfxe_products_wd2::content::CAPS,
 ];
 
 /// Every registered build's caps, in the catalogue's order.

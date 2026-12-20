@@ -243,9 +243,9 @@ impl Row {
     }
 }
 
-/// Every step of every tier, in order. The feature rows ([`Run::Feature`], run alone by
-/// `check-features`) hold three invariants: cargo unifies features across a build, so a feature only adds; a family is
-/// a build feature that selects crates, never behaviour (the family-feature rule), so with a family off the workspace
+/// Every step of every tier, in order. The feature rows ([`Run::Feature`], run alone by `check-features` but for the
+/// long tier's) hold three invariants: cargo unifies features across a build, so a feature only adds; a family is a
+/// build feature that selects crates, never behaviour (the family-feature rule), so with a family off the workspace
 /// still builds and refuses its boards in words; and a package's own targets build with the features they name.
 pub(super) static STEPS: &[Row] = &[
     // ---- the fast tier ----------------------------------------------------------------------------------------
@@ -429,6 +429,197 @@ pub(super) static STEPS: &[Row] = &[
             ],
             "a built-in skin package of the tiku family does not fit its products' boards, or a tiku product's default \
              is not a built-in picture look offered on every board of it",
+        ),
+    ),
+    // the wd2 family is in no default bundle either: the assembly's own tests with its board registered (its machine
+    // built, on blank media too, and its DSP slot offered)
+    Row::new(
+        "features-assembly-with-wd2",
+        "check-features: the assembly's own tests with the wd2 family",
+        In::Fast,
+        Run::Feature(
+            &[
+                "test",
+                "-p",
+                "ngfxe-assembly",
+                "--features",
+                "wd2",
+                "--test",
+                "boards_assemble",
+                "--test",
+                "capabilities",
+                "--test",
+                "dsp_offer",
+                "--lib",
+                "--locked",
+            ],
+            "the assembly's own tests fail with the wd2 family on (its feature wd2): its board's node, its machine \
+             built or built on blank media, or its DSP slot's offer",
+        ),
+    ),
+    // nor does anything else test the factory with it: the WD2 bring-up lay's module and the procedure table with its
+    // row
+    Row::new(
+        "features-factory-with-wd2",
+        "check-features: the factory's own tests with the wd2 family",
+        In::Fast,
+        Run::Feature(
+            &["test", "-p", "ngfxe-emu-factory", "--features", "wd2", "--lib", "--locked"],
+            "the factory's own tests fail with the wd2 family on (its feature wd2): the WD2 bring-up lay's module, or \
+             the procedure table with its row",
+        ),
+    ),
+    // the wd2 family's factory trial, its synthetic pair (the 7610's legs, ignored, are the default tier's)
+    Row::new(
+        "features-wd2-trials",
+        "check-features: the wd2 family's factory trial, its leg with no firmware",
+        In::Fast,
+        Run::Feature(
+            &["test", "-p", "ngfxe-tests", "--features", "wd2", "--test", "wd2_factory", "--locked"],
+            "the wd2 family's factory trial does not build, or its synthetic pair is not laid and held to both of \
+             Nokia's ROM digests",
+        ),
+    ),
+    // nor does anything else test the session with it: its WD2 opener's own tests
+    Row::new(
+        "features-session-with-wd2",
+        "check-features: the session's own tests with the wd2 family",
+        In::Fast,
+        Run::Feature(
+            &["test", "-p", "ngfxe-emu-session", "--features", "wd2", "--lib", "--locked"],
+            "the session's own tests fail with the wd2 family on (its feature wd2): its WD2 opener does not read a \
+             core, an installer's pair or a die by its ROM, or does not lay its board's boot slot",
+        ),
+    ),
+    // the wd2 family's opener trial, its synthetic legs (the 7610's legs, ignored, are the default tier's)
+    Row::new(
+        "features-wd2-identify-trial",
+        "check-features: the wd2 family's opener trial, its legs with no firmware",
+        In::Fast,
+        Run::Feature(
+            &["test", "-p", "ngfxe-tests", "--features", "wd2", "--test", "wd2_identify", "--locked"],
+            "the wd2 family's opener trial does not build, or a synthetic core, its pair, their installer or their \
+             die is not named by its ROM on the family's first board, or a run on the die does not open its machine, \
+             or a package of versions no build registers is not offered by its own cores",
+        ),
+    ),
+    // another profile's xtask: the running program's own file is in use
+    Row::new(
+        "features-model-names-with-wd2",
+        "check-features: check-no-model-names with the wd2 family",
+        In::Fast,
+        Run::Feature(
+            &[
+                "run",
+                "--profile",
+                "firmware",
+                "-p",
+                "xtask",
+                "--features",
+                "wd2",
+                "--locked",
+                "--",
+                "check-no-model-names",
+            ],
+            "a model name the wd2 family's products add reaches shared code",
+        ),
+    ),
+    Row::new(
+        "features-chip-names-with-wd2",
+        "check-features: check-no-chip-names with the wd2 family",
+        In::Fast,
+        Run::Feature(
+            &[
+                "run",
+                "--profile",
+                "firmware",
+                "-p",
+                "xtask",
+                "--features",
+                "wd2",
+                "--locked",
+                "--",
+                "check-no-chip-names",
+            ],
+            "a chip name the wd2 family's products add reaches shared code",
+        ),
+    ),
+    // the catalogue's readers with the wd2 family registered. Left out: the crate's own tests, which hold every board
+    // but the 6230's to the UPP's flash base; `sketches`, whose WD2 board is refused in other words once its line has a
+    // node crate; and `add_a_phone` and `dsp`, which hold every board but the 6230's to the UPP's landmark set and its
+    // one `upp.dsp` slot
+    Row::new(
+        "features-catalogue-with-wd2",
+        "check-features: the catalogue's readers with the wd2 family",
+        In::Fast,
+        Run::Feature(
+            &[
+                "test",
+                "-p",
+                "ngfxe-catalogue",
+                "--features",
+                "wd2",
+                "--test",
+                "abilities",
+                "--test",
+                "connectors",
+                "--test",
+                "content_caps",
+                "--test",
+                "descriptors",
+                "--test",
+                "held",
+                "--test",
+                "ids",
+                "--test",
+                "lights",
+                "--test",
+                "machine_digest",
+                "--test",
+                "product_catalog",
+                "--test",
+                "profile",
+                "--test",
+                "radio",
+                "--test",
+                "reference_boards",
+                "--test",
+                "reference_list",
+                "--test",
+                "rules",
+                "--test",
+                "support_table",
+                "--test",
+                "tiku",
+                "--test",
+                "toy_family",
+                "--test",
+                "wd2",
+                "--locked",
+            ],
+            "the catalogue's readers fail with the wd2 family registered (its feature wd2): a fact without evidence, \
+             an id or version off its form's grammar, a board's digest, its catalog folder or a reference board moved",
+        ),
+    ),
+    // the wd2 family's code under clippy: what its feature turns on in each crate that has it, the trials among them
+    Row::new(
+        "features-wd2-clippy",
+        "check-features: clippy with the wd2 family",
+        In::Fast,
+        Run::Feature(
+            &[
+                "clippy",
+                "--workspace",
+                "--features",
+                "ngfxe-assembly/wd2,ngfxe-catalogue/wd2,ngfxe-cli/wd2,ngfxe-emu-factory/wd2,ngfxe-emu-session/wd2,\
+                 ngfxe-tests/wd2,ngfxe-web-factory/wd2,xtask/wd2",
+                "--all-targets",
+                "--locked",
+                "--",
+                "-D",
+                "warnings",
+            ],
+            "the code the wd2 family's feature turns on fails clippy -D warnings",
         ),
     ),
     // the desktop programs alone, with the features the clippy step unified (its artefacts reused)
@@ -743,6 +934,199 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("tiku"),
+    Row::new(
+        "features-wd2-alone",
+        "check-features: the wd2 family's bundle alone",
+        In::Default,
+        Run::Feature(
+            &[
+                "check",
+                "-p",
+                "ngfxe-assembly",
+                "--no-default-features",
+                "--features",
+                "wd2",
+                "--all-targets",
+                "--locked",
+            ],
+            "ngfxe-assembly does not build with the wd2 family's bundle alone (--no-default-features --features wd2)",
+        ),
+    )
+    .of("wd2"),
+    // the wd2 family's factory trial with the 7610's legs: its first build laid and held to both of Nokia's ROM
+    // digests, then booted for its factory state and its first boot, each step held to the phone's own answer (the
+    // factory set, the start-up reason and the receive tuning written and read back, the C: drive formatted, the
+    // phone's own write of the reason read back, the power-offs), its die made once and kept in the die cache
+    // (NGFXE_CACHE) and started again, keeping its C: drive; its installer's table offering its reference variant
+    // (needs NGFXE_FIRMWARES; each leg skips, and says so, without it)
+    Row::new(
+        "features-wd2-factory",
+        "check-features: the wd2 family's factory trials",
+        In::Default,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "wd2",
+                "--test",
+                "wd2_factory",
+                "--locked",
+                "--",
+                "--include-ignored",
+            ],
+            "the wd2 family's first build no longer lays a die both of Nokia's ROM digests match over, its factory \
+             state's steps are no longer answered by the phone as recorded (the factory set, the start-up reason and \
+             the receive tuning written and read back, the power-off), its first boot no longer finds the reason and \
+             formats its C: drive by the phone's own code as recorded or no longer writes its own reason (100) once \
+             its factory settings are restored, its die is no longer the one its build pins, the die started again no \
+             longer mounts and keeps its C: drive (no block erased) with the screen recorded, or its installer's \
+             table no longer offers its reference variant",
+        ),
+    )
+    .of("wd2"),
+    // the wd2 family's opener trial with the 7610's legs: its first build's installer, its core alone and the die the
+    // factory lays, each named by its ROM (RH-51 and 4.0421.4, the boot map's 17 rows, the files over both dies, every
+    // SoC row with its evidence), and two later packages known by their cores (needs NGFXE_FIRMWARES; each leg skips,
+    // and says so, without it)
+    Row::new(
+        "features-wd2-identify",
+        "check-features: the wd2 family's opener trials",
+        In::Default,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "wd2",
+                "--test",
+                "wd2_identify",
+                "--locked",
+                "--",
+                "--include-ignored",
+            ],
+            "the wd2 family's first build's installer, core or die is no longer named by its ROM (its identity, the \
+             boot memory map's rows, the ROM's files over both dies, its SoC table's evidence), or a run on its die \
+             does not open its machine, or a later version's package is no longer known by its cores",
+        ),
+    )
+    .of("wd2"),
+    // the wd2 family's boot code trials: that build's boot code from reset past its MMU on to its power-on check's CBUS
+    // transfer, on the architecture core alone, its NOR dies on the NOR model, at virtual addresses on its own tables
+    // once the MMU is on, in step with the ARM reference where NGFXE_ARM_REF names it; and each part of its NOR parts
+    // list identified by its own code (needs NGFXE_FIRMWARES; each skips, and says so, without it)
+    Row::new(
+        "features-wd2-mcu-boot",
+        "check-features: the wd2 family's boot code on the core",
+        In::Default,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "wd2",
+                "--test",
+                "wd2_mcu_boot",
+                "--locked",
+                "--",
+                "--include-ignored",
+            ],
+            "the wd2 family's first build's boot code no longer runs past the write that turns its MMU on to its \
+             power-on check's CBUS transfer, on the core alone (its register accesses, its NOR dies identified and \
+             timed, the SDRAM probe, the PLL, the page directory, the MMU's walks and the coprocessor operations at \
+             virtual addresses), steps apart from the ARM reference, or a part of its NOR parts list is no longer \
+             identified as the NOR model answers it",
+        ),
+    )
+    .of("wd2"),
+    // the wd2 family's node trials: that build's boot code from reset past its MMU on, its power-on check and its ROM
+    // digests to its hand-off to the kernel, on its node (its models' register writes, the NOR dies, the PLL, the
+    // display port, the memory controller against the unit's, the page directory, the MMU's walks at virtual addresses,
+    // the power chip's CBUS transfers, Timer0's interrupt, the boot's own MD5), then the kernel's start to its first
+    // thread switch (its exec calls, interrupts and FIQs, its scheduler's current-thread word, its tick's timer, what
+    // it and the cellular software touched), in step with the ARM reference where NGFXE_ARM_REF names it (one
+    // difference declared, a Thumb BX PC at a halfword address); the cellular software's start-up self-tests by its own
+    // table and results (the nine it runs at power-up passed on the board's nets, its MTC's state not the fatal
+    // path's); its DSP in LLE mode from its release to its idle (its
+    // reset handler's copies, its main, its first MDI record) and on past the cellular software's wait for it with no
+    // stop (its router, its MTC and the variant's state by peeks, the DSP's start report in the MDI's transcript, the ISA
+    // tap's first frames), the trace window's messages on the way (the kernel's debug text, the cellular software's by
+    // port), its tables against a unit's live ones where NGFXE_WD2_KMEM names them; a session on its procedure's lay
+    // running its budget with no stop, its events carrying the same messages (the accessory server finding nothing
+    // plugged in), the same self-tests' results, its screen the panel's (the display driver's transfers by the DMA,
+    // each completion served, every command the panel's or declared, the frame equal to S60's frame buffer); its FBUS
+    // cable reaching the cellular software (the phone's broadcast, the PERM server's answer to a read of the start-up
+    // reason, the phone's own power-off ending the run); its keys reaching the keyboard driver as it scans them (none
+    // held at rest, a key of each wire held as its position and scan code, then let go); and the on-chip ROM's entry
+    // table as its cellular software holds it, the node's declared stand-ins in it (needs NGFXE_FIRMWARES; each skips,
+    // and says so, without it)
+    Row::new(
+        "features-wd2-boot",
+        "check-features: the wd2 family's boot code on its node",
+        In::Default,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "wd2",
+                "--test",
+                "wd2_boot",
+                "--locked",
+                "--",
+                "--include-ignored",
+            ],
+            "the wd2 family's first build's boot code no longer runs from reset through its power-on check and its \
+             ROM digests to its hand-off to the kernel, through the kernel's start to its first thread switch and on \
+             past the cellular software's wait for its DSP, on its node (its register writes and their values, its NOR \
+             dies identified, the PLL locked, the display port, the page directory, the MMU's walks at virtual \
+             addresses, the power chip's transfers, Timer0's interrupt, both digests on the boot's own MD5, the \
+             kernel's exec calls, interrupts and FIQs, its current-thread word, its tick, what it touched, the trace \
+             window's messages, the DSP start's copies; the cellular software's start-up self-tests, which no longer \
+             all pass by its own results, or its MTC's start-up state; the DSP's release, its copies, main, the \
+             interrupts it takes and its idle, its start report and the mail both ways in the MDI's transcript, the \
+             cellular software's state past its wait, the ISA tap's first frames), steps \
+             apart from the ARM reference, its tables no longer count against the unit's as recorded, a session on its \
+             procedure's lay no longer runs its budget with no stop, its accessory server finds something plugged in, \
+             its self-tests no longer pass, or its panel no longer shows S60's frame buffer (the display driver's \
+             transfers and their completions, the panel's commands, the screen's digest), its FBUS cable no longer \
+             reaches the PERM server or the phone's own power-off no longer ends the run as recorded, its keys no \
+             longer reach the keyboard driver as it scans them (none held at rest, a key of each wire held and let \
+             go), or the on-chip ROM's entry table or the node's stand-ins in it are no longer the ones recorded",
+        ),
+    )
+    .of("wd2"),
+    // the tools' WD2 trials on that build's package: its core and variant laid and held to both of Nokia's ROM digests,
+    // its listing pairing the variant with the core, the core's ROM read over die 1; the ISA boundary its image's tables
+    // name, on that pair and on the last core's with its variant; the DSP program the core carries, read by its own
+    // reset handler, on that core, the last and the China core (needs NGFXE_FIRMWARES; each skips, and says so,
+    // without it)
+    Row::new(
+        "fw-wd2-trials",
+        "the tools' WD2 firmware trials",
+        In::Default,
+        Run::Trial(Trial {
+            package: "ngfxe-fw-facade",
+            tests: &["wd2"],
+            args: &["--ignored"],
+            threads: Threads::Own,
+            envs: &[],
+            harness: Harness::Libtest,
+            needs: Needs::Nothing,
+        }),
+    ),
     // the app driver's tests and examples as `cargo test -p` builds them: the workspace's run turns its `native` on
     // through the desktop, so a target that needs a feature it does not name builds only there
     Row::new(
@@ -1770,6 +2154,133 @@ pub(super) static STEPS: &[Row] = &[
             needs: Needs::Nothing,
         }),
     ).on_builds("upp"),
+    // the wd2 family's DSP past its band scans with no network on the air, the first build's die started again with no
+    // SIM card in and with one: four of its software's 32 s looks at it since the first scan, and a question whether it
+    // is alive answered, past 6 G steps (needs the die in NGFXE_CACHE, which features-wd2-factory makes; it skips, and
+    // says so, without it)
+    Row::new(
+        "features-wd2-liveness",
+        "the wd2 family's DSP past its band scans with no network on the air (wd2_liveness)",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "wd2",
+                "--test",
+                "wd2_liveness",
+                "--locked",
+            ],
+            "the wd2 family's DSP no longer answers its software past a band scan with no network on the air: a scan \
+             not reported or a channel found in the noise, a question whether it is alive not answered, the chip reset",
+        ),
+    )
+    .of("wd2"),
+    // the wd2 family on the built-in network, the first build's die started again with the built-in SIM card in and the
+    // default cell: its location update accepted, its access bursts heard, every block of its own taken good, the burst
+    // coder's fire code both ways (needs the die in NGFXE_CACHE, which features-wd2-factory makes; it skips, and says
+    // so, without it)
+    Row::new(
+        "features-wd2-network",
+        "the wd2 family registers on the built-in network (wd2_network)",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "wd2",
+                "--test",
+                "wd2_network",
+                "--locked",
+            ],
+            "the wd2 family no longer registers on the built-in network: its location update not accepted, its access \
+             bursts unheard, a block of its own failing its check, or a block the burst coder refused",
+        ),
+    )
+    .of("wd2"),
+    // the wd2 family's memory card, the first build's die started again with a blank card in its slot: its driver powers
+    // and starts the card and reads its first sector through the DMA, writing nothing (needs the die in NGFXE_CACHE, which
+    // features-wd2-factory makes; it skips, and says so, without it)
+    Row::new(
+        "features-wd2-card",
+        "the wd2 family starts a memory card and reads it (wd2_card)",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "wd2",
+                "--test",
+                "wd2_card",
+                "--locked",
+            ],
+            "the wd2 family no longer starts its memory card: the card not started by its driver, no sector read \
+             through the DMA, a sector written to a blank card, or the run stopped",
+        ),
+    )
+    .of("wd2"),
+    // the wd2 family's microphone, the first build's die started again with a tone in the microphone: the voice recorder
+    // records it and plays it back (needs the die in NGFXE_CACHE, which features-wd2-factory makes; it skips, and says
+    // so, without it)
+    Row::new(
+        "features-wd2-recorder",
+        "the wd2 family's voice recorder records the microphone and plays it back (wd2_recorder)",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "wd2",
+                "--test",
+                "wd2_recorder",
+                "--locked",
+            ],
+            "the wd2 family's microphone is no longer recorded: the DSP read no microphone word while the recorder \
+             recorded, the playback did not carry the tone, or the run stopped",
+        ),
+    )
+    .of("wd2"),
+    // the wd2 family's camera, the first build's die started again with the module seeing the test card: Camera's
+    // viewfinder shows it and a picture taken stands (needs the die in NGFXE_CACHE, which features-wd2-factory makes;
+    // it skips, and says so, without it)
+    Row::new(
+        "features-wd2-camera",
+        "the wd2 family's camera shows its viewfinder and takes a picture (wd2_camera)",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "wd2",
+                "--test",
+                "wd2_camera",
+                "--locked",
+            ],
+            "the wd2 family's camera no longer shows its picture: no picture came in at the camera port, the \
+             viewfinder or the picture taken does not show the test card's bars, or the run stopped",
+        ),
+    )
+    .of("wd2"),
     // the decoder built for AVX2 and for wasm's simd128 (two builds of their own): every decoding equal to the native
     // one
     Row::new(

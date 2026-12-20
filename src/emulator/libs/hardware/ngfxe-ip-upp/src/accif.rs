@@ -520,6 +520,10 @@ pub struct Accif {
     /// The DSP's side (`None` in HLE mode); its state is the [`LLE_SECTION`] section.
     #[skip(wiring)]
     pub lle: Option<LlePart<AccifLle>>,
+    /// Nothing is fitted on the third port, so nothing ever waits to be sent on it: `LSSR` reads [`LS_TXNONE`] set
+    /// ([`Accif::set_lport_idle`]). Wiring, never state.
+    #[skip(wiring)]
+    lport_idle: bool,
 }
 
 /// The block's section leaf (`upp.accif` on the UPP node).
@@ -626,6 +630,7 @@ impl Accif {
             },
             nets: cfg.nets,
             lle: None,
+            lport_idle: false,
         };
         a.reset_state();
         a
@@ -637,6 +642,20 @@ impl Accif {
         let mut a = Accif::new(cfg);
         a.lle = ngfxe_emu_core::lle::part(AccifLle::new(dsp));
         a
+    }
+
+    /// Declares the third port empty: no chip on it, so nothing waits to be sent and `LSSR` reads [`LS_TXNONE`] set;
+    /// the port's bytes go nowhere. The node calls it before the first step on a board with no part on the port. The
+    /// block keeps the bit as written unless told: no section changes.
+    pub const fn set_lport_idle(&mut self, on: bool) {
+        self.lport_idle = on;
+    }
+
+    /// `LSSR` as read: its cell, with [`LS_TXNONE`] set where the third port is empty.
+    #[must_use]
+    pub const fn lssr(&self) -> u16 {
+        let v = self.reg[(LSSR >> 1) as usize];
+        if self.lport_idle { v | LS_TXNONE } else { v }
     }
 
     /// The DSP side's report line (LLE mode); nothing in HLE mode.
@@ -798,6 +817,7 @@ impl Device for Accif {
             }
             RBRXCR => (self.ir.rx_wp << 4) | self.ir.rx_rp,
             RBTXCR => (self.ir.tx_wp << 4) | self.ir.tx_rp,
+            LSSR => u32::from(self.lssr()),
             _ if off < SPAN => u32::from(self.reg[(off >> 1) as usize]),
             _ => 0,
         })
@@ -842,6 +862,9 @@ pub const LTXR: u32 = 0x6E;
 pub const LRXR: u32 = 0x70;
 /// ACCIFLSSR (a pair with LSCR).
 pub const LSSR: u32 = 0x72;
+/// LSSR bit 7: nothing waits to be sent, as FSSR's bit 7 is the F-UART's \[D: the same pair's layout, the register
+/// tool's names\]; read set on a block whose node fits nothing on the third port ([`Accif::set_lport_idle`]).
+pub const LS_TXNONE: u16 = 0x0080;
 /// ACCIFLSCR.
 pub const LSCR: u32 = 0x74;
 /// ACCIFLBRSR: its divisor.

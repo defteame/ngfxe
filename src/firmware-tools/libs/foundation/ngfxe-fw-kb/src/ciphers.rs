@@ -70,6 +70,9 @@ pub enum Oracle {
     /// TIKU/WD2: the reset entry the header names (`+0x1E0`), when it lies in the cipher window, decrypts to an
     /// always-condition ARM instruction.
     EntryArm,
+    /// WD2: Nokia's ROM digests (the table at `0x8F00`: the MD5 of each range the boot checks) match the core as the CPU
+    /// reads it, the window deciphered; the core's entry covers the window, so a match proves the key.
+    RomDigest,
 }
 
 impl Oracle {
@@ -86,6 +89,7 @@ impl Oracle {
             Oracle::RoundTrip => "RoundTrip",
             Oracle::WindowSum => "WindowSum",
             Oracle::EntryArm => "EntryArm",
+            Oracle::RomDigest => "RomDigest",
         }
     }
 }
@@ -202,14 +206,17 @@ pub const CIPHER_PROFILES: &[ProfileRow] = &[
             // the ISA window [0xA000, end) that the 0x174 descriptor names on the measured WD2 cores
             crypt_start: 0xA000,
             // no checksum is stored for the window: the statistical mode (measured: equal to the most likely key on 96
-            // of 96 core windows), so the outcome is Partial, never Supported
+            // of 96 core windows), then the user's key
             key_sources: &[KeySource::Statistical, KeySource::User],
-            oracles: &[Oracle::EntryArm, Oracle::RoundTrip],
+            // Nokia's ROM digests at 0x8F00 first: the core's entry covers the window, so its match proves the key
+            // (Supported); a core without a table stays Partial
+            oracles: &[Oracle::RomDigest, Oracle::EntryArm, Oracle::RoundTrip],
             status: ProfileStatus::Verified,
         },
         anchor_value: None,
-        src: "measured: 96 of 96 distinct core windows of 7 image lines decrypt; prior:work: the TIKU/WD2 cipher's \
-              WD2 window",
+        src: "measured: 96 of 96 distinct core windows of 7 image lines decrypt; the ROM digests at 0x8F00 match the \
+              decrypted core on 110 of the library's 124 distinct WD2 cores, every one but the 7650's, which hold no \
+              table; prior:work: the TIKU/WD2 cipher's WD2 window",
     },
 ];
 

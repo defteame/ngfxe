@@ -38,6 +38,16 @@ pub(super) fn keys(board: &'static Board, node: &'static Node) -> Result<Vec<(u1
                         ));
                     }
                 },
+                KeyWire::PinMatrix { bank, line, row } => {
+                    return Err(missing(
+                        "the keys",
+                        format!(
+                            "key '{}' joins a pin of the die (bank {bank}, line {line}) to keypad row {row}: a matrix \
+                             column on a pin, which the UPP node's keypad does not scan",
+                            name(key)
+                        ),
+                    ));
+                }
                 KeyWire::Line { port, bit } if port < 2 && bit < 8 => KeyLine::Line { port, bit },
                 KeyWire::Line { port, bit } => {
                     return Err(missing(

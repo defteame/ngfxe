@@ -10,7 +10,8 @@
 //!   ([`Set::members`]).
 //! - A main image (a Phoenix container of an MCU role) is decrypted in memory, never written, by the factory's
 //!   operation ([`crate::decrypt::decrypt_file`], its stored checksum closing); its plaintext's digest is the build's
-//!   key, and the identity it states is read ([`MainImage`]).
+//!   key, and the identity it states is read ([`MainImage`]): a WD2 core's is its ROM's, past the window its key covers
+//!   ([`wd2::identity`]).
 //! - A language pack (a PPM container whose window carries a banner) states its product, version, letter and languages
 //!   ([`LanguagePack`]). A content package (a UCP container) and a content image state nothing of what they are for: a
 //!   caller matches them by the name the package's templates give them. A pack its build keeps enciphered is read with
@@ -36,11 +37,12 @@ use ngfxe_fmt_ppm::ids::{PPM_WINDOW, PPM_WINDOW_LE};
 use ngfxe_fmt_ppm::model::Ppm;
 use ngfxe_fw_core::ctx::DefaultCtx;
 use ngfxe_fw_core::{Error, FormatId, Limits, NodeId};
+use ngfxe_fw_mcu::ident::FwIdent;
 
-use crate::decrypt::DataCipher;
+use crate::decrypt::{DataCipher, DecryptOpts, checksum_closes, decrypt_file};
 use crate::package::{last_segment, transport};
 use crate::phoenix::FlashFile;
-use crate::{Config, HostServices, Session};
+use crate::{Config, HostServices, Session, wd2};
 
 /// How deep the walk descends (format descents and directories).
 const MAX_DEPTH: usize = 10;
@@ -62,6 +64,31 @@ pub struct MainImage {
     pub product: Option<String>,
     /// Why there is no key.
     pub why: Option<String>,
+}
+
+impl MainImage {
+    /// The facts of an image whose plaintext is `plain`, its checksum closed, and which states `identity`.
+    fn of(plain: &[u8], identity: Option<FwIdent>) -> MainImage {
+        MainImage {
+            key: Some(ngfxe_digest::Hex(&ngfxe_digest::sha256(plain)).to_string()),
+            version: identity.as_ref().and_then(|id| version_of(&id.version)),
+            product: identity.map(|id| id.product),
+            why: None,
+        }
+    }
+
+    /// An image with no key: decrypting it refused (`refusal`), or its checksum does not close.
+    fn unread(refusal: Option<&Error>) -> MainImage {
+        MainImage {
+            key: None,
+            version: None,
+            product: None,
+            why: Some(refusal.map_or_else(
+                || "decrypted, but its checksum does not close".to_owned(),
+                |e| format!("it does not decrypt: {e}"),
+            )),
+        }
+    }
 }
 
 /// A language pack's facts: its banner's and its header's.
@@ -209,29 +236,29 @@ fn phoenix(bytes: Vec<u8>, format: FormatId, limits: &Limits) -> Flash {
 
 /// A main image's facts, decrypted in memory, its checksum closing; and what its build's data files are read with.
 fn main_image(c: &FlashFile) -> (MainImage, Option<DataCipher>) {
-    let none = |why: String| MainImage {
-        key: None,
-        version: None,
-        product: None,
-        why: Some(why),
-    };
-    match crate::decrypt::decrypt_file(c, &crate::decrypt::DecryptOpts::default()) {
-        Ok(dec) if crate::decrypt::checksum_closes(&dec.report) => {
-            let facts = ngfxe_fw_mcu::image_facts(&dec.plain);
-            let (version, product) = match facts.identity {
-                Ok(id) => (version_of(&id.version), Some(id.product)),
-                Err(_) => (None, None),
-            };
-            let image = MainImage {
-                key: Some(ngfxe_digest::Hex(&ngfxe_digest::sha256(&dec.plain)).to_string()),
-                version,
-                product,
-                why: None,
-            };
-            (image, dec.data_cipher())
+    if c.model.role == FlashContent::McuWd2 {
+        return (wd2_core(c), None);
+    }
+    match decrypt_file(c, &DecryptOpts::default()) {
+        Ok(dec) if checksum_closes(&dec.report) => {
+            let identity = ngfxe_fw_mcu::image_facts(&dec.plain).identity.ok();
+            (MainImage::of(&dec.plain, identity), dec.data_cipher())
         }
-        Ok(_) => (none("decrypted, but its checksum does not close".to_owned()), None),
-        Err(e) => (none(format!("it does not decrypt: {e}")), None),
+        Ok(_) => (MainImage::unread(None), None),
+        Err(e) => (MainImage::unread(Some(&e)), None),
+    }
+}
+
+/// A WD2 core's facts, as [`main_image`]'s: laid alone, so that its whole ROM is read, and named by the version file in
+/// it ([`wd2::identity`]).
+fn wd2_core(c: &FlashFile) -> MainImage {
+    match wd2::lay(c, None, &DecryptOpts::default()) {
+        Ok(laid) if checksum_closes(&laid.report) => {
+            let drive = wd2::drive(&*laid.flash).ok().flatten();
+            MainImage::of(&laid.plain, drive.and_then(|d| wd2::identity(&d).ok()))
+        }
+        Ok(_) => MainImage::unread(None),
+        Err(e) => MainImage::unread(Some(&e)),
     }
 }
 
@@ -392,6 +419,7 @@ mod tests {
     use ngfxe_testkit::synth::die::{MCU_AREAS, PPM_AREAS, WINDOW_BASE, mcu, ppm};
     use ngfxe_testkit::synth::phoenix::{container, records_from_image, typical_mcu_tokens};
     use ngfxe_testkit::synth::ppm::{FmanEntry, WindowSpec, window as ucp_window};
+    use ngfxe_testkit::synth::wd2 as wd2_syn;
     use ngfxe_testkit::synth::{crypt, mcu::BASE, zip};
 
     use super::*;
@@ -514,5 +542,37 @@ mod tests {
         };
         assert_eq!(m.key, None);
         assert!(m.why.is_some(), "{m:?}");
+    }
+
+    /// A WD2 core's key is its window's plaintext's, as decrypting gives it; its phone and its version are its ROM's
+    /// version file's, past that window: a China build's mark among them. A variant alone is no main image that
+    /// decrypts.
+    #[test]
+    fn a_wd2_core_is_named_by_its_rom_s_version_file() {
+        let c = wd2_syn::core_named(0x7D03, &["V 1.0001.1ch", "01-02-09", "XW-01", "(c)NMP"]);
+        let v = wd2_syn::variant(&c, 0x26, "26", &[1]);
+        let core = FlashFile::parse(c.file.clone(), &Limits::default()).unwrap();
+        let plain = decrypt_file(&core, &DecryptOpts::default()).unwrap().plain;
+        let set = Set::open(vec![("core".to_owned(), c.file), ("variant".to_owned(), v.file)]).unwrap();
+        let mains: Vec<&MainImage> = set
+            .members
+            .iter()
+            .filter_map(|m| match &m.what {
+                What::MainImage(i) => Some(i),
+                _ => None,
+            })
+            .collect();
+        let [core, variant] = mains[..] else {
+            unreachable!("two WD2 flash files: {:?}", set.members)
+        };
+        assert_eq!(
+            (core.version.as_deref(), core.product.as_deref(), core.why.as_deref()),
+            (Some("1.0001.1ch"), Some("XW-01"), None)
+        );
+        assert_eq!(
+            core.key,
+            Some(ngfxe_digest::Hex(&ngfxe_digest::sha256(&plain)).to_string())
+        );
+        assert!(variant.key.is_none() && variant.why.is_some(), "{variant:?}");
     }
 }

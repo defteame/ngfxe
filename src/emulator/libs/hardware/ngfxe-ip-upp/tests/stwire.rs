@@ -567,6 +567,16 @@ fn mbus_pin_direct_mode_loops_tx_to_rx() {
     assert_eq!((w.n_line_sense, w.n_line_follow), (0, 0), "MBUS is not a TESTIF line");
 }
 
+/// The USART takes its command, `PUPMBUSUSARTCR2`'s bit 15, at once: a driver that writes the bit and waits until it
+/// reads clear goes on. The register's other bits stay.
+#[test]
+fn the_mbus_command_bit_reads_clear() {
+    let mut b = bench("mbus-command").masked();
+    let mut p = pup::Pup::new();
+    b.wr16(&mut p, pup::MBUS_CR2, 0x8200);
+    assert_eq!(b.rd16(&mut p, pup::MBUS_CR2), 0x0200);
+}
+
 // --- the report ------------------------------------------------------------------------------------------------------
 
 /// The wiring's report is one line: its tables' sizes, the counters and TESTIF's latches.
@@ -609,4 +619,38 @@ fn the_state_round_trips() {
         (rb, b.n_line_sense, b.n_line_follow)
     );
     assert_eq!((a.n_line_sense, a.n_line_follow), (2, 2));
+}
+
+// --- WD2's TESTIF ----------------------------------------------------------------------------------------------------
+
+/// WD2's revision: fifteen latches from zero, its lines at `+0x1A` and `+0x1C` copied into the UPP's latches, where
+/// they close the earpiece loop as the UPP's own lines do; its section the latches alone.
+#[test]
+fn wd2_s_lines_reach_the_wiring() {
+    use ngfxe_ip_upp::testif::wd2::{self, TestIfWd2};
+    let mut b = bench("testif-wd2").masked();
+    let mut t = TestIfWd2::new();
+    let reset: Vec<u32> = (0..wd2::SIZE).step_by(2).map(|o| b.rd16(&mut t, o)).collect();
+    assert_eq!(reset, [0; 15], "zero from reset [S]");
+    let mut board = Board::with_uem();
+    let mut w = wire();
+    // the earpiece test's two lines on at +0x1A, a select at the UPP's TIFCTLPC offset left alone
+    b.wr16(&mut t, wd2::LINES_LO, 0x0003);
+    b.wr16(&mut t, testif::TIFCTLPC, 0x0FF0);
+    t.mirror(&mut w.testif);
+    board.uem(0x0A, 0x0008);
+    board.set(0, true);
+    assert_eq!(w.read_filter(0x0A, 0, &board, &board.uem) & 0x0002, 0x0002);
+    board.set(0, false);
+    assert_eq!(w.read_filter(0x0A, 0x0002, &board, &board.uem) & 0x0002, 0);
+    assert_eq!((w.n_line_sense, w.n_line_follow), (2, 2));
+    // the lines off: the sensed bit is the chip's again
+    b.wr16(&mut t, wd2::LINES_LO, 0);
+    t.mirror(&mut w.testif);
+    assert_eq!(w.read_filter(0x0A, 0x0002, &board, &board.uem), 0x0002);
+    let bytes = save(wd2::SECTION.name, &mut t).unwrap();
+    assert_eq!(bytes.len(), 30, "the fifteen latches");
+    let mut u = TestIfWd2::new();
+    load(wd2::SECTION.name, &mut u, &bytes).unwrap();
+    assert_eq!(u, t);
 }

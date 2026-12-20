@@ -9,6 +9,11 @@
 //! The 6230's driver (05.50) starts a card with 0, 1, 2, 3, 9, 7 and 13, wants sectors of 512 bytes and the classes for
 //! writes and for erases, counts its blocks with 23 from specification 3 on, and locks with 42 \[C:fw\].
 //!
+//! Command 7 to an address not the card's own, 0 among them, goes unanswered, and a selected card goes back to stand-by:
+//! the specification's command 7 is answered "only from the selected card", and "address 0 deselects all". The 7610's
+//! driver deselects so after a read that failed, asking for a status word \[C:run\]: its port's time-out is the phone's
+//! too.
+//!
 //! Chosen \[S\]: the registers' identity (no maker's: [`CID`]), 2.7 to 3.6 V, ready at the first 1, no write
 //! protection, an erase to zeros. A card with a password is locked from its power-up on.
 //!

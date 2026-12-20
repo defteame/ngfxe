@@ -14,6 +14,16 @@
 //!
 //! `hw_cbus_write` emits a bare `0xA0 | reg` (no start bit) for device 5 in 30 of 30 images, and no caller issues it
 //! \[C, S\]: it is counted, logged once, and starts nothing. Counters survive a reset.
+//!
+//! WD2's form ([`CbusForm::Wd2`], the 7610's) has the same registers and READY, and other starts \[C:fw: the 7610's
+//! boot code, its routines at `0x3E38`-`0x3EF8` and their callers; its kernel's `cbus.dll`\]. A read starts at a store
+//! to UIFCBAR with bit 8, as on the UPP. A write starts at a store with bit 9, its UIFCBDLR's bits 7:5 a field the
+//! kernel's driver sets to its caller's value less 7 (7, the UPP's `111`, for a caller's 14; 4 for the boot's A/D
+//! conversion), whose use is not read \[U\]: it is kept and acts on nothing. A write with neither start bit, the form
+//! most writes take (the boot's switch-off among them), starts at the store of its data to UIFCBLDR, the last of its
+//! three stores \[D: a store to UIFCBAR without a start bit would act the same for these programs, which write their
+//! data just after it; the data's store is taken \[S\]\]. Either way the length field is the length less 1, and no
+//! direction is cross-checked: the two registers do not both carry one.
 
 use ngfxe_emu_bus::{Device, Fidelity, Rung, regs};
 use ngfxe_emu_core::{
@@ -181,6 +191,18 @@ impl<T: CbusTarget + ?Sized> CbusTarget for &mut T {
     }
 }
 
+/// Which form of transfer a master takes: which stores start one, and what its length register's upper bits say.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq, Hash)]
+pub enum CbusForm {
+    /// The UPP's: a store to UIFCBAR with a start bit starts a transfer, bit 8 a read and bit 9 a write, and UIFCBDLR's
+    /// bits 7:5 at `111` mark a write \[C\].
+    #[default]
+    Upp,
+    /// WD2's (the module's header): a read at a store to UIFCBAR with bit 8; a write at a store with bit 9, or with
+    /// neither start bit at the store of its data to UIFCBLDR; UIFCBDLR's bits 7:5 kept, read by nothing.
+    Wd2,
+}
+
 /// How the node builds the master; its callback id and instance are the node's wiring (`ngfxe_node_upp::wiring::cbus`
 /// on the UPP8M).
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -191,6 +213,8 @@ pub struct CbusConfig {
     pub inst_id: u16,
     /// Ticks per CBUS bit ([`bit_ticks`]`(machine_hz, 1 MHz)` = 26 on a 26 MHz board); never 0.
     pub bit_ticks: u32,
+    /// The form of transfer it takes: the UPP's on every UPP and TIKU board.
+    pub form: CbusForm,
 }
 
 /// Why [`Cbus::new`] refused.
@@ -291,6 +315,9 @@ pub struct Cbus {
     /// The barrier's callback id (the node's wiring).
     #[skip(wiring)]
     cb: CallbackId,
+    /// The form of transfer it takes (the node's wiring: no state of its own, so the UPP's section is as it was).
+    #[skip(wiring)]
+    form: CbusForm,
 }
 
 impl Cbus {
@@ -350,7 +377,14 @@ impl Cbus {
             txn_polls: 0,
             max_txn_polls: 0,
             cb: cfg.cb,
+            form: cfg.form,
         })
+    }
+
+    /// The form of transfer it takes.
+    #[must_use]
+    pub const fn form(&self) -> CbusForm {
+        self.form
     }
 
     /// Binds the barrier's callback `cb` ([`CbusConfig::cb`]) in the node's event queue. The callback is empty: the
@@ -533,7 +567,8 @@ impl Cbus {
         let start_rd = w & AR_START_READ != 0;
         let start_wr = w & AR_START_WRITE != 0;
         if !start_rd && !start_wr {
-            if dev == DEV_QUIRK && self.cbdlr & DLR_WRITE == DLR_WRITE {
+            // in WD2's form, a write's address: its data's store starts it
+            if self.form == CbusForm::Upp && dev == DEV_QUIRK && self.cbdlr & DLR_WRITE == DLR_WRITE {
                 self.n_dev5_quirk += 1;
                 if self.n_dev5_quirk == 1 {
                     fx.print(
@@ -554,6 +589,30 @@ impl Cbus {
                 ),
             );
         }
+        self.start(a, fx, dev, reg, start_wr);
+        if self.form == CbusForm::Upp {
+            let dlr_says_write = self.cbdlr & DLR_WRITE == DLR_WRITE;
+            if dlr_says_write != self.txn_is_write {
+                self.n_dir_mismatch += 1;
+                fx.print(
+                    Stream::Stderr,
+                    format_args!(
+                        "[cbus] direction mismatch: UIFCBDLR 0x{:04X} says {}, UIFCBAR 0x{:04X} says {}",
+                        self.cbdlr,
+                        if dlr_says_write { "write" } else { "read" },
+                        w,
+                        if self.txn_is_write { "write" } else { "read" }
+                    ),
+                );
+            }
+        }
+        let now = self.now(a);
+        self.arm(now, fx);
+    }
+
+    /// Latches a transfer to `dev`'s register `reg` started by the store `a`, its width from UIFCBDLR; the caller arms
+    /// it.
+    fn start(&mut self, a: &Access, fx: &mut Effects, dev: u8, reg: u8, write: bool) {
         if self.busy {
             self.n_overrun += 1;
             fx.print(
@@ -564,33 +623,17 @@ impl Cbus {
                 ),
             );
         }
-        let now = self.now(a);
         self.txn_device = dev;
         self.txn_reg = reg;
-        self.txn_is_write = start_wr;
+        self.txn_is_write = write;
         self.txn_origin = CbusOrigin {
             pc: a.origin.pc,
             lr: a.origin.lr,
-            now,
+            now: self.now(a),
             cpu_mode: a.origin.mode,
             is_dma: a.is_dma(),
         };
         self.txn_bits = ((self.cbdlr & DLR_LEN_MASK) + 1) as u8;
-        let dlr_says_write = self.cbdlr & DLR_WRITE == DLR_WRITE;
-        if dlr_says_write != self.txn_is_write {
-            self.n_dir_mismatch += 1;
-            fx.print(
-                Stream::Stderr,
-                format_args!(
-                    "[cbus] direction mismatch: UIFCBDLR 0x{:04X} says {}, UIFCBAR 0x{:04X} says {}",
-                    self.cbdlr,
-                    if dlr_says_write { "write" } else { "read" },
-                    w,
-                    if self.txn_is_write { "write" } else { "read" }
-                ),
-            );
-        }
-        self.arm(now, fx);
     }
 
     fn rd_cbhdr(&mut self, _: &Access, _: &mut Effects) -> u32 {
@@ -605,8 +648,16 @@ impl Cbus {
         u32::from(self.cbldr)
     }
 
-    fn wr_cbldr(&mut self, _: &Access, _: &mut Effects, v: u32) {
+    /// In WD2's form, the data's store starts a write whose address register holds no start bit.
+    fn wr_cbldr(&mut self, a: &Access, fx: &mut Effects, v: u32) {
         self.cbldr = v as u16;
+        if self.form == CbusForm::Wd2 && self.cbar & (AR_START_READ | AR_START_WRITE) == 0 {
+            let dev = ((self.cbar & AR_DEV_MASK) >> AR_DEV_SHIFT) as u8;
+            let reg = (self.cbar & AR_REG_MASK) as u8;
+            self.start(a, fx, dev, reg, true);
+            let now = self.now(a);
+            self.arm(now, fx);
+        }
     }
 
     /// UIFCBCCR reads back: `hw_buzzer_write` derives the CBUS clock from it \[C\].

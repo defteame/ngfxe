@@ -579,9 +579,16 @@ impl Walker {
                 }
             }
             SocFacts::Wd2(f) => {
-                let Wd2RevFacts { asic_id, core_mv } = f;
+                let Wd2RevFacts {
+                    asic_id,
+                    core_mv,
+                    testif_lines,
+                    genio_float_level,
+                } = f;
                 self.fact(&format!("{id}.asic_id"), asic_id);
                 self.fact(&format!("{id}.core_mv"), core_mv);
+                self.fact(&format!("{id}.testif_lines"), testif_lines);
+                self.fact(&format!("{id}.genio_float_level"), genio_float_level);
             }
             SocFacts::Tiku(f) => {
                 let TikuRevFacts {
@@ -921,6 +928,27 @@ impl Walker {
             Attach::Wd2(point) => match point {
                 Wd2Point::FlashBank { base } | Wd2Point::Sdram { base } => self.fact(&format!("{what}.base"), base),
                 Wd2Point::Mmc => {}
+                Wd2Point::Ccp { clock, i2c, enable } => {
+                    self.fact(&format!("{what}.ccp.clock"), clock);
+                    self.fact(&format!("{what}.ccp.i2c"), i2c);
+                    self.fact(&format!("{what}.ccp.enable"), enable);
+                }
+                Wd2Point::Dif { view, reset } => {
+                    self.fact(&format!("{what}.dif.view"), view);
+                    self.fact(&format!("{what}.dif.reset"), reset);
+                }
+                Wd2Point::RfBus { reset, txp } => {
+                    self.fact(&format!("{what}.rfbus.reset"), reset);
+                    self.fact(&format!("{what}.rfbus.txp"), txp);
+                }
+                Wd2Point::Cbus { device, id, interrupt } => {
+                    self.fact(&format!("{what}.cbus.device"), device);
+                    self.fact(&format!("{what}.cbus.id"), id);
+                    if let Some(pin) = interrupt {
+                        self.fact(&format!("{what}.cbus.interrupt"), pin);
+                    }
+                }
+                Wd2Point::Pins { carries: _, pins } => self.fact(&format!("{what}.pins"), pins),
             },
             Attach::Tiku(point) => match point {
                 TikuPoint::Nor { base } | TikuPoint::Sdram { base } => self.fact(&format!("{what}.base"), base),
@@ -1357,7 +1385,7 @@ fn every_sketch_board_is_listed_and_its_facts_counted() {
     assert_eq!(
         counts,
         [
-            ("nhl10-8214", 111, 61, 6),
+            ("nhl10-8214", 113, 63, 7),
             ("nhm5", 104, 52, 0),
             ("nse1-up8r", 81, 40, 0),
             ("nse1-up8p", 81, 40, 0),
@@ -1381,6 +1409,26 @@ fn the_tiku_family_keeps_the_same_rules() {
         w.product(p);
     }
     w.media(&rh12::RH12_0660, &rh12::MMC);
+    assert!(w.failures.is_empty(), "{:#?}", w.failures);
+    assert!(
+        w.unknown > 0 && w.contested > 0,
+        "{} unknown, {} contested",
+        w.unknown,
+        w.contested
+    );
+}
+
+/// The `wd2` family's products (registered only under feature `wd2`) keep the registered boards' rules whatever this
+/// build enables: the same walk over their products and the family's own media slot (the first board's card,
+/// `rh51::MMC`).
+#[test]
+fn the_wd2_family_keeps_the_same_rules() {
+    use ngfxe_products_wd2::products::rh51;
+    let mut w = Walker::default();
+    for p in ngfxe_products_wd2::PRODUCTS {
+        w.product(p);
+    }
+    w.media(&rh51::RH51_R1, &rh51::MMC);
     assert!(w.failures.is_empty(), "{:#?}", w.failures);
     assert!(
         w.unknown > 0 && w.contested > 0,
@@ -1423,9 +1471,9 @@ fn encoded<T: ngfxe_desc::DigestRecord + ?Sized>(value: &T) -> Vec<u8> {
 }
 
 /// The machine digest's data side: no title, parts list's words, reference designator, citation or unknown fact's
-/// reason held by the catalogue, the sketches or the `tiku` family is in any board's encoding or media slot: what
-/// documents a value never moves a digest. Texts under eight bytes are left out (a short designator such as `D450` may
-/// be a substring of a value by chance), as is a text that is also a fact's value (a sketch die's title is its
+/// reason held by the catalogue, the sketches or the `tiku` or `wd2` family is in any board's encoding or media slot:
+/// what documents a value never moves a digest. Texts under eight bytes are left out (a short designator such as `D450`
+/// may be a substring of a value by chance), as is a text that is also a fact's value (a sketch die's title is its
 /// marking). The negative controls of `tests/machine_digest.rs` change those on the registered boards.
 #[test]
 fn no_board_s_digest_holds_what_documents_a_value() {
@@ -1436,17 +1484,23 @@ fn no_board_s_digest_holds_what_documents_a_value() {
     for p in ngfxe_products_sketches::PRODUCTS
         .iter()
         .chain(ngfxe_products_tiku::PRODUCTS)
+        .chain(ngfxe_products_wd2::PRODUCTS)
     {
         w.product(p);
     }
     let mut encodings: Vec<(String, Vec<u8>)> = CATALOGUE.boards().map(|b| (b.id.to_owned(), encoded(b))).collect();
-    for p in ngfxe_products_tiku::PRODUCTS {
+    for p in ngfxe_products_tiku::PRODUCTS.iter().chain(ngfxe_products_wd2::PRODUCTS) {
         encodings.extend(p.boards.iter().map(|b| (b.id.to_owned(), encoded(*b))));
     }
     {
         use ngfxe_products_tiku::products::rh12;
         w.media(&rh12::RH12_0660, &rh12::MMC);
         encodings.push((format!("{}.{}", rh12::MMC.node.id, rh12::MMC.name), encoded(&rh12::MMC)));
+    }
+    {
+        use ngfxe_products_wd2::products::rh51;
+        w.media(&rh51::RH51_R1, &rh51::MMC);
+        encodings.push((format!("{}.{}", rh51::MMC.node.id, rh51::MMC.name), encoded(&rh51::MMC)));
     }
     for (b, media) in ngfxe_products_sketches::BOARDS {
         encodings.push((b.id.to_owned(), encoded(b)));

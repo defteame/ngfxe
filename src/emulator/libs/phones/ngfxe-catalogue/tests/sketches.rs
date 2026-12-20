@@ -41,6 +41,11 @@ static WITH_SKETCHES: Catalogue = Catalogue {
     ],
 };
 
+/// The `upp` family alone: the boards of record beside the sketches, whatever else this build registers.
+static UPP_ALONE: Catalogue = Catalogue {
+    families: &[&ngfxe_products_upp::FAMILY],
+};
+
 /// Every board of a catalogue modelled by its families' capabilities; the boards seen.
 fn every_board_is_modelled(catalogue: &Catalogue) -> Vec<&'static str> {
     let mut seen = Vec::new();
@@ -65,10 +70,16 @@ fn every_reference_board_is_modelled() {
 #[test]
 fn every_sketch_board_is_refused_with_its_reason() {
     let expected: [(&Board, &str); 8] = [
+        // with the wd2 family on, its node crate models the line, and the die is refused for its revision
         (
             &nhl10::NHL10_8214,
-            "board nhl10-8214 (Nokia 6600 (NHL-10), HWID 8214 (a sketch)) cannot run in this build: its node 'wd2' \
-             is WD2 silicon (upp-wd2-v3.2), and no node crate models that SoC line",
+            if cfg!(feature = "wd2") {
+                "board nhl10-8214 (Nokia 6600 (NHL-10), HWID 8214 (a sketch)) cannot run in this build: its node \
+                 'wd2' is WD2 silicon, and its die upp-wd2-v3.2 has no block revision in this build"
+            } else {
+                "board nhl10-8214 (Nokia 6600 (NHL-10), HWID 8214 (a sketch)) cannot run in this build: its node \
+                 'wd2' is WD2 silicon (upp-wd2-v3.2), and no node crate models that SoC line"
+            },
         ),
         // the DCT-3 sketches: refused for their SoC line first, before their C54x DSP, their CCONT or their unrecorded
         // setup of it is judged
@@ -147,7 +158,7 @@ fn the_resolver_refuses_every_sketch_board() {
         assert_eq!(e.kind.code(), "ERR_UNSUPPORTED");
         assert_eq!(
             Err(e.why),
-            modelled(b),
+            WITH_SKETCHES.modelled(b),
             "{}: the resolver's reason is modelled()'s",
             b.id
         );
@@ -325,7 +336,8 @@ fn support_today(catalogue: &Catalogue, b: &Board) -> Result<(), String> {
     {
         return Ok(());
     }
-    let why = modelled(b)
+    let why = catalogue
+        .modelled(b)
         .err()
         .unwrap_or_else(|| String::from("it runs, yet no model lists it"));
     Err(format!(
@@ -366,7 +378,7 @@ fn the_face_refuses_every_sketch_in_words() {
 fn the_list_reads_every_sketch_by_its_roles() {
     let list = WITH_SKETCHES.board_list();
     // the registered boards' lines come first, unchanged; then each sketch's, and nothing else
-    let ours = CATALOGUE.board_list();
+    let ours = UPP_ALONE.board_list();
     assert!(list.starts_with(&ours), "the sketches change no line of record");
     let mut sketched = String::new();
     for ((b, _), row) in sketches::BOARDS.iter().zip(&AT_THE_READERS) {

@@ -445,9 +445,12 @@ fn stamp_json(s: &Stamp, path: &Path) -> Value {
     v
 }
 
-/// How an image's making ended: the factory set answered and the phone off at its step, or (a bring-up image) nothing
-/// booted.
+/// How an image's making ended: its first boot's power-off where it had one (the WD2 procedure's), else the factory set
+/// answered and the phone off at its step, or (a bring-up image) nothing booted.
 pub(crate) fn ended(s: &Stamp) -> String {
+    if let Some(f) = &s.first_boot {
+        return format!("the first boot formatted its C: drive, off at step {}", f.off_at);
+    }
     match &s.stage_c {
         Some(c) => format!("the factory set answered, off at step {}", c.off_at),
         None if s.is_bringup() => String::from("nothing booted: a bring-up die, never published"),
@@ -455,8 +458,12 @@ pub(crate) fn ended(s: &Stamp) -> String {
     }
 }
 
-/// Where the phone went off, in a result line: `off at <step>`, or a bring-up die's word.
+/// Where the phone went off, in a result line: `off at <step>` (its first boot's where it had one), or a bring-up die's
+/// word.
 fn off_short(s: &Stamp) -> String {
+    if let Some(f) = &s.first_boot {
+        return format!("off at {}", f.off_at);
+    }
     match &s.stage_c {
         Some(c) => format!("off at {}", c.off_at),
         None if s.is_bringup() => String::from("bring-up"),

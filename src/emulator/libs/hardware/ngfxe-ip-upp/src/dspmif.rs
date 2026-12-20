@@ -35,9 +35,11 @@
 //!
 //! A peer holding the DSP again (the CTSI's `+0x04` strobe, written before the download) is \[U\] and not wired.
 //!
-//! TIKU's revision, a DSP held by its interface's `DMIFCR2` hold bits, is in [`tiku`].
+//! TIKU's revision, a DSP held by its interface's `DMIFCR2` hold bits, is in [`tiku`]; WD2's, the same bits read from
+//! the MCU's writes alone, in [`wd2`].
 
 pub mod tiku;
+pub mod wd2;
 
 use ngfxe_emu_bus::{Device, Fidelity, Rung, Side, regs};
 use ngfxe_emu_core::lle::LlePart;

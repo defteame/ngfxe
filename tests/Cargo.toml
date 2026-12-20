@@ -104,6 +104,9 @@ serde_json.workspace = true
 # the tiku family, in bring-up, in no default bundle: its products, its node crate and `ngfxe run`'s TIKU refusals, for
 # the trials of its builds
 tiku = ["ngfxe-trial-builds/tiku", "ngfxe-assembly/tiku", "ngfxe-cli/tiku"]
+# the wd2 family, in bring-up, in no default bundle: its products, its node crate and the factory's bring-up lay, for
+# the trials of its builds
+wd2 = ["ngfxe-assembly/wd2", "ngfxe-cli/wd2", "ngfxe-emu-factory/wd2"]
 
 [dev-dependencies]
 # the Rust-against-Rust A/B's negative controls on a real die, the snapshot plans, the boot's length and points
@@ -120,6 +123,8 @@ ngfxe-part-wireless.workspace = true
 ngfxe-part-rf.workspace = true
 # the cover's JAD reader, checked against the install flow's
 ngfxe-part-input.workspace = true
+# the trace window's section, saved through the 7610's node (`wd2_boot`)
+ngfxe-part-trace.workspace = true
 # the audio path's tap for `hle_audio` (`trial`)
 ngfxe-dsp-hle-mdi = { workspace = true, features = ["trial"] }
 ngfxe-phonet.workspace = true
@@ -161,6 +166,8 @@ ngfxe-ip-wd2.workspace = true
 ngfxe-cpu-arm.workspace = true
 # the 6230's firmware on its node to its scheduler; its two DSPs, each a Lead3 agent
 ngfxe-node-tiku.workspace = true
+# the 7610's board facts: its NOR banks and SDRAM, for its boot code on the core alone
+ngfxe-node-wd2.workspace = true
 ngfxe-subsys-lead3.workspace = true
 
 # the toy phone node beside the UPP node in one machine; the synthetic trial's program
@@ -250,6 +257,49 @@ required-features = ["tiku"]
 name = "tiku_bringup"
 harness = false              # the 6230's bring-up die from its own package
 required-features = ["tiku"]
+
+[[test]]
+name = "wd2_factory"        # the WD2 bring-up lay: a synthesised pair, and --ignored the 7610's first build
+required-features = ["wd2"]
+
+[[test]]
+name = "wd2_identify"       # the WD2 opener: synthesised cores in each form, and --ignored the 7610's packages
+required-features = ["wd2"]
+
+[[test]]
+name = "wd2_mcu_boot"
+harness = false             # --ignored: the 7610's boot code past its MMU on to its power-on check, on the core alone
+required-features = ["wd2"]
+
+[[test]]
+name = "wd2_boot"
+harness = false             # --ignored: the 7610's boot to its hand-off on its node, and a session's stop
+required-features = ["wd2"]
+
+[[test]]
+name = "wd2_liveness"
+harness = false             # the 7610's DSP past its band scans with no network on the air
+required-features = ["wd2"]
+
+[[test]]
+name = "wd2_network"
+harness = false             # the 7610 registers on the built-in network
+required-features = ["wd2"]
+
+[[test]]
+name = "wd2_card"
+harness = false             # the 7610 starts a blank card in its slot and reads it
+required-features = ["wd2"]
+
+[[test]]
+name = "wd2_recorder"
+harness = false             # the 7610's voice recorder records the microphone and plays it back
+required-features = ["wd2"]
+
+[[test]]
+name = "wd2_camera"
+harness = false             # the 7610's camera: its viewfinder shows the module's picture, and one taken stands
+required-features = ["wd2"]
 
 [[test]]
 name = "tiku_radio"

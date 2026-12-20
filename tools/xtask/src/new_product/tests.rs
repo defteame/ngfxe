@@ -107,8 +107,7 @@ fn a_build_named_by_its_version() {
         b,
         [NewBuild {
             id: "xx4jx-v0541".into(),
-            major: 5,
-            minor: 41,
+            version: ngfxe_desc::SwVersion::MajorMinor { major: 5, minor: 41 },
             key: f.builds[1].key.clone(),
             dsp: f.builds[1].dsp.clone(),
         }]
@@ -218,6 +217,69 @@ fn a_build_added() {
             && !text.contains("crate::shared::"),
         "{text}"
     );
+}
+
+/// `--build` in the dotted form a WD2 core's `sw.txt` spells: the folder's row of that spelling, a China build (`ch`)
+/// another; the id the version whole, the static its dots as `_`, the identity the dotted form's literal.
+#[test]
+fn a_build_named_by_its_dotted_version() {
+    let f = Folder {
+        path: "dct4/phone9-xx51".into(),
+        designator: "XX-51".into(),
+        names: vec!["phone9".into()],
+        family: "wd2".into(),
+        nodes: vec!["wd2".into()],
+        builds: vec![
+            FolderBuild {
+                key: "77".repeat(32),
+                version: Some("4.0421.4".into()),
+                dsp: vec![("dsp".into(), 454_624, "5e8a".repeat(16))],
+            },
+            FolderBuild {
+                key: "4c".repeat(32),
+                version: Some("4.0421.4ch".into()),
+                dsp: vec![("dsp".into(), 454_624, "5e8a".repeat(16))],
+            },
+        ],
+        ..xx4jx()
+    };
+    let b = new_builds(&f, &["4.0421.4".into()], &[]).expect("one build");
+    let want = ngfxe_desc::SwVersion::Dotted {
+        major: 4,
+        build: 421,
+        patch: 4,
+        china: false,
+    };
+    assert_eq!(
+        (b[0].id.as_str(), b[0].version, b[0].key.as_str()),
+        ("xx51-v4.0421.4", want, f.builds[0].key.as_str())
+    );
+    let ch = new_builds(&f, &["4.0421.4ch".into()], &[]).expect("the China build");
+    assert_eq!(
+        (ch[0].id.as_str(), ch[0].key.as_str()),
+        ("xx51-v4.0421.4ch", f.builds[1].key.as_str())
+    );
+    assert!(new_builds(&f, &["4.0421.4ab".into()], &[]).is_err(), "neither form");
+    assert!(
+        new_builds(&f, &["4.0421".into()], &[]).is_err(),
+        "an `MM.mm` version the folder lists no build of"
+    );
+    let sk = Skeleton {
+        folder: &f,
+        parent: None,
+        synthetic: false,
+    };
+    let text = with_builds(&sk.mod_rs(), &f, &b).expect("added");
+    for want in [
+        "pub static V4_0421_4: ngfxe_desc::Build = ngfxe_desc::Build {",
+        "id: \"xx51-v4.0421.4\",",
+        "title: \"phone9 XX-51, MCU 4.0421.4\",",
+        "ngfxe_desc::ImageVersion { role: ImageRole::Mcu, designator: \"XX-51\", version: \
+         ngfxe_desc::SwVersion::Dotted { major: 4, build: 421, patch: 4, china: false } }",
+        "    builds: &[&V4_0421_4],",
+    ] {
+        assert!(text.contains(want), "{want}\n---\n{text}");
+    }
 }
 
 /// `--parent`: the twin shares its parent's builds — `parent`, no build, its pairing

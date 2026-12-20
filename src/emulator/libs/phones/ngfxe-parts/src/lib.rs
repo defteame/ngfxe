@@ -13,6 +13,40 @@
 
 #![no_std]
 
+// The citations whose source ids spell a product's designator or model number, each spelled once here (the
+// model-names rule allows them in a citation alone): a renamed id changes one line.
+
+/// Cites ngfxe's static reading of the first WD2 product's builds and the register census of its retail build (a
+/// `survey:` id of the catalog's sources): `$rest`, literals or citations, names the part read.
+macro_rules! wd2_builds {
+    ($($rest:expr),+ $(,)?) => {
+        concat!("survey:wd2-7610 ", $($rest),+) // not-a-model-name: the source's id
+    };
+}
+
+/// Cites ngfxe's measurements of one retail unit of the first WD2 product with a probe (a `survey:` id of the
+/// catalog's sources): `$rest`, literals or citations, names the reading.
+macro_rules! wd2_unit {
+    ($($rest:expr),+ $(,)?) => {
+        concat!("survey:rh51-handset ", $($rest),+) // not-a-model-name: the source's id
+    };
+}
+
+/// Cites a chapter of the level 3/4 service manual (issue 3) of the product type whose main ASIC is UPP_WD2 v3.2E
+/// (4377007): `$nn` its number, `$rest` its name and the page (`wd2_manual!("02", "partslist p. 19")`).
+macro_rules! wd2_manual {
+    ($nn:literal, $rest:literal) => {
+        concat!("doc:rh51/Iss3/", $nn, "-rh51-", $rest) // not-a-model-name: the document set's id
+    };
+}
+
+/// Cites the schematics (version 5.0) of the same product type: `$rest` names the sheet (`"sheet A-5"`).
+macro_rules! wd2_schematics {
+    ($rest:literal) => {
+        concat!("doc:rh51/Schematics 5.0 ", $rest) // not-a-model-name: the document set's id
+    };
+}
+
 pub mod audio;
 pub mod camera;
 pub mod combo;
@@ -24,6 +58,7 @@ pub mod panels;
 pub mod power;
 pub mod ram;
 pub mod rf;
+pub mod rx_tuning;
 pub mod sensor;
 #[cfg(feature = "sketches")]
 pub mod sketches;
@@ -31,4 +66,5 @@ pub mod tiku;
 pub mod uem;
 pub mod upp;
 pub mod usb;
+pub mod wd2;
 pub mod wireless;

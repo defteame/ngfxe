@@ -20,7 +20,7 @@
 //! The cache's directory (`r<FACTORY_REV>`) and a published image's pair use the factory's revision
 //! ([`crate::revision_of_record`]).
 
-use ngfxe_desc::ProcedureId;
+use ngfxe_desc::{ImageRole, ProcedureId};
 use ngfxe_digest::sha256_hex;
 use ngfxe_fw_facade::die::{DieLayout, Nor, Placed, Spec};
 
@@ -37,6 +37,20 @@ pub const PROCEDURE: ProcedureId = ProcedureId("dct4-image");
 
 /// The procedure's revision: its row of `ngfxe_emu_proto::factory::PROCEDURE_REVISIONS`.
 pub const REVISION: u32 = super::revision_of(PROCEDURE);
+
+/// Its row of [`super::PROCEDURES`]: the phone booted for the factory set, the content image laid at its own address;
+/// the recipe the registered build's.
+pub(crate) const ROW: super::Procedure = super::Procedure {
+    id: PROCEDURE,
+    revision: REVISION,
+    of_record: crate::FACTORY_REV,
+    boots: true,
+    content: Some(ImageRole::ContentImage),
+    product_file: true,
+    without_type_file: ngfxe_fw_facade::package::WithoutTypeFile::Nothing,
+    make: build,
+    by_name: None,
+};
 
 /// The lay's own media names, among the factory's `work/` files.
 pub mod names {

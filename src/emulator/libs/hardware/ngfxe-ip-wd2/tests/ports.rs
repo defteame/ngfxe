@@ -117,7 +117,7 @@ fn a_picture_s_end_holds_the_line_while_it_waits_unmasked() {
     let mut c = Ccp::new();
     b.wr32(&mut c, ccp::STATUSMASKR, 0x3FF);
     c.frame_start();
-    assert_eq!(b.rd32(&mut c, ccp::STATUSR), 0, "a picture coming in");
+    assert_eq!(b.rd32(&mut c, ccp::STATUSR), ccp::FRAME_START, "a picture coming in");
     c.frame_end();
     assert!(!c.asserted(), "masked");
     b.wr32(&mut c, ccp::STATUSMASKR, 0x3F7);
@@ -133,6 +133,24 @@ fn a_picture_s_end_holds_the_line_while_it_waits_unmasked() {
     b.wr32(&mut c, ccp::STATUSMASKR, 0x3FF);
     assert!(!c.asserted());
     assert_eq!(c.n_frames, 2);
+}
+
+/// The 7610's driver unmasks a picture's start with its end: each holds the line until a read of the status clears it.
+#[test]
+fn the_7610_s_driver_hears_a_picture_s_start_and_its_end() {
+    let mut b = Bench::new("wd2");
+    let mut c = Ccp::new();
+    b.wr32(&mut c, ccp::BUSCLKENR, 1);
+    b.wr32(&mut c, ccp::STATUSMASKR, 0xFFE7);
+    c.frame_start();
+    assert!(c.asserted(), "a picture's start");
+    assert_eq!(b.rd32(&mut c, ccp::STATUSR), ccp::FRAME_START);
+    assert!(!c.asserted(), "the read cleared it");
+    c.frame_end();
+    assert!(c.asserted(), "its end");
+    assert_eq!(b.rd32(&mut c, ccp::STATUSR), ccp::BETWEEN | ccp::FRAME_END);
+    assert!(!c.asserted());
+    assert_eq!(b.rd32(&mut c, ccp::STATUSR), ccp::BETWEEN, "nothing left");
 }
 
 /// An empty slot: a command's start bit falls as it is written, `STATUS` says no card answered, and the data's and the

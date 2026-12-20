@@ -5,14 +5,17 @@
 //!
 //! The window is the board's ([`OsmoConfig`]): the node's wiring gives its base, the bytes a port spans, the number of
 //! ports and the tick a message is stamped in. The UPP boards' window is 16 MiB at `0x04000000`, 256 ports of 64 KiB
-//! with the port in address bits \[23:16\] \[C\]; TIKU's is at `0x0C400000`, 256 ports of 1 KiB \[C:fw\].
+//! with the port in address bits \[23:16\] \[C\]; TIKU's is at `0x0C400000`, 256 ports of 1 KiB \[C:fw\]; WD2's is
+//! the UPP boards' at `0x0D000000` \[C:fw\].
 //!
 //! The runner maps it (unless `--no-osmo`), never resets it, and saves it as the optional section `osmo`; it is not one
 //! of a SoC's blocks. The wire protocol is measured \[C\]: one byte per `strb`, wider stores MSB first \[D\]. A message
-//! is `[type byte][payload…]`, closed by OSMOCMD ← port. Type `0xC0` is text \[C\], a wholly printable body is text
-//! \[D\], and anything else is binary, printed as its length and hex and never decoded (the record tables are Nokia's
-//! and not in the repository). A port bound to the ABORT channel is a hardware-model bug report with a distinct
-//! leader. The channel-to-port map is not measured, so nothing is bound by default ([`Osmo::bind`]).
+//! is `[type byte][payload…]`, closed by OSMOCMD ← port. Type `0xC0` is text \[C\]; a type the window declares beside
+//! it ([`OsmoConfig::with_text`]) is text of its [`TextForm`], a C string or a format string with its arguments; a
+//! wholly printable body is text \[D\]; and anything else is binary, printed as its length and hex and never decoded
+//! (the record tables are Nokia's and not in the repository). The UPP boards' and TIKU's windows declare none. A port
+//! bound to the ABORT channel is a hardware-model bug report with a distinct leader. The channel-to-port map is not
+//! measured, so nothing is bound by default ([`Osmo::bind`]).
 //!
 //! Each closed message is printed on stdout as [`format`] renders it, cut to what a 512-byte buffer holds (at most 511
 //! bytes, [`line`](fn@line)), inside the closing write ([`Effects::print`]) unless the run is quiet. These are the
@@ -47,7 +50,22 @@ pub struct OsmoConfig {
     port_shift: u32,
     port_count: u16,
     master_per_tick: u64,
+    /// The window's own text types beside `0xC0`, each with its form, in the order declared.
+    text: [Option<(u8, TextForm)>; TEXT_TYPES_MAX],
 }
+
+/// How the body of a message of a type a window declares as text reads past its type byte ([`OsmoConfig::with_text`]).
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub enum TextForm {
+    /// A C string: text up to its NUL. Bytes past the NUL print as the message's tail, in hex.
+    CString,
+    /// A format string up to its NUL, then its arguments, printed as their bytes in hex (their layout is the writer's
+    /// and not decoded).
+    Format,
+}
+
+/// The most text types a window declares beside `0xC0`.
+pub const TEXT_TYPES_MAX: usize = 4;
 
 impl OsmoConfig {
     /// The window at `base` of `port_count` ports, `port_stride` bytes each, on a node whose tick is `master_per_tick`
@@ -70,7 +88,44 @@ impl OsmoConfig {
             port_shift: port_stride.trailing_zeros(),
             port_count,
             master_per_tick,
+            text: [None; TEXT_TYPES_MAX],
         })
+    }
+
+    /// This window, its messages of type `ty` text of form `form`; `None` for `0xC0` ([`TYPE_ASCII`], text on every
+    /// window), a type it declares already, or past [`TEXT_TYPES_MAX`]. In a `const`, `.expect(..)` makes that a build
+    /// error.
+    #[must_use]
+    pub const fn with_text(self, ty: u8, form: TextForm) -> Option<OsmoConfig> {
+        if ty == TYPE_ASCII || self.text_form(ty).is_some() {
+            return None;
+        }
+        let mut c = self;
+        let mut i = 0;
+        while i < TEXT_TYPES_MAX {
+            if c.text[i].is_none() {
+                c.text[i] = Some((ty, form));
+                return Some(c);
+            }
+            i += 1;
+        }
+        None
+    }
+
+    /// The form of `ty`, a text type the window declares; `None` for any other type (`0xC0` included, which is text by
+    /// itself).
+    #[must_use]
+    pub const fn text_form(&self, ty: u8) -> Option<TextForm> {
+        let mut i = 0;
+        while i < TEXT_TYPES_MAX {
+            if let Some((t, form)) = self.text[i]
+                && t == ty
+            {
+                return Some(form);
+            }
+            i += 1;
+        }
+        None
     }
 
     /// The window's base, in the master's view.
@@ -227,6 +282,10 @@ pub mod text_basis {
     pub const BY_TYPE: u8 = 1;
     /// A wholly printable body \[D\].
     pub const BY_CONTENT: u8 = 2;
+    /// A type the window declares a C string ([`super::TextForm::CString`]).
+    pub const BY_DECLARED: u8 = 3;
+    /// A type the window declares a format string with its arguments ([`super::TextForm::Format`]).
+    pub const BY_FORMAT: u8 = 4;
 }
 
 /// One framed message.
@@ -296,8 +355,9 @@ impl OsmoMsg {
         &self.body[..usize::from(self.len).min(MSG_MAX)]
     }
 
-    /// The class: type 0xC0 → text \[C\]; else a wholly printable body → text \[D\]; else binary.
-    fn classify(&mut self) {
+    /// The class: type 0xC0 → text \[C\]; else a type `cfg` declares text → text of its form; else a wholly printable
+    /// body → text \[D\]; else binary.
+    fn classify(&mut self, cfg: &OsmoConfig) {
         if self.len == 0 {
             self.cls = class::EMPTY;
             self.text_basis = text_basis::NONE;
@@ -307,6 +367,12 @@ impl OsmoMsg {
         if self.ty == TYPE_ASCII {
             self.cls = class::TEXT;
             self.text_basis = text_basis::BY_TYPE;
+        } else if let Some(form) = cfg.text_form(self.ty) {
+            self.cls = class::TEXT;
+            self.text_basis = match form {
+                TextForm::CString => text_basis::BY_DECLARED,
+                TextForm::Format => text_basis::BY_FORMAT,
+            };
         } else if body_is_printable(self.body()) {
             self.cls = class::TEXT;
             self.text_basis = text_basis::BY_CONTENT;
@@ -348,9 +414,16 @@ pub fn format(m: &OsmoMsg, out: &mut dyn fmt::Write) -> fmt::Result {
     match m.cls {
         class::EMPTY => out.write_str(" empty")?,
         class::TEXT => {
-            let off = usize::from(m.text_basis == text_basis::BY_TYPE);
+            let declared = matches!(m.text_basis, text_basis::BY_DECLARED | text_basis::BY_FORMAT);
+            let off = usize::from(m.text_basis == text_basis::BY_TYPE || declared);
+            let body = m.body().get(off..).unwrap_or(&[]);
+            // a declared type's text ends at its NUL; what follows is its tail (a format's arguments)
+            let (text, rest) = match body.iter().position(|&c| c == 0) {
+                Some(n) if declared => (body.get(..n).unwrap_or(&[]), body.get(n + 1..).unwrap_or(&[])),
+                _ => (body, &[][..]),
+            };
             out.write_str(" text \"")?;
-            for &c in m.body().get(off..).unwrap_or(&[]) {
+            for &c in text {
                 match c {
                     0 => {} // a NUL terminator is framing
                     b'\n' => out.write_str("\\n")?,
@@ -362,6 +435,14 @@ pub fn format(m: &OsmoMsg, out: &mut dyn fmt::Write) -> fmt::Result {
                 }
             }
             out.write_str("\"")?;
+            if !rest.is_empty() {
+                let word = if m.text_basis == text_basis::BY_FORMAT {
+                    "args"
+                } else {
+                    "tail"
+                };
+                write!(out, " {word} len={} {}", rest.len(), HexUpper(rest))?;
+            }
         }
         _ => {
             write!(out, " bin len={} {}", m.len, HexUpper(m.body()))?;
@@ -580,7 +661,7 @@ impl Osmo {
         let n = usize::from(s.len).min(MSG_MAX);
         m.body[..n].copy_from_slice(&s.body[..n]);
         m.ty = 0;
-        m.classify();
+        m.classify(&self.cfg);
         s.open = false;
         s.len = 0;
         s.truncated = false;
@@ -717,7 +798,7 @@ mod tests {
             ..OsmoMsg::default()
         };
         m.body = [0xAA; MSG_MAX];
-        m.classify();
+        m.classify(&OsmoConfig::new(0x0400_0000, 0x0001_0000, 256, 90).expect("a window"));
         assert_eq!(m.cls, class::BINARY);
         let full = {
             let mut s = String::new();

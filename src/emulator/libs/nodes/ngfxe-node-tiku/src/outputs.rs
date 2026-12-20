@@ -51,8 +51,8 @@ impl Lights {
     ///
     /// # Errors
     ///
-    /// [`NodeRefusal`]: a light on a SoC pin, which this node does not drive, or on a DLIGHT that follows its level,
-    /// which no board of this node has.
+    /// [`NodeRefusal`]: a light on a SoC pin, or one its output's low side lights, which this node does not drive, or on
+    /// a DLIGHT that follows its level, which no board of this node has.
     pub(crate) fn of(n: &ResolvedNode) -> Result<Lights, NodeRefusal> {
         node_lights(n.node)
             .map(|l| match l.source {
@@ -62,6 +62,11 @@ impl Lights {
                     rgb: l.rgb,
                     output,
                 }),
+                LightSource::OutputLow(o) => Err(NodeRefusal(alloc::format!(
+                    "board {}: light '{}' is lit by the low side of {o}, which the TIKU node does not read",
+                    n.board.id,
+                    l.id
+                ))),
                 _ => Err(NodeRefusal(alloc::format!(
                     "board {}: light '{}' is on a pin of the die or on DLIGHT's bare level, which the TIKU node does \
                      not drive",
@@ -83,6 +88,7 @@ impl Lights {
                 match r.output {
                     LightOutput::Dlight | LightOutput::DlightLevel => l.dlight,
                     LightOutput::Klight => l.klight,
+                    LightOutput::Called1 => l.called1(),
                     LightOutput::Called2 => l.called2,
                 }
             } else {

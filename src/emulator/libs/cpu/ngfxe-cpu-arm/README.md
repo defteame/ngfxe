@@ -13,7 +13,11 @@ it.
 - `arch`: `Arm<V, B>`, ARMv4T by the manual, with no pipeline and base-restored aborts, its instructions timed by the
   ARM9TDMI's cycles (`ngfxe-isa-arm`'s `arm9`) in eighths of a cycle; `Ti925tLe` is the TIKU line's TI925T, with its
   section MMU and CP15 (`mmu`, `cp`). A node can take the core between two instructions and set it again
-  (`arch::mark`), the TI925T's whole but its TLB too (`arch::save`).
+  (`arch::mark`), the TI925T's whole but its TLB too (`arch::save`). A variant may state a regime lag
+  (`CoreVariant::REGIME_LAG`): the instructions after a control-register write that moves the translation which still
+  run as an ARM9TDMI's pipeline fetched them, under the old one. `Ti915tLe` is the 7610's TI915T: the TI925T's CP15
+  with the die's own configuration (`Ti915tIds`: its identity, read on a retail unit; its TLB lockdown kept), the page
+  MMU (`PageMmu`, ARMv4's two-level translation), and a regime lag of 2.
 - Shared by both: the physical bus `ArmBus` (`bus`), the variants (`CoreVariant`), the abort record (`abort`) and the
   registers, modes and vectors (`regs`).
 
@@ -33,6 +37,6 @@ measures the core alone on a flat RAM bus.
   and `src/mgba/exec_thumb.rs` keep mGBA's notice. The rest of the crate is ngfxe's own, written to behave as those
   handlers do. [NOTICE](../../../../../NOTICE) records the upstream commit.
 - [QEMU](https://www.qemu.org) (GPL-2.0, read for its values only): the TI925T's CP15 identity and reset values
-  are QEMU's TI925T model's [S] until TI's documents confirm them.
+  are QEMU's TI925T model's [S] until TI's documents confirm them. The TI915T's identity was read on a phone [C:hw].
 
 Design: [the ARM core](../../../../../docs/architecture/processors-and-dsp.md#the-arm-core).

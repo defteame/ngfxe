@@ -11,7 +11,8 @@
 //! The HELGO85 (the 3220's board `rh37-6253`) is a row of the same model: the later DSP generation's programs drive the
 //! same register map plus register 2's transmit word. Its chain's transmit lead is 109 quarter bits, 9 fewer than the
 //! first chain's 118 \[S, fitted\]: the later programs send a burst 9 quarter bits later against the air they hear. The
-//! other rows name no lead and take the MFI's 118.
+//! other rows name no lead and take the MFI's 118. Its second row, [`HELGO85_V4_4371005`], answers the version a
+//! unit holds.
 //!
 //! The MJOELNER is another family, with its own register map and model, and its own chain's transmit lead, 29 quarter
 //! bits \[S, fitted\], and receive delay, 104 quarter bits \[S, fitted\].
@@ -98,9 +99,9 @@ pub static HELGO85_4371005: RfPart = RfPart {
     ),
     version: Fact::u(
         0x0A,
-        "no source gives the HELGO85's version register; the later programs were measured on the family's 10 (the \
-         HELGO73A's row, on the board they ran on); a placeholder until a board fits the part or a bench read decides \
-         it (survey:dossiers)",
+        "the family's 10, on which the later programs were measured (the HELGO73A's row, on the board they ran on): a \
+         placeholder, as a unit's die holds 4 (the row below), until the boards measured on it are measured on the 4 \
+         (survey:dossiers)",
     ),
     tx_lead: Some(Fact::s(
         109,
@@ -113,6 +114,22 @@ pub static HELGO85_4371005: RfPart = RfPart {
          survey:dossiers)",
     )),
     rx_delay: None,
+};
+
+/// The HELGO85 with its version register as a unit holds it: 4, where [`HELGO85_4371005`] answers the family's 10. One
+/// part under one order code, in two rows until the boards measured on the 10 are measured on the 4: the later DSP
+/// generation's programs treat 0 and 10 alike, and for any other value they set bits 8–7 in every gain word and write
+/// register 22 as 16 bits \[C:fw\].
+pub static HELGO85_V4_4371005: RfPart = RfPart {
+    version: Fact::d(
+        4,
+        wd2_unit!(
+            "(the unit's cellular software keeps the RF chip's version as \"0204\", two bytes in hex) [C:hw]; the ",
+            "DSP's program gives those bytes as a constant 2, then register 14's bits 15-12 (",
+            wd2_builds!("the DSP's version answer at 0x83378C) [C:fw]")
+        ),
+    ),
+    ..HELGO85_4371005
 };
 
 /// HLGA618A (TFA3F TFBGA108, N500).

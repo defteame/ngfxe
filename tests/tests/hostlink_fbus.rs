@@ -708,8 +708,14 @@ fn parsers() -> Result<(), Failed> {
     let forms = [
         hostlink::shown(SwVersion::MajorMinor { major: 4, minor: 8 }),
         hostlink::shown(SwVersion::MajorMinor { major: 3, minor: 10 }),
+        hostlink::shown(SwVersion::Dotted {
+            major: 4,
+            build: 421,
+            patch: 4,
+            china: false,
+        }),
     ];
-    if forms != ["4.08", "3.10"] {
+    if forms != ["4.08", "3.10", "4.0421.4"] {
         return Err(Failed::from(format!("shown: {forms:?}")));
     }
     if hostlink::listening("x\nfbus-tcp  listening on 127.0.0.1:5 (the cable)\n", "fbus-tcp").as_deref()

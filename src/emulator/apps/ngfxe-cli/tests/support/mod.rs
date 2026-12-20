@@ -109,6 +109,7 @@ pub(crate) fn stamp(die: &[u8]) -> Vec<u8> {
             off_reason: "off".to_owned(),
             sha256: f.sha256.clone(),
         }),
+        first_boot: None,
         bringup: None,
         die: DieStamp {
             image: f,

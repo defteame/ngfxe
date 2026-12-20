@@ -7,7 +7,9 @@
 //!   list `+0x94`, the primary and secondary files `+0xA0`/`+0xA4`; EKA2's `iRomHeaderSize` 0x200 at `+0xC0` and its
 //!   time at `+0x80`, EKA1's time at `+0x84`), the root directory list `{u32 count, {u32 hardware variant, u32
 //!   address}*}`, `TRomDir {u32 size, TRomEntry*}` and `TRomEntry {u32 size, u32 address, u8 attributes, u8 name
-//!   length, UTF-16 name, padding to 4}`;
+//!   length, UTF-16 name, padding to 4}`; the tree alone, laid anywhere in an image ([`lay_tree`]);
+//! - an EKA1 extension ROM ([`ext_rom_eka1`]): the S60 2nd edition SDK's `TExtensionRomHeader`, its root directory list
+//!   at its base + `0x80`;
 //! - a ROFS or ROFx image: a `TRofsHeader` (0x30), `TRofsDir {u16 size, u8 pad, u8 first entry offset, u32 file
 //!   block address, u32 file block size, subdirectory entries}` and `TRofsEntry {u16 size, u8 uids[16], u8 name
 //!   offset, u8 attributes, u32 file size, u32 file address, u8 extra attributes, u8 name length, UTF-16 name}`; a
@@ -129,28 +131,50 @@ fn count_dirs(d: &Dir) -> usize {
     1 + d.dirs.values().map(count_dirs).sum::<usize>()
 }
 
+/// Where [`lay_tree`] puts the first file's data for a tree of `paths` whose root directory list is at `list`: the next
+/// 256-byte boundary after the directories.
+#[must_use]
+pub fn tree_data_start(list: usize, paths: &[&str]) -> usize {
+    let files: Vec<(&str, &[u8])> = paths.iter().map(|p| (*p, &[][..])).collect();
+    let mut dirs = Vec::new();
+    (rom_layout(&Dir::of(&files), list + 0x10, &mut dirs) + 0xFF) & !0xFF
+}
+
+/// Lays the ROM tree of `files` (`/`-separated paths) into `img`, whose offset 0 is virtual address `base`: the root
+/// directory list at `list` (one root, hardware variant `0x01000000`), the directories from `list + 0x10`, then the
+/// files' data from [`tree_data_start`], each 4-aligned, a directory's files in their order before its subdirectories'
+/// (by name). `img` grows with zeros as needed. Returns the offset past the last file's data.
+pub fn lay_tree(img: &mut Vec<u8>, base: u32, list: usize, files: &[(&str, &[u8])]) -> usize {
+    let tree = Dir::of(files);
+    let mut dirs = Vec::new();
+    let data_start = (rom_layout(&tree, list + 0x10, &mut dirs) + 0xFF) & !0xFF;
+    if img.len() < data_start {
+        img.resize(data_start, 0);
+    }
+    let mut data = data_start;
+    rom_write(img, base, &tree, &mut dirs.iter(), &mut data);
+    put(img, list, 1);
+    put(img, list + 4, 0x0100_0000);
+    put(img, list + 8, base + (list + 0x10) as u32);
+    data
+}
+
 /// A core ROM at `base` holding `files` (`/`-separated paths): EKA2's header when `eka2`, else EKA1's.
 #[must_use]
 pub fn rom(eka2: bool, base: u32, files: &[(&str, &[u8])]) -> Vec<u8> {
-    let tree = Dir::of(files);
-    let list = 0x200usize;
-    let mut dirs = Vec::new();
-    let data_start = (rom_layout(&tree, list + 0x10, &mut dirs) + 0xFF) & !0xFF;
-    let mut img = vec![0u8; data_start];
-    let mut data = data_start;
-    rom_write(&mut img, base, &tree, &mut dirs.iter(), &mut data);
+    let mut img = Vec::new();
+    let list = 0x200;
+    let paths: Vec<&str> = files.iter().map(|(p, _)| *p).collect();
+    let data_start = tree_data_start(list, &paths);
+    let data = lay_tree(&mut img, base, list, files);
     img.resize((data + 0xFFF) & !0xFFF, 0);
-    // the root directory list: one root, hardware variant 0x01000000
-    put(&mut img, list, 1);
-    put(&mut img, list + 4, 0x0100_0000);
-    put(&mut img, list + 8, base + (list + 0x10) as u32);
     // the header
     put(&mut img, 0, 0xEA00_001E);
     for k in 1..31 {
         put(&mut img, 4 * k, 0xEB00_0000 + k as u32);
     }
     let len = img.len() as u32;
-    let time: u64 = 63_400_000_000_000_000; // a Symbian TTime in 2010
+    let time: u64 = 63_400_000_000_000_000; // a Symbian TTime in 2009
     let t = if eka2 { 0x80 } else { 0x84 };
     img[t..t + 8].copy_from_slice(&time.to_le_bytes());
     put(&mut img, 0x8C, base);
@@ -165,6 +189,27 @@ pub fn rom(eka2: bool, base: u32, files: &[(&str, &[u8])]) -> Vec<u8> {
         put(&mut img, 0xC0, 0x200);
         put(&mut img, 0xE8, 0x0000_0100);
     }
+    img
+}
+
+/// An EKA1 extension ROM at `base` holding `files`, linked to a core whose `iTime` is `kernel_time` and whose
+/// `iCheckSum` is `kernel_checksum`: the S60 2nd edition SDK's `TExtensionRomHeader` (`iVersion` 0, `iTime` its
+/// kernel's, as a WD2 variant's is, `iRomBase`, `iRomSize` its length, the root directory list at `base + 0x80`, a
+/// synthetic `iCheckSum`, `iKernelVersion` 0, `iKernelTime`, `iKernelCheckSum`), its tree from `0x80`, its length a
+/// whole number of 4 KiB pages.
+#[must_use]
+pub fn ext_rom_eka1(base: u32, kernel_time: u64, kernel_checksum: u32, files: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut img = vec![0u8; 0x80];
+    let data = lay_tree(&mut img, base, 0x80, files);
+    img.resize((data + 0xFFF) & !0xFFF, 0);
+    let len = img.len() as u32;
+    img[4..12].copy_from_slice(&kernel_time.to_le_bytes());
+    put(&mut img, 0x0C, base);
+    put(&mut img, 0x10, len);
+    put(&mut img, 0x14, base + 0x80);
+    put(&mut img, 0x18, 0x5A5A_1234);
+    img[0x20..0x28].copy_from_slice(&kernel_time.to_le_bytes());
+    put(&mut img, 0x28, kernel_checksum);
     img
 }
 
