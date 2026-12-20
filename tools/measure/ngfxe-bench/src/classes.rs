@@ -58,6 +58,9 @@ pub(crate) struct Row {
     /// The option a base's `run` refused when making the class's held state: the class ran on the head alone, not
     /// compared.
     pub(crate) no_base: Option<String>,
+    /// The pair the base ran without (`--net time=off`, which a base from before the network's time refuses: its
+    /// network gives none), making its own held state and in its runs ([`prep::BaseOwn::MadeWithoutTime`]).
+    pub(crate) base_without: Option<String>,
 }
 
 /// The wasm side: the module's directory, how Node is started, the steps a call.
@@ -285,12 +288,15 @@ fn table(rows: &[Row], s: &Sides) -> String {
     for r in rows {
         let _ = writeln!(
             t,
-            "| {}{}{} | {} | {} | **{}** | {} | {} | {} | {} | {} | {} + {} |",
+            "| {}{}{}{} | {} | {} | **{}** | {} | {} | {} | {} | {} | {} + {} |",
             r.class.name,
             if r.class.sleeping { " (sleeping)" } else { "" },
             r.no_base
                 .as_ref()
                 .map_or_else(String::new, |o| format!(" (no {}: its run takes no `{o}`)", s.a)),
+            r.base_without
+                .as_ref()
+                .map_or_else(String::new, |o| format!(" ({} without `{o}`)", s.a)),
             fmt_rate(r.ab.a_rate()),
             fmt_rate(r.ab.b_rate()),
             x3(r.ab.paired()),
@@ -335,6 +341,7 @@ fn json(rows: &[Row], s: &Sides) -> String {
             put(format!("{a}_wall_s"), wall_s(&r.ab.a).into());
             put(format!("{b}_wall_s"), wall_s(&r.ab.b).into());
             put(format!("no_{a}"), r.no_base.clone().into());
+            put(format!("{a}_without"), r.base_without.clone().into());
             serde_json::Value::Object(c)
         })
         .collect();
@@ -584,6 +591,8 @@ pub(crate) fn classes(ask: &Ask) -> Result<bool, String> {
     headers(ask, &me);
     let mut rows = Vec::new();
     let mut nondeterministic: Vec<String> = Vec::new();
+    // the base dropped `--net time=off` and the line that says so was printed
+    let mut told_without = false;
     for c in chosen {
         let die = ngfxe_testkit::corpus::die_or_why(&c.build).map_err(|e| e.to_string())?;
         let mut args = c.args.clone();
@@ -592,6 +601,8 @@ pub(crate) fn classes(ask: &Ask) -> Result<bool, String> {
         let mut made_with: Vec<String> = Vec::new();
         // the option a base's `run` refused making the state: no A side
         let mut no_base: Option<String> = None;
+        // the pair the base ran without
+        let mut base_without: Option<String> = None;
         if let Some(h) = &c.held {
             let s = prep::start(&all, h, &die, &cache, &scene, ask.ngfxe.as_deref(), |l| {
                 println!("  {l}")
@@ -617,6 +628,20 @@ pub(crate) fn classes(ask: &Ask) -> Result<bool, String> {
                     Some((snap, _)) => {
                         match prep::base_held_snapshot(base, &c.build, &made_with, snap, |l| println!("  {l}"))? {
                             prep::BaseOwn::Made(own) => Some(common_args(c, &args, Some(&own), &keys)),
+                            prep::BaseOwn::MadeWithoutTime(own) => {
+                                if !told_without {
+                                    told_without = true;
+                                    println!(
+                                        "  {} {}: runs without `--net time=off`, which it refuses (\"{}\"): a base \
+                                         from before the network's time, whose network gives none",
+                                        sides.a,
+                                        base.display(),
+                                        prep::TIME_OFF_REFUSED
+                                    );
+                                }
+                                base_without = Some(String::from("--net time=off"));
+                                Some(common_args(c, &prep::without_time_off(&args), Some(&own), &keys))
+                            }
                             prep::BaseOwn::Refused(o) => {
                                 no_base = Some(o);
                                 None
@@ -670,6 +695,7 @@ pub(crate) fn classes(ask: &Ask) -> Result<bool, String> {
             class: c.clone(),
             ab: r,
             no_base,
+            base_without,
         });
     }
     println!();
@@ -836,6 +862,7 @@ mod tests {
                 ..AbResult::default()
             },
             no_base: None,
+            base_without: None,
         }];
         let text = json(&rows, &BASE_HEAD);
         let v: serde_json::Value = serde_json::from_str(&text).unwrap_or_else(|e| panic!("{e}: {text}"));
@@ -847,6 +874,7 @@ mod tests {
         assert_eq!(c["head_cpu_s"], serde_json::json!([]));
         assert!(c["head_rate"].is_null() && c["paired"].is_null(), "{text}");
         assert!(c["no_base"].is_null(), "{text}");
+        assert!(c["base_without"].is_null(), "{text}");
     }
 
     /// A class whose held state the base cannot reach ran on the head alone: its row says which option the base's
@@ -877,6 +905,7 @@ mod tests {
                 ..AbResult::default()
             },
             no_base: Some(String::from("--call-in")),
+            base_without: None,
         }];
         let t = table(&rows, &BASE_HEAD);
         let row = t.lines().last().unwrap_or_default();
@@ -898,5 +927,35 @@ mod tests {
         let mut under = Vec::new();
         floor_gate(&floors, &rows, &mut under);
         assert!(under.is_empty(), "{under:?}");
+    }
+
+    /// A class whose base ran without `--net time=off` (a base from before the network's time) says so in its row and
+    /// in `--json`'s file.
+    #[test]
+    fn a_class_whose_base_ran_without_the_networks_time_says_so() {
+        let class = Class {
+            name: String::from("hold"),
+            title: String::new(),
+            build: String::from("b"),
+            held: Some(String::from("hold")),
+            args: Vec::new(),
+            steps: 10,
+            keys: Vec::new(),
+            repeat: None,
+            sleeping: false,
+            lle: false,
+        };
+        let rows = [Row {
+            class,
+            ab: AbResult::default(),
+            no_base: None,
+            base_without: Some(String::from("--net time=off")),
+        }];
+        let t = table(&rows, &BASE_HEAD);
+        let row = t.lines().last().unwrap_or_default();
+        assert!(row.starts_with("| hold (base without `--net time=off`) | "), "{t}");
+        let v: serde_json::Value = serde_json::from_str(&json(&rows, &BASE_HEAD)).unwrap();
+        assert_eq!(v["classes"][0]["base_without"], "--net time=off");
+        assert!(v["classes"][0]["no_base"].is_null());
     }
 }

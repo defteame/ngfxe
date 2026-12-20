@@ -488,6 +488,7 @@ steps = "520M"
 # the zone and the date, each taken as offered with the middle key) and lists the games again. A class presses keys
 # where the game needs a person to go on, and says what they do; the classes play 20 guest seconds and more.
 # Each holds with `--net time=off`: with the network's time the clock is set as the phone registers, and nothing asks.
+# A base from before the network's time refuses the pair and runs without it: its network gives no time.
 
 # Water Rapids: New game, the raft on the river 5 guest seconds in (it needs no key to go on)
 [held.lle-java1-rh37]

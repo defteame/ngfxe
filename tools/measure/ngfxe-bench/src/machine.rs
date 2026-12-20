@@ -766,13 +766,24 @@ fn build_one(
                 ..VnetCell::default()
             });
         }
+        // the network gives no time (`ngfxe run --net time=off`): the clock is the phone's to set, as before 0.4.6
+        Some("time=off") => {
+            req.world.cell = Some(VnetCell {
+                time: false,
+                ..VnetCell::default()
+            });
+        }
         // the codec the network assigns a call (LLE mode's burst-level network: the AMR call)
         Some(spec) if let Some(name) = spec.strip_prefix("codec=") => {
             options.air.codec = ngfxe_emu_proto::options::SpeechCodec::from_name(name)
                 .map(ngfxe_bts::speech::Codec::from)
                 .ok_or_else(|| format!("--net {spec}: fr, efr, amr12.2 … amr4.75"))?;
         }
-        Some(other) => return Err(format!("--net {other}: the bench takes off, gprs=1 or codec=NAME")),
+        Some(other) => {
+            return Err(format!(
+                "--net {other}: the bench takes off, gprs=1, time=off or codec=NAME"
+            ));
+        }
     }
     match o.camera.as_deref() {
         None | Some("pattern") => {}

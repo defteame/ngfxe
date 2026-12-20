@@ -18,7 +18,10 @@
 //! snapshot to the same step, with every option the maker's run was given, its preparation's (`--call-in`) among them.
 //! A state made with an option the base's `run` refuses (`--call-in`, which a bench's `run` takes since its TIKU machine
 //! is the session's) the base cannot reach: its class is measured on this tree's side alone ([`BaseOwn::Refused`]),
-//! and the report says so; it never reaches another state silently.
+//! and the report says so; it never reaches another state silently. One exception, by the base's exact words: a base
+//! from before the network's time refuses `--net time=off` (its bench's `--net` knows no time), and its network gives
+//! no time, as the option asks, so it makes its own and runs without the pair ([`BaseOwn::MadeWithoutTime`]), and the
+//! report says so too.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -349,9 +352,14 @@ pub(crate) fn base_held_snapshot(
     let stem = snap
         .file_stem()
         .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
-    let out = snap.with_file_name(format!("{stem}-base-{:016x}.snap", ngfxe_digest::fnv::fnv1a64_of(&exe)));
+    let exe_hash = ngfxe_digest::fnv::fnv1a64_of(&exe);
+    let out = snap.with_file_name(format!("{stem}-base-{exe_hash:016x}.snap"));
+    let out_no_time = snap.with_file_name(format!("{stem}-base-{exe_hash:016x}-notime.snap"));
     if out.is_file() {
         return Ok(BaseOwn::Made(out));
+    }
+    if out_no_time.is_file() {
+        return Ok(BaseOwn::MadeWithoutTime(out_no_time));
     }
     let work = out.with_extension(format!("{}.part", std::process::id()));
     log(&format!(
@@ -359,12 +367,28 @@ pub(crate) fn base_held_snapshot(
         p.step,
         base.display()
     ));
-    let a = base_held_args(build, args, &p, &work);
-    let o = Command::new(base)
-        .args(&a)
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|e| format!("cannot run {}: {e}", base.display()))?;
+    let run = |a: &[String]| {
+        Command::new(base)
+            .args(a)
+            .stdin(Stdio::null())
+            .output()
+            .map_err(|e| format!("cannot run {}: {e}", base.display()))
+    };
+    let mut a = base_held_args(build, args, &p, &work);
+    let mut o = run(&a)?;
+    let mut no_time = false;
+    if !o.status.success() && has_time_off(args) && refuses_time_off(&String::from_utf8_lossy(&o.stderr)) {
+        log(&format!(
+            "held, the base's own: {} refuses `--net time=off` (\"{TIME_OFF_REFUSED}\"): a base from before the \
+             network's time, whose network gives none; made again without the pair, and its runs leave it out",
+            base.display()
+        ));
+        let _ = std::fs::remove_file(&work);
+        a = base_held_args(build, &without_time_off(args), &p, &work);
+        o = run(&a)?;
+        no_time = true;
+    }
+    let out = if no_time { out_no_time } else { out };
     if !o.status.success()
         && let Some(opt) = refused_option(&String::from_utf8_lossy(&o.stderr))
     {
@@ -390,13 +414,52 @@ pub(crate) fn base_held_snapshot(
     }
     let _ = std::fs::remove_file(&work);
     log(&format!("held, the base's own: {}", out.display()));
-    Ok(BaseOwn::Made(out))
+    Ok(if no_time {
+        BaseOwn::MadeWithoutTime(out)
+    } else {
+        BaseOwn::Made(out)
+    })
+}
+
+/// A base's refusal of `--net time=off`, its bench's words exactly: the `--net` of the benches from before the
+/// network's time (0.4.5's).
+pub(crate) const TIME_OFF_REFUSED: &str = "--net time=off: the bench takes off, gprs=1 or codec=NAME";
+
+/// Whether a base's `run` failed on [`TIME_OFF_REFUSED`] alone: a line of its error output that is its words with the
+/// bench's prefix, nothing looser.
+fn refuses_time_off(stderr: &str) -> bool {
+    stderr
+        .lines()
+        .any(|l| l.trim_end().strip_prefix("ngfxe-bench: ") == Some(TIME_OFF_REFUSED))
+}
+
+/// Whether the state's options hold the pair `--net time=off`.
+pub(crate) fn has_time_off(args: &[String]) -> bool {
+    args.windows(2).any(|w| w[0] == "--net" && w[1] == "time=off")
+}
+
+/// The state's options without the pair `--net time=off`, for a base from before the network's time.
+pub(crate) fn without_time_off(args: &[String]) -> Vec<String> {
+    let mut out = Vec::with_capacity(args.len());
+    let mut i = 0;
+    while i < args.len() {
+        if args[i] == "--net" && args.get(i + 1).is_some_and(|v| v == "time=off") {
+            i += 2;
+        } else {
+            out.push(args[i].clone());
+            i += 1;
+        }
+    }
+    out
 }
 
 /// What a base commit's bench made of a held state ([`base_held_snapshot`]).
 pub(crate) enum BaseOwn {
     /// Its own snapshot of the state.
     Made(PathBuf),
+    /// Its own snapshot of the state, made without `--net time=off`, which it refused in [`TIME_OFF_REFUSED`]'s words:
+    /// a base from before the network's time, whose network gives none. Its runs leave the pair out too.
+    MadeWithoutTime(PathBuf),
     /// The option its `run` refused: it cannot reach the state.
     Refused(String),
 }
@@ -515,5 +578,35 @@ mod tests {
         p.log = Some(log.clone());
         let e = p.check(&h, b"die", &[], b"snapshot").unwrap_err();
         assert!(e.starts_with("this bench's machine"), "{e}");
+    }
+
+    /// A base from before the network's time runs a state made with `--net time=off` without the pair, and only on its
+    /// bench's exact refusal: the pair goes wherever it stands, other `--net` values stay, and any other refusal (of
+    /// another `--net` value, the same words without the bench's prefix, or more words after them) is not taken for it.
+    #[test]
+    fn a_base_from_before_the_networks_time_runs_without_time_off_on_its_exact_refusal() {
+        let a = args("--dsp lle --net time=off --keys 5:sel:1");
+        assert!(has_time_off(&a));
+        assert_eq!(without_time_off(&a), args("--dsp lle --keys 5:sel:1"));
+        assert_eq!(without_time_off(&args("--net time=off")), Vec::<String>::new());
+        let kept = args("--net gprs=1 --dsp lle --net time=on");
+        assert!(!has_time_off(&kept));
+        assert_eq!(without_time_off(&kept), kept);
+        assert!(refuses_time_off(
+            "POLL pc=0 addr=0\nngfxe-bench: --net time=off: the bench takes off, gprs=1 or codec=NAME\n"
+        ));
+        assert!(refuses_time_off(
+            "ngfxe-bench: --net time=off: the bench takes off, gprs=1 or codec=NAME\r\n"
+        ));
+        for other in [
+            "ngfxe-bench: --net time=on: the bench takes off, gprs=1 or codec=NAME",
+            "ngfxe-bench: --net time=off: the bench takes off, gprs=1, time=off or codec=NAME",
+            "--net time=off: the bench takes off, gprs=1 or codec=NAME",
+            "ngfxe-bench: --net time=off: the bench takes off, gprs=1 or codec=NAME (and more)",
+            "ngfxe-bench: unknown argument `--net`",
+            "",
+        ] {
+            assert!(!refuses_time_off(other), "{other}");
+        }
     }
 }
