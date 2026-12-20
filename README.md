@@ -12,6 +12,9 @@ who also contributed ngfxe's Nokia 8310 support.
 
 - Both processors are emulated: the ARM main processor and the Lead3 DSP, which does the phone's sound, speech and
   radio. The DSP is emulated in full (LLE): the phone's own DSP code runs on ngfxe's own emulation of the Lead3.
+- The Lead3 is an early Texas Instruments C55x core. ngfxe's C55x core is its own implementation, written in Rust
+  from TI's public manuals, with its own translator to native code and WebAssembly and a separate reference model
+  that checks it.
 - The operator's network is emulated too. Calls, text and multimedia messages, push-to-talk and the internet go over
   an emulated radio link to an emulated base station, and the phone's own GSM and GPRS software runs unchanged.
 - One Rust core is behind both the web app and the desktop app.
