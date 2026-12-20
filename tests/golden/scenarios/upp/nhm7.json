@@ -14,7 +14,7 @@
   "nhm7-v0620"
  ],
  "_dies": {
-  "nhm7-v0620": "24561d49620e24a636b93fc47c9a6592f826d313fba390f909a6a8d9c1e1f7e7"
+  "nhm7-v0620": "b3d4c2eeaa3094deb362f8768cf4e5870c6cc6f6ea195545f59118de2b67fb42"
  },
  "_behaviour": {
   "nhm7-v0620": 35
@@ -439,6 +439,28 @@
    ]
   }
  },
+ "network-time": {
+  "*": {
+   "alarm-item": [
+    "59B08C07795DCB14"
+   ],
+   "idle": [
+    "B3DC1F8A3D88A067"
+   ],
+   "menu": [
+    "B188715B12E98C59"
+   ],
+   "settings-item": [
+    "05BC1DC4AA91338D"
+   ],
+   "time-item": [
+    "5EF618B8F627F585"
+   ],
+   "time-set": [
+    "C8A5F04654949F4E"
+   ]
+  }
+ },
  "network-time-ask": {
   "*": {
    "alarm-item": [
@@ -451,13 +473,13 @@
     "CFC840F4A619A057"
    ],
    "au-item": [
-    "025054365B005593"
+    "A9D43E5C611B1708"
    ],
    "au-values": [
-    "D9C76112573D0A8A"
+    "3CFD708E237A4392"
    ],
    "clock-item": [
-    "6524D8CC526F93E6"
+    "C8A5F04654949F4E"
    ],
    "idle": [
     "B3DC1F8A3D88A067"
@@ -475,7 +497,7 @@
     "5EF618B8F627F585"
    ],
    "time-set": [
-    "55FB7246939DA4A2"
+    "C8A5F04654949F4E"
    ]
   }
  },

@@ -48,10 +48,10 @@ key end
 screen clk-idle region={softkeys} settle=30M timeout=900M new
 """
 # net-time-ask: Settings > Time settings > Auto update of date and time (4-2-2) to Confirm first: the list of values
-# (On, Confirm first, Off) opens on Off, as the 8310 leaves the factory; then the idle. net-time-end: 200 M steps for
-# the setting to be written, then switched off (a switch-off at once trips an assertion of the phone's own,
-# cm_connlayer.c). net-time-yes: the question answered. time-date: Settings > Time settings, whose first row is the
-# clock.
+# (On, Confirm first, Off) opens on On, as ngfxe's factory leaves the 8310 (Nokia's left it Off); then the idle.
+# net-time-end: 200 M steps for the setting to be written, then switched off (a switch-off at once trips an assertion of
+# the phone's own, cm_connlayer.c). net-time-yes: the question answered. time-date: Settings > Time settings, whose
+# first row is the clock.
 net-time-ask-nhm7 = """
 key lsk
 screen menu new
@@ -67,7 +67,7 @@ key down
 screen au-item new
 key lsk
 screen au-values new
-key up
+key down
 screen au-ask new
 key lsk
 wait 100M

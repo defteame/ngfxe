@@ -253,8 +253,7 @@ settings, on the 1600 under Clock › Time settings.
 
 - A new phone has it On and sets its clock as it finds the network. Nokia's phones left the factory with it Off, and
   a phone you already have keeps the setting it has.
-- The Nokia 8310 starts with it Off, and so does the 6230. On these phones, switch Auto-update on in the phone's own
-  menu.
+- The Nokia 6230 starts with it Off. On it, switch Auto-update on in the phone's own menu.
 - Confirm first asks "Update date and time of the phone?" each time. Off takes nothing.
 - The idle screen shows the clock only once Clock › Show clock is on.
 

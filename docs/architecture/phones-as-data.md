@@ -245,7 +245,7 @@ which boots and factory commands the phone is run through, each stage an emulato
 | `dct4-wd2` | a WD2 build (the 7610's), being brought up: lays the core and its variant, deciphered with the core's key and held to Nokia's two ROM digests. Over the FBUS cable the phone then takes a full factory set, the start-up reason its C: drive's first start reads (a stand-in) and the receive tuning its DSP asks for (made from the emulated board's receiver, as the 6220's is). In its first boot the phone formats the drive and restores its factory settings itself. `ngfxe factory build <build>` makes it with the feature `wd2`, and `ngfxe factory publish` refuses a die still being brought up |
 
 After the factory state is set, the factory writes ngfxe's own settings on the die (`BuildPins::settings`), each
-record written again as the phone writes it: the new copy at the free end of a page, the old one marked as replaced.
+record written as the phone writes it: the new copy at the free end of a page, any old one marked as replaced.
 There is one so far, Auto-update of date and time On, where Nokia's phones left the factory with it Off.
 
 The die goes into `NGFXE_CACHE/dies/<die id>/r<N>/` as `final.nor`, beside `stamp.json`. The stamp holds the recipe,

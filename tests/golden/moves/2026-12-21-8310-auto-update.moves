@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-21): the 8310 leaves ngfxe's factory with Auto-update of date and time On, as every other
+# phone but the 6230 has since 2026-12-16-network-time and 2026-12-20-older-store-auto-update. The machine does not
+# change: MACHINE_BEHAVIOUR stays 35.
+#
+# Its store is the older format's earlier form: pages that open with PMMCAT, records of form 2 (12-byte headers), one
+# 64 KiB page in use at 0x01670000. 06.20 keeps the setting as the later phones do, item 8 of record 96/0 in ten words
+# (Off 3, On 1, Confirm first 2), but writes the record only the first time the setting is changed: its first copy, at
+# the free end of the page, each other word the firmware's own [C:run: the store after the setting is changed in the
+# menus, against a run that opens the setting and leaves it]. After stage C's factory set the factory now writes that
+# first copy, On. The die differs from the one before in those bytes alone: 29 of the record's 32 at 0x01677A64, the
+# other three erased in its header as the phone leaves them. The writer stays inside the store's area and refuses the
+# unit area above it.
+#
+# [C:run] On screen the 8310 now sets its clock from the network's time as it registers: Settings > Time settings >
+# Clock shows 00:00 where it showed --:--, the Auto-update item shows On, and its list opens on On. The idle screen
+# shows no clock until Show clock is on, so no idle screen moves. network-time runs on the 8310 (it left it out) and
+# fails on the die before: no time is set (--:-- at time-set). The 00:00 is the network's own time, not a default the
+# phone falls back to: the cell's epoch, 2026-01-01 00:00 UTC, plus the machine's clock, which MM INFORMATION brings
+# after the registration; without it the clock stays --:--, as on the die before.
+#
+# The A/B runs both sides on the same dies, so it sees none of this: no line here.
+#
+# Re-recorded, old -> new (SHA-256, the first 16 hex digits, unless said):
+#
+# src/emulator/libs/phones/ngfxe-products-upp/src/products/nhm7/mod.rs, the build's `die` (`ngfxe factory build`), and
+# @ngfxe/core's generated firmware.json with it (`cargo xtask gen ts`):
+#   nhm7-v0620 die: 24561d49620e24a6 -> b3d4c2eeaa3094de
+#   the other dies: not touched (the factory writes the 8310's alone anew)
+#
+# tests/golden/scenarios/upp/nhm7.json (`ngfxe scenario record`, looked at, `ngfxe scenario accept`):
+#   _dies nhm7-v0620: 24561d49620e24a6 -> b3d4c2eeaa3094de
+#   network-time: new (idle, menu, settings-item, alarm-item, time-item, time-set: Clock, 00:00)
+#   network-time-ask clock-item: 6524D8CC526F93E6 -> C8A5F04654949F4E (Clock, 00:00 where it was --:--)
+#   network-time-ask au-item: 025054365B005593 -> A9D43E5C611B1708 (On under the item where it was Off)
+#   network-time-ask au-values: D9C76112573D0A8A -> 3CFD708E237A4392 (the list opens on On)
+#   network-time-ask time-set: 55FB7246939DA4A2 -> C8A5F04654949F4E (Clock, 00:00: the first settled screen, as both
+#     recorded runs take it; the hash before is the same screen at 00:01, which the die before reaches when the tier
+#     waits for its minute to turn [C:run])
+#
+# tests/golden/schema/boot-layout.tsv: none move (schema_rows on the new die: each layout the recorded one).
+#
+# tests/scenarios/menus/nhm7.toml: net-time-ask goes down from On to Confirm first (it went up from Off).

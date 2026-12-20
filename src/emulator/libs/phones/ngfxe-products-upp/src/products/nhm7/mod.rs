@@ -374,12 +374,9 @@ static PINS_0620: BuildPins = BuildPins {
         sha256: "fc125c78f490dd7a20c8f032d95ef4cbd3420dee9a8e9fcfe333a367bc6ee45a",
     }),
     board: &NHM7_0801,
-    // the store is of the older format, which the factory does not write: Nokia's Off stays (shared::settings)
     settings: Fact::d(
-        &[],
-        "the 8310's store is older than the format the factory writes; Auto-update of date and time stays Off, \
-         Nokia's default (record 96/0's item 8: 3 Off, 1 On, 2 Confirm first, as 06.20 writes it [C:run]; \
-         ngfxe:src/emulator/libs/phones/ngfxe-products-upp/src/shared/settings.rs)",
+        &shared::settings::AUTO_UPDATE_NHM7,
+        shared::settings::AUTO_UPDATE_NHM7_WHY,
     ),
     ev: Ev::c(
         "survey:boards (the package as the library holds it, its members for 0504485.ini; the MCU image decrypted, its \
@@ -408,7 +405,7 @@ pub static V0620: Build = Build {
     )],
     accessory_ids: None,
     status: BuildStatus::Verified {
-        die: "24561d49620e24a636b93fc47c9a6592f826d313fba390f909a6a8d9c1e1f7e7",
+        die: "b3d4c2eeaa3094deb362f8768cf4e5870c6cc6f6ea195545f59118de2b67fb42",
         shard: SHARD,
         bare_die: None,
         dsp: DspDefaults::All(DspImpl::Lle),
