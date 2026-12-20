@@ -262,6 +262,43 @@ pub static S6B0727: PanelPart = PanelPart {
     glass: Some(GLASS_MONO_96X65),
 };
 
+/// The RH-18's glass: the 2300's in shape and by the room's light, lit by two yellow-green LEDs at its side. A real
+/// 1100's idle screen fills its window as the 2300's glass does, so the 2300's cells, window and unlit colours stand;
+/// only its lit colours are its own. Its two LEDs: the engine chapter
+/// (`doc:rh18/L3 L4 Issue 2 2004-07 RH-18 RH-36 RH-38/07-rh18-engine` p.24).
+const GLASS_MONO_96X65_YELLOW_GREEN: GlassLook = GlassLook {
+    pitch_um: Fact::s(
+        [274, 316],
+        "web: a real phone's idle screen photographed square on (Wikimedia Commons, Mux8cont, CC0, for measuring \
+         only), its signal and battery bars and its top and bottom lines 26.7 x 20.8 mm against the body's 106 mm: \
+         the 96 x 65 glass's 26.3 x 20.5 mm within the photo's reading, so that glass's pitch is taken; estimated",
+    ),
+    lit: Fact::s(
+        GlassColours {
+            ground: [197, 236, 175],
+            ink: [42, 53, 36],
+        },
+        "web: Nokia's picture of the phone lit in its user guide for Taiwan, p.2 (141 169 125), its hue brought to the \
+         96 x 65 glass's lit lightness, and the ink as much darker as that glass's; Nokia's press photos 04 and 05 show \
+         it a little bluer (148 173 143; 131 148 130, its keys lit too). doc: L3 L4 Issue 2 2004-07, engine chapter p.24 (two side-firing \
+         super yellow-green LEDs). No real phone's lit screen measured; estimated",
+    ),
+    ..GLASS_MONO_96X65
+};
+
+/// The RH-18's display module 4850341 on the S6B0727: the 2300's controller and glass, lit yellow-green.
+pub static S6B0727_YELLOW_GREEN: PanelPart = PanelPart {
+    id: "s6b0727",
+    title: "Samsung S6B0727 on the 96 x 65 monochrome display module 4850341, lit yellow-green",
+    model: Fact::c(
+        ModelKey("s6b0727"),
+        "ngfxe:docs/architecture/families/upp.md#the-96-x-65-monochrome-display (the identity its driver asks for, \
+         and the commands it sends)",
+    ),
+    ram: RAM_MONO_96X65,
+    glass: Some(GLASS_MONO_96X65_YELLOW_GREEN),
+};
+
 /// The TIKU EDGE boards' display module 4850339 with its Sharp panel: a 130 × 130 glass, 128 × 128 shown, 65K colours,
 /// on the die's 8-bit display port. No document names a command; the display model answers what the drivers send.
 pub static LR38860: PanelPart = PanelPart {

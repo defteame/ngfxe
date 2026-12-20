@@ -80,7 +80,7 @@ static FLASH: Part = Part {
 /// not known.
 static LCD: Part = Part {
     refdes: Fact::Unknown("the display module is an assembly of its own, 4850341, not on the parts list's board"),
-    fit: Fitment::One(PartRef::Panel(&panels::S6B0727)),
+    fit: Fitment::One(PartRef::Panel(&panels::S6B0727_YELLOW_GREEN)),
     attach: &[Attach::Upp(UppPoint::Lcd {
         reset_genio: Fact::r(4, schematics!("p.4 (H300 XRES: LCD_RESETX, GenIO 4)")),
         view: Fact::d(

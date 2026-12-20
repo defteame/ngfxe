@@ -922,6 +922,7 @@ items:
     lands_in: "ngfxe-part-display, the remaining controllers sized from their panel facts (design:displays)"
     code:
       - "ngfxe-parts::panels::S6B0727"
+      - "ngfxe-parts::panels::S6B0727_YELLOW_GREEN"
   - id: "display-mono-96x68"
     status: "part-model"
     model: null

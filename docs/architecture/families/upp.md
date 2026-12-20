@@ -568,7 +568,10 @@ curves and level (`BUZZER_5140287`) [S].
 ### The 1100's lights
 
 Two yellow-green LEDs light the display and the keys, on DLIGHT, and 08.11 writes its level as the 2300's does [C:doc:
-the engine chapter p.24; C:run]. The flashlight is a white LED (V321) on the UEMK's KLIGHT [C:doc: the schematics p.4].
+the engine chapter p.24; C:run]. Its display module (4850341) has its own part, `S6B0727_YELLOW_GREEN`: the 2300's
+controller and glass, as a real 1100's idle screen fills its window as the 2300's does [S], lit in the hue Nokia's
+guide for Taiwan draws its screen in, at the 2300 glass's lit lightness [S]. The flashlight is a white LED (V321) on
+the UEMK's KLIGHT [C:doc: the schematics p.4].
 08.11 lights it by the output's level alone: Menu > Extras > Flashlight > On writes `DriverPWMR` `0x00FF`, reads two of
 the A/D's channels, then writes `0x001F`, and `DriverR` stays 0 throughout [C:run]. Nokia gives the LED's current as
 20 mA at 25 °C and 6 mA at 85 °C [C:doc: the engine chapter p.21], and the level is how 08.11 holds it, at
