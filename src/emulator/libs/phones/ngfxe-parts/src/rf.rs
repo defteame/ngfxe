@@ -147,7 +147,9 @@ pub static HLGA618A_4370895: RfPart = RfPart {
 
 /// MJOELNER (PMB3346, F3; LFBGA80, N601): a direct-conversion triple-band transceiver whose own VCXO, on a 26 MHz
 /// crystal, clocks the baseband, its AFC set over the serial bus. Its F7 (4380065, later 4380061) replaced it without
-/// a software condition (bulletin SB-018). Its model is `ngfxe-part-rf`'s `mjoelner`; no register of it reads a
+/// a software condition (bulletin SB-018), which names no type for the F7. The 1100's and the 2300's bulletins give
+/// 4380061 as a PMB3347 in LFLGA80 (RH-18 SB-032, RM-4 SB-017), so whether the 3100's F7 is a PMB3347, or one code
+/// served both types, is not known \[U\]. Its model is `ngfxe-part-rf`'s `mjoelner`; no register of it reads a
 /// version back, so the F3 and the F7 are one part to the code as far as it reaches. Its chain hands the DSP its
 /// samples later than the first chain does: its receive delay is fitted, as its transmit lead is; the service manual's
 /// RF chapter gives the chain but no latency.
