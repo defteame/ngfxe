@@ -1045,3 +1045,26 @@ fn a_circular_buffer_ends_at_its_pages_last_word() {
         }
     }
 }
+
+/// A register bit takes a bit number, with no data or port access (SPRU371F §6.8).
+#[test]
+fn register_bits_have_no_port_or_mmr_operand() {
+    for model in BOTH {
+        let mut st = state(model);
+        st.ar[3] = 3;
+        st.t[3] = 0x0010;
+        for (address, qualifier) in [(ar(3), 221), (ar(3), 222), (3 << 1, 220)] {
+            let op = enc(model, 352, &[address, tr(3)]);
+            let mut plain = machine(model, st.clone(), Memory::new(3), &op);
+            step_ok(&mut plain);
+            assert_eq!(plain.st.t[3], 0x0018);
+            let code = [op, enc(model, qualifier, &[])].concat();
+            let mut qualified = machine(model, st.clone(), Memory::new(3), &code);
+            assert!(matches!(
+                qualified.step(&Lines::default()),
+                Outcome::Stop(Stop::Unspecified { .. })
+            ));
+            assert_eq!(qualified.st.t[3], 0x0010);
+        }
+    }
+}

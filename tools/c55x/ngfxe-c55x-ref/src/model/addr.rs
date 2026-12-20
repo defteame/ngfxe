@@ -365,6 +365,11 @@ pub fn resolve(
     let c = Ctx { st, cfg };
     let model = cfg.model;
     let bit = access.is_bit();
+    // A Baddr names a bit in a register (SPRU371F §6.8). Neither the MMR page nor an I/O port
+    // supplies that bit, even when the address uses the same encoding as a memory operand.
+    if bit && (q.port || q.mmap) {
+        return Err("a port or mmap qualifier on a register bit");
+    }
     let none = |target| Resolved {
         target,
         ptr: None,
