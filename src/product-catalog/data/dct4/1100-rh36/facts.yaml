@@ -6,6 +6,7 @@ summary:
   model: "1100"
   names:
     - "1100"
+    - "1100b"
   generation: "dct4"
   family: "upp"
   nodes:
@@ -24,11 +25,11 @@ summary:
   released: "2003"
   form_factor: null
   line: null
-  weight_g: null
-  size_mm: null
-  volume_cc: null
+  weight_g: 93
+  size_mm: "106 x 45.5 x 19.6"
+  volume_cc: 72
   display_in: null
-  battery_mah: null
+  battery_mah: 850
   photos: 1
   packages: 5
   mcu_sw_versions: 7
@@ -60,60 +61,7 @@ about:
   notable: []
 
 spec:
-  form_factor:
-    value: null
-    evidence: "[U]"
-  dimensions:
-    value: null
-    evidence: "[U]"
-  weight:
-    value: null
-    evidence: "[U]"
-  display:
-    value: null
-    evidence: "[U]"
-  battery:
-    value: null
-    evidence: "[U]"
-  endurance:
-    value: null
-    evidence: "[U]"
-  camera:
-    value: null
-    evidence: "[U]"
-  memory:
-    value: null
-    evidence: "[U]"
-  connectivity:
-    value: null
-    evidence: "[U]"
-  media:
-    value: null
-    evidence: "[U]"
-  colours:
-    value: null
-    evidence: "[U]"
-  price:
-    value: null
-    evidence: "[U]"
-  market:
-    value: null
-    evidence: "[U]"
-  line:
-    value: null
-    evidence: "[U]"
-  predecessor:
-    value: null
-    evidence: "[U]"
-  successor:
-    value: null
-    evidence: "[U]"
-  sales:
-    value: null
-    evidence: "[U]"
-  sales_package:
-    value: null
-    evidence: "[U]"
+  same_as: "RH-18"
 
 photos:
   - same_as: "RH-18"
@@ -141,6 +89,7 @@ identity:
     value: "1100 (RH-36 = technical type for the USA; RH-18 = Europe/Africa and APAC; RH-38 = China)"
     evidence: "[C:fw]"
     source: "Z/01-rh18-general p.5-6"
+    note: "the library files its packages as \"1100b RH-36\", and Wikipedia's list of Nokia products calls the type the 1100b [W]"
   relations:
     value: "RH-18/RH-38 (GSM 900/1800) share the engine 1AW; RH-36 differs only in the power amplifier; RH-75 (1101) and RM-4/RM-5 (2300) are in the same zip"
     evidence: "[C:fw]"
@@ -298,9 +247,10 @@ parts:
     evidence: "[C:fw]"
     source: "Z/07-rh18-engine p.16; zip listing 'Detached R100 (temperature sensor)'"
   battery:
-    value: null
-    evidence: "[U]"
-    note: "not read by the reading of the documents (reading:dct4 has no such cell)"
+    value: "BL-5C Li-Ion 850 mAh"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3 L4 Issue 2 2004-07 RH-18 RH-36 RH-38/01-rh18-general p. 7, 9, 10"
+    note: "the chapter is the three types'; it names one battery"
   unusual:
     value: "flashlight; UPP2M (2 Mbit internal RAM) - the smallest UPP in the batch"
     evidence: "[D]"

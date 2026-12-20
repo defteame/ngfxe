@@ -11,7 +11,7 @@ use super::CatalogFolder;
 #[rustfmt::skip]
 pub(crate) const PRODUCTS: &[CatalogFolder] = &[
     CatalogFolder { folder: "dct4/1100-rh18", designator: "RH-18", aliases: &[], names: &["1100"], labels: &["DCT-4", "DCT4", "DCT4.0"], family: "upp", nodes: &["upp"] },
-    CatalogFolder { folder: "dct4/1100-rh36", designator: "RH-36", aliases: &[], names: &["1100"], labels: &["DCT-4", "DCT4"], family: "upp", nodes: &["upp"] },
+    CatalogFolder { folder: "dct4/1100-rh36", designator: "RH-36", aliases: &[], names: &["1100", "1100b"], labels: &["DCT-4", "DCT4"], family: "upp", nodes: &["upp"] },
     CatalogFolder { folder: "dct4/1100-rh38", designator: "RH-38", aliases: &[], names: &["1100"], labels: &["DCT-4", "DCT4"], family: "upp", nodes: &["upp"] },
     CatalogFolder { folder: "dct4/1101-rh75", designator: "RH-75", aliases: &[], names: &["1101"], labels: &["DCT-4"], family: "upp", nodes: &["upp"] },
     CatalogFolder { folder: "dct4/1110-rh69", designator: "RH-69", aliases: &[], names: &["1110"], labels: &["DCT-4", "DCT4", "BB4.0"], family: "upp", nodes: &["upp"] },

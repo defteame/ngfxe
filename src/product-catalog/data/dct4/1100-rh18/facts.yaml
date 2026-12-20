@@ -24,11 +24,11 @@ summary:
   released: "2003"
   form_factor: null
   line: null
-  weight_g: null
-  size_mm: null
-  volume_cc: null
+  weight_g: 93
+  size_mm: "106 x 45.5 x 19.6"
+  volume_cc: 72
   display_in: null
-  battery_mah: null
+  battery_mah: 850
   photos: 1
   packages: 16
   mcu_sw_versions: 11
@@ -64,20 +64,26 @@ spec:
     value: null
     evidence: "[U]"
   dimensions:
-    value: null
-    evidence: "[U]"
+    value: "106 x 45.5 x 19.6 mm; 72 cc"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3 L4 Issue 2 2004-07 RH-18 RH-36 RH-38/01-rh18-general p. 9"
   weight:
-    value: null
-    evidence: "[U]"
+    value: "93 g"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3 L4 Issue 2 2004-07 RH-18 RH-36 RH-38/01-rh18-general p. 9"
+    note: "with the BL-5C battery"
   display:
     value: null
     evidence: "[U]"
   battery:
-    value: null
-    evidence: "[U]"
+    value: "BL-5C, Li-Ion, 850 mAh"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3 L4 Issue 2 2004-07 RH-18 RH-36 RH-38/01-rh18-general p. 7, 9, 10"
   endurance:
-    value: null
-    evidence: "[U]"
+    value: "talk 2 to 4.5 h; standby 100 to 400 h"
+    evidence: "[C:fw]"
+    source: "doc:rh18/L3 L4 Issue 2 2004-07 RH-18 RH-36 RH-38/01-rh18-general p. 10"
+    note: "the manual prints \"talk time 2 to 4.30 hrs\": 4 h 30 min"
   camera:
     value: null
     evidence: "[U]"
@@ -109,8 +115,10 @@ spec:
     value: null
     evidence: "[U]"
   sales:
-    value: null
-    evidence: "[U]"
+    value: "over 200 million sold by 2009"
+    evidence: "[W]"
+    source: "http://conversations.nokia.com/2009/08/27/nokia-1100/ (https://web.archive.org/web/20111225231618/http://conversations.nokia.com/2009/08/27/nokia-1100/), read 2026-10-10"
+    note: "Nokia Conversations (Nokia's official blog), 2009-08-27: over 200 million 1100s sold worldwide; Wikipedia and Guinness give more than 250 million"
   sales_package:
     value: null
     evidence: "[U]"
@@ -158,9 +166,9 @@ identity:
     evidence: "[C:fw]"
     source: "doc:rh18/L3 L4 Issue 2 2004-07 RH-18 RH-36 RH-38/01-rh18-general p. 5"
   relations:
-    value: "RH-36 = 1100 USA (850/1900), RH-38 = 1100 China, on the same manual and engine; RH-75 = 1101; RM-4/RM-5 = 2300 (same zip, FM radio variant)"
+    value: "RH-36 = 1100 USA (850/1900), RH-38 = 1100 China, on the same manual and engine; RH-75 = 1101; RM-4/RM-5 = 2300, a sibling with its own manual, casing and features (an FM radio, a loudspeaker), on the same schematics and chips (same zip)"
     evidence: "[C:fw]"
-    source: "doc:rh18/L3 L4 Issue 2 2004-07 RH-18 RH-36 RH-38/01-rh18-general p. 3, 5-6; zip listing"
+    source: "doc:rh18/L3 L4 Issue 2 2004-07 RH-18 RH-36 RH-38/01-rh18-general p. 3, 5-6; doc:rh18/Schematics 5.0 2004-09-07 RH-18 RM-4 (one set for both); zip listing"
   radio:
     value: "dual band EGSM 900 / 1800 for RH-18 (850/1900 for the USA type)"
     evidence: "[C:fw]"

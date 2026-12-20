@@ -24,11 +24,11 @@ summary:
   released: "2003"
   form_factor: null
   line: null
-  weight_g: null
-  size_mm: null
-  volume_cc: null
+  weight_g: 93
+  size_mm: "106 x 45.5 x 19.6"
+  volume_cc: 72
   display_in: null
-  battery_mah: null
+  battery_mah: 850
   photos: 1
   packages: 9
   mcu_sw_versions: 7
@@ -60,60 +60,12 @@ about:
   notable: []
 
 spec:
-  form_factor:
-    value: null
-    evidence: "[U]"
-  dimensions:
-    value: null
-    evidence: "[U]"
-  weight:
-    value: null
-    evidence: "[U]"
-  display:
-    value: null
-    evidence: "[U]"
-  battery:
-    value: null
-    evidence: "[U]"
-  endurance:
-    value: null
-    evidence: "[U]"
-  camera:
-    value: null
-    evidence: "[U]"
-  memory:
-    value: null
-    evidence: "[U]"
-  connectivity:
-    value: null
-    evidence: "[U]"
-  media:
-    value: null
-    evidence: "[U]"
-  colours:
-    value: null
-    evidence: "[U]"
-  price:
-    value: null
-    evidence: "[U]"
+  same_as: "RH-18"
   market:
-    value: null
-    evidence: "[U]"
-  line:
-    value: null
-    evidence: "[U]"
-  predecessor:
-    value: null
-    evidence: "[U]"
-  successor:
-    value: null
-    evidence: "[U]"
-  sales:
-    value: null
-    evidence: "[U]"
-  sales_package:
-    value: null
-    evidence: "[U]"
+    value: "China, Taiwan, Hong Kong and Macao, Malaysia and Singapore, Vietnam"
+    evidence: "[C:fw]"
+    source: "census:dct4 for the catalog (the product codes of its packages' manifests, their language packs QA to QE)"
+    note: "the manual names RH-38 the technical type for China; its product codes cover the other markets too, with packs in no RH-18 package"
 
 photos:
   - same_as: "RH-18"
