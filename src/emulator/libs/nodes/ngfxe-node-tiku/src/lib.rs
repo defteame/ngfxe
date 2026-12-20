@@ -225,4 +225,4 @@ pub mod masters {
 /// behaviour, so that a die, snapshot, replay log or image made under another number is not taken for this one. Keep it
 /// one `pub const` line: `cargo xtask images` reads it as text. What each number changed:
 /// `docs/architecture/machine.md#the-tiku-nodes-numbers`.
-pub const BEHAVIOUR: u32 = 22;
+pub const BEHAVIOUR: u32 = 23;

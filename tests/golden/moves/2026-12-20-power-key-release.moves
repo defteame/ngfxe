@@ -1,0 +1,145 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-20): a release of the power key while the power chip is on latches its event, UEMID1R bit 9
+# (PWRONX), as a press does. MACHINE_BEHAVIOUR 34 -> 35 (the UPP node), the TIKU node's 22 -> 23, the WD2 node's
+# 31 -> 32.
+#
+# [C:fw] The firmware's start-up records the power key as held, and its handler (the 1100's 08.11 at 0x010CCDAA) learns
+# of the release only from an event. [C:run] Without one, a key server that starts while the start's hold is still on
+# takes the first key pressed after the start for the power key's release, and that key is lost: on the 1100 the first
+# key of every scenario did nothing. [U] Whether the silicon raises an event on the release edge is not known; the
+# start-up's own record is the reason the model now raises one.
+#
+# Every boot ends the start's hold with a release while the power chip is on (ngfxe-assembly's power_release), so every
+# phone takes one event more there, and a scenario that presses the power key one more at each release.
+#
+# [C:run] Every move below is the change's alone: the same tree built without it (Uem::power_key as before) builds each
+# die named here to its old pin, and the 1600's boot meets its old layouts.
+#
+# Re-recorded, old -> new (SHA-256, the first 16 hex digits, unless said). Addresses are the flash's.
+#
+# src/emulator/libs/phones/ngfxe-products-upp/src/products/{nhm7,rh20,rm37}/mod.rs, each build's `die` and `bare_die`
+# (`ngfxe factory build`), and @ngfxe/core's generated firmware.json with them (`cargo xtask gen ts`):
+#   nhm7-v0620 die: 2f51d4c53f5bc1fe -> 24561d49620e24a6. Stage C: the boot's NORMAL at step 67,519,232 -> 67,649,024
+#     (129,792 later); the factory set and the power off at the same steps as before. 2 bytes of the store page at
+#     0x01670000, record 0x0B/0x2B's one byte (0x0167788A) and byte 67 of record 0x0B/0x44 (0x016778DA): store page
+#     bytes written after the release is seen [C:run].
+#   rh20-0408 die: 8da24b2c7cf7ec4e -> 17180df39d3f91cb. Stage A: the 0x45 answer at step 367,697,152 -> 367,570,176
+#     (126,976 earlier); stage C's factory set at 900,732,160 -> 900,731,904. 67,897 bytes in 0x01A09D6B-0x01ADDA05:
+#     the content's files and the store's pages, laid at another moment of stage A [C:run].
+#   rh20-0634 die: e1176afb745fa713 -> 8cfc899ab2033bbe. Stage C: the boot's NORMAL at step 235,920,128 ->
+#     236,047,104 (126,976 later). 56 bytes in 0x01A0CA52-0x01A0CAA5 and 0x01ADC7FB-0x01ADC7FD: store page bytes
+#     written after the release is seen [C:run]. 0x01FFC000-0x01FFFFFF: 37 bytes the firmware writes there itself
+#     after the release is seen; contents not examined.
+#   rm37-0310 die: fe76c5649afe1d33 -> ea05c202a977eb7f, and rm37-0410 die: d18721d055dd89b3 -> 6e0d79fb4751c274: no
+#     step of the factory's log moves; 21 bytes each in 0x01A07F4F-0x01A07F6E, store page bytes written after the
+#     release is seen [C:run].
+#   rm37-0420 die: 478c0233abc14f24 -> e3204aae329e7061: the same, 24 bytes in 0x01A07961-0x01A07991.
+#   rh20-0408 bare_die: 4e127ec9f5ba2d7c -> 9a166f7d79bfb812. Stage A's 0x45 answer at 366,554,624 -> 366,427,648
+#     (126,976 earlier). 372 bytes in 0x01A198BF-0x01A1F01F and at 0x01A9D389 [C:run].
+#   rh20-0634 bare_die: 614f614d707e4dc9 -> ade71dacf6760d77. Stage A's 0x45 answer at 376,203,264 -> 382,297,088
+#     (6,093,824 later); stage C: NORMAL at 235,920,128 -> 236,047,104, the factory set at 900,555,520 ->
+#     900,557,312; ngfxe's own setting 96/0 written again at 0x01ADC0CC -> 0x01ADC3E8, the factory set's copy retired
+#     at 0x01AAFF28 -> 0x01A3FFCA. 154,279 bytes in 0x01A1AF9E-0x01ADC40F: the content's files and the store's pages,
+#     laid at another moment [C:run]. 0x01FFC000-0x01FFFFFF: 154 bytes the firmware writes there itself after the
+#     release is seen; contents not examined.
+#   rm37-0310 bare_die: 057ea59588f6cf89 -> bcb0c231b79c129a, 66 bytes in 0x01A179B3-0x01A192BA and at 0x01A7DDDB;
+#   rm37-0410 bare_die: 855589ccf29980e4 -> 7eeab463fa41a170, 45 bytes in 0x01A19263-0x01A192BA and at 0x01A7DCED;
+#   rm37-0420 bare_die: dfb364c935ce76b6 -> 64f9cf82dc1e45f0, 1 byte at 0x01A7DCED. No step of their logs moves: store
+#     page bytes written after the release is seen [C:run].
+#   the other dies built: as before (the 1100's, the 1600's, the 2300's, the 3100's two, the 3220's, the 5140's, the
+#     6020's two, the 7250i's and RM-37 04.40's; the bare dies of the 7250i, the 3100's 06.31 and RM-37 04.40).
+#
+# src/emulator/libs/phones/ngfxe-products-tiku/src/products/rh12/mod.rs, the 6230's `die` (`ngfxe factory build` with
+# the feature tiku), and @ngfxe/core's generated firmware-tiku.json with it:
+#   rh12-v0550 die: db722a1a8a79a6f9 -> 42cd155f24d93cb1. No step of the factory's log moves (0x45 at 315,898,624, off
+#     at 762,110,244), and its NAND is as before. In its NOR, 38 bytes in 0x00C11331-0x00C11370: store bytes written
+#     after the release is seen [C:run]. 0x00FFC000-0x00FFFFFF: 31 bytes the firmware writes there itself after the
+#     release is seen; contents not examined.
+#   The 6230's ready-made image is made from this die (db722a1a -> 42cd155f), so it is built again with this
+#   change.
+#
+# The WD2 node (the 7610): its die and every 7610 trial's pins as before; a snapshot holds one interrupt event more
+# (the UEM's PWRONX count). Its BEHAVIOUR 31 -> 32, with its row in machine.md.
+#
+# src/firmware-tools/libs/image/ngfxe-fw-write/tests/golden/laid-dies-ref.tsv (the corpus trial's got lines): with the
+# dies above, the `stagea+ppm` rows' stage A digest and laid SHA-256, the `final`, `final-as-firmware` and
+# `final+ppm+pmm` rows' die digest, and the `final+ucp` rows' laid SHA-256, of rh20-0408, rh20-0634, rm37-0310,
+# rm37-0410 and rm37-0420:
+#   rh20-0408 stagea: dee6e7067647b384 -> 3bc8c00a84390c7d; stagea+ppm 99845b7a580538ca -> bcf6817161711f42;
+#     final+ucp 782e2d59712d8ed1 -> 9601dd8c534cbf47
+#   rh20-0634 stagea: e6678b8de30ae40d -> 6bc700525854481d; stagea+ppm dce7a77e6c3b32d9 -> 2a346ebfea8aa3be;
+#     final+ucp 1f286d38fc2b0185 -> c8a15889db015f8e
+#   rm37-0310 stagea: f9933b9d1c53a9d2 -> 5fc92397f29456be; stagea+ppm 64758beec36bcf6a -> ab94d562c29967c8;
+#     final+ucp 0255cf15de2cd040 -> 160f703a060c09f9
+#   rm37-0410 stagea: 6ad103dd628839bc -> f15e7a0dfcdba4a9; stagea+ppm eda067b71c942387 -> c2e26ef3ba375d0d;
+#     final+ucp 2e7ae34f0ee64cb4 -> 18016ce92c96ba60
+#   rm37-0420 stagea: dd9f5e80350a5d31 -> a86784cd902ca3a8; stagea+ppm 2941b3cab13a50e5 -> 00e2f65b2bfc6a2a;
+#     final+ucp c8318c22a64d150c -> 5a5b5f6e147df0d3
+#   the `final*` rows' die digests as the dies above; `final+ppm+pmm` lays as before.
+#
+# src/firmware-tools/libs/image/ngfxe-fw-mcu/tests/golden/mcu-facts-ref.tsv (the corpus trial's MCU facts), the input
+# hash of five `final.nor` rows, the dies above; every fact column as recorded, RM-37 04.40's row as before:
+#   rh20-0408 8da24b2c7cf7ec4e -> 17180df39d3f91cb; rh20-0634 e1176afb745fa713 -> 8cfc899ab2033bbe;
+#   rm37-0310 fe76c5649afe1d33 -> ea05c202a977eb7f; rm37-0410 d18721d055dd89b3 -> 6e0d79fb4751c274;
+#   rm37-0420 478c0233abc14f24 -> e3204aae329e7061
+#
+# tests/golden/pmm-read.tsv (`NGFXE_TRIAL_RECORD`, pm_readings), the reading digest of the `dies:` rows of the dies
+# above and their stage A; pages, records, errors, warnings and verdicts as recorded:
+#   rh20-0408 final.nor a647c6912f50cbca -> 81d8b1a81ccd2a55; work/stageA.nor d22d46c2b0808137 -> ed9ddddea413add3
+#   rh20-0634 final.nor 8024727f6ae30fb4 -> 06b9727a6e56418a; work/stageA.nor c4b334b089173a6c -> 26d2005da2c4033b
+#   rm37-0310 final.nor 767a8933aecc36d4 -> 3a43abf41618f0d8; work/stageA.nor 3f5f89ffd9db955b -> 9b2d5c73da2e7de9
+#
+# tests/golden/scenarios/upp/*.json and bringup/*.json (`ngfxe scenario record` on every UPP build, then `ngfxe
+# scenario accept`): `_behaviour` 34 -> 35 in every shard, and `_dies` with the dies above (nhm7.json, rh20.json,
+# rm37.json). No screen moves: every checkpoint of the default tier meets its golden on the new dies. The 6610i's
+# four settings-persist `menu-de` recorded another hash and still meet F03735D088F2A6F7, which is kept.
+#
+# tests/golden/schema/boot-layout.tsv (`NGFXE_TRIAL_RECORD`, schema_rows): sections as before. Rows, then layout:
+#   rh20-0408, its die above, 2 rows fewer at every point:
+#     s-25000000: 6136 f418a7f3a3216d4b -> 6134 8f0c03c58721ff90
+#     s-50000000: 6131 1256885e72463a5c -> 6129 2d9209e1ddbe2781
+#     s-75000000: 6172 9d5ecae79b497f96 -> 6170 6653b30c8c12a635
+#     s-100000000: 6176 37dfbecde7d8c5ff -> 6174 10c96fdda02d71f4
+#     s-125000000, s-150000000: 6181 3968edb41d0fff25 -> 6179 cdb0d915f3bda2bf
+#     s-175000000: 6172 b17629b240479657 -> 6170 1c779d19e982768a
+#     s-200000000, s-225000000, s-250000000: 6169 c4ab0d7d505b1b33 -> 6167 36e87c658f4a3da4
+#     s-275000000 to s-350000000: 6174 2a6699686cfe96a6 -> 6172 c125a89a3c653bee
+#     s-375000000, s-400000000: 6179 ee34fbeda4f9f977 -> 6177 9dfb874c1065796f
+#   rh20-0634, its die above:
+#     s-100000000: 6164 2b4917420cc9ddad -> 6160 17904d29eb48d8f5
+#     s-125000000: 6171 db84fb02351f357d -> 6167 43a13407bdcd91ab
+#   rh64-v0702, its die as before, the boot's own release:
+#     s-75000000: 6021 b1903106215f4490 -> 6025 da628a40834249aa
+#     s-100000000: 6025 da628a40834249aa -> 6029 ae65544772ebd600
+#     s-150000000: 6031 3ef2121335bd844d -> 6035 65587b8f6f485a36
+#     s-175000000: 6015 ae59be0f75520fdd -> 6019 adc66e3e8d2c2381
+#     s-200000000: 6019 adc66e3e8d2c2381 -> 6023 068d0096b945c32b
+#   every other build's layouts, the 6230's included: as before.
+#
+# The A/B (`cargo xtask parity ab`, base fd63d360ef, both sides on the head's dies), on the builds both sides have: the
+# base has no board for the 1100 (2026-12-21-1100-new-build). Every boot takes the release's event where the start's
+# hold ends, and parts there: B's firmware answers it on port 0xEE (OSMO 0x0504) at step 26,000,148, where A's goes on
+# to its next message; the 8310's boot parts at 208,000,474. Every line and snapshot after that differs; the DR4T
+# traces (the first 6 M steps, before the release) hold on every build. No screen, exit code or verdict of any
+# scenario moves. [C:run: the control, the head without the change (Uem::power_key as before), against the same base:
+# nothing differs but the behaviour number in the snapshots' `machine` section, and the 1100's runs.]
+# [C:run: the A/B on the 16 builds, the branch's moves files named: "SAME but for the named moves -- 825 file(s) in
+# 451 unit(s) moved as named, nothing else; 16 build(s), 4 leg(s): 467 unit(s), 484 run(s), 7,079 file(s)"]
+
+# The boots and the DSP's log over them.
+expect boot/*/boot.out
+allow boot/*/boot.err
+expect boot/*/*.snap
+expect dsp/*/dsp.out
+allow dsp/*/dsp.err
+
+# The scenarios start from those boots: their starts (the idle snapshot and its maker's log; RH-20 06.34's start at
+# 365,690,880 -> 366,215,168, so its runs' step budgets), every run's lines and logs from there, and the memory dumps
+# of settings-persist, network-time-ask and rtc-clock (store page bytes written at another moment).
+expect scenarios/starts/**
+expect scenarios/*/*/phase1/run.out
+allow scenarios/*/*/phase*/run.out
+allow scenarios/*/*/phase*/run.err
+allow scenarios/*/*/phase*/run.cmd
+allow scenarios/*/*/nor.bin

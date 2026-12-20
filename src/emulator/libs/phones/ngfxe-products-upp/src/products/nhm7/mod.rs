@@ -408,7 +408,7 @@ pub static V0620: Build = Build {
     )],
     accessory_ids: None,
     status: BuildStatus::Verified {
-        die: "2f51d4c53f5bc1fedd8014e8169ccc71f1d695be8250d79cb2d14c734bd7f1ea",
+        die: "24561d49620e24a636b93fc47c9a6592f826d313fba390f909a6a8d9c1e1f7e7",
         shard: SHARD,
         bare_die: None,
         dsp: DspDefaults::All(DspImpl::Lle),

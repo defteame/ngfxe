@@ -82,7 +82,7 @@ pub use slot::DspSlot;
 /// `BEHAVIOUR` on one `pub const` line, which `cargo xtask images` reads as text; the assembly gives it per node kind
 /// (`ngfxe_assembly::behaviour`), and the session's `MACHINE_BEHAVIOUR` is this one. What each number changed:
 /// `docs/architecture/machine.md#the-upp-nodes-numbers`.
-pub const BEHAVIOUR: u32 = 34;
+pub const BEHAVIOUR: u32 = 35;
 
 /// The node's bus masters (`ngfxe-emu-core`'s `MasterId` is an index into this table): what `Access::master` names on
 /// this node, and a DR4T v2 record's master column.

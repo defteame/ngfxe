@@ -417,8 +417,8 @@ pub static B0310: Build = Verified {
     recorded_dsp: builds::STAND_IN,
     dsp_programs: &[shared::dsp::program(DSP_0310, DSP_BYTES)],
     accessory_ids: &shared::accessory_ids::RM37_NHL4,
-    die: "fe76c5649afe1d334b28bf449940aa883e8cb0abfd47d4438f4ff2e1bd0ccedb",
-    bare_die: Some("057ea59588f6cf8925847a4ca33b0d1c31a8c438501ac9ef333db8e6367efb1a"),
+    die: "ea05c202a977eb7f83aa20c93e5e3a179c5095591ac4bc5ba022eb502638874e",
+    bare_die: Some("bcb0c231b79c129afea731fdceaaa6fafcf94c60d04f823045532acde103e8dd"),
     shard: builds::SHARD_RM37,
     ev: BUILDS_EV,
 }
@@ -435,8 +435,8 @@ pub static B0410: Build = Verified {
     recorded_dsp: builds::STAND_IN,
     dsp_programs: &[shared::dsp::program(DSP_0410, DSP_BYTES)],
     accessory_ids: &shared::accessory_ids::RM37_NHL4,
-    die: "d18721d055dd89b39da613db617c3d4074d1a9a9a58412d96130ee1549b07c6d",
-    bare_die: Some("855589ccf29980e43442a5dcf14f472bb9c1273ec37fdb3ee0aa81dad1050bf0"),
+    die: "6e0d79fb4751c274ce1003aaf8afd97917b0b7d579b3d49136b79e07f757177a",
+    bare_die: Some("7eeab463fa41a170e7144d5685a056a68f014825e3a820b4816beb5d26dbbf44"),
     shard: builds::SHARD_RM37,
     ev: BUILDS_EV,
 }
@@ -453,8 +453,8 @@ pub static B0420: Build = Verified {
     recorded_dsp: builds::STAND_IN,
     dsp_programs: &[shared::dsp::program(DSP_0420, DSP_BYTES)],
     accessory_ids: &shared::accessory_ids::RM37_NHL4,
-    die: "478c0233abc14f242b783a7a4d2a075218d04fc53187d7f0d1a32bc2d4757957",
-    bare_die: Some("dfb364c935ce76b6ff1ff324d85ac8bfd225ed096cd97131437d07d6dd4329e6"),
+    die: "e3204aae329e7061601466232f9c4b1fe411f0a08afecdd7dabd65e426025398",
+    bare_die: Some("64f9cf82dc1e45f0c0607a01e83e254904d6051761e36ce306b54f93ab0bca73"),
     shard: builds::SHARD_RM37,
     ev: BUILDS_EV,
 }

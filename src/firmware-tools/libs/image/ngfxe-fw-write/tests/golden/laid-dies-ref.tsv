@@ -18,57 +18,60 @@
 # stage C, so the `final*` rows of RH-20's two builds and RM-37's four moved with their dies, and the `stagea+ppm`
 # rows of RH-20 04.08 and RM-37's four with stage A's die (its registration's MM INFORMATION is longer); RH-20
 # 04.08's stage A die is again byte for byte the one laid before 2026-12-05. Re-recorded on the Rust laying.
+# 2026-12-20 (MACHINE_BEHAVIOUR 35, a power-key release latches its event): the `stagea+ppm` and `final*` rows of
+# RH-20's two builds and RM-37 03.10, 04.10 and 04.20 moved with their dies (each boot of the factory run takes one
+# event more where the start's hold ends); RM-37 04.40's dies are as before. Re-recorded on the Rust laying.
 build	variant	args	inputs	laid_sha256
 rh20-0408	mcu	--firmware mcu	mcu:f6da8fae5d7dd752	9892399b2703a47ac4301e59a20f32f8a5d003f9272d2a564d0418d67d056fe5
 rh20-0408	mcu+pmm	--firmware mcu --pmm pmm	mcu:f6da8fae5d7dd752,pmm:ea0cbe69d8697933	ee399380be5d63a0d3fa1413064bc6b689167d70cc1ce4ca6341268d4200761d
 rh20-0408	mcu+ppm	--firmware mcu --ppm ppm	mcu:f6da8fae5d7dd752,ppm:234813ac38d3bf38	4cab66b04dd29b7385ad4455add48dfc055d85b00942a00da1e32e012c19f711
 rh20-0408	mcu+ppm+pmm	--firmware mcu --ppm ppm --pmm pmm	mcu:f6da8fae5d7dd752,ppm:234813ac38d3bf38,pmm:ea0cbe69d8697933	bdc8da4e53ffc89be301e0dbbd8f4661c11b2e99d90053beadc308c265fa66af
 rh20-0408	mcu+ucp+pmm	--firmware mcu --ppm ucp --pmm pmm	mcu:f6da8fae5d7dd752,ucp:28681004538c7448,pmm:ea0cbe69d8697933	2a38fb54d5480eb6e89c7f1843792164e6f05a5e36a2e0c413434bd9d57cf312
-rh20-0408	stagea+ppm	--flash stagea --ppm ppm	stagea:dee6e7067647b384,ppm:234813ac38d3bf38	99845b7a580538cabf68e458dd8db553518ac0984bf2882b6c7492050606a79d
-rh20-0408	final	--flash final	final:8da24b2c7cf7ec4e	8da24b2c7cf7ec4e2b5855fa2fd4189ddaf2352963154eaa5ba1e9165cf7cf9e
-rh20-0408	final-as-firmware	--firmware final	final:8da24b2c7cf7ec4e	8da24b2c7cf7ec4e2b5855fa2fd4189ddaf2352963154eaa5ba1e9165cf7cf9e
-rh20-0408	final+ppm+pmm	--flash final --ppm ppm --pmm pmm	final:8da24b2c7cf7ec4e,ppm:234813ac38d3bf38,pmm:ea0cbe69d8697933	bdc8da4e53ffc89be301e0dbbd8f4661c11b2e99d90053beadc308c265fa66af
-rh20-0408	final+ucp	--flash final --ppm ucp	final:8da24b2c7cf7ec4e,ucp:28681004538c7448	782e2d59712d8ed1f85c2b6b8ca0afb9e2922e27c95edf2ab89894d161beceb5
+rh20-0408	stagea+ppm	--flash stagea --ppm ppm	stagea:3bc8c00a84390c7d,ppm:234813ac38d3bf38	bcf6817161711f4230998b13cf3b2692ff3e8b37541c9f66f1512c89e176bff2
+rh20-0408	final	--flash final	final:17180df39d3f91cb	17180df39d3f91cb1aac7a4561605851084ff2083a2831143a8ed5a5e260da98
+rh20-0408	final-as-firmware	--firmware final	final:17180df39d3f91cb	17180df39d3f91cb1aac7a4561605851084ff2083a2831143a8ed5a5e260da98
+rh20-0408	final+ppm+pmm	--flash final --ppm ppm --pmm pmm	final:17180df39d3f91cb,ppm:234813ac38d3bf38,pmm:ea0cbe69d8697933	bdc8da4e53ffc89be301e0dbbd8f4661c11b2e99d90053beadc308c265fa66af
+rh20-0408	final+ucp	--flash final --ppm ucp	final:17180df39d3f91cb,ucp:28681004538c7448	9601dd8c534cbf47e7b8437f8f34ba7e4349fdde51da8871ad9c328c5a392476
 rh20-0634	mcu	--firmware mcu	mcu:7819cd5092e959ec	cf91c92501da28d969b1e0c538f1559e5b375242fb51b8b94f039332daa6b0ea
 rh20-0634	mcu+pmm	--firmware mcu --pmm pmm	mcu:7819cd5092e959ec,pmm:ea0cbe69d8697933	5d2a6ca17b783bee22816efb141bf37bb56376096e44842af1619affb2f9f420
 rh20-0634	mcu+ppm	--firmware mcu --ppm ppm	mcu:7819cd5092e959ec,ppm:d6a2089484c5cc69	3fdc47e9ced86abce87c45e5088c5948ba258fcdddf532b0a2b3a7c549345af8
 rh20-0634	mcu+ppm+pmm	--firmware mcu --ppm ppm --pmm pmm	mcu:7819cd5092e959ec,ppm:d6a2089484c5cc69,pmm:ea0cbe69d8697933	8c73c64fdeae2a26fdaed9dfc36cf314049b255bd6ffea7c1175b5e487be9895
 rh20-0634	mcu+ucp+pmm	--firmware mcu --ppm ucp --pmm pmm	mcu:7819cd5092e959ec,ucp:f8009623aea3e58b,pmm:ea0cbe69d8697933	6c1f65784bf78714c7ddd37972c981c24eaccbb402d52acae0d8d4e28c14da9e
-rh20-0634	stagea+ppm	--flash stagea --ppm ppm	stagea:e6678b8de30ae40d,ppm:d6a2089484c5cc69	dce7a77e6c3b32d92a3b9cf4a9e55ed5a785dd0207944fc91cfb9f1f10750aaf
-rh20-0634	final	--flash final	final:e1176afb745fa713	e1176afb745fa7131cb9f750416bc9038c821d9cdd5a4b18ee2ee7b67ed29b57
-rh20-0634	final-as-firmware	--firmware final	final:e1176afb745fa713	e1176afb745fa7131cb9f750416bc9038c821d9cdd5a4b18ee2ee7b67ed29b57
-rh20-0634	final+ppm+pmm	--flash final --ppm ppm --pmm pmm	final:e1176afb745fa713,ppm:d6a2089484c5cc69,pmm:ea0cbe69d8697933	8c73c64fdeae2a26fdaed9dfc36cf314049b255bd6ffea7c1175b5e487be9895
-rh20-0634	final+ucp	--flash final --ppm ucp	final:e1176afb745fa713,ucp:f8009623aea3e58b	1f286d38fc2b0185bdc2a1e2385937925f0c64790f93b8c2b65568b032522080
+rh20-0634	stagea+ppm	--flash stagea --ppm ppm	stagea:6bc700525854481d,ppm:d6a2089484c5cc69	2a346ebfea8aa3be5ff8f0460f351580014cedc54536973c8d25d37548cf8dc6
+rh20-0634	final	--flash final	final:8cfc899ab2033bbe	8cfc899ab2033bbe7fa34b6cfa9222cbbfa740177bd46f485088c0d8544e8854
+rh20-0634	final-as-firmware	--firmware final	final:8cfc899ab2033bbe	8cfc899ab2033bbe7fa34b6cfa9222cbbfa740177bd46f485088c0d8544e8854
+rh20-0634	final+ppm+pmm	--flash final --ppm ppm --pmm pmm	final:8cfc899ab2033bbe,ppm:d6a2089484c5cc69,pmm:ea0cbe69d8697933	8c73c64fdeae2a26fdaed9dfc36cf314049b255bd6ffea7c1175b5e487be9895
+rh20-0634	final+ucp	--flash final --ppm ucp	final:8cfc899ab2033bbe,ucp:f8009623aea3e58b	c8a15889db015f8eb69e5963ee628223261e02ec128bbd2e03a6fd0332b26194
 rm37-0310	mcu	--firmware mcu	mcu:40daf36f7ba98e8e	16a26e1051a08e11e4d5e014474acda4183068dcc00b188de697787dc4f17ffe
 rm37-0310	mcu+pmm	--firmware mcu --pmm pmm	mcu:40daf36f7ba98e8e,pmm:2bafd9f1941e7a53	4dd5ca3dce2d9cbe33978fd1c184d2c685ecfa01d86fb9e526b8238f9cebe823
 rm37-0310	mcu+ppm	--firmware mcu --ppm ppm	mcu:40daf36f7ba98e8e,ppm:74ba511de630c68f	e1f549db90e77ccd643fcaa00ef06819b87a1fe9dfd57c6da3651fd6dd052687
 rm37-0310	mcu+ppm+pmm	--firmware mcu --ppm ppm --pmm pmm	mcu:40daf36f7ba98e8e,ppm:74ba511de630c68f,pmm:2bafd9f1941e7a53	1ab81957da7ebbcdf07f34bf7b184ed436fdf1c366df75563f4b55b10205ea95
 rm37-0310	mcu+ucp+pmm	--firmware mcu --ppm ucp --pmm pmm	mcu:40daf36f7ba98e8e,ucp:acc5f30057c566a9,pmm:2bafd9f1941e7a53	51bbf1ec1a9dd1885713f5807c5b70c032e68f1cda093d9f0b5b48ceff2b87fb
-rm37-0310	stagea+ppm	--flash stagea --ppm ppm	stagea:f9933b9d1c53a9d2,ppm:74ba511de630c68f	64758beec36bcf6ac0d62f170838b204de99b9dc81d50e20745cba58a81765b5
-rm37-0310	final	--flash final	final:fe76c5649afe1d33	fe76c5649afe1d334b28bf449940aa883e8cb0abfd47d4438f4ff2e1bd0ccedb
-rm37-0310	final-as-firmware	--firmware final	final:fe76c5649afe1d33	fe76c5649afe1d334b28bf449940aa883e8cb0abfd47d4438f4ff2e1bd0ccedb
-rm37-0310	final+ppm+pmm	--flash final --ppm ppm --pmm pmm	final:fe76c5649afe1d33,ppm:74ba511de630c68f,pmm:2bafd9f1941e7a53	1ab81957da7ebbcdf07f34bf7b184ed436fdf1c366df75563f4b55b10205ea95
-rm37-0310	final+ucp	--flash final --ppm ucp	final:fe76c5649afe1d33,ucp:acc5f30057c566a9	0255cf15de2cd0409847390603f186f969dc674af06083d45946950a2c05b1c2
+rm37-0310	stagea+ppm	--flash stagea --ppm ppm	stagea:5fc92397f29456be,ppm:74ba511de630c68f	ab94d562c29967c8c09e84376ec72d0a1d374e637f4a7824a5f328ec43778d97
+rm37-0310	final	--flash final	final:ea05c202a977eb7f	ea05c202a977eb7f83aa20c93e5e3a179c5095591ac4bc5ba022eb502638874e
+rm37-0310	final-as-firmware	--firmware final	final:ea05c202a977eb7f	ea05c202a977eb7f83aa20c93e5e3a179c5095591ac4bc5ba022eb502638874e
+rm37-0310	final+ppm+pmm	--flash final --ppm ppm --pmm pmm	final:ea05c202a977eb7f,ppm:74ba511de630c68f,pmm:2bafd9f1941e7a53	1ab81957da7ebbcdf07f34bf7b184ed436fdf1c366df75563f4b55b10205ea95
+rm37-0310	final+ucp	--flash final --ppm ucp	final:ea05c202a977eb7f,ucp:acc5f30057c566a9	160f703a060c09f9f3bcc6a5e3d13003e6a65417a4208820d8a61815dd9c1ce5
 rm37-0410	mcu	--firmware mcu	mcu:e16e81d68f5e10a2	20b8edffcc3e8894035fded3b57dbeec48ad41ea9e284059a03679e0d6b20169
 rm37-0410	mcu+pmm	--firmware mcu --pmm pmm	mcu:e16e81d68f5e10a2,pmm:2bafd9f1941e7a53	07e762aadbd589dfd928a031e8402966a2569dd589396c8bb8bcf1371e2e9cfe
 rm37-0410	mcu+ppm	--firmware mcu --ppm ppm	mcu:e16e81d68f5e10a2,ppm:30b524dc302a8c93	a4b80fbd561a227b72781d28268ea7b47397ae51c00847f982355bc8059b6441
 rm37-0410	mcu+ppm+pmm	--firmware mcu --ppm ppm --pmm pmm	mcu:e16e81d68f5e10a2,ppm:30b524dc302a8c93,pmm:2bafd9f1941e7a53	5eb26e522cda7993114705d809e9d6cf4e5dbd2e0c638c3d20baacd9529e6bc7
 rm37-0410	mcu+ucp+pmm	--firmware mcu --ppm ucp --pmm pmm	mcu:e16e81d68f5e10a2,ucp:fb7c574d43759458,pmm:2bafd9f1941e7a53	8e0fa5271cbceef672104d1129b4328a64a16a7518bee2297392d053894d9a40
-rm37-0410	stagea+ppm	--flash stagea --ppm ppm	stagea:6ad103dd628839bc,ppm:30b524dc302a8c93	eda067b71c942387445c5b6c4afa0f456f749a6a0f3192eb2a487d8d19ddae23
-rm37-0410	final	--flash final	final:d18721d055dd89b3	d18721d055dd89b39da613db617c3d4074d1a9a9a58412d96130ee1549b07c6d
-rm37-0410	final-as-firmware	--firmware final	final:d18721d055dd89b3	d18721d055dd89b39da613db617c3d4074d1a9a9a58412d96130ee1549b07c6d
-rm37-0410	final+ppm+pmm	--flash final --ppm ppm --pmm pmm	final:d18721d055dd89b3,ppm:30b524dc302a8c93,pmm:2bafd9f1941e7a53	5eb26e522cda7993114705d809e9d6cf4e5dbd2e0c638c3d20baacd9529e6bc7
-rm37-0410	final+ucp	--flash final --ppm ucp	final:d18721d055dd89b3,ucp:fb7c574d43759458	2e7ae34f0ee64cb4e1108eb7901e3af218dd4f3cc59d6b0e5fa27104cd6377b5
+rm37-0410	stagea+ppm	--flash stagea --ppm ppm	stagea:f15e7a0dfcdba4a9,ppm:30b524dc302a8c93	c2e26ef3ba375d0d86c85fff1d42357b1a5232c9d9bec1989f4e78da02a7e4e0
+rm37-0410	final	--flash final	final:6e0d79fb4751c274	6e0d79fb4751c274ce1003aaf8afd97917b0b7d579b3d49136b79e07f757177a
+rm37-0410	final-as-firmware	--firmware final	final:6e0d79fb4751c274	6e0d79fb4751c274ce1003aaf8afd97917b0b7d579b3d49136b79e07f757177a
+rm37-0410	final+ppm+pmm	--flash final --ppm ppm --pmm pmm	final:6e0d79fb4751c274,ppm:30b524dc302a8c93,pmm:2bafd9f1941e7a53	5eb26e522cda7993114705d809e9d6cf4e5dbd2e0c638c3d20baacd9529e6bc7
+rm37-0410	final+ucp	--flash final --ppm ucp	final:6e0d79fb4751c274,ucp:fb7c574d43759458	18016ce92c96ba6004ba3b4942828d1c2dccfafd2082d1b3a8b23fac9cbc7d9a
 rm37-0420	mcu	--firmware mcu	mcu:4977e6fcc011f5ec	74c9f621bc7fe43819fe9c6afc5c887863183f9c3dbd9a3aeedf2caa56252db4
 rm37-0420	mcu+pmm	--firmware mcu --pmm pmm	mcu:4977e6fcc011f5ec,pmm:2bafd9f1941e7a53	fd7d672b8a10dbae72219378aa645882e2a9a3d55c4ffbc5dee31998192ab8ec
 rm37-0420	mcu+ppm	--firmware mcu --ppm ppm	mcu:4977e6fcc011f5ec,ppm:81b80873f2cd5778	f801b212c2eea42bb42556c6a381445b01f71e645e15b97bd778df9b8af704ec
 rm37-0420	mcu+ppm+pmm	--firmware mcu --ppm ppm --pmm pmm	mcu:4977e6fcc011f5ec,ppm:81b80873f2cd5778,pmm:2bafd9f1941e7a53	3dd1a96da75fdb27a2d28e546024cd4ac19b4191e6e94b1c87ccb895c8bad374
 rm37-0420	mcu+ucp+pmm	--firmware mcu --ppm ucp --pmm pmm	mcu:4977e6fcc011f5ec,ucp:9cb4d37dfc01b80b,pmm:2bafd9f1941e7a53	9cdf7ad05ff793126c862b768760a139b93a60fe87431ac1fca00a2566f24f07
-rm37-0420	stagea+ppm	--flash stagea --ppm ppm	stagea:dd9f5e80350a5d31,ppm:81b80873f2cd5778	2941b3cab13a50e5d6beba9440c417752a557ec16680dea2d0a9ae1f2e5e9c63
-rm37-0420	final	--flash final	final:478c0233abc14f24	478c0233abc14f242b783a7a4d2a075218d04fc53187d7f0d1a32bc2d4757957
-rm37-0420	final-as-firmware	--firmware final	final:478c0233abc14f24	478c0233abc14f242b783a7a4d2a075218d04fc53187d7f0d1a32bc2d4757957
-rm37-0420	final+ppm+pmm	--flash final --ppm ppm --pmm pmm	final:478c0233abc14f24,ppm:81b80873f2cd5778,pmm:2bafd9f1941e7a53	3dd1a96da75fdb27a2d28e546024cd4ac19b4191e6e94b1c87ccb895c8bad374
-rm37-0420	final+ucp	--flash final --ppm ucp	final:478c0233abc14f24,ucp:9cb4d37dfc01b80b	c8318c22a64d150c6bde91bf4b61d6e1bdb2df187f530b6a3856fdc79c80bd62
+rm37-0420	stagea+ppm	--flash stagea --ppm ppm	stagea:a86784cd902ca3a8,ppm:81b80873f2cd5778	00e2f65b2bfc6a2a45713ded3115be191e59b6aa78d86c74bcda7f7db0168632
+rm37-0420	final	--flash final	final:e3204aae329e7061	e3204aae329e7061601466232f9c4b1fe411f0a08afecdd7dabd65e426025398
+rm37-0420	final-as-firmware	--firmware final	final:e3204aae329e7061	e3204aae329e7061601466232f9c4b1fe411f0a08afecdd7dabd65e426025398
+rm37-0420	final+ppm+pmm	--flash final --ppm ppm --pmm pmm	final:e3204aae329e7061,ppm:81b80873f2cd5778,pmm:2bafd9f1941e7a53	3dd1a96da75fdb27a2d28e546024cd4ac19b4191e6e94b1c87ccb895c8bad374
+rm37-0420	final+ucp	--flash final --ppm ucp	final:e3204aae329e7061,ucp:9cb4d37dfc01b80b	5a5b5f6e147df0d39a648b6bba9b4da49fe1d272bbd6fba7c04f1f6df96957c9
 rm37-0440	mcu	--firmware mcu	mcu:02c75a50292859fd	ea512c0061b97e73e3d4254560ec230615d01d41be49f0d099119b9e0a3cb5a4
 rm37-0440	mcu+pmm	--firmware mcu --pmm pmm	mcu:02c75a50292859fd,pmm:2bafd9f1941e7a53	88ebaffaf043b31caa3d0ec8c6d0711816bfbd3eb9e7a77730d7192bb8e84a30
 rm37-0440	mcu+ppm	--firmware mcu --ppm ppm	mcu:02c75a50292859fd,ppm:f0ec88a6e3fb60e1	2d96f48a2a0df266355bd6103822b0feb4049f272de4fd622973f847ca5d97be

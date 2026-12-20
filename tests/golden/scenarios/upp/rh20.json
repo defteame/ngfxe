@@ -15,12 +15,12 @@
   "rh20-0634"
  ],
  "_dies": {
-  "rh20-0408": "8da24b2c7cf7ec4e2b5855fa2fd4189ddaf2352963154eaa5ba1e9165cf7cf9e",
-  "rh20-0634": "e1176afb745fa7131cb9f750416bc9038c821d9cdd5a4b18ee2ee7b67ed29b57"
+  "rh20-0408": "17180df39d3f91cb1aac7a4561605851084ff2083a2831143a8ed5a5e260da98",
+  "rh20-0634": "8cfc899ab2033bbe7fa34b6cfa9222cbbfa740177bd46f485088c0d8544e8854"
  },
  "_behaviour": {
-  "rh20-0408": 34,
-  "rh20-0634": 34
+  "rh20-0408": 35,
+  "rh20-0634": 35
  },
  "accessory-plug": {
   "rh20-0634": {

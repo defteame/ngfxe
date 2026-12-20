@@ -53,8 +53,13 @@ fn test_uem_int_controller() {
     assert!(!b.sink.level);
     assert_eq!(b.rd(0x15, PC_UEM_ISR), 0);
     assert_eq!(b.uem[0].int_raw1, 0);
+    // The key's release latches the event as its press did, and its clear lowers UEMINT again.
     b.uem[0].power_key(&mut b.ctx, false);
     b.drain();
+    assert!(b.sink.level);
+    assert_eq!(b.rd(0x15, PC_UEM_ISR), 0x0200);
+    b.wr(0x15, 0x0200, PC_UEM_ISR);
+    assert!(!b.sink.level);
     // The power-up reason function's peek.
     b.wr(0x16, 0xFFFF, PC_UEM_ISR);
     b.uem[0].int_event(&mut b.ctx.fx, int::RTC_ALARM);
@@ -275,11 +280,15 @@ fn test_uem_power_key() {
     );
     assert_eq!(b.uem[0].int_raw1, 0);
     assert_eq!(b.uem[0].n_int_events[9], 0);
-    // A release is no event.
+    // A release while on latches the event, as a press does: the firmware's start-up records the key as held [C:fw],
+    // and its handler hears of the release only by it; whether the silicon raises one on the release edge is not
+    // known [U].
     b.uem[0].power_key(&mut b.ctx, false);
     b.drain();
-    assert_eq!(b.uem[0].int_raw1, 0);
+    assert_eq!(u32::from(b.uem[0].int_raw1), int::PWRONX);
+    assert_eq!(b.uem[0].n_int_events[9], 1);
     assert_eq!(b.rd(0x1F, PC_PWRKEY_Q) & u32::from(STATUS_PWRONX), 0);
+    assert_eq!(b.sink.n, 0);
     // A press while masked latches, raises nothing...
     b.uem[0].power_key(&mut b.ctx, true);
     b.drain();
@@ -307,14 +316,15 @@ fn test_uem_power_key() {
     b.wr(0x16, 0xFDFF, PC_UEM_ISR);
     assert!(!b.sink.level);
     assert_eq!(b.sink.n, 1);
-    // Holding the key is one press.
+    // Holding the key is one press...
     b.uem[0].power_key(&mut b.ctx, true);
     b.drain();
     assert_eq!(b.sink.n, 1);
+    // ...and its release one event more, raised as the press's was.
     b.uem[0].power_key(&mut b.ctx, false);
     b.drain();
-    assert_eq!(b.sink.n, 1);
-    assert_eq!(b.uem[0].n_int_events[9], 2);
+    assert_eq!(b.sink.n, 2);
+    assert_eq!(b.uem[0].n_int_events[9], 5);
     // The switch-off itself.
     assert_eq!(b.uem[0].off_cause_str(), "");
     b.wr(0x12, 0x00, PC_WDOG_KICK);

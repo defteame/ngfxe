@@ -463,8 +463,8 @@ pub static B0408: Build = Verified {
     recorded_dsp: builds::STAND_IN,
     dsp_programs: &[shared::dsp::program(DSP_0408, DSP_BYTES)],
     accessory_ids: &shared::accessory_ids::RH20_0408,
-    die: "8da24b2c7cf7ec4e2b5855fa2fd4189ddaf2352963154eaa5ba1e9165cf7cf9e",
-    bare_die: Some("4e127ec9f5ba2d7c77f910d6c97fa49461f8e4805732c3adbbe6153e897e85dd"),
+    die: "17180df39d3f91cb1aac7a4561605851084ff2083a2831143a8ed5a5e260da98",
+    bare_die: Some("9a166f7d79bfb812a250bbce01980c3dd836fe3fdd98bcd28cda6c02f3f45411"),
     shard: builds::SHARD_RH20,
     ev: Ev::c(
         "survey:boards (the 04.08 build's identity block \"V 04.08\", RH-20); its die the goldens' \
@@ -484,8 +484,8 @@ pub static B0634: Build = Verified {
     recorded_dsp: builds::STAND_IN,
     dsp_programs: &[shared::dsp::program(DSP_0634, DSP_BYTES)],
     accessory_ids: &shared::accessory_ids::RH20_0634,
-    die: "e1176afb745fa7131cb9f750416bc9038c821d9cdd5a4b18ee2ee7b67ed29b57",
-    bare_die: Some("614f614d707e4dc96c929a29edc12d3bc7d7f617f533e02b55515a4b53744870"),
+    die: "8cfc899ab2033bbe7fa34b6cfa9222cbbfa740177bd46f485088c0d8544e8854",
+    bare_die: Some("ade71dacf6760d777c4136312053ef560cbfdaae6ef336550d7a78f6606d7f05"),
     shard: builds::SHARD_RH20,
     ev: Ev::c(
         "survey:boards (the 06.34 build, the bench unit's); its die the goldens' \

@@ -14,10 +14,10 @@
   "nhm7-v0620"
  ],
  "_dies": {
-  "nhm7-v0620": "2f51d4c53f5bc1fedd8014e8169ccc71f1d695be8250d79cb2d14c734bd7f1ea"
+  "nhm7-v0620": "24561d49620e24a636b93fc47c9a6592f826d313fba390f909a6a8d9c1e1f7e7"
  },
  "_behaviour": {
-  "nhm7-v0620": 34
+  "nhm7-v0620": 35
  },
  "alarm": {
   "*": {

@@ -7,12 +7,20 @@ use super::*;
 
 impl Uem {
     /// The power key: `down` is the key, not the pin (`UEMStatusR` bit 1 reads 1 while held). A press latches `UEMID1R`
-    /// bit 9 while on, and is a power-on trigger while off; a release latches nothing \[D\] (the key server polls the
-    /// level).
+    /// bit 9 while on, and is a power-on trigger while off. A release latches the same bit while on: the firmware's
+    /// start-up records the key as held \[C:fw\], and its handler (the 1100's 08.11 at `0x010CCDAA`) learns of the
+    /// release only from an event; without one, the first key pressed after a start is lost \[C:run\]. Whether the
+    /// silicon raises an event on the release edge is not known \[U\].
     pub fn power_key(&mut self, cx: &mut Ctx, down: bool) {
         let was = self.power_key_down;
         self.power_key_down = down;
-        if !down || was {
+        if down == was {
+            return;
+        }
+        if !down {
+            if self.power_mode == mode::PWR_ON {
+                self.int_event(&mut cx.fx, int::PWRONX);
+            }
             return;
         }
         if self.power_mode == mode::PWR_ON {
