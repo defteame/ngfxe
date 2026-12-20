@@ -25,7 +25,7 @@ fn every_registered_board_keeps_the_rules() {
         assert_eq!(check(b), Vec::<String>::new(), "{}", b.id);
         let ids: Vec<&str> = b.connectors.iter().map(|c| c.id).collect();
         // a headset's socket beside the charger's, and no Pop-Port
-        if ["nhm7-0801", "rh64-r1", "rm4-0532"].contains(&b.id) {
+        if ["nhm7-0801", "rh18-0881", "rh64-r1", "rm4-0532"].contains(&b.id) {
             assert_eq!(ids, ["charger-jack", "headset-jack", "sim"], "{}", b.id);
             for (connector, accessory, key) in [
                 ("charger-jack", "charger", "charger"),

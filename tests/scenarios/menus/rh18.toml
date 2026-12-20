@@ -1,0 +1,433 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# SCRIPTS FOR THE MENU SET `rh18` (the 1100's builds; builds.toml's `menus`): the scenarios' scripts, options and logs
+# for these builds (or for one build, where it differs), the macros' variants and the regions' ones. The scenarios are
+# defined in scenarios.toml; the runner merges this file into its [scenario.X], [macros] and [regions] tables and
+# refuses a key both files hold.
+
+[regions]
+softkeys-rh18 = "12,55,72,10"     # the bottom row between the two icons: "Menu"
+
+[macros]
+# net-time-ask: Settings > Time settings (the first item) > Auto update of date & time, the third item, to Confirm
+# first: the list of values (On, Confirm first, Off) opens on On, ngfxe's factory's; then back to the idle, the clear
+# key three times. net-time-end: switched off, its memory written. net-time-yes: the phone's question answered.
+# time-date: Settings > Time settings, whose first row is the clock.
+net-time-ask-rh18 = """
+key select
+screen menu new
+key down*5
+key select
+screen settings new
+key select
+screen time-settings new
+key down*2
+key select
+screen au-values new
+key down
+screen au-ask new
+key select
+wait 100M
+key clear
+wait 60M
+key clear
+wait 60M
+key clear
+screen idle-au region={softkeys} new
+"""
+net-time-end-rh18 = """
+wait 100M
+key power hold=40M
+off timeout=1000M
+"""
+net-time-yes-rh18 = """
+key select
+"""
+time-date-rh18 = """
+key select
+screen menu new
+key down*5
+key select
+screen settings new
+key select
+"""
+# sc-codecs (service-codes): the speech codec codes left as typed; the clear key held clears each (the 1100 has no
+# End key)
+sc-codecs-rh18 = """
+key star
+key 3*2
+key 7
+key 0
+key hash
+screen s3370 new
+key clear hold=40M
+screen idle region={softkeys} new
+key hash
+key 3*2
+key 7
+key 0
+key hash
+screen h3370 new
+key clear hold=40M
+screen idle region={softkeys} new
+key star
+key 4
+key 7
+key 2
+key 0
+key hash
+screen s4720 new
+key clear hold=40M
+screen idle region={softkeys} new
+key hash
+key 4
+key 7
+key 2
+key 0
+key hash
+screen h4720 new
+key clear hold=40M
+screen idle region={softkeys} new
+"""
+# sc-pccch (service-codes): *#7230# left as typed; the clear key held clears it
+sc-pccch-rh18 = """
+key star
+key hash
+key 7
+key 2
+key 3
+key 0
+key hash
+screen sh7230 new
+key clear hold=40M
+screen idle region={softkeys} new
+"""
+
+[scenario.service-codes]
+# *#0000#'s screen is left with C: the 1100 has no soft keys but its Navi key
+script-rh18 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+key star
+key hash
+key 0*4
+key hash
+screen version new
+key clear
+screen idle region={softkeys} new
+use sc-codecs
+use sc-pccch
+end
+"""
+
+[scenario.menu-scroll]
+script-rh18 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+key select
+screen menu-1 settle=60M new
+key down
+screen menu-2 settle=60M new
+key down
+screen menu-3 settle=60M new
+key up
+screen menu-2 settle=60M new
+key clear
+screen idle-again region={softkeys} new
+end
+"""
+
+[scenario.menu-tour]
+# Every item opens and closes but Alarm clock, whose time editor's cursor never lets the screen settle (the alarm
+# scenario opens it): Reminders opens on its list, the clock being set from the network's time.
+script-rh18 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+key select
+screen m01 settle=60M new
+key select
+screen m01-open new
+key clear
+screen m01 settle=60M new
+key down
+screen m02 settle=60M new
+key select
+screen m02-open new
+key clear
+screen m02 settle=60M new
+key down
+screen m03 settle=60M new
+key select
+screen m03-open new
+key clear
+screen m03 settle=60M new
+key down
+screen m04 settle=60M new
+key select
+screen m04-open new
+key clear
+screen m04 settle=60M new
+key down
+screen m05 settle=60M new
+key select
+screen m05-open new
+key clear
+screen m05 settle=60M new
+key down
+screen m06 settle=60M new
+key select
+screen m06-open new
+key clear
+screen m06 settle=60M new
+key down
+screen m07 settle=60M new
+key down
+screen m08 settle=60M new
+key select
+screen m08-open new
+key clear
+screen m08 settle=60M new
+key down
+screen m09 settle=60M new
+key select
+screen m09-open new
+key clear
+screen m09 settle=60M new
+key down
+screen m10 settle=60M new
+key select
+screen m10-open new
+key clear
+screen m10 settle=60M new
+key down
+screen m01-wrap settle=60M new
+key clear
+screen idle-again region={softkeys} new
+end
+"""
+
+[scenario.power-off]
+script-rh18 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+key power
+screen profiles new
+key select
+off timeout=1000M
+"""
+
+[scenario.sms-in]
+script-rh18 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+screen received new timeout=1500M
+key select
+screen message new timeout=1500M
+end
+"""
+
+[scenario.charger]
+script-rh18 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+press charger
+screen charging region=0,0,60,50 still=0,0,60,50 timeout=600M new
+screen idle-charging region=0,0,88,65 still=0,0,88,65 timeout=1500M new
+wait 3M
+wait 100M
+mark still-charging
+end
+"""
+
+[scenario.call-in]
+script-rh18 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+screen ringing region={softkeys} still={softkeys} timeout=1500M new
+mark ringing-view
+key select
+screen in-call timeout=1500M new
+key select
+screen idle-after region={softkeys} timeout=1500M new
+end
+"""
+
+[scenario.call-far-end]
+script-rh18 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+screen ringing region={softkeys} still={softkeys} timeout=1500M new
+key select
+screen in-call timeout=1500M new
+screen idle-after region={softkeys} timeout=2000M new
+end
+"""
+
+[scenario.call-out]
+script-rh18 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+type 5551234
+screen dialled region={softkeys} still={softkeys} timeout=1500M new
+mark dialled-view
+key select
+wait 200M
+screen in-call timeout=1500M new
+key select
+screen idle-after region={softkeys} timeout=1500M new
+end
+"""
+
+[scenario.boot-idle]
+# The welcome picture stands still for a while before the idle screen.
+script-rh18 = """
+screen idle settle=200M timeout=1500M
+end
+"""
+
+[scenario.power-on]
+script-rh18 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+key power hold=40M
+off timeout=1000M
+screen dark new
+key power hold=26M
+screen idle-again region={softkeys} settle=150M timeout=2000M new
+end
+"""
+
+[scenario.pin-at-boot]
+script-rh18 = """
+screen pin-prompt settle=150M timeout=1500M
+type 0000
+screen pin-typed region=0,40,96,13 still=0,40,96,13 new
+key select
+wait 30M
+mark code-error
+wait 120M
+screen pin-prompt new
+type 1234
+screen pin-typed region=0,40,96,13 still=0,40,96,13 new
+key select
+screen idle region={softkeys} settle=150M timeout=2000M new
+end
+"""
+
+[scenario.sms-out]
+# Predictive text is on: the keys 4 and 6, 6, 6 write "Hmmm".
+log-rh18 = ['^NET  sms from the phone to 5551234 via \+15550100: "Hmmm"$']
+script-rh18 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+key select
+screen menu settle=60M new
+key select
+screen messages new
+key select
+screen editor region=0,0,96,9 still=0,0,96,9 timeout=1500M new
+key 4
+key 6*3
+wait 40M
+screen typed region=0,0,96,9 still=0,0,96,9 timeout=1500M new
+mark typed-view
+key select
+screen options new
+key select
+screen number region={softkeys} still={softkeys} timeout=1500M new
+mark number-first
+type 5551234
+wait 40M
+mark number-view
+key select
+wait 400M
+mark after
+end
+"""
+
+[scenario.alarm]
+script-rh18 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+key select
+screen menu settle=60M new
+key down*6
+screen alarm-item settle=60M new
+key select
+screen alarm-time new
+key select
+wait 100M
+mark next
+type 0900
+wait 100M
+mark typed
+key select
+wait 100M
+mark date
+type 23092026
+wait 100M
+mark date-typed
+key select
+wait 150M
+mark after
+end
+"""
+
+[scenario.call-echo-test]
+script-rh18 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+type 5550100
+screen dialled region={softkeys} still={softkeys} timeout=1500M new
+key select
+wait 200M
+screen in-call-echo timeout=1500M new
+key select
+screen idle-after region={softkeys} timeout=1500M new
+end
+"""
+
+[scenario.call-hold-music]
+script-rh18 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+type 5550102
+screen dialled region={softkeys} still={softkeys} timeout=1500M new
+key select
+wait 200M
+screen in-call-hold timeout=1500M new
+key select
+screen idle-after region={softkeys} timeout=1500M new
+end
+"""
+
+[scenario.idle-minute]
+# The uplink's bursts reach the cell at timing 4 (the 2300's at 3, the 8310's at 16), within the cell's window. The
+# idle's checkpoints leave out the top rows (y 0-8), where the clock goes on over the minute.
+log-rh18 = ['^vnet: cell 001-01 .* lu-accept=1 ',
+            '^mfi.cell  the uplink: .* 0 lost; .* 0 failed their check; the last: .* timing: 4, ']
+script-rh18 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+wait 300M
+screen idle-bars region=0,9,96,56 settle=100M timeout=1500M
+wait 1400M
+screen idle-bars region=0,9,96,56 settle=100M timeout=1500M
+end
+"""
+
+[scenario.network-time]
+# its idle is waited for as its other scripts do
+script-rh18 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+wait 600M
+use time-date
+screen time-set settle=5M timeout=600M new
+end
+"""
+
+[scenario.soak]
+script-rh18 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+key select
+screen menu-1 settle=60M new
+key down
+screen menu-2 settle=60M new
+key clear
+screen idle-again region={softkeys} new
+repeat 29
+wait 1400M
+key select
+screen _menu settle=60M new
+key down
+screen menu-2 settle=60M new
+key clear
+screen idle-again region={softkeys} new
+endrepeat
+end
+"""

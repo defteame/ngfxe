@@ -304,6 +304,16 @@ products:
       value: "(the reference)"
       evidence: "[D]"
       note: "from the cells of this row"
+  - designator: "RH-18"
+    status:
+      value: "runs today"
+      evidence: "[C:run]"
+      source: "src/emulator/libs/phones/ngfxe-products-upp (the product, its builds and their pins)"
+    product_file:
+      value: "optional"
+      evidence: "[C:run]"
+      source: "survey:boards; src/emulator/libs/phones/ngfxe-products-upp (the package rule's pm_sources)"
+      note: "the factory lays 08.11's die from its installer alone, by the procedure dct4-s30, and takes no product file: the phone formats its store of records at its first start, as the 2300's 08.11 does; laid so, and after the full factory set, it starts to the idle screen on the DSP's own code and registers"
   - designator: "RH-19"
     status:
       value: "runs today"

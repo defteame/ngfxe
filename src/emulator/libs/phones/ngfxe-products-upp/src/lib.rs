@@ -34,6 +34,7 @@ pub mod products {
     pub mod nhl4jx;
     pub mod nhm7;
     pub mod npl5;
+    pub mod rh18;
     pub mod rh19;
     pub mod rh20;
     pub mod rh37;
@@ -49,6 +50,7 @@ pub static PRODUCTS: &[&Product] = &[
     &products::nhl4jx::PRODUCT,
     &products::nhm7::PRODUCT,
     &products::npl5::PRODUCT,
+    &products::rh18::PRODUCT,
     &products::rh19::PRODUCT,
     &products::rh20::PRODUCT,
     &products::rh37::PRODUCT,
@@ -65,6 +67,7 @@ pub static MACHINE_DIGESTS: &[ngfxe_desc::DigestPins] = &[
     ngfxe_desc::DigestPins::recorded(include_str!("products/nhl4jx/machine-digests.tsv")),
     ngfxe_desc::DigestPins::recorded(include_str!("products/nhm7/machine-digests.tsv")),
     ngfxe_desc::DigestPins::recorded(include_str!("products/npl5/machine-digests.tsv")),
+    ngfxe_desc::DigestPins::recorded(include_str!("products/rh18/machine-digests.tsv")),
     ngfxe_desc::DigestPins::recorded(include_str!("products/rh19/machine-digests.tsv")),
     ngfxe_desc::DigestPins::recorded(include_str!("products/rh20/machine-digests.tsv")),
     ngfxe_desc::DigestPins::recorded(include_str!("products/rh37/machine-digests.tsv")),

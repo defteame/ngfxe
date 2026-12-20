@@ -50,6 +50,7 @@ in the MDI slot, the UEM lineage, the model keys, Helgo's bands, the lay procedu
 | the 6020 `RM-30` | [6020-rm30](../../../src/product-catalog/data/dct4/6020-rm30/facts.yaml) |
 | the 2300 `RM-4` | [2300-rm4](../../../src/product-catalog/data/dct4/2300-rm4/facts.yaml) |
 | the 1600 `RH-64` | [1600-rh64](../../../src/product-catalog/data/dct4/1600-rh64/facts.yaml) |
+| the 1100 `RH-18` | [1100-rh18](../../../src/product-catalog/data/dct4/1100-rh18/facts.yaml) |
 
 Their boards, builds and each build's state are the products crate's. The catalogue's tests hold each to its catalog
 folder through the lists `cargo xtask catalog gen` writes (`ngfxe-catalogue`'s `tests/product_catalog/`).
@@ -529,3 +530,36 @@ drawing's 18 kOhm and TI's formula]; the mix plays its path 12 dB up, at which t
 The ringing tones are made on the main processor ([the main processor's sound](#the-main-processors-sound)). The volume
 is the power chip's output amplifier (`AudioCtrlR` bits 3–0: 6, 9, C, E and F for volumes 5 to 1), which the model does
 not follow yet, on this phone or any other [C:run].
+
+## The 1100
+
+The 1100 is the second Series 30 phone on the UPP2M v1.0, after the 2300, and the first with a flashlight. Its board is
+`rh18-0881`, the HWIDs 0881 and 0882 of the PWB 1aw_15, and its build 08.11. The addresses below are 08.11's.
+
+08.11's image names no content type (no `application/` or `text/`), no Java platform (no MIDP, CLDC or MIDlet), no
+browser (no WAP, WML or HTML) and no OBEX. A multimedia message's arrival is a line of its trace alone (`MMS
+notification received`) [C:fw]. Its flash holds the software and the store of records, and no file system [C:run].
+
+Of the DCT-4 landmark set, five of six resolve: `cp15_veneer`, a stub that drains the write buffer, is in none of the
+Series 30 builds read (the 2300's and the 1100's 08.11, the 1600's 07.02) [C:fw]. The two the emulator intercepts,
+`assert_fail` and `hw_reset_generate`, resolve.
+
+### Its package
+
+The package has the 2300's form: a main image and 30 language packs, no content, and `FactorySetLevel=0` [C]. Its 231
+product codes each name a pack by two letters [C]. The factory lays the image and one pack and sends the full factory
+set, as for the 2300.
+
+### The 1100's keys
+
+The 1100's keys are the 2300's lines without left (GenIO 28) and right (P1.2): sixteen keys of their own lines and the
+power key [C:doc: the engine chapter's table of the keys; C:run].
+
+### The 1100's lights
+
+Two yellow-green LEDs light the display and the keys, on DLIGHT, and 08.11 writes its level as the 2300's does [C:doc:
+the engine chapter p.24; C:run]. The flashlight is a white LED (V321) on the UEMK's KLIGHT [C:doc: the schematics p.4].
+08.11 lights it by the output's level alone: Menu > Extras > Flashlight > On writes `DriverPWMR` `0x00FF`, reads two of
+the A/D's channels, then writes `0x001F`, and `DriverR` stays 0 throughout [C:run]. The board states it
+(`LightOutput::KlightLevel`). Nokia gives the LED's current as 20 mA at 25 °C and 6 mA at 85 °C [C:doc: the engine
+chapter p.21]; how 08.11 sets the level from what it reads is not yet known [U].

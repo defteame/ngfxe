@@ -189,7 +189,7 @@ mod tests {
 
     /// Every registered board has a card with its die where its node's silicon maps the NOR (`0x01000000` on the UPP, 0
     /// on TIKU and WD2), 16 MiB but on the 8310's and the 3100's 64 Mbit dies (8 MiB), the 1600's 32 Mbit one (4 MiB) and the
-    /// 2300's 16 Mbit one (2 MiB), and its display modules, the pinned default first.
+    /// 2300's and the 1100's 16 Mbit ones (2 MiB), and its display modules, the pinned default first.
     #[test]
     fn every_registered_board_has_a_card() {
         let mut n = 0;
@@ -202,7 +202,7 @@ mod tests {
             } else {
                 0x0100_0000
             };
-            let bytes = if b.id == "rm4-0532" {
+            let bytes = if b.id == "rm4-0532" || b.id == "rh18-0881" {
                 0x0020_0000
             } else if b.id == "nhm7-0801" || b.id.starts_with("rh19-") {
                 0x0080_0000

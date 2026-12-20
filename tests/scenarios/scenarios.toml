@@ -342,12 +342,12 @@ title       = "every main-menu item, and every submenu that opens as a list"
 
 [scenario.gallery-picture]
 title       = "Gallery: a picture from the factory content opens"
-without     = ["nhm7-v0620", "rh64-v0702", "rm4-v0811"]   # no Gallery
+without     = ["nhm7-v0620", "rh18-v0811", "rh64-v0702", "rm4-v0811"]   # no Gallery
 # 06.34: Clip-arts / Clip-art04.gif; RM-37: Graphics / Lights.jpg; 04.08: Graphics, the third folder.
 
 [scenario.java-game]
 title       = "a Java game starts and is played"
-without     = ["nhm7-v0620", "rh64-v0702", "rm4-v0811"]   # no Java
+without     = ["nhm7-v0620", "rh18-v0811", "rh64-v0702", "rm4-v0811"]   # no Java
 args = ["--net", "time=off"]
 # RH-20: Water Rapids. On 06.34 a fresh die has no clock and the Java games want one, so the phone asks for the date
 # first (04.08 does not, and lists Backgammon first). The river never rests, so the run is marked and the checkpoint is
@@ -393,6 +393,33 @@ screen settings-item settle=60M new
 key select
 screen settings new
 key down*3
+screen phone-settings-item new
+key select
+screen phone-settings new
+key select
+screen languages new
+key down*3
+screen deutsch new
+key select
+screen after-select new timeout=1500M
+key clear
+screen back-1 new
+key clear
+screen back-2 new
+key clear
+screen idle-de region={softkeys} new
+key power hold=40M
+off timeout=1000M
+"""
+script-rh18 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+key select
+screen menu settle=60M new
+key down*5
+screen settings-item settle=60M new
+key select
+screen settings new
+key down*2
 screen phone-settings-item new
 key select
 screen phone-settings new
@@ -642,6 +669,12 @@ key select
 screen menu-de settle=60M new
 end
 """
+script-rh18 = """
+screen idle-de region={softkeys} settle=150M timeout=1500M
+key select
+screen menu-de settle=60M new
+end
+"""
 script-npl5 = """
 screen idle-fi region={softkeys} settle=100M timeout=1500M
 key select
@@ -764,8 +797,14 @@ screen idle region={softkeys} settle=100M timeout=1500M
 use net-time-ask
 use net-time-end
 """
-# the 2300's and the 1600's welcome stand still for 132 M steps: their idle is waited for as their own scripts do
+# the 2300's, the 1600's and the 1100's welcome stand still for a while: their idle is waited for as their own scripts
+# do
 script-rm4 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+use net-time-ask
+use net-time-end
+"""
+script-rh18 = """
 screen idle region={softkeys} settle=150M timeout=1500M
 use net-time-ask
 use net-time-end
@@ -804,7 +843,7 @@ end
 [scenario.settings-in]
 title       = "the operator's internet settings arrive over the air, are saved and read back"
 pending     = {rm30-v0352 = "03.52 has no content caps, so the network sends it the OTA settings format, which it files as an unknown file (File received, 0.1 kB in Received files); whether it takes OMA client provisioning as 05.22 does is not measured"}
-without     = ["rh64-v0702", "rm4-v0811"]   # no browser, no settings by message
+without     = ["rh18-v0811", "rh64-v0702", "rm4-v0811"]   # no browser, no settings by message
 # With the network's internet option on, the operator sends its settings after the first registration, in the form
 # the phone takes. RM-37 and the 7250i take the OTA settings format (Ericsson/Nokia 7.0): two binary short messages to
 # port 49999 (the network's name, GPRS, the gateway 10.64.0.1 port 9201, the access point `internet`, the home page
@@ -1526,7 +1565,7 @@ long        = true
 [scenario.browser-home]
 title       = "the phone's browser opens the operator's home page over GPRS (HLE mode)"
 pending     = {rm30-v0352 = "the script begins with the operator's settings saved, which 03.52 files as an unknown file (see settings-in)"}
-without     = ["rh64-v0702", "rm4-v0811"]   # no browser
+without     = ["rh18-v0811", "rh64-v0702", "rm4-v0811"]   # no browser
 long        = true
 # The GPRS user plane (session management, SNDCP, the GGSN, the operator's network 10.64.0.0/16) with no host, on a
 # cell with the operator's internet (internet=operator). RM-37 (WAP 1.x) takes the OTA settings ("Service settings
@@ -1542,7 +1581,7 @@ log = ['^NET  PDP context 5 active: 10\.64\.1\.5, APN "internet"$',
 [scenario.browser-gateway]
 title       = "the operator's gateway: today's web on a 2003 phone -- a transcoded page, a link followed, a form sent (HLE mode)"
 pending     = {rm30-v0352 = "the script begins with the operator's settings saved, which 03.52 files as an unknown file (see settings-in)"}
-without     = ["rh64-v0702", "rm4-v0811"]   # no browser
+without     = ["rh18-v0811", "rh64-v0702", "rm4-v0811"]   # no browser
 long        = true
 # The gateway's content rules (ngfxe-transcode) on the operator's sample of today's web (sample.operator, inside the
 # machine: HTML5 with scripts, style sheets, a tracker, hidden banners, a lazy picture and forms). From browser-home's
@@ -1631,7 +1670,7 @@ log = ['^NET  the operator.s gateway: (HTTP \(proxy\) GET http://mix\.test/ -> 2
 [scenario.internet-deck]
 title       = "the internet row: a canned site's deck and its pictures, typed into Go to address, the content adapted"
 pending     = {rm30-v0352 = "the script begins with the operator's settings saved, which 03.52 files as an unknown file (see settings-in)"}
-without     = ["rh64-v0702", "rm4-v0811"]   # no browser
+without     = ["rh18-v0811", "rh64-v0702", "rm4-v0811"]   # no browser
 row         = "internet"
 # The internet row's page, on every build the trials run on, under each DSP it offers. mix.test's deck from the canned
 # internet (--internet-from internet/), typed after "http://": the WML deck passed (WAP 2.0, through the proxy) or
@@ -1645,7 +1684,7 @@ log = ['^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) GET http://mix\.test/
 [scenario.internet-deck-served]
 title       = "the internet row: a canned site's deck and its pictures, typed into Go to address, the content as served"
 pending     = {rm30-v0352 = "the script begins with the operator's settings saved, which 03.52 files as an unknown file (see settings-in)"}
-without     = ["rh64-v0702", "rm4-v0811"]   # no browser
+without     = ["rh18-v0811", "rh64-v0702", "rm4-v0811"]   # no browser
 row         = "internet"
 goldens-from = "internet-deck"
 # internet-deck's walk with content=served: the deck as WML text (WAP 2.0) or compiled to WBXML and nothing else done
@@ -1658,7 +1697,7 @@ log = ['^NET  the operator.s gateway: (HTTP \(proxy\) GET http://mix\.test/ -> 2
 [scenario.internet-ota]
 title       = "the internet row: a Java app over the air -- Hello offered on the operator's server, fetched, saved and opened"
 pending     = {rm30-v0352 = "the script begins with the operator's settings saved, which 03.52 files as an unknown file (see settings-in)"}
-without     = ["nhm7-v0620", "rh64-v0702", "rm4-v0811"]   # no Java
+without     = ["nhm7-v0620", "rh18-v0811", "rh64-v0702", "rm4-v0811"]   # no Java
 row         = "internet"
 # The internet row's Java cell, on every build whose firmware runs Java, under each DSP it offers: Hello
 # (tests/midlets/hello: MIDP 1.0, CLDC 1.0, unsigned; `cargo xtask midlets`) offered at http://apps.operator/Hello.jad
@@ -1673,7 +1712,7 @@ log = ['^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) GET http://apps\.oper
 [scenario.internet-app]
 title       = "the internet row: a Java app from a site of the internet -- Hello's descriptor and archive through the gateway, the content adapted"
 pending     = {rm30-v0352 = "the script begins with the operator's settings saved, which 03.52 files as an unknown file (see settings-in)"}
-without     = ["nhm7-v0620", "rh64-v0702", "rm4-v0811"]   # no Java
+without     = ["nhm7-v0620", "rh18-v0811", "rh64-v0702", "rm4-v0811"]   # no Java
 row         = "internet"
 # The internet row's Java cell on the content path, on every build whose firmware runs Java, under each DSP it offers.
 # ota.test's deck from the canned internet, its first link Hello's descriptor; the row puts Hello (tests/midlets/hello,
@@ -1688,7 +1727,7 @@ log = ['^NET  the operator.s gateway: (HTTP \(proxy\)|WSP) GET http://ota\.test/
 [scenario.internet-app-served]
 title       = "the internet row: a Java app from a site of the internet -- Hello's descriptor and archive through the gateway, the content as served"
 pending     = {rm30-v0352 = "the script begins with the operator's settings saved, which 03.52 files as an unknown file (see settings-in)"}
-without     = ["nhm7-v0620", "rh64-v0702", "rm4-v0811"]   # no Java
+without     = ["nhm7-v0620", "rh18-v0811", "rh64-v0702", "rm4-v0811"]   # no Java
 row         = "internet"
 goldens-from = "internet-app"
 # internet-app's walk with content=served: the deck as WML text (WAP 2.0) or compiled (WAP 1.x), the descriptor and the
@@ -1702,7 +1741,7 @@ log = ['^NET  the operator.s gateway: (HTTP \(proxy\) GET http://ota\.test/ -> 2
 [scenario.internet-jnet]
 title       = "the internet row: a Java app's own connections -- http:// GET and POST, socket:// and datagram:// to the canned echo"
 pending     = {rm30-v0352 = "the script begins with the operator's settings saved, which 03.52 files as an unknown file (see settings-in)"}
-without     = ["nhm7-v0620", "rh64-v0702", "rm4-v0811"]   # no Java
+without     = ["nhm7-v0620", "rh18-v0811", "rh64-v0702", "rm4-v0811"]   # no Java
 row         = "internet"
 # The internet row's Java connections cell, on every build whose firmware runs Java, under each DSP it offers. Net test
 # (tests/midlets/jnet: MIDP 1.0, CLDC 1.0, unsigned; `cargo xtask midlets`) on the canned internet's site jnet.test,
@@ -1857,7 +1896,7 @@ log = ['^fm3wire: write-frames=[0-9]+ short=[0-9]+ read-frames=[0-9]+ reg=.* on 
 
 [scenario.idle-minute]
 title       = "a minute of idle: the operator's name and the signal's bars stand, one registration, the uplink on time"
-builds      = ["nhm7-v0620", "rh64-v0702", "rm4-v0811"]
+builds      = ["nhm7-v0620", "rh18-v0811", "rh64-v0702", "rm4-v0811"]
 # A phone that loses its cell drops the bars and the name, registers again and answers late: the report then counts a
 # second location update and an uplink burst with another timing. It boots by itself: a saved state does not keep the
 # last burst, which is the registration's.
@@ -2439,7 +2478,7 @@ log = ['^audio +source dsp-midi +tones=0 offs=0 clips=([6-9][0-9]{2}|[1-9][0-9]{
 
 [scenario.gallery-tones]
 title       = "Gallery > Tones: three melodies in a row, each opened, played and stopped"
-without     = ["nhm7-v0620", "rh64-v0702", "rm4-v0811"]   # no Gallery
+without     = ["nhm7-v0620", "rh18-v0811", "rh64-v0702", "rm4-v0811"]   # no Gallery
 # The three-tones path. The player body and soft keys are the same for every melody; the stopped screen carries the
 # melody's name. Tones is the 4th folder on 04.08, the 5th on 06.34, the 3rd on RM-37. After a stop (E9/08) the MIDI
 # player waits for the song's end (E9/14) before it closes the synthesiser; without it every next melody says "Unable
@@ -2451,7 +2490,7 @@ pending     = {nhl4jx-v0541 = "the scenario pins the stand-in's protocol line (d
 
 [scenario.gallery-tones-stop]
 title       = "Gallery > Tones: a melody stopped as its next note is sent, then silence"
-without     = ["nhm7-v0620", "rh64-v0702", "rm4-v0811"]   # no Gallery
+without     = ["nhm7-v0620", "rh18-v0811", "rh64-v0702", "rm4-v0811"]   # no Gallery
 goldens-from = "gallery-tones"
 # The DSP's synthesiser sends each note to the mixer 40 ms ahead; a stop (E9/08) must also silence a note already sent
 # for a later tick. gallery-tones' path with the waits moved so a melody is stopped while its next note is with the
