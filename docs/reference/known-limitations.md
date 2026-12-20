@@ -20,7 +20,7 @@ Ten phones are offered in both apps and on the command line: the Nokia 6220 (RH-
 The DSP stand-in (high-level emulation, `--dsp hle`) is offered only for the 6220's and the 6610i's builds. Every
 phone's default, and the only mode of the others, runs the DSP's own code (low-level emulation, LLE).
 
-Two more, the Nokia 6230 and the Nokia 7610, are still being brought up. The README's
+Three more, the Nokia 6230, the Nokia 7610 and the Nokia 1100, are still being brought up. The README's
 [In the works](../../README.md#in-the-works) says what follows.
 
 ### The Nokia 6230
@@ -130,6 +130,19 @@ that delay when a receive window closes are dropped. Whether the phone itself pa
 - gnokii asks for the phone's IMEI and its version together, and the 2300's link then stalls: the version's answer
   never leaves. Asked one at a time, both are answered. Gammu's identify now and then restarts it
   ([Gammu's identify on the 2300](#by-feature)).
+
+### The Nokia 1100
+
+- The apps do not offer it yet. It runs on the command line, and the apps will offer it once it has been checked at
+  real time in a browser.
+- Its ringing tones, message tones and game sounds play as a small buzzer sounds. How it sounds is the 8310's
+  estimate, from the data sheets of similar buzzers, not measured on a real 1100.
+- No flash memory read from an 1100 is known. Its image is laid without the values a factory tunes on each phone (its
+  radio's levels, its battery's readings), and it registers and takes calls without them.
+- Its radio chip's receive delay and transmit lead are those fitted on the 3100, not measured on an 1100
+  ([the table](#the-table)).
+- Its screen's lit colours are taken from Nokia's pictures of the phone, not measured on a real one with its light on.
+  Its screen changes at once, where the phone's old picture takes a moment to fade.
 
 ## By feature
 

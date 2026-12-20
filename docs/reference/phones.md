@@ -33,6 +33,7 @@ On this page:
 - [Nokia 6020 (RM-30)](#nokia-6020-rm-30)
 - [Nokia 1600 (RH-64)](#nokia-1600-rh-64)
 - [Nokia 2300 (RM-4)](#nokia-2300-rm-4)
+- [Nokia 1100 (RH-18)](#nokia-1100-rh-18)
 
 ## On every phone
 
@@ -488,3 +489,45 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 | Snapshots | partial | its tests start from a snapshot of the idle phone, restored in a new process; one taken mid-call is not tested ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
 | Rewind | untested | |
 | The phone's own extras | untested | |
+
+## Nokia 1100 (RH-18)
+
+- Build tested: 08.11, with its Euro AE languages: English, French, German and Italian.
+- The DSP: its own code in full (LLE), the only mode. The stand-in does not run this phone's DSP program.
+- The screen: 96 × 65 dots, black and white, each dot a little taller than wide. Its dots are dark on a yellow-green
+  while its light is on, as Nokia's pictures of the phone show it, and on a grey-green while it is off. The two apps
+  draw the grid between the dots, their shadow and the grain of the glass too, unless
+  [*Realistic LCD*](../guide/running-ngfxe.md#skins) is off.
+- It has no soft keys. The Menu key under the display confirms, calls and answers; C clears, goes back and, held,
+  returns to the idle screen. The computer's keys for the soft keys and the call keys press these two.
+- Its ringing and message tones play on its buzzer. Its ringing volume 5 sounds as volume 4, as its own software sets
+  them ([the 1100's buzzer](../architecture/families/upp.md#the-1100s-buzzer)).
+- Its torch, a white LED on its top edge, lights from the Extras menu, from C at the idle screen and from a call's
+  options ([the 1100's lights](../architecture/families/upp.md#the-1100s-lights)). Its skin shows it on that edge.
+- It has no browser, packet data, multimedia messages, Java, files, FM radio or infrared. The two apps leave out what
+  it cannot do.
+- Its skin is Nokia's light grey front, from the picture in its user guide for Taiwan, with the marks for Chinese
+  input painted out.
+
+| Feature | On the 1100 | Notes |
+|---|---|---|
+| Start-up, menus, keys and screen | works | switched off and on, a setting kept (the language), an alarm set; every main-menu item opened; Snake II started, turned and paused; 30 minutes of idle and menu use |
+| Lights | works | the display's and the keypad's, lit together; the torch, lit each of the five ways its user guide gives |
+| Vibra | works | it pulses with the ringing tone while a call rings |
+| Tones and ringtones | partial | a call's ringing tone on the buzzer ([the table](known-limitations.md#the-table)) |
+| Calls with voice | works | in and out, cleared at either end; the echo test and music on hold ([Calls](known-limitations.md#by-feature), [Speech in a call](known-limitations.md#by-feature), [Network](known-limitations.md#by-feature)) |
+| Text messages | works | received and read; written and sent |
+| Multimedia messages | not on this phone | |
+| The browser and GPRS | not on this phone | |
+| Java apps | not on this phone | |
+| Camera | not on this phone | |
+| FM radio | not on this phone | |
+| Infrared | not on this phone | |
+| The cable (FBUS) and PC tools | untested | |
+| Phone content | untested | the phone has no files |
+| SIM | works | the built-in test SIM, its PIN asked at power-on ([SIM](known-limitations.md#by-feature)) |
+| Battery and charger | works | the charger plugged in ([Battery](known-limitations.md#by-feature)) |
+| Accessories | untested | |
+| Snapshots | partial | its tests start from a snapshot of the idle phone, restored in a new process; one taken mid-call is not tested ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
+| Rewind | untested | |
+| The phone's own extras | partial | the torch; the calculator and the others untested |

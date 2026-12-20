@@ -89,6 +89,7 @@ Notes:
 |---|---|
 | Nokia 6230 (RH-12) | In progress. ngfxe's first TIKU phone. |
 | Nokia 7610 (RH-51) | After the 6230. ngfxe's first WD2 Symbian phone. |
+| Nokia 1100 (RH-18) | In progress. It runs on the command line; the apps offer it once it runs at real time. |
 
 More TIKU phones, other DCT-4 phones and WD2 Symbian phones follow.
 
