@@ -87,13 +87,14 @@ pub(crate) fn build(
     files: &Files,
     key: Key,
 ) -> Result<Box<Stamp>, FactoryError> {
-    build_with(r, host, opts, files, key, (PROCEDURE, REVISION), |laid, say| {
-        make::stage_c(r, host, opts, dct4::stage_c_on(r.board.id), laid, None, say)
+    build_with(r, host, opts, files, key, (PROCEDURE, REVISION), |laid, store, say| {
+        make::stage_c(r, host, opts, dct4::stage_c_on(r.board.id), (laid, store), None, say)
     })
 }
 
 /// Makes the die of `r` by the procedure `id` of the revision `revision`, whose stage C is `stage_c` (run on the laid
-/// die): the inputs, the lay, stage C, then the cache.
+/// die, with the older store of the permanent memory's area for ngfxe's own settings: these phones keep it
+/// \[C:run: the 8310's, the 2300's and the 1600's dies\]): the inputs, the lay, stage C, then the cache.
 #[inline(never)]
 pub(crate) fn build_with(
     r: &BuildRecipe,
@@ -102,7 +103,7 @@ pub(crate) fn build_with(
     files: &Files,
     key: Key,
     (id, revision): (ProcedureId, u32),
-    stage_c: impl FnOnce(&[u8], &mut Say<'_>) -> Result<make::C, FactoryError>,
+    stage_c: impl FnOnce(&[u8], make::Store, &mut Say<'_>) -> Result<make::C, FactoryError>,
 ) -> Result<Box<Stamp>, FactoryError> {
     let t0 = host.now_ms();
     let b = r.build.as_str();
@@ -149,7 +150,7 @@ pub(crate) fn build_with(
     say.progress(Progress::Laid);
     let laid_die = laid.die;
     make::check_cancel(host, Stage::StageC)?;
-    let c = stage_c(&laid_die, &mut say)?;
+    let c = stage_c(&laid_die, make::Store::Pmmcat(layout.pmm), &mut say)?;
     if opts.keep_work {
         make::keep_packs(host, b, &inp)?;
         make::write(host, &make::work(b, dct4::names::LAID), &laid_die)?;

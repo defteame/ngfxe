@@ -130,7 +130,15 @@ pub(crate) fn build(
     say.progress(Progress::Laid);
     let laid_die = laid.die;
     make::check_cancel(host, Stage::StageC)?;
-    let c = make::stage_c(r, host, opts, dct4::stage_c_on(r.board.id), &laid_die, None, &mut say)?;
+    let c = make::stage_c(
+        r,
+        host,
+        opts,
+        dct4::stage_c_on(r.board.id),
+        (&laid_die, make::Store::Pmm),
+        None,
+        &mut say,
+    )?;
     if opts.keep_work {
         make::keep_inputs(host, b, &inp, names::CONTENT)?;
         make::write(host, &make::work(b, dct4::names::LAID), &laid_die)?;

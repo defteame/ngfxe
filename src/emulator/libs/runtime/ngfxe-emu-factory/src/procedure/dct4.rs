@@ -239,7 +239,15 @@ pub(crate) fn build(
     make::check_cancel(host, Stage::Final)?;
     let laid = make::final_lay(r, host, opts, &a.die, &inp.ppm)?;
     make::check_cancel(host, Stage::StageC)?;
-    let c = make::stage_c(r, host, opts, stage_c(), &laid, a.profile.clone(), &mut say)?;
+    let c = make::stage_c(
+        r,
+        host,
+        opts,
+        stage_c(),
+        (&laid, make::Store::Pmm),
+        a.profile.clone(),
+        &mut say,
+    )?;
     if opts.keep_work {
         make::keep_inputs(host, b, &inp, names::UCP)?;
         make::write(host, &make::work(b, names::STAGE_A), &a.die)?;

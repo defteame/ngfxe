@@ -594,7 +594,7 @@ fn run_stage_c(
         host,
         opts,
         (stage_c(set), set, off, FACTORY_SET_ANSWER),
-        laid,
+        (laid, make::Store::Pmm),
         media(),
         a.profile.clone(),
         say,

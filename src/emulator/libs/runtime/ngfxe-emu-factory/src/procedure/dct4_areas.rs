@@ -180,7 +180,7 @@ pub(crate) fn build(
         host,
         opts,
         dct4::stage_c_on(r.board.id),
-        &laid,
+        (&laid, make::Store::Pmm),
         a.profile.clone(),
         &mut say,
     )?;

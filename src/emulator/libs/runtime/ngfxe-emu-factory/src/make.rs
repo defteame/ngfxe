@@ -34,7 +34,7 @@ use ngfxe_digest::sha256_hex;
 use ngfxe_emu_proto::factory;
 use ngfxe_emu_proto::options::DspChoice;
 use ngfxe_emu_session::SessionInputs;
-use ngfxe_fw_facade::die::{Nor, Spec};
+use ngfxe_fw_facade::die::{Area, Nor, Spec};
 
 use ngfxe_emu_core::{Fidelity, Rung};
 
@@ -238,12 +238,12 @@ pub(crate) fn check_store_base(r: &BuildRecipe, inp: &Inputs, base: u32) -> Resu
 }
 
 /// An area as a lay's stamp writes it: `0x01820000 + 2228224`.
-pub(crate) fn area_text(a: ngfxe_fw_facade::die::Area) -> String {
+pub(crate) fn area_text(a: Area) -> String {
     format!("0x{:08X} + {}", a.base, a.bytes)
 }
 
 /// A layout's part as a lay's stamp writes it, its area and where it was read: `0x01820000 + 2228224 (containers)`.
-pub(crate) fn placed_text(a: ngfxe_fw_facade::die::Area, read: ngfxe_fw_facade::die::LayoutBasis) -> String {
+pub(crate) fn placed_text(a: Area, read: ngfxe_fw_facade::die::LayoutBasis) -> String {
     let basis = match read {
         ngfxe_fw_facade::die::LayoutBasis::Record => "record",
         ngfxe_fw_facade::die::LayoutBasis::Header => "header",
@@ -556,15 +556,16 @@ pub(crate) struct C {
 }
 
 /// Stage C run with the procedure's options `o` ([`dct4::stage_c`], or [`dct4::stage_c_on`] on the recipe's board)
-/// and the recipe's DSP: the factory set, the switch-off, the answers checked. `warm` is the previous stage's
-/// translator profile, a run-time choice that leaves the die the same.
+/// and the recipe's DSP on the die `laid`: the factory set, the switch-off, the answers checked, then ngfxe's own
+/// settings written into the die's `store`. `warm` is the previous stage's translator profile, a run-time choice that
+/// leaves the die the same.
 #[inline(never)]
 pub(crate) fn stage_c(
     r: &BuildRecipe,
     host: &dyn Host,
     opts: &Options,
     o: ngfxe_emu_proto::options::SessionOptions,
-    laid: &[u8],
+    (laid, store): (&[u8], Store),
     warm: Option<Vec<u8>>,
     say: &mut Say<'_>,
 ) -> Result<C, FactoryError> {
@@ -585,21 +586,39 @@ pub(crate) fn stage_c(
     }
     let (answers, off_at, off_reason) = factory_set_check(&c)?;
     let mut c = answered(c, answers, (off_at, off_reason), say);
-    settings(r, &mut c.die, say)?;
+    settings(r, &mut c.die, store, say)?;
     Ok(c)
 }
 
-/// ngfxe's own settings (`BuildRecipe::settings`) written on the die stage C left, each over the record of its id and
-/// sub-index, as the phone writes a record again (`ngfxe_fw_facade::pm::write_again`): after the factory set, which
-/// writes the user's settings back to the firmware's own (Auto-update of date and time Off), so the die keeps them.
+/// The store a die keeps, where ngfxe's own settings are written after stage C.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Store {
+    /// The PMM its MCU's type directory lays out (`ngfxe_fw_facade::pm::write_again`).
+    Pmm,
+    /// The older store, whose pages open with `PMMCAT` (the early packages' phones: the 2300, the 1600; the 8310's
+    /// pages are of an earlier form, which the writer refuses), in the permanent memory's area the flashing erases:
+    /// written there and nowhere else, never in the unit area above it (`ngfxe_fw_facade::pm::write_again_pmmcat`).
+    Pmmcat(Area),
+}
+
+/// ngfxe's own settings (`BuildRecipe::settings`) written on the die stage C left into its `store`, each over the
+/// record of its id and sub-index, as the phone writes a record again: after the factory set, which writes the user's
+/// settings back to the firmware's own (Auto-update of date and time Off), so the die keeps them.
 ///
 /// # Errors
 /// [`FactoryError::Failed`] at stage C, naming the record, when the store refuses it.
-pub(crate) fn settings(r: &BuildRecipe, die: &mut [u8], say: &mut Say<'_>) -> Result<(), FactoryError> {
+pub(crate) fn settings(r: &BuildRecipe, die: &mut [u8], store: Store, say: &mut Say<'_>) -> Result<(), FactoryError> {
     for m in r.settings {
         let payload: Vec<u8> = m.bytes().collect();
         let what = format!("{}/{}", m.id, m.sub);
-        let got = ngfxe_fw_facade::pm::write_again(die, (m.id, m.sub), &payload).map_err(|e| {
+        let got = match store {
+            Store::Pmm => ngfxe_fw_facade::pm::write_again(die, (m.id, m.sub), &payload),
+            Store::Pmmcat(a) => {
+                let last = u32::try_from(a.end().saturating_sub(1)).unwrap_or(u32::MAX);
+                ngfxe_fw_facade::pm::write_again_pmmcat(die, (a.base, last), (m.id, m.sub), &payload)
+            }
+        }
+        .map_err(|e| {
             FactoryError::failed(
                 Stage::StageC,
                 format!("ngfxe's own setting {what}: the store refused it: {e}"),
@@ -647,10 +666,12 @@ pub(crate) fn answered(
 
 /// Stage C on a board of several media: the procedure's options `o` with its factory set at `set_at` and its power-off
 /// at `off_at` (answered as `set`), the NOR `laid` and the other media `media` by slot, the recipe's DSP; the
-/// factory set, the switch-off, the answers checked. `warm` as [`stage_c`]'s.
+/// factory set, the switch-off, the answers checked, then ngfxe's own settings written into the die's `store`. `warm`
+/// as [`stage_c`]'s.
 #[allow(
     clippy::too_many_arguments,
-    reason = "one stage: the recipe, the host, the build's options, the stage's options and times, its media and lines"
+    reason = "one stage: the recipe, the host, the build's options, the stage's options and times, its die and store, \
+              its other media, and lines"
 )]
 #[inline(never)]
 pub(crate) fn stage_c_media(
@@ -658,7 +679,7 @@ pub(crate) fn stage_c_media(
     host: &dyn Host,
     opts: &Options,
     (o, set_at, off_at, set): (ngfxe_emu_proto::options::SessionOptions, u64, u64, &'static str),
-    laid: &[u8],
+    (laid, store): (&[u8], Store),
     media: Vec<(ngfxe_emu_proto::common::MediaSlot, ngfxe_emu_session::Input<Vec<u8>>)>,
     warm: Option<Vec<u8>>,
     say: &mut Say<'_>,
@@ -681,7 +702,7 @@ pub(crate) fn stage_c_media(
     }
     let (answers, at, why) = stages::factory_set_check_at(&c, (set_at, off_at), set)?;
     let mut c = answered(c, answers, (at, why), say);
-    settings(r, &mut c.die, say)?;
+    settings(r, &mut c.die, store, say)?;
     Ok(c)
 }
 
