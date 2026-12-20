@@ -214,7 +214,7 @@ fn read_ladder(records: &[Record], heard: (u64, u64)) -> Ladder {
 }
 
 /// One run to `budget`, with the host's short message at `sms_at` if any: the ladder, the network's side and, in
-/// `Shadow`, the comparator's table.
+/// `Shadow`, the comparator's table. The network gives its time, as by default.
 pub(super) fn run(
     build: &str,
     air: AirConfig,
@@ -223,9 +223,26 @@ pub(super) fn run(
     sms_at: Option<u64>,
     dsp: DspSetup,
 ) -> Result<(Ladder, Net, Option<Table>), Failed> {
+    run_with(build, air, timing, budget, sms_at, dsp, true)
+}
+
+/// [`run`] with the network's time given or not (`net_time`, `--net time=`).
+pub(super) fn run_with(
+    build: &str,
+    air: AirConfig,
+    timing: DspTiming,
+    budget: u64,
+    sms_at: Option<u64>,
+    dsp: DspSetup,
+    net_time: bool,
+) -> Result<(Ladder, Net, Option<Table>), Failed> {
     let image = read_image(build)?;
     let mut a = Rig {
         dsp,
+        net: Some(VnetCell {
+            time: net_time,
+            ..VnetCell::default()
+        }),
         ..Rig::on_air(air, timing)
     }
     .machine(&image)?;

@@ -232,6 +232,11 @@ fn replay_header_21(rest: &[u8]) -> Result<(ReplayHeader, &[u8]), ProtoError> {
         .map_err(|_| cell::unknown_value(rest, OPTIONS_FORMAT).unwrap_or(ProtoError::Decode))?;
     header.headset_jack = jack;
     header.options.net.cell.time = time;
+    // The server's switch is written as off where the server cannot run, so no writer makes one on there; read so,
+    // it would not survive the header written again. Refused, as format 20 refuses it.
+    if header.options.net.cell.stream && !stream_on(&header.options) {
+        return Err(ProtoError::Decode);
+    }
     Ok((header, records))
 }
 

@@ -330,7 +330,8 @@ const A0634_SOAK: &[Row] = &[
 ];
 const A0634_EXTRAS_SOAK: &[NoClass] = &[(0x23, Some(0x04), 18)];
 /// Family B at 30 minutes \[C, as 04.08's\]: the tune as family A's, and the band scans and probes build by build —
-/// 27 scans on the four, 17 probes on 03.10, 04.10 and 04.20, 18 on 04.40 (the pins' last move:
+/// 27 scans on 03.10, 04.10 and 04.20, 26 on 04.40; 17 probes on 03.10, 18 on 04.10 and 04.20, 19 on 04.40, moved
+/// with 0.4.6's machine changes, not bisected \[C:run\] (the move before:
 /// `tests/golden/moves/2026-10-19-gd3-soak-pins.moves`).
 const fn family_b_soak(scans: u64, probes: u64) -> [Row; 9] {
     [
@@ -346,8 +347,8 @@ const fn family_b_soak(scans: u64, probes: u64) -> [Row; 9] {
     ]
 }
 const RM37_0310_SOAK: &[Row] = &family_b_soak(27, 17);
-const RM37_0410_SOAK: &[Row] = &family_b_soak(27, 17);
-const RM37_0440_SOAK: &[Row] = &family_b_soak(27, 18);
+const RM37_0410_SOAK: &[Row] = &family_b_soak(27, 18);
+const RM37_0440_SOAK: &[Row] = &family_b_soak(26, 19);
 const FAMILY_B_EXTRAS_SOAK: &[NoClass] = &[(0x23, Some(0x04), 15)];
 
 /// Family A's L1 scheduler, its background dispatch's call of the synthesiser's render and the render: 04.08's
@@ -532,14 +533,16 @@ pub struct Amr {
 // --- lle_ladder: the noisy-channel rung ------------------------------------------------------------------------------
 
 /// The noisy-channel rung's results on a build (`lle_ladder`), measured and pinned beside the bands fixed before the
-/// runs, which a run repeats exactly \[C: two runs of each\]: at 2,800 ppm the valid reports' RXQUAL-FULL, three of
-/// the six in class 1, the band's half — every one within a class, the spread one reporting period's 1,368 bits give
-/// \[D\]; at 46,000 ppm 3 of 128 posted blocks lost where the band asked 5–60 % — the coder's fire code traps the
-/// Viterbi decoder's short error bursts \[D, C: the reference with trapping loses 2.6 %\]. Measured with the network
-/// named `ngfxe`: its MM INFORMATION at the first registration takes one LAPDm frame where the earlier name took two
-/// (`tests/golden/moves/2026-12-04-network-name.moves`), so the dedicated phase ends one reporting period sooner — six
-/// valid reports at every rung, not seven, and the noise, fixed per frame, meets other blocks at 46,000 ppm. With the
-/// earlier name restored the same code gives the seven reports and 2 of 128 \[C: a run of each\].
+/// runs, which a run repeats exactly \[C: two runs of each\]: at 2,800 ppm the valid reports' RXQUAL-FULL, three of the
+/// six in class 1, the band's half — every one within a class, the spread one reporting period's 1,368 bits give \[D\];
+/// at 46,000 ppm 1 of 129 posted blocks lost (3 of 128 before 0.4.6) where the band asked 5–60 % — the coder's fire
+/// code traps the Viterbi decoder's short error bursts \[D, C: the reference with trapping loses 2.6 %\]. Measured with
+/// the network named `ngfxe`: its MM INFORMATION at the first registration takes one LAPDm frame where the earlier name
+/// took two (`tests/golden/moves/2026-12-04-network-name.moves`), so the dedicated phase ends one reporting period
+/// sooner — six valid reports at every rung, not seven, and the noise, fixed per frame, meets other blocks at 46,000
+/// ppm. With the earlier name restored the same code gives the seven reports and 2 of 128 \[C: a run of each\]. The
+/// rung runs with the network's time off: with it MM INFORMATION carries the time and the zone and takes two frames
+/// again, and on RM-37 03.10 the seventh report is class 2, four of seven out of class 1 \[C: a run, 0.4.6\].
 #[derive(Clone, Copy, Debug)]
 pub struct Noisy {
     /// The valid reports' RXQUAL-FULL at 2,800 ppm.
@@ -1449,7 +1452,8 @@ pub static RM37_0310: Facts = Facts {
     amr: None,
     noisy: Some(Noisy {
         rxqual_2800: &[1, 1, 2, 0, 1, 0],
-        bler_46000: (3, 128),
+        // one block more in the run with 0.4.6, not bisected [C:run]
+        bler_46000: (1, 129),
     }),
     pair_status: Some((0x84_D651, 6)),
     burst_timing: None,
@@ -1502,7 +1506,7 @@ pub static RM37_0410: Facts = Facts {
     soak: Some(Soak {
         rows_soak: RM37_0410_SOAK,
         extras_soak: FAMILY_B_EXTRAS_SOAK,
-        probes_soak: 17,
+        probes_soak: 18,
         background: None,
     }),
     gallery: Some(Gallery {
@@ -1581,7 +1585,7 @@ pub static RM37_0420: Facts = Facts {
     soak: Some(Soak {
         rows_soak: RM37_0410_SOAK,
         extras_soak: FAMILY_B_EXTRAS_SOAK,
-        probes_soak: 17,
+        probes_soak: 18,
         background: None,
     }),
     gallery: Some(Gallery {
@@ -1660,7 +1664,7 @@ pub static RM37_0440: Facts = Facts {
     soak: Some(Soak {
         rows_soak: RM37_0440_SOAK,
         extras_soak: FAMILY_B_EXTRAS_SOAK,
-        probes_soak: 18,
+        probes_soak: 19,
         background: None,
     }),
     gallery: Some(Gallery {

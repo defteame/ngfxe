@@ -965,6 +965,20 @@ fn a_streaming_log_and_a_timed_one_both_read_back() {
     assert_eq!(log[4..6], 21u16.to_le_bytes(), "the server and the time: format 21");
     let back = decode_replay(&log).expect("format 21 reads");
     assert!(back.0.options.net.cell.stream && back.0.options.net.cell.time.on);
+    // the switch on where the server cannot run, which no writer makes (it is written as off), is refused, as format 20
+    // refuses it: read, it would not survive the header written again
+    let mut quiet = header.clone();
+    quiet.options.net.cell.stream = false;
+    let quiet_log = log_of(&quiet, &records);
+    let at = (0..log.len())
+        .find(|&k| log[k] != quiet_log[k])
+        .expect("the switch's octet");
+    let mut cannot = quiet;
+    cannot.options.net.cell.gprs = false;
+    let mut forged = log_of(&cannot, &records);
+    assert_eq!(forged[at], 0, "the switch, written as off");
+    forged[at] = 1;
+    assert_eq!(decode_replay(&forged), Err(ProtoError::Decode));
     assert_eq!(back, (header, records));
 }
 

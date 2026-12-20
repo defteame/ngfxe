@@ -327,8 +327,7 @@ pub fn run(build: &str, name: &str, timing: DspTiming) -> Result<Outcome, Failed
         }
     }
     let ran = run_script(&mut a, &lines, phase.steps.min(MAX_STEPS), true)?;
-    let logs = phase
-        .log
+    let logs = defs::log_for(phase, &b.menus, build)
         .iter()
         .map(|p| {
             let hit = defs::log_regex(p).is_ok_and(|re| ran.lines.iter().any(|l| re.is_match(l)));

@@ -136,6 +136,7 @@ rh37-v0622	replay isr v15	records 67533 steps 67534 divergences 0 classes - trac
 rh37-v0622	replay isr v24	records 1881 steps 1882 divergences 0 classes - trace c34ab27dc3c1630b
 rh37-v0622	replay isr v27	records 19 steps 19 divergences 0 classes - trace 309ce78a2cf7637e
 rh64-v0702	replay boot-prefix	records 100000 steps 100001 divergences 0 classes - trace 3d78ce7a5456be54
+rh64-v0702	replay full-boot	records 4492656 steps 4492657 divergences 0 classes - trace 3d78ce7a5456be54
 rh64-v0702	replay isr v02	records 1622 steps 1623 divergences 0 classes - trace 0e0c3e66cbe51f13
 rh64-v0702	replay isr v03	records 1433 steps 1434 divergences 0 classes - trace c98cf05fee82b736
 rh64-v0702	replay isr v04	records 1999914 steps 1999915 divergences 0 classes - trace 069a116bd3fd74a3
@@ -252,6 +253,7 @@ rm37-0440	replay soft-dual discard	records 58 steps 58 divergences 0 classes - t
 rm37-0440	replay soft-dual distance	records 184 steps 184 divergences 0 classes - trace abd127d2c5b72250
 rm37-0440	replay soft-dual fir	records 85 steps 85 divergences 0 classes - trace c2e2c4574b8fd6c8
 rm4-v0811	replay boot-prefix	records 100000 steps 100001 divergences 0 classes - trace ae87ad3d1c378329
+rm4-v0811	replay full-boot	records 141668 steps 141669 divergences 0 classes - trace ae87ad3d1c378329
 rm4-v0811	replay isr v02	records 281 steps 282 divergences 0 classes - trace 0bf2e43af80f5d3a
 rm4-v0811	replay isr v03	records 108 steps 109 divergences 0 classes - trace c2fa84ab0edc4f6a
 rm4-v0811	replay isr v04	records 553 steps 554 divergences 0 classes - trace b042be3f3d594720

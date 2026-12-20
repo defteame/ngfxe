@@ -49,7 +49,7 @@ mod rungs;
 #[path = "lle_ladder/variants.rs"]
 mod variants;
 
-use ladder::run;
+use ladder::{run, run_with};
 use noisy::noisy;
 use report::{report, report_net, tune_schedule, tune_secs};
 use rungs::{comparison, own_machine};

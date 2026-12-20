@@ -12,7 +12,7 @@
 //!   the service (answered busy) depends on how the processes' bursts meet; the service's unit tests cover that.
 //!
 //! Checked: both scripts pass; each side's `NET` lines name what crossed, each once; each log holds the link's frames
-//! in replay format 15 and replays alone, with no link, to the session's machine at the script's last step. The
+//! in replay format 21 and replays alone, with no link, to the session's machine at the script's last step. The
 //! screens hold no goldens (a burst's arrival depends on two processes' clocks): the scripts wait by hash for a far
 //! burst ([`INCOMING`]) and its end ([`IN_CALL`]). The sides keep step (`ngfxe_hostlink::poc`): neither runs more
 //! than 20 ms of guest time ahead.
@@ -219,8 +219,8 @@ fn side(name: &str, ran: &Ran, lines: &[&str], die: &Path, work: &Path, fails: &
     }
     let log = work.join(format!("{name}.ngrl"));
     let bytes = std::fs::read(&log).unwrap();
-    if bytes.get(4..6) != Some(&15u16.to_le_bytes()[..]) {
-        fails.push(format!("{name}: the log is not format 15"));
+    if bytes.get(4..6) != Some(&21u16.to_le_bytes()[..]) {
+        fails.push(format!("{name}: the log is not format 21"));
     }
     let (_, records) = decode_replay(&bytes).unwrap();
     let frames = records

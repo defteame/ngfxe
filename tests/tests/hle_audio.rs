@@ -666,9 +666,11 @@ fn against_lle(b: &Build, c: &mut Checks) -> Result<(), Failed> {
             v.run(&x, false, &mut pcm, Some(&mut words));
         }
         r_next = r1;
-        // each read's two frames: the first ending after it and the next, each within a frame of the one before. A
-        // read with no frame so close (the codec model's path unpowered) is counted, not compared; so is a frame after
-        // the song's stop (`E9/14`), the DSP's once the music path is off, not v4's music
+        // each read's two frames: the first ending within a frame after it and the one after that. A read with no
+        // frame so close is counted, not compared: the codec model's path unpowered, or its frames started after the
+        // read, the first holding the read's last five words, where the dither's phase would be taken a frame off
+        // (the 6220 04.08's Gallery tone). So is a frame after the song's stop (`E9/14`), the DSP's once the music
+        // path is off, not v4's music
         let (mut a_same, mut a_n, mut a_left, mut a_unframed, mut a_after, mut a_first) =
             (0usize, 0usize, 0usize, 0usize, 0usize, None);
         let mut lle_frame_of_read: Vec<Option<usize>> = Vec::with_capacity(rd.len());
@@ -676,7 +678,7 @@ fn against_lle(b: &Build, c: &mut Checks) -> Result<(), Failed> {
         for r in &rd {
             let fi = l.frames.partition_point(|(t, _)| *t <= r.0);
             let framed = fi + 1 < l.frames.len()
-                && l.frames[fi].0 - r.0 < 2 * FRAME_STEPS
+                && l.frames[fi].0 - r.0 <= FRAME_STEPS
                 && l.frames[fi + 1].0 - l.frames[fi].0 < 2 * FRAME_STEPS;
             let x: [i16; 4] = if b.halve { r.1.map(|s| s.wrapping_shl(1)) } else { r.1 };
             let (mut pcm, mut words) = ([0i16; 4], [0i16; 2 * FRAME_WORDS]);
@@ -738,6 +740,16 @@ fn against_lle(b: &Build, c: &mut Checks) -> Result<(), Failed> {
             &format!("2a, {name}: v4's words from LLE's own ring reads, every frame"),
             a_same,
             a_n,
+        ));
+        // and 2a compares nearly all: at most 16 reads without their frames, at least 99 % of the reads' frames
+        let written = 2 * rd.len();
+        checks.push(ok2(
+            &format!(
+                "2a, {name}: {a_n} of the reads' {written} frames compared (99 % at least), {a_unframed} of {} reads \
+                 without their frames (16 at most)",
+                rd.len()
+            ),
+            100 * a_n >= 99 * written && a_unframed <= 16,
         ));
         // 2b: LLE's ring stream against HLE's (the words v4 took), sample by sample
         let hs: Vec<i16> = hsl

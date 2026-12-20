@@ -438,7 +438,7 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 | Camera | not on this phone | |
 | FM radio | not on this phone | |
 | Infrared | not on this phone | |
-| The cable (FBUS) and PC tools | untested | |
+| The cable (FBUS) and PC tools | partial | gnokii and Gammu identify the phone, and gnokii writes and reads the phonebook. The phone refuses a PC's request for its message folders, so its messages cannot be read ([FBUS cable](known-limitations.md#by-feature)) |
 | Phone content | untested | the phone has no files |
 | SIM | works | the built-in test SIM, its PIN asked at power-on ([SIM](known-limitations.md#by-feature)) |
 | Battery and charger | works | the charger plugged in ([Battery](known-limitations.md#by-feature)) |
@@ -480,7 +480,7 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 | Camera | not on this phone | |
 | FM radio | works | the tuner opens on the first station and plays it, and a search finds the next, heard with a headset plugged in ([FM radio](known-limitations.md#by-feature)) |
 | Infrared | not on this phone | |
-| The cable (FBUS) and PC tools | partial | gnokii and Gammu identify the phone, gnokii one request at a time, and gnokii writes and reads the phonebook. The phone keeps no message folders a PC can read, and its cable has no modem commands ([the 2300's limits](known-limitations.md#the-nokia-2300), [FBUS cable](known-limitations.md#by-feature)) |
+| The cable (FBUS) and PC tools | partial | gnokii identifies the phone one request at a time and writes and reads the phonebook. Gammu 1.42, left to find the model itself, does not know RM-4 and stops at the identify. The phone keeps no message folders a PC can read, and its cable has no modem commands ([the 2300's limits](known-limitations.md#the-nokia-2300), [FBUS cable](known-limitations.md#by-feature)) |
 | Phone content | untested | the phone has no files |
 | SIM | works | the built-in test SIM, its PIN asked at power-on ([SIM](known-limitations.md#by-feature)) |
 | Battery and charger | works | the charger plugged in ([Battery](known-limitations.md#by-feature)) |

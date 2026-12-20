@@ -853,7 +853,7 @@ end
 
 [scenario.soak]
 title       = "30 guest minutes of idle and menu use: no starvation, no assert, no reset"
-pending     = {rm30-v0352 = "03.52's theme starts a moving screen saver after some seconds at rest; a round's first key only wakes it, so the round's menu never opens"}
+pending     = {rm30-v0352 = "03.52's theme starts a moving screen saver after some seconds at rest; a round's first key only wakes it, so the round's menu never opens", rh64-v0702 = "the 1600 shows its screen saver, a clock, after some seconds at rest; a round's first key only wakes it, so the round's menu never opens"}
 long        = true
 steps       = 60_000_000_000   # the budget; the script ends at ~47 x 10^9
 goldens-from = "menu-scroll"

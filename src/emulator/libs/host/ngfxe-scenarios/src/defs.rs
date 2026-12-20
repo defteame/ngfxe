@@ -642,7 +642,7 @@ pub(crate) fn args_for<'a>(phase: &'a Phase, menus: &str, build: &str) -> &'a [S
 /// The phase's `log` patterns, picked as [`script_for`] picks the script: `log-<build>`, else `log-<menus>`, else
 /// `log`.
 #[must_use]
-pub(crate) fn log_for<'a>(phase: &'a Phase, menus: &str, build: &str) -> &'a [String] {
+pub fn log_for<'a>(phase: &'a Phase, menus: &str, build: &str) -> &'a [String] {
     [build, menus]
         .into_iter()
         .filter(|k| !k.is_empty())

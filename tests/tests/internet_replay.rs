@@ -268,11 +268,12 @@ fn trial(t: &Trial, build: &str, die: &Path, dir: &Path) {
     ));
 }
 
-/// The relay trial on `build`: the gateway's lines, the log (format 17, the relay's answers whole) and a replay with no
-/// relay and no network to the same lines and machine. `script` ends at the form whose title bar hashes to
-/// `answered`. `far_end_closes`: the far end's close comes back while the link is open (the 6220); where the phone
-/// closes first (the 3220's MIDlet), it finds no link and is not logged.
-fn relay_trial(build: &str, script: &str, answered: u64, far_end_closes: bool, die: &Path, dir: &Path) {
+/// The relay trial on `build`: the gateway's lines, the log (the relay's answers whole) and a replay with no relay and
+/// no network to the same lines and machine. `script` ends at the form whose title bar hashes to `answered`.
+/// `far_end_closes`: the far end's close comes back while the link is open (the 6220); where the phone closes first
+/// (the 3220's MIDlet), it finds no link and is not logged. `time_off`: the script sets the clock by hand, so the
+/// network's time is off and the log is format 17; otherwise it is format 21.
+fn relay_trial(build: &str, script: &str, answered: u64, far_end_closes: bool, time_off: bool, die: &Path, dir: &Path) {
     let test = format!("internet_replay::java-relay::{build}");
     let jar = ngfxe_content::fixture::net_jar(RELAY_SUITE, RELAY_URL, RELAY_LINE);
     let jad = ngfxe_content::fixture::net_jad(RELAY_SUITE, &jar, &format!("{RELAY_SUITE}.jar"));
@@ -315,6 +316,9 @@ fn relay_trial(build: &str, script: &str, answered: u64, far_end_closes: bool, d
         s(&jad_at),
         s(&jar_at),
     ];
+    if time_off {
+        run.extend(["--net".into(), "time=off".into()]);
+    }
     run.extend(ngfxe_tests::recorded_dsp(build));
     let (code, so, se) = in_process(&run);
     let at = passed_at(&so).unwrap_or_else(|| panic!("{test}: the session did not pass (exit {code}):\n{so}\n{se}"));
@@ -348,7 +352,7 @@ fn relay_trial(build: &str, script: &str, answered: u64, far_end_closes: bool, d
     let bytes = std::fs::read(&log).expect("the log");
     assert_eq!(
         bytes.get(4..6),
-        Some(&17u16.to_le_bytes()[..]),
+        Some(&(if time_off { 17u16 } else { 21 }).to_le_bytes()[..]),
         "{test}: the log's format"
     );
     let (header, records) = decode_replay(&bytes).expect("a replay log");
@@ -441,7 +445,7 @@ fn a_java_applications_connection_through_the_relay_replays_with_the_network_off
     let dir = TempDir::new("java-relay")
         .expect("a scratch directory")
         .keep_if("NGFXE_INTERNET_KEEP");
-    relay_trial(RELAY_BUILD, RELAY_SCRIPT, ANSWERED, true, &die, dir.path());
+    relay_trial(RELAY_BUILD, RELAY_SCRIPT, ANSWERED, true, false, &die, dir.path());
 }
 
 /// The 3220's `http://` trial: a MIDlet's `http://home.operator/` (`ngfxe_content::fixture::http_jar`) opens the
@@ -474,6 +478,8 @@ fn web_trial(die: &Path, dir: &Path) {
         s(&scn),
         "--net".into(),
         "gprs=1,internet=operator".into(),
+        "--net".into(),
+        "time=off".into(),
         "--install".into(),
         s(&jad_at),
         s(&jar_at),
@@ -525,7 +531,7 @@ fn the_3220s_java_reaches_the_network_through_its_own_access_point() {
         .expect("a scratch directory")
         .keep_if("NGFXE_INTERNET_KEEP");
     web_trial(&die, dir.path());
-    relay_trial(build, OWN_AP_SCRIPT, ANSWERED_RH37, false, &die, dir.path());
+    relay_trial(build, OWN_AP_SCRIPT, ANSWERED_RH37, false, true, &die, dir.path());
 }
 
 /// The scenario `internet-served` (`--net content=served`: each page handed to the phone as the canned site serves

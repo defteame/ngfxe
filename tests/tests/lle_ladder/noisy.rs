@@ -75,19 +75,20 @@ fn rxqual_verdict(ppm: u32, meas: &[Meas]) -> Option<(bool, String)> {
 /// The noisy-channel rung at `ppm` on `build` (RM-37 03.10's row has its pins), on the comparison machine: the xCCH
 /// blocks' error rate against the air the DSP heard, in its `band`, printed beside the reference decoder's; the
 /// reported RXQUAL in its bands (`rxqual_verdict`); the two rungs pinned (`Noisy`): the reports at 2,800 ppm beside
-/// their band, the blocks lost at 46,000 ppm, below theirs.
+/// their band, the blocks lost at 46,000 ppm, below theirs. The network's time is off (`Noisy`).
 pub(super) fn noisy(build: &'static str, pins: Noisy, ppm: u32, c: &mut Checks) -> Result<(), Failed> {
     let air = AirConfig {
         ber_ppm: ppm,
         ..AirConfig::default()
     };
-    let (l, n, _) = run(
+    let (l, n, _) = run_with(
         build,
         air,
         DspTiming::NONE,
         NOISY_BUDGET,
         Some(NOISY_SMS_AT),
         DspSetup::Lle,
+        false,
     )?;
     let reference = reference_bler(ppm, 4_000);
     say(&report(

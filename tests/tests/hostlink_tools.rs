@@ -10,6 +10,9 @@
 //! - Gammu writes a file of 30,000 bytes into the phone and reads it ten times over in one session, each whole: its debug
 //!   log names no missed part, so the phone never sent a part twice. Not on a phone without files (the 8310).
 //!
+//! A phone is judged on what its row in `docs/reference/phones.md` claims ([`UNCLAIMED`]): the 1600 and the 2300
+//! give a PC no message folders, and on the 2300 neither tool's identify names the phone.
+//!
 //! Why the reset. Once Gammu's identify subscribes the PC to indications, the phone sends `0x14` sub-type `0x1B`
 //! 12–13 ms of guest time before its answer (`0x14/0x03`) to gnokii's read of the unread message, and gnokii 0.6.31
 //! gives up on it (exit 24) on every build; gnokii alone gets no `0x1B` \[C\] (both sessions' link logs on 04.08). And a
@@ -38,6 +41,14 @@ use ngfxe_tests::session::in_process;
 
 const IMAGE: &str = "ngfxe-phonetools:local";
 const SMS_FROM: &str = "+15551234";
+/// The turns a build's row in `docs/reference/phones.md` does not claim, so not judged \[C:run\]: the 2300 08.11's
+/// link stalls on gnokii's identify, which asks for the IMEI and the version together, and Gammu 1.42, left to find
+/// the model itself, does not know RM-4 and stops at its identify; neither the 2300 nor the 1600 07.02 gives a PC its
+/// message folders (`hostlink_fbus`: `TWO_AT_ONCE_STALL`, `NO_SMS_FOLDERS`, `SMS_FOLDER_LIST_REFUSED`).
+const UNCLAIMED: &[(&str, &[&str])] = &[
+    ("rm4-v0811", &["gammu identify", "gnokii identify", "gnokii getsms"]),
+    ("rh64-v0702", &["gnokii getsms"]),
+];
 const SMS_TEXT: &str = "Hello from the network";
 /// The runner's line: the phone took the network's message in.
 const AT_REST: &str = "NET  sms delivered to the phone";
@@ -229,17 +240,27 @@ fn sections(text: &str) -> Vec<(String, String, Option<i32>)> {
     out
 }
 
-/// The checks over one build's transcript, the one on its files if it has `files`.
+/// The turns of `b` its row does not claim ([`UNCLAIMED`]).
+fn unclaimed(b: &Build) -> &'static [&'static str] {
+    UNCLAIMED.iter().find(|u| u.0 == b.name).map_or(&[], |u| u.1)
+}
+
+/// The checks over one build's transcript, the one on its files if it has `files`, but for the turns its row does not
+/// claim ([`unclaimed`]).
 fn judge(b: &Build, files: bool, text: &str) -> Vec<Check> {
     let version = hostlink::shown(b.mcu);
     let secs = sections(text);
     let body = |what: &str| secs.iter().find(|s| s.0 == what).map_or("", |s| s.1.as_str());
     let excerpt = |s: &str| s.lines().take(12).collect::<Vec<_>>().join(" | ");
+    let skip = unclaimed(b);
     let mut out = Vec::new();
     for (what, name) in [
         ("gammu identify", "Gammu's identify: the product and the MCU version"),
         ("gnokii identify", "gnokii --identify: the product and the MCU version"),
     ] {
+        if skip.contains(&what) {
+            continue;
+        }
         let s = body(what);
         out.push((
             String::from(name),
@@ -253,12 +274,14 @@ fn judge(b: &Build, files: bool, text: &str) -> Vec<Check> {
         s.contains("Alice") && s.contains("+15550001"),
         excerpt(&format!("{}{s}", body("gnokii writephonebook"))),
     ));
-    let s = body("gnokii getsms");
-    out.push((
-        String::from("gnokii --getsms IN: the network's message"),
-        s.contains(SMS_TEXT) && s.contains(SMS_FROM),
-        excerpt(s),
-    ));
+    if !skip.contains(&"gnokii getsms") {
+        let s = body("gnokii getsms");
+        out.push((
+            String::from("gnokii --getsms IN: the network's message"),
+            s.contains(SMS_TEXT) && s.contains(SMS_FROM),
+            excerpt(s),
+        ));
+    }
     if files {
         let s = body("gammu read");
         out.push((
@@ -319,7 +342,7 @@ fn trial(b: Build, exe: Exe) -> Trial {
         "hostlink_tools: {} on {} (gnokii and Gammu, {} checks)",
         b.name,
         exe.label(),
-        if has_files(&b) { 5 } else { 4 }
+        4 + usize::from(has_files(&b)) - unclaimed(&b).len()
     );
     let Some(die) = ngfxe_tests::die(&b.name) else {
         return trial::absent(
@@ -362,6 +385,16 @@ fn judged() -> Result<(), Failed> {
     let j = judge(&b, false, &text);
     if j.len() != 4 || !j.iter().all(|c| c.1) {
         return Err(Failed::from(format!("a phone without files: {j:?}")));
+    }
+    let quiet = Build {
+        name: String::from("rm4-v0811"),
+        product: String::from("RM-4"),
+        mcu: ngfxe_desc::SwVersion::MajorMinor { major: 8, minor: 11 },
+        menus: String::new(),
+    };
+    let j = judge(&quiet, false, &text);
+    if j.len() != 1 || !j[0].1 {
+        return Err(Failed::from(format!("a phone judged on its row's claims: {j:?}")));
     }
     let j = judge(&b, true, &text.replace("missed parts: 0", "missed parts: 2"));
     if j.iter().filter(|c| !c.1).count() != 1 {
