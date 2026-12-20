@@ -471,7 +471,9 @@ const NO_HTML: &str = "the MCU image of 08.11: no WAP, WML or HTML in it, and no
                        ngfxe:docs/architecture/families/upp.md#the-2300";
 /// It has no file system: its flash holds the software and the store of records.
 const NO_FILES: &str = "a die laid from 8.11's package: the main image, one language pack and the store of records \
-                        (0x017F0000 to 0x017FFFFF), nothing else [C:run]; the MCU image of 08.11: no OBEX in it [C:fw]; \
+                        (0x011F0000 to 0x011FBFFF, below the unit area; the firmware addresses the top 64 KiB at \
+                        0x017F0000, the part's copy below 0x01800000), nothing else [C:run]; the MCU image of 08.11: \
+                        no OBEX in it [C:fw]; \
                         ngfxe:docs/architecture/families/upp.md#the-2300";
 
 /// RM-4 (Nokia 2300).
