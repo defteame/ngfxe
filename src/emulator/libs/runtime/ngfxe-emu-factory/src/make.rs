@@ -595,9 +595,9 @@ pub(crate) fn stage_c(
 pub(crate) enum Store {
     /// The PMM its MCU's type directory lays out (`ngfxe_fw_facade::pm::write_again`).
     Pmm,
-    /// The older store, whose pages open with `PMMCAT` (the early packages' phones: the 2300, the 1600; the 8310's
-    /// pages are of an earlier form, which the writer refuses), in the permanent memory's area the flashing erases:
-    /// written there and nowhere else, never in the unit area above it (`ngfxe_fw_facade::pm::write_again_pmmcat`).
+    /// The older store, whose pages open with `PMMCAT` (the early packages' phones: the 2300, the 1600, the 8310), in
+    /// the permanent memory's area the flashing erases: written there and nowhere else, never in what lies above it
+    /// (`ngfxe_fw_facade::pm::write_again_pmmcat`).
     Pmmcat(Area),
 }
 

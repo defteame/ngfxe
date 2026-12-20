@@ -103,9 +103,10 @@ pub fn write_again(die: &mut [u8], rec: (u16, u16), payload: &[u8]) -> Result<Ag
 }
 
 /// Writes `payload` as record `id`/`sub` again on `die` (from the flash base) in the older store, whose pages open with
-/// `PMMCAT` (the 2300's, the 1600's), inside the permanent memory's area `area` (first and last address, the area the
-/// flashing erases) and nowhere else: the new copy at the free end of the old copy's page, the old one retired, as the
-/// phone itself leaves it (`ngfxe-fw-write`'s `pmmcat`). The unit area above the store is never written.
+/// `PMMCAT` (the 2300's, the 1600's, the 8310's), inside the permanent memory's area `area` (first and last address,
+/// the area the flashing erases) and nowhere else: the new copy at the free end of the old copy's page, the old one
+/// retired, as the phone itself leaves it (`ngfxe-fw-write`'s `pmmcat`). What lies above the store is never read or
+/// written.
 ///
 /// # Errors
 /// [`Error::Mismatch`]: the writer's refusal (the area not a store of this form, the record half written or with no live

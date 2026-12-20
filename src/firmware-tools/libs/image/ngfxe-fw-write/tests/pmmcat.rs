@@ -3,7 +3,8 @@
 //! A record written again on the older store (`pmmcat`), on stores made here as the phones format them: the new copy at
 //! the free end of the old copy's page, the old one retired, nothing else touched, and never a byte outside the area
 //! (a unit area's page above it holds the same record and stays as it was); a payload already there writes nothing;
-//! pages of 64 KiB, whose records cross the 8 KiB granule; and every refusal, each writing nothing.
+//! pages of 64 KiB, whose records cross the 8 KiB granule; the 8310's form, whose headers are 12 bytes; and every
+//! refusal, each writing nothing, an area that reaches into a phone's unit area among them.
 
 use ngfxe_fw_write::again::Again;
 use ngfxe_fw_write::pmmcat::{PmmcatRefusal, write_again};
@@ -54,6 +55,33 @@ fn records(die: &mut [u8], page: u32, recs: &[(u8, u8, u8, &[u8])]) -> u32 {
             next as u8,
         ]);
         die[a + 8..a + 8 + body.len()].copy_from_slice(body);
+        off = next;
+    }
+    page + off
+}
+
+/// Records of form 2 laid in `page` from `+0x20`, each `(status, id, sub, payload)`; where they end.
+fn records2(die: &mut [u8], page: u32, recs: &[(u8, u8, u16, &[u8])]) -> u32 {
+    let mut off = 0x20u32;
+    for (st, id, sub, body) in recs {
+        let next = off + 12 + body.len() as u32;
+        let a = at(page + off);
+        let len = body.len() as u16;
+        die[a..a + 12].copy_from_slice(&[
+            *st,
+            *id,
+            (sub >> 8) as u8,
+            *sub as u8,
+            0x55,
+            0xFF,
+            0xFF,
+            0xFF,
+            (len >> 8) as u8,
+            len as u8,
+            (next >> 8) as u8,
+            next as u8,
+        ]);
+        die[a + 12..a + 12 + body.len()].copy_from_slice(body);
         off = next;
     }
     page + off
@@ -126,6 +154,27 @@ fn a_record_is_written_again_at_its_page_s_end() {
     assert_eq!(die, again);
 }
 
+/// A record with no copy yet, in an area with one page in use: written at that page's free end, nothing retired.
+#[test]
+fn a_first_copy_in_the_only_page_in_use() {
+    let before = store();
+    let mut die = before.clone();
+    let got = write_again(&mut die, BASE, AREA, (0x30, 0), &[1, 2]).unwrap();
+    let new = AREA.0 + 0x42;
+    assert_eq!(
+        got,
+        Again::Written {
+            page: 0,
+            addr: new,
+            old: None,
+            total: 10
+        }
+    );
+    let n = at(new);
+    assert_eq!(&die[n..n + 10], &[0xF4, 0x30, 0, 0xFF, 0, 2, 0, 0x4C, 1, 2]);
+    assert_eq!(changed(&before, &die), [(n, n + 3), (n + 4, n + 10)]);
+}
+
 /// Pages of 64 KiB (the 1600's): the records run past the 8 KiB granule, a payload that happens to hold a page's
 /// header on a granule is a payload, and the page ends at the next page's header.
 #[test]
@@ -156,6 +205,136 @@ fn pages_of_64_kib() {
         &[0xF4, 0x16, 0, 0xFF, 0, 6, (next >> 8) as u8, next as u8]
     );
     assert_eq!(changed(&before, &die).len(), 3);
+}
+
+/// The 8310's form: the new copy's header is 12 bytes, its sub-index 16 bits wide and `55 FF FF FF` after it; the old
+/// copy is cleared to `A4`; a copy deleted (`B4`) of another record is passed over, and one of the record refused.
+#[test]
+fn form_2() {
+    let area = (0x0167_0000, 0x017E_FFFF);
+    let mut die = vec![0xFF; 0x80_0000];
+    active(&mut die, area.0, 2);
+    let end = records2(
+        &mut die,
+        area.0,
+        &[
+            (0xF4, 0x0B, 0x002A, &[0, 0]),
+            (0xB4, 0x32, 0, &[0, 2]),
+            (0xF4, 0x0B, 0x012B, &[0]),
+            (0xA4, 0x27, 0x0001, &[7]),
+        ],
+    );
+    spare(&mut die, area.0 + 0x1_0000);
+    let mut g = area.0 + 0x2_0000;
+    while g < area.1 {
+        spare(&mut die, g);
+        g += 0x1_0000;
+    }
+    let before = die.clone();
+    let got = write_again(&mut die, BASE, area, (0x0B, 0x012B), &[1]).unwrap();
+    let old = area.0 + 0x20 + 14 + 14;
+    assert_eq!(
+        got,
+        Again::Written {
+            page: 0,
+            addr: end,
+            old: Some(old),
+            total: 13
+        }
+    );
+    let next = end + 13 - area.0;
+    assert_eq!(
+        &die[at(end)..at(end) + 13],
+        &[
+            0xF4,
+            0x0B,
+            0x01,
+            0x2B,
+            0x55,
+            0xFF,
+            0xFF,
+            0xFF,
+            0,
+            1,
+            (next >> 8) as u8,
+            next as u8,
+            1
+        ]
+    );
+    assert_eq!(die[at(old)], 0xA4);
+    assert_eq!(changed(&before, &die).len(), 3);
+    // the deleted copy is the record's own: refused
+    let before = die.clone();
+    assert_eq!(
+        write_again(&mut die, BASE, area, (0x32, 0), &[0, 1]),
+        Err(PmmcatRefusal::NotSettled {
+            id: 0x32,
+            sub: 0,
+            addr: area.0 + 0x20 + 14,
+            status: 0xB4,
+            mark: 0x55FF_FFFF
+        })
+    );
+    assert_eq!(die, before);
+    // another mark than a whole record's
+    let mut marked = die.clone();
+    marked[at(end) + 5] = 0x00;
+    assert_eq!(
+        write_again(&mut marked, BASE, area, (0x0B, 0x012B), &[2]),
+        Err(PmmcatRefusal::NotSettled {
+            id: 0x0B,
+            sub: 0x012B,
+            addr: end,
+            status: 0xF4,
+            mark: 0x5500_FFFF
+        })
+    );
+    // record 0x60/0, which the 8310 keeps from the first time its setting is changed: a first copy in the one page
+    let free = end + 13;
+    let before = die.clone();
+    let words = [0u8, 0, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 5, 0, 5, 0, 1, 0, 0x1E];
+    assert_eq!(
+        write_again(&mut die, BASE, area, (0x60, 0), &words),
+        Ok(Again::Written {
+            page: 0,
+            addr: free,
+            old: None,
+            total: 32
+        })
+    );
+    let next = free + 32 - area.0;
+    assert_eq!(
+        &die[at(free)..at(free) + 12],
+        &[
+            0xF4,
+            0x60,
+            0,
+            0,
+            0x55,
+            0xFF,
+            0xFF,
+            0xFF,
+            0,
+            20,
+            (next >> 8) as u8,
+            next as u8
+        ]
+    );
+    assert_eq!(&die[at(free) + 12..at(free) + 32], &words);
+    // the header up to its mark, then its length, next and payload: the mark's FF FF FF stay erased
+    assert_eq!(
+        changed(&before, &die),
+        [(at(free), at(free) + 5), (at(free) + 8, at(free) + 32)]
+    );
+    // an area that reaches into the 8310's unit area, from 0x017F0000, is refused before anything is read
+    let before = die.clone();
+    for last in [0x017F_0000, 0x017F_FFFF] {
+        assert_eq!(
+            write_again(&mut die, BASE, (area.0, last), (0x0B, 0x012B), &[2]),
+            Err(PmmcatRefusal::UnitArea { first: area.0, last })
+        );
+    }
+    assert_eq!(die, before);
 }
 
 /// Each refusal, and a refused write leaves the die as it was.
@@ -192,11 +371,21 @@ fn refusals() {
         try_on(die.clone(), (0x011E_0000, 0x011E_3FFF), rec, pay),
         PmmcatRefusal::NotAPage { addr: 0x011E_0000 }
     );
-    let mut form2 = die.clone();
-    form2[at(AREA.0) + 0x19] = 2;
+    // the 2300's and the 1100's unit area, from 0x011FC000: an area that reaches into it is refused
+    for area in [(AREA.0, 0x011F_FFFF), (0x011F_C000, 0x011F_FFFF), (AREA.0, 0x011F_C000)] {
+        assert_eq!(
+            try_on(die.clone(), area, rec, pay),
+            PmmcatRefusal::UnitArea {
+                first: area.0,
+                last: area.1
+            }
+        );
+    }
+    let mut form4 = die.clone();
+    form4[at(AREA.0) + 0x19] = 4;
     assert_eq!(
-        try_on(form2, AREA, rec, pay),
-        PmmcatRefusal::Form { addr: AREA.0, form: 2 }
+        try_on(form4, AREA, rec, pay),
+        PmmcatRefusal::Form { addr: AREA.0, form: 4 }
     );
     let mut untagged = die.clone();
     untagged[at(AREA.0) + 6] = b'Q';
@@ -231,7 +420,7 @@ fn refusals() {
             sub: 0,
             addr: AREA.0 + 0x36,
             status: 0xB4,
-            link: 0xFF
+            mark: 0xFF
         }
     );
     let mut twice = die.clone();
@@ -243,12 +432,19 @@ fn refusals() {
             sub: 0,
             addr: AREA.0 + 0x36,
             status: 0xF4,
-            link: 0xFF
+            mark: 0xFF
         }
     );
+    // no copy, and two pages in use: which one the record belongs in is not known
+    let mut two = die.clone();
+    active(&mut two, AREA.0 + 0x2000, 3);
     assert_eq!(
-        try_on(die.clone(), AREA, (0x30, 0), pay),
-        PmmcatRefusal::NoCopy { id: 0x30, sub: 0 }
+        try_on(two, AREA, (0x30, 0), pay),
+        PmmcatRefusal::NoCopy {
+            id: 0x30,
+            sub: 0,
+            in_use: 2
+        }
     );
     assert_eq!(
         try_on(die.clone(), AREA, rec, &[9; 5]),
