@@ -245,6 +245,19 @@ screen idle-after region={softkeys} timeout=1500M new
 end
 """
 
+[scenario.call-vibra]
+script-rh18 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+screen ringing region={softkeys} still={softkeys} timeout=1500M new
+wait 300M
+mark ringing-view
+key select
+screen in-call timeout=1500M new
+key select
+screen idle-after region={softkeys} timeout=1500M new
+end
+"""
+
 [scenario.call-far-end]
 script-rh18 = """
 screen idle region={softkeys} settle=150M timeout=1500M
@@ -429,5 +442,33 @@ screen menu-2 settle=60M new
 key clear
 screen idle-again region={softkeys} new
 endrepeat
+end
+"""
+
+[scenario.torch]
+# Menu > Extras (the last item) > Flashlight (the last of six) > On; back to the idle with C twice. 08.11 lights the top
+# edge's white LED on KLIGHT, its level alone and never DriverR bit 1, and a small sun on the screen's top line shows
+# it; the LIGHTS line says the torch is lit.
+log-rh18 = ['^LIGHTS   step [0-9]+  display [0-9]+%  keypad [0-9]+%  \(DLIGHT [0-9]+%, KLIGHT 100%\)  torch 100%$']
+script-rh18 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+key select
+screen menu new
+key up
+screen extras new
+key select
+screen calculator new
+key up
+screen flashlight new
+key select
+screen flashlight-values new
+key down
+screen flashlight-on new
+key select
+screen flashlight-is-on new
+key clear
+wait 40M
+key clear
+screen idle-lit region={softkeys} timeout=1500M
 end
 """

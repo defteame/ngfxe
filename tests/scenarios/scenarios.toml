@@ -1120,9 +1120,9 @@ end
 
 [scenario.call-vibra]
 title       = "a call comes in with the vibrating alert on: the vibra pulses while the phone rings, and is still at the answer"
-builds      = ["rh19-v0631", "rh19-v0310", "rm30-v0522", "rm30-v0352"]
+builds      = ["rh19-v0631", "rh19-v0310", "rm30-v0522", "rm30-v0352", "rh18-v0811"]
 # The General profile's vibrating alert is on as the phone leaves the factory (Profiles > General > Personalise >
-# Vibrating alert: On, measured). call-in's walk, the phone left to ring about 12 s before Send. The vibra runs in
+# Vibrating alert: On, measured; the 1100's too, its vibra pulsing with the buzzer's notes). call-in's walk, the phone left to ring about 12 s before Send. The vibra runs in
 # pulses of about 0.4 s with the ringing tone, the lights with it (Rhythmic backlight alert, on too), and stops with
 # the ringing. The second pattern reads the order: on, off, on again, then off, and no vibra line until the answer.
 args = ["--call-in", "800M:+15551234"]
@@ -1926,10 +1926,11 @@ log = ['^fm3wire: write-frames=[0-9]+ short=[0-9]+ read-frames=[0-9]+ reg=.* on 
        '^audio     source buzzer   tones=0 offs=0 clips=[1-9][0-9]+ ']
 
 [scenario.torch]
-title       = "the torch: # held lights the lamp on the phone's top edge, which stays lit"
-builds      = ["npl5-v0317"]
+title       = "the torch: lit from the keys, the lamp on the phone's top edge stays lit"
+builds      = ["npl5-v0317", "rh18-v0811"]
 # The # key held 0.8 s lights the top edge's white LED (3.17: the power chip's DriverR bit 5 onto CALLED2), which
-# stays lit after release. The screen does not show it; the LIGHTS line does (torch 100%).
+# stays lit after release. The screen does not show it; the LIGHTS line does (torch 100%). The 1100's way is its
+# menus' (menus/rh18.toml).
 log = ['^LIGHTS   step [0-9]+  display [0-9]+%  keypad [0-9]+%  \(DLIGHT [0-9]+%, KLIGHT 0%, CALLED2 100%\)  torch 100%$']
 script = """
 screen idle region={softkeys} settle=100M timeout=1500M
