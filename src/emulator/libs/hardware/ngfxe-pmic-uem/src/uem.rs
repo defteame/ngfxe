@@ -108,6 +108,9 @@ pub struct Uem {
     /// Whether the board's lights follow DLIGHT's level as it is ([`Uem::set_light_by_level`]).
     #[skip(wiring)]
     pub(crate) light_by_level: bool,
+    /// Whether the board's KLIGHT LEDs follow its level as it is ([`Uem::set_klight_by_level`]).
+    #[skip(wiring)]
+    pub(crate) klight_by_level: bool,
     /// Whether the board wires its FM receiver to MIC3 ([`Uem::set_fm_by_mic3`]).
     #[skip(wiring)]
     pub(crate) fm_by_mic3: bool,
@@ -364,6 +367,7 @@ impl Uem {
                 Backend::Uemek => Some(Uemek::new()),
             },
             light_by_level: false,
+            klight_by_level: false,
             fm_by_mic3: false,
             reg: [0; NREGS],
             secr: SecurityResponse([0x0001, 0, 0, 0]),
@@ -500,6 +504,13 @@ impl Uem {
     /// ([`Uem::lights`]). A board's wiring: no reset moves it and no section holds it.
     pub fn set_light_by_level(&mut self, on: bool) {
         self.light_by_level = on;
+    }
+
+    /// Whether the board's KLIGHT circuit follows the output's level as it is, `DriverPWMR` 7:4, 15 at full and 0 dark,
+    /// with no switch ([`Uem::lights`]): the 1100's torch, which 8.11 lights without `DriverR` bit 1 \[C:run\]. A
+    /// board's wiring: no reset moves it and no section holds it.
+    pub fn set_klight_by_level(&mut self, on: bool) {
+        self.klight_by_level = on;
     }
 
     /// Whether the board wires its FM receiver's sound to MIC3, so that the radio is heard by the early UEM's route and

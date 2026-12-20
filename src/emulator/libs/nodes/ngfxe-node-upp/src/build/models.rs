@@ -273,6 +273,7 @@ fn chip_a(bf: &BoardFacts, o: &UppOptions, cx: &mut Ctx) -> Result<Box<ChipA>, N
     uem.set_destructive(o.run.wdt_strict);
     uem.connect_int(wiring::UEM_INT);
     uem.set_light_by_level(bf.light_by_level);
+    uem.set_klight_by_level(bf.klight_by_level);
     uem.set_fm_by_mic3(bf.fm_by_mic3);
     Ok(Box::new(ChipA { ctsi, pll, uem }))
 }

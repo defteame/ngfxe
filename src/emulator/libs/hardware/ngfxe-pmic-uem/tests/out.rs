@@ -86,6 +86,31 @@ fn a_board_s_lights_can_follow_the_level_alone() {
     }
 }
 
+/// On a board whose KLIGHT follows its level as it is (the 1100's torch), the level lights it whatever `DriverR` bit 1
+/// says, and the display light is left as it was: 8.11 writes `0x00FF` and then `0x001F` with the bit clear, and
+/// `0x000F` to put it out \[C:run\]. On the others the bit switches it and its level is written inverted.
+#[test]
+fn a_board_s_klight_can_follow_the_level_alone() {
+    for by_level in [false, true] {
+        let mut u = zeroed();
+        u.set_light_by_level(true);
+        u.set_klight_by_level(by_level);
+        // (DriverR, DriverPWMR, KLIGHT by its level, KLIGHT switched by bit 1 and written inverted)
+        for (driver, word, level, switched) in [
+            (0, 0x00FF, 100, 0),
+            (0, 0x001F, 6, 0),
+            (0, 0x000F, 0, 0),
+            (2, 0x00FF, 100, 0),
+            (2, 0x000F, 0, 100),
+        ] {
+            (u.reg[0x10], u.reg[0x0F]) = (driver, word);
+            let l = u.lights();
+            assert_eq!(l.dlight, 100, "{driver} {word:#x}");
+            assert_eq!(l.klight, if by_level { level } else { switched }, "{driver} {word:#x}");
+        }
+    }
+}
+
 /// A board that wires its FM receiver to MIC3 hears the station by the MIC3 route on a UEMK_EDGE too, and not by the
 /// chip's own; a board with the receiver on the chip's own input the reverse (the 2300's 08.11 opens `0x7234`, the
 /// 6220's 06.34 `0x00DC`).

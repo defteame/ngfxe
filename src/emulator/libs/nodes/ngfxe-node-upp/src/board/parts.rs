@@ -121,12 +121,13 @@ pub(super) fn pack(b: &BatteryPack) -> Result<PackFacts, Missing> {
     })
 }
 
-/// The number of a light output: 0 DLIGHT (how its level reads is [`BoardFacts::light_by_level`]), 1 KLIGHT, 2 CALLED2.
+/// The number of a light output: 0 DLIGHT (how its level reads is [`BoardFacts::light_by_level`]), 1 KLIGHT (likewise
+/// [`BoardFacts::klight_by_level`]), 2 CALLED2.
 /// CALLED1 has none, as no board of the family lights an LED by it, and is refused.
 fn light(output: LightOutput) -> Result<u8, Missing> {
     match output {
         LightOutput::Dlight | LightOutput::DlightLevel => Ok(LIGHT_DLIGHT),
-        LightOutput::Klight => Ok(LIGHT_KLIGHT),
+        LightOutput::Klight | LightOutput::KlightLevel => Ok(LIGHT_KLIGHT),
         LightOutput::Called1 => Err(missing(
             "the lights",
             "an LED is on CALLED1, which the UPP node does not follow",

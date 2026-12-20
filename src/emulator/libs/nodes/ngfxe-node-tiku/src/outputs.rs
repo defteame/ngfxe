@@ -52,24 +52,28 @@ impl Lights {
     /// # Errors
     ///
     /// [`NodeRefusal`]: a light on a SoC pin, or one its output's low side lights, which this node does not drive, or on
-    /// a DLIGHT that follows its level, which no board of this node has.
+    /// a DLIGHT or KLIGHT that follows its level, which no board of this node has.
     pub(crate) fn of(n: &ResolvedNode) -> Result<Lights, NodeRefusal> {
         node_lights(n.node)
             .map(|l| match l.source {
-                LightSource::Output(PmicLight::Uem(output)) if output != LightOutput::DlightLevel => Ok(LightRow {
-                    id: l.id,
-                    kind: l.kind,
-                    rgb: l.rgb,
-                    output,
-                }),
+                LightSource::Output(PmicLight::Uem(output))
+                    if !matches!(output, LightOutput::DlightLevel | LightOutput::KlightLevel) =>
+                {
+                    Ok(LightRow {
+                        id: l.id,
+                        kind: l.kind,
+                        rgb: l.rgb,
+                        output,
+                    })
+                }
                 LightSource::OutputLow(o) => Err(NodeRefusal(alloc::format!(
                     "board {}: light '{}' is lit by the low side of {o}, which the TIKU node does not read",
                     n.board.id,
                     l.id
                 ))),
                 _ => Err(NodeRefusal(alloc::format!(
-                    "board {}: light '{}' is on a pin of the die or on DLIGHT's bare level, which the TIKU node does \
-                     not drive",
+                    "board {}: light '{}' is on a pin of the die or on a light output's bare level, which the TIKU \
+                     node does not drive",
                     n.board.id,
                     l.id
                 ))),
@@ -87,7 +91,7 @@ impl Lights {
             level: if on {
                 match r.output {
                     LightOutput::Dlight | LightOutput::DlightLevel => l.dlight,
-                    LightOutput::Klight => l.klight,
+                    LightOutput::Klight | LightOutput::KlightLevel => l.klight,
                     LightOutput::Called1 => l.called1(),
                     LightOutput::Called2 => l.called2,
                 }

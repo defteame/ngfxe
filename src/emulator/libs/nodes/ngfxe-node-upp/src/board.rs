@@ -387,6 +387,9 @@ pub struct BoardFacts {
     pub lights_keypad: u8,
     /// Whether the display's LEDs follow DLIGHT's level as it is ([`LightOutput::DlightLevel`]).
     pub light_by_level: bool,
+    /// Whether the board's KLIGHT LEDs follow its level as it is ([`LightOutput::KlightLevel`]): the keypad's by the
+    /// routing, or any light of the node's list.
+    pub klight_by_level: bool,
     /// Whether the board wires its FM receiver's sound to the companion's MIC3 (`UemSetup::fm_input`).
     pub fm_by_mic3: bool,
     /// The node's lights, resolved to GenIO pins and output numbers; `None` leaves the display and keypad lights to the
@@ -753,6 +756,11 @@ pub fn board_facts(
         lights_display,
         lights_keypad,
         light_by_level: routing.display == LightOutput::DlightLevel,
+        klight_by_level: routing.keypad == LightOutput::KlightLevel
+            || node
+                .lights
+                .iter()
+                .any(|l| l.source.output() == Some(PmicLight::Uem(LightOutput::KlightLevel))),
         fm_by_mic3,
         lights: lights(node, uem_backend)?,
         buzzer,

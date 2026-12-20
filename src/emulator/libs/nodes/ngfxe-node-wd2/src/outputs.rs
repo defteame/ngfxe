@@ -90,7 +90,7 @@ impl Lights {
             level: match r.level {
                 _ if !on => 0,
                 Level::Output(LightOutput::Dlight | LightOutput::DlightLevel) => l.dlight,
-                Level::Output(LightOutput::Klight) => l.klight,
+                Level::Output(LightOutput::Klight | LightOutput::KlightLevel) => l.klight,
                 Level::Output(LightOutput::Called1) => l.called1(),
                 Level::Output(LightOutput::Called2) => l.called2,
                 Level::DlightLow => uem.dlight_low(),

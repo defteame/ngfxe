@@ -346,6 +346,7 @@ mod tests {
             (LightOutput::Dlight, "Dlight"),
             (LightOutput::DlightLevel, "DlightLevel"),
             (LightOutput::Klight, "Klight"),
+            (LightOutput::KlightLevel, "KlightLevel"),
             (LightOutput::Called1, "Called1"),
             (LightOutput::Called2, "Called2"),
         ] {

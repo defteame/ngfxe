@@ -555,7 +555,7 @@ fn reassemble(board: &Board) -> RefBoard {
     let lights = v(&setup.lights);
     let light = |o: LightOutput| match o {
         LightOutput::Dlight | LightOutput::DlightLevel => 0,
-        LightOutput::Klight => 1,
+        LightOutput::Klight | LightOutput::KlightLevel => 1,
         LightOutput::Called1 => unreachable!("no reference board lights an LED by CALLED1"),
         LightOutput::Called2 => 2,
     };
