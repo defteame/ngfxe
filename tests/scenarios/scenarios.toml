@@ -1914,7 +1914,7 @@ end
 
 [scenario.phone-game]
 title       = "a game of the phone's own: a new game starts, the snake turns, a soft key pauses it"
-builds      = ["nhm7-v0620", "rh64-v0702", "rm4-v0811"]
+builds      = ["nhm7-v0620", "rh64-v0702", "rm4-v0811", "rh18-v0811"]
 
 [scenario.radio-search]
 title       = "the FM radio finds a station: a search up from 87.5 MHz stops on 91.5 MHz and its programme plays"

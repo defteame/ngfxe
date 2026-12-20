@@ -472,3 +472,28 @@ key clear
 screen idle-lit region={softkeys} timeout=1500M
 end
 """
+
+[scenario.phone-game]
+# Games is the ninth of the ten items, two up from the first; Snake II > Classic > New game, the 2300's walk.
+script-rh18 = """
+screen idle region={softkeys} settle=150M timeout=1500M
+key select
+screen menu settle=60M new
+key up*2
+screen games-item settle=60M new
+key select
+screen games new
+key select
+screen snake settle=60M new
+key select
+screen snake-kind new
+key select
+wait 100M
+mark board
+key 8
+wait 40M
+mark board-turned
+key select
+screen paused new
+end
+"""
