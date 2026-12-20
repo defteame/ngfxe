@@ -229,7 +229,8 @@ A build is `Verified` when its dies and goldens are pinned and, on the DSP's own
 - makes and takes calls;
 - plays tones;
 - sends and takes texts;
-- opens a GPRS session.
+- opens a GPRS session. On a phone without GPRS, such as the 2300, this point reads *not offered*: the apps leave out
+  its internet row, and [its page](../reference/phones.md) says it has no packet data.
 
 To verify a build:
 
