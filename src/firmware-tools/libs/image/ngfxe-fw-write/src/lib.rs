@@ -8,6 +8,7 @@
 //! | [`lay`](mod@lay) | the laid die: `ngfxe run --firmware\|--flash [--pmm] [--ppm]` on the board's NOR, with the recorded lines and refusals | the reference implementation's laying |
 //! | [`pmm`] | the PMM writer: `.pm` records or the virgin set → the flat PMM (device 0, the SW-type record) | the recorded PMMs |
 //! | [`again`] | a record written again on a store a phone has kept: the new copy at a page's free end, the old one retired | the phones' own writes, run |
+//! | [`pmmcat`] | the same on the older store (`PMMCAT` pages: the 2300's, the 1600's), inside the permanent memory's area only | the phones' own writes, run |
 //! | [`die`] | the static die: MCU runs, window, PMM, unit data, blobs, with the die checks | what a Phoenix flash leaves, held to the laid die |
 //!
 //! Host-free: bytes in, bytes out. What the host found in place of a file's bytes is data ([`lay::Content`]), so each
@@ -36,3 +37,4 @@ pub mod die;
 pub mod lay;
 pub mod layout;
 pub mod pmm;
+pub mod pmmcat;

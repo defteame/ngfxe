@@ -101,3 +101,20 @@ pub fn write_again(die: &mut [u8], rec: (u16, u16), payload: &[u8]) -> Result<Ag
     ngfxe_fw_write::again::write_again(die, ngfxe_fw_mcu::DCT4_LINK_BASE, &geom, rec, payload)
         .map_err(|e| mismatch(e.to_string()))
 }
+
+/// Writes `payload` as record `id`/`sub` again on `die` (from the flash base) in the older store, whose pages open with
+/// `PMMCAT` (the 2300's, the 1600's), inside the permanent memory's area `area` (first and last address, the area the
+/// flashing erases) and nowhere else: the new copy at the free end of the old copy's page, the old one retired, as the
+/// phone itself leaves it (`ngfxe-fw-write`'s `pmmcat`). The unit area above the store is never written.
+///
+/// # Errors
+/// [`Error::Mismatch`]: the writer's refusal (the area not a store of this form, the record half written or with no live
+/// copy, another length, no room), in its words.
+pub fn write_again_pmmcat(die: &mut [u8], area: (u32, u32), rec: (u16, u16), payload: &[u8]) -> Result<Again, Error> {
+    ngfxe_fw_write::pmmcat::write_again(die, ngfxe_fw_mcu::DCT4_LINK_BASE, area, rec, payload).map_err(|e| {
+        Error::Mismatch {
+            node: None,
+            what: e.to_string().into(),
+        }
+    })
+}
