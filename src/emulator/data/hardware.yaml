@@ -227,15 +227,15 @@ items:
     model: null
     lands_in: "ngfxe-node-upp: a SiliconRev row in ngfxe-parts and a revision per block in ngfxe-ip-upp, the SoC table as data (design:soc-as-data)"
   - id: "upp2m-v1"
-    status: "block-revision"
-    model: "SiliconRev UPP2M_V1_0 in ngfxe-parts, on the UPP8M's blocks of ngfxe-node-upp and ngfxe-ip-upp; no phone has run on it yet"
-    lands_in: "ngfxe-node-upp: what its first phone shows to differ from the UPP8M, a revision per block in ngfxe-ip-upp (design:soc-as-data)"
+    status: "modelled"
+    model: "SiliconRev UPP2M_V1_0 in ngfxe-parts, on the UPP8M's blocks of ngfxe-node-upp and ngfxe-ip-upp: the 2300 (RM-4) and the 1100 (RH-18) run on it"
+    lands_in: null
     code:
       - "ngfxe-parts::upp::UPP2M_V1_0"
   - id: "upp2m-v2"
-    status: "block-revision"
-    model: "SiliconRev UPP2M_V2 in ngfxe-parts, on the UPP8M's blocks of ngfxe-node-upp and ngfxe-ip-upp; no phone has run on it yet"
-    lands_in: "ngfxe-node-upp: what its first phone shows to differ from the UPP8M, a revision per block in ngfxe-ip-upp (design:soc-as-data)"
+    status: "modelled"
+    model: "SiliconRev UPP2M_V2 in ngfxe-parts, on the UPP8M's blocks of ngfxe-node-upp and ngfxe-ip-upp: the 1600 (RH-64) runs on it"
+    lands_in: null
     code:
       - "ngfxe-parts::upp::UPP2M_V2"
   - id: "uppcosto"

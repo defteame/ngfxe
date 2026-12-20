@@ -424,18 +424,20 @@ The tables give the classes by family, then the product types in scope that need
 | Family | D: data only | P: data and part models | R: a block revision | N: a node crate or a core variant | F: a family | In scope | of which a floor (`+`) | Out of scope |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | `dct3` `mad` | 0 | 0 | 0 | 0 | 30 | 30 | 2 | 10 |
-| `dct4` `upp` | 26 | 29 | 70 | 9 | 0 | 134 | 24 | 46 |
+| `dct4` `upp` | 28 | 39 | 58 | 9 | 0 | 134 | 24 | 46 |
 | `dct4` `wd2` | 0 | 6 | 0 | 2 | 5 | 13 | 1 | 1 |
 | `dct4` `tiku` | 1 | 1 | 0 | 0 | 17 | 19 | 2 | 9 |
 | `dct4` `unknown` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 |
 | `bb5` `rap` | 0 | 0 | 0 | 0 | 199 | 199 | 28 | 0 |
 | `bb5` `juno` | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 5 |
-| **all** | 27 | 36 | 70 | 11 | 251 | 395 | 57 | 72 |
+| **all** | 29 | 46 | 58 | 11 | 251 | 395 | 57 | 72 |
 
 #### Data only: every item read is modelled
 
 | Product | Type | Builds | To write | Blocked by |
 |---|---|---:|---|---|
+| [1600](../../src/product-catalog/data/dct4/1600-rh64/facts.yaml) | `RH-64` | 18 | nothing | — |
+| [1600b](../../src/product-catalog/data/dct4/1600b-rh65/facts.yaml) | `RH-65` | 2 | nothing | — |
 | [2600](../../src/product-catalog/data/dct4/2600-rh59/facts.yaml) | `RH-59` | 8 | nothing ([S] assumed: the RH-19 model) | unknown: UEM (v4.x, v6.0) |
 | [2600b](../../src/product-catalog/data/dct4/2600b-rh60/facts.yaml) | `RH-60` | 3 | nothing ([S] assumed: the RH-19 model) | — |
 | [3100b](../../src/product-catalog/data/dct4/3100b-rh50/facts.yaml) | `RH-50` | 4 | nothing ([S] assumed: the RH-19 model) | — |
@@ -468,10 +470,20 @@ The tables give the classes by family, then the product types in scope that need
 
 | Product | Type | Builds | To write | Blocked by |
 |---|---|---:|---|---|
+| [1100](../../src/product-catalog/data/dct4/1100-rh18/facts.yaml) | `RH-18` | 11 | monochrome 96 x 65; driver lcd_om6218 ([S] assumed: Mjoelner (PMB3346, PMB3347) as the RH-19 model) | 5 of 11 builds left encrypted |
+| [1100](../../src/product-catalog/data/dct4/1100-rh36/facts.yaml) | `RH-36` | 6 | monochrome 96 x 65; driver lcd_om6218 ([S] assumed: Mjoelner (PMB3346, PMB3347) as the RH-19 model) | 3 of 6 builds left encrypted |
+| [1100](../../src/product-catalog/data/dct4/1100-rh38/facts.yaml) | `RH-38` | 7 | monochrome 96 x 65; driver lcd_om6218 ([S] assumed: Mjoelner (PMB3346, PMB3347) as the RH-19 model) | 2 of 7 builds left encrypted |
 | [1101](../../src/product-catalog/data/dct4/1101-rh75/facts.yaml) | `RH-75` | 2 | monochrome 96 x 65; driver lcd_om6218 | unknown: a UPP die no document read names |
+| [1110](../../src/product-catalog/data/dct4/1110-rh69/facts.yaml) | `RH-69` | 0 | monochrome 96 x 68 | no firmware in the library |
+| [1110](../../src/product-catalog/data/dct4/1110-rh70/facts.yaml) | `RH-70` | 10 | monochrome 96 x 68 | — |
+| [1112](../../src/product-catalog/data/dct4/1112-rh92/facts.yaml) | `RH-92` | 5 | monochrome 96 x 68 | — |
+| [1112](../../src/product-catalog/data/dct4/1112-rh93/facts.yaml) | `RH-93` | 11 | monochrome 96 x 68 | — |
 | [1202](../../src/product-catalog/data/dct4/1202-rh112/facts.yaml) | `RH-112` | 4 | monochrome 96 x 68 | unknown: the die behind ASIC id 2293 |
 | [1661](../../src/product-catalog/data/dct4/1661-rh121/facts.yaml) | `RH-121` | 2 | colour 128 x 160 (132 x 162 glass) | unknown: the die behind ASIC id 2293; no service document read |
 | [1662](../../src/product-catalog/data/dct4/1662-rh122/facts.yaml) | `RH-122` | 4 | colour 128 x 160 (132 x 162 glass) | unknown: the die behind ASIC id 2293; no service document read |
+| [2300](../../src/product-catalog/data/dct4/2300-rm4/facts.yaml) | `RM-4` | 9 | monochrome 96 x 65; TEA5777 AM/FM receiver ([S] assumed: Mjoelner (PMB3346, PMB3347) as the RH-19 model) | 3 of 9 builds left encrypted |
+| [2300](../../src/product-catalog/data/dct4/2300-rm5/facts.yaml) | `RM-5` | 7 | monochrome 96 x 65; TEA5777 AM/FM receiver ([S] assumed: Mjoelner (PMB3346, PMB3347) as the RH-19 model) | 2 of 7 builds left encrypted |
+| [2310](../../src/product-catalog/data/dct4/2310-rm189/facts.yaml) | `RM-189` | 10 | TEA5761 / TEA5760 FM receiver | — |
 | [2650](../../src/product-catalog/data/dct4/2650-rh53/facts.yaml) | `RH-53` | 7 | UEMC ([S] assumed: Mjoelner (PMB3346, PMB3347) as the RH-19 model) | — |
 | [2651](../../src/product-catalog/data/dct4/2651-rh54/facts.yaml) | `RH-54` | 2 | UEMC ([S] assumed: Mjoelner (PMB3346, PMB3347) as the RH-19 model) | — |
 | [2680 slide](../../src/product-catalog/data/dct4/2680-slide-rm500/facts.yaml) | `RM-500` | 1 | colour 128 x 160 (132 x 162 glass) | unknown: a UPP die no document read names; no service document read |
@@ -571,17 +583,16 @@ An order that completes the most product types soonest. Over the 30 product type
 | BT102 module (BlueCore2) | P | 25 | 24 | 0 | ngfxe-part-wireless: an HCI controller stub at a UART, then a controller with a host peer (survey:tiku-wd2) |
 | BT202 module (BlueCore3 ROM) | P | 24 | 23 | 0 | ngfxe-part-wireless: the 6230's BlueCore2 module at its UART and lines (bc213143a: the link, the stack's start, its sleep, and a controller with nobody around for the Bluetooth menus), then a controller with a host peer (survey:tiku-wd2) |
 | BCM2048 (Bluetooth and FM) | P | 22 | 17 | 0 | ngfxe-part-wireless: an HCI controller stub at a UART, then a controller with a host peer (survey:tiku-wd2); its FM side on I2C |
-| TEA5761 / TEA5760 FM receiver | P | 20 | 19 | 1 | ngfxe-part-wireless::tea5767, a variant (survey:tiku-wd2) |
+| TEA5761 / TEA5760 FM receiver | P | 20 | 19 | 2 | ngfxe-part-wireless::tea5767, a variant (survey:tiku-wd2) |
 | a second display | P | 19 | 17 | 0 | ngfxe-part-display: a second panel instance bound to a lid state (design:outer-layers, design:displays) |
 | SMIA and SMOP modules (VS6560, VS6650, VW6558, SMIA65, SMIA95) | P | 18 | 15 | 0 | ngfxe-part-camera::sensor (design:architecture; with its phone); the 3220's VGA module 4858023 a CameraModulePart already, its picture through the v3.x accelerator's model (design:architecture) |
 | STV0975 / STV0976 camera processor | P | 13 | 8 | 0 | ngfxe-part-camera, a second accelerator module (design:architecture; with its phone) |
 | monochrome 96 x 65 | P | 12 | 12 | 0 | ngfxe-part-display, the remaining controllers sized from their panel facts (design:displays) |
-| UPP2M v2.x | R | 12 | 11 | 2 | ngfxe-node-upp: what its first phone shows to differ from the UPP8M, a revision per block in ngfxe-ip-upp (design:soc-as-data) |
 | raw sensor modules on CCP (TCM8100MD, TCM8002MD, VV6652) | P | 10 | 10 | 0 | ngfxe-part-camera::sensor behind the compact camera port's block, ngfxe-ip-wd2::ccp (survey:tiku-wd2) |
 | TLV320AIC23B audio codec | N | 10 | 9 | 0 | ngfxe-part-audio, on the node that carries it (ngfxe-node-omap1, ngfxe-node-da250); on the 5510 it is behind the mu4 peer and has no model (design:architecture; design:multi-node, design:aux-nodes) |
 | HAGAR 5 | P | 10 | 10 | 0 | ngfxe-part-rf::hagar: earlier revisions with their register evidence, and the DCT-3 bus connection (design:architecture; design:upp-rf) |
 | TJA4 Bluetooth module | P | 10 | 10 | 0 | ngfxe-part-wireless: on the 6230 from HWID 0720 the BlueCore2 module's model answers it (bc213143a: the firmware tells the two apart nowhere at this interface), then a controller with a host peer (survey:tiku-wd2) |
-| monochrome 96 x 68 | P | 9 | 7 | 1 | ngfxe-part-display, the controller sized from the panel's facts (design:displays) |
+| monochrome 96 x 68 | P | 9 | 7 | 5 | ngfxe-part-display, the controller sized from the panel's facts (design:displays) |
 | UPP4M v3 | R | 9 | 9 | 0 | ngfxe-node-upp: a SiliconRev row in ngfxe-parts and a revision per block in ngfxe-ip-upp, the SoC table as data (design:soc-as-data) |
 | UPP8M v1.x | R | 9 | 9 | 0 | ngfxe-node-upp: the v1.4 SiliconRev row and its block revisions (design:soc-as-data) |
 | UPPCosto v1.3 | R | 8 | 6 | 0 | ngfxe-node-upp: a SiliconRev row in ngfxe-parts and a revision per block in ngfxe-ip-upp, the SoC table as data (design:soc-as-data); its radio is inside the die: the item uppcosto-radio, a block of ngfxe-ip-upp |
@@ -606,7 +617,6 @@ An order that completes the most product types soonest. Over the 30 product type
 | two DSP programs, both with the C-DSP head | F | 5 | 5 | 0 | ngfxe-subsys-lead3 with two instances, as lead3-two-programs; the head form to be read first (survey:tiku-wd2) |
 | LMBTB016 module | P | 5 | 5 | 0 | ngfxe-part-wireless: an HCI controller stub at a UART, then a controller with a host peer (survey:tiku-wd2) |
 | UPP_WD2 v2.x | F | 5 | 5 | 0 | ngfxe-ip-wd2 and ngfxe-node-wd2 (survey:tiku-wd2) |
-| UPP2M v1.0 | R | 5 | 5 | 0 | ngfxe-node-upp: what its first phone shows to differ from the UPP8M, a revision per block in ngfxe-ip-upp (design:soc-as-data) |
 | BlueCore4 ROM | P | 4 | 4 | 0 | ngfxe-part-wireless: an HCI controller stub at a UART, then a controller with a host peer (survey:tiku-wd2) |
 | colour 208 x 208 | P | 4 | 4 | 0 | ngfxe-part-display, the controller sized from the panel's facts (design:displays) |
 | colour 240 x 320 | P | 4 | 2 | 0 | ngfxe-part-display, the controller sized from the panel's facts (design:displays) |
@@ -642,52 +652,52 @@ An order that completes the most product types soonest. Over the 30 product type
 | driver lcd_twin_qvga | P | 1 | 1 | 0 | ngfxe-part-display, a controller module (design:displays) |
 | STV0984 camera processor | P | 1 | 1 | 0 | ngfxe-part-camera, an accelerator module of its own (design:architecture; with its phone) |
 
-An order that completes the most product types soonest. Over the 154 product types in scope whose builds the census read (166 are in scope in all): 27 of them need nothing written today. Each step writes the one thing that completes the most product types; where no single thing completes any, the thing the most unfinished product types need.
+An order that completes the most product types soonest. Over the 154 product types in scope whose builds the census read (166 are in scope in all): 29 of them need nothing written today. Each step writes the one thing that completes the most product types; where no single thing completes any, the thing the most unfinished product types need.
 
 | Step | Write | Class | Completes | Complete so far | Completed product types |
 |---:|---|---|---:|---:|---|
-| 1 | colour 128 x 160 (132 x 162 glass) | P | 4 | 31 | [1661](../../src/product-catalog/data/dct4/1661-rh121/facts.yaml) `RH-121`, [1662](../../src/product-catalog/data/dct4/1662-rh122/facts.yaml) `RH-122`, [2680 slide](../../src/product-catalog/data/dct4/2680-slide-rm500/facts.yaml) `RM-500`, [5030](../../src/product-catalog/data/dct4/5030-rm524/facts.yaml) `RM-524` |
-| 2 | UEMC | P | 4 | 35 | [2650](../../src/product-catalog/data/dct4/2650-rh53/facts.yaml) `RH-53`, [2651](../../src/product-catalog/data/dct4/2651-rh54/facts.yaml) `RH-54`, [3100](../../src/product-catalog/data/dct4/3100-rh19/facts.yaml) `RH-19`, [3200](../../src/product-catalog/data/dct4/3200-rh30/facts.yaml) `RH-30` |
-| 3 | UPP8M v6.x | R | 3 | 38 | [1680 classic](../../src/product-catalog/data/dct4/1680-classic-rm394/facts.yaml) `RM-394`, [1680 classic](../../src/product-catalog/data/dct4/1680-classic-rm490/facts.yaml) `RM-490`, [7070 Prism](../../src/product-catalog/data/dct4/7070-prism-rh116/facts.yaml) `RH-116` |
-| 4 | TEA5761 / TEA5760 FM receiver | P | 2 | 40 | [7260](../../src/product-catalog/data/dct4/7260-rm17/facts.yaml) `RM-17`, [7360](../../src/product-catalog/data/dct4/7360-rm127/facts.yaml) `RM-127` |
-| 5 | UPP2M v2.x | R | 3 | 43 | [1600](../../src/product-catalog/data/dct4/1600-rh64/facts.yaml) `RH-64`, [1600b](../../src/product-catalog/data/dct4/1600b-rh65/facts.yaml) `RH-65`, [2310](../../src/product-catalog/data/dct4/2310-rm189/facts.yaml) `RM-189` |
-| 6 | monochrome 96 x 68 | P | 4 | 47 | [1110](../../src/product-catalog/data/dct4/1110-rh70/facts.yaml) `RH-70`, [1112](../../src/product-catalog/data/dct4/1112-rh92/facts.yaml) `RH-92`, [1112](../../src/product-catalog/data/dct4/1112-rh93/facts.yaml) `RH-93`, [1202](../../src/product-catalog/data/dct4/1202-rh112/facts.yaml) `RH-112` |
-| 7 | UPP4M v3 | R | 2 | 49 | [6030](../../src/product-catalog/data/dct4/6030-rm74/facts.yaml) `RM-74`, [6030b](../../src/product-catalog/data/dct4/6030b-rm225/facts.yaml) `RM-225` |
-| 8 | driver lcd_twin_uppsuez | P | 4 | 53 | [6060](../../src/product-catalog/data/dct4/6060-rh73/facts.yaml) `RH-73`, [6060](../../src/product-catalog/data/dct4/6060-rh97/facts.yaml) `RH-97`, [6061](../../src/product-catalog/data/dct4/6061-rh74/facts.yaml) `RH-74`, [6061](../../src/product-catalog/data/dct4/6061-rh98/facts.yaml) `RH-98` |
-| 9 | UPP4M v4.3 | R | 3 | 56 | [2610](../../src/product-catalog/data/dct4/2610-rh86/facts.yaml) `RH-86`, [2610](../../src/product-catalog/data/dct4/2610-rh87/facts.yaml) `RH-87`, [2626](../../src/product-catalog/data/dct4/2626-rm291/facts.yaml) `RM-291` |
-| 10 | a TIKU block table, 57 rows | F | 2 | 58 | [6170](../../src/product-catalog/data/dct4/6170-rm85/facts.yaml) `RM-85`, [7270](../../src/product-catalog/data/dct4/7270-rm9/facts.yaml) `RM-9` |
-| 11 | TSC2046 touch controller | P | 2 | 60 | [3108](../../src/product-catalog/data/dct4/3108-rh6/facts.yaml) `RH-6`, [6108](../../src/product-catalog/data/dct4/6108-rh4/facts.yaml) `RH-4` |
-| 12 | BT202 module (BlueCore3 ROM) | P | 1 | 61 | [6021](../../src/product-catalog/data/dct4/6021-rm94/facts.yaml) `RM-94` |
-| 13 | BCM2048 (Bluetooth and FM) | P | 1 | 62 | [2323 classic](../../src/product-catalog/data/dct4/2323-classic-rm543/facts.yaml) `RM-543` |
-| 14 | a second display | P | 4 | 66 | [2660](../../src/product-catalog/data/dct4/2660-rm292/facts.yaml) `RM-292`, [2660](../../src/product-catalog/data/dct4/2660-rm293/facts.yaml) `RM-293`, [2760](../../src/product-catalog/data/dct4/2760-rm259/facts.yaml) `RM-259`, [6101b](../../src/product-catalog/data/dct4/6101b-rm77/facts.yaml) `RM-77` |
-| 15 | STV0975 / STV0976 camera processor | P | 4 | 70 | [2320 classic](../../src/product-catalog/data/dct4/2320-classic-rm515/facts.yaml) `RM-515`, [2600 classic](../../src/product-catalog/data/dct4/2600-classic-rm340/facts.yaml) `RM-340`, [2600 classic](../../src/product-catalog/data/dct4/2600-classic-rm341/facts.yaml) `RM-341`, [2720 fold](../../src/product-catalog/data/dct4/2720-fold-rm519/facts.yaml) `RM-519` |
-| 16 | SMIA and SMOP modules (VS6560, VS6650, VW6558, SMIA65, SMIA95) | P | 4 | 74 | [1680 classic](../../src/product-catalog/data/dct4/1680-classic-rm395/facts.yaml) `RM-395`, [2220 slide](../../src/product-catalog/data/dct4/2220-slide-rm590/facts.yaml) `RM-590`, [2330 classic](../../src/product-catalog/data/dct4/2330-classic-rm512/facts.yaml) `RM-512`, [2760h](../../src/product-catalog/data/dct4/2760h-rm391/facts.yaml) `RM-391` |
-| 17 | S5C7338 camera accelerator | P | 5 | 79 | [2630](../../src/product-catalog/data/dct4/2630-rm298/facts.yaml) `RM-298`, [2630](../../src/product-catalog/data/dct4/2630-rm299/facts.yaml) `RM-299`, [2760](../../src/product-catalog/data/dct4/2760-rm258/facts.yaml) `RM-258`, [6070](../../src/product-catalog/data/dct4/6070-rm166/facts.yaml) `RM-166`, [6070b](../../src/product-catalog/data/dct4/6070b-rm167/facts.yaml) `RM-167` |
-| 18 | BlueCore4 ROM | P | 3 | 82 | [6101](../../src/product-catalog/data/dct4/6101-rm76/facts.yaml) `RM-76`, [6102i](../../src/product-catalog/data/dct4/6102i-rm162/facts.yaml) `RM-162`, [6103](../../src/product-catalog/data/dct4/6103-rm161/facts.yaml) `RM-161` |
-| 19 | the Haze display interface chip | P | 2 | 84 | [2680 slide](../../src/product-catalog/data/dct4/2680-slide-rm392/facts.yaml) `RM-392`, [2680 slide](../../src/product-catalog/data/dct4/2680-slide-rm393/facts.yaml) `RM-393` |
-| 20 | colour 240 x 320 | P | 2 | 86 | [5000](../../src/product-catalog/data/dct4/5000-rm362/facts.yaml) `RM-362`, [7100 Supernova](../../src/product-catalog/data/dct4/7100-supernova-rm438/facts.yaml) `RM-438` |
-| 21 | TIKUEDGE v2.0 | F | 1 | 87 | [6230i](../../src/product-catalog/data/dct4/6230i-rm73/facts.yaml) `RM-73` |
-| 22 | driver lcd_color_siriustwin | P | 1 | 88 | [7200](../../src/product-catalog/data/dct4/7200-rh23/facts.yaml) `RH-23` |
-| 23 | MMC / RS-MMC card | P | 0 | 88 | — |
-| 24 | BT102 module (BlueCore2) | P | 0 | 88 | — |
-| 25 | the fold-out keyboard's flip microcontroller | P | 3 | 91 | [6820](../../src/product-catalog/data/dct4/6820-nhl9/facts.yaml) `NHL-9`, [6820](../../src/product-catalog/data/dct4/6820-rh26/facts.yaml) `RH-26`, [6822](../../src/product-catalog/data/dct4/6822-rm69/facts.yaml) `RM-69` |
-| 26 | HAGAR 5 | P | 2 | 93 | [6800](../../src/product-catalog/data/dct4/6800-nhl6/facts.yaml) `NHL-6`, [6800a](../../src/product-catalog/data/dct4/6800a-nsb9/facts.yaml) `NSB-9` |
-| 27 | HONI56F (Honi) | P | 1 | 94 | [6810](../../src/product-catalog/data/dct4/6810-rm2/facts.yaml) `RM-2` |
-| 28 | monochrome 96 x 65 | P | 0 | 94 | — |
-| 29 | UPP8M v1.x | R | 1 | 95 | [6310i](../../src/product-catalog/data/dct4/6310i-npl1/facts.yaml) `NPL-1` |
-| 30 | driver lcd_fds0242 | P | 2 | 97 | [3510](../../src/product-catalog/data/dct4/3510-nhm8/facts.yaml) `NHM-8`, [6310](../../src/product-catalog/data/dct4/6310-npe4/facts.yaml) `NPE-4` |
-| 31 | driver lcd_sed15b0 | P | 2 | 99 | [6510](../../src/product-catalog/data/dct4/6510-npm9/facts.yaml) `NPM-9`, [6590](../../src/product-catalog/data/dct4/6590-nsm9dx/facts.yaml) `NSM-9DX` |
-| 32 | driver lcd_om6218 | P | 1 | 100 | [1101](../../src/product-catalog/data/dct4/1101-rh75/facts.yaml) `RH-75` |
-| 33 | UPP2M v1.0 | R | 3 | 103 | [1100](../../src/product-catalog/data/dct4/1100-rh18/facts.yaml) `RH-18`, [1100](../../src/product-catalog/data/dct4/1100-rh36/facts.yaml) `RH-36`, [1100](../../src/product-catalog/data/dct4/1100-rh38/facts.yaml) `RH-38` |
-| 34 | TEA5777 AM/FM receiver | P | 2 | 105 | [2300](../../src/product-catalog/data/dct4/2300-rm4/facts.yaml) `RM-4`, [2300](../../src/product-catalog/data/dct4/2300-rm5/facts.yaml) `RM-5` |
-| 35 | monochrome 84 x 48 | P | 1 | 106 | [8910](../../src/product-catalog/data/dct4/8910-nhm4/facts.yaml) `NHM-4` |
-| 36 | driver lcd_om4073 | P | 2 | 108 | [8310](../../src/product-catalog/data/dct4/8310-nhm7/facts.yaml) `NHM-7`, [8390](../../src/product-catalog/data/dct4/8390-nsb8/facts.yaml) `NSB-8` |
-| 37 | driver lcd_pcf8814 | P | 1 | 109 | [3590](../../src/product-catalog/data/dct4/3590-npm8/facts.yaml) `NPM-8` |
-| 38 | raw sensor modules on CCP (TCM8100MD, TCM8002MD, VV6652) | P | 0 | 109 | — |
-| 39 | the SoC's USB function controller (W2FC) | F | 3 | 112 | [6170](../../src/product-catalog/data/dct4/6170-rm47/facts.yaml) `RM-47`, [6170b](../../src/product-catalog/data/dct4/6170b-rm48/facts.yaml) `RM-48`, [7270](../../src/product-catalog/data/dct4/7270-rm8/facts.yaml) `RM-8` |
-| 40 | TJA4 Bluetooth module | P | 2 | 114 | [6230](../../src/product-catalog/data/dct4/6230-rh12/facts.yaml) `RH-12`, [6230b](../../src/product-catalog/data/dct4/6230b-rh28/facts.yaml) `RH-28` |
+| 1 | colour 128 x 160 (132 x 162 glass) | P | 4 | 33 | [1661](../../src/product-catalog/data/dct4/1661-rh121/facts.yaml) `RH-121`, [1662](../../src/product-catalog/data/dct4/1662-rh122/facts.yaml) `RH-122`, [2680 slide](../../src/product-catalog/data/dct4/2680-slide-rm500/facts.yaml) `RM-500`, [5030](../../src/product-catalog/data/dct4/5030-rm524/facts.yaml) `RM-524` |
+| 2 | monochrome 96 x 68 | P | 4 | 37 | [1110](../../src/product-catalog/data/dct4/1110-rh70/facts.yaml) `RH-70`, [1112](../../src/product-catalog/data/dct4/1112-rh92/facts.yaml) `RH-92`, [1112](../../src/product-catalog/data/dct4/1112-rh93/facts.yaml) `RH-93`, [1202](../../src/product-catalog/data/dct4/1202-rh112/facts.yaml) `RH-112` |
+| 3 | UEMC | P | 4 | 41 | [2650](../../src/product-catalog/data/dct4/2650-rh53/facts.yaml) `RH-53`, [2651](../../src/product-catalog/data/dct4/2651-rh54/facts.yaml) `RH-54`, [3100](../../src/product-catalog/data/dct4/3100-rh19/facts.yaml) `RH-19`, [3200](../../src/product-catalog/data/dct4/3200-rh30/facts.yaml) `RH-30` |
+| 4 | UPP8M v6.x | R | 3 | 44 | [1680 classic](../../src/product-catalog/data/dct4/1680-classic-rm394/facts.yaml) `RM-394`, [1680 classic](../../src/product-catalog/data/dct4/1680-classic-rm490/facts.yaml) `RM-490`, [7070 Prism](../../src/product-catalog/data/dct4/7070-prism-rh116/facts.yaml) `RH-116` |
+| 5 | TEA5761 / TEA5760 FM receiver | P | 3 | 47 | [2310](../../src/product-catalog/data/dct4/2310-rm189/facts.yaml) `RM-189`, [7260](../../src/product-catalog/data/dct4/7260-rm17/facts.yaml) `RM-17`, [7360](../../src/product-catalog/data/dct4/7360-rm127/facts.yaml) `RM-127` |
+| 6 | UPP4M v3 | R | 2 | 49 | [6030](../../src/product-catalog/data/dct4/6030-rm74/facts.yaml) `RM-74`, [6030b](../../src/product-catalog/data/dct4/6030b-rm225/facts.yaml) `RM-225` |
+| 7 | driver lcd_twin_uppsuez | P | 4 | 53 | [6060](../../src/product-catalog/data/dct4/6060-rh73/facts.yaml) `RH-73`, [6060](../../src/product-catalog/data/dct4/6060-rh97/facts.yaml) `RH-97`, [6061](../../src/product-catalog/data/dct4/6061-rh74/facts.yaml) `RH-74`, [6061](../../src/product-catalog/data/dct4/6061-rh98/facts.yaml) `RH-98` |
+| 8 | UPP4M v4.3 | R | 3 | 56 | [2610](../../src/product-catalog/data/dct4/2610-rh86/facts.yaml) `RH-86`, [2610](../../src/product-catalog/data/dct4/2610-rh87/facts.yaml) `RH-87`, [2626](../../src/product-catalog/data/dct4/2626-rm291/facts.yaml) `RM-291` |
+| 9 | a TIKU block table, 57 rows | F | 2 | 58 | [6170](../../src/product-catalog/data/dct4/6170-rm85/facts.yaml) `RM-85`, [7270](../../src/product-catalog/data/dct4/7270-rm9/facts.yaml) `RM-9` |
+| 10 | TSC2046 touch controller | P | 2 | 60 | [3108](../../src/product-catalog/data/dct4/3108-rh6/facts.yaml) `RH-6`, [6108](../../src/product-catalog/data/dct4/6108-rh4/facts.yaml) `RH-4` |
+| 11 | BT202 module (BlueCore3 ROM) | P | 1 | 61 | [6021](../../src/product-catalog/data/dct4/6021-rm94/facts.yaml) `RM-94` |
+| 12 | BCM2048 (Bluetooth and FM) | P | 1 | 62 | [2323 classic](../../src/product-catalog/data/dct4/2323-classic-rm543/facts.yaml) `RM-543` |
+| 13 | a second display | P | 4 | 66 | [2660](../../src/product-catalog/data/dct4/2660-rm292/facts.yaml) `RM-292`, [2660](../../src/product-catalog/data/dct4/2660-rm293/facts.yaml) `RM-293`, [2760](../../src/product-catalog/data/dct4/2760-rm259/facts.yaml) `RM-259`, [6101b](../../src/product-catalog/data/dct4/6101b-rm77/facts.yaml) `RM-77` |
+| 14 | STV0975 / STV0976 camera processor | P | 4 | 70 | [2320 classic](../../src/product-catalog/data/dct4/2320-classic-rm515/facts.yaml) `RM-515`, [2600 classic](../../src/product-catalog/data/dct4/2600-classic-rm340/facts.yaml) `RM-340`, [2600 classic](../../src/product-catalog/data/dct4/2600-classic-rm341/facts.yaml) `RM-341`, [2720 fold](../../src/product-catalog/data/dct4/2720-fold-rm519/facts.yaml) `RM-519` |
+| 15 | SMIA and SMOP modules (VS6560, VS6650, VW6558, SMIA65, SMIA95) | P | 4 | 74 | [1680 classic](../../src/product-catalog/data/dct4/1680-classic-rm395/facts.yaml) `RM-395`, [2220 slide](../../src/product-catalog/data/dct4/2220-slide-rm590/facts.yaml) `RM-590`, [2330 classic](../../src/product-catalog/data/dct4/2330-classic-rm512/facts.yaml) `RM-512`, [2760h](../../src/product-catalog/data/dct4/2760h-rm391/facts.yaml) `RM-391` |
+| 16 | S5C7338 camera accelerator | P | 5 | 79 | [2630](../../src/product-catalog/data/dct4/2630-rm298/facts.yaml) `RM-298`, [2630](../../src/product-catalog/data/dct4/2630-rm299/facts.yaml) `RM-299`, [2760](../../src/product-catalog/data/dct4/2760-rm258/facts.yaml) `RM-258`, [6070](../../src/product-catalog/data/dct4/6070-rm166/facts.yaml) `RM-166`, [6070b](../../src/product-catalog/data/dct4/6070b-rm167/facts.yaml) `RM-167` |
+| 17 | BlueCore4 ROM | P | 3 | 82 | [6101](../../src/product-catalog/data/dct4/6101-rm76/facts.yaml) `RM-76`, [6102i](../../src/product-catalog/data/dct4/6102i-rm162/facts.yaml) `RM-162`, [6103](../../src/product-catalog/data/dct4/6103-rm161/facts.yaml) `RM-161` |
+| 18 | the Haze display interface chip | P | 2 | 84 | [2680 slide](../../src/product-catalog/data/dct4/2680-slide-rm392/facts.yaml) `RM-392`, [2680 slide](../../src/product-catalog/data/dct4/2680-slide-rm393/facts.yaml) `RM-393` |
+| 19 | colour 240 x 320 | P | 2 | 86 | [5000](../../src/product-catalog/data/dct4/5000-rm362/facts.yaml) `RM-362`, [7100 Supernova](../../src/product-catalog/data/dct4/7100-supernova-rm438/facts.yaml) `RM-438` |
+| 20 | TIKUEDGE v2.0 | F | 1 | 87 | [6230i](../../src/product-catalog/data/dct4/6230i-rm73/facts.yaml) `RM-73` |
+| 21 | driver lcd_color_siriustwin | P | 1 | 88 | [7200](../../src/product-catalog/data/dct4/7200-rh23/facts.yaml) `RH-23` |
+| 22 | MMC / RS-MMC card | P | 0 | 88 | — |
+| 23 | BT102 module (BlueCore2) | P | 0 | 88 | — |
+| 24 | the fold-out keyboard's flip microcontroller | P | 3 | 91 | [6820](../../src/product-catalog/data/dct4/6820-nhl9/facts.yaml) `NHL-9`, [6820](../../src/product-catalog/data/dct4/6820-rh26/facts.yaml) `RH-26`, [6822](../../src/product-catalog/data/dct4/6822-rm69/facts.yaml) `RM-69` |
+| 25 | HAGAR 5 | P | 2 | 93 | [6800](../../src/product-catalog/data/dct4/6800-nhl6/facts.yaml) `NHL-6`, [6800a](../../src/product-catalog/data/dct4/6800a-nsb9/facts.yaml) `NSB-9` |
+| 26 | HONI56F (Honi) | P | 1 | 94 | [6810](../../src/product-catalog/data/dct4/6810-rm2/facts.yaml) `RM-2` |
+| 27 | monochrome 96 x 65 | P | 0 | 94 | — |
+| 28 | driver lcd_om6218 | P | 4 | 98 | [1100](../../src/product-catalog/data/dct4/1100-rh18/facts.yaml) `RH-18`, [1100](../../src/product-catalog/data/dct4/1100-rh36/facts.yaml) `RH-36`, [1100](../../src/product-catalog/data/dct4/1100-rh38/facts.yaml) `RH-38`, [1101](../../src/product-catalog/data/dct4/1101-rh75/facts.yaml) `RH-75` |
+| 29 | TEA5777 AM/FM receiver | P | 2 | 100 | [2300](../../src/product-catalog/data/dct4/2300-rm4/facts.yaml) `RM-4`, [2300](../../src/product-catalog/data/dct4/2300-rm5/facts.yaml) `RM-5` |
+| 30 | UPP8M v1.x | R | 1 | 101 | [6310i](../../src/product-catalog/data/dct4/6310i-npl1/facts.yaml) `NPL-1` |
+| 31 | driver lcd_fds0242 | P | 2 | 103 | [3510](../../src/product-catalog/data/dct4/3510-nhm8/facts.yaml) `NHM-8`, [6310](../../src/product-catalog/data/dct4/6310-npe4/facts.yaml) `NPE-4` |
+| 32 | driver lcd_sed15b0 | P | 2 | 105 | [6510](../../src/product-catalog/data/dct4/6510-npm9/facts.yaml) `NPM-9`, [6590](../../src/product-catalog/data/dct4/6590-nsm9dx/facts.yaml) `NSM-9DX` |
+| 33 | monochrome 84 x 48 | P | 1 | 106 | [8910](../../src/product-catalog/data/dct4/8910-nhm4/facts.yaml) `NHM-4` |
+| 34 | driver lcd_om4073 | P | 2 | 108 | [8310](../../src/product-catalog/data/dct4/8310-nhm7/facts.yaml) `NHM-7`, [8390](../../src/product-catalog/data/dct4/8390-nsb8/facts.yaml) `NSB-8` |
+| 35 | driver lcd_pcf8814 | P | 1 | 109 | [3590](../../src/product-catalog/data/dct4/3590-npm8/facts.yaml) `NPM-8` |
+| 36 | raw sensor modules on CCP (TCM8100MD, TCM8002MD, VV6652) | P | 0 | 109 | — |
+| 37 | the SoC's USB function controller (W2FC) | F | 3 | 112 | [6170](../../src/product-catalog/data/dct4/6170-rm47/facts.yaml) `RM-47`, [6170b](../../src/product-catalog/data/dct4/6170b-rm48/facts.yaml) `RM-48`, [7270](../../src/product-catalog/data/dct4/7270-rm8/facts.yaml) `RM-8` |
+| 38 | TJA4 Bluetooth module | P | 2 | 114 | [6230](../../src/product-catalog/data/dct4/6230-rh12/facts.yaml) `RH-12`, [6230b](../../src/product-catalog/data/dct4/6230b-rh28/facts.yaml) `RH-28` |
+| 39 | ISP1182 USB device controller | P | 6 | 120 | [3230](../../src/product-catalog/data/dct4/3230-rm51/facts.yaml) `RM-51`, [6260](../../src/product-catalog/data/dct4/6260-rm25/facts.yaml) `RM-25`, [6670](../../src/product-catalog/data/dct4/6670-rh67/facts.yaml) `RH-67`, [6670b](../../src/product-catalog/data/dct4/6670b-rh68/facts.yaml) `RH-68`, [7610](../../src/product-catalog/data/dct4/7610-rh51/facts.yaml) `RH-51`, [7610b](../../src/product-catalog/data/dct4/7610b-rh52/facts.yaml) `RH-52` |
+| 40 | two DSP programs, both with the C-DSP head | F | 1 | 121 | [6111](../../src/product-catalog/data/dct4/6111-rm82/facts.yaml) `RM-82` |
 
-40 of those product types are still unfinished after these steps.
+33 of those product types are still unfinished after these steps.
 
 
 #### `bb5/`
