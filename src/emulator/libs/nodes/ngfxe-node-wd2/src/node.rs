@@ -939,6 +939,14 @@ impl PhoneIo for Wd2Node {
         }
     }
 
+    fn memory_card_changes(&self) -> Option<u64> {
+        self.fab.d.slot.as_deref().map(|s| s.card.changes())
+    }
+
+    fn memory_card(&self) -> Option<ngfxe_card::Image> {
+        self.fab.d.slot.as_deref().map(|s| s.card.image().clone())
+    }
+
     fn sim_card(&self) -> Option<Vec<u8>> {
         self.fab.d.card.as_ref().map(|c| c.backend().kept())
     }

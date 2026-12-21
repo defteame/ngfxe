@@ -291,3 +291,94 @@ fn a_run_lays_a_core_and_its_variant_in_the_boot_slot_and_refuses_in_words() {
         "a signature file given is said unused"
     );
 }
+
+/// A session on `die` on the family's first board: the memory card `card` in its slot where given, and `restore` its
+/// `--snapshot-in` (`start.snap`) where given.
+fn session_on(die: &[u8], card: Option<&[u8]>, restore: Option<&[u8]>) -> Result<crate::Session, OpenError> {
+    use ngfxe_emu_proto::common::{HostPath, MediaSlot};
+    use ngfxe_emu_proto::options::{ImageSource, SessionOptions};
+    let mut o = SessionOptions::default();
+    o.media.image = Some(ImageSource::Flash(HostPath(String::from("final.nor"))));
+    o.board.id = Some(String::from(first_board().id));
+    o.outputs.quiet = true;
+    o.run.interactive = true;
+    let mut inputs = crate::SessionInputs {
+        image: Some(Ok(die.to_vec())),
+        ..crate::SessionInputs::default()
+    };
+    if let Some(c) = card {
+        inputs.media.push((MediaSlot(String::from("wd2.mmc")), Ok(c.to_vec())));
+    }
+    if let Some(s) = restore {
+        o.snapshots.restore = Some(HostPath(String::from("start.snap")));
+        inputs.restore = Some(Ok(s.to_vec()));
+    }
+    crate::Session::open(o, inputs)
+}
+
+/// The session's lines since its last drain.
+fn lines_of(s: &mut crate::Session) -> Vec<String> {
+    let mut ev = Vec::new();
+    s.drain_events(&mut ev);
+    ev.iter().flat_map(|e| e.lines()).map(|l| l.text.clone()).collect()
+}
+
+/// A snapshot taken with a memory card in its slot is that card's: a session opened with the card restores it, at its
+/// open and by the command, and one with none refuses it in words. The node tells the session its card
+/// (`PhoneIo::memory_card_changes`, `PhoneIo::memory_card`), as TIKU's does.
+#[test]
+fn a_snapshot_taken_with_a_card_in_opens_again_with_the_card_alone() {
+    use ngfxe_emu_proto::api::{Command, Event};
+    let (c, v) = pair(0x7D15);
+    let named = named("core.c1", &c.file, Some(("v.26", &v.file)), Some(first_board().id)).unwrap();
+    let die = named.media.media[0].bytes.to_vec();
+    let card = ngfxe_card::Image::blank(ngfxe_card::SECTORS_32_MB).unwrap();
+    let mut s = session_on(&die, Some(&card.to_file()), None).unwrap_or_else(|e| panic!("{:?}", e.lines));
+    let _ = s.run(crate::GuestDuration::Steps(1_000));
+    s.command(Command::SaveSnapshot);
+    let mut ev = Vec::new();
+    s.drain_events(&mut ev);
+    let snap = ev
+        .into_iter()
+        .find_map(|e| match e {
+            Event::Snapshot(t) => Some(t.bytes),
+            _ => None,
+        })
+        .expect("a snapshot");
+    // the card in again: restored at the open, and by the command
+    let mut again = session_on(&die, Some(&card.to_file()), Some(&snap)).unwrap_or_else(|e| panic!("{:?}", e.lines));
+    assert_eq!(again.steps(), s.steps(), "restored");
+    assert_eq!(s.memory_card_changes(), Some(0), "the card in its slot, unwritten");
+    assert!(s.memory_card() == Some(card.clone()), "the card as it was laid");
+    assert!(
+        again.memory_card_changes().is_some(),
+        "the card in the restored phone's slot"
+    );
+    assert!(
+        again.memory_card() == Some(card.clone()),
+        "the card as the snapshot holds it"
+    );
+    let _ = lines_of(&mut again);
+    again.command(Command::LoadSnapshot(snap.clone()));
+    let said = lines_of(&mut again);
+    assert!(!said.iter().any(|l| l.starts_with("refusing snapshot")), "{said:#?}");
+    // none in: refused, at the open and by the command
+    let e = session_on(&die, None, Some(&snap)).err().expect("refused");
+    assert_eq!(
+        (e.exit, e.lines.first().map(String::as_str)),
+        (
+            ExitKind::SnapshotRefused,
+            Some("refusing snapshot: start.snap was taken with a memory card in the phone, and none is in now")
+        )
+    );
+    let mut bare = session_on(&die, None, None).unwrap_or_else(|e| panic!("{:?}", e.lines));
+    let _ = lines_of(&mut bare);
+    bare.command(Command::LoadSnapshot(snap));
+    let said = lines_of(&mut bare);
+    assert!(
+        said.iter()
+            .any(|l| l
+                == "refusing snapshot: the snapshot was taken with a memory card in the phone, and none is in now"),
+        "{said:#?}"
+    );
+}
