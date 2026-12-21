@@ -14,14 +14,14 @@
 //!   `COMMON_MESSAGE 0xF0/0x01` with the id echoed; a resource nobody serves is ACKed, then silent; with an explicit
 //!   receiver object it gets `0xF0/0x14` status 0x01.
 //!
-//! The 2300 08.11 answers gnokii's IMEI and version requests one at a time, and its own link layer stalls when they
-//! come together as gnokii sends them, so it checks both ways ([`TWO_AT_ONCE_STALL`]). It has no answer longer than
-//! one frame, so its Levels 0–1 go without the segmentation check ([`NO_LONG_ANSWER`]), and no SMS folders, so its
-//! sms check is that the folder list is ACKed, then left unanswered ([`NO_SMS_FOLDERS`]). Now and then it restarts at
-//! Gammu's SIM-lock request, and then the trial asks for the model alone ([`LOCK_READ_RESTART`]). The 1600 07.02 has
-//! no answer longer than one frame either, and serves resource 0x14 but refuses its folder list as a message it does
-//! not know, so its sms check is that refusal ([`SMS_FOLDER_LIST_REFUSED`]). The 1100 08.11 goes as the 2300 does in
-//! the first three: two requests together stall, no long answer, no SMS folders.
+//! The 2300 08.11 answers gnokii's IMEI and version requests one at a time, and its own link layer may stall when they
+//! come together as gnokii sends them, so it checks both ways ([`TWO_AT_ONCE_STALL`]). It has no answer longer than one
+//! frame, so its Levels 0–1 go without the segmentation check ([`NO_LONG_ANSWER`]), and no SMS folders, so its sms
+//! check is that the folder list is ACKed, then left unanswered ([`NO_SMS_FOLDERS`]). Now and then it restarts at
+//! Gammu's SIM-lock request, and then the trial asks for the model alone ([`LOCK_READ_RESTART`]). The 1600 07.02 has no
+//! answer longer than one frame either, and serves resource 0x14 but refuses its folder list as a message it does not
+//! know, so its sms check is that refusal ([`SMS_FOLDER_LIST_REFUSED`]). The 1100 08.11 goes as the 2300 does in the
+//! first three: two requests together may stall, no long answer, no SMS folders.
 //!
 //! Each build is an ignored trial (the `default` tier); the phone is `ngfxe run` (`src/hostlink.rs`).
 //! `NGFXE_LINK_EXE` drives another `ngfxe` binary; `NGFXE_LINK_BUILDS` narrows the builds; `NGFXE_LINK_KEEP` keeps
@@ -54,10 +54,11 @@ const GNOKII_IMEI: &[u8] = &[0x00, 0x01, 0x00, 0x00, 0x41];
 const GNOKII_VERSION: &[u8] = &[0x00, 0x01, 0x00, 0x07, 0x01, 0x00];
 /// The SMS folder list, the first request of gnokii's `--getsms`.
 const GNOKII_FOLDERS: &[u8] = &[0x00, 0x01, 0x00, 0x12, 0x00, 0x00];
-/// The builds whose FBUS link stalls when gnokii's IMEI and version requests come together, as gnokii sends them.
-/// They are checked one at a time, and the two together are checked to stall. The 2300 08.11, read from a lockstep
-/// trace of the two requests at rest and its link layer's code \[C:run\]; that a real 2300 stalls the same way is
-/// inferred, as none was tried:
+/// The builds whose FBUS link may stall when gnokii's IMEI and version requests come together, as gnokii sends them:
+/// the outcome depends on where the pair lands. They are checked one at a time, and the two together either stall or
+/// are both answered with the right product and revision ([`TOGETHER`]); a note says which. The 2300 08.11's stall,
+/// read from a lockstep trace of the two requests at rest and its link layer's code \[C:run\]; that a real 2300 stalls
+/// the same way is inferred, as none was tried:
 ///
 /// 1. the IMEI request's ACK goes out at once (the ACK builder, `0x010EA120`);
 /// 2. the IMEI answer joins the link's one list of frames to send; the sender (`0x010E9D74`) sends the list's head,
@@ -74,7 +75,18 @@ const GNOKII_FOLDERS: &[u8] = &[0x00, 0x01, 0x00, 0x12, 0x00, 0x00];
 /// The 3100 answers both. Nothing in the UART decides it: the version request ends about 38,000 steps before the
 /// answer's last word is written. The 1100 08.11 answers each alone and stalls on the two together as well \[C:run\];
 /// its link layer was not traced.
+///
+/// Where the pair lands decides it. The two requests reach the phone at one step, which the host's timing sets, and the
+/// IMEI request is ACKed 104,000 steps later. Where the IMEI answer goes out 78,000 steps after that, the version
+/// request's ACK queues behind it and the link stalls, as above; where the firmware is busy then, it ACKs the version
+/// request 26,000 steps after the first ACK and answers both. The 2300 alone, ten rounds of four runs at once, both
+/// answered: on its die with Auto-update On, 2 times in 10 with the power key's release event and 2 in 10 without it;
+/// on its die from before Auto-update On, 1 in 10 with the event and 2 in 10 without; one run at a time, 1 in 8
+/// \[C:run\].
 const TWO_AT_ONCE_STALL: &[&str] = &["rm4-v0811", "rh18-v0811"];
+/// The check of gnokii's two requests together on a build of [`TWO_AT_ONCE_STALL`]: either outcome passes, both
+/// answered only with the build's product and revision.
+const TOGETHER: &str = "gnokii identify, both requests together: a stall, or both answered";
 /// The builds with no answer longer than one frame, whose Levels 0–1 go without the segmentation probe. The 2300 08.11
 /// has no server for resource 0x14 (SMS folders and files): the SMS folder list the probe asks for is ACKed and never
 /// answered, as a resource nobody serves is, 18 times over 2,750 s of guest time \[C:run\]. Its product has no files,
@@ -300,13 +312,17 @@ fn run_build(b: &Build, exe: &Exe, die: &Path, work: &Path) -> Result<Report, St
         match session(&port, Dialect::Gnokii, |l| {
             seq::gnokii_identify(l, Duration::from_secs(120))
         }) {
-            Ok(n) if TWO_AT_ONCE_STALL.contains(&b.name.as_str()) => res.check(
-                "gnokii identify, both requests together: the link stalls",
-                false,
-                &format!("both answered: {} {}", n.product, n.revision),
-            ),
+            Ok(n) if TWO_AT_ONCE_STALL.contains(&b.name.as_str()) => {
+                res.check(
+                    TOGETHER,
+                    names(&n.product, product) && hostlink::version_of(&n.revision) == Some(mcu),
+                    &format!("both answered: {} {} (want {product} {shown})", n.product, n.revision),
+                );
+                res.notes.push(String::from("gnokii_together: both answered"));
+            }
             Err(Error::NoAnswer(e)) if TWO_AT_ONCE_STALL.contains(&b.name.as_str()) => {
-                res.check("gnokii identify, both requests together: the link stalls", true, &e);
+                res.check(TOGETHER, true, &e);
+                res.notes.push(String::from("gnokii_together: the link stalled"));
             }
             Ok(n) => {
                 res.check(
