@@ -3077,6 +3077,7 @@ dependencies = [
  "ngfxe-ip-upp",
  "ngfxe-isa-arm",
  "ngfxe-isa-c55x",
+ "ngfxe-links",
  "ngfxe-part-display",
  "ngfxe-subsys-lead3",
 ]

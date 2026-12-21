@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 [package]
 name = "ngfxe-emu-testkit"
-description = "The emulator's test support: the toy phone node (a node crate template), the run-ahead node, and trial programs made in code"
+description = "The emulator's test support: the toy phone node (a node crate template), the run-ahead node, the 9500-shaped toy pair, and trial programs made in code"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -32,6 +32,8 @@ ngfxe-ip-upp = { workspace = true }
 # the fast shape's MCU program costed by the ARM9TDMI's table (`run_ahead::mcu_wake`)
 ngfxe-isa-arm = { workspace = true }
 ngfxe-isa-c55x = { workspace = true }
+# the 9500-shaped pair (`pair`): the nets that cross between its two nodes
+ngfxe-links = { workspace = true }
 
 [dev-dependencies]
 # a registered board's descriptor, for the toy builder's test

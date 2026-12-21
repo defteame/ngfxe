@@ -7,8 +7,9 @@
 //! **The bounds.** A node's *earliest send* is the earliest time it can send anything: its time while an agent runs;
 //! with every agent gated, its next due time ([`Node::next_due`]); the next item due to it; and another node's earliest
 //! send plus the least latency from that node to it, as a send can wake it. It is never before the node's own time,
-//! nor, for the step node, before its next step's top, where what it sends now is stamped. An item sent at `t` arrives
-//! at `t` plus its link's latency or later, so:
+//! nor, for the step node, before its next step's top, where what it sends now is stamped; for the step node asleep,
+//! its next due time is rounded up to a step's end, where its device phase may send. An item sent at `t` arrives at `t`
+//! plus its link's latency or later, so:
 //!
 //! - the step node runs every step whose top is before the earliest time anything another node sends can arrive (its
 //!   *window*), and hands off at the first top at or after the next item due to it, which is delivered there;
@@ -218,10 +219,12 @@ impl<N: StepNode> Machine<N> {
         let tps = self.tps();
         let c = self.nodes[0].clock();
         // the step node stamps what it sends at its tops, the next a step on; asleep, nothing runs in it before its
-        // next due time or the next cadence (an input) wakes it
+        // next due time or the next cadence (an input) wakes it, and its devices may send in the device phase at the
+        // first step's end at or after that time
         let next_top = c.now.saturating_add(tps);
         let own0 = if self.step_node_asleep() {
-            self.nodes[0].next_due().min(target).max(c.now).saturating_add(tps)
+            let q = self.nodes[0].next_due().min(target);
+            Time(q.0.div_ceil(tps).saturating_mul(tps)).max(next_top)
         } else {
             next_top
         };

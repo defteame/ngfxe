@@ -914,7 +914,7 @@ fn selects(args: &[&str], name: &str) -> bool {
 /// The test targets with ignored tests no step runs (all of them, or some legs: a target a step names may be here for
 /// its other legs), each run by hand, with why: (`package/test target`, reason). `check-scopes` holds every other
 /// ignored test of the workspace to a row that runs it ([`covers`]), and each row here to such a target.
-pub(crate) const ON_DEMAND: [(&str, &str); 10] = [
+pub(crate) const ON_DEMAND: [(&str, &str); 11] = [
     ("ngfxe-args/flags", "a generator: writes the command line's flag map"),
     (
         "ngfxe-fuzz/fuzz_targets",
@@ -942,6 +942,10 @@ pub(crate) const ON_DEMAND: [(&str, &str); 10] = [
         "ngfxe-um/fixed_same",
         "the noise's radius for all 2^32 words: minutes on every processor of a large machine; the fast tier runs those \
          where the radius steps, those near a power of two, and a stride",
+    ),
+    (
+        "ngfxe-emu-machine/pair",
+        "a measurement: what a hand-off between two nodes costs this host, run in release, alone",
     ),
     (
         "ngfxe-fw-facade/wd2",
