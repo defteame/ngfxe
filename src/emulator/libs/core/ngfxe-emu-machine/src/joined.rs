@@ -23,8 +23,9 @@
 //! **Sends and deliveries.** The step node's sends are taken at every top and stamped with its time there: what a step
 //! sends leaves at the step's end, at most a step late, as item 16b's device accesses are; its batches end at a step
 //! that sent ([`StepNode::run_plain`]). What is due to it is delivered at the first top at or after the due time, as a
-//! cadence's input is: its quiet window ends and the next step is general. A node beside it returns at each send, so
-//! its sends carry their own times.
+//! cadence's input is: its quiet window ends and the next step is general, and what a delivery makes it send at once
+//! leaves at the next top. A node beside it returns at each send, so its sends carry their own times, and what a
+//! delivery makes it send at once (a flow-control line the delivery moved) leaves at the delivery's time.
 //!
 //! **Sync points.** Before every cadence, every node beside the step node is brought to the step node's time, so the
 //! runner sees all of them at one time; so is each at every stop of [`Machine::run`] but a node's halt. The sync points
@@ -301,8 +302,9 @@ impl<N: StepNode> Machine<N> {
         }
     }
 
-    /// Runs node `i` to `h`: each item due to it delivered at its time, before it runs on; its sends stamped with its
-    /// time when it returns. `Some(whether it moved)`, or `None` when it stopped or a link refused (latched).
+    /// Runs node `i` to `h`: each item due to it delivered at its time, before it runs on, and what the delivery made
+    /// it send at once stamped with that time; its other sends stamped with its time when it returns. `Some(whether it
+    /// moved)`, or `None` when it stopped or a link refused (latched).
     fn run_beside<R: Runner<N> + ?Sized>(&mut self, runner: &mut R, i: usize, h: Time) -> Option<bool> {
         let id = NodeId(i as u8);
         let (mut moved, mut stuck) = (false, 0);
@@ -317,22 +319,17 @@ impl<N: StepNode> Machine<N> {
                 self.nodes[i].deliver(port, item);
             }
             self.stats.link_deliveries += got as u64;
+            let answered = if got > 0 { self.send_beside(i, t)? } else { 0 };
             if t >= h {
                 return Some(moved || got > 0);
             }
+            let Some(j) = self.joined.as_deref_mut() else {
+                return Some(moved);
+            };
             let exit = (j.run_to)(&mut self.nodes[i], h.min(j.links.next_due(id)));
             let t2 = (j.now)(&self.nodes[i]);
-            self.nodes[i].take_sends(&mut j.sends);
-            let sent = j.sends.len();
-            for (port, item) in j.sends.drain(..) {
-                if let Err(f) = j.links.send(id, port, t2, item) {
-                    j.fault.get_or_insert(f);
-                    self.window = 0;
-                    return None;
-                }
-            }
+            let sent = answered + self.send_beside(i, t2)?;
             self.stats.beside_runs += 1;
-            self.stats.link_sends += sent as u64;
             self.drain_diags(i, runner);
             let progressed = t2 > t || sent > 0 || got > 0;
             moved |= progressed;
@@ -346,6 +343,29 @@ impl<N: StepNode> Machine<N> {
                 stop => return self.latch_halt(id, stop),
             }
         }
+    }
+
+    /// Node `i`'s sends, stamped `at`: how many, or `None` when a link refused one (latched for the next top).
+    fn send_beside(&mut self, i: usize, at: Time) -> Option<usize> {
+        let Some(j) = self.joined.as_deref_mut() else {
+            return Some(0);
+        };
+        self.nodes[i].take_sends(&mut j.sends);
+        let sent = j.sends.len();
+        let mut refused = None;
+        for (port, item) in j.sends.drain(..) {
+            if let Err(f) = j.links.send(NodeId(i as u8), port, at, item) {
+                refused = Some(f);
+                break;
+            }
+        }
+        if let Some(f) = refused {
+            j.fault.get_or_insert(f);
+            self.window = 0;
+            return None;
+        }
+        self.stats.link_sends += sent as u64;
+        Some(sent)
     }
 
     /// Latches a node's stop for the next top.

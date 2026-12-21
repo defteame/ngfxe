@@ -301,6 +301,9 @@ struct Ape {
     sends: Vec<(PortId, LinkItem)>,
     /// A breakpoint: it stops once when its time reaches this; not state.
     stop_at: u64,
+    /// Whether it raises a level at once on each character it is given, as a receiver's flow-control line moves; not
+    /// state.
+    ack: bool,
     info: [AgentInfo; 1],
 }
 
@@ -316,6 +319,7 @@ impl Ape {
             got: Vec::new(),
             sends: Vec::new(),
             stop_at: u64::MAX,
+            ack: false,
             info: [AgentInfo {
                 id: AgentId(0),
                 master: MasterId(1),
@@ -524,10 +528,13 @@ impl Node for Toy {
             }
             Toy::Ape(a) => {
                 a.got.push((Time(a.now), port, item));
-                if let LinkItem::Char { data, .. } = item
-                    && data < LAST
-                {
-                    a.answers.push((a.now + a.delay, data + 0x100));
+                if let LinkItem::Char { data, .. } = item {
+                    if a.ack {
+                        a.sends.push((PORT, LinkItem::Level(true)));
+                    }
+                    if data < LAST {
+                        a.answers.push((a.now + a.delay, data + 0x100));
+                    }
                 }
                 a.sync();
             }
@@ -694,6 +701,35 @@ fn a_character_crosses_at_its_exact_time() {
     // the fourth, sent at step 196's top, is in flight at step 200 (it arrives at 18,730)
     assert_eq!(m.stats().link_sends, 7);
     assert_eq!(m.stats().link_deliveries, 6);
+}
+
+/// What a delivery makes the node beside the step node send at once leaves at the delivery's time: the level it
+/// raises on each character it is given reaches the step node at the first top at or after that time plus the latency,
+/// though the node runs on to its answer, thousands of ticks later, before it returns.
+#[test]
+fn a_send_at_a_delivery_leaves_at_its_time() {
+    let mut ape = Ape::new(0, 3_000);
+    ape.ack = true;
+    let mut m = joined(Cmt::new(&[10, 300], 5, false), ape);
+    let mut w = Watch::default();
+    assert_eq!(m.run(&mut w, 600), RunStop::Reached);
+    let (cmt, ape) = logs(&m);
+    let chars: Vec<Time> = ape
+        .iter()
+        .filter(|e| matches!(e.2, LinkItem::Char { .. }))
+        .map(|e| e.0)
+        .collect();
+    let levels: Vec<Time> = cmt
+        .iter()
+        .filter(|e| e.2 == LinkItem::Level(true))
+        .map(|e| e.0)
+        .collect();
+    assert!(chars.len() >= 3, "{ape:?}");
+    let want: Vec<Time> = chars
+        .iter()
+        .map(|t| Time((t.0 + LATENCY).div_ceil(TPS) * TPS))
+        .collect();
+    assert_eq!(levels, want, "the step node got: {cmt:?}");
 }
 
 /// The same run in one call, a step at a time, in random slices with the run's end set (as the session runs), and as

@@ -341,7 +341,9 @@ pub trait Node {
     /// An item arriving at `port` at the node's time: the machine calls it once the node's time has reached the item's
     /// due time and before the node runs on; items due at one time come in the order they were sent. The node acts on
     /// it at once (a character into a receive buffer, a level onto an input net), and anything due from it goes into
-    /// [`Node::next_due`]. Ignored by default (a node with no ports).
+    /// [`Node::next_due`]. What it sends at once (a flow-control line the character moved) the machine takes after the
+    /// deliveries: a node beside the step node sends it at the delivery's time, the step node at its next step's top,
+    /// as what a step sends. Ignored by default (a node with no ports).
     fn deliver(&mut self, port: PortId, item: LinkItem) {
         let _ = (port, item);
     }
