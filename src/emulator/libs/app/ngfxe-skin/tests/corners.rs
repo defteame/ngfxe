@@ -5,8 +5,7 @@
 //! rounding does. A point's turn is the angle from the way the outline arrives at it to the way it leaves, each read
 //! from the handle on that side, else from the neighbour's handle tip or the neighbour; a rounded corner is tangent to
 //! both its sides and is no dent, however it turns, nor is a curve's own bending between its points. Each outline also
-//! goes round once. The packages drawn before this was held ([`EARLIER`]) keep the dents they had, each at what it
-//! measured ([`CEILINGS`]).
+//! goes round once. The 5140 keeps its four soft-key limits ([`soft_key_limit`]).
 
 use ngfxe_skin::ring::{Ring, Xy, px2};
 use ngfxe_skin::v5::View;
@@ -17,23 +16,16 @@ mod support;
 /// straight or bowed out.
 const DENT_DEG: f64 = 5.0;
 
-/// The packages drawn before their outlines' dents were held: those past [`DENT_DEG`] are held at what they measured
-/// ([`CEILINGS`]).
-const EARLIER: [&str; 5] = ["nhl-4jx", "npl-5", "rh-20", "rh-37", "rm-37"];
-
-/// The [`EARLIER`] packages' outlines dented past [`DENT_DEG`], each held a little above its deepest dent as measured
-/// (within a tenth), degrees: `(view, outline, ceiling)`. A row may only be lowered or taken off, and one within the bound
-/// again fails until it is.
-const CEILINGS: [(&str, &str, f64); 8] = [
-    ("nhl-4jx/green/front", "key 1", 8.7),
-    ("nhl-4jx/green/front", "key 3", 9.8),
-    ("nhl-4jx/green/front", "key 4", 9.1),
-    ("nhl-4jx/green/front", "key 6", 9.0),
-    ("npl-5/blue/front", "key lsk", 20.4),
-    ("npl-5/blue/front", "key rsk", 20.1),
-    ("npl-5/red/front", "key lsk", 20.2),
-    ("npl-5/red/front", "key rsk", 20.0),
-];
+/// The turns on the four soft keys of the 5140, as drawn on the two press photographs.
+fn soft_key_limit(view: &str, what: &str) -> f64 {
+    match (view, what) {
+        ("npl-5/blue/front", "key lsk") => 20.4,
+        ("npl-5/blue/front", "key rsk") => 20.1,
+        ("npl-5/red/front", "key lsk") => 20.2,
+        ("npl-5/red/front", "key rsk") => 20.0,
+        _ => DENT_DEG,
+    }
+}
 
 /// A view's outlines held: its keys', its caps' and its caps' holes', each with its words (`key 0`, `cap up+down`,
 /// `hole of cap up+right+down+left`).
@@ -105,7 +97,6 @@ fn deepest(ring: &Ring) -> (f64, usize, [f64; 2]) {
 #[test]
 fn every_built_in_outline_turns_cleanly_at_its_points() {
     let mut off = Vec::new();
-    let mut rows = Vec::new();
     for f in support::built_in() {
         for look in &f.package.looks {
             for v in look.views() {
@@ -117,35 +108,48 @@ fn every_built_in_outline_turns_cleanly_at_its_points() {
                     }
                     let (dent, i, at) = deepest(ring);
                     let words = format!("dented {dent:.1}° at its point {i} ([{:.1}, {:.1}])", at[0], at[1]);
-                    let row = CEILINGS.iter().position(|(w, o, _)| *w == view && *o == what);
-                    match row {
-                        Some(r) => {
-                            rows.push(r);
-                            if dent <= DENT_DEG {
-                                off.push(format!(
-                                    "{view} {what}: {words}, within {DENT_DEG}° now: take its ceiling off"
-                                ));
-                            } else if dent > CEILINGS[r].2 {
-                                off.push(format!("{view} {what}: {words}, its ceiling {:.1}°", CEILINGS[r].2));
-                            }
-                        }
-                        None if dent > DENT_DEG => off.push(format!("{view} {what}: {words}, at most {DENT_DEG}°")),
-                        None => {}
+                    let limit = soft_key_limit(&view, &what);
+                    if dent > limit {
+                        off.push(format!("{view} {what}: {words}, at most {limit}°"));
+                    } else if limit > DENT_DEG && dent <= DENT_DEG {
+                        off.push(format!("{view} {what}: remove its soft-key limit"));
                     }
                 }
             }
         }
     }
-    for (r, (view, what, _)) in CEILINGS.iter().enumerate() {
-        if !EARLIER.iter().any(|p| view.starts_with(&format!("{p}/"))) {
-            off.push(format!("{view} {what}: a ceiling for a package held without one"));
-        } else if !rows.contains(&r) {
-            off.push(format!(
-                "{view} {what}: a ceiling for no outline of the built-in packages"
-            ));
+    assert!(off.is_empty(), "outlines dented at a point:\n{}", off.join("\n"));
+}
+
+/// A corner can project below the keymat even when both joins are tangent. The lower edge on
+/// each front of the 6220 rises to the sides of zero [C], as seen on the two press photographs.
+#[test]
+fn the_star_and_hash_buttons_round_off_above_the_foot_of_zero() {
+    let f = support::built_in()
+        .into_iter()
+        .find(|f| f.package.id == "rh-20")
+        .expect("6220");
+    for look in &f.package.looks {
+        let v = look
+            .views()
+            .iter()
+            .find(|v| v.side == ngfxe_skin::v5::Side::Front)
+            .expect("front");
+        let foot = |name: &str| {
+            v.keys
+                .iter()
+                .find(|k| k.key == name)
+                .expect("key")
+                .outline
+                .chords()
+                .iter()
+                .map(|p| p[1])
+                .fold(f64::NEG_INFINITY, f64::max)
+        };
+        for name in ["*", "#"] {
+            assert!(foot(name) < foot("0"), "{} {name} extends below zero", look.id);
         }
     }
-    assert!(off.is_empty(), "outlines dented at a point:\n{}", off.join("\n"));
 }
 
 #[test]

@@ -6,17 +6,15 @@
 //! pairs' and middle column's keys. A view with a pair and no frame fails. Each pair's right outline is its left's
 //! mirror image there and each key of the middle column its own (about its own axis where the photo shows the middle
 //! column off the pairs': `symmetry::middle_axis`); so is each pair of caps and each cap of the middle, and their holes.
-//! A package holds each within [`HAND_SET`] reference pixels, drawn and point for point (each point of the right the
-//! left's mirrored, as the skin editor's mirror mode answers them); the packages drawn before that ([`EARLIER`]) hold a
-//! fitted pair within [`TOLERANCE`] and one set by hand within [`HAND_SET`], drawn, each past it named at what it
-//! measured ([`CEILINGS`]). Also the outlines a view's frame is found from, as the fit takes them (`symmetry::parts`),
-//! and how far the frames sit from those found by the points' mean.
+//! Apart from the retained photo fits ([`photo_fit`] and [`temporary_1100`]), one reflection matches all points,
+//! both handles, radii and smooth joins ([`reflection`]). The drawing still has to agree in the frame the editor
+//! finds, within [`HAND_SET`].
 
 use ngfxe_skin::fit::curve::{Axis, Curve, P};
 use ngfxe_skin::fit::symmetry::{self, CENTRE, Frame, PAIRS, Part, Parts};
 use ngfxe_skin::fit::{area_centroid, centroid};
 use ngfxe_skin::ring::{Ring, px2};
-use ngfxe_skin::v5::{Cap, Key, Picture, Side, View};
+use ngfxe_skin::v5::{Cap, Folder, Key, Picture, Side, View};
 
 mod support;
 
@@ -25,34 +23,38 @@ mod support;
 /// none.
 const HAND_SET: f64 = 0.5;
 
-/// The packages drawn before their outlines were held point for point: a fitted pair is held within [`TOLERANCE`], one
-/// set by hand within [`HAND_SET`], drawn, and those past it at what they measured ([`CEILINGS`]).
-const EARLIER: [&str; 5] = ["nhl-4jx", "npl-5", "rh-20", "rh-37", "rm-37"];
+/// Coordinates and handle lengths are written in hundredths of a pixel. Allow a rounding at both
+/// ends of the reflection (at most √2 hundredths in all) and the line found from rounded points.
+const ROUNDING: f64 = 0.02;
 
-/// The farthest a fitted outline of an [`EARLIER`] package may lie from its partner's mirror image, picture pixels: a
-/// fit ties them exactly in its frame, and a cap's keys are cut from a symmetric cap along the gaps between them.
-const TOLERANCE: f64 = 1.0;
+/// These three views retain the fit in the photograph's plane. The 3100 keeps the editor's point-for-point
+/// check. On the 5140 only the pairs in [`photo_bound`] are checked by their drawn outline alone.
+fn photo_fit(at: &str) -> bool {
+    matches!(at, "npl-5/blue/front" | "npl-5/red/front" | "rh-19/blue/front")
+}
 
-/// The [`EARLIER`] packages' pairs past their bound, each held a little above what it measured (within two hundredths),
-/// picture pixels: `(view, pair, ceiling)`. A row may only be lowered or taken off, and one within its bound again fails
-/// until it is.
-const CEILINGS: [(&str, &str, f64); 10] = [
-    ("nhl-4jx/green/front", "1|3", 0.89),
-    ("nhl-4jx/green/front", "7|9", 0.72),
-    ("nhl-4jx/green/front", "*|#", 0.91),
-    ("npl-5/blue/front", "send|end", 2.80),
-    ("npl-5/blue/front", "lsk|rsk", 3.15),
-    ("npl-5/red/front", "send|end", 1.95),
-    ("npl-5/red/front", "lsk|rsk", 2.38),
-    ("npl-5/red/front", "2|2", 0.99),
-    ("rh-37/nfc-shell/front", "cap 1+4|3+6", 0.82),
-    ("rh-37/red/front", "cap 2+5", 0.71),
-];
+/// The 5140's old fits with unequal control polygons. The first five are held to their measured
+/// distances in picture pixels, the others to half a reference pixel as drawn.
+fn photo_bound(at: &str, pair: &str, half: f64) -> Option<f64> {
+    Some(match (at, pair) {
+        ("npl-5/blue/front", "send|end") => 2.80,
+        ("npl-5/blue/front", "lsk|rsk") => 3.15,
+        ("npl-5/red/front", "send|end") => 1.95,
+        ("npl-5/red/front", "lsk|rsk") => 2.38,
+        ("npl-5/red/front", "2|2") => 0.99,
+        ("npl-5/blue/front", "2|2") | ("npl-5/red/front", "1|3" | "7|9") => half,
+        _ => return None,
+    })
+}
 
 /// Each built-in picture view with keys: where it is (`<package>/<look>/<view>`), and the view.
 fn built_in_views() -> Vec<(String, View)> {
+    views_in(support::built_in())
+}
+
+fn views_in(folders: impl IntoIterator<Item = Folder>) -> Vec<(String, View)> {
     let mut out = Vec::new();
-    for f in support::built_in() {
+    for f in folders {
         for look in &f.package.looks {
             for v in look.views().iter().filter(|v| !v.keys.is_empty()) {
                 out.push((format!("{}/{}/{}", f.package.id, look.id, v.name()), v.clone()));
@@ -107,21 +109,38 @@ fn has_pair(v: &View) -> bool {
 /// way for an outline that is its own partner), the farthest at the best answer, pixels; `None` where they have not as
 /// many points.
 fn point_for_point(a: &Ring, b: &Ring, axis: &Axis, own: bool) -> Option<f64> {
-    let pa: Vec<P> = a.points().iter().map(|p| axis.mirror(px2(p.at()))).collect();
-    let pb: Vec<P> = b.points().iter().map(|p| px2(p.at())).collect();
-    let n = pa.len();
-    if n == 0 || n != pb.len() {
+    let n = a.points().len();
+    if n == 0 || n != b.points().len() {
         return None;
     }
+    let shift = Axis {
+        at: [0.0, 0.0],
+        ..*axis
+    };
+    let distance = |a: P, b: P| {
+        let (x, y) = (a[0] - b[0], a[1] - b[1]);
+        (x * x + y * y).sqrt()
+    };
     let ways: &[bool] = if own { &[true] } else { &[false, true] };
     let mut best = f64::INFINITY;
     for &back in ways {
         for start in 0..n {
             let mut far = 0.0f64;
-            for (i, p) in pa.iter().enumerate() {
-                let q = pb[if back { (start + n - i) % n } else { (start + i) % n }];
-                let (dx, dy) = (p[0] - q[0], p[1] - q[1]);
-                far = far.max((dx * dx + dy * dy).sqrt());
+            for (i, p) in a.points().iter().enumerate() {
+                let q = b.points()[if back { (start + n - i) % n } else { (start + i) % n }];
+                if p.r() != q.r() || p.smooth() != q.smooth() {
+                    far = f64::INFINITY;
+                    break;
+                }
+                let (inside, outside) = if back {
+                    (q.handle_out(), q.handle_in())
+                } else {
+                    (q.handle_in(), q.handle_out())
+                };
+                far = far
+                    .max(distance(axis.mirror(px2(p.at())), px2(q.at())))
+                    .max(distance(shift.mirror(px2(p.handle_in())), px2(inside)))
+                    .max(distance(shift.mirror(px2(p.handle_out())), px2(outside)));
                 if far >= best {
                     break;
                 }
@@ -140,19 +159,16 @@ struct Measured {
     gap: f64,
     /// The farthest a point lies from its answer's mirror image ([`point_for_point`]): `None`, not as many points.
     points: Option<f64>,
-    /// Whether one of the two is set by hand.
-    by_hand: bool,
 }
 
 impl Measured {
     /// Two rings measured about `axis` (`own`: one ring, its own partner).
-    fn of(what: String, a: &Ring, b: &Ring, axis: &Axis, own: bool, by_hand: bool) -> Measured {
+    fn of(what: String, a: &Ring, b: &Ring, axis: &Axis, own: bool) -> Measured {
         let (_, gap) = symmetry::gap(&Curve::of_ring(a), &Curve::of_ring(b), axis);
         Measured {
             what,
             gap,
             points: point_for_point(a, b, axis, own),
-            by_hand,
         }
     }
 }
@@ -174,14 +190,7 @@ fn measured(v: &View, frame: &Frame) -> Vec<Measured> {
         };
         let own = a == b;
         let axis = if own { own_axis(&ka.outline) } else { frame.axis };
-        out.push(Measured::of(
-            format!("{a}|{b}"),
-            &ka.outline,
-            &kb.outline,
-            &axis,
-            own,
-            ka.pinned || kb.pinned,
-        ));
+        out.push(Measured::of(format!("{a}|{b}"), &ka.outline, &kb.outline, &axis, own));
     }
     for (ci, c) in v.caps.iter().enumerate() {
         let (d, own) = if symmetry::self_cap(v, ci) {
@@ -198,107 +207,168 @@ fn measured(v: &View, frame: &Frame) -> Vec<Measured> {
             format!("{}|{}", c.keys.join("+"), d.keys.join("+"))
         };
         let axis = if own { own_axis(&c.outline) } else { frame.axis };
-        let by_hand = c.pinned || d.pinned;
-        out.push(Measured::of(
-            format!("cap {words}"),
-            &c.outline,
-            &d.outline,
-            &axis,
-            own,
-            by_hand,
-        ));
+        out.push(Measured::of(format!("cap {words}"), &c.outline, &d.outline, &axis, own));
         match (&c.hole, &d.hole) {
-            (Some(ha), Some(hb)) => out.push(Measured::of(
-                format!("hole of cap {words}"),
-                ha,
-                hb,
-                &axis,
-                own,
-                by_hand,
-            )),
+            (Some(ha), Some(hb)) => out.push(Measured::of(format!("hole of cap {words}"), ha, hb, &axis, own)),
             (None, None) => {}
             _ => out.push(Measured {
                 what: format!("hole of cap {words}"),
                 gap: f64::INFINITY,
                 points: None,
-                by_hand,
             }),
         }
     }
     out
 }
 
-/// The pairs of the view `at` that are not mirror images within their bound (and the [`CEILINGS`] rows of it that no
-/// longer hold or are no longer needed), a line each, with the rows it matched; `None` for a view with no frame.
-fn off_mirror(at: &str, v: &View) -> Option<(Vec<String>, Vec<usize>)> {
-    let frame = frame_of(v)?;
-    let earlier = EARLIER.iter().any(|p| at.starts_with(&format!("{p}/")));
-    let half = HAND_SET * per(v);
-    let mut off = Vec::new();
-    let mut rows = Vec::new();
-    for m in measured(v, &frame) {
-        let bound = if earlier && !m.by_hand { TOLERANCE } else { half };
-        // an earlier package's drawing alone; any other's drawing and points
-        let far = if earlier {
-            m.gap
-        } else {
-            m.gap.max(m.points.unwrap_or(f64::INFINITY))
-        };
-        let measures = if earlier {
-            format!("{:.2} px", m.gap)
-        } else {
-            let points = m
-                .points
-                .map_or_else(|| "not as many points".to_owned(), |p| format!("{p:.2} px"));
-            format!("drawn {:.2} px, point for point {points}", m.gap)
-        };
-        let row = CEILINGS
-            .iter()
-            .position(|(view, what, _)| *view == at && *what == m.what);
-        match row.map(|r| (r, CEILINGS[r].2)) {
-            Some((r, c)) => {
-                rows.push(r);
-                if far <= bound {
-                    off.push(format!(
-                        "{at} {}: {measures}, within {bound:.2} now: take its ceiling off",
-                        m.what
-                    ));
-                } else if far > c {
-                    off.push(format!("{at} {}: {measures}, its ceiling {c:.2}", m.what));
-                }
+/// A mirror line found without the photograph's perspective. The mean points of all left outlines
+/// and all right outlines are themselves a pair. Their perpendicular bisector is the mirror line.
+/// Pairing the outlines by name makes this independent of point order or where a ring starts.
+fn reflection(v: &View) -> Option<Axis> {
+    let key = |name: &str| v.keys.iter().find(|k| k.key == name);
+    let (mut left, mut right) = ([0.0; 2], [0.0; 2]);
+    let mut n = 0_u32;
+    for &(a, b) in &PAIRS {
+        let (Some(l), Some(r)) = (key(a), key(b)) else { continue };
+        for (p, q) in l.outline.points().iter().zip(r.outline.points()) {
+            for j in 0..2 {
+                left[j] += px2(p.at())[j];
+                right[j] += px2(q.at())[j];
             }
-            None if far > bound => off.push(format!(
-                "{at} {}: {measures}, at most {bound:.2} ({})",
-                m.what,
-                frame.words()
-            )),
-            None => {}
+            n += 1;
         }
     }
-    Some((off, rows))
+    let (x, y) = (right[0] - left[0], right[1] - left[1]);
+    let len = (x * x + y * y).sqrt();
+    (len > 0.0).then(|| Axis {
+        at: [0, 1].map(|j| f64::midpoint(left[j], right[j]) / f64::from(n)),
+        dir: [-y / len, x / len],
+        keystone: 0.0,
+        skew: 0.0,
+    })
+}
+
+/// The drawings in the editor's frame. A view with pairs must have a frame.
+fn off_mirror(at: &str, v: &View) -> Option<Vec<String>> {
+    let frame = frame_of(v)?;
+    let half = HAND_SET * per(v);
+    let mut off = Vec::new();
+    let (all, words) = (measured(v, &frame), frame.words());
+    for m in all {
+        let points = m.points.unwrap_or(f64::INFINITY);
+        if let Some(limit) = photo_bound(at, &m.what, half) {
+            if m.gap > limit {
+                off.push(format!(
+                    "{at} {}: drawn {:.2} px, at most {limit:.2} ({words})",
+                    m.what, m.gap
+                ));
+            } else if m.gap.max(points) <= half || (limit > half && m.gap <= half) {
+                off.push(format!("{at} {}: tighten its limit", m.what));
+            }
+        } else if m.gap.max(points) > half {
+            off.push(format!(
+                "{at} {}: drawn {:.2} px, point for point {points:.2} px, at most {half:.2} ({words})",
+                m.what, m.gap
+            ));
+        }
+    }
+    Some(off)
+}
+
+/// The 1100's temporary skin follows the perspective of the picture in Nokia's guide. Its keys mirror in
+/// the keypad's plane, which [`every_built_in_keypad_is_symmetric_in_its_plane`] still checks. Only this
+/// exact manifest uses that plane alone. A change to it brings the straight-line check back.
+fn temporary_1100(folder: &Folder) -> bool {
+    folder.package.id == "rh-18"
+        && ngfxe_digest::sha256_hex(folder.text.as_bytes())
+            == "589acd7f07bc09f603ae35291778053e63f713736bcbee3049f5db51e3150548"
+}
+
+#[test]
+fn every_pair_reflects_its_points_handles_and_radii_in_one_line() {
+    let mut off = Vec::new();
+    let folders = support::built_in().into_iter().filter(|f| !temporary_1100(f));
+    for (at, v) in views_in(folders) {
+        if !has_pair(&v) || photo_fit(&at) {
+            continue;
+        }
+        let all = {
+            let mut frame = frame_of(&v).expect("a frame");
+            frame.axis = reflection(&v).expect("two distinct halves");
+            measured(&v, &frame)
+        };
+        for m in all {
+            let far = m.points.unwrap_or(f64::INFINITY);
+            if far > ROUNDING {
+                off.push(format!("{at} {}: {far:.4} px", m.what));
+            }
+        }
+    }
+    assert!(off.is_empty(), "outlines do not mirror:\n{}", off.join("\n"));
+}
+
+/// The 6230's blue dot centres its keymat. The dark sides to the left of the lit faces belong
+/// to the keys, just inside the chrome strip. The former outlines were symmetric but missed those sides.
+#[test]
+fn the_middle_column_tracks_the_blue_dot_and_includes_the_shadows() {
+    let (_, v) = built_in_views()
+        .into_iter()
+        .find(|(at, _)| at == "rh-12/graphite/front")
+        .expect("the 6230 front");
+    let key = |name: &str| &v.keys.iter().find(|k| k.key == name).expect("a key").outline;
+    let pad = &v
+        .caps
+        .iter()
+        .find(|c| c.keys.iter().any(|k| k == "select"))
+        .expect("five-way cap")
+        .outline;
+    // [C] Centre of the blue pixels in the photograph, in picture pixels.
+    let [x, y] = box_middle(key("select")).expect("Select");
+    assert!((x - 573.67).abs() < 0.01 && (y - 1204.30).abs() < 0.01, "{x} {y}");
+    for (what, ring, edge) in [
+        ("five-way", pad, 447.0),
+        ("2", key("2"), 451.0),
+        ("5", key("5"), 455.0),
+        ("8", key("8"), 460.0),
+        ("0", key("0"), 466.0),
+    ] {
+        let [mid, _] = box_middle(ring).expect("outline");
+        let left = ring.chords().iter().map(|p| p[0]).fold(f64::INFINITY, f64::min);
+        assert!(
+            (mid - x).abs() < 0.02 && (left - edge).abs() < 2.0,
+            "{what}: middle {mid}, left {left}"
+        );
+    }
+}
+
+#[test]
+fn a_radius_or_handle_moving_alone_breaks_the_reflection() {
+    let axis = Axis::upright(50.0, 0.0);
+    let ring = |text: &str| Ring::read(&serde_json::from_str(text).expect("JSON")).expect("a ring");
+    let a = ring(r#"[[0, 0, 1], [20, 0], {"at":[20, 30],"out":[-3, 4]}, [0, 30]]"#);
+    let changed = |r, h| {
+        let b = ring(&format!(
+            r#"[[100, 0, {r}], [80, 0], {{"at":[80, 30],"out":[{h}, 4]}}, [100, 30]]"#
+        ));
+        point_for_point(&a, &b, &axis, false).expect("same point count") > ROUNDING
+    };
+    assert!(!changed(1, 3));
+    assert!(changed(2, 3));
+    assert!(changed(1, 4));
 }
 
 #[test]
 fn every_built_in_keypad_is_symmetric_in_its_plane() {
     let mut off = Vec::new();
-    let mut rows = Vec::new();
     let mut views = 0;
     for (at, v) in built_in_views() {
         match off_mirror(&at, &v) {
-            Some((lines, matched)) => {
+            Some(lines) => {
                 views += 1;
                 off.extend(lines);
-                rows.extend(matched);
             }
             None if has_pair(&v) => off.push(format!("{at}: a pair of keys, and no frame to mirror them in")),
             None => {}
-        }
-    }
-    for (r, (view, what, _)) in CEILINGS.iter().enumerate() {
-        if !EARLIER.iter().any(|p| view.starts_with(&format!("{p}/"))) {
-            off.push(format!("{view} {what}: a ceiling for a package held without one"));
-        } else if !rows.contains(&r) {
-            off.push(format!("{view} {what}: a ceiling for no pair of the built-in packages"));
         }
     }
     assert!(views >= 19, "the picture views with a keypad: {views}");
@@ -331,7 +401,7 @@ fn a_pair_is_held_to_half_a_reference_pixel() {
             key("7", 100.0, 380.0, pinned),
             key("9", 260.0, 380.0 + dy, pinned),
         ];
-        off_mirror(at, &v).expect("a frame").0
+        off_mirror(at, &v).expect("a frame")
     };
     assert_eq!(off("stub", 0.0, true), Vec::<String>::new());
     assert_eq!(off("stub", 0.4, true), Vec::<String>::new());
@@ -340,13 +410,7 @@ fn a_pair_is_held_to_half_a_reference_pixel() {
         moved.len() == 1 && moved[0].starts_with("stub 7|9: drawn 2.00 px, point for point 2.00 px, at most 0.50"),
         "{moved:?}"
     );
-    // an earlier package: a fitted pair within a pixel, drawn; one set by hand within half a reference pixel
-    assert_eq!(off("rh-37/stub/front", 0.8, false), Vec::<String>::new());
-    let by_hand = off("rh-37/stub/front", 0.8, true);
-    assert!(
-        by_hand.len() == 1 && by_hand[0].starts_with("rh-37/stub/front 7|9: 0.80 px, at most 0.50"),
-        "{by_hand:?}"
-    );
+    assert!(off("stub", 0.8, false).iter().any(|s| s.starts_with("stub 7|9:")));
 }
 
 #[test]
@@ -369,7 +433,7 @@ fn a_keypad_set_all_by_hand_is_mirrored_in_the_frame_of_its_keys_boxes() {
     assert_eq!(symmetry::view_frame(&v), None);
     let f = frame_of(&v).expect("a frame from the keys' boxes");
     assert!((f.axis.side([200.0, 320.0])).abs() < 1e-6, "{f:?}");
-    assert_eq!(off_mirror("stub", &v).expect("a frame").0, Vec::<String>::new());
+    assert_eq!(off_mirror("stub", &v).expect("a frame"), Vec::<String>::new());
     // a ring and its mirror image answer point for point, one less point does not
     let (a, b) = (boxed(100.0, 300.0, 40.0, 30.0), boxed(260.0, 300.0, 40.0, 30.0));
     let p = point_for_point(&a, &b, &f.axis, false).expect("as many points");

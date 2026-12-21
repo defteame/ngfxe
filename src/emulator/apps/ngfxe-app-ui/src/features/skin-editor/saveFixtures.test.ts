@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // The editor's saves as the core takes them, for the shell's test of its save (`ngfxe-app-shell`'s `tests/saves.rs`,
-// over `tests/fixtures/saves/`). Each scenario is made by the editor's operations on a copy of the first built-in
-// package with pictures (`my-copy`, "My copy", as the shell's tests import it) and written as what the editor sends
+// over `tests/fixtures/saves/`). Each scenario is made by the editor's operations on a copy of the built-in
+// 7250i package (`my-copy`, "My copy", as the shell's tests import it) and written as what the editor sends
 // (`skin.json`; `brought.json`: each file's bytes in base64, each copy by its new name and source) and what the package
 // holds after (`expected.json`: the canonical manifest at the next version; `expected-files.json`: each file's
 // SHA-256). Scenarios: a look added from a file (a drawing, its outlines copied from the front by the two frames), a
@@ -35,16 +35,9 @@ const SKINS = join(ROOT, "modules", "ngfxe-assets", "skins");
 /** Where the shell's test reads the scenarios. */
 const OUT = join(ROOT, "src", "emulator", "libs", "app", "ngfxe-app-shell", "tests", "fixtures", "saves");
 
-/** The base: the first built-in package with pictures, by its folder's name (the shell's order). */
-function baseFolder(): string | undefined {
-  return readdirSync(SKINS)
-    .filter((d) => existsSync(join(SKINS, d, "skin.json")))
-    .sort()
-    .find((d) => {
-      const m = JSON.parse(readFileSync(join(SKINS, d, "skin.json"), "utf8")) as Skin5Package;
-      return m.looks.some((l) => l.kind === "picture" && l.views.length > 0);
-    });
-}
+/** The 7250i has a front and no back, so the fourth save can add a back by duplicating the front.
+ *  Keep the same base as the shell's saves.rs even when a new package sorts before it. */
+const BASE = "nhl-4jx";
 
 /** A drawing of `w` × `h` pixels, one colour, as a new picture (the format's static profile: its root's width and
  *  height its viewBox's). */
@@ -142,9 +135,8 @@ async function scenarios(base: string): Promise<Record<string, Record<string, st
 
 describe("the editor's saves as the shell's test takes them", () => {
   it("are written as the editor's operations make them", async () => {
-    const base = existsSync(SKINS) ? baseFolder() : undefined;
-    if (base === undefined) return;
-    const want = await scenarios(base);
+    if (!existsSync(SKINS)) return;
+    const want = await scenarios(BASE);
     if (process.env.NGFXE_WRITE_SAVES === "1") {
       rmSync(OUT, { recursive: true, force: true });
       for (const [name, files] of Object.entries(want)) {

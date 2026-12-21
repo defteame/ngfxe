@@ -104,14 +104,6 @@ import { gap, kinkDeg, outlinesOf, pointOf, smoothHandles, tangentPoints, viewOf
 /** The package the scenes edit, and its view. */
 const PKG = "rh-20";
 
-/** lsk's ring as the 6220's package writes it (its grey front): four rounded corners, the top right first. */
-const LSK = [
-  [227.05, 490.25, 4.09],
-  [230.59, 557.64, 3.91],
-  [160.86, 547.84, 4.32],
-  [156.49, 480.07, 3.75],
-];
-
 /** The words the editor says. */
 const SAY = {
   pen: "Pen · click: a corner · drag: a smooth point · click the first point or Enter: close",
@@ -592,11 +584,23 @@ const penToggle = scene("skin-editor-pen-toggle", async (c) => {
   ]);
 });
 
+/** The grey front's left soft key before an edit. Read the built-in package served beside the page, independently
+ *  of the editor's document and the copy it exports. The gestures use its four rounded corners, top right first. */
+async function softKeyCorners(c) {
+  const { view } = await exportedBuiltIn(c, { look: "grey" });
+  const ring = outlineIn(view, "lsk").ring;
+  if (ring?.length !== 4 || !ring.every((p) => pointOf(p).kind === "rounded")) {
+    throw new Error("the grey front's left soft key needs four rounded corners");
+  }
+  return ring;
+}
+
 const pointDrag = scene("skin-editor-point-drag", async (c) => {
   await openPlain(c);
+  const corners = await softKeyCorners(c);
   const ref = await selectRow(c.p, "lsk", c.kind);
   await arm(c.p, "A", c.kind);
-  const near = await pointNear(c, ref, LSK[0]);
+  const near = await pointNear(c, ref, corners[0]);
   const m = await markAt(c.p, ref, near.id);
   // its hint before the press
   await pointer(c.p, "mouse", "move", m, MOD.ctrl);
@@ -625,14 +629,14 @@ const pointDrag = scene("skin-editor-point-drag", async (c) => {
   const lsk = outlineIn(view, "lsk");
   c.five(schema, "lsk's top right point moved 8 screen px right", () => {
     const q = pointOf(lsk.ring[0]).at;
-    return [Math.abs(q[0] - (LSK[0][0] + 8 / scale)) <= 0.02 && Math.abs(q[1] - LSK[0][1]) <= 0.01, [q, scale]];
+    return [Math.abs(q[0] - (corners[0][0] + 8 / scale)) <= 0.02 && Math.abs(q[1] - corners[0][1]) <= 0.01, [q, scale]];
   });
   c.five(schema, "lsk's four radii kept", () => [
-    lsk.ring.every((q, i) => pointOf(q).r === LSK[i][2]),
+    lsk.ring.every((q, i) => pointOf(q).r === corners[i][2]),
     lsk.ring.map((q) => pointOf(q).r),
   ]);
   c.five(schema, "lsk's other points where they were", () => [
-    [1, 2, 3].every((i) => gap(pointOf(lsk.ring[i]).at, LSK[i]) === 0),
+    [1, 2, 3].every((i) => gap(pointOf(lsk.ring[i]).at, corners[i]) === 0),
     lsk.ring,
   ]);
 });
@@ -724,9 +728,10 @@ const sideBend = scene("skin-editor-side-bend", async (c) => {
 
 const sideBesideRound = scene("skin-editor-side-beside-round", async (c) => {
   await openPlain(c);
+  const corners = await softKeyCorners(c);
   const ref = await selectRow(c.p, "lsk", c.kind);
   await arm(c.p, "A", c.kind);
-  const { mid } = sideMiddle(LSK, 3);
+  const { mid } = sideMiddle(corners, 3);
   const m = await toScreen(c.p, mid);
   const radiiBefore = (await marksOf(c.p, ref)).filter((x) => x.role === "radius").length;
   await drag(c.p, m, { x: m.x, y: m.y - 4 }, { kind: c.kind, mods: MOD.ctrl });
@@ -747,25 +752,26 @@ const sideBesideRound = scene("skin-editor-side-beside-round", async (c) => {
   const lsk = outlineIn(view, "lsk");
   c.five(schema, "lsk's top corners written as their tangent points", () => {
     const want = [
-      ...tangentPoints(LSK[3], LSK[0], LSK[1], LSK[0][2]),
-      ...tangentPoints(LSK[2], LSK[3], LSK[0], LSK[3][2]),
+      ...tangentPoints(corners[3], corners[0], corners[1], corners[0][2]),
+      ...tangentPoints(corners[2], corners[3], corners[0], corners[3][2]),
     ].map((q) => q.at);
     const got = lsk.ring.map((q) => pointOf(q).at);
     return [lsk.ring.length === 6 && want.every((w) => got.some((g) => gap(g, w) <= FILE_PX)), lsk.ring];
   });
   c.five(schema, "lsk's bottom corners as they were", () => [
-    [LSK[1], LSK[2]].every((w) => lsk.ring.some((q) => gap(pointOf(q).at, w) === 0 && pointOf(q).r === w[2])),
+    [corners[1], corners[2]].every((w) => lsk.ring.some((q) => gap(pointOf(q).at, w) === 0 && pointOf(q).r === w[2])),
     lsk.ring,
   ]);
 });
 
 const radius = scene("skin-editor-radius", async (c) => {
   await openPlain(c);
+  const corners = await softKeyCorners(c);
   const ref = await selectRow(c.p, "lsk", c.kind);
   await arm(c.p, "A", c.kind);
-  const corner = await pointNear(c, ref, LSK[0]);
+  const corner = await pointNear(c, ref, corners[0]);
   await click(c.p, corner, { kind: c.kind });
-  const dot = await pointNear(c, ref, LSK[0], "radius");
+  const dot = await pointNear(c, ref, corners[0], "radius");
   await pointer(c.p, "mouse", "move", dot, MOD.ctrl);
   await sleep(150);
   const hover = await says(c.p);
@@ -791,7 +797,7 @@ const radius = scene("skin-editor-radius", async (c) => {
     shown,
   ]);
   // out past the cap: the dot stops, the hint says why
-  const d2 = await pointNear(c, ref, LSK[0], "radius");
+  const d2 = await pointNear(c, ref, corners[0], "radius");
   // along the bisector, as far as the shape's box goes and as far again: past what the sides allow at any zoom
   const sb = JSON.parse(
     await c.p.eval(`JSON.stringify(document.querySelector('[data-shape="${ref}"]')?.getBoundingClientRect() ?? null)`),
@@ -805,7 +811,7 @@ const radius = scene("skin-editor-radius", async (c) => {
   await release(c.p, far, { kind: c.kind, mods: MOD.ctrl });
   await key(c.p, "z", MOD.ctrl);
   // onto the corner: sharp
-  const d3 = await pointNear(c, ref, LSK[0], "radius");
+  const d3 = await pointNear(c, ref, corners[0], "radius");
   await drag(c.p, d3, corner, { kind: c.kind, mods: MOD.ctrl, steps: 12 });
   c.check("dragged to 0: no radius", Number((await field()) ?? "0") === 0, await field());
   // `]`: half a pixel
@@ -980,6 +986,7 @@ const docText = (p) => p.eval("window.__ngfxe?.skinEditor?.text?.() ?? null");
 
 const undoAll = scene("skin-editor-undo-all", async (c) => {
   await openPlain(c);
+  const corners = await softKeyCorners(c);
   await key(c.p, "0");
   const opened = await docText(c.p);
   const cropA = await canvasCrop(c.p);
@@ -987,7 +994,7 @@ const undoAll = scene("skin-editor-undo-all", async (c) => {
   let n = 0;
   const lsk = await selectRow(c.p, "lsk", c.kind);
   await arm(c.p, "A", c.kind);
-  const p0 = await pointNear(c, lsk, LSK[0]);
+  const p0 = await pointNear(c, lsk, corners[0]);
   await drag(c.p, p0, { x: p0.x + 5, y: p0.y }, { kind: c.kind, mods: MOD.ctrl });
   n++;
   await focusCanvas(c.p);
@@ -1492,9 +1499,10 @@ const touch = scene("skin-editor-touch", async (c) => {
 
 const saveReopen = scene("skin-editor-save-reopen", async (c) => {
   await openPlain(c);
+  const corners = await softKeyCorners(c);
   const ref = await selectRow(c.p, "lsk", c.kind);
   await arm(c.p, "A", c.kind);
-  const p0 = await pointNear(c, ref, LSK[0]);
+  const p0 = await pointNear(c, ref, corners[0]);
   await drag(c.p, p0, { x: p0.x + 6, y: p0.y + 2 }, { kind: c.kind, mods: MOD.ctrl });
   await arm(c.p, "V", c.kind);
   await key(c.p, "Escape");

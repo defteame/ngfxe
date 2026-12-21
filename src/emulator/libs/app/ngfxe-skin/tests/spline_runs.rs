@@ -4,7 +4,7 @@
 //! written as Béziers, which the skin editor shows as a control polygon and reshapes as one (the fitter's splines are
 //! written so). A run is read off the ring, never marked: two neighbouring spans are of one B-spline when the control
 //! point read from the first (2·c₂ − c₁) is the one read from the next (2·c₁ − c₂), within [`TOLERANCE`]. The built-in
-//! packages hold 7,662 points inside runs over 617 outlines, the cutouts' holes among them: 2,655 on the fitter's
+//! packages hold 7,652 points inside runs over 617 outlines, the cutouts' holes among them: 2,645 on the fitter's
 //! outlines of the 7250i, the 5140, the 6220, the 3220 and the 6610i; 2,278 on the 3100's blue front; 1,135 and
 //! 1,067 on the 8310's two looks, their cutouts' holes among them; 460 on the 1100's light grey front; 21 and 15 on
 //! the 1600's two and 6 on the 2300's; and 25 in the holes of the cutouts of the 3220's three fronts, the red 5140's
@@ -76,7 +76,7 @@ fn the_built_in_outlines_keep_their_spline_runs() {
     }
     assert!(outlines >= 617, "the built-in outlines: {outlines}");
     assert_eq!(
-        points, 7_662,
+        points, 7_652,
         "points inside uniform B-spline runs over {outlines} built-in outlines"
     );
 }

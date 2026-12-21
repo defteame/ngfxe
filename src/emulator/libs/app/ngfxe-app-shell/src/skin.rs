@@ -723,7 +723,7 @@ mod tests {
     }
 
     /// [`the_built_in_skins_are_pinned`]'s hash.
-    const PINNED: &str = "9a4c3e939c2a4d93b097cdc19affc0aee025a7b7e49f11a94e0f6be2c11e025e";
+    const PINNED: &str = "52437fa46e4ed46f2520d21288eeb11b8108f786be9d8e9fe5a4ba570e41ae48";
 
     /// The face the windows show is the catalogue's (the one face `ngfxe skin check` and `xtask skins check` fit a
     /// package to): the screen of the catalogue's face of the board, its keypad's keys in order and their kinds (the

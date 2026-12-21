@@ -4,7 +4,7 @@
 //! operations: `src/emulator/apps/ngfxe-app-ui/src/features/skin-editor/saveFixtures.test.ts`), taken by the shell's
 //! save as both hosts take one (`skinedit::stored::save`): a look added from a file, a picture replaced, a look made
 //! like another, a view duplicated, a look made like another with its own deleted. Each over the same package (the
-//! first built-in package with pictures, copied as the person's own `my-copy` (`My copy`) and imported into a memory
+//! built-in 7250i package, copied as the person's own `my-copy` (`My copy`) and imported into a memory
 //! storage), saved with the manifest the editor sends (`skin.json`) and what it brings (`brought.json`: files in base64
 //! and copies), then read back: its version one up, its manifest byte for byte the expected canonical text
 //! (`expected.json`), its files exactly those expected by SHA-256 (`expected-files.json`), and the whole package
@@ -43,24 +43,21 @@ struct BroughtFile {
     copies: Vec<SkinFileCopy>,
 }
 
-/// The package every save is made over: the first built-in package with pictures, its files as the page has them (read
-/// from the assets), copied as the person's own `my-copy`.
+/// The 7250i, copied as the person's own `my-copy`. Like the editor's saveFixtures.test.ts,
+/// use a front with no back so the fourth save can add the back by duplicating the front.
 fn base() -> ngfxe_skin::v5::Folder {
-    let b = skin::BUILTIN
-        .iter()
-        .find(|b| !b.pictures.is_empty())
-        .expect("a built-in package with pictures");
-    let l = skin::builtin_one(b.id).expect("its listing");
+    let id = "nhl-4jx";
+    let l = skin::builtin_one(id).expect("the 7250i's listing");
     let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../../../modules/ngfxe-assets/skins")
-        .join(b.id);
+        .join(id);
     let files = l
         .package
         .shipped()
         .into_iter()
         .map(|n| (n.to_owned(), files::read(&dir.join(n)).expect("a built-in picture")))
         .collect();
-    let source = skinedit::built_in(b.id, files).expect("the built-in package");
+    let source = skinedit::built_in(id, files).expect("the built-in package");
     skinedit::copy(&source, "my-copy", "My copy")
 }
 
