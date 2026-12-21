@@ -14,7 +14,8 @@
 //!   GPIO 4, down GPIO 5, left GPIO 6, select GPIO 7, by the driver's direction states and their key table
 //!   ([`KeyWire::Pin`]).
 //! - **The power key**: the power chip's `PWRONX`, as on every phone with a UEM. A start holds it for two seconds
-//!   ([`START_HOLD`]): the boot looks at it once, after its first second, and switches the phone off where it is up.
+//!   ([`KEYPAD_RH51`]'s `start_hold_ms`): the boot looks at it once, after its first second, and switches the phone
+//!   off where it is up.
 //! - **The plugs**, inputs of the power chip named as keys, so that scripts and the apps can work them: the charger, a
 //!   headset and its button, the SIM card out of its holder ([`super::connectors`]).
 //!

@@ -3,7 +3,7 @@
 // which a model is of, whether the library holds a family's phones or images, and a family's model's name for the
 // words.
 
-import { FAMILIES, familyOfBoard, familyOfBuild, familyOfProduct } from "@ngfxe/core";
+import { FAMILIES, familyOfBoard, familyOfBuild, familyOfProduct, hasNand } from "@ngfxe/core";
 
 import type { Library, Support } from "../../core/types";
 
@@ -55,4 +55,9 @@ export function familyModel(support: Support | null, family: string | null): str
 /** Whether the model `product` is still being brought up (of a family apart). */
 export function isEarly(product: string): boolean {
   return familyOfProduct(product) !== null;
+}
+
+/** Whether the model `product` has two flash memories, the NAND with its Gallery in a file of its own (the 6230). */
+export function twoMemories(product: string): boolean {
+  return hasNand(product);
 }

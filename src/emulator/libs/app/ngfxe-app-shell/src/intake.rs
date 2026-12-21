@@ -264,6 +264,9 @@ pub fn bringup_models() -> Vec<ngfxe_catalogue::support::ModelSupport> {
 /// 7610 cores; `ngfxe_fw_mcu::wd2::CORE_ENTRY`\].
 const WD2_CORE_FROM: u32 = 0x5000_9000;
 
+/// A family's two marks at an image's head: each its offset and its four bytes.
+pub type Marks = [(usize, [u8; 4]); 2];
+
 /// The families being brought up whose web modules a page loads apart, each with the bytes its images carry at their
 /// head, each at its offset. The TIKU family's images carry their header's two marks, plaintext whether the image is
 /// enciphered or not (`ngfxe_fw_mcu::LITTLE_ENDIAN_MARKS`, the rule the shell and the session's opener read such an
@@ -271,7 +274,7 @@ const WD2_CORE_FROM: u32 = 0x5000_9000;
 /// (`ngfxe_fw_mcu::wd2::ROM_BASE` at `+0x8C`) and their digest table's core entry's first address (one entry up from
 /// `ngfxe_fw_mcu::wd2::DIGESTS_AT`), both of which the shell's reading of a WD2 die requires; a variant re-stamps
 /// neither. `@ngfxe/core`'s `generated/family-marks.json` is this table, which the pair in `tests/intake.rs` writes.
-pub const FAMILY_MARKS: [(&str, [(usize, [u8; 4]); 2]); 2] = [
+pub const FAMILY_MARKS: [(&str, Marks); 2] = [
     ("tiku", ngfxe_fw_mcu::LITTLE_ENDIAN_MARKS),
     (
         "wd2",
@@ -407,7 +410,7 @@ mod tests {
                 "{family}: its marks cut"
             );
         }
-        assert_eq!(family_built_without(&[0xFF_u8; 0x9000]), None);
+        assert_eq!(family_built_without(&vec![0xFF_u8; 0x9000]), None);
         assert_eq!(family_built_without(&[]), None);
     }
 }
