@@ -150,6 +150,12 @@ fn nor_config(base: u32, die: &NorDie) -> Result<NorAttachConfig, NodeRefusal> {
             dev: j.dev,
             ext: j.ext,
         },
+        // The Am29BDS643G identification row continues at words 14 and 15 (publication 25692 p. 22 [C:doc],
+        // 5.53.0's flash table at 0x74E0 [C:fw]). Word 3 above is a separate register.
+        device_words: match (j.mfr, j.dev) {
+            (0x0001, 0x227E) => Some([0x2202, 0x2200]),
+            _ => None,
+        },
         master_per_tick: TPS,
         order: CellOrder::Le,
         ..NorConfig::default()
@@ -705,22 +711,22 @@ fn wiring(n: &ResolvedNode) -> Result<Option<(Box<StWire>, StatusBits)>, NodeRef
 /// The view: the SDRAM, the on-chip RAM, each row of the table at its place, then the NOR dies' windows.
 fn map_view(
     f: &mut Fab,
-    sdram: (u32, u32),
+    board: &BoardFacts,
     sdram_store: ngfxe_emu_core::StoreId,
     sram: ngfxe_emu_core::StoreId,
 ) -> Result<(), NodeRefusal> {
     let dsp_ram = f.dsp_ram;
     let space = |e| err(format!("the view refused a region: {e:?}"));
-    let sd = Sdram::new("sdram", sdram.1);
+    let sd = Sdram::new("sdram", board.sdram.bytes);
     // no fold (`crate::FOLD_WS`)
     let region = Region {
         ws: crate::FOLD_WS,
-        ..sd.region(sdram.0, sdram_store, true)
+        ..sd.region(board.sdram.base, sdram_store, true)
     };
     f.view.add(region, &f.mem.stores).map_err(space)?;
     for (k, b) in BLOCKS.iter().enumerate() {
         let Some(s) = b.span() else { continue };
-        match answer(b) {
+        match crate::answer::on_board(b, board) {
             Answer::Board => {}
             Answer::Sram => {
                 let r = Region {
@@ -902,7 +908,7 @@ impl Wd2Builder {
         let dsp_ram = stores.add_zeroed("dsp-ram", crate::dsp_views::LARGE_RAM_BYTES as usize);
         let view = View::<Le>::with_geometry(ViewId(0), AddrSpace::Data, VIEW_GEOMETRY);
         let mut fab = Box::new(Fab::new(view, stores, cx, d, banks, rom_code, dsp_ram));
-        map_view(&mut fab, (facts.sdram.base, facts.sdram.bytes), sdram_store, sram_store)?;
+        map_view(&mut fab, &facts, sdram_store, sram_store)?;
         // the DSP's views over the stores (crate::dsp_views), in every build; LLE mode runs them
         dsp_views(node, &mut fab, sdram_store, facts.sdram)?;
         // the phone on from the first step, past its power-up sequence (as TIKU's node starts it): the board's A/D
@@ -1045,6 +1051,29 @@ mod tests {
         set: 0x0800,
         clear: 0x0020,
     };
+
+    #[test]
+    fn the_amd_die_has_three_device_words_and_two_groups_of_small_sectors() {
+        use ngfxe_part_mem::nor::geometry::sector_of;
+        use ngfxe_parts::nor;
+
+        let cfg = nor_config(0x0600_0000, nor::NOR_4347287.nor.unwrap()).unwrap();
+        assert_eq!((cfg.base, cfg.size), (0x0600_0000, 0x0080_0000));
+        assert_eq!((cfg.nor.jedec.mfr, cfg.nor.jedec.dev), (1, 0x227E));
+        assert_eq!(cfg.nor.device_words, Some([0x2202, 0x2200]));
+        assert_eq!(cfg.nor.geom.bank_bytes, 0x0020_0000);
+        for start in [0x5F_0000, 0x7F_0000] {
+            assert_eq!(sector_of(&cfg.nor.geom, start - 1), Some((start - 0x1_0000, 0x1_0000)));
+            for i in 0..4 {
+                let base = start + i * 0x4000;
+                assert_eq!(sector_of(&cfg.nor.geom, base + 0x3FFF), Some((base, 0x4000)));
+            }
+        }
+        assert_eq!(sector_of(&cfg.nor.geom, 0x60_0000), Some((0x60_0000, 0x1_0000)));
+        assert_eq!(sector_of(&cfg.nor.geom, 0x80_0000), None);
+        let samsung = nor_config(0, &nor::NOR_WD2_128M).unwrap();
+        assert_eq!(samsung.nor.device_words, None);
+    }
 
     static SETUP: UemSetup = UemSetup {
         adc: &[],

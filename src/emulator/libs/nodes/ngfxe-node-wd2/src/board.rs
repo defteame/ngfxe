@@ -274,6 +274,39 @@ mod tests {
         assert_eq!(f.slot_offset(0x0480_0000), None, "past the last");
     }
 
+    /// On a board with flash on CS3, its NOR takes the entire chip select. The USB row belongs to boards without it.
+    #[test]
+    fn four_nor_dies_replace_the_chip_on_the_last_select() {
+        use crate::answer::{Answer, on_board};
+        const MIB: u32 = 1 << 20;
+        static SDRAM: [Attach; 1] = [Attach::Wd2(Wd2Point::Sdram {
+            base: Fact::c(0x0A00_0000, "ngfxe:a test's point"),
+        })];
+        let flash = PartRef::Mem(&nor::NOR_4347287);
+        let flash_at = |name, base| part(name, flash, Box::leak(Box::new([bank(base)])));
+        let parts = Box::leak(Box::new([
+            flash_at("D314", 0),
+            flash_at("D315", 0x0400_0000),
+            flash_at("D316", 0x0200_0000),
+            flash_at("D317", 0x0600_0000),
+            part("D312", PartRef::Mem(&ram::SDRAM_4347201), &SDRAM),
+        ]));
+        let four = board_facts(&board(parts)).expect("four selects");
+        let three = board_facts(&board(the_first_board_s_memories())).expect("three selects");
+        assert_eq!(four.nor_bytes(), 32 << 20);
+        for (i, name) in ["D314", "D316", "D315", "D317"].iter().enumerate() {
+            let base = i as u32 * 32 * MIB;
+            let row = crate::map::row_at(base).expect("chip select");
+            assert_eq!(on_board(row, &four), Answer::Board);
+            assert_eq!(four.banks[i].refdes, Some(*name));
+            assert_eq!(four.slot_offset(base), Some(i << 23));
+            assert_eq!(four.slot_offset(base + 8 * MIB), None);
+        }
+        let cs3 = crate::map::row_at(0x0600_0000).unwrap();
+        assert_eq!(on_board(cs3, &three), Answer::CatchAll);
+        assert_eq!(three.slot_offset(0x0600_0000), None);
+    }
+
     /// The current gauge where the board fits one at its CBUS point: ZOCUS at the point's device, its identity register
     /// reading the board's value, its interrupt wired where the point names a GPIO line with interrupt sources; none
     /// where no part attaches there; refused in words where the identity is unknown, the interrupt's pin has no

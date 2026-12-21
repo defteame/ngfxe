@@ -116,7 +116,20 @@ pub enum Answer {
     CatchAll,
 }
 
-/// What answers `b`, by its name in the table.
+/// A board can fit a NOR where the reference board has a peripheral on a chip select. In that case its
+/// [`crate::BoardFacts`] supply the entire window, as on the other NOR selects \[C:fw: 5.53.0 maps flash on CS3\].
+pub(crate) fn on_board(b: &Block, board: &crate::BoardFacts) -> Answer {
+    if b.kind == crate::map::Kind::Chip
+        && b.span()
+            .is_some_and(|s| board.banks.iter().any(|bank| bank.base == s.base))
+    {
+        Answer::Board
+    } else {
+        answer(b)
+    }
+}
+
+/// What answers `b`, by its name in the reference board's table.
 #[must_use]
 pub const fn answer(b: &Block) -> Answer {
     match b.name.as_bytes() {
