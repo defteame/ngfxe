@@ -361,9 +361,9 @@ const TIKU_BUDGET_BR: u64 = 2_970_000;
 /// The TIKU factory module's budget: 1,918,356 B brotli after `wasm-opt -O3` (133), with the translators' store, the DSPs
 /// run apart and the MCU's lead over both.
 const FACTORY_TIKU_BUDGET_BR: u64 = 2_110_000;
-/// The WD2 machine module's budget: 2,870,885 B brotli after `wasm-opt -O3` (133), with the 7610's line as it lands and
+/// The WD2 machine module's budget: 2,872,279 B brotli after `wasm-opt -O3` (133), with the 7610's line as it lands and
 /// the readers its session's opener reads a die with.
-const WD2_BUDGET_BR: u64 = 3_158_000;
-/// The WD2 factory module's budget: 1,926,645 B brotli after `wasm-opt -O3` (133), with the 7610's lay from its
+const WD2_BUDGET_BR: u64 = 3_160_000;
+/// The WD2 factory module's budget: 1,926,910 B brotli after `wasm-opt -O3` (133), with the 7610's lay from its
 /// installer and the boots for its factory state and its first boot.
 const FACTORY_WD2_BUDGET_BR: u64 = 2_120_000;
