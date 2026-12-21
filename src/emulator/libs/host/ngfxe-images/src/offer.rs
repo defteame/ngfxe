@@ -162,6 +162,10 @@ pub struct Row {
     /// How many other media its die has; absent for none.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub media: usize,
+    /// The lay procedure that made it, where that procedure has a pair of its own ([`Image::procedure`]); absent for
+    /// one judged by the one pair.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub procedure: String,
 }
 
 #[allow(clippy::trivially_copy_pass_by_ref, reason = "serde gives a reference")]
@@ -205,6 +209,7 @@ impl Row {
             fit,
             notes: img.notes.clone(),
             media: img.media.len(),
+            procedure: img.procedure.clone(),
         }
     }
 
@@ -243,7 +248,7 @@ impl Row {
         match self.fit {
             Fit::Same => None,
             // it goes to this ngfxe's own folder (`crate::cache`)
-            Fit::OtherFactory { theirs, ours } if self.media > 0 => Some(format!(
+            Fit::OtherFactory { theirs, ours } if !self.procedure.is_empty() => Some(format!(
                 "made by factory revision {theirs}; this ngfxe's is {ours}: it runs, and this ngfxe's factory would \
                  make it anew"
             )),

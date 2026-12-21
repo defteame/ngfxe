@@ -13,7 +13,8 @@ A registry is:
 - an optional signature.
 
 Every kind of content shares one envelope. The apps read `flash-image/1` for a phone's whole flash memory, a
-[die](../architecture/overview.md#words), and `flash-image/2` for a supported phone with more than one medium.
+[die](../architecture/overview.md#words), and `flash-image/2` for a die laid by a factory procedure of its own revision,
+with any other media it has.
 [Registries](../architecture/registry.md) explains the format and how the apps use it.
 
 Where it is read, written and described:
@@ -139,14 +140,15 @@ The index never says whether an image is the tested image of its firmware: the a
 
 ## `flash-image/2`
 
-A die of more than one medium: a phone with a second flash memory, its file beside the first (`final.nand` beside
-`final.nor`). It is everything `flash-image/1` is, and:
+A die laid by a factory procedure with a revision and a machine behaviour of its own (`dct4-tiku`, the 6230's;
+`dct4-wd2`, the 7610's), with the other media it has, each file beside the first (`final.nand` beside `final.nor`).
+It is everything `flash-image/1` is, and:
 
 | Where | Rule |
 |---|---|
 | `files[0]` | role `image`: the first medium, as in `flash-image/1` |
-| then 1 to 3 files | role `medium`: each other medium as one gzip member, with `unpacked`, the sizes held as the image's; `name` is its file beside the die, `final.` and 1 to 16 of `a-z 0-9`, never `final.nor`, each once |
-| one file | role `stamp`, required: its `die.media` names exactly these media (the last part of each `slot`, its size and SHA-256) |
+| then 0 to 3 files | role `medium`: each other medium as one gzip member, with `unpacked`, the sizes held as the image's; `name` is its file beside the die, `final.` and 1 to 16 of `a-z 0-9`, never `final.nor`, each once |
+| one file | role `stamp`, required: its `die.media` names exactly these media (the last part of each `slot`, its size and SHA-256), none where there are none |
 | `data.procedure` | the factory's lay procedure that made it, a safe name |
 
 Its files are required unless one says `optional`:
@@ -164,8 +166,9 @@ own of the same procedure. The die goes to the reader's own factory revision's f
 is where its factory keeps a die of that firmware, and another die there is kept until asked to replace it. A die whose
 first medium is the entry's and whose other media are missing or wrong is half an install, and is downloaded again.
 
-It is a major of its own because a reader of `flash-image/1` ignores every file whose role it does not know, and would install
-the die without its other media. `ngfxe factory publish` lists these entries in a [part](#parts) of their own, whose
+It is a major of its own because a reader of `flash-image/1` judges every die by the one revision and behaviour of the
+procedures without a pair of their own, and ignores every file whose role it does not know: it would take a die of
+another procedure as one of another factory, and install a die without its other media. `ngfxe factory publish` lists these entries in a [part](#parts) of their own, whose
 `kinds` name `flash-image/2` alone, named by its SHA-256 (`part-<sha256>.json`): a reader that does not read the kind never
 asks for the part, and reads the index as it would without it. `manifest.json` never lists one.
 
@@ -233,8 +236,8 @@ for a registry checks the signature against the key the index itself names:
 
 The index holds each part's SHA-256 and a part each of its files', so the signature covers every medium of every image.
 
-`ngfxe factory publish` writes an unsigned index (without `signing`, and with no `parts` but the one for dies of more than
-one medium); when you publish again into a folder
+`ngfxe factory publish` writes an unsigned index (without `signing`, and with no `parts` but the one for dies of a
+procedure of its own); when you publish again into a folder
 that held a signed one, remove the old `.sig` too, or readers refuse the folder.
 
 ## Serving

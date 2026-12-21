@@ -606,6 +606,8 @@ zones = [ # first match wins; a binding zone's cap is not lifted by a record ([d
   # the skin cases `gen ts` writes, a file a product: each grows with the product's looks alone (the largest, four looks
   # in seven views: 577 KiB)
   { path = "src/emulator/libs/app/ngfxe-core/src/generated/skin-cases/**", max_kib = 1024 },
+  # the image cases `gen ts` writes: every answer of the images' rules, each case's documents whole (269 KiB)
+  { path = "src/emulator/libs/app/ngfxe-core/src/generated/images-cases.json", max_kib = 512 },
   { path = "LICENSE", max_kib = 256 },
   { path = "**", max_kib = 256 },
 ]

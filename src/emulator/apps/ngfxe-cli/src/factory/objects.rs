@@ -307,13 +307,15 @@ fn checked(from: &Folder, img: &Image) -> Result<Checked, String> {
     Ok(rebuilt)
 }
 
-/// Recreate the complete entry and gzip members from the verified die and the board's lay procedure.
+/// Recreate the complete entry and gzip members from the verified die and the board's lay procedure: with its lay where
+/// that procedure has a pair of its own or the die has other media, so an entry made without it is refused.
 fn rebuild(from: &Folder, img: &Image, procedure: &str, die: &[u8], stamp: Option<Vec<u8>>) -> Result<Checked, String> {
     let stamped = stamp.as_deref().and_then(Stamp::from_json);
-    if !img.media.is_empty() {
+    let own = super::publish::own_lay(procedure) || !img.media.is_empty();
+    if own {
         let s = stamped
             .as_ref()
-            .ok_or("a die of more than one medium needs a factory stamp")?;
+            .ok_or("a die of a lay of its own needs a factory stamp")?;
         if let Some(why) = super::publish::bringup_refusal(s) {
             return Err(why);
         }
@@ -327,7 +329,7 @@ fn rebuild(from: &Folder, img: &Image, procedure: &str, die: &[u8], stamp: Optio
         img.machine_behaviour,
         stamp_made.unwrap_or_else(|| img.made.clone()),
     )?;
-    let (fresh, members) = if img.media.is_empty() {
+    let (fresh, members) = if !own {
         let (one, gz) = ngfxe_images_publish::publish::entry(&facts, die, stamp.as_deref())?;
         (one, vec![gz])
     } else {
@@ -336,7 +338,7 @@ fn rebuild(from: &Folder, img: &Image, procedure: &str, die: &[u8], stamp: Optio
             procedure,
             media: &media,
         };
-        let raw = stamp.as_deref().ok_or("a die of more than one medium needs a stamp")?;
+        let raw = stamp.as_deref().ok_or("a die of a lay of its own needs a stamp")?;
         ngfxe_images_publish::publish::entry_media(&facts, die, others, raw)?
     };
     Ok(Checked {

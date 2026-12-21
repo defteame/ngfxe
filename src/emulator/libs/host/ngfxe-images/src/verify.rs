@@ -137,7 +137,8 @@ pub(crate) fn stamps_media(v: &serde_json::Value, want: &[Medium]) -> bool {
 }
 
 /// Checks the factory stamp that came with `img`: the manifest's size and SHA-256 for it, and that it stamps this
-/// build, factory revision, machine behaviour and die, and for a die of more than one medium exactly its other media.
+/// build, factory revision, machine behaviour and die, and for a die of a lay of its own exactly its other media (none
+/// where it has none).
 ///
 /// # Errors
 /// [`VerifyError`].
@@ -165,10 +166,10 @@ pub fn check_stamp(img: &Image, stamp: &[u8]) -> Result<(), VerifyError> {
         ),
         ("die's SHA-256", text(&["die", "image", "sha256"]) == img.image.sha256),
         ("die's size", num(&["die", "image", "size"]) == Some(img.image.size)),
-        // an image of one medium is held to what it always was: what else its stamp says is the factory's
+        // an image judged by the one pair is held to what it always was: what else its stamp says is the factory's
         (
             "list of other media",
-            img.media.is_empty() || stamps_media(&v, &img.media),
+            (img.media.is_empty() && !img.of_own_lay()) || stamps_media(&v, &img.media),
         ),
     ];
     match facts.iter().find(|(_, ok)| !ok) {
@@ -249,13 +250,14 @@ mod tests {
         let mut img = two_media("ab12-0200");
         img.stamp = None;
         let nand = serde_json::json!({"slot": "soc.nand", "image": {"size": 2048, "sha256": "d".repeat(64)}});
-        let stamped = |media: serde_json::Value| {
-            let mut v: serde_json::Value = serde_json::from_slice(&stamp(&img)).unwrap();
+        let stamped_as = |img: &Image, media: serde_json::Value| {
+            let mut v: serde_json::Value = serde_json::from_slice(&stamp(img)).unwrap();
             if !media.is_null() {
                 v["die"]["media"] = media;
             }
-            check_stamp(&img, &serde_json::to_vec(&v).unwrap())
+            check_stamp(img, &serde_json::to_vec(&v).unwrap())
         };
+        let stamped = |media: serde_json::Value| stamped_as(&img, media);
         assert_eq!(stamped(serde_json::json!([nand])), Ok(()));
         let mut other = nand.clone();
         other["image"]["sha256"] = serde_json::json!("f".repeat(64));
@@ -271,6 +273,18 @@ mod tests {
             let e = stamped(bad.clone()).unwrap_err();
             assert!(e.to_string().contains("list of other media"), "{bad}: {e}");
         }
+        // a die of a lay of its own and no other medium: its stamp names none
+        let mut own = img.clone();
+        own.media.clear();
+        assert_eq!(stamped_as(&own, serde_json::Value::Null), Ok(()));
+        assert_eq!(stamped_as(&own, serde_json::json!([])), Ok(()));
+        assert!(stamped_as(&own, serde_json::json!([nand])).is_err(), "a NAND it lacks");
+        own.procedure.clear();
+        assert_eq!(
+            stamped_as(&own, serde_json::json!([nand])),
+            Ok(()),
+            "judged by the one pair, as it always was"
+        );
     }
 
     #[test]

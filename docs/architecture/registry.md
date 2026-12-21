@@ -98,9 +98,9 @@ checked, or any other registry's URL or folder.
 
 ## Publishing
 
-- `ngfxe factory publish --out DIR` writes a folder's unsigned `registry.json` (single-medium images as
-  `flash-image/1` entries) beside its `manifest.json`. Any static host can serve the folder. A phone with more than
-  one flash memory, such as the 6230 with its NOR and NAND, has a
+- `ngfxe factory publish --out DIR` writes a folder's unsigned `registry.json` (images judged by the one factory
+  revision as `flash-image/1` entries) beside its `manifest.json`. Any static host can serve the folder. A die laid
+  by a procedure of its own revision, such as the 6230's with its NOR and NAND or the 7610's, has a
   [`flash-image/2` entry](../formats/registry.md#flash-image2) in a separate part of the index. Omitting it from
   `manifest.json` lets older readers use the rest of the folder.
 - For ngfxe's own registry, the images, dev and release workflows run xtask's

@@ -113,7 +113,7 @@ interface Beside {
   pixels?: ArrayBuffer;
   /** How a `catalog`'s registry and its downloads are asked (the images layer): `include` sends the site's cookies. */
   credentials?: RequestCredentials;
-  /** Beside `catalog`: the lays whose images of more than one medium the page is offered (`./families.ts`). */
+  /** Beside `catalog`: the lays whose images, those of a lay of its own, the page is offered (`./families.ts`). */
   lays?: readonly Lay[];
 }
 

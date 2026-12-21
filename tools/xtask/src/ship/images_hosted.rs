@@ -525,13 +525,13 @@ fn ngfxe_index(
         scheme: "ed25519".to_owned(),
         key: key.hex(),
     });
-    for img in man.images.iter().filter(|img| img.media.is_empty()) {
+    for img in man.images.iter().filter(|img| !img.of_own_lay()) {
         i.upsert(ngfxe_images::listing::entry_of(img, made));
     }
     i
 }
 
-/// The signed registry and the immutable part its index covers, when it has multi-medium images.
+/// The signed registry and the immutable part its index covers, when it has images of a lay of its own.
 struct Offer {
     index: String,
     signature: String,
@@ -543,7 +543,7 @@ fn signed_index(env: &str, man: &Manifest, made: &str, sequence: u64, seed: &ngf
     let entries: Vec<_> = man
         .images
         .iter()
-        .filter(|img| !img.media.is_empty())
+        .filter(|img| img.of_own_lay())
         .map(|img| ngfxe_images::listing::entry_of(img, made))
         .collect();
     let part = ngfxe_images::listing::media_part(&entries);
@@ -608,7 +608,7 @@ fn catalogue(root: &Path, env: &str, files: &str, index: &str, dry_run: bool) ->
     for b in &none {
         println!("images catalogue: warning: {b} has no image yet (the images workflow makes it): not listed");
     }
-    let legacy = man.images.iter().filter(|i| i.media.is_empty()).count();
+    let legacy = man.images.iter().filter(|i| !i.of_own_lay()).count();
     let json = man.to_json();
     let sha = ngfxe_digest::sha256_hex(json.as_bytes()).to_string();
     let name = offer_name(&sha);
@@ -808,6 +808,13 @@ mod tests {
             },
         });
         man.upsert(two.clone());
+        // a die of one medium of a lay of its own: in the part too, never in the list
+        let mut own = man.images[0].clone();
+        own.id = "own-r3-m2".to_owned();
+        own.build = "own".to_owned();
+        own.machine_behaviour = 2;
+        own.procedure = "test-lay".to_owned();
+        man.upsert(own.clone());
         assert_eq!(man.to_json(), original);
         let seed = ngfxe_signing::Seed::from_bytes([9; 32]);
         let offer = signed_index("dev", &man, &man.made, 1_793_793_600, &seed);
@@ -845,6 +852,7 @@ mod tests {
         listing::add_part(&mut l, &part, body.as_bytes(), reads).unwrap();
         assert!(l.skipped.is_empty(), "{:?}", l.skipped);
         assert_eq!(l.manifest.find(&two.id), Some(&two));
+        assert_eq!(l.manifest.find(&own.id), Some(&own));
     }
 
     #[test]

@@ -6,10 +6,11 @@
 //! keeps its own fields (name, publisher, terms, takedown); a new one is named after the folder. Its `sequence` grows
 //! with each publication: the time in seconds, past the last one.
 //!
-//! A die of more than one medium ([`Publisher::add_media`]) also has a member for each other medium (`<id>.nand.gz`). It
-//! is a `flash-image/2` entry in the index's own part for them (`part-<sha256>.json`, `listing::media_part`), never in
-//! `manifest.json`: an `ngfxe.images/1` reader would install it without them. With no such image the folder holds no
-//! part, and its files are what they are without this.
+//! A die laid by a procedure with a pair of its own ([`Publisher::add_media`]) also has a member for each other medium
+//! it has (`<id>.nand.gz`). It is a `flash-image/2` entry in the index's own part for them (`part-<sha256>.json`,
+//! `listing::media_part`), never in `manifest.json`: an `ngfxe.images/1` reader would judge it by its one pair, and
+//! install it without its other media. With no such image the folder holds no part, and its files are what they are
+//! without this.
 //!
 //! A manifest already in the folder keeps its entries (an image published again replaces its entry, by id), and so does
 //! that part, except those whose files are missing or of another size: these are dropped with a note. Each file is
@@ -56,12 +57,12 @@ pub struct Facts {
     pub made: String,
 }
 
-/// A die's other media as its factory left them.
+/// The lay of a die laid by a procedure with a pair of its own, and its other media as its factory left them.
 #[derive(Clone, Copy, Debug)]
 pub struct Others<'a> {
     /// The lay procedure that made the die.
     pub procedure: &'a str,
-    /// Each medium: its file's name beside the die (`final.nand`), and its bytes.
+    /// Each medium: its file's name beside the die (`final.nand`), and its bytes; none for a die of one medium.
     pub media: &'a [(String, Vec<u8>)],
 }
 
@@ -70,7 +71,7 @@ pub struct Others<'a> {
 pub struct Publisher {
     dir: PathBuf,
     manifest: Manifest,
-    /// Its images of more than one medium, as the index's part lists them.
+    /// Its images of a lay of its own, as the index's part lists them.
     media: Vec<Entry>,
 }
 
@@ -149,8 +150,8 @@ impl Publisher {
         Ok(img)
     }
 
-    /// Publishes a die of more than one medium with its stamp: writes its checked members and the stamp, and its entry
-    /// replaces any with the same id.
+    /// Publishes a die laid by a procedure with a pair of its own, with its stamp: writes its checked members and the
+    /// stamp, and its entry replaces any with the same id.
     ///
     /// # Errors
     /// The facts do not make a valid entry, the stamp does not name these media, or a file cannot be written.
@@ -166,7 +167,7 @@ impl Publisher {
         Ok(img)
     }
 
-    /// Writes the manifest, then the part of the images of more than one medium where there are any, then the registry
+    /// Writes the manifest, then the part of the images of a lay of its own where there are any, then the registry
     /// index, each whole through a rename, and removes the part the index named before. Returns the manifest.
     ///
     /// # Errors
@@ -198,14 +199,14 @@ fn index_in(dir: &Path) -> Option<Index> {
     Index::read(&bytes).ok().map(|r| r.index)
 }
 
-/// The parts of `i` a publisher wrote for its images of more than one medium: those of that kind alone, named by their
+/// The parts of `i` a publisher wrote for its images of a lay of its own: those of that kind alone, named by their
 /// SHA-256 beside the index.
 fn own_parts(i: &Index) -> Vec<PartRef> {
     let own = |p: &&PartRef| p.kinds == [KIND_MEDIA] && p.url == format!("part-{}.json", p.sha256);
     i.parts.iter().filter(own).cloned().collect()
 }
 
-/// The entries of `dir`'s images of more than one medium, as its index's own part lists them, and a note per entry
+/// The entries of `dir`'s images of a lay of its own, as its index's own part lists them, and a note per entry
 /// dropped (a file missing or of another size) and per part that does not read.
 #[must_use]
 pub fn media_in(dir: &Path) -> (Vec<Entry>, Vec<String>) {
@@ -223,7 +224,7 @@ pub fn media_in(dir: &Path) -> (Vec<Entry>, Vec<String>) {
             .map_err(|e| format!("{}: {e}", part.url))
             .and_then(|b| ngfxe_registry::read_part(&b, &part, &mut read).map_err(|e| e.to_string()));
         if let Err(why) = done {
-            notes.push(format!("dropped the images of more than one medium: {why}"));
+            notes.push(format!("dropped the images of a lay of its own: {why}"));
             continue;
         }
         notes.extend(read.skipped.iter().map(|s| format!("dropped {s}")));
@@ -254,7 +255,7 @@ fn unix_of(t: &str) -> u64 {
         .unwrap_or(0)
 }
 
-/// The folder's registry index for `m` and the part of its images of more than one medium.
+/// The folder's registry index for `m` and the part of its images of a lay of its own.
 fn index_of(dir: &Path, m: &Manifest, part: Option<PartRef>) -> Index {
     let old = index_in(dir);
     let named = dir
@@ -294,11 +295,12 @@ fn member(url: String, gz: &[u8]) -> Remote {
     }
 }
 
-/// The entry and gzip members (its die's, then its other media's in their order) of a die of more than one medium, made
-/// and checked as [`entry`] makes one's: each member reads back as its medium, and the stamp names them all.
+/// The entry and gzip members (its die's, then its other media's in their order) of a die laid by a procedure with a
+/// pair of its own, made and checked as [`entry`] makes one's: each member reads back as its medium, and the stamp
+/// names them all.
 ///
 /// # Errors
-/// The facts do not make a valid entry, it has no other medium, or a member or the stamp does not check.
+/// The facts do not make a valid entry, it names no lay, or a member or the stamp does not check.
 pub fn entry_media(f: &Facts, die: &[u8], others: Others<'_>, stamp: &[u8]) -> Result<(Image, Vec<Vec<u8>>), String> {
     let (mut img, gz) = made(f, die, Some(stamp));
     let mut members = vec![gz];
@@ -313,8 +315,8 @@ pub fn entry_media(f: &Facts, die: &[u8], others: Others<'_>, stamp: &[u8]) -> R
         members.push(gz);
     }
     others.procedure.clone_into(&mut img.procedure);
-    if img.media.is_empty() {
-        return Err(format!("{}: a die of one medium", img.id));
+    if !img.of_own_lay() {
+        return Err(format!("{}: a die of no lay of its own", img.id));
     }
     checked(&img, &members, Some(stamp))?;
     Ok((img, members))
@@ -750,14 +752,24 @@ mod tests {
                 .contains("list of other media")
         );
         assert!(made("final.nor", &NAND).unwrap_err().contains("no medium's file"));
+        // a die of one medium of that lay: its entry with the lay, its one member
         let none = Others {
             procedure: "test-lay",
             media: &[],
         };
+        let (own, members) = entry_media(&f, &DIE, none, &stamp(&f, &DIE, None)).unwrap();
+        assert_eq!(
+            (own.procedure.as_str(), own.media.len(), members.len()),
+            ("test-lay", 0, 1)
+        );
+        let no_lay = Others {
+            procedure: "",
+            media: &[],
+        };
         assert!(
-            entry_media(&f, &DIE, none, &stamp(&f, &DIE, None))
+            entry_media(&f, &DIE, no_lay, &stamp(&f, &DIE, None))
                 .unwrap_err()
-                .contains("one medium")
+                .contains("no lay of its own")
         );
     }
 

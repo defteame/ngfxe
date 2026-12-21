@@ -23,8 +23,10 @@ Where the folder is read and written:
 | the folder written | `ngfxe-images-publish` |
 | the twin of the reader in the web app's core, held to the Rust by the cases `cargo xtask gen ts` writes | `src/emulator/libs/app/ngfxe-core/src/images/` |
 
-A manifest's images have one medium each. A die of more than one (a NAND beside its NOR) is listed in the registry index
-alone, as [`flash-image/2`](registry.md#flash-image2): a reader of this format would install it without the rest.
+A manifest's images have one medium each and are judged by the one factory revision. A die of a procedure of its own
+revision (the 6230's, with a NAND beside its NOR; the 7610's) is listed in the registry index alone, as
+[`flash-image/2`](registry.md#flash-image2): a reader of this format would judge it by the wrong revision, or install it
+without the rest.
 
 ## The published folder
 

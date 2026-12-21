@@ -280,11 +280,11 @@ struct KeptList {
     sequence: Option<u64>,
     #[serde(default)]
     registry: Option<ImageOfferRegistry>,
-    /// Its images of one medium.
+    /// Its images judged by the one pair, each of one medium.
     manifest: Manifest,
-    /// Its images of more than one medium, apart from the manifest's: another version of the app reads this file too
-    /// (they share the cache), and one that does not know this field must not find such an image in `manifest`, where
-    /// it would take it for one of one medium.
+    /// Its images of a lay of its own (more than one medium among them), apart from the manifest's: another version of
+    /// the app reads this file too (they share the cache), and one that does not know this field must not find such an
+    /// image in `manifest`, where it would take it for one of one medium judged by its one pair.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     media: Vec<Image>,
 }
@@ -294,8 +294,8 @@ fn kept_path(dir: &Path, url: &str) -> PathBuf {
     dir.join(format!("{}.json", &h[..16]))
 }
 
-/// A registry's last good list, kept beside the die cache, when one is there and reads: its images of more than one
-/// medium where this host runs their lay (`lays`).
+/// A registry's last good list, kept beside the die cache, when one is there and reads: its images of a lay of its own
+/// where this host runs that lay (`lays`).
 fn read_kept(dir: Option<&Path>, url: &str, lays: &[Lay]) -> Option<Loaded> {
     let bytes = std::fs::read(kept_path(dir?, url)).ok()?;
     let k: KeptList = serde_json::from_slice(&bytes).ok()?;
@@ -303,8 +303,8 @@ fn read_kept(dir: Option<&Path>, url: &str, lays: &[Lay]) -> Option<Loaded> {
         return None;
     }
     let mut manifest = k.manifest;
-    manifest.images.retain(|i| i.media.is_empty());
-    let runs = |i: &Image| !i.media.is_empty() && lays.iter().any(|l| l.procedure == i.procedure);
+    manifest.images.retain(|i| !i.of_own_lay());
+    let runs = |i: &Image| i.of_own_lay() && lays.iter().any(|l| l.procedure == i.procedure);
     manifest.images.extend(k.media.into_iter().filter(runs));
     manifest.check().ok()?;
     Some(Loaded {
@@ -319,7 +319,7 @@ fn read_kept(dir: Option<&Path>, url: &str, lays: &[Lay]) -> Option<Loaded> {
 fn write_kept(dir: Option<&Path>, url: &str, l: &Loaded) {
     let Some(dir) = dir else { return };
     let mut manifest = l.manifest.clone();
-    let (media, one) = manifest.images.into_iter().partition(|i| !i.media.is_empty());
+    let (media, one) = manifest.images.into_iter().partition(|i| i.of_own_lay());
     manifest.images = one;
     let k = KeptList {
         schema: KEPT_SCHEMA.to_owned(),
@@ -1095,8 +1095,8 @@ impl Premade {
 mod tests {
     use super::*;
 
-    /// The kept list's `manifest` never holds an image of more than one medium: an app from before them reads the same
-    /// file, and would take it for an image of one medium and install its NOR alone.
+    /// The kept list's `manifest` never holds an image of a lay of its own: an app from before them reads the same file,
+    /// and would judge it by its one pair, or take one of two media for one of one medium and install its NOR alone.
     #[test]
     fn a_kept_list_is_safe_for_an_app_from_before_two_media() {
         /// The file as such an app reads it.
@@ -1118,6 +1118,10 @@ mod tests {
         }];
         two.procedure = "test-lay".to_owned();
         l.upsert(two.clone());
+        let mut own = l.images[0].clone();
+        own.id = "own".to_owned();
+        own.procedure = "test-lay".to_owned();
+        l.upsert(own.clone());
         let loaded = Loaded {
             manifest: l,
             registry: None,
@@ -1131,7 +1135,7 @@ mod tests {
         let before: Before = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(before.schema, KEPT_SCHEMA, "the same file to both");
         assert_eq!(before.manifest.images.len(), 9);
-        assert!(before.manifest.find("two").is_none());
+        assert!(before.manifest.find("two").is_none() && before.manifest.find("own").is_none());
         // this app: with its lay, as it was; without it, as the other
         let lays = [Lay {
             procedure: "test-lay".to_owned(),
@@ -1141,7 +1145,10 @@ mod tests {
             },
         }];
         let with = read_kept(dir, url, &lays).unwrap().manifest;
-        assert_eq!((with.images.len(), with.find("two")), (10, Some(&two)));
+        assert_eq!(
+            (with.images.len(), with.find("two"), with.find("own")),
+            (11, Some(&two), Some(&own))
+        );
         assert_eq!(read_kept(dir, url, &[]).unwrap().manifest.images.len(), 9);
     }
 

@@ -312,7 +312,7 @@
       }
     },
     "flashImage2": {
-      "description": "flash-image/2: a die of more than one medium (a NAND beside its NOR), published by ngfxe factory publish in a part of its own kind.",
+      "description": "flash-image/2: a die laid by a factory procedure of its own revision, with any other media it has (a NAND beside its NOR), published by ngfxe factory publish in a part of its own kind.",
       "required": ["requires"],
       "properties": {
         "requires": { "$ref": "#/$defs/flashImage1/properties/requires" },
@@ -358,7 +358,7 @@
           "allOf": [
             {
               "contains": { "properties": { "role": { "const": "medium" } }, "required": ["role"] },
-              "minContains": 1,
+              "minContains": 0,
               "maxContains": 3
             },
             {

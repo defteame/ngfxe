@@ -226,7 +226,7 @@ pub(crate) fn flash_images(index: &[u8], named: &ngfxe_registry::PartRef, part: 
 /// A registry's index and a part it names (`ngfxe_registry::Index::read`, `ngfxe_registry::read::read_part`), as a
 /// person adds a registry: the bytes up to a NUL the index, the rest a part it may name (its size and SHA-256 those of
 /// the bytes). An index that reads writes its JSON, which reads back to the same index. Its flash images are read of both
-/// (`ngfxe_images::listing`), as a program that runs the phones of more than one medium reads them.
+/// (`ngfxe_images::listing`), as a program that runs the phones of a lay of its own reads them.
 pub fn registry(data: &[u8]) {
     let (index, part) = split_nul(data);
     let named = ngfxe_registry::PartRef {

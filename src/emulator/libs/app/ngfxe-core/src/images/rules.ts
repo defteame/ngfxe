@@ -64,7 +64,7 @@ export interface Medium {
   file: Remote;
 }
 
-/** One pre-built image, as the manifest lists it, or a registry's index for one of more than one medium. */
+/** One pre-built image, as the manifest lists it, or a registry's index for one of a lay of its own. */
 export interface Image {
   id: string;
   build: string;
@@ -85,9 +85,14 @@ export interface Image {
   notes: string;
   /** Its other media; empty for a die of one medium, every image of a manifest. */
   media: Medium[];
-  /** The lay procedure that made a die of more than one medium (`Ours`' lays); empty for one of one medium. */
+  /** The lay procedure that made the die where that procedure has a pair of its own (`Ours`' lays), every die of more
+   *  than one medium among them; empty for one judged by the one pair. */
   procedure: string;
 }
+
+/** `Image::of_own_lay`: whether it was laid by a procedure with a pair of its own, a [[KIND_MEDIA]] entry, never in a
+ *  manifest, kept in the factory's own folder. */
+export const ofOwnLay = (img: { procedure?: string }): boolean => (img.procedure ?? "") !== "";
 
 /** A manifest. */
 export interface Manifest {
@@ -154,6 +159,9 @@ export interface Row {
   notes: string;
   /** How many other media its die has; left out for none. */
   media?: number;
+  /** The lay procedure that made it, where that procedure has a pair of its own; left out for one judged by the one
+   *  pair. */
+  procedure?: string;
 }
 
 /** The rows of one model. */
@@ -215,10 +223,10 @@ function checkMember(at: string, image: Sized, file: Remote): string | null {
   return null;
 }
 
-/** An image's other media checked: at most [[MEDIA_MAX]], each beside the die under a name of its own, with the lay that
- *  made the die and the stamp that names them all. */
+/** An image's other media and its lay checked: at most [[MEDIA_MAX]] media, each beside the die under a name of its
+ *  own; a die with any, or with a lay of its own, has that lay and the stamp that names what it holds. */
 function checkMedia(img: Image): string | null {
-  if (img.media.length === 0) {
+  if (img.media.length === 0 && !ofOwnLay(img)) {
     return null;
   }
   if (img.media.length > MEDIA_MAX) {
@@ -239,7 +247,7 @@ function checkMedia(img: Image): string | null {
   if (!registry.isSafeName(img.procedure)) {
     return `procedure \`${img.procedure}\` is not a safe name`;
   }
-  return img.stamp === null ? "it has no stamp: a die of more than one medium has one" : null;
+  return img.stamp === null ? "it has no stamp: a die of a lay of its own has one" : null;
 }
 
 /** What an image's die is in all, every medium of it. */
@@ -527,6 +535,7 @@ export function rowOf(img: Image, ours: This, local: Local): Row {
     fit,
     notes: img.notes,
     ...(img.media.length === 0 ? {} : { media: img.media.length }),
+    ...(img.procedure === "" ? {} : { procedure: img.procedure }),
   };
 }
 
@@ -556,8 +565,8 @@ export function note(r: Row): string | null {
     case "same":
       return null;
     case "other-factory":
-      // one of more than one medium goes to this ngfxe's own folder
-      if (r.media !== undefined) {
+      // one of a lay of its own goes to this ngfxe's own folder
+      if (ofOwnLay(r)) {
         return `made by factory revision ${r.fit.theirs}; this ngfxe's is ${r.fit.ours}: it runs, and this ngfxe's factory would make it anew`;
       }
       return `made by factory revision ${r.fit.theirs}; this ngfxe's is ${r.fit.ours} (kept in its own r${r.fit.theirs} folder)`;
@@ -667,15 +676,14 @@ export function progressText(done: number, total: number): string {
 interface Placed {
   build: string;
   factory: number;
-  media?: number | readonly unknown[];
+  procedure?: string;
 }
 
-/** The folder an image goes to, below the cache's `dies/`: exactly where the factory would have put it. One of one
- *  medium to its own revision's; one of more than one to the factory's (`rev`, this ngfxe's factory revision), where the
- *  person's own build of the firmware is. */
+/** The folder an image goes to, below the cache's `dies/`: exactly where the factory would have put it. One judged by
+ *  the one pair to its own revision's; one of a lay of its own to the factory's (`rev`, this ngfxe's factory revision),
+ *  where the person's own build of the firmware is. */
 export function imageDir(img: Placed, rev: number): string {
-  const others = typeof img.media === "object" ? img.media.length : (img.media ?? 0);
-  return `${img.build}/r${others === 0 ? img.factory : rev}`;
+  return `${img.build}/r${ofOwnLay(img) ? rev : img.factory}`;
 }
 
 /** Where its die goes. */
@@ -932,8 +940,8 @@ export async function checkStamp(img: Image, stamp: Uint8Array): Promise<string 
     ["machine behaviour", num(["key", "machine"]) === img.machine_behaviour],
     ["die's SHA-256", text(["die", "image", "sha256"]) === img.image.sha256],
     ["die's size", num(["die", "image", "size"]) === img.image.size],
-    // an image of one medium is held to what it always was: what else its stamp says is the factory's
-    ["list of other media", img.media.length === 0 || stampsMedia(at(["die", "media"]), img.media)],
+    // an image judged by the one pair is held to what it always was: what else its stamp says is the factory's
+    ["list of other media", (img.media.length === 0 && !ofOwnLay(img)) || stampsMedia(at(["die", "media"]), img.media)],
   ];
   const bad = facts.find(([, ok]) => !ok);
   return bad ? words(`its ${bad[0]} is not the entry's`) : null;
@@ -1007,7 +1015,8 @@ export function resolve(manifest: string, reference: string): { url: string } | 
 
 /** The kind of a die of one medium. */
 export const KIND = "flash-image/1";
-/** The kind of a die of more than one medium, read by a page that runs its lay. */
+/** The kind of a die laid by a procedure with a pair of its own, with its other media where it has any, read by a page
+ *  that runs its lay. */
 export const KIND_MEDIA = "flash-image/2";
 
 /** The kinds a reader reads (`Reads::kinds`). */
@@ -1059,7 +1068,7 @@ function remoteOf(f: registry.File, encoding: string | null): Remote {
   return { url: p[0] ?? "", encoding, size: f.size, sha256: f.sha256, mirrors: p.slice(1) };
 }
 
-/** `media_of`: a [[KIND_MEDIA]] entry's other media and its lay, or why not (thrown as words). A file of a role it does
+/** `media_of`: a [[KIND_MEDIA]] entry's other media (none or more) and its lay, or why not (thrown as words). A file of a role it does
  *  not know is left out where it is marked optional, and refuses the entry where it is not. */
 function mediaOf(e: registry.Entry, lays: readonly Lay[]): { media: Medium[]; procedure: string } {
   for (const [i, f] of e.files.entries()) {
@@ -1086,9 +1095,6 @@ function mediaOf(e: registry.Entry, lays: readonly Lay[]): { media: Medium[]; pr
         file: remoteOf(f, GZIP),
       };
     });
-  if (media.length === 0) {
-    throw new registry.Why(`it has no \`medium\`: a die of one medium is a \`${KIND}\``);
-  }
   const procedure = dataText(e.data, "procedure", true);
   if (!lays.some((l) => l.procedure === procedure)) {
     throw new registry.Why(`its lay \`${procedure}\` is none this ngfxe runs`);

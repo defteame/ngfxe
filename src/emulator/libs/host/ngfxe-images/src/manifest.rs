@@ -11,9 +11,11 @@
 //!
 //! [`Manifest::to_json`] is deterministic: entries sorted by id, pretty-printed, a trailing newline.
 //!
-//! An image may be a die of more than one medium ([`Image::media`]: a NAND beside its NOR). Such an image comes from a
-//! registry's index alone (`flash-image/2`, [`crate::listing`]): `ngfxe.images/1` has no place for a second medium, and
-//! a reader of it would install the die without it, so [`Manifest::to_json`] never writes one.
+//! An image may be a die laid by a procedure with a pair of its own ([`Image::procedure`], [`Image::of_own_lay`]), and
+//! such a die may have more than one medium ([`Image::media`]: a NAND beside its NOR). Such an image comes from a
+//! registry's index alone (`flash-image/2`, [`crate::listing`]): `ngfxe.images/1` has no place for its lay or a second
+//! medium, and a reader of it would judge the die by another pair or install it without its NAND, so
+//! [`Manifest::to_json`] never writes one.
 
 use std::fmt;
 
@@ -130,8 +132,9 @@ pub struct Image {
     /// and [`Manifest::to_json`] writes none).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub media: Vec<Medium>,
-    /// The lay procedure that made a die of more than one medium, by which the pair it is judged by is found
-    /// ([`crate::offer::Ours::of`]); empty for a die of one medium.
+    /// The lay procedure that made the die where that procedure has a pair of its own, by which the pair it is judged by
+    /// is found ([`crate::offer::Ours::of`]); every die of more than one medium has one. Empty for a die judged by this
+    /// ngfxe's one pair.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub procedure: String,
 }
@@ -249,6 +252,13 @@ impl Image {
         }
     }
 
+    /// Whether it was laid by a procedure with a pair of its own ([`Image::procedure`]): a `flash-image/2` entry, never
+    /// in a manifest, kept in the factory's own folder ([`crate::cache`]).
+    #[must_use]
+    pub fn of_own_lay(&self) -> bool {
+        !self.procedure.is_empty()
+    }
+
     /// What its die is, every medium of it: its SHA-256, and each other medium's name and SHA-256. Two images with one
     /// are the same image, whoever offers them.
     #[must_use]
@@ -325,10 +335,10 @@ impl Image {
         Ok(())
     }
 
-    /// Checks its other media: at most [`MEDIA_MAX`], each beside the die under a name of its own, with the lay that
-    /// made the die and the stamp that names them all.
+    /// Checks its other media and its lay: at most [`MEDIA_MAX`] media, each beside the die under a name of its own; a
+    /// die with any, or with a lay of its own, has that lay and the stamp that names what it holds.
     fn check_media(&self) -> Result<(), String> {
-        if self.media.is_empty() {
+        if self.media.is_empty() && !self.of_own_lay() {
             return Ok(());
         }
         if self.media.len() > MEDIA_MAX {
@@ -350,7 +360,7 @@ impl Image {
             return Err(format!("procedure `{}` is not a safe name", self.procedure));
         }
         if self.stamp.is_none() {
-            return Err("it has no stamp: a die of more than one medium has one".to_owned());
+            return Err("it has no stamp: a die of a lay of its own has one".to_owned());
         }
         Ok(())
     }
@@ -449,11 +459,11 @@ impl Manifest {
         Ok(())
     }
 
-    /// The manifest's file text: its images of one medium (module docs).
+    /// The manifest's file text: its images judged by this ngfxe's one pair, each of one medium (module docs).
     #[must_use]
     pub fn to_json(&self) -> String {
         let mut m = self.clone();
-        m.images.retain(|i| i.media.is_empty());
+        m.images.retain(|i| !i.of_own_lay());
         m.images.sort_by(|a, b| a.id.cmp(&b.id));
         let mut s = serde_json::to_string_pretty(&m).unwrap_or_default();
         s.push('\n');
@@ -599,6 +609,26 @@ pub(crate) mod tests {
         let one = m.to_json();
         m.upsert(two);
         assert_eq!(m.to_json(), one, "the image of one medium alone, byte for byte");
+    }
+
+    /// A die of one medium laid by a procedure with a pair of its own: checked with its lay and its stamp, and never in
+    /// a manifest, whose reader would judge it by its one pair.
+    #[test]
+    fn a_die_of_a_lay_of_its_own_is_checked_and_never_in_a_manifest() {
+        let mut own = image("ab12-0300");
+        own.procedure = "test-lay".to_owned();
+        assert!(own.of_own_lay() && !image("ab12-0300").of_own_lay());
+        assert_eq!(own.check(), Ok(()));
+        let mut bad = own.clone();
+        bad.stamp = None;
+        assert!(bad.check().unwrap_err().contains("no stamp"));
+        bad = own.clone();
+        "../lay".clone_into(&mut bad.procedure);
+        assert!(bad.check().unwrap_err().contains("procedure"));
+        let mut m = manifest(&["ab12-0100"]);
+        let one = m.to_json();
+        m.upsert(own);
+        assert_eq!(m.to_json(), one, "the image judged by the one pair alone");
     }
 
     pub(crate) fn manifest(builds: &[&str]) -> Manifest {

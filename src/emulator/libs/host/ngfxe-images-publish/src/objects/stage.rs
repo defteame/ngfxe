@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The private handoff between the factory and the publisher. The last upload is the original manifest for a
-//! folder of single-medium images. With more media it is a self-contained registry index at the same staging key.
-//! This lets the server use a fixed set of links before it knows any content hashes. An old publisher refuses
-//! that schema. Neither the folder's manifest nor any public manifest gains an entry of more than one medium.
+//! folder of images judged by the one pair, each of one medium. With an image of a lay of its own (more media among
+//! them) it is a self-contained registry index at the same staging key. This lets the server use a fixed set of links
+//! before it knows any content hashes. An old publisher refuses that schema. Neither the folder's manifest nor any
+//! public manifest gains an entry of a lay of its own.
 
 use std::path::Path;
 
@@ -49,8 +50,8 @@ fn read(from: &Folder, bytes: &[u8], reads: Reads<'_>) -> Result<Manifest, Strin
         }
         for e in entries {
             let img = listing::flash_image(&e, reads)?;
-            if img.media.is_empty() {
-                return Err(format!("{}: no other medium in the media part", img.id));
+            if !img.of_own_lay() {
+                return Err(format!("{}: no lay of its own in the media part", img.id));
             }
             m.images.push(img);
         }
@@ -73,7 +74,7 @@ pub(crate) fn plan(dir: &Path, reads: Reads<'_>) -> Result<(Vec<u8>, Vec<String>
         names.extend(img.media.iter().map(|x| x.file.url.clone()));
         names.extend(img.stamp.as_ref().map(|s| s.url.clone()));
     }
-    if m.images.iter().any(|i| !i.media.is_empty()) {
+    if m.images.iter().any(ngfxe_images::manifest::Image::of_own_lay) {
         m.images.sort_by(|a, b| a.id.cmp(&b.id));
         let mut index = Index::new("Staged images", &m.made, 1);
         index.producer = Some(m.producer.clone());

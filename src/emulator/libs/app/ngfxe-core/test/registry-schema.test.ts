@@ -26,7 +26,7 @@ interface ListingCase {
 }
 
 const cases = (raw as unknown as { listings: ListingCase[] }).listings;
-/** The cases of dies of more than one medium, each with its parts' documents. */
+/** The cases of dies of a lay of its own, each with its parts' documents. */
 const media = (raw as unknown as { media: { listings: (ListingCase & { parts: { text: string }[] })[] } }).media
   .listings;
 const ajv = new Ajv2020({ allErrors: true, strict: false });
@@ -58,11 +58,17 @@ describe("the registry's JSON Schema", () => {
     expect(skipping && verdict(JSON.parse(skipping.text))).not.toBe("valid");
   });
 
-  it("takes a die of two media as the reader does, entry by entry", () => {
+  it("takes a die of a lay of its own as the reader does, entry by entry", () => {
     const named = (name: string) => media.find((c) => c.name === name);
-    const good = named("a die of two media in its part");
-    expect(verdict(JSON.parse(good?.text ?? ""))).toBe("valid");
-    expect(verdict(JSON.parse(good?.parts[0]?.text ?? ""))).toBe("valid");
+    for (const name of [
+      "a die of two media in its part",
+      "a die of a lay of its own and no other medium in its part",
+    ]) {
+      const good = named(name);
+      expect(good?.skipped, name).toEqual([]);
+      expect(verdict(JSON.parse(good?.text ?? "")), name).toBe("valid");
+      expect(verdict(JSON.parse(good?.parts[0]?.text ?? "")), name).toBe("valid");
+    }
     const bad = named("every way a die of two media is skipped");
     const part = JSON.parse(bad?.parts[0]?.text ?? "") as { entries: { id: string; kind: string }[] };
     const skipped = (id: string) => bad?.skipped?.find((s) => s.startsWith(`${id}: `)) ?? null;

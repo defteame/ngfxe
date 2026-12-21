@@ -485,7 +485,13 @@ mod tests {
             ngfxe_images::cache::image_die(&img),
             ngfxe_emu_factory::die_path("zz-build")
         );
-        // a die of more than one medium: where the factory keeps it, whatever its lay's own revision
+        // a die of a lay of its own: where the factory keeps it, whatever its lay's own revision, with its NAND where
+        // it has one
+        "zz-lay".clone_into(&mut img.procedure);
+        assert_eq!(
+            ngfxe_images::cache::image_die(&img),
+            ngfxe_emu_factory::die_path("zz-build")
+        );
         let nand = ngfxe_images::manifest::Medium {
             name: "final.nand".to_owned(),
             image: img.image.clone(),

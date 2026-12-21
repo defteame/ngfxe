@@ -19,12 +19,13 @@
 //   and facts. A file that fails its check is deleted, never resumed. Then the die and its stamp are installed through
 //   the core's own `import`, as a dropped die cache is (`dies/<build>/r<N>/final.nor`, `stamp.json`: `Place::Die`; the
 //   core lists the library again), the stored die is hashed by the core once more, and the part is removed.
-// - **An image of more than one medium** (a NAND beside its NOR, `flash-image/2`): offered where the `catalog` command
-//   carries the lays the page runs (`lays`, the client's), and judged by its lay's own pair. Its members come down in
-//   turn, each into a part of its own, their progress one download's; every one is checked before any is imported, the
-//   other media first and the stamp last. It goes to the factory's own folder: another die there is the person's, and is
-//   replaced only when asked; the image's own NOR with its NAND missing or wrong is half an install, and comes again. Only
-//   the module of such a phone's family keeps the other media (`ImagesEnv.media`): another refuses the download first.
+// - **An image of a lay of its own** (`flash-image/2`, with a NAND beside its NOR where it has one): offered where the
+//   `catalog` command carries the lays the page runs (`lays`, the client's), and judged by its lay's own pair. Its
+//   members come down in turn, each into a part of its own, their progress one download's; every one is checked before
+//   any is imported, the other media first and the stamp last. It goes to the factory's own folder: another die there is
+//   the person's, and is replaced only when asked; the image's own NOR with its NAND missing or wrong is half an
+//   install, and comes again. Only the module of such a phone's family keeps the other media (`ImagesEnv.media`):
+//   another refuses the download of one that has them first.
 // - **A store that does not let the page read it**: a browser reports only that a fetch failed when a server on
 //   another origin does not answer the page's origin with CORS (a registry on another origin, or the store a registry
 //   redirects a download to: a `302` to a presigned URL). A registry on another origin then gets a message saying what

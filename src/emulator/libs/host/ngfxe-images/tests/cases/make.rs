@@ -8,8 +8,8 @@
 //! Each list pairs inputs with the Rust's answers: [`Manifest::read`] (`manifests`), [`Row::of`] (`fits`),
 //! [`offer::offer`] (`catalogues`), [`verify::check_stamp`] (`stamps`), [`verify::open_image`] (`opens`), the size
 //! and progress texts, the die cache's paths, [`Source`] (`sources`, `resolves`), and [`listing::read`] with
-//! [`listing::add_part`] (`listings`); and the same of dies of more than one medium (`media`), judged by their lay's own
-//! pair ([`ours`]). A refusal that ends in serde's words keeps only its start (`prefix`).
+//! [`listing::add_part`] (`listings`); and the same of dies of a lay of its own (`media`), of two media and of one,
+//! judged by their lay's own pair ([`ours`]). A refusal that ends in serde's words keeps only its start (`prefix`).
 //!
 //! Every input is synthetic: no real product, no firmware byte (the dies are patterns).
 
@@ -101,7 +101,7 @@ fn image(build: &str) -> Image {
     }
 }
 
-/// What the cases of dies of more than one medium are judged by: [`THIS`], and a lay's own pair.
+/// What the cases of dies of a lay of its own are judged by: [`THIS`], and a lay's own pair.
 fn ours() -> Ours {
     Ours {
         this: THIS,
@@ -136,6 +136,13 @@ fn two_media(build: &str) -> Image {
         },
     }];
     i.procedure = "test-lay".to_owned();
+    i
+}
+
+/// An entry of a synthetic build of one medium, made by that lay.
+fn own_lay(build: &str) -> Image {
+    let mut i = two_media(build);
+    i.media.clear();
     i
 }
 
@@ -1030,18 +1037,25 @@ fn listings() -> Vec<Value> {
     out
 }
 
-/// The cases of dies of more than one medium.
+/// The cases of dies of a lay of its own: of two media, and of one.
 fn media() -> Value {
     let img = two_media("ab12-0300");
-    let older = {
-        let mut i = img.clone();
+    let own = own_lay("ab12-0320");
+    let older = |i: &Image| {
+        let mut i = i.clone();
         i.factory = 6;
         i
     };
-    let rows: Vec<Value> = [(&img, Local::Absent), (&older, Local::Other { sha256: "e".repeat(64) })]
-        .into_iter()
-        .map(|(i, l)| json!({ "image": i, "local": l, "is": row_json(&Row::of(i, ours().of(i), l.clone())) }))
-        .collect();
+    let other = Local::Other { sha256: "e".repeat(64) };
+    let rows: Vec<Value> = [
+        (&img, Local::Absent),
+        (&older(&img), other.clone()),
+        (&own, Local::Absent),
+        (&older(&own), other),
+    ]
+    .into_iter()
+    .map(|(i, l)| json!({ "image": i, "local": l, "is": row_json(&Row::of(i, ours().of(i), l.clone())) }))
+    .collect();
     let m = &img.media[0];
     json!({
         "ours": ours(),
@@ -1056,20 +1070,66 @@ fn media() -> Value {
             "partial": cache::partial(&img),
             "medium_partial": cache::medium_partial(&img, m),
         },
+        // one of one medium goes to the same folder
+        "own_path": {
+            "image": own,
+            "die": cache::image_die(&own),
+            "stamp": cache::image_stamp(&own),
+            "partial": cache::partial(&own),
+        },
         "stamps": media_stamps(),
+        "own_stamps": own_stamps(),
         "opens": media_opens(),
         "listings": media_listings(),
     })
 }
 
-/// Stamps of a die of two media: its own, and each that names other media than the entry's; the entry held once.
-fn media_stamps() -> Value {
-    let mut img = two_media("ab12-0300");
-    img.stamp = None;
-    let nand = json!({
+/// The NAND a stamp of a die of two media names.
+fn nand_of(img: &Image) -> Value {
+    json!({
         "slot": "soc.nand",
         "image": { "size": img.media[0].image.size, "sha256": img.media[0].image.sha256 },
-    });
+    })
+}
+
+/// Each stamp of `img` (listed with none) with its list of media (`Null`: no list), checked; the entry held once.
+fn stamps_of(mut img: Image, lists: Vec<(&str, Value)>) -> Value {
+    img.stamp = None;
+    let cases: Vec<Value> = lists
+        .into_iter()
+        .map(|(name, list)| {
+            let text = stamp_text(&img, |v| {
+                if !list.is_null() {
+                    v["die"]["media"] = list;
+                }
+            });
+            let mut c = stamp_case(name, &img, &text);
+            if let Some(o) = c.as_object_mut() {
+                o.remove("image");
+            }
+            c
+        })
+        .collect();
+    json!({ "image": img, "cases": cases })
+}
+
+/// Stamps of a die of a lay of its own and no other medium: one that names none, and one that names a NAND it lacks.
+fn own_stamps() -> Value {
+    let nand = nand_of(&two_media("ab12-0320"));
+    stamps_of(
+        own_lay("ab12-0320"),
+        vec![
+            ("the stamp of the entry", Value::Null),
+            ("an empty list of media", json!([])),
+            ("a NAND the entry lacks", json!([nand])),
+        ],
+    )
+}
+
+/// Stamps of a die of two media: its own, and each that names other media than the entry's; the entry held once.
+fn media_stamps() -> Value {
+    let img = two_media("ab12-0300");
+    let nand = nand_of(&img);
     let mut bare = nand.clone();
     bare["slot"] = json!("nand");
     let mut other = nand.clone();
@@ -1078,32 +1138,20 @@ fn media_stamps() -> Value {
     size["image"]["size"] = json!(1);
     let mut slot = nand.clone();
     slot["slot"] = json!("soc.sram");
-    let cases: Vec<Value> = [
-        ("the stamp of the entry", json!([nand])),
-        ("a medium named without its chip", json!([bare])),
-        ("no list of media", Value::Null),
-        ("an empty list of media", json!([])),
-        ("another NAND", json!([other])),
-        ("a NAND of another size", json!([size])),
-        ("another medium", json!([slot])),
-        ("a medium more than the entry's", json!([nand, slot])),
-        ("a list of media that is not one", json!({ "soc.nand": nand })),
-    ]
-    .into_iter()
-    .map(|(name, list)| {
-        let text = stamp_text(&img, |v| {
-            if !list.is_null() {
-                v["die"]["media"] = list;
-            }
-        });
-        let mut c = stamp_case(name, &img, &text);
-        if let Some(o) = c.as_object_mut() {
-            o.remove("image");
-        }
-        c
-    })
-    .collect();
-    json!({ "image": img, "cases": cases })
+    stamps_of(
+        img,
+        vec![
+            ("the stamp of the entry", json!([nand])),
+            ("a medium named without its chip", json!([bare])),
+            ("no list of media", Value::Null),
+            ("an empty list of media", json!([])),
+            ("another NAND", json!([other])),
+            ("a NAND of another size", json!([size])),
+            ("another medium", json!([slot])),
+            ("a medium more than the entry's", json!([nand, slot])),
+            ("a list of media that is not one", json!({ "soc.nand": nand })),
+        ],
+    )
 }
 
 /// A medium's member opened, and one that is not its.
@@ -1134,7 +1182,7 @@ fn media_opens() -> Vec<Value> {
     .collect()
 }
 
-/// An index with dies of two media in their part: read without their lay, with it, and with every way an entry is
+/// An index with dies of a lay of its own in their part: read without their lay, with it, and with every way an entry is
 /// skipped.
 fn media_listings() -> Vec<Value> {
     let lays = ours().lays;
@@ -1155,6 +1203,9 @@ fn media_listings() -> Vec<Value> {
     let (part, text) = media_part(&[entry(&two)]).unwrap_or_default();
     let index = index_text(vec![flash("ab12-0100")], |v| v["parts"] = json!([part]));
     let url = part.url.as_str();
+    let (own_part, own_text) = media_part(&[entry(&own_lay("ab12-0320"))]).unwrap_or_default();
+    let own_index = index_text(vec![flash("ab12-0100")], |v| v["parts"] = json!([own_part]));
+    let own_url = own_part.url.as_str();
     let mut out = vec![
         listing_read(
             "a reader without the lay asks for no part",
@@ -1167,6 +1218,12 @@ fn media_listings() -> Vec<Value> {
             "the part with a byte changed",
             &index,
             &[(url, text.replacen('2', "3", 1))],
+            &lays,
+        ),
+        listing_read(
+            "a die of a lay of its own and no other medium in its part",
+            &own_index,
+            &[(own_url, own_text.clone())],
             &lays,
         ),
         listing_read(
@@ -1215,7 +1272,6 @@ fn media_listings() -> Vec<Value> {
     };
     let bad = vec![
         edit("ab12-0301", &|v| v["files"][1]["role"] = json!("later")),
-        edit("ab12-0302", &|v| drop_at(v, 1)),
         edit("ab12-0303", &|v| drop_at(v, 2)),
         edit("ab12-0304", &|v| v["files"][1]["name"] = json!("final.nor")),
         edit("ab12-0305", &|v| {

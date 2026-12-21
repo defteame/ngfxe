@@ -191,7 +191,7 @@ pub fn publish_set(
     }
     match (&img.stamp, stamp) {
         (Some(_), Some(s)) => verify::check_stamp(img, s).map_err(|e| format!("{}: {e}", img.id))?,
-        (None, None) if img.media.is_empty() => {}
+        (None, None) if !img.of_own_lay() => {}
         _ => return Err(format!("{}: missing or unexpected stamp", img.id)),
     }
     let entry = indexed(img);

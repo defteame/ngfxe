@@ -11,12 +11,12 @@
 //! image must then pass the manifest's checks ([`Image::check`]). Another kind, a newer major of this one, or an entry
 //! that needs a newer ngfxe (`requires.ngfxe`) is skipped with its reason.
 //!
-//! A die of more than one medium is a `flash-image/2` ([`KIND_MEDIA`]): after its `image`, each other medium as a gzip
-//! member of role `medium`, named as its file beside the die (`final.nand`), then its stamp, and the lay procedure that
-//! made it in `data.procedure`. A major of its own, because a reader of /1 takes such an entry for a die of one medium
-//! and leaves the rest out. A publisher keeps these entries in a part of their own ([`media_part`]), whose `kinds` name
-//! this kind alone: a reader that does not read it never asks for the part. A frontend reads them only with the lays it
-//! runs ([`Reads::lays`]), and is as such a reader without them.
+//! A die laid by a procedure with a pair of its own is a `flash-image/2` ([`KIND_MEDIA`]): after its `image`, each
+//! other medium it has as a gzip member of role `medium`, named as its file beside the die (`final.nand`), then its
+//! stamp, and the lay procedure that made it in `data.procedure`. A major of its own, because a reader of /1 would judge
+//! such an entry by its one pair and leave any other medium out. A publisher keeps these entries in a part of their own
+//! ([`media_part`]), whose `kinds` name this kind alone: a reader that does not read it never asks for the part. A
+//! frontend reads them only with the lays it runs ([`Reads::lays`]), and is as such a reader without them.
 //!
 //! A part the index names ([`add_part`]) is read when it may hold flash images. Its entries' relative paths resolve
 //! against the part, so they are rewritten against the index, where the downloads resolve them.
@@ -33,7 +33,7 @@ use crate::offer::Lay;
 
 /// The kind of a die of one medium.
 pub const KIND: &str = "flash-image/1";
-/// The kind of a die of more than one medium.
+/// The kind of a die laid by a procedure with a pair of its own, with its other media where it has any.
 pub const KIND_MEDIA: &str = "flash-image/2";
 /// The kind's name.
 pub const KIND_NAME: &str = "flash-image";
@@ -252,8 +252,8 @@ fn remote(f: &File, encoding: Option<String>) -> Remote {
     }
 }
 
-/// A [`KIND_MEDIA`] entry's other media and its lay, or why not. Its files are its image, its other media and its stamp,
-/// all of them needed; a file of a role this ngfxe does not know is left out where it is marked optional, and refuses
+/// A [`KIND_MEDIA`] entry's other media (none or more) and its lay, or why not. Its files are its image, its other media
+/// and its stamp, all of them needed; a file of a role this ngfxe does not know is left out where it is marked optional, and refuses
 /// the entry where it is not, so one it needs is never left out unseen.
 fn media_of(e: &Entry, d: &Map<String, Value>, lays: &[Lay]) -> Result<(Vec<Medium>, String), String> {
     for (i, f) in e.files.iter().enumerate() {
@@ -289,9 +289,6 @@ fn media_of(e: &Entry, d: &Map<String, Value>, lays: &[Lay]) -> Result<(Vec<Medi
             })
         })
         .collect::<Result<Vec<Medium>, String>>()?;
-    if media.is_empty() {
-        return Err(format!("it has no `medium`: a die of one medium is a `{KIND}`"));
-    }
     let procedure = text(d, "procedure", true)?;
     if !lays.iter().any(|l| l.procedure == procedure) {
         return Err(format!("its lay `{procedure}` is none this ngfxe runs"));
@@ -404,7 +401,7 @@ fn file_of(role: &str, r: &Remote, media: &str, unpacked: Option<Blob>) -> File 
     }
 }
 
-/// The part of a registry that holds its dies of more than one medium (`entries`, all of them [`KIND_MEDIA`]): its
+/// The part of a registry that holds its dies of a lay of its own (`entries`, all of them [`KIND_MEDIA`]): its
 /// document, and how the index names it. It is named by its SHA-256, so a reader's cache never gives an older one, and
 /// its `kinds` name this kind alone, so a reader that does not read it never asks for it. `None` for no entries: an
 /// index without such an image is as it is without this kind.
@@ -463,7 +460,7 @@ pub fn entry_of(img: &Image, added: &str) -> Entry {
     }
     Entry {
         id: img.id.clone(),
-        kind: if img.media.is_empty() { KIND } else { KIND_MEDIA }.to_owned(),
+        kind: if img.of_own_lay() { KIND_MEDIA } else { KIND }.to_owned(),
         title: format!("{} ({}), V {}", img.model, img.product, img.firmware),
         version: img.firmware.clone(),
         description: img.notes.clone(),
@@ -718,10 +715,6 @@ mod tests {
             );
         }
         assert_eq!(
-            why(&|e| drop(e.files.remove(1))),
-            "it has no `medium`: a die of one medium is a `flash-image/1`"
-        );
-        assert_eq!(
             why(&|e| (e.files[1].encoding, e.files[1].unpacked) = (String::new(), None)),
             "its medium `final.nand` is not one gzip member (`encoding` `gzip`)"
         );
@@ -739,9 +732,37 @@ mod tests {
         );
         assert_eq!(
             why(&|e| drop(e.files.pop())),
-            "it has no stamp: a die of more than one medium has one"
+            "it has no stamp: a die of a lay of its own has one"
         );
         assert_eq!(media_part(&[]), None);
+    }
+
+    /// A die of one medium laid by a procedure with a pair of its own is the same kind: read with its lay where the lay
+    /// runs, as it was published, and asked for by no reader without it. Its medium taken out of a die of two leaves
+    /// such a die.
+    #[test]
+    fn a_die_of_a_lay_of_its_own_is_read_only_where_its_lay_runs() {
+        let mut own = two_media("ab12-0200");
+        own.media.clear();
+        let e = entry_of(&own, "2026-11-10T09:00:00Z");
+        assert_eq!(e.kind, KIND_MEDIA);
+        let lays = lays();
+        let all = Reads {
+            lays: &lays,
+            ..Reads::ONE
+        };
+        assert_eq!(flash_image(&e, all), Ok(own.clone()));
+        let mut two = entry_of(&two_media("ab12-0200"), "2026-11-10T09:00:00Z");
+        two.files.remove(1);
+        assert_eq!(flash_image(&two, all), Ok(own.clone()));
+        let (part, text) = media_part(std::slice::from_ref(&e)).unwrap();
+        let mut idx = read(example().as_bytes(), Reads::ONE).unwrap().index.unwrap();
+        idx.parts = vec![part.clone()];
+        let one = read(idx.to_json().as_bytes(), Reads::ONE).unwrap();
+        assert!(one.parts(Reads::ONE).is_empty() && one.skipped.is_empty());
+        let mut l = read(idx.to_json().as_bytes(), all).unwrap();
+        add_part(&mut l, &part, text.as_bytes(), all).unwrap();
+        assert_eq!(l.manifest.find(&own.id), Some(&own));
     }
 
     /// A file of a role this ngfxe does not know: marked optional, it is left out and the image is the one the entry is

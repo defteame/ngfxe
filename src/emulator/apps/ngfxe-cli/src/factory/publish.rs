@@ -14,8 +14,10 @@
 //!   factory state nor first boot (the TIKU procedure's first revision's lay) fails ([`bringup_refusal`]). One booted
 //!   for its factory state (the WD2 procedure's, `ngfxe_emu_factory::procedure::dct4_wd2`) is published, its stamp
 //!   saying what its lay leaves out.
-//! - A die of several media goes into its own registry part (flash-image/2). A folder can be staged through
-//!   links when its media match the board. Direct publication from cache to the store still takes one medium.
+//! - A die laid by a procedure with a pair of its own ([`own_lay`]: the TIKU and WD2 procedures'), or one with other
+//!   media, goes into its own registry part (flash-image/2) with its lay and those media, never into `manifest.json`. A
+//!   folder can be staged through links when its media match the board. Direct publication from cache to the store
+//!   still takes a die judged by the one pair, of one medium, alone.
 //! - The facts each entry shows come from the machine's own identification of the image (`ngfxe identify`'s: the
 //!   identity block's product, version and date; the catalogue's board, HWID and marketing name), never from a table.
 //! - The folder is added to (one entry per id, replaced when published again) and never inside a git work tree.
@@ -397,7 +399,7 @@ enum Outcome {
 }
 
 /// One build: its die (or why not) identified and published; a line said, a row kept. `alone`: into a folder that is
-/// sent nowhere, where a die of more than one medium may go.
+/// sent nowhere, where a die of a lay of its own may go.
 #[inline(never)]
 fn publish_one(
     rec: &BuildRecipe,
@@ -428,8 +430,10 @@ fn publish_one(
         if alone {
             return None;
         }
-        if matches!(sink, Sink::Store { .. }) && !d.media.is_empty() {
-            return Some("publish a die of more than one medium through a folder and --from".to_owned());
+        if matches!(sink, Sink::Store { .. }) && of_part(rec, &d) {
+            return Some(
+                "publish a die of a lay of its own or of more than one medium through a folder and --from".to_owned(),
+            );
         }
         let slots = ngfxe_desc::media::laid_on(rec.board);
         let names = d
@@ -483,14 +487,26 @@ fn publish_one(
     }
 }
 
-/// One die to the folder, with its other media where it has any.
+/// Whether the lay procedure `procedure` has a pair of its own (`ngfxe_emu_factory::own_pairs`): its dies are judged
+/// by that pair, so each is published with its lay, as a `flash-image/2` entry.
+pub(crate) fn own_lay(procedure: &str) -> bool {
+    ngfxe_emu_factory::own_pairs().iter().any(|(p, _)| *p == procedure)
+}
+
+/// Whether a die goes into the registry's part (module docs): of a lay of its own, or with other media, which a reader
+/// of `manifest.json` would leave out.
+fn of_part(rec: &BuildRecipe, d: &Die) -> bool {
+    own_lay(rec.procedure.0) || !d.media.is_empty()
+}
+
+/// One die to the folder, with its lay and its other media where it goes into the part ([`of_part`]).
 fn to_folder(
     publisher: &mut Publisher,
     rec: &BuildRecipe,
     facts: &Facts,
     d: &Die,
 ) -> Result<ngfxe_images::manifest::Image, String> {
-    if d.media.is_empty() {
+    if !of_part(rec, d) {
         return publisher.add(facts, &d.die, Some(&d.stamp_bytes));
     }
     let others = Others {
