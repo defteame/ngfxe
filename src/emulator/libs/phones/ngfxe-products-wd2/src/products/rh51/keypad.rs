@@ -13,7 +13,8 @@
 //! - **The five-way key** on PDA GPIO 3 to 7, each line low while pressed, through 18 kΩ pull-ups: up GPIO 3, right
 //!   GPIO 4, down GPIO 5, left GPIO 6, select GPIO 7, by the driver's direction states and their key table
 //!   ([`KeyWire::Pin`]).
-//! - **The power key**: the power chip's `PWRONX`, as on every phone with a UEM.
+//! - **The power key**: the power chip's `PWRONX`, as on every phone with a UEM. A start holds it for two seconds
+//!   ([`START_HOLD`]): the boot looks at it once, after its first second, and switches the phone off where it is up.
 //! - **The plugs**, inputs of the power chip named as keys, so that scripts and the apps can work them: the charger, a
 //!   headset and its button, the SIM card out of its holder ([`super::connectors`]).
 //!
@@ -24,10 +25,18 @@
 //!
 //! Every key is wired to the board's node, `wd2`.
 
-use ngfxe_desc::{Ev, Key, KeyFunction, KeyWire, Keypad, PmicInput};
+use ngfxe_desc::{Ev, Fact, Key, KeyFunction, KeyWire, Keypad, PmicInput};
 
 /// The node every key is wired to.
 const WD2: &str = "wd2";
+
+/// Evidence for the time a start holds the power key: the boot's one look at the key, and the press past it that the
+/// factory's starts make too.
+const START_HOLD: &str = "survey:wd2-7610: 4.0421.4's boot reads the key once, 1.055 s after power-on (27.43 M steps): \
+     it reads the power chip's UEMStatusR (0x389C) and keeps the phone on while bit 1, the key held, is set (0x38F8); \
+     let go before, with no other cause to start (0x36EC: a reset the chip records, an alarm or a charger), the phone \
+     switches itself off (0x3780, WDR 0) [C:fw + C:run]; the length past that check, the check and a margin, is \
+     chosen, the factory's own press at each start (ngfxe_emu_factory::procedure::dct4_wd2::POWER_PRESS)";
 
 /// Evidence for every matrix position: the driver's scan and its two key tables, the schematics' matrix.
 const MATRIX_EV: Ev = Ev::c(
@@ -105,7 +114,7 @@ macro_rules! input {
 /// The keys: the matrix row by row as the driver's tables list them, the five-way key, the power key, the plugs. A
 /// key's index is its id in replay logs.
 pub static KEYPAD_RH51: Keypad = Keypad {
-    start_hold_ms: Keypad::START_HOLD_MS,
+    start_hold_ms: Fact::s(2_000, START_HOLD),
     titles: &[],
     keys: &[
         matrix!("lsk", 0, 0),

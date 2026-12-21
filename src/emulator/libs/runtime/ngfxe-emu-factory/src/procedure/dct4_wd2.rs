@@ -137,8 +137,8 @@ const DEBT: &[Fidelity] = &[
         rung: Rung::L0,
         target: Rung::L1,
     },
-    // the power key pressed for two seconds at each start, a length chosen past the boot's check of the key; the
-    // board's own press, which a session's default would take, is not described
+    // the power key pressed for two seconds at each start, a length chosen past the boot's check of the key, the
+    // board's own press too (`start_hold_ms` of its key set), which a session takes where it is told none
     Fidelity {
         device: "power-press",
         rung: Rung::L1,
@@ -150,8 +150,8 @@ const DEBT: &[Fidelity] = &[
 /// key once, 1.055 s after power-on (27.43 M steps): it reads the power chip's `UEMStatusR` (`0x389C`) and keeps the
 /// phone on while bit 1, the key held, is set (`0x38F8`); let go before, with no other cause to start (`0x36EC`: a
 /// reset the chip records, an alarm or a charger), the phone switches itself off (`0x3780`, `WDR` 0) \[C:fw +
-/// C:run\]. The press is held past that check \[D\]; its length, the check and a margin, is chosen \[S\]. A
-/// session's own default, one second, ends before the check (row `ngfxe-emu-factory::power-press`).
+/// C:run\]. The press is held past that check \[D\]; its length, the check and a margin, is chosen \[S\], the board's
+/// own press the same (row `ngfxe-emu-factory::power-press`): a session told no press holds the key as long.
 pub const POWER_PRESS: u64 = 2 * dct4::MACHINE_HZ;
 
 /// The SIM card in the holder in both stages, as `--sim` spells it: the built-in test card, no PIN asked, the one the
