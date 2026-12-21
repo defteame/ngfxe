@@ -240,6 +240,11 @@ fn a_build_named_by_its_dotted_version() {
                 version: Some("4.0421.4ch".into()),
                 dsp: vec![("dsp".into(), 454_624, "5e8a".repeat(16))],
             },
+            FolderBuild {
+                key: "4d".repeat(32),
+                version: Some("4.09.1".into()),
+                dsp: Vec::new(),
+            },
         ],
         ..xx4jx()
     };
@@ -255,6 +260,9 @@ fn a_build_named_by_its_dotted_version() {
         ("xx51-v4.0421.4", want, f.builds[0].key.as_str())
     );
     let ch = new_builds(&f, &["4.0421.4ch".into()], &[]).expect("the China build");
+    let short = new_builds(&f, &["4.09.1".into()], &[]).expect("the short version");
+    assert_eq!(short[0].id, "xx51-v4.09.1");
+    assert!(super::build_text(&f, &short[0], "").contains("SwVersion::ShortDotted { major: 4, minor: 9, patch: 1 }"));
     assert_eq!(
         (ch[0].id.as_str(), ch[0].key.as_str()),
         ("xx51-v4.0421.4ch", f.builds[1].key.as_str())

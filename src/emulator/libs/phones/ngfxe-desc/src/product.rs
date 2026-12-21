@@ -68,9 +68,7 @@ pub enum SwVersion {
     /// after its `V ` on WD2 phones, every 7610 core's among them (`4.0421.4`, `7.0642.0ch`) \[C:fw\]. The build is
     /// four digits, a year's last two and a week (`0421`: 2004's 21st), on or before the core's `sw.txt` date \[D\];
     /// the major and patch numbers are written with no leading zero. Each number compares as an integer, in order, and
-    /// a China build is a line of its own, ordered only against China builds ([`SwVersion::compare`]). Other WD2 cores
-    /// spell other shapes, which this one does not read: a two-digit middle number (`5.53.0`) and a `prc` line
-    /// (`3.0452.0prc`) \[C:fw\].
+    /// a China build is a line of its own, ordered only against China builds ([`SwVersion::compare`]).
     Dotted {
         /// The major number (`4`).
         major: u16,
@@ -80,6 +78,16 @@ pub enum SwVersion {
         patch: u16,
         /// A China build (`ch`).
         china: bool,
+    },
+    /// `MAJOR.MINOR.PATCH`, with exactly two digits in the middle, as the 6600's `sw.txt` spells it (`4.09.1`,
+    /// `5.53.0`) \[C:fw\]. This keeps `4.09.1` distinct from a build numbered `4.0009.1`.
+    ShortDotted {
+        /// The major number.
+        major: u16,
+        /// The two-digit minor number.
+        minor: u16,
+        /// The patch number.
+        patch: u16,
     },
 }
 
@@ -159,10 +167,10 @@ impl SwVersion {
         })
     }
 
-    /// Parses the dotted form as `sw.txt` spells a version after its `V ` (`"4.0421.4"`, `"7.0642.0ch"`): the major
-    /// number, a dot, the build's four digits, a dot, the patch number, then `ch` (in either case) for a China build,
-    /// and nothing more. The major and patch numbers have 1–4 digits and no leading zero, so a version spells back what
-    /// was read ([`SwVersion::id_fragment`]). `None` otherwise, an `MM.mm` version among them.
+    /// Parses the dotted forms as `sw.txt` spells them after its `V ` (`"4.09.1"`, `"4.0421.4"`, `"7.0642.0ch"`).
+    /// The middle number has two or four digits. Only the four-digit form takes a trailing `ch` (either case).
+    /// The major and patch numbers have 1–4 digits and no leading zero, so each spells back as read
+    /// ([`SwVersion::id_fragment`]). Returns `None` for other forms, including `MM.mm` and `3.0452.0prc`.
     pub const fn parse_dotted(s: &str) -> Option<SwVersion> {
         let b = s.as_bytes();
         let Some((major, i)) = digits(b, 0, 1, 4, true) else {
@@ -171,15 +179,27 @@ impl SwVersion {
         if i >= b.len() || b[i] != b'.' {
             return None;
         }
-        let Some((build, i)) = digits(b, i + 1, 4, 4, false) else {
+        let middle = i + 1;
+        let Some((build, i)) = digits(b, middle, 2, 4, false) else {
             return None;
         };
+        let width = i - middle;
         if i >= b.len() || b[i] != b'.' {
             return None;
         }
         let Some((patch, i)) = digits(b, i + 1, 1, 4, true) else {
             return None;
         };
+        if width == 2 && i == b.len() {
+            return Some(SwVersion::ShortDotted {
+                major,
+                minor: build,
+                patch,
+            });
+        }
+        if width != 4 {
+            return None;
+        }
         let china = match b.len() - i {
             0 => false,
             2 if b[i].eq_ignore_ascii_case(&b'c') && b[i + 1].eq_ignore_ascii_case(&b'h') => true,
@@ -225,8 +245,21 @@ impl SwVersion {
                 }
                 Some(order(am, bm).then(order(ab, bb)).then(order(ap, bp)))
             }
-            (SwVersion::MajorMinor { .. }, SwVersion::Dotted { .. })
-            | (SwVersion::Dotted { .. }, SwVersion::MajorMinor { .. }) => None,
+            (
+                SwVersion::ShortDotted {
+                    major: am,
+                    minor: an,
+                    patch: ap,
+                },
+                SwVersion::ShortDotted {
+                    major: bm,
+                    minor: bn,
+                    patch: bp,
+                },
+            ) => Some(order(am, bm).then(order(an, bn)).then(order(ap, bp))),
+            (SwVersion::MajorMinor { .. }, SwVersion::Dotted { .. } | SwVersion::ShortDotted { .. })
+            | (SwVersion::Dotted { .. }, SwVersion::MajorMinor { .. } | SwVersion::ShortDotted { .. })
+            | (SwVersion::ShortDotted { .. }, SwVersion::MajorMinor { .. } | SwVersion::Dotted { .. }) => None,
         }
     }
 }
@@ -241,6 +274,7 @@ impl core::fmt::Display for IdFragment {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self.0 {
             SwVersion::MajorMinor { major, minor } => write!(f, "{major:02}{minor:02}"),
+            SwVersion::ShortDotted { major, minor, patch } => write!(f, "{major}.{minor:02}.{patch}"),
             SwVersion::Dotted {
                 major,
                 build,
@@ -685,8 +719,13 @@ mod tests {
         for refused in [
             "V 4.0421.4", // the line's `V ` is its reader's
             "4.0421",
-            "4.421.4", // the build has four digits
-            "5.53.0",  // another shape: a two-digit middle number
+            "4.421.4",
+            "5.3.0",
+            "5.53.0ch",
+            "5.53.0CH",
+            "05.53.0",
+            "5.53.00",
+            "5.53.0\0",
             "3.0452.0prc",
             "4.04210.4",
             "04.0421.4", // a leading zero would not spell back
@@ -708,6 +747,36 @@ mod tests {
         assert_eq!(SwVersion::parse_major_minor("4.0421.4"), None);
         assert_eq!(SwVersion::parse_dotted("4.08"), None);
         assert_eq!(SwVersion::parse_dotted("a4.08"), None);
+    }
+
+    /// All nine short versions in the 6600's firmware \[C:fw\] keep their middle number's width and order.
+    #[test]
+    fn short_versions_keep_their_own_order_and_spelling() {
+        let read = |s: &str| SwVersion::parse_dotted(s).unwrap();
+        let mut previous = None;
+        for s in [
+            "3.42.1", "3.44.1", "3.48.0", "3.49.1", "3.49.2", "4.09.1", "4.17.0", "5.27.0", "5.53.0",
+        ] {
+            let v = read(s);
+            assert!(matches!(v, SwVersion::ShortDotted { .. }));
+            assert_eq!(v.id_fragment().to_string(), s);
+            assert_eq!(v.compare(&v), Some(Ordering::Equal));
+            if let Some(p) = previous {
+                assert_eq!(v.compare(&p), Some(Ordering::Greater));
+                assert_eq!(p.compare(&v), Some(Ordering::Less));
+            }
+            previous = Some(v);
+        }
+        let short = read("4.09.1");
+        for other in [
+            read("4.0009.1"),
+            read("4.0009.1ch"),
+            SwVersion::parse_major_minor("4.09").unwrap(),
+        ] {
+            assert_ne!(short, other);
+            assert_eq!(short.compare(&other), None);
+            assert_eq!(other.compare(&short), None);
+        }
     }
 
     /// Dotted versions order by major number, build and patch within their line, the 7610's in the order of their

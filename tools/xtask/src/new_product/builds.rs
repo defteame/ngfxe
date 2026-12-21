@@ -37,6 +37,13 @@ pub(crate) fn build_text(f: &Folder, b: &NewBuild, src: &str) -> String {
     let image = desc_name(src, "ImageVersion");
     let identity = match b.version {
         ngfxe_desc::SwVersion::MajorMinor { major, minor } => format!("{image}::mcu({}, {major}, {minor})", lit(d)),
+        ngfxe_desc::SwVersion::ShortDotted { major, minor, patch } => format!(
+            "{image} {{ role: {}::Mcu, designator: {}, version: {}::ShortDotted {{ major: {major}, minor: {minor}, \
+             patch: {patch} }} }}",
+            desc_name(src, "ImageRole"),
+            lit(d),
+            desc_name(src, "SwVersion")
+        ),
         ngfxe_desc::SwVersion::Dotted {
             major,
             build,
@@ -54,7 +61,9 @@ pub(crate) fn build_text(f: &Folder, b: &NewBuild, src: &str) -> String {
     let shown = ngfxe_catalogue::support::version_text(b.version);
     let row = match b.version {
         ngfxe_desc::SwVersion::MajorMinor { major, minor } => format!("{major}.{minor:02}"),
-        ngfxe_desc::SwVersion::Dotted { .. } => b.version.id_fragment().to_string(),
+        ngfxe_desc::SwVersion::Dotted { .. } | ngfxe_desc::SwVersion::ShortDotted { .. } => {
+            b.version.id_fragment().to_string()
+        }
     };
     let programs: Vec<String> = b
         .dsp

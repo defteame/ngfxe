@@ -893,7 +893,7 @@ mod tests {
             version_of_fragment("0515"),
             Some(SwVersion::MajorMinor { major: 5, minor: 15 })
         );
-        for dotted in ["5.0509.0", "7.0642.0ch"] {
+        for dotted in ["4.09.1", "5.53.0", "5.0509.0", "7.0642.0ch"] {
             let v = version_of_fragment(dotted).unwrap_or_else(|| panic!("{dotted}: a version"));
             assert_eq!(
                 (Some(v), version_text(v).as_str()),
@@ -911,10 +911,15 @@ mod tests {
         let dotted: Vec<(&'static Product, SwVersion)> = CATALOGUE
             .builds()
             .filter_map(|(p, b)| Some((p, b.mcu_version()?)))
-            .filter(|(_, v)| matches!(v, SwVersion::Dotted { .. }))
+            .filter(|(_, v)| matches!(v, SwVersion::Dotted { .. } | SwVersion::ShortDotted { .. }))
             .collect();
         for (p, registered) in dotted {
-            for spelled in ["9.0998.9", "9.0998.9ch"] {
+            let unlisted: &[&str] = if matches!(registered, SwVersion::ShortDotted { .. }) {
+                &["9.09.9", "9.98.9"]
+            } else {
+                &["9.0998.9", "9.0998.9ch"]
+            };
+            for &spelled in unlisted {
                 let v = SwVersion::parse_dotted(spelled).expect("the dotted form");
                 let u = Unlisted::of(p.designator, v).unwrap_or_else(|| panic!("{}: {spelled}", p.designator));
                 assert!(core::ptr::eq(u.product, p) && u.version == v, "{spelled}");

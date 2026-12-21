@@ -47,7 +47,7 @@ pub struct Build {
 pub fn shown(v: SwVersion) -> String {
     match v {
         SwVersion::MajorMinor { major, minor } => format!("{major}.{minor:02}"),
-        SwVersion::Dotted { .. } => v.id_fragment().to_string(),
+        SwVersion::Dotted { .. } | SwVersion::ShortDotted { .. } => v.id_fragment().to_string(),
     }
 }
 

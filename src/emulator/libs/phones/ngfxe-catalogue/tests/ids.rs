@@ -124,11 +124,10 @@ fn every_build_id_reads_by_its_form_s_grammar() {
                 }
             }
             Some((_, BuildIdTail::Version { fragment: f, digest })) => {
-                // every registered build names its version in its identity's form: `MM.mm`, or the dotted form of a
-                // `SwVersion::Dotted` (Symbian's `sw.txt` version, the wd2 family's)
+                // Every registered build names its version as `MM.mm` or a dotted version from Symbian's `sw.txt`.
                 let form = match b.mcu_version() {
-                    Some(SwVersion::Dotted { .. }) => IdForm::Dotted,
-                    _ => IdForm::MajorMinor,
+                    Some(SwVersion::Dotted { .. } | SwVersion::ShortDotted { .. }) => IdForm::Dotted,
+                    Some(SwVersion::MajorMinor { .. }) | None => IdForm::MajorMinor,
                 };
                 let own = b.mcu_version().map(|v| v.id_fragment().to_string());
                 if !form.admits(f) || own.as_deref() != Some(f) {

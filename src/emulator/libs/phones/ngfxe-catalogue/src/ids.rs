@@ -80,8 +80,8 @@ pub fn build_id(designator: &str, version: SwVersion) -> String {
 }
 
 /// The grammar of a build id's version fragment: one per identity form (how a build spells its version), named by
-/// shape, never by generation. `SwVersion` spells the `MM.mm` form, and the dotted form's WD2 shape
-/// (`SwVersion::Dotted`, three numbers and a China build's `ch`); a family adds a form only for a spelling it measures.
+/// shape, never by generation. `SwVersion` spells the `MM.mm` form and both WD2 dotted forms
+/// ([`SwVersion::Dotted`] and [`SwVersion::ShortDotted`]).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum IdForm {
     /// `MM.mm`, the form of every DCT-3 build, most DCT-4 builds and most Series 40 BB5 builds: the two numbers, each
@@ -455,12 +455,14 @@ mod tests {
         }
     }
 
-    /// `SwVersion::Dotted` is the WD2 shape of the dotted form: every version it reads gives the fragment the form
+    /// Each WD2 shape the dotted reader accepts gives the fragment the form
     /// gives the same spelling, and the build id spelled from it reads back to that fragment. The form reads more
     /// (BB5's versions, two numbers, other WD2 shapes, other letters), which `SwVersion` leaves to their own forms.
     #[test]
     fn the_dotted_form_agrees_with_sw_version() {
         for spelled in [
+            "4.09.1",
+            "5.53.0",
             "4.0421.4",
             "7.0642.0ch",
             "7.0642.0Ch",
@@ -485,7 +487,7 @@ mod tests {
                 ))
             );
         }
-        for spelled in ["30.0.011", "05.71", "4.0421", "5.53.0", "3.0452.0prc", "4.0421.4ab"] {
+        for spelled in ["30.0.011", "05.71", "4.0421", "5.53.0ch", "3.0452.0prc", "4.0421.4ab"] {
             assert!(IdForm::Dotted.fragment(spelled).is_some(), "{spelled}");
             assert_eq!(SwVersion::parse_dotted(spelled), None, "{spelled}");
         }

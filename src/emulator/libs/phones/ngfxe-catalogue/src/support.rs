@@ -328,7 +328,7 @@ pub struct Support {
 pub fn version_text(v: SwVersion) -> String {
     match v {
         SwVersion::MajorMinor { major, minor } => format!("{major:02}.{minor:02}"),
-        SwVersion::Dotted { .. } => format!("{}", v.id_fragment()),
+        SwVersion::Dotted { .. } | SwVersion::ShortDotted { .. } => format!("{}", v.id_fragment()),
     }
 }
 
@@ -636,7 +636,7 @@ pub fn nai_name(product: &Product, version: SwVersion) -> Option<String> {
 fn nai_version(v: SwVersion) -> Option<String> {
     match v {
         SwVersion::MajorMinor { major, minor } => Some(format!("{major}.{minor:02}")),
-        SwVersion::Dotted { .. } => None,
+        SwVersion::Dotted { .. } | SwVersion::ShortDotted { .. } => None,
     }
 }
 
