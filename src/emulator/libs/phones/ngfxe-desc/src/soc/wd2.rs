@@ -124,7 +124,13 @@ pub enum Wd2Point {
         /// without one.
         interrupt: Option<Fact<Wd2Pin>>,
     },
-    /// A part only pins reach (a Bluetooth chip), with what they carry ([`PinUse`], TIKU's list).
+    /// A Bluetooth module's additional CBUS connection. Its register protocol is unknown. Only the master's
+    /// existing unanswered transfer is modelled at this point.
+    CbusBluetooth {
+        /// Its CBUS device number.
+        device: Fact<u8>,
+    },
+    /// The pins on a part, with what they carry ([`PinUse`], TIKU's list).
     Pins {
         /// What the pins carry.
         carries: PinUse,
@@ -155,7 +161,7 @@ impl Wd2Point {
             Wd2Point::Ccp { .. } => Role::CameraSensor,
             Wd2Point::Dif { view, .. } => Role::Display { view: Some(*view) },
             Wd2Point::RfBus { .. } => Role::RfBus,
-            Wd2Point::Cbus { .. } => Role::CbusSlave,
+            Wd2Point::Cbus { .. } | Wd2Point::CbusBluetooth { .. } => Role::CbusSlave,
             Wd2Point::Pins { carries, .. } => carries.role(),
         }
     }
@@ -210,6 +216,10 @@ impl DigestRecord for Wd2Point {
                 w.field("device", device);
                 w.field("id", id);
                 w.field("interrupt", interrupt);
+            }
+            Wd2Point::CbusBluetooth { device } => {
+                w.variant("cbus-bluetooth");
+                w.field("device", device);
             }
             Wd2Point::Pins { carries, pins } => {
                 w.variant("pins");
