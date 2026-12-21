@@ -95,3 +95,8 @@ prod = true
 [builds.rm4-v0811]
 dev = true
 prod = true
+
+# the 1100 (RH-18)
+[builds.rh18-v0811]
+dev = true
+prod = false
