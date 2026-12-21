@@ -4,8 +4,8 @@
 //!
 //! * Regions may not overlap or reach past the view's decode limit ([`DecodeGeometry`]); an executable backed region
 //!   must be power-of-two sized and size-aligned (mGBA's fetch computes `activeRegion + (pc & activeMask)`).
-//! * Lookup: a byte per 64 KiB page over the low [`DECODE_SPAN`], plus up to [`FINE_PAGES`] 256-byte tables for pages
-//!   several regions share, else a bounded scan.
+//! * Lookup: a byte per 64 KiB page over the whole 32-bit space ([`DECODE_SPAN`]), plus up to [`FINE_PAGES`] 256-byte
+//!   tables for pages several regions share, else a bounded scan.
 //! * Halfwords and words are assembled from the backing's bytes in the view's order `B` ([`crate::order`]), with no
 //!   address swizzle.
 //! * The regions, their mGBA wait states (kept as they are), the counters and the 16-entry table of unmapped 64 KiB
@@ -38,10 +38,15 @@ pub const MAX_REGIONS: usize = 128;
 pub const PAGE_SHIFT: u32 = 16;
 /// Pages over the page index's span.
 pub const PAGE_COUNT: usize = (DECODE_SPAN >> PAGE_SHIFT) as usize;
-/// The page index's span, at or above every view's decode limit; the bus's lookups compare against it. The UPP's maps
-/// lie below 256 MiB; TIKU's DMA engine sees the on-chip memory `0x04000000` above where its MCU does, up to
-/// `0x102FFFFF`; WD2's physical map ends at `0x0E000000`. Wiring, not state.
-pub const DECODE_SPAN: u64 = 0x2000_0000;
+/// The page index's span: the whole 32-bit space, 4 GiB, so every address has its page and a lookup compares against
+/// nothing. The UPP's maps lie below 256 MiB; TIKU's DMA engine sees the on-chip memory `0x04000000` above where its
+/// MCU does, up to `0x102FFFFF`; WD2's physical map ends at `0x0E000000`; the OMAP1510's MPU reaches its internal SRAM
+/// at `0x20000000`, the DSP's memory at `0xE0000000` and its peripherals at `0xFFFB0000`-`0xFFFEFFFF` \[R: TI's
+/// OMAP5910 data manual, the OMAP1510's public twin, its MPU memory map\]. A byte a page: the page index and the
+/// pages' fine-table index are 64 KiB each. Wiring, not state.
+pub const DECODE_SPAN: u64 = 1 << 32;
+// the page index covers every `u32` address, so `addr >> PAGE_SHIFT` always indexes it
+const _: () = assert!(PAGE_COUNT == 1 << (32 - PAGE_SHIFT));
 /// A page or fine slot with no region.
 pub const NO_REGION: u8 = 0xFF;
 /// Shared pages that get a finer table.
@@ -295,8 +300,8 @@ pub struct UnmappedSite {
 /// One master's address map, of byte order `B` ([`crate::order`]). The bus-fault hook is the node's
 /// [`DeviceSet`](crate::DeviceSet), the observers its [`BusObserver`](crate::BusObserver).
 ///
-/// Each table is boxed (none over 8 KiB), so a view stays small enough for a node built on a function's stack
-/// (`clippy::large_stack_frames`), at one pointer load per lookup.
+/// Each table is boxed (the page index and its fine-table index 64 KiB each, the others under 8 KiB), so a view stays
+/// small enough for a node built on a function's stack (`clippy::large_stack_frames`), at one pointer load per lookup.
 #[derive(Clone)]
 pub struct View<B: ByteOrder = Be32> {
     id: ViewId,
@@ -605,9 +610,6 @@ impl<B: ByteOrder> View<B> {
     /// The region `addr` falls in, or `None`.
     #[must_use]
     pub fn region_at(&self, addr: u32) -> Option<u8> {
-        if u64::from(addr) >= DECODE_SPAN {
-            return None;
-        }
         let idx = self.page[(addr >> PAGE_SHIFT) as usize];
         if idx == NO_REGION {
             return None;
@@ -634,11 +636,9 @@ impl<B: ByteOrder> View<B> {
     #[inline]
     #[must_use]
     pub fn region_fast(&self, addr: u32) -> Option<u8> {
-        if u64::from(addr) < DECODE_SPAN {
-            let idx = self.page[(addr >> PAGE_SHIFT) as usize];
-            if idx != NO_REGION && self.region[usize::from(idx)].contains(addr) {
-                return Some(idx);
-            }
+        let idx = self.page[(addr >> PAGE_SHIFT) as usize];
+        if idx != NO_REGION && self.region[usize::from(idx)].contains(addr) {
+            return Some(idx);
         }
         self.region_at(addr)
     }
@@ -649,9 +649,6 @@ impl<B: ByteOrder> View<B> {
     /// ([`Bus`](crate::Bus)). No observer sees a memory read on either path.
     #[inline(always)]
     pub fn read_plain(&mut self, stores: &Stores, addr: u32, w: Width) -> Option<u32> {
-        if u64::from(addr) >= DECODE_SPAN {
-            return None;
-        }
         let idx = self.page[(addr >> PAGE_SHIFT) as usize];
         let i = usize::from(idx);
         let r = self.region.get(i)?;
@@ -728,9 +725,6 @@ impl<B: ByteOrder> View<B> {
     /// must take it.
     #[inline(always)]
     pub fn write_plain(&mut self, stores: &mut Stores, addr: u32, w: Width, value: u32) -> bool {
-        if u64::from(addr) >= DECODE_SPAN {
-            return false;
-        }
         let idx = self.page[(addr >> PAGE_SHIFT) as usize];
         let Some(r) = self.region.get(usize::from(idx)) else {
             return false;

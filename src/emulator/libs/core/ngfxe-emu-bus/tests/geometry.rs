@@ -3,12 +3,12 @@
 //! Each view's capacities ([`DecodeGeometry`]): how many regions it holds and where its decode ends, named by its node
 //! and enforced where a region is added. A view of 69 regions is a little-endian MCU's map on its oldest software; the
 //! DMA master's view sees the processor's on-chip memory `0x04000000` higher, up to `0x102FFFFF`, past a default
-//! view's 256 MiB.
+//! view's 256 MiB. A view may decode the whole 32-bit space, as the OMAP1510's MPU does, its last page too.
 
 use ngfxe_device_bench::NoDevices;
 use ngfxe_emu_bus::{
-    AddError, Backing, Bus, DECODE_SPAN, DecodeGeometry, Le, MAX_REGIONS, MasterPort, NoObserver, Region, Stores, View,
-    kind,
+    AddError, Backing, Bus, DECODE_SPAN, DecodeGeometry, DevId, Le, MAX_REGIONS, MasterPort, NoObserver, Region,
+    Stores, View, kind,
 };
 use ngfxe_emu_core::{AccessAttrs, AccessCtx, AddrSpace, Ctx, MasterId, Origin, Time, ViewId};
 
@@ -85,7 +85,167 @@ fn a_geometry_past_the_ceilings_is_none() {
     assert_eq!(DecodeGeometry::new(64, 0), None, "an empty decode");
     assert_eq!(DecodeGeometry::new(64, DECODE_SPAN + 1), None, "past the page index");
     assert!(DecodeGeometry::new(MAX_REGIONS, DECODE_SPAN).is_some());
-    assert_eq!((MAX_REGIONS, DECODE_SPAN), (128, 0x2000_0000));
+    assert_eq!((MAX_REGIONS, DECODE_SPAN), (128, 1 << 32));
+}
+
+/// The OMAP1510's MPU map, as a little-endian view whose decode is the whole 32-bit space; where its regions lie
+/// \[R: TI's OMAP5910 data manual, the OMAP1510's public twin, its MPU memory map\]: the SDRAM on EMIFF at
+/// `0x10000000`, 64 MiB on the 9500 \[C:hw: the HAL's RAM and ROM sizes add up to 64 MiB, 9500 bench
+/// `2026-12-17/172738Z-fw-05.22-link-s-a`, `info.json`\]; the internal SRAM at `0x20000000`, 192 KiB, two regions as a
+/// fetch's region must be a power of two; the DSP's memory seen at `0xE0000000`; the peripherals at
+/// `0xFFFB0000`-`0xFFFEFFFF`. The DSP window's size and the devices are the test's \[S\]: the SoC table comes with the
+/// node.
+struct WholeSpace {
+    view: [View<Le>; 1],
+    stores: Stores,
+    ctx: Ctx,
+    devs: NoDevices,
+    obs: NoObserver,
+}
+
+const SDRAM: u32 = 0x1000_0000;
+const SDRAM_SIZE: u32 = 64 << 20;
+const IMIF: u32 = 0x2000_0000;
+const DSP: u32 = 0xE000_0000;
+const PERIPHERALS: u32 = 0xFFFB_0000;
+
+fn whole_space() -> WholeSpace {
+    let mut stores = Stores::new();
+    let sdram = stores.add_zeroed("sdram", SDRAM_SIZE as usize);
+    let imif = stores.add_zeroed("imif", 0x3_0000);
+    let geometry = DecodeGeometry::new(MAX_REGIONS, DECODE_SPAN).expect("the whole space");
+    let mut v = View::<Le>::with_geometry(ViewId(0), AddrSpace::Data, geometry);
+    let regions = [
+        Region {
+            backing: Some(Backing {
+                store: sdram,
+                offset: 0,
+            }),
+            exec_ok: true,
+            ..Region::new("sdram", SDRAM, SDRAM_SIZE, kind::RAM)
+        },
+        Region {
+            backing: Some(Backing { store: imif, offset: 0 }),
+            exec_ok: true,
+            ..Region::new("imif", IMIF, 0x2_0000, kind::RAM)
+        },
+        Region {
+            backing: Some(Backing {
+                store: imif,
+                offset: 0x2_0000,
+            }),
+            exec_ok: true,
+            ..Region::new("imif.top", IMIF + 0x2_0000, 0x1_0000, kind::RAM)
+        },
+        Region {
+            dev: Some(DevId(0)),
+            ..Region::new("dsp", DSP, 0x100_0000, kind::MMIO)
+        },
+        Region {
+            dev: Some(DevId(1)),
+            ..Region::new("peripherals", PERIPHERALS, 0x4_0000, kind::MMIO)
+        },
+    ];
+    for (i, r) in regions.into_iter().enumerate() {
+        assert_eq!(v.add(r, &stores), Ok(i as u8), "{}", r.name);
+    }
+    WholeSpace {
+        view: [v],
+        stores,
+        ctx: Ctx::new("whole-space"),
+        devs: NoDevices,
+        obs: NoObserver,
+    }
+}
+
+impl WholeSpace {
+    fn bus(&mut self) -> Bus<'_, NoDevices, NoObserver, Le> {
+        Bus {
+            views: &mut self.view,
+            view: 0,
+            stores: &mut self.stores,
+            devs: &mut self.devs,
+            ctx: &mut self.ctx,
+            obs: &mut self.obs,
+        }
+    }
+}
+
+#[test]
+fn a_view_decodes_a_map_across_the_whole_space() {
+    let mut o = whole_space();
+    let v = &o.view[0];
+    for (addr, want) in [
+        (SDRAM, Some(0)),
+        (SDRAM + SDRAM_SIZE - 1, Some(0)),
+        (IMIF, Some(1)),
+        (IMIF + 0x1_FFFF, Some(1)),
+        (IMIF + 0x2_0000, Some(2)),
+        (IMIF + 0x2_FFFF, Some(2)),
+        (DSP, Some(3)),
+        (DSP + 0xFF_FFFF, Some(3)),
+        (PERIPHERALS, Some(4)),
+        (0xFFFE_FFFF, Some(4)),
+        // the gaps between, and above the peripherals
+        (0x0FFF_FFFF, None),
+        (SDRAM + SDRAM_SIZE, None),
+        (IMIF + 0x3_0000, None),
+        (0xDFFF_FFFF, None),
+        (DSP + 0x100_0000, None),
+        (0xFFFA_FFFF, None),
+        (0xFFFF_0000, None),
+        (0xFFFF_FFFF, None),
+    ] {
+        assert_eq!(v.region_at(addr), want, "{addr:#010x}");
+        assert_eq!(v.region_fast(addr), want, "{addr:#010x}, the fast lookup");
+    }
+    let ac = AccessCtx {
+        attrs: AccessAttrs::CPU,
+        ..AccessCtx::harness(Time(0))
+    };
+    let mut b = o.bus();
+    b.write32(&ac, SDRAM + SDRAM_SIZE - 4, 0x1122_3344);
+    b.write16(&ac, IMIF + 0x2_FFFE, 0xBEEF);
+    assert_eq!(
+        b.read32(&ac, SDRAM + SDRAM_SIZE - 4),
+        0x1122_3344,
+        "the SDRAM's last word"
+    );
+    assert_eq!(
+        b.read16(&ac, IMIF + 0x2_FFFE),
+        0xBEEF,
+        "the internal SRAM's last halfword"
+    );
+    // above every region: a fault, its 64 KiB window recorded
+    assert_eq!(b.read32(&ac, 0xFFFF_FFFC), 0);
+    let v = &o.view[0];
+    assert_eq!(
+        (v.counters().n_reads, v.counters().n_writes, v.counters().n_unmapped),
+        (2, 2, 1)
+    );
+    assert_eq!(v.unmapped_sites().0[0].window, 0xFFFF_0000);
+}
+
+/// A region may end where the 32-bit space does: its last page holds it, and its last byte reads back.
+#[test]
+fn a_region_may_end_at_the_top_of_the_space() {
+    let mut o = whole_space();
+    let top = o.stores.add_zeroed("top", 0x100);
+    let r = Region {
+        backing: Some(Backing { store: top, offset: 0 }),
+        ..Region::new("top", 0xFFFF_FF00, 0x100, kind::RAM)
+    };
+    assert_eq!(o.view[0].add(r, &o.stores), Ok(5));
+    assert_eq!(o.view[0].region_at(0xFFFF_FFFF), Some(5));
+    assert_eq!(o.view[0].region_at(0xFFFF_FEFF), None);
+    let ac = AccessCtx {
+        attrs: AccessAttrs::CPU,
+        ..AccessCtx::harness(Time(0))
+    };
+    let mut b = o.bus();
+    b.write8(&ac, 0xFFFF_FFFF, 0x5A);
+    assert_eq!(b.read8(&ac, 0xFFFF_FFFF), 0x5A);
+    assert_eq!(o.view[0].counters().n_unmapped, 0);
 }
 
 /// A little-endian processor's view (0) and its DMA master's (1): the on-chip memory at `0x0C100000` in the one and
