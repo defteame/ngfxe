@@ -140,6 +140,27 @@ fn the_panel_is_the_7610_s() {
     assert!(dcs16_panel_by_name("lr38860").is_none());
 }
 
+/// The 6600 driver's four-byte addresses reach the last cell after a vendor setup command.
+#[test]
+fn the_second_panel_opens_a_full_width_window() {
+    let panel = dcs16_panel_by_name("4850343").unwrap();
+    assert_eq!((panel.cols, panel.rows), (176, 208));
+    let mut d = Dcs16::new(panel).unwrap();
+    let mut command = |op, args: &[u8]| {
+        d.write(false, op);
+        for &b in args {
+            d.write(true, b);
+        }
+    };
+    command(0xB0, &[0; 8]);
+    command(op::COLMOD, &[5]);
+    command(op::CASET, &[0, 0, 0, 175]);
+    command(op::PASET, &[0, 207, 0, 207]);
+    command(op::RAMWR, &[0xFF; 352]);
+    assert!(d.ram()[176 * 207..].iter().all(|&x| x == 0xFFFF));
+    assert_eq!(d.n_unknown_cmds, 1, "only the vendor command");
+}
+
 /// The boot's start: the id reads give the dummy byte and the three id bytes (all zero); every command is modelled or
 /// declared, the two vendor commands counted; the frame fills the RAM white, 36,608 pixels, none dropped; the glass is
 /// lit and shows it.

@@ -69,6 +69,14 @@ fn upp_boards_have_the_one_slot(catalogue: &Catalogue) -> Vec<&'static str> {
             assert_eq!(paths(&s), ["tiku.cdsp", "tiku.adsp"], "{}", b.id);
             continue;
         }
+        if b.step_node.id == "wd2" {
+            assert_eq!(paths(&s), ["wd2.dsp"], "{}", b.id);
+            assert_eq!(s[0].dsp.role.value(), Some(DspRole::Cellular));
+            assert_eq!(s[0].dsp.interface.value(), Some(DspInterface::Mdi));
+            assert_eq!(dsp::find(b, &s, "wd2.dsp").map(|x| x.path.as_str()), Ok("wd2.dsp"));
+            assert_eq!(dsp::find(b, &s, "dsp").map(|x| x.path.as_str()), Ok("wd2.dsp"));
+            continue;
+        }
         assert_eq!(paths(&s), ["upp.dsp"], "{}", b.id);
         let d = s[0].dsp;
         assert_eq!(d.id, "dsp");
@@ -314,9 +322,8 @@ fn the_offer_holds(catalogue: &Catalogue) {
             continue;
         };
         let s = dsp::slots(board);
-        // a stand-in that knows the build's program: both, the DSP's own code first; none is offered for the TIKU
-        // node's cores, as no stand-in is written for them
-        let both: &[DspImpl] = if board.step_node.id == "tiku" {
+        // TIKU and WD2 run only their own DSP code. A UPP offers the stand-in after its own code.
+        let both: &[DspImpl] = if matches!(board.step_node.id, "tiku" | "wd2") {
             &[DspImpl::Lle]
         } else {
             &[DspImpl::Lle, DspImpl::Hle]

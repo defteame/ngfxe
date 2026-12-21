@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The global V 5.53.0 core and its A3 test variant. Other cores from the same release have their own keys.
+
+use ngfxe_desc::{
+    Build, BuildIdentity, BuildKind, BuildPins, BuildStatus, CodeId, Digest, DspPlace, DspProgram, Ev, Fact, FilePin,
+    ImageRole, ImageVersion, MailboxLayout, PackageForm, PackageRule, ProcedureId, SlotPath, SwVersion, Variant,
+    VariantBy,
+};
+
+const CORE: &str = "NHL105530.C1";
+const VARIANT: &str = "NHL105530.A3";
+const BUILD: &str = "the product catalog, its folder dct4/6600-nhl10, builds.yaml (5.53.0 global core NHL105530.C1, \
+                     key 43c7abce…, 30-12-04)";
+const INI: &str =
+    "survey:wd2-6600: the EUR 5.0 Data Package for V 5.53.0, NHL-10/0514186.ini (ImageFile and PpmId) [C:fw]";
+
+pub(super) static PACKAGE: PackageRule = PackageRule {
+    form: PackageForm::DataPackage,
+    variant: VariantBy::ProductFile,
+    sw_type: None,
+    pm_sources: Fact::Unknown("the sources the phone starts from have not been verified"),
+    made: Fact::s(
+        &[],
+        "design:factory: the receive tuning of this board is unread, so the pairing makes no record",
+    ),
+    procedure: ProcedureId("dct4-wd2"),
+    content_id: None,
+    ev: Ev::c(INI),
+};
+
+/// India, A3. Use the lowest of its three product codes in the EUR 5.0 package.
+pub static A3: Variant = Variant {
+    code: Fact::s(
+        "0514186",
+        "survey:wd2-6600: EUR 5.0 INI files 0514186, 0514187 and 0516497 name the same variant [C:fw]",
+    ),
+    group: Fact::c("India", INI),
+    operator: None,
+    packs: &[(ImageRole::Ppm, Fact::c("A3", INI))],
+    version: None,
+    ev: Ev::c(INI),
+};
+
+static PINS: BuildPins = BuildPins {
+    package: FilePin {
+        name: "NHL-10_dp_EUR_v_5_0_MCUSW5_53_0.exe",
+        digest: Digest {
+            size: 27_726_012,
+            sha256: "9fc22709f74846b92a110d3c4d7b500db4995dc503524005f25c0237c110b5d6",
+        },
+    },
+    container: None,
+    members: &[(ImageRole::Mcu, CORE), (ImageRole::Ppm, VARIANT)],
+    product_file: None,
+    mcu: Some(Digest {
+        size: 0x29_C000,
+        sha256: "43c7abce4ce9cec9ae80dd201cbdc9f15c1651fee4a4a62276c0cd3487bf54ed",
+    }),
+    board: &super::NHL10_8414,
+    settings: Fact::Unknown("the factory has not pinned the settings for this build"),
+    ev: Ev::c(BUILD),
+};
+
+/// The global release dated 30 December 2004. No factory image or screen goldens are pinned yet.
+pub static V5_53_0: Build = Build {
+    id: "nhl10-v5.53.0",
+    kind: BuildKind::Retail,
+    title: "6600 NHL-10, V 5.53.0",
+    identity: BuildIdentity::Images(&[ImageVersion {
+        role: ImageRole::Mcu,
+        designator: "NHL-10",
+        version: SwVersion::ShortDotted {
+            major: 5,
+            minor: 53,
+            patch: 0,
+        },
+    }]),
+    variants: &[&A3],
+    content: None,
+    pins: Some(&PINS),
+    landmarks: None,
+    dsp: None,
+    dsp_programs: &[DspProgram {
+        slot: SlotPath("wd2.dsp"),
+        place: Fact::d(
+            DspPlace {
+                flash: 0xA000,
+                bytes: Some(349_982),
+            },
+            BUILD,
+        ),
+        code: Fact::d(
+            CodeId::of_hex("740f9bf2ef0f6fe088b6bd6e47ce8095fe5f52357e2fdf3ceb70d8b72d309767"),
+            BUILD,
+        ),
+        ev: Ev::c("survey:wd2-6600: 5.53.0 DSP start at 0x5289D624 [C:fw], loading one Lead3 from flash 0xA000"),
+        mailbox: Fact::s(
+            MailboxLayout {
+                m2d_slots: 250,
+                d2m_slots: 250,
+                cursors: 0x3E8,
+                frame_counter: 0x650,
+                window: 0x1000,
+            },
+            "survey:wd2-6600: 5.53.0 uses the same API RAM and doorbell as 4.0421.4 [C:fw]. Its ring layout stands in until measured",
+        ),
+    }],
+    accessory_ids: None,
+    status: BuildStatus::Bringup {
+        die: None,
+        bare_die: None,
+    },
+    ev: Ev::c(BUILD),
+};

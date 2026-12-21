@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The 6600's matrix, rocker and power chip inputs. The index of each key is its replay id.
+
+use ngfxe_desc::{Ev, Key, KeyFunction, KeyWire, Keypad, PmicInput};
+
+const MATRIX: Ev = Ev::c(
+    "doc:nhl10/SB/Keypad_functionality_repair_hint (the six rows and six columns), 5.53.0 ekeyb.dll at \
+     0x50366CEC [C:fw]. UIF port 1 supplies the rows. Port 0 supplies the first five columns and PDA GPIO 19 \
+     supplies the last. The scan codes match the 7610's tables",
+);
+const ROCKER: Ev = Ev::d(
+    "survey:wd2-6600: 5.53.0 ekeyb.dll at 0x50366CEC reads GenIO 13, 1, 2, 10 and 11 for mask bits 16 to 20 [C:fw]. The combination \
+     table matches the 7610's, giving Left, Up, Right, Down and Select in that order [D]. Down also has a low \
+     interrupt on PDA GPIO 23 (3.42.1 ekeyb.dll at 0x50364484 and 0x50364918) [C:fw]",
+);
+
+const fn key(name: &'static str, wires: &'static [(&'static str, KeyWire)], ev: Ev) -> Key {
+    Key {
+        name,
+        wires,
+        ev,
+        functions: &[],
+    }
+}
+
+macro_rules! matrix {
+    ($name:literal, 5, $row:literal) => {
+        key(
+            $name,
+            &[(
+                "wd2",
+                KeyWire::PinMatrix {
+                    bank: 0,
+                    line: 19,
+                    row: $row,
+                },
+            )],
+            MATRIX,
+        )
+    };
+    ($name:literal, $col:literal, $row:literal) => {
+        key($name, &[("wd2", KeyWire::Matrix { col: $col, row: $row })], MATRIX)
+    };
+}
+
+macro_rules! rocker {
+    ($name:literal, $line:literal) => {
+        key($name, &[("wd2", KeyWire::Pin { bank: 1, line: $line })], ROCKER)
+    };
+}
+
+macro_rules! input {
+    ($name:literal, $function:ident, $pin:ident) => {
+        Key {
+            name: $name,
+            functions: &[KeyFunction::$function],
+            wires: &[("wd2", KeyWire::Pmic(PmicInput::$pin))],
+            ev: Ev::d("doc:nhl10/Schematics_4.0 pp. 2–3 (D190, the inputs of the power chip as on other UEMK boards)"),
+        }
+    };
+}
+
+pub(super) static KEYPAD: Keypad = Keypad {
+    start_hold_ms: Keypad::START_HOLD_MS,
+    titles: &[],
+    keys: &[
+        matrix!("lsk", 0, 0),
+        matrix!("menu", 1, 0),
+        matrix!("rsk", 0, 1),
+        matrix!("edit", 2, 2),
+        matrix!("*", 3, 2),
+        matrix!("#", 4, 2),
+        matrix!("clear", 5, 2),
+        matrix!("1", 2, 3),
+        matrix!("2", 3, 3),
+        matrix!("3", 4, 3),
+        matrix!("0", 5, 3),
+        matrix!("4", 2, 4),
+        matrix!("5", 3, 4),
+        matrix!("6", 4, 4),
+        matrix!("send", 5, 4),
+        matrix!("7", 2, 5),
+        matrix!("8", 3, 5),
+        matrix!("9", 4, 5),
+        matrix!("end", 5, 5),
+        rocker!("up", 1),
+        rocker!("right", 2),
+        key(
+            "down",
+            &[
+                ("wd2", KeyWire::Pin { bank: 1, line: 10 }),
+                ("wd2", KeyWire::Pin { bank: 0, line: 23 }),
+            ],
+            ROCKER,
+        ),
+        rocker!("left", 13),
+        rocker!("select", 11),
+        input!("power", Power, Pwronx),
+        input!("charger", Charger, Charger),
+        input!("headset", Headset, Headset),
+        input!("hook", Hook, Hook),
+        input!("simout", SimOut, SimOut),
+    ],
+};

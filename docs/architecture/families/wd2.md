@@ -13,8 +13,8 @@ do yet is in [the known limitations](../../reference/known-limitations.md#the-no
 
 The family is being brought up. Its code:
 
-- its products crate `ngfxe-products-wd2` (the 7610, `RH-51`, with its first board and its launch build 4.0421.4,
-  `Bringup`);
+- its products crate `ngfxe-products-wd2`, with the 7610's first board and build 4.0421.4 and the 6600's HWID 8414
+  with build 5.53.0, both in `Bringup`
 - its node crate `ngfxe-node-wd2`;
 - its block crate `ngfxe-ip-wd2`, which TIKU's node uses too, beside the UPP's blocks in `ngfxe-ip-upp`;
 - the factory's procedure `dct4-wd2`;
@@ -116,9 +116,15 @@ The table lists them in the order a bring-up needs them, with what must work fir
 
 ## The phones registered
 
-The products crate registers the 7610. Its folder and those of the family's other phones are in
+The products crate registers two boards with the UPP_WD2 v3.2E die. The 6600 uses four 8 MiB flash dies and
+runs its MCU at 104 MHz. The 7610 uses two 16 MiB dies and one 8 MiB die, with a 123.5 MHz MCU. Each board's
+system timers count at a quarter of the MCU rate \[D: both kernels' tick periods at their programmed rates\].
+The 6600's global core and A3 variant are the test pair. Its factory start and idle screen are unverified.
+
+Their folders are in
 [the product catalog](../../../src/product-catalog/data/dct4/README.md).
 
 | Product | Its catalog folder |
 |---|---|
+| the 6600 `NHL-10` | [6600-nhl10](../../../src/product-catalog/data/dct4/6600-nhl10/facts.yaml) |
 | the 7610 `RH-51` | [7610-rh51](../../../src/product-catalog/data/dct4/7610-rh51/facts.yaml) |

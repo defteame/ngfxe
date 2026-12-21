@@ -279,7 +279,7 @@ pub static MJOELNER_4380013: RfPart = RfPart {
         ModelKey("mjoelner"),
         wd2_rohs!("N601 is a PMB3347, as is the modelled part 4370999"),
     ),
-    version: Fact::u(0, "the register model reads no version field"),
+    version: Fact::u(0, "ngfxe:ngfxe-part-rf reads no version field on this model"),
     tx_lead: Some(Fact::s(29, "survey:runs (PMB3347 part 4370999 on another board)")),
     rx_delay: Some(Fact::s(104, "survey:runs (PMB3347 part 4370999 on another board)")),
 };

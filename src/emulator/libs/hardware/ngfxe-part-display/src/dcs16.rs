@@ -60,7 +60,7 @@ pub struct Dcs16Panel {
 }
 
 /// The panels of this controller.
-pub static DCS16_PANELS: [Dcs16Panel; 1] = [
+pub static DCS16_PANELS: [Dcs16Panel; 2] = [
     // The 7610's display module 4850831, a 176 x 208 TFT, its controller named nowhere [C:fw: the service documents
     // name the module; the boot fills 176 x 208, and every window the drivers open lies inside it]. Its id is not read:
     // zero [S], which the boot and lcd.ldd sort as an unknown panel, their class 1 (lcd.ldd's table, 0x5040DA18, names
@@ -69,6 +69,15 @@ pub static DCS16_PANELS: [Dcs16Panel; 1] = [
     // zero gives the unit's class, though not its id.
     Dcs16Panel {
         name: "4850831",
+        cols: 176,
+        rows: 208,
+        id: [0; 3],
+    },
+    // The 6600's module also uses four-byte CASET and PASET, RAMWR and RDDST [C:fw: lcd.ldd in 5.53.0,
+    // command helper at 0x503F8978]. The controller id is unknown. Return zero [S], selecting the driver's
+    // fallback class (3.42.1 at 0x503F0B58 tests ID1 against 0x83). The vendor setup commands remain unknown.
+    Dcs16Panel {
+        name: "4850343",
         cols: 176,
         rows: 208,
         id: [0; 3],

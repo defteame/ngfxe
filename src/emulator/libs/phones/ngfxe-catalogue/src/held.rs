@@ -5,11 +5,11 @@
 //! version, never that it is no flash image. A build with the family knows its models from [`crate::CATALOGUE`] and
 //! runs them. Held to the families' own products by the crate's tests (`tests/held.rs`).
 //!
-//! Beside them, the models of a supported family the apps hold back ([`HELD_FROM_APPS`]): a phone being brought up that
-//! has not yet been verified at real time in a browser, at idle, in its menus and in a call, with its internet working.
-//! Every build has it: the command line and the gate run it, but the support table leaves it out
-//! (`crate::support::table_of`), so Home and the quick guide never offer it, and an image of it is named with the same
-//! words.
+//! Beside them, the models the apps hold back ([`HELD_FROM_APPS`]): a phone being brought up that has not yet been
+//! verified at real time in a browser, at idle, in its menus and in a call, with its internet working. Every build with
+//! its family has it: the command line and the gate run it, but the support table leaves it out
+//! (`crate::support::table_of`), its family's own table with it, so Home and the quick guide never offer it, and an
+//! image of it is named with the same words.
 //!
 //! Last, the versions of a modelled phone, registered by no build, that are known not to start here ([`NOT_STARTING`]):
 //! the factory makes no image of one and says why.
@@ -36,6 +36,12 @@ pub static HELD_BACK: &[HeldBack] = &[
         model: "Nokia 6230",
         family: "tiku",
         image_bytes: 16 << 20,
+    },
+    HeldBack {
+        product: "NHL-10",
+        model: "Nokia 6600",
+        family: "wd2",
+        image_bytes: 32 << 20,
     },
     HeldBack {
         product: "RH-51",

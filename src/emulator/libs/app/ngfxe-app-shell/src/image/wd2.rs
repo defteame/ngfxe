@@ -188,7 +188,7 @@ fn resolved(name: &str, r: Read, len: usize) -> Result<ImageMachine, ResolveErro
         browser_home: content.and_then(|c| c.browser_home.value()),
         send_ways: content.map(send_ways).unwrap_or_default(),
         files: content.is_some(),
-        // every board of the family has the slot (`ngfxe-products-wd2`'s `rh51::MMC`)
+        // every board of the family has the slot (each product's `MMC` in `ngfxe-products-wd2`)
         card_slot: true,
     })
 }
@@ -219,57 +219,63 @@ mod tests {
         }
     }
 
-    /// A synthetic core (`ngfxe_testkit::synth::wd2`) whose `sw.txt` names the family's first product, laid as the
-    /// boot slot of its board (its ROM at the flash addresses its map gives, in the NOR dies at their offsets in the
-    /// slot): read as the session reads a die, the board's machine, a whole die as long as its slot, longer than its
-    /// first NOR die; the same core cut short is no board's die, refused in words.
+    /// A synthetic core (`ngfxe_testkit::synth::wd2`) whose `sw.txt` names a product of the family, laid as the boot
+    /// slot of its board (its ROM at the flash addresses its map gives, in the NOR dies at their offsets in the slot),
+    /// for every board of the family: read as the session reads a die, the board's machine, a whole die as long as its
+    /// slot, longer than its first NOR die; the same core cut short is no board's die, refused in words.
     #[test]
     fn a_die_laid_on_its_board_s_slot_is_its_machine() {
         use ngfxe_testkit::synth::wd2 as syn;
-        let board = ngfxe_catalogue::CATALOGUE
-            .boards()
-            .find(|b| b.nodes.iter().any(|n| n.silicon.soc == ngfxe_desc::SocKind::Wd2))
-            .expect("a board of the family");
-        let product = ngfxe_catalogue::CATALOGUE
-            .products()
-            .find(|p| p.boards.iter().any(|b| core::ptr::eq(*b, board)))
-            .expect("its product");
-        let core = syn::core_named(0x7610, &["V 4.0421.4", "22-05-04", product.designator, "(c)NMP"]);
-        let dies = banks(board);
-        let len: usize = dies.iter().map(|d| d.bytes as usize).sum();
-        let mut die = vec![ERASED; len];
-        for (off, &byte) in core.rom.iter().enumerate() {
-            let flash = u64::from(syn::flash_of(off));
-            let mut at = 0usize;
-            for d in &dies {
-                let base = u64::from(d.base);
-                if (base..base + u64::from(d.bytes)).contains(&flash) {
-                    die[at + (flash - base) as usize] = byte;
+        let ours = |b: &Board| b.nodes.iter().any(|n| n.silicon.soc == ngfxe_desc::SocKind::Wd2);
+        let mut read = 0;
+        for product in ngfxe_catalogue::CATALOGUE.products() {
+            for board in product.boards.iter().filter(|b| ours(b)) {
+                read += 1;
+                let build = product.builds.iter().find_map(|b| b.mcu_version());
+                let version = format!(
+                    "V {}",
+                    ngfxe_catalogue::support::version_text(build.expect("a build of the product"))
+                );
+                let core = syn::core_named(0x7610, &[&version, "22-05-04", product.designator, "(c)NMP"]);
+                let dies = banks(board);
+                let len: usize = dies.iter().map(|d| d.bytes as usize).sum();
+                let mut die = vec![ERASED; len];
+                for (off, &byte) in core.rom.iter().enumerate() {
+                    let flash = u64::from(syn::flash_of(off));
+                    let mut at = 0usize;
+                    for d in &dies {
+                        let base = u64::from(d.base);
+                        if (base..base + u64::from(d.bytes)).contains(&flash) {
+                            die[at + (flash - base) as usize] = byte;
+                        }
+                        at += d.bytes as usize;
+                    }
                 }
-                at += d.bytes as usize;
+                let m = image_machine("die.nor", &die)
+                    .expect("a die of the family")
+                    .expect("its machine");
+                assert_eq!(m.card.board_id, board.id);
+                assert_eq!(m.ident.as_ref().map(|i| i.product.as_str()), Some(product.designator));
+                assert_eq!(m.die_bytes, len as u64, "{}", board.id);
+                assert!(
+                    m.die_bytes > u64::from(m.card.flash_bytes),
+                    "{}: the slot spans more than the first NOR die",
+                    board.id
+                );
+                assert_eq!(
+                    m.entry,
+                    decode_branch(u32::from_le_bytes([die[0], die[1], die[2], die[3]]), 8)
+                );
+                assert!(m.entry.is_some(), "the reset vector decodes");
+                assert!(m.card_slot, "{}", board.id);
+                let short = &die[..len - 0x1000];
+                match image_machine("short.nor", short) {
+                    Some(Err(ResolveError::Other(why))) => assert!(why.starts_with("is "), "{why}"),
+                    other => panic!("{:?}", other.map(|r| r.map(|m| m.card.board_id))),
+                }
             }
         }
-        let m = image_machine("die.nor", &die)
-            .expect("a die of the family")
-            .expect("its machine");
-        assert_eq!(m.card.board_id, board.id);
-        assert_eq!(m.ident.as_ref().map(|i| i.product.as_str()), Some(product.designator));
-        assert_eq!(m.die_bytes, len as u64);
-        assert!(
-            m.die_bytes > u64::from(m.card.flash_bytes),
-            "the slot spans more than the first NOR die"
-        );
-        assert_eq!(
-            m.entry,
-            decode_branch(u32::from_le_bytes([die[0], die[1], die[2], die[3]]), 8)
-        );
-        assert!(m.entry.is_some(), "the reset vector decodes");
-        assert!(m.card_slot);
-        let short = &die[..len - 0x1000];
-        match image_machine("short.nor", short) {
-            Some(Err(ResolveError::Other(why))) => assert!(why.starts_with("is "), "{why}"),
-            other => panic!("{:?}", other.map(|r| r.map(|m| m.card.board_id))),
-        }
+        assert!(read >= 2, "each board of the family");
     }
 
     /// A slot reads each NOR die's span at its base, erased between them, and only a die as long as the banks together

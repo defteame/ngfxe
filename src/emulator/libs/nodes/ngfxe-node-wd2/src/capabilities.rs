@@ -68,7 +68,7 @@ mod tests {
         for key in RF_MODELS {
             assert_eq!(ngfxe_part_rf::RfDie::of(key, 0).unwrap().model_key(), *key);
         }
-        assert_eq!(model_keys().count(), 6);
+        assert_eq!(model_keys().count(), 7);
         assert!(has_revision("upp-wd2-v3.2e") && !has_revision("upp-wd2-v3.2"));
     }
 

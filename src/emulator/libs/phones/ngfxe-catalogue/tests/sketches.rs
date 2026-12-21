@@ -328,9 +328,10 @@ fn support_today(catalogue: &Catalogue, b: &Board) -> Result<(), String> {
     if t.models.iter().flat_map(|m| &m.revisions).any(|r| r.board == b.id) {
         return Ok(());
     }
-    // a board of a model the apps hold back (`ngfxe_catalogue::held`) has no row, by design
+    // a registered board of a model the apps hold back (`ngfxe_catalogue::held`) has no row, by design; a sketch of the
+    // same model has none because nothing runs it
     let held = |p: &Product| ngfxe_catalogue::held::held_from_apps(p.designator);
-    if catalogue
+    if CATALOGUE
         .products()
         .any(|p| held(p) && p.boards.iter().any(|x| x.id == b.id))
     {

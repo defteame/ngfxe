@@ -30,10 +30,15 @@ fn image_bytes(p: &Product) -> u64 {
 fn a_model_the_apps_hold_back_runs_but_reaches_no_table() {
     let t = table();
     for h in HELD_FROM_APPS {
-        let p = CATALOGUE
-            .products()
-            .find(|p| p.designator == h.product)
-            .unwrap_or_else(|| panic!("{}: built in", h.product));
+        // a model of a family in bring-up has the same row there, and is built in only with its family
+        let bringup = HELD_BACK.iter().find(|b| b.product == h.product);
+        assert!(bringup.is_none_or(|b| b == h), "{}", h.product);
+        assert_eq!(held_back(h.product), Some(*h));
+        assert!(held_from_apps(h.product));
+        let Some(p) = CATALOGUE.products().find(|p| p.designator == h.product) else {
+            assert!(bringup.is_some(), "{}: built in", h.product);
+            continue;
+        };
         assert_eq!(p.model_name(), h.model);
         assert_eq!(h.image_bytes, image_bytes(p), "{}", h.product);
         assert!(
@@ -46,10 +51,6 @@ fn a_model_the_apps_hold_back_runs_but_reaches_no_table() {
             "{}: in the table",
             h.product
         );
-        assert_eq!(held_back(h.product), Some(*h));
-        assert!(held_from_apps(h.product));
-        // never a model of a family in bring-up too
-        assert!(!HELD_BACK.iter().any(|b| b.product == h.product), "{}", h.product);
     }
     // a model the table offers is held back by neither list
     assert!(t.models.iter().all(|m| held_back(&m.product).is_none()));

@@ -1428,15 +1428,15 @@ fn the_tiku_family_keeps_the_same_rules() {
 }
 
 /// The `wd2` family's products (registered only under feature `wd2`) keep the registered boards' rules whatever this
-/// build enables: the same walk over their products and the family's own media slot (the first board's card,
-/// `rh51::MMC`).
+/// build enables, including the MMC socket on each board.
 #[test]
 fn the_wd2_family_keeps_the_same_rules() {
-    use ngfxe_products_wd2::products::rh51;
+    use ngfxe_products_wd2::products::{nhl10, rh51};
     let mut w = Walker::default();
     for p in ngfxe_products_wd2::PRODUCTS {
         w.product(p);
     }
+    w.media(&nhl10::NHL10_8414, &nhl10::MMC);
     w.media(&rh51::RH51_R1, &rh51::MMC);
     assert!(w.failures.is_empty(), "{:#?}", w.failures);
     assert!(

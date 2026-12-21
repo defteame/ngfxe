@@ -3,8 +3,8 @@
 //! The wd2 family's products, one folder each, with their boards, builds and the family's capabilities.
 //!
 //! The family covers Nokia's UPP_WD2 dies (an ARM9 and one Lead3 on one die, Symbian OS beside the cellular software on
-//! the ARM) and is being brought up ([`FamilyStatus::Bringup`]). Its product is the Nokia 7610 ([`products::rh51`]):
-//! its first board with its machine digest, its pairing and its launch build, `Bringup`. The catalogue reads this crate
+//! the ARM) and is being brought up ([`FamilyStatus::Bringup`]). The Nokia 6600 ([`products::nhl10`]) and
+//! Nokia 7610 ([`products::rh51`]) share the v3.2E die. The catalogue reads this crate
 //! (the products rule), behind its feature `wd2`, which no default bundle turns on.
 //!
 //! [`CAPABILITIES`] declares what the node crate (`ngfxe-node-wd2`) builds; the assembly's `tests/capabilities.rs`
@@ -42,12 +42,14 @@ pub mod content;
 pub mod products {
     //! The products of this family, one module each: a folder (`src/products/<slug>/`), or a file where nothing is
     //! beside it (a sketch).
+    pub mod nhl10;
     pub mod rh51;
 }
 
 /// Every product of this family, sorted by module name.
 #[rustfmt::skip]
 pub static PRODUCTS: &[&Product] = &[
+    &products::nhl10::PRODUCT,
     &products::rh51::PRODUCT,
 ];
 
@@ -55,6 +57,7 @@ pub static PRODUCTS: &[&Product] = &[
 /// by module name: what `Family::machine_digests` carries to the catalogue.
 #[rustfmt::skip]
 pub static MACHINE_DIGESTS: &[ngfxe_desc::DigestPins] = &[
+    ngfxe_desc::DigestPins::recorded(include_str!("products/nhl10/machine-digests.tsv")),
     ngfxe_desc::DigestPins::recorded(include_str!("products/rh51/machine-digests.tsv")),
 ];
 // @generated end products
@@ -85,6 +88,7 @@ pub const CAPABILITIES: Capabilities = Capabilities {
         ModelKey("zocus"),
         ModelKey("helgo"),
         ModelKey("mjoelner"),
+        ModelKey("4850343"),
         ModelKey("4850831"),
     ],
     procedures: &[ProcedureId("dct4-wd2")],
@@ -115,7 +119,7 @@ mod tests {
         FamilyStatus, ImageRole, LcdView, MaskedU32, Node, PartRef, ProcedureId, SocFacts, SwVersion, Tag,
     };
 
-    use super::products::rh51;
+    use super::products::{nhl10, rh51};
     use super::{CAPABILITIES, FAMILY, PRODUCTS};
 
     /// The NOR banks a node's parts attach at, in part then point order: (position, base, die size).
@@ -174,7 +178,13 @@ mod tests {
                 )
             })
             .collect();
-        assert_eq!(ids, [("RH-51", std::vec!["rh51-r1"], std::vec!["rh51-v4.0421.4"])]);
+        assert_eq!(
+            ids,
+            [
+                ("NHL-10", std::vec!["nhl10-8414"], std::vec!["nhl10-v5.53.0"]),
+                ("RH-51", std::vec!["rh51-r1"], std::vec!["rh51-v4.0421.4"]),
+            ]
+        );
         for b in rh51::PRODUCT.builds {
             assert!(
                 matches!(b.status, BuildStatus::Bringup { die: Some(_), .. }),
@@ -192,7 +202,48 @@ mod tests {
             .filter(|l| !l.starts_with('#'))
             .filter_map(|l| l.split('\t').next())
             .collect();
-        assert_eq!(rows, ["rh51-r1"]);
+        assert_eq!(rows, ["nhl10-8414", "rh51-r1"]);
+    }
+
+    #[test]
+    fn the_four_die_board_has_its_own_rate_and_rocker() {
+        use ngfxe_desc::{ClockRole, KeyWire};
+        let b = &nhl10::NHL10_8414;
+        let n = b.step_node;
+        assert!(core::ptr::eq(n.silicon, rh51::NODE.silicon));
+        assert_eq!(b.clocks.clock(ClockRole::Mcu).unwrap().hz.value(), Some(104_000_000));
+        assert_eq!(sdram(n), Some((0x0A00_0000, 16 << 20)));
+        assert_eq!(
+            banks(n),
+            [
+                (Some("D314"), Some(0), Some(8 << 20)),
+                (Some("D316"), Some(0x0200_0000), Some(8 << 20)),
+                (Some("D315"), Some(0x0400_0000), Some(8 << 20)),
+                (Some("D317"), Some(0x0600_0000), Some(8 << 20)),
+            ]
+        );
+        let wires = |name: &str| b.keys.keys.iter().find(|k| k.name == name).unwrap().wires;
+        assert_eq!(
+            wires("clear"),
+            &[(
+                "wd2",
+                KeyWire::PinMatrix {
+                    bank: 0,
+                    line: 19,
+                    row: 2
+                }
+            )]
+        );
+        assert_eq!(
+            wires("down"),
+            &[
+                ("wd2", KeyWire::Pin { bank: 1, line: 10 }),
+                ("wd2", KeyWire::Pin { bank: 0, line: 23 })
+            ]
+        );
+        for (key, line) in [("up", 1), ("right", 2), ("left", 13), ("select", 11)] {
+            assert_eq!(wires(key), &[("wd2", KeyWire::Pin { bank: 1, line })]);
+        }
     }
 
     /// The board's NOR dies are top boot: each die's top 64 KiB in eight 8 KiB sectors and 64 KiB sectors below, the

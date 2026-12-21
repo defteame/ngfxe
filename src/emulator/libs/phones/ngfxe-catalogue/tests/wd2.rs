@@ -11,7 +11,7 @@
 use ngfxe_catalogue::support::table_of;
 use ngfxe_catalogue::{CATALOGUE, Catalogue, FirmwareIdentity, RefusalKind};
 use ngfxe_desc::{BuildStatus, FamilyStatus, ImageRole, MediaSource, SwVersion};
-use ngfxe_products_wd2::products::rh51;
+use ngfxe_products_wd2::products::{nhl10, rh51};
 
 /// The `upp` and `wd2` families side by side: the catalogue of a build with `wd2` on.
 static WITH_WD2: Catalogue = Catalogue {
@@ -25,6 +25,36 @@ static WITH_UPP: Catalogue = Catalogue {
 
 /// V 4.0421.4's key: the digest of its core's image as plaintext (the product catalog's key of the build).
 const KEY_4_0421_4: &str = "77f655a15db6f4f3c3c36e56ac370f25a35790d56c1e2e02c77a3260d14e17b1";
+
+#[test]
+fn the_short_version_and_the_global_core_resolve_to_the_four_die_board() {
+    let b = &nhl10::NHL10_8414;
+    assert_eq!(WITH_WD2.modelled(b), Ok(()));
+    let pins = nhl10::V5_53_0.pins.expect("the EUR package");
+    assert_eq!(pins.member(ImageRole::Mcu), Some("NHL105530.C1"));
+    assert_eq!(pins.member(ImageRole::Ppm), Some("NHL105530.A3"));
+    assert_eq!(pins.board.id, b.id);
+    for key in [None, Some(pins.mcu.unwrap().sha256)] {
+        let image = FirmwareIdentity {
+            product: Some("NHL-10"),
+            version: Some("5.53.0"),
+            product_type: None,
+            key,
+        };
+        let r = WITH_WD2.resolve(&image, None).unwrap();
+        assert_eq!(
+            (r.board.id, r.build.map(|x| x.id)),
+            ("nhl10-8414", Some("nhl10-v5.53.0"))
+        );
+        let card = ngfxe_catalogue::card::card(&r).unwrap();
+        assert_eq!((card.flash_base, card.flash_bytes), (0, 8 << 20));
+        assert_eq!(card.panels, ["4850343"]);
+    }
+    assert!(WITH_UPP.build_of("NHL-10", "5.53.0").is_none());
+    assert!(WITH_WD2.build_of("NHL-10", "5.0053.0").is_none());
+    assert_eq!(ngfxe_catalogue::connectors::check(b), Vec::<String>::new());
+    assert_eq!(ngfxe_catalogue::lights::check(b), Vec::<String>::new());
+}
 
 /// The 7610's board resolves where the family is enabled, by `--board` and by the image's identity (its designator,
 /// its version in the dotted form and its key): the image names the pairing, whose first board is that one. A
@@ -150,6 +180,7 @@ fn a_family_being_brought_up_reaches_no_table() {
         t.models.iter().map(|m| &m.product).collect::<Vec<_>>()
     );
     assert_eq!(table_of(&WITH_WD2), table_of(&WITH_UPP));
+    assert_eq!(WITH_WD2.modelled(&nhl10::NHL10_8414), Ok(()));
     assert_eq!(WITH_WD2.modelled(&rh51::RH51_R1), Ok(()));
 }
 

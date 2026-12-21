@@ -1,0 +1,267 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! Nokia 6600 (NHL-10), the RoHS NH4_055 board with AMD flash. SB-054 introduces the lead-free parts from
+//! HWID 8405. SB-073 replaces all four flash dies at HWID 8414 \[C:fw\]. The earlier boards, including the
+//! printed circuit with two possible die revisions, are outside this record.
+//!
+//! The ROM occupies three chip selects. The extension and the 6 MiB C: drive share the fourth (CS1).
+//! The camera uses the TCM8100MD model on CCP. The amplifier N330 is not wired yet. The infrared
+//! transceiver and Bluetooth module are recorded only. The serial service pads have no user socket.
+//! The 5.53.0 global core and its A3 variant are the reference pair for tests.
+
+use ngfxe_desc::media::{MediaKind, MediaSlot, MediaSource};
+use ngfxe_desc::soc::tiku::PinUse;
+use ngfxe_desc::soc::wd2::{Wd2Pin, Wd2Point};
+use ngfxe_desc::{
+    Abilities, Attach, Band, Board, Clock, ClockGraph, ClockRole, ClockSource, DspDefaults, DspImpl, Ev, Fact,
+    FirmwarePairing, Fitment, HwidRange, ImageIdentity, ImageRole, LcdView, Node, Part, PartRef, Product, RadioSystem,
+};
+use ngfxe_parts::{camera, ir, nor, panels, ram, rf, wd2, wireless};
+
+mod build;
+mod connectors;
+mod keypad;
+mod power;
+
+pub use build::{A3, V5_53_0};
+
+const ROHS: &str = "doc:nhl10/SB/RoHS_compliant_components_for_NHL-10_version_2 p. 2 (NH4_055 from HWID 8405)";
+const AMD: &str = "doc:nhl10/SB/HWID_version_8414 p. 1 (D314–D317, AMD 4347287 replaces ST 4347161)";
+const BANKS: &str = "doc:nhl10/Schematics_4.0 p. 4 (D314, D316, D315, D317 on FLCS0X to FLCS3X), \
+                     5.53.0 boot map at 0x64C [C:fw]";
+const PARTS: &str = "doc:nhl10/Iss4/02-nhl10-partslist (NH4_055)";
+
+macro_rules! flash {
+    ($part:literal, $base:literal) => {
+        Part {
+            refdes: Fact::c($part, BANKS),
+            fit: Fitment::One(PartRef::Mem(&nor::NOR_4347287)),
+            attach: &[Attach::Wd2(Wd2Point::FlashBank {
+                base: Fact::c($base, BANKS),
+            })],
+            ev: Ev::c(AMD),
+        }
+    };
+}
+
+static D314: Part = flash!("D314", 0);
+static D316: Part = flash!("D316", 0x0200_0000);
+static D315: Part = flash!("D315", 0x0400_0000);
+static D317: Part = flash!("D317", 0x0600_0000);
+
+static D312: Part = Part {
+    refdes: Fact::c("D312", PARTS),
+    fit: Fitment::One(PartRef::Mem(&ram::SDRAM_4347201)),
+    attach: &[Attach::Wd2(Wd2Point::Sdram {
+        base: Fact::c(
+            0x0A00_0000,
+            "survey:wd2-6600: 5.53.0 boot map at 0x64C, 16 MiB SDRAM [C:fw]",
+        ),
+    })],
+    ev: Ev::c(ROHS),
+};
+
+static N601: Part = Part {
+    refdes: Fact::c("N601", PARTS),
+    fit: Fitment::One(PartRef::Rf(&rf::MJOELNER_4380013)),
+    attach: &[Attach::Wd2(Wd2Point::RfBus {
+        reset: Fact::Unknown("the RFICCNTRL bus is known but its reset line has not been traced"),
+        txp: Fact::Unknown("the transmit enable has not been traced to a pad"),
+    })],
+    ev: Ev::c(ROHS),
+};
+
+static N380: Part = Part {
+    refdes: Fact::c("N380", PARTS),
+    fit: Fitment::One(PartRef::CurrentGauge(&ngfxe_parts::power::ZOCUS_C_4341705)),
+    attach: &[Attach::Wd2(Wd2Point::Cbus {
+        device: Fact::d(4, "survey:wd2-7610 (the same LM3820 on CBUS)"),
+        id: Fact::s(
+            0x0400,
+            "survey:wd2-7610 (high byte 4 for the LM3820, low byte unmeasured)",
+        ),
+        interrupt: Some(Fact::d(
+            Wd2Pin::gpio(8),
+            "doc:nhl10/Schematics_4.0 (Zint on GPIO19, PDA lines start at 11)",
+        )),
+    })],
+    ev: Ev::c(ROHS),
+};
+
+static I005: Part = Part {
+    refdes: Fact::c("I005", PARTS),
+    fit: Fitment::One(PartRef::Panel(&panels::TFT_4850343)),
+    attach: &[Attach::Wd2(Wd2Point::Dif {
+        view: Fact::c(
+            LcdView {
+                org_row: 0,
+                org_col: 0,
+                rows: 208,
+                cols: 176,
+            },
+            "doc:nhl10/Iss4/07-nhl10-sysmod p. 13 (176 by 208 TFT)",
+        ),
+        reset: Fact::c(Wd2Pin::genio(4), "doc:nhl10/Schematics_4.0 p. 5 (RSTX)"),
+    })],
+    ev: Ev::c("doc:nhl10/Iss4/02-nhl10-partslist p. 6 (I005, 4850343)"),
+};
+
+static I015: Part = Part {
+    refdes: Fact::c("I015", PARTS),
+    fit: Fitment::One(PartRef::CameraModule(&camera::TCM8100MD_4858025)),
+    attach: &[Attach::Wd2(Wd2Point::Ccp {
+        clock: Fact::d(
+            Wd2Pin::genio(3),
+            "survey:wd2-6600: 5.53.0 campdd.pdd clears GenIO 3 for Extclk [C:fw]",
+        ),
+        i2c: Fact::d(
+            [Wd2Pin::genio(24), Wd2Pin::genio(23)],
+            "doc:nhl10/Schematics_4.0 and 5.53.0 campdd.pdd (PUP PCR2 mask 0x180, address 0x3C [C:fw]). \
+             Signal order by schematic bus indices, SCL on 24 and SDA on 23",
+        ),
+        enable: Fact::d(
+            Wd2Pin::gpio(10),
+            "survey:wd2-6600: 5.53.0 campdd.pdd programs PDA line 10 [C:fw], Vctrl on schematic GPIO21, PDA lines start at 11",
+        ),
+    })],
+    ev: Ev::c(ROHS),
+};
+
+static N430: Part = Part {
+    refdes: Fact::c("N430", PARTS),
+    fit: Fitment::One(PartRef::Bluetooth(&wireless::LRB5_0700101)),
+    attach: &[Attach::Wd2(Wd2Point::Pins {
+        carries: PinUse::Bluetooth,
+        pins: Fact::Unknown(
+            "doc:nhl10/Schematics_4.0 p. 3 gives GenIO 19 and 20 for the USART, 21 and 22 for LPRFSync and \
+             LPRFInt and a CBUS interface. There is no PCM connection in this arrangement",
+        ),
+    })],
+    ev: Ev::c(ROHS),
+};
+
+static V370: Part = Part {
+    refdes: Fact::c("V370", PARTS),
+    fit: Fitment::One(PartRef::Ir(&ir::TFDU5102)),
+    attach: &[Attach::Wd2(Wd2Point::Pins {
+        carries: PinUse::Ir,
+        pins: Fact::d(
+            &[Wd2Pin::gpio(0), Wd2Pin::gpio(1), Wd2Pin::gpio(18)],
+            "doc:nhl10/Schematics_4.0 pp. 2–3 (IrRx, IrTx via UEMK and IrSD on GPIO29, PDA line 18)",
+        ),
+    })],
+    ev: Ev::c("doc:nhl10/Iss4/07-nhl10-sysmod p. 13 and parts list (V370, 4860101)"),
+};
+
+/// D100. The RoHS change introduces v3.2E (4377007). The later flash bulletin keeps the die \[C:fw\].
+pub static NODE: Node = Node {
+    id: "wd2",
+    silicon: &wd2::UPP_WD2_V3_2E,
+    companions: &[power::D190],
+    parts: &[
+        &D314, &D316, &D315, &D317, &D312, &N601, &N380, &I005, &I015, &N430, &V370,
+    ],
+    links: &power::NETS,
+    lights: &power::LIGHTS,
+};
+
+/// The full-size MMC socket. The voltage converter's enable lines are not modelled yet.
+pub static MMC: MediaSlot = MediaSlot {
+    name: "mmc",
+    node: &NODE,
+    kind: MediaKind::Card {
+        at: Attach::Wd2(Wd2Point::Mmc),
+    },
+    source: MediaSource::Handset,
+    ev: Ev::c("doc:nhl10/Schematics_4.0 (full-size MMC via LP3928, EN1 and EN2 on GenIO 12 and 15)"),
+};
+
+static REFERENCE: Clock = Clock {
+    id: "reference",
+    role: ClockRole::Reference,
+    hz: Fact::c(26_000_000, "doc:nhl10/Iss4/07-nhl10-sysmod (26 MHz reference)"),
+    source: ClockSource::Crystal,
+};
+
+static MCU: Clock = Clock {
+    id: "mcu",
+    role: ClockRole::Mcu,
+    hz: Fact::d(
+        104_000_000,
+        "survey:wd2-6600: 5.53.0 boot writes MCUPLL 0x6210 or 0x2210 by die revision [C:fw]. Both give 26 MHz × 4",
+    ),
+    source: ClockSource::Derived(&REFERENCE),
+};
+
+static CLOCKS: ClockGraph = ClockGraph {
+    master_hz: Fact::d(
+        2_340_000_000,
+        "design:architecture WD2 master clock, 45/2 ticks per MCU cycle and 90 per system timer count",
+    ),
+    clocks: &[&REFERENCE, &MCU],
+};
+
+/// NH4_055 with four AMD dies. The hardware id is a revision code, independent of the firmware version.
+pub static NHL10_8414: Board = Board {
+    id: "nhl10-8414",
+    title: "Nokia 6600 (NHL-10), HWID 8414",
+    hwid: Fact::c(HwidRange::one("8414"), AMD),
+    nodes: &[&NODE],
+    links: &[],
+    clocks: &CLOCKS,
+    bands: Fact::c(
+        &[Band::Egsm900, Band::Dcs1800, Band::Pcs1900],
+        "doc:nhl10/Iss4/01-nhl10-gen (three GSM bands)",
+    ),
+    step_node: &NODE,
+    ui_node: &NODE,
+    keys: &keypad::KEYPAD,
+    battery: Some(&ngfxe_parts::power::BL5C),
+    draw_ma: Fact::Unknown("no measurement on this board"),
+    legality: &[],
+    bulletins: &[Ev::c(ROHS), Ev::c(AMD)],
+    connectors: &connectors::CONNECTORS,
+};
+
+const GENERAL: &str = "doc:nhl10/Iss4/01-nhl10-gen pp. 6–7 (MIDP 2.0, WAP 2.0 xHTML browser and messaging)";
+
+/// The original Series 60 Nokia 6600, in the WD2 family.
+pub static PRODUCT: Product = Product {
+    designator: "NHL-10",
+    names: &["Nokia 6600"],
+    label: Fact::c(
+        "DCT-4",
+        "the product catalog, its folder dct4/6600-nhl10, identity.label",
+    ),
+    parent: None,
+    aliases: &[],
+    boards: &[&NHL10_8414],
+    pairings: &[FirmwarePairing {
+        images: &[ImageIdentity {
+            role: ImageRole::Mcu,
+            designator: "NHL-10",
+        }],
+        boards: &[&NHL10_8414],
+        package: Some(&build::PACKAGE),
+        landmarks: None,
+        landmarks_path: None,
+        dsp: DspDefaults::All(DspImpl::Lle),
+        ev: Ev::c("census:dct4 (NHL-10 core images), one Lead3 running the DSP program at flash 0xA000"),
+    }],
+    builds: &[&V5_53_0],
+    variants: &[&A3],
+    reference_variant: Some(&A3),
+    default_skin: None,
+    radio: Fact::c(
+        &[RadioSystem::Gsm, RadioSystem::Gprs],
+        "doc:nhl10/Iss4/01-nhl10-gen (GPRS multislot class 6, class B)",
+    ),
+    abilities: Abilities {
+        multimedia: Fact::c(true, GENERAL),
+        java: Fact::c(true, GENERAL),
+        browser: Fact::c(true, GENERAL),
+        html: Fact::c(true, GENERAL),
+        files: Fact::c(true, "doc:nhl10/Repair_Hints_3.0 p. 9 (C: drive on flash)"),
+    },
+    legality: &[],
+};
