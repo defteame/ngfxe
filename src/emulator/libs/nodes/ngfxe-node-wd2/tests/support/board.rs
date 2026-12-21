@@ -7,10 +7,10 @@
 use ngfxe_desc::companion::uem::{ChargerLevels, HeadsetLevels, StatusBits, UemSetup};
 use ngfxe_desc::soc::wd2::{Wd2Pin, Wd2Point};
 use ngfxe_desc::{
-    Attach, Board, ClockGraph, Companion, CompanionSetup, Ev, Fact, Fitment, Key, KeyWire, Keypad, LcdView, Node, Part,
-    PartRef, ResolvedNode,
+    Attach, Board, Clock, ClockGraph, ClockRole, ClockSource, Companion, CompanionSetup, Ev, Fact, Fitment, Key,
+    KeyWire, Keypad, LcdView, Node, Part, PartRef, ResolvedNode,
 };
-use ngfxe_node_wd2::NODE;
+use ngfxe_node_wd2::{NODE, TIME_BASE};
 use ngfxe_parts::{nor, panels, ram, uem, wd2};
 
 /// What the board leaves unread.
@@ -142,7 +142,22 @@ static BOARD: Board = Board {
     connectors: &[],
 };
 
-/// The board's node.
-pub(crate) fn node() -> ResolvedNode {
-    ResolvedNode::of(&BOARD, NODE).expect("its node")
+/// The board with its MCU's clock at `hz`.
+fn clocked(hz: u64) -> &'static Board {
+    let mcu: &'static Clock = Box::leak(Box::new(Clock {
+        id: "mcu",
+        role: ClockRole::Mcu,
+        hz: Fact::c(hz, HERE),
+        source: ClockSource::Crystal,
+    }));
+    let clocks: &'static ClockGraph = Box::leak(Box::new(ClockGraph {
+        master_hz: Fact::c(TIME_BASE.master_hz(), HERE),
+        clocks: Box::leak(Box::new([mcu])),
+    }));
+    Box::leak(Box::new(Board { clocks, ..BOARD }))
+}
+
+/// The board's node, with its MCU's clock where one is named.
+pub(crate) fn node(mcu_hz: Option<u64>) -> ResolvedNode {
+    ResolvedNode::of(mcu_hz.map_or(&BOARD, clocked), NODE).expect("its node")
 }

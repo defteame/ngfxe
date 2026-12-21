@@ -7,7 +7,7 @@ use ngfxe_device_bench::{Bench, round_trip};
 use ngfxe_emu_bus::Device;
 use ngfxe_emu_core::{Ctx, NetId, ResetKind, Time, Timed};
 use ngfxe_ip_wd2::systimer::{
-    self, CLOCK_HZ, COUNT, ID, MODE, PERIOD, PRESCALER, STATE, STRIDE, SysTimerConfig, SysTimers, TIMERS,
+    self, COUNT, ID, MODE, PERIOD, PRESCALER, STATE, STRIDE, SysTimerConfig, SysTimers, TIMERS,
 };
 
 /// The WD2 boards' master base: 2.34 GHz (the UPP line's).
@@ -16,7 +16,11 @@ const MASTER_HZ: u64 = 2_340_000_000;
 const NET0: u16 = 100;
 
 fn block() -> SysTimers {
-    let clock = systimer::clock_on(MASTER_HZ).expect("the timers' clock on the master base");
+    block_at(123_500_000)
+}
+
+fn block_at(mcu_hz: u64) -> SysTimers {
+    let clock = systimer::clock_on(MASTER_HZ, mcu_hz).expect("the timers' clock on the master base");
     let mut irq = [None; TIMERS];
     for (n, i) in irq.iter_mut().enumerate() {
         *i = Some(NetId(NET0 + n as u16));
@@ -37,12 +41,31 @@ const fn at(n: u32, off: u32) -> u32 {
 
 #[test]
 fn the_clock_is_the_mcu_over_four() {
-    // 30.875 MHz on 2.34 GHz: 1,440/19 master ticks a count
-    assert_eq!(CLOCK_HZ * 4, 123_500_000);
-    assert_eq!(systimer::clock_on(MASTER_HZ).map(|d| d.ratio()), Some((1_440, 19)));
-    // the kernel's tick: 482,421 counts in 15,625 us to within a count
-    let counts = CLOCK_HZ * 15_625 / 1_000_000;
-    assert_eq!(counts, 482_421);
+    for (mcu_hz, ratio, counts) in [(123_500_000, (1_440, 19), 482_421), (104_000_000, (90, 1), 406_250)] {
+        assert_eq!(systimer::clock_on(MASTER_HZ, mcu_hz).map(|d| d.ratio()), Some(ratio));
+        assert_eq!(mcu_hz / 4 * 15_625 / 1_000_000, counts);
+    }
+    assert_eq!(systimer::clock_on(MASTER_HZ, 0), None);
+    assert_eq!(systimer::clock_on(u64::MAX, 104_000_000), None);
+}
+
+/// The 6600's 5.53.0 tick \[C:fw\]. Over a full second the 64 interrupts land on exact multiples of 15,625 µs.
+#[test]
+fn the_104_mhz_kernel_tick_keeps_time_over_a_second() {
+    let mut b = Bench::new("wd2");
+    let mut t = block_at(104_000_000);
+    b.wr32(&mut t, at(0, MODE), 2);
+    b.wr32(&mut t, at(0, PERIOD), 0x632EA);
+    b.wr32(&mut t, at(0, COUNT), 0x632EA);
+    for k in 1..=64u64 {
+        let due = k * MASTER_HZ / 64;
+        assert_eq!(t.next_due(), Time(due));
+        b.advance(&mut t, due - 1);
+        assert_eq!(b.rd32(&mut t, at(0, COUNT)), 1);
+        b.advance(&mut t, due);
+        assert_eq!(b.fab.raises(NET0) as u64, k);
+        b.wr32(&mut t, at(0, STATE), 0);
+    }
 }
 
 /// The sleep timer's clock, and the cellular software's deep sleep \[C:fw: `0xA35F8` of the 7610's 4.0421.4\]: Timer5, a

@@ -121,11 +121,11 @@ pub const FBUS_PORT: &str = "fbus";
 /// (`ngfxe_ip_upp::clock`: a 2.34 GHz master, a 26 MHz step, 90 ticks a step) \[D: as TIKU's\].
 pub const TIME_BASE: TimeBase = ngfxe_ip_upp::clock::TIME_BASE;
 
-/// The MCU's clock: 123.5 MHz, the PLL value the boot code writes, multiplier 19 over divider 3 + 1 of the 26 MHz
-/// reference \[D: `ngfxe-ip-upp`'s PLLCR decode of `0x69F0`\]; fixed from reset (known-limitations row
-/// `ngfxe-node-wd2::mcu-clock`).
+/// The default MCU clock for boards with no explicit [`ngfxe_desc::ClockRole::Mcu`]. The 7610's boot writes
+/// `0x69F0` for 26 MHz × 19/4 \[C:fw, D: PLLCR decode\]. Rates are fixed from reset
+/// (known-limitations row `ngfxe-node-wd2::mcu-clock`).
 pub const MCU_HZ: u64 = 123_500_000;
-/// Master ticks an MCU instruction: the numerator of 360/19.
+/// Master ticks an MCU cycle at the default rate, the numerator of 360/19.
 pub const MCU_NUM: u64 = 360;
 /// ... and its denominator.
 pub const MCU_DEN: u64 = 19;

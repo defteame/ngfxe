@@ -120,10 +120,13 @@ pub const fn sdma_line(ch: usize) -> NetId {
     source(6 + (ch as u16 & 7))
 }
 
-/// The timers on a master base of `master_hz`: their clocks, each one's line.
+/// The timers on a master base of `master_hz`: their clocks, Timer0 to Timer4 driven from the MCU rate, each one's line.
 #[must_use]
-pub const fn timers(master_hz: u64) -> Option<SysTimerConfig> {
-    let (Some(clock), Some(sleep)) = (systimer::clock_on(master_hz), systimer::sleep_clock_on(master_hz)) else {
+pub const fn timers(master_hz: u64, mcu_hz: u64) -> Option<SysTimerConfig> {
+    let (Some(clock), Some(sleep)) = (
+        systimer::clock_on(master_hz, mcu_hz),
+        systimer::sleep_clock_on(master_hz),
+    ) else {
         return None;
     };
     let mut irq = [None; TIMERS];

@@ -16,8 +16,8 @@ use ngfxe_cpu_arm::{Arm, Ti915tLe};
 use ngfxe_desc::companion::uem::{StatusBits, UemSetup};
 use ngfxe_desc::soc::wd2::{Wd2Bank, Wd2Point};
 use ngfxe_desc::{
-    Attach, CompanionFacts, CompanionSetup, DspBody, DspWindow, Endpoint, Fact, FactValue, Fitment, KeyWire, LinkKind,
-    NetRole, NorDie, PartRef, PllFormula, PmicInput, ResolvedNode, SocFacts,
+    Attach, ClockGraph, ClockRole, CompanionFacts, CompanionSetup, DspBody, DspWindow, Endpoint, Fact, FactValue,
+    Fitment, KeyWire, LinkKind, NetRole, NorDie, PartRef, PllFormula, PmicInput, ResolvedNode, SocFacts,
 };
 use ngfxe_emu_bus::{Backing, Bus, DecodeGeometry, Le, Order, Region, View, kind, widths};
 use ngfxe_emu_core::build::{Accel, LaidMedia, NodeBuildOptions, NodeRefusal};
@@ -43,7 +43,7 @@ use ngfxe_ip_wd2::gpio::Gpio;
 use ngfxe_ip_wd2::mmc::Mmc;
 use ngfxe_ip_wd2::sysctl::SysCtl;
 use ngfxe_ip_wd2::sysicv::SysIcv;
-use ngfxe_ip_wd2::systimer::SysTimers;
+use ngfxe_ip_wd2::systimer::{SysTimerConfig, SysTimers};
 use ngfxe_part_mem::nor::geometry::NOR_MAX_REGIONS;
 use ngfxe_part_mem::nor::{
     CellOrder, NorAttach, NorAttachConfig, NorConfig, NorGeometry, NorJedec, NorRegion, NorTiming,
@@ -81,6 +81,18 @@ fn err(what: impl Into<String>) -> NodeRefusal {
 /// A fact the machine needs, or a refusal with its reason ([`Fact::require`]).
 fn need<T: FactValue>(f: &Fact<T>, what: &'static str) -> Result<T, NodeRefusal> {
     f.require(what).map_err(|m| err(m.to_string()))
+}
+
+/// One board rate drives both the MCU and the system timers. An omitted clock keeps the original rate and board
+/// digest. An explicit unknown rate must be resolved before the node can run.
+fn clocks(graph: &ClockGraph) -> Result<(ClockDomain, SysTimerConfig), NodeRefusal> {
+    let hz = match graph.clock(ClockRole::Mcu) {
+        Some(c) => need(&c.hz, "the MCU's clock rate")?,
+        None => crate::MCU_HZ,
+    };
+    let clock = ClockDomain::from_hz(TIME_BASE.master_hz(), hz).ok_or_else(|| err("the MCU's clock is no ratio"))?;
+    let timers = wiring::timers(TIME_BASE.master_hz(), hz).ok_or_else(|| err("the timers' clock is no ratio"))?;
+    Ok((clock, timers))
 }
 
 /// The NOR die at each flash bank, by base.
@@ -573,6 +585,7 @@ fn devs(
     stores: &mut ngfxe_emu_bus::Stores,
     facts: &BoardFacts,
     slot: &[u8],
+    timers: SysTimerConfig,
     (o, net): (&Wd2Options, Box<dyn ngfxe_bts::Network>),
 ) -> Result<(Box<Devs>, Banks), NodeRefusal> {
     let (nor, banks) = nor_banks(n, stores, facts, slot)?;
@@ -608,7 +621,6 @@ fn devs(
     } else {
         DspMif::new(&mif)
     };
-    let timers = wiring::timers(TIME_BASE.master_hz()).ok_or_else(|| err("the timers' clock is no ratio"))?;
     let mut ctsi = Box::new(
         Ctsi::build(&wiring::ctsi(TIME_BASE.step_hz()), cx.now).map_err(|_| err("the CTSI's clock is refused"))?,
     );
@@ -858,7 +870,8 @@ impl Wd2Builder {
         }
         let mut stores = ngfxe_emu_bus::Stores::new();
         let mut cx = Ctx::new("wd2");
-        let (mut d, banks) = devs(node, &mut cx, &mut stores, &facts, &slot, (knobs, net))?;
+        let (clock, timers) = clocks(node.board.clocks)?;
+        let (mut d, banks) = devs(node, &mut cx, &mut stores, &facts, &slot, timers, (knobs, net))?;
         drop(slot);
         // a memory card, where the session lays one (crate::card)
         if let Some(b) = media.take(crate::MMC_SLOT) {
@@ -920,8 +933,6 @@ impl Wd2Builder {
         }
         fab.cx.fx.set_fault_policy(FaultPolicy::Zero);
         let mut cpu: Box<Arm<Ti915tLe, Fab>> = Box::new(Arm::new());
-        let clock =
-            ClockDomain::new(crate::MCU_NUM, crate::MCU_DEN).ok_or_else(|| err("the MCU's clock is no ratio"))?;
         cpu.set_clock(clock);
         cpu.set_reset_entry(crate::ENTRY);
         cpu.reset(crate::ENTRY);
@@ -997,13 +1008,37 @@ mod tests {
     use alloc::boxed::Box;
 
     use ngfxe_desc::companion::uem::{ChargerLevels, HeadsetLevels};
-    use ngfxe_desc::{Board, ClockGraph, Companion, Ev, Key, Keypad, Link, Node};
+    use ngfxe_desc::{Board, Clock, ClockSource, Companion, Ev, Key, Keypad, Link, Node};
     use ngfxe_parts::{uem, wd2};
 
     use super::*;
 
     /// What a test's board leaves unread.
     const UNREAD: &str = "a test's board";
+
+    #[test]
+    fn the_board_clocks_both_the_mcu_and_the_timers() {
+        let graph = |clocks| ClockGraph {
+            master_hz: Fact::c(TIME_BASE.master_hz(), "ngfxe:a test's board"),
+            clocks,
+        };
+        let rates = |g| clocks(&g).map(|(mcu, timers)| (mcu.ratio(), timers.clock.ratio()));
+        assert_eq!(rates(graph(&[])).unwrap(), ((360, 19), (1_440, 19)));
+        let fixed = |hz| {
+            let mcu = Box::leak(Box::new(Clock {
+                id: "mcu",
+                role: ClockRole::Mcu,
+                hz,
+                source: ClockSource::Crystal,
+            }));
+            graph(Box::leak(Box::new([&*mcu])))
+        };
+        let hz = |n| Fact::c(n, "ngfxe:a test's board");
+        assert_eq!(rates(fixed(hz(104_000_000))).unwrap(), ((45, 2), (90, 1)));
+        assert_eq!(rates(fixed(hz(123_500_000))).unwrap(), rates(graph(&[])).unwrap());
+        assert!(rates(fixed(hz(0))).is_err());
+        assert!(rates(fixed(Fact::Unknown(UNREAD))).is_err());
+    }
 
     /// A charged cell's bits, as the UEM family's boards give them.
     const CHARGED: StatusBits = StatusBits {

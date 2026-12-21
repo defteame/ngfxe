@@ -2185,7 +2185,8 @@ fn kernel_start<'a>(
     let after = &bus.log[at.log..];
     let t0 = &bus.fab.devs().timers.t[0];
     let wrote = |addr: u32, v: u32| after.iter().any(|r| r.write && r.addr == addr && r.value == v);
-    let us = f64::from(TICK_PERIOD) * 1e6 / ngfxe_ip_wd2::systimer::CLOCK_HZ as f64;
+    let (num, den) = t0.clock.ratio();
+    let us = f64::from(TICK_PERIOD) * 1e6 * num as f64 / den as f64 / TIME_BASE.master_hz() as f64;
     c.ok(
         &format!(
             "Timer0 set up as the kernel's tick, MODE 2 and PERIOD {TICK_PERIOD} counts, which the timer model holds: \

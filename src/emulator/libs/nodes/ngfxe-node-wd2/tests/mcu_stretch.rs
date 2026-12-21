@@ -340,12 +340,14 @@ fn a_fault_comes_at_its_instruction() {
 }
 
 /// A device read in a stretch has its instruction's time, by a load and by the walk of a page table that lies in the
-/// device: Timer1's count as a second-level entry, a page or a fault by its low bits.
+/// device: Timer1's count as a second-level entry, a page or a fault by its low bits; at the MCU's default clock and
+/// at a board's own.
 #[test]
 fn a_device_is_read_at_its_instruction_s_step() {
     let va = 0x2050_0000;
     let count = systimer::BASE + STRIDE + COUNT;
-    for walked in [false, true] {
+    let own = Some(104_000_000);
+    for (walked, mcu_hz) in [(false, None), (true, None), (false, own), (true, own)] {
         let mut m = head(CLIENTS);
         timer(&mut m, 60_013);
         m.lit(4, COUNTS + 0x100)
@@ -360,6 +362,7 @@ fn a_device_is_read_at_its_instruction_s_step() {
             .op(0xE582_7020)
             .b(0xEA, "turn");
         let mut p = Program::new(m.done());
+        p.mcu_hz = mcu_hz;
         p.sdram.push((first(va), count & !0x3FF | 1));
         let all = same(&p, &POINTS, 10_000);
         let (turns, met) = (word(&all[0], COUNTS + 0x20), word(&all[0], ABORTS + 0x20));

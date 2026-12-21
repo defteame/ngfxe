@@ -24,8 +24,9 @@
 //!   `0x5289B2B8`), and spins until the zero's handler (`0x5031A3D8`) has run the link's callback (`0x503249A4`)\]. A
 //!   write to `COUNT`, `PRESCALER`, `DELTA`, `PERIOD` or `MODE` while it runs restarts the prescaler's phase \[S\].
 //! - `ID` and `PERIOD` read back as written.
-//! - The clock of Timer0 to Timer4: 30.875 MHz, the MCU's 123.5 MHz over 4 \[D: the kernel's tick, 482,421 counts in its
-//!   15,625 µs; whether the timers run from the MCU's clock or a fixed divider is not read \[U\]\]: [`CLOCK_HZ`].
+//! - The clock of Timer0 to Timer4: a quarter of the MCU's rate ([`clock_on`]) \[D: the 7610's 4.0421.4 kernel uses
+//!   482,421 counts per 15,625 µs at 123.5 MHz and the 6600's 5.53.0 uses 406,250 at 104 MHz (flash `0x311020`)
+//!   \[C:fw\]\]. Whether they follow changes to the MCU's clock is unknown \[U\].
 //! - The clock of Timer5, the sleep timer: 32,768 Hz ([`SLEEP_HZ`]) \[D: the cellular software's deep sleep stops Timer0,
 //!   writes Timer5 the wanted time at 512 counts for each 15,625 µs tick, Timer0's rest converted at 942 of its counts
 //!   for one, and on waking takes the ticks slept from Timer5's count at 512 a tick, which the kernel adds to its time
@@ -74,9 +75,6 @@ pub const ONCE: u32 = 1;
 /// `MODE`'s run reloaded from `PERIOD`.
 pub const RELOAD: u32 = 2;
 
-/// The clock of Timer0 to Timer4 \[D\].
-pub const CLOCK_HZ: u64 = 30_875_000;
-
 /// A count's turn: 32 bits.
 const TURN: u64 = 1 << 32;
 /// No zero due.
@@ -87,10 +85,10 @@ pub const STATE_VERSION: u32 = 1;
 /// The block's section leaf (`wd2.timers` on the node).
 pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("timers", STATE_VERSION);
 
-/// The clock of Timer0 to Timer4 on a master base of `master_hz`.
+/// The clock of Timer0 to Timer4 on a master base of `master_hz`, at a quarter of the MCU's rate.
 #[must_use]
-pub const fn clock_on(master_hz: u64) -> Option<ClockDomain> {
-    crate::timer::domain(master_hz, CLOCK_HZ, 1)
+pub const fn clock_on(master_hz: u64, mcu_hz: u64) -> Option<ClockDomain> {
+    crate::timer::domain(master_hz, mcu_hz, 4)
 }
 
 /// The sleep timer's clock on a master base of `master_hz`.

@@ -48,6 +48,8 @@ pub(crate) struct Program {
     pub(crate) sdram: Vec<(u32, u32)>,
     /// The DSP's code, entered from its reset vector ([`DSP_CODE`]); none: the DSP stays held.
     pub(crate) dsp: Vec<u8>,
+    /// The MCU's clock, where the board names one; none: the default.
+    pub(crate) mcu_hz: Option<u64>,
     coarse: u32,
 }
 
@@ -97,7 +99,7 @@ impl Program {
     }
     /// The node with this program.
     pub(crate) fn build(&self) -> Wd2Node {
-        let r = super::board::node();
+        let r = super::board::node(self.mcu_hz);
         let mut slot = vec![0xFF; board_facts(&r).unwrap().nor_bytes()];
         // the dies one behind another
         let place = |a: u32| match a {
