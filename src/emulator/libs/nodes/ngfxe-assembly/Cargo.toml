@@ -35,6 +35,10 @@ node-wd2 = ["dep:ngfxe-node-wd2", "second-core"]
 # The service of a processor core the host lends (`src/second.rs`), of the node crates that can run one of a phone's
 # processors on it: they turn it on.
 second-core = []
+#
+# Boards of several nodes: the joined machine, the place of a node declared absent, the links. The step node is a UPP
+# one.
+joined = ["node-upp", "dep:ngfxe-links"]
 # LLE mode: each enabled node crate's `dsp-lle` (UPP: agent 1, LLE parts in the models, the megacell's blocks; TIKU: its
 # two DSP cores; WD2: its DSP's core). `ngfxe-emu-session` turns it on natively; the web has it in its LLE module only.
 dsp-lle = ["ngfxe-node-upp?/dsp-lle", "ngfxe-node-tiku?/dsp-lle", "ngfxe-node-wd2?/dsp-lle"]
@@ -63,6 +67,8 @@ ngfxe-emu-core = { workspace = true }
 ngfxe-emu-instruments = { workspace = true }
 ngfxe-emu-state = { workspace = true }
 ngfxe-emu-machine = { workspace = true }
+# what joins a board's nodes (`joined`)
+ngfxe-links = { workspace = true, optional = true }
 # the UPP node crate (`node-upp`)
 ngfxe-node-upp = { workspace = true, optional = true }
 # the TIKU node crate (`node-tiku`)
@@ -88,3 +94,11 @@ ngfxe-part-sim = { workspace = true, optional = true }
 ngfxe-vnet = { workspace = true }
 # the MDI transcript file (`--dsp replay:FILE`, `--mdi-transcript`)
 ngfxe-mdi = { workspace = true }
+
+[dev-dependencies]
+# the synthetic program the joined machine's test runs (tests/joined.rs)
+ngfxe-emu-testkit = { workspace = true }
+
+[[test]]
+name = "joined"
+required-features = ["joined", "upp"]

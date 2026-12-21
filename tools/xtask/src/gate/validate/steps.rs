@@ -340,15 +340,16 @@ pub(super) static STEPS: &[Row] = &[
              test, or a slot's default, leans on the workspace's unified features",
         ),
     ),
-    // the workspace's run leaves `tiku` off, so a test that takes every registered board for a UPP one fails only here
+    // the workspace's run leaves `tiku` off, so a test that takes every registered board for a UPP one fails only here;
+    // nor does any program turn `joined` on, so a machine of several nodes is built and run only here
     Row::new(
         "features-assembly-with-tiku",
-        "check-features: the assembly's own tests with the tiku family",
+        "check-features: the assembly's own tests with the tiku family and boards of several nodes",
         In::Fast,
         Run::Feature(
-            &["test", "-p", "ngfxe-assembly", "--features", "tiku", "--locked"],
-            "the assembly's own tests fail with the tiku family on (its feature tiku): a test takes every registered \
-             board's node for a UPP one",
+            &["test", "-p", "ngfxe-assembly", "--features", "tiku,joined", "--locked"],
+            "the assembly's own tests fail with the tiku family and boards of several nodes on (its features tiku and \
+             joined): a test takes every registered board's node for a UPP one, or a machine of two nodes does not run",
         ),
     ),
     // nor does anything else test the factory with it: the parts of the 6230's first boot and what tells them

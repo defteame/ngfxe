@@ -412,6 +412,8 @@ impl AnyNode {
                 let net: &mut dyn Any = net;
                 World(net.downcast_mut::<Vnet>().map(|net| Lent { net, fx, steps }))
             }
+            #[cfg(feature = "joined")]
+            AnyNode::Absent(_) => World(None),
             #[cfg(not(any(feature = "node-upp", feature = "node-tiku", feature = "node-wd2")))]
             AnyNode::None(never) => match *never {},
         }
@@ -442,6 +444,8 @@ impl AnyNode {
                 let net: &dyn Any = port;
                 net.downcast_ref::<Vnet>().map(|net| (net, on))
             }
+            #[cfg(feature = "joined")]
+            AnyNode::Absent(_) => None,
             #[cfg(not(any(feature = "node-upp", feature = "node-tiku", feature = "node-wd2")))]
             AnyNode::None(never) => match *never {},
         }

@@ -11,7 +11,8 @@
 //! 4. The board's surface, read off the built node, and the machine.
 //!
 //! A node with more than one medium (the 6230's NOR and NAND) makes a D4SN version-4 machine: the header's die stays the
-//! image's medium, and each medium is an identity row (`media_rows`). A node with one medium makes version 3 or 2.
+//! image's medium, and each medium is an identity row (`media_rows`). A node with one medium makes version 3 or 2. A
+//! board of several nodes (the feature `joined`) makes version 4, its rows every node's media.
 //!
 //! The image's opener (`ngfxe-emu-session::open::<platform>`) stages and identifies the image, resolves the board, lays
 //! the media and resolves the landmarks; this crate reads no image. The lines a run prints come back as data
@@ -27,8 +28,7 @@ use ngfxe_catalogue::FirmwareIdentity;
 use ngfxe_desc::{Board, ResolvedNode};
 use ngfxe_emu_core::build::{Accel, NodeBuildOptions, NodeRefusal};
 use ngfxe_emu_core::surface::PhoneIo;
-use ngfxe_emu_core::{SectionDecl, TimeBase};
-use ngfxe_emu_machine::{BuildError, Cadences, InputEvent, Machine, MachineConfig};
+use ngfxe_emu_machine::{BuildError, InputEvent, Machine, MachineConfig};
 use ngfxe_emu_state::d4sn::D4snVersion;
 
 use crate::any::AnyNode;
@@ -44,12 +44,12 @@ use {
     ngfxe_catalogue::Resolved,
     ngfxe_desc::KeyFunction,
     ngfxe_digest::fnv::fnv1a64_of,
-    ngfxe_emu_core::NodeId,
     ngfxe_emu_core::build::{LaidMedia, TraceIds},
     ngfxe_emu_core::surface::Input,
+    ngfxe_emu_core::{NodeId, SectionDecl},
     ngfxe_emu_instruments::flash_check::FlashCheck,
     ngfxe_emu_instruments::landmarks::LandmarkSource,
-    ngfxe_emu_machine::InputFrom,
+    ngfxe_emu_machine::{Cadences, InputFrom},
     ngfxe_emu_state::d4sn::SnapId,
     ngfxe_node_upp::board::Missing,
 };
@@ -128,6 +128,9 @@ pub struct Request<'a> {
     pub expect_flash_sha256: Option<&'a str>,
     /// The caller's own sections (the optional `scenario`), registered after `runner` and before `cpu`.
     pub extras: Vec<SectionDecl>,
+    /// The ids of the board's nodes the machine runs without, each declared absent: it holds its place, sends nothing
+    /// and drops what reaches it. Only a build with the feature `joined` takes any, and never the step node.
+    pub absent: &'a [&'a str],
 }
 
 #[cfg(feature = "node-upp")]
@@ -151,6 +154,7 @@ impl<'a> Request<'a> {
             trace: false,
             expect_flash_sha256: None,
             extras: Vec::new(),
+            absent: &[],
         }
     }
 }
@@ -179,6 +183,13 @@ pub enum AssemblyError {
     },
     /// The machine refused its sections.
     Machine(BuildError),
+    /// The board's nodes, or the links between them, make no machine of this build.
+    Nodes {
+        /// The board id.
+        board: &'static str,
+        /// Why.
+        why: String,
+    },
     /// Two of the board's nodes declare the same surface part.
     Surface(TwoAnswers),
 }
@@ -192,6 +203,7 @@ impl core::fmt::Display for AssemblyError {
             AssemblyError::Node(e) => write!(f, "{e}"),
             AssemblyError::NoNodeCrate { silicon, line } => f.write_str(&crate::build::no_node_crate(silicon, line)),
             AssemblyError::Machine(e) => write!(f, "{e}"),
+            AssemblyError::Nodes { board, why } => write!(f, "board {board}: {why}"),
             AssemblyError::Surface(e) => write!(f, "{e}"),
         }
     }
@@ -296,7 +308,7 @@ pub fn assemble(mut req: Request<'_>) -> Result<Assembled, AssemblyError> {
     };
     // --- the node: the media move into it ---------------------------------------------------------------------------
     let media = core::mem::take(&mut req.media);
-    let (built, surface) = node_on_board(&req, &id, &knobs, media)?;
+    let (built, beside, surface) = nodes_on_board(&req, &id, &knobs, media)?;
     let crate::build::Built {
         node,
         time,
@@ -309,8 +321,8 @@ pub fn assemble(mut req: Request<'_>) -> Result<Assembled, AssemblyError> {
         .power_hold
         .unwrap_or_else(|| start_hold(req.resolved.board, facts.machine_hz));
     id.options = request_text(&req, &facts).map_or(0, |t| fnv1a64_of(&options_text(&t)));
-    // D4SN v4 for more than one medium (rows taken before the node moves); v3 without the stand-in; else v2
-    let rows = (node.media() > 1).then(|| media_rows(&surface, &node, req.resolved.node, req.die_hash));
+    // D4SN v4 for more than one medium or node (rows taken before the nodes move); v3 without the stand-in; else v2
+    let rows = rows_of(&surface, (req.resolved.node, &node), &beside, req.die_hash);
     let snapshot = if rows.is_some() {
         D4snVersion::V4
     } else if knobs.v3() {
@@ -319,7 +331,13 @@ pub fn assemble(mut req: Request<'_>) -> Result<Assembled, AssemblyError> {
         D4snVersion::V2
     };
     let release = power_release(req.resolved.board, &surface, power_hold);
-    let mut machine = machine(node, time, &release, req.cadences, req.extras.clone(), snapshot)?;
+    let cfg = MachineConfig {
+        cadences: req.cadences,
+        extras: req.extras.clone(),
+        snapshot,
+        ..MachineConfig::stepped(time)
+    };
+    let mut machine = machine(req.resolved.board, (node, beside), &surface, cfg, &release)?;
     if let Some(rows) = rows {
         machine.set_media_rows(rows);
     }
@@ -338,20 +356,38 @@ pub fn assemble(mut req: Request<'_>) -> Result<Assembled, AssemblyError> {
     })
 }
 
-/// A D4SN version-4 machine's identity rows: per medium in order, its slot as the board names it (`tiku.nand`), its
-/// source, its length, and with `digest` the FNV-1a-64 of its bytes at the start
-/// (`docs/formats/hash-folds.md#fnv-1a-64-over-bytes`), else 0.
-#[must_use]
-pub(crate) fn media_rows(
+/// The identity rows of a machine that saves D4SN version 4 ([`media_rows`]), node by node: one whose step node has
+/// more than one medium, or with nodes `beside` it. `None` for any other.
+fn rows_of(
     surface: &BoardSurface,
-    node: &AnyNode,
+    step: (&'static ngfxe_desc::Node, &AnyNode),
+    beside: &[(&'static ngfxe_desc::Node, AnyNode)],
+    digest: bool,
+) -> Option<Vec<ngfxe_emu_machine::MediumRow>> {
+    if beside.is_empty() && step.1.media() <= 1 {
+        return None;
+    }
+    let nodes = core::iter::once(step).chain(beside.iter().map(|(d, n)| (*d, n)));
+    Some(
+        nodes
+            .enumerate()
+            .flat_map(|(i, (desc, node))| media_rows(surface, (i, node), desc, digest))
+            .collect(),
+    )
+}
+
+/// Node `i`'s identity rows: per medium in order, its slot as the board names it (`tiku.nand`), its source, its length,
+/// and with `digest` the FNV-1a-64 of its bytes at the start (`docs/formats/hash-folds.md#fnv-1a-64-over-bytes`), else 0.
+fn media_rows(
+    surface: &BoardSurface,
+    (i, node): (usize, &AnyNode),
     desc: &'static ngfxe_desc::Node,
     digest: bool,
 ) -> Vec<ngfxe_emu_machine::MediumRow> {
     use ngfxe_desc::MediaSource;
     use ngfxe_emu_machine::{MediumRow, MediumSource};
     (0..node.media())
-        .filter_map(|i| node.medium(i))
+        .filter_map(|k| node.medium(k))
         .map(|m| {
             let source = match ngfxe_desc::media::of(desc).find(|d| d.name == m.name).map(|d| d.source) {
                 Some(MediaSource::Handset) => MediumSource::Handset,
@@ -369,7 +405,7 @@ pub(crate) fn media_rows(
                 0
             };
             MediumRow {
-                slot: surface.qualify(0, m.name),
+                slot: surface.qualify(i, m.name),
                 source,
                 len: m.len(),
                 digest,
@@ -378,16 +414,31 @@ pub(crate) fn media_rows(
         .collect()
 }
 
-/// Builds the node (trace opened, flash check at reset) and reads the board's surface off it. Kept apart so that
-/// [`assemble()`](fn@assemble)'s frame stays under the stack-size lint's 16 KiB.
+/// The nodes beside a board's step node, each with its descriptor.
+type Beside = Vec<(&'static ngfxe_desc::Node, AnyNode)>;
+
+/// The board's surface, read off its built nodes, the step node first.
+fn surface_of(
+    board: &'static Board,
+    step: (&'static ngfxe_desc::Node, &AnyNode),
+    beside: &Beside,
+) -> Result<BoardSurface, AssemblyError> {
+    let mut built = alloc::vec![(step.0, Declared::of(step.1))];
+    built.extend(beside.iter().map(|(d, n)| (*d, Declared::of(n))));
+    BoardSurface::of(board, &built).map_err(AssemblyError::Surface)
+}
+
+/// Builds the step node (trace opened, flash check at reset) and those beside it, and reads the board's surface off
+/// them. Kept apart so that [`assemble()`](fn@assemble)'s frame stays under the stack-size lint's 16 KiB.
 #[cfg(feature = "node-upp")]
 #[inline(never)]
-fn node_on_board(
+fn nodes_on_board(
     req: &Request<'_>,
     id: &SnapId,
     knobs: &NodeKnobs,
     media: LaidMedia,
-) -> Result<(Box<crate::build::Built>, Box<BoardSurface>), AssemblyError> {
+) -> Result<(Box<crate::build::Built>, Beside, Box<BoardSurface>), AssemblyError> {
+    let beside = crate::joined::beside(req.resolved.board, req.resolved.node, req.absent)?;
     let options = NodeBuildOptions {
         // held unless `--power-hold 0`
         power_key_held: req.power_hold != Some(0),
@@ -410,10 +461,8 @@ fn node_on_board(
         &req.accel,
         (base, len, req.expect_flash_sha256),
     )?;
-    let surface = BoardSurface::of(req.resolved.board, &[(req.resolved.node, Declared::of(&built.node))])
-        .map(Box::new)
-        .map_err(AssemblyError::Surface)?;
-    Ok((built, surface))
+    let surface = surface_of(req.resolved.board, (req.resolved.node, &built.node), &beside).map(Box::new)?;
+    Ok((built, beside, surface))
 }
 
 /// A registered board's machine on blank media, nothing stepped (`boards_assemble`, the idea of MAME's `-validate`).
@@ -435,6 +484,7 @@ pub fn blank_machine(board: &str) -> Result<(Machine<AnyNode>, BoardSurface), As
         board: r.board,
         node: r.node,
     };
+    let beside = crate::joined::beside(r.board, r.node, &[])?;
     let (knobs, media, flash_base) = crate::build::blank(&rn)?;
     let built = crate::build::node(
         &rn,
@@ -445,16 +495,20 @@ pub fn blank_machine(board: &str) -> Result<(Machine<AnyNode>, BoardSurface), As
         &Accel::default(),
         (flash_base, 0, None),
     )?;
-    let surface = BoardSurface::of(r.board, &[(r.node, Declared::of(&built.node))]).map_err(AssemblyError::Surface)?;
+    let surface = surface_of(r.board, (r.node, &built.node), &beside)?;
     let crate::build::Built { node, time, .. } = *built;
-    // version 4 for more than one medium; no digests (a blank machine takes no snapshot)
-    let rows = (node.media() > 1).then(|| media_rows(&surface, &node, r.node, false));
+    // version 4 for more than one medium or node; no digests (a blank machine takes no snapshot)
+    let rows = rows_of(&surface, (r.node, &node), &beside, false);
     let snapshot = if rows.is_some() {
         D4snVersion::V4
     } else {
         D4snVersion::V2
     };
-    let mut machine = machine(node, time, &[], Cadences::default(), Vec::new(), snapshot)?;
+    let cfg = MachineConfig {
+        snapshot,
+        ..MachineConfig::stepped(time)
+    };
+    let mut machine = machine(r.board, (node, beside), &surface, cfg, &[])?;
     if let Some(rows) = rows {
         machine.set_media_rows(rows);
     }
@@ -494,29 +548,24 @@ fn power_release(board: &Board, surface: &BoardSurface, power_hold: u64) -> Vec<
         .collect()
 }
 
-/// The machine stepping `node` on the board's time base, with `release` queued.
+/// `board`'s machine stepping `node`, with the nodes `beside` it, configured by `cfg`, with `release` queued.
 fn machine(
-    node: AnyNode,
-    time: TimeBase,
+    board: &'static Board,
+    (node, beside): (AnyNode, Beside),
+    surface: &BoardSurface,
+    cfg: MachineConfig,
     release: &[InputEvent],
-    cadences: Cadences,
-    extras: Vec<SectionDecl>,
-    snapshot: D4snVersion,
 ) -> Result<Machine<AnyNode>, AssemblyError> {
+    let beside: Vec<AnyNode> = beside.into_iter().map(|(_, n)| n).collect();
     // the screenshot cadence follows the machine's first display
-    let shot_gen = node.display(0).map_or(0, |d| d.generation());
-    let cfg = MachineConfig {
-        cadences,
-        extras,
-        snapshot,
-        ..MachineConfig::stepped(time)
-    };
+    let first = core::iter::once(&node).chain(&beside).find_map(|n| n.display(0));
+    let shot_gen = first.map_or(0, |d| d.generation());
     #[cfg(any(feature = "node-tiku", feature = "node-wd2"))]
     let cfg = MachineConfig {
         layout: crate::any::layout(&node),
         ..cfg
     };
-    let mut machine = Machine::stepped(node, cfg).map_err(AssemblyError::Machine)?;
+    let mut machine = crate::joined::machine_of(board, (node, beside), surface.nodes(), cfg)?;
     machine.set_shot_gen(shot_gen);
     for e in release {
         machine.push_input(*e);

@@ -17,6 +17,8 @@ use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::vec::Vec;
 
+#[cfg(feature = "joined")]
+use ngfxe_emu_core::NodeRun;
 use ngfxe_emu_core::surface::{
     Applied, BuzzerTone, Camera, CameraScene, HostPort, Input, Light, LightEdge, Microphone, Panel, ReportAsk,
     ReportSection, RtcBackup, SoundStream, SurfaceParts, Switch,
@@ -36,6 +38,9 @@ use ngfxe_node_upp::UppNode;
 #[cfg(feature = "node-wd2")]
 use ngfxe_node_wd2::Wd2Node;
 
+#[cfg(feature = "joined")]
+use crate::absent::AbsentNode;
+
 /// Every node a machine of this build can hold. Boxed: a node by value makes every frame that moves one large
 /// (`clippy::large_stack_frames`).
 pub enum AnyNode {
@@ -48,6 +53,9 @@ pub enum AnyNode {
     /// A WD2 node (RH-51), being brought up.
     #[cfg(feature = "node-wd2")]
     Wd2(Box<Wd2Node>),
+    /// The place of a node declared absent, beside the step node.
+    #[cfg(feature = "joined")]
+    Absent(Box<AbsentNode>),
     /// A build with no node crate holds no node (uninhabited).
     #[cfg(not(any(feature = "node-upp", feature = "node-tiku", feature = "node-wd2")))]
     None(core::convert::Infallible),
@@ -64,6 +72,8 @@ impl AnyNode {
             AnyNode::Tiku(_) => None,
             #[cfg(feature = "node-wd2")]
             AnyNode::Wd2(_) => None,
+            #[cfg(feature = "joined")]
+            AnyNode::Absent(_) => None,
         }
     }
 
@@ -75,6 +85,8 @@ impl AnyNode {
             AnyNode::Tiku(_) => None,
             #[cfg(feature = "node-wd2")]
             AnyNode::Wd2(_) => None,
+            #[cfg(feature = "joined")]
+            AnyNode::Absent(_) => None,
         }
     }
 }
@@ -93,6 +105,9 @@ pub(crate) fn layout(node: &AnyNode) -> Layout {
         },
         #[cfg(feature = "node-upp")]
         AnyNode::Upp(_) => Layout::Flat,
+        // never a machine's one node
+        #[cfg(feature = "joined")]
+        AnyNode::Absent(_) => Layout::Flat,
     }
 }
 
@@ -106,6 +121,8 @@ macro_rules! each {
             AnyNode::Tiku($n) => $e,
             #[cfg(feature = "node-wd2")]
             AnyNode::Wd2($n) => $e,
+            #[cfg(feature = "joined")]
+            AnyNode::Absent($n) => $e,
             #[cfg(not(any(feature = "node-upp", feature = "node-tiku", feature = "node-wd2")))]
             AnyNode::None(never) => match *never {},
         }
@@ -402,5 +419,23 @@ impl StepNode for AnyNode {
     }
     fn device_phase_forced(&mut self, now: Time) {
         each!(self, n => n.device_phase_forced(now));
+    }
+}
+
+/// Beside the step node this build runs only a node declared absent (the assembly refuses any other).
+#[cfg(feature = "joined")]
+impl NodeRun for AnyNode {
+    fn now(&self) -> Time {
+        match self {
+            AnyNode::Absent(n) => n.now(),
+            n => n.clock().now,
+        }
+    }
+    fn run_to(&mut self, h: Time) -> RunExit {
+        match self {
+            AnyNode::Absent(n) => n.run_to(h),
+            // a step node runs in the machine's step
+            _ => RunExit::Stop,
+        }
     }
 }

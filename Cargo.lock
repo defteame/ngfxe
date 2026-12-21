@@ -2616,6 +2616,8 @@ dependencies = [
  "ngfxe-emu-instruments",
  "ngfxe-emu-machine",
  "ngfxe-emu-state",
+ "ngfxe-emu-testkit",
+ "ngfxe-links",
  "ngfxe-mdi",
  "ngfxe-node-tiku",
  "ngfxe-node-upp",

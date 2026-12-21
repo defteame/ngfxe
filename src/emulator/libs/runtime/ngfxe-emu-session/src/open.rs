@@ -172,7 +172,7 @@ fn content(i: Option<&Input<Vec<u8>>>) -> LayContent<'_> {
 /// An assembly refusal as the run makes it: the stage, the exit, the words (an image's refusals are its opener's).
 pub(crate) fn assembly_error(e: &AssemblyError) -> OpenError {
     let stage = match e {
-        AssemblyError::Resolve { .. } => OpenStage::Board,
+        AssemblyError::Resolve { .. } | AssemblyError::Nodes { .. } => OpenStage::Board,
         AssemblyError::Facts(_) => OpenStage::Silicon,
         AssemblyError::Node(_)
         | AssemblyError::NoNodeCrate { .. }

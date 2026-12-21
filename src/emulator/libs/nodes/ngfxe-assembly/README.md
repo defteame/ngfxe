@@ -13,6 +13,8 @@ and a refusal as an `AssemblyError`. The crate docs list the other items.
 Each node crate is a feature (`node-upp`, `node-tiku`), and a family's feature (`upp`, the default; `tiku`) bundles its
 boards' node crates. `dsp-lle` and the translators' features (`xlat-native`, `xlat-wasm`, `mcu-xlat-wasm`) turn on the
 node crates' halves. With no family the crate still builds and refuses every board (`AssemblyError::NoNodeCrate`).
+`joined`, off by default, is for boards of several nodes: the machine holds the step node and, in the place of each node
+the request declares absent, one that does nothing.
 
 ## Credits
 
