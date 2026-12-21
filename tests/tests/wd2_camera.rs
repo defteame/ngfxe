@@ -7,7 +7,8 @@
 //! The die its build pins, started again as a session runs it, no cell on the air, the DSP's own code running (LLE
 //! mode), the power key pressed as the factory's procedure presses it, the module seeing the built-in test card. S60's
 //! two questions at its first start (the time, the date) answered with OK, then from the idle screen Camera, its left
-//! soft key; after [`OPEN`], the joystick's press takes a picture. The trial holds:
+//! soft key; once the viewfinder shows the card, the joystick's press takes a picture. Each key waits for the screen it
+//! is meant for, never for a count of steps: a view S60 has not drawn whole drops keys. The trial holds:
 //!
 //! - no stop: no reset of the chip, no power-off, nothing the machine's models do not answer;
 //! - pictures came in at the camera port while Camera stood open;
@@ -27,24 +28,28 @@ use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
 use ngfxe_tests::session::Frontend;
 use ngfxe_tests::soak::{SECOND, secs};
-use ngfxe_tests::wd2::BUILD;
+use ngfxe_tests::wd2::{BUILD, DATE_ASKED_SHA256, IDLE_SHA256, TIME_ASKED_SHA256};
 use ngfxe_tests::{fail, read_image};
 
 /// Steps a slice runs at most before the trial looks at the session's events.
 const SLICE: u64 = 4_000_000;
 /// How long a key is held: `ngfxe run --keys`' default.
 const HOLD: u64 = 3_000_000;
-/// S60's first question, the time, stands by then \[C:run: the first build's die, its OK there answered\].
-const TIME_ASKED: u64 = 700_000_000;
-/// From the first OK to the second question's OK, the date \[C:run: "Date: 01/01/2004" stands from about 745 M\].
-const DATE_AFTER: u64 = 100_000_000;
-/// From the second OK to the idle screen, and a little more \[C:run: the idle screen from about 820 M\].
-const IDLE_AFTER: u64 = 40_000_000;
-/// From Camera's key to its viewfinder, and more \[C:run: the empty slot's note, then the viewfinder 140 M steps after
-/// the key\].
-const OPEN: u64 = 200_000_000;
-/// From the joystick's press to the picture taken standing on the screen \[C:run: about 110 M steps\].
-const TAKEN: u64 = 200_000_000;
+/// Steps between the walk's looks at the screen while it waits for one.
+const LOOK: u64 = 1_000_000;
+/// How long a screen stands unchanged before the walk takes it as drawn.
+const STILL: u64 = SECOND / 2;
+/// How long the walk waits for S60's first question from the start \[C:run: it stands by 580 M steps\].
+const ASKED_BY: u64 = 60 * SECOND;
+/// How long the walk waits for a key's answer on the screen \[C:run: the viewfinder about 170 M steps after Camera's
+/// key, the empty slot's note first; the picture taken's view about 100 M steps after the joystick's press\].
+const DRAWN_BY: u64 = 10 * SECOND;
+/// The panel's rows above the picture in the picture taken's view: the title pane and the navigation pane.
+const TOP_ROWS: usize = 48;
+/// The picture taken's view above the picture, as the RGB888 SHA-256 of the frame's first [`TOP_ROWS`] rows: "Image",
+/// the navigation pane empty. After the joystick's press the viewfinder stands still for about 2.4 s, then the view
+/// says "Saving image" there for about 1.5 s \[C:run: the first build's die under the WD2 node's behaviour 31\].
+const TAKEN_TOP: &str = "e81e1d2ffdc07e7b86fb7cbea56d68bdb2fe82eae8a0f67cb69b42924c6162f9";
 /// Rows of the panel the bars must cross, in order, for the card to count as shown \[S\]: the viewfinder's bars cross
 /// about 77 of the panel's 208 rows, the picture's about 80.
 const BAR_ROWS: usize = 30;
@@ -163,6 +168,55 @@ impl Phone {
         self.run_to(to)
     }
 
+    /// Runs until the screen is `pin` and has stood [`STILL`] steps, for at most `within` steps from now.
+    fn until_screen(&mut self, what: &str, pin: &str, within: u64) -> Result<(), Failed> {
+        self.until(what, within, |_, now, still| Ok(now == pin && still >= STILL))
+    }
+
+    /// Runs [`LOOK`] steps at a time until `drawn` holds for the phone, its screen and the steps the screen has stood
+    /// unchanged, for at most `within` steps from now: `what` names the screen awaited.
+    fn until(
+        &mut self,
+        what: &str,
+        within: u64,
+        drawn: impl Fn(&Phone, &str, u64) -> Result<bool, Failed>,
+    ) -> Result<(), Failed> {
+        let by = self.f.s.steps() + within;
+        let (mut seen, mut since) = (self.screen(), self.f.s.steps());
+        loop {
+            let now = self.screen();
+            if now != seen {
+                (seen, since) = (now, self.f.s.steps());
+            }
+            if drawn(self, &seen, self.f.s.steps() - since)? {
+                return Ok(());
+            }
+            if self.f.s.steps() >= by {
+                return Err(fail(format!(
+                    "by step {by} the screen is not {what}: its sha256 is {seen}"
+                )));
+            }
+            self.run_to((self.f.s.steps() + LOOK).min(by))?;
+        }
+    }
+
+    /// The screen: the RGB888 SHA-256 of the session's frame.
+    fn screen(&self) -> String {
+        self.f
+            .s
+            .frames()
+            .first()
+            .map_or_else(String::new, |f| sha256_hex(f.rgb).to_string())
+    }
+
+    /// The RGB888 SHA-256 of the frame's first [`TOP_ROWS`] rows.
+    fn top(&self) -> String {
+        self.f.s.frames().first().map_or_else(String::new, |f| {
+            let n = (usize::from(f.width) * 3 * TOP_ROWS).min(f.rgb.len());
+            sha256_hex(&f.rgb[..n]).to_string()
+        })
+    }
+
     /// The panel's picture: its width and its RGB bytes.
     fn picture(&self) -> Result<(usize, Vec<u8>), Failed> {
         let frames = self.f.s.frames();
@@ -207,18 +261,28 @@ fn camera(c: &mut Checks) -> Result<(), Failed> {
     )?;
     let t0 = std::time::Instant::now();
     let mut p = Phone::open("camera", die)?;
-    p.run_to(TIME_ASKED)?;
-    p.press("lsk", DATE_AFTER)?;
-    p.press("lsk", IDLE_AFTER)?;
+    p.until_screen("S60's first question, the time", TIME_ASKED_SHA256, ASKED_BY)?;
+    p.press("lsk", 0)?;
+    p.until_screen("its second, the date", DATE_ASKED_SHA256, DRAWN_BY)?;
+    p.press("lsk", 0)?;
+    p.until_screen("the idle screen", IDLE_SHA256, DRAWN_BY)?;
     let before = p.pictures();
-    p.press("lsk", OPEN)?;
+    p.press("lsk", 0)?;
+    p.until(
+        &format!("Camera's viewfinder, the card's bars on over {BAR_ROWS} rows"),
+        DRAWN_BY,
+        |p, _, _| Ok(p.bar_rows()?.len() > BAR_ROWS),
+    )?;
     let finder_at = p.f.s.steps();
     let finder = p.bar_rows()?;
     let (_, a) = p.picture()?;
     p.run_to(finder_at + SECOND / 2)?;
     let (_, b) = p.picture()?;
     let came = p.pictures() - before;
-    p.press("select", TAKEN)?;
+    p.press("select", 0)?;
+    p.until("the picture taken's view", DRAWN_BY, |p, _, still| {
+        Ok(p.top() == TAKEN_TOP && still >= STILL)
+    })?;
     let taken_at = p.f.s.steps();
     let taken = p.bar_rows()?;
     let (_, still) = p.picture()?;

@@ -29,7 +29,7 @@ use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
 use ngfxe_tests::session::Frontend;
 use ngfxe_tests::soak::{SECOND, secs};
-use ngfxe_tests::wd2::BUILD;
+use ngfxe_tests::wd2::{BUILD, DATE_ASKED_SHA256, IDLE_SHA256, TIME_ASKED_SHA256};
 use ngfxe_tests::{fail, read_image};
 
 /// Steps a slice runs at most before the trial looks at the session's events.
@@ -57,14 +57,8 @@ const STOPPED_STILL: u64 = 2 * SECOND;
 const ASKED_BY: u64 = 60 * SECOND;
 /// How long the walk waits for a key's answer on the screen.
 const DRAWN_BY: u64 = 10 * SECOND;
-/// The screens the walk waits for, each as the RGB888 SHA-256 of the session's frame \[C:run: the first build's die
-/// under the WD2 node's behaviour 31\]. S60's first question: "Time:", 09:00 am.
-const TIME_ASKED: &str = "cc96ec3c57307816627d87eac9f24636d46a5e54b3eef59a64ef816c91dbe035";
-/// Its second: "Date:", 01/01/2004.
-const DATE_ASKED: &str = "64dbb004a951ff0b8cc0c51674e50e59e5eccadb3f579c76e0a9bcf7a4070f19";
-/// The idle screen: the wallpaper, the clock at 9:00, Th 01/01/2004.
-const IDLE: &str = "cc0ed1240a86aae3a95b50a1e072ee84bb75cfef81987e3e59c8110a98bb16ab";
-/// The main menu drawn whole, Messaging chosen. It stands 39 M to 76 M steps after Menu's key, and a key before it is
+/// The screens the walk waits for after the idle screen, each as the RGB888 SHA-256 of the session's frame \[C:run:
+/// the first build's die under the WD2 node's behaviour 31\]. The main menu drawn whole, Messaging chosen. It stands 39 M to 76 M steps after Menu's key, and a key before it is
 /// lost \[C:run: two of six downs lost where the walk gave the menu 40 M steps\].
 const MENU: &str = "a68b6fda9c5fe5cc77ce562de270c4a721506c6802d98861e51d61fa4ab0f616";
 /// Extras (the main menu's seventh row's first, six rows down from Messaging), Notes chosen.
@@ -262,11 +256,11 @@ fn voice_recorder(c: &mut Checks) -> Result<(), Failed> {
     )?;
     let t0 = std::time::Instant::now();
     let mut p = Phone::open_hearing("voice recorder", die, tones())?;
-    p.until_screen("S60's first question, the time", TIME_ASKED, ASKED_BY)?;
+    p.until_screen("S60's first question, the time", TIME_ASKED_SHA256, ASKED_BY)?;
     p.press("lsk", 0)?;
-    p.until_screen("its second, the date", DATE_ASKED, DRAWN_BY)?;
+    p.until_screen("its second, the date", DATE_ASKED_SHA256, DRAWN_BY)?;
     p.press("lsk", 0)?;
-    p.until_screen("the idle screen", IDLE, DRAWN_BY)?;
+    p.until_screen("the idle screen", IDLE_SHA256, DRAWN_BY)?;
     p.press("menu", 0)?;
     p.until_screen("the main menu", MENU, DRAWN_BY)?;
     p.moves("down", TO_EXTRAS, "the main menu's next row")?;

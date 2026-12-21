@@ -322,6 +322,15 @@ pub const SCREEN: (u16, u16) = (176, 208);
 pub const SCREEN_BUFFER: u32 = 0x0A10_0020;
 /// The screen's RGB888 SHA-256 at the session's end: the start-up note on white \[C:run: `wd2_boot`\].
 pub const SCREEN_SHA256: &str = "bd7cf8b0d7ee7f7d092e783982c23b03c66600133721e6bed02084a94cfa2cda";
+/// S60's first question at the die's first start, the session's frame as its RGB888 SHA-256: "Time:", 09:00 am. It
+/// stands by 580 M steps \[C:run: the first build's die under the WD2 node's behaviour 31, no cell on the air\]. The
+/// trials that walk S60's views wait for it, and for the two after it, before their keys.
+pub const TIME_ASKED_SHA256: &str = "cc96ec3c57307816627d87eac9f24636d46a5e54b3eef59a64ef816c91dbe035";
+/// Its second question, after the first's OK: "Date:", 01/01/2004 \[C:run: as [`TIME_ASKED_SHA256`]\].
+pub const DATE_ASKED_SHA256: &str = "64dbb004a951ff0b8cc0c51674e50e59e5eccadb3f579c76e0a9bcf7a4070f19";
+/// The idle screen after the second's OK: the wallpaper, the clock at 9:00, Th 01/01/2004 \[C:run: as
+/// [`TIME_ASKED_SHA256`]\].
+pub const IDLE_SHA256: &str = "cc0ed1240a86aae3a95b50a1e072ee84bb75cfef81987e3e59c8110a98bb16ab";
 /// The panel's commands at the session's end, and those of them declared (`0x24`, `0xD0`) \[C:run: `wd2_boot`\].
 pub const SCREEN_COMMANDS: (u64, u64) = (133, 4);
 /// The display transfers the DMA moved by the session's end, by channel \[C:run: `wd2_boot`\].
