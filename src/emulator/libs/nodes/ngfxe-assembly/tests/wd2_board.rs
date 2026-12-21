@@ -12,7 +12,7 @@ use ngfxe_desc::ResolvedNode;
 use ngfxe_emu_core::build::LaidMedia;
 use ngfxe_emu_core::surface::{Applied, Input, PhoneIo};
 use ngfxe_emu_machine::RunStop;
-use ngfxe_node_wd2::{NOR_SLOT, Wd2Node, board_facts};
+use ngfxe_node_wd2::{BoardFacts, NOR_SLOT, Wd2Node, board_facts};
 
 // Device addresses and widths from the v3.2E register map [C:fw]. Use independent bus transactions here
 // to catch an offset or access-width mistake in the wiring.
@@ -38,6 +38,18 @@ impl Program {
         self.literal(0, address);
         self.literal(1, value);
         self.0.push(0xE580_1000); // STR R1, [R0]
+    }
+
+    fn write_half(&mut self, address: u32, value: u16) {
+        self.literal(0, address);
+        self.literal(1, u32::from(value));
+        self.0.push(0xE1C0_10B0); // STRH R1, [R0]
+    }
+
+    fn read_half_into_ram(&mut self, address: u32, offset: u32) {
+        self.literal(0, address);
+        self.0.push(0xE1D0_10B0); // LDRH R1, [R0]
+        self.0.push(0xE588_1000 | offset); // STR R1, [R8, #offset]
     }
 
     fn display(&mut self, command: u8, data: &[u8]) {
@@ -73,12 +85,14 @@ impl Program {
         ]);
     }
 
-    fn lay(self, bytes: usize) -> LaidMedia {
-        let mut nor = vec![0xFF; bytes];
+    fn lay(self, facts: &BoardFacts, code_bank: usize) -> LaidMedia {
+        let base = facts.banks[code_bank].base + PROGRAM as u32;
+        let start = facts.slot_offset(base).unwrap();
+        let mut nor = vec![0xFF; facts.nor_bytes()];
         nor[..4].copy_from_slice(&0xE51F_F004u32.to_le_bytes()); // LDR PC, [PC, #-4]
-        nor[4..8].copy_from_slice(&(PROGRAM as u32).to_le_bytes());
+        nor[4..8].copy_from_slice(&base.to_le_bytes());
         for (i, word) in self.0.into_iter().enumerate() {
-            let offset = PROGRAM + 4 * i;
+            let offset = start + 4 * i;
             nor[offset..offset + 4].copy_from_slice(&word.to_le_bytes());
         }
         LaidMedia::one(NOR_SLOT, nor.into_boxed_slice())
@@ -102,14 +116,14 @@ fn set_up(pll: u32) -> Program {
 fn start(id: &str, pll: u32, release: u64) -> Assembled {
     let mut p = set_up(pll);
     p.sample_keys();
-    on_board(id, p, release)
+    on_board(id, p, 0, release)
 }
 
-fn on_board(id: &str, program: Program, release: u64) -> Assembled {
+fn on_board(id: &str, program: Program, code_bank: usize, release: u64) -> Assembled {
     let resolved = ngfxe_catalogue::resolve(&FirmwareIdentity::default(), Some(id)).unwrap();
     let node = ResolvedNode::of(resolved.board, resolved.board.step_node.id).unwrap();
-    let bytes = board_facts(&node).unwrap().nor_bytes();
-    let mut req = Request::new(resolved, program.lay(bytes), LaidImage::default());
+    let facts = board_facts(&node).unwrap();
+    let mut req = Request::new(resolved, program.lay(&facts, code_bank), LaidImage::default());
     req.power_hold = Some(release);
     req.world.cell = None;
     let ngfxe_assembly::NodeKnobs::Wd2(k) = &mut req.knobs else {
@@ -146,6 +160,49 @@ fn press(a: &mut Assembled, name: &str, down: bool) {
     ));
     let until = a.machine.steps() + 100;
     run(a, until);
+}
+
+/// A synthetic NOR on each select. The MCU executes from another die, selects the part registers, reads the
+/// catalogue's manufacturer and device words, then returns to array reads. The AMD part's two additional
+/// words are at word addresses 14 and 15 [C:doc: S29NS-J A11, Table 8.11].
+#[test]
+fn the_mcu_can_read_the_public_part_registers_on_each_flash_select() {
+    for (id, count) in [("nhl10-8414", 4u32), ("rh51-r1", 3)] {
+        for cs in 0..count {
+            let base = cs * 0x0200_0000;
+            let mut p = Program::default();
+            p.literal(8, RAM);
+            p.write_half(base, 0xF0);
+            p.write_half(base + 0xAAA, 0xAA);
+            p.write_half(base + 0x554, 0x55);
+            p.write_half(base + 0xAAA, 0x90);
+            p.read_half_into_ram(base, 0);
+            p.read_half_into_ram(base + 2, 4);
+            if count == 4 {
+                p.read_half_into_ram(base + 0x1C, 8);
+                p.read_half_into_ram(base + 0x1E, 12);
+            }
+            p.write_half(base, 0xF0);
+            p.read_half_into_ram(base + 0x200, 16);
+            p.0.push(0xEAFF_FFFE); // B .
+            let mut a = on_board(id, p, usize::from(cs == 0), RELEASE);
+            run(&mut a, 1_000);
+            let fab = board(&a).fab();
+            let recorded = |offset| fab.word(RAM + offset).unwrap();
+            let expected = if count == 4 {
+                (0x0001, 0x277E)
+            } else if cs == 2 {
+                (0x00EC, 0x22FA)
+            } else {
+                (0x00EC, 0x22F8)
+            };
+            assert_eq!((recorded(0), recorded(4)), expected, "{id} CS{cs}");
+            if count == 4 {
+                assert_eq!((recorded(8), recorded(12)), (0x2702, 0x2700), "{id} CS{cs}");
+            }
+            assert_eq!(recorded(16), 0xFFFF, "{id} CS{cs}: erased array");
+        }
+    }
 }
 
 #[test]
@@ -200,7 +257,7 @@ fn two_guest_seconds_of_synthetic_power_hold() {
     for (id, pll) in [("nhl10-8414", 0x6210), ("rh51-r1", 0x69F0)] {
         let mut p = set_up(pll);
         p.wait();
-        let mut a = on_board(id, p, AT);
+        let mut a = on_board(id, p, 0, AT);
         assert!(board(&a).fab().devs().uem.power_key_down);
         run(&mut a, AT - 1);
         assert!(board(&a).fab().devs().uem.power_key_down, "{id}: held");

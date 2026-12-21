@@ -151,10 +151,11 @@ fn nor_config(base: u32, die: &NorDie) -> Result<NorAttachConfig, NodeRefusal> {
             dev: j.dev,
             ext: j.ext,
         },
-        // The Am29BDS643G identification row continues at words 14 and 15 (publication 25692 p. 22 [C:doc],
-        // 5.53.0's flash table at 0x74E0 [C:fw]). Word 3 above is a separate register.
+        // The AMD identification rows continue at words 14 and 15 [C:doc: Am29BDS643G, publication 25692 p. 22,
+        // S29NS064J, S29NS-J revision A11 table 8.11]. Word 3 above is a separate register.
         device_words: match (j.mfr, j.dev) {
             (0x0001, 0x227E) => Some([0x2202, 0x2200]),
+            (0x0001, 0x277E) => Some([0x2702, 0x2700]),
             _ => None,
         },
         master_per_tick: TPS,
@@ -1056,23 +1057,32 @@ mod tests {
     };
 
     #[test]
-    fn the_amd_die_has_three_device_words_and_two_groups_of_small_sectors() {
+    fn the_amd_die_has_three_device_words_and_four_small_sectors_at_the_top() {
         use ngfxe_part_mem::nor::geometry::sector_of;
         use ngfxe_parts::nor;
 
         let cfg = nor_config(0x0600_0000, nor::NOR_4347287.nor.unwrap()).unwrap();
         assert_eq!((cfg.base, cfg.size), (0x0600_0000, 0x0080_0000));
-        assert_eq!((cfg.nor.jedec.mfr, cfg.nor.jedec.dev), (1, 0x227E));
-        assert_eq!(cfg.nor.device_words, Some([0x2202, 0x2200]));
+        assert_eq!((cfg.nor.jedec.mfr, cfg.nor.jedec.dev), (1, 0x277E));
+        assert_eq!(cfg.nor.device_words, Some([0x2702, 0x2700]));
         assert_eq!(cfg.nor.geom.bank_bytes, 0x0020_0000);
-        for start in [0x5F_0000, 0x7F_0000] {
-            assert_eq!(sector_of(&cfg.nor.geom, start - 1), Some((start - 0x1_0000, 0x1_0000)));
-            for i in 0..4 {
-                let base = start + i * 0x4000;
-                assert_eq!(sector_of(&cfg.nor.geom, base + 0x3FFF), Some((base, 0x4000)));
-            }
+        for i in 0..127 {
+            let base = i * 0x1_0000;
+            assert_eq!(sector_of(&cfg.nor.geom, base + 0xFFFF), Some((base, 0x1_0000)));
         }
-        assert_eq!(sector_of(&cfg.nor.geom, 0x60_0000), Some((0x60_0000, 0x1_0000)));
+        for i in 0..4 {
+            let base = 0x7F_0000 + i * 0x4000;
+            assert_eq!(sector_of(&cfg.nor.geom, base + 0x3FFF), Some((base, 0x4000)));
+        }
+        assert_eq!(
+            (
+                cfg.nor.t_program,
+                cfg.nor.t_erase,
+                cfg.nor.t_erase_small,
+                cfg.nor.t_suspend
+            ),
+            (234, 10_400_000, 5_200_000, 910)
+        );
         assert_eq!(sector_of(&cfg.nor.geom, 0x80_0000), None);
         let samsung = nor_config(0, &nor::NOR_WD2_128M).unwrap();
         assert_eq!(samsung.nor.device_words, None);

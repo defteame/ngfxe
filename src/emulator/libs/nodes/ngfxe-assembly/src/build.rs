@@ -615,7 +615,7 @@ mod tests {
     #[cfg(feature = "wd2")]
     #[test]
     fn a_wd2_build_reaches_its_node_crate_which_builds_its_machine() {
-        for (id, mfr, dev) in [("rh51-v4.0421.4", 0x00EC, 0x22F8), ("nhl10-v5.53.0", 0x0001, 0x227E)] {
+        for (id, mfr, dev) in [("rh51-v4.0421.4", 0x00EC, 0x22F8), ("nhl10-v5.53.0", 0x0001, 0x277E)] {
             check_wd2_build(id, mfr, dev);
         }
     }
