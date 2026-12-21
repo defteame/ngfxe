@@ -6,15 +6,14 @@
 //! pairs' and middle column's keys. A view with a pair and no frame fails. Each pair's right outline is its left's
 //! mirror image there and each key of the middle column its own (about its own axis where the photo shows the middle
 //! column off the pairs': `symmetry::middle_axis`); so is each pair of caps and each cap of the middle, and their holes.
-//! Apart from the retained photo fits ([`photo_fit`] and [`temporary_1100`]), one reflection matches all points,
-//! both handles, radii and smooth joins ([`reflection`]). The drawing still has to agree in the frame the editor
-//! finds, within [`HAND_SET`].
+//! Apart from the retained photo fits ([`photo_fit`]), one reflection matches all points, both handles, radii and
+//! smooth joins ([`reflection`]). The drawing still has to agree in the frame the editor finds, within [`HAND_SET`].
 
 use ngfxe_skin::fit::curve::{Axis, Curve, P};
 use ngfxe_skin::fit::symmetry::{self, CENTRE, Frame, PAIRS, Part, Parts};
 use ngfxe_skin::fit::{area_centroid, centroid};
-use ngfxe_skin::ring::{Ring, px2};
-use ngfxe_skin::v5::{Cap, Folder, Key, Picture, Side, View};
+use ngfxe_skin::ring::{Point, Ring, px2};
+use ngfxe_skin::v5::{Cap, Key, Picture, Side, View};
 
 mod support;
 
@@ -49,12 +48,8 @@ fn photo_bound(at: &str, pair: &str, half: f64) -> Option<f64> {
 
 /// Each built-in picture view with keys: where it is (`<package>/<look>/<view>`), and the view.
 fn built_in_views() -> Vec<(String, View)> {
-    views_in(support::built_in())
-}
-
-fn views_in(folders: impl IntoIterator<Item = Folder>) -> Vec<(String, View)> {
     let mut out = Vec::new();
-    for f in folders {
+    for f in support::built_in() {
         for look in &f.package.looks {
             for v in look.views().iter().filter(|v| !v.keys.is_empty()) {
                 out.push((format!("{}/{}/{}", f.package.id, look.id, v.name()), v.clone()));
@@ -175,14 +170,18 @@ impl Measured {
 
 /// A view's pairs measured in its frame: its keys' by the face's names (the first key of each name), then its caps', a
 /// pair of caps or a cap its own mirror image, each with its hole.
-fn measured(v: &View, frame: &Frame) -> Vec<Measured> {
+fn measured(v: &View, frame: &Frame, rh18: bool) -> Vec<Measured> {
     // an outline that is its own partner: about its own axis where its middle stands off the frame's
     let own_axis = |ring: &Ring| symmetry::middle_axis(&frame.axis, centroid(&Curve::of_ring(ring)), per(v));
     let mut out = Vec::new();
     for (a, b) in PAIRS
         .iter()
         .map(|(a, b)| (*a, *b))
-        .chain(CENTRE.iter().map(|c| (*c, *c)))
+        .chain(CENTRE.iter().map(|&c| match (rh18, c) {
+            (true, "up") => ("power", "up"),
+            (true, "down") => ("clear", "down"),
+            _ => (c, c),
+        }))
     {
         let key = |n: &str| v.keys.iter().find(|k| k.key == n);
         let (Some(ka), Some(kb)) = (key(a), key(b)) else {
@@ -253,7 +252,10 @@ fn off_mirror(at: &str, v: &View) -> Option<Vec<String>> {
     let frame = frame_of(v)?;
     let half = HAND_SET * per(v);
     let mut off = Vec::new();
-    let (all, words) = (measured(v, &frame), frame.words());
+    let (all, words) = (
+        measured(v, &frame, at == "rh-18/charcoal-light-grey/front"),
+        frame.words(),
+    );
     for m in all {
         let points = m.points.unwrap_or(f64::INFINITY);
         if let Some(limit) = photo_bound(at, &m.what, half) {
@@ -275,27 +277,17 @@ fn off_mirror(at: &str, v: &View) -> Option<Vec<String>> {
     Some(off)
 }
 
-/// The 1100's temporary skin follows the perspective of the picture in Nokia's guide. Its keys mirror in
-/// the keypad's plane, which [`every_built_in_keypad_is_symmetric_in_its_plane`] still checks. Only this
-/// exact manifest uses that plane alone. A change to it brings the straight-line check back.
-fn temporary_1100(folder: &Folder) -> bool {
-    folder.package.id == "rh-18"
-        && ngfxe_digest::sha256_hex(folder.text.as_bytes())
-            == "589acd7f07bc09f603ae35291778053e63f713736bcbee3049f5db51e3150548"
-}
-
 #[test]
 fn every_pair_reflects_its_points_handles_and_radii_in_one_line() {
     let mut off = Vec::new();
-    let folders = support::built_in().into_iter().filter(|f| !temporary_1100(f));
-    for (at, v) in views_in(folders) {
+    for (at, v) in built_in_views() {
         if !has_pair(&v) || photo_fit(&at) {
             continue;
         }
         let all = {
             let mut frame = frame_of(&v).expect("a frame");
             frame.axis = reflection(&v).expect("two distinct halves");
-            measured(&v, &frame)
+            measured(&v, &frame, at == "rh-18/charcoal-light-grey/front")
         };
         for m in all {
             let far = m.points.unwrap_or(f64::INFINITY);
@@ -338,6 +330,120 @@ fn the_middle_column_tracks_the_blue_dot_and_includes_the_shadows() {
             (mid - x).abs() < 0.02 && (left - edge).abs() < 2.0,
             "{what}: middle {mid}, left {left}"
         );
+    }
+}
+
+/// The 1100's two arrows sit to the right of the blue dash. The rubber slopes from each arrow to the case
+/// on one side and to the dash on the other. Their partners on the left are Power and Clear. The blue dash
+/// and four keys below it reflect about x = 240.5, each its own partner.
+const RH18_PAIRS: [(&str, &str); 11] = [
+    ("power", "up"),
+    ("clear", "down"),
+    ("select", "select"),
+    ("1", "3"),
+    ("4", "6"),
+    ("7", "9"),
+    ("*", "#"),
+    ("2", "2"),
+    ("5", "5"),
+    ("8", "8"),
+    ("0", "0"),
+];
+
+/// Reflect eight smooth anchors about the dash to the hundredth of a pixel, including their handles.
+/// Walking a reflected ring backwards exchanges the arriving and departing handles. Allow any starting point.
+fn rh18_matches(left: &Ring, right: &Ring) -> bool {
+    let (a, b) = (left.points(), right.points());
+    a.len() == 8
+        && b.len() == 8
+        && (0..8).any(|start| {
+            a.iter().enumerate().all(|(i, p)| {
+                let [x, y] = p.at();
+                let [dx, dy] = p.handle_in();
+                let [ex, ey] = p.handle_out();
+                p.smooth()
+                    && p.has_in()
+                    && p.has_out()
+                    && Point::curve([48_100 - x, y], [-ex, ey], [-dx, dy], true) == b[(start + 8 - i) % 8]
+            })
+        })
+}
+
+fn rh18_mismatches(v: &View) -> Vec<(&'static str, &'static str)> {
+    let ring = |name: &str| &v.keys.iter().find(|k| k.key == name).expect("a key").outline;
+    RH18_PAIRS
+        .into_iter()
+        .filter(|(a, b)| !rh18_matches(ring(a), ring(b)))
+        .collect()
+}
+
+#[test]
+fn the_1100_reflects_the_grooves_and_their_tangents_about_the_dash() {
+    let (at, v) = built_in_views()
+        .into_iter()
+        .find(|(at, _)| at.starts_with("rh-18/"))
+        .expect("the 1100's view");
+    assert_eq!(v.keys.len(), 17);
+    assert!(rh18_mismatches(&v).is_empty(), "{:?}", rh18_mismatches(&v));
+    // At 1.5 times its height the app would draw Power as a thin rim switch (sideMarks.ts).
+    let power = v.keys.iter().find(|k| k.key == "power").expect("Power");
+    let [l, t, r, b] = power.outline.bounds().expect("Power's bounds");
+    assert!(r - l < 1.5 * (b - t), "Power belongs on the face");
+
+    // A single hundredth on the outgoing handle alone, leaving all the anchors where they are.
+    let mut changed = v.clone();
+    let up = changed.keys.iter_mut().find(|k| k.key == "up").expect("Up");
+    let Point::Curve(c) = &mut up.outline.points[0] else {
+        panic!("expected the tangent on Up")
+    };
+    c.out[0] += 1;
+    assert_eq!(rh18_mismatches(&changed), [("power", "up")]);
+
+    // Clear two pixels out of place and the 5 key a hundredth off the dash. Each affects only its own pair.
+    for (name, dx, pair) in [("clear", 200, ("clear", "down")), ("5", 1, ("5", "5"))] {
+        let mut moved = v.clone();
+        let key = moved.keys.iter_mut().find(|k| k.key == name).expect("a key");
+        for p in &mut key.outline.points {
+            let [x, y] = p.at();
+            *p = p.with_at([x + dx, y]);
+        }
+        assert_eq!(rh18_mismatches(&moved), [pair]);
+        if name == "clear" {
+            let off = off_mirror(&at, &moved).expect("a frame");
+            assert!(
+                off.iter().any(|line| line.starts_with(&format!("{at} clear|down:"))),
+                "{off:?}"
+            );
+        }
+    }
+}
+
+/// The raised round power button and its side wall are one target. The two finger rests on each
+/// side are separated by the same narrow groove. Probe both edges of it and its empty centre.
+#[test]
+fn the_1100_fills_both_upper_rows_without_crossing_the_grooves() {
+    let (_, v) = built_in_views()
+        .into_iter()
+        .find(|(at, _)| at.starts_with("rh-18/"))
+        .expect("the 1100's view");
+    let hits = |x: f64, y: f64| {
+        v.keys
+            .iter()
+            .filter(|k| k.outline.contains(x, y))
+            .map(|k| k.key.as_str())
+            .collect::<Vec<_>>()
+    };
+    for (x, upper, lower) in [(176.5, "power", "clear"), (304.5, "up", "down")] {
+        for dx in [-19.0, 0.0, 19.0] {
+            assert_eq!(hits(x + dx, 374.5), [upper]);
+            assert_eq!(hits(x + dx, 420.0), [lower]);
+        }
+        assert_eq!(hits(x, 395.0), [upper]);
+        assert!(hits(x, 399.4).is_empty());
+        assert_eq!(hits(x, 404.0), [lower]);
+    }
+    for (x, y) in [(240.5, 402.0), (212.0, 442.0), (269.0, 442.0)] {
+        assert_eq!(hits(x, y), ["select"]);
     }
 }
 

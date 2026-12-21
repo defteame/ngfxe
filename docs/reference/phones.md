@@ -507,8 +507,7 @@ The desktop app uses your computer's own connection, camera and microphone. Each
   options ([the 1100's lights](../architecture/families/upp.md#the-1100s-lights)). Its skin shows it on that edge.
 - It has no browser, packet data, multimedia messages, Java, files, FM radio or infrared. The two apps leave out what
   it cannot do.
-- Its skin is Nokia's light grey front, from the picture in its user guide for Taiwan, with the marks for Chinese
-  input painted out.
+- Its skin is Nokia's press photograph of the front, with a charcoal rim and a light grey face.
 
 | Feature | On the 1100 | Notes |
 |---|---|---|

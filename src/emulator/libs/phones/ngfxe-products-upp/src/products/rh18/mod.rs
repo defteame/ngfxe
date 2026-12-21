@@ -519,7 +519,7 @@ pub static PRODUCT: Product = Product {
     builds: &[&V0811],
     variants: &[&EURO_AE],
     reference_variant: Some(&EURO_AE),
-    default_skin: Some("rh-18/light-grey"),
+    default_skin: Some("rh-18/charcoal-light-grey"),
     radio: Fact::c(
         &[RadioSystem::Gsm],
         folder!(
