@@ -21,12 +21,13 @@
 //! Every latency is at least 2 master ticks and no earliest send falls behind its node's time, so each hand-off moves
 //! time on.
 //!
-//! **Sends and deliveries.** The step node's sends are taken at every top and stamped with its time there: what a step
-//! sends leaves at the step's end, at most a step late, as item 16b's device accesses are; its batches end at a step
-//! that sent ([`StepNode::run_plain`]). What is due to it is delivered at the first top at or after the due time, as a
-//! cadence's input is: its quiet window ends and the next step is general, and what a delivery makes it send at once
-//! leaves at the next top. A node beside it returns at each send, so its sends carry their own times, and what a
-//! delivery makes it send at once (a flow-control line the delivery moved) leaves at the delivery's time.
+//! **Sends and deliveries.** The step node's sends are taken once at every top and stamped with its time there: what a
+//! step sends leaves at the step's end, at most a step late, as item 16b's device accesses are; its batches end at a
+//! step that sent ([`StepNode::run_plain`]). What is due to it is delivered at the first top at or after the due time,
+//! as a cadence's input is: its quiet window ends and the next step is general, and what a delivery makes it send at
+//! once leaves at the next top, also when the run stops, or is saved and loaded, at the delivery's. A node beside it
+//! returns at each send, so its sends carry their own times, and what a delivery makes it send at once (a flow-control
+//! line the delivery moved) leaves at the delivery's time.
 //!
 //! **Sync points.** Before every cadence, every node beside the step node is brought to the step node's time, so the
 //! runner sees all of them at one time; so is each at every stop of [`Machine::run`] but a node's halt. The sync points
@@ -70,6 +71,10 @@ pub(crate) struct Joined<N> {
     /// Reused: a node's sends; the items due to a node.
     sends: Vec<(PortId, LinkItem)>,
     due: Vec<(PortId, LinkItem)>,
+    /// The step count at whose top the step node's sends were last taken: a top takes them once, so what a run that
+    /// stopped there finds pending is a delivery's or the caller's, and leaves at the next. Not state: a save is made
+    /// at a top whose sends were taken, and a load sets it so.
+    taken: u64,
     /// A stop met where the run cannot stop (inside a cadence's sync, at a stop of the run), reported at the next top:
     /// a node's halt, a link's refusal. Not state.
     halt: Option<(NodeId, RunExit)>,
@@ -77,8 +82,9 @@ pub(crate) struct Joined<N> {
 }
 
 impl<N> Joined<N> {
-    /// After a load: nothing latched.
-    pub(crate) fn loaded(&mut self) {
+    /// After a load at the top of step `steps`: its sends taken, nothing latched.
+    pub(crate) fn loaded(&mut self, steps: u64) {
+        self.taken = steps;
         self.halt = None;
         self.fault = None;
     }
@@ -99,6 +105,7 @@ impl<N: StepNode + NodeRun> Machine<N> {
         let n = nodes.len();
         let sections: &dyn Links = &*links;
         let mut m = Self::build(nodes, cfg, Some(sections))?;
+        let taken = m.nodes[0].clock().steps;
         m.joined = Some(Box::new(Joined {
             links,
             now: <N as NodeRun>::now,
@@ -107,6 +114,7 @@ impl<N: StepNode + NodeRun> Machine<N> {
             floor: alloc::vec![Time::ZERO; n],
             sends: Vec::new(),
             due: Vec::new(),
+            taken,
             halt: None,
             fault: None,
         }));
@@ -121,19 +129,24 @@ impl<N: StepNode> Machine<N> {
         self.joined.as_ref().map_or(0, |j| j.links.count() as u64)
     }
 
-    /// The step node's sends since the last top, stamped with its time now. Called at every top of a joined machine.
+    /// The step node's sends since the last top, stamped with its time now, once a top ([`Joined::taken`]). Called at
+    /// every top of a joined machine.
     pub(crate) fn take_step_sends(&mut self) -> Result<(), LinkFault> {
         let Some(j) = self.joined.as_deref_mut() else {
             return Ok(());
         };
+        let c = self.nodes[0].clock();
+        if j.taken == c.steps {
+            return Ok(());
+        }
+        j.taken = c.steps;
         self.nodes[0].take_sends(&mut j.sends);
         if j.sends.is_empty() {
             return Ok(());
         }
-        let at = self.nodes[0].clock().now;
         self.stats.link_sends += j.sends.len() as u64;
         for (port, item) in j.sends.drain(..) {
-            j.links.send(NodeId(0), port, at, item)?;
+            j.links.send(NodeId(0), port, c.now, item)?;
         }
         Ok(())
     }

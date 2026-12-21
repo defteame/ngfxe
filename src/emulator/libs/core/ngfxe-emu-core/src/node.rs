@@ -332,8 +332,9 @@ pub trait Node {
 
     /// What its link ports sent since the last call, oldest first, each with its port ([`crate::link`]). The machine
     /// takes them after every return from the node and stamps them with the node's time then (C1: an item carries no
-    /// time), so a node returns at a send ([`RunExit::Yield`], or the end of its step). A node with no ports sends
-    /// nothing (the default).
+    /// time), so a node returns at a send ([`RunExit::Yield`], or the end of its step). What waits to be taken is the
+    /// node's state, saved in its sections: a run may stop between a delivery and the step node's next top. A node with
+    /// no ports sends nothing (the default).
     fn take_sends(&mut self, out: &mut Vec<(PortId, LinkItem)>) {
         let _ = out;
     }
@@ -536,8 +537,8 @@ pub trait StepNode: Node {
     }
 
     /// The runner ended the quiet window. Only these end it: a runner event that reaches a model (an item-17 cadence,
-    /// never the screenshot), the end of each off-branch iteration, and a software reset. `lines_stale` also drops the
-    /// cached interrupt lines (the off branch and the software reset).
+    /// never the screenshot), a link's delivery ([`Node::deliver`]), the end of each off-branch iteration, and a
+    /// software reset. `lines_stale` also drops the cached interrupt lines (the off branch and the software reset).
     fn end_quiet(&mut self, lines_stale: bool);
 
     /// Whether the step agent may be skipped from here (item 21): the sleep skip allowed (no every-step observer such

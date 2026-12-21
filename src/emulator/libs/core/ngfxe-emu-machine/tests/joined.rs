@@ -210,6 +210,9 @@ struct Cmt {
     answers: Vec<(u64, u16)>,
     /// Its characters' time on the line.
     char_ticks: u32,
+    /// Whether it raises a level at once on each character it is given, as a receiver's flow-control line moves; not
+    /// state.
+    ack: bool,
     got: Log,
     sends: Vec<(PortId, LinkItem)>,
     info: [AgentInfo; 1],
@@ -228,6 +231,7 @@ impl Cmt {
             answer,
             answers: Vec::new(),
             char_ticks: CHAR,
+            ack: false,
             got: Vec::new(),
             sends: Vec::new(),
             info: [AgentInfo {
@@ -519,10 +523,13 @@ impl Node for Toy {
         match self {
             Toy::Cmt(c) => {
                 c.got.push((Time(c.now * TPS), port, item));
-                if let LinkItem::Char { data, .. } = item
-                    && data < LAST
-                {
-                    c.answers.push((c.steps + c.answer, data + 1));
+                if let LinkItem::Char { data, .. } = item {
+                    if c.ack {
+                        c.sends.push((PORT, LinkItem::Level(true)));
+                    }
+                    if data < LAST {
+                        c.answers.push((c.steps + c.answer, data + 1));
+                    }
                 }
                 c.touched = true;
             }
@@ -730,6 +737,44 @@ fn a_send_at_a_delivery_leaves_at_its_time() {
         .map(|t| Time((t.0 + LATENCY).div_ceil(TPS) * TPS))
         .collect();
     assert_eq!(levels, want, "the step node got: {cmt:?}");
+}
+
+/// What a delivery makes the step node send at once leaves at its next top, wherever the run stops: a run stopped, and
+/// saved and loaded, at the very top of the delivery sends it at the same time as one that is not.
+#[test]
+fn a_step_nodes_send_at_a_delivery_leaves_at_the_next_top_wherever_the_run_stops() {
+    let pair = || {
+        let mut cmt = Cmt::new(&[10, 300], 5, false);
+        cmt.ack = true;
+        joined(cmt, Ape::new(0, 3_000))
+    };
+    let mut whole = pair();
+    assert_eq!(whole.run(&mut Watch::default(), 600), RunStop::Reached);
+    let (cmt, ape) = logs(&whole);
+    let at = |log: &Log, level: bool| -> Vec<Time> {
+        log.iter()
+            .filter(|e| matches!(e.2, LinkItem::Level(_)) == level)
+            .map(|e| e.0)
+            .collect()
+    };
+    let chars = at(&cmt, false);
+    assert!(chars.len() >= 3, "{cmt:?}");
+    let want: Vec<Time> = chars.iter().map(|t| Time(t.0 + TPS + LATENCY)).collect();
+    assert_eq!(at(&ape, true), want, "the node beside it got: {ape:?}");
+
+    let mut stepped = pair();
+    let mut loaded = pair();
+    for s in 1..=600 {
+        assert_eq!(stepped.run(&mut Watch::default(), s), RunStop::Reached);
+        assert_eq!(loaded.run(&mut Watch::default(), s), RunStop::Reached);
+        let b = loaded.save().expect("a save at a top");
+        loaded = pair();
+        loaded.load(&b).expect("its own save loads");
+        // the toy's own choice, not state
+        loaded.node_mut(0).cmt_mut().ack = true;
+    }
+    assert_eq!(logs(&stepped), (cmt.clone(), ape.clone()), "a step at a time");
+    assert_eq!(logs(&loaded), (cmt, ape), "saved and loaded at every top");
 }
 
 /// The same run in one call, a step at a time, in random slices with the run's end set (as the session runs), and as

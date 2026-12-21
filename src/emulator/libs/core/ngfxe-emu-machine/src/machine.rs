@@ -920,7 +920,7 @@ impl<N: StepNode> Machine<N> {
         }
         if let Some(j) = self.joined.as_deref_mut() {
             j.links.loaded();
-            j.loaded();
+            j.loaded(self.nodes[0].clock().steps);
             // the first top hands off
             self.window = 0;
         }
