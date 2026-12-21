@@ -94,8 +94,7 @@ const DEBT: &[Fidelity] = &[
         rung: Rung::L1,
         target: Rung::L2,
     },
-    // the UPP's PUP as the 2G body's: a pin reads the level the chip drives, the board driving none of its inputs but
-    // through the self-test wiring's loops; its GenIO interrupt lines not wired
+    // The UPP's PUP as the 2G body's. GenIO key inputs drive the routed edges. Other board inputs are incomplete.
     Fidelity {
         device: "pup",
         rung: Rung::L1,

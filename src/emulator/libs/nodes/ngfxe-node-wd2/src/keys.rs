@@ -8,7 +8,8 @@
 //! |---|---|
 //! | `KeyWire::Matrix { col, row }` | the UIF's keypad matrix, as on the UPP: port 0's lines the columns, which the scan drives, port 1's the rows, which it senses; six rows here (`Uif::set_kbd_rows`) |
 //! | `KeyWire::PinMatrix { bank, line, row }` | a matrix position whose column is a PDA GPIO line the scan drives: the key joins the line to the row both ways (`join`) |
-//! | `KeyWire::Pin { bank, line }` | a PDA GPIO line the key grounds: low pressed, high released through the board's pull-up |
+//! | `KeyWire::Pin { bank: 0, line }` | a PDA GPIO line the key grounds, low pressed and high released through the board's pull-up |
+//! | `KeyWire::Pin { bank: 1, line }` | a GenIO input on the PUP, also low pressed. The firmware routes its edges through the CTSI |
 //! | `KeyWire::Pmic(Pwronx)` | the power chip's power key |
 //! | `KeyWire::Pmic` of the others | the power chip's inputs for the charger, a headset and its button, and the SIM card (`crate::plugs`) |
 //!
@@ -18,6 +19,11 @@
 //! output driven low and reads the columns, port 0's through the UIF and the sixth through the GPIO's `DATAIN`. The
 //! five-way key's lines, GPIO 3 to 7, are read through `DATAIN` too, low pressed, each with its interrupt source
 //! `IrqGPIO<n>Low`.
+//!
+//! The other wiring \[C:fw: 5.53.0's `ekeyb.dll` at `0x50366CEC`, 3.42.1's at `0x503649EC`\] reads column six
+//! through PDA GPIO 19 and its rocker through GenIO. The fourth direction has two wires. Its level is on GenIO 10
+//! and the driver binds the low interrupt on GPIO 23 for the same mask bit \[C:fw: 3.42.1 at `0x50364484` and
+//! `0x50364918`\]. The wiring of the two pads together is inferred \[D\].
 //!
 //! The board's pull-ups \[C:fw: doc:rh51/Schematics 5.0 sheet A-7\]: 18 kΩ to the 1.8 V rail on the five-way key's
 //! lines (R110 to R114) and on the sixth column (R115), so each reads high where nothing drives it low.
@@ -42,6 +48,7 @@ use ngfxe_emu_core::Effects;
 use ngfxe_emu_core::build::NodeRefusal;
 use ngfxe_emu_core::surface::Applied;
 use ngfxe_emu_state::{Visit, Visitor};
+use ngfxe_ip_upp::pup::Pup;
 use ngfxe_ip_upp::uif::Uif;
 use ngfxe_ip_wd2::gpio::{self, Gpio};
 
@@ -67,8 +74,12 @@ pub const KBD_ROWS: usize = 6;
 /// does, and the UPP's acknowledge clears the matrix's latches \[S\]\].
 pub const KBD_ACK_LINES: [u8; 2] = [0x1F, 0x3F];
 
-/// The highest GPIO line with interrupt sources in the kernel's name table (`IrqGPIO21High`, source 72) \[C:fw\].
+/// The number of GPIO lines with both interrupt sources in the first kernel's name table
+/// (`IrqGPIO21High`, source 72) \[C:fw\].
 pub const GPIO_IRQ_LINES: u8 = 22;
+
+/// Another line with a low interrupt alone in the keyboard driver. No high interrupt has been seen.
+const GPIO_LOW_ONLY: u8 = 23;
 
 /// The interrupt controllers' source of `IrqGPIO<line>Low` (`high` false) or `IrqGPIO<line>High` \[C:fw: the kernel's
 /// IRQ name table at `0x5031AF88`, its vectors' handler slots falling by 8 a source from `IrqTimer0`'s `0x80000864`:
@@ -102,6 +113,8 @@ pub(crate) enum KeyLine {
         /// The line.
         line: u8,
     },
+    /// A PUP input with its edge routed by the chip's GenIO selectors.
+    Genio { line: u8 },
 }
 
 /// The keys whose column is a GPIO line: their wiring, and which are held (the `keys` section).
@@ -187,9 +200,10 @@ pub(crate) fn keys(n: &ResolvedNode) -> Result<BoardKeys, NodeRefusal> {
                     k: (cols.len() - 1) as u8,
                 }
             }
+            KeyWire::Pin { bank: 1, line } if u32::from(line) < gpio::LINES => KeyLine::Genio { line },
             KeyWire::Pin { .. } => {
                 let pin = line_of(key, wire)?;
-                if pin >= GPIO_IRQ_LINES {
+                if pin >= GPIO_IRQ_LINES && pin != GPIO_LOW_ONLY {
                     return Err(refuse(
                         key,
                         format!("is on GPIO {pin}, a line without interrupt sources"),
@@ -250,9 +264,28 @@ pub(crate) fn join(cols: &PinColumns, pins: &[u8], gpio: &mut Gpio, uif: &mut Ui
     }
     for &line in pins {
         let high = gpio.level(u32::from(line));
+        if line == GPIO_LOW_ONLY {
+            let low = crate::wiring::source(gpio_source(line, false));
+            if high {
+                fx.lower(low);
+            } else {
+                fx.raise(low);
+            }
+            continue;
+        }
         let (on, off) = (gpio_source(line, high), gpio_source(line, !high));
         fx.raise(crate::wiring::source(on));
         fx.lower(crate::wiring::source(off));
+    }
+}
+
+/// A released rocker leaves each GenIO pad high. Set the initial level without creating an interrupt.
+fn release_genio(keys: &[(u16, KeyLine)], pup: &mut Pup) {
+    for &(_, key) in keys {
+        if let KeyLine::Genio { line } = key {
+            pup.wire_lines(crate::wiring::GENIO_LINES);
+            pup.set_input(u32::from(line), true, true);
+        }
     }
 }
 
@@ -280,6 +313,7 @@ impl Wd2Node {
                 }
             }
             KeyLine::Pin { line } => f.d.gpio.drive(u32::from(line), Some(!down)),
+            KeyLine::Genio { line } => f.d.pup.drive(u32::from(line), !down, &mut f.cx.fx),
         }
         let d = &mut *f.d;
         join(&d.cols, &d.pins, &mut d.gpio, &mut d.uif, &mut f.cx.fx);
@@ -291,6 +325,7 @@ impl Wd2Node {
     /// (section `uif.lines`).
     pub(crate) fn release_keys(&mut self) {
         let f = &mut *self.fab;
+        release_genio(&self.keys, &mut f.d.pup);
         if !f.d.cols.keys.is_empty() {
             f.d.uif.attach_lines();
         }
@@ -339,6 +374,7 @@ fn edge_line(line: KeyLine, cols: &[(u8, u8)], down: bool, steps: u64) -> String
             None => format!("KEY       step {steps} pin column {k} {how}"),
         },
         KeyLine::Pin { line } => format!("KEY       step {steps} GPIO{line} {how}"),
+        KeyLine::Genio { line } => format!("KEY       step {steps} GenIO{line} {how}"),
     }
 }
 
@@ -530,6 +566,9 @@ mod tests {
             .contains("one bank of 32 lines")
         );
         assert!(refused(KeyWire::Pin { bank: 0, line: 22 }).contains("without interrupt sources"));
+        assert!(refused(KeyWire::Pin { bank: 0, line: 24 }).contains("without interrupt sources"));
+        assert!(refused(KeyWire::Pin { bank: 1, line: 32 }).contains("one bank of 32 lines"));
+        assert!(refused(KeyWire::Pin { bank: 2, line: 0 }).contains("one bank of 32 lines"));
         assert!(refused(KeyWire::Line { port: 1, bit: 5 }).contains("does not drive"));
     }
 
@@ -588,6 +627,44 @@ mod tests {
         let mut lines = Lines::default();
         cx.drain(&mut lines);
         assert_eq!(lines.0, [(src(35), true), (src(36), false)]);
+    }
+
+    /// One key drives both its PUP level and its low-only interrupt. A programmed selector sees the level's two
+    /// edges, and the low-only source never drives its neighbour.
+    #[test]
+    fn a_rocker_can_drive_both_a_genio_pin_and_a_gpio_interrupt() {
+        use ngfxe_ip_upp::pup::{ESR, MODE_EDGES, PISR1};
+        static WIRES: [(&str, KeyWire); 2] = [
+            (crate::NODE, KeyWire::Pin { bank: 1, line: 10 }),
+            (crate::NODE, KeyWire::Pin { bank: 0, line: 23 }),
+        ];
+        let n = node(vec![Key {
+            name: "down",
+            functions: &[],
+            wires: &WIRES,
+            ev: Ev::s("a test"),
+        }]);
+        let k = keys(&n).unwrap();
+        assert_eq!(
+            k.keys,
+            [(0, KeyLine::Genio { line: 10 }), (0, KeyLine::Pin { line: 23 })]
+        );
+        let (mut p, mut gpio, mut u, mut cx) = (Pup::new(), Gpio::new(0), uif(), Ctx::new("t"));
+        release_genio(&k.keys, &mut p);
+        assert_eq!(p.status(0), 1 << 10);
+        // Route line 2 to GenIO 10 (slot 2) and choose both edges.
+        p.reg[(PISR1 / 2) as usize] = 2 << 8;
+        p.reg[(ESR / 2) as usize] = MODE_EDGES;
+        assert_eq!(p.line_pin(2), Some(10));
+        for down in [true, false] {
+            p.drive(10, !down, &mut cx.fx);
+            gpio.drive(23, Some(!down));
+            join(&PinColumns::default(), &[23], &mut gpio, &mut u, &mut cx.fx);
+            assert_eq!(p.level(10), !down);
+            let mut lines = Lines::default();
+            cx.drain(&mut lines);
+            assert_eq!(lines.0, [(0x416, true), (crate::wiring::source(75).0, down)]);
+        }
     }
 
     /// The section keeps the held keys; a held key past the keys is refused on load.

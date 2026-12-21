@@ -152,6 +152,18 @@ pub mod cb {
 
 /// The power chip's interrupt line: CTSI source `0x400` on the UPP's 2G body.
 pub const UEM_INT: NetId = NetId(0x400);
+/// PUP lines 0–7 to the CTSI's group 3 bits 0–7 \[D: the UPP's order, as in `ngfxe_ip_upp::pup`. The 5.53.0
+/// keyboard driver uses the group's mask and pending registers at +0x14 and +0x16 \[C:fw\]\].
+pub const GENIO_LINES: [NetId; ngfxe_ip_upp::pup::LINES] = [
+    NetId(0x418),
+    NetId(0x417),
+    NetId(0x416),
+    NetId(0x415),
+    NetId(0x414),
+    NetId(0x413),
+    NetId(0x412),
+    NetId(0x411),
+];
 /// UIF's keyboard line: CTSI source `0x40D`.
 pub const UIF_KBD: NetId = NetId(0x40D);
 /// UIF's camera line: CTSI source `0x40B`.
