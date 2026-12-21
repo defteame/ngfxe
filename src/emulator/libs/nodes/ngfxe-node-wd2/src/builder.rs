@@ -399,6 +399,38 @@ pub(crate) fn zocus(n: &ResolvedNode) -> Result<Option<(Zocus, Option<GaugeIrq>)
     Ok(Some((gauge, line.map(GaugeIrq::new))))
 }
 
+/// A Bluetooth module's separate CBUS connection. Only the explicit board point selects the master's
+/// unanswered transfer. It cannot take a device number from a modelled part.
+pub(crate) fn bluetooth_cbus(n: &ResolvedNode, uem: &Uem, gauge: Option<&Zocus>) -> Result<Option<u8>, NodeRefusal> {
+    let mut found = None;
+    for part in n.node.parts.iter().copied() {
+        for a in part.attach {
+            let Attach::Wd2(Wd2Point::CbusBluetooth { device }) = a else {
+                continue;
+            };
+            if matches!(part.fit, Fitment::NotFitted) {
+                continue;
+            }
+            if !matches!(part.fit.default_part(), Some(PartRef::Bluetooth(_))) {
+                return Err(err("the Bluetooth CBUS connection needs a fitted Bluetooth module"));
+            }
+            let device = need(device, "the Bluetooth module's CBUS device")?;
+            if device >= 8 {
+                return Err(err("the Bluetooth module's CBUS device exceeds the three-bit field"));
+            }
+            if uem.answers(device) || gauge.is_some_and(|g| g.device() == device) {
+                return Err(err(
+                    "the Bluetooth module shares a CBUS device with the power chip or current gauge",
+                ));
+            }
+            if found.replace(device).is_some() {
+                return Err(err("two Bluetooth modules attach to the CBUS"));
+            }
+        }
+    }
+    Ok(found)
+}
+
 /// The power-up loop tests' wiring (the UPP's `ngfxe_ip_upp::stwire`) from the die's connection-test lines, the node's
 /// nets to its UEME, the UEME's loops and the backup cell's status bits, as TIKU's node makes it. `None` where the board
 /// has no net; refused where two nets carry one MBUS line.
@@ -643,6 +675,7 @@ fn devs(
         mic.load(pcm, *rate).map_err(|_| err("--mic: not a mono 16-bit PCM"))?;
     }
     let (zocus, gauge_irq) = zocus(n)?.map_or((None, None), |(z, g)| (Some(z), g));
+    let bluetooth_cbus = bluetooth_cbus(n, &uem, zocus.as_ref())?;
     let mut d = Box::new(Devs {
         nor,
         tc: Tc::new(),
@@ -673,6 +706,7 @@ fn devs(
         uem,
         zocus,
         gauge_irq,
+        bluetooth_cbus,
         lights: Lights::of(n)?,
         sdma: Box::default(),
         dif: Dif::new(),

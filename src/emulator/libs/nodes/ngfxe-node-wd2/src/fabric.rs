@@ -30,7 +30,7 @@ use crate::wiring;
 
 mod quiet;
 
-/// The DMA's known-limitations row beside its model's (`ngfxe-ip-wd2::sdma`): its completion's level.
+/// The fabric's known limitations in DMA completion and CBUS routing.
 #[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
 const DEBT: &[Fidelity] = &[
     // a channel's completion: a level from the transfer's end to the channel's next COMMAND store, a rule chosen to
@@ -39,6 +39,11 @@ const DEBT: &[Fidelity] = &[
         device: "dma-completion",
         rung: Rung::L1,
         target: Rung::L2,
+    },
+    Fidelity {
+        device: "bluetooth-cbus",
+        rung: Rung::L0,
+        target: Rung::L1,
     },
 ];
 
@@ -612,7 +617,12 @@ impl Fab {
                 ficv: &mut d.ficv,
             };
             d.uif.cbus.tick(&mut self.cx, &mut sink, now, &mut target);
-            if d.uif.cbus.n_no_target != absent && self.stop.is_none() {
+            // A wired Bluetooth module without a register model leaves the master's unanswered transfer intact,
+            // including the fault policy, READY and the no-target count. Every unassigned select still stops.
+            if d.uif.cbus.n_no_target != absent
+                && self.stop.is_none()
+                && d.bluetooth_cbus != Some(d.uif.cbus.last.device)
+            {
                 self.stop = Some(absent_device(&d.uif.cbus.last));
             }
         }

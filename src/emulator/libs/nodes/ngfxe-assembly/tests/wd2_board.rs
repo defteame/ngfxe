@@ -267,3 +267,44 @@ fn two_guest_seconds_of_synthetic_power_hold() {
         assert!(!board(&a).fab().devs().uem.power_key_down, "{id}: stays up");
     }
 }
+
+/// Read and both WD2 write forms on every CBUS select. Both boards have a power chip and gauge. The UEME has
+/// a second address. N430 has a connection only, so the master still counts an unanswered transfer there.
+#[test]
+fn the_assembled_cbus_reaches_each_fitted_target() {
+    const DLR: u32 = 0x0C15_0420;
+    const AR: u32 = 0x0C15_0422;
+    const LDR: u32 = 0x0C15_0426;
+    for (id, second, module) in [("rh51-r1", true, None), ("nhl10-8414", false, Some(5))] {
+        for target in 0u8..8 {
+            let answered = matches!(target, 1 | 4) || (target == 2 && second);
+            let expected = if answered || Some(target) == module {
+                RunStop::Reached
+            } else {
+                RunStop::ModelStop
+            };
+            for start in [0x0100, 0x0200, 0] {
+                let write = start != 0x0100;
+                let mut p = Program::default();
+                p.write_half(DLR, 15);
+                p.write_half(AR, start | (u16::from(target) << 5));
+                if write {
+                    p.write_half(LDR, 0);
+                }
+                p.0.push(0xEAFF_FFFE);
+                let mut a = on_board(id, p, 0, RELEASE);
+                let mut runner = BasicRunner {
+                    quiet: true,
+                    ..BasicRunner::default()
+                };
+                let result = a.machine.run(&mut runner, 1500);
+                let cb = &board(&a).fab().devs().uif.cbus;
+                assert_eq!((cb.n_retired, cb.ready()), (1, true), "{id}: device {target}");
+                assert_eq!((cb.last.device, cb.last.is_write), (target, write));
+                assert_eq!(cb.last.had_target, answered);
+                assert_eq!(cb.n_no_target, u64::from(!answered), "{id}: device {target}");
+                assert_eq!(result, expected, "{id}: device {target}, start {start}");
+            }
+        }
+    }
+}

@@ -372,6 +372,41 @@ mod tests {
         );
     }
 
+    /// A Bluetooth module on pins alone, or missing, leaves every unmatched CBUS device unassigned.
+    /// The additional point selects one free device, including on a board with two power-chip addresses.
+    #[test]
+    fn only_the_fitted_modules_cbus_point_selects_an_unanswered_transfer() {
+        use ngfxe_part_power::{Zocus, ZocusConfig};
+        use ngfxe_parts::wireless;
+        use ngfxe_pmic_uem::{Backend, Uem};
+        let uem = Uem::new(Backend::Uemek, crate::TIME_BASE.step_hz()).unwrap();
+        let gauge = Zocus::build(&ZocusConfig {
+            device: 4,
+            id: 0x0400,
+            interrupt: false,
+        });
+        let select =
+            |parts: &'static [&'static Part]| crate::builder::bluetooth_cbus(&board(parts), &uem, Some(&gauge));
+        let bt = PartRef::Bluetooth(&wireless::LRB5_0700101);
+        let at = |device| Box::leak(Box::new([Attach::Wd2(Wd2Point::CbusBluetooth { device })]));
+        let module = |d| part("N430", bt, at(Fact::d(d, "ngfxe:a test's device")));
+        let one = |p| select(Box::leak(Box::new([p])));
+        assert_eq!(select(&[]).unwrap(), None);
+        assert_eq!(one(part("N430", bt, &[])).unwrap(), None);
+        let empty = Box::leak(Box::new(Part {
+            fit: Fitment::NotFitted,
+            ..*module(6)
+        }));
+        assert_eq!(one(empty).unwrap(), None);
+        assert_eq!(one(module(6)).unwrap(), Some(6));
+        for d in [1, 2, 4, 8] {
+            assert!(one(module(d)).is_err());
+        }
+        assert!(one(part("N430", bt, at(Fact::Unknown("test")))).is_err());
+        assert!(one(part("D314", PartRef::Mem(&nor::NOR_4347287), module(6).attach)).is_err());
+        assert!(select(Box::leak(Box::new([module(5), module(6)]))).is_err());
+    }
+
     /// The display port's panel is the module the board fits there, by its display model, its glass the controller's
     /// cells the part's record names; refused in words where none attaches, two do, the part is no display module, or
     /// the glass shows a part of the cells alone.

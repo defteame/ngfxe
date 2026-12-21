@@ -6,7 +6,8 @@
 //!
 //! The ROM occupies three chip selects. The extension and the 6 MiB C: drive share the fourth (CS1).
 //! The camera uses the TCM8100MD model on CCP. The amplifier N330 is not wired yet. The infrared
-//! transceiver and Bluetooth module are recorded only. The serial service pads have no user socket.
+//! transceiver is recorded only. The Bluetooth module has a CBUS connection without a register model.
+//! The serial service pads have no user socket.
 //! The 5.53.0 global core and its A3 variant are the reference pair for tests.
 
 use ngfxe_desc::media::{MediaKind, MediaSlot, MediaSource};
@@ -130,13 +131,22 @@ static I015: Part = Part {
 static N430: Part = Part {
     refdes: Fact::c("N430", PARTS),
     fit: Fitment::One(PartRef::Bluetooth(&wireless::LRB5_0700101)),
-    attach: &[Attach::Wd2(Wd2Point::Pins {
-        carries: PinUse::Bluetooth,
-        pins: Fact::Unknown(
-            "doc:nhl10/Schematics_4.0 p. 3 gives GenIO 19 and 20 for the USART, 21 and 22 for LPRFSync and \
-             LPRFInt and a CBUS interface. There is no PCM connection in this arrangement",
-        ),
-    })],
+    attach: &[
+        Attach::Wd2(Wd2Point::Pins {
+            carries: PinUse::Bluetooth,
+            pins: Fact::Unknown(
+                "doc:nhl10/Schematics_4.0 p. 3 gives GenIO 19 and 20 for the USART, 21 and 22 for LPRFSync and \
+                 LPRFInt. There is no PCM connection in this arrangement",
+            ),
+        }),
+        Attach::Wd2(Wd2Point::CbusBluetooth {
+            device: Fact::d(
+                5,
+                "doc:nhl10/Schematics_4.0 p. 3 (N430 pins 36, 35, 34 on CBUS), baseband troubleshooting pp. 11–12 \
+                 (UEMK, ZOCUS and Bluetooth). The 5.53.0 first boot also selects 5 beside the power chip and gauge",
+            ),
+        }),
+    ],
     ev: Ev::c(ROHS),
 };
 

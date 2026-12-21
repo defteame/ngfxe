@@ -185,6 +185,8 @@ pub struct Devs {
     pub zocus: Option<Zocus>,
     /// The gauge's interrupt, where the board wires its pin ([`crate::gauge`]).
     pub(crate) gauge_irq: Option<crate::gauge::GaugeIrq>,
+    /// The Bluetooth module's CBUS select where wired. No register file or other state.
+    pub(crate) bluetooth_cbus: Option<u8>,
     /// The board's lights on the power chip's outputs (`crate::outputs`): wiring, not state.
     pub(crate) lights: Lights,
     /// The DMA: its eight channels' registers; a channel the request select routes to the display port moves at once
