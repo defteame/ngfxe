@@ -28,6 +28,7 @@ body:
         - Nokia 6020 (RM-30)
         - Nokia 1600 (RH-64)
         - Nokia 2300 (RM-4)
+        - Nokia 1100 (RH-18)
         - Not about one phone
     validations:
       required: true

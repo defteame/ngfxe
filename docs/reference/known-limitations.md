@@ -14,13 +14,13 @@ The page goes from what a user meets to what a developer needs:
 
 ## The phones
 
-Ten phones are offered in both apps and on the command line: the Nokia 6220 (RH-20), 6610i (RM-37), 3220 (RH-37),
-5140 (NPL-5), 7250i (NHL-4JX), 3100 (RH-19), 8310 (NHM-7), 6020 (RM-30), 1600 (RH-64) and 2300 (RM-4).
+Eleven phones are offered in both apps and on the command line: the Nokia 6220 (RH-20), 6610i (RM-37), 3220 (RH-37),
+5140 (NPL-5), 7250i (NHL-4JX), 3100 (RH-19), 8310 (NHM-7), 6020 (RM-30), 1600 (RH-64), 2300 (RM-4) and 1100 (RH-18).
 
 The DSP stand-in (high-level emulation, `--dsp hle`) is offered only for the 6220's and the 6610i's builds. Every
 phone's default, and the only mode of the others, runs the DSP's own code (low-level emulation, LLE).
 
-Three more, the Nokia 6230, the Nokia 7610 and the Nokia 1100, are still being brought up. The README's
+Two more, the Nokia 6230 and the Nokia 7610, are still being brought up. The README's
 [In the works](../../README.md#in-the-works) says what follows.
 
 ### The Nokia 6230
@@ -139,8 +139,6 @@ that delay when a receive window closes are dropped. Whether the phone itself pa
 
 ### The Nokia 1100
 
-- The apps do not offer it yet. It runs on the command line, and the apps will offer it once it has been checked at
-  real time in a browser.
 - Its ringing tones, message tones and game sounds play as a small buzzer sounds. How it sounds is the 8310's
   estimate, from the data sheets of similar buzzers, not measured on a real 1100.
 - No flash memory read from an 1100 is known. Its image is laid without the values a factory tunes on each phone (its

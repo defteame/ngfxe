@@ -4,6 +4,21 @@
 
 The notable changes of each release, newest first, each under `## <version> — <date>`.
 
+## 0.4.7 — not yet released
+
+One more phone, the Nokia 1100, in the web app, the desktop app and on the command line. It has a skin of its own, and
+ngfxe builds its flash image from Nokia's package.
+
+- The Nokia 1100 (RH-18) runs its firmware 08.11: calls, text messages with predictive text, the torch, the alarm,
+  Snake II. It has no browser, multimedia messages or Java, and the apps show it only what it can use.
+- The 1100's torch, the white light on its top edge, lights from its Extras menu, from C at the idle screen and from a
+  call's options.
+- The 1100's ringing tones play on a small buzzer, as the 8310's do.
+- The 1100's black-and-white screen is yellow-green when lit and grey-green when not, with the same fine grid between
+  its dots, their soft shadow and the grain of the glass as the 2300's.
+- The 1100 has no soft keys: the Menu key under its display confirms, and C goes back. The computer's keys for the soft
+  keys and the call keys press these two.
+
 ## 0.4.6 — 2026-12-19
 
 Three more phones, the Nokia 6020, the Nokia 1600 and the Nokia 2300, in the web app, the desktop app and on the

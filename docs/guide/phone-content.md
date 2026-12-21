@@ -14,8 +14,8 @@ What a phone holds can be looked at and taken off it:
 added to a running phone, and deleted from it. All of this is in the web app and the desktop app, for the 6220, 6610i,
 7250i, 5140, 3220, 6020 and 3100. Builds that include the 6230 also handle its memory card. The 8310 has no files.
 While it runs, you can look at, save and export its
-[contacts, messages, calendar and calls](#contacts-messages-calendar-and-calls). The 1600 and the 2300 have no files
-either.
+[contacts, messages, calendar and calls](#contacts-messages-calendar-and-calls). The 1600, the 2300 and the 1100 have
+no files either.
 
 On this page:
 
@@ -30,8 +30,8 @@ On this page:
 ## Opening it
 
 - Beside a running phone, *Phone content* is a section of its menu.
-- For a phone that does not run, *Phone content…* is in its menu on Home, but not for the 8310, the 1600 or the 2300.
-  A phone that has never run shows the files of its flash image.
+- For a phone that does not run, *Phone content…* is in its menu on Home, but not for the 8310, the 1600, the 2300 or
+  the 1100. A phone that has never run shows the files of its flash image.
 
 A running phone's files are read from its memory as ngfxe keeps it, about every ten seconds, so a new photo shows by
 itself after a moment. *Refresh* reads them at once, and its tooltip says when they were last read.

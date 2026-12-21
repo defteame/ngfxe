@@ -30,7 +30,7 @@ opened but never run or installed, or the unpacked firmware files.
 
 ## What runs today
 
-ngfxe runs ten Nokia phones today, all of the DCT-4 generation, on the UPP chip. Each is tested end to end on the
+ngfxe runs eleven Nokia phones today, all of the DCT-4 generation, on the UPP chip. Each is tested end to end on the
 firmware builds named below. Other builds of these phones may run too, untested.
 
 ![ngfxe's desktop app at Home, the ten phones it runs: the Nokia 1600, 2300, 3100, 3220, 5140, 6020, 6220, 6610i, 7250i and 8310](docs/images/desktop-home.png)
@@ -47,6 +47,7 @@ firmware builds named below. Other builds of these phones may run too, untested.
 | Nokia 6020 (RM-30) | 05.22 | in full | camera, infrared, push-to-talk (the emulated operator's) |
 | Nokia 1600 (RH-64) | 07.02 | in full | colour screen; no browser |
 | Nokia 2300 (RM-4) | 08.11 | in full | black-and-white screen, FM radio; no browser |
+| Nokia 1100 (RH-18) | 08.11 | in full | black-and-white screen, torch; no browser |
 
 On every one of them:
 
@@ -54,7 +55,8 @@ On every one of them:
 - calls with voice, and text messages;
 - the SIM and the charger.
 
-On all but the 1600 and the 2300, which have no browser and where the rest is not tested yet or only in part:
+On all but the 1600, the 2300 and the 1100, which have no browser and where the rest is not tested yet or only in
+part:
 
 - the browser, over GPRS;
 - PC tools over the cable (FBUS);
@@ -63,7 +65,7 @@ On all but the 1600 and the 2300, which have no browser and where the rest is no
 - accessories;
 - snapshots.
 
-On all but the 8310, the 1600 and the 2300, which have none of these:
+On all but the 8310, the 1600, the 2300 and the 1100, which have none of these:
 
 - multimedia messages and Java apps;
 - photos, tones, apps and other files, which can be looked at, saved and exported too.
@@ -89,7 +91,6 @@ Notes:
 |---|---|
 | Nokia 6230 (RH-12) | In progress. ngfxe's first TIKU phone. |
 | Nokia 7610 (RH-51) | After the 6230. ngfxe's first WD2 Symbian phone. |
-| Nokia 1100 (RH-18) | In progress. It runs on the command line; the apps offer it once it runs at real time. |
 
 More TIKU phones, other DCT-4 phones and WD2 Symbian phones follow.
 

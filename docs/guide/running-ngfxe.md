@@ -44,7 +44,7 @@ it needs and how to use it.
 
 ## The firmware you bring
 
-ngfxe knows the firmware builds of ten phones ([what runs today](../../README.md#what-runs-today)). From Nokia's own
+ngfxe knows the firmware builds of eleven phones ([what runs today](../../README.md#what-runs-today)). From Nokia's own
 files, its factory builds the phone's flash image: the phone's whole flash memory in one file.
 
 | You bring | Taken |
@@ -158,8 +158,8 @@ first how to stop the phone and what to keep.
 
 ### Installing content
 
-A running phone takes these files. The 8310, the 1600 and the 2300 take none, so the apps leave the actions below out
-on them.
+A running phone takes these files. The 8310, the 1600, the 2300 and the 1100 take none, so the apps leave the actions
+below out on them.
 
 | Content | Files |
 |---|---|
@@ -206,13 +206,13 @@ The phone keeps what it was offered (at most 8 apps, 316 KB each). It is offered
 *Phone content*, beside a running phone and (as *Phone content…*) in a phone's ⋯ menu on Home, shows what a phone holds:
 its photos, tones, apps and other files, and its contacts, messages, calendar and calls. It saves the ones you choose
 and adds files to a running phone. *Export all content…* takes everything. The 8310 and the 1600 have no files, so they
-show the contacts, messages, calendar and calls alone, while the phone runs. The 2300 has no files either, and what it
-shows is not tested yet. [Phone content](phone-content.md) has the rest.
+show the contacts, messages, calendar and calls alone, while the phone runs. The 2300 and the 1100 have no files either,
+and what they show is not tested yet. [Phone content](phone-content.md) has the rest.
 
 ### Calls and messages
 
 With *Emulate operator network* on, the phone calls and sends messages through the emulated operator, and the 5140
-and the 6020 talk over push to talk. The 8310, the 1600 and the 2300 have text messages only.
+and the 6020 talk over push to talk. The 8310, the 1600, the 2300 and the 1100 have text messages only.
 
 - *From the phone*, in the phone's *Actions*, lists the numbers and addresses that answer, and what each does.
 - The *Network* group above it has the network call the phone or send it a message. A text longer than one message
@@ -248,8 +248,8 @@ first minute).
 
 With *Emulate operator network* on, the network sends the phone its date and time each time the phone starts, as real
 networks do. In the apps it is your computer's clock and time zone. The phone takes it if its own setting says so:
-Settings › Time and date settings › Auto-update of date & time. On the 8310 and the 2300 it is under Settings › Time
-settings, on the 1600 under Clock › Time settings.
+Settings › Time and date settings › Auto-update of date & time. On the 8310, the 2300 and the 1100 it is under Settings ›
+Time settings, on the 1600 under Clock › Time settings.
 
 - A new phone has it On and sets its clock as it finds the network. Nokia's phones left the factory with it Off, and
   a phone you already have keeps the setting it has.
@@ -263,7 +263,7 @@ clock=SECONDS,zone=+HH:MM` gives another, and `--net time=off` sends none.
 ### Accessories
 
 The charger and the SIM card have their switches in the phone's *Configuration*, and their rows in *Actions ›
-Connectors*. So has the headset of the 8310, the 1600 and the 2300, which have a socket of their own for it.
+Connectors*. So has the headset of the 8310, the 1600, the 2300 and the 1100, which have a socket of their own for it.
 
 The other phones' Pop-Port takes one accessory at a time. It is one choice, in both places:
 
@@ -281,8 +281,8 @@ Each phone has a built-in skin: pictures of the real phone. *Generic* draws any 
 
 - Choose one in *View › Look*, and a phone's other sides in *View › Views*.
 - *Generic* is the desktop app's `--look drawn`. Its `--look photo` is the skin's picture, a photo or a drawing.
-- The black-and-white screens of the 8310 and the 2300 are drawn as the real ones look from near: a fine grid between
-  the dots, their soft shadow and the grain of the glass, and on the 8310 the frame's shade on the glass.
+- The black-and-white screens of the 8310, the 2300 and the 1100 are drawn as the real ones look from near: a fine grid
+  between the dots, their soft shadow and the grain of the glass, and on the 8310 the frame's shade on the glass.
   *Realistic LCD*, in the phone's *Configuration* under *Look and feel*, turns them off. *Strength*, under it, makes
   the grid, the shadow and the grain weaker or stronger together, from 25 % to 200 %: 100 % is the usual look. The
   grid shows once a dot is three pixels of your screen wide.
