@@ -36,14 +36,14 @@ fn every_registered_board_assembles_on_blank_media() {
 }
 
 /// The power key's time at a start told nothing else: one second on every board but the 8310's, whose software looks at
-/// the key later where a start first finishes tidying its memory, and the 7610's, two seconds, whose boot looks at it
-/// once after its first second.
+/// the key later where a start first finishes tidying its memory, and the WD2 boards', two seconds, whose boot looks at
+/// it once after its first second.
 #[test]
 fn the_power_key_is_held_as_long_as_the_board_says() {
     for b in CATALOGUE.boards() {
         let seconds = match b.id {
             "nhm7-0801" => 8,
-            "rh51-r1" => 2,
+            "rh51-r1" | "nhl10-8414" => 2,
             _ => 1,
         };
         assert_eq!(
