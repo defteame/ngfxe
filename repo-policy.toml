@@ -1128,12 +1128,12 @@ allow = [
   # tools' WD2 lay, `ngfxe_fw_facade::wd2`, through the session's WD2 opener) and their revision rows, which hosts that
   # do not link the factory read; the session's WD2 opener, a row of its openers taken by data (`open::wd2`, with its
   # family's feature alone: its module and its row in `open.rs`, the image platform it reads, its reading through
-  # `ngfxe_fw_facade::wd2`, its tests' synthetic core `synth::wd2`; its boards and builds are its platform's family's,
-  # as the catalogue registers them), with TIKU's lay arm beside the dispatch in `open.rs`; `ngfxe identify` on a TIKU
-  # image adds 8 names in `open.rs` and `open/tiku.rs`
+  # `ngfxe_fw_facade::wd2`, its tests' synthetic core `synth::wd2` and its card's slot, `wd2.mmc`; its boards and builds
+  # are its platform's family's, as the catalogue registers them), with TIKU's lay arm beside the dispatch in `open.rs`;
+  # `ngfxe identify` on a TIKU image adds 8 names in `open.rs` and `open/tiku.rs`
   { path = "src/emulator/libs/runtime/ngfxe-emu-session/src/open/tiku.rs", hits = 13, until = "the image platforms as plug-ins" },
   { path = "src/emulator/libs/runtime/ngfxe-emu-session/src/open/wd2.rs", hits = 2, until = "the image platforms as plug-ins" },
-  { path = "src/emulator/libs/runtime/ngfxe-emu-session/src/open/wd2/tests.rs", hits = 1, until = "the image platforms as plug-ins" },
+  { path = "src/emulator/libs/runtime/ngfxe-emu-session/src/open/wd2/tests.rs", hits = 2, until = "the image platforms as plug-ins" },
   { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/procedure.rs", hits = 7, until = "the image platforms as plug-ins" },
   { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/procedure/dct4_tiku.rs", hits = 9, until = "the image platforms as plug-ins" },
   # (the WD2 procedure's factory set: the TIKU procedure's message and answer, one import; its row's reading of a
