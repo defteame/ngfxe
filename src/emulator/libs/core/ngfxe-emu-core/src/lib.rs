@@ -28,6 +28,7 @@ pub mod fidelity;
 pub mod inspect;
 pub mod internet;
 pub mod line;
+pub mod link;
 pub mod lle;
 pub mod mailbox;
 pub mod mms;
@@ -59,6 +60,7 @@ pub use effects::{
 };
 pub use fidelity::{Fidelity, Rung};
 pub use inspect::{Inspect, Inspection, InspectorInfo, InspectorKind, Register, TraceCounts, TraceStart};
+pub use link::{LinkFault, LinkItem, Links, PortId};
 pub use net::{IrqInputs, NetId};
 /// The bands' carriers (`ngfxe-net-vocab`'s), which the radio and the RF part both keep: the machine's path to them.
 pub use ngfxe_net_vocab::band;
@@ -77,8 +79,8 @@ pub use ngfxe_net_vocab::smart;
 /// A text's alphabets and parts (`ngfxe-net-vocab`'s): the machine's path to them.
 pub use ngfxe_net_vocab::sms;
 pub use node::{
-    AgentId, AgentInfo, Breakpoints, DebugPort, DmaEngine, Jump, Node, NodeClock, NodeId, Plain, PowerMode, PowerNote,
-    PowerWake, Processor, ResetNote, RunExit, RunOn, StepNode, Timed,
+    AgentId, AgentInfo, Breakpoints, DebugPort, DmaEngine, Jump, Node, NodeClock, NodeId, NodeRun, Plain, PowerMode,
+    PowerNote, PowerWake, Processor, ResetNote, RunExit, RunOn, StepNode, Timed,
 };
 pub use result::{Abort, FaultPolicy, ResultCode};
 pub use sched::{CALLBACK_MAX, CallbackId, Event, EventQueue, RUN_DUE_CUT, SCHED_CAP, SchedError};

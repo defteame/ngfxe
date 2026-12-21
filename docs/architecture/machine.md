@@ -38,6 +38,9 @@ record of one processor: its bus master, clock domain, local time and gate (why 
 `ngfxe-emu-core`:
 
 - `Node`, and `StepNode` for the node that carries the step clock (its agent 0, the MCU, is the step agent);
+- `NodeRun`, for a node beside the step node, which runs its own loop to a horizon the machine gives;
+- `Links`, the board's links as the machine runs them, and what crosses them: a port's items (`PortId`, `LinkItem`),
+  which carry no time, as the machine stamps each send with the sender's time;
 - `Processor`, with `RunOn<B>` for the hot run over a bus `B`;
 - `Timed`, for a model with timed behaviour.
 

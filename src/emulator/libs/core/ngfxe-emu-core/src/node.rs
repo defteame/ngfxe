@@ -5,8 +5,9 @@
 //! A node is one fabric (stores, views, devices, nets) and the processors on it; an agent is the node's bookkeeping
 //! around a [`Processor`]: its domain, local time and gate. The machine (`ngfxe-emu-machine`) runs the step
 //! (`docs/architecture/machine.md#the-step`) on the node that carries the step clock ([`StepNode`]); several nodes form
-//! a layout it saves and shows (`docs/architecture/machine.md#nodes-agents-and-links`). The CPU-to-bus path inside a
-//! node stays monomorphic.
+//! a layout it saves and shows (`docs/architecture/machine.md#nodes-agents-and-links`), and a node beside the step node
+//! runs to a horizon the machine gives ([`NodeRun`]), the nodes sharing nothing but their links' items
+//! ([`Node::take_sends`], [`Node::deliver`]). The CPU-to-bus path inside a node stays monomorphic.
 //!
 //! # Why the traits look like this
 //!
@@ -31,6 +32,7 @@
 use crate::access::{AddrRange, MasterId, ResetKind};
 use crate::ctx::Ctx;
 use crate::diag::DiagEvent;
+use crate::link::{LinkItem, PortId};
 use crate::net::IrqInputs;
 use crate::result::ResultCode;
 use crate::section::{Leaf, SectionDecl};
@@ -327,6 +329,46 @@ pub trait Node {
     fn machine_sections_at(&self) -> usize {
         self.sections().len()
     }
+
+    /// What its link ports sent since the last call, oldest first, each with its port ([`crate::link`]). The machine
+    /// takes them after every return from the node and stamps them with the node's time then (C1: an item carries no
+    /// time), so a node returns at a send ([`RunExit::Yield`], or the end of its step). A node with no ports sends
+    /// nothing (the default).
+    fn take_sends(&mut self, out: &mut Vec<(PortId, LinkItem)>) {
+        let _ = out;
+    }
+
+    /// An item arriving at `port` at the node's time: the machine calls it once the node's time has reached the item's
+    /// due time and before the node runs on; items due at one time come in the order they were sent. The node acts on
+    /// it at once (a character into a receive buffer, a level onto an input net), and anything due from it goes into
+    /// [`Node::next_due`]. Ignored by default (a node with no ports).
+    fn deliver(&mut self, port: PortId, item: LinkItem) {
+        let _ = (port, item);
+    }
+}
+
+/// A node beside the step node (an application engine), as the machine runs it: its own fast loop — its agents, device
+/// phases, batches and sleep skip — up to a horizon the machine gives
+/// (`docs/architecture/machine.md#nodes-agents-and-links`).
+///
+/// The machine takes the horizon from every other node's earliest possible send plus the least latency of the links
+/// from that node, the next item due to this one, and the sync points (every runner cadence, input, snapshot, rewind
+/// capture and scenario stop). So whatever reaches the node arrives at or after its time, and the state at a sync point
+/// does not depend on the horizons that reached it (C4). A node whose agents are all gated can send nothing before its
+/// [`Node::next_due`] or the next item due to it, which is what lets the other nodes run far ahead of it.
+pub trait NodeRun: Node {
+    /// The node's time: its devices' time (the device phase's `now`), at or behind every running agent's local time
+    /// (C3). Its sends are stamped with it ([`Node::take_sends`]) and items delivered at it ([`Node::deliver`]).
+    fn now(&self) -> Time;
+
+    /// Runs the node towards `h`, later than [`NodeRun::now`]: each agent runs the instructions that start before `h`
+    /// (C2), the device phases run at the node's time up to `h`, and while every agent is gated the node's time moves
+    /// over the times where nothing is due ([`Timed`]'s quiet window).
+    ///
+    /// [`RunExit::Limit`]: the node's time is `h`. [`RunExit::Yield`]: it returned earlier, at its time, after a send
+    /// or for a reason of its own (C6). It never returns [`RunExit::Gated`]: a gated node's time moves on to `h`. A
+    /// breakpoint, watchpoint or stop ends the machine's run, with the node at its time.
+    fn run_to(&mut self, h: Time) -> RunExit;
 }
 
 /// The step-clock node's step count and time ([`StepNode::clock`]): the context's `steps` and `now`.
@@ -575,7 +617,119 @@ pub trait StepNode: Node {
 
 #[cfg(test)]
 mod tests {
-    use super::Breakpoints;
+    use super::{AgentId, AgentInfo, Breakpoints, Node, NodeRun, RunExit};
+    use crate::link::{LinkItem, PortId};
+    use crate::section::SectionDecl;
+    use crate::time::Time;
+    use crate::visit::Visitor;
+    use alloc::vec;
+    use alloc::vec::Vec;
+
+    /// A node beside the step node at its smallest: it raises a level at each 1,000 ticks it reaches, and returns
+    /// there (C1); it keeps what is delivered, with its time.
+    struct Pulse {
+        now: u64,
+        out: Vec<(PortId, LinkItem)>,
+        got: Vec<(u64, PortId, LinkItem)>,
+    }
+
+    impl Node for Pulse {
+        fn agents(&self) -> &[AgentInfo] {
+            &[]
+        }
+        fn run_agent(&mut self, _a: AgentId, _limit: Time) -> RunExit {
+            RunExit::Gated
+        }
+        fn device_phase(&mut self, now: Time) {
+            self.now = now.0;
+        }
+        fn next_due(&self) -> Time {
+            Time((self.now / 1000 + 1) * 1000)
+        }
+        fn sections(&self) -> &[SectionDecl] {
+            &[]
+        }
+        fn visit_section(&mut self, _index: usize, _v: &mut dyn Visitor) {}
+        fn take_sends(&mut self, out: &mut Vec<(PortId, LinkItem)>) {
+            out.append(&mut self.out);
+        }
+        fn deliver(&mut self, port: PortId, item: LinkItem) {
+            self.got.push((self.now, port, item));
+        }
+    }
+
+    impl NodeRun for Pulse {
+        fn now(&self) -> Time {
+            Time(self.now)
+        }
+        fn run_to(&mut self, h: Time) -> RunExit {
+            let due = self.next_due();
+            if due < h {
+                self.device_phase(due);
+                self.out.push((PortId(0), LinkItem::Level(true)));
+                RunExit::Yield
+            } else {
+                self.now = h.0;
+                RunExit::Limit
+            }
+        }
+    }
+
+    /// A node with no ports sends nothing and ignores a delivery (the defaults).
+    struct Silent;
+
+    impl Node for Silent {
+        fn agents(&self) -> &[AgentInfo] {
+            &[]
+        }
+        fn run_agent(&mut self, _a: AgentId, _limit: Time) -> RunExit {
+            RunExit::Gated
+        }
+        fn device_phase(&mut self, _now: Time) {}
+        fn next_due(&self) -> Time {
+            Time::NEVER
+        }
+        fn sections(&self) -> &[SectionDecl] {
+            &[]
+        }
+        fn visit_section(&mut self, _index: usize, _v: &mut dyn Visitor) {}
+    }
+
+    /// The run node returns at each send with its time the send's, reaches the horizon otherwise, and takes a delivery
+    /// at its time; the machine drives it through `dyn NodeRun`. A node without ports sends nothing.
+    #[test]
+    fn a_run_node_returns_at_its_sends_and_takes_deliveries_at_its_time() {
+        let mut p = Pulse {
+            now: 0,
+            out: Vec::new(),
+            got: Vec::new(),
+        };
+        let n: &mut dyn NodeRun = &mut p;
+        let mut sent = Vec::new();
+        let mut stamps = Vec::new();
+        while n.now() < Time(2_500) {
+            let exit = n.run_to(Time(2_500));
+            let before = sent.len();
+            n.take_sends(&mut sent);
+            stamps.extend(core::iter::repeat_n(n.now(), sent.len() - before));
+            assert_eq!(
+                exit == RunExit::Yield,
+                sent.len() > before,
+                "a return at each send, and only there"
+            );
+        }
+        assert_eq!(n.now(), Time(2_500));
+        assert_eq!(stamps, [Time(1_000), Time(2_000)]);
+        assert_eq!(sent, [(PortId(0), LinkItem::Level(true)); 2]);
+        n.deliver(PortId(1), LinkItem::Word(7));
+        assert_eq!(p.got, [(2_500, PortId(1), LinkItem::Word(7))]);
+
+        let mut q = Silent;
+        let mut none = vec![(PortId(9), LinkItem::Level(false))];
+        q.take_sends(&mut none);
+        q.deliver(PortId(0), LinkItem::char(0x55, 23_400));
+        assert_eq!(none.len(), 1, "nothing added");
+    }
 
     /// A breakpoint stops once, its instruction runs on the next look, and it stops again after that; a full set
     /// refuses a new address but not one it holds; removing the one just reported forgets it.

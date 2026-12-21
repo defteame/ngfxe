@@ -7,8 +7,10 @@ The emulation framework's shared types, which nearly every emulator crate depend
 ([the chip-names rule](../../../../../docs/architecture/overview.md#chip-names-rule)).
 
 - `time` (`TimeBase`, `ClockDomain`), `sched` (`EventQueue`), `effects` and `ctx` (`Effects`, `Ctx`), `access`, `net`.
-- `node`: `Node`, `StepNode`, `Processor`, `RunOn`, `Timed`, `DmaEngine`, `DebugPort`; `crossing` (`StepCrossing`):
-  what a core's run asks its bus at a step.
+- `node`: `Node`, `StepNode`, `NodeRun`, `Processor`, `RunOn`, `Timed`, `DmaEngine`, `DebugPort`; `crossing`
+  (`StepCrossing`): what a core's run asks its bus at a step.
+- `link`: a node's link port (`PortId`), what crosses a link to another node (`LinkItem`), and the board's links as the
+  machine runs them (`Links`); the link kinds are `ngfxe-links`'.
 - `visit`: the state visit (`Visit`, `Visitor`), which `ngfxe-emu-state` re-exports with its derive.
 - `section`: a model's `Leaf` and the names a node composes from them (`Sections`).
 - `surface` (`PhoneIo`: a node's part of the user's surface) and `inspect` (`Inspect`: its debugging views).
