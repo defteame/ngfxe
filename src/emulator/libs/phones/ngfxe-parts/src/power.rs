@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! Battery packs and a current gauge.
+//! Battery packs, a current gauge and a memory card interface.
 
-use ngfxe_desc::{BatteryPack, CurrentGaugePart, Ev, Fact, ModelKey};
+use ngfxe_desc::{BatteryPack, CurrentGaugePart, Ev, Fact, MmcInterfacePart, ModelKey};
+
+/// Lester, the 2.85 V card supply and level shifter. The two enables are the board's.
+pub static LP3928_4341761: MmcInterfacePart = MmcInterfacePart {
+    name: "LP3928TLX-1828",
+    nokia_code: Fact::c(4_341_761, wd2_rohs!("N470")),
+};
 
 /// The internal resistance the battery scenario assumes for a pack (\[S\]: nothing measures it).
 const R_INT_150: Fact<u32> = Fact::s(150, "survey:boards (the scenario needs it and nothing measures it)");

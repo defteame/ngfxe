@@ -206,6 +206,29 @@ mod tests {
     }
 
     #[test]
+    fn the_card_interface_is_fitted_on_the_four_die_board_only() {
+        let point = |n: &Node| {
+            n.parts.iter().flat_map(|p| p.attach).find_map(|a| match a {
+                Attach::Wd2(Wd2Point::MmcLp3928 { en1, en2 }) => Some((en1.value(), en2.value())),
+                _ => None,
+            })
+        };
+        assert_eq!(
+            point(&nhl10::NODE),
+            Some((Some(Wd2Pin::genio(12)), Some(Wd2Pin::genio(15))))
+        );
+        assert_eq!(point(&rh51::NODE), None);
+        // The converter is part of the board. The removable card is still the slot's alone.
+        assert_eq!(media::of(&nhl10::NODE).map(|m| m.name).collect::<Vec<_>>(), ["nor"]);
+        assert!(matches!(
+            nhl10::MMC.kind,
+            MediaKind::Card {
+                at: Attach::Wd2(Wd2Point::Mmc)
+            }
+        ));
+    }
+
+    #[test]
     fn the_four_die_board_has_its_own_rate_and_rocker() {
         use ngfxe_desc::{ClockRole, KeyWire};
         let b = &nhl10::NHL10_8414;

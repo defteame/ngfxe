@@ -128,6 +128,17 @@ static I015: Part = Part {
     ev: Ev::c(ROHS),
 };
 
+/// NHL-10 schematic 4.0 sheet 3, N470. EN1 (A4) is GenIO 12, EN2 (A2) is GenIO 15 and LatchClk (C2) is grounded.
+static N470: Part = Part {
+    refdes: Fact::c("N470", PARTS),
+    fit: Fitment::One(PartRef::MmcInterface(&ngfxe_parts::power::LP3928_4341761)),
+    attach: &[Attach::Wd2(Wd2Point::MmcLp3928 {
+        en1: Fact::c(Wd2Pin::genio(12), "doc:nhl10/Schematics_4.0 p. 3 (N470 A4)"),
+        en2: Fact::c(Wd2Pin::genio(15), "doc:nhl10/Schematics_4.0 p. 3 (N470 A2)"),
+    })],
+    ev: Ev::c(ROHS),
+};
+
 static N430: Part = Part {
     refdes: Fact::c("N430", PARTS),
     fit: Fitment::One(PartRef::Bluetooth(&wireless::LRB5_0700101)),
@@ -169,13 +180,13 @@ pub static NODE: Node = Node {
     silicon: &wd2::UPP_WD2_V3_2E,
     companions: &[power::D190],
     parts: &[
-        &D314, &D316, &D315, &D317, &D312, &N601, &N380, &I005, &I015, &N430, &V370,
+        &D314, &D316, &D315, &D317, &D312, &N601, &N380, &I005, &I015, &N430, &V370, &N470,
     ],
     links: &power::NETS,
     lights: &power::LIGHTS,
 };
 
-/// The full-size MMC socket. The voltage converter's enable lines are not modelled yet.
+/// The full-size MMC socket X472 behind N470. Its removable card is supplied separately.
 pub static MMC: MediaSlot = MediaSlot {
     name: "mmc",
     node: &NODE,

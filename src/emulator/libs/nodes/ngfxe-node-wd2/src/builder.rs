@@ -431,6 +431,38 @@ pub(crate) fn bluetooth_cbus(n: &ResolvedNode, uem: &Uem, gauge: Option<&Zocus>)
     Ok(found)
 }
 
+/// An LP3928 with separate GenIO enables where the board fits one. Otherwise the socket's supply stays on GPIO 1.
+pub(crate) fn card_interface(n: &ResolvedNode) -> Result<Option<crate::card::Lp3928>, NodeRefusal> {
+    let mut found = None;
+    for part in n.node.parts.iter().copied() {
+        for a in part.attach {
+            let Attach::Wd2(Wd2Point::MmcLp3928 { en1, en2 }) = a else {
+                continue;
+            };
+            if found.is_some() {
+                return Err(err("two interfaces attach to the MMC port"));
+            }
+            if !matches!(part.fit.default_part(), Some(PartRef::MmcInterface(_))) {
+                return Err(err("the card's enable lines need a fitted MMC interface"));
+            }
+            let en1 = need(en1, "the MMC interface's EN1 pin")?;
+            let en2 = need(en2, "the MMC interface's EN2 pin")?;
+            if en1 == en2
+                || [en1, en2]
+                    .iter()
+                    .any(|p| p.bank != Wd2Bank::Genio || usize::from(p.line) >= ngfxe_ip_upp::pup::PINS)
+            {
+                return Err(err("the MMC interface's enables need two distinct GenIO pins"));
+            }
+            found = Some(crate::card::Lp3928 {
+                en1: u32::from(en1.line),
+                en2: u32::from(en2.line),
+            });
+        }
+    }
+    Ok(found)
+}
+
 /// The power-up loop tests' wiring (the UPP's `ngfxe_ip_upp::stwire`) from the die's connection-test lines, the node's
 /// nets to its UEME, the UEME's loops and the backup cell's status bits, as TIKU's node makes it. `None` where the board
 /// has no net; refused where two nets carry one MBUS line.
@@ -920,7 +952,11 @@ impl Wd2Builder {
         // a memory card, where the session lays one (crate::card)
         if let Some(b) = media.take(crate::MMC_SLOT) {
             let image = ngfxe_card::Image::open(&b).map_err(|e| err(format!("the memory card: {e}")))?;
-            d.slot = Some(crate::card::CardSlot::new(image, TIME_BASE.step_hz()));
+            d.slot = Some(crate::card::CardSlot::new(
+                image,
+                TIME_BASE.step_hz(),
+                card_interface(node)?,
+            ));
         }
         let sdram_store = stores.add_zeroed("sdram", facts.sdram.bytes as usize);
         let sram_span = BLOCKS

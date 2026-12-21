@@ -408,6 +408,28 @@ mod tests {
         assert!(select(Box::leak(Box::new([module(5), module(6)]))).is_err());
     }
 
+    /// Only a fitted interface with two different GenIO pins selects separate MMC enables.
+    #[test]
+    fn the_mmc_interface_names_two_pins() {
+        use ngfxe_desc::soc::wd2::Wd2Pin;
+        use ngfxe_parts::power;
+        let at = |en1, en2| Box::leak(Box::new([Attach::Wd2(Wd2Point::MmcLp3928 { en1, en2 })]));
+        let pin = |p| Fact::c(p, "ngfxe:a test's enable");
+        let chip = PartRef::MmcInterface(&power::LP3928_4341761);
+        let en1 = pin(Wd2Pin::genio(0));
+        let en2 = pin(Wd2Pin::genio(1));
+        let slot = |parts| crate::builder::card_interface(&board(parts));
+        let one = |fit, e2| slot(Box::leak(Box::new([part("N470", fit, at(en1, e2))])));
+        assert_eq!(slot(&[]).unwrap(), None);
+        assert_eq!(one(chip, en2).unwrap(), Some(crate::card::Lp3928 { en1: 0, en2: 1 }));
+        for bad in [en1, pin(Wd2Pin::gpio(1)), pin(Wd2Pin::genio(48)), Fact::Unknown("test")] {
+            assert!(one(chip, bad).is_err());
+        }
+        assert!(one(PartRef::Mem(&nor::NOR_4347287), en2).is_err());
+        let fitted = part("N470", chip, at(en1, en2));
+        assert!(slot(Box::leak(Box::new([fitted, fitted]))).is_err());
+    }
+
     /// The display port's panel is the module the board fits there, by its display model, its glass the controller's
     /// cells the part's record names; refused in words where none attaches, two do, the part is no display module, or
     /// the glass shows a part of the cells alone.

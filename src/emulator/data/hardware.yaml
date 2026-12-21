@@ -900,6 +900,8 @@ items:
     status: "part-model"
     model: null
     lands_in: "ngfxe-part-mem::mmc over the MediaStore (design:media, design:factory-inputs; survey:tiku-wd2)"
+    code:
+      - "ngfxe-parts::power::LP3928_4341761"
   - id: "minisd"
     status: "part-model"
     model: null

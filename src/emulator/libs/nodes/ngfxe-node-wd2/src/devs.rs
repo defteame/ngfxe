@@ -472,6 +472,9 @@ impl Devs {
         match value {
             Some(v) => {
                 self.pup.write_with(a, v, fx, &mut b);
+                if self.slot.as_ref().is_some_and(|s| s.interface.is_some()) {
+                    self.card_supply();
+                }
                 0
             }
             None => self.pup.read_with(a, fx, &mut b),

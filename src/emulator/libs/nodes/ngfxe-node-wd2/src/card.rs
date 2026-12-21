@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The memory card in the slot: the card (`ngfxe_part_mem::mmc`) on the port's sequencer (`ngfxe_ip_wd2::mmc::run`), its
-//! supply's line, its blocks through the DMA and the port's three interrupt sources, as TIKU's node has them.
+//! supply lines, its blocks through the DMA and the port's three interrupt sources, as TIKU's node has them.
 //!
 //! Nothing of the card is built with the slot empty: the port is then the latches of `ngfxe_ip_wd2::mmc`, and the machine,
 //! its sections and its media are those of a node with no slot. The session lays a card in the slot [`crate::MMC_SLOT`];
@@ -27,6 +27,7 @@ use alloc::boxed::Box;
 use ngfxe_card::Image;
 use ngfxe_emu_bus::{Bus, DeviceSet, Fidelity, Rung};
 use ngfxe_emu_core::{Access, AccessAttrs, AccessCtx, Effects, Origin, Time, Width};
+use ngfxe_ip_upp::pup::Pup;
 use ngfxe_ip_wd2::mmc::run::{
     CardBus, NO_INDEX, Response, Run, STATUS_COMMAND_RUNS, STATUS_DATA_RUNS, STATUS_WORD, Wants,
 };
@@ -51,26 +52,49 @@ const DEBT: &[Fidelity] = &[
     },
 ];
 
+/// An LP3928 whose latch clock is grounded. The regulator is on with either enable high. With EN1 alone high
+/// the card's return path is direct. EN2 alone disables the shifter, both high latch the return path on rising
+/// edges \[R: TI LP3928 SNVS189A p. 12\]. No such edge can arrive here \[D\]. The port gets no answer outside
+/// direct mode, including when an enable is not driven \[S\].
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Lp3928 {
+    pub(crate) en1: u32,
+    pub(crate) en2: u32,
+}
+
+impl Lp3928 {
+    fn powered(self, pins: &Pup) -> bool {
+        pins.driven(self.en1) == Some(true) || pins.driven(self.en2) == Some(true)
+    }
+
+    fn direct(self, pins: &Pup) -> bool {
+        pins.driven(self.en1) == Some(true) && pins.driven(self.en2) == Some(false)
+    }
+}
+
 /// A card in the slot.
 pub struct CardSlot {
     /// The port at work.
     pub run: Run,
     /// The card.
     pub card: MmcCard,
+    /// Board wiring. Both pin levels are already in the PUP's state.
+    pub(crate) interface: Option<Lp3928>,
 }
 
 impl CardSlot {
     /// `card` in the slot of a node of `tick_hz` ticks a second, its supply off.
-    pub(crate) fn new(card: Image, tick_hz: u64) -> Box<CardSlot> {
+    pub(crate) fn new(card: Image, tick_hz: u64, interface: Option<Lp3928>) -> Box<CardSlot> {
         Box::new(CardSlot {
             run: Run::new(tick_hz),
             card: MmcCard::new(card),
+            interface,
         })
     }
 }
 
-/// The card as the port's bus has it.
-struct OnBus<'a>(&'a mut MmcCard);
+/// The card as the port's bus has it, disconnected while its level shifter cannot return a reply.
+struct OnBus<'a>(Option<&'a mut MmcCard>);
 
 impl CardBus for OnBus<'_> {
     fn command(&mut self, index: u8, argument: u32) -> Option<Response> {
@@ -79,7 +103,7 @@ impl CardBus for OnBus<'_> {
             count: 1,
             index,
         };
-        Some(match self.0.command(index, argument)? {
+        Some(match self.0.as_deref_mut()?.command(index, argument)? {
             Answer::Status(s) => one(s, u32::from(index)),
             Answer::Conditions(c) => one(c, NO_INDEX),
             Answer::Register(words) => Response {
@@ -91,7 +115,7 @@ impl CardBus for OnBus<'_> {
     }
 
     fn read(&mut self, out: &mut [u8]) -> bool {
-        match self.0.read_block() {
+        match self.0.as_deref_mut().and_then(MmcCard::read_block) {
             Some(b) if out.len() == b.len() => {
                 out.copy_from_slice(&b);
                 true
@@ -101,7 +125,7 @@ impl CardBus for OnBus<'_> {
     }
 
     fn write(&mut self, block: &[u8]) -> bool {
-        self.0.write_block(block)
+        self.0.as_deref_mut().is_some_and(|card| card.write_block(block))
     }
 }
 
@@ -145,10 +169,14 @@ impl Devs {
         lines(&self.mmc, fx);
     }
 
-    /// After a write to the GPIO bank: the card's supply as its line leaves it.
+    /// The card's supply at reset and after an output changes.
     pub(crate) fn card_supply(&mut self) {
         if let Some(s) = self.slot.as_deref_mut() {
-            s.card.supply(self.gpio.driven(wiring::MMC_SUPPLY_LINE) == Some(true));
+            let on = match s.interface {
+                Some(lp) => lp.powered(&self.pup),
+                None => self.gpio.driven(wiring::MMC_SUPPLY_LINE) == Some(true),
+            };
+            s.card.supply(on);
         }
     }
 }
@@ -178,7 +206,9 @@ impl Fab {
         if s.run.due() > now {
             return;
         }
-        s.run.tick(&mut d.mmc, &mut OnBus(&mut s.card), now, &mut self.cx.fx);
+        let connected = s.interface.is_none_or(|lp| lp.direct(&d.pup));
+        let mut bus = OnBus(connected.then_some(&mut s.card));
+        s.run.tick(&mut d.mmc, &mut bus, now, &mut self.cx.fx);
         lines(&d.mmc, &mut self.cx.fx);
         self.drain();
         self.card_moves();

@@ -120,10 +120,21 @@ fn start(id: &str, pll: u32, release: u64) -> Assembled {
 }
 
 fn on_board(id: &str, program: Program, code_bank: usize, release: u64) -> Assembled {
+    on_media(id, program, code_bank, release, None)
+}
+
+fn on_media(id: &str, program: Program, code_bank: usize, release: u64, card: Option<ngfxe_card::Image>) -> Assembled {
     let resolved = ngfxe_catalogue::resolve(&FirmwareIdentity::default(), Some(id)).unwrap();
     let node = ResolvedNode::of(resolved.board, resolved.board.step_node.id).unwrap();
     let facts = board_facts(&node).unwrap();
-    let mut req = Request::new(resolved, program.lay(&facts, code_bank), LaidImage::default());
+    let mut media = program.lay(&facts, code_bank);
+    if let Some(card) = card {
+        media.media.push(ngfxe_emu_core::build::LaidMedium {
+            slot: ngfxe_node_wd2::MMC_SLOT,
+            bytes: card.to_file().into_boxed_slice(),
+        });
+    }
+    let mut req = Request::new(resolved, media, LaidImage::default());
     req.power_hold = Some(release);
     req.world.cell = None;
     let ngfxe_assembly::NodeKnobs::Wd2(k) = &mut req.knobs else {
@@ -265,6 +276,49 @@ fn two_guest_seconds_of_synthetic_power_hold() {
         assert!(!board(&a).fab().devs().uem.power_key_down, "{id}: released");
         run(&mut a, AT + 1);
         assert!(!board(&a).fab().devs().uem.power_key_down, "{id}: stays up");
+    }
+}
+
+/// The card itself can be powered even when no answer reaches the port. Drive all combinations of GPIO 1
+/// and GenIO 12 and 15 over the MCU bus. Send CMD1 through the host, then check power at the card itself.
+#[test]
+fn the_card_supply_and_return_path_follow_the_board() {
+    const PUP: u32 = 0x0C15_0200;
+    const GPIO: u32 = 0x0C12_0C00;
+    const MMC: u32 = 0x0C12_0600;
+    for (id, separate) in [("rh51-r1", false), ("nhl10-8414", true)] {
+        for gpio in [false, true] {
+            for (en1, en2) in [(false, false), (false, true), (true, false), (true, true)] {
+                let mut p = Program::default();
+                p.write(GPIO + 0x14, !2); // GPIO 1 output
+                p.write(GPIO + if gpio { 12 } else { 16 }, 2);
+                p.write_half(PUP + 0x0E, (1 << 12) | (1 << 15)); // GenIO 12 and 15 outputs
+                p.write_half(PUP + if en1 { 2 } else { 4 }, 1 << 12);
+                p.write_half(PUP + if en2 { 2 } else { 4 }, 1 << 15);
+                p.write(MMC + 0x1C, 1);
+                p.write(MMC + 0x20, 0x8001_8000);
+                p.write(MMC + 4, 9); // start, operating conditions
+                p.0.push(0xEAFF_FFFE);
+                let card = ngfxe_card::Image::blank(ngfxe_card::SECTORS_32_MB).unwrap();
+                let mut a = on_media(id, p, 0, RELEASE, Some(card));
+                run(&mut a, 32_000);
+                let AnyNode::Wd2(n) = a.machine.step_node_mut() else {
+                    panic!("WD2")
+                };
+                let d = &mut n.fab_mut().d;
+                assert_eq!(d.gpio.driven(1), Some(gpio));
+                assert_eq!((d.pup.driven(12), d.pup.driven(15)), (Some(en1), Some(en2)));
+                let slot = d.slot.as_deref_mut().expect("a card in the slot");
+                let answered = if separate { en1 && !en2 } else { gpio };
+                let powered = if separate { en1 || en2 } else { gpio };
+                let case = format!("{id}, GPIO1={gpio}, EN1={en1}, EN2={en2}");
+                assert_eq!(slot.run.n_commands, 1, "{case}");
+                assert_eq!(slot.run.n_timeouts, u64::from(!answered), "{case}");
+                assert_eq!(slot.card.n_commands, u64::from(!separate || answered), "{case}");
+                let _ = slot.card.command(0, 0);
+                assert_eq!(slot.card.command(1, 0x8001_8000).is_some(), powered, "{case}");
+            }
+        }
     }
 }
 
