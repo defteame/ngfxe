@@ -8,7 +8,8 @@
 //! mode), the power key pressed as the factory's procedure presses it, the microphone hearing [`tones`] (as
 //! `--mic FILE.wav`). S60's two questions at its first start (the time, the date) answered with OK, then from the idle
 //! screen: Menu, Extras (the seventh row's first), Recorder (Extras' fourth), Record; after [`RECORD`], Stop; then Play,
-//! the recorder's first button. The trial holds:
+//! the recorder's first button. Each key waits for the screen it is meant for, never for a count of steps: a view S60
+//! has not drawn whole drops keys. The trial holds:
 //!
 //! - no stop: no reset of the chip, no power-off, nothing the machine's models do not answer;
 //! - the DSP read the microphone's words while the recorder recorded;
@@ -45,34 +46,35 @@ const TONE_HZ: f64 = 800.0;
 const TONE_LEVEL: f64 = 12_000.0;
 /// How long the playback is listened to: 4 guest seconds.
 const TALK: u64 = 4 * SECOND;
-/// S60's first question, the time, stands by then \[C:run: the first build's die, its OK there answered\].
-const TIME_ASKED: u64 = 700_000_000;
-/// From the first OK to the second question's OK, the date \[C:run: "Date: 01/01/2004" stands from about 745 M\].
-const DATE_AFTER: u64 = 100_000_000;
-/// From the second OK to the idle screen, and a little more \[C:run: the idle screen from about 820 M\].
-const IDLE_AFTER: u64 = 40_000_000;
-/// To the recorder from the idle screen: Menu, Extras (six rows down from Messaging), Recorder (one down from Notes).
-const TO_RECORDER: &[(&str, u64)] = &[
-    ("menu", VIEW),
-    ("down", KEY),
-    ("down", KEY),
-    ("down", KEY),
-    ("down", KEY),
-    ("down", KEY),
-    ("down", KEY),
-    ("select", VIEW),
-    ("down", KEY),
-    ("select", VIEW),
-];
-/// A menu's key in the recorder's walk: the steps after it.
-const KEY: u64 = 8_000_000;
-/// A key that opens another view: the steps after it \[C:run: the main menu stands 1.2 s after its key, the recorder
-/// 14 M steps after its\].
-const VIEW: u64 = 40_000_000;
+/// Steps between the walk's looks at the screen while it waits for one.
+const LOOK: u64 = 1_000_000;
+/// How long a screen stands unchanged before the walk takes it as drawn.
+const STILL: u64 = SECOND / 2;
+/// How long the recorder's view stands unchanged before the walk takes the recording as stopped: while it records, the
+/// view's clock moves every second.
+const STOPPED_STILL: u64 = 2 * SECOND;
+/// How long the walk waits for S60's first question from the start \[C:run: it stands by 580 M steps\].
+const ASKED_BY: u64 = 60 * SECOND;
+/// How long the walk waits for a key's answer on the screen.
+const DRAWN_BY: u64 = 10 * SECOND;
+/// The screens the walk waits for, each as the RGB888 SHA-256 of the session's frame \[C:run: the first build's die
+/// under the WD2 node's behaviour 31\]. S60's first question: "Time:", 09:00 am.
+const TIME_ASKED: &str = "cc96ec3c57307816627d87eac9f24636d46a5e54b3eef59a64ef816c91dbe035";
+/// Its second: "Date:", 01/01/2004.
+const DATE_ASKED: &str = "64dbb004a951ff0b8cc0c51674e50e59e5eccadb3f579c76e0a9bcf7a4070f19";
+/// The idle screen: the wallpaper, the clock at 9:00, Th 01/01/2004.
+const IDLE: &str = "cc0ed1240a86aae3a95b50a1e072ee84bb75cfef81987e3e59c8110a98bb16ab";
+/// The main menu drawn whole, Messaging chosen. It stands 39 M to 76 M steps after Menu's key, and a key before it is
+/// lost \[C:run: two of six downs lost where the walk gave the menu 40 M steps\].
+const MENU: &str = "a68b6fda9c5fe5cc77ce562de270c4a721506c6802d98861e51d61fa4ab0f616";
+/// Extras (the main menu's seventh row's first, six rows down from Messaging), Notes chosen.
+const EXTRAS: &str = "94beb6fae62e556bf041c7928ff30d63d97d3666104a50ed113caf2553a5c5b7";
+/// The voice recorder (Extras' fourth, one row down from Notes), no clip yet, Record chosen.
+const RECORDER: &str = "b4d4bf8dc18b8b2e817df6cb76255e2583d19c4ffd57eb45c065954db33c292b";
+/// The main menu's rows from Messaging down to Extras.
+const TO_EXTRAS: usize = 6;
 /// How long the recorder records.
 const RECORD: u64 = 5 * SECOND;
-/// From Stop to Play: the recorder's view again, its Play button chosen.
-const SAVED_AFTER: u64 = 3 * SECOND;
 /// The tone's strength in a 10 ms block of the playback for the block to carry it \[S\]: the recording plays back at
 /// about 5,600 \[C:run: 4.0421.4\]; nothing else in the earpiece holds the tone while the microphone's path is off, and
 /// the recorder plays nothing while it records.
@@ -156,12 +158,50 @@ impl Phone {
         self.run_to(to)
     }
 
-    /// Presses the keys of `walk` in turn, each with the steps run after it.
-    fn walk(&mut self, walk: &[(&str, u64)]) -> Result<(), Failed> {
-        for &(key, after) in walk {
-            self.press(key, after)?;
+    /// Presses `name` `times` times, each time waiting for the screen to answer it.
+    fn moves(&mut self, name: &str, times: usize, what: &str) -> Result<(), Failed> {
+        for _ in 0..times {
+            let was = self.screen();
+            self.press(name, 0)?;
+            self.until(what, DRAWN_BY, |now, still| now != was && still >= STILL)?;
         }
         Ok(())
+    }
+
+    /// Runs until the screen is `pin` and has stood [`STILL`] steps, for at most `within` steps from now.
+    fn until_screen(&mut self, what: &str, pin: &str, within: u64) -> Result<(), Failed> {
+        self.until(what, within, |now, still| now == pin && still >= STILL)
+    }
+
+    /// Runs [`LOOK`] steps at a time until `drawn` holds for the screen and the steps it has stood unchanged, for at
+    /// most `within` steps from now: `what` names the screen awaited.
+    fn until(&mut self, what: &str, within: u64, drawn: impl Fn(&str, u64) -> bool) -> Result<(), Failed> {
+        let by = self.f.s.steps() + within;
+        let (mut seen, mut since) = (self.screen(), self.f.s.steps());
+        loop {
+            let now = self.screen();
+            if now != seen {
+                (seen, since) = (now, self.f.s.steps());
+            }
+            if drawn(&seen, self.f.s.steps() - since) {
+                return Ok(());
+            }
+            if self.f.s.steps() >= by {
+                return Err(fail(format!(
+                    "by step {by} the screen is not {what}: its sha256 is {seen}"
+                )));
+            }
+            self.run_to((self.f.s.steps() + LOOK).min(by))?;
+        }
+    }
+
+    /// The screen: the RGB888 SHA-256 of the session's frame.
+    fn screen(&self) -> String {
+        self.f
+            .s
+            .frames()
+            .first()
+            .map_or_else(String::new, |f| sha256_hex(f.rgb).to_string())
     }
 
     /// The microphone's words the DSP has read so far.
@@ -222,15 +262,29 @@ fn voice_recorder(c: &mut Checks) -> Result<(), Failed> {
     )?;
     let t0 = std::time::Instant::now();
     let mut p = Phone::open_hearing("voice recorder", die, tones())?;
-    p.run_to(TIME_ASKED)?;
-    p.press("lsk", DATE_AFTER)?;
-    p.press("lsk", IDLE_AFTER)?;
-    p.walk(TO_RECORDER)?;
+    p.until_screen("S60's first question, the time", TIME_ASKED, ASKED_BY)?;
+    p.press("lsk", 0)?;
+    p.until_screen("its second, the date", DATE_ASKED, DRAWN_BY)?;
+    p.press("lsk", 0)?;
+    p.until_screen("the idle screen", IDLE, DRAWN_BY)?;
+    p.press("menu", 0)?;
+    p.until_screen("the main menu", MENU, DRAWN_BY)?;
+    p.moves("down", TO_EXTRAS, "the main menu's next row")?;
+    p.press("select", 0)?;
+    p.until_screen("Extras", EXTRAS, DRAWN_BY)?;
+    p.moves("down", 1, "Extras' next row")?;
+    p.press("select", 0)?;
+    p.until_screen("the voice recorder", RECORDER, DRAWN_BY)?;
     let before = p.mic_read();
     p.press("select", RECORD)?;
     let recorded = p.mic_read() - before;
     let record_end = p.f.s.steps();
-    p.press("rsk", SAVED_AFTER)?;
+    let recording = p.screen();
+    // Stop; then Play, the first button of the recorder's view once it stands
+    p.press("rsk", 0)?;
+    p.until("the recorder stopped", DRAWN_BY, |now, still| {
+        now != recording && still >= STOPPED_STILL
+    })?;
     p.press("select", 0)?;
     let from = p.f.s.steps() + SECOND / 2;
     p.run_to(from + TALK)?;
