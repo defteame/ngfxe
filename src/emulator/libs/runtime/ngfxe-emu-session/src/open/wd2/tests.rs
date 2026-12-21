@@ -295,6 +295,16 @@ fn a_run_lays_a_core_and_its_variant_in_the_boot_slot_and_refuses_in_words() {
 /// A session on `die` on the family's first board: the memory card `card` in its slot where given, and `restore` its
 /// `--snapshot-in` (`start.snap`) where given.
 fn session_on(die: &[u8], card: Option<&[u8]>, restore: Option<&[u8]>) -> Result<crate::Session, OpenError> {
+    session_with(die, card, restore, None)
+}
+
+/// With `app` set, open as the app does, including any explicit settings.
+fn session_with(
+    die: &[u8],
+    card: Option<&[u8]>,
+    restore: Option<&[u8]>,
+    app: Option<&[(&str, bool)]>,
+) -> Result<crate::Session, OpenError> {
     use ngfxe_emu_proto::common::{HostPath, MediaSlot};
     use ngfxe_emu_proto::options::{ImageSource, SessionOptions};
     let mut o = SessionOptions::default();
@@ -313,7 +323,56 @@ fn session_on(die: &[u8], card: Option<&[u8]>, restore: Option<&[u8]>) -> Result
         o.snapshots.restore = Some(HostPath(String::from("start.snap")));
         inputs.restore = Some(Ok(s.to_vec()));
     }
-    crate::Session::open(o, inputs)
+    if let Some(settings) = app {
+        inputs.speed = settings.iter().map(|&(k, v)| (String::from(k), v)).collect();
+        crate::Session::open_app(o, inputs)
+    } else {
+        crate::Session::open(o, inputs)
+    }
+}
+
+#[test]
+fn the_app_selects_its_speed_switches_on_the_phone_and_respects_overrides() {
+    use ngfxe_emu_proto::api::{Command, Event};
+
+    let (c, v) = pair(0x7D16);
+    let parts = named("core.c1", &c.file, Some(("v.26", &v.file)), Some(first_board().id)).unwrap();
+    let die = &parts.media.media[0].bytes;
+    let mut ordinary = session_on(die, None, None).unwrap_or_else(|e| panic!("{:?}", e.lines));
+    assert!(ordinary.speed.is_empty());
+    let mut app = session_with(die, None, None, Some(&[])).unwrap_or_else(|e| panic!("{:?}", e.lines));
+    let expected: Vec<_> = ["quiet-source", "mcu-batch", "dsp-sample", "mcu-wait"]
+        .into_iter()
+        .map(|s| (String::from(s), true))
+        .collect();
+    assert_eq!(app.speed, expected);
+    let run = |session: &mut crate::Session| {
+        let _ = session.run(crate::GuestDuration::Steps(1_000));
+        session.command(Command::SaveSnapshot);
+        let mut events = Vec::new();
+        session.drain_events(&mut events);
+        events
+            .into_iter()
+            .find_map(|e| match e {
+                Event::Snapshot(t) => Some(t.bytes),
+                _ => None,
+            })
+            .expect("a snapshot")
+    };
+    let saved = run(&mut ordinary);
+    assert_eq!(run(&mut app), saved);
+    let mut restored = session_with(die, None, Some(&saved), Some(&[("mcu-batch", false)]))
+        .unwrap_or_else(|e| panic!("{:?}", e.lines));
+    let check = |s: &crate::Session| {
+        assert_eq!(s.speed.len(), expected.len());
+        for (name, _) in &expected {
+            assert!(s.speed.iter().any(|(k, on)| k == name && *on == (name != "mcu-batch")));
+        }
+    };
+    check(&restored);
+    restored.command(Command::LoadSnapshot(saved));
+    check(&restored);
+    assert_eq!(run(&mut restored), run(&mut ordinary));
 }
 
 /// The session's lines since its last drain.

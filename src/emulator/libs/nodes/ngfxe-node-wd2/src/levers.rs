@@ -13,7 +13,7 @@ pub const DSP_SAMPLE: &str = "dsp-sample";
 /// Advance a verified read-only polling pass in an MCU batch with quiet SOURCE reads and DSP input reuse.
 pub const MCU_WAIT: &str = "mcu-wait";
 
-/// The names accepted through the phone's speed controls. All are off by default.
+/// The app enables these switches unless explicitly overridden. The node starts with them off.
 pub const ALL: [&str; 4] = [QUIET_SOURCE, MCU_BATCH, DSP_SAMPLE, MCU_WAIT];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

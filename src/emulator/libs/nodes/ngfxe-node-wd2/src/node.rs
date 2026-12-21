@@ -911,7 +911,10 @@ const MIC: &str = "mic";
 /// holder ([`crate::sim`]); the FBUS cable's host port, ACCIF's UART ([`crate::FBUS_PORT`]); the trace window's line in
 /// the report at the build.
 impl PhoneIo for Wd2Node {
-    // The switches offered by speed_switches are on as built. These comparisons are opt-in.
+    fn app_speed_switches(&self) -> &'static [&'static str] {
+        &crate::levers::ALL
+    }
+
     fn set_speed(&mut self, name: &str, on: bool) -> bool {
         self.fab.levers.set(name, on)
     }
