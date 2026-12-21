@@ -986,8 +986,12 @@ pub static NPL5_0317: Facts = Facts {
 /// RH-18 (the 1100), MCU 8.11 (in bring-up): its die's id (UPP2M v1.0) and the start value its MCU writes to
 /// `DSP_DMIfCtrlR2` before the DSP's release, 0x197C \[C:run: the die rh18-v0811, DSPMIF's writes logged: 0x0000, then
 /// 0x197C and `DSP_DMIfCtrlR1` 0x0AA9\], as the 2300's 8.11 writes. Its DSP program is of a family no trial models
-/// (`None`). Nothing else read: its torch has no light case yet.
-pub static RH18_0811: Facts = Facts::unmeasured("rh18-v0811", 0x1201, 0x197C);
+/// (`None`). Its DSP's first receive window at step 35,531,664, 16.3 M steps after its release (19,243,035) \[C:run:
+/// `lle_rx`'s pace\]. Nothing else read: its torch has no light case yet.
+pub static RH18_0811: Facts = Facts {
+    search_at: Some(35_531_664),
+    ..Facts::unmeasured("rh18-v0811", 0x1201, 0x197C)
+};
 
 /// RH-19 (the 3100), MCU 06.31 (brought up): its die's UPP generation's id (UPP8M v2.2) and the start value its MCU
 /// writes to `DSP_DMIfCtrlR2` before the DSP's release, 0x187C: bank 7 kept by the MCU, where the 6610i's and the

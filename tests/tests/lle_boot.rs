@@ -70,8 +70,8 @@ struct OwnBoot {
 }
 
 /// The 3100's two builds, each fact read from the build's own DSP code \[C:static: the descent over its die's DSP
-/// image, its port census and its call graph\], and the 8310's, the 2300's and the 1600's, counted in this trial
-/// \[C:run\].
+/// image, its port census and its call graph\], and the 8310's, the 2300's, the 1100's and the 1600's, counted in this
+/// trial \[C:run\].
 const OWN_BOOTS: &[(&str, OwnBoot)] = &[
     // the 8310's 06.20: up to main's first idle no read of the id port, none of SCUAR and no access of TIFPFMSR1/2, and
     // v14 reads no m2d cursor, as on the 3100's 03.10
@@ -89,6 +89,16 @@ const OWN_BOOTS: &[(&str, OwnBoot)] = &[
     // with its tail, as 06.31's does
     (
         "rm4-v0811",
+        OwnBoot {
+            id_reads: 0,
+            scuar: false,
+            tif: (0, 0, 0, 0),
+            m2d_compare: true,
+        },
+    ),
+    // the 1100's 8.11: as the 2300's 8.11
+    (
+        "rh18-v0811",
         OwnBoot {
             id_reads: 0,
             scuar: false,

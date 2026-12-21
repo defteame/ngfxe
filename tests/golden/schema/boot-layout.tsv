@@ -3,7 +3,8 @@
 # layout (ngfxe_emu_state::schema::Schema::layout). First recorded equal, point for point, to the layout of the
 # reference implementation's schema recorder at the same points. Hash-only: counts and hashes, never a firmware byte.
 # Re-record with NGFXE_TRIAL_RECORD. Added builds use ngfxe at the same 16 points. These include the 7250i's
-# 5.41, the 3100's 06.31 and 03.10, the 8310's 06.20, the 1600's 07.02 and, with the tiku trials, the 6230's 05.50.
+# 5.41, the 3100's 06.31 and 03.10, the 8310's 06.20, the 1600's 07.02, the 1100's 08.11 and, with the tiku trials,
+# the 6230's 05.50.
 # Moved since by golden moves, each re-recorded with NGFXE_TRIAL_RECORD and the other sections' rows compared row for
 # row: the `dsp` section's version 6 (2026-09-28: the HLE's MIDI synthesiser is the DSP's own, its state's rows where
 # version 5 had the note scheduler's), version 8 (2026-09-29: the sound after the synthesiser, the audio server's
@@ -226,6 +227,22 @@ rh64-v0702	s-325000000	sections 37 rows 6016 layout 6868ee514670af61
 rh64-v0702	s-350000000	sections 37 rows 6021 layout 6723f92c98aaea9f
 rh64-v0702	s-375000000	sections 37 rows 6021 layout 6723f92c98aaea9f
 rh64-v0702	s-400000000	sections 37 rows 6021 layout 6723f92c98aaea9f
+rh18-v0811	s-25000000	sections 38 rows 6063 layout 8028ba3b87be97a6
+rh18-v0811	s-50000000	sections 38 rows 6068 layout 6b0afe13656be52a
+rh18-v0811	s-75000000	sections 38 rows 6084 layout 730ac07155428e15
+rh18-v0811	s-100000000	sections 38 rows 6082 layout 7887cca05d2b84c1
+rh18-v0811	s-125000000	sections 38 rows 6087 layout ef13f0b5967d90f8
+rh18-v0811	s-150000000	sections 38 rows 6087 layout ef13f0b5967d90f8
+rh18-v0811	s-175000000	sections 38 rows 6082 layout 7887cca05d2b84c1
+rh18-v0811	s-200000000	sections 38 rows 6082 layout 7887cca05d2b84c1
+rh18-v0811	s-225000000	sections 38 rows 6087 layout ef13f0b5967d90f8
+rh18-v0811	s-250000000	sections 38 rows 6087 layout ef13f0b5967d90f8
+rh18-v0811	s-275000000	sections 38 rows 6087 layout ef13f0b5967d90f8
+rh18-v0811	s-300000000	sections 38 rows 6087 layout ef13f0b5967d90f8
+rh18-v0811	s-325000000	sections 38 rows 6092 layout e752660b93627220
+rh18-v0811	s-350000000	sections 38 rows 6092 layout e752660b93627220
+rh18-v0811	s-375000000	sections 38 rows 6092 layout e752660b93627220
+rh18-v0811	s-400000000	sections 38 rows 6092 layout e752660b93627220
 rh12-v0550	s-25000000	sections 107 rows 7434 layout 7a7f38d098a3b591
 rh12-v0550	s-50000000	sections 107 rows 7429 layout 8ab7b4c4fe412444
 rh12-v0550	s-75000000	sections 107 rows 7429 layout 8ab7b4c4fe412444

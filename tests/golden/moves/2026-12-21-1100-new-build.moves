@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# Not a golden move: the 1100 (RH-18) and its build 08.11 are new, in bring-up. A base without them has no board for
+# RH-18, so each of its runs ends at its start ("no board is registered for product RH-18") and every file of the
+# 1100's runs differs, written by the head alone. Its DR4T unit cannot be compared at all (the base's trace is empty),
+# so an A/B whose base lacks the 1100 runs by build list, the builds both sides have. Its goldens are its bring-up
+# shard's and its rows in the trials' tables.
+
+allow boot/rh18-*/**
+allow dsp/rh18-*/**
+allow dr4t/rh18-*/**
+allow scenarios/*/rh18-*/**
+allow scenarios/starts/rh18-*/**

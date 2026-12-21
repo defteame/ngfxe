@@ -14,6 +14,8 @@ nhm7-v0620	tables	switch 11 bounded 8 entries 213 functions 3 entries 21 distinc
 nhm7-v0620	table-reach	insns 82404 bytes 254019 covered 254019 stops 0 [] sha 17514004aade5aa5
 npl5-v0317	tables	switch 30 bounded 26 entries 418 functions 4 entries 53 distinct 32 open-calls 18 open-jumps 0 sha 415181cd5f8c3abd
 npl5-v0317	table-reach	insns 131935 bytes 397990 covered 397990 stops 0 [] sha 456a029436eb91de
+rh18-v0811	tables	switch 15 bounded 12 entries 245 functions 2 entries 12 distinct 16 open-calls 9 open-jumps 0 sha 3385182ecc6b884c
+rh18-v0811	table-reach	insns 89044 bytes 265830 covered 265830 stops 0 [] sha 56959ae338b8e5e2
 rh19-v0310	tables	switch 10 bounded 7 entries 206 functions 3 entries 21 distinct 11 open-calls 5 open-jumps 0 sha d5139d42a1515d47
 rh19-v0310	table-reach	insns 85665 bytes 261414 covered 261414 stops 0 [] sha 7a0798a21c677c8e
 rh19-v0631	tables	switch 10 bounded 7 entries 206 functions 3 entries 21 distinct 11 open-calls 5 open-jumps 0 sha 0b3e13f7df3442d7

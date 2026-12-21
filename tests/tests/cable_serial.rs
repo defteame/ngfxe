@@ -12,9 +12,9 @@
 //!   read, and its product says so);
 //! - all of it a second time.
 //!
-//! A phone with no serial port on its cable checks what it does instead. The 2300 acknowledges 0xD7, as its router
-//! acknowledges a message for a resource nobody serves, then takes no notice of `at&f` and answers FBUS as before. The
-//! 8310 leaves 0xD7 unacknowledged and is not tried.
+//! A phone with no serial port on its cable checks what it does instead. The 2300 and the 1100 acknowledge 0xD7, as
+//! their routers acknowledge a message for a resource nobody serves, then take no notice of `at&f` and answer FBUS as
+//! before. The 8310 leaves 0xD7 unacknowledged and is not tried.
 //!
 //! The first `at&f`'s OK comes by the firmware's own timers, 1.97 s later on some builds and 2.14 s on others. PC Suite
 //! waits 2 s for it and looks again only when it is told to, so its first look finds a phone that speaks FBUS on the
@@ -44,10 +44,10 @@ const PIECE: usize = 4_000;
 /// request for one without even an acknowledgement \[C:run\].
 const FBUS_ALONE: &[&str] = &["nhm7-v0620"];
 /// The builds whose router acknowledges the request for a serial port that nothing serves, so their cable stays FBUS:
-/// the 2300 08.11 and the 1600 07.02. Their images hold no modem command (none of `CGMM`, `+CSQ` or `NOKIAFBUS` among
-/// their strings), and after the acknowledgement they never route the ring buffer to the cable, where the 6610i does
-/// 0.1 s after its own; the 1600 answers FBUS again after it \[C:run\].
-const NO_SERIAL_PORT: &[&str] = &["rm4-v0811", "rh64-v0702"];
+/// the 2300 08.11, the 1600 07.02 and the 1100 08.11. Their images hold no modem command (none of `CGMM`, `+CSQ` or
+/// `NOKIAFBUS` among their strings), and after the acknowledgement they never route the ring buffer to the cable, where
+/// the 6610i does 0.1 s after its own; the 1600 answers FBUS again after it \[C:run\].
+const NO_SERIAL_PORT: &[&str] = &["rm4-v0811", "rh64-v0702", "rh18-v0811"];
 
 /// A phone with a PC's end of its cable in the trial's hands.
 struct Cable {

@@ -25,14 +25,14 @@ const TAIL_S: usize = 3;
 /// −6 dBFS), on the 8310 16 dB lower, since its radio opens at the sixth of ten volumes; silence is 0.
 const FLOOR_RMS: f64 = 0.003;
 
-/// The idle screen, once it has held still that long: 100M steps, and on the 2300 and the 1600 150M, as their start-up
-/// pictures hold still for longer than 100M (the 1600's for 132M; their menu scenarios wait as long). A headset put in
-/// during that picture is serviced by the firmware (its interrupt taken, the accessory line's ADC read, the hook polled),
-/// but the 2300's idle screen then comes up without the headset's icon: seen in the emulator \[C:run\], not tried on a
-/// real phone.
+/// The idle screen, once it has held still that long: 100M steps, and on the 2300, the 1600 and the 1100 150M, as their
+/// start-up pictures hold still for longer than 100M (the 1600's for 132M; their menu scenarios wait as long). A headset
+/// put in during that picture is serviced by the firmware (its interrupt taken, the accessory line's ADC read, the hook
+/// polled), but the idle screen of the 2300 and of the 1100 then comes up without the headset's icon: seen in the
+/// emulator \[C:run\], not tried on a real phone.
 fn idle_wait(menus: &str) -> &'static str {
     match menus {
-        "rm4" | "rh64" => "screen idle settle=150M timeout=1500M\n",
+        "rm4" | "rh64" | "rh18" => "screen idle settle=150M timeout=1500M\n",
         _ => "screen idle settle=100M timeout=1500M\n",
     }
 }

@@ -6,6 +6,7 @@
 build	nhl4jx-v0541	upp	NHL-4JX	rm37	verified
 build	nhm7-v0620	upp	NHM-7	nhm7	verified
 build	npl5-v0317	upp	NPL-5	npl5	verified
+build	rh18-v0811	upp	RH-18	rh18	bringup
 build	rh19-v0631	upp	RH-19	rh19	verified
 build	rh19-v0310	upp	RH-19	rh19	verified
 build	rh20-0408	upp	RH-20	rh20	verified
@@ -23,10 +24,10 @@ build	rm37-0440	upp	RM-37	rm37	verified
 build	rm4-v0811	upp	RM-4	rm4	bringup
 #
 # need	the capability	the builds that have it
-need	family upp	nhl4jx-v0541 nhm7-v0620 npl5-v0317 rh19-v0631 rh19-v0310 rh20-0408 rh20-0634 rh37-v0622 rh37-v0494 rh37-v0330 rh64-v0702 rm30-v0522 rm30-v0352 rm37-0310 rm37-0410 rm37-0420 rm37-0440 rm4-v0811
+need	family upp	nhl4jx-v0541 nhm7-v0620 npl5-v0317 rh18-v0811 rh19-v0631 rh19-v0310 rh20-0408 rh20-0634 rh37-v0622 rh37-v0494 rh37-v0330 rh64-v0702 rm30-v0522 rm30-v0352 rm37-0310 rm37-0410 rm37-0420 rm37-0440 rm4-v0811
 need	verified	nhl4jx-v0541 nhm7-v0620 npl5-v0317 rh19-v0631 rh19-v0310 rh20-0408 rh20-0634 rh37-v0622 rm30-v0522 rm37-0310 rm37-0410 rm37-0420 rm37-0440
-need	trialled (verified or being brought up)	nhl4jx-v0541 nhm7-v0620 npl5-v0317 rh19-v0631 rh19-v0310 rh20-0408 rh20-0634 rh37-v0622 rh64-v0702 rm30-v0522 rm30-v0352 rm37-0310 rm37-0410 rm37-0420 rm37-0440 rm4-v0811
-need	lle (the DSP program runs on the emulated Lead3)	nhl4jx-v0541 nhm7-v0620 npl5-v0317 rh19-v0631 rh19-v0310 rh20-0408 rh20-0634 rh37-v0622 rh37-v0494 rh37-v0330 rh64-v0702 rm30-v0522 rm30-v0352 rm37-0310 rm37-0410 rm37-0420 rm37-0440 rm4-v0811
+need	trialled (verified or being brought up)	nhl4jx-v0541 nhm7-v0620 npl5-v0317 rh18-v0811 rh19-v0631 rh19-v0310 rh20-0408 rh20-0634 rh37-v0622 rh64-v0702 rm30-v0522 rm30-v0352 rm37-0310 rm37-0410 rm37-0420 rm37-0440 rm4-v0811
+need	lle (the DSP program runs on the emulated Lead3)	nhl4jx-v0541 nhm7-v0620 npl5-v0317 rh18-v0811 rh19-v0631 rh19-v0310 rh20-0408 rh20-0634 rh37-v0622 rh37-v0494 rh37-v0330 rh64-v0702 rm30-v0522 rm30-v0352 rm37-0310 rm37-0410 rm37-0420 rm37-0440 rm4-v0811
 need	camera (a camera module on the board)	nhl4jx-v0541 npl5-v0317 rh20-0408 rh20-0634 rh37-v0622 rh37-v0494 rh37-v0330 rm30-v0522 rm30-v0352 rm37-0310 rm37-0410 rm37-0420 rm37-0440
 need	fm (an FM receiver on the board)	nhl4jx-v0541 nhm7-v0620 npl5-v0317 rh20-0408 rh20-0634 rm37-0310 rm37-0410 rm37-0420 rm37-0440 rm4-v0811
 need	radio GPRS	nhl4jx-v0541 nhm7-v0620 npl5-v0317 rh19-v0631 rh19-v0310 rh20-0408 rh20-0634 rh37-v0622 rh37-v0494 rh37-v0330 rm30-v0522 rm30-v0352 rm37-0310 rm37-0410 rm37-0420 rm37-0440
@@ -34,6 +35,6 @@ need	radio EGPRS	npl5-v0317 rh20-0408 rh20-0634 rh37-v0622 rh37-v0494 rh37-v0330
 need	menus rh20 (the 6220's)	rh20-0408 rh20-0634
 need	menus rm37 (the 6610i's)	nhl4jx-v0541 rm37-0310 rm37-0410 rm37-0420 rm37-0440
 need	the first build of each DSP program (upp)	rh20-0408 rh37-v0494 rm37-0310
-need	the first DSP generation (the MDI's first layout, every DSP program the build records)	nhl4jx-v0541 nhm7-v0620 rh19-v0631 rh19-v0310 rh20-0408 rh20-0634 rh64-v0702 rm37-0310 rm37-0410 rm37-0420 rm37-0440 rm4-v0811
+need	the first DSP generation (the MDI's first layout, every DSP program the build records)	nhl4jx-v0541 nhm7-v0620 rh18-v0811 rh19-v0631 rh19-v0310 rh20-0408 rh20-0634 rh64-v0702 rm37-0310 rm37-0410 rm37-0420 rm37-0440 rm4-v0811
 need	DSP program A (upp)	rh20-0408 rh20-0634
 need	DSP program B (upp)	rm37-0310 rm37-0410 rm37-0420 rm37-0440

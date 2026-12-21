@@ -20,7 +20,8 @@
 //! sms check is that the folder list is ACKed, then left unanswered ([`NO_SMS_FOLDERS`]). Now and then it restarts at
 //! Gammu's SIM-lock request, and then the trial asks for the model alone ([`LOCK_READ_RESTART`]). The 1600 07.02 has
 //! no answer longer than one frame either, and serves resource 0x14 but refuses its folder list as a message it does
-//! not know, so its sms check is that refusal ([`SMS_FOLDER_LIST_REFUSED`]).
+//! not know, so its sms check is that refusal ([`SMS_FOLDER_LIST_REFUSED`]). The 1100 08.11 goes as the 2300 does in
+//! the first three: two requests together stall, no long answer, no SMS folders.
 //!
 //! Each build is an ignored trial (the `default` tier); the phone is `ngfxe run` (`src/hostlink.rs`).
 //! `NGFXE_LINK_EXE` drives another `ngfxe` binary; `NGFXE_LINK_BUILDS` narrows the builds; `NGFXE_LINK_KEEP` keeps
@@ -71,20 +72,22 @@ const GNOKII_FOLDERS: &[u8] = &[0x00, 0x01, 0x00, 0x12, 0x00, 0x00];
 ///    acknowledgement no PC sends, sent again every 0.48 s; the version's answer never leaves.
 ///
 /// The 3100 answers both. Nothing in the UART decides it: the version request ends about 38,000 steps before the
-/// answer's last word is written.
-const TWO_AT_ONCE_STALL: &[&str] = &["rm4-v0811"];
+/// answer's last word is written. The 1100 08.11 answers each alone and stalls on the two together as well \[C:run\];
+/// its link layer was not traced.
+const TWO_AT_ONCE_STALL: &[&str] = &["rm4-v0811", "rh18-v0811"];
 /// The builds with no answer longer than one frame, whose Levels 0–1 go without the segmentation probe. The 2300 08.11
 /// has no server for resource 0x14 (SMS folders and files): the SMS folder list the probe asks for is ACKed and never
 /// answered, as a resource nobody serves is, 18 times over 2,750 s of guest time \[C:run\]. Its product has no files,
 /// gnokii lists the 2300 among the phones with no SMS folders (`misc.c`), and its longest answer seen is 92 bytes,
 /// to Gammu's `53 00 01 00 12 0E` \[C:run\]. The 1600 07.02 refuses the folder list ([`SMS_FOLDER_LIST_REFUSED`]), and
 /// its longest answer seen is 92 bytes too, to the same request of Gammu's, with no answer in more than one frame
-/// \[C:run\].
-const NO_LONG_ANSWER: &[&str] = &["rm4-v0811", "rh64-v0702"];
+/// \[C:run\]. The 1100 08.11 ACKs the folder list and never answers it, as the 2300 does, and sends no answer in more
+/// than one frame \[C:run\].
+const NO_LONG_ANSWER: &[&str] = &["rm4-v0811", "rh64-v0702", "rh18-v0811"];
 /// The builds with no SMS folders, as they have no server for resource 0x14 (the evidence is [`NO_LONG_ANSWER`]'s):
 /// the folder list `gnokii --getsms` starts with is ACKed and dropped, as for any resource nobody serves, and the
 /// trial checks just that.
-const NO_SMS_FOLDERS: &[&str] = &["rm4-v0811"];
+const NO_SMS_FOLDERS: &[&str] = &["rm4-v0811", "rh18-v0811"];
 /// The builds that serve resource 0x14 but not its SMS folder list: the 1600 07.02 ACKs the list `gnokii --getsms`
 /// starts with (`14 00 01 00 12 00 00`) and answers `COMMON_MESSAGE 0xF0/0x01` with the id 0x12 echoed, as for any
 /// message of a served resource it does not know: `14 to 0C: 01 00 00 F0 01 12 00 00 00 00` in its link log
