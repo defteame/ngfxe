@@ -25,7 +25,6 @@ use ngfxe_emu_instruments::observer::Observer;
 use ngfxe_subsys_lead3::instance::Lead3Instance;
 
 use crate::devs::{Devs, Sink, UemOnCbus};
-use crate::radio::Windows;
 use crate::sim::SimSide;
 use crate::wiring;
 
@@ -631,9 +630,8 @@ impl Fab {
         // the radio, as the CTSI's windows stand after its tick (LLE mode; crate::radio)
         {
             let d = &mut *self.d;
-            let windows = Windows::of(&d.ctsi);
             if let Some(l) = d.lle.as_deref_mut()
-                && l.radio_tick(windows, now, Some(&mut *d.net), &mut self.cx.fx)
+                && l.radio_tick(&mut d.ctsi, now, Some(&mut *d.net), &mut self.cx.fx)
             {
                 d.uem.tx_burst(now);
             }

@@ -234,11 +234,12 @@ pub struct Devs {
 ///   (known-limitations row `ngfxe-node-wd2::mfi`);
 /// - the serial control unit (the UPP's SCU at TIKU's offset for it, which the UPP's model's own reading puts its
 ///   registers at), the RF bus's master, whose `SCUAR` bit 12 the DSP's `main` polls before its first transfer, and the
-///   board's RF die behind it (`ngfxe-part-rf`'s Helgo, by the board's part) \[D: the same RF initialisation as the
+///   board's RF die behind it (`ngfxe-part-rf`'s Helgo or Mjoelner) \[D: the same RF initialisation as the
 ///   UPP's, polling `+0x002` bit 12; C:run: with a catch-all there `main` spins at `0x820999`\]; the die's reset line
 ///   (PUP's GenIO 6) is not wired: it is out of reset from power-on \[S\]. A frame the DSP queues for a set time
 ///   (`SCUSCLDR`, `SCUSCAR`, its time in the CTSI's `SCSBFTCR` \[C:fw: 4.0421.4's loader,
-///   `0x8059DA`-`0x8059FE`\]) stays in its registers, never sent (row `ngfxe-node-wd2::rf-die`);
+///   `0x8059DA`-`0x8059FE`\]) reaches a Mjoelner at the compare. It stays in the registers with a Helgo
+///   (row `ngfxe-node-wd2::rf-die`);
 /// - the burst coder (the UPP's CODER at its UPP8M offset, DSP ports `0x8180`-`0x8185`), the fire code's unit of
 ///   45.003 §4.1.2 the DSP checks each received block with and encodes each block it sends with \[C:run: with a
 ///   catch-all there every block the phone sent on the network carried forty parity bits of 1, the complement of the

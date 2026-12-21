@@ -219,7 +219,7 @@ fn dsp_pll_ref(n: &ResolvedNode) -> Result<u32, NodeRefusal> {
     Ok(ref_hz)
 }
 
-/// The board's RF die on the RF control bus, where it fits one: `ngfxe-part-rf`'s Helgo, its version the part's.
+/// The board's RF die on the RF control bus, where it fits one. The part names the register model and version.
 fn rf_die(n: &ResolvedNode) -> Result<Option<ngfxe_part_rf::RfDie>, NodeRefusal> {
     let Some(part) = n.node.parts.iter().copied().find(|p| {
         p.attach
@@ -240,7 +240,7 @@ fn rf_die(n: &ResolvedNode) -> Result<Option<ngfxe_part_rf::RfDie>, NodeRefusal>
     let model = need(&rf.model, "the RF die's model")?;
     let version = need(&rf.version, "the RF die's version field")?;
     ngfxe_part_rf::RfDie::of(model.0, version)
-        .filter(|d| d.helgo().is_some())
+        .filter(|d| crate::capabilities::RF_MODELS.contains(&d.model_key()))
         .map(Some)
         .ok_or_else(|| err(format!("no RF die model {:?} in this build", model.0)))
 }

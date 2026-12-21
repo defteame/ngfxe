@@ -26,14 +26,17 @@ pub const DSPS: &[DspKind] = &[];
 /// The companion lineage of its PMIC model, `ngfxe-pmic-uem`.
 pub const COMPANIONS: &[CompanionLineage] = &[CompanionLineage::Uem];
 
-/// The UEME's register model: the UEMEK's, which answers the UEME v2.0.
-pub const COMPANION_MODEL: &str = ngfxe_pmic_uem::Backend::Uemek.model_key();
+/// The UEME v2.0 uses the UEMEK register model. The UEMK v4.4 has no second register bank.
+pub const COMPANION_MODELS: &[&str] = &[
+    ngfxe_pmic_uem::Backend::Uemek.model_key(),
+    ngfxe_pmic_uem::Backend::UemkEdge.model_key(),
+];
 
 /// The current gauge's register model (`ngfxe-part-power`'s ZOCUS), beside the power chip on the CBUS.
 pub const GAUGE_MODEL: &str = ngfxe_part_power::zocus::MODEL_KEY;
 
-/// The RF die's register model (`ngfxe-part-rf`'s HELGO), for the Helgo85G.
-pub const RF_MODEL: &str = ngfxe_part_rf::helgo::MODEL_KEY;
+/// The RF dies on the serial bus driven by the DSP.
+pub const RF_MODELS: &[&str] = &[ngfxe_part_rf::helgo::MODEL_KEY, ngfxe_part_rf::mjoelner::MODEL_KEY];
 
 /// Whether this crate has a revision row for the die `id`.
 #[must_use]
@@ -44,8 +47,11 @@ pub fn has_revision(id: &str) -> bool {
 /// The part models the family's boards name: the power chip's, the gauge's, the RF die's and the display port's panels
 /// ([`crate::panel`]).
 pub fn model_keys() -> impl Iterator<Item = &'static str> {
-    [COMPANION_MODEL, GAUGE_MODEL, RF_MODEL]
-        .into_iter()
+    COMPANION_MODELS
+        .iter()
+        .copied()
+        .chain([GAUGE_MODEL])
+        .chain(RF_MODELS.iter().copied())
         .chain(DCS16_PANELS.iter().map(|p| p.name))
 }
 
@@ -53,11 +59,16 @@ pub fn model_keys() -> impl Iterator<Item = &'static str> {
 mod tests {
     use super::*;
 
-    /// The companion's key names a backend of its model; four models in all; only the v3.2E die has a revision row.
+    /// Every power chip and radio has a model for its key. Only the v3.2E die has a revision row.
     #[test]
-    fn the_companion_s_key_is_its_model_s() {
-        assert!(ngfxe_pmic_uem::Backend::from_model_key(COMPANION_MODEL).is_some());
-        assert_eq!(model_keys().count(), 4);
+    fn each_fitted_part_has_its_model() {
+        for key in COMPANION_MODELS {
+            assert_eq!(ngfxe_pmic_uem::Backend::from_model_key(key).unwrap().model_key(), *key);
+        }
+        for key in RF_MODELS {
+            assert_eq!(ngfxe_part_rf::RfDie::of(key, 0).unwrap().model_key(), *key);
+        }
+        assert_eq!(model_keys().count(), 6);
         assert!(has_revision("upp-wd2-v3.2e") && !has_revision("upp-wd2-v3.2"));
     }
 

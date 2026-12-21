@@ -81,8 +81,10 @@ pub const CAPABILITIES: Capabilities = Capabilities {
     companions: &[CompanionLineage::Uem],
     models: &[
         ModelKey("uemek"),
+        ModelKey("uemk-edge"),
         ModelKey("zocus"),
         ModelKey("helgo"),
+        ModelKey("mjoelner"),
         ModelKey("4850831"),
     ],
     procedures: &[ProcedureId("dct4-wd2")],

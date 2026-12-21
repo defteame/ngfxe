@@ -285,7 +285,9 @@ impl Wd2Node {
         add(Sec::Sti, Place::ONLY, &crate::devs::STI_SECTION);
         add(Sec::Cbus, Place::ONLY, &ngfxe_ip_upp::uif::cbus::SECTION);
         add(Sec::Uem, Place::ONLY, &ngfxe_pmic_uem::SECTION);
-        add(Sec::Uemek, Place::ONLY, &ngfxe_pmic_uem::uemek::SECTION);
+        if self.fab.d.uem.uemek().is_some() {
+            add(Sec::Uemek, Place::ONLY, &ngfxe_pmic_uem::uemek::SECTION);
+        }
         // only where fitted, so a board without the gauge keeps its section list
         if self.fab.d.zocus.is_some() {
             add(Sec::Zocus, Place::ONLY, &ngfxe_part_power::zocus::SECTION);
@@ -386,8 +388,8 @@ impl Wd2Node {
             if self.fab.d.lle.as_deref().is_some_and(|l| l.sm.is_some()) {
                 add(Sec::MdiSm, Place::ONLY, &ngfxe_ip_upp::mdi::sm::SECTION);
             }
-            if self.fab.d.lle.as_deref().is_some_and(|l| l.rf.is_some()) {
-                add(Sec::RfDie, Place::ONLY, &ngfxe_part_rf::helgo::SECTION);
+            if let Some(die) = self.fab.d.lle.as_deref().and_then(|l| l.rf.as_ref()) {
+                add(Sec::RfDie, Place::ONLY, &die.section());
             }
         }
         // the network's, in its order: `net`, then each option's when on; with a cell on the air the join and the burst

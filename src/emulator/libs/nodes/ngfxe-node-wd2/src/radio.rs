@@ -13,6 +13,7 @@
 //! | the RX FSM's start | `MFIFSMCR` bit 10 | MFI's RX FSM | \[C:fw: the receiver's start loads the program (`0x01B8BA`), then sets the bit (`0x0463F7`)\] |
 //! | an FSM's event | MFI's FSMs | the CTSI ([`wiring::MFI_RX_FSM`], [`wiring::MFI_TX_FSM`]), vector 7 | \[C:fw: the handler (`0x01A2C0`) reads the event's id in `MFIFSMIIDR` for each (`0x01A45A`, `0x01A503`)\] |
 //! | the RF bus | SCU, and MFI's FSMs | the board's RF die | \[C:fw: the tune polls `SCUAR` bit 12 and sends the divider (`0x045B2C`)\] |
+//! | a queued RF frame | SCU on a CTSI `SCSBFTCR` match | a Mjoelner on the RF bus | \[S: the UPP's serial path on the same RF die\] |
 //! | DBUS | MFI's SIO-A | the power chip's DBUS target | \[C:fw: the receive event's handler reads it there (`0x01A58F`)\] |
 //! | the transmit window | the CTSI: `CTSIRTC` bit 2 and the TX line | MFI's transmit side, its TX FSM | \[S: the UPP's\] |
 //!
@@ -53,7 +54,7 @@ pub const MFI_FSM: FsmFacts = FsmFacts {
 
 /// The timing engine's outputs the join follows, as the CTSI stands after its tick.
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Default)]
-pub(crate) struct Windows {
+struct Windows {
     /// The receive window's enable: `CTSIRTC` bit 0.
     pub rx: bool,
     /// The RX strobes so far: one at each match of `CTSIRTR`.
@@ -66,7 +67,7 @@ pub(crate) struct Windows {
 
 impl Windows {
     /// The outputs of `c`: none, every window closed, without its DSP half (no LLE mode).
-    pub(crate) fn of(c: &Ctsi) -> Windows {
+    fn of(c: &Ctsi) -> Windows {
         let rtc = c.dsp_half().map_or(0, |h| h.rtc);
         let (lines, pulses) = c.tdma_outputs().unwrap_or_default();
         Windows {
@@ -111,16 +112,39 @@ impl DspSide {
         }
     }
 
-    /// The device phase's radio at node tick `now`, after the CTSI's tick, with the timing engine's outputs `w` and the
+    /// A queued register write goes out at the serial compare, before the DSP handler can load the next one.
+    /// The join hears up to that instant with the old tune, just as for a direct SCU write.
+    fn scheduled_rf(&mut self, ctsi: &mut Ctsi, now: u64, fx: &mut Effects) {
+        if !self.rf.as_ref().is_some_and(RfDie::takes_scheduled) {
+            return;
+        }
+        let matches = ctsi.take_scsb_matches();
+        if matches == 0 {
+            return;
+        }
+        let Some((addr, bits, data)) = self.scu.scheduled() else {
+            return;
+        };
+        self.join().before_write(now, fx);
+        if let Some(die) = &mut self.rf {
+            for _ in 0..matches {
+                die.scheduled(addr, bits, data);
+            }
+        }
+    }
+
+    /// The device phase's radio at node tick `now`, after the CTSI's tick, with the timing engine's outputs and the
     /// network: the TX FSM sees its line, the receive path its window, then the transmit path its own
     /// ([`Join::rx`], [`Join::tx`]). Returns whether a transmit window opened, for the power chip's burst sample.
     pub(crate) fn radio_tick(
         &mut self,
-        w: Windows,
+        ctsi: &mut Ctsi,
         now: u64,
         mut net: Option<&mut dyn Network>,
         fx: &mut Effects,
     ) -> bool {
+        self.scheduled_rf(ctsi, now, fx);
+        let w = Windows::of(ctsi);
         let mut j = self.join();
         j.tx_line(now, w.line);
         j.rx(now, w.rx, w.strobes, net.as_deref_mut(), fx);
@@ -279,7 +303,7 @@ mod tests {
             let now = self.cx.now;
             self.ctsi.tick(now, &mut self.cx.fx, &mut ());
             self.drain();
-            self.l.radio_tick(Windows::of(&self.ctsi), now, None, &mut self.cx.fx);
+            self.l.radio_tick(&mut self.ctsi, now, None, &mut self.cx.fx);
             self.drain();
         }
 
@@ -323,6 +347,43 @@ mod tests {
     /// An event with id `id`, as an FSM entry.
     const fn event(id: u32) -> u32 {
         (id << 21) | 0x07
+    }
+
+    /// The scheduled write reaches only the die which takes one. A Helgo keeps both its registers and the CTSI's
+    /// count of unconsumed matches. A slot with the queued bit clear has no effect.
+    #[test]
+    fn a_serial_compare_delivers_only_a_queued_frame_to_a_scheduled_die() {
+        use ngfxe_ip_upp::scu::{SCAR, SCAR_LEN_SHIFT, SCAR_QUEUED, SCLDR};
+        use ngfxe_part_rf::{helgo, mjoelner};
+        for (key, queued) in [
+            (mjoelner::MODEL_KEY, true),
+            (mjoelner::MODEL_KEY, false),
+            (helgo::MODEL_KEY, true),
+        ] {
+            let mut r = Rig::new();
+            r.l.rf = RfDie::of(key, 4);
+            let before = r.l.rf.clone();
+            let flag = if queued { SCAR_QUEUED } else { 0 };
+            for (off, value) in [(SCLDR, 0x1234), (SCAR, (15 << SCAR_LEN_SHIFT) | flag | 8)] {
+                r.l.scu_write(&access(off, AccessKind::Write, 0), value, &mut r.cx.fx);
+            }
+            r.ctsi_wr(FTCLR, 4_999);
+            r.ctsi_wr(tdma::SCSBFTCR, 200);
+            r.run_to(100);
+            assert_eq!(r.l.rf, before, "the compare is still ahead");
+            r.run_to(10_000);
+            let die = r.l.rf.as_ref().unwrap();
+            if let Some(m) = die.mjoelner() {
+                assert_eq!(r.ctsi.take_scsb_matches(), 0);
+                assert_eq!(m.n_scheduled, u64::from(queued));
+                assert_eq!(m.reg(8), queued.then_some(0x1234));
+                assert_eq!(die.section(), mjoelner::SECTION);
+            } else {
+                assert_eq!(r.ctsi.take_scsb_matches(), 1);
+                assert_eq!(die.section(), helgo::SECTION);
+                assert_eq!(r.l.rf, before);
+            }
+        }
     }
 
     /// A receive window opens at its strobe and gives a block of 16 samples at a time, each raising the request until
