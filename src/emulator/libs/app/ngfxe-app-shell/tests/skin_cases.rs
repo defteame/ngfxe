@@ -876,11 +876,12 @@ fn the_cases_cover_every_built_in_photo_skin_and_the_fold() {
 }
 
 /// The frames are what they say: a case for each built-in picture view with keys, in its package's order, each middle
-/// its part's as the fit takes it, a plane found on most views.
+/// its part's as the fit takes it, a plane found on most views with a frame (a view with no mirrored pair, as an
+/// asymmetric keypad's, has none).
 #[test]
 fn the_frames_are_every_built_in_picture_views_own() {
     let (files, _) = read_back();
-    let (mut planes, mut views) = (0, 0);
+    let (mut planes, mut framed) = (0, 0);
     for l in ngfxe_app_shell::skin::builtin() {
         let mut cases = files.get(&l.package.id).map_or(&[][..], |v| rows(v, "frames")).iter();
         for look in &l.package.looks {
@@ -891,7 +892,7 @@ fn the_frames_are_every_built_in_picture_views_own() {
                     format!("{} {}", case["look"].as_str().unwrap(), case["view"].as_str().unwrap()),
                     what
                 );
-                views += 1;
+                framed += usize::from(!case["frame"].is_null());
                 planes += usize::from(case["frame"]["plane"] == true);
                 for p in rows(case, "pairs") {
                     for (part, at) in rows(p, "parts").iter().zip(rows(p, "middles")) {
@@ -912,7 +913,7 @@ fn the_frames_are_every_built_in_picture_views_own() {
         }
         assert!(cases.next().is_none(), "{}: a case of no view of its", l.package.id);
     }
-    assert!(planes * 2 > views, "{planes} of {views}");
+    assert!(planes * 2 > framed, "{planes} of {framed}");
 }
 
 /// A case's point, `[x, y]`.
