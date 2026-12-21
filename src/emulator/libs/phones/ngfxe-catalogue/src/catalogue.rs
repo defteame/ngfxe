@@ -48,7 +48,11 @@ pub static CATALOGUE: Catalogue = Catalogue {
 /// This catalogue is for reading image pins. Apps and the ordinary generators use [`CATALOGUE`].
 #[cfg(feature = "hosted-images")]
 pub static IMAGE_CATALOGUE: Catalogue = Catalogue {
-    families: &[&ngfxe_products_upp::FAMILY, &ngfxe_products_tiku::FAMILY],
+    families: &[
+        &ngfxe_products_upp::FAMILY,
+        &ngfxe_products_tiku::FAMILY,
+        &ngfxe_products_wd2::FAMILY,
+    ],
 };
 
 impl Catalogue {

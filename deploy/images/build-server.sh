@@ -120,7 +120,7 @@ command -v cargo >/dev/null || fail "cargo, after rustup"
 step "ngfxe, built from the source"
 export CARGO_TARGET_DIR="$W/target"
 # The hosted factory also builds the images offered only on dev.
-(cd "$W/src" && cargo build --release --locked --offline -p ngfxe-cli --features tiku) || fail "the build"
+(cd "$W/src" && cargo build --release --locked --offline -p ngfxe-cli --features tiku,wd2) || fail "the build"
 ngfxe="$W/target/release/ngfxe"
 
 step "the dies"

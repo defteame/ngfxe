@@ -54,4 +54,4 @@ tiku = ["dep:ngfxe-products-tiku"]
 # as far as S60's start; no default bundle turns it on.
 wd2 = ["dep:ngfxe-products-wd2"]
 # The image tools need the pins of dev's families too. This does not register them in CATALOGUE.
-hosted-images = ["upp", "dep:ngfxe-products-tiku"]
+hosted-images = ["upp", "dep:ngfxe-products-tiku", "dep:ngfxe-products-wd2"]

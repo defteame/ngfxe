@@ -732,11 +732,15 @@ mod tests {
     use super::*;
     use ngfxe_testkit::scratch::TempDir;
 
-    fn is_tiku(die: &str) -> bool {
+    fn soc_of(die: &str) -> ngfxe_desc::SocKind {
         let (_, build) = IMAGE_CATALOGUE
             .build(ngfxe_catalogue::ids::read_die_id(die).build)
             .unwrap();
-        build.pins.unwrap().board.nodes[0].silicon.soc == ngfxe_desc::SocKind::Tiku
+        build.pins.unwrap().board.nodes[0].silicon.soc
+    }
+
+    fn is_tiku(die: &str) -> bool {
+        soc_of(die) == ngfxe_desc::SocKind::Tiku
     }
 
     #[test]
@@ -859,7 +863,7 @@ mod tests {
     #[test]
     fn the_trees_numbers_are_read() {
         let root = crate::util::tree::repo_root();
-        for line in ["upp", "tiku"] {
+        for line in ["upp", "tiku", "wd2"] {
             assert!(line_behaviour(&root, line).unwrap() > 0, "{line}");
         }
         assert!(line_behaviour(&root, "rap").is_err(), "no node crate of the line yet");
@@ -867,13 +871,14 @@ mod tests {
             assert_eq!(revision_of_record(p).unwrap(), ngfxe_emu_proto::FACTORY_REV, "{p}");
         }
         assert!(revision_of_record("dct4-tiku").unwrap() > 0);
+        assert!(revision_of_record("dct4-wd2").unwrap() > 0);
         assert!(revision_of_record("no-such-lay").is_err());
         // every listed build has its pair, of the boards of record's line
         for b in builds(&root, &[]).unwrap() {
-            let expected = if is_tiku(&b) {
-                pair_at(&root, "dct4-tiku", "tiku").unwrap()
-            } else {
-                (ngfxe_emu_proto::FACTORY_REV, line_behaviour(&root, "upp").unwrap())
+            let expected = match soc_of(&b) {
+                ngfxe_desc::SocKind::Tiku => pair_at(&root, "dct4-tiku", "tiku").unwrap(),
+                ngfxe_desc::SocKind::Wd2 => pair_at(&root, "dct4-wd2", "wd2").unwrap(),
+                _ => (ngfxe_emu_proto::FACTORY_REV, line_behaviour(&root, "upp").unwrap()),
             };
             assert_eq!(pair_of(&root, &b).unwrap(), expected, "{b}");
         }
@@ -922,10 +927,10 @@ mod tests {
         let index: BTreeSet<String> = ids(&root).values().map(|id| format!("{id}.json")).collect();
         let present = |key: &str| Ok(index.contains(key));
         assert!(due_of(&listed, &|b| pair_of(&root, b), &present).unwrap().is_empty());
-        // the tree with the TIKU node crate's number moved: its lib.rs and the UPP's
+        // the tree with the TIKU node crate's number moved: its lib.rs, the UPP's and the WD2's
         let scratch = TempDir::new("xtask-due").unwrap();
         let moved = scratch.path();
-        for line in ["upp", "tiku"] {
+        for line in ["upp", "tiku", "wd2"] {
             let file = node_lib(line);
             let mut text = std::fs::read_to_string(root.join(&file)).unwrap();
             if line == "tiku" {

@@ -73,14 +73,18 @@ pub(crate) struct Listings {
     pub(crate) builds: BTreeMap<String, Listing>,
 }
 
-/// Whether `id` has a die id's form: lower-case letters, digits and hyphens, a letter first.
+/// Whether `id` has a die id's form: lower-case letters, digits, hyphens and the dots of a version (`ab10-v4.0421.4`),
+/// a letter first, neither a hyphen nor a dot last, no two together.
 fn die_id_form(id: &str) -> bool {
     id.starts_with(|c: char| c.is_ascii_lowercase())
         && id
             .bytes()
-            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
-        && !id.ends_with('-')
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-' || c == b'.')
+        && !id.ends_with(['-', '.'])
         && !id.contains("--")
+        && !id.contains("..")
+        && !id.contains("-.")
+        && !id.contains(".-")
 }
 
 impl Listings {
@@ -109,7 +113,7 @@ impl Listings {
         for (id, l) in &self.builds {
             if !die_id_form(id) {
                 out.push(format!(
-                    "builds.{id}: not a die id (lower-case letters, digits and hyphens)"
+                    "builds.{id}: not a die id (lower-case letters, digits, hyphens and a version's dots)"
                 ));
             }
             if !is_notes(&l.notes) {
@@ -258,6 +262,10 @@ dev = true
             ),
             (
                 "schema = \"ngfxe.listings/1\"\n[builds.AB10]\ndev = true",
+                "not a die id",
+            ),
+            (
+                "schema = \"ngfxe.listings/1\"\n[builds.\"ab10-v1..2\"]\ndev = true",
                 "not a die id",
             ),
             (

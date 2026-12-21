@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: MPL-2.0
 #
 # The registry's listings (`ngfxe.listings/1`): what each hosted environment's offer lists, and each image's notes. A
-# reviewed file in git, its history the listings' audit log. One table per build, by its image id:
+# reviewed file in git, its history the listings' audit log. One table per build, by its image id (quoted where a
+# version's dots are in it):
 #
 #   dev    dev's offer lists its image
 #   prod   prod's offer lists it — only where dev's does (an image reaches prod after dev has shown it)
@@ -72,6 +73,11 @@ prod = true
 
 # the 6230 (RH-12)
 [builds.rh12-v0550]
+dev = true
+prod = false
+
+# the 7610 (RH-51)
+[builds."rh51-v4.0421.4"]
 dev = true
 prod = false
 
