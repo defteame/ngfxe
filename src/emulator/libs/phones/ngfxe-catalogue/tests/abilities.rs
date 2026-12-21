@@ -130,8 +130,8 @@ fn a_face_carries_its_model_s_abilities() {
     }
 }
 
-/// A face says whether its board has a buzzer, whose sound a person may choose: of the phones the apps offer, the 8310
-/// alone.
+/// A face says whether its board has a buzzer, whose sound a person may choose: of the phones the apps offer, the 1100
+/// and the 8310.
 #[test]
 fn a_face_says_whether_the_phone_has_a_buzzer() {
     let with: Vec<&str> = table()
@@ -145,7 +145,7 @@ fn a_face_says_whether_the_phone_has_a_buzzer() {
         })
         .map(|p| p.designator)
         .collect();
-    assert_eq!(with, ["NHM-7"]);
+    assert_eq!(with, ["RH-18", "NHM-7"]);
 }
 
 /// What nobody has read of a model counts as able, beside what its board and its builds record.

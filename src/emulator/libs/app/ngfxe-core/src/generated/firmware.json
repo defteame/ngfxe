@@ -1,6 +1,53 @@
 {
   "models": [
     {
+      "product": "RH-18",
+      "model": "Nokia 1100",
+      "skin": "rh-18/charcoal-light-grey",
+      "revisions": [
+        {
+          "board": "rh18-0881",
+          "name": "HWID 0881–0882",
+          "title": "Nokia 1100 (RH-18), HWID 0881-0882",
+          "runs": true,
+          "why": null
+        }
+      ],
+      "builds": [
+        {
+          "build": "rh18-v0811",
+          "firmware": "V 08.11",
+          "boards": [
+            "rh18-0881"
+          ],
+          "files": [
+            {
+              "role": "installer",
+              "name": "76030454_RH-18_dp_v_35_00_MCUSW8_11.exe",
+              "what": "installer",
+              "format": "a Windows installer (.exe): an InstallShield set in its PE overlay"
+            }
+          ],
+          "no_content": true,
+          "die": "be760d01d51ee38e0ac3789fa97a149982986317494598ca130fbf778cda17ae",
+          "dies": [
+            {
+              "id": "rh18-v0811",
+              "sha256": "be760d01d51ee38e0ac3789fa97a149982986317494598ca130fbf778cda17ae",
+              "product_file": false,
+              "runs_fully_with": [
+                "lle"
+              ]
+            }
+          ],
+          "dsp": [
+            "lle"
+          ],
+          "trial": "not_fully_tested"
+        }
+      ]
+    },
+    {
       "product": "RH-64",
       "model": "Nokia 1600",
       "skin": "rh-64/silver",

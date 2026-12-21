@@ -42,11 +42,7 @@ pub static HELD_BACK: &[HeldBack] = &[
 
 /// The models of a supported family the apps hold back until they are verified at real time, in the catalogue's
 /// order. The commit that records a model's verified real-time figures takes it off.
-pub static HELD_FROM_APPS: &[HeldBack] = &[HeldBack {
-    product: "RH-18",
-    model: "Nokia 1100",
-    family: "upp",
-}];
+pub static HELD_FROM_APPS: &[HeldBack] = &[];
 
 /// The model of type designator `product` where it is one a build may leave out ([`HELD_BACK`]) or one the apps hold
 /// back ([`HELD_FROM_APPS`]).
