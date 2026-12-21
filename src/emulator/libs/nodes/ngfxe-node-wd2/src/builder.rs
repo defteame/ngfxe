@@ -727,9 +727,9 @@ fn map_view(
         ..sd.region(board.sdram.base, sdram_store, true)
     };
     f.view.add(region, &f.mem.stores).map_err(space)?;
-    for (k, b) in BLOCKS.iter().enumerate() {
+    for (k, b) in crate::map::blocks_for(board).enumerate() {
         let Some(s) = b.span() else { continue };
-        match crate::answer::on_board(b, board) {
+        match answer(&b) {
             Answer::Board => {}
             Answer::Sram => {
                 let r = Region {

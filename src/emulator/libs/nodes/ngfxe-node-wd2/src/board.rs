@@ -277,7 +277,7 @@ mod tests {
     /// On a board with flash on CS3, its NOR takes the entire chip select. The USB row belongs to boards without it.
     #[test]
     fn four_nor_dies_replace_the_chip_on_the_last_select() {
-        use crate::answer::{Answer, on_board};
+        use crate::answer::{Answer, answer};
         const MIB: u32 = 1 << 20;
         static SDRAM: [Attach; 1] = [Attach::Wd2(Wd2Point::Sdram {
             base: Fact::c(0x0A00_0000, "ngfxe:a test's point"),
@@ -296,14 +296,17 @@ mod tests {
         assert_eq!(four.nor_bytes(), 32 << 20);
         for (i, name) in ["D314", "D316", "D315", "D317"].iter().enumerate() {
             let base = i as u32 * 32 * MIB;
-            let row = crate::map::row_at(base).expect("chip select");
-            assert_eq!(on_board(row, &four), Answer::Board);
+            let row = crate::map::blocks_for(&four)
+                .find(|b| b.span().is_some_and(|s| s.base == base))
+                .expect("chip select");
+            assert_eq!(answer(&row), Answer::Board);
+            assert_eq!(row.span().unwrap().size, 8 * MIB);
             assert_eq!(four.banks[i].refdes, Some(*name));
             assert_eq!(four.slot_offset(base), Some(i << 23));
             assert_eq!(four.slot_offset(base + 8 * MIB), None);
         }
-        let cs3 = crate::map::row_at(0x0600_0000).unwrap();
-        assert_eq!(on_board(cs3, &three), Answer::CatchAll);
+        let cs3 = crate::map::blocks_for(&three).find(|b| b.name == "USB").unwrap();
+        assert_eq!(answer(&cs3), Answer::CatchAll);
         assert_eq!(three.slot_offset(0x0600_0000), None);
     }
 

@@ -56,7 +56,8 @@ pub struct SocRow {
 ///
 /// # Errors
 ///
-/// [`AssemblyError::NoNodeCrate`] for a line without a node crate in this build.
+/// [`AssemblyError::NoNodeCrate`] for a line without a node crate in this build. [`AssemblyError::Node`] where the
+/// board's memory windows cannot be resolved.
 pub fn soc_table(node: &ResolvedNode) -> Result<Option<Vec<SocRow>>, AssemblyError> {
     let silicon = node.silicon();
     match silicon.soc {
@@ -65,7 +66,10 @@ pub fn soc_table(node: &ResolvedNode) -> Result<Option<Vec<SocRow>>, AssemblyErr
         #[cfg(feature = "node-tiku")]
         SocKind::Tiku => Ok(None),
         #[cfg(feature = "node-wd2")]
-        SocKind::Wd2 => Ok(Some(wd2::table())),
+        SocKind::Wd2 => {
+            let board = ngfxe_node_wd2::board_facts(node).map_err(AssemblyError::Node)?;
+            Ok(Some(wd2::table(&board)))
+        }
         #[cfg(not(feature = "node-upp"))]
         soc @ SocKind::Upp => Err(crate::build::refused(silicon.id, soc)),
         #[cfg(not(feature = "node-tiku"))]
@@ -81,7 +85,7 @@ pub fn soc_table(node: &ResolvedNode) -> Result<Option<Vec<SocRow>>, AssemblyErr
 mod wd2 {
     use alloc::vec::Vec;
 
-    use ngfxe_node_wd2::map::{BLOCKS, Block, Kind, NameBasis, UNPLACED, Unplaced};
+    use ngfxe_node_wd2::map::{Block, Kind, NameBasis, UNPLACED, Unplaced, blocks_for};
 
     use super::{RowKind, SocRow};
 
@@ -107,7 +111,7 @@ mod wd2 {
         }
     }
 
-    fn row(b: &Block) -> SocRow {
+    pub(super) fn row(b: &Block) -> SocRow {
         SocRow {
             name: b.name,
             what: b.what,
@@ -134,8 +138,11 @@ mod wd2 {
     }
 
     /// The v3.2E die's rows, then its unplaced blocks.
-    pub(super) fn table() -> Vec<SocRow> {
-        BLOCKS.iter().map(row).chain(UNPLACED.iter().map(unplaced)).collect()
+    pub(super) fn table(board: &ngfxe_node_wd2::BoardFacts) -> Vec<SocRow> {
+        blocks_for(board)
+            .map(|b| row(&b))
+            .chain(UNPLACED.iter().map(unplaced))
+            .collect()
     }
 }
 
@@ -143,8 +150,8 @@ mod wd2 {
 mod tests {
     use super::*;
 
-    /// The WD2 family's first board's die: its node crate's rows with their evidence, by base and apart, then the
-    /// blocks it declares with no place; a catch-all reached by no code.
+    /// Each WD2 board has its own chip selects and the same die rows, in address order with evidence.
+    /// Unplaced blocks follow, and no code reaches a catch-all.
     #[test]
     fn a_wd2_die_s_table_is_its_node_crate_s() {
         let family = ngfxe_catalogue::CATALOGUE
@@ -152,9 +159,27 @@ mod tests {
             .iter()
             .find(|f| f.name == "wd2")
             .expect("registered under the feature wd2");
-        let board = family.products[0].boards[0];
+        for board in family.products.iter().flat_map(|p| p.boards.iter().copied()) {
+            check_board_table(board);
+        }
+    }
+
+    fn check_board_table(board: &'static ngfxe_desc::Board) {
         let r = ResolvedNode::of(board, board.step_node.id).expect("its node");
         let rows = soc_table(&r).expect("its node crate").expect("a table");
+        let facts = ngfxe_node_wd2::board_facts(&r).unwrap();
+        for (k, bank) in facts.banks.iter().enumerate() {
+            let name = alloc::format!("NOR.CS{k}");
+            let row = rows.iter().find(|r| r.name == name).expect("each flash bank");
+            assert_eq!(row.kind, RowKind::Memory);
+            assert_eq!(row.place, Some([bank.base, bank.bytes]));
+        }
+        if facts.banks.len() == 3 {
+            let reference = ngfxe_node_wd2::map::BLOCKS.iter().map(wd2::row);
+            assert!(rows.iter().copied().take(reference.len()).eq(reference));
+        } else {
+            assert!(!rows.iter().any(|r| r.name == "USB"));
+        }
         let placed: Vec<&SocRow> = rows.iter().filter(|x| x.place.is_some()).collect();
         assert_eq!(placed.len(), ngfxe_node_wd2::map::BLOCKS.len());
         assert_eq!(rows.len() - placed.len(), ngfxe_node_wd2::map::UNPLACED.len());

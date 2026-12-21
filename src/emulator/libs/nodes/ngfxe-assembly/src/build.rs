@@ -607,7 +607,7 @@ mod tests {
         );
     }
 
-    /// With `wd2` beside `upp`, the WD2 family's first build resolves by id to its board. It boots from the NOR, its
+    /// With `wd2` beside `upp`, each WD2 build resolves by id to its board. It boots from the NOR, its
     /// blank medium is its banks end to end, all erased, and it is keyed by the WD2 node crate's number. Its machine is
     /// built, by the dispatch and by `blank_machine`: a WD2 node at the reset vector over the erased banks, the first
     /// die's id the board's, its one medium the banks end to end, its trace window mapped unless the knobs leave it
@@ -615,14 +615,15 @@ mod tests {
     #[cfg(feature = "wd2")]
     #[test]
     fn a_wd2_build_reaches_its_node_crate_which_builds_its_machine() {
+        for (id, mfr, dev) in [("rh51-v4.0421.4", 0x00EC, 0x22F8), ("nhl10-v5.53.0", 0x0001, 0x227E)] {
+            check_wd2_build(id, mfr, dev);
+        }
+    }
+
+    #[cfg(feature = "wd2")]
+    fn check_wd2_build(id: &str, mfr: u16, dev: u16) {
         use ngfxe_emu_core::{Node, PhoneIo};
 
-        let family = ngfxe_catalogue::CATALOGUE
-            .families
-            .iter()
-            .find(|f| f.name == "wd2")
-            .expect("registered under the feature wd2");
-        let id = family.products[0].builds[0].id;
         let (product, build) = ngfxe_catalogue::CATALOGUE.build(id).expect("the build, by its id");
         assert!(matches!(build.status, ngfxe_desc::BuildStatus::Bringup { .. }));
         let board = product.boards[0];
@@ -660,15 +661,7 @@ mod tests {
         );
         assert_eq!(
             (built.facts.board_id, built.facts.flash_base, built.facts.nor_jedec),
-            (
-                board.id,
-                0,
-                ngfxe_part_mem::nor::NorJedec {
-                    mfr: 0x00EC,
-                    dev: 0x22F8,
-                    ext: 0
-                }
-            )
+            (board.id, 0, ngfxe_part_mem::nor::NorJedec { mfr, dev, ext: 0 })
         );
         assert_eq!(n.agents().len(), 2);
         // the trace window mapped by default, its section registered; without it (`--no-osmo`) its row is a catch-all
@@ -704,6 +697,94 @@ mod tests {
         drop(machine);
     }
 
+    /// A short ARM program starts at reset and jumps through the chip selects in order. Each leaves a mark in
+    /// SDRAM. The last sets Timer0 to the kernel's tick period and spins there. All instructions are synthetic.
+    #[cfg(feature = "wd2")]
+    #[test]
+    fn a_wd2_reset_runs_across_all_flash_banks_and_starts_its_tick() {
+        use ngfxe_emu_core::{AgentId, Node, Time, Timed};
+        const CS: u32 = 0x0200_0000;
+        const SDRAM: u32 = 0x0A00_0000;
+        const TIMER0: u32 = 0x0C12_0A00;
+        for (id, banks, rate, timer_rate, period) in [
+            ("rh51-r1", 3u32, (360, 19), (1_440, 19), 482_421u32),
+            ("nhl10-8414", 4, (45, 2), (90, 1), 406_250),
+        ] {
+            let board = ngfxe_catalogue::CATALOGUE.board(id).unwrap();
+            let r = ResolvedNode::of(board, board.step_node.id).unwrap();
+            let f = ngfxe_node_wd2::board_facts(&r).unwrap();
+            let (knobs, mut media, base) = blank(&r).unwrap();
+            let bytes = &mut media.media[0].bytes;
+            let mut put = |pa, words: &[u32]| {
+                let start = f.slot_offset(pa).unwrap();
+                for (i, word) in words.iter().enumerate() {
+                    let at = start + i * 4;
+                    bytes[at..at + 4].copy_from_slice(&word.to_le_bytes());
+                }
+            };
+            let timer_code = CS * (banks - 1) + 0x40;
+            for k in 0..banks {
+                put(
+                    k * CS,
+                    &[
+                        0xE3A0_840A,           // MOV R8, #0x0A000000
+                        0xE3A0_0000 | (k + 1), // MOV R0, #mark
+                        0xE588_0000 | (4 * k), // STR R0, [R8, #offset]
+                        0xE51F_F004,           // LDR PC, [PC, #-4]
+                        if k + 1 < banks { CS * (k + 1) } else { timer_code },
+                    ],
+                );
+            }
+            put(
+                timer_code,
+                &[
+                    0xE59F_1018, // LDR R1, =TIMER0
+                    0xE3A0_0002, // MOV R0, #2
+                    0xE581_0004, // STR R0, [R1, #MODE]
+                    0xE59F_0010, // LDR R0, =period
+                    0xE581_0018, // STR R0, [R1, #PERIOD]
+                    0xE581_0010, // STR R0, [R1, #COUNT]
+                    0xEAFF_FFFE, // B .
+                    0,
+                    TIMER0,
+                    period,
+                ],
+            );
+            let world = WorldOptions {
+                cell: None,
+                ..WorldOptions::default()
+            };
+            let mut built = node(
+                &r,
+                &NodeBuildOptions::default(),
+                &knobs,
+                &world,
+                media,
+                &Accel::default(),
+                (base, 0, None),
+            )
+            .unwrap_or_else(|e| panic!("{id}: {e}"));
+            let AnyNode::Wd2(n) = &mut built.node else {
+                panic!("a WD2 node")
+            };
+            assert_eq!(n.agents()[0].domain.ratio(), rate);
+            let _ = n.run_agent(AgentId(0), Time(22_500));
+            for k in 0..banks {
+                assert_eq!(n.fab().word(SDRAM + 4 * k), Some(k + 1), "{id}: mark from CS{k}");
+            }
+            assert_eq!(n.core().pc(), timer_code + 24);
+            let timers = &n.fab().devs().timers;
+            let t0 = &timers.t[0];
+            assert_eq!(t0.clock.ratio(), timer_rate);
+            assert_eq!((t0.mode, t0.period, t0.at_epoch), (2, period, period));
+            let interval = timers.next_due().0 - t0.epoch;
+            assert!(
+                interval.abs_diff(built.time.master_hz() / 64) < 90,
+                "{id}: one 64 Hz tick"
+            );
+        }
+    }
+
     /// The WD2 node's ISA tap takes a frame at each of its two entries through the core's breakpoints, and the run goes
     /// on through them: on blank media the core walks the erased NOR, which runs nothing, so entries armed at `0x100` and
     /// `0x200` are reached once each; each capture is counted and its line printed, and the landmarks line names them.
@@ -714,15 +795,10 @@ mod tests {
         use ngfxe_emu_instruments::isa;
         use ngfxe_emu_instruments::landmarks::{Landmark, Landmarks};
 
-        let id = ngfxe_catalogue::CATALOGUE
-            .families
-            .iter()
-            .find(|f| f.name == "wd2")
-            .expect("registered under the feature wd2")
-            .products[0]
-            .builds[0]
-            .id;
-        let (product, _) = ngfxe_catalogue::CATALOGUE.build(id).expect("the build, by its id");
+        // The run length below is based on this board's 360/19 clock.
+        let (product, _) = ngfxe_catalogue::CATALOGUE
+            .build("rh51-v4.0421.4")
+            .expect("the build, by its id");
         let board = product.boards[0];
         let r = ResolvedNode::of(board, board.step_node.id).expect("its node");
         let (_, media, base) = blank(&r).expect("its blank media");

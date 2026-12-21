@@ -886,7 +886,51 @@ pub const UNPLACED: [Unplaced; 4] = [
     },
 ];
 
-/// The row `addr` lies in; `None` off every row.
+/// The rows of the fitted board, in device id order. NOR windows take their addresses and lengths from the
+/// board's flash banks. Where those windows match the reference map, keep its evidence and text in full.
+/// Otherwise the four chip selects have their own uses (the last can carry a NOR instead of USB).
+pub fn blocks_for(board: &crate::BoardFacts) -> impl Iterator<Item = Block> + '_ {
+    let different = board.banks.iter().any(|bank| {
+        !row_at(bank.base).is_some_and(|b| {
+            b.kind == Kind::Memory
+                && b.span()
+                    == Some(Span {
+                        base: bank.base,
+                        size: bank.bytes,
+                    })
+        })
+    });
+    BLOCKS.iter().copied().map(move |b| {
+        if !different {
+            return b;
+        }
+        let name = match b.name {
+            "NOR.CS0" | "NOR.CS1" | "NOR.CS2" => b.name,
+            "USB" => "NOR.CS3",
+            _ => return b,
+        };
+        let Some(bank) = board
+            .banks
+            .iter()
+            .find(|bank| b.span().is_some_and(|s| s.base == bank.base))
+        else {
+            return b;
+        };
+        row(
+            name,
+            bank.base,
+            bank.bytes,
+            Kind::Memory,
+            NameBasis::Use,
+            ALL,
+            &[],
+            "a NOR die on the board's flash bus, one die per chip select",
+            Ev::d("ngfxe:board_facts (the flash bank's base and the fitted NOR die's capacity)"),
+        )
+    })
+}
+
+/// The reference map row `addr` lies in, or `None` off every row. See [`blocks_for`] for a fitted board.
 #[must_use]
 pub fn row_at(addr: u32) -> Option<&'static Block> {
     BLOCKS.iter().find(|b| b.span().is_some_and(|s| s.holds(addr)))
