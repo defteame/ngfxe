@@ -112,6 +112,7 @@ pub struct Fab {
     /// The quiet window's end: before this tick a device phase does nothing unless a model was touched.
     pub quiet_until: u64,
     pub(crate) levers: crate::levers::Levers,
+    pub(crate) poll: crate::node::wait::Log,
     /// The source the part names for the last bus abort the CPU took.
     pub abort_source: &'static str,
     /// What stops the run at the step's tail.
@@ -187,6 +188,7 @@ impl Fab {
             obs: Observer::new(),
             quiet_until: 0,
             levers: crate::levers::Levers::default(),
+            poll: crate::node::wait::Log::default(),
             abort_source: "",
             stop: None,
             reset_stop: false,
@@ -319,12 +321,22 @@ impl Fab {
         if poll && self.stop.is_none() && !self.mem.stores.has_hits() {
             quiet::finish(&mut self.cx.fx, v, abort);
         }
+        if self.levers.mcu_wait {
+            if poll && !abort && v == 0 && !self.cx.fx.touched() {
+                self.poll.source(ctx.pc, pa);
+            } else {
+                self.poll.reject();
+            }
+        }
         Data { value: v, abort }
     }
 
     /// A CPU store through the bus's full path.
     #[inline(never)]
     fn cpu_write(&mut self, pa: u32, w: Width, value: u32, ctx: &Origin) -> Ack {
+        if self.levers.mcu_wait {
+            self.poll.reject();
+        }
         let ac = self.cpu_ac(ctx);
         {
             let mut bus = Bus {
@@ -724,6 +736,9 @@ impl ArmBus for Fab {
 
     #[inline(always)]
     fn fetch32(&mut self, id: u32, off: u32) -> [u8; 4] {
+        if self.levers.mcu_wait && id == ROM_WINDOW {
+            self.poll.reject();
+        }
         let Some((store, base)) = self.fetch_backing(id) else {
             return [0; 4];
         };
@@ -737,6 +752,9 @@ impl ArmBus for Fab {
 
     #[inline(always)]
     fn fetch16(&mut self, id: u32, off: u32) -> [u8; 2] {
+        if self.levers.mcu_wait && id == ROM_WINDOW {
+            self.poll.reject();
+        }
         let Some((store, base)) = self.fetch_backing(id) else {
             return [0; 2];
         };
@@ -763,6 +781,9 @@ impl ArmBus for Fab {
 
     #[inline(always)]
     fn write_plain(&mut self, pa: u32, size: u8, value: u32) -> bool {
+        if self.levers.mcu_wait {
+            self.poll.reject();
+        }
         let w = match size {
             1 => Width::W8,
             2 => Width::W16,
@@ -776,7 +797,12 @@ impl ArmBus for Fab {
         let reads = self.view.counters().n_reads;
         let d = match self.read_plain(pa, 4) {
             Some(v) => Data::ok(v),
-            None => self.read32(pa, &Origin::default()),
+            None => {
+                if self.levers.mcu_wait {
+                    self.poll.reject();
+                }
+                self.read32(pa, &Origin::default())
+            }
         };
         self.view.counters_mut().n_reads = reads;
         d

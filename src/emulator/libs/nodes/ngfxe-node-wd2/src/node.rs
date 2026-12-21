@@ -45,6 +45,7 @@ use crate::dsp::DspAgent;
 use crate::fabric::{Fab, TPS, ticks};
 
 mod plain;
+pub(crate) mod wait;
 
 /// The node's known-limitations rows beside the models': the run's stops in words, the MCU's fixed clock and its
 /// memory's cost, the chip reset not modelled, the UPP's CTSI and accessory interface on this die.
@@ -544,6 +545,10 @@ impl Node for Wd2Node {
                 break;
             }
             exit = RunOn::run(&mut *self.cpu, &mut *self.fab, limit);
+            if self.fab.poll.recording() {
+                let reads = self.fab.view.counters().n_reads;
+                self.fab.poll.instruction(self.cpu.mark(), reads, exit);
+            }
             // the ISA tap's breakpoint: the frame captured, and the run goes on through the entry
             if let RunExit::Breakpoint { pc } = exit
                 && self.isa_capture(pc)

@@ -268,7 +268,7 @@ impl StepCrossing for Fab {
     #[inline(always)]
     fn yield_after_step(&mut self) -> bool {
         if !self.running {
-            return self.stop.is_some();
+            return self.stop.is_some() || self.poll.recording();
         }
         self.stop.is_some() || lead3::yield_after_step(self)
     }

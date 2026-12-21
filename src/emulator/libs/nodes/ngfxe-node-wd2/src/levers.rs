@@ -10,14 +10,18 @@ pub const MCU_BATCH: &str = "mcu-batch";
 /// In an MCU batch, keep the DSP inputs just sampled where a quiet phase cannot change them.
 pub const DSP_SAMPLE: &str = "dsp-sample";
 
+/// Advance a verified read-only polling pass in an MCU batch with quiet SOURCE reads and DSP input reuse.
+pub const MCU_WAIT: &str = "mcu-wait";
+
 /// The names accepted through the phone's speed controls. All are off by default.
-pub const ALL: [&str; 3] = [QUIET_SOURCE, MCU_BATCH, DSP_SAMPLE];
+pub const ALL: [&str; 4] = [QUIET_SOURCE, MCU_BATCH, DSP_SAMPLE, MCU_WAIT];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Levers {
     pub(crate) quiet_source: bool,
     pub(crate) mcu_batch: bool,
     pub(crate) dsp_sample: bool,
+    pub(crate) mcu_wait: bool,
 }
 
 impl Levers {
@@ -26,6 +30,7 @@ impl Levers {
             QUIET_SOURCE => &mut self.quiet_source,
             MCU_BATCH => &mut self.mcu_batch,
             DSP_SAMPLE => &mut self.dsp_sample,
+            MCU_WAIT => &mut self.mcu_wait,
             _ => return false,
         };
         *slot = on;
@@ -40,10 +45,13 @@ mod tests {
     #[test]
     fn independent_switches_start_off() {
         let mut v = Levers::default();
-        assert!(!v.quiet_source && !v.mcu_batch && !v.dsp_sample);
+        assert!(!v.quiet_source && !v.mcu_batch && !v.dsp_sample && !v.mcu_wait);
         for (i, key) in ALL.into_iter().enumerate() {
             assert!(v.set(key, true));
-            assert_eq!([v.quiet_source, v.mcu_batch, v.dsp_sample], [i == 0, i == 1, i == 2]);
+            assert_eq!(
+                [v.quiet_source, v.mcu_batch, v.dsp_sample, v.mcu_wait],
+                [i == 0, i == 1, i == 2, i == 3]
+            );
             let before = v;
             assert!(!v.set("unknown", false));
             assert_eq!(v, before);

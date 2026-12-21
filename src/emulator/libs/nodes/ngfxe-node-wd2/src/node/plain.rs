@@ -57,9 +57,13 @@ impl Wd2Node {
             return p;
         }
         let starvations = f.d.uem.n_wd_starvations;
+        let poll = f.levers.mcu_wait && f.levers.dsp_sample && f.levers.quiet_source && !self.cpu.has_breakpoints();
         while p.steps < limit {
             let end = Time(ticks(self.fab.cx.now).saturating_add(TPS));
             let writes = self.fab.view.counters().n_writes;
+            if poll {
+                self.fab.poll.before();
+            }
             let mcu = self.run_agent(MCU, end);
             p.steps += 1;
             let released = self.agents[1].gate().is_open();
@@ -87,7 +91,13 @@ impl Wd2Node {
                 self.fab.cx.now = end.0 / TPS;
                 self.agents[0].local = end;
                 self.agents[1].local = end;
+                if poll {
+                    p.steps += self.after_poll(limit - p.steps);
+                }
             } else {
+                if poll {
+                    self.fab.poll.clear();
+                }
                 self.device_phase(end);
             }
             let f = &self.fab;
@@ -104,6 +114,9 @@ impl Wd2Node {
             if released || self.agents[1].gate().is_open() || f.cx.fx.has_diags() || f.mem.stores.has_hits() {
                 break;
             }
+        }
+        if poll {
+            self.fab.poll.clear();
         }
         p
     }
