@@ -306,9 +306,9 @@ const FACTORY_LLE_BUDGET_BR: u64 = 1_880_000;
 /// The firmware studio's core module's budget: 176,693 B brotli after `wasm-opt -Oz` (133), with a phone's files and
 /// records, and two images compared.
 const STUDIO_BUDGET_BR: u64 = 195_000;
-/// The firmware studio's engine module's budget: 580,316 B brotli after `wasm-opt -O3` (133), with every reader of
-/// a phone's memory.
-const STUDIO_ENGINE_BUDGET_BR: u64 = 639_000;
+/// The firmware studio's engine module's budget: 643,404 B brotli after `wasm-opt -O3` (133), with every reader of
+/// a phone's memory and the 7610's die and installer read as the command line reads them.
+const STUDIO_ENGINE_BUDGET_BR: u64 = 708_000;
 /// The TIKU machine module's budget: 2,699,354 B brotli after `wasm-opt -O3` (133), with the 6230's line as 0.4.6 takes
 /// it (its Bluetooth chip, MCU lead and memory card among it).
 const TIKU_BUDGET_BR: u64 = 2_970_000;
