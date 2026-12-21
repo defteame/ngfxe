@@ -733,6 +733,12 @@ pub trait PhoneIo {
         &[]
     }
 
+    /// Additional speed switches the app should enable for this node when the host has no explicit setting.
+    /// The node as built and a session opened outside the app keep their ordinary defaults.
+    fn app_speed_switches(&self) -> &'static [&'static str] {
+        &[]
+    }
+
     /// Turns speed switch `name` on or off; the machine is the same either way.
     fn set_speed(&mut self, name: &str, on: bool) -> bool {
         let _ = (name, on);
@@ -940,6 +946,7 @@ mod tests {
         assert!(!n.set_camera_scene(0, CameraScene::Pattern));
         assert!(n.buzzer_tone().is_none() && !n.set_buzzer_tone(BuzzerTone::Bright));
         assert!(n.speed_switches().is_empty() && !n.set_speed("anything", false));
+        assert!(n.app_speed_switches().is_empty());
         assert!(!n.set_switch(Switch::RewindTriggers(true)) && !n.set_switch(Switch::SwiNop));
         // a picture holds its pixels, or is no picture
         assert_eq!(

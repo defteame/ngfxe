@@ -267,6 +267,9 @@ impl PhoneIo for AnyNode {
     fn speed_switches(&self) -> &'static [&'static str] {
         each!(self, n => PhoneIo::speed_switches(&**n))
     }
+    fn app_speed_switches(&self) -> &'static [&'static str] {
+        each!(self, n => PhoneIo::app_speed_switches(&**n))
+    }
     fn set_speed(&mut self, name: &str, on: bool) -> bool {
         each!(self, n => PhoneIo::set_speed(&mut **n, name, on))
     }

@@ -162,7 +162,7 @@ impl Probe {
                 rgb: im.rgb,
             }));
         }
-        let session = Session::open(o, inputs).map_err(|e| {
+        let session = Session::open_app(o, inputs).map_err(|e| {
             let mut lines: Vec<String> = e.printed.iter().map(|l| l.text.clone()).collect();
             lines.extend(e.lines.iter().cloned());
             lines.join("\n")

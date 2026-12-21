@@ -370,7 +370,7 @@ pub const TRACE_PORTS: [u8; 2] = [0xED, 0xEE];
 /// Give the phone the session on the heap, keeping the temporary session and its error
 /// formatting off the stack frame that builds the rest of the phone.
 fn open_session(options: SessionOptions, inputs: SessionInputs) -> Result<Box<Session>, Vec<String>> {
-    Session::open(options, inputs).map(Box::new).map_err(|e| {
+    Session::open_app(options, inputs).map(Box::new).map_err(|e| {
         let mut lines: Vec<String> = e.printed.iter().map(|l| l.text.clone()).collect();
         lines.extend(e.lines.iter().map(|l| format!("ngfxe: {l}")));
         lines

@@ -132,8 +132,31 @@ impl Session {
     ///
     /// [`OpenError`]: the stage, the exit, the refusal's lines, and what was printed before it.
     pub fn open(o: SessionOptions, inputs: SessionInputs) -> Result<Session, OpenError> {
-        let o = Box::new(o);
+        Self::open_with_defaults(Box::new(o), inputs, false)
+    }
+
+    /// Opens a phone for the app, including the assembled node's application speed defaults.
+    /// Explicit [`SessionInputs::speed`] settings take precedence. A snapshot carries neither.
+    ///
+    /// # Errors
+    ///
+    /// The same refusals as [`Session::open`], including a switch the node refuses.
+    pub fn open_app(o: SessionOptions, inputs: SessionInputs) -> Result<Session, OpenError> {
+        Self::open_with_defaults(Box::new(o), inputs, true)
+    }
+
+    fn open_with_defaults(o: Box<SessionOptions>, mut inputs: SessionInputs, app: bool) -> Result<Session, OpenError> {
         let mut b = build(&o, &inputs)?;
+        if app {
+            // The same worker can run several kinds of phones. Only the assembled node supplies its defaults.
+            // Keep the list on the usual path through validation, initial restore and later snapshot loads.
+            let node = b.assembled.machine.step_node_mut();
+            for &name in PhoneIo::app_speed_switches(node) {
+                if !inputs.speed.iter().any(|(given, _)| given == name) {
+                    inputs.speed.push((String::from(name), true));
+                }
+            }
+        }
         // what a new card holds, before a kept one is laid on it (`header`)
         let sim_made = b.assembled.machine.nodes().iter().find_map(PhoneIo::sim_card);
         let scn = header(&mut b, &o, &inputs)?;
