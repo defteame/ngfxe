@@ -12,7 +12,7 @@ SDRAM and the on-chip RAM, the blocks the boot and the kernel's start reach as m
 controller, the UPP's three PLLs, DSPMIF, UIF with the power chip and the board's current gauge on its CBUS in WD2's
 form, the 2G body's CTSI cascaded into WD2's interrupt controllers, its accessory interface, its SIM UART (SIMIF) and
 its GenIO pins (PUP), TESTIF in WD2's revision, the UPP's STI window, LEAD3MMI's latches, the DSP's large RAM and the
-API RAM as stores in the DSP's order, the display port with the 7610's panel (`ngfxe-part-display`'s DCS controller
+API RAM as stores in the DSP's order, the display port with either board's panel (`ngfxe-part-display`'s DCS controller
 with 16-bit addresses, 176 × 208) and TIKU's DMA, whose display transfer moves at once and raises its channel's
 completion, the PDA GPIO as one bank of TIKU's, WD2's own system controller, interrupt controllers and timers), the
 trace window as the UPP boards' OSMO part at this die's base, the ISA tap at the two entries the session resolves from
@@ -34,12 +34,10 @@ S60. The run ends at the phone's own power-off. It stops in words where the node
 CBUS transfer to a device the board fits no part at, at a call into the on-chip ROM no stand-in answers, or at a reset
 of the chip.
 
-The panel's glass is the node's display, so a session's frame and `ngfxe run --screenshot` show the 7610's screen. The
-board's lights are lit as the power chip's outputs stand (`outputs`): the 7610's display while DLIGHT is low, its keypad
-while CALLED1 is high.
-The board's keys reach the keyboard driver as it scans them (`keys`): the UIF's matrix (six rows), a column on a PDA
-GPIO line joined to its rows both ways, the five-way key's GPIO lines with their interrupt sources, the power key on the
-power chip.
+The panel's glass is the node's display. The power chip drives the display lights while DLIGHT is low and the
+keypad lights while CALLED1 is high (`outputs`). Both keypads use six UIF rows and a sixth column on a PDA
+GPIO line. The 7610's five-way key uses PDA GPIO inputs. The 6600's rocker uses GenIO inputs and a separate
+GPIO interrupt on Down. The power key goes to the power chip on both boards (`keys`).
 A charger, a headset with its button and the SIM card are put in and pulled out while it runs (`plugs`), each an input
 of the power chip at the board's levels, and the front panel answers them with the rails, the vibra and the battery's
 voltage.
@@ -47,9 +45,9 @@ Its accessory interface's F-UART is the FBUS cable's host port (`fbus`, on the b
 `--fbus-tcp` and the factory's steps reach the cellular software's servers.
 The SIM card in its holder (`sim`; `--sim`: the built-in test card, one with a PIN, or none) talks to the cellular
 software through the UPP's SIM UART, its clock from the CTSI, its supply and its card-detect input at the power chip.
-The camera module (`camera`, where the board fits one) answers its driver on two GenIO lines, switched on by a PDA GPIO
-line; its pictures come in at the camera port (`ngfxe-ip-wd2`'s `ccp`) and go to memory through the DMA at each
-picture's end.
+The camera module (`camera`) is the 7610's M-X or the 6600's TCM8100MD. Each answers its driver on two GenIO
+lines. A PDA GPIO line enables the module. Pictures come in at the camera port (`ngfxe-ip-wd2`'s `ccp`)
+and go to memory through DMA at each picture's end.
 
 The cellular software's power-up self-tests close their loops through the UPP's self-test wiring (`ngfxe-ip-upp`'s
 `stwire`), made from the board's nets to the UEME, the die's connection-test lines and the UEME's loops: TESTIF (WD2's

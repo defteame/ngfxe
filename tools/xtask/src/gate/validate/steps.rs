@@ -442,8 +442,8 @@ pub(super) static STEPS: &[Row] = &[
              is not a built-in picture look offered on every board of it",
         ),
     ),
-    // the wd2 family is in no default bundle either: the assembly's own tests with its board registered (its machine
-    // built, on blank media too, and its DSP slot offered)
+    // the wd2 family is in no default bundle either: the assembly's own tests with its boards registered (each machine
+    // built, on blank media too, its DSP slot offered, and a small program run on each board)
     Row::new(
         "features-assembly-with-wd2",
         "check-features: the assembly's own tests with the wd2 family",
@@ -461,11 +461,14 @@ pub(super) static STEPS: &[Row] = &[
                 "capabilities",
                 "--test",
                 "dsp_offer",
+                "--test",
+                "wd2_board",
                 "--lib",
                 "--locked",
             ],
             "the assembly's own tests fail with the wd2 family on (its feature wd2): its board's node, its machine \
-             built or built on blank media, or its DSP slot's offer",
+             built or built on blank media, its DSP slot's offer, or its boards' power, keys, display and flash read \
+             by a small program",
         ),
     ),
     // its machine in LLE mode, on made-up programs and a network put in a call: the MCU's sleep and what ends it, and the

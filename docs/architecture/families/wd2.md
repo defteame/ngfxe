@@ -46,8 +46,8 @@ WD2's own code or documents name it. The node's block table
 
 | Where | What |
 |---|---|
-| `0x00000000`, `0x02000000`, `0x04000000` | the NOR dies on chip selects 0 to 2; the third holds the C: drive |
-| `0x06000000` | the USB controller on chip select 3 |
+| `0x00000000`, `0x02000000`, `0x04000000` | NOR on chip selects 0 to 2. The 7610's C: drive occupies the third die. The 6600's shares the second die with its extension ROM. |
+| `0x06000000` | the 7610's USB controller or the 6600's fourth NOR die |
 | `0x08000000` | the memory controller, TIKU's |
 | `0x0A000000` | the SDRAM |
 | `0x0C000000`, `0x0C004000` | the on-chip ROM and RAM |
@@ -120,6 +120,11 @@ The products crate registers two boards with the UPP_WD2 v3.2E die. The 6600 use
 runs its MCU at 104 MHz. The 7610 uses two 16 MiB dies and one 8 MiB die, with a 123.5 MHz MCU. Each board's
 system timers count at a quarter of the MCU rate \[D: both kernels' tick periods at their programmed rates\].
 The 6600's global core and A3 variant are the test pair. Its factory start and idle screen are unverified.
+
+The assembly test `wd2_board` runs a synthetic ARM program on each board. It checks the power-key release,
+timer reloads, display writes and the rocker input levels the MCU reads. The 7610 reads its rocker
+on the PDA GPIO. The 6600 reads five GenIO lines and also uses the GPIO 23 low interrupt for Down
+\[C:fw: the keyboard drivers of 4.0421.4 and 5.53.0\].
 
 Their folders are in
 [the product catalog](../../../src/product-catalog/data/dct4/README.md).

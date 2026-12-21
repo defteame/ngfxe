@@ -1,0 +1,212 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! Two WD2 boards on the same synthetic ARM program. The code writes the timer and display over the MCU bus,
+//! then keeps the PUP and GPIO input levels in SDRAM. No firmware, card image or other external input.
+
+#![cfg(all(feature = "wd2", feature = "node-upp"))]
+
+use ngfxe_assembly::runner::BasicRunner;
+use ngfxe_assembly::{AnyNode, Assembled, LaidImage, Request, assemble};
+use ngfxe_catalogue::FirmwareIdentity;
+use ngfxe_desc::ResolvedNode;
+use ngfxe_emu_core::build::LaidMedia;
+use ngfxe_emu_core::surface::{Applied, Input, PhoneIo};
+use ngfxe_emu_machine::RunStop;
+use ngfxe_node_wd2::{NOR_SLOT, Wd2Node, board_facts};
+
+// Device addresses and widths from the v3.2E register map [C:fw]. Use independent bus transactions here
+// to catch an offset or access-width mistake in the wiring.
+const TIMER: u32 = 0x0C12_0A00;
+const GPIO_INPUT: u32 = 0x0C12_0C04;
+const DIF: u32 = 0x0C12_1200;
+const PLL: u32 = 0x0C14_9000;
+const PUP_STATUS: u32 = 0x0C15_020A;
+const RAM: u32 = 0x0A00_0000;
+const PROGRAM: usize = 0x2000;
+const RELEASE: u64 = 2_000;
+
+#[derive(Default)]
+struct Program(Vec<u32>);
+
+impl Program {
+    // LDR Rn, [PC], then B past the literal.
+    fn literal(&mut self, r: u32, value: u32) {
+        self.0.extend([0xE59F_0000 | (r << 12), 0xEA00_0000, value]);
+    }
+
+    fn write(&mut self, address: u32, value: u32) {
+        self.literal(0, address);
+        self.literal(1, value);
+        self.0.push(0xE580_1000); // STR R1, [R0]
+    }
+
+    fn display(&mut self, command: u8, data: &[u8]) {
+        // Parallel 8080 command and short data settings [C:run: the display port's transport tests].
+        self.write(DIF, 0x0228_0000);
+        self.write(DIF + 8, u32::from(command));
+        if !data.is_empty() {
+            assert!(data.len() <= 4);
+            let mut word = [0; 4];
+            word[..data.len()].copy_from_slice(data);
+            self.write(DIF, 0x022C_0000 | (data.len() as u32 - 1));
+            self.write(DIF + 8, u32::from_le_bytes(word));
+        }
+    }
+
+    fn sample_keys(&mut self) {
+        self.literal(3, PUP_STATUS);
+        self.literal(4, GPIO_INPUT);
+        self.literal(8, RAM);
+        self.0.extend([
+            0xE1D3_10B0, // LDRH R1, [R3]
+            0xE588_1000, // STR R1, [R8]
+            0xE594_1000, // LDR R1, [R4]
+            0xE588_1004, // STR R1, [R8, #4]
+            0xEAFF_FFFA, // B back to LDRH
+        ]);
+    }
+
+    fn wait(&mut self) {
+        self.0.extend([
+            0xEE07_0F90, // MCR p15, 0, R0, c7, c0, 4: wait for an interrupt
+            0xEAFF_FFFD, // B back to it
+        ]);
+    }
+
+    fn lay(self, bytes: usize) -> LaidMedia {
+        let mut nor = vec![0xFF; bytes];
+        nor[..4].copy_from_slice(&0xE51F_F004u32.to_le_bytes()); // LDR PC, [PC, #-4]
+        nor[4..8].copy_from_slice(&(PROGRAM as u32).to_le_bytes());
+        for (i, word) in self.0.into_iter().enumerate() {
+            let offset = PROGRAM + 4 * i;
+            nor[offset..offset + 4].copy_from_slice(&word.to_le_bytes());
+        }
+        LaidMedia::one(NOR_SLOT, nor.into_boxed_slice())
+    }
+}
+
+/// The clock, a timer and two display pixels set up.
+fn set_up(pll: u32) -> Program {
+    let mut p = Program::default();
+    p.write(PLL, pll);
+    p.write(TIMER + 4, 2);
+    p.write(TIMER + 0x18, 1_024);
+    p.write(TIMER + 0x10, 1_024);
+    p.display(0x3A, &[5]); // RGB565
+    p.display(0x2A, &[0, 17, 0, 18]); // columns 17 and 18
+    p.display(0x2B, &[0, 42, 0, 42]); // row 42
+    p.display(0x2C, &[0xF8, 0x00, 0x07, 0xE0]); // red, green
+    p
+}
+
+fn start(id: &str, pll: u32, release: u64) -> Assembled {
+    let mut p = set_up(pll);
+    p.sample_keys();
+    on_board(id, p, release)
+}
+
+fn on_board(id: &str, program: Program, release: u64) -> Assembled {
+    let resolved = ngfxe_catalogue::resolve(&FirmwareIdentity::default(), Some(id)).unwrap();
+    let node = ResolvedNode::of(resolved.board, resolved.board.step_node.id).unwrap();
+    let bytes = board_facts(&node).unwrap().nor_bytes();
+    let mut req = Request::new(resolved, program.lay(bytes), LaidImage::default());
+    req.power_hold = Some(release);
+    req.world.cell = None;
+    let ngfxe_assembly::NodeKnobs::Wd2(k) = &mut req.knobs else {
+        panic!("WD2")
+    };
+    k.osmo = false;
+    k.run.quiet = true;
+    k.mic_sample = false;
+    assemble(req).unwrap_or_else(|e| panic!("{id}: {e}"))
+}
+
+fn board(a: &Assembled) -> &Wd2Node {
+    let AnyNode::Wd2(n) = a.machine.step_node() else {
+        panic!("WD2")
+    };
+    n
+}
+
+fn run(a: &mut Assembled, until: u64) {
+    let mut runner = BasicRunner {
+        quiet: true,
+        ..BasicRunner::default()
+    };
+    assert_eq!(a.machine.run(&mut runner, until), RunStop::Reached);
+    assert_eq!(a.machine.steps(), until);
+}
+
+fn press(a: &mut Assembled, name: &str, down: bool) {
+    let keys = a.resolved.board.keys.keys;
+    let id = keys.iter().position(|k| k.name == name).expect("the key") as u16;
+    assert!(matches!(
+        a.machine.step_node_mut().input(&Input::Key { id, down }),
+        Applied::Done { .. }
+    ));
+    let until = a.machine.steps() + 100;
+    run(a, until);
+}
+
+#[test]
+fn the_two_boards_release_power_draw_and_sample_their_own_keys() {
+    // The four-way key and centre presses, in up, right, down, left, centre order, by the wiring records.
+    for (id, pll, pins, port, second_bank, size, reloads) in [
+        ("nhl10-8414", 0x6210, [1, 2, 10, 13, 11], RAM, false, (640, 480), 4),
+        ("rh51-r1", 0x69F0, [3, 4, 5, 6, 7], RAM + 4, true, (1152, 864), 5),
+    ] {
+        let mut a = start(id, pll, RELEASE);
+        assert!(board(&a).fab().devs().uem.power_key_down);
+        run(&mut a, RELEASE - 1);
+        assert!(board(&a).fab().devs().uem.power_key_down);
+        run(&mut a, RELEASE);
+        let d = board(&a).fab().devs();
+        assert!(!d.uem.power_key_down);
+        assert_eq!(d.uem.uemek().is_some(), second_bank);
+        assert_eq!(d.pll.pllcr, pll as u16);
+        assert!(d.pll.locked);
+        assert_eq!(d.pll.n_pllcr_writes, 1);
+        assert_eq!(d.panel.lcd.n_pixels, 2);
+        assert_eq!(d.panel.lcd.ram_cell(42, 17), 0xF800);
+        assert_eq!(d.panel.lcd.ram_cell(42, 18), 0x07E0);
+        let camera = board(&a).camera(0).expect("the board's camera");
+        assert_eq!((camera.width, camera.height), size);
+        for (name, pin) in ["up", "right", "down", "left", "select"].into_iter().zip(pins) {
+            for down in [true, false] {
+                press(&mut a, name, down);
+                let n = board(&a);
+                assert_eq!(n.fab().word(port).unwrap() & (1 << pin) == 0, down, "{id}: {name}");
+                if port == RAM && name == "down" {
+                    assert_eq!(n.fab().word(RAM + 4).unwrap() & (1 << 23) == 0, down);
+                    assert_eq!(n.fab().devs().icv.input[2] & (1 << (75 - 64)) != 0, down);
+                }
+            }
+        }
+        run(&mut a, 5_000);
+        let t = &board(&a).fab().devs().timers.t[0];
+        assert_eq!(t.period, 1_024);
+        assert_eq!(t.zeros, reloads);
+        press(&mut a, "power", true);
+        assert!(board(&a).fab().devs().uem.power_key_down);
+        press(&mut a, "power", false);
+        assert!(!board(&a).fab().devs().uem.power_key_down);
+    }
+}
+
+/// Two guest seconds of the power key held, the core in its wait for an interrupt once the program is done.
+#[test]
+fn two_guest_seconds_of_synthetic_power_hold() {
+    const AT: u64 = 52_000_000;
+    for (id, pll) in [("nhl10-8414", 0x6210), ("rh51-r1", 0x69F0)] {
+        let mut p = set_up(pll);
+        p.wait();
+        let mut a = on_board(id, p, AT);
+        assert!(board(&a).fab().devs().uem.power_key_down);
+        run(&mut a, AT - 1);
+        assert!(board(&a).fab().devs().uem.power_key_down, "{id}: held");
+        run(&mut a, AT);
+        assert!(!board(&a).fab().devs().uem.power_key_down, "{id}: released");
+        run(&mut a, AT + 1);
+        assert!(!board(&a).fab().devs().uem.power_key_down, "{id}: stays up");
+    }
+}
