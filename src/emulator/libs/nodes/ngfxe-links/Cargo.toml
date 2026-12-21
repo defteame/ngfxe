@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-links"
+description = "The links between the nodes of a machine, by mechanism: a UART's characters and flow-control lines, a net's levels, a PCM link's words"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ngfxe-emu-core = { workspace = true }
+
+[dev-dependencies]
+# the links' sections saved and loaded back
+ngfxe-emu-state = { workspace = true }

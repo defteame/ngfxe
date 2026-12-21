@@ -877,7 +877,7 @@ The rules behind the table:
 | `ngfxe-node-<...>` | in the workspace: `ngfxe-node-tiku`, `ngfxe-node-upp`, `ngfxe-node-wd2`; designed: `ngfxe-node-da250`, `ngfxe-node-mad`, `ngfxe-node-nomadik`, `ngfxe-node-omap1`, `ngfxe-node-omap2`, `ngfxe-node-rap` | `soc` 37, `block-table` 6 | — | 43 |
 | `ngfxe-cpu-arm` | in the workspace | `core` 8 | — | 8 |
 | `ngfxe-subsys-<...>` | in the workspace: `ngfxe-subsys-accline`, `ngfxe-subsys-lead3`, `ngfxe-subsys-radio` | `dsp` 8 | — | 8 |
-| `ngfxe-links` | designed: design:architecture to 3.4; design:multi-node | `link` 4 | — | 4 |
+| `ngfxe-links` | in the workspace | `link` 4 | — | 4 |
 | `ngfxe-pmic-<...>` | in the workspace: `ngfxe-pmic-uem`; designed: `ngfxe-pmic-aem`, `ngfxe-pmic-ccont`, `ngfxe-pmic-gazoo`, `ngfxe-pmic-menelaus`, `ngfxe-pmic-retu`, `ngfxe-pmic-tahvo`, `ngfxe-pmic-touareg` | `pmic` 18 | — | 18 |
 | `ngfxe-part-power` | in the workspace | `power` 1, `light` 1, `battery` 18 | — | 20 |
 | `ngfxe-part-rf` | in the workspace | `rf` 18, `rf-frontend` 0 | — | 18 |
@@ -916,7 +916,6 @@ The designed crates — what the plans name and the workspace does not hold yet 
 | `ngfxe-ip-primecell` | ARM's PrimeCell blocks in the RAP dies | design:architecture; at the family's start | 1 family, 11 items |
 | `ngfxe-ip-rap` | the RAP dies' own blocks | design:architecture; at the family's start | 1 family, 13 items |
 | `ngfxe-isa-c54x` | the C54x instruction set, shared with the tools | design:architecture; at the family's start | 1 item |
-| `ngfxe-links` | the links between two nodes of a machine: kinds by mechanism, the measured name a field | design:architecture to 3.4; design:multi-node | 1 kind, 4 items |
 | `ngfxe-node-da250` | the TMS320DA250 auxiliary DSP's node, on ngfxe-cpu-c55x | design:architecture; design:aux-nodes | 1 node, 3 items |
 | `ngfxe-node-mad` | the MAD SoC line's node | design:architecture; at the family's start | 1 family, 1 node, 4 items |
 | `ngfxe-node-nomadik` | the Nomadik STn8815 application node | design:architecture; with its first phone | 1 node, 2 items |

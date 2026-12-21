@@ -3731,6 +3731,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ngfxe-links"
+version = "0.4.9"
+dependencies = [
+ "ngfxe-emu-core",
+ "ngfxe-emu-state",
+]
+
+[[package]]
 name = "ngfxe-mdi"
 version = "0.4.9"
 dependencies = [

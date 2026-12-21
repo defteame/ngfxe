@@ -85,6 +85,7 @@ ngfxe-subsys-radio = { path = "src/emulator/libs/nodes/ngfxe-subsys-radio" }
 ngfxe-node-tiku = { path = "src/emulator/libs/nodes/ngfxe-node-tiku" }
 ngfxe-node-wd2 = { path = "src/emulator/libs/nodes/ngfxe-node-wd2" }
 ngfxe-assembly = { path = "src/emulator/libs/nodes/ngfxe-assembly" }
+ngfxe-links = { path = "src/emulator/libs/nodes/ngfxe-links" }
 ngfxe-emu-proto = { path = "src/emulator/libs/runtime/ngfxe-emu-proto" }
 ngfxe-args = { path = "src/emulator/libs/host/ngfxe-args" }
 ngfxe-isa-arm = { path = "src/shared/libs/isa/ngfxe-isa-arm" }
