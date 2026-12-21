@@ -325,8 +325,8 @@ impl Wd2Node {
         }
         add(Sec::Ccp, Place::ONLY, &ngfxe_ip_wd2::ccp::SECTION);
         // the camera module, where the board fits one and the run one (crate::camera)
-        if self.fab.d.camera.is_some() {
-            add(Sec::Sensor, Place::ONLY, &ngfxe_part_camera::tsb_mx::SECTION);
+        if let Some(camera) = self.fab.d.camera.as_deref() {
+            add(Sec::Sensor, Place::ONLY, &camera.sensor.section());
             add(Sec::SensorBus, Place::ONLY, &ngfxe_emu_core::pins::i2c::SECTION);
             add(Sec::Pictures, Place::ONLY, &crate::camera::SECTION);
         }

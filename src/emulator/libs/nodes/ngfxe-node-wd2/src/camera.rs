@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The camera: the module ([`ngfxe_part_camera::TsbMx`]) with its registers on two GenIO lines the driver works by hand
-//! (I²C), switched on by a PDA GPIO line, its pictures coming in at the camera port ([`ngfxe_ip_wd2::ccp`]) and out to
+//! The camera module ([`TsbMx`] or [`Tcm8100`]) has its registers on two GenIO lines the driver works by hand
+//! (I²C). A PDA GPIO line enables the module. Pictures come in at the camera port ([`ngfxe_ip_wd2::ccp`]) and out to
 //! memory through a DMA channel on the port's request.
 //!
 //! The pins \[C:fw: 4.0421.4's `camxpdd.pdd`; C: the schematics\]: SCL on GenIO 23 and SDA on GenIO 24 (PUP's second
@@ -24,7 +24,7 @@ use alloc::boxed::Box;
 use alloc::vec::Vec;
 
 use ngfxe_emu_bus::{Bus, DeviceSet, Fidelity, Rung};
-use ngfxe_emu_core::pins::i2c::{I2c, Lines};
+use ngfxe_emu_core::pins::i2c::{I2c, I2cTarget, Lines};
 use ngfxe_emu_core::surface::{Camera, CameraScene};
 use ngfxe_emu_core::{AccessAttrs, AccessCtx, Effects, Origin, Time};
 use ngfxe_emu_state::Visit;
@@ -32,12 +32,12 @@ use ngfxe_ip_upp::pup::Pup;
 use ngfxe_ip_wd2::ccp::{self, Ccp};
 use ngfxe_ip_wd2::gpio::Gpio;
 use ngfxe_ip_wd2::sdma::{self, Sdma, reg};
-use ngfxe_part_camera::{ImageScene, Scene, TsbMx};
+use ngfxe_part_camera::{ImageScene, Scene, Tcm8100, TsbMx, tcm8100, tsb_mx};
 
 use crate::fabric::{Fab, ticks};
 use crate::wiring;
 
-/// The camera's known-limitations row beside its sensor's (`ngfxe-part-camera`'s `tsb-mx`) and its port's.
+/// The camera's known-limitations row beside those of the sensors and the port.
 #[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
 const DEBT: &[Fidelity] = &[
     // the pictures' time chosen; a picture's words given to the channel together at its end
@@ -73,11 +73,79 @@ pub(crate) struct Turn {
     taken: u64,
 }
 
+/// The two sensors have different register files and output formats. The bus, enable and DMA path are shared.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub(crate) enum Sensor {
+    Mx(TsbMx),
+    Vga(Tcm8100),
+}
+
+impl Sensor {
+    pub(crate) const fn section(&self) -> ngfxe_emu_core::Leaf {
+        match self {
+            Self::Mx(_) => tsb_mx::SECTION,
+            Self::Vga(_) => tcm8100::SECTION,
+        }
+    }
+
+    fn on(&self) -> bool {
+        match self {
+            Self::Mx(s) => s.on(),
+            Self::Vga(s) => s.on(),
+        }
+    }
+
+    fn enable(&mut self, on: bool) {
+        match self {
+            Self::Mx(s) => s.enable(on),
+            Self::Vga(s) => s.shutdown(on),
+        }
+    }
+
+    fn target(&mut self) -> &mut dyn I2cTarget {
+        match self {
+            Self::Mx(s) => s,
+            Self::Vga(s) => s,
+        }
+    }
+
+    /// The output size and format used to detect whether a bus write can change the next picture edge.
+    fn picture(&self) -> Option<((u32, u32), u8)> {
+        match self {
+            Self::Mx(s) => s.picture().map(|(size, format)| (size, format as u8)),
+            Self::Vga(s) => s.picture().map(|(size, format)| (size, format as u8)),
+        }
+    }
+
+    pub(crate) fn scene_reads(&self) -> u64 {
+        match self {
+            Self::Mx(s) => s.scene_reads(),
+            Self::Vga(s) => s.scene_reads(),
+        }
+    }
+
+    pub(crate) fn preview(&self, w: u32, h: u32, rgb: &mut [u8]) {
+        match self {
+            Self::Mx(s) => s.preview(w, h, rgb),
+            Self::Vga(s) => s.preview(w, h, rgb),
+        }
+    }
+}
+
+impl Visit for Sensor {
+    fn visit(&mut self, v: &mut dyn ngfxe_emu_state::Visitor) {
+        match self {
+            Self::Mx(s) => s.visit(v),
+            Self::Vga(s) => s.visit(v),
+        }
+    }
+}
+
 /// The camera on its pins.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub(crate) struct CameraPins {
     /// The module.
-    pub(crate) sensor: TsbMx,
+    pub(crate) sensor: Sensor,
     /// Its bus.
     pub(crate) bus: I2c,
     /// The pictures' time.
@@ -100,10 +168,10 @@ pub(crate) enum Edge {
 }
 
 impl CameraPins {
-    /// The camera with SCL and SDA on GenIO lines `pins`, its enable on GPIO line `enable`, `scene` in front of it.
-    pub(crate) fn new(pins: [u32; 2], enable: u32, scene: Scene) -> CameraPins {
+    /// The camera with SCL and SDA on GenIO lines `pins`, its enable on GPIO line `enable`.
+    pub(crate) fn new(pins: [u32; 2], enable: u32, sensor: Sensor) -> CameraPins {
         CameraPins {
-            sensor: TsbMx::new(scene),
+            sensor,
             bus: I2c::new(),
             turn: Turn { next: NEVER, taken: 0 },
             pins,
@@ -132,7 +200,7 @@ impl CameraPins {
             scl: pup.driven(scl) != Some(false),
             sda: pup.driven(sda) != Some(false),
         };
-        self.bus.sense(m, &mut self.sensor, fx);
+        self.bus.sense(m, self.sensor.target(), fx);
         pup.set_input(scl, true, m.scl);
         pup.set_input(sda, true, self.bus.sda());
         if self.sensor.picture() != was {
@@ -142,7 +210,7 @@ impl CameraPins {
     }
 
     /// Whether pictures come in.
-    const fn giving(&self, port: &Ccp) -> bool {
+    fn giving(&self, port: &Ccp) -> bool {
         port.clocked() && self.sensor.picture().is_some()
     }
 
@@ -159,7 +227,11 @@ impl CameraPins {
             port.lost();
             return (Edge::None, false);
         }
-        let turn = hz / u64::from(self.sensor.frames_per_second());
+        let rate = match &self.sensor {
+            Sensor::Mx(s) => s.frames_per_second(),
+            Sensor::Vga(s) => s.frames_per_second(),
+        };
+        let turn = hz / u64::from(rate);
         let gap = turn / GAP_PARTS;
         if self.turn.next == NEVER {
             self.turn.next = now + gap;
@@ -182,16 +254,21 @@ impl CameraPins {
     /// The picture that just came in as the port's words, its first byte the top one; counted as taken.
     pub(crate) fn words(&mut self) -> Vec<u32> {
         self.turn.taken = self.turn.taken.wrapping_add(1);
-        self.sensor
-            .frame()
-            .chunks_exact(4)
-            .map(|b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]))
-            .collect()
+        match &mut self.sensor {
+            Sensor::Mx(s) => s.frame(),
+            Sensor::Vga(s) => s.frame(),
+        }
+        .chunks_exact(4)
+        .map(|b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]))
+        .collect()
     }
 
     /// The camera as a frontend sees it.
     pub(crate) const fn surface(&self) -> Camera {
-        let (width, height) = ngfxe_part_camera::tsb_mx::FULL;
+        let (width, height) = match &self.sensor {
+            Sensor::Mx(_) => tsb_mx::FULL,
+            Sensor::Vga(_) => tcm8100::FULL,
+        };
         Camera {
             name: NAME,
             width: width as u16,
@@ -213,7 +290,10 @@ impl CameraPins {
                 None => return false,
             },
         };
-        self.sensor.set_scene(scene);
+        match &mut self.sensor {
+            Sensor::Mx(s) => s.set_scene(scene),
+            Sensor::Vga(s) => s.set_scene(scene),
+        }
         true
     }
 
@@ -223,7 +303,10 @@ impl CameraPins {
     ///
     /// The writer's.
     pub(crate) fn report(&self, port: &Ccp, f: &mut dyn core::fmt::Write) -> core::fmt::Result {
-        self.sensor.report(f)?;
+        match &self.sensor {
+            Sensor::Mx(s) => s.report(f)?,
+            Sensor::Vga(s) => s.report(f)?,
+        }
         writeln!(
             f,
             "camera    {} picture(s) came in, {} taken by a channel; the bus: {} transfer(s), {} unanswered",
@@ -248,7 +331,10 @@ impl Fab {
                 self.camera_copy();
                 let d = &mut *self.d;
                 if let Some(c) = d.camera.as_deref_mut() {
-                    c.sensor.pass_frame();
+                    match &mut c.sensor {
+                        Sensor::Mx(s) => s.pass_frame(),
+                        Sensor::Vga(s) => s.pass_frame(),
+                    }
                 }
                 d.ccp.frame_end();
             }
@@ -315,7 +401,6 @@ impl Fab {
 
 #[cfg(test)]
 mod tests {
-    use ngfxe_emu_core::pins::i2c::I2cTarget;
     use ngfxe_part_camera::tsb_mx::{ADDRESS, HEADER, reg};
 
     use super::*;
@@ -326,11 +411,13 @@ mod tests {
     /// The camera with its module on, giving YUV pictures of 160 × 120 (the picture register's output bit and size 3,
     /// as the driver writes them), and the port with its bus clock on.
     fn giving() -> (CameraPins, Ccp) {
-        let mut c = CameraPins::new([23, 24], 10, Scene::Pattern);
+        let mut c = CameraPins::new([23, 24], 10, Sensor::Mx(TsbMx::new(Scene::Pattern)));
+        assert_eq!(c.sensor.section(), tsb_mx::SECTION);
         c.sensor.enable(true);
         let fx = &mut Effects::default();
-        assert!(c.sensor.addressed(ADDRESS, false, fx));
-        assert!(c.sensor.written(reg::PICTURE as u8, fx) && c.sensor.written(0x20 | 3, fx));
+        let bus = c.sensor.target();
+        assert!(bus.addressed(ADDRESS, false, fx));
+        assert!(bus.written(reg::PICTURE as u8, fx) && bus.written(0x20 | 3, fx));
         let mut port = Ccp::new();
         port.reg[(ccp::BUSCLKENR >> 2) as usize] = 1;
         (c, port)
@@ -369,6 +456,28 @@ mod tests {
         assert_eq!(c.advance(&mut port, 1_000, HZ), (Edge::None, false));
         assert!(!port.receiving(), "the picture coming in is lost");
         assert_eq!(c.due(), NEVER);
+    }
+
+    #[test]
+    fn the_vga_module_uses_its_own_registers_frame_and_section() {
+        let mut c = CameraPins::new([24, 23], 10, Sensor::Vga(Tcm8100::new(Scene::Pattern)));
+        assert_eq!(c.sensor.section(), tcm8100::SECTION);
+        let fx = &mut Effects::default();
+        assert!(!c.sensor.target().addressed(tcm8100::ADDRESS, false, fx));
+        c.sensor.enable(true);
+        let bus = c.sensor.target();
+        assert!(bus.addressed(tcm8100::ADDRESS, false, fx));
+        assert!(bus.written(tcm8100::reg::PICTURE as u8, fx));
+        assert!(bus.written(2, fx));
+        let surface = c.surface();
+        assert_eq!((surface.width, surface.height), (640, 480));
+        assert_eq!(c.words().len(), 640 * (480 + 1) * 2 / 4);
+        assert_eq!(c.sensor.scene_reads(), 1);
+        let bytes = ngfxe_emu_state::save(tcm8100::SECTION.name, &mut c.sensor).unwrap();
+        c.sensor.enable(false);
+        assert!(c.sensor.picture().is_none());
+        ngfxe_emu_state::load(tcm8100::SECTION.name, &mut c.sensor, &bytes).unwrap();
+        assert_eq!(c.sensor.picture().unwrap().0, (640, 480));
     }
 
     #[test]

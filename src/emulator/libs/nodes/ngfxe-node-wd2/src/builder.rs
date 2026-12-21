@@ -56,6 +56,7 @@ use ngfxe_pmic_uem::{BoardLevels, Uem};
 
 use crate::answer::{Answer, answer};
 use crate::board::{BoardFacts, RamWindow, board_facts, package};
+use crate::camera::Sensor;
 use crate::catchall::CatchAll;
 use crate::codec::Sound;
 use crate::config::Wd2Options;
@@ -329,9 +330,11 @@ fn camera(n: &ResolvedNode, scene: Option<&ngfxe_part_camera::Scene>) -> Result<
         return Err(err("the part on the camera port is not a camera module"));
     };
     let sensor = need(&module.sensor, "the camera module's sensor")?;
-    if sensor != ngfxe_part_camera::tsb_mx::NAME {
-        return Err(err(format!("no camera sensor {sensor:?} in this build")));
-    }
+    let module = match sensor {
+        ngfxe_part_camera::tsb_mx::NAME => scene.map(|s| Sensor::Mx(ngfxe_part_camera::TsbMx::new(s.clone()))),
+        ngfxe_part_camera::tcm8100::NAME => scene.map(|s| Sensor::Vga(ngfxe_part_camera::Tcm8100::new(s.clone()))),
+        _ => return Err(err(format!("no camera sensor {sensor:?} in this build"))),
+    };
     let [scl, sda] = need(i2c, "the camera's bus")?;
     let enable = need(enable, "the camera module's enable")?;
     if scl.bank != Wd2Bank::Genio || sda.bank != Wd2Bank::Genio || enable.bank != Wd2Bank::Gpio {
@@ -340,7 +343,7 @@ fn camera(n: &ResolvedNode, scene: Option<&ngfxe_part_camera::Scene>) -> Result<
         ));
     }
     let pins = [u32::from(scl.line), u32::from(sda.line)];
-    Ok(scene.map(|s| Box::new(crate::camera::CameraPins::new(pins, u32::from(enable.line), s.clone()))))
+    Ok(module.map(|s| Box::new(crate::camera::CameraPins::new(pins, u32::from(enable.line), s))))
 }
 
 /// The current gauge at its CBUS device, where the board fits one: ZOCUS's register file, its identity as the board
