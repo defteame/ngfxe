@@ -607,6 +607,19 @@ mod tests {
         );
     }
 
+    /// Select a released fixture by its version, independently of the catalogue's order.
+    #[cfg(feature = "wd2")]
+    fn wd2_build(version: &str) -> &'static ngfxe_desc::Build {
+        let target = ngfxe_desc::SwVersion::parse_dotted(version).expect("a dotted release");
+        ngfxe_catalogue::CATALOGUE
+            .builds()
+            .map(|(_, build)| build)
+            .find(|b| {
+                b.mcu_version() == Some(target) && b.pins.is_some_and(|p| p.board.step_node.silicon.soc == SocKind::Wd2)
+            })
+            .expect("a registered WD2 build")
+    }
+
     /// With `wd2` beside `upp`, each WD2 build resolves by id to its board. It boots from the NOR, its
     /// blank medium is its banks end to end, all erased, and it is keyed by the WD2 node crate's number. Its machine is
     /// built, by the dispatch and by `blank_machine`: a WD2 node at the reset vector over the erased banks, the first
@@ -615,8 +628,8 @@ mod tests {
     #[cfg(feature = "wd2")]
     #[test]
     fn a_wd2_build_reaches_its_node_crate_which_builds_its_machine() {
-        for (id, mfr, dev) in [("rh51-v4.0421.4", 0x00EC, 0x22F8), ("nhl10-v5.53.0", 0x0001, 0x277E)] {
-            check_wd2_build(id, mfr, dev);
+        for (version, mfr, dev) in [("4.0421.4", 0x00EC, 0x22F8), ("5.53.0", 0x0001, 0x277E)] {
+            check_wd2_build(wd2_build(version).id, mfr, dev);
         }
     }
 
@@ -706,11 +719,12 @@ mod tests {
         const CS: u32 = 0x0200_0000;
         const SDRAM: u32 = 0x0A00_0000;
         const TIMER0: u32 = 0x0C12_0A00;
-        for (id, banks, rate, timer_rate, period) in [
-            ("rh51-r1", 3u32, (360, 19), (1_440, 19), 482_421u32),
-            ("nhl10-8414", 4, (45, 2), (90, 1), 406_250),
+        for (version, banks, rate, timer_rate, period) in [
+            ("4.0421.4", 3u32, (360, 19), (1_440, 19), 482_421u32),
+            ("5.53.0", 4, (45, 2), (90, 1), 406_250),
         ] {
-            let board = ngfxe_catalogue::CATALOGUE.board(id).unwrap();
+            let board = wd2_build(version).pins.unwrap().board;
+            let id = board.id;
             let r = ResolvedNode::of(board, board.step_node.id).unwrap();
             let f = ngfxe_node_wd2::board_facts(&r).unwrap();
             let (knobs, mut media, base) = blank(&r).unwrap();
@@ -796,10 +810,7 @@ mod tests {
         use ngfxe_emu_instruments::landmarks::{Landmark, Landmarks};
 
         // The run length below is based on this board's 360/19 clock.
-        let (product, _) = ngfxe_catalogue::CATALOGUE
-            .build("rh51-v4.0421.4")
-            .expect("the build, by its id");
-        let board = product.boards[0];
+        let board = wd2_build("4.0421.4").pins.unwrap().board;
         let r = ResolvedNode::of(board, board.step_node.id).expect("its node");
         let (_, media, base) = blank(&r).expect("its blank media");
         let at = |name: &str, va: u32| Landmark {

@@ -749,7 +749,7 @@ pub static NOR_4347287: MemPackage = MemPackage {
                 dev: 0x277E,
                 ext: 0,
             },
-            "doc:Spansion S29NS-J revision A11 table 8.11 (device words 277E, 2702, 2700). The 5.53.0 parts \
+            "doc:Spansion S29NS-J revision A11 table 8.11 (three device words starting with 0x277E). The 5.53.0 parts \
              list at 0x74E0 includes this die [C:fw]. With it the build programs the MCU clock [C:run]. \
              The actual part fitted under this code is unknown",
         ),
