@@ -16,8 +16,8 @@
 //!
 //! The die is the board's boot slot: its NOR dies, as the board's description gives them
 //! (`ngfxe_catalogue::media::flash_dies`), end to end in base order, as the line's node crate lays them \[C:
-//! `ngfxe-node-wd2`'s boot slot\]; a die the package writes nothing on is laid erased (the 7610's third, its C:
-//! drive's). The pair's lay and the slot are the session's WD2 opener's (`ngfxe_emu_session::open::wd2`), which lays a
+//! `ngfxe-node-wd2`'s boot slot\]; the flash the package leaves alone, the C: drive's, is laid erased (a die of its own,
+//! or the end of the one that holds the variant's extension ROM). The pair's lay and the slot are the session's WD2 opener's (`ngfxe_emu_session::open::wd2`), which lays a
 //! core, an installer's pair or a die for a run by the same code. The lay's own test is the boot's: Nokia's two ROM
 //! digests, the variant's extension ROM's and the core ROM's, read over the die at the addresses the CPU reads them
 //! (`ngfxe_fw_facade::wd2::check`); a digest that does not match fails the build, as it stops the phone in its boot
@@ -52,8 +52,8 @@
 //! its revision ([`REVISION`]) and the DSP's own code. Its stamp carries `bringup`, what the lay leaves out ([`LACKS`]),
 //! and `ngfxe factory publish` publishes the die with it: it was booted for its factory state and its first boot.
 
-use ngfxe_bytes::IoError;
 use ngfxe_bytes::hex::HexSpaced;
+use ngfxe_bytes::{Extent, IoError, ReadAt};
 use ngfxe_catalogue::media::FlashDie;
 use ngfxe_desc::{Build, ImageRole, MadeRecord, ProcedureId, Product};
 use ngfxe_digest::sha256_hex;
@@ -486,8 +486,8 @@ fn trace_step(line: &str) -> Option<u64> {
 }
 
 /// The first boot held to the phone's own signals: the kernel side's question of the start-up reason in the trace,
-/// with no "not found" anywhere; the dies the package writes nothing on (`unwritten`, their ranges in the die) written
-/// by the phone; its own write of the reason in the trace after the question, and PERM's read-back of it, 100
+/// with no "not found" anywhere; the flash the package leaves alone (`unwritten`, its ranges in the die) written by the
+/// phone; its own write of the reason in the trace after the question, and PERM's read-back of it, 100
 /// ([`REASON_KEPT`]); the power-off answered `68 00`, then the phone off after the request. Returns the question's
 /// step, the bytes written there, the read-back's and the power-off's answers, and the phone's off step and reason.
 ///
@@ -540,7 +540,7 @@ pub fn first_boot_check(
 }
 
 /// The first boot's run on F1's die `factory` ([`first_boot`]), held to the phone's signals ([`first_boot_check`]) over
-/// the dies the package writes nothing on (`unwritten`), its lines said; its record and the die it left.
+/// the flash the package leaves alone (`unwritten`), its lines said; its record and the die it left.
 fn run_first_boot(
     r: &BuildRecipe,
     host: &dyn Host,
@@ -699,13 +699,12 @@ fn check(die: &[u8], banks: &[FlashDie], say: &mut Say<'_>) -> Result<(), Factor
     Ok(())
 }
 
-/// What the stamp says of the board's other media: none beside its NOR dies, which are the die; the dies the package
-/// writes nothing on (each at or past `written`, the end of what it writes or erases), from `banks`, laid erased.
-fn other_media(banks: &[FlashDie], written: u64) -> String {
-    let erased: Vec<String> = banks
+/// What the stamp says of the board's other media: none beside its NOR dies, which are the die; the flash the package
+/// leaves alone (`left`: [`untouched`]) laid erased.
+fn other_media(left: &[Untouched]) -> String {
+    let erased: Vec<String> = left
         .iter()
-        .filter(|d| u64::from(d.base) >= written)
-        .map(|d| format!("0x{:08X} + {}", d.base, d.bytes))
+        .map(|u| format!("0x{:08X} + {}", u.base, u.slot.len()))
         .collect();
     if erased.is_empty() {
         String::from("absent: the die is the board's NOR dies")
@@ -791,21 +790,84 @@ struct Lay {
     die: Vec<u8>,
     record: LayStamp,
     others: String,
-    /// The dies the package writes nothing on, as ranges of the die: the C: drive's.
+    /// The flash the package leaves alone, as ranges of the die: the C: drive's.
     unwritten: Vec<core::ops::Range<usize>>,
 }
 
-/// The dies the package writes nothing on (each at or past `written`, the end of what it writes or erases), as ranges
-/// of the boot slot laid from `banks`.
-fn unwritten(banks: &[FlashDie], written: u64) -> Vec<core::ops::Range<usize>> {
+/// A span of the flash the package neither writes nor erases.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Untouched {
+    /// Its flash address.
+    base: u64,
+    /// Its range of the boot slot.
+    slot: core::ops::Range<usize>,
+}
+
+/// The flash of the dies `banks` the package leaves alone, where the phone keeps its C: drive: the dies at or past the
+/// end of what it writes or erases (`flash`'s length: a board that gives the drive a die of its own); where it reaches
+/// into every die, the longest span of one die that no record writes (a hole of `flash`) and no area of `erased` clears
+/// (a board whose drive shares a die with the variant's extension ROM).
+fn untouched(banks: &[FlashDie], flash: &dyn ReadAt, erased: &[core::ops::Range<u64>]) -> Vec<Untouched> {
     let mut at = 0usize;
-    let mut out = Vec::new();
+    let mut whole = Vec::new();
+    let mut longest: Option<Untouched> = None;
     for d in banks {
-        let n = d.bytes as usize;
-        if u64::from(d.base) >= written {
-            out.push(at..at + n);
+        let (base, n) = (u64::from(d.base), d.bytes as usize);
+        if base >= flash.len() {
+            whole.push(Untouched { base, slot: at..at + n });
+        }
+        for free in free_spans(base..base + u64::from(d.bytes), flash, erased) {
+            let from = at + (free.start - base) as usize;
+            let span = Untouched {
+                base: free.start,
+                slot: from..from + (free.end - free.start) as usize,
+            };
+            if longest.as_ref().is_none_or(|l| l.slot.len() < span.slot.len()) {
+                longest = Some(span);
+            }
         }
         at += n;
+    }
+    if whole.is_empty() {
+        longest.into_iter().collect()
+    } else {
+        whole
+    }
+}
+
+/// The spans of the flash range `die` that no record of `flash` writes and no area of `erased` clears, in order.
+fn free_spans(
+    die: core::ops::Range<u64>,
+    flash: &dyn ReadAt,
+    erased: &[core::ops::Range<u64>],
+) -> Vec<core::ops::Range<u64>> {
+    let mut out = Vec::new();
+    let mut at = die.start;
+    while at < die.end {
+        // an area that clears `at` is passed over whole
+        if let Some(area) = erased.iter().find(|a| a.contains(&at)) {
+            at = area.end;
+            continue;
+        }
+        let (end, hole) = if at >= flash.len() {
+            (die.end, true)
+        } else {
+            match flash.extent_at(at) {
+                Extent::Hole { end, .. } if end < flash.len() => (end, true),
+                Extent::Hole { .. } => (die.end, true),
+                Extent::Data { end } => (end, false),
+            }
+        };
+        // no further than the next area, nor the die
+        let next = erased.iter().map(|a| a.start).filter(|a| *a > at).min();
+        let end = end.min(next.unwrap_or(die.end)).min(die.end).max(at + 1);
+        if hole {
+            match out.last_mut() {
+                Some(core::ops::Range { end: last, .. }) if *last == at => *last = end,
+                _ => out.push(at..end),
+            }
+        }
+        at = end;
     }
     out
 }
@@ -858,8 +920,9 @@ fn lay_slot(
         sha256: sha256_hex(&die).to_string(),
     };
     say.line(format!("lay: the boot slot {}", record.sha256));
-    let others = other_media(&slot_banks, laid.flash.len());
-    let unwritten = unwritten(&slot_banks, laid.flash.len());
+    let left = untouched(&slot_banks, &*laid.flash, &laid.erased);
+    let others = other_media(&left);
+    let unwritten = left.into_iter().map(|u| u.slot).collect();
     Ok(Lay {
         inp,
         die,
@@ -983,6 +1046,9 @@ pub(crate) fn build(
 
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+
+    use ngfxe_bytes::{Memory, Sparse, SparseExtent};
     use ngfxe_desc::MadePayload;
 
     use super::*;
@@ -1227,15 +1293,49 @@ mod tests {
         assert!(e.contains("did not switch itself off"), "still on: {e}");
     }
 
-    /// The board's other media as the stamp says them: the dies the package writes nothing on, by the board's bases.
+    /// The flash a package leaves: records at `runs`, its end at `len`.
+    fn laid(runs: &[core::ops::Range<u64>], len: u64) -> Sparse {
+        let extents = runs
+            .iter()
+            .enumerate()
+            .map(|(seg, r)| SparseExtent {
+                range: r.clone(),
+                src: Arc::new(Memory::new(vec![0u8; (r.end - r.start) as usize])),
+                src_off: 0,
+                seg: seg as u32,
+            })
+            .collect();
+        Sparse::new(extents, 0xFF, len).expect("a sparse flash")
+    }
+
+    /// The board's other media as the stamp says them: the flash the package leaves alone, by the board's bases.
     #[test]
-    fn the_dies_the_package_writes_nothing_on_are_said_erased() {
-        let banks = small_banks();
+    fn the_flash_the_package_leaves_alone_is_said_erased() {
+        let left = untouched(&small_banks(), &laid(&[0..0x1000, 0x2000..0x2800], 0x2800), &[]);
         assert_eq!(
-            other_media(&banks, 0x2800),
+            other_media(&left),
             "absent: the die is the board's NOR dies, 0x00004000 + 2048 laid erased (the package writes nothing there)"
         );
-        assert_eq!(other_media(&banks, 0x4800), "absent: the die is the board's NOR dies");
+        assert_eq!(other_media(&[]), "absent: the die is the board's NOR dies");
+    }
+
+    /// A board whose package reaches into every die: the drive's flash is the longest span of one die that no record
+    /// writes and no erase area clears, past the variant's records in its die; a shorter one elsewhere is not it.
+    #[test]
+    fn a_drive_that_shares_a_die_is_the_longest_span_left_alone() {
+        let banks = [die(0, 0x1000), die(0x2000, 0x1000), die(0x4000, 0x1000)];
+        // the variant's records at the second die's start, an area cleared past them; the third die's end left alone
+        let flash = laid(&[0..0x1000, 0x2000..0x2200, 0x4000..0x4E00], 0x4E00);
+        let left = untouched(&banks, &flash, &[0x2100..0x2400, 0x4000..0x4E00]);
+        assert_eq!(
+            left,
+            [Untouched {
+                base: 0x2400,
+                slot: 0x1400..0x2000
+            }]
+        );
+        // the whole of the flash written or cleared leaves none
+        assert!(untouched(&banks, &flash, &[0x2000..0x3000, 0x4000..0x4000 + 0x1000]).is_empty());
     }
 
     /// The first boot's run: the factory state's die, the DSP's own code, nothing sent but the power-off past the C:
@@ -1270,12 +1370,12 @@ mod tests {
         assert!(f.until.is_none() && f.walk.is_none());
     }
 
-    /// The dies the package writes nothing on, as the die's ranges: the board's last, past what it writes.
+    /// The dies the package writes nothing on, as the die's ranges: the board's last, past what it writes, whatever else
+    /// it leaves alone.
     #[test]
     fn the_unwritten_dies_are_the_slot_s_ranges() {
-        let banks = small_banks();
-        assert_eq!(unwritten(&banks, 0x2800), [C_DIE]);
-        assert!(unwritten(&banks, 0x4800).is_empty());
+        let left = untouched(&small_banks(), &laid(&[0..0x10, 0x2000..0x2800], 0x2800), &[]);
+        assert_eq!(left.iter().map(|u| u.slot.clone()).collect::<Vec<_>>(), [C_DIE]);
         assert_eq!(trace_step(&traced(91_217_782, "x")), Some(91_217_782));
         assert_eq!(trace_step("a line"), None);
     }
