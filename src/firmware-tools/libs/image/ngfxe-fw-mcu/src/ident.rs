@@ -6,7 +6,8 @@
 //! designator>\n…"`, split on `\n` with a variable field count: field 0 is the version (its leading letters kept:
 //! `a4.08` is not `4.08`), field 1 the build date, field 2 the type designator as the image spells it (`RH-30/31` for a
 //! shared build), everything after it opaque. Measured: exactly one block in each of the 32 decrypted corpus images,
-//! none in the two ciphertext controls \[C\].
+//! none in the two ciphertext controls \[C\]. The modem image of a two-node DCT-4 phone (a UPP modem beside an OMAP1
+//! application engine) writes three numbers and the year in full: `V 4.55.01\n06-10-2005\nRA-2\n` \[C\].
 //!
 //! Only the MCU span is scanned (the caller passes it, [`crate::span`]): a whole die also carries the language pack's
 //! banner at the PPM window's `+0x04`, and a pack from another build must never decide which machine the MCU software
@@ -32,9 +33,9 @@ use alloc::string::String;
 pub struct FwIdent {
     /// The address of the leading `V`.
     pub va: u32,
-    /// Field 0 without `"V "`: `a4.08`, `3.10`, `pi3.34`.
+    /// Field 0 without `"V "`: `a4.08`, `3.10`, `pi3.34`, `4.55.01`.
     pub version: String,
-    /// Field 1: `DD-MM-YY`.
+    /// Field 1: `DD-MM-YY`, or `DD-MM-YYYY` where the image writes the year in full.
     pub date: String,
     /// Field 2: the type designator.
     pub product: String,
@@ -81,29 +82,28 @@ fn run(p: &[u8], mut i: usize, max: usize, f: impl Fn(u8) -> bool) -> (usize, us
     (i, k)
 }
 
-/// Field 0 after `"V "`: up to three letters, 1–2 digits, `.`, 2 digits, optional space padding (RH-12 pads inside
-/// the field), then `\n`. The offset of the `\n`.
+/// `.` and two digits at `i`; the offset past them.
+fn dot_two(p: &[u8], i: usize) -> Option<usize> {
+    let (j, k) = run(p, i.checked_add(1)?, 2, is_digit);
+    (at(p, i) == Some(b'.') && k == 2).then_some(j)
+}
+
+/// Field 0 after `"V "`: up to three letters, 1–2 digits, `.`, 2 digits, a third number of the same shape in a two-node
+/// phone's modem image, optional space padding (RH-12 pads inside the field), then `\n`. The offset of the `\n`.
 fn parse_version(p: &[u8], i: usize) -> Option<usize> {
     let (i, _) = run(p, i, 3, is_alpha);
     let (i, k) = run(p, i, 2, is_digit);
-    if k == 0 || at(p, i) != Some(b'.') {
+    if k == 0 {
         return None;
     }
-    let i = i.checked_add(1)?;
-    if !(at(p, i).is_some_and(is_digit) && at(p, i.checked_add(1)?).is_some_and(is_digit)) {
-        return None;
-    }
-    let (i, _) = run(p, i.checked_add(2)?, usize::MAX, |c| c == b' ');
+    let i = dot_two(p, i)?;
+    let i = dot_two(p, i).unwrap_or(i);
+    let (i, _) = run(p, i, usize::MAX, |c| c == b' ');
     (at(p, i) == Some(b'\n')).then_some(i)
 }
 
-/// Field 1: exactly `DD-MM-YY\n`. The offset of the `\n`.
+/// Field 1: exactly `DD-MM-YY\n` or `DD-MM-YYYY\n`. The offset of the `\n`.
 fn parse_date(p: &[u8], i: usize) -> Option<usize> {
-    // C: `if (i + 8 >= n) return 0;` -- the '\n' must exist
-    let nl = i.checked_add(8)?;
-    if nl >= p.len() {
-        return None;
-    }
     for (k, want) in b"99-99-99".iter().enumerate() {
         let c = at(p, i.checked_add(k)?)?;
         let ok = if *want == b'9' { is_digit(c) } else { c == *want };
@@ -111,7 +111,14 @@ fn parse_date(p: &[u8], i: usize) -> Option<usize> {
             return None;
         }
     }
-    (at(p, nl) == Some(b'\n')).then_some(nl)
+    year_end(p, i.checked_add(8)?)
+}
+
+/// The offset of the `\n` after a date's year, whose first two digits end at `i`: there, or two digits on where the
+/// year is written in full.
+fn year_end(p: &[u8], i: usize) -> Option<usize> {
+    let (nl, k) = run(p, i, 2, is_digit);
+    (k != 1 && at(p, nl) == Some(b'\n')).then_some(nl)
 }
 
 /// Field 2: 2–4 capitals, `-`, 1–3 digits, up to three capitals, optionally `/` and 1–3 digits (`RH-30/31`), then
@@ -137,7 +144,7 @@ fn parse_product(p: &[u8], i: usize) -> Option<usize> {
 }
 
 /// `p[a..b]` without trailing spaces (a truncation to fixed field sizes would never bite: the grammar bounds every
-/// field below them, version ≤ 8, date 8, designator ≤ 15 characters).
+/// field below them, version ≤ 11, date ≤ 10, designator ≤ 15 characters).
 fn take(p: &[u8], a: usize, b: usize) -> String {
     let field = p.get(a..b).unwrap_or_default();
     let end = field
@@ -155,7 +162,8 @@ fn take(p: &[u8], a: usize, b: usize) -> String {
 /// Which grammar an identity block follows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Rule {
-    /// DCT-4's: up to three letters, 1–2 digits, `.`, 2 digits; `DD-MM-YY`.
+    /// DCT-4's: up to three letters, 1–2 digits, `.`, 2 digits, then in a two-node phone's modem image `.` and 2 digits
+    /// more; `DD-MM-YY` or `DD-MM-YYYY`.
     Dct4,
     /// BB5's: a version of letters, digits and dots, at most 24, with a digit and a dot and a digit or letter first
     /// (`06.21`, `05wk07v48.6`, `30.0.011`); `DD-MM-YY` or `DD-MM-YYYY`, or with dots for both dashes (`DD.MM.YY`). The
@@ -188,15 +196,7 @@ fn parse_date_bb5(p: &[u8], i: usize) -> Option<usize> {
             return None;
         }
     }
-    let short = i.checked_add(8)?;
-    if at(p, short) == Some(b'\n') {
-        return Some(short);
-    }
-    let long = short.checked_add(2)?;
-    (at(p, short).is_some_and(is_digit)
-        && at(p, short.checked_add(1)?).is_some_and(is_digit)
-        && at(p, long) == Some(b'\n'))
-    .then_some(long)
+    year_end(p, i.checked_add(8)?)
 }
 
 /// Finds the identity block in the MCU span `image` loaded at `base`: exactly one designator (a block repeated with the

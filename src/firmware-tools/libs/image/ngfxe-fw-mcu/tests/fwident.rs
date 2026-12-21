@@ -41,6 +41,13 @@ fn shapes() {
     // space padding INSIDE the version field is trimmed (RH-12)
     let id = ident_at("V 03.00      \n13-02-04\nRH-12\nGSM P1", 0x10).unwrap();
     assert_eq!(id.version, "03.00");
+
+    // a two-node phone's modem image: three numbers, the year in full (RA-2's 4.55.01, 0x0124660C)
+    let id = ident_at("V 4.55.01\n06-10-2005\nRA-2\n(c) Nokia.", 0x60C).unwrap();
+    assert_eq!(
+        (id.version.as_str(), id.date.as_str(), id.product.as_str()),
+        ("4.55.01", "06-10-2005", "RA-2")
+    );
 }
 
 #[test]
@@ -49,6 +56,16 @@ fn near_misses() {
     assert_eq!(ident_at("", 0), Err(IdentError::NotFound));
     // a date that is not DD-MM-YY
     assert_eq!(ident_at("V 4.08\n2003-11-03\nRH-20\n", 0x10), Err(IdentError::NotFound));
+    // a year of three digits, and one of five
+    for date in ["06-10-200", "06-10-20055"] {
+        let text = format!("V 4.55.01\n{date}\nRA-2\n");
+        assert_eq!(ident_at(&text, 0x10), Err(IdentError::NotFound), "{date}");
+    }
+    // a third number of one digit, of three, or missing, and a fourth number
+    for version in ["4.55.1", "4.55.011", "4.55.", "4.55.01.02"] {
+        let text = format!("V {version}\n06-10-2005\nRA-2\n");
+        assert_eq!(ident_at(&text, 0x10), Err(IdentError::NotFound), "{version}");
+    }
     // a version without its dot
     assert_eq!(ident_at("V 408\n03-11-03\nRH-20\n", 0x10), Err(IdentError::NotFound));
     // a designator without its dash
