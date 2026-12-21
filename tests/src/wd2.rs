@@ -99,8 +99,8 @@ const fn part(mfr: u16, dev: u16, ext: [u16; 2], word3: u16, kind: u32) -> NorPa
 /// `2702` and `2700`, the last two at autoselect words `0x0E` and `0x0F` \[D: Spansion's data sheet "S29NS-J, 128
 /// Megabit (8 M x 16-Bit), 64 Megabit (4 M x 16-Bit), 32 Megabit (2 M x 16-Bit), and 16 Megabit (1 M x 16 Bit), 110 nm
 /// CMOS 1.8-Volt only Simultaneous Read/Write, Burst Mode Flash Memories", publication S29NS-J_00, revision A,
-/// amendment 11 (7 February 2007), table 8.11 "Autoselect Device ID"\]. Its word 3, the revision id, is "TBD, based on
-/// Nokia spec" there; the list's row compares none. The boot's list holds it as type `0xF`.
+/// eleventh amendment (7 February 2007), table 8.11 "Autoselect Device ID"\]. Its word 3, the revision id, is
+/// "TBD, based on Nokia spec" there. The list's row compares none. The boot's list holds it as type `0xF`.
 pub const S29NS064J: (u16, u16, [u16; 2]) = (0x0001, 0x277E, [0x2702, 0x2700]);
 
 /// The boot code's NOR parts list in walk order, the terminator apart: 16 rows, 15 (manufacturer, device) pairs of
