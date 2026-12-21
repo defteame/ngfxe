@@ -2,7 +2,7 @@
 
 //! The WD2 opener on a synthetic core and its variant (`ngfxe-testkit`'s `synth::wd2`: a core whose ROM runs into die
 //! 1 and names itself in its `sw.txt` there, a variant whose extension ROM lies in die 1): each form read by its ROM, a
-//! die laid on the family's first board and read back at the dies' bases, the refusals in words.
+//! die laid on each registered board and read back at the dies' bases, the refusals in words.
 
 use ngfxe_testkit::Rng;
 use ngfxe_testkit::synth::isc::{IsFile, IsSetSpec, build as set};
@@ -26,9 +26,16 @@ fn file(b: &[u8]) -> FlashFile {
     FlashFile::parse(b.to_vec(), &Limits::default()).unwrap()
 }
 
-/// The family's first board, as the catalogue registers it with the family's feature.
-fn first_board() -> &'static Board {
-    family_boards().first().copied().expect("a board of the family")
+/// Keep the three-select and four-select layouts under test regardless of catalogue order.
+fn boards() -> Vec<&'static Board> {
+    let boards = family_boards();
+    for count in [3, 4] {
+        assert!(
+            boards.iter().any(|b| banks(b).unwrap().len() == count),
+            "{count} chip selects"
+        );
+    }
+    boards
 }
 
 #[test]
@@ -71,8 +78,13 @@ fn a_core_is_named_by_its_sw_txt_in_die_1() {
 
 #[test]
 fn a_die_is_its_board_s_boot_slot_read_at_the_dies_bases() {
+    for board in boards() {
+        check_die(board);
+    }
+}
+
+fn check_die(board: &'static Board) {
     let (c, v) = pair(0x7D11);
-    let board = first_board();
     let dies = banks(board).unwrap();
     let laid = lay_pair(&file(&c.file), Some(&file(&v.file))).unwrap();
     let die = slot(&*laid.flash, &dies).unwrap();
@@ -99,25 +111,62 @@ fn a_die_is_its_board_s_boot_slot_read_at_the_dies_bases() {
     assert_eq!(e.stage, OpenStage::Ppm);
 }
 
+fn test_installer(core: &str, variant: &str, c: syn::Core, v: syn::Variant) -> Vec<u8> {
+    let files = vec![
+        IsFile::new(core, 0, c.file, false),
+        IsFile::new(variant, 0, v.file, false),
+    ];
+    installer_b(&set(&IsSetSpec::new(&[""], files))).bytes
+}
+
+#[test]
+fn each_pinned_installer_resolves_its_version_and_slot() {
+    let mut rng = Rng::seeded(Rng::seed_from_env(0x7D12));
+    let mut tested = 0;
+    for (build, core, variant) in pinned_pairs() {
+        let (p, b) = ngfxe_catalogue::CATALOGUE.build(build).unwrap();
+        let pins = b.pins.unwrap();
+        let version = format!("V {}", b.mcu_version().unwrap().id_fragment());
+        let lines = [version.as_str(), "01-02-09", p.designator, "(c)NMP"];
+        let c = syn::core_named(rng.u64(), &lines);
+        let v = syn::variant(&c, rng.u64(), variant.rsplit('.').next().unwrap(), &[1, 2]);
+        let package = test_installer(core, variant, c, v);
+        let n = named("package.exe", &package, None, None).unwrap();
+        assert_eq!(
+            n.read.form,
+            Form::Installer {
+                build,
+                core: String::from(core),
+                variant: String::from(variant)
+            }
+        );
+        assert_eq!(n.read.drive.files().len(), 10);
+        assert_eq!(n.resolution.resolved.build.map(|x| x.id), Some(build));
+        assert_eq!(n.resolution.resolved.board.id, pins.board.id);
+        let dies = banks(pins.board).unwrap();
+        assert_eq!(n.media.media[0].bytes.len() as u64, slot_len(&dies));
+        tested += 1;
+    }
+    assert!(tested >= 2, "each product has a pinned pair");
+}
+
 #[test]
 fn an_installer_lays_the_pair_a_registered_build_pins() {
-    let (c, v) = pair(0x7D12);
-    let (build, core, variant) = pinned_pairs().next().expect("a pinned pair of the line");
-    let files = vec![
-        IsFile::new(core, 0, c.file.clone(), false),
-        IsFile::new(variant, 0, v.file.clone(), false),
-    ];
-    let package = installer_b(&set(&IsSetSpec::new(&[""], files))).bytes;
-    let r = read("package.exe", &package, None, None).unwrap();
-    assert_eq!(
-        r.form,
-        Form::Installer {
-            build,
-            core: String::from(core),
-            variant: String::from(variant)
-        }
-    );
-    assert_eq!(r.drive.files().len(), 10);
+    // With an unregistered identity the names alone must identify the pair.
+    for (build, core, variant) in pinned_pairs() {
+        let (c, v) = pair(0x7D12);
+        let package = test_installer(core, variant, c, v);
+        let r = read("package.exe", &package, None, None).unwrap();
+        assert_eq!(
+            r.form,
+            Form::Installer {
+                build,
+                core: String::from(core),
+                variant: String::from(variant)
+            }
+        );
+        assert_eq!(r.drive.files().len(), 10);
+    }
     // a package that holds no pinned pair is no WD2 image
     let readme = vec![IsFile::new("readme.txt", 0, b"a package's text\r\n".to_vec(), true)];
     let other = installer_b(&set(&IsSetSpec::new(&[""], readme))).bytes;
@@ -129,8 +178,13 @@ fn an_installer_lays_the_pair_a_registered_build_pins() {
 
 #[test]
 fn named_on_its_board_it_lays_the_slot_and_reads_the_die_s_table() {
+    for board in boards() {
+        check_named(board);
+    }
+}
+
+fn check_named(board: &'static Board) {
     let (c, v) = pair(0x7D13);
-    let board = first_board();
     let n = named("core.c1", &c.file, Some(("v.26", &v.file)), Some(board.id)).unwrap();
     assert_eq!(n.resolution.resolved.board.id, board.id);
     assert!(n.resolution.resolved.board_given && !n.resolution.resolved.paired);
@@ -144,6 +198,15 @@ fn named_on_its_board_it_lays_the_slot_and_reads_the_die_s_table() {
     assert_eq!(n.dies_of(d.file(DIE1_FILE.0).unwrap()), [1]);
     assert!(!n.soc.is_empty());
     assert!(n.soc.iter().all(|r| r.ev.is_some_and(|e| e.cite().names_source())));
+    for (k, die) in n.dies.iter().enumerate() {
+        let name = format!("NOR.CS{k}");
+        let row = n
+            .soc
+            .iter()
+            .find(|r| r.name == name)
+            .expect("the flash bank in the board's map");
+        assert_eq!(row.place, Some([die.base, die.bytes]));
+    }
     // the die it laid, named again: the same files
     let again = named("die.nor", &m.bytes, None, Some(board.id)).unwrap();
     assert_eq!(again.read.form, Form::Die { board: board.id });
@@ -244,8 +307,13 @@ fn the_slot_is_the_dies_end_to_end_and_reads_back_at_their_addresses() {
 
 #[test]
 fn a_run_lays_a_core_and_its_variant_in_the_boot_slot_and_refuses_in_words() {
+    for board in boards() {
+        check_run(board);
+    }
+}
+
+fn check_run(board: &'static Board) {
     let (c, v) = pair(0x7D15);
-    let board = first_board();
     let no = Signatures::default();
     let spec = Spec::firmware("core.c1", &c.file).with_ppm("v.26", &v.file);
     let res = resolve(&spec, Some(board.id)).unwrap();
@@ -292,14 +360,20 @@ fn a_run_lays_a_core_and_its_variant_in_the_boot_slot_and_refuses_in_words() {
     );
 }
 
-/// A session on `die` on the family's first board: the memory card `card` in its slot where given, and `restore` its
+/// A session on `die` on this board: the memory card `card` in its slot where given, and `restore` its
 /// `--snapshot-in` (`start.snap`) where given.
-fn session_on(die: &[u8], card: Option<&[u8]>, restore: Option<&[u8]>) -> Result<crate::Session, OpenError> {
-    session_with(die, card, restore, None)
+fn session_on(
+    board: &'static Board,
+    die: &[u8],
+    card: Option<&[u8]>,
+    restore: Option<&[u8]>,
+) -> Result<crate::Session, OpenError> {
+    session_with(board, die, card, restore, None)
 }
 
 /// With `app` set, open as the app does, including any explicit settings.
 fn session_with(
+    board: &'static Board,
     die: &[u8],
     card: Option<&[u8]>,
     restore: Option<&[u8]>,
@@ -309,7 +383,7 @@ fn session_with(
     use ngfxe_emu_proto::options::{ImageSource, SessionOptions};
     let mut o = SessionOptions::default();
     o.media.image = Some(ImageSource::Flash(HostPath(String::from("final.nor"))));
-    o.board.id = Some(String::from(first_board().id));
+    o.board.id = Some(String::from(board.id));
     o.outputs.quiet = true;
     o.run.interactive = true;
     let mut inputs = crate::SessionInputs {
@@ -333,14 +407,20 @@ fn session_with(
 
 #[test]
 fn the_app_selects_its_speed_switches_on_the_phone_and_respects_overrides() {
+    for board in boards() {
+        check_app_speed(board);
+    }
+}
+
+fn check_app_speed(board: &'static Board) {
     use ngfxe_emu_proto::api::{Command, Event};
 
     let (c, v) = pair(0x7D16);
-    let parts = named("core.c1", &c.file, Some(("v.26", &v.file)), Some(first_board().id)).unwrap();
+    let parts = named("core.c1", &c.file, Some(("v.26", &v.file)), Some(board.id)).unwrap();
     let die = &parts.media.media[0].bytes;
-    let mut ordinary = session_on(die, None, None).unwrap_or_else(|e| panic!("{:?}", e.lines));
+    let mut ordinary = session_on(board, die, None, None).unwrap_or_else(|e| panic!("{:?}", e.lines));
     assert!(ordinary.speed.is_empty());
-    let mut app = session_with(die, None, None, Some(&[])).unwrap_or_else(|e| panic!("{:?}", e.lines));
+    let mut app = session_with(board, die, None, None, Some(&[])).unwrap_or_else(|e| panic!("{:?}", e.lines));
     let expected: Vec<_> = [
         "quiet-source",
         "mcu-batch",
@@ -372,7 +452,7 @@ fn the_app_selects_its_speed_switches_on_the_phone_and_respects_overrides() {
     };
     let saved = run(&mut ordinary);
     assert_eq!(run(&mut app), saved);
-    let mut restored = session_with(die, None, Some(&saved), Some(&[("mcu-batch", false)]))
+    let mut restored = session_with(board, die, None, Some(&saved), Some(&[("mcu-batch", false)]))
         .unwrap_or_else(|e| panic!("{:?}", e.lines));
     let check = |s: &crate::Session| {
         assert_eq!(s.speed.len(), expected.len());
@@ -398,12 +478,18 @@ fn lines_of(s: &mut crate::Session) -> Vec<String> {
 /// (`PhoneIo::memory_card_changes`, `PhoneIo::memory_card`), as TIKU's does.
 #[test]
 fn a_snapshot_taken_with_a_card_in_opens_again_with_the_card_alone() {
+    for board in boards() {
+        check_card_snapshot(board);
+    }
+}
+
+fn check_card_snapshot(board: &'static Board) {
     use ngfxe_emu_proto::api::{Command, Event};
     let (c, v) = pair(0x7D15);
-    let named = named("core.c1", &c.file, Some(("v.26", &v.file)), Some(first_board().id)).unwrap();
+    let named = named("core.c1", &c.file, Some(("v.26", &v.file)), Some(board.id)).unwrap();
     let die = named.media.media[0].bytes.to_vec();
     let card = ngfxe_card::Image::blank(ngfxe_card::SECTORS_32_MB).unwrap();
-    let mut s = session_on(&die, Some(&card.to_file()), None).unwrap_or_else(|e| panic!("{:?}", e.lines));
+    let mut s = session_on(board, &die, Some(&card.to_file()), None).unwrap_or_else(|e| panic!("{:?}", e.lines));
     let _ = s.run(crate::GuestDuration::Steps(1_000));
     s.command(Command::SaveSnapshot);
     let mut ev = Vec::new();
@@ -416,7 +502,8 @@ fn a_snapshot_taken_with_a_card_in_opens_again_with_the_card_alone() {
         })
         .expect("a snapshot");
     // the card in again: restored at the open, and by the command
-    let mut again = session_on(&die, Some(&card.to_file()), Some(&snap)).unwrap_or_else(|e| panic!("{:?}", e.lines));
+    let mut again =
+        session_on(board, &die, Some(&card.to_file()), Some(&snap)).unwrap_or_else(|e| panic!("{:?}", e.lines));
     assert_eq!(again.steps(), s.steps(), "restored");
     assert_eq!(s.memory_card_changes(), Some(0), "the card in its slot, unwritten");
     assert!(s.memory_card() == Some(card.clone()), "the card as it was laid");
@@ -433,7 +520,7 @@ fn a_snapshot_taken_with_a_card_in_opens_again_with_the_card_alone() {
     let said = lines_of(&mut again);
     assert!(!said.iter().any(|l| l.starts_with("refusing snapshot")), "{said:#?}");
     // none in: refused, at the open and by the command
-    let e = session_on(&die, None, Some(&snap)).err().expect("refused");
+    let e = session_on(board, &die, None, Some(&snap)).err().expect("refused");
     assert_eq!(
         (e.exit, e.lines.first().map(String::as_str)),
         (
@@ -441,7 +528,7 @@ fn a_snapshot_taken_with_a_card_in_opens_again_with_the_card_alone() {
             Some("refusing snapshot: start.snap was taken with a memory card in the phone, and none is in now")
         )
     );
-    let mut bare = session_on(&die, None, None).unwrap_or_else(|e| panic!("{:?}", e.lines));
+    let mut bare = session_on(board, &die, None, None).unwrap_or_else(|e| panic!("{:?}", e.lines));
     let _ = lines_of(&mut bare);
     bare.command(Command::LoadSnapshot(snap));
     let said = lines_of(&mut bare);
