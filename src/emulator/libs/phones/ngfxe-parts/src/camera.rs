@@ -89,6 +89,17 @@ pub static TCM8100MD_4858009: CameraModulePart = CameraModulePart {
     size: Fact::c(CellSize { w: 640, h: 480 }, "survey:tiku-wd2: a VGA sensor"),
 };
 
+/// The lead-free successor to [`TCM8100MD_4858009`], carrying the same VGA sensor \[C:fw\].
+pub static TCM8100MD_4858025: CameraModulePart = CameraModulePart {
+    title: "Lead-free VGA module TCM8100MD",
+    nokia_code: Fact::c(4_858_025, wd2_rohs!("I015")),
+    sensor: Fact::c(
+        "TCM8100MD",
+        wd2_rohs!("I015, also named in the level 1–3 spare parts list"),
+    ),
+    size: Fact::c(CellSize { w: 640, h: 480 }, wd2_rohs!("I015, VGA")),
+};
+
 /// The 7610's camera module: a sensor with a JPEG coder of its own on WD2's camera port, controlled by I²C on two pins.
 /// Its driver names it "TSB" "M-X"; the maker's part number is not known.
 pub static MX_4858045: CameraModulePart = CameraModulePart {

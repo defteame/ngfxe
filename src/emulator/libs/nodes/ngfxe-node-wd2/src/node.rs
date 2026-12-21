@@ -67,6 +67,12 @@ const DEBT: &[Fidelity] = &[
         rung: Rung::L1,
         target: Rung::L2,
     },
+    // SB-073 gives the NOR's maker alone. Its marking, device id and timings are unknown.
+    Fidelity {
+        device: "amd-nor",
+        rung: Rung::L1,
+        target: Rung::L2,
+    },
     // no fold for the caches' misses: an instruction from the NOR or the SDRAM takes the ARM9TDMI's cycles alone
     Fidelity {
         device: "mcu-memory",

@@ -29,3 +29,10 @@ pub static TJA4_4376355: BluetoothPart = BluetoothPart {
          two modules apart at this interface (survey:tiku-wd2, ngfxe-part-wireless's bc213143a)",
     ),
 };
+
+/// The LRB-5 module as fitted. The host port and pins are recorded on the board.
+pub static LRB5_0700101: BluetoothPart = BluetoothPart {
+    name: "LRB-5 BT202E",
+    nokia_code: Fact::c(700_101, wd2_rohs!("N430")),
+    model: Fact::Unknown("the programmed LRB-5 module and its host protocol are not modelled"),
+};

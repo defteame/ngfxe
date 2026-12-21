@@ -678,6 +678,7 @@ items:
       - "ngfxe-parts::rf::MJOELNER_F3_4370867"
       - "ngfxe-parts::rf::MJOELNER_4370999"
       - "ngfxe-parts::rf::MJOELNER_4380015"
+      - "ngfxe-parts::rf::MJOELNER_4380013"
       - "ngfxe-parts::rx_tuning::mjoelner"
       - "ModelKey:mjoelner"
       - "ngfxe-part-rf::mjoelner::Mjoelner"
@@ -768,7 +769,7 @@ items:
       - "ngfxe-part-mem::nor::die::Nor"
   - id: "nor64"
     status: "modelled"
-    model: "ngfxe-part-mem::nor; NorDie NOR_COMBO_4341531 and GEOM_64M_TOP_BOOT in ngfxe-parts (the 3100's combination), the 8310's NOR_4341207, and the 7610's NOR_4347113, its die NOR_WD2_64M"
+    model: "ngfxe-part-mem::nor; NorDie NOR_COMBO_4341531 and GEOM_64M_TOP_BOOT in ngfxe-parts (the 3100's combination), the 8310's NOR_4341207, the 7610's NOR_4347113, its die NOR_WD2_64M, and the 6600's NOR_4347287, one die a chip select"
     lands_in: null
     code:
       - "ngfxe-parts::nor::NOR_COMBO_4341531"
@@ -776,6 +777,7 @@ items:
       - "ngfxe-parts::nor::NOR_4341207"
       - "ngfxe-parts::nor::NOR_4347113"
       - "ngfxe-parts::nor::NOR_WD2_64M"
+      - "ngfxe-parts::nor::NOR_4347287"
       - "ngfxe-parts::nor::GEOM_WD2_64M"
       - "ngfxe-part-mem::nor::die::Nor"
     note: "the 8310's die uses the measured boot reply and provisional erase geometry"
@@ -847,6 +849,7 @@ items:
       - "ngfxe-parts::ram::SDRAM_4347039"
       - "ngfxe-parts::ram::SDRAM_64M"
       - "ngfxe-parts::ram::SDRAM_4347179"
+      - "ngfxe-parts::ram::SDRAM_4347201"
       - "ngfxe-parts::ram::SDRAM_128M_8MX16"
   - id: "nand"
     status: "modelled"
@@ -952,7 +955,7 @@ items:
     lands_in: "ngfxe-part-display, the controller sized from the panel's facts (design:displays)"
   - id: "display-colour-176x208"
     status: "modelled"
-    model: "ngfxe-part-display::dcs16, the 7610's module 4850831 (TFT_4850831 in ngfxe-parts)"
+    model: "ngfxe-part-display::dcs16, the 7610's module 4850831 (TFT_4850831 in ngfxe-parts) and the 6600's 4850343 (TFT_4850343)"
     lands_in: null
     measured_on:
       - "RH-51"
@@ -998,6 +1001,7 @@ items:
       - "ngfxe-parts::panels::LR38860"
       - "ngfxe-parts::panels::SEIKO_4850339"
       - "ngfxe-parts::panels::TFT_4850831"
+      - "ngfxe-parts::panels::TFT_4850343"
   - id: "display-colour-320x240"
     status: "part-model"
     model: null
@@ -1102,6 +1106,7 @@ items:
     lands_in: "ngfxe-part-camera::sensor behind the compact camera port's block, ngfxe-ip-wd2::ccp (survey:tiku-wd2)"
     code:
       - "ngfxe-parts::camera::TCM8100MD_4858009"
+      - "ngfxe-parts::camera::TCM8100MD_4858025"
       - "ngfxe-parts::camera::MX_4858045"
   - id: "camera-omap"
     status: "node"
@@ -1111,6 +1116,8 @@ items:
     status: "part-model"
     model: null
     lands_in: "ngfxe-part-wireless: an HCI controller stub at a UART, then a controller with a host peer (survey:tiku-wd2)"
+    code:
+      - "ngfxe-parts::wireless::LRB5_0700101"
     processor:
       first: "part-model"
       later: "a controller with a host peer"

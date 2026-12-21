@@ -74,3 +74,13 @@ pub static SDRAM_4347179: MemPackage = MemPackage {
     nor: None,
     ram: Some(&SDRAM_128M_8MX16),
 };
+
+/// The RoHS D312. The die has the same width and capacity as D461 on the other WD2 board
+/// \[C:fw: issue 4 parts list pp. 20 and 44, and the 5.53.0 boot map's 16 MiB SDRAM row\].
+pub static SDRAM_4347201: MemPackage = MemPackage {
+    nokia_code: Fact::c(4_347_201, wd2_rohs!("D312")),
+    desc: Fact::c("8M x 16 SDRAM", wd2_rohs!("D312, replacing the 8M x 16 SDRAM")),
+    vendor_die: Fact::Unknown("the schematic labels the earlier part only"),
+    nor: None,
+    ram: Some(&SDRAM_128M_8MX16),
+};

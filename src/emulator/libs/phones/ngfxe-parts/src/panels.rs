@@ -327,6 +327,22 @@ pub static SEIKO_4850339: PanelPart = PanelPart {
     glass: None,
 };
 
+/// The 6600's module I005. The driver distinguishes two classes by an id read and neither controller is named
+/// \[C:fw: 5.53.0's lcd.ldd, id test against 0x83\].
+pub static TFT_4850343: PanelPart = PanelPart {
+    id: "4850343",
+    title: "Display module 4850343 (176 x 208, 65K colours)",
+    model: Fact::s(
+        ModelKey("4850343"),
+        "survey:wd2-6600: 5.53.0's lcd.ldd [C:fw], the panel class on the eight-bit display port is unconfirmed", // not-a-model-name: the survey's id
+    ),
+    ram: Fact::d(
+        CellSize { w: 176, h: 208 },
+        "doc:nhl10/Iss4/02-nhl10-partslist p. 6 (I005, the glass size taken for the RAM)", // not-a-model-name: the document set's id
+    ),
+    glass: None,
+};
+
 /// The 7610's display module 4850831: a 176 × 208 active-matrix TFT, 65K colours, on the die's 8-bit display port. No
 /// document names its controller; the display model answers what the drivers send.
 pub static TFT_4850831: PanelPart = PanelPart {

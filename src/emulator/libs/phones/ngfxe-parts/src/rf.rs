@@ -269,3 +269,17 @@ pub static MJOELNER_4380015: RfPart = RfPart {
     ),
     ..MJOELNER_4370999
 };
+
+/// The RoHS N601. Its PMB3347 shares a register model with [`MJOELNER_4370999`]. The chain delays stand in
+/// until measured on this board.
+pub static MJOELNER_4380013: RfPart = RfPart {
+    name: "MJOELNER",
+    nokia_code: Fact::c(4_380_013, wd2_rohs!("N601")),
+    model: Fact::d(
+        ModelKey("mjoelner"),
+        wd2_rohs!("N601 is a PMB3347, as is the modelled part 4370999"),
+    ),
+    version: Fact::u(0, "the register model reads no version field"),
+    tx_lead: Some(Fact::s(29, "survey:runs (PMB3347 part 4370999 on another board)")),
+    rx_delay: Some(Fact::s(104, "survey:runs (PMB3347 part 4370999 on another board)")),
+};

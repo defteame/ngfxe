@@ -47,6 +47,16 @@ macro_rules! wd2_schematics {
     };
 }
 
+/// The new parts on the RoHS NH4_055 (SB-054, issue 2).
+macro_rules! wd2_rohs {
+    ($rest:literal) => {
+        concat!(
+            "doc:nhl10/SB/RoHS_compliant_components_for_NHL-10_version_2 p. 2 ", // not-a-model-name: the bulletin's id
+            $rest
+        )
+    };
+}
+
 pub mod audio;
 pub mod camera;
 pub mod combo;

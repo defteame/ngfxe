@@ -707,3 +707,67 @@ pub static NOR_4347113: MemPackage = MemPackage {
     nor: Some(&NOR_WD2_64M),
     ram: None,
 };
+
+/// The four replacement parts, all of one make.
+const AMD_REPLACEMENT: &str = "doc:nhl10/SB/HWID_version_8414 p. 1 (D314 to D317)"; // not-a-model-name: the bulletin's id
+
+/// The stand-in's four 2 MiB banks in address order, D to A. Each of B and A ends in four 8 Kword sectors.
+/// The manufacturer's tables count words, so each offset and length here is twice the printed value \[D\].
+const AMD_64M_MAP: &str =
+    "Am29BDS643G, publication 25692 rev. A, 8 May 2006 pp. 15, 18–19 [C:doc]. The board's die is unconfirmed";
+const AMD_64M_SECTORS: [NorRegion; 4] = [
+    NorRegion {
+        first_off: 0,
+        sector_bytes: 0x1_0000,
+        count: 95,
+    },
+    NorRegion {
+        first_off: 0x5F_0000,
+        sector_bytes: 0x4000,
+        count: 4,
+    },
+    NorRegion {
+        first_off: 0x60_0000,
+        sector_bytes: 0x1_0000,
+        count: 31,
+    },
+    NorRegion {
+        first_off: 0x7F_0000,
+        sector_bytes: 0x4000,
+        count: 4,
+    },
+];
+
+/// AMD 4347287, one 64 Mbit die per chip select. The bulletin gives no marking. The Am29BDS643G stands in
+/// (known-limitations row `ngfxe-node-wd2::amd-nor`), with the family's provisional timings.
+pub static NOR_4347287: MemPackage = MemPackage {
+    nokia_code: Fact::c(4_347_287, AMD_REPLACEMENT),
+    desc: Fact::d(
+        "AMD 64 Mbit NOR",
+        "SB-073 replaces four 64 Mbit dies with four AMD dies, retaining the four 8 MiB windows of the flash map",
+    ),
+    vendor_die: Fact::Unknown("SB-073 gives AMD and the Nokia part number only"),
+    nor: Some(&NorDie {
+        title: "64 Mbit AMD burst NOR, Am29BDS643G stand-in",
+        jedec: Fact::s(
+            JedecId {
+                mfr: 0x0001,
+                dev: 0x227E,
+                ext: 0,
+            },
+            "5.53.0's boot table at 0x74E0 and DSP clock table at 0x52AB7520 both list 0001:227E [C:fw]. The extra \
+             id words of this part are at words 14 and 15, word 3 is taken as zero",
+        ),
+        geometry: &NorGeometry {
+            title: "64 Mbit x16 burst NOR, top and middle boot",
+            regions: Fact::s(&AMD_64M_SECTORS, AMD_64M_MAP),
+            total_bytes: Fact::d(
+                0x0080_0000,
+                "survey:wd2-6600: the four flash windows in the boot map of 5.53.0 at 0x64C [C:fw], 8 MiB per chip select", // not-a-model-name: the survey's id
+            ),
+            bank_bytes: Fact::s(0x0020_0000, AMD_64M_MAP),
+        },
+        timing: &TIMING_WD2,
+    }),
+    ram: None,
+};
