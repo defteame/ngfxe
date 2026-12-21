@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! Power parts: the battery pack a board is sold with, a charging switch beside the power companion (DCT-3's CHAPS),
-//! and a current gauge on the power companion's control bus.
+//! a current gauge on the power companion's control bus and the memory card's supply and level shifter.
 
 use crate::digest::digest_fields;
 use crate::fact::Fact;
@@ -42,6 +42,16 @@ pub struct CurrentGaugePart {
     pub model: Fact<ModelKey>,
 }
 
+/// The supply and level shifter between a host and its MMC socket. Its enable lines and their use
+/// belong to the board's attachment point.
+#[derive(Clone, Copy, Debug)]
+pub struct MmcInterfacePart {
+    /// The part's name.
+    pub name: &'static str,
+    /// The Nokia part code.
+    pub nokia_code: Fact<u32>,
+}
+
 // The machine digest's entries (`crate::digest`).
 
 digest_fields!(BatteryPack { name => "name", capacity_mah => "capacity-mah", r_int_mohm => "r-int-mohm" });
@@ -49,3 +59,5 @@ digest_fields!(BatteryPack { name => "name", capacity_mah => "capacity-mah", r_i
 digest_fields!(ChargerPart { name => "name", nokia_code => "nokia-code", model => "model" });
 
 digest_fields!(CurrentGaugePart { name => "name", nokia_code => "nokia-code", model => "model" });
+
+digest_fields!(MmcInterfacePart { name => "name", nokia_code => "nokia-code" });

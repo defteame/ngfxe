@@ -36,6 +36,8 @@ pub enum Role {
     Nand,
     /// A memory card's socket.
     Card,
+    /// A memory card's power and signal interface. The removable card has its own slot.
+    MmcInterface,
     /// A serial EEPROM's bus.
     Eeprom,
     /// A codec's link: the audio's PCM and, on DCT-3, the radio's converters' data.

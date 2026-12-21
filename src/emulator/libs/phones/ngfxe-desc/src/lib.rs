@@ -84,8 +84,8 @@ pub use part::{
     AmplifierPart, Attach, BatteryPack, BluetoothPart, BuzzerPart, BuzzerPoint, CameraHwaPart, CameraModulePart,
     CellSize, ChargerPart, CodecPart, CompanionFacts, CompanionLineage, CompanionPart, CompassPart, CurrentGaugePart,
     EepromPart, Fitment, FlashBase, FmPart, GlassColours, GlassDetail, GlassGrain, GlassLook, GlassShadow, IrPart,
-    JedecId, LcdView, MemPackage, ModelKey, NorDie, NorGeometry, NorRegion, NorTiming, PanelPart, Part, PartRef,
-    RamDie, RamKind, RfPart, Role, UsbTransceiverPart,
+    JedecId, LcdView, MemPackage, MmcInterfacePart, ModelKey, NorDie, NorGeometry, NorRegion, NorTiming, PanelPart,
+    Part, PartRef, RamDie, RamKind, RfPart, Role, UsbTransceiverPart,
 };
 pub use part::{NandKind, NandPart};
 pub use product::{

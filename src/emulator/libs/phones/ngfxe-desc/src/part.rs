@@ -25,7 +25,7 @@ pub use eeprom::EepromPart;
 pub use mem::{JedecId, MemPackage, NorDie, NorGeometry, NorRegion, NorTiming, RamDie, RamKind};
 pub use nand::{NandKind, NandPart};
 pub use peripheral::{BluetoothPart, CompassPart, FmPart, IrPart, UsbTransceiverPart};
-pub use power::{BatteryPack, ChargerPart, CurrentGaugePart};
+pub use power::{BatteryPack, ChargerPart, CurrentGaugePart, MmcInterfacePart};
 pub use rf::RfPart;
 pub use role::Role;
 
@@ -79,6 +79,8 @@ pub enum PartRef {
     Bluetooth(&'static BluetoothPart),
     /// A current gauge.
     CurrentGauge(&'static CurrentGaugePart),
+    /// A memory card's supply and level shifter.
+    MmcInterface(&'static MmcInterfacePart),
     /// A USB transceiver.
     UsbTransceiver(&'static UsbTransceiverPart),
     /// A loudspeaker amplifier.
@@ -291,6 +293,10 @@ impl DigestRecord for PartRef {
             }
             PartRef::CurrentGauge(p) => {
                 w.variant("current-gauge");
+                p.entries(w);
+            }
+            PartRef::MmcInterface(p) => {
+                w.variant("mmc-interface");
                 p.entries(w);
             }
             PartRef::UsbTransceiver(p) => {

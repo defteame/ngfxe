@@ -90,6 +90,13 @@ pub enum Wd2Point {
     },
     /// The MMC/RS-MMC host: a card socket.
     Mmc,
+    /// The MMC host through an LP3928 with separate enable pins and its latch clock tied to ground.
+    MmcLp3928 {
+        /// The first enable (EN1).
+        en1: Fact<Wd2Pin>,
+        /// The second enable (EN2).
+        en2: Fact<Wd2Pin>,
+    },
     /// The camera port (CCP): a camera module, its picture lines on the port and its control on pins.
     Ccp {
         /// The pin that clocks the sensor.
@@ -158,6 +165,7 @@ impl Wd2Point {
             Wd2Point::FlashBank { .. } => Role::Flash,
             Wd2Point::Sdram { .. } => Role::Ram,
             Wd2Point::Mmc => Role::Card,
+            Wd2Point::MmcLp3928 { .. } => Role::MmcInterface,
             Wd2Point::Ccp { .. } => Role::CameraSensor,
             Wd2Point::Dif { view, .. } => Role::Display { view: Some(*view) },
             Wd2Point::RfBus { .. } => Role::RfBus,
@@ -195,6 +203,11 @@ impl DigestRecord for Wd2Point {
                 w.field("base", base);
             }
             Wd2Point::Mmc => w.variant("mmc"),
+            Wd2Point::MmcLp3928 { en1, en2 } => {
+                w.variant("mmc-lp3928");
+                w.field("en1", en1);
+                w.field("en2", en2);
+            }
             Wd2Point::Ccp { clock, i2c, enable } => {
                 w.variant("ccp");
                 w.field("clock", clock);

@@ -49,7 +49,7 @@ use ngfxe_desc::{
     NorDie, NorGeometry, NorTiming, PackageRule, PanelPart, Part, PartRef, Product, RamDie, RfPart, SiliconRev,
     SocFacts, Tag, Variant,
 };
-use ngfxe_desc::{AmplifierPart, BluetoothPart, BuzzerPart, CurrentGaugePart, UsbTransceiverPart};
+use ngfxe_desc::{AmplifierPart, BluetoothPart, BuzzerPart, CurrentGaugePart, MmcInterfacePart, UsbTransceiverPart};
 
 #[derive(Default)]
 struct Walker {
@@ -937,6 +937,10 @@ impl Walker {
             Attach::Wd2(point) => match point {
                 Wd2Point::FlashBank { base } | Wd2Point::Sdram { base } => self.fact(&format!("{what}.base"), base),
                 Wd2Point::Mmc => {}
+                Wd2Point::MmcLp3928 { en1, en2 } => {
+                    self.fact(&format!("{what}.mmc.en1"), en1);
+                    self.fact(&format!("{what}.mmc.en2"), en2);
+                }
                 Wd2Point::Ccp { clock, i2c, enable } => {
                     self.fact(&format!("{what}.ccp.clock"), clock);
                     self.fact(&format!("{what}.ccp.i2c"), i2c);
@@ -1234,6 +1238,10 @@ impl Walker {
                 } = x;
                 self.fact(&format!("{what}.current_gauge.nokia_code"), nokia_code);
                 self.fact(&format!("{what}.current_gauge.model"), model);
+            }
+            PartRef::MmcInterface(x) => {
+                let MmcInterfacePart { name: _, nokia_code } = x;
+                self.fact(&format!("{what}.mmc_interface.nokia_code"), nokia_code);
             }
             PartRef::UsbTransceiver(x) => {
                 let UsbTransceiverPart {

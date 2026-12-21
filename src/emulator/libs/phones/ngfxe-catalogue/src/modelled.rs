@@ -147,7 +147,11 @@ pub(crate) fn part_models(node: &Node) -> Vec<(&'static str, &'static str, &'sta
                 PartRef::CurrentGauge(x) => out.push(("current gauge", x.name, &x.model)),
                 PartRef::UsbTransceiver(x) => out.push(("USB transceiver", x.name, &x.model)),
                 PartRef::Amplifier(x) => out.push(("loudspeaker amplifier", x.name, &x.model)),
-                PartRef::Mem(_) | PartRef::CameraModule(_) | PartRef::Ir(_) | PartRef::Fm(_) => {}
+                PartRef::Mem(_)
+                | PartRef::CameraModule(_)
+                | PartRef::Ir(_)
+                | PartRef::Fm(_)
+                | PartRef::MmcInterface(_) => {}
             }
         }
     }

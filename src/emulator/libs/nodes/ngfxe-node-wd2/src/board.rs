@@ -141,6 +141,7 @@ pub fn board_facts(n: &ResolvedNode) -> Result<BoardFacts, NodeRefusal> {
                 // the display port's panel, the RF die's bus, the CBUS master's other targets and the parts on pins:
                 // read when the machine is built; the camera port's module, which the node does not model yet
                 Wd2Point::Dif { .. }
+                | Wd2Point::MmcLp3928 { .. }
                 | Wd2Point::RfBus { .. }
                 | Wd2Point::Cbus { .. }
                 | Wd2Point::CbusBluetooth { .. }

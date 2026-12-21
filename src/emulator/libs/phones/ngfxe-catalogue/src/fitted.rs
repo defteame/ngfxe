@@ -45,6 +45,7 @@ pub const fn part_id(p: &PartRef) -> Option<&'static str> {
         | PartRef::Charger(_)
         | PartRef::Bluetooth(_)
         | PartRef::CurrentGauge(_)
+        | PartRef::MmcInterface(_)
         | PartRef::UsbTransceiver(_)
         | PartRef::Amplifier(_) => None,
     }

@@ -27,6 +27,7 @@ fn same_part(a: &PartRef, b: &PartRef) -> bool {
         PartRef::Charger(x) => matches!(b, PartRef::Charger(y) if eq(*x, *y)),
         PartRef::Bluetooth(x) => matches!(b, PartRef::Bluetooth(y) if eq(*x, *y)),
         PartRef::CurrentGauge(x) => matches!(b, PartRef::CurrentGauge(y) if eq(*x, *y)),
+        PartRef::MmcInterface(x) => matches!(b, PartRef::MmcInterface(y) if eq(*x, *y)),
         PartRef::UsbTransceiver(x) => matches!(b, PartRef::UsbTransceiver(y) if eq(*x, *y)),
         PartRef::Amplifier(x) => matches!(b, PartRef::Amplifier(y) if eq(*x, *y)),
     }
