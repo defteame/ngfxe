@@ -7,6 +7,7 @@ use ngfxe_desc::{
     ImageRole, ImageVersion, MailboxLayout, PackageForm, PackageRule, ProcedureId, SlotPath, SwVersion, Variant,
     VariantBy,
 };
+use ngfxe_parts::rx_tuning;
 
 const CORE: &str = "NHL105530.C1";
 const VARIANT: &str = "NHL105530.A3";
@@ -20,9 +21,11 @@ pub(super) static PACKAGE: PackageRule = PackageRule {
     variant: VariantBy::ProductFile,
     sw_type: None,
     pm_sources: Fact::Unknown("the sources the phone starts from have not been verified"),
-    made: Fact::s(
-        &[],
-        "design:factory: the receive tuning of this board is unread, so the pairing makes no record",
+    made: Fact::d(
+        &rx_tuning::mjoelner::RX_TUNING,
+        "survey:wd2-6600: 5.53.0's DSP program steps the Mjoelner's gain by the same fifteen words as RH-19's (flash \
+         0x13F2C) and starts from the same values 0x0945, 0xFE88 and 0x0C5A (flash 0xA720, 0xA726, 0x4C1C2) [C:fw], so \
+         it takes RH-19's records, made from the emulated board's model (rx_tuning) [D]",
     ),
     procedure: ProcedureId("dct4-wd2"),
     content_id: None,

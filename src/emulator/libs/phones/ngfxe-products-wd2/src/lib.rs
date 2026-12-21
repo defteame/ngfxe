@@ -380,6 +380,34 @@ mod tests {
         );
     }
 
+    /// The 6600's package is laid by the same procedure, with the receive tuning of its own radio chip, whose records
+    /// are longer than the 7610's in the first band only; the chip's reset and transmit lines are the 7610's pads.
+    #[test]
+    fn the_6600_s_radio_has_its_tuning_and_its_lines() {
+        let p = &nhl10::PRODUCT;
+        let rule = p
+            .pairing_of(&nhl10::V5_53_0)
+            .and_then(|x| x.package)
+            .expect("its package rule");
+        assert_eq!(rule.procedure, ProcedureId("dct4-wd2"));
+        let made: Vec<(u16, u16, usize)> = rule
+            .made
+            .value()
+            .expect("its made records")
+            .iter()
+            .map(|r| (r.id, r.sub, r.len()))
+            .collect();
+        assert_eq!(made, [(1, 0, 0x78), (1, 4, 0x6E), (1, 8, 0x6E)]);
+        let lines = |n: &Node| {
+            n.parts.iter().flat_map(|p| p.attach).find_map(|a| match a {
+                Attach::Wd2(Wd2Point::RfBus { reset, txp }) => Some((reset.value()?, txp.value()?)),
+                _ => None,
+            })
+        };
+        assert_eq!(lines(&nhl10::NODE), Some((Wd2Pin::genio(6), Wd2Pin::genio(5))));
+        assert_eq!(lines(&nhl10::NODE), lines(&rh51::NODE));
+    }
+
     /// The 7610 carries the facts measured on the unit and in its builds: TI's TI915T with its main id and cache type
     /// read whole, little-endian; one Lead3 behind the MDI, its API RAM at `0x0C100000` and its program in the core's
     /// window at flash `0xA000`, phase 2+ chosen; the v3 ASIC id of the two its containers accept, chosen; the UEME at

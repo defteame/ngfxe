@@ -1,4 +1,4 @@
 # NHL-10's boards' machine digests (ngfxe_catalogue::machine_digest; docs/formats/hash-folds.md#the-machine-digest),
 # pinned beside them: `board<TAB>16 hex digits`. Written by `cargo xtask new-product NHL-10 --pin`; a row moves only with
 # a value that reaches the machine, named in its commit (`--pin --repin`).
-nhl10-8414	63a3997fdf7e835c
+nhl10-8414	8548539388243fae

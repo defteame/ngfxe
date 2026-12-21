@@ -62,12 +62,14 @@ static D312: Part = Part {
     ev: Ev::c(ROHS),
 };
 
+const RF_LINES: &str = "doc:nhl10/Schematics_4.0 p. 6 (N601's RESET on GenIO 6, its TXP on GenIO 5)";
+
 static N601: Part = Part {
     refdes: Fact::c("N601", PARTS),
     fit: Fitment::One(PartRef::Rf(&rf::MJOELNER_4380013)),
     attach: &[Attach::Wd2(Wd2Point::RfBus {
-        reset: Fact::Unknown("the RFICCNTRL bus is known but its reset line has not been traced"),
-        txp: Fact::Unknown("the transmit enable has not been traced to a pad"),
+        reset: Fact::c(Wd2Pin::genio(6), RF_LINES),
+        txp: Fact::c(Wd2Pin::genio(5), RF_LINES),
     })],
     ev: Ev::c(ROHS),
 };
