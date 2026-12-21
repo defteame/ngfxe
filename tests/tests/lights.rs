@@ -25,10 +25,12 @@ const PLAIN_RUN: u64 = 400_000_000;
 /// When the call for the phone with grips comes, and how long it rings before the run ends.
 const CALL_AT: u64 = 420_000_000;
 const RING: u64 = 160_000_000;
-/// When the torch phone's `#` is pressed (at its idle screen, about 20 s in), how long it is held (about 1.2 s; the
-/// firmware lights the torch after 0.8 s), and how long the run looks on after the release.
+/// When a torch phone's key is pressed (at its idle screen, about 20 s in), how long it is held, and how long the run
+/// looks on after the release: the NPL-5's `#` about 1.2 s (the firmware lights the torch after 0.8 s), the RH-18's `C`
+/// about 3 s, past the 1.5 s a short press lights it for.
 const HASH_AT: u64 = 520_000_000;
 const HASH_HOLD: u64 = 30_000_000;
+const C_HOLD: u64 = 78_000_000;
 const AFTER: u64 = 52_000_000;
 
 /// A session on `build`'s die as an app opens one: HLE (the stand-in behind the MDI), or LLE with `lle` (the only
@@ -194,10 +196,13 @@ fn grips(build: &str, c: &mut Checks) -> Result<(), Failed> {
     )
 }
 
-/// The NPL-5: the display's and keypad's lights and a torch, none signalling. The torch is dark to the idle screen,
-/// lights at full when `#` is held and stays lit after the release (3.17 switches it through `DriverR` bit 5); the
-/// keypad's light equals the display's throughout (one output lights both).
-fn torch(build: &str, c: &mut Checks) -> Result<(), Failed> {
+/// A phone with a torch: the display's and keypad's lights and the torch, none signalling. The torch is dark to the
+/// idle screen and lights at full while the key is held; the keypad's light equals the display's throughout (one output
+/// lights both). On the NPL-5 the key is `#`, and the torch stays lit after the release (3.17 switches it through
+/// `DriverR` bit 5). On the RH-18 it is `C`, and the torch goes dark with the release (8.11 switches it by its level,
+/// `LightOutput::KlightLevel`), at any level above 0.
+fn torch(build: &str, held: bool, c: &mut Checks) -> Result<(), Failed> {
+    let (name, hold) = if held { ("clear", C_HOLD) } else { ("#", HASH_HOLD) };
     let mut s = open(build, true)?;
     let list = s.lights();
     let ids: Vec<&str> = list.iter().map(|l| l.id).collect();
@@ -209,13 +214,13 @@ fn torch(build: &str, c: &mut Checks) -> Result<(), Failed> {
         Vec::from([LightKind::Display, LightKind::Keypad, LightKind::Torch]),
     )?;
     let pad = s.keypad().ok_or_else(|| fail("the board has no keypad"))?;
-    let hash = pad
+    let key = pad
         .keys
         .iter()
-        .position(|k| k.name == "#")
+        .position(|k| k.name == name)
         .and_then(|i| u16::try_from(i).ok())
         .map(KeyId)
-        .ok_or_else(|| fail("the keypad has no #"))?;
+        .ok_or_else(|| fail(format!("the keypad has no {name}")))?;
     let (mut before, mut apart) = (0u32, Vec::new());
     let mut unsaid = run_looking(&mut s, HASH_AT, &mut |step, l| {
         before += u32::from(level(l, "torch") != 0);
@@ -223,34 +228,40 @@ fn torch(build: &str, c: &mut Checks) -> Result<(), Failed> {
             apart.push(step);
         }
     })?;
-    s.command(Command::Key { key: hash, down: true });
-    let mut lit_at = None;
+    s.command(Command::Key { key, down: true });
+    let (mut lit_at, mut last_lit) = (None, 0);
     let mut look = |step: u64, l: &[Light]| {
-        if lit_at.is_none() && level(l, "torch") == 100 {
+        let t = level(l, "torch");
+        if t != 0 {
+            last_lit = step;
+        }
+        if lit_at.is_none() && (t == 100 || (held && t != 0)) {
             lit_at = Some(step);
         }
         if level(l, "display") != level(l, "keypad") {
             apart.push(step);
         }
     };
-    unsaid += run_looking(&mut s, HASH_AT + HASH_HOLD, &mut look)?;
-    s.command(Command::Key { key: hash, down: false });
-    unsaid += run_looking(&mut s, HASH_AT + HASH_HOLD + AFTER, &mut look)?;
+    unsaid += run_looking(&mut s, HASH_AT + hold, &mut look)?;
+    s.command(Command::Key { key, down: false });
+    unsaid += run_looking(&mut s, HASH_AT + hold + AFTER, &mut look)?;
     let after = level(&s.lights(), "torch");
     say(&format!(
-        "lights {build}: # held from step {HASH_AT}: the torch at 100 % from {lit_at:?}, {after} % at the run's end"
+        "lights {build}: {name} held from step {HASH_AT}: the torch lit from {lit_at:?} to {last_lit}, {after} % at the \
+         run's end"
     ));
     c.eq(
         "the looks at which the session's Lights events had not said the lights",
         unsaid,
         0,
     )?;
-    c.eq("the looks with the torch lit before # is held", before, 0)?;
+    c.eq("the looks with the torch lit before the key is held", before, 0)?;
     c.ok(
-        "the torch at full while # is held",
-        lit_at.is_some_and(|at| at <= HASH_AT + HASH_HOLD),
+        "the torch lit while the key is held",
+        lit_at.is_some_and(|at| at <= HASH_AT + hold),
     )?;
-    c.eq("the torch after # is released", after, 100)?;
+    c.ok("the torch lit to the release", last_lit + LOOK >= HASH_AT + hold)?;
+    c.eq("the torch after the release", after, if held { 0 } else { 100 })?;
     c.eq(
         "the looks at which the keypad's light is not the display's",
         apart,
@@ -274,6 +285,7 @@ fn main() {
                 format!("lights {build}: its list, and while a call rings its grips played and its keypad switched off")
             }
             Case::Torch => format!("lights {build}: its list, and the torch lit by holding # and staying lit"),
+            Case::HeldTorch => format!("lights {build}: its list, and the torch lit while C is held"),
             Case::Plain => {
                 format!("lights {build}: its list, the display's and the keypad's, lit together from power-on")
             }
@@ -284,7 +296,8 @@ fn main() {
         trials.push(trial::on_die(&name, build, false, move |c| {
             match case {
                 Case::Grips => grips(build, c)?,
-                Case::Torch => torch(build, c)?,
+                Case::Torch => torch(build, false, c)?,
+                Case::HeldTorch => torch(build, true, c)?,
                 Case::Plain => plain(build, false, c)?,
                 Case::Gated => plain(build, true, c)?,
             }

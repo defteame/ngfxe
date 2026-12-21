@@ -771,6 +771,8 @@ pub enum LightsCase {
     Grips,
     /// A torch: lit by holding `#`, and staying lit.
     Torch,
+    /// A torch lit while `C` is held at the idle screen, and dark after it: the 1100's.
+    HeldTorch,
     /// The display's and the keypad's, the keypad's switched on by the start-up a moment after the display's, lit
     /// together from then on: the 6020's keypad light is GenIO 19's, lit only with the display's, and its 05.22 sets
     /// the line 0.9 s after the display's light comes on \[C:run: the die rm30-v0522, LIGHTS at 27.6 M and 51.8 M
@@ -989,6 +991,7 @@ pub static NPL5_0317: Facts = Facts {
 /// (`None`). Its DSP's first receive window at step 35,531,664, 16.3 M steps after its release (19,243,035) \[C:run:
 /// `lle_rx`'s pace\]. Nothing else read: its torch has no light case yet.
 pub static RH18_0811: Facts = Facts {
+    lights: Some(LightsCase::HeldTorch),
     search_at: Some(35_531_664),
     ..Facts::unmeasured("rh18-v0811", 0x1201, 0x197C)
 };
