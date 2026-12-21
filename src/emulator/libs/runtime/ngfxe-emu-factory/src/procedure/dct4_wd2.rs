@@ -49,8 +49,8 @@
 //!
 //! Its recipe ([`recipe`]) is a registered build's whose package rule names this procedure, made by name only (`ngfxe
 //! factory build <build>`), never among the reference recipes ([`crate::recipes`]): its key names the procedure and
-//! its revision ([`REVISION`]) and the DSP's own code. Its stamp carries `bringup`, so `ngfxe factory publish` refuses
-//! the die.
+//! its revision ([`REVISION`]) and the DSP's own code. Its stamp carries `bringup`, what the lay leaves out ([`LACKS`]),
+//! and `ngfxe factory publish` publishes the die with it: it was booted for its factory state and its first boot.
 
 use ngfxe_bytes::IoError;
 use ngfxe_bytes::hex::HexSpaced;
@@ -102,8 +102,8 @@ pub(crate) const ROW: super::Procedure = super::Procedure {
     by_name: Some(recipe),
 };
 
-/// What a die of this procedure leaves out, as its stamp names it (`ngfxe factory publish` refuses the die in these
-/// words, then in `the NAND` and what the stamp says of the board's other media).
+/// What a die of this procedure leaves out, as its stamp names it, then in `the NAND` what the stamp says of the board's
+/// other media.
 pub const LACKS: &str = "S60's start-up questions unanswered on its first start; no product profile restored, no \
                          mode change before the factory set, the start-up reason a stand-in";
 

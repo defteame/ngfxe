@@ -10,8 +10,10 @@
 //!   matches, else is built (`ngfxe factory build`'s `ensure`, `--jobs` at a time). Without the inputs (or with
 //!   `--no-build`) the cached image is published when its stamp is this ngfxe's and its bytes match the stamp; a build
 //!   with none is skipped.
-//! - A bring-up image is never published: an image whose stamp marks it one (the TIKU bring-up lay,
-//!   `ngfxe_emu_factory::procedure::dct4_tiku`, laid with no first boot) fails ([`bringup_refusal`]).
+//! - A bring-up image laid with nothing booted is never published: an image whose stamp marks it one and records no
+//!   factory state nor first boot (the TIKU procedure's first revision's lay) fails ([`bringup_refusal`]). One booted
+//!   for its factory state (the WD2 procedure's, `ngfxe_emu_factory::procedure::dct4_wd2`) is published, its stamp
+//!   saying what its lay leaves out.
 //! - A die of several media goes into its own registry part (flash-image/2). A folder can be staged through
 //!   links when its media match the board. Direct publication from cache to the store still takes one medium.
 //! - The facts each entry shows come from the machine's own identification of the image (`ngfxe identify`'s: the
@@ -498,9 +500,13 @@ fn to_folder(
     publisher.add_media(facts, &d.die, others, &d.stamp_bytes)
 }
 
-/// Why the image a stamp `s` describes is not published, when it is a bring-up image: its lay and what the lay leaves
-/// out.
+/// Why the image a stamp `s` describes is not published, when it is a bring-up image laid with nothing booted (no
+/// factory state, no first boot): its lay and what the lay leaves out. A bring-up image booted for its factory state is
+/// published, its stamp naming what it lacks.
 pub(crate) fn bringup_refusal(s: &Stamp) -> Option<String> {
+    if s.stage_c.is_some() || s.first_boot.is_some() {
+        return None;
+    }
     let b = s.bringup.as_ref()?;
     let by = s.lay.as_ref().map_or("its procedure", |l| l.procedure.as_str());
     Some(format!(

@@ -51,7 +51,30 @@ fn serve(out: &Path) -> SocketAddr {
     ngfxe_testkit::http::serve_folder(out, "/images/")
 }
 
-/// A cached image whose stamp marks it a bring-up image is refused (`--no-build`): nothing is published.
+/// A cached image whose stamp marks it a bring-up image booted for its factory state (the WD2 procedure's) is
+/// published (`--no-build`), its stamp with what its lay leaves out.
+#[test]
+fn a_bring_up_die_booted_for_its_factory_state_is_published() {
+    let scratch = TempDir::new("images-bringup-booted").expect("a scratch directory");
+    let d = scratch.path();
+    let die = synthetic_die("t0.01");
+    let dies = cache_with(d, &die);
+    let at = dies.join(BUILD).join(format!("r{FACTORY_REV}")).join("stamp.json");
+    let mut stamp: serde_json::Value = serde_json::from_slice(&std::fs::read(&at).expect("the stamp")).expect("json");
+    assert!(stamp.get("stage_c").is_some(), "the factory state recorded");
+    stamp.as_object_mut().expect("an object").insert(
+        "bringup".to_owned(),
+        serde_json::json!({"lacks": "a stand-in start-up reason", "nand": "none on this board"}),
+    );
+    std::fs::write(&at, serde_json::to_vec_pretty(&stamp).expect("json")).expect("the stamp written");
+    let out = d.join("pub");
+    let (code, o, e) = publish(d, &dies, &out);
+    assert_eq!(code, exit::OK, "{o}{e}");
+    assert!(out.join("manifest.json").exists(), "{o}");
+}
+
+/// A cached image whose stamp marks it a bring-up image laid with nothing booted is refused (`--no-build`): nothing is
+/// published.
 #[test]
 fn a_bring_up_die_is_never_published() {
     let scratch = TempDir::new("images-bringup").expect("a scratch directory");

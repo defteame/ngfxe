@@ -17,10 +17,10 @@
 //! The record keeps every intermediate die's SHA-256 (the laid stage-A input, stage A's die, FINAL's, stage C's, the
 //! first boot's), the steps of each answer and the inputs' digests, so a die that moves names the stage it moved in.
 //!
-//! A bring-up die carries `bringup` ([`BringupStamp`]), which `ngfxe factory publish` refuses: the WD2 procedure's
-//! (`dct4-wd2`), booted for its factory state with its `stage_c` and its first boot (`first_boot`), as the TIKU
-//! procedure's first revision's was laid with no stage run. Every other die this factory makes has `stage_c` and no
-//! `bringup`.
+//! A bring-up die carries `bringup` ([`BringupStamp`]), what its lay leaves out: the WD2 procedure's (`dct4-wd2`),
+//! booted for its factory state with its `stage_c` and its first boot (`first_boot`), which `ngfxe factory publish`
+//! publishes with the stamp; the TIKU procedure's first revision's was laid with no stage run, which it refuses. Every
+//! other die this factory makes has `stage_c` and no `bringup`.
 
 use std::collections::BTreeMap;
 
@@ -235,8 +235,9 @@ pub struct FirstBoot {
     pub sha256: String,
 }
 
-/// A bring-up die, never published: the WD2 procedure makes one (`crate::procedure::dct4_wd2`, with the feature `wd2`),
-/// as the TIKU procedure's first revision did with no stage run.
+/// A bring-up die, and what its lay leaves out: the WD2 procedure makes one (`crate::procedure::dct4_wd2`, with the
+/// feature `wd2`), booted for its factory state and published with it; the TIKU procedure's first revision made one
+/// with no stage run, never published.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BringupStamp {
     /// What its lay leaves out.
@@ -337,7 +338,7 @@ impl Stamp {
         s
     }
 
-    /// Whether the die is a bring-up die, which is never published.
+    /// Whether the die is a bring-up die: its lay leaves out what [`BringupStamp`] names.
     #[must_use]
     pub fn is_bringup(&self) -> bool {
         self.bringup.is_some()

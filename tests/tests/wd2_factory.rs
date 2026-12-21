@@ -321,7 +321,10 @@ fn the_7610s_first_build_is_laid_then_booted_for_its_factory_state_and_first_boo
         Some((format!("dct4-wd2 r{}", dct4_wd2::REVISION).as_str(), LAID)),
         "{test}: the stamp's lay"
     );
-    assert!(s.is_bringup(), "{test}: a bring-up die, which publish refuses");
+    assert!(
+        s.is_bringup(),
+        "{test}: a bring-up die, its stamp naming what its lay leaves out"
+    );
     assert_eq!(s.key.dsp.as_deref(), Some("lle"), "{test}: the DSP's own code ran");
     // the factory state: each step answered by the phone, then the phone off; its die
     let c = s.stage_c.as_ref().expect("its factory state");

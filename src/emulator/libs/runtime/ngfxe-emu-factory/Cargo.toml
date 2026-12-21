@@ -16,7 +16,8 @@ publish.workspace = true
 tiku = ["ngfxe-emu-session/tiku"]
 # The `wd2` family, in bring-up, in no default bundle: a WD2 build's bring-up die (`procedure::dct4_wd2`) made by name
 # from its installer, its core and variant laid as Phoenix flashes them and held to Nokia's ROM digests, then booted for
-# its factory state and its first boot; `publish` refuses it. Without it every module builds as it did.
+# its factory state and its first boot, its stamp naming what the lay leaves out. Without it every module builds as it
+# did.
 wd2 = ["ngfxe-emu-session/wd2"]
 
 [lints]
