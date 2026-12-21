@@ -30,8 +30,10 @@ use crate::visitors::{Loader, Saver, Sizer};
 pub const NAME_MAX: usize = 40;
 // a name a node composes or a machine writes whole always fits (`ngfxe_emu_core::section::SectionName`)
 const _: () = assert!(ngfxe_emu_core::SectionName::MAX + 1 == NAME_MAX);
-/// Entries a registry holds.
-pub const MAX_ENTRIES: usize = 128;
+/// Entries a registry holds: two nodes' sections and the machine's. A UPP phone's machine registers 75 to 78 in the
+/// LLE \[C: the held states of the shipped UPP builds, 21 December 2026\], so a board with a second node of as many
+/// needs more than 128. Raising it moves no saved byte: the buffer writes only the sections registered.
+pub const MAX_ENTRIES: usize = 256;
 
 /// One registered section.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]

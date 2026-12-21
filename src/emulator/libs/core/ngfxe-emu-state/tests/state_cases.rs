@@ -172,6 +172,20 @@ fn primitives() {
     assert_eq!(d, d2);
 }
 
+/// A registry holds two nodes' sections and the machine's: 256 of them, and refuses the next.
+#[test]
+fn a_registry_holds_two_nodes_sections() {
+    let mut r = Registry::new();
+    for i in 0..256 {
+        assert_eq!(r.register(&format!("s{i}"), 1).expect("within the capacity"), i);
+    }
+    let e = r.register("s256", 1).unwrap_err();
+    assert_eq!(
+        (e.code, e.why.as_str()),
+        (ResultCode::ErrNomem, "the registry holds 256 sections")
+    );
+}
+
 #[test]
 fn registry() {
     let mut a = Prim {
