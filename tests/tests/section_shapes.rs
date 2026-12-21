@@ -231,7 +231,7 @@ fn owner_of<N: StepNode>(m: &Machine<N>, i: usize, name: &str) -> (String, Optio
         .unwrap_or_else(|| panic!("section {i} ({name}) has an owner"))
     {
         SectionOwner::Node { node, decl } => (m.nodes()[node].kind().to_owned(), Some(node), Some(decl)),
-        SectionOwner::Extra(decl) => (String::from("-"), None, Some(decl)),
+        SectionOwner::Extra(decl) | SectionOwner::Link(decl) => (String::from("-"), None, Some(decl)),
         SectionOwner::Machine => (String::from("-"), None, None),
     }
 }

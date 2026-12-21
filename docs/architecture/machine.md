@@ -46,7 +46,8 @@ record of one processor: its bus master, clock domain, local time and gate (why 
 
 `ngfxe-assembly` builds `Machine<N: StepNode>` from a resolved board, with an enum over the node crates. So dispatch is
 one `match` per call, and the CPU-to-bus path stays monomorphic. Every registered board is one node, built with
-`Machine::stepped`. A board of several nodes (`Machine::new`) is built, saved and shown, but not run.
+`Machine::stepped`. A board of several nodes runs as a joined machine ([several nodes](#several-nodes)); built with
+`Machine::new`, it is saved and shown, but not run.
 
 A view is one bus master's address map over the node's stores (`ngfxe-emu-bus`): a region table (`DecodeGeometry`)
 and the master's byte order as its type (`View<Be32>`, `View<Le>`). A store holds bytes, never values, so masters of
@@ -116,6 +117,29 @@ The cadences (`Cadence`), in order:
 All three stop at the one horizon (`src/horizon.rs`): the earliest of every cadence, point, capture and the budget.
 Audit mode (`Audit::Full`, `Audit::Sampled`) checks each skip against the work it replaced. `tests/event_order.rs`
 checks the order item by item.
+
+### Several nodes
+
+A board of several nodes runs as a joined machine (`Machine::joined`, `src/joined.rs`). Node 0 carries the step clock
+and runs the step above. Every other node runs beside it (`NodeRun`), its own loop to a time the machine gives. The
+links (`Links`, built by `ngfxe-links`) carry what crosses: a UART's characters and flow-control lines, a net's level,
+a PCM link's words. Each link declares its latency, at least 2 master ticks.
+
+- A node's earliest send is its time while an agent runs; with every agent gated, its next due time or the next item
+  due to it; and never later than another node's earliest send plus that link's latency, as a send can wake it.
+- The step node runs every step whose top comes before anything another node sends can arrive, then hands off. A node
+  beside it runs until something another node sends could reach it, and never past the step node's next cadence,
+  snapshot point or target.
+- The step node's sends leave at the next step's top, stamped with its time there, and its batches end at a step that
+  sent. What is due to it is delivered at the first top at or after the due time. A node beside it returns at each
+  send and is given each item at its due time.
+- Before every cadence and at every stop of `Machine::run`, each node beside the step node is brought to the step
+  node's time. A breakpoint in one stops the run (`RunStop::NodeHalted`) with that node where it stopped; a character
+  faster than its link was declared for stops the run as a model's stop.
+
+So a run does not depend on how it is sliced or where it is saved; `tests/joined.rs` checks this on two toy nodes.
+While the step node is off, what reaches it waits for the next off-branch iteration. The links' sections (`link.<id>`)
+follow the nodes', and the `machine` section counts the links.
 
 ## Timed models and events
 

@@ -6,7 +6,10 @@
 //! supplies an enum over the node crates, so dispatch is one `match` per call and the CPU-to-bus path stays
 //! monomorphic inside a node.
 //!
-//! A machine runs one node's step. A board of several nodes ([`Machine::new`]) is built, saved and shown, but not run.
+//! A machine runs one node's step. A board of several nodes runs as a joined machine ([`Machine::joined`],
+//! [`joined`]): the step node runs the step and every other node runs beside it ([`NodeRun`]) to bounds the links'
+//! latencies give, so what crosses arrives at its exact time and a run does not depend on its slicing. Built with
+//! [`Machine::new`], such a board is saved and shown, but not run.
 //!
 //! # The step
 //!
@@ -45,6 +48,7 @@
 //! `no_std` + `alloc`; no host access, no global state, no floating point.
 //!
 //! [`StepNode`]: ngfxe_emu_core::StepNode
+//! [`NodeRun`]: ngfxe_emu_core::NodeRun
 
 #![no_std]
 
@@ -53,6 +57,7 @@ extern crate alloc;
 pub mod audit;
 pub mod config;
 pub mod horizon;
+pub mod joined;
 pub mod machine;
 pub mod runner;
 pub mod step;

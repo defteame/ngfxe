@@ -391,6 +391,10 @@ impl Session {
             MachineStop::AgentHalted { agent, exit } => {
                 self.finish_run(RunEnd::Halted(format!("agent {} halted ({exit:?})", agent.0)))
             }
+            // a node beside the step node stopped; only a joined machine runs one
+            MachineStop::NodeHalted { node, exit } => {
+                self.finish_run(RunEnd::Halted(format!("node {} halted ({exit:?})", node.0)))
+            }
             MachineStop::Broken => {
                 let why = String::from(self.assembled.machine.broken().unwrap_or("the machine is broken"));
                 self.broken = Some(why.clone());

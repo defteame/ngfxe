@@ -485,7 +485,8 @@ pub trait StepNode: Node {
     /// It stops after a step whose end needs the tail ([`Plain::tail`]): an abort pending, the pc in the boot ROM, or,
     /// only when a model moved, a new watchdog starvation, the power supervisor not on, a latched reset or the MCU
     /// clock stopped. The machine keeps every runner cadence, snapshot point, rewind capture and observed step out of
-    /// the batch (item 19).
+    /// the batch (item 19). In a machine of several nodes it also stops after a step that sent on a link
+    /// ([`Node::take_sends`]): the machine stamps a send with the time of the next step's top.
     ///
     /// The machine asks for a batch only while every other agent is gated, unless the node interleaves
     /// ([`StepNode::plain_interleaves`]). Without interleaving, a step whose instruction opens another agent's gate
@@ -499,10 +500,10 @@ pub trait StepNode: Node {
     /// `until_step`. Each step is the general step: the gated step agent's items 6–16 (the count and the delivery's
     /// look), item 16b for every running agent by index, `now + 1`, and the device phase when due or touched. It stops
     /// before a step where the step agent is about to run (its clock, or a line that wakes it), no other agent runs, or
-    /// (from its second step on) one of `events` holds. It stops after a step that needs the tail, printed, closed the
-    /// last running agent's gate (the sleep skip may follow), or raised a stop in item 16b ([`Plain::halt`]). Other
-    /// gates opening or closing do not end it. A node that cannot batch a step (an instrument that looks at every
-    /// step) runs none, and the machine runs that step itself.
+    /// (from its second step on) one of `events` holds. It stops after a step that needs the tail, printed, sent on a
+    /// link, closed the last running agent's gate (the sleep skip may follow), or raised a stop in item 16b
+    /// ([`Plain::halt`]). Other gates opening or closing do not end it. A node that cannot batch a step (an instrument
+    /// that looks at every step) runs none, and the machine runs that step itself.
     ///
     /// Audit mode compares every batch with as many general steps, which run item 16b; for a DSP-only batch their quiet
     /// device phases are forced.

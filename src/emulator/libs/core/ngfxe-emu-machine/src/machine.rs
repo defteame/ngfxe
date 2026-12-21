@@ -7,7 +7,7 @@
 //!
 //! | Part | What | On a load |
 //! |---|---|---|
-//! | the counts | nodes, links (0) | compared |
+//! | the counts | nodes, links ([`Links::count`]: 0 but in a joined machine) | compared |
 //! | the node table | per node its kind ([`Node::kind`]) and agent count; per agent its bus master | compared |
 //! | … | per agent its clock rate (`num/den`) and gate reasons | read, not compared: the agent's section derives them |
 //! | the identity list | its length, then each identity ([`Machine::set_identity`]) | compared, by name |
@@ -17,19 +17,24 @@
 //! the media's rows. The HLE machine writes D4SN version 2, with no `machine` section.
 //!
 //! [`Node::kind`]: ngfxe_emu_core::Node::kind
+//! [`Links::count`]: ngfxe_emu_core::Links::count
 
+use alloc::boxed::Box;
 use alloc::format;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 use core::fmt;
 
-use ngfxe_emu_core::{AgentId, DiagEvent, NodeId, ResultCode, RunExit, SectionDecl, StepNode, VisitError, Visitor};
+use ngfxe_emu_core::{
+    AgentId, DiagEvent, Links, NodeId, ResultCode, RunExit, SectionDecl, StepNode, VisitError, Visitor,
+};
 use ngfxe_emu_state::d4sn::{self, D4snVersion, SnapId, SnapInfo};
 use ngfxe_emu_state::schema::{self, Schema};
 use ngfxe_emu_state::{Registry, SectionSource};
 
 use crate::config::{Audit, Cadences, Layout, MachineConfig, StepClock};
 use crate::horizon::{MAX_POINTS, Point, PointId, RUNNER_STATE_VERSION, RunnerState};
+use crate::joined::Joined;
 use crate::runner::{InputEvent, InputQueue, Runner};
 
 /// The `machine` section's version in D4SN version 3: the counts, the node table and the identity list.
@@ -119,6 +124,15 @@ pub enum RunStop {
     AgentHalted {
         /// Which agent.
         agent: AgentId,
+        /// How it stopped.
+        exit: RunExit,
+    },
+    /// A node beside the step node (a joined machine, [`Machine::joined`]) stopped: a breakpoint, a watchpoint, a
+    /// model's stop, or no progress. It stands where it stopped and the step node at this step's top; running on
+    /// resumes it there.
+    NodeHalted {
+        /// Which node.
+        node: NodeId,
         /// How it stopped.
         exit: RunExit,
     },
@@ -245,6 +259,14 @@ pub struct Stats {
     pub resets: u64,
     /// Skips audit mode checked.
     pub audited: u64,
+    /// A joined machine's hand-offs: the step node's window ended, the others ran and its next window was set.
+    pub handoffs: u64,
+    /// Runs of the nodes beside the step node (their `NodeRun::run_to`).
+    pub beside_runs: u64,
+    /// Items sent over the links.
+    pub link_sends: u64,
+    /// Items the links delivered.
+    pub link_deliveries: u64,
 }
 
 /// Who owns a registered section ([`Machine::section_owner`]).
@@ -261,6 +283,8 @@ pub enum SectionOwner {
     },
     /// The caller's extra section ([`MachineConfig::extras`]).
     Extra(SectionDecl),
+    /// A link's section (a joined machine's [`Links`]).
+    Link(SectionDecl),
 }
 
 /// Which owner a registered section belongs to.
@@ -274,6 +298,8 @@ pub(crate) enum Slot {
     Runner,
     /// The caller's extra section `.0`.
     Extra(usize),
+    /// Section `.0` of the links (a joined machine).
+    Link(usize),
 }
 
 /// The top-of-step cursor: which of items 2 and 3 are done at the step whose count is `steps`.
@@ -351,6 +377,11 @@ pub struct Machine<N: StepNode> {
     pub(crate) stats: Stats,
     /// The sampled audit's bookkeeping (not state).
     pub(crate) sampler: crate::audit::Sampler,
+    /// A joined machine's other nodes' entry points and its links ([`Machine::joined`]); `None` for one node.
+    pub(crate) joined: Option<Box<Joined<N>>>,
+    /// The step count at whose top a joined machine's step node hands off ([`crate::joined`]): the batches, the sleep
+    /// skip and the sleeping loop stop there. `u64::MAX` for one node, so it never binds. Not state.
+    pub(crate) window: u64,
 }
 
 impl<N: StepNode> fmt::Debug for Machine<N> {
@@ -376,10 +407,11 @@ impl<N: StepNode> Machine<N> {
         if cfg.step.is_some() {
             return Err(BuildError::StepClock);
         }
-        Self::build(nodes, cfg)
+        Self::build(nodes, cfg, None)
     }
 
-    fn build(mut nodes: Vec<N>, cfg: MachineConfig) -> Result<Self, BuildError> {
+    /// Builds the machine; `links` registers a joined machine's link sections after the nodes'.
+    pub(crate) fn build(mut nodes: Vec<N>, cfg: MachineConfig, links: Option<&dyn Links>) -> Result<Self, BuildError> {
         if nodes.is_empty() {
             return Err(BuildError::NoNode);
         }
@@ -399,6 +431,13 @@ impl<N: StepNode> Machine<N> {
             }
             for (k, d) in cfg.extras.iter().enumerate() {
                 slots.push(Slot::Extra(k));
+                names.push((d.name.to_string(), d.version, d.reads_from, d.optional));
+            }
+        };
+        // a joined machine's links, after its nodes' sections
+        let push_links = |slots: &mut Vec<Slot>, names: &mut Vec<(String, u32, u32, bool)>| {
+            for (k, d) in links.map_or(&[][..], |l| l.sections()).iter().enumerate() {
+                slots.push(Slot::Link(k));
                 names.push((d.name.to_string(), d.version, d.reads_from, d.optional));
             }
         };
@@ -423,6 +462,7 @@ impl<N: StepNode> Machine<N> {
                 if at == decls.len() {
                     push_machine_own(&mut slots, &mut names);
                 }
+                push_links(&mut slots, &mut names);
             }
             Layout::Tree { node_prefixes } => {
                 if node_prefixes.len() != nodes.len() {
@@ -443,6 +483,7 @@ impl<N: StepNode> Machine<N> {
                         ));
                     }
                 }
+                push_links(&mut slots, &mut names);
                 push_machine_own(&mut slots, &mut names);
             }
         }
@@ -523,6 +564,8 @@ impl<N: StepNode> Machine<N> {
             scratch: Scratch::default(),
             stats: Stats::default(),
             sampler: crate::audit::Sampler::default(),
+            joined: None,
+            window: u64::MAX,
         })
     }
 
@@ -560,6 +603,7 @@ impl<N: StepNode> Machine<N> {
                 decl: *self.nodes.get(node)?.sections().get(index)?,
             },
             Slot::Extra(k) => SectionOwner::Extra(*self.extras.get(k)?),
+            Slot::Link(k) => SectionOwner::Link(*self.joined.as_ref()?.links.sections().get(k)?),
         })
     }
 
@@ -772,9 +816,9 @@ impl<N: StepNode> Machine<N> {
             Slot::Topology => {
                 v.field("topology.nodes");
                 v.fact(self.topology, "the node count");
-                // no machine has links: the count is 0
+                // 0 but in a joined machine
                 v.field("topology.links");
-                v.fact(0, "the link count");
+                v.fact(self.link_count(), "the link count");
                 if self.v3 {
                     self.visit_node_table(v);
                     self.visit_identity(v);
@@ -789,6 +833,10 @@ impl<N: StepNode> Machine<N> {
                 ResultCode::ErrInval,
                 format!("extra section {k} is the caller's: save and load it with save_with and load_with"),
             ),
+            Slot::Link(k) => match self.joined.as_deref_mut() {
+                Some(j) => j.links.visit_section(k, v),
+                None => v.fail(ResultCode::ErrInval, format!("no link section {k}")),
+            },
         }
     }
 
@@ -869,6 +917,12 @@ impl<N: StepNode> Machine<N> {
     pub(crate) fn after_load(&mut self) {
         for n in &mut self.nodes {
             n.loaded();
+        }
+        if let Some(j) = self.joined.as_deref_mut() {
+            j.links.loaded();
+            j.loaded();
+            // the first top hands off
+            self.window = 0;
         }
         self.plain_until = 0;
         self.top = Top::NONE;
@@ -1079,7 +1133,7 @@ impl<N: StepNode> Machine<N> {
         if cfg.step.is_none() {
             return Err(BuildError::NoStepClock);
         }
-        Self::build(alloc::vec![node], cfg)
+        Self::build(alloc::vec![node], cfg, None)
     }
 
     /// The D4SN file of the machine at this sync point under `id`; the header's tick and steps are [`Machine::tick`]

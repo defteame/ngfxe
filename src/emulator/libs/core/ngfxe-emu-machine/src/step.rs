@@ -27,6 +27,10 @@
 //! **The DSP-only batch**: the sleeping loop's gated steps with other agents running and nothing at their tops run many
 //! in one node call ([`StepNode::run_plain`] for the first running agent), up to item 19's horizon; a step the node
 //! declines runs alone. Its bookkeeping is the plain batch's; [`crate::audit`] covers its audit.
+//!
+//! **A joined machine** ([`crate::joined`]): at every top the step node's sends leave, and where its window ends the
+//! other nodes run; the batches, the sleep skip and the sleeping loop stop at the window too. Every cadence brings the
+//! other nodes to the step node's time first, and so does every stop of the run.
 
 use ngfxe_emu_core::{AgentId, Jump, NodeClock, PowerMode, PowerWake, RunExit, StepNode, Time};
 
@@ -92,7 +96,8 @@ impl<N: StepNode> Machine<N> {
     /// Runs until the top of step `until` (batches and skips stop exactly there), a stop at a step's top (items 2, 3)
     /// or the run's end. Returns only at a step's top, where [`Machine::save`] equals a `--snapshot-at` point, except
     /// [`RunStop::Ended`]. With a run end set ([`Machine::set_run_end`]), the off jump and the sleep skip may pass
-    /// `until`, never the end.
+    /// `until`, never the end. In a joined machine every other node is at the step node's time at each stop but
+    /// [`RunStop::NodeHalted`] ([`crate::joined`]).
     pub fn run<R: Runner<N> + ?Sized>(&mut self, runner: &mut R, until: u64) -> RunStop {
         if self.broken.is_some() {
             return RunStop::Broken;
@@ -104,14 +109,24 @@ impl<N: StepNode> Machine<N> {
             return s.clone();
         }
         self.resync_inputs();
+        // a joined machine hands off at the first top: anything may have changed between runs
+        if self.joined.is_some() {
+            self.window = 0;
+        }
         loop {
             let s = self.nodes[0].clock().steps;
+            // a joined machine: the step node's sends leave at this top, and where its window ends the others run
+            if self.joined.is_some()
+                && let Some(stop) = self.joined_top(runner, until)
+            {
+                return self.finish(runner, stop);
+            }
             // a stop another agent raised inside item 16b stops the run at this top
             if let Some((agent, exit)) = self.halt.take() {
-                return RunStop::AgentHalted { agent, exit };
+                return self.at_stop(runner, RunStop::AgentHalted { agent, exit });
             }
             if s >= until {
-                return RunStop::Reached;
+                return self.at_stop(runner, RunStop::Reached);
             }
             // --- items 1-3: the top of the step; item 1 is the caller's, at this stop ------------------------------
             if self.top.steps != s {
@@ -121,19 +136,19 @@ impl<N: StepNode> Machine<N> {
                 self.top.phase = 1;
                 if let Some(p) = self.due_point(s) {
                     self.points[p].done = true; // one per boundary
-                    return RunStop::Point(PointId(p as u16));
+                    return self.at_stop(runner, RunStop::Point(PointId(p as u16)));
                 }
             }
             if self.top.phase == 1 {
                 self.top.phase = 2;
                 if self.rewind_due.is_some_and(|d| s >= d) {
-                    return RunStop::Rewind;
+                    return self.at_stop(runner, RunStop::Rewind);
                 }
             }
             // --- item 4: off, or inside the power-up sequence --------------------------------------------------------
             if !self.nodes[0].powered() {
                 if let Some(stop) = self.off_iteration(runner, until) {
-                    return self.finish(stop);
+                    return self.finish(runner, stop);
                 }
                 continue;
             }
@@ -149,26 +164,35 @@ impl<N: StepNode> Machine<N> {
                     Batch::Ran { tail: true } => {
                         // item 20 for the batch's last step, then item 21
                         if let Some(stop) = self.tail_then_sleep(runner, until) {
-                            return self.finish(stop);
+                            return self.finish(runner, stop);
                         }
                         continue;
                     }
-                    Batch::Stop(stop) => return self.finish(stop),
+                    Batch::Stop(stop) => return self.finish(runner, stop),
                 }
             }
             // --- items 6-21: the general step --------------------------------------------------------------------
             if let Some(stop) = self.general(runner, until) {
-                return self.finish(stop);
+                return self.finish(runner, stop);
             }
         }
     }
 
-    fn finish(&mut self, stop: RunStop) -> RunStop {
+    fn finish<R: Runner<N> + ?Sized>(&mut self, runner: &mut R, stop: RunStop) -> RunStop {
         if matches!(
             stop,
             RunStop::PoweredOff | RunStop::Ended | RunStop::ModelStop | RunStop::Audit(_)
         ) {
             self.finished = Some(stop.clone());
+        }
+        self.at_stop(runner, stop)
+    }
+
+    /// A stop of the run. In a joined machine every other node is brought to the step node's time first, but at a
+    /// node's halt, which leaves the node where it stopped.
+    fn at_stop<R: Runner<N> + ?Sized>(&mut self, runner: &mut R, stop: RunStop) -> RunStop {
+        if self.joined.is_some() && !matches!(stop, RunStop::NodeHalted { .. }) {
+            self.sync_beside(runner);
         }
         stop
     }
@@ -259,7 +283,7 @@ impl<N: StepNode> Machine<N> {
             .position(|p| !p.done && s >= p.at && p.event.is_none_or(|e| n.event_now(e)))
     }
 
-    fn entries(&self, fold: Option<u64>) -> Entries<'_> {
+    pub(crate) fn entries(&self, fold: Option<u64>) -> Entries<'_> {
         Entries {
             rs: &self.rs,
             cad: &self.cad,
@@ -280,6 +304,10 @@ impl<N: StepNode> Machine<N> {
     ) -> Flow {
         // what the node printed before this cadence reaches the runner first
         self.drain_diags(0, runner);
+        // a joined machine: the runner sees every node at the step node's time
+        if self.joined.is_some() {
+            self.sync_beside(runner);
+        }
         let tick = self.tick();
         let c = self.nodes[0].clock();
         let Machine {
@@ -296,6 +324,9 @@ impl<N: StepNode> Machine<N> {
         };
         let flow = runner.fire(nodes, &mut f);
         self.drain_diags(0, runner);
+        if self.joined.is_some() {
+            self.after_fire(runner);
+        }
         flow
     }
 
@@ -415,7 +446,7 @@ impl<N: StepNode> Machine<N> {
     /// A plain batch (`a` is [`STEP_AGENT`]) or a DSP-only batch of agent `a`, and its bookkeeping, once per batch.
     fn plain<R: Runner<N> + ?Sized>(&mut self, runner: &mut R, until: u64, a: AgentId) -> Batch {
         let s = self.nodes[0].clock().steps;
-        let mut lim = self.plain_until.min(until);
+        let mut lim = self.plain_until.min(until).min(self.window);
         // the points already reached: an event point stops the batch before its second step whose event holds; a step
         // point is due at the next top
         self.scratch.events.clear();
@@ -688,21 +719,27 @@ impl<N: StepNode> Machine<N> {
         Tail::On
     }
 
-    /// The sleeping variant: item 21's skip, then, while the MCU stays gated inside the horizon, each next step
-    /// without the runner work, and the next skip. Exact by construction: at such a step's top, items 1–3 find nothing
-    /// (the horizon bounds every point ahead, the rewind and every fold; a reached point is checked), item 4 finds the
-    /// power on (a power-off leaves at the tail), item 5 finds the clock stopped (checked), item 17 fires nothing and
-    /// item 19's bound holds. Item 16b runs in each step, so while another agent runs the skip does not jump and the
-    /// loop steps the gated MCU beside it, as a DSP-only batch where the node can.
+    /// The sleeping variant: item 21's skip, then, while the MCU stays gated inside the horizon (and a joined machine's
+    /// window), each next step without the runner work, and the next skip. Exact by construction: at such a step's top,
+    /// items 1–3 find nothing (the horizon bounds every point ahead, the rewind and every fold; a reached point is
+    /// checked), item 4 finds the power on (a power-off leaves at the tail), item 5 finds the clock stopped (checked),
+    /// item 17 fires nothing and item 19's bound holds. Item 16b runs in each step, so while another agent runs the
+    /// skip does not jump and the loop steps the gated MCU beside it, as a DSP-only batch where the node can.
     fn sleeping<R: Runner<N> + ?Sized>(&mut self, runner: &mut R, until: u64) -> Option<RunStop> {
         loop {
+            // a joined machine: what the step that just ended sent leaves at this top
+            if self.joined.is_some()
+                && let Err(f) = self.take_step_sends()
+            {
+                return Some(self.link_stop(runner, &f));
+            }
             // item 21 for the step that just ended
             if let Some(stop) = self.sleep(until) {
                 return Some(stop);
             }
             // the next step, when it is a gated step inside the horizon with nothing at its top
             let s = self.nodes[0].clock().steps;
-            if s >= self.plain_until.min(until)
+            if s >= self.plain_until.min(until).min(self.window)
                 || self.step_agent_runs()
                 || !self.nodes[0].powered()
                 || self.rewind_due.is_some_and(|d| s >= d)
@@ -778,6 +815,8 @@ impl<N: StepNode> Machine<N> {
         let s0 = c.steps;
         // --steps: what is left of the budget, not of a slice; a skip that crosses a slice's end is taken whole
         let mut k = self.run_end_or(until).saturating_sub(s0);
+        // a joined machine's window: the step node hands off at its end
+        k = k.min(self.window.saturating_sub(s0));
         // the quiet window: the next step's device phase is the first to reach it
         let q = self.nodes[0].next_due();
         let q_steps = if q.is_never() { u64::MAX } else { q.0.div_ceil(tps) };
