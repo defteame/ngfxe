@@ -10,8 +10,8 @@
 //! - Gammu writes a file of 30,000 bytes into the phone and reads it ten times over in one session, each whole: its debug
 //!   log names no missed part, so the phone never sent a part twice. Not on a phone without files (the 8310).
 //!
-//! A phone is judged on what its row in `docs/reference/phones.md` claims ([`UNCLAIMED`]): the 1600 and the 2300
-//! give a PC no message folders, and on the 2300 neither tool's identify names the phone.
+//! A phone is judged on what its row in `docs/reference/phones.md` claims ([`UNCLAIMED`]): the 1600, the 2300 and the
+//! 1100 give a PC no message folders, gnokii's identify names neither the 2300 nor the 1100, and Gammu's not the 2300.
 //!
 //! Why the reset. Once Gammu's identify subscribes the PC to indications, the phone sends `0x14` sub-type `0x1B`
 //! 12–13 ms of guest time before its answer (`0x14/0x03`) to gnokii's read of the unread message, and gnokii 0.6.31
@@ -41,13 +41,15 @@ use ngfxe_tests::session::in_process;
 
 const IMAGE: &str = "ngfxe-phonetools:local";
 const SMS_FROM: &str = "+15551234";
-/// The turns a build's row in `docs/reference/phones.md` does not claim, so not judged \[C:run\]: the 2300 08.11's
-/// link stalls on gnokii's identify, which asks for the IMEI and the version together, and Gammu 1.42, left to find
-/// the model itself, does not know RM-4 and stops at its identify; neither the 2300 nor the 1600 07.02 gives a PC its
-/// message folders (`hostlink_fbus`: `TWO_AT_ONCE_STALL`, `NO_SMS_FOLDERS`, `SMS_FOLDER_LIST_REFUSED`).
+/// The turns a build's row in `docs/reference/phones.md` does not claim, so not judged \[C:run\]: the 2300 08.11's and
+/// the 1100 08.11's links stall on gnokii's identify, which asks for the IMEI and the version together, and Gammu 1.42,
+/// left to find the model itself, does not know RM-4 and stops at its identify (it names the RH-18); none of the 2300,
+/// the 1100 and the 1600 07.02 gives a PC its message folders (`hostlink_fbus`: `TWO_AT_ONCE_STALL`, `NO_SMS_FOLDERS`,
+/// `SMS_FOLDER_LIST_REFUSED`).
 const UNCLAIMED: &[(&str, &[&str])] = &[
     ("rm4-v0811", &["gammu identify", "gnokii identify", "gnokii getsms"]),
     ("rh64-v0702", &["gnokii getsms"]),
+    ("rh18-v0811", &["gnokii identify", "gnokii getsms"]),
 ];
 const SMS_TEXT: &str = "Hello from the network";
 /// The runner's line: the phone took the network's message in.

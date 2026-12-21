@@ -507,6 +507,7 @@ The desktop app uses your computer's own connection, camera and microphone. Each
   options ([the 1100's lights](../architecture/families/upp.md#the-1100s-lights)). Its skin shows it on that edge.
 - It has no browser, packet data, multimedia messages, Java, files, FM radio or infrared. The two apps leave out what
   it cannot do.
+- The headset has a socket of its own.
 - Its skin is Nokia's press photograph of the front, with a charcoal rim and a light grey face.
 
 | Feature | On the 1100 | Notes |
@@ -523,11 +524,11 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 | Camera | not on this phone | |
 | FM radio | not on this phone | |
 | Infrared | not on this phone | |
-| The cable (FBUS) and PC tools | untested | |
+| The cable (FBUS) and PC tools | partial | Gammu 1.42 identifies the phone. gnokii identifies it one request at a time and writes and reads the phonebook. The phone keeps no message folders a PC can read, and its cable has no modem commands ([the 1100's limits](known-limitations.md#the-nokia-1100), [FBUS cable](known-limitations.md#by-feature)) |
 | Phone content | untested | the phone has no files |
 | SIM | works | the built-in test SIM, its PIN asked at power-on ([SIM](known-limitations.md#by-feature)) |
 | Battery and charger | works | the charger plugged in ([Battery](known-limitations.md#by-feature)) |
-| Accessories | untested | |
+| Accessories | works | a basic headset plugged in and taken out while the phone runs |
 | Snapshots | partial | its tests start from a snapshot of the idle phone, restored in a new process; one taken mid-call is not tested ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
 | Rewind | untested | |
 | The phone's own extras | partial | the torch; the calculator and the others untested |
