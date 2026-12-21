@@ -57,7 +57,7 @@ impl Wd2Node {
             return p;
         }
         let starvations = f.d.uem.n_wd_starvations;
-        let poll = f.levers.mcu_wait && f.levers.dsp_sample && f.levers.quiet_source && !self.cpu.has_breakpoints();
+        let poll = f.levers.mcu_wait && f.levers.dsp_sample && f.levers.quiet_source;
         while p.steps < limit {
             let end = Time(ticks(self.fab.cx.now).saturating_add(TPS));
             let writes = self.fab.view.counters().n_writes;

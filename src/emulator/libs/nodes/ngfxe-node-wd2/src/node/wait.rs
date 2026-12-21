@@ -6,6 +6,11 @@
 //! an interrupt, a mapping change or an active DSP ends the observation. No pass survives a
 //! device phase or the return to the machine. The instruction bytes (including the load
 //! interlock's lookahead) and plain data cannot change within that interval.
+//!
+//! Breakpoints stay armed. The read before recording has already run at least one instruction,
+//! consuming any one-shot resume. The ordinary core checks every pc in the pass. A hit rejects
+//! the pass before even the ISA tap can resume it. The machine cannot change the breakpoint set
+//! inside the batch.
 
 use alloc::vec::Vec;
 use ngfxe_cpu_arm::arch::{ArchEvents, ArchMark};
@@ -263,7 +268,6 @@ impl Wd2Node {
             let events = self.cpu.events();
             if events.kept != 0
                 || events.waiting
-                || self.cpu.has_breakpoints()
                 || !s.quiet(&f.obs.poll, 0)
                 || f.d
                     .nor
@@ -445,6 +449,35 @@ mod tests {
         }
         v[3].mark.since = v[0].mark.since;
         assert!(landing(&v, 0, end, target).is_none());
+    }
+
+    #[test]
+    fn a_breakpoint_in_the_pass_rejects_it_before_a_resume() {
+        use ngfxe_emu_core::Breakpoints;
+        let v = pass(&[8, 16, 24]);
+        for hit in [None, Some(0), Some(1), Some(2)] {
+            let mut b = Breakpoints::<2>::default();
+            assert!(b.add(20));
+            if let Some(i) = hit {
+                assert!(b.add(i * 4));
+            }
+            let mut rec = Log::default();
+            rec.before();
+            rec.phases.push(v[0]);
+            rec.sites.push(Site { pc: 0, pa: 256 });
+            for (i, phase) in v[1..].iter().enumerate() {
+                let pc = i as u32 * 4;
+                if b.stops_at(pc) {
+                    rec.instruction(v[i].mark, v[i].reads, RunExit::Breakpoint { pc: u64::from(pc) });
+                    assert!(rec.failed);
+                    assert!(!b.stops_at(pc));
+                    break;
+                }
+                rec.instruction(phase.mark, phase.reads, RunExit::Yield);
+            }
+            assert_eq!(rec.failed, hit.is_some());
+            assert_eq!(rec.period.is_some(), hit.is_none());
+        }
     }
 
     #[test]
