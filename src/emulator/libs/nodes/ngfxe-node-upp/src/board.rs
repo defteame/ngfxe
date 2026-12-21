@@ -60,6 +60,15 @@ pub struct MemWin {
     pub bytes: u32,
 }
 
+/// The UIF's LCD link to the display module.
+#[derive(Copy, Clone, PartialEq, Eq, Debug)]
+pub struct LcdLink {
+    /// The GenIO line on the module's reset input.
+    pub reset_genio: u8,
+    /// The controller cells the glass shows.
+    pub view: LcdView,
+}
+
 /// The camera on the UIF camera port.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub struct CameraFacts {
@@ -364,10 +373,8 @@ pub struct BoardFacts {
     pub draw_ma: u32,
     /// The display modules that may be fitted (display-model catalogue names), the default first; empty when none is.
     pub panels: Vec<&'static str>,
-    /// The GenIO line on the panel's reset input.
-    pub lcd_reset_genio: u8,
-    /// The controller cells the glass shows.
-    pub lcd_view: LcdView,
+    /// The UIF's LCD link to the display module; `None` when no display is on this node (a two-node board's modem).
+    pub lcd: Option<LcdLink>,
     /// The camera, if fitted.
     pub camera: Option<CameraFacts>,
     /// The IrDA transceiver, if fitted.
@@ -680,7 +687,7 @@ pub fn board_facts(
     let battery = board.battery.map(pack).transpose()?;
     let draw_ma = need(&board.draw_ma, "the phone's draw while on")?;
 
-    let (panels, lcd_reset_genio, lcd_view) = panels(node)?;
+    let (panels, lcd) = panels(node)?;
     let camera = camera(node)?;
     let ir = ir(node)?;
     let cover = cover(board, node)?;
@@ -751,8 +758,7 @@ pub fn board_facts(
         battery,
         draw_ma,
         panels,
-        lcd_reset_genio,
-        lcd_view,
+        lcd,
         camera,
         ir,
         speaker_amp: speaker_amp(node)?,

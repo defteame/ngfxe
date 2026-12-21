@@ -52,7 +52,8 @@ fn every_registered_boards_card_is_the_facts_its_node_builds_from() {
         assert_eq!(board_card(b.id).unwrap(), card_of_facts(&facts), "{}", b.id);
         // the screen is the face's: the view the node builds its display from
         let face = ngfxe_catalogue::face::board_face(&CATALOGUE, b).unwrap();
-        assert_eq!(face.lcd, [facts.lcd_view.cols, facts.lcd_view.rows], "{}", b.id);
+        let view = facts.lcd.expect("a display").view;
+        assert_eq!(face.lcd, [view.cols, view.rows], "{}", b.id);
         n += 1;
     }
     assert!(n >= 2, "the catalogue's boards");

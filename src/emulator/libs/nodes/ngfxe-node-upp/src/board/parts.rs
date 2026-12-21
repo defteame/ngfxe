@@ -203,14 +203,17 @@ pub(super) fn lights(node: &Node, backend: Backend) -> Result<Option<Box<[LightR
     Ok(Some(rows.into_boxed_slice()))
 }
 
-/// The panels at the UIF LCD link, the default first and the rest in listed order, with the link's reset line and view.
-pub(super) fn panels(node: &Node) -> Result<(Vec<&'static str>, u8, LcdView), Missing> {
+/// The panels at the UIF LCD link, the default first and the rest in listed order, and the link's reset line and view;
+/// no panel and no link where no part attaches there.
+pub(super) fn panels(node: &Node) -> Result<(Vec<&'static str>, Option<LcdLink>), Missing> {
     const LCD: &str = "the panels on the UIF LCD link";
-    let (part, (reset, view)) = at(node, LCD, |p| match p {
+    let Some((part, (reset, view))) = at(node, LCD, |p| match p {
         UppPoint::Lcd { reset_genio, view } => Some((*reset_genio, *view)),
         _ => None,
     })?
-    .ok_or_else(|| missing(LCD, "no part attaches at the UIF LCD link"))?;
+    else {
+        return Ok((Vec::new(), None));
+    };
     let id = |r: &PartRef| match r {
         PartRef::Panel(p) => Ok(p.id),
         _ => Err(missing(LCD, "a part fitted there is not a display module")),
@@ -234,13 +237,15 @@ pub(super) fn panels(node: &Node) -> Result<(Vec<&'static str>, u8, LcdView), Mi
     let v = need(&view, "the controller cells the glass shows")?;
     Ok((
         ids,
-        need(&reset, "the GenIO line on the panel's reset")?,
-        LcdView {
-            org_row: v.org_row,
-            org_col: v.org_col,
-            rows: v.rows,
-            cols: v.cols,
-        },
+        Some(LcdLink {
+            reset_genio: need(&reset, "the GenIO line on the panel's reset")?,
+            view: LcdView {
+                org_row: v.org_row,
+                org_col: v.org_col,
+                rows: v.rows,
+                cols: v.cols,
+            },
+        }),
     ))
 }
 

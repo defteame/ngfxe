@@ -392,7 +392,7 @@ fn parts(
         b.uif.attach_cam();
     }
     let wires = Wires {
-        lcd_reset: lcd.as_ref().map(|_| u32::from(bf.lcd_reset_genio)),
+        lcd_reset: lcd.as_ref().and(bf.lcd).map(|l| u32::from(l.reset_genio)),
         cam_ce: cam.as_ref().map(|_| bf.camera.map_or(0, |c| u32::from(c.ce_genio))),
         ir_sd: bf.ir.map(|i| (u32::from(i.sd_genio), i.sd_active_high)),
         cover: o.cover.and(bf.cover),
@@ -624,8 +624,13 @@ fn panel(bf: &BoardFacts, o: &UppOptions) -> Result<Option<Lcd>, NodeRefusal> {
     let Some(n) = name else {
         return Ok(None);
     };
+    let Some(link) = &bf.lcd else {
+        return Err(err(format!(
+            "no display is on this node of the board, so panel '{n}' has no link"
+        )));
+    };
     let pd = panel_by_name(n).ok_or_else(|| err(format!("no panel named '{n}'")))?;
-    Lcd::new(pd, &bf.lcd_view)
+    Lcd::new(pd, &link.view)
         .map(Some)
         .map_err(|e| err(format!("panel init failed: {e:?}")))
 }

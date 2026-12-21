@@ -237,10 +237,15 @@ impl UppNode {
             f.companion_title,
             f.uem_backend.name()
         ));
-        out.push(format!(
-            "panel     {} on the UIF 9-bit link, reset = GenIO {}",
-            d.lcd.as_ref().map_or("NONE", |l| l.panel().name),
-            f.lcd_reset_genio
+        out.push(f.lcd.map_or_else(
+            || String::from("panel     none: no display on this node"),
+            |link| {
+                format!(
+                    "panel     {} on the UIF 9-bit link, reset = GenIO {}",
+                    d.lcd.as_ref().map_or("NONE", |l| l.panel().name),
+                    link.reset_genio
+                )
+            },
         ));
         if let (Some(cam), Some(cf)) = (d.cam.as_ref(), f.camera.as_ref()) {
             out.push(format!(

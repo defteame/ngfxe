@@ -9,7 +9,7 @@ use std::borrow::Cow;
 use ngfxe_catalogue::CATALOGUE;
 use ngfxe_ip_upp::stwire::{PinWiring, PwCond, PwLine, PwLoop, PwNet};
 use ngfxe_node_upp::board::{
-    BoardFacts, CameraFacts, FmFacts, FmModel, IrFacts, KeyLine, MemWin, PackFacts, board_facts,
+    BoardFacts, CameraFacts, FmFacts, FmModel, IrFacts, KeyLine, LcdLink, MemWin, PackFacts, board_facts,
 };
 use ngfxe_part_display::LcdView;
 use ngfxe_part_mem::nor::{NorGeometry, NorJedec, NorRegion};
@@ -422,17 +422,14 @@ fn check(w: &Want) {
     assert_eq!(f.draw_ma, 15);
     // the display (the view)
     assert_eq!(f.panels, ["lds172", "x4", "sed15g10ito"]);
-    assert_eq!(f.lcd_reset_genio, 4);
-    assert_eq!(
-        f.lcd_view,
-        LcdView {
-            org_row: 1,
-            org_col: 1,
-            rows: 130,
-            cols: 130
-        }
-    );
-    assert_eq!(f.lcd_view, LcdView::GLASS);
+    let view = LcdView {
+        org_row: 1,
+        org_col: 1,
+        rows: 130,
+        cols: 130,
+    };
+    assert_eq!(f.lcd, Some(LcdLink { reset_genio: 4, view }));
+    assert_eq!(view, LcdView::GLASS);
     // the camera and the IrDA port (the sensor)
     assert_eq!(
         f.camera,

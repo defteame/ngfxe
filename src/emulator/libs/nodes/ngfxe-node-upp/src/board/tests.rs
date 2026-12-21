@@ -352,6 +352,18 @@ fn the_default_panel_comes_first() {
     assert_eq!(board_facts(b, n, s, c).map(|f| f.panels), Ok(want));
 }
 
+/// A node with no part at the UIF's LCD link has no display: no panel and no link, the rest of its facts the same.
+#[test]
+fn a_node_with_no_display_has_no_panel() {
+    let (b, n, s, c) = base();
+    let shown = board_facts(b, n, s, c).expect("a registered UPP board's facts");
+    let n = keep_parts(n, |p| !at(p, |q| matches!(q, UppPoint::Lcd { .. })));
+    let f = board_facts(b, n, s, c).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!((f.panels.len(), f.lcd), (0, None));
+    assert!(shown.lcd.is_some());
+    assert_eq!((f.camera, f.flash_bytes), (shown.camera, shown.flash_bytes));
+}
+
 /// A node without self-test nets has no wiring. The FM tuner is a separate part on GenIO 8, 11 and 12 whatever the
 /// nets; without the receiver there is none.
 #[test]
