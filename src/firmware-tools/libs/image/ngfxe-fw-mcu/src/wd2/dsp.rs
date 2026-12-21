@@ -7,6 +7,7 @@
 //! | Fact | Rule | Evidence |
 //! |---|---|---|
 //! | the head | flash [`HEAD`]: the vector table's byte count (`0x00FE`, as every DCT-4 image's), then 32 records of 8 bytes, each first byte `0x6A`, then the boot block's byte count and the block | \[C:fw: the cellular software's DSP start reads the head there and copies the table and the block, on 4.0421.4, 7.0642.0 and the China core\] |
+//! | the length copied | four bytes at a time while the offset is below the count | \[C:fw: 5.53.0 at `0x5289D624`, 3.42.1 at `0x5289CFB8`, 7.0642.0 at `0x528AFC74`. The vectors' 254 gives 256 bytes, the boot block's 36,247 gives 36,248\] |
 //! | the DSP's order | each of the image's halfwords a DSP word, most significant byte first | \[C:fw: the head's counts and records read so; TIKU's programs alike\] |
 //! | the window | program byte [`WINDOW_PROGRAM`] + flash, data word [`WINDOW_DATA`] + flash / 2 | \[C:fw: the copy table's sources and the handler's table reads\] |
 //! | the boot block's place | the reset target's 256-byte page, held by the copy table's record that continues the block where it ends | \[D: the handler at the block's start; checked: no such record refuses\] |
@@ -75,7 +76,7 @@ pub struct Wd2Dsp {
     pub table_bytes: u16,
     /// The 32 vectors, classified.
     pub vectors: Vec<Vector>,
-    /// The boot block: its first flash byte, its bytes, the program byte it is linked at.
+    /// The boot block: its first flash byte, the bytes copied, the program byte it is linked at.
     pub block: (u32, u32, u32),
     /// What the DSP's reset handler does.
     pub boot: Boot,
@@ -119,6 +120,17 @@ fn be16(b: &[u8], at: u32) -> Option<u16> {
     Some(u16::from_be_bytes([*s.first()?, *s.get(1)?]))
 }
 
+/// The MCU reads whole pairs of halfwords, even at the end of an odd block (see the module's table).
+/// Widen before rounding so a count of 65,535 still gives 65,536 bytes.
+fn block_bytes(b: &[u8]) -> Result<u32, Wd2DspError> {
+    let count = be16(b, COUNT_AT).ok_or(Wd2DspError::Short)?;
+    let bytes = u32::from(count).next_multiple_of(4);
+    if b.len().saturating_sub(BLOCK_AT as usize) < bytes as usize {
+        return Err(Wd2DspError::Block(count));
+    }
+    Ok(bytes)
+}
+
 /// Reads the DSP program of the decrypted WD2 core `core`.
 ///
 /// # Errors
@@ -147,18 +159,15 @@ pub fn read(core: &[u8]) -> Result<Wd2Dsp, Wd2DspError> {
     if let Some(v) = vectors.iter().find(|v| v.first != RECORD_FIRST) {
         return Err(Wd2DspError::Record(v.index));
     }
-    let len = be16(&b, COUNT_AT).ok_or(Wd2DspError::Short)?;
+    let len = block_bytes(&b)?;
     let from = BLOCK_AT;
-    if b.len().saturating_sub(from as usize) < usize::from(len) {
-        return Err(Wd2DspError::Block(len));
-    }
     let reset = vectors.first().map_or(0, |v| v.target);
     let link = reset & !(PAGE - 1);
     let place = Place {
         link: 0,
         program: WINDOW_PROGRAM,
         data: WINDOW_DATA,
-        copied: Some((link, from, u32::from(len))),
+        copied: Some((link, from, len)),
         follow_copies: true,
     };
     let region = Region {
@@ -170,16 +179,16 @@ pub fn read(core: &[u8]) -> Result<Wd2Dsp, Wd2DspError> {
     };
     let flash = Flash::placed(&b, region, place);
     let walk = boot::read(&flash, reset, &Limits::DEFAULT).map_err(Wd2DspError::Boot)?;
-    let after = link.wrapping_add(u32::from(len));
+    let after = link.wrapping_add(len);
     if !walk.sections.iter().any(|s| s.dst == after) {
         return Err(Wd2DspError::Place(after));
     }
     classify(&mut vectors, &Program::new(flash, &walk.sections));
-    let (end, census) = census(&b, &place, (from, u32::from(len)), &walk);
+    let (end, census) = census(&b, &place, (from, len), &walk);
     Ok(Wd2Dsp {
         table_bytes,
         vectors,
-        block: (from, u32::from(len), link),
+        block: (from, len, link),
         boot: walk,
         end,
         census,
@@ -285,6 +294,36 @@ pub fn totals(c: &Census) -> [u64; 8] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The transfer includes the last whole word. Both the source bounds and the next section use that length.
+    #[test]
+    fn the_boot_block_ends_on_a_word_boundary() {
+        for (count, bytes) in [
+            (19_208u16, 19_208),
+            (19_212, 19_212),
+            (36_245, 36_248),
+            (36_246, 36_248),
+            (36_247, 36_248),
+            (u16::MAX, 65_536),
+        ] {
+            let mut b = vec![0; BLOCK_AT as usize + bytes as usize];
+            b[COUNT_AT as usize..BLOCK_AT as usize].copy_from_slice(&count.to_be_bytes());
+            assert_eq!(block_bytes(&b), Ok(bytes));
+            b.pop();
+            assert_eq!(block_bytes(&b), Err(Wd2DspError::Block(count)));
+        }
+    }
+
+    #[test]
+    fn two_missing_bytes_of_the_last_word_refuse_the_core() {
+        let mut b = vec![0; BLOCK_AT as usize + 6];
+        b[HEAD as usize..VECTORS_AT as usize].copy_from_slice(&TABLE_BYTES.to_be_bytes());
+        for r in b[VECTORS_AT as usize..COUNT_AT as usize].chunks_exact_mut(VECTOR_BYTES as usize) {
+            r[0] = RECORD_FIRST;
+        }
+        b[COUNT_AT as usize..BLOCK_AT as usize].copy_from_slice(&6u16.to_be_bytes());
+        assert_eq!(read(&dsp_order(&b)).err(), Some(Wd2DspError::Block(6)));
+    }
 
     /// The DSP's order exchanges each halfword's bytes; an odd last byte is dropped.
     #[test]
