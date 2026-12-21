@@ -24,6 +24,10 @@ native = [
 # models among those an import keeps (`intake`), a die's NAND taken in and duplicated with it (`cards::duplicated`).
 # Turned on by `ngfxe-app-driver`'s `tiku`; selects code, never what a UPP phone does.
 tiku = ["ngfxe-catalogue/tiku", "ngfxe-app-model/tiku"]
+# The `wd2` family, in bring-up: its dies identified (the WD2 image platform's reading, `image`, through the tools'
+# facade as the session's WD2 opener reads them) and its models among those an import keeps (`intake`). Turned on by
+# `ngfxe-app-driver`'s `wd2`; selects code, never what a UPP phone does.
+wd2 = ["ngfxe-catalogue/wd2", "ngfxe-app-model/wd2", "dep:ngfxe-fw-facade"]
 
 [lints]
 workspace = true
@@ -43,6 +47,8 @@ ngfxe-desc = { workspace = true }
 # an image staged, its identity and entry read in its MCU span
 ngfxe-fw-mcu = { workspace = true }
 ngfxe-fw-write = { workspace = true }
+# a WD2 die's ROM drive and the identity its `sw.txt` spells (`wd2`), as the session's WD2 opener reads them
+ngfxe-fw-facade = { workspace = true, optional = true }
 # an image's SHA-256; a die's FNV-1a-64 as a snapshot names it
 ngfxe-digest = { workspace = true }
 # a memory card's size, off its file

@@ -18,12 +18,24 @@ The family is being brought up. Its code:
 - its node crate `ngfxe-node-wd2`;
 - its block crate `ngfxe-ip-wd2`, which TIKU's node uses too, beside the UPP's blocks in `ngfxe-ip-upp`;
 - the factory's procedure `dct4-wd2`;
-- the assembly's feature `wd2`, which no default bundle turns on.
+- the assembly's feature `wd2`, which no default bundle turns on;
+- the feature `wd2` of the apps' crates: the shell reads a die, the browser has the family's two modules and the
+  desktop app has it when built with `--features wd2`.
 
 The node runs the 7610's own firmware to S60's idle screen and its main menu, with a SIM card in the phone and the DSP
 on its own code. On the built-in network the phone registers and a call connects; the call's uplink is lost after a
-random time. No app offers the family: only a command line built with
-`--features wd2` has it ([the node's README](../../../src/emulator/libs/nodes/ngfxe-node-wd2/README.md)).
+random time ([the node's README](../../../src/emulator/libs/nodes/ngfxe-node-wd2/README.md)).
+
+### The apps
+
+In the apps the family is offered apart, marked *Early*, as the 6230's is. The browser loads the family's own two
+modules, `ngfxe_web_machine_wd2` and `ngfxe_web_factory_wd2`, only on a page that offers the family (the flag
+`models.early`) and holds or makes one of its phones. The desktop app has it when built with `--features wd2`
+([the apps](../apps.md#the-web-app)).
+
+A 7610's die is one file: its board's boot slot, the two NOR dies end to end (40 MiB). The factory lays it from the
+installer and boots it for its factory state and its first boot; `ngfxe factory publish` publishes it, its stamp
+naming what the lay leaves out, so a hosted pre-built image can be offered.
 
 ## The chip
 

@@ -20,7 +20,11 @@ const DIR: &str = "src/emulator/libs/app/ngfxe-core/src/generated";
 
 /// Every family this repository holds, those a build leaves out by its features too: a family's file is the same
 /// whichever features the test is built with.
-const EVERY_FAMILY: [&Family; 2] = [&ngfxe_products_upp::FAMILY, &ngfxe_products_tiku::FAMILY];
+const EVERY_FAMILY: [&Family; 3] = [
+    &ngfxe_products_upp::FAMILY,
+    &ngfxe_products_tiku::FAMILY,
+    &ngfxe_products_wd2::FAMILY,
+];
 
 /// A table as its file's text: JSON, pretty-printed, a line feed at its end.
 fn json(t: &impl serde::Serialize) -> String {

@@ -24,7 +24,7 @@ pub(crate) struct Shipped {
 }
 
 /// The modules `build` makes (module docs of `web`), in the order `size`, `sizes.json` and the gate's notes read them.
-pub(crate) const MODULES: [Shipped; 12] = [
+pub(crate) const MODULES: [Shipped; 14] = [
     Shipped {
         module: Module {
             package: "ngfxe-app-driver",
@@ -229,6 +229,40 @@ pub(crate) const MODULES: [Shipped; 12] = [
         why: "run in the factory's worker for a TIKU build, or the files a page gives for one",
         wasm_dir: CORE_WASM_DIR,
     },
+    Shipped {
+        module: Module {
+            package: "ngfxe-app-driver",
+            bin: "ngfxe-web-core",
+            features: WD2_FEATURES,
+            profile: "wasm-machine",
+            out_name: WD2_OUT,
+            opt_level: "-O3",
+            strip: true,
+        },
+        label: "the WD2 machine module",
+        key: "machine_wd2",
+        budget_br: WD2_BUDGET_BR,
+        whose: "its own",
+        why: "loaded instead of the machine module on a page that holds or makes a WD2 phone",
+        wasm_dir: CORE_WASM_DIR,
+    },
+    Shipped {
+        module: Module {
+            package: "ngfxe-web-factory",
+            bin: "ngfxe-web-factory",
+            features: FACTORY_WD2_FEATURES,
+            profile: "wasm-machine",
+            out_name: FACTORY_WD2_OUT,
+            opt_level: "-O3",
+            strip: true,
+        },
+        label: "the WD2 factory module",
+        key: "factory_wd2",
+        budget_br: FACTORY_WD2_BUDGET_BR,
+        whose: "its own",
+        why: "run in the factory's worker for a WD2 build, or the files a page gives for one",
+        wasm_dir: CORE_WASM_DIR,
+    },
 ];
 
 /// The web core's module's name (`ngfxe_web_core.js`, `ngfxe_web_core_bg.wasm`).
@@ -236,7 +270,7 @@ pub(crate) const CORE_OUT: &str = "ngfxe_web_core";
 /// The PC module's name (`ngfxe_web_pc.js`, `ngfxe_web_pc_bg.wasm`).
 const PC_OUT: &str = "ngfxe_web_pc";
 /// What cargo is given for the PC module: every family's content facts, as a page has one PC module whichever phone it runs.
-pub(super) const PC_FEATURES: &[&str] = &["--features", "tiku"];
+pub(super) const PC_FEATURES: &[&str] = &["--features", "tiku,wd2"];
 /// The sounds module's name (`ngfxe_web_sounds.js`, `ngfxe_web_sounds_bg.wasm`).
 const SOUNDS_OUT: &str = "ngfxe_web_sounds";
 /// The files module's name (`ngfxe_web_files.js`, `ngfxe_web_files_bg.wasm`).
@@ -274,6 +308,18 @@ const FACTORY_TIKU_OUT: &str = "ngfxe_web_factory_tiku";
 /// What cargo is given for the TIKU factory module: the factory with the family (a TIKU package identified, its die
 /// laid) and LLE mode (TIKU's DSP cores run their own code, interpreted, wherever its procedure boots the phone).
 pub(super) const FACTORY_TIKU_FEATURES: &[&str] = &["--features", "tiku,dsp-lle"];
+/// The WD2 family's machine module's name (`ngfxe_web_machine_wd2.js`, `ngfxe_web_machine_wd2_bg.wasm`).
+const WD2_OUT: &str = "ngfxe_web_machine_wd2";
+/// What cargo is given for the WD2 machine module: the LLE module's core with the family (its node crate and the tools'
+/// facade its opener reads a die through, by the session; its dies identified by the shell), so one core holds the
+/// whole library and runs every phone of today's family and this one; a UPP visitor never loads it.
+pub(super) const WD2_FEATURES: &[&str] = &["--features", "wd2,dsp-lle"];
+/// The WD2 family's factory module's name (`ngfxe_web_factory_wd2.js`, `ngfxe_web_factory_wd2_bg.wasm`).
+const FACTORY_WD2_OUT: &str = "ngfxe_web_factory_wd2";
+/// What cargo is given for the WD2 factory module: the factory with the family (a WD2 installer identified, its core
+/// and variant laid as Phoenix flashes them) and LLE mode (WD2's DSP runs its own code, interpreted, where its procedure
+/// boots the phone for its factory state and first boot).
+pub(super) const FACTORY_WD2_FEATURES: &[&str] = &["--features", "wd2,dsp-lle"];
 /// Where `@ngfxe/core` finds the emulator's modules (the core's, the PC's, the sounds', the files', the factory's), from the
 /// repository's root.
 pub(crate) const CORE_WASM_DIR: &str = "src/emulator/libs/app/ngfxe-core/wasm";
@@ -315,3 +361,9 @@ const TIKU_BUDGET_BR: u64 = 2_970_000;
 /// The TIKU factory module's budget: 1,918,356 B brotli after `wasm-opt -O3` (133), with the translators' store, the DSPs
 /// run apart and the MCU's lead over both.
 const FACTORY_TIKU_BUDGET_BR: u64 = 2_110_000;
+/// The WD2 machine module's budget: 2,870,885 B brotli after `wasm-opt -O3` (133), with the 7610's line as it lands and
+/// the readers its session's opener reads a die with.
+const WD2_BUDGET_BR: u64 = 3_158_000;
+/// The WD2 factory module's budget: 1,926,645 B brotli after `wasm-opt -O3` (133), with the 7610's lay from its
+/// installer and the boots for its factory state and its first boot.
+const FACTORY_WD2_BUDGET_BR: u64 = 2_120_000;

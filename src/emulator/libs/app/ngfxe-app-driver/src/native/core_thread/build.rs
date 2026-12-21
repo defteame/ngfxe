@@ -213,14 +213,14 @@ fn run(build: &str, variant: Option<&str>, paths: &[PathBuf], host: &CacheHost) 
 /// The factory's table, with the models of the family being brought up where this build has one: the desktop offers
 /// them, the page marks them as early.
 pub(super) fn table() -> ngfxe_emu_factory::support::Support {
-    #[cfg(feature = "tiku")]
+    #[cfg(any(feature = "tiku", feature = "wd2"))]
     {
         let mut t = ngfxe_emu_factory::support::table();
         t.models.extend(ngfxe_app_shell::intake::bringup_models());
         t.models.sort_by(|a, b| a.model.cmp(&b.model));
         t
     }
-    #[cfg(not(feature = "tiku"))]
+    #[cfg(not(any(feature = "tiku", feature = "wd2")))]
     ngfxe_emu_factory::support::table()
 }
 

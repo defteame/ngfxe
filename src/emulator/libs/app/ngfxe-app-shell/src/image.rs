@@ -305,6 +305,9 @@ pub fn size_refusal(size: u64) -> Option<(ImageRefusal, String)> {
 /// The machine an image resolves to.
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct ImageMachine {
+    /// A whole die's length on its board: its NOR's (the card's), or the boot slot's where the board lays its NOR dies
+    /// end to end (a WD2 board's).
+    pub die_bytes: u64,
     /// The board and its machine.
     pub card: BoardCard,
     /// The image's identity, when it carries one.
@@ -379,6 +382,10 @@ pub fn image_machine(name: &str, bytes: &[u8]) -> Result<ImageMachine, ResolveEr
     if let Some(m) = little_endian::image_machine(name, staged) {
         return m;
     }
+    #[cfg(feature = "wd2")]
+    if let Some(m) = wd2::image_machine(name, staged) {
+        return m;
+    }
     let facts = ngfxe_fw_mcu::image_facts(staged);
     let identity = match &facts.identity {
         Ok(id) => FirmwareIdentity {
@@ -400,6 +407,7 @@ pub fn image_machine(name: &str, bytes: &[u8]) -> Result<ImageMachine, ResolveEr
         )));
     }
     Ok(ImageMachine {
+        die_bytes: u64::from(card.flash_bytes),
         card,
         ident: facts.identity.ok(),
         config_id: r.machine_config_id(),
@@ -494,7 +502,7 @@ pub fn identify_bytes(out: &mut PhoneImage, bytes: &[u8]) {
         "does not decode as a DCT-4 MCU image (an encrypted image looks like this)".clone_into(&mut out.why);
         return;
     }
-    let flash = u64::from(res.card.flash_bytes);
+    let flash = res.die_bytes;
     if out.size > flash {
         out.why = format!("is {} bytes; board {}'s NOR is {flash}", out.size, res.card.board_id);
         return;
@@ -519,6 +527,10 @@ pub fn identify_bytes(out: &mut PhoneImage, bytes: &[u8]) {
 // the little-endian image platform's reading (the TIKU family's images), with the family
 #[cfg(feature = "tiku")]
 mod little_endian;
+
+// the WD2 image platform's reading of a laid die (the WD2 family's), with the family
+#[cfg(feature = "wd2")]
+mod wd2;
 
 #[cfg(test)]
 mod tests {

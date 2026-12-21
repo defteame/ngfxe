@@ -331,6 +331,9 @@ edges = [
   { edge = "ngfxe-tests -> ngfxe-fw-cli", until = "the step table hands a trial the built program", why = "the trials run `ngfxe-fw` in process: until the gate's step table hands a trial the built program" },
   # the node's tests build a board of its family; the catalogue's feature would register it for every test
   { edge = "ngfxe-node-tiku -> ngfxe-products-tiku", until = "the tiku family joins the default bundle", why = "its tests' board, a dev-dependency" },
+  # the app libraries take the tools track's image facts, never its facade; a WD2 die is named by its ROM drive's
+  # version file, which only the facade reads
+  { edge = "ngfxe-app-shell -> ngfxe-fw-facade", until = "the image platforms as plug-ins", why = "the shell's WD2 reader (its feature wd2 alone, in no default bundle): a die's ROM layout, its drive and the identity its `sw.txt` spells, as the session's WD2 opener reads them; the web's WD2 module links the facade through the session already" },
 ]
 
 [layers.forbidden]
@@ -360,10 +363,11 @@ rules = [
 # a dev-dependency on itself is no edge), each with what it takes. `check-layers` fails on an unlisted user, a listed
 # crate with no dependency (a stale row), an unknown crate and a duplicate. A new direct user adds its row.
 rules = [
-  { crate = "ngfxe-fw-facade", why = "the facade: the tools track's operations for the tools' two programs and the emulator's readers of firmware (the factory, the WD2 opener, the trials); of the runtime's and the apps' crates, which its layer allows, no other reaches it", only_from = [
+  { crate = "ngfxe-fw-facade", why = "the facade: the tools track's operations for the tools' two programs and the emulator's readers of firmware (the factory, the WD2 opener and the shell's WD2 reader, the trials); of the runtime's and the apps' crates, which its layer allows, no other reaches it", only_from = [
     { crate = "ngfxe-fw-cli", why = "the tools' command line: every operation (a package's members and its census, dct4, the windows, the PM, the FileManager, the dies, identify)" },
     { crate = "ngfxe-fw-studio", why = "the firmware studio: the request dispatcher, the PM, the dies" },
     { crate = "ngfxe-emu-factory", why = "the die factory: a build's image laid from its installers (the packages, the sets, the dies, the PM, dct4)" },
+    { crate = "ngfxe-app-shell", why = "the shell's WD2 reader (`image::wd2`, its feature wd2 alone, in no default bundle): a file headed by a WD2 core's boot block named by its ROM drive's version file, as the session's opener names it" },
     { crate = "ngfxe-emu-session", why = "the WD2 opener (`open::wd2`, its feature wd2 alone, in no default bundle, so a default build's session reaches no tools facade): a WD2 core, an installer's pair or a die read and laid as the factory's bring-up lay lays them, through the tools' WD2 lay and the ROM drive its boot memory map gives" },
     { crate = "ngfxe-tests", why = "the trials: the tools track's chain and the factory's inputs, through the facade (the packages, dct4, the dies, the sets)" },
   ] },
@@ -1143,12 +1147,16 @@ allow = [
   { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/procedure/dct4_wd2.rs", hits = 5, until = "the image platforms as plug-ins" },
   { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/inputs.rs", hits = 1, until = "the image platforms as plug-ins" },
   { path = "src/emulator/libs/runtime/ngfxe-emu-proto/src/factory.rs", hits = 2, until = "the image platforms as plug-ins" },
-  # the tiku family in the apps, behind its feature (the shell, the driver): the feature's name, and the shell's reading
-  # of a TIKU image through `ngfxe-fw-mcu` and `ngfxe-fw-core`, as the session's opener reads it
-  { path = "src/emulator/libs/app/ngfxe-app-shell/src/image.rs", hits = 2, until = "the image platforms as plug-ins" },
+  # the tiku and wd2 families in the apps, behind their features (the shell, the driver): the features' names, the
+  # shell's reading of a TIKU image through `ngfxe-fw-mcu` and `ngfxe-fw-core`, and of a WD2 die through
+  # `ngfxe_fw_facade::wd2` (its tests' synthetic core `synth::wd2` laid on the family's first board, found by its SoC),
+  # as the session's openers read them; the intake's table of each family's boot-block marks and its list of the
+  # families this build has, so an image of another family stays and names its model
+  { path = "src/emulator/libs/app/ngfxe-app-shell/src/image.rs", hits = 6, until = "the image platforms as plug-ins" },
   { path = "src/emulator/libs/app/ngfxe-app-shell/src/image/little_endian.rs", hits = 1, until = "the image platforms as plug-ins" },
-  { path = "src/emulator/libs/app/ngfxe-app-shell/src/intake.rs", hits = 4, until = "the tiku family joins the bundles" },
-  { path = "src/emulator/libs/app/ngfxe-app-driver/src/native/core_thread/build.rs", hits = 4, until = "the tiku family joins the bundles" },
+  { path = "src/emulator/libs/app/ngfxe-app-shell/src/image/wd2.rs", hits = 5, until = "the image platforms as plug-ins" },
+  { path = "src/emulator/libs/app/ngfxe-app-shell/src/intake.rs", hits = 19, until = "the tiku family joins the bundles" },
+  { path = "src/emulator/libs/app/ngfxe-app-driver/src/native/core_thread/build.rs", hits = 6, until = "the tiku family joins the bundles" },
   # the tiku family's die of two media (its NAND returned by the factory module, kept with the image and beside each
   # phone's die, forgotten with it at Reset) and its first boot told by the phone's steps (the factory's watch, its
   # hosts), behind the feature
@@ -1159,12 +1167,15 @@ allow = [
   { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/lib.rs", hits = 1, until = "the tiku family joins the bundles" },
   { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/stages.rs", hits = 1, until = "the tiku family joins the bundles" },
   { path = "src/emulator/libs/runtime/ngfxe-emu-factory/src/personal/host.rs", hits = 2, until = "the tiku family joins the bundles" },
-  # the families whose web modules a page loads only for them (`@ngfxe/core`): the TIKU family's generated table, its
-  # machine and factory modules' workers, each naming its module's file
-  { path = "src/emulator/libs/app/ngfxe-core/src/families.ts", hits = 8, until = "the web modules named by data, not by family" },
+  # the families whose web modules a page loads only for them (`@ngfxe/core`): the TIKU and WD2 families' generated
+  # tables, their machine and factory modules' workers, each naming its module's file
+  { path = "src/emulator/libs/app/ngfxe-core/src/families.ts", hits = 16, until = "the web modules named by data, not by family" },
   { path = "src/emulator/libs/app/ngfxe-core/src/worker-tiku.ts", hits = 2, until = "the web modules named by data, not by family" },
   { path = "src/emulator/libs/app/ngfxe-core/src/worker-maker-tiku.ts", hits = 1, until = "the web modules named by data, not by family" },
   { path = "src/emulator/libs/app/ngfxe-core/src/factory/worker-tiku.ts", hits = 1, until = "the web modules named by data, not by family" },
+  { path = "src/emulator/libs/app/ngfxe-core/src/worker-wd2.ts", hits = 2, until = "the web modules named by data, not by family" },
+  { path = "src/emulator/libs/app/ngfxe-core/src/worker-maker-wd2.ts", hits = 1, until = "the web modules named by data, not by family" },
+  { path = "src/emulator/libs/app/ngfxe-core/src/factory/worker-wd2.ts", hits = 1, until = "the web modules named by data, not by family" },
 ]
 
 [retired_names]

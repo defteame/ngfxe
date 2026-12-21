@@ -176,6 +176,8 @@ to its own size budget.
 | `ngfxe_web_preview` | `ngfxe-web-preview` | to show a picture the browser has no decoder for (an animated GIF's frames, a wireless bitmap), in a worker of its own |
 | `ngfxe_web_machine_tiku` | `ngfxe-app-driver` (`tiku`, `dsp-lle`) | in place of `ngfxe_web_core_lle` or `ngfxe_web_core` on a page that holds or makes a 6230: the LLE module's core with the TIKU family, so it runs every phone |
 | `ngfxe_web_factory_tiku` | `ngfxe-web-factory` (`tiku`, `dsp-lle`) | to identify a 6230 package and build its die by the package's first boot: the NOR and the NAND beside it |
+| `ngfxe_web_machine_wd2` | `ngfxe-app-driver` (`wd2`, `dsp-lle`) | in place of `ngfxe_web_core_lle` or `ngfxe_web_core` on a page that holds or makes a 7610: the LLE module's core with the WD2 family, so it runs every phone |
+| `ngfxe_web_factory_wd2` | `ngfxe-web-factory` (`wd2`, `dsp-lle`) | to identify a 7610 installer and build its die: laid from the installer, then booted for its factory state and its first boot |
 
 #### The 6230's family
 
@@ -208,6 +210,18 @@ The driver writes the whole NAND on the first save and on later saves when it ch
 
 The die's build runs minutes of the phone's first boot, so the factory tells it by the phone's own steps
 (`ngfxe_emu_factory::watch`). The build's card shows each step, how far it is and how long it has run.
+
+#### The 7610's family
+
+The 7610's family (WD2) is brought up the same way: offered only where `models.early` is on, its models listed apart
+(from the generated `firmware-wd2.json`) and marked *Early*, its two modules loaded only for its phones. A dropped or
+selected image is told by the family's marks at the start of its boot slot (`family-marks.json`). The desktop app
+includes the family when built with `--features wd2`.
+
+A 7610's die is one file, its board's boot slot: the two NOR dies end to end, longer than the first die the board's
+card names (`ImageMachine::die_bytes` in `ngfxe-app-shell`). The shell reads it as the session's WD2 opener does.
+A registry lists it as a [`flash-image/2`](../formats/registry.md#flash-image2) with no other medium: its lay,
+`dct4-wd2`, has a factory revision and a machine behaviour of its own, which a page judges it by.
 
 #### The rules' TypeScript twin
 

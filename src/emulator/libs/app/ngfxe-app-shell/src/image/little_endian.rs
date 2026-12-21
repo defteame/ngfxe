@@ -60,6 +60,7 @@ fn resolved(
     }
     let content = r.build.and_then(|b| b.content);
     Ok(ImageMachine {
+        die_bytes: u64::from(card.flash_bytes),
         card,
         ident: ident.ok(),
         config_id: r.machine_config_id(),

@@ -86,6 +86,9 @@
 //            exported, its zip imported on a fresh page (the family's module once the import has answered: no import
 //            said to have failed); with --upp FILE a shipped phone's image picked twice: one image, the second said
 //            plainly (`tikuHome`)
+//   wd2-home  --die a 7610 die brought in on Home: at `?flag.models.early=on` its file picked on a fresh page (the
+//            family's module loads, the image is listed as the 7610's, a phone made of it runs); without the flag its
+//            file left out as the 7610's flash image, not in this version (`wd2Home`)
 //   links    FBUS and IrDA addresses typed, the phone powered on: a PC tool's TCP client reaches FBUS through
 //            `ngfxe bridge` (the version request ACKed), an IrDA client connects
 //   links-reach  nothing reaches the bridge's ports until a link is on, then each is tried in order (links-reach.mjs)
@@ -1771,6 +1774,65 @@ async function tikuHome() {
   // a shipped phone's image picked twice: one image, the second import said plainly (`--upp FILE`)
   const upp = opt("--upp");
   if (upp) runs.push(await sameFileTwice(upp, stored));
+  return { ok: runs.every((r) => r.ok), runs };
+}
+
+/** A 7610 die brought in on Home (`wd2-home`). Where the page offers its family (`?flag.models.early=on`), its file
+ *  picked on a fresh page: today's modules read none of its images, so the family's module loads first; the image is
+ *  listed as the 7610's (RH-51) and runnable, nothing left out or said not to be a flash image, the family's module
+ *  kept for the next load, and a phone made of it starts and runs. Where the page does not offer it (the flag off, as
+ *  in a version that holds the 7610 back): its file is left out as the 7610's flash image, not in this version, and
+ *  nothing is kept. */
+async function wd2Home() {
+  const early = withQuery(url, "flag.models.early", "on");
+  const runs = [];
+  for (const how of ["file", "held back"]) {
+    const { b, p, errors } = await page({ at: how === "held back" ? url : early });
+    try {
+      await p.setFiles("ngfxe_open", [die]);
+      const s = await reportIn(p, `the import's report (${how})`);
+      const image = s.firmwareImages.find((i) => i.product === "RH-51") ?? null;
+      const leftOut = s.report.left_out ?? [];
+      const family = await p.eval(`localStorage.getItem("ngfxe.family")`);
+      const kept = await p.eval(`(async () => {
+        const d = await (await navigator.storage.getDirectory()).getDirectoryHandle("ngfxe").catch(() => null);
+        const i = d && (await d.getDirectoryHandle("images").catch(() => null));
+        const names = [];
+        if (i) for await (const [n] of i.entries()) names.push(n);
+        return names;
+      })()`);
+      let run = null;
+      const checks =
+        how === "held back"
+          ? {
+              not_listed: image === null,
+              nothing_kept: kept.length === 0,
+              said_what_it_is:
+                leftOut.length === 1 &&
+                leftOut[0].why ===
+                  "This is the Nokia 7610's flash image (RH-51). The 7610 isn't available in this version of ngfxe yet.",
+              no_errors: errors.length === 0,
+            }
+          : {
+              listed: image !== null && image.why === null,
+              nothing_left_out: leftOut.length === 0,
+              family_kept: family === "wd2",
+              runs: await (async () => {
+                if (image === null) return false;
+                const made = await makePhone(p, image);
+                run = await powerOn(p, 30_000_000, made.name).then(
+                  (r) => ({ state: r.phone.state, steps: r.phone.steps }),
+                  (e) => ({ why: e.message }),
+                );
+                return run.state === "running";
+              })(),
+              no_errors: errors.length === 0,
+            };
+      runs.push({ how, ok: Object.values(checks).every(Boolean), checks, image, kept, run, report: s.report, errors });
+    } finally {
+      await b.close();
+    }
+  }
   return { ok: runs.every((r) => r.ok), runs };
 }
 
@@ -5438,6 +5500,7 @@ const needsDie = new Set([
   "import",
   "drop",
   "tiku-home",
+  "wd2-home",
   "links",
   "probe",
   "shots",
@@ -5560,6 +5623,7 @@ const all = {
   import: () => importFolder("import"),
   drop: () => importFolder("drop"),
   "tiku-home": tikuHome,
+  "wd2-home": wd2Home,
   links: test_links,
   "links-reach": reach.test_links_reach,
   install: () => installByDrop("phone"),

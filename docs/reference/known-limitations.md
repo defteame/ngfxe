@@ -86,13 +86,15 @@ What is missing:
 - It has no camera, Bluetooth or USB, and the command line gives its microphone only the built-in phrase.
 - Once it has switched itself off, it stays off.
 - A charger and a headset give it another phone's readings.
-- The apps do not offer it.
 
 Its flash image:
 
 - Its image comes from the package's own first start. The factory writes the start-up reason the phone reads (a
   stand-in). The phone formats its C: drive itself, then writes its own start-up reason.
 - Started from that image, it mounts C: from its flash and keeps it.
+
+The apps offer it marked *Early* only where set for it: the web app with the flag `models.early` (on in dev and in a
+local build), the desktop app built with `--features wd2`. The 7610's ready-made image is listed on dev alone.
 
 ### The Nokia 8310
 

@@ -71,6 +71,7 @@ export {
   familyOfFiles,
   familyOfHead,
   familyOfProduct,
+  hasNand,
   isFamily,
   withFamilies,
   type Family,

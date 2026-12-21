@@ -6,9 +6,9 @@
 //! writes nothing; `write_the_web_protocol`, ignored, writes the files. `cargo xtask gen ts [--check]` runs the pair
 //! with the others.
 //!
-//! The folder's `firmware.json` is the catalogue's table and `firmware-tiku.json` the rows of the family being brought
-//! up, written by the catalogue's pair: [`the_support_table_reads_as_the_protocols_type`] holds the two types equal
-//! field for field.
+//! The folder's `firmware.json` is the catalogue's table and `firmware-tiku.json` and `firmware-wd2.json` the rows of
+//! the families being brought up, written by the catalogue's pair: [`the_support_table_reads_as_the_protocols_type`]
+//! holds the types equal field for field.
 
 use ngfxe_app_proto::support::Support;
 use ngfxe_app_proto::typescript::{
@@ -18,10 +18,11 @@ use ngfxe_app_proto::typescript::{
 use ngfxe_testkit::generated::Generator;
 
 /// The firmware this ngfxe runs and builds, as the catalogue's pair writes it for the browser's page, and the models
-/// of the family being brought up beside it.
-const FIRMWARE: [&str; 2] = [
+/// of the families being brought up beside it.
+const FIRMWARE: [&str; 3] = [
     "src/emulator/libs/app/ngfxe-core/src/generated/firmware.json",
     "src/emulator/libs/app/ngfxe-core/src/generated/firmware-tiku.json",
+    "src/emulator/libs/app/ngfxe-core/src/generated/firmware-wd2.json",
 ];
 
 /// One run of the pair: each file held to what the Rust types make.

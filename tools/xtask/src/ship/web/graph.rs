@@ -9,8 +9,8 @@ use std::path::Path;
 use anyhow::Result;
 
 use super::modules::{
-    FACTORY_LLE_FEATURES, FACTORY_TIKU_FEATURES, LLE_FEATURES, MODULES, PC_FEATURES, STUDIO_ENGINE_FEATURES,
-    STUDIO_FEATURES, TIKU_FEATURES,
+    FACTORY_LLE_FEATURES, FACTORY_TIKU_FEATURES, FACTORY_WD2_FEATURES, LLE_FEATURES, MODULES, PC_FEATURES,
+    STUDIO_ENGINE_FEATURES, STUDIO_FEATURES, TIKU_FEATURES, WD2_FEATURES,
 };
 use crate::util::policy;
 use crate::util::process::cargo_capture;
@@ -91,17 +91,48 @@ const PC_CRATES: &[&str] = &["ngfxe-pc"];
 const PC_FEATURE: &str = "virtual-pc";
 /// The TIKU family's node crate: in the TIKU modules alone, so a UPP visitor downloads none of it.
 const TIKU_CRATES: &[&str] = &["ngfxe-node-tiku"];
+/// The WD2 family's node crate: in the WD2 modules alone, so a UPP or TIKU visitor downloads none of it.
+const WD2_CRATES: &[&str] = &["ngfxe-node-wd2"];
 
-/// What is wrong with a module's graph by the TIKU family, `None` when nothing is: its node crate in the TIKU modules
-/// (`tiku`), in no other.
-fn family_wrong(names: &[&str], tiku: bool) -> Option<&'static str> {
-    let has = TIKU_CRATES.iter().all(|c| names.contains(c));
-    let any = TIKU_CRATES.iter().any(|c| names.contains(c));
-    match (tiku, has, any) {
-        (true, false, _) => Some("FAILED: the TIKU module lacks the family's node crate"),
-        (false, _, true) => Some("FAILED: the TIKU family's node crate is the TIKU modules' alone"),
-        _ => None,
-    }
+/// What the session's WD2 opener reads a die with, through `ngfxe-fw-facade`: its ROM's layout and identity, its
+/// installer's flash files and the places of its stores. In the WD2 machine module for the opener alone; a phone's files
+/// are still read in the files module's worker (until the image platforms as plug-ins).
+const WD2_OPENER_READERS: &[&str] = &[
+    "ngfxe-fw-media",
+    "ngfxe-fmt-archive",
+    "ngfxe-fmt-cnt",
+    "ngfxe-fmt-dp",
+    "ngfxe-fmt-fat",
+    "ngfxe-fmt-installer",
+    "ngfxe-fmt-phoenix",
+    "ngfxe-fmt-pm",
+    "ngfxe-fmt-ppm",
+    "ngfxe-fmt-symbian",
+];
+
+/// The readers a family's machine module may hold for its session's opener (`family` by its name in the words).
+fn opener_readers(family: Option<&str>) -> &'static [&'static str] {
+    if family == Some("WD2") { WD2_OPENER_READERS } else { &[] }
+}
+
+/// The families whose modules a page loads apart, each by its name in the words and its node crates, which are its
+/// modules' alone.
+const APART: [(&str, &[&str]); 2] = [("TIKU", TIKU_CRATES), ("WD2", WD2_CRATES)];
+
+/// What is wrong with a module's graph by the families apart, `None` when nothing is: each family's node crates in its
+/// own modules (`family`, by its name in the words), in no other.
+fn family_wrong(names: &[&str], family: Option<&str>) -> Option<String> {
+    APART.iter().find_map(|&(name, crates)| {
+        let has = crates.iter().all(|c| names.contains(c));
+        let any = crates.iter().any(|c| names.contains(c));
+        match (family == Some(name), has, any) {
+            (true, false, _) => Some(format!("FAILED: the {name} module lacks the family's node crate")),
+            (false, _, true) => Some(format!(
+                "FAILED: the {name} family's node crate is the {name} modules' alone"
+            )),
+            _ => None,
+        }
+    })
 }
 
 /// The scopes the graph checks hold in code, for `check-scopes`: the crates the checks name and the modules'
@@ -112,6 +143,8 @@ pub(crate) fn scopes() -> (Vec<&'static str>, Vec<&'static str>) {
         .chain(LLE_FEATURED)
         .chain(PC_CRATES)
         .chain(TIKU_CRATES)
+        .chain(WD2_CRATES)
+        .chain(WD2_OPENER_READERS)
         .chain(NOT_IN_PC)
         .copied()
         .chain(MODULES.iter().map(|m| m.module.package))
@@ -158,8 +191,9 @@ fn is_lle(entry: &str) -> bool {
 
 /// What is wrong with a core graph, `None` when nothing is: the machine module (`lle` false) holds nothing
 /// [`left_out_found`] names; the LLE module (`lle` true) holds all of LLE mode ([`LLE_FEATURED`] with `dsp-lle`) and
-/// nothing else left out; both hold the session and no GUI crate.
-fn core_graph_wrong(names: &[&str], left_out: &[String], lle: bool) -> Option<&'static str> {
+/// nothing else left out; both hold the session and no GUI crate, and no reader of a phone's files but `readers`, those
+/// its family's opener reads a die with ([`opener_readers`]).
+fn core_graph_wrong(names: &[&str], left_out: &[String], lle: bool, readers: &[&str]) -> Option<&'static str> {
     if names.iter().any(|n| GUI_STACK.contains(n)) {
         return Some("FAILED: the worker may link no GUI crate");
     }
@@ -169,7 +203,7 @@ fn core_graph_wrong(names: &[&str], left_out: &[String], lle: bool) -> Option<&'
              decoded",
         );
     }
-    if names.iter().any(|n| reads_files(n)) {
+    if names.iter().any(|n| reads_files(n) && !readers.contains(n)) {
         return Some(
             "FAILED: a phone's files are read in the files module's worker: the machine modules hand it the flash",
         );
@@ -234,19 +268,25 @@ fn factory_graph_wrong(names: &[&str], left_out: &[String], lle: bool) -> Option
 /// Every module's graph checked.
 pub(super) fn check_graphs(root: &Path) -> Result<bool> {
     let mut cores_ok = true;
-    for (features, lle, tiku, what) in [
-        (&[][..], false, false, "the core's graph (ngfxe-app-driver)"),
+    for (features, lle, family, what) in [
+        (&[][..], false, None, "the core's graph (ngfxe-app-driver)"),
         (
             LLE_FEATURES,
             true,
-            false,
+            None,
             "the LLE module's graph (ngfxe-app-driver, dsp-lle)",
         ),
         (
             TIKU_FEATURES,
             true,
-            true,
+            Some("TIKU"),
             "the TIKU machine module's graph (ngfxe-app-driver, tiku, dsp-lle)",
+        ),
+        (
+            WD2_FEATURES,
+            true,
+            Some("WD2"),
+            "the WD2 machine module's graph (ngfxe-app-driver, wd2, dsp-lle)",
         ),
     ] {
         let graph = wasm_graph(root, "ngfxe-app-driver", features)?;
@@ -257,7 +297,9 @@ pub(super) fn check_graphs(root: &Path) -> Result<bool> {
         };
         let egui: Vec<&str> = names.iter().copied().filter(|n| GUI_STACK.contains(n)).collect();
         let left_out = left_out_found(&graph);
-        let wrong = core_graph_wrong(&names, &left_out, lle).or_else(|| family_wrong(&names, tiku));
+        let wrong = core_graph_wrong(&names, &left_out, lle, opener_readers(family))
+            .map(str::to_owned)
+            .or_else(|| family_wrong(&names, family));
         cores_ok &= wrong.is_none();
         let held: Vec<&str> = left_out
             .iter()
@@ -277,10 +319,10 @@ pub(super) fn check_graphs(root: &Path) -> Result<bool> {
                 (true, true) => "LLE mode, no field names nor virtual PC".to_owned(),
                 (_, false) => format!("in it, which the module leaves out: {}", held.join(", ")),
             },
-            wrong.unwrap_or(match (lle, tiku) {
-                (_, true) => "ok: the TIKU family's node crate in the TIKU module alone",
-                (true, false) => "ok: LLE mode in the LLE module alone",
-                (false, false) => "ok: the machine module every visitor loads",
+            wrong.unwrap_or_else(|| match (lle, family) {
+                (_, Some(f)) => format!("ok: the {f} family's node crate in the {f} module alone"),
+                (true, None) => "ok: LLE mode in the LLE module alone".to_owned(),
+                (false, None) => "ok: the machine module every visitor loads".to_owned(),
             })
         );
     }
@@ -317,19 +359,25 @@ pub(super) fn check_graphs(root: &Path) -> Result<bool> {
     // the factory's own module: the factory and the session its stages run — no GUI crate, no PC, no
     // LLE; and its LLE module: the same with LLE mode, the DSP's code interpreted
     let mut factory_ok = true;
-    for (features, lle, tiku, what) in [
-        (&[][..], false, false, "the factory module's graph (ngfxe-web-factory)"),
+    for (features, lle, family, what) in [
+        (&[][..], false, None, "the factory module's graph (ngfxe-web-factory)"),
         (
             FACTORY_LLE_FEATURES,
             true,
-            false,
+            None,
             "the factory's LLE module's graph (ngfxe-web-factory, dsp-lle)",
         ),
         (
             FACTORY_TIKU_FEATURES,
             true,
-            true,
+            Some("TIKU"),
             "the TIKU factory module's graph (ngfxe-web-factory, tiku, dsp-lle)",
+        ),
+        (
+            FACTORY_WD2_FEATURES,
+            true,
+            Some("WD2"),
+            "the WD2 factory module's graph (ngfxe-web-factory, wd2, dsp-lle)",
         ),
     ] {
         let graph = wasm_graph(root, "ngfxe-web-factory", features)?;
@@ -337,7 +385,9 @@ pub(super) fn check_graphs(root: &Path) -> Result<bool> {
         names.dedup();
         let egui: Vec<&str> = names.iter().copied().filter(|n| GUI_STACK.contains(n)).collect();
         let left_out = left_out_found(&graph);
-        let wrong = factory_graph_wrong(&names, &left_out, lle).or_else(|| family_wrong(&names, tiku));
+        let wrong = factory_graph_wrong(&names, &left_out, lle)
+            .map(str::to_owned)
+            .or_else(|| family_wrong(&names, family));
         factory_ok &= wrong.is_none();
         let held: Vec<&str> = left_out
             .iter()
@@ -354,10 +404,10 @@ pub(super) fn check_graphs(root: &Path) -> Result<bool> {
                     "LLE mode (the DSP's code interpreted), no GUI crate, field names nor virtual PC".to_owned(),
                 (_, false) => format!("in it, which it leaves out: {}", held.join(", ")),
             },
-            wrong.unwrap_or(match (lle, tiku) {
-                (_, true) => "ok: the DSP's code interpreted, the TIKU family's node crate in it alone",
-                (true, false) => "ok: the DSP's code interpreted",
-                (false, false) => "ok: no LLE mode",
+            wrong.unwrap_or_else(|| match (lle, family) {
+                (_, Some(f)) => format!("ok: the DSP's code interpreted, the {f} family's node crate in it alone"),
+                (true, None) => "ok: the DSP's code interpreted".to_owned(),
+                (false, None) => "ok: no LLE mode".to_owned(),
             })
         );
     }
@@ -629,7 +679,7 @@ mod tests {
         };
         let wrong = |(names, left): &(Vec<String>, Vec<String>), lle: bool| {
             let n: Vec<&str> = names.iter().map(String::as_str).collect();
-            core_graph_wrong(&n, left, lle)
+            core_graph_wrong(&n, left, lle, &[])
         };
         let session = r"ngfxe-emu-session v0.1.0 (D:\r)|";
         // the megacell's blocks are in every module (a build without LLE mode makes none)
@@ -799,18 +849,56 @@ mod tests {
     }
 
     #[test]
-    fn the_tiku_node_crate_is_the_tiku_modules_alone() {
-        let upp = ["ngfxe-emu-session", "ngfxe-node-upp"];
-        let both = ["ngfxe-emu-session", "ngfxe-node-upp", "ngfxe-node-tiku"];
-        assert_eq!(family_wrong(&upp, false), None, "today's modules as they must be");
-        assert_eq!(family_wrong(&both, true), None, "the TIKU modules as they must be");
+    fn a_family_s_machine_module_holds_the_readers_of_its_opener_alone() {
+        let wd2 = [
+            "ngfxe-emu-session",
+            "ngfxe-node-wd2",
+            "ngfxe-fw-facade",
+            "ngfxe-fmt-symbian",
+            "ngfxe-fw-media",
+        ];
+        assert_eq!(
+            core_graph_wrong(&wd2, &[], false, opener_readers(Some("WD2"))),
+            None,
+            "the WD2 opener's readers in the WD2 module"
+        );
         assert!(
-            family_wrong(&both, false).is_some_and(|w| w.contains("alone")),
+            core_graph_wrong(&wd2, &[], false, opener_readers(Some("TIKU")))
+                .is_some_and(|w| w.contains("files module's worker")),
+            "the same readers in another module"
+        );
+        let files = [wd2.as_slice(), &["ngfxe-app-files"]].concat();
+        assert!(
+            core_graph_wrong(&files, &[], false, opener_readers(Some("WD2")))
+                .is_some_and(|w| w.contains("files module's worker")),
+            "the files module's own reader in the WD2 module"
+        );
+    }
+
+    #[test]
+    fn each_family_s_node_crate_is_its_modules_alone() {
+        let upp = ["ngfxe-emu-session", "ngfxe-node-upp"];
+        let tiku = ["ngfxe-emu-session", "ngfxe-node-upp", "ngfxe-node-tiku"];
+        let wd2 = ["ngfxe-emu-session", "ngfxe-node-upp", "ngfxe-node-wd2"];
+        assert_eq!(family_wrong(&upp, None), None, "today's modules as they must be");
+        assert_eq!(
+            family_wrong(&tiku, Some("TIKU")),
+            None,
+            "the TIKU modules as they must be"
+        );
+        assert_eq!(family_wrong(&wd2, Some("WD2")), None, "the WD2 modules as they must be");
+        assert!(
+            family_wrong(&tiku, None).is_some_and(|w| w.contains("TIKU family's node crate") && w.contains("alone")),
             "in a UPP module"
         );
         assert!(
-            family_wrong(&upp, true).is_some_and(|w| w.contains("lacks")),
+            family_wrong(&wd2, Some("TIKU")).is_some_and(|w| w.contains("lacks")),
             "missing from its module"
+        );
+        assert!(
+            family_wrong(&[tiku.as_slice(), &["ngfxe-node-wd2"]].concat(), Some("TIKU"))
+                .is_some_and(|w| w.contains("WD2 family's node crate")),
+            "the other family's in a module"
         );
     }
 }

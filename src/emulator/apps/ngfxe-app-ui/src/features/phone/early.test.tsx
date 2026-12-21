@@ -233,6 +233,35 @@ describe("a phone still being brought up", () => {
     });
   });
 
+  it("says a model of one flash memory is its whole flash in one file, with no NOR said of its image", async () => {
+    // the families whose phones have their whole flash in the image (the 7610's die: its two NOR dies end to end)
+    const whole = FAMILIES.filter((f) => !f.nand).flatMap((f) => f.table.models);
+    expect(whole.length).toBeGreaterThan(0);
+    const h = await started({ tickMs: 20 });
+    const { library } = h.store.getState();
+    const image = library?.images.find((i) => i.why == null);
+    if (!library || !image) throw new Error("no image");
+    renderIn(h, <App />);
+    for (const m of whole) {
+      const one = { ...image, product: m.product, model: `${m.model} (${m.product})` };
+      const own = imageSize(h.store.getState(), one);
+      act(() => {
+        h.store.setState({ library: { ...library, images: [one] } });
+        h.store.getState().openModel(m.product);
+      });
+      await waitFor(() => {
+        expect(document.querySelector("[data-upload-line]")?.textContent).toBe(
+          "The phone's whole flash memory, in one file.",
+        );
+      });
+      await waitFor(() => {
+        expect(document.querySelector("[data-image-facts]")?.textContent).toBe(
+          `${image.revision} · ${formatSize(own)}`,
+        );
+      });
+    }
+  });
+
   it("has Phone content greyed in its menu on Home, and said why", async () => {
     const h = await started({ tickMs: 20 });
     const { library } = h.store.getState();

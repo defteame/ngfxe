@@ -179,7 +179,7 @@ pub fn first_die(name: &str, bytes: &[u8]) -> Result<Vec<u8>, String> {
     })
     .map_err(|r| r.to_string())?;
     let card = &machine.card;
-    if u32::try_from(staged.len()).is_ok_and(|n| n == card.flash_bytes) {
+    if staged.len() as u64 == machine.die_bytes {
         return Ok(staged.to_vec());
     }
     let board = DieBoard {

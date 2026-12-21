@@ -26,6 +26,9 @@ test-host = ["windows/Win32_Foundation", "windows/Win32_System_Threading", "wind
 # the Nokia 6230 among the models, marked as early, builds its die from a person's own package and runs it. The release
 # is built without it.
 tiku = ["ngfxe-app-driver/tiku"]
+# The `wd2` family, in bring-up, in no default bundle (`ngfxe-app-driver`'s `wd2`): as `tiku` above, its models listed
+# as early, a die built from a person's own installer and run.
+wd2 = ["ngfxe-app-driver/wd2"]
 
 [dependencies]
 ngfxe-app-driver = { workspace = true, features = ["native"] }

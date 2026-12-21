@@ -5,10 +5,10 @@
 
 import { UploadIcon } from "lucide-react";
 
+import { hasNand } from "@ngfxe/core";
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { keepDesignators } from "@ngfxe/ui-kit/components/designators";
 import type { ImageCard } from "../../core/types";
-import { isEarly } from "../../model/library/families";
 import { leftOutLines } from "../../model/library/importWords";
 import { refusalWords } from "../../model/library/words";
 import { useApp, useAppStore, usePicks } from "../../store/context";
@@ -42,9 +42,9 @@ function useOneOfTwo(product: string): boolean {
   return last.added.some((k) => images.find((i) => i.key === k)?.product === product);
 }
 
-/** The line on what a flash image of a model still being brought up is: both of its flash memories, as an import keeps
- *  them when its two files come together (and as the last one here did); after one that brought the NOR alone, what that
- *  leaves out, and how to keep it (both files added again: the image already here takes its NAND). */
+/** The line on what a flash image of a model of two flash memories is (`hasNand`: the 6230): both of them, as an import
+ *  keeps them when its two files come together (and as the last one here did); after one that brought the NOR alone,
+ *  what that leaves out, and how to keep it (both files added again: the image already here takes its NAND). */
 const BOTH_MEMORIES = "Both of its flash memories: the NOR, and the NAND with the Gallery.";
 const ONE_OF_TWO =
   "One of its two flash memories, the NOR. The Gallery is in the other, the NAND, so it starts empty. To keep the Gallery, add both files together.";
@@ -82,8 +82,8 @@ export function Upload({ product }: { product: string }) {
         ) : null}
       </div>
       <p className="text-note text-muted-foreground" data-upload-line="">
-        {/* a model still being brought up has a second flash memory, the NAND with its Gallery */}
-        {isEarly(product) ? (oneOfTwo ? ONE_OF_TWO : BOTH_MEMORIES) : "The phone's whole flash memory, in one file."}
+        {/* a model of two flash memories has its second, the NAND with its Gallery, in a file of its own */}
+        {hasNand(product) ? (oneOfTwo ? ONE_OF_TWO : BOTH_MEMORIES) : "The phone's whole flash memory, in one file."}
       </p>
       {words.map((l) => (
         <p key={l} className="text-note text-destructive" role="alert" data-upload-problem="">

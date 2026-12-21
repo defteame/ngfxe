@@ -448,7 +448,9 @@ pub(in crate::web) async fn refresh(w: &Shared) {
 /// Removes the stored images that no phone ngfxe runs can take (not a flash image, or one of a phone ngfxe does not
 /// run, judged from the stored file itself, never one that could not be read): this app's own copies, the person's
 /// picked files untouched. Reported once in a notice naming them, nothing where there are none. Only `images/`: a die
-/// cache's dies are the factory's and the registry's, judged when an import brings one.
+/// cache's dies are the factory's and the registry's, judged when an import brings one. An image of a family this
+/// module is built without stays: the page loads that family's module for it, and that module judges it
+/// (`intake::family_built_without`).
 async fn clean(w: &Shared, store: &Store) {
     let models = intake::Models::read();
     let mut gone = Vec::new();
@@ -456,6 +458,11 @@ async fn clean(w: &Shared, store: &Store) {
         let path = format!("{IMAGES}/{name}");
         let img = Box::pin(identify(w, store, &path)).await;
         if !models.unusable(&img) {
+            continue;
+        }
+        if let Ok(Some(bytes)) = store.read(&path).await
+            && intake::family_built_without(&bytes).is_some()
+        {
             continue;
         }
         // what the storage refuses stays, listed as before: removed at a listing after

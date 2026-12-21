@@ -8,7 +8,7 @@
 
 use ngfxe_catalogue::CATALOGUE;
 use ngfxe_catalogue::held::{
-    HELD_BACK, HELD_FROM_APPS, HeldBack, NOT_STARTING, held_back, held_from_apps, not_starting,
+    HELD_BACK, HELD_FROM_APPS, HeldBack, NOT_STARTING, held_back, held_back_of_family, held_from_apps, not_starting,
 };
 use ngfxe_catalogue::ids::build_id;
 use ngfxe_catalogue::support::{table, unlisted_rule};
@@ -51,13 +51,23 @@ fn every_model_of_a_family_in_bring_up_is_named() {
     assert!(families.iter().all(|f| f.status == FamilyStatus::Bringup));
     let products: Vec<HeldBack> = families
         .iter()
-        .flat_map(|f| f.products)
-        .map(|p| HeldBack {
+        .flat_map(|f| f.products.iter().map(move |p| (f.name, p)))
+        .map(|(family, p)| HeldBack {
             product: p.designator,
             model: p.model_name(),
+            family,
         })
         .collect();
     assert_eq!(HELD_BACK, products);
+    for f in families {
+        assert_eq!(
+            held_back_of_family(f.name).map(|h| h.product),
+            f.products.first().map(|p| p.designator),
+            "{}",
+            f.name
+        );
+    }
+    assert_eq!(held_back_of_family("upp"), None);
 }
 
 /// A version known not to start here is one of a phone this build models that no build registers: the rule by which the

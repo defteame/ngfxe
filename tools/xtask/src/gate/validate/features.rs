@@ -5,8 +5,9 @@
 //! say what each proves), run alone, each on its own line with its time. A long-tier one, a firmware run of its own, is
 //! that tier's alone.
 //!
-//! `features-tiku-alike` ([`tiku_alike_step`]): the programs built with the tiku family take it in every crate they
-//! share, as cargo resolves each program's features alone (`cargo tree -p <program> --features tiku`).
+//! `features-tiku-alike` ([`tiku_alike_step`]) and `features-wd2-alike` ([`wd2_alike_step`]): the programs built with a
+//! family being brought up take it in every crate they share, as cargo resolves each program's features alone (`cargo
+//! tree -p <program> --features <family>`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -36,22 +37,34 @@ pub(crate) fn check_features(root: &Path) -> Result<bool> {
     Ok(failed == 0)
 }
 
-/// The programs built with the tiku family (each its `tiku` feature), which take it alike ([`tiku_alike_step`]).
-const TIKU_PROGRAMS: [&str; 2] = ["ngfxe-cli", "ngfxe-desktop"];
+/// The programs built with a family being brought up (each with the family's feature of its name), which take it alike
+/// ([`tiku_alike_step`], [`wd2_alike_step`]).
+const FAMILY_PROGRAMS: [&str; 2] = ["ngfxe-cli", "ngfxe-desktop"];
 
 /// `features-tiku-alike`: every crate the programs built with the tiku family share has the family on in each or in
 /// none, so what one program does with it (a person's package identified, a die's NAND kept, a phone named) the other
-/// does too: each program's crates with their features as cargo resolves them for it alone.
+/// does too.
 pub(super) fn tiku_alike_step(root: &Path) -> (Outcome, String) {
+    alike_step(root, "tiku")
+}
+
+/// `features-wd2-alike`: the same for the wd2 family (a die read, laid, published, a phone named).
+pub(super) fn wd2_alike_step(root: &Path) -> (Outcome, String) {
+    alike_step(root, "wd2")
+}
+
+/// Every crate the programs built with `family` share has the family on in each or in none: each program's crates with
+/// their features as cargo resolves them for it alone.
+fn alike_step(root: &Path, family: &str) -> (Outcome, String) {
     let mut graphs = Vec::new();
-    for program in TIKU_PROGRAMS {
+    for program in FAMILY_PROGRAMS {
         let args = [
             "tree",
             "--locked",
             "-p",
             program,
             "--features",
-            "tiku",
+            family,
             "-e",
             "normal",
             "--prefix",
@@ -64,12 +77,12 @@ pub(super) fn tiku_alike_step(root: &Path) -> (Outcome, String) {
             Err(e) => return (Outcome::Fail(format!("{program}: {e:#}")), String::new()),
         }
     }
-    let unlike = unlike(&graphs, "tiku");
+    let unlike = unlike(&graphs, family);
     if unlike.is_empty() {
-        let alike = alike(&graphs, "tiku");
+        let alike = alike(&graphs, family);
         (
             Outcome::Noted(format!(
-                "tiku alike in {} shared crates: {}",
+                "{family} alike in {} shared crates: {}",
                 alike.len(),
                 alike.join(", ")
             )),
@@ -78,7 +91,8 @@ pub(super) fn tiku_alike_step(root: &Path) -> (Outcome, String) {
     } else {
         (
             Outcome::Fail(format!(
-                "the programs built with the tiku family take it unlike (turn it on in the program's own `tiku`): {}",
+                "the programs built with the {family} family take it unlike (turn it on in the program's own \
+                 `{family}`): {}",
                 unlike.join("; ")
             )),
             String::new(),

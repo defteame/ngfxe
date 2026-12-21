@@ -23,6 +23,8 @@ content = ["dep:ngfxe-content", "dep:ngfxe-desc", "dep:ngfxe-pc", "dep:ngfxe-cat
 # The `tiku` family, in bring-up: what its builds take as content. Selects code, never behaviour of today's phones. (A
 # die's other media, the 6230's NAND, go with its NOR in every build: `store::layout::classify`.)
 tiku = ["ngfxe-catalogue?/tiku"]
+# The `wd2` family, in bring-up: what its builds take as content. Selects code, never behaviour of today's phones.
+wd2 = ["ngfxe-catalogue?/wd2"]
 
 # Host-free data and rules on every target (the desktop's core, the web core, the PC's module): of the workspace only
 # the session protocol's types, the host services' calendar and URL splitter (no clock, no network), Base64 and the

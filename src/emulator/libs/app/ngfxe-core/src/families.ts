@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: MPL-2.0
-// The phone families whose web modules a page loads only for them: today the TIKU family (the Nokia 6230), being
-// brought up. Each has its models as the factory's table would list them (`cargo xtask gen ts` writes them,
-// ./generated/firmware-<family>.json), the worker of its machine module (the LLE module's core with the family: it
-// holds the whole library and runs every phone, so a page switches to it while it holds or makes one of the family's
-// phones) and the worker of its factory module (the family's packages identified and their images built). A page that
-// never offers the family, or never meets one of its phones, downloads none of it. Today's modules read none of a
-// family's images: a page tells one by the marks at its head (./generated/family-marks.json) before it takes it in.
+// The phone families whose web modules a page loads only for them: today the TIKU family (the Nokia 6230) and the WD2
+// family (the Nokia 7610), being brought up. Each has its models as the factory's table would list them (`cargo xtask
+// gen ts` writes them, ./generated/firmware-<family>.json), the worker of its machine module (the LLE module's core with
+// the family: it holds the whole library and runs every phone, so a page switches to it while it holds or makes one of
+// the family's phones) and the worker of its factory module (the family's packages identified and their images built).
+// A page that never offers the family, or never meets one of its phones, downloads none of it. Today's modules read
+// none of a family's images: a page tells one by the marks at its head (./generated/family-marks.json) before it takes
+// it in.
 
 import marks from "./generated/family-marks.json" with { type: "json" };
 import tiku from "./generated/firmware-tiku.json" with { type: "json" };
+import wd2 from "./generated/firmware-wd2.json" with { type: "json" };
 import lays from "./generated/lays.json" with { type: "json" };
 import type { Support } from "./generated/protocol.ts";
 import type { Lay } from "./images/rules.ts";
@@ -20,14 +22,26 @@ export interface Family {
   readonly name: string;
   /** Its models, as the factory's table would list them. */
   readonly table: Support;
+  /** Whether its phones have a second flash memory, a NAND kept beside the image (the 6230's, with the Gallery); a
+   *  phone of the others has its whole flash in the image (the 7610's die: its two NOR dies end to end). */
+  readonly nand: boolean;
 }
 
 /** The families, in the catalogue's order. */
-export const FAMILIES: readonly Family[] = [{ name: "tiku", table: tiku as Support }];
+export const FAMILIES: readonly Family[] = [
+  { name: "tiku", table: tiku as Support, nand: true },
+  { name: "wd2", table: wd2 as Support, nand: false },
+];
 
 /** The family of the model `product` (a type designator), null for one of today's. */
 export function familyOfProduct(product: string): string | null {
   return FAMILIES.find((f) => f.table.models.some((m) => m.product === product))?.name ?? null;
+}
+
+/** Whether the model `product` has a second flash memory, a NAND kept beside its image (`Family.nand`). */
+export function hasNand(product: string): boolean {
+  const family = familyOfProduct(product);
+  return FAMILIES.some((f) => f.name === family && f.nand);
 }
 
 /** The family of the build `build` (a build's id, or a die id it names: `<build>[-<variant>][-bare]`), null for one
@@ -54,7 +68,7 @@ export function familyOfBoard(board: string): string | null {
 }
 
 /** The lays with a pair of their own of the families `offered`: what a page judges their pre-built images by, and reads
- *  them with (a registry's images of more than one medium; with no lay, none of them). */
+ *  them with (a registry's `flash-image/2` entries; with no lay, none of them). */
 export function laysOf(offered: readonly string[]): readonly Lay[] {
   return lays
     .filter((l) => offered.includes(l.family))
@@ -68,7 +82,7 @@ export function isFamily(name: string): boolean {
 
 /** A family's marks: the bytes its images carry at their head, each at its offset, as the firmware's header rule reads
  *  them (`ngfxe_fw_core`'s; gen ts writes them). The TIKU family's images carry their header's two marks, whether the
- *  image is enciphered or not. */
+ *  image is enciphered or not; the WD2 family's dies their ROM header's base and their core ROM's digest entry. */
 interface FamilyMarks {
   readonly family: string;
   readonly marks: readonly { readonly at: number; readonly bytes: readonly number[] }[];
@@ -86,11 +100,12 @@ export function familyOfHead(head: Uint8Array): string | null {
 }
 
 /** The family of the first of `files` whose head carries a family's marks (`familyOfHead`), the files named `.nor`
- *  read first; null where none does. A file the browser will not read says nothing. */
+ *  read first; null where none does. A file shorter than the head is read whole (a family whose marks lie past its end
+ *  is not its); a file the browser will not read says nothing. */
 export async function familyOfFiles(files: Iterable<Blob>): Promise<string | null> {
   const nor = (f: Blob) => (f instanceof File && /\.nor$/i.test(f.name) ? 0 : 1);
   for (const f of [...files].sort((a, b) => nor(a) - nor(b))) {
-    if (f.size < FAMILY_HEAD) continue;
+    if (f.size === 0) continue;
     let head: Uint8Array;
     try {
       head = new Uint8Array(await f.slice(0, FAMILY_HEAD).arrayBuffer());
@@ -121,6 +136,8 @@ export function familyCoreWorker(family: string, config: WorkerConfig): Worker {
   switch (family) {
     case "tiku":
       return new Worker(new URL("./worker-tiku.ts", import.meta.url), { type: "module", name });
+    case "wd2":
+      return new Worker(new URL("./worker-wd2.ts", import.meta.url), { type: "module", name });
     default:
       throw new Error(`no machine module for the family ${family}`);
   }
@@ -131,6 +148,11 @@ export function familyFactoryWorker(family: string): Worker {
   switch (family) {
     case "tiku":
       return new Worker(new URL("./factory/worker-tiku.ts", import.meta.url), {
+        type: "module",
+        name: `ngfxe-factory-${family}`,
+      });
+    case "wd2":
+      return new Worker(new URL("./factory/worker-wd2.ts", import.meta.url), {
         type: "module",
         name: `ngfxe-factory-${family}`,
       });

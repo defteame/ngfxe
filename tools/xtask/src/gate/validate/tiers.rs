@@ -1108,8 +1108,11 @@ features-factory-with-wd2 fast
 features-wd2-trials fast
 features-session-with-wd2 fast
 features-wd2-identify-trial fast
+features-shell-with-wd2 fast
+features-wd2-alike fast
 features-model-names-with-wd2 fast
 features-chip-names-with-wd2 fast
+features-skins-with-wd2 fast
 features-catalogue-with-wd2 fast
 features-wd2-clippy fast
 features-desktop-test-host-clippy fast

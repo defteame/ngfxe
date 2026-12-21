@@ -2566,6 +2566,7 @@ dependencies = [
  "ngfxe-desc",
  "ngfxe-digest",
  "ngfxe-emu-proto",
+ "ngfxe-fw-facade",
  "ngfxe-fw-mcu",
  "ngfxe-fw-write",
  "ngfxe-host",

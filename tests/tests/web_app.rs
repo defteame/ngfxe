@@ -1613,6 +1613,29 @@ fn a_6230_die_picked_or_dropped_on_home_loads_its_family_s_module_first() {
     on_this_die(test, &dist, &die, &node, "", &extra, &["tiku-home"]);
 }
 
+/// A 7610 die (`rh51-v4.0421.4`) brought in on Home (`wd2-home`). Where the page offers its family, its file picked on
+/// a fresh page: today's modules read none of its images, so the family's module loads first, the image is listed as
+/// the 7610's and kept for the next load, and a phone made of it starts and runs. Where the page does not offer it, its
+/// file is left out as the 7610's flash image, not in this version, and nothing is kept.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_7610_die_picked_on_home_loads_its_family_s_module_first() {
+    let test = "web_app::a_7610_die_picked_on_home_loads_its_family_s_module_first";
+    let Some(die) = ngfxe_tests::die_or_skip(test, "rh51-v4.0421.4") else {
+        return;
+    };
+    let Some(dist) = dist_or_skip(test, &["app/index.html"], "web app") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else {
+        return;
+    };
+    if !chrome_or_skip(test) {
+        return;
+    }
+    on_this_die(test, &dist, &die, &node, "", &[], &["wd2-home"]);
+}
+
 /// FBUS and IrDA addresses typed into the Configure sheet: a PC tool's TCP client reaches the phone's FBUS through
 /// `ngfxe bridge` (its version request ACKed) and an IrDA client connects; the links' lines report both coming and
 /// going.

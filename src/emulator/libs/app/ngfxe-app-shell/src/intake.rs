@@ -38,7 +38,7 @@ pub struct Models(Vec<String>);
 
 impl Models {
     /// The support table's models, read now.
-    #[cfg(not(feature = "tiku"))]
+    #[cfg(not(any(feature = "tiku", feature = "wd2")))]
     #[must_use]
     pub fn read() -> Models {
         Models(
@@ -87,7 +87,8 @@ pub fn too_large(name: &str, size: u64) -> Option<LeftOut> {
 }
 
 /// Why an import leaves out the image `img` (identified from `bytes`), as the page shows it: the firmware it is, where
-/// its identity block names one; else where its name says it belongs; else what it is not.
+/// its identity block names one; else, for an image of a family this build leaves out by its marks
+/// ([`family_built_without`]), its family's model; else where its name says it belongs; else what it is not.
 fn why(models: &Models, img: &PhoneImage, name: &str, bytes: &[u8]) -> String {
     match identity_of(name, bytes) {
         Some(Ok(id)) if models.runs(&id.product) => return format!("{}: {}", firmware_of(&id.product), img.why),
@@ -101,6 +102,17 @@ fn why(models: &Models, img: &PhoneImage, name: &str, bytes: &[u8]) -> String {
         Some(Err(IdentError::TwoProducts { first, second })) => {
             return format!("a flash image naming two phones ({first} and {second}): no phone can run it");
         }
+        _ => {}
+    }
+    // an image of a family whose identity only the family's own reading finds (a WD2 die's): where this build leaves
+    // the family out, its model; where it has it, what that reading says
+    match family_of_head(bytes) {
+        Some(f) if !BUILT.contains(&f) => {
+            if let Some(h) = ngfxe_catalogue::held::held_back_of_family(f) {
+                return held_back_words(h);
+            }
+        }
+        Some(_) if !img.why.is_empty() => return img.why.clone(),
         _ => {}
     }
     if let Some(w) = elsewhere(name) {
@@ -192,8 +204,8 @@ pub fn removed_words(names: &[String], kept: Kept) -> String {
     }
 }
 
-// the family being brought up built in (the shell's `tiku`): its models among those an import keeps
-#[cfg(feature = "tiku")]
+// a family being brought up built in (the shell's `tiku`, `wd2`): its models among those an import keeps
+#[cfg(any(feature = "tiku", feature = "wd2"))]
 impl Models {
     /// The support table's models and the models of the families being brought up ([`bringup_models`]), read now:
     /// the app offers both, the latter marked as early.
@@ -208,7 +220,7 @@ impl Models {
 /// its family offered (the table leaves such a family out: `ngfxe_catalogue::support::table_of`), in the table's
 /// order: what the app offers apart, marked as early. `@ngfxe/core`'s `generated/firmware-<family>.json` is the same
 /// rows, which the catalogue's pair writes.
-#[cfg(feature = "tiku")]
+#[cfg(any(feature = "tiku", feature = "wd2"))]
 #[must_use]
 pub fn bringup_models() -> Vec<ngfxe_catalogue::support::ModelSupport> {
     use ngfxe_catalogue::{CATALOGUE, Catalogue};
@@ -248,13 +260,68 @@ pub fn bringup_models() -> Vec<ngfxe_catalogue::support::ModelSupport> {
         .collect()
 }
 
+/// The first address of a WD2 core's digest entry 1, the core ROM's: `0x50009000` on every core read \[C:run: 18 of 18
+/// 7610 cores; `ngfxe_fw_mcu::wd2::CORE_ENTRY`\].
+const WD2_CORE_FROM: u32 = 0x5000_9000;
+
+/// The families being brought up whose web modules a page loads apart, each with the bytes its images carry at their
+/// head, each at its offset. The TIKU family's images carry their header's two marks, plaintext whether the image is
+/// enciphered or not (`ngfxe_fw_mcu::LITTLE_ENDIAN_MARKS`, the rule the shell and the session's opener read such an
+/// image by). The WD2 family's dies carry, in their plaintext boot block below the window, their ROM header's base
+/// (`ngfxe_fw_mcu::wd2::ROM_BASE` at `+0x8C`) and their digest table's core entry's first address (one entry up from
+/// `ngfxe_fw_mcu::wd2::DIGESTS_AT`), both of which the shell's reading of a WD2 die requires; a variant re-stamps
+/// neither. `@ngfxe/core`'s `generated/family-marks.json` is this table, which the pair in `tests/intake.rs` writes.
+pub const FAMILY_MARKS: [(&str, [(usize, [u8; 4]); 2]); 2] = [
+    ("tiku", ngfxe_fw_mcu::LITTLE_ENDIAN_MARKS),
+    (
+        "wd2",
+        [
+            (0x8C, ngfxe_fw_mcu::wd2::ROM_BASE.to_le_bytes()),
+            (
+                ngfxe_fw_mcu::wd2::DIGESTS_AT + ngfxe_fw_mcu::wd2::ENTRY_LEN,
+                WD2_CORE_FROM.to_le_bytes(),
+            ),
+        ],
+    ),
+];
+
+/// The families of [`FAMILY_MARKS`] this build is built with.
+const BUILT: &[&str] = &[
+    #[cfg(feature = "tiku")]
+    "tiku",
+    #[cfg(feature = "wd2")]
+    "wd2",
+];
+
+/// The family an image is of by the marks at its head (`head`, its first bytes: [`FAMILY_MARKS`]); `None` for an image
+/// of today's families or no image.
+#[must_use]
+pub fn family_of_head(head: &[u8]) -> Option<&'static str> {
+    FAMILY_MARKS
+        .iter()
+        .find(|(_, marks)| {
+            marks
+                .iter()
+                .all(|(at, bytes)| head.get(*at..at.saturating_add(4)) == Some(bytes.as_slice()))
+        })
+        .map(|(family, _)| *family)
+}
+
+/// The family an image is of by the marks at its head ([`family_of_head`]), where this build is built without it: its
+/// family's module judges it, never this build. A page's module of one family keeps the images of another in its
+/// storage for that module (`ngfxe-app-driver`'s web library), where a judgement of its own would remove them.
+#[must_use]
+pub fn family_built_without(head: &[u8]) -> Option<&'static str> {
+    family_of_head(head).filter(|family| !BUILT.contains(family))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     /// The family being brought up offers its models with their builds, as the page's generated table has them
     /// (`@ngfxe/core`'s `firmware-<family>.json`), so a model is offered to build from a person's package.
-    #[cfg(feature = "tiku")]
+    #[cfg(any(feature = "tiku", feature = "wd2"))]
     #[test]
     fn the_families_in_bring_up_offer_their_builds() {
         let rows = bringup_models();
@@ -320,5 +387,27 @@ mod tests {
         assert!(!models.unusable(&gone));
         let read = PhoneImage { judged: true, ..gone };
         assert!(models.unusable(&read));
+    }
+
+    /// An image headed by a family's marks is of that family; it is another module's to judge only where this build is
+    /// built without the family. A file with no marks, or short of them, is of none.
+    #[test]
+    fn an_image_of_a_family_this_build_lacks_is_another_module_s() {
+        for (family, marks) in FAMILY_MARKS {
+            let mut head = vec![0xFF_u8; 0x9000];
+            for (at, bytes) in marks {
+                head[at..at + 4].copy_from_slice(&bytes);
+            }
+            let built = BUILT.contains(&family);
+            assert_eq!(family_of_head(&head), Some(family));
+            assert_eq!(family_built_without(&head), (!built).then_some(family), "{family}");
+            assert_eq!(
+                family_built_without(&head[..marks[1].0]),
+                None,
+                "{family}: its marks cut"
+            );
+        }
+        assert_eq!(family_built_without(&[0xFF_u8; 0x9000]), None);
+        assert_eq!(family_built_without(&[]), None);
     }
 }

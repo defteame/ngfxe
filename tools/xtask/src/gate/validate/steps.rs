@@ -503,6 +503,25 @@ pub(super) static STEPS: &[Row] = &[
              or a package of versions no build registers is not offered by its own cores",
         ),
     ),
+    // the shell with the wd2 family: its reading of a die as its board's boot slot, the family's marks and its models
+    // offered as early, which the apps' web module and the desktop take
+    Row::new(
+        "features-shell-with-wd2",
+        "check-features: the app shell's own tests with the wd2 family",
+        In::Fast,
+        Run::Feature(
+            &["test", "-p", "ngfxe-app-shell", "--features", "wd2", "--locked"],
+            "the app shell's tests fail with the wd2 family on (its feature wd2): a die laid on its board's boot slot is \
+             not that board's machine, or the family's marks or early models are not what the page's tables say",
+        ),
+    ),
+    // as the tiku family's row: what one program does with the family the other does too
+    Row::new(
+        "features-wd2-alike",
+        "check-features: the programs built with the wd2 family take it in every crate they share",
+        In::Fast,
+        Run::Step(super::features::wd2_alike_step),
+    ),
     // another profile's xtask: the running program's own file is in use
     Row::new(
         "features-model-names-with-wd2",
@@ -542,6 +561,29 @@ pub(super) static STEPS: &[Row] = &[
                 "check-no-chip-names",
             ],
             "a chip name the wd2 family's products add reaches shared code",
+        ),
+    ),
+    // as the tiku family's row: a wd2 package must fit its products' boards
+    Row::new(
+        "features-skins-with-wd2",
+        "check-features: skins check with the wd2 family",
+        In::Fast,
+        Run::Feature(
+            &[
+                "run",
+                "--profile",
+                "firmware",
+                "-p",
+                "xtask",
+                "--features",
+                "wd2",
+                "--locked",
+                "--",
+                "skins",
+                "check",
+            ],
+            "a built-in skin package of the wd2 family does not fit its products' boards, or a wd2 product's default \
+             is not a built-in picture look offered on every board of it",
         ),
     ),
     // the catalogue's readers with the wd2 family registered. Left out: the crate's own tests, which hold every board
@@ -611,8 +653,8 @@ pub(super) static STEPS: &[Row] = &[
                 "clippy",
                 "--workspace",
                 "--features",
-                "ngfxe-assembly/wd2,ngfxe-catalogue/wd2,ngfxe-cli/wd2,ngfxe-emu-factory/wd2,ngfxe-emu-session/wd2,\
-                 ngfxe-tests/wd2,ngfxe-web-factory/wd2,xtask/wd2",
+                "ngfxe-assembly/wd2,ngfxe-catalogue/wd2,ngfxe-cli/wd2,ngfxe-desktop/wd2,ngfxe-emu-factory/wd2,\
+                 ngfxe-emu-session/wd2,ngfxe-tests/wd2,ngfxe-web-factory/wd2,ngfxe-web-pc/wd2,xtask/wd2",
                 "--all-targets",
                 "--locked",
                 "--",

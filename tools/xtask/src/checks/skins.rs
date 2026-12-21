@@ -22,8 +22,8 @@
 //!
 //! **A family this build leaves out**: a package that fits no registered board is refused, unless every product it
 //! names is in the product catalog and of a family this build registers none of (the `tiku` packages without the
-//! feature `tiku`). That package is noted, not fitted ([`left_out`]); `validate`'s step `features-skins-with-tiku` runs
-//! this check with the family on.
+//! feature `tiku`, the `wd2` ones without `wd2`). That package is noted, not fitted ([`left_out`]); `validate`'s steps
+//! `features-skins-with-tiku` and `features-skins-with-wd2` run this check with the family on.
 //!
 //! **A built-in picture view's lights lie on the phone**: every pixel a light's outline covers is opaque in the cutout,
 //! or within [`LIGHT_SLACK`] pixels of it on a picture [`SLACK_PER`] pixels long, in proportion on a longer one
@@ -508,10 +508,11 @@ fn fit_boards(
         match left_out(facts, p, &built) {
             Some(families) => r.note(format!(
                 "{}: it fits {}, of the family {} this build does not register: fitted where the family is on \
-                 (`validate`'s step features-skins-with-tiku)",
+                 (`validate`'s step features-skins-with-{})",
                 p.id,
                 fits_words(p),
-                families.join(", ")
+                families.join(", "),
+                families.join(", features-skins-with-")
             )),
             None => r.fail(format!("{}: it fits no registered board ({})", p.id, fits_words(p))),
         }

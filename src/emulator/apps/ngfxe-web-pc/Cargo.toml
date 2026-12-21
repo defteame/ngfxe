@@ -22,6 +22,8 @@ workspace = true
 # What the `tiku` family's builds take as content (data, no machine): `cargo xtask web` turns it on, since a page has one PC
 # module whichever phone it runs.
 tiku = ["ngfxe-app-model/tiku"]
+# What the `wd2` family's builds take as content, as `tiku` above.
+wd2 = ["ngfxe-app-model/wd2"]
 
 # The install flow with the PC's engines; no session, no machine (`cargo xtask web` checks the module's graph).
 [dependencies]

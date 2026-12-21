@@ -310,10 +310,11 @@ fn the_models_a_build_may_leave_out_are_those_of_the_families_in_bring_up() {
         .families
         .iter()
         .filter(|f| f.status == FamilyStatus::Bringup)
-        .flat_map(|f| f.products.iter())
-        .map(|p| HeldBack {
+        .flat_map(|f| f.products.iter().map(move |p| (f.name, p)))
+        .map(|(family, p)| HeldBack {
             product: p.designator,
             model: p.model_name(),
+            family,
         })
         .collect();
     let named: Vec<HeldBack> = HELD_BACK.iter().filter(|h| want.contains(h)).copied().collect();

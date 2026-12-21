@@ -14,13 +14,16 @@
 //! Last, the versions of a modelled phone, registered by no build, that are known not to start here ([`NOT_STARTING`]):
 //! the factory makes no image of one and says why.
 
-/// A model a build may leave out: its type designator and its marketing name.
+/// A model a build may leave out: its type designator, its marketing name and its family.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HeldBack {
     /// Its type designator (`RH-12`).
     pub product: &'static str,
     /// Its marketing name (`Nokia 6230`).
     pub model: &'static str,
+    /// Its family's name (`tiku`), by which an image of it is told where its identity is not read
+    /// ([`held_back_of_family`]).
+    pub family: &'static str,
 }
 
 /// The models of every family in bring-up, in the catalogue's order.
@@ -28,10 +31,12 @@ pub static HELD_BACK: &[HeldBack] = &[
     HeldBack {
         product: "RH-12",
         model: "Nokia 6230",
+        family: "tiku",
     },
     HeldBack {
         product: "RH-51",
         model: "Nokia 7610",
+        family: "wd2",
     },
 ];
 
@@ -40,6 +45,7 @@ pub static HELD_BACK: &[HeldBack] = &[
 pub static HELD_FROM_APPS: &[HeldBack] = &[HeldBack {
     product: "RH-18",
     model: "Nokia 1100",
+    family: "upp",
 }];
 
 /// The model of type designator `product` where it is one a build may leave out ([`HELD_BACK`]) or one the apps hold
@@ -51,6 +57,13 @@ pub fn held_back(product: &str) -> Option<HeldBack> {
         .chain(HELD_FROM_APPS)
         .find(|h| h.product == product)
         .copied()
+}
+
+/// The first model of the family `family` a build may leave out ([`HELD_BACK`]): what an image of that family is named
+/// by where a build without the family cannot read its identity (a WD2 die's is in its ROM drive).
+#[must_use]
+pub fn held_back_of_family(family: &str) -> Option<HeldBack> {
+    HELD_BACK.iter().find(|h| h.family == family).copied()
 }
 
 /// A version no build registers that is known not to start here.
