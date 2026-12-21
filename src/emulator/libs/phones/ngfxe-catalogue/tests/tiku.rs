@@ -315,6 +315,11 @@ fn the_models_a_build_may_leave_out_are_those_of_the_families_in_bring_up() {
             product: p.designator,
             model: p.model_name(),
             family,
+            image_bytes: ngfxe_catalogue::media::flash_dies(p.boards[0])
+                .expect("its dies")
+                .iter()
+                .map(|d| u64::from(d.bytes))
+                .sum(),
         })
         .collect();
     let named: Vec<HeldBack> = HELD_BACK.iter().filter(|h| want.contains(h)).copied().collect();

@@ -171,17 +171,30 @@ fn a_flash_image_of_a_model_this_version_leaves_out_says_what_it_is() {
     );
 }
 
-/// A WD2 core's ROM (`ngfxe_testkit::synth::wd2`: a ROM dump, its head the core's boot block), whose identity is in
-/// its ROM drive, which a build without the family does not read: told by its family's marks, named as the family's
-/// model, never said to be no flash image.
+/// A WD2 core's head (`ngfxe_testkit::synth::wd2`) on a flash image as long as each model's of the family, whose
+/// identity is in its ROM drive, which a build without the family does not read: told by its family's marks and named
+/// by its length. One of no model's length names none, and is never said to be no flash image.
 #[cfg(not(feature = "wd2"))]
 #[test]
 fn an_image_of_a_family_whose_identity_this_build_cannot_read_says_whose_it_is() {
-    let core = ngfxe_testkit::synth::wd2::core(0x7610);
-    assert_eq!(
-        judge("images/final.nor", "final.nor", &core.rom).unwrap_err(),
-        "final.nor: This is the Nokia 7610's flash image (RH-51). The 7610 isn't available in this version of ngfxe yet."
-    );
+    let mut image = ngfxe_testkit::synth::wd2::core(0x7610).rom;
+    let models = ngfxe_catalogue::held::HELD_BACK.iter().filter(|h| h.family == "wd2");
+    for h in models {
+        image.resize(usize::try_from(h.image_bytes).expect("a length"), 0xFF);
+        let short = h.model.strip_prefix("Nokia ").unwrap_or(h.model);
+        assert_eq!(
+            judge("images/final.nor", "final.nor", &image).unwrap_err(),
+            format!(
+                "final.nor: This is the {}'s flash image ({}). The {short} isn't available in this version of ngfxe yet.",
+                h.model, h.product
+            )
+        );
+        image.pop();
+        assert_eq!(
+            judge("images/final.nor", "final.nor", &image).unwrap_err(),
+            "final.nor: This is firmware of a Nokia phone that isn't available in this version of ngfxe yet."
+        );
+    }
 }
 
 /// With the family, the same ROM dump is refused by name, in the family's reading's words, and a file with the

@@ -24,6 +24,9 @@ pub struct HeldBack {
     /// Its family's name (`tiku`), by which an image of it is told where its identity is not read
     /// ([`held_back_of_family`]).
     pub family: &'static str,
+    /// The length of its flash image: its board's NOR dies end to end. It tells the model of an image from its family's
+    /// others where the identity is not read.
+    pub image_bytes: u64,
 }
 
 /// The models of every family in bring-up, in the catalogue's order.
@@ -32,11 +35,13 @@ pub static HELD_BACK: &[HeldBack] = &[
         product: "RH-12",
         model: "Nokia 6230",
         family: "tiku",
+        image_bytes: 16 << 20,
     },
     HeldBack {
         product: "RH-51",
         model: "Nokia 7610",
         family: "wd2",
+        image_bytes: 40 << 20,
     },
 ];
 
@@ -55,11 +60,15 @@ pub fn held_back(product: &str) -> Option<HeldBack> {
         .copied()
 }
 
-/// The first model of the family `family` a build may leave out ([`HELD_BACK`]): what an image of that family is named
-/// by where a build without the family cannot read its identity (a WD2 die's is in its ROM drive).
+/// The model of the family `family` a build may leave out ([`HELD_BACK`]) whose flash image is `bytes` long: what an
+/// image of that family is named by where a build without the family cannot read its identity (a WD2 die's is in its
+/// ROM drive). `None` where no model's image is as long.
 #[must_use]
-pub fn held_back_of_family(family: &str) -> Option<HeldBack> {
-    HELD_BACK.iter().find(|h| h.family == family).copied()
+pub fn held_back_of_family(family: &str, bytes: u64) -> Option<HeldBack> {
+    HELD_BACK
+        .iter()
+        .find(|h| h.family == family && h.image_bytes == bytes)
+        .copied()
 }
 
 /// A version no build registers that is known not to start here.

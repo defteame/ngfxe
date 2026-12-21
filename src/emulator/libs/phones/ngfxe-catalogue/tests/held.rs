@@ -11,8 +11,20 @@ use ngfxe_catalogue::held::{
     HELD_BACK, HELD_FROM_APPS, HeldBack, NOT_STARTING, held_back, held_back_of_family, held_from_apps, not_starting,
 };
 use ngfxe_catalogue::ids::build_id;
+use ngfxe_catalogue::media::flash_dies;
 use ngfxe_catalogue::support::{table, unlisted_rule};
-use ngfxe_desc::{FamilyStatus, SwVersion};
+use ngfxe_desc::{FamilyStatus, Product, SwVersion};
+
+/// The length of `p`'s flash image: its boards' NOR dies end to end, the same on each.
+fn image_bytes(p: &Product) -> u64 {
+    let mut lengths = p.boards.iter().map(|b| {
+        let dies = flash_dies(b).unwrap_or_else(|e| panic!("{}: {e}", b.id));
+        dies.iter().map(|d| u64::from(d.bytes)).sum::<u64>()
+    });
+    let first = lengths.next().expect("a board");
+    assert!(lengths.all(|n| n == first), "{}: boards of two lengths", p.designator);
+    first
+}
 
 #[test]
 fn a_model_the_apps_hold_back_runs_but_reaches_no_table() {
@@ -23,6 +35,7 @@ fn a_model_the_apps_hold_back_runs_but_reaches_no_table() {
             .find(|p| p.designator == h.product)
             .unwrap_or_else(|| panic!("{}: built in", h.product));
         assert_eq!(p.model_name(), h.model);
+        assert_eq!(h.image_bytes, image_bytes(p), "{}", h.product);
         assert!(
             p.boards.iter().any(|b| CATALOGUE.modelled(b).is_ok()),
             "{}: a board this build models",
@@ -56,18 +69,16 @@ fn every_model_of_a_family_in_bring_up_is_named() {
             product: p.designator,
             model: p.model_name(),
             family,
+            image_bytes: image_bytes(p),
         })
         .collect();
     assert_eq!(HELD_BACK, products);
-    for f in families {
-        assert_eq!(
-            held_back_of_family(f.name).map(|h| h.product),
-            f.products.first().map(|p| p.designator),
-            "{}",
-            f.name
-        );
+    // each is told from its family's others by its image's length
+    for h in HELD_BACK {
+        assert_eq!(held_back_of_family(h.family, h.image_bytes), Some(*h));
+        assert_eq!(held_back_of_family(h.family, h.image_bytes - 1), None);
+        assert_eq!(held_back_of_family("upp", h.image_bytes), None);
     }
-    assert_eq!(held_back_of_family("upp"), None);
 }
 
 /// A version known not to start here is one of a phone this build models that no build registers: the rule by which the

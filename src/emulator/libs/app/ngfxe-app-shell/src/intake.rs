@@ -88,7 +88,8 @@ pub fn too_large(name: &str, size: u64) -> Option<LeftOut> {
 
 /// Why an import leaves out the image `img` (identified from `bytes`), as the page shows it: the firmware it is, where
 /// its identity block names one; else, for an image of a family this build leaves out by its marks
-/// ([`family_built_without`]), its family's model; else where its name says it belongs; else what it is not.
+/// ([`family_built_without`]), its family's model with an image as long; else where its name says it belongs; else what
+/// it is not.
 fn why(models: &Models, img: &PhoneImage, name: &str, bytes: &[u8]) -> String {
     match identity_of(name, bytes) {
         Some(Ok(id)) if models.runs(&id.product) => return format!("{}: {}", firmware_of(&id.product), img.why),
@@ -108,9 +109,10 @@ fn why(models: &Models, img: &PhoneImage, name: &str, bytes: &[u8]) -> String {
     // the family out, its model; where it has it, what that reading says
     match family_of_head(bytes) {
         Some(f) if !BUILT.contains(&f) => {
-            if let Some(h) = ngfxe_catalogue::held::held_back_of_family(f) {
-                return held_back_words(h);
-            }
+            return match ngfxe_catalogue::held::held_back_of_family(f, bytes.len() as u64) {
+                Some(h) => held_back_words(h),
+                None => HELD_BACK_UNNAMED.to_owned(),
+            };
         }
         Some(_) if !img.why.is_empty() => return img.why.clone(),
         _ => {}
@@ -143,6 +145,11 @@ pub fn held_back_words(h: ngfxe_catalogue::held::HeldBack) -> String {
         h.model, h.product
     )
 }
+
+/// Why an import leaves out an image of a family this build leaves out where no model's image is as long: a dump or a
+/// cut copy, say.
+pub const HELD_BACK_UNNAMED: &str =
+    "This is firmware of a Nokia phone that isn't available in this version of ngfxe yet.";
 
 /// Why an import leaves out a file that is none of the others.
 pub const NOT_AN_IMAGE: &str = "not a flash image";
