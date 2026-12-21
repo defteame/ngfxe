@@ -57,6 +57,7 @@ pub mod dsp_views;
 pub mod fabric;
 mod gauge;
 pub mod keys;
+pub mod levers;
 pub mod map;
 pub mod mdi;
 pub mod node;

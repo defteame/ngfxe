@@ -44,6 +44,8 @@ use ngfxe_subsys_lead3::instance::{DspIoSection, DspMemSection};
 use crate::dsp::DspAgent;
 use crate::fabric::{Fab, TPS, ticks};
 
+mod plain;
+
 /// The node's known-limitations rows beside the models': the run's stops in words, the MCU's fixed clock and its
 /// memory's cost, the chip reset not modelled, the UPP's CTSI and accessory interface on this die.
 #[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
@@ -828,6 +830,10 @@ impl StepNode for Wd2Node {
         self.fab.quiet_until = 0;
     }
 
+    fn run_plain(&mut self, a: AgentId, until_step: u64, events: &[u16]) -> ngfxe_emu_core::Plain {
+        self.plain_batch(a, until_step, events)
+    }
+
     /// The MCU's clock never stops: no idle gate is modelled.
     fn may_sleep(&self) -> bool {
         false
@@ -900,6 +906,11 @@ const MIC: &str = "mic";
 /// holder ([`crate::sim`]); the FBUS cable's host port, ACCIF's UART ([`crate::FBUS_PORT`]); the trace window's line in
 /// the report at the build.
 impl PhoneIo for Wd2Node {
+    // The switches offered by speed_switches are on as built. These comparisons are opt-in.
+    fn set_speed(&mut self, name: &str, on: bool) -> bool {
+        self.fab.levers.set(name, on)
+    }
+
     fn answers(&self) -> SurfaceParts {
         crate::plugs::ANSWERS
     }

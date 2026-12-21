@@ -29,6 +29,8 @@ use crate::radio::Windows;
 use crate::sim::SimSide;
 use crate::wiring;
 
+mod quiet;
+
 /// The DMA's known-limitations row beside its model's (`ngfxe-ip-wd2::sdma`): its completion's level.
 #[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
 const DEBT: &[Fidelity] = &[
@@ -109,6 +111,7 @@ pub struct Fab {
     pub obs: Observer,
     /// The quiet window's end: before this tick a device phase does nothing unless a model was touched.
     pub quiet_until: u64,
+    pub(crate) levers: crate::levers::Levers,
     /// The source the part names for the last bus abort the CPU took.
     pub abort_source: &'static str,
     /// What stops the run at the step's tail.
@@ -183,6 +186,7 @@ impl Fab {
             d,
             obs: Observer::new(),
             quiet_until: 0,
+            levers: crate::levers::Levers::default(),
             abort_source: "",
             stop: None,
             reset_stop: false,
@@ -294,6 +298,7 @@ impl Fab {
     /// A CPU load through the bus's full path.
     #[inline(never)]
     fn cpu_read(&mut self, pa: u32, w: Width, ctx: &Origin) -> Data {
+        let poll = self.levers.quiet_source && self.quiet_poll(pa, w);
         let ac = self.cpu_ac(ctx);
         let v = {
             let mut bus = Bus {
@@ -311,6 +316,9 @@ impl Fab {
             }
         };
         let abort = self.after_cpu_access();
+        if poll && self.stop.is_none() && !self.mem.stores.has_hits() {
+            quiet::finish(&mut self.cx.fx, v, abort);
+        }
         Data { value: v, abort }
     }
 
