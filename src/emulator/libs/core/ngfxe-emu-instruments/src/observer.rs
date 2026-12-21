@@ -44,6 +44,9 @@ pub struct Observer<P = NoObserver> {
     pub poll: PollDet,
     /// The probes, called first.
     pub probe: P,
+    /// The access at hand is of memory its master holds, which a window shows as a device: no register, so the poll
+    /// detector is not told of a read. Set around the access; not state.
+    pub held: bool,
 }
 
 impl Observer<NoObserver> {
@@ -53,6 +56,7 @@ impl Observer<NoObserver> {
         Observer {
             poll: PollDet::new(),
             probe: NoObserver,
+            held: false,
         }
     }
 }
@@ -64,6 +68,7 @@ impl<P> Observer<P> {
         Observer {
             poll: PollDet::new(),
             probe,
+            held: false,
         }
     }
 }
@@ -114,7 +119,9 @@ impl<P: BusObserver> BusObserver for Observer<P> {
         if fx.tracing() {
             fx.trace(access_record(now, ac, region, addr, value, size, false));
         }
-        self.poll.read(fx, ac.origin.pc, addr, value, size, 0);
+        if !self.held {
+            self.poll.read(fx, ac.origin.pc, addr, value, size, 0);
+        }
     }
 
     #[inline]

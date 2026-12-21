@@ -208,6 +208,19 @@ fn tracing_off_writes_nothing_and_the_poll_detector_still_watches() {
     assert_eq!(n.obs.poll.site(0x1014, DEV_BASE).unwrap().reads, 1);
 }
 
+/// A read of memory its master holds, which a window shows as a device ([`Observer::held`]): traced, and no poll.
+#[test]
+fn a_read_of_held_memory_is_traced_and_is_no_poll() {
+    let mut n = Node::new();
+    n.obs.held = true;
+    let _ = n.bus().read16(&cpu(0x1014), DEV_BASE);
+    assert!(n.ctx.fx.has_trace());
+    assert!(n.obs.poll.sites().is_empty());
+    n.obs.held = false;
+    let _ = n.bus().read16(&cpu(0x1014), DEV_BASE);
+    assert_eq!(n.obs.poll.site(0x1014, DEV_BASE).unwrap().reads, 1);
+}
+
 // --- the MMIO hook on a two-register device --------------------------------------------------------------------------
 
 /// A two-register device: `+0` reads `0xBEEF`, `+2` reads back what was written.

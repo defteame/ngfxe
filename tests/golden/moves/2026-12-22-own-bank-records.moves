@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-22): two records of LLE mode leave out the MCU's own memory. MACHINE_BEHAVIOUR 35 -> 36 (the
+# UPP node).
+#
+# The DSP's big banks (0x000C0000-0x000FFFFF) are one window in the MCU's view, a device, because DSP_DMIfCtrlR2 gives
+# each bank to one side or the other. A bank the MCU holds is its plain memory: the 1600's, the 1100's, the 2300's, the
+# 3100's and the 8310's firmware keep data in bank 7 (0x000E0000-0x000EFFFF), the 8310's code too [C:run]. The
+# machine's records called every access there one of a shared register:
+# - the poll detector (section `polldet`) took each load for a poll, so the firmware's data pushed real registers out of
+#   its 64 sites, and `POLL` lines named addresses of data;
+# - the windows' count (`banks.n_access` of `lead3.space`, the report's `mcu-banks N access(es)`) counted them.
+# Neither is told of the MCU's accesses of a bank it holds now. The DMA's and the runner's, a bank the DSP holds, the
+# moved bank and the small banks are recorded as before.
+#
+# The machine steps as it did. The one reader of the detector's sites is the waiting loop's skip
+# (`McuWait::devices_room`), which bounds how far a loop that polls a register may be passed over in one go, never what
+# the loop does.
+#
+# [C:run] 17 builds, each through seven scenes in LLE mode (a cold start, the menu, a call in and a call out, a message
+# sent, a setting kept over a restart, the first start of a new die), 101 G steps, against the tree before the change:
+# every snapshot section but these two and the number in `machine` is the same, so is every line but `POLL` and
+# `mcu-banks`, and no skip changes its length. Both records move on those five phones; on the 6220's 04.08 the
+# windows' count alone, by one access. `POLL` lines gone: 30 on the 1600, 6 on the 8310, 5 on the 1100, 5 on the 2300,
+# 3 on each of the 3100's builds, all of them in bank 7. New: 5 on the 1600, of registers its sites had no room for
+# (CTSI's +0x000, +0x012, +0x01E, +0x100 and +0x106).
+#
+# No pinned golden moves: the dies, the screens, the checkpoints and `tests/golden/schema/boot-layout.tsv` (208 points
+# of 13 UPP builds recorded again, each as it was) hold.
+
+# LLE mode: the boot's 16 points and its end, the number in `machine` and the two records
+expect boot/*/*.snap#machine,header,polldet,lead3.space
+# the `POLL` lines, and the end's `poll:` and `mcu-banks` lines
+allow boot/*/boot.out
+allow boot/*/boot.err
+allow dr4t/*/dr4t.out
+allow dsp/*/dsp.out
+allow dsp/*/dsp.err
+
+# the starts' snapshots, and what the run that made each one printed
+expect scenarios/starts/**/*.snap#machine,header,polldet,lead3.space
+allow scenarios/starts/**/maker-*.txt
+
+# the scenarios and the plans: the same lines, and the snapshots they write
+allow scenarios/**/run.out
+allow scenarios/**/run.err
+allow scenarios/**/*.snap#machine,header,polldet,lead3.space
+allow plans/*/*/*.out
+allow plans/*/*/*.err
+allow plans/**/*.snap#machine,header,polldet,lead3.space

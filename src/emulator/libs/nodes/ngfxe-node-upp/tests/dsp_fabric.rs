@@ -791,6 +791,33 @@ fn bank_8_moves_to_bank_2_s_window_while_the_dsp_holds_banks_2_and_7() {
     assert_eq!(n.fab().devs().banks().unwrap().n_moved, 2);
 }
 
+/// The MCU's loads and stores in a bank it holds are of its own memory: the poll detector has no site there, and the
+/// windows' count passes them over. In the same bank held by the DSP both have them, and the runner's count throughout.
+#[test]
+fn the_mcu_s_accesses_of_a_bank_it_holds_are_no_polls() {
+    let bf = facts(BOARD);
+    let m = bf.dsp.clone().unwrap();
+    let at = m.banks.iter().find(|b| b.number == 7).unwrap().mcu + 0x120;
+    let mut n = node_on(&bf, &one(), &[]);
+    let seen = |n: &UppNode| {
+        let polled = n.fab().observer().poll.site(MCU_PC, at).map_or(0, |s| s.reads);
+        (polled, n.fab().devs().banks().unwrap().n_access)
+    };
+    owners(&mut n, R2_START & !(1 << 7));
+    mcu_wr(&mut n, 2, at, 0x4D54);
+    for _ in 0..3 {
+        assert_eq!(mcu_rd(&mut n, 2, at), 0x4D54);
+    }
+    assert_eq!(seen(&n), (0, 0));
+    assert_eq!(n.fab_mut().read(By::Runner(0), 2, at), 0x4D54);
+    assert_eq!(seen(&n), (0, 1));
+    owners(&mut n, R2_START | 1 << 7);
+    for _ in 0..3 {
+        assert_eq!(mcu_rd(&mut n, 2, at), 0x4D54);
+    }
+    assert_eq!(seen(&n), (3, 4));
+}
+
 /// The lines the node printed since the last call.
 fn lines(n: &mut UppNode) -> Vec<String> {
     let mut out = Vec::new();

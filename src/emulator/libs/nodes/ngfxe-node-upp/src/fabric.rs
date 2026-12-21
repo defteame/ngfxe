@@ -336,6 +336,7 @@ macro_rules! cpu_bus {
 // declared after `cpu_bus!`, which `armbus` uses: a macro is in scope only after its definition
 mod armbus;
 mod dma;
+mod held;
 mod phase;
 mod reset;
 
@@ -418,6 +419,8 @@ impl Fab {
         // a register whose read may be quiet (`crate::quiet`): its marks before it
         let quiet = self.mcu_quiet_before(pa);
         let port = quiet.map(|q| q.0);
+        // a bank the MCU holds is its memory: no poll of a register (`held`)
+        self.obs.held = self.own_bank(ac.master, pa);
         let v = {
             cpu_bus!(self, devs, bus);
             match w {
@@ -426,6 +429,7 @@ impl Fab {
                 Width::W32 => bus.read32(&ac, pa),
             }
         };
+        self.obs.held = false;
         let abort = self.after_cpu_access();
         let found = quiet.is_some_and(|q| self.mcu_quiet_after(q, abort));
         // a waiting loop's recording: a full-path access fouls it, except the quiet reads it logs
@@ -631,6 +635,7 @@ impl Fab {
     /// aborts on a [`By::Cpu`] access is left pending on the context; the lines it prints are flushed.
     pub fn read(&mut self, by: By, width: u8, addr: u32) -> u32 {
         let ac = self.by_ac(by);
+        self.obs.held = self.own_bank(ac.master, addr);
         let v = {
             cpu_bus!(self, devs, bus);
             match width {
@@ -639,6 +644,7 @@ impl Fab {
                 _ => bus.read32(&ac, addr),
             }
         };
+        self.obs.held = false;
         self.drain();
         self.take_trace();
         v

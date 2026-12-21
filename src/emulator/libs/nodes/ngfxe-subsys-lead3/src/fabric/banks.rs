@@ -91,7 +91,8 @@ pub struct BankWindows<M: Masters> {
     pub foreign: [ForeignMcu; 16],
     /// Foreign accesses announced so far.
     pub announced: u32,
-    /// Loads and stores through the windows.
+    /// Loads and stores through the windows, but the MCU's own of a big bank it holds: those are of its memory
+    /// ([`BankWindows::held`]), whichever way they went.
     pub n_access: u64,
     /// Accesses that hit a moved bank.
     pub n_moved: u64,
@@ -145,6 +146,19 @@ impl<M: Masters> BankWindows<M> {
         Some((win.store, win.offset + o, bank, false))
     }
 
+    /// Where MCU address `a` lives when it lies in a big bank the MCU holds (`owns` as for [`BankWindows::access`]) and
+    /// no moved bank shows there: the MCU's own memory then, its store and its offset in it.
+    #[must_use]
+    pub fn held(&self, a: u32, owns: &impl Fn(u8) -> bool) -> Option<(StoreId, u32)> {
+        let w = &self.windows[0];
+        let o = a.wrapping_sub(w.base);
+        if o >= w.size {
+            return None;
+        }
+        let (store, off, bank, moved) = self.resolve(0, o, owns)?;
+        (!moved && !owns(bank)).then_some((store, off))
+    }
+
     /// One access through window `w` (0 big, 1 small); `value` is `None` for a load. `owns` says whether the DSP holds
     /// a bank (`DSP_DMIfCtrlR2` on the UPP).
     pub fn access(
@@ -161,11 +175,14 @@ impl<M: Masters> BankWindows<M> {
         let Some((store, off, bank, moved)) = self.resolve(w, o, owns) else {
             return 0;
         };
-        self.n_access += 1;
+        let dsps = owns(bank);
+        if w != 0 || moved || dsps || a.master != MasterId::MCU {
+            self.n_access += 1;
+        }
         if moved {
             self.n_moved += 1;
         }
-        if owns(bank) && a.master != MasterId::HARNESS {
+        if dsps && a.master != MasterId::HARNESS {
             let mcu = self.windows[w].base.wrapping_add(o);
             self.foreign_access(fx, bank, value.is_some(), a, mcu);
         }
