@@ -72,18 +72,23 @@ A developer build of the command line (`--features wd2`) runs:
 - Symbian and S60 with a SIM card in the phone: the first start's questions for the time and the date, the idle
   screen and the main menu;
 - its screen, its keys, its lights and its sound;
-- its microphone, which hears the built-in phrase: the voice recorder records it and plays it back;
+- its microphone, which hears the built-in phrase or a WAV file (`--mic`): the voice recorder records it and plays it
+  back;
+- its camera, which sees the built-in test card or a picture (`--camera`): the viewfinder shows it, and a picture
+  taken keeps it;
 - a memory card's file beside its image (`final.mmc`), which the phone reads: its memory details show what the card
   holds;
 - a charger and a headset plugged in while it runs, and its SIM card taken out;
-- the built-in network: the phone registers, shows the network's name and full bars, and a call to the echo test
-  connects.
+- the built-in network: the phone registers, shows the network's name and full bars, a call to the echo test
+  connects, and text messages and pages from the web go through.
 
 What is missing:
 
-- A call loses its uplink after a random time, so the network stops hearing the phone. Messages and the internet are
-  not tried yet.
-- It has no camera, Bluetooth or USB, and the command line gives its microphone only the built-in phrase.
+- A call loses its uplink after a random time, so the network stops hearing the phone.
+- The camera's settings (exposure, white balance and the others) change nothing in the picture.
+- A voice recording can come out shorter than the time recorded.
+- It has no Bluetooth or USB.
+- It has no skin of its own yet: the apps draw it with *Generic*.
 - Once it has switched itself off, it stays off.
 - A charger and a headset give it another phone's readings.
 

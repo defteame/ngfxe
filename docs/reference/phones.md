@@ -34,6 +34,7 @@ On this page:
 - [Nokia 1600 (RH-64)](#nokia-1600-rh-64)
 - [Nokia 2300 (RM-4)](#nokia-2300-rm-4)
 - [Nokia 1100 (RH-18)](#nokia-1100-rh-18)
+- [Nokia 7610 (RH-51)](#nokia-7610-rh-51), still being brought up
 
 ## On every phone
 
@@ -531,3 +532,41 @@ The desktop app uses your computer's own connection, camera and microphone. Each
 | Snapshots | partial | its tests start from a snapshot of the idle phone, restored in a new process; one taken mid-call is not tested ([Snapshots, rewind, replays](known-limitations.md#by-feature)) |
 | Rewind | untested | |
 | The phone's own extras | partial | the torch; the calculator and the others untested |
+
+## Nokia 7610 (RH-51)
+
+The 7610 is still being brought up. The apps offer it marked *Early* only where set for it
+([the 7610's limits](known-limitations.md#the-nokia-7610)).
+
+- Build tested: 4.0421.4.
+- The DSP: its own code in full (LLE), the only mode.
+- Symbian OS 7.0s with S60. At its first start it asks for the time and the date.
+- The screen: colour, 176 × 208 dots.
+- Its keys: two selection keys, the Menu, Edit and C keys, the call keys, the five-way key and the keypad. It has no
+  side keys.
+- A memory card sits in its slot from the start: a blank card made here, or a card's file beside its image.
+- It has no FM radio and no infrared. Its Bluetooth and the Pop-Port's USB have no model.
+- It has no skin of its own yet: the apps draw it with *Generic*, from its keys.
+
+| Feature | On the 7610 | Notes |
+|---|---|---|
+| Start-up, menus, keys and screen | works | switched on to the idle screen, the first start's questions answered; the main menu and Extras opened, Camera and Recorder from them; a key of each kind read by the keyboard driver |
+| Lights | untested | |
+| Vibra | untested | |
+| Tones and ringtones | untested | |
+| Calls with voice | untested | a call to the echo test connects, then loses its uplink after a random time ([the 7610's limits](known-limitations.md#the-nokia-7610)) |
+| Text messages | untested | received and sent on the built-in network, outside the gate |
+| Multimedia messages | untested | |
+| The browser and GPRS | untested | pages from the web load on the built-in network, outside the gate |
+| Java apps | untested | |
+| Camera | works | the viewfinder shows the built-in test card, and a picture taken keeps it. Its settings change nothing in the picture ([the 7610's limits](known-limitations.md#the-nokia-7610)) |
+| FM radio | not on this phone | |
+| Infrared | not on this phone | |
+| The cable (FBUS) and PC tools | partial | FBUS is on the board's test pads alone: the phone's broadcast at its start received, its start-up reason read and its power-off answered. PC tools are untested |
+| Phone content | untested | |
+| SIM | works | the built-in test SIM: the phone registers on the built-in network with it. It also starts with no SIM card |
+| Battery and charger | untested | a charger gives it another phone's readings |
+| Accessories | untested | a headset gives it another phone's readings |
+| Snapshots | untested | |
+| Rewind | untested | |
+| The phone's own extras | partial | the voice recorder records the microphone and plays it back; a clip can come out shorter than the time recorded ([the 7610's limits](known-limitations.md#the-nokia-7610)) |
