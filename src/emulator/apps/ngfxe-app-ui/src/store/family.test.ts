@@ -99,6 +99,40 @@ describe("a family of models still being brought up", () => {
     expect(said).toEqual([]);
   });
 
+  it("asks the family's module for the registry's offer its model's page asked today's for, which was ended", async () => {
+    const { core } = withFamilies([FAMILY]);
+    const offer = core.catalog;
+    if (!offer) throw new Error("the demo core has no registry");
+    let ended: (() => void) | null = null;
+    let cut = 0;
+    const set = core.setFamily?.bind(core);
+    core.catalog = () =>
+      new Promise((_, no) => {
+        ended = () => {
+          cut += 1;
+          no(new Error("the core was ended"));
+        };
+      });
+    // as the page's core does: the imports in flight answered first, then today's module ended and the family's begun
+    core.setFamily = async (f) => {
+      await wait(1);
+      core.catalog = offer;
+      ended?.();
+      await wait(5);
+      await set?.(f);
+    };
+    const h = await started({ tickMs: 20 }, core);
+    const errors: string[] = [];
+    h.store.subscribe((s) => {
+      if (s.images.error !== null) errors.push(s.images.error);
+    });
+    h.store.getState().openModel(PRODUCT);
+    await until(() => h.store.getState().family === FAMILY && h.store.getState().images.catalog !== null);
+    expect(cut).toBe(1);
+    expect(h.store.getState().images.shown).toBe(true);
+    expect(errors).toEqual([]);
+  });
+
   it("is switched to for a phone brought in, by the board it was made as, its model unknown to today's module", async () => {
     const { core, asked, list } = withFamilies([FAMILY]);
     const h = await started({ tickMs: 20 }, core);

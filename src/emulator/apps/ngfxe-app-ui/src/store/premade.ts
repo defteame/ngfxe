@@ -45,7 +45,12 @@ export function premadeSlice(core: Core, set: StoreApi<AppState>["setState"], ge
     const own = hostCan(get(), "image_server");
     patch({ loading: true });
     try {
-      took(await core.catalog(server), own);
+      const offer = await core.catalog(server).catch((e: unknown) => {
+        // the core was changed for its other module meanwhile (a family's model page opened): that one is asked
+        if (!get().dspBusy || !core.catalog) throw e;
+        return core.catalog(server);
+      });
+      took(offer, own);
     } catch (e) {
       patch({ loading: false, error: errorText(e), status: null });
     }
