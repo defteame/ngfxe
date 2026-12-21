@@ -16,7 +16,9 @@ use ngfxe_emu_core::{
     AgentId, AgentInfo, GateReasons, Jump, LinkFault, LinkItem, Links, MasterId, Node, NodeClock, NodeId, NodeRun,
     PortId, PowerMode, PowerNote, PowerWake, ResetNote, RunExit, SectionDecl, StepNode, Time, TimeBase, Visitor,
 };
-use ngfxe_emu_machine::{Fire, Flow, Layout, Machine, MachineConfig, MachineEvent, RunStop, Runner, SectionOwner};
+use ngfxe_emu_machine::{
+    Cadences, Fire, Flow, Layout, Machine, MachineConfig, MachineEvent, RunStop, Runner, SectionOwner,
+};
 use ngfxe_emu_state::d4sn::D4snVersion;
 
 /// Master ticks a step: the UPP boards' 26 MHz step on their 2.34 GHz master.
@@ -213,6 +215,14 @@ struct Cmt {
     /// Whether it raises a level at once on each character it is given, as a receiver's flow-control line moves; not
     /// state.
     ack: bool,
+    /// The step at whose top its program switches it off, and the step its alarm switches it on at; not state.
+    off: Option<(u64, u64)>,
+    /// Whether it has power.
+    on: bool,
+    /// Its program asked to be switched off, or it is.
+    off_asked: bool,
+    /// The characters that reached it while it was off, lost.
+    lost: u64,
     got: Log,
     sends: Vec<(PortId, LinkItem)>,
     info: [AgentInfo; 1],
@@ -232,6 +242,10 @@ impl Cmt {
             answers: Vec::new(),
             char_ticks: CHAR,
             ack: false,
+            off: None,
+            on: true,
+            off_asked: false,
+            lost: 0,
             got: Vec::new(),
             sends: Vec::new(),
             info: [AgentInfo {
@@ -249,7 +263,8 @@ impl Cmt {
     /// The step at whose top it next acts.
     fn next_action(&self) -> u64 {
         let planned = self.plan.get(self.next).copied().unwrap_or(u64::MAX);
-        self.answers.iter().map(|a| a.0).fold(planned, u64::min)
+        let off = self.off.filter(|o| self.steps <= o.0).map_or(u64::MAX, |o| o.0);
+        self.answers.iter().map(|a| a.0).fold(planned.min(off), u64::min)
     }
 
     fn sync(&mut self) {
@@ -265,6 +280,7 @@ impl Cmt {
     fn step(&mut self) {
         let top = self.steps;
         if !self.gated {
+            self.off_asked = self.off.is_some_and(|o| o.0 == top);
             while self.plan.get(self.next).is_some_and(|&p| p <= top) {
                 self.sends
                     .push((PORT, LinkItem::char(0x40 + self.next as u16, self.char_ticks)));
@@ -487,6 +503,9 @@ impl Node for Toy {
                 let mut next = c.next as u64;
                 v.u64(&mut next);
                 c.next = next as usize;
+                v.bool(&mut c.on);
+                v.bool(&mut c.off_asked);
+                v.u64(&mut c.lost);
                 visit_due(&mut c.answers, v);
                 visit_log(&mut c.got, v);
                 visit_sends(&mut c.sends, v);
@@ -521,6 +540,7 @@ impl Node for Toy {
 
     fn deliver(&mut self, port: PortId, item: LinkItem) {
         match self {
+            Toy::Cmt(c) if !c.on => c.lost += 1,
             Toy::Cmt(c) => {
                 c.got.push((Time(c.now * TPS), port, item));
                 if let LinkItem::Char { data, .. } = item {
@@ -575,22 +595,37 @@ impl StepNode for Toy {
     }
 
     fn powered(&self) -> bool {
-        true
+        self.cmt().on
     }
 
     fn power_mode(&self) -> PowerMode {
-        PowerMode::On
+        if self.cmt().off_asked {
+            PowerMode::Off
+        } else {
+            PowerMode::On
+        }
     }
 
     fn power_wake(&self) -> PowerWake {
-        PowerWake::Never
+        self.cmt()
+            .off
+            .map_or(PowerWake::Never, |o| PowerWake::Alarm(Time(o.1 * TPS)))
     }
 
     fn off_tick(&mut self) -> Option<&'static str> {
-        None
+        let c = self.cmt_mut();
+        if c.off.is_none_or(|o| c.now < o.1) {
+            return None;
+        }
+        c.on = true;
+        c.off_asked = false;
+        c.gated = false;
+        c.sync();
+        Some("the alarm")
     }
 
     fn power_off(&mut self) -> PowerNote {
+        self.cmt_mut().on = false;
         PowerNote::default()
     }
 
@@ -621,6 +656,8 @@ struct Watch {
     fires: u64,
     apart: Vec<(u64, Time, Time)>,
     stops: Vec<String>,
+    /// The steps the step node was switched off and on at.
+    power: Vec<(u64, bool)>,
 }
 
 impl Runner<Toy> for Watch {
@@ -634,14 +671,22 @@ impl Runner<Toy> for Watch {
     }
 
     fn event(&mut self, e: &MachineEvent<'_>) {
-        if let MachineEvent::ModelStop { report, .. } = e {
-            self.stops.push(report.to_string());
+        match e {
+            MachineEvent::ModelStop { report, .. } => self.stops.push(report.to_string()),
+            MachineEvent::PowerOff { step, .. } => self.power.push((*step, false)),
+            MachineEvent::PowerOn { step, .. } => self.power.push((*step, true)),
+            _ => {}
         }
     }
 }
 
 fn joined(cmt: Cmt, ape: Ape) -> Machine<Toy> {
+    joined_with(cmt, ape, Cadences::default())
+}
+
+fn joined_with(cmt: Cmt, ape: Ape, cadences: Cadences) -> Machine<Toy> {
     let mut cfg = MachineConfig::stepped(TIME);
+    cfg.cadences = cadences;
     cfg.layout = Layout::Tree {
         node_prefixes: vec!["cmt".into(), "ape".into()],
     };
@@ -849,6 +894,69 @@ fn a_save_and_load_anywhere_runs_on_the_same() {
     }
     assert_eq!(m.run(&mut Watch::default(), END), RunStop::Reached);
     assert_eq!(m.save().expect("a save at a top"), want);
+}
+
+/// The step node switched off while the node beside it runs on: what reaches it meanwhile reaches it off, none of it
+/// kept for its power-on, however an interactive session, which waits for its wake a frame at a time, slices the time
+/// it is off; and the run goes on the same after.
+#[test]
+fn what_reaches_the_step_node_while_it_is_off_reaches_it_off() {
+    const OFF: u64 = 5_000;
+    const ON: u64 = 12_000;
+    let pair = || {
+        let plan: Vec<u64> = (0..40).map(|k| 37 + k * 701).collect();
+        let mut cmt = Cmt::new(&plan, 7, true);
+        cmt.off = Some((OFF, ON));
+        let session = Cadences {
+            window: true,
+            ..Cadences::default()
+        };
+        joined_with(cmt, Ape::new(7_777, 3_001), session)
+    };
+    let mut whole = pair();
+    let mut w = Watch::default();
+    assert_eq!(whole.run(&mut w, END), RunStop::Reached);
+    assert_eq!(w.power, [(OFF + 1, false), (ON, true)]);
+    assert!(w.apart.is_empty(), "{:?}", w.apart);
+    let (cmt, ape) = logs(&whole);
+    // what is due up to the power-on, that top's too, came to a node without power
+    let (off, on) = (Time((OFF + 1) * TPS), Time(ON * TPS));
+    assert!(
+        cmt.iter().all(|e| e.0 <= off || e.0 > on),
+        "given at its power-on: {:?}",
+        cmt.iter().filter(|e| e.0 > off && e.0 <= on).collect::<Vec<_>>()
+    );
+    assert!(cmt.iter().any(|e| e.0 < off) && cmt.iter().any(|e| e.0 > on));
+    // the node beside it kept its timer: a character every 7,777 ticks over the 7,000 steps
+    let lost = whole.nodes()[0].cmt().lost;
+    assert!((80..=83).contains(&lost), "{lost}");
+    let want = whole.save().expect("a save at a top");
+
+    let mut stepped = pair();
+    let mut sliced = pair();
+    let mut loaded = pair();
+    for s in 1..=END {
+        assert_eq!(stepped.run(&mut Watch::default(), s), RunStop::Reached);
+    }
+    let mut seed = 0x9500_7710;
+    let mut at = 0;
+    while at < END {
+        at = (at + 1 + lcg(&mut seed) % 900).min(END);
+        assert_eq!(sliced.run(&mut Watch::default(), at), RunStop::Reached);
+        assert_eq!(loaded.run(&mut Watch::default(), at), RunStop::Reached);
+        let b = loaded.save().expect("a save at a top");
+        loaded = pair();
+        loaded.load(&b).expect("its own save loads");
+    }
+    for (what, m) in [
+        ("a step at a time", &mut stepped),
+        ("sliced", &mut sliced),
+        ("saved and loaded", &mut loaded),
+    ] {
+        assert_eq!(m.nodes()[0].cmt().lost, lost, "{what}");
+        assert_eq!(logs(m), (cmt.clone(), ape.clone()), "{what}");
+        assert_eq!(m.save().expect("a save at a top"), want, "{what}");
+    }
 }
 
 /// Every cadence and every stop finds the node beside the step node at the step node's time.

@@ -35,12 +35,15 @@
 //! (a node's halt, a model's stop) may leave the nodes at different times, none past anything another may still send
 //! it: a consistent state, saved and resumed as it stands.
 //!
-//! **While the step node is off** (item 4), the switched-off jump is not bounded by the others: what is due to it waits
-//! for the next off-branch iteration, as an unpowered chip acts on nothing until its always-on part looks.
+//! **While the step node is off** (item 4), the switched-off jump is not bounded by the others. After it, before the
+//! always-on part looks, they are brought to its time and what is due to the step node by then is delivered to it off:
+//! nothing that reached it without power waits for its power-on. How many iterations the time off takes is the
+//! caller's, so what such a delivery does to a node may not depend on its time ([`Node::deliver`]).
 //!
 //! So, as the step node stamps its sends with its tops' times and a node beside it returns at each send, a run does not
 //! depend on how the caller slices it or where it is saved: only where the hand-offs fall does.
 //!
+//! [`Node::deliver`]: ngfxe_emu_core::Node::deliver
 //! [`Node::next_due`]: ngfxe_emu_core::Node::next_due
 //! [`StepNode::run_plain`]: ngfxe_emu_core::StepNode::run_plain
 
@@ -183,16 +186,7 @@ impl<N: StepNode> Machine<N> {
             );
         }
         // what is due to the step node at this top, as a cadence's input: its quiet window ends
-        let mut got = 0;
-        if let Some(j) = self.joined.as_deref_mut() {
-            j.links.take_due(NodeId(0), c.now, &mut j.due);
-            got = j.due.len();
-            for (port, item) in j.due.drain(..) {
-                self.nodes[0].deliver(port, item);
-            }
-        }
-        if got > 0 {
-            self.stats.link_deliveries += got as u64;
+        if self.deliver_step(c.now) {
             self.nodes[0].end_quiet(false);
             self.plain_until = 0;
             self.drain_diags(0, runner);
@@ -207,10 +201,31 @@ impl<N: StepNode> Machine<N> {
         None
     }
 
+    /// Delivers what is due to the step node by `now`, its time. Whether anything was.
+    fn deliver_step(&mut self, now: Time) -> bool {
+        let Some(j) = self.joined.as_deref_mut() else {
+            return false;
+        };
+        j.links.take_due(NodeId(0), now, &mut j.due);
+        let got = j.due.len();
+        for (port, item) in j.due.drain(..) {
+            self.nodes[0].deliver(port, item);
+        }
+        self.stats.link_deliveries += got as u64;
+        got > 0
+    }
+
+    /// The off branch's jump taken, before the always-on part looks: the other nodes brought to the step node's time,
+    /// and what is due to it by then delivered to it off.
+    pub(crate) fn deliver_off<R: Runner<N> + ?Sized>(&mut self, runner: &mut R) {
+        self.sync_beside(runner);
+        self.deliver_step(self.nodes[0].clock().now);
+    }
+
     /// How far the nodes beside the step node may run before the step node gets there: its next sync point (the next
     /// cadence, snapshot point or rewind capture, a fold, the run's target); its time while it is off (the next
-    /// off-branch iteration's cadences bring them on), while a reached point waits for its event, or while an agent's
-    /// stop waits for this top.
+    /// off-branch iteration brings them on), while a reached point waits for its event, or while an agent's stop waits
+    /// for this top.
     fn beside_target(&self, until: u64) -> Time {
         let c = self.nodes[0].clock();
         if !self.nodes[0].powered() || self.halt.is_some() || self.points.iter().any(|p| !p.done && p.at <= c.steps) {

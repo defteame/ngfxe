@@ -380,6 +380,10 @@ impl<N: StepNode> Machine<N> {
         self.nodes[0].jump(d, Jump::Off);
         self.stats.off_iterations += 1;
         self.stats.off_jumped += d;
+        // a joined machine: what reached the node meanwhile reached it off
+        if self.joined.is_some() {
+            self.deliver_off(runner);
+        }
         let s = self.nodes[0].clock().steps;
         // keys due now
         if self.inputs.next_at().is_some_and(|at| at <= s) {

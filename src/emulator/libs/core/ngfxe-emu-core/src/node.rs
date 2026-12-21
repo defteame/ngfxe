@@ -344,7 +344,9 @@ pub trait Node {
     /// it at once (a character into a receive buffer, a level onto an input net), and anything due from it goes into
     /// [`Node::next_due`]. What it sends at once (a flow-control line the character moved) the machine takes after the
     /// deliveries: a node beside the step node sends it at the delivery's time, the step node at its next step's top,
-    /// as what a step sends. Ignored by default (a node with no ports).
+    /// as what a step sends. A step node switched off is given what is due once per off-branch iteration, so what a
+    /// delivery does to it then may not depend on the time: a character is lost, a line's level is kept. Ignored by
+    /// default (a node with no ports).
     fn deliver(&mut self, port: PortId, item: LinkItem) {
         let _ = (port, item);
     }
