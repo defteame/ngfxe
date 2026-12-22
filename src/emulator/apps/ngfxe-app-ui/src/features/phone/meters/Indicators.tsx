@@ -75,7 +75,11 @@ export const Indicators = memo(
               <span
                 className={cn(
                   "inline-flex",
-                  m.lit ? LAMP[m.kind].lit : m.kind === "sound" && out === "held" ? TONE.warn : TONE.dim,
+                  m.lit
+                    ? LAMP[m.kind].lit
+                    : m.kind === "sound" && (out === "held" || out === "none")
+                      ? TONE.warn
+                      : TONE.dim,
                 )}
               >
                 <LampSign kind={m.kind} lit={m.lit} out={out} />

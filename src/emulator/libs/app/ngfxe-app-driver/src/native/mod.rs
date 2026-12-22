@@ -53,6 +53,7 @@ mod host;
 mod inputs;
 mod keeper;
 pub mod mic;
+mod output;
 mod resample;
 
 use std::path::PathBuf;

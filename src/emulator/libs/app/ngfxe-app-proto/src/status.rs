@@ -166,6 +166,10 @@ pub struct PhoneStatus {
     /// shows meanwhile. Empty while the state is kept.
     #[serde(default)]
     pub not_kept: String,
+    /// Why the phone's sound is heard nowhere now: this computer has no sound output, or none that opens. Empty while
+    /// it has one, and in a browser, which has its own say.
+    #[serde(default)]
+    pub no_sound: String,
     /// The PC tools' links: what each is doing.
     #[serde(default)]
     pub links: crate::links::LinksView,

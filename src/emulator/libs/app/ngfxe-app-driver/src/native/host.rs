@@ -11,8 +11,9 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering::Relaxed;
 use std::time::{Duration, Instant};
 
-use crate::native::audio::{AudioOut, AudioSink};
+use crate::native::audio::AudioSink;
 use crate::native::mic::Microphone;
+use crate::native::output::Output;
 use ngfxe_app_model::content::Via;
 use ngfxe_app_model::content::module::PcModule;
 use ngfxe_app_proto::protocol::Event;
@@ -87,7 +88,7 @@ pub(super) struct Services {
     /// The display.
     pub(super) display: Display,
     /// The sound's ring and the output it feeds, once a phone with sound started them (none: the host plays none).
-    pub(super) audio: Option<(AudioSink, AudioOut)>,
+    pub(super) audio: Option<(AudioSink, Output)>,
     /// The keeper.
     pub(super) keeper: Keeper,
     /// The host's camera and microphone (`core_thread::capture`): the camera the phone sees, its frame wanted when the
@@ -225,9 +226,10 @@ impl Host for Services {
     }
 
     fn audio_key(&mut self) {
-        if let Some(k) = self.sink() {
-            let now = u64::try_from(k.shared().origin.elapsed().as_micros()).unwrap_or(u64::MAX);
-            k.key(now);
+        if let Some((sink, out)) = self.audio.as_mut() {
+            let now = u64::try_from(sink.shared().origin.elapsed().as_micros()).unwrap_or(u64::MAX);
+            sink.key(now);
+            out.key();
         }
     }
 

@@ -4,7 +4,7 @@
 // the camera and microphone while in use, the network and sound giving way to those on a narrow window, the machine
 // time and cell name where there is room: `lineShape`; each opens its section), then after a rule the phone's controls
 // (View, Menu) and the bar's toggle (`./BarToggle.tsx`). The status's place is the toasts' band: what needs the person
-// (an error, an answer to their act, the sound held back) is a toast over it (`../../../app/Toasts.tsx`), never over
+// (an error, an answer to their act, the sound not heard) is a toast over it (`../../../app/Toasts.tsx`), never over
 // the keys or the bar's controls; other news is read out.
 //
 // Hidden (the toggle, kept), the bar gives its row to the stage but for the home indicator's safe area: its face slides
@@ -20,6 +20,7 @@ import { useFloatProfile, useMeasureFloater } from "../../../shared/layout/occlu
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useApp } from "../../../store/context";
 import { useNotice } from "./DesktopStatusBar";
+import { soundOut } from "../../../model/status/status";
 import { StatusItems } from "../meters/StatusItems";
 import { BarSep, DiagSlot } from "../../chrome";
 import { BarToggle, useBarStowed } from "./BarToggle";
@@ -54,7 +55,7 @@ export function PhoneStatusLine({ side = false, controls = null }: { side?: bool
       status={phone.status}
       dsp={dsp}
       shape={shape}
-      sound={!phone.options.sound ? "off" : soundHeld ? "held" : "on"}
+      sound={soundOut(phone.status, phone.options.sound, soundHeld)}
       place="line"
       column={side}
     />

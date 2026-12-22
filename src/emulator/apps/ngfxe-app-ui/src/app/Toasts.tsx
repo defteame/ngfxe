@@ -11,6 +11,7 @@
 // - *Tap anywhere for sound* (*Click for sound* away from a touch screen) once the browser holds the phone's sound
 //   back, where no bar says the hint: once a hold, gone at the next tap, when the sound comes through, or after four
 //   seconds (`../model/status/heldWords.ts`);
+// - *No sound output on this computer* (the desktop app) likewise, where no bar says it: gone when an output is back;
 // - a phone's files saved where the host's own dialog said, and any file that could not be;
 // - a skin draft kept on the editor's way back (the Skins page shows the draft, not that nothing was lost). The lines
 //   stay the app's record (the tests read them); a toast repeats one. Shown through the kit's `notify`: in the
@@ -28,11 +29,12 @@ import { useEffect, useRef } from "react";
 
 import { notify as toast, Toaster } from "@ngfxe/ui-kit/components/sonner";
 import { formatSize } from "@ngfxe/ui-kit/format";
+import type { AppState } from "../store/state";
 import { useApp, useAppStore } from "../store/context";
 import { noticeMs } from "../store/store";
 import { importWords } from "../model/library/importWords";
 import { type ToastMemory, relayToastFor } from "../model/status/relayWords";
-import { HELD_TOAST_MS, heldHint, heldToast } from "../model/status/heldWords";
+import { HELD_TOAST_MS, heldHint, heldToast, NO_OUTPUT } from "../model/status/heldWords";
 import { noticeSubject } from "../model/status/noticeSubject";
 import { useShellLayout } from "../shared/layout/ShellProvider";
 import { useTouch } from "../shared/layout/touch";
@@ -41,6 +43,8 @@ const WORKING = { state: "working" } as const;
 
 /** The held sound's toast (one at a time: its id). */
 const HELD_TOAST = "sound-held";
+/** The toast while the computer has no sound output: one at a time, replaced and let go by its id. */
+const NO_OUTPUT_TOAST = "sound-none";
 
 /** The gateway's toast: its warning, and *back* in its place. */
 export const GATEWAY_TOAST = "gateway";
@@ -60,6 +64,9 @@ const SAME_STEP_MS = 250;
 
 /** A screenshot's file, as the core names it. */
 const SCREENSHOT = /^screen-.*\.png$/;
+
+/** A phone with its sound on, on a computer that has no sound output. */
+const unheard = (s: AppState) => s.phone?.options.sound === true && s.phone.status.no_sound !== "";
 
 export function Toasts() {
   const store = useAppStore();
@@ -98,6 +105,9 @@ export function Toasts() {
         offTap();
         toast.dismiss(HELD_TOAST);
       }
+      const none = heldToast(unheard(before), unheard(s), where.current.hint);
+      if (none === "show") toast.warning(NO_OUTPUT, { id: NO_OUTPUT_TOAST, duration: HELD_TOAST_MS });
+      else if (none === "hide") toast.dismiss(NO_OUTPUT_TOAST);
       if (s.downloads !== before.downloads && s.downloads.length > 0) {
         const d = s.downloads.at(-1);
         if (d && d !== before.downloads.at(-1)) {

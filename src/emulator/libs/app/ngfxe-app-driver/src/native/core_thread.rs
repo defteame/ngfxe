@@ -141,7 +141,6 @@ struct Core {
     roots: Roots,
     windows: bool,
     sound: bool,
-    audio_said: bool,
     /// What a key leaves queued of a held cushion, milliseconds (a run's own setting: `Command::AudioQueue`'s
     /// `floor_ms`; never kept).
     floor_ms: u32,
@@ -274,7 +273,6 @@ pub(super) fn run(
         roots: options.roots,
         windows: cfg!(windows),
         sound: options.sound,
-        audio_said: false,
         gaps_seen: 0,
         phone: None,
         pace: Pace::Wait,
@@ -448,7 +446,7 @@ impl Core {
         };
     }
 
-    /// The sound's device looked after (rebuilt after a change), its counters the phone's.
+    /// The sound's output looked after (opened again after an error or a stall), its counters the phone's.
     fn maintain(&mut self) {
         if self.last_maintain.elapsed() < MAINTAIN {
             return;
@@ -457,8 +455,9 @@ impl Core {
         let Some((sink, out)) = self.services.audio.as_mut() else {
             return;
         };
-        out.maintain();
+        out.maintain(Instant::now());
         let s = sink.shared();
+        let unheard = s.unheard();
         use std::sync::atomic::Ordering::Relaxed;
         if let Some(p) = self.phone.as_mut() {
             let a = &mut p.stats.driver.audio;
@@ -481,10 +480,12 @@ impl Core {
                 });
             }
         }
+        // no output: the bar says so while it lasts, the phone's log when it came and went
+        self.with_phone(|p, host| p.sound_unheard(host, &unheard));
     }
 
-    /// The sound's output, started with the first phone that has sound (a host without a device runs silent, reported
-    /// once). The queue before sound plays, as the launcher keeps it in `audio.toml`, is given to the output now.
+    /// The sound's output, started with the first phone that has sound (a host without a device runs silent until it
+    /// has one). The queue before sound plays, as the launcher keeps it in `audio.toml`, is given to the output now.
     fn audio_queue(&mut self, ms: u32, adaptive: bool) {
         use ngfxe_app_shell::native::audiofile;
         if !ngfxe_app_proto::protocol::sound_ring::QUEUES_MS.contains(&ms) {
@@ -539,22 +540,11 @@ impl Core {
         if !self.sound || self.services.audio.is_some() {
             return;
         }
-        match crate::native::audio::start() {
-            Ok(a) => {
-                self.services.audio = Some(a);
-                // the queue as the launcher keeps it (`audio.toml`), and the run's key floor
-                self.queue_to_output(ngfxe_app_shell::native::audiofile::read(&self.roots.config));
-                self.adaptive_to_output(ngfxe_app_shell::native::audiofile::read_adaptive(&self.roots.config));
-                let floor = self.floor_ms;
-                self.audio_floor(floor);
-            }
-            Err(e) => {
-                if !self.audio_said {
-                    self.audio_said = true;
-                    self.notice(Notice::error(format!("No sound: {e}")));
-                }
-            }
-        }
+        self.services.audio = Some(crate::native::audio::start());
+        // the queue as the launcher keeps it (`audio.toml`), and the run's key floor
+        self.queue_to_output(ngfxe_app_shell::native::audiofile::read(&self.roots.config));
+        self.adaptive_to_output(ngfxe_app_shell::native::audiofile::read_adaptive(&self.roots.config));
+        self.audio_floor(self.floor_ms);
     }
 
     fn take(&mut self, m: In) {

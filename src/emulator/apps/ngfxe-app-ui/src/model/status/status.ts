@@ -7,7 +7,7 @@ import { PLUG_STATE } from "../options/connectorWords";
 import { statusLine } from "../options/internet";
 import { SPEED } from "./meterWords";
 import { relayStatus } from "./relayWords";
-import { TAP_FOR_SOUND } from "./heldWords";
+import { NO_OUTPUT, TAP_FOR_SOUND } from "./heldWords";
 
 export type Tone = "text" | "dim" | "on" | "warn";
 
@@ -169,8 +169,22 @@ export interface Indicator {
 }
 
 /** Where the phone's sound goes on this page: through the speakers (`on`), nowhere because the phone's option says so
- *  (`off`), or held back by the browser until a click or key (`held`: the autoplay rule). */
-export type SoundOut = "on" | "off" | "held";
+ *  (`off`) or because the computer has no sound output (`none`), or held back by the browser until a click or key
+ *  (`held`: the autoplay rule). */
+export type SoundOut = "on" | "off" | "none" | "held";
+
+/** Where a running phone's sound goes: `sound`, its option; `held`, the browser holds the page's sound back. */
+export function soundOut(s: Pick<PhoneStatus, "no_sound">, sound: boolean, held: boolean): SoundOut {
+  if (!sound) return "off";
+  if (s.no_sound !== "") return "none";
+  return held ? "held" : "on";
+}
+
+/** The indicator's value and words where the sound is not heard. */
+const UNHEARD: Readonly<Record<Exclude<SoundOut, "on" | "held">, readonly [value: string, said: string]>> = {
+  off: ["Off", "Sound: off"],
+  none: ["None", `Sound: ${NO_OUTPUT.charAt(0).toLowerCase()}${NO_OUTPUT.slice(1)}`],
+};
 
 /** The status bar's indicators: screen light, keypad light, vibra, sound; a phone that is off lights none. The sound
  *  shows what the phone plays and, where it is not heard (`out`), that it is off or held and how to hear it (a tap
@@ -203,11 +217,11 @@ export function indicators(s: PhoneStatus, out: SoundOut = "on", touch = false):
         }
       : {
           kind: "sound",
-          value: out === "off" ? "Off" : "Held",
+          value: out === "held" ? "Held" : UNHEARD[out][0],
           lit: false,
           said:
-            out === "off"
-              ? "Sound: off"
+            out !== "held"
+              ? UNHEARD[out][1]
               : touch
                 ? `Sound held: ${TAP_FOR_SOUND.toLowerCase()}`
                 : "Sound held: click to hear it",
@@ -263,6 +277,7 @@ export function emptyStatus(): PhoneStatus {
     mic_level: 0,
     internet: null,
     not_kept: "",
+    no_sound: "",
     links: {
       fbus: { state: { is: "off" }, web_requests: 0, tool_stopped: false },
       ir: { state: { is: "off" }, web_requests: 0, tool_stopped: false },

@@ -4916,6 +4916,11 @@ internet: InternetView | null,
  */
 not_kept: string,
 /**
+ * Why the phone's sound is heard nowhere now: this computer has no sound output, or none that opens. Empty while
+ * it has one, and in a browser, which has its own say.
+ */
+no_sound: string,
+/**
  * The PC tools' links: what each is doing.
  */
 links: LinksView,

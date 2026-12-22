@@ -20,11 +20,11 @@ import { keyTitle } from "../../../model/skin/keys";
 import { StatusItems } from "../meters/StatusItems";
 import { notKept } from "../registry/meters";
 import { relayItem } from "../../../model/status/relayWords";
-import { clockText } from "../../../model/status/status";
+import { clockText, soundOut } from "../../../model/status/status";
 import { stepsShort } from "../../../model/status/meterWords";
 import { useShellLayout } from "../../../shared/layout/ShellProvider";
 import { useBarFit } from "./useBarFit";
-import { heldHint } from "../../../model/status/heldWords";
+import { heldHint, NO_OUTPUT } from "../../../model/status/heldWords";
 import { useTouch } from "../../../shared/layout/touch";
 import { phoneState } from "./phoneState";
 import { rowBand, useToastBand } from "../stage/toastBands";
@@ -108,6 +108,7 @@ export function DesktopStatusBar({
   useToastBand("bottom", (rest) => rowBand(bar.current, bar.current, rest));
 
   const state = phone ? phoneState(phone) : null;
+  const out = phone ? soundOut(phone.status, phone.options.sound, soundHeld) : "on";
   // what the bar holds: the table's shape for the width, less what its room cannot hold (`./useBarFit.ts`), tried again
   // whole where what it holds may have grown (shape, state word, density, the meters' set, the digit count of growing
   // figures, never the figures themselves)
@@ -138,7 +139,10 @@ export function DesktopStatusBar({
     const keys = bindings?.[name] ?? [];
     text = `${keyTitle(name, phone.face)}${plug ? ": plug in or out" : ""}`;
     tail = keys.length > 0 ? keys.join(", ") : null;
-  } else if (phone && soundHeld && phone.options.sound) {
+  } else if (phone && out === "none") {
+    text = NO_OUTPUT;
+    tone = "warn";
+  } else if (phone && out === "held") {
     text = heldHint(touch);
     tone = "warn";
   }
@@ -193,12 +197,7 @@ export function DesktopStatusBar({
         <>
           {/* where the hint is not shown, the status keeps to the bar's right end */}
           {shape.hint ? null : <span className="flex-1" aria-hidden="true" />}
-          <StatusItems
-            status={phone.status}
-            dsp={dsp}
-            shape={shape}
-            sound={!phone.options.sound ? "off" : soundHeld ? "held" : "on"}
-          />
+          <StatusItems status={phone.status} dsp={dsp} shape={shape} sound={out} />
         </>
       ) : null}
       {/* a development build's diagnostics mark: the bar's last item, before what joins its end */}

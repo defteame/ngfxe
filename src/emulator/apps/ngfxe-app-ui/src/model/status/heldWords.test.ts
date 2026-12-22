@@ -4,8 +4,8 @@
 
 import { describe, expect, it } from "vitest";
 
-import { emptyStatus, indicators } from "./status";
-import { heldHint, heldToast, TAP_FOR_SOUND } from "./heldWords";
+import { emptyStatus, indicators, soundOut } from "./status";
+import { heldHint, heldToast, NO_OUTPUT, TAP_FOR_SOUND } from "./heldWords";
 
 describe("the held sound's words", () => {
   it("say a tap brings the sound back on a touch screen", () => {
@@ -25,6 +25,26 @@ describe("the held sound's words", () => {
     // where it is heard or turned off, a touch screen changes nothing
     expect(indicators(s, "off", true)).toEqual(indicators(s, "off", false));
     expect(indicators(s, "on", true)).toEqual(indicators(s, "on", false));
+  });
+});
+
+describe("a computer with no sound output", () => {
+  const none = { ...emptyStatus(), powered: true, no_sound: "no default output device" };
+
+  it("is where the phone's sound goes, whether or not the page holds it, unless the phone's own option is off", () => {
+    expect(soundOut(none, true, false)).toBe("none");
+    expect(soundOut(none, true, true)).toBe("none");
+    expect(soundOut(none, false, false)).toBe("off");
+    expect(soundOut(emptyStatus(), true, false)).toBe("on");
+    expect(soundOut(emptyStatus(), true, true)).toBe("held");
+    expect(soundOut(emptyStatus(), false, true)).toBe("off");
+  });
+
+  it("is said by the sound sign in the hint's words, the same on a touch screen: no tap brings it back", () => {
+    const sound = (touch: boolean) => indicators(none, "none", touch).find((m) => m.kind === "sound");
+    expect(NO_OUTPUT).toBe("No sound output on this computer");
+    expect(sound(false)).toMatchObject({ value: "None", lit: false, said: "Sound: no sound output on this computer" });
+    expect(sound(true)).toEqual(sound(false));
   });
 });
 

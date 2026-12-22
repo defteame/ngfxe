@@ -52,6 +52,9 @@ struct Clock {
     frames: u64,
     keys_down: u64,
     pcm: Vec<i16>,
+    /// The last status's `no_sound`, and the phone's log's lines on the sound output.
+    no_sound: String,
+    sound_said: Vec<String>,
     /// The snapshot at the step: its file's name and its bytes.
     at: Option<(String, Vec<u8>)>,
 }
@@ -64,6 +67,8 @@ impl Clock {
             frames: 0,
             keys_down: 0,
             pcm: Vec::new(),
+            no_sound: String::new(),
+            sound_said: Vec::new(),
             at: None,
         }
     }
@@ -79,8 +84,17 @@ impl Host for Clock {
         1_790_000_000
     }
     fn post(&mut self, e: PageEvent) {
-        if let PageEvent::Status(s) = e {
-            self.keys_down = s.keys_down;
+        match e {
+            PageEvent::Status(s) => {
+                self.keys_down = s.keys_down;
+                self.no_sound.clone_from(&s.no_sound);
+            }
+            PageEvent::Log { lines } => self.sound_said.extend(
+                lines
+                    .into_iter()
+                    .filter(|l| l.starts_with("SOUND     ") && l.contains("sound output")),
+            ),
+            _ => {}
         }
     }
     fn frame(&mut self, _header: &FrameHeader, _rgb: &[u8]) {
@@ -262,6 +276,37 @@ fn the_app_s_work_between_slices_leaves_the_machine_as_a_bare_session_runs_it() 
     assert_eq!(racing.of(heard), behind.of(heard), "the host's clock moved the machine");
     assert_eq!(racing.of(heard), ahead.of(heard), "the host's clock moved the machine");
     assert_eq!(racing.of(heard), alone.of(heard), "the driver's work moved the machine");
+}
+
+/// A computer without a sound output: the phone runs on, every status says why it is not heard, and the phone's log has
+/// one line when the output went and one when it was back.
+#[test]
+fn a_computer_without_a_sound_output_is_said_and_the_phone_runs_on() {
+    let Some((path, bytes)) = die() else {
+        return;
+    };
+    let mut h = Clock::new(400);
+    let dir = TempDir::new("app-no-output").unwrap();
+    let launch = launch_for(&path, &bytes, dir.path(), None);
+    let mut p = Box::new(Phone::<TcpEndpoint>::open(*launch, &mut h).unwrap());
+    let gone = "no default output device";
+    for why in ["", gone, gone, ""] {
+        let from = p.session().status().guest_us;
+        p.sound_unheard(&mut h, why);
+        assert_eq!(h.no_sound, why, "said at once");
+        for _ in 0..50 {
+            let _ = p.step(&mut h);
+        }
+        assert_eq!(h.no_sound, why, "in the statuses after it too");
+        assert!(p.session().status().guest_us > from, "the phone runs on");
+    }
+    assert_eq!(
+        h.sound_said,
+        [
+            "SOUND     no sound output on this computer: no default output device",
+            "SOUND     the computer's sound output is back",
+        ]
+    );
 }
 
 /// The first input after a load can arrive before the next slice. Give the key a full minimum

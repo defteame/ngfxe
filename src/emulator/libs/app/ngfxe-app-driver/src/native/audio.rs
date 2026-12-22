@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! Native audio: the session thread pushes the phone's 16 kHz PCM into a lock-free SPSC ring ([`AudioSink`]); a `cpal`
-//! output callback pulls it through the steered resampler at the device's own rate ([`AudioOut`]).
+//! output callback pulls it through the steered resampler at the device's own rate ([`Speakers`]), its stream kept
+//! playing by [`crate::native::output`].
 //!
 //! As measured `[C]`: a 50 ms target (the ring longer than twice it, so the resync can fire,
 //! [`crate::native::resample`]) with the callback thread at real-time priority, raised by its first callback
 //! (`ngfxe_host::placement::audio_thread`: time-critical on Windows; `NGFXE_PLACEMENT=off` leaves it) because cpal's
 //! own `realtime` feature is off in this build. A resync trims a fill past twice the target back to it, counted apart
-//! from overflow; a flush on pause and restore is not an underrun (a pause is silence, not starvation); after
-//! `StreamInvalidated` or a device change the stream is rebuilt at the device's new rate and the ring flushed, not
-//! counted as underruns. The producer drops and counts overflow. At full speed the phone is silent (its sound at three
-//! times the rate is noise and would only overflow the ring): the driver holds the output as for a pause.
+//! from overflow; a flush on pause and restore is not an underrun (a pause is silence, not starvation); a stream that
+//! ended is opened again at the present device's rate and the ring flushed, not counted as underruns. The producer
+//! drops and counts overflow. At full speed the phone is silent (its sound at three times the rate is noise and would
+//! only overflow the ring): the driver holds the output as for a pause.
 
+use std::any::Any;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicU32, AtomicU64, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -19,6 +21,7 @@ use std::time::{Duration, Instant};
 use cpal::traits::{DeviceTrait as _, HostTrait as _, StreamTrait as _};
 use cpal::{FromSample, SampleFormat, SizedSample};
 
+use crate::native::output::{Output, Outputs};
 use crate::native::resample::{RING_MS, Steered, resync_excess};
 use ngfxe_app_proto::protocol::AudioGap;
 use ngfxe_app_proto::protocol::sound_ring::{
@@ -67,15 +70,19 @@ pub(crate) struct AudioShared {
     pub(crate) gap_max_us: AtomicU32,
     /// Errors the stream reported.
     pub(crate) errors: AtomicU32,
-    /// Streams rebuilt after an invalidation or a device change.
+    /// Streams opened again after one that ended or stood still.
     pub(crate) rebuilds: AtomicU32,
+    /// The number of the stream in use: a stream given up while it hung plays silence should it come back.
+    pub(crate) stream: AtomicU32,
+    /// No output device can be opened: the phone's sound is heard nowhere.
+    pub(crate) silent: AtomicBool,
     /// The session is paused: the callback plays silence and does not count underruns.
     pub(crate) paused: AtomicBool,
     /// Drop what is queued at the next callback (a restore; a resume after a pause).
     pub(crate) flush: AtomicBool,
-    /// The stream must be rebuilt (it reported an invalidation or a device change).
+    /// The stream reported an error it does not go on from ([`goes_on`]): another is due.
     pub(crate) invalid: AtomicBool,
-    /// The last error the stream reported.
+    /// The last error the output met, kept once the sound is back.
     pub(crate) last_error: Mutex<String>,
     /// The gaps a listener heard (the census): [`GAP_LOG`] records of (start since [`Self::origin`], µs; length, µs;
     /// kind, `ngfxe_app_proto::protocol::AudioGap`'s), written by the callback at `gap_head` (the count written); a
@@ -126,7 +133,38 @@ pub(crate) struct AudioShared {
 /// The gap records the callback keeps for a reader ([`AudioShared::gap_log`]).
 pub(crate) const GAP_LOG: usize = 64;
 
+/// Whether a stream goes on after an error of this kind: an overrun of the host's own buffer, or a real-time priority
+/// refused. After any other kind it has ended or plays to a device no longer in use.
+fn goes_on(kind: cpal::ErrorKind) -> bool {
+    matches!(kind, cpal::ErrorKind::Xrun | cpal::ErrorKind::RealtimeDenied)
+}
+
 impl AudioShared {
+    /// Why the sound is heard nowhere now; empty while an output is there.
+    pub(crate) fn unheard(&self) -> String {
+        if !self.silent.load(Relaxed) {
+            return String::new();
+        }
+        self.last_error.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+
+    /// The output met this error.
+    pub(crate) fn error(&self, why: String) {
+        *self.last_error.lock().unwrap_or_else(PoisonError::into_inner) = why;
+    }
+
+    /// Stream `number` reported an error: another is due, unless it goes on or is no longer the one in use.
+    fn reported(&self, number: u32, kind: cpal::ErrorKind, err: &str) {
+        if self.stream.load(Relaxed) != number {
+            return;
+        }
+        self.errors.fetch_add(1, Relaxed);
+        self.error(format!("{kind:?}: {err}"));
+        if !goes_on(kind) {
+            self.invalid.store(true, Relaxed);
+        }
+    }
+
     /// The machine stopped keeping up at `at` (a run dry, a resync's trim, a stall, a flush): the queue armed again.
     fn unsteady(&self, at: Instant) {
         let us = u64::try_from(at.saturating_duration_since(self.origin).as_micros()).unwrap_or(u64::MAX);
@@ -187,6 +225,8 @@ impl Default for AudioShared {
             gap_max_us: AtomicU32::new(0),
             errors: AtomicU32::new(0),
             rebuilds: AtomicU32::new(0),
+            stream: AtomicU32::new(0),
+            silent: AtomicBool::new(false),
             paused: AtomicBool::new(false),
             flush: AtomicBool::new(false),
             invalid: AtomicBool::new(false),
@@ -210,6 +250,9 @@ impl Default for AudioShared {
         }
     }
 }
+
+/// Longer than this from one callback to the next, the output stood still.
+const STOOD: Duration = Duration::from_millis(100);
 
 /// The producer's end: the session thread pushes the phone's PCM here.
 pub(crate) struct AudioSink {
@@ -302,126 +345,63 @@ impl AudioSink {
     }
 }
 
-/// The output's end: a `cpal` stream pulling from the ring, owned by the window's thread (a stream is not `Send` on
-/// every host).
-pub(crate) struct AudioOut {
-    stream: Option<cpal::Stream>,
+/// The computer's audio: a `cpal` stream on the default device pulling from the ring.
+struct Speakers {
     consumer: Arc<Mutex<rtrb::Consumer<i16>>>,
     shared: Arc<AudioShared>,
-    /// Host, device, rate, channels, format.
-    pub(crate) description: String,
-    last_rebuild: Option<Instant>,
 }
 
-/// A ring, its producer's end and its output's end with the default device playing it.
-///
-/// # Errors
-/// A readable reason when there is no device or the stream cannot be built (the phone then runs silent).
-pub(crate) fn start() -> Result<(AudioSink, AudioOut), String> {
+/// A ring, its producer's end and its output's end, the default device's stream being opened. A computer without a
+/// device runs silent until it has one ([`crate::native::output`]).
+pub(crate) fn start() -> (AudioSink, Output) {
     let (producer, consumer) = rtrb::RingBuffer::<i16>::new(RING_LEN);
     let shared = Arc::new(AudioShared::default());
-    let consumer = Arc::new(Mutex::new(consumer));
-    let (stream, description) = build_stream(&consumer, &shared)?;
-    Ok((
-        AudioSink {
-            producer,
-            shared: Arc::clone(&shared),
-            kept: Vec::new(),
-            key_left: 0,
-        },
-        AudioOut {
-            stream: Some(stream),
-            consumer,
-            shared,
-            description,
-            last_rebuild: None,
-        },
-    ))
-}
-
-impl AudioOut {
-    /// Rebuilds the stream at most once a second after an invalidation or a device change: the device's new rate, the
-    /// ring flushed. Called once a frame by the window.
-    pub(crate) fn maintain(&mut self) {
-        if !self.shared.invalid.load(Relaxed) {
-            return;
-        }
-        if self.last_rebuild.is_some_and(|t| t.elapsed() < Duration::from_secs(1)) {
-            return;
-        }
-        self.last_rebuild = Some(Instant::now());
-        self.stream = None;
-        self.shared.invalid.store(false, Relaxed);
-        self.shared.flush.store(true, Relaxed);
-        match build_stream(&self.consumer, &self.shared) {
-            Ok((s, d)) => {
-                self.stream = Some(s);
-                self.description = d;
-                self.shared.rebuilds.fetch_add(1, Relaxed);
-            }
-            Err(e) => {
-                *self.shared.last_error.lock().unwrap_or_else(PoisonError::into_inner) = e;
-                self.shared.invalid.store(true, Relaxed); // try again later
-            }
-        }
-    }
-}
-
-fn build_stream(
-    consumer: &Arc<Mutex<rtrb::Consumer<i16>>>,
-    shared: &Arc<AudioShared>,
-) -> Result<(cpal::Stream, String), String> {
-    let host = cpal::default_host();
-    let device = host
-        .default_output_device()
-        .ok_or_else(|| "no default output device".to_owned())?;
-    let supported = device
-        .default_output_config()
-        .map_err(|e| format!("no default output config: {e}"))?;
-    let format = supported.sample_format();
-    let config: cpal::StreamConfig = supported.into();
-    shared.device_rate.store(config.sample_rate, Relaxed);
-    let name = device
-        .description()
-        .map_or_else(|_| "an unnamed device".to_owned(), |d| d.to_string());
-    let description = format!(
-        "{:?} {name}, {} Hz × {} {format:?}; ring {RING_MS} ms, target {TARGET_MS} ms",
-        host.id(),
-        config.sample_rate,
-        config.channels
-    );
-    let stream = match format {
-        SampleFormat::F32 => build::<f32>(&device, config, consumer, shared)?,
-        SampleFormat::I16 => build::<i16>(&device, config, consumer, shared)?,
-        SampleFormat::U16 => build::<u16>(&device, config, consumer, shared)?,
-        other => return Err(format!("unsupported sample format {other:?}")),
+    let speakers = Speakers {
+        consumer: Arc::new(Mutex::new(consumer)),
+        shared: Arc::clone(&shared),
     };
-    stream.play().map_err(|e| format!("cannot start the stream: {e}"))?;
-    Ok((stream, description))
+    let sink = AudioSink {
+        producer,
+        shared: Arc::clone(&shared),
+        kept: Vec::new(),
+        key_left: 0,
+    };
+    (sink, Output::start(Arc::new(speakers), shared, Instant::now()))
+}
+
+impl Outputs for Speakers {
+    fn open(&self, number: u32) -> Result<Box<dyn Any>, String> {
+        let device = cpal::default_host()
+            .default_output_device()
+            .ok_or_else(|| "no default output device".to_owned())?;
+        let supported = device
+            .default_output_config()
+            .map_err(|e| format!("no default output config: {e}"))?;
+        let format = supported.sample_format();
+        let config: cpal::StreamConfig = supported.into();
+        self.shared.device_rate.store(config.sample_rate, Relaxed);
+        let stream = match format {
+            SampleFormat::F32 => build::<f32>(&device, config, number, &self.consumer, &self.shared)?,
+            SampleFormat::I16 => build::<i16>(&device, config, number, &self.consumer, &self.shared)?,
+            SampleFormat::U16 => build::<u16>(&device, config, number, &self.consumer, &self.shared)?,
+            other => return Err(format!("unsupported sample format {other:?}")),
+        };
+        stream.play().map_err(|e| format!("cannot start the stream: {e}"))?;
+        Ok(Box::new(stream))
+    }
 }
 
 fn build<T: SizedSample + FromSample<f32>>(
     device: &cpal::Device,
     config: cpal::StreamConfig,
+    number: u32,
     consumer: &Arc<Mutex<rtrb::Consumer<i16>>>,
     shared: &Arc<AudioShared>,
 ) -> Result<cpal::Stream, String> {
     let channels = usize::from(config.channels.max(1));
-    let mut resampler = Steered::new(PCM_RATE, config.sample_rate, TARGET);
+    let mut fill = filler(number, config.sample_rate, Arc::clone(consumer), Arc::clone(shared));
     let mut mono = vec![0.0f32; 16_384];
-    let consumer = Arc::clone(consumer);
-    let counters = Arc::clone(shared);
     let errors = Arc::clone(shared);
-    let mut last: Option<Instant> = None;
-    // a run dry not yet over: its first silent sample and its output frames of silence so far
-    let mut gap: Option<(Instant, u64)> = None;
-    let out_rate = u64::from(config.sample_rate.max(1));
-    // the queue's goal: the fill the ring primes to and steers toward (the target, or a queue's), and a queued onset
-    // not playing yet (its wait logged, kind 13)
-    let mut goal = TARGET;
-    let mut onset_wait: Option<Instant> = None;
-    // the last key this callback acted on (`AudioShared::key_at_us`'s)
-    let mut key_seen = 0u64;
     // the callback's thread raised by its first callback, unless the placement is off
     let mut raised = !crate::native::inputs::placement().audio;
     device
@@ -432,202 +412,229 @@ fn build<T: SizedSample + FromSample<f32>>(
                     raised = true;
                     let _ = ngfxe_host::placement::audio_thread();
                 }
-                let now = Instant::now();
-                if let Some(prev) = last {
-                    let between = now.duration_since(prev);
-                    let us = u32::try_from(between.as_micros()).unwrap_or(u32::MAX);
-                    counters.gap_max_us.fetch_max(us, Relaxed);
-                    // the callbacks themselves stopped long enough to be heard while sound played
-                    if us > 50_000 && resampler.primed() {
-                        counters.gap(prev, u64::from(us), AudioGap::STALLED);
-                        counters.unsteady(now);
-                    }
-                }
-                last = Some(now);
-                counters.callbacks.fetch_add(1, Relaxed);
                 let frames = data.len() / channels;
                 if mono.len() < frames {
                     mono.resize(frames, 0.0);
                 }
-                let out = &mut mono[..frames];
-                // the ring is shared with a rebuilt stream only while this one is being dropped: never wait for it
-                let Ok(mut ring) = consumer.try_lock() else {
-                    out.fill(0.0);
-                    write(data, channels, out);
-                    return;
-                };
-                // what the callbacks have read so far and the onset they last acted on (a rebuilt stream's go on)
-                let mut read = counters.read.load(Relaxed);
-                let mut onset_done = counters.onset_done.load(Relaxed);
-                if counters.flush.swap(false, Relaxed) {
-                    if let Some((at, frames)) = gap.take() {
-                        counters.gap(at, frames * 1_000_000 / out_rate, AudioGap::RAN_DRY);
-                    }
-                    let n = ring.slots();
-                    if let Ok(c) = ring.read_chunk(n) {
-                        c.commit_all();
-                    }
-                    read += n as u64;
-                    goal = TARGET;
-                    resampler.set_target(goal);
-                    counters.flushed.fetch_add(n as u64, Relaxed);
-                    resampler.unprime();
-                    counters.unsteady(now);
-                    // adaptive: in step again after a pause or a restore, until a slowdown arms the queue
-                    if counters.adaptive.load(Relaxed) {
-                        counters.calm.store(true, Relaxed);
-                    }
-                }
-
-                if counters.paused.load(Relaxed) {
-                    counters.read.store(read, Relaxed);
-                    if let Some((at, frames)) = gap.take() {
-                        counters.gap(at, frames * 1_000_000 / out_rate, AudioGap::RAN_DRY);
-                    }
-                    out.fill(0.0);
-                    resampler.unprime();
-                    write(data, channels, out);
-                    return;
-                }
-                // a key while a queued sound is held: the queue drops back to the target, so the key's own sound, or
-                // the sound it stops (a melody, a ring), is heard at once; the skip is logged as a trim
-                let key = counters.key_at_us.load(Relaxed);
-                if key != key_seen {
-                    key_seen = key;
-                    if goal > TARGET {
-                        let (n, keep) = key_cut(ring.slots(), goal, counters.floor.load(Relaxed) as usize);
-                        if n > 0
-                            && let Ok(c) = ring.read_chunk(n)
-                        {
-                            c.commit_all();
-                            read += n as u64;
-                            counters.trims.fetch_add(1, Relaxed);
-                            counters.trimmed.fetch_add(n as u64, Relaxed);
-                            counters.gap(now, n as u64 * 1_000_000 / u64::from(PCM_RATE), AudioGap::TRIM);
-                        }
-                        goal = keep;
-                        resampler.set_target(goal);
-                    }
-                }
-                // an onset: the silence queued before it is dropped, and play resumes once the queue's samples are
-                // queued (none while a queue is held: its cushion is there already)
-                let onset = counters.onset_at.load(Relaxed);
-                let queue = counters.queue.load(Relaxed) as usize;
-                if onset > onset_done {
-                    if queue > 0 && goal == TARGET && onset > read {
-                        // a run dry still open was silence (nothing loud for 300 ms): nobody heard it
-                        gap = None;
-                        let n = usize::try_from(onset - read).unwrap_or(0).min(ring.slots());
-                        if let Ok(c) = ring.read_chunk(n) {
-                            c.commit_all();
-                        }
-                        read += n as u64;
-                        counters.flushed.fetch_add(n as u64, Relaxed);
-                        onset_wait = Some(now);
-                        goal = queue.max(TARGET);
-                        resampler.set_target(goal);
-                        resampler.unprime();
-                    }
-                    onset_done = onset;
-                }
-                let fill = ring.slots();
-                // the producer letting a silence's rest go: the goal follows the fill down as it plays (never a jump,
-                // which would trim the sound still queued before the silence)
-                let draining = counters.draining.load(Relaxed);
-                if goal > TARGET && draining {
-                    let g = goal.min(fill.max(TARGET));
-                    if g != goal {
-                        goal = g;
-                        resampler.set_target(goal);
-                    }
-                }
-                // a held cushion's fill out of its band: the machine fell behind, or is catching up (a pacing debt
-                // paid back)
-                let (low, high) = STEADY_BAND_PCT;
-                if goal > TARGET
-                    && resampler.primed()
-                    && !draining
-                    && (fill * 100 < goal * low as usize || fill * 100 > goal * high as usize)
-                {
-                    counters.unsteady(now);
-                }
-                let excess = resync_excess(fill, goal, resampler.primed());
-                if excess > 0
-                    && let Ok(c) = ring.read_chunk(excess)
-                {
-                    c.commit_all();
-                    read += excess as u64;
-                    counters.trims.fetch_add(1, Relaxed);
-                    counters.trimmed.fetch_add(excess as u64, Relaxed);
-                    counters.gap(now, excess as u64 * 1_000_000 / u64::from(PCM_RATE), AudioGap::TRIM);
-                    counters.unsteady(now);
-                }
-                let fill = ring.slots();
-                let was_primed = resampler.primed();
-                let before = ring.slots();
-                let done = resampler.render(out, fill, || ring.pop().ok());
-                read += (before - ring.slots()) as u64;
-                if done.underrun {
-                    // the cushion spent: primed again at the target, no gap longer than without a queue
-                    goal = TARGET;
-                    resampler.set_target(goal);
-                    counters.unsteady(now);
-                    counters.underrun_events.fetch_add(1, Relaxed);
-                    counters.underrun_samples.fetch_add(done.missing as u64, Relaxed);
-                    let missing = done.missing as u64;
-                    let start =
-                        now + Duration::from_micros((frames as u64).saturating_sub(missing) * 1_000_000 / out_rate);
-                    let g = gap.get_or_insert((start, 0));
-                    g.1 += missing;
-                } else if !was_primed
-                    && resampler.primed()
-                    && let Some(at) = onset_wait.take()
-                {
-                    counters.gap(
-                        at,
-                        u64::try_from(now.duration_since(at).as_micros()).unwrap_or(0),
-                        AudioGap::QUEUE_WAIT,
-                    );
-                } else if !was_primed && let Some((at, frames_silent)) = gap.as_mut() {
-                    if resampler.primed() {
-                        counters.gap(*at, *frames_silent * 1_000_000 / out_rate, AudioGap::RAN_DRY);
-                        gap = None;
-                    } else {
-                        *frames_silent += frames as u64;
-                    }
-                }
-                // the producer's drain sees whether a queued sound's cushion is held
-                counters.held.store(goal > TARGET, Relaxed);
-                let steer = resampler.steer_ppm();
-                if resampler.primed() {
-                    counters
-                        .fill_low
-                        .fetch_min(u32::try_from(ring.slots()).unwrap_or(u32::MAX), Relaxed);
-                    counters.steer_min_ppm.fetch_min(steer, Relaxed);
-                    counters.steer_max_ppm.fetch_max(steer, Relaxed);
-                }
-                counters.fill.store(u32::try_from(fill).unwrap_or(u32::MAX), Relaxed);
-                counters.steer_ppm.store(steer, Relaxed);
-                counters.read.store(read, Relaxed);
-                counters.onset_done.store(onset_done, Relaxed);
-                write(data, channels, out);
+                fill(&mut mono[..frames], Instant::now());
+                write(data, channels, &mono[..frames]);
             },
-            move |err| {
-                errors.errors.fetch_add(1, Relaxed);
-                let kind = err.kind();
-                if matches!(
-                    kind,
-                    cpal::ErrorKind::StreamInvalidated
-                        | cpal::ErrorKind::DeviceChanged
-                        | cpal::ErrorKind::DeviceNotAvailable
-                ) {
-                    errors.invalid.store(true, Relaxed);
-                }
-                *errors.last_error.lock().unwrap_or_else(PoisonError::into_inner) = format!("{kind:?}: {err}");
-            },
+            move |err| errors.reported(number, err.kind(), &err.to_string()),
             None,
         )
         .map_err(|e| format!("cannot build the output stream: {e}"))
+}
+
+/// What stream `number`'s callback does, a buffer of one channel at the device's `rate` at a time and when: the ring
+/// pulled through a resampler of its own.
+fn filler(
+    number: u32,
+    rate: u32,
+    consumer: Arc<Mutex<rtrb::Consumer<i16>>>,
+    counters: Arc<AudioShared>,
+) -> impl FnMut(&mut [f32], Instant) + Send + 'static {
+    let mut resampler = Steered::new(PCM_RATE, rate, TARGET);
+    let mut last: Option<Instant> = None;
+    // a run dry not yet over: its first silent sample and its output frames of silence so far
+    let mut gap: Option<(Instant, u64)> = None;
+    let out_rate = u64::from(rate.max(1));
+    // the queue's goal: the fill the ring primes to and steers toward (the target, or a queue's), and a queued onset
+    // not playing yet (its wait logged, kind 13)
+    let mut goal = TARGET;
+    let mut onset_wait: Option<Instant> = None;
+    // the last key this callback acted on (`AudioShared::key_at_us`'s)
+    let mut key_seen = 0u64;
+    move |out: &mut [f32], now: Instant| {
+        if counters.stream.load(Relaxed) != number {
+            // given up, and another in use
+            out.fill(0.0);
+            return;
+        }
+        // the output stood still since its last callback, as one slow to start does after its first
+        let mut stood = false;
+        if let Some(prev) = last {
+            let between = now.duration_since(prev);
+            stood = between > STOOD;
+            let us = u32::try_from(between.as_micros()).unwrap_or(u32::MAX);
+            counters.gap_max_us.fetch_max(us, Relaxed);
+            // the callbacks themselves stopped long enough to be heard while sound played
+            if us > 50_000 && resampler.primed() {
+                counters.gap(prev, u64::from(us), AudioGap::STALLED);
+                counters.unsteady(now);
+            }
+        }
+        last = Some(now);
+        counters.callbacks.fetch_add(1, Relaxed);
+        // the ring is shared with a rebuilt stream only while this one is being dropped: never wait for it
+        let Ok(mut ring) = consumer.try_lock() else {
+            out.fill(0.0);
+            return;
+        };
+        // what the callbacks have read so far and the onset they last acted on (a rebuilt stream's go on)
+        let mut read = counters.read.load(Relaxed);
+        let mut onset_done = counters.onset_done.load(Relaxed);
+        if counters.flush.swap(false, Relaxed) {
+            if let Some((at, frames)) = gap.take() {
+                counters.gap(at, frames * 1_000_000 / out_rate, AudioGap::RAN_DRY);
+            }
+            let n = ring.slots();
+            if let Ok(c) = ring.read_chunk(n) {
+                c.commit_all();
+            }
+            read += n as u64;
+            goal = TARGET;
+            resampler.set_target(goal);
+            counters.flushed.fetch_add(n as u64, Relaxed);
+            resampler.unprime();
+            counters.unsteady(now);
+            // adaptive: in step again after a pause or a restore, until a slowdown arms the queue
+            if counters.adaptive.load(Relaxed) {
+                counters.calm.store(true, Relaxed);
+            }
+        }
+
+        if counters.paused.load(Relaxed) {
+            counters.read.store(read, Relaxed);
+            if let Some((at, frames)) = gap.take() {
+                counters.gap(at, frames * 1_000_000 / out_rate, AudioGap::RAN_DRY);
+            }
+            out.fill(0.0);
+            resampler.unprime();
+            return;
+        }
+        // a key while a queued sound is held: the queue drops back to the target, so the key's own sound, or
+        // the sound it stops (a melody, a ring), is heard at once; the skip is logged as a trim
+        let key = counters.key_at_us.load(Relaxed);
+        if key != key_seen {
+            key_seen = key;
+            if goal > TARGET {
+                let (n, keep) = key_cut(ring.slots(), goal, counters.floor.load(Relaxed) as usize);
+                if n > 0
+                    && let Ok(c) = ring.read_chunk(n)
+                {
+                    c.commit_all();
+                    read += n as u64;
+                    counters.trims.fetch_add(1, Relaxed);
+                    counters.trimmed.fetch_add(n as u64, Relaxed);
+                    counters.gap(now, n as u64 * 1_000_000 / u64::from(PCM_RATE), AudioGap::TRIM);
+                }
+                goal = keep;
+                resampler.set_target(goal);
+            }
+        }
+        // an onset: the silence queued before it is dropped, and play resumes once the queue's samples are
+        // queued (none while a queue is held: its cushion is there already)
+        let onset = counters.onset_at.load(Relaxed);
+        let queue = counters.queue.load(Relaxed) as usize;
+        if onset > onset_done {
+            if queue > 0 && goal == TARGET && onset > read {
+                // a run dry still open was silence (nothing loud for 300 ms): nobody heard it
+                gap = None;
+                let n = usize::try_from(onset - read).unwrap_or(0).min(ring.slots());
+                if let Ok(c) = ring.read_chunk(n) {
+                    c.commit_all();
+                }
+                read += n as u64;
+                counters.flushed.fetch_add(n as u64, Relaxed);
+                onset_wait = Some(now);
+                goal = queue.max(TARGET);
+                resampler.set_target(goal);
+                resampler.unprime();
+            }
+            onset_done = onset;
+        }
+        // sound that waited for an output standing still, past the goal, is late (the web worklet's rule after a gap in
+        // rendering); while it played, the resync below judges it
+        let late = ring.slots().saturating_sub(goal);
+        if stood
+            && !resampler.primed()
+            && late > 0
+            && let Ok(c) = ring.read_chunk(late)
+        {
+            c.commit_all();
+            read += late as u64;
+            counters.flushed.fetch_add(late as u64, Relaxed);
+        }
+        let fill = ring.slots();
+        // the producer letting a silence's rest go: the goal follows the fill down as it plays (never a jump,
+        // which would trim the sound still queued before the silence)
+        let draining = counters.draining.load(Relaxed);
+        if goal > TARGET && draining {
+            let g = goal.min(fill.max(TARGET));
+            if g != goal {
+                goal = g;
+                resampler.set_target(goal);
+            }
+        }
+        // a held cushion's fill out of its band: the machine fell behind, or is catching up (a pacing debt
+        // paid back)
+        let (low, high) = STEADY_BAND_PCT;
+        if goal > TARGET
+            && resampler.primed()
+            && !draining
+            && (fill * 100 < goal * low as usize || fill * 100 > goal * high as usize)
+        {
+            counters.unsteady(now);
+        }
+        let excess = resync_excess(fill, goal, resampler.primed());
+        if excess > 0
+            && let Ok(c) = ring.read_chunk(excess)
+        {
+            c.commit_all();
+            read += excess as u64;
+            counters.trims.fetch_add(1, Relaxed);
+            counters.trimmed.fetch_add(excess as u64, Relaxed);
+            counters.gap(now, excess as u64 * 1_000_000 / u64::from(PCM_RATE), AudioGap::TRIM);
+            counters.unsteady(now);
+        }
+        let fill = ring.slots();
+        let was_primed = resampler.primed();
+        let before = ring.slots();
+        let done = resampler.render(out, fill, || ring.pop().ok());
+        read += (before - ring.slots()) as u64;
+        if done.underrun {
+            // the cushion spent: primed again at the target, no gap longer than without a queue
+            goal = TARGET;
+            resampler.set_target(goal);
+            counters.unsteady(now);
+            counters.underrun_events.fetch_add(1, Relaxed);
+            counters.underrun_samples.fetch_add(done.missing as u64, Relaxed);
+            let missing = done.missing as u64;
+            let start = now + Duration::from_micros((out.len() as u64).saturating_sub(missing) * 1_000_000 / out_rate);
+            let g = gap.get_or_insert((start, 0));
+            g.1 += missing;
+        } else if !was_primed
+            && resampler.primed()
+            && let Some(at) = onset_wait.take()
+        {
+            counters.gap(
+                at,
+                u64::try_from(now.duration_since(at).as_micros()).unwrap_or(0),
+                AudioGap::QUEUE_WAIT,
+            );
+        } else if !was_primed && let Some((at, frames_silent)) = gap.as_mut() {
+            if resampler.primed() {
+                counters.gap(*at, *frames_silent * 1_000_000 / out_rate, AudioGap::RAN_DRY);
+                gap = None;
+            } else {
+                *frames_silent += out.len() as u64;
+            }
+        }
+        // the producer's drain sees whether a queued sound's cushion is held
+        counters.held.store(goal > TARGET, Relaxed);
+        let steer = resampler.steer_ppm();
+        if resampler.primed() {
+            counters
+                .fill_low
+                .fetch_min(u32::try_from(ring.slots()).unwrap_or(u32::MAX), Relaxed);
+            counters.steer_min_ppm.fetch_min(steer, Relaxed);
+            counters.steer_max_ppm.fetch_max(steer, Relaxed);
+        }
+        counters.fill.store(u32::try_from(fill).unwrap_or(u32::MAX), Relaxed);
+        counters.steer_ppm.store(steer, Relaxed);
+        counters.read.store(read, Relaxed);
+        counters.onset_done.store(onset_done, Relaxed);
+    }
 }
 
 /// A key while a queued sound's cushion is held (`goal` past the target, `fill` queued): the samples it drops and the
@@ -681,6 +688,189 @@ mod tests {
             assert_eq!(shared.written.load(Relaxed), quiet as u64 + 1);
             let position = if queued { quiet as u64 } else { 0 };
             assert_eq!(shared.onset_at.load(Relaxed), position, "late key sound at {quiet}");
+        }
+    }
+
+    /// A stream's callback: what it fills, and when it is called.
+    type Callback = Box<dyn FnMut(&mut [f32], Instant)>;
+
+    /// A phone that makes sound without a pause and what an output does with it, 10 ms at a time on the test's own clock,
+    /// through the ring and the callback.
+    struct Rig {
+        sink: AudioSink,
+        consumer: Arc<Mutex<rtrb::Consumer<i16>>>,
+        /// The stream open now: its callback and the frames of 10 ms.
+        stream: Option<(Callback, Vec<f32>)>,
+        now: Instant,
+    }
+    impl Rig {
+        /// The queue before sound plays, milliseconds, and whether only a slowdown arms it. The phone is quiet at first.
+        fn new(queue_ms: u32, adaptive: bool) -> Rig {
+            let (producer, consumer) = rtrb::RingBuffer::<i16>::new(RING_LEN);
+            let shared = Arc::new(AudioShared::default());
+            shared.queue.store(queue_ms * PCM_RATE / 1_000, Relaxed);
+            shared.adaptive.store(adaptive, Relaxed);
+            shared.calm.store(adaptive, Relaxed);
+            let now = shared.origin;
+            let mut sink = AudioSink {
+                producer,
+                shared,
+                kept: Vec::new(),
+                key_left: 0,
+            };
+            sink.push(&[0; 6_400]);
+            Rig {
+                sink,
+                consumer: Arc::new(Mutex::new(consumer)),
+                stream: None,
+                now,
+            }
+        }
+        /// Another stream in use, as [`crate::native::output`] opens one.
+        fn open(&mut self, rate: u32) {
+            let shared = self.sink.shared();
+            let number = shared.stream.fetch_add(1, Relaxed) + 1;
+            shared.flush.store(true, Relaxed);
+            let fill = filler(number, rate, Arc::clone(&self.consumer), Arc::clone(shared));
+            self.stream = Some((Box::new(fill), vec![0.0; rate as usize / 100]));
+        }
+        /// 10 ms of the phone's sound at this level, which the output takes or not: the loudest it plays.
+        fn step(&mut self, level: i16, takes: bool) -> f32 {
+            self.now += Duration::from_millis(10);
+            self.sink.push(&[level; 160]);
+            match self.stream.as_mut() {
+                Some((fill, out)) if takes => {
+                    fill(out, self.now);
+                    out.iter().copied().fold(0.0, f32::max)
+                }
+                _ => 0.0,
+            }
+        }
+        /// `ms` of the phone's sound.
+        fn pass(&mut self, ms: u32, takes: bool) {
+            for _ in 0..ms / 10 {
+                self.step(8_000, takes);
+            }
+        }
+        /// How long after the phone makes a sound it is heard, milliseconds.
+        fn delay(&mut self) -> u32 {
+            for n in 1..500 {
+                if self.step(16_000, true) > 0.4 {
+                    self.pass(6_000, true);
+                    return n * 10;
+                }
+            }
+            panic!("not heard within 5 s");
+        }
+    }
+
+    /// The rates a stream opens at, the one after it at another.
+    const RATES: [(u32, u32); 2] = [(48_000, 44_100), (44_100, 48_000)];
+
+    /// An output that starts late, at once or after a first buffer, takes the sound up at its usual delay and keeps it:
+    /// what waited is dropped, whether it fits in the ring or not.
+    #[test]
+    fn a_late_output_leaves_no_delay_behind() {
+        for (rate, _) in RATES {
+            for (queue_ms, adaptive) in [(0, false), (1_500, true)] {
+                for late in [0, 1_000, 1_700, 8_000] {
+                    for first_buffer in [0, 10] {
+                        let mut r = Rig::new(queue_ms, adaptive);
+                        r.open(rate);
+                        r.pass(first_buffer, true);
+                        r.pass(late, false);
+                        r.pass(200, true);
+                        for when in ["at the start", "six seconds later"] {
+                            let ms = r.delay();
+                            assert!(
+                                ms <= 70,
+                                "{ms} ms {when}: {late} late, {first_buffer} first, queue {queue_ms}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// The same for a stream opened after one that stopped, or after a time without any device.
+    #[test]
+    fn a_reopened_output_leaves_no_delay_behind() {
+        for (rate, next) in RATES {
+            for (queue_ms, adaptive) in [(0, false), (1_500, true)] {
+                for (without, late) in [(0, 0), (1_000, 0), (1_000, 1_700), (20_000, 0), (20_000, 1_700)] {
+                    let mut r = Rig::new(queue_ms, adaptive);
+                    r.open(rate);
+                    r.pass(3_000, true);
+                    r.pass(without, false);
+                    r.open(next);
+                    r.pass(late, false);
+                    r.pass(200, true);
+                    for when in ["at the start", "six seconds later"] {
+                        let ms = r.delay();
+                        assert!(
+                            ms <= 70,
+                            "{ms} ms {when}: {without} without, {late} late, queue {queue_ms}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    /// A queue the person set is the usual delay of a sound that waits for it; an output that stands still after its first
+    /// buffer adds nothing to it.
+    #[test]
+    fn a_late_output_adds_nothing_to_a_queue() {
+        for late in [0, 1_000, 1_700, 2_900, 8_000] {
+            let mut r = Rig::new(1_500, false);
+            r.open(48_000);
+            r.pass(10, true);
+            for _ in 0..40 {
+                r.step(0, false);
+            }
+            r.pass(late, false);
+            r.pass(3_000, true);
+            let ms = r.delay();
+            assert!((1_480..=1_530).contains(&ms), "{ms} ms: {late} late");
+        }
+    }
+
+    /// Every kind of error the library has asks for another stream, but the two a stream goes on from; one from a stream
+    /// given up says nothing about the one in use.
+    #[test]
+    fn an_error_of_any_kind_asks_for_another_stream() {
+        use cpal::ErrorKind as K;
+        for kind in [
+            K::DeviceBusy,
+            K::DeviceChanged,
+            K::DeviceNotAvailable,
+            K::HostUnavailable,
+            K::InvalidInput,
+            K::PermissionDenied,
+            K::RealtimeDenied,
+            K::ResourceExhausted,
+            K::StreamInvalidated,
+            K::UnsupportedConfig,
+            K::UnsupportedOperation,
+            K::Xrun,
+            K::BackendError,
+            K::Other,
+        ] {
+            let s = AudioShared::default();
+            s.stream.store(3, Relaxed);
+            s.reported(2, kind, "gone");
+            assert!(
+                !s.invalid.load(Relaxed) && s.last_error.lock().unwrap().is_empty(),
+                "{kind:?} of an older stream"
+            );
+            s.reported(3, kind, "gone");
+            assert_eq!(
+                s.invalid.load(Relaxed),
+                !matches!(kind, K::Xrun | K::RealtimeDenied),
+                "{kind:?}"
+            );
+            assert_eq!(*s.last_error.lock().unwrap(), format!("{kind:?}: gone"));
         }
     }
 

@@ -166,6 +166,23 @@ describe("the toasts", () => {
     expect(await screen.findByText("Click for sound")).toBeTruthy();
   });
 
+  it("say the computer has no sound output where no bar says it, once, gone when one is back", async () => {
+    const none = "No sound output on this computer";
+    const output = (h: Awaited<ReturnType<typeof phone>>, no_sound: string) => {
+      act(() => {
+        h.store.setState((s) => ({ phone: s.phone && { ...s.phone, status: { ...s.phone.status, no_sound } } }));
+      });
+    };
+    screenOf(390, true);
+    const h = await phone();
+    output(h, "no default output device");
+    expect(await screen.findByText(none)).toBeTruthy();
+    output(h, "");
+    await waitFor(() => {
+      expect(screen.queryByText(none)).toBeNull();
+    });
+  });
+
   it("leave the held sound to the hint where the bar shows it", async () => {
     for (const [width, touch] of [
       [852, true],

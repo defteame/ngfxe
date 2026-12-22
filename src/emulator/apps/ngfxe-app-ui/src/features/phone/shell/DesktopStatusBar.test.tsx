@@ -218,6 +218,20 @@ describe("the status bar", () => {
     expect(words(tip)).toBe(words(must(screen.getByRole("contentinfo").querySelector("[data-hint]"))));
   });
 
+  it("says in the hint that the computer has no sound output, for as long as it has none", async () => {
+    const h = await phone();
+    const output = (no_sound: string) => {
+      act(() => {
+        h.store.setState((s) => ({ phone: s.phone && { ...s.phone, status: { ...s.phone.status, no_sound } } }));
+      });
+    };
+    const hint = must(screen.getByRole("contentinfo").querySelector<HTMLElement>("[data-hint]"));
+    output("no default output device");
+    expect(hint).toHaveTextContent(/^No sound output on this computer$/);
+    output("");
+    expect(hint).not.toHaveTextContent(/sound output/);
+  });
+
   it("cuts a notice short in the hint, never widening it", async () => {
     const h = await phone();
     act(() => {
@@ -505,10 +519,11 @@ describe("the status bar's items and their states", () => {
     expect(must(sound.querySelector("svg")).getAttribute("class")).toContain("lucide-volume-2");
     expect(must(sound.querySelector("[data-slot-of]"))).toHaveAttribute("data-slot-of", "4000 Hz");
     expect(sound).toHaveAccessibleName("Sound: tone 1318 Hz");
-    // struck out only where it is not heard: the phone's option off (opens Configuration), or the browser holding the
-    // page's sound back until the person acts on the page (how to hear it said)
+    // struck out only where it is not heard: the phone's option off (opens Configuration), the computer without a sound
+    // output, or the browser holding the page's sound back until the person acts on the page (how to hear it said)
     for (const [out, words, said] of [
       ["off", "Off", "Sound: off"],
+      ["none", "None", "Sound: no sound output on this computer"],
       ["held", "Held", "Sound held: click to hear it"],
     ] as const) {
       const bar = await items({ sound: true, sound_hz: 1318 }, "hle", 1440, out);

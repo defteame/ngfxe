@@ -313,7 +313,8 @@ pub struct Phone<E: Opens> {
     kept: Kept,
     /// The frames handed on: the last made, whether it is held, the picture last shown.
     frame: FrameOut,
-    last_status: PhoneStatus,
+    /// The status as last made (boxed like the counters).
+    last_status: Box<PhoneStatus>,
     last_status_at: u64,
     /// The lights' envelope over the window since the last report (`lights`).
     lights: lights::Envelope,
@@ -358,6 +359,8 @@ pub struct Phone<E: Opens> {
     beside: crate::kept::Beside,
     /// The reader of the phone's files, while they are open (`files`).
     files: Option<files::Watch>,
+    /// Why the host has no sound output now, empty while it has one ([`Phone::sound_unheard`]).
+    no_sound: String,
 }
 
 /// A phone this young is still starting, microseconds of its own time.
@@ -477,7 +480,7 @@ impl<E: Opens> Phone<E> {
                 as_kept,
             ),
             frame: FrameOut::default(),
-            last_status: PhoneStatus::default(),
+            last_status: Box::default(),
             last_status_at: 0,
             lights: lights::Envelope::new(&s.lights(), s.steps()),
             last_stats_at: 0,
@@ -508,6 +511,7 @@ impl<E: Opens> Phone<E> {
             offers,
             beside: crate::kept::Beside::new(&s, as_kept, card),
             files: None,
+            no_sound: String::new(),
             s,
         };
         p.s.keep_live_inputs(p.live.media_kept());
@@ -560,6 +564,22 @@ impl<E: Opens> Phone<E> {
     /// A gap the host's sound output heard (the census), for the next reports.
     pub fn audio_gap(&mut self, g: AudioGap) {
         self.tl.gap(g);
+    }
+
+    /// Why the host's sound output is none (empty: it is there): the status's `no_sound`, and a line of the phone's log
+    /// when it goes and when it is back.
+    pub fn sound_unheard<H: Host>(&mut self, h: &mut H, why: &str) {
+        if self.no_sound == why {
+            return;
+        }
+        let line = if why.is_empty() {
+            "SOUND     the computer's sound output is back".to_owned()
+        } else {
+            format!("SOUND     no sound output on this computer: {why}")
+        };
+        why.clone_into(&mut self.no_sound);
+        self.log(h, vec![line]);
+        self.publish_status(h, true);
     }
 
     /// The session (tests, the probe of a running phone).
@@ -1363,6 +1383,7 @@ impl<E: Opens> Phone<E> {
         self.live.say(&mut st);
         // the state not kept, while it is not: the bar's mark
         self.kept.why_not_kept().clone_into(&mut st.not_kept);
+        self.no_sound.clone_into(&mut st.no_sound);
         // the phone's use of its camera and microphone, where the page asks for them on demand
         let live = self.s.live_status();
         if let Some(u) = self.uses.as_mut() {
@@ -1379,7 +1400,7 @@ impl<E: Opens> Phone<E> {
         shown.guest_ms = self.last_status.guest_ms;
         shown.steps = self.last_status.steps;
         shown.speed_pct = self.last_status.speed_pct;
-        let changed = shown != self.last_status;
+        let changed = shown != *self.last_status;
         let now = h.wall_us();
         let due = now.saturating_sub(self.last_status_at) >= STATUS_EVERY_US;
         if force || changed || due {
@@ -1388,7 +1409,7 @@ impl<E: Opens> Phone<E> {
             self.stats.parts.status_posts += 1;
             self.last_status_at = now;
         }
-        self.last_status = st;
+        *self.last_status = st;
         self.publish_preview(h, now);
     }
 
