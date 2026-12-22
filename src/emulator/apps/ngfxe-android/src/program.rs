@@ -1,0 +1,239 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The process's core: one at a time, for the page that asked for it.
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use ngfxe_app_driver::native::{BLOB_TAG, HostKind, ImageDefaults, NativeCore, Options, Outlet, Roots, Trust};
+
+use crate::Pictures;
+
+/// How often a running phone's moment is kept: Android ends a program in sight without a word when its web view is
+/// updated, and this much of a phone's time is lost then at most.
+const MOMENT_EVERY: Duration = Duration::from_secs(30);
+
+/// How long the core of a page that is gone has for its phone's state and moment before the next one starts.
+const LEAVE: Duration = Duration::from_millis(1500);
+
+/// The longest event that goes to the page as text, bytes: a longer one goes as bytes, which this way carries faster.
+const TEXT_MAX: usize = 32 << 10;
+
+/// The app's shell, as the core's threads speak to it. Every word names its page: the shell drops an earlier one's.
+pub trait Shell: Send + Sync + 'static {
+    /// An event's envelope, as text.
+    fn event(&self, page: i32, envelope: &str);
+    /// A message of bytes: an event with its file beside, or a long event's envelope.
+    fn bytes(&self, page: i32, message: &[u8]);
+    /// A picture waits to be taken ([`Program::picture`]).
+    fn picture(&self, page: i32);
+}
+
+/// What a core starts with.
+#[derive(Clone, Debug)]
+pub struct Start {
+    /// The app's own folder: the phones, the settings and the die caches.
+    pub files: PathBuf,
+    /// The built-in sounds of this version, unpacked.
+    pub sounds: PathBuf,
+    /// An image listed at the start.
+    pub image: Option<PathBuf>,
+    /// Sound through the device (false: silent).
+    pub sound: bool,
+}
+
+/// The way from one page's core to the shell.
+struct ToPage {
+    page: i32,
+    shell: Arc<dyn Shell>,
+    pictures: Arc<Mutex<Pictures>>,
+}
+
+impl Outlet for ToPage {
+    fn event(&self, envelope: String) {
+        if envelope.len() > TEXT_MAX {
+            self.shell.bytes(self.page, envelope.as_bytes());
+        } else {
+            self.shell.event(self.page, &envelope);
+        }
+    }
+
+    fn frame(&self, message: Vec<u8>) {
+        if message.first() == Some(&BLOB_TAG) {
+            self.shell.bytes(self.page, &message);
+        } else if held(&self.pictures).put(message) {
+            self.shell.picture(self.page);
+        }
+    }
+}
+
+/// The core of one page.
+struct Running {
+    page: i32,
+    core: NativeCore,
+    pictures: Arc<Mutex<Pictures>>,
+}
+
+impl Running {
+    /// Ends it, its phone's state and moment kept for the next.
+    fn end(self) {
+        let _ = self.core.leave(LEAVE);
+        self.core.stop();
+    }
+}
+
+#[derive(Default)]
+struct Now {
+    running: Option<Running>,
+    /// The app is out of sight.
+    away: bool,
+}
+
+/// The program: its core, and whether the app is in sight.
+pub struct Program {
+    shell: Arc<dyn Shell>,
+    /// Held while a core ends and the next one starts, so that never two have the phones' folder.
+    starting: Mutex<()>,
+    now: Mutex<Now>,
+    /// What HTTPS is trusted by; the system's store until the shell says (it finds none on Android).
+    trust: Mutex<Trust>,
+}
+
+fn held<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The parts of `packed`, each after its length; none where the last is cut short.
+fn unpacked(mut packed: &[u8]) -> Option<Vec<Vec<u8>>> {
+    let mut parts = Vec::new();
+    while !packed.is_empty() {
+        let (len, rest) = packed.split_first_chunk::<4>()?;
+        let (part, rest) = rest.split_at_checked(usize::try_from(u32::from_be_bytes(*len)).ok()?)?;
+        parts.push(part.to_vec());
+        packed = rest;
+    }
+    Some(parts)
+}
+
+impl Program {
+    /// No core yet.
+    #[must_use]
+    pub fn new(shell: Arc<dyn Shell>) -> Program {
+        Program {
+            shell,
+            starting: Mutex::new(()),
+            now: Mutex::new(Now::default()),
+            trust: Mutex::new(Trust::System),
+        }
+    }
+
+    /// The certificates the cores started from now on trust servers by: each one's length in four bytes, the highest
+    /// first, then the certificate (DER). Or why there are none.
+    pub fn trust(&self, packed: Result<&[u8], &str>) {
+        let list = packed
+            .map_err(str::to_owned)
+            .and_then(|p| unpacked(p).map(Arc::new).ok_or_else(|| "a list cut short".to_owned()));
+        *held(&self.trust) = Trust::Given(list);
+    }
+
+    /// Starts a core for `page`, after the earlier page's has ended with its phone's state and moment kept. It takes as
+    /// long as that does: not for the app's main thread.
+    ///
+    /// # Errors
+    /// The core did not start, and why ([`NativeCore::start`]).
+    pub fn start(&self, page: i32, start: &Start) -> Result<(), String> {
+        let _one = held(&self.starting);
+        let earlier = held(&self.now).running.take();
+        if let Some(r) = earlier {
+            r.end();
+        }
+        let pictures = Arc::new(Mutex::new(Pictures::default()));
+        let to_page = ToPage {
+            page,
+            shell: Arc::clone(&self.shell),
+            pictures: Arc::clone(&pictures),
+        };
+        let options = Options {
+            host: HostKind::ANDROID,
+            images: ImageDefaults::ngfxe(),
+            image: start.image.clone(),
+            sounds: Some(start.sounds.clone()),
+            resume: Some(MOMENT_EVERY),
+            trust: held(&self.trust).clone(),
+            ..Options::new(Roots::under(&start.files), start.sound)
+        };
+        let core = NativeCore::start(options, Arc::new(to_page))?;
+        let mut now = held(&self.now);
+        if now.away {
+            // the app went out of sight meanwhile
+            let _ = core.leave(LEAVE);
+        }
+        now.running = Some(Running { page, core, pictures });
+        Ok(())
+    }
+
+    /// `page`'s core, while it is the one that runs.
+    fn of<T>(&self, page: i32, f: impl FnOnce(&Running) -> T) -> Option<T> {
+        held(&self.now).running.as_ref().filter(|r| r.page == page).map(f)
+    }
+
+    /// An envelope of `page`'s, to its core. One of an earlier page is dropped.
+    pub fn post(&self, page: i32, envelope: String) {
+        self.of(page, |r| r.core.post(envelope));
+    }
+
+    /// The newest picture for `page`, where the one before is drawn.
+    pub fn picture(&self, page: i32) -> Option<Vec<u8>> {
+        self.of(page, |r| held(&r.pictures).take())?
+    }
+
+    /// `page` drew the picture it was given (or, `late`, has not said so for long): the next one, if it waits.
+    pub fn drawn(&self, page: i32, late: bool) -> Option<Vec<u8>> {
+        self.of(page, |r| {
+            let mut p = held(&r.pictures);
+            if late { p.unanswered() } else { p.drawn() }
+        })?
+    }
+
+    /// The app goes out of sight: `true` once the phone's state and moment are kept, `false` where that takes longer
+    /// than `limit` (it goes on).
+    pub fn leave(&self, limit: Duration) -> bool {
+        let mut now = held(&self.now);
+        now.away = true;
+        now.running.as_ref().is_none_or(|r| r.core.leave(limit))
+    }
+
+    /// The app is in sight again.
+    pub fn back(&self) {
+        let mut now = held(&self.now);
+        now.away = false;
+        if let Some(r) = &now.running {
+            r.core.back();
+        }
+    }
+
+    /// Ends the core, if one runs.
+    pub fn stop(&self) {
+        let _one = held(&self.starting);
+        let earlier = held(&self.now).running.take();
+        if let Some(r) = earlier {
+            r.end();
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::unpacked;
+
+    #[test]
+    fn a_packed_list_comes_apart_and_a_cut_one_is_none() {
+        let two = [0, 0, 0, 3, 7, 8, 9, 0, 0, 0, 1, 5];
+        assert_eq!(unpacked(&two), Some(vec![vec![7, 8, 9], vec![5]]));
+        assert_eq!(unpacked(&[]), Some(Vec::new()));
+        for cut in [1, 5, 8, 11] {
+            assert_eq!(unpacked(&two[..cut]), None, "cut at {cut}");
+        }
+    }
+}

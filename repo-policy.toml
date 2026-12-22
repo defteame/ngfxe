@@ -445,6 +445,7 @@ files = [
 [crates] # package = [layer, class]
 ngfxe-app-factory = ["app-lib", "std-h"]
 ngfxe-app-files = ["app-lib", "std-h"]
+ngfxe-android = ["apps", "app"]
 ngfxe-app-driver = ["app-lib", "app"]
 ngfxe-app-model = ["app-lib", "std-h"]
 ngfxe-app-proto = ["app-lib", "std-h"]
@@ -786,6 +787,7 @@ allow = [ # modules allowed `unsafe` with a reason each (`docs/decisions.md#unsa
   "src/shared/libs/host/ngfxe-host/src/local.rs",                # the local time (GetLocalTime, TzSpecificLocalTimeToSystemTime; localtime_r, mktime) and a helper process's job object (its memory, its end with its starter)
   "src/shared/libs/host/ngfxe-host/src/placement/os.rs",         # thread placement: CPU sets, affinity, ideal processor, priority or QoS class, of this thread or another by its duplicated handle
   "src/emulator/libs/host/ngfxe-hostlink/src/bind.rs",           # the PC tools' ports asked for exclusively (setsockopt SO_EXCLUSIVEADDRUSE)
+  "src/emulator/apps/ngfxe-android/src/java.rs",                 # the app's Java class: the methods exported to it and registered with the machine (JNI, by `jni`'s macro), the app's context kept for cpal
   "src/emulator/apps/ngfxe-desktop/src/monitor.rs",              # the monitor's raw DPI for the phone's real size (MonitorFromWindow, GetDpiForMonitor)
   "src/emulator/apps/ngfxe-desktop/src/foreground.rs",           # test-host only: the program and title of the window that took the focus (GetForegroundWindow, GetWindowThreadProcessId, OpenProcess, QueryFullProcessImageNameW, GetWindowTextW)
   "src/emulator/apps/ngfxe-desktop/src/one_copy/window.rs",      # the open copy's window, for a second start: marked by its data folder (SetPropW), found (FindWindowExW, GetPropW), asked for an answer (SendMessageTimeoutW), restored and brought to the front (IsIconic, ShowWindowAsync, GetLastActivePopup, SetForegroundWindow)
@@ -1533,7 +1535,7 @@ allow = []
 
 [wasm]
 # The wasm rule: every package builds for wasm32-unknown-unknown except these native-only ones
-native_only = ["xtask", "ngfxe-desktop", "ngfxe-tests", "ngfxe-testkit", "ngfxe-trial-builds", "ngfxe-parity", "ngfxe-cli", "ngfxe-fw-cli", "ngfxe-args", "ngfxe-fuzz", "ngfxe-xlat-native", "ngfxe-lab", "ngfxe-c55x-radare", "ngfxe-metrics", "ngfxe-scenarios", "ngfxe-gateway", "ngfxe-sounds-tool", "ngfxe-update", "ngfxe-http", "ngfxe-fw-host"]
+native_only = ["xtask", "ngfxe-desktop", "ngfxe-android", "ngfxe-tests", "ngfxe-testkit", "ngfxe-trial-builds", "ngfxe-parity", "ngfxe-cli", "ngfxe-fw-cli", "ngfxe-args", "ngfxe-fuzz", "ngfxe-xlat-native", "ngfxe-lab", "ngfxe-c55x-radare", "ngfxe-metrics", "ngfxe-scenarios", "ngfxe-gateway", "ngfxe-sounds-tool", "ngfxe-update", "ngfxe-http", "ngfxe-fw-host"]
 
 [npm]
 # The licences npm packages may carry, and exceptions by package glob, for package-lock.json and deploy/workers/'s lock.

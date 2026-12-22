@@ -16,6 +16,7 @@ The emulator is a library and the apps are its clients. Every program that runs 
 | `ngfxe` | `src/emulator/apps/ngfxe-cli` | the emulator's command line |
 | the web app | `src/emulator/apps/ngfxe-app-ui` | the one UI: React in the browser, and inside the desktop app |
 | `ngfxe-desktop` | `src/emulator/apps/ngfxe-desktop` | the desktop app: the web app's UI over the core compiled natively |
+| `ngfxe-android` | `src/emulator/apps/ngfxe-android` | the Android app, being built: the web app's UI over the core compiled natively |
 | the web modules | `src/emulator/apps/ngfxe-web-*` | the browser's WebAssembly modules for the factory, the virtual PC, the sounds and a phone's own files |
 | `ngfxe-fw` | `src/firmware-tools/apps/ngfxe-fw-cli` | the firmware tools' command line |
 | `ngfxe-fw-studio` | `src/firmware-tools/apps/ngfxe-fw-studio` | the firmware studio, with its page `src/firmware-tools/apps/ngfxe-fw-studio-ui` |
@@ -26,8 +27,8 @@ The emulator is a library and the apps are its clients. Every program that runs 
 On this page:
 
 - [The command line](#the-command-line)
-- [One UI, two hosts](#one-ui-two-hosts): [the app's crates](#the-apps-crates), [the web app](#the-web-app) and
-  [the desktop app](#the-desktop-app)
+- [One UI, three hosts](#one-ui-three-hosts): [the app's crates](#the-apps-crates), [the web app](#the-web-app),
+  [the desktop app](#the-desktop-app) and [the Android app](#the-android-app)
 - [Phone skins](#phone-skins)
 - [Content install](#content-install)
 - [A phone's files](#a-phones-files)
@@ -45,17 +46,18 @@ On this page:
 [running ngfxe](../guide/running-ngfxe.md#the-command-line), and every command with its exit codes in
 [ngfxe-cli's README](../../src/emulator/apps/ngfxe-cli/README.md).
 
-## One UI, two hosts
+## One UI, three hosts
 
 The web app is the only UI. In the browser it runs over the core compiled to WebAssembly in a dedicated worker. On
-the desktop it runs in the system's web view over the same core compiled natively.
+the desktop and on Android it runs in the system's web view over the same core compiled natively.
 
 ```text
 browser:  page (React) -> @ngfxe/core -> worker -> ngfxe-app-driver (WebAssembly) -> ngfxe-emu-session
 desktop:  page (React) -> @ngfxe/core -> IPC    -> ngfxe-app-driver (native)      -> ngfxe-emu-session
+Android:  page (React) -> @ngfxe/core -> port   -> ngfxe-app-driver (native)      -> ngfxe-emu-session
 ```
 
-A typed protocol is the boundary for both. The core's `ready` event announces what the hosts differ in, as
+A typed protocol is the boundary for all three. The core's `ready` event announces what the hosts differ in, as
 capabilities (`host_audio`, `host_dialogs`, `host_links` …). The page shows what its host can do by these
 capabilities. It asks which host it runs on (`host()`, `inDesktop()`) only for the shell's look, its words and links,
 and whether its core is the host's own (`nativeCore()`) for the core's wiring and two defaults: whether the families
@@ -492,6 +494,47 @@ It takes an update only from a release whose update manifest (`ngfxe-update.json
 `data/` and `portable.txt` are never touched. *Update check* in the *Settings* menu turns the check off.
 
 The gate updates one build of the app to the next this way, over a fake GitHub (`tests/tests/desktop_update.rs`).
+
+### The Android app
+
+`ngfxe-android` is being built. It is a small shell in Java around the system's web view, with the web app's build and
+the core's library in the app. [Its README](../../src/emulator/apps/ngfxe-android/) says what is where.
+
+The page and the core are in two processes: the web view's page has its own, which Android may end at any time (for
+memory, or because the web view itself is updated), and the core is in the app's.
+
+- The core is the process's, one at a time. A page that starts gets a new core, after the last page's has ended with
+  its phone kept; the phone goes on from [the moment it was left in](#the-moment-a-phone-was-left-in). What is said for
+  an earlier page is dropped by the page's number.
+- Out of sight, the phone stands: the window waits for its state and its moment to be on the disk, for at most a second
+  and a half. Android may then end the process whenever it likes. What the page posts meanwhile waits.
+
+#### The page's port
+
+The web view gives the page two objects, to this page's address alone. `ngfxeShell` is on every page of the app and
+says that the page is in it. `ngfxeCore` is there over the native core and carries the protocol (`@ngfxe/host-web`'s
+`android.ts`, the shell's `Bridge`):
+
+| From the page | To the page |
+|---|---|
+| `!start`, once | `!started`, or `!refused` with the reason |
+| `{…`: a message's envelope | `{…`: an event's envelope, as text; one over 32 KB as its UTF-8 bytes |
+| `!painted`, after each picture | `F…` a picture, `B…` a file's bytes: the same bytes as in the desktop's channel |
+
+One picture at a time is on its way. The next one waits in its one place, where a newer one takes over what it changed
+(`Pictures`), and goes once the page has said `!painted`, or after half a second without a word. So a slow page gets
+fewer pictures and never a queue.
+
+#### The page's files
+
+Every request to the page's address is answered from the app's assets, with the hosted site's headers
+(`ngfxe_site_policy::base_headers`). The address is `PageHost.ORIGIN`. No host has it and none may get it, since the
+page's storage hangs on it. Over the native core every other request is refused, and the web view's network is off.
+Over the page's own core the network is the page's, as in a browser. Only the registry is asked by the shell for it,
+since [its server names the hosted sites alone](registry.md) to a browser. Links out open in the person's browser.
+
+The built-in sounds are unpacked into the app's folder once for each installed version, since the core reads files. A
+core without them would run a phone differently, so it does not start.
 
 ## Phone skins
 

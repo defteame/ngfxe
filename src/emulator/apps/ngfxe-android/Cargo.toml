@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: MPL-2.0
+[package]
+name = "ngfxe-android"
+description = "The Android app's library: the core compiled natively, in the process of the app, for the page the app shows"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# The app's shell is Java beside it (docs/architecture/apps.md#the-android-app); `cargo xtask android build` puts both
+# in one file. Native only (repo-policy.toml [wasm]). The library builds on every host: its tests run without Android.
+[lib]
+name = "ngfxe_android"
+crate-type = ["cdylib", "rlib"]
+
+[lints]
+workspace = true
+
+[dependencies]
+ngfxe-app-driver = { workspace = true, features = ["native"] }
+# the shell's class and this library's methods in it; the version cpal brings on Android
+jni = { workspace = true }
+
+# cpal finds the app's context here
+[target.'cfg(target_os = "android")'.dependencies]
+ndk-context = { workspace = true }
+
+[dev-dependencies]
+ngfxe-app-proto = { workspace = true }
+ngfxe-testkit = { workspace = true }
+serde_json = { workspace = true }

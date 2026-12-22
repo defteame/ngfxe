@@ -42,5 +42,5 @@ cargo run --profile desktop -p ngfxe-app-driver --features native --example nati
 `examples/glass_sheet.rs` paints a monochrome display's glass at its sizes and lights on one sheet, to set a display
 part's values by.
 
-Design: [one UI, two hosts](../../../../../docs/architecture/apps.md#one-ui-two-hosts) and
+Design: [one UI, three hosts](../../../../../docs/architecture/apps.md#one-ui-three-hosts) and
 [the desktop app](../../../../../docs/architecture/apps.md#the-desktop-app).

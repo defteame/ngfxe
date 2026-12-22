@@ -4,7 +4,7 @@
 //! The web core runs in the browser's worker (wasm), the desktop's natively; the shell is `ngfxe-app-shell`, the app
 //! without a machine. The modules are listed in the README.
 //!
-//! The web core (`docs/architecture/apps.md#one-ui-two-hosts`) runs the session in one dedicated Web Worker, never on
+//! The web core (`docs/architecture/apps.md#one-ui-three-hosts`) runs the session in one dedicated Web Worker, never on
 //! the page's main thread: it draws the LCD into the canvas the page transferred, posts the sound to the audio
 //! worklet's port the page transferred, keeps the phones in the origin's storage and applies the key map to the page's
 //! raw key codes. The page speaks the typed protocol of [`ngfxe_app_proto::protocol`] through its client `@ngfxe/core`.

@@ -128,9 +128,12 @@ pub(super) fn check_classes(
                     r.fail(format!("{name}: class `pm` but the library is not a proc-macro"));
                 }
             }
+            // a program, or the library a program of another language loads
             "app" => {
-                if !m.target_kinds.iter().any(|k| k == "bin") {
-                    r.fail(format!("{name}: class `app` but it has no binary target"));
+                if !m.target_kinds.iter().any(|k| k == "bin" || k == "cdylib") {
+                    r.fail(format!(
+                        "{name}: class `app` but it has no binary target and no `cdylib`"
+                    ));
                 }
             }
             "std-h" | "host" | "dev" => {}

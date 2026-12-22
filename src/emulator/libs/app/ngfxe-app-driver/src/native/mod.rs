@@ -19,7 +19,7 @@
 //!   panels (`ngfxe_app_shell::native::library`).
 //!
 //! The host's services, announced in `ready` ([`HostKind`], the desktop app's `Capability::DESKTOP`;
-//! `docs/architecture/apps.md#one-ui-two-hosts`):
+//! `docs/architecture/apps.md#one-ui-three-hosts`):
 //!
 //! - files by path: the window's own dialogs ([`Dialogs`], on their own thread) for every picker the page offers, and
 //!   drops onto the window (`Command::Drop`): an image listed by path, a folder imported, a skin imported into the

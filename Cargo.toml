@@ -216,6 +216,8 @@ crossbeam-channel = "0.5.17"
 rtrb = "0.4.0"
 cpal = { version = "0.18.2", default-features = false }
 windows = { version = "0.62.2", default-features = false }                                               # the live camera's DirectShow and the desktop app's monitor DPI; already in the graph (cpal, Tauri)
+jni = { version = "0.22.4", default-features = false }                                                   # the Android app's library and its Java shell (ngfxe-android); already in the graph (cpal on Android)
+ndk-context = "0.1.1"                                                                                    # the app's context where cpal looks for it on Android; already in the graph
 windows-core = { version = "0.62.2", default-features = false }                                          # the `interface` macro's paths (qedit.h's ISampleGrabber)
 windows-sys = { version = "0.61.2", default-features = false }                                           # kernel32 calls a crate declares for its own OS calls (thread placement, CPU clocks); already in the graph
 socket2 = "0.6.5"                                                                                        # an unbound socket, which std does not give: the PC tools' ports are asked for exclusively (ngfxe-hostlink); already in the graph (tokio)

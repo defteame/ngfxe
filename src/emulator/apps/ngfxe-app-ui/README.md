@@ -5,7 +5,7 @@
 The emulator's web UI (the launcher, the phone, its menus and dialogs, the Skins page and the skin editor): React and
 strict TypeScript, built with Vite, its state in Zustand, over `@ngfxe/core`, which runs the machine, draws the LCD and
 keeps the sound, the storage and the key map. An npm package of the repository's web workspace; the desktop app shows
-the same UI ([one UI, two hosts](../../../../docs/architecture/apps.md#one-ui-two-hosts)). Its look is Monolith
+the same UI ([one UI, three hosts](../../../../docs/architecture/apps.md#one-ui-three-hosts)). Its look is Monolith
 (`@ngfxe/theme-default`) on Tailwind CSS v4 and the shared kit `@ngfxe/ui-kit` (shadcn/ui over Radix), with lucide's
 icons, sonner's toasts and self-hosted Geist fonts ([the UI](../../../../docs/architecture/ui.md)).
 

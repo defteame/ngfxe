@@ -1,0 +1,209 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The app's class `com.ngfxe.Core`: the methods of this library Java calls, and the three of the class the core's
+//! threads call. Nothing else crosses: text, bytes, numbers and the page's number.
+
+use std::path::PathBuf;
+use std::sync::{Arc, OnceLock};
+use std::time::Duration;
+
+use jni::errors::Result;
+use jni::objects::{JByteArray, JClass, JObject, JString};
+use jni::refs::LoaderContext;
+use jni::strings::JNIString;
+use jni::sys::{jboolean, jint};
+use jni::vm::{AttachConfig, JavaVM};
+use jni::{DEFAULT_LOCAL_FRAME_CAPACITY, Env, bind_java_type};
+
+use crate::{Program, Shell, Start};
+
+bind_java_type! {
+    Core => com.ngfxe.Core,
+    methods {
+        static fn on_event(page: jint, envelope: JString),
+        static fn on_bytes(page: jint, message: jbyte[]),
+        static fn on_picture(page: jint),
+    },
+    native_methods {
+        /// Once, before all else, with the app's own context: the sound finds the device through it.
+        static extern fn init(context: android.content.Context),
+        /// The certificates servers are trusted by, packed ([`Program::trust`]), or null and why there are none.
+        static extern fn trust(certificates: jbyte[], why: JString),
+        /// A core for `page`: null, or why it did not start. `image` may be empty.
+        static extern fn start(page: jint, files: JString, sounds: JString, image: JString, sound: jboolean) -> JString,
+        static extern fn post(page: jint, envelope: JString),
+        static extern fn picture(page: jint) -> jbyte[],
+        static extern fn drawn(page: jint, late: jboolean) -> jbyte[],
+        static extern fn leave(limit_ms: jint) -> jboolean,
+        static extern fn back(),
+        static extern fn stop(),
+    },
+}
+
+/// The process's program, from its first core on.
+static PROGRAM: OnceLock<Program> = OnceLock::new();
+
+/// The class, as the core's threads reach it.
+struct JavaShell(JavaVM);
+
+impl JavaShell {
+    /// Calls the class on this thread, which stays attached until it ends, under its own name: without one Java gives it
+    /// a number, and so do Android's reports. A failure is Java's own to report: what the core says is never waited for.
+    fn call(&self, f: impl FnOnce(&mut Env<'_>) -> Result<()>) {
+        let name = JNIString::from(std::thread::current().name().unwrap_or("ngfxe"));
+        let _ = self.0.attach_current_thread_with_config(
+            || AttachConfig::new().thread_name(&name),
+            Some(DEFAULT_LOCAL_FRAME_CAPACITY),
+            f,
+        );
+    }
+}
+
+impl Shell for JavaShell {
+    fn event(&self, page: i32, envelope: &str) {
+        self.call(|env| {
+            let text = JString::from_str(env, envelope)?;
+            Core::on_event(env, page, &text)
+        });
+    }
+
+    fn bytes(&self, page: i32, message: &[u8]) {
+        self.call(|env| {
+            let bytes = env.byte_array_from_slice(message)?;
+            Core::on_bytes(env, page, &bytes)
+        });
+    }
+
+    fn picture(&self, page: i32) {
+        self.call(|env| Core::on_picture(env, page));
+    }
+}
+
+fn path(env: &Env<'_>, s: &JString<'_>) -> Result<PathBuf> {
+    s.try_to_string(env).map(PathBuf::from)
+}
+
+/// Bytes for Java, or null.
+fn given<'local>(env: &mut Env<'local>, bytes: Option<Vec<u8>>) -> Result<JByteArray<'local>> {
+    match bytes {
+        Some(b) => env.byte_array_from_slice(&b),
+        None => Ok(JByteArray::null()),
+    }
+}
+
+impl CoreNativeInterface for CoreAPI {
+    type Error = jni::errors::Error;
+
+    fn init<'local>(env: &mut Env<'local>, _: JClass<'local>, context: JObject<'local>) -> Result<()> {
+        // found here, on a thread of the app's: a thread of the core's would look among the system's classes
+        CoreAPI::get(env, &LoaderContext::FromObject(&context))?;
+        context_kept(env, &context)?;
+        let vm = env.get_java_vm()?;
+        PROGRAM.get_or_init(|| Program::new(Arc::new(JavaShell(vm))));
+        Ok(())
+    }
+
+    fn trust<'local>(
+        env: &mut Env<'local>,
+        _: JClass<'local>,
+        certificates: JByteArray<'local>,
+        why: JString<'local>,
+    ) -> Result<()> {
+        let given = if certificates.is_null() {
+            Err(why.try_to_string(env)?)
+        } else {
+            Ok(env.convert_byte_array(&certificates)?)
+        };
+        if let Some(p) = PROGRAM.get() {
+            p.trust(given.as_deref().map_err(String::as_str));
+        }
+        Ok(())
+    }
+
+    fn start<'local>(
+        env: &mut Env<'local>,
+        _: JClass<'local>,
+        page: jint,
+        files: JString<'local>,
+        sounds: JString<'local>,
+        image: JString<'local>,
+        sound: jboolean,
+    ) -> Result<JString<'local>> {
+        let image = path(env, &image)?;
+        let start = Start {
+            files: path(env, &files)?,
+            sounds: path(env, &sounds)?,
+            image: (!image.as_os_str().is_empty()).then_some(image),
+            sound,
+        };
+        let started = match PROGRAM.get() {
+            Some(p) => p.start(page, &start),
+            None => Err("the library was not set up".to_owned()),
+        };
+        match started {
+            Ok(()) => Ok(JString::null()),
+            Err(why) => JString::from_str(env, why),
+        }
+    }
+
+    fn post<'local>(env: &mut Env<'local>, _: JClass<'local>, page: jint, envelope: JString<'local>) -> Result<()> {
+        let envelope = envelope.try_to_string(env)?;
+        if let Some(p) = PROGRAM.get() {
+            p.post(page, envelope);
+        }
+        Ok(())
+    }
+
+    fn picture<'local>(env: &mut Env<'local>, _: JClass<'local>, page: jint) -> Result<JByteArray<'local>> {
+        given(env, PROGRAM.get().and_then(|p| p.picture(page)))
+    }
+
+    fn drawn<'local>(
+        env: &mut Env<'local>,
+        _: JClass<'local>,
+        page: jint,
+        late: jboolean,
+    ) -> Result<JByteArray<'local>> {
+        given(env, PROGRAM.get().and_then(|p| p.drawn(page, late)))
+    }
+
+    fn leave<'local>(_: &mut Env<'local>, _: JClass<'local>, limit_ms: jint) -> Result<jboolean> {
+        let limit = Duration::from_millis(u64::try_from(limit_ms).unwrap_or(0));
+        Ok(PROGRAM.get().is_none_or(|p| p.leave(limit)))
+    }
+
+    fn back<'local>(_: &mut Env<'local>, _: JClass<'local>) -> Result<()> {
+        if let Some(p) = PROGRAM.get() {
+            p.back();
+        }
+        Ok(())
+    }
+
+    fn stop<'local>(_: &mut Env<'local>, _: JClass<'local>) -> Result<()> {
+        if let Some(p) = PROGRAM.get() {
+            p.stop();
+        }
+        Ok(())
+    }
+}
+
+/// The app's context kept where the sound looks for it, for the life of the process.
+#[cfg(target_os = "android")]
+#[allow(unsafe_code, reason = "what cpal reads the context from takes raw pointers")]
+fn context_kept(env: &Env<'_>, context: &JObject<'_>) -> Result<()> {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    let vm = env.get_java_vm()?;
+    let context = env.new_global_ref(context)?;
+    ONCE.call_once(|| {
+        // SAFETY: the process's own machine, and a global reference that is never let go (nothing owns it any more); set
+        // once, before any thread reads it.
+        unsafe { ndk_context::initialize_android_context(vm.get_raw().cast(), context.into_raw().cast()) };
+    });
+    Ok(())
+}
+
+#[cfg(not(target_os = "android"))]
+#[allow(clippy::unnecessary_wraps, reason = "Android's keeps a reference, which can fail")]
+fn context_kept(_: &Env<'_>, _: &JObject<'_>) -> Result<()> {
+    Ok(())
+}

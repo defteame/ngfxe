@@ -623,7 +623,7 @@ export type CameraChoice = "ask" | "pattern" | "none" | "file" | "live";
 
 /**
  * What a core's host can do beyond the protocol every core speaks, announced in [`Event::Ready`]
- * (`docs/architecture/apps.md#one-ui-two-hosts`). The page shows what the host can do by these. It asks which host it
+ * (`docs/architecture/apps.md#one-ui-three-hosts`). The page shows what the host can do by these. It asks which host it
  * runs on (`host()`) only for the shell's look, its words and links, and whether its core is the host's own
  * (`nativeCore()`) for the core's wiring and two defaults.
  */

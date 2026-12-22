@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! A core's typed boundary on either host (`docs/architecture/apps.md#one-ui-two-hosts`): what a page sends the core
+//! A core's typed boundary on either host (`docs/architecture/apps.md#one-ui-three-hosts`): what a page sends the core
 //! ([`Command`]) and what the core answers ([`Event`]). The core (the wasm module in the browser's worker, or the same
 //! code native in the desktop app) owns the machine, the display's drawing, the sound, the storage and the key map.
 //! These are serde types, JSON on the wire; `cargo xtask gen ts` writes their TypeScript declarations to

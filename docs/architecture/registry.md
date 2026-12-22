@@ -70,7 +70,8 @@ origin and no other registry's.
 ngfxe's production site names `registry.json` and its development site `registry-dev.json`. Both are read straight
 from files.ngfxe.com, which answers those two sites' origins with CORS and credentials, and no other page's. So a web
 app hosted elsewhere lists no flash images from it, and names a registry of its own. The desktop app and the command
-line are no web pages and read it as they are.
+line are no web pages and read it as they are. So does [the Android app](apps.md#the-pages-files), whose shell asks for
+its page.
 
 The web app checks no signature.
 

@@ -1,0 +1,27 @@
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+
+# ngfxe-android
+
+The Android app: the web app's UI (`src/emulator/apps/ngfxe-app-ui`) in the system's web view over the core compiled
+natively (`ngfxe-app-driver`'s `native` layer, with `cpal`'s sound). Layer `apps`, native only. It is being built and is
+in no release yet.
+
+| Part | What it is |
+|---|---|
+| `src/` | the library `libngfxe_android.so`: the process's one core (`Program`), the one place for a picture on its way to the page (`Pictures`), the Java class's methods (`java`). All but the last run and are tested on any computer |
+| `java/com/ngfxe/` | the shell: the process (`NgfxeApp`), the window (`MainActivity`), the web view with the page's files (`PageHost`), the page's port to the core (`Bridge`), the library's methods (`Core`), the sounds as files (`Sounds`) |
+| `AndroidManifest.xml`, `res/` | what the app asks of Android; its colours and icon |
+
+- The core belongs to the process. A page or a window that Android ends takes no phone with it: the next page's core
+  goes on from the moment the last one was left in.
+- The page's files are answered from the app itself, under an address no host has, with the hosted site's headers. Over
+  the native core the page reaches no network; the core does, for the phone's internet and the registries.
+- The app keeps everything in its own folder and asks for no storage permission. It is in no backup of Google's.
+- The page's own core, a WebAssembly module, is in the app too. `Core.NATIVE` chooses.
+
+`cargo xtask android setup` fetches the tools (on a Mac or Linux), and `cargo xtask android build` makes the app's file
+and checks it. There is no Gradle and no Kotlin. `--debug` makes a file a computer may look into over the cable; it also
+takes `web` (the page's own core), `silent` and `image` (a flash image listed at the start, a path the app may read) as
+extras of its start.
+
+Design: [the Android app](../../../../docs/architecture/apps.md#the-android-app).

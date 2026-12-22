@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The app's program over a real core with no phone: one core at a time and each for its own page, what the core says
+//! in the form the page's transport takes, the app out of sight and back.
+
+#![allow(clippy::disallowed_methods, reason = "a trial: its files")]
+
+use std::path::Path;
+use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use ngfxe_android::{Program, Shell, Start};
+use ngfxe_app_proto::protocol::PROTOCOL;
+use ngfxe_testkit::scratch::TempDir;
+use serde_json::Value;
+
+/// What the shell was told: the page, the message, whether as bytes.
+type Told = (i32, Value, bool);
+
+struct Hears(Mutex<Sender<Told>>);
+
+impl Hears {
+    fn tell(&self, page: i32, message: &[u8], bytes: bool) {
+        let v: Value = serde_json::from_slice(message).expect("an envelope is JSON");
+        let _ = self.0.lock().unwrap().send((page, v["event"].clone(), bytes));
+    }
+}
+
+impl Shell for Hears {
+    fn event(&self, page: i32, envelope: &str) {
+        self.tell(page, envelope.as_bytes(), false);
+    }
+    fn bytes(&self, page: i32, message: &[u8]) {
+        self.tell(page, message, true);
+    }
+    fn picture(&self, _page: i32) {
+        panic!("no phone, no picture");
+    }
+}
+
+fn program() -> (Program, Receiver<Told>) {
+    let (tx, rx) = channel();
+    (Program::new(Arc::new(Hears(Mutex::new(tx)))), rx)
+}
+
+fn start(folder: &Path) -> Start {
+    Start {
+        files: folder.to_path_buf(),
+        sounds: Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../../modules/ngfxe-assets/sounds"),
+        image: None,
+        sound: false,
+    }
+}
+
+fn hello() -> String {
+    format!(
+        r#"{{"protocol":{PROTOCOL},"command":{{"type":"hello","protocol":{PROTOCOL},"macos":false,"store":"auto","links":""}}}}"#
+    )
+}
+
+fn heard(rx: &Receiver<Told>, what: &str) -> Told {
+    loop {
+        let t = rx.recv_timeout(Duration::from_secs(60)).expect(what);
+        if t.1["type"] == what {
+            return t;
+        }
+    }
+}
+
+#[test]
+fn each_page_has_a_core_of_its_own_and_only_the_last_one_runs() {
+    let scratch = TempDir::new("android-program").expect("a scratch directory");
+    let (p, rx) = program();
+    // no core yet: nothing to say, nothing to keep
+    p.post(1, hello());
+    assert!(p.picture(1).is_none() && p.leave(Duration::ZERO));
+    p.back();
+
+    p.start(1, &start(scratch.path())).expect("a core for the first page");
+    p.post(1, hello());
+    let (page, ready, _) = heard(&rx, "ready");
+    assert_eq!(page, 1);
+    assert!(
+        ready["host"].as_str().is_some_and(|h| h.contains("Android app")),
+        "{ready}"
+    );
+
+    p.start(2, &start(scratch.path())).expect("a core for the second page");
+    // the first page is gone: what it still says reaches no core, and nothing comes for it any more
+    p.post(1, hello());
+    p.post(2, hello());
+    let rest: Vec<Told> = std::iter::from_fn(|| Some(rx.recv_timeout(Duration::from_secs(60)).expect("ready")))
+        .take_while(|t| t.1["type"] != "ready")
+        .collect();
+    let second = rest.iter().position(|t| t.0 == 2).unwrap_or(rest.len());
+    assert!(
+        rest[second..].iter().all(|t| t.0 == 2),
+        "a word for a page that is gone: {rest:?}"
+    );
+    p.stop();
+    p.stop();
+}
+
+#[test]
+fn the_apps_registry_is_ngfxes_and_off_until_a_person_turns_it_on() {
+    let scratch = TempDir::new("android-registry").expect("a scratch directory");
+    let (p, rx) = program();
+    p.start(1, &start(scratch.path())).expect("a core");
+    p.post(1, hello());
+    let ready = heard(&rx, "ready").1;
+    let offers = ready["capabilities"].as_array().expect("what the host offers");
+    assert!(
+        ["premade", "image_server"]
+            .iter()
+            .all(|c| offers.contains(&(*c).into())),
+        "the page asks the core for its own registries: {ready}"
+    );
+    p.post(
+        1,
+        format!(r#"{{"protocol":{PROTOCOL},"command":{{"type":"catalog","server":""}}}}"#),
+    );
+    let offer = heard(&rx, "catalog").1;
+    let kept = offer["registries"].as_array().expect("the registries");
+    assert_eq!(kept.len(), 1, "{offer}");
+    assert_eq!(
+        (
+            &kept[0]["url"],
+            &kept[0]["ngfxe"],
+            &kept[0]["enabled"],
+            &offer["banner"]
+        ),
+        (
+            &"https://files.ngfxe.com/registry.json".into(),
+            &true.into(),
+            &false.into(),
+            &true.into()
+        ),
+        "{offer}"
+    );
+    p.stop();
+}
+
+#[test]
+fn a_core_that_starts_out_of_sight_waits_until_the_app_is_back() {
+    let scratch = TempDir::new("android-away").expect("a scratch directory");
+    let (p, rx) = program();
+    assert!(p.leave(Duration::from_millis(1500)));
+    p.start(1, &start(scratch.path())).expect("a core");
+    p.post(1, hello());
+    // what it says of itself as it starts may come, an answer may not
+    while let Ok(t) = rx.recv_timeout(Duration::from_millis(500)) {
+        assert_ne!(t.1["type"], "ready", "nothing is done out of sight");
+    }
+    p.back();
+    heard(&rx, "ready");
+    // and once more, with the core there
+    assert!(p.leave(Duration::from_millis(1500)), "no phone runs: kept at once");
+    p.back();
+    p.post(
+        1,
+        format!(r#"{{"protocol":{PROTOCOL},"command":{{"type":"refresh"}}}}"#),
+    );
+    heard(&rx, "library");
+    p.stop();
+}
+
+#[test]
+fn a_core_that_does_not_start_says_why_and_the_next_one_may() {
+    let scratch = TempDir::new("android-refused").expect("a scratch directory");
+    let (p, rx) = program();
+    let none = Start {
+        sounds: scratch.path().join("none"),
+        ..start(scratch.path())
+    };
+    let why = p.start(1, &none).expect_err("no sounds, no core");
+    assert!(why.starts_with("The built-in sounds are missing: "), "{why}");
+    p.start(2, &start(scratch.path())).expect("a core");
+    p.post(2, hello());
+    assert_eq!(heard(&rx, "ready").0, 2);
+    p.stop();
+}

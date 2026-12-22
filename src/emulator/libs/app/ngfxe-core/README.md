@@ -59,4 +59,4 @@ app at `/app/`, this package's demo (`demo/`) at `/core/` and the firmware studi
 `npm run check` runs the type check, lint, format check and tests (Vitest); under Node, `test/node-core.ts` runs the
 real core in-process with memory for storage.
 
-Design: [one UI, two hosts](../../../../../docs/architecture/apps.md#one-ui-two-hosts).
+Design: [one UI, three hosts](../../../../../docs/architecture/apps.md#one-ui-three-hosts).
