@@ -32,20 +32,30 @@
 //!   holds them) and its signature beside it (`.sig`), signed with the key `NGFXE_REGISTRY_KEY` holds (the release
 //!   workflow's secret, never a flag, never printed): what the desktop programs check an update against.
 //!
+//! - `release note-fixed ISSUE... [--go]` ([`fixed`]) and `release close --version V [--go]` ([`mod@close`]): the
+//!   issues of what is finished, and of what is released, on GitHub (`docs/guide/releasing.md#after-the-release`). Run
+//!   by hand, never by a workflow; each shows what it would do and writes only with `--go`.
+//!
 //! The publish step's guard (`deploy/publish/guard.mjs`) holds what is pushed to this: a version without a pre-release
 //! only from the release workflow's run of its own tag, a pre-release never from a tag's run.
+
+mod close;
+mod facts;
+mod fixed;
+mod hub;
 
 use std::path::Path;
 
 use anyhow::{Context, Result, bail};
 use ngfxe_update::Version;
 
-use crate::util::args::value;
+use crate::util::args::{has, value};
 use crate::util::process::run_capture;
 
 const USAGE: &str = "usage: cargo xtask release version [--tag vX.Y.Z] | release previous --version V | release notes \
                      --version V [--previous vP] [--built LIST] [--kept LIST] | release downloads | release \
-                     update-manifest --version V --dir DIR | release answers --site URL";
+                     update-manifest --version V --dir DIR | release answers --site URL | release note-fixed ISSUE... \
+                     [--go] | release close --version V [--go]";
 
 /// `text` as a version with no build metadata (an OCI tag cannot carry `+`); `None` when it is not one.
 pub(crate) fn plain(text: &str) -> Option<Version> {
@@ -256,8 +266,84 @@ fn update_manifest(version: &str, dir: &Path) -> Result<bool> {
     Ok(true)
 }
 
+/// What a run without `--go` ends with.
+const DRY: &str = "nothing was written: --go writes it";
+
+/// Why `what` stopped, said with the way on; the command's exit code is 1.
+fn stopped(what: &str, e: &anyhow::Error, go: bool) -> bool {
+    println!("{what}: stopped: {e:#}");
+    if go {
+        println!("{what}: run it again once that is mended: it reads what is done, and does the rest");
+    }
+    false
+}
+
+/// `release close`.
+fn close(root: &Path, v: &Version, go: bool) -> Result<bool> {
+    const WHAT: &str = "release close";
+    let slug = facts::slug(root)?;
+    let mut hub = hub::Gh;
+    let mut gh = hub::Github::new(&mut hub, &slug);
+    let mut run = || -> Result<()> {
+        let release = close::published(&mut gh, &v.to_string())?;
+        let facts = facts::Facts::of(root, v)?;
+        let plan = close::plan(&mut gh, &facts, release)?;
+        for l in plan.said(&facts) {
+            println!("{l}");
+        }
+        if go {
+            close::carry_out(&mut gh, &facts, &plan, &mut |l| println!("{WHAT}: {l}"))?;
+        }
+        println!("{WHAT}: {}", if go { "done" } else { DRY });
+        Ok(())
+    };
+    Ok(match run() {
+        Ok(()) => true,
+        Err(e) => stopped(WHAT, &e, go),
+    })
+}
+
+/// `release note-fixed`: the phones judged as main has them, where the work is.
+fn note_fixed(root: &Path, issues: &[u64], go: bool) -> Result<bool> {
+    const WHAT: &str = "release note-fixed";
+    let slug = facts::slug(root)?;
+    let rev = ["origin/main", "main"]
+        .into_iter()
+        .find(|r| run_capture(root, "git", &["rev-parse", "--verify", "--quiet", r]).is_ok())
+        .unwrap_or("HEAD");
+    let phones = facts::Phones::at(root, rev)?;
+    let mut hub = hub::Gh;
+    let mut gh = hub::Github::new(&mut hub, &slug);
+    let done = fixed::run(&mut gh, &phones, issues, go, &mut |l| println!("{WHAT}: {l}"));
+    if !go && done.is_ok() {
+        println!("{WHAT}: {DRY}");
+    }
+    Ok(match done {
+        Ok(whole) => whole,
+        Err(e) => stopped(WHAT, &e, go),
+    })
+}
+
+/// The issues `args` name (`114`, `#114`), beside `--go`.
+fn issues_of(args: &[String]) -> Option<Vec<u64>> {
+    let numbers: Option<Vec<u64>> = args
+        .iter()
+        .filter(|a| *a != "--go")
+        .map(|a| a.strip_prefix('#').unwrap_or(a).parse().ok().filter(|n| *n > 0))
+        .collect();
+    numbers.filter(|n| !n.is_empty())
+}
+
 pub(crate) fn command(root: &Path, args: &[String]) -> Result<bool> {
     match args.split_first() {
+        Some((c, rest)) if c == "close" => {
+            let v = value(rest, "--version").context(USAGE)?;
+            let v = plain(v)
+                .filter(Version::is_release)
+                .with_context(|| format!("--version {v:?}: a release's version"))?;
+            close(root, &v, has(rest, "--go"))
+        }
+        Some((c, rest)) if c == "note-fixed" => note_fixed(root, &issues_of(rest).context(USAGE)?, has(rest, "--go")),
         Some((c, rest)) if c == "version" => {
             println!("{}", version(root, value(rest, "--tag"))?);
             Ok(true)
@@ -364,7 +450,9 @@ mod tests {
                 "notes",
                 "downloads",
                 "update-manifest",
-                "answers"
+                "answers",
+                "note-fixed",
+                "close"
             ]
         );
         for c in commands {
@@ -372,6 +460,15 @@ mod tests {
                 all.contains(&format!("\n  release {c}")),
                 "`release {c}` has no entry in xtask's usage"
             );
+        }
+    }
+
+    #[test]
+    fn the_issues_are_numbers() {
+        let of = |a: &[&str]| issues_of(&a.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>());
+        assert_eq!(of(&["114", "--go", "#7"]), Some(vec![114, 7]));
+        for bad in [&["--go"][..], &[], &["the", "114"], &["0"], &["-1"]] {
+            assert_eq!(of(bad), None, "{bad:?}");
         }
     }
 

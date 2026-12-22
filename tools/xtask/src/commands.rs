@@ -1477,6 +1477,27 @@ pub(crate) static COMMANDS: &[Command] = &[
                     "programs check an update against",
                 ],
             ),
+            Entry::new(
+                Ship,
+                "release note-fixed ISSUE... [--go]",
+                Under,
+                &[
+                    "for issues whose work the public gets with the next release: the milestone \"Next",
+                    "release\", and \"Fixed, comes with the next release.\" on a report by somebody else; without",
+                    "--go it says what it would do (gh, logged in)",
+                ],
+            ),
+            Entry::new(
+                Ship,
+                "release close --version V [--go]",
+                Under,
+                &[
+                    "after a release: its milestone's issues closed, \"Released in V.\" with the changelog's",
+                    "words on a report by somebody else, the milestone named V and closed, a new \"Next",
+                    "release\" made; what commits, milestone and changelog don't agree on said; without --go",
+                    "it only says what it would do; cut anywhere, it is run again (gh, logged in)",
+                ],
+            ),
         ],
     ),
     Command::new(

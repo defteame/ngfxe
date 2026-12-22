@@ -50,6 +50,19 @@ numbers must equal it. Nothing compares the two, so step 3 of [Before tagging](#
    - release immutability off. The workflow makes the Release, or edits the one its tag has already, and then
      uploads its files. An immutable Release would refuse them once published.
 
+5. The issues this release finishes are in the milestone *Next release*.
+
+   An issue goes there once its work is on `main` and the public app will have it. A phone the public app still hides
+   (`models.early`, [feature flags](../reference/flags.md)) stays out. This does it, for one issue or several:
+
+   ```sh
+   cargo xtask release note-fixed 114
+   cargo xtask release note-fixed 114 --go
+   ```
+
+   The first shows what it would do, the second does it. Somebody else's report also gets the comment "Fixed, comes
+   with the next release."
+
 ## Tagging
 
 Only the maintainers push `v*` tags. A ruleset lets no one else make them.
@@ -153,3 +166,26 @@ it serves only a cause outside that commit (a service, a setting).
 - Without logging in, `helm pull oci://ghcr.io/defteame/charts/ngfxe-gateway --version X.Y.Z` and
   `docker pull ghcr.io/defteame/ngfxe-gateway:X.Y.Z` work.
 - The next push to `main` deploys dev as the next patch's build, `X.Y.(Z+1)-dev.N`.
+
+## After the release
+
+An issue is closed when a release has its change, not when the change reaches `main`. Once the Release is published:
+
+```sh
+cargo xtask release close --version X.Y.Z
+cargo xtask release close --version X.Y.Z --go
+```
+
+The first shows the plan and writes nothing. The second:
+
+1. renames the milestone *Next release* to `X.Y.Z`, and makes a new *Next release*;
+2. closes each of its issues as completed. On somebody else's it then comments "Released in X.Y.Z." with the
+   changelog's line. Our own get no comment;
+3. closes the milestone.
+
+It reads each issue before it writes. Where it stops halfway, run it again: it goes on from there, and never comments
+twice.
+
+It leaves an issue alone, and says so, where somebody opened it again after the release, where it was closed as not
+planned, and where the public app hides its phone. It also names what doesn't fit together, for you to look at: an
+issue that the commits name and the milestone doesn't hold, or that the milestone holds and the changelog doesn't name.

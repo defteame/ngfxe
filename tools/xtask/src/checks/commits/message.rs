@@ -2,7 +2,9 @@
 
 //! A commit message held to the rules of `CONTRIBUTING.md#commits-and-issues`: pure functions over its text.
 //!
-//! [`judge`] says what is wrong with a message.
+//! [`judge`] says what is wrong with a message, [`issues`] which issues it is for. They are strict and lenient on
+//! purpose: a new message must have the one form (`Issue: #114`, in the last block), and a reader takes the line
+//! wherever it stands, since a squash indents it or leaves it in the middle.
 
 use std::collections::BTreeSet;
 use std::ops::Range;
@@ -79,6 +81,11 @@ static NEAR: LazyLock<Regex> = LazyLock::new(|| {
 });
 /// An issue line with more than numbers on it.
 static NEAR_WORDS: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)^\s*(?:[*-]\s*)?issues?\s*:.*#\d"));
+/// The issue line as a reader takes it, wherever it stands: its numbers are [`NUMBER`]'s.
+static LENIENT: LazyLock<Regex> =
+    LazyLock::new(|| re(r"(?i)^\s*(?:[*-]\s*)?issues?\s*:?\s*((?:(?:[\w.-]+/[\w.-]+)?#\d+[\s,.]*(?:and\s+)?)+)$"));
+/// An issue's number, with its repository where it is named.
+static NUMBER: LazyLock<Regex> = LazyLock::new(|| re(r"([\w.-]+/[\w.-]+)?#(\d+)"));
 /// A number after `#`, anywhere (its neighbours are looked at apart).
 static HASH: LazyLock<Regex> = LazyLock::new(|| re(r"#(\d+)"));
 /// What makes GitHub skip a push's workflows, the dev deployment among them.
@@ -251,6 +258,28 @@ pub(crate) fn numbers(text: &str) -> BTreeSet<u64> {
             let apart = !before(text, all.start()).is_some_and(|c| word(c) || "/&#*".contains(c))
                 && !after.is_some_and(|c| word(c) || c == '#');
             if apart { digits.as_str().parse().ok() } else { None }
+        })
+        .collect()
+}
+
+/// An issue a message's line names: its number, and its repository where the line says one.
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(crate) struct Named {
+    pub(crate) repo: Option<String>,
+    pub(crate) number: u64,
+}
+
+/// The issues `message` is for: every issue line's, wherever it stands and however a squash left it.
+pub(crate) fn issues(message: &str) -> BTreeSet<Named> {
+    message
+        .lines()
+        .filter_map(|l| LENIENT.captures(l)?.get(1))
+        .flat_map(|m| NUMBER.captures_iter(m.as_str()))
+        .filter_map(|c| {
+            Some(Named {
+                repo: c.get(1).map(|r| r.as_str().to_owned()),
+                number: c.get(2)?.as_str().parse().ok()?,
+            })
         })
         .collect()
 }
@@ -736,5 +765,35 @@ mod tests {
                  as the last line"
             ]
         );
+    }
+
+    /// A reader takes the line wherever a squash or an edit left it.
+    #[test]
+    fn the_issues_are_read_leniently() {
+        let own = |n| Named { repo: None, number: n };
+        for (m, want) in [
+            (GOOD, vec![own(114)]),
+            (
+                "a\n\n    b: c\n\n    Issue: #114\n    \n    d: e\n\n    Issue: #7\n",
+                vec![own(7), own(114)],
+            ),
+            (
+                "a (#110)\n\n* b\n\nIssue: #114\n\n* c\n\nIssue: #7\n\nReported-by: A <a@example.org>\n",
+                vec![own(7), own(114)],
+            ),
+            ("a\nIssue: #114\n", vec![own(114)]),
+            ("a\r\n\r\nIssue: #114\r\n", vec![own(114)]),
+            ("a\n\nissues: #114, #115 and #7\n", vec![own(7), own(114), own(115)]),
+            ("a\n\nRefs: #114\nThe issue #115 is another.\nIssue: 5\n", vec![]),
+            (
+                "a\n\nIssue: defteame/ngfxe#114\n",
+                vec![Named {
+                    repo: Some("defteame/ngfxe".to_owned()),
+                    number: 114,
+                }],
+            ),
+        ] {
+            assert_eq!(issues(m).into_iter().collect::<Vec<_>>(), want, "{m:?}");
+        }
     }
 }
