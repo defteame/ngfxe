@@ -131,11 +131,12 @@ pub enum Wd2Point {
         /// without one.
         interrupt: Option<Fact<Wd2Pin>>,
     },
-    /// A Bluetooth module's additional CBUS connection. Its register protocol is unknown. Only the master's
-    /// existing unanswered transfer is modelled at this point.
+    /// A Bluetooth module whose host interface is registers on the CBUS.
     CbusBluetooth {
         /// Its CBUS device number.
         device: Fact<u8>,
+        /// The pin its interrupt output drives.
+        interrupt: Fact<Wd2Pin>,
     },
     /// The pins on a part, with what they carry ([`PinUse`], TIKU's list).
     Pins {
@@ -230,9 +231,10 @@ impl DigestRecord for Wd2Point {
                 w.field("id", id);
                 w.field("interrupt", interrupt);
             }
-            Wd2Point::CbusBluetooth { device } => {
+            Wd2Point::CbusBluetooth { device, interrupt } => {
                 w.variant("cbus-bluetooth");
                 w.field("device", device);
+                w.field("interrupt", interrupt);
             }
             Wd2Point::Pins { carries, pins } => {
                 w.variant("pins");

@@ -86,6 +86,7 @@ pub const CAPABILITIES: Capabilities = Capabilities {
         ModelKey("uemek"),
         ModelKey("uemk-edge"),
         ModelKey("zocus"),
+        ModelKey("lrb5"),
         ModelKey("helgo"),
         ModelKey("mjoelner"),
         ModelKey("4850343"),

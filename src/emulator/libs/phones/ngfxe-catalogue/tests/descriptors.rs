@@ -961,7 +961,10 @@ impl Walker {
                         self.fact(&format!("{what}.cbus.interrupt"), pin);
                     }
                 }
-                Wd2Point::CbusBluetooth { device } => self.fact(&format!("{what}.cbus.device"), device),
+                Wd2Point::CbusBluetooth { device, interrupt } => {
+                    self.fact(&format!("{what}.cbus.device"), device);
+                    self.fact(&format!("{what}.cbus.interrupt"), interrupt);
+                }
                 Wd2Point::Pins { carries: _, pins } => self.fact(&format!("{what}.pins"), pins),
             },
             Attach::Tiku(point) => match point {

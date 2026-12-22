@@ -42,6 +42,7 @@ use ngfxe_emu_core::TimeBase;
 
 pub mod answer;
 pub mod api;
+mod bluetooth;
 mod board;
 mod builder;
 mod camera;

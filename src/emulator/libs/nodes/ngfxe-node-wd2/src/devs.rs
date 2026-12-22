@@ -185,8 +185,8 @@ pub struct Devs {
     pub zocus: Option<Zocus>,
     /// The gauge's interrupt, where the board wires its pin ([`crate::gauge`]).
     pub(crate) gauge_irq: Option<crate::gauge::GaugeIrq>,
-    /// The Bluetooth module's CBUS select where wired. No register file or other state.
-    pub(crate) bluetooth_cbus: Option<u8>,
+    /// The Bluetooth module on the same lines, where the board fits one there ([`crate::bluetooth`]).
+    pub(crate) bluetooth: Option<Box<crate::bluetooth::Bluetooth>>,
     /// The board's lights on the power chip's outputs (`crate::outputs`): wiring, not state.
     pub(crate) lights: Lights,
     /// The DMA: its eight channels' registers; a channel the request select routes to the display port moves at once
@@ -927,7 +927,7 @@ impl EffectSink for Sink<'_> {
 }
 
 /// The CBUS master's targets: the power chip at device 1 (and a UEMEK's device 2), the SIM's supply behind it, and the
-/// current gauge at its device where the board fits one.
+/// current gauge and the Bluetooth module at their devices where the board fits one.
 pub struct UemOnCbus<'a> {
     /// The power chip.
     pub uem: &'a mut Uem,
@@ -935,12 +935,20 @@ pub struct UemOnCbus<'a> {
     pub sim: SimSide<'a>,
     /// The current gauge on the same lines.
     pub gauge: Option<&'a mut Zocus>,
+    /// The Bluetooth module on the same lines.
+    pub(crate) bluetooth: Option<&'a mut crate::bluetooth::Bluetooth>,
 }
 
 impl UemOnCbus<'_> {
     /// The gauge, if `device` is its.
     fn gauge_at(&mut self, device: u8) -> Option<&mut Zocus> {
         self.gauge.as_deref_mut().filter(|z| z.device() == device)
+    }
+
+    /// The Bluetooth module, if `device` is its.
+    fn bluetooth_at(&mut self, device: u8) -> Option<&mut ngfxe_part_wireless::Lrb5> {
+        let b = self.bluetooth.as_deref_mut().filter(|b| b.device == device)?;
+        Some(&mut b.chip)
     }
 }
 
@@ -956,7 +964,9 @@ const fn transfer(t: &CbusTransfer) -> Transfer {
 
 impl CbusTarget for UemOnCbus<'_> {
     fn attached(&self, device: u8) -> bool {
-        self.uem.answers(device) || self.gauge.as_deref().is_some_and(|z| z.device() == device)
+        self.uem.answers(device)
+            || self.gauge.as_deref().is_some_and(|z| z.device() == device)
+            || self.bluetooth.as_deref().is_some_and(|b| b.device == device)
     }
 
     fn read<S: EffectSink + ?Sized>(&mut self, cx: &mut Ctx, sink: &mut S, t: &CbusTransfer) -> u32 {
@@ -964,12 +974,19 @@ impl CbusTarget for UemOnCbus<'_> {
             // the node gives the gauge no current: 0 mA
             return u32::from(z.read(t.reg, 0));
         }
+        if let Some(b) = self.bluetooth_at(t.device) {
+            return u32::from(b.read(t.reg, cx.now));
+        }
         self.uem.cbus_read(cx, sink, &mut self.sim, &transfer(t))
     }
 
     fn write<S: EffectSink + ?Sized>(&mut self, cx: &mut Ctx, sink: &mut S, t: &CbusTransfer, value: u32) {
         if let Some(z) = self.gauge_at(t.device) {
             z.write(t.reg, value as u16);
+            return;
+        }
+        if let Some(b) = self.bluetooth_at(t.device) {
+            b.write(t.reg, value as u16, cx.now);
             return;
         }
         self.uem.cbus_write(cx, sink, &mut self.sim, &transfer(t), value);

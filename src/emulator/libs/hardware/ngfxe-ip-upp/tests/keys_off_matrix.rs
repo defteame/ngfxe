@@ -8,7 +8,7 @@ mod support;
 use ngfxe_device_bench::{Bench, round_trip, round_trip_bytes};
 use ngfxe_emu_core::Effects;
 use ngfxe_ip_upp::fixture;
-use ngfxe_ip_upp::pup::{self, LINES, MODE_EDGES, MODE_FALL, Pup, PupPorts};
+use ngfxe_ip_upp::pup::{self, LINES, MODE_EDGES, MODE_FALL, MODE_RISE, Pup, PupPorts};
 use ngfxe_ip_upp::uif::cbus::{self, CbusConfig, CbusForm};
 use ngfxe_ip_upp::uif::{self, Uif, UifConfig, UifLines, UifPorts};
 use support::bench;
@@ -176,6 +176,23 @@ fn six_keys_on_pins_raise_when_they_fall() {
         assert_eq!(f.fab.raises(source), 1, "line {line}: the release");
     }
     assert_eq!(f.fab.log.len(), 6);
+}
+
+/// Mode 0 raises on the rise alone, and only where the node says so ([`Pup::wire_rise`]).
+#[test]
+fn mode_0_raises_on_the_rise_where_the_node_says_so() {
+    let mut f = bench("genio-lines-rise");
+    let mut p = Pup::new();
+    p.wire_lines(fixture::wiring::GENIO_LINES);
+    p.wire_rise();
+    pup_wr(&mut f, &mut p, pup::PISR2, 0x00E0);
+    assert_eq!((p.line_pin(5), p.line_mode(5)), (Some(0), Some(MODE_RISE)));
+    for n in 1..=2 {
+        drive(&mut f, &mut p, 0, true);
+        assert_eq!(f.fab.raises(0x413), n);
+        drive(&mut f, &mut p, 0, false);
+    }
+    assert_eq!(f.fab.log.len(), 2);
 }
 
 /// A line routed to another pin, a mode not read, lines 0 and 1, an unwired block, a pin no line watches: no raise. The

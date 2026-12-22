@@ -1117,9 +1117,10 @@ items:
   - id: "bt102-bc02"
     status: "part-model"
     model: null
-    lands_in: "ngfxe-part-wireless: an HCI controller stub at a UART, then a controller with a host peer (survey:tiku-wd2)"
+    lands_in: "ngfxe-part-wireless: the 6600's LRB-5 at its CBUS registers and its interrupt line (lrb5: its start, the packets both ways, its sleep, and a controller with nobody around), then a controller with a host peer (survey:tiku-wd2)"
     code:
       - "ngfxe-parts::wireless::LRB5_0700101"
+      - "ngfxe-part-wireless::lrb5::Lrb5"
     processor:
       first: "part-model"
       later: "a controller with a host peer"

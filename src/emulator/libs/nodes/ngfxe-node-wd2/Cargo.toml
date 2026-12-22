@@ -45,6 +45,8 @@ ngfxe-ip-wd2 = { workspace = true }
 ngfxe-part-display = { workspace = true }
 # the camera module's sensor (`camera`)
 ngfxe-part-camera = { workspace = true }
+# the Bluetooth module on the CBUS (`bluetooth`)
+ngfxe-part-wireless = { workspace = true }
 # the firmware's trace window on its chip select (`wiring::TRACE`)
 ngfxe-part-trace = { workspace = true }
 # the DSP: a Lead3 agent over the node's bus, its views and the subsystem's generic bus (`dsp_views`, `dsp_bus`, `dsp`)

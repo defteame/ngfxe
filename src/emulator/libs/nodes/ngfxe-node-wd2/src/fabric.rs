@@ -30,7 +30,7 @@ use crate::wiring;
 
 mod quiet;
 
-/// The fabric's known limitations in DMA completion and CBUS routing.
+/// The fabric's known limitation in DMA completion.
 #[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
 const DEBT: &[Fidelity] = &[
     // a channel's completion: a level from the transfer's end to the channel's next COMMAND store, a rule chosen to
@@ -39,11 +39,6 @@ const DEBT: &[Fidelity] = &[
         device: "dma-completion",
         rung: Rung::L1,
         target: Rung::L2,
-    },
-    Fidelity {
-        device: "bluetooth-cbus",
-        rung: Rung::L0,
-        target: Rung::L1,
     },
 ];
 
@@ -609,6 +604,7 @@ impl Fab {
                     card: d.card.as_deref_mut(),
                 },
                 gauge: d.zocus.as_mut(),
+                bluetooth: d.bluetooth.as_deref_mut(),
             };
             let mut sink = Sink {
                 view: &mut self.view,
@@ -617,12 +613,7 @@ impl Fab {
                 ficv: &mut d.ficv,
             };
             d.uif.cbus.tick(&mut self.cx, &mut sink, now, &mut target);
-            // A wired Bluetooth module without a register model leaves the master's unanswered transfer intact,
-            // including the fault policy, READY and the no-target count. Every unassigned select still stops.
-            if d.uif.cbus.n_no_target != absent
-                && self.stop.is_none()
-                && d.bluetooth_cbus != Some(d.uif.cbus.last.device)
-            {
+            if d.uif.cbus.n_no_target != absent && self.stop.is_none() {
                 self.stop = Some(absent_device(&d.uif.cbus.last));
             }
         }
@@ -630,6 +621,10 @@ impl Fab {
         // the current gauge's periods and its interrupt line, where the board wires it (crate::gauge)
         if self.d.gauge_irq.is_some() {
             self.gauge_tick(now);
+        }
+        // the Bluetooth module, where the board has one on the CBUS (crate::bluetooth)
+        if self.d.bluetooth.is_some() {
+            self.bluetooth_tick(now);
         }
         self.d
             .uif
@@ -713,6 +708,9 @@ impl Fab {
         }
         if let Some(g) = d.gauge_irq.as_ref() {
             due = due.min(g.period.due());
+        }
+        if let Some(b) = d.bluetooth.as_deref() {
+            due = due.min(b.chip.due());
         }
         due.min(self.cx.sched.next())
     }

@@ -34,5 +34,8 @@ pub static TJA4_4376355: BluetoothPart = BluetoothPart {
 pub static LRB5_0700101: BluetoothPart = BluetoothPart {
     name: "LRB-5 BT202E",
     nokia_code: Fact::c(700_101, wd2_rohs!("N430")),
-    model: Fact::Unknown("the programmed LRB-5 module and its host protocol are not modelled"),
+    model: Fact::d(
+        ModelKey("lrb5"),
+        "survey:wd2-6600: the registers 5.53.0's btldd.ldd uses, and hci.dll above it (ngfxe-part-wireless's lrb5)", // not-a-model-name: the survey's id
+    ),
 };

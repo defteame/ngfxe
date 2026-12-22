@@ -21,8 +21,9 @@
 //! 2(*n* − 2) for lines 2–7 \[C:fw: the routine that sets a source's mode to 2, the 6020's 05.22 `0x0117B0AA`\],
 //! and the 2300's 8.11 writes bits 0–11 in one go, mode 1 for each of its six key lines \[C:fw\]. Lines 0 and 1's
 //! are \[U\]. A pin whose level the board changes ([`Pup::drive`]) raises each line routed to it, in [`MODE_EDGES`]
-//! on either edge and in [`MODE_FALL`] when it falls. The seven verified builds write none of the three registers in
-//! a 400 M-step boot \[C:run\]; TIKU's 05.50 routes two lines at its Bluetooth port's start.
+//! on either edge, in [`MODE_FALL`] when it falls and, where the node says so ([`Pup::wire_rise`]), in [`MODE_RISE`]
+//! when it rises. The seven verified builds write none of the three registers in a 400 M-step boot \[C:run\]; TIKU's
+//! 05.50 routes two lines at its Bluetooth port's start.
 //!
 //! The MBUS USART ([`mbus`]) \[C:fw: the NHM-7's 06.20 driver, `0x012D6F94..0x012D7210`, and its link layer's
 //! handlers, `0x012C8FDC` and `0x012C902C`\]. The driver turns the USART on with CR1 bits 2:1 last, after the baud and
@@ -157,8 +158,11 @@ pub const LINES: usize = 8;
 /// select down for ever.
 pub const MODE_EDGES: u16 = 2;
 /// A line's mode that raises when its pin falls: what the 2300's 8.11 writes for its six key lines (`0x010E3BA0`).
-/// Its engine chapter calls their interrupts falling edge ones \[C:fw\]. Modes 0 and 3 are \[U\].
+/// Its engine chapter calls their interrupts falling edge ones \[C:fw\]. Mode 3 is \[U\].
 pub const MODE_FALL: u16 = 1;
+/// A line's mode that raises when its pin rises, on a die known to take mode 0 so ([`Pup::wire_rise`]) \[D: the 6600's
+/// Bluetooth driver leaves its line's mode 0 and looks for the pin's low once it has served the module\].
+pub const MODE_RISE: u16 = 0;
 
 /// The GenIO pins the lines' selectors count over: banks 0 and 1 and bank 2's two, pins 0–33.
 pub const LINE_PINS: u32 = 34;
@@ -267,6 +271,9 @@ pub struct Pup {
     /// raises.
     #[skip(wiring)]
     lines: Option<[NetId; LINES]>,
+    /// [`MODE_RISE`] raises (the node's wiring); otherwise a line in it raises nothing.
+    #[skip(wiring)]
+    rise: bool,
     /// The MBUS USART's interrupt lines' nets (the node's wiring); `None`: not wired, neither line raises.
     #[skip(wiring)]
     mbus: Option<MbusNets>,
@@ -293,6 +300,7 @@ impl Pup {
             n_edges: [0; PINS],
             owed: Owed::Nothing,
             lines: None,
+            rise: false,
             mbus: None,
         }
     }
@@ -300,6 +308,11 @@ impl Pup {
     /// Wires GenIO interrupt line *n* to `nets[n]`, which [`Pup::drive`] raises.
     pub const fn wire_lines(&mut self, nets: [NetId; LINES]) {
         self.lines = Some(nets);
+    }
+
+    /// Has a line in [`MODE_RISE`] raise on its pin's rise.
+    pub const fn wire_rise(&mut self) {
+        self.rise = true;
     }
 
     /// Wires the MBUS USART's two interrupt lines, which a register write raises and lowers as they change and
@@ -393,6 +406,7 @@ impl Pup {
             let takes = match self.line_mode(line) {
                 Some(MODE_EDGES) => true,
                 Some(MODE_FALL) => !level,
+                Some(MODE_RISE) => level && self.rise,
                 _ => false,
             };
             if takes && self.line_pin(line) == Some(pin) {

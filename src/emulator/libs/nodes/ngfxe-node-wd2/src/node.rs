@@ -128,6 +128,7 @@ enum Sec {
     Uemek,
     Zocus,
     ZocusPeriod,
+    Bluetooth,
     Uif,
     Codec,
     Audio,
@@ -296,6 +297,10 @@ impl Wd2Node {
         // its periods only where the board wires its interrupt (crate::gauge)
         if self.fab.d.gauge_irq.is_some() {
             add(Sec::ZocusPeriod, Place::ONLY, &ngfxe_part_power::zocus::PERIOD_SECTION);
+        }
+        // the Bluetooth module where the board has one on the CBUS (crate::bluetooth)
+        if self.fab.d.bluetooth.is_some() {
+            add(Sec::Bluetooth, Place::ONLY, &ngfxe_part_wireless::lrb5::SECTION);
         }
         add(Sec::Uif, Place::ONLY, &ngfxe_ip_upp::uif::SECTION);
         // the codec interface in LLE mode, where UIF's latches don't answer its registers (crate::codec)
@@ -759,6 +764,11 @@ impl Node for Wd2Node {
             Sec::ZocusPeriod => {
                 if let Some(g) = f.d.gauge_irq.as_mut() {
                     g.period.visit(v);
+                }
+            }
+            Sec::Bluetooth => {
+                if let Some(b) = f.d.bluetooth.as_deref_mut() {
+                    b.chip.visit(v);
                 }
             }
             Sec::Uif => f.d.uif.visit(v),

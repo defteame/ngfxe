@@ -1591,6 +1591,7 @@ dependencies = [
  "ngfxe-part-rf",
  "ngfxe-part-sim",
  "ngfxe-part-trace",
+ "ngfxe-part-wireless",
  "ngfxe-pmic-uem",
  "ngfxe-sounds",
  "ngfxe-subsys-lead3",

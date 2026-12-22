@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The radios beside the cellular one: an FM tuner on pins and the stations it hears, an IrDA transceiver, a Bluetooth
-//! module and the controller behind it.
+//! The radios beside the cellular one: an FM tuner on pins and the stations it hears, an IrDA transceiver, two
+//! Bluetooth modules and the controller behind them.
 //!
 //! The parts of the `wireless` kind (`docs/architecture/repo-layout.md#kinds-the-prefix-its-group-and-its-layer`), one
 //! module per chip, each answering its software through the buses and pins its board wires it to. The FM tuners
@@ -15,9 +15,11 @@ pub mod air;
 pub mod bc213143a;
 pub mod cim50m5a;
 pub mod hci;
+pub mod lrb5;
 pub mod tea5757;
 pub mod tea5767;
 
 pub use bc213143a::Bc213143a;
 pub use cim50m5a::Cim50m5a;
+pub use lrb5::Lrb5;
 pub use tea5767::{Air, Tea5767, TunerConfig};

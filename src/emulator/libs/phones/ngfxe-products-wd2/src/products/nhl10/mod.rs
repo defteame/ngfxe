@@ -5,9 +5,8 @@
 //! printed circuit with two possible die revisions, are outside this record.
 //!
 //! The ROM occupies three chip selects. The extension and the 6 MiB C: drive share the fourth (CS1).
-//! The camera uses the TCM8100MD model on CCP. The amplifier N330 is not wired yet. The infrared
-//! transceiver is recorded only. The Bluetooth module has a CBUS connection without a register model.
-//! The serial service pads have no user socket.
+//! The camera uses the TCM8100MD model on CCP. The Bluetooth module is on the CBUS. The amplifier N330
+//! is not wired yet. The infrared transceiver is recorded only. The serial service pads have no user socket.
 //! The 5.53.0 global core and its A3 variant are the reference pair for tests.
 
 use ngfxe_desc::media::{MediaKind, MediaSlot, MediaSource};
@@ -156,7 +155,11 @@ static N430: Part = Part {
             device: Fact::d(
                 5,
                 "doc:nhl10/Schematics_4.0 p. 3 (N430 pins 36, 35, 34 on CBUS), baseband troubleshooting pp. 11–12 \
-                 (UEMK, ZOCUS and Bluetooth). The 5.53.0 first boot also selects 5 beside the power chip and gauge",
+                 (UEMK, ZOCUS and Bluetooth). 5.53.0's btldd.ldd reads and writes device 5",
+            ),
+            interrupt: Fact::c(
+                Wd2Pin::genio(22),
+                "doc:nhl10/Schematics_4.0 p. 3 (LPRFInt); 5.53.0's btldd.ldd serves it on GenIO line 4, routed to 22",
             ),
         }),
     ],

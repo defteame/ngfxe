@@ -436,20 +436,28 @@ pub(crate) fn zocus(n: &ResolvedNode) -> Result<Option<(Zocus, Option<GaugeIrq>)
     Ok(Some((gauge, line.map(GaugeIrq::new))))
 }
 
-/// A Bluetooth module's separate CBUS connection. Only the explicit board point selects the master's
-/// unanswered transfer. It cannot take a device number from a modelled part.
-pub(crate) fn bluetooth_cbus(n: &ResolvedNode, uem: &Uem, gauge: Option<&Zocus>) -> Result<Option<u8>, NodeRefusal> {
+/// The Bluetooth module at its CBUS device and its interrupt's GenIO pin, where the board fits one there
+/// ([`crate::bluetooth`]). A module on pins alone has no point here and no model.
+pub(crate) fn bluetooth(
+    n: &ResolvedNode,
+    uem: &Uem,
+    gauge: Option<&Zocus>,
+) -> Result<Option<Box<crate::bluetooth::Bluetooth>>, NodeRefusal> {
     let mut found = None;
     for part in n.node.parts.iter().copied() {
         for a in part.attach {
-            let Attach::Wd2(Wd2Point::CbusBluetooth { device }) = a else {
+            let Attach::Wd2(Wd2Point::CbusBluetooth { device, interrupt }) = a else {
                 continue;
             };
             if matches!(part.fit, Fitment::NotFitted) {
                 continue;
             }
-            if !matches!(part.fit.default_part(), Some(PartRef::Bluetooth(_))) {
+            let Some(PartRef::Bluetooth(module)) = part.fit.default_part() else {
                 return Err(err("the Bluetooth CBUS connection needs a fitted Bluetooth module"));
+            };
+            let model = need(&module.model, "the Bluetooth module's model")?;
+            if model.0 != crate::capabilities::BLUETOOTH_MODEL {
+                return Err(err(format!("no Bluetooth module model {:?} in this build", model.0)));
             }
             let device = need(device, "the Bluetooth module's CBUS device")?;
             if device >= 8 {
@@ -460,7 +468,14 @@ pub(crate) fn bluetooth_cbus(n: &ResolvedNode, uem: &Uem, gauge: Option<&Zocus>)
                     "the Bluetooth module shares a CBUS device with the power chip or current gauge",
                 ));
             }
-            if found.replace(device).is_some() {
+            let pin = need(interrupt, "the Bluetooth module's interrupt pin")?;
+            if pin.bank != Wd2Bank::Genio || u32::from(pin.line) >= ngfxe_ip_upp::pup::LINE_PINS {
+                return Err(err(
+                    "the Bluetooth module's interrupt is on a pin without a GenIO interrupt line",
+                ));
+            }
+            let module = crate::bluetooth::Bluetooth::new(device, u32::from(pin.line));
+            if found.replace(Box::new(module)).is_some() {
                 return Err(err("two Bluetooth modules attach to the CBUS"));
             }
         }
@@ -749,7 +764,12 @@ fn devs(
         mic.load(pcm, *rate).map_err(|_| err("--mic: not a mono 16-bit PCM"))?;
     }
     let (zocus, gauge_irq) = zocus(n)?.map_or((None, None), |(z, g)| (Some(z), g));
-    let bluetooth_cbus = bluetooth_cbus(n, &uem, zocus.as_ref())?;
+    let bluetooth = bluetooth(n, &uem, zocus.as_ref())?;
+    let mut pup = pup();
+    if bluetooth.is_some() {
+        pup.wire_lines(wiring::GENIO_LINES);
+        pup.wire_rise();
+    }
     let mut d = Box::new(Devs {
         nor,
         tc: Tc::new(),
@@ -762,7 +782,7 @@ fn devs(
         accif: accif(),
         simif,
         card: o.sim.card().map_err(err)?,
-        pup: pup(),
+        pup,
         testif: TestIfWd2::new(),
         stwire: None,
         sti: Sti::new(),
@@ -780,7 +800,7 @@ fn devs(
         uem,
         zocus,
         gauge_irq,
-        bluetooth_cbus,
+        bluetooth,
         lights: Lights::of(n)?,
         sdma: Box::default(),
         dif: Dif::new(),

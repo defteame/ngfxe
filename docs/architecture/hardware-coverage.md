@@ -580,7 +580,7 @@ An order that completes the most product types soonest. Over the 30 product type
 | colour 128 x 160 (132 x 162 glass) | P | 50 | 43 | 4 | ngfxe-part-display, the controller sized from the panel's facts (design:displays) |
 | UPP8M v6.x | R | 32 | 24 | 0 | ngfxe-node-upp: a SiliconRev row in ngfxe-parts and a revision per block in ngfxe-ip-upp, the SoC table as data (design:soc-as-data) |
 | MMC / RS-MMC card | P | 28 | 27 | 0 | ngfxe-part-mem::mmc over the MediaStore (design:media, design:factory-inputs; survey:tiku-wd2) |
-| BT102 module (BlueCore2) | P | 25 | 24 | 0 | ngfxe-part-wireless: an HCI controller stub at a UART, then a controller with a host peer (survey:tiku-wd2) |
+| BT102 module (BlueCore2) | P | 25 | 24 | 0 | ngfxe-part-wireless: the 6600's LRB-5 at its CBUS registers and its interrupt line (lrb5: its start, the packets both ways, its sleep, and a controller with nobody around), then a controller with a host peer (survey:tiku-wd2) |
 | BT202 module (BlueCore3 ROM) | P | 24 | 23 | 0 | ngfxe-part-wireless: the 6230's BlueCore2 module at its UART and lines (bc213143a: the link, the stack's start, its sleep, and a controller with nobody around for the Bluetooth menus), then a controller with a host peer (survey:tiku-wd2) |
 | BCM2048 (Bluetooth and FM) | P | 22 | 17 | 0 | ngfxe-part-wireless: an HCI controller stub at a UART, then a controller with a host peer (survey:tiku-wd2); its FM side on I2C |
 | TEA5761 / TEA5760 FM receiver | P | 20 | 19 | 2 | ngfxe-part-wireless::tea5767, a variant (survey:tiku-wd2) |

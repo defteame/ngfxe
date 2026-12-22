@@ -373,10 +373,11 @@ mod tests {
         );
     }
 
-    /// A Bluetooth module on pins alone, or missing, leaves every unmatched CBUS device unassigned.
-    /// The additional point selects one free device, including on a board with two power-chip addresses.
+    /// The Bluetooth module on the CBUS: none on pins alone or not fitted; a device no other part has, a pin with a GenIO
+    /// interrupt line, a module with a model here, and one of them.
     #[test]
-    fn only_the_fitted_modules_cbus_point_selects_an_unanswered_transfer() {
+    fn a_fitted_module_takes_a_free_cbus_device_and_an_interrupt_pin() {
+        use ngfxe_desc::soc::wd2::Wd2Pin;
         use ngfxe_part_power::{Zocus, ZocusConfig};
         use ngfxe_parts::wireless;
         use ngfxe_pmic_uem::{Backend, Uem};
@@ -386,11 +387,14 @@ mod tests {
             id: 0x0400,
             interrupt: false,
         });
-        let select =
-            |parts: &'static [&'static Part]| crate::builder::bluetooth_cbus(&board(parts), &uem, Some(&gauge));
+        let select = |parts: &'static [&'static Part]| {
+            crate::builder::bluetooth(&board(parts), &uem, Some(&gauge)).map(|b| b.map(|b| (b.device, b.pin)))
+        };
         let bt = PartRef::Bluetooth(&wireless::LRB5_0700101);
-        let at = |device| Box::leak(Box::new([Attach::Wd2(Wd2Point::CbusBluetooth { device })]));
-        let module = |d| part("N430", bt, at(Fact::d(d, "ngfxe:a test's device")));
+        let at = |device, interrupt| Box::leak(Box::new([Attach::Wd2(Wd2Point::CbusBluetooth { device, interrupt })]));
+        let d = |d| Fact::d(d, "ngfxe:a test's device");
+        let pin = |p| Fact::c(p, "ngfxe:a test's interrupt");
+        let module = |n| part("N430", bt, at(d(n), pin(Wd2Pin::genio(22))));
         let one = |p| select(Box::leak(Box::new([p])));
         assert_eq!(select(&[]).unwrap(), None);
         assert_eq!(one(part("N430", bt, &[])).unwrap(), None);
@@ -399,12 +403,18 @@ mod tests {
             ..*module(6)
         }));
         assert_eq!(one(empty).unwrap(), None);
-        assert_eq!(one(module(6)).unwrap(), Some(6));
-        for d in [1, 2, 4, 8] {
-            assert!(one(module(d)).is_err());
+        assert_eq!(one(module(6)).unwrap(), Some((6, 22)));
+        for n in [1, 2, 4, 8] {
+            assert!(one(module(n)).is_err());
         }
-        assert!(one(part("N430", bt, at(Fact::Unknown("test")))).is_err());
+        let genio = pin(Wd2Pin::genio(22));
+        for bad in [pin(Wd2Pin::gpio(22)), pin(Wd2Pin::genio(34)), Fact::Unknown("test")] {
+            assert!(one(part("N430", bt, at(d(6), bad))).is_err());
+        }
+        assert!(one(part("N430", bt, at(Fact::Unknown("test"), genio))).is_err());
         assert!(one(part("D314", PartRef::Mem(&nor::NOR_4347287), module(6).attach)).is_err());
+        let other = PartRef::Bluetooth(&wireless::BC213143A_4370975);
+        assert!(one(part("N430", other, module(6).attach)).is_err());
         assert!(select(Box::leak(Box::new([module(5), module(6)]))).is_err());
     }
 

@@ -337,8 +337,8 @@ fn the_card_supply_and_return_path_follow_the_board() {
     }
 }
 
-/// Read and both WD2 write forms on every CBUS select. Both boards have a power chip and gauge. The UEME has
-/// a second address. N430 has a connection only, so the master still counts an unanswered transfer there.
+/// Read and both WD2 write forms on every CBUS select. Both boards have a power chip and gauge. The UEME has a second
+/// address, and the 6600 its Bluetooth module at 5.
 #[test]
 fn the_assembled_cbus_reaches_each_fitted_target() {
     const DLR: u32 = 0x0C15_0420;
@@ -346,12 +346,8 @@ fn the_assembled_cbus_reaches_each_fitted_target() {
     const LDR: u32 = 0x0C15_0426;
     for (id, second, module) in [("rh51-r1", true, None), ("nhl10-8414", false, Some(5))] {
         for target in 0u8..8 {
-            let answered = matches!(target, 1 | 4) || (target == 2 && second);
-            let expected = if answered || Some(target) == module {
-                RunStop::Reached
-            } else {
-                RunStop::ModelStop
-            };
+            let answered = matches!(target, 1 | 4) || (target == 2 && second) || Some(target) == module;
+            let expected = if answered { RunStop::Reached } else { RunStop::ModelStop };
             for start in [0x0100, 0x0200, 0] {
                 let write = start != 0x0100;
                 let mut p = Program::default();
