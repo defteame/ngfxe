@@ -4,6 +4,8 @@
   <string name="app_name">ngfxe</string>
   <!-- the page's ground in its dark mode, which it starts in -->
   <color name="ground">#0e0e0e</color>
+  <!-- the tile behind the mark, as every app of ngfxe has it -->
+  <color name="icon_ground">#101010</color>
   <style name="Dark" parent="@android:style/Theme.Material.NoActionBar">
     <item name="android:windowBackground">@color/ground</item>
     <item name="android:statusBarColor">@color/ground</item>

@@ -257,11 +257,6 @@ fn resources(root: &Path, ask: &Ask, code: u32, tools: &Tools, work: &Path) -> R
     for (rel, _) in crate::ship::desktop::app_files(&root.join(APP).join("res")) {
         copy(&root.join(APP).join("res").join(&rel), &res.join(&rel))?;
     }
-    // the mark the launcher's icon is made of: the web app's
-    copy(
-        &root.join("src/emulator/apps/ngfxe-app-ui/public/icon-512.png"),
-        &res.join("drawable-nodpi/mark.png"),
-    )?;
     let aapt2 = tools.build.join("aapt2");
     let compiled = work.join("res.zip");
     run(
