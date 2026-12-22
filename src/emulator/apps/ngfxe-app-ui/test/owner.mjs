@@ -332,12 +332,37 @@ async function usage(p, origin) {
   return (await p.send("Storage.getUsageAndQuota", { origin })).usage;
 }
 
+/** Every committed state a phone folder has from now on, by its die's SHA-256 as `read` gives it: read every quarter of
+ *  a second (a running phone commits every 10 s), the first before this returns, until the function returned is called,
+ *  which gives them. */
+export async function statesOf(read) {
+  const seen = [await read()];
+  let on = true;
+  const add = async () => {
+    const s = await read();
+    if (!seen.includes(s)) seen.push(s);
+  };
+  const reading = (async () => {
+    while (on) {
+      await sleep(250);
+      await add();
+    }
+  })();
+  reading.catch(() => {});
+  return async () => {
+    on = false;
+    await reading;
+    await add();
+    return seen;
+  };
+}
+
 export function ownerScenes(h) {
   /** `owner-take-over`: page A runs the phone; page B's Start asks (the phone is open in another tab); *Take it over
    *  here*: A's phone stops at once, A is told, and A writes nothing more (the die and the journal as B left them at
    *  its start, until B's first commit; and none of A's workers writes into the folder from the moment B took it, to the
    *  scene's end: `writesOnceTaken`); A's Export (its tab brought to the front again, the card's menu and item pressed
-   *  through `phoneMenu`) reads the folder's committed state; B runs it. */
+   *  through `phoneMenu`) reads a state the folder had as committed meanwhile; B runs it, and goes on committing. */
   async function takeOver() {
     const { b, p: a, errors } = await h.page({ preload: TOASTS });
     const dl = await h.downloads(b);
@@ -426,12 +451,15 @@ export function ownerScenes(h) {
       // waits on them); its card's menu and the item are pressed where each stands still, checked to have taken
       await b.cdp.send("Target.activateTarget", { targetId: a.targetId });
       await until(() => a.eval(`document.visibilityState === "visible" || null`), 10000, "A's tab in front");
+      const states = await statesOf(async () =>
+        idb
+          ? ((await keptFiles(pb, folder, true))["media/upp.nor"]?.sha256 ?? null)
+          : (await committedIn(pb, folder)).committed,
+      );
       await exportCard(a, name);
       const zip = readFileSync(await zipWait(a, dl, errors));
       const zipDie = zipEntry(zip, "media/upp.nor");
-      const now = idb
-        ? { committed: (await keptFiles(pb, folder, true))["media/upp.nor"]?.sha256 ?? null }
-        : await committedIn(pb, folder);
+      const had = await states();
       const aSaid = await toasts(a);
       const verdict = steadyVerdict(steady);
       const late = writesOnceTaken(await loggedWrites(a, workersA), folder);
@@ -443,7 +471,7 @@ export function ownerScenes(h) {
         a_writes_nothing: verdict.ok,
         // the log had A's own writes while it ran the phone, saw B take it, and has none since
         a_logged_no_write: late.before.length > 0 && late.taken !== null && late.after.length === 0,
-        a_export_committed: zipDie !== null && sha256(zipDie) === now.committed,
+        a_export_committed: zipDie !== null && had.includes(sha256(zipDie)),
         export_has_no_journal: !(zipNames(zip) ?? []).some((e) => /die\.j[01]$/.test(e.name)),
         plain_words: DIALOG.every((d) => words.includes(d)) && plain(aSaid),
         no_errors: errors.length === 0,
@@ -461,6 +489,7 @@ export function ownerScenes(h) {
           after: late.after.slice(0, 10),
         },
         files_at_b: atB,
+        exported: { die: zipDie === null ? null : sha256(zipDie), states: had },
         said: aSaid,
         errors,
       };

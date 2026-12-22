@@ -17,19 +17,23 @@ import { zipEntries } from "./zip-entries.mjs";
  *  worker holds open are read as they stand): the die's size and SHA-256, the journal's files and the sequence numbers
  *  of their whole records, the newest one, and the SHA-256 of the state they commit (the die with the newest whole
  *  record laid over it, in `ngfxe_app_shell::journal`'s format), with that of the SIM card and of the clock kept with it:
- *  the newest record's where it has them, else the folder's own files'. */
+ *  the newest record's where it has them, else the folder's own files'. A file written to as it is read is refused
+ *  (`NotReadableError`): read again, for up to 5 s. */
 export function committedIn(p, folder) {
   return p.eval(`(async () => {
     const root = await (await navigator.storage.getDirectory()).getDirectoryHandle("ngfxe");
     const file = async (path) => {
-      let d = root;
       const parts = path.split("/");
-      try {
-        for (const x of parts.slice(0, -1)) d = await d.getDirectoryHandle(x);
-        return new Uint8Array(await (await (await d.getFileHandle(parts.at(-1))).getFile()).arrayBuffer());
-      } catch (e) {
-        if (e.name === "NotFoundError") return null;
-        throw e;
+      for (const from = performance.now(); ; ) {
+        try {
+          let d = root;
+          for (const x of parts.slice(0, -1)) d = await d.getDirectoryHandle(x);
+          return new Uint8Array(await (await (await d.getFileHandle(parts.at(-1))).getFile()).arrayBuffer());
+        } catch (e) {
+          if (e.name === "NotFoundError") return null;
+          if (e.name !== "NotReadableError" || performance.now() - from > 5000) throw e;
+          await new Promise((ok) => setTimeout(ok, 50));
+        }
       }
     };
     const hex = async (b) =>

@@ -3,7 +3,8 @@
 // read 0 on both sides of it, and the counter moving ends the looks (`steadySample`); the verdict needs `STEADY_FLOOR`
 // looks and fails where one found the folder changed (`steadyVerdict`); a failing stretch says what changed: each file
 // a write by A changed or made, at each of its first changed looks, with A as it saw itself then (`folderChanges`,
-// `changedLook`, `changesShown`). A failed wait for an Export's zip says what the page had then (`zipWait`).
+// `changedLook`, `changesShown`). Every state the folder has while an Export runs is kept, the first and the last read
+// included (`statesOf`). A failed wait for an Export's zip says what the page had then (`zipWait`).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -12,6 +13,7 @@ import {
   changedLook,
   changesShown,
   folderChanges,
+  statesOf,
   STEADY_FLOOR,
   steadySample,
   steadyVerdict,
@@ -112,6 +114,30 @@ function fakePage(answers) {
     },
   };
 }
+
+test("each state the folder has while an Export runs is kept once, from before it to after it", async () => {
+  // B commits while the Export runs: the state it read is the folder's first, a later one or the last
+  const reads = ["one", "one", "two", "three"];
+  let read = 0;
+  const states = await statesOf(async () => reads[Math.min(read++, reads.length - 1)]);
+  assert.equal(read, 1, "the first read is over before the Export begins");
+  while (read < 3) await new Promise((ok) => setTimeout(ok, 20));
+  assert.deepEqual(await states(), ["one", "two", "three"]);
+  // no reading goes on once they are given
+  const after = read;
+  await new Promise((ok) => setTimeout(ok, 300));
+  assert.equal(read, after);
+});
+
+test("a folder that cannot be read while an Export runs fails the scene, once its states are asked for", async () => {
+  let read = 0;
+  const states = await statesOf(async () => {
+    if (read++ > 0) throw new Error("the folder is gone");
+    return "one";
+  });
+  await new Promise((ok) => setTimeout(ok, 300));
+  await assert.rejects(states(), /the folder is gone/);
+});
 
 test("an Export's zip that comes is its file, and nothing of the page is read", async () => {
   const p = fakePage({});
