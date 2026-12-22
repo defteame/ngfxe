@@ -42,9 +42,6 @@ use cranelift_module::{ModuleError, ModuleResult};
 /// A chunk's bytes (2 MiB: one transparent huge page on x86-64 Linux).
 pub(crate) const CHUNK: usize = 2 << 20;
 
-/// A page's bytes, as the arena seals them (x86-64's 4 KiB).
-const PAGE: usize = 4096;
-
 /// A block's alignment in the arena: 64 bytes, so no cache line holds two blocks' code.
 const ALIGN: usize = 64;
 
@@ -87,6 +84,8 @@ struct Inner {
     end: usize,
     /// Sealed (else packed).
     sealed: bool,
+    /// A page's bytes, as the host protects them: 4 KiB, or 16 where the kernel was built so.
+    page: usize,
     /// Chunks advised to huge pages (Linux; packed only).
     huge: bool,
     placed: Placed,
@@ -107,12 +106,18 @@ impl Arena {
         if kind == CodeArena::Off || !cfg!(target_arch = "x86_64") {
             return None;
         }
+        Arena::paged(kind, huge, region::page::size())
+    }
+
+    /// [`Arena::new`]'s on any processor, with pages of `page` bytes: the host's, or a multiple of them.
+    fn paged(kind: CodeArena, huge: bool, page: usize) -> Option<Arena> {
         let sealed = kind == CodeArena::Sealed;
         let mut inner = Inner {
             chunks: Vec::new(),
             at: 0,
             end: 0,
             sealed,
+            page,
             huge: huge && !sealed,
             placed: Placed::default(),
         };
@@ -128,10 +133,14 @@ impl Arena {
     /// A memory provider for one compiler's module: code from the arena, anything else (none, for the blocks' modules)
     /// from `cranelift-jit`'s own memory.
     pub(crate) fn provider(&self) -> Box<dyn JITMemoryProvider + Send> {
-        let sealed = self.0.lock().unwrap_or_else(PoisonError::into_inner).sealed;
+        let (sealed, page) = {
+            let g = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            (g.sealed, g.page)
+        };
         Box::new(Provider {
             arena: self.clone(),
             sealed,
+            page,
             pending: Vec::new(),
             other: SystemMemoryProvider::new(),
         })
@@ -141,7 +150,7 @@ impl Arena {
     fn code(&self, size: usize, align: u64) -> Option<*mut u8> {
         let mut g = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let a = usize::try_from(align).unwrap_or(usize::MAX).max(ALIGN);
-        if !a.is_power_of_two() || a > PAGE || size == 0 {
+        if !a.is_power_of_two() || a > g.page || size == 0 {
             return None;
         }
         let mut at = g.at.checked_add(a - 1)? & !(a - 1);
@@ -161,7 +170,7 @@ impl Arena {
         // sealed: the next block on the page after this one's last, at the offset where this one ended -- no page holds
         // two blocks' code, the starts still spread over a page
         g.at = if g.sealed {
-            end.next_multiple_of(PAGE) + end % PAGE
+            end.next_multiple_of(g.page) + end % g.page
         } else {
             end
         };
@@ -222,6 +231,8 @@ struct Provider {
     arena: Arena,
     /// The arena is sealed: the blocks placed since the last finalize, to be made executable then.
     sealed: bool,
+    /// The arena's page ([`Inner::page`]).
+    page: usize,
     pending: Vec<(usize, usize)>,
     other: SystemMemoryProvider,
 }
@@ -255,8 +266,8 @@ impl JITMemoryProvider for Provider {
     /// one writes again. The rest as `cranelift-jit` does.
     fn finalize(&mut self, branch_protection: BranchProtection) -> ModuleResult<()> {
         for (p, n) in self.pending.drain(..) {
-            let lo = p & !(PAGE - 1);
-            let hi = (p + n).next_multiple_of(PAGE);
+            let lo = p & !(self.page - 1);
+            let hi = (p + n).next_multiple_of(self.page);
             // SAFETY: `[lo, hi)` lies inside a chunk the arena owns, on pages only this block's code occupies
             // (`Arena::code`'s sealed rule), written by its module and finalized now: no one writes them again
             unsafe { region::protect(lo as *const u8, hi - lo, region::Protection::READ_EXECUTE) }.map_err(|e| {
@@ -266,5 +277,38 @@ impl JITMemoryProvider for Provider {
             })?;
         }
         self.other.finalize(branch_protection)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ALIGN, Arena, CodeArena};
+
+    /// Sealed, a block's pages are its own whatever a page's size, and the next starts at the offset where it ended, so
+    /// the starts still fall all over a page.
+    #[test]
+    fn a_sealed_block_shares_no_page_of_either_size() {
+        for page in [4_usize << 10, 16 << 10] {
+            if !page.is_multiple_of(region::page::size()) {
+                continue;
+            }
+            let a = Arena::paged(CodeArena::Sealed, false, page).expect("plain memory");
+            let mut last: Option<(usize, u64)> = None;
+            let mut starts = std::collections::BTreeSet::new();
+            for size in (0..400).map(|k| 40 + k * 97 % 9000) {
+                let p = a.code(size, 16).expect("a block placed") as usize;
+                assert_eq!(p % ALIGN, 0);
+                let chunk = a.placed().chunks;
+                if let Some((end, of)) = last
+                    && of == chunk
+                {
+                    assert!(p / page > (end - 1) / page, "{page}: a page of two blocks");
+                    assert_eq!(p % page, end.next_multiple_of(ALIGN) % page);
+                }
+                starts.insert(p % page / ALIGN);
+                last = Some((p + size, chunk));
+            }
+            assert!(starts.len() > 40, "{page}: {} starts", starts.len());
+        }
     }
 }

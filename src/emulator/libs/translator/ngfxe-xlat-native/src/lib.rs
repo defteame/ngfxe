@@ -17,6 +17,11 @@
 //! | `lower` | the lowering: what a block's code may touch, by construction |
 //! | `jit` | [`Native`]: the module the blocks are compiled into, the call, the trampolines (`unsafe`, listed in `repo-policy.toml`) |
 //! | `arena` | [`CodeArena`]: where the blocks' code lies — in shared chunks, sealed (the default) or packed (`unsafe`, listed) |
+//! | `host` | how new code reaches the processor's other cores, asked before the first block (`unsafe`, listed) |
+//!
+//! **A host that refuses** the translator its code is known at once: [`Native::new`] makes one small function and runs
+//! it, and gives the host's reason where that fails. A block refused later is the interpreter's
+//! ([`Stats::failed`]).
 //!
 //! **Exact**: a block's code has the IR's own semantics (`ngfxe_xlat::ir::fold_bin`, `fold_un`; the safe executor's
 //! masks). The lockstep tests hold it to the interpreter: the recorded worlds block by block with the write log
@@ -24,13 +29,14 @@
 //!
 //! **Safe by construction**: a block's code touches only its fields, the guest's memory through its lowering, the
 //! frame's tables and the trampolines, and nothing in the IR (a translator's bug included) can make it touch anything
-//! else; the argument is `lower`'s, and `jit`'s for the call. The code arena (`arena`) is the crate's other `unsafe`,
-//! with its own argument.
+//! else; the argument is `lower`'s, and `jit`'s for the call. The code arena (`arena`) and the question to the host
+//! (`host`) are the crate's other `unsafe`, each with its own argument.
 //!
 //! Native targets only (Cranelift's code generator and executable memory); no host access but that memory, no global
 //! state.
 
 mod arena;
+mod host;
 mod jit;
 mod lower;
 

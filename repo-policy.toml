@@ -788,6 +788,7 @@ allow = [ # modules allowed `unsafe` with a reason each (`docs/decisions.md#unsa
   "src/emulator/apps/ngfxe-desktop/src/one_copy/window.rs",      # the open copy's window, for a second start: marked by its data folder (SetPropW), found (FindWindowExW, GetPropW), asked for an answer (SendMessageTimeoutW), restored and brought to the front (IsIconic, ShowWindowAsync, GetLastActivePopup, SetForegroundWindow)
   "src/emulator/libs/translator/ngfxe-xlat-wasm/src/js.rs",      # the translator's browser executor: a generated block called through the function table, its trampolines' context
   "src/emulator/libs/translator/ngfxe-xlat-native/src/arena.rs", # the desktop executor's code arena: memory mapped once, written by cranelift-jit, made executable when sealed, huge pages advised when packed
+  "src/emulator/libs/translator/ngfxe-xlat-native/src/host.rs",  # the desktop executor: Linux's membarrier asked which of its kinds the kernel has
   "src/emulator/libs/translator/ngfxe-xlat-native/src/jit.rs",   # the desktop executor: compiled blocks called as functions (chained successors through the held link), trampoline context, the module Send, prefetch hints
   "tools/xtask/src/gate/validate/clock.rs",                      # the gate's step clocks: a job object's CPU accounting of a step's processes, the host's busy time (Win32)
   "tools/xtask/src/util/disk.rs",                                # the free space of a folder's drive, for the warning about a system drive that fills (Win32)

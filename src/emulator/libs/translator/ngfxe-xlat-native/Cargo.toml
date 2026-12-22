@@ -28,8 +28,8 @@ cranelift-native = { workspace = true }
 # the code arena's executable memory (MIT; already in the graph through cranelift-jit)
 region = { workspace = true }
 
-[target.'cfg(target_os = "linux")'.dependencies]
-# the code arena's huge pages (madvise)
+[target.'cfg(any(target_os = "linux", target_os = "android"))'.dependencies]
+# the code arena's huge pages (madvise), the barrier for new code (membarrier)
 libc = { workspace = true }
 
 [dev-dependencies]

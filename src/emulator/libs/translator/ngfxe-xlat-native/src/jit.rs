@@ -25,15 +25,15 @@
 
 #![allow(unsafe_code)] // repo-policy.toml [unsafe]: a block compiled into the process called as a function, its trampolines' context, the module Send, a prefetch hint
 
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use cranelift_codegen::Context;
-use cranelift_codegen::ir::{AbiParam, types};
+use cranelift_codegen::ir::{AbiParam, InstBuilder, types};
 use cranelift_codegen::settings::{self, Configurable};
-use cranelift_frontend::FunctionBuilderContext;
-use cranelift_jit::{JITBuilder, JITModule};
+use cranelift_frontend::{FunctionBuilder, FunctionBuilderContext};
+use cranelift_jit::{JITBuilder, JITMemoryProvider, JITModule};
 use cranelift_module::{FuncId, Linkage, Module, ModuleError, ModuleResult};
 
 use core::marker::PhantomData;
@@ -46,6 +46,7 @@ use ngfxe_xlat::ir::{Func, Inst};
 
 use crate::NativeOptions;
 use crate::arena::Arena;
+use crate::host::{self, Barrier};
 use crate::lower::{Imports, build};
 
 /// A compiled block's code: the function the module holds.
@@ -88,7 +89,7 @@ pub struct Stats {
     pub compile: Duration,
     /// Links set in the blocks' code.
     pub links: u64,
-    /// Blocks whose code the host refused its memory ([`ModuleError::Allocation`]): never ready, their bundles the
+    /// Blocks whose code the host refused (its memory, or its pages made executable): never ready, their bundles the
     /// interpreter's.
     pub failed: u64,
 }
@@ -219,9 +220,9 @@ struct Done {
 }
 
 impl<G: Guest> Compiler<G> {
-    /// A compiler with `opts`' settings, its code placed in `arena` when there is one, else in `cranelift-jit`'s own
-    /// memory.
-    fn new(opts: NativeOptions, arena: Option<&Arena>) -> Result<Compiler<G>, String> {
+    /// A compiler with `opts`' settings, its code placed in `memory` when there is one (an arena's), else in
+    /// `cranelift-jit`'s own.
+    fn new(opts: NativeOptions, memory: Option<Box<dyn JITMemoryProvider + Send>>) -> Result<Compiler<G>, String> {
         let mut flags = settings::builder();
         for (k, v) in [
             ("opt_level", opts.opt_level),
@@ -249,8 +250,8 @@ impl<G: Guest> Compiler<G> {
         builder.symbol("xl_cross", xl_cross::<G> as *const u8);
         #[cfg(feature = "copr")]
         builder.symbol("xl_copr", xl_copr::<G> as *const u8);
-        if let Some(a) = arena {
-            builder.memory_provider(a.provider());
+        if let Some(m) = memory {
+            builder.memory_provider(m);
         }
         let mut module = Box::new(JITModule::new(builder));
         let ptr = types::I64;
@@ -333,7 +334,7 @@ impl<G: Guest> Compiler<G> {
     /// `f` compiled as one block function: its code's address and its bytes.
     ///
     /// # Errors
-    /// The host refused the code its memory ([`ModuleError::Allocation`]: an allocation, its pages made executable).
+    /// The host refused the code: its memory, or its pages made executable.
     ///
     /// # Panics
     /// On any other Cranelift error: a bug in the lowering (the IR is well formed by the builder's construction).
@@ -366,6 +367,17 @@ impl<G: Guest> Compiler<G> {
         };
         let fc = self.module.isa().frontend_config();
         build::<G>(&mut self.ctx.func, &mut self.fctx, f, imports, self.opts, fc);
+        self.place()
+    }
+
+    /// The function in the context compiled and made executable: its code's address and its bytes.
+    ///
+    /// # Errors
+    /// As [`Compiler::function`].
+    ///
+    /// # Panics
+    /// As [`Compiler::function`].
+    fn place(&mut self) -> Result<(usize, u64), Box<ModuleError>> {
         let name = format!("b{}", self.n);
         self.n += 1;
         let id = self
@@ -384,9 +396,38 @@ impl<G: Guest> Compiler<G> {
             }
         }
         self.module.clear_context(&mut self.ctx);
-        host_only(self.module.finalize_definitions(), "the module's code made executable")?;
+        // written already: what fails from here on is the host's refusal, whatever kind the module calls it
+        self.module.finalize_definitions().map_err(Box::new)?;
         let p = self.module.get_finalized_function(id);
         Ok((p as usize, bytes))
+    }
+
+    /// Makes one function as every block is made, and runs it: whether this host lets the process run code it wrote. So
+    /// a host that does not is known before the first block, and its reason said.
+    ///
+    /// # Errors
+    /// The host's reason.
+    fn try_out(&mut self) -> Result<(), String> {
+        const SAYS: i64 = 0x1234_5678;
+        self.module.clear_context(&mut self.ctx);
+        self.ctx.func.signature.returns.push(AbiParam::new(types::I64));
+        let mut b = FunctionBuilder::new(&mut self.ctx.func, &mut self.fctx);
+        let entry = b.create_block();
+        b.switch_to_block(entry);
+        b.seal_block(entry);
+        let v = b.ins().iconst(types::I64, SAYS);
+        b.ins().return_(&[v]);
+        b.finalize(self.module.isa().frontend_config());
+        let (p, _) = self
+            .place()
+            .map_err(|e| format!("this system refused the translator its code: {e}"))?;
+        // SAFETY: `p` is the address of the function just compiled for this very signature, executable, in a module
+        // alive while `self` is; it reads and writes no memory
+        let f = unsafe { core::mem::transmute::<usize, extern "C" fn() -> i64>(p) };
+        match f() {
+            SAYS => Ok(()),
+            _ => Err(String::from("this system runs other code than the translator wrote")),
+        }
     }
 }
 
@@ -460,13 +501,19 @@ pub struct Native<G: Guest> {
     pub made_away: u64,
     /// The code arena its compilers use ([`NativeOptions::arena`]), if any.
     arena: Option<Arena>,
+    /// How new code reaches the processor's other cores here.
+    barrier: Barrier,
+    /// The compiler's threads are gone while the executor lives (one panicked): no block comes any more.
+    ended: bool,
 }
 
 impl<G: Guest> Native<G> {
     /// An executor compiling as `mode` has it.
-    fn with_mode(mode: Mode<G>, opts: NativeOptions, arena: Option<Arena>) -> Native<G> {
+    fn with_mode(mode: Mode<G>, opts: NativeOptions, arena: Option<Arena>, barrier: Barrier) -> Native<G> {
         Native {
             arena,
+            barrier,
+            ended: false,
             mode,
             slots: Vec::new(),
             links: Vec::new(),
@@ -482,11 +529,14 @@ impl<G: Guest> Native<G> {
     /// An executor for this host's instruction set, compiling on the caller's thread.
     ///
     /// # Errors
-    /// The host has no Cranelift backend, or the backend refuses the settings.
+    /// The host has no Cranelift backend, the backend refuses the settings, or the host does not let this process run
+    /// code it wrote (a small function is made and run first).
     pub fn new(opts: NativeOptions) -> Result<Native<G>, String> {
+        let barrier = host::barrier()?;
         let arena = arena(opts);
-        let c = Box::new(Compiler::new(opts, arena.as_ref())?);
-        Ok(Native::with_mode(Mode::Here(c), opts, arena))
+        let mut c = Box::new(Compiler::new(opts, arena.as_ref().map(Arena::provider))?);
+        c.try_out()?;
+        Ok(Native::with_mode(Mode::Here(c), opts, arena, barrier))
     }
 
     /// An executor that compiles on threads `spawn` starts (the host's; this crate starts none). The module moves
@@ -500,14 +550,19 @@ impl<G: Guest> Native<G> {
         clock: Option<fn() -> Duration>,
         spawn: &dyn Fn(Box<dyn FnOnce() + Send>),
     ) -> Result<Native<G>, String> {
+        let barrier = host::barrier()?;
         let (jobs, rx) = channel::<Work<G>>();
         let (tx, done) = channel::<Back<G>>();
         // the threads take the work in turn (`NativeOptions::threads`), each into a module of its own
         let rx = Arc::new(Mutex::new(rx));
         // one arena for every thread's module
         let arena = arena(opts);
-        for _ in 0..opts.threads.max(1) {
-            let mut c = Box::new(Compiler::<G>::new(opts, arena.as_ref())?);
+        for t in 0..opts.threads.max(1) {
+            let mut c = Box::new(Compiler::<G>::new(opts, arena.as_ref().map(Arena::provider))?);
+            // the first alone, before any thread is started: what the host lets one do it lets all
+            if t == 0 {
+                c.try_out()?;
+            }
             c.clock = clock;
             let (rx, tx) = (Arc::clone(&rx), tx.clone());
             spawn(Box::new(move || {
@@ -537,7 +592,7 @@ impl<G: Guest> Native<G> {
                 drop(c);
             }));
         }
-        Ok(Native::with_mode(Mode::Away { jobs, done }, opts, arena))
+        Ok(Native::with_mode(Mode::Away { jobs, done }, opts, arena, barrier))
     }
 
     /// Sets the clock that times compiles made here (the host's; this crate reads none).
@@ -653,13 +708,26 @@ impl<G: Guest> Native<G> {
     /// What the compiler's thread has sent back since: the blocks compiled kept, the makings held for the dispatcher.
     fn receive(&mut self) {
         let mut got = Vec::new();
+        let mut ended = false;
         if let Mode::Away { done, .. } = &self.mode {
-            while let Ok(d) = done.try_recv() {
-                got.push(d);
+            loop {
+                match done.try_recv() {
+                    Ok(d) => got.push(d),
+                    Err(TryRecvError::Empty) => break,
+                    Err(TryRecvError::Disconnected) => {
+                        ended = true;
+                        break;
+                    }
+                }
             }
         }
         for b in got {
             self.back(b);
+        }
+        // the threads gone: what was asked of them never comes, and nothing waits for it
+        if ended {
+            self.ended = true;
+            self.pending = 0;
         }
     }
 
@@ -895,9 +963,18 @@ impl<G: Guest> Executor<G> for Native<G> {
         if s.failed != 0 {
             writeln!(
                 out,
-                "xlat      native: {} block(s) whose code the host refused its memory (their bundles interpreted)",
+                "xlat      native: {} block(s) whose code the host refused (their bundles interpreted)",
                 s.failed
             )?;
+        }
+        if self.ended {
+            writeln!(
+                out,
+                "xlat      native: the compiler's threads have ended: no block is made any more"
+            )?;
+        }
+        if let Some(how) = self.barrier.words() {
+            writeln!(out, "xlat      native: {how}")?;
         }
         if let Some(a) = &self.arena {
             let p = a.placed();
@@ -996,13 +1073,70 @@ mod refused {
     use std::io;
     use std::time::Duration;
 
-    use cranelift_module::ModuleError;
+    use cranelift_jit::{BranchProtection, JITMemoryKind, JITMemoryProvider, SystemMemoryProvider};
+    use cranelift_module::{ModuleError, ModuleResult};
     use ngfxe_xlat::exec::Executor;
     use ngfxe_xlat::ir::Func;
-    use ngfxe_xlat_testkit::toy::Toy;
+    use ngfxe_xlat_testkit::toy::{Toy, check_back};
 
-    use super::{Code, Done, Native, host_only};
+    use super::{Code, Compiler, Done, Mode, Native, host_only};
     use crate::NativeOptions;
+    use crate::host::Barrier;
+
+    /// `cranelift-jit`'s own memory on a host that does not make its pages executable at the times `no` picks, counted
+    /// from 1.
+    struct Refusing {
+        of: SystemMemoryProvider,
+        no: fn(u32) -> bool,
+        at: u32,
+    }
+
+    impl JITMemoryProvider for Refusing {
+        fn allocate(&mut self, size: usize, align: u64, kind: JITMemoryKind) -> io::Result<*mut u8> {
+            self.of.allocate(size, align, kind)
+        }
+
+        unsafe fn free_memory(&mut self) {
+            // SAFETY: the caller's, the provider's own contract
+            unsafe { self.of.free_memory() };
+        }
+
+        fn finalize(&mut self, branch_protection: BranchProtection) -> ModuleResult<()> {
+            self.at += 1;
+            if (self.no)(self.at) {
+                return Err(ModuleError::Backend(io::Error::other("no executable pages").into()));
+            }
+            self.of.finalize(branch_protection)
+        }
+    }
+
+    fn compiler(no: fn(u32) -> bool) -> Compiler<Toy> {
+        let of = SystemMemoryProvider::new();
+        Compiler::new(NativeOptions::default(), Some(Box::new(Refusing { of, no, at: 0 }))).expect("a compiler")
+    }
+
+    /// A host that never lets code run is known before the first block, with its reason.
+    #[test]
+    fn a_host_that_refuses_from_the_start_is_known_at_once() {
+        let said = compiler(|_| true).try_out().unwrap_err();
+        assert!(
+            said.contains("refused the translator") && said.contains("no executable pages"),
+            "{said}"
+        );
+    }
+
+    /// One that refuses later on, once or for good: the machine goes on exactly, those blocks interpreted.
+    #[test]
+    fn a_host_that_refuses_later_on_leaves_the_blocks_to_the_interpreter() {
+        for (no, for_good) in [((|n| n == 3 || n == 10) as fn(u32) -> bool, false), (|n| n > 12, true)] {
+            let mut c = compiler(no);
+            c.try_out().unwrap();
+            let opts = NativeOptions::default();
+            let e = Native::with_mode(Mode::Here(Box::new(c)), opts, None, Barrier::None);
+            let (_, e) = check_back(e).expect("the toy guest exact");
+            assert!(e.stats.failed == 2 || for_good && e.stats.failed > 2, "{:?}", e.stats);
+        }
+    }
 
     /// A block whose code the host refused its memory stays the interpreter's: the refusal handed on (any other
     /// error is the lowering's bug, a panic), the block never ready, the failure counted and reported.

@@ -12,8 +12,12 @@ guests in native builds (the command line, the desktop app), and the tests run t
   and the trampolines. `NativeOptions`: the executor's settings (Cranelift, the write log, fields in memory, chaining,
   threads, the hot count, the code arena, huge pages).
 - `CodeArena` (`arena`): where the blocks' code lies, sealed by default (no page writable and executable at once).
+- `host`: how new code reaches the processor's other cores, asked before the first block.
 
-`jit` and `arena` are the crate's `unsafe` modules, each listed with its reason in `repo-policy.toml`; `lower`'s module
-documentation holds the safety argument the call of a block's code rests on.
+A host that does not let the process run code it wrote is known at once (`Native::new` makes a small function and runs
+it) and gives its reason; the phone is then interpreted. A block refused later is interpreted too.
+
+`jit`, `arena` and `host` are the crate's `unsafe` modules, each listed with its reason in `repo-policy.toml`;
+`lower`'s module documentation holds the safety argument the call of a block's code rests on.
 
 Design: [the code translator](../../../../../docs/architecture/processors-and-dsp.md#the-code-translator).
