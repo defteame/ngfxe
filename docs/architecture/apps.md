@@ -122,7 +122,7 @@ once more when it takes them again. The log marks any missing lines. A failed wr
 cache, such as the translators' store or the DSP translator profile, is recorded only in the log.
 
 In a browser one tab owns a phone (a Web Lock per phone folder). Another tab's *Start* asks first, and
-*Take it over here* stops the phone in the tab that ran it.
+*Take it over here* stops the phone in the tab that ran it. No other tab changes its memory card meanwhile.
 
 The blocks a phone's code translators made can be kept apart from its folder: for each phone a store,
 `xlat/<phone>+<version>+<time>.store` under the storage's root (`ngfxe_app_shell::xlat_store`), written as the phone

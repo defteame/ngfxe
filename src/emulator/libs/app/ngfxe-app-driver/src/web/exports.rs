@@ -182,6 +182,7 @@ pub fn start(port: JsValue) -> Result<CoreHandle, JsValue> {
         opening: None,
         pending: Vec::new(),
         owned: None,
+        letting_go: 0,
         keeping: false,
         appends_at: 0.0,
         appends_forced: false,

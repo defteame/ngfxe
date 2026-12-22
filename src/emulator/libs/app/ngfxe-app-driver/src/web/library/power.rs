@@ -479,7 +479,7 @@ pub(in crate::web) async fn power_on(
     };
     // one owner per phone across the origin's tabs (`crate::web::owner`): its lock before any of its files; another tab
     // running it, or one ending, is waited for a moment, then reported
-    match owner::acquire(w, &dir.path).await {
+    match owner::acquire(w, &dir).await {
         Ok(Some(o)) => w.borrow_mut().owned = Some(o),
         Ok(None) => {
             refuse(w, vec![HELD.to_owned()]);
@@ -1168,6 +1168,7 @@ fn closed_as(w: &Shared, taken: bool) {
         keep = None;
     }
     let owned = w.borrow_mut().owned.take();
+    w.borrow_mut().letting_go += 1;
     w.borrow_mut().appends_forced = true;
     kick_keeper(w);
     display_blank(w, None);
@@ -1178,8 +1179,9 @@ fn closed_as(w: &Shared, taken: bool) {
         }
         // the phone's lock let go, its files closed and whole first
         if let Some(o) = owned {
-            o.release();
+            o.let_go().await;
         }
+        w2.borrow_mut().letting_go -= 1;
         if had {
             // the library once the phone's files are written (a snapshot or screenshot just taken, the session's last
             // lines): the page then reports the phone closed, since a page reloaded earlier would lose what the keeper

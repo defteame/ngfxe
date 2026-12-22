@@ -387,11 +387,12 @@ pub(super) async fn move_cards(w: &Shared, key: &str, from: Option<CardFrom>, re
     }
 }
 
-/// The folder of the phone `key`, which has a slot and runs in no tab.
+/// The folder of the phone `key`, which has a slot and runs in no tab, held for a change ([`owner::claim`]): let go once the
+/// card is changed, so no tab starts the phone meanwhile.
 ///
 /// # Errors
 /// Why it can't be touched now, in a person's words.
-async fn card_dir(w: &Shared, store: &Store, key: &str) -> Result<PhoneDir, String> {
+async fn card_dir(w: &Shared, store: &Store, key: &str) -> Result<(PhoneDir, owner::Owned), String> {
     let row = Box::pin(super::scan::row(w, store, key)).await;
     let slot = |(img, _): &(PhoneImage, PhoneDir)| img.machine.as_ref().is_some_and(|m| m.face.card_slot);
     let (_, dir) = row
@@ -400,12 +401,11 @@ async fn card_dir(w: &Shared, store: &Store, key: &str) -> Result<PhoneDir, Stri
     if w.borrow().phone.as_ref().is_some_and(|p| p.dir() == dir.path) {
         return Err(String::from("the phone runs: stop it first"));
     }
-    if Box::pin(owner::held(dir.slug())).await {
-        return Err(String::from("this phone is open in another tab: close it there first"));
-    }
     // a phone that was just stopped has its last state on the way to its folder
     Box::pin(super::keeper_caught_up(w)).await;
-    Ok(dir)
+    let own = Box::pin(owner::claim(w, &dir, owner::CLAIM_MS)).await;
+    let own = own.ok_or("this phone is open in another tab: close it there first")?;
+    Ok((dir, own))
 }
 
 async fn moved(
@@ -416,7 +416,7 @@ async fn moved(
     given: Option<&JsValue>,
 ) -> Result<(), String> {
     let store = super::store_of(w).ok_or(super::NO_STORE)?;
-    let dir = Box::pin(card_dir(w, &store, key)).await?;
+    let (dir, own) = Box::pin(card_dir(w, &store, key)).await?;
     let places = card_places(&dir.path);
     Box::pin(settle_cards(&store, &places)).await?;
     let [card, out, moving] = &places;
@@ -430,6 +430,7 @@ async fn moved(
     for s in steps {
         Box::pin(step(&store, &places, *s)).await?;
     }
+    own.let_go().await;
     Ok(())
 }
 
@@ -462,10 +463,11 @@ fn digest_of(card: &ngfxe_card::Image) -> String {
 pub(super) async fn read_card(w: &Shared, key: &str) {
     let read = async {
         let store = super::store_of(w).ok_or(super::NO_STORE)?;
-        let dir = Box::pin(card_dir(w, &store, key)).await?;
+        let (dir, own) = Box::pin(card_dir(w, &store, key)).await?;
         let places = card_places(&dir.path);
         Box::pin(settle_cards(&store, &places)).await?;
         let file = store.read(&places[0]).await.map_err(plain)?;
+        own.let_go().await;
         let file = file.ok_or(ngfxe_app_model::folder::NO_CARD)?;
         let digest = digest_of(&ngfxe_card::Image::open(&file).map_err(|e| e.to_string())?);
         Ok::<_, String>((file, digest))
@@ -491,7 +493,7 @@ pub(super) async fn write_card(w: &Shared, key: &str, digest: &str, given: &[JsV
     let written = async {
         let given = given.first().ok_or("the page gave no card")?;
         let store = super::store_of(w).ok_or(super::NO_STORE)?;
-        let dir = Box::pin(card_dir(w, &store, key)).await?;
+        let (dir, own) = Box::pin(card_dir(w, &store, key)).await?;
         let places = card_places(&dir.path);
         Box::pin(settle_cards(&store, &places)).await?;
         // the card there first, let go once told: a full 128 MB card is held twice at most, never three times
@@ -510,7 +512,9 @@ pub(super) async fn write_card(w: &Shared, key: &str, digest: &str, given: &[JsV
             return Err(String::from("the page gave another card"));
         }
         drop(changed);
-        store.write(&places[0], &file).await.map_err(plain)
+        store.write(&places[0], &file).await.map_err(plain)?;
+        own.let_go().await;
+        Ok(())
     };
     let done: Result<(), String> = written.await;
     card_changed(w, key, done).await;
@@ -552,7 +556,11 @@ pub(super) async fn save_card(w: &Shared, key: &str, name: &str) {
             w.borrow().phone.as_ref().and_then(|p| p.memory_card())
         } else {
             let places = card_places(&dir);
-            settle_cards(&store, &places).await?;
+            // a card left on its way by a move cut short; one another tab moves now is that tab's
+            if let Some(own) = owner::claim(w, &PhoneDir { path: dir }, 0.0).await {
+                settle_cards(&store, &places).await?;
+                own.let_go().await;
+            }
             let file = store.read(&places[0]).await?;
             let card = file.map(|f| ngfxe_card::Image::open(&f)).transpose();
             card.map_err(|e| e.to_string())?

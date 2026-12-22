@@ -1326,6 +1326,30 @@ fn one_tab_takes_a_phone_over_from_another_and_the_first_writes_nothing_after() 
     }
 }
 
+/// Page A runs a 6230 (`rh12-v0550`) with a memory card, in OPFS and IndexedDB: page B's *Memory card…* neither takes the
+/// card out nor puts another in, and says why; the card's files stay as they were, byte for byte; B's *Phone content* says
+/// that the phone runs in another tab. Once A's phone has stopped, B takes out the card as A left it.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_memory_card_stays_as_it_is_while_another_tab_runs_its_phone() {
+    let test = "web_app::a_memory_card_stays_as_it_is_while_another_tab_runs_its_phone";
+    let Some(die) = ngfxe_tests::die_or_skip(test, "rh12-v0550") else {
+        return;
+    };
+    let Some(dist) = dist_or_skip(test, &["app/index.html"], "web app") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else {
+        return;
+    };
+    if !chrome_or_skip(test) {
+        return;
+    }
+    for query in ["?flag.models.early=on", "?flag.models.early=on&store=idb"] {
+        on_this_die(test, &dist, &die, &node, query, &[], &["owner-card"]);
+    }
+}
+
 /// Page A runs the phone and page B's Start asks; once A's tab closes, B's phone starts by itself within 30 s, with no
 /// take-over.
 #[test]

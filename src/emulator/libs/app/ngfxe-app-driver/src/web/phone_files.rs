@@ -180,7 +180,7 @@ pub(super) async fn read(w: &Shared, key: &str) {
     match Box::pin(library::kept_state(&store, &dir)).await {
         Ok(Some((mut die, at))) => {
             die.append(&mut Box::pin(nand_beside(&store, &dir.die())).await);
-            let elsewhere = owner::held(dir.slug()).await;
+            let elsewhere = owner::held(w, &dir).await;
             still(&port, if elsewhere { "other_tab" } else { "kept" }, at, &die);
         }
         // never run, or reset: what its flash image holds

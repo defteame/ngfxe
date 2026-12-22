@@ -87,6 +87,19 @@ impl PhoneDir {
         self.path.rsplit('/').next().unwrap_or(&self.path)
     }
 
+    /// The name of its lock across a browser's tabs: held by the one that runs its phone (the page's own copy of the name:
+    /// `core/owner.ts`, `lockOfKey`).
+    #[must_use]
+    pub fn lock(&self) -> String {
+        format!("ngfxe-phone:{}", self.path)
+    }
+
+    /// The name of the lock held while its folder is changed with its phone off.
+    #[must_use]
+    pub fn change_lock(&self) -> String {
+        format!("ngfxe-change:{}", self.path)
+    }
+
     /// The kept die.
     #[must_use]
     pub fn die(&self) -> String {
@@ -346,6 +359,14 @@ mod tests {
 
     fn p(v: &[&str]) -> Vec<String> {
         v.iter().map(|s| (*s).to_owned()).collect()
+    }
+
+    /// The name the page asks for too (`core/owner.test.ts` holds its form): by the phone's folder, never its slug alone.
+    #[test]
+    fn a_phones_locks_are_named_by_its_folder() {
+        let dir = PhoneDir::of("my-phone-v-a4-08");
+        assert_eq!(dir.lock(), "ngfxe-phone:phones/my-phone-v-a4-08");
+        assert_eq!(dir.change_lock(), "ngfxe-change:phones/my-phone-v-a4-08");
     }
 
     #[test]

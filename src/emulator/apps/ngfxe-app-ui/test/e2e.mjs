@@ -5470,7 +5470,7 @@ async function buildJourney(files, how = "installer") {
 
 const needsDie = new Set([
   "key-highlight",
-  ...["owner-take-over", "owner-wait", "owner-restored", "kept-refused", "kept-unopened"],
+  ...["owner-card", "owner-take-over", "owner-wait", "owner-restored", "kept-refused", "kept-unopened"],
   ...["bfcache-return", "bfcache-return-touch"],
   "ask-granted",
   "ask-denied",

@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! One owner per phone across the origin's tabs: a Web Lock per phone folder (`navigator.locks`, [`name`]), taken
-//! before any of the phone's files is opened and held for the phone's life. Two pages running the same phone (a second
-//! tab, a restored tab beside a new one) would each write its folder; with the lock only one does.
+//! One owner per phone across the origin's tabs: a Web Lock per phone folder (`navigator.locks`, [`PhoneDir::lock`]),
+//! taken before any of the phone's files is opened and held for the phone's life. Two pages running the same phone (a
+//! second tab, a restored tab beside a new one) would each write its folder; with the lock only one does.
 //!
 //! - Asked at start ([`acquire`]): granted at once, or retried every half second for at most [`WAIT_MS`] (a tab the
 //!   browser killed releases its locks a moment after its worker ends); then refused.
 //! - Taken over: another tab's page steals the lock (its Take over: `steal`), and this one's request ends in an
 //!   `AbortError`: its phone stops at once, writing nothing more into the folder, and its page is told
 //!   ([`super::library::taken_over`]).
-//! - Released ([`Owned::release`]) when the phone closes, its files closed first.
+//! - Let go ([`Owned::let_go`]) when the phone closes, its files closed first.
+//! - A change to the folder of a phone that does not run (its memory card) has a lock of its own ([`claim`],
+//!   [`PhoneDir::change_lock`]): refused while another tab runs the phone, and a power-on waits for its end. The phone's
+//!   own lock always means that the phone runs, as the pages read it.
 //!
 //! An engine without Web Locks runs the phone unowned.
 
@@ -17,6 +20,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use js_sys::{Function, Object, Promise, Reflect};
+use ngfxe_app_model::store::layout::PhoneDir;
 use wasm_bindgen::{JsCast as _, JsValue};
 use wasm_bindgen_futures::JsFuture;
 
@@ -25,21 +29,35 @@ use super::Shared;
 /// How long a power-on waits for a phone another context holds, milliseconds (a killed tab's lock going).
 pub(super) const WAIT_MS: f64 = 30_000.0;
 
-/// The lock of a phone's folder (the page asks the same name: its Take over).
-#[must_use]
-pub(super) fn name(folder: &str) -> String {
-    format!("ngfxe-phone:{folder}")
-}
+/// How long after a refusal a power-on asks again, milliseconds.
+const AGAIN_MS: i32 = 500;
 
-/// A phone's lock held ([`acquire`]): let go by [`Owned::release`], once.
+/// How long a change to a phone's folder waits for a tab that runs the phone, milliseconds (one that ended, its lock going).
+pub(super) const CLAIM_MS: f64 = 2_000.0;
+
+/// How long after a refusal [`claim`] asks again, milliseconds.
+const CLAIM_AGAIN_MS: i32 = 50;
+
+/// A phone's lock held ([`acquire`], [`claim`]): let go by [`Owned::release`] or [`Owned::let_go`], or with it.
 pub(super) struct Owned {
     /// What resolves the promise the lock is held by; none where the engine has no Web Locks.
     release: RefCell<Option<Function>>,
+    /// The request, which ends once the lock is let go; none where the engine has no Web Locks.
+    request: Option<Promise>,
     /// Taken over by another tab ([`Owned::stolen`]).
     stolen: Rc<Cell<bool>>,
 }
 
 impl Owned {
+    /// Where the engine has no Web Locks: nothing to let go.
+    fn unlocked() -> Owned {
+        Owned {
+            release: RefCell::new(None),
+            request: None,
+            stolen: Rc::default(),
+        }
+    }
+
     /// Whether another tab took the lock over, while the phone was still opening too (its start then stops before the
     /// phone runs).
     pub(super) fn stolen(&self) -> bool {
@@ -52,6 +70,21 @@ impl Owned {
             let _ = f.call0(&JsValue::NULL);
         }
     }
+
+    /// The lock let go, and gone once this answers: whoever asks next finds it free.
+    pub(super) async fn let_go(self) {
+        self.release();
+        if let Some(r) = self.request.clone() {
+            // refused where it was taken over meanwhile: gone all the same
+            let _ = JsFuture::from(r).await;
+        }
+    }
+}
+
+impl Drop for Owned {
+    fn drop(&mut self) {
+        self.release();
+    }
 }
 
 /// The global scope's `navigator.locks`, where the engine has them.
@@ -62,8 +95,17 @@ fn locks() -> Option<JsValue> {
         .filter(|l| !l.is_undefined() && !l.is_null())
 }
 
-/// Whether another context of this browser holds the phone of `folder` now; `false` where the engine cannot say.
-pub(super) async fn held(folder: &str) -> bool {
+/// Until this tab holds no phone it stopped (`letting_go`): its files on their way to its folder, then its lock.
+async fn own_gone(w: &Shared) {
+    while w.borrow().letting_go > 0 {
+        super::library::sleep_ms(CLAIM_AGAIN_MS).await;
+    }
+}
+
+/// Whether another context of this browser holds the phone of `dir`, which does not run here; `false` where the engine
+/// cannot say.
+pub(super) async fn held(w: &Shared, dir: &PhoneDir) -> bool {
+    own_gone(w).await;
     let Some(locks) = locks() else { return false };
     let Some(query) = Reflect::get(&locks, &JsValue::from_str("query"))
         .ok()
@@ -77,7 +119,7 @@ pub(super) async fn held(folder: &str) -> bool {
     let Ok(state) = JsFuture::from(asked).await else {
         return false;
     };
-    let name = JsValue::from_str(&name(folder));
+    let name = JsValue::from_str(&dir.lock());
     Reflect::get(&state, &JsValue::from_str("held")).is_ok_and(|held| {
         js_sys::Array::is_array(&held)
             && js_sys::Array::from(&held)
@@ -139,22 +181,44 @@ async fn try_once(
         .map_err(|e| ngfxe_app_shell::web::store::js_err(&e))?;
     Ok(got.as_bool().unwrap_or(false).then(|| Owned {
         release: RefCell::new(held.borrow_mut().take()),
+        request: Some(req),
         stolen: Rc::clone(flag),
     }))
 }
 
-/// The phone of `folder` owned: `Some` once its lock is held (or the engine has none), `None` when another context
-/// still holds it after [`WAIT_MS`]. A later steal ends the phone ([`super::library::taken_over`]).
+/// The lock `name`, asked for every `again` ms for up to `wait` ms: `Some` once it is held (or the engine has none),
+/// `None` when another context still holds it then.
 ///
 /// # Errors
 /// The engine's, when asking.
-pub(super) async fn acquire(w: &Shared, folder: &str) -> Result<Option<Owned>, String> {
+async fn within(
+    name: &str,
+    (wait, again): (f64, i32),
+    stolen: &Rc<dyn Fn()>,
+    flag: &Rc<Cell<bool>>,
+) -> Result<Option<Owned>, String> {
     let Some(locks) = locks() else {
-        return Ok(Some(Owned {
-            release: RefCell::new(None),
-            stolen: Rc::default(),
-        }));
+        return Ok(Some(Owned::unlocked()));
     };
+    let start = js_sys::Date::now();
+    loop {
+        if let Some(o) = try_once(&locks, name, stolen, flag).await? {
+            return Ok(Some(o));
+        }
+        if js_sys::Date::now() - start >= wait {
+            return Ok(None);
+        }
+        super::library::sleep_ms(again).await;
+    }
+}
+
+/// The phone of `dir` owned: `Some` once its lock is held (or the engine has none), `None` when another context
+/// still holds it after [`WAIT_MS`]. A change to its folder under way ([`claim`]) ends first: none begins once the lock
+/// is held. A later steal ends the phone ([`super::library::taken_over`]).
+///
+/// # Errors
+/// The engine's, when asking.
+pub(super) async fn acquire(w: &Shared, dir: &PhoneDir) -> Result<Option<Owned>, String> {
     let w2 = Rc::clone(w);
     let flag: Rc<Cell<bool>> = Rc::default();
     let flag2 = Rc::clone(&flag);
@@ -162,15 +226,38 @@ pub(super) async fn acquire(w: &Shared, folder: &str) -> Result<Option<Owned>, S
         flag2.set(true);
         super::library::taken_over(&w2);
     });
-    let name = name(folder);
+    let Some(own) = within(&dir.lock(), (WAIT_MS, AGAIN_MS), &stolen, &flag).await? else {
+        return Ok(None);
+    };
+    let unchanged = change(dir, WAIT_MS).await?;
+    Ok(unchanged.map(|_| own))
+}
+
+/// The lock of a change to the folder of `dir`, asked for for up to `wait` ms ([`within`]).
+///
+/// # Errors
+/// The engine's, when asking.
+async fn change(dir: &PhoneDir, wait: f64) -> Result<Option<Owned>, String> {
+    let stolen: Rc<dyn Fn()> = Rc::new(|| {});
+    within(&dir.change_lock(), (wait, CLAIM_AGAIN_MS), &stolen, &Rc::default()).await
+}
+
+/// The folder of `dir`, whose phone does not run here, held for a change to it: `None` when another context still runs the
+/// phone, or changes the folder, after `wait` ms. An engine that has no Web Locks, or fails when asked, refuses nothing,
+/// as at a power-on. Let go by [`Owned::let_go`] once the change is done.
+pub(super) async fn claim(w: &Shared, dir: &PhoneDir, wait: f64) -> Option<Owned> {
     let start = js_sys::Date::now();
     loop {
-        if let Some(o) = try_once(&locks, &name, &stolen, &flag).await? {
-            return Ok(Some(o));
+        let left = wait - (js_sys::Date::now() - start);
+        let own = change(dir, left).await.unwrap_or_else(|_| Some(Owned::unlocked()))?;
+        // asked with the change's lock held: a power-on takes the phone's first, then waits for this one
+        if !held(w, dir).await {
+            return Some(own);
         }
-        if js_sys::Date::now() - start >= WAIT_MS {
-            return Ok(None);
+        own.let_go().await;
+        if js_sys::Date::now() - start >= wait {
+            return None;
         }
-        super::library::sleep_ms(500).await;
+        super::library::sleep_ms(CLAIM_AGAIN_MS).await;
     }
 }

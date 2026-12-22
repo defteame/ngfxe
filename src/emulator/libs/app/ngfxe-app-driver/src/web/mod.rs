@@ -138,6 +138,8 @@ pub struct Core {
     pending: Vec<PhoneCmd>,
     /// The running (or opening) phone's lock across the origin's tabs (`owner`): one owner a phone folder.
     owned: Option<owner::Owned>,
+    /// The phones stopped here whose locks are not let go yet.
+    letting_go: u32,
     keeping: bool,
     /// The keeper's appends (`crate::keeper::keeper_due`): when it last started on some (`Performance::now`, ms), and
     /// whether the next kick writes them regardless of time (a stop, a pause, the page hidden).

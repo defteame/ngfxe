@@ -2,13 +2,28 @@
 // e2e.mjs's scenes of a phone's single owner and its refused kept state: two pages on one phone (the second's Start
 // asks, *Take it over here* stops the first, which then writes nothing; a closed tab lets the second start; two pages
 // opened at once run it once); and the origin's quota refusing the kept state's writes (the DevTools'
-// `Storage.overrideQuotaForOrigin`) while the phone runs and before it starts. The pages, the die's phone and the
-// downloads are the harness's (`h`); the driving is drive.mjs's.
+// `Storage.overrideQuotaForOrigin`) while the phone runs and before it starts; and the memory card of a phone another
+// page runs, which stays as it is. The pages, the die's phone and the downloads are the harness's (`h`); the driving is
+// drive.mjs's.
 import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 
 import { openPage, sleep, until } from "../../../../../tools/browser/cdp.mjs";
-import { click, exportCard, powerOn, pressTaken, showPhone, startTaken, state, stop, zipNames } from "./drive.mjs";
+import {
+  altShift,
+  click,
+  clickSettled,
+  exportCard,
+  KEYS,
+  phoneMenu,
+  powerOn,
+  pressTaken,
+  showPhone,
+  startTaken,
+  state,
+  stop,
+  zipNames,
+} from "./drive.mjs";
 import { committedIn, zipEntry } from "./kept.mjs";
 
 /** Every notice the core gives the page, kept as it comes (a preloaded script: each `notice` event of the core's
@@ -198,6 +213,35 @@ async function keptFiles(p, folder, idb) {
   const out = {};
   for (const path of ["media/upp.nor", "media/upp.sim", "rtc.txt"]) {
     out[path] = await p.eval(`window.__ngfxe.hash(${JSON.stringify(`${folder}/${path}`)})`).catch(() => null);
+  }
+  return out;
+}
+
+/** The files of a phone folder's memory card: the one in the slot, the one taken out, and one on its way between the two.
+ *  Each one's size and SHA-256, `null` where there is none. */
+async function cardFiles(p, folder, idb) {
+  const out = {};
+  for (const name of ["upp.mmc", "upp.mmc.out", "upp.mmc.moving"]) {
+    const path = `${folder}/media/${name}`;
+    out[name] = idb
+      ? await p
+          .eval(`window.__ngfxe.hash(${JSON.stringify(path)})`)
+          // the core's answer for a file that is not there has neither
+          .then((x) => (x?.sha256 ? { size: x.size, sha256: x.sha256 } : null))
+          .catch(() => null)
+      : await p.eval(`(async () => {
+          let d = await (await navigator.storage.getDirectory()).getDirectoryHandle("ngfxe");
+          const parts = ${JSON.stringify(path)}.split("/");
+          try {
+            for (const x of parts.slice(0, -1)) d = await d.getDirectoryHandle(x);
+            const b = await (await (await d.getFileHandle(parts.at(-1))).getFile()).arrayBuffer();
+            const sum = [...new Uint8Array(await crypto.subtle.digest("SHA-256", b))];
+            return { size: b.byteLength, sha256: sum.map((x) => x.toString(16).padStart(2, "0")).join("") };
+          } catch (e) {
+            if (e.name === "NotFoundError") return null;
+            throw e;
+          }
+        })()`);
   }
   return out;
 }
@@ -626,7 +670,112 @@ export function ownerScenes(h) {
     }
   }
 
+  /** `owner-card` (--die: a phone's that has a slot for a memory card): page A runs its phone with a card in it (the one a
+   *  new phone comes with, or an empty one put in) and pauses it, so nothing of it is written meanwhile. Page B's
+   *  *Memory card…* then takes the card out, and puts another in: each is refused, its dialog says why, and the card's
+   *  files stay as they were, byte for byte; B's *Phone content* says that the phone runs in another tab. A's phone runs
+   *  on, keeps its state and stops; B's *Take out* then takes out the card as A left it. */
+  async function card() {
+    const { b, p: a, errors } = await h.page({ preload: TOASTS });
+    const front = (p) => b.cdp.send("Target.activateTarget", { targetId: p.targetId });
+    const cardIn = (p) => p.eval(`document.querySelector("[data-card-in]")?.dataset.cardIn ?? null`);
+    const wrong = (p) => p.eval(`document.querySelector('[data-memory-card] [role="alert"]')?.textContent ?? null`);
+    // *Memory card…* of the phone `name`, opened anew (what was said before gone), and `sel` pressed there
+    const choose = async (p, name, sel) => {
+      await phoneMenu(p, name, "Memory card…", { done: `!!document.querySelector("[data-memory-card]")` });
+      await clickSettled(p, sel, "");
+    };
+    // the dialog `sel` closed by Escape, and gone
+    const away = async (p, sel = "[data-memory-card]") => {
+      const esc = { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 };
+      for (const type of ["keyDown", "keyUp"]) await p.send("Input.dispatchKeyEvent", { type, ...esc });
+      await until(() => p.eval(`!document.querySelector(${JSON.stringify(sel)}) || null`), 10000, `${sel} closed`);
+    };
+    try {
+      const made = await h.importDie(a);
+      // a phone new here comes with a card in its slot; one without gets an empty one
+      await phoneMenu(a, made.name, "Memory card…", { done: `!!document.querySelector("[data-memory-card]")` });
+      if ((await cardIn(a)) === "") await clickSettled(a, '[data-card-from="empty"]', "");
+      await until(async () => ((await cardIn(a)) ? true : null), 60000, "a card in the phone");
+      await away(a);
+      const runA = await powerOn(a, 1);
+      const folder = runA.phone.folder.replace(/^this browser's /, "");
+      const idb = String(runA.storage ?? "").includes("IndexedDB");
+      await committed(a);
+      await altShift(a, KEYS.p);
+      await until(async () => ((await state(a))?.phone.paused ? true : null), 10000, "A's phone paused");
+      const pb = await openApp(b, h.at, errors);
+      await until(
+        async () => {
+          const s = await state(pb);
+          return s && !s.dspBusy && s.phones.some((x) => x.key === made.key && x.why === null) ? s : null;
+        },
+        120000,
+        "the phone listed in page B",
+      );
+      const before = await cardFiles(pb, folder, idb);
+      const said = {};
+      for (const [what, sel] of [
+        ["out", "[data-card-out]"],
+        ["in", '[data-card-from="empty"]'],
+      ]) {
+        await choose(pb, made.name, sel);
+        said[what] = await until(() => wrong(pb), 20000, "why the card stays").catch(() => null);
+        await away(pb);
+      }
+      const after = await cardFiles(pb, folder, idb);
+      await phoneMenu(pb, made.name, "Phone content…", { done: `!!document.querySelector("[data-files-dialog]")` });
+      const listed = await until(
+        () =>
+          pb.eval(`(() => {
+            const t = document.querySelector("[data-files-dialog]")?.textContent ?? "";
+            return t.includes("It runs in another tab") ? t : null;
+          })()`),
+        60000,
+        "where the phone runs",
+      ).catch(() => null);
+      await away(pb, "[data-files-dialog]");
+      // A's phone on again: it keeps its state, card and all, and stops
+      await front(a);
+      const n = (await state(a)).core.stats?.persists ?? 0;
+      await altShift(a, KEYS.p);
+      const on = await committed(a, n + 1);
+      await stop(a);
+      await until(async () => (await state(a))?.closing === false, 150000, "the stopped phone's files written");
+      const left = await cardFiles(a, folder, idb);
+      await front(pb);
+      await choose(pb, made.name, "[data-card-out]");
+      const gone = await until(async () => ((await cardIn(pb)) === "" ? true : null), 30000, "the card out").catch(
+        () => null,
+      );
+      const taken = await cardFiles(pb, folder, idb);
+      const held = /this phone is open in another tab: close it there first/;
+      const checks = {
+        card_in: before["upp.mmc"] !== null && before["upp.mmc.out"] === null,
+        out_refused: held.test(said.out ?? ""),
+        in_refused: held.test(said.in ?? ""),
+        untouched: JSON.stringify(after) === JSON.stringify(before),
+        listed_as_elsewhere: listed !== null,
+        a_runs_on: on.phone.state === "running",
+        out_once_stopped: gone === true && taken["upp.mmc"] === null,
+        as_a_left_it: left["upp.mmc"] !== null && taken["upp.mmc.out"]?.sha256 === left["upp.mmc"].sha256,
+        no_errors: errors.length === 0,
+      };
+      return {
+        ok: Object.values(checks).every(Boolean),
+        checks,
+        storage: runA.storage,
+        said,
+        files: { before, after, left, taken },
+        errors,
+      };
+    } finally {
+      await b.close();
+    }
+  }
+
   return {
+    "owner-card": card,
     "owner-take-over": takeOver,
     "owner-wait": waitForTab,
     "owner-restored": restored,
