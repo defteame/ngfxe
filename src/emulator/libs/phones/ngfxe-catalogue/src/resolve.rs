@@ -21,7 +21,7 @@
 //!
 //! **A legal board must also be one this build can model** ([`Catalogue::modelled_with`]): a sketch's board is refused
 //! with the kind no crate covers, however it was chosen. Every registered board passes. A DSP slot the build declares
-//! `Null` needs no core crate ([`crate::dsp::declared_null`]).
+//! `Null` needs no core crate, a node declared absent no crate at all ([`crate::dsp::declared_without`]).
 
 use alloc::format;
 use alloc::string::{String, ToString};
@@ -534,10 +534,10 @@ pub(crate) fn resolve(
     // The registered build the identity names, by key or by a version that names one; its rules override the pairing's.
     let build = found.and_then(|(product, _)| crate::catalogue::build_named(product, identity.key, identity.version));
     // A legal pair still needs a machine: every kind the board fits covered by an enabled family (but a DSP slot
-    // declared `Null`), and a product radio system the emulated network serves.
-    let null = crate::dsp::declared_null(board, build, found.map(|(_, f)| f));
+    // declared `Null` and a node declared absent), and a product radio system the emulated network serves.
+    let without = crate::dsp::declared_without(board, build, found.map(|(_, f)| f));
     catalogue
-        .modelled_with(board, &null)
+        .modelled_with(board, &without)
         .map_err(|why| Refusal::new(RefusalKind::Unmodelled, why))?;
     if let Some((product, _)) = found {
         crate::modelled::radio(product).map_err(|why| Refusal::new(RefusalKind::Unmodelled, why))?;

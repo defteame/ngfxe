@@ -447,7 +447,7 @@ pub fn dsp_offer(
     board: &Board,
 ) -> Vec<String> {
     let caps = catalogue.capabilities();
-    let slots = crate::dsp::slots(board);
+    let slots = crate::dsp::slots_run(board, pairing);
     let mut out: Vec<String> = Vec::new();
     let mut add = |d: DspImpl| {
         if !out.iter().any(|x| x == d.name()) {

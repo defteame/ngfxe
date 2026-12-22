@@ -455,6 +455,7 @@ pub static PRODUCT: Product = Product {
         package: Some(&PACKAGE),
         landmarks: Some(SetKey("dct4")),
         landmarks_path: None,
+        absent: &[],
         dsp: DspDefaults::All(DspImpl::Lle),
         ev: Ev::c(
             "the product catalog, its folder dct4/3100-rh19, builds.yaml: its builds' images spell RH-19; the built-in \

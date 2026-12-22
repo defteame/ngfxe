@@ -143,7 +143,8 @@ A product file states:
 - its identity (designator, names, aliases, and a `parent` for a regional twin that shares its builds, after MAME's
   parent and clone sets);
 - its boards, one per HWID range, in order of preference;
-- its firmware pairing (the designator its images spell, the package rule, the landmark set, the DSP rule);
+- its firmware pairing (the designator its images spell, the package rule, the landmark set, the DSP
+  rule, the nodes its builds run without);
 - its [builds](#builds-and-dies);
 - its radio systems;
 - its default skin in the assets.

@@ -192,13 +192,14 @@ impl Catalogue {
         modelled::judge(self.capabilities(), board, &[])
     }
 
-    /// [`Catalogue::modelled`] for a build that declares the DSP slots `null` `Null` ([`crate::modelled_with`]).
+    /// [`Catalogue::modelled`] for a build that runs `without` the DSP slots and nodes listed
+    /// ([`crate::modelled_with`]).
     ///
     /// # Errors
     ///
     /// The reason, in the resolver's words.
-    pub fn modelled_with(&self, board: &Board, null: &[String]) -> Result<(), String> {
-        modelled::judge(self.capabilities(), board, null)
+    pub fn modelled_with(&self, board: &Board, without: &[String]) -> Result<(), String> {
+        modelled::judge(self.capabilities(), board, without)
     }
 
     /// Resolves an image identity and an optional `--board` to a machine; see [the resolver](mod@crate::resolve).

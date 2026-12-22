@@ -52,6 +52,18 @@ fn two(links: &'static [Link]) -> Resolved {
     Resolved { board, ..r }
 }
 
+/// A link from the step node to the node `far`: a UART, as a two-node board's.
+fn xbus(far: &'static str) -> &'static [Link] {
+    let near = one().node;
+    let far: &'static Node = Box::leak(Box::new(Node { id: far, ..*near }));
+    Box::leak(Box::new([Link {
+        kind: LinkKind::Xbus,
+        a: Endpoint::Node(near, "LPRF UART"),
+        b: Endpoint::Node(far, "UART2"),
+        ev: Ev::c("design:architecture: a two-node board's link"),
+    }]))
+}
+
 /// The synthetic program's machine on `r`'s board, without the nodes `absent`.
 fn machine(r: Resolved, absent: &[&str]) -> Result<Assembled, AssemblyError> {
     let facts = ngfxe_node_upp::board::board_facts(r.board, r.node, r.silicon, r.companion).expect("the board's facts");
@@ -134,6 +146,17 @@ fn a_node_declared_absent_changes_nothing_in_the_step_node() {
     assert!((cadences..=cadences + 4).contains(&sb.handoffs), "{cadences}: {sb:?}");
 }
 
+/// A link that ends at the absent node is not built: the machine is the one of the board without it, and saves alike.
+#[test]
+fn a_link_to_an_absent_node_carries_nothing() {
+    let (mut a, mut b) = (built(two(&[]), &["ape"]), built(two(xbus("ape")), &["ape"]));
+    let mut r = BasicRunner::default();
+    run(&mut a.machine, &mut r, 250_000);
+    run(&mut b.machine, &mut r, 250_000);
+    let (sa, sb) = (a.machine.save().expect("saves"), b.machine.save().expect("saves"));
+    assert!(sa == sb, "the link changed the machine");
+}
+
 /// The machine's save names each node's sections under its id, and it runs on from it as if uninterrupted.
 #[test]
 fn it_saves_under_its_nodes_ids_and_runs_on() {
@@ -198,15 +221,9 @@ fn a_board_it_cannot_run_is_refused_in_words() {
         refused(one(), &["ape"]),
         "board rm37: it has no node 'ape' to run without"
     );
-    let r = one();
-    let xbus: &'static [Link] = Box::leak(Box::new([Link {
-        kind: LinkKind::Xbus,
-        a: Endpoint::Node(r.node, "LPRF UART"),
-        b: Endpoint::Node(r.node, "UART2"),
-        ev: Ev::c("design:architecture: a two-node board's link"),
-    }]));
+    // a link between two nodes the machine runs
     assert_eq!(
-        refused(two(xbus), &["ape"]),
+        refused(two(xbus("upp")), &["ape"]),
         "board rm37: no node crate of this build lists the ports the links between its nodes join"
     );
 }

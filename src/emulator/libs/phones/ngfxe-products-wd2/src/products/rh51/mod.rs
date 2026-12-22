@@ -1026,6 +1026,7 @@ pub static PRODUCT: Product = Product {
         package: Some(&PACKAGE),
         landmarks: None,
         landmarks_path: None,
+        absent: &[],
         dsp: DspDefaults::All(DspImpl::Lle),
         ev: Ev::c(folder!(
             "builds.yaml: its builds' cores spell RH-51 (from 4.0437.4 one core serves RH-51, RH-52, RH-67 and RH-68); \

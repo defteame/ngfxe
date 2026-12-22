@@ -1155,6 +1155,7 @@ pub static PRODUCT: Product = Product {
         package: Some(&PACKAGE),
         landmarks: None,
         landmarks_path: None,
+        absent: &[],
         dsp: DspDefaults::PerSlot(&[
             (SlotPath("tiku.cdsp"), DspImpl::Lle),
             (SlotPath("tiku.adsp"), DspImpl::Lle),

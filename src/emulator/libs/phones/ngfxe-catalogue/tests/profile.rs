@@ -505,6 +505,7 @@ static SYN_PAIRING: FirmwarePairing = FirmwarePairing {
     package: None,
     landmarks: None,
     landmarks_path: None,
+    absent: &[],
     dsp: DspDefaults::All(DspImpl::Lle),
     ev: Ev::c("synthetic"),
 };

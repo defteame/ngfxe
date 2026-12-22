@@ -555,6 +555,7 @@ pub static PRODUCT: Product = Product {
         package: Some(&PACKAGE),
         landmarks: Some(SetKey("dct4")),
         landmarks_path: Some("data/signatures/rh20.toml"),
+        absent: &[],
         dsp: DspDefaults::All(DspImpl::Lle),
         ev: Ev::c(
             "survey:boards: every build names itself \"RH-20\" in its identity \

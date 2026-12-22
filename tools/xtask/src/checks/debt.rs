@@ -17,7 +17,9 @@
 //! target disagrees with the code; a row not keyed `<crate>::<device>`; a row marked ported where that crate declares no
 //! such device; **a DSP slot a registered build declares `Null`** (its core held in reset:
 //! `ngfxe_catalogue::dsp::null_slots`) while the register has no [`DSP_NULL`] row, or a row that does not name the
-//! slot (its build and path, `rh20-v0515 upp.dsp`).
+//! slot (its build and path, `rh20-v0515 upp.dsp`);
+//! - a node a pairing declares absent (`ngfxe_catalogue::dsp::absent_nodes`) that the [`NODE_ABSENT`] row does not name
+//!   (its board and id, `ra2-r1 ape`).
 //!
 //! **Does not see**: a model that declares no `FIDELITY` at all. (The register's table is held to its two markers and
 //! its `ported` column: a table without them fails.)
@@ -38,6 +40,9 @@ pub(crate) const REGISTER: &str = "docs/reference/known-limitations.md";
 
 /// The row a declared `Null` DSP slot owes: what a phone loses with a DSP's core held in reset.
 pub(crate) const DSP_NULL: &str = "dsp-null";
+
+/// The row a node declared absent owes: what a phone loses without it.
+pub(crate) const NODE_ABSENT: &str = "node-absent";
 
 /// One `Fidelity { … }` literal found in code.
 #[derive(Debug, PartialEq, Eq)]
@@ -66,12 +71,12 @@ fn crate_of(path: &str) -> &str {
 /// One register row.
 #[derive(Debug)]
 struct Row {
-    /// Its key: `<crate>::<device>`, or the name of a row that is no model's ([`DSP_NULL`]).
+    /// Its key: `<crate>::<device>`, or the name of a row that is no model's ([`DSP_NULL`], [`NODE_ABSENT`]).
     key: String,
     rung: Option<u8>,
     target: Option<u8>,
     ported: String,
-    /// The whole row's text, for the slots a [`DSP_NULL`] row names.
+    /// The whole row's text, for what a [`DSP_NULL`] or [`NODE_ABSENT`] row names.
     text: String,
 }
 
@@ -89,11 +94,14 @@ pub(crate) fn check(root: &Path) -> Result<Report> {
     judge(&decls, &rows, &mut r);
     let nulls = ngfxe_catalogue::dsp::null_slots(&ngfxe_catalogue::CATALOGUE);
     judge_null(&nulls, &rows, &mut r);
+    let absent = ngfxe_catalogue::dsp::absent_nodes(&ngfxe_catalogue::CATALOGUE);
+    judge_absent(&absent, &rows, &mut r);
     r.note(format!(
-        "{} model declarations, {} register rows, {} DSP slot(s) a build declares Null",
+        "{} model declarations, {} register rows, {} DSP slot(s) a build declares Null, {} node(s) declared absent",
         decls.len(),
         rows.len(),
-        nulls.len()
+        nulls.len(),
+        absent.len()
     ));
     Ok(r)
 }
@@ -119,6 +127,18 @@ fn judge_null(nulls: &[(&str, String)], rows: &[Row], r: &mut Report) {
         if !row.text.contains(&format!("{build} {path}")) {
             r.fail(format!(
                 "{REGISTER}: the `{DSP_NULL}` row does not name `{build} {path}`, a slot its build declares Null"
+            ));
+        }
+    }
+}
+
+/// Every node a pairing declares absent — `(board id, node id)` — is named by the [`NODE_ABSENT`] row.
+fn judge_absent(absent: &[(&str, &str)], rows: &[Row], r: &mut Report) {
+    let row = rows.iter().find(|row| row.key == NODE_ABSENT);
+    for (board, node) in absent {
+        if !row.is_some_and(|row| row.text.contains(&format!("{board} {node}"))) {
+            r.fail(format!(
+                "{REGISTER}: no `{NODE_ABSENT}` row names `{board} {node}`, a node its pairing declares absent"
             ));
         }
     }
@@ -221,7 +241,7 @@ fn parse_register(text: &str, r: &mut Report) -> Vec<Row> {
             .split('`')
             .nth(1)
             .map_or_else(|| device_cell.clone(), str::to_owned);
-        if key != DSP_NULL && !key.contains("::") {
+        if key != DSP_NULL && key != NODE_ABSENT && !key.contains("::") {
             r.fail(format!("{REGISTER}: row `{key}` is not keyed `<crate>::<device>`"));
         }
         rows.push(Row {
@@ -353,6 +373,26 @@ pub(crate) fn self_test() -> Report {
         let rows = parse_register(rows_text, &mut inner);
         let before = inner.failures.len();
         judge_null(nulls, &rows, &mut inner);
+        if inner.failures.len() - before != want {
+            r.fail(format!("{what}: expected {want} finding(s), got {:?}", inner.failures));
+        }
+    }
+    // a node declared absent likewise
+    let absent = [("xx9-r1", "ape")];
+    let row = row
+        .replace("dsp-null", NODE_ABSENT)
+        .replace("xx9-v0100 upp.dsp", "xx9-r1 ape");
+    let other = row.replace("xx9-r1 ape", "xx9-r2 ape");
+    for (rows_text, absent, want, what) in [
+        (register, &[][..], 0, "no absent node, no row needed"),
+        (register, &absent[..], 1, "an absent node without the row"),
+        (row.as_str(), &absent[..], 0, "an absent node the row names"),
+        (other.as_str(), &absent[..], 1, "an absent node the row does not name"),
+    ] {
+        let mut inner = Report::new("inner");
+        let rows = parse_register(rows_text, &mut inner);
+        let before = inner.failures.len();
+        judge_absent(absent, &rows, &mut inner);
         if inner.failures.len() - before != want {
             r.fail(format!("{what}: expected {want} finding(s), got {:?}", inner.failures));
         }

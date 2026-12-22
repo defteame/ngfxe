@@ -167,7 +167,7 @@ fn agree(chosen: &[(String, DspChoice)]) -> Result<Option<&DspChoice>, String> {
 /// (`NOTHING_RUNS`), or slots that would run different implementations.
 pub fn resolve_on(request: &DspRequest, m: &DspMachine<'_>) -> Result<DspEdge, String> {
     let info = dsp_slots_on(m.board, m.build, m.pairing, m.media);
-    let slots = ngfxe_catalogue::dsp::slots(m.board);
+    let slots = ngfxe_catalogue::dsp::slots_run(m.board, m.pairing);
     let given: Vec<Option<DspChoice>> = match request {
         DspRequest::Default => alloc::vec![None; slots.len()],
         DspRequest::All(c) => alloc::vec![Some(c.clone()); slots.len()],

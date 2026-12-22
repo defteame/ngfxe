@@ -111,6 +111,7 @@ static PRODUCT: Product = Product {
         package: None,
         landmarks: None,
         landmarks_path: None,
+        absent: &[],
         dsp: DspDefaults::All(DspImpl::Lle),
         ev: Ev::c("ngfxe:synthetic"),
     }],

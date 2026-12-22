@@ -162,16 +162,22 @@ impl Walker {
         for f in *pairings {
             let FirmwarePairing {
                 images,
-                boards: _,
+                boards,
                 package,
                 landmarks: _,
                 landmarks_path: _,
+                absent,
                 dsp: _,
                 ev,
             } = f;
             for i in *images {
                 let ImageIdentity { role: _, designator: d } = i;
                 assert!(!d.is_empty());
+            }
+            // a node its builds run without is on each of its boards, and is never the step node
+            for (b, id) in boards.iter().flat_map(|b| absent.iter().map(move |id| (b, *id))) {
+                assert!(b.node(id).is_some(), "{designator}: board {} has no node '{id}'", b.id);
+                assert_ne!(b.step_node.id, id, "{designator}: board {}'s step node", b.id);
             }
             if let Some(r) = package {
                 let PackageRule {

@@ -69,6 +69,15 @@ pub fn slots(board: &Board) -> Vec<Slot> {
     out
 }
 
+/// The slots of the nodes a build under `pairing` runs: `board`'s ([`slots`]), without those of the nodes the pairing
+/// declares absent ([`FirmwarePairing::absent`]).
+pub fn slots_run(board: &Board, pairing: Option<&FirmwarePairing>) -> Vec<Slot> {
+    let absent = pairing.map_or(&[][..], |p| p.absent);
+    let mut out = slots(board);
+    out.retain(|s| !absent.contains(&s.node.id));
+    out
+}
+
 /// The slot `name` names among `slots`: by its whole path, or by its bare agent id where one slot alone carries it.
 /// `Err` fit to show (`"board ra2 has 2 DSP slots named 'dsp' (cmt.dsp, ape.dsp): say which by its path"`).
 pub fn find<'s>(board: &Board, slots: &'s [Slot], name: &str) -> Result<&'s Slot, String> {
@@ -130,9 +139,9 @@ pub fn default_of(slot: &Slot, build: Option<&Build>, pairing: Option<&FirmwareP
         .unwrap_or(DspImpl::Lle)
 }
 
-/// Every slot of `board` with its default ([`default_of`]).
+/// Every slot `board` runs under `pairing` ([`slots_run`]) with its default ([`default_of`]).
 pub fn defaults(board: &Board, build: Option<&Build>, pairing: Option<&FirmwarePairing>) -> Vec<(Slot, DspImpl)> {
-    slots(board)
+    slots_run(board, pairing)
         .into_iter()
         .map(|s| {
             let d = default_of(&s, build, pairing);
@@ -264,6 +273,29 @@ pub fn declared_null(board: &Board, build: Option<&Build>, pairing: Option<&Firm
         .filter(|(_, d)| *d == DspImpl::Null)
         .map(|(s, _)| s.path)
         .collect()
+}
+
+/// What a build under `pairing` declares it runs without on `board`: the slots declared `Null` ([`declared_null`]), and
+/// the nodes declared absent ([`FirmwarePairing::absent`]). The judge asks no crate to cover them
+/// ([`Catalogue::modelled_with`]).
+pub fn declared_without(board: &Board, build: Option<&Build>, pairing: Option<&FirmwarePairing>) -> Vec<String> {
+    let mut out = declared_null(board, build, pairing);
+    out.extend(pairing.into_iter().flat_map(|p| p.absent).map(|id| String::from(*id)));
+    out
+}
+
+/// Every node a pairing of `catalogue` declares absent, as `(board id, node id)`: what the known-limitations row
+/// `node-absent` covers (`cargo xtask check-debt`).
+pub fn absent_nodes(catalogue: &Catalogue) -> Vec<(&'static str, &'static str)> {
+    let mut out = Vec::new();
+    for (_, p) in catalogue.pairings() {
+        for row in p.boards.iter().flat_map(|b| p.absent.iter().map(|id| (b.id, *id))) {
+            if !out.contains(&row) {
+                out.push(row);
+            }
+        }
+    }
+    out
 }
 
 /// Whether a core crate of the families `caps` unions runs a DSP core type: the question the catalogue asks of a DSP,

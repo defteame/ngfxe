@@ -689,6 +689,7 @@ fn a_record_per_slot_is_named_where_it_is_not_the_default() {
         package: None,
         landmarks: None,
         landmarks_path: None,
+        absent: &[],
         dsp: DspDefaults::All(DspImpl::Lle),
         ev: Ev::c("ngfxe:synthetic"),
     });
@@ -734,6 +735,65 @@ fn a_record_per_slot_is_named_where_it_is_not_the_default() {
     assert_eq!(dsp::recorded_request(b, None, None), None);
 }
 
+/// A pairing that declares a node absent runs the board without it: the node's DSP slots are none of the machine's, no
+/// crate has to cover it, and it still counts among the machine's nodes.
+#[test]
+fn a_node_declared_absent_has_no_slot_and_needs_no_crate() {
+    let b = &ra2::RA2;
+    let whole = leak(FirmwarePairing {
+        images: &[ImageIdentity {
+            role: ImageRole::Mcu,
+            designator: "RA-2",
+        }],
+        boards: leak([b]),
+        package: None,
+        landmarks: None,
+        landmarks_path: None,
+        absent: &[],
+        dsp: DspDefaults::All(DspImpl::Lle),
+        ev: Ev::c("ngfxe:synthetic"),
+    });
+    let modem = leak(FirmwarePairing {
+        absent: &["ape"],
+        ..*whole
+    });
+    let paths = |p| -> Vec<String> { dsp::slots_run(b, p).into_iter().map(|s| s.path).collect() };
+    assert_eq!(paths(None), ["cmt.dsp", "ape.dsp"]);
+    assert_eq!(paths(Some(whole)), ["cmt.dsp", "ape.dsp"]);
+    assert_eq!(paths(Some(modem)), ["cmt.dsp"]);
+    let d = dsp::defaults(b, None, Some(modem));
+    assert_eq!(
+        d.iter().map(|(x, i)| (x.path.as_str(), *i)).collect::<Vec<_>>(),
+        [("cmt.dsp", DspImpl::Lle)]
+    );
+    assert!(dsp::declared_without(b, None, Some(whole)).is_empty());
+    let without = dsp::declared_without(b, None, Some(modem));
+    assert_eq!(without, ["ape"]);
+
+    // judged against the UPP line's crates, on machines of one node and of two
+    let of = |max_nodes| {
+        let mut family = ngfxe_products_upp::FAMILY;
+        family.capabilities.max_nodes = max_nodes;
+        Catalogue {
+            families: leak([leak(family)]),
+        }
+    };
+    let why = of(2).modelled_with(b, &[]).unwrap_err();
+    assert!(why.contains("its node 'ape' is OMAP1 silicon"), "{why}");
+    assert_eq!(of(2).modelled_with(b, &without), Ok(()));
+    let why = of(1).modelled_with(b, &without).unwrap_err();
+    assert!(
+        why.contains("it has 2 nodes (cmt, ape), and this build runs at most one"),
+        "{why}"
+    );
+}
+
+/// The nodes the known-limitations row `node-absent` covers: no pairing registered here declares one.
+#[test]
+fn no_registered_pairing_declares_a_node_absent() {
+    assert!(dsp::absent_nodes(&CATALOGUE).is_empty());
+}
+
 #[test]
 fn a_default_per_slot_overrides_the_rule_for_its_slot_alone() {
     let b = &ra2::RA2;
@@ -747,6 +807,7 @@ fn a_default_per_slot_overrides_the_rule_for_its_slot_alone() {
         package: None,
         landmarks: None,
         landmarks_path: None,
+        absent: &[],
         dsp: DspDefaults::All(DspImpl::Lle),
         ev: Ev::c("ngfxe:synthetic"),
     });
@@ -888,6 +949,7 @@ fn a_product_whose_dsp_no_core_crate_runs() -> (&'static Board, Catalogue) {
             package: None,
             landmarks: None,
             landmarks_path: None,
+            absent: &[],
             dsp: DspDefaults::All(DspImpl::Lle),
             ev: Ev::c("ngfxe:synthetic"),
         }]),

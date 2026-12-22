@@ -394,6 +394,10 @@ pub struct FirmwarePairing {
     /// The landmark set's path as the run prints it in its `landmarks` line, kept byte for byte for the reference
     /// boards' recorded output.
     pub landmarks_path: Option<&'static str>,
+    /// The ids of its boards' nodes its builds run without, never the step node: each holds its place in the machine,
+    /// sends nothing and drops what reaches it. The known-limitations row `node-absent` names each and what the phone
+    /// loses (`cargo xtask check-debt`). None for a board of one node.
+    pub absent: &'static [&'static str],
     /// The DSP implementation per slot of its builds ([`Build::dsp`] overrides it): `All(Lle)`, the DSP's own code,
     /// for every new pairing.
     pub dsp: DspDefaults,

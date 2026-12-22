@@ -301,7 +301,7 @@ pub fn factory_dsp(board: &Board, build: Option<&Build>, pairing: &FirmwarePairi
     let machine = factory_machine(board, build, Some(pairing));
     // every slot named with what it was recorded on: a die is laid under its recorded implementation, never under the
     // default of an ngfxe build that cannot run it (`runs_here` refuses that build)
-    let named: Vec<(String, DspChoice)> = ngfxe_catalogue::dsp::slots(board)
+    let named: Vec<(String, DspChoice)> = ngfxe_catalogue::dsp::slots_run(board, Some(pairing))
         .into_iter()
         .filter_map(|s| {
             let r = ngfxe_catalogue::dsp::recorded_of(&s, build, Some(pairing));

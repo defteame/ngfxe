@@ -4,15 +4,16 @@
 //!
 //! A board of one node makes a stepped machine. With the feature `joined`, a board of several makes a joined machine
 //! (`docs/architecture/machine.md#several-nodes`): the step node first, then the others in the board's order, each
-//! node's sections under its id. A node the request declares absent holds its place
-//! ([`AbsentNode`](crate::absent::AbsentNode)). Any other node beside the step node is refused, as no node crate of
-//! this build runs one there, and so is a board with links, as no node crate lists the ports they join.
+//! node's sections under its id. A node the request declares absent holds its place (the module `absent`, of that
+//! feature). Any other node beside the step node is refused, as no node crate of this build runs one there, and so is a
+//! board with a link between two nodes it runs, as no node crate lists the ports it joins. A link that ends at an
+//! absent node is not built: nothing ever crosses it.
 
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use ngfxe_desc::{Board, Node};
+use ngfxe_desc::{Board, Endpoint, Link, Node};
 use ngfxe_emu_machine::{Machine, MachineConfig};
 
 use crate::any::AnyNode;
@@ -24,7 +25,7 @@ use crate::assemble::AssemblyError;
 /// # Errors
 ///
 /// [`AssemblyError::Nodes`]: `absent` names the step node or no node of the board, a node this build cannot run beside
-/// a step node, or a board of several nodes with links.
+/// a step node, or a link between two nodes the machine runs.
 pub(crate) fn beside(
     board: &'static Board,
     step: &'static Node,
@@ -42,12 +43,19 @@ pub(crate) fn beside(
     let others = board.nodes.iter().copied().filter(|n| n.id != step.id);
     let nodes = others.map(|n| place(n, absent).map(|a| (n, a)).map_err(refuse));
     let nodes = nodes.collect::<Result<Vec<_>, _>>()?;
-    if !nodes.is_empty() && !board.links.is_empty() {
+    if board.links.iter().any(|l| !ends_absent(l, absent)) && !nodes.is_empty() {
         return Err(refuse(String::from(
             "no node crate of this build lists the ports the links between its nodes join",
         )));
     }
     Ok(nodes)
+}
+
+/// Whether an end of `link` is a node of `absent`.
+fn ends_absent(link: &Link, absent: &[&str]) -> bool {
+    [&link.a, &link.b]
+        .into_iter()
+        .any(|e| matches!(e, Endpoint::Node(n, _) if absent.contains(&n.id)))
 }
 
 /// What holds `node`'s place beside the step node, or why this build has nothing to.

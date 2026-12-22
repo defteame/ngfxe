@@ -315,8 +315,8 @@ impl Resolution {
         ngfxe_catalogue::face::keypad(self.resolved.board)
     }
 
-    /// `firmware` and `machine`: what the image says it is, and the machine it resolved to and how. `--quiet`
-    /// suppresses both.
+    /// `firmware`, `machine` and a line for each node declared absent: what the image says it is, the machine it
+    /// resolved to and how, and what that machine lacks. `--quiet` suppresses them.
     #[must_use]
     pub(crate) fn machine_lines(&self) -> Vec<String> {
         let mut out = Vec::new();
@@ -352,6 +352,12 @@ impl Resolution {
             "machine   board {} + silicon {} + companion {}{how}",
             self.card.board_id, self.card.silicon_id, self.card.companion_id
         ));
+        for id in r.pairing.map_or(&[][..], |p| p.absent) {
+            let die = r.board.node(id).map_or("", |n| n.silicon.id);
+            out.push(format!(
+                "absent    node {id} ({die}): this machine runs without it, and nothing answers in its place"
+            ));
+        }
         out
     }
 }
@@ -381,6 +387,7 @@ impl Opened {
     pub fn request<'a>(&mut self) -> Request<'a> {
         let mut req = Request::new(self.resolution.resolved, core::mem::take(&mut self.media), self.image);
         req.landmarks = self.landmarks.clone();
+        req.absent = self.resolution.resolved.pairing.map_or(&[], |p| p.absent);
         req
     }
 

@@ -162,7 +162,9 @@ impl Skeleton<'_> {
             "        landmarks: {},",
             if landmarks { "Some(SetKey(\"dct4\"))" } else { "None" }
         );
-        s.push_str("        landmarks_path: None,\n        dsp: DspDefaults::All(DspImpl::Lle),\n");
+        s.push_str(
+            "        landmarks_path: None,\n        absent: &[],\n        dsp: DspDefaults::All(DspImpl::Lle),\n",
+        );
         s.push_str(&call_field(8, "ev", "Ev::d", &pairing_ev));
         s.push_str("    }],\n");
         s.push_str("    builds: &[],\n");

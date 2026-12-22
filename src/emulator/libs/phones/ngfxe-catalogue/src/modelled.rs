@@ -6,7 +6,8 @@
 //! registered board). **A DSP is judged by its megacell and its core** ([`crate::dsp::dsp_core_runs`]): does a crate
 //! build the megacell, and does a core crate run the core? Never "is there an HLE for it?". A DSP slot the build
 //! declares `Null` is the exception ([`modelled_with`]): its core is held in reset, so nothing runs it (its megacell is
-//! still built). The later families' kinds are `ngfxe-desc` vocabulary no crate covers, so a board that fits one is
+//! still built). A node its pairing declares absent is another: nothing has to cover it, and it still counts among the
+//! machine's nodes. The later families' kinds are `ngfxe-desc` vocabulary no crate covers, so a board that fits one is
 //! refused with the reason, never resolved with a part ignored.
 //!
 //! **Capabilities are data**: each family declares its [`Capabilities`] beside its products, and a board is judged
@@ -166,8 +167,8 @@ pub(crate) fn part_models(node: &Node) -> Vec<(&'static str, &'static str, &'sta
     out
 }
 
-/// Why one node cannot run in this build, if it cannot; `null` lists the DSP slot paths the build declares `Null`.
-fn node_modelled(caps: Union<'_>, node: &Node, null: &[String]) -> Result<(), String> {
+/// Why one node cannot run in this build, if it cannot; `without` lists the DSP slot paths the build declares `Null`.
+fn node_modelled(caps: Union<'_>, node: &Node, without: &[String]) -> Result<(), String> {
     let s = node.silicon;
     if !caps.soc(s.soc) {
         return Err(format!(
@@ -218,7 +219,7 @@ fn node_modelled(caps: Union<'_>, node: &Node, null: &[String]) -> Result<(), St
         }
         // a slot the build declares `Null` holds its core in reset: no core crate has to run it
         let path = format!("{}.{}", node.id, d.id);
-        if null.contains(&path) {
+        if without.contains(&path) {
             continue;
         }
         let Some(kind) = d.kind.value() else {
@@ -278,18 +279,19 @@ pub fn modelled(board: &Board) -> Result<(), String> {
     crate::CATALOGUE.modelled(board)
 }
 
-/// [`modelled`] for a build that declares the DSP slots `null` (paths `<node id>.<agent>`) `Null`
-/// ([`crate::dsp::declared_null`]): their cores are held in reset, so the board is not refused for a DSP kind no core
-/// crate runs.
-pub fn modelled_with(board: &Board, null: &[String]) -> Result<(), String> {
-    crate::CATALOGUE.modelled_with(board, null)
+/// [`modelled`] for a build that runs `without` what it lists ([`crate::dsp::declared_without`]): a DSP slot (its path,
+/// `<node id>.<agent>`) declared `Null`, whose core is held in reset, so that no core crate has to run its kind; a node
+/// (its id) declared absent, of which nothing has to be covered. An absent node counts among the machine's all the
+/// same.
+pub fn modelled_with(board: &Board, without: &[String]) -> Result<(), String> {
+    crate::CATALOGUE.modelled_with(board, without)
 }
 
 /// [`modelled_with`] against `caps`; [`crate::Catalogue::modelled_with`] passes its own families'.
-pub(crate) fn judge(caps: Union<'_>, board: &Board, null: &[String]) -> Result<(), String> {
+pub(crate) fn judge(caps: Union<'_>, board: &Board, without: &[String]) -> Result<(), String> {
     let refuse = |why: String| format!("board {} ({}) cannot run in this build: {why}", board.id, board.title);
-    for node in board.nodes {
-        node_modelled(caps, node, null).map_err(refuse)?;
+    for node in board.nodes.iter().filter(|n| !without.iter().any(|w| w == n.id)) {
+        node_modelled(caps, node, without).map_err(refuse)?;
     }
     let untuned = board
         .bands

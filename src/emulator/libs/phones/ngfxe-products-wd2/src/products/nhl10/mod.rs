@@ -293,6 +293,7 @@ pub static PRODUCT: Product = Product {
         package: Some(&build::PACKAGE),
         landmarks: None,
         landmarks_path: None,
+        absent: &[],
         dsp: DspDefaults::All(DspImpl::Lle),
         ev: Ev::c("census:dct4 (NHL-10 core images), one Lead3 running the DSP program at flash 0xA000"),
     }],
