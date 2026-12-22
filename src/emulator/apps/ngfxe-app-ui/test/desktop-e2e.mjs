@@ -1224,6 +1224,15 @@ async function installed(p, name, also = () => true) {
   );
 }
 
+/** Phone `name` (Home shown) set to start without the operator network: a registered 6220 shows the operator's settings
+ *  note on its idle screen 15 s after it registers, and a menu walk begun then, or once it is back there, would open the
+ *  note's Options for the Menu. */
+async function withoutNetwork(p, name) {
+  await configure(p, name);
+  await setOption(p, "network", false);
+  await saveConfig(p);
+}
+
 /** Menu › Games › the first game, Options › Open (the native test's keys on 04.08), from the idle screen: its canvas's
  *  colour on the screen, within machine time. */
 async function runGame(p, colour) {
@@ -1253,6 +1262,7 @@ async function test_content(p) {
   const jar = opt("jar");
   if (!jar) return { ok: false, error: "content needs --jar FILE" };
   const a = await phoneOf(p, buildA);
+  await withoutNetwork(p, a.name);
   await powerOnRow(p, a.name);
   await runTo(p, steps);
   await keep(p, "idle");
@@ -1949,11 +1959,7 @@ async function resumeAfterQuestion(p) {
 async function test_media(p) {
   if ((await state(p)).phone.open) await closePhone(p);
   const a = await phoneOf(p, buildA);
-  // no operator network: a registered 6220 shows the operator's settings note on its idle screen once it is back
-  // there, and the second walk to the viewfinder would open the note's Options for the Menu
-  await configure(p, a.name);
-  await setOption(p, "network", false);
-  await saveConfig(p);
+  await withoutNetwork(p, a.name);
   await powerOnRow(p, a.name);
   await runTo(p, steps);
   await guestWait(p, await guestMs(p), 5000);

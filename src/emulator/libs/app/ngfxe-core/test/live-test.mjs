@@ -160,11 +160,14 @@ try {
     await c.close();
     return out;
   })()`);
-  /** The phone powered on with its camera and microphone live and their media kept, run to its idle screen. */
+  /** The phone powered on with its camera and microphone live and their media kept, run to its idle screen. No operator
+   *  network: 15 s after the phone registers its settings come ("Connection settings received"), at each start again, and
+   *  that note over the idle screen would take the walk's keys (a host that polls late lets the boot run past it). */
   const patch = {
     camera: "live",
     mic_file: "live",
     sound: false,
+    network: false,
   };
   const power = async () => {
     await js(`window.__demo.openWith(${JSON.stringify(row.key)}, ${JSON.stringify(patch)})`);
