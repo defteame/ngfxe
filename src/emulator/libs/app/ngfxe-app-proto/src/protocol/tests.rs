@@ -2660,6 +2660,24 @@ fn the_desktops_capabilities_are_sorted_and_its_own() {
     }
 }
 
+/// The Android app offers nothing the desktop's core has not, and none of what only a PC has.
+#[test]
+fn the_android_apps_capabilities_are_sorted_and_no_pcs() {
+    let a = Capability::ANDROID;
+    assert!(a.windows(2).all(|w| w[0] < w[1]));
+    assert!(a.iter().all(|c| Capability::DESKTOP.contains(c)));
+    for pc in [
+        Capability::HostFiles,
+        Capability::HostLinks,
+        Capability::TcpLinks,
+        Capability::HostCapture,
+    ] {
+        assert!(!a.contains(&pc), "{pc:?}");
+    }
+    // the native core keeps the registries wherever it runs: a page not told so asks for a list on its own address
+    assert!(a.contains(&Capability::ImageServer));
+}
+
 /// The buzzer's sound reaches a phone that has a buzzer by each choice's name; a phone without one refuses it.
 #[test]
 fn the_buzzer_s_sound_is_for_a_phone_with_a_buzzer() {

@@ -84,6 +84,8 @@ impl Display {
 pub(super) struct Services {
     /// The core's clock's origin.
     pub(super) t0: Instant,
+    /// The machine this is, for people ([`super::HostKind::device`]).
+    device: &'static str,
     /// The page.
     pub(super) outlet: Arc<dyn Outlet>,
     /// The displays the page has a canvas for, by their index in the face's.
@@ -123,9 +125,10 @@ pub(super) struct Services {
 
 impl Services {
     /// The services of a core whose clock starts now: no sound, no live source, no PC, no internet or relay yet.
-    pub(super) fn new(outlet: Arc<dyn Outlet>, keeper: Keeper, sounds: Sounds) -> Services {
+    pub(super) fn new(outlet: Arc<dyn Outlet>, keeper: Keeper, sounds: Sounds, device: &'static str) -> Services {
         Services {
             t0: Instant::now(),
+            device,
             outlet,
             displays: BTreeMap::new(),
             light: (false, 0),
@@ -204,6 +207,10 @@ pub(super) fn sounds_folder(given: Option<&Path>) -> Result<Sounds, String> {
 }
 
 impl Host for Services {
+    fn internet_through(&self) -> &'static str {
+        self.device
+    }
+
     fn wall_us(&self) -> u64 {
         u64::try_from(self.t0.elapsed().as_micros()).unwrap_or(u64::MAX)
     }
@@ -490,7 +497,7 @@ mod tests {
     fn a_sound_kept_whole_reaches_the_page_and_a_screenshot_or_snapshot_does_not() {
         let page = Arc::new(Page::default());
         let keeper = Keeper::start(page.clone(), || {}).unwrap();
-        let mut s = Services::new(page.clone(), keeper, sounds_folder(None).unwrap());
+        let mut s = Services::new(page.clone(), keeper, sounds_folder(None).unwrap(), "this computer");
         // the page's Captured sounds are fed by downloads alone: the take goes, with its bytes; the others are named by
         // their notices, their files in the phone's folder
         s.download("screen-20261209-120000.png", vec![9; 8]);
@@ -526,7 +533,7 @@ mod tests {
     fn what_one_run_of_a_phone_asked_for_is_not_answered_to_the_next() {
         let page = Arc::new(Page::default());
         let keeper = Keeper::start(page.clone(), || {}).unwrap();
-        let mut s = Services::new(page, keeper, sounds_folder(None).unwrap());
+        let mut s = Services::new(page, keeper, sounds_folder(None).unwrap(), "this computer");
         let answers = |s: &mut Services| {
             let (mut pages, mut links) = (Vec::new(), Vec::new());
             s.internet_answers(&mut pages);

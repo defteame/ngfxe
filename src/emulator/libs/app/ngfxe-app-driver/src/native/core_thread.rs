@@ -155,6 +155,8 @@ struct Away {
 
 /// The core's state, on its thread.
 struct Core {
+    /// The host it runs in ([`super::Options::host`]).
+    host: super::HostKind,
     /// The host services the running phone uses (the page, the clock, the display, the sound, the keeper, the live
     /// sources, the virtual PC, the internet, the built-in sounds, the relay).
     services: Services,
@@ -270,7 +272,7 @@ pub(super) fn run(
             return;
         }
     };
-    let mut services = Services::new(Arc::clone(&outlet), keeper, sounds);
+    let mut services = Services::new(Arc::clone(&outlet), keeper, sounds, options.host.device);
     services.moments = moments;
     let recent = std::fs::read_to_string(options.roots.gui_toml())
         .map(|t| Recent::from_toml(&t))
@@ -294,6 +296,7 @@ pub(super) fn run(
         floor_ms: ngfxe_app_proto::protocol::sound_ring::KEY_FLOOR_MS,
         dialogs: Arc::clone(&options.dialogs),
         window: Arc::clone(&options.window),
+        host: options.host,
         running: Arc::clone(running),
         held: Arc::clone(held),
         asking: false,
@@ -787,8 +790,9 @@ impl Core {
             ImportFor::Skins => "skins",
         };
         self.post(&Event::ImportReport(Box::new(ImportReport::notes(vec![format!(
-            "The desktop app takes {what} by their paths: its own dialogs (`pick`) and drops onto its window, \
-             not files handed over by the page"
+            "The {} takes {what} by their paths: its own dialogs (`pick`) and drops onto its window, not files handed \
+             over by the page",
+            self.host.app
         )]))));
     }
 
@@ -1059,7 +1063,8 @@ impl Core {
             version: env!("CARGO_PKG_VERSION").to_owned(),
             storage: self.roots.phones().display().to_string(),
             host: format!(
-                "the desktop app: the core natively, on its own threads ({} build)",
+                "the {}: the core natively, on its own threads ({} build)",
+                self.host.app,
                 if cfg!(debug_assertions) {
                     "a debug"
                 } else {
@@ -1067,7 +1072,9 @@ impl Core {
                 }
             ),
             // a phone's files where the program has a helper to read them
-            capabilities: Capability::DESKTOP
+            capabilities: self
+                .host
+                .capabilities
                 .iter()
                 .copied()
                 .filter(|c| *c != Capability::PhoneFiles || self.files.here())
@@ -1177,7 +1184,8 @@ impl Core {
     fn write_config(&mut self, name: &str, text: String) {
         if name != KEYMAP_FILE {
             self.notice(Notice::error(format!(
-                "{name}: not a configuration file of the desktop app"
+                "{name}: not a configuration file of the {}",
+                self.host.app
             )));
             return;
         }

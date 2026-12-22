@@ -378,11 +378,9 @@ impl Core {
             fail(self, "this firmware is being built already".to_owned());
             return;
         }
+        let device = self.host.device;
         let Some(cache) = self.images.premade.cache() else {
-            fail(
-                self,
-                "there is no folder on this computer to keep flash images in".to_owned(),
-            );
+            fail(self, format!("there is no folder on {device} to keep flash images in"));
             return;
         };
         // what the build waits for: the files of its row not marked optional (a product file the factory builds without

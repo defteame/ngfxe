@@ -1497,7 +1497,7 @@ impl Core {
         let Some(from) = from else {
             self.failed(match snapshot {
                 Some(file) => format!("Export flash image: {file} is not a snapshot of that phone"),
-                None => format!("Export flash image: {key} is not on this computer"),
+                None => format!("Export flash image: {key} is not on {}", self.host.device),
             });
             return;
         };

@@ -18,7 +18,8 @@
 //! - Storage is the shell's desktop folders ([`Roots`], `ngfxe_app_shell::native::folders`) and its launcher rows and
 //!   panels (`ngfxe_app_shell::native::library`).
 //!
-//! The host's services, announced in `ready` (`Capability::DESKTOP`; `docs/architecture/apps.md#one-ui-two-hosts`):
+//! The host's services, announced in `ready` ([`HostKind`], the desktop app's `Capability::DESKTOP`;
+//! `docs/architecture/apps.md#one-ui-two-hosts`):
 //!
 //! - files by path: the window's own dialogs ([`Dialogs`], on their own thread) for every picker the page offers, and
 //!   drops onto the window (`Command::Drop`): an image listed by path, a folder imported, a skin imported into the
@@ -63,11 +64,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Sender};
 use std::thread::JoinHandle;
 
-use ngfxe_app_proto::protocol::Event;
 /// The desktop's binary messages, carried by the outlet beside the envelopes: the protocol's
 /// (`ngfxe_app_proto::protocol::envelope::desktop`), for the shell that reads them.
 pub use ngfxe_app_proto::protocol::envelope::desktop::{BLOB_TAG, blob_message, blob_parts, frame_message};
 use ngfxe_app_proto::protocol::envelope::{drop_json, event_json};
+use ngfxe_app_proto::protocol::{Capability, Event};
 pub use ngfxe_app_shell::native::folders::Roots;
 /// The registries' defaults a host gives its core ([`Options::images`]): ngfxe's registry's address, its keys.
 pub use ngfxe_app_shell::native::premade::Defaults as ImageDefaults;
@@ -111,9 +112,38 @@ impl Window for NoWindow {
 /// A file of the page the desktop app embeds, by its path beside the page (`/skins/<id>/<file>`): its bytes, or `None`.
 pub type PageFile = fn(&str) -> Option<&'static [u8]>;
 
+/// The host a core runs in: what it offers its page, and how the core's words name it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct HostKind {
+    /// What `ready` announces.
+    pub capabilities: &'static [Capability],
+    /// The program, after "the".
+    pub app: &'static str,
+    /// The machine it runs on.
+    pub device: &'static str,
+}
+
+impl HostKind {
+    /// The desktop app.
+    pub const DESKTOP: HostKind = HostKind {
+        capabilities: Capability::DESKTOP,
+        app: "desktop app",
+        device: ngfxe_app_model::internet::THROUGH_HOST,
+    };
+
+    /// The Android app.
+    pub const ANDROID: HostKind = HostKind {
+        capabilities: Capability::ANDROID,
+        app: "Android app",
+        device: "this device",
+    };
+}
+
 /// How a core starts.
 #[derive(Clone)]
 pub struct Options {
+    /// The host it runs in.
+    pub host: HostKind,
     /// Where the phones, the configuration and the die caches are.
     pub roots: Roots,
     /// Sound through the host's output (false: silent — tests, a host without a device).
@@ -146,10 +176,11 @@ pub struct Options {
 }
 
 impl Options {
-    /// A core over `roots`: sound as `sound` says, no dialogs, the configuration's key map, no image named.
+    /// A desktop app's core over `roots`: sound as `sound` says, no dialogs, the configuration's key map, no image named.
     #[must_use]
     pub fn new(roots: Roots, sound: bool) -> Options {
         Options {
+            host: HostKind::DESKTOP,
             roots,
             sound,
             dialogs: Arc::new(NoDialogs),
@@ -168,6 +199,7 @@ impl Options {
 impl core::fmt::Debug for Options {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         f.debug_struct("Options")
+            .field("host", &self.host.app)
             .field("roots", &self.roots)
             .field("sound", &self.sound)
             .field("keymap", &self.keymap)

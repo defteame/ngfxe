@@ -109,7 +109,7 @@ impl Core {
             self.post(&Event::Image {
                 id: id.to_owned(),
                 transfer: ImageTransfer::Failed {
-                    why: "there is no folder on this computer to keep flash images in".to_owned(),
+                    why: format!("there is no folder on {} to keep flash images in", self.host.device),
                 },
             });
             return;

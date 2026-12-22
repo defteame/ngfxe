@@ -119,4 +119,16 @@ impl Capability {
         Capability::BuildImages,
         Capability::PhoneFiles,
     ];
+
+    /// The Android app's (the same native core in the `ngfxe-android` library), sorted. No folder a person could open and
+    /// no port for a PC's tools; what hands files over (imports, exports, content, phone files, a build from firmware)
+    /// joins with Android's own pickers, the camera and the microphone with its permissions.
+    pub const ANDROID: &'static [Capability] = &[
+        Capability::HostAudio,
+        Capability::Premade,
+        Capability::HostDsp,
+        Capability::ImageServer,
+        Capability::Internet,
+        Capability::Relay,
+    ];
 }
