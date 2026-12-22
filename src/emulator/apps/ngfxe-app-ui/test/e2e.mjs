@@ -180,6 +180,7 @@ import { keptCut } from "./kept.mjs";
 import { cableTurnsScene } from "./cable-turns.mjs";
 import { phoneFilesScene } from "./phone-files.mjs";
 import { ownerScenes } from "./owner.mjs";
+import { ownerDelete } from "./owner-delete.mjs";
 import { exportNames } from "./import-names.mjs";
 import { cardExport } from "./card-export.mjs";
 import { cardDeleteScene } from "./card-delete.mjs";
@@ -5470,7 +5471,7 @@ async function buildJourney(files, how = "installer") {
 
 const needsDie = new Set([
   "key-highlight",
-  ...["owner-card", "owner-late-list", "owner-take-over", "owner-wait", "owner-restored"],
+  ...["owner-card", "owner-delete", "owner-late-list", "owner-take-over", "owner-wait", "owner-restored"],
   ...["kept-refused", "kept-unopened"],
   ...["bfcache-return", "bfcache-return-touch"],
   "ask-granted",
@@ -5605,6 +5606,7 @@ const all = {
   "phone-files": () => phoneFilesScene({ page, importDie, downloads, shots: opt("--shots", null) }),
   "kept-cut": () => keptCut({ page, importDie, downloads, at: withQuery(url, "dsp", "hle") }),
   ...ownerScenes({ page, importDie, downloads, at: withQuery(url, "dsp", "hle") }),
+  "owner-delete": () => ownerDelete({ page, importDie, at: withQuery(url, "dsp", "hle") }),
   ...bfcacheScenes({ page, importDie, at: withQuery(url, "dsp", "hle") }),
   export: test_export,
   "export-names": () => exportNames({ page, importDie, downloads }),

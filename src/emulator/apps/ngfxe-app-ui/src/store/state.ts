@@ -1072,7 +1072,8 @@ export interface AppState
   /** A row's phone folder (`""`: the running phone's) opened in the system's file manager (`host_files`). */
   openFolder(key: string): void;
   remove(key: string): void;
-  reset(key: string): void;
+  /** A phone's kept state reset, once the library says so: true, or false with why not said (it stays as it was). */
+  reset(key: string): Promise<boolean>;
   /** Exports a phone instance; `history: false`: without its snapshots, replays, screenshots, captured sounds and sent
    *  messages. */
   exportPhone(key: string, options?: { history?: boolean }): Promise<void>;

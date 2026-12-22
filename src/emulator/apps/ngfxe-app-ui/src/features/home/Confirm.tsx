@@ -64,7 +64,7 @@ export function Confirm() {
       words = "Its memory is erased; snapshots and configuration stay.";
       yes = "Reset it";
       run = () => {
-        act().reset(key);
+        void act().reset(key);
         act().openAsk(null);
       };
       break;

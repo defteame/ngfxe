@@ -926,10 +926,27 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         core.remove(key);
       },
 
-      reset(key) {
+      async reset(key) {
+        const name = cardOf(get(), key)?.name ?? "The phone";
         set({ dialog: null, scanning: true });
-        core.reset(key);
-        get().say("The phone will start afresh from its flash image.");
+        const why = await new Promise<string | null>((done) => {
+          let refused: string | null = null;
+          const offNotice = core.on("notice", (n) => {
+            if (n.not_deleted?.what === "kept") refused = n.not_deleted.why;
+          });
+          // the list read again ends it: the kept state gone, or refused in words
+          const offLibrary = core.on("library", (lib) => {
+            const panel = lib.panels.find(([k]) => k === key)?.[1];
+            if (refused === null && panel?.kept === true) return;
+            offNotice();
+            offLibrary();
+            done(refused);
+          });
+          core.reset(key);
+        });
+        if (why === null) get().say("The phone will start afresh from its flash image.");
+        else get().say(`${name} was not reset: ${why}`, true);
+        return why === null;
       },
 
       async exportPhone(key, options) {
@@ -1162,19 +1179,8 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
           await get().powerOn(ask.key, true);
           return;
         }
-        // reset: the kept state goes, then the phone starts afresh once the list says so
-        const key = ask.key;
-        await new Promise<void>((ok) => {
-          const off = core.on("library", (lib) => {
-            const panel = lib.panels.find(([k]) => k === key)?.[1];
-            if (panel?.kept !== true) {
-              off();
-              ok();
-            }
-          });
-          get().reset(key);
-        });
-        await get().powerOn(key, true);
+        // reset: the kept state goes, then the phone starts afresh; one that is not reset is not started
+        if (await get().reset(ask.key)) await get().powerOn(ask.key, true);
       },
 
       cancelPowerOn() {
@@ -1554,7 +1560,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
         diag.notices.push({ at: diagNow(), text: n.text, error: n.error });
         // Stop's snapshot failing: its dialog says so, once
         if (n.error && get().stopSaving) return;
-        // a phone or an image not deleted: the deletion waiting for the core says why, once, in its own name
+        // a phone or an image not deleted, or a phone not reset: what waits for the core says why, once, in its name
         if (n.not_deleted) return;
         if (!get().phone) {
           get().say(n.text, n.error);

@@ -30,7 +30,7 @@ export async function createCore(
   given?: { env: EnvFile | null; flags: Flags },
 ): Promise<Core> {
   if (kind === "demo") {
-    const { createMockCore } = await import("./mock");
+    const { createMockCore, isFail } = await import("./mock");
     const { isCardDemo, isFilesDemo } = await import("./mockFiles");
     const { isLightScript } = await import("./mockLights");
     const { isPersonalDemo } = await import("./mockPersonal");
@@ -54,7 +54,7 @@ export async function createCore(
       noFiles: q.get("files") === "none",
       // A die no phone the demo runs takes (Home's Files no phone can run)
       unrunnable: q.get("unrunnable") === "1",
-      ...(fail === "snapshot" || fail === "delete" || fail === "remove" || fail === "start" ? { fail } : {}),
+      ...(isFail(fail) ? { fail } : {}),
       // The core's start never answered (the starting page)
       ...(q.get("start") === "held" ? { start: "held" as const } : {}),
       // A pre-built image's download slow, or failing part way

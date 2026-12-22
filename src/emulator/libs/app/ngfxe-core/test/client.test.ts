@@ -1184,6 +1184,23 @@ describe("the client", () => {
     expect(notices).toEqual([{ text: words, error: true }]);
   });
 
+  it("clears all data, or refuses in the core's words where another tab has a phone open", async () => {
+    const { fake, core } = await started();
+    const refused = core.clearData();
+    const words = "Nothing was deleted: Kitchen is open in another tab. Close it there, then try again.";
+    fake.answer(await fake.next("clear_data"), { type: "failed", message: words });
+    await expect(refused).rejects.toThrow(words);
+    const done = core.clearData();
+    fake.answer(await fake.next("clear_data"), {
+      type: "storage",
+      parts: [],
+      leftovers: 0,
+      leftover_files: 0,
+      folders: [],
+    });
+    expect((await done).parts).toEqual([]);
+  });
+
   it("refuses a download that came without its file: said in words, nothing handed on to save", async () => {
     const { fake, core } = await started();
     const downloads: { name: string; size: number }[] = [];

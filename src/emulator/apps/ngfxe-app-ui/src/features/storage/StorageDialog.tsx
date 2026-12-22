@@ -157,6 +157,7 @@ export function StorageDialog() {
   /** An action's answer taken (its new figures), or its failure said. */
   const run = (act: () => Promise<StorageReport>, after?: (r: StorageReport) => void) => {
     setBusy(true);
+    setError(null);
     setAsk(null);
     act().then(
       (r) => {

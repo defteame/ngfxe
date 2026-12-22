@@ -286,7 +286,7 @@ function same(a, b) {
 }
 
 /** The app opened in another page of browser `b` at `at`, its toasts kept; returns once its Home is listed. */
-async function openApp(b, at, errors) {
+export async function openApp(b, at, errors) {
   const log = (l) => {
     if (l.startsWith("exception") || l.startsWith("console.error")) errors.push(l);
   };
@@ -305,7 +305,7 @@ async function openApp(b, at, errors) {
 }
 
 /** A page's running phone past its first commit of the kept state: its state. */
-const committed = (p, n = 1) =>
+export const committed = (p, n = 1) =>
   until(
     async () => {
       const s = await state(p);

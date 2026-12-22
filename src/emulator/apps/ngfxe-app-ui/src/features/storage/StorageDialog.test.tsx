@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // *Settings › Storage…* on the demo core: what is kept, by kind, with sizes, the size used theirs, never the browser's
 // wrong count; the start-up cache's *Clear*, at once and while a phone runs; *Remove leftovers…* and *Clear all
-// data…*, each asked first; *Clear all data* refused while a phone runs.
+// data…*, each asked first; *Clear all data* refused while a phone runs, here or in another tab.
 
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -204,6 +204,23 @@ describe("Storage…", () => {
     });
     expect(row(dialog, "images")).toBeNull();
     expect(h.store.getState().library?.phones ?? []).toEqual([]);
+  });
+
+  it("says why Clear all data deleted nothing, and can be asked again", async () => {
+    const h = await started({ tickMs: 20, fail: "clear" });
+    const dialog = await opened(h);
+    const clear = within(dialog).getByRole("button", { name: STORAGE_WORDS.clear });
+    for (let n = 0; n < 2; n++) {
+      await userEvent.click(clear);
+      const ask = await screen.findByRole("alertdialog", { name: STORAGE_WORDS.askClear });
+      await userEvent.click(within(ask).getByRole("button", { name: STORAGE_WORDS.clearYes }));
+      expect((await within(dialog).findByRole("alert")).textContent).toBe(
+        "Nothing was deleted: Everyday phone is open in another tab. Close it there, then try again.",
+      );
+      expect(clear).toHaveProperty("disabled", false);
+    }
+    expect(row(dialog, "images")?.textContent).toMatch(/MB$/);
+    expect(h.store.getState().library?.phones.length).toBeGreaterThan(0);
   });
 
   it("refuses Clear all data while a phone runs", async () => {

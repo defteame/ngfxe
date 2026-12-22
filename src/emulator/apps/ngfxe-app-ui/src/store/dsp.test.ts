@@ -129,6 +129,15 @@ describe("Power on never does nothing", () => {
     expect(h.store.getState().library?.kept_behaviours).toEqual([]);
   });
 
+  it("asks about a phone kept under another machine behaviour: not reset, it does not start", async () => {
+    const h = await started({ tickMs: 20, olderKept: true, fail: "reset" });
+    await h.store.getState().powerOn(KEPT);
+    await h.store.getState().answerKept(false);
+    expect(h.store.getState().phone).toBeNull();
+    expect(h.store.getState().message?.text).toMatch(/ was not reset: it is open in another tab\./);
+    expect(h.store.getState().library?.kept_behaviours).toEqual([[KEPT, DEMO_BEHAVIOUR - 1]]);
+  });
+
   it("says what a Power on waits for — the browser's prompt — and can be given up", async () => {
     const core = createMockCore({ tickMs: 20 });
     // a browser whose prompt is never answered (headful Chrome: getUserMedia pends)

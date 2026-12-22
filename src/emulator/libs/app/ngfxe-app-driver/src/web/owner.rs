@@ -12,7 +12,8 @@
 //! - Let go ([`Owned::let_go`]) when the phone closes, its files closed first.
 //! - A change to the folder of a phone that does not run (its memory card) has a lock of its own ([`claim`],
 //!   [`PhoneDir::change_lock`]): refused while another tab runs the phone, and a power-on waits for its end. The phone's
-//!   own lock always means that the phone runs, as the pages read it. A change nobody asked for (a write cut short
+//!   own lock always means that the phone runs, as the pages read it. Deleting a phone, resetting it and *Clear all data*
+//!   are such changes, refused before anything goes. A change nobody asked for (a write cut short
 //!   finished as the phones are listed) leaves a phone just taken over from this tab alone too ([`claim_unasked`]).
 //!
 //! An engine without Web Locks runs the phone unowned.
@@ -35,6 +36,9 @@ const AGAIN_MS: i32 = 500;
 
 /// How long a change to a phone's folder waits for a tab that runs the phone, milliseconds (one that ended, its lock going).
 pub(super) const CLAIM_MS: f64 = 2_000.0;
+
+/// Why a phone another tab has open is neither deleted nor reset, said after its name (`Kitchen was not deleted: …`).
+pub(super) const OPEN_ELSEWHERE: &str = "it is open in another tab. Close it there, then try again.";
 
 /// How long after a refusal [`claim`] asks again, milliseconds.
 const CLAIM_AGAIN_MS: i32 = 50;

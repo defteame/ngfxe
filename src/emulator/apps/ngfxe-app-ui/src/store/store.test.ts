@@ -268,7 +268,7 @@ describe("the launcher's state", () => {
     const { store, deps } = await started();
     await store.getState().exportPhone("dies/cd34-0200/r1/final.nor");
     expect(deps.saved.map((d) => d.name)).toEqual(["cd34-0200-demo-with-a-photo-.zip"]);
-    store.getState().reset("dies/cd34-0200/r1/final.nor");
+    expect(await store.getState().reset("dies/cd34-0200/r1/final.nor")).toBe(true);
     expect(store.getState().message).toEqual({
       text: "The phone will start afresh from its flash image.",
       error: false,
@@ -1184,6 +1184,20 @@ describe("Home's Delete of a phone instance", () => {
     expect(said.filter((t) => t.includes("deleted"))).toEqual([
       "Everyday phone was not deleted: its folder is in use by another program",
     ]);
+  });
+});
+
+describe("a phone's reset the core refused", () => {
+  it("says only why, in the instance's name: its memory stays", async () => {
+    const h = await started({ tickMs: 20, fail: "reset" });
+    const said: string[] = [];
+    h.store.subscribe((s, was) => {
+      if (s.message !== was.message && s.message) said.push(s.message.text);
+    });
+    expect(await h.store.getState().reset("phone:everyday")).toBe(false);
+    const why = "Everyday phone was not reset: it is open in another tab. Close it there, then try again.";
+    expect(h.store.getState().message).toEqual({ text: why, error: true });
+    expect(said).toEqual([why]);
   });
 });
 

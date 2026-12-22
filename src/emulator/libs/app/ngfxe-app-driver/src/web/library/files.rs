@@ -18,7 +18,7 @@ use crate::exported::{self, Taken};
 use crate::image_export;
 use crate::keeper_wait;
 use crate::web::phone_command;
-use crate::web::{Shared, answer, failed, files, notice};
+use crate::web::{Shared, answer, failed, files, notice, owner};
 use ngfxe_app_model::store::layout::{self, DIES, IMAGES, PhoneDir, Place};
 use ngfxe_app_model::travel;
 use ngfxe_app_proto::protocol::ImportFor;
@@ -411,18 +411,41 @@ pub(super) async fn remove(w: &Shared, key: &str) {
     refresh(w).await;
 }
 
+/// `reset` of a phone: its kept state goes ([`forget_state`]), or why it stays is said; then the library listed again.
 pub(super) async fn reset(w: &Shared, key: &str) {
     let Some(store) = store_of(w) else { return };
-    if let Some((_, d)) = row(w, &store, key).await {
-        // the kept state, and which machine behaviour wrote it
+    if let Some((_, d)) = row(w, &store, key).await
+        && let Err(why) = forget_state(w, &store, &d).await
+    {
+        notice(w, Notice::not_deleted(NotDeleted::Kept(why)));
+    }
+    refresh(w).await;
+}
+
+/// The kept state of the phone in `d` removed, and which machine behaviour wrote it: its next start is from its flash
+/// image.
+///
+/// # Errors
+/// Why it stays, with nothing of it gone: the phone runs, here or in another tab, or the storage's words for its die.
+async fn forget_state(w: &Shared, store: &Store, d: &PhoneDir) -> Result<(), String> {
+    if w.borrow().phone.as_ref().is_some_and(|p| p.dir() == d.path) {
+        return Err("stop it first.".to_owned());
+    }
+    let own = owner::claim(w, d, owner::CLAIM_MS).await.ok_or(owner::OPEN_ELSEWHERE)?;
+    // the die first: while it is there the phone is as it was, its journal and clock with it
+    let gone = store.remove(&d.die()).await;
+    if gone.is_ok() {
+        w.borrow_mut().images.remove(&d.die());
+        // what stays of these keeps no state without the die: a start empties a journal beside no die (`scan::settle`)
         let [j0, j1] = d.journal();
-        for p in [d.die(), d.rtc(), j0, j1, format!("{}/{}", d.path, kept::FILE)] {
+        for p in [d.rtc(), j0, j1, format!("{}/{}", d.path, kept::FILE)] {
             let _ = store.remove(&p).await;
             w.borrow_mut().images.remove(&p);
         }
-        super::media::forget_beside(&store, &d.die()).await;
+        super::media::forget_beside(store, &d.die()).await;
     }
-    refresh(w).await;
+    own.let_go().await;
+    gone
 }
 
 async fn read_any(store: &Store, path: &str) -> Result<Option<Vec<u8>>, String> {

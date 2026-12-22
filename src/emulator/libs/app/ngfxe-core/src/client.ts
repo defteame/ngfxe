@@ -861,9 +861,14 @@ export class Client implements NgfxeCore {
   }
 
   clearData(): Promise<StorageEvent> {
-    const p = this.next("storage");
-    this.send({ type: "clear_data" });
-    return p;
+    return new Promise<StorageEvent>((ok, fail) => {
+      this.ask({ type: "clear_data" }, (e) => {
+        if (e.type === "storage") ok(e);
+        else if (e.type === "failed") fail(new Error(e.message));
+        else return false;
+        return true;
+      });
+    });
   }
 
   clearCache(): Promise<StorageEvent> {

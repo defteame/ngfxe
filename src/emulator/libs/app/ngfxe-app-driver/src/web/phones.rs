@@ -18,7 +18,7 @@ use ngfxe_app_proto::protocol::{DspMode, Event};
 use super::library::{
     self, STAGE_MS, keeper_caught_up, not_answered, now_unix, refresh, store_of, wait_for_keeper, within,
 };
-use super::{Shared, answer, failed, notice, post};
+use super::{Shared, answer, failed, notice, owner, post};
 use crate::keeper_wait;
 use ngfxe_app_model::store::layout::{self, PhoneDir};
 use ngfxe_app_shell::cards::{self, RowKey};
@@ -217,7 +217,8 @@ fn not_duplicated(w: &Shared, why: &str) {
     failed(w, format!("The phone was not duplicated: {why}"));
 }
 
-/// `remove` of a phone's key: its folder, all of it (not while it runs), and its translators' stores.
+/// `remove` of a phone's key: its folder, all of it (not while it runs, here or in another tab), and its translators'
+/// stores.
 pub(super) async fn remove(w: &Shared, key: &str) {
     let Some(store) = store_of(w) else { return };
     let Some(dir) = dir_of_key(key) else {
@@ -229,10 +230,17 @@ pub(super) async fn remove(w: &Shared, key: &str) {
         return;
     }
     keeper_caught_up(w).await;
-    match store.remove(&dir.path).await {
-        Err(e) => notice(w, Notice::not_deleted(NotDeleted::Phone(e))),
-        // its stores once it is gone (a phone that stays, held by another tab, keeps them)
-        Ok(()) => remove_stores(&store, dir.slug()).await,
+    // refused before anything of it goes: IndexedDB would let a running phone's folder be removed under it
+    if let Some(own) = owner::claim(w, &dir, owner::CLAIM_MS).await {
+        match store.remove(&dir.path).await {
+            Err(e) => notice(w, Notice::not_deleted(NotDeleted::Phone(e))),
+            // its stores once it is gone (a phone that stays keeps them)
+            Ok(()) => remove_stores(&store, dir.slug()).await,
+        }
+        own.let_go().await;
+    } else {
+        let why = owner::OPEN_ELSEWHERE.to_owned();
+        notice(w, Notice::not_deleted(NotDeleted::Phone(why)));
     }
     Box::pin(refresh(w)).await;
 }

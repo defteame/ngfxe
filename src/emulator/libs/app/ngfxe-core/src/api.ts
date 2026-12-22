@@ -488,7 +488,8 @@ export interface NgfxeCore {
   /** Removes what no phone uses; resolves with what the core keeps after. */
   removeLeftovers(): Promise<StorageEvent>;
   /** Deletes everything the core keeps (every phone, flash image, skin and setting), refused while a phone runs (the
-   *  answer's `busy`); resolves with what it keeps after. */
+   *  answer's `busy`); resolves with what it keeps after. Rejects with nothing deleted while another tab of the browser
+   *  has a phone open, naming each such phone. */
   clearData(): Promise<StorageEvent>;
   /** Clears the start-up cache (the translators' stores and the DSP programs' profiles: nothing of the person's;
    *  each phone's next start is slower), a running phone too (it runs on and writes its own again); resolves with

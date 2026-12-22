@@ -3933,9 +3933,9 @@ export type NetView = "off" | "searching" | "registered";
 export type NoSim = "out" | "pin" | "unread";
 
 /**
- * A delete the core refused ([`Notice::not_deleted`]): a phone instance or a flash image, and why.
+ * A delete the core refused ([`Notice::not_deleted`]): a phone instance, a flash image or a phone's kept state, and why.
  */
-export type NotDeleted = { "what": "phone", "why": string } | { "what": "image", "why": string };
+export type NotDeleted = { "what": "phone", "why": string } | { "what": "image", "why": string } | { "what": "kept", "why": string };
 
 /**
  * A line for the window's foot.

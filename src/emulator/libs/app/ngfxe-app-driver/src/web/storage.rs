@@ -4,20 +4,23 @@
 //! rules: [`ngfxe_app_shell::storage_use`]), the start-up cache cleared (the row's *Clear*), and everything removed
 //! (*Clear all data*). Every file goes through the
 //! store's removal, which empties it first (`ngfxe_app_shell::web::store`): a file another tab holds stays, as does one
-//! this core has open (a download under way, the running phone's).
+//! this core has open (a download under way, the running phone's). *Clear all data* is refused whole while another tab
+//! has a phone open ([`claim_phones`]).
 
 use std::collections::BTreeSet;
 
 use ngfxe_app_model::command::Notice;
 use ngfxe_app_model::recent::Recent;
-use ngfxe_app_model::store::layout::DIES;
+use ngfxe_app_model::store::layout::{DIES, PHONES, PhoneDir};
 use ngfxe_app_proto::protocol::Event;
 use ngfxe_app_shell::storage_use::{self, Dies, Listing};
+use ngfxe_app_shell::web::phones::record_of;
 use ngfxe_app_shell::web::store::Store;
 use ngfxe_emu_proto::factory::PARTIAL;
 
 use super::library::{image_folders, keeper_caught_up, refresh, store_of};
-use super::{Shared, answer, notice};
+use super::owner::{self, Owned};
+use super::{Shared, answer, failed, notice};
 
 /// What stops *Clear all data* now: a phone running or opening.
 fn busy(w: &Shared) -> Option<String> {
@@ -102,18 +105,55 @@ pub(super) async fn clear_cache(w: &Shared) {
     tell(w, &store).await;
 }
 
+/// Every phone's folder held for *Clear all data* ([`owner::claim`], [`owner::CLAIM_MS`] for all of them together), so
+/// that no other tab starts one meanwhile.
+///
+/// # Errors
+/// Why nothing may go: the phones another tab has open, by name, or the storage's words. No folder is held then.
+async fn claim_phones(w: &Shared, store: &Store) -> Result<Vec<Owned>, String> {
+    let start = js_sys::Date::now();
+    let folders = store
+        .list(PHONES)
+        .await
+        .map_err(|e| format!("Nothing was deleted: {e}"))?;
+    let (mut own, mut open) = (Vec::new(), Vec::new());
+    for (slug, _) in folders.into_iter().filter(|(_, is_dir)| *is_dir) {
+        let dir = PhoneDir::of(&slug);
+        let left = (owner::CLAIM_MS - (js_sys::Date::now() - start)).max(0.0);
+        match owner::claim(w, &dir, left).await {
+            Some(o) => own.push(o),
+            None => open.push(record_of(store, &dir).await.map_or(slug, |r| r.name)),
+        }
+    }
+    if open.is_empty() {
+        return Ok(own);
+    }
+    for o in own {
+        o.let_go().await;
+    }
+    Err(storage_use::open_elsewhere(&open))
+}
+
 /// `clear_data`: every file and folder of the core's storage removed (not while a phone runs), what the core remembers
-/// of them forgotten, the library listed again (empty), then the use told; what could not be removed is said.
+/// of them forgotten, the library listed again (empty), then the use told; what could not be removed is said. While
+/// another tab has a phone open nothing goes: the request fails, naming each such phone.
 pub(super) async fn clear(w: &Shared) {
     let Some(store) = store_of(w) else {
         return storage(w).await;
     };
     if busy(w).is_none() {
+        let own = match Box::pin(claim_phones(w, &store)).await {
+            Ok(own) => own,
+            Err(why) => return failed(w, why),
+        };
         let mut kept = Vec::new();
         for (name, _) in store.list("").await.unwrap_or_default() {
             if let Err(e) = store.remove(&name).await {
                 kept.push(e);
             }
+        }
+        for o in own {
+            o.let_go().await;
         }
         {
             let mut wb = w.borrow_mut();

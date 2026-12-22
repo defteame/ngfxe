@@ -253,6 +253,12 @@ import type {
 /** A card's size in bytes, by its size in megabytes as cards are sold (the sectors a new one of each has). */
 const slotSize = (mb: number): number => ({ 32: 32_112_640, 64: 64_225_280, 128: 128_450_560 })[mb] ?? 32_112_640;
 
+/** What the demo can be asked to fail at (`MockOptions.fail`). */
+const FAILS = ["snapshot", "delete", "remove", "reset", "clear", "start"] as const;
+type Fail = (typeof FAILS)[number];
+
+export const isFail = (s: string | null): s is Fail => FAILS.some((f) => f === s);
+
 /** The demo's options (the tests' clock runs it). */
 export interface MockOptions {
   /** Milliseconds between the demo machine's reports and frames. */
@@ -277,9 +283,10 @@ export interface MockOptions {
    *  empty. */
   noFiles?: boolean;
   /** What the demo fails at (`fail=…`): `snapshot`, a snapshot not saved; `delete`, a phone not deleted; `remove`, a
-   *  flash image not removed (a file of it open), each said as the core says it; `start`, the core does not start, in
-   *  the words of a browser lacking what the core needs. */
-  fail?: "snapshot" | "delete" | "remove" | "start";
+   *  flash image not removed (a file of it open); `reset`, a phone not reset, and `clear`, nothing cleared (a phone open
+   *  in another tab), each said as the core says it; `start`, the core does not start, in the words of a browser lacking
+   *  what the core needs. */
+  fail?: Fail;
   /** The core's start held, never answered (`start=held`: the starting page of a slow start). */
   start?: "held";
   /** How a registry's flash image downloads (`fetch=…`): `slow`, about twenty seconds with progress; `fail`, it fails
@@ -2451,6 +2458,16 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
       later(changed);
     },
     reset(key) {
+      if (opts.fail === "reset") {
+        const why = "it is open in another tab. Close it there, then try again.";
+        ev.emit("notice", {
+          text: `The phone was not reset: ${why}`,
+          error: true,
+          not_deleted: { what: "kept", why },
+        });
+        later(changed);
+        return;
+      }
       const made = phoneOf(key);
       if (made) {
         made.memory = false;
@@ -3191,6 +3208,11 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
     },
     clearData() {
       if (phone !== undefined) return Promise.resolve(demoStorage());
+      if (opts.fail === "clear") {
+        const why = "Nothing was deleted: Everyday phone is open in another tab. Close it there, then try again.";
+        notice(why, true);
+        return Promise.reject(new Error(why));
+      }
       phones.clear();
       rows.length = 0;
       partLeft = false;

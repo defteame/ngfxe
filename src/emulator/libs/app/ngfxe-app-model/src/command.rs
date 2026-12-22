@@ -210,7 +210,7 @@ pub struct Notice {
     pub not_deleted: Option<NotDeleted>,
 }
 
-/// A delete the core refused ([`Notice::not_deleted`]): a phone instance or a flash image, and why.
+/// A delete the core refused ([`Notice::not_deleted`]): a phone instance, a flash image or a phone's kept state, and why.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS))]
 #[serde(tag = "what", content = "why", rename_all = "snake_case")]
@@ -219,6 +219,8 @@ pub enum NotDeleted {
     Phone(String),
     /// A flash image.
     Image(String),
+    /// A phone's kept state (its reset).
+    Kept(String),
 }
 
 impl Notice {
@@ -261,6 +263,7 @@ impl Notice {
         let text = match &what {
             NotDeleted::Phone(why) => format!("The phone was not deleted: {why}"),
             NotDeleted::Image(why) => format!("The flash image was not deleted: {why}"),
+            NotDeleted::Kept(why) => format!("The phone was not reset: {why}"),
         };
         Notice {
             text,
@@ -300,5 +303,11 @@ mod tests {
         );
         let i = Notice::not_deleted(NotDeleted::Image("locked".to_owned()));
         assert_eq!(i.text, "The flash image was not deleted: locked");
+        let k = Notice::not_deleted(NotDeleted::Kept("in use".to_owned()));
+        assert_eq!(k.text, "The phone was not reset: in use");
+        assert_eq!(
+            serde_json::to_value(&k).unwrap()["not_deleted"],
+            serde_json::json!({ "what": "kept", "why": "in use" })
+        );
     }
 }

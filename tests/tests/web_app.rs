@@ -1376,6 +1376,36 @@ fn a_memory_card_stays_as_it_is_while_another_tab_runs_its_phone() {
     }
 }
 
+/// Page A runs the phone, in OPFS and IndexedDB: page B neither deletes nor resets it, and its *Clear all data* deletes
+/// nothing, each saying which phone is open in another tab; every file stays. Once A's process is gone, B resets the phone,
+/// deletes it and clears all data.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_phone_open_in_another_tab_is_neither_deleted_nor_reset() {
+    let test = "web_app::a_phone_open_in_another_tab_is_neither_deleted_nor_reset";
+    for query in ["", "?store=idb"] {
+        checked(
+            test,
+            query,
+            "owner-delete",
+            &[
+                "delete_refused",
+                "reset_refused",
+                "clear_refused",
+                "nothing_gone",
+                "state_untouched",
+                "a_runs_on",
+                "lock_goes_with_its_page",
+                "reset_waits_for_a_lock_that_goes",
+                "reset_after",
+                "deleted_after",
+                "cleared_after",
+                "no_errors",
+            ],
+        );
+    }
+}
+
 /// Page A runs the phone and page B's Start asks; once A's tab closes, B's phone starts by itself within 30 s, with no
 /// take-over.
 #[test]

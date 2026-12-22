@@ -527,7 +527,7 @@ A browser may clear its storage, so keep your phones:
 
 - *Remove leftovers…* deletes what no phone uses: unfinished downloads, and files a deleted phone or flash image left.
 - *Clear all data…* deletes every phone instance, flash image, skin and setting of ngfxe in this browser or on this
-  computer.
+  computer. In a browser, close any phone that is open in another tab first.
 
 Before 0.3.1, deleting a phone or a flash image in Chrome could leave the browser counting nearly 4 GB used with
 nothing there. *Storage…* shows what ngfxe keeps, never that figure. ngfxe corrects the browser's count as it starts,

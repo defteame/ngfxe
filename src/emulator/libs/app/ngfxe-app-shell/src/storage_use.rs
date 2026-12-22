@@ -187,10 +187,35 @@ pub async fn listing(store: &impl Storage, dir: &str) -> Result<Listing, String>
     Ok(l)
 }
 
+/// Why *Clear all data* deletes nothing while other tabs have the phones named `open` open.
+#[must_use]
+pub fn open_elsewhere(open: &[String]) -> String {
+    match open {
+        [one] => format!("Nothing was deleted: {one} is open in another tab. Close it there, then try again."),
+        many => format!(
+            "Nothing was deleted: {} are open in other tabs. Close them there, then try again.",
+            many.join(", ")
+        ),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::storage::MemoryStorage;
+
+    #[test]
+    fn clear_all_data_refused_names_every_phone_open_in_another_tab() {
+        let named = |names: &[&str]| open_elsewhere(&names.iter().map(|&n| n.to_owned()).collect::<Vec<_>>());
+        assert_eq!(
+            named(&["Kitchen"]),
+            "Nothing was deleted: Kitchen is open in another tab. Close it there, then try again."
+        );
+        assert_eq!(
+            named(&["Kitchen", "Office"]),
+            "Nothing was deleted: Kitchen, Office are open in other tabs. Close them there, then try again."
+        );
+    }
 
     /// A future that never waits (a [`MemoryStorage`]'s), run to its end.
     fn now<F: Future>(f: F) -> F::Output {

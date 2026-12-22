@@ -661,7 +661,8 @@ export interface Core extends CoreAsIs, CoreWhereHad {
   /** Removes what no phone uses (`NgfxeCore.removeLeftovers`); resolves with what is kept after. */
   removeLeftovers(): Promise<StorageReport>;
   /** Deletes everything the core keeps (`NgfxeCore.clearData`; refused while a phone runs: `use.busy`), then in a
-   *  browser what the page keeps; the page loads again after (`StorageReport.reload`). */
+   *  browser what the page keeps; the page loads again after (`StorageReport.reload`). Rejects, all of it left as it
+   *  is, while another tab has a phone open. */
   clearData(): Promise<StorageReport>;
   /** Clears the start-up cache (`NgfxeCore.clearCache`; a running phone runs on); resolves with what is kept
    *  after. */
