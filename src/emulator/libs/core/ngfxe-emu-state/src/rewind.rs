@@ -254,6 +254,24 @@ impl Rewind {
         (s.valid && s.capture == r.capture && s.buf.as_ptr() as usize == r.key).then_some(s)
     }
 
+    /// The file [`Rewind::write`] would write of the capture `number` ([`Slot::capture`]), the ring as it was: for a host
+    /// that keeps the newest of its own accord. `None` once it is evicted.
+    #[must_use]
+    pub fn file(&self, number: u64) -> Option<Vec<u8>> {
+        let s = self.slots.iter().find(|s| s.valid && s.capture == number)?;
+        Some(write_v(self.version, &self.info(s), &s.buf))
+    }
+
+    /// The head of the capture `s`'s file.
+    fn info(&self, s: &Slot) -> SnapInfo {
+        SnapInfo {
+            id: self.id,
+            tick: s.tick,
+            steps: s.step,
+            payload_len: s.buf.len() as u64,
+        }
+    }
+
     /// Sets the D4SN version of the ring's files (2 by default) to the machine's, so a capture written out is the file
     /// the machine's snapshot would be.
     pub fn set_version(&mut self, version: u32) {
@@ -272,13 +290,7 @@ impl Rewind {
                 why: String::from("not a capture of this ring"),
             });
         };
-        let info = SnapInfo {
-            id: self.id,
-            tick: s.tick,
-            steps: s.step,
-            payload_len: s.buf.len() as u64,
-        };
-        let out = write_v(self.version, &info, &s.buf);
+        let out = write_v(self.version, &self.info(s), &s.buf);
         self.slots[usize::from(r.index)].written = true;
         self.n_written += 1;
         Ok(out)

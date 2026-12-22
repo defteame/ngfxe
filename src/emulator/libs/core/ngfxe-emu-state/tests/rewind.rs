@@ -359,9 +359,16 @@ fn a_written_slot_is_a_snapshot() {
     }
     let o = rr.oldest().unwrap();
     assert!(!rr.slot(o).unwrap().written);
+    // the host's own copy of a capture is the same file, and counts for no one's snapshot
+    let number = rr.slot(o).unwrap().capture;
+    let own = rr.file(number).unwrap();
+    assert_eq!(rr.file(number + 1), None);
+    assert!(!rr.slot(o).unwrap().written);
+    assert_eq!(rr.n_written, 0);
     let file = rr.write(o).unwrap();
     assert!(rr.slot(o).unwrap().written);
     assert_eq!(rr.n_written, 1);
+    assert_eq!(own, file);
 
     // the header is the ring's machine, at the slot's step
     let got = d4sn::read_header(&file, "rw.snap").unwrap();

@@ -776,6 +776,31 @@ impl Session {
         Some(line)
     }
 
+    /// The rewind ring's newest capture: its number (each has the next one, whatever a load does to the step) and its
+    /// step. `None` without a ring.
+    #[must_use]
+    pub fn newest_capture(&self) -> Option<(u64, u64)> {
+        let rw = self.drivers.ring.as_deref()?;
+        rw.newest().and_then(|r| rw.slot(r)).map(|s| (s.capture, s.step))
+    }
+
+    /// The ring's capture `number` as the snapshot file it is, the ring and the run untouched; `None` once a newer one
+    /// took its place.
+    #[must_use]
+    pub fn capture_file(&self, number: u64) -> Option<Vec<u8>> {
+        self.drivers.ring.as_deref()?.file(number)
+    }
+
+    /// The whole machine now as a snapshot file, for a host that keeps the moment of its own accord: no event, no line
+    /// and no replay record, since nothing of the run depends on it. Between two slices, paused or not.
+    ///
+    /// # Errors
+    /// Why a section would not be saved here (the machine stands inside something no snapshot holds: a little later it
+    /// may be taken).
+    pub fn capture_now(&mut self) -> Result<Vec<u8>, String> {
+        self.snapshot_bytes()
+    }
+
     /// The whole machine as a D4SN file now: the scenario's section included when one runs.
     pub(crate) fn snapshot_bytes(&mut self) -> Result<Vec<u8>, String> {
         let id = self.assembled.id;
