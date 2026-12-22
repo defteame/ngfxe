@@ -447,4 +447,25 @@ mod tests {
             assert_eq!(for_newer(Path::new(name)), newer, "{name}");
         }
     }
+
+    /// Without it Android hands our sound over in pieces of 43 ms and plays them a fifth of a second late; with it
+    /// elsewhere, the desktop app's sound would change too.
+    #[test]
+    fn the_sound_asks_android_alone_for_its_fast_way_out() -> Result<()> {
+        let path = crate::util::tree::repo_root().join("src/emulator/libs/app/ngfxe-app-driver/Cargo.toml");
+        let driver: toml::Table = std::fs::read_to_string(path)?.parse()?;
+        let targets = driver["target"].as_table().context("the driver's tables by target")?;
+        let fast: Vec<&str> = targets
+            .iter()
+            .filter(|(_, table)| {
+                let features = table
+                    .get("dependencies")
+                    .and_then(|d| d.get("cpal")?.get("features")?.as_array());
+                features.is_some_and(|f| f.iter().any(|x| x.as_str() == Some("realtime")))
+            })
+            .map(|(target, _)| target.as_str())
+            .collect();
+        assert_eq!(fast, [r#"cfg(target_os = "android")"#]);
+        Ok(())
+    }
 }

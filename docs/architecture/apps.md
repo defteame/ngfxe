@@ -510,6 +510,7 @@ memory, or because the web view itself is updated), and the core is in the app's
   and a half. Android may then end the process whenever it likes. What the page posts meanwhile waits.
 - The system places the core's and the translators' threads (`ngfxe_host::placement`'s `off`). The web view draws on
   the fast cores too, so the core's thread is held to none.
+- Sound asks Android for its fast way out (`cpal`'s `realtime` feature, on Android alone).
 
 #### The page's port
 

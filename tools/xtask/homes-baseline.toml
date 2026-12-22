@@ -145,7 +145,6 @@ dependencies = [
   "anyhow",
   "crossbeam-channel",
   "rtrb",
-  "cpal",
   "png",
   "zune-core",
   "directories",

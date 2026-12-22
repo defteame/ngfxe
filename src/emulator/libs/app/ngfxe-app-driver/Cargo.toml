@@ -137,6 +137,11 @@ ngfxe-app-factory = { workspace = true, optional = true }
 cpal = { workspace = true, optional = true }
 rtrb = { workspace = true, optional = true }
 
+# Android's usual way out plays our sound late and in pieces; this feature asks for its fast one (why, with figures:
+# the workspace's row)
+[target.'cfg(target_os = "android")'.dependencies]
+cpal = { workspace = true, optional = true, features = ["realtime"] }
+
 [dev-dependencies]
 # synthetic content (a MIDlet's JAR) for tests/native_content.rs
 ngfxe-content = { workspace = true, features = ["fixture"] }

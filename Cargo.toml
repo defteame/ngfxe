@@ -214,7 +214,7 @@ clap = { version = "4.6.7", features = ["derive", "wrap_help"] }
 anyhow = "1.0.104"
 crossbeam-channel = "0.5.17"
 rtrb = "0.4.0"
-cpal = { version = "0.18.2", default-features = false }
+cpal = { version = "0.18.2", default-features = false }                                                  # Android alone adds its `realtime` (ngfxe-app-driver), which brings audio_thread_priority (MPL-2.0): without it a Moto G72 took our sound in pieces of 43 ms, played it 209 ms late (47 with it) and broke off 51 times in 45 s of idle (9) `[M]`
 windows = { version = "0.62.2", default-features = false }                                               # the live camera's DirectShow and the desktop app's monitor DPI; already in the graph (cpal, Tauri)
 jni = { version = "0.22.4", default-features = false }                                                   # the Android app's library and its Java shell (ngfxe-android); already in the graph (cpal on Android)
 ndk-context = "0.1.1"                                                                                    # the app's context where cpal looks for it on Android; already in the graph
