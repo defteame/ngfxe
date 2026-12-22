@@ -21,7 +21,8 @@ fn block() -> SysTimers {
     for (n, i) in irq.iter_mut().enumerate() {
         *i = Some(NetId(NET0 + n as u16));
     }
-    SysTimers::new(&SysTimerConfig { clock, irq })
+    let sleep = systimer::sleep_clock_on(MASTER_HZ).expect("the sleep timer's clock on the master base");
+    SysTimers::new(&SysTimerConfig { clock, sleep, irq })
 }
 
 /// Master ticks of `n` counts (prescaler 0) from time zero: `ceil(n · 1440 / 19)`.
@@ -42,6 +43,37 @@ fn the_clock_is_the_mcu_over_four() {
     // the kernel's tick: 482,421 counts in 15,625 us to within a count
     let counts = CLOCK_HZ * 15_625 / 1_000_000;
     assert_eq!(counts, 482_421);
+}
+
+/// The sleep timer's clock, and the cellular software's deep sleep \[C:fw: `0xA35F8` of the 7610's 4.0421.4\]: Timer5, a
+/// single run, holds the wanted time at 512 counts a tick of 15,625 µs and raises when it is over; woken earlier, the
+/// software takes the ticks slept from its count.
+#[test]
+fn the_sleep_timer_keeps_time_at_512_counts_a_tick() {
+    const SLEEP: u32 = systimer::SLEEP as u32;
+    assert_eq!(
+        systimer::sleep_clock_on(MASTER_HZ).map(|d| d.ratio()),
+        Some((9_140_625, 128)),
+        "2.34 GHz over 32,768 Hz"
+    );
+    assert_eq!(systimer::sleep_clock_on(0), None);
+    let mut b = Bench::new("wd2");
+    let mut t = block();
+    let tick = MASTER_HZ / 64;
+    b.wr32(&mut t, at(SLEEP, MODE), 1);
+    // 200 ticks, over at their time
+    b.wr32(&mut t, at(SLEEP, COUNT), 200 * 512);
+    b.wr32(&mut t, at(SLEEP, STATE), 0);
+    assert_eq!(t.next_due(), Time(200 * tick));
+    b.advance(&mut t, 200 * tick);
+    assert_eq!((b.rd32(&mut t, at(SLEEP, STATE)), b.fab.raises(NET0 + 5)), (1, 1));
+    assert_eq!(b.rd32(&mut t, at(SLEEP, COUNT)), 0);
+    // 5,048 ticks, the longest sleep, woken after 100 and a half
+    b.wr32(&mut t, at(SLEEP, COUNT), 5_048 * 512);
+    b.wr32(&mut t, at(SLEEP, STATE), 0);
+    b.advance(&mut t, 300 * tick + tick / 2);
+    let left = b.rd32(&mut t, at(SLEEP, COUNT));
+    assert_eq!((5_048 * 512 - left) / 512, 100, "the ticks slept");
 }
 
 #[test]
@@ -142,10 +174,10 @@ fn a_single_run_written_zero_ends_at_once() {
     b.wr32(&mut t, at(1, MODE), 0);
     assert_eq!(b.fab.raises(NET0 + 1), 1);
     // a reloading run written 0 keeps the whole turn
-    b.wr32(&mut t, at(5, MODE), 2);
-    b.wr32(&mut t, at(5, PERIOD), 100);
-    b.wr32(&mut t, at(5, COUNT), 0);
-    assert_eq!(t.t[5].zero_time(), Time(b.t + ticks(1 << 32)));
+    b.wr32(&mut t, at(4, MODE), 2);
+    b.wr32(&mut t, at(4, PERIOD), 100);
+    b.wr32(&mut t, at(4, COUNT), 0);
+    assert_eq!(t.t[4].zero_time(), Time(b.t + ticks(1 << 32)));
 }
 
 #[test]

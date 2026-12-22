@@ -16,14 +16,26 @@
 //!   at the network's frames;
 //! - the burst coder checked the blocks the DSP received, every one good, and encoded the ones it sent.
 //!
+//! The same phone then idles for a minute and a few seconds, the cellular software asleep between the network's pages,
+//! and holds:
+//!
+//! - its clock keeps the machine's time: over a minute the kernel's count of ticks and the machine's steps agree within
+//!   one tick, 15.625 ms. A sleep is counted at its end, so what is compared is the least the count is behind in the
+//!   first and in the last seconds;
+//! - its MCU is stopped for most of that time;
+//! - a key pressed while it is stopped starts it within a millisecond, a text from the network is delivered and a call
+//!   rings.
+//!
 //! It prints the counts and the step of the network's acceptance, never a block's bytes. No firmware byte is kept.
 
 use ngfxe_assembly::any::AnyNode;
 use ngfxe_digest::sha256_hex;
 use ngfxe_emu_factory::procedure::dct4_wd2;
-use ngfxe_emu_proto::common::HostPath;
+use ngfxe_emu_proto::api::{Command, Event};
+use ngfxe_emu_proto::common::{HostPath, KeyId};
 use ngfxe_emu_proto::options::{ImageSource, SessionOptions};
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
+use ngfxe_node_wd2::Wd2Node;
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
 use ngfxe_tests::soak::SECOND;
 use ngfxe_tests::wd2::BUILD;
@@ -35,6 +47,22 @@ const LONGEST: u64 = 40 * SECOND;
 const AFTER: u64 = 2 * SECOND;
 /// The steps a chunk of the run.
 const CHUNK: u64 = SECOND;
+
+/// The kernel's tick, 15,625 µs, in steps.
+const TICK: u64 = SECOND / 64;
+/// The kernel's count of its ticks since the phone's time was set, 64 bits, at its virtual address \[C:fw: the light
+/// and the deep sleep add the ticks slept to it, and the system's time is its base and 15,625 µs for each\].
+const TICKS: u32 = 0x8000_0508;
+/// How long the phone idles, and the seconds at its start and at its end in which the clock is read.
+const IDLE: u64 = 60 * SECOND;
+/// See [`IDLE`].
+const READ: u64 = 5 * SECOND;
+/// The longest a text may take to be delivered and a call to ring: a page, its answer and what follows \[S\].
+const ANSWERS: u64 = 10 * SECOND;
+/// Who sends the text and calls.
+const PEER: &str = "+15551234";
+/// The steps between two looks at the idle phone.
+const LOOK: u64 = TICK / 10;
 
 /// What the session's node holds of the radio: the network's uplink counts (access bursts to the RACH, blocks taken,
 /// blocks failing their check) and the burst coder's (blocks checked, of them good, blocks encoded).
@@ -65,6 +93,142 @@ fn radio_of(s: &Session) -> Option<Radio> {
         good: u.n_good,
         encoded: u.n_encodes,
     })
+}
+
+/// The session's WD2 node.
+fn node_of(s: &Session) -> Result<&Wd2Node, Failed> {
+    match s.assembled().machine.nodes().first() {
+        Some(AnyNode::Wd2(n)) => Ok(n),
+        _ => Err(fail("no WD2 node")),
+    }
+}
+
+/// The kernel's count of its ticks.
+fn ticks_of(s: &Session) -> Result<u64, Failed> {
+    let n = node_of(s)?;
+    let word = |at: u32| {
+        let pa = n.core().mmu().peek_pa(at, |pa| n.fab().word(pa))?;
+        n.fab().word(pa)
+    };
+    match (word(TICKS), word(TICKS + 4)) {
+        (Some(low), Some(high)) => Ok(u64::from(low) | u64::from(high) << 32),
+        _ => Err(fail("the kernel's count of its ticks is not mapped")),
+    }
+}
+
+/// Runs `s` for `steps`, which nothing may stop.
+fn on(s: &mut Session, steps: u64) -> Result<(), Failed> {
+    match s.run(GuestDuration::Steps(steps)) {
+        RunStop::Budget => Ok(()),
+        stop => Err(fail(format!("step {}: the run stopped: {stop:?}", s.steps()))),
+    }
+}
+
+/// The least the kernel's count is behind the machine's steps over `for_steps`, in steps, and at how many of how many
+/// looks the MCU was stopped.
+fn behind(s: &mut Session, for_steps: u64) -> Result<(i64, u64, u64), Failed> {
+    let (end, mut least, mut stopped, mut looks) = (s.steps() + for_steps, i64::MAX, 0, 0);
+    while s.steps() < end {
+        on(s, LOOK)?;
+        let counted = ticks_of(s)?.wrapping_mul(TICK);
+        least = least.min(s.steps().wrapping_sub(counted) as i64);
+        stopped += u64::from(node_of(s)?.core().waiting());
+        looks += 1;
+    }
+    Ok((least, stopped, looks))
+}
+
+/// Runs `s` until the network says a line that starts with `line`, for at most `within` steps: the step of the line.
+fn heard(s: &mut Session, line: &str, within: u64) -> Result<Option<u64>, Failed> {
+    let by = s.steps() + within;
+    let mut events = Vec::new();
+    loop {
+        s.drain_events(&mut events);
+        let at = events.iter().find_map(|e| match e {
+            Event::Net(n) if n.line.text.starts_with(line) => Some(n.step),
+            _ => None,
+        });
+        if at.is_some() || s.steps() >= by {
+            return Ok(at);
+        }
+        events.clear();
+        on(s, SECOND / 10)?;
+    }
+}
+
+/// The registered phone's minute of idle, a key, a text and a call (the module's text).
+fn idles(c: &mut Checks, s: &mut Session, build: &str) -> Result<(), Failed> {
+    let t0 = std::time::Instant::now();
+    let from = s.steps();
+    let (first, a, of_a) = behind(s, READ)?;
+    let (_, b, of_b) = behind(s, IDLE - READ)?;
+    let (last, d, of_d) = behind(s, READ)?;
+    let (stopped, looks) = (a + b + d, of_a + of_b + of_d);
+    let drift = last - first;
+    say(&format!(
+        "wd2_network {build}: idle from step {from} to step {}, {:.0} s of host time: over {} s the phone's clock lost \
+         {:.3} ms; the MCU stopped at {stopped} of {looks} looks",
+        s.steps(),
+        t0.elapsed().as_secs_f64(),
+        IDLE / SECOND,
+        drift as f64 * 1_000.0 / SECOND as f64,
+    ));
+    c.ok(
+        &format!("the phone's clock keeps the machine's time over a minute, within a tick ({drift} steps)"),
+        drift.unsigned_abs() <= TICK,
+    )?;
+    c.ok(
+        &format!("the MCU is stopped most of the time ({stopped} of {looks} looks)"),
+        2 * stopped > looks,
+    )?;
+    // a key, pressed while the MCU is stopped
+    let by = s.steps() + SECOND;
+    while !node_of(s)?.core().waiting() && s.steps() < by {
+        on(s, LOOK)?;
+    }
+    c.ok("the MCU stopped before the key", node_of(s)?.core().waiting())?;
+    let keys = s.keypad().ok_or_else(|| fail("no keypad"))?.keys;
+    let key = keys
+        .iter()
+        .position(|k| k.name == "right")
+        .ok_or_else(|| fail("no key of that name"))?;
+    let key = KeyId(key as u16);
+    s.command(Command::Key { key, down: true });
+    let pressed = s.steps();
+    while node_of(s)?.core().waiting() && s.steps() < pressed + SECOND {
+        on(s, 100)?;
+    }
+    let took = s.steps() - pressed;
+    c.ok(
+        &format!("the key starts the MCU within a millisecond ({took} steps)"),
+        took <= SECOND / 1_000,
+    )?;
+    on(s, SECOND / 10)?;
+    s.command(Command::Key { key, down: false });
+    on(s, 2 * SECOND)?;
+    // a text, then a call
+    let sent = s.steps();
+    s.command(Command::SmsIn {
+        from: String::from(PEER),
+        text: String::from("Hello"),
+    });
+    let came = heard(s, "NET  sms delivered to the phone", ANSWERS)?;
+    let took = came.map(|at| at.saturating_sub(sent) as f64 / SECOND as f64);
+    c.ok(
+        &format!("the text is delivered, {took:.1?} s after the network has it"),
+        came.is_some(),
+    )?;
+    on(s, 5 * SECOND)?;
+    let called = s.steps();
+    s.command(Command::CallIn {
+        from: String::from(PEER),
+    });
+    let rang = heard(s, "NET  the phone rings", ANSWERS)?;
+    let took = rang.map(|at| at.saturating_sub(called) as f64 / SECOND as f64);
+    c.ok(
+        &format!("the call rings, {took:.1?} s after the network has it"),
+        rang.is_some(),
+    )
 }
 
 /// The die started again with the built-in card in and the default cell, run to its registration and on (the module's
@@ -140,12 +304,13 @@ fn registers(c: &mut Checks) -> Result<(), Failed> {
             r.good, r.checked, r.encoded
         ),
         r.checked > 0 && r.good == r.checked && r.encoded >= u64::from(r.taken),
-    )
+    )?;
+    idles(c, &mut s, BUILD)
 }
 
 fn main() {
     let name = "wd2: the 7610 registers on the built-in network with the built-in SIM card in: its location update \
                 accepted, its access bursts heard, every block of its own taken good, the burst coder's fire code both \
-                ways";
+                ways; then a minute of idle by its own clock and the machine's, a key, a text and a call";
     trial::run(vec![trial::on_die(name, BUILD, false, registers)]);
 }

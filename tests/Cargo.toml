@@ -287,6 +287,11 @@ harness = false             # the 7610 registers on the built-in network
 required-features = ["wd2"]
 
 [[test]]
+name = "wd2_alarm"
+harness = false             # an alarm set in the 7610's Clock rings at its time
+required-features = ["wd2"]
+
+[[test]]
 name = "wd2_card"
 harness = false             # the 7610 starts a blank card in its slot and reads it
 required-features = ["wd2"]

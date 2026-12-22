@@ -382,6 +382,7 @@ impl Wd2Node {
     /// The agents' records: the MCU's local time the node's; the DSP sampled (its gate follows the MCU's hold) and its
     /// record following its core.
     pub(crate) fn refresh_agents(&mut self) {
+        self.gate_mcu();
         let t = Time(ticks(self.fab.cx.now));
         self.agents[0].local = t;
         if !self.dsp.held(&self.fab) {
@@ -549,6 +550,7 @@ impl Node for Wd2Node {
                 let reads = self.fab.view.counters().n_reads;
                 self.fab.poll.instruction(self.cpu.mark(), reads, exit);
             }
+            self.take_idle_stop();
             // the ISA tap's breakpoint: the frame captured, and the run goes on through the entry
             if let RunExit::Breakpoint { pc } = exit
                 && self.isa_capture(pc)
@@ -839,17 +841,21 @@ impl StepNode for Wd2Node {
         self.plain_batch(a, until_step, events)
     }
 
-    /// The MCU's clock never stops: no idle gate is modelled.
+    /// While the MCU's clock is stopped (`crate::idle`).
     fn may_sleep(&self) -> bool {
-        false
+        self.idle_may_sleep()
     }
 
-    fn jump(&mut self, k: u64, _: Jump) {
+    fn jump(&mut self, k: u64, why: Jump) {
         let f = &mut self.fab;
         f.cx.steps = f.cx.steps.wrapping_add(k);
         f.cx.now = f.cx.now.wrapping_add(k);
         let t = Time(ticks(f.cx.now));
-        self.cpu.set_local(t);
+        if why == Jump::Sleep {
+            self.idle_jump();
+        } else {
+            self.cpu.set_local(t);
+        }
     }
 
     /// On from the first step, past the power-up sequence; off once the power chip has switched it off.

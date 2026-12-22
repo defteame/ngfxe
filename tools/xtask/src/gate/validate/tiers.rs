@@ -1283,6 +1283,7 @@ lle-ladder long upp
 lle-gprs long upp
 features-wd2-liveness long wd2
 features-wd2-network long wd2
+features-wd2-alarm long wd2
 features-wd2-card long wd2
 features-wd2-recorder long wd2
 features-wd2-camera long wd2
@@ -1615,7 +1616,14 @@ parity-tier-ab parity
         assert!(covers("ngfxe-tests", "wd2_mcu_boot", None));
         assert!(covers("ngfxe-tests", "wd2_boot", None));
         // the long tier's rows run their trials unignored: none asks for ignored tests
-        for t in ["wd2_liveness", "wd2_network", "wd2_card", "wd2_recorder", "wd2_camera"] {
+        for t in [
+            "wd2_liveness",
+            "wd2_network",
+            "wd2_alarm",
+            "wd2_card",
+            "wd2_recorder",
+            "wd2_camera",
+        ] {
             assert!(
                 !covers("ngfxe-tests", t, None),
                 "{t}: no row asks for its ignored tests"

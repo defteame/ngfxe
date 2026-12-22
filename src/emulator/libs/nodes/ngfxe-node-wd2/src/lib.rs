@@ -25,8 +25,8 @@
 //! GPIO line and the five-way key's GPIO lines ([`keys`]). A charger, a headset and the SIM card are put in and pulled
 //! out at the power chip's inputs (`plugs`). Its lights are lit as the power chip's outputs stand (`outputs`). The SIM
 //! card in the holder talks to the cellular software through the UPP's SIM UART ([`sim`]). The camera module answers on
-//! its two GenIO lines and its pictures come in at the camera port, through the DMA to memory (`camera`). Beside the
-//! machine:
+//! its two GenIO lines and its pictures come in at the camera port, through the DMA to memory (`camera`). The MCU's
+//! clock stops in the cellular software's sleeps until an interrupt (`idle`). Beside the machine:
 //!
 //! - [`board_facts`]: what the assembly reads of a board without building its node, the NOR banks and the SDRAM;
 //! - [`NOR_SLOT`]: the boot medium, the NOR banks laid end to end in base order (`wd2.nor` on the board);
@@ -56,6 +56,7 @@ mod dsp_bus;
 pub mod dsp_views;
 pub mod fabric;
 mod gauge;
+mod idle;
 pub mod keys;
 pub mod levers;
 pub mod map;
@@ -135,4 +136,4 @@ pub mod masters {
 /// while the family is brought up, so that a die, snapshot, replay log or image made under another number is not taken
 /// for this one. Keep it one `pub const` line: `cargo xtask images` reads it as text. What each number changed:
 /// `docs/architecture/machine.md#the-wd2-nodes-numbers`.
-pub const BEHAVIOUR: u32 = 32;
+pub const BEHAVIOUR: u32 = 33;

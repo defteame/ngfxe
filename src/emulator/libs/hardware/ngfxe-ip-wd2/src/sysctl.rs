@@ -26,7 +26,8 @@
 //! writes the channel's nibble cleared through `+0x68` and its request's value set through `+0x64`, from its tables
 //! of values by request (`0x5034017C` for a transfer from memory, `0x503401A0` for one into it)\]. The die's other
 //! words (BRAIN's `USBCCR` and `AER` rows, the write-to-clear status at `+0x50`) are not modelled: they reach the
-//! discovery hook. Nothing the controller gates is modelled.
+//! discovery hook. Nothing the controller gates is modelled, but for one store: `CCR.CLEAR` naming bit 25 stops the
+//! MCU's clock ([`CCR_MCU_STOP`]), which the node takes from [`SysCtl::take_mcu_stop`].
 
 use ngfxe_emu_bus::{Device, Fidelity, Rung, regs};
 use ngfxe_emu_core::{Access, Ctx, Effects, ResetKind, Width};
@@ -40,6 +41,17 @@ pub const SIZE: u32 = 0x100;
 pub const STATUS: u32 = 0x20;
 /// The status bits and the `SCR` bits each reads set while all of them are \[S: the module's rule\].
 pub const STATUS_BITS: [(u32, u32); 4] = [(25, 0x60), (26, 0x0C), (27, 0x03), (28, 0x08)];
+
+/// `CCR` bit 25: a store to `CCR.CLEAR` naming it stops the MCU's clock until an interrupt \[D\].
+///
+/// The cellular software's two sleeps end in this store \[C:fw: the 6600's 5.53.0, `0x92E18` and `0x93148` of its flash,
+/// and the same two in the 7610's 4.0421.4, `0xA35F8` and `0xA392C`\]. The kernel's idle thread calls them with the
+/// core's IRQ and FIQ masked. The light one loads Timer0 with all the ticks it may sleep, stores `CCR.CLEAR` ← bit 25,
+/// then `CCR.SET` ← bit 25, and reads from Timer0's count how many ticks went by; the deep one does the same with
+/// Timer5 and bits 20, 25 and 29, after it has looked for a request at the six interrupt sources and switched its clock
+/// off. The time read after the store can only have passed at the store, and an interrupt is all that is left to end it.
+/// It is the UPP's and TIKU's idle store at another bit (`crate::brain`'s bit 23).
+pub const CCR_MCU_STOP: u32 = 1 << 25;
 
 /// The rows the model keeps, in their order (`+0x00`, `+0x10`, `+0x30`, `+0x60`).
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
@@ -90,6 +102,10 @@ pub struct SysCtl {
     /// Reads of the status word.
     #[state]
     pub n_status_reads: u64,
+    /// A store to `CCR.CLEAR` named [`CCR_MCU_STOP`] since the node last took it. Not state: the node takes it after
+    /// the storing instruction.
+    #[skip(transient)]
+    pub mcu_stop: bool,
 }
 
 /// The section's version: 2 with the request select's row.
@@ -111,6 +127,7 @@ impl SysCtl {
             out: [0; ROWS],
             n_writes: 0,
             n_status_reads: 0,
+            mcu_stop: false,
         }
     }
 
@@ -145,6 +162,12 @@ impl SysCtl {
     /// The reset: every word 0, the counts kept.
     pub fn reset_state(&mut self) {
         self.out = [0; ROWS];
+        self.mcu_stop = false;
+    }
+
+    /// Whether a store stopped the MCU's clock since the last call ([`CCR_MCU_STOP`]); clears it.
+    pub fn take_mcu_stop(&mut self) -> bool {
+        core::mem::take(&mut self.mcu_stop)
     }
 
     fn word(&mut self, off: u32) -> Option<&mut u32> {
@@ -176,6 +199,14 @@ impl SysCtl {
         }
     }
 
+    /// `CCR.CLEAR`: as every `CLEAR`; a store naming bit 25 is the MCU's stop ([`CCR_MCU_STOP`]).
+    fn ccr_clear_wr(&mut self, a: &Access, fx: &mut Effects, v: u32) {
+        self.clear_wr(a, fx, v);
+        if v & CCR_MCU_STOP != 0 {
+            self.mcu_stop = true;
+        }
+    }
+
     fn status_rd(&mut self, _: &Access, _: &mut Effects) -> u32 {
         self.n_status_reads = self.n_status_reads.wrapping_add(1);
         self.status()
@@ -190,7 +221,7 @@ regs! {
         0x0008 "SCR.CLEAR"        L1 off w(SysCtl::clear_wr);
         0x0010 "CCR.OUTPUT"       L1 off rw(SysCtl::output_rd, SysCtl::output_wr);
         0x0014 "CCR.SET"          L1 off w(SysCtl::set_wr);
-        0x0018 "CCR.CLEAR"        L1 off w(SysCtl::clear_wr);
+        0x0018 "CCR.CLEAR"        L1 off w(SysCtl::ccr_clear_wr);
         0x0020 "DSPCCR.OUTPUT"    L1 off r(SysCtl::status_rd);
         0x0030 "IR4MCCR.OUTPUT"   L1 off rw(SysCtl::output_rd, SysCtl::output_wr);
         0x0034 "IR4MCCR.SET"      L1 off w(SysCtl::set_wr);
@@ -266,6 +297,7 @@ mod tests {
         wr(&mut s, fx, 0x08, 2);
         assert_eq!(rd(&mut s, fx, STATUS), B26 | B28, "bit 3 alone brings 28");
         wr(&mut s, fx, 0x18, 0x180F_8000);
+        assert!(!s.take_mcu_stop(), "the boot's switch does not stop the MCU");
         wr(&mut s, fx, 0x14, 0x0801_8000);
         wr(&mut s, fx, 0x38, 0xC);
         wr(&mut s, fx, 0x34, 8);
@@ -317,7 +349,10 @@ mod tests {
         assert_eq!(rd(&mut s, fx, STATUS) & B26, 0, "the wait for 26 to clear ends");
         wr(&mut s, fx, 0x08, 0x408);
         assert_eq!(rd(&mut s, fx, STATUS) & B28, 0);
+        assert!(!s.take_mcu_stop());
         wr(&mut s, fx, 0x18, 0x2210_0000);
+        assert!(s.take_mcu_stop(), "bit 25 among them: the MCU's stop");
+        assert!(!s.take_mcu_stop(), "taken once");
         wr(&mut s, fx, 0x04, 0x408);
         assert_eq!(rd(&mut s, fx, STATUS) & B28, B28);
         wr(&mut s, fx, 0x04, 4);

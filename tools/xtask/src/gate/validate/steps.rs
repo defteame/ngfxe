@@ -2235,11 +2235,11 @@ pub(super) static STEPS: &[Row] = &[
     .of("wd2"),
     // the wd2 family on the built-in network, the first build's die started again with the built-in SIM card in and the
     // default cell: its location update accepted, its access bursts heard, every block of its own taken good, the burst
-    // coder's fire code both ways (needs the die in NGFXE_CACHE, which features-wd2-factory makes; it skips, and says
-    // so, without it)
+    // coder's fire code both ways; then a minute of idle by its own clock and the machine's, a key, a text and a call
+    // (needs the die in NGFXE_CACHE, which features-wd2-factory makes; it skips, and says so, without it)
     Row::new(
         "features-wd2-network",
-        "the wd2 family registers on the built-in network (wd2_network)",
+        "the wd2 family registers on the built-in network, idles, and wakes for a key, a text and a call (wd2_network)",
         In::Long,
         Run::Feature(
             &[
@@ -2255,7 +2255,33 @@ pub(super) static STEPS: &[Row] = &[
                 "--locked",
             ],
             "the wd2 family no longer registers on the built-in network: its location update not accepted, its access \
-             bursts unheard, a block of its own failing its check, or a block the burst coder refused",
+             bursts unheard, a block of its own failing its check, or a block the burst coder refused; or its clock \
+             does not keep the machine's time while it idles, its MCU does not stop, or a key, a text or a call does not wake it",
+        ),
+    )
+    .of("wd2"),
+    // an alarm set in the wd2 family's Clock, the first build's die started again: it rings at its time, the cellular
+    // software asleep until then (needs the die in NGFXE_CACHE, which features-wd2-factory makes; it skips, and says
+    // so, without it)
+    Row::new(
+        "features-wd2-alarm",
+        "the wd2 family's alarm rings at its time (wd2_alarm)",
+        In::Long,
+        Run::Feature(
+            &[
+                "test",
+                "--profile",
+                "gate",
+                "-p",
+                "ngfxe-tests",
+                "--features",
+                "wd2",
+                "--test",
+                "wd2_alarm",
+                "--locked",
+            ],
+            "the wd2 family's alarm rang before or after its time, or not at all, or could not be stopped: the phone's \
+             clock does not keep the machine's time while its MCU sleeps, or the timer does not wake it",
         ),
     )
     .of("wd2"),

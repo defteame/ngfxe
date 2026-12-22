@@ -495,6 +495,23 @@ No golden runs on a WD2 build.
 | 30 | in LLE mode the DSP's registers in the first words of every data page, the SDRAM window's too: an interrupt during the DSP's copy into the SDRAM saves and restores its registers whole, where its handler saved the SDRAM's words in their place and the DSP stopped at the recorder's start |
 | 31 | the ARM core and clock of the other families: an instruction takes the ARM9TDMI's cycles, counted in eighths (ARM's table, the load interlocks with the next instructions, a multiply's operand), where it took one step of the MCU's clock; the NOR and the SDRAM have no wait states, so no fold rides on it (known-limitations row `ngfxe-node-wd2::mcu-memory`); the TI915T's CP15 waits for an interrupt on `c7, c0, 4` and `c15, c8, 2` as on `c15, c8, 0`, where the first did nothing and the second was undefined; the current gauge's counts are those its driver reads as 0 mA, where its count read the zero point and its samples a whole unit |
 | 32 | a release of the power key while the power chip is on latches its event (`UEMID1R` bit 9) as a press does (`ngfxe-pmic-uem`): the end of the start's hold is one event more; the die, the boot's and the FBUS cable's times and every 7610 trial's pins are unchanged |
+| 33 | the MCU stops at the store to `CCR.CLEAR` naming bit 25, where both of the cellular software's sleeps end, until an interrupt either controller would deliver (`ngfxe-node-wd2`'s `src/idle.rs`), and Timer5, the timer of the deeper one, counts 32,768 Hz: the phone's clock keeps the machine's time while it idles. Before, the software ran on through its sleeps: the phone's clock lost about a sixth of its time in the lighter one, and in the deeper one Timer5 ran at Timer0's 30.875 MHz, 942 times as fast, so the sleep was over at once and the clock went forward by all of it. The timers' clocks and what they are read from are in the table below |
+
+The six timers of WD2's system page, as the 7610's 4.0421.4 uses them. The 6600's 5.53.0, whose MCU runs at 104 MHz
+where the 7610's runs at 123.5 MHz, has the same routines with the counts given beside:
+
+| Timer | Counts, 7610 | 6600 | What for | Clock | Basis |
+|---|---|---|---|---|---|
+| Timer0 | 482,421 in 15,625 µs | 406,250 | the kernel's tick; the light sleep | the MCU's over 4 | the counts and the kernel's tick |
+| Timer1 | 30,875 a millisecond | 26,000 | the kernel's millisecond queue | the MCU's over 4 | the counts |
+| Timer2 | | | a busy wait; nothing found calls it | taken as Timer0's | none |
+| Timer3 | 450 in 15 µs | 390 | the flash driver's waits | the MCU's over 4 | the counts |
+| Timer4 | 4,194,304 | 4,194,304 | a software interrupt, and one timeout of the cellular software's | taken as Timer0's | the same count in both, so it does not show the rate |
+| Timer5 | 512 for each tick of the kernel's | 512 | the deep sleep | 32,768 Hz | the same count in both for the same time, and the conversion from Timer0's counts, 942 to one and 793 to one |
+
+No register that selects a timer's clock was found. Before Timer5's first start the cellular software sets bits 6, 5 and
+4 of the system controller's `SCR`, waits for bit 25 of its clock status and clears bit 15, and changes none of them
+again; what they switch is unknown.
 
 ## Determinism
 

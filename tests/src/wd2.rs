@@ -632,12 +632,12 @@ pub const FBUS_TICKS: u64 = 700_000_000;
 /// The power-off's answer as the PC end receives it (`68 00`, as the UPP's cellular software answers it) and its node
 /// tick; then the phone's switch-off, its node tick and the power chip's reason: the cellular software's
 /// `hw_uem_poweroff`, 14.8 M node ticks after the request, after the MTC server's broadcast ([`FBUS_OFF_STATE`])
-/// \[C:run: `wd2_boot`, behaviour 31\]; its shutdown timer's 10 s, which ended the run before the SIM card, the power
+/// \[C:run: `wd2_boot`, behaviour 33\]; its shutdown timer's 10 s, which ended the run before the SIM card, the power
 /// chip's interrupt line and the battery were modelled, no longer comes into it.
 pub const FBUS_OFF: ([u8; 6], u64, u64, &str) = (
     [0x01, 0x24, 0x00, 0x68, 0x00, 0x00],
     240_133_632,
-    254_800_680,
+    254_801_053,
     "the firmware wrote WDR = 0 (hw_uem_poweroff) -- the run ends here",
 );
 /// The MTC server's broadcast between the power-off's answer and the switch-off, as the PC end receives it (message

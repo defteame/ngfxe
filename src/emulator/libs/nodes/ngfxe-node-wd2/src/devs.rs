@@ -63,7 +63,7 @@ use crate::sim::{Card, SimSide};
 use crate::wiring::{self, Net};
 
 /// The devices' known-limitations rows: the order the trace window's bytes take from a wide store; the UPP's STI and PUP
-/// on this die; the UPP's MFI on the DSP's side.
+/// on this die; the UPP's MFI on the DSP's side; the MCU's clock stop.
 #[expect(dead_code, reason = "cargo xtask check-debt reads the rows from the source")]
 const DEBT: &[Fidelity] = &[
     // the UPP's MFI on the DSP's side, its SIO-A to the power chip's DBUS target: its paths and FSMs run by the UPP's
@@ -98,6 +98,13 @@ const DEBT: &[Fidelity] = &[
     // through the self-test wiring's loops; its GenIO interrupt lines not wired
     Fidelity {
         device: "pup",
+        rung: Rung::L1,
+        target: Rung::L2,
+    },
+    // the MCU's clock stop in the cellular software's sleeps (crate::idle), read from its code: restarted at once by an
+    // interrupt, the other clocks the deep sleep names left running
+    Fidelity {
+        device: "idle-gate",
         rung: Rung::L1,
         target: Rung::L2,
     },

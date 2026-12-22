@@ -119,10 +119,10 @@ pub const fn sdma_line(ch: usize) -> NetId {
     source(6 + (ch as u16 & 7))
 }
 
-/// The timers on a master base of `master_hz`: their clock, each one's line.
+/// The timers on a master base of `master_hz`: their clocks, each one's line.
 #[must_use]
 pub const fn timers(master_hz: u64) -> Option<SysTimerConfig> {
-    let Some(clock) = systimer::clock_on(master_hz) else {
+    let (Some(clock), Some(sleep)) = (systimer::clock_on(master_hz), systimer::sleep_clock_on(master_hz)) else {
         return None;
     };
     let mut irq = [None; TIMERS];
@@ -131,7 +131,7 @@ pub const fn timers(master_hz: u64) -> Option<SysTimerConfig> {
         irq[n] = Some(timer_net(n));
         n += 1;
     }
-    Some(SysTimerConfig { clock, irq })
+    Some(SysTimerConfig { clock, sleep, irq })
 }
 
 /// The scheduler's callback ids: one per scheduled instance.

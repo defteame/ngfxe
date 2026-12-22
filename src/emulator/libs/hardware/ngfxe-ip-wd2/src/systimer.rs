@@ -24,8 +24,14 @@
 //!   `0x5289B2B8`), and spins until the zero's handler (`0x5031A3D8`) has run the link's callback (`0x503249A4`)\]. A
 //!   write to `COUNT`, `PRESCALER`, `DELTA`, `PERIOD` or `MODE` while it runs restarts the prescaler's phase \[S\].
 //! - `ID` and `PERIOD` read back as written.
-//! - The clock: 30.875 MHz, the MCU's 123.5 MHz over 4 \[D: the kernel's tick, 482,421 counts in its 15,625 µs; whether
-//!   the timers run from the MCU's clock or a fixed divider is not read \[U\]\]: [`CLOCK_HZ`].
+//! - The clock of Timer0 to Timer4: 30.875 MHz, the MCU's 123.5 MHz over 4 \[D: the kernel's tick, 482,421 counts in its
+//!   15,625 µs; whether the timers run from the MCU's clock or a fixed divider is not read \[U\]\]: [`CLOCK_HZ`].
+//! - The clock of Timer5, the sleep timer: 32,768 Hz ([`SLEEP_HZ`]) \[D: the cellular software's deep sleep stops Timer0,
+//!   writes Timer5 the wanted time at 512 counts for each 15,625 µs tick, Timer0's rest converted at 942 of its counts
+//!   for one, and on waking takes the ticks slept from Timer5's count at 512 a tick, which the kernel adds to its time
+//!   (flash `0xA35F8`); the same routine in the 6600's 5.53.0, whose MCU runs at 104 MHz, has 512 too, and 793 for the
+//!   942 (its `0x92E18`) \[C:fw\]\]. No register that selects a timer's clock was found \[U\]. The sleep clock's phase
+//!   at a start is the write's \[S\].
 //!
 //! Each counter is held in closed form (its count at an epoch and the epoch's master time, and the next zero not yet
 //! raised), so a read while it runs costs no ticking. The node advances the block at each zero ([`Timed`]).
@@ -41,6 +47,10 @@ pub const BASE: u32 = 0x0C12_0A00;
 pub const STRIDE: u32 = 0x20;
 /// The counters \[C:fw: the kernel's interrupt names, Timer0 to Timer5\].
 pub const TIMERS: usize = 6;
+/// Timer5, the sleep timer.
+pub const SLEEP: usize = 5;
+/// The sleep timer's clock in Hz.
+pub const SLEEP_HZ: u64 = 32_768;
 /// The block's window in bytes.
 pub const SPAN: u32 = STRIDE * TIMERS as u32;
 
@@ -64,7 +74,7 @@ pub const ONCE: u32 = 1;
 /// `MODE`'s run reloaded from `PERIOD`.
 pub const RELOAD: u32 = 2;
 
-/// The timers' clock \[D\].
+/// The clock of Timer0 to Timer4 \[D\].
 pub const CLOCK_HZ: u64 = 30_875_000;
 
 /// A count's turn: 32 bits.
@@ -77,17 +87,25 @@ pub const STATE_VERSION: u32 = 1;
 /// The block's section leaf (`wd2.timers` on the node).
 pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("timers", STATE_VERSION);
 
-/// The timers' clock on a master base of `master_hz`.
+/// The clock of Timer0 to Timer4 on a master base of `master_hz`.
 #[must_use]
 pub const fn clock_on(master_hz: u64) -> Option<ClockDomain> {
     crate::timer::domain(master_hz, CLOCK_HZ, 1)
 }
 
-/// The block's configuration: its clock and each counter's interrupt net (none: its zeros are counted, not raised).
+/// The sleep timer's clock on a master base of `master_hz`.
+#[must_use]
+pub const fn sleep_clock_on(master_hz: u64) -> Option<ClockDomain> {
+    crate::timer::domain(master_hz, SLEEP_HZ, 1)
+}
+
+/// The block's configuration: its clocks and each counter's interrupt net (none: its zeros are counted, not raised).
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub struct SysTimerConfig {
-    /// One clock tick in master ticks.
+    /// One clock tick of Timer0 to Timer4 in master ticks.
     pub clock: ClockDomain,
+    /// One of the sleep timer's.
+    pub sleep: ClockDomain,
     /// Each counter's interrupt net, Timer0 first.
     pub irq: [Option<NetId>; TIMERS],
 }
@@ -366,7 +384,7 @@ regs! {
 #[derive(ngfxe_emu_state::Visit, Clone, Debug, PartialEq, Eq)]
 #[schema(prefix = "t->")]
 pub struct SysTimers {
-    /// The clock, master ticks a tick: its numerator.
+    /// The clock of Timer0 to Timer4, master ticks a tick: its numerator.
     #[fact("the timers' clock: master ticks a tick, the numerator")]
     pub clock_num: u64,
     /// Its denominator.
@@ -386,6 +404,9 @@ impl SysTimers {
         let mut k = 0;
         while k < TIMERS {
             t[k].irq = c.irq[k];
+            if k == SLEEP {
+                t[k].clock = c.sleep;
+            }
             k += 1;
         }
         SysTimers {

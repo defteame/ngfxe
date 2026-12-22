@@ -45,18 +45,17 @@ const BUILD: &str = "rh51-v4.0421.4";
 /// \[C:run: `dct4-wd2` r1's die, 2026-12-12\].
 const LAID: &str = "686185555ec1d8c9a2a76f97e7337da80794a5d54cf4e949c0d136d5e69e32cd";
 /// Its factory state's answers on the FBUS cable, in order: (what, step, the first 20 bytes as the PC received them)
-/// \[C:run: behaviour 31\]. A made record's read-back is longer: the factory itself holds it to the record whole. Behaviour
-/// 31's instruction timing moved each step by a few thousand at most (the factory set by about a million), the bytes the
-/// same.
+/// \[C:run: behaviour 33\]. A made record's read-back is longer: the factory itself holds it to the record whole. Behaviour
+/// 33, whose MCU stops in its sleeps, moved four of the steps by some thousands, the bytes the same.
 const FACTORY_STATE: [(&str, u64, &str); 10] = [
     (
         "factory set Full: NVD_SET_DEFAULT_RESP, status 0",
-        256_071_680,
+        256_076_544,
         "01 1b 00 02 00 00 00 00",
     ),
     (
         "the start-up reason written: PERM's answer, status 0",
-        300_173_568,
+        300_183_552,
         "01 1c 00 03 00 01 05 04 09 00",
     ),
     (
@@ -64,7 +63,7 @@ const FACTORY_STATE: [(&str, u64, &str); 10] = [
         310_194_432,
         "01 1c 00 05 00 01 00 00 00 00 00 00 00 0e 00 00 00 02 69 00",
     ),
-    (MADE_WRITTEN, 315_545_088, "01 1c 00 03 00 01 05 04 0a 00"),
+    (MADE_WRITTEN, 315_540_224, "01 1c 00 03 00 01 05 04 0a 00"),
     (
         MADE_READ,
         320_455_680,
@@ -76,7 +75,7 @@ const FACTORY_STATE: [(&str, u64, &str); 10] = [
         330_446_592,
         "01 1c 00 05 00 01 00 00 00 00 00 00 00 7a 00 00 00 6e 10 ac",
     ),
-    (MADE_WRITTEN, 335_527_936, "01 1c 00 03 00 01 05 04 0c 00"),
+    (MADE_WRITTEN, 335_532_800, "01 1c 00 03 00 01 05 04 0c 00"),
     (
         MADE_READ,
         340_446_464,
@@ -88,23 +87,22 @@ const FACTORY_STATE: [(&str, u64, &str); 10] = [
 const MADE_WRITTEN: &str = "a record the factory makes written: PERM's answer, status 0";
 const MADE_READ: &str = "the record read back: status 0, the bytes written";
 /// The phone off after the power-off: its step and the power chip's reason, the cellular software's own power-off from
-/// its shutdown timer \[C:run: behaviour 31\].
+/// its shutdown timer \[C:run: behaviour 33\].
 const FACTORY_STATE_OFF: (u64, &str) = (
-    613_951_391,
+    613_951_073,
     "the firmware wrote WDR = 0 (hw_uem_poweroff) -- the run ends here",
 );
-/// The factory state's die, the first boot's input \[C:run\]: the same under behaviour 31.
+/// The factory state's die, the first boot's input \[C:run\]: the same under behaviours 31 and 33.
 const FACTORY_STATE_DIE: &str = "ba6d5227498807b94502138d40286974e1a45d0d18f27d11caf89476570bdf5f";
 /// The first boot as recorded: the step the kernel side asked the start-up reason (found), the bytes the phone wrote
 /// on its C: drive's die, the phone's answers (PERM's read-back of the reason the phone wrote itself, then the
-/// power-off) by their steps, then the phone off and the power chip's reason \[C:run: behaviour 31; the question came
-/// at 91.2 M steps and 363,301 bytes were written under behaviour 30, whose instructions each took one step of the
-/// MCU's clock\].
+/// power-off) by their steps, then the phone off and the power chip's reason \[C:run: behaviour 33; 363,598 bytes were
+/// written under behaviour 31, whose MCU ran on through its sleeps\].
 const FIRST_BOOT: (u64, u64, [u64; 2], u64, &str) = (
     99_004_065,
-    363_598,
+    363_502,
     [5_600_194_560, 5_700_133_888],
-    5_722_925_690,
+    5_721_275_673,
     "the firmware wrote WDR = 0 (hw_uem_poweroff) -- the run ends here",
 );
 /// The next boot's budget: past S60's start to its first question, the time, which stands from about 500 M \[C:run\].
@@ -114,9 +112,8 @@ const NEXT_TICKS: u64 = 1_000_000_000;
 /// \[C:run: behaviour 31\], so a question past this step is another program's.
 const NEXT_ESTART: u64 = 110_000_000;
 /// The next boot's questions of the start-up reason, all past EStart's point: the first the start's later read, which
-/// finds the phone's own 100, so no restore of factory settings follows, and how many in all \[C:run: behaviour 31;
-/// the first came at 108.9 M steps under behaviour 30\].
-const NEXT_REASONS: (u64, usize) = (129_211_688, 6);
+/// finds the phone's own 100, so no restore of factory settings follows, and how many in all \[C:run: behaviour 33\].
+const NEXT_REASONS: (u64, usize) = (129_211_090, 6);
 /// The start-up note's screen, "Phone start-up failed. Contact the retailer.", by its digest (`tests/src/wd2.rs`'s
 /// `SCREEN_SHA256`).
 const START_UP_NOTE: &str = ngfxe_tests::wd2::SCREEN_SHA256;
