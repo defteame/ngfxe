@@ -3810,6 +3810,7 @@ dependencies = [
  "ngfxe-regs",
  "ngfxe-sounds",
  "ngfxe-subsys-lead3",
+ "ngfxe-subsys-radio",
  "ngfxe-um",
  "ngfxe-xlat",
  "ngfxe-xlat-arm",

@@ -63,6 +63,8 @@ ngfxe-mdi = { workspace = true }
 ngfxe-digest = { workspace = true }
 # the Lead3 subsystem: LLE mode's agent 1 (a stand-in without `dsp-lle`)
 ngfxe-subsys-lead3 = { workspace = true }
+# the receive chain's delay line, for the RF dies that name a delay
+ngfxe-subsys-radio = { workspace = true }
 # the megacell's blocks (the RHEA bridge, the pages, the DMA), in every build: without LLE mode none is made, so they
 # cost nothing
 ngfxe-ip-lead3 = { workspace = true }

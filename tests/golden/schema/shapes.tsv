@@ -116,7 +116,7 @@ upp	-	upp.dspmif.lle	-	dspmif	-	lle	1	ngfxe_ip_upp::dspmif	12	ee02f297f856c536	*
 upp	-	upp.ebusc	-	ebusc	-	-	1	ngfxe_ip_upp::ebusc	8	b75a0b22d395fb5d	*	*
 upp	-	upp.lead3mmi	-	lead3mmi	-	-	1	ngfxe_ip_upp::lead3mmi	2	076c04b8ce3c3324	*	*
 upp	-	upp.lead3mmi.lle	-	lead3mmi	-	lle	1	ngfxe_ip_upp::lead3mmi	2	65fbcd9b77749dd6	*	lle,lle+all,shadow
-upp	-	upp.mfi.delay	-	mfi.delay	-	-	1	ngfxe_node_upp::lle::air	6	c6a2763c11743fbe	nhm7-0801,rh18-0881,rh19-2701,rh64-r1,rm4-0532	lle,lle+all,shadow
+upp	-	upp.mfi.delay	-	mfi.delay	-	-	1	ngfxe_subsys_radio::delay	6	c6a2763c11743fbe	nhm7-0801,rh18-0881,rh19-2701,rh64-r1,rm4-0532	lle,lle+all,shadow
 upp	-	upp.mfi.fsm	-	mfi	-	fsm	3	ngfxe_ip_upp::mfi::fsm	31	0f92cb3716445fc9	*	lle,lle+all,shadow
 upp	-	upp.mfi.lle	-	mfi	-	lle	1	ngfxe_ip_upp::mfi	55	a94da667a89b7def	*	lle,lle+all,shadow
 upp	-	upp.mfi.rx	-	mfi	-	rx	2	ngfxe_ip_upp::mfi	17	02e632f6189d845f	*	lle,lle+all,shadow

@@ -19,16 +19,20 @@
 //! (0 dB before a gain word) has an amplitude of `REF_AMP · 10^((P + G − CAL_DBM) / 20)` LSB ([`cell_format`]); the
 //! cell's own noise floor goes through the same gain.
 //!
+//! The receive chain's delay line ([`RxDelay`]) is here for the nodes whose RF dies name a delay; the UPP's uses it.
+//!
 //! The UPP's and TIKU's nodes hold the same join of their own, the UPP's with the receive delay and the scheduled frames
 //! its other RF dies need; both can take this one over.
 
 #![no_std]
 
 mod cell;
+mod delay;
 mod join;
 
 pub use cell::{
     CAL_DBM, CELL_SECTION, CELL_STATE_VERSION, CellAir, CellRx, CellTx, REF_AMP, TX_FORMAT, TX_WORDS, cell_carrier,
     cell_format,
 };
+pub use delay::{DELAY_BLOCKS, DELAY_SECTION, DELAY_STATE_VERSION, RxDelay};
 pub use join::{Events, Join, due};
