@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The tools xtask runs that cargo does not build into the workspace: a program's file name on this host ([`exe`]),
-//! the target directory's tools folder ([`dir`], `<target>/xtask-tools/`), what is unpacked there ([`unpacked`]), and
-//! a tool cargo installs at the version a lock pins ([`pinned_cargo_tool`]) -- the web build's wasm-bindgen, the
-//! desktop's cargo-tauri; the MIDlets' JDK and ProGuard and the web build's wasm-opt are unpacked ones.
+//! the target directory's tools folder ([`dir`], `<target>/xtask-tools/`), what is unpacked there ([`unpacked`]), how
+//! a release's zip is read ([`ZIP`]), and a tool cargo installs at the version a lock pins
+//! ([`pinned_cargo_tool`]) -- the web build's wasm-bindgen, the desktop's cargo-tauri; the MIDlets' JDK and ProGuard
+//! and the web build's wasm-opt are unpacked ones.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -14,6 +15,19 @@ use anyhow::{Context, Result, bail};
 pub(crate) fn exe(name: &str) -> String {
     format!("{name}{}", std::env::consts::EXE_SUFFIX)
 }
+
+/// A member's name as the archive has it.
+fn as_is(raw: &str) -> Option<String> {
+    Some(raw.to_owned())
+}
+
+/// How a tool's release zip is read: its SHA-256 already checked, so no bound but the format's; its names as they are;
+/// the archive taken as a release's zip is made.
+pub(crate) const ZIP: ngfxe_zip::Rules = ngfxe_zip::Rules {
+    limits: ngfxe_zip::Limits::total(u64::MAX),
+    names: ngfxe_zip::Names::Lossy(as_is),
+    form: ngfxe_zip::Form::Loose,
+};
 
 /// The target directory's tools folder: what xtask installs or finds unpacked, outside every global place.
 pub(crate) fn dir(target: &Path) -> PathBuf {

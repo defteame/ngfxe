@@ -25,6 +25,7 @@ Two kinds of variable are not here:
 |---|---|---|---|---|
 | `NGFXE_AB_CACHE_GB` | xtask: parity ab | — | 12 | the cap on the bases the A/B keeps (`<cache>/ab`), in gigabytes |
 | `NGFXE_ALLOW_SKIPS` | xtask: validate | — | none: a row of the apps' end-to-end suites that skips loudly fails its step, and any other step with a skip counts as skipped | the rows allowed to skip, each by its full name (`<binary>::<test>`, separated by commas or spaces; no wildcard) |
+| `NGFXE_ANDROID_HOME` | xtask: android | — | `<target>/xtask-tools/android/` | the folder the Android app's tools are unpacked in (`android setup`; about 4 GB) |
 | `NGFXE_DOCKER_BUILDER` | xtask: gateway image, app local-trial | — | docker's own builder | a buildx builder of one's own (`--builder` wins) |
 | `NGFXE_FUZZ_SECS` | xtask: fuzz | — | 30 | each cargo-fuzz target's seconds (`--secs` wins) |
 | `NGFXE_FUZZ_TOOLCHAIN` | xtask: fuzz | — | nightly | the toolchain cargo-fuzz runs on natively |

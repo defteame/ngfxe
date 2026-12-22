@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: MPL-2.0
+# What `cargo xtask android` builds the Android app with: each a public file by its address, its size and its SHA-256,
+# fetched by `cargo xtask android setup` and unpacked into `NGFXE_ANDROID_HOME`. No tool of Google's fetches anything:
+# `sdkmanager` starts a program that sends usage statistics. Google publishes the SHA-1 of its files alone; each file
+# here had it on the day its row was written, and from then on its SHA-256 counts. Moved by hand.
+#
+# `licence`: what the person who sets the tools up accepts first (`--accept`). `top`: the archive's one folder, left out
+# where its files lie loose. `any`: one file for every machine.
+
+[tools.build-tools]
+version = "37.0.0"
+licence = "android-sdk-license"
+top = "android-37.0"
+linux-x86_64 = { url = "https://dl.google.com/android/repository/build-tools_r37_linux.zip", size = 66135704, sha256 = "01af179347cbcd9c208b7f8171f7b21f6dd1d2f85bcd15e88caa51d5d7b86060" }
+macos-aarch64 = { url = "https://dl.google.com/android/repository/build-tools_r37_macosx.zip", size = 81933386, sha256 = "b5b1ac529028a49f11b596b89d9b34252e0f39388ee7dbd16ae3110f1c9c5722" }
+
+# what the app is compiled against
+[tools.platform]
+version = "37.0"
+licence = "android-sdk-license"
+top = "android-37.0"
+any = { url = "https://dl.google.com/android/repository/platform-37.0_r02.zip", size = 67281901, sha256 = "840b23e827f96e64aea4c89a1194aac3dc5f6bad37edb231c5c795d890330e8d" }
+
+# the oldest Android the app runs on: compiled against once more, so a call it does not have fails the build
+[tools.platform-oldest]
+version = "29"
+licence = "android-sdk-license"
+top = "android-10"
+any = { url = "https://dl.google.com/android/repository/platform-29_r05.zip", size = 78293913, sha256 = "951da8bf175254da74626824f919bd28def64f8828f29dd3b124a535cf4049d8" }
+
+[tools.ndk]
+version = "30.0.16248370"
+licence = "android-sdk-license"
+top = "android-ndk-r30"
+linux-x86_64 = { url = "https://dl.google.com/android/repository/android-ndk-r30-linux.zip", size = 738633529, sha256 = "753611f410d002cfcd3f3dc2ef49aad532089d3180b436c060a90bf0fcb64df2" }
+macos-aarch64 = { url = "https://dl.google.com/android/repository/android-ndk-r30-darwin.zip", size = 974984488, sha256 = "d125634de97b26deb1e1bb1a562f9d839aa5803d1784a1e414485f5ccbe6739f" }
+
+# Eclipse Temurin (GPL-2.0 with the classpath exception): it runs here and none of it is in the app
+[tools.jdk]
+version = "17.0.21.1+2"
+top = "jdk-17.0.21.1+2"
+linux-x86_64 = { url = "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk_x64_linux_hotspot_17.0.21.1_2.tar.gz", size = 193630735, sha256 = "0b0ac5eab6db6abaec68c9913bcddb31321e5da411c45073d520d9c125e6f7b4" }
+macos-aarch64 = { url = "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk_aarch64_mac_hotspot_17.0.21.1_2.tar.gz", size = 186220273, sha256 = "2a88ccb044a8fb00957be93245da6357c11b55717511509d147cbcc5d93b2109" }
+
+# the one library the app's Java half carries (Apache-2.0)
+[tools.webkit]
+version = "1.18.0"
+any = { url = "https://dl.google.com/dl/android/maven2/androidx/webkit/webkit/1.18.0/webkit-1.18.0.aar", size = 295710, sha256 = "f15a0bd7d51f4bb8dffdd3a2cf5829f9a7de9ad4ba2682fa85d619032050581f" }

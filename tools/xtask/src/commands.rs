@@ -1276,6 +1276,20 @@ pub(crate) static COMMANDS: &[Command] = &[
         )],
     ),
     Command::new(
+        Run::Report(ship::android::command),
+        &[Entry::new(
+            Ship,
+            "android setup [--accept LICENCE]",
+            Column,
+            &[
+                "the Android app's tools (deploy/android/tools.toml: Google's build tools, platforms and",
+                "NDK, a JDK, webkit), each by its address and SHA-256, unpacked into NGFXE_ANDROID_HOME,",
+                "and the Rust target; on a Mac or Linux; --accept android-sdk-license: Google's files are",
+                "fetched only so",
+            ],
+        )],
+    ),
+    Command::new(
         Run::Report(ship::npm::command),
         &[Entry::new(
             Ship,

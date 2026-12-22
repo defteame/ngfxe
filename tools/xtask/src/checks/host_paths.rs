@@ -20,7 +20,8 @@
 //! before a name's character (`/ngfxe/src/…` is the remapped tree, `src-….js` a chunk), so a short path (a container's
 //! `/src`) finds what it should alone. A bare name outside a path is not looked for: it would match the repository's
 //! own address and ordinary words. A compressed payload is read as it is: the programs are scanned before they are
-//! packed.
+//! packed. An Android app (`.apk`) is read as it is and then entry by entry, unpacked, since its Java half and its
+//! compiled resources are made as it is packed.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -258,6 +259,19 @@ fn scan_for(needles: &[Needle], paths: &[PathBuf]) -> Result<(usize, Vec<Finding
                 offset,
                 what: what.to_owned(),
             });
+        }
+        if f.extension().is_some_and(|e| e.eq_ignore_ascii_case("apk")) {
+            let of = || format!("{}: its entries", f.display());
+            let entries = ngfxe_zip::members(&bytes, &crate::util::tools::ZIP).with_context(of)?;
+            for (name, bytes) in entries {
+                if let Some((offset, what)) = first_in(&bytes, needles, &finders) {
+                    found.push(Finding {
+                        file: f.join(name),
+                        offset,
+                        what: what.to_owned(),
+                    });
+                }
+            }
         }
     }
     Ok((files.len(), found))
@@ -613,5 +627,30 @@ mod tests {
         assert_eq!(n, 2);
         assert_eq!(found.len(), 1, "{found:?}");
         assert_eq!(found[0].file, dirty);
+    }
+
+    /// A path in a compressed entry of an app is found, and the entry named; a clean entry is not.
+    #[test]
+    fn an_app_is_read_entry_by_entry() {
+        let root = crate::util::tree::repo_root();
+        let planted = format!("made in {} by a test; ", root.display()).repeat(40);
+        let app = ngfxe_zip::write(
+            &[("classes.dex", planted.as_bytes()), ("assets/a.js", b"a page's file")],
+            ngfxe_zip::Options {
+                method: ngfxe_zip::Method::DeflateIfSmaller,
+                utf8: true,
+            },
+            ngfxe_zip::DosTime::EARLIEST,
+        )
+        .unwrap();
+        let scratch = TempDir::new("host-paths-app").unwrap();
+        for (name, found_in) in [("app.apk", vec!["app.apk/classes.dex"]), ("app.zip", vec![])] {
+            let file = scratch.path().join(name);
+            std::fs::write(&file, &app).unwrap();
+            let (_, found) = scan(&root, std::slice::from_ref(&file)).unwrap();
+            let named: Vec<PathBuf> = found.into_iter().map(|f| f.file).collect();
+            let wanted: Vec<PathBuf> = found_in.iter().map(|f| scratch.path().join(f)).collect();
+            assert_eq!(named, wanted, "{name}");
+        }
     }
 }

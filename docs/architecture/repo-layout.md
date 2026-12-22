@@ -305,6 +305,7 @@ The code has a folder per section of xtask's usage, and a module of one command 
 | Entry | What it is |
 |---|---|
 | [`README.md`](../../deploy/README.md) | the folder's index |
+| [`android/`](../../deploy/android/) | the Android app's build tools (`tools.toml`: Google's, a JDK and the one library its Java half carries), each by its address, size and SHA-256; `cargo xtask android setup` fetches them |
 | [`argocd/`](../../deploy/argocd/) | the wait on the gateway's deployment (`wait.mjs`): asks Argo CD until the run's version is synced and healthy, ten minutes at most |
 | [`bump/`](../../deploy/bump/) | the bump's commit (`commit.mjs`): a submodule's pointer moved onto main, fast-forward, nothing else touched |
 | [`charts/`](../../deploy/charts/) | the gateway's Helm chart (`ngfxe-gateway`), published to GHCR as an OCI chart, its image by digest and the hosted environments' values beside it; `ci/` its check's values |

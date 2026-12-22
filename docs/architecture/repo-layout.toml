@@ -233,6 +233,9 @@ records are the set's identity -- and its credits), the device content as archiv
 # repository
 [folders.deploy]
 "README.md" = "the folder's index"
+"android/" = """
+the Android app's build tools (`tools.toml`: Google's, a JDK and the one library its Java half carries), each by its \
+address, size and SHA-256; `cargo xtask android setup` fetches them"""
 "argocd/" = "the wait on the gateway's deployment (`wait.mjs`): asks Argo CD until the run's version is synced and healthy, ten minutes at most"
 "bump/" = "the bump's commit (`commit.mjs`): a submodule's pointer moved onto main, fast-forward, nothing else touched"
 "charts/" = """

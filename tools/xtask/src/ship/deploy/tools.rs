@@ -14,6 +14,7 @@ use std::process::Command;
 use anyhow::{Context, Result, bail};
 
 use super::versions::Versions;
+use crate::util::tools::ZIP;
 
 /// The folder the tools are kept in.
 pub(crate) fn home(root: &Path) -> Result<PathBuf> {
@@ -87,7 +88,7 @@ pub(crate) fn helm_command(root: &Path, helm: &Path) -> Result<Command> {
 }
 
 /// A public file's bytes (curl: Windows ships it, as Linux does), through `part`.
-fn download(url: &str, part: &Path) -> Result<Vec<u8>> {
+pub(crate) fn download(url: &str, part: &Path) -> Result<Vec<u8>> {
     let out = crate::util::process::clean("curl")
         .args(["-fsSL", "--retry", "3", "--proto", "=https", "-o"])
         .arg(part)
@@ -111,19 +112,6 @@ fn executable(p: &Path) -> Result<()> {
 fn executable(_: &Path) -> Result<()> {
     Ok(())
 }
-
-/// A member's name as the archive has it.
-fn as_is(raw: &str) -> Option<String> {
-    Some(raw.to_owned())
-}
-
-/// How a tool's release zip is read: its SHA-256 already checked, so no bound but the format's; its names as they are;
-/// the archive taken as a release's zip is made.
-const ZIP: ngfxe_zip::Rules = ngfxe_zip::Rules {
-    limits: ngfxe_zip::Limits::total(u64::MAX),
-    names: ngfxe_zip::Names::Lossy(as_is),
-    form: ngfxe_zip::Form::Loose,
-};
 
 /// A `.zip`'s member, by its name: stored or deflated, its CRC-32 checked (`ngfxe-zip`).
 pub(crate) fn zip_member(zip: &[u8], name: &str) -> Result<Vec<u8>> {

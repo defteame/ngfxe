@@ -13,6 +13,8 @@
 pub(crate) const AB_CACHE_GB: &str = "NGFXE_AB_CACHE_GB";
 /// The apps' end-to-end suites' rows a run lets skip (`validate::runner::skips_judged`).
 pub(crate) const ALLOW_SKIPS: &str = "NGFXE_ALLOW_SKIPS";
+/// Where the Android app's tools are (`crate::ship::android::setup`).
+pub(crate) const ANDROID_HOME: &str = "NGFXE_ANDROID_HOME";
 /// A buildx builder of one's own for the gateway's image and the local stack.
 pub(crate) const DOCKER_BUILDER: &str = "NGFXE_DOCKER_BUILDER";
 /// The fuzz smoke's seconds a target.
@@ -101,7 +103,7 @@ const fn s(
 
 /// The table: first what xtask reads ([`v`], and the slot's mark, which xtask alone sets), then what it sets for the
 /// programs it starts ([`s`]).
-pub(crate) const VARS: [Var; 61] = [
+pub(crate) const VARS: [Var; 62] = [
     // ---- read by xtask
     v(
         AB_CACHE_GB,
@@ -115,6 +117,12 @@ pub(crate) const VARS: [Var; 61] = [
         "none: a row of the apps' end-to-end suites that skips loudly fails its step, and any other step with a \
          skip counts as skipped",
         "the rows allowed to skip, each by its full name (`<binary>::<test>`, separated by commas or spaces; no wildcard)",
+    ),
+    v(
+        ANDROID_HOME,
+        "xtask: android",
+        "`<target>/xtask-tools/android/`",
+        "the folder the Android app's tools are unpacked in (`android setup`; about 4 GB)",
     ),
     v(
         DOCKER_BUILDER,
