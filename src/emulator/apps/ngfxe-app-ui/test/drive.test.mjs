@@ -7,6 +7,9 @@
 //   failure after a second blur or without one; what took the focus, in words;
 // - `clockSaid`: frozen from the start only after a second of running, not started yet, moving, stopped while running
 //   or by its state;
+// - `soundStart`, `keptRunning`, `ranFromStart`: a sound that ran from the start; restarts of a clock that stood still
+//   pass up to `STILL_CLOCK_RESTARTS`, whichever way; one more, or a stop once the clock had moved, is a fault; a closed
+//   context's windows and an older context's never count;
 // - `middleShape`, `otherShape`, `sameShape`, `changedShape`: the idle screen dimmed or with its bars moved is the same
 //   shape, a note or a menu over it another, a small icon the same, a flat picture none; an icon on a screen a change;
 //   `spreadAt`, a patch's luminance spread;
@@ -32,15 +35,19 @@ import {
   driveNotes,
   changedShape,
   clockSaid,
+  keptRunning,
   lostTo,
   middleShape,
   otherShape,
   pressTaken,
+  ranFromStart,
   restoredIn,
   sameShape,
   SETTINGS_NOTE,
   SHAPE_FLOOR,
+  soundStart,
   spreadAt,
+  STILL_CLOCK_RESTARTS,
   takesSettingsNote,
   toHome,
   untilDrawn,
@@ -205,6 +212,83 @@ test("the first context's clock in words: frozen only after a second running, no
     "the first context's clock read once: 0.500 s at +0.3 s (running)",
   );
   assert.equal(clockSaid([]), "no context's clock heard");
+});
+
+/** The sound tap's windows, one each 100 ms from 4000: `runs` in turn, each `[state, context, clocks]`, a window per
+ *  clock. */
+function tapped(...runs) {
+  let ms = 3900;
+  return runs.flatMap(([state, context, clocks]) =>
+    clocks.map((clock) => [(ms += 100), state, 0, 0, context, "sink", clock]),
+  );
+}
+
+test("the page's sound ran from its start, a clock that stood still restarted no more than allowed", () => {
+  const ran = (w) => ranFromStart(soundStart(w), 3000);
+  // running at once, its clock moving
+  const plain = tapped(["running", 0, [0, 0.1, 0.2, 0.3]]);
+  assert.deepEqual(soundStart(plain), {
+    first: 4000,
+    ran: 4000,
+    starting_ms: 0,
+    before: [],
+    after: [[0, "running", 0, 0]],
+    restarts: [],
+  });
+  assert.equal(ran(plain), true);
+  // suspended a little first, as the browser starts its device; too long is the autoplay rule's
+  const late = soundStart(tapped(["suspended", 0, [0, 0]], ["running", 0, [0, 0.1]]));
+  assert.deepEqual([late.starting_ms, late.before], [200, ["suspended"]]);
+  assert.equal(ranFromStart(late, 3000), true);
+  assert.equal(ranFromStart(late, 100), false);
+  // the clock stood still, the page suspended and resumed the context, and it moves
+  const mended = tapped(["running", 0, [0, 0, 0]], ["suspended", 0, [0, 0]], ["running", 0, [0, 0, 0.1, 0.2]]);
+  assert.deepEqual(soundStart(mended).restarts, [{ ms: 300, to: "suspended", moved: false }]);
+  assert.equal(ran(mended), STILL_CLOCK_RESTARTS >= 1);
+  // ... or replaced it at a tap: the old one's windows go on, closed, between the new one's
+  const replaced = [
+    ...tapped(["running", 0, [0, 0, 0]]),
+    [4300, "running", 0, 0, 1, "sink", 0],
+    [4310, "running", 0, 0, 0, "sink", 0],
+    [4400, "running", 0, 0, 1, "sink", 0.1],
+    [4410, "closed", 0, 0, 0, "sink", 0],
+    [4500, "running", 0, 0, 1, "sink", 0.2],
+    [4510, "closed", 0, 0, 0, "sink", 0],
+  ];
+  assert.deepEqual(soundStart(replaced).restarts, [{ ms: 300, to: "replaced", moved: false }]);
+  assert.equal(ran(replaced), STILL_CLOCK_RESTARTS >= 1);
+});
+
+test("the page's sound stopped after its start: once its clock had moved, too often, for good, or never ran", () => {
+  const ran = (w) => ranFromStart(soundStart(w), 3000);
+  // it was heard, then suspended
+  const cut = tapped(["running", 0, [0, 0.1, 0.2]], ["suspended", 0, [0.2]], ["running", 0, [0.2, 0.3]]);
+  assert.deepEqual(soundStart(cut).restarts, [{ ms: 300, to: "suspended", moved: true }]);
+  assert.equal(ran(cut), false);
+  assert.equal(keptRunning(soundStart(cut)), false);
+  // one restart more than allowed, though the clock stood still before each
+  const again = [
+    ["running", 0, [0, 0]],
+    ["suspended", 0, [0]],
+  ];
+  const often = tapped(
+    ...Array(STILL_CLOCK_RESTARTS + 1)
+      .fill(again)
+      .flat(),
+    ["running", 0, [0, 0.1]],
+  );
+  assert.equal(soundStart(often).restarts.length, STILL_CLOCK_RESTARTS + 1);
+  assert.equal(ran(often), false);
+  assert.equal(keptRunning(soundStart(often)), false);
+  // restarted, and suspended at the end
+  assert.equal(ran(tapped(["running", 0, [0, 0]], ["suspended", 0, [0, 0]])), false);
+  // the autoplay rule's: suspended throughout
+  const held = soundStart(tapped(["suspended", 0, [0, 0, 0]]));
+  assert.deepEqual([held.first, held.ran, held.starting_ms, held.before], [4000, null, null, ["suspended"]]);
+  assert.equal(ranFromStart(held, 3000), false);
+  // no sound at all: a kept sound's windows are not the phone's output
+  assert.equal(ran([]), false);
+  assert.equal(ran([[4000, "running", 0.1, 0.2, 0, "kept", 1]]), false);
 });
 
 /** A fake screen in `pngPixels`' shape: 128 pixels square, white, each of `marks` (`[x, y, w, h, rgb]`) painted over

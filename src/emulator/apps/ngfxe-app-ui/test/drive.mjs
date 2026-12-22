@@ -1874,6 +1874,57 @@ export function clockSaid(clocks) {
   return `${first}; ${rest.length} more context${rest.length === 1 ? "" : "s"}, ${rest.filter(frozen).length} of them frozen from the start`;
 }
 
+/** How the page's sound came to run, by the sound tap's windows since its start (`[ms, state, rms, peak, context, kind,
+ *  clock]`, e2e.mjs's `SOUND_TAP`): those of its sinks, the newest context's only (one the page replaced goes on being
+ *  read, closed). The first window and the first that reads `running` (`first`, `ran`), the time between and the states
+ *  before; every change after, as [ms since `ran`, state, context, clock]; and `restarts`: each time a running context
+ *  stopped or gave way to a new one, with the ms since `ran`, the state it went `to` (or `replaced`) and whether its
+ *  clock had `moved` while it ran. */
+export function soundStart(windows) {
+  const w = windows.filter((x) => x[5] === "sink" && x[1] !== "closed");
+  const at = w.findIndex((x) => x[1] === "running");
+  const first = w[0]?.[0] ?? null;
+  const ran = w[at]?.[0] ?? null;
+  const before = [...new Set((ran === null ? w : w.slice(0, at)).map((x) => x[1]))];
+  const after = [];
+  const restarts = [];
+  let was = null;
+  let moved = false;
+  for (const [ms, state, , , context, , clock] of ran === null ? [] : w.slice(at)) {
+    if (was && context < was.context) continue;
+    if (was && state === was.state && context === was.context) {
+      moved ||= clock !== was.clock;
+    } else {
+      if (was?.state === "running") {
+        restarts.push({ ms: ms - ran, to: context === was.context ? state : "replaced", moved });
+      }
+      after.push([ms - ran, state, context, clock]);
+      moved = false;
+    }
+    was = { state, context, clock };
+  }
+  return { first, ran, starting_ms: ran === null ? null : ran - first, before, after, restarts };
+}
+
+/** How many restarts of a clock that has not moved yet the radio's scenes let pass (`keptRunning`). An audio device slow
+ *  to start leaves a running context's clock at 0 for a second and more, and the page (`watchClock` in
+ *  `src/app/audio.ts`) suspends and resumes a context whose clock stands still for `STALL_MS`: one needless restart,
+ *  nothing lost. This is the only place that allows it. Once the page leaves a clock that has never started alone, make
+ *  it 0: a restart is then that fault come back, and must fail the scenes. */
+export const STILL_CLOCK_RESTARTS = 1;
+
+/** Whether the sound, once it ran (`soundStart`), was never stopped: no restart after its clock had moved, and no more
+ *  than `STILL_CLOCK_RESTARTS` before. */
+export function keptRunning(run) {
+  return run.restarts.every((r) => !r.moved) && run.restarts.length <= STILL_CLOCK_RESTARTS;
+}
+
+/** Whether the sound ran from its start (`soundStart`): `running` within `within` ms and at the end, never stopped
+ *  between (`keptRunning`). */
+export function ranFromStart(run, within) {
+  return run.ran !== null && run.starting_ms <= within && run.after.at(-1)?.[1] === "running" && keptRunning(run);
+}
+
 /** The machine's time, ms, as its status last said it (four times a second). */
 export async function guestMs(p) {
   return (await state(p))?.phone.guest_ms ?? 0;

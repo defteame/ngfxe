@@ -226,6 +226,7 @@ import {
   imageLists,
   imported,
   isDown,
+  keptRunning,
   key,
   KEYS,
   linkOn,
@@ -246,6 +247,7 @@ import {
   pressSliced,
   pressTaken,
   pressWhere,
+  ranFromStart,
   removedSkin,
   runFor,
   sameShape,
@@ -254,6 +256,7 @@ import {
   sessionLog,
   settledCentre,
   sizeStep,
+  soundStart,
   stageAlone,
   stageFacts,
   startFacts,
@@ -4717,9 +4720,10 @@ const SOUND_TAP = `(() => {
   };
 })();`;
 
-/** What the sound tap heard since `from`: its windows, the loudest RMS, the windows above −40 dBFS; each context's
- *  clock over them (readings, first and last, its last change, then the longest time it read `running` and its states);
- *  and in words what the first context's clock did (`clock`, `clockSaid`), naming a silence's cause. */
+/** What the sound tap heard since `from`: its windows, the loudest RMS, the windows above −40 dBFS, those of a closed
+ *  context left out (one the page replaced: its analyser goes on giving its last reading); each context's clock over
+ *  them all (readings, first and last, its last change, then the longest time it read `running` and its states); and in
+ *  words what the first context's clock did (`clock`, `clockSaid`), naming a silence's cause. */
 async function heard(p, from) {
   const h = await p.eval(`(() => {
     const from = ${from};
@@ -4751,9 +4755,11 @@ async function heard(p, from) {
         moved_ms: c.moved_ms === null ? null : Math.round(c.moved_ms), still_running_ms: Math.round(running),
         still_states: [...new Set(still.map(([, st]) => st))], state: c.seen.at(-1)[1] };
     });
-    return { sinks: window.__soundTap.sinks, windows: w.length, states: [...new Set(w.map((x) => x[1]))],
-      rms_max: Math.max(0, ...w.map((x) => x[2])), peak: Math.max(0, ...w.map((x) => x[3])),
-      loud: w.filter((x) => x[2] > 0.01).length, clocks };
+    const open = w.filter((x) => x[1] !== "closed");
+    return { sinks: window.__soundTap.sinks, windows: open.length, closed_windows: w.length - open.length,
+      states: [...new Set(w.map((x) => x[1]))],
+      rms_max: Math.max(0, ...open.map((x) => x[2])), peak: Math.max(0, ...open.map((x) => x[3])),
+      loud: open.filter((x) => x[2] > 0.01).length, clocks };
   })()`);
   return { ...h, clock: clockSaid(h.clocks) };
 }
@@ -4895,6 +4901,28 @@ async function contexts(p) {
   return p.eval(`(window.__soundTap?.contexts ?? []).map((c) => c.state)`);
 }
 
+/** The states of the page's contexts not closed, as soon as each reads `running` and its clock moves, else as they stand
+ *  after `START_RUNNING_MS`: a context just let through can read `suspended` once more, the page restarting its clock.
+ *  Whether it may is not judged here (`keptRunning`, over the sound tap's windows). */
+async function contextsRun(p) {
+  const read = () =>
+    p.eval(
+      `(window.__soundTap?.contexts ?? []).filter((c) => c.state !== "closed").map((c) => [c.state, c.currentTime])`,
+    );
+  let now = await read();
+  await until(
+    async () => {
+      const was = now;
+      now = await read();
+      const run = now.length === was.length && now.every(([st, clock], i) => st === "running" && clock !== was[i][1]);
+      return now.length > 0 && run ? true : null;
+    },
+    START_RUNNING_MS,
+    "the page's sound running",
+  ).catch(() => null);
+  return now.map(([st]) => st);
+}
+
 /** The status bar's sound item as it stands: where the sound goes (`data-sound`: on, off, held) and its name. */
 async function soundItem(p) {
   return p.eval(`(() => {
@@ -5014,10 +5042,12 @@ async function answerSettings(p, expect) {
 async function toStation(p, product, expect, finger = false) {
   await answerSettings(p, expect);
   const beforeTap = await contexts(p);
+  const touched = await p.eval("performance.now()");
   await openSection(p, "actions", finger);
-  // the person's first touch of the page: the menu opened (with a finger, by its tap's own events)
+  // the person's first touch of the page: the menu opened (with a finger, by its tap's own events), and no other until
+  // the sound it lets through runs
   await sleep(300);
-  const afterOpen = await contexts(p);
+  const afterOpen = await contextsRun(p);
   await settledCentre(p, '[data-menu-group="connectors"] select[name="actions_pop_port"]');
   await choose(p, "actions_pop_port", "headset");
   const plugged = await until(
@@ -5028,7 +5058,8 @@ async function toStation(p, product, expect, finger = false) {
     15000,
     "the Pop-Port at the headset",
   ).catch(() => false);
-  const afterTap = await contexts(p);
+  const afterTap = await contextsRun(p);
+  const run = await startedRunning(p, touched);
   await menuAway(p);
   const keys = TO_RADIO[product];
   if (!keys) throw new Error(`no way to Radio on ${product}`);
@@ -5043,6 +5074,7 @@ async function toStation(p, product, expect, finger = false) {
     beforeTap,
     afterOpen,
     afterTap,
+    touch_run: run,
     searched: changedScreen(station, tuner),
     music: await heard(p, from),
   };
@@ -5053,25 +5085,13 @@ async function toStation(p, product, expect, finger = false) {
  *  at all. */
 const START_RUNNING_MS = 3000;
 
-/** How the page's sound came to run since `from`: the first window and the first `running` one, the time between, the
- *  states before and every change after (a context suspended after it ran shows with its time), and the page's count of
- *  contexts made, replaced and found stopped. */
+/** How the page's sound came to run since `from` (`soundStart`), and the page's count of contexts made, replaced and
+ *  found stopped. */
 async function startedRunning(p, from) {
-  return p.eval(`(() => {
-    const w = window.__soundTap.windows.filter((x) => x[0] >= ${from} && x[5] === "sink");
-    const first = w[0]?.[0] ?? null;
-    const ran = w.find((x) => x[1] === "running")?.[0] ?? null;
-    const before = [...new Set(w.filter((x) => ran === null || x[0] < ran).map((x) => x[1]))];
-    const after = [];
-    let was = null;
-    for (const x of w) {
-      if (ran === null || x[0] < ran || x[1] === was) continue;
-      after.push([x[0] - ran, x[1], x[4]]);
-      was = x[1];
-    }
-    return { first, ran, starting_ms: first === null || ran === null ? null : ran - first, before, after,
-      sound: window.__ngfxe.state().sound ?? null };
-  })()`);
+  const { windows, sound } = await p.eval(
+    `({ windows: window.__soundTap.windows.filter((x) => x[0] >= ${from}), sound: window.__ngfxe.state().sound ?? null })`,
+  );
+  return { ...soundStart(windows), sound };
 }
 
 /** Heard: most of the page's output windows over −40 dBFS. */
@@ -5081,8 +5101,8 @@ function audible(m) {
 
 /** A person's radio from a fresh profile (--good ID: a registry image of a phone with a Pop-Port and an FM receiver; no
  *  DSP asked; the browser's autoplay rule): the image downloaded and a phone made and started; the page's sound running
- *  from the start (within `START_RUNNING_MS`, never suspended after), its item never held, the start-up heard; then the
- *  headset, Radio, and the station heard. */
+ *  from the start (within `START_RUNNING_MS`, never stopped after: `ranFromStart`), its item never held, the start-up
+ *  heard; then the headset, Radio, and the station heard. */
 async function test_radio_journey() {
   const good = opt("--good");
   if (!good) throw new Error("the radio-journey test needs --good ID (an image of the registry the server publishes)");
@@ -5105,9 +5125,7 @@ async function test_radio_journey() {
       ok:
         fetched.end.kind === "done" &&
         startUp.loud > 0 &&
-        run.ran !== null &&
-        run.starting_ms <= START_RUNNING_MS &&
-        run.after.every(([, st]) => st === "running") &&
+        ranFromStart(run, START_RUNNING_MS) &&
         sign?.out === "on" &&
         road.plugged &&
         road.searched &&
@@ -5165,7 +5183,7 @@ async function test_radio_try() {
     ).catch(() => p.eval(said));
     const road = await toStation(p, "RH-20", { idle: first, note: takesSettingsNote("RH-20") }, finger);
     // let through by the first touch itself (a finger's tap carries the activation at its end)
-    const after = { first: road.afterOpen, contexts: road.afterTap, item: await soundItem(p) };
+    const after = { first: road.afterOpen, contexts: road.afterTap, run: road.touch_run, item: await soundItem(p) };
     return {
       ok:
         held.contexts.length > 0 &&
@@ -5175,6 +5193,7 @@ async function test_radio_try() {
         after.first.length > 0 &&
         after.first.every((c) => c === "running") &&
         after.contexts.every((c) => c === "running") &&
+        keptRunning(after.run) &&
         after.item?.out === "on" &&
         road.plugged &&
         road.searched &&
