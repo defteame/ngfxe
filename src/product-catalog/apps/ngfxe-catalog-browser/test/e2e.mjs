@@ -1021,7 +1021,7 @@ const STEPS = {
     if (!(wider >= panel + 60)) throw new Error(`the panel's width: ${panel} then ${wider}`);
     await click(sel("button[aria-label='Close the panel']"), "the panel's close");
     await wait(`${sel("[data-testid=panel]")} === null`, "the panel closed");
-    // Ctrl-click: the page in a new tab, and no panel
+    // Ctrl-click (a Mac's is Command-click): the page in a new tab, and no panel
     const card = await middleOf(sel("[data-card='ZA-1'] a"), "ZA-1's card");
     for (const type of ["mousePressed", "mouseReleased"]) {
       await page.send("Input.dispatchMouseEvent", {
@@ -1030,7 +1030,7 @@ const STEPS = {
         y: card.y,
         button: "left",
         clickCount: 1,
-        modifiers: 2,
+        modifiers: process.platform === "darwin" ? 4 : 2,
       });
     }
     const [tab, url] = await until(
