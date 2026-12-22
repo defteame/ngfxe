@@ -7,12 +7,17 @@
 //! the class's stretch (default 5: four inside it and its end); at each their D4SN snapshots must be byte-identical and
 //! the stops equal, and at the end the sound each rendered and the lines each reported, folded (`run --hashes`' folds).
 //!
+//! Each point is the end of both runs up to it ([`run_both`]), so a sleeping machine stops there too: a sleep skip is
+//! taken whole past a slice's end but never past the run's, and its length depends on the switches. Where the two still
+//! stand at different steps, that is the difference reported: snapshots of two steps differ in every clock.
+//!
 //! The speed bench measures a lever; this checks whether it moved anything where the lever acts (the games' idle spin,
 //! a call, the boot), on the dies and held states the classes keep. Differences of the kind it catches: a DMA's accesses
 //! through the MCU's view inside a recorded pass multiplied into the view's counts; the I-bit observer's last set and
 //! clear stale where a run ends with the MCU virtual.
 //!
-//! Exit 1 when a snapshot, a stop or a fold differs (the first differing section named), 0 when every one is the same.
+//! Exit 1 when a step, a snapshot, a stop or a fold differs (the first differing section named), 0 when every one is
+//! the same.
 
 use std::path::PathBuf;
 
@@ -101,8 +106,9 @@ fn sounds_of(
     Some(pair)
 }
 
-/// Both machines run to step `at` (in the command line's slices, their sounds answered, where `sounds` has them):
-/// their stops. Apart from [`exact`], as [`sounds_of`].
+/// Both machines run to step `at` (in the command line's slices, their sounds answered, where `sounds` has them), the
+/// end of each run (`Machine::set_run_end`; the session's is the class's last step, and a skip up to it would pass the
+/// point): their stops. Apart from [`exact`], as [`sounds_of`].
 #[inline(never)]
 fn run_both(
     a: &mut ngfxe_assembly::Assembled,
@@ -111,10 +117,32 @@ fn run_both(
     sounds: Option<&mut (crate::sounds::Answers, crate::sounds::Answers)>,
     at: u64,
 ) -> (RunStop, RunStop) {
+    a.machine.set_run_end(Some(at));
+    b.machine.set_run_end(Some(at));
     match sounds {
         Some((x, y)) => (x.run_to(a, ra, at), y.run_to(b, rb, at)),
         None => (a.machine.run(ra, at), b.machine.run(rb, at)),
     }
+}
+
+/// What differs at point `at` between the reference and the machine, in that order: the steps they stand at, else the
+/// first section of their snapshots that differs; `None` where the two files are the same bytes.
+///
+/// # Errors
+///
+/// A snapshot that is not a well-framed D4SN.
+fn differs_at(at: u64, steps: (u64, u64), snaps: (&[u8], &[u8])) -> Result<Option<String>, String> {
+    if steps.0 != steps.1 {
+        return Ok(Some(format!(
+            "at step {at}: the reference stands at step {}, the machine at step {}",
+            steps.0, steps.1
+        )));
+    }
+    if snaps.0 == snaps.1 {
+        return Ok(None);
+    }
+    let d = held::differ(snaps.0, snaps.1)?.unwrap_or_else(|| String::from("the header"));
+    Ok(Some(format!("at step {at}: {d}")))
 }
 
 /// `exact`: `Ok(true)` when every class's every point is the same.
@@ -210,11 +238,9 @@ pub(crate) fn exact(ask: &Ask) -> Result<bool, String> {
             }
             let xa = a.machine.snapshot(a.id).map_err(|e| format!("{}: {e:?}", c.name))?;
             let xb = b.machine.snapshot(b.id).map_err(|e| format!("{}: {e:?}", c.name))?;
-            if xa == xb {
-                same += 1;
-            } else if why.is_none() {
-                let d = held::differ(&xa, &xb)?.unwrap_or_else(|| String::from("the header"));
-                why = Some(format!("at step {at}: {d}"));
+            match differs_at(at, (a.machine.steps(), b.machine.steps()), (&xa, &xb))? {
+                None => same += 1,
+                Some(d) => why = why.or(Some(d)),
             }
             if sa != RunStop::Reached {
                 break;
@@ -276,4 +302,52 @@ pub(crate) fn exact(ask: &Ask) -> Result<bool, String> {
         all_same &= why.is_none();
     }
     Ok(all_same)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ngfxe_emu_state::d4sn::{SnapInfo, write};
+
+    /// A snapshot at step `steps` of two sections, `clock` and `ram`.
+    fn snapshot(steps: u64, clock: &[u8], ram: &[u8]) -> Vec<u8> {
+        let mut p = 2u32.to_le_bytes().to_vec();
+        for (name, bytes) in [("clock", clock), ("ram", ram)] {
+            p.extend_from_slice(&u16::try_from(name.len()).unwrap().to_le_bytes());
+            p.extend_from_slice(name.as_bytes());
+            p.extend_from_slice(&1u32.to_le_bytes());
+            p.extend_from_slice(&(bytes.len() as u64).to_le_bytes());
+            p.extend_from_slice(bytes);
+        }
+        let info = SnapInfo {
+            steps,
+            tick: steps,
+            ..SnapInfo::default()
+        };
+        write(&info, &p)
+    }
+
+    /// One byte changed is reported by its section and place, one step more by the two steps (not by the clock it
+    /// moved), and the same file twice by nothing.
+    #[test]
+    fn a_byte_and_a_step_that_differ_are_each_reported() {
+        let a = snapshot(500, &[5, 0, 0], &[7; 16]);
+        assert_eq!(differs_at(500, (500, 500), (&a, &a)), Ok(None));
+
+        let mut ram = [7; 16];
+        ram[9] ^= 1;
+        let byte = snapshot(500, &[5, 0, 0], &ram);
+        assert_eq!(
+            differs_at(500, (500, 500), (&a, &byte)),
+            Ok(Some(String::from("at step 500: section ram from byte 9")))
+        );
+
+        let step = snapshot(501, &[6, 0, 0], &[7; 16]);
+        assert_eq!(
+            differs_at(500, (500, 501), (&a, &step)),
+            Ok(Some(String::from(
+                "at step 500: the reference stands at step 500, the machine at step 501"
+            )))
+        );
+    }
 }

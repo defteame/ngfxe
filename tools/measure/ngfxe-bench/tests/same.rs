@@ -5,6 +5,9 @@
 //! 420 M), and a stretch of each class from it, byte for byte. A firmware run of minutes: the long tier's row
 //! `bench-same` builds `ngfxe` with the feature tiku and names it in `NGFXE_SAME_CLI`; the 6230's die comes from
 //! `ngfxe factory`'s cache. Without either the trial fails: it is never a silent pass.
+//!
+//! And `ngfxe-bench exact` compares its two machines at the same steps while the phone sleeps, with every speed switch
+//! of the 6230's node off in the one: a sleep skip then has another length.
 
 use std::process::Command;
 
@@ -69,5 +72,51 @@ fn the_bench_runs_the_machine_the_command_line_runs() {
     assert!(
         status.success(),
         "ngfxe-bench same: {status} (the lines above name what differs, or what is missing: the 6230's die in the cache)"
+    );
+}
+
+/// The idle screen, four points 26 M steps apart. The phone sleeps at the third with the switches off and as built, and
+/// its skips cross the point.
+const SLEEPS: &str = r#"
+[held.tiku-idle]
+build = "rh12-v0550"
+steps = "420M"
+
+[class.tiku-idle]
+title = "idle"
+build = "rh12-v0550"
+held = "tiku-idle"
+args = ["--dsp", "lle"]
+steps = "104M"
+"#;
+
+/// Every speed switch of the 6230's node (`ngfxe_node_tiku::levers`) that is on as built.
+const SWITCHES: &str = "dsp-sample,mcu-stretch,dsp-batch,mcu-xlat,dsp-xlat,mcu-wait,mcu-lead,dsps-apart,quiet-ports,\
+                        mcu-quiet,quiet-writes,kept-dues,ctsi-edges,phase-marks,grid-window";
+
+/// At every point both machines of `exact` stand at the point's step, a sleeping phone's too, and are the same.
+#[test]
+#[ignore = "a firmware run of minutes: the long tier's row `bench-same` runs it, NGFXE_SAME_CLI naming the ngfxe it built"]
+fn exact_compares_a_sleeping_phone_at_the_points_steps() {
+    let cli = ngfxe_host::roots::process_env("NGFXE_SAME_CLI")
+        .expect("NGFXE_SAME_CLI names no built ngfxe (the row builds one)");
+    let dir = ngfxe_testkit::scratch::TempDir::new("bench-exact").expect("a scratch folder");
+    let file = dir.path().join("classes.toml");
+    std::fs::write(&file, SLEEPS).expect("the classes' file written");
+    let out = Command::new(env!("CARGO_BIN_EXE_ngfxe-bench"))
+        .args(["exact", "--only", "tiku-idle", "--points", "4", "--against"])
+        .arg(format!("--tiku-off {SWITCHES}"))
+        .arg("--classes")
+        .arg(&file)
+        .arg("--ngfxe")
+        .arg(&cli)
+        .output()
+        .expect("the bench runs");
+    let said = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success() && said.contains("4 of 4 snapshot(s) byte-identical;"),
+        "ngfxe-bench exact: {}\n{said}{}",
+        out.status,
+        String::from_utf8_lossy(&out.stderr)
     );
 }
