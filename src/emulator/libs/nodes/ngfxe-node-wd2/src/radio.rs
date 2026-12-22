@@ -32,7 +32,7 @@ use ngfxe_emu_core::{Access, Effects};
 use ngfxe_ip_upp::clock;
 use ngfxe_ip_upp::ctsi::{Ctsi, dsp, tdma};
 use ngfxe_ip_upp::mfi::DbusTarget;
-use ngfxe_ip_upp::mfi::fsm::{FsmFacts, RunEnd, RxPc};
+use ngfxe_ip_upp::mfi::fsm::{FsmFacts, RunEnd, RxPc, TxRun};
 use ngfxe_ip_upp::scu::RfBusTarget;
 use ngfxe_part_rf::RfDie;
 use ngfxe_pmic_uem::dbus::Dbus;
@@ -46,6 +46,7 @@ use crate::wiring;
 pub(crate) const MFI_FSM: FsmFacts = FsmFacts {
     rx_pc: RxPc::ProgramCounter,
     run_end: RunEnd::Control,
+    tx_run: TxRun::Fitted,
 };
 
 /// The timing engine's outputs the join follows, as the CTSI stands after its tick.

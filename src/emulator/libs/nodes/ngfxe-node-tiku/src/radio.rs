@@ -61,6 +61,7 @@ const DEBT: &[Fidelity] = &[
 pub const MFI_FSM: mfi::fsm::FsmFacts = mfi::fsm::FsmFacts {
     rx_pc: mfi::fsm::RxPc::ProgramCounter,
     run_end: mfi::fsm::RunEnd::Control,
+    tx_run: mfi::fsm::TxRun::Fitted,
 };
 
 /// The wires' section leaf: `tiku.rf`.

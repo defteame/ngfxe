@@ -139,6 +139,25 @@
 //! programs (NHM-7 06.20) hold the same wait entries at the same places \[C\]. On the other boards the rules above
 //! stand in for them, their timing fitted with them \[S\]; of the wait entries only the window's close is kept there,
 //! at [`WAIT_CLOSE`].
+//!
+//! # The TX program's instructions
+//!
+//! Where the node states it ([`TxRun::Instructions`]), the TX FSM runs its program as the instructions the entries are
+//! ([`Op::instruction`]) \[C:fw: the codes and their fields, as Nokia's service software writes them\]:
+//!
+//! | Entry | Instruction |
+//! |---|---|
+//! | the RF-bus writes above, `0x1E` | the write |
+//! | code `0x0B` | a delay of bits 20–5 system clocks |
+//! | code `0x07`, bits 31–28 clear | a jump: the run goes on bits 27–21 entries from this one, in two's complement |
+//! | code `0x1F`, bits 31–21 `0x04` | `HW_MFITxFSMInt` with the id in bits 8–5 ([`Stepped::raised`]) |
+//! | `0x07`, `0x08` there | the run holds until the TX line is up, or down |
+//! | `0x03` there | the end: the FSM stops, its program counter back at [`TX_BASE`] |
+//! | the others there (the converters, the pins, the ramp) and the DBUS writes | passed at once, counted \[S\] |
+//!
+//! So no entry waits but those that say so, and an interrupt comes at its own place. An entry a jump leaves out is
+//! never read: the program's builder may not have written it. The DSP builds the program on its stack, and leaves such
+//! an entry as the stack held it.
 
 use ngfxe_emu_state::Visit;
 
@@ -183,6 +202,17 @@ pub enum RunEnd {
     Control,
 }
 
+/// How the TX FSM takes its program (see the module doc).
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub enum TxRun {
+    /// By the rules fitted for the RX run \[S\]: code `0x07` is an event that waits for the TX line's next edge, and
+    /// the entry behind it runs next, whatever it holds. A stand-in for the instruction set, on the nodes that have
+    /// not changed over to it.
+    Fitted,
+    /// By the instruction set ([`Op::instruction`]).
+    Instructions,
+}
+
 /// The FSMs' facts a node states for its chip; never saved, never an option.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
 pub struct FsmFacts {
@@ -190,6 +220,8 @@ pub struct FsmFacts {
     pub rx_pc: RxPc,
     /// What ends a run.
     pub run_end: RunEnd,
+    /// How the TX FSM takes its program.
+    pub tx_run: TxRun,
 }
 
 impl FsmFacts {
@@ -197,6 +229,7 @@ impl FsmFacts {
     pub const UPP: FsmFacts = FsmFacts {
         rx_pc: RxPc::Latch,
         run_end: RunEnd::EventOnly,
+        tx_run: TxRun::Fitted,
     };
 
     /// Whether `MFIRXFSMPCR` is the RX FSM's program counter.
@@ -229,10 +262,14 @@ pub const RF_HEAD: u32 = 0b1_0001;
 pub const CODE_WRITE: u32 = 0x1E;
 /// The code of a wait.
 pub const CODE_WAIT: u32 = 0x0B;
-/// The code of an event.
-pub const CODE_EVENT: u32 = 0x07;
+/// The code of a jump ([`Op::Jump`]): the RX run's rules take it as an event.
+pub const CODE_JUMP: u32 = 0x07;
+/// The code of an RX event ([`Op::Event`]).
+pub const CODE_EVENT: u32 = CODE_JUMP;
 /// The code of a line or a wait ([`Wait::of`]).
 pub const CODE_LINE: u32 = 0x1F;
+/// The interrupt instruction's number, bits 31–21 of an entry of code [`CODE_LINE`] ([`Op::Interrupt`]).
+pub const LINE_INTERRUPT: u32 = 0x04;
 /// A whole word's head, bits 31–29 ([`Op::RfWord`]).
 pub const WORD_HEAD: u32 = 0b100;
 /// An event's bit 27: the program's end, where the run stops \[S\].
@@ -271,6 +308,18 @@ pub enum Op {
         /// The event's id.
         id: u8,
     },
+    /// A TX instruction ([`Op::instruction`]): the run goes on `by` entries from this one.
+    Jump {
+        /// The distance in entries, backward when negative (bits 27–21, two's complement).
+        by: i8,
+    },
+    /// A TX instruction: the FSM's interrupt with id `id` (bits 8–5).
+    Interrupt {
+        /// The interrupt's id.
+        id: u8,
+    },
+    /// A TX instruction: a wait for the TX line, or the run's end.
+    Line(Wait),
     /// Anything else: not executed (counted).
     Other {
         /// Its code (bits 4–0).
@@ -279,7 +328,33 @@ pub enum Op {
 }
 
 impl Op {
-    /// The entry `w` decoded.
+    /// The TX program's entry `w` as the instruction it is (the module doc's table), for a die that takes whole words
+    /// (`words`, [`RfBusTarget::takes_words`]) or one whose frames have an address.
+    #[must_use]
+    pub const fn instruction(w: u32, words: bool) -> Op {
+        let code = w & 0x1F;
+        if code == CODE_JUMP {
+            if w >> 28 != 0 {
+                return Op::Other { code: code as u8 };
+            }
+            // seven bits, sign-extended
+            Op::Jump {
+                by: ((w >> 20) as u8 & 0xFE) as i8 >> 1,
+            }
+        } else if code == CODE_LINE && w >> 21 == LINE_INTERRUPT {
+            Op::Interrupt {
+                id: ((w >> 5) & 0xF) as u8,
+            }
+        } else if let Some(wait) = Wait::of(w) {
+            Op::Line(wait)
+        } else if words {
+            Op::of_words(w)
+        } else {
+            Op::of(w)
+        }
+    }
+
+    /// The RX program's entry `w` by the RX run's rules.
     #[must_use]
     pub const fn of(w: u32) -> Op {
         let code = w & 0x1F;
@@ -400,10 +475,15 @@ impl Stepped {
     pub const fn raised(&self) -> Option<Raised> {
         match self.op {
             Op::Event { id } if self.entry < TX_BASE => Some(Raised::Rx(id)),
-            Op::Event { id } => Some(Raised::Tx(id)),
+            Op::Event { id } | Op::Interrupt { id } => Some(Raised::Tx(id)),
             _ => None,
         }
     }
+}
+
+/// An RF-bus write of `data` to the die's register `reg`: the register in the address's bits 5–1, 16 data bits.
+fn send(bus: &mut impl RfBusTarget, reg: u8, data: u16) {
+    let _ = bus.transfer(reg << 1, 16, u32::from(data));
 }
 
 /// Machine ticks in `clocks` system clocks on the clocks `machine_hz` and `sys_hz`, rounded up ([`Fsm::ticks`]).
@@ -795,14 +875,61 @@ impl Fsm {
         Some(self.exec(false, bus))
     }
 
-    /// The TX FSM's next entry: as the RX FSM's, but an event waits for the TX line's next edge.
+    /// The TX FSM's next entry, as the chip takes its program ([`TxRun`]). A run that leaves the TX program's space
+    /// stops.
     fn step_tx(&mut self, bus: &mut impl RfBusTarget) -> Option<Stepped> {
-        if self.tx_pc >= TX_END {
+        if !(TX_BASE..TX_END).contains(&self.tx_pc) {
             self.tx = IDLE;
             self.n_tx_off_end = self.n_tx_off_end.wrapping_add(1);
             return None;
         }
-        Some(self.exec(true, bus))
+        Some(match self.facts.tx_run {
+            TxRun::Fitted => self.exec(true, bus),
+            TxRun::Instructions => self.instruct(bus),
+        })
+    }
+
+    /// The TX FSM's next entry, the instruction it is ([`Op::instruction`]). An RF-bus write goes out through `bus`, a
+    /// delay moves the run's instant, a jump its program counter, a wait for the line as it stands holds nothing, and
+    /// an instruction not modelled is counted.
+    fn instruct(&mut self, bus: &mut impl RfBusTarget) -> Stepped {
+        let entry = self.tx_pc;
+        let at = self.tx_at;
+        let op = Op::instruction(self.program[usize::from(entry)], bus.takes_words());
+        self.tx_pc = entry + 1;
+        match op {
+            Op::Rf { reg, data } => {
+                self.n_tx_rf = self.n_tx_rf.wrapping_add(1);
+                send(bus, reg, data);
+            }
+            Op::RfWord { word } => {
+                self.n_tx_rf = self.n_tx_rf.wrapping_add(1);
+                bus.word(word);
+            }
+            Op::Wait { clocks } => {
+                self.n_tx_waits = self.n_tx_waits.wrapping_add(1);
+                self.tx_at = at.saturating_add(self.ticks(clocks));
+            }
+            Op::Jump { by } => {
+                self.tx_pc = entry.wrapping_add_signed(i16::from(by));
+                if by <= 0 {
+                    // a loop takes the machine's time, whatever the program
+                    self.tx_at = at.saturating_add(self.ticks(1));
+                }
+            }
+            Op::Interrupt { .. } => self.n_tx_events = self.n_tx_events.wrapping_add(1),
+            Op::Line(Wait::End) => {
+                self.n_tx_ends = self.n_tx_ends.wrapping_add(1);
+                self.tx = IDLE;
+                self.tx_pc = TX_BASE;
+            }
+            Op::Line(Wait::TxOn) if !self.tx_line => self.tx = TX_RISES,
+            Op::Line(Wait::TxOff) if self.tx_line => self.tx = TX_FALLS,
+            // the line stands as awaited, or the wait is the RX program's
+            Op::Line(_) => {}
+            Op::Event { .. } | Op::Other { .. } => self.n_tx_other = self.n_tx_other.wrapping_add(1),
+        }
+        Stepped { entry, op, at }
     }
 
     /// The next entry of the TX FSM (`tx`) or the RX FSM, which both execute alike: an RF-bus write sent through `bus`,
@@ -853,8 +980,7 @@ impl Fsm {
         match op {
             Op::Rf { reg, data } => {
                 *r.n_rf = r.n_rf.wrapping_add(1);
-                // the die's register in the address's bits 5–1, a write; 16 data bits
-                let _ = bus.transfer(reg << 1, 16, u32::from(data));
+                send(bus, reg, data);
             }
             Op::RfWord { word } => {
                 *r.n_rf = r.n_rf.wrapping_add(1);
@@ -877,7 +1003,7 @@ impl Fsm {
                 *r.state = r.waits_in;
             }
             // a die that takes whole words: the program's own wait entries
-            Op::Other { .. } if words => match wait {
+            _ if words => match wait {
                 None => *r.n_other = r.n_other.wrapping_add(1),
                 Some(Wait::End) => {
                     *r.n_ends = r.n_ends.wrapping_add(1);
@@ -891,17 +1017,17 @@ impl Fsm {
                 Some(_) => {}
             },
             // the program's end by its control entry, where the chip's runs end there
-            Op::Other { .. } if word == CONTROL_END && facts.ends_at_control() => {
+            _ if word == CONTROL_END && facts.ends_at_control() => {
                 *r.n_other = r.n_other.wrapping_add(1);
                 *r.n_ends = r.n_ends.wrapping_add(1);
                 r.end(facts);
             }
             // the RX run waits for its open window's close
-            Op::Other { .. } if !tx && word == WAIT_CLOSE && window && *r.state == RUN => {
+            _ if !tx && word == WAIT_CLOSE && window && *r.state == RUN => {
                 *r.n_other = r.n_other.wrapping_add(1);
                 *r.state = RX_CLOSE;
             }
-            Op::Other { .. } => *r.n_other = r.n_other.wrapping_add(1),
+            _ => *r.n_other = r.n_other.wrapping_add(1),
         }
         Stepped { entry, op, at }
     }

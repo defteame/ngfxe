@@ -7,7 +7,9 @@
 use ngfxe_emu_core::{Access, AccessAttrs, AccessCtx, AccessKind, AddrSpace, Effects, MasterId, Origin, Width};
 use ngfxe_emu_state::{load, save};
 use ngfxe_ip_upp::clock;
-use ngfxe_ip_upp::mfi::fsm::{self, Fsm, FsmFacts, IDLE, Op, RUN, RX_CLOSE, RX_DONE, RX_STROBE, Raised, RunEnd, RxPc};
+use ngfxe_ip_upp::mfi::fsm::{
+    self, Fsm, FsmFacts, IDLE, Op, RUN, RX_CLOSE, RX_DONE, RX_STROBE, Raised, RunEnd, RxPc, TxRun, Wait,
+};
 use ngfxe_ip_upp::mfi::{self, Mfi, NoTarget};
 use ngfxe_ip_upp::scu::RfBusTarget;
 
@@ -937,5 +939,110 @@ fn a_whole_word_transmit_program_follows_the_line() {
         while f.step(7_000, &mut die).is_some() {}
         assert_eq!(die.0, [idle, off, mode]);
         assert_eq!((f.tx, f.n_tx_ends, f.n_tx_rf), (IDLE, 1, 3));
+    }
+}
+
+/// A jump of `by` entries.
+const fn jump(by: i32) -> u32 {
+    ((by as u32 & 0x7F) << 21) | 0x07
+}
+
+/// An FSM that takes its TX program by the instruction set, with `program` loaded from the TX program's first entry
+/// and started at tick 100.
+fn transmitting(program: &[u32]) -> Fsm {
+    let mut f = fsm();
+    f.facts.tx_run = TxRun::Instructions;
+    for (k, &w) in program.iter().enumerate() {
+        f.write(fsm::FPRAR, fsm::TX_BASE + k as u16, 0);
+        f.write(fsm::TXPTR, w as u16, 0);
+        f.write(fsm::TXPTR, (w >> 16) as u16, 0);
+    }
+    f.write(fsm::FSMCR, fsm::CR_TX_START, 100);
+    f
+}
+
+/// A TX entry reads as the instruction it is: a jump by seven signed bits, an interrupt by its number, the waits for
+/// the line and the end; a write and a delay as the RX program's.
+#[test]
+fn a_tx_entry_reads_as_its_instruction() {
+    for words in [false, true] {
+        let of = |w| Op::instruction(w, words);
+        for by in [0, 1, 5, 63, -1, -29, -64] {
+            assert_eq!(of(jump(by)), Op::Jump { by: by as i8 });
+        }
+        assert_eq!(of(jump(5) | 1 << 28), Op::Other { code: 0x07 });
+        assert_eq!(of(line(0x04, 3)), Op::Interrupt { id: 3 });
+        assert_eq!(of(line(0x07, 0)), Op::Line(Wait::TxOn));
+        assert_eq!(of(line(0x08, 0)), Op::Line(Wait::TxOff));
+        assert_eq!(of(line(0x03, 1)), Op::Line(Wait::End));
+        assert_eq!(of(line(0x09, 0)), Op::Other { code: 0x1F });
+        assert_eq!(of(wait(264)), Op::Wait { clocks: 264 });
+        assert_eq!(of(0x0560_015E), Op::Other { code: 0x1E });
+    }
+    assert_eq!(Op::instruction(rf(3, 0xDEE1), false), Op::Rf { reg: 3, data: 0xDEE1 });
+    assert_eq!(Op::instruction(whole(0x80_0002), true), Op::RfWord { word: 0x80_0002 });
+}
+
+/// A TX run holds for the line's rise and fall, passes the entries its jumps leave out and ends at its stop. Entries
+/// the program's builder left unwritten hold what their memory held: here writes that would tune the synthesiser, an
+/// endless delay and a stop.
+#[test]
+fn a_tx_run_passes_the_entries_its_jumps_leave_out() {
+    let program = [
+        line(0x07, 0),
+        rf(7, 0x062E),
+        wait(100),
+        jump(5),
+        rf(11, 0x17FF),
+        rf(8, 0xD7A0),
+        wait(0xFFFF),
+        line(0x03, 1),
+        // ahead past the program's end, and back from there
+        jump(6),
+        line(0x08, 0),
+        rf(3, 0xFFFB),
+        line(0x04, 1),
+        line(0x03, 1),
+        rf(9, 0),
+        wait(50),
+        line(0x04, 2),
+        jump(-7),
+    ];
+    let mut f = transmitting(&program);
+    let mut die = Die::default();
+    assert!(run_to(&mut f, 900, &mut die).iter().all(|s| s.raised().is_none()));
+    assert_eq!(
+        (f.tx, f.next(), die.0.len()),
+        (fsm::TX_RISES, None, 0),
+        "holds for the rise"
+    );
+    f.tx_line(true, 1_000);
+    let before = run_to(&mut f, 5_000, &mut die);
+    let raised = |s: &[fsm::Stepped]| s.iter().filter_map(fsm::Stepped::raised).collect::<Vec<_>>();
+    assert_eq!(raised(&before), [Raised::Tx(2)]);
+    assert_eq!((f.tx, f.next()), (fsm::TX_FALLS, None), "holds for the fall");
+    assert_eq!(die.0, [(7 << 1, 16, 0x062E)]);
+    f.tx_line(false, 5_000);
+    assert_eq!(raised(&run_to(&mut f, 5_000, &mut die)), [Raised::Tx(1)]);
+    assert_eq!(die.0, [(7 << 1, 16, 0x062E), (3 << 1, 16, 0xFFFB)]);
+    assert_eq!((f.tx, f.n_tx_ends, f.n_tx_events, f.n_tx_off_end), (IDLE, 1, 2, 0));
+    assert_eq!(f.control(fsm::CR_TX_START), 0, "MFIFSMCR bit 8 reads clear");
+}
+
+/// Whatever a TX program holds, a run lets time pass: a jump to itself or back holds no tick for ever, and a run that
+/// leaves the TX program's space stops.
+#[test]
+fn a_tx_run_that_loops_takes_time() {
+    for program in [&[jump(0)][..], &[line(0x09, 0), jump(-1)]] {
+        let mut f = transmitting(program);
+        let steps = run_to(&mut f, 300, &mut Die::default()).len();
+        assert!((100..=202).contains(&steps), "{steps} entries in 200 ticks");
+        assert_eq!(f.tx, RUN);
+    }
+    // ahead to the space's last entry, whose zeroed word is passed, and back into the RX program's
+    for (by, entries) in [(63, 2), (-1, 1)] {
+        let mut f = transmitting(&[jump(by)]);
+        assert_eq!(run_to(&mut f, 300, &mut Die::default()).len(), entries);
+        assert_eq!((f.tx, f.n_tx_off_end), (IDLE, 1), "{by}");
     }
 }
