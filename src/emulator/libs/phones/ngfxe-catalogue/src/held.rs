@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The models a build may leave out: those of the families whose products crates are behind a feature, `tiku` or `wd2`,
-//! named for a build without them (the browser app's module of the UPP phones is one), so that an image of one says
-//! what it is and that it is not in this version, never that it is no flash image. A build with the family knows its
-//! models from [`crate::CATALOGUE`] and runs them, and the apps offer them (`docs/architecture/apps.md`). Held to the
-//! families' own products by the crate's tests (`tests/held.rs`).
+//! The models a build may leave out: those of the families whose products crates are behind a feature, `tiku`, `wd2` or
+//! `upp-omap1`, named for a build without them (the browser app's module of the UPP phones is one), so that an image of
+//! one says what it is and that it is not in this version, never that it is no flash image. A build with the family
+//! knows its models from [`crate::CATALOGUE`] and runs them, and the apps offer them (`docs/architecture/apps.md`) once
+//! the family is in their build. Held to the families' own products by the crate's tests (`tests/held.rs`).
 //!
 //! Beside them, the models of a supported family the apps hold back ([`HELD_FROM_APPS`]): a phone being brought up that
 //! has not yet been verified at real time in a browser, at idle, in its menus and in a call, with its internet working.
@@ -49,6 +49,12 @@ pub static HELD_BACK: &[HeldBack] = &[
         model: "Nokia 7610",
         family: "wd2",
         image_bytes: 40 << 20,
+    },
+    HeldBack {
+        product: "RA-2",
+        model: "Nokia 9500 Communicator",
+        family: "upp-omap1",
+        image_bytes: 4 << 20,
     },
 ];
 

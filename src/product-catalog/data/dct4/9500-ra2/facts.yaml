@@ -252,9 +252,13 @@ silicon:
 
 memory:
   flash:
-    value: "CMT: D3000 NOR 32 Mbit (2Mx16) \"FLASH NMP DCT4 32MBIT 54MHZ\", Nokia 4341575 — the CMT's program code. APE: no NOR; the MDOC below"
-    evidence: "[C:fw]"
-    source: "doc:ra2/Iss1/02-ra2-parts p. 27; doc:ra2/Iss1/06-ra2-BB p. 10"
+    - value: "CMT: D3000 NOR 32 Mbit (2Mx16) \"FLASH NMP DCT4 32MBIT 54MHZ\", Nokia 4341575 — the CMT's program code. APE: no NOR; the MDOC below"
+      evidence: "[C:fw]"
+      source: "doc:ra2/Iss1/02-ra2-parts p. 27; doc:ra2/Iss1/06-ra2-BB p. 10"
+    - value: "by the modem's image: its records of the devices the permanent memory can be kept on end in eight blocks of 8 KiB (record 4) or in four of 16 KiB (records 3 and 5)"
+      evidence: "[C:fw]"
+      source: "survey:9500 (the storage records)"
+      note: "which record serves the fitted part is not read"
   ram:
     value: "APE: D5080 SDRAM 32Mx16 = 512 Mbit (64 MB), 1.8 V, FBGA54, Nokia 4347183, on the OMAP's SDRAM interface (EMIFF); CMT: no external RAM (the UPP's internal)"
     evidence: "[C:fw]"

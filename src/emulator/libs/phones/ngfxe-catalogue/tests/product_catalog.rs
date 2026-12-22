@@ -80,7 +80,7 @@ pub(crate) struct CatalogFolderBuilds {
 const NAME_EXCEPTIONS: &[(&str, &str, &str)] = &[(
     "RA-2",
     "Nokia 9500 Communicator",
-    "the sketch's marketing name; the product catalog's model is the 9500",
+    "its marketing name whole; the product catalog's model is the 9500",
 )];
 
 /// Every product type of the product catalog.
@@ -406,9 +406,9 @@ fn the_sketches_are_their_catalog_folders() {
             generations.insert(r.folder.split('/').next().unwrap_or_default());
         }
     }
-    // every sketch has its folder (`agrees` fails without one), of the three generations: the WD2, TIKU and two-node
-    // sketches are `dct4/`'s, the RAP sketch `bb5/`'s, the MAD sketches `dct3/`'s (written from their folders, the MAD
-    // line the family `mad`); no count of sketches is pinned
+    // every sketch has its folder (`agrees` fails without one), of the three generations: the WD2 sketch is `dct4/`'s,
+    // the RAP sketch `bb5/`'s, the MAD sketches `dct3/`'s (written from their folders, the MAD line the family `mad`);
+    // no count of sketches is pinned
     assert!(
         ["dct3", "dct4", "bb5"].iter().all(|g| generations.contains(g)),
         "{generations:?}"
@@ -445,6 +445,20 @@ fn the_wd2_family_s_products_are_their_catalog_folders() {
     fail(&failures);
 }
 
+/// The `upp-omap1` family's products (registered only under feature `upp-omap1`) match their product catalog folders as
+/// a registered product does, whatever this build enables: names, label, family and nodes, the modem's first.
+#[test]
+fn the_upp_omap1_family_s_products_are_their_catalog_folders() {
+    let mut failures = Vec::new();
+    for p in ngfxe_products_upp_omap1::PRODUCTS {
+        agrees(p, &mut failures);
+        if !p.label.is_known() {
+            failures.push(format!("{}: a registered product's label is known", p.designator));
+        }
+    }
+    fail(&failures);
+}
+
 #[test]
 fn the_name_exceptions_are_live() {
     for (d, name, why) in NAME_EXCEPTIONS {
@@ -452,6 +466,7 @@ fn the_name_exceptions_are_live() {
         let p = CATALOGUE
             .products()
             .chain(sketches::PRODUCTS.iter().copied())
+            .chain(ngfxe_products_upp_omap1::PRODUCTS.iter().copied())
             .find(|p| p.designator == *d)
             .unwrap_or_else(|| panic!("{d}: an exception for no product"));
         assert!(p.names.contains(name), "{d}: `{name}` is no name of it");

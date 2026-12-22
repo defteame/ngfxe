@@ -17,9 +17,10 @@ use ngfxe_desc::{
     DspFlash, DspImpl, DspInterface, DspKind, DspProgramHome, DspRole, DspRom, Ev, Fact, Family, FamilyStatus,
     FirmwarePairing, Hwa, ImageIdentity, ImageRole, ImageVersion, Node, Product, SiliconRev, SlotPath,
 };
-use ngfxe_products_sketches::products::{nhm5, nse1, ra2};
+use ngfxe_products_sketches::products::{nhm5, nse1};
 use ngfxe_products_tiku::products::rh12;
 use ngfxe_products_upp::products::rh20::RH20_0901;
+use ngfxe_products_upp_omap1::products::ra2;
 
 #[path = "support/phone.rs"]
 mod phone;
@@ -75,6 +76,11 @@ fn upp_boards_have_the_one_slot(catalogue: &Catalogue) -> Vec<&'static str> {
             assert_eq!(s[0].dsp.interface.value(), Some(DspInterface::Mdi));
             assert_eq!(dsp::find(b, &s, "wd2.dsp").map(|x| x.path.as_str()), Ok("wd2.dsp"));
             assert_eq!(dsp::find(b, &s, "dsp").map(|x| x.path.as_str()), Ok("wd2.dsp"));
+            continue;
+        }
+        if b.nodes.len() > 1 {
+            // a two-node phone: the modem's and the application engine's
+            assert_eq!(paths(&s), ["cmt.dsp", "ape.dsp"], "{}", b.id);
             continue;
         }
         assert_eq!(paths(&s), ["upp.dsp"], "{}", b.id);
@@ -617,8 +623,8 @@ fn a_tiku_build_carries_each_dsp_program_s_place() {
 // --- the 9500 sketch: two nodes, a DSP on each ---------------------------------------------------------------------
 
 #[test]
-fn the_9500_sketch_s_cmt_dsp_and_ape_dsp_resolve() {
-    let b = &ra2::RA2;
+fn the_9500_s_cmt_dsp_and_ape_dsp_resolve() {
+    let b = &ra2::RA2_R1;
     let s = dsp::slots(b);
     assert_eq!(paths(&s), ["cmt.dsp", "ape.dsp"]);
     let kinds: Vec<Option<DspKind>> = s.iter().map(|x| x.dsp.kind.value()).collect();
@@ -631,13 +637,13 @@ fn the_9500_sketch_s_cmt_dsp_and_ape_dsp_resolve() {
     assert_eq!(
         dsp::find(b, &s, "dsp").map(|x| x.path.clone()),
         Err(String::from(
-            "board ra2 has 2 DSP slots named 'dsp' (cmt.dsp, ape.dsp): say which by its path"
+            "board ra2-r1 has 2 DSP slots named 'dsp' (cmt.dsp, ape.dsp): say which by its path"
         ))
     );
     assert_eq!(
         dsp::find(b, &s, "upp.dsp").map(|x| x.path.clone()),
         Err(String::from(
-            "board ra2 has no DSP slot 'upp.dsp': its DSP slots are cmt.dsp, ape.dsp"
+            "board ra2-r1 has no DSP slot 'upp.dsp': its DSP slots are cmt.dsp, ape.dsp"
         ))
     );
     // with no override both default to the DSPs' own code; a core crate runs the modem's Lead3 (phase 2+) but not the
@@ -657,7 +663,7 @@ fn a_9500_build_with_the_ape_s_dsp_null() -> &'static Build {
     leak(Build {
         id: "ra2-v0000",
         kind: BuildKind::Engineering,
-        title: "a test's build of the 9500 sketch",
+        title: "a test's build of the 9500",
         identity: BuildIdentity::Images(leak([ImageVersion::mcu("RA-2", 0, 0)])),
         variants: &[],
         content: None,
@@ -679,7 +685,7 @@ fn a_9500_build_with_the_ape_s_dsp_null() -> &'static Build {
 /// a build with no record (not verified) names nothing.
 #[test]
 fn a_record_per_slot_is_named_where_it_is_not_the_default() {
-    let b = &ra2::RA2;
+    let b = &ra2::RA2_R1;
     let rule = leak(FirmwarePairing {
         images: &[ImageIdentity {
             role: ImageRole::Mcu,
@@ -739,7 +745,7 @@ fn a_record_per_slot_is_named_where_it_is_not_the_default() {
 /// crate has to cover it, and it still counts among the machine's nodes.
 #[test]
 fn a_node_declared_absent_has_no_slot_and_needs_no_crate() {
-    let b = &ra2::RA2;
+    let b = &ra2::RA2_R1;
     let whole = leak(FirmwarePairing {
         images: &[ImageIdentity {
             role: ImageRole::Mcu,
@@ -788,15 +794,21 @@ fn a_node_declared_absent_has_no_slot_and_needs_no_crate() {
     );
 }
 
-/// The nodes the known-limitations row `node-absent` covers: no pairing registered here declares one.
+/// The nodes the known-limitations row `node-absent` covers: the 9500's application engine where its family is registered,
+/// and no other.
 #[test]
-fn no_registered_pairing_declares_a_node_absent() {
-    assert!(dsp::absent_nodes(&CATALOGUE).is_empty());
+fn the_nodes_the_registered_pairings_declare_absent() {
+    let absent = dsp::absent_nodes(&CATALOGUE);
+    if cfg!(feature = "upp-omap1") {
+        assert_eq!(absent, [("ra2-r1", "ape")]);
+    } else {
+        assert!(absent.is_empty(), "{absent:?}");
+    }
 }
 
 #[test]
 fn a_default_per_slot_overrides_the_rule_for_its_slot_alone() {
-    let b = &ra2::RA2;
+    let b = &ra2::RA2_R1;
     let build = a_9500_build_with_the_ape_s_dsp_null();
     let rule = leak(FirmwarePairing {
         images: &[ImageIdentity {
@@ -849,7 +861,7 @@ fn named(v: &[(&str, DspImpl)]) -> Vec<(String, DspImpl)> {
 #[test]
 fn a_request_names_slots_by_path_or_by_a_unique_agent_id() {
     // the 9500: two slots, each by its path, in any order; a slot not named is left to its default
-    let b = &ra2::RA2;
+    let b = &ra2::RA2_R1;
     let s = dsp::slots(b);
     assert_eq!(
         dsp::assign(b, &s, &named(&[("ape.dsp", DspImpl::Null), ("cmt.dsp", DspImpl::Lle)])),
@@ -864,7 +876,7 @@ fn a_request_names_slots_by_path_or_by_a_unique_agent_id() {
     assert_eq!(
         dsp::assign(b, &s, &named(&[("dsp", DspImpl::Lle)])),
         Err(String::from(
-            "board ra2 has 2 DSP slots named 'dsp' (cmt.dsp, ape.dsp): say which by its path"
+            "board ra2-r1 has 2 DSP slots named 'dsp' (cmt.dsp, ape.dsp): say which by its path"
         ))
     );
     // TIKU: the bare agent ids are unique, and a slot given twice (by its id and by its path) is refused

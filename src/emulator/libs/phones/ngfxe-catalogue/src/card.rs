@@ -16,7 +16,7 @@ use ngfxe_desc::{Board, Fitment, Node, PartRef, Role};
 
 use crate::face::{DisplayGap, ui_display};
 use crate::modelled::Union;
-use crate::resolve::{FirmwareIdentity, Resolved};
+use crate::resolve::Resolved;
 
 /// What a launcher shows of a board and the machine built for it.
 #[derive(Clone, PartialEq, Eq, Debug)]
@@ -127,11 +127,17 @@ fn display(board: &Board, node: &Node) -> Result<Vec<&'static str>, String> {
 /// What the descriptors do not give: no flash die on the resolved node, a die whose base or size is unknown, a UI
 /// node's display with no recorded view.
 pub fn card(r: &Resolved) -> Result<BoardCard, String> {
-    let die = crate::media::flash_dies(r.board)?
+    let die = crate::media::node_flash_dies(r.board, r.node)?
         .into_iter()
-        .find(|d| d.node == r.node.id)
+        .next()
         .ok_or_else(|| format!("board {}: node '{}' fits no flash die", r.board.id, r.node.id))?;
-    let panels = display(r.board, r.board.ui_node)?;
+    // a display is its node's: none where the pairing declares the UI node absent
+    let absent = r.pairing.is_some_and(|p| p.absent.contains(&r.board.ui_node.id));
+    let panels = if absent {
+        Vec::new()
+    } else {
+        display(r.board, r.board.ui_node)?
+    };
     Ok(BoardCard {
         board_id: r.board.id,
         board_title: r.board.title,
@@ -165,13 +171,13 @@ pub fn card(r: &Resolved) -> Result<BoardCard, String> {
     })
 }
 
-/// The card of the registered board `id`, with no image (as `--board` resolves it).
+/// The card of the registered board `id`, with no image ([`crate::Catalogue::resolve_board`]).
 ///
 /// # Errors
 ///
 /// The resolver's refusal, or what the descriptors do not give.
 pub fn board_card(id: &str) -> Result<BoardCard, String> {
-    let resolved = crate::resolve(&FirmwareIdentity::default(), Some(id)).map_err(|e| e.why)?;
+    let resolved = crate::CATALOGUE.resolve_board(id).map_err(|e| e.why)?;
     card(&resolved)
 }
 
@@ -196,8 +202,9 @@ mod tests {
     }
 
     /// Every registered board has a card with its die where its node's silicon maps the NOR (`0x01000000` on the UPP, 0
-    /// on TIKU and WD2), 16 MiB but on the 8310's, the 3100's and the 6600's 64 Mbit dies (8 MiB), the 1600's 32 Mbit one
-    /// (4 MiB) and the 2300's and the 1100's 16 Mbit ones (2 MiB), and its display modules, the pinned default first.
+    /// on TIKU and WD2), 16 MiB but on the 8310's, the 3100's and the 6600's 64 Mbit dies (8 MiB), the 1600's and the
+    /// 9500's 32 Mbit ones (4 MiB) and the 2300's and the 1100's 16 Mbit ones (2 MiB), and its display modules, the
+    /// pinned default first.
     #[test]
     fn every_registered_board_has_a_card() {
         let mut n = 0;
@@ -214,7 +221,7 @@ mod tests {
                 0x0020_0000
             } else if matches!(b.id, "nhl10-8414" | "nhm7-0801") || b.id.starts_with("rh19-") {
                 0x0080_0000
-            } else if b.id == "rh64-r1" {
+            } else if b.id == "rh64-r1" || b.id == "ra2-r1" {
                 0x0040_0000
             } else {
                 0x0100_0000
@@ -228,7 +235,8 @@ mod tests {
             if let Some(d) = pinned {
                 assert_eq!(c.panels.first().copied(), Some(d), "{}", b.id);
             }
-            assert!(!c.panels.is_empty(), "{}", b.id);
+            // the 9500's displays are on its application engine, which its builds run without
+            assert_eq!(c.panels.is_empty(), b.id == "ra2-r1", "{}", b.id);
             n += 1;
         }
         assert!(n > 0, "the catalogue holds boards");

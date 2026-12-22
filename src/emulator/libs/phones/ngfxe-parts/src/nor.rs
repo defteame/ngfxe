@@ -451,6 +451,101 @@ pub static NOR_2MX16_VFBGA44: MemPackage = MemPackage {
     ram: None,
 };
 
+/// The matrix row [`NOR_4341575`] is read from.
+const CMT_ROW: &str = "survey:boards (the matrix row whose main ASIC is 4371105: the parts list p. 27, the CMT side)";
+
+/// The 32 Mbit x16 top-boot sector map of [`NOR_32M_4341575`]: 63 x 64 KiB main sectors, then 8 x 8 KiB parameter
+/// sectors at the top.
+///
+/// The top 384 KiB are one of the three device records the modem software's permanent memory has for a 32 Mbit part:
+/// five 64 KiB pages and eight of 8 KiB, whose page is the erase sector. The other two give the top 64 KiB four pages
+/// of 16 KiB \[C:fw\]; which record serves the fitted part is not read, and the 8 KiB one is the marking's family's
+/// \[S\]. The rest is modelled uniform, and the bank is [`GEOM_32M_TOP_BOOT`]'s.
+pub static GEOM_32M_4341575: NorGeometry = NorGeometry {
+    title: "32 Mbit x16 boot-block NOR (4341575)",
+    regions: Fact::s(
+        &[
+            NorRegion {
+                first_off: 0x00_0000,
+                sector_bytes: 0x1_0000,
+                count: 63,
+            },
+            NorRegion {
+                first_off: 0x3F_0000,
+                sector_bytes: 0x2000,
+                count: 8,
+            },
+        ],
+        ape_cmt_builds!(
+            "(the permanent memory's device record 4: five 64 KiB pages from 0x013A0000, eight 8 KiB pages from \
+             0x013F0000 [C:fw]; records 3 and 5 give that 64 KiB four pages of 16 KiB)"
+        ),
+    ),
+    total_bytes: Fact::c(0x0040_0000, CMT_ROW),
+    bank_bytes: Fact::s(
+        0x0008_0000,
+        "survey:boards (the 32 Mbit muxed-burst part's of another board, taken for this one)",
+    ),
+};
+
+/// The NOR die of [`NOR_4341575`]: AMD's by the marking on a photographed board, and by the modem software's part
+/// table, which lists four 32 Mbit parts of its maker beside four of ST's.
+///
+/// Its triple is 0001/2A7E/0111 \[S\]: with any of the maker's four rows the modem software starts, enters its main
+/// program and begins its power-up self-tests \[C:run\]. A unit's id read would settle it. No data sheet is read, so
+/// its times are the 32 Mbit parts' stand-in ([`TIMING_1V8_BURST_32M`]) \[S\].
+pub static NOR_32M_4341575: NorDie = NorDie {
+    title: "32 Mbit 54 MHz burst NOR die (2M x 16)",
+    jedec: Fact::Candidates {
+        values: &[
+            (
+                JedecId {
+                    mfr: 0x0001,
+                    dev: 0x2A7E,
+                    ext: 0x0111,
+                },
+                Ev::s(ape_cmt_builds!("(a row of 05.22's part table, 0x01246178; chosen)")),
+            ),
+            (
+                JedecId {
+                    mfr: 0x0001,
+                    dev: 0x2A7E,
+                    ext: 0x011E,
+                },
+                Ev::s(ape_cmt_builds!("(a row of 05.22's part table, 0x01246190)")),
+            ),
+            (
+                JedecId {
+                    mfr: 0x0001,
+                    dev: 0x247E,
+                    ext: 0x0020,
+                },
+                Ev::s(ape_cmt_builds!("(a row of 05.22's part table, 0x01246160)")),
+            ),
+            (
+                JedecId {
+                    mfr: 0x0001,
+                    dev: 0x257E,
+                    ext: 0x0040,
+                },
+                Ev::s(ape_cmt_builds!("(a row of 05.22's part table, 0x01246208)")),
+            ),
+        ],
+        chosen: 0,
+    },
+    geometry: &GEOM_32M_4341575,
+    timing: &TIMING_1V8_BURST_32M,
+};
+
+/// Flash 4341575, the NOR of a two-node board's modem, laid from the modem's image.
+pub static NOR_4341575: MemPackage = MemPackage {
+    nokia_code: Fact::c(4_341_575, CMT_ROW),
+    desc: Fact::c("FLASH NMP DCT4 32MBIT 54MHZ PBFREE, 2Mx16", CMT_ROW),
+    vendor_die: Fact::Unknown("the parts list names no vendor part"),
+    nor: Some(&NOR_32M_4341575),
+    ram: None,
+};
+
 /// The TIKU EDGE firmware's flash-part table, which `ngfxe-part-mem`'s test replays.
 const TIKU_TABLE: &str = "ngfxe:src/emulator/libs/hardware/ngfxe-part-mem/tests/support/tiku.rs (05.50's \
                           flash-part table at 0x75247C and its identification routine, read in the image) [C:fw]";

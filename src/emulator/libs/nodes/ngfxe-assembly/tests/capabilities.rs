@@ -119,6 +119,38 @@ fn the_wd2_family_s_row_is_its_node_crate_s_tables() {
     assert_eq!(c.max_nodes, 1, "the machine builds one node");
 }
 
+/// The `upp-omap1` family's row is what `ngfxe-node-upp`'s tables have of its modem, in a machine of two nodes: the
+/// modem is a UPP node like any other, and nothing models the node beside it.
+#[cfg(feature = "upp-omap1")]
+#[test]
+fn the_upp_omap1_family_s_row_is_its_modem_s_part_of_its_node_crate_s_tables() {
+    let c: &Capabilities = &family("upp-omap1").capabilities;
+    assert_eq!(c.socs, [upp::LINE], "the lines");
+    for s in c.silicon {
+        assert!(upp::REVISIONS.contains(s), "{s}: a die with a revision row");
+    }
+    assert_eq!(c.cores, upp::CORES, "the cores");
+    assert_eq!(c.megacells, upp::MEGACELLS, "the megacells");
+    assert_eq!(c.dsps, upp::DSPS, "the DSP cores");
+    assert!(c.stand_ins.is_empty(), "no stand-in's layouts list its program");
+    assert_eq!(c.companions, upp::COMPANIONS, "the companion lineages");
+    assert_eq!(
+        c.battery_charge,
+        upp::BATTERY_CHARGE,
+        "the lines whose battery starts at a given charge"
+    );
+    for k in c.models {
+        assert!(
+            upp::model_keys().contains(&k.0),
+            "{}: a part model the builder answers",
+            k.0
+        );
+    }
+    let bands = set(upp::bands());
+    assert!(c.bands.iter().all(|b| bands.contains(b)), "the bands");
+    assert_eq!(c.max_nodes, 2, "the joined machine, one node of it absent");
+}
+
 /// This build's dispatch builds exactly the lines the enabled families declare.
 #[test]
 fn the_dispatch_builds_the_lines_the_enabled_families_declare() {
@@ -151,7 +183,9 @@ fn every_registered_board_names_only_what_its_family_declares() {
         let c = &f.capabilities;
         for p in f.products {
             for b in p.boards {
-                for n in b.nodes {
+                // a node the pairings declare absent needs nothing of the family
+                let absent = ngfxe_catalogue::dsp::absent_on(&CATALOGUE, b);
+                for n in b.nodes.iter().filter(|n| !absent.contains(&n.id)) {
                     let s = n.silicon;
                     assert!(c.socs.contains(&s.soc), "{}: {:?}", b.id, s.soc);
                     assert!(c.silicon.contains(&s.id), "{}: {}", b.id, s.id);
@@ -166,7 +200,8 @@ fn every_registered_board_names_only_what_its_family_declares() {
                         assert!(c.models.contains(&key), "{}: {}", b.id, key.0);
                     }
                 }
-                assert_eq!(CATALOGUE.modelled(b), Ok(()), "{}", b.id);
+                let without: Vec<String> = absent.iter().map(ToString::to_string).collect();
+                assert_eq!(CATALOGUE.modelled_with(b, &without), Ok(()), "{}", b.id);
             }
             for pairing in p.pairings {
                 if let Some(rule) = pairing.package {

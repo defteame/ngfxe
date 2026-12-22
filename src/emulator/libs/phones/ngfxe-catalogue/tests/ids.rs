@@ -45,12 +45,13 @@ pub(crate) struct CatalogFolderBuilds {
     pub(crate) builds: &'static [CatalogFolderBuild],
 }
 
-/// The products of a family this build does not register: the `tiku` and `wd2` families' where their features are off
-/// (each holds the registered products' rules all the same).
+/// The products of a family this build does not register: the `tiku`, `wd2` and `upp-omap1` families' where their
+/// features are off (each holds the registered products' rules all the same).
 fn unregistered_families() -> impl Iterator<Item = &'static Product> {
     ngfxe_products_tiku::PRODUCTS
         .iter()
         .chain(ngfxe_products_wd2::PRODUCTS)
+        .chain(ngfxe_products_upp_omap1::PRODUCTS)
         .copied()
         .filter(|p| !CATALOGUE.products().any(|r| std::ptr::eq(r, *p)))
 }

@@ -25,6 +25,9 @@ ngfxe-products-tiku = { workspace = true, optional = true }
 # the wd2 family (feature `wd2`), in bring-up, off by default
 ngfxe-products-wd2 = { workspace = true, optional = true }
 
+# the upp-omap1 family (feature `upp-omap1`), in bring-up, off by default
+ngfxe-products-upp-omap1 = { workspace = true, optional = true }
+
 [dev-dependencies]
 ngfxe-parts = { workspace = true }
 # the support table's generator pair (tests/support_table.rs)
@@ -42,6 +45,9 @@ ngfxe-products-tiku = { workspace = true }
 # the wd2 family's products in any build (the crate, not the feature): at the readers, the fact walk, the id and catalog
 # tests
 ngfxe-products-wd2 = { workspace = true }
+# the upp-omap1 family's products in any build (the crate, not the feature): at the readers, the fact walk, the id and
+# catalog tests
+ngfxe-products-upp-omap1 = { workspace = true }
 
 [features]
 default = ["upp"]
@@ -53,5 +59,8 @@ tiku = ["dep:ngfxe-products-tiku"]
 # The `wd2` family: selects ngfxe-products-wd2, never behaviour. In bring-up: `ngfxe-node-wd2` runs the 7610's firmware
 # as far as S60's start; no default bundle turns it on.
 wd2 = ["dep:ngfxe-products-wd2"]
+# The `upp-omap1` family: selects ngfxe-products-upp-omap1, never behaviour. In bring-up: the 9500's modem starts, its
+# application engine declared absent; no default bundle turns it on.
+upp-omap1 = ["dep:ngfxe-products-upp-omap1"]
 # The image tools need the pins of dev's families too. This does not register them in CATALOGUE.
 hosted-images = ["upp", "dep:ngfxe-products-tiku", "dep:ngfxe-products-wd2"]

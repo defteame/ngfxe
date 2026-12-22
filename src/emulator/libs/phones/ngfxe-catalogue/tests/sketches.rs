@@ -9,19 +9,20 @@
 //! **The sketches at the catalogue's readers**: each sketch board, keyed by its designator's slug (`nhl10-8214`,
 //! `nhm5`, `nse1-up8r` …), through the face a skin is fitted to ([`board_face`]), its `--board list` lines
 //! ([`Catalogue::board_list`]) and the support table's row ([`table_of`]), each pinned. The readers read roles: the
-//! face is its UI node's, refused since no sketch has a key set and the 9500's application engine records no view of
-//! its panel; the list's memory line says what each node's roles hold, an unknown fact in words; the support row is
-//! left out, with the reason. The sketches' family is never registered.
+//! face is its UI node's, refused since no sketch has a key set and the N70's application engine records no view of its
+//! panel; the list's memory line says what each node's roles hold, an unknown fact in words; the support row is left
+//! out, with the reason. The sketches' family is never registered.
 
 #![cfg(feature = "upp")] // the families' crates the refusals name are the upp bundle's
 
+use ngfxe_catalogue::dsp::absent_nodes;
 use ngfxe_catalogue::face::board_face;
 use ngfxe_catalogue::ids::slug;
 use ngfxe_catalogue::support::table_of;
 use ngfxe_catalogue::{CATALOGUE, Catalogue, FirmwareIdentity, RefusalKind, modelled};
 use ngfxe_desc::{Board, Capabilities, Family, FamilyStatus, Node, Product};
 use ngfxe_products_sketches as sketches;
-use ngfxe_products_sketches::products::{nhl10, nhm5, nse1, ra2, rm84, rm86, rm356};
+use ngfxe_products_sketches::products::{nhl10, nhm5, nse1, rm84, rm86, rm356};
 use ngfxe_products_upp::products::rh20::RH20_0901;
 
 #[path = "support/phone.rs"]
@@ -39,15 +40,27 @@ static WITH_SKETCHES: Catalogue = Catalogue {
         &ngfxe_products_tiku::FAMILY,
         #[cfg(feature = "wd2")]
         &ngfxe_products_wd2::FAMILY,
+        #[cfg(feature = "upp-omap1")]
+        &ngfxe_products_upp_omap1::FAMILY,
         &sketches::FAMILY,
     ],
 };
 
-/// Every board of a catalogue modelled by its families' capabilities; the boards seen.
+/// The nodes of board `id` that the catalogue's pairings declare absent.
+fn absent(catalogue: &Catalogue, id: &str) -> Vec<String> {
+    absent_nodes(catalogue)
+        .into_iter()
+        .filter(|(b, _)| *b == id)
+        .map(|(_, node)| String::from(node))
+        .collect()
+}
+
+/// Every board of a catalogue modelled by its families' capabilities, without the nodes its pairings declare absent; the
+/// boards seen.
 fn every_board_is_modelled(catalogue: &Catalogue) -> Vec<&'static str> {
     let mut seen = Vec::new();
     for b in catalogue.boards() {
-        assert_eq!(catalogue.modelled(b), Ok(()), "{}", b.id);
+        assert_eq!(catalogue.modelled_with(b, &absent(catalogue, b.id)), Ok(()), "{}", b.id);
         seen.push(b.id);
     }
     seen
@@ -66,7 +79,7 @@ fn every_reference_board_is_modelled() {
 
 #[test]
 fn every_sketch_board_is_refused_with_its_reason() {
-    let expected: [(&Board, &str); 8] = [
+    let expected: [(&Board, &str); 7] = [
         // with the wd2 family on, its node crate models the line, and the die is refused for its revision
         (
             &nhl10::NHL10_8214,
@@ -94,13 +107,6 @@ fn every_sketch_board_is_refused_with_its_reason() {
             &nse1::NSE1_UP8P,
             "board nse1-up8p (Nokia 5110 (NSE-1), module UP8P: MAD2 rom4 (a sketch)) cannot run in this build: its \
              node 'mad' is MAD silicon (mad2-rom4-v14), and no node crate models that SoC line",
-        ),
-        // the modem node fits the 173-ball UPP8M, a die the UPP node crate has a revision row for, so the application
-        // engine is judged: refused for its SoC line
-        (
-            &ra2::RA2,
-            "board ra2 (Nokia 9500 Communicator (RA-2), before HWID 6004 (a sketch)) cannot run in this build: its \
-             node 'ape' is OMAP1 silicon (omap1510-helen1-v1), and no node crate models that SoC line",
         ),
         // the BB5 sketches: refused for their SoC line first (the N70 for its modem node), before its application
         // engine's HELEN3, its two-node shape or its cores are judged
@@ -167,7 +173,7 @@ fn the_resolver_refuses_every_sketch_board() {
         product_type: None,
         key: None,
     };
-    let e = WITH_SKETCHES.resolve(&rh20, Some("ra2")).expect_err("ra2");
+    let e = WITH_SKETCHES.resolve(&rh20, Some("rm84")).expect_err("rm84");
     assert_eq!(e.kind, RefusalKind::Illegal);
     // and it still resolves to its own board, the sketches beside it changing nothing
     let r = WITH_SKETCHES.resolve(&rh20, None).expect("RH-20 on its default board");
@@ -176,11 +182,15 @@ fn the_resolver_refuses_every_sketch_board() {
 
 #[test]
 fn a_board_of_two_nodes_that_could_each_run_is_refused() {
+    static UPP_ALONE: Catalogue = Catalogue {
+        families: &[&ngfxe_products_upp::FAMILY],
+    };
     let node = RH20_0901.nodes[0];
     let nodes: &'static [&'static Node] = Box::leak(Box::new([node, node]));
     let two = Board { nodes, ..RH20_0901 };
+    // the family's own judge: a build with a family of two-node boards on counts two
     assert_eq!(
-        modelled(&two),
+        UPP_ALONE.modelled(&two),
         Err(String::from(
             "board rh20-0901 (Nokia 6220 (RH-20), HWID 0901) cannot run in this build: it has 2 nodes (upp, upp), and \
              this build runs at most one"
@@ -204,10 +214,10 @@ struct AtTheReaders {
 }
 
 /// Every sketch board at the readers, in the sketches' order (faces and memory lines read by role; a family that
-/// starts moves its rows to its own tests, as the 6230's to `tests/tiku.rs`). The DCT-3 boards show their display (the
-/// MAD's display point gives its role a view), so their face lacks only a key set; their memory lines name the serial
-/// EEPROM where it is a part.
-const AT_THE_READERS: [AtTheReaders; 8] = [
+/// starts moves its rows to its own tests, as the 6230's to `tests/tiku.rs` and the 9500's to `tests/upp_omap1.rs`).
+/// The DCT-3 boards show their display (the MAD's display point gives its role a view), so their face lacks only a key
+/// set; their memory lines name the serial EEPROM where it is a part.
+const AT_THE_READERS: [AtTheReaders; 7] = [
     AtTheReaders {
         board: "nhl10-8214",
         face: "no face: board nhl10-8214's UI node 'wd2' fits no display and no keypad",
@@ -265,21 +275,6 @@ const AT_THE_READERS: [AtTheReaders; 8] = [
         support: "no row: the table lists a model only with a revision that runs, and board nse1-up8p (Nokia 5110 \
                   (NSE-1), module UP8P: MAD2 rom4 (a sketch)) cannot run in this build: its node 'mad' is MAD \
                   silicon (mad2-rom4-v14), and no node crate models that SoC line",
-    },
-    // the face reads the node the person faces, the application engine; the list names each node's memory, and the
-    // modem's die and companion on the silicon line
-    AtTheReaders {
-        board: "ra2",
-        face: "no face: board ra2's UI node 'ape' shows I013 with no view recorded, and fits no keypad",
-        list: concat!(
-            "  ra2        Nokia 9500 Communicator (RA-2), before HWID 6004 (a sketch)\n",
-            "             silicon upp8m-v3.5-pbga173, companion uemk-edge-lf\n",
-            "             memory: cmt: NOR 4 MiB answering an id not read; ape: DiskOnChip G3 128 MiB, SDRAM 65536 KiB\n",
-            "             legal for: no registered product\n",
-        ),
-        support: "no row: the table lists a model only with a revision that runs, and board ra2 (Nokia 9500 \
-                  Communicator (RA-2), before HWID 6004 (a sketch)) cannot run in this build: its node 'ape' is \
-                  OMAP1 silicon (omap1510-helen1-v1), and no node crate models that SoC line",
     },
     // the BB5 sketches: the 5800's display is behind a buffer on ViSSI, with no position read; the N70's face is its
     // application engine's, its list each node's memory, the NAND after the RAM
@@ -423,15 +418,16 @@ fn the_dct3_sketches_lay_their_flash_at_its_base() {
     }
 }
 
-/// Every board of a catalogue has the readers' output: a face, four lines of `--board list`, a support row, but for a
-/// family being brought up, which is offered nowhere. Returns the boards seen.
+/// Every board of a catalogue has the readers' output: a face, but where its UI node is declared absent; four lines of
+/// `--board list`; a support row, but for a family being brought up, which is offered nowhere. Returns the boards seen.
 fn the_readers_words(catalogue: &Catalogue) -> Vec<&'static str> {
     let list = catalogue.board_list();
     let mut seen = Vec::new();
     for f in catalogue.families {
         for b in f.products.iter().flat_map(|p| p.boards.iter().copied()) {
             let face = board_face(catalogue, b);
-            assert!(face.is_ok(), "{}: a registered board has a face", b.id);
+            let faced = !absent(catalogue, b.id).iter().any(|n| n == b.ui_node.id);
+            assert_eq!(face.is_ok(), faced, "{}: a registered board has a face", b.id);
             assert_eq!(list_lines(&list, b.id).map(|l| l.lines().count()), Some(4), "{}", b.id);
             let row = support_today(catalogue, b).map_err(|_| ());
             assert_eq!(

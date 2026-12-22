@@ -15,6 +15,8 @@ const INDEXES: &[&[&ContentCaps]] = &[
     ngfxe_products_tiku::content::CAPS,
     #[cfg(feature = "wd2")]
     ngfxe_products_wd2::content::CAPS,
+    #[cfg(feature = "upp-omap1")]
+    ngfxe_products_upp_omap1::content::CAPS,
 ];
 
 /// Every registered build's caps, in the catalogue's order.

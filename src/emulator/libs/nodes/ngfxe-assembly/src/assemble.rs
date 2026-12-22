@@ -24,7 +24,6 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use ngfxe_catalogue::FirmwareIdentity;
 use ngfxe_desc::{Board, ResolvedNode};
 use ngfxe_emu_core::build::{Accel, NodeBuildOptions, NodeRefusal};
 use ngfxe_emu_core::surface::PhoneIo;
@@ -467,24 +466,25 @@ fn nodes_on_board(
 
 /// A registered board's machine on blank media, nothing stepped (`boards_assemble`, the idea of MAME's `-validate`).
 /// The node gets its crate's default knobs and all-`0xFF` media; its CPU starts where its die's boot contract enters (on
-/// a blank NOR, the reset branch's address).
+/// a blank NOR, the reset branch's address). A node its phone's pairing declares absent holds its place.
 ///
 /// # Errors
 ///
 /// [`AssemblyError`]: the catalogue refused the board, no node crate builds its line, a fact is unknown, or the node (a
 /// model key with no model, a refused SoC block, an unknown part) or the surface refused.
 pub fn blank_machine(board: &str) -> Result<(Machine<AnyNode>, BoardSurface), AssemblyError> {
-    let r = ngfxe_catalogue::resolve(&FirmwareIdentity::default(), Some(board)).map_err(|refusal| {
-        AssemblyError::Resolve {
+    let r = ngfxe_catalogue::CATALOGUE
+        .resolve_board(board)
+        .map_err(|refusal| AssemblyError::Resolve {
             name: String::from(board),
             refusal,
-        }
-    })?;
+        })?;
+    let absent = r.pairing.map_or(&[][..], |p| p.absent);
     let rn = ResolvedNode {
         board: r.board,
         node: r.node,
     };
-    let beside = crate::joined::beside(r.board, r.node, &[])?;
+    let beside = crate::joined::beside(r.board, r.node, absent)?;
     let (knobs, media, flash_base) = crate::build::blank(&rn)?;
     let built = crate::build::node(
         &rn,

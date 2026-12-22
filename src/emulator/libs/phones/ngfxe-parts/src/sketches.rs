@@ -13,7 +13,6 @@ use ngfxe_desc::{Fact, NorTiming};
 pub mod mad;
 pub mod omap1;
 pub mod rap;
-pub mod upp;
 pub mod wd2;
 
 /// The program and erase times of a NOR die whose datasheet nobody has read, shared by every sketch NOR. The model

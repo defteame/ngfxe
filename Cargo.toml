@@ -137,6 +137,7 @@ ngfxe-products-upp = { path = "src/emulator/libs/phones/ngfxe-products-upp" }
 ngfxe-products-sketches = { path = "src/emulator/libs/phones/ngfxe-products-sketches" }
 ngfxe-products-tiku = { path = "src/emulator/libs/phones/ngfxe-products-tiku" }
 ngfxe-products-wd2 = { path = "src/emulator/libs/phones/ngfxe-products-wd2" }
+ngfxe-products-upp-omap1 = { path = "src/emulator/libs/phones/ngfxe-products-upp-omap1" }
 # no family by default: each dependent names the families it reads (the assembly's family features turn them on)
 ngfxe-catalogue = { path = "src/emulator/libs/phones/ngfxe-catalogue", default-features = false }
 ngfxe-content = { path = "src/emulator/libs/app/ngfxe-content" }

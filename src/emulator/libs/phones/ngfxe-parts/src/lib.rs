@@ -57,6 +57,22 @@ macro_rules! wd2_rohs {
     };
 }
 
+/// Cites ngfxe's reading of the first two-node DCT-4 Communicator's builds (a `survey:` id of the catalog's sources):
+/// `$rest` names the part read.
+macro_rules! ape_cmt_builds {
+    ($rest:literal) => {
+        concat!("survey:9500 ", $rest) // not-a-model-name: the source's id
+    };
+}
+
+/// Cites a chapter of the same product type's level 3/4 service manual (issue 1): `$nn` its number, `$rest` its name
+/// and the page (`ape_cmt_manual!("02", "parts p. 28")`).
+macro_rules! ape_cmt_manual {
+    ($nn:literal, $rest:literal) => {
+        concat!("doc:ra2/Iss1/", $nn, "-ra2-", $rest) // not-a-model-name: the document set's id
+    };
+}
+
 pub mod audio;
 pub mod camera;
 pub mod combo;
@@ -64,6 +80,7 @@ pub mod fm;
 pub mod ir;
 pub mod nand;
 pub mod nor;
+pub mod omap1;
 pub mod panels;
 pub mod power;
 pub mod ram;

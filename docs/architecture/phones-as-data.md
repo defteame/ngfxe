@@ -33,6 +33,7 @@ something no enabled family models (`ngfxe_catalogue::modelled`).
 | `upp` | built, on by default: the DCT-4 phones on the UPP8M chip line |
 | `tiku` | built, in no default bundle but in both apps: the 6230 (`ngfxe-products-tiku`: three boards sharing one key set), run by `ngfxe-node-tiku` over the blocks of `ngfxe-ip-tiku` and `ngfxe-ip-wd2` and those it borrows from `ngfxe-ip-upp` and `ngfxe-ip-lead3` |
 | `wd2` | built, in no default bundle but in both apps: the 7610 and the 6600 (`ngfxe-products-wd2`: a board each), run by `ngfxe-node-wd2` over the blocks of `ngfxe-ip-wd2` and those it borrows from `ngfxe-ip-upp`, `ngfxe-ip-tiku` and `ngfxe-ip-lead3`, their software on both cores to S60's idle screen |
+| `upp-omap1` | built, in no default bundle, being brought up: the 9500 Communicator (`ngfxe-products-upp-omap1`: one board of two nodes), its modem run by `ngfxe-node-upp` in a [joined machine](machine.md#several-nodes); its application engine, an OMAP1510, has no node crate and is declared absent |
 | `rap` (BB5), `mad` (DCT-3) | not built: their boards exist only as [sketches](#the-sketches) |
 
 A new family adds crates: a node crate, a products crate and models for the chips the project lacks. It also adds one
@@ -170,6 +171,7 @@ measures. A rule there names its source.
 | Nokia 6230, RH-12 (`tiku`) | `rh12-0660`, `rh12-0700`, `rh12-0720` | eleven, MCU 03.14 to 05.50 (Bringup) | `dct4-tiku` | `rh-12/graphite` |
 | Nokia 6600, NHL-10 (`wd2`) | `nhl10-8414` | MCU 5.53.0 (Bringup) | `dct4-wd2` | `nhl-10/champagne` |
 | Nokia 7610, RH-51 (`wd2`) | `rh51-r1` | MCU 4.0421.4 (Bringup) | `dct4-wd2` | `rh-51/black-red` |
+| Nokia 9500 Communicator, RA-2 (`upp-omap1`) | `ra2-r1` | none yet | none yet | none yet |
 
 A phone can be held back from the apps until it is verified at real time: its product is listed in
 `ngfxe_catalogue::held`. The command line and the gate run it all the same.
@@ -183,9 +185,9 @@ folder: its identity and pairing, no board, no build. [Adding a phone](../guide/
 
 ### The sketches
 
-`ngfxe-products-sketches` holds seven sketches of families not built yet, or of a die no node crate has a revision
-row for: the 6600's earlier board (UPP_WD2 v3.2), the 9500 Communicator, the 3310, the 5110, the 5500, the N70 and the 5800. The 9500
-and the N70 each pair a modem node (`cmt`) with an OMAP1 application processor (`ape`).
+`ngfxe-products-sketches` holds six sketches of families not built yet, or of a die no node crate has a revision row
+for: the 6600's earlier board (UPP_WD2 v3.2), the 3310, the 5110, the 5500, the N70 and the 5800. The N70 pairs a modem
+node (`cmt`) with an OMAP1 application processor (`ape`).
 
 Written from the product catalog with the same types, the sketches prove the vocabulary can describe those boards.
 They are never registered. Only the catalogue's tests read them, and its `tests/sketches.rs` checks that every sketch

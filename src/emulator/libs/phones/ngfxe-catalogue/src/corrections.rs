@@ -183,7 +183,8 @@ mod tests {
     fn the_five_are_every_board_on_a_v3_die() {
         let mut on_v3: Vec<&str> = CATALOGUE
             .boards()
-            .filter(|b| b.nodes.iter().any(|n| n.silicon.id.starts_with("upp8m-v3")))
+            // a two-node phone's modem has the die too, and no snapshot from before the correction
+            .filter(|b| b.nodes.len() == 1 && b.nodes.iter().any(|n| n.silicon.id.starts_with("upp8m-v3")))
             .map(|b| b.id)
             .collect();
         on_v3.sort_unstable();

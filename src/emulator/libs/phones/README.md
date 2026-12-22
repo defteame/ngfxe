@@ -2,7 +2,7 @@
 
 # The phones as data
 
-Seven crates hold every board, silicon, companion and product fact of the emulator
+Eight crates hold every board, silicon, companion and product fact of the emulator
 ([phones as data](../../../../docs/architecture/phones-as-data.md)). To add a phone, a board or a part, see
 [adding a phone](../../../../docs/guide/adding-a-phone.md).
 
@@ -13,6 +13,7 @@ Seven crates hold every board, silicon, companion and product fact of the emulat
 | [`ngfxe-products-upp`](ngfxe-products-upp/) | the `upp` family's products: boards, builds and variants, legality, content caps | yes |
 | [`ngfxe-products-tiku`](ngfxe-products-tiku/) | the `tiku` family's products (the 6230), behind the catalogue's feature `tiku` | yes |
 | [`ngfxe-products-wd2`](ngfxe-products-wd2/) | the `wd2` family's products (the 7610), behind the catalogue's feature `wd2` | yes |
+| [`ngfxe-products-upp-omap1`](ngfxe-products-upp-omap1/) | the `upp-omap1` family's products (the 9500 Communicator), behind the catalogue's feature `upp-omap1` | yes |
 | [`ngfxe-products-sketches`](ngfxe-products-sketches/) | the sketches: boards of families no crate models, never registered | yes |
 | [`ngfxe-catalogue`](ngfxe-catalogue/) | the catalogue of the enabled families, the only way to their products, and the resolver | yes |
 

@@ -7,9 +7,9 @@ descriptor vocabulary can say them, and never registered. Layer `products`, `no_
 it, and `ngfxe-catalogue`'s `tests/sketches.rs` refuses every sketch board, so no build resolves, lists, lays or runs
 one ([designed before built](../../../../../docs/decisions.md#designed-not-built)).
 
-One product module each under `src/products/`: the 6600 (WD2), two DCT-3 phones, the 9500 Communicator and three BB5
-phones. Each module's documentation says what its sketch needed of the vocabulary and what stays unknown. What nobody
-has read is `Fact::Unknown` with the reason, never an invented value, and no sketch writes a security fact.
+One product module each under `src/products/`: the 6600 (WD2), two DCT-3 phones and three BB5 phones. Each module's
+documentation says what its sketch needed of the vocabulary and what stays unknown. What nobody has read is
+`Fact::Unknown` with the reason, never an invented value, and no sketch writes a security fact.
 
 Their parts are `ngfxe-parts`' (its feature `sketches`) and their types `ngfxe-desc`'s. When a family is built, its
 sketch becomes the first product of its `ngfxe-products-<family>` crate. `PRODUCTS` and the `products` module list

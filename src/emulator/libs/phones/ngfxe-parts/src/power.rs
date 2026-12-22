@@ -95,3 +95,10 @@ pub static BL5C_900MAH: BatteryPack = BatteryPack {
     capacity_mah: Fact::c(900, "survey:boards (the board's service manual p. 18, 182)"),
     r_int_mohm: R_INT_150,
 };
+
+/// BP-5L Li-polymer pack, 1300 mAh.
+pub static BP5L_1300MAH: BatteryPack = BatteryPack {
+    name: "BP-5L",
+    capacity_mah: Fact::c(1300, ape_cmt_manual!("06", "BB p. 29-30, and 01, general, p. 6")),
+    r_int_mohm: R_INT_150,
+};

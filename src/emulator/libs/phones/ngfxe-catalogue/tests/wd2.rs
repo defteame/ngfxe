@@ -158,8 +158,8 @@ fn the_launch_build_s_core_names_its_build_and_recipe() {
     );
 }
 
-/// With feature `wd2` on, the build's own catalogue holds the family last and resolves its board; with it off, the
-/// build registers none of it and knows no such board.
+/// With feature `wd2` on, the build's own catalogue holds the family after `upp` and `tiku` and resolves its board;
+/// with it off, the build registers none of it and knows no such board.
 #[test]
 fn the_feature_registers_the_family() {
     let held = CATALOGUE
@@ -171,7 +171,8 @@ fn the_feature_registers_the_family() {
     let r = CATALOGUE.resolve(&FirmwareIdentity::default(), Some(rh51::RH51_R1.id));
     if cfg!(feature = "wd2") {
         assert!(r.is_ok());
-        assert_eq!(CATALOGUE.families.last().map(|f| f.name), Some("wd2"));
+        let before = CATALOGUE.families.iter().map(|f| f.name).take_while(|n| *n != "wd2");
+        assert!(before.clone().all(|n| matches!(n, "upp" | "tiku")) && before.count() >= 1);
     } else {
         let e = r.expect_err("no such board");
         assert_eq!(e.kind, RefusalKind::NoSuchBoard, "{}", e.why);

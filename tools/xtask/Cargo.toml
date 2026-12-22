@@ -27,6 +27,9 @@ tiku = ["ngfxe-catalogue/tiku"]
 # The `wd2` family, being brought up -- in no default bundle, as `tiku`: `cargo run -p xtask --features wd2 --
 # new-product RH-51 --pin`.
 wd2 = ["ngfxe-catalogue/wd2"]
+# The `upp-omap1` family, being brought up -- in no default bundle, as `tiku`: `cargo run -p xtask --features upp-omap1
+# -- new-product RA-2 --pin`.
+upp-omap1 = ["ngfxe-catalogue/upp-omap1"]
 
 [dependencies]
 anyhow = { workspace = true }

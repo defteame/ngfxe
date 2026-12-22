@@ -142,7 +142,7 @@ fn the_reference_boards_carry_no_digest_in_their_configuration_id() {
         let id = machine_config_id(b);
         assert_eq!(id.contains('#'), !is_reference(b.id), "{id}");
         // a machine resolved against the enabled families reads the same pin
-        let r = ngfxe_catalogue::resolve(&FirmwareIdentity::default(), Some(b.id)).expect("--board");
+        let r = CATALOGUE.resolve_board(b.id).expect("--board");
         assert_eq!(r.machine_config_id(), id, "{}", b.id);
     }
 }
@@ -609,12 +609,14 @@ fn a_value_changed_moves_the_digest() {
             ),
             _ => panic!("{}: a die of a line that builds", b.id),
         };
-        let with_node = |n: Node| {
-            let n = leak(n);
+        // the step node changed, the board's others kept
+        let with_node = |changed: Node| {
+            let changed: &'static Node = leak(changed);
+            let kept = |x: &'static Node| if std::ptr::eq(x, n) { changed } else { x };
             Board {
-                nodes: leak_all(vec![n]),
-                step_node: n,
-                ui_node: n,
+                nodes: leak_all(b.nodes.iter().map(|x| kept(x)).collect()),
+                step_node: changed,
+                ui_node: kept(b.ui_node),
                 ..*b
             }
         };

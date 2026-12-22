@@ -1,0 +1,162 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! OMAP1 parts: the application engine of the DCT-4 Communicators, HELEN1 (an OMAP1510), with its DiskOnChip, SDRAM and
+//! two panels.
+//!
+//! Read on one Communicator's parts list (the matrix row whose main ASIC is 4371105, its "PDA" side) and the family
+//! survey. No model answers for any of them yet: a board that fits them runs with the node absent.
+
+use ngfxe_desc::soc::omap1::Omap1RevFacts;
+use ngfxe_desc::{
+    CellSize, CoreFacts, CoreIds, CoreKind, DspBody, DspFacts, DspKind, DspProgramHome, DspRole, Endian, Ev, Fact,
+    MemPackage, NandKind, NandPart, PanelPart, RamDie, RamKind, SiliconRev, SocFacts, SocKind,
+};
+
+/// The matrix row the facts below are read from.
+const ROW: &str = "survey:boards (the matrix row whose main ASIC is 4371105: the \
+                   parts list pp.6-7, 27-32, the PDA side)";
+
+/// Why the DSP's interface and clock are not recorded (`DspFacts`).
+const UNREAD_DSP: &str = "no image of the APE's DSP side is read (prior:work)";
+
+/// Why nothing of the DSP's megacell is recorded.
+const UNREAD_MEGACELL: Ev = Ev::u(
+    "no image of the APE's DSP side is read (prior:work), and its megacell is TI's own, not the Lead3 megacell of \
+     Nokia's DCT-4 dies: its facts come with its family (design:architecture, design:cores (C55x PH3)). TI's OMAP5910, \
+     a sibling part, shows its DSP's peripherals to the ARM at twice their word offsets (survey:dsp, SPRS197D §3.3.4) \
+     -- a sibling part's map, not read for this die",
+);
+
+/// HELEN V1, an OMAP1510: an ARM925T and a LEAD3 ph3.
+pub static HELEN1_OMAP1510: SiliconRev = SiliconRev {
+    id: "omap1510-helen1-v1",
+    title: "HELEN V1 OMAP1510 (4371703)",
+    soc: SocKind::Omap1,
+    marking: Fact::Candidates {
+        values: &[
+            ("HELEN V1 OMAP1510GZZG2R", Ev::c(ROW)),
+            (
+                "HELEN1_V1 OMAP1510J",
+                Ev::c("prior:work (another Communicator's parts list, the same code 4371703)"),
+            ),
+        ],
+        chosen: 0,
+    },
+    nokia_code: Fact::c(4_371_703, ROW),
+    process: Fact::Unknown("the parts lists print no process"),
+    package: Fact::Candidates {
+        values: &[
+            ("289U*BGA", Ev::c(ROW)),
+            ("PBGA289", Ev::c("prior:work (another Communicator's parts list)")),
+        ],
+        chosen: 0,
+    },
+    cores: &[CoreFacts {
+        kind: Fact::c(
+            CoreKind::Ti925t,
+            "prior:work: 'ARM925T + LEAD3 ph3' (a Communicator's baseband chapter p.8); the APE images are \
+             little-endian (prior:work)",
+        ),
+        endian: Fact::c(Endian::Le, "prior:work: the APE images are little-endian"),
+        ids: CoreIds::Cp15 {
+            midr: Fact::Unknown("nothing reads the APE's MIDR yet; TI's public OMAP5910 manuals are not read here"),
+            ctr: Fact::Unknown("nothing reads the APE's CTR yet"),
+        },
+    }],
+    dsps: &[DspFacts {
+        id: "dsp",
+        kind: Fact::c(
+            DspKind::Lead3Ph3,
+            "prior:work: 'ARM925T + LEAD3 ph3' (a Communicator's baseband chapter p.8)",
+        ),
+        revision: Fact::Unknown("'ph3' as a C55x core revision is [S] (prior:work)"),
+        role: Fact::d(
+            DspRole::Application,
+            "prior:work: the application engine's DSP -- the cellular engine is the board's other node, a \
+             UPP8M with a Lead3 of its own, and no block of the radio is on this die [D]",
+        ),
+        interface: Fact::Unknown(UNREAD_DSP),
+        accelerators: Fact::Unknown(
+            "TI's OMAP5910, a sibling part, carries the C55x's DCT/IDCT, motion-estimation and pixel-interpolation \
+             accelerators (survey:dsp: a sibling part's facts are not this die's); not read for this die",
+        ),
+        program: Fact::s(
+            DspProgramHome::HostLoaded,
+            "design:architecture: the OMAP's media codecs are loaded at run time by the application OS [S]; no image \
+             of the APE's DSP side is read (prior:work)",
+        ),
+        rom: Fact::Unknown(
+            "TI's OMAP5910, a sibling part, gives its C55x a 32 KB ROM; this die's DSP side is not described \
+             (prior:work)",
+        ),
+        pll: Fact::Unknown(UNREAD_DSP),
+        body: DspBody::Unread(UNREAD_MEGACELL),
+    }],
+    facts: SocFacts::Omap1(Omap1RevFacts {
+        boot_rom_bytes: Fact::Unknown("the OMAP1510's boot ROM is not described (prior:work)"),
+    }),
+};
+
+/// The DiskOnChip, "a boot device and mass memory" on EMIFS.
+pub static MDOC_4347077: NandPart = NandPart {
+    title: "MDOC 1GB 2.7-3.6V PBFREE TFBGA115",
+    nokia_code: Fact::c(4_347_077, ROW),
+    kind: Fact::c(
+        NandKind::DiskOnChipG3,
+        "prior:work: an M-Systems/Toshiba DiskOnChip G3, loaded by OMAP1510_TOSHIBAMDOCG3_7.adl",
+    ),
+    bytes: Fact::Candidates {
+        values: &[
+            (
+                0x0800_0000,
+                Ev::d("the part's '1GB' read as 1 Gbit; prior:work gives 128 MB for the family"),
+            ),
+            (0x0400_0000, Ev::d("prior:work's '(64M×8)' read as 64M × 8 bits")),
+            (0x4000_0000, Ev::s("the part's '1GB' read as bytes (prior:work)")),
+        ],
+        chosen: 0,
+    },
+    model: Fact::Unknown("no DiskOnChip model exists yet"),
+};
+
+/// The APE's SDRAM die: 32M × 16 on EMIFF.
+pub static SDRAM_512M: RamDie = RamDie {
+    title: "512 Mbit SDRAM die (32M x 16)",
+    bytes: Fact::c(0x0400_0000, ROW),
+    kind: Fact::c(RamKind::Sdram, ROW),
+};
+
+/// SDRAM package 4347183, the APE's.
+pub static SDRAM_4347183: MemPackage = MemPackage {
+    nokia_code: Fact::c(4_347_183, ROW),
+    desc: Fact::c("SDRAM 32MX16 1.8/1.8V FBGA54 PBFREE", ROW),
+    vendor_die: Fact::Unknown("the parts list names no vendor part"),
+    nor: None,
+    ram: Some(&SDRAM_512M),
+};
+
+/// The PDA display module: a 640 × 200 panel on the OMAP's LCD controller. Its frame is system memory, so it has no
+/// controller RAM, and [`PanelPart`] has no field for the glass's size: the 640 × 200 is only in its title.
+pub static PDA_LCD_4850839: PanelPart = PanelPart {
+    id: "pda-lcd-4850839",
+    title: "PDA LCD MODULE 4850839 (640 x 200)",
+    model: Fact::Unknown("no model of the OMAP LCD controller's panels exists yet"),
+    ram: Fact::Unknown("a panel on a parallel LCD controller keeps no frame of its own: the frame is system memory"),
+    glass: None,
+};
+
+/// The cover display module: a 128 × 128 panel with a "DCT4 compatible" controller (132 × 132 cells of 16-bit RAM, a
+/// 9-bit serial interface). The application engine writes it on its uWire through one-way level shifters, though
+/// Nokia's documents call it the "CMT display".
+pub static CMT_LCD_4850827: PanelPart = PanelPart {
+    id: "cmt-lcd-4850827",
+    title: "CMT LCD MODULE 4850827 (128 x 128)",
+    model: Fact::Unknown("which controller the module carries is not read: 'DCT4 compatible' names none"),
+    ram: Fact::c(
+        CellSize { w: 132, h: 132 },
+        "the product catalog, the dct4/ folder whose main ASICs are UPP8M v3.5 LF (4371105) and HELEN V1 \
+         OMAP1510 (4371703): parts.display, 'a DCT4 compatible controller with 132x132x16-bit RAM and a 9-bit serial \
+         interface' (the baseband chapter pp. 14-16, 38-43)",
+    ),
+    glass: None,
+};

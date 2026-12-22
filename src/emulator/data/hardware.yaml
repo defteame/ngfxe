@@ -9,7 +9,7 @@ families:
   - id: "upp"
     generation: "dct4"
     status: "modelled"
-    model: "ngfxe-node-upp, ngfxe-ip-upp, ngfxe-products-upp (the 6220, the 6610i, the 3220, the 5140, the 7250i, the 3100 and the 8310)"
+    model: "ngfxe-node-upp, ngfxe-ip-upp, ngfxe-products-upp (the 6220, the 6610i, the 3220, the 5140, the 7250i, the 3100 and the 8310), ngfxe-products-upp-omap1 (the 9500 Communicator, being brought up: its modem starts, its application engine is declared absent; the feature `upp-omap1`, in no default bundle)"
     lands_in: null
   - id: "wd2"
     generation: "dct4"
@@ -284,6 +284,8 @@ items:
     status: "node"
     model: null
     lands_in: "ngfxe-ip-omap and ngfxe-node-omap1 (design:architecture; design:multi-node, design:cores (TI925T))"
+    code:
+      - "ngfxe-parts::omap1::HELEN1_OMAP1510"
   - id: "stuf"
     status: "block-revision"
     model: null
@@ -505,10 +507,11 @@ items:
     lands_in: "ngfxe-links: a UART link, LinkKind::Uart with its measured name (FBUS) a field: to the 5510's mu4 peer, and to the 9110's PDA side, which is declared absent (design:architecture; design:multi-node)"
   - id: "uemk-edge"
     status: "modelled"
-    model: "ngfxe-pmic-uem, Backend::UemkEdge; CompanionPart UEMK_EDGE in ngfxe-parts"
+    model: "ngfxe-pmic-uem, Backend::UemkEdge; CompanionPart UEMK_EDGE in ngfxe-parts, and its lead-free respin UEMK_EDGE_LF on the 9500's modem"
     lands_in: null
     code:
       - "ngfxe-parts::uem::UEMK_EDGE"
+      - "ngfxe-parts::uem::UEMK_EDGE_LF"
       - "ngfxe-parts::uem::SELFTEST_LOOPS_UEMK"
       - "ModelKey:uemk-edge"
       - "ngfxe-pmic-uem::backend::Backend::UemkEdge"
@@ -646,11 +649,12 @@ items:
       - "ngfxe-part-rf::helgo::Helgo"
   - id: "helgo85"
     status: "modelled"
-    model: "ngfxe-part-rf::helgo (the later DSP generation's programs drive its register map, register 2's transmit word their own; survey:dossiers); RfPart HELGO85_4371005 in ngfxe-parts, its version a placeholder, on the 3220's and the 5140's boards (survey:dossiers), and HELGO85_V4_4371005, its version as a unit holds it, on the 7610's (survey:rh51-handset)"
+    model: "ngfxe-part-rf::helgo (the later DSP generation's programs drive its register map, register 2's transmit word their own; survey:dossiers); RfPart HELGO85_4371005 in ngfxe-parts, its version a placeholder, on the 3220's and the 5140's boards (survey:dossiers), and HELGO85_V4_4371005, its version as a unit holds it, on the 7610's (survey:rh51-handset); HELGO86G_4380053, the family's model taken for it, on the 9500's modem"
     lands_in: null
     code:
       - "ngfxe-parts::rf::HELGO85_4371005"
       - "ngfxe-parts::rf::HELGO85_V4_4371005"
+      - "ngfxe-parts::rf::HELGO86G_4380053"
       - "ModelKey:helgo"
       - "ngfxe-part-rf::helgo::Helgo"
   - id: "helgo-unversioned"
@@ -760,13 +764,16 @@ items:
       - "ngfxe-part-mem::nor::die::Nor"
   - id: "nor32"
     status: "modelled"
-    model: "ngfxe-part-mem::nor; NorDie NOR_32M_VFBGA44 and GEOM_32M_TOP_BOOT in ngfxe-parts, of the UPP2M's boards"
+    model: "ngfxe-part-mem::nor; NorDie NOR_32M_VFBGA44 and GEOM_32M_TOP_BOOT in ngfxe-parts, of the UPP2M's boards, and the 9500's NOR_4341575"
     lands_in: null
     code:
       - "ngfxe-parts::nor::NOR_32M_VFBGA44"
       - "ngfxe-parts::nor::GEOM_32M_TOP_BOOT"
       - "ngfxe-parts::nor::TIMING_1V8_BURST_32M"
       - "ngfxe-parts::nor::NOR_2MX16_VFBGA44"
+      - "ngfxe-parts::nor::NOR_4341575"
+      - "ngfxe-parts::nor::NOR_32M_4341575"
+      - "ngfxe-parts::nor::GEOM_32M_4341575"
       - "ngfxe-part-mem::nor::die::Nor"
   - id: "nor64"
     status: "modelled"
@@ -852,6 +859,8 @@ items:
       - "ngfxe-parts::ram::SDRAM_4347179"
       - "ngfxe-parts::ram::SDRAM_4347201"
       - "ngfxe-parts::ram::SDRAM_128M_8MX16"
+      - "ngfxe-parts::omap1::SDRAM_4347183"
+      - "ngfxe-parts::omap1::SDRAM_512M"
   - id: "nand"
     status: "modelled"
     model: "ngfxe-part-mem::nand, with its spare bytes"
@@ -862,6 +871,8 @@ items:
     status: "part-model"
     model: null
     lands_in: "ngfxe-part-mem: a DiskOnChip G3 module over the MediaStore (design:media, design:factory-inputs)"
+    code:
+      - "ngfxe-parts::omap1::MDOC_4347077"
   - id: "nor-burst"
     status: "reusable"
     model: null
@@ -980,6 +991,8 @@ items:
     status: "part-model"
     model: null
     lands_in: "ngfxe-part-display, the controller sized from the panel's facts (design:displays)"
+    code:
+      - "ngfxe-parts::omap1::PDA_LCD_4850839"
   - id: "display-colour-640x320"
     status: "part-model"
     model: null
@@ -992,6 +1005,8 @@ items:
     status: "part-model"
     model: null
     lands_in: "ngfxe-part-display: a second panel instance bound to a lid state (design:outer-layers, design:displays)"
+    code:
+      - "ngfxe-parts::omap1::CMT_LCD_4850827"
   - id: "haze"
     status: "part-model"
     model: null
@@ -1498,9 +1513,12 @@ items:
     model: null
     lands_in: "a BatteryPack row in ngfxe-parts, for the battery model ngfxe-part-power::battery"
   - id: "battery-bp5l"
-    status: "reusable"
-    model: null
-    lands_in: "a BatteryPack row in ngfxe-parts, for the battery model ngfxe-part-power::battery"
+    status: "modelled"
+    model: "BatteryPack BP5L_1300MAH in ngfxe-parts with ngfxe-part-power::battery"
+    lands_in: null
+    code:
+      - "ngfxe-parts::power::BP5L_1300MAH"
+      - "ngfxe-part-power::Battery"
   - id: "battery-bp6m"
     status: "reusable"
     model: null

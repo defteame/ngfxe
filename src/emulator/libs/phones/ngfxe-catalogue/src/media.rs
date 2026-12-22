@@ -44,26 +44,34 @@ fn flash_base(node: &Node, at: &Attach) -> Result<Option<u32>, String> {
 pub fn flash_dies(board: &Board) -> Result<Vec<FlashDie>, String> {
     let mut out = Vec::new();
     for node in board.nodes {
-        for part in node.parts {
-            for at in part.attach {
-                let Some(base) = flash_base(node, at)? else { continue };
-                let Some(PartRef::Mem(package)) = part.fit.default_part() else {
-                    continue;
-                };
-                let Some(nor) = package.nor else { continue };
-                let bytes = nor.geometry.total_bytes.value().ok_or_else(|| {
-                    format!(
-                        "board {}: the size of the NOR die at 0x{base:08X} is not known",
-                        board.id
-                    )
-                })?;
-                out.push(FlashDie {
-                    node: node.id,
-                    refdes: part.refdes.value(),
-                    base,
-                    bytes,
-                });
-            }
+        out.extend(node_flash_dies(board, node)?);
+    }
+    Ok(out)
+}
+
+/// The flash dies `node` of `board` fits, as [`flash_dies`] gives the board's: what a board another node of which is
+/// declared absent is read by.
+pub fn node_flash_dies(board: &Board, node: &Node) -> Result<Vec<FlashDie>, String> {
+    let mut out = Vec::new();
+    for part in node.parts {
+        for at in part.attach {
+            let Some(base) = flash_base(node, at)? else { continue };
+            let Some(PartRef::Mem(package)) = part.fit.default_part() else {
+                continue;
+            };
+            let Some(nor) = package.nor else { continue };
+            let bytes = nor.geometry.total_bytes.value().ok_or_else(|| {
+                format!(
+                    "board {}: the size of the NOR die at 0x{base:08X} is not known",
+                    board.id
+                )
+            })?;
+            out.push(FlashDie {
+                node: node.id,
+                refdes: part.refdes.value(),
+                base,
+                bytes,
+            });
         }
     }
     Ok(out)
@@ -73,11 +81,16 @@ pub fn flash_dies(board: &Board) -> Result<Vec<FlashDie>, String> {
 mod tests {
     use super::*;
 
-    /// Every registered board, of any family, has a die, each at a base its point gives ([`Attach::flash_base`]).
+    /// Every registered board, of any family, has a die, each at a base its point gives ([`Attach::flash_base`]); a node
+    /// its pairings declare absent is passed over.
     #[test]
     fn every_registered_board_has_its_dies_at_their_points_bases() {
+        let absent = crate::dsp::absent_nodes(&crate::CATALOGUE);
         for b in crate::CATALOGUE.boards() {
-            let dies = flash_dies(b).expect("its dies");
+            let mut dies = Vec::new();
+            for n in b.nodes.iter().filter(|n| !absent.contains(&(b.id, n.id))) {
+                dies.extend(node_flash_dies(b, n).expect("its dies"));
+            }
             assert!(!dies.is_empty(), "{}: a die to lay a build on", b.id);
             for d in &dies {
                 let node = b.nodes.iter().find(|n| n.id == d.node).expect("a node of the board");

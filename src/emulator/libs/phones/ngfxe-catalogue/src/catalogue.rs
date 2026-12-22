@@ -29,10 +29,10 @@ pub struct Catalogue {
     pub families: &'static [&'static Family],
 }
 
-/// The families this build enables: `upp` (default), then `tiku` and `wd2` (off by default; their boards are
-/// registered). A family is a build feature that selects crates, never behaviour (the family-feature rule). Only this
-/// list and the caps index ([`crate::caps`]) ask for a family's feature; what the build models comes from the families'
-/// capabilities ([`Catalogue::capabilities`]).
+/// The families this build enables: `upp` (default), then `tiku`, `wd2` and `upp-omap1` (off by default; their boards
+/// are registered). A family is a build feature that selects crates, never behaviour (the family-feature rule). Only
+/// this list and the caps index ([`crate::caps`]) ask for a family's feature; what the build models comes from the
+/// families' capabilities ([`Catalogue::capabilities`]).
 pub static CATALOGUE: Catalogue = Catalogue {
     families: &[
         #[cfg(feature = "upp")]
@@ -41,6 +41,8 @@ pub static CATALOGUE: Catalogue = Catalogue {
         &ngfxe_products_tiku::FAMILY,
         #[cfg(feature = "wd2")]
         &ngfxe_products_wd2::FAMILY,
+        #[cfg(feature = "upp-omap1")]
+        &ngfxe_products_upp_omap1::FAMILY,
     ],
 };
 
@@ -104,6 +106,21 @@ impl Catalogue {
     /// The product a board is a revision of.
     pub fn product_of(&self, board_id: &str) -> Option<&'static Product> {
         self.products().find(|p| p.boards.iter().any(|b| b.id == board_id))
+    }
+
+    /// The registered board `id` with no image: as `--board` alone resolves it, or, where its phone's builds run
+    /// without one of its nodes ([`crate::dsp::absent_on`]), as one of its phone's own images does, whose pairing says
+    /// so.
+    pub fn resolve_board(&self, id: &str) -> Result<Resolved, Refusal> {
+        let own = self.product_of(id).filter(|p| {
+            let of = p.boards.iter().filter(|b| b.id == id);
+            of.into_iter().any(|b| !crate::dsp::absent_on(self, b).is_empty())
+        });
+        let identity = FirmwareIdentity {
+            product: own.map(|p| p.designator),
+            ..FirmwareIdentity::default()
+        };
+        self.resolve(&identity, Some(id))
     }
 
     /// The look a phone on `board_id` shows first (`package/look`, or a package id for its first look); `None` where

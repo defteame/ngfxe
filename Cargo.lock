@@ -2760,6 +2760,7 @@ dependencies = [
  "ngfxe-products-sketches",
  "ngfxe-products-tiku",
  "ngfxe-products-upp",
+ "ngfxe-products-upp-omap1",
  "ngfxe-products-wd2",
  "ngfxe-testkit",
  "serde",
@@ -4133,6 +4134,14 @@ dependencies = [
 
 [[package]]
 name = "ngfxe-products-upp"
+version = "0.4.9"
+dependencies = [
+ "ngfxe-desc",
+ "ngfxe-parts",
+]
+
+[[package]]
+name = "ngfxe-products-upp-omap1"
 version = "0.4.9"
 dependencies = [
  "ngfxe-desc",

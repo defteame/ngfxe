@@ -415,11 +415,19 @@ mod tests {
     use super::*;
     use crate::CATALOGUE;
 
-    /// Every registered board, of any family, has a face: its catalogue product, its key set in order with each key's
-    /// functions and plug, and its UI node's main display's view as its screen.
+    /// The registered boards whose UI node runs: every one but a two-node phone's that its pairings declare absent.
+    fn faced() -> impl Iterator<Item = &'static Board> {
+        let absent = crate::dsp::absent_nodes(&CATALOGUE);
+        CATALOGUE
+            .boards()
+            .filter(move |b| !absent.contains(&(b.id, b.ui_node.id)))
+    }
+
+    /// Every registered board whose UI node runs, of any family, has a face: its catalogue product, its key set in order
+    /// with each key's functions and plug, and its UI node's main display's view as its screen.
     #[test]
     fn every_registered_board_has_a_face() {
-        for b in CATALOGUE.boards() {
+        for b in faced() {
             let f = board_face(&CATALOGUE, b).expect("a face");
             assert_eq!(f.id, b.id);
             assert_eq!(
@@ -467,7 +475,7 @@ mod tests {
     #[test]
     fn a_monochrome_display_has_its_glass_and_a_colour_one_none() {
         let mut seen = [0, 0];
-        for b in CATALOGUE.boards() {
+        for b in faced() {
             let f = board_face(&CATALOGUE, b).expect("a face");
             let (part, _) = ui_display(b.ui_node).expect("a view");
             let Some(PartRef::Panel(panel)) = part.fit.default_part() else {

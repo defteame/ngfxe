@@ -23,6 +23,9 @@ tiku = ["ngfxe-assembly/tiku", "second-core"]
 wd2 = ["ngfxe-assembly/wd2", "dep:ngfxe-fw-facade", "second-core"]
 # The service of a processor core the host lends (`second`), for a family whose phones can use one: it turns this on.
 second-core = ["ngfxe-assembly/second-core"]
+# The `upp-omap1` family, in bring-up, in no default bundle: the joined machine and the catalogue's family. Selects
+# crates, never behaviour.
+upp-omap1 = ["ngfxe-assembly/upp-omap1"]
 dsp-lle = ["ngfxe-assembly/dsp-lle"]
 xlat-wasm = ["dsp-lle", "ngfxe-assembly/xlat-wasm"]
 # The MCU's translator in the browser executor, through the web core's LLE module (the page's `?mcuxlat=off` turns it
@@ -76,3 +79,7 @@ ngfxe-emu-proto = { workspace = true, features = ["testing"] }
 ngfxe-emu-testkit = { workspace = true }
 # a synthetic WD2 core and its variant, as Phoenix files and in an installer (`open::wd2`'s tests)
 ngfxe-testkit = { workspace = true }
+
+[[test]]
+name = "modem_alone"
+required-features = ["upp-omap1"]

@@ -11,15 +11,21 @@ use ngfxe_catalogue::held::{
     HELD_BACK, HELD_FROM_APPS, HeldBack, NOT_STARTING, held_back, held_back_of_family, held_from_apps, not_starting,
 };
 use ngfxe_catalogue::ids::build_id;
-use ngfxe_catalogue::media::flash_dies;
+use ngfxe_catalogue::media::node_flash_dies;
 use ngfxe_catalogue::support::{table, unlisted_rule};
-use ngfxe_desc::{FamilyStatus, Product, SwVersion};
+use ngfxe_desc::{FamilyStatus, Node, Product, SwVersion};
 
-/// The length of `p`'s flash image: its boards' NOR dies end to end, the same on each.
+/// The length of `p`'s flash image: its boards' NOR dies end to end, the same on each, without those of a node its
+/// pairings declare absent.
 fn image_bytes(p: &Product) -> u64 {
     let mut lengths = p.boards.iter().map(|b| {
-        let dies = flash_dies(b).unwrap_or_else(|e| panic!("{}: {e}", b.id));
-        dies.iter().map(|d| u64::from(d.bytes)).sum::<u64>()
+        let here = |n: &&&Node| !p.pairings.iter().any(|f| f.absent.contains(&n.id));
+        let mut bytes = 0;
+        for n in b.nodes.iter().filter(here) {
+            let dies = node_flash_dies(b, n).unwrap_or_else(|e| panic!("{}: {e}", b.id));
+            bytes += dies.iter().map(|d| u64::from(d.bytes)).sum::<u64>();
+        }
+        bytes
     });
     let first = lengths.next().expect("a board");
     assert!(lengths.all(|n| n == first), "{}: boards of two lengths", p.designator);
@@ -60,7 +66,11 @@ fn a_model_the_apps_hold_back_runs_but_reaches_no_table() {
 /// catalogue's order: a build without the family says what an image of one is.
 #[test]
 fn every_model_of_a_family_in_bring_up_is_named() {
-    let families = [&ngfxe_products_tiku::FAMILY, &ngfxe_products_wd2::FAMILY];
+    let families = [
+        &ngfxe_products_tiku::FAMILY,
+        &ngfxe_products_wd2::FAMILY,
+        &ngfxe_products_upp_omap1::FAMILY,
+    ];
     assert!(families.iter().all(|f| f.status == FamilyStatus::Bringup));
     let products: Vec<HeldBack> = families
         .iter()

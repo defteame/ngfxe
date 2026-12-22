@@ -23,7 +23,8 @@ use serde_json::{Value, json};
 const FILE: &str = "src/emulator/libs/app/ngfxe-core/src/generated/key-faces.json";
 
 /// Every family this repository holds, those a build leaves out by its features too: the file is the same whichever
-/// features the test is built with.
+/// features the test is built with. Not the `upp-omap1` family's phone, which has no screen and no key but the power
+/// key until its application engine runs.
 const EVERY_FAMILY: [&Family; 3] = [
     &ngfxe_products_upp::FAMILY,
     &ngfxe_products_tiku::FAMILY,

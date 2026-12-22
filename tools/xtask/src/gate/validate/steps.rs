@@ -341,15 +341,22 @@ pub(super) static STEPS: &[Row] = &[
         ),
     ),
     // the workspace's run leaves `tiku` off, so a test that takes every registered board for a UPP one fails only here;
-    // nor does any program turn `joined` on, so a machine of several nodes is built and run only here
+    // nor does it turn `upp-omap1` on (and `joined` with it), so a machine of several nodes is built and run only here
     Row::new(
         "features-assembly-with-tiku",
-        "check-features: the assembly's own tests with the tiku family and boards of several nodes",
+        "check-features: the assembly's own tests with the tiku and upp-omap1 families",
         In::Fast,
         Run::Feature(
-            &["test", "-p", "ngfxe-assembly", "--features", "tiku,joined", "--locked"],
-            "the assembly's own tests fail with the tiku family and boards of several nodes on (its features tiku and \
-             joined): a test takes every registered board's node for a UPP one, or a machine of two nodes does not run",
+            &[
+                "test",
+                "-p",
+                "ngfxe-assembly",
+                "--features",
+                "tiku,upp-omap1",
+                "--locked",
+            ],
+            "the assembly's own tests fail with the tiku and upp-omap1 families on (its features of those names): a \
+             test takes every registered board's node for a UPP one, or a machine of two nodes does not run",
         ),
     ),
     // nor does anything else test the factory with it: the parts of the 6230's first boot and what tells them
@@ -645,15 +652,27 @@ pub(super) static STEPS: &[Row] = &[
              Nokia's ROM digests; or a phone that resets itself passes a trial that asks for none",
         ),
     ),
-    // nor does anything else test the session with it: its WD2 opener's own tests
+    // nor does anything else test the session with it: its WD2 opener's own tests; nor with the upp-omap1 family, whose
+    // phone it starts from its modem's image alone
     Row::new(
         "features-session-with-wd2",
-        "check-features: the session's own tests with the wd2 family",
+        "check-features: the session's own tests with the wd2 and upp-omap1 families",
         In::Fast,
         Run::Feature(
-            &["test", "-p", "ngfxe-emu-session", "--features", "wd2", "--lib", "--locked"],
-            "the session's own tests fail with the wd2 family on (its feature wd2): its WD2 opener does not read a \
-             core, an installer's pair or a die by its ROM, or does not lay its board's boot slot",
+            &[
+                "test",
+                "-p",
+                "ngfxe-emu-session",
+                "--features",
+                "wd2,upp-omap1",
+                "--lib",
+                "--test",
+                "modem_alone",
+                "--locked",
+            ],
+            "the session's own tests fail with the wd2 and upp-omap1 families on (its features of those names): its \
+             WD2 opener does not read a core, an installer's pair or a die by its ROM, or does not lay its board's \
+             boot slot; or a two-node phone does not start from its modem's image alone",
         ),
     ),
     // the wd2 family's opener trial, its synthetic legs (the 7610's legs, ignored, are the default tier's)
@@ -700,7 +719,7 @@ pub(super) static STEPS: &[Row] = &[
     // another profile's xtask: the running program's own file is in use
     Row::new(
         "features-model-names-with-wd2",
-        "check-features: check-no-model-names with the wd2 family",
+        "check-features: check-no-model-names with the wd2 and upp-omap1 families",
         In::Fast,
         Run::Feature(
             &[
@@ -710,17 +729,17 @@ pub(super) static STEPS: &[Row] = &[
                 "-p",
                 "xtask",
                 "--features",
-                "wd2",
+                "wd2,upp-omap1",
                 "--locked",
                 "--",
                 "check-no-model-names",
             ],
-            "a model name the wd2 family's products add reaches shared code",
+            "a model name the wd2 or the upp-omap1 family's products add reaches shared code",
         ),
     ),
     Row::new(
         "features-chip-names-with-wd2",
-        "check-features: check-no-chip-names with the wd2 family",
+        "check-features: check-no-chip-names with the wd2 and upp-omap1 families",
         In::Fast,
         Run::Feature(
             &[
@@ -730,12 +749,12 @@ pub(super) static STEPS: &[Row] = &[
                 "-p",
                 "xtask",
                 "--features",
-                "wd2",
+                "wd2,upp-omap1",
                 "--locked",
                 "--",
                 "check-no-chip-names",
             ],
-            "a chip name the wd2 family's products add reaches shared code",
+            "a chip name the wd2 or the upp-omap1 family's products add reaches shared code",
         ),
     ),
     // as the tiku family's row: a wd2 package must fit its products' boards
@@ -761,6 +780,28 @@ pub(super) static STEPS: &[Row] = &[
              is not a built-in picture look offered on every board of it",
         ),
     ),
+    // the same program: only with the upp-omap1 family does a pairing declare a node absent
+    Row::new(
+        "features-debt-with-upp-omap1",
+        "check-features: check-debt with the wd2 and upp-omap1 families",
+        In::Fast,
+        Run::Feature(
+            &[
+                "run",
+                "--profile",
+                "firmware",
+                "-p",
+                "xtask",
+                "--features",
+                "wd2,upp-omap1",
+                "--locked",
+                "--",
+                "check-debt",
+            ],
+            "the known-limitations table does not name a node the upp-omap1 family's phone runs without, or a slot of \
+             one of the two families held in reset",
+        ),
+    ),
     // the same with the wd2 family registered
     Row::new(
         "features-catalogue-with-wd2",
@@ -780,6 +821,17 @@ pub(super) static STEPS: &[Row] = &[
         Run::Feature(
             &["test", "-p", "ngfxe-catalogue", "--features", "tiku,wd2", "--locked"],
             "the catalogue's tests fail with the tiku and wd2 families registered together (its features tiku and wd2)",
+        ),
+    ),
+    // and with the upp-omap1 family, whose phone has two nodes, one of them declared absent
+    Row::new(
+        "features-catalogue-with-upp-omap1",
+        "check-features: the catalogue's tests with the wd2 and upp-omap1 families",
+        In::Fast,
+        Run::Feature(
+            &["test", "-p", "ngfxe-catalogue", "--features", "wd2,upp-omap1", "--locked"],
+            "the catalogue's tests fail with the upp-omap1 family registered (its feature upp-omap1): a test takes \
+             every registered board for one of a single node",
         ),
     ),
     // nor does anything else run the command line's tests with a family: its images of a lay of its own, which a
@@ -817,10 +869,11 @@ pub(super) static STEPS: &[Row] = &[
             "the code the tiku family's feature turns on fails clippy -D warnings",
         ),
     ),
-    // the wd2 family's, as the tiku family's
+    // the wd2 and upp-omap1 families' code under clippy: what their features turn on in each crate that has them, the
+    // trials among them
     Row::new(
         "features-wd2-clippy",
-        "check-features: clippy with the wd2 family",
+        "check-features: clippy with the wd2 and upp-omap1 families",
         In::Fast,
         Run::Feature(
             &[
@@ -829,14 +882,16 @@ pub(super) static STEPS: &[Row] = &[
                 "--features",
                 "ngfxe-app-driver/wd2,ngfxe-app-model/wd2,ngfxe-app-shell/wd2,ngfxe-assembly/wd2,\
                  ngfxe-catalogue/wd2,ngfxe-cli/wd2,ngfxe-desktop/wd2,ngfxe-emu-factory/wd2,ngfxe-emu-session/wd2,\
-                 ngfxe-tests/wd2,ngfxe-web-factory/wd2,ngfxe-web-pc/wd2,xtask/wd2",
+                 ngfxe-tests/wd2,ngfxe-web-factory/wd2,ngfxe-web-pc/wd2,xtask/wd2,\
+                 ngfxe-assembly/upp-omap1,ngfxe-catalogue/upp-omap1,ngfxe-cli/upp-omap1,\
+                 ngfxe-emu-session/upp-omap1,ngfxe-tests/upp-omap1,xtask/upp-omap1",
                 "--all-targets",
                 "--locked",
                 "--",
                 "-D",
                 "warnings",
             ],
-            "the code the wd2 family's feature turns on fails clippy -D warnings",
+            "the code the wd2 and upp-omap1 families' features turn on fails clippy -D warnings",
         ),
     ),
     // both families on, as a build that runs the phones of both has them: what only the two together turn on
@@ -1226,6 +1281,26 @@ pub(super) static STEPS: &[Row] = &[
         ),
     )
     .of("wd2"),
+    Row::new(
+        "features-upp-omap1-alone",
+        "check-features: the upp-omap1 family's bundle alone",
+        In::Default,
+        Run::Feature(
+            &[
+                "check",
+                "-p",
+                "ngfxe-assembly",
+                "--no-default-features",
+                "--features",
+                "upp-omap1",
+                "--all-targets",
+                "--locked",
+            ],
+            "ngfxe-assembly does not build with the upp-omap1 family's bundle alone (--no-default-features --features \
+             upp-omap1)",
+        ),
+    )
+    .of("upp-omap1"),
     // the wd2 family's factory trial with the 7610's legs: its first build laid and held to both of Nokia's ROM
     // digests, then booted for its factory state and its first boot, each step held to the phone's own answer (the
     // factory set, the start-up reason and the receive tuning written and read back, the C: drive formatted, the

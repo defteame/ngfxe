@@ -330,12 +330,13 @@ fn a_face_says_whether_the_phone_has_bluetooth() {
 }
 
 /// A phone's battery can start at a given charge where its family's node crate runs one, and stays full everywhere
-/// else.
+/// else. A board whose UI node is not its step node has no face yet and is passed over.
 #[test]
 fn a_battery_starts_at_a_given_charge_where_the_family_runs_one() {
     let mut can = 0;
     for f in CATALOGUE.families {
-        for b in f.products.iter().flat_map(|p| p.boards.iter().copied()) {
+        let boards = f.products.iter().flat_map(|p| p.boards.iter().copied());
+        for b in boards.filter(|b| b.ui_node.id == b.step_node.id) {
             let want = b.battery.is_some() && f.capabilities.battery_charge.contains(&b.step_node.silicon.soc);
             assert_eq!(
                 board_face(&CATALOGUE, b).map(|f| f.abilities.battery_charge),

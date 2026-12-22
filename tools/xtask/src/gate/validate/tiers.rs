@@ -1005,14 +1005,14 @@ mod tests {
     }
 
     /// A family's clippy row turns the family's feature on in every crate that declares it, as the manifests have them,
-    /// and the row of both families does so for each: a crate that gains the feature and is left out of its row would
+    /// and a row of several families does so for each: a crate that gains the feature and is left out of its row would
     /// be linted without it.
     #[test]
     fn the_clippy_row_of_a_family_names_every_crate_with_its_feature() {
         let ws = crate::util::workspace::load(&crate::util::tree::repo_root()).unwrap();
         for (key, families) in [
             ("features-tiku-clippy", &["tiku"][..]),
-            ("features-wd2-clippy", &["wd2"]),
+            ("features-wd2-clippy", &["wd2", "upp-omap1"]),
             ("features-tiku-wd2-clippy", &["tiku", "wd2"]),
         ] {
             let args = STEPS
@@ -1210,8 +1210,10 @@ features-wd2-alike fast
 features-model-names-with-wd2 fast
 features-chip-names-with-wd2 fast
 features-skins-with-wd2 fast
+features-debt-with-upp-omap1 fast
 features-catalogue-with-wd2 fast
 features-catalogue-with-tiku-wd2 fast
+features-catalogue-with-upp-omap1 fast
 features-cli-images fast
 features-tiku-clippy fast
 features-wd2-clippy fast
@@ -1303,6 +1305,7 @@ features-tiku-content default tiku
 features-tiku-radio default tiku
 features-tiku-app-stop default tiku
 features-wd2-alone default wd2
+features-upp-omap1-alone default upp-omap1
 features-wd2-factory default wd2
 features-wd2-identify default wd2
 features-tiku-variants default tiku
@@ -1510,6 +1513,7 @@ parity-tier-ab parity
             ("default", Some("upp")),
             ("default", Some("tiku")),
             ("default", Some("wd2")),
+            ("default", Some("upp-omap1")),
             ("long", None),
             ("archive", None),
             ("parity", None),

@@ -168,6 +168,10 @@ fn drawn_lights_keep_their_rules() {
     );
     let mut covers = 0;
     for b in CATALOGUE.boards() {
+        // no face where the node with the display is absent
+        if ngfxe_catalogue::dsp::absent_on(&CATALOGUE, b).contains(&b.ui_node.id) {
+            continue;
+        }
         let face = ngfxe_catalogue::face::board_face(&CATALOGUE, b).expect("a face");
         assert_eq!(check_drawn(b, &face.drawn_lights), Vec::<String>::new(), "{}", b.id);
         let parts: Vec<&str> = face.parts().collect();

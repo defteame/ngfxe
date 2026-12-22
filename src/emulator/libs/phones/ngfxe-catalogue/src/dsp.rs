@@ -79,7 +79,7 @@ pub fn slots_run(board: &Board, pairing: Option<&FirmwarePairing>) -> Vec<Slot> 
 }
 
 /// The slot `name` names among `slots`: by its whole path, or by its bare agent id where one slot alone carries it.
-/// `Err` fit to show (`"board ra2 has 2 DSP slots named 'dsp' (cmt.dsp, ape.dsp): say which by its path"`).
+/// `Err` fit to show (`"board ra2-r1 has 2 DSP slots named 'dsp' (cmt.dsp, ape.dsp): say which by its path"`).
 pub fn find<'s>(board: &Board, slots: &'s [Slot], name: &str) -> Result<&'s Slot, String> {
     if let Some(s) = slots.iter().find(|s| s.path == name) {
         return Ok(s);
@@ -282,6 +282,15 @@ pub fn declared_without(board: &Board, build: Option<&Build>, pairing: Option<&F
     let mut out = declared_null(board, build, pairing);
     out.extend(pairing.into_iter().flat_map(|p| p.absent).map(|id| String::from(*id)));
     out
+}
+
+/// The nodes of `board` a pairing of `catalogue` declares absent, by their ids: none on a board every node of which a
+/// build runs.
+pub fn absent_on(catalogue: &Catalogue, board: &Board) -> Vec<&'static str> {
+    absent_nodes(catalogue)
+        .into_iter()
+        .filter_map(|(b, node)| (b == board.id).then_some(node))
+        .collect()
 }
 
 /// Every node a pairing of `catalogue` declares absent, as `(board id, node id)`: what the known-limitations row

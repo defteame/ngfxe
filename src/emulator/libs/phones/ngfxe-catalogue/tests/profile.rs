@@ -1033,12 +1033,29 @@ fn cross_product_by_the_rules() {
 /// A node with its board (`ResolvedNode`: what a node crate builds a node from): every registered board's one node (its
 /// step node: `upp` on a UPP board, its line's on a family's in bring-up) is its only node, the board's first, and every
 /// key of the board is wired to it, in the key set's order, each key's wires in theirs (one but on the 6600's Down key,
-/// which drives two lines); a board of two nodes gives each node the keys wired to it, by the board's key index.
+/// which drives two lines); a board of two nodes gives each node the keys wired to it, by the board's key index, as a
+/// registered one does (the modem's, `cmt`, has its phone's keys here).
 #[test]
 fn a_resolved_node_reads_its_board() {
     use ngfxe_desc::{Key, Keypad, Node, PmicInput, ResolvedNode};
     for b in CATALOGUE.boards() {
         let id = b.step_node.id;
+        if b.nodes.len() > 1 {
+            let modem = ResolvedNode::of(b, "cmt").expect("the modem's node");
+            assert!(std::ptr::eq(modem.node, b.step_node), "{}", b.id);
+            let mut keys = Vec::new();
+            for n in b.nodes {
+                let of = ResolvedNode::of(b, n.id).expect("a node of the board");
+                keys.extend(of.key_wires().map(|(k, _)| k));
+            }
+            assert_eq!(
+                keys,
+                (0..b.keys.keys.len()).collect::<Vec<_>>(),
+                "{}: each key once",
+                b.id
+            );
+            continue;
+        }
         if b.step_node.silicon.soc == SocKind::Upp {
             assert_eq!(id, "upp", "{}: a UPP board's node", b.id);
         }

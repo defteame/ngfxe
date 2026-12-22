@@ -355,7 +355,7 @@ reaches, the crates whose direct users are named, grants and files compiled in a
 | `world` | `base`, `emu-framework`, `radio` | `ngfxe-ipnet`, `ngfxe-transcode`, `ngfxe-vnet` |
 | `subsystems` | `base`, `isa`, `emu-framework`, `cores`, `radio`, `models-ip`, `models-part` | `ngfxe-subsys-accline`, `ngfxe-subsys-lead3`, `ngfxe-subsys-radio` |
 | `descriptors` | `base`, `emu-framework` | `ngfxe-desc`, `ngfxe-parts` |
-| `products` | `base`, `descriptors`; reached only from `catalogue` | `ngfxe-products-sketches`, `ngfxe-products-tiku`, `ngfxe-products-upp`, `ngfxe-products-wd2` |
+| `products` | `base`, `descriptors`; reached only from `catalogue` | `ngfxe-products-sketches`, `ngfxe-products-tiku`, `ngfxe-products-upp-omap1`, `ngfxe-products-upp`, `ngfxe-products-wd2` |
 | `catalogue` | `base`, `descriptors`, `products` | `ngfxe-catalogue` |
 | `spec` | `base`, `emu-framework`, `proto`, `descriptors` | `ngfxe-emu-spec` |
 | `nodes` | `base`, `wire`, `isa`, `soc-leaf`, `emu-framework`, `instruments`, `cores`, `translator`, `models-ip`, `models-part`, `dsp`, `radio`, `subsystems`, `descriptors`, `catalogue` | `ngfxe-links`, `ngfxe-node-tiku`, `ngfxe-node-upp`, `ngfxe-node-wd2` |
@@ -464,7 +464,7 @@ The 10 files a source compiles in from outside its own package — data, by `inc
 | DSP boundary, HLE | `ngfxe-dsp\|ngfxe-dsp-*` | `src/emulator/libs/dsp/` | `dsp` | `dsp-hle-mdi`, `dsp` | — |
 | node | `ngfxe-node-*` | `src/emulator/libs/nodes/` | `nodes` | `node-tiku`, `node-upp`, `node-wd2` | — |
 | DSP subsystem | `ngfxe-subsys-*` | `src/emulator/libs/nodes/` | `subsystems` | `subsys-accline`, `subsys-lead3`, `subsys-radio` | — |
-| products | `ngfxe-products-*` | `src/emulator/libs/phones/` | `products` | `products-sketches`, `products-tiku`, `products-upp`, `products-wd2` | — |
+| products | `ngfxe-products-*` | `src/emulator/libs/phones/` | `products` | `products-sketches`, `products-tiku`, `products-upp-omap1`, `products-upp`, `products-wd2` | — |
 | framework | `ngfxe-emu-core\|ngfxe-emu-bus\|ngfxe-emu-state\|ngfxe-emu-state-derive\|ngfxe-emu-machine\|ngfxe-emu-instruments` | `src/emulator/libs/core/` | — | `emu-bus`, `emu-core`, `emu-instruments`, `emu-machine`, `emu-state-derive`, `emu-state` | — |
 | runtime | `ngfxe-emu-*` | `src/emulator/libs/runtime/` | — | `emu-factory`, `emu-proto`, `emu-script`, `emu-session`, `emu-spec`, `emu-testkit` | `emu-testkit` (group `tools/testkits`): the emulator's test support, never shipped |
 | tools format | `ngfxe-fmt-*` | `src/firmware-tools/libs/formats/` | `fw-formats` | `fmt-archive`, `fmt-cnt`, `fmt-dp`, `fmt-fat`, `fmt-installer`, `fmt-lffs`, `fmt-phoenix`, `fmt-pm`, `fmt-ppm`, `fmt-symbian` | — |
@@ -492,7 +492,8 @@ Every family of the product catalog is in the index. Its status is one of these:
 | `tiku` | `dct4` | 28 · 19 | built | `products-tiku` · 1 product | `catalogue/hosted-images`, `catalogue/tiku`, `assembly/tiku` | `node-tiku` | `ip-lead3`, `ip-omap`, `ip-tiku`, `ip-upp`, `ip-wd2`, `part-audio`, `part-camera`, `part-display`, `part-mem`, `part-power`, `part-rf`, `part-sim`, `part-trace`, `part-usb`, `part-wireless`, `pmic-uem` | — | `emu-factory` | `ngfxe_web_core`, `ngfxe_web_core_lle` (`dsp-lle`), `ngfxe_web_factory`, `ngfxe_web_factory_lle` (`dsp-lle`), `ngfxe_web_machine_tiku` (`tiku,dsp-lle`), `ngfxe_web_factory_tiku` (`tiku,dsp-lle`), `ngfxe_web_machine_wd2` (`wd2,dsp-lle`), `ngfxe_web_factory_wd2` (`wd2,dsp-lle`) | [`docs/architecture/families/tiku.md`](../../docs/architecture/families/tiku.md), [`src/product-catalog/data/dct4/family-tiku.md`](../../src/product-catalog/data/dct4/family-tiku.md) |
 | `rap` | `bb5` | 199 · 199 | designed | `products-rap` (designed) | — | `node-rap` (designed) | `ip-rap` (designed), `ip-primecell` (designed) | — | — | — | [`src/product-catalog/data/bb5/`](../../src/product-catalog/data/bb5/README.md) |
 | `juno` | `bb5` | 5 · 0 | listed: no crate | — | — | — | — | — | — | — | [`src/product-catalog/data/bb5/`](../../src/product-catalog/data/bb5/README.md) |
-| `sketches` | — | — | not a family of the catalog | `products-sketches` · 7 products | — | — | — | — | — | — | — |
+| `sketches` | — | — | not a family of the catalog | `products-sketches` · 6 products | — | — | — | — | — | — | — |
+| `upp-omap1` | — | — | not a family of the catalog | `products-upp-omap1` · 1 product | `catalogue/upp-omap1`, `assembly/upp-omap1` | `links`, `node-upp` | `ip-lead3`, `ip-upp`, `part-audio`, `part-camera`, `part-display`, `part-input`, `part-mem`, `part-power`, `part-rf`, `part-sensor`, `part-sim`, `part-trace`, `part-wireless`, `pmic-uem` | `dsp`, `dsp-hle-mdi` | `emu-factory` | `ngfxe_web_core`, `ngfxe_web_core_lle` (`dsp-lle`), `ngfxe_web_factory`, `ngfxe_web_factory_lle` (`dsp-lle`), `ngfxe_web_machine_tiku` (`tiku,dsp-lle`), `ngfxe_web_factory_tiku` (`tiku,dsp-lle`), `ngfxe_web_machine_wd2` (`wd2,dsp-lle`), `ngfxe_web_factory_wd2` (`wd2,dsp-lle`) | — |
 <!-- @generated end families -->
 
 ## The crates by group
@@ -640,18 +641,19 @@ The SoC compositions (one node crate per SoC), the Lead3 DSP subsystem they comp
 | [`ngfxe-subsys-lead3`](../../src/emulator/libs/nodes/ngfxe-subsys-lead3/) | `subsystems` · ns | 6.2k | The Lead3 DSP subsystem as nodes compose it: each DSP an agent on the node's fabric, its shared stores and bank windows | cpu-c55x, emu-bus, emu-core, emu-state, ip-lead3, um; (dev) isa-c55x | `instance` 1.2k, `ahead` 705, `fabric` 618 |
 | [`ngfxe-subsys-radio`](../../src/emulator/libs/nodes/ngfxe-subsys-radio/) | `subsystems` · ns | 547 | The radio's join as nodes compose it: the modem front end's windows and sequencers to the board's RF die, the noise floor and the cell's air | bts, emu-core, emu-state, gsm, ip-upp, part-rf, subsys-lead3, um | — |
 
-### `src/emulator/libs/phones/` — 7 crates, layers `catalogue`, `descriptors`, `products`
+### `src/emulator/libs/phones/` — 8 crates, layers `catalogue`, `descriptors`, `products`
 
-The phones as data: the descriptor vocabulary, the parts, the `upp`, `tiku` and `wd2` families' products (`tiku` and `wd2` behind their features), the sketches, the catalogue and the resolver.
+The phones as data: the descriptor vocabulary, the parts, the `upp`, `tiku`, `wd2` and `upp-omap1` families' products (all but `upp` behind their features), the sketches, the catalogue and the resolver.
 
 | Crate | Layer · class | Lines | Purpose | Depends on | Main modules |
 |---|---|---|---|---|---|
-| [`ngfxe-catalogue`](../../src/emulator/libs/phones/ngfxe-catalogue/) | `catalogue` · ns | 4.9k | The catalogue of the enabled families, the only way to their products, and the resolver from an image to a legal board | desc, digest, products-tiku (opt.), products-upp (opt.), products-wd2 (opt.); (dev) parts, products-sketches, testkit | `support` 939, `resolve` 584, `ids` 527 |
+| [`ngfxe-catalogue`](../../src/emulator/libs/phones/ngfxe-catalogue/) | `catalogue` · ns | 4.9k | The catalogue of the enabled families, the only way to their products, and the resolver from an image to a legal board | desc, digest, products-tiku (opt.), products-upp (opt.), products-upp-omap1 (opt.), products-wd2 (opt.); (dev) parts, products-sketches, testkit | `support` 939, `resolve` 584, `ids` 527 |
 | [`ngfxe-desc`](../../src/emulator/libs/phones/ngfxe-desc/) | `descriptors` · ns | 9.4k | Descriptor types: facts with evidence, silicon, parts, nodes, links, boards, products, pairings, builds, variants, legality | digest, emu-core | `soc` 1.3k, `part` 1.2k, `silicon` 1.1k |
 | [`ngfxe-parts`](../../src/emulator/libs/phones/ngfxe-parts/) | `descriptors` · ns | 6.3k | The part catalogue: dies, companions, memories, panels, cameras and the other parts boards fit — never products | desc | `sketches` 1.8k, `upp` 885, `nor` 784 |
 | [`ngfxe-products-sketches`](../../src/emulator/libs/phones/ngfxe-products-sketches/) | `products` · ns | 2.6k | The sketches: boards of families no crate models, written from the product catalog to test the descriptors, never registered | desc, parts | — |
 | [`ngfxe-products-tiku`](../../src/emulator/libs/phones/ngfxe-products-tiku/) | `products` · ns | 2.1k | The tiku family's products, one folder each, with their boards, builds and the family's capabilities | desc, parts | — |
 | [`ngfxe-products-upp`](../../src/emulator/libs/phones/ngfxe-products-upp/) | `products` · ns | 9.8k | The upp family's products, one module each, with their boards, firmware pairings, builds and variants, and legality | desc, parts | `products` 7.3k, `shared` 2.3k |
+| [`ngfxe-products-upp-omap1`](../../src/emulator/libs/phones/ngfxe-products-upp-omap1/) | `products` · ns | 884 | The upp-omap1 family's products, one folder each, with their two-node boards and the family's capabilities | desc, parts | — |
 | [`ngfxe-products-wd2`](../../src/emulator/libs/phones/ngfxe-products-wd2/) | `products` · ns | 3.7k | The wd2 family's products, one folder each, with their boards, builds and the family's capabilities | desc, parts | — |
 
 ### `src/emulator/libs/runtime/` — 5 crates, layers `proto`, `runtime`, `spec`

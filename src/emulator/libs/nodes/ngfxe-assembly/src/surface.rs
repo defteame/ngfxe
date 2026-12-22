@@ -300,7 +300,7 @@ mod tests {
             assert!(b.keys.keys.iter().all(|k| k.nodes_among(s.nodes()).eq([0])), "{}", b.id);
             assert_eq!(s.qualify(0, "nor"), alloc::format!("{id}.nor"), "{}", b.id);
             assert_eq!(s.resolve(&alloc::format!("{id}.dsp")), Some((0, "dsp")), "{}", b.id);
-            assert_eq!(s.resolve("cmt.dsp"), None);
+            assert_eq!(s.resolve("ape.dsp"), None);
             assert_eq!(s.resolve(id), None);
         }
     }

@@ -136,6 +136,34 @@ pub static UEMK_EDGE: CompanionPart = CompanionPart {
     facts: CompanionFacts::Uem(UEMK_FACTS),
 };
 
+/// The matrix row [`UEMK_EDGE_LF`]'s code and package are read from.
+const LF_ROW: &str = "survey:boards (the matrix row whose main ASIC is 4371105: the parts list p. 27, the CMT side)";
+
+/// UEMK_EDGE LF: the lead-free respin of [`UEMK_EDGE`] (the same WDENA name and TO25 package), so the same register
+/// model and part facts, borrowed \[D\]. The modem software of the board that fits it reads the same tables: 66
+/// register rows and a power-on table of 15.
+pub static UEMK_EDGE_LF: CompanionPart = CompanionPart {
+    id: "uemk-edge-lf",
+    title: "UEMK_EDGE LF (4377029)",
+    nokia_code: Fact::c(4_377_029, LF_ROW),
+    model: Fact::d(
+        ModelKey("uemk-edge"),
+        ape_cmt_builds!(
+            "(the modem's register table of 66 rows and its power-on table of 15); survey:boards (the lead-free respin \
+             of 4370959: WDENA, TO25, TFBGA168)"
+        ),
+    ),
+    facts: CompanionFacts::Uem(UemFacts {
+        cbus_device: Fact::d(1, "survey:boards (4370959's, borrowed: the same part)"),
+        adc_channels: Fact::d(14, "survey:boards (4370959's, borrowed: the same part)"),
+        adc_bits: Fact::d(10, "survey:boards (4370959's, borrowed: the same part)"),
+        loops: Fact::d(
+            &SELFTEST_LOOPS_UEMK,
+            "survey:boards (4370959's, borrowed: the same part)",
+        ),
+    }),
+};
+
 /// UEMK 4.4 "W-DOG ENA" (21 products fit it).
 ///
 /// Answered by the UEMK_EDGE register model, measured: the v2.2 build 03.10 drives this part through CBUS device 1 and

@@ -563,10 +563,11 @@ ngfxe-bluetooth = ["wire", "ns"]
 ngfxe-pmic-uem = ["models-part", "ns"]
 # never registered; read by the catalogue's tests alone
 ngfxe-products-sketches = ["products", "ns"]
-ngfxe-products-tiku = ["products", "ns"]     # behind the catalogue's feature `tiku`, in no default bundle
+ngfxe-products-tiku = ["products", "ns"]      # behind the catalogue's feature `tiku`, in no default bundle
 ngfxe-products-upp = ["products", "ns"]
-ngfxe-products-wd2 = ["products", "ns"]      # behind the catalogue's feature `wd2`, in no default bundle
-ngfxe-scenarios = ["host-adapters", "host"]  # out of the CLI, so the A/B and the trials link it; it starts processes and writes files
+ngfxe-products-wd2 = ["products", "ns"]       # behind the catalogue's feature `wd2`, in no default bundle
+ngfxe-products-upp-omap1 = ["products", "ns"] # behind the catalogue's feature `upp-omap1`, in no default bundle
+ngfxe-scenarios = ["host-adapters", "host"]   # out of the CLI, so the A/B and the trials link it; it starts processes and writes files
 ngfxe-signing = ["base", "std-h"]
 ngfxe-syncml = ["base", "ns"]
 ngfxe-skin = ["app-lib", "std-h"]

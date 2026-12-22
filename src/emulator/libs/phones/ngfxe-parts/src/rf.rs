@@ -152,6 +152,23 @@ pub static HELGO85_V4_4371005: RfPart = RfPart {
     ..HELGO85_4371005
 };
 
+/// HELGO86G (TFBGA88): a later member of the family in the HELGO85's package. No run has tuned on it: its model, its
+/// version and its chain's transmit lead are the family's, taken for it \[S\].
+pub static HELGO86G_4380053: RfPart = RfPart {
+    name: "HELGO86G",
+    nokia_code: Fact::c(
+        4_380_053,
+        ape_cmt_manual!("02", "parts p. 28 and p. 32 (HELGO86G TFBGA88)"),
+    ),
+    model: Fact::s(
+        ModelKey("helgo"),
+        "survey:dsp (one register map for the family's other members); no program that fits this one has run on it",
+    ),
+    version: Fact::s(0x0A, "survey:dsp (the family's 10, taken for it)"),
+    tx_lead: None,
+    rx_delay: None,
+};
+
 /// HLGA618A (TFA3F TFBGA108, N500).
 pub static HLGA618A_4370895: RfPart = RfPart {
     name: "HLGA618A",

@@ -1581,7 +1581,6 @@ fn every_sketch_board_is_listed_and_its_facts_counted() {
             ("nhm5", 104, 52, 0),
             ("nse1-up8r", 81, 40, 0),
             ("nse1-up8p", 81, 40, 0),
-            ("ra2", 105, 40, 3),
             ("rm356", 45, 28, 1),
             ("rm84", 81, 37, 4),
             ("rm86", 44, 27, 0),
@@ -1630,6 +1629,27 @@ fn the_wd2_family_keeps_the_same_rules() {
     );
 }
 
+/// The `upp-omap1` family's products (registered only under feature `upp-omap1`) keep the registered boards' rules
+/// whatever this build enables: the same walk over their products and the family's own media slots, both nodes'.
+#[test]
+fn the_upp_omap1_family_keeps_the_same_rules() {
+    use ngfxe_products_upp_omap1::products::ra2;
+    let mut w = Walker::default();
+    for p in ngfxe_products_upp_omap1::PRODUCTS {
+        w.product(p);
+    }
+    for s in ra2::MEDIA {
+        w.media(&ra2::RA2_R1, s);
+    }
+    assert!(w.failures.is_empty(), "{:#?}", w.failures);
+    assert!(
+        w.unknown > 0 && w.contested > 0,
+        "{} unknown, {} contested",
+        w.unknown,
+        w.contested
+    );
+}
+
 #[test]
 fn every_hardware_fact_carries_its_evidence() {
     let mut w = Walker::default();
@@ -1663,10 +1683,10 @@ fn encoded<T: ngfxe_desc::DigestRecord + ?Sized>(value: &T) -> Vec<u8> {
 }
 
 /// The machine digest's data side: no title, parts list's words, reference designator, citation or unknown fact's
-/// reason held by the catalogue, the sketches or the `tiku` or `wd2` family is in any board's encoding or media slot:
-/// what documents a value never moves a digest. Texts under eight bytes are left out (a short designator such as `D450`
-/// may be a substring of a value by chance), as is a text that is also a fact's value (a sketch die's title is its
-/// marking). The negative controls of `tests/machine_digest.rs` change those on the registered boards.
+/// reason held by the catalogue, the sketches or the `tiku`, `wd2` or `upp-omap1` family is in any board's encoding or
+/// media slot: what documents a value never moves a digest. Texts under eight bytes are left out (a short designator
+/// such as `D450` may be a substring of a value by chance), as is a text that is also a fact's value (a sketch die's
+/// title is its marking). The negative controls of `tests/machine_digest.rs` change those on the registered boards.
 #[test]
 fn no_board_s_digest_holds_what_documents_a_value() {
     let mut w = Walker::default();
@@ -1677,11 +1697,16 @@ fn no_board_s_digest_holds_what_documents_a_value() {
         .iter()
         .chain(ngfxe_products_tiku::PRODUCTS)
         .chain(ngfxe_products_wd2::PRODUCTS)
+        .chain(ngfxe_products_upp_omap1::PRODUCTS)
     {
         w.product(p);
     }
     let mut encodings: Vec<(String, Vec<u8>)> = CATALOGUE.boards().map(|b| (b.id.to_owned(), encoded(b))).collect();
-    for p in ngfxe_products_tiku::PRODUCTS.iter().chain(ngfxe_products_wd2::PRODUCTS) {
+    for p in ngfxe_products_tiku::PRODUCTS
+        .iter()
+        .chain(ngfxe_products_wd2::PRODUCTS)
+        .chain(ngfxe_products_upp_omap1::PRODUCTS)
+    {
         encodings.extend(p.boards.iter().map(|b| (b.id.to_owned(), encoded(*b))));
     }
     {
@@ -1693,6 +1718,10 @@ fn no_board_s_digest_holds_what_documents_a_value() {
         use ngfxe_products_wd2::products::rh51;
         w.media(&rh51::RH51_R1, &rh51::MMC);
         encodings.push((format!("{}.{}", rh51::MMC.node.id, rh51::MMC.name), encoded(&rh51::MMC)));
+    }
+    for s in ngfxe_products_upp_omap1::products::ra2::MEDIA {
+        w.media(&ngfxe_products_upp_omap1::products::ra2::RA2_R1, s);
+        encodings.push((format!("{}.{}", s.node.id, s.name), encoded(s)));
     }
     for (b, media) in ngfxe_products_sketches::BOARDS {
         encodings.push((b.id.to_owned(), encoded(b)));

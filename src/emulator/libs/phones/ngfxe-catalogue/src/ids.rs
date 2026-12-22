@@ -547,7 +547,7 @@ mod tests {
         );
         assert_eq!(parse_build_id("rh20-0408"), Some(("rh20", BuildIdTail::Frozen)));
         // a board id is no build id
-        for board in ["rh20-0913", "rm37", "nhl10-8214", "rh51-r1", "rh51-1bz", "ra2"] {
+        for board in ["rh20-0913", "rm37", "nhl10-8214", "rh51-r1", "rh51-1bz", "ra2-r1"] {
             assert_eq!(parse_build_id(board), None, "{board}");
         }
         assert_eq!(parse_build_id("RH20-v0515"), None, "a slug is lower case");
