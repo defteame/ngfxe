@@ -19,6 +19,7 @@ import {
   pressPhone,
   screen,
   state,
+  takesSettingsNote,
   untilMachine,
 } from "./drive.mjs";
 /** A picture of one colour, `w × h`, as a binary PPM (P6): what the camera's picker takes in (`.ppm`). */
@@ -36,7 +37,8 @@ function plainPpm(w, h, [r, g, b]) {
  *  fake one, the origin granted) taken at once and heard, and the test sound again, the device let go. `--shots DIR`
  *  keeps Status's group at each step (`status-media-*.png`); `--viewport phone` runs on a phone's screen and keeps
  *  Status's group alone, as it opens and with the test card chosen. */
-export async function mediaSwitch({ opt, page, importDie, stillScreen, steps, url, FAKE_DEVICES, TO_VIEWFINDER }) {
+export async function mediaSwitch(h) {
+  const { opt, page, importDie, stillScreen, answerSettings, steps, url, FAKE_DEVICES, TO_VIEWFINDER } = h;
   const shots = opt("--shots");
   const phone = opt("--viewport") === "phone";
   const { b, p, errors } = await page({
@@ -77,9 +79,12 @@ export async function mediaSwitch({ opt, page, importDie, stillScreen, steps, ur
     for (const name of ["camera", "microphone"]) {
       await b.cdp.send("Browser.setPermission", { permission: { name }, setting: "granted", origin });
     }
-    await importDie(p);
+    const row = await importDie(p);
     await powerOn(p, steps);
-    await stillScreen(p, 3000, 300000);
+    const idle = await stillScreen(p, 3000, 300000);
+    // the operator's settings note answered first: it comes 15 s after the phone registers, which it does for the call
+    // below, and would take the walk's keys
+    if (!phone) await answerSettings(p, { idle, note: takesSettingsNote(row.image.product) });
     await menuSection(p, "status");
     const group = await until(
       () => p.eval(`!!document.querySelector('[data-menu-group="media"] select[name="camera-input"]') || null`),

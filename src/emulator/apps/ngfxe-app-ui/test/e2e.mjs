@@ -273,6 +273,7 @@ import {
   transferEnd,
   untilMachine,
   viewsJourney,
+  withoutNetwork,
   zipNames,
 } from "./drive.mjs";
 
@@ -2920,7 +2921,10 @@ async function test_media_ask(answer) {
     const made = (await state(p)).phones.find((x) => x.key === row.key) ?? null;
     await powerOn(p, steps);
     const options = (await state(p)).draft;
-    await stillScreen(p, 3000, 300000);
+    // the operator's settings note answered first: it comes 15 s after the phone registers, which it does for the call
+    // below, and would take the walk's keys
+    const idle = await stillScreen(p, 3000, 300000);
+    await answerSettings(p, { idle, note: takesSettingsNote(row.image.product) });
     await guestWait(p, await guestMs(p), 5000);
     const atIdle = { asks: (await mediaAsks(p)).length, ask: await asks() };
     await keep("idle");
@@ -3736,7 +3740,8 @@ async function installByDrop(where) {
   };
   const seen = [];
   try {
-    await importDie(p);
+    const made = await importDie(p);
+    await withoutNetwork(p, made.name);
     await powerOn(p, steps);
     await keep("idle");
     const at = where === "phone" ? await centre(p, "[data-phone-keys]") : await centre(p, "h1");
@@ -5670,7 +5675,8 @@ const all = {
   "ask-granted": () => test_media_ask("granted"),
   "ask-denied": () => test_media_ask("denied"),
   "ask-pending": () => test_media_ask("pending"),
-  "media-switch": () => mediaSwitch({ opt, page, importDie, stillScreen, steps, url, FAKE_DEVICES, TO_VIEWFINDER }),
+  "media-switch": () =>
+    mediaSwitch({ opt, page, importDie, stillScreen, answerSettings, steps, url, FAKE_DEVICES, TO_VIEWFINDER }),
   ota: () => otaScene({ opt, page, importDie, downloads, regionHash, stillScreen, answerSettings }),
   images: test_images,
   remove: test_remove,

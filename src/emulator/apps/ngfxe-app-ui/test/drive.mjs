@@ -1670,6 +1670,16 @@ export async function saveConfig(p) {
   await until(async () => !(await p.eval(`!!document.querySelector('[role="dialog"]')`)), 10000, "the sheet closed");
 }
 
+/** Phone `name` (Home shown) set to start without the operator network: a registered phone shows the operator's settings
+ *  note on its idle screen 15 s after it registers, at each start, and a menu walk begun then, or once it is back there,
+ *  would open the note's Options for the Menu. A scene that needs the network (a call) answers the note first instead
+ *  (e2e.mjs's `answerSettings`). */
+export async function withoutNetwork(p, name = current) {
+  await configure(p, name);
+  await setOption(p, "network", false);
+  await saveConfig(p);
+}
+
 /** Sets the form's segmented choice `name` (`[data-option]`, a radio group) to `value` by clicking its segment. */
 export async function chooseSegment(p, name, value) {
   const sel = `[data-option="${name}"] [role="radio"][value="${value}"]`;

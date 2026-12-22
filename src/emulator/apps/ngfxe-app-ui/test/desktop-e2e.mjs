@@ -132,6 +132,7 @@ import {
   transferEnd,
   uncovered,
   viewsJourney,
+  withoutNetwork,
   zipNames,
 } from "./drive.mjs";
 
@@ -1224,15 +1225,6 @@ async function installed(p, name, also = () => true) {
   );
 }
 
-/** Phone `name` (Home shown) set to start without the operator network: a registered 6220 shows the operator's settings
- *  note on its idle screen 15 s after it registers, and a menu walk begun then, or once it is back there, would open the
- *  note's Options for the Menu. */
-async function withoutNetwork(p, name) {
-  await configure(p, name);
-  await setOption(p, "network", false);
-  await saveConfig(p);
-}
-
 /** Menu › Games › the first game, Options › Open (the native test's keys on 04.08), from the idle screen: its canvas's
  *  colour on the screen, within machine time. */
 async function runGame(p, colour) {
@@ -1765,11 +1757,8 @@ async function test_sounds(p) {
 async function test_pop_port(p) {
   if ((await state(p)).phone.open) await closePhone(p);
   const a = await phoneOf(p, buildA);
-  // no operator network: its settings note comes over the 6220's idle screen about 22 s into each start, so the screen
-  // with the car kit's icon would be told from the one after the start again by the note
-  await configure(p, a.name);
-  await setOption(p, "network", false);
-  await saveConfig(p);
+  // the screen with the car kit's icon would be told from the one after the start again by the network's note
+  await withoutNetwork(p, a.name);
   const set = async (value) => {
     await menuSection(p, "config");
     // the select chosen by the keyboard (`choose`): a click would open the system's own list, which takes the window's
