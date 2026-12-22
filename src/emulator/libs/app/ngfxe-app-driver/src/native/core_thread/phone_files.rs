@@ -106,6 +106,11 @@ impl PhoneFiles {
         self.program.is_some()
     }
 
+    /// Whether a phone's files are open.
+    pub(super) fn any(&self) -> bool {
+        !self.open.is_empty()
+    }
+
     fn number(&mut self) -> u32 {
         self.next = self.next.wrapping_add(1);
         self.next

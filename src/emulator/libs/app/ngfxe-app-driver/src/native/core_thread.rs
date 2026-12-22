@@ -124,7 +124,8 @@ pub(super) struct Scanned {
     gone: Vec<String>,
 }
 
-/// How long the thread waits for a command when nothing runs (the sound's device looked after between).
+/// How long the thread waits for a command when nothing runs and a phone's files are being read (their helper's silence
+/// looked after between).
 const WAIT: Duration = Duration::from_millis(50);
 /// How often the sound's device is looked after and its counters given the phone's.
 const MAINTAIN: Duration = Duration::from_millis(250);
@@ -354,25 +355,22 @@ pub(super) fn run(
         c.maintain();
         c.files_tick();
         match c.pace {
-            // out of sight nothing is looked after: the system counts what wakes a program it put away
-            Pace::Wait if c.away.is_some() => match rx.recv() {
-                Ok(m) => c.take(m),
-                Err(_) => break,
-            },
-            Pace::Wait => match rx.recv_timeout(WAIT) {
+            Pace::Wait => match wait(rx, c.looks_again()) {
                 Ok(m) => c.take(m),
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => break,
             },
             Pace::Until(t) => {
-                // the pacer's sleep, a millisecond at a time with the channel checked between (`thread::sleep` is a
-                // high-resolution timer on Windows, so a key waits no longer)
-                let now = Instant::now();
-                if now < t {
-                    std::thread::sleep((t - now).min(Duration::from_millis(1)));
-                } else {
+                let left = t.saturating_duration_since(Instant::now());
+                if left.is_zero() {
                     c.feed_camera();
                     c.step();
+                } else {
+                    match nap(rx, left) {
+                        Ok(m) => c.take(m),
+                        Err(RecvTimeoutError::Timeout) => {}
+                        Err(RecvTimeoutError::Disconnected) => break,
+                    }
                 }
             }
             Pace::Run => {
@@ -382,6 +380,31 @@ pub(super) fn run(
         }
     }
     c.shut();
+}
+
+/// Waits for a word, `limit` at most (none: until one comes).
+fn wait<T>(rx: &Receiver<T>, limit: Option<Duration>) -> Result<T, RecvTimeoutError> {
+    match limit {
+        Some(limit) => rx.recv_timeout(limit),
+        None => rx.recv().map_err(|_| RecvTimeoutError::Disconnected),
+    }
+}
+
+/// The pacer's sleep: `left` of it, a word ending it at once.
+#[cfg(not(windows))]
+fn nap<T>(rx: &Receiver<T>, left: Duration) -> Result<T, RecvTimeoutError> {
+    rx.recv_timeout(left)
+}
+
+/// The pacer's sleep: `left` of it, a word ending it within a millisecond. Windows ends a wait for a word at its 16 ms
+/// tick; `thread::sleep` there is a high-resolution timer.
+#[cfg(windows)]
+fn nap<T>(rx: &Receiver<T>, left: Duration) -> Result<T, RecvTimeoutError> {
+    std::thread::sleep(left.min(Duration::from_millis(1)));
+    rx.try_recv().map_err(|e| match e {
+        TryRecvError::Empty => RecvTimeoutError::Timeout,
+        TryRecvError::Disconnected => RecvTimeoutError::Disconnected,
+    })
 }
 
 /// What this core makes dies with: its factory revision and machine behaviour, and the pairs of the lays with their
@@ -497,6 +520,19 @@ impl Core {
             Next::Sleep(us) => Pace::Until(Instant::now() + Duration::from_micros(us)),
             Next::Wait => Pace::Wait,
         };
+    }
+
+    /// How soon a core with no phone running has something to look after: a phone's files being read, the sound's device.
+    /// `None`: nothing until a word comes. Out of sight ([`Core::leave`]) nothing is looked after, since the system counts
+    /// what wakes a program it put away.
+    fn looks_again(&self) -> Option<Duration> {
+        if self.away.is_some() {
+            None
+        } else if self.files.any() {
+            Some(WAIT)
+        } else {
+            self.services.audio.as_ref().map(|_| MAINTAIN)
+        }
     }
 
     /// The sound's output looked after (opened again after an error or a stall), its counters the phone's.
@@ -1513,6 +1549,42 @@ impl Core {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A sleep lasts as long as it is asked, a word ends it at once, and a wait without a limit ends with a word alone.
+    #[test]
+    fn a_word_ends_a_sleep_and_nothing_else_does() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        let t = Instant::now();
+        let left = Duration::from_millis(20);
+        while t.elapsed() < left {
+            assert_eq!(nap(&rx, left - t.elapsed()), Err(RecvTimeoutError::Timeout));
+        }
+        let long = Duration::from_secs(60);
+        std::thread::scope(|s| {
+            for say in [1, 2] {
+                let tx = tx.clone();
+                s.spawn(move || {
+                    std::thread::sleep(Duration::from_millis(20));
+                    tx.send(say).unwrap();
+                });
+                let t = Instant::now();
+                let word = if say == 1 {
+                    loop {
+                        match nap(&rx, long) {
+                            Err(RecvTimeoutError::Timeout) => {}
+                            r => break r,
+                        }
+                    }
+                } else {
+                    wait(&rx, None)
+                };
+                assert_eq!(word, Ok(say));
+                assert!(t.elapsed() < long / 2, "{:?}", t.elapsed());
+            }
+        });
+        drop(tx);
+        assert_eq!(wait(&rx, None), Err(RecvTimeoutError::Disconnected));
+    }
 
     use ngfxe_emu_proto::api::ReplayHeader;
     use ngfxe_emu_proto::encode_replay_header;
