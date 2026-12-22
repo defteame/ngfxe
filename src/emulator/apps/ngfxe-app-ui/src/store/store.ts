@@ -752,6 +752,8 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       } catch (e) {
         const p = get().phone;
         if (p?.key === key && !failed(p.state)) patchPhone({ state: { refused: [errorText(e)] } });
+        // stopped while it was opening: the core had no phone to close, so no library follows
+        if (p === null && get().closing) set({ closing: false, message: closedWords });
       }
     };
 
@@ -1360,6 +1362,8 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       closePhone(note, deleting = false) {
         const p = get().phone;
         if (!p) return;
+        // a phone the core refused to start is not running there: nothing to close, and no library to wait for
+        const refused = typeof p.state === "object" && "refused" in p.state;
         core.focusLost();
         // the phone stops at once; its files are written after (a snapshot or a screenshot just taken among them), and
         // the core lists the library again when they are: said until then (a page reloaded meanwhile loses them)
@@ -1377,18 +1381,17 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
           phone: null,
           dialog: null,
           notice: null,
-          closing: true,
+          closing: !refused,
           // a Save of the phone waiting for its listing ends at the close's (`../model/options/saved.ts`)
           savesWaiting: startedOrStopped(get().savesWaiting, p.key),
           // no phone: the whole app's stage
           stage: stageFor((k) => deps.prefs.get(k), null, false, stageRule()),
-          message: {
-            text: deleting ? "Deleting…" : "Stopping…",
-            error: false,
-          },
+          message: refused ? null : { text: deleting ? "Deleting…" : "Stopping…", error: false },
         });
-        closesAsked++;
-        core.closePhone();
+        if (!refused) {
+          closesAsked++;
+          core.closePhone();
+        }
         get().detachLive();
         get().forgetContent();
         get().forgetMms();

@@ -1119,6 +1119,43 @@ describe("where Stop leads: Home, whichever page the phone was started from", ()
       expect(h.store.getState().route).toBe("home");
     }
   });
+
+  // the core holds no phone after a refusal: a close of it lists no library, and the next start waited a minute for one
+  const REFUSALS = [
+    ["an old snapshot", "refusing snapshot: the snapshot was taken on a different die", { snapshot: "old.snap" }],
+    ["a memory that cannot be read", "cannot read phones/everyday/final.nor", undefined],
+  ] as const;
+  for (const [what, words, from] of REFUSALS) {
+    it(`a start refused for ${what}: Back to Home closes nothing, and the next start runs at once`, async () => {
+      const h = await started({ tickMs: 20 });
+      vi.spyOn(h.core, "open").mockRejectedValueOnce(new Error(words));
+      const close = vi.spyOn(h.core, "closePhone");
+      await h.store.getState().startPhone("phone:everyday", from);
+      expect(h.store.getState().phone?.state).toEqual({ refused: [words] });
+      h.store.getState().stop(true);
+      expect(h.store.getState()).toMatchObject({ phone: null, route: "home", closing: false, message: null });
+      expect(close).not.toHaveBeenCalled();
+      await h.store.getState().startPhone("phone:everyday");
+      await running(h);
+    });
+  }
+
+  it("a phone stopped while it opens, then refused: nothing is waited for", async () => {
+    const h = await started({ tickMs: 20 });
+    let refuse: (e: Error) => void = () => undefined;
+    vi.spyOn(h.core, "open").mockImplementationOnce(() => new Promise((_, no) => (refuse = no)));
+    const start = h.store.getState().startPhone("phone:everyday");
+    await vi.waitFor(() => {
+      expect(h.store.getState().phone?.state).toBe("opening");
+    });
+    h.store.getState().stop(true);
+    expect(h.store.getState().closing).toBe(true);
+    refuse(new Error("cannot read phones/everyday/final.nor"));
+    await start;
+    expect(h.store.getState().closing).toBe(false);
+    await h.store.getState().startPhone("phone:everyday");
+    await running(h);
+  });
 });
 
 describe("Home's Delete of a phone instance", () => {
