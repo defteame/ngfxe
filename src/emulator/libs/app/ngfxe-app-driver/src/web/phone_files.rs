@@ -13,6 +13,8 @@
 //!
 //! The worker's messages are plain objects (`@ngfxe/core`'s `src/phone-files/messages.ts` types them).
 
+use std::rc::Rc;
+
 use js_sys::{Array, Float64Array, Object, Reflect, Uint8Array, Uint32Array};
 use ngfxe_app_model::folder::PREBUILT_FILE;
 use ngfxe_app_model::store::layout::PhoneDir;
@@ -261,8 +263,9 @@ async fn prebuilt(w: &Shared, store: &Store, dir: &PhoneDir, port: &MessagePort)
     let Some((image, factory)) = Box::pin(image_of(w, store, dir)).await else {
         return;
     };
+    let w2 = Rc::clone(w);
     let store2 = store.clone();
-    let dir2 = dir.path.clone();
+    let dir2 = dir.clone();
     let kept = Closure::<dyn FnMut(MessageEvent)>::new(move |ev: MessageEvent| {
         let Some(text) = Reflect::get(&ev.data(), &"prebuilt".into())
             .ok()
@@ -271,16 +274,31 @@ async fn prebuilt(w: &Shared, store: &Store, dir: &PhoneDir, port: &MessagePort)
         else {
             return;
         };
+        let w = Rc::clone(&w2);
         let store = store2.clone();
         let path = path.clone();
         let dir = dir2.clone();
         wasm_bindgen_futures::spawn_local(async move {
-            // a folder deleted meanwhile is not made again
-            if store
-                .exists(&format!("{dir}/{}", ngfxe_app_model::folder::RECORD_FILE))
-                .await
-            {
+            // the folder of a phone another tab runs is that tab's: the list is made again when next asked for
+            let here = || w.borrow().phone.as_ref().is_some_and(|p| p.dir() == dir.path);
+            let own = if here() {
+                None
+            } else {
+                let Some(own) = owner::claim_unasked(&w, &dir).await else {
+                    return;
+                };
+                Some(own)
+            };
+            // a folder deleted meanwhile is not made again, and one whose phone another tab took over meanwhile is left
+            // (IndexedDB answers only once a state on its way is kept)
+            let there = store
+                .exists(&format!("{}/{}", dir.path, ngfxe_app_model::folder::RECORD_FILE))
+                .await;
+            if there && (own.is_some() || here()) {
                 let _ = store.write(&path, text.as_bytes()).await;
+            }
+            if let Some(own) = own {
+                own.let_go().await;
             }
         });
     });

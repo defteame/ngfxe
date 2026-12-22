@@ -12,7 +12,8 @@
 //! - Let go ([`Owned::let_go`]) when the phone closes, its files closed first.
 //! - A change to the folder of a phone that does not run (its memory card) has a lock of its own ([`claim`],
 //!   [`PhoneDir::change_lock`]): refused while another tab runs the phone, and a power-on waits for its end. The phone's
-//!   own lock always means that the phone runs, as the pages read it.
+//!   own lock always means that the phone runs, as the pages read it. A change nobody asked for (a write cut short
+//!   finished as the phones are listed) leaves a phone just taken over from this tab alone too ([`claim_unasked`]).
 //!
 //! An engine without Web Locks runs the phone unowned.
 
@@ -222,8 +223,10 @@ pub(super) async fn acquire(w: &Shared, dir: &PhoneDir) -> Result<Option<Owned>,
     let w2 = Rc::clone(w);
     let flag: Rc<Cell<bool>> = Rc::default();
     let flag2 = Rc::clone(&flag);
+    let dir2 = dir.clone();
     let stolen: Rc<dyn Fn()> = Rc::new(move || {
         flag2.set(true);
+        w2.borrow_mut().taken = Some((dir2.clone(), js_sys::Date::now()));
         super::library::taken_over(&w2);
     });
     let Some(own) = within(&dir.lock(), (WAIT_MS, AGAIN_MS), &stolen, &flag).await? else {
@@ -260,4 +263,14 @@ pub(super) async fn claim(w: &Shared, dir: &PhoneDir, wait: f64) -> Option<Owned
         }
         super::library::sleep_ms(CLAIM_AGAIN_MS).await;
     }
+}
+
+/// [`claim`] without a wait, for a change nobody asked for: `None` too for a phone another tab took over from this one
+/// less than [`WAIT_MS`] ago. Its lock is free between the steal and that tab's own request.
+pub(super) async fn claim_unasked(w: &Shared, dir: &PhoneDir) -> Option<Owned> {
+    let taken = matches!(&w.borrow().taken, Some((d, at)) if d == dir && js_sys::Date::now() - at < WAIT_MS);
+    if taken {
+        return None;
+    }
+    claim(w, dir, 0.0).await
 }

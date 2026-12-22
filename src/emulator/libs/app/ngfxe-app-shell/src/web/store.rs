@@ -908,7 +908,17 @@ impl Store {
                 file,
             });
         }
-        let file = self.open(path).await?;
+        let file = match self {
+            // written whole, so what it held is not read: the read would wait for every write before it, and a phone taken
+            // over by another tab meanwhile would still be written to
+            Store::Idb(db) => SyncFile::Idb(Rc::new(IdbFile {
+                db: db.clone(),
+                path: path.to_owned(),
+                data: RefCell::default(),
+                answers: Rc::default(),
+            })),
+            _ => self.open(path).await?,
+        };
         if let Err(e) = file.truncate(0) {
             file.close();
             return Err(e);

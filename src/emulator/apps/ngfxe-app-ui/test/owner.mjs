@@ -15,6 +15,7 @@ import {
   clickSettled,
   exportCard,
   KEYS,
+  menuSection,
   phoneMenu,
   powerOn,
   pressTaken,
@@ -25,6 +26,7 @@ import {
   zipNames,
 } from "./drive.mjs";
 import { committedIn, zipEntry } from "./kept.mjs";
+import { heldList, holdList, loggedWrites, logWrites, writesOnceTaken } from "./writes.mjs";
 
 /** Every notice the core gives the page, kept as it comes (a preloaded script: each `notice` event of the core's
  *  worker, shown as the page's notice or as a toast). */
@@ -217,32 +219,37 @@ async function keptFiles(p, folder, idb) {
   return out;
 }
 
-/** The files of a phone folder's memory card: the one in the slot, the one taken out, and one on its way between the two.
- *  Each one's size and SHA-256, `null` where there is none. */
+/** The file `path` as the origin keeps it: its size and SHA-256, `null` where there is none. */
+function fileAt(p, path, idb) {
+  if (idb)
+    return (
+      p
+        .eval(`window.__ngfxe.hash(${JSON.stringify(path)})`)
+        // the core's answer for a file that is not there has neither
+        .then((x) => (x?.sha256 ? { size: x.size, sha256: x.sha256 } : null))
+        .catch(() => null)
+    );
+  return p.eval(`(async () => {
+    let d = await (await navigator.storage.getDirectory()).getDirectoryHandle("ngfxe");
+    const parts = ${JSON.stringify(path)}.split("/");
+    try {
+      for (const x of parts.slice(0, -1)) d = await d.getDirectoryHandle(x);
+      const b = await (await (await d.getFileHandle(parts.at(-1))).getFile()).arrayBuffer();
+      const sum = [...new Uint8Array(await crypto.subtle.digest("SHA-256", b))];
+      return { size: b.byteLength, sha256: sum.map((x) => x.toString(16).padStart(2, "0")).join("") };
+    } catch (e) {
+      if (e.name === "NotFoundError") return null;
+      throw e;
+    }
+  })()`);
+}
+
+/** The files of a phone folder's memory card (`fileAt`): the one in the slot, the one taken out, and one on its way
+ *  between the two. */
 async function cardFiles(p, folder, idb) {
   const out = {};
-  for (const name of ["upp.mmc", "upp.mmc.out", "upp.mmc.moving"]) {
-    const path = `${folder}/media/${name}`;
-    out[name] = idb
-      ? await p
-          .eval(`window.__ngfxe.hash(${JSON.stringify(path)})`)
-          // the core's answer for a file that is not there has neither
-          .then((x) => (x?.sha256 ? { size: x.size, sha256: x.sha256 } : null))
-          .catch(() => null)
-      : await p.eval(`(async () => {
-          let d = await (await navigator.storage.getDirectory()).getDirectoryHandle("ngfxe");
-          const parts = ${JSON.stringify(path)}.split("/");
-          try {
-            for (const x of parts.slice(0, -1)) d = await d.getDirectoryHandle(x);
-            const b = await (await (await d.getFileHandle(parts.at(-1))).getFile()).arrayBuffer();
-            const sum = [...new Uint8Array(await crypto.subtle.digest("SHA-256", b))];
-            return { size: b.byteLength, sha256: sum.map((x) => x.toString(16).padStart(2, "0")).join("") };
-          } catch (e) {
-            if (e.name === "NotFoundError") return null;
-            throw e;
-          }
-        })()`);
-  }
+  for (const name of ["upp.mmc", "upp.mmc.out", "upp.mmc.moving"])
+    out[name] = await fileAt(p, `${folder}/media/${name}`, idb);
   return out;
 }
 
@@ -328,13 +335,15 @@ async function usage(p, origin) {
 export function ownerScenes(h) {
   /** `owner-take-over`: page A runs the phone; page B's Start asks (the phone is open in another tab); *Take it over
    *  here*: A's phone stops at once, A is told, and A writes nothing more (the die and the journal as B left them at
-   *  its start, until B's first commit); A's Export (its tab brought to the front again, the card's menu and item
-   *  pressed through `phoneMenu`) reads the folder's committed state; B runs it. */
+   *  its start, until B's first commit; and none of A's workers writes into the folder from the moment B took it, to the
+   *  scene's end: `writesOnceTaken`); A's Export (its tab brought to the front again, the card's menu and item pressed
+   *  through `phoneMenu`) reads the folder's committed state; B runs it. */
   async function takeOver() {
     const { b, p: a, errors } = await h.page({ preload: TOASTS });
     const dl = await h.downloads(b);
     try {
       const made = await h.importDie(a);
+      const workersA = await logWrites(a);
       const runA = await powerOn(a, 1);
       const folder = runA.phone.folder.replace(/^this browser's /, "");
       await committed(a);
@@ -425,12 +434,15 @@ export function ownerScenes(h) {
         : await committedIn(pb, folder);
       const aSaid = await toasts(a);
       const verdict = steadyVerdict(steady);
+      const late = writesOnceTaken(await loggedWrites(a, workersA), folder);
       const checks = {
         asked: asked === true && words.includes("This phone is open in another tab"),
         a_stopped: !aStopped.phone.open,
         a_told: count(aSaid, "This phone was taken over in another tab") === 1,
         b_runs: runB.phone.state === "running",
         a_writes_nothing: verdict.ok,
+        // the log had A's own writes while it ran the phone, saw B take it, and has none since
+        a_logged_no_write: late.before.length > 0 && late.taken !== null && late.after.length === 0,
         a_export_committed: zipDie !== null && sha256(zipDie) === now.committed,
         export_has_no_journal: !(zipNames(zip) ?? []).some((e) => /die\.j[01]$/.test(e.name)),
         plain_words: DIALOG.every((d) => words.includes(d)) && plain(aSaid),
@@ -442,6 +454,12 @@ export function ownerScenes(h) {
         storage: runA.storage,
         steady: verdict.words,
         ...changesShown(shown),
+        logged: {
+          before: late.before.length,
+          since_the_press: late.before.filter((x) => x.t >= tookOver),
+          taken_ms: late.taken === null ? null : late.taken - tookOver,
+          after: late.after.slice(0, 10),
+        },
         files_at_b: atB,
         said: aSaid,
         errors,
@@ -670,6 +688,67 @@ export function ownerScenes(h) {
     }
   }
 
+  /** `owner-late-list`: page B takes the phone over while page A's list of the files that came with it (`prebuilt.tsv`)
+   *  is on its way into the folder, held back until B has the phone (`LATE_LIST`). A then writes nothing there. B, which
+   *  did not make the phone, makes the list itself once its *Phone content* is opened: the same, byte for byte. */
+  async function lateList() {
+    const { b, p: a, errors } = await h.page({ preload: TOASTS });
+    try {
+      const made = await h.importDie(a);
+      const workersA = await logWrites(a);
+      await holdList(a);
+      const runA = await powerOn(a, 1);
+      const folder = runA.phone.folder.replace(/^this browser's /, "");
+      const idb = String(runA.storage ?? "").includes("IndexedDB");
+      await until(() => heldList(a, workersA), 120000, "page A's list on its way into the folder");
+      const pb = await openApp(b, h.at, errors);
+      const workersB = await logWrites(pb);
+      await startCard(pb, (await state(pb)).phones.find((x) => x.key === made.key)?.name);
+      await until(async () => ((await state(pb))?.dialog === "held" ? true : null), 30000, "B asked");
+      await pressTaken(pb, "[data-held-ask] button", "Take it over here", {
+        what: "Take it over here",
+        taken: (s) => s?.dialog !== "held" || null,
+      });
+      const once = async () => writesOnceTaken(await loggedWrites(a, workersA), folder);
+      await until(async () => (await once()).taken, 30000, "the phone taken from page A");
+      await until(async () => ((await state(a))?.phone.open === false ? true : null), 30000, "A's phone stopped");
+      const list = await heldList(a, workersA, { go: true });
+      const runB = await until(
+        async () => {
+          const s = await state(pb);
+          return s?.phone.state === "running" ? s : null;
+        },
+        90000,
+        "B's phone running",
+      );
+      // the page that makes a phone asks for its list by itself; any other one does as it shows the phone's files
+      await menuSection(pb, "files");
+      const own = async () => (await loggedWrites(pb, workersB)).some((x) => x.file.endsWith("/prebuilt.tsv"));
+      const madeByB = await until(async () => ((await own()) ? true : null), 60000, "B's own list").catch(() => false);
+      await sleep(3000);
+      const kept = await fileAt(pb, `${folder}/prebuilt.tsv`, idb);
+      const late = await once();
+      const checks = {
+        held_until_taken: list?.held > 0,
+        a_logged_no_write: late.after.length === 0,
+        b_runs: runB.phone.state === "running",
+        b_makes_the_list: madeByB,
+        same_list: kept !== null && kept.sha256 === sha256(Buffer.from(list?.tsv ?? "")),
+        no_errors: errors.length === 0,
+      };
+      return {
+        ok: Object.values(checks).every(Boolean),
+        checks,
+        storage: runA.storage,
+        after: late.after.slice(0, 10),
+        list: { held: list?.held, bytes: Buffer.byteLength(list?.tsv ?? ""), kept },
+        errors,
+      };
+    } finally {
+      await b.close();
+    }
+  }
+
   /** `owner-card` (--die: a phone's that has a slot for a memory card): page A runs its phone with a card in it (the one a
    *  new phone comes with, or an empty one put in) and pauses it, so nothing of it is written meanwhile. Page B's
    *  *Memory card…* then takes the card out, and puts another in: each is refused, its dialog says why, and the card's
@@ -776,6 +855,7 @@ export function ownerScenes(h) {
 
   return {
     "owner-card": card,
+    "owner-late-list": lateList,
     "owner-take-over": takeOver,
     "owner-wait": waitForTab,
     "owner-restored": restored,

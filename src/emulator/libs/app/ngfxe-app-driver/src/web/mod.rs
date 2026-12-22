@@ -59,6 +59,7 @@ use std::rc::Rc;
 use js_sys::{Array, ArrayBuffer, Function, Object, Reflect, Uint8Array};
 use ngfxe_app_model::command::{Notice, PhoneCmd};
 use ngfxe_app_model::recent::Recent;
+use ngfxe_app_model::store::layout::PhoneDir;
 use ngfxe_app_proto::face::Face;
 use ngfxe_app_proto::protocol::{Command, Event, PROTOCOL};
 use ngfxe_app_shell::image::PhoneImage;
@@ -140,6 +141,8 @@ pub struct Core {
     owned: Option<owner::Owned>,
     /// The phones stopped here whose locks are not let go yet.
     letting_go: u32,
+    /// The phone another tab took over from this one last, and when (`Date.now`): that tab is starting it.
+    taken: Option<(PhoneDir, f64)>,
     keeping: bool,
     /// The keeper's appends (`crate::keeper::keeper_due`): when it last started on some (`Performance::now`, ms), and
     /// whether the next kick writes them regardless of time (a stop, a pause, the page hidden).

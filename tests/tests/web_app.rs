@@ -1300,8 +1300,9 @@ fn checked(test: &str, query: &str, scene: &str, checks: &[&str]) -> Option<Vec<
 }
 
 /// Two pages on one phone, in OPFS and IndexedDB (`?store=idb`): page B's Start asks (*This phone is open in another
-/// tab*) and takes it over from page A, which stops at once, is told, and writes nothing more; A's *Export phone
-/// instance* holds the committed state and no journal.
+/// tab*) and takes it over from page A, which stops at once, is told, and writes nothing more (the folder's files as B
+/// left them, and A's workers' own log of their writes); A's *Export phone instance* holds the committed state and no
+/// journal.
 #[test]
 #[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
 fn one_tab_takes_a_phone_over_from_another_and_the_first_writes_nothing_after() {
@@ -1317,9 +1318,34 @@ fn one_tab_takes_a_phone_over_from_another_and_the_first_writes_nothing_after() 
                 "a_told",
                 "b_runs",
                 "a_writes_nothing",
+                "a_logged_no_write",
                 "a_export_committed",
                 "export_has_no_journal",
                 "plain_words",
+                "no_errors",
+            ],
+        );
+    }
+}
+
+/// Page B takes a phone over while page A's list of the files that came with it (`prebuilt.tsv`) is on its way into the
+/// folder, in OPFS and IndexedDB: A's storage answers only once B has the phone, and A writes nothing there. B makes the
+/// list itself, the same byte for byte.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_list_on_its_way_is_not_written_once_another_tab_has_the_phone() {
+    let test = "web_app::a_list_on_its_way_is_not_written_once_another_tab_has_the_phone";
+    for query in ["", "?store=idb"] {
+        checked(
+            test,
+            query,
+            "owner-late-list",
+            &[
+                "held_until_taken",
+                "a_logged_no_write",
+                "b_runs",
+                "b_makes_the_list",
+                "same_list",
                 "no_errors",
             ],
         );

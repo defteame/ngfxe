@@ -17,7 +17,7 @@ use ngfxe_app_shell::intake;
 
 use super::config::save_recent;
 use super::store_of;
-use crate::web::{Shared, notice, post};
+use crate::web::{Shared, notice, owner, post};
 use ngfxe_app_model::store::layout::{self, DIES, IMAGES, PHONES, PhoneDir};
 use ngfxe_app_shell::cards::{self, FolderFacts, ImageFacts, RowKey};
 use ngfxe_app_shell::journal::{self, Recovered};
@@ -261,8 +261,21 @@ pub(in crate::web) async fn image_folders(w: &Shared, store: &Store) -> std::col
         .collect()
 }
 
+/// A write cut short in the folder of a phone that does not run here, finished ([`settle`]) with the folder held for the
+/// change. One that another tab runs, or starts now, is left as it is: its journal is that tab's.
+async fn finish(w: &Shared, store: &Store, dir: &PhoneDir) {
+    let [a, b] = &dir.journal();
+    if !store.exists(a).await && !store.exists(b).await {
+        return;
+    }
+    if let Some(own) = Box::pin(owner::claim_unasked(w, dir)).await {
+        let _ = Box::pin(settle(store, dir, 0.0)).await;
+        own.let_go().await;
+    }
+}
+
 /// The phone folders in storage: each folder's facts and each kept phone (its folder, its image's stamp, its die
-/// identified), a write cut short finished first, except under the running phone.
+/// identified), a write cut short finished first, except under a phone that runs, here or in another tab.
 async fn scan_folders(
     w: &Shared,
     store: &Store,
@@ -274,10 +287,9 @@ async fn scan_folders(
         if !is_dir {
             continue;
         }
-        // a write cut short finished first (one another tab holds is left for later)
         let d = PhoneDir::of(&slug);
         if !running(w, &d) {
-            let _ = Box::pin(settle(store, &d, 0.0)).await;
+            Box::pin(finish(w, store, &d)).await;
         }
         if let Some(f) = Box::pin(folder_facts(store, &slug, &defaults, async |die: &str| {
             identify(w, store, die).await
