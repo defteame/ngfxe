@@ -641,8 +641,8 @@ pub const FBUS_OFF: ([u8; 6], u64, u64, &str) = (
     "the firmware wrote WDR = 0 (hw_uem_poweroff) -- the run ends here",
 );
 /// The MTC server's broadcast between the power-off's answer and the switch-off, as the PC end receives it (message
-/// `0xC0`, `00 04`), and its node tick \[C:run: `wd2_boot`, behaviour 31\].
-pub const FBUS_OFF_STATE: ([u8; 6], u64) = ([0x00, 0x24, 0x00, 0xC0, 0x00, 0x04], 252_883_712);
+/// `0xC0`, `00 04`), and its node tick \[C:run: `wd2_boot`, behaviour 33\].
+pub const FBUS_OFF_STATE: ([u8; 6], u64) = ([0x00, 0x24, 0x00, 0xC0, 0x00, 0x04], 252_893_184);
 /// The router's presence byte for PhoNet device `0x7C`, the DSP: `0x8000AB38` + (device >> 2), which the MTC server's
 /// device sync asks \[C:fw: 4.0421.4's `0x528AA00C`\].
 pub const PRESENCE_7C: u32 = 0x8000_AB57;

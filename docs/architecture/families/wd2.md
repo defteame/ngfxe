@@ -65,6 +65,16 @@ software is an extension of it, with its own tasks, and takes the 2G body's, whi
 interrupt controllers' sources. Each prints its messages through a port of the trace window, and a run shows both as
 its `OSMO` lines.
 
+### Sleep and the MBUS
+
+The cellular software ends its idle routine in one of two sleeps, a store to the system controller that stops the MCU
+until an interrupt comes. In the deeper one the kernel's tick is off and Timer5 counts the time slept, which is added to
+the phone's clock at the wake. While the DSP is held too, the machine goes over the steps of a sleep in one.
+
+Once the first start's questions are answered the phone broadcasts one frame on its MBUS, and allows no sleep until the
+frame is out [C:fw]. The bus is [the UPP's](upp.md#mbus-and-the-fbus-cable), with nothing on it: the frame goes out, no
+answer comes, and none is sent again [C:run: the 7610, ten minutes at the idle screen].
+
 ### Nokia's two digests
 
 The boot code checks two MD5 digests before it starts the kernel: the core's ROM and the variant's extension ROM. A

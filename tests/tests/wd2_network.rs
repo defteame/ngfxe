@@ -16,9 +16,11 @@
 //!   at the network's frames;
 //! - the burst coder checked the blocks the DSP received, every one good, and encoded the ones it sent.
 //!
-//! The same phone then idles for a minute and a few seconds, the cellular software asleep between the network's pages,
-//! and holds:
+//! S60's two questions at its first start (the time, the date) are then answered with OK, and the phone idles for a minute
+//! and a few seconds at its idle screen, the cellular software asleep between the network's pages, and holds:
 //!
+//! - the frame it broadcasts on its MBUS once the questions are answered has gone out and none waits: with no cable on
+//!   the bus nobody answers it. While one waits the phone does not sleep;
 //! - its clock keeps the machine's time: over a minute the kernel's count of ticks and the machine's steps agree within
 //!   one tick, 15.625 ms. A sleep is counted at its end, so what is compared is the least the count is behind in the
 //!   first and in the last seconds;
@@ -53,6 +55,9 @@ const TICK: u64 = SECOND / 64;
 /// The kernel's count of its ticks since the phone's time was set, 64 bits, at its virtual address \[C:fw: the light
 /// and the deep sleep add the ticks slept to it, and the system's time is its base and 15,625 µs for each\].
 const TICKS: u32 = 0x8000_0508;
+/// The MBUS driver's bytes at their virtual addresses \[C:fw\]: the frames it holds, which its check whether the phone may
+/// sleep reads (`0x528B0C70`), and the number it gave the last one it took up to send (`0x528B0B18`).
+const MBUS: (u32, u32) = (0x8000_ACA5, 0x800C_58B4);
 /// How long the phone idles, and the seconds at its start and at its end in which the clock is read.
 const IDLE: u64 = 60 * SECOND;
 /// See [`IDLE`].
@@ -116,6 +121,27 @@ fn ticks_of(s: &Session) -> Result<u64, Failed> {
     }
 }
 
+/// The MBUS driver's frames waiting, and the last frame's number ([`MBUS`]).
+fn mbus_of(s: &Session) -> Result<(u8, u8), Failed> {
+    let n = node_of(s)?;
+    let byte = |at: u32| {
+        let pa = n.core().mmu().peek_pa(at, |pa| n.fab().word(pa))?;
+        n.fab().peek(pa, 1)?.first().copied()
+    };
+    match (byte(MBUS.0), byte(MBUS.1)) {
+        (Some(waiting), Some(last)) => Ok((waiting, last)),
+        _ => Err(fail("the MBUS driver's bytes are not mapped")),
+    }
+}
+
+/// The key `name`'s id.
+fn key_of(s: &Session, name: &str) -> Result<KeyId, Failed> {
+    let keys = s.keypad().ok_or_else(|| fail("no keypad"))?.keys;
+    let key = keys.iter().position(|k| k.name == name);
+    key.map(|key| KeyId(key as u16))
+        .ok_or_else(|| fail("no key of that name"))
+}
+
 /// Runs `s` for `steps`, which nothing may stop.
 fn on(s: &mut Session, steps: u64) -> Result<(), Failed> {
     match s.run(GuestDuration::Steps(steps)) {
@@ -159,20 +185,32 @@ fn heard(s: &mut Session, line: &str, within: u64) -> Result<Option<u64>, Failed
 /// The registered phone's minute of idle, a key, a text and a call (the module's text).
 fn idles(c: &mut Checks, s: &mut Session, build: &str) -> Result<(), Failed> {
     let t0 = std::time::Instant::now();
+    let ok = key_of(s, "lsk")?;
+    for _ in 0..2 {
+        s.command(Command::Key { key: ok, down: true });
+        on(s, SECOND / 10)?;
+        s.command(Command::Key { key: ok, down: false });
+        on(s, 4 * SECOND)?;
+    }
     let from = s.steps();
     let (first, a, of_a) = behind(s, READ)?;
     let (_, b, of_b) = behind(s, IDLE - READ)?;
     let (last, d, of_d) = behind(s, READ)?;
     let (stopped, looks) = (a + b + d, of_a + of_b + of_d);
     let drift = last - first;
+    let (waiting, sent) = mbus_of(s)?;
     say(&format!(
         "wd2_network {build}: idle from step {from} to step {}, {:.0} s of host time: over {} s the phone's clock lost \
-         {:.3} ms; the MCU stopped at {stopped} of {looks} looks",
+         {:.3} ms; the MCU stopped at {stopped} of {looks} looks; frames on the MBUS: {sent} sent, {waiting} waiting",
         s.steps(),
         t0.elapsed().as_secs_f64(),
         IDLE / SECOND,
         drift as f64 * 1_000.0 / SECOND as f64,
     ));
+    c.ok(
+        &format!("the frame for the MBUS has gone out and none waits ({sent} sent, {waiting} waiting)"),
+        sent > 0 && waiting == 0,
+    )?;
     c.ok(
         &format!("the phone's clock keeps the machine's time over a minute, within a tick ({drift} steps)"),
         drift.unsigned_abs() <= TICK,
@@ -187,12 +225,7 @@ fn idles(c: &mut Checks, s: &mut Session, build: &str) -> Result<(), Failed> {
         on(s, LOOK)?;
     }
     c.ok("the MCU stopped before the key", node_of(s)?.core().waiting())?;
-    let keys = s.keypad().ok_or_else(|| fail("no keypad"))?.keys;
-    let key = keys
-        .iter()
-        .position(|k| k.name == "right")
-        .ok_or_else(|| fail("no key of that name"))?;
-    let key = KeyId(key as u16);
+    let key = key_of(s, "right")?;
     s.command(Command::Key { key, down: true });
     let pressed = s.steps();
     while node_of(s)?.core().waiting() && s.steps() < pressed + SECOND {

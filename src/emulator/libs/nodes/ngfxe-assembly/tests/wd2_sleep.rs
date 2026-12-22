@@ -35,6 +35,7 @@ const CCR_CLEAR: u32 = 0x0C12_0018;
 /// The IRQ controller's `SOURCE` of its third bank, where nothing is enabled.
 const IRQ_SOURCE_2: u32 = 0x0C12_0194;
 const CTSI: u32 = 0x0C15_0000;
+const PUP: u32 = 0x0C15_0200;
 const RAM: u32 = 0x0A00_0000;
 /// The MCU's stop in `CCR.CLEAR`.
 const STOP: u32 = 1 << 25;
@@ -59,6 +60,11 @@ impl Program {
         self.literal(0, address);
         self.literal(1, u32::from(value));
         self.0.push(0xE1C0_10B0); // STRH R1, [R0]
+    }
+
+    fn read_half(&mut self, address: u32) {
+        self.literal(0, address);
+        self.0.push(0xE1D0_10B0); // LDRH R1, [R0]
     }
 
     /// Timer `n` run once for `count`.
@@ -216,6 +222,52 @@ fn every_interrupt_ends_the_mcu_s_sleep() {
             run(&mut a, at + 2 * ROOM);
             assert!(!node(&a).core().waiting(), "{board}, {what}: the MCU runs on");
             assert_eq!(mark(&a), 1, "{board}, {what}: from the instruction after the store");
+        }
+    }
+}
+
+/// A frame leaves on the MBUS as the cellular software sends one, and the MCU sleeps on both sides of it: the bus is idle
+/// as soon as the USART is on, and again after the idle interrupt's acknowledge, for its line stays high; a byte written
+/// has gone out at the FIQ controller and is back, for the phone hears itself. With transmitting off, the byte read and
+/// the idle interrupt masked, nothing more comes, nor does anything with the USART off.
+#[test]
+fn a_frame_on_the_mbus_ends_the_mcu_s_sleep_and_lets_it_sleep_again() {
+    let idle = 1 << (15 - (wiring::MBUS.idle.0 - 0x400) % 16);
+    for board in BOARDS {
+        for (what, on, steps, wakes) in [
+            ("the USART off", false, 0, false),
+            ("the idle bus", true, 0, true),
+            ("the idle bus, acknowledged", true, 1, true),
+            ("a byte sent", true, 2, true),
+            ("the frame over", true, 3, false),
+        ] {
+            let mut p = Program::default();
+            p.write_half(PUP + 0x1C, 0x8000); // CR2: the reset command
+            p.write_half(PUP + 0x20, if on { 6 } else { 0 }); // CR1: the USART on
+            p.ctsi(wiring::MBUS.idle);
+            if steps > 0 {
+                p.stop();
+                p.write_half(CTSI + 0x100, idle); // acknowledged
+            }
+            if steps > 1 {
+                p.write_half(CTSI + 0x10, idle); // masked
+                p.write_half(CTSI + 0x0A, 1); // the USART's interrupt, group 0 bit 0, let through
+                p.source(FIQ_ENABLE, wiring::CASCADE_FIQ);
+                p.write_half(PUP + 0x1C, 0x1000); // CR2: receiving on
+                p.write_half(PUP + 0x22, 0x1F); // DR: the byte
+                p.write_half(PUP + 0x1C, 0x0800); // CR2: transmitting on
+            }
+            if steps > 2 {
+                p.stop();
+                p.write_half(PUP + 0x1C, 0x0008); // CR2: transmitting off
+                p.read_half(PUP + 0x22); // the byte back
+                p.write_half(CTSI + 0xB8, 1); // acknowledged
+            }
+            p.sleep();
+            let mut a = machine(board, &p);
+            run(&mut a, 2 * ROOM);
+            assert_eq!(mark(&a), u32::from(wakes), "{board}, {what}");
+            assert_eq!(node(&a).core().waiting(), !wakes, "{board}, {what}");
         }
     }
 }

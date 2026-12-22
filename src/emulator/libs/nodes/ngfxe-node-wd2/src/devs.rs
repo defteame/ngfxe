@@ -16,7 +16,7 @@ use ngfxe_ip_lead3::rhea::Rhea;
 use ngfxe_ip_tiku::tc::Tc;
 use ngfxe_ip_upp::accif::Accif;
 use ngfxe_ip_upp::coder::Coder;
-use ngfxe_ip_upp::ctsi::{Ctsi, CtsiPorts};
+use ngfxe_ip_upp::ctsi::{self, Ctsi, CtsiPorts};
 use ngfxe_ip_upp::dspmif::DspMif;
 use ngfxe_ip_upp::dspmif::wd2::McuCtrl2;
 use ngfxe_ip_upp::lead3mmi::Lead3Mmi;
@@ -286,7 +286,7 @@ impl DspSide {
             mfi: Mfi::with_clocks(
                 crate::masters::DSP,
                 crate::TIME_BASE.step_hz(),
-                u64::from(ngfxe_ip_upp::ctsi::SYS_HZ_DEFAULT),
+                u64::from(ctsi::SYS_HZ_DEFAULT),
                 ngfxe_ip_upp::mfi::tx::FIRST_SAMPLE,
             )
             .with_fsm_facts(crate::radio::MFI_FSM),
@@ -567,6 +567,10 @@ impl Devs {
                 self.ctsi.write_with(a, value, fx, &mut peers);
                 if peers.uem_acked {
                     hold(&mut self.ctsi, self.uem.int_line());
+                }
+                // the MBUS USART's lines are levels too: one still high is pending again after its acknowledge
+                if a.off == ctsi::iidr_off(0) || a.off == ctsi::iidr_off(2) {
+                    self.pup.mbus_hold(fx);
                 }
                 self.cascade();
             }
@@ -959,7 +963,7 @@ impl CbusTarget for UemOnCbus<'_> {
 mod tests {
     use super::*;
     use ngfxe_emu_core::{AccessKind, AddrSpace, Time};
-    use ngfxe_ip_upp::ctsi::{self, CtsiConfig};
+    use ngfxe_ip_upp::ctsi::CtsiConfig;
 
     /// A store of 4 or 8 to CTSIARR asks a reset, the first one kept; any other value, as the cellular software's
     /// clearing store of 0, asks none.

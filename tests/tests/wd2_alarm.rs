@@ -11,6 +11,7 @@
 //! software sleeps, and wakes for the alarm by the time it kept itself. The trial holds:
 //!
 //! - no stop: no reset of the chip, no power-off, nothing the machine's models do not answer;
+//! - left alone at the idle screen, the phone sleeps: its MCU is stopped at most looks;
 //! - the phone is silent until the alarm's time, by the machine's steps from the time the phone had when it was set;
 //! - it rings within [`LATE`] of it. A phone whose clock stands while it sleeps rings late, one whose clock runs ahead
 //!   rings early;
@@ -65,6 +66,8 @@ const LATE: u64 = 3 * SECOND;
 /// A sample over this is the phone's ringing: nothing else sounds once the last key's tone is over. S60 begins an alarm
 /// quietly \[C:run: 115 at the first ring's peak, 2,100 at the second's, 3,300 at the third's, four seconds apart\].
 const HEARD: u16 = 64;
+/// How long the trial looks whether the phone sleeps, and the steps between two looks: a tenth of a tick.
+const ASLEEP: (u64, u64) = (10 * SECOND, SECOND / 640);
 /// Longer than the time from one ring to the next.
 const RINGS: u64 = 5 * SECOND;
 
@@ -189,6 +192,20 @@ impl Phone {
         }
     }
 
+    /// Runs on for `for_steps`, a look at the MCU every `look`: the looks that found it stopped, and all.
+    fn sleeps(&mut self, (for_steps, look): (u64, u64)) -> Result<(u64, u64), Failed> {
+        let (end, mut stopped, mut looks) = (self.f.s.steps() + for_steps, 0, 0);
+        while self.f.s.steps() < end {
+            self.run_to(self.f.s.steps() + look)?;
+            let Some(AnyNode::Wd2(n)) = self.f.s.assembled().machine.nodes().first() else {
+                return Err(fail("no WD2 node"));
+            };
+            stopped += u64::from(n.core().waiting());
+            looks += 1;
+        }
+        Ok((stopped, looks))
+    }
+
     /// The first step from `from` on at which the phone's sound is over [`HEARD`].
     fn heard_from(&self, from: u64) -> Option<u64> {
         let at = (from * RATE / SECOND) as usize;
@@ -258,7 +275,13 @@ fn alarm(c: &mut Checks) -> Result<(), Failed> {
             secs(alone),
             secs(due_at)
         ),
-        alone + 5 * SECOND < due_at,
+        alone + ASLEEP.0 + 5 * SECOND < due_at,
+    )?;
+    p.run_to(alone)?;
+    let (stopped, looks) = p.sleeps(ASLEEP)?;
+    c.ok(
+        &format!("the phone sleeps at its idle screen: the MCU stopped at {stopped} of {looks} looks"),
+        2 * stopped > looks,
     )?;
     p.run_to(due_at + 2 * LATE)?;
     let rang = p.heard_from(alone);

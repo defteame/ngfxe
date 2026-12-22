@@ -32,6 +32,7 @@ use ngfxe_ip_upp::ctsi::Ctsi;
 use ngfxe_ip_upp::dspmif::{DspMif, DspMifConfig, DspMifLleConfig, R1Rule};
 use ngfxe_ip_upp::lead3mmi::Lead3Mmi;
 use ngfxe_ip_upp::pll::{Pll, PllLleConfig};
+use ngfxe_ip_upp::pup::Pup;
 use ngfxe_ip_upp::simif::Simif;
 use ngfxe_ip_upp::sti::Sti;
 use ngfxe_ip_upp::stwire::{PinWiring, PwCond, PwLine, PwLoop, PwNet, StWire};
@@ -497,6 +498,13 @@ fn accif() -> Box<Accif> {
     a
 }
 
+/// PUP, its MBUS USART's two interrupt lines wired.
+fn pup() -> Box<Pup> {
+    let mut p = Box::<Pup>::default();
+    p.wire_mbus(wiring::MBUS);
+    p
+}
+
 /// The NOR dies, one a bank in base order, each laid from its part of the boot slot (in a frame of its own: a die's
 /// configuration is large).
 #[inline(never)]
@@ -627,7 +635,7 @@ fn devs(
         accif: accif(),
         simif,
         card: o.sim.card().map_err(err)?,
-        pup: Box::default(),
+        pup: pup(),
         testif: TestIfWd2::new(),
         stwire: None,
         sti: Sti::new(),

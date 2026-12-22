@@ -9,6 +9,7 @@ use ngfxe_emu_core::{CallbackId, NetId};
 use ngfxe_ip_upp::accif::{AccifConfig, AccifNets};
 use ngfxe_ip_upp::ctsi::{self, CtsiConfig};
 use ngfxe_ip_upp::pll::PllConfig;
+use ngfxe_ip_upp::pup::MbusNets;
 use ngfxe_ip_upp::simif::SimifConfig;
 use ngfxe_ip_upp::uif::UifConfig;
 use ngfxe_ip_upp::uif::cbus::{self, CbusConfig, CbusForm};
@@ -167,6 +168,21 @@ pub const MFI_TX_FSM: NetId = NetId(0x434);
 /// driver masks and unmasks its source 8, which its table holds at that bit; the table begins at the UPP's source 1,
 /// so its numbers are one lower\].
 pub const SIMIF_FIQ: NetId = NetId(9);
+
+/// PUP's MBUS USART (`ngfxe_ip_upp::pup::mbus`), at the UPP's sources: its interrupt is the CTSI's source 11 (group 0
+/// bit 0), its bus-idle interrupt `0x40A` (group 2 bit 5) \[C:fw: 4.0421.4's driver lets the first through as it turns
+/// the USART on (`0x529987DC`); it acknowledges and lets through the second where a frame waits (`0x5299888C`) and masks
+/// it once the frame is out (`0x529988B0`)\]. While a frame waits for the idle bus the cellular software allows no sleep
+/// (`0x528B0C70`) \[C:fw\].
+///
+/// The bus with no cable on it: the die's two lines end at the UEM, whose one pad for both goes to the flash interface's
+/// test pads and a protection diode, and to nothing else, on the 7610 and on the 6600 \[C: the 7610's level 3/4 service
+/// manual ("a two-wire RX and TX interface between UPP_WD2 and UEME", one wire beyond it) and its schematics 5.0; the
+/// 6600's schematics 4.0\]. So the phone hears its own bytes and nothing answers them.
+pub const MBUS: MbusNets = MbusNets {
+    usart: NetId(11),
+    idle: NetId(0x40A),
+};
 
 /// The CTSI on a board at `machine_hz`: the 32,768 Hz timer input and the UPP's defaults (MTPLR's reset value, the call
 /// timer's 13 MHz) \[S: the UPP node's and TIKU's; this die's are unread\].
