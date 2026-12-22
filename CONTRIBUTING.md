@@ -20,8 +20,8 @@ On this page:
 - [Data and the clean room](#data-and-the-clean-room): what never enters git, and how each source may be used
 - [Code rules](#code-rules) and [before you write a helper](#before-you-write-a-helper)
 - [Words people see](#words-people-see)
-- [Commits and issues](#commits-and-issues)
-- [Pull requests and problem reports](#pull-requests-and-problem-reports)
+- [Commits and issues](#commits-and-issues), and [pull requests](#pull-requests)
+- [Reporting a problem](#reporting-a-problem)
 
 ## Setup
 
@@ -286,10 +286,15 @@ is British (colour, licence).
 
 `cargo xtask check-commits` checks the form. It names each message that breaks a rule, and says how to change it.
 
-## Pull requests and problem reports
+## Pull requests
 
-Fork, branch from `main`, and open a pull request with one concern. It says what it changes, why, what you measured,
-and the gate's last line. A golden move is a pull request of its own.
+Fork, branch from `main`, and open a pull request with one concern. Say what it changes, why, what you measured and
+the gate's last line, and name the issue ("Fixes #114" is fine here). A golden move is a pull request of its own.
+
+You needn't polish your commits. They land as one, in your name, and a maintainer writes its message. The issue closes
+when a release has the change.
+
+## Reporting a problem
 
 To report a problem, use the issue form (*Issues › New issue › Report a problem*). It asks for the phone, the firmware
 version and how you ran it. For anything else, see [getting help](.github/SUPPORT.md). Security issues go by

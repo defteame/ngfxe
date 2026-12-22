@@ -84,8 +84,8 @@ the workflows: check; dev (each build of main to dev); release (a `v*` tag to pr
 (the registry's images); bump (a submodule's push taken onto main); each action pinned by commit, every job off \
 unless `vars.NGFXE_ACTIONS == 'on'` (a publishing one also `vars.NGFXE_PUBLISH`); their composite actions and \
 scripts; `cargo xtask deploy check` holds them; the issue forms (`ISSUE_TEMPLATE/`: a problem report, a \
-rule-breaking post, and the takedown request for the hosted site's registry of firmware images); the support and \
-conduct notes (`SUPPORT.md`, `CODE_OF_CONDUCT.md`)"""
+rule-breaking post, and the takedown request for the hosted site's registry of firmware images); the pull request's \
+form (`pull_request_template.md`); the support and conduct notes (`SUPPORT.md`, `CODE_OF_CONDUCT.md`)"""
 ".githooks/" = """
 the pre-commit hook (the guard, SPDX, size and citations over the staged files, Prettier over the staged web files; \
 fmt) and the pre-push hook (the guard over the commits pushed; for ngfxe's own main, their messages too); `cargo xtask \
