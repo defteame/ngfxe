@@ -1050,6 +1050,48 @@ fn export_never_hangs_whatever_stage_the_storage_holds_back() {
     }
 }
 
+/// Export and Duplicate of a phone whose journal or die the storage refuses to read (`export-unread.ts`), its folder as a
+/// commit cut after its record left it: refused for good, each ends after 10 s with one error naming the file, no zip and
+/// no copy, never the die without its record or the flash image in its place; refused for 3 s, the zip holds the record's
+/// state.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_phone_whose_journal_does_not_read_is_never_exported_without_it() {
+    let test = "web_core::a_phone_whose_journal_does_not_read_is_never_exported_without_it";
+    let Some(die) = ngfxe_tests::die_or_skip(test, "rh20-0408") else {
+        return;
+    };
+    let Some(dist) = dist_or_skip(test, &["app/index.html", "ngfxe_web_core_bg.wasm"], "web build") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else { return };
+    let out = Command::new(&node)
+        .arg(repo_root().join("src/emulator/libs/app/ngfxe-core/test/export-unread.ts"))
+        .arg("--wasm")
+        .arg(&dist)
+        .arg("--image")
+        .arg(&die)
+        .output()
+        .expect("node runs");
+    let text = String::from_utf8_lossy(&out.stdout);
+    let line = text.lines().rev().find(|l| l.starts_with('{')).unwrap_or_else(|| {
+        panic!(
+            "{test}: no answer from export-unread.ts: {text} {}",
+            String::from_utf8_lossy(&out.stderr)
+        )
+    });
+    say(&format!("{test}: {line}"));
+    let r: serde_json::Value = serde_json::from_str(line).unwrap_or_else(|e| panic!("{test}: {e}: {line}"));
+    assert_eq!(
+        r["storage"], "OPFS (synchronous access handles)",
+        "{test}: the stand-in in use: {r}"
+    );
+    assert_eq!(
+        r["ok"], true,
+        "{test}: an export or a duplicate over a refused read did not end as it should: {r}"
+    );
+}
+
 /// Requests asked before any `hello` opened the storage (the export of a phone and of a flash image, a duplicate, a
 /// new phone, an import and a file's hash) are sent under Node as raw envelopes (`no-store.ts`); each ends once in its
 /// request's `failed` (the hash in its answer's `error`), never in silence.

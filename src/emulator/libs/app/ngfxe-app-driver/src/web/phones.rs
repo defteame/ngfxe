@@ -170,11 +170,24 @@ pub(super) async fn copy(w: &Shared, key: &str, name: &str) {
     );
 }
 
+/// The file at `path`; `None` only where the storage itself says that there is none (a lookup that failed reads as none
+/// too: `Store::missing`).
+///
+/// # Errors
+/// The storage's, or a file that is there and does not open.
+async fn read_known(store: &Store, path: &str) -> Result<Option<Vec<u8>>, String> {
+    let b = store.read(path).await?;
+    if b.is_none() && !store.missing(path).await? {
+        return Err("it is there and does not open".to_owned());
+    }
+    Ok(b)
+}
+
 /// The file `rel` of a phone copied to `to`: the bytes given, else those of `src` (none there: nothing to copy).
 async fn copy_file(store: &Store, (src, newer): (&str, Option<Vec<u8>>), to: &str, rel: &str) -> Result<(), String> {
     let b = match newer {
         Some(b) => b,
-        None => match within(STAGE_MS, store.read(src)).await {
+        None => match within(STAGE_MS, read_known(store, src)).await {
             Some(Ok(Some(b))) => b,
             Some(Ok(None)) => return Ok(()),
             Some(Err(e)) => return Err(format!("{rel}: {e}")),

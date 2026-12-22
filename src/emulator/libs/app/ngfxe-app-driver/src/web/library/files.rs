@@ -455,24 +455,61 @@ async fn read_any(store: &Store, path: &str) -> Result<Option<Vec<u8>>, String> 
     }
 }
 
+/// How long a file of a phone that the storage refuses to read is asked for again, milliseconds (a running phone's, in
+/// another tab, written as it is read; within [`STAGE_MS`]).
+const REFUSED_MS: f64 = 10_000.0;
+
+/// How long after a refusal it is asked for again, milliseconds.
+const REFUSED_AGAIN_MS: i32 = 100;
+
+/// A phone's file by `read_any`, asked for again for up to [`REFUSED_MS`] while the storage refuses it: `None` only where
+/// the storage itself says that there is none (a lookup that failed reads as none too: `Store::missing`).
+///
+/// # Errors
+/// The storage's, once the time is up: a file that may be there and does not read.
+async fn read_sure(store: &Store, path: &str) -> Result<Option<Vec<u8>>, String> {
+    let start = js_sys::Date::now();
+    loop {
+        let why = match read_any(store, path).await {
+            Ok(Some(b)) => return Ok(Some(b)),
+            Ok(None) => match store.missing(path).await {
+                Ok(true) => return Ok(None),
+                Ok(false) => "it is there and does not open".to_owned(),
+                Err(e) => e,
+            },
+            Err(e) => e,
+        };
+        if js_sys::Date::now() - start >= REFUSED_MS {
+            return Err(why);
+        }
+        super::sleep_ms(REFUSED_AGAIN_MS).await;
+    }
+}
+
 /// A phone folder's die and journal as Export reads them ([`ngfxe_app_shell::journal::read_committed`]), each by
-/// `read_any`: a file open here through its one handle (it is shared), one another tab holds as it stands.
+/// `read_sure`: a file open here through its one handle (it is shared), one another tab holds as it stands.
 pub(in crate::web) struct Kept<'a> {
     pub(in crate::web) store: &'a Store,
     pub(in crate::web) dir: &'a PhoneDir,
 }
 
 impl ngfxe_app_shell::journal::FolderReads for Kept<'_> {
-    async fn journal(&self) -> Vec<Vec<u8>> {
+    async fn journal(&self) -> Result<Vec<Vec<u8>>, String> {
         let mut out = Vec::new();
         for p in &self.dir.journal() {
-            out.push(read_any(self.store, p).await.ok().flatten().unwrap_or_default());
+            let b = read_sure(self.store, p).await;
+            out.push(
+                b.map_err(|e| format!("{}: {e}", layout::name_of(p)))?
+                    .unwrap_or_default(),
+            );
         }
-        out
+        Ok(out)
     }
 
     async fn die(&self) -> Result<Option<Vec<u8>>, String> {
-        read_any(self.store, &self.dir.die()).await
+        let path = self.dir.die();
+        let b = read_sure(self.store, &path).await;
+        b.map_err(|e| format!("{}: {e}", layout::name_of(&path)))
     }
 }
 
@@ -563,8 +600,8 @@ fn unanswered(stage: &str) -> String {
 /// journal, with the journal's newest record laid over it, [`Kept`]; never the journal itself), so never a mix of two
 /// moments, whether the phone runs here, in another tab or nowhere; if the running phone's state could not be kept
 /// since, it says the zip holds the older one. It never fails silently: a stage the storage does not answer in time
-/// ([`STAGE_MS`]; the keeper's wait: [`crate::keeper_wait`]), a folder not listed or a zip not made each ends it with
-/// an error naming what, exporting nothing.
+/// ([`STAGE_MS`]; the keeper's wait: [`crate::keeper_wait`]), a folder not listed, a memory that does not read
+/// ([`REFUSED_MS`]) or a zip not made each ends it with an error naming what, exporting nothing.
 pub(super) async fn export(w: &Shared, key: &str, history: bool) {
     let Some(store) = store_of(w) else {
         failed(w, format!("Export: {NO_STORE}: nothing exported"));
@@ -631,11 +668,16 @@ pub(super) async fn export(w: &Shared, key: &str, history: bool) {
         store: &store,
         dir: &dir,
     };
-    let state = match within(STAGE_MS, ngfxe_app_shell::journal::read_committed(&kept)).await {
+    // boxed: held in this frame, its future alone would take it past a frame's limit
+    let state = match within(STAGE_MS, Box::pin(ngfxe_app_shell::journal::read_committed(&kept))).await {
         Some(Ok(s)) => s,
+        // never a zip without it: taken in again, it would be a phone that never ran
         Some(Err(e)) => {
-            notice(w, Notice::error(format!("Export: the phone's memory left out: {e}")));
-            None
+            failed(
+                w,
+                format!("Export: the phone's memory did not read: {e}: nothing exported"),
+            );
+            return;
         }
         None => {
             failed(w, unanswered("reading the phone's memory"));
@@ -685,13 +727,13 @@ pub(super) async fn export(w: &Shared, key: &str, history: bool) {
         // (`store`'s owners), never a second
         let newer = with.iter().find(|(r, _)| *r == rel).map(|(_, b)| b.clone());
         let read = if path == die_path {
-            // left out, and said so, where it did not read
+            // gone since the walk (the phone reset)
             let Some(s) = &state else { continue };
             Some(Ok(Some(s.die.clone())))
         } else if newer.is_some() {
             Some(Ok(newer))
         } else {
-            within(STAGE_MS, read_any(&store, &path)).await
+            within(STAGE_MS, read_sure(&store, &path)).await
         };
         let Some(read) = read else {
             failed(w, unanswered(&format!("reading {rel}")));

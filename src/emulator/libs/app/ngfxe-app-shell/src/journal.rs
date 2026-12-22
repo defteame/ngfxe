@@ -284,7 +284,10 @@ pub fn committed(before: &[&[u8]], image: &mut [u8], after: &[&[u8]]) -> Option<
 /// own reads (the web's OPFS or IndexedDB, a test's files).
 pub trait FolderReads {
     /// The journal's files as they stand, in [`FILES`]' order (an empty one where there is none).
-    fn journal(&self) -> impl Future<Output = Vec<Vec<u8>>>;
+    ///
+    /// # Errors
+    /// The storage's. A file that is there and does not read may hold the newest record: never told as an empty one.
+    fn journal(&self) -> impl Future<Output = Result<Vec<Vec<u8>>, String>>;
     /// The die whole as it stands; `None` where there is none.
     ///
     /// # Errors
@@ -314,11 +317,11 @@ pub struct Committed {
 /// states).
 pub async fn read_committed<F: FolderReads>(folder: &F) -> Result<Option<Committed>, String> {
     for _ in 0..COMMITTED_TRIES {
-        let before = folder.journal().await;
+        let before = folder.journal().await?;
         let Some(mut die) = folder.die().await? else {
             return Ok(None);
         };
-        let after = folder.journal().await;
+        let after = folder.journal().await?;
         let b: Vec<&[u8]> = before.iter().map(Vec::as_slice).collect();
         let a: Vec<&[u8]> = after.iter().map(Vec::as_slice).collect();
         if let Some(with) = committed(&b, &mut die, &a) {

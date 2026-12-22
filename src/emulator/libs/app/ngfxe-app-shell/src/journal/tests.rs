@@ -414,6 +414,10 @@ struct Committing {
     states: Vec<Vec<u8>>,
     /// The last of `states` committed.
     at: Cell<usize>,
+    /// The read of the journal that is refused, counted from 1; none where 0.
+    refused: Cell<usize>,
+    /// The journal's reads so far.
+    reads: Cell<usize>,
 }
 
 impl Committing {
@@ -427,13 +431,19 @@ impl Committing {
             j: RefCell::new(j),
             states: states.to_vec(),
             at: Cell::new(1),
+            refused: Cell::new(0),
+            reads: Cell::new(0),
         }
     }
 }
 
 impl FolderReads for Committing {
-    async fn journal(&self) -> Vec<Vec<u8>> {
-        vec![self.f.journal[0].bytes(), self.f.journal[1].bytes()]
+    async fn journal(&self) -> Result<Vec<Vec<u8>>, String> {
+        self.reads.set(self.reads.get() + 1);
+        if self.reads.get() == self.refused.get() {
+            return Err("the journal: refused".to_owned());
+        }
+        Ok(vec![self.f.journal[0].bytes(), self.f.journal[1].bytes()])
     }
 
     async fn die(&self) -> Result<Option<Vec<u8>>, String> {
@@ -453,7 +463,7 @@ impl FolderReads for Committing {
 /// Export's read before [`read_committed`]: the journal, then the die, with the journal's newest record laid over it,
 /// never read again.
 async fn read_once<F: FolderReads>(folder: &F) -> Option<Vec<u8>> {
-    let journal = folder.journal().await;
+    let journal = folder.journal().await.ok()?;
     let mut die = folder.die().await.ok()??;
     let views: Vec<&[u8]> = journal.iter().map(Vec::as_slice).collect();
     if let Some((_, r)) = newest(&views, die.len() as u64, none) {
@@ -527,6 +537,20 @@ fn a_folder_committed_at_every_read_is_given_up_never_mixed() {
     let r = now(read_committed(&c));
     assert!(r.as_ref().is_err_and(|why| why.contains("committed again")), "{r:?}");
     assert_eq!(c.at.get(), 1 + COMMITTED_TRIES as usize, "one commit at each try");
+}
+
+#[test]
+fn a_journal_that_does_not_read_is_an_error_never_the_die_without_it() {
+    // the die part-way into `s2`, its record whole in the journal: the die alone is no state the phone was in
+    let s0 = state(0);
+    let s1 = with(&s0, &state(120), &[0, 2, 4, 5]);
+    let s2 = with(&s1, &state(200), &[1, 3]);
+    for refused in [1, 2] {
+        let c = Committing::new(&[s0.clone(), s1.clone(), s2.clone()]);
+        c.refused.set(refused);
+        let r = now(read_committed(&c));
+        assert_eq!(r, Err("the journal: refused".to_owned()), "its read {refused}");
+    }
 }
 
 /// What is kept with the die at moment `n`: a card and a clock.
