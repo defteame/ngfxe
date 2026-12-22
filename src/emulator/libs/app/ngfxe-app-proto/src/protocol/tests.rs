@@ -3,7 +3,7 @@
 //! The protocol's tests: the JSON a page reads and writes for every command and event, the hand-written reader held to
 //! serde's variant by variant, and the tap's verdicts.
 
-use crate::library::{PhoneLeft, RestartFrom};
+use crate::library::{LeftPhone, PhoneLeft, RestartFrom};
 use ngfxe_app_model::command::{Notice, PhoneCmd, PhoneState, hold_ms};
 use ngfxe_app_model::content::headset::{HeadsetCmd, HeadsetView};
 use ngfxe_app_model::content::{QueueCmd, Via};
@@ -953,6 +953,14 @@ fn every_command() -> Vec<Command> {
             options: options.clone(),
             from: RestartFrom::NewestSnapshot,
             dsp: Some(DspMode::Hle),
+            fast: false,
+            left: Some(PhoneLeft::default()),
+        },
+        Command::Open {
+            key: "phone:p".into(),
+            options: options.clone(),
+            from: RestartFrom::Resume,
+            dsp: None,
             fast: false,
             left: Some(PhoneLeft::default()),
         },
@@ -2576,6 +2584,7 @@ fn ready_says_where_the_core_runs_and_what_its_host_can_do() {
             capability: Capability::Internet,
             reason: "no proxy".into(),
         }],
+        resume: None,
     };
     assert_eq!(
         r.to_json().unwrap(),
@@ -2597,6 +2606,7 @@ fn ready_says_where_the_core_runs_and_what_its_host_can_do() {
             audio_queue: None,
             audio_adaptive: None,
             unavailable: Vec::new(),
+            resume: None,
         })
     );
     // a host that keeps the DSP choice says it; the new capabilities' names
@@ -2616,11 +2626,15 @@ fn ready_says_where_the_core_runs_and_what_its_host_can_do() {
         audio_queue: Some(400),
         audio_adaptive: Some(true),
         unavailable: Vec::new(),
+        resume: Some(LeftPhone {
+            key: "phone:p".into(),
+            left_unix: 1_790_000_000,
+        }),
     };
     let j = d.to_json().unwrap();
     assert!(
         j.ends_with(
-            r#""capabilities":["host_dialogs","host_capture","host_dsp","image_server","tcp_links"],"dsp":"lle","audio_queue":400,"audio_adaptive":true,"unavailable":[]}"#
+            r#""capabilities":["host_dialogs","host_capture","host_dsp","image_server","tcp_links"],"dsp":"lle","audio_queue":400,"audio_adaptive":true,"unavailable":[],"resume":{"key":"phone:p","left_unix":1790000000}}"#
         ),
         "{j}"
     );

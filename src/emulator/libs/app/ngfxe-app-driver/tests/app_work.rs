@@ -184,6 +184,7 @@ fn launch_for(path: &str, bytes: &[u8], dir: &std::path::Path, at: Option<u64>) 
         keep_live: false,
         xlat_profiles: Vec::new(),
         xlat_store: None,
+        moment: None,
         plugs: Vec::new(),
         sensors: Vec::new(),
         left: None,

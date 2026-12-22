@@ -11,6 +11,7 @@ mod card;
 mod files;
 mod images;
 mod kept_images;
+mod left;
 mod open;
 mod phone_files;
 mod phones;
@@ -49,6 +50,7 @@ pub(super) use self::phone_files::asked_of as files_asked_of;
 use super::files_helper::What;
 use super::host::{Display, Services};
 use super::keeper::Keeper;
+use super::resume::Moments;
 use super::{Options, Outlet};
 use crate::display::Drawing;
 use crate::driver::{Next, Phone};
@@ -101,6 +103,10 @@ pub(super) enum In {
     PhoneFiles(String, u32, Option<Box<(super::files_helper::Answer, Vec<u8>)>>),
     /// The keeper has something to answer: a file was refused ([`Phone::look_kept`]).
     Refused,
+    /// The program goes out of sight ([`super::NativeCore::leave`]): answered whether all of the phone is on the disk.
+    Leave(Sender<bool>),
+    /// It is in sight again ([`super::NativeCore::back`]).
+    Back,
     /// The core ends.
     Stop,
 }
@@ -136,6 +142,16 @@ enum Pace {
     Until(Instant),
 }
 
+/// What a phone left out of sight had on ([`Core::leave`]).
+struct Away {
+    /// It ran: a phone the person paused stays paused.
+    ran: bool,
+    /// The sound's stream was open.
+    sound: bool,
+    /// What the page sent meanwhile, in order: taken when the program is in sight again.
+    waiting: Vec<String>,
+}
+
 /// The core's state, on its thread.
 struct Core {
     /// The host services the running phone uses (the page, the clock, the display, the sound, the keeper, the live
@@ -154,6 +170,11 @@ struct Core {
     phone: Option<Box<Phone<TcpEndpoint>>>,
     pace: Pace,
     last_maintain: Instant,
+    /// The program is out of sight ([`Core::leave`]): what comes on again with it.
+    away: Option<Away>,
+    /// How often the running phone's moment is written, microseconds; none: moments are not kept
+    /// ([`super::Options::resume`]).
+    moments_every: Option<u64>,
     // the host's own services
     dialogs: Arc<dyn Dialogs>,
     /// The shell's window: closed when the page answers a close it asked.
@@ -241,6 +262,15 @@ pub(super) fn run(
             return;
         }
     };
+    let moments = match options.resume.map(|_| Moments::start()).transpose() {
+        Ok(m) => m,
+        Err(message) => {
+            outlet.event(event_json(&Event::Panic { message }, None));
+            return;
+        }
+    };
+    let mut services = Services::new(Arc::clone(&outlet), keeper, sounds);
+    services.moments = moments;
     let recent = std::fs::read_to_string(options.roots.gui_toml())
         .map(|t| Recent::from_toml(&t))
         .unwrap_or_default();
@@ -276,7 +306,10 @@ pub(super) fn run(
         drop_on_card: false,
         keymap_path,
         image: options.image.clone(),
-        services: Services::new(outlet, keeper, sounds),
+        services,
+        moments_every: options
+            .resume
+            .map(|every| u64::try_from(every.as_micros()).unwrap_or(u64::MAX)),
         me,
         roots: options.roots,
         windows: cfg!(windows),
@@ -285,6 +318,7 @@ pub(super) fn run(
         phone: None,
         pace: Pace::Wait,
         last_maintain: Instant::now(),
+        away: None,
         recent,
         found: Found::default(),
         behaviours: BTreeMap::new(),
@@ -320,6 +354,11 @@ pub(super) fn run(
         c.maintain();
         c.files_tick();
         match c.pace {
+            // out of sight nothing is looked after: the system counts what wakes a program it put away
+            Pace::Wait if c.away.is_some() => match rx.recv() {
+                Ok(m) => c.take(m),
+                Err(_) => break,
+            },
             Pace::Wait => match rx.recv_timeout(WAIT) {
                 Ok(m) => c.take(m),
                 Err(RecvTimeoutError::Timeout) => {}
@@ -565,7 +604,10 @@ impl Core {
 
     fn take(&mut self, m: In) {
         match m {
-            In::Envelope(json) => self.envelope(&json),
+            In::Envelope(json) => match &mut self.away {
+                Some(away) => away.waiting.push(json),
+                None => self.envelope(&json),
+            },
             In::Scanned(s) => {
                 if !s.gone.is_empty() {
                     self.forget_unusable(&s.gone);
@@ -650,6 +692,11 @@ impl Core {
             In::Built(build, r) => self.built(build, r),
             In::PhoneFiles(key, number, a) => self.files_answer(&key, number, a),
             In::Refused => self.look_kept(),
+            In::Leave(kept) => {
+                let all = self.leave();
+                let _ = kept.send(all);
+            }
+            In::Back => self.back(),
             In::Stop => self.stop = true,
         }
     }
@@ -998,6 +1045,7 @@ impl Core {
             audio_queue: Some(ngfxe_app_shell::native::audiofile::read(&self.roots.config)),
             audio_adaptive: Some(ngfxe_app_shell::native::audiofile::read_adaptive(&self.roots.config)),
             unavailable: Vec::new(),
+            resume: self.left_phone(),
         });
         // an installed skin package a built-in one hides: kept, and said, with the way to show it
         for line in ngfxe_app_shell::skin::hidden(&self.skins) {
@@ -1398,8 +1446,58 @@ impl Core {
         });
     }
 
-    /// The core ends (the window closes): the running phone closed as a close does.
+    /// The program goes out of sight, and the system may end it at any time from now on without a word: the sound's stream,
+    /// the camera and the microphone given back, the phone stopped, its state and its moment on the disk. The thread waits
+    /// then without waking up. Whether all of the phone is on the disk.
+    fn leave(&mut self) -> bool {
+        if self.away.is_some() {
+            return true;
+        }
+        self.services.live.close_devices();
+        let ran = self.with_phone(|p, host| p.leave(host)) == Some(true);
+        let sound = self.services.audio.take().is_some();
+        self.away = Some(Away {
+            ran,
+            sound,
+            waiting: Vec::new(),
+        });
+        self.pace = Pace::Wait;
+        let mut kept = self.services.keeper.flush(KEEPER_WAIT);
+        self.look_kept();
+        kept &= self.with_phone(|p, _| p.all_kept()) != Some(false);
+        let moment = self.with_phone(|p, host| p.leave_moment(host)) == Some(true);
+        if moment && let Some(m) = &self.services.moments {
+            kept &= m.wait(KEEPER_WAIT) && m.refused().is_none();
+        }
+        kept
+    }
+
+    /// The program is in sight again: the phone goes on where it stopped, with its sound and its devices, and what the page
+    /// sent meanwhile is done.
+    fn back(&mut self) {
+        let Some(away) = self.away.take() else {
+            return;
+        };
+        if away.sound {
+            self.start_audio();
+        }
+        self.live_open();
+        if away.ran {
+            let _ = self.with_phone(|p, host| p.back(host));
+            self.pace = Pace::Run;
+        }
+        for json in away.waiting {
+            self.envelope(&json);
+        }
+    }
+
+    /// The core ends (the window closes): the running phone closed as a close does. One left out of sight is on the disk as
+    /// it is, with the moment the next core goes on from.
     fn shut(&mut self) {
+        if self.away.is_some() {
+            self.phone = None;
+            self.running.store(false, std::sync::atomic::Ordering::Relaxed);
+        }
         if self.phone.is_some() {
             self.end_phone();
             self.phone = None;
@@ -1415,6 +1513,7 @@ impl Core {
 #[cfg(test)]
 mod tests {
     use super::*;
+
     use ngfxe_emu_proto::api::ReplayHeader;
     use ngfxe_emu_proto::encode_replay_header;
     use ngfxe_emu_proto::options::SessionOptions;

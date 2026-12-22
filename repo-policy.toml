@@ -765,6 +765,8 @@ allow = [ # files allowed a static with interior mutability
   # the web core's exports (`xlat_make`, the LLE module only): the maker a worker keeps between its calls into the
   # module; a module instance is a program, and its exports are the program's entry points
   "src/emulator/libs/app/ngfxe-app-driver/src/web/exports.rs",
+  # its tests alone: the phone every trial goes on from, run and killed once and never changed after
+  "src/emulator/libs/app/ngfxe-app-driver/tests/native_resume.rs",
   # the tiku family only: the catalogue with its families in bring-up presented as offered, made once, never changed
   # after (the support table's rows of those families, `intake::bringup_models`)
   "src/emulator/libs/app/ngfxe-app-shell/src/intake.rs",

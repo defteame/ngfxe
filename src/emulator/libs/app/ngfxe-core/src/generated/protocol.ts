@@ -2023,7 +2023,12 @@ audio_adaptive?: boolean | null,
  * What its host could do but cannot now, with the reason (the internet without a relay, or without the site's
  * access code); empty from a core that does not say.
  */
-unavailable: Array<Unavailable>, } | { "type": "library" } & Model | { "type": "config",
+unavailable: Array<Unavailable>,
+/**
+ * The phone that ran when the program was ended, whose moment is kept; left out by a host that keeps none, and
+ * after a phone was stopped.
+ */
+resume?: LeftPhone | null, } | { "type": "library" } & Model | { "type": "config",
 /**
  * The file's name.
  */
@@ -4266,6 +4271,19 @@ why: string,
 family?: string, };
 
 /**
+ * The phone that ran when the program ended without being closed: it goes on from there ([`RestartFrom::Resume`]).
+ */
+export type LeftPhone = {
+/**
+ * Its key ([`PhoneCard::key`]).
+ */
+key: string,
+/**
+ * When its moment was kept, seconds since 1970.
+ */
+left_unix: number, };
+
+/**
  * One light over a window, percent of its full level.
  */
 export type LightLevel = {
@@ -6476,7 +6494,7 @@ seconds: number, } | { "state": "offline" } | { "state": "code_changed" } | { "s
 /**
  * Where a phone that failed starts again from.
  */
-export type RestartFrom = "kept" | "newest_snapshot" | { "snapshot": string };
+export type RestartFrom = "kept" | "newest_snapshot" | { "snapshot": string } | "resume";
 
 /**
  * A hardware revision of a model.

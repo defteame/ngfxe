@@ -22,14 +22,15 @@ use ngfxe_emu_proto::options::ImageSource;
 use ngfxe_hostlink::frontend::inputs::refused;
 
 use super::kept_images::{self, FromImage};
-use super::phones;
 use super::{Core, KEEPER_WAIT, Pace, slash};
+use super::{left, phones};
 use crate::driver;
 use crate::dsp;
 use crate::kept::DieFrom;
 use ngfxe_app_shell::kept;
 use ngfxe_app_shell::launch as plan;
 use ngfxe_app_shell::native::launch;
+use ngfxe_app_shell::resume::{self, Unusable};
 
 /// Deletes the oldest of a phone folder's whole sounds, leaving the newest `kept` (both hosts' rule:
 /// [`driver::takes::let_go`]); returns the paths left, oldest first.
@@ -122,18 +123,31 @@ fn card_back(dir: &PhoneDir, card: &crate::kept::CardAtStart) {
 impl Core {
     /// Starts a row's phone (the web core's `library::power_on` over the desktop's folders, by the shell's rules:
     /// `ngfxe_app_shell::native::launch`).
-    #[allow(
-        clippy::large_stack_frames,
-        reason = "the frame as an unoptimised build lays it out (the options and the inputs are boxed), on the core \
-                  thread's own 8 MiB stack"
-    )]
     pub(super) fn open(
         &mut self,
         key: &str,
         options: PhoneOptions,
         from: RestartFrom,
         web_dsp: DspMode,
+        start: (bool, Option<PhoneLeft>),
+    ) {
+        self.open_from(key, options, from, web_dsp, start, None);
+    }
+
+    /// [`Core::open`]; `again`: it was to go on from the moment it was left in, which its session refused.
+    #[allow(
+        clippy::large_stack_frames,
+        reason = "the frame as an unoptimised build lays it out (the options and the inputs are boxed), on the core \
+                  thread's own 8 MiB stack"
+    )]
+    fn open_from(
+        &mut self,
+        key: &str,
+        options: PhoneOptions,
+        from: RestartFrom,
+        web_dsp: DspMode,
         (fast_start, left): (bool, Option<PhoneLeft>),
+        again: Option<Unusable>,
     ) {
         if let Some(p) = &self.phone {
             if matches!(p.state(), PhoneState::Running) {
@@ -214,8 +228,29 @@ impl Core {
         }
         // the page's DSP (the launcher's choice): the session's machine option, never the phone's `options.toml`
         l.options.machine.dsp = dsp_choice.clone();
+        let wanted = left::Wanted {
+            dir: &dir,
+            img: &img,
+            options: resume::options_of(&l.options),
+            keeps: o.keep_state,
+            sim: sim.is_some(),
+        };
+        // the moment the phone was left in, where it is asked for and nothing was saved since (`ngfxe_app_shell::resume`)
+        let mut resumed = None;
+        let mut why_not = again;
         let snap = match from {
             RestartFrom::Kept => None,
+            RestartFrom::Resume => match self.left(&wanted) {
+                Ok(l) => {
+                    resumed = Some(l);
+                    Some(dir.left())
+                }
+                Err(why) => {
+                    self.starts_again(&why);
+                    why_not = Some(why);
+                    None
+                }
+            },
             RestartFrom::Snapshot(p) => Some(PathBuf::from(p)),
             RestartFrom::NewestSnapshot => {
                 let names = snapshots_of(&dir)
@@ -231,6 +266,9 @@ impl Core {
                 }
             }
         };
+        if resumed.is_none() {
+            self.left_gone(&dir);
+        }
         // what the options asked for that this phone's board cannot honour: left out, and said
         for note in core::mem::take(&mut l.notes) {
             self.notice(Notice::info(note));
@@ -246,7 +284,11 @@ impl Core {
             // the phone's snapshots, `ngfxe_app_shell::startdie`), else the last session's copy of its kept die, else
             // the image
             let image = img.path.display().to_string();
-            let named = phones::snapshot_named(&dir, s, &img.path).map(|p| p.display().to_string());
+            let named = match &resumed {
+                Some(l) => Some(l.from.clone()),
+                None => phones::snapshot_named(&dir, s, &img.path),
+            }
+            .map(|p| p.display().to_string());
             // none here is that die: said now, before anything of the phone changes
             if named.is_none() && img.whole_die && phones::start_of(s).is_some() {
                 return self.refuse(vec![ngfxe_app_shell::startdie::SNAPSHOT_WITHOUT_IMAGE.to_owned()]);
@@ -262,10 +304,18 @@ impl Core {
         // the desktop keeps no captured sounds until a person turns it on: off, the folder's are let go
         let takes = prune_takes(&dir, o.sounds_kept_at(KEEP_SOUNDS_DESKTOP));
         // a replay's copy is read from its packed copy beside the name (`launch::read_from`)
-        let bytes = match launch::read_from(&l.from) {
-            Ok(b) => b,
-            Err(e) => return self.refuse(vec![format!("cannot read {}: {e}", l.from.display())]),
+        let bytes = match resumed.as_mut().and_then(|l| l.die.take()) {
+            Some(b) => b,
+            None => match launch::read_from(&l.from) {
+                Ok(b) => b,
+                Err(e) => return self.refuse(vec![format!("cannot read {}: {e}", l.from.display())]),
+            },
         };
+        // a phone that starts with its folder's memory has its first moment without a save before it
+        let held = (self.moments_every.is_some() && l.from_kept_die && snap.is_none())
+            .then(|| left::held_with(&dir, &bytes, wanted.sim))
+            .flatten();
+        let moment = self.moments(&wanted, held, resumed.as_ref(), why_not.as_ref());
         // the folder: its options, its record of the image, the launcher's memory
         if !is_phone {
             let _ = std::fs::create_dir_all(&dir.path);
@@ -282,8 +332,9 @@ impl Core {
         self.save_recent();
         let mut options = Box::new(l.options);
         // the newest replays kept, and any older one whose start (its die, and its card) a kept snapshot was taken on
-        let wanted: Vec<_> = snapshots_of(&dir).iter().filter_map(|s| phones::start_of(s)).collect();
-        let replay_dir = launch::next_replay(&dir, &wanted);
+        let mut starts: Vec<_> = snapshots_of(&dir).iter().filter_map(|s| phones::start_of(s)).collect();
+        starts.extend(resumed.as_ref().map(|l| l.start));
+        let replay_dir = launch::next_replay(&dir, &starts);
         // the images kept for snapshots deleted since
         kept_images::sweep_now(&dir);
         // a session from the kept die opens from the replay's copy of it, so its log names a file that stays; so does
@@ -292,7 +343,7 @@ impl Core {
         let card = img.whole_die && dir.card().is_file();
         if plan::copies_start(l.from_kept_die, snap.is_some(), whole_start, card) {
             let copy = replay_dir.join(folder::START_DIE);
-            if launch::keep_start(&copy, &bytes).is_ok() {
+            if launch::keep_start_from(&copy, &l.from, &bytes).is_ok() {
                 options.media.image = Some(ImageSource::Flash(HostPath(copy.display().to_string())));
             }
         }
@@ -339,9 +390,12 @@ impl Core {
         let mut cardless = false;
         if let Some(s) = &snap {
             options.snapshots.restore = Some(HostPath(s.display().to_string()));
-            inputs.restore = Some(
-                std::fs::read(s).map_err(|e| refused(BlobKind::Restore, &s.display().to_string(), &e.to_string())),
-            );
+            inputs.restore = Some(match resumed.as_mut() {
+                Some(l) => Ok(std::mem::take(&mut l.snapshot)),
+                None => {
+                    std::fs::read(s).map_err(|e| refused(BlobKind::Restore, &s.display().to_string(), &e.to_string()))
+                }
+            });
             cardless = crate::kept::without_its_card(&inputs);
         }
         // the card in the phone's folder, where the snapshot has another
@@ -382,7 +436,7 @@ impl Core {
         self.use_keymap(text, Some(&face.targets()));
         let map = self.keys.map();
         let snapshots: Vec<String> = snapshots_of(&dir).iter().map(|p| slash(p)).collect();
-        let launch = driver::Launch {
+        let launch = Box::new(driver::Launch {
             options: *options,
             inputs: *inputs,
             face: face.clone(),
@@ -397,6 +451,7 @@ impl Core {
             keep_live: false,
             xlat_profiles,
             xlat_store,
+            moment,
             plugs: l.plugs,
             sensors: l.sensors,
             left,
@@ -412,7 +467,7 @@ impl Core {
                     .map_or(0, |s| ngfxe_host::rtc::ahead(&s, now))
             }),
             ports,
-        };
+        });
         self.services.keeper.session(unwritten);
         self.post(&Event::Opened {
             face: Box::new(face.clone()),
@@ -472,6 +527,13 @@ impl Core {
                 self.running.store(false, std::sync::atomic::Ordering::Relaxed);
                 let _ = self.services.keeper.flush(KEEPER_WAIT);
                 card_back(&dir, &card);
+                if resumed.is_some() {
+                    // it starts from its kept memory then, as it would without the moment
+                    let why = Unusable::Refused(e.lines.join("; "));
+                    self.starts_again(&why);
+                    drop(from_image);
+                    return self.open_from(key, o, RestartFrom::Kept, web_dsp, (fast_start, left), Some(why));
+                }
                 // another version's snapshot: the memory in it is offered as a phone of its own
                 let file = snap.as_deref().filter(|_| e.taken_by.is_some());
                 let memory = file.and_then(|s| phones::memory_in(&dir, s, &img.path, o.sim).ok());

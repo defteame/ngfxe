@@ -46,6 +46,19 @@ pub enum RestartFrom {
     NewestSnapshot,
     /// This snapshot file (the rewind ring's capture), restored on the die its session started from.
     Snapshot(String),
+    /// The moment it was left in (the core's [`crate::protocol::Event::Ready`] names the phone); its kept state where
+    /// anything was saved since, or the moment is not this core's.
+    Resume,
+}
+
+/// The phone that ran when the program ended without being closed: it goes on from there ([`RestartFrom::Resume`]).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct LeftPhone {
+    /// Its key ([`PhoneCard::key`]).
+    pub key: String,
+    /// When its moment was kept, seconds since 1970.
+    pub left_unix: i64,
 }
 
 /// How a phone was as it was started again with nobody touching it: after its own restart, or for an option or a memory

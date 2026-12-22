@@ -320,6 +320,7 @@ fn launch(die: &Path, bytes: Vec<u8>, disk: Option<Vec<u8>>, dir: &TempDir) -> L
         fast_start: None,
         xlat_profiles: Vec::new(),
         xlat_store: None,
+        moment: None,
         plugs: Vec::new(),
         sensors: Vec::new(),
         left: None,

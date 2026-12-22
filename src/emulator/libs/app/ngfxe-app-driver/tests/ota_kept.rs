@@ -128,6 +128,7 @@ fn launch(path: &str, bytes: &[u8], dir: &str, ota: Vec<KeptSuite>, internet: bo
         keep_live: false,
         xlat_profiles: Vec::new(),
         xlat_store: None,
+        moment: None,
         plugs: Vec::new(),
         sensors: Vec::new(),
         left: None,

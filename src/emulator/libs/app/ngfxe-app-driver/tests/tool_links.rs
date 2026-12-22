@@ -131,6 +131,7 @@ fn open_as(path: &str, bytes: &[u8], fbus: &str, dsp: DspChoice, face: Face, h: 
         keep_live: false,
         xlat_profiles: Vec::new(),
         xlat_store: None,
+        moment: None,
         plugs: Vec::new(),
         sensors: Vec::new(),
         left: None,

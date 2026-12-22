@@ -106,6 +106,15 @@ pub trait Host {
     /// A file for the phone's folder, written when the host's keeper is free (snapshots, screenshots, logs, the replay
     /// log).
     fn job(&mut self, job: Job);
+    /// The running phone's moment ([`super::Launch::moment`]), on a way of its own: a long write of the phone's memory in
+    /// front of it must not hold it back, and of two that wait only the newer is written. Nothing by default.
+    fn moment(&mut self, m: MomentFile) {
+        let _ = m;
+    }
+    /// Why the last moment was not written, once, for the phone's log: the one before it is there still.
+    fn moment_refused(&mut self) -> Option<String> {
+        None
+    }
     /// A file for the person, at once (a screenshot, a snapshot, a sound kept whole), never behind the folder's files
     /// ([`Host::job`]), which a phone at full speed keeps busy. The browser hands it to the page; natively the file is
     /// in the phone's folder, and only a sound kept whole goes to the page too, which lists it to play and save.
@@ -256,6 +265,25 @@ impl Persist<'_> {
     pub fn within<'p>(&self, path: &'p str) -> &'p str {
         path.strip_prefix(self.dir).map_or(path, |p| p.trim_start_matches('/'))
     }
+}
+
+/// The file of a running phone's moment ([`Host::moment`], `ngfxe_app_shell::resume`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MomentFile {
+    /// Written whole or not at all, in place of the one there.
+    Keep {
+        /// Its path in storage.
+        path: String,
+        /// What it begins with: whose moment it is.
+        head: Vec<u8>,
+        /// The machine's snapshot, after it.
+        snapshot: Vec<u8>,
+    },
+    /// Taken out, whatever still waits to be written (one gone already is none to take out).
+    Gone {
+        /// The files' paths in storage.
+        paths: Vec<String>,
+    },
 }
 
 /// How a state was taken ([`Host::persist`]).

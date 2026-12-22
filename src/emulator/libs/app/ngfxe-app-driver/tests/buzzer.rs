@@ -89,6 +89,7 @@ fn started(board: &str, buzzer: BuzzerChoice, snapshot: Option<Vec<u8>>, h: &mut
         keep_live: false,
         xlat_profiles: Vec::new(),
         xlat_store: None,
+        moment: None,
         plugs: Vec::new(),
         sensors: Vec::new(),
         left: None,

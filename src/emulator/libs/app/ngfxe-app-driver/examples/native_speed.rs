@@ -169,6 +169,7 @@ mod speed {
             keep_live: false,
             xlat_profiles: Vec::new(),
             xlat_store: None,
+            moment: None,
             plugs: Vec::new(),
             sensors: Vec::new(),
             left: None,

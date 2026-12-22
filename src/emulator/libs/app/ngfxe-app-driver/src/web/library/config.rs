@@ -169,6 +169,7 @@ pub(super) async fn hello(
             audio_queue: None,
             audio_adaptive: None,
             unavailable,
+            resume: None,
         },
     );
     // an installed skin package a built-in one hides: kept, and said, with the way to show it again

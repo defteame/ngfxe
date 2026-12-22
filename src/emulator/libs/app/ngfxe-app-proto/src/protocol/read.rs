@@ -208,12 +208,13 @@ impl<'a> Fields<'a> {
         }
     }
 
-    /// Where a phone starts from: `"kept"`, `"newest_snapshot"` or `{ "snapshot": path }`.
+    /// Where a phone starts from: `"kept"`, `"newest_snapshot"`, `"resume"` or `{ "snapshot": path }`.
     fn restart(&self, name: &str) -> Result<RestartFrom, JsonError> {
         let v = self.get(name)?;
         match v {
             Value::String(s) if s == "kept" => return Ok(RestartFrom::Kept),
             Value::String(s) if s == "newest_snapshot" => return Ok(RestartFrom::NewestSnapshot),
+            Value::String(s) if s == "resume" => return Ok(RestartFrom::Resume),
             Value::Object(o) if o.len() == 1 => {
                 if let Some(p) = o.get("snapshot").and_then(Value::as_str) {
                     return Ok(RestartFrom::Snapshot(p.to_owned()));
@@ -221,7 +222,7 @@ impl<'a> Fields<'a> {
             }
             _ => {}
         }
-        Err(self.wrong(name, "`kept`, `newest_snapshot` or `{ snapshot: path }`"))
+        Err(self.wrong(name, "`kept`, `newest_snapshot`, `resume` or `{ snapshot: path }`"))
     }
 }
 

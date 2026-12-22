@@ -130,6 +130,7 @@ fn launch(media: Media, from: Option<Vec<u8>>, steps: u64) -> Box<Launch> {
         keep_live: false,
         xlat_profiles: Vec::new(),
         xlat_store: None,
+        moment: None,
         plugs: Vec::new(),
         sensors: Vec::new(),
         left: None,

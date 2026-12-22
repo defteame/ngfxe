@@ -260,6 +260,7 @@ fn launch(die: &Path, dir: &TempDir, fast: bool) -> Box<Launch> {
         xlat_profiles: Vec::new(),
         xlat_store: None,
         plugs: Vec::new(),
+        moment: None,
         sensors: Vec::new(),
         left: None,
         takes: Vec::new(),

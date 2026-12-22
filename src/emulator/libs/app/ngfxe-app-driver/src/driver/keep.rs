@@ -605,6 +605,7 @@ impl<E: Opens> Phone<E> {
         }
         self.kept.shadow = None;
         self.kept.unkept = None;
+        self.moment_unknown();
         why.clone_into(&mut self.kept.not_kept);
     }
 
@@ -750,6 +751,8 @@ impl<E: Opens> Phone<E> {
                 if h.nand_by_blocks() {
                     self.beside.nand_kept();
                 }
+                drop(die);
+                self.moment_given(&blocks, &die_path, given == Given::Kept);
                 self.kept.changes.seen(&all, self.s.status().guest_us);
                 self.stats.persists += 1;
                 self.stats.blocks += blocks.len() as u64;
@@ -760,6 +763,7 @@ impl<E: Opens> Phone<E> {
             }
             Err(e) => {
                 self.beside.forget();
+                self.moment_unknown();
                 self.was_refused(h, &e, true);
                 self.feed_unkept(h);
             }
@@ -811,6 +815,9 @@ impl<E: Opens> Phone<E> {
     /// [`persist`]: Host::persist
     pub fn look_kept<H: Host>(&mut self, h: &mut H) {
         while let Some(r) = h.kept_late() {
+            if let Some(m) = self.moment.as_mut() {
+                m.answered(r.is_ok());
+            }
             match r {
                 Ok(unix) => self.was_kept(h, unix),
                 Err(why) => {
@@ -841,6 +848,13 @@ impl<E: Opens> Phone<E> {
         if self.finishing.is_some() {
             self.pause_quietly(false, h);
         }
+    }
+
+    /// Whether nothing of the phone's was refused since it was last kept ([`Phone::look_kept`]).
+    #[cfg(feature = "native")]
+    #[must_use]
+    pub fn all_kept(&self) -> bool {
+        self.kept.unkept.is_none()
     }
 
     /// The look of [`Phone::finish_writing`] that is due.

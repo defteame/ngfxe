@@ -72,6 +72,11 @@ pub enum Event {
         /// access code); empty from a core that does not say.
         #[serde(default)]
         unavailable: Vec<Unavailable>,
+        /// The phone that ran when the program was ended, whose moment is kept; left out by a host that keeps none, and
+        /// after a phone was stopped.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional = nullable))]
+        resume: Option<crate::library::LeftPhone>,
     },
     /// The launcher's model, whole: after `hello`, `refresh` and every change.
     Library(Box<Model>),

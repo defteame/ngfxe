@@ -2153,16 +2153,16 @@ pub(super) static STEPS: &[Row] = &[
         }),
     ).of("upp"),
     // the desktop's core with a phone's files: listed, saved and exported by the files helper, a file whole though its phone
-    // was stopped as it wrote it; a phone its firmware reset, started again from its kept memory on every shipped model;
-    // a phone let go as it starts for the first time, at its idle screen the next time; a phone started fast beside the
-    // same started as ever
+    // was stopped as it wrote it; a phone whose program was ended, gone on with and nothing it saved undone; a phone its
+    // firmware reset, started again from its kept memory on every shipped model; a phone let go as it starts for the
+    // first time, at its idle screen the next time; a phone started fast beside the same started as ever
     Row::new(
         "desktop-trials",
-        "the desktop's core with a phone's files, a disk that refuses its state, a phone its firmware reset, one let go as it starts, and one started fast (native_files, native_kept, stopped_writes, tool_links, fast_start)",
+        "the desktop's core with a phone's files, a disk that refuses its state, a phone whose program was ended, one its firmware reset, one let go as it starts, and one started fast (native_files, native_kept, native_resume, stopped_writes, tool_links, fast_start)",
         In::Default,
         Run::Trial(Trial {
             package: "ngfxe-app-driver",
-            tests: &["native_files", "native_kept", "stopped_writes", "tool_links", "fast_start"],
+            tests: &["native_files", "native_kept", "native_resume", "stopped_writes", "tool_links", "fast_start"],
             args: &["--ignored"],
             threads: Threads::QuotaUpTo(3),
             envs: &[],

@@ -748,7 +748,8 @@ pub(in crate::web) async fn power_on(
                 }
             }
         }
-        RestartFrom::Kept => None,
+        // this core keeps no moment to go on from
+        RestartFrom::Kept | RestartFrom::Resume => None,
     };
     // a snapshot restores only onto the die its session started from: the start die whose hash it names (any of the
     // phone's snapshots, `ngfxe_app_shell::startdie`), found before the oldest replays are pruned
@@ -1006,6 +1007,7 @@ pub(in crate::web) async fn power_on(
         keep_live,
         xlat_profiles,
         xlat_store,
+        moment: None,
         plugs: l.plugs.clone(),
         sensors: l.sensors.clone(),
         left,

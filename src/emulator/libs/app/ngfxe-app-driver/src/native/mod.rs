@@ -55,6 +55,7 @@ mod keeper;
 pub mod mic;
 mod output;
 mod resample;
+mod resume;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -138,6 +139,10 @@ pub struct Options {
     /// The built-in sounds' folder, for a host whose program does not lie beside it (a library loaded by a program of
     /// the system's). None: the folder beside the program, else the repository's.
     pub sounds: Option<PathBuf>,
+    /// How often the moment a running phone would be left in is kept (`ngfxe_app_shell::resume`), for a host whose system
+    /// ends programs without asking: the phone goes on from it at the next start. None: a phone starts from its kept
+    /// memory, as after its *Stop*.
+    pub resume: Option<std::time::Duration>,
 }
 
 impl Options {
@@ -155,6 +160,7 @@ impl Options {
             page_file: None,
             files: None,
             sounds: None,
+            resume: None,
         }
     }
 }
@@ -167,6 +173,7 @@ impl core::fmt::Debug for Options {
             .field("keymap", &self.keymap)
             .field("image", &self.image)
             .field("sounds", &self.sounds)
+            .field("resume", &self.resume)
             .finish_non_exhaustive()
     }
 }
@@ -260,6 +267,22 @@ impl NativeCore {
     pub fn close_asked(&self) -> bool {
         (self.running.load(Ordering::Relaxed) || self.held.load(Ordering::Relaxed))
             && self.tx.send(In::CloseAsked).is_ok()
+    }
+
+    /// The program goes out of sight, on a system that ends one there without a word: the running phone stopped, the sound,
+    /// the camera and the microphone given back, and the phone's state and moment on the disk ([`Options::resume`]). `true`
+    /// once all of it is, `false` where that takes longer than `limit` (it goes on) or the disk refuses it. The core does
+    /// nothing then until [`NativeCore::back`], and what the page posts waits for it; stopped there, it leaves the phone as
+    /// it is for the next one.
+    #[must_use]
+    pub fn leave(&self, limit: std::time::Duration) -> bool {
+        let (tx, rx) = mpsc::channel();
+        self.tx.send(In::Leave(tx)).is_ok() && rx.recv_timeout(limit).unwrap_or(false)
+    }
+
+    /// The program is in sight again: the phone goes on where [`NativeCore::leave`] stopped it.
+    pub fn back(&self) {
+        let _ = self.tx.send(In::Back);
     }
 
     /// Ends the core: its phone closed (its state kept), the keeper's files written, the thread joined.

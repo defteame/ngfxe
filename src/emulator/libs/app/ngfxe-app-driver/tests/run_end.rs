@@ -86,6 +86,7 @@ fn opened(h: &mut Page) -> Box<Phone<TcpEndpoint>> {
         keep_live: false,
         xlat_profiles: Vec::new(),
         xlat_store: None,
+        moment: None,
         plugs: Vec::new(),
         sensors: Vec::new(),
         takes: Vec::new(),

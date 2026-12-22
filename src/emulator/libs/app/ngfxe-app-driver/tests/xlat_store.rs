@@ -142,6 +142,7 @@ fn launch(die: &Path, bytes: &[u8], dir: &TempDir, store: Option<Vec<u8>>, old: 
             build: IDENTITY.to_owned(),
             old,
         })),
+        moment: None,
         plugs: Vec::new(),
         sensors: Vec::new(),
         left: None,

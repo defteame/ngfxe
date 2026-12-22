@@ -230,6 +230,33 @@ would have to put another memory card in the slot and one lies taken out already
 says to take the card out first. *Restore* in the running phone's *Snapshots* asks in the same window
 (`RestoreAsk`).
 
+#### The moment a phone was left in
+
+A system may end a program without asking it, and a phone that was running should then go on where it was. The native
+core can keep that moment as the phone runs (`Options::resume`; off in the desktop app, whose person stops a phone). It
+is one file, `resume/resume.d4r` in the phone's folder: a few lines that say whose moment it is, then a snapshot, the
+rewind ring's newest capture. `ngfxe_app_shell::resume` has the record and the rule, `ngfxe_app_driver::driver` decides
+when one is written, and a thread of its own writes it.
+
+A snapshot holds the phone's memory too, so an old one would undo what was saved after it. The record therefore names
+what the folder held of the phone's memory, by its bytes: the flash and the SIM card's contents.
+
+- A moment is written only once the folder holds the state kept last, from a capture taken after that state.
+- A start goes on from it only where the folder holds exactly those bytes still. Whatever changed them since (the
+  phone itself, an import, an edit of its files, a reset, a copy put back), the phone starts from power-on with
+  everything it saved.
+- It starts from power-on too where the moment was made by another version of ngfxe or another machine behaviour, or
+  with other options; where its file is damaged, its start flash is gone, or the session refuses it; and where it was
+  tried before and the program ended within 20 seconds of it (the mark `resume/resume.try`).
+
+The core names the phone that was left at `hello` (`ready`'s `resume`), and the page starts it with `"resume"`. A phone
+that is stopped, switched off or started otherwise leaves none, and none is in an export or a duplicate. A phone with a
+NAND or a memory card beside its flash keeps none yet.
+
+A program its system may end once it is out of sight says so with `NativeCore::leave`. The phone stands, its state is
+kept, and a moment of that very step is on the disk before the answer. From then on nothing wakes the core's thread but
+a word. `NativeCore::back` lets the phone go on; a program ended in between starts from the moment.
+
 ### The web app
 
 `src/emulator/apps/ngfxe-app-ui` is [React](https://react.dev) and strict TypeScript, built with

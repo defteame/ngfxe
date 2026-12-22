@@ -308,7 +308,10 @@ impl<E: Opens> Phone<E> {
                     // a phone that goes off or begins anew need not tell the network
                     self.upload_left();
                     match p.kind {
-                        PowerKind::Off => self.persist(h, "power-off"),
+                        PowerKind::Off => {
+                            self.persist(h, "power-off");
+                            self.moment_over(h, true);
+                        }
                         // a reset the machine performs itself: one a PC's request brought is the firmware's refusal of it
                         PowerKind::Reset if self.told_lately() => self.reset = true,
                         _ => {}

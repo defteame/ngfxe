@@ -68,6 +68,7 @@ mod keep;
 mod lights;
 mod live;
 mod mailbox;
+mod moment;
 mod ota;
 mod pc;
 mod ports;
@@ -83,13 +84,14 @@ mod vibra;
 
 pub use self::files::{FilesFeed, Flash, Memory};
 pub(crate) use self::files::{differing, same};
-pub use self::host::{FrameHeader, Given, Host, Job, Makings, Persist};
+pub use self::host::{FrameHeader, Given, Host, Job, Makings, MomentFile, Persist};
 #[cfg(any(target_arch = "wasm32", test))]
 pub(crate) use self::keep::GONE;
 pub use self::keep::StorePlace;
 #[cfg(target_arch = "wasm32")]
 pub use self::keep::last_changes_not_kept;
 pub use self::live::{Live, OwnScene, OwnSceneChoice, picture_unread};
+pub use self::moment::MomentPlace;
 pub use self::ota::KeptSuite;
 pub use self::pc::{Far, PcIn, PcOut};
 pub use self::ports::Ports;
@@ -240,6 +242,10 @@ pub struct Launch {
     /// inputs' `xlat_store`, and its inputs' `xlat_record` keeps records from its start. `None`: kept nowhere (stores
     /// not written for now, `xlat_store::WRITTEN`; no build identity; or the host keeps none).
     pub xlat_store: Option<Box<StorePlace>>,
+    /// Where the moment the phone would be left in is kept as it runs (`ngfxe_app_shell::resume`), on a host whose system
+    /// ends programs without asking; only with [`Launch::keep`], and only for a phone whose one medium is its flash.
+    /// `None`: kept nowhere.
+    pub moment: Option<Box<MomentPlace>>,
     /// The plugs the phone was left with (`ngfxe_app_shell::launch::Plan::plugs`): given to the session at its first
     /// step as logged plug commands, unless it restores a snapshot, which holds its own.
     pub plugs: Vec<(PlugAt, PlugAction)>,
@@ -431,6 +437,8 @@ pub struct Phone<E: Opens> {
     mailbox: Option<ngfxe_app_model::mailbox::Folder>,
     /// The die's other media as last kept (the 6230's NAND).
     beside: crate::kept::Beside,
+    /// The moment the phone would be left in, where it is kept (`moment`).
+    moment: Option<Box<moment::Moment>>,
     /// The reader of the phone's files, while they are open (`files`).
     files: Option<files::Watch>,
     /// The page waits until the phone has written what it is writing ([`Phone::finish_writing`]).
@@ -542,7 +550,16 @@ impl<E: Opens> Phone<E> {
     ///
     /// # Errors
     /// The session's refusal: the lines it printed, then its refusal's (the window shows them).
-    pub fn open<H: Host>(mut launch: Launch, h: &mut H) -> Result<Phone<E>, NotOpened> {
+    pub fn open<H: Host>(launch: Launch, h: &mut H) -> Result<Phone<E>, NotOpened> {
+        // on the heap while the phone opens, whose own frame is a large one
+        Self::open_boxed(Box::new(launch), h)
+    }
+
+    /// [`Phone::open`] of a launch already on the heap.
+    ///
+    /// # Errors
+    /// [`Phone::open`]'s.
+    pub(crate) fn open_boxed<H: Host>(mut launch: Box<Launch>, h: &mut H) -> Result<Phone<E>, NotOpened> {
         // what the phone before asked of the internet is not answered to this one
         h.network_flush();
         // the session's own two stay where they are until it takes them: large, they would be on the stack twice
@@ -560,6 +577,7 @@ impl<E: Opens> Phone<E> {
             keep_live,
             xlat_profiles,
             xlat_store,
+            moment,
             plugs,
             sensors,
             left,
@@ -570,7 +588,7 @@ impl<E: Opens> Phone<E> {
             mailbox: kept_box,
             fast_start,
             ports: wanted,
-        } = launch;
+        } = *launch;
         // every window's phone keeps a rewind ring unless its options name one, so a failure leaves a capture to start
         // from; LLE mode's captures are marked with their mode
         let options = &mut launch.options;
@@ -609,6 +627,7 @@ impl<E: Opens> Phone<E> {
         // the mailbox it keeps, where a phone keeps its state
         let mailbox = keep.is_some().then(|| mailbox::back(&mut s, kept_box, restoring));
         let hz = s.machine_hz();
+        let keeps = keep.is_some();
         // the records a store taken holds: the store is written again once the session holds more
         let records = s.xlat_records();
         // no link yet: each joins the session once it listens, a tool's or the PC's own
@@ -709,6 +728,7 @@ impl<E: Opens> Phone<E> {
             offers,
             mailbox,
             beside: crate::kept::Beside::new(&s, as_kept, lying),
+            moment: moment::kept(moment, keeps, &s, h),
             files: None,
             finishing: None,
             no_sound: String::new(),
@@ -729,6 +749,7 @@ impl<E: Opens> Phone<E> {
         p.drain(h);
         p.say_dsp(h);
         p.say_kept(h, &kept_names, &offered);
+        p.moment_said(h);
         p.publish_frame(h, Show::Always);
         p.set_state(h, PhoneState::Running);
         p.publish_status(h, true);
@@ -894,6 +915,7 @@ impl<E: Opens> Phone<E> {
     }
 
     fn set_state<H: Host>(&mut self, h: &mut H, st: PhoneState) {
+        self.moment_at(h, &st);
         self.state = st.clone();
         h.post(PageEvent::State { state: st });
     }
@@ -1608,6 +1630,7 @@ impl<E: Opens> Phone<E> {
             self.log(h, vec![format!("restored  {path} at step {steps} (the window)")]);
             Self::notice(h, Notice::info("Snapshot loaded"));
             self.files_restored(h);
+            self.moment_over(h, true);
         } else if let Some(b) = self.s.status().broken {
             self.set_state(h, PhoneState::Broken(b));
             self.ended = true;
@@ -1721,6 +1744,7 @@ impl<E: Opens> Phone<E> {
         }
         self.files_due(h);
         self.finish_due(h);
+        self.keep_moment(h, wall);
         if wall.saturating_sub(self.last_stats_at) >= STATS_EVERY_US {
             self.last_stats_at = wall;
             self.publish_stats(h);

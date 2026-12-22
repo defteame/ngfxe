@@ -816,6 +816,7 @@ mod scene {
             xlat_profiles: Vec::new(),
             // no translators' store: every run starts its translators cold, as a new phone's first session
             xlat_store: None,
+            moment: None,
             plugs: Vec::new(),
             sensors: Vec::new(),
             left: None,

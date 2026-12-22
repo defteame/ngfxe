@@ -25,9 +25,12 @@ use ngfxe_hostlink::TcpEndpoint;
 use super::core_thread::{HostDevices, files_asked_of};
 use super::files_helper::Way;
 use super::keeper::{Keeper, Work};
+use super::resume::Moments;
 use super::{Outlet, blob_message, frame_message};
 use crate::display::{Drawing, Screen};
-use crate::driver::{FilesFeed, FrameHeader, Given, Host, Job, Launch, NotOpened, PageEvent, PcOut, Persist, Phone};
+use crate::driver::{
+    FilesFeed, FrameHeader, Given, Host, Job, Launch, MomentFile, NotOpened, PageEvent, PcOut, Persist, Phone,
+};
 
 /// One of the phone's displays as the page's canvas shows it: the LCD's picture, a colour display's at 1 ×, which the
 /// page's transport draws at the canvas's scale, a monochrome one's drawn whole here ([`Screen::enlarged_after`]); and the
@@ -93,6 +96,8 @@ pub(super) struct Services {
     pub(super) talk: bool,
     /// The keeper.
     pub(super) keeper: Keeper,
+    /// The writer of the running phone's moment, where this core keeps one ([`super::Options::resume`]).
+    pub(super) moments: Option<Moments>,
     /// The host's camera and microphone (`core_thread::capture`): the camera the phone sees, its frame wanted when the
     /// phone's camera asks for the next (`need_frame`, which the host answers, not the page), and the microphone the
     /// phone hears, each while live.
@@ -127,6 +132,7 @@ impl Services {
             audio: None,
             talk: false,
             keeper,
+            moments: None,
             live: HostDevices::default(),
             files: Vec::new(),
             pc: None,
@@ -146,9 +152,9 @@ impl Services {
     ///
     /// # Errors
     /// Why the session would not open (the driver's lines).
-    pub(super) fn open(&mut self, launch: Launch) -> Result<Phone<TcpEndpoint>, NotOpened> {
+    pub(super) fn open(&mut self, launch: Box<Launch>) -> Result<Phone<TcpEndpoint>, NotOpened> {
         self.opening = true;
-        let opened = Phone::open(launch, self);
+        let opened = Phone::open_boxed(launch, self);
         self.opening = false;
         opened
     }
@@ -315,6 +321,16 @@ impl Host for Services {
 
     fn job(&mut self, job: Job) {
         self.keeper.send(Work::Job(job));
+    }
+
+    fn moment(&mut self, m: MomentFile) {
+        if let Some(w) = &self.moments {
+            w.take(m);
+        }
+    }
+
+    fn moment_refused(&mut self) -> Option<String> {
+        self.moments.as_ref()?.refused()
     }
 
     fn download(&mut self, name: &str, bytes: Vec<u8>) {
