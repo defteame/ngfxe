@@ -9,6 +9,7 @@
     "./transport": "./src/transport.ts",
     "./envelope": "./src/envelope.ts",
     "./tauri": "./src/tauri.ts",
+    "./android": "./src/android.ts",
     "./desktop": "./src/desktop.ts",
     "./update": "./src/update.ts",
     "./early": "./src/early.ts",

@@ -2,8 +2,9 @@
 // The transports (`docs/architecture/apps.md#the-web-app`): a client reaches its core through an `Endpoint` (its
 // protocol's envelopes out, the core's back through `onmessage`), whatever the protocol (the emulator's, the firmware
 // studio's). In a browser that is the core's worker; in a desktop program (the same page in the system's web view) it
-// is Tauri's IPC to the native core (./tauri.ts, loaded on demand, so a browser never fetches it). The client picks it
-// (`@ngfxe/core`'s `createCore`, the studio's `createStudio`), never the page.
+// is Tauri's IPC to the native core (./tauri.ts), in the Android app its shell's port (./android.ts), each loaded on
+// demand, so a browser never fetches it. The client picks it (`@ngfxe/core`'s `createCore`, the studio's
+// `createStudio`), never the page.
 
 import { errorText } from "./text.ts";
 
@@ -68,7 +69,7 @@ export function shapeOf(m: unknown): MessageShape {
 /** Where a page runs: a browser, a desktop program's window, the Android app. */
 export type Host = "browser" | "desktop" | "android";
 
-/** The name of the Android shell's port to its native core, on the page where the app runs one. */
+/** The name of the Android shell's port to its native core, on the page where the app runs one (`./android.ts`). */
 export const ANDROID_CORE = "ngfxeCore";
 
 /** The name of the Android shell's own port, on every page the app shows. */
@@ -96,7 +97,7 @@ export function nativeCore(): boolean {
 /**
  * A transport whose real one is loaded later (its own chunk): the page's messages wait, in order, until it is there;
  * the core's arrive at `onmessage` from then on. A load that fails is reported as a `panic`, so the client ends the
- * core with the reason rather than waiting for `ready` forever.
+ * core with the reason rather than waiting for `ready` forever. `whose`: the core in its words.
  */
 export class LazyTransport implements Transport {
   onmessage: ((ev: MessageEvent) => void) | null = null;
@@ -104,7 +105,7 @@ export class LazyTransport implements Transport {
   private waiting: { message: unknown; transfer: Transferable[] }[] = [];
   private closed = false;
 
-  constructor(load: () => Promise<Transport>, protocol: number) {
+  constructor(load: () => Promise<Transport>, protocol: number, whose = "the desktop's core") {
     load().then(
       (t) => {
         if (this.closed) {
@@ -116,7 +117,7 @@ export class LazyTransport implements Transport {
         for (const m of this.waiting.splice(0)) t.postMessage(m.message, m.transfer);
       },
       (e: unknown) => {
-        const message = `the desktop's core did not start: ${errorText(e)}`;
+        const message = `${whose} did not start: ${errorText(e)}`;
         this.onmessage?.({ data: { protocol, event: { type: "panic", message } } } as MessageEvent);
       },
     );

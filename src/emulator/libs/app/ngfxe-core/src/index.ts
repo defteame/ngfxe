@@ -8,7 +8,7 @@
 import type { CoreOptions, NgfxeCore } from "./api.ts";
 import { Client } from "./client.ts";
 import { Factory } from "./factory/host.ts";
-import { LazyTransport, inDesktop } from "@ngfxe/host-web/transport";
+import { LazyTransport, inDesktop, nativeCore } from "@ngfxe/host-web/transport";
 import { PROTOCOL } from "./generated/protocol.ts";
 import { workerName, type WorkerConfig } from "./worker/config.ts";
 import { familyCoreWorker, familyFactoryWorker, secondIn } from "./families.ts";
@@ -208,7 +208,8 @@ function filesWorker(): Worker {
 }
 
 /** A core (module head): the one at `options.endpoint`; in the desktop app's web view, the native core over its IPC
- *  (./desktop-transport.ts, its own chunk); else in its worker. */
+ *  (./desktop-transport.ts, its own chunk); in the Android app over its native core, that one over the shell's port
+ *  (./android-transport.ts, its own chunk); else in its worker. */
 export function createCore(options: CoreOptions = {}): NgfxeCore {
   if (options.endpoint) {
     return new Client(options, options.endpoint, null);
@@ -216,6 +217,10 @@ export function createCore(options: CoreOptions = {}): NgfxeCore {
   if (inDesktop()) {
     const load = () => import("./desktop-transport.ts").then((m) => new m.DesktopTransport());
     return new Client(options, new LazyTransport(load, PROTOCOL), null);
+  }
+  if (nativeCore()) {
+    const load = () => import("./android-transport.ts").then((m) => m.androidTransport());
+    return new Client(options, new LazyTransport(load, PROTOCOL, "the app's core"), null);
   }
   if (options.worker) {
     const worker = options.worker();
