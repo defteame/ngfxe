@@ -402,9 +402,13 @@ test("the way back covered for a moment is pressed once it is what is at its cen
   );
 });
 
+/** A try whose every press must be made: a target stands still once two looks 250 ms apart agree, and a loaded
+ *  computer's timer may come much later than that. */
+const LATE_TIMER_MS = 2000;
+
 test("a way back never taken fails saying the page: its route and flow, what overlays it, what is at the press", async () => {
   const p = homeBack({ takes: () => false });
-  await assert.rejects(toHome(p, { tryMs: 600 }), (e) => {
+  await assert.rejects(toHome(p, { tryMs: LATE_TIMER_MS }), (e) => {
     assert.match(e.message, /^Home never reached: 3 presses of the way back, none taken/);
     assert.match(e.message, /"route":"model"/);
     assert.match(e.message, /"flow":\{"configuring":false,"product":"AB-12"\}/);
@@ -551,7 +555,7 @@ test("a press taken late, after its wait, is never made again: the page showed i
 
 test("a press never taken fails, saying the page at each of its three presses", async () => {
   const p = pressPage({ lands: () => false });
-  await assert.rejects(pressTaken(p, "[data-test] button", "Go", { ...GO, tryMs: 300 }), (e) => {
+  await assert.rejects(pressTaken(p, "[data-test] button", "Go", { ...GO, tryMs: LATE_TIMER_MS }), (e) => {
     assert.match(e.message, /^the test's Go never taken: 3 presses, none landed: /);
     assert.match(e.message, /"route":"home"/);
     return true;
