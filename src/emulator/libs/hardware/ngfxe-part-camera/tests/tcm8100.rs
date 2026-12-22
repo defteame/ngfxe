@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The TCM8100MD as the 6230's 05.50 drives it: its identity over the bus, the picture register's sizes and formats,
-//! the test picture the interface's self-test reads, the bytes' order in a picture, and the section's round trip.
+//! the test picture the interface's self-test reads, the bytes' order in a picture, and the section's round trip. Its
+//! successor as the 6600's 5.53.0 does.
 
 use ngfxe_emu_core::Effects;
 use ngfxe_emu_core::pins::i2c::I2cTarget;
 use ngfxe_emu_state::{load, save};
-use ngfxe_part_camera::tcm8100::{ADDRESS, DARK, EXPOSURE, FULL, Format, GAIN, cell, reg};
+use ngfxe_part_camera::tcm8100::{ADDRESS, DARK, EXPOSURE, FULL, Format, GAIN, Module, cell, reg};
 use ngfxe_part_camera::{ImageScene, Scene, Tcm8100};
 
 /// The driver's register write (`0x2546C`): the part's address, the register, the value.
@@ -22,7 +23,7 @@ fn read(s: &mut Tcm8100, r: usize) -> Option<u8> {
 }
 
 fn on(scene: Scene) -> Tcm8100 {
-    let mut s = Tcm8100::new(scene);
+    let mut s = Tcm8100::new(Module::M4858009, scene);
     s.shutdown(true);
     s
 }
@@ -35,7 +36,7 @@ fn plain(rgb: [u8; 3]) -> Scene {
 
 #[test]
 fn it_answers_its_identity_out_of_shutdown() {
-    let mut s = Tcm8100::new(Scene::Pattern);
+    let mut s = Tcm8100::new(Module::M4858009, Scene::Pattern);
     assert_eq!(read(&mut s, reg::ID), None, "in shutdown it answers nothing");
     s.shutdown(true);
     assert_eq!(
@@ -82,6 +83,67 @@ fn the_picture_register_names_the_drivers_pictures() {
     assert_eq!(s.picture(), Some((FULL, Format::Raw)));
     assert!(write(&mut s, reg::PICTURE, 0x80));
     assert_eq!((s.picture(), s.frame().len()), (None, 0));
+}
+
+/// The 6600's module as its driver starts it (5.53.0's `campdd.pdd`: `0x503E0BD8`, `0x503E0E24`): every register read,
+/// the fields laid over the copy, the registers that differ written.
+fn as_the_6600(s: &mut Tcm8100, fields: &[(usize, u8)]) {
+    for &(r, v) in fields {
+        if read(s, r) != Some(v) {
+            assert!(write(s, r, v));
+        }
+    }
+}
+
+/// The 6600 sets register 3's bit 7 with every picture and gets it, the full size's too, whose code and format are 0;
+/// at the rate register 2 asks for.
+#[test]
+fn the_successor_gives_pictures_with_bit_7_set() {
+    for (code, size) in [
+        (0x80u8, (640, 480)),
+        (0x9C, (352, 288)),
+        (0x84, (320, 240)),
+        (0x98, (176, 144)),
+        (0x8C, (160, 120)),
+        (0xA0, (128, 96)),
+    ] {
+        let mut s = Tcm8100::new(Module::M4858025, Scene::Pattern);
+        s.shutdown(true);
+        assert_eq!(s.picture(), None, "none is named yet");
+        as_the_6600(&mut s, &[(reg::PICTURE, code)]);
+        assert_eq!(s.picture(), Some((size, Format::Yuv422)));
+        assert_eq!(s.frames_per_second(), if size == FULL { 15 } else { 30 });
+        as_the_6600(&mut s, &[(reg::RATE, 0x8D)]);
+        assert_eq!(s.frames_per_second(), 15);
+        // the 6230's holds its output off with the same bit
+        let mut s = on(Scene::Pattern);
+        assert!(write(&mut s, reg::PICTURE, code) && s.picture().is_none());
+    }
+}
+
+/// The sizes' second codes show the picture's middle at twice the scale: a scene lit in its middle half fills it.
+#[test]
+fn the_second_codes_show_the_middle() {
+    let (w, h) = FULL;
+    let lit = |x: u32, y: u32| (w / 4..w * 3 / 4).contains(&x) && (h / 4..h * 3 / 4).contains(&y);
+    let px: Vec<u8> = (0..h)
+        .flat_map(|y| (0..w).flat_map(move |x| [if lit(x, y) { 0xFF } else { 0 }; 3]))
+        .collect();
+    let scene = ImageScene::new("middle", w, h, px.into()).expect("its pixels fill it");
+    let mut s = Tcm8100::new(Module::M4858025, Scene::Image(scene));
+    s.shutdown(true);
+    for (plain, zoom, (w, h)) in [(1u8, 2u8, (320, 240)), (3, 4, (160, 120)), (8, 9, (128, 96))] {
+        // a pixel's Y is its pair's second or fourth byte
+        let mut ys = |code: u8| {
+            assert!(write(&mut s, reg::PICTURE, 0x80 | code << 2));
+            assert_eq!(s.picture(), Some(((w, h), Format::Yuv422)));
+            let f = s.frame();
+            let y = |x: u32, y: u32| f[((y * w + x) * 2 + 1) as usize];
+            [y(0, 0), y(w / 2, h / 2), y(w - 1, h - 1)]
+        };
+        assert_eq!(ys(plain), [0, 0xFF, 0]);
+        assert_eq!(ys(zoom), [0xFF; 3]);
+    }
 }
 
 /// The interface's self-test (`0x24EC2`, `0x2557A`): every byte of the test picture is the one it asked for.
@@ -179,7 +241,7 @@ fn the_section_round_trips() {
     assert!(write(&mut s, reg::PICTURE, 0x18));
     s.pass_frame();
     let bytes = save("tcm8100", &mut s).expect("saved");
-    let mut back = Tcm8100::new(Scene::Pattern);
+    let mut back = Tcm8100::new(Module::M4858009, Scene::Pattern);
     load("tcm8100", &mut back, &bytes).expect("loaded");
     assert_eq!((back.picture(), back.on()), (s.picture(), true));
     assert_eq!(save("tcm8100", &mut back).expect("saved"), bytes);

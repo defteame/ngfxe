@@ -23,6 +23,7 @@ use ngfxe_emu_core::surface::{Camera, CameraScene};
 use ngfxe_emu_state::Visit;
 use ngfxe_ip_upp::pup::Pup;
 use ngfxe_ip_wd2::ccp::Ccp;
+use ngfxe_part_camera::tcm8100::Module;
 use ngfxe_part_camera::{ImageScene, Scene, Tcm8100};
 
 /// The camera's name at the node.
@@ -76,7 +77,7 @@ impl CameraPins {
     /// The camera with SCL, SDA and the shutdown on GENIO lines `pins`, `scene` in front of it.
     pub(crate) const fn new(pins: [u32; 3], scene: Scene) -> CameraPins {
         CameraPins {
-            sensor: Tcm8100::new(scene),
+            sensor: Tcm8100::new(Module::M4858009, scene),
             bus: I2c::new(),
             turn: Turn { next: NEVER, taken: 0 },
             pins,

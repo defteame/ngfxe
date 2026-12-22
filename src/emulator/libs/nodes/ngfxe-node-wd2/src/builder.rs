@@ -367,7 +367,10 @@ fn camera(n: &ResolvedNode, scene: Option<&ngfxe_part_camera::Scene>) -> Result<
     let sensor = need(&module.sensor, "the camera module's sensor")?;
     let module = match sensor {
         ngfxe_part_camera::tsb_mx::NAME => scene.map(|s| Sensor::Mx(ngfxe_part_camera::TsbMx::new(s.clone()))),
-        ngfxe_part_camera::tcm8100::NAME => scene.map(|s| Sensor::Vga(ngfxe_part_camera::Tcm8100::new(s.clone()))),
+        ngfxe_part_camera::tcm8100::NAME => scene.map(|s| {
+            let module = ngfxe_part_camera::tcm8100::Module::M4858025;
+            Sensor::Vga(ngfxe_part_camera::Tcm8100::new(module, s.clone()))
+        }),
         _ => return Err(err(format!("no camera sensor {sensor:?} in this build"))),
     };
     let [scl, sda] = need(i2c, "the camera's bus")?;

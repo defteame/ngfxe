@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The TCM8100MD, Toshiba's VGA camera module (the TIKU EDGE boards' camera): a sensor that gives whole pictures on a
-//! serial camera port, its registers on an I²C bus.
+//! The TCM8100MD, Toshiba's VGA camera module (the TIKU EDGE boards' and the 6600's camera): a sensor that gives whole
+//! pictures on a serial camera port, its registers on an I²C bus.
 //!
 //! What the firmware does with it \[C:fw: the 6230's 05.50, its driver at `0x24B24`–`0x25600`\]:
 //!
@@ -17,14 +17,27 @@
 //!   in its top byte, and the driver's JPEG input takes bytes 2, 3, 0, 1 of the word in memory as Y, U, Y, V
 //!   (`0x417B4`).
 //!
-//! The same maker's TCM8230MD, whose data sheet is public, has the identity, the size and format fields and the test
-//! picture in the same shapes \[W\].
+//! What the 6600's does \[C:fw: 5.53.0's `campdd.pdd`, its fields' tables at `0x503E20E4` and `0x503E21C0`\]: it
+//! writes `0x40` to register `0x1F`, reads every register, lays the picture's fields over that copy and writes the
+//! registers that differ. Three things are not as on the 6230 ([`Module`]):
+//!
+//! - it sets register `0x03`'s bit 7 with every picture it takes (`0x00804003` in the table), so there the bit does not
+//!   hold the pictures off \[D\];
+//! - it has a second code for three of the sizes, chosen by the zoom (`0x503E21E8`): the middle of the picture at twice
+//!   the scale ([`zoomed`]) \[D\];
+//! - register `0x02`'s bit 7, which it sets for every picture, asks for 15 a second and not 30 \[W: the sheet below;
+//!   D: the driver waits 70 ms for a picture, `0x503E1388`\].
+//!
+//! No data sheet of the part is public. The same maker's TCM8210MD has one (its Ver. 2.07 of June 2003, page 8): the
+//! same address, the reset and sleep in register `0x1F`, in registers `0x02` and `0x03` the same bits, and every size
+//! code but 7 the same, named full or zoomed as here. Bit 7 of `0x03` is there "DOUTSW", the switch of its
+//! parallel output: 0 on, 1 off, 1 after a reset \[W\].
 //!
 //! The model is the register file, the sizes and formats the driver uses, and the pictures: the scene in front of the
 //! lens ([`Scene`]), rendered at the sensor's 640 × 480, cut and scaled to the size asked for. Exposure, white balance,
 //! the colour effects and the other registers are stored and read back, with no effect on the picture \[S\]. The
 //! colours are BT.601's at full range, as a JPEG file has them \[S: the driver hands the bytes to its JPEG encoder as
-//! they come\]. The pictures follow each other at the manual's rates ([`Tcm8100::frames_per_second`]).
+//! they come\]. The pictures follow each other at [`Tcm8100::frames_per_second`].
 
 use alloc::boxed::Box;
 use alloc::vec;
@@ -54,6 +67,8 @@ pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("tcm8100", STATE
 pub mod reg {
     /// The part's identity: 2 in the low four bits \[C:fw\].
     pub const ID: usize = 0x01;
+    /// The pictures' rate, in bit 7 ([`super::Module::M4858025`]); the flicker's.
+    pub const RATE: usize = 0x02;
     /// The picture: the output's switch, the size, the format.
     pub const PICTURE: usize = 0x03;
     /// The test picture's switch.
@@ -62,8 +77,12 @@ pub mod reg {
     pub const TEST_BYTE: usize = 0x1D;
 }
 
-/// [`reg::PICTURE`]'s bit that holds the output off.
+/// [`reg::PICTURE`]'s bit that holds the output off on [`Module::M4858009`].
 const OUTPUT_OFF: u8 = 0x80;
+/// [`reg::PICTURE`]'s size code that no driver writes: [`Module::M4858025`]'s before a picture is named \[S\].
+const NO_SIZE: u8 = 0xE << 2;
+/// [`reg::RATE`]'s bit for 15 pictures a second.
+const SLOW: u8 = 0x80;
 /// [`reg::TEST`]'s bit for the test picture.
 const TEST_PICTURE: u8 = 0x04;
 
@@ -78,25 +97,45 @@ pub enum Format {
     Raw,
 }
 
-/// The size [`reg::PICTURE`]'s bits 5–2 name, as the driver's table pairs them \[C:fw: `0x744AD3` and `0x744B7E`\].
-/// `None` for a code it has not.
+/// Which module it is, by Nokia's part number: the two drivers read say different things of [`reg::PICTURE`]'s bit 7.
+#[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
+pub enum Module {
+    /// 4858009, the 6230's: its driver sets the bit while it prepares the sensor and starts a picture without it, so
+    /// the bit holds the output off, from the reset on \[C:fw; W: the reset\].
+    M4858009,
+    /// 4858025, the 6600's: its driver takes every picture with the bit set. The sensor gives pictures once the driver
+    /// has named one; what it gives before that is not known \[S: nothing\].
+    M4858025,
+}
+
+/// The size [`reg::PICTURE`]'s bits 5–2 name, as the drivers' tables pair them \[C:fw: the 6230's `0x744AD3` and
+/// `0x744B7E`; the 6600's `0x503E20E4`, the [`zoomed`] codes' `0x503E21E8`\]. `None` for a code they have not.
 #[must_use]
 pub const fn size(code: u8) -> Option<(u32, u32)> {
     Some(match code {
         // 0xF: the raw picture, at the full size
         0x0 | 0xF => FULL,
-        0x1 => (320, 240),
-        0x3 => (160, 120),
+        0x1 | 0x2 => (320, 240),
+        0x3 | 0x4 => (160, 120),
         0x6 => (176, 144),
         0x7 => (352, 288),
-        0x8 => (128, 96),
+        0x8 | 0x9 => (128, 96),
         _ => return None,
     })
+}
+
+/// Whether a size's code is the one for the picture's middle at twice the scale.
+#[must_use]
+pub const fn zoomed(code: u8) -> bool {
+    matches!(code, 0x2 | 0x4 | 0x9)
 }
 
 /// The sensor. Its scene is the host's, not state: a restore keeps the one there.
 #[derive(Clone, PartialEq, Eq, Debug, Visit)]
 pub struct Tcm8100 {
+    /// The module: fitted, not state.
+    #[skip(wiring)]
+    module: Module,
     /// The registers as written.
     #[state]
     reg: [u8; REGS],
@@ -128,11 +167,12 @@ impl Tcm8100 {
         target: Rung::L2,
     };
 
-    /// The sensor in shutdown, `scene` in front of it.
+    /// The sensor of `module` in shutdown, `scene` in front of it.
     #[must_use]
-    pub const fn new(scene: Scene) -> Tcm8100 {
+    pub const fn new(module: Module, scene: Scene) -> Tcm8100 {
         Tcm8100 {
-            reg: Tcm8100::RESET,
+            module,
+            reg: Tcm8100::reset(module),
             on: false,
             at: 0,
             named: false,
@@ -142,18 +182,21 @@ impl Tcm8100 {
         }
     }
 
-    /// The registers out of shutdown: the identity, and the output off until the driver names a picture \[S\].
-    const RESET: [u8; REGS] = {
+    /// The registers out of shutdown: the identity, and no picture until the driver names one \[S\].
+    const fn reset(module: Module) -> [u8; REGS] {
         let mut r = [0; REGS];
         r[reg::ID] = 0x02;
-        r[reg::PICTURE] = OUTPUT_OFF;
+        r[reg::PICTURE] = match module {
+            Module::M4858009 => OUTPUT_OFF,
+            Module::M4858025 => NO_SIZE,
+        };
         r
-    };
+    }
 
     /// The shutdown line: high takes the sensor out of shutdown, its registers as they start.
-    pub fn shutdown(&mut self, high: bool) {
+    pub const fn shutdown(&mut self, high: bool) {
         if high && !self.on {
-            self.reg = Tcm8100::RESET;
+            self.reg = Tcm8100::reset(self.module);
             self.named = false;
         }
         self.on = high;
@@ -175,7 +218,11 @@ impl Tcm8100 {
     #[must_use]
     pub const fn picture(&self) -> Option<((u32, u32), Format)> {
         let r = self.reg[reg::PICTURE];
-        if !self.on || r & OUTPUT_OFF != 0 {
+        let held = match self.module {
+            Module::M4858009 => r & OUTPUT_OFF != 0,
+            Module::M4858025 => false,
+        };
+        if !self.on || held {
             return None;
         }
         let code = (r >> 2) & 0xF;
@@ -193,11 +240,12 @@ impl Tcm8100 {
     }
 
     /// The pictures it gives a second: 15 at the full size, 30 at the smaller ones \[C: the 6230's system module
-    /// chapter p.23\].
+    /// chapter p.23\]; on [`Module::M4858025`] 15 at every size where [`reg::RATE`]'s bit 7 asks for it.
     #[must_use]
     pub const fn frames_per_second(&self) -> u32 {
-        match self.picture() {
-            Some(((640, _), _)) => 15,
+        match (self.module, self.picture()) {
+            (_, Some(((640, _), _))) => 15,
+            (Module::M4858025, _) if self.reg[reg::RATE] & SLOW != 0 => 15,
             _ => 30,
         }
     }
@@ -248,7 +296,21 @@ impl Tcm8100 {
             return full.into_boxed_slice();
         }
         let mut out = vec![0u8; (w * h * 3) as usize];
-        fit(&full, fw, fh, &mut out, w, h);
+        if zoomed((self.reg[reg::PICTURE] >> 2) & 0xF) {
+            let (mw, mh) = (fw / 2, fh / 2);
+            let line = (fw * 3) as usize;
+            let left = (mw / 2 * 3) as usize;
+            let middle: Vec<u8> = full
+                .chunks_exact(line)
+                .skip((mh / 2) as usize)
+                .take(mh as usize)
+                .flat_map(|l| &l[left..left + (mw * 3) as usize])
+                .copied()
+                .collect();
+            fit(&middle, mw, mh, &mut out, w, h);
+        } else {
+            fit(&full, fw, fh, &mut out, w, h);
+        }
         out.into_boxed_slice()
     }
 
