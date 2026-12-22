@@ -17,6 +17,7 @@
 //! | `machine.txt` | the machine behaviour its state was last written under, and whether the operator's settings have yet to reach it ([`MACHINE_FILE`], `ngfxe_app_shell::kept`) |
 //! | `snapshots/` | `snap-YYYYMMDD-HHMMSS.snap`, the window's saves (`--snapshot-in` files); `rewind-YYYYMMDD-HHMMSS.snap`, the captures from before a failure, named for when it was, the newest [`CAPTURES_KEPT`] kept (an earlier version's, `rewind-<step>.snap`, stays until it is deleted); in LLE mode `snap-lle-…` and `rewind-lle-…` (each restores in its own mode) |
 //! | `screenshots/` | `window-….png` (the whole window) and `screen-….png` (the screen alone, exact) |
+//! | `resume/resume.d4r` | on a host that keeps it, the moment a running phone was last left in, to go on from where the system ended the program (`ngfxe_app_shell::resume`); `resume/resume.try`, that it was gone on from and has not run for long; in no export |
 //! | `replays/<n>/` | each logged session's replay log (`session.ngrl`, [`REPLAY_LOG`]) and its start media (`start.nor`, [`START_DIE`]: the die it opened from, where it kept a copy, with `start.sim` beside it), each copy a gzip member beside its name (`start.nor.gz`: [`GZ`]) with the die's hash (`start.hash`, [`START_HASH`]); the newest [`REPLAYS_KEPT`] kept, and any older a kept snapshot restores onto |
 //! | `replays/images/` | the library's flash images a kept snapshot was taken on, once the library's own gave way to another: `<die's hash>.nor.gz` and the media beside it; each gone with the last snapshot that names it (`ngfxe_app_shell::startdie::KEPT_IMAGES`) |
 //! | `sounds/` | natively, in LLE mode: `sound-lle-….wav`, each sound the phone made, whole in machine time |
@@ -68,6 +69,13 @@ pub const SESSION_LOG: &str = "session.log";
 /// On the desktop, the kept state's files named while they take their places (`ngfxe_host::files::write_together`): whoever
 /// opens the folder next puts them there.
 pub const COMMIT_FILE: &str = "kept.commit";
+/// The moment a running phone was left in and what is kept beside it (`ngfxe_app_shell::resume`): the host's own, in no
+/// export and in no duplicate.
+pub const RESUME_DIR: &str = "resume";
+/// The moment: whose it is, then the machine's snapshot.
+pub const RESUME_FILE: &str = "resume/resume.d4r";
+/// There while a phone that went on from it has not run for long.
+pub const RESUME_TRIED: &str = "resume/resume.try";
 /// The Java apps offered to the phone over the air: each suite's descriptor and archive (`<name>.jad`, `<name>.jar`),
 /// written when the operator's server took it and offered again at each start, since the offer is the server's and in
 /// no snapshot (as `ngfxe run --ota-offer` offers its files at each run). At most the server's 8 suites, each 16 KiB

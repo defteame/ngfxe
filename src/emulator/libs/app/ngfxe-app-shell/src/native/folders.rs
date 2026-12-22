@@ -403,6 +403,18 @@ impl PhoneDir {
         self.path.join(folder::REPLAYS_DIR)
     }
 
+    /// The moment its running phone was left in ([`crate::resume::FILE`]).
+    #[must_use]
+    pub fn left(&self) -> PathBuf {
+        self.path.join(folder::RESUME_FILE)
+    }
+
+    /// The mark that it was gone on from ([`crate::resume::TRIED`]).
+    #[must_use]
+    pub fn left_tried(&self) -> PathBuf {
+        self.path.join(folder::RESUME_TRIED)
+    }
+
     /// Whether it holds a kept die: a file with something in it (an empty one is no memory: [`Self::die_is_empty`]).
     #[must_use]
     pub fn has_die(&self) -> bool {

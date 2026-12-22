@@ -9,7 +9,7 @@ use ngfxe_emu_proto::common::{PlugAction, PlugAt};
 use ngfxe_emu_proto::options::SessionOptions;
 
 use crate::launch::{Place, needed, prunable, replay_numbers, replays};
-use crate::native::folders::{PhoneDir, write_atomic};
+use crate::native::folders::{PhoneDir, copy_atomic, write_atomic};
 use crate::native::images::PhoneImage;
 use crate::startdie::{self, PackedImage};
 use ngfxe_app_model::folder;
@@ -414,6 +414,20 @@ pub fn keep_start(copy: &Path, die: &[u8]) -> Result<(), String> {
         &copy.with_file_name(folder::START_HASH),
         startdie::hash_text(startdie::die_hash(die)).as_bytes(),
     );
+    Ok(())
+}
+
+/// [`keep_start`] for the die read `from` a file: where that is another replay's copy, kept packed already, its packed
+/// file is copied as it is, and nothing is packed again.
+///
+/// # Errors
+/// As [`keep_start`].
+pub fn keep_start_from(copy: &Path, from: &Path, die: &[u8]) -> Result<(), String> {
+    let (gz, hash) = (packed(from), |f: &Path| f.with_file_name(folder::START_HASH));
+    if from.is_file() || !gz.is_file() || copy_atomic(&gz, &packed(copy)).is_err() {
+        return keep_start(copy, die);
+    }
+    let _ = write_atomic(&hash(copy), startdie::hash_text(startdie::die_hash(die)).as_bytes());
     Ok(())
 }
 
@@ -897,5 +911,31 @@ mod tests {
         // a packed copy that does not inflate does not read
         write_atomic(&packed(&dir.replays().join("11").join(START_DIE)), b"not packed").unwrap();
         assert!(read_from(&dir.replays().join("11").join(START_DIE)).is_err());
+    }
+
+    /// A session that starts from another replay's copy keeps that copy as it is packed; from any other file its own.
+    #[test]
+    fn a_start_kept_packed_already_is_not_packed_again() {
+        let scratch = TempDir::new("keep-start-from").unwrap();
+        let dir = PhoneDir::new(scratch.path().join("phone"));
+        let first = start(&dir, &die(1), &[]);
+        // a packed copy of other bytes, to tell a copy from a new one
+        let gz = packed(&first.join(START_DIE));
+        let mut marked = std::fs::read(&gz).unwrap();
+        marked.push(0);
+        write_atomic(&gz, &marked).unwrap();
+        let second = dir.replays().join("2").join(START_DIE);
+        keep_start_from(&second, &first.join(START_DIE), &die(1)).unwrap();
+        assert_eq!(std::fs::read(packed(&second)).unwrap(), marked);
+        assert_eq!(start_hash(&dir.replays().join("2")), Some(die_hash(&die(1))));
+        // the phone's own kept die, and a copy an earlier version kept as it was
+        let own = scratch.path().join("own.nor");
+        for (n, from) in [("3", own), ("4", first.join(START_DIE))] {
+            write_atomic(&from, &die(1)).unwrap();
+            let copy = dir.replays().join(n).join(START_DIE);
+            keep_start_from(&copy, &from, &die(1)).unwrap();
+            assert_ne!(std::fs::read(packed(&copy)).unwrap(), marked);
+            assert_eq!(read_from(&copy).unwrap(), die(1));
+        }
     }
 }

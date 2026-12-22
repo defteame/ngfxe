@@ -17,7 +17,7 @@
 //! - What a host left half done in the folder (a temporary, the desktop's `kept.commit`, the browser's journal) is no file of
 //!   the phone's and travels neither way: the desktop puts a temporary in the place of each file `kept.commit` names when it
 //!   next opens the folder, the options too if they are named. It finishes that in a folder it copied before it looks at the
-//!   files.
+//!   files. Nor does the moment a running phone was left in (`resume/`): it is this computer's, for the phone as it is here.
 //! - A file is the folder's own by any name a computer opens it by (Windows ignores the case of a name, and the dots and
 //!   spaces at its end), so an import ends with a look at what the folder opens by each name.
 
@@ -28,8 +28,8 @@ use ngfxe_emu_proto::options::{ImageSource, SessionOptions};
 use ngfxe_emu_proto::{encode_replay_header, split_replay};
 
 use crate::folder::{
-    COMMIT_FILE, OPTIONS_FILE, PREBUILT_FILE, RECORD_FILE, REPLAY_LOG, REPLAYS_DIR, SCREENSHOTS_DIR, SESSION_LOG,
-    SNAPSHOTS_DIR, SOUNDS_DIR, STAMP_FILE, card_aside,
+    COMMIT_FILE, OPTIONS_FILE, PREBUILT_FILE, RECORD_FILE, REPLAY_LOG, REPLAYS_DIR, RESUME_DIR, SCREENSHOTS_DIR,
+    SESSION_LOG, SNAPSHOTS_DIR, SOUNDS_DIR, STAMP_FILE, card_aside,
 };
 use crate::options::{CameraChoice, MicSource, PhoneOptions};
 use crate::store::layout::JOURNAL;
@@ -58,7 +58,11 @@ fn opened(rel: &str) -> &str {
 #[must_use]
 pub fn travels(rel: &str) -> bool {
     let name = opened(rel).to_ascii_lowercase();
-    !name.ends_with(".tmp") && name != COMMIT_FILE && !JOURNAL.contains(&name.as_str())
+    let top = opened(rel.split('/').next().unwrap_or_default());
+    !name.ends_with(".tmp")
+        && name != COMMIT_FILE
+        && !JOURNAL.contains(&name.as_str())
+        && !top.eq_ignore_ascii_case(RESUME_DIR)
 }
 
 /// The folder's own file that a computer may open as `rel` (module docs); `None` for any other.
@@ -473,11 +477,13 @@ mod tests {
             "options.toml.next.tmp",
             "options.toml.next.TMP.",
             "media/card.sim.next.tmp",
+            "resume/resume.d4r",
+            "Resume./resume.try",
         ] {
             assert!(taken_in(rel, b"x").is_none() && !travels(rel), "{rel}");
             assert!(given_out(rel, b"x", true).is_none(), "{rel}");
         }
-        for rel in ["media/die.j0", "ota/kept.commit", "ota/tmp", "rtc.txt"] {
+        for rel in ["media/die.j0", "ota/kept.commit", "ota/resume/x", "ota/tmp", "rtc.txt"] {
             assert!(taken_in(rel, b"x").is_some() && goes(rel, false), "{rel}");
         }
     }

@@ -22,6 +22,7 @@ pub mod launch;
 pub mod library;
 pub mod phones;
 pub mod pins;
+pub mod resume;
 pub mod skin;
 pub mod skincheck;
 pub mod skinedit;
