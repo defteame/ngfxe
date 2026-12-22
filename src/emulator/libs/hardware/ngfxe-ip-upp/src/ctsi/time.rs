@@ -384,9 +384,9 @@ impl Ctsi {
     /// `bound` and `others`); empty outside LLE mode or before the engine started.
     ///
     /// [`Ctsi::tick`]'s own steps decide it: `project` raises only on a match, the sleep clock acts only at an arrival
-    /// or a load, and the call timer only at its period. The timing engine is brought along on a copy, because a sync
-    /// may bring an earlier compare within reach: each tick's sync runs on the copy and must fire nothing, and the
-    /// copy's due after it is the one the next tick weighs. The block itself does not move.
+    /// or a load, and the call timer only at its period. The timing engine's next match stays at its machine tick while
+    /// no access and no load moves its registers or its counters ([`tdma::Tdma::due`]), so every tick is weighed
+    /// against the one due. The block itself does not move.
     #[must_use]
     pub fn quiet_ticks(&self, from: u64, others: u64, late: u64, bound: u64, out: &mut [u64]) -> (usize, u64) {
         let Some(h) = self.lle.as_deref() else {
@@ -415,27 +415,21 @@ impl Ctsi {
         if self.ct_running {
             acts = acts.min(self.ct_next);
         }
-        let mut eng = h.tdma.clone();
+        let matches = h.tdma.due(&h.latch);
         let mut taken = self.edges_done;
         let mut t = from;
         let mut n = 0;
-        while n < out.len() && t < bound && t < others && t < acts && t < eng.due(&h.latch) {
-            // the tick at `t`: its input edges taken (if any came) and the engine brought along, firing nothing
+        while n < out.len() && t < bound && t < others && t < acts && t < matches {
+            // the tick at `t`: its input edges taken, if any came
             let edges = self.edges_by(t).max(taken);
             if edges == taken {
                 // no edge by `t`: the tick would bring the engine along only at its later due, so nothing more
                 break;
             }
             taken = edges;
-            let outputs = (eng.lines, eng.pulses);
-            let mut raised = tdma::Raised::default();
-            eng.sync(&h.latch, t, &mut raised);
-            if !raised.is_empty() || (eng.lines, eng.pulses) != outputs {
-                break;
-            }
             out[n] = t;
             n += 1;
-            let mut due = self.edge_at(taken.saturating_add(1)).min(eng.due(&h.latch));
+            let mut due = self.edge_at(taken.saturating_add(1)).min(matches);
             if self.ct_running {
                 due = due.min(self.ct_next);
             }

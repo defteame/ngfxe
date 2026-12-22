@@ -347,6 +347,18 @@ const fn slot(off: u32) -> usize {
     (off >> 1) as usize
 }
 
+/// The machine tick of the next match, once found. Two engines are equal whatever each of them has found.
+#[derive(Copy, Clone, Debug)]
+struct Found(Option<u64>);
+
+impl PartialEq for Found {
+    fn eq(&self, _: &Found) -> bool {
+        true
+    }
+}
+
+impl Eq for Found {}
+
 /// The TDMA timing engine's running state. Its registers' values live in the DSP half's latches, which every operation
 /// reads. Part of the DSP half's section (`upp.ctsi.dsp`).
 #[derive(Clone, PartialEq, Eq, Debug, Visit)]
@@ -414,6 +426,10 @@ pub struct Tdma {
     /// The last load's distance from the running timing, in system clocks (what the DSP's prediction missed by).
     #[state]
     pub load_skew: i32,
+    /// What [`Tdma::due`] answers, found at the last match, write or load: an edge without a match leaves the next one
+    /// at its tick. Forgotten where the registers or the counters may change otherwise ([`Tdma::forget_due`]).
+    #[skip(derived)]
+    next: Found,
 }
 
 impl Default for Tdma {
@@ -446,6 +462,7 @@ impl Tdma {
         n_captures: 0,
         n_loads: 0,
         load_skew: 0,
+        next: Found(None),
     };
 
     /// Whether the engine has started.
@@ -465,6 +482,7 @@ impl Tdma {
         self.edges = 0;
         self.ftc = regs[slot(FTC)];
         self.fc = regs[slot(FC)];
+        self.forget_due();
     }
 
     // --- the schedule ------------------------------------------------------------------------------------------------
@@ -520,6 +538,7 @@ impl Tdma {
     fn rebase(&mut self) {
         self.t0 = self.edge_at(self.edges);
         self.edges = 0;
+        self.forget_due();
     }
 
     /// A new machine clock (the CTSI's `set_clock`): the edges taken keep their times.
@@ -659,14 +678,32 @@ impl Tdma {
         ftc.chain(fc).min()
     }
 
-    /// The machine tick of the next edge at which anything matches (`u64::MAX`: none; the engine not started).
+    /// The machine tick of the next edge at which anything matches (`u64::MAX`: none; the engine not started). A device
+    /// phase asks it several times, so it is kept from one match to the next.
     #[must_use]
     pub fn due(&self, regs: &[u16; NREGS as usize]) -> u64 {
         if !self.started() {
             return u64::MAX;
         }
+        match self.next.0 {
+            Some(t) => {
+                debug_assert_eq!(t, self.find_due(regs), "the timing engine's due kept past a change");
+                t
+            }
+            None => self.find_due(regs),
+        }
+    }
+
+    /// [`Tdma::due`] of a started engine, from every compare.
+    fn find_due(&self, regs: &[u16; NREGS as usize]) -> u64 {
         self.next_event(regs)
             .map_or(u64::MAX, |d| self.edge_at(self.edges.saturating_add(d)))
+    }
+
+    /// The due found is no longer known: something other than the engine's own operations may have moved a register or
+    /// a counter (a load of the state).
+    pub(super) const fn forget_due(&mut self) {
+        self.next = Found(None);
     }
 
     /// The matches of the edge just taken.
@@ -722,6 +759,14 @@ impl Tdma {
             return;
         }
         let target = self.edges_by(now);
+        if self.next.0.is_some_and(|due| now < due) {
+            // no match by `now`, and the next one stays at its tick
+            if self.edges < target {
+                self.advance(regs, target - self.edges);
+                self.edges = target;
+            }
+            return;
+        }
         while self.edges < target {
             let left = target - self.edges;
             match self.next_event(regs) {
@@ -738,6 +783,7 @@ impl Tdma {
                 }
             }
         }
+        self.next = Found(Some(self.find_due(regs)));
     }
 
     /// FTC and FC as they would read at `now`, changing nothing.
@@ -767,6 +813,9 @@ impl Tdma {
             }
             SFTCCR | FTCCR | FCCR => self.load_armed = true,
             _ => {}
+        }
+        if self.started() {
+            self.next = Found(Some(self.find_due(regs)));
         }
     }
 
@@ -822,6 +871,7 @@ impl Tdma {
         let back = u128::from(e) * u128::from(self.clk_m) / u128::from(self.clk_s.max(1));
         self.t0 = t.saturating_sub(u64::try_from(back).unwrap_or(u64::MAX));
         self.edges = 0;
+        self.forget_due();
         self.n_loads = self.n_loads.wrapping_add(1);
         out.add(S_LOAD);
     }
@@ -917,6 +967,8 @@ impl Ctsi {
 
 #[cfg(test)]
 mod tests {
+    use alloc::vec::Vec;
+
     use super::*;
 
     /// [`owns`] is the engine's counters and registers, the frame compares and every compare of [`CHANNELS`], at every
@@ -983,5 +1035,73 @@ mod tests {
                 }
             }
         }
+    }
+
+    /// The due kept from one match to the next is the one every compare gives, and an engine that keeps it does what one
+    /// that looks for it each time does: through syncs of every length, writes of every register and loads, with the
+    /// counters inside and above their limits. Before its due a sync matches nothing and leaves it where it is.
+    #[test]
+    fn the_kept_due_is_the_one_every_compare_gives() {
+        let mut x = 0x9E37_79B9_7F4A_7C15u64;
+        let mut next = |n: u64| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x >> 8) % n
+        };
+        let owned: Vec<u32> = (0..NREGS * 2).filter(|&off| owns(off)).collect();
+        let (mut matches, mut quiet) = (0, 0);
+        for round in 0..200 {
+            // short frames, so that everything matches and wraps often
+            let limit = [7, 40, 4_999, 0xFFFF][round % 4];
+            let mut regs = [0u16; NREGS as usize];
+            for &off in &owned {
+                regs[slot(off)] = next(limit + limit / 4 + 2) as u16;
+            }
+            regs[slot(PSFTCWCR)] = next(13) as u16;
+            let mut kept = Tdma::ZEROED;
+            let mut now = next(1_000);
+            kept.start(&regs, now, [0, 26_000_000][round % 2], 13_000_000);
+            for step in 0..400 {
+                let mut plain = kept.clone();
+                plain.forget_due();
+                let (mut a, mut b) = (Raised::default(), Raised::default());
+                match next(8) {
+                    0 => {
+                        let off = owned[next(owned.len() as u64) as usize];
+                        regs[slot(off)] = if next(4) == 0 { next(0x1_0000) } else { next(limit + 2) } as u16;
+                        kept.wrote(&regs, off);
+                        plain.wrote(&regs, off);
+                    }
+                    1 if step % 5 == 0 => {
+                        kept.load(&regs, now, &mut a);
+                        plain.load(&regs, now, &mut b);
+                    }
+                    _ => {
+                        let due = kept.due(&regs);
+                        now += match next(3) {
+                            0 => next(60),
+                            1 => next(3 * 24 * (limit + 1)),
+                            // to the due, or the tick before it
+                            _ => due.saturating_sub(now).min(1 << 40).saturating_sub(next(2)),
+                        };
+                        let (lines, pulses, hits) = (kept.lines, kept.pulses, kept.hits);
+                        kept.sync(&regs, now, &mut a);
+                        plain.sync(&regs, now, &mut b);
+                        if now < due {
+                            assert!(a.is_empty() && (lines, pulses, hits) == (kept.lines, kept.pulses, kept.hits));
+                            assert_eq!(kept.find_due(&regs), due, "an edge without a match moved the next one");
+                            quiet += 1;
+                        } else {
+                            matches += 1;
+                        }
+                    }
+                }
+                assert_eq!(kept, plain, "round {round} step {step}");
+                assert_eq!(a, b, "round {round} step {step}: the raises");
+                assert_eq!(kept.due(&regs), kept.find_due(&regs), "round {round} step {step}");
+            }
+        }
+        assert!(matches > 5_000 && quiet > 5_000, "{matches} {quiet}");
     }
 }

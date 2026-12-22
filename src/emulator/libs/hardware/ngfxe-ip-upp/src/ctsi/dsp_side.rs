@@ -60,9 +60,11 @@ impl Ctsi {
         self.lle.as_deref()
     }
 
-    /// The DSP half, mutably (its section's visit).
+    /// The DSP half, mutably (its section's visit). The timing engine finds its due again after it.
     pub fn dsp_half_mut(&mut self) -> Option<&mut dsp::DspHalf> {
-        self.lle.as_deref_mut()
+        let h = self.lle.as_deref_mut()?;
+        h.tdma.forget_due();
+        Some(h)
     }
 
     /// The register table this block dispatches through: [`REGS`] in HLE mode, LLE mode's with the DSP half.

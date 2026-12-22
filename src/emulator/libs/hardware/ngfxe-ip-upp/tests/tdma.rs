@@ -658,6 +658,199 @@ fn a_snapshot_continues_exactly() {
     assert!(a.half().tdma.n_loads >= 1, "the load happened in the run");
 }
 
+/// The timing engine keeps its due from one match to the next. `r`'s, the engine's and the block's, once they are found
+/// to be what every compare gives: a copy of the block whose engine has forgotten its due looks for it.
+fn due(r: &Rig) -> u64 {
+    let h = r.half();
+    let kept = h.tdma.due(&h.latch);
+    let mut c = r.ctsi.clone();
+    let h = c.dsp_half_mut().unwrap();
+    assert_eq!(kept, h.tdma.due(&h.latch), "the engine's due at tick {}", r.now);
+    assert_eq!(r.ctsi.tick_due(), c.tick_due(), "the block's due at tick {}", r.now);
+    kept
+}
+
+/// A snapshot loaded into a block that ran on: its own due, kept for other compares and another position, is gone, and
+/// the snapshot's compare fires at its tick.
+#[test]
+fn a_loaded_snapshot_brings_its_own_due() {
+    let mut r = Rig::new();
+    r.init_frame(1_000);
+    let base = edge_of(1_000);
+    r.wr(tdma::gpftcitr(2), 321);
+    r.run_to((base + 50) * QB);
+    let then = r.now;
+    let want = (base + 321) * QB;
+    assert_eq!(due(&r), want);
+    let upp = save(ctsi::SECTION.name, &mut r.ctsi).unwrap();
+    let half = save(dsp::SECTION.name, r.ctsi.dsp_half_mut().unwrap()).unwrap();
+    // on past the match, another compare armed, its due kept
+    r.run_to((base + 400) * QB);
+    r.wr(tdma::gpftcitr(2), 0xFFFF);
+    r.wr(tdma::gpftcitr(5), 450);
+    assert_eq!(due(&r), (base + 450) * QB);
+    // back, and into a block whose engine never started
+    let mut fresh = Rig::new();
+    for r in [&mut r, &mut fresh] {
+        load(ctsi::SECTION.name, &mut r.ctsi, &upp).unwrap();
+        load(dsp::SECTION.name, r.ctsi.dsp_half_mut().unwrap(), &half).unwrap();
+        r.now = then;
+        assert_eq!(due(r), want, "the snapshot's compare");
+        assert_eq!(r.run_until_pending(6, 1 << 2, want + 10), Some(want));
+        assert_eq!(due(r), want + FRAME * QB, "and a frame later");
+        assert_eq!(r.ctsi.pending[6], 1 << 2, "nothing of the run left behind");
+    }
+}
+
+/// A reset leaves nothing due, whatever was kept, and the engine starts again from the reset's tick.
+#[test]
+fn a_reset_leaves_nothing_due() {
+    let mut r = Rig::new();
+    r.init_frame(1_000);
+    r.wr(tdma::gpftcitr(2), 321);
+    let at = 7 * FRAME * QB + 5;
+    r.run_to(at);
+    assert_ne!(due(&r), u64::MAX);
+    r.ctsi.reset_at(at);
+    assert_eq!(due(&r), u64::MAX, "not started");
+    r.init_frame(at + 1_000);
+    assert_eq!(due(&r), u64::MAX, "nothing armed");
+    r.wr(tdma::gpftcitr(7), 60);
+    let want = at + (edge_of(1_000) + 60) * QB;
+    assert_eq!(due(&r), want);
+    assert_eq!(r.run_until_pending(6, 1 << 7, want + 10), Some(want));
+}
+
+/// The due follows a counter written, the frame's limit moved, the quarter bit and the machine's clock changed.
+#[test]
+fn the_due_follows_a_jump_of_the_counters_and_of_the_clocks() {
+    let mut r = Rig::new();
+    r.init_frame(1_000);
+    let base = edge_of(1_000);
+    r.wr(tdma::gpftcitr(1), 100);
+    r.wr(FC2ITR, 3);
+    assert_eq!(due(&r), (base + 100) * QB);
+    // FTC at 90, at quarter bit 10: ten more; past the compare: the next frame's; above the limit: on to
+    // 0xFFFF, where the disarmed compares stand
+    let t = (base + 10) * QB;
+    r.now = t;
+    r.wr(FTC, 90);
+    assert_eq!(due(&r), t + 10 * QB);
+    r.wr(FTC, 101);
+    assert_eq!(due(&r), t + (FRAME - 1) * QB);
+    r.wr(FTC, 0xFFF0);
+    assert_eq!(due(&r), t + 15 * QB);
+    // the compare out of the frame: the frame counter's is next, its count written too
+    r.wr(FTC, 0);
+    r.wr(FTCLR, 49);
+    assert_eq!(due(&r), t + 3 * 50 * QB);
+    r.wr(FC, 2);
+    assert_eq!(due(&r), t + 50 * QB);
+    r.wr(FTCLR, (FRAME - 1) as u16);
+    assert_eq!(due(&r), t + 100 * QB);
+    // half the quarter bit, then twice the machine's clock: the edges left take their new time from here
+    r.wr(tdma::PSFTCWCR, 5);
+    assert_eq!(due(&r), t + 100 * QB / 2);
+    r.ctsi.set_clock(2 * MACHINE_HZ, 32_768).unwrap();
+    assert_eq!(due(&r), t + 100 * QB);
+    assert_eq!(r.run_until_pending(6, 1 << 1, t + 200 * QB), Some(t + 100 * QB));
+}
+
+/// Time passed over at once, with no device phase between: the matches in it are taken in one sync, and the due is the
+/// next one after it.
+#[test]
+fn the_due_after_a_stretch_passed_over() {
+    let mut r = Rig::new();
+    r.init_frame(1_000);
+    let base = edge_of(1_000);
+    r.wr(tdma::gpftcitr(1), 100);
+    r.wr(tdma::gpftcitr(3), 4_000);
+    for (frames, quarter, next) in [
+        (0, 50, 100),
+        (12, 2_000, 4_000),
+        (13, 4_999, FRAME + 100),
+        (90, 100, 4_000),
+    ] {
+        r.tick((base + frames * FRAME + quarter) * QB + 7);
+        assert_eq!(due(&r), (base + frames * FRAME + next) * QB, "after {frames} frames");
+    }
+    assert_eq!(r.half().tdma.hits[1], 91, "GPFTCITR1 matched once a frame");
+}
+
+/// A deep sleep: only device phases, at the block's dues, while the engine counts on. The due is right at each of them,
+/// through the captures, the load that moves the counters at the sleep's end, and the match after it.
+#[test]
+fn the_due_through_a_sleep_with_the_timer_going_on() {
+    let mut r = Rig::new();
+    r.init_frame(1_000);
+    r.wr(FCITR, 5);
+    r.wr(FTCITR, 1_234);
+    // a load that throws FTC and FC far off: to frame 40, 1,700 quarter bits before the next compare
+    r.wr(tdma::gpftcitr(6), 3_000);
+    r.wr(SETR, 200);
+    r.wr(ctsi::RETHR, 1_000 >> 4);
+    r.wr(ctsi::RETLR, 1_000 & 0xF);
+    r.wr(SFTCCR, 6);
+    r.wr(FTCCR, 1_301);
+    r.wr(FCCR, 40);
+    let (mut phases, mut before) = (0, 0);
+    while r.half().tdma.n_loads == 0 {
+        before = due(&r);
+        r.tick(r.ctsi.tick_due());
+        phases += 1;
+        assert!(phases < 10_000, "no load");
+    }
+    let h = r.half();
+    assert_eq!(
+        (h.tdma.n_sleep, h.tdma.n_captures),
+        (1, 1),
+        "the sleep's end and its capture"
+    );
+    assert_eq!((h.tdma.fc, h.tdma.ftc), (40, 1_300), "where the load put it");
+    let after = due(&r);
+    assert_eq!(after, r.now + 1_700 * QB);
+    assert_ne!(after, before);
+    r.ack(6, 1 << 6);
+    assert_eq!(r.run_until_pending(6, 1 << 6, after + 10), Some(after));
+    due(&r);
+}
+
+/// The ticks foretold quiet ([`Ctsi::quiet_ticks`]) are the block's own dues one after the other and move no line; the
+/// first one not foretold is the due after them.
+#[test]
+fn the_ticks_foretold_quiet_are_the_dues() {
+    let mut r = Rig::new();
+    r.init_frame(1_000);
+    r.wr(tdma::gpftcitr(1), 100);
+    r.wr(tdma::GIOONTRA, 2_000);
+    r.wr(tdma::GIOOFFTRA, 4_990);
+    r.wr(ctsi::RETHR, 0);
+    r.wr(ctsi::RETLR, 13);
+    let outputs = |r: &Rig| (r.ctsi.pending, r.half().tdma.lines, r.half().tdma.pulses);
+    let (mut quiet, mut moved) = (0, 0);
+    while r.now < 20 * FRAME * QB {
+        let mut out = [0; 8];
+        let from = r.ctsi.tick_due();
+        let (n, until) = r.ctsi.quiet_ticks(from, u64::MAX, 0, u64::MAX, &mut out);
+        let before = outputs(&r);
+        for &t in &out[..n] {
+            assert_eq!(r.ctsi.tick_due(), t);
+            r.tick(t);
+            assert_eq!(outputs(&r), before, "tick {t} was foretold quiet");
+            quiet += 1;
+        }
+        assert_eq!(r.ctsi.tick_due(), until);
+        r.tick(until);
+        moved += u32::from(outputs(&r) != before);
+        // what pends is acknowledged, so that the next raise shows
+        for g in [2, 4, 6] {
+            let bits = r.ctsi.pending[g as usize];
+            r.ack(g, bits);
+        }
+    }
+    assert!(quiet > 100 && moved > 60, "{quiet} {moved}");
+}
+
 /// An idle tick changes nothing (the audit's rule 2): a device phase before the block's next due leaves the DSP half's
 /// section as it was. A read still projects FTC at its tick, and the compare still fires at its due.
 #[test]
