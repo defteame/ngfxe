@@ -1,0 +1,227 @@
+// SPDX-License-Identifier: MPL-2.0
+package com.ngfxe;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.content.pm.ApplicationInfo;
+import android.graphics.Insets;
+import android.media.AudioManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.system.ErrnoException;
+import android.system.Os;
+import android.util.Log;
+import android.view.Gravity;
+import android.view.WindowInsets;
+import android.view.WindowManager;
+import android.webkit.WebView;
+import android.widget.Button;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import java.io.IOException;
+import java.util.ArrayDeque;
+
+/**
+ * The one window: a page in it, and the app in and out of sight. The core is the process's, not this window's: Android
+ * makes a new window over a living process when it likes, and the page of that one goes on where this one's was.
+ */
+public final class MainActivity extends Activity implements PageHost.Owner {
+  /** How long the main thread waits for the phone's state and moment as the app goes out of sight. */
+  private static final int LEAVE_MS = 1500;
+
+  /** A page whose process ends this often in this time is not loaded again until the person says so. */
+  private static final int DEATHS = 3;
+  private static final long DEATHS_WITHIN_MS = 60_000;
+
+  /**
+   * What a debug build may be started with, by a test over the cable: the page's own core, a flash image to list, no
+   * sound, the screen's rate in pictures a second, which way the app stands (a number of `ActivityInfo`'s
+   * screenOrientation; the device's own setting stays), and variables of the core's (`NAME=value`, set for the
+   * process). The rate and the way are taken by a later start as well.
+   */
+  private static final String EXTRA_WEB_CORE = "web";
+  private static final String EXTRA_IMAGE = "image";
+  private static final String EXTRA_SILENT = "silent";
+  private static final String EXTRA_RATE = "hz";
+  private static final String EXTRA_TURN = "turn";
+  private static final String EXTRA_VARIABLES = "env";
+
+  private FrameLayout root;
+  private PageHost page;
+  private boolean inSight;
+
+  /** When the last pages died, on the clock that only runs forward. */
+  private final ArrayDeque<Long> deaths = new ArrayDeque<>();
+
+  @Override
+  public void onCreate(Bundle state) {
+    super.onCreate(state);
+    setVolumeControlStream(AudioManager.STREAM_MUSIC);
+    root = new FrameLayout(this);
+    root.setOnApplyWindowInsetsListener((v, insets) -> clear(insets));
+    setContentView(root);
+    if (debuggable()) {
+      WebView.setWebContentsDebuggingEnabled(true);
+      asked();
+    }
+  }
+
+  /** The page kept clear of the bars, the camera's hole and the keyboard: Android draws a window under all of them. */
+  @SuppressWarnings("deprecation")
+  private WindowInsets clear(WindowInsets insets) {
+    boolean byKind = Build.VERSION.SDK_INT >= 30;
+    Insets taken = byKind ? Since30.taken(insets) : insets.getSystemWindowInsets();
+    root.setPadding(taken.left, taken.top, taken.right, taken.bottom);
+    return byKind ? Since30.none() : insets.consumeSystemWindowInsets();
+  }
+
+  /** What a test asked of the window. */
+  private void askedOfWindow() {
+    int rate = getIntent().getIntExtra(EXTRA_RATE, 0);
+    if (rate > 0) {
+      WindowManager.LayoutParams of = getWindow().getAttributes();
+      of.preferredRefreshRate = rate;
+      getWindow().setAttributes(of);
+    }
+    if (getIntent().hasExtra(EXTRA_TURN)) {
+      setRequestedOrientation(getIntent().getIntExtra(EXTRA_TURN, ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED));
+    }
+  }
+
+  /** The switches a test gave with the first start. */
+  private void asked() {
+    askedOfWindow();
+    String[] variables = getIntent().getStringArrayExtra(EXTRA_VARIABLES);
+    if (variables == null) return;
+    for (String v : variables) {
+      int is = v.indexOf('=');
+      try {
+        if (is > 0) Os.setenv(v.substring(0, is), v.substring(is + 1), true);
+      } catch (ErrnoException e) {
+        Log.w(NgfxeApp.TAG, v + " was not set: " + e.getMessage());
+      }
+    }
+  }
+
+  @Override
+  public void onStart() {
+    super.onStart();
+    inSight = true;
+    if (NgfxeApp.broken == null) Core.back();
+    if (page != null) {
+      page.web.onResume();
+    } else {
+      // the first one, one that ended out of sight, or words whose cause may be gone
+      root.removeAllViews();
+      newPage();
+    }
+  }
+
+  @Override
+  public void onStop() {
+    super.onStop();
+    inSight = false;
+    if (page != null) page.web.onPause();
+    if (NgfxeApp.broken == null && !Core.leave(LEAVE_MS)) {
+      Log.w(NgfxeApp.TAG, "not all of the phone was kept within " + LEAVE_MS + " ms");
+    }
+  }
+
+  @Override
+  public void onDestroy() {
+    super.onDestroy();
+    if (page != null) page.close();
+    page = null;
+  }
+
+  /** Back puts the app away as the Home gesture does; from Android 12 on the system does this by itself. */
+  @Override
+  public void onBackPressed() {
+    moveTaskToBack(true);
+  }
+
+  @Override
+  public void pageGone(boolean crashed) {
+    Log.w(NgfxeApp.TAG, crashed ? "the page crashed" : "the system ended the page to free memory");
+    page = null;
+    long now = SystemClock.elapsedRealtime();
+    deaths.add(now);
+    while (now - deaths.peek() > DEATHS_WITHIN_MS) deaths.remove();
+    // out of sight a new one would only be ended again: it comes with the window
+    if (!inSight || isDestroyed()) return;
+    if (deaths.size() < DEATHS) {
+      newPage();
+    } else {
+      deaths.clear();
+      say("ngfxe's page ended " + DEATHS + " times within a minute. Your phones are kept.", true);
+    }
+  }
+
+  private void newPage() {
+    boolean nativeCore = Core.NATIVE != given(EXTRA_WEB_CORE);
+    String no = nativeCore && NgfxeApp.broken != null
+        ? "ngfxe cannot run on this device. It needs a 64-bit ARM processor and Android 10 or later."
+        : PageHost.lacking(nativeCore);
+    if (no == null) {
+      try {
+        Bridge bridge = nativeCore ? new Bridge(getApplicationContext(), image(), !given(EXTRA_SILENT)) : null;
+        page = new PageHost(this, this, bridge);
+        root.addView(page.web);
+        return;
+      } catch (IOException e) {
+        no = "ngfxe's own files do not read. Install it again. (" + e.getMessage() + ")";
+      }
+    }
+    say(no, false);
+  }
+
+  /** Words of the shell's own, where no page can be shown; `again`: with a button that loads it once more. */
+  private void say(String words, boolean again) {
+    Log.e(NgfxeApp.TAG, words);
+    LinearLayout all = new LinearLayout(this);
+    all.setOrientation(LinearLayout.VERTICAL);
+    all.setGravity(Gravity.CENTER);
+    TextView t = new TextView(this);
+    int around = Math.round(24 * getResources().getDisplayMetrics().density);
+    t.setPadding(around, around, around, around);
+    t.setTextSize(16);
+    t.setGravity(Gravity.CENTER);
+    t.setTextIsSelectable(true);
+    t.setText(words);
+    all.addView(t);
+    if (again) {
+      Button b = new Button(this);
+      b.setText("Open again");
+      b.setOnClickListener(
+          v -> {
+            root.removeView(all);
+            newPage();
+          });
+      all.addView(b, new LinearLayout.LayoutParams(-2, -2));
+    }
+    root.addView(all);
+  }
+
+  private boolean debuggable() {
+    return (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+  }
+
+  private boolean given(String extra) {
+    return debuggable() && getIntent().getBooleanExtra(extra, false);
+  }
+
+  private String image() {
+    String i = debuggable() ? getIntent().getStringExtra(EXTRA_IMAGE) : null;
+    return i == null ? "" : i;
+  }
+
+  @Override
+  protected void onNewIntent(Intent intent) {
+    super.onNewIntent(intent);
+    setIntent(intent);
+    if (debuggable()) askedOfWindow();
+  }
+}

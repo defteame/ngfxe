@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<resources>
+  <string name="app_name">ngfxe</string>
+  <!-- the page's ground in its dark mode, which it starts in -->
+  <color name="ground">#0e0e0e</color>
+  <style name="Dark" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@color/ground</item>
+    <item name="android:statusBarColor">@color/ground</item>
+    <item name="android:navigationBarColor">@color/ground</item>
+    <item name="android:windowSplashScreenBackground">@color/ground</item>
+  </style>
+</resources>

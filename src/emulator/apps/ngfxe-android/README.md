@@ -21,7 +21,7 @@ in no release yet.
 
 `cargo xtask android setup` fetches the tools (on a Mac or Linux), and `cargo xtask android build` makes the app's file
 and checks it. There is no Gradle and no Kotlin. `--debug` makes a file a computer may look into over the cable; it also
-takes `web` (the page's own core), `silent` and `image` (a flash image listed at the start, a path the app may read) as
-extras of its start.
+takes extras of its start: `web` (the page's own core), `silent`, `image` (a flash image listed at the start, a path
+the app may read), `hz` (the screen's rate) and `env` (the core's variables, `NAME=value`, with commas between them).
 
 Design: [the Android app](../../../../docs/architecture/apps.md#the-android-app).
