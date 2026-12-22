@@ -7,6 +7,7 @@
   "type": "module",
   "exports": {
     "./transport": "./src/transport.ts",
+    "./envelope": "./src/envelope.ts",
     "./tauri": "./src/tauri.ts",
     "./desktop": "./src/desktop.ts",
     "./update": "./src/update.ts",

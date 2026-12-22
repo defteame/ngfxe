@@ -28,7 +28,7 @@ import { builtinFileUrl } from "./skinFiles";
 import { draftOpenedOf, openedOf } from "./skinOpen";
 import { keymapInfo, shortcutsOf } from "./bindings";
 import { MOTOR } from "./buzz";
-import { imagesOf, inDesktop, internetOf, linksOf, loadEnv } from "./env";
+import { imagesOf, internetOf, linksOf, loadEnv, nativeCore } from "./env";
 import { flagOn, flagText, hostSwitches, readStored, resolveFlags, secondCoreOn, type Flags } from "./flags";
 import { androidBrowser, appleBrowser, chromiumBrowser, firefoxBrowser } from "../shared/lib/browser";
 import { diag, diagNow } from "../shared/lib/diag";
@@ -781,7 +781,7 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
       ng.stopSynchronise();
     },
     // the desktop's page runs no module of its own: its core's host decodes
-    ...(inDesktop() ? hostPictures(ng) : { pictures: browserPictures() }),
+    ...(nativeCore() ? hostPictures(ng) : { pictures: browserPictures() }),
     // the phones and their snapshots, the firmware this ngfxe builds
     makePhone: (image, name, options, dsp) => ng.makePhone(image, name, options, dsp),
     editPhone: (key, change) => {
@@ -823,22 +823,22 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
     // *Storage…*: the core's answer, and in a browser what the page keeps beside it (none on the desktop)
     async storage() {
       const use = await ng.storage();
-      return { use, browser: inDesktop() ? null : await browserUse() };
+      return { use, browser: nativeCore() ? null : await browserUse() };
     },
     async removeLeftovers() {
       const use = await ng.removeLeftovers();
-      return { use, browser: inDesktop() ? null : await browserUse() };
+      return { use, browser: nativeCore() ? null : await browserUse() };
     },
     async clearCache() {
       const use = await ng.clearCache();
-      return { use, browser: inDesktop() ? null : await browserUse() };
+      return { use, browser: nativeCore() ? null : await browserUse() };
     },
     // *Clear all data*: the core's files first (refused while a phone runs), then in a browser the page's, with the
     // core ended so no worker holds a file while the site clears the origin's storage; the page loads again after
     async clearData() {
       const use = await ng.clearData();
-      if (use.busy != null) return { use, browser: inDesktop() ? null : await browserUse() };
-      if (inDesktop()) {
+      if (use.busy != null) return { use, browser: nativeCore() ? null : await browserUse() };
+      if (nativeCore()) {
         // the web view's own settings (the theme, the panels' state) go with the rest
         clearStorage();
         clearStorage("session");
@@ -877,7 +877,7 @@ export async function createWasmCore(
 ): Promise<Core> {
   // what the core cannot start without, where this browser lacks it: said, and nothing started (`@ngfxe/core`'s needs;
   // the desktop's core runs natively)
-  if (!inDesktop()) {
+  if (!nativeCore()) {
     const words = lackingWords(lacking(globalThis as BrowserScope, "start"), "start");
     if (words !== null) throw new Error(words);
   }
@@ -916,7 +916,7 @@ export async function createWasmCore(
   Object.assign(options, imagesOf(env, flags, window.location.href));
   // the families of models still being brought up the page offers (in a browser, the Release flag's), and the one whose
   // module this browser last ran for a phone it holds
-  const families = offeredFamilies(flags, inDesktop());
+  const families = offeredFamilies(flags, nativeCore());
   if (families.length > 0) options.families = families;
   const family = storedFamily(families);
   const remake = (dsp: DspMode, f: string | null) =>
@@ -937,7 +937,7 @@ export async function createWasmCore(
     family,
     families,
     // the page's browser, whose worker draws the screen; the desktop's core draws it natively
-    ...(inDesktop() ? {} : { browser: globalThis as BrowserScope }),
+    ...(nativeCore() ? {} : { browser: globalThis as BrowserScope }),
     ...(floorMs === undefined ? {} : { floorMs }),
     ...(armedMs === undefined ? {} : { armedMs }),
   });

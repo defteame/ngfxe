@@ -102,7 +102,7 @@ export { ADAPTIVE_ARMED_MS, AUDIO_QUEUE_MAX_MS } from "./audio-ring.ts";
 // the sink's output that carries the vibra motor (its speed, the buzz's envelope)
 export { MOTOR_OUTPUT } from "./motor.ts";
 export type { MessageShape, TransportStats } from "@ngfxe/host-web/transport";
-export { inDesktop } from "@ngfxe/host-web/transport";
+export { host, inDesktop, nativeCore, type Host } from "@ngfxe/host-web/transport";
 export {
   base64Of,
   base64OfBytes,

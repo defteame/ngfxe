@@ -624,7 +624,8 @@ export type CameraChoice = "ask" | "pattern" | "none" | "file" | "live";
 /**
  * What a core's host can do beyond the protocol every core speaks, announced in [`Event::Ready`]
  * (`docs/architecture/apps.md#one-ui-two-hosts`). The page shows what the host can do by these. It asks which host it
- * runs on (`inDesktop()`) only for the shell's look, its words and links, the core's wiring and two defaults.
+ * runs on (`host()`) only for the shell's look, its words and links, and whether its core is the host's own
+ * (`nativeCore()`) for the core's wiring and two defaults.
  */
 export type Capability = "page_audio" | "host_audio" | "page_capture" | "downloads" | "host_files" | "import" | "export" | "premade" | "content" | "probe" | "persist_storage" | "host_links" | "host_dialogs" | "host_capture" | "host_dsp" | "image_server" | "tcp_links" | "internet" | "relay" | "build_images" | "phone_files";
 

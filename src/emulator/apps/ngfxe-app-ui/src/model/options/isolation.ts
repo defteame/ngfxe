@@ -19,10 +19,10 @@ interface Isolation {
   line: string;
 }
 
-/** The page's isolation; `desktop`: the desktop app's web view. */
-export function isolationOf(scope: IsolationScope, desktop = false, flags: Flags = pageFlags()): Isolation {
+/** The page's isolation; `native`: over a host's own core (the desktop app's). */
+export function isolationOf(scope: IsolationScope, native = false, flags: Flags = pageFlags()): Isolation {
   const isolated = scope.crossOriginIsolated === true;
-  if (desktop) {
+  if (native) {
     return { isolated, ring: false, line: "not needed" };
   }
   if (isolated) {

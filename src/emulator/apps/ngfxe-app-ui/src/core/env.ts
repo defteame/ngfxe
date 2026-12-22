@@ -14,15 +14,18 @@
 import {
   BRIDGE_LINKS,
   ENV_SCHEMA,
+  host,
   inDesktop,
+  nativeCore,
   NGFXE_REGISTRY,
   type EnvFile,
   type InternetWay,
   type Relay,
 } from "@ngfxe/core";
 
-/** Whether the page runs in the desktop app's window (`@ngfxe/core`'s: the host's answer, not a guess). */
-export { inDesktop };
+/** Where the page runs, whether that is the desktop app's window, and whether its core is the host's own (`@ngfxe/core`'s:
+ *  the host's answer, not a guess). */
+export { host, inDesktop, nativeCore };
 
 /** The raw DPI of the monitor the desktop app's window is on (`@ngfxe/core/desktop`'s: null in a browser). */
 export { monitorDpi } from "@ngfxe/core/desktop";
@@ -184,21 +187,21 @@ function isImagesServer(v: string): boolean {
  *  - else the registry the environment names (`registry`; a path is on the page's own site), with the site's cookies
  *    (`credentials: "include"`: it may stand behind the access code, on another origin of the same site);
  *  - none where it says `"registry": null` (the core lists nothing);
- *  - else ngfxe's public registry, asked like any public site (no environment file, or one that names none). The
- *    desktop app (`desktop`) names none by default: its host keeps its registries itself and asks nothing until the
- *    person switches one on. */
+ *  - else ngfxe's public registry, asked like any public site (no environment file, or one that names none). Where the
+ *    core is the host's own (`native`: the desktop app's), none by default: the host keeps its registries itself and
+ *    asks nothing until the person switches one on. */
 export function imagesOf(
   env: EnvFile | null,
   flags: Flags,
   base: string = globalThis.location.href,
-  desktop: boolean = inDesktop(),
+  native: boolean = nativeCore(),
 ): { images?: string; imagesCredentials?: RequestCredentials } {
   const given = flagText(flags, "debug.images");
   if (given !== "") return { images: new URL(given, base).href };
   if (typeof env?.registry === "string")
     return { images: new URL(env.registry, base).href, imagesCredentials: "include" };
   if (env?.registry === null) return { images: "" };
-  return desktop ? {} : { images: NGFXE_REGISTRY };
+  return native ? {} : { images: NGFXE_REGISTRY };
 }
 
 /** Whether `v` is an origin as the environment's files write one (`ngfxe_app_model::env`'s rule): `https://` and a host

@@ -11,12 +11,12 @@ import { Button } from "@ngfxe/ui-kit/components/button";
 
 import { askToInstall, dismissOffer, installStore } from "../../store/install";
 import { OFFER_WORDS, offerOf } from "../../model/pwa/offer";
-import { inDesktop } from "../../core/env";
+import { host } from "../../core/env";
 
 export function InstallOffer() {
   const state = useStore(installStore);
   const offer = offerOf({
-    desktop: inDesktop(),
+    app: host() !== "browser",
     installed: state.installed,
     touch: state.touch,
     ios: state.ios,

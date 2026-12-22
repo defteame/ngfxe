@@ -9,7 +9,8 @@ protocol.
 
 | Part (`@ngfxe/host-web/<part>`) | What |
 |---|---|
-| `transport` | a way to a core (`Endpoint`, `Transport`, `LazyTransport`, `inDesktop()`) |
+| `transport` | a way to a core (`Endpoint`, `Transport`, `LazyTransport`), where the page runs (`host()`) and whether its core is the host's own (`nativeCore()`) |
+| `envelope` | what a transport to a native core carries: a client's envelope, an event with its bytes beside |
 | `tauri` | the Tauri transport: a protocol's envelopes over the shell's IPC (`core_start`, `core_post`) |
 | `desktop` | the page in a desktop window: its theme told to the shell, the web view's own menu and keys kept from it |
 | `update` | a desktop program's updates as its page sees them (`ngfxe-update`'s types) |

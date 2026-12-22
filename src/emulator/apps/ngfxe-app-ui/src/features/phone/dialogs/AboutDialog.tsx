@@ -5,7 +5,7 @@
 
 import { Fragment, type ReactNode } from "react";
 
-import { inDesktop } from "../../../core/env";
+import { nativeCore } from "../../../core/env";
 import { Dialog } from "@ngfxe/ui-kit/patterns/dialog";
 import { KeyValue, KeyValueGrid, KeyValueList } from "@ngfxe/ui-kit/components/key-value-list";
 import { SectionLabel } from "@ngfxe/ui-kit/components/section-label";
@@ -78,7 +78,7 @@ export function AboutDialog() {
   const windowFacts: Fact[] = [
     { label: "DSP", value: dspRunning(dsp) ?? "a stand-in" },
     // whether the emulated DSP's two workers share memory here
-    { label: "Isolation", value: isolationOf(window, inDesktop()).line },
+    { label: "Isolation", value: isolationOf(window, nativeCore()).line },
     { label: "Keyboard map", value: keymapPlace(keymap?.path ?? "keymap.ini") },
     ...(phone.folder === "" ? [] : [{ label: "Folder", value: folderValue(phone.folder) }]),
     {

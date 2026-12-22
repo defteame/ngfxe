@@ -32,6 +32,7 @@
 
 import { invoke, SERIALIZE_TO_IPC_FN, transformCallback } from "@tauri-apps/api/core";
 
+import { blobEvent, type Envelope } from "./envelope.ts";
 import { type MessageShape, shapeOf, type Transport, type TransportStats } from "./transport.ts";
 
 /** How many strange messages' shapes are kept (`stats().shapes`: the latest). */
@@ -151,16 +152,6 @@ export class Inbox {
       window as unknown as { __TAURI_INTERNALS__?: { unregisterCallback?: (id: number) => void } }
     ).__TAURI_INTERNALS__?.unregisterCallback?.(this.id);
   }
-}
-
-/** The envelope as a client posts it: the protocol's version and `command`, its request id where it asks one (`req`,
- *  the core answering with it), and what travels beside it on the web. */
-export interface Envelope {
-  protocol: number;
-  command: { type: string; [k: string]: unknown };
-  req?: number;
-  canvas?: OffscreenCanvas;
-  port?: MessagePort;
 }
 
 /** The protocol the transport carries. */
@@ -295,14 +286,10 @@ export class TauriTransport implements Transport {
 
   /** A blob message: the event's envelope, its bytes beside as the web's `blob`. */
   private blob(b: Uint8Array, header: number): void {
-    const env = blobEnvelope(b, header);
-    if (env === null) {
-      // a message too short for what it says it holds, or whose envelope does not read: dropped, counted (`stats`)
-      this.malformed++;
-      return;
-    }
-    const blob = new Blob([b.slice(header + env.length)]);
-    this.onmessage?.({ data: { ...env.value, blob } } as MessageEvent);
+    const event = blobEvent(b, header);
+    // a message too short for what it says it holds, or whose envelope does not read: dropped, counted (`stats`)
+    if (event === null) this.malformed++;
+    else this.onmessage?.({ data: event } as MessageEvent);
   }
 
   /** The core is gone: said as a `panic`, which ends the client with the reason. */
@@ -316,21 +303,6 @@ export class TauriTransport implements Transport {
     this.closed = true;
     this.queue = [];
   }
-}
-
-/** A blob message's envelope (after the tag, three zeros and the JSON's length) and that length, its header `header`
- *  bytes long; null where the message is too short for it or the JSON is no object. */
-function blobEnvelope(b: Uint8Array, header: number): { value: object; length: number } | null {
-  if (b.length < header) return null;
-  const n = ((b[4] ?? 0) | ((b[5] ?? 0) << 8) | ((b[6] ?? 0) << 16) | ((b[7] ?? 0) << 24)) >>> 0;
-  if (b.length < header + n) return null;
-  let value: unknown;
-  try {
-    value = JSON.parse(new TextDecoder().decode(b.subarray(header, header + n)));
-  } catch {
-    return null;
-  }
-  return typeof value === "object" && value !== null ? { value, length: n } : null;
 }
 
 /** A channel message's bytes (a frame, a blob) in either form: an `ArrayBuffer` or a view of one, or an array of

@@ -9,7 +9,7 @@ import { describe, expect, it } from "vitest";
 import { iosShare, OFFER_WORDS, offerOf, THEME_COLOURS, type Situation } from "./offer";
 
 const PHONE: Situation = {
-  desktop: false,
+  app: false,
   installed: false,
   touch: true,
   ios: null,
@@ -30,11 +30,11 @@ describe("the offer to install", () => {
     expect(offerOf({ ...PHONE, prompt: false })).toBeNull();
   });
 
-  it("is none on a computer, in the app itself, in the desktop app, before a phone ran, once dismissed", () => {
+  it("is none on a computer, in the app itself, in an app of its own, before a phone ran, once dismissed", () => {
     for (const not of [
       { touch: false },
       { installed: true },
-      { desktop: true },
+      { app: true },
       { ran: false },
       { dismissed: true },
     ] as Partial<Situation>[]) {

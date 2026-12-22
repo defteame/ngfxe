@@ -57,9 +57,10 @@ desktop:  page (React) -> @ngfxe/core -> IPC    -> ngfxe-app-driver (native)    
 
 A typed protocol is the boundary for both. The core's `ready` event announces what the hosts differ in, as
 capabilities (`host_audio`, `host_dialogs`, `host_links` …). The page shows what its host can do by these
-capabilities. It asks which host it runs on (`inDesktop()`) only for the shell's look, its words and links, the
-core's wiring and two defaults: whether the families with modules of their own are offered by a flag or by what the
-program was built with, and whether a phone keeps its sounds.
+capabilities. It asks which host it runs on (`host()`, `inDesktop()`) only for the shell's look, its words and links,
+and whether its core is the host's own (`nativeCore()`) for the core's wiring and two defaults: whether the families
+with modules of their own are offered by a flag or by what the program was built with, and whether a phone keeps its
+sounds.
 
 What a phone can do comes with its face (`FaceAbilities`): multimedia messages, Java, files, the lists it gives a
 computer, a browser and whether it reads HTML from its product's facts, content from a computer from its builds' content

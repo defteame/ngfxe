@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
-// The page as an installable app, in a browser (never in the desktop app's window, and not on the dev server, which has
-// no worker to register):
+// The page as an installable app, in a browser (never in an app of its own, the desktop's or Android's, and not on the
+// dev server, which has no worker to register):
 //
 // - **The service worker** (`sw.js` beside the page: `../sw/sw.ts`), registered once the page has loaded. A later
 //   build's worker waits; the page asks it whether the page's entry script is of its build. A page loaded from the
@@ -222,17 +222,17 @@ async function register(host: InstallHost, own: string | null): Promise<void> {
   }, CHECK_EVERY_MS);
 }
 
-/** What the page starts with: in the desktop app's window, on the dev server, and its entry script's URL (else the
- *  document's: `entryScript`). */
+/** What the page starts with: in an app of its own (the desktop's window, Android's), on the dev server, and its entry
+ *  script's URL (else the document's: `entryScript`). */
 interface InstallStart {
-  desktop: boolean;
+  app: boolean;
   dev: boolean;
   own?: string;
 }
 
-/** The page as an installable app, from its start: nothing at all in the desktop app's window. */
+/** The page as an installable app, from its start: nothing at all in an app of its own. */
 export function startInstall(host: InstallHost, start: InstallStart): void {
-  if (start.desktop) return;
+  if (start.app) return;
   actions = { reload: () => host.location.reload(), host };
   const touch = fingerOnly(host);
   installStore.setState({

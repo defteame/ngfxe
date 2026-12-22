@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MPL-2.0
-// The page as an installable app in its browser: nothing in the desktop app's window or on the dev server; the install
+// The page as an installable app in its browser: nothing in an app of its own or on the dev server; the install
 // question; the bars' colour with the theme; the worker and its updates.
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -90,7 +90,7 @@ function host(opts: { touch?: boolean; fine?: boolean; controller?: boolean; sec
 
 /** The page's promises and a worker's answer over its message port (a turn of Node's own event loop) settled. */
 const flush = () => new Promise((ok) => setTimeout(ok, 30));
-const START = { desktop: false, dev: false, own: "https://app.example/assets/main-AAAA.js" };
+const START = { app: false, dev: false, own: "https://app.example/assets/main-AAAA.js" };
 
 beforeEach(() => {
   installStore.setState({
@@ -106,9 +106,9 @@ beforeEach(() => {
 });
 
 describe("the installable page", () => {
-  it("does nothing at all in the desktop app's window, and registers no worker on the dev server", async () => {
+  it("does nothing at all in an app of its own, and registers no worker on the dev server", async () => {
     const desk = host();
-    startInstall(desk.h, { ...START, desktop: true });
+    startInstall(desk.h, { ...START, app: true });
     await flush();
     expect(desk.listeners.size).toBe(0);
     expect(desk.container.register).not.toHaveBeenCalled();
@@ -302,7 +302,7 @@ describe("the installable page", () => {
     document.head.innerHTML = "";
     expect(entryScript(document)).toBeNull();
     const t = host();
-    startInstall(t.h, { desktop: false, dev: false });
+    startInstall(t.h, { app: false, dev: false });
     await flush();
     const w = new FakeWorker(true);
     t.reg.installing = w;

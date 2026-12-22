@@ -3,7 +3,8 @@
 // its own install button, and the desktop app). On Android's Chrome (and browsers that give the page the install
 // question) a quiet banner, *Install ngfxe*; on iOS, where no browser gives the question, a hint: Share, then *Add to
 // Home Screen*, in the browsers whose share sheet has it. Both say why first, in the same words. Shown only on Home once
-// a phone has run in this browser, never once dismissed, never inside the installed app or the desktop app.
+// a phone has run in this browser, never once dismissed, never inside the installed app or an app of its own (the
+// desktop's, Android's).
 
 import { THEME_COLOURS } from "@ngfxe/theme-default/meta";
 import { iosBrowser } from "../options/mediaWhere";
@@ -14,7 +15,8 @@ export type IosShare = "bar" | "address";
 
 /** What the page knows when it decides. */
 export interface Situation {
-  desktop: boolean;
+  /** The page is an app of its own already: the desktop app's window, the Android app. */
+  app: boolean;
   /** Opened as an installed app (display mode standalone or full screen; iOS's `navigator.standalone`). */
   installed: boolean;
   /** A touch screen is the pointer and nothing hovers: a phone or tablet. */
@@ -31,7 +33,7 @@ export interface Situation {
 export type Offer = "banner" | "ios" | null;
 
 export function offerOf(s: Situation): Offer {
-  if (s.desktop || s.installed || !s.touch || s.dismissed || !s.ran) return null;
+  if (s.app || s.installed || !s.touch || s.dismissed || !s.ran) return null;
   if (s.ios !== null) return "ios";
   return s.prompt ? "banner" : null;
 }

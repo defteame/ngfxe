@@ -65,9 +65,32 @@ export function shapeOf(m: unknown): MessageShape {
   return { type: typeof m, ctor, array, length, keys, head };
 }
 
-/** Whether this page runs in the desktop app's web view (Tauri's IPC is there). */
+/** Where a page runs: a browser, a desktop program's window, the Android app. */
+export type Host = "browser" | "desktop" | "android";
+
+/** The name of the Android shell's port to its native core, on the page where the app runs one. */
+export const ANDROID_CORE = "ngfxeCore";
+
+/** The name of the Android shell's own port, on every page the app shows. */
+export const ANDROID_SHELL = "ngfxeShell";
+
+/** Where this page runs, by what its host puts on it: Tauri's IPC, the Android shell's port. */
+export function host(): Host {
+  if (typeof globalThis !== "object") return "browser";
+  if ("__TAURI_INTERNALS__" in globalThis) return "desktop";
+  return ANDROID_SHELL in globalThis ? "android" : "browser";
+}
+
+/** Whether this page runs in the desktop app's web view: its look, its words and its shell's answers. */
 export function inDesktop(): boolean {
-  return typeof globalThis === "object" && "__TAURI_INTERNALS__" in globalThis;
+  return host() === "desktop";
+}
+
+/** Whether this page's core is its host's own, compiled natively (the desktop app's; the Android app's where it runs
+ *  one), and not a module the page loads: who keeps the phones, the registries and the sounds, decodes the pictures
+ *  and draws the screen. */
+export function nativeCore(): boolean {
+  return inDesktop() || (host() === "android" && ANDROID_CORE in globalThis);
 }
 
 /**

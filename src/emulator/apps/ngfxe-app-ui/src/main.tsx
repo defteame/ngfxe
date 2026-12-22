@@ -14,7 +14,7 @@ import { StartFailure } from "./app/StartFailure";
 import { Starting } from "./app/Starting";
 import { fromRetiredLink, RETIRED } from "./app/retired";
 import { coreKindOfFlags, createCore } from "./core";
-import { loadEnv } from "./core/env";
+import { host, loadEnv } from "./core/env";
 import { pageEnv, readStored, resolveFlags, setPage } from "./core/flags";
 import { probeGate, renewCode, wordsOfProbe } from "./core/gate";
 import { errorText } from "./shared/lib/text";
@@ -33,7 +33,6 @@ import { createAppStore, type AppStore } from "./store/store";
 import "./styles/globals.css";
 import { autostartOptions } from "./model/options/autostart";
 import { startInstall } from "./store/install";
-import { inDesktop } from "./core/env";
 
 /** `?power=KEY`: powers that phone or firmware image on once the library lists it as one that can run (the desktop's
  *  command line's way in). */
@@ -63,9 +62,9 @@ function autostart(store: AppStore, key: string, options: Partial<PhoneOptions>)
 const retired = fromRetiredLink(window.location.pathname, window.location.search);
 /** `?try=ID`: *Try it*'s phone (`model/library/tryPhones.ts`), opened once the app has started. */
 const tryId = new URLSearchParams(window.location.search).get("try");
-/** The phone that ran when the browser closed this tab's last page (`./store/closedPage.ts`), never in the desktop
- *  app's window: Home says so. */
-const closed = inDesktop() ? null : takeNote();
+/** The phone that ran when the browser closed this tab's last page (`./store/closedPage.ts`), never in an app of
+ *  its own: Home says so. */
+const closed = host() === "browser" ? takeNote() : null;
 const el = document.getElementById("root");
 if (!el) throw new Error("the page has no #root");
 const root = createRoot(el);
@@ -80,9 +79,9 @@ installDesktop();
 // the page in its frame (`@ngfxe/ui-kit/frame`): as tall as the window, or as the screen in iOS's home-screen app, where
 // a page as tall as the viewport is left with a band at its foot
 keepFrame();
-// the page as an installable app (its service worker, the browser's install question, its bars' colour), never in the
-// desktop app's window or on the dev server (`./store/install.ts`)
-startInstall(window, { desktop: inDesktop(), dev: import.meta.env.DEV });
+// the page as an installable app (its service worker, the browser's install question, its bars' colour), never in an
+// app of its own (the desktop's, Android's) or on the dev server (`./store/install.ts`)
+startInstall(window, { app: host() !== "browser", dev: import.meta.env.DEV });
 root.render(<Starting />);
 
 // the page's environment and flags, once, before the core starts: fixed for the page's life
@@ -102,7 +101,7 @@ loadEnv()
     });
     const store = createAppStore(core, deps);
     made.store = store;
-    if (!inDesktop()) watchRunning(store);
+    if (host() === "browser") watchRunning(store);
     installTestHooks(store, core, deps.haptics);
     // `?measure` -- a held state run interpreted and translated in this browser (./measure.ts)
     if (measureAsked()) installMeasurePanel(core);
