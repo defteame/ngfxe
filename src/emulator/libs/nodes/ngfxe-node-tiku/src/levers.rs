@@ -80,7 +80,7 @@
 //!   its blocks, each granule of its own RAM saved whole before the run first writes it; off, that run is interpreted.
 //!   [`DSPS_APART_FIRST_BLOCKS_AFTER`] only once that run is still going a number of steps past the window's top. In
 //!   those blocks [`DSPS_APART_READS`] and [`DSPS_APART_RADIO`] make the quiet port accesses the interpreter makes
-//!   there, by the same journal.
+//!   there, by the same journal, and [`DSPS_APART_RECENT`] saves the granules the last run from the same place wrote.
 
 use crate::mcu_xlat::McuXlatMode;
 use crate::node::TikuNode;
@@ -170,6 +170,10 @@ pub const DSPS_APART_FIRST_BLOCKS: &str = "dsps-apart.first-blocks";
 pub const DSPS_APART_READS: &str = "dsps-apart.reads";
 /// [`DSPS_APART_READS`] for the quiet reads and writes of MFI, the coder and the SCU. Off as built.
 pub const DSPS_APART_RADIO: &str = "dsps-apart.radio";
+/// The granules the window's first run last wrote from the same place (its pc and SP) saved as it starts, so its blocks
+/// need not leave for the interpreter at their first write to each; only while such runs keep needing granules nobody
+/// saved ahead. Off as built.
+pub const DSPS_APART_RECENT: &str = "dsps-apart.recent";
 /// With [`DSPS_APART_FIRST_BLOCKS`], the window's first run interpreted to [`FIRST_BLOCKS_AFTER_STEPS`] steps past the
 /// window's top and only then, still going, in the C-DSP's blocks: a short run pays none of a run apart's costs.
 /// `dsps-apart.first-blocks.after.N` takes N steps; 0 (the switch off) is from the window's top.
@@ -267,6 +271,8 @@ pub struct Levers {
     pub apart_reads: bool,
     /// [`DSPS_APART_RADIO`] is on.
     pub apart_radio: bool,
+    /// [`DSPS_APART_RECENT`] is on.
+    pub apart_recent: bool,
     /// [`DSPS_APART_FIRST_BLOCKS_AFTER`]'s steps: the first run in its blocks only once it is still going this many
     /// steps past the window's top; 0 from the top.
     pub apart_blocks_after: u32,
@@ -278,7 +284,7 @@ impl Default for Levers {
     /// Every switch on but the tests' own (`mcu-lead.always-back`, `mcu-lead.bare`, `mcu-lead.mask-check`,
     /// `dsps-apart.always-back`, `dsps-apart.fall-back`, `dsps-apart.idle-reaches`, `dsp-code.own`),
     /// `dsps-apart.first-blocks.after`, and those off until proved: the lead's closed loops and pair writes, the plain
-    /// fetches, and the first run's reads and radio ports. The DSPs stale.
+    /// fetches, and the first run's reads, radio ports and recent granules. The DSPs stale.
     fn default() -> Levers {
         Levers {
             dsp_sample: true,
@@ -313,6 +319,7 @@ impl Default for Levers {
             apart_first_blocks: true,
             apart_reads: false,
             apart_radio: false,
+            apart_recent: false,
             apart_blocks_after: 0,
             code_own: false,
         }
@@ -482,6 +489,10 @@ impl TikuNode {
             }
             DSPS_APART_RADIO => {
                 self.fab.levers.apart_radio = on;
+                true
+            }
+            DSPS_APART_RECENT => {
+                self.fab.levers.apart_recent = on;
                 true
             }
             DSPS_APART_READS => {

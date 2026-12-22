@@ -23,8 +23,9 @@
 //! whole (`Was::Granule`) and hands it to the translator, whose blocks write only granules so saved (their write guards
 //! mind `SAVE` in such a run); every other write is an interpreted bundle's, which saves first. The internal RAM is the
 //! DSP's alone (no other master writes it), so a granule put back is the window's top's in every word, as the word
-//! entries would leave it. With `dsps-apart.reads` and `dsps-apart.radio` its blocks make the quiet port accesses the
-//! interpreter makes there, by the same journal (`Fab::apart_block_io`).
+//! entries would leave it. With `dsps-apart.recent` the granules such a run last wrote from the same place are saved as
+//! it starts ([`History`]), and with `dsps-apart.reads` and `dsps-apart.radio` its blocks make the quiet port accesses
+//! the interpreter makes there, by the same journal (`Fab::apart_block_io`).
 //!
 //! With `mcu-lead.pair-writes`, in a window beside a leading MCU, either DSP's write to its own block runs on
 //! (`crate::quiet_writes`); the first run journals such a word by itself, never as a granule.
@@ -170,6 +171,36 @@ pub(crate) struct Private {
     saved_bits: Vec<u64>,
     /// The saved granules' bytes, 64 each, in their entries' order.
     granule_bytes: Vec<u8>,
+    /// With `dsps-apart.recent`: what the first runs in their blocks wrote, by where they began.
+    history: Vec<History>,
+    /// Whether such runs still need granules nobody saved ahead.
+    demand: RecentSaves,
+}
+
+/// **The granules a first run wrote**, by where it began (its pc and SP): taken from a run with nothing saved ahead, used
+/// for the next [`History::USES`] from there, then taken anew, so a guess never confirms itself.
+#[derive(Clone, Copy, Debug, Default)]
+struct History {
+    /// Where it began ([`TikuNode::run_first`]).
+    key: u64,
+    /// The granules, the first `len` of them.
+    words: [u16; 12],
+    len: u8,
+    /// How many more runs may use it.
+    left: u8,
+}
+
+impl History {
+    /// How many there are, one a slot of the key's hash.
+    const SLOTS: usize = 1 << Self::BITS;
+    const BITS: u32 = 12;
+    /// The runs one sample serves.
+    const USES: u8 = 7;
+
+    /// `key`'s slot (Fibonacci hashing).
+    const fn slot(key: u64) -> usize {
+        (key.wrapping_mul(0x9E37_79B9_7F4A_7C15) >> (64 - Self::BITS)) as usize
+    }
 }
 
 /// A granule's data words.
@@ -239,6 +270,60 @@ impl Fab {
         self.apart_set_counts(self.dsp_index(), counts);
         self.apart.met = Some(m);
         BusFault::Stall
+    }
+
+    /// The store and place behind data word `word` of the running DSP, and its region's span, where the word is the
+    /// DSP's own internal RAM, writable now.
+    fn apart_ram(&self, word: u32) -> Option<(StoreId, u32, (u32, u32))> {
+        let b = words::byte_of(word);
+        if in_sdram(b) || past_reach(word) {
+            return None;
+        }
+        let d = &self.dsps[self.dsp_index()];
+        let i = d.mem_region_peek(b)?;
+        let r = d.views[MEM].region(i)?;
+        let back = r.backing?;
+        if !matches!(d.role(i), Some(Role::Iram)) || !r.writable {
+            return None;
+        }
+        Some((back.store, back.offset.wrapping_add(b - r.base), (r.base, r.size)))
+    }
+
+    /// Before a first run that begins at `key`: saves the granules the last sampled run from there wrote, each checked
+    /// as the DSP's RAM stands now and its bytes taken now. The blocks' write guards mind every other. The slot, where
+    /// the run is to be sampled instead ([`Fab::apart_learn`]), nothing saved.
+    fn apart_prepare(&mut self, key: u64) -> Option<usize> {
+        if self.apart.history.is_empty() {
+            self.apart.history.resize(History::SLOTS, History::default());
+        }
+        let slot = History::slot(key);
+        let h = &mut self.apart.history[slot];
+        if h.key != key || h.left == 0 {
+            return Some(slot);
+        }
+        h.left -= 1;
+        let list = *h;
+        for &g in &list.words[..usize::from(list.len)] {
+            let word = u32::from(g) * GRANULE_WORDS;
+            if let Some((store, off, span)) = self.apart_ram(word) {
+                self.apart_save_granule(store, off, word, span);
+            }
+        }
+        None
+    }
+
+    /// Keeps the granules the first run just ended wrote as `slot`'s sample for `key`.
+    fn apart_learn(&mut self, slot: usize, key: u64) {
+        let p = &mut self.apart;
+        let h = &mut p.history[slot];
+        h.key = key;
+        h.left = History::USES;
+        h.len = 0;
+        for (dst, &src) in h.words.iter_mut().zip(&p.saved) {
+            let Ok(g) = u16::try_from(src) else { break };
+            *dst = g;
+            h.len += 1;
+        }
     }
 
     /// A first run's data write at `word`, before it acts: journaled where it is plain (the DSP's own RAM, writable,
@@ -546,6 +631,8 @@ pub struct DspsApartStats {
     /// The quiet port accesses of MFI, the coder and the SCU private runs' blocks made (`dsps-apart.radio`): reads,
     /// writes.
     pub port_blocks: [u64; 2],
+    /// The granules saved as a first run started (`dsps-apart.recent`).
+    pub prepared: u64,
     /// The timing controller's quiet reads first runs' blocks made (`dsps-apart.reads`).
     pub private_reads: u64,
     /// The same in runs again after a set-back.
@@ -665,10 +752,10 @@ impl DspsApartStats {
             s.no[4],
             s.no[5]
         )];
-        if s.port_blocks != [0, 0] {
+        if s.port_blocks != [0, 0] || s.prepared != 0 {
             out.push(format!(
-                "dsps-apart radio ports in blocks {} read, {} written",
-                s.port_blocks[0], s.port_blocks[1]
+                "dsps-apart radio ports in blocks {} read, {} written; {} granules saved ahead",
+                s.port_blocks[0], s.port_blocks[1], s.prepared
             ));
         }
         if s.private_reads > 0 || s.retry_reads > 0 {
@@ -1097,6 +1184,8 @@ impl TikuNode {
         let after = u64::from(f.levers.apart_blocks_after);
         let mut switch = can.then(|| Time(ticks(f.cx.now.saturating_add(after))));
         let mut private = false;
+        let mut learn = None;
+        let mut prepared = 0;
         let horizon = Time(ticks(last.saturating_add(1)));
         let exit = loop {
             if let Some(at) = switch
@@ -1105,6 +1194,13 @@ impl TikuNode {
                 switch = None;
                 private = true;
                 f.apart.granules = true;
+                if f.levers.apart_recent && f.apart.demand.active() {
+                    let regs = a.agent.core().regs();
+                    let key = u64::from(regs.pc) | (u64::from(regs.sp) << 32) | ((k as u64) << 48);
+                    learn = f.apart_prepare(key).map(|slot| (slot, key));
+                    f.apart_w.stats.prepared += f.apart.saved.len() as u64;
+                    prepared = f.apart.saved.len();
+                }
                 f.apart_w.stats.blocks_runs += 1;
                 if let Some(x) = a.xlat.as_deref_mut() {
                     x.private_run(true);
@@ -1139,6 +1235,12 @@ impl TikuNode {
             if let Some(x) = a.xlat.as_deref_mut() {
                 x.private_run(false);
             }
+            if let Some((slot, key)) = learn {
+                f.apart_learn(slot, key);
+            }
+            if f.levers.apart_recent {
+                f.apart.demand.observe(f.apart.saved.len(), prepared);
+            }
             f.apart.granules = false;
             f.apart_w.stats.granules += f.apart.saved.len() as u64;
         }
@@ -1154,5 +1256,48 @@ impl TikuNode {
             RunExit::Limit => Ended::Done(step),
             _ => Ended::Met(step, None),
         }
+    }
+}
+
+/// Whether one of the last eight first runs in blocks saved a granule itself, one nobody had saved ahead: a run that
+/// wrote only granules saved ahead does not keep the saving going.
+#[derive(Debug, Default)]
+struct RecentSaves(u8);
+impl RecentSaves {
+    fn active(&self) -> bool {
+        self.0 != 0
+    }
+    fn observe(&mut self, total: usize, prepared: usize) {
+        self.0 = (self.0 << 1) | u8::from(total > prepared);
+    }
+}
+#[cfg(test)]
+mod demand_tests {
+    use super::RecentSaves;
+
+    #[test]
+    fn predictions_cannot_keep_a_history_alive() {
+        let mut v = RecentSaves::default();
+        assert!(!v.active());
+        v.observe(1, 0);
+        for _ in 0..8 {
+            assert!(v.active());
+            v.observe(2, 2);
+        }
+        assert!(!v.active(), "preparation fed itself");
+        v.observe(0, 0);
+        assert!(!v.active());
+        v.observe(3, 2);
+        assert!(v.active());
+        for _ in 0..7 {
+            v.observe(0, 0);
+        }
+        v.observe(5, 4);
+        for _ in 0..7 {
+            v.observe(0, 0);
+        }
+        assert!(v.active());
+        v.observe(0, 0);
+        assert!(!v.active());
     }
 }

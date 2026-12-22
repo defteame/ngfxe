@@ -20,7 +20,7 @@ use ngfxe_ip_wd2::{icv, timer};
 use ngfxe_isa_c55x::encode::encode_bits;
 use ngfxe_node_tiku::levers::{
     DSP_BATCH, DSP_CODE_OWN, DSP_XLAT, DSPS_APART, DSPS_APART_BACK, DSPS_APART_FALL_BACK, DSPS_APART_FIRST_BLOCKS,
-    DSPS_APART_RADIO, DSPS_APART_READS, MCU_LEAD, MCU_LEAD_BACK, MCU_LEAD_BARE,
+    DSPS_APART_RADIO, DSPS_APART_READS, DSPS_APART_RECENT, MCU_LEAD, MCU_LEAD_BACK, MCU_LEAD_BARE,
     MCU_LEAD_CLOSED_LOOPS, MCU_LEAD_DIRECT_STEP, MCU_LEAD_DSPS, MCU_LEAD_LAZY_MASK, MCU_LEAD_MASK_CHECK,
     MCU_LEAD_PAIR_WRITES, MCU_LEAD_WAIT_CHECK, MCU_LEAD_WINDOW_WRITES, MCU_LEAD_XLAT, MCU_WAIT, QUIET_WRITES,
 };
@@ -3710,6 +3710,40 @@ fn the_c_dsp_s_run_again_passes_its_bridge_with_the_a_dsp_s_line_waiting() {
     assert!(s.back > 0 && s.bridge > 0, "{s:?}");
 }
 
+/// **The granules saved ahead** (`dsps-apart.recent`): the same as the steps, set back in every window and with the blocks
+/// two steps late too, granules saved ahead in each.
+#[test]
+fn granules_saved_ahead_are_put_back_as_any() {
+    let (c, a) = granules_programs();
+    let ways: &[(&str, &[&str])] = &[
+        ("normal", &[DSPS_APART, DSPS_APART_FIRST_BLOCKS]),
+        ("prepare", &[DSPS_APART, DSPS_APART_FIRST_BLOCKS, DSPS_APART_RECENT]),
+        (
+            "back",
+            &[DSPS_APART, DSPS_APART_FIRST_BLOCKS, DSPS_APART_RECENT, DSPS_APART_BACK],
+        ),
+        (
+            "delayed",
+            &[
+                DSPS_APART,
+                DSPS_APART_FIRST_BLOCKS,
+                DSPS_APART_RECENT,
+                DSPS_APART_BACK,
+                "dsps-apart.first-blocks.after.2",
+            ],
+        ),
+    ];
+    let nodes = ways_same_at(&|| granules_node(&c, &a), ways, &POINTS);
+    assert_eq!(census(&nodes, 0).prepared, 0);
+    for i in 1..=3 {
+        let s = census(&nodes, i);
+        assert!(s.prepared > 0, "case {i}: {s:?}");
+        if i != 1 {
+            assert!(s.back > 0);
+        }
+    }
+}
+
 /// **MFI, the coder and the SCU reached from the first run's blocks** (`dsps-apart.radio`): every section and line the
 /// steps', set back in every window too, and with every switch of the first run's blocks on.
 #[test]
@@ -3752,6 +3786,7 @@ fn the_radio_s_ports_in_the_first_run_s_blocks_take_the_same_journal() {
                 DSPS_APART_RADIO,
                 DSPS_APART_READS,
                 MCU_LEAD_PAIR_WRITES,
+                DSPS_APART_RECENT,
                 DSPS_APART_BACK,
             ],
         ),
