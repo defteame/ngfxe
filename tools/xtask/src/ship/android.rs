@@ -6,14 +6,16 @@
 //! - `android setup [--accept LICENCE]`: the tools of `deploy/android/tools.toml`, fetched and unpacked ([`setup`]).
 //! - `android build [OPTIONS]`: the app's file, built and checked ([`build`]).
 //! - `android check FILE [--debug]`: a file of the app's held to what it may hold ([`check`]).
-//! - `android test`: what of the shell needs no Android, run on this computer ([`mod@test`]).
+//! - `android test`: the shell made, and what of it needs no Android run on this computer ([`mod@test`]).
+//!
+//! The gate runs the last one, and clippy over the library for Android ([`build::lint`]).
 
 pub(crate) mod build;
 pub(crate) mod check;
 mod elf;
 mod manifest;
 pub(crate) mod setup;
-mod test;
+pub(crate) mod test;
 
 use std::path::Path;
 

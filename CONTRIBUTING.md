@@ -29,7 +29,9 @@ On this page:
    itself. On Windows, keep `CARGO_TARGET_DIR` short. The linker fails on long paths.
 2. The gate's tools, at the versions `deploy/tools.toml` pins:
    `cargo install --locked cargo-nextest@0.9.146 cargo-deny@0.20.2 typos-cli@1.50.2 taplo-cli@0.10.0`. Without nextest
-   the gate uses `cargo test`. Any other tool missing, or at another version, is a loud skip, never a pass.
+   the gate uses `cargo test`. Any other tool missing, or at another version, is a loud skip, never a pass. The two
+   Android steps run on a Mac or Linux once `cargo xtask android setup` has fetched Google's tools (about 4 GB).
+   Anywhere else they are skipped and say why; that never fails the gate.
 3. Node 22.18 or later with npm. `cargo xtask npm ci` installs the web packages (no package runs a script).
 4. The hooks: `cargo xtask hooks`. Never bypass them (`--no-verify`).
    - Before a commit, they run the guard, the citation, SPDX and size checks, Prettier over the staged web files and

@@ -10,7 +10,7 @@ in no release yet.
 |---|---|
 | `src/` | the library `libngfxe_android.so`: the process's one core (`Program`), the one place for a picture on its way to the page (`Pictures`), the Java class's methods (`java`). All but the last run and are tested on any computer |
 | `java/com/ngfxe/` | the shell: the process (`NgfxeApp`), the window (`MainActivity`), the web view with the page's files (`PageHost`), which address is whose (`Addresses`), the registry's files for the page's own core (`Registry`), the page's port to the core (`Bridge`), the library's methods (`Core`), the sounds as files (`Sounds`) |
-| `tests/java/` | the tests of `Addresses` and `Registry`, which need nothing of Android's: `cargo xtask android test` |
+| `tests/` | the library's own, with a core and no phone, and that `Core` and `java` name the same methods; in `tests/java/` those of `Addresses` and `Registry`, which need nothing of Android's (`cargo xtask android test`) |
 | `AndroidManifest.xml`, `res/` | what the app asks of Android; its colours and icon |
 
 - The core belongs to the process. A page or a window that Android ends takes no phone with it: the next page's core
@@ -27,5 +27,8 @@ in no release yet.
 and checks it. There is no Gradle and no Kotlin. `--debug` makes a file a computer may look into over the cable; it also
 takes extras of its start: `web` (the page's own core), `silent`, `image` (a flash image listed at the start, a path
 the app may read), `hz` (the screen's rate) and `env` (the core's variables, `NAME=value`, with commas between them).
+
+The gate compiles the library and the shell for Android where the tools are (`android-library`, `android-shell`), and
+says so where they are not.
 
 Design: [the Android app](../../../../docs/architecture/apps.md#the-android-app).

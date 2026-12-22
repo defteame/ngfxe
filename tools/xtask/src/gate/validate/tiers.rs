@@ -1273,6 +1273,8 @@ fmt fast
 clippy fast
 clippy-wasm32 fast
 clippy-alone fast
+android-library fast
+android-shell fast
 tests fast
 tests-test-host fast
 rustdoc fast

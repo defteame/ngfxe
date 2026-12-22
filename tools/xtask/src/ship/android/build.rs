@@ -233,18 +233,47 @@ fn read(p: &Path) -> Result<Vec<u8>> {
     std::fs::read(p).with_context(|| format!("cannot read {}", p.display()))
 }
 
+/// cargo for Android itself: the NDK's compiler for what is not Rust, and its linker.
+fn cargo_for_android(tools: &Tools) -> Command {
+    let clang = tools.ndk.join(format!("{TARGET}{MIN}-clang"));
+    let mut c = crate::util::process::cargo();
+    c.env("CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER", &clang)
+        .env("CC_aarch64_linux_android", &clang)
+        .env("AR_aarch64_linux_android", tools.ndk.join("llvm-ar"));
+    c
+}
+
+/// clippy over the library and the crates in it as Android has them: no build for another system compiles what they
+/// hold for it alone.
+pub(crate) fn lint(root: &Path) -> Result<Command> {
+    let mut c = cargo_for_android(&Tools::here(root)?);
+    c.current_dir(root)
+        .args(["clippy", "--locked", "-p", "ngfxe-android", "--lib", "--target", TARGET])
+        .args(["--", "-D", "warnings"]);
+    Ok(c)
+}
+
+/// The app's file but for its library and its page, made in `work`: the resources and the shell's classes. What is
+/// wrong with its manifest.
+pub(super) fn shell(root: &Path, work: &Path) -> Result<Vec<String>> {
+    let (ask, tools) = (Ask::read(root, &[])?, Tools::here(root)?);
+    let made = resources(root, &ask, ask.code()?, &tools, work)?;
+    classes(root, &tools, work)?;
+    let (_, manifest) = made
+        .iter()
+        .find(|(name, _)| name == "AndroidManifest.xml")
+        .context("aapt2's file has no manifest")?;
+    super::check::manifest(root, manifest, ask.debug)
+}
+
 /// The library, built for others: its path, its symbols still in it. It is made as the app's library and nothing else:
 /// as the package has it, for the tests a Rust library as well, Cargo leaves the link-time optimisation out.
 fn library(root: &Path, tools: &Tools, target: &Path) -> Result<PathBuf> {
-    let mut c = crate::util::process::cargo();
+    let mut c = cargo_for_android(tools);
     c.current_dir(root)
         .args(["rustc", "--locked", "-p", "ngfxe-android"])
         .args(["--lib", "--crate-type", "cdylib"])
         .args(["--profile", "android", "--target", TARGET]);
-    let clang = tools.ndk.join(format!("{TARGET}{MIN}-clang"));
-    c.env("CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER", &clang)
-        .env("CC_aarch64_linux_android", &clang)
-        .env("AR_aarch64_linux_android", tools.ndk.join("llvm-ar"));
     let home = super::setup::home(root)?;
     crate::checks::host_paths::remap_android(&mut c, root, &home, "CFLAGS_aarch64_linux_android");
     let st = c.status().context("cannot run cargo")?;

@@ -149,6 +149,22 @@ pub(crate) fn unpacked(root: &Path, name: &str) -> Result<PathBuf> {
     Ok(dir)
 }
 
+/// Whether tools are pinned for this kind of machine at all ([`Tool::here`]).
+pub(crate) const PINNED_HERE: bool = cfg!(any(
+    all(target_os = "linux", target_arch = "x86_64"),
+    all(target_os = "macos", target_arch = "aarch64")
+));
+
+/// What of the command below is not here yet: a tool as [`FILE`] pins it now, or the Rust target.
+pub(crate) fn missing(root: &Path) -> Result<Option<String>> {
+    for name in pins(root)?.tools.keys() {
+        if let Err(not) = unpacked(root, name) {
+            return Ok(Some(format!("{not:#}")));
+        }
+    }
+    Ok((!has_rust_target(root)?).then(|| format!("no Rust target {TARGET}: run `cargo xtask android setup`")))
+}
+
 /// `cargo xtask android setup [--accept LICENCE]`.
 ///
 /// # Errors
@@ -251,23 +267,28 @@ fn take(home: &Path, dir: &Path, tool: &Tool, file: &Pinned) -> Result<()> {
     Ok(())
 }
 
+fn rustup(root: &Path, args: &[&str]) -> Result<std::process::Output> {
+    clean("rustup")
+        .args(args)
+        .current_dir(root)
+        .output()
+        .context("cannot run rustup")
+}
+
+/// Whether the repository's toolchain has the Rust target.
+fn has_rust_target(root: &Path) -> Result<bool> {
+    let there = rustup(root, &["target", "list", "--installed"])?;
+    Ok(String::from_utf8_lossy(&there.stdout)
+        .lines()
+        .any(|l| l.trim() == TARGET))
+}
+
 /// The Rust target added to the repository's toolchain where it is not there.
 fn rust_target(root: &Path) -> Result<()> {
-    let rustup = |args: &[&str]| {
-        clean("rustup")
-            .args(args)
-            .current_dir(root)
-            .output()
-            .context("cannot run rustup")
-    };
-    let there = rustup(&["target", "list", "--installed"])?;
-    if String::from_utf8_lossy(&there.stdout)
-        .lines()
-        .any(|l| l.trim() == TARGET)
-    {
+    if has_rust_target(root)? {
         return Ok(());
     }
-    let out = rustup(&["target", "add", TARGET])?;
+    let out = rustup(root, &["target", "add", TARGET])?;
     if !out.status.success() {
         bail!("rustup target add {TARGET}: {}", merged(&out));
     }

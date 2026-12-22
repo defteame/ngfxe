@@ -37,6 +37,7 @@
 //! runs it ([`covers`]).
 
 mod ab;
+mod android;
 mod clock;
 mod desktop;
 mod features;

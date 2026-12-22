@@ -73,7 +73,7 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
 /// A file that does not read.
 pub(crate) fn file(root: &Path, apk: &Path, debug: bool) -> Result<bool> {
     let want = Want {
-        manifest: std::fs::read_to_string(root.join(MANIFEST)).with_context(|| format!("cannot read {MANIFEST}"))?,
+        manifest: expected(root)?,
         sounds: crate::checks::sounds::shipped(root)?,
         images: images(root)?,
         words: Words::of_this_machine(root),
@@ -87,6 +87,16 @@ pub(crate) fn file(root: &Path, apk: &Path, debug: bool) -> Result<bool> {
     r.note(format!("{}: {} B", apk.display(), bytes.len()));
     let paths = crate::checks::host_paths::check("android check", root, &[apk.to_path_buf()])?;
     Ok(r.print() && paths)
+}
+
+/// [`MANIFEST`].
+fn expected(root: &Path) -> Result<String> {
+    std::fs::read_to_string(root.join(MANIFEST)).with_context(|| format!("cannot read {MANIFEST}"))
+}
+
+/// What is wrong with the manifest `bytes`, as the app's file holds it.
+pub(super) fn manifest(root: &Path, bytes: &[u8], debug: bool) -> Result<Vec<String>> {
+    Ok(settings(&manifest::text(bytes)?, &expected(root)?, debug))
 }
 
 /// The SHA-256 of every flash image the support tables name.
@@ -147,7 +157,7 @@ fn findings(apk: &[u8], want: &Want) -> Result<Vec<String>> {
             out.extend(library(&bytes));
         }
         if name == "AndroidManifest.xml" {
-            out.extend(settings(&manifest::text(&bytes)?, want));
+            out.extend(settings(&manifest::text(&bytes)?, &want.manifest, want.debug));
         }
         if name.strip_prefix(PAGE) == Some("index.html") {
             named = names_beside(&String::from_utf8_lossy(&bytes));
@@ -211,8 +221,8 @@ fn library(so: &[u8]) -> Vec<String> {
     out
 }
 
-/// What is wrong with the manifest `got`: each line that differs from the one expected.
-fn settings(got: &str, want: &Want) -> Vec<String> {
+/// What is wrong with the manifest `got`: each line that differs from the `expected` one's.
+fn settings(got: &str, expected: &str, debug: bool) -> Vec<String> {
     let of = |name: &str| {
         got.lines()
             .take_while(|l| !l.starts_with("  "))
@@ -231,8 +241,7 @@ fn settings(got: &str, want: &Want) -> Vec<String> {
             "the version code {code} does not follow from the version {version}"
         ));
     }
-    let mut lines: Vec<String> = want
-        .manifest
+    let mut lines: Vec<String> = expected
         .lines()
         .filter(|l| !l.starts_with('#'))
         .map(|l| {
@@ -241,7 +250,7 @@ fn settings(got: &str, want: &Want) -> Vec<String> {
                 .replace("{version}", version)
         })
         .collect();
-    if want.debug {
+    if debug {
         let at = lines.iter().position(|l| l == "  application").map_or(0, |i| i + 1);
         lines.insert(at, String::from("   debuggable=true"));
     }

@@ -1313,7 +1313,10 @@ pub(crate) static COMMANDS: &[Command] = &[
                 Ship,
                 "android test",
                 Column,
-                &["what of the app's shell needs no Android (its addresses, the registry's files), on this machine"],
+                &[
+                    "the app's shell without an Android: its resources, its manifest and its classes made, and the",
+                    "tests of what needs nothing of Android's (its addresses, the registry's files) run",
+                ],
             ),
         ],
     ),

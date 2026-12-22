@@ -30,7 +30,8 @@ pub(super) enum Outcome {
     /// Turned off by its switch (the operator's: `NGFXE_PARITY_AB=0`): skipped, whatever the profile.
     Off(String),
     /// Not due on this tree: one of the apps' end-to-end suites where the change touches nothing they test
-    /// (`gui-path`): skipped with why, whatever the profile.
+    /// (`gui-path`), or the Android app's steps on a machine without its tools: skipped with why, whatever the
+    /// profile.
     NotDue(String),
 }
 

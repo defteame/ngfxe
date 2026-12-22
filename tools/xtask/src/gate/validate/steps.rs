@@ -18,6 +18,7 @@ use std::path::Path;
 use anyhow::Result;
 
 use super::ab::ab_gate;
+use super::android::{android_library_step, android_shell_step};
 use super::desktop::{DESKTOP_APP, DESKTOP_STUDIO, TierProgram};
 use super::runner::{Outcome, chip_names_step, family_scenario_step, fmt_step, midlets_step, scenario_step};
 use super::tiers::{
@@ -274,6 +275,19 @@ pub(super) static STEPS: &[Row] = &[
         "clippy alone: the crates whose clippy allows hang on a feature ([clippy].alone)",
         In::Fast,
         Run::Step(clippy_alone_step),
+    ),
+    // what a build for Android alone compiles, linted, and the app's shell in Java: no other row sees either
+    Row::new(
+        "android-library",
+        "android: clippy on the app's library for Android itself (-D warnings)",
+        In::Fast,
+        Run::Step(android_library_step),
+    ),
+    Row::new(
+        "android-shell",
+        "android: the app's manifest, resources and shell in Java, and the shell's tests",
+        In::Fast,
+        Run::Step(android_shell_step),
     ),
     // every test but the firmware tests (the default tier's)
     Row::new("tests", "tests (unit and device, no firmware trial)", In::Fast, Run::Step(tests_step)),
