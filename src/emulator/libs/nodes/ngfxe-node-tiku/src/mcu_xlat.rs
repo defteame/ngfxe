@@ -484,12 +484,19 @@ impl TikuNode {
     /// As [`TikuNode::set_mcu_xlat`]'s.
     pub fn set_mcu_xlat_with(&mut self, mode: McuXlatMode, setup: McuXlatSetup) -> Result<(), String> {
         self.mcu_xlat = None;
+        self.xlat_refused = None;
         let f = &mut *self.fab;
         f.code.off(&mut f.stores);
         if mode == McuXlatMode::Off {
             return Ok(());
         }
-        let exec = mcu_executor(self.spawn.as_ref().filter(|_| !setup.here), &setup)?;
+        let exec = match mcu_executor(self.spawn.as_ref().filter(|_| !setup.here), &setup) {
+            Ok(e) => e,
+            Err(why) => {
+                self.xlat_refused = Some(why.clone());
+                return Err(why);
+            }
+        };
         let x = McuXlat::new(f, exec, mode, &setup)?;
         f.code.on(&mut f.stores, x.owner);
         self.mcu_xlat = Some(Box::new(x));

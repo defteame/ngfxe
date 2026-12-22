@@ -727,6 +727,7 @@ impl UppNode {
         let spawn = self.spawn.clone();
         let spawn = if setup.here { None } else { spawn.as_ref() };
         self.mcu_xlat = None;
+        self.xlat_refused = None;
         self.fab.xlat_ilog = None;
         // a check that was pending goes with it
         self.mcu_wait.set_blind(false);
@@ -740,7 +741,14 @@ impl UppNode {
                 "not every write into the MCU's code reaches its code pages here (HLE mode)",
             ));
         }
-        let exec = mcu_executor(spawn, &setup)?;
+        let exec = match mcu_executor(spawn, &setup) {
+            Ok(e) => e,
+            Err(why) => {
+                self.cpu.set_code_pages(false);
+                self.xlat_refused = Some(why.clone());
+                return Err(why);
+            }
+        };
         let mut x = McuXlat::new(&mut self.fab, exec, mode, &setup)?;
         // made away: on the executor's threads natively, on the browser's second worker
         x.away = spawn.is_some() || ngfxe_xlat::exec::Executor::caps(&x.dispatcher.exec).makes_away;

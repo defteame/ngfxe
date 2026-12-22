@@ -412,8 +412,13 @@ impl TikuNode {
     fn own_dsp_xlat(&mut self, k: usize) -> bool {
         let places = Places::default();
         self.dsp_places[k & 1] = Arc::clone(&places);
-        dsp_executor(self.spawn.as_ref(), self.fab.levers.xlat_stands.dsps)
-            .is_ok_and(|exec| self.use_dsp_executor(k, Counted::new(exec, places), DSP_HOT))
+        match dsp_executor(self.spawn.as_ref(), self.fab.levers.xlat_stands.dsps) {
+            Ok(exec) => self.use_dsp_executor(k, Counted::new(exec, places), DSP_HOT),
+            Err(why) => {
+                self.xlat_refused = Some(why);
+                false
+            }
+        }
     }
 
     /// The places DSP `k`'s translator has taken ([`Counted`]).

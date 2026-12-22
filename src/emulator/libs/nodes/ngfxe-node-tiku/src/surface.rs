@@ -579,6 +579,14 @@ const MCU_XLAT: InspectorInfo = InspectorInfo {
     about: "MCU translator: runs, instructions, blocks made, lockstep checks",
 };
 
+/// Why the host refused a translator.
+const XLAT_REFUSED: InspectorInfo = InspectorInfo {
+    at: MCU_AT,
+    name: names::XLAT_REFUSED,
+    kind: InspectorKind::Report,
+    about: "why this system refused a translator: that code is interpreted",
+};
+
 /// The DSPs' places among the inspectors, C-DSP first.
 const DSP_AT: [&str; 2] = ["tiku.cdsp", "tiku.adsp"];
 
@@ -619,11 +627,15 @@ impl Inspect for TikuNode {
         if self.two_cores_stats().outs != 0 {
             out.push(SECOND_CORE);
         }
+        if self.xlat_refused.is_some() {
+            out.push(XLAT_REFUSED);
+        }
     }
 
     fn inspect(&self, at: &str, name: &str) -> Option<Inspection> {
         match (at, name) {
             (MCU_AT, names::MCU_XLAT_REPORT) => self.mcu_xlat_report().map(Inspection::Text),
+            (MCU_AT, names::XLAT_REFUSED) => self.xlat_refused.clone().map(Inspection::Text),
             (at, names::XLAT_REPORT) => DSP_AT
                 .iter()
                 .position(|d| *d == at)

@@ -378,6 +378,8 @@ pub struct UppNode {
     pub(crate) mcu_lead: Box<crate::mcu_lead::McuLead>,
     /// The MCU's translator (`crate::mcu_xlat`), when on. Not state.
     pub(crate) mcu_xlat: Option<Box<crate::mcu_xlat::McuXlat>>,
+    /// Why the host refused a translator last asked for, so that code is interpreted. Not state.
+    pub(crate) xlat_refused: Option<String>,
     /// The host's thread starter for the translators' compilers (the builder's `Accel`), kept to switch the MCU's
     /// translator on later.
     #[cfg(mcu_xlat)]

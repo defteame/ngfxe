@@ -220,6 +220,11 @@ pub struct PhoneStatus {
     /// it has one, and in a browser, which has its own say.
     #[serde(default)]
     pub no_sound: String,
+    /// Why the system the core runs on refused the code translator, so the phone's code is interpreted and may be slow;
+    /// left out where the translator runs, or none was asked for.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub xlat_refused: Option<String>,
     /// The PC tools' links: what each is doing.
     #[serde(default)]
     pub links: crate::links::LinksView,

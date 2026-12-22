@@ -209,6 +209,7 @@ impl UppNode {
             mcu_lead_on: true,
             mcu_lead: Box::default(),
             mcu_xlat: None,
+            xlat_refused: None,
             #[cfg(mcu_xlat)]
             spawn: accel.spawn.clone(),
         };

@@ -47,6 +47,12 @@ pub(crate) fn mcu_xlat_set(s: &Session) -> bool {
     s.inspectors().iter().any(|i| i.info.name == names::MCU_XLAT_REPORT)
 }
 
+/// Why the host refused the running phone a translator, when it did.
+#[must_use]
+pub(crate) fn xlat_refused(s: &Session) -> Option<String> {
+    text_of(s, names::XLAT_REFUSED)
+}
+
 /// The text of the first inspector named `name`, when one is set.
 fn text_of(s: &Session, name: &str) -> Option<String> {
     s.inspect_first(name, |i| match i {

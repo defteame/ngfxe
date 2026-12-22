@@ -887,6 +887,14 @@ const MCU_XLAT: InspectorInfo = InspectorInfo {
     about: "MCU translator: runs, steps, blocks made, lockstep checks",
 };
 
+/// Why the host refused a translator.
+const XLAT_REFUSED: InspectorInfo = InspectorInfo {
+    at: MCU_AT,
+    name: names::XLAT_REFUSED,
+    kind: InspectorKind::Report,
+    about: "why this system refused a translator: that code is interpreted",
+};
+
 impl Inspect for UppNode {
     fn inspectors(&self, out: &mut Vec<InspectorInfo>) {
         // the mixer's, always; the compass's where the board fits one
@@ -904,6 +912,9 @@ impl Inspect for UppNode {
         // the MCU's translator's, while one is set
         if self.mcu_xlat.is_some() {
             out.push(MCU_XLAT);
+        }
+        if self.xlat_refused.is_some() {
+            out.push(XLAT_REFUSED);
         }
     }
 
@@ -928,6 +939,7 @@ impl Inspect for UppNode {
             (at, names::XLAT_REPORT) if at == self.dsp_agent => self.dsp_xlat_report().map(Inspection::Text),
             (at, names::XLAT_PROFILE) if at == self.dsp_agent => self.dsp_xlat_profile().map(Inspection::Bytes),
             (MCU_AT, names::MCU_XLAT_REPORT) => self.mcu_xlat_report().map(Inspection::Text),
+            (MCU_AT, names::XLAT_REFUSED) => self.xlat_refused.clone().map(Inspection::Text),
             _ => None,
         }
     }

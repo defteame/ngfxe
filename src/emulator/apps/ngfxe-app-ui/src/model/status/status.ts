@@ -138,6 +138,8 @@ export function statusRows(
   } else {
     rows.push({ label: speed, value: s.fast ? SPEED.unlimited : SPEED.realtime, tone: "text" });
   }
+  // the code translator refused by this system: why the phone is slow
+  if (s.xlat_refused) rows.push({ label: "Translator", value: `Off: ${s.xlat_refused}`, tone: "warn" });
   rows.push({ label: "Machine time", value: clockText(s.guest_ms), tone: "text" });
   if (secondCore) {
     const ms = s.second_core_ms;

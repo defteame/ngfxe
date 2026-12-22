@@ -167,6 +167,8 @@ pub struct TikuNode {
     pub(crate) mcu_on_pll: bool,
     /// The MCU's translator, where it is on ([`crate::mcu_xlat`]). Not state.
     pub(crate) mcu_xlat: Option<Box<crate::mcu_xlat::McuXlat>>,
+    /// Why the host refused a translator last asked for, so that code is interpreted. Not state.
+    pub(crate) xlat_refused: Option<String>,
     /// The MCU's lead over an awake DSP ([`crate::mcu_lead`]). Not state.
     pub(crate) mcu_lead: Box<crate::mcu_lead::McuLead>,
     /// The MCU's waiting loops ([`crate::mcu_wait`]). Not state.
@@ -198,6 +200,7 @@ impl TikuNode {
             on: true,
             mcu_on_pll: false,
             mcu_xlat: None,
+            xlat_refused: None,
             mcu_lead: Box::default(),
             mcu_wait: Box::default(),
             #[cfg(dsp_xlat)]

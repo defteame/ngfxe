@@ -323,6 +323,35 @@ fn both_translators_have_a_few_blocks_made_at_a_time_or_all() {
     }
 }
 
+/// A translator its executor cannot be made for: the node interprets, says why at the MCU's slot, and says it no more
+/// once one is set.
+#[cfg(all(feature = "xlat-native", not(target_arch = "wasm32")))]
+#[test]
+fn a_refused_translator_is_said_until_one_is_set() {
+    use ngfxe_emu_core::inspect::names;
+    use ngfxe_emu_core::{Inspect, Inspection};
+    use ngfxe_node_upp::mcu_xlat::{McuXlatMode, McuXlatSetup};
+    use ngfxe_node_upp::surface::MCU_AT;
+    let mut n = running_mcu(&facts(BOARD), None);
+    let said = |n: &UppNode| match n.inspect(MCU_AT, names::XLAT_REFUSED) {
+        Some(Inspection::Text(t)) => Some(t),
+        _ => None,
+    };
+    assert_eq!(said(&n), None, "the translator runs here");
+    let none_such = McuXlatSetup {
+        cranelift: (Some("none such"), None),
+        ..McuXlatSetup::default()
+    };
+    let why = n.set_mcu_xlat_with(McuXlatMode::On, none_such).unwrap_err();
+    assert_eq!(n.mcu_xlat_mode(), McuXlatMode::Off);
+    assert_eq!(said(&n), Some(why));
+    let mut listed = Vec::new();
+    n.inspectors(&mut listed);
+    assert!(listed.iter().any(|i| i.at == MCU_AT && i.name == names::XLAT_REFUSED));
+    n.set_mcu_xlat(McuXlatMode::On).unwrap();
+    assert_eq!(said(&n), None);
+}
+
 /// The MCU's translator takes a board with a small NOR as it takes the others: the 3100's 8 MiB NOR with the RAMs made an
 /// arena of 16 MiB, which the translator, whose span is 32 MiB, refused; its arena spans the translator's span now.
 #[cfg(all(feature = "xlat-native", not(target_arch = "wasm32")))]

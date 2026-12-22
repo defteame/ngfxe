@@ -82,6 +82,12 @@ describe("the status card", () => {
     // a failed phone has none: the last one measured would look as if it ran on
     expect(statusRows({ ...s, speed_pct: 73 }, null, false, false, true)[8]).toMatchObject({ value: "—", tone: "dim" });
     expect(statusRows({ ...s, paused: true })[8]?.value).toBe("Paused");
+    // this system refused the code translator: said under the speed it explains
+    expect(statusRows({ ...s, xlat_refused: "this system refused the translator its code" })[9]).toEqual({
+      label: "Translator",
+      value: "Off: this system refused the translator its code",
+      tone: "warn",
+    });
     expect(statusRows({ ...s, battery_cell: true, battery_permille: 805, charger: true })[5]?.value).toBe(
       "80.5 %, charger in",
     );

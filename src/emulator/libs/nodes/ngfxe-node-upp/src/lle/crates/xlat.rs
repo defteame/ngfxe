@@ -161,9 +161,12 @@ impl crate::UppNode {
             Some(s) => ngfxe_xlat_native::Native::background(opts, None, &|job| s.spawn(job)),
             None => ngfxe_xlat_native::Native::new(opts),
         };
-        // a host with no Cranelift backend runs the interpreter alone
-        if let Ok(e) = exec {
-            let _ = self.use_dsp_executor(e);
+        // a host with no Cranelift backend, or one that refuses the code, runs the interpreter alone
+        match exec {
+            Ok(e) => {
+                let _ = self.use_dsp_executor(e);
+            }
+            Err(why) => self.xlat_refused = Some(why),
         }
     }
 }

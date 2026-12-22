@@ -445,6 +445,8 @@ pub struct Phone<E: Opens> {
     finishing: Option<keep::Finishing>,
     /// Why the host has no sound output now, empty while it has one ([`Phone::sound_unheard`]).
     no_sound: String,
+    /// Why this system refused the code translator, when it did: the log's line as the phone opens, the status's row.
+    xlat_refused: Option<String>,
 }
 
 /// A phone this young is still starting, microseconds of its own time.
@@ -732,6 +734,7 @@ impl<E: Opens> Phone<E> {
             files: None,
             finishing: None,
             no_sound: String::new(),
+            xlat_refused: crate::xlat::xlat_refused(&s),
             s,
         };
         p.s.keep_live_inputs(p.live.media_kept());
@@ -748,6 +751,7 @@ impl<E: Opens> Phone<E> {
         p.anchor(h);
         p.drain(h);
         p.say_dsp(h);
+        p.say_refused(h);
         p.say_kept(h, &kept_names, &offered);
         p.moment_said(h);
         p.publish_frame(h, Show::Always);
@@ -783,6 +787,14 @@ impl<E: Opens> Phone<E> {
             ));
         }
         self.log(h, vec![line]);
+    }
+
+    /// Logs why this system refused the code translator, when it did.
+    fn say_refused<H: Host>(&mut self, h: &mut H) {
+        if let Some(why) = &self.xlat_refused {
+            let line = format!("xlat      off, the phone's code is interpreted: {why}");
+            self.log(h, vec![line]);
+        }
     }
 
     /// The DSP the session runs.
@@ -2005,6 +2017,7 @@ impl<E: Opens> Phone<E> {
         st.links = self.links_view();
         // the live sources while the phone has them: the page's indicator
         self.live.say(&mut st);
+        st.xlat_refused.clone_from(&self.xlat_refused);
         // the state not kept, while it is not: the bar's mark
         self.kept.why_not_kept().clone_into(&mut st.not_kept);
         st.files_gone = self.kept.files_gone();

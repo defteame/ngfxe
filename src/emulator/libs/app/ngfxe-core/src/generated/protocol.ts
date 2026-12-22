@@ -6002,6 +6002,11 @@ card_not_kept: boolean,
  */
 no_sound: string,
 /**
+ * Why the system the core runs on refused the code translator, so the phone's code is interpreted and may be slow;
+ * left out where the translator runs, or none was asked for.
+ */
+xlat_refused?: string,
+/**
  * The PC tools' links: what each is doing.
  */
 links: LinksView,
