@@ -39,6 +39,7 @@ use records::{K_BLOCK, K_COLD, K_DIRECT, K_EMPTY, K_FAILED, K_MAKING, Looker, R_
 
 mod blocks;
 mod census;
+mod close;
 mod entry;
 mod exits;
 mod links;
@@ -132,6 +133,8 @@ pub struct DispatchOptions {
     /// An exit whose link names a resume point closed since (`cache::Cache::close_resume`) looks its successor up
     /// again.
     pub relink_closed: bool,
+    /// A block about to be dropped as useless is first tried with every pass counted (`close`).
+    pub close_trial: bool,
 }
 
 /// What an offer's checks made (`Dispatcher::offer`): the state's key, and whether every key at the pc is hot
@@ -192,6 +195,7 @@ impl Default for DispatchOptions {
             warm_ahead: 32,
             min_start: 8,
             relink_closed: true,
+            close_trial: false,
         }
     }
 }
@@ -203,6 +207,10 @@ pub struct Stats {
     pub entries: u64,
     /// Entries at a resume point.
     pub resumed: u64,
+    /// Useless blocks' trials begun ([`DispatchOptions::close_trial`]).
+    pub trials: u64,
+    /// Those they passed.
+    pub trials_kept: u64,
     /// Entries through a link.
     pub linked: u64,
     /// Entries through links the blocks' code followed (among [`Stats::linked`]).

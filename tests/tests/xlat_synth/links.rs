@@ -2,8 +2,9 @@
 
 //! **The links in the blocks' code and the lookups' memo**, on small loops of short blocks run in lockstep against
 //! the interpreter on the desktop executor: a block dropped as useless takes with it only the links into its own
-//! entries; an exit's lookup that found nothing is made again once a block is placed at its pc, and not for a block
-//! placed elsewhere; a move of the code epoch drops every link and every memo.
+//! entries, and one tried first with every pass counted stays where its links ran it well; an exit's lookup that found
+//! nothing is made again once a block is placed at its pc, and not for a block placed elsewhere; a move of the code
+//! epoch drops every link and every memo.
 
 use super::*;
 
@@ -123,12 +124,14 @@ fn native() -> Native<C55x> {
     .unwrap()
 }
 
-/// A dispatcher over `exec` for blocks of at most two bundles, the slow word marked.
-fn short_blocks<E: Executor<C55x>>(exec: E, away: bool) -> Dispatcher<E> {
+/// A dispatcher over `exec` for blocks of at most two bundles, a useless one tried first with `close_trial`, the slow
+/// word marked.
+fn short_blocks_tried<E: Executor<C55x>>(exec: E, away: bool, close_trial: bool) -> Dispatcher<E> {
     let mut xl = Dispatcher::new(
         exec,
         DispatchOptions {
             away,
+            close_trial,
             front: FrontOptions {
                 max_bundles: 2,
                 ..FrontOptions::default()
@@ -138,6 +141,11 @@ fn short_blocks<E: Executor<C55x>>(exec: E, away: bool) -> Dispatcher<E> {
     );
     xl.mark_slow(u32::from(SLOW_WORD), u32::from(SLOW_WORD) + 1);
     xl
+}
+
+/// [`short_blocks_tried`], a useless block dropped untried.
+fn short_blocks<E: Executor<C55x>>(exec: E, away: bool) -> Dispatcher<E> {
+    short_blocks_tried(exec, away, false)
 }
 
 /// **A useless block's drop unsets exactly the links into its own entries**: `X` is dropped once its runs left at
@@ -188,6 +196,76 @@ fn a_useless_blocks_drop_unsets_only_the_links_into_it() {
         xl.stats.hops
     );
     assert_eq!(xl.frame.head.link_gen, 1);
+}
+
+/// [`useless_case`] with `X`'s load going on by two words a pass, `*(AR1 + T0)`, over data of which [`now_and_then`] marks
+/// some slow. Returns the cores and buses and the pcs of `A` and `X`.
+fn passing_case() -> (Cores, [u32; 2]) {
+    let mut p = Vec::new();
+    add(&mut p, 1);
+    add(&mut p, 1);
+    let l1 = p.len();
+    ins(&mut p, LOAD, &[(b'M', 0x27), (b'r', 0), (b'd', 1), (b't', 0)]);
+    add(&mut p, 2);
+    add(&mut p, 3);
+    add(&mut p, 3);
+    back(&mut p);
+    let (mut a, mut b, ba, bb) = case_of(&p);
+    for c in [&mut a, &mut b] {
+        c.regs_mut().ar[1] = SLOW_WORD;
+        c.regs_mut().t[0] = 2;
+    }
+    ((a, b, ba, bb), [pc(0), pc(l1)])
+}
+
+/// The dispatcher of [`passing_case`], a useless block tried first or not: `X` leaves at its first bundle in 16 passes of
+/// every 128 (a granule of its data slow), fewer than half of the passes a trial counts.
+fn now_and_then(close_trial: bool) -> Dispatcher<Native<C55x>> {
+    let mut xl = short_blocks_tried(native(), false, close_trial);
+    for k in 1..80 {
+        let lo = u32::from(SLOW_WORD) + 0x100 * k;
+        xl.mark_slow(lo, lo + 32);
+    }
+    xl
+}
+
+/// **A block its links run well passes its trial** (`DispatchOptions::close_trial`): most passes of `X` come through
+/// `A`'s link in the code, which the dispatcher does not count, so without the trial `X` is dropped in the first slow
+/// words it meets. With it the link is taken out, `X`'s next 128 passes are counted, and it stays, linked again.
+#[test]
+fn a_block_the_links_run_well_passes_its_trial() {
+    let mut ran = [0; 2];
+    for (trial, ran) in [false, true].into_iter().zip(&mut ran) {
+        let ((mut a, mut b, mut ba, mut bb), [pa, px]) = passing_case();
+        let mut xl = now_and_then(trial);
+        *ran = lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut xl, 60_000).unwrap();
+        let s = &xl.stats;
+        if trial {
+            assert_eq!(xl.cache.dropped_useless, 0, "{s:?}");
+            assert!(s.trials >= 1 && s.trials_kept == s.trials, "{s:?}");
+            let (ra, rx) = (variant_at(&xl, pa).unwrap(), variant_at(&xl, px).unwrap());
+            assert_eq!(code_links(&xl, ra), vec![(rx, 0)], "A -> X set again");
+        } else {
+            assert_eq!(xl.cache.dropped_useless, 1, "{s:?}");
+            assert_eq!(s.trials, 0);
+        }
+    }
+    assert!(
+        ran[1] > ran[0] + 5_000,
+        "bundles in blocks without the trial and with it: {ran:?}"
+    );
+}
+
+/// **A block that always leaves fails its trial**: [`useless_case`]'s `X` is tried once and dropped, every bundle as the
+/// interpreter's.
+#[test]
+fn a_block_that_always_leaves_fails_its_trial() {
+    let ((mut a, mut b, mut ba, mut bb), [_, px, ..]) = useless_case();
+    let mut xl = short_blocks_tried(native(), false, true);
+    lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut xl, 3_000).unwrap();
+    assert_eq!((xl.stats.trials, xl.stats.trials_kept), (1, 0), "{:?}", xl.stats);
+    assert_eq!(xl.cache.dropped_useless, 1);
+    assert!(variant_at(&xl, px).is_none(), "X gone");
 }
 
 /// **A move of the code epoch drops every link and every memo**: on [`useless_case`] once `X` is gone, `A`'s exit to

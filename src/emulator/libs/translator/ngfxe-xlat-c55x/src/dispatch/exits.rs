@@ -330,8 +330,10 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
                 && let Some(v) = self.cache.get_mut(r)
             {
                 v.runs += 1;
+                v.trial && self.tried_useless(r)
+            } else {
+                false
             }
-            false
         } else if at != 0 {
             // such a resume point is closed: the dispatcher makes a block there, or gives the pc up, as at any block's
             // start
@@ -358,7 +360,11 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             if steps == 0 {
                 v.zero = v.zero.saturating_add(1);
             }
-            v.zero >= 32 && u64::from(v.zero) * 2 > v.runs
+            if self.opts.close_trial {
+                self.tried_useless(r)
+            } else {
+                v.zero >= close::EARLY && u64::from(v.zero) * 2 > v.runs
+            }
         };
         // the waits a block's port accesses met: a block leaves after a bundle whose access waited, so they are one
         // bundle's, rounded once as the interpreter rounds a bundle's

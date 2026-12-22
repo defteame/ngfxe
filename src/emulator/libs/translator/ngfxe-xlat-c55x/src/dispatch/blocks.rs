@@ -238,7 +238,7 @@ impl<B: C55xBus + Ram + 'static, E: Executor<C55x<R>>, R: Geometry> ngfxe_cpu_c5
             out,
             "xlat      chains' first blocks: {} from the entry table, {} by the cache's lookup, {} at a resume point found, \
              {} made; {} link(s) made with checks of the state, {} swapped with their exit's other successor, {} found \
-             again after a refusal; {}              step(s) crossed by the chains; blocks dropped as useless {}, taken back from the park {}",
+             again after a refusal; {}              step(s) crossed by the chains; blocks dropped as useless {}, tried {} and kept {}, taken back from the park {}",
             s.firsts[0],
             s.firsts[1],
             s.firsts[2],
@@ -248,6 +248,8 @@ impl<B: C55xBus + Ram + 'static, E: Executor<C55x<R>>, R: Geometry> ngfxe_cpu_c5
             s.relinked,
             s.crossed,
             self.cache.dropped_useless,
+            s.trials,
+            s.trials_kept,
             self.cache.unparked
         )?;
         writeln!(

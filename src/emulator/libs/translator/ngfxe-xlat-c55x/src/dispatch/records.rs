@@ -160,7 +160,11 @@ impl<C, R: Geometry> Lookup<C55x<R>> for Looker<'_, C> {
         }
         let t = Ref::from_bits(s.target);
         let tv = self.cache.get(t)?;
-        if tv.verified != self.writes || tv.io || counter.wrapping_add(u64::from(tv.need)) > frame.head.budget {
+        if tv.verified != self.writes
+            || tv.io
+            || tv.trial
+            || counter.wrapping_add(u64::from(tv.need)) > frame.head.budget
+        {
             return None;
         }
         if !ready(u64::from(s.handle)) {

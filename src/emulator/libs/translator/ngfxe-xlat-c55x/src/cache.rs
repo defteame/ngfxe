@@ -105,6 +105,10 @@ pub struct Variant<C> {
     pub pc: u32,
     /// It reaches the I/O space.
     pub io: bool,
+    /// Whether its trial is on, every pass counted (`dispatch::close`).
+    pub trial: bool,
+    /// The trials it passed.
+    pub passed: u8,
     /// The key it is made under.
     pub key: Key,
     /// The key bits its code depends on ([`crate::front::Block::mask`]): it runs any state whose key matches there.
@@ -490,6 +494,8 @@ impl<C> Cache<C> {
             runs: 0,
             exits: b.exits.iter().map(Exit::of).collect(),
             zero: 0,
+            trial: false,
+            passed: 0,
             pc: b.pc,
             io: b.io,
             key,

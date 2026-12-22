@@ -107,6 +107,10 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
             }
         };
         let Some(t) = self.cache.get(to.0) else { return };
+        // every pass of a block on trial is the dispatcher's to count
+        if t.trial && to.1 == 0 {
+            return;
+        }
         // a block that reaches the I/O space is linked in the code only when the dispatcher holds just its first
         // bundle to the step's edge (the link then checks the edge); else the dispatcher follows the link itself
         if (t.io || f.io) && !self.first_only() {

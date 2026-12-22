@@ -108,25 +108,33 @@ fn slow_words(d: &Lead3Instance) -> Vec<(u32, u32)> {
     out
 }
 
+/// What one DSP's translator is made with ([`translator`]).
+struct Asked {
+    /// The hardware extensions' bundles in blocks: its bus carries them.
+    copr: bool,
+    /// Blocks for runs apart: the DSP's windows' first runs may run in them (the C-DSP's, `crate::dsps_apart`; their
+    /// write guards mind the granules such a run has not saved).
+    apart: bool,
+    /// Its fetches from plain memory charged in the code ([`crate::levers::DSP_PLAIN_FETCH`]).
+    plain_fetch: bool,
+    /// A useless block tried before it is dropped ([`crate::levers::DSP_CLOSE_TRIAL`]).
+    close_trial: bool,
+}
+
 /// A translator over `exec` for a DSP core of knobs `cfg`, the words `slow` marked slow: run-ahead's budget in cycles, a port
 /// access in a block's first bundle only, another page's words read in any bundle and as long words (`BusRules::FAR_READS`:
 /// a read is no event, and [`FabPorts`] refuses one the bus would count, refuse or stall), a waited end's waits taken in
 /// the block (`BusRules::WAITS_IN_CODE`: [`FabPorts`] holds every access's waits), another page's words written
-/// (`BusRules::FAR_WRITES`: [`FabPorts`] writes a plain store of the DSP's own memory alone), the hardware extensions'
-/// bundles in blocks where `copr` says its bus carries them, and blocks for runs apart where `apart` says the DSP's
-/// windows' first runs may run in them (the C-DSP's, `crate::dsps_apart`: their write guards mind the granules such a
-/// run has not saved).
+/// (`BusRules::FAR_WRITES`: [`FabPorts`] writes a plain store of the DSP's own memory alone), and what `asked` adds.
 fn translator<E: Executor<C55x<DspRam>>>(
     exec: E,
     cfg: &Config,
     slow: &[(u32, u32)],
     hot: Option<u32>,
-    copr: bool,
-    apart: bool,
-    plain_fetch: bool,
+    asked: &Asked,
 ) -> Dispatcher<E, DspRam> {
     let hot = hot.or(exec.caps().hot).unwrap_or(HOT);
-    let rules = if plain_fetch {
+    let rules = if asked.plain_fetch {
         BusRules::ALL.with(BusRules::PLAIN_FETCH)
     } else {
         BusRules::ALL
@@ -140,9 +148,9 @@ fn translator<E: Executor<C55x<DspRam>>>(
                 icache: cfg.icache == ICacheModel::Lead3,
                 io: IoMode::FirstBundle,
                 link_rechecks: true,
-                copr,
+                copr: asked.copr,
                 // the C-DSP's runs apart: its write guards mind the granules such a run has not saved
-                bus: if apart {
+                bus: if asked.apart {
                     rules.with(BusRules::PRIVATE_RUNS)
                 } else {
                     rules
@@ -150,6 +158,7 @@ fn translator<E: Executor<C55x<DspRam>>>(
                 ..FrontOptions::default()
             },
             hot,
+            close_trial: asked.close_trial,
             ..DispatchOptions::default()
         },
     );
@@ -179,9 +188,12 @@ impl TikuNode {
             a.agent.core().config(),
             &slow_words(d),
             hot,
-            k == COPR_DSP,
-            k == crate::dsp_views::CDSP,
-            self.fab.levers.dsp_plain_fetch,
+            &Asked {
+                copr: k == COPR_DSP,
+                apart: k == crate::dsp_views::CDSP,
+                plain_fetch: self.fab.levers.dsp_plain_fetch,
+                close_trial: self.fab.levers.dsp_close_trial,
+            },
         ));
         a.xlat = Some(x);
         true
@@ -191,6 +203,18 @@ impl TikuNode {
     /// under the other setting. Whether they are as asked.
     pub(crate) fn set_plain_fetch(&mut self, on: bool) -> bool {
         self.fab.levers.dsp_plain_fetch = on;
+        self.dsp_xlat_anew()
+    }
+
+    /// Turns the trial of a block about to be dropped (`dsp-xlat.close-trial`) on or off, the DSPs' translators
+    /// beginning anew. Whether they are as asked.
+    pub(crate) fn set_close_trial(&mut self, on: bool) -> bool {
+        self.fab.levers.dsp_close_trial = on;
+        self.dsp_xlat_anew()
+    }
+
+    /// The DSPs' translators that are on, begun anew under the switches as they stand. Whether they are.
+    fn dsp_xlat_anew(&mut self) -> bool {
         (0..2).all(|k| {
             if !self.dsps.as_deref().is_some_and(|d| d[k].xlat.is_some()) {
                 return true;
