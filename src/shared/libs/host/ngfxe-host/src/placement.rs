@@ -904,6 +904,26 @@ mod tests {
         assert_eq!(p.said(), "placement off");
     }
 
+    /// On this host: an app's machine thread runs one session after the other, and each has as many cores to share out
+    /// as the first one had.
+    #[test]
+    fn a_later_session_on_the_thread_has_the_cores_the_first_one_had() {
+        let shared_out = std::thread::spawn(|| {
+            [(); 3].map(|()| {
+                let p = Placement::new(Policy::APART);
+                p.machine();
+                let s = p.state();
+                s.placed
+                    .as_ref()
+                    .map(|(_, plan)| (plan.machine.len() + plan.compilers.len(), s.said.clone()))
+            })
+        });
+        let [first, second, third] = shared_out.join().unwrap();
+        let cores = |s: &Option<(usize, Vec<String>)>| s.as_ref().map(|s| s.0);
+        assert_eq!(cores(&second), cores(&first), "{first:?} {second:?}");
+        assert_eq!(cores(&third), cores(&first), "{first:?} {third:?}");
+    }
+
     /// On this host: a machine's thread and a compiler thread placed, switched off and on again by their handles.
     #[cfg(windows)]
     #[test]

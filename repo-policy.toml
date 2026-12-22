@@ -773,6 +773,9 @@ allow = [ # files allowed a static with interior mutability
   # the tiku family only: the build a thread runs, watched while its guard lives (a TIKU first boot told by the phone's
   # steps); a build runs on one thread, its stages in process, and the stage runner has no host to tell
   "src/emulator/libs/runtime/ngfxe-emu-factory/src/watch.rs",
+  # Linux and Android only: the cores a thread had before it was first held to some of them. It belongs to the thread, as
+  # what holds it does: a later session on the thread, with a placement of its own, shares out all of them again
+  "src/shared/libs/host/ngfxe-host/src/placement/os.rs",
 ]
 
 [unsafe]

@@ -276,6 +276,8 @@ mod imp {
 
 #[cfg(any(target_os = "linux", target_os = "android"))]
 mod imp {
+    use std::cell::OnceCell;
+
     use libc::{CPU_ISSET, CPU_SET, cpu_set_t, gettid, pid_t, sched_getaffinity, sched_getcpu, sched_setaffinity};
 
     use super::super::{Cpu, How, Topology, cpu_list};
@@ -323,6 +325,24 @@ mod imp {
         t.map_or(0, |t| t.0)
     }
 
+    thread_local! {
+        /// The affinity the calling thread had before it was ever held ([`own`]).
+        static OWN: OnceCell<Option<cpu_set_t>> = const { OnceCell::new() };
+    }
+
+    /// The calling thread's affinity as it was before the first hold on it. An app's machine thread runs one session
+    /// after the other, each with a placement of its own: read anew, the later ones would find the cores the first had
+    /// taken for the machine, and split those again.
+    fn own() -> Option<cpu_set_t> {
+        OWN.with(|own| {
+            *own.get_or_init(|| {
+                let mut set = empty();
+                // SAFETY: `set` is a whole `cpu_set_t`, written during the call only; pid 0 is the calling thread.
+                (unsafe { sched_getaffinity(0, size_of::<cpu_set_t>(), &raw mut set) } == 0).then_some(set)
+            })
+        })
+    }
+
     fn read(path: &str) -> Option<String> {
         std::fs::read_to_string(path).ok()
     }
@@ -331,14 +351,12 @@ mod imp {
         read(&format!("/sys/devices/system/cpu/cpu{n}/{rest}"))
     }
 
-    /// The online CPUs from sysfs, allowed by the calling thread's affinity: a core named by its first sibling, a
-    /// last-level cache by the first CPU sharing the highest-level cache, the class by `cpu_capacity`'s rank or the
-    /// hybrid PMUs' lists (`cpu_core` faster than `cpu_atom`).
+    /// The online CPUs from sysfs, allowed by the calling thread's affinity before any hold ([`own`]): a core named by
+    /// its first sibling, a last-level cache by the first CPU sharing the highest-level cache, the class by
+    /// `cpu_capacity`'s rank or the hybrid PMUs' lists (`cpu_core` faster than `cpu_atom`).
     pub(in super::super) fn topology() -> Option<Topology> {
         let online = cpu_list(&read("/sys/devices/system/cpu/online")?)?;
-        let mut set = empty();
-        // SAFETY: `set` is a whole `cpu_set_t`, written during the call only; pid 0 is the calling thread.
-        let aff = unsafe { sched_getaffinity(0, size_of::<cpu_set_t>(), &raw mut set) } == 0;
+        let own = own();
         let fast: Option<Vec<u32>> = read("/sys/devices/cpu_core/cpus").and_then(|s| cpu_list(&s));
         let mut caps: Vec<(u32, u32)> = Vec::new();
         let mut cpus = Vec::new();
@@ -364,7 +382,7 @@ mod imp {
             if let Some(c) = cpu_file(n, "cpu_capacity").and_then(|s| s.trim().parse().ok()) {
                 caps.push((n, c));
             }
-            let mine = !aff || has(&set, n as usize);
+            let mine = own.as_ref().is_none_or(|set| has(set, n as usize));
             cpus.push(Cpu {
                 id: n,
                 group: 0,
