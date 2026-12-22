@@ -851,7 +851,7 @@ pub static PRODUCT: Product = Product {
     builds: &[&V4_0421_4],
     variants: &[&RUSSIA],
     reference_variant: Some(&RUSSIA),
-    default_skin: None,
+    default_skin: Some("rh-51/black-red"),
     radio: Fact::c(
         &[RadioSystem::Gsm, RadioSystem::Gprs],
         folder!("identity.radio: GPRS multislot class 6, class B, no EDGE (doc:rh51/Iss3/01-rh51-gen p. 5-6)"),

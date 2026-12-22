@@ -545,7 +545,7 @@ The 7610 is still being brought up. The apps offer it marked *Early* only where 
   side keys.
 - A memory card sits in its slot from the start: a blank card made here, or a card's file beside its image.
 - It has no FM radio and no infrared. Its Bluetooth and the Pop-Port's USB have no model.
-- It has no skin of its own yet: the apps draw it with *Generic*, from its keys.
+- Its skin is Nokia's press photograph of the front, in black and red.
 
 | Feature | On the 7610 | Notes |
 |---|---|---|

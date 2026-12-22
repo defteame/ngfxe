@@ -88,7 +88,6 @@ What is missing:
 - The camera's settings (exposure, white balance and the others) change nothing in the picture.
 - A voice recording can come out shorter than the time recorded.
 - It has no Bluetooth or USB.
-- It has no skin of its own yet: the apps draw it with *Generic*.
 - Once it has switched itself off, it stays off.
 - A charger and a headset give it another phone's readings.
 

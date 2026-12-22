@@ -8,6 +8,8 @@
 //! column off the pairs': `symmetry::middle_axis`); so is each pair of caps and each cap of the middle, and their holes.
 //! Apart from the retained photo fits ([`photo_fit`]), one reflection matches all points, both handles, radii and
 //! smooth joins ([`reflection`]). The drawing still has to agree in the frame the editor finds, within [`HAND_SET`].
+//! The 7610's keypad is lopsided by design, as its photograph shows: its five-way key alone is held, by the same
+//! measures, about its own centre ([`LOPSIDED`]).
 
 use ngfxe_skin::fit::curve::{Axis, Curve, P};
 use ngfxe_skin::fit::symmetry::{self, CENTRE, Frame, PAIRS, Part, Parts};
@@ -44,6 +46,16 @@ fn photo_bound(at: &str, pair: &str, half: f64) -> Option<f64> {
         ("npl-5/blue/front", "2|2") | ("npl-5/red/front", "1|3" | "7|9") => half,
         _ => return None,
     })
+}
+
+/// The packages whose keypad is lopsided by design, as the photograph shows (the 7610's sweeps round its five-way key
+/// in arcs): no key of theirs mirrors another, and their five-way key alone is held, about its own centre
+/// ([`five_way`]).
+const LOPSIDED: [&str; 1] = ["rh-51"];
+
+/// Whether the view `at` is of one of the [`LOPSIDED`] packages.
+fn lopsided(at: &str) -> bool {
+    at.split('/').next().is_some_and(|p| LOPSIDED.contains(&p))
 }
 
 /// Each built-in picture view with keys: where it is (`<package>/<look>/<view>`), and the view.
@@ -220,6 +232,44 @@ fn measured(v: &View, frame: &Frame, rh18: bool) -> Vec<Measured> {
     out
 }
 
+/// A view's five-way key measured about its own centre, the middle of its directions' cap, and that centre: left and
+/// right each other's mirror image about the upright line through it and up and down about the level one; each direction
+/// its own about the line along it; the press, the cap and the cap's hole their own about the upright line. `None` for a
+/// view with no such cap.
+fn five_way(v: &View) -> Option<(Vec<Measured>, P)> {
+    let cap = v.caps.iter().find(|c| c.keys.iter().any(|k| k == "up"))?;
+    let centre = centroid(&Curve::of_ring(&cap.outline));
+    let upright = Axis::upright(centre[0], 0.0);
+    let level = Axis {
+        at: centre,
+        dir: [1.0, 0.0],
+        keystone: 0.0,
+        skew: 0.0,
+    };
+    let key = |n: &str| v.keys.iter().find(|k| k.key == n);
+    let mut out = Vec::new();
+    for (a, b, axis) in [
+        ("left", "right", &upright),
+        ("up", "down", &level),
+        ("up", "up", &upright),
+        ("down", "down", &upright),
+        ("left", "left", &level),
+        ("right", "right", &level),
+        ("select", "select", &upright),
+    ] {
+        let (Some(ka), Some(kb)) = (key(a), key(b)) else {
+            continue;
+        };
+        out.push(Measured::of(format!("{a}|{b}"), &ka.outline, &kb.outline, axis, a == b));
+    }
+    let what = format!("cap {}", cap.keys.join("+"));
+    if let Some(hole) = &cap.hole {
+        out.push(Measured::of(format!("hole of {what}"), hole, hole, &upright, true));
+    }
+    out.push(Measured::of(what, &cap.outline, &cap.outline, &upright, true));
+    Some((out, centre))
+}
+
 /// A mirror line found without the photograph's perspective. The mean points of all left outlines
 /// and all right outlines are themselves a pair. Their perpendicular bisector is the mirror line.
 /// Pairing the outlines by name makes this independent of point order or where a ring starts.
@@ -247,15 +297,23 @@ fn reflection(v: &View) -> Option<Axis> {
     })
 }
 
-/// The drawings in the editor's frame. A view with pairs must have a frame.
+/// The drawings in the editor's frame, a lopsided keypad's five-way key about its own centre. A view with pairs must
+/// have a frame.
 fn off_mirror(at: &str, v: &View) -> Option<Vec<String>> {
-    let frame = frame_of(v)?;
     let half = HAND_SET * per(v);
     let mut off = Vec::new();
-    let (all, words) = (
-        measured(v, &frame, at == "rh-18/charcoal-light-grey/front"),
-        frame.words(),
-    );
+    let (all, words) = if lopsided(at) {
+        let Some((all, [x, y])) = five_way(v) else {
+            return Some(vec![format!("{at}: a lopsided keypad, and no five-way key to hold")]);
+        };
+        (all, format!("about the five-way key's own centre ({x:.2}, {y:.2})"))
+    } else {
+        let frame = frame_of(v)?;
+        (
+            measured(v, &frame, at == "rh-18/charcoal-light-grey/front"),
+            frame.words(),
+        )
+    };
     for m in all {
         let points = m.points.unwrap_or(f64::INFINITY);
         if let Some(limit) = photo_bound(at, &m.what, half) {
@@ -284,7 +342,9 @@ fn every_pair_reflects_its_points_handles_and_radii_in_one_line() {
         if !has_pair(&v) || photo_fit(&at) {
             continue;
         }
-        let all = {
+        let all = if lopsided(&at) {
+            five_way(&v).expect("a five-way key").0
+        } else {
             let mut frame = frame_of(&v).expect("a frame");
             frame.axis = reflection(&v).expect("two distinct halves");
             measured(&v, &frame, at == "rh-18/charcoal-light-grey/front")
@@ -445,6 +505,143 @@ fn the_1100_fills_both_upper_rows_without_crossing_the_grooves() {
     for (x, y) in [(240.5, 402.0), (212.0, 442.0), (269.0, 442.0)] {
         assert_eq!(hits(x, y), ["select"]);
     }
+}
+
+/// The white dot on the press picture locates the centre of the 7610's five-way key. On the four axes the
+/// middle button's lip is 27.5 px out. Allow the directions 4 px beyond the visible rim at about 48 px, with
+/// the dark surround beyond that clear of both the five-way key and the neighbouring faces.
+#[test]
+fn the_7610_keeps_the_five_way_key_on_its_dot_and_clear_of_its_neighbours() {
+    let (_, v) = built_in_views()
+        .into_iter()
+        .find(|(at, _)| at.starts_with("rh-51/"))
+        .expect("the 7610's view");
+    let (_, [cx, cy]) = five_way(&v).expect("its five-way key");
+    assert!(
+        (cx - 256.69).abs() < 0.02 && (cy - 710.56).abs() < 0.02,
+        "centre at {cx}, {cy}"
+    );
+    let hits = |x: f64, y: f64| {
+        v.keys
+            .iter()
+            .filter(|k| k.outline.contains(x, y))
+            .map(|k| k.key.as_str())
+            .collect::<Vec<_>>()
+    };
+    let press = |name: &str, x: f64, y: f64| {
+        assert_eq!(hits(cx + x, cy + y), [name], "at offset {x}, {y}");
+    };
+    // Six CSS pixels either side of the aim at the scale of the 176-pixel screen in its 303-pixel opening.
+    let step = 6.0 * 303.0 / 176.0;
+    let square = |name, dx: f64, dy: f64| {
+        for x in [-step, 0.0, step] {
+            for y in [-step, 0.0, step] {
+                press(name, dx + x, dy + y);
+            }
+        }
+    };
+    square("select", 0.0, 0.0);
+    for (name, dx, dy) in [
+        ("up", 0.0, -1.0),
+        ("right", 1.0, 0.0),
+        ("down", 0.0, 1.0),
+        ("left", -1.0, 0.0),
+    ] {
+        press("select", 27.0 * dx, 27.0 * dy);
+        for r in [28.5, 48.0, 51.0] {
+            press(name, r * dx, r * dy);
+        }
+        assert!(hits(cx + 53.0 * dx, cy + 53.0 * dy).is_empty(), "past the {name} rim");
+        square(name, 39.25 * dx, 39.25 * dy);
+    }
+    // The edges of the adjacent keys facing the cap, about 5 px in from the nearest point along each key.
+    for (name, x, y) in [
+        ("lsk", 189.53, 703.45),
+        ("rsk", 323.09, 703.96),
+        ("menu", 193.54, 724.83),
+        ("clear", 319.66, 727.81),
+        ("1", 252.48, 776.07),
+        ("2", 304.85, 767.99),
+    ] {
+        assert_eq!(hits(x, y), [name]);
+    }
+}
+
+/// The app draws no edge between two keys of one cap, so a middle button inside the directions' cap shows a press as a
+/// faint tint alone. The 7610's is a key of its own, and the cap has a hole with its outline.
+#[test]
+fn the_7610_lights_its_middle_button_with_an_edge_of_its_own() {
+    let (_, v) = built_in_views()
+        .into_iter()
+        .find(|(at, _)| at.starts_with("rh-51/"))
+        .expect("the 7610's view");
+    let select = v.keys.iter().find(|k| k.key == "select").expect("its middle button");
+    let [cap] = &v.caps[..] else {
+        panic!("one cap, the directions': {}", v.caps.len());
+    };
+    assert_eq!(cap.keys, ["up", "right", "down", "left"]);
+    assert_eq!(cap.hole.as_ref(), Some(&select.outline));
+    // the button ends on the very edge where the directions begin: across it in steps of 0.005 px a press always finds
+    // one key, from each axis to near the cuts along the diagonals (each angle a right triangle's sides over its
+    // longest)
+    let (_, [cx, cy]) = five_way(&v).expect("its five-way key");
+    let hits = |radius: f64, x: f64, y: f64| {
+        v.keys
+            .iter()
+            .filter(|k| k.outline.contains(cx + radius * x, cy + radius * y))
+            .map(|k| k.key.as_str())
+            .collect::<Vec<_>>()
+    };
+    for (a, b, c) in [
+        (1.0, 0.0, 1.0),
+        (24.0, 7.0, 25.0),
+        (12.0, 5.0, 13.0),
+        (15.0, 8.0, 17.0),
+        (4.0, 3.0, 5.0),
+        (21.0, 20.0, 29.0),
+    ] {
+        for (along, across) in [(a / c, b / c), (a / c, -b / c)] {
+            for (name, x, y) in [
+                ("right", along, across),
+                ("down", across, along),
+                ("left", -along, across),
+                ("up", across, -along),
+            ] {
+                let mut found = Vec::new();
+                for step in 0..=40 {
+                    let radius = 27.55 + f64::from(step) * 0.005;
+                    let hit = hits(radius, x, y);
+                    assert_eq!(hit.len(), 1, "{hit:?} at {radius:.3} px towards {name}: {x}, {y}");
+                    found.extend(hit);
+                }
+                found.dedup();
+                assert_eq!(found, ["select", name], "outwards at {x}, {y}");
+            }
+        }
+    }
+}
+
+#[test]
+fn a_lopsided_keypad_holds_its_five_way_key_about_its_own_centre() {
+    let (at, v) = built_in_views()
+        .into_iter()
+        .find(|(at, _)| at.starts_with("rh-51/"))
+        .expect("the 7610's view");
+    assert_eq!(off_mirror(&at, &v).expect("its measures"), Vec::<String>::new());
+    let (all, _) = five_way(&v).expect("its five-way key");
+    assert_eq!(all.len(), 9, "the five-way key's measures");
+    // its right key moved 2 px to the right: no longer left's mirror image, still its own across the level line
+    let mut moved = v.clone();
+    let right = moved.keys.iter_mut().find(|k| k.key == "right").expect("its right key");
+    for p in &mut right.outline.points {
+        let [x, y] = p.at();
+        *p = p.with_at([x + 200, y]);
+    }
+    let off = off_mirror(&at, &moved).expect("its measures");
+    assert!(
+        off.len() == 1 && off[0].starts_with(&format!("{at} left|right: drawn 2.00 px, point for point 2.00 px")),
+        "{off:?}"
+    );
 }
 
 #[test]

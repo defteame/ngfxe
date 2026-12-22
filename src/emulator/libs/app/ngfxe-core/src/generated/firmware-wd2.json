@@ -3,7 +3,7 @@
     {
       "product": "RH-51",
       "model": "Nokia 7610",
-      "skin": "",
+      "skin": "rh-51/black-red",
       "revisions": [
         {
           "board": "rh51-r1",
