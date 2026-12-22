@@ -101,7 +101,8 @@ usage: ngfxe-bench classes (--aa | --base EXE | --wasm DIR [--node EXE] [--call 
            keys, in two machines of this process: the reference with --against's `run` switches (default `--mcu-wait
            off`) and the machine as built with --with's (a lever off by default), to N points over its stretch
            (default 5); compares their snapshots byte for byte, their stops, and at the end the sound and the lines
-           folded; exit 1 when one differs; --ngfxe as for classes
+           folded; exit 1 when one differs; each side's cost beside it, the machine thread's CPU cycles,
+           the two taking turns; --ngfxe as for classes
   tiku     a TIKU machine timed, in a binary built with the feature tiku (`cargo run -p ngfxe-bench --features tiku`;
            `cargo xtask bench` builds none): BUILD's plain MCU image laid raw on its first board and run to step N;
            every M steps (default 10 M) the stretch's wall time and steps per second; at the end the three stretches

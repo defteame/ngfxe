@@ -16,12 +16,18 @@
 //! through the MCU's view inside a recorded pass multiplied into the view's counts; the I-bit observer's last set and
 //! clear stale where a run ends with the MCU virtual.
 //!
+//! The two take their stretches by turns, the first to go changing at each point, and each stretch's cost is the machine
+//! thread's CPU cycles: the `cost` line gives both sides' totals and the machine's cost over the reference's, pair by
+//! pair (their median). The pairs lie within a second or two of each other, so a loaded host slows both alike: a ratio
+//! for choosing what to measure, never a speed.
+//!
 //! Exit 1 when a step, a snapshot, a stop or a fold differs (the first differing section named), 0 when every one is
 //! the same.
 
 use std::path::PathBuf;
 
 use ngfxe_emu_machine::RunStop;
+use ngfxe_testkit::cpu;
 
 use crate::class_file::Classes;
 use crate::machine::{self, BenchRunner};
@@ -106,9 +112,33 @@ fn sounds_of(
     Some(pair)
 }
 
+/// What the two machines' runs cost, the machine thread's CPU cycles by point: the reference's, the machine's.
+#[derive(Default)]
+struct Costs(Vec<(u64, u64)>);
+
+impl Costs {
+    /// The `cost` line for class `name`; none where the host has no such clock.
+    fn line(&self, name: &str) -> Option<String> {
+        let (a, b) = self.0.iter().fold((0, 0), |s, c| (s.0 + c.0, s.1 + c.1));
+        if a == 0 || b == 0 {
+            return None;
+        }
+        let ratios: Vec<f64> = self.0.iter().map(|c| c.1 as f64 / c.0.max(1) as f64).collect();
+        Some(format!(
+            "exact     {name}: cost {:.3} G cycles the reference, {:.3} the machine: {:.4} of it, median {:.4}; by point {}",
+            a as f64 / 1e9,
+            b as f64 / 1e9,
+            b as f64 / a as f64,
+            crate::ab::median(&ratios),
+            ratios.iter().map(|x| format!("{x:.3}")).collect::<Vec<_>>().join(" ")
+        ))
+    }
+}
+
 /// Both machines run to step `at` (in the command line's slices, their sounds answered, where `sounds` has them), the
 /// end of each run (`Machine::set_run_end`; the session's is the class's last step, and a skip up to it would pass the
-/// point): their stops. Apart from [`exact`], as [`sounds_of`].
+/// point), the reference first at every other point: their stops, what each took added to `costs`. Apart from
+/// [`exact`], as [`sounds_of`].
 #[inline(never)]
 fn run_both(
     a: &mut ngfxe_assembly::Assembled,
@@ -116,13 +146,36 @@ fn run_both(
     (ra, rb): (&mut BenchRunner<()>, &mut BenchRunner<()>),
     sounds: Option<&mut (crate::sounds::Answers, crate::sounds::Answers)>,
     at: u64,
+    costs: &mut Costs,
 ) -> (RunStop, RunStop) {
     a.machine.set_run_end(Some(at));
     b.machine.set_run_end(Some(at));
-    match sounds {
-        Some((x, y)) => (x.run_to(a, ra, at), y.run_to(b, rb, at)),
-        None => (a.machine.run(ra, at), b.machine.run(rb, at)),
+    let (x, y) = match sounds {
+        Some((x, y)) => (Some(x), Some(y)),
+        None => (None, None),
+    };
+    fn one(
+        m: &mut ngfxe_assembly::Assembled,
+        r: &mut BenchRunner<()>,
+        sounds: Option<&mut crate::sounds::Answers>,
+        at: u64,
+    ) -> (RunStop, u64) {
+        let c = cpu::thread_cycles().unwrap_or(0);
+        let stop = match sounds {
+            Some(s) => s.run_to(m, r, at),
+            None => m.machine.run(r, at),
+        };
+        (stop, cpu::thread_cycles().unwrap_or(0).saturating_sub(c))
     }
+    let (sa, sb) = if costs.0.len().is_multiple_of(2) {
+        let sa = one(a, ra, x, at);
+        (sa, one(b, rb, y, at))
+    } else {
+        let sb = one(b, rb, y, at);
+        (one(a, ra, x, at), sb)
+    };
+    costs.0.push((sa.1, sb.1));
+    (sa.0, sb.0)
 }
 
 /// What differs at point `at` between the reference and the machine, in that order: the steps they stand at, else the
@@ -143,6 +196,37 @@ fn differs_at(at: u64, steps: (u64, u64), snaps: (&[u8], &[u8])) -> Result<Optio
     }
     let d = held::differ(snaps.0, snaps.1)?.unwrap_or_else(|| String::from("the header"));
     Ok(Some(format!("at step {at}: {d}")))
+}
+
+/// What the compared machine's own parts say of class `name`: the DSP's poll wait, the MCU's translator's counts and its
+/// lockstep. `false` where a lockstep differs.
+fn parts_say(name: &str, b: &ngfxe_assembly::Assembled) -> bool {
+    let mut all_same = true;
+    // the DSP's poll wait: the loops it took, the reads it passed, the gate's idles, a class
+    poll_line(name, b);
+    // the MCU's translator: its counts, and the lockstep's verdict where it checks
+    if let Some(n) = b.machine.nodes().first().and_then(ngfxe_assembly::AnyNode::upp) {
+        if let Some(rep) = n.mcu_xlat_report() {
+            // its counts, why runs were not tried, the lockstep's line (its hops among it) and its first differences
+            for (i, l) in rep.lines().enumerate() {
+                if i < 3 || l.starts_with("mcuxlat     ") {
+                    println!("exact     {name}: {l}");
+                }
+            }
+        }
+        if let Some((checked, differ, stale)) = n.mcu_xlat_checks() {
+            println!(
+                "exact     {name}: the MCU translator's lockstep {checked} run(s) checked, {differ} differ, {stale} stale"
+            );
+            all_same &= differ == 0;
+        }
+    }
+    // a TIKU machine's MCU translator
+    #[cfg(feature = "tiku")]
+    {
+        all_same &= machine::tiku::say_exact(name, b);
+    }
+    all_same
 }
 
 /// `exact`: `Ok(true)` when every class's every point is the same.
@@ -226,10 +310,18 @@ pub(crate) fn exact(ask: &Ask) -> Result<bool, String> {
         let s0 = b.machine.steps();
         let mut sounds = sounds_of(&mut a, &mut b, s0, snapshot.is_some(), (oa.hears(), ob.hears()));
         let mut same = 0u64;
+        let mut costs = Costs::default();
         let mut why: Option<String> = None;
         for i in 1..=ask.points {
             let at = s0 + c.steps * i / ask.points;
-            let (sa, sb) = run_both(&mut a, &mut b, (&mut ra, &mut rb), sounds.as_deref_mut(), at);
+            let (sa, sb) = run_both(
+                &mut a,
+                &mut b,
+                (&mut ra, &mut rb),
+                sounds.as_deref_mut(),
+                at,
+                &mut costs,
+            );
             if sa != sb {
                 why = Some(format!(
                     "at step {at}: the reference stopped {sa:?}, the machine {sb:?}"
@@ -274,31 +366,10 @@ pub(crate) fn exact(ask: &Ask) -> Result<bool, String> {
             c.steps,
             wa.steps
         );
-        // the DSP's poll wait: the loops it took, the reads it passed, the gate's idles, a class
-        poll_line(&c.name, &b);
-        // the MCU's translator: its counts, and the lockstep's verdict where it checks
-        if let Some(n) = b.machine.nodes().first().and_then(ngfxe_assembly::AnyNode::upp) {
-            if let Some(rep) = n.mcu_xlat_report() {
-                // its counts, why runs were not tried, the lockstep's line (its hops among it) and its first differences
-                for (i, l) in rep.lines().enumerate() {
-                    if i < 3 || l.starts_with("mcuxlat     ") {
-                        println!("exact     {}: {l}", c.name);
-                    }
-                }
-            }
-            if let Some((checked, differ, stale)) = n.mcu_xlat_checks() {
-                println!(
-                    "exact     {}: the MCU translator's lockstep {checked} run(s) checked, {differ} differ, {stale} stale",
-                    c.name
-                );
-                all_same &= differ == 0;
-            }
+        if let Some(l) = costs.line(&c.name) {
+            println!("{l}");
         }
-        // a TIKU machine's MCU translator
-        #[cfg(feature = "tiku")]
-        {
-            all_same &= machine::tiku::say_exact(&c.name, &b);
-        }
+        all_same &= parts_say(&c.name, &b);
         all_same &= why.is_none();
     }
     Ok(all_same)
