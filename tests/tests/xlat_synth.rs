@@ -24,6 +24,8 @@ mod bus;
 mod cache;
 #[path = "xlat_synth/case.rs"]
 mod case;
+#[path = "xlat_synth/circ.rs"]
+mod circ;
 #[path = "xlat_synth/copr.rs"]
 mod copr;
 #[path = "xlat_synth/exact.rs"]

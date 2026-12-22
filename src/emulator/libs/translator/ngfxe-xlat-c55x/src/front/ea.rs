@@ -484,10 +484,29 @@ fn mmr_in(t: &Tx, page: Val) -> Translated<bool> {
     }
 }
 
+/// A circular pointer's buffer start: its BSAxx and the snapshot's value of it.
+fn circ_start(t: &Tx, p: Ptr) -> (Field, i64) {
+    let i = match p {
+        Ptr::Ar(n) => usize::from((n & 7) / 2),
+        Ptr::Cdp => 4,
+    };
+    (Field::BSA[i], i64::from(t.snap.bsa[i]))
+}
+
+/// Whether circular pointer `p`, not moved by the bundle (`m`), reaches an MMR at the snapshot: BSAxx plus the pointer
+/// below 60h (the full-rate speech codec reads AC3's high word so, `MACR.CR *AR7, *CDP+, AC1 :: MACR *AR0+, *CDP+, AC3`).
+fn circ_on_mmr(t: &Tx, p: Ptr, m: Modifier) -> bool {
+    let v = match p {
+        Ptr::Ar(n) => t.snap.ar[usize::from(n & 7)],
+        Ptr::Cdp => t.snap.cdp,
+    };
+    matches!(m, Modifier::None) && circ_start(t, p).1 + i64::from(v) < i64::from(MMR_END)
+}
+
 /// An indirect operand's address: the fast path's (guarded), or an MMR ([`mmr_in`]) where the offset is a constant
 /// there or the pointer's entry value puts it there. In the second case the pointer is taken at that value, checked at
 /// the entry (a context save's `PSH dbl(*ARn+)` over the MMRs; a loop reading an accumulator's word through a pointer
-/// that does not move).
+/// that does not move, a circular one with its buffer's start at its entry value too).
 fn indirect(t: &mut Tx, p: Ptr, m: Modifier, size: Size, circ: bool) -> Translated<(Option<Stage>, Val)> {
     indirect_in(t, p, m, size, circ, true)
 }
@@ -509,17 +528,18 @@ fn indirect_in(t: &mut Tx, p: Ptr, m: Modifier, size: Size, circ: bool, far: boo
     match (pg, g.offset) {
         // where the MMRs are in every page, it need not be known
         (pg, Val::C(off)) if off < i64::from(MMR_END) && mmr_in(t, pg)? => return Ok((Some(g), tag(off))),
-        (_, Val::V(_)) if !circ => {
+        (_, Val::V(_)) if !circ || circ_on_mmr(t, p, m) => {
             // the snapshot's pointer reaches an MMR here: try the block specialised to it
             let f = ptr_field(p);
+            let start = circ.then(|| circ_start(t, p));
             let snap = match p {
                 Ptr::Ar(n) => i64::from(t.snap.ar[usize::from(n & 7)]),
                 Ptr::Cdp => i64::from(t.snap.cdp),
             };
-            if !t.member_wrote(f) {
+            if !t.member_wrote(f) && start.is_none_or(|(b, _)| !t.member_wrote(b)) {
                 t.b.rollback(&cp);
                 t.bundle.pending.truncate(pend);
-                if t.b.check_at_entry(f, snap) {
+                if t.b.check_at_entry(f, snap) && start.is_none_or(|(b, at)| t.b.check_at_entry(b, at)) {
                     let g2 = stage(t, p, m, size, circ)?;
                     if let Val::C(off) = g2.offset
                         && off < i64::from(MMR_END)
