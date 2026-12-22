@@ -192,12 +192,18 @@ pub struct Part<R: Geometry = Ram64K> {
     pub wextra: u64,
     /// **The far pages' decoded code** (`front::BusRules::FAR_WRITES`, [`Part::far_code_near`]): the data page each
     /// slot holds, page `p` in slot `p % FAR_SLOTS` (0 for none: page 0 is never far).
-    pub far_pages: [u64; FAR_SLOTS],
+    pub far_pages: [u32; FAR_SLOTS],
+    /// The wait of a program word fetched plainly (`ngfxe_cpu_c55x::C55xBus::PLAIN_FETCH`), master ticks, which
+    /// [`Part::fetch_cycles`] was made for, with [`Part::clock`].
+    pub fetch_word_ticks: u32,
+    /// The cycles such a fetch of one to four words waits, 16 bits each, a word's lowest; 0 where they do not fit 16
+    /// bits.
+    pub fetch_cycles: u64,
     /// Each slot's page's decoded-code bits over its 128 KB: `Lead3::code_pages`' eight words there (a bit a 256-byte
     /// program page), synced by the dispatcher with the window's code pages ([`Part::far_sync`]).
     pub far_code: [[u64; 8]; FAR_SLOTS],
     /// A page a block's far write found no slot for (its write refused), given one by the dispatcher after the run
-    /// ([`Part::far_page`]); 0 for none. Last, past every other field: no block's offset moves.
+    /// ([`Part::far_page`]); 0 for none.
     pub far_wanted: u64,
 }
 
@@ -214,7 +220,11 @@ const _: () = assert!(core::mem::offset_of!(Frame<Ram80K>, guest.cross) + size_o
 // the 64 K preset's frame, field by field: a change here moves every block's offsets and the run's cache lines
 const _: () = {
     use core::mem::offset_of;
-    assert!(size_of::<Frame>() == if cfg!(feature = "copr") { 4416 } else { 4408 });
+    let copr = if cfg!(feature = "copr") { 8 } else { 0 };
+    assert!(offset_of!(Frame, guest.fetch_cycles) == 4136 + copr);
+    assert!(offset_of!(Frame, guest.far_code) == 4144 + copr);
+    assert!(offset_of!(Frame, guest.far_wanted) == 4400 + copr);
+    assert!(size_of::<Frame>() == 4408 + copr);
     assert!(offset_of!(Part, attr) == 136);
     assert!(offset_of!(Part, ctag) == 2184);
     assert!(offset_of!(Part, cvalid) == 2696);
@@ -269,6 +279,8 @@ impl<R: Geometry> Default for Part<R> {
             fills: ngfxe_cpu_c55x::xlat::Fetch::default(),
             filled_blocks: [0; CACHE_BLOCKS / 64],
             clock: (18, 1),
+            fetch_word_ticks: 0,
+            fetch_cycles: 0,
             cross: Cross::default(),
             #[cfg(feature = "copr")]
             copr: 0,
@@ -328,7 +340,7 @@ impl<R: Geometry> Part<R> {
             return true;
         }
         let s = page as usize % FAR_SLOTS;
-        if self.far_pages.get(s) != Some(&u64::from(page)) {
+        if self.far_pages.get(s) != Some(&page) {
             self.far_wanted = u64::from(page);
             return true;
         }
@@ -348,7 +360,8 @@ impl<R: Geometry> Part<R> {
     /// bits (`pages`: `Lead3::code_pages`).
     pub fn far_page(&mut self, p: u64, pages: &[u64]) {
         if let Some(slot) = self.far_pages.get_mut((p % FAR_SLOTS as u64) as usize) {
-            *slot = p;
+            // no address has a page past 16 bits: such a one leaves the slot empty
+            *slot = u32::from(u16::try_from(p).unwrap_or(0));
         }
         self.far_sync(pages);
     }
@@ -509,6 +522,18 @@ mod tests {
         p.far_page(0x45, &pages);
         assert!(p.far_code_near(0x41_0300));
         assert_eq!(p.far_wanted, 0x41);
+    }
+
+    #[test]
+    fn a_page_outside_the_address_space_cannot_alias_a_lower_page() {
+        let mut p = Part::<Ram64K>::default();
+        p.far_page(0x1_0000_0001, &[0; 16]);
+        assert!(p.far_code_near(0x1_0100));
+        assert_eq!(p.far_wanted, 1);
+        assert_eq!(p.far_pages[1], 0);
+        p.far_page(u64::from(u16::MAX), &[]);
+        assert!(p.far_code_near(0xffff_0100));
+        assert_eq!(p.far_wanted, 1);
     }
 
     /// Each preset's frame: the 80 K table's growth is the 80 K frame's alone; the coprocessor's word (the feature

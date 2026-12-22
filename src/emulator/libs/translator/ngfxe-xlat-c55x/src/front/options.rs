@@ -99,10 +99,13 @@ impl BusRules {
     /// into a granule the run's bus has saved; the dispatcher keeps the bit on every other granule. TIKU's C-DSP alone,
     /// where its windows' first runs may run in its blocks; off by default (the UPP's DSP): the guards as before.
     pub const PRIVATE_RUNS: BusRules = BusRules(8);
+    /// Bundles fetched with the instruction cache off from the range the bus declares (`C55xBus::PLAIN_FETCH`) run in
+    /// blocks, their wait charged there (`Tx::plain_fetch`). Off by default: such a bundle is the interpreter's.
+    pub const PLAIN_FETCH: BusRules = BusRules(16);
     /// Every rule both of TIKU's DSPs take (not [`BusRules::PRIVATE_RUNS`], the C-DSP's alone).
     pub const ALL: BusRules = BusRules(7);
     /// Every rule there is: the bits [`BusRules::from_bits`] takes.
-    const KNOWN: u8 = Self::ALL.0 | Self::PRIVATE_RUNS.0;
+    const KNOWN: u8 = Self::ALL.0 | Self::PRIVATE_RUNS.0 | Self::PLAIN_FETCH.0;
 
     /// This and `other`'s rules.
     #[must_use]
@@ -196,15 +199,18 @@ mod tests {
         assert!(offset_of!(FrontOptions, pages) > offset_of!(FrontOptions, io));
     }
 
-    /// **The four rules read back from their bits**, the C-DSP's runs apart among them; a bit past them names none.
+    /// **Every combination of the rules read back from its bits**; a bit past them names none.
     #[test]
     fn the_bus_rules_read_back_from_their_bits() {
         let every = BusRules::ALL.with(BusRules::PRIVATE_RUNS);
         assert_eq!(BusRules::from_bits(every.bits()), Some(every));
         assert_eq!(BusRules::from_bits(8), Some(BusRules::PRIVATE_RUNS));
         assert!(!BusRules::ALL.has(BusRules::PRIVATE_RUNS));
-        for bad in [16, 0x80, 0xFF] {
-            assert_eq!(BusRules::from_bits(bad), None, "{bad:#x}");
+        assert_eq!(BusRules::from_bits(16), Some(BusRules::PLAIN_FETCH));
+        assert!(!every.has(BusRules::PLAIN_FETCH));
+        for byte in 0..=u8::MAX {
+            let valid = (byte < 32).then_some(byte);
+            assert_eq!(BusRules::from_bits(byte).map(BusRules::bits), valid, "{byte:#x}");
         }
     }
 }

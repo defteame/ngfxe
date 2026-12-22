@@ -79,6 +79,7 @@ impl SynthBus {
             reads: 0,
             writes: 0,
             cache: None,
+            word_wait: 0,
             copr: None,
         }
     }
@@ -95,6 +96,7 @@ impl SynthBus {
 
 impl C55xBus for SynthBus {
     const CORE: ngfxe_cpu_c55x::CoreFacts = core_facts();
+    const PLAIN_FETCH: Option<(u32, u32, u32)> = Some((0, 1 << 24, cache::WORD_WAIT));
 
     fn fetch(&mut self, addr: u32, buf: &mut [u8]) -> usize {
         for (i, b) in buf.iter_mut().enumerate() {
@@ -155,7 +157,9 @@ impl C55xBus for SynthBus {
     /// Memory that waits where the code is cached and [`WAITS`] is set (then a bundle's set-up fetches and a return's
     /// loop context matter to the translation), else none.
     fn fetch_wait(&mut self, addr: u32, len: u32) -> u64 {
-        if self.cache.is_some() && WAITS.get() {
+        if self.word_wait != 0 {
+            u64::from(self.word_wait) * u64::from(len.div_ceil(2))
+        } else if self.cache.is_some() && WAITS.get() {
             fill_ticks(addr, len)
         } else {
             0

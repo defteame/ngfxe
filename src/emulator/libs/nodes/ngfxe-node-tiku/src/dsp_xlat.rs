@@ -123,8 +123,14 @@ fn translator<E: Executor<C55x<DspRam>>>(
     hot: Option<u32>,
     copr: bool,
     apart: bool,
+    plain_fetch: bool,
 ) -> Dispatcher<E, DspRam> {
     let hot = hot.or(exec.caps().hot).unwrap_or(HOT);
+    let rules = if plain_fetch {
+        BusRules::ALL.with(BusRules::PLAIN_FETCH)
+    } else {
+        BusRules::ALL
+    };
     let mut x = Dispatcher::of(
         exec,
         DispatchOptions {
@@ -137,9 +143,9 @@ fn translator<E: Executor<C55x<DspRam>>>(
                 copr,
                 // the C-DSP's runs apart: its write guards mind the granules such a run has not saved
                 bus: if apart {
-                    BusRules::ALL.with(BusRules::PRIVATE_RUNS)
+                    rules.with(BusRules::PRIVATE_RUNS)
                 } else {
-                    BusRules::ALL
+                    rules
                 },
                 ..FrontOptions::default()
             },
@@ -175,9 +181,22 @@ impl TikuNode {
             hot,
             k == COPR_DSP,
             k == crate::dsp_views::CDSP,
+            self.fab.levers.dsp_plain_fetch,
         ));
         a.xlat = Some(x);
         true
+    }
+
+    /// Turns the plain fetches (`dsp-xlat.plain-fetch`) on or off: the DSPs' translators begin anew, with no block made
+    /// under the other setting. Whether they are as asked.
+    pub(crate) fn set_plain_fetch(&mut self, on: bool) -> bool {
+        self.fab.levers.dsp_plain_fetch = on;
+        (0..2).all(|k| {
+            if !self.dsps.as_deref().is_some_and(|d| d[k].xlat.is_some()) {
+                return true;
+            }
+            dsp_executor(self.spawn.as_ref()).is_ok_and(|e| self.use_dsp_executor(k, e, DSP_HOT))
+        })
     }
 
     /// Turns the DSPs' translators on (the desktop executor's, compiling on the host's threads when it lent them) or off.

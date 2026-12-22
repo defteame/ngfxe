@@ -93,6 +93,9 @@ pub const DSP_BATCH: &str = "dsp-batch";
 pub const MCU_XLAT: &str = "mcu-xlat";
 /// The DSPs' code translated.
 pub const DSP_XLAT: &str = "dsp-xlat";
+/// The DSPs' uncached fetches from their own blocks, whose wait is known, charged in translated code
+/// (`ngfxe_cpu_c55x::C55xBus::PLAIN_FETCH`); off, the interpreter runs every such bundle. Off as built.
+pub const DSP_PLAIN_FETCH: &str = "dsp-xlat.plain-fetch";
 /// The MCU's waiting and delay loops passed over.
 pub const MCU_WAIT: &str = "mcu-wait";
 
@@ -196,6 +199,8 @@ pub struct Levers {
     pub mcu_stretch: bool,
     /// [`DSP_BATCH`] is on.
     pub dsp_batch: bool,
+    /// [`DSP_PLAIN_FETCH`] is on.
+    pub dsp_plain_fetch: bool,
     /// [`MCU_WAIT`]'s rows that are on (`crate::mcu_wait::Row::bit`); none: off.
     pub mcu_wait: u8,
     /// [`QUIET_PORTS`]'s rows that are on (`crate::quiet::Port::bit`).
@@ -254,13 +259,15 @@ pub struct Levers {
 impl Default for Levers {
     /// Every switch on but the tests' own (`mcu-lead.always-back`, `mcu-lead.bare`, `mcu-lead.mask-check`,
     /// `dsps-apart.always-back`, `dsps-apart.fall-back`, `dsps-apart.idle-reaches`, `dsp-code.own`),
-    /// `dsps-apart.first-blocks.after` and the lead's closed loops (off until proved); the DSPs stale.
+    /// `dsps-apart.first-blocks.after`, and those off until proved: the lead's closed loops and the plain fetches. The DSPs
+    /// stale.
     fn default() -> Levers {
         Levers {
             dsp_sample: true,
             dsp_stale: true,
             mcu_stretch: true,
             dsp_batch: true,
+            dsp_plain_fetch: false,
             mcu_wait: crate::mcu_wait::ALL_ROWS,
             quiet_rows: crate::quiet::ALL_ROWS,
             quiet_writes: crate::quiet_writes::ALL_ROWS,
@@ -329,6 +336,8 @@ impl TikuNode {
                 let _ = self.set_mcu_xlat(if on { McuXlatMode::On } else { McuXlatMode::Off });
                 true
             }
+            #[cfg(dsp_xlat)]
+            DSP_PLAIN_FETCH => self.set_plain_fetch(on),
             DSP_XLAT => {
                 let _ = self.set_dsp_xlat(on);
                 true

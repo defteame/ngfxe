@@ -73,7 +73,7 @@ use crate::frame::{HITS, READS, WRITES};
 use ngfxe_xlat::build::{ExitKind, ExitSite, Translated, no};
 use ngfxe_xlat::frame::{CYCLES, INSTR, STEPS};
 
-/// The engine's block builder over the C55x's 91 fields.
+/// The engine's block builder over the C55x's fields.
 pub(crate) type Builder = ngfxe_xlat::build::Builder<C55x, COUNT>;
 use crate::field::{C55xFields, Field};
 use crate::frame::{CODE, MMR, MMR_END, SLOW};

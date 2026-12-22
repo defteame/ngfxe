@@ -4,6 +4,134 @@
 
 use super::*;
 
+/// The master ticks a program word waits in the plain fetches' tests, and the range [`SynthBus`] declares waits
+/// (`C55xBus::PLAIN_FETCH`).
+pub(super) const WORD_WAIT: u32 = 37;
+
+/// Two cores and their buses ([`loop_case`]).
+type Pair = (Box<Lead3<SynthBus>>, Box<Lead3<SynthBus>>, SynthBus, SynthBus);
+
+/// Two cores and buses on loop case 1, the instruction cache off and every program word waiting [`WORD_WAIT`] ticks; in
+/// `repeat`, an external block repeat over the loop's first bundles, 4,001 times.
+fn plain_world(repeat: bool) -> Pair {
+    use ngfxe_cpu_c55x::regs::loop_ctx::{Kind, Levels};
+    let (mut a, mut b, mut ba, mut bb) = loop_case(1);
+    for bus in [&mut ba, &mut bb] {
+        bus.cache = Some(2);
+        bus.word_wait = WORD_WAIT;
+    }
+    for c in [&mut a, &mut b] {
+        assert!(c.set_mode(ngfxe_cpu_c55x::Mode::Caen, false));
+        if !repeat {
+            continue;
+        }
+        let r = c.regs_mut();
+        r.loop_ctx = Levels {
+            l0: Some(Kind::External),
+            l1: None,
+        }
+        .code()
+        .unwrap();
+        r.rsa[0] = synth::CODE;
+        r.rea[0] = synth::CODE + 2;
+        r.brc[0] = 4000;
+        r.flow.ibq = [0, 0];
+    }
+    (a, b, ba, bb)
+}
+
+/// A translator that charges plain fetches, its budget in cycles, a check every `segment` bundles.
+fn plain_translator(segment: u32) -> Dispatcher<Safe> {
+    Dispatcher::new(
+        Safe::new(),
+        DispatchOptions {
+            hot: 1,
+            min_start: 1,
+            front: FrontOptions {
+                unit: Unit::Cycles,
+                icache: true,
+                bus: ngfxe_xlat_c55x::front::BusRules::PLAIN_FETCH,
+                segment,
+                ..FrontOptions::default()
+            },
+            ..DispatchOptions::default()
+        },
+    )
+}
+
+/// Runs `w`'s second core in `xl`'s blocks to `ticks` past its clock and its first bundle by bundle beside it, none of
+/// them starting at or past the limit: the same registers, counts, clock, cache and memory after. The bundles the
+/// blocks ran (one is interpreted where they ran none).
+fn plain_leg(w: &mut Pair, xl: &mut Dispatcher<Safe>, ticks: u64) -> u64 {
+    let (a, b, ba, bb) = w;
+    let limit = b.clock().local + ticks;
+    let ran = xl.run_blocks(b, bb, limit, limit);
+    if ran == 0 {
+        assert_eq!(a.step(ba), b.step(bb));
+    }
+    for _ in 0..ran {
+        assert!(a.clock().local < limit, "a bundle past the limit of {ticks} ticks");
+        let _ = a.step(ba);
+    }
+    assert!(a.regs() == b.regs() && a.instret() == b.instret());
+    assert_eq!((a.cycles(), a.clock()), (b.cycles(), b.clock()));
+    assert!(a.icache() == b.icache() && ba.ram == bb.ram);
+    assert!(a.stopped().is_none() && b.stopped().is_none());
+    ran
+}
+
+/// **A block repeat in memory that waits, the cache off** ([`ngfxe_xlat_c55x::front::BusRules::PLAIN_FETCH`]): its body's
+/// fetches charged each iteration, whatever the clock's rate and the limit.
+#[test]
+fn a_repeat_s_plain_fetches_keep_to_every_limit() {
+    let mut w = plain_world(true);
+    let mut xl = plain_translator(FrontOptions::default().segment);
+    let mut longest = 0;
+    for (num, den) in [(18, 1), (49, 4), (1, 2), (24, 1)] {
+        w.0.set_rate(num, den);
+        w.1.set_rate(num, den);
+        for ticks in [1, 37, 54, 55, 73, 239, 1110, 17100, 63000] {
+            longest = longest.max(plain_leg(&mut w, &mut xl, ticks));
+        }
+    }
+    assert!(longest > 100, "the longest run in blocks: {longest}");
+}
+
+/// The same with a limit of 14 cycles at a time: the bound a loop's check reserves for a fetch leaves room for blocks.
+#[test]
+fn a_repeat_s_plain_fetches_run_under_short_limits() {
+    let mut w = plain_world(true);
+    let mut xl = plain_translator(FrontOptions::default().segment);
+    let mut ran = 0;
+    for (num, den) in [(18, 1), (49, 4), (24, 1)] {
+        w.0.set_rate(num, den);
+        w.1.set_rate(num, den);
+        for _ in 0..50 {
+            ran += plain_leg(&mut w, &mut xl, (num * 14).div_ceil(den));
+        }
+    }
+    assert!(ran > 240, "only {ran} bundles ran in blocks");
+}
+
+/// Straight code's plain fetches, a budget check after each: the same blocks at one clock rate after another, a
+/// fractional one among them.
+#[test]
+fn plain_fetches_follow_the_clock_s_rate() {
+    for segment in [0, 1, 8] {
+        let mut w = plain_world(false);
+        let mut xl = plain_translator(segment);
+        for (num, den) in [(18, 1), (13, 1), (49, 4), (40, 1), (18, 1)] {
+            w.0.set_rate(num, den);
+            w.1.set_rate(num, den);
+            let ran: u64 = [1, 37, 54, 55, 75, 80, 160, 239, 280, 421, 900, 2011, 7001]
+                .into_iter()
+                .map(|t| plain_leg(&mut w, &mut xl, t))
+                .sum();
+            assert!(ran > 50, "only {ran} bundles in blocks at {num}/{den}");
+        }
+    }
+}
+
 /// Instruction cache misses filled inside blocks: main, its subroutines and the interrupt service routine lie 8 KiB
 /// apart on the same cache blocks, so blocks miss all along. A fill takes a line, a half block or the whole block by
 /// case, its time not always whole cycles, and the budget is checked again after it. The cache's lines and counts must

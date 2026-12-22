@@ -107,6 +107,8 @@ struct SynthBus {
     writes: u64,
     /// The instruction cache's burst configuration, when code is fetched through it.
     cache: Option<u8>,
+    /// The master ticks each program word waits, the cache off (the plain fetches' tests, `cache`); 0: none.
+    word_wait: u32,
     /// The coprocessor beside the core (TI's hardware extensions, `copr()`), when it has one.
     copr: Option<copr::Coproc>,
 }

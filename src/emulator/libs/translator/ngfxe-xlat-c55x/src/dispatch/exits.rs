@@ -8,6 +8,19 @@ use super::*;
 use crate::frame::{HITS, READS, WRITES};
 use ngfxe_xlat::frame::{CYCLES, INSTR, NCTR, STEPS};
 
+/// The cycles an uncached fetch of one to four words waits at `clock`, `ticks` a word, 16 bits each
+/// ([`crate::frame::Part::fetch_cycles`]): each whole fetch rounded once, as the interpreter rounds it; 0 for one that
+/// does not fit, which the blocks leave to the interpreter.
+#[inline(never)]
+fn plain_fetch_cycles(clock: &ngfxe_cpu_c55x::Clock, ticks: u32) -> u64 {
+    let mut packed = 0;
+    for i in 0..4 {
+        let n = clock.cycles_of_whole(u64::from(ticks) * (i + 1));
+        packed |= u64::from(u16::try_from(n).unwrap_or(0)) << (16 * i);
+    }
+    packed
+}
+
 impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
     /// **A run's fills taken back**: the frame's miss counts and the mirror's blocks the fills changed go to the core's
     /// cache (`Lead3::take_fills`) and the frame's counts are zeroed, so the mirror and the cache agree again.
@@ -144,6 +157,13 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
         // clock at its start and the counter's start
         {
             let c = core.clock();
+            if self.opts.front.bus.has(front::BusRules::PLAIN_FETCH)
+                && let Some((_, _, ticks)) = B::PLAIN_FETCH
+                && (frame.guest.fetch_word_ticks != ticks || frame.guest.clock != (c.num, c.den))
+            {
+                frame.guest.fetch_word_ticks = ticks;
+                frame.guest.fetch_cycles = plain_fetch_cycles(c, ticks);
+            }
             frame.guest.clock = (c.num, c.den);
             frame.guest.cross = crate::frame::Cross {
                 limit: if unit == CYCLES { self.cross_limit } else { 0 },

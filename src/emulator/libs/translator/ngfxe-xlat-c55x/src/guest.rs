@@ -67,6 +67,9 @@ impl<R: Geometry> Guest for C55x<R> {
         if f == Field::WEXTRA {
             return fr.guest.wextra as i64;
         }
+        if f == Field::FETCH_CYCLES {
+            return fr.guest.fetch_cycles as i64;
+        }
         field::get(r, fr, f)
     }
 
@@ -706,6 +709,11 @@ mod tests {
             assert_eq!(i.offset, core::mem::offset_of!(Frame<R>, guest.wextra), "{name}");
             let r = ngfxe_cpu_c55x::regs::Regs::zero();
             assert_eq!(C55x::<R>::get(&r, &f, Field::WEXTRA), i64::from(SAVE), "{name}");
+            f.guest.fetch_cycles = 0x0a00_0700_0400_0001;
+            let i = C55x::<R>::info(Field::FETCH_CYCLES);
+            assert!(i.frame && !i.writable, "{name}: {i:?}");
+            assert_eq!(i.offset, core::mem::offset_of!(Frame<R>, guest.fetch_cycles), "{name}");
+            assert_eq!(C55x::<R>::get(&r, &f, Field::FETCH_CYCLES), f.guest.fetch_cycles as i64);
         }
         check::<Ram64K>();
         check::<Ram80K>();

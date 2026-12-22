@@ -363,16 +363,18 @@ fn put_opts(o: &mut Out<'_>, f: &front::FrontOptions) {
     // the slow pages' flag in bit 0, the fast path's pages past the first in bit 1, the recheck ends checked in the
     // block in bit 2 (the hardware extensions' coprocessor on the bus in bit 3, with the feature `copr`), the far reads
     // in bit 4, the waited ends taken in the block in bit 5, the far writes in bit 6, blocks for runs apart in bit 7
-    let rules = f.bus.bits() << 4;
+    let rules = (f.bus.bits() & 0x0f) << 4;
     #[cfg(not(feature = "copr"))]
     o.u8(u8::from(f.slow_pages) | (f.pages - 1) << 1 | u8::from(f.link_rechecks) << 2 | rules);
     #[cfg(feature = "copr")]
     o.u8(u8::from(f.slow_pages) | (f.pages - 1) << 1 | u8::from(f.link_rechecks) << 2 | u8::from(f.copr) << 3 | rules);
-    o.u8(match f.io {
-        IoMode::Never => 0,
-        IoMode::FirstBundle => 1,
-        IoMode::Any => 2,
-    });
+    // the flags' byte is full: the plain fetches are the I/O byte's bit 7
+    o.u8(u8::from(f.bus.has(front::BusRules::PLAIN_FETCH)) << 7
+        | match f.io {
+            IoMode::Never => 0,
+            IoMode::FirstBundle => 1,
+            IoMode::Any => 2,
+        });
     o.u8(match f.unit {
         Unit::Bundles => 0,
         Unit::Cycles => 1,
@@ -404,7 +406,8 @@ fn get_opts(i: &mut In<'_>) -> Got<front::FrontOptions> {
         b @ 0..=15 => (b & 1 != 0, (b >> 1 & 1) + 1, b & 4 != 0, b & 8 != 0),
         _ => return Err(BAD),
     };
-    let io = match i.u8()? {
+    let mode = i.u8()?;
+    let io = match mode & 0x7f {
         0 => IoMode::Never,
         1 => IoMode::FirstBundle,
         2 => IoMode::Any,
@@ -435,7 +438,11 @@ fn get_opts(i: &mut In<'_>) -> Got<front::FrontOptions> {
         link_rechecks,
         #[cfg(feature = "copr")]
         copr,
-        bus,
+        bus: if mode & 0x80 == 0 {
+            bus
+        } else {
+            bus.with(front::BusRules::PLAIN_FETCH)
+        },
     })
 }
 
@@ -733,7 +740,9 @@ mod tests {
                 icache: true,
                 poll_port: Some(0x821F),
                 // every rule, the C-DSP's runs apart too: the round trip carries flag bit 7
-                bus: front::BusRules::ALL.with(front::BusRules::PRIVATE_RUNS),
+                bus: front::BusRules::ALL
+                    .with(front::BusRules::PRIVATE_RUNS)
+                    .with(front::BusRules::PLAIN_FETCH),
                 ..front::FrontOptions::default()
             },
             snap: busy_regs(),

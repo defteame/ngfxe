@@ -636,6 +636,14 @@ impl Lead3Side for Devs {
 
 /// The running DSP's bus: the subsystem's for its memory, the node's for its I/O.
 impl C55xBus for Fab {
+    /// The DSPs' own blocks, where both have one: a fetch there meets no busy flash and no bank the MCU holds, so
+    /// `fetched` has nothing to report.
+    const PLAIN_FETCH: Option<(u32, u32, u32)> = {
+        use crate::dsp_views::{BLOCK_BASE, BLOCK_BYTES, TIMING};
+        let [a, b] = BLOCK_BYTES;
+        Some((BLOCK_BASE, BLOCK_BASE + if a < b { a } else { b }, TIMING.shared))
+    };
+
     /// TIKU's Lead3 facts (the core's `facts`) \[C:fw, C:run: 05.50 on this node\]:
     ///
     /// - the fast return for vector `10`: the C-DSP returns from its RAM test through RETA after zeroing its stacks,

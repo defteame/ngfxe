@@ -56,6 +56,12 @@ pub trait C55xBus: StepCrossing {
     /// reference facts.
     const CORE: CoreFacts = CoreFacts::REFERENCE;
 
+    /// **The plain program range**: byte addresses `[lo, hi)` where [`C55xBus::fetched`] of an uncached fetch does
+    /// nothing in any state of this bus, and the master ticks each 16-bit word there waits. A translator may charge such
+    /// a fetch itself, by the bundle's decoded wait and the core's clock. None by default: every fetch that waits outside
+    /// the instruction cache is the interpreter's.
+    const PLAIN_FETCH: Option<(u32, u32, u32)> = None;
+
     /// Whether [`C55xBus::CORE`]'s MMRs are in every main data page ([`crate::facts::MmrPages::Every`]). The core
     /// branches on this constant before forming a data address (`crate::exec`'s `data_ea!`), so with the reference's
     /// fact it uses [`crate::exec::Ea::data_in`] with no branch.

@@ -226,6 +226,10 @@ pub(super) struct FetchState {
     pub(super) fill_range: (u32, u32),
     pub(super) fill_frozen: bool,
     pub(super) fill_cycles: Option<Val>,
+    /// A plain fetch's wait ([`Tx::plain_fetch`]), charged at the commit.
+    pub(super) plain_cycles: Option<Val>,
+    /// What the wait is at most, where a loop's check reserves it; 0 where the budget is checked again after it.
+    pub(super) plain_bound: i64,
 }
 
 impl BundleState {

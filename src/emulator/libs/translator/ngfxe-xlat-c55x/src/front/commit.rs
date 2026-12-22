@@ -11,6 +11,9 @@ use super::*;
 pub(super) fn commit<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, two: bool, lc: i64) -> Translated<Next> {
     let next = commit_inner(t, bd, two, lc)?;
     if t.bundle.fetch.costs && t.bundle.fetch.waits && t.setup_due()? {
+        if t.bundle.fetch.plain_cycles.is_some() {
+            return Err(no("a plain fetch with a repeat setup"));
+        }
         if !t.setup_here || !matches!(next, Next::Fall) {
             return Err(no(
                 "a repeat set up in memory that waits where its set-up fetches cannot be charged",
@@ -269,6 +272,13 @@ fn commit_inner<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, two: bool, lc: i64) -> T
     }
     t.b.count(STEPS, 1);
     t.b.count(HITS, t.bundle.fetch.lines);
+    if let Some(cycles) = t.bundle.fetch.plain_cycles {
+        t.b.count_val(CYCLES, cycles);
+        if t.bundle.fetch.plain_bound == 0 {
+            // as a miss's, a cost the budget's check did not know: checked again before the next bundle
+            t.bundle.fetch.fill_cycles = Some(Val::C(1));
+        }
+    }
     t.b.count(INSTR, n);
     t.bundles += 1;
     t.static_cycles.push(0);
@@ -377,6 +387,12 @@ fn commit_inner<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, two: bool, lc: i64) -> T
                 return Err(no("a flow change at a loop's end"));
             }
             ends = ends_at_last(lc as u8, t.bundle.loop_last0, inside, forward).map_err(no)?;
+            // each outcome leaves external levels alone: the context is unknown to the builder past the jump, but no
+            // single repeat was set up (`Tx::setup_due` still asks the queue)
+            if t.bundle.fetch.plain_cycles.is_some() && pair.is_none() && !t.bundle.repeat_set && lc as u8 & SINGLE == 0
+            {
+                t.bundle.no_setup = true;
+            }
         } else if let Some(code) = leave_levels(lc as u8, inside, forward).map_err(no)? {
             // C54CM's loops are BRAF's: `rpt::leave` leaves the context alone
             if t.mode(Mode::C54cm)? {
@@ -462,7 +478,7 @@ fn taken_at_end(b: &mut Builder, target: Val, ends: &[u8], decided: (Option<Val>
 /// The static bundle just committed takes `c` cycles (at most).
 fn note_cycles(t: &mut Tx, c: i64) {
     if let Some(x) = t.static_cycles.last_mut() {
-        *x = (*x).max(c);
+        *x = (*x).max(c + t.bundle.fetch.plain_bound);
     }
 }
 

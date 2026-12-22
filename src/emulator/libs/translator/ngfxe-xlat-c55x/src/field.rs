@@ -277,6 +277,8 @@ pub trait C55xFields: Sized {
     const CFCT: Field = Field::new(89);
     /// frame write guard's extra bits ([`crate::frame::Part::wextra`]): [`crate::frame::SAVE`] in a run apart.
     const WEXTRA: Field = Field::new(90);
+    /// Frame slot: the cycles an uncached fetch of one to four words waits ([`crate::frame::Part::fetch_cycles`]).
+    const FETCH_CYCLES: Field = Field::new(91);
 }
 
 impl C55xFields for Field {
@@ -311,7 +313,7 @@ const fn stack_mode(v: i64) -> StackMode {
 }
 
 /// How many fields.
-pub const COUNT: usize = 91;
+pub const COUNT: usize = 92;
 
 /// The P unit's hidden state in the register file.
 const FLOW: usize = offset_of!(Regs, flow);
@@ -411,15 +413,19 @@ pub const FIELDS: [FieldInfo; COUNT] = [
     FieldInfo::reg("RETA", offset_of!(Regs, reta), W::B32),
     FieldInfo::reg("CFCT", offset_of!(Regs, cfct), W::B8),
     FieldInfo::slot("frame write extra", offset_of!(Frame, guest.wextra)).read_only(),
+    FieldInfo::slot("frame fetch cycles", offset_of!(Frame, guest.fetch_cycles)).read_only(),
 ];
 
 /// [`FIELDS`] for a frame whose write extra ([`C55xFields::WEXTRA`], [`crate::frame::Part::wextra`]) lies at `wextra`:
-/// past the attribute table, which each geometry sizes, so the 64 K preset's place is not the 80 K one's. Every other
-/// field lies where it does in every geometry. The guest's table ([`crate::C55x`]).
+/// past the attribute table, which each geometry sizes, so the 64 K preset's place is not the 80 K one's; the fetch's
+/// waits ([`C55xFields::FETCH_CYCLES`]) lie as far past it in every geometry. Every other field lies where it does in
+/// every geometry. The guest's table ([`crate::C55x`]).
 #[must_use]
 pub const fn fields(wextra: usize) -> [FieldInfo; COUNT] {
     let mut t = FIELDS;
     t[<Field as C55xFields>::WEXTRA.index()] = FieldInfo::slot("frame write extra", wextra).read_only();
+    let cycles = wextra + (offset_of!(Frame, guest.fetch_cycles) - offset_of!(Frame, guest.wextra));
+    t[<Field as C55xFields>::FETCH_CYCLES.index()] = FieldInfo::slot("frame fetch cycles", cycles).read_only();
     t
 }
 

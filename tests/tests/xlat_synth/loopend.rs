@@ -1464,3 +1464,63 @@ fn what_stays_the_interpreter_s_stays_so() {
         refused(&format!("{world:?}, the desktop executor"), &t, stops, min * 2 / 3);
     }
 }
+
+/// **A conditional branch as a loop's last bundle, fetched plainly** (`BusRules::PLAIN_FETCH`): past it the block knows
+/// no repeat was set up, so the loop runs in blocks, its fetches charged, to its end and by the branch out.
+#[test]
+fn a_plain_fetch_at_a_loop_s_last_branch() {
+    use ngfxe_cpu_c55x::regs::loop_ctx::{Kind, Levels};
+    let mut p = Prog::default();
+    let out = p.label();
+    p.ar4_down();
+    let last = p.bytes.len() as u32;
+    p.bcc(relop(0, AR4), out);
+    p.ins(ADD_K4, &[(b'k', 3), (b'D', 0)], false);
+    p.here(out);
+    let past = p.bytes.len() as u32;
+    p.ins(ADD_K4, &[(b'k', 5), (b'D', 0)], false);
+    let code = p.finish().0;
+    for turns in [300, 301] {
+        let (mut a, mut b, mut ba, mut bb) = loop_case(1);
+        for bus in [&mut ba, &mut bb] {
+            bus.cache = Some(2);
+            bus.word_wait = cache::WORD_WAIT;
+            let at = synth::CODE as usize;
+            bus.ram[at..at + code.len()].copy_from_slice(&code);
+        }
+        for c in [&mut a, &mut b] {
+            c.set_rate(13, 1);
+            assert!(c.set_mode(ngfxe_cpu_c55x::Mode::Caen, false));
+            let r = c.regs_mut();
+            r.loop_ctx = Levels {
+                l0: Some(Kind::External),
+                l1: None,
+            }
+            .code()
+            .unwrap();
+            r.rsa[0] = synth::CODE;
+            r.rea[0] = synth::CODE + last;
+            r.brc[0] = turns - 1;
+            r.ar[4] = 300;
+            r.flow.ibq = [0, 0];
+        }
+        let mut xl = Dispatcher::new(
+            Safe::new(),
+            DispatchOptions {
+                hot: 1,
+                min_start: 1,
+                front: FrontOptions {
+                    icache: true,
+                    bus: BusRules::PLAIN_FETCH,
+                    ..FrontOptions::default()
+                },
+                ..DispatchOptions::default()
+            },
+        );
+        let ran = lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut xl, 600).unwrap();
+        assert_eq!(a.regs().pc, synth::CODE + past);
+        assert_eq!(a.regs().loop_ctx, 0);
+        assert!(a.stopped().is_none() && b.stopped().is_none());
+        assert!(ran > 550, "{ran} translated out of 600");
+    }
+}

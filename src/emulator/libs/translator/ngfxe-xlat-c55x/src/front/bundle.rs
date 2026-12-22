@@ -156,7 +156,11 @@ pub(super) fn bundle<B: C55xBus>(t: &mut Tx, bd: &Bundle<B>, pre: Option<(Field,
     let mut blocks = core::mem::take(&mut t.setup_guards);
     let mut own = Vec::new();
     if own_fetch {
-        t.bundle.fetch.lines = t.fetch_of(bd, bd.a.pc, &mut own)?;
+        if bd.cacheable && !t.cache_on && bd.fetch_wait != 0 {
+            t.plain_fetch(bd, pre.is_none())?;
+        } else {
+            t.bundle.fetch.lines = t.fetch_of(bd, bd.a.pc, &mut own)?;
+        }
     }
     let mut guarded = t.fetch_guards(&blocks);
     if guarded.is_ok() && !own.is_empty() {

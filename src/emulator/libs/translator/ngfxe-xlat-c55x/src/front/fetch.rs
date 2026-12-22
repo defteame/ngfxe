@@ -6,6 +6,53 @@
 use super::*;
 
 impl Tx {
+    /// **A plain fetch**: the bundle's, with the instruction cache off, from the range the bus declares
+    /// (`C55xBus::PLAIN_FETCH`), its wait charged at the commit in the cycles the frame holds for its length
+    /// ([`crate::frame::Part::fetch_cycles`]). The wait is rounded once a bundle, so a bundle with another wait (a port's,
+    /// a repeat's set-up fetches) is the interpreter's. Outside a loop (`main`) the budget is checked again after it
+    /// ([`FetchState::plain_cycles`]); in one, whose budget is checked an iteration at a time, the wait must be within
+    /// a bound the check reserves.
+    pub(super) fn plain_fetch<B: C55xBus>(&mut self, bd: &Bundle<B>, main: bool) -> Translated<()> {
+        let refuse = no("a bundle whose fetch costs time (memory that waits, not through the instruction cache)");
+        if !self.opts.bus.has(BusRules::PLAIN_FETCH) {
+            return Err(refuse);
+        }
+        let Some((start, end, ticks)) = B::PLAIN_FETCH else {
+            return Err(refuse);
+        };
+        let lo = bd.a.pc;
+        let hi = bd.next;
+        let words = hi.saturating_sub(lo).div_ceil(2);
+        if !self.opts.icache
+            || self.mode(Mode::Caen)?
+            || lo < start
+            || hi > end
+            || !(1..=4).contains(&words)
+            || ticks.checked_mul(words) != Some(bd.fetch_wait)
+        {
+            return Err(refuse);
+        }
+        let packed = self.b.ld(Field::FETCH_CYCLES);
+        let part = self.b.shru(packed, i64::from((words - 1) * 16));
+        let cycles = self.b.and(part, Val::C(0xffff));
+        let ok = if main && self.setup_here && self.b.top_pos().1 {
+            self.b.ne(cycles, Val::C(0))
+        } else {
+            // the bound: four cycles a word (45 ticks a word at 14 ticks a cycle fit); a wait past it (a faster clock)
+            // or one that does not fit the frame's 16 bits (0) leaves the bundle to the interpreter
+            let bound = match self.opts.unit {
+                Unit::Cycles => i64::from(words) * 4,
+                Unit::Bundles => i64::from(u16::MAX),
+            };
+            self.bundle.fetch.plain_bound = bound;
+            let less_one = self.b.sub(cycles, Val::C(1));
+            self.b.ltu(less_one, Val::C(bound))
+        };
+        self.guard(ok)?;
+        self.bundle.fetch.plain_cycles = Some(cycles);
+        Ok(())
+    }
+
     /// The bundle's fetch through the instruction cache (its own, and the set-up fetches it owes,
     /// [`Tx::setup_guards`]): each cache block it takes is checked with the bundle's guards before it commits
     /// ([`ngfxe_xlat::ir::Inst::Fetched`]; a line not held leaves the bundle to the interpreter).
@@ -72,6 +119,9 @@ impl Tx {
     /// The bundle's fill check made a guard: the bundle reaches the I/O space (its waits are its accesses' too, and a
     /// guard may not follow a port read), so a line not held leaves it to the interpreter.
     pub(super) fn fill_to_guard(&mut self) -> Translated<()> {
+        if self.bundle.fetch.plain_cycles.is_some() {
+            return Err(no("a plain fetch with a possible bus wait"));
+        }
         match self.bundle.fetch.fill_check.take() {
             Some(ok) => self.guard(ok),
             None => Ok(()),
