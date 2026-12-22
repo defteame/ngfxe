@@ -446,6 +446,7 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
         capabilities,
         unavailable: r.unavailable,
         audioQueue: r.audio_adaptive === true ? "adaptive" : (r.audio_queue ?? null),
+        left: r.resume?.key ?? null,
       };
     },
     async askStorage() {

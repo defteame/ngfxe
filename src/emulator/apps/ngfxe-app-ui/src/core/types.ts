@@ -421,6 +421,9 @@ export interface CoreInfo {
   /** How much sound the host queues before it plays, milliseconds, or "adaptive" (`host_audio`: the desktop's
    *  `audio.toml`); null where the page keeps its own (per browser). */
   audioQueue: number | "adaptive" | null;
+  /** The phone that ran when the program was ended without closing it, by its card's key: it goes on from the moment it
+   *  was left in as the page starts (null: none, or a host that keeps no such moment). */
+  left: string | null;
 }
 
 /** The rewind ring's capture a failure left in the phone's folder, and the failure. */

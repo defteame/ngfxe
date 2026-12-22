@@ -606,6 +606,8 @@ async function launcherFrom(p, s) {
   // … nor a card in the phone's view
   const card = await p.eval(`!!document.querySelector("[data-privacy-card]")`);
   await guestWait(p, await guestMs(p), 500);
+  // the desktop keeps no moment to go on from (the Android app does)
+  running.moment = existsSync(join(running.folder, "resume"));
   await closePhone(p);
   // the library listed again once the keeper wrote the phone's files: the phone with its memory
   const back = await stateWhen(
@@ -622,6 +624,7 @@ async function launcherFrom(p, s) {
     !s.capabilities.includes("import") &&
     running.scale === 3 &&
     !running.fit &&
+    !running.moment &&
     kept?.memory === true &&
     /scale\s*=\s*3/.test(text) &&
     privacy.ok &&

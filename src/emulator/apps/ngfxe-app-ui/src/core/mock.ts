@@ -2837,6 +2837,7 @@ export function createMockCore(opts: MockOptions = {}): DemoCore {
         ],
         unavailable: [{ capability: "internet", reason: "The demo core has no internet: it runs no phone" }],
         audioQueue: null,
+        left: null,
       });
     },
     on(event, cb) {

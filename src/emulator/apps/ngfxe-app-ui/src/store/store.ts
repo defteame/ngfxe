@@ -896,6 +896,24 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
       }
     };
 
+    /** Goes on with the phone the program was ended in, from the moment it was left in, once the library lists it (the
+     *  first listing may come before every phone is read). The core starts it from power-on where that moment is no
+     *  good, and says so. */
+    const goOn = (key: string) => {
+      const settled = () => {
+        if (cardOf(get(), key) === undefined) return !get().scanning;
+        void get().startPhone(key, "resume");
+        return true;
+      };
+      if (settled()) return;
+      const stop = core.on("library", () => {
+        // the store takes the library first (its own listener came before this one)
+        queueMicrotask(() => {
+          if (settled()) stop();
+        });
+      });
+    };
+
     const kept = readAppearance(
       (key) => deps.prefs.get(key),
       (key, value) => {
@@ -1011,6 +1029,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
             void get().listLive("camera");
             void get().listLive("mic");
           }
+          if (info.left !== null) goOn(info.left);
         } catch (e) {
           set({ phase: "failed", startError: errorText(e), scanning: false });
         }
