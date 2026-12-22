@@ -20,9 +20,8 @@ import {
 } from "./drive.mjs";
 
 /** How long the WebKit stand-in's `interrupted-still` lets a resumed clock run before standing it still, ms [S]: a
- *  moment, a few render quanta. In the run it plays, the resumed clock moved after the tap and then stood still [D: the
- *  tap's check, which replaces a context whose clock stood still since the tap, kept it, and seconds later the clock
- *  read one value at two readings a second apart]; no series of it was recorded. */
+ *  moment, a few render quanta. The clock the page reads can still move once after that, as its audio device takes its
+ *  sound (50 ms at once on a virtual output [D]). */
 const MOVES_MS = 50;
 
 /** The scenes, over e2e.mjs's helpers: its page (`page`), waits and readings, the sound tap's script, the run's options
@@ -249,17 +248,43 @@ export function soundScenes({ page, stillScreen, soundItem, fingerTap, toStation
     })()`);
   }
 
+  /** The newest context plays on: all its windows ran, and its clock moved on. */
+  function playsOn(m) {
+    const [a, b] = m.clock;
+    return m.windows > 0 && m.running === m.windows && a !== null && b !== null && b - a > 0.5;
+  }
+
   /** Heard again: most of the newest context's windows ran and were loud, and its clock moved on. */
   function heardAgain(m) {
-    return (
-      m.windows > 0 &&
-      m.loud * 2 > m.windows &&
-      m.rms_max > 0.01 &&
-      m.clock[0] !== null &&
-      m.clock[1] !== null &&
-      m.clock[1] - m.clock[0] > 0.5
-    );
+    const [a, b] = m.clock;
+    return m.windows > 0 && m.loud * 2 > m.windows && m.rms_max > 0.01 && a !== null && b !== null && b - a > 0.5;
   }
+
+  /** The station after a return: about five seconds of the newest context, with the phone's time they began at
+   *  (`phone_ms`); measured once more only where the context plays on and was quiet. The station's tune follows the
+   *  phone's time alone, 136.6 s long, its last five near silence: a measurement that begins 130 to 134 s into it hears
+   *  less than half its windows on a page that plays it [D: the tune's own loudness, which the scene's quiet returns
+   *  follow], and one that begins five seconds later most of them. */
+  async function stationAgain(p) {
+    const tries = [];
+    for (;;) {
+      const from = await p.eval("performance.now()");
+      const phone_ms = await guestMs(p);
+      await guestWait(p, phone_ms, 4000);
+      const m = { phone_ms: Math.round(phone_ms), ...(await newestHeard(p, from)) };
+      tries.push(m);
+      if (tries.length === 2 || heardAgain(m) || !playsOn(m)) return tries;
+    }
+  }
+
+  /** How loud the station was at each measurement of a return (`stationAgain`), in words: a second one never hides the
+   *  first. */
+  const loudness = (tries) =>
+    tries.map(
+      (m, i) =>
+        `${i === 0 ? "first" : "again"}: ${m.loud} of ${m.windows} windows loud, the loudest ${m.rms_max.toFixed(3)}, ` +
+        `the phone at ${(m.phone_ms / 1000).toFixed(1)} s`,
+    );
 
   /** A return's new contexts (`replaced`, the sound tap's count) as intended, `why` being the page's reason for its
    *  latest replacement (`replacedFor` in `src/app/audio.ts`): one on the tap for `dead` (resume never answered) and
@@ -432,9 +457,8 @@ export function soundScenes({ page, stillScreen, soundItem, fingerTap, toStation
         }
         const on = await sign("on", 8000);
         await keep(`${how}-on`);
-        const from = await p.eval("performance.now()");
-        await guestWait(p, await guestMs(p), 4000);
-        const m = await newestHeard(p, from);
+        const tries = await stationAgain(p);
+        const m = tries.at(-1);
         const replaced = m.contexts - before;
         const sound = await p.eval("window.__ngfxe.state().sound");
         const ok =
@@ -442,7 +466,8 @@ export function soundScenes({ page, stillScreen, soundItem, fingerTap, toStation
           on === true &&
           (held === null || held.sign === true) &&
           replacedAsMeant(how, replaced, sound?.replacedFor ?? null);
-        returns.push({ how, ok, held, on, replaced, heard: m, sound, around: await clocksAround(p, began) });
+        const around = await clocksAround(p, began);
+        returns.push({ how, ok, loudness: loudness(tries), held, on, replaced, heard: tries, sound, around });
       }
       const applied = await p.eval("window.__webkit.applied");
       // a sound kept whole (the start-up tune: the page's DSP is the phone's own code) played while the station plays
