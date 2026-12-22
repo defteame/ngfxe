@@ -5,9 +5,9 @@
 // speed, the pacer's re-anchors and the sound's gaps (the driver's model of the ring, kinds 11 and 12, and the audio
 // worklet's own, kinds 1 to 3).
 //
-//   node paced.mjs --dist DIR --die DIR --scenes FILE.json [--out FILE.json] [--queue MS] [--query K=V]
+//   node paced.mjs --dist DIR --die DIR --scenes FILE.json [--out FILE.json] [--queue MS] [--query K=V] [--family NAME]
 //                  [--frame-limit] [--profile DIR [--profile-scene NAME,...]] [--card FILE] [--shots DIR]
-//                  [--fake-camera] [--trace]
+//                  [--fake-camera] [--trace] [--speed-on NAME]... [--speed-off NAME]...
 //
 // The build in DIR is served on a free loopback port with its own headers (`_headers`: cross-origin isolated), and the
 // app opened with the early models offered and LLE mode (`?flag.models.early=on&dsp=lle`). The die's folder (a die
@@ -51,13 +51,34 @@
 // rows, a tenth of a second of wall each: the slices and the longest, the yields, the compiles, the ring's fill, the
 // pacer's lag), every gap since the held state loaded (start, length, kind) on the same clock, and each key as it went
 // (the status's step then). Each result also has `keys_late`: each press's steps past its own when it went.
+//
+// A day's file (`../days`, `day.mjs`) is a scene too, alone (`--scenes days/6220.json`): from power-on, with the calls
+// that ring it (`calls`: `{ "at" (steps), "from" }`), each made as a person makes one (*Phone › Incoming
+// call…*, *Call the phone*) with the dialog opened a few seconds before its step; and the page's screen kept at each
+// step of its `shots` where `--shots` is given. `--family NAME` is the family whose module the page starts with
+// (`tiku` unless given; `upp`: the page's own first modules).
+//
+// `--speed-on NAME` and `--speed-off NAME` turn a speed switch of the node on or off for the run, by the node's name
+// (the 6230's `ngfxe-node-tiku/src/levers.rs`), as `scene_speed` takes them; each result names them.
+//
+// `--chrome-arg ARG` starts Chrome with one more argument: `--disable-direct-composition` where the computer's screen is
+// off (headless Chrome else draws ten frames a second there). Each result has the page's drawing rate (`draws`, frames a
+// second): on Home before the phone starts, and after the last scene with the phone running. No scene is measured while
+// its rate is read.
 import { createServer } from "node:http";
 import { readdirSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, extname, join, resolve } from "node:path";
 import { launch, openPage, sleep, until } from "../../../browser/cdp.mjs";
 import { siteHeaders } from "../../../browser/site-headers.mjs";
-import { click, makePhone, phoneMenu, powerOn, state } from "../../../../src/emulator/apps/ngfxe-app-ui/test/drive.mjs";
+import {
+  click,
+  clickSettled,
+  makePhone,
+  phoneMenu,
+  powerOn,
+  state,
+} from "../../../../src/emulator/apps/ngfxe-app-ui/test/drive.mjs";
 import { png, strip } from "./cells.mjs";
 
 /** Steps a guest second (the 6230's 26 MHz step). */
@@ -69,7 +90,8 @@ const MIN_HOLD_MS = 60;
 
 const USAGE =
   "usage: node paced.mjs --dist DIR --die DIR --scenes FILE.json [--out FILE.json] [--queue MS] [--query K=V] " +
-  "[--frame-limit] [--profile DIR [--profile-scene NAME,...]] [--card FILE] [--shots DIR] [--fake-camera] [--trace]";
+  "[--family NAME] [--frame-limit] [--profile DIR [--profile-scene NAME,...]] [--card FILE] [--shots DIR] " +
+  "[--fake-camera] [--trace] [--speed-on NAME]... [--speed-off NAME]... [--chrome-arg ARG]...";
 const args = process.argv.slice(2);
 const opt = (name) => {
   const i = args.indexOf(name);
@@ -81,6 +103,7 @@ const scenesFile = opt("--scenes");
 const out = opt("--out");
 const queue = opt("--queue");
 const query = opt("--query");
+const family = opt("--family") ?? "tiku";
 const profileDir = opt("--profile");
 const profiled = (opt("--profile-scene") ?? "").split(",").filter((x) => x !== "");
 const frameLimit = args.includes("--frame-limit");
@@ -89,11 +112,17 @@ const shots = opt("--shots");
 if (shots !== null) await mkdir(shots, { recursive: true });
 const fakeCamera = args.includes("--fake-camera");
 const trace = args.includes("--trace");
+/** Chrome's further arguments (`--chrome-arg`). */
+const chromeArgs = args.flatMap((a, i) => (a === "--chrome-arg" ? [args[i + 1]] : []));
+/** The node's speed switches of the run, by the node's names, as the page's flags send them. */
+const speed = args.flatMap((a, i) =>
+  a === "--speed-on" || a === "--speed-off" ? [{ name: args[i + 1], on: a === "--speed-on" }] : [],
+);
 if (!dist || !die || !scenesFile) {
   console.error(USAGE);
   process.exit(2);
 }
-const scenes = JSON.parse(await readFile(scenesFile, "utf8"));
+const scenes = [JSON.parse(await readFile(scenesFile, "utf8"))].flat();
 
 /** A phone key as the built-in keyboard map presses it: the DevTools' key event's fields. */
 const PC_KEYS = {
@@ -110,6 +139,7 @@ const PC_KEYS = {
 for (let d = 0; d <= 9; d++) {
   PC_KEYS[String(d)] = { code: `Digit${d}`, key: String(d), windowsVirtualKeyCode: 48 + d };
 }
+PC_KEYS.star = { code: "KeyS", key: "s", windowsVirtualKeyCode: 83 };
 
 /** A count as `--keys` spells it (`430M`, `1.5G`, `40K`, digits). */
 function count(s) {
@@ -251,10 +281,64 @@ async function startProfiles(b, p, name) {
   };
 }
 
+/** The guest's lead of a call's dialog over the call, steps: time to open the menu and the dialog. */
+const CALL_LEAD = 3 * HZ;
+
+/** *Phone › Incoming call…* on the phone's page, open with the caller's number typed; asked again where a press took
+ *  nothing (the page still moving). */
+async function callDialog(p, from) {
+  const open = () => p.eval(`!!document.querySelector('[role="dialog"] input[name="from"]')`);
+  for (let i = 0; i < 3 && !(await open()); i++) {
+    await clickSettled(p, '[role="menubar"] button', "Phone");
+    await clickSettled(p, '[role="menuitem"]', "Incoming call", 3000).catch(() => null);
+    await until(open, 3000, "the call's dialog").catch(() => null);
+  }
+  await p.eval(`(() => {
+    const e = document.querySelector('[role="dialog"] input[name="from"]');
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(e, ${JSON.stringify(from)});
+    e.dispatchEvent(new Event("input", { bubbles: true }));
+  })()`);
+}
+
+/** The call made, and the keyboard the phone's again: a dialog gives the focus back to the menu's button. */
+async function callMade(p) {
+  await click(p, '[role="dialog"] button', "Call the phone");
+  await until(() => p.eval(`!document.querySelector('[role="dialog"]')`), 5000, "the call's dialog gone");
+  await p.eval(`document.activeElement?.blur()`);
+}
+
+/** The phone's screen as the page shows it, at `file`: the LCD's box captured at four of its pixels to the phone's one,
+ *  so each cell is read from its middle. */
+async function shoot(p, file) {
+  const box = await p.eval(`(() => {
+    const b = document.querySelector("[data-lcd]").getBoundingClientRect();
+    return { x: b.left, y: b.top, width: b.width, height: b.height };
+  })()`);
+  const { data } = await p.send("Page.captureScreenshot", {
+    format: "png",
+    clip: { ...box, scale: 512 / box.width },
+  });
+  await writeFile(file, Buffer.from(data, "base64"));
+}
+
+/** The frames the page draws in a second. */
+const DRAWS = `new Promise((ok) => {
+  let first = null;
+  let n = 0;
+  const frame = (t) => {
+    if (first === null) first = t;
+    else n += 1;
+    if (t - first < 1000) requestAnimationFrame(frame);
+    else ok(Math.round((n * 10000) / (t - first)) / 10);
+  };
+  requestAnimationFrame(frame);
+})`;
+
 const results = [];
 const b = await launch({
   args: [
     "--mute-audio",
+    ...chromeArgs,
     ...(fakeCamera ? ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"] : []),
     "--autoplay-policy=no-user-gesture-required",
     "--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2",
@@ -270,12 +354,25 @@ try {
   // that holds a 6230 starts the TIKU module at once, which takes the die in and runs it), and the sound queue as a
   // person chose it
   const kept = {
-    "ngfxe.family": "tiku",
+    ...(family === "upp" ? {} : { "ngfxe.family": family }),
     ...(queue === null ? {} : { "ngfxe.audioQueue": queue === "adaptive" ? "adaptive" : String(Number(queue)) }),
   };
   await p.send("Page.addScriptToEvaluateOnNewDocument", {
     source: `try { for (const [k, v] of Object.entries(${JSON.stringify(kept)})) localStorage.setItem(k, v); } catch {}`,
   });
+  if (speed.length > 0) {
+    // the page's `hello` to its core, with the switches after its flags' own
+    await p.send("Page.addScriptToEvaluateOnNewDocument", {
+      source: `(() => {
+        const post = Worker.prototype.postMessage;
+        Worker.prototype.postMessage = function (m, ...rest) {
+          const c = m?.command;
+          const speed = [...(c?.speed ?? []), ...${JSON.stringify(speed)}];
+          return post.call(this, c?.type === "hello" ? { ...m, command: { ...c, speed } } : m, ...rest);
+        };
+      })()`,
+    });
+  }
   await p.send("Page.navigate", { url: `${base}?flag.models.early=on&dsp=lle${query ? `&${query}` : ""}` });
   await until(
     async () => {
@@ -333,6 +430,7 @@ try {
     await click(p, "[role=dialog] button", "Close");
     await until(() => p.eval(`!document.querySelector("[data-memory-card]") || null`), 10000, "the dialog closed");
   }
+  const draws = { home: await p.eval(DRAWS), end: null };
   await powerOn(p, 1, phone.name);
   console.log(`page      ${image.product}: ${image.key} imported, ${phone.name} running`);
   for (const sc of scenes) {
@@ -381,6 +479,10 @@ try {
       // the keys (the module head): the next press, and the one held until its release is due
       let next = 0;
       let held = null;
+      // the calls (the module head): the next, and whether its dialog is open; the screens still to keep
+      const calls = (sc.calls ?? []).map((c) => ({ at: count(String(c.at)), from: c.from }));
+      const looksAt = shots === null ? [] : (sc.shots ?? []).map((x) => count(String(x))).sort((a, c) => a - c);
+      let asked = false;
       for (;;) {
         const now = performance.now();
         const x = await p.eval(READ);
@@ -407,6 +509,19 @@ try {
           held = { ...k, downAt: performance.now() };
           sent.push({ name: k.name, down: true, at: k.step, steps: x.steps });
         }
+        if (calls.length > 0 && held === null && !asked && x.steps >= calls[0].at - CALL_LEAD) {
+          await callDialog(p, calls[0].from);
+          asked = true;
+        }
+        if (asked && x.steps >= calls[0].at) {
+          await callMade(p);
+          sent.push({ name: "call", down: true, at: calls[0].at, steps: x.steps });
+          calls.shift();
+          asked = false;
+        }
+        if (looksAt.length > 0 && x.steps >= looksAt[0]) {
+          await shoot(p, join(shots, `${sc.name}-${String(looksAt.shift()).padStart(11, "0")}.png`));
+        }
         if (x.steps >= end) break;
         if (now - first.wall > 600_000) throw new Error(`${sc.name}: ten minutes of wall and not done`);
         await sleep(20);
@@ -417,16 +532,7 @@ try {
       if (shots !== null) {
         // the screen as the page shows it, its cells read; the vibra's facts
         const file = join(shots, `${sc.name}.png`);
-        // the LCD's box captured at four of its pixels to the phone's one, so each cell is read from its middle
-        const box = await p.eval(`(() => {
-          const b = document.querySelector("[data-lcd]").getBoundingClientRect();
-          return { x: b.left, y: b.top, width: b.width, height: b.height };
-        })()`);
-        const { data } = await p.send("Page.captureScreenshot", {
-          format: "png",
-          clip: { ...box, scale: 512 / box.width },
-        });
-        await writeFile(file, Buffer.from(data, "base64"));
+        await shoot(p, file);
         r.cells = strip(png(await readFile(file)));
         r.haptics = await p.eval(`(() => { const h = window.__ngfxe.haptics; return h ? h() : null; })()`);
       }
@@ -532,8 +638,10 @@ try {
       console.log(`scene     ${sc.name}: ${r.error}`);
       code = 1;
     }
-    results.push(r);
+    results.push(speed.length > 0 ? { ...r, speed, draws } : { ...r, draws });
   }
+  draws.end = await p.eval(DRAWS);
+  console.log(`draws     ${draws.home} frames a second on Home, ${draws.end} after the last scene`);
 } catch (e) {
   console.error(`paced.mjs: ${e instanceof Error ? e.stack : String(e)}`);
   code = 1;

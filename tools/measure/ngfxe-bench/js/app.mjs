@@ -12,7 +12,7 @@
 //   node app.mjs (--dist DIR | --url URL) [--engine chrome|webkit] [--family NAME] [--xlat on|off|ab]
 //                  [--mcu-xlat on|off|ab] [--switch NAME] [--speed-off NAME]... [--speed-on NAME]... [--maker on|off|ab|rounds]
 //                  [--ring on|off|ab] [--slice N] [--makers N] [--not-isolated] [--rounds N] [--hashes] [--sounds] [--stamp N]
-//                  [--then STEPS[@DIE][+snap]]... [--profile FILE]
+//                  [--then STEPS[@DIE][+snap]]... [--profile FILE] [--chrome-arg ARG]... [--draws]
 //                  run DIE --steps N [--snapshot-in FILE] [--net off|gprs=1] [--camera FILE|pattern|none]
 //                  [--keys SPEC] [--quiet] [--dsp hle|lle] [--store-in FILE] [--store-out FILE]
 //
@@ -75,6 +75,10 @@
 // with 26 M a stamp it also prints the run's 20 gs window rates (`windows`: a call's cold 0-20 gs and its steady state
 // 40-60 gs, 108), read from one run.
 //
+// `--chrome-arg ARG` (again for more) starts Chrome with one more argument (`--disable-direct-composition` where the
+// computer's screen is off), and `--draws` prints the page's drawing rate before and after the runs (`draws`, frames a
+// second; about ten while the frame clock is limited, which it is here: the page draws nothing over a run).
+//
 // Wall time is the worker's own, from its first slice to its last; the session's opening and the snapshot's restore
 // come before it, as for `run`. CPU time is the renderer processes' (CDP's SystemInfo.getProcessInfo) from the request
 // to the answer: the worker's thread, the page's idle main thread, V8's compiles and the session's opening.
@@ -88,7 +92,7 @@ import { siteHeaders } from "../../../browser/site-headers.mjs";
 import { median, runLines } from "./stats.mjs";
 
 const USAGE =
-  "usage: node app.mjs (--dist DIR | --url URL) [--engine chrome|webkit] [--family NAME] [--xlat on|off|ab] [--mcu-xlat on|off|ab] [--switch NAME] [--speed-off NAME]... [--speed-on NAME]... [--maker on|off|ab|rounds] [--ring on|off|ab] [--makers N] [--slice N] [--not-isolated] [--rounds N] [--hashes] [--sounds] [--stamp N] [--then STEPS[@DIE][+snap]]... [--profile FILE] run DIE " +
+  "usage: node app.mjs (--dist DIR | --url URL) [--engine chrome|webkit] [--family NAME] [--xlat on|off|ab] [--mcu-xlat on|off|ab] [--switch NAME] [--speed-off NAME]... [--speed-on NAME]... [--chrome-arg ARG]... [--draws] [--maker on|off|ab|rounds] [--ring on|off|ab] [--makers N] [--slice N] [--not-isolated] [--rounds N] [--hashes] [--sounds] [--stamp N] [--then STEPS[@DIE][+snap]]... [--profile FILE] run DIE " +
   "--steps N [--snapshot-in FILE] [--net off|gprs=1] [--camera FILE|pattern|none] [--keys SPEC] [--quiet] " +
   "[--dsp hle|lle] [--store-in FILE] [--store-out FILE]";
 const argv = process.argv.slice(2);
@@ -98,6 +102,8 @@ let xlat = null;
 let mcuXlat = null;
 const speedOff = [];
 const speedOn = [];
+const chromeArgs = [];
+let draws = false;
 let family = null;
 // the node's speed switch `--mcu-xlat` turns
 let switchName = "mcu-xlat";
@@ -127,6 +133,10 @@ while (argv.length && argv[0] !== "run") {
     speedOff.push(String(argv.shift()));
   } else if (k === "--speed-on") {
     speedOn.push(String(argv.shift()));
+  } else if (k === "--chrome-arg") {
+    chromeArgs.push(String(argv.shift()));
+  } else if (k === "--draws") {
+    draws = true;
   } else if (k === "--family") {
     family = argv.shift();
   } else if (k === "--switch") {
@@ -370,6 +380,19 @@ const MAKER_STATE = `(() => {
   };
 })()`;
 
+/** The frames the page draws in a second (`--draws`). */
+const DRAWS = `new Promise((ok) => {
+  let first = null;
+  let n = 0;
+  const frame = (t) => {
+    if (first === null) first = t;
+    else n += 1;
+    if (t - first < 1000) requestAnimationFrame(frame);
+    else ok(Math.round((n * 10000) / (t - first)) / 10);
+  };
+  requestAnimationFrame(frame);
+})`;
+
 /** The page, in Chrome over CDP or in Playwright's WebKit: its state, a file input's files, an expression's value (a
  *  promise awaited), the renderers' CPU time (Chrome only), and its core worker's maker (`maker()`: MAKER_STATE's
  *  answer, null without an LLE worker). */
@@ -400,7 +423,7 @@ async function open(url) {
   }
   // the frame rate stays limited: the page is idle while the worker runs, and an unlimited frame clock would spend a
   // core on it
-  const cb = await launch({ args: ["--mute-audio"], unthrottled: false });
+  const cb = await launch({ args: ["--mute-audio", ...chromeArgs], unthrottled: false });
   const p = await openPage(cb.cdp, url);
   return {
     product: cb.product,
@@ -556,6 +579,7 @@ try {
     else plan.push([k, xlat === null ? null : xlat === "on", withMaker, mx]);
   }
   const done = [];
+  const drawn = draws ? await b.eval(DRAWS) : null;
   for (const [k, x, m, u] of plan) {
     const pg = (maker === "ab" || ring === "ab") && !m ? other : b;
     let req = x === null ? request : { ...request, xlat: x };
@@ -784,6 +808,7 @@ try {
       );
     }
   }
+  if (draws) console.log(`draws     ${drawn} frames a second before the runs, ${await b.eval(DRAWS)} after them`);
   console.log(
     `browser   ${b.product}, the web app's core in a dedicated worker, ${done[0]?.res.slices ?? 0} slices` +
       (b.isolated ? ", cross-origin isolated" : ", not cross-origin isolated") +

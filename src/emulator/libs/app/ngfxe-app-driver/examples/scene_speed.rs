@@ -11,7 +11,7 @@
 //!             [--call-in STEP:FROM] [--camera FILE|pattern] [--speed-on NAME]... [--speed-off NAME]...
 //!             [--session | --paced] [--interactive] [--every N] [--no-kept] [--takes N] [--queue MS] [--floor MS]
 //!             [--adaptive] [--hash]
-//!             [--bare | --operator] [--screenshot FILE.png]
+//!             [--bare | --operator] [--screenshot FILE.png] [--day FILE.json] [--trace FILE.json] [--shots DIR]
 //! ```
 //!
 //! The phone has the options the apps give a new phone, fitted to its board as the launcher fits them
@@ -38,6 +38,11 @@
 //! at the step its last slice ended), so two ways over the same steps can be shown to end the same. `--screenshot`
 //! keeps the screen at the end as a PNG (a pixel a pixel), so what a scene drew there (the heavy load's cells among it)
 //! can be read.
+//!
+//! `--day FILE` takes the scene from a day's file (`tools/measure/ngfxe-bench/days`): its length, keys, calls and
+//! camera. `--trace FILE` keeps what the driver counted, for the day's judge (`tools/measure/ngfxe-bench/js/day.mjs`):
+//! the timeline's rows, the sound's gaps, each key's wall time, each frame's and each sound's onset. `--shots DIR`
+//! keeps the screen at each step of the day's `shots` as `DIR/STEP.png`.
 
 #![allow(
     clippy::print_stdout,
@@ -63,11 +68,12 @@ mod scene {
     use std::time::{Duration, Instant};
 
     use ngfxe_app_driver::driver::{FrameHeader, Given, Host, Job, Launch, Next, PageEvent, Persist, Phone};
-    use ngfxe_app_model::command::PhoneCmd;
+    use ngfxe_app_model::command::{PhoneCmd, PhoneState};
     use ngfxe_app_model::keymap::KeyMap;
     use ngfxe_app_model::options::BuzzerChoice;
     use ngfxe_app_proto::face::Face;
-    use ngfxe_app_proto::protocol::{AudioGap, CoreStats};
+    use ngfxe_app_proto::protocol::{AudioGap, CoreStats, TraceRow};
+    use ngfxe_app_proto::status::{CallView, NetView};
     use ngfxe_emu_proto::api::{Command, Event};
     use ngfxe_emu_proto::common::{HostPath, PlugAction, PlugAt};
     use ngfxe_emu_proto::options::{DspChoice, ImageSource, NetHost, NetHostEvent, SessionOptions};
@@ -113,6 +119,13 @@ mod scene {
         hash: bool,
         /// Where the end's screen is kept.
         shot: Option<String>,
+        /// Where the driver's counts are kept (`--trace`).
+        trace: Option<String>,
+        /// The folder of the day's screens (`--shots`) and the steps they are kept at, ascending.
+        shots: Option<String>,
+        shot_at: Vec<u64>,
+        /// The scene is a day's: it ends with the phone running.
+        day: bool,
         /// The options a phone opens with.
         options: Opened,
     }
@@ -172,6 +185,10 @@ mod scene {
             adaptive: false,
             hash: false,
             shot: None,
+            trace: None,
+            shots: None,
+            shot_at: Vec::new(),
+            day: false,
             options: Opened::App,
         };
         let mut i = 0;
@@ -212,6 +229,9 @@ mod scene {
                 "--no-kept" => a.kept = false,
                 "--hash" => a.hash = true,
                 "--screenshot" => a.shot = Some(val()?),
+                "--day" => day(&val()?, &mut a)?,
+                "--trace" => a.trace = Some(val()?),
+                "--shots" => a.shots = Some(val()?),
                 "--bare" => a.options = Opened::Bare,
                 "--operator" => a.options = Opened::Operator,
                 _ if a.die.is_empty() && !k.starts_with("--") => a.die = k.to_owned(),
@@ -230,6 +250,26 @@ mod scene {
         Ok(a)
     }
 
+    /// A day's file into the arguments: its steps, keys, calls, camera and the steps its screens are kept at.
+    fn day(path: &str, a: &mut Args) -> Result<(), String> {
+        let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+        let v: serde_json::Value = serde_json::from_str(&text).map_err(|e| format!("{path}: {e}"))?;
+        let at = |x: &serde_json::Value| x.as_u64().or_else(|| x.as_str().and_then(count));
+        a.steps = at(&v["steps"]).ok_or_else(|| format!("{path}: no steps"))?;
+        a.keys = v["keys"].as_str().map(str::to_owned);
+        a.camera = v["camera"].as_str().map(str::to_owned);
+        for c in v["calls"].as_array().into_iter().flatten() {
+            let (Some(step), Some(from)) = (at(&c["at"]), c["from"].as_str()) else {
+                return Err(format!("{path}: a call wants `at` and `from`"));
+            };
+            a.calls.push((step, from.to_owned()));
+        }
+        a.shot_at = v["shots"].as_array().into_iter().flatten().filter_map(at).collect();
+        a.shot_at.sort_unstable();
+        a.day = true;
+        Ok(())
+    }
+
     /// A host that keeps nothing, counting what the driver hands it and keeping its counters' reports.
     struct Counting {
         t0: Instant,
@@ -241,6 +281,11 @@ mod scene {
         pcm: u64,
         posts: u64,
         stats: Option<Box<CoreStats>>,
+        state: PhoneState,
+        /// What the phone showed last: on, its place on the network, its call.
+        seen: Option<(bool, NetView, CallView)>,
+        /// The timeline's rows, each once by its end.
+        rows: Vec<TraceRow>,
         gaps: Vec<AudioGap>,
         persists: u64,
         /// The snapshots the driver handed (`--hash`).
@@ -256,6 +301,29 @@ mod scene {
         }
         fn post(&mut self, e: PageEvent) {
             self.posts += 1;
+            // a phone that reset itself, stopped or went off stands still in what follows: a time of it says nothing
+            match &e {
+                PageEvent::Status(s) => {
+                    let now = (s.powered, s.net, s.call);
+                    if self.seen != Some(now) {
+                        println!(
+                            "phone     at {}: powered {}, {:?}, {:?}",
+                            s.steps, s.powered, s.net, s.call
+                        );
+                        self.seen = Some(now);
+                    }
+                }
+                PageEvent::State { state } if *state != self.state => {
+                    println!("state     {state:?}");
+                    self.state = state.clone();
+                }
+                PageEvent::Log { lines } => {
+                    for l in lines {
+                        println!("phone     {l}");
+                    }
+                }
+                _ => {}
+            }
             if let PageEvent::Stats(s) = e {
                 // each gap once, by its start
                 let last = self.gaps.last().map_or(0, |g| g.t);
@@ -264,6 +332,8 @@ mod scene {
                         self.gaps.push(*g);
                     }
                 }
+                let last = self.rows.last().map_or(0, |r| r.t);
+                self.rows.extend(s.rows.iter().filter(|r| r.t > last));
                 self.stats = Some(s);
             }
         }
@@ -574,7 +644,10 @@ mod scene {
             quiet: u64::MAX / 2,
             pcm: 0,
             posts: 0,
+            state: PhoneState::default(),
+            seen: None,
             stats: None,
+            rows: Vec::new(),
             gaps: Vec::new(),
             persists: 0,
             snaps: Vec::new(),
@@ -634,6 +707,10 @@ mod scene {
             .collect();
         keys.sort_unstable();
         let mut key_at: Vec<u64> = Vec::new();
+        if let Some(dir) = &a.shots {
+            std::fs::create_dir_all(dir).map_err(|e| format!("{dir}: {e}"))?;
+        }
+        let mut shots = a.shot_at.iter().copied().filter(|&s| s > start).peekable();
         // the sound behind the picture while sound plays: its wall-weighted sum, the most, and the sound's wall time
         let (mut lag_sum, mut lag_most, mut sounding, mut looked) = (0.0f64, 0u64, 0u64, h.wall_us());
         loop {
@@ -653,6 +730,11 @@ mod scene {
                 // the machine pressed it from the script: the sound hears it as the apps' rings hear a person's key
                 p.scripted_key(&mut h);
             }
+            if let Some(dir) = &a.shots {
+                while shots.next_if(|&s| s <= n).is_some() {
+                    shoot(p.session(), Some(&format!("{dir}/{n:011}.png")))?;
+                }
+            }
             if n >= until {
                 break;
             }
@@ -671,6 +753,7 @@ mod scene {
         }
         let end = p.session().steps();
         m.end(end);
+        let on = h.state == PhoneState::Running && h.seen.is_none_or(|(on, ..)| on);
         if a.hash {
             p.command(PhoneCmd::SaveSnapshot, &mut h);
         }
@@ -734,6 +817,19 @@ mod scene {
                 s.persist_max_us as f64 / 1e3
             );
         }
+        if let Some(path) = &a.trace {
+            let v = serde_json::json!({
+                "start": start,
+                "end": end,
+                "rows": h.rows,
+                "gaps": h.gaps,
+                "keys": keys.iter().zip(&key_at).map(|(s, t)| [*s, *t]).collect::<Vec<_>>(),
+                "frames": h.frame_at,
+                "onsets": h.loud_at,
+            });
+            std::fs::write(path, v.to_string()).map_err(|e| format!("{path}: {e}"))?;
+            println!("trace     {path}: {} rows", h.rows.len());
+        }
         let gap = |k: u8| {
             let g: Vec<&AudioGap> = h.gaps.iter().filter(|g| g.kind == k).collect();
             (g.len(), g.iter().map(|g| u64::from(g.len)).sum::<u64>() as f64 / 1e3)
@@ -763,6 +859,12 @@ mod scene {
         );
         shoot(p.session(), a.shot.as_deref())?;
         let _ = std::fs::remove_dir_all(&dir);
+        if a.day && !on {
+            return Err(format!(
+                "the phone is not running at the day's end: {:?}, {:?}",
+                h.state, h.seen
+            ));
+        }
         Ok(())
     }
 

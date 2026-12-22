@@ -60,6 +60,25 @@ scene's own cells, else the scene tool's end screen at the same step): a timing 
 quiet host; `tests/tests/tiku_load.rs` runs the rows with no timing, judged by what the phone shows and sounds, in the
 default tier.
 
+## A phone's day
+
+[`days/`](days) holds what a person does with a phone in a few minutes, one file for each phone, so that phones of
+different families are timed alike: from power-on to the idle screen, the main menu, a text message typed, a tune
+played, a call taken and one made, a photo, the first Java game and the browser's home page, at the same pace
+everywhere. A file has the keys and calls by their steps, the scenes as stretches of the run and the steps at which
+its screens are kept. Both ways run it from power-on with nothing translated beforehand and the internet through the
+operator only:
+
+```text
+scene_speed DIE --paced --operator --day days/6220.json --trace desktop.json --shots DIR
+node js/paced.mjs --dist DIR --die DIR --scenes days/6220.json --family upp --trace --shots DIR --out chrome.json
+node js/day.mjs --day days/6220.json --trace desktop.json --trace chrome.json
+```
+
+[`js/day.mjs`](js/day.mjs) reads both by the driver's own timeline: each scene's mean speed, its slowest guest second,
+the share of slow ones, the pacer's resets, the sound's breaks and the machine's share of the time. A figure counts
+only if the run's screens are the day's.
+
 ## Credits
 
 The bench runs other programs and links none of them: [wasm-bindgen](https://github.com/wasm-bindgen/wasm-bindgen)'s
