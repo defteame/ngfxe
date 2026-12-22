@@ -30,7 +30,10 @@
 //!
 //! The call is then answered and held for a minute: the network hears a speech frame of the phone's every 20 ms, each
 //! passing its check, and the call is still up at its end. The transmit sequencer runs some 13,000 programs in that
-//! time, each with entries that hold what the DSP's stack held (`ngfxe_ip_upp::mfi::fsm`).
+//! time, each with entries that hold what the DSP's stack held (`ngfxe_ip_upp::mfi::fsm`). The far end is heard at the
+//! phone's earpiece all through that minute: the network's frames for the caller's number, the only sound the host gives
+//! here, decoded by the DSP. A snapshot taken at its end, started in a session of its own, still hears it. The phone then
+//! ends the call and dials: the far end answers and is heard again.
 //!
 //! It prints the counts and the step of the network's acceptance, never a block's bytes. No firmware byte is kept.
 
@@ -41,6 +44,7 @@ use ngfxe_emu_proto::api::{Command, Event};
 use ngfxe_emu_proto::common::{HostPath, KeyId};
 use ngfxe_emu_proto::options::{ImageSource, SessionOptions};
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
+use ngfxe_host::sounds::Sounds;
 use ngfxe_node_wd2::Wd2Node;
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
 use ngfxe_tests::soak::SECOND;
@@ -76,8 +80,18 @@ const RINGS: u64 = 2 * SECOND;
 const SETTLES: u64 = 2 * SECOND;
 /// Speech frames a second on a full-rate channel.
 const SPEECH: u64 = 50;
-/// Who sends the text and calls.
+/// Who sends the text and calls. The far end's sound goes by the last digit, here a tune.
 const PEER: &str = "+15551234";
+/// The number the phone dials, the same tune.
+const DIALLED: &str = "5551234";
+/// How long a key is held, and as long up between two digits.
+const HOLD: u64 = SECOND / 10;
+/// The sound is judged over so long, two of the far end's tunes.
+const TALK: u64 = 4 * SECOND;
+/// A block of 10 ms of the earpiece counts as heard above this RMS (full scale 32767) \[S\].
+const HEARD_RMS: f64 = 100.0;
+/// Blocks heard in every [`TALK`] for the far end to count as heard.
+const HEARD: usize = 50;
 /// The steps between two looks at the idle phone.
 const LOOK: u64 = TICK / 10;
 
@@ -159,6 +173,15 @@ fn key_of(s: &Session, name: &str) -> Result<KeyId, Failed> {
         .ok_or_else(|| fail("no key of that name"))
 }
 
+/// Presses the key `name` for [`HOLD`], then runs `after` steps.
+fn press(s: &mut Session, name: &str, after: u64) -> Result<(), Failed> {
+    let key = key_of(s, name)?;
+    s.command(Command::Key { key, down: true });
+    on(s, HOLD)?;
+    s.command(Command::Key { key, down: false });
+    on(s, after)
+}
+
 /// Runs `s` for `steps`, which nothing may stop.
 fn on(s: &mut Session, steps: u64) -> Result<(), Failed> {
     match s.run(GuestDuration::Steps(steps)) {
@@ -181,12 +204,63 @@ fn behind(s: &mut Session, for_steps: u64) -> Result<(i64, u64, u64), Failed> {
     Ok((least, stopped, looks))
 }
 
+/// The host's side of the phone's sound: it gives the far end's when the machine asks for it, and no other (the
+/// microphone's own phrase would come back in the earpiece), and listens at the earpiece.
+struct Ear(Sounds);
+
+impl Ear {
+    /// The built-in sounds' folder.
+    fn new() -> Result<Ear, Failed> {
+        let sounds = Sounds::find(None);
+        sounds
+            .map(Ear)
+            .ok_or_else(|| fail("no built-in sounds' folder (modules/ngfxe-assets/sounds)"))
+    }
+
+    /// Answers the sounds asked for in `events`.
+    fn answer(&mut self, s: &mut Session, events: &[Event]) {
+        for e in events {
+            if let Event::SoundRequest { sha256 } = e
+                && matches!(ngfxe_sounds::find(sha256), Some(ngfxe_sounds::Want::Frames { .. }))
+                && let Ok(d) = self.0.answer(sha256)
+            {
+                let a = ngfxe_hostlink::frontend::inputs::sound_answer(*sha256, d);
+                s.command(Command::SoundAnswer(Box::new(a)));
+            }
+        }
+    }
+
+    /// Runs `s` for `steps`, whole [`TALK`]s: the fewest blocks of 10 ms heard in one of them, and the loudest block's
+    /// RMS.
+    fn listen(&self, s: &mut Session, steps: u64) -> Result<(usize, f64), Failed> {
+        let block = ngfxe_part_audio::AUDIO_RATE as usize / 100;
+        let mut pcm = Vec::new();
+        s.drain_audio(&mut pcm);
+        let (end, mut fewest, mut loudest) = (s.steps() + steps, usize::MAX, 0.0f64);
+        while s.steps() < end {
+            pcm.clear();
+            on(s, TALK)?;
+            s.drain_audio(&mut pcm);
+            let mut blocks = 0;
+            for b in pcm.chunks_exact(block) {
+                let rms = (b.iter().map(|&x| f64::from(x) * f64::from(x)).sum::<f64>() / block as f64).sqrt();
+                loudest = loudest.max(rms);
+                blocks += usize::from(rms > HEARD_RMS);
+            }
+            fewest = fewest.min(blocks);
+        }
+        Ok((fewest, loudest))
+    }
+}
+
 /// Runs `s` until the network says a line that starts with `line`, for at most `within` steps: the step of the line.
-fn heard(s: &mut Session, line: &str, within: u64) -> Result<Option<u64>, Failed> {
+/// The sounds asked for meanwhile are `ear`'s to give.
+fn heard(s: &mut Session, ear: &mut Ear, line: &str, within: u64) -> Result<Option<u64>, Failed> {
     let by = s.steps() + within;
     let mut events = Vec::new();
     loop {
         s.drain_events(&mut events);
+        ear.answer(s, &events);
         let at = events.iter().find_map(|e| match e {
             Event::Net(n) if n.line.text.starts_with(line) => Some(n.step),
             _ => None,
@@ -200,14 +274,10 @@ fn heard(s: &mut Session, line: &str, within: u64) -> Result<Option<u64>, Failed
 }
 
 /// The registered phone's minute of idle, a key, a text and a call (the module's text).
-fn idles(c: &mut Checks, s: &mut Session, build: &str) -> Result<(), Failed> {
+fn idles(c: &mut Checks, s: &mut Session, ear: &mut Ear, build: &str) -> Result<(), Failed> {
     let t0 = std::time::Instant::now();
-    let ok = key_of(s, "lsk")?;
     for _ in 0..2 {
-        s.command(Command::Key { key: ok, down: true });
-        on(s, SECOND / 10)?;
-        s.command(Command::Key { key: ok, down: false });
-        on(s, 4 * SECOND)?;
+        press(s, "lsk", 4 * SECOND)?;
     }
     let from = s.steps();
     let (first, a, of_a) = behind(s, READ)?;
@@ -262,7 +332,7 @@ fn idles(c: &mut Checks, s: &mut Session, build: &str) -> Result<(), Failed> {
         from: String::from(PEER),
         text: String::from("Hello"),
     });
-    let came = heard(s, "NET  sms delivered to the phone", ANSWERS)?;
+    let came = heard(s, ear, "NET  sms delivered to the phone", ANSWERS)?;
     let took = came.map(|at| at.saturating_sub(sent) as f64 / SECOND as f64);
     c.ok(
         &format!("the text is delivered, {took:.1?} s after the network has it"),
@@ -273,31 +343,28 @@ fn idles(c: &mut Checks, s: &mut Session, build: &str) -> Result<(), Failed> {
     s.command(Command::CallIn {
         from: String::from(PEER),
     });
-    let rang = heard(s, "NET  the phone rings", ANSWERS)?;
+    let rang = heard(s, ear, "NET  the phone rings", ANSWERS)?;
     let took = rang.map(|at| at.saturating_sub(called) as f64 / SECOND as f64);
     c.ok(
         &format!("the call rings, {took:.1?} s after the network has it"),
         rang.is_some(),
     )?;
-    holds(c, s)
+    holds(c, s, ear)
 }
 
-/// The ringing phone answers, and the call holds (the module's text).
-fn holds(c: &mut Checks, s: &mut Session) -> Result<(), Failed> {
+/// The ringing phone answers, and the call holds with the far end heard (the module's text).
+fn holds(c: &mut Checks, s: &mut Session, ear: &mut Ear) -> Result<(), Failed> {
     on(s, RINGS)?;
-    let key = key_of(s, "send")?;
-    s.command(Command::Key { key, down: true });
-    on(s, SECOND / 10)?;
-    s.command(Command::Key { key, down: false });
+    press(s, "send", 0)?;
     c.ok(
         "the phone answers",
-        heard(s, "NET  the phone answers", ANSWERS)?.is_some(),
+        heard(s, ear, "NET  the phone answers", ANSWERS)?.is_some(),
     )?;
     on(s, SETTLES)?;
     let from = radio_of(s).unwrap_or_default();
-    on(s, CALL)?;
+    let sound = ear.listen(s, CALL)?;
     let to = radio_of(s).unwrap_or_default();
-    let ended = heard(s, "NET  call", 0)?;
+    let ended = heard(s, ear, "NET  call", 0)?;
     let (speech, bad) = (to.speech - from.speech, to.speech_bad - from.speech_bad);
     c.ok(
         &format!(
@@ -306,7 +373,73 @@ fn holds(c: &mut Checks, s: &mut Session) -> Result<(), Failed> {
             CALL / SECOND
         ),
         bad == 0 && u64::from(speech) + 1 >= CALL / SECOND * SPEECH && ended.is_none(),
+    )?;
+    is_heard(c, "all through the call", sound)
+}
+
+/// The far end was heard: `sound` is [`Ear::listen`]'s.
+fn is_heard(c: &mut Checks, when: &str, (fewest, loudest): (usize, f64)) -> Result<(), Failed> {
+    c.ok(
+        &format!(
+            "the far end heard {when}: {fewest} block(s) of 10 ms or more in every {} s, the loudest at RMS {loudest:.0}",
+            TALK / SECOND
+        ),
+        fewest > HEARD,
     )
+}
+
+/// The call [`holds`] left: a snapshot of it still hears the far end in a session of its own; the phone ends it, then
+/// calls out and hears the far end that answers.
+fn calls_out(c: &mut Checks, s: &mut Session, ear: &mut Ear, die: Vec<u8>) -> Result<(), Failed> {
+    s.command(Command::SaveSnapshot);
+    let mut events = Vec::new();
+    s.drain_events(&mut events);
+    let saved = events.into_iter().find_map(|e| match e {
+        Event::Snapshot(t) => Some(t.bytes),
+        _ => None,
+    });
+    let mut again = open(die, Some(saved.ok_or_else(|| fail("no snapshot"))?))?;
+    heard(&mut again, ear, "", 0)?;
+    let sound = ear.listen(&mut again, 2 * TALK)?;
+    is_heard(c, "from a snapshot of the call", sound)?;
+    drop(again);
+    press(s, "end", 0)?;
+    c.ok(
+        "the phone ends the call",
+        heard(s, ear, "NET  call cleared by the phone", ANSWERS)?.is_some(),
+    )?;
+    on(s, 5 * SECOND)?;
+    for digit in DIALLED.chars() {
+        press(s, &digit.to_string(), HOLD)?;
+    }
+    press(s, "send", 0)?;
+    c.ok(
+        "the phone calls out and the far end answers",
+        heard(s, ear, &format!("NET  {DIALLED} answers"), ANSWERS)?.is_some(),
+    )?;
+    on(s, SETTLES)?;
+    let sound = ear.listen(s, 2 * TALK)?;
+    is_heard(c, "in the call out", sound)
+}
+
+/// The session on `die` with the built-in card in and the default cell, started again as [`registers`] says, or from
+/// `snapshot`. It keeps its sound.
+fn open(die: Vec<u8>, snapshot: Option<Vec<u8>>) -> Result<Session, Failed> {
+    let mut o = SessionOptions::default();
+    o.media.image = Some(ImageSource::Flash(HostPath(String::from("final.nor"))));
+    o.machine.power_hold = Some(dct4_wd2::POWER_PRESS);
+    o.sim.spec = String::from(dct4_wd2::SIM);
+    o.outputs.audio_out = Some(HostPath(String::from("heard.wav")));
+    o.snapshots.restore = snapshot.is_some().then(|| HostPath(String::from("in-the-call.snap")));
+    // as the apps' sessions, whose snapshots name the die they were taken on
+    o.run.interactive = true;
+    let inputs = SessionInputs {
+        image: Some(Ok(die)),
+        restore: snapshot.map(Ok),
+        sounds: true,
+        ..SessionInputs::default()
+    };
+    Session::open(o, inputs).map_err(|e| fail(format!("the session: {:?}", e.lines)))
 }
 
 /// The die started again with the built-in card in and the default cell, run to its registration and on (the module's
@@ -321,15 +454,8 @@ fn registers(c: &mut Checks) -> Result<(), Failed> {
         Some(sha256_hex(&die).to_string().as_str()),
         b.reference_die(),
     )?;
-    let mut o = SessionOptions::default();
-    o.media.image = Some(ImageSource::Flash(HostPath(String::from("final.nor"))));
-    o.machine.power_hold = Some(dct4_wd2::POWER_PRESS);
-    o.sim.spec = String::from(dct4_wd2::SIM);
-    let inputs = SessionInputs {
-        image: Some(Ok(die)),
-        ..SessionInputs::default()
-    };
-    let mut s = Session::open(o, inputs).map_err(|e| fail(format!("the session: {:?}", e.lines)))?;
+    let mut ear = Ear::new()?;
+    let mut s = open(die.clone(), None)?;
     let t0 = std::time::Instant::now();
     let mut registered_at = None;
     let (stop, steps) = loop {
@@ -383,13 +509,14 @@ fn registers(c: &mut Checks) -> Result<(), Failed> {
         ),
         r.checked > 0 && r.good == r.checked && r.encoded >= u64::from(r.taken),
     )?;
-    idles(c, &mut s, BUILD)
+    idles(c, &mut s, &mut ear, BUILD)?;
+    calls_out(c, &mut s, &mut ear, die)
 }
 
 fn main() {
     let name = "wd2: the 7610 registers on the built-in network with the built-in SIM card in: its location update \
                 accepted, its access bursts heard, every block of its own taken good, the burst coder's fire code both \
                 ways; then a minute of idle by its own clock and the machine's, a key, a text and a call held for a \
-                minute";
+                minute, and one out, the far end heard in both";
     trial::run(vec![trial::on_die(name, BUILD, false, registers)]);
 }

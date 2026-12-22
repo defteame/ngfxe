@@ -468,6 +468,30 @@ pub(super) static STEPS: &[Row] = &[
              built or built on blank media, or its DSP slot's offer",
         ),
     ),
+    // its machine in LLE mode, on made-up programs and a network put in a call: the MCU's sleep and what ends it, and the
+    // far end's sound asked of the host
+    Row::new(
+        "features-assembly-wd2-lle",
+        "check-features: the assembly's WD2 machine in LLE mode",
+        In::Fast,
+        Run::Feature(
+            &[
+                "test",
+                "-p",
+                "ngfxe-assembly",
+                "--features",
+                "wd2,dsp-lle",
+                "--test",
+                "wd2_sleep",
+                "--test",
+                "wd2_far_end",
+                "--locked",
+            ],
+            "the wd2 family's machine in LLE mode (the features wd2 and dsp-lle): its MCU does not stop in its sleep, an \
+             interrupt does not end it, or a skip or a speed switch changes the state; or a call's far end is not asked \
+             of the host or does not reach the network",
+        ),
+    ),
     // nor does anything else test the factory with it: the WD2 bring-up lay's module and the procedure table with its
     // row
     Row::new(
@@ -2236,12 +2260,12 @@ pub(super) static STEPS: &[Row] = &[
     // the wd2 family on the built-in network, the first build's die started again with the built-in SIM card in and the
     // default cell: its location update accepted, its access bursts heard, every block of its own taken good, the burst
     // coder's fire code both ways; then a minute of idle by its own clock and the machine's, a key, a text and a call
-    // held for a minute (needs the die in NGFXE_CACHE, which features-wd2-factory makes; it skips, and says so,
-    // without it)
+    // held for a minute, and one out, the far end heard in both (needs the die in NGFXE_CACHE, which
+    // features-wd2-factory makes; it skips, and says so, without it)
     Row::new(
         "features-wd2-network",
-        "the wd2 family registers on the built-in network, idles, wakes for a key, a text and a call, and holds the \
-         call (wd2_network)",
+        "the wd2 family registers on the built-in network, idles, wakes for a key, a text and a call, and hears the \
+         far end in calls in and out (wd2_network)",
         In::Long,
         Run::Feature(
             &[
@@ -2259,7 +2283,7 @@ pub(super) static STEPS: &[Row] = &[
             "the wd2 family no longer registers on the built-in network: its location update not accepted, its access \
              bursts unheard, a block of its own failing its check, or a block the burst coder refused; or its clock \
              does not keep the machine's time while it idles, its MCU does not stop, a key, a text or a call does not \
-             wake it, or a call it answers does not hold",
+             wake it, a call it answers does not hold, or a call's far end is not heard",
         ),
     )
     .of("wd2"),
