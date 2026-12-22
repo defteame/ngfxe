@@ -117,10 +117,10 @@ static I015: Part = Part {
             Wd2Pin::genio(3),
             "survey:wd2-6600: 5.53.0 campdd.pdd clears GenIO 3 for Extclk [C:fw]",
         ),
-        i2c: Fact::d(
-            [Wd2Pin::genio(24), Wd2Pin::genio(23)],
-            "doc:nhl10/Schematics_4.0 and 5.53.0 campdd.pdd (PUP PCR2 mask 0x180, address 0x3C [C:fw]). \
-             Signal order by schematic bus indices, SCL on 24 and SDA on 23",
+        i2c: Fact::c(
+            [Wd2Pin::genio(23), Wd2Pin::genio(24)],
+            "survey:wd2-6600: 5.53.0 campdd.pdd [C:fw] lets GenIO 23 go and waits for its high before each bit \
+             (0x503DFC74), and puts and reads the bit on 24 (0x503DFD30, 0x503DFD04), as on the 7610",
         ),
         enable: Fact::d(
             Wd2Pin::gpio(10),

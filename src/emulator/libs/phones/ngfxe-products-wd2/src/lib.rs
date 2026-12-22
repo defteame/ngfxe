@@ -408,6 +408,19 @@ mod tests {
         assert_eq!(lines(&nhl10::NODE), lines(&rh51::NODE));
     }
 
+    /// The 6600's camera bus is on the 7610's two lines, the clock's first: exchanged, the module sees no start.
+    #[test]
+    fn the_6600_s_camera_bus_is_on_the_7610_s_lines() {
+        let bus = |n: &Node| {
+            n.parts.iter().flat_map(|p| p.attach).find_map(|a| match a {
+                Attach::Wd2(Wd2Point::Ccp { i2c, .. }) => i2c.value(),
+                _ => None,
+            })
+        };
+        assert_eq!(bus(&nhl10::NODE), Some([Wd2Pin::genio(23), Wd2Pin::genio(24)]));
+        assert_eq!(bus(&nhl10::NODE), bus(&rh51::NODE));
+    }
+
     /// The 7610 carries the facts measured on the unit and in its builds: TI's TI915T with its main id and cache type
     /// read whole, little-endian; one Lead3 behind the MDI, its API RAM at `0x0C100000` and its program in the core's
     /// window at flash `0xA000`, phase 2+ chosen; the v3 ASIC id of the two its containers accept, chosen; the UEME at

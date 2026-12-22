@@ -460,7 +460,7 @@ mod tests {
 
     #[test]
     fn the_vga_module_uses_its_own_registers_frame_and_section() {
-        let mut c = CameraPins::new([24, 23], 10, Sensor::Vga(Tcm8100::new(Scene::Pattern)));
+        let mut c = CameraPins::new([23, 24], 10, Sensor::Vga(Tcm8100::new(Scene::Pattern)));
         assert_eq!(c.sensor.section(), tcm8100::SECTION);
         let fx = &mut Effects::default();
         assert!(!c.sensor.target().addressed(tcm8100::ADDRESS, false, fx));
