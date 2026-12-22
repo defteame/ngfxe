@@ -23,7 +23,8 @@
 //! whole (`Was::Granule`) and hands it to the translator, whose blocks write only granules so saved (their write guards
 //! mind `SAVE` in such a run); every other write is an interpreted bundle's, which saves first. The internal RAM is the
 //! DSP's alone (no other master writes it), so a granule put back is the window's top's in every word, as the word
-//! entries would leave it.
+//! entries would leave it. With `dsps-apart.reads` and `dsps-apart.radio` its blocks make the quiet port accesses the
+//! interpreter makes there, by the same journal (`Fab::apart_block_io`).
 //!
 //! With `mcu-lead.pair-writes`, in a window beside a leading MCU, either DSP's write to its own block runs on
 //! (`crate::quiet_writes`); the first run journals such a word by itself, never as a granule.
@@ -542,6 +543,13 @@ impl Ended {
 /// What the windows did since the node was built (this process's work, not state).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Default)]
 pub struct DspsApartStats {
+    /// The quiet port accesses of MFI, the coder and the SCU private runs' blocks made (`dsps-apart.radio`): reads,
+    /// writes.
+    pub port_blocks: [u64; 2],
+    /// The timing controller's quiet reads first runs' blocks made (`dsps-apart.reads`).
+    pub private_reads: u64,
+    /// The same in runs again after a set-back.
+    pub retry_reads: u64,
     /// Each DSP's writes to its own block that ran on in a lead (`mcu-lead.pair-writes`), those later undone too.
     pub block_writes: [u64; 2],
     /// Windows taken.
@@ -657,6 +665,18 @@ impl DspsApartStats {
             s.no[4],
             s.no[5]
         )];
+        if s.port_blocks != [0, 0] {
+            out.push(format!(
+                "dsps-apart radio ports in blocks {} read, {} written",
+                s.port_blocks[0], s.port_blocks[1]
+            ));
+        }
+        if s.private_reads > 0 || s.retry_reads > 0 {
+            out.push(format!(
+                "dsps-apart timing reads in blocks {}, {} in runs again",
+                s.private_reads, s.retry_reads
+            ));
+        }
         if s.block_writes != [0; 2] {
             let [c, a] = s.block_writes;
             out.push(format!(

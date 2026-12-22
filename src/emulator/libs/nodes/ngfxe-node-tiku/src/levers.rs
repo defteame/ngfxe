@@ -78,7 +78,9 @@
 //!   A-DSP's beside a window as its fallback, `dsps-apart.idle-reaches` every run of the A-DSP's there that ends gated
 //!   as ended by an event before its `IDLE`. [`DSPS_APART_FIRST_BLOCKS`] (on as built) runs the C-DSP's first run in
 //!   its blocks, each granule of its own RAM saved whole before the run first writes it; off, that run is interpreted.
-//!   [`DSPS_APART_FIRST_BLOCKS_AFTER`] only once that run is still going a number of steps past the window's top.
+//!   [`DSPS_APART_FIRST_BLOCKS_AFTER`] only once that run is still going a number of steps past the window's top. In
+//!   those blocks [`DSPS_APART_READS`] and [`DSPS_APART_RADIO`] make the quiet port accesses the interpreter makes
+//!   there, by the same journal.
 
 use crate::mcu_xlat::McuXlatMode;
 use crate::node::TikuNode;
@@ -163,6 +165,11 @@ pub const DSPS_APART_IDLE_REACHES: &str = "dsps-apart.idle-reaches";
 /// The window's first run in the C-DSP's blocks (`crate::dsps_apart`): each granule (32 words) of its own RAM saved
 /// whole before the run first writes it, so its blocks write only where a set-back puts the bytes back. On as built.
 pub const DSPS_APART_FIRST_BLOCKS: &str = "dsps-apart.first-blocks";
+/// The timing controller's quiet reads made by the window's first run in its blocks, by the journal the interpreter
+/// takes for them (`crate::dsps_apart::devices`); off, the block leaves such a read to the interpreter. Off as built.
+pub const DSPS_APART_READS: &str = "dsps-apart.reads";
+/// [`DSPS_APART_READS`] for the quiet reads and writes of MFI, the coder and the SCU. Off as built.
+pub const DSPS_APART_RADIO: &str = "dsps-apart.radio";
 /// With [`DSPS_APART_FIRST_BLOCKS`], the window's first run interpreted to [`FIRST_BLOCKS_AFTER_STEPS`] steps past the
 /// window's top and only then, still going, in the C-DSP's blocks: a short run pays none of a run apart's costs.
 /// `dsps-apart.first-blocks.after.N` takes N steps; 0 (the switch off) is from the window's top.
@@ -256,6 +263,10 @@ pub struct Levers {
     pub apart_idle_reaches: bool,
     /// [`DSPS_APART_FIRST_BLOCKS`] is on.
     pub apart_first_blocks: bool,
+    /// [`DSPS_APART_READS`] is on.
+    pub apart_reads: bool,
+    /// [`DSPS_APART_RADIO`] is on.
+    pub apart_radio: bool,
     /// [`DSPS_APART_FIRST_BLOCKS_AFTER`]'s steps: the first run in its blocks only once it is still going this many
     /// steps past the window's top; 0 from the top.
     pub apart_blocks_after: u32,
@@ -266,8 +277,8 @@ pub struct Levers {
 impl Default for Levers {
     /// Every switch on but the tests' own (`mcu-lead.always-back`, `mcu-lead.bare`, `mcu-lead.mask-check`,
     /// `dsps-apart.always-back`, `dsps-apart.fall-back`, `dsps-apart.idle-reaches`, `dsp-code.own`),
-    /// `dsps-apart.first-blocks.after`, and those off until proved: the lead's closed loops and pair writes, and the plain
-    /// fetches. The DSPs stale.
+    /// `dsps-apart.first-blocks.after`, and those off until proved: the lead's closed loops and pair writes, the plain
+    /// fetches, and the first run's reads and radio ports. The DSPs stale.
     fn default() -> Levers {
         Levers {
             dsp_sample: true,
@@ -300,6 +311,8 @@ impl Default for Levers {
             apart_fall_back: false,
             apart_idle_reaches: false,
             apart_first_blocks: true,
+            apart_reads: false,
+            apart_radio: false,
             apart_blocks_after: 0,
             code_own: false,
         }
@@ -465,6 +478,14 @@ impl TikuNode {
             }
             DSPS_APART_FIRST_BLOCKS => {
                 self.fab.levers.apart_first_blocks = on;
+                true
+            }
+            DSPS_APART_RADIO => {
+                self.fab.levers.apart_radio = on;
+                true
+            }
+            DSPS_APART_READS => {
+                self.fab.levers.apart_reads = on;
                 true
             }
             DSPS_APART_FIRST_BLOCKS_AFTER => {

@@ -270,10 +270,17 @@ impl FabPorts<'_> {
 
 impl Ports for FabPorts<'_> {
     /// Every port answers on this node: a block's register or the RHEA's latch. In a private run (`crate::dsps_apart`)
-    /// none does: the block leaves with nothing done, and the interpreter's bundle stops before the port.
+    /// only a quiet one, where its switch is on (`Fab::apart_block_io`); at any other the block leaves with nothing done,
+    /// and the interpreter's bundle stops before the port.
     fn read(&mut self, port: u16, at: u32) -> (u16, Access) {
         if self.fab.apart.on {
-            return (0, Access::Refused);
+            if !(self.fab.levers.apart_reads || self.fab.levers.apart_radio) {
+                return (0, Access::Refused);
+            }
+            return match self.fab.apart_block_io(port, None, at) {
+                Some(v) => (v, self.done()),
+                None => (0, Access::Refused),
+            };
         }
         match C55xBus::io_read(self.fab, port, origin(at)) {
             Ok(v) => (v, self.done()),
@@ -283,6 +290,9 @@ impl Ports for FabPorts<'_> {
 
     fn write(&mut self, port: u16, value: u16, at: u32) -> Access {
         if self.fab.apart.on {
+            if self.fab.levers.apart_radio && self.fab.apart_block_io(port, Some(value), at).is_some() {
+                return self.done();
+            }
             return Access::Refused;
         }
         match C55xBus::io_write(self.fab, port, value, origin(at)) {

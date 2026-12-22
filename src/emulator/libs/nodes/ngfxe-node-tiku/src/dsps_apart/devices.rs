@@ -628,6 +628,50 @@ impl Fab {
         v
     }
 
+    /// A private run's access to port `port` from a block (`value` `None` reads), its bundle's last guard: made by the
+    /// interpreter's journal ([`Fab::apart_device`]) where the port is one its switch lets in, the timing controller's
+    /// reads (`dsps-apart.reads`), MFI, the coder and the SCU (`dsps-apart.radio`). `None` refuses, everything put back,
+    /// what stopped the run too: the interpreter's bundle decides. It needs none of the DSP's RAM, which the executor
+    /// holds.
+    #[cfg(dsp_xlat)]
+    pub(crate) fn apart_block_io(&mut self, port: u16, value: Option<u16>, pc: u32) -> Option<u16> {
+        // a run again that must get the first run's answers is the interpreter's
+        if self.apart.copies.replay.is_some() || self.apart.met.is_some() || self.dsp_index() != 0 {
+            return None;
+        }
+        let d = &mut self.dsps[0];
+        let ri = d.io_region(words::byte_of(u32::from(port)))?;
+        let dev = d.views[IO].region(ri)?.dev?;
+        let radio = match BLOCKS.get(usize::from(dev.0))?.answer {
+            Answer::Ctsi if value.is_none() && self.levers.apart_reads => false,
+            Answer::Mfi | Answer::Scu | Answer::Coder if self.levers.apart_radio => true,
+            _ => return None,
+        };
+        let old_port = self.apart.port;
+        self.apart_bundle();
+        match self.apart_device(port, value, pc)? {
+            Ok(v) => {
+                match value {
+                    None => ngfxe_subsys_lead3::bus::io_read_done(self, port, v),
+                    Some(x) => ngfxe_subsys_lead3::bus::io_write_done(self, port, x),
+                }
+                if radio {
+                    self.apart_w.stats.port_blocks[usize::from(value.is_some())] += 1;
+                } else if self.apart.keep {
+                    self.apart_w.stats.private_reads += 1;
+                } else {
+                    self.apart_w.stats.retry_reads += 1;
+                }
+                Some(v)
+            }
+            Err(_) => {
+                self.apart.met = None;
+                self.apart.port = old_port;
+                None
+            }
+        }
+    }
+
     /// A private run's access to port `port` (`value` `None` reads) at `pc`, where it is a quiet port of MFI, the coder
     /// or the SCU on the C-DSP (the module doc): the value it read or wrote where it stands; the stall where it was no
     /// quiet one, what it did put back. `None` where the port is no such one or the access may not be made here, nothing

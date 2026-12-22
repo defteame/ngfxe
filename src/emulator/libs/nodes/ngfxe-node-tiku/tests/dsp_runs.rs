@@ -20,7 +20,7 @@ use ngfxe_ip_wd2::{icv, timer};
 use ngfxe_isa_c55x::encode::encode_bits;
 use ngfxe_node_tiku::levers::{
     DSP_BATCH, DSP_CODE_OWN, DSP_XLAT, DSPS_APART, DSPS_APART_BACK, DSPS_APART_FALL_BACK, DSPS_APART_FIRST_BLOCKS,
- MCU_LEAD, MCU_LEAD_BACK, MCU_LEAD_BARE,
+    DSPS_APART_RADIO, DSPS_APART_READS, MCU_LEAD, MCU_LEAD_BACK, MCU_LEAD_BARE,
     MCU_LEAD_CLOSED_LOOPS, MCU_LEAD_DIRECT_STEP, MCU_LEAD_DSPS, MCU_LEAD_LAZY_MASK, MCU_LEAD_MASK_CHECK,
     MCU_LEAD_PAIR_WRITES, MCU_LEAD_WAIT_CHECK, MCU_LEAD_WINDOW_WRITES, MCU_LEAD_XLAT, MCU_WAIT, QUIET_WRITES,
 };
@@ -2877,6 +2877,64 @@ fn ctsi_rounds() -> Vec<u8> {
     c
 }
 
+/// **The timing controller read by the first run's blocks** (`dsps-apart.reads`): each read's value stored, beside an
+/// A-DSP that ends windows and one that reads the timing engine itself, set back in every window and falling back too:
+/// every section's bytes the steps'.
+#[test]
+fn translated_private_reads_keep_their_clock_and_rollback() {
+    let mut c = Vec::new();
+    stacks(&mut c);
+    let round = IN_RAM + c.len() as u32;
+    read_port(&mut c, CTSI_FTC, 0x3000);
+    read_port(&mut c, CTSI_IIDR5, 0x3001);
+    read_port(&mut c, CTSI_FTCITR, 0x3002);
+    c.extend_from_slice(&far(round));
+    let modes: [(&str, &[&str]); 5] = [
+        FIRST_WAYS[1],
+        FIRST_WAYS[3],
+        ("quiet reads", &[DSPS_APART, DSPS_APART_FIRST_BLOCKS, DSPS_APART_READS]),
+        (
+            "quiet reads with rollback",
+            &[DSPS_APART, DSPS_APART_FIRST_BLOCKS, DSPS_APART_READS, DSPS_APART_BACK],
+        ),
+        (
+            "quiet reads with replay",
+            &[
+                DSPS_APART,
+                DSPS_APART_FIRST_BLOCKS,
+                DSPS_APART_READS,
+                DSPS_APART_FALL_BACK,
+            ],
+        ),
+    ];
+    for timed in [false, true] {
+        let a = if timed {
+            a_at_the_ctsi(true)
+        } else {
+            granules_programs().1
+        };
+        let nodes = ways_same_at(&|| granules_node(&c, &a), &modes, &POINTS);
+        for (i, n) in nodes.iter().enumerate() {
+            let s = n.dsps_apart_stats();
+            if i < 2 {
+                assert_eq!((s.private_reads, s.retry_reads), (0, 0));
+            } else {
+                assert!(s.private_reads > 100, "timed {timed}, way {i}: {s:?}");
+                assert_eq!(s.replay_differs, 0);
+                if i == 4 && timed {
+                    assert!(s.a_fell_back > 5, "{s:?}");
+                }
+                if i == 3 {
+                    assert!(s.back > 5 && s.back_parts[7] > 5);
+                    if !timed {
+                        assert!(s.retry_reads > 100, "{s:?}");
+                    }
+                }
+            }
+        }
+    }
+}
+
 /// The A-DSP at its own CTSI words beside the C-DSP's [`ctsi_rounds`]: IIDR5 read and one of its pending bits
 /// acknowledged a round (sixteen rounds, then the acknowledgements clear nothing), its bank-9 mask set and cleared, its
 /// OS timer's store read; and where `ftc`, the timing engine's FTC read too, which the C-DSP's syncs reach.
@@ -3650,4 +3708,62 @@ fn the_c_dsp_s_run_again_passes_its_bridge_with_the_a_dsp_s_line_waiting() {
     let nodes = apart_same([&c, &a], &|_| {});
     let s = census(&nodes, 1);
     assert!(s.back > 0 && s.bridge > 0, "{s:?}");
+}
+
+/// **MFI, the coder and the SCU reached from the first run's blocks** (`dsps-apart.radio`): every section and line the
+/// steps', set back in every window too, and with every switch of the first run's blocks on.
+#[test]
+fn the_radio_s_ports_in_the_first_run_s_blocks_take_the_same_journal() {
+    let mut c = Vec::new();
+    stacks(&mut c);
+    let round = IN_RAM + c.len() as u32;
+    let mut ops = radio_rounds();
+    ops.truncate(ops.len() - far(CODE).len());
+    c.extend_from_slice(&ops);
+    c.extend_from_slice(&far(round));
+    let mut a = Vec::new();
+    work(&mut a, 40);
+    port(&mut a, 0x4094, 1);
+    again(&mut a);
+    let enter = far(IN_RAM);
+    let new = || {
+        let mut n = build_net(&mcu(), &[], [&enter, &a], true);
+        on_air(&mut n);
+        let f = n.fab_mut();
+        let iram = f.ids.cdsp_iram;
+        f.stores.bytes_mut(iram)[IN_RAM as usize..][..c.len()].copy_from_slice(&c);
+        for k in 0..2 {
+            assert!(n.use_dsp_executor(k, ngfxe_xlat::exec::Safe::new(), Some(1)));
+        }
+        n
+    };
+    let ways: &[(&str, &[&str])] = &[
+        ("off", &[DSPS_APART, DSPS_APART_FIRST_BLOCKS]),
+        ("on", &[DSPS_APART, DSPS_APART_FIRST_BLOCKS, DSPS_APART_RADIO]),
+        (
+            "back",
+            &[DSPS_APART, DSPS_APART_FIRST_BLOCKS, DSPS_APART_RADIO, DSPS_APART_BACK],
+        ),
+        (
+            "both",
+            &[
+                DSPS_APART,
+                DSPS_APART_FIRST_BLOCKS,
+                DSPS_APART_RADIO,
+                DSPS_APART_READS,
+                MCU_LEAD_PAIR_WRITES,
+                DSPS_APART_BACK,
+            ],
+        ),
+    ];
+    let nodes = ways_same_at(&new, ways, &POINTS);
+    assert_eq!(census(&nodes, 0).port_blocks, [0, 0]);
+    for i in 1..=3 {
+        let s = census(&nodes, i);
+        assert!(s.port_blocks.iter().all(|n| *n > 0), "case {i}: {s:?}");
+        if i > 1 {
+            assert!(s.back > 0 && s.devices_back > 0, "{s:?}");
+        }
+        assert_eq!(s.replay_differs, 0);
+    }
 }
