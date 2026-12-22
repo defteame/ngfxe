@@ -3,7 +3,8 @@
 # The pre-push hook: the guard over every commit being pushed, the backstop behind the pre-commit hook; never bypass it
 # with --no-verify. The repository holds no Git LFS file (the high-resolution sources are held outside it; every
 # committed picture is ordinary git), so nothing is uploaded beside the push, and the guard refuses a push that carries
-# a Git LFS pointer.
+# a Git LFS pointer. Then the new commits' messages, for a push to ngfxe's own main alone: the remote's address says
+# whether it is, so a push to a fork's main is not held (CONTRIBUTING.md, "Commits and issues").
 set -eu
 runs() { [ -n "$1" ] && "$1" --version >/dev/null 2>&1; }
 cargo=""
@@ -16,7 +17,8 @@ else
   done
   [ -n "$cargo" ] || { echo "pre-push: no runnable cargo (set NGFXE_CARGO); refusing to push" >&2; exit 1; }
 fi
-# git's `<local ref> <local sha> <remote ref> <remote sha>` lines, read once and handed to the guard
+# git's `<local ref> <local sha> <remote ref> <remote sha>` lines, read once and handed to both; $2: the remote's address
 refs=$(cat)
 [ -n "$refs" ] || exit 0
 printf '%s\n' "$refs" | "$cargo" xtask guard --push
+printf '%s\n' "$refs" | "$cargo" xtask check-commits --push "$2"

@@ -143,7 +143,7 @@ items by these paths:
 | [`.cargo/`](../../.cargo/) | Cargo's configuration: the `cargo xtask` alias alone |
 | [`.config/`](../../.config/) | nextest's profiles (`nextest.toml`) |
 | [`.gitattributes`](../../.gitattributes) | line endings (LF) and binaries |
-| [`.githooks/`](../../.githooks/) | the pre-commit hook (the guard, SPDX, size and citations over the staged files, Prettier over the staged web files; fmt) and the pre-push hook (the guard over the commits pushed); `cargo xtask hooks` installs them |
+| [`.githooks/`](../../.githooks/) | the pre-commit hook (the guard, SPDX, size and citations over the staged files, Prettier over the staged web files; fmt) and the pre-push hook (the guard over the commits pushed; for ngfxe's own main, their messages too); `cargo xtask hooks` installs them |
 | [`.github/`](../../.github/) | the workflows: check; dev (each build of main to dev); release (a `v*` tag to prod, with the GitHub Release); images (the registry's images); bump (a submodule's push taken onto main); each action pinned by commit, every job off unless `vars.NGFXE_ACTIONS == 'on'` (a publishing one also `vars.NGFXE_PUBLISH`); their composite actions and scripts; `cargo xtask deploy check` holds them; the issue forms (`ISSUE_TEMPLATE/`: a problem report, a rule-breaking post, and the takedown request for the hosted site's registry of firmware images); the support and conduct notes (`SUPPORT.md`, `CODE_OF_CONDUCT.md`) |
 | [`.gitignore`](../../.gitignore) | keeps firmware, device data, build outputs and secrets out of `git status` (the guard is the real defence) |
 | [`.gitmodules`](../../.gitmodules) | the assets' submodule, under `modules/` |

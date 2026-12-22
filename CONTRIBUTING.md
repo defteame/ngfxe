@@ -35,7 +35,8 @@ On this page:
    - Before a commit, they run the guard, the citation, SPDX and size checks, Prettier over the staged web files and
      `cargo fmt`. The guard keeps firmware, keys and per-unit identity out
      ([data and the clean room](#data-and-the-clean-room)).
-   - Before a push, they run the guard over every commit.
+   - Before a push, they run the guard over every commit. A push to ngfxe's own `main` is refused where a commit
+     message breaks [the rules](#commits-and-issues). A push to your fork isn't.
 5. Your data folders, for the firmware tiers only: the `NGFXE_*` folders of
    [where things are kept](docs/guide/running-ngfxe.md#where-things-are-kept), and `NGFXE_SINGLESTEP`, the
    SingleStepTests vectors for the ARM core. Nothing in them ever enters the repository.

@@ -7,7 +7,11 @@
 //! |---|---|---|
 //! | `check-commits` | the branch's: `HEAD` without `main` and `origin/main` (`--base REV`: without REV; `--head REV`: REV's) | exit 1 |
 //! | `--message FILE` | none: the message in FILE, before it is committed (a squash's) | exit 1 |
+//! | `--push URL` (the pre-push hook, git's lines on stdin) | those a push adds to ngfxe's own main | the push |
 //! | the gate's first step ([`of_the_gate`]) | the branch's | a warning: the run's result is the same |
+//!
+//! Only a push to ngfxe's own main is refused, told by the remote's address ([`is_ngfxe`]): a contributor works on the
+//! main of a fork, and their commits land as one, whose message a maintainer writes.
 //!
 //! What is on main already is left out of every range, since nobody can mend it. Where the branch moves a submodule's
 //! pointer, the submodule's new commits are held to the closing words and the issue line. A checkout with no main (the
@@ -23,9 +27,12 @@ use message::{Finding, Home, Level, Way};
 use crate::util::args::value;
 use crate::util::process::git_capture_in;
 use crate::util::report::{Print as _, Report};
-use crate::util::repos::REQUIRED_SUBMODULES;
+use crate::util::repos::{REQUIRED_SUBMODULES, Repos};
 
-const USAGE: &str = "usage: cargo xtask check-commits [--base REV] [--head REV] | check-commits --message FILE";
+const USAGE: &str = "usage: cargo xtask check-commits [--base REV] [--head REV] | check-commits --message FILE | check-commits --push URL";
+
+/// The branch a push is held for.
+const MAIN: &str = "refs/heads/main";
 
 /// A commit as `git log` gives it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -249,6 +256,54 @@ pub(crate) fn again(root: &Path) -> Option<String> {
     judge_branch(root).ok().flatten()?.would_be_refused()
 }
 
+/// Whether `address`, a remote's, is the repository `url` (`https://github.com/owner/name`): by its last two names,
+/// whatever the way there (https, ssh, a host's alias in an ssh configuration).
+fn is_ngfxe(address: &str, url: &str) -> bool {
+    let names = |a: &str| -> Option<(String, String)> {
+        let a = a.trim().trim_end_matches('/').to_ascii_lowercase();
+        let a = a.strip_suffix(".git").unwrap_or(&a);
+        let mut it = a.rsplit(['/', ':']);
+        let (name, owner) = (it.next()?, it.next()?);
+        (!name.is_empty() && !owner.is_empty()).then(|| (owner.to_owned(), name.to_owned()))
+    };
+    names(url).is_some_and(|ours| names(address) == Some(ours))
+}
+
+/// The pushes to main among the lines git hands the pre-push hook (`<local ref> <local id> <remote ref> <remote id>`):
+/// the new commit and the one it replaces (`None`: main is new). A deletion pushes nothing.
+fn to_main(lines: &str) -> Vec<(String, Option<String>)> {
+    let none = |id: &str| id.bytes().all(|b| b == b'0');
+    lines
+        .lines()
+        .filter_map(|l| {
+            let f: Vec<&str> = l.split_whitespace().collect();
+            let &[_, new, MAIN, old] = f.as_slice() else {
+                return None;
+            };
+            (!none(new)).then(|| (new.to_owned(), (!none(old)).then(|| old.to_owned())))
+        })
+        .collect()
+}
+
+/// `check-commits --push URL`: the commits a push adds to ngfxe's own main; any other push is not held.
+fn push(root: &Path, address: &str, lines: &str) -> Result<Report> {
+    const NAME: &str = "check-commits --push";
+    let repos = Repos::of(root);
+    let ours = repos.all.first().context("Cargo.toml names no `repository`")?;
+    let pushes = to_main(lines);
+    if pushes.is_empty() || !is_ngfxe(address, &ours.url) {
+        let mut r = Report::new(NAME);
+        r.note("not a push to ngfxe's own main: its messages are not held to the rules");
+        return Ok(r);
+    }
+    let mut all = Report::new(NAME);
+    for (new, old) in pushes {
+        let without = old.map_or_else(|| vec!["--remotes".to_owned()], |o| vec![o]);
+        all.absorb(judge_range(root, &new, &without)?.report(NAME));
+    }
+    Ok(all)
+}
+
 /// `cargo xtask check-commits …`.
 pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
     const NAME: &str = "check-commits";
@@ -259,9 +314,14 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
             (true, _) => bail!("{NAME}: {name} needs its value\n{USAGE}"),
         }
     };
-    let (base, head, file) = (given("--base")?, given("--head")?, given("--message")?);
-    let options = [base, head, file].into_iter().flatten().count();
-    if rest.len() != options * 2 || (options > 1 && file.is_some()) {
+    let (base, head, file, address) = (
+        given("--base")?,
+        given("--head")?,
+        given("--message")?,
+        given("--push")?,
+    );
+    let options = [base, head, file, address].into_iter().flatten().count();
+    if rest.len() != options * 2 || (options > 1 && (file.is_some() || address.is_some())) {
         bail!("{USAGE}");
     }
     if let Some(file) = file {
@@ -274,6 +334,11 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
             }
         }
         return Ok(r.print());
+    }
+    if let Some(address) = address {
+        let mut lines = String::new();
+        std::io::Read::read_to_string(&mut std::io::stdin(), &mut lines)?;
+        return Ok(push(root, address, &lines)?.print());
     }
     let head = head.unwrap_or("HEAD");
     let without = match base {
@@ -300,7 +365,52 @@ mod tests {
     use super::*;
 
     const OURS: &str = "https://github.com/defteame/ngfxe";
+    const ZERO: &str = "0000000000000000000000000000000000000000";
     const ASSETS: &str = REQUIRED_SUBMODULES[0].0;
+
+    #[test]
+    fn ngfxe_is_told_by_the_last_two_names_of_the_address() {
+        for ours in [
+            "https://github.com/defteame/ngfxe",
+            "https://github.com/defteame/ngfxe.git",
+            "https://github.com/Defteame/ngfxe/",
+            "https://token@github.com/defteame/ngfxe.git",
+            "git@github.com:defteame/ngfxe.git",
+            "ssh://git@github.com/defteame/ngfxe.git",
+            "ssh://git@ssh.github.com:443/defteame/ngfxe.git",
+            "work:defteame/ngfxe.git",
+        ] {
+            assert!(is_ngfxe(ours, OURS), "{ours}");
+        }
+        for other in [
+            "https://github.com/reader/ngfxe.git",
+            "git@github.com:reader/ngfxe.git",
+            "https://github.com/defteame/ngfxe-assets.git",
+            "https://github.com/defteame/other",
+            "../backup/ngfxe.git",
+            "C:/backup/ngfxe.git",
+            "ngfxe",
+            "",
+        ] {
+            assert!(!is_ngfxe(other, OURS), "{other}");
+        }
+        assert!(!is_ngfxe("", ""));
+    }
+
+    #[test]
+    fn a_push_to_main_is_picked_out_of_gits_lines() {
+        let (a, b) = ("a".repeat(40), "b".repeat(40));
+        let lines = format!(
+            "refs/heads/work {a} refs/heads/main {b}\n\
+             HEAD {a} refs/heads/main {ZERO}\n\
+             (delete) {ZERO} refs/heads/main {b}\n\
+             refs/heads/main {a} refs/heads/other {b}\n\
+             refs/heads/main {a} refs/heads/main-2 {b}\n\
+             refs/tags/v0.4.7 {a} refs/tags/v0.4.7 {ZERO}\n"
+        );
+        assert_eq!(to_main(&lines), [(a.clone(), Some(b)), (a, None)]);
+        assert_eq!(to_main(""), []);
+    }
 
     #[test]
     fn a_way_out_names_the_commit_and_whether_the_gate_runs_again() {
@@ -402,6 +512,24 @@ mod tests {
         assert!(judge_branch(s.root()).unwrap().is_none());
         assert!(of_the_gate(s.root()).contains("no main"));
         assert_eq!(again(s.root()), None);
+    }
+
+    #[test]
+    fn only_a_push_to_ngfxes_own_main_is_held() {
+        let s = Scratch::new("commits-push");
+        let old = commit(s.root(), "HEAD").unwrap();
+        let new = s.commit("closes #114");
+        let to = |remote: &str| format!("refs/heads/main {new} {remote} {old}\n");
+        let fork = "https://github.com/reader/ngfxe.git";
+        assert!(!push(s.root(), OURS, &to(MAIN)).unwrap().ok());
+        assert!(push(s.root(), fork, &to(MAIN)).unwrap().ok());
+        assert!(push(s.root(), OURS, &to("refs/heads/work")).unwrap().ok());
+        // the commits the remote has are none of the push's
+        assert!(
+            push(s.root(), OURS, &format!("refs/heads/main {new} {MAIN} {new}\n"))
+                .unwrap()
+                .ok()
+        );
     }
 
     #[test]

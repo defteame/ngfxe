@@ -339,6 +339,15 @@ pub(crate) static COMMANDS: &[Command] = &[
                 Column,
                 &["the message in FILE, before it is a commit's: a squash's"],
             ),
+            Entry::new(
+                Checks,
+                "check-commits --push URL",
+                Column,
+                &[
+                    "the pre-push hook's: the commits a push adds to ngfxe's own main (git's lines on",
+                    "stdin, the remote's address URL); a push to a fork, or to another branch, is not held",
+                ],
+            ),
         ],
     ),
     Command::new(

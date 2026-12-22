@@ -88,7 +88,8 @@ rule-breaking post, and the takedown request for the hosted site's registry of f
 conduct notes (`SUPPORT.md`, `CODE_OF_CONDUCT.md`)"""
 ".githooks/" = """
 the pre-commit hook (the guard, SPDX, size and citations over the staged files, Prettier over the staged web files; \
-fmt) and the pre-push hook (the guard over the commits pushed); `cargo xtask hooks` installs them"""
+fmt) and the pre-push hook (the guard over the commits pushed; for ngfxe's own main, their messages too); `cargo xtask \
+hooks` installs them"""
 ".gitignore" = "keeps firmware, device data, build outputs and secrets out of `git status` (the guard is the real defence)"
 ".gitmodules" = "the assets' submodule, under `modules/`"
 ".node-version" = "Node's pin: the workflows' setup reads it, and the local stack's image is held to it"
