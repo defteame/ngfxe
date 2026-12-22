@@ -344,6 +344,19 @@ fn build_cli(root: &Path, package: &str, bin: &str, features: &str, stamp: Optio
         .join(crate::util::tools::exe(bin)))
 }
 
+/// Of the skin packages of the web app's build `site`, the files a frontend loads: each package's manifest and what it
+/// names, below `skins/`.
+pub(crate) fn shipped_skins(site: &Path) -> BTreeSet<String> {
+    let mut shipped = BTreeSet::new();
+    for (id, dir) in skin_dirs(site) {
+        if let Some(files) = shipped_of(&dir) {
+            shipped.insert(format!("{id}/{}", ngfxe_skin::v5::MANIFEST));
+            shipped.extend(files.into_iter().map(|f| format!("{id}/{f}")));
+        }
+    }
+    shipped
+}
+
 /// What `program`'s build script embeds of its page's build `site`, by the script's own rule: each file's path below
 /// `site` (`/`-separated) and where it is. The emulator's: every file but the WebAssembly, the sounds' folder, the
 /// static host's `_headers`, and of each skin package all but the files its manifest names for a frontend
@@ -351,15 +364,7 @@ fn build_cli(root: &Path, package: &str, bin: &str, features: &str, stamp: Optio
 /// (`ngfxe-fw-studio`'s).
 fn embedded_files(program: Program, site: &Path) -> Vec<(String, PathBuf)> {
     let app = program.package == APP.package;
-    let mut shipped = BTreeSet::new();
-    if app {
-        for (id, dir) in skin_dirs(site) {
-            if let Some(files) = shipped_of(&dir) {
-                shipped.insert(format!("{id}/{}", ngfxe_skin::v5::MANIFEST));
-                shipped.extend(files.into_iter().map(|f| format!("{id}/{f}")));
-            }
-        }
-    }
+    let shipped = if app { shipped_skins(site) } else { BTreeSet::new() };
     let mut out: Vec<(String, PathBuf)> = app_files(site)
         .into_iter()
         .filter(|(r, _)| {
@@ -726,7 +731,7 @@ fn package(
 }
 
 /// The workspace's version (`[workspace.package]`).
-fn workspace_version(root: &Path) -> Result<String> {
+pub(crate) fn workspace_version(root: &Path) -> Result<String> {
     let text = std::fs::read_to_string(root.join("Cargo.toml")).context("cannot read Cargo.toml")?;
     let v: toml::Value = toml::from_str(&text).context("Cargo.toml does not parse")?;
     v.get("workspace")
@@ -779,7 +784,7 @@ fn skin_dirs(app: &Path) -> Vec<(String, PathBuf)> {
 
 /// Every file of a page's build: its path below it (`/`-separated) and its size.
 #[inline(never)]
-fn app_files(app: &Path) -> Vec<(String, u64)> {
+pub(crate) fn app_files(app: &Path) -> Vec<(String, u64)> {
     let mut out = Vec::new();
     let mut todo = vec![(app.to_path_buf(), String::new())];
     while let Some((dir, rel)) = todo.pop() {

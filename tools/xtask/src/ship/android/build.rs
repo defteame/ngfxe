@@ -1,0 +1,450 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! **The Android app's file**, made without Gradle, from the tools of [`super::setup`]:
+//!
+//! 1. the web build (`web build`; `--no-web` takes it as it stands): the page with both cores, the skins, the sounds;
+//! 2. the library (`ngfxe-android`, `profile.android`) for 64-bit ARM, this machine's paths remapped
+//!    (`crate::checks::host_paths::remap_android`), its symbols taken out into a file beside the app's;
+//! 3. the manifest and the resources (`aapt2`), with the app's id, its version and the Android versions set here;
+//! 4. the shell (`javac`, against the newest Android and once more against the oldest one the app runs on, so that a
+//!    call it does not have fails the build; what newer ones alone have is in a class named for them, `Since30`, called
+//!    behind a look at the version), then `d8`;
+//! 5. one zip of it all, its entries sorted and stamped 1980-01-01: the same tree makes the same bytes. The library and
+//!    the resource table are stored and aligned, as Android 11 and later ask, and the pages of 16 KB that some devices
+//!    have;
+//! 6. the check ([`super::check`]): a file it refuses is no build.
+//!
+//! The file is unsigned, `<target>/android-packages/ngfxe-android-unsigned.apk`: the key is not a build's business.
+//! `--debug` makes `ngfxe-android-debug.apk` instead, which a computer may look into over the cable, signed with a key
+//! made here for this purpose alone (`<target>/xtask-tools/android-debug.jks`).
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use anyhow::{Context, Result, bail};
+use ngfxe_update::version::Version;
+
+use super::setup::{TARGET, unpacked};
+use crate::ship::release::{ANDROID_RELEASE, android_code, plain};
+use crate::util::process::{clean, merged};
+
+/// The oldest Android the app runs on (Android 10): the platform it is compiled against once more.
+pub(crate) const MIN: u32 = 29;
+/// The Android it is made for.
+pub(crate) const FOR: u32 = 37;
+/// The app's id while it has no name of its own yet.
+const ID: &str = "com.ngfxe.dev";
+/// The app's folder.
+pub(super) const APP: &str = "src/emulator/apps/ngfxe-android";
+/// The library in the app's file.
+pub(crate) const LIBRARY: &str = "lib/arm64-v8a/libngfxe_android.so";
+/// The page in the app's file.
+pub(crate) const PAGE: &str = "assets/web/app/";
+/// The build's folder in the target directory, emptied by each build.
+const PACKAGES: &str = "android-packages";
+
+/// What is asked for.
+struct Ask {
+    id: String,
+    version: Version,
+    /// The build's number within its version ([`android_code`]).
+    build: u32,
+    web: bool,
+    debug: bool,
+}
+
+impl Ask {
+    fn read(root: &Path, rest: &[String]) -> Result<Ask> {
+        let (mut version, mut build, mut id) = (None, 1, String::from(ID));
+        let (mut web, mut debug) = (true, false);
+        let mut words = rest.iter();
+        while let Some(w) = words.next() {
+            let mut value = || {
+                words
+                    .next()
+                    .with_context(|| format!("android build: {w} wants a value"))
+            };
+            match w.as_str() {
+                "--no-web" => web = false,
+                "--debug" => debug = true,
+                "--version" => version = Some(value()?.clone()),
+                "--build" => build = value()?.parse().context("android build: --build N, a number")?,
+                "--id" => id.clone_from(value()?),
+                other => bail!("android build: unknown option `{other}`"),
+            }
+        }
+        let version = match version {
+            Some(v) => v,
+            None => crate::ship::desktop::workspace_version(root)?,
+        };
+        Ok(Ask {
+            id,
+            version: plain(&version)
+                .with_context(|| format!("android build: --version {version:?}: a SemVer version"))?,
+            build,
+            web,
+            debug,
+        })
+    }
+
+    fn code(&self) -> Result<u32> {
+        android_code(&self.version, self.build).with_context(|| {
+            format!(
+                "android build: no version code for {} and --build {}: 1 to 49, or {ANDROID_RELEASE} for the release",
+                self.version, self.build
+            )
+        })
+    }
+}
+
+/// The tools this build starts.
+struct Tools {
+    build: PathBuf,
+    java: PathBuf,
+    ndk: PathBuf,
+    platform: PathBuf,
+    oldest: PathBuf,
+    webkit: PathBuf,
+}
+
+/// The programs of the pinned JDK.
+pub(super) fn java(root: &Path) -> Result<PathBuf> {
+    let jdk = unpacked(root, "jdk")?;
+    let mac = jdk.join("Contents").join("Home");
+    Ok(if mac.is_dir() { mac } else { jdk }.join("bin"))
+}
+
+impl Tools {
+    fn here(root: &Path) -> Result<Tools> {
+        let host = if cfg!(target_os = "macos") {
+            "darwin-x86_64"
+        } else {
+            "linux-x86_64"
+        };
+        Ok(Tools {
+            build: unpacked(root, "build-tools")?,
+            java: java(root)?,
+            ndk: unpacked(root, "ndk")?
+                .join("toolchains/llvm/prebuilt")
+                .join(host)
+                .join("bin"),
+            platform: unpacked(root, "platform")?.join("android.jar"),
+            oldest: unpacked(root, "platform-oldest")?.join("android.jar"),
+            webkit: unpacked(root, "webkit")?.join("classes.jar"),
+        })
+    }
+
+    fn java(&self, class_path: &str, main: &str) -> Command {
+        let mut c = clean(self.java.join("java"));
+        c.arg("-cp").arg(self.build.join("lib").join(class_path)).arg(main);
+        c
+    }
+}
+
+/// `c` run to its end, said as `what` where it fails: what it wrote.
+fn run(c: &mut Command, what: &str) -> Result<String> {
+    let out = c
+        .output()
+        .with_context(|| format!("android build: cannot start {what}"))?;
+    if !out.status.success() {
+        bail!("android build: {what} failed:\n{}", merged(&out));
+    }
+    Ok(merged(&out))
+}
+
+/// `cargo xtask android build`.
+///
+/// # Errors
+/// A tool that is missing or fails, or a file the check refuses.
+pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
+    let ask = Ask::read(root, rest)?;
+    let code = ask.code()?;
+    let tools = Tools::here(root)?;
+    if ask.web && !crate::ship::web::build::command(root, &["build".to_owned()])? {
+        bail!("android build: the web build failed");
+    }
+    let site = root.join(crate::checks::host_paths::DEFAULT_OUT).join("app");
+    if !site.join("index.html").is_file() {
+        bail!(
+            "android build: no page at {} (run `cargo xtask web`, or leave out --no-web)",
+            site.display()
+        );
+    }
+    let target = crate::util::workspace::target_dir(root)?;
+    let library = library(root, &tools, &target)?;
+    let out = target.join(PACKAGES);
+    let work = out.join("work");
+    if out.exists() {
+        std::fs::remove_dir_all(&out).with_context(|| format!("cannot empty {}", out.display()))?;
+    }
+    std::fs::create_dir_all(&work).with_context(|| format!("cannot make {}", work.display()))?;
+
+    let (objcopy, strip) = (tools.ndk.join("llvm-objcopy"), tools.ndk.join("llvm-strip"));
+    let bare = work.join("library.so");
+    run(
+        clean(objcopy)
+            .arg("--only-keep-debug")
+            .arg(&library)
+            .arg(out.join("libngfxe_android.symbols")),
+        "llvm-objcopy",
+    )?;
+    run(
+        clean(strip).arg("--strip-unneeded").arg("-o").arg(&bare).arg(&library),
+        "llvm-strip",
+    )?;
+
+    let mut entries = resources(root, &ask, code, &tools, &work)?;
+    entries.push(("classes.dex".to_owned(), classes(root, &tools, &work)?));
+    entries.push((LIBRARY.to_owned(), read(&bare)?));
+    entries.extend(page(&site)?);
+    entries.sort();
+    let made = out.join(if ask.debug {
+        "ngfxe-android-debug.apk"
+    } else {
+        "ngfxe-android-unsigned.apk"
+    });
+    let loose = work.join("loose.apk");
+    std::fs::write(&loose, zip(&entries)?).with_context(|| format!("cannot write {}", loose.display()))?;
+    run(
+        clean(tools.build.join("zipalign"))
+            .args(["-P", "16", "4"])
+            .arg(&loose)
+            .arg(&made),
+        "zipalign",
+    )?;
+    if ask.debug {
+        sign(&tools, &target, &made)?;
+    }
+    std::fs::remove_dir_all(&work).with_context(|| format!("cannot remove {}", work.display()))?;
+    let bytes = read(&made)?;
+    println!(
+        "android build: {} ({} {}, {code}; {} B, SHA-256 {})",
+        made.display(),
+        ask.id,
+        ask.version,
+        bytes.len(),
+        ngfxe_digest::sha256_hex(&bytes)
+    );
+    super::check::file(root, &made, ask.debug)
+}
+
+fn read(p: &Path) -> Result<Vec<u8>> {
+    std::fs::read(p).with_context(|| format!("cannot read {}", p.display()))
+}
+
+/// The library, built for others: its path, its symbols still in it.
+fn library(root: &Path, tools: &Tools, target: &Path) -> Result<PathBuf> {
+    let mut c = crate::util::process::cargo();
+    c.current_dir(root)
+        .args(["build", "--locked", "-p", "ngfxe-android", "--lib"])
+        .args(["--profile", "android", "--target", TARGET]);
+    let clang = tools.ndk.join(format!("{TARGET}{MIN}-clang"));
+    c.env("CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER", &clang)
+        .env("CC_aarch64_linux_android", &clang)
+        .env("AR_aarch64_linux_android", tools.ndk.join("llvm-ar"));
+    let home = super::setup::home(root)?;
+    crate::checks::host_paths::remap_android(&mut c, root, &home, "CFLAGS_aarch64_linux_android");
+    let st = c.status().context("cannot run cargo")?;
+    if !st.success() {
+        bail!("android build: the library did not build");
+    }
+    Ok(target.join(TARGET).join("android").join("libngfxe_android.so"))
+}
+
+/// The manifest and the resources, as the file holds them.
+fn resources(root: &Path, ask: &Ask, code: u32, tools: &Tools, work: &Path) -> Result<Vec<(String, Vec<u8>)>> {
+    let res = work.join("res");
+    for (rel, _) in crate::ship::desktop::app_files(&root.join(APP).join("res")) {
+        copy(&root.join(APP).join("res").join(&rel), &res.join(&rel))?;
+    }
+    // the mark the launcher's icon is made of: the web app's
+    copy(
+        &root.join("src/emulator/apps/ngfxe-app-ui/public/icon-512.png"),
+        &res.join("drawable-nodpi/mark.png"),
+    )?;
+    let aapt2 = tools.build.join("aapt2");
+    let compiled = work.join("res.zip");
+    run(
+        clean(&aapt2)
+            .arg("compile")
+            .arg("--dir")
+            .arg(&res)
+            .arg("-o")
+            .arg(&compiled),
+        "aapt2 compile",
+    )?;
+    let linked = work.join("resources.apk");
+    let mut c = clean(&aapt2);
+    c.arg("link").arg("-o").arg(&linked);
+    c.arg("--manifest").arg(root.join(APP).join("AndroidManifest.xml"));
+    c.arg("-I").arg(&tools.platform);
+    c.args([
+        "--min-sdk-version",
+        &MIN.to_string(),
+        "--target-sdk-version",
+        &FOR.to_string(),
+    ]);
+    c.args([
+        "--version-code",
+        &code.to_string(),
+        "--version-name",
+        &ask.version.to_string(),
+    ]);
+    c.args(["--rename-manifest-package", &ask.id]);
+    if ask.debug {
+        c.arg("--debug-mode");
+    }
+    run(c.arg(&compiled), "aapt2 link")?;
+    ngfxe_zip::members(&read(&linked)?, &crate::util::tools::ZIP).context("aapt2's file")
+}
+
+fn copy(from: &Path, to: &Path) -> Result<()> {
+    if let Some(dir) = to.parent() {
+        std::fs::create_dir_all(dir).with_context(|| format!("cannot make {}", dir.display()))?;
+    }
+    std::fs::copy(from, to).with_context(|| format!("cannot copy {}", from.display()))?;
+    Ok(())
+}
+
+/// Whether `source` is a class of calls that only a newer Android has (`Since30.java`: Android's number 30 and later).
+fn for_newer(source: &Path) -> bool {
+    source
+        .file_stem()
+        .and_then(|n| n.to_str())
+        .and_then(|n| n.strip_prefix("Since"))
+        .is_some_and(|n| n.parse::<u32>().is_ok())
+}
+
+/// The shell and the library it takes along (androidx.webkit), as Android runs them.
+fn classes(root: &Path, tools: &Tools, work: &Path) -> Result<Vec<u8>> {
+    let java = root.join(APP).join("java");
+    let mut sources: Vec<PathBuf> = crate::ship::desktop::app_files(&java)
+        .into_iter()
+        .map(|(rel, _)| java.join(rel))
+        .collect();
+    sources.sort();
+    let compile = |platform: &Path, to: &Path, sources: &[PathBuf], known: &Path| -> Result<()> {
+        std::fs::create_dir_all(to)?;
+        let mut c = clean(tools.java.join("javac"));
+        // what is old in the newest Android is what the oldest one has
+        c.args(["-source", "8", "-target", "8"]);
+        c.arg("-Xlint:all,-options,-serial,-deprecation");
+        c.arg("-bootclasspath").arg(platform);
+        let lambdas = tools.build.join("core-lambda-stubs.jar");
+        c.arg("-classpath")
+            .arg(std::env::join_paths([
+                lambdas.as_path(),
+                tools.webkit.as_path(),
+                known,
+            ])?)
+            .arg("-d")
+            .arg(to);
+        let what = format!("javac against {}", platform.display());
+        let said = run(c.args(sources), &what)?;
+        // not `-Werror`: webkit's classes name annotations that are left out here, which is a warning of no lint's
+        if let Some(w) = said.lines().find(|l| l.contains(": warning: [")) {
+            bail!("android build: {what}: {w}");
+        }
+        Ok(())
+    };
+    let made = work.join("classes");
+    compile(&tools.platform, &made, &sources, &made)?;
+    // the oldest Android's own look: everything but the classes for newer ones, which are known by name alone
+    sources.retain(|s| !for_newer(s));
+    compile(&tools.oldest, &work.join("classes-oldest"), &sources, &made)?;
+    let mut classes: Vec<PathBuf> = crate::ship::desktop::app_files(&made)
+        .into_iter()
+        .map(|(rel, _)| made.join(rel))
+        .collect();
+    classes.sort();
+    let dex = work.join("dex");
+    std::fs::create_dir_all(&dex)?;
+    let mut c = tools.java("d8.jar", "com.android.tools.r8.D8");
+    c.args(["--release", "--min-api", &MIN.to_string(), "--lib"])
+        .arg(&tools.platform)
+        .arg("--output")
+        .arg(&dex)
+        .args(&classes)
+        .arg(&tools.webkit);
+    run(&mut c, "d8")?;
+    read(&dex.join("classes.dex"))
+}
+
+/// The page's files as the app carries them: the site's own, but for its other pages (their scripts stay: the page
+/// takes from them), its service worker and what a skin package keeps for its makers.
+pub(crate) fn page(site: &Path) -> Result<Vec<(String, Vec<u8>)>> {
+    let skins = crate::ship::desktop::shipped_skins(site);
+    crate::ship::desktop::app_files(site)
+        .into_iter()
+        .map(|(rel, _)| rel)
+        .filter(|rel| {
+            let hidden = rel.split('/').any(|s| s.starts_with('.'));
+            let other = rel == "sw.js" || rel.ends_with("/index.html");
+            !hidden && !other && rel.strip_prefix("skins/").is_none_or(|s| skins.contains(s))
+        })
+        .map(|rel| Ok((format!("{PAGE}{rel}"), read(&site.join(&rel))?)))
+        .collect()
+}
+
+/// The entries as one zip: what Android maps from the file stored, the rest deflated where that is smaller.
+fn zip(entries: &[(String, Vec<u8>)]) -> Result<Vec<u8>> {
+    let mut w = ngfxe_zip::Writer::new(true);
+    for (name, bytes) in entries {
+        let at = ngfxe_zip::DosTime::EARLIEST;
+        if stored(name) {
+            w.add(name, bytes, at)
+        } else {
+            w.add_smallest(name, bytes, at)
+        }
+        .map_err(|e| anyhow::anyhow!("{name}: {e}"))?;
+    }
+    w.finish().map_err(|e| anyhow::anyhow!("the app's file: {e}"))
+}
+
+/// Whether Android maps `name` from the file as it is.
+pub(crate) fn stored(name: &str) -> bool {
+    name == LIBRARY || name == "resources.arsc"
+}
+
+/// `apk` signed in its place with the debug key, which is made where there is none.
+fn sign(tools: &Tools, target: &Path, apk: &Path) -> Result<()> {
+    const PASS: &str = "throwaway";
+    let key = target.join("xtask-tools").join("android-debug.jks");
+    if !key.is_file() {
+        std::fs::create_dir_all(target.join("xtask-tools"))?;
+        run(
+            clean(tools.java.join("keytool"))
+                .args(["-genkeypair", "-keystore"])
+                .arg(&key)
+                .args(["-storepass", PASS, "-alias", "debug", "-dname", "CN=debug"])
+                .args(["-keyalg", "RSA", "-keysize", "2048", "-validity", "10950"]),
+            "keytool",
+        )?;
+    }
+    let mut c = tools.java("apksigner.jar", "com.android.apksigner.ApkSignerTool");
+    c.arg("sign")
+        .arg("--ks")
+        .arg(&key)
+        .args(["--ks-pass", &format!("pass:{PASS}")]);
+    c.args(["--min-sdk-version", &MIN.to_string(), "--alignment-preserved", "true"]);
+    c.args(["--v1-signing-enabled", "false", "--v4-signing-enabled", "false"]);
+    run(c.arg(apk), "apksigner")?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_class_for_newer_androids_says_so_in_its_name() {
+        for (name, newer) in [
+            ("java/com/ngfxe/Since30.java", true),
+            ("java/com/ngfxe/Since.java", false),
+            ("java/com/ngfxe/SinceThen.java", false),
+            ("java/com/ngfxe/MainActivity.java", false),
+        ] {
+            assert_eq!(for_newer(Path::new(name)), newer, "{name}");
+        }
+    }
+}

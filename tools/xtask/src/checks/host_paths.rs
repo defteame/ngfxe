@@ -2,15 +2,16 @@
 
 //! **No build machine's paths in what ships**: a binary carries its build's paths (a panic's location, a crate's
 //! `file!()`, `C:\Users\<user>\.cargo\registry\…`), and with them the machine's home and its user's name. Cargo's
-//! `trim-paths` is not stable on the pinned toolchain, so xtask **remaps the paths at run time** ([`remap`]) for every
-//! build it makes for others: the web modules (`ship::web`) and the desktop's release programs and packages
-//! (`ship::desktop`). Remapped, in this order (rustc applies the last that matches): the home → `~`; `CARGO_HOME` →
-//! `/cargo`; `RUSTUP_HOME` → `/rustup`; the toolchain's sysroot → `/rustup/toolchain`; the repository → `/ngfxe`; the
+//! `trim-paths` is not stable on the pinned toolchain, so xtask **remaps the paths at run time** ([`remap`],
+//! [`remap_android`]) for every build it makes for others: the web modules (`ship::web`), the desktop's release
+//! programs and packages (`ship::desktop`) and the Android app's library (`ship::android`). Remapped, in this order
+//! (rustc applies the last that matches): the home → `~`; `CARGO_HOME` → `/cargo`; `RUSTUP_HOME` → `/rustup`; the
+//! toolchain's sysroot → `/rustup/toolchain`; the Android app's tools → `/android`; the repository → `/ngfxe`; the
 //! target directory → `/target`. On Windows' MSVC linker the program's PDB is named by its file name alone
-//! (`/PDBALTPATH:%_PDB%`), not the folder it was linked in. The flags join any the caller set
-//! (`CARGO_ENCODED_RUSTFLAGS`, else `RUSTFLAGS`). And `NGFXE_FOR_OTHERS` is set at the build, so `ngfxe-host` bakes no
-//! repository path into the program (`ngfxe_host::roots::repository` is `None`: a program a person installs looks
-//! beside no tree).
+//! (`/PDBALTPATH:%_PDB%`), not the folder it was linked in. The C compiler of the Android library's one C crate is told
+//! the same. The flags join any the caller set (`CARGO_ENCODED_RUSTFLAGS`, else `RUSTFLAGS`). And `NGFXE_FOR_OTHERS` is
+//! set at the build, so `ngfxe-host` bakes no repository path into the program (`ngfxe_host::roots::repository` is
+//! `None`: a program a person installs looks beside no tree).
 //!
 //! **The check** ([`scan`], `cargo xtask check-paths [PATH…]`, and the end of `web build` and `desktop --bundle`):
 //! every file under the paths given is read for the build machine's home directory — as written, with either
@@ -80,8 +81,27 @@ pub(crate) fn remap_flags(root: &Path, msvc_link: bool) -> Vec<String> {
 /// `NGFXE_FOR_OTHERS` set, so `ngfxe-host` bakes no repository path (`ngfxe_host::roots::repository`); `wasm`, a
 /// build for the browser.
 pub(crate) fn remap(cmd: &mut Command, root: &Path, wasm: bool) {
+    remap_with(cmd, remap_flags(root, !wasm && cfg!(all(windows, target_env = "msvc"))));
+}
+
+/// [`remap`] for the Android app's library, its tools in `tools`; `cflags`: the variable its C code takes its flags
+/// from.
+pub(crate) fn remap_android(cmd: &mut Command, root: &Path, tools: &Path, cflags: &str) {
+    let mut m = mappings(root);
+    // before the repository, whose target directory may hold them
+    let at = m.iter().position(|(_, to)| *to == "/ngfxe").unwrap_or(m.len());
+    m.insert(at, (tools.to_path_buf(), "/android"));
+    let of = |flag: &str| -> Vec<String> {
+        m.iter()
+            .map(|(from, to)| format!("{flag}={}={to}", from.display()))
+            .collect()
+    };
+    cmd.env(cflags, of("-ffile-prefix-map").join(" "));
+    remap_with(cmd, of("--remap-path-prefix"));
+}
+
+fn remap_with(cmd: &mut Command, more: Vec<String>) {
     cmd.env(FOR_OTHERS, "1");
-    let msvc = !wasm && cfg!(all(windows, target_env = "msvc"));
     let mut flags: Vec<String> = match std::env::var("CARGO_ENCODED_RUSTFLAGS") {
         Ok(v) if !v.is_empty() => v.split('\u{1f}').map(str::to_owned).collect(),
         _ => std::env::var("RUSTFLAGS")
@@ -89,7 +109,7 @@ pub(crate) fn remap(cmd: &mut Command, root: &Path, wasm: bool) {
             .map(|v| v.split_whitespace().map(str::to_owned).collect())
             .unwrap_or_default(),
     };
-    flags.extend(remap_flags(root, msvc));
+    flags.extend(more);
     cmd.env_remove("RUSTFLAGS")
         .env("CARGO_ENCODED_RUSTFLAGS", flags.join("\u{1f}"));
 }
@@ -224,6 +244,35 @@ fn first_in<'n>(hay: &[u8], needles: &'n [Needle], finders: &[memchr::memmem::Fi
         };
         find_needle(hay, n, next).map(|at| (at, n.what.as_str()))
     })
+}
+
+/// Words no build for others may hold, each with what it is: what is found is said by its kind alone.
+pub(crate) struct Words(Vec<Needle>);
+
+impl Words {
+    /// What the machine is called and the address its commits carry.
+    pub(crate) fn of_this_machine(root: &Path) -> Words {
+        let said =
+            |program: &str, args: &[&str]| crate::util::process::run_capture(root, program, args).unwrap_or_default();
+        let name = said("hostname", &[]);
+        let name = name.trim().trim_end_matches(".local").to_owned();
+        let address = said("git", &["config", "user.email"]).trim().to_owned();
+        Words::of([("the machine's name", name), ("the address of its commits", address)])
+    }
+
+    pub(crate) fn of<S: Into<String>>(words: impl IntoIterator<Item = (&'static str, S)>) -> Words {
+        let words = words.into_iter().map(|(what, w)| (w.into(), false, what.to_owned()));
+        // a short or common word is in every program
+        Words(needles_of(
+            words.filter(|(w, _, _)| w.len() > 5 && w != "localhost").collect(),
+        ))
+    }
+
+    /// The kind of the first of them that `bytes` hold, in any case, in UTF-8 or UTF-16.
+    pub(crate) fn first_in(&self, bytes: &[u8]) -> Option<&str> {
+        let finders: Vec<_> = self.0.iter().map(|n| memchr::memmem::Finder::new(&n.bytes)).collect();
+        first_in(bytes, &self.0, &finders).map(|(_, what)| what)
+    }
 }
 
 /// A finding: the file, the offset, what was found.
@@ -652,5 +701,30 @@ mod tests {
             let wanted: Vec<PathBuf> = found_in.iter().map(|f| scratch.path().join(f)).collect();
             assert_eq!(named, wanted, "{name}");
         }
+    }
+
+    /// The Android library's build is told of every path of this machine's, its tools' too, in Rust and in C.
+    #[test]
+    fn the_android_build_remaps_its_tools_as_well() {
+        let root = crate::util::tree::repo_root();
+        let mut c = crate::util::process::cargo();
+        remap_android(&mut c, &root, Path::new("/some/tools"), "CFLAGS_x");
+        let var = |k: &str| {
+            c.get_envs()
+                .find(|(n, _)| *n == k)
+                .and_then(|(_, v)| v)
+                .map(|v| v.to_string_lossy().into_owned())
+                .unwrap_or_default()
+        };
+        let (rust, native) = (var("CARGO_ENCODED_RUSTFLAGS"), var("CFLAGS_x"));
+        for (from, to) in [
+            (root.display().to_string(), "/ngfxe"),
+            ("/some/tools".to_owned(), "/android"),
+        ] {
+            assert!(rust.contains(&format!("--remap-path-prefix={from}={to}")), "{rust}");
+            assert!(native.contains(&format!("-ffile-prefix-map={from}={to}")), "{native}");
+        }
+        assert!(!rust.contains("PDBALTPATH"), "no flag of another linker's: {rust}");
+        assert_eq!(var(FOR_OTHERS), "1");
     }
 }

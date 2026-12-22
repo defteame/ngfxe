@@ -1277,17 +1277,45 @@ pub(crate) static COMMANDS: &[Command] = &[
     ),
     Command::new(
         Run::Report(ship::android::command),
-        &[Entry::new(
-            Ship,
-            "android setup [--accept LICENCE]",
-            Column,
-            &[
-                "the Android app's tools (deploy/android/tools.toml: Google's build tools, platforms and",
-                "NDK, a JDK, webkit), each by its address and SHA-256, unpacked into NGFXE_ANDROID_HOME,",
-                "and the Rust target; on a Mac or Linux; --accept android-sdk-license: Google's files are",
-                "fetched only so",
-            ],
-        )],
+        &[
+            Entry::new(
+                Ship,
+                "android setup [--accept LICENCE]",
+                Column,
+                &[
+                    "the Android app's tools (deploy/android/tools.toml: Google's build tools, platforms and",
+                    "NDK, a JDK, webkit), each by its address and SHA-256, unpacked into NGFXE_ANDROID_HOME,",
+                    "and the Rust target; on a Mac or Linux; --accept android-sdk-license: Google's files are",
+                    "fetched only so",
+                ],
+            ),
+            Entry::new(
+                Ship,
+                "android build [--no-web] [--debug] [--version V] [--build N] [--id ID]",
+                Under,
+                &[
+                    "the Android app's file (`web build`, the library for 64-bit ARM, the shell) into",
+                    "<target>/android-packages/, unsigned, then its check; --build N: the build's number in",
+                    "the version code (1 to 49, 90 a release's); --debug: one a computer may look into over",
+                    "the cable, signed with a key made here for that alone",
+                ],
+            ),
+            Entry::new(
+                Ship,
+                "android check FILE [--debug]",
+                Column,
+                &[
+                    "the app's file held to what it may hold: its entries, its library, its manifest",
+                    "(deploy/android/manifest.txt), nothing of the machine it was built on, no flash image",
+                ],
+            ),
+            Entry::new(
+                Ship,
+                "android test",
+                Column,
+                &["what of the app's shell needs no Android (its addresses, the registry's files), on this machine"],
+            ),
+        ],
     ),
     Command::new(
         Run::Report(ship::npm::command),

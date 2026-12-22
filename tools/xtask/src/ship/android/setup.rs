@@ -128,6 +128,27 @@ fn is_there(dir: &Path, file: &Pinned) -> bool {
     std::fs::read_to_string(dir.join(MARKER)).is_ok_and(|m| m.trim() == file.sha256)
 }
 
+/// The folder of the tool `name`, unpacked by the command below.
+///
+/// # Errors
+/// It is not there, or not as [`FILE`] pins it now.
+pub(crate) fn unpacked(root: &Path, name: &str) -> Result<PathBuf> {
+    let pins = pins(root)?;
+    let tool = pins.tools.get(name).with_context(|| format!("{FILE} has no {name}"))?;
+    let file = tool
+        .here()
+        .with_context(|| format!("{FILE} pins no {name} for this machine: a Mac (arm64) or Linux (x86-64)"))?;
+    let dir = home(root)?.join(tool.dir(name));
+    if !is_there(&dir, file) {
+        bail!(
+            "no {name} {} in {}: run `cargo xtask android setup`",
+            tool.version,
+            dir.display()
+        );
+    }
+    Ok(dir)
+}
+
 /// `cargo xtask android setup [--accept LICENCE]`.
 ///
 /// # Errors

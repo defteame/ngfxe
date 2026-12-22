@@ -528,10 +528,18 @@ fewer pictures and never a queue.
 #### The page's files
 
 Every request to the page's address is answered from the app's assets, with the hosted site's headers
-(`ngfxe_site_policy::base_headers`). The address is `PageHost.ORIGIN`. No host has it and none may get it, since the
+(`ngfxe_site_policy::base_headers`). The address is `Addresses.ORIGIN`. No host has it and none may get it, since the
 page's storage hangs on it. Over the native core every other request is refused, and the web view's network is off.
 Over the page's own core the network is the page's, as in a browser. Only the registry is asked by the shell for it,
-since [its server names the hosted sites alone](registry.md) to a browser. Links out open in the person's browser.
+since [its server names the hosted sites alone](registry.md) to a browser. The shell asks the registry's own host over
+HTTPS and follows no redirect; the page holds each file to the size and hash in the registry's list, as in a browser.
+
+The web view never shows a page from outside. A link opens in the person's browser. The page's policy, as the app sends
+it, has no frame and no form that leaves. A page that would still come in the place of the app's is answered with
+"no content", after which a web view stays where it is. So there is no address for Google's Safe Browsing to look up,
+which would tell Google about it, and the manifest turns it off. A way for a page from outside would have to turn it on
+again. `Addresses` holds the rules, `cargo xtask android test` tests them on a computer, and
+`ngfxe-app-ui/test/android-outside.mjs` tries them in the app on a device.
 
 The built-in sounds are unpacked into the app's folder once for each installed version, since the core reads files. A
 core without them would run a phone differently, so it does not start.

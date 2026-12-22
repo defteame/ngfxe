@@ -69,6 +69,23 @@ pub(crate) fn plain(text: &str) -> Option<Version> {
     Version::parse(text)
 }
 
+/// The Android app's version code for `version`'s three numbers and `build`, the number of the build within them: 1 to
+/// 49 for early builds, 90 for the release. Android refuses to install a lower code over a higher one, so it only ever
+/// grows: a release's repair is the next version. `None` for a number that has no place in it.
+pub(crate) fn android_code(version: &Version, build: u32) -> Option<u32> {
+    let [x, y, z] = version.core();
+    let small = |n: u64| u32::try_from(n).ok().filter(|n| *n < 1000);
+    // the most Android takes is 2,100,000,000
+    let x = u32::try_from(x).ok().filter(|x| *x <= 20)?;
+    if !(matches!(build, 1..=49) || build == ANDROID_RELEASE) {
+        return None;
+    }
+    Some((x * 1_000_000 + small(y)? * 1_000 + small(z)?) * 100 + build)
+}
+
+/// [`android_code`]'s `build` for a release.
+pub(crate) const ANDROID_RELEASE: u32 = 90;
+
 /// The release tag `vX.Y.Z` as a version (`Version::of_tag`'s, with no build metadata and no pre-release); `None` for
 /// any other name.
 pub(crate) fn release_tag(tag: &str) -> Option<Version> {
@@ -423,6 +440,36 @@ pub(crate) fn command(root: &Path, args: &[String]) -> Result<bool> {
 mod tests {
     use super::*;
     use ngfxe_testkit::scratch::TempDir;
+
+    #[test]
+    fn a_version_code_grows_with_the_version_and_the_build() {
+        let code = |v: &str, build| android_code(&plain(v).unwrap(), build);
+        assert_eq!(code("0.4.7", ANDROID_RELEASE), Some(400_790));
+        let in_order = [
+            ("0.4.7", 1),
+            ("0.4.7", 49),
+            ("0.4.7", 90),
+            ("0.4.8", 1),
+            ("0.5.0", 1),
+            ("1.0.0", 1),
+            ("20.999.999", 90),
+        ];
+        let codes: Vec<u32> = in_order.iter().map(|(v, b)| code(v, *b).unwrap()).collect();
+        assert!(
+            codes.is_sorted_by(|a, b| a < b) && codes[6] <= 2_100_000_000,
+            "{codes:?}"
+        );
+        for (v, build) in [
+            ("0.4.7", 0),
+            ("0.4.7", 50),
+            ("0.4.7", 91),
+            ("0.1000.0", 1),
+            ("0.0.1000", 1),
+            ("21.0.0", 1),
+        ] {
+            assert_eq!(code(v, build), None, "{v} {build}");
+        }
+    }
 
     #[test]
     fn the_update_manifest_names_each_desktop_file_and_its_signature_verifies() {

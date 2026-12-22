@@ -1,0 +1,444 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! **What the Android app's file may hold** ([`file()`]), read from the file itself and with none of Google's tools:
+//!
+//! - its entries: the manifest, the resources, the classes, the one library for 64-bit ARM, the page with every file it
+//!   names, every built-in sound byte for byte, and nothing else;
+//! - the library and the resource table stored and aligned, the library's parts fit for pages of 16 KB, and only
+//!   Android's own libraries needed;
+//! - the manifest as Android reads it equal to [`MANIFEST`], so a permission, an exported part or a setting is changed
+//!   there or not at all; its version code following from its version's name;
+//! - nothing of the machine it was built on: its paths, its name, the address its commits carry. What is found is said
+//!   by its kind, never by its words;
+//! - no phone's software: no entry is a flash image this version of ngfxe knows.
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context, Result, bail};
+use ngfxe_bytes::endian::le_u16;
+
+use super::build::{LIBRARY, PAGE, stored};
+use super::{elf, manifest};
+use crate::checks::host_paths::Words;
+use crate::ship::release::{android_code, plain};
+use crate::util::report::{Print as _, Report};
+
+/// The manifest as the app's file must hold it, [`manifest::text`]'s way: `{id}`, `{code}` and `{version}` stand for
+/// the file's own.
+const MANIFEST: &str = "deploy/android/manifest.txt";
+
+/// Android's own libraries the app's may need.
+const NEEDS: [&str; 6] = [
+    "libaaudio.so",
+    "libandroid.so",
+    "libc.so",
+    "libdl.so",
+    "liblog.so",
+    "libm.so",
+];
+
+/// The pages of the newest devices.
+const LARGE_PAGE: u64 = 0x4000;
+
+/// What a file is held to.
+struct Want {
+    manifest: String,
+    /// The sounds, by their names below the page's `sounds/`.
+    sounds: Vec<(String, Vec<u8>)>,
+    /// The SHA-256 of every flash image known.
+    images: BTreeSet<String>,
+    /// What the build machine is called.
+    words: Words,
+    /// Whether the file may be looked into over the cable.
+    debug: bool,
+}
+
+/// `cargo xtask android check FILE [--debug]`.
+pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
+    let (mut apk, mut debug) = (None, false);
+    for w in rest {
+        match w.as_str() {
+            "--debug" => debug = true,
+            f if !f.starts_with('-') && apk.is_none() => apk = Some(PathBuf::from(f)),
+            other => bail!("android check: unknown option `{other}`"),
+        }
+    }
+    file(root, &apk.context("android check: which file?")?, debug)
+}
+
+/// Whether `apk` holds what it may; what it does not is printed.
+///
+/// # Errors
+/// A file that does not read.
+pub(crate) fn file(root: &Path, apk: &Path, debug: bool) -> Result<bool> {
+    let want = Want {
+        manifest: std::fs::read_to_string(root.join(MANIFEST)).with_context(|| format!("cannot read {MANIFEST}"))?,
+        sounds: crate::checks::sounds::shipped(root)?,
+        images: images(root)?,
+        words: Words::of_this_machine(root),
+        debug,
+    };
+    let bytes = std::fs::read(apk).with_context(|| format!("cannot read {}", apk.display()))?;
+    let mut r = Report::new("android check");
+    for f in findings(&bytes, &want)? {
+        r.fail(f);
+    }
+    r.note(format!("{}: {} B", apk.display(), bytes.len()));
+    let paths = crate::checks::host_paths::check("android check", root, &[apk.to_path_buf()])?;
+    Ok(r.print() && paths)
+}
+
+/// The SHA-256 of every flash image the support tables name.
+fn images(root: &Path) -> Result<BTreeSet<String>> {
+    fn digests(v: &serde_json::Value, out: &mut BTreeSet<String>) {
+        match v {
+            serde_json::Value::Object(m) => m.values().for_each(|v| digests(v, out)),
+            serde_json::Value::Array(a) => a.iter().for_each(|v| digests(v, out)),
+            serde_json::Value::String(s) if s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()) => {
+                out.insert(s.clone());
+            }
+            _ => {}
+        }
+    }
+    let dir = root.join("src/emulator/libs/app/ngfxe-core/src/generated");
+    let mut out = BTreeSet::new();
+    for (name, _) in crate::ship::desktop::app_files(&dir) {
+        if name.starts_with("firmware") && name.ends_with(".json") {
+            let text = std::fs::read(dir.join(&name)).with_context(|| format!("cannot read {name}"))?;
+            digests(&serde_json::from_slice(&text).with_context(|| name.clone())?, &mut out);
+        }
+    }
+    if out.is_empty() {
+        bail!("no flash image is named in {}", dir.display());
+    }
+    Ok(out)
+}
+
+/// What is wrong with the file `apk`.
+fn findings(apk: &[u8], want: &Want) -> Result<Vec<String>> {
+    let rules = &crate::util::tools::ZIP;
+    let zip = ngfxe_zip::Zip::read(apk, rules).context("the app's file")?;
+    let mut out = Vec::new();
+    let mut names = BTreeSet::new();
+    let mut named = Vec::new();
+    for e in zip.entries() {
+        let (name, bytes) = (e.name.as_str(), zip.read_entry(e)?);
+        if !names.insert(name) {
+            out.push(format!("{name} is there twice"));
+        }
+        let expected = matches!(name, "AndroidManifest.xml" | "resources.arsc" | "classes.dex")
+            || name == LIBRARY
+            || name.starts_with("res/")
+            || name.starts_with(PAGE);
+        if !expected {
+            out.push(format!("{name} has no place in the app"));
+        }
+        if stored(name) {
+            let at = |k: usize| le_u16(apk, e.local as usize + k).map(usize::from);
+            let data =
+                e.local as usize + 30 + at(26).context("a zip cut short")? + at(28).context("a zip cut short")?;
+            let to = if name == LIBRARY { LARGE_PAGE as usize } else { 4 };
+            if e.method != 0 || !data.is_multiple_of(to) {
+                out.push(format!("{name} must be stored and start at a multiple of {to}"));
+            }
+        }
+        if name == LIBRARY {
+            out.extend(library(&bytes));
+        }
+        if name == "AndroidManifest.xml" {
+            out.extend(settings(&manifest::text(&bytes)?, want));
+        }
+        if name.strip_prefix(PAGE) == Some("index.html") {
+            named = names_beside(&String::from_utf8_lossy(&bytes));
+        }
+        if let Some(what) = want.words.first_in(&bytes) {
+            out.push(format!("{name} holds {what}"));
+        }
+        if want
+            .images
+            .contains(ngfxe_digest::sha256_hex(&bytes).to_string().as_str())
+        {
+            out.push(format!("{name} is a phone's flash image"));
+        }
+        if let Some(sound) = name.strip_prefix(PAGE).and_then(|n| n.strip_prefix("sounds/"))
+            && !want.sounds.iter().any(|(n, b)| n == sound && *b == bytes)
+        {
+            out.push(format!("{name} is not the sound of the assets"));
+        }
+    }
+    let sounds = want.sounds.iter().map(|(n, _)| format!("{PAGE}sounds/{n}"));
+    let needed = ["AndroidManifest.xml", "resources.arsc", "classes.dex", LIBRARY]
+        .map(String::from)
+        .into_iter()
+        .chain(["index.html", "_headers"].map(|n| format!("{PAGE}{n}")))
+        .chain(named.into_iter().map(|n| format!("{PAGE}{n}")))
+        .chain(sounds);
+    out.extend(
+        needed
+            .filter(|n| !names.contains(n.as_str()))
+            .map(|n| format!("{n} is missing")),
+    );
+    Ok(out)
+}
+
+/// The files a page names beside itself (`src="./…"`, `href="./…"`): without one of its scripts it stays empty.
+fn names_beside(html: &str) -> Vec<String> {
+    let named = |attribute: &'static str| {
+        html.split(attribute)
+            .skip(1)
+            .filter_map(|rest| rest.split('"').next().map(str::to_owned))
+    };
+    named("src=\"./").chain(named("href=\"./")).collect()
+}
+
+/// What is wrong with the library.
+fn library(so: &[u8]) -> Vec<String> {
+    let l = match elf::library(so) {
+        Ok(l) => l,
+        Err(e) => return vec![format!("{LIBRARY}: {e}")],
+    };
+    let mut out = Vec::new();
+    if l.machine != 183 {
+        out.push(format!("{LIBRARY} is for the processor {}, not 64-bit ARM", l.machine));
+    }
+    if l.aligned < LARGE_PAGE || l.relro_end.is_some_and(|e| !e.is_multiple_of(LARGE_PAGE)) {
+        out.push(format!("{LIBRARY} does not fit pages of 16 KB"));
+    }
+    for n in l.needs.iter().filter(|n| !NEEDS.contains(&n.as_str())) {
+        out.push(format!("{LIBRARY} needs {n}"));
+    }
+    out
+}
+
+/// What is wrong with the manifest `got`: each line that differs from the one expected.
+fn settings(got: &str, want: &Want) -> Vec<String> {
+    let of = |name: &str| {
+        got.lines()
+            .take_while(|l| !l.starts_with("  "))
+            .find_map(|l| l.strip_prefix(&format!(" {name}=")))
+            .unwrap_or_default()
+    };
+    let (id, code, version) = (of("package"), of("versionCode"), of("versionName"));
+    let mut out = Vec::new();
+    let follows = code
+        .parse::<u32>()
+        .ok()
+        .zip(plain(version))
+        .is_some_and(|(c, v)| android_code(&v, c % 100) == Some(c));
+    if !follows {
+        out.push(format!(
+            "the version code {code} does not follow from the version {version}"
+        ));
+    }
+    let mut lines: Vec<String> = want
+        .manifest
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .map(|l| {
+            l.replace("{id}", id)
+                .replace("{code}", code)
+                .replace("{version}", version)
+        })
+        .collect();
+    if want.debug {
+        let at = lines.iter().position(|l| l == "  application").map_or(0, |i| i + 1);
+        lines.insert(at, String::from("   debuggable=true"));
+    }
+    let (mut left, mut found) = (lines, Vec::new());
+    for l in got.lines() {
+        match left.iter().position(|w| w == l) {
+            Some(i) => drop(left.remove(i)),
+            None => found.push(l.trim()),
+        }
+    }
+    if !found.is_empty() || !left.is_empty() {
+        let left: Vec<&str> = left.iter().map(|l| l.trim()).collect();
+        out.push(format!(
+            "the manifest is not {MANIFEST}'s: it has [{}] and lacks [{}]",
+            found.join(", "),
+            left.join(", ")
+        ));
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const IMAGE: &[u8] = b"a phone's flash image";
+
+    fn want() -> Want {
+        Want {
+            manifest: "# as Android reads it\nmanifest\n versionCode={code}\n versionName={version}\n package={id}\n  \
+                       uses-permission\n   name=one\n  application\n   label=ngfxe\n"
+                .into(),
+            sounds: vec![("a.opus".into(), b"tone".to_vec())],
+            images: [ngfxe_digest::sha256_hex(IMAGE).to_string()].into(),
+            words: Words::of([("the machine's name", "Some-Machine")]),
+            debug: false,
+        }
+    }
+
+    type Files = Vec<(String, Vec<u8>)>;
+
+    fn settings_of(code: &str, more: &[manifest::Element<'_>], app: &[(&str, &str)]) -> Vec<u8> {
+        let head = [("versionCode", code), ("versionName", "0.4.7"), ("package", "a.b")];
+        let mut all: Vec<manifest::Element<'_>> =
+            vec![(0, "manifest", &head), (1, "uses-permission", &[("name", "one")])];
+        all.extend_from_slice(more);
+        all.push((1, "application", app));
+        manifest::made(&all)
+    }
+
+    fn good() -> Files {
+        let page = |n: &str| format!("{PAGE}{n}");
+        vec![
+            (
+                LIBRARY.into(),
+                elf::made(183, LARGE_PAGE, LARGE_PAGE, &["libc.so", "libaaudio.so"]),
+            ),
+            (
+                "AndroidManifest.xml".into(),
+                settings_of("400701", &[], &[("label", "ngfxe")]),
+            ),
+            ("resources.arsc".into(), vec![2; 12]),
+            ("classes.dex".into(), vec![3; 9]),
+            ("res/icon.xml".into(), vec![4; 9]),
+            (
+                page("index.html"),
+                br#"<link rel="modulepreload" href="./pass/code.js"> <a href="https://ngfxe.com">"#.to_vec(),
+            ),
+            (page("_headers"), b"/*".to_vec()),
+            (page("pass/code.js"), b"export".to_vec()),
+            (page("sounds/a.opus"), b"tone".to_vec()),
+        ]
+    }
+
+    /// The files as a zip, the library's bytes at a multiple of 16 KB where `aligned`.
+    fn zipped(files: &Files, aligned: bool) -> Vec<u8> {
+        let mut w = ngfxe_zip::Writer::new(true);
+        if aligned {
+            // what stands before the library: a file of the right length
+            let before = 30 + "res/first".len() + 30 + LIBRARY.len();
+            let fill = vec![0u8; usize::try_from(LARGE_PAGE).unwrap() - before];
+            w.add("res/first", &fill, ngfxe_zip::DosTime::EARLIEST).unwrap();
+        }
+        let mut len = 0;
+        for (n, b) in files {
+            w.add(n, b, ngfxe_zip::DosTime::EARLIEST).unwrap();
+            len += 30 + n.len() + b.len();
+        }
+        assert!(len > 0);
+        w.finish().unwrap()
+    }
+
+    /// What is found with the good file changed by `spoil`.
+    fn spoiled(spoil: impl FnOnce(&mut Files, &mut Want)) -> Vec<String> {
+        let (mut files, mut want) = (good(), want());
+        spoil(&mut files, &mut want);
+        // the resource table's place is a multiple of 4 by the length of the manifest's name and bytes
+        findings(&zipped(&files, true), &want)
+            .unwrap()
+            .into_iter()
+            .filter(|f| !f.starts_with("resources.arsc must"))
+            .collect()
+    }
+
+    fn set(files: &mut Files, name: &str, bytes: Vec<u8>) {
+        match files.iter_mut().find(|(n, _)| n == name) {
+            Some(f) => f.1 = bytes,
+            None => files.push((name.to_owned(), bytes)),
+        }
+    }
+
+    #[test]
+    fn a_good_file_passes() {
+        assert_eq!(spoiled(|_, _| {}), Vec::<String>::new());
+    }
+
+    #[test]
+    fn each_thing_that_is_not_as_it_must_be_is_found() {
+        let m = "AndroidManifest.xml";
+        let label: &[(&str, &str)] = &[("label", "ngfxe")];
+        #[expect(clippy::type_complexity, reason = "a spoiler and the words it brings")]
+        let cases: Vec<(&str, Box<dyn Fn(&mut Files, &mut Want)>)> = vec![
+            (
+                "lib/x86/libngfxe_android.so has no place",
+                Box::new(|f, _| set(f, "lib/x86/libngfxe_android.so", vec![1])),
+            ),
+            (
+                "assets/other has no place",
+                Box::new(|f, _| set(f, "assets/other", vec![1])),
+            ),
+            (
+                "assets/web/app/sounds/a.opus is missing",
+                Box::new(|f, _| drop(f.pop())),
+            ),
+            (
+                "a.opus is not the sound",
+                Box::new(|f, _| set(f, "assets/web/app/sounds/a.opus", b"noise".to_vec())),
+            ),
+            (
+                "for the processor 62",
+                Box::new(|f, _| set(f, LIBRARY, elf::made(62, LARGE_PAGE, LARGE_PAGE, &["libc.so"]))),
+            ),
+            (
+                "does not fit pages of 16 KB",
+                Box::new(|f, _| set(f, LIBRARY, elf::made(183, 0x1000, LARGE_PAGE, &["libc.so"]))),
+            ),
+            (
+                "does not fit pages of 16 KB",
+                Box::new(|f, _| set(f, LIBRARY, elf::made(183, LARGE_PAGE, 0x1000, &["libc.so"]))),
+            ),
+            (
+                "assets/web/app/pass/code.js is missing",
+                Box::new(|f, _| f.retain(|(n, _)| !n.ends_with("/code.js"))),
+            ),
+            (
+                "needs libssl.so",
+                Box::new(|f, _| set(f, LIBRARY, elf::made(183, LARGE_PAGE, LARGE_PAGE, &["libssl.so"]))),
+            ),
+            ("not a 64-bit", Box::new(|f, _| set(f, LIBRARY, vec![0; 99]))),
+            (
+                "it has [uses-permission, name=two] and lacks []",
+                Box::new(move |f, _| {
+                    let more: [manifest::Element<'_>; 1] = [(1, "uses-permission", &[("name", "two")])];
+                    set(f, m, settings_of("400701", &more, label));
+                }),
+            ),
+            (
+                "it has [debuggable=true]",
+                Box::new(move |f, _| {
+                    let app = [("debuggable", "true"), ("label", "ngfxe")];
+                    set(f, m, settings_of("400701", &[], &app));
+                }),
+            ),
+            ("lacks [debuggable=true]", Box::new(|_, w| w.debug = true)),
+            (
+                "the version code 400601 does not follow from the version 0.4.7",
+                Box::new(move |f, _| set(f, m, settings_of("400601", &[], label))),
+            ),
+            (
+                "classes.dex holds the machine's name",
+                Box::new(|f, _| set(f, "classes.dex", b"..some-machine..".to_vec())),
+            ),
+            (
+                "res/x is a phone's flash image",
+                Box::new(|f, _| set(f, "res/x", IMAGE.to_vec())),
+            ),
+        ];
+        for (words, spoil) in cases {
+            let found = spoiled(|f, w| spoil(f, w));
+            assert_eq!(found.len(), 1, "{words}: {found:?}");
+            assert!(found[0].contains(words), "{words}: {found:?}");
+        }
+        // the library at another place than a page's start
+        let found = findings(&zipped(&good(), false), &want()).unwrap();
+        assert!(
+            found[0].contains("must be stored and start at a multiple of 16384"),
+            "{found:?}"
+        );
+    }
+}
