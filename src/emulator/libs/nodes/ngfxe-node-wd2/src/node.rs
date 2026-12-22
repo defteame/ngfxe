@@ -172,6 +172,7 @@ enum Sec {
     MfiTx,
     MfiAir,
     MfiCell,
+    MfiDelay,
     Net(u8),
     NetAir,
     Dbus,
@@ -402,6 +403,10 @@ impl Wd2Node {
         if self.fab.d.lle.as_deref().is_some_and(|l| l.cell.is_some()) {
             add(Sec::MfiCell, Place::ONLY, &ngfxe_subsys_radio::CELL_SECTION);
             add(Sec::NetAir, Place::ONLY, &ngfxe_bts::state::SECTION);
+        }
+        // a board whose RF die names a receive delay
+        if self.fab.d.lle.as_deref().is_some_and(|l| l.rx_delay.is_some()) {
+            add(Sec::MfiDelay, Place::ONLY, &ngfxe_subsys_radio::DELAY_SECTION);
         }
         let (secs, decls) = t
             .finish()
@@ -869,6 +874,7 @@ impl Node for Wd2Node {
             | Sec::MfiTx
             | Sec::MfiAir
             | Sec::MfiCell
+            | Sec::MfiDelay
             | Sec::NetAir
             | Sec::Dbus
             | Sec::Scu
@@ -889,6 +895,11 @@ impl Node for Wd2Node {
                             if let Some(c) = l.cell.as_deref_mut() {
                                 c.rx.visit(v);
                                 c.tx.visit(v);
+                            }
+                        }
+                        Sec::MfiDelay => {
+                            if let Some(d) = l.rx_delay.as_deref_mut() {
+                                d.visit(v);
                             }
                         }
                         Sec::NetAir => {

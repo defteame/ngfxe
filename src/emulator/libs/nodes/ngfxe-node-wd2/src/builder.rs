@@ -26,9 +26,10 @@ use ngfxe_emu_core::{AddrSpace, AgentId, AgentInfo, ClockDomain, Ctx, FaultPolic
 use ngfxe_emu_instruments::isa::IsaTap;
 use ngfxe_ip_tiku::tc::Tc;
 use ngfxe_ip_upp::accif::Accif;
-use ngfxe_ip_upp::ctsi::Ctsi;
+use ngfxe_ip_upp::ctsi::{self, Ctsi};
 use ngfxe_ip_upp::dspmif::{DspMif, DspMifConfig, DspMifLleConfig, R1Rule};
 use ngfxe_ip_upp::lead3mmi::Lead3Mmi;
+use ngfxe_ip_upp::mfi;
 use ngfxe_ip_upp::pll::{Pll, PllLleConfig};
 use ngfxe_ip_upp::pup::Pup;
 use ngfxe_ip_upp::simif::Simif;
@@ -53,6 +54,7 @@ use ngfxe_part_power::{Zocus, ZocusConfig};
 use ngfxe_part_trace::Osmo;
 use ngfxe_pmic_uem::Backend;
 use ngfxe_pmic_uem::{BoardLevels, Uem};
+use ngfxe_subsys_radio::RxDelay;
 
 use crate::answer::{Answer, answer};
 use crate::board::{BoardFacts, RamWindow, board_facts, package};
@@ -221,17 +223,24 @@ fn dsp_pll_ref(n: &ResolvedNode) -> Result<u32, NodeRefusal> {
     Ok(ref_hz)
 }
 
-/// The board's RF die on the RF control bus, where it fits one. The part names the register model and version.
-fn rf_die(n: &ResolvedNode) -> Result<Option<ngfxe_part_rf::RfDie>, NodeRefusal> {
+/// The board's RF die on the RF control bus, where it fits one, and its chain's times. The part names the register model
+/// and version. A Helgo's transmit lead is the first radio chain's: the 7610's bursts are heard with it \[C:run\], and
+/// its part's figure was fitted on a later DSP generation. Another die's lead and receive delay are its part's.
+fn rf_chain(n: &ResolvedNode) -> Result<crate::devs::RfChain, NodeRefusal> {
+    let none = crate::devs::RfChain {
+        die: None,
+        tx_lead: mfi::tx::FIRST_SAMPLE,
+        rx_delay: None,
+    };
     let Some(part) = n.node.parts.iter().copied().find(|p| {
         p.attach
             .iter()
             .any(|a| matches!(a, Attach::Wd2(Wd2Point::RfBus { .. })))
     }) else {
-        return Ok(None);
+        return Ok(none);
     };
     let fitted = match part.fit {
-        Fitment::NotFitted => return Ok(None),
+        Fitment::NotFitted => return Ok(none),
         fit => fit
             .default_part()
             .ok_or_else(|| err("the RF die: the fitment's default names none of its alternatives"))?,
@@ -241,11 +250,36 @@ fn rf_die(n: &ResolvedNode) -> Result<Option<ngfxe_part_rf::RfDie>, NodeRefusal>
     };
     let model = need(&rf.model, "the RF die's model")?;
     let version = need(&rf.version, "the RF die's version field")?;
-    ngfxe_part_rf::RfDie::of(model.0, version)
+    let die = ngfxe_part_rf::RfDie::of(model.0, version)
         .filter(|d| crate::capabilities::RF_MODELS.contains(&d.model_key()))
-        .map(Some)
-        .ok_or_else(|| err(format!("no RF die model {:?} in this build", model.0)))
+        .ok_or_else(|| err(format!("no RF die model {:?} in this build", model.0)))?;
+    if die.model_key() == ngfxe_part_rf::helgo::MODEL_KEY {
+        return Ok(crate::devs::RfChain { die: Some(die), ..none });
+    }
+    let quarter_bits = |f: &Option<Fact<u16>>, what: &'static str| f.as_ref().map(|f| need(f, what)).transpose();
+    let tx_lead = quarter_bits(&rf.tx_lead, "the radio chain's transmit lead")?.map_or(none.tx_lead, u64::from);
+    let rx_delay = match quarter_bits(&rf.rx_delay, "the radio chain's receive delay")? {
+        None => None,
+        Some(qb) => {
+            let period = |clocks| mfi::sample_period(TIME_BASE.step_hz(), u64::from(ctsi::SYS_HZ_DEFAULT), clocks);
+            let ticks = period(QUARTER_BIT_CLOCKS) * u64::from(qb);
+            if !RxDelay::fits(ticks, period(mfi::SAMPLE_SYS_CLOCKS) * mfi::BLOCK_SAMPLES as u64) {
+                return Err(err(format!(
+                    "the RF die's receive delay of {qb} quarter bits is longer than the receive delay line holds"
+                )));
+            }
+            Some(ticks)
+        }
+    };
+    Ok(crate::devs::RfChain {
+        die: Some(die),
+        tx_lead,
+        rx_delay,
+    })
 }
+
+/// A quarter bit in clocks of the CTSI's system clock.
+const QUARTER_BIT_CLOCKS: u64 = 12;
 
 /// The die's id as DSPMIF answers it (the descriptor's chosen value).
 fn asic_id(n: &ResolvedNode) -> Result<u16, NodeRefusal> {
@@ -641,7 +675,12 @@ fn dsp_side(
         let layout = ngfxe_bts::Engine::layout(net);
         Box::new(ngfxe_subsys_radio::CellAir::new(&layout, &o.air))
     });
-    Ok(Some(Box::new(crate::devs::DspSide::new(rf_die(n)?, cell, layout, sm))))
+    Ok(Some(Box::new(crate::devs::DspSide::new(
+        rf_chain(n)?,
+        cell,
+        layout,
+        sm,
+    ))))
 }
 
 /// The models, their dies laid from the boot slot.

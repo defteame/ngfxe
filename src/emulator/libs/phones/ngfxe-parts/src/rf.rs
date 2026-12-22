@@ -270,8 +270,9 @@ pub static MJOELNER_4380015: RfPart = RfPart {
     ..MJOELNER_4370999
 };
 
-/// The RoHS N601. Its PMB3347 shares a register model with [`MJOELNER_4370999`]. The chain delays stand in
-/// until measured on this board.
+/// The RoHS N601. Its PMB3347 shares a register model with [`MJOELNER_4370999`]. Its chain's lead and delay were fitted on
+/// a board with the PMB3346 and carried to the PMB3347 parts \[S\]; the board's build finds the cell and registers with
+/// them \[C:run\], and no phone of this board has been measured.
 pub static MJOELNER_4380013: RfPart = RfPart {
     name: "MJOELNER",
     nokia_code: Fact::c(4_380_013, wd2_rohs!("N601")),
@@ -280,6 +281,14 @@ pub static MJOELNER_4380013: RfPart = RfPart {
         wd2_rohs!("N601 is a PMB3347, as is the modelled part 4370999"),
     ),
     version: Fact::u(0, "ngfxe:ngfxe-part-rf reads no version field on this model"),
-    tx_lead: Some(Fact::s(29, "survey:runs (PMB3347 part 4370999 on another board)")),
-    rx_delay: Some(Fact::s(104, "survey:runs (PMB3347 part 4370999 on another board)")),
+    tx_lead: Some(Fact::s(
+        29,
+        "survey:runs (the PMB3346's, fitted on another board, as part 4370999 has it; the build measured registers with \
+         it (C:run), and no phone of this board is measured)",
+    )),
+    rx_delay: Some(Fact::s(
+        104,
+        "survey:runs (the PMB3346's, fitted on another board, as part 4370999 has it; the build measured takes its \
+         synchronisation and its blocks with it (C:run), and no phone of this board is measured)",
+    )),
 };

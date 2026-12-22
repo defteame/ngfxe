@@ -119,7 +119,8 @@ The table lists them in the order a bring-up needs them, with what must work fir
 The products crate registers two boards with the UPP_WD2 v3.2E die. The 6600 uses four 8 MiB flash dies and
 runs its MCU at 104 MHz. The 7610 uses two 16 MiB dies and one 8 MiB die, with a 123.5 MHz MCU. Each board's
 system timers count at a quarter of the MCU rate \[D: both kernels' tick periods at their programmed rates\].
-The 6600's global core and A3 variant are the test pair. Its factory start and idle screen are unverified.
+The 6600's global core and A3 variant are the test pair. Its first start reaches the questions for the time and the
+date and registers on the built-in network; its idle screen is unverified.
 
 The assembly test `wd2_board` runs a synthetic ARM program on each board. It checks the power-key release,
 timer reloads, display writes and the rocker input levels the MCU reads. The 7610 reads its rocker

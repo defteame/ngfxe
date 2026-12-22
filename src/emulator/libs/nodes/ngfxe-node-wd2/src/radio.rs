@@ -105,6 +105,7 @@ impl DspSide {
             die: self.rf.as_mut(),
             floor: &mut self.air,
             cell: self.cell.as_deref_mut(),
+            delay: self.rx_delay.as_deref_mut(),
             events: Events {
                 rx: wiring::MFI_RX_FSM,
                 tx: wiring::MFI_TX_FSM,
@@ -154,7 +155,7 @@ impl DspSide {
     /// The radio's due, in node ticks (`ngfxe_subsys_radio::due`).
     #[must_use]
     pub(crate) fn radio_due(&self) -> u64 {
-        ngfxe_subsys_radio::due(&self.mfi, self.cell.as_deref())
+        ngfxe_subsys_radio::due(&self.mfi, self.cell.as_deref(), self.rx_delay.as_deref())
     }
 
     /// The DSP's store `a` to MFI: first what is due before it (the FSMs' entries, the samples heard and sent), then
@@ -190,6 +191,9 @@ impl DspSide {
             None => writeln!(f, "rf.helgo  no RF die fitted: the SCU's transfers go unanswered")?,
         }
         self.dbus.report(f)?;
+        if let Some(d) = self.rx_delay.as_deref() {
+            d.report(f)?;
+        }
         match self.cell.as_deref() {
             Some(c) => c.report(f),
             None => self.air.report(f),
@@ -253,12 +257,26 @@ mod tests {
 
     impl Rig {
         fn new() -> Rig {
+            Rig::with(ngfxe_part_rf::helgo::MODEL_KEY, None)
+        }
+
+        /// With the RF die `key` and a receive delay of `rx_delay` node ticks.
+        fn with(key: &str, rx_delay: Option<u64>) -> Rig {
             let mut ctsi = Ctsi::build(&wiring::ctsi(crate::TIME_BASE.step_hz()), 0).expect("its clock");
             ctsi.attach_dsp_half(crate::masters::DSP);
             let layout = crate::mdi::layout(None, 0x1000).expect("the first layout");
             Rig {
                 ctsi,
-                l: DspSide::new(RfDie::of(ngfxe_part_rf::helgo::MODEL_KEY, 4), None, layout, None),
+                l: DspSide::new(
+                    crate::devs::RfChain {
+                        die: RfDie::of(key, 4),
+                        tx_lead: ngfxe_ip_upp::mfi::tx::FIRST_SAMPLE,
+                        rx_delay,
+                    },
+                    None,
+                    layout,
+                    None,
+                ),
                 cx: Ctx::new("radio"),
                 events: Vec::new(),
             }
@@ -408,6 +426,39 @@ mod tests {
         r.ctsi_wr(RTCCR, dsp::RTC_RX);
         r.run_to(r.cx.now + 64 * SAMPLE);
         assert_eq!((r.l.mfi.rx.open, r.l.mfi.rx.n_blocks), (false, 2));
+    }
+
+    /// On a chain with a receive delay a block reaches the FIFO that much after its last sample, the window opening at
+    /// its strobe as without one; a block still on its way at the window's close never comes.
+    #[test]
+    fn a_receive_delay_brings_each_block_later() {
+        const DELAY: u64 = 2_496;
+        let mut r = Rig::with(ngfxe_part_rf::mjoelner::MODEL_KEY, Some(DELAY));
+        assert_eq!(r.l.radio_due(), u64::MAX, "nothing due with no window");
+        let first = r.receive() + (FIRST_SAMPLE + 15) * SAMPLE;
+        r.run_to(first);
+        assert_eq!(
+            (r.l.mfi.rx.n_blocks, r.l.mfi.rx_request()),
+            (1, false),
+            "heard, on its way"
+        );
+        r.run_to(first + DELAY - 1);
+        assert!(!r.l.mfi.rx_request());
+        r.run_to(first + DELAY);
+        assert!(r.l.mfi.rx_request(), "delivered");
+        assert_eq!(r.l.mfi.rx.n_requests, 1);
+        r.ctsi_wr(RTCCR, dsp::RTC_RX);
+        r.run_to(r.cx.now + 2 * DELAY);
+        let d = r.l.rx_delay.as_deref().expect("its line");
+        assert_eq!((d.n_delivered, d.n), (1, 0));
+        assert_eq!(
+            d.n_dropped + 1,
+            r.l.mfi.rx.n_blocks,
+            "the ones on their way at the close"
+        );
+        let mut lines = String::new();
+        r.l.radio_report(&mut lines).expect("a string takes every line");
+        assert!(lines.contains("mfi.delay the receive chain's delay: 2496"), "{lines}");
     }
 
     /// The RX FSM's words reach the RF die in their time, round an event that waits for the window's strobe; each event

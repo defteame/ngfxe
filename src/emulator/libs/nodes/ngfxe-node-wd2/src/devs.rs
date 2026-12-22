@@ -49,7 +49,7 @@ use ngfxe_pmic_uem::Transfer;
 use ngfxe_pmic_uem::Uem;
 use ngfxe_pmic_uem::dbus::Dbus;
 use ngfxe_subsys_lead3::rx::RxAir;
-use ngfxe_subsys_radio::CellAir;
+use ngfxe_subsys_radio::{CellAir, RxDelay};
 
 use crate::answer::{Answer, of_row};
 use crate::api::ApiWindow;
@@ -264,6 +264,8 @@ pub struct DspSide {
     pub air: RxAir,
     /// The cell's air, with a cell on the air.
     pub cell: Option<Box<CellAir>>,
+    /// The receive chain's delay line, on a board whose RF die names a delay.
+    pub rx_delay: Option<Box<RxDelay>>,
     /// The RHEA bridge.
     pub rhea: Rhea,
     /// The MDI's interrupt logic: the MCU's `0x405` and `0x406` from the DSP's cursors ([`crate::mdi`]).
@@ -274,12 +276,21 @@ pub struct DspSide {
     pub layout: ngfxe_mdi::Layout,
 }
 
+/// The board's radio chain as its RF die's part gives it.
+pub(crate) struct RfChain {
+    /// The die, where the board fits one.
+    pub die: Option<RfDie>,
+    /// MFI's transmit lead ([`ngfxe_ip_upp::mfi::tx`]), quarter bits.
+    pub tx_lead: u64,
+    /// The receive chain's delay, node ticks; `None`: none, and no delay line.
+    pub rx_delay: Option<u64>,
+}
+
 impl DspSide {
-    /// The blocks at reset, with the board's RF die `rf`, the rings' `layout` and, in LLE mode, the MDI's state
-    /// machines `sm`. MFI's clocks are the node's tick and the CTSI's system clock, its transmit lead the first radio
-    /// chain's.
+    /// The blocks at reset, with the board's radio chain `rf`, the rings' `layout` and, in LLE mode, the MDI's state
+    /// machines `sm`. MFI's clocks are the node's tick and the CTSI's system clock.
     pub(crate) fn new(
-        rf: Option<RfDie>,
+        rf: RfChain,
         cell: Option<Box<CellAir>>,
         layout: ngfxe_mdi::Layout,
         sm: Option<MdiSm>,
@@ -289,15 +300,16 @@ impl DspSide {
                 crate::masters::DSP,
                 crate::TIME_BASE.step_hz(),
                 u64::from(ctsi::SYS_HZ_DEFAULT),
-                ngfxe_ip_upp::mfi::tx::FIRST_SAMPLE,
+                rf.tx_lead,
             )
             .with_fsm_facts(crate::radio::MFI_FSM),
             dbus: Dbus::new(),
             scu: Scu::new(crate::masters::DSP),
             coder: Coder::new(crate::masters::DSP),
-            rf,
+            rf: rf.die,
             air: RxAir::default(),
             cell,
+            rx_delay: rf.rx_delay.map(|ticks| Box::new(RxDelay::new(ticks))),
             rhea: Rhea::new(crate::masters::DSP),
             irq: crate::mdi::irq(layout),
             sm,

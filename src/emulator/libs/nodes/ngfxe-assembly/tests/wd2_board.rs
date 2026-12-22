@@ -216,6 +216,21 @@ fn the_mcu_can_read_the_public_part_registers_on_each_flash_select() {
     }
 }
 
+/// Each board's radio chain has its own times: the 6600's Mjoelner its part's transmit lead and receive delay (104
+/// quarter bits of 24 node ticks), the 7610's Helgo the first chain's lead and no delay line.
+#[test]
+fn each_board_has_its_radio_chain_s_times() {
+    for (id, pll, lead, delay) in [
+        ("nhl10-8414", 0x6210, 29, Some(104 * 24)),
+        ("rh51-r1", 0x69F0, 118, None),
+    ] {
+        let a = start(id, pll, RELEASE);
+        let l = board(&a).fab().devs().lle.as_deref().expect("the DSP's side");
+        assert_eq!(l.mfi.tx.lead, lead, "{id}");
+        assert_eq!(l.rx_delay.as_deref().map(|d| d.ticks), delay, "{id}");
+    }
+}
+
 #[test]
 fn the_two_boards_release_power_draw_and_sample_their_own_keys() {
     // The four-way key and centre presses, in up, right, down, left, centre order, by the wiring records.

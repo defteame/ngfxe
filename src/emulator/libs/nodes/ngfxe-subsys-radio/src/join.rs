@@ -13,6 +13,7 @@ use ngfxe_subsys_lead3::rx::RxAir;
 use ngfxe_um::iq::Iq;
 
 use crate::cell::{CellAir, TX_FORMAT, TX_WORDS, cell_carrier, cell_format};
+use crate::delay::RxDelay;
 
 /// The node's lines for the sequencers' events.
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -34,6 +35,8 @@ pub struct Join<'a> {
     pub floor: &'a mut RxAir,
     /// The cell's air, with a cell on the air.
     pub cell: Option<&'a mut CellAir>,
+    /// The receive chain's delay line, on a board whose RF die names a delay.
+    pub delay: Option<&'a mut RxDelay>,
     /// Where the sequencers' events go.
     pub events: Events,
 }
@@ -55,17 +58,25 @@ impl Join<'_> {
     /// are pushed too, and the window's samples are heard to `now` ([`Join::hear_to`]).
     pub fn rx(&mut self, now: u64, enabled: bool, strobes: u32, mut net: Option<&mut dyn Network>, fx: &mut Effects) {
         let m = &mut *self.mfi;
+        let was_open = m.rx.open;
         m.rx.follow(now, enabled, strobes);
         m.fsm.strobe(strobes, now);
         // the window's close sends a waiting receive run on (`ngfxe_ip_upp::mfi::fsm`)
         m.fsm.rx_window(m.rx.open, now);
+        // and drops the blocks still on their way to the FIFO
+        if was_open
+            && !m.rx.open
+            && let Some(d) = self.delay.as_deref_mut()
+        {
+            d.drop_all();
+        }
         if self.cell.is_none() {
             self.catch_up(now, None, fx);
-            let r = &mut self.mfi.rx;
-            for _ in 0..r.blocks_due(now) {
+            for _ in 0..self.mfi.rx.blocks_due(now) {
                 let b = self.floor.block::<BLOCK_SAMPLES>();
-                r.push(&b);
+                self.completed(&b);
             }
+            self.deliver_due(now);
             return;
         }
         // the air starts at the first device phase that sees it
@@ -79,6 +90,29 @@ impl Join<'_> {
         // in a quiet window must change nothing
         if self.mfi.rx.due() <= now {
             self.hear_to(now);
+        }
+        self.deliver_due(now);
+    }
+
+    /// The running window's next block, complete: into the MFI's FIFO, or onto the delay line at its last sample's
+    /// instant.
+    fn completed(&mut self, block: &[(i16, i16); BLOCK_SAMPLES]) {
+        let r = &mut self.mfi.rx;
+        match self.delay.as_deref_mut() {
+            Some(d) => {
+                d.push(r.sample_at((r.blocks + 1) * BLOCK_SAMPLES as u64 - 1), block);
+                r.complete();
+            }
+            None => r.push(block),
+        }
+    }
+
+    /// The blocks the delay line holds that are due by machine tick `now`, into the MFI's FIFO; nothing without a line.
+    fn deliver_due(&mut self, now: u64) {
+        if let Some(d) = self.delay.as_deref_mut() {
+            while let Some(b) = d.pop_due(now) {
+                self.mfi.rx.deliver(&b);
+            }
         }
     }
 
@@ -240,7 +274,13 @@ impl Join<'_> {
             if usize::from(c.rx.n_staged) == BLOCK_SAMPLES {
                 let block: [(i16, i16); BLOCK_SAMPLES] =
                     core::array::from_fn(|k| (c.rx.staged[2 * k] as i16, c.rx.staged[2 * k + 1] as i16));
-                r.push(&block);
+                match self.delay.as_deref_mut() {
+                    Some(d) => {
+                        d.push(r.sample_at(start_of(r.blocks) + per - 1), &block);
+                        r.complete();
+                    }
+                    None => r.push(&block),
+                }
                 c.rx.n_staged = 0;
                 c.rx.n_blocks = c.rx.n_blocks.wrapping_add(1);
             }
@@ -256,12 +296,13 @@ impl Join<'_> {
 }
 
 /// The radio's due, in machine ticks: the next block's end, the sequencers' next entry while they run, the transmit
-/// side's request, and the cell's next frame.
+/// side's request, the cell's next frame, and the delay line's next block.
 #[must_use]
-pub fn due(mfi: &Mfi, cell: Option<&CellAir>) -> u64 {
+pub fn due(mfi: &Mfi, cell: Option<&CellAir>, delay: Option<&RxDelay>) -> u64 {
     let net = cell.and_then(|c| c.bts.next_due()).unwrap_or(u64::MAX);
     let fsm = mfi.fsm.next().unwrap_or(u64::MAX);
-    mfi.rx.due().min(net).min(fsm).min(mfi.tx.due())
+    let late = delay.and_then(RxDelay::next_due).unwrap_or(u64::MAX);
+    mfi.rx.due().min(net).min(fsm).min(mfi.tx.due()).min(late)
 }
 
 /// The sequencers' program memory as the RF die's tune reads it (`ngfxe_part_rf::Programs`): the receive program's
