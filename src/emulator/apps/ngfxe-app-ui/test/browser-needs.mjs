@@ -1,8 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
-// e2e.mjs's `browser-needs` scene: a browser without OffscreenCanvas (removed by a script before the page's own, as in
-// Safari before 16.4), on the die. The app starts and the die becomes a phone; the card's Start names the missing
-// feature and the versions that have it (`@ngfxe/core`'s needs) and starts nothing. The page keeps working: the card's
-// menu and Configure sheet open and close, a model's page and Home again with the phone listed, no exception.
+// e2e.mjs's scenes of a browser that lacks something, on the die.
+//
+// `browser-needs`: no OffscreenCanvas (removed by a script before the page's own, as in Safari before 16.4). The app
+// starts and the die becomes a phone; the card's Start names the missing feature and the versions that have it
+// (`@ngfxe/core`'s needs) and starts nothing. The page keeps working: the card's menu and Configure sheet open and
+// close, a model's page and Home again with the phone listed, no exception.
+//
+// `moves-refused`: files that have `move` and refuse it (each worker's replaced before its script, as in Android's web
+// view 124). The die becomes a phone all the same; it runs, is stopped, and is there with its memory once the page is
+// loaded again, no exception.
 //
 // The page and the die's import are the harness's (`h`: e2e.mjs's `page`, `importDie`); the driving is drive.mjs's.
 import { sleep, until } from "../../../../../tools/browser/cdp.mjs";
@@ -10,8 +16,10 @@ import {
   clickSettled,
   configure,
   phoneRow,
+  powerOn,
   showPhone,
   state,
+  stop,
   toHome,
   toModel,
   pressTaken,
@@ -21,9 +29,17 @@ import {
 /** The page's script before its own: no OffscreenCanvas, and no canvas that hands its control to a worker. */
 const NO_OFFSCREEN = `delete window.OffscreenCanvas; delete HTMLCanvasElement.prototype.transferControlToOffscreen;`;
 
-/** The scene, over the harness's `h`. */
+/** A worker's script before its own: every file's `move` refused, and the asks counted. */
+const MOVES_REFUSED = `
+  self.movesAsked = 0;
+  FileSystemFileHandle.prototype.move = () => {
+    self.movesAsked++;
+    return Promise.reject(new DOMException("The request is not allowed by the user agent.", "NotAllowedError"));
+  };`;
+
+/** The scenes, over the harness's `h`. */
 export function browserNeedsScenes(h) {
-  return { test_browser_needs: () => browserNeeds(h) };
+  return { test_browser_needs: () => browserNeeds(h), test_moves_refused: () => movesRefused(h) };
 }
 
 /** Whether the page's root holds the app (a page left blank holds nothing). */
@@ -85,6 +101,43 @@ async function browserNeeds({ page, importDie }) {
       shown,
       whole,
       works,
+      errors,
+    };
+  } finally {
+    await b.close();
+  }
+}
+
+/** How often the page's workers asked for a move, the replaced `move` in place. */
+async function movesAsked(p) {
+  let asked = 0;
+  for (const w of p.workers()) asked += (await p.evalIn(w.session, "self.movesAsked ?? 0").catch(() => 0)) ?? 0;
+  return asked;
+}
+
+async function movesRefused({ page, importDie }) {
+  const { b, p, errors } = await page({ workerPreload: MOVES_REFUSED });
+  try {
+    const made = await importDie(p);
+    const asked = await movesAsked(p);
+    const ran = await powerOn(p, 50_000_000);
+    await stop(p);
+    await p.reload();
+    const again = await until(
+      async () => {
+        const s = await state(p).catch(() => null);
+        return s && s.phase === "ready" && !s.model.scanning ? s : null;
+      },
+      60000,
+      "the page loaded again",
+    );
+    const kept = again.phones.find((x) => x.name === made.name) ?? null;
+    const back = kept ? await powerOn(p, 1_000_000, made.name) : null;
+    return {
+      ok: asked > 0 && ran !== null && kept !== null && back !== null && errors.length === 0,
+      asked,
+      kept: kept !== null,
+      steps: [ran?.phone?.steps ?? null, back?.phone?.steps ?? null],
       errors,
     };
   } finally {

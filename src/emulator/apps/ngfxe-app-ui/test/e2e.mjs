@@ -155,11 +155,11 @@
 //            and on
 //   world    (--die the 5140's, --region X,Y,W,H) the thermometer at 37.0 °C (`test_world`)
 //   headset  (--die a phone with a Pop-Port and an FM receiver) the headset and the radio (`test_headset`)
-//   stage-layers, size-memory, diag, photo-held, browser-needs, key-highlight, pop-port, vibra-heard
+//   stage-layers, size-memory, diag, photo-held, browser-needs, moves-refused, key-highlight, pop-port, vibra-heard
 //            (`./stage-layers.mjs`, `./size-memory.mjs` with --die the 7710's, `./diag.mjs`, `./photo-held.mjs`,
-//            `./browser-needs.mjs`, `./key-highlight.mjs`, `./pop-port.mjs`, `./vibra-heard.mjs`; vibra-heard takes
-//            --buzz-level DB, --latency-hint S and --no-probe, or `NGFXE_E2E_BUZZ_LEVEL`, `NGFXE_E2E_LATENCY_HINT` and
-//            `NGFXE_E2E_NO_PROBE=1`)
+//            `./browser-needs.mjs` for two, `./key-highlight.mjs`, `./pop-port.mjs`, `./vibra-heard.mjs`; vibra-heard
+//            takes --buzz-level DB, --latency-hint S and --no-probe, or `NGFXE_E2E_BUZZ_LEVEL`,
+//            `NGFXE_E2E_LATENCY_HINT` and `NGFXE_E2E_NO_PROBE=1`)
 //   skin     (--skin FILE: the tiers' test package of four views) imported by the skin picker, chosen, the phone on it;
 //            the views' journeys (`drive.mjs`'s `viewsJourney`); the skin removed, the phone back on its default skin
 //            with the notice
@@ -472,10 +472,38 @@ async function webkitPage(extra, viewport, at, log, preload) {
   return openWebkit(at, { viewport, preload, log });
 }
 
-/** A fresh Chrome and the app in it. `preload` runs in the page before the app's own scripts (a test's tap);
- *  `bypassCsp` sets the page's CSP aside (a tap's own worklet module is a blob, which `script-src 'self'` refuses;
- *  nothing else changes); `workerStart` holds each worker at its start (`openPage`). */
-async function chromePage(extra, viewport, at, log, preload = null, bypassCsp = false, workerStart = null) {
+/** `openPage`'s hook that runs `script` in each worker before the worker's first line. A worker held at its start has
+ *  no interface of the platform yet, so the debugger stops it before its first script, and `script` runs there. A
+ *  service worker is left alone. */
+function beforeWorkers(cdp, script) {
+  cdp.on((msg) => {
+    if (msg.method !== "Debugger.paused" || msg.params.reason !== "instrumentation") return;
+    cdp
+      .send("Runtime.evaluate", { expression: script }, msg.sessionId)
+      .finally(() => cdp.send("Debugger.disable", {}, msg.sessionId))
+      .catch(() => {});
+  });
+  return async (session, { type }) => {
+    if (type !== "worker") return;
+    await cdp.send("Debugger.enable", {}, session);
+    await cdp.send("Debugger.setInstrumentationBreakpoint", { instrumentation: "beforeScriptExecution" }, session);
+  };
+}
+
+/** A fresh Chrome and the app in it. `preload` runs in the page before the app's own scripts (a test's tap),
+ *  `workerPreload` in each of its workers before the worker's; `bypassCsp` sets the page's CSP aside (a tap's own
+ *  worklet module is a blob, which `script-src 'self'` refuses; nothing else changes); `workerStart` holds each worker
+ *  at its start (`openPage`). */
+async function chromePage(
+  extra,
+  viewport,
+  at,
+  log,
+  preload = null,
+  bypassCsp = false,
+  workerStart = null,
+  workerPreload = null,
+) {
   // a desktop's page gets a mouse: headless Chrome reports no pointer or hover, and a page with neither lays itself out
   // for a finger (toasts at the top, over the bar)
   const mouse = viewport
@@ -484,6 +512,7 @@ async function chromePage(extra, viewport, at, log, preload = null, bypassCsp = 
   const b = await launch({ args: ["--mute-audio", ...mouse, ...extra] });
   const first = keptStage === null && preload === null && !bypassCsp;
   // the window's own errors too (a ResizeObserver's loop), among the page's errors
+  if (workerPreload !== null) workerStart = beforeWorkers(b.cdp, workerPreload);
   const p = await openPage(b.cdp, first ? at : "about:blank", log, { windowErrors: true, workerStart });
   if (bypassCsp) await p.send("Page.setBypassCSP", { enabled: true });
   if (keptStage !== null) {
@@ -513,6 +542,7 @@ async function page({
   at: given = url,
   dsp = "hle",
   preload = null,
+  workerPreload = null,
   bypassCsp = false,
   workerStart = null,
 } = {}) {
@@ -525,10 +555,11 @@ async function page({
     if (l.startsWith("exception") || l.startsWith("console.error")) errors.push(l);
     if (l.startsWith("network: ")) notLoaded.add(l.slice("network: ".length));
   };
-  if ((preload !== null || bypassCsp) && browser === "firefox")
-    throw new Error("a page's preloaded script or its policy set aside: not in Firefox's driver");
+  if ((preload !== null || workerPreload !== null || bypassCsp) && browser === "firefox")
+    throw new Error("a page's or a worker's preloaded script, or its policy set aside: not in Firefox's driver");
   if (bypassCsp && browser === "webkit") throw new Error("a page's policy set aside: not in WebKit's driver");
-  if (workerStart !== null && browser !== "chrome") throw new Error("a worker held at its start: Chrome's driver only");
+  if ((workerStart !== null || workerPreload !== null) && browser !== "chrome")
+    throw new Error("a worker held at its start, or its preloaded script: Chrome's driver only");
   const { b, p } = await { chrome: chromePage, firefox: firefoxPage, webkit: webkitPage }[browser](
     extra,
     viewport,
@@ -537,6 +568,7 @@ async function page({
     preload,
     bypassCsp,
     workerStart,
+    workerPreload,
   );
   try {
     // the app's state last read, for a failure's words
@@ -5542,6 +5574,7 @@ const needsDie = new Set([
   "ask-denied",
   "ask-pending",
   "media-switch",
+  "moves-refused",
   "ota",
   "internet",
   "relay",
@@ -5647,6 +5680,7 @@ const all = {
   diag: diag.test_diag,
   "photo-held": photoHeld.test_photo_held,
   "browser-needs": needs.test_browser_needs,
+  "moves-refused": needs.test_moves_refused,
   "key-highlight": keyHighlight.test_key_highlight,
   immersive: () => immersive({ page, url }),
   "touch-app": () =>

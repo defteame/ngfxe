@@ -25,8 +25,9 @@
 //! truncated one. The file replaced is emptied first, for the browser's count (`Opfs::empty_taken`), the temporary
 //! named for it beforehand, so a start after a cut between the two finishes the move (`Opfs::clear_stale`). A move the
 //! storage refuses once the file was emptied is written in place; refused that too (full), a small file gets its old
-//! bytes back (`KEEP_MAX`). IndexedDB records are atomic already; memory is gone with the core. A file the engine
-//! cannot move, or one open here (the running phone's kept die), is written in place.
+//! bytes back (`KEEP_MAX`). IndexedDB records are atomic already; memory is gone with the core. Where the engine moves
+//! no file (it has no `move`, or refuses it: tried as the core starts, `Opfs::can_move`), and for a file open here
+//! (the running phone's kept die), a file is written in place.
 
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
@@ -101,8 +102,9 @@ pub struct Opfs {
     owners: Rc<RefCell<Owners<Opening>>>,
     /// The files on their way to be closed ([`OpfsFile::close`]), each with the promise that it is done with.
     closing: Closing,
-    /// A whole file is written in a temporary moved into place: this engine's file handles can be moved (`move`; `[C]`
-    /// Chrome 153: over an existing file and from another folder; refused while either has an access handle open).
+    /// A whole file is written in a temporary moved into place: this engine's file handles can be moved
+    /// ([`Self::can_move`]; `[C]` Chrome 153: over an existing file and from another folder; refused while either has
+    /// an access handle open).
     moves: bool,
     /// This core's temporaries: their names' prefix (its own, so two tabs' never meet) and the next one's number.
     temps: Rc<(String, Cell<u64>)>,
@@ -329,6 +331,21 @@ impl Opfs {
         let n = next.get();
         next.set(n + 1);
         format!("{WRITING}/{prefix}-{n}")
+    }
+
+    /// Whether this engine moves files, tried on a temporary: one may have `move` and refuse every call of it (`[C]`
+    /// Android's web view 124: `NotAllowedError`), where nothing could be written whole.
+    async fn can_move(&self) -> bool {
+        let (from, to) = (self.temp(), self.temp());
+        let s = Store::Opfs(self.clone());
+        match s.open(&from).await {
+            Ok(f) => f.close_now(),
+            // no file made, so nothing learnt: a write goes the way that leaves the file there as it was
+            Err(_) => return true,
+        }
+        let moved = self.rename_plain(&from, &to).await.is_ok();
+        let _ = s.remove(if moved { &to } else { &from }).await;
+        moved
     }
 
     /// Moves the closed file `src` (a whole write's temporary, or a file renamed) over `path` (making its folders), so
@@ -1183,11 +1200,10 @@ impl Store {
             temps: Rc::new((prefix, Cell::new(0))),
             started: js_sys::Date::now(),
         };
-        // a synchronous handle must open here (a worker of a secure context): tried on a scratch file, whose file
-        // handle also says whether files can be moved here. It is one of this core's temporaries: under a name all cores
-        // share, another that starts at this moment removes it between the look-up and the opening, and this one would
-        // go on without the phones, in IndexedDB, or take it that no file can be moved. One left by a page closed here
-        // goes at a later start, as any temporary does (`clear_stale`)
+        // a synchronous handle must open here (a worker of a secure context): tried on a scratch file. It is one of
+        // this core's temporaries: under a name all cores share, another that starts at this moment removes it between
+        // the look-up and the opening, and this one would go on without the phones, in IndexedDB. One left by a page
+        // closed here goes at a later start, as any temporary does (`clear_stale`)
         let s = Store::Opfs(o.clone());
         let scratch = o.temp();
         let f = match s.open(&scratch).await {
@@ -1207,10 +1223,8 @@ impl Store {
             }
         };
         f.close();
-        o.moves = Store::file(&o.root, &scratch, false)
-            .await
-            .is_ok_and(|fh| Reflect::get(&fh, &JsValue::from_str("move")).is_ok_and(|m| m.is_function()));
         let _ = s.remove(&scratch).await;
+        o.moves = o.can_move().await;
         o.clear_stale().await;
         Ok(Store::Opfs(o))
     }

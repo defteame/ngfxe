@@ -996,6 +996,16 @@ fn a_phone_started_where_the_browser_lacks_offscreencanvas_says_so_and_the_page_
     let _ = on_die(test, "", &[], &["browser-needs"]);
 }
 
+/// The RH-20 04.08 die in a browser whose files have `move` and refuse it (replaced in each worker, as in Android's web
+/// view 124; `test/browser-needs.mjs`): the die becomes a phone, which runs, stops and is there after the page is
+/// loaded again.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_phone_is_made_and_kept_where_the_browser_refuses_to_move_a_file() {
+    let test = "web_app::a_phone_is_made_and_kept_where_the_browser_refuses_to_move_a_file";
+    let _ = on_die(test, "", &[], &["moves-refused"]);
+}
+
 /// The RH-20 06.34 die's photo in dark mode (`test/key-highlight.mjs`): key 5 hovered and held by the mouse, and the
 /// five-way key's down part held by a finger on a phone's window. The luminance spread inside each outline (3 px in
 /// from its edge), against the key at rest: hovered at least 0.6 of it, held 0.4.
