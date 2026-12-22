@@ -304,6 +304,8 @@ export async function launch({ headless = true, args = [], profile = null, unthr
     // no background-service calls or component updates
     "--disable-background-networking",
     "--disable-component-update",
+    // macOS alone: Chrome asks the keychain for its key, and its first page waits for the answer to the system's window
+    "--use-mock-keychain",
     // headless Chrome runs its frame clock at 10 Hz without this
     ...(unthrottled ? ["--disable-frame-rate-limit"] : []),
     ...windowArgs(args),
