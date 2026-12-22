@@ -14,10 +14,10 @@
 //! |---|---|
 //! | `xlat/<phone>+<version>+<time>.store` | the store of the phone folder `phones/<phone>`, written by a build of the version of ngfxe whose tag is `<version>` ([`tag`]), at `<time>` (seconds since 1970) |
 //!
-//! **Builds and versions**: a store's key names the build that wrote it (its version and the SHA-256 of its program),
-//! and its name the version alone. A browser's page runs one of several modules of a version (the machine module, LLE
-//! mode's, a family's), each its own build: a store one of them wrote is refused by another (the session starts cold)
-//! and replaced as that session writes its own, never a leftover of another version.
+//! **Builds and versions**: a store's key names the build that wrote it (its version and the SHA-256 of the file its
+//! code lies in), and its name the version alone. A browser's page runs one of several modules of a version (the
+//! machine module, LLE mode's, a family's), each its own build: a store one of them wrote is refused by another (the
+//! session starts cold) and replaced as that session writes its own, never a leftover of another version.
 //!
 //! Both hosts keep it under their root (the browser's storage, the desktop's data folder), counted with the DSP
 //! translator's profiles as the start-up cache (*Storage…*'s row), and never in a phone's folder: an exported or

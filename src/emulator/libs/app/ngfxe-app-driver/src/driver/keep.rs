@@ -288,7 +288,7 @@ pub struct StorePlace {
     pub dir: String,
     /// The phone folder's name (`phones/<phone>`).
     pub phone: String,
-    /// The build's identity: its version and the SHA-256 of its own program.
+    /// The build's identity: its version and the SHA-256 of the file its code lies in.
     pub build: String,
     /// The phone's stores of this version the folder holds, by the host's paths: removed once a newer one is written.
     pub old: Vec<String>,

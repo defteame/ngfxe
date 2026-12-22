@@ -134,17 +134,54 @@ fn card_for((at, src): (&Path, &Path), own: Option<&Path>, bytes: &[u8], goes_on
 }
 
 /// This build of ngfxe's identity for its translators' stores (`ngfxe_app_shell::xlat_store`): its version and the
-/// SHA-256 of the running program, so a store another build wrote (another version, another commit, any change of its
-/// code) is never read. The core reads it once, as the first phone opens or *Storage…* is asked, and keeps it; `None`
-/// where the program cannot be read (no store then).
+/// SHA-256 of the file its own code lies in ([`own_file`]), so a store another build wrote (another version, another
+/// commit, any change of its code) is never read. The core reads it once, as the first phone opens or *Storage…* is
+/// asked, and keeps it; `None` where the file cannot be read (no store then).
 #[must_use]
 pub(crate) fn build_identity() -> Option<String> {
-    let bytes = std::fs::read(std::env::current_exe().ok()?).ok()?;
+    identity_of(&own_file()?)
+}
+
+/// The identity of the build whose code lies in `file`.
+fn identity_of(file: &Path) -> Option<String> {
+    let bytes = std::fs::read(file).ok()?;
     Some(format!(
         "ngfxe {}+{}",
         env!("CARGO_PKG_VERSION"),
         ngfxe_digest::sha256_hex(&bytes)
     ))
+}
+
+/// The file this code was loaded from. Not always the running program: where the core is a library, the program that
+/// loaded it is another's (an Android app's process runs the system's own starter), the same for every build of ours.
+/// Linux and Android say what each address was loaded from: the program, a library, or the package a library lies in.
+#[cfg(any(target_os = "linux", target_os = "android"))]
+fn own_file() -> Option<PathBuf> {
+    let maps = std::fs::read("/proc/self/maps").ok()?;
+    mapped_from(&String::from_utf8_lossy(&maps), own_file as *const () as usize as u64)
+}
+
+/// The file this code was loaded from: the running program, which holds the core.
+#[cfg(not(any(target_os = "linux", target_os = "android")))]
+fn own_file() -> Option<PathBuf> {
+    std::env::current_exe().ok()
+}
+
+/// The file mapped at the address `at`, as Linux lists a process's mappings (`/proc/self/maps`: the addresses, the
+/// rights, the offset, the device, the file's number and its path). `None` for an address no file is mapped at. A file
+/// deleted or replaced since is listed as `… (deleted)`, a path nothing is read from.
+#[cfg(any(target_os = "linux", target_os = "android", test))]
+fn mapped_from(maps: &str, at: u64) -> Option<PathBuf> {
+    maps.lines().find_map(|line| {
+        let mut fields = line.splitn(6, ' ');
+        let (from, to) = fields.next()?.split_once('-')?;
+        let hex = |s| u64::from_str_radix(s, 16).ok();
+        if !(hex(from)?..hex(to)?).contains(&at) {
+            return None;
+        }
+        let path = fields.nth(4)?.trim_start();
+        path.starts_with('/').then(|| PathBuf::from(path))
+    })
 }
 
 /// The translators' store of the phone folder `dir` (`ngfxe_app_shell::xlat_store`) for a session: records kept from
@@ -247,6 +284,7 @@ pub(crate) fn xlat_profiles(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ngfxe_app_shell::native::folders::write_atomic;
     use ngfxe_emu_proto::options::DspChoice;
     use ngfxe_testkit::scratch::TempDir;
 
@@ -324,6 +362,54 @@ mod tests {
         assert_eq!(elsewhere.warm, Some([mine.as_slice(), &factory].concat()));
     }
 
+    /// Two builds of one version, each a library in its app's package, both run by the system's one starter: their
+    /// identities differ, and so does the starter's own. The lists are an Android app's, cut to what matters.
+    #[test]
+    fn two_builds_loaded_by_the_same_program_have_two_identities() {
+        let t = TempDir::new("build-identity").expect("a scratch directory");
+        let write = |p: &Path, bytes: &str| write_atomic(p, bytes.as_bytes()).expect("a file written");
+        let starter = t.path().join("app_process64");
+        write(&starter, "the system's starter");
+        let loaded = |build: &str| {
+            // a package's folder has a name of its own each time it is installed; a space in it is no field's end
+            let package = t.path().join(format!("app {build}")).join("base.apk");
+            std::fs::create_dir_all(package.parent().expect("its folder")).expect("a folder");
+            write(&package, &format!("the package of build {build}"));
+            // the paths of this computer's scratch folder, said as Linux says one
+            let said = |p: &Path| format!("/{}", p.display());
+            let maps = format!(
+                "5b1c2d3000-5b1c2db000 r--p 00000000 fd:05 2311       {starter}\n\
+                 5b1c2db000-5b1c2df000 r-xp 00008000 fd:05 2311       {starter}\n\
+                 7a10000000-7a10800000 rw-p 00000000 00:00 0          [anon:libc_malloc]\n\
+                 7a11000000-7a11400000 r--p 00004000 fe:2c 91234      {package}\n\
+                 7a11400000-7a12800000 r-xp 00404000 fe:2c 91234      {package}\n\
+                 7a12800000-7a12900000 rw-p 00000000 00:00 0 \n",
+                starter = said(&starter),
+                package = said(&package),
+            );
+            let file = |at| {
+                mapped_from(&maps, at).map(|p| {
+                    let p = p.display().to_string();
+                    PathBuf::from(p.strip_prefix('/').expect("said with a slash before"))
+                })
+            };
+            assert_eq!(file(0x5b_1c2d_b010), Some(starter.clone()));
+            assert_eq!(file(0x7a_113f_ffff), Some(package.clone()), "a mapping's last bytes");
+            assert_eq!(file(0x7a_1280_0000), None, "memory of no file");
+            assert_eq!(file(0x7a_1000_0000), None, "memory with a name");
+            assert_eq!(file(0x10), None, "nothing there");
+            identity_of(&file(0x7a_1200_0000).expect("the core's code")).expect("the package read")
+        };
+        let (one, two) = (loaded("one"), loaded("two"));
+        assert_ne!(one, two);
+        assert_ne!(Some(&one), identity_of(&starter).as_ref());
+        // this test's own program holds the core: its identity is the program's
+        assert_eq!(
+            build_identity(),
+            identity_of(&std::env::current_exe().expect("this program"))
+        );
+    }
+
     /// While stores are not written (`xlat_store::WRITTEN`) a session has no store: none taken, no records kept, every
     /// store left where it lies. Where they are, a phone's newest store of this version is taken where stores are taken
     /// (`xlat_store::TAKEN`), none otherwise; records kept from the start, and its stores of this version listed to go
@@ -340,7 +426,7 @@ mod tests {
         std::fs::create_dir_all(&at).expect("the stores' folder");
         let put = |phone: &str, b: &str, unix: i64, bytes: &[u8]| {
             let p = at.join(ngfxe_app_shell::xlat_store::name_of(phone, b, unix));
-            ngfxe_app_shell::native::folders::write_atomic(&p, bytes).expect("a store written");
+            write_atomic(&p, bytes).expect("a store written");
             p.display().to_string().replace('\\', "/")
         };
         let old = put("p", build, 10, b"old");
