@@ -18,6 +18,7 @@
 //! `--debug` makes `ngfxe-android-debug.apk` instead, which a computer may look into over the cable, signed with a key
 //! made here for this purpose alone (`<target>/xtask-tools/android-debug.jks`).
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -232,11 +233,13 @@ fn read(p: &Path) -> Result<Vec<u8>> {
     std::fs::read(p).with_context(|| format!("cannot read {}", p.display()))
 }
 
-/// The library, built for others: its path, its symbols still in it.
+/// The library, built for others: its path, its symbols still in it. It is made as the app's library and nothing else:
+/// as the package has it, for the tests a Rust library as well, Cargo leaves the link-time optimisation out.
 fn library(root: &Path, tools: &Tools, target: &Path) -> Result<PathBuf> {
     let mut c = crate::util::process::cargo();
     c.current_dir(root)
-        .args(["build", "--locked", "-p", "ngfxe-android", "--lib"])
+        .args(["rustc", "--locked", "-p", "ngfxe-android"])
+        .args(["--lib", "--crate-type", "cdylib"])
         .args(["--profile", "android", "--target", TARGET]);
     let clang = tools.ndk.join(format!("{TARGET}{MIN}-clang"));
     c.env("CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER", &clang)
@@ -248,7 +251,27 @@ fn library(root: &Path, tools: &Tools, target: &Path) -> Result<PathBuf> {
     if !st.success() {
         bail!("android build: the library did not build");
     }
-    Ok(target.join(TARGET).join("android").join("libngfxe_android.so"))
+    let made = target.join(TARGET).join("android").join("libngfxe_android.so");
+    let apart = apart(&read(&made)?);
+    if let Some(one) = apart.first() {
+        bail!(
+            "android build: the library is not optimised as a whole: {} crates lie in it apart, {one} for one",
+            apart.len()
+        );
+    }
+    Ok(made)
+}
+
+/// Our crates that lie in a library (its symbols still in it) as pieces of their own. Link-time optimisation makes one
+/// piece of them all, named for the library's own crate; the compiler's pieces are `CRATE.HASH-cgu.N` among the names.
+fn apart(so: &[u8]) -> BTreeSet<String> {
+    so.split(|&b| b == 0)
+        .filter_map(|name| std::str::from_utf8(name).ok())
+        .filter(|name| name.contains("-cgu."))
+        .filter_map(|name| name.split('.').next())
+        .filter(|krate| krate.starts_with("ngfxe_") && *krate != "ngfxe_android")
+        .map(str::to_owned)
+        .collect()
 }
 
 /// The manifest and the resources, as the file holds them.
@@ -441,6 +464,15 @@ mod tests {
         ] {
             assert_eq!(for_newer(Path::new(name)), newer, "{name}");
         }
+    }
+
+    #[test]
+    fn a_library_in_pieces_is_told_from_one_optimised_as_a_whole() {
+        let whole = b"\x7fELF\0\xff\xfe\0ngfxe_android.1f6c2b7d-cgu.0\0std.51d0c4be-cgu.0\0ngfxe_core\0";
+        assert_eq!(apart(whole), BTreeSet::new());
+        let pieces = b"ngfxe_android.1f6c-cgu.0\0ngfxe_xlat.a7-cgu.0\0ngfxe_xlat.a7-cgu.1\0ngfxe_dsp.b2-cgu.0";
+        let apart: Vec<String> = apart(pieces).into_iter().collect();
+        assert_eq!(apart, ["ngfxe_dsp", "ngfxe_xlat"]);
     }
 
     /// Without it Android hands our sound over in pieces of 43 ms and plays them a fifth of a second late; with it
