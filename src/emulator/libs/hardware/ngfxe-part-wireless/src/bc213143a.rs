@@ -62,6 +62,8 @@
 use ngfxe_emu_core::{Fidelity, Rung};
 use ngfxe_emu_state::Visit;
 
+use crate::hci::{self, Controller, Event, op};
+
 /// The model's key, which the parts' descriptions name.
 pub const MODEL_KEY: &str = "bc213143a";
 
@@ -72,12 +74,7 @@ pub const SECTION: ngfxe_emu_core::Leaf = ngfxe_emu_core::leaf!("bc213143a", STA
 
 /// Packet types on the link, the packet's first byte \[C:fw: the receive's header callback `0x549E54`\].
 pub mod kind {
-    /// An HCI command (host to chip).
-    pub const COMMAND: u8 = 1;
-    /// HCI ACL data.
-    pub const ACL: u8 = 2;
-    /// An HCI event (chip to host).
-    pub const EVENT: u8 = 4;
+    pub use crate::hci::kind::{ACL, COMMAND, EVENT};
     /// The link's configuration (Nokia's).
     pub const LINK: u8 = 6;
     /// The link's sleep (Nokia's).
@@ -109,35 +106,6 @@ pub const READY_US: u64 = 50_000;
 pub const RX_MAX: usize = 4 + 255;
 /// The bytes the module may hold for the host.
 pub const TX_MAX: usize = 512;
-
-/// HCI opcodes the module knows \[S: the Bluetooth specification's\].
-pub mod op {
-    /// The vendor command (CSR's extensions and Nokia's channel).
-    pub const VENDOR: u16 = 0xFC00;
-    /// Read Buffer Size.
-    pub const READ_BUFFER_SIZE: u16 = 0x1005;
-    /// Host Buffer Size.
-    pub const HOST_BUFFER_SIZE: u16 = 0x0C33;
-    /// Set Host Controller To Host Flow Control.
-    pub const HOST_FLOW_CONTROL: u16 = 0x0C31;
-    /// Write Class of Device.
-    pub const WRITE_CLASS_OF_DEVICE: u16 = 0x0C24;
-    /// Read BD_ADDR.
-    pub const READ_BD_ADDR: u16 = 0x1009;
-    /// Inquiry.
-    pub const INQUIRY: u16 = 0x0401;
-    /// Inquiry Cancel.
-    pub const INQUIRY_CANCEL: u16 = 0x0402;
-    /// Write Local Name.
-    pub const WRITE_LOCAL_NAME: u16 = 0x0C13;
-    /// Write Scan Enable.
-    pub const WRITE_SCAN_ENABLE: u16 = 0x0C1A;
-    /// Write Current IAC LAP.
-    pub const WRITE_CURRENT_IAC_LAP: u16 = 0x0C3A;
-}
-
-/// An inquiry's length unit: 1.28 s \[S: the Bluetooth specification's Inquiry_Length\].
-pub const INQUIRY_UNIT_US: u64 = 1_280_000;
 
 /// Where the module is.
 mod phase {
@@ -299,8 +267,7 @@ impl Bc213143a {
 
     /// `us` microseconds in steps.
     const fn steps(&self, us: u64) -> u64 {
-        let s = us * self.step_hz / 1_000_000;
-        if s == 0 { 1 } else { s }
+        hci::steps(us, self.step_hz)
     }
 
     /// The machine's reset: the module held in reset, its counts kept.
@@ -443,8 +410,7 @@ impl Bc213143a {
         }
         if self.inquiry_done_at != 0 && now >= self.inquiry_done_at {
             self.inquiry_done_at = 0;
-            // Inquiry Complete, status 0 and no responses: nobody answered
-            self.send(&[kind::EVENT, 0x01, 2, 0x00, 0x00]);
+            self.send(&hci::INQUIRY_COMPLETE);
             self.wake_to_send(now);
         }
         if self.ready_at != 0 && now >= self.ready_at && self.phase == phase::AWAKE {
@@ -618,13 +584,7 @@ impl Bc213143a {
         let params = &p[4..];
         match opcode {
             op::VENDOR => self.vendor(params, now),
-            op::READ_BUFFER_SIZE => {
-                let (acl, sco, nacl, nsco) = BUFFERS;
-                let [a0, a1] = acl.to_le_bytes();
-                let [n0, n1] = nacl.to_le_bytes();
-                let [s0, s1] = nsco.to_le_bytes();
-                self.complete(opcode, &[0x00, a0, a1, sco, n0, n1, s0, s1]);
-            }
+            op::READ_BUFFER_SIZE => self.send(Event::buffers(BUFFERS).bytes()),
             op::HOST_BUFFER_SIZE | op::HOST_FLOW_CONTROL | op::WRITE_CLASS_OF_DEVICE => self.complete(opcode, &[0x00]),
             _ if self.controller(opcode, params, now) => {}
             // Unknown HCI Command
@@ -632,54 +592,27 @@ impl Bc213143a {
         }
     }
 
-    /// The controller, with nobody around: the commands the phone's Bluetooth menus send, answered as the specification
-    /// has it when no other device is in range; `false` for any other command.
+    /// The controller, with nobody around ([`Controller`]); `false` for a command it does not know.
     fn controller(&mut self, opcode: u16, params: &[u8], now: u64) -> bool {
-        match opcode {
-            op::READ_BD_ADDR => {
-                // the address the host wrote, from its persistent key's four words: the LAP's top byte, its low 16
-                // bits, the UAP, the NAP [S: CSR's PSKEY_BDADDR]
-                let w = |i: usize| u16::from_le_bytes([self.bdaddr[2 * i], self.bdaddr[2 * i + 1]]);
-                let lap = u32::from(w(0)) << 16 | u32::from(w(1));
-                let (uap, nap) = (w(2) as u8, w(3));
-                let [l0, l1, l2, _] = lap.to_le_bytes();
-                let [n0, n1] = nap.to_le_bytes();
-                self.complete(opcode, &[0x00, l0, l1, l2, uap, n0, n1]);
-            }
-            op::WRITE_LOCAL_NAME => {
-                let n = params.len().min(self.name.len());
-                self.name = [0; 248];
-                self.name[..n].copy_from_slice(&params[..n]);
-                self.complete(opcode, &[0x00]);
-            }
-            op::WRITE_SCAN_ENABLE => {
-                self.scan = params.first().copied().unwrap_or(0);
-                self.complete(opcode, &[0x00]);
-            }
-            op::WRITE_CURRENT_IAC_LAP => self.complete(opcode, &[0x00]),
-            op::INQUIRY => {
-                // Command Status: status 0, one command allowed; its end once its length has passed
-                let [o0, o1] = opcode.to_le_bytes();
-                self.send(&[kind::EVENT, 0x0F, 4, 0x00, 0x01, o0, o1]);
-                let units = u64::from(params.get(3).copied().unwrap_or(1).max(1));
-                self.inquiry_done_at = now + self.steps(units * INQUIRY_UNIT_US);
-            }
-            op::INQUIRY_CANCEL => {
-                self.inquiry_done_at = 0;
-                self.complete(opcode, &[0x00]);
-            }
-            _ => return false,
+        // the address the host wrote, from its persistent key's four words: the LAP's top byte, its low 16 bits, the
+        // UAP, the NAP [S: CSR's PSKEY_BDADDR]
+        let k = self.bdaddr;
+        let address = [k[2], k[3], k[0], k[4], k[6], k[7]];
+        let mut c = Controller {
+            scan: &mut self.scan,
+            name: &mut self.name,
+            inquiry_done_at: &mut self.inquiry_done_at,
+        };
+        let answer = c.answer(opcode, params, address, now, self.step_hz);
+        if let Some(e) = &answer {
+            self.send(e.bytes());
         }
-        true
+        answer.is_some()
     }
 
     /// A Command Complete for `opcode` with `ret` (its status first).
     fn complete(&mut self, opcode: u16, ret: &[u8]) {
-        let mut a = [0u8; 7 + 32];
-        let [o0, o1] = opcode.to_le_bytes();
-        a[..6].copy_from_slice(&[kind::EVENT, 0x0E, (3 + ret.len()) as u8, 0x01, o0, o1]);
-        a[6..6 + ret.len()].copy_from_slice(ret);
-        self.send(&a[..6 + ret.len()]);
+        self.send(Event::complete(opcode, ret).bytes());
     }
 
     /// A vendor command's parameters: Nokia's version query on descriptor `0xF3`, or a CSR BCCMD on `0xC2`.

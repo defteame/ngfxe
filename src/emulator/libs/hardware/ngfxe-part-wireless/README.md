@@ -13,5 +13,7 @@ boards give it.
 - `cim50m5a`: the TIKU boards' IrDA transceiver, powered by its shutdown line; the loopback echo is the infrared
   controller's.
 - `bc213143a`: the 6230's Bluetooth module (CSR's BlueCore2 in Nokia's module) at its UART and five lines: the link's
-  handshake, the stack's start, the transport's first commands, sleep and wake on the lines, and, as a controller with
-  nobody around, what the Bluetooth menus send. No links and no other device. Section `bc213143a`.
+  handshake, the stack's start, the transport's first commands, sleep and wake on the lines, and `hci`'s controller for
+  the Bluetooth menus. No links and no other device. Section `bc213143a`.
+- `hci`: what a module's controller does behind its host interface: the standard commands a phone sends with nobody
+  around. No state of its own.

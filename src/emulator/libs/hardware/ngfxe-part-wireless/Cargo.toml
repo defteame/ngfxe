@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MPL-2.0
 [package]
 name = "ngfxe-part-wireless"
-description = "The radios beside the cellular one: an FM tuner on pins and the stations it hears, an IrDA transceiver, a Bluetooth module"
+description = "The radios beside the cellular one: an FM tuner on pins and the stations it hears, an IrDA transceiver, a Bluetooth module and the controller behind it"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
