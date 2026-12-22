@@ -21,8 +21,9 @@ use ngfxe_isa_c55x::encode::encode_bits;
 use ngfxe_node_tiku::levers::{
     DSP_BATCH, DSP_CODE_OWN, DSP_XLAT, DSPS_APART, DSPS_APART_BACK, DSPS_APART_FALL_BACK, DSPS_APART_FIRST_BLOCKS,
     DSPS_APART_RADIO, DSPS_APART_READS, DSPS_APART_RECENT, MCU_LEAD, MCU_LEAD_BACK, MCU_LEAD_BARE,
-    MCU_LEAD_CLOSED_LOOPS, MCU_LEAD_DIRECT_STEP, MCU_LEAD_DSPS, MCU_LEAD_LAZY_MASK, MCU_LEAD_MASK_CHECK,
-    MCU_LEAD_PAIR_WRITES, MCU_LEAD_WAIT_CHECK, MCU_LEAD_WINDOW_WRITES, MCU_LEAD_XLAT, MCU_WAIT, QUIET_WRITES,
+    MCU_LEAD_CLOSED_LOOPS, MCU_LEAD_DIRECT_STEP, MCU_LEAD_DSPS, MCU_LEAD_LAZY_MASK, MCU_LEAD_LONE_WRITES,
+    MCU_LEAD_MASK_CHECK, MCU_LEAD_PAIR_WRITES, MCU_LEAD_WAIT_CHECK, MCU_LEAD_WINDOW_WRITES, MCU_LEAD_XLAT, MCU_WAIT,
+    QUIET_WRITES,
 };
 use ngfxe_node_tiku::mail::{DSPS, MAIL};
 use ngfxe_node_tiku::mcu_xlat::{McuXlatMode, McuXlatSetup};
@@ -3123,8 +3124,8 @@ fn block_writer(word: u32, shared: bool) -> Vec<u8> {
 }
 
 /// [`block_writer`] at `word` on one DSP or both beside a busy MCU that reads the C-DSP's block through its window each
-/// round, the same as the steps with `mcu-lead.pair-writes` off, on, and on with every lead and window set back.
-fn write_world(both: bool, word: u32, quiet: bool) -> Vec<TikuNode> {
+/// round, the same as the steps with the switch `writes` off, on, and on with every lead and window set back.
+fn write_world(both: bool, word: u32, quiet: bool, writes: &str) -> Vec<TikuNode> {
     let mut code = mcu_beside(40, both);
     let timer = code.iter_mut().find(|v| **v == TIMER0_COUNT).unwrap();
     *timer = ngfxe_node_tiku::map::CDSP_WINDOW + 0x4000;
@@ -3148,7 +3149,7 @@ fn write_world(both: bool, word: u32, quiet: bool) -> Vec<TikuNode> {
         ] {
             assert!(n.set_speed(lever, true));
         }
-        assert!(n.set_speed(MCU_LEAD_PAIR_WRITES, on));
+        assert!(n.set_speed(writes, on));
         assert!(n.set_speed(MCU_LEAD_BACK, back) && n.set_speed(DSPS_APART_BACK, back));
         n.set_mcu_xlat_with(McuXlatMode::On, SOON).unwrap();
         for k in 0..2 {
@@ -3178,7 +3179,7 @@ fn write_world(both: bool, word: u32, quiet: bool) -> Vec<TikuNode> {
 /// ending less often at them, and are undone where the window is set back. Not where one DSP runs alone.
 #[test]
 fn writes_to_a_dsp_s_own_block_run_on_in_a_window_and_are_undone_with_it() {
-    let nodes = write_world(true, 0x40_2000, true);
+    let nodes = write_world(true, 0x40_2000, true, MCU_LEAD_PAIR_WRITES);
     let (off, on, back) = (census(&nodes, 0), census(&nodes, 1), census(&nodes, 2));
     assert_eq!(off.block_writes, [0; 2]);
     assert!(on.block_writes.iter().all(|n| *n > 0), "{on:?}");
@@ -3187,10 +3188,30 @@ fn writes_to_a_dsp_s_own_block_run_on_in_a_window_and_are_undone_with_it() {
         back.back > 0 && back.blocks_runs > 0 && back.block_writes[0] > 0,
         "{back:?}"
     );
-    let nodes = write_world(false, 0x40_2000, true);
+    let nodes = write_world(false, 0x40_2000, true, MCU_LEAD_PAIR_WRITES);
     for i in 0..3 {
         assert_eq!(census(&nodes, i).block_writes, [0; 2], "way {i}");
     }
+}
+
+/// **One DSP's writes to its own block run on beside a leading MCU** (`mcu-lead.lone-writes`): the MCU set back less
+/// often for them, the same as the steps with every lead set back too. Not in the windows, where both DSPs run.
+#[test]
+fn a_lone_dsp_s_writes_to_its_own_block_run_on_beside_a_leading_mcu() {
+    let nodes = write_world(false, 0x40_2000, true, MCU_LEAD_LONE_WRITES);
+    let writes = |i| census(&nodes, i).block_writes;
+    let backs = |i: usize| nodes[i].mcu_lead_stats().set_back;
+    assert_eq!(writes(0), [0; 2]);
+    assert!(writes(1)[0] > 0 && writes(2)[0] > 0, "{:?}, {:?}", writes(1), writes(2));
+    assert!(
+        backs(1) * 2 < backs(0),
+        "set back {} times, off {} times",
+        backs(1),
+        backs(0)
+    );
+    let nodes = write_world(true, 0x40_2000, true, MCU_LEAD_LONE_WRITES);
+    let s = census(&nodes, 1);
+    assert!(s.first[1] > 0, "a write ends a window's first run: {s:?}");
 }
 
 /// None runs on where another master may see it: the reset vector's page in the block and at its own address, the RAM the
@@ -3205,11 +3226,16 @@ fn no_write_another_master_sees_runs_on() {
         (0x1_6100, true), // the API RAM
         (0x40_2000, false),
     ] {
-        let nodes = write_world(true, word, quiet);
+        let nodes = write_world(true, word, quiet, MCU_LEAD_PAIR_WRITES);
         for i in 0..3 {
             assert_eq!(census(&nodes, i).block_writes, [0; 2], "{word:#x}, way {i}");
         }
         assert!(census(&nodes, 1).first[1] > 0, "{word:#x}");
+        let nodes = write_world(false, word, quiet, MCU_LEAD_LONE_WRITES);
+        for (i, n) in nodes.iter().enumerate() {
+            assert_eq!(census(&nodes, i).block_writes, [0; 2], "{word:#x} alone, way {i}");
+            assert!(n.mcu_lead_stats().set_back > 0, "{word:#x} alone, way {i}");
+        }
     }
 }
 
@@ -3220,7 +3246,7 @@ fn writes_to_a_dsp_s_own_block_end_its_run_beside_a_sleeping_mcu() {
     let a = block_writer(0x40_2000, true);
     let nodes = ways_same_at(
         &|| build([&c, &a]),
-        &[("asleep", &[DSPS_APART, MCU_LEAD_PAIR_WRITES])],
+        &[("asleep", &[DSPS_APART, MCU_LEAD_PAIR_WRITES, MCU_LEAD_LONE_WRITES])],
         &[2_001, 4_007],
     );
     let s = census(&nodes, 0);

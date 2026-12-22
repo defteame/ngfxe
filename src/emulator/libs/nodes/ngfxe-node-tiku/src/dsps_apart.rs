@@ -637,7 +637,8 @@ pub struct DspsApartStats {
     pub private_reads: u64,
     /// The same in runs again after a set-back.
     pub retry_reads: u64,
-    /// Each DSP's writes to its own block that ran on in a lead (`mcu-lead.pair-writes`), those later undone too.
+    /// Each DSP's writes to its own block that ran on in a lead (`mcu-lead.pair-writes`, `mcu-lead.lone-writes`), those
+    /// later undone too.
     pub block_writes: [u64; 2],
     /// Windows taken.
     pub windows: u64,

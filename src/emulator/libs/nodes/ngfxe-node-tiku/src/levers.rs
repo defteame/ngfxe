@@ -69,7 +69,7 @@
 //!   built): the MCU's writes into the SDRAM the DSPs' window shows are kept in a lead beside one DSP, each with its
 //!   step (`crate::lead_window`); off, such a write ends the MCU's part of the lead, refused.
 //!   [`MCU_LEAD_PAIR_WRITES`]: where both DSPs run in the lead, a DSP's write to its own block runs on in it
-//!   (`crate::quiet_writes`).
+//!   (`crate::quiet_writes`); [`MCU_LEAD_LONE_WRITES`]: where one does.
 //! - [`DSPS_APART`]: in the DSP batch, the steps in which both DSPs run as windows, each DSP through a window alone, the
 //!   C-DSP first and privately (`crate::dsps_apart`). On as built, as `mcu-lead.dsps` is: both proved exact against
 //!   them off (`ngfxe-bench exact` over the TIKU classes, the node's tests against the steps one by one, the TIKU
@@ -152,6 +152,8 @@ pub const MCU_LEAD_WINDOW_WRITES: &str = "mcu-lead.window-writes";
 /// Where both DSPs run in a lead, a DSP's write to its own block runs on in it instead of ending its run there
 /// (`crate::quiet_writes`). Off as built.
 pub const MCU_LEAD_PAIR_WRITES: &str = "mcu-lead.pair-writes";
+/// [`MCU_LEAD_PAIR_WRITES`] where one DSP runs in the lead. Off as built.
+pub const MCU_LEAD_LONE_WRITES: &str = "mcu-lead.lone-writes";
 /// A counted delay loop the MCU's part of a lead meets at a known head taken in closed form over the lead's steps, as the
 /// waiting rule's stretch takes it (`crate::mcu_lead`); off as built until it is proved.
 pub const MCU_LEAD_CLOSED_LOOPS: &str = "mcu-lead.closed-loops";
@@ -261,6 +263,8 @@ pub struct Levers {
     pub window_writes: bool,
     /// [`MCU_LEAD_PAIR_WRITES`] is on.
     pub pair_writes: bool,
+    /// [`MCU_LEAD_LONE_WRITES`] is on.
+    pub lone_writes: bool,
     /// [`MCU_LEAD_CLOSED_LOOPS`] is on.
     pub closed_loops: bool,
     /// [`DSPS_APART`] is on.
@@ -289,8 +293,9 @@ pub struct Levers {
 impl Default for Levers {
     /// Every switch on but the tests' own (`mcu-lead.always-back`, `mcu-lead.bare`, `mcu-lead.mask-check`,
     /// `dsps-apart.always-back`, `dsps-apart.fall-back`, `dsps-apart.idle-reaches`, `dsp-code.own`),
-    /// `dsps-apart.first-blocks.after`, and those off until proved: the lead's closed loops and pair writes, the plain
-    /// fetches, a useless block's trial, and the first run's reads, radio ports and recent granules. The DSPs stale.
+    /// `dsps-apart.first-blocks.after`, and those off until proved: the lead's closed loops, pair and lone writes, the
+    /// plain fetches, a useless block's trial, and the first run's reads, radio ports and recent granules. The DSPs
+    /// stale.
     fn default() -> Levers {
         Levers {
             dsp_sample: true,
@@ -318,6 +323,7 @@ impl Default for Levers {
             mask_check: 0,
             window_writes: true,
             pair_writes: false,
+            lone_writes: false,
             closed_loops: false,
             dsps_apart: true,
             apart_back: false,
@@ -470,6 +476,10 @@ impl TikuNode {
             }
             MCU_LEAD_PAIR_WRITES => {
                 self.fab.levers.pair_writes = on;
+                true
+            }
+            MCU_LEAD_LONE_WRITES => {
+                self.fab.levers.lone_writes = on;
                 true
             }
             MCU_LEAD_CLOSED_LOOPS => {

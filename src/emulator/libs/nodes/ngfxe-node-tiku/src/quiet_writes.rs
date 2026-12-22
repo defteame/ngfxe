@@ -6,9 +6,9 @@
 //! handed over before the next run whatever the step (`crate::code`, `crate::dsp_bus`'s peer writes). The write stays
 //! an event, which ends a run across steps (`crate::dsp_batch`), the DSP's part of the MCU's lead (`crate::mcu_lead`)
 //! and a run beside a window (`crate::dsps_apart`) in its step, so the MCU and the other DSP read it in the steps'
-//! order; but with `mcu-lead.pair-writes`, where both DSPs run in a lead, a DSP's write to its own block is none
-//! ([`Fab::lead_block_write`]): a leading MCU's access to the DSPs' windows is refused before it acts, and the other DSP
-//! has a block of its own.
+//! order; but with `mcu-lead.pair-writes`, where both DSPs run in a lead, or `mcu-lead.lone-writes`, where one does, a
+//! DSP's write to its own block is none ([`Fab::lead_block_write`]): a leading MCU's access to the DSPs' windows is
+//! refused before it acts, and the other DSP has a block of its own.
 //!
 //! | Row | The memory | Who else reads it |
 //! |---|---|---|
@@ -74,20 +74,23 @@ pub const fn row_of(role: Role) -> Option<Row> {
 
 impl Fab {
     /// Whether DSP `k`'s write to data word `word`, its event count `before` it, runs on in its window beside a leading MCU
-    /// (`mcu-lead.pair-writes`): a plain word of its own block, one the reset vector's page does not show too. The MCU
-    /// reads the block only through a window, which neither a lead nor its rerun reaches, and the devices wait for the
-    /// lead's end. The write counts, waits and drops decoded code as ever, and a first run journals the word before it.
+    /// (`mcu-lead.pair-writes`), or in its run alone beside one (`mcu-lead.lone-writes`): a plain word of its own block,
+    /// one the reset vector's page does not show too. The MCU reads the block only through a window, which neither a lead
+    /// nor its rerun reaches, and the devices wait for the lead's end. The write counts, waits and drops decoded code as
+    /// ever, and a first run journals the word before it.
     ///
     /// Asked before the write (the journal) and after it, its touch put back: an event, a cut or anything else pending
     /// says no.
     pub(crate) fn lead_block_write(&self, k: usize, word: u32, before: u64) -> bool {
-        // in a window only: the first run's word is journaled and its run again asks the same; the second run stands,
-        // and its block is not the first's
+        // in a window: the first run's word is journaled and its run again asks the same; the second run stands, and its
+        // block is not the first's. Alone, the DSP's part of a lead is never set back
         let window = self.apart.on || self.apart.second;
-        if !(self.levers.pair_writes && window)
-            || !self.dsp_writes_kept
-            || self.levers.quiet_writes & Row::Block.bit() == 0
-        {
+        let on = if window {
+            self.levers.pair_writes
+        } else {
+            self.levers.lone_writes
+        };
+        if !on || !self.dsp_writes_kept || self.levers.quiet_writes & Row::Block.bit() == 0 {
             return false;
         }
         let b = words::byte_of(word);
