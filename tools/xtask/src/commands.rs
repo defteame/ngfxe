@@ -1523,7 +1523,8 @@ pub(crate) static COMMANDS: &[Command] = &[
                 &[
                     "the listed builds' inputs (packages, product files, decrypted MCU images) from this",
                     "machine's library into the private installers' bucket, each once by its library path,",
-                    "then inputs/library.tsv (the key from NGFXE_S3_ACCESS_KEY_ID and _SECRET_ACCESS_KEY)",
+                    "then inputs/library.tsv, to which each named BUILD only adds its rows",
+                    "(the key from NGFXE_S3_ACCESS_KEY_ID and _SECRET_ACCESS_KEY)",
                 ],
             ),
             Entry::new(

@@ -11,7 +11,8 @@
 //!   corpus root, or `NGFXE_LIBRARY`) under its data root (`NGFXE_FIRMWARES`, `NGFXE_CORPUS` or their defaults),
 //!   checked against its pin and written once as `inputs/<root>/<path>` (the library's path, which a build server's
 //!   recipes name), with `If-None-Match` and its SHA-256 in its metadata; then `inputs/library.tsv`, the index of what
-//!   the bucket holds. A rerun writes nothing new. No copy anywhere but the bucket, no log of a file's bytes.
+//!   the bucket holds: every listed build's inputs, or, of the builds named, their rows laid over those it has. A rerun
+//!   writes nothing new. No copy anywhere but the bucket, no log of a file's bytes.
 //! - **`images due --index URL [--outputs]`**: the listed builds without an image of this ngfxe in the private index
 //!   (`<build>-r<N>-m<M>.json`, the build's pair: [`pair_of`]). A die is due when it was never made, or when its
 //!   procedure's revision of record or its board's machine-behaviour number moved: a change to one SoC line's machines
@@ -201,6 +202,25 @@ fn bucket(url: &str) -> Result<Bucket> {
     Bucket::new(url, &ngfxe_images_publish::s3::region(None), creds, clock).map_err(|e| anyhow::anyhow!("{url}: {e}"))
 }
 
+/// The inputs' index after a seed of `rows`: they alone where it was of every listed build (none `named`), else laid
+/// over the rows of the index the bucket has (`there`, its bytes), which go on naming the other builds' inputs. One that
+/// does not read is an error: written over, the bucket would seem to hold these rows alone.
+fn index_after(named: bool, there: Option<&[u8]>, rows: Vec<Entry>) -> Result<Index> {
+    let mut all = match there {
+        Some(bytes) if named => {
+            let text = std::str::from_utf8(bytes).map_err(|e| e.to_string());
+            let index = text.and_then(Index::parse).map_err(|e| {
+                anyhow::anyhow!("{INPUTS_INDEX} does not read ({e}): nothing written; seed without naming builds")
+            })?;
+            index.entries().to_vec()
+        }
+        _ => Vec::new(),
+    };
+    all.retain(|e| !rows.iter().any(|r| r.root == e.root && r.path == e.path));
+    all.extend(rows);
+    Ok(Index::new(all))
+}
+
 /// `images seed`.
 fn seed(root: &Path, url: &str, dry_run: bool, given: &[String]) -> Result<bool> {
     let repo = root.to_path_buf();
@@ -247,6 +267,12 @@ fn seed(root: &Path, url: &str, dry_run: bool, given: &[String]) -> Result<bool>
         );
     }
     let files = if dry_run { None } else { Some(bucket(url)?) };
+    // read before the first write, so an index that does not read stops the seed with the bucket as it was
+    let had = match &files {
+        Some(b) if !given.is_empty() => b.get(INPUTS_INDEX).map_err(|x| anyhow::anyhow!("{x}"))?,
+        _ => None,
+    };
+    let inputs = index_after(!given.is_empty(), had.as_deref(), rows.clone())?;
     let (mut written, mut there) = (0usize, 0usize);
     for e in &rows {
         let key = format!("{INPUTS}/{}/{}", e.root.name(), e.path);
@@ -290,7 +316,6 @@ fn seed(root: &Path, url: &str, dry_run: bool, given: &[String]) -> Result<bool>
         }
         println!("images seed: {key} ({} B)", e.size);
     }
-    let inputs = Index::new(rows);
     if let Some(b) = &files {
         let how = Put {
             content_type: "text/tab-separated-values",
@@ -300,15 +325,13 @@ fn seed(root: &Path, url: &str, dry_run: bool, given: &[String]) -> Result<bool>
         b.put(INPUTS_INDEX, inputs.text().as_bytes(), how)
             .map_err(|x| anyhow::anyhow!("{x}"))?;
         println!(
-            "images seed: ok -- {} input(s) of {} build(s): {written} written, {there} there already; {INPUTS_INDEX} written",
-            inputs.entries().len(),
-            builds(root, given)?.len()
-        );
-    } else {
-        println!(
-            "images seed: dry run -- {} input(s), nothing written",
+            "images seed: ok -- {} input(s) of {} build(s): {written} written, {there} there already; {INPUTS_INDEX} written, {} row(s)",
+            rows.len(),
+            builds(root, given)?.len(),
             inputs.entries().len()
         );
+    } else {
+        println!("images seed: dry run -- {} input(s), nothing written", rows.len());
     }
     Ok(true)
 }
@@ -730,6 +753,7 @@ pub(crate) fn run(root: &Path, args: &[String]) -> Option<Result<bool>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use ngfxe_host::library::LibraryRoot;
     use ngfxe_testkit::scratch::TempDir;
 
     fn soc_of(die: &str) -> ngfxe_desc::SocKind {
@@ -901,6 +925,43 @@ mod tests {
             assert!(i.iter().all(|x| x.sha256.len() == 64 && x.size > 0), "{b}");
         }
         assert!(inputs_of("zz99-0101").is_err());
+    }
+
+    #[test]
+    fn a_seed_of_named_builds_keeps_the_others_rows() {
+        let row = |path: &str, sha: char| Entry {
+            root: LibraryRoot::Firmwares,
+            path: path.to_owned(),
+            size: 7,
+            modified: 1_700_000_000,
+            sha256: sha.to_string().repeat(64),
+        };
+        let paths = |i: &Index| -> Vec<String> { i.entries().iter().map(|e| e.path.clone()).collect() };
+        let there = Index::new(vec![row("a.exe", 'a'), row("b.exe", 'b')]).text();
+        let there = Some(there.as_bytes());
+        // a named build's rows join those there, the one it has already once, and all of them are found
+        let after = index_after(true, there, vec![row("b.exe", 'b'), row("c.exe", 'c')]).unwrap();
+        assert_eq!(paths(&after), ["a.exe", "b.exe", "c.exe"]);
+        for sha in ['a', 'b', 'c'] {
+            assert!(after.locate(&sha.to_string().repeat(64)).is_some(), "{sha}");
+        }
+        assert_eq!(Index::parse(&after.text()).unwrap().text(), after.text());
+        // a seed of every listed build writes its own rows alone; a bucket without an index has none to keep
+        assert_eq!(
+            paths(&index_after(false, there, vec![row("c.exe", 'c')]).unwrap()),
+            ["c.exe"]
+        );
+        assert_eq!(
+            paths(&index_after(true, None, vec![row("c.exe", 'c')]).unwrap()),
+            ["c.exe"]
+        );
+        // an index that does not read is never written over
+        for bad in [&b"not an index"[..], &[0xff, 0xfe][..], &b""[..]] {
+            let e = index_after(true, Some(bad), vec![row("c.exe", 'c')])
+                .unwrap_err()
+                .to_string();
+            assert!(e.contains("does not read") && e.contains("nothing written"), "{e}");
+        }
     }
 
     #[test]
