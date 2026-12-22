@@ -388,6 +388,11 @@ opt-level = "z"
 inherits = "release"
 panic = "unwind"
 
+# The Android app's library (`cargo xtask android build`): as the desktop programs, a core's panic told the page while the
+# app lives on. Its symbols are kept apart and stripped from what ships.
+[profile.android]
+inherits = "desktop"
+
 [profile.bench]
 inherits = "release"
 debug = true

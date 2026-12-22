@@ -9,6 +9,7 @@ targets = [
   "aarch64-pc-windows-msvc",
   "x86_64-apple-darwin",
   "aarch64-unknown-linux-gnu",
+  "aarch64-linux-android",
   "wasm32-unknown-unknown",
 ]
 
