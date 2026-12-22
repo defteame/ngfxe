@@ -6,7 +6,8 @@
 // cut, a resync's trim, a flush, sound before the context renders). A state after an overflow stays with its sound; a
 // start sent in silence is itself an onset, its sound queued behind it at the machine's spacing however late that sound
 // comes (fed and rendered at real time, as a context renders); and the page's port is the first one the page's message
-// carries, whenever it comes, never a second or one sent otherwise.
+// carries, whenever it comes, never a second or one sent otherwise. An output that starts late, or stands still for a
+// while, loses that sound and no more: the delay after it is the usual one.
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -87,6 +88,13 @@ interface Motor {
 /** A processor with the page's motor model, rendered once (so it renders: what comes after is not "before rendering");
  *  `floorS`: what a key leaves queued of a held cushion (left out: the node's default). */
 function sink(queueS = 0, floorS?: number, adaptive = false): { p: Processor; render: (n?: number) => Motor } {
+  const s = unstarted(queueS, floorS, adaptive);
+  s.render();
+  return s;
+}
+
+/** The same, not rendered yet: its context's device takes no sound so far. */
+function unstarted(queueS = 0, floorS?: number, adaptive = false): { p: Processor; render: (n?: number) => Motor } {
   const p = new Sink({ processorOptions: { motor: MODEL } });
   const render = (n = 1): Motor => {
     let last: Motor = {
@@ -106,7 +114,6 @@ function sink(queueS = 0, floorS?: number, adaptive = false): { p: Processor; re
     }
     return last;
   };
-  render();
   return { p, render };
 }
 
@@ -709,4 +716,70 @@ describe("an adaptive queue", () => {
     live(p, render, 16_000 * 2, 8000, s2);
     expect(s2.sound - at2).toBeGreaterThan(1.4 * RATE);
   });
+});
+
+describe("an output that starts late or stands still", () => {
+  const LOUD = 16_000;
+  /** `ms` of a steady sound (0: silence) sent at real time and nothing rendered: the device takes no sound. */
+  const untaken = (p: Processor, ms: number, v = 8000) => {
+    for (let t = 0; t < ms; t += 8) {
+      pcm(p, 128, v);
+      wall += 8;
+    }
+  };
+  /** From a sound's sending to its hearing, milliseconds: a louder one, sent at real time after what played so far. */
+  const delay = (p: Processor, render: () => Motor) => {
+    const from = quanta * QUANTUM;
+    const s = seen(0.4);
+    live(p, render, 2 * IN_RATE, LOUD, s);
+    live(p, render, IN_RATE / 4, 8000, seen());
+    expect(s.sound).toBeGreaterThan(from);
+    return ((s.sound - from) * 1000) / RATE;
+  };
+  const usual = (TARGET * 1000) / IN_RATE;
+
+  for (const [name, queueS, adaptive] of [
+    ["no queue", 0, false],
+    ["the adaptive queue", 1.5, true],
+  ] as const) {
+    it.each([1000, 1700, 8000])(`${name}: is heard at the usual delay once it starts %i ms late`, (late) => {
+      const { p, render } = unstarted(queueS, undefined, adaptive);
+      untaken(p, late);
+      live(p, render, IN_RATE / 5, 8000, seen());
+      expect(delay(p, render)).toBeLessThan(usual + 20);
+      live(p, render, 10 * IN_RATE, 8000, seen());
+      expect(delay(p, render)).toBeLessThan(usual + 20);
+    });
+
+    it.each([1700, 8000])(`${name}: the same where it takes one buffer and stands still for %i ms`, (late) => {
+      const { p, render } = sink(queueS, undefined, adaptive);
+      untaken(p, late);
+      live(p, render, IN_RATE / 5, 8000, seen());
+      expect(delay(p, render)).toBeLessThan(usual + 20);
+    });
+
+    it.each([400, 1700, 8000])(
+      `${name}: the same where it stops for %i ms as it plays (a suspend, a resume)`,
+      (still) => {
+        const { p, render } = sink(queueS, undefined, adaptive);
+        live(p, render, 2 * IN_RATE, 8000, seen());
+        untaken(p, still);
+        live(p, render, IN_RATE / 5, 8000, seen());
+        expect(delay(p, render)).toBeLessThan(usual + 20);
+      },
+    );
+  }
+
+  it.each([0, 1700, 2900, 8000])(
+    "a queue the person set stays that long where the output takes one buffer and stands still for %i ms",
+    (still) => {
+      const { p, render } = sink(1.5);
+      untaken(p, 400, 0);
+      untaken(p, still);
+      live(p, render, 3 * IN_RATE, 8000, seen());
+      const ms = delay(p, render);
+      expect(ms).toBeGreaterThan(1450);
+      expect(ms).toBeLessThan(1550);
+    },
+  );
 });

@@ -6,11 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   CHECK_MS,
+  LOOK_MS,
   RECHECK_MS,
   REPLACE_GAP_MS,
   RESUME_PENDING_MS,
   RESUMING,
   STALL_MS,
+  START_MS,
+  WATCH_MS,
   browserAudioHost,
   contextOptions,
   pageSound,
@@ -86,10 +89,14 @@ class FakeContext extends EventTarget {
   /** Each time it runs again, its clock stands still this many milliseconds after (null: it runs on) — a resumed clock
    *  that moves a moment and stops. */
   stopsAfter: number | null = null;
+  /** Its device takes no sound until this many milliseconds after each time it runs again: it reads `running`, its clock
+   *  standing still meanwhile. */
+  startsAfter = 0;
   resumeMode: Resume;
   /** Once it ran, the autoplay rule no longer holds it (WebKit drops its gesture restriction then). */
   private ran = false;
-  private base = 0;
+  /** Its clock when it last began to run, seconds (a test sets it for a context that has played). */
+  base = 0;
   private since = Date.now();
   /** When its clock stands still while it runs (`stopsAfter`). */
   private stopsAt = Infinity;
@@ -105,7 +112,8 @@ class FakeContext extends EventTarget {
 
   get currentTime(): number {
     const runs = this.state === "running" && this.clockRuns;
-    return this.base + (runs ? (Math.min(Date.now(), this.stopsAt) - this.since) / 1000 : 0);
+    const ms = Math.min(Date.now(), this.stopsAt) - this.since - this.startsAfter;
+    return this.base + (runs ? Math.max(0, ms) / 1000 : 0);
   }
 
   become(s: string): void {
@@ -116,6 +124,13 @@ class FakeContext extends EventTarget {
     this.state = s;
     if (s === "running") this.ran = true;
     this.dispatchEvent(new Event("statechange"));
+  }
+
+  /** Its clock stands still from now, the context reading `running` as before: nothing is told. */
+  stand(): void {
+    this.base = this.currentTime;
+    this.since = Date.now();
+    this.clockRuns = false;
   }
 
   resume(): Promise<void> {
@@ -391,7 +406,7 @@ describe("the page's sound", () => {
       b.active = true;
       const t = sound(b);
       t.s.context();
-      await settle();
+      await after(1000);
       b.active = false;
       const c = nth(b, 0);
       expect(c.state).toBe("running");
@@ -462,10 +477,10 @@ describe("the page's sound", () => {
       c.stopsAfter = 20;
       await tap(b);
       expect(c.state).toBe("running");
-      // its clock moved since the tap, and stands still: judged from the time it ran again, not from the tap
+      // its clock moved since the tap, and stands still: judged by its last move, not from the tap
       await after(CHECK_MS + 10);
       expect(b.made).toHaveLength(1);
-      await after(STALL_MS);
+      await after(LOOK_MS);
       expect(b.made).toHaveLength(2);
       const n = nth(b, 1);
       expect(c.closes).toBe(1);
@@ -514,12 +529,14 @@ describe("the page's sound", () => {
       expect(c.state).toBe("running");
       expect(last()).toEqual({ context: c, held: true });
       expect(s.debug()).toMatchObject({ stalled: true, replaced: 0 });
+      // known to stand still: replaced as the tap comes
       await tap(b);
-      await after(CHECK_MS + RECHECK_MS);
       expect(b.made).toHaveLength(2);
       expect(c.closes).toBe(1);
       expect(last()).toEqual({ context: nth(b, 1), held: false });
       expect(s.debug()).toMatchObject({ replaced: 1, replacedFor: "clock-still", held: false });
+      await after(CHECK_MS + RECHECK_MS);
+      expect(b.made).toHaveLength(2);
     });
 
     for (const mode of ["never", "reject"] as const) {
@@ -571,13 +588,47 @@ describe("the page's sound", () => {
       expect(s.debug().stalled).toBe(true);
       expect(told.some((t) => t.context === c && t.held)).toBe(true);
       await tap(b);
-      await after(CHECK_MS);
-      expect(b.made).toHaveLength(1);
-      await after(RECHECK_MS);
       expect(b.made).toHaveLength(2);
       expect(c.closes).toBe(1);
       expect(last()).toEqual({ context: b.made[1], held: false });
       expect(s.debug().replacedFor).toBe("clock-still");
+    });
+
+    it("a clock that moves a moment after the return and stands still: held, however late it stops within the watch", async () => {
+      for (const ms of [20, STALL_MS - 10, STALL_MS + 10, 1500]) {
+        const { b, c, s, last } = await playingThenInterrupted("ok");
+        c.mendedBySuspend = false;
+        c.stopsAfter = ms;
+        await show(b);
+        expect(c.state, String(ms)).toBe("running");
+        await after(ms + 2 * STALL_MS + 2 * LOOK_MS);
+        // suspended and resumed once, which runs it as long again
+        expect(c.suspends, String(ms)).toBe(1);
+        await after(ms + STALL_MS + 2 * LOOK_MS);
+        expect(last(), String(ms)).toEqual({ context: c, held: true });
+        expect(s.debug(), String(ms)).toMatchObject({ stalled: true, replaced: 0 });
+        s.dispose();
+      }
+    });
+
+    it("lets the hold go by itself where the clock moves again, no tap needed", async () => {
+      const { b, c, s, told, last } = await playingThenInterrupted("ok");
+      c.mendedBySuspend = false;
+      c.clockRuns = false;
+      c.become("running");
+      await show(b);
+      await after(2 * STALL_MS + 2 * LOOK_MS);
+      expect(last()?.held).toBe(true);
+      const from = told.length;
+      await after(1000);
+      // the hold does not come and go meanwhile
+      expect(told).toHaveLength(from);
+      c.become("suspended");
+      c.clockRuns = true;
+      c.become("running");
+      await after(LOOK_MS);
+      expect(last()).toEqual({ context: c, held: false });
+      expect(s.debug()).toMatchObject({ made: 1, stalled: false });
     });
 
     it("spaces its replacements: a call that refuses every new context is not answered with one a tap", async () => {
@@ -745,7 +796,7 @@ describe("the page's sound", () => {
       b.active = true;
       const { s } = sound(b);
       s.context();
-      await settle();
+      await after(1000);
       b.active = false;
       const c = nth(b, 0);
       c.become("interrupted");
@@ -765,6 +816,32 @@ describe("the page's sound", () => {
       await after(STALL_MS + RECHECK_MS);
       expect(b.made).toHaveLength(2);
       expect(c.closes).toBe(1);
+      expect(s.debug()).toMatchObject({ made: 2, replaced: 1, replacedFor: "resume-still", held: false });
+    });
+
+    it("replaces on the tap a clock that moved between the check's readings and then stood still", async () => {
+      // as recorded: the resume answered 1167 ms after the tap, the clock moving for 50 ms more. The tap's check looks
+      // each 200 ms, at 1200 ms while it moves; a second reading 400 ms after that one differs from it
+      const b = browser("ok");
+      b.chromium = true;
+      b.active = true;
+      const { s, last } = sound(b);
+      s.context();
+      await after(1000);
+      const c = nth(b, 0);
+      c.become("interrupted");
+      await settle();
+      c.stopsAfter = 50;
+      c.resume = () => {
+        c.resumes++;
+        c.become("suspended");
+        return slow(1167)(c);
+      };
+      await tap(b);
+      await after(1167 + 50 + STALL_MS + 2 * LOOK_MS);
+      expect(b.made).toHaveLength(2);
+      expect(c.closes).toBe(1);
+      expect(last()).toEqual({ context: nth(b, 1), held: false });
       expect(s.debug()).toMatchObject({ made: 2, replaced: 1, replacedFor: "resume-still", held: false });
     });
 
@@ -824,10 +901,9 @@ describe("the page's sound", () => {
       b.active = true;
       const { s } = sound(b);
       s.context();
-      await settle();
+      await after(1000 + WATCH_MS);
       const c = nth(b, 0);
-      c.mendedBySuspend = false;
-      c.clockRuns = false;
+      c.stand();
       await tap(b);
       await after(CHECK_MS + RECHECK_MS);
       expect(b.made).toHaveLength(2);
@@ -845,6 +921,141 @@ describe("the page's sound", () => {
       await tap(b);
       await after(CHECK_MS);
       expect(b.made).toHaveLength(2);
+    });
+  });
+
+  describe("on an output slow to start (a virtual one, a headset that must wake): running, its clock at 0", () => {
+    /** A new context let through by the person's click, its device taking sound `ms` after it runs. */
+    function late(ms: number) {
+      const b = browser();
+      b.chromium = true;
+      b.active = true;
+      const t = sound(b);
+      const c = t.s.context() as unknown as FakeContext;
+      c.startsAfter = ms;
+      return { b, c, ...t };
+    }
+
+    for (const ms of [1000, 1700, START_MS - 200]) {
+      it(`leaves a clock that starts ${String(ms)} ms late alone: never suspended, held or replaced`, async () => {
+        const { b, c, s, told } = late(ms);
+        await settle();
+        expect(c.state).toBe("running");
+        const from = told.length;
+        await after(ms + 50);
+        await after(WATCH_MS + STALL_MS);
+        expect(c.suspends).toBe(0);
+        expect(b.made).toHaveLength(1);
+        expect(told.slice(from)).toEqual([]);
+        expect(s.debug()).toMatchObject({ state: "running", held: false, stalled: false, replaced: 0 });
+        expect(c.currentTime).toBeGreaterThan(1);
+      });
+    }
+
+    it("does not replace it at the person's taps meanwhile, nor on a return of the page", async () => {
+      const { b, c, s } = late(1700);
+      await settle();
+      for (let i = 0; i < 3; i++) {
+        await tap(b);
+        await after(500);
+      }
+      await hide(b);
+      await show(b);
+      await after(1000);
+      expect(b.made).toHaveLength(1);
+      expect(c.suspends).toBe(0);
+      expect(s.debug()).toMatchObject({ held: false, stalled: false });
+    });
+
+    it("counts a first buffer taken before the device runs as not started yet", async () => {
+      const { b, c, s } = late(1500);
+      // 11 ms played at once, then nothing for 1.5 s
+      c.base = 0.011;
+      await after(1400);
+      expect(c.suspends).toBe(0);
+      expect(s.debug().stalled).toBe(false);
+      await after(1000);
+      expect(b.made).toHaveLength(1);
+      expect(c.suspends).toBe(0);
+    });
+
+    it("leaves a new context that replaced a dead one its time to start too", async () => {
+      const b = browser();
+      b.active = true;
+      const { s } = sound(b);
+      s.context();
+      await after(1000);
+      const old = nth(b, 0);
+      old.resumeMode = "never";
+      old.become("interrupted");
+      await tap(b);
+      await after(CHECK_MS);
+      expect(b.made).toHaveLength(2);
+      const c = nth(b, 1);
+      c.startsAfter = 1700;
+      await after(REPLACE_GAP_MS + 1000);
+      expect(c.suspends).toBe(0);
+      expect(b.made).toHaveLength(2);
+      expect(s.debug()).toMatchObject({ state: "running", held: false });
+    });
+
+    it("holds the sound of a clock that never starts, and starts it again by itself never", async () => {
+      const { b, c, told, last } = late(Infinity);
+      await after(START_MS - 2 * LOOK_MS);
+      expect(last()?.held).toBe(false);
+      await after(4 * LOOK_MS);
+      expect(last()).toEqual({ context: c, held: true });
+      const from = told.length;
+      await after(120_000);
+      expect(c.suspends).toBe(0);
+      expect(b.made).toHaveLength(1);
+      expect(told).toHaveLength(from);
+    });
+
+    it("lets the hold of one that needs longer than its time go as it starts", async () => {
+      const { b, c, s, last } = late(START_MS + 7000);
+      await after(START_MS + 6000);
+      expect(last()).toEqual({ context: c, held: true });
+      await after(1000 + 2 * LOOK_MS);
+      expect(last()).toEqual({ context: c, held: false });
+      expect(c.suspends).toBe(0);
+      expect(b.made).toHaveLength(1);
+      expect(s.debug()).toMatchObject({ stalled: false, replaced: 0 });
+    });
+
+    it("replaces a held one as the tap comes, not after a check, and gives the new one its own time", async () => {
+      const { b, c, s, last } = late(Infinity);
+      await after(START_MS + LOOK_MS);
+      expect(last()?.held).toBe(true);
+      await tap(b);
+      expect(b.made).toHaveLength(2);
+      expect(c.closes).toBe(1);
+      expect(s.debug()).toMatchObject({ replaced: 1, replacedFor: "clock-still", held: false });
+      const n = nth(b, 1);
+      n.startsAfter = Infinity;
+      // its taps meanwhile change nothing, however many
+      for (let i = 0; i < 8; i++) {
+        await after(500);
+        await tap(b);
+      }
+      expect(b.made).toHaveLength(2);
+      expect(last()).toEqual({ context: n, held: false });
+      await after(START_MS - 4000 + LOOK_MS);
+      expect(last()).toEqual({ context: n, held: true });
+      await tap(b);
+      expect(b.made).toHaveLength(3);
+    });
+
+    it("tells it from a clock that ran and stopped, which is held within the usual time", async () => {
+      const { b, c, last } = late(0);
+      await after(1000 + WATCH_MS);
+      c.mendedBySuspend = false;
+      c.stand();
+      await hide(b);
+      await show(b);
+      await after(STALL_MS + LOOK_MS);
+      expect(c.suspends).toBe(1);
+      expect(last()).toEqual({ context: c, held: true });
     });
   });
 
