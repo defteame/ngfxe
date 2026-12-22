@@ -30,6 +30,7 @@ import { ClosedLine } from "./ClosedLine";
 import { GoneNote } from "./GoneNote";
 import { ImageRows } from "./ImageRows";
 import { ModelPicture } from "./ModelPicture";
+import { inBrowser } from "../../model/privacy/notice";
 import { privacyPlace } from "../../model/privacy/place";
 import { PrivacyNotice } from "./PrivacyNotice";
 import { VoteCard } from "./VoteCard";
@@ -272,11 +273,11 @@ function Unrunnable() {
 
 /** Home's notes at its head, one group of quiet cards close together: the phones whose files the browser deleted
  *  (`./GoneNote.tsx`) and the line of a page the browser closed while a phone ran (`./ClosedLine.tsx`), both in a browser
- *  alone, the offer to install the page (`../pwa/InstallOffer.tsx`), a browser's privacy notice, then the vote's card (`./VoteCard.tsx`); nothing where none shows (the desktop app,
- *  its card closed). */
+ *  alone, the offer to install the page (`../pwa/InstallOffer.tsx`), a browser's privacy notice, then the vote's card
+ *  (`./VoteCard.tsx`); nothing where none shows (an app, its card closed). */
 function Notes() {
   const closed = useApp((s) => s.voteCardClosed);
-  if (closed && privacyPlace() === "desktop") return null;
+  if (closed && !inBrowser(privacyPlace())) return null;
   return (
     <div className="flex flex-col gap-3">
       <GoneNote />

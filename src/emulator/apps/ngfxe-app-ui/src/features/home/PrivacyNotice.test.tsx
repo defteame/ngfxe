@@ -3,9 +3,10 @@
 // ngfxe's gateway; nothing of one without it but the flash images; none in the desktop app. Short, it never folds.
 
 import { screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { EnvFile } from "@ngfxe/core";
+import { ANDROID_CORE, ANDROID_SHELL } from "@ngfxe/host-web/transport";
 import { TooltipProvider } from "@ngfxe/ui-kit/components/tooltip";
 import { shortNotice } from "../../model/privacy/notice";
 import { resolveFlags, setPage } from "../../core/flags";
@@ -113,5 +114,18 @@ describe("Home's privacy notice", () => {
     expect(container.querySelector("[data-privacy]")).toBeNull();
     expect(screen.queryByRole("region", { name: "Privacy" })).toBeNull();
     expect(d.deps.stored.get(seenKey("home"))).toBeUndefined();
+  });
+
+  it("in the Android app, over either core: none, as in the desktop app", async () => {
+    try {
+      vi.stubGlobal(ANDROID_SHELL, {});
+      expect(privacyPlace()).toBe("android-page");
+      vi.stubGlobal(ANDROID_CORE, {});
+      expect(privacyPlace()).toBe("android");
+      const { container } = notice(await withPrefs({}));
+      expect(container.querySelector("[data-privacy]")).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

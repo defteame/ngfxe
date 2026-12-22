@@ -11,7 +11,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@ngfxe/ui-kit/components/button";
 import { SectionLabel } from "@ngfxe/ui-kit/components/section-label";
 import { FLOATING } from "@ngfxe/ui-kit/components/surface";
-import { PRIVACY_TITLE, privacyNotice } from "../../model/privacy/notice";
+import { inBrowser, PRIVACY_TITLE, privacyNotice } from "../../model/privacy/notice";
 import { cn } from "@ngfxe/ui-kit/utils";
 import { CARD, cardPlace, type CardPlace } from "../../model/privacy/card";
 import { countsOffered, privacyPlace } from "../../model/privacy/place";
@@ -33,8 +33,8 @@ export function PhonePrivacyCard({
   const store = useAppStore();
   const place = privacyPlace();
   const session = useApp((s) => s.phone?.session ?? -1);
-  // shown or not, decided once for this phone's view (and noted seen when it is); the desktop app shows none
-  const [shown, setShown] = useState(() => place !== "desktop" && store.getState().privacyCardFor(session));
+  // shown or not, decided once for this phone's view (and noted seen when it is); an app shows none
+  const [shown, setShown] = useState(() => inBrowser(place) && store.getState().privacyCardFor(session));
   const [at, setAt] = useState<CardPlace | null>(null);
   const [height, setHeight] = useState(0);
   const card = useRef<HTMLElement>(null);
@@ -63,7 +63,7 @@ export function PhonePrivacyCard({
       onAbove(0);
     };
   }, [onAbove, taken]);
-  if (!shown || place === "desktop" || at === null) return null;
+  if (!shown || !inBrowser(place) || at === null) return null;
   const notice = privacyNotice(place, countsOffered());
   return (
     <section

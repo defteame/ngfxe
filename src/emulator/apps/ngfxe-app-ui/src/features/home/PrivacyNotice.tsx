@@ -4,14 +4,14 @@
 // internet where it names ngfxe's gateway, flash image downloads, the anonymous counts where the Settings menu offers
 // them). Short, so it never folds; its words
 // held to a reading measure, no word alone on their last line. Shown for a moment, it counts as seen, and the phone's
-// view does not show it again (`../../store/privacy.ts`); Privacy in the top bar says it whole. The desktop app shows
-// none: no server stands between it and the internet, and its top bar's Privacy has its own words.
+// view does not show it again (`../../store/privacy.ts`); Privacy in the top bar says it whole. The desktop app and the
+// Android app show none: their top bar's Privacy has their own words.
 
 import { ShieldCheckIcon } from "lucide-react";
 import { useEffect } from "react";
 
 import { SectionLabel } from "@ngfxe/ui-kit/components/section-label";
-import { PRIVACY_TITLE, shortNotice } from "../../model/privacy/notice";
+import { inBrowser, PRIVACY_TITLE, shortNotice } from "../../model/privacy/notice";
 import { countsOffered, privacyPlace } from "../../model/privacy/place";
 import { useAppStore } from "../../store/context";
 
@@ -59,5 +59,5 @@ function BrowserNotice({ place }: { place: "web" | "local" }) {
 /** The notice as a quiet card, in a browser. */
 export function PrivacyNotice() {
   const place = privacyPlace();
-  return place === "desktop" ? null : <BrowserNotice place={place} />;
+  return inBrowser(place) ? <BrowserNotice place={place} /> : null;
 }
