@@ -17,7 +17,7 @@
 //! 2. Timing: for every sample offset within ±`search` symbols of the nominal one, a least-squares estimate of
 //!    [`TAPS`] symbol-spaced taps on the burst's [`Kind::training`] span; the offset whose centre tap holds the most
 //!    energy wins (all the taps' energy would not tell offsets a symbol apart). The estimate is exact: the normal
-//!    equations solved by Cramer's rule with fraction-free (Bareiss) determinants over `i128`.
+//!    equations solved by Cramer's rule with fraction-free (Bareiss) determinants, all in 64 bits ([`Normal`]).
 //! 3. Viterbi MLSE over 2^(TAPS−1) states, with the known bits forced (tail bits, training sequence, the modulator's
 //!    dummy 1s outside the burst).
 //! 4. Decision-directed: the taps estimated again over the whole burst from step 3's decisions (about 148
@@ -48,66 +48,45 @@ const D: usize = TAPS / 2;
 const STATES: usize = 1 << (TAPS - 1);
 /// Half a symbol, in τ: bit 0's instant after t' = 0.
 const HALF_SYMBOL: i32 = TAU_PER_SYMBOL / 2;
-/// The low 32 bits.
-const M32: u64 = 0xFFFF_FFFF;
+/// A burst's symbols and the [`D`] before and after it: symbol j at `[j + D]`.
+type Symbols = [i32; BITS + 2 * D];
+/// The channel's taps: each one's numerator (re, im) over [`Normal::det`].
+type Taps = [(i64, i64); TAPS];
 
-// The 128-bit arithmetic below is exact and runs on every uplink burst of a call. In wasm a 128-bit product or
-// quotient is a library call (`__multi3`, `__divti3`), so when the operands fit 64 bits a product is built from four
-// 32 × 32-bit ones and a quotient is a 64-bit division; on a 64-bit native host such a product is one widening
-// multiply. The numbers are the same on every path.
+// **Why 64 bits hold it**, for N ≤ 148 observations (a burst's length) of symbols ±1 and samples of 16 bits:
+// - An entry of the normal equations SᵀS is a sum of N products ±1, so at most N. A minor of order n is at most N^n: by
+//   Cauchy-Binet and Cauchy-Schwarz at most the root of the product of two principal minors, and those are at most the
+//   product of their diagonal (Hadamard). So the adjugate's entries are at most N⁴ < 4.8·10⁸ and the determinant N⁵ <
+//   7.2·10¹⁰. Every number of Bareiss's elimination is such a minor, and it multiplies minors of order 4 at most, two
+//   products at a time: 2·N⁸ < 4.7·10¹⁷.
+// - A filtered sample is at most 2·osr·2¹⁵ ≤ 2²² (osr ≤ 64, the grid of [`IqFormat::step`]), a sum of N of them at most
+//   6.3·10⁸ (32 bits hold it), and a tap's numerator, five adjugate entries times such sums, at most 5·N⁵·2²² <
+//   1.5·10¹⁸.
+// - The channel's output is five of those, at most 7.5·10¹⁸; less a sample times the determinant (3·10¹⁷), still below
+//   2⁶³ ≈ 9.2·10¹⁸. The ten parts of the five taps add up to less than 1.5·10¹⁹ < 2⁶⁴.
+// Only the squares, and the sums of squares, need 128 bits.
 
-/// `x²`, exactly: one widening 64 × 64-bit product when |x| < 2^63 on a 64-bit native host, from 32-bit halves when
-/// |x| < 2^64, else the 128-bit product (a square past `i128` wraps as `x * x` does in a release build).
+/// `x²`: one widening product on a 64-bit native host; from 32-bit halves elsewhere (in wasm a 128-bit product is a
+/// library call).
 #[inline]
-fn sq(x: i128) -> i128 {
+fn sq(x: i64) -> u128 {
     #[cfg(all(target_pointer_width = "64", not(target_family = "wasm")))]
-    if let Ok(a) = i64::try_from(x) {
-        return i128::from(a) * i128::from(a);
+    {
+        (i128::from(x) * i128::from(x)) as u128
     }
-    match u64::try_from(x.unsigned_abs()) {
-        Ok(a) => {
-            let (hi, lo) = (a >> 32, a & M32);
-            ((u128::from(hi * hi) << 64) + (u128::from(hi * lo) << 33) + u128::from(lo * lo)) as i128
-        }
-        Err(_) => x.wrapping_mul(x),
-    }
-}
-
-/// `a · b`, exactly: when both fit 64 bits, one widening product on a 64-bit native host and from 32-bit halves
-/// elsewhere; else the 128-bit product.
-#[inline]
-fn mul(a: i128, b: i128) -> i128 {
-    match (i64::try_from(a), i64::try_from(b)) {
-        #[cfg(all(target_pointer_width = "64", not(target_family = "wasm")))]
-        (Ok(x), Ok(y)) => i128::from(x) * i128::from(y),
-        #[cfg(not(all(target_pointer_width = "64", not(target_family = "wasm"))))]
-        (Ok(x), Ok(y)) => {
-            let (p, q) = (x.unsigned_abs(), y.unsigned_abs());
-            let (ph, pl, qh, ql) = (p >> 32, p & M32, q >> 32, q & M32);
-            let m = ((u128::from(ph * qh) << 64)
-                + (u128::from(ph * ql) << 32)
-                + (u128::from(pl * qh) << 32)
-                + u128::from(pl * ql)) as i128;
-            if (x < 0) != (y < 0) { -m } else { m }
-        }
-        _ => a.wrapping_mul(b),
-    }
-}
-
-/// `n / d` truncated toward zero, exactly: a 64-bit division when both fit 64 bits.
-#[inline]
-fn div(n: i128, d: i128) -> i128 {
-    match (i64::try_from(n), i64::try_from(d)) {
-        (Ok(x), Ok(y)) if y != 0 && !(x == i64::MIN && y == -1) => i128::from(x / y),
-        _ => n / d,
+    #[cfg(not(all(target_pointer_width = "64", not(target_family = "wasm"))))]
+    {
+        let a = x.unsigned_abs();
+        let (hi, lo) = (a >> 32, a & 0xFFFF_FFFF);
+        (u128::from(hi * hi) << 64) + (u128::from(hi * lo) << 33) + u128::from(lo * lo)
     }
 }
 
 /// The channel's output for every symbol pattern: entry `i` is Σ_m h_m·s_m with s_m = −1 where bit m of `i` is set
 /// (s_0 the newest symbol), +1 elsewhere.
-fn outputs(h: &[(i128, i128); TAPS]) -> [(i128, i128); 1 << TAPS] {
+fn outputs(h: &Taps) -> [(i64, i64); 1 << TAPS] {
     core::array::from_fn(|i| {
-        let (mut re, mut im) = (0i128, 0i128);
+        let (mut re, mut im) = (0i64, 0i64);
         for (m, tap) in h.iter().enumerate() {
             if (i >> m) & 1 == 1 {
                 re -= tap.0;
@@ -119,16 +98,6 @@ fn outputs(h: &[(i128, i128); TAPS]) -> [(i128, i128); 1 << TAPS] {
         }
         (re, im)
     })
-}
-
-/// `s · v` for a symbol `s` (±1, or any value a caller's function gives).
-#[inline]
-fn signed(s: i128, v: i128) -> i128 {
-    match s {
-        1 => v,
-        -1 => -v,
-        _ => mul(s, v),
-    }
 }
 
 /// What the receiver made of a burst.
@@ -148,24 +117,21 @@ pub struct Received {
     pub snr_cdb: i32,
 }
 
-/// A channel estimate: each tap's numerator (re, im) over a common determinant.
-type Taps = ([(i128, i128); TAPS], i128);
-
 /// The metric's scale, a right shift: the channel's largest output, Σ|re| + |im| over the taps `h`, brought down to
 /// about 2^44 so that 150 squared errors fit.
-fn metric_scale(h: &[(i128, i128); TAPS]) -> u32 {
-    let reach: i128 = h.iter().map(|&(re, im)| re.abs() + im.abs()).sum();
-    ((128 - reach.max(1).leading_zeros() as i32) - 44).max(0) as u32
+fn metric_scale(h: &Taps) -> u32 {
+    let reach: u64 = h.iter().map(|&(re, im)| re.unsigned_abs() + im.unsigned_abs()).sum();
+    (64 - reach.max(1).leading_zeros()).saturating_sub(44)
 }
 
-/// The symbol of bit `j` of a burst `len` bits long: 1 − 2·`bits[j]` (its low bit); −1 outside the burst (the
+/// The symbols of the burst `bits` of `len` bits: 1 − 2·`bits[j]` (its low bit); −1 outside the burst (the
 /// modulator's dummy 1s).
-fn symbol_of(bits: &[u8; BITS], len: usize, j: isize) -> i128 {
-    if j < 0 || j >= len as isize {
-        -1
-    } else {
-        1 - 2 * i128::from(bits[j as usize] & 1)
+fn symbols_of(bits: &[u8; BITS], len: usize) -> Symbols {
+    let mut s = [-1; BITS + 2 * D];
+    for (s, b) in s[D..].iter_mut().zip(&bits[..len]) {
+        *s = 1 - 2 * i32::from(b & 1);
     }
+    s
 }
 
 /// The derotated, filtered symbol sample of bit `k` when bit 0's instant (t' = T/2) is sample `n0`: a box one symbol
@@ -186,18 +152,47 @@ fn symbol(iq: &[Iq], osr: usize, n0: isize, k: isize) -> Cplx {
             im += w * i32::from(iq[n as usize].q);
         }
     }
+    derotated(Cplx::new(re, im), k)
+}
+
+/// `y` times (−j)^k.
+#[inline]
+fn derotated(y: Cplx, k: isize) -> Cplx {
     match k.rem_euclid(4) {
-        0 => Cplx::new(re, im),
-        1 => Cplx::new(im, -re),
-        2 => Cplx::new(-re, -im),
-        _ => Cplx::new(-im, re),
+        0 => y,
+        1 => Cplx::new(y.im, -y.re),
+        2 => Cplx::new(-y.re, -y.im),
+        _ => Cplx::new(-y.im, y.re),
+    }
+}
+
+/// [`symbol`]'s box alone, not turned, centred on each sample from `at` on: each is the one before it with the box
+/// moved one sample on.
+fn boxes(iq: &[Iq], osr: usize, at: isize, out: &mut [Cplx]) {
+    let x = |n: isize| {
+        usize::try_from(n)
+            .ok()
+            .and_then(|n| iq.get(n))
+            .map_or((0, 0), |s| (i32::from(s.i), i32::from(s.q)))
+    };
+    // bit 0's place is not turned
+    let mut y = symbol(iq, osr, at, 0);
+    let h = (osr / 2) as isize;
+    for (n, o) in (at..).zip(out) {
+        *o = y;
+        y = if h == 0 {
+            symbol(iq, osr, n + 1, 0)
+        } else {
+            let (a, b, c, d) = (x(n + h), x(n + h + 1), x(n - h), x(n - h + 1));
+            Cplx::new(y.re + a.0 + b.0 - c.0 - d.0, y.im + a.1 + b.1 - c.1 - d.1)
+        };
     }
 }
 
 /// The determinant of the leading n×n block, by Bareiss's fraction-free elimination.
-fn det(mut a: [[i128; TAPS]; TAPS], n: usize) -> i128 {
+fn det(mut a: [[i64; TAPS]; TAPS], n: usize) -> i64 {
     let mut sign = 1;
-    let mut prev = 1i128;
+    let mut prev = 1i64;
     for k in 0..n.saturating_sub(1) {
         if a[k][k] == 0 {
             let Some(r) = (k + 1..n).find(|&r| a[r][k] != 0) else {
@@ -208,7 +203,7 @@ fn det(mut a: [[i128; TAPS]; TAPS], n: usize) -> i128 {
         }
         for i in k + 1..n {
             for j in k + 1..n {
-                a[i][j] = div(mul(a[i][j], a[k][k]) - mul(a[i][k], a[k][j]), prev);
+                a[i][j] = (a[i][j] * a[k][k] - a[i][k] * a[k][j]) / prev;
             }
         }
         prev = a[k][k];
@@ -216,167 +211,164 @@ fn det(mut a: [[i128; TAPS]; TAPS], n: usize) -> i128 {
     if n == 0 { 1 } else { sign * a[n - 1][n - 1] }
 }
 
-/// adj(M) and det(M): M⁻¹ = adj/det.
-fn adjugate(m: &[[i128; TAPS]; TAPS]) -> ([[i128; TAPS]; TAPS], i128) {
-    let mut adj = [[0i128; TAPS]; TAPS];
-    for (p, row) in adj.iter_mut().enumerate() {
-        for (q, a) in row.iter_mut().enumerate() {
+/// The least-squares fit's side that the symbols alone give: for y_k = Σ_m h_m·s(k + D − m) over the observations k in
+/// `rows`, the normal equations' adjugate and determinant (M⁻¹ = adj/det).
+struct Normal {
+    rows: Range<usize>,
+    adj: [[i64; TAPS]; TAPS],
+    det: i64,
+}
+
+impl Normal {
+    fn new(s: &Symbols, rows: Range<usize>) -> Normal {
+        // M and its adjugate are symmetric: the upper halves, copied down
+        let upper = || (0..TAPS).flat_map(|p| (p..TAPS).map(move |q| (p, q)));
+        let mut m = [[0i64; TAPS]; TAPS];
+        for (p, q) in upper() {
+            let sum: i32 = rows.clone().map(|k| s[k + 2 * D - p] * s[k + 2 * D - q]).sum();
+            m[p][q] = i64::from(sum);
+            m[q][p] = m[p][q];
+        }
+        let mut adj = [[0i64; TAPS]; TAPS];
+        for (p, q) in upper() {
             // the minor of M without row q and column p
-            let mut minor = [[0i128; TAPS]; TAPS];
+            let mut minor = [[0i64; TAPS]; TAPS];
             for (ri, r) in (0..TAPS).filter(|&r| r != q).enumerate() {
                 for (ci, c) in (0..TAPS).filter(|&c| c != p).enumerate() {
                     minor[ri][ci] = m[r][c];
                 }
             }
             let d = det(minor, TAPS - 1);
-            *a = if (p + q) % 2 == 0 { d } else { -d };
+            adj[p][q] = if (p + q) % 2 == 0 { d } else { -d };
+            adj[q][p] = adj[p][q];
         }
-    }
-    (adj, det(*m, TAPS))
-}
-
-/// The least-squares taps for y_k = Σ_m h_m·s(k + D − m) over the observations k in `rows`, with bit 0's instant at
-/// sample `n0`: the normal equations' adjugate and determinant (from the symbols alone) applied to Σ s·y.
-struct Estimator<'a, S: Fn(isize) -> i128> {
-    iq: &'a [Iq],
-    osr: usize,
-    rows: Range<isize>,
-    sym: S,
-    adj: [[i128; TAPS]; TAPS],
-    det: i128,
-}
-
-impl<'a, S: Fn(isize) -> i128> Estimator<'a, S> {
-    fn new(iq: &'a [Iq], osr: usize, rows: Range<isize>, sym: S) -> Self {
-        let mut m = [[0i128; TAPS]; TAPS];
-        for k in rows.clone() {
-            let s: [i128; TAPS] = core::array::from_fn(|p| sym(k + D as isize - p as isize));
-            for (row, &sp) in m.iter_mut().zip(&s) {
-                for (a, &sq) in row.iter_mut().zip(&s) {
-                    *a += signed(sp, sq);
-                }
-            }
-        }
-        let (adj, det) = adjugate(&m);
-        Estimator {
-            iq,
-            osr,
+        Normal {
             rows,
-            sym,
             adj,
-            det,
+            det: det(m, TAPS),
         }
     }
 
-    /// Σ s·y over the rows for each tap, bit 0's instant at sample `n0`.
-    fn correlations(&self, n0: isize) -> [(i128, i128); TAPS] {
-        let mut v = [(0i128, 0i128); TAPS];
-        for k in self.rows.clone() {
-            let y = symbol(self.iq, self.osr, n0, k);
-            for (p, vp) in v.iter_mut().enumerate() {
-                let s = (self.sym)(k + D as isize - p as isize);
-                vp.0 += signed(s, i128::from(y.re));
-                vp.1 += signed(s, i128::from(y.im));
+    /// The taps from the burst's symbol samples `y`, `s` the symbols the equations were made from: the adjugate
+    /// applied to Σ s·y.
+    fn taps(&self, s: &Symbols, y: &[Cplx; BITS]) -> Taps {
+        // at most 148 · 2^22 a sum
+        let v: [(i64, i64); TAPS] = core::array::from_fn(|q| {
+            let (mut re, mut im) = (0i32, 0i32);
+            for (y, s) in y[self.rows.clone()].iter().zip(&s[self.rows.start + 2 * D - q..]) {
+                re += s * y.re;
+                im += s * y.im;
             }
+            (i64::from(re), i64::from(im))
+        });
+        self.adj.map(|row| {
+            row.iter()
+                .zip(&v)
+                .fold((0, 0), |t, (a, v)| (t.0 + a * v.0, t.1 + a * v.1))
+        })
+    }
+
+    /// What each observation counts for in the centre tap's numerator: the tap is Σ_k w_k·y_k over the rows, w_k the
+    /// adjugate's middle row applied to the row's five symbols (at most 5 · 64^4 on a training span's rows).
+    fn centre(&self, s: &Symbols) -> [i32; BITS] {
+        let mut w = [0i32; BITS];
+        for (w, k) in w.iter_mut().zip(self.rows.clone()) {
+            let sum: i64 = (0..TAPS).map(|q| self.adj[D][q] * i64::from(s[k + 2 * D - q])).sum();
+            *w = sum as i32;
         }
-        v
-    }
-
-    /// Tap `p`'s numerator from the correlations `v`.
-    fn tap(&self, v: &[(i128, i128); TAPS], p: usize) -> (i128, i128) {
-        let (mut re, mut im) = (0i128, 0i128);
-        for (q, vq) in v.iter().enumerate() {
-            re += mul(self.adj[p][q], vq.0);
-            im += mul(self.adj[p][q], vq.1);
-        }
-        (re, im)
-    }
-
-    fn taps(&self, n0: isize) -> Taps {
-        let v = self.correlations(n0);
-        (core::array::from_fn(|p| self.tap(&v, p)), self.det)
-    }
-
-    /// The centre tap's numerator alone: the timing search's measure ([`receive`]).
-    fn centre(&self, n0: isize) -> (i128, i128) {
-        self.tap(&self.correlations(n0), D)
+        w
     }
 }
 
-/// The Viterbi MLSE over bits 0..`len` with the channel `taps`, bit 0's instant at sample `n0`; `forced(j)` is the
-/// symbol of a bit known in advance. Returns the bits (1 where the symbol is −1).
-fn equalise(
+/// The samples the timing search filters once ([`boxes`]): enough for every training span at four samples a symbol,
+/// eight symbols either side. A longer search filters each symbol as it reads it.
+const SPAN: usize = 320;
+
+/// The timing search: of the offsets `from..=to`, bit 0's instant whose centre tap holds the most energy, the first of
+/// equals; `None` for none. `w` is [`Normal::centre`]'s for the observations `rows`.
+fn search_timing(
     iq: &[Iq],
     osr: usize,
-    n0: isize,
-    taps: &Taps,
-    len: usize,
-    forced: &dyn Fn(isize) -> Option<i128>,
-) -> [u8; BITS] {
-    let (h, det) = taps;
-    let sc = metric_scale(h);
-    // state bit i is 1 when s(j − 1 − i) = −1; the states before the first step and after the last are all known
-    let known_state = |j: isize| {
-        (0..TAPS - 1).fold(0usize, |st, i| {
-            if forced(j - 1 - i as isize) == Some(-1) {
-                st | (1 << i)
+    offsets: core::ops::RangeInclusive<isize>,
+    rows: Range<usize>,
+    w: &[i32; BITS],
+) -> Option<isize> {
+    let at = offsets.start() + (rows.start * osr) as isize;
+    let span = offsets.clone().count() + rows.len().saturating_sub(1) * osr;
+    let mut table = [Cplx::default(); SPAN];
+    let once = span <= SPAN;
+    if once {
+        boxes(iq, osr, at, &mut table[..span]);
+    }
+    let mut best: Option<(isize, u128)> = None;
+    for (i, n0) in offsets.enumerate() {
+        let (mut re, mut im) = (0i64, 0i64);
+        for (r, (k, &w)) in rows.clone().zip(w).enumerate() {
+            let y = if once {
+                derotated(table[i + r * osr], k as isize)
             } else {
-                st
-            }
-        })
-    };
-    let first = D as isize;
-    let last = (len - 1 + D) as isize;
-    const INF: i128 = i128::MAX / 4;
-    let mut metric = [INF; STATES];
-    metric[known_state(first)] = 0;
-    let mut decisions = [0u32; BITS + TAPS];
+                symbol(iq, osr, n0, k as isize)
+            };
+            re += i64::from(w) * i64::from(y.re);
+            im += i64::from(w) * i64::from(y.im);
+        }
+        let e = sq(re) + sq(im);
+        if best.is_none_or(|b| e > b.1) {
+            best = Some((n0, e));
+        }
+    }
+    best.map(|b| b.0)
+}
+
+/// The Viterbi MLSE over the bits of a burst `len` bits long from its symbol samples `y`, with the channel's taps `h`
+/// over `det`; `forced` holds the symbol of a bit known in advance, 0 for any other. Returns the bits (1 where the
+/// symbol is −1).
+fn equalise(y: &[Cplx; BITS], h: &Taps, det: i64, len: usize, forced: &Symbols) -> [u8; BITS] {
+    let sc = metric_scale(h);
+    // state bit i is 1 when s(j − 1 − i) = −1; the states before the first step (j = D) and after the last
+    // (j = len − 1 + D) are all known
+    let known_state = |j: usize| (0..TAPS - 1).fold(0usize, |st, i| st | usize::from(forced[j + D - 1 - i] == -1) << i);
+    // a state no sequence reaches: above every sum of squares (148 of at most 2^118), and with one added still in range
+    const NONE: u128 = 1 << 126;
+    let mut metric = [NONE; STATES];
+    metric[known_state(D)] = 0;
+    let mut decisions = [0u16; BITS];
     // the channel's output for each transition: the newest symbol and the predecessor's four ([`outputs`]' bits)
     let out = outputs(h);
-    for j in first..=last {
-        let y = symbol(iq, osr, n0, j - D as isize);
-        let (yr, yi) = (mul(i128::from(y.re), *det), mul(i128::from(y.im), *det));
-        let mut next = [INF; STATES];
-        let mut dec = 0u32;
-        let fj = forced(j);
-        for (ns, nx) in next.iter_mut().enumerate() {
-            let new = if ns & 1 == 1 { -1 } else { 1 };
-            if fj.is_some_and(|f| f != new) {
-                continue;
-            }
-            // predecessors differ in their oldest symbol, s(j − TAPS + 1)
-            for oldest in 0..2usize {
-                let ps = (ns >> 1) | (oldest << (TAPS - 2));
-                if metric[ps] == INF {
-                    continue;
-                }
-                let o = out[(ns & 1) | (ps << 1)];
-                let (er, ei) = (yr - o.0, yi - o.1);
-                let cost = metric[ps] + (sq(er >> sc) + sq(ei >> sc));
-                if cost < *nx {
-                    *nx = cost;
-                    if oldest == 1 {
-                        dec |= 1 << ns;
-                    } else {
-                        dec &= !(1 << ns);
-                    }
-                }
+    for (k, (y, dec)) in y[..len].iter().zip(&mut decisions).enumerate() {
+        let (yr, yi) = (i64::from(y.re) * det, i64::from(y.im) * det);
+        let cost = |i: usize| sq((yr - out[i].0) >> sc) + sq((yi - out[i].1) >> sc);
+        let mut next = [NONE; STATES];
+        // the states whose newest symbol is the known one, or all
+        let (from, by) = match forced[k + 2 * D] {
+            0 => (0, 1),
+            1 => (0, 2),
+            _ => (1, 2),
+        };
+        for ns in (from..STATES).step_by(by) {
+            // the two predecessors differ in their oldest symbol, s(j − TAPS + 1); of equals the one with +1
+            let plus = metric[ns >> 1] + cost(ns);
+            let minus = metric[(ns >> 1) | (STATES / 2)] + cost(ns | STATES);
+            if minus < plus {
+                next[ns] = minus;
+                *dec |= 1 << ns;
+            } else {
+                next[ns] = plus;
             }
         }
         metric = next;
-        decisions[(j - first) as usize] = dec;
     }
     let mut bits = [0u8; BITS];
-    for (j, b) in bits.iter_mut().enumerate().take(first as usize) {
-        *b = u8::from(forced(j as isize) == Some(-1));
+    for (b, f) in bits.iter_mut().zip(&forced[D..]).take(D) {
+        *b = u8::from(*f == -1);
     }
-    let mut state = known_state(last + 1);
-    for j in (first..=last).rev() {
-        if j < len as isize {
-            bits[j as usize] = (state & 1) as u8;
+    let mut state = known_state(len + D);
+    for (k, dec) in decisions[..len].iter().enumerate().rev() {
+        if k + D < len {
+            bits[k + D] = (state & 1) as u8;
         }
-        let oldest = ((decisions[(j - first) as usize] >> state) & 1) as usize;
-        state = (state >> 1) | (oldest << (TAPS - 2));
+        let oldest = usize::from(dec >> state & 1);
+        state = state >> 1 | oldest << (TAPS - 2);
     }
     bits
 }
@@ -390,79 +382,71 @@ pub fn receive(iq: &[Iq], fmt: &IqFormat, start: i32, kind: Kind, search: i32) -
     let osr = usize::from(fmt.osr);
     let step = fmt.step();
     let len = kind.len();
-    let template = kind.template();
-    // a symbol known in advance: the template's, and the modulator's dummy 1s outside the burst
-    let known = |j: isize| symbol_of(&template, len, j);
-    let forced =
-        |j: isize| -> Option<i128> { (j < 0 || j >= len as isize || kind.is_known(j as usize)).then(|| known(j)) };
+    // the symbols known in advance: the template's, and the modulator's dummy 1s outside the burst
+    let known = symbols_of(&kind.template(), len);
+    let mut forced = known;
+    for (j, f) in forced[D..D + len].iter_mut().enumerate() {
+        if !kind.is_known(j) {
+            *f = 0;
+        }
+    }
 
     // 2. timing and the first estimate, on the training span: the observations whose symbols all lie in it
-    let training = Estimator::new(iq, osr, (ta + D) as isize..(tb - D) as isize, known);
+    let training = Normal::new(&known, ta + D..tb - D);
     if training.det == 0 {
         return None;
     }
     let nominal = (HALF_SYMBOL - start).div_euclid(step) as isize;
     let reach = search as isize * osr as isize;
-    let mut best = (nominal, i128::MIN);
-    for n0 in nominal - reach..=nominal + reach {
-        let c = training.centre(n0);
-        let e = sq(c.0) + sq(c.1);
-        if e > best.1 {
-            best = (n0, e);
-        }
+    let w = training.centre(&known);
+    let n0 = search_timing(iq, osr, nominal - reach..=nominal + reach, training.rows.clone(), &w).unwrap_or(nominal);
+    // the burst's symbol samples there, for every step that follows
+    let mut y = [Cplx::default(); BITS];
+    for (k, y) in y[..len].iter_mut().enumerate() {
+        *y = symbol(iq, osr, n0, k as isize);
     }
-    let n0 = best.0;
-    let first = equalise(iq, osr, n0, &training.taps(n0), len, &forced);
+    let h = training.taps(&known, &y);
+    let first = equalise(&y, &h, training.det, len, &forced);
 
     // 4. decision-directed: every observation of the burst, its symbols the decisions and the dummy 1s around them
-    let decided = |j: isize| symbol_of(&first, len, j);
-    let whole = Estimator::new(iq, osr, 0..len as isize, decided);
-    let taps = if whole.det == 0 {
-        training.taps(n0)
+    let decided = symbols_of(&first, len);
+    let whole = Normal::new(&decided, 0..len);
+    let (h, det) = if whole.det == 0 {
+        (h, training.det)
     } else {
-        whole.taps(n0)
+        (whole.taps(&decided, &y), whole.det)
     };
-    let bits = equalise(iq, osr, n0, &taps, len, &forced);
+    let bits = equalise(&y, &h, det, len, &forced);
 
-    let snr_cdb = fit(iq, osr, n0, &taps, len, &bits);
-    let (h, det) = taps;
-    let scale = |v: i128| (v >> 16).clamp(i128::from(i32::MIN), i128::from(i32::MAX)) as i32;
+    let snr_cdb = fit(&y, &h, det, len, &bits);
+    let scale = |v: i64| (v >> 16).clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32;
     Some(Received {
         bits,
         timing: start + n0 as i32 * step - HALF_SYMBOL,
-        taps: core::array::from_fn(|p| Cplx::new(scale(h[p].0), scale(h[p].1))),
-        det: (det >> 16).clamp(i128::from(i64::MIN), i128::from(i64::MAX)) as i64,
+        taps: h.map(|(re, im)| Cplx::new(scale(re), scale(im))),
+        det: det >> 16,
         snr_cdb,
     })
 }
 
-/// The fit of the decided `bits` to the channel `taps`: 10·log10 of len·Σ|h|² over Σ|y·det − Σ h·s|², in
-/// hundredths of a decibel, at most 9999 (the logarithm by [`fixed::ln`]).
-fn fit(iq: &[Iq], osr: usize, n0: isize, taps: &Taps, len: usize, bits: &[u8; BITS]) -> i32 {
-    let (h, det) = taps;
+/// The fit of the decided `bits` to the channel's taps `h` over `det`: 10·log10 of len·Σ|h|² over Σ|y·det − Σ h·s|²,
+/// in hundredths of a decibel, at most 9999 (the logarithm by [`fixed::ln`]).
+fn fit(y: &[Cplx; BITS], h: &Taps, det: i64, len: usize, bits: &[u8; BITS]) -> i32 {
     let sc = metric_scale(h);
-    let s = |j: isize| symbol_of(bits, len, j);
+    let s = symbols_of(bits, len);
     let out = outputs(h);
-    let mut err = 0i128;
-    for k in 0..len as isize {
-        let y = symbol(iq, osr, n0, k);
-        let (yr, yi) = (mul(i128::from(y.re), *det), mul(i128::from(y.im), *det));
-        let i = (0..TAPS).fold(0usize, |i, m| {
-            if s(k + D as isize - m as isize) < 0 {
-                i | (1 << m)
-            } else {
-                i
-            }
-        });
-        let (er, ei) = (yr - out[i].0, yi - out[i].1);
+    let mut err = 0u128;
+    for (y, s) in y[..len].iter().zip(s.windows(TAPS)) {
+        let i = (0..TAPS).fold(0usize, |i, m| i | usize::from(s[2 * D - m] < 0) << m);
+        let (er, ei) = (i64::from(y.re) * det - out[i].0, i64::from(y.im) * det - out[i].1);
         err += sq(er >> sc) + sq(ei >> sc);
     }
-    let energy: i128 = h.iter().map(|&(re, im)| sq(re >> sc) + sq(im >> sc)).sum::<i128>() * len as i128;
     if err == 0 {
         return 9999;
     }
+    let energy = h.iter().map(|&(re, im)| sq(re >> sc) + sq(im >> sc)).sum::<u128>() * len as u128;
     // log10(energy/err) = ln(energy/err)/ln 10, the ratio in Q32
-    let ratio = ((energy << 32) / err).clamp(1, i128::from(u64::MAX)) as u64;
+    let ratio = (((energy << 32) as i128) / err as i128).clamp(1, i128::from(u64::MAX)) as u64;
     let db100 = i128::from(fixed::ln(ratio, 32)) * 1000 / (fixed::LN10_Q60 >> 28);
     db100.clamp(-9999, 9999) as i32
 }
