@@ -189,6 +189,46 @@ fn a_phone_without_infrared_refuses_its_port_before_any_link_listens() {
     assert!(!out.text().contains("listening"), "{}", out.text());
 }
 
+/// `--sounds` and a folder with no sounds in it: refused by its name before anything runs (the run it would give is not
+/// the one asked for: a call's far end is silent, and every state after it another). `none` is the way to ask for that.
+#[test]
+fn a_sounds_folder_without_sounds_is_refused_before_anything_runs() {
+    let scratch = TempDir::new("cli-no-sounds").expect("a scratch directory");
+    let d = scratch.path();
+    let mut img = vec![0xFFu8; 744];
+    img[0x100..0x104].copy_from_slice(&0xEA00_003Eu32.to_be_bytes());
+    std::fs::write(d.join("syn.bin"), img).expect("an image");
+    std::fs::create_dir(d.join("empty")).expect("a folder");
+    let image = p(d, "syn.bin");
+    let run = |sounds: &str| {
+        ngfxe(&[
+            "run",
+            &image,
+            "--board",
+            "rh20-0901",
+            "--sounds",
+            sounds,
+            "--steps",
+            "1K",
+            "--quiet",
+        ])
+    };
+    for folder in [p(d, "nosuch"), p(d, "empty")] {
+        let (code, out, err) = run(&folder);
+        assert_eq!(code, exit::USAGE, "{folder}: {}", err.text());
+        assert_eq!(
+            err.text().trim_end(),
+            format!(
+                "ngfxe run: --sounds {folder}: no sounds.yaml in that folder. Name the folder of the built-in sounds, \
+                 or run without them: --sounds none"
+            )
+        );
+        assert_eq!(out.text(), "", "{folder}: nothing ran");
+    }
+    let (code, _, err) = run("none");
+    assert_eq!(code, exit::OK, "{}", err.text());
+}
+
 /// `ngfxe factory` and a build without a product file, without firmware: the image is named `<build>-bare` wherever a
 /// build is taken, `--no-product-file` asks for it and needs only the installer, a file that is no installer is refused
 /// as such, and the images published are the reference ones.

@@ -22,6 +22,7 @@ use ngfxe_emu_proto::payload::{NetAnswer, NetRequest, RelayAsk};
 use ngfxe_emu_session::Session;
 use ngfxe_host::clock::{HostTime, Native as NativeTime};
 use ngfxe_host::console::{Console, To};
+use ngfxe_host::sounds::{MANIFEST, Sounds};
 use ngfxe_host_fetch::relay::Relay;
 use ngfxe_hostlink::frontend::{self, guest_of};
 use ngfxe_hostlink::poc::PocLink;
@@ -30,6 +31,11 @@ use super::Out;
 use super::front::Front;
 use super::out::{Printer, drain};
 use crate::exit;
+
+/// What a run without the built-in sounds says, where `--sounds` was left out and no folder was found.
+pub(super) const NO_SOUNDS: &str = "no built-in sounds beside the program: a call's far end, the radio and the \
+     microphone are silent, and the run is not the one another computer gives. Name their folder: --sounds DIR \
+     (--sounds none for silence)";
 
 /// The run's ports.
 pub(super) struct Ports {
@@ -58,7 +64,7 @@ struct Internet {
 /// The built-in sounds the machine asks for.
 pub(super) struct BuiltinSounds {
     /// The folder (`--sounds`).
-    pub(super) folder: Option<ngfxe_host::sounds::Sounds>,
+    pub(super) folder: Option<Sounds>,
     /// The machine's wants waiting for the next stop.
     wants: Vec<[u8; 32]>,
     /// The sounds already reported missing (each once).
@@ -67,17 +73,20 @@ pub(super) struct BuiltinSounds {
 
 impl Ports {
     /// The ports before the session opens, from `ngfxe run`'s flags `front`: only the built-in sounds' folder.
-    pub(super) fn new(front: &Front) -> Ports {
-        Ports {
+    ///
+    /// # Errors
+    /// The folder `--sounds` names holds no sounds, in words.
+    pub(super) fn new(front: &Front) -> Result<Ports, String> {
+        Ok(Ports {
             internet: None,
             relay: None,
             poc: None,
             sounds: BuiltinSounds {
-                folder: sounds_folder(front),
+                folder: sounds_folder(front)?,
                 wants: Vec::new(),
                 said: Vec::new(),
             },
-        }
+        })
     }
 
     /// Opens the ports the options name: the internet through this computer and the relay (none in a replay, whose
@@ -161,12 +170,22 @@ impl BuiltinSounds {
 }
 
 /// The built-in sounds' folder: `--sounds DIR`, none with `--sounds none`, else the one beside the program or the
-/// repository's (`ngfxe_host::sounds::Sounds::find`).
-fn sounds_folder(front: &Front) -> Option<ngfxe_host::sounds::Sounds> {
+/// repository's (`ngfxe_host::sounds::Sounds::find`; `None` where neither holds one: `NO_SOUNDS` is said).
+///
+/// # Errors
+/// The folder named holds no sounds: a run without them is another run (a call's far end is silent), so it is not
+/// started in their place.
+fn sounds_folder(front: &Front) -> Result<Option<Sounds>, String> {
     match front.sounds.as_deref() {
-        Some("none") => None,
-        Some(dir) => ngfxe_host::sounds::Sounds::find(Some(std::path::Path::new(dir))),
-        None => ngfxe_host::sounds::Sounds::find(None),
+        Some("none") => Ok(None),
+        Some(dir) => match Sounds::find(Some(std::path::Path::new(dir))) {
+            Some(s) => Ok(Some(s)),
+            None => Err(format!(
+                "--sounds {dir}: no {MANIFEST} in that folder. Name the folder of the built-in sounds, or run without \
+                 them: --sounds none"
+            )),
+        },
+        None => Ok(Sounds::find(None)),
     }
 }
 

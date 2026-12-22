@@ -148,8 +148,9 @@ pub(crate) struct Front {
     /// the other listens). Guest time follows the wall clock while joined. Needs --net poc=on; not with --replay
     #[arg(long, value_name = "PORT|HOST:PORT", help_heading = "ngfxe")]
     pub(super) poc_link: Option<String>,
-    /// Folder of the built-in sounds (FM stations, a call's far end, the default microphone), or `none` for silence.
-    /// Default: sounds/ beside the program, else the repository's modules/ngfxe-assets/sounds/
+    /// Folder of the built-in sounds (FM stations, a call's far end, the default microphone), or `none` for silence; a
+    /// folder without them is refused. Default: sounds/ beside the program, else the repository's
+    /// modules/ngfxe-assets/sounds/
     #[arg(long, value_name = "DIR|none", help_heading = "ngfxe")]
     pub(super) sounds: Option<String>,
     /// Where LLE mode's machine and compiler threads run: apart (machine on its own cores, compilers on the rest) or

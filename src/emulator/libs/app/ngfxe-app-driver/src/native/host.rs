@@ -7,7 +7,7 @@
 //! the worker's content layer does), its queue reported to the page when it changes.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::Ordering::Relaxed;
 use std::time::{Duration, Instant};
@@ -19,6 +19,7 @@ use ngfxe_app_model::content::Via;
 use ngfxe_app_model::content::module::PcModule;
 use ngfxe_app_proto::protocol::Event;
 use ngfxe_app_proto::protocol::envelope::event_json;
+use ngfxe_host::sounds::{BESIDE, MANIFEST, Sounds};
 use ngfxe_hostlink::TcpEndpoint;
 
 use super::core_thread::{HostDevices, files_asked_of};
@@ -109,8 +110,7 @@ pub(super) struct Services {
     /// The internet through this computer: the fetcher's port, opened at the first request of each run of a phone, whose
     /// answers alone come out of it.
     internet: Option<ngfxe_host_fetch::Port>,
-    /// The built-in sounds: the folder beside the program (or the repository's), and answers waiting for the next
-    /// slice.
+    /// The built-in sounds: their folder ([`sounds_folder`]), and answers waiting for the next slice.
     sounds: SoundsHere,
     /// The relay: this computer's sockets, opened at the first ask of each run of a phone and closed with it.
     relay: Option<ngfxe_host_fetch::relay::Relay>,
@@ -118,7 +118,7 @@ pub(super) struct Services {
 
 impl Services {
     /// The services of a core whose clock starts now: no sound, no live source, no PC, no internet or relay yet.
-    pub(super) fn new(outlet: Arc<dyn Outlet>, keeper: Keeper) -> Services {
+    pub(super) fn new(outlet: Arc<dyn Outlet>, keeper: Keeper, sounds: Sounds) -> Services {
         Services {
             t0: Instant::now(),
             outlet,
@@ -133,7 +133,10 @@ impl Services {
             send_by: None,
             opening: false,
             internet: None,
-            sounds: SoundsHere::find(),
+            sounds: SoundsHere {
+                folder: sounds,
+                ready: Vec::new(),
+            },
             relay: None,
         }
     }
@@ -171,22 +174,27 @@ impl Services {
     }
 }
 
-/// The built-in sounds on this computer (`ngfxe_host::sounds`): the folder beside the program, or the repository's, and
-/// the answers made, waiting for the next slice (natively at once: the files are here).
-#[derive(Debug, Default)]
+/// The built-in sounds on this computer (`ngfxe_host::sounds`): their folder, and the answers made, waiting for the
+/// next slice (natively at once: the files are here).
+#[derive(Debug)]
 struct SoundsHere {
-    folder: Option<ngfxe_host::sounds::Sounds>,
+    folder: Sounds,
     ready: Vec<ngfxe_emu_proto::payload::SoundAnswer>,
 }
 
-impl SoundsHere {
-    /// The folder found (`ngfxe_host::sounds::Sounds::find`), none answered yet.
-    fn find() -> SoundsHere {
-        SoundsHere {
-            folder: ngfxe_host::sounds::Sounds::find(None),
-            ready: Vec::new(),
-        }
-    }
+/// The built-in sounds' folder of a core starting (`Sounds::find`): `given` ([`super::Options::sounds`]), else the one
+/// beside the program or the repository's.
+///
+/// # Errors
+/// There is none, in a person's words (the page shows them).
+pub(super) fn sounds_folder(given: Option<&Path>) -> Result<Sounds, String> {
+    Sounds::find(given).ok_or_else(|| {
+        let missing = match given {
+            Some(dir) => format!("{} holds no {MANIFEST}", dir.display()),
+            None => format!("there is no {BESIDE} folder beside the program"),
+        };
+        format!("The built-in sounds are missing: {missing}. Get ngfxe again, with its {BESIDE} folder.")
+    })
 }
 
 impl Host for Services {
@@ -391,16 +399,11 @@ impl Host for Services {
     }
 
     fn sounds_given(&self) -> bool {
-        self.sounds.folder.is_some()
+        true
     }
 
     fn sound(&mut self, sha256: [u8; 32]) -> Result<(), String> {
-        let folder = self
-            .sounds
-            .folder
-            .as_mut()
-            .ok_or_else(|| String::from("no sounds folder beside the program"))?;
-        let data = folder.answer(&sha256)?;
+        let data = self.sounds.folder.answer(&sha256)?;
         self.sounds
             .ready
             .push(ngfxe_hostlink::frontend::inputs::sound_answer(sha256, data));
@@ -471,7 +474,7 @@ mod tests {
     fn a_sound_kept_whole_reaches_the_page_and_a_screenshot_or_snapshot_does_not() {
         let page = Arc::new(Page::default());
         let keeper = Keeper::start(page.clone(), || {}).unwrap();
-        let mut s = Services::new(page.clone(), keeper);
+        let mut s = Services::new(page.clone(), keeper, sounds_folder(None).unwrap());
         // the page's Captured sounds are fed by downloads alone: the take goes, with its bytes; the others are named by
         // their notices, their files in the phone's folder
         s.download("screen-20261209-120000.png", vec![9; 8]);
@@ -507,7 +510,7 @@ mod tests {
     fn what_one_run_of_a_phone_asked_for_is_not_answered_to_the_next() {
         let page = Arc::new(Page::default());
         let keeper = Keeper::start(page.clone(), || {}).unwrap();
-        let mut s = Services::new(page, keeper);
+        let mut s = Services::new(page, keeper, sounds_folder(None).unwrap());
         let answers = |s: &mut Services| {
             let (mut pages, mut links) = (Vec::new(), Vec::new());
             s.internet_answers(&mut pages);

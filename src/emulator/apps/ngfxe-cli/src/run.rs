@@ -300,8 +300,8 @@ pub(crate) fn main(args: Vec<OsString>, con: &mut Console) -> u8 {
 }
 
 /// The run's outputs as the session starts (its own frame, to keep `session`'s under the stack bound).
-fn new_out(o: &SessionOptions, front: &Front, quiet: bool) -> Box<Out> {
-    Box::new(Out {
+fn new_out(o: &SessionOptions, front: &Front, quiet: bool) -> Result<Box<Out>, String> {
+    Ok(Box::new(Out {
         print: Printer {
             json: front.json,
             quiet,
@@ -311,9 +311,9 @@ fn new_out(o: &SessionOptions, front: &Front, quiet: bool) -> Box<Out> {
         lines: Vec::new(),
         install: None,
         air: None,
-        ports: Ports::new(front),
+        ports: Ports::new(front)?,
         world: World::default(),
-    })
+    }))
 }
 
 /// The SIM card's file `at` beside the die `--nor-out` wrote, made the card the phone was left with (`card`), or none
@@ -402,7 +402,17 @@ fn session(con: &mut Console, mut o: SessionOptions, front: &Front, log: Option<
         return code;
     }
     let quiet = o.outputs.quiet;
-    let mut out = new_out(&o, front, quiet);
+    let mut out = match new_out(&o, front, quiet) {
+        Ok(out) => out,
+        Err(why) => {
+            con.line(To::Err, &format!("ngfxe run: {why}"));
+            return exit::USAGE;
+        }
+    };
+    if out.ports.sounds.folder.is_none() && front.sounds.is_none() && log.is_none() && !quiet {
+        out.print
+            .say(con, Stream::Stderr, &format!("ngfxe run: {}", ports::NO_SOUNDS));
+    }
     // the built-in sounds come from this computer's folder; a replay takes them from its log's records, from the same
     // folder (its header names the set)
     ins.sounds = out.ports.sounds.folder.is_some()

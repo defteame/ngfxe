@@ -135,6 +135,9 @@ pub struct Options {
     /// How the files helper is started ([`files_helper::serve`]): the desktop app's own program in a mode of its own. None:
     /// no phone's files are read.
     pub files: Option<files_helper::Program>,
+    /// The built-in sounds' folder, for a host whose program does not lie beside it (a library loaded by a program of
+    /// the system's). None: the folder beside the program, else the repository's.
+    pub sounds: Option<PathBuf>,
 }
 
 impl Options {
@@ -151,6 +154,7 @@ impl Options {
             images: ngfxe_app_shell::native::premade::Defaults::default(),
             page_file: None,
             files: None,
+            sounds: None,
         }
     }
 }
@@ -162,6 +166,7 @@ impl core::fmt::Debug for Options {
             .field("sound", &self.sound)
             .field("keymap", &self.keymap)
             .field("image", &self.image)
+            .field("sounds", &self.sounds)
             .finish_non_exhaustive()
     }
 }
@@ -189,8 +194,10 @@ impl NativeCore {
     /// Starts a core on its thread, speaking to `outlet`.
     ///
     /// # Errors
-    /// The host would not start a thread.
+    /// The built-in sounds' folder is missing ([`Options::sounds`]): a phone without them runs otherwise than it does
+    /// everywhere else, and says nothing of it. Or the host would not start a thread.
     pub fn start(options: Options, outlet: Arc<dyn Outlet>) -> Result<NativeCore, String> {
+        let sounds = host::sounds_folder(options.sounds.as_deref())?;
         let (tx, rx) = mpsc::channel();
         let me = tx.clone();
         let running = Arc::new(AtomicBool::new(false));
@@ -204,7 +211,8 @@ impl NativeCore {
                 // a machine panic is reported to the page, as the web core reports one before its module traps: the
                 // page shows it and may start a new core (a build that unwinds: `profile.desktop`)
                 let out = Arc::clone(&outlet);
-                let run = std::panic::AssertUnwindSafe(|| core_thread::run(options, outlet, &rx, me, &open, &holds));
+                let run =
+                    std::panic::AssertUnwindSafe(|| core_thread::run(options, sounds, outlet, &rx, me, &open, &holds));
                 let ended = std::panic::catch_unwind(run);
                 // whatever ended the thread, no phone runs on it any more
                 open.store(false, Ordering::Relaxed);

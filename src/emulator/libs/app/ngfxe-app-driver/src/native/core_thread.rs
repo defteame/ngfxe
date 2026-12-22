@@ -224,6 +224,7 @@ const PROBE: &str = "a probe is the browser's core's (its test drivers' measurem
 /// The core thread's body.
 pub(super) fn run(
     options: Options,
+    sounds: ngfxe_host::sounds::Sounds,
     outlet: Arc<dyn Outlet>,
     rx: &Receiver<In>,
     me: Sender<In>,
@@ -275,7 +276,7 @@ pub(super) fn run(
         drop_on_card: false,
         keymap_path,
         image: options.image.clone(),
-        services: Services::new(outlet, keeper),
+        services: Services::new(outlet, keeper, sounds),
         me,
         roots: options.roots,
         windows: cfg!(windows),
