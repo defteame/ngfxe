@@ -40,7 +40,7 @@ use ngfxe_app_proto::premade::{
 };
 use ngfxe_images::listing::Reads;
 use ngfxe_images::manifest::{Image, Manifest};
-use ngfxe_images::net::{Client, NetError};
+use ngfxe_images::net::{Client, NetError, Trust};
 /// A download as it stands ([`Premade::transfers`]).
 pub use ngfxe_images::offer::Transfer;
 use ngfxe_images::offer::{self, Action, Local};
@@ -464,6 +464,8 @@ pub struct Premade {
     registries: Arc<Mutex<Registries>>,
     /// The host's defaults.
     defaults: Defaults,
+    /// Whose certificates a registry's server is trusted by.
+    trust: Trust,
     /// The local images folder: the data folder's `images/`.
     local: PathBuf,
     cache: Option<PathBuf>,
@@ -491,6 +493,7 @@ impl Premade {
             env,
             registries: Arc::new(Mutex::new(Registries::load(&roots.config))),
             defaults: Defaults::default(),
+            trust: Trust::System,
             local: roots.data.join(LOCAL_DIR),
             cache: roots.caches.first().cloned(),
             shared: Arc::new(Mutex::new(Shared::default())),
@@ -508,6 +511,11 @@ impl Premade {
     /// The host's defaults, given after the start (the desktop app's build's).
     pub fn set_defaults(&mut self, defaults: Defaults) {
         self.defaults = defaults;
+    }
+
+    /// Whose certificates the registries' servers are trusted by, where the system's own store does not read.
+    pub fn set_trust(&mut self, trust: Trust) {
+        self.trust = trust;
     }
 
     /// Whether an address is ngfxe's own registry's: its public index, or the build's.
@@ -721,7 +729,7 @@ impl Premade {
                 return;
             }
         };
-        let client = Client::new();
+        let client = Client::trusting(&self.trust);
         let prev = lock(&self.shared)
             .slots
             .iter()
@@ -984,7 +992,7 @@ impl Premade {
         }
         let offers: Vec<(String, Client, Source, Image)> = offers
             .into_iter()
-            .map(|(a, source, theirs)| (a.url.clone(), Client::new(), source, theirs))
+            .map(|(a, source, theirs)| (a.url.clone(), Client::trusting(&self.trust), source, theirs))
             .collect();
         let cancel = Arc::new(AtomicBool::new(false));
         {

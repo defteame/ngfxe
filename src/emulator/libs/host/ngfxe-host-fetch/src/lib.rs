@@ -36,6 +36,8 @@ pub mod plan;
 #[cfg(not(target_arch = "wasm32"))]
 pub use fetcher::Fetcher;
 #[cfg(not(target_arch = "wasm32"))]
+pub use ngfxe_http::Trust;
+#[cfg(not(target_arch = "wasm32"))]
 pub mod relay;
 
 /// The address the canned internet gives the relay for every name it holds (and every `*.relay.test`): public, so the
@@ -419,11 +421,11 @@ impl Port {
         }
     }
 
-    /// The network: a [`Fetcher`] with [`LIMITS`] on four threads \[S\]. Native only.
+    /// The network, HTTPS trusted by `trust`: a [`Fetcher`] with [`LIMITS`] on four threads \[S\]. Native only.
     #[cfg(not(target_arch = "wasm32"))]
     #[must_use]
-    pub fn network() -> Port {
-        Port::new(Arc::new(Fetcher::new(LIMITS)), 4)
+    pub fn network(trust: &Trust) -> Port {
+        Port::new(Arc::new(Fetcher::trusting(LIMITS, trust)), 4)
     }
 
     /// Asks `r`.

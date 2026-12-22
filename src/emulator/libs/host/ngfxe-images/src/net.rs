@@ -21,6 +21,8 @@ use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+pub use ngfxe_http::Trust;
+
 const CONNECT: Duration = Duration::from_secs(15);
 const HEAD: Duration = Duration::from_secs(30);
 const BODY: Duration = Duration::from_secs(15 * 60);
@@ -105,6 +107,7 @@ impl NetError {
 pub struct Client {
     remote: ureq::Agent,
     loopback: ureq::Agent,
+    known: ngfxe_http::Known,
 }
 
 impl Default for Client {
@@ -159,8 +162,8 @@ fn range_start(v: &str) -> Option<u64> {
     r.split('-').next()?.trim().parse().ok()
 }
 
-fn transport(url: &str, e: &ureq::Error) -> NetError {
-    let (url, why) = (url.to_owned(), e.to_string());
+fn transport(url: &str, e: &ureq::Error, known: &ngfxe_http::Known) -> NetError {
+    let (url, why) = (url.to_owned(), known.said(e));
     match e {
         ureq::Error::HostNotFound => NetError::Unreachable { url, why },
         ureq::Error::Io(io) if io.kind() == std::io::ErrorKind::ConnectionRefused => NetError::Unreachable { url, why },
@@ -172,10 +175,17 @@ impl Client {
     /// A client, with the platform's roots read once.
     #[must_use]
     pub fn new() -> Client {
-        let roots = ngfxe_http::platform_roots();
+        Client::trusting(&Trust::System)
+    }
+
+    /// The same, trusting `trust`'s roots.
+    #[must_use]
+    pub fn trusting(trust: &Trust) -> Client {
+        let known = trust.known();
         Client {
-            remote: agent(&roots, true),
-            loopback: agent(&roots, false),
+            remote: agent(&known.roots, true),
+            loopback: agent(&known.roots, false),
+            known,
         }
     }
 
@@ -197,7 +207,7 @@ impl Client {
     }
 
     fn get_once(&self, url: &str, max: u64) -> Result<Vec<u8>, NetError> {
-        let resp = self.request(url).call().map_err(|e| transport(url, &e))?;
+        let resp = self.request(url).call().map_err(|e| transport(url, &e, &self.known))?;
         let status = resp.status().as_u16();
         if status != 200 {
             return Err(NetError::Status {
@@ -211,7 +221,7 @@ impl Client {
                 url: url.to_owned(),
                 limit: max,
             }),
-            Err(e) => Err(transport(url, &e)),
+            Err(e) => Err(transport(url, &e, &self.known)),
         }
     }
 
@@ -261,7 +271,7 @@ impl Client {
         if have > 0 {
             req = req.header("Range", format!("bytes={have}-"));
         }
-        let resp = req.call().map_err(|e| transport(url, &e))?;
+        let resp = req.call().map_err(|e| transport(url, &e, &self.known))?;
         let status = resp.status().as_u16();
         let start = match status {
             206 if have > 0 => {

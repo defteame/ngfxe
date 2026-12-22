@@ -117,6 +117,8 @@ pub(super) struct Services {
     /// The internet through this computer: the fetcher's port, opened at the first request of each run of a phone, whose
     /// answers alone come out of it.
     internet: Option<ngfxe_host_fetch::Port>,
+    /// Whose certificates it trusts HTTPS by ([`super::Options::trust`]).
+    pub(super) trust: ngfxe_host_fetch::Trust,
     /// The built-in sounds: their folder ([`sounds_folder`]), and answers waiting for the next slice.
     sounds: SoundsHere,
     /// The relay: this computer's sockets, opened at the first ask of each run of a phone and closed with it.
@@ -142,6 +144,7 @@ impl Services {
             send_by: None,
             opening: false,
             internet: None,
+            trust: ngfxe_host_fetch::Trust::System,
             sounds: SoundsHere {
                 folder: sounds,
                 ready: Vec::new(),
@@ -411,7 +414,9 @@ impl Host for Services {
     }
 
     fn internet(&mut self, r: ngfxe_emu_proto::payload::NetRequest) -> Result<(), String> {
-        self.internet.get_or_insert_with(ngfxe_host_fetch::Port::network).ask(r);
+        self.internet
+            .get_or_insert_with(|| ngfxe_host_fetch::Port::network(&self.trust))
+            .ask(r);
         Ok(())
     }
 

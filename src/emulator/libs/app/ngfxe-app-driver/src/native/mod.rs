@@ -77,6 +77,8 @@ pub use ngfxe_app_shell::native::premade::Defaults as ImageDefaults;
 pub use ngfxe_host::portable;
 /// The host's environment table and its readers, for the desktop program's own variables.
 pub use ngfxe_host::roots;
+/// Whose certificates HTTPS is trusted by ([`Options::trust`]).
+pub use ngfxe_host_fetch::Trust;
 
 use self::core_thread::In;
 pub use ngfxe_app_shell::native::dialogs::{Ask, Dialogs, NoDialogs, Pick};
@@ -173,6 +175,9 @@ pub struct Options {
     /// ends programs without asking: the phone goes on from it at the next start. None: a phone starts from its kept
     /// memory, as after its *Stop*.
     pub resume: Option<std::time::Duration>,
+    /// Whose certificates HTTPS is trusted by: the system's store, or the list a host hands over whose system gives
+    /// them another way.
+    pub trust: Trust,
 }
 
 impl Options {
@@ -192,6 +197,7 @@ impl Options {
             files: None,
             sounds: None,
             resume: None,
+            trust: Trust::System,
         }
     }
 }

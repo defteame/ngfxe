@@ -3,7 +3,10 @@
 //! The network client, [`Fetcher`].
 
 use std::net::SocketAddr;
+use std::sync::Arc;
 use std::time::Instant;
+
+use ngfxe_http::{Known, Roots, Trust};
 
 use crate::plan::{Got, Hop, Plan, Step, reads_body};
 use crate::{Internet, Limits, NetAnswer, NetAsk, NetFailed, NetFailure, NetMethod, NetOutcome, NetRequest, failed};
@@ -12,11 +15,12 @@ use crate::{Internet, Limits, NetAnswer, NetAsk, NetFailed, NetFailure, NetMetho
 pub struct Fetcher {
     agent: ureq::Agent,
     limits: Limits,
+    known: Known,
 }
 
-/// A ureq error as a failure.
-fn failure(e: &ureq::Error) -> NetFailed {
-    let words = e.to_string();
+/// A ureq error as a failure, in words that say so where this host has no certificates to trust.
+fn failure(e: &ureq::Error, known: &Known) -> NetFailed {
+    let words = known.said(e);
     let why = match e {
         ureq::Error::HostNotFound => NetFailure::NoSuchName,
         ureq::Error::Timeout(_) => NetFailure::Timeout,
@@ -36,17 +40,24 @@ fn failure(e: &ureq::Error) -> NetFailed {
 }
 
 impl Fetcher {
-    /// A fetcher within `limits`, with no guard.
+    /// A fetcher within `limits`, with no guard, trusting what the system does.
     #[must_use]
     pub fn new(limits: Limits) -> Fetcher {
-        let agent = ureq::Agent::new_with_config(Fetcher::config(limits));
-        Fetcher { agent, limits }
+        Fetcher::trusting(limits, &Trust::System)
     }
 
-    /// The agent's configuration: rustls on ring over the platform's roots (`ngfxe-http`'s). An unreadable root store
-    /// gives no roots, so every HTTPS site is refused, never trusted blindly.
-    fn config(limits: Limits) -> ureq::config::Config {
-        let tls = ngfxe_http::tls_config(ngfxe_http::platform_roots());
+    /// The same, trusting `trust`'s roots.
+    #[must_use]
+    pub fn trusting(limits: Limits, trust: &Trust) -> Fetcher {
+        let known = trust.known();
+        let agent = ureq::Agent::new_with_config(Fetcher::config(limits, &known.roots));
+        Fetcher { agent, limits, known }
+    }
+
+    /// The agent's configuration: rustls on ring over `roots` (`ngfxe-http`'s). With none, every HTTPS site is refused,
+    /// never trusted blindly.
+    fn config(limits: Limits, roots: &Roots) -> ureq::config::Config {
+        let tls = ngfxe_http::tls_config(Arc::clone(roots));
         ureq::Agent::config_builder()
             .timeout_connect(Some(limits.connect))
             .timeout_global(Some(limits.time))
@@ -123,7 +134,7 @@ impl Fetcher {
         loop {
             match plan.next(start.elapsed(), last.take()) {
                 Step::Done(a) => return a,
-                Step::Send(hop) => last = Some(self.once(&hop).map_err(|e| failure(&e))),
+                Step::Send(hop) => last = Some(self.once(&hop).map_err(|e| failure(&e, &self.known))),
             }
         }
     }
@@ -196,7 +207,8 @@ mod tests {
     fn the_agents_settings_are_the_fetchers() {
         use ureq::config::AutoHeaderValue;
         use ureq::tls::{RootCerts, TlsProvider};
-        let c = Fetcher::config(crate::LIMITS);
+        let roots = ngfxe_http::platform_roots();
+        let c = Fetcher::config(crate::LIMITS, &roots);
         let t = c.timeouts();
         assert_eq!(
             [t.connect, t.global],
@@ -211,9 +223,7 @@ mod tests {
         assert!(!c.save_redirect_history());
         assert!(c.proxy().is_none());
         assert_eq!(c.tls_config().provider(), TlsProvider::Rustls);
-        assert!(
-            matches!(c.tls_config().root_certs(), RootCerts::Specific(r) if r.len() == ngfxe_http::platform_roots().len())
-        );
+        assert!(matches!(c.tls_config().root_certs(), RootCerts::Specific(r) if Arc::ptr_eq(r, &roots)));
         assert!(c.tls_config().unversioned_rustls_crypto_provider().is_some());
     }
 }

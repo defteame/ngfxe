@@ -5,9 +5,10 @@
 //!
 //! The client is `ureq`, a small blocking one.
 //!
-//! - The roots ([`native_roots`], [`platform_roots`]): the system's store as `rustls-native-certs` reads it, no root
-//!   list bundled, so a private server with its own CA is trusted where the system trusts it. A store that does not
-//!   read gives none: an HTTPS server is then refused, never trusted blindly.
+//! - The roots ([`Trust`]): the system's store as `rustls-native-certs` reads it ([`native_roots`],
+//!   [`platform_roots`]), or the list a host hands over where the system gives its certificates another way. No root
+//!   list is bundled, so a private server with its own CA is trusted where the system trusts it. With no roots an HTTPS
+//!   server is refused, never trusted blindly, and [`Known::said`] gives the reason beside the refusal.
 //! - The TLS ([`tls_config`]): rustls on ring, over the roots given and no others.
 //! - An agent ([`agent`]): the TLS over the roots, and a caller's [`AgentSpec`] (its timeouts, User-Agent, redirects
 //!   and proxy rule); a status is an answer, never an error; no content coding (`Accept-Encoding: identity`).
@@ -34,12 +35,73 @@ pub fn native_roots() -> Vec<CertificateDer<'static>> {
 /// The roots the platform trusts ([`native_roots`]), as `ureq` takes them.
 #[must_use]
 pub fn platform_roots() -> Roots {
-    Arc::new(
-        native_roots()
-            .iter()
-            .map(|c| ureq::tls::Certificate::from_der(c.as_ref()).to_owned())
-            .collect(),
-    )
+    Trust::System.known().roots
+}
+
+/// Whose certificates an HTTPS client trusts as its roots.
+#[derive(Clone, Debug, Default)]
+pub enum Trust {
+    /// The system's store ([`native_roots`]).
+    #[default]
+    System,
+    /// A list the host asked its system for, each certificate DER, or why it has none: for a system whose store no
+    /// program reads by itself.
+    Given(Result<Arc<Vec<Vec<u8>>>, String>),
+}
+
+/// The roots of a [`Trust`], and why there are none.
+#[derive(Clone, Debug)]
+pub struct Known {
+    /// The roots.
+    pub roots: Roots,
+    /// Why an HTTPS server cannot be trusted here, when there are none.
+    pub lacking: Option<String>,
+}
+
+impl Trust {
+    /// The roots as they are now.
+    #[must_use]
+    pub fn known(&self) -> Known {
+        let (list, why) = match self {
+            Trust::System => {
+                let found = rustls_native_certs::load_native_certs();
+                let list: Vec<_> = found.certs.iter().map(|c| root(c.as_ref())).collect();
+                (list, found.errors.first().map(ToString::to_string))
+            }
+            Trust::Given(Ok(list)) => (list.iter().map(|c| root(c)).collect(), None),
+            Trust::Given(Err(why)) => (Vec::new(), Some(why.clone())),
+        };
+        let lacking = list.is_empty().then(|| match why {
+            Some(why) => format!("this system's certificates do not read: {why}"),
+            None => String::from("this system names no certificate it trusts"),
+        });
+        Known {
+            roots: Arc::new(list),
+            lacking,
+        }
+    }
+}
+
+impl Known {
+    /// `e` in words, with what lacks here where that is why the server's certificate was refused.
+    #[must_use]
+    pub fn said(&self, e: &ureq::Error) -> String {
+        let tls = match e {
+            ureq::Error::Tls(_) | ureq::Error::Rustls(_) | ureq::Error::Pem(_) | ureq::Error::TlsRequired => true,
+            // rustls' own errors as its stream hands them on
+            ureq::Error::Io(io) => io.kind() == std::io::ErrorKind::InvalidData,
+            _ => false,
+        };
+        match &self.lacking {
+            Some(why) if tls => format!("{e} ({why})"),
+            _ => e.to_string(),
+        }
+    }
+}
+
+/// A certificate as `ureq` takes a root.
+fn root(der: &[u8]) -> ureq::tls::Certificate<'static> {
+    ureq::tls::Certificate::from_der(der).to_owned()
 }
 
 /// `ureq`'s TLS: rustls on ring, over `roots` and no others.
@@ -166,6 +228,40 @@ mod tests {
         );
         assert_eq!([read(1, 0), read(6, 5), read(70_000, 5)], [Err(0), Err(5), Err(5)]);
         assert_eq!(read(70_000, u64::MAX), Ok(70_000));
+    }
+
+    #[test]
+    fn roots_a_host_hands_over_are_the_ones_and_their_lack_is_said() {
+        let given = |list| Trust::Given(list).known();
+        let two = given(Ok(Arc::new(vec![vec![1, 2, 3], vec![4]])));
+        assert_eq!(
+            two.roots.iter().map(|c| c.der()).collect::<Vec<_>>(),
+            [&[1, 2, 3][..], &[4]]
+        );
+        assert_eq!(two.lacking, None);
+
+        let refused = ureq::Error::Tls("UnknownIssuer");
+        assert_eq!(
+            two.said(&refused),
+            refused.to_string(),
+            "a server refused for its own certificate"
+        );
+        let none = given(Ok(Arc::default()));
+        assert!(none.roots.is_empty());
+        assert!(
+            none.said(&refused)
+                .ends_with("(this system names no certificate it trusts)")
+        );
+        let why = given(Err("no trust manager".to_owned()));
+        assert!(
+            why.said(&refused)
+                .ends_with("(this system's certificates do not read: no trust manager)")
+        );
+        assert_eq!(
+            why.said(&ureq::Error::HostNotFound),
+            ureq::Error::HostNotFound.to_string(),
+            "nothing to do with certificates"
+        );
     }
 
     #[test]

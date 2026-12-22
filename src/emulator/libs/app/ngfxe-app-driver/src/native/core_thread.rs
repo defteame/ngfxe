@@ -274,6 +274,7 @@ pub(super) fn run(
     };
     let mut services = Services::new(Arc::clone(&outlet), keeper, sounds, options.host.device);
     services.moments = moments;
+    services.trust = options.trust.clone();
     let recent = std::fs::read_to_string(options.roots.gui_toml())
         .map(|t| Recent::from_toml(&t))
         .unwrap_or_default();
@@ -290,6 +291,7 @@ pub(super) fn run(
             })),
         );
         p.set_defaults(options.images.clone());
+        p.set_trust(options.trust.clone());
         p
     };
     let mut c = Core {
