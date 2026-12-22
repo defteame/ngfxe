@@ -6,10 +6,12 @@
 //! (`derived_allow`), which the guard, the size check and the originals' check read, the device content's records
 //! (`device_content`) and the test media's (`test_media`), which the guard and the assets' attribution read, and
 //! `check-no-model-names` (`model_names`, whose vocabulary's catalog half the product catalog's generator writes).
+//! `check-commits` (`commits`) reads no file of the tree but the new commits' messages: its step only warns.
 
 pub(crate) mod chip_names;
 pub(crate) mod citations;
 pub(crate) mod clippy_conf;
+pub(crate) mod commits;
 pub(crate) mod compositions;
 pub(crate) mod copies;
 pub(crate) mod debt;

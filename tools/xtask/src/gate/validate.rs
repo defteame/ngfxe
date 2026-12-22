@@ -472,6 +472,12 @@ pub(crate) fn command(root: &Path, rest: &[String]) -> Result<bool> {
         "validate: each step's wall-clock, CPU time, tests and the host's load in {}",
         r.write_steps(wall).display()
     );
+    // the first step's warning once more, where the last line is read
+    if r.steps.iter().any(|s| s.key == steps::COMMITS)
+        && let Some(w) = crate::checks::commits::again(root)
+    {
+        println!("validate: warning: {w}");
+    }
     let counts = Counts {
         passed,
         from_record: r

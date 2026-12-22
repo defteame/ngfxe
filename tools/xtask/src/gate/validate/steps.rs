@@ -243,12 +243,23 @@ impl Row {
     }
 }
 
+/// The commit messages' row.
+pub(super) const COMMITS: &str = "check-commits";
+
+/// `check-commits` over the branch, first and as a warning alone: the push to main refuses, where a message costs
+/// nothing but its own mending, and a contributor's is written anew as it lands. Passes whatever it finds.
+fn commits_step(root: &Path) -> (Outcome, String) {
+    (Outcome::Noted(crate::checks::commits::of_the_gate(root)), String::new())
+}
+
 /// Every step of every tier, in order. The feature rows ([`Run::Feature`], run alone by `check-features` but for the
 /// long tier's) hold three invariants: cargo unifies features across a build, so a feature only adds; a family is a
 /// build feature that selects crates, never behaviour (the family-feature rule), so with a family off the workspace
 /// still builds and refuses its boards in words; and a package's own targets build with the features they name.
 pub(super) static STEPS: &[Row] = &[
     // ---- the fast tier ----------------------------------------------------------------------------------------
+    // the new commits' messages: a warning, never a failure ([`commits_step`])
+    Row::new(COMMITS, "check-commits (the new commits' messages: a warning)", In::Fast, Run::Step(commits_step)),
     Row::new("fmt", "fmt", In::Fast, Run::Step(fmt_step)),
     Row::new("clippy", "clippy", In::Fast, Run::Step(clippy_step)),
     // what a wasm32 build alone compiles, linted (the native rows never see it): the workspace's wasm32 check too,

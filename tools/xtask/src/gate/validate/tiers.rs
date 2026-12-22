@@ -1084,6 +1084,7 @@ mod tests {
     /// moves or drops a row, or gives one another tier or family, changes this list too, a line a row, so two changes
     /// that add rows at different places merge as text.
     const ROWS: &str = "
+check-commits fast
 fmt fast
 clippy fast
 clippy-wasm32 fast

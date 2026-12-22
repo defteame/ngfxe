@@ -320,6 +320,28 @@ pub(crate) static COMMANDS: &[Command] = &[
         )],
     ),
     Command::new(
+        Run::Report(checks::commits::command),
+        &[
+            Entry::new(
+                Checks,
+                "check-commits [--base REV] [--head REV]",
+                Under,
+                &[
+                    "the messages of the branch's commits (HEAD's without main's; without REV's; of another",
+                    "head) held to CONTRIBUTING.md's rules: \"area: what changed\", \"Issue: #114\" as a line of",
+                    "the last block, no word that closes an issue before its release; each refusal with the",
+                    "way out (the gate's step only warns)",
+                ],
+            ),
+            Entry::new(
+                Checks,
+                "check-commits --message FILE",
+                Column,
+                &["the message in FILE, before it is a commit's: a squash's"],
+            ),
+        ],
+    ),
+    Command::new(
         Run::Report(checks::layers::command),
         &[Entry::new(
             Checks,

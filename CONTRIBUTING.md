@@ -20,7 +20,8 @@ On this page:
 - [Data and the clean room](#data-and-the-clean-room): what never enters git, and how each source may be used
 - [Code rules](#code-rules) and [before you write a helper](#before-you-write-a-helper)
 - [Words people see](#words-people-see)
-- [Pull requests and issues](#pull-requests-and-issues), and how to report a problem
+- [Commits and issues](#commits-and-issues)
+- [Pull requests and problem reports](#pull-requests-and-problem-reports)
 
 ## Setup
 
@@ -50,6 +51,9 @@ validate: N passed, M failed, K skipped in T s (slowest step S s)
 
 A step that cannot run (a missing tool, no firmware) is a skip that says why. With `NGFXE_REQUIRE_CORPUS` set, it fails
 instead. Each step's log is in `target/validate/`.
+
+The first step reads the messages of the commits your branch adds ([commits and issues](#commits-and-issues)). It only
+warns, so it never fails a run.
 
 Other options:
 
@@ -83,9 +87,7 @@ The table's terms:
 
 ## Every change
 
-- One concern a change, rebased onto `main`, with `cargo xtask validate` run on the rebased branch.
-- Commit messages: a subject `area: what changed`, at most 72 characters, in the present tense, with no full stop,
-  and a short body when the why is not obvious. Every commit builds and passes on its own.
+- Rebased onto `main`, with `cargo xtask validate` run on the rebased branch.
 - Tests:
   - A fix comes with the test that fails without it.
   - Fixtures are made in code. Goldens are hashes and verdicts, never firmware output.
@@ -167,8 +169,8 @@ Never in git, in any file or commit message:
   ([LICENSING.md](LICENSING.md#firmware)).
 
 `cargo xtask guard` keeps firmware, packages, keys, per-unit identity and passwords out of the files, by name and
-content, in both hooks and the gate. It does not read commit messages. The tools refuse to write their outputs inside
-a git work tree.
+content, in both hooks and the gate. `cargo xtask check-commits` looks for keys, passwords and IMEIs in commit
+messages. The tools refuse to write their outputs inside a git work tree.
 
 How each source may be used:
 
@@ -271,7 +273,19 @@ A menu path joins names with " › " and is set in italics (*Settings › Regist
 dialog or file picker follows. Text that sends a person to the phone's own menus quotes Nokia's words exactly. Spelling
 is British (colour, licence).
 
-## Pull requests and issues
+## Commits and issues
+
+- A subject `area: what changed`, at most 72 characters, with no full stop. The area has three words at most: a
+  phone (`7610`), a crate without its `ngfxe-` (`uem`) or a plain word (`web`, `docs`), as `git log` shows it for the
+  files you change. It isn't a type such as `fix`.
+- A body that says why, unless it is obvious. The message makes sense without the issue's page.
+- Work on an issue ends with the line `Issue: #114`, one line for each issue.
+- Not "fixes #114" or "closes #114" in a commit message: GitHub would close the issue before a release has the change.
+- One concern a commit. Every commit builds and passes on its own.
+
+`cargo xtask check-commits` checks the form. It names each message that breaks a rule, and says how to change it.
+
+## Pull requests and problem reports
 
 Fork, branch from `main`, and open a pull request with one concern. It says what it changes, why, what you measured,
 and the gate's last line. A golden move is a pull request of its own.

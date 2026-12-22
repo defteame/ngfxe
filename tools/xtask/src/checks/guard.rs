@@ -237,6 +237,11 @@ fn text_rules(path: &str, d: &[u8]) -> Vec<String> {
     out
 }
 
+/// The text rules over a commit's message (`check-commits`): an IMEI, a password, a key, a unit's `.pm` lines.
+pub(crate) fn message_findings(message: &str) -> Vec<String> {
+    text_rules("", message.as_bytes())
+}
+
 fn entropy(d: &[u8]) -> f64 {
     let mut counts = [0u64; 256];
     for &b in d {
