@@ -280,9 +280,14 @@ impl<B: C55xBus> Lead3<B> {
 }
 
 impl<B: C55xBus> Processor for Lead3<B> {
-    /// The lines the next boundary samples, unless the bus drives its own ([`C55xBus::irq_inputs`]).
+    /// The lines the next boundary samples, unless the bus drives its own ([`C55xBus::irq_inputs`]). Where the bus's
+    /// core sees a fall at once ([`crate::facts::LineFall`]), a line low now is low to the edge detector, whatever the
+    /// line does before that boundary.
     fn set_irq_inputs(&mut self, lines: IrqInputs) {
         self.run.lines = lines;
+        if matches!(B::CORE.line_fall, crate::facts::LineFall::AtOnce) {
+            self.core.regs.lines &= lines.0;
+        }
     }
 
     fn reset(&mut self, kind: ResetKind) {

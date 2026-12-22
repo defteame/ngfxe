@@ -9,7 +9,7 @@
 mod support;
 
 use ngfxe_cpu_c55x::{
-    BareBus, BusFault, C55xBus, Config, CoreFacts, Lead3, MmapHigh, MmrPages, Mode, Regs, St2High, StackMode,
+    BareBus, BusFault, C55xBus, Config, CoreFacts, Lead3, LineFall, MmapHigh, MmrPages, Mode, Regs, St2High, StackMode,
     StatusLayout, Step, Stop, Trip, VectorReturn, VectorSlot, status,
 };
 use ngfxe_emu_core::Origin;
@@ -678,7 +678,7 @@ fn vector_0_selects_the_stacks_and_the_lead3_reads_10_as_its_dual_stack() {
 }
 
 /// The core facts the test buses state, by index: each differs from [`CoreFacts::REFERENCE`] in one fact.
-const STATED: [CoreFacts; 5] = [
+const STATED: [CoreFacts; 6] = [
     CoreFacts {
         vector_return: VectorReturn::Fast,
         ..CoreFacts::REFERENCE
@@ -697,6 +697,10 @@ const STATED: [CoreFacts; 5] = [
     },
     CoreFacts {
         mmr_pages: MmrPages::Below(0x60),
+        ..CoreFacts::REFERENCE
+    },
+    CoreFacts {
+        line_fall: LineFall::AtOnce,
         ..CoreFacts::REFERENCE
     },
 ];
@@ -1166,4 +1170,37 @@ fn a_core_whose_mmrs_stop_below_a_page_reads_memory_in_the_pages_from_it() {
     assert_eq!(c.regs().t[0], rptc, "page 01h's MMR");
     assert_eq!(c.step(&mut bus), Step::Ran, "{:?}", c.stopped());
     assert_eq!(c.regs().t[0], rptc, "the absolute operand: the reference's reading");
+}
+
+/// The requests a core of `bus` takes for vector 5 when its line falls and rises again between two bundles, after the
+/// first request's handler has begun: the entries over the next 12 steps.
+fn requests_of_two_edges<B: C55xBus>(bus: B, load: impl Fn(&mut B, u32, &[u8])) -> u32 {
+    use ngfxe_emu_core::{IrqInputs, Processor};
+    let line = ngfxe_cpu_c55x::int_line(5).unwrap();
+    let (mut c, mut bus) = interruptible(bus, load, &[0x20; 4], &[0x20; 16]);
+    let mut entries = 0;
+    for step in 0..12 {
+        // the handler's first bundle ran at step 0: its acknowledge drops the line, and the source's next event raises
+        // it before the core's next bundle
+        if step == 1 {
+            c.set_irq_inputs(IrqInputs::NONE);
+            c.set_irq_inputs(line);
+        }
+        assert_eq!(c.step(&mut bus), Step::Ran, "{:?}", c.stopped());
+        entries += u32::from(c.regs().pc == 0x01_1001);
+    }
+    // the line still high makes no request of its own
+    assert_eq!(c.regs().ifr[0], 0);
+    entries
+}
+
+#[test]
+fn a_line_that_falls_and_rises_between_two_bundles_is_a_second_request() {
+    let mut bare = BareBus::new();
+    bare.map_ram("ram", 0, 0x2_0000);
+    assert_eq!(requests_of_two_edges(Stated::<5>(bare), |b, at, x| b.0.load(at, x)), 2);
+    // the reference looks at a boundary only, and loses it (`ngfxe_cpu_c55x::facts::LineFall`)
+    let mut bare = BareBus::new();
+    bare.map_ram("ram", 0, 0x2_0000);
+    assert_eq!(requests_of_two_edges(bare, BareBus::load), 1);
 }

@@ -31,7 +31,8 @@
 
 use ngfxe_cpu_c55x::regs::PROG_MASK;
 use ngfxe_cpu_c55x::{
-    BusFault, C55xBus, CoprOp, CoprResult, CoreFacts, MmapHigh, MmrPages, Quiet, St2High, VectorReturn, VectorSlot,
+    BusFault, C55xBus, CoprOp, CoprResult, CoreFacts, LineFall, MmapHigh, MmrPages, Quiet, St2High, VectorReturn,
+    VectorSlot,
 };
 use ngfxe_emu_bus::{Bus, BusObserver, Region, Stores, words};
 use ngfxe_emu_core::trace::tag as trace_tag;
@@ -647,13 +648,18 @@ impl C55xBus for Fab {
     ///   `crate::dsp_views`) hold memory in their first 96 words, as the A-DSP's decoder searches the start-up sound's
     ///   stream from data word `0x630035` through words `0x00`–`0x5F` of page `0x63` \[C:run: 05.50 at step 177 M
     ///   with a SIM in the holder\] \[D: the bound is the external memory's first page on this map; the internal RAMs
-    ///   keep their MMRs, as the A-DSP's RAM test skips words `0x00`–`0x7F` of pages 0 and 1\].
+    ///   keep their MMRs, as the A-DSP's RAM test skips words `0x00`–`0x7F` of pages 0 and 1\];
+    /// - an interrupt input that falls and rises again between two instructions is a new request: a codec frame ends
+    ///   every 3,250 steps, and one that ends in the step of the A-DSP's acknowledge of the last
+    ///   (`0x024871`, CTSIIIDR5 bit 5) must still raise the next. Without it the A-DSP's audio stops for good
+    ///   \[C:run: 05.50, a key pressed at step 2,250 M\].
     const CORE: CoreFacts = CoreFacts {
         vector_return: VectorReturn::Fast,
         vector_slot: VectorSlot::Executed,
         mmap_high: MmapHigh::ReachesPage0,
         st2_high: St2High::Zero,
         mmr_pages: MmrPages::Below(0x60),
+        line_fall: LineFall::AtOnce,
     };
 
     fn fetch(&mut self, addr: u32, buf: &mut [u8]) -> usize {

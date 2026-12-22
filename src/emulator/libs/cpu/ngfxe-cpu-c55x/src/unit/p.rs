@@ -150,7 +150,8 @@ pub(crate) fn boundary_due(r: Seen<'_>, lines: u64) -> bool {
 
 /// The boundary before each bundle (and while the core idles). The interrupt inputs `lines` (bit `n` the hardware
 /// request of vector `n`: 1 NMI, 2–23 the maskable INTn, 24 BERRINT, 25 DLOGINT, 26 RTOSINT; [`crate::processor`])
-/// latch on their rising edges \[S: a request is an edge, as TI's external interrupt inputs are\] into IFR0/IFR1
+/// latch on their rising edges \[S: a request is an edge, as TI's external interrupt inputs are\] (from where the core
+/// last saw them low: [`crate::facts::LineFall`]) into IFR0/IFR1
 /// (IF2–IF15 in IFR0; IF16–IF23, BERRINTF, DLOGINTF, RTOSINTF in IFR1: SPRU371F §2.8.2) or as an NMI request; then at
 /// most one interrupt is accepted, its entry charged. Returns the vector taken, if any.
 ///

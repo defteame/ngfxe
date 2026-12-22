@@ -14,6 +14,7 @@
 //! | [`MmapHigh`]: an `mmap()` operand at `60h`–`7Fh` | stops (SPRU374G p. 5-237: past the MMRs) | reaches the word of page 0 | its A-DSP's vectors write word `0x7F` by `mmap()` and its handler reads it back the same way |
 //! | [`St2High`]: bits 12–14 of MMR `0x4B` (`ST2_55`) as read | as the status layout keeps them | 0 | its C-DSP's handler indexes a 32-entry table with the word its vector wrote there (`0x0C`): read with the layout's bits, `0x700C`, it calls through an empty slot |
 //! | [`MmrPages`]: the main data pages whose first 96 words are the MMRs, under the Lead3's page model | every page | the pages below a bound; those from it hold memory there | its A-DSP's decoder, starting the start-up sound, searches its stream from data word `0x630035` on, one word at a time, through words `0x00`–`0x5F` of main data page `0x63` (its flash window, in the node's map), and reads them as the stream. It applies \[S\] to a pointer's operands (`*ARn`, `*CDP`, their lanes), the stacks, a debugger's word and the word after an MMR block's end. A direct (`@k`) or absolute (`*abs16(#k)`, `*(#k23)`) operand keeps the reference reading: a branch on the fact there would change the machine code of a core with the reference facts, and the die's start reaches its idle screen through its pointers |
+//! | [`LineFall`]: when the core sees an interrupt input fall | at its next instruction boundary | at once, so an input that falls and rises again between two boundaries makes a second request | its A-DSP's codec handler acknowledges the codec's frame (`0x024871`) and returns to wait for the next. With a frame ending in the step of the acknowledge, the input is high again at the next boundary: a core that looks at boundaries only sees no edge, the request stays pending, no later frame can raise another, and the A-DSP's audio is silent until the next start \[C:run\]. A request's flag is set when the request reaches the CPU (SPRU371F §2.8.2), and nothing there makes it wait for an instruction \[C:doc\]. Nothing in this is that die's own: the reference is a fault of the model, kept only so that the dies on it do not move |
 
 /// The return a die keeps for the Lead3's vector bits `10` ([`crate::StackMode::of_vector_on`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -60,6 +61,18 @@ pub enum MmrPages {
     Below(u8),
 }
 
+/// When the core sees an interrupt input fall, which decides whether its next rise is an edge
+/// ([`ngfxe_emu_core::Processor::set_irq_inputs`], `crate::unit::p::boundary`). Rises are latched at a boundary either
+/// way.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum LineFall {
+    /// At the next instruction boundary: an input that falls and rises again before it never fell, and its second
+    /// request is lost; the reference.
+    AtBoundary,
+    /// When the node sets the inputs: every fall counts.
+    AtOnce,
+}
+
 /// The bits [`St2High::Zero`] clears.
 pub const ST2_HIGH: u16 = 0x7000;
 
@@ -76,6 +89,8 @@ pub struct CoreFacts {
     pub st2_high: St2High,
     /// The MMR pages (not for a direct or absolute operand).
     pub mmr_pages: MmrPages,
+    /// When an interrupt input's fall is seen.
+    pub line_fall: LineFall,
 }
 
 impl CoreFacts {
@@ -86,6 +101,7 @@ impl CoreFacts {
         mmap_high: MmapHigh::Stops,
         st2_high: St2High::Layout,
         mmr_pages: MmrPages::Every,
+        line_fall: LineFall::AtBoundary,
     };
 
     /// Whether every fact is the reference's.
@@ -96,5 +112,6 @@ impl CoreFacts {
             && matches!(self.mmap_high, MmapHigh::Stops)
             && matches!(self.st2_high, St2High::Layout)
             && matches!(self.mmr_pages, MmrPages::Every)
+            && matches!(self.line_fall, LineFall::AtBoundary)
     }
 }

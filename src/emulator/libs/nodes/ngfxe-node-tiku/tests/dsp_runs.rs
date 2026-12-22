@@ -2841,6 +2841,12 @@ const CTSI_FTC: u32 = 0x4072;
 const CTSI_FTCITR: u32 = 0x4074;
 const CTSI_IIDR5: u32 = 0x4082;
 const CTSI_IIDR6: u32 = 0x4083;
+/// The codec interface's start (`UIFCRCR`) on the A-DSP's I/O view.
+const UIFCRCR: u32 = 0x421D;
+/// The steps of a codec frame.
+const FRAME_STEPS: u64 = 3_250;
+/// The data word [`at_the_codec`] counts its frames in.
+const FRAMES: u32 = 0x3010;
 const CTSI_ADSPOSTCR1: u32 = 0x40A1;
 const CTSI_ADSPIMSR9: u32 = 0x40C2;
 const CTSI_ADSPIMCR9: u32 = 0x40C3;
@@ -2930,6 +2936,79 @@ fn the_a_dsp_at_the_ctsi_s_timed_state_waits_or_falls_back() {
         let met = if fall_back { s.a_fell_back } else { s.a_stalled };
         assert!(met > 5 && s.replay_differs == 0, "fall back {fall_back}: {s:?}");
     }
+}
+
+/// The A-DSP at the codec interface's frames as its firmware's handler is: the interface started, then a loop: in its
+/// `IDLE` until a frame's request (vector 4, which with INTM set ends it), the request cleared, the frame counted, `CSR`
+/// + 1 `NOP`s and one more each turn, and the source acknowledged.
+fn at_the_codec(delay: u32) -> Vec<u8> {
+    let mut a = Vec::new();
+    put(&mut a, 0x18, 0x1000); // SP
+    put(&mut a, 0x4C, 0x1100); // SSP
+    put(&mut a, 0x00, 1 << 4); // IER0: vector 4
+    put(&mut a, 0x3B, delay); // CSR
+    port16(&mut a, UIFCRCR, 0x3C00);
+    idle(&mut a);
+    let top = CODE + a.len() as u32;
+    put(&mut a, 0x01, 1 << 4); // IFR0
+    add_one(&mut a, FRAMES);
+    ins(&mut a, "0100100E xxxxx000", &[], None); // RPT CSR
+    ins(&mut a, "0010000E", &[], None);
+    add_one(&mut a, 0x3B);
+    port16(&mut a, CTSI_IIDR5, 1 << 5);
+    ins(&mut a, "01111010 xxxxxxxx xxxxxxxx xxxx110x", &[], None); // IDLE
+    a.extend_from_slice(&far(top));
+    a
+}
+
+/// `ADD #1, *(#word)`.
+fn add_one(p: &mut Vec<u8>, word: u32) {
+    ins(
+        p,
+        "11110111 MMMMMMMM KKKKKKKK KKKKKKKK",
+        &[(b'M', ABS23), (b'K', 1)],
+        Some(word),
+    );
+}
+
+/// The A-DSP's acknowledge of a codec frame moving a cycle a frame over the end of the next ([`at_the_codec`]): in one
+/// of the steps the line falls with the acknowledge and rises with the frame between two of its bundles, and that is a
+/// request like any other (`ngfxe_cpu_c55x::LineFall`), so the frames go on. A core that missed it would wait in its
+/// `IDLE` for good: no later frame can raise a source still pending.
+#[test]
+fn a_codec_frame_that_ends_in_the_step_of_the_last_one_s_acknowledge_is_a_request() {
+    let mut c = Vec::new();
+    idle(&mut c);
+    again(&mut c);
+    // the cycles of a frame at the A-DSP's rate, less what the turn's other bundles and the sweep before the end take
+    let (num, den) = {
+        let mut n = build([&c, &at_the_codec(0)]);
+        run(&mut n, 100, &mut Vec::new());
+        let k = *n.dsp_agents().unwrap()[1].agent.core().clock();
+        (k.num, k.den)
+    };
+    let frame = TIME_BASE.master_hz() / ngfxe_ip_upp::uif::codec::FRAME_HZ * den / num;
+    let a = at_the_codec(frame as u32 - 150);
+    let points = [100_003, 400 * FRAME_STEPS];
+    let nodes = apart_same_at(
+        &|| {
+            let mut n = build([&c, &a]);
+            n.fab_mut().d.ctsi.part.adsp_mask[4] = !(1 << 5);
+            n
+        },
+        &points,
+    );
+    let f = nodes[0].fab();
+    let ram = f.stores.bytes(f.ids.adsp_iram);
+    let at = 2 * FRAMES as usize;
+    let frames = u16::from_be_bytes([ram[at], ram[at + 1]]);
+    let csr = nodes[0].dsp_agents().unwrap()[1].agent.core().regs().csr;
+    // each turn past the frame's end misses one, no more
+    assert!(frames > 200, "{frames} frames of 400, CSR {csr} of {frame}");
+    assert!(
+        u64::from(csr) > frame,
+        "the acknowledge went past the frame's end: CSR {csr} of {frame}"
+    );
 }
 
 /// The MCU beside both DSPs at work ([`mcu_beside`] releasing both, the C-DSP's [`dsp_beside`], the A-DSP counting in

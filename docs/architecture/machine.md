@@ -446,6 +446,7 @@ up. No golden runs on a TIKU build, so a bump has a moves file only where it sha
 | 21 | the 6230's sounds at its own volume: the UEME's codes set each sound's level against the board's references (`UemSetup::volume`), as the UPP node's 33 does; its key tones, its ringing tone and a call play as before |
 | 22 | the network sends its time after each registration, with the UPP node's 34 ([`2026-12-16-network-time`](../../tests/golden/moves/2026-12-16-network-time.moves)) |
 | 23 | a release of the power key latches its event, with the UPP node's 35 ([`2026-12-20-power-key-release`](../../tests/golden/moves/2026-12-20-power-key-release.moves)): the end of the start's hold is one event more |
+| 24 | an interrupt input of a DSP that falls and rises again between two of its bundles is a second request (`ngfxe_cpu_c55x::LineFall`). A codec frame that ended in the step of the A-DSP's acknowledge of the last one was lost, and every later one with it: the phone was silent from then on, and its firmware reset it later. The fault is the shared core's; the other nodes' cores keep the old reading |
 
 A change that leaves every TIKU run as it was takes no number. One DSP's writes into the memory both DSPs reach, the
 RAM they share and the SDRAM window, drop the other DSP's decoded code there, as the MCU's stores into an API RAM

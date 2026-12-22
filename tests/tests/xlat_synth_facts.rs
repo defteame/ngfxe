@@ -8,7 +8,7 @@
 #[path = "xlat_synth.rs"]
 mod synth;
 
-use ngfxe_cpu_c55x::{CoreFacts, MmapHigh, MmrPages, St2High, VectorReturn, VectorSlot};
+use ngfxe_cpu_c55x::{CoreFacts, LineFall, MmapHigh, MmrPages, St2High, VectorReturn, VectorSlot};
 
 /// The facts of TIKU's two DSPs (`ngfxe-node-tiku`'s bus states them, with the evidence).
 pub(crate) const FACTS: CoreFacts = CoreFacts {
@@ -17,6 +17,7 @@ pub(crate) const FACTS: CoreFacts = CoreFacts {
     mmap_high: MmapHigh::ReachesPage0,
     st2_high: St2High::Zero,
     mmr_pages: MmrPages::Below(0x60),
+    line_fall: LineFall::AtOnce,
 };
 
 /// The suite's core is the one this binary is for.
