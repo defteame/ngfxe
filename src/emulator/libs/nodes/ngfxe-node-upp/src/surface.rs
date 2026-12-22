@@ -81,6 +81,8 @@ pub mod speed {
     pub const SPIN_SKIP: &str = "spin-skip";
     /// The quiet ports ([`crate::UppNode::set_quiet_ports`]).
     pub const QUIET_PORTS: &str = "quiet-ports";
+    /// The MCU's own banks as plain memory ([`crate::UppNode::set_held_banks`]).
+    pub const HELD_BANKS: &str = "held-banks";
     /// The quiet device phases inside the run ([`crate::UppNode::set_quiet_phases`]).
     pub const QUIET_PHASES: &str = "quiet-phases";
     /// The MCU's waiting loops passed over ([`crate::UppNode::set_mcu_wait`]).
@@ -96,12 +98,13 @@ pub mod speed {
     /// LLE mode only, and stays off in HLE mode and in a build without it (the web core's machine module).
     pub const MCU_XLAT: &str = "mcu-xlat";
     /// Every one, in this order.
-    pub const ALL: [&str; 11] = [
+    pub const ALL: [&str; 12] = [
         DSP_BATCH,
         INTERLEAVE,
         RUN_AHEAD,
         SPIN_SKIP,
         QUIET_PORTS,
+        HELD_BANKS,
         QUIET_PHASES,
         MCU_WAIT,
         MCU_COUNT,
@@ -711,6 +714,7 @@ impl PhoneIo for UppNode {
             speed::RUN_AHEAD => self.set_run_ahead(on),
             speed::SPIN_SKIP => self.set_spin_skip(on),
             speed::QUIET_PORTS => self.set_quiet_ports(on),
+            speed::HELD_BANKS => self.set_held_banks(on),
             speed::QUIET_PHASES => self.set_quiet_phases(on),
             speed::MCU_WAIT => self.set_mcu_wait(on),
             speed::MCU_COUNT => self.set_mcu_count(on),

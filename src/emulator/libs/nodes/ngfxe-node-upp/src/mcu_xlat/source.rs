@@ -178,14 +178,20 @@ pub(super) fn put(f: &mut Fab, a: u32, w: u8, v: u32) {
 
 /// The TLB's entry for the page of `va` filled from the view: plain memory of the arena, whole in its region, for
 /// reads; for writes too where the region is writable RAM with no device and no `notify`, its store keeps no dirty map
-/// and no watch over the page, and the page holds no code (`code`: the core's code pages mark it).
-pub(super) fn fill(f: &Fab, code: bool, tlb: &mut [TlbEntry], va: u32, st: &mut XStats) {
+/// and no watch over the page, and the page holds no code (`code`: the core's code pages mark it). A page of a bank the
+/// MCU holds (`crate::fabric`'s `held`) is such memory; the DSP may execute there, so its write entry is noted in
+/// `held`, and the DSP is owed the page's code after each run ([`Fab::owe_dsp_code`]).
+pub(super) fn fill(f: &Fab, code: bool, tlb: &mut [TlbEntry], va: u32, st: &mut XStats, held: &mut HeldPages) {
     let page = va & !((1 << PAGE) - 1);
     let refuse = |st: &mut XStats| st.unmapped += 1;
     let Some(r) = f.view.region_at(va).and_then(|i| f.view.region(i)).copied() else {
         return refuse(st);
     };
-    let plain = r.kind != kind::MMIO
+    let own = f
+        .held_banks()
+        .and_then(|_| f.held_at(page))
+        .is_some_and(|(s, o)| f.held_at(page + (1 << PAGE) - 1) == Some((s, o + (1 << PAGE) - 1)));
+    let plain = (own || r.kind != kind::MMIO)
         && r.kind != kind::UNMAPPED
         && r.alias_delta == 0
         && r.accepts(Width::W8)
@@ -211,10 +217,8 @@ pub(super) fn fill(f: &Fab, code: bool, tlb: &mut [TlbEntry], va: u32, st: &mut 
         .iter()
         .any(|&(o, l)| u64::from(o) < u64::from(off) + (1 << PAGE) && u64::from(off) < u64::from(o) + u64::from(l));
     let writable = r.writable
-        && r.kind == kind::RAM
-        && r.dev.is_none()
+        && (own || r.kind == kind::RAM && r.dev.is_none() && !watched)
         && !r.notify
-        && !watched
         && f.stores.dirty(b.store).is_none()
         && !code;
     tlb[tlb_index(va)] = TlbEntry {
@@ -222,5 +226,8 @@ pub(super) fn fill(f: &Fab, code: bool, tlb: &mut [TlbEntry], va: u32, st: &mut 
         write: if writable { u64::from(page) } else { TlbEntry::NONE },
         addend: phys.wrapping_sub(u64::from(page)),
     };
+    if own && writable {
+        held.note(b.store, off);
+    }
     st.fills += 1;
 }

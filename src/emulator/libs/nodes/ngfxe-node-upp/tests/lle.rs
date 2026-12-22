@@ -19,6 +19,8 @@ mod bus_copy;
 mod codec;
 #[path = "lle/composition.rs"]
 mod composition;
+#[path = "lle/held_banks.rs"]
+mod held_banks;
 #[path = "lle/mcu_wait.rs"]
 mod mcu_wait;
 #[path = "lle/radio.rs"]

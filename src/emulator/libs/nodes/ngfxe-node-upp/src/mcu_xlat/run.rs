@@ -141,6 +141,12 @@ impl UppNode {
             // blocks kept across a load run before the start too
             x.carried |= !x.dispatcher.is_empty();
         }
+        // a bank changed hands: the pages the TLB maps of it are the MCU's own no longer, or are now
+        let banks = self.fab.held_banks();
+        if banks != x.banks {
+            x.banks = banks;
+            x.clear_tlb();
+        }
         x.retag(&self.cpu);
         let g = self.mcu_wait.stops_gen();
         if g != x.stops_gen {
@@ -280,7 +286,14 @@ impl UppNode {
             let va = x.dispatcher.regs.va;
             if !x.journal_entry(tlb_index(va)) {
                 let code = self.cpu.code_page(va);
-                fill(&self.fab, code, &mut x.dispatcher.regs.tlb, va, &mut x.stats);
+                fill(
+                    &self.fab,
+                    code,
+                    &mut x.dispatcher.regs.tlb,
+                    va,
+                    &mut x.stats,
+                    &mut x.held,
+                );
             }
         }
         if x.mode == McuXlatMode::Check {
@@ -342,6 +355,10 @@ impl UppNode {
             thumb: ran.thumb,
         };
         self.cpu.land(&mut self.fab, &landing);
+        // what it may have written in a bank the DSP can execute from
+        if let HeldPages(Some((store, lo, hi))) = x.held {
+            self.fab.owe_dsp_code(store, lo, hi - lo);
+        }
         let f = &mut *self.fab;
         let v = f.view.counters_mut();
         v.n_reads += ran.counters[3];

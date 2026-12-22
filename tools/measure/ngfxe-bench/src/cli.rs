@@ -14,7 +14,7 @@ usage: ngfxe-bench classes (--aa | --base EXE | --wasm DIR [--node EXE] [--call 
                            [--ngfxe EXE] [--verbose]
        ngfxe-bench run BUILD --steps N [--snapshot-in FILE] [--net off|gprs=1|codec=NAME] [--camera FILE|pattern|none]
                          [--keys SPEC] [--speed-every N] [--audit off|full|sampled[:EVERY]] [--audit-control N]
-                         [--run-ahead on|off] [--spin-skip on|off] [--quiet-ports on|off] [--quiet-phases on|off] [--mcu-wait on|off] [--mcu-count on|off] [--mcu-lead on|off]
+                         [--run-ahead on|off] [--spin-skip on|off] [--quiet-ports on|off] [--held-banks on|off] [--quiet-phases on|off] [--mcu-wait on|off] [--mcu-count on|off] [--mcu-lead on|off]
                          [--mcu-blocks on|off] [--plain on|off] [--mcu-xlat on|off|check] [--tiku-off NAME,...] [--tiku-on NAME,...]
                          [--mcu-xlat-sched here|hot:N|held:MAXUS[:SEED]|clean:0|1|widths:0|1|rounds:0|1|opt:L|ra:A|phases:0|1|arena:A|follow:N|split:0|1|resumes:0|1|decline:N|heads:0|1[,...]]
                          [--xlat machine|off|safe|native|sched:SPEC|wire:SPEC|wire1:SPEC|thread:MAXUS[:SEED]]
@@ -54,6 +54,7 @@ usage: ngfxe-bench classes (--aa | --base EXE | --wasm DIR [--node EXE] [--call 
     --run-ahead off     LLE mode's DSP run to each step's boundary alone
     --spin-skip off     run-ahead interprets every iteration of a waiting loop
     --quiet-ports off   every I/O access of the DSP an event that touches its step
+    --held-banks off    the MCU's accesses of the banks it holds through their window, as a device's
     --plain off         every step the general step: no plain batch, no sleep skip (the fast variants' reference)
     --mcu-blocks on     the MCU's plain steps from its decoded block cache (off by default)
     --tiku-off NAME     a TIKU node's speed switches off, by name: dsp-sample (its DSPs sampled after every MCU run and

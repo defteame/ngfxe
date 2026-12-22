@@ -115,6 +115,9 @@ pub(crate) struct Opts {
     pub(crate) no_spin_skip: bool,
     /// `--quiet-ports off`: every I/O access of the DSP is an event that touches its step (`UppNode::set_quiet_ports`).
     pub(crate) no_quiet_ports: bool,
+    /// `--held-banks off`: the MCU's accesses of the banks it holds go through their window
+    /// (`UppNode::set_held_banks`).
+    pub(crate) no_held_banks: bool,
     /// `--quiet-phases off`: the DSP-only batch's run ends at every due device phase (`UppNode::set_quiet_phases`; the
     /// in-process knob `QPHASES=off`).
     pub(crate) no_quiet_phases: bool,
@@ -413,6 +416,13 @@ pub(crate) fn opts(args: &[String]) -> Result<Opts, String> {
                     "off" => true,
                     other => return Err(format!("--quiet-ports {other}: on or off")),
                 }
+            }
+            "--held-banks" => {
+                o.no_held_banks = match value()?.as_str() {
+                    "on" => false,
+                    "off" => true,
+                    other => return Err(format!("--held-banks {other}: on or off")),
+                };
             }
             "--quiet-phases" => {
                 o.no_quiet_phases = match value()?.as_str() {
@@ -848,6 +858,7 @@ fn finish(mut a: Box<Assembled>, o: &Opts, snapshot: Option<&[u8]>, keys: bool) 
         (speed::RUN_AHEAD, !o.no_run_ahead),
         (speed::SPIN_SKIP, !o.no_spin_skip),
         (speed::QUIET_PORTS, !o.no_quiet_ports),
+        (speed::HELD_BANKS, !o.no_held_banks),
         // The quiet device phases inside the run (the knob QPHASES=off as well)
         (
             speed::QUIET_PHASES,

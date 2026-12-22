@@ -104,6 +104,7 @@ pub(super) fn fabric(
         ctsi_due_late: 0,
         device_phases: 0,
         quiet_ports: true,
+        held_plain: true,
         quiet_accesses: 0,
         mcu_quiet_reads: 0,
         watch: crate::mcu_wait::Watch::default(),

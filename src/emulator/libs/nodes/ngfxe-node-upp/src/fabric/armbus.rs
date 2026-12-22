@@ -73,7 +73,10 @@ impl ArmBus for Fab {
         if self.lead.on && !self.lead_read_ok(pa) {
             return Some(0);
         }
-        let v = self.view.read_plain(&self.stores, pa, w);
+        let v = match self.view.read_plain(&self.stores, pa, w) {
+            None => self.held_read(pa, w),
+            v => v,
+        };
         // a waiting loop's recording (`crate::mcu_wait`)
         if self.watch.on {
             self.watch_read(pa, w, v);
@@ -100,7 +103,7 @@ impl ArmBus for Fab {
         if self.xlat_ilog.is_some() {
             self.xlat_logged(pa, size);
         }
-        self.plain_store() && self.view.write_plain(&mut self.stores, pa, w, value)
+        self.plain_store() && (self.view.write_plain(&mut self.stores, pa, w, value) || self.held_write(pa, w, value))
     }
 
     fn read32(&mut self, pa: u32, ctx: &Origin) -> Data {

@@ -177,6 +177,9 @@ pub struct Fab {
     pub(crate) device_phases: u64,
     /// The DSP's quiet ports are on ([`crate::quiet`], [`crate::node::UppNode::set_quiet_ports`]). Not state.
     pub(crate) quiet_ports: bool,
+    /// The MCU's loads and stores in a bank it holds are plain ones (`held`,
+    /// [`crate::node::UppNode::set_held_banks`]). Not state.
+    pub(crate) held_plain: bool,
     /// The DSP's accesses found quiet. Not state.
     pub(crate) quiet_accesses: u64,
     /// The MCU's reads found quiet (`crate::quiet::mcu_port`). Not state.

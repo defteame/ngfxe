@@ -542,6 +542,12 @@ impl DspMif {
         (self.reg[(CTRL2 >> 1) as usize] >> bank) & 1 != 0
     }
 
+    /// The bank bits of `DSP_DMIfCtrlR2` (bit `n` set: bank `n` is the DSP's).
+    #[must_use]
+    pub const fn banks(&self) -> u16 {
+        self.reg[(CTRL2 >> 1) as usize] & BANK_MASK
+    }
+
     /// The block's report: one line.
     ///
     /// # Errors

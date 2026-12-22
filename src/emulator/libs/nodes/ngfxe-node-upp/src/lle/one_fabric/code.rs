@@ -65,6 +65,21 @@ impl Fab {
         });
     }
 
+    /// Owes the DSP the program ranges that show store `store`'s bytes `[off, off + len)`, as if they were written: a
+    /// translated run may have written there without a word to the stores.
+    #[cfg(mcu_xlat)]
+    pub(crate) fn owe_dsp_code(&mut self, store: StoreId, off: u32, len: u32) {
+        let Some(d) = self.dsp.as_deref_mut() else { return };
+        let (lo, hi) = (u64::from(off), u64::from(off) + u64::from(len));
+        for (r, role) in d.views[MEM].regions().iter().zip(d.roles.iter()) {
+            if role.fetchable()
+                && let Some((s, e)) = shows(r, store, lo, hi)
+            {
+                d.dsp_code.push(s, e);
+            }
+        }
+    }
+
     /// Hands the ARM the code the node owes it (the one fabric only). The ARM's `invalidate_code` drops nothing (mGBA's
     /// fetch reads the backing each time); the call keeps any decode cache there correct.
     pub(crate) fn hand_arm_code(&mut self, cpu: &mut dyn Processor) {

@@ -231,6 +231,10 @@ pub struct McuXlat {
     /// The code pages' marks the TLB's write tags were last looked at for
     /// ([`ngfxe_cpu_arm::mgba::Arm7tdmi::code_marks`]).
     marks: u64,
+    /// The banks the MCU held as the TLB was filled ([`Fab::held_banks`]).
+    banks: Option<u16>,
+    /// The pages of those banks the TLB may write.
+    held: HeldPages,
     /// The waiting loop's stops' generation taken last.
     stops_gen: u64,
     /// Runs go past the quiet device phases ([`McuXlatSetup::phases`]).
@@ -259,6 +263,22 @@ pub struct McuXlat {
     /// It holds blocks made before the code epoch last moved by a load or a carry, or a store's: those run before the
     /// start too.
     carried: bool,
+}
+
+/// The pages of the banks the MCU holds that a TLB entry wrote since the TLB was emptied, as one stretch of their
+/// store: what the DSP is owed after a run, since a translated store tells no one what it wrote.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+struct HeldPages(Option<(StoreId, u32, u32)>);
+
+impl HeldPages {
+    /// Notes the page at offset `off` of `store`.
+    fn note(&mut self, store: StoreId, off: u32) {
+        let end = off + (1 << PAGE);
+        self.0 = Some(match self.0 {
+            Some((s, lo, hi)) if s == store => (s, lo.min(off), hi.max(end)),
+            _ => (store, off, end),
+        });
+    }
 }
 
 impl McuXlat {
@@ -299,6 +319,8 @@ impl McuXlat {
             view_gen: f.view.generation(),
             shape: f.view.regions().to_vec(),
             marks: 0,
+            banks: f.held_banks(),
+            held: HeldPages::default(),
             stops_gen: u64::MAX,
             phases: setup.phases,
             paused: false,
@@ -407,6 +429,7 @@ impl McuXlat {
         for e in self.dispatcher.regs.tlb.iter_mut() {
             *e = TlbEntry::EMPTY;
         }
+        self.held = HeldPages::default();
         self.map_journal();
     }
 

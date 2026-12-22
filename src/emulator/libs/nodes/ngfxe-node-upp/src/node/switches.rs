@@ -58,6 +58,12 @@ impl UppNode {
         self.fab.quiet_ports = on;
     }
 
+    /// Turns the MCU's plain loads and stores in the banks it holds on (the default) or off (`crate::fabric`'s
+    /// `held`). Off, each goes through the banks' window as a device's: the A/B's reference. LLE mode only.
+    pub fn set_held_banks(&mut self, on: bool) {
+        self.fab.held_plain = on;
+    }
+
     /// The DSP's I/O accesses found quiet since the node was built. Not state.
     #[must_use]
     pub fn quiet_accesses(&self) -> u64 {

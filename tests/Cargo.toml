@@ -548,6 +548,10 @@ name = "xlat_carry"
 harness = false     # the translators carried from one session into a second one, against a cold one
 
 [[test]]
+name = "held_banks"
+harness = false     # the 1600's menu over its heap in a bank of the DSP's RAM
+
+[[test]]
 name = "xlat_lockstep"
 harness = false        # the translator in lockstep over the recorded worlds (NGFXE_CACHE/xlat-worlds)
 
