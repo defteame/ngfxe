@@ -343,8 +343,9 @@ function fakeChrome() {
 const profileDir = () => mkdtempSync(join(tmpdir(), "ngfxe-cdp-test-"));
 const QUICK = { quiet: 150, cap: 2000, poll: 20 };
 
-/// The test's own clock for a start's waits (`setTimeout`, `setInterval`, `Date`), so a loaded host's speed changes
-/// nothing: its returned `run(ms)` moves it on 10 ms at a time, the streams' events and the promises settled between.
+/// The test's own clock for a start's or a close's waits (`setTimeout`, `setInterval`, `Date`), so a loaded host's
+/// speed changes nothing: its returned `run(ms)` moves it on 10 ms at a time, the streams' events and the promises
+/// settled between.
 function testsClock(t) {
   t.mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"], now: 1_000_000 });
   return async (ms) => {
@@ -590,12 +591,19 @@ test("a closed browser that exits at once is waited for no longer, and its profi
   assert.equal(other.exitCode, null, "no other process touched");
 });
 
-test("a closed browser that exits late, within the wait, is waited for", async () => {
+test("a closed browser that exits late, within the wait, is waited for", async (t) => {
+  const run = testsClock(t);
   const p = fakeChrome();
-  setTimeout(() => p.exit(0), 200);
-  const { r, ended, gone } = await closing(p);
+  // it exits 200 ms after it is asked to close
+  const closed = closing(p, {
+    ask: async () => {
+      setTimeout(() => p.exit(0), 200);
+    },
+  });
+  await run(400);
+  const { r, ended, gone } = await closed;
   assert.equal(r.exit, "exited");
-  assert.ok(r.exit_ms >= 150, `waited ${String(r.exit_ms)} ms`);
+  assert.equal(r.answered_ms + r.exit_ms, 200, "from the ask to the exit");
   assert.deepEqual(ended, []);
   assert.ok(gone);
 });
