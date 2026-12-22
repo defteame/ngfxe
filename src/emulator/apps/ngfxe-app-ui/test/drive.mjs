@@ -1547,7 +1547,7 @@ export async function phoneMenu(p, name, item, { done = null } = {}) {
   })()`;
   let openedAt = null;
   const said = async (e, seen = null) => {
-    const m = await p.eval(MENU_ITEMS).catch(() => null);
+    const m = await p.eval(`(${MENU_ITEMS})`).catch(() => null);
     const open = openedAt === null ? "-" : `${((Date.now() - openedAt) / 1000).toFixed(1)} s`;
     const blurs = seen ? `; the window's blurs after its button was pressed, ms: ${JSON.stringify(seen.blurs)}` : "";
     return new Error(`${String(e.message ?? e)} (the card's menu open ${open}${blurs}; ${JSON.stringify(m)})`);
