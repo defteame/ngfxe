@@ -65,11 +65,23 @@ pub const HOT: u32 = 1_024;
 /// price is up to two thirds more of the modem's blocks.
 const BESIDE_HOT: u32 = 128;
 
+/// The meetings before a block is made on an ARM host, unless the executor names fewer, with [`ARM_MAX_BUNDLES`].
+///
+/// Shorter blocks made sooner \[C: the 6610i's held call from a cold translator, M steps a second in each 100 M steps
+/// (real time is 26). A phone's Cortex-A76 at 1.8 GHz: 9.4, 12.3, 13.6, 15.4 with 1,024 meetings and 64 bundles; 10.4,
+/// 15.6, 15.6, 16.1 with 256 and 24. An Apple M2: 55, 76, 82, 92 and 61, 90, 91, 94. On the A76, 128 meetings gave less
+/// in the first 100 M steps, 16 bundles less from the second on\].
+const ARM_HOT: u32 = 256;
+
+/// The longest block on an ARM host, in bundles (`FrontOptions::max_bundles`), with [`ARM_HOT`].
+const ARM_MAX_BUNDLES: u32 = 24;
+
 /// A translator over `exec` for a DSP core of knobs `cfg`, with the page-0 words `slow` ([`xlat_slow_words`]) marked
 /// slow: run-ahead's budget in cycles; a port access in a block's first bundle only (a block that reaches the I/O
 /// space is held to the step's edge; the rest of its bundles go in further blocks, run to the run's limit); blocks
-/// made after `hot` meetings (`None`: the executor's own, else [`HOT`]); the polls of `poll_port` left to the core
-/// (with `None`, a poll of any port translates as any loop does).
+/// made after `hot` meetings (`None`: the executor's own, else [`HOT`]), on an ARM host after `ARM_HOT` at most and no
+/// longer than `ARM_MAX_BUNDLES`; the polls of `poll_port` left to the core (with `None`, a poll of any port translates
+/// as any loop does).
 pub fn translator<E: Executor<C55x>>(
     exec: E,
     cfg: &Config,
@@ -77,7 +89,12 @@ pub fn translator<E: Executor<C55x>>(
     poll_port: Option<u16>,
     hot: Option<u32>,
 ) -> Dispatcher<E> {
-    let hot = hot.or(exec.caps().hot).unwrap_or(HOT);
+    let mut hot = hot.or(exec.caps().hot).unwrap_or(HOT);
+    let mut max_bundles = front::FrontOptions::default().max_bundles;
+    if cfg!(target_arch = "aarch64") {
+        hot = hot.min(ARM_HOT);
+        max_bundles = ARM_MAX_BUNDLES;
+    }
     let mut x = Dispatcher::new(
         exec,
         DispatchOptions {
@@ -87,6 +104,7 @@ pub fn translator<E: Executor<C55x>>(
                 icache: cfg.icache == ICacheModel::Lead3,
                 io: front::IoMode::FirstBundle,
                 poll_port,
+                max_bundles,
                 ..front::FrontOptions::default()
             },
             hot,
