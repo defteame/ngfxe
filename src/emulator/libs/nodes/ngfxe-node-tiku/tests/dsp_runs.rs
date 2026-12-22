@@ -20,9 +20,9 @@ use ngfxe_ip_wd2::{icv, timer};
 use ngfxe_isa_c55x::encode::encode_bits;
 use ngfxe_node_tiku::levers::{
     DSP_BATCH, DSP_CODE_OWN, DSP_XLAT, DSPS_APART, DSPS_APART_BACK, DSPS_APART_FALL_BACK, DSPS_APART_FIRST_BLOCKS,
-    MCU_LEAD, MCU_LEAD_BACK, MCU_LEAD_BARE, MCU_LEAD_CLOSED_LOOPS, MCU_LEAD_DIRECT_STEP, MCU_LEAD_DSPS,
-    MCU_LEAD_LAZY_MASK, MCU_LEAD_MASK_CHECK, MCU_LEAD_WAIT_CHECK, MCU_LEAD_WINDOW_WRITES, MCU_LEAD_XLAT, MCU_WAIT,
-    QUIET_WRITES,
+ MCU_LEAD, MCU_LEAD_BACK, MCU_LEAD_BARE,
+    MCU_LEAD_CLOSED_LOOPS, MCU_LEAD_DIRECT_STEP, MCU_LEAD_DSPS, MCU_LEAD_LAZY_MASK, MCU_LEAD_MASK_CHECK,
+    MCU_LEAD_PAIR_WRITES, MCU_LEAD_WAIT_CHECK, MCU_LEAD_WINDOW_WRITES, MCU_LEAD_XLAT, MCU_WAIT, QUIET_WRITES,
 };
 use ngfxe_node_tiku::mail::{DSPS, MAIL};
 use ngfxe_node_tiku::mcu_xlat::{McuXlatMode, McuXlatSetup};
@@ -3039,6 +3039,136 @@ fn the_mcu_s_lead_over_both_dsps_ends_where_the_steps_do() {
 #[test]
 fn the_mcu_s_translated_lead_over_both_dsps_ends_where_the_steps_do() {
     lead_both_same(true);
+}
+
+/// Adds to the block's word `word` over and over; where `shared`, writes the RAM the DSPs share once a round too, an
+/// event that ends the A-DSP's run and can set the C-DSP back over an addition.
+fn block_writer(word: u32, shared: bool) -> Vec<u8> {
+    let mut p = Vec::new();
+    stacks(&mut p);
+    let start = CODE + p.len() as u32;
+    for _ in 0..4 {
+        // ADD #1, *(#word)
+        ins(
+            &mut p,
+            "11110111 MMMMMMMM KKKKKKKK KKKKKKKK",
+            &[(b'M', ABS23), (b'K', 1)],
+            Some(word),
+        );
+        work(&mut p, 1);
+    }
+    if shared {
+        put(&mut p, SHARED + 0x80, 1);
+    }
+    p.extend_from_slice(&far(start));
+    p
+}
+
+/// [`block_writer`] at `word` on one DSP or both beside a busy MCU that reads the C-DSP's block through its window each
+/// round, the same as the steps with `mcu-lead.pair-writes` off, on, and on with every lead and window set back.
+fn write_world(both: bool, word: u32, quiet: bool) -> Vec<TikuNode> {
+    let mut code = mcu_beside(40, both);
+    let timer = code.iter_mut().find(|v| **v == TIMER0_COUNT).unwrap();
+    *timer = ngfxe_node_tiku::map::CDSP_WINDOW + 0x4000;
+    let programs = [block_writer(word, false), block_writer(word, true)];
+    let make = || {
+        let mut n = build_with(&code, &[], [&programs[0], &programs[1]]);
+        assert!(n.set_speed("quiet-writes.block", quiet));
+        n
+    };
+    let mut steps = make();
+    assert!(steps.set_speed(DSP_BATCH, false));
+    let mut nodes = Vec::new();
+    for (on, back) in [(false, false), (true, false), (true, true)] {
+        let mut n = make();
+        for lever in [
+            MCU_LEAD,
+            MCU_LEAD_DSPS,
+            MCU_LEAD_WINDOW_WRITES,
+            DSPS_APART,
+            DSPS_APART_FIRST_BLOCKS,
+        ] {
+            assert!(n.set_speed(lever, true));
+        }
+        assert!(n.set_speed(MCU_LEAD_PAIR_WRITES, on));
+        assert!(n.set_speed(MCU_LEAD_BACK, back) && n.set_speed(DSPS_APART_BACK, back));
+        n.set_mcu_xlat_with(McuXlatMode::On, SOON).unwrap();
+        for k in 0..2 {
+            assert!(n.use_dsp_executor(k, ngfxe_xlat::exec::Safe::new(), Some(1)));
+        }
+        nodes.push(n);
+    }
+    let mut said = Vec::new();
+    let mut lines = [Vec::new(), Vec::new(), Vec::new()];
+    for p in [2_001, 4_007, 10_013] {
+        run(&mut steps, p, &mut said);
+        let want = state(&mut steps);
+        for (i, n) in nodes.iter_mut().enumerate() {
+            run_beside(n, p, &mut lines[i]);
+            assert_eq!(said, lines[i], "lines at {p}, way {i}");
+            let got = state(n);
+            assert_eq!(got.len(), want.len());
+            for (w, g) in want.iter().zip(got) {
+                assert!(*w == g, "section {} at {p}, way {i}", w.0);
+            }
+        }
+    }
+    nodes
+}
+
+/// **A DSP's writes to its own block run on in a window beside a leading MCU** (`mcu-lead.pair-writes`), both DSPs' runs
+/// ending less often at them, and are undone where the window is set back. Not where one DSP runs alone.
+#[test]
+fn writes_to_a_dsp_s_own_block_run_on_in_a_window_and_are_undone_with_it() {
+    let nodes = write_world(true, 0x40_2000, true);
+    let (off, on, back) = (census(&nodes, 0), census(&nodes, 1), census(&nodes, 2));
+    assert_eq!(off.block_writes, [0; 2]);
+    assert!(on.block_writes.iter().all(|n| *n > 0), "{on:?}");
+    assert!(on.first[1] < off.first[1], "{off:?}, {on:?}");
+    assert!(
+        back.back > 0 && back.blocks_runs > 0 && back.block_writes[0] > 0,
+        "{back:?}"
+    );
+    let nodes = write_world(false, 0x40_2000, true);
+    for i in 0..3 {
+        assert_eq!(census(&nodes, i).block_writes, [0; 2], "way {i}");
+    }
+}
+
+/// None runs on where another master may see it: the reset vector's page in the block and at its own address, the RAM the
+/// DSPs share, the API RAM; nor with `quiet-writes.block` off.
+#[test]
+fn no_write_another_master_sees_runs_on() {
+    use ngfxe_node_tiku::dsp_views::{BLOCK_BASE, RESET_IN_BLOCK, RESET_PAGE};
+    for (word, quiet) in [
+        ((BLOCK_BASE + RESET_IN_BLOCK + 0x30) / 2, true),
+        ((RESET_PAGE + 0x30) / 2, true),
+        (SHARED + 0x300, true),
+        (0x1_6100, true), // the API RAM
+        (0x40_2000, false),
+    ] {
+        let nodes = write_world(true, word, quiet);
+        for i in 0..3 {
+            assert_eq!(census(&nodes, i).block_writes, [0; 2], "{word:#x}, way {i}");
+        }
+        assert!(census(&nodes, 1).first[1] > 0, "{word:#x}");
+    }
+}
+
+/// Beside a sleeping MCU, whose window may cross at any step, each still ends its run.
+#[test]
+fn writes_to_a_dsp_s_own_block_end_its_run_beside_a_sleeping_mcu() {
+    let c = block_writer(0x40_2000, false);
+    let a = block_writer(0x40_2000, true);
+    let nodes = ways_same_at(
+        &|| build([&c, &a]),
+        &[("asleep", &[DSPS_APART, MCU_LEAD_PAIR_WRITES])],
+        &[2_001, 4_007],
+    );
+    let s = census(&nodes, 0);
+    assert_eq!(s.in_leads, 0);
+    assert!(s.first[1] > 0, "{s:?}");
+    assert_eq!(s.block_writes, [0; 2]);
 }
 
 /// [`mcu_reading`] releasing both DSPs, the A-DSP writing the word the MCU reads ([`dsp_writing`]) beside the C-DSP at

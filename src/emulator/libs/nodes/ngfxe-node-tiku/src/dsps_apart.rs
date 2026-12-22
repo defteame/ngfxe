@@ -25,6 +25,9 @@
 //! DSP's alone (no other master writes it), so a granule put back is the window's top's in every word, as the word
 //! entries would leave it.
 //!
+//! With `mcu-lead.pair-writes`, in a window beside a leading MCU, either DSP's write to its own block runs on
+//! (`crate::quiet_writes`); the first run journals such a word by itself, never as a granule.
+//!
 //! The A-DSP runs second as a DSP alone runs, in its blocks, its quiet ports passed and an event ending its run at its
 //! step's end (`TikuNode::run_dsp_to`), bounded by the first's stop: to the end of step `f - 1` (its slice of a step
 //! follows the C-DSP's). It is never set back, so what it does stands.
@@ -238,13 +241,15 @@ impl Fab {
     }
 
     /// A first run's data write at `word`, before it acts: journaled where it is plain (the DSP's own RAM, writable,
-    /// counted by nothing but the view), else the stall that ends the bundle before it.
+    /// counted by nothing but the view) or its own block's in a lead (`mcu-lead.pair-writes`), else the stall that ends
+    /// the bundle before it.
     pub(crate) fn apart_write(&mut self, word: u32) -> Result<(), BusFault> {
         let b = words::byte_of(word);
         if in_sdram(b) {
             return Err(self.apart_meet(Meet::Sdram));
         }
-        let d = &self.dsps[self.dsp_index()];
+        let k = self.dsp_index();
+        let d = &self.dsps[k];
         let plain = d.mem_region_peek(b).and_then(|i| {
             let r = d.views[MEM].region(i)?;
             let back = r.backing?;
@@ -257,12 +262,15 @@ impl Fab {
                 (r.base, r.size),
             ))
         });
-        let (store, off, span) = match plain {
-            Some((Role::Iram, true, store, off, span)) if !past_reach(word) => (store, off, span),
+        let (store, off, span, internal) = match plain {
+            Some((Role::Iram, true, store, off, span)) if !past_reach(word) => (store, off, span, true),
+            Some((Role::Bank(_), true, store, off, span)) if self.lead_block_write(k, word, d.events) => {
+                (store, off, span, false)
+            }
             Some((role, ..)) if role.shared() => return Err(self.apart_meet(Meet::Shared)),
             _ => return Err(self.apart_meet(Meet::Write)),
         };
-        if self.apart.granules && self.apart_save_granule(store, off, word, span) {
+        if internal && self.apart.granules && self.apart_save_granule(store, off, word, span) {
             return Ok(());
         }
         let at = off as usize;
@@ -534,6 +542,8 @@ impl Ended {
 /// What the windows did since the node was built (this process's work, not state).
 #[derive(Copy, Clone, Debug, PartialEq, Eq, Default)]
 pub struct DspsApartStats {
+    /// Each DSP's writes to its own block that ran on in a lead (`mcu-lead.pair-writes`), those later undone too.
+    pub block_writes: [u64; 2],
     /// Windows taken.
     pub windows: u64,
     /// Steps both DSPs finished in them.
@@ -647,6 +657,12 @@ impl DspsApartStats {
             s.no[4],
             s.no[5]
         )];
+        if s.block_writes != [0; 2] {
+            let [c, a] = s.block_writes;
+            out.push(format!(
+                "dsps-apart writes to their own blocks run on: C-DSP {c}, A-DSP {a}"
+            ));
+        }
         if s.windows != 0 {
             out.push(format!(
                 "dsps-apart the C-DSP's first runs ended before {}; the A-DSP's at {}",
