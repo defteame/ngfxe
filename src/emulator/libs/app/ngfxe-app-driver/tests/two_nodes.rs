@@ -182,6 +182,7 @@ struct Watching {
     /// Whether its outputs have power, the displays' and the keypad's light, percent, as the last status told them.
     light: (bool, u8, u8),
     last: BTreeMap<u8, (FrameHeader, Vec<u8>)>,
+    /// The folder's log, which has each line at once (the page has it with the next status).
     log: Vec<String>,
     /// What the page was told in a notice.
     notices: Vec<String>,
@@ -246,7 +247,6 @@ impl Host for Watching {
                 self.switched_off = s.switched_off;
                 self.keys = s.keys_down;
             }
-            PageEvent::Log { lines } => self.log.extend(lines),
             PageEvent::Notice(n) => self.notices.push(n.text),
             _ => {}
         }
@@ -280,8 +280,10 @@ impl Host for Watching {
         }
     }
     fn job(&mut self, job: Job) {
-        if let Job::Snapshot { path, bytes, .. } = job {
-            self.snapshot = Some((path, bytes));
+        match job {
+            Job::Snapshot { path, bytes, .. } => self.snapshot = Some((path, bytes)),
+            Job::Log { lines, .. } => self.log.extend(lines),
+            _ => {}
         }
     }
     fn download(&mut self, _name: &str, _bytes: Vec<u8>) {}

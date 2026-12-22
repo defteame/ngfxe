@@ -145,12 +145,19 @@ fn opened(h: &mut Net, from: Option<Vec<u8>>) -> Box<Phone<TcpEndpoint>> {
     }
 }
 
-/// The internet's and the relay's answers that reached the phone in its next slices.
-fn reached(p: &mut Phone<TcpEndpoint>, h: &mut Net) -> [usize; 2] {
-    h.lines.clear();
+/// The phone's next slices, and the status after them: the lines they logged go to the page with it.
+fn slices(p: &mut Phone<TcpEndpoint>, h: &mut Net) {
     for _ in 0..4 {
         let _ = p.step(h);
     }
+    h.now.set(h.now.get() + 1_000_000);
+    let _ = p.step(h);
+}
+
+/// The internet's and the relay's answers that reached the phone in its next slices.
+fn reached(p: &mut Phone<TcpEndpoint>, h: &mut Net) -> [usize; 2] {
+    h.lines.clear();
+    slices(p, h);
     ["internet's answer to request 7 ", "the host opened link 9 "]
         .map(|what| h.lines.iter().filter(|l| l.contains(what)).count())
 }
@@ -240,9 +247,7 @@ fn with_links(file: &[u8]) -> Vec<u8> {
 
 /// The connections the phone is told are gone in its next slices, and the ones it asks the host for.
 fn told_and_asked(p: &mut Phone<TcpEndpoint>, h: &mut Net) -> (Vec<u32>, Vec<u32>) {
-    for _ in 0..4 {
-        let _ = p.step(h);
-    }
+    slices(p, h);
     let told = |l: &String| {
         let (_, rest) = l.split_once("the relay: link ")?;
         rest.split_once(" gone: ")?.0.parse().ok()

@@ -67,10 +67,8 @@ impl Host for Kept {
         1_790_000_000
     }
     fn post(&mut self, e: PageEvent) {
-        match e {
-            PageEvent::Notice(n) => self.notices.push(n.text),
-            PageEvent::Log { lines } => self.lines.extend(lines),
-            _ => {}
+        if let PageEvent::Notice(n) = e {
+            self.notices.push(n.text);
         }
     }
     fn frame(&mut self, _header: &FrameHeader, _rgb: &[u8]) {}
@@ -80,8 +78,11 @@ impl Host for Kept {
         Ok(Given::Kept)
     }
     fn job(&mut self, job: Job) {
-        if let Job::Write { path, bytes } = job {
-            self.written.push((path, bytes));
+        match job {
+            Job::Write { path, bytes } => self.written.push((path, bytes)),
+            // the folder's log has each line at once, the page with its next status
+            Job::Log { lines, .. } => self.lines.extend(lines),
+            _ => {}
         }
     }
     fn download(&mut self, _name: &str, _bytes: Vec<u8>) {}

@@ -384,6 +384,8 @@ pub struct Phone<E: Opens> {
     /// The status as last made (boxed like the counters).
     last_status: Box<PhoneStatus>,
     last_status_at: u64,
+    /// Log lines the page has not been given yet ([`Phone::say_lines`]).
+    lines_due: Vec<String>,
     /// Whether the phone has drawn a picture since it was switched on.
     drawn: status::Drawn,
     /// The position its start brings it into, until the first step has.
@@ -696,6 +698,7 @@ impl<E: Opens> Phone<E> {
             frames: Vec::new(),
             last_status: Box::default(),
             last_status_at: 0,
+            lines_due: Vec::new(),
             drawn: status::Drawn::default(),
             begins,
             switch_on: switches,
@@ -772,7 +775,7 @@ impl<E: Opens> Phone<E> {
 
     /// Logs the phone's DSP when the session opens, where it is not the stand-in, with where its sounds are kept; no
     /// notice (the bar's DSP meter shows the mode).
-    fn say_dsp<H: Host>(&self, h: &mut H) {
+    fn say_dsp<H: Host>(&mut self, h: &mut H) {
         // the web runs the stand-in or LLE mode (`crate::dsp`): only LLE mode is said
         if !dsp::lle(&self.dsp) {
             return;
@@ -929,6 +932,8 @@ impl<E: Opens> Phone<E> {
     fn set_state<H: Host>(&mut self, h: &mut H, st: PhoneState) {
         self.moment_at(h, &st);
         self.state = st.clone();
+        // a failure's view shows the lines that came before it
+        self.say_lines(h);
         h.post(PageEvent::State { state: st });
     }
 
@@ -998,7 +1003,9 @@ impl<E: Opens> Phone<E> {
             .collect()
     }
 
-    fn log<H: Host>(&self, h: &mut H, lines: Vec<String>) {
+    /// Lines for the log: to the folder's file at once, to the page with the next status ([`Phone::say_lines`]), at
+    /// once where no status is to come, the phone not running.
+    fn log<H: Host>(&mut self, h: &mut H, lines: Vec<String>) {
         if lines.is_empty() {
             return;
         }
@@ -1006,7 +1013,21 @@ impl<E: Opens> Phone<E> {
             path: format!("{}/{}", self.dir, ngfxe_app_model::folder::SESSION_LOG),
             lines: lines.clone(),
         });
-        h.post(PageEvent::Log { lines });
+        self.lines_due.extend(lines);
+        if self.paused || self.ended || self.closed {
+            self.say_lines(h);
+        }
+    }
+
+    /// Gives the page the lines it has not had. They go with the status, not each as it comes: a ringing phone prints
+    /// many a second, and each event on its own is a message between threads and a change of the page's view, whether
+    /// its log is open or not.
+    fn say_lines<H: Host>(&mut self, h: &mut H) {
+        if !self.lines_due.is_empty() {
+            h.post(PageEvent::Log {
+                lines: std::mem::take(&mut self.lines_due),
+            });
+        }
     }
 
     /// Whether the phone runs as fast as the computer can now: the speed the person chose, or a fast start's.
@@ -2045,6 +2066,7 @@ impl<E: Opens> Phone<E> {
         let now = h.wall_us();
         let due = now.saturating_sub(self.last_status_at) >= STATUS_EVERY_US;
         if force || changed || due {
+            self.say_lines(h);
             st.mic_level = std::mem::take(&mut self.mic_peak);
             h.post(PageEvent::Status(Box::new(st.clone())));
             self.stats.parts.status_posts += 1;

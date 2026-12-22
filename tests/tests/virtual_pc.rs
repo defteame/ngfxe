@@ -251,11 +251,12 @@ fn drive(test: &str, build: &str, die: &Path, dir: &Path, reference: &serde_json
 
 // --- the web core's driver ---------------------------------------------------------------------------------------
 
-/// A native host for the worker's driver: a wall clock the test moves, the page's log, and the PC module, exchanged
+/// A native host for the worker's driver: a wall clock the test moves, the phone's log, and the PC module, exchanged
 /// with once a slice as on the desktop.
 #[derive(Default)]
 struct PageHost {
     wall: u64,
+    /// The folder's log, which has each line at once (the page has it with the next status).
     log: Vec<String>,
     /// The snapshot saved last.
     snapshot: Option<Vec<u8>>,
@@ -271,11 +272,7 @@ impl ngfxe_app_driver::driver::Host for PageHost {
     fn unix(&self) -> i64 {
         1_790_000_000
     }
-    fn post(&mut self, e: ngfxe_app_driver::driver::PageEvent) {
-        if let ngfxe_app_driver::driver::PageEvent::Log { lines } = e {
-            self.log.extend(lines);
-        }
-    }
+    fn post(&mut self, _: ngfxe_app_driver::driver::PageEvent) {}
     fn frame(&mut self, _: &ngfxe_app_driver::driver::FrameHeader, _: &[u8]) {}
     fn pcm(&mut self, _: u64, _: &[i16], _: &[i16]) {}
     fn audio_flush(&mut self) {}
@@ -286,8 +283,10 @@ impl ngfxe_app_driver::driver::Host for PageHost {
         Ok(ngfxe_app_driver::driver::Given::Kept)
     }
     fn job(&mut self, j: ngfxe_app_driver::driver::Job) {
-        if let ngfxe_app_driver::driver::Job::Snapshot { bytes, .. } = j {
-            self.snapshot = Some(bytes);
+        match j {
+            ngfxe_app_driver::driver::Job::Snapshot { bytes, .. } => self.snapshot = Some(bytes),
+            ngfxe_app_driver::driver::Job::Log { lines, .. } => self.log.extend(lines),
+            _ => {}
         }
     }
     fn download(&mut self, _: &str, _: Vec<u8>) {}

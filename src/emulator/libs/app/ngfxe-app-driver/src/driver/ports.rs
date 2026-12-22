@@ -170,6 +170,10 @@ impl<E: Opens> Phone<E> {
             self.links.after_events(&mut self.s, h.wall_us(), &mut lines);
         }
         self.log(h, lines);
+        if wait.is_some() {
+            // no slice now, so no status
+            self.say_lines(h);
+        }
         wait.map(|us| {
             self.step_end = None;
             Next::Sleep(us)

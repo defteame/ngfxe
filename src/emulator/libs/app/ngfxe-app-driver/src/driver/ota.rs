@@ -76,7 +76,7 @@ impl Offers {
 impl<E: Opens> Phone<E> {
     /// The suites the folder keeps, as the log says at the start: offered again, or kept and not offered where the
     /// phone's network has no internet for them.
-    pub(super) fn say_kept(&self, h: &mut impl Host, kept: &[String], offered: &[String]) {
+    pub(super) fn say_kept(&mut self, h: &mut impl Host, kept: &[String], offered: &[String]) {
         if kept.is_empty() {
             return;
         }
