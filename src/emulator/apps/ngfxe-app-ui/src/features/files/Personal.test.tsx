@@ -235,14 +235,23 @@ describe("Export all content… of a running phone", () => {
   const open = async (mock: MockOptions) => {
     const r = await at(null, mock);
     await r.user.click(await within(region()).findByRole("button", { name: "Export all content…" }));
-    return { ...r, dialog: within(await screen.findByRole("dialog", { name: "Export all content" })) };
+    const dialog = within(await screen.findByRole("dialog", { name: "Export all content" }));
+    /** Clicks Export once the phone's files are listed: until then it is disabled. */
+    const start = async () => {
+      const button = await dialog.findByRole("button", { name: "Export" });
+      await waitFor(() => {
+        expect(button).toBeEnabled();
+      });
+      await r.user.click(button);
+    };
+    return { ...r, dialog, start };
   };
 
   it("reads the lists ticked first, then writes them with the files", async () => {
-    const { h, user, asked, dialog } = await open({ still: true });
+    const { h, user, asked, dialog, start } = await open({ still: true });
     await user.click(await dialog.findByRole("checkbox", { name: "Calls" }));
     const work = vi.spyOn(h.core, "exportFiles");
-    await user.click(dialog.getByRole("button", { name: "Export" }));
+    await start();
     expect(asked).toHaveBeenCalledExactlyOnceWith(["contacts", "messages", "calendar"]);
     expect(await dialog.findByText(/^Exported \d+ files/)).toBeInTheDocument();
     const what = work.mock.calls[0]?.[1];
@@ -252,13 +261,13 @@ describe("Export all content… of a running phone", () => {
   });
 
   it("has the lists alone where the phone has no file system, and writes them", async () => {
-    const { h, user, asked, dialog } = await open({ phoneFiles: "none", still: true });
+    const { h, asked, dialog, start } = await open({ phoneFiles: "none", still: true });
     const what = within(await dialog.findByRole("group", { name: "What to export" }));
     expect(what.getAllByRole("checkbox")).toHaveLength(4);
     for (const name of ["Contacts", "Text messages", "Calendar, to-do list and notes", "Calls"])
       expect(what.getByRole("checkbox", { name })).toBeChecked();
     const work = vi.spyOn(h.core, "exportFiles");
-    await user.click(dialog.getByRole("button", { name: "Export" }));
+    await start();
     expect(asked).toHaveBeenCalledExactlyOnceWith(["contacts", "messages", "calendar", "calls"]);
     expect(await dialog.findByText(/^Exported \d+ files/)).toBeInTheDocument();
     expect(work.mock.calls[0]?.[1].groups).toEqual([]);
@@ -266,8 +275,8 @@ describe("Export all content… of a running phone", () => {
   });
 
   it("says at its end what of the lists is not in it", async () => {
-    const { user, dialog } = await open({ personal: "short", still: true });
-    await user.click(await dialog.findByRole("button", { name: "Export" }));
+    const { dialog, start } = await open({ personal: "short", still: true });
+    await start();
     expect(await dialog.findByText(/^Exported \d+ files/)).toBeInTheDocument();
     expect(
       dialog.getByText("The SIM card's PIN has not been given, so what the card keeps is not in the export."),
@@ -275,8 +284,8 @@ describe("Export all content… of a running phone", () => {
   });
 
   it("is a checklist while the phone is read, and Stop ends it with nothing written", async () => {
-    const { h, user, dialog } = await open({ personal: "held" });
-    await user.click(await dialog.findByRole("button", { name: "Export" }));
+    const { h, user, dialog, start } = await open({ personal: "held" });
+    await start();
     const list = within(await dialog.findByRole("list", { name: "Reading the phone" }));
     expect(list.getAllByRole("listitem").map((x) => x.textContent.replace(/\d.*$/, "").trim())).toEqual([
       "Contacts",
@@ -291,8 +300,8 @@ describe("Export all content… of a running phone", () => {
   });
 
   it("says which list could not be read, and writes nothing half", async () => {
-    const { h, user, dialog } = await open({ personal: "failed", still: true });
-    await user.click(await dialog.findByRole("button", { name: "Export" }));
+    const { h, dialog, start } = await open({ personal: "failed", still: true });
+    await start();
     expect(await dialog.findByRole("alert")).toHaveTextContent(
       "Contacts could not be read. The phone didn't answer. It may be busy. Try again, or untick what can't be read.",
     );
