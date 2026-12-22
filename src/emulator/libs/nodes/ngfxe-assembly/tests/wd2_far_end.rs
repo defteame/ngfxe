@@ -20,7 +20,7 @@ use ngfxe_node_wd2::{NOR_SLOT, board_facts};
 use ngfxe_vnet::{Call, CallState, Vnet};
 
 /// The boards.
-const BOARDS: [&str; 1] = ["rh51-r1"];
+const BOARDS: [&str; 2] = ["rh51-r1", "nhl10-8414"];
 /// The number at the other end, whose last digit names its sound.
 const PEER: &[u8] = b"+15551234";
 

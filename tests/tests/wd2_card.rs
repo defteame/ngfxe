@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The 7610's (WD2, `RH-51`) memory card. Needs `--features wd2` and the first build's die in the die cache
-//! (`NGFXE_CACHE`; `ngfxe factory build rh51-v4.0421.4` makes it): a loud skip without it.
+//! The WD2 phones' memory card (the 7610's and the 6600's, [`PHONES`]). Needs `--features wd2` and each one's die in the
+//! die cache (`NGFXE_CACHE`; `ngfxe factory build rh51-v4.0421.4 nhl10-v5.53.0` makes them): a loud skip of the phone
+//! without it.
 //!
 //! The die its build pins, started again as a session runs it with a blank card of 32 MB made here in its slot, no SIM
 //! card and no cell on the air, the DSP's own code running (LLE mode), the power key pressed as the factory's procedure
@@ -27,7 +28,7 @@ use ngfxe_emu_proto::options::{ImageSource, SessionOptions};
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
 use ngfxe_tests::soak::{SECOND, secs};
-use ngfxe_tests::wd2::BUILD;
+use ngfxe_tests::wd2::PHONES;
 use ngfxe_tests::{fail, knob, read_image};
 
 /// The run's bound: 60 s of phone time.
@@ -40,7 +41,7 @@ const CHUNK: u64 = SECOND / 4;
 const SECTORS: u32 = 32 * 1024 * 2;
 
 /// What the session's node holds of the card: its commands, those it left unanswered, its sectors read and written, and
-/// the port's time-outs; and of the port, the writes to it, the commands it started and the card's supply.
+/// the port's time-outs; and of the port, the writes to it and the commands it started.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct Card {
     commands: u64,
@@ -50,7 +51,6 @@ struct Card {
     timeouts: u64,
     writes: u64,
     starts: u64,
-    supplied: bool,
 }
 
 /// The card's counts as the session's node holds them now; `None` without a WD2 node or a card in its slot.
@@ -68,16 +68,15 @@ fn card_of(s: &Session) -> Option<Card> {
         timeouts: slot.run.n_timeouts,
         writes: d.mmc.n_wr.iter().sum(),
         starts: slot.run.n_commands,
-        supplied: d.gpio.driven(ngfxe_node_wd2::wiring::MMC_SUPPLY_LINE) == Some(true),
     })
 }
 
 /// The die started again with a blank card in its slot, run past the card's first sector read (the module's text).
-fn reads_the_card(c: &mut Checks) -> Result<(), Failed> {
-    let die = read_image(BUILD)?;
+fn reads_the_card(c: &mut Checks, build: &'static str) -> Result<(), Failed> {
+    let die = read_image(build)?;
     let (_, b) = ngfxe_catalogue::CATALOGUE
-        .build(BUILD)
-        .ok_or_else(|| fail("the first build is not registered"))?;
+        .build(build)
+        .ok_or_else(|| fail(format!("{build}: not registered")))?;
     c.eq(
         "the die the build pins",
         Some(sha256_hex(&die).to_string().as_str()),
@@ -115,12 +114,11 @@ fn reads_the_card(c: &mut Checks) -> Result<(), Failed> {
         };
         if (k != seen && lines < 24) || steps % (10 * SECOND) < CHUNK {
             say(&format!(
-                "wd2_card @{steps} ({}): the port written {} time(s), {} start(s), the card's supply {}; {} command(s), \
-                 {} unanswered; {} sector(s) read, {} written; {} time-out(s)",
+                "wd2_card {build} @{steps} ({}): the port written {} time(s), {} start(s); {} command(s), {} unanswered; \
+                 {} sector(s) read, {} written; {} time-out(s)",
                 secs(steps),
                 k.writes,
                 k.starts,
-                if k.supplied { "on" } else { "off" },
                 k.commands,
                 k.unanswered,
                 k.read,
@@ -143,7 +141,7 @@ fn reads_the_card(c: &mut Checks) -> Result<(), Failed> {
     };
     let k = card_of(&s).unwrap_or_default();
     say(&format!(
-        "wd2_card {BUILD}: the run ended at step {steps} ({}; {stop:?}) after {:.0} s of host time; the card's first \
+        "wd2_card {build}: the run ended at step {steps} ({}; {stop:?}) after {:.0} s of host time; the card's first \
          command by step {first_command:?}, its first sector read by step {read_at:?}; {} command(s), {} unanswered; \
          {} sector(s) read, {} written; {} time-out(s) of the port",
         secs(steps),
@@ -177,7 +175,12 @@ fn reads_the_card(c: &mut Checks) -> Result<(), Failed> {
 }
 
 fn main() {
-    let name = "wd2: the 7610 starts a blank card in its slot and reads it: its driver powers and starts the card and \
-                reads its first sector through the DMA, writing nothing";
-    trial::run(vec![trial::on_die(name, BUILD, false, reads_the_card)]);
+    let phone = |(build, phone): (&'static str, &'static str)| {
+        let name = format!(
+            "wd2: the {phone} starts a blank card in its slot and reads it: its driver powers and starts the card and \
+             reads its first sector through the DMA, writing nothing"
+        );
+        trial::on_die(&name, build, false, move |c| reads_the_card(c, build))
+    };
+    trial::run(PHONES.map(phone).into());
 }

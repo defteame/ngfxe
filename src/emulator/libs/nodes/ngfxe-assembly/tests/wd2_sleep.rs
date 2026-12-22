@@ -18,8 +18,9 @@ use ngfxe_emu_machine::{Audit, RunStop};
 use ngfxe_node_wd2::levers::{ALL, MCU_STRETCH, MCU_XLAT};
 use ngfxe_node_wd2::{NOR_SLOT, Wd2Node, board_facts, mdi, wiring};
 
-/// The boards.
-const BOARDS: [&str; 1] = ["rh51-r1"];
+/// The boards: Timer0's counts in the kernel's tick, and a direct key of the five-way key's with the GPIO line it pulls
+/// low.
+const BOARDS: [(&str, u32, &str, u16); 2] = [("rh51-r1", 482_421, "select", 7), ("nhl10-8414", 406_250, "down", 23)];
 /// Steps a guest second.
 const SECOND: u64 = 26_000_000;
 /// The kernel's tick, 15,625 µs, in steps.
@@ -165,8 +166,8 @@ enum Wake {
 /// DSP's mailbox; the CTSI's sleep clock. Nothing runs before it, and a source left disabled ends nothing.
 #[test]
 fn every_interrupt_ends_the_mcu_s_sleep() {
-    let light = 482_421 * 5;
-    for board in BOARDS {
+    for (board, tick, key, line) in BOARDS {
+        let light = tick * 5;
         for (what, wake) in [
             ("Timer0", Wake::Timer(0, light, 5 * TICK)),
             ("Timer5", Wake::Timer(5, 5 * 512, 5 * TICK)),
@@ -188,7 +189,7 @@ fn every_interrupt_ends_the_mcu_s_sleep() {
                     p.source(FIQ_ENABLE, 3);
                     p.timer(3, light);
                 }
-                Wake::Key => p.source(IRQ_ENABLE, 29 + 2 * 7), // IrqGPIO7Low
+                Wake::Key => p.source(IRQ_ENABLE, 29 + 2 * line), // IrqGPIO<line>Low
                 Wake::Ctsi(net) => p.ctsi(net),
             }
             p.sleep();
@@ -205,7 +206,7 @@ fn every_interrupt_ends_the_mcu_s_sleep() {
             match wake {
                 Wake::Key => {
                     let keys = a.resolved.board.keys.keys;
-                    let id = keys.iter().position(|k| k.name == "select").expect("the key") as u16;
+                    let id = keys.iter().position(|k| k.name == key).expect("the key") as u16;
                     assert!(matches!(
                         a.machine.step_node_mut().input(&Input::Key { id, down: true }),
                         Applied::Done { .. }
@@ -234,7 +235,7 @@ fn every_interrupt_ends_the_mcu_s_sleep() {
 #[test]
 fn a_frame_on_the_mbus_ends_the_mcu_s_sleep_and_lets_it_sleep_again() {
     let idle = 1 << (15 - (wiring::MBUS.idle.0 - 0x400) % 16);
-    for board in BOARDS {
+    for (board, ..) in BOARDS {
         for (what, on, steps, wakes) in [
             ("the USART off", false, 0, false),
             ("the idle bus", true, 0, true),
@@ -280,7 +281,7 @@ fn a_frame_on_the_mbus_ends_the_mcu_s_sleep_and_lets_it_sleep_again() {
 #[test]
 fn the_sleep_skip_changes_nothing() {
     const AUDITED: u64 = 40;
-    for board in BOARDS {
+    for (board, ..) in BOARDS {
         let mut p = Program::default();
         p.source(IRQ_ENABLE, 5);
         p.timer(5, 512);
@@ -330,7 +331,7 @@ fn the_sleep_skip_changes_nothing() {
 #[test]
 fn the_speed_switches_change_nothing_about_a_sleep() {
     const AUDITED: u64 = 40;
-    for board in BOARDS {
+    for (board, ..) in BOARDS {
         let mut p = Program::default();
         p.source(IRQ_ENABLE, 5);
         p.timer(5, 512);

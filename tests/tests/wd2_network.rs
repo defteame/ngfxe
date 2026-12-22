@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The 7610 (WD2, `RH-51`) on the built-in network. Needs `--features wd2` and the first build's die in the die cache
-//! (`NGFXE_CACHE`; `ngfxe factory build rh51-v4.0421.4` makes it): a loud skip without it.
+//! The WD2 phones (the 7610 and the 6600, [`PHONES`]) on the built-in network. Needs `--features wd2` and each one's
+//! die in the die cache (`NGFXE_CACHE`; `ngfxe factory build rh51-v4.0421.4 nhl10-v5.53.0` makes them): a loud skip of
+//! the phone without it.
 //!
 //! The die its build pins, started again as a session runs it with the built-in SIM card in and the default cell on the
 //! air, the DSP's own code running (LLE mode), the power key pressed as the factory's procedure presses it. The cellular
@@ -48,7 +49,7 @@ use ngfxe_host::sounds::Sounds;
 use ngfxe_node_wd2::Wd2Node;
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
 use ngfxe_tests::soak::SECOND;
-use ngfxe_tests::wd2::BUILD;
+use ngfxe_tests::wd2::PHONES;
 use ngfxe_tests::{fail, read_image};
 
 /// The run's bound: 40 s of phone time, past the location update's 16 s with room \[C:run\].
@@ -63,9 +64,10 @@ const TICK: u64 = SECOND / 64;
 /// The kernel's count of its ticks since the phone's time was set, 64 bits, at its virtual address \[C:fw: the light
 /// and the deep sleep add the ticks slept to it, and the system's time is its base and 15,625 µs for each\].
 const TICKS: u32 = 0x8000_0508;
-/// The MBUS driver's bytes at their virtual addresses \[C:fw\]: the frames it holds, which its check whether the phone may
-/// sleep reads (`0x528B0C70`), and the number it gave the last one it took up to send (`0x528B0B18`).
-const MBUS: (u32, u32) = (0x8000_ACA5, 0x800C_58B4);
+/// The MBUS driver's bytes at their virtual addresses in each of [`PHONES`] \[C:fw\]: the frames it holds, which its check
+/// whether the phone may sleep reads (the 7610's at `0x528B0C70`, the 6600's at `0x9E54C` of the core), and the number it
+/// gave the last one it took up to send (`0x528B0B18`, `0x9E3F4`).
+const MBUS: [(u32, u32); 2] = [(0x8000_ACA5, 0x800C_58B4), (0x8000_A989, 0x800C_0094)];
 /// How long the phone idles, and the seconds at its start and at its end in which the clock is read.
 const IDLE: u64 = 60 * SECOND;
 /// See [`IDLE`].
@@ -152,14 +154,16 @@ fn ticks_of(s: &Session) -> Result<u64, Failed> {
     }
 }
 
-/// The MBUS driver's frames waiting, and the last frame's number ([`MBUS`]).
-fn mbus_of(s: &Session) -> Result<(u8, u8), Failed> {
+/// The frames waiting in `build`'s MBUS driver, and the last frame's number ([`MBUS`]).
+fn mbus_of(s: &Session, build: &str) -> Result<(u8, u8), Failed> {
+    let phone = PHONES.iter().position(|&(b, _)| b == build);
+    let mbus = MBUS[phone.ok_or_else(|| fail("no such phone"))?];
     let n = node_of(s)?;
     let byte = |at: u32| {
         let pa = n.core().mmu().peek_pa(at, |pa| n.fab().word(pa))?;
         n.fab().peek(pa, 1)?.first().copied()
     };
-    match (byte(MBUS.0), byte(MBUS.1)) {
+    match (byte(mbus.0), byte(mbus.1)) {
         (Some(waiting), Some(last)) => Ok((waiting, last)),
         _ => Err(fail("the MBUS driver's bytes are not mapped")),
     }
@@ -285,7 +289,7 @@ fn idles(c: &mut Checks, s: &mut Session, ear: &mut Ear, build: &str) -> Result<
     let (last, d, of_d) = behind(s, READ)?;
     let (stopped, looks) = (a + b + d, of_a + of_b + of_d);
     let drift = last - first;
-    let (waiting, sent) = mbus_of(s)?;
+    let (waiting, sent) = mbus_of(s, build)?;
     say(&format!(
         "wd2_network {build}: idle from step {from} to step {}, {:.0} s of host time: over {} s the phone's clock lost \
          {:.3} ms; the MCU stopped at {stopped} of {looks} looks; frames on the MBUS: {sent} sent, {waiting} waiting",
@@ -444,11 +448,11 @@ fn open(die: Vec<u8>, snapshot: Option<Vec<u8>>) -> Result<Session, Failed> {
 
 /// The die started again with the built-in card in and the default cell, run to its registration and on (the module's
 /// text).
-fn registers(c: &mut Checks) -> Result<(), Failed> {
-    let die = read_image(BUILD)?;
+fn registers(c: &mut Checks, build: &'static str) -> Result<(), Failed> {
+    let die = read_image(build)?;
     let (_, b) = ngfxe_catalogue::CATALOGUE
-        .build(BUILD)
-        .ok_or_else(|| fail("the first build is not registered"))?;
+        .build(build)
+        .ok_or_else(|| fail(format!("{build}: not registered")))?;
     c.eq(
         "the die the build pins",
         Some(sha256_hex(&die).to_string().as_str()),
@@ -472,7 +476,7 @@ fn registers(c: &mut Checks) -> Result<(), Failed> {
     let net = s.status().network;
     let r = radio_of(&s).unwrap_or_default();
     say(&format!(
-        "wd2_network {BUILD}: the run ended at step {steps} ({stop:?}) after {:.0} s of host time; the network's \
+        "wd2_network {build}: the run ended at step {steps} ({stop:?}) after {:.0} s of host time; the network's \
          acceptance at step {registered_at:?}; cell {}, registered {}; {} access burst(s) on the RACH, {} block(s) \
          taken, {} failing their check; the coder: {} block(s) checked, {} good, {} encoded",
         t0.elapsed().as_secs_f64(),
@@ -509,14 +513,19 @@ fn registers(c: &mut Checks) -> Result<(), Failed> {
         ),
         r.checked > 0 && r.good == r.checked && r.encoded >= u64::from(r.taken),
     )?;
-    idles(c, &mut s, &mut ear, BUILD)?;
+    idles(c, &mut s, &mut ear, build)?;
     calls_out(c, &mut s, &mut ear, die)
 }
 
 fn main() {
-    let name = "wd2: the 7610 registers on the built-in network with the built-in SIM card in: its location update \
-                accepted, its access bursts heard, every block of its own taken good, the burst coder's fire code both \
-                ways; then a minute of idle by its own clock and the machine's, a key, a text and a call held for a \
-                minute, and one out, the far end heard in both";
-    trial::run(vec![trial::on_die(name, BUILD, false, registers)]);
+    let phone = |(build, phone): (&'static str, &'static str)| {
+        let name = format!(
+            "wd2: the {phone} registers on the built-in network with the built-in SIM card in: its location update \
+             accepted, its access bursts heard, every block of its own taken good, the burst coder's fire code both \
+             ways; then a minute of idle by its own clock and the machine's, a key, a text and a call held for a \
+             minute, and one out, the far end heard in both"
+        );
+        trial::on_die(&name, build, false, move |c| registers(c, build))
+    };
+    trial::run(PHONES.map(phone).into());
 }
