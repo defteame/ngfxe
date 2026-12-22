@@ -1,46 +1,85 @@
 // SPDX-License-Identifier: MPL-2.0
-// The emulator's mark and its pictures: a sleek contour of the 6220, its silhouette. One source, `public/favicon.svg`:
-// the 6220's outline, measured from the rh-20 skin's cutout (the body's width row by row, its domed top and corners,
-// the screen) and drawn by hand as a few paths, the screen cut out. Made from it here, the same pixels on every
-// machine: the desktop app's ICO (16 to 256 pixels) and PNG, the page's home-screen icon and the installable page's
-// icons (its manifest's). The page's icon is the mark's one place in the app: the top bars show the wordmark alone.
-// `scripts/icons.mjs` writes them (`npm run icons`); the unit test holds the committed files to what this makes.
+// The emulator's mark and its icons: a plain shape, the 6220's outline filled, its screen cut out. Its source is
+// `public/favicon.svg`, the page's own icon: the outline measured from the rh-20 skin's cutout and drawn by hand as one
+// path. Made from it here, the same pixels on every machine: the desktop app's ICO (16 to 256 pixels) and PNG, the
+// page's home-screen icon and the installable page's icons (its manifest's). The page's icon is the mark's one place in
+// the app: the top bars show the wordmark alone. `scripts/icons.mjs` writes them (`npm run icons`); the unit test holds
+// the committed files to what this makes.
 //
-// The drawing: the path flattened (curves and arcs to short lines), filled even-odd, each pixel's coverage exact along
-// its row and sampled on 16 lines down it, coloured by the file's vertical gradient (two stops across the path's
-// bounding box, mixed in sRGB as SVG mixes them). The file must be one path of absolute M, L, H, V, C, A and Z, filled
-// even-odd by a two-stop vertical gradient or a colour; any other file is refused, never guessed. A style the file
-// carries for browsers (a fill for each colour scheme) is the page's alone: the pictures take the path's own fill.
+// An icon is the mark, near white, on a near black ground of its own, so it shows alike on a light and a dark desktop:
+// a tile with rounded corners, transparent outside them, or the whole square where a launcher cuts its own shape. At 16,
+// 24 and 32 pixels, where the outline scaled down would blur, the mark is drawn again on whole pixels (`SMALL`).
+//
+// The drawing: the path flattened (curves to short lines), filled even-odd, each pixel's coverage exact along its row
+// and sampled on 16 lines down it. The file must be one path of absolute M, L, H, V, C and Z, filled even-odd, with no
+// transform; any other file is refused, never guessed. Its colours, one for each of a browser's schemes, are the page's
+// alone.
 //
 // Pure arithmetic, no page and no Node: the script and the test bring their own files and deflate.
 
 /** A colour: red, green, blue, 0..255. */
-export type Rgb = readonly [number, number, number];
+type Rgb = readonly [number, number, number];
 
-/** The mark as the file draws it: its square box (`viewBox="0 0 box box"`), its path, and its fill from top to bottom
- *  (one colour: both the same). */
-interface Mark {
+/** A drawing: its square box (`viewBox="0 0 box box"`) and its path. */
+interface Drawing {
   box: number;
   d: string;
-  top: Rgb;
-  bottom: Rgb;
 }
+
+/** The icons' two colours: the mark's and its ground's. */
+export const INK: Rgb = [0xed, 0xed, 0xed];
+export const GROUND: Rgb = [0x10, 0x10, 0x10];
+
+/** The ground as a tile, for an icon shown as it is: its corners 112 of 512, a circle's quarters to 0.03 of a pixel. */
+export const TILE: Drawing = {
+  box: 512,
+  d:
+    "M112 0H400C461.856 0 512 50.144 512 112V400C512 461.856 461.856 512 400 512" +
+    "H112C50.144 512 0 461.856 0 400V112C0 50.144 50.144 0 112 0Z",
+};
+/** … and as the whole square, for a home screen or a launcher that cuts its own shape. */
+export const SQUARE: Drawing = { box: 512, d: "M0 0H512V512H0Z" };
+
+/** The mark's scale on each, where 1 is the file's own (496 high of 512): 400 of 512 high on the tile, 330 on the
+ *  square, so the whole mark stays inside the 80 % circle every launcher's mask keeps. */
+export const ON_TILE = 400 / 496;
+export const ON_SQUARE = 330 / 496;
+
+/** The mark drawn again for the three smallest icons, 14 of 16, 20 of 24 and 24 of 32 pixels high: its top, its foot and
+ *  its screen's edges on whole pixels, each in its own icon's box. */
+const SMALL: readonly Drawing[] = [
+  {
+    box: 16,
+    d:
+      "M8 1C9.9 1 10.75 1.3 10.95 2.5C11.2 5 10.75 9.4 10.6 13.9C10.567 14.633 10.2 15 9.5 15" +
+      "H6.5C5.8 15 5.433 14.633 5.4 13.9C5.25 9.4 4.8 5 5.05 2.5C5.25 1.3 6.1 1 8 1ZM6 4H10V8H6Z",
+  },
+  {
+    box: 24,
+    d:
+      "M12 2C14.5 2 15.75 2.35 16.1 3.9C16.6 7.7 16 13.8 15.8 20.4C15.767 21.467 15.267 22 14.3 22" +
+      "H9.7C8.733 22 8.233 21.467 8.2 20.4C8 13.8 7.4 7.7 7.9 3.9C8.25 2.35 9.5 2 12 2ZM9 6H15V12H9Z",
+  },
+  {
+    box: 32,
+    d:
+      "M16 4C19 4 20.4 4.4 20.8 6.2C21.4 10.8 20.7 18 20.5 26.2C20.467 27.4 19.9 28 18.8 28" +
+      "H13.2C12.1 28 11.533 27.4 11.5 26.2C11.3 18 10.6 10.8 11.2 6.2C11.6 4.4 13 4 16 4ZM13 8H19V15H13Z",
+  },
+];
 
 /** The desktop app's ICO: the sizes Windows asks for (a window's and the taskbar's at every scale, Explorer's). */
 export const ICO_SIZES = [16, 24, 32, 48, 64, 128, 256] as const;
 /** The desktop app's PNG (`icons/icon.png`: a window's icon off Windows, the Linux bundles'): Tauri's own size. */
 export const PNG_SIZE = 512;
-/** The page's home-screen icon (`public/apple-touch-icon.png`): a phone's own size for it, opaque (a home screen fills
- *  transparency with black), the mark at four fifths of it on white. */
-export const TOUCH = { size: 180, scale: 0.8, ground: [255, 255, 255] as Rgb } as const;
-/** The installable page's icons (`public/manifest.webmanifest`'s, purpose `any`): the mark alone at the sizes a browser
- *  asks a web app for (192 for the home screen and the launcher, 512 for the splash screen and the install dialog),
- *  transparent around the mark, as the desktop app's. */
+/** The page's home-screen icon (`public/apple-touch-icon.png`): a phone's own size for it, on the square (a home screen
+ *  fills transparency with black and rounds the corners itself). */
+export const TOUCH_SIZE = 180;
+/** The installable page's icons (`public/manifest.webmanifest`'s, purpose `any`), on the tile: the sizes a browser asks
+ *  a web app for (192 for the home screen and the launcher, 512 for the splash screen and the install dialog). */
 export const APP_SIZES = [192, 512] as const;
-/** … and its maskable icon (purpose `maskable`): opaque, the home-screen icon's white, the mark at 0.72 of it, so the
- *  whole outline (its farthest corner half its box from the middle) stays inside the 80 % circle every launcher's mask
- *  keeps. */
-export const MASKABLE = { size: 512, scale: 0.72, ground: [255, 255, 255] as Rgb } as const;
+/** … and its maskable icon's (purpose `maskable`), on the square. */
+export const MASKABLE_SIZE = 512;
 
 function attributes(tag: string): Map<string, string> {
   const out = new Map<string, string>();
@@ -48,97 +87,24 @@ function attributes(tag: string): Map<string, string> {
   return out;
 }
 
-function hex(c: string | undefined, what: string): Rgb {
-  const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c ?? "");
-  if (!m) throw new Error(`the mark: ${what} is not a #rrggbb colour (${c ?? "none"})`);
-  return [parseInt(m[1] ?? "", 16), parseInt(m[2] ?? "", 16), parseInt(m[3] ?? "", 16)];
-}
-
 /** The mark of an SVG file's text (`public/favicon.svg`'s). */
-export function readMark(svg: string): Mark {
+export function readMark(svg: string): Drawing {
   const root = /<svg\b[^>]*>/.exec(svg)?.[0] ?? "";
   const box = /^0 0 (\d+(?:\.\d+)?) \1$/.exec(attributes(root).get("viewBox") ?? "");
   if (!box) throw new Error('the mark: its viewBox is not a square "0 0 n n"');
+  if (/\stransform=/.test(svg))
+    throw new Error("the mark: a transform, where its path is drawn in the box's own units");
   const paths = [...svg.matchAll(/<path\b[^>]*>/g)];
   if (paths.length !== 1) throw new Error(`the mark: ${paths.length} paths, where it draws one`);
   const path = attributes(paths[0]?.[0] ?? "");
   if (path.get("fill-rule") !== "evenodd") throw new Error("the mark: its path is filled even-odd (fill-rule)");
-  const d = path.get("d") ?? "";
-  const fill = path.get("fill") ?? "";
-  const ref = /^url\(#([\w-]+)\)$/.exec(fill);
-  if (!ref) {
-    const c = hex(fill, "the path's fill");
-    return { box: Number(box[1]), d, top: c, bottom: c };
-  }
-  const grad = new RegExp(`<linearGradient\\b[^>]*\\bid="${ref[1] ?? ""}"[^>]*>([\\s\\S]*?)</linearGradient>`).exec(
-    svg,
-  );
-  if (!grad) throw new Error(`the mark: no linearGradient #${ref[1] ?? ""}`);
-  const g = attributes(/<linearGradient\b[^>]*>/.exec(grad[0])?.[0] ?? "");
-  if (
-    g.get("x1") !== "0" ||
-    g.get("y1") !== "0" ||
-    g.get("x2") !== "0" ||
-    g.get("y2") !== "1" ||
-    g.has("gradientUnits")
-  )
-    throw new Error("the mark: its gradient runs top to bottom of the path's box (x1 0 y1 0 x2 0 y2 1)");
-  const stops = [...(grad[1] ?? "").matchAll(/<stop\b[^>]*>/g)].map((s) => attributes(s[0]));
-  if (stops.length !== 2 || stops[0]?.get("offset") !== "0" || stops[1]?.get("offset") !== "1")
-    throw new Error("the mark: its gradient has two stops, at 0 and 1");
-  return {
-    box: Number(box[1]),
-    d,
-    top: hex(stops[0].get("stop-color"), "a stop"),
-    bottom: hex(stops[1].get("stop-color"), "a stop"),
-  };
+  return { box: Number(box[1]), d: path.get("d") ?? "" };
 }
 
 type Pt = [number, number];
 
-/** A cubic's and an arc's lines: enough that none strays 0.01 of a pixel at 512 pixels. */
-const CUBIC_STEPS = 48;
-const ARC_STEP = Math.PI / 180;
-
-function arc(from: Pt, rx: number, ry: number, rot: number, large: boolean, sweep: boolean, to: Pt, out: Pt[]): void {
-  // the SVG specification's conversion from the endpoints to the centre (SVG 1.1, F.6.5 and F.6.6)
-  if (rx === 0 || ry === 0) {
-    out.push(to);
-    return;
-  }
-  const phi = (rot * Math.PI) / 180;
-  const [cos, sin] = [Math.cos(phi), Math.sin(phi)];
-  const dx = (from[0] - to[0]) / 2;
-  const dy = (from[1] - to[1]) / 2;
-  const x1 = cos * dx + sin * dy;
-  const y1 = -sin * dx + cos * dy;
-  rx = Math.abs(rx);
-  ry = Math.abs(ry);
-  const lambda = (x1 * x1) / (rx * rx) + (y1 * y1) / (ry * ry);
-  if (lambda > 1) {
-    rx *= Math.sqrt(lambda);
-    ry *= Math.sqrt(lambda);
-  }
-  const num = rx * rx * ry * ry - rx * rx * y1 * y1 - ry * ry * x1 * x1;
-  const k = (large === sweep ? -1 : 1) * Math.sqrt(Math.max(0, num / (rx * rx * y1 * y1 + ry * ry * x1 * x1)));
-  const cx1 = (k * rx * y1) / ry;
-  const cy1 = (-k * ry * x1) / rx;
-  const cx = cos * cx1 - sin * cy1 + (from[0] + to[0]) / 2;
-  const cy = sin * cx1 + cos * cy1 + (from[1] + to[1]) / 2;
-  const angle = (ux: number, uy: number, vx: number, vy: number) => Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy);
-  const t1 = angle(1, 0, (x1 - cx1) / rx, (y1 - cy1) / ry);
-  let dt = angle((x1 - cx1) / rx, (y1 - cy1) / ry, (-x1 - cx1) / rx, (-y1 - cy1) / ry);
-  if (!sweep && dt > 0) dt -= 2 * Math.PI;
-  if (sweep && dt < 0) dt += 2 * Math.PI;
-  const n = Math.max(2, Math.ceil(Math.abs(dt) / ARC_STEP));
-  for (let i = 1; i < n; i++) {
-    const t = t1 + (dt * i) / n;
-    const ex = rx * Math.cos(t);
-    const ey = ry * Math.sin(t);
-    out.push([cos * ex - sin * ey + cx, sin * ex + cos * ey + cy]);
-  }
-  out.push(to);
-}
+/** A cubic's lines: enough that none strays 0.01 of a pixel at 512 pixels. */
+const CUBIC_STEPS = 64;
 
 /** The path's closed outlines, as points in the box's units. */
 export function outlines(d: string): Pt[][] {
@@ -163,7 +129,7 @@ export function outlines(d: string): Pt[][] {
   while (i < toks.length) {
     const t = toks[i] ?? "";
     if (/[A-Za-z]/.test(t)) {
-      if (!"MLHVCAZ".includes(t)) throw new Error(`the mark's path: ${t} is not one of M L H V C A Z (absolute)`);
+      if (!"MLHVCZ".includes(t)) throw new Error(`the mark's path: ${t} is not one of M L H V C Z (absolute)`);
       cmd = t;
       i++;
     } else if (cmd === "" || cmd === "Z") {
@@ -206,13 +172,6 @@ export function outlines(d: string): Pt[][] {
         cur = p3;
         break;
       }
-      case "A": {
-        const [rx, ry, rot, large, sweep] = [num(), num(), num(), num(), num()];
-        const to: Pt = [num(), num()];
-        arc(cur, rx, ry, rot, large !== 0, sweep !== 0, to, sub);
-        cur = to;
-        break;
-      }
       case "Z":
         close();
         cur = start;
@@ -226,33 +185,22 @@ export function outlines(d: string): Pt[][] {
 /** Lines down each pixel on which the coverage is sampled (along the row it is exact). */
 const SAMPLES = 16;
 
-/**
- * The mark drawn at `size` × `size` pixels: RGBA, 8 bits a channel, not premultiplied, row by row. `scale` draws it
- * smaller, about the middle (1: the file's own box fills the picture); `ground` lays it on a colour (opaque), else the
- * picture is transparent where the mark is not.
- */
-export function pixelsOf(mark: Mark, size: number, scale = 1, ground: Rgb | null = null): Uint8Array {
-  const polys = outlines(mark.d);
-  const k = (size / mark.box) * scale;
-  const px = (p: Pt): Pt => [size / 2 + (p[0] - mark.box / 2) * k, size / 2 + (p[1] - mark.box / 2) * k];
-  let top = Infinity;
-  let bottom = -Infinity;
+/** The share of each of `size` × `size` pixels that `drawing` covers, row by row: its box over the whole picture, or
+ *  `scale` of it about the middle. */
+function coverage(drawing: Drawing, size: number, scale = 1): Float64Array {
+  const k = (size / drawing.box) * scale;
+  const px = (p: Pt): Pt => [size / 2 + (p[0] - drawing.box / 2) * k, size / 2 + (p[1] - drawing.box / 2) * k];
   const edges: [number, number, number, number][] = [];
-  for (const poly of polys) {
+  for (const poly of outlines(drawing.d)) {
     for (let j = 0; j < poly.length; j++) {
-      const a = poly[j] ?? [0, 0];
-      const b = poly[(j + 1) % poly.length] ?? [0, 0];
-      top = Math.min(top, a[1]);
-      bottom = Math.max(bottom, a[1]);
-      const [ax, ay] = px(a);
-      const [bx, by] = px(b);
+      const [ax, ay] = px(poly[j] ?? [0, 0]);
+      const [bx, by] = px(poly[(j + 1) % poly.length] ?? [0, 0]);
       if (ay !== by) edges.push(ay < by ? [ax, ay, bx, by] : [bx, by, ax, ay]);
     }
   }
-  const out = new Uint8Array(size * size * 4);
-  const row = new Float64Array(size);
+  const out = new Float64Array(size * size);
   const xs: number[] = [];
-  const add = (a: number, b: number) => {
+  const add = (row: number, a: number, b: number) => {
     a = Math.max(0, a);
     b = Math.min(size, b);
     if (b <= a) return;
@@ -260,42 +208,37 @@ export function pixelsOf(mark: Mark, size: number, scale = 1, ground: Rgb | null
     const ib = Math.floor(b);
     const w = 1 / SAMPLES;
     if (ia === ib) {
-      row[ia] = (row[ia] ?? 0) + (b - a) * w;
+      out[row + ia] = (out[row + ia] ?? 0) + (b - a) * w;
       return;
     }
-    row[ia] = (row[ia] ?? 0) + (ia + 1 - a) * w;
-    for (let x = ia + 1; x < ib; x++) row[x] = (row[x] ?? 0) + w;
-    if (ib < size) row[ib] = (row[ib] ?? 0) + (b - ib) * w;
+    out[row + ia] = (out[row + ia] ?? 0) + (ia + 1 - a) * w;
+    for (let x = ia + 1; x < ib; x++) out[row + x] = (out[row + x] ?? 0) + w;
+    if (ib < size) out[row + ib] = (out[row + ib] ?? 0) + (b - ib) * w;
   };
   for (let y = 0; y < size; y++) {
-    row.fill(0);
     for (let s = 0; s < SAMPLES; s++) {
       const sy = y + (s + 0.5) / SAMPLES;
       xs.length = 0;
       for (const [x0, y0, x1, y1] of edges) if (sy >= y0 && sy < y1) xs.push(x0 + ((sy - y0) * (x1 - x0)) / (y1 - y0));
       xs.sort((p, q) => p - q);
-      for (let j = 0; j + 1 < xs.length; j += 2) add(xs[j] ?? 0, xs[j + 1] ?? 0);
+      for (let j = 0; j + 1 < xs.length; j += 2) add(y * size, xs[j] ?? 0, xs[j + 1] ?? 0);
     }
-    // the gradient at the row's middle, across the path's own box (SVG's objectBoundingBox)
-    const user = (y + 0.5 - size / 2) / k + mark.box / 2;
-    const t = Math.min(1, Math.max(0, (user - top) / (bottom - top)));
-    const colour = [0, 1, 2].map((c) =>
-      Math.round((mark.top[c] ?? 0) + ((mark.bottom[c] ?? 0) - (mark.top[c] ?? 0)) * t),
-    );
-    for (let x = 0; x < size; x++) {
-      const a = Math.min(1, row[x] ?? 0);
-      const at = (y * size + x) * 4;
-      if (ground) {
-        for (let c = 0; c < 3; c++) out[at + c] = Math.round((colour[c] ?? 0) * a + (ground[c] ?? 0) * (1 - a));
-        out[at + 3] = 255;
-      } else if (a > 0) {
-        const alpha = Math.round(a * 255);
-        if (alpha > 0) {
-          out.set(colour, at);
-          out[at + 3] = alpha;
-        }
-      }
-    }
+  }
+  return out;
+}
+
+/** An icon's picture: `mark` at `scale` on `ground`, `size` × `size` pixels, RGBA, 8 bits a channel, not premultiplied,
+ *  row by row; transparent outside the ground. */
+export function pixelsOf(ground: Drawing, mark: Drawing, size: number, scale = 1): Uint8Array {
+  const under = coverage(ground, size);
+  const over = coverage(mark, size, scale);
+  const out = new Uint8Array(size * size * 4);
+  for (let i = 0; i < under.length; i++) {
+    const alpha = Math.round(Math.min(1, under[i] ?? 0) * 255);
+    if (alpha === 0) continue;
+    const a = Math.min(1, over[i] ?? 0);
+    for (let c = 0; c < 3; c++) out[i * 4 + c] = Math.round((INK[c] ?? 0) * a + (GROUND[c] ?? 0) * (1 - a));
+    out[i * 4 + 3] = alpha;
   }
   return out;
 }
@@ -477,11 +420,16 @@ export function iconsOf(
   maskable: Uint8Array;
 } {
   const mark = readMark(svg);
+  const onTile = (size: number) => {
+    const small = SMALL.find((s) => s.box === size);
+    return pngOf(size, small ? pixelsOf(TILE, small, size) : pixelsOf(TILE, mark, size, ON_TILE), deflate);
+  };
+  const onSquare = (size: number) => pngOf(size, pixelsOf(SQUARE, mark, size, ON_SQUARE), deflate);
   return {
-    ico: icoOf(ICO_SIZES.map((size) => ({ size, png: pngOf(size, pixelsOf(mark, size), deflate) }))),
-    png: pngOf(PNG_SIZE, pixelsOf(mark, PNG_SIZE), deflate),
-    touch: pngOf(TOUCH.size, pixelsOf(mark, TOUCH.size, TOUCH.scale, TOUCH.ground), deflate),
-    app: APP_SIZES.map((size) => ({ size, png: pngOf(size, pixelsOf(mark, size), deflate) })),
-    maskable: pngOf(MASKABLE.size, pixelsOf(mark, MASKABLE.size, MASKABLE.scale, MASKABLE.ground), deflate),
+    ico: icoOf(ICO_SIZES.map((size) => ({ size, png: onTile(size) }))),
+    png: onTile(PNG_SIZE),
+    touch: onSquare(TOUCH_SIZE),
+    app: APP_SIZES.map((size) => ({ size, png: onTile(size) })),
+    maskable: onSquare(MASKABLE_SIZE),
   };
 }

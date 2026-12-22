@@ -869,6 +869,7 @@ rows = [
   { what = "the VFS's probe window", places = ["src/firmware-tools/libs/facade/ngfxe-fw-vfs/src/session.rs", "tools/testkits/ngfxe-testkit/src/fw.rs"], test = "src/firmware-tools/libs/facade/ngfxe-fw-vfs/tests/session.rs::the_kit_s_probe_window_is_the_session_s" },
   { what = "the colour mode put on a page before its first frame", places = ["src/emulator/apps/ngfxe-app-ui/public/appearance.js", "src/product-catalog/apps/ngfxe-catalog-browser/public/appearance.js"], test = "src/product-catalog/apps/ngfxe-catalog-browser/scripts/copies.test.ts::the boot script is the app's" },
   { what = "the colour mode put on the firmware studio's page before its first frame", places = ["src/emulator/apps/ngfxe-app-ui/public/appearance.js", "src/firmware-tools/apps/ngfxe-fw-studio-ui/public/appearance.js"], test = "src/firmware-tools/apps/ngfxe-fw-studio-ui/src/store/theme.test.ts::is put on the page before its first frame by the app's own boot script" },
+  { what = "the mark, each page's icon", places = ["src/emulator/apps/ngfxe-app-ui/public/favicon.svg", "src/firmware-tools/apps/ngfxe-fw-studio-ui/public/favicon.svg", "src/product-catalog/apps/ngfxe-catalog-browser/public/favicon.svg"], test = "src/emulator/apps/ngfxe-app-ui/src/shared/brand/mark.test.ts::is the firmware studio's and the catalog browser's page icon, the same file" },
 ]
 # copies no test holds yet: a file leaves the list when a row names it, and none joins it
 untested = [

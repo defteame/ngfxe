@@ -1,22 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <!-- SPDX-License-Identifier: MPL-2.0 -->
-  <!-- ngfxe's mark: the Nokia 6220's silhouette, its screen cut out, measured from the rh-20 skin's cutout and drawn here; the app's icons are made of it (`npm run icons`) -->
-  <!-- greys alone, no colour: the icons made of it take the path's own mid grey, which holds on light and dark grounds; a browser draws it dark grey on a light tab and light grey on a dark one -->
+  <!-- ngfxe's mark: the Nokia 6220's outline filled, its screen cut out, measured from the rh-20 skin's cutout and drawn here; the apps' icons are made of it (`npm run icons`) -->
+  <!-- one flat colour: near black on a light tab, near white on a dark one; the path's own mid grey, 4:1 on both, is for a browser that reads neither rule -->
   <style>
-    @media (prefers-color-scheme: light) { path { fill: url(#on-light) } }
-    @media (prefers-color-scheme: dark) { path { fill: url(#on-dark) } }
+    @media (prefers-color-scheme: light) { path { fill: #111111 } }
+    @media (prefers-color-scheme: dark) { path { fill: #ededed } }
   </style>
-  <linearGradient id="fill" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#9b9b9b"/>
-    <stop offset="1" stop-color="#6b6b6b"/>
-  </linearGradient>
-  <linearGradient id="on-light" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#5a5a5a"/>
-    <stop offset="1" stop-color="#383838"/>
-  </linearGradient>
-  <linearGradient id="on-dark" x1="0" y1="0" x2="0" y2="1">
-    <stop offset="0" stop-color="#dcdcdc"/>
-    <stop offset="1" stop-color="#b4b4b4"/>
-  </linearGradient>
-  <path fill="url(#fill)" fill-rule="evenodd" d="M32 1A42 42 0 0 1 41.6 2.11C42.75 2.36 43.62 3.05 43.82 4C44.45 7.3 45.15 12 45.15 19C45.15 29 43.62 44 43.29 61C43.24 62.2 42.1 62.86 40.5 62.88A301 301 0 0 1 32 63A301 301 0 0 1 23.5 62.88C21.9 62.86 20.76 62.2 20.71 61C20.38 44 18.85 29 18.85 19C18.85 12 19.55 7.3 20.18 4C20.38 3.05 21.25 2.36 22.4 2.11A42 42 0 0 1 32 1ZM24.8 12.4H39.2A0.8 0.8 0 0 1 40 13.2V28.4A0.8 0.8 0 0 1 39.2 29.2H24.8A0.8 0.8 0 0 1 24 28.4V13.2A0.8 0.8 0 0 1 24.8 12.4Z"/>
+  <path fill="#808080" fill-rule="evenodd" d="M32 1C34.397 1 36.795 1.177 39.192 1.53C40.321 1.696 41.662 1.933 42.658 2.876C43.645 3.812 43.942 5.111 44.152 6.208C46.632 19.166 44.028 40.866 43.656 59.218C43.637 60.155 43.62 61.272 42.854 62.011C42.096 62.741 40.921 62.797 39.936 62.837C37.301 62.944 34.654 63 32 63C29.346 63 26.699 62.944 24.064 62.837C23.079 62.797 21.904 62.741 21.146 62.011C20.38 61.272 20.363 60.155 20.344 59.218C19.972 40.866 17.368 19.166 19.848 6.208C20.058 5.111 20.355 3.812 21.342 2.876C22.338 1.933 23.679 1.696 24.808 1.53C27.205 1.177 29.603 1 32 1ZM39.192 12.098C39.544 12.098 39.963 12.098 40.228 12.364C40.494 12.629 40.494 13.048 40.494 13.4L40.494 27.784C40.494 28.136 40.494 28.555 40.228 28.82C39.963 29.086 39.544 29.086 39.192 29.086L24.808 29.086C24.456 29.086 24.037 29.086 23.772 28.82C23.506 28.555 23.506 28.136 23.506 27.784L23.506 13.4C23.506 13.048 23.506 12.629 23.772 12.364C24.037 12.098 24.456 12.098 24.808 12.098Z"/>
 </svg>
