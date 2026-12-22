@@ -7,6 +7,7 @@
 //! (`device_content`) and the test media's (`test_media`), which the guard and the assets' attribution read, and
 //! `check-no-model-names` (`model_names`, whose vocabulary's catalog half the product catalog's generator writes).
 //! `check-commits` (`commits`) reads no file of the tree but the new commits' messages: its step only warns.
+//! The places that name the phones the apps offer are held to the catalogue by tests alone (`offered`).
 
 pub(crate) mod chip_names;
 pub(crate) mod citations;
@@ -30,6 +31,8 @@ pub(crate) mod host_paths;
 pub(crate) mod layers;
 pub(crate) mod listings;
 pub(crate) mod model_names;
+#[cfg(test)]
+mod offered;
 pub(crate) mod reexports;
 pub(crate) mod residue;
 pub(crate) mod send;
