@@ -18,10 +18,16 @@ use crate::driver;
 
 /// The placement policy the desktop's machine runs under (`ngfxe_host::placement`): `NGFXE_PLACEMENT` when set, else
 /// `apart` (the core's thread, the machine's, on its own cores, the translator's compiler threads on the others); the
-/// sound's callback thread raised.
+/// sound's callback thread raised. On Android the system places every thread (`off`): it knows the phone's fast and slow
+/// cores, and the web view draws on the fast ones too.
 #[must_use]
 pub(crate) fn placement() -> Policy {
-    Policy::from_env().ok().flatten().unwrap_or_default()
+    let own = if cfg!(target_os = "android") {
+        Policy::OFF
+    } else {
+        Policy::APART
+    };
+    Policy::from_env().ok().flatten().unwrap_or(own)
 }
 
 /// The session's inputs for `options` as `ngfxe run` reads them: the host's side by every frontend's reader

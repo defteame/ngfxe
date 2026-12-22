@@ -508,6 +508,8 @@ memory, or because the web view itself is updated), and the core is in the app's
   an earlier page is dropped by the page's number.
 - Out of sight, the phone stands: the window waits for its state and its moment to be on the disk, for at most a second
   and a half. Android may then end the process whenever it likes. What the page posts meanwhile waits.
+- The system places the core's and the translators' threads (`ngfxe_host::placement`'s `off`). The web view draws on
+  the fast cores too, so the core's thread is held to none.
 
 #### The page's port
 
