@@ -306,7 +306,7 @@ export async function launch({ headless = true, args = [], profile = null, unthr
     "--disable-component-update",
     // macOS alone: Chrome asks the keychain for its key, and its first page waits for the answer to the system's window
     "--use-mock-keychain",
-    // headless Chrome runs its frame clock at 10 Hz without this
+    // headless Chrome runs its frame clock at 10 Hz without this once the display is off; with it, the same on or off
     ...(unthrottled ? ["--disable-frame-rate-limit"] : []),
     ...windowArgs(args),
     // for the hang watcher: Chrome's log in the profile, kept with a hang's capture (`./hangwatch.mjs`)
@@ -580,9 +580,10 @@ function pageOf(cdp, sessionId, send) {
 /// The switches a suite's web view starts with (WebView2's `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS`, one command line),
 /// merged with any it already had (`had`, from the caller's environment): DevTools on `port`; a mouse with hover (a host
 /// with no mouse, such as a console session, reports a finger and no hover, and the page would lay itself out for a
-/// touch tablet); and nothing asked off this machine, as for `launch`'s browser (`OFFLINE` after the caller's rules).
-/// One `--disable-features=` carries the caller's features with ours; WebView2 merges the program's own (Tauri's) into
-/// it.
+/// touch tablet); an unlimited frame clock, and nothing asked off this machine, both as for `launch`'s browser (`OFFLINE`
+/// after the caller's rules). A limited clock follows the display and whether it is on, so a scene's frame times would
+/// say how the host stood: 56 frames a second with the display off, the worst 22 ms apart, on a page at rest. One
+/// `--disable-features=` carries the caller's features with ours; WebView2 merges the program's own (Tauri's) into it.
 export function webViewArgs(port, had = "") {
   const features = new Set(["NetworkTimeServiceQuerying"]);
   let rules = null;
@@ -602,6 +603,7 @@ export function webViewArgs(port, had = "") {
     "--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2",
     "--disable-background-networking",
     "--disable-component-update",
+    "--disable-frame-rate-limit",
     `--disable-features=${[...features].join(",")}`,
     `--host-resolver-rules=${rules ? `${rules}, ${OFFLINE}` : OFFLINE}`,
   ];

@@ -523,7 +523,7 @@ test("a reused profile's stale DevToolsActivePort is not taken for this start's"
 
 // — a suite's web view's switches (`webViewArgs`) —
 
-test("a web view's switches: its DevTools, a mouse, and nothing asked off this machine", () => {
+test("a web view's switches: its DevTools, a mouse, an unlimited frame clock, and nothing asked off this machine", () => {
   assert.equal(
     webViewArgs(9222),
     [
@@ -531,6 +531,7 @@ test("a web view's switches: its DevTools, a mouse, and nothing asked off this m
       "--blink-settings=primaryPointerType=4,availablePointerTypes=4,primaryHoverType=2,availableHoverTypes=2",
       "--disable-background-networking",
       "--disable-component-update",
+      "--disable-frame-rate-limit",
       "--disable-features=NetworkTimeServiceQuerying",
       '"--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1, EXCLUDE localhost, EXCLUDE ::1"',
     ].join(" "),
@@ -539,7 +540,7 @@ test("a web view's switches: its DevTools, a mouse, and nothing asked off this m
 
 test("a web view's switches merged with those its environment already gave it", () => {
   const had =
-    '--log-net-log=D:/n.json --disable-features=A,B "--host-resolver-rules=MAP x 127.0.0.1" --remote-debugging-port=1 --disable-component-update';
+    '--log-net-log=D:/n.json --disable-features=A,B "--host-resolver-rules=MAP x 127.0.0.1" --remote-debugging-port=1 --disable-component-update --disable-frame-rate-limit';
   const out = webViewArgs(9222, had);
   // one port, ours; one feature switch, theirs with ours; their host rules first, then ours; the rest kept once
   assert.equal(out.match(/--remote-debugging-port=/g).length, 1);
@@ -551,6 +552,7 @@ test("a web view's switches merged with those its environment already gave it", 
     /"--host-resolver-rules=MAP x 127\.0\.0\.1, MAP \* ~NOTFOUND, EXCLUDE 127\.0\.0\.1, EXCLUDE localhost, EXCLUDE ::1"/,
   );
   assert.equal(out.match(/--disable-component-update/g).length, 1);
+  assert.equal(out.match(/--disable-frame-rate-limit/g).length, 1);
   assert.match(out, / --log-net-log=D:\/n\.json$/);
 });
 
