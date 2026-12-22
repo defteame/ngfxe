@@ -101,15 +101,16 @@ async function keyHighlight({ page, importDie }) {
   const errors = [];
   const failed = [];
   /** The key's state before its spread is judged: its shade's alpha near `alpha` (the tint's) and the edge's halo on (a
-   *  drop shadow); a state that never took is reported in words. */
-  const took = (label, paint, alpha) => {
+   *  drop shadow), or off where `halo` is false; a state that never took is reported in words. */
+  const took = (label, paint, alpha, halo = true) => {
     readings[label] = { ...readings[label], paint };
     const ok =
       paint !== null &&
       paint.alpha !== null &&
       Math.abs(paint.alpha - alpha) <= 0.03 &&
-      /drop-shadow/.test(paint.filter ?? "");
-    if (!ok) failed.push(`${label}: the key's highlight never showed as its tint (${alpha}): ${JSON.stringify(paint)}`);
+      /drop-shadow/.test(paint.filter ?? "") === halo;
+    const as = `its tint (${alpha}) ${halo ? "with" : "without"} its halo`;
+    if (!ok) failed.push(`${label}: the key's highlight never showed as ${as}: ${JSON.stringify(paint)}`);
     return ok;
   };
   const judge = (label, spread, rest, floor) => {
@@ -163,7 +164,8 @@ async function keyHighlight({ page, importDie }) {
     const centre = await keyCentre(p, "down");
     await p.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: centre.x, y: centre.y }] });
     const held = await spreadOf(p, outline);
-    if (took("down-held", await p.eval(PAINT("down")), HELD_TINT)) judge("down-held", held, rest, HELD_FLOOR);
+    // a finger's mark has no halo (Face.module.css, `hover: none`)
+    if (took("down-held", await p.eval(PAINT("down")), HELD_TINT, false)) judge("down-held", held, rest, HELD_FLOOR);
     await p.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     errors.push(...phone.errors);
   } finally {

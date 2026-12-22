@@ -2008,6 +2008,19 @@ describe("where typing goes (a glow round the phone, not a border)", () => {
   });
 });
 
+describe("a key's mark under a finger", () => {
+  it("comes and goes at once and throws no shadow: a phone's browser drew the whole picture again for each", () => {
+    const sheet = readFileSync(join(import.meta.dirname, "face", "Face.module.css"), "utf8").replace(/\s+/g, " ");
+    const touch = /@media \(hover: none\) \{ ((?:[^{}]*\{[^{}]*\} )*)\}/.exec(sheet)?.[1] ?? "";
+    expect(touch).toContain(".shade, .edge, .dshade { transition: none; }");
+    expect(touch).toContain(".hot[data-down] > .edge { filter: none; }");
+    // after the rules it takes back, which are as specific
+    expect(sheet.indexOf(touch)).toBeGreaterThan(sheet.lastIndexOf("drop-shadow(0 0 2px var(--hl-glow))"));
+    // where a pointer hovers the mark is as it was
+    expect(sheet).toMatch(/\.hot\[data-down\] > \.edge \{[^}]*filter: drop-shadow/);
+  });
+});
+
 describe("a phone of two poses", () => {
   // its run and its picture's keys on the tests' clock (`../../test/clock.ts`), never the host's speed
   onTestsClock();

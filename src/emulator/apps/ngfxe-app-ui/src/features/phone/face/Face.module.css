@@ -728,6 +728,20 @@
   pointer-events: fill;
 }
 
+/* where nothing hovers, a finger lies on the key it presses: its mark comes and goes at once, without halo and glow. A
+   phone's browser draws the picture beneath again for each step of a fade and for each shadow, and the page stood still
+   for 0.2 s at every touch (0.06 without; [C:hw], a phone with a Cortex-A76) */
+@media (hover: none) {
+  .shade,
+  .edge,
+  .dshade {
+    transition: none;
+  }
+
+  .hot[data-down] > .edge {
+    filter: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .drawnShadow,
   .photoGlow,
