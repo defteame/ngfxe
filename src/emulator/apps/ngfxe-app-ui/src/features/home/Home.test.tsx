@@ -551,7 +551,7 @@ describe("Home", () => {
     expect(hle).toBeChecked();
     // LLE first, HLE second: each its name, then — where it warns — what it lacks
     expect(lle).toHaveTextContent(/^LLE \(exact DSP code, slower\)$/);
-    expect(hle).toHaveTextContent(/^HLE \(stand-in, fast\)silent calls and recordings$/);
+    expect(hle).toHaveTextContent(/^HLE \(stand-in, fast\)calls skip the phone's speech codec, recordings are silent$/);
     expect(within(sheet).queryByRole("list", { name: "About LLE" })).toBeNull();
     if (!lle) return;
     await user.click(lle);

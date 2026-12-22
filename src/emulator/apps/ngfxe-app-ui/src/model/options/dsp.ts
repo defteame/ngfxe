@@ -19,7 +19,7 @@ export const OFFERS: readonly { dsp: DspMode; words: string }[] = [
   { dsp: "lle", words: "LLE (exact DSP code, slower)" },
   {
     dsp: "hle",
-    words: "HLE (stand-in, fast): silent calls and recordings",
+    words: "HLE (stand-in, fast): calls skip the phone's speech codec, recordings are silent",
   },
 ];
 
