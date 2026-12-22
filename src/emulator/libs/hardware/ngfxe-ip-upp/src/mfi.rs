@@ -622,8 +622,8 @@ impl Visit for Mfi {
 }
 
 impl Device for Mfi {
-    // its known-limitations row (`ngfxe-ip-upp::MFI`): DBUS transfers take no time; the transmit ramp is not applied; a
-    // transmit entry built from a leftover stack word runs as whatever it reads
+    // its known-limitations row (`ngfxe-ip-upp::MFI`): DBUS transfers take no time; the transmit ramp is not applied; the
+    // fitted TX run goes into the entries a jump leaves out, whatever the DSP's stack left there (`fsm::TxRun`)
     const FIDELITY: Fidelity = Fidelity {
         device: "MFI",
         rung: Rung::L1,

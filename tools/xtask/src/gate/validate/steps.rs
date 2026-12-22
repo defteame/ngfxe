@@ -2236,10 +2236,12 @@ pub(super) static STEPS: &[Row] = &[
     // the wd2 family on the built-in network, the first build's die started again with the built-in SIM card in and the
     // default cell: its location update accepted, its access bursts heard, every block of its own taken good, the burst
     // coder's fire code both ways; then a minute of idle by its own clock and the machine's, a key, a text and a call
-    // (needs the die in NGFXE_CACHE, which features-wd2-factory makes; it skips, and says so, without it)
+    // held for a minute (needs the die in NGFXE_CACHE, which features-wd2-factory makes; it skips, and says so,
+    // without it)
     Row::new(
         "features-wd2-network",
-        "the wd2 family registers on the built-in network, idles, and wakes for a key, a text and a call (wd2_network)",
+        "the wd2 family registers on the built-in network, idles, wakes for a key, a text and a call, and holds the \
+         call (wd2_network)",
         In::Long,
         Run::Feature(
             &[
@@ -2256,7 +2258,8 @@ pub(super) static STEPS: &[Row] = &[
             ],
             "the wd2 family no longer registers on the built-in network: its location update not accepted, its access \
              bursts unheard, a block of its own failing its check, or a block the burst coder refused; or its clock \
-             does not keep the machine's time while it idles, its MCU does not stop, or a key, a text or a call does not wake it",
+             does not keep the machine's time while it idles, its MCU does not stop, a key, a text or a call does not \
+             wake it, or a call it answers does not hold",
         ),
     )
     .of("wd2"),

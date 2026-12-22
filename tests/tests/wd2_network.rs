@@ -28,6 +28,10 @@
 //! - a key pressed while it is stopped starts it within a millisecond, a text from the network is delivered and a call
 //!   rings.
 //!
+//! The call is then answered and held for a minute: the network hears a speech frame of the phone's every 20 ms, each
+//! passing its check, and the call is still up at its end. The transmit sequencer runs some 13,000 programs in that
+//! time, each with entries that hold what the DSP's stack held (`ngfxe_ip_upp::mfi::fsm`).
+//!
 //! It prints the counts and the step of the network's acceptance, never a block's bytes. No firmware byte is kept.
 
 use ngfxe_assembly::any::AnyNode;
@@ -64,18 +68,29 @@ const IDLE: u64 = 60 * SECOND;
 const READ: u64 = 5 * SECOND;
 /// The longest a text may take to be delivered and a call to ring: a page, its answer and what follows \[S\].
 const ANSWERS: u64 = 10 * SECOND;
+/// How long the call is held, from [`SETTLES`] after its answer.
+const CALL: u64 = 60 * SECOND;
+/// How long the phone rings before the call is answered: it takes the key once it shows the call \[S\].
+const RINGS: u64 = 2 * SECOND;
+/// The network's assignment of the traffic channel and the phone's first speech on it \[S\].
+const SETTLES: u64 = 2 * SECOND;
+/// Speech frames a second on a full-rate channel.
+const SPEECH: u64 = 50;
 /// Who sends the text and calls.
 const PEER: &str = "+15551234";
 /// The steps between two looks at the idle phone.
 const LOOK: u64 = TICK / 10;
 
 /// What the session's node holds of the radio: the network's uplink counts (access bursts to the RACH, blocks taken,
-/// blocks failing their check) and the burst coder's (blocks checked, of them good, blocks encoded).
+/// blocks failing their check; speech frames taken, and failing theirs) and the burst coder's (blocks checked, of them
+/// good, blocks encoded).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct Radio {
     rach: u32,
     taken: u32,
     bad: u32,
+    speech: u32,
+    speech_bad: u32,
     checked: u64,
     good: u64,
     encoded: u64,
@@ -94,6 +109,8 @@ fn radio_of(s: &Session) -> Option<Radio> {
         rach: st.rach,
         taken: st.ul_blocks,
         bad: st.ul_bad,
+        speech: st.ul_speech,
+        speech_bad: st.ul_speech_bad,
         checked: u.n_checks,
         good: u.n_good,
         encoded: u.n_encodes,
@@ -261,6 +278,34 @@ fn idles(c: &mut Checks, s: &mut Session, build: &str) -> Result<(), Failed> {
     c.ok(
         &format!("the call rings, {took:.1?} s after the network has it"),
         rang.is_some(),
+    )?;
+    holds(c, s)
+}
+
+/// The ringing phone answers, and the call holds (the module's text).
+fn holds(c: &mut Checks, s: &mut Session) -> Result<(), Failed> {
+    on(s, RINGS)?;
+    let key = key_of(s, "send")?;
+    s.command(Command::Key { key, down: true });
+    on(s, SECOND / 10)?;
+    s.command(Command::Key { key, down: false });
+    c.ok(
+        "the phone answers",
+        heard(s, "NET  the phone answers", ANSWERS)?.is_some(),
+    )?;
+    on(s, SETTLES)?;
+    let from = radio_of(s).unwrap_or_default();
+    on(s, CALL)?;
+    let to = radio_of(s).unwrap_or_default();
+    let ended = heard(s, "NET  call", 0)?;
+    let (speech, bad) = (to.speech - from.speech, to.speech_bad - from.speech_bad);
+    c.ok(
+        &format!(
+            "the call holds for {} s ({speech} speech frames taken from the phone, {bad} failing their check; the \
+             network's end of it at {ended:?})",
+            CALL / SECOND
+        ),
+        bad == 0 && u64::from(speech) + 1 >= CALL / SECOND * SPEECH && ended.is_none(),
     )
 }
 
@@ -344,6 +389,7 @@ fn registers(c: &mut Checks) -> Result<(), Failed> {
 fn main() {
     let name = "wd2: the 7610 registers on the built-in network with the built-in SIM card in: its location update \
                 accepted, its access bursts heard, every block of its own taken good, the burst coder's fire code both \
-                ways; then a minute of idle by its own clock and the machine's, a key, a text and a call";
+                ways; then a minute of idle by its own clock and the machine's, a key, a text and a call held for a \
+                minute";
     trial::run(vec![trial::on_die(name, BUILD, false, registers)]);
 }

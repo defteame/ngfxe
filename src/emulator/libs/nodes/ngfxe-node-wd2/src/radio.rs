@@ -42,11 +42,13 @@ use crate::devs::DspSide;
 use crate::wiring;
 
 /// The modem front end's sequencers on this die: the receive one's program counter a register, a run ended by the
-/// control entry too, as on TIKU's \[C:fw: 4.0421.4's programs end their runs so\].
-pub(crate) const MFI_FSM: FsmFacts = FsmFacts {
+/// control entry too, as on TIKU's \[C:fw: 4.0421.4's programs end their runs so\]; the transmit one runs its program
+/// as the instructions its entries are, so a call's run passes the entries that the DSP leaves unwritten behind a jump
+/// (`ngfxe_ip_upp::mfi::fsm`, "The TX program's instructions").
+pub const MFI_FSM: FsmFacts = FsmFacts {
     rx_pc: RxPc::ProgramCounter,
     run_end: RunEnd::Control,
-    tx_run: TxRun::Fitted,
+    tx_run: TxRun::Instructions,
 };
 
 /// The timing engine's outputs the join follows, as the CTSI stands after its tick.

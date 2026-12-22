@@ -75,6 +75,7 @@ pub use board::{BoardFacts, NorBank, RamWindow, board_facts};
 pub use builder::Wd2Builder;
 pub use config::Wd2Options;
 pub use node::Wd2Node;
+pub use radio::MFI_FSM;
 
 /// The node's id on a WD2 board (the descriptors' `Node::id`): the first part of its media slots' and DSP slot's paths.
 pub const NODE: &str = "wd2";
@@ -136,4 +137,4 @@ pub mod masters {
 /// while the family is brought up, so that a die, snapshot, replay log or image made under another number is not taken
 /// for this one. Keep it one `pub const` line: `cargo xtask images` reads it as text. What each number changed:
 /// `docs/architecture/machine.md#the-wd2-nodes-numbers`.
-pub const BEHAVIOUR: u32 = 33;
+pub const BEHAVIOUR: u32 = 34;
