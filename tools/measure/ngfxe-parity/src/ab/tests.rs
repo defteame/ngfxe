@@ -41,6 +41,46 @@ fn each_side_runs_with_its_own_sounds_beside_it() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
+/// The next pass's binary takes the place of one still held: a program that runs, which the system maps as it does one a
+/// scanner reads after its end, refuses to be written over.
+#[test]
+fn a_pass_places_its_program_where_the_last_one_s_is_still_held() {
+    const HELD: &str = "NGFXE_AB_TEST_HELD";
+    if std::env::var_os(HELD).is_some() {
+        // the program held: this test's own binary, until the test ends it
+        loop {
+            std::thread::park();
+        }
+    }
+    let d = ngfxe_testkit::scratch::TempDir::new("ab-held").unwrap();
+    let (next, bin) = (d.path().join("next"), d.path().join("ngfxe.exe"));
+    std::fs::write(&next, b"the next program").unwrap();
+    passes::program_at(&std::env::current_exe().unwrap(), &bin).unwrap();
+    let mut held = Command::new(&bin)
+        .args([
+            "--exact",
+            "ab::tests::a_pass_places_its_program_where_the_last_one_s_is_still_held",
+        ])
+        .env(HELD, "1")
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    let placed: Vec<_> = (0..2)
+        .map(|_| {
+            passes::program_at(&next, &bin)
+                .map_err(|e| e.to_string())
+                .map(|()| std::fs::read(&bin).unwrap())
+        })
+        .collect();
+    let still = held.try_wait().unwrap();
+    held.kill().unwrap();
+    held.wait().unwrap();
+    assert!(still.is_none(), "the program before was still held");
+    for p in placed {
+        assert_eq!(p.unwrap(), b"the next program");
+    }
+}
+
 #[test]
 fn the_boot_points_are_sixteen_evenly_spaced() {
     let p = boot_points(BOOT_STEPS);

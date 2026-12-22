@@ -180,6 +180,23 @@ pub(super) fn sounds_beside(exe: &Path, bin: &Path) -> Result<bool, Error> {
     }
 }
 
+/// `exe` copied to `bin`, the one place every pass runs its binary in. The binary the pass before left there is renamed,
+/// not written over: one that has only just ended can stay mapped for a while (on Windows a virus scanner reads it),
+/// and a mapped file refuses the write, though not a new name. The renamed one goes with the scratch, or at the next
+/// pass.
+pub(super) fn program_at(exe: &Path, bin: &Path) -> Result<(), Error> {
+    if bin.exists() {
+        let aside = (0u32..)
+            .map(|n| bin.with_extension(format!("{n}.before")))
+            .find(|p| std::fs::remove_file(p).is_ok() || !p.exists())
+            .unwrap_or_else(|| bin.with_extension("before"));
+        std::fs::rename(bin, &aside).map_err(|e| Error::io("rename", bin, &e))?;
+    }
+    std::fs::copy(exe, bin)
+        .map(|_| ())
+        .map_err(|e| Error::io("copy", exe, &e))
+}
+
 /// One pass: `side`'s binary copied to `bin` with its built-in sounds ([`sounds_beside`]), every unit
 /// run under `root`; each unit's outcome by its directory. `log` hears each unit as it ends.
 #[allow(clippy::too_many_arguments)]
@@ -197,7 +214,7 @@ pub(super) fn pass(
     if let Some(d) = bin.parent() {
         std::fs::create_dir_all(d).map_err(|e| Error::io("make", d, &e))?;
     }
-    std::fs::copy(side.exe, bin).map_err(|e| Error::io("copy", side.exe, &e))?;
+    program_at(side.exe, bin)?;
     sounds_beside(side.exe, bin)?;
     let _ = std::fs::remove_dir_all(root);
     std::fs::create_dir_all(root).map_err(|e| Error::io("make", root, &e))?;
