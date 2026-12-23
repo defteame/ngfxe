@@ -1158,7 +1158,9 @@ impl Core {
             {
                 m.kept_behaviours.push((key.clone(), *b));
             }
-            let mut o = f.options.clone();
+            // read from its folder now, as the keys' above are (the last look's where the file does not read): the core
+            // may have kept others since that look, and a close lists the library before its new one is done
+            let mut o = PhoneDir::of(roots, &f.slug).options(&f.options);
             // a phone whose die is the only copy of its firmware keeps it, whatever its options say
             o.keep_state |= image.is_none();
             m.options.push((key, o));
