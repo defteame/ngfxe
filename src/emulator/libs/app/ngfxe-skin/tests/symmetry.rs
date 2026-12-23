@@ -371,7 +371,7 @@ fn the_middle_column_tracks_the_blue_dot_and_includes_the_shadows() {
     let pad = &v
         .caps
         .iter()
-        .find(|c| c.keys.iter().any(|k| k == "select"))
+        .find(|c| c.keys.iter().any(|k| k == "up"))
         .expect("five-way cap")
         .outline;
     // [C] Centre of the blue pixels in the photograph, in picture pixels.
@@ -390,6 +390,44 @@ fn the_middle_column_tracks_the_blue_dot_and_includes_the_shadows() {
             (mid - x).abs() < 0.02 && (left - edge).abs() < 2.0,
             "{what}: middle {mid}, left {left}"
         );
+    }
+}
+
+/// Each 3220 front's middle button stands at the height of its printed dash, on the keypad's axis: the photos show the
+/// dash up to 1.7 pixels beside that axis, which every pair of keys mirrors in. The hole in the directions' cap has the
+/// button's outline, and the directions keep one distance from it all round.
+#[test]
+fn the_3220_middle_buttons_stand_at_the_height_of_their_dashes() {
+    let views = built_in_views();
+    // [C] The middle of the dash's white pixels, each weighted by its brightness, in picture pixels; and how far beside
+    // the axis it lies.
+    for (look, dash, beside) in [
+        ("nfc-shell", [1558.90, 934.95], 1.04),
+        ("blue", [435.97, 733.72], 0.13),
+        ("red", [437.92, 729.39], 1.72),
+        ("fun-shell-red", [434.74, 741.30], 0.79),
+    ] {
+        let at = format!("rh-37/{look}/front");
+        let (_, v) = views.iter().find(|(a, _)| *a == at).expect("a 3220 front");
+        let key = |name: &str| v.keys.iter().find(|k| k.key == name).expect("a key");
+        let select = &key("select").outline;
+        let [x, y] = area_centroid(&select.chords());
+        let axis = reflection(v).expect("the keypad's axis");
+        let (dx, dy) = (x - dash[0], y - dash[1]);
+        let along = dx * axis.dir[0] + dy * axis.dir[1];
+        let across = (dx * axis.dir[1] - dy * axis.dir[0]).abs();
+        assert!(along.abs() < 0.05, "{at}: {along:.2} px above or below its dash");
+        assert!((across - beside).abs() < 0.05, "{at}: {across:.2} px beside its dash");
+        let cap = v.caps.iter().find(|c| c.keys.iter().any(|k| k == "up")).expect("a cap");
+        assert_eq!(cap.hole.as_ref(), Some(select), "{at}");
+        let gaps = ["up", "right", "down", "left"].map(|n| {
+            let near = |p: P| to_outline(p, &key(n).outline);
+            select.chords().into_iter().map(near).fold(f64::INFINITY, f64::min)
+        });
+        let (least, most) = gaps
+            .iter()
+            .fold((f64::INFINITY, 0.0_f64), |(a, b), &g| (a.min(g), b.max(g)));
+        assert!(least > 4.0 && most - least < 0.2, "{at}: {gaps:?}");
     }
 }
 
@@ -567,8 +605,101 @@ fn the_7610_keeps_the_five_way_key_on_its_dot_and_clear_of_its_neighbours() {
     }
 }
 
-/// The app draws no edge between two keys of one cap, so a middle button inside the directions' cap shows a press as a
-/// faint tint alone. The 7610's is a key of its own, and the cap has a hole with its outline.
+/// How far a point lies from a ring's outline, pixels.
+fn to_outline([x, y]: P, ring: &Ring) -> f64 {
+    let chords = ring.chords();
+    chords
+        .iter()
+        .zip(chords.iter().cycle().skip(1))
+        .map(|(a, b)| {
+            let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+            let long = dx * dx + dy * dy;
+            let along = if long > 0.0 {
+                (((x - a[0]) * dx + (y - a[1]) * dy) / long).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            let (ex, ey) = (x - a[0] - along * dx, y - a[1] - along * dy);
+            (ex * ex + ey * ey).sqrt()
+        })
+        .fold(f64::INFINITY, f64::min)
+}
+
+/// The keys of a view that a press can't light an edge of, one a line. The app lights a cap's key along the cap's own
+/// edge and draws none between two keys of one cap: a key no part of whose outline comes within [`HAND_SET`] of that
+/// edge shows a press as a faint tint alone. So does a middle button inside its directions' cap where the cap has no
+/// hole for it.
+fn covered(at: &str, v: &View) -> Vec<String> {
+    let half = HAND_SET * per(v);
+    let mut out = Vec::new();
+    for cap in &v.caps {
+        for key in v.keys.iter().filter(|k| cap.keys.contains(&k.key)) {
+            let near = key
+                .outline
+                .chords()
+                .iter()
+                .flat_map(|p| {
+                    std::iter::once(&cap.outline)
+                        .chain(&cap.hole)
+                        .map(|r| to_outline(*p, r))
+                })
+                .fold(f64::INFINITY, f64::min);
+            if near > half {
+                out.push(format!(
+                    "{at} {}: {near:.1} px inside the cap {}",
+                    key.key,
+                    cap.keys.join("+")
+                ));
+            }
+        }
+        let middle = v.keys.iter().find(|k| k.key == "select" && !cap.keys.contains(&k.key));
+        if let Some([x, y]) = middle.and_then(|k| box_middle(&k.outline))
+            && cap.outline.contains(x, y)
+            && !cap.hole.as_ref().is_some_and(|h| h.contains(x, y))
+        {
+            out.push(format!("{at} select: no hole for it in the cap {}", cap.keys.join("+")));
+        }
+    }
+    out
+}
+
+/// A held key shows its edge on every built-in picture: none lies covered inside a cap it shares.
+#[test]
+fn every_key_of_a_shared_cap_has_an_edge_to_light() {
+    let views = built_in_views();
+    let all: Vec<String> = views.iter().flat_map(|(at, v)| covered(at, v)).collect();
+    assert_eq!(all, Vec::<String>::new());
+    // the 6230's middle button put back into its directions' cap, and the cap's hole closed over it
+    let (at, v) = views
+        .iter()
+        .find(|(at, _)| at == "rh-12/graphite/front")
+        .expect("the 6230");
+    let changed = |change: fn(&mut Cap)| {
+        let mut v = v.clone();
+        change(
+            v.caps
+                .iter_mut()
+                .find(|c| c.keys.iter().any(|k| k == "up"))
+                .expect("its directions' cap"),
+        );
+        covered(at, &v)
+    };
+    let shared = changed(|c| {
+        c.keys.push("select".to_owned());
+        c.hole = None;
+    });
+    assert_eq!(
+        shared,
+        ["rh-12/graphite/front select: 74.2 px inside the cap up+right+down+left+select"]
+    );
+    let closed = changed(|c| c.hole = None);
+    assert_eq!(
+        closed,
+        ["rh-12/graphite/front select: no hole for it in the cap up+right+down+left"]
+    );
+}
+
+/// The 7610's middle button is a key of its own, and its directions' cap has a hole with its outline.
 #[test]
 fn the_7610_lights_its_middle_button_with_an_edge_of_its_own() {
     let (_, v) = built_in_views()
