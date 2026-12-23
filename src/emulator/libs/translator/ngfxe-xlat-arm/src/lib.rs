@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! **The translator's ARM front ends**: the ARM7TDMI's code as engine IR exactly as mGBA's handlers run it, the TI925T's
-//! as the architecture core does. The ARM7TDMI is the UPP's MCU, the TI925T ([`ti925t`]) TIKU's.
+//! as the architecture core does. The ARM7TDMI is the UPP's MCU, the TI925T ([`ti925t`]) TIKU's, the TI915T
+//! ([`ti915t`]) WD2's.
 //!
 //! The ARM7TDMI's does each instruction as mGBA's handler in `ngfxe-cpu-arm` does: registers, flags, shifter leftovers,
 //! cycles at the fetch window's wait states, the view's read and write counts and the tripwire's counts.
@@ -23,5 +24,6 @@ pub mod dispatch;
 pub mod front;
 pub mod guest;
 pub mod guests;
+pub mod ti915t;
 pub mod ti925t;
 pub mod wire;

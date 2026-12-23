@@ -46,7 +46,8 @@ use ngfxe_xlat::frame::{CYCLES, STEPS};
 use ngfxe_xlat::ir::{Acc, Bin, Inst, Order, Val};
 
 use super::guest::{
-    FC, FNZ, FOLDS, FV, JCAP, JENTRY, JHOP, JIDX, JVA, LEAD, NF, PAGE, R, READS, THUMB, Ti925t, VA, WRITES,
+    CACHES, FC, FNZ, FNZX, FOLDS, FV, HELD, JCAP, JENTRY, JHOP, JIDX, JVA, LEAD, NF, PAGE, PSR, R, READS, THUMB,
+    Ti925t, VA, WRITES,
 };
 use crate::front::{Block, Flow, FrontOptions, M, MAX_INSNS, Out, ResumeSite, Src, Window};
 
@@ -74,6 +75,8 @@ struct At<'a> {
     room: u32,
     /// The eighths of a cycle each instruction of the window costs beyond its cycles: the memory's fold.
     fold: i64,
+    /// The TI915T's blocks ([`make_status`]).
+    status: bool,
 }
 
 /// One instruction's translation.
@@ -122,7 +125,29 @@ impl Ix<'_, '_> {
 
     /// N and Z from the 32-bit result `d` (kept as it: N its bit 31, Z its being 0), C and V as they were.
     fn nz(&mut self, d: Val) {
-        self.b.st(FNZ, d);
+        if self.at.status {
+            self.b.st(FNZX, d);
+            self.out.result = true;
+        } else {
+            self.b.st(FNZ, d);
+        }
+    }
+
+    /// N and Z, C, V (0 or 1 each) as the instruction found them, in the TI915T's blocks.
+    fn flags_x(&mut self) -> [Val; 4] {
+        let b = &mut *self.b;
+        let (nz, cf, v) = (b.ld(FNZX), b.ld(FC), b.ld(FV));
+        let (nz, cf, v) = (b.copy(nz), b.copy(cf), b.copy(v));
+        let n = b.shru(nz, 31);
+        let (n, z) = if self.out.result {
+            (n, b.eqz(nz))
+        } else {
+            // 0, or past every 32-bit result ([`super::guest::NZ_BOTH`]): 64 bits, unsigned
+            let n = b.and(n, Val::C(1));
+            let less = b.sub(nz, Val::C(1));
+            (n, b.geu(less, Val::C(i64::from(u32::MAX))))
+        };
+        [n, z, cf, v]
     }
 
     /// A logical operation's flags: N and Z from `d`, C the shifter's carry out where it has one, V as it was.
@@ -177,11 +202,16 @@ impl Ix<'_, '_> {
         if c & 0xF == 0xE {
             return Val::C(1);
         }
+        let [n, z, cf, v] = if self.at.status {
+            self.flags_x()
+        } else {
+            let b = &mut *self.b;
+            let (nz, cf, v) = (b.ld(FNZ), b.ld(FC), b.ld(FV));
+            let (nz, cf, v) = (b.copy(nz), b.copy(cf), b.copy(v));
+            let n = b.shru(nz, 31);
+            [n, b.eqz(nz), cf, v]
+        };
         let b = &mut *self.b;
-        let (nz, cf, v) = (b.ld(FNZ), b.ld(FC), b.ld(FV));
-        let (nz, cf, v) = (b.copy(nz), b.copy(cf), b.copy(v));
-        let n = b.shru(nz, 31);
-        let z = b.eqz(nz);
         match c & 0xF {
             0 => z,
             1 => b.eqz(z),
@@ -283,7 +313,7 @@ impl Ix<'_, '_> {
             }
         }
         // a lead run's: the switch read at run time, the room checked first
-        let lead = if journal {
+        let lead = if journal || self.at.status {
             None
         } else {
             let lead = self.b.ld(LEAD);
@@ -311,6 +341,7 @@ impl Ix<'_, '_> {
             self.b.write(a, v, acc);
         }
         match lead {
+            None if !journal => {}
             None => self.journal_done(n),
             Some(on) => {
                 let j = self.b.ld(JIDX);
@@ -361,15 +392,24 @@ impl Ix<'_, '_> {
         let steps = self.b.steps_now();
         let mut words = alloc::vec![c32(key), steps, Val::C(0), Val::C(0)];
         words.extend((0..15).map(|i| self.reg(i)));
-        let nz = self.b.ld(FNZ);
+        let nz = self.b.ld(if self.at.status { FNZX } else { FNZ });
         let c = self.b.ld(FC);
         let v = self.b.ld(FV);
         let v = self.b.shl(v, 1);
-        let cv = self.b.or(c, v);
+        let mut cv = self.b.or(c, v);
+        let (mut nz, mut psr) = (nz, Val::C(0));
+        if self.at.status {
+            // bit 2: N and Z both set
+            let both = self.b.shru(nz, 32);
+            let both = self.b.shl(both, 2);
+            cv = self.b.or(cv, both);
+            nz = self.m32(nz);
+            psr = self.b.ld(PSR);
+        }
         let units = self.b.cycles_now();
         let lo = self.m32(units);
         let hi = self.b.shru(units, 32);
-        words.extend([nz, cv, lo, hi, Val::C(0)]);
+        words.extend([nz, cv, lo, hi, psr]);
         self.journal(0, &words);
         self.journal_done(JHOP);
         Ok(())
@@ -565,6 +605,20 @@ fn c32(v: u32) -> Val {
 ///
 /// Where no instruction of it translates: why the first is the interpreter's.
 pub fn make_with(src: &dyn Src, pc: u32, thumb: bool, opts: &FrontOptions) -> Result<Block, &'static str> {
+    make(src, pc, thumb, opts, false)
+}
+
+/// [`make_with`] for the TI915T ([`crate::ti915t`]): `MRS` and `MSR` of the CPSR in the mode as it is and the cache
+/// operations translated too, N and Z both set held ([`FNZX`]), and no lead run's journal.
+///
+/// # Errors
+///
+/// As [`make_with`]'s.
+pub fn make_status(src: &dyn Src, pc: u32, thumb: bool, opts: &FrontOptions) -> Result<Block, &'static str> {
+    make(src, pc, thumb, opts, true)
+}
+
+fn make(src: &dyn Src, pc: u32, thumb: bool, opts: &FrontOptions, status: bool) -> Result<Block, &'static str> {
     let win = src.window(pc).ok_or("no executable window")?;
     let width = if thumb { 2 } else { 4 };
     let mut b = B::new(&[]);
@@ -609,12 +663,14 @@ pub fn make_with(src: &dyn Src, pc: u32, thumb: bool, opts: &FrontOptions) -> Re
         if opts.resumes && n > 0 {
             // a resume point: the code from here assumes nothing from the code before it
             b.forget_all();
+            out.result = false;
             if let Some(k) = b.resume_point() {
                 points.push((k, x));
             }
         }
         let cp = b.checkpoint();
         let mark = (out.literals.len(), out.flips.len(), out.dyns.len());
+        let result = out.result;
         if n > 0 {
             // no budget for this instruction (it would start at or past the bound): the block ends before it
             let s = b.cycles_now();
@@ -640,6 +696,7 @@ pub fn make_with(src: &dyn Src, pc: u32, thumb: bool, opts: &FrontOptions) -> Re
             seen: &seen,
             room: MAX_INSNS - n,
             fold: i64::from(win.ws[0]),
+            status,
         };
         let mut ix = Ix {
             b: &mut b,
@@ -688,6 +745,7 @@ pub fn make_with(src: &dyn Src, pc: u32, thumb: bool, opts: &FrontOptions) -> Re
                 out.literals.truncate(mark.0);
                 out.flips.truncate(mark.1);
                 out.dyns.truncate(mark.2);
+                out.result = result;
                 why = w;
                 break;
             }

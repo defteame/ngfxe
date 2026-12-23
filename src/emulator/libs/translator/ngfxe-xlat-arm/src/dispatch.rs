@@ -821,6 +821,13 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
         d.steps = 0;
     }
 
+    /// Whether the making at (`pc`, `thumb`) was refused, so its instruction is the interpreter's until its code changes.
+    #[inline]
+    #[must_use]
+    pub fn refused(&self, pc: u32, thumb: bool) -> bool {
+        self.failed.contains_key(&key(pc, thumb))
+    }
+
     /// Counts a meeting of a cold key ([`Probe::Cold`]); `true` at the hot count, when [`Dispatcher::make_hot`] follows.
     pub fn meet(&mut self, pc: u32, thumb: bool) -> bool {
         let k = key(pc, thumb);

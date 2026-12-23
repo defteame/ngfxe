@@ -95,7 +95,7 @@ wherever the core is in the state the block assumes. The interpreter stays the r
 | the desktop executor: [Cranelift](https://cranelift.dev), compiling on compiler threads | `ngfxe-xlat-native` |
 | the browser executor: WebAssembly modules generated and compiled on a second worker | `ngfxe-xlat-wasm` |
 | the DSP's front end: blocks from the core's decoded bundles, cached by their bytes' hash | `ngfxe-xlat-c55x` |
-| the MCU's front ends, the UPP's ARM7TDMI and TIKU's TI925T: ARM and Thumb blocks over a soft TLB of the MCU's memory | `ngfxe-xlat-arm` |
+| the MCU's front ends, the UPP's ARM7TDMI, TIKU's TI925T and WD2's TI915T: ARM and Thumb blocks over a soft TLB of the MCU's memory | `ngfxe-xlat-arm` |
 
 The run loop's block lookup and the soft TLB follow [QEMU](https://www.qemu.org)'s design. Generating WebAssembly at
 run time over the core's own memory follows [v86](https://github.com/copy/v86).

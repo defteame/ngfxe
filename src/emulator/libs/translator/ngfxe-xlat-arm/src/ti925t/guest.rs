@@ -49,7 +49,19 @@ pub struct Regs {
     pub lead: u32,
     /// The soft TLB ([`Mem::Tlb`]).
     pub tlb: [TlbEntry; TLB_N],
+    /// The TI915T's alone from here ([`crate::ti915t`]). N and Z as a 64-bit result: [`Regs::nz`], or
+    /// [`NZ_BOTH`] for both set.
+    pub nzx: u64,
+    /// The CPSR's bits 27-0 but T: the mode and the interrupt masks, which a block's `MSR` moves.
+    pub psr: u32,
+    /// The masks (I, F) of the interrupt lines that are up: a block that would clear one leaves before.
+    pub held: u32,
+    /// The cache operations the blocks ran.
+    pub caches: u32,
 }
+
+/// N and Z both set, as [`Regs::nzx`] holds them.
+pub const NZ_BOTH: u64 = 0x1_8000_0000;
 
 impl Default for Regs {
     /// Every register 0, N and Z clear, the TLB empty. Build it only boxed: its 24 KiB passes the stack-size lints'
@@ -67,6 +79,10 @@ impl Default for Regs {
             jidx: 0,
             lead: 0,
             tlb: [TlbEntry::EMPTY; TLB_N],
+            nzx: 1,
+            psr: 0,
+            held: 0,
+            caches: 0,
         }
     }
 }
@@ -89,6 +105,25 @@ impl Regs {
     #[must_use]
     pub const fn flags(&self) -> u32 {
         (self.nz & 0x8000_0000) | ((self.nz == 0) as u32) << 30 | (self.c as u32) << 29 | (self.v as u32) << 28
+    }
+
+    /// The TI915T's flags as the CPSR's bits 31-28.
+    #[must_use]
+    pub const fn flags_x(&self) -> u32 {
+        let z = self.nzx == 0 || self.nzx >> 32 != 0;
+        (self.nzx as u32 & 0x8000_0000) | (z as u32) << 30 | (self.c as u32) << 29 | (self.v as u32) << 28
+    }
+
+    /// Takes the flags of `cpsr` as the TI915T's blocks hold them.
+    pub fn set_flags_x(&mut self, cpsr: u32) {
+        self.nzx = match cpsr >> 30 {
+            3 => NZ_BOTH,
+            2 => 0x8000_0000,
+            1 => 0,
+            _ => 1,
+        };
+        self.c = cpsr & (1 << 29) != 0;
+        self.v = cpsr & (1 << 28) != 0;
     }
 
     /// Takes the flags of `cpsr` (`false`, nothing taken, where N and Z are both set).
@@ -133,8 +168,16 @@ pub const COUNTERS: [Field; NCTR] = [
 ];
 /// A lead run ([`Regs::lead`]).
 pub const LEAD: Field = Field::new(30);
+/// N and Z as [`Regs::nzx`] holds them: the TI915T's blocks' alone, as the next three.
+pub const FNZX: Field = Field::new(31);
+/// [`Regs::psr`].
+pub const PSR: Field = Field::new(32);
+/// [`Regs::held`].
+pub const HELD: Field = Field::new(33);
+/// [`Regs::caches`].
+pub const CACHES: Field = Field::new(34);
 /// The fields.
-pub const NF: usize = 31;
+pub const NF: usize = 35;
 
 const R0: usize = offset_of!(Regs, r);
 
@@ -171,6 +214,10 @@ pub const FIELDS: [FieldInfo; NF] = [
     FieldInfo::slot("frame writes", Head::counter_offset(WRITES)),
     FieldInfo::slot("frame folds", Head::counter_offset(FOLDS)),
     FieldInfo::reg("lead", offset_of!(Regs, lead), W::B32),
+    FieldInfo::reg("nzx", offset_of!(Regs, nzx), W::B64),
+    FieldInfo::reg("psr", offset_of!(Regs, psr), W::B32),
+    FieldInfo::reg("held", offset_of!(Regs, held), W::B32),
+    FieldInfo::reg("caches", offset_of!(Regs, caches), W::B32),
 ];
 
 /// The TI925T guest.
@@ -217,6 +264,10 @@ impl Guest for Ti925t {
             22 => i64::from(r.jidx),
             i @ 23..=29 => h.slot(i - 23) as i64,
             30 => i64::from(r.lead),
+            31 => r.nzx as i64,
+            32 => i64::from(r.psr),
+            33 => i64::from(r.held),
+            34 => i64::from(r.caches),
             _ => 0,
         }
     }
@@ -234,6 +285,10 @@ impl Guest for Ti925t {
             22 => r.jidx = v as u32,
             i @ 23..=29 => *h.slot_mut(i - 23) = v as u64,
             30 => r.lead = v as u32,
+            31 => r.nzx = v as u64,
+            32 => r.psr = v as u32,
+            33 => r.held = v as u32,
+            34 => r.caches = v as u32,
             _ => {}
         }
     }
@@ -252,12 +307,14 @@ mod tests {
     fn the_field_table_is_the_register_file() {
         let size = |f: &FieldInfo| f.w.bytes() as usize;
         for (i, a) in FIELDS.iter().enumerate() {
-            let base = if a.frame {
-                size_of::<Head>()
-            } else {
-                offset_of!(Regs, tlb)
-            };
+            let base = if a.frame { size_of::<Head>() } else { size_of::<Regs>() };
             assert!(a.offset + size(a) <= base, "{} lies in its base", a.name);
+            let tlb = offset_of!(Regs, tlb);
+            assert!(
+                a.frame || a.offset + size(a) <= tlb || a.offset >= tlb + size_of::<[TlbEntry; TLB_N]>(),
+                "{} lies outside the TLB",
+                a.name
+            );
             for b in &FIELDS[i + 1..] {
                 if a.frame == b.frame {
                     assert!(

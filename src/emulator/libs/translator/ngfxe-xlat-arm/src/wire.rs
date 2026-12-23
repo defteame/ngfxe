@@ -20,6 +20,7 @@ use ngfxe_xlat::wire::{
 use crate::copies::{CODE_PAGE, CodePage, Copied, Copies, OK_WORDS};
 use crate::front::{Block, FrontOptions, ResumeSite, Window};
 use crate::guest::{Arm7, NF};
+use crate::ti915t::Ti915t;
 use crate::ti925t::guest::Ti925t;
 
 #[cfg(doc)]
@@ -31,6 +32,12 @@ pub struct Maker;
 
 impl Make<Arm7> for Maker {
     fn make(&mut self, c: &Copied) -> Made<Block> {
+        c.make()
+    }
+}
+
+impl Make<Ti915t> for Maker {
+    fn make(&mut self, c: &Copied<Ti915t>) -> Made<Block> {
         c.make()
     }
 }
@@ -194,6 +201,7 @@ macro_rules! arm_wire {
 }
 
 arm_wire!(Arm7, NF);
+arm_wire!(Ti915t, crate::ti925t::guest::NF);
 arm_wire!(Ti925t, crate::ti925t::guest::NF);
 
 #[cfg(test)]
@@ -208,6 +216,8 @@ mod tests {
     use crate::front::tests::{Code, thumb_code};
     use crate::front::{Block, FrontOptions, Window, make, make_with};
     use crate::guest::Arm7;
+    use crate::guests::ArmGuest;
+    use crate::ti915t::Ti915t;
     use crate::ti925t::guest::Ti925t;
 
     /// A block crosses the wire whole.
@@ -418,49 +428,69 @@ mod tests {
         }
     }
 
-    /// The TI925T's makings cross as the ARM7TDMI's, under their own tag: from Thumb code laid little-endian, the block made
-    /// from crossed copies is the one the same copies make at home, and the ARM7TDMI's side refuses the TI925T's copies.
-    #[test]
-    fn a_ti925t_making_crosses_as_the_arm7tdmi_s() {
-        let ops = [
-            0x2001u16, 0x4901, 0x1840, 0xE001, 0x1234, 0x5678, 0x3801, 0xD1FD, 0xF000, 0xF802, 0x4770, 0x46C0, 0x3002,
-            0x4770,
-        ];
+    /// The makings of `G`, a little-endian guest, cross as the ARM7TDMI's, under their own tag: from the halfwords `ops`
+    /// at 0x1000, the block made from crossed copies is the one the same copies make at home, and the ARM7TDMI's side
+    /// refuses the guest's copies. The blocks made.
+    fn crosses<G: ArmGuest + Wire>(ops: &[u16], thumb: bool) -> usize
+    where
+        Maker: Make<G>,
+    {
         let mut c = thumb_code(0x1000, &[]);
         for (k, op) in ops.iter().enumerate() {
             c.lay(0x1000 + 2 * k as u32, &op.to_le_bytes());
         }
         let mut reasons = Reasons::default();
         let mut blocks = 0;
-        for pc in (0x1000..0x101C).step_by(2) {
-            let mut copies = Copies::<Ti925t>::take(&c, pc);
+        let end = 0x1000 + 2 * ops.len() as u32;
+        for pc in (0x1000..end).step_by(if thumb { 2 } else { 4 }) {
+            let mut copies = Copies::<G>::take(&c, pc);
             let (home, away) = loop {
-                let m = Copied::<Ti925t> {
+                let m = Copied::<G> {
                     pc,
-                    thumb: true,
+                    thumb,
                     opts: FrontOptions::default(),
                     rounds: true,
                     copies: copies.clone(),
                 };
                 let mut bytes = Vec::new();
-                Ti925t::put_copied(&m, &mut bytes);
+                G::put_copied(&m, &mut bytes);
                 assert!(
                     Arm7::get_copied(&bytes).is_err(),
-                    "the ARM7TDMI's side took the TI925T's copies"
+                    "the ARM7TDMI's side took the {}'s copies",
+                    G::TAG.name
                 );
-                let (back, rest) = Ti925t::get_copied(&bytes).expect("copies back");
+                let (back, rest) = G::get_copied(&bytes).expect("copies back");
                 assert!(rest.is_empty());
                 let mut answer = Vec::new();
-                wire::put_made::<Ti925t>(&Make::<Ti925t>::make(&mut Maker, &back), &mut answer);
-                let (away, _) = wire::get_made::<Ti925t>(&answer, &mut reasons).expect("an answer");
+                wire::put_made::<G>(&Make::<G>::make(&mut Maker, &back), &mut answer);
+                let (away, _) = wire::get_made::<G>(&answer, &mut reasons).expect("an answer");
                 match away {
                     Made::More(a) => copies.add(&c, &a),
                     away => break (m.make(), away),
                 }
             };
-            assert!(wire::same::<Ti925t>(&home, &away), "{pc:#x}: {away:?} against {home:?}");
+            assert!(wire::same::<G>(&home, &away), "{pc:#x}: {away:?} against {home:?}");
             blocks += usize::from(matches!(away, Made::Block(..)));
         }
-        assert!(blocks > 5, "{blocks} blocks");
+        blocks
+    }
+
+    #[test]
+    fn the_little_endian_guests_makings_cross_as_the_arm7tdmi_s() {
+        let thumb = [
+            0x2001u16, 0x4901, 0x1840, 0xE001, 0x1234, 0x5678, 0x3801, 0xD1FD, 0xF000, 0xF802, 0x4770, 0x46C0, 0x3002,
+            0x4770,
+        ];
+        // MRS r0, CPSR; ORR r0, r0, #0xC0; MSR CPSR_c, r0; MCR p15, 0, r1, c7, c10, 4; BX r14
+        let arm = [0xE10Fu16, 0xE380, 0xE121, 0xEE07, 0xE12F]
+            .into_iter()
+            .zip([0x0000u16, 0x00C0, 0xF000, 0x1F9A, 0xFF1E])
+            .flat_map(|(hi, lo)| [lo, hi])
+            .collect::<Vec<_>>();
+        let blocks = [crosses::<Ti925t>(&thumb, true), crosses::<Ti915t>(&thumb, true)];
+        assert!(blocks[0] > 5 && blocks[0] == blocks[1], "{blocks:?} blocks");
+        // the status forms are the TI915T's alone
+        let blocks = [crosses::<Ti925t>(&arm, false), crosses::<Ti915t>(&arm, false)];
+        assert_eq!(blocks, [2, 5]);
     }
 }

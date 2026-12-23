@@ -238,6 +238,8 @@ pub(crate) struct Out {
     pub(crate) flips: Vec<u16>,
     /// The computed exits.
     pub(crate) dyns: Vec<u16>,
+    /// N and Z last set from a 32-bit result, in the TI915T's blocks ([`crate::ti925t::front`]).
+    pub(crate) result: bool,
 }
 
 /// One instruction's translation.

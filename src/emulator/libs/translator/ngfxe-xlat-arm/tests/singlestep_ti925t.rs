@@ -1,21 +1,23 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! **The TI925T's front end against its interpreter** (`ngfxe-cpu-arm`'s architecture core, `Arm<Ti925tLe, _>`): the
-//! same state, the same little-endian memory, the translated instructions on the engine's safe executor and as many
-//! steps of the interpreter. Compared: the registers, the CPSR whole, the next pc and state, every byte of the pages
-//! reached, the steps, their eighths of a cycle and the memory's fold of them, the data reads and writes; the banked
+//! **The TI925T's front end against its interpreter** (`ngfxe-cpu-arm`'s architecture core, `Arm<Ti925tLe, _>`), and the
+//! TI915T's, which is the same one with its status forms, against `Arm<Ti915tLe, _>` ([`Die`]): the same state, the same
+//! little-endian memory, the translated instructions on the engine's safe executor and as many steps of the interpreter.
+//! Compared: the registers, the CPSR whole, the next pc and state, every byte of the pages reached, the steps, their
+//! eighths of a cycle and the memory's fold of them, the data reads and writes, the cache operations; the banked
 //! registers and the SPSRs the interpreter must have left alone.
 //!
-//! - [`singlestep_through_the_ti925t_front_end`]: each vector of SingleStepTests/ARM7TDMI as a one-instruction block.
-//!   The vectors give the states and the instructions; the results are the interpreter's, not the dataset's, so no
-//!   vector is left out but those whose N and Z are both set (a dispatcher refuses that state). Which forms translate
-//!   is written down twice: here from the encodings ([`arm_kept`], [`thumb_kept`]) and in the front end; a form
-//!   translated that the interpreter keeps fails, and so does one left that should translate. A run that leaves at the
-//!   instruction's side exit must have the state as it found it and a reason the interpreter's accesses show: a
-//!   misaligned one, a block transfer across a page.
-//! - [`random_code_through_the_ti925t_front_end`]: runs of random ARM and Thumb code in whole blocks, which the vectors
-//!   do not reach: every option, short budgets, stops, other blocks' entries, entries at resume points, the journal
-//!   read back. It needs no dataset.
+//! - [`singlestep_through_the_ti925t_front_end`], [`singlestep_through_the_ti915t_front_end`]: each vector of
+//!   SingleStepTests/ARM7TDMI as a one-instruction block. The vectors give the states and the instructions; the results
+//!   are the interpreter's, not the dataset's, so no vector is left out but, for the TI925T, those whose N and Z are both
+//!   set (a dispatcher refuses that state). Which forms translate is written down twice: here from the encodings
+//!   ([`arm_kept`], [`thumb_kept`], [`status_taken`]) and in the front end; a form translated that the interpreter keeps
+//!   fails, and so does one left that should translate. A run that leaves at the instruction's side exit must have the
+//!   state as it found it and a reason: a misaligned access of the interpreter's, a block transfer across a page, or what
+//!   a status form leaves to the interpreter ([`status_left`]), at which no run may go on either.
+//! - [`random_code_through_the_ti925t_front_end`], [`random_code_through_the_ti915t_front_end`]: runs of random ARM and
+//!   Thumb code in whole blocks, which the vectors do not reach: every option, short budgets, stops, other blocks'
+//!   entries, entries at resume points, the journal read back. They need no dataset.
 //!
 //! **The native leg**: every [`NATIVE_EVERY`]-th block also runs on the desktop executor (`ngfxe-xlat-native`) from the
 //! same state and must leave exactly what the safe one left.
@@ -27,33 +29,61 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-use ngfxe_cpu_arm::arch::{ArchRegs, Census};
-use ngfxe_cpu_arm::{Ack, Arm, ArmBus, Data, FetchRegion, StepResult, Ti925tLe, WaitStates, select_bank};
+use ngfxe_cpu_arm::arch::ArchRegs;
+use ngfxe_cpu_arm::{
+    Ack, Arm, ArmBus, CoreVariant, Data, FetchRegion, StepResult, Ti915tLe, Ti925tLe, WaitStates, select_bank,
+};
 use ngfxe_emu_core::Origin;
+use ngfxe_isa_arm::cond::passes;
 use ngfxe_testkit::Rng;
 use ngfxe_testkit::singlestep::{FILES, Test, V_CPSR, V_R_FIQ, bank_index, cap, dataset, file, spsr_index};
 use ngfxe_testkit::trial::say;
 use ngfxe_xlat::build::ExitKind;
 use ngfxe_xlat::exec::{Ctx, Executor, Safe};
 use ngfxe_xlat::frame::{CYCLES, Frame, NCTR, STEPS};
+use ngfxe_xlat::guest::Guest;
 use ngfxe_xlat::mem::TlbEntry;
 use ngfxe_xlat_arm::front::{Block, FrontOptions, ResumeSite, Src, Window};
-use ngfxe_xlat_arm::ti925t::front::make_with;
+use ngfxe_xlat_arm::guests::ArmGuest;
+use ngfxe_xlat_arm::ti915t::Ti915t;
 use ngfxe_xlat_arm::ti925t::guest::{
-    ARENA, FOLDS, JCAP, JENTRY, JHOP, JPAGES, JVA, PAGE, READS, Regs, TLB_BITS, Ti925t, WRITES,
+    FOLDS, JCAP, JENTRY, JHOP, JPAGES, JVA, PAGE, READS, Regs, TLB_BITS, Ti925t, WRITES,
 };
 use ngfxe_xlat_native::{Native, NativeOptions};
 
 /// One block in this many also runs on the desktop executor.
 const NATIVE_EVERY: u64 = 4;
 
-/// N and Z, the four flags, and T, in the CPSR.
+/// N and Z, the four flags, the masks I and F, T and the mode, in the CPSR.
 const NZ: u32 = 0xC000_0000;
 const NZCV: u32 = 0xF000_0000;
+const MASKS: u32 = 0xC0;
 const T: u32 = 0x20;
+const MODE: u32 = 0x1F;
+const USER: u32 = 0x10;
 
 /// A page's bytes.
 const PAGE_BYTES: u32 = 1 << PAGE;
+
+/// A die whose blocks are tried: its guest, and its interpreter's variant.
+trait Die: ArmGuest + Guest<Regs = Regs> {
+    type Core: CoreVariant;
+    const NAME: &'static str;
+    /// Its blocks take `MRS` and `MSR` of the CPSR and the cache operations, and hold N and Z both set.
+    const STATUS: bool;
+}
+
+impl Die for Ti925t {
+    type Core = Ti925tLe;
+    const NAME: &'static str = "TI925T";
+    const STATUS: bool = false;
+}
+
+impl Die for Ti915t {
+    type Core = Ti915tLe;
+    const NAME: &'static str = "TI915T";
+    const STATUS: bool = true;
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // the memory: pages, 0 where nothing was laid
@@ -172,7 +202,7 @@ impl ArmBus for Bus {
 
 impl ngfxe_emu_core::StepCrossing for Bus {}
 
-type Cpu = Arm<Ti925tLe, Bus>;
+type Cpu<D> = Arm<<D as Die>::Core, Bus>;
 
 /// Vector `t`'s state in the interpreter's registers (as `ngfxe-cpu-arm`'s own test lays it), r15 the instruction's
 /// address.
@@ -259,14 +289,20 @@ struct Machine {
     regs: Box<Regs>,
     /// The pages mapped but the journal's, each with its place.
     pages: Vec<(u32, usize)>,
+    /// [`Die::STATUS`].
+    status: bool,
+    /// The masks of the interrupt lines that are up (all set where a run starts), which no status form may clear.
+    held: u32,
 }
 
 impl Machine {
-    fn new() -> Machine {
+    fn new<D: Die>() -> Machine {
         Machine {
-            arena: vec![0u8; ARENA],
+            arena: vec![0u8; D::MEM.bytes()],
             regs: Regs::boxed(),
             pages: Vec::new(),
+            status: D::STATUS,
+            held: 0,
         }
     }
 
@@ -311,7 +347,12 @@ impl Machine {
     fn enter(&mut self, from: &ArchRegs, jidx: u32, mem: &Memory) {
         let g = &mut *self.regs;
         g.r = from.r;
-        assert!(g.set_flags(from.cpsr), "N and Z both set: no state for a block");
+        if self.status {
+            g.set_flags_x(from.cpsr);
+            (g.psr, g.held, g.caches) = (from.cpsr & !(NZCV | T), self.held, 0);
+        } else {
+            assert!(g.set_flags(from.cpsr), "N and Z both set: no state for a block");
+        }
         (g.pc, g.thumb, g.va, g.jidx) = (0xDEAD_BEEF, false, 0, jidx);
         for &(page, at) in &self.pages {
             let to = &mut self.arena[at..at + PAGE_BYTES as usize];
@@ -321,6 +362,16 @@ impl Machine {
             }
         }
         self.arena[JOURNAL..JOURNAL + (JPAGES * PAGE_BYTES) as usize].fill(0);
+    }
+
+    /// The CPSR a run from `before` left, its T apart.
+    fn cpsr(&self, before: &ArchRegs) -> u32 {
+        let g = &self.regs;
+        if self.status {
+            (g.psr & !(NZCV | T)) | g.flags_x()
+        } else {
+            (before.cpsr & !(NZCV | T)) | g.flags()
+        }
     }
 
     /// The register file but its TLB, the mapped pages and the journal: what a run leaves that two executors must agree
@@ -336,6 +387,10 @@ impl Machine {
             u32::from(g.thumb),
             g.va,
             g.jidx,
+            g.nzx as u32,
+            (g.nzx >> 32) as u32,
+            g.psr,
+            g.caches,
         ]);
         let mut bytes = self.arena[JOURNAL..JOURNAL + (JPAGES * PAGE_BYTES) as usize].to_vec();
         for &(_, at) in &self.pages {
@@ -352,7 +407,7 @@ impl Machine {
 
 /// `b` run on `e` from its start or a resume point within `budget` eighths of a cycle: the exit site and the counters as
 /// a dispatcher hands them back.
-fn run_on<E: Executor<Ti925t>>(
+fn run_on<D: Die, E: Executor<D>>(
     e: &mut E,
     b: &Block,
     x: &mut Machine,
@@ -384,7 +439,7 @@ fn run_on<E: Executor<Ti925t>>(
 }
 
 /// The desktop executor, its blocks compiled as they are asked for.
-fn native() -> Native<Ti925t> {
+fn native<D: Die>() -> Native<D> {
     Native::new(NativeOptions {
         chain: false,
         threads: 1,
@@ -394,7 +449,7 @@ fn native() -> Native<Ti925t> {
 }
 
 /// How the run of `b` that left at `site` with `counts` differs from the interpreter's `steps` steps from `before` to
-/// `after` over `bus` (`time`: their eighths of a cycle and the fold of them): empty where in nothing.
+/// `after` over `bus` (`time`: what they took): empty where in nothing.
 fn differences(
     x: &Machine,
     b: &Block,
@@ -425,9 +480,12 @@ fn differences(
         Some(pc) => (pc, b.exit_thumb(site)),
         None => (g.pc, g.thumb),
     };
-    let cpsr = (before.cpsr & !(NZCV | T)) | g.flags() | if thumb { T } else { 0 };
+    let cpsr = x.cpsr(before) | if thumb { T } else { 0 };
     if (pc, cpsr) != (after.r[15], after.cpsr) {
         let _ = write!(d, " pc {pc:#x}/{:#x} cpsr {cpsr:#x}/{:#x}", after.r[15], after.cpsr);
+    }
+    if u64::from(g.caches) != time.caches {
+        let _ = write!(d, " cache operations {}/{}", g.caches, time.caches);
     }
     let banks = |r: &ArchRegs| (r.spsr, r.banked, r.banked_spsr, r.bank_mode);
     if banks(before) != banks(after) {
@@ -453,19 +511,32 @@ fn differences(
     d
 }
 
-/// The interpreter's time over some steps: their eighths of a cycle, the memory's fold of them.
+/// What the interpreter took over some steps: their eighths of a cycle, the memory's fold of them, the coprocessor's
+/// writes (in a translated run, its cache operations).
 #[derive(Clone, Copy, Default)]
 struct Time {
     units: u64,
     fold: u64,
+    caches: u64,
 }
 
-/// The time `cpu` took since its census read `from`.
-fn since(cpu: &Cpu, from: Census) -> Time {
+/// What `cpu` took since it was made.
+fn time<V: CoreVariant>(cpu: &Arm<V, Bus>) -> Time {
     let c = cpu.census();
     Time {
-        units: c.units - from.units,
-        fold: c.fold - from.fold,
+        units: c.units,
+        fold: c.fold,
+        caches: cpu.events().cp_writes,
+    }
+}
+
+/// What `cpu` took since it had taken `from`.
+fn since<V: CoreVariant>(cpu: &Arm<V, Bus>, from: Time) -> Time {
+    let t = time(cpu);
+    Time {
+        units: t.units - from.units,
+        fold: t.fold - from.fold,
+        caches: t.caches - from.caches,
     }
 }
 
@@ -528,6 +599,43 @@ fn arm_kept(op: u32) -> bool {
     }
 }
 
+/// Whether the TI915T's blocks take the ARM instruction `op` at `pc`, of those [`arm_kept`] has the TI925T's leave:
+/// `MRS` of the CPSR, but to r15; `MSR` of its flags or its control field, but from r15; the coprocessor's cache
+/// operations (`MCR p15, 0, Rd, c7, …`, but the wait for an interrupt, c0 4) with the two instructions the pipeline
+/// holds after it in the same 1 KiB.
+fn status_taken(op: u32, pc: u32) -> bool {
+    let msr = op & 0x0009_0000 != 0;
+    op >> 28 != 0xF
+        && match (op >> 20) & 0xFF {
+            0x10 => op & 0xF0 == 0 && op & 0xF000 != 0xF000,
+            0x12 => op & 0xF0 == 0 && op & 0xF != 0xF && msr,
+            0x32 => msr,
+            0xE0 => op & 0x000F_0F10 == 0x0007_0F10 && op & 0xFF != 0x90 && pc >> 10 == pc.wrapping_add(8) >> 10,
+            _ => false,
+        }
+}
+
+/// Whether the status form `op` ([`status_taken`]) is the interpreter's from the state `r`, with the interrupt lines
+/// of the masks `held` up: in User a cache operation (undefined) and a write of the control field (none), else a write
+/// that would change the mode or the state or let one of those interrupts in.
+fn status_left(op: u32, r: &ArchRegs, held: u32) -> bool {
+    let user = r.cpsr & MODE == USER;
+    let control = || {
+        let v = if op & (1 << 25) != 0 {
+            (op & 0xFF).rotate_right((op >> 7) & 0x1E)
+        } else {
+            r.r[(op & 0xF) as usize]
+        };
+        user || (v ^ r.cpsr) & (MODE | T) != 0 || held & !v != 0
+    };
+    passes(op >> 28, r.cpsr)
+        && match (op >> 20) & 0xFF {
+            0xE0 => user,
+            0x12 | 0x32 => op & (1 << 16) != 0 && control(),
+            _ => false,
+        }
+}
+
 /// Whether the interpreter keeps the Thumb instruction `op` at `pc`.
 fn thumb_kept(op: u32, pc: u32) -> bool {
     match op >> 8 {
@@ -575,7 +683,7 @@ fn lay(t: &Test, thumb: bool) -> Memory {
     m
 }
 
-fn vector(t: &Test, x: &mut Machine, cpu: &mut Cpu, native: Option<&mut Native<Ti925t>>) -> Outcome {
+fn vector<D: Die>(t: &Test, x: &mut Machine, cpu: &mut Cpu<D>, native: Option<&mut Native<D>>) -> Outcome {
     let thumb = t.initial[V_CPSR] & T != 0;
     let wrong = |what: &str| Outcome::Wrong(format!("{:08X} at {:#x}, Thumb {thumb}: {what}", t.opcode, t.base));
     if t.base & if thumb { 1 } else { 3 } != 0 {
@@ -583,9 +691,11 @@ fn vector(t: &Test, x: &mut Machine, cpu: &mut Cpu, native: Option<&mut Native<T
     }
     load_vector(cpu.regs_mut(), t);
     let before = cpu.regs().clone();
-    if before.cpsr & NZ == NZ {
+    if !D::STATUS && before.cpsr & NZ == NZ {
         return Outcome::Refused;
     }
+    // of the interrupts masked, some are up
+    x.held = before.cpsr & MASKS & t.initial[0];
     let mem = lay(t, thumb);
     let code = Code {
         mem: &mem,
@@ -598,12 +708,13 @@ fn vector(t: &Test, x: &mut Machine, cpu: &mut Cpu, native: Option<&mut Native<T
         stops: &[],
         entries: &[],
     };
+    let status = D::STATUS && !thumb && status_taken(t.opcode, t.base);
     let kept = if thumb {
         thumb_kept(t.opcode & 0xFFFF, t.base)
     } else {
-        arm_kept(t.opcode)
+        arm_kept(t.opcode) && !status
     };
-    let made = make_with(&code, t.base, thumb, &FrontOptions::default());
+    let made = D::make(&code, t.base, thumb, &FrontOptions::default());
     // the interpreter's step, for the result or for why there is none to compare
     let mut bus = Bus {
         mem: mem.clone(),
@@ -611,11 +722,16 @@ fn vector(t: &Test, x: &mut Machine, cpu: &mut Cpu, native: Option<&mut Native<T
         fold: 0,
     };
     cpu.drop_window();
-    let census = *cpu.census();
+    let from = time(cpu);
     if cpu.step(&mut bus) != StepResult::Ran {
         return wrong("the interpreter took an abort");
     }
-    let took = since(cpu, census);
+    let took = since(cpu, from);
+    let after = cpu.regs().clone();
+    if took.caches != 0 {
+        // the coprocessor written: the next vector finds a core with its reset state
+        *cpu = Arm::new();
+    }
     let b = match (made, kept) {
         (Ok(b), false) => b,
         (Err(why), true) => return Outcome::Kept(why),
@@ -626,7 +742,7 @@ fn vector(t: &Test, x: &mut Machine, cpu: &mut Cpu, native: Option<&mut Native<T
     x.clear();
     let ran = loop {
         x.enter(&before, 0, &mem);
-        let ran = run_on(&mut Safe::new(), &b, x, None, 1);
+        let ran = run_on::<D, _>(&mut Safe::new(), &b, x, None, 1);
         let side = b.exits[usize::from(ran.0)].kind == ExitKind::Side;
         if !(side && x.map(x.regs.va, true)) {
             break ran;
@@ -635,15 +751,16 @@ fn vector(t: &Test, x: &mut Machine, cpu: &mut Cpu, native: Option<&mut Native<T
     if let Some(n) = native {
         let safe = x.left();
         x.enter(&before, 0, &mem);
-        if run_on(n, &b, x, None, 1) != ran || x.left() != safe {
+        if run_on::<D, _>(n, &b, x, None, 1) != ran || x.left() != safe {
             return wrong("the desktop executor leaves another state than the safe one");
         }
     }
+    let left = status && status_left(t.opcode, &before, x.held);
     if b.exits[usize::from(ran.0)].kind == ExitKind::Side {
         let page = |t: &Touch| t.at & !(PAGE_BYTES - 1);
         let misaligned = bus.log.iter().any(|t| t.at % t.bytes != 0);
         let across = bus.log.iter().any(|t| page(t) != page(&bus.log[0]));
-        if !(misaligned || across) {
+        if !(misaligned || across || left) {
             return wrong("a side exit for no reason");
         }
         let found = Bus {
@@ -658,19 +775,49 @@ fn vector(t: &Test, x: &mut Machine, cpu: &mut Cpu, native: Option<&mut Native<T
             wrong(&format!("a side exit that changed the state:{d}"))
         };
     }
-    let d = differences(x, &b, ran, &before, cpu.regs(), &bus, (1, took));
+    if left {
+        return wrong("ran, an instruction the interpreter must take from this state");
+    }
+    let d = differences(x, &b, ran, &before, &after, &bus, (1, took));
     if d.is_empty() { Outcome::Same } else { wrong(&d) }
 }
 
-/// Every vector of each file: none differs from the interpreter, every form that translates does, every side exit has
-/// its reason and leaves the state as it found it.
 #[test]
 fn singlestep_through_the_ti925t_front_end() {
+    vectors::<Ti925t>(&[
+        "arm_cdp",
+        "arm_mcr_mrc",
+        "arm_mrs",
+        "arm_msr_imm",
+        "arm_msr_reg",
+        "arm_stc_ldc",
+        "arm_swi",
+        "arm_swp",
+        "thumb_swi",
+        "thumb_undefined_bcc",
+    ]);
+}
+
+#[test]
+fn singlestep_through_the_ti915t_front_end() {
+    vectors::<Ti915t>(&[
+        "arm_cdp",
+        "arm_stc_ldc",
+        "arm_swi",
+        "arm_swp",
+        "thumb_swi",
+        "thumb_undefined_bcc",
+    ]);
+}
+
+/// Every vector of each file: none differs from the interpreter, every form that translates does (`no_file`: the files of
+/// which none does), every side exit has its reason and leaves the state as it found it.
+fn vectors<D: Die>(no_file: &[&str]) {
     let Some(dir) = dataset() else { return };
     let cap = cap();
-    let mut x = Machine::new();
-    let mut cpu: Cpu = Arm::new();
-    let mut native = native();
+    let mut x = Machine::new::<D>();
+    let mut cpu: Cpu<D> = Arm::new();
+    let mut native = native::<D>();
     let mut table = format!(
         "{:<30} {:>8} {:>10} {:>6} {:>9} {:>8}  kept by the interpreter\n",
         "file", "vectors", "translated", "wrong", "side exit", "refused"
@@ -687,7 +834,7 @@ fn singlestep_through_the_ti925t_front_end() {
             row[0] += 1;
             let n = (i as u64).is_multiple_of(NATIVE_EVERY).then_some(&mut native);
             let on_native = u64::from(n.is_some());
-            match vector(t, &mut x, &mut cpu, n) {
+            match vector::<D>(t, &mut x, &mut cpu, n) {
                 Outcome::Same => {
                     row[1] += 1;
                     n_native += on_native;
@@ -709,7 +856,8 @@ fn singlestep_through_the_ti925t_front_end() {
         for (a, r) in all.iter_mut().zip(row) {
             *a += r;
         }
-        if row[1] == 0 {
+        // few vectors of the coprocessor's file are cache operations: whether one is depends on the cap
+        if row[1] == 0 && !(D::STATUS && name == "arm_mcr_mrc") {
             none.push(name);
         }
         let why: Vec<String> = why.iter().map(|(w, k)| format!("{w} {k}")).collect();
@@ -726,8 +874,9 @@ fn singlestep_through_the_ti925t_front_end() {
     }
     say(&table);
     say(&format!(
-        "TI925T: {} vectors: {} translated and the same as the interpreter, {} wrong, {} at their side exit, {} \
-         refused, {} kept by the interpreter; {n_native} run on the desktop executor too",
+        "{}: {} vectors: {} translated and the same as the interpreter, {} wrong, {} at their side exit, {} refused, {} \
+         kept by the interpreter; {n_native} run on the desktop executor too",
+        D::NAME,
         all[0],
         all[1],
         all[2],
@@ -739,22 +888,7 @@ fn singlestep_through_the_ti925t_front_end() {
         say(&format!("  WRONG {l}"));
     }
     assert_eq!(all[2], 0, "a translated instruction is wrong");
-    assert_eq!(
-        none,
-        [
-            "arm_cdp",
-            "arm_mcr_mrc",
-            "arm_mrs",
-            "arm_msr_imm",
-            "arm_msr_reg",
-            "arm_stc_ldc",
-            "arm_swi",
-            "arm_swp",
-            "thumb_swi",
-            "thumb_undefined_bcc",
-        ],
-        "the files of which no vector is translated"
-    );
+    assert_eq!(none, no_file, "the files of which no vector is translated");
     assert!(n_native > 0);
 }
 
@@ -861,6 +995,38 @@ fn arm_insn(g: &mut Rng) -> u32 {
     cond << 28 | body
 }
 
+/// One of the TI915T's status forms, or near one: `MRS`, `MSR` of an immediate (the control field's mostly System with
+/// any masks, or the flags) or of a register to the flags, a cache operation.
+fn status_insn(g: &mut Rng) -> u32 {
+    let cond = if g.chance(70) { 0xE } else { g.below(15) as u32 };
+    let rd = dest(g) << 12;
+    let body = match g.below(8) {
+        0 | 1 => 0x010F_0000 | rd,
+        2 | 3 => 0x0321_F01F | (g.u32() & MASKS),
+        // the immediate's low four bits rotated to the top
+        4 => 0x0328_F200 | g.below(16) as u32,
+        5 => 0x0128_F000 | source(g),
+        6 => 0x0E07_0F10 | rd | [5, 6, 7, 10, 14][g.below(5) as usize] | (g.below(3) as u32) << 5,
+        // any fields, any immediate; any operation of c7
+        _ if g.chance(50) => 0x0320_F000 | (g.u32() & 0x000F_0FFF),
+        _ => 0x0E07_0F10 | rd | (g.u32() & 0xEF),
+    };
+    cond << 28 | body
+}
+
+/// The masks moved as the phones' code does it, each instruction under any condition now and then: `MRS`, a mask set,
+/// cleared or toggled, `MSR` of the control field, at times with the flags.
+fn status_move(g: &mut Rng) -> [u32; 3] {
+    let rd = g.range(4, 12) as u32;
+    let mask = [0x40, 0x80, 0xC0][g.below(3) as usize];
+    let op = [0x0380_0000, 0x03C0_0000, 0x0220_0000][g.below(3) as usize];
+    let msr = if g.chance(70) { 0x0121_F000 } else { 0x0129_F000 };
+    [0x010F_0000 | rd << 12, op | rd << 16 | rd << 12 | mask, msr | rd].map(|i| {
+        let cond = if g.chance(85) { 0xE } else { g.below(15) as u32 };
+        cond << 28 | i
+    })
+}
+
 /// A Thumb instruction: any halfword, but mostly a base that points, a short offset, a result elsewhere, a near target.
 fn thumb_insn(g: &mut Rng) -> u16 {
     let op = g.u16();
@@ -887,28 +1053,45 @@ fn thumb_insn(g: &mut Rng) -> u16 {
     }
 }
 
-/// Runs of random code, block by block: each block made with options at random (the window's fold at random too), run
-/// from the interpreter's state within a budget of eighths and held to as many of its steps, each of which started
-/// below the budget; an instruction no block takes is the interpreter's.
 #[test]
 fn random_code_through_the_ti925t_front_end() {
+    random_code::<Ti925t>(0x0925_7E57);
+}
+
+#[test]
+fn random_code_through_the_ti915t_front_end() {
+    random_code::<Ti915t>(0x0915_7E57);
+}
+
+/// Runs of random code, block by block: each block made with options at random (the window's fold at random too), run
+/// from the interpreter's state within a budget of eighths and held to as many of its steps, each of which started
+/// below the budget; an instruction no block takes is the interpreter's. The TI915T's have its status forms too, some of
+/// the interrupt lines up: no step of a run may let one in.
+fn random_code<D: Die>(seed: u64) {
     /// The programs, and the steps each runs at most.
     const PROGRAMS: u64 = 100;
     const STEPS_EACH: u64 = 400;
-    let seed = Rng::seed_from_env(0x0925_7E57);
+    let seed = Rng::seed_from_env(seed);
     let g = &mut Rng::seeded(seed);
-    let mut x = Machine::new();
-    let mut cpu: Cpu = Arm::new();
-    let mut native = native();
+    let mut x = Machine::new::<D>();
+    let mut cpu: Cpu<D> = Arm::new();
+    let mut native = native::<D>();
     let (mut runs, mut translated, mut alone) = (0u64, 0u64, 0u64);
     let (mut resumed, mut journaled, mut on_native) = (0u64, 0u64, 0u64);
+    // in translated runs: the steps that moved a mask, those with N and Z both set, the cache operations; the runs that
+    // left rather than let an interrupt in
+    let (mut moved, mut both, mut caches, mut kept_out) = (0u64, 0u64, 0u64, 0u64);
     let mut kinds: BTreeMap<String, u64> = BTreeMap::new();
     for program in 0..PROGRAMS {
         let thumb = g.chance(50);
         let mut bus = Bus::default();
         for a in (0..PAGE_BYTES).step_by(4) {
             let op = if !thumb {
-                arm_insn(g)
+                if D::STATUS && g.chance(8) {
+                    status_insn(g)
+                } else {
+                    arm_insn(g)
+                }
             } else if g.chance(5) {
                 // a BL, both halves, near
                 0xF800_F000 | (g.below(0x40) as u32) << 16
@@ -916,6 +1099,12 @@ fn random_code_through_the_ti925t_front_end() {
                 u32::from(thumb_insn(g)) | u32::from(thumb_insn(g)) << 16
             };
             bus.mem.put(CODE + a, 4, op);
+        }
+        for _ in 0..if D::STATUS && !thumb { 48 } else { 0 } {
+            let at = CODE + (g.below(u64::from(PAGE_BYTES) - 12) as u32 & !3);
+            for (k, op) in (0..).step_by(4).zip(status_move(g)) {
+                bus.mem.put(at + k, 4, op);
+            }
         }
         for a in (0..2 * PAGE_BYTES).step_by(4) {
             bus.mem.put(DATA + a, 4, value(g));
@@ -929,6 +1118,8 @@ fn random_code_through_the_ti925t_front_end() {
         let ws = [g.u8(); 4];
         bus.fold = ws[0];
         cpu.drop_window();
+        // the interrupt lines that are up, as the masks that keep them out
+        let mut up = 0;
         // the last run's block, for a run from one of its resume points
         let mut last: Option<(Block, FrontOptions)> = None;
         while steps < STEPS_EACH {
@@ -945,6 +1136,16 @@ fn random_code_through_the_ti925t_front_end() {
                     bank_mode: 0x1F,
                     ..ArchRegs::default()
                 };
+                if D::STATUS {
+                    // any masks; User now and then
+                    let c = cpu.regs_mut();
+                    c.cpsr &= !(MASKS & g.u32());
+                    if g.chance(10) {
+                        c.cpsr &= !(MODE ^ USER);
+                        c.bank_mode = USER;
+                    }
+                    up = MASKS & g.u32();
+                }
                 last = None;
             }
             let resume = last.take().and_then(|(b, o)| {
@@ -960,7 +1161,9 @@ fn random_code_through_the_ti925t_front_end() {
             }
             let before = cpu.regs().clone();
             let in_thumb = cpu.is_thumb();
-            let made = if before.cpsr & NZ == NZ {
+            // a run starts with every line that is up masked
+            x.held = up & before.cpsr;
+            let made = if !D::STATUS && before.cpsr & NZ == NZ {
                 None
             } else if resume.is_some() {
                 resume
@@ -984,7 +1187,7 @@ fn random_code_through_the_ti925t_front_end() {
                     stops: &spots[..12],
                     entries: &spots[12..],
                 };
-                make_with(&code, before.r[15], in_thumb, &o).ok().map(|b| (b, o, None))
+                D::make(&code, before.r[15], in_thumb, &o).ok().map(|b| (b, o, None))
             };
             let Some((b, o, from)) = made else {
                 cpu.step(&mut bus);
@@ -1001,7 +1204,7 @@ fn random_code_through_the_ti925t_front_end() {
             x.map(CODE, false);
             x.map_journal();
             x.enter(&before, jidx, &bus.mem);
-            let ran = run_on(&mut Safe::new(), &b, &mut x, from.as_ref(), budget);
+            let ran = run_on::<D, _>(&mut Safe::new(), &b, &mut x, from.as_ref(), budget);
             let (n, kind) = (ran.1[STEPS], b.exits[usize::from(ran.0)].kind);
             let what = || {
                 format!(
@@ -1013,22 +1216,27 @@ fn random_code_through_the_ti925t_front_end() {
             if runs.is_multiple_of(NATIVE_EVERY) {
                 let safe = x.left();
                 x.enter(&before, jidx, &bus.mem);
-                let same = run_on(&mut native, &b, &mut x, from.as_ref(), budget) == ran && x.left() == safe;
+                let same = run_on::<D, _>(&mut native, &b, &mut x, from.as_ref(), budget) == ran && x.left() == safe;
                 assert!(same, "{}: the desktop executor leaves another state", what());
                 on_native += 1;
             }
             // as many steps of the interpreter, its state and its time before each kept; each step started below the
             // budget
             let memory = bus.mem.clone();
-            let census = *cpu.census();
+            let start = time(&cpu);
             let mut states = vec![(before.clone(), 0)];
             for _ in 0..n {
-                let at = since(&cpu, census).units;
+                let (at, masks) = (since(&cpu, start).units, cpu.cpsr() & MASKS);
                 assert!(at < budget, "{}: a step started at {at} eighths", what());
                 assert_eq!(cpu.step(&mut bus), StepResult::Ran, "{}", what());
-                states.push((cpu.regs().clone(), since(&cpu, census).units));
+                assert_eq!(x.held & !cpu.cpsr(), 0, "{}: an interrupt let in", what());
+                moved += u64::from(cpu.cpsr() & MASKS != masks);
+                both += u64::from(cpu.cpsr() & NZ == NZ);
+                states.push((cpu.regs().clone(), since(&cpu, start).units));
             }
-            let mut d = differences(&x, &b, ran, &before, cpu.regs(), &bus, (n, since(&cpu, census)));
+            let took = since(&cpu, start);
+            caches += took.caches;
+            let mut d = differences(&x, &b, ran, &before, cpu.regs(), &bus, (n, took));
             if o.journal {
                 let owed = from.map_or((0, 0), |at| (at.counts[STEPS] as u32, at.counts[CYCLES] as u64));
                 d += &journal(&x, &states, &bus, &memory, jidx, owed);
@@ -1043,6 +1251,7 @@ fn random_code_through_the_ti925t_front_end() {
             if kind == ExitKind::Side {
                 // the instruction it left at is the interpreter's (it may write the code)
                 cpu.step(&mut bus);
+                kept_out += u64::from(x.held & !cpu.cpsr() != 0);
                 steps += 1;
                 alone += 1;
             } else if o.resumes {
@@ -1052,10 +1261,17 @@ fn random_code_through_the_ti925t_front_end() {
         }
     }
     say(&format!(
-        "TI925T, random code: {runs} runs, {translated} steps, the same as the interpreter ({kinds:?}; {resumed} from \
-         a resume point, {journaled} journaled, {on_native} on the desktop executor too); {alone} steps the \
-         interpreter's alone"
+        "{}, random code: {runs} runs, {translated} steps, the same as the interpreter ({kinds:?}; {resumed} from a \
+         resume point, {journaled} journaled, {on_native} on the desktop executor too); {alone} steps the interpreter's \
+         alone; {moved} masks moved, {caches} cache operations, {both} steps with N and Z both set, {kept_out} runs left \
+         before an interrupt",
+        D::NAME
     ));
+    if D::STATUS {
+        assert!([moved, both, caches, kept_out].iter().all(|n| *n > 20));
+    } else {
+        assert_eq!([moved, both, caches, kept_out], [0; 4]);
+    }
     assert!(resumed > 0 && journaled > 0 && on_native > 0);
     assert!(translated > alone, "most steps are translated");
 }
@@ -1087,10 +1303,13 @@ fn journal(x: &Machine, states: &[(ArchRegs, u64)], bus: &Bus, memory: &Memory, 
         want.push(s.cpsr & NZ);
         want.push(((s.cpsr >> 29) & 1) | (((s.cpsr >> 28) & 1) << 1));
         let units = units + owed_units;
-        want.extend([units as u32, (units >> 32) as u32, 0]);
+        let psr = if x.status { s.cpsr & !(NZCV | T) } else { 0 };
+        want.extend([units as u32, (units >> 32) as u32, psr]);
         let mut got: Vec<u32> = (0..JHOP * JENTRY / 4).map(|k| word(e, k)).collect();
-        // N and Z's result word as the flags it stands for
-        got[19] = (got[19] & 0x8000_0000) | (u32::from(got[19] == 0) << 30);
+        // N and Z's result word as the flags it stands for; both, by a bit of the next, the TI915T's alone
+        let both = x.status && got[20] & 4 != 0;
+        got[20] &= if both { !4 } else { !0 };
+        got[19] = (got[19] & 0x8000_0000) | (u32::from(both || got[19] == 0) << 30);
         if got != want {
             let _ = write!(d, " a record {got:x?}/{want:x?}");
         }

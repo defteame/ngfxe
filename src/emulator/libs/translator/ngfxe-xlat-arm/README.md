@@ -16,6 +16,9 @@ landing).
   a stop, and dropped when their code is written. One code over either guest (`guests`).
 - `ti925t`: the second guest, the TI925T of TIKU's phones: its own `guest` (little-endian, no cycles or shifter leftovers)
   and `front`, each instruction as `ngfxe-cpu-arm`'s architecture core does it, making the same block type.
+- `ti915t`: the third guest, the TI915T of WD2's phones: the TI925T's register file and front end over a larger memory,
+  with the status forms its software runs often (`MRS` and `MSR` of the CPSR, the cache operations) translated and N and
+  Z both set held.
 
 Each instruction's side exit comes before it counts or writes, so a run always ends at an instruction boundary.
 
@@ -24,8 +27,8 @@ Each instruction's side exit comes before it counts or writes, so a run always e
 `tests/singlestep.rs` runs [SingleStepTests/ARM7TDMI](https://github.com/SingleStepTests/ARM7TDMI)'s vectors (MIT,
 kept outside git: `NGFXE_SINGLESTEP`) as one-instruction blocks against the interpreter, on the safe executor and on
 the desktop one; the bench's `exact` command holds the journaled lockstep in the machine. `tests/singlestep_ti925t.rs`
-runs the same vectors, and random code of many instructions, through the TI925T's front end against the architecture
-core.
+runs the same vectors, and random code of many instructions, through the TI925T's front end, and as the TI915T's blocks
+use it, against the architecture core.
 
 ## Credits
 

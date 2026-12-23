@@ -13,7 +13,7 @@ use ngfxe_xlat::field::W;
 use ngfxe_xlat::frame::CYCLES;
 use ngfxe_xlat::ir::Val;
 
-use super::{Flow, Ix, M, READS, Translated, WRITES, c32, no};
+use super::{CACHES, FC, FNZX, FV, Flow, HELD, Ix, M, PSR, READS, Translated, WRITES, c32, no};
 
 /// What an instruction's body did: its data reads and writes, the target r15 took (checked, [`Ix::jump`]), and its
 /// eighths of a cycle when it runs (a multiply's early termination apart: [`multiply`]).
@@ -98,6 +98,21 @@ fn left(op: u32, class: ArmClass) -> Option<&'static str> {
     }
 }
 
+/// Whether the TI915T's blocks take `op` of a class [`left`] leaves: `MRS` of the CPSR, `MSR` of its flags and control
+/// fields, a cache operation (`MCR p15, 0, Rd, c7`, but TI's wait for an interrupt) with the two instructions after it
+/// (the second at `pcv`), which the core fetches as it runs, in its 1 KiB block.
+fn status_form(op: u32, class: ArmClass, pcv: u32) -> bool {
+    match class {
+        ArmClass::Mrs { spsr } => !spsr && reg_at(op, 12) != 15,
+        // the extension and status fields hold nothing on the die
+        ArmClass::Msr { spsr, imm } => !spsr && op & 0x0009_0000 != 0 && (imm || reg_at(op, 0) != 15),
+        ArmClass::Mcr => {
+            op & 0x0FFF_0F10 == 0x0E07_0F10 && op & 0xFF != 0x90 && arm9::same_block(pcv.wrapping_sub(8), pcv)
+        }
+        _ => false,
+    }
+}
+
 /// [`left`] of a single transfer's address: off `rn`, r15 its offset register, the base written back.
 fn left_address(rn: usize, rm_is_15: bool, writeback: bool) -> Option<&'static str> {
     if rn == 15 && writeback {
@@ -116,7 +131,9 @@ pub(super) fn insn(ix: &mut Ix<'_, '_>, op: u32) -> Translated<Flow> {
         return Err(no("the NV space"));
     }
     let class = ArmClass::of_opcode(op);
-    if let Some(why) = left(op, class) {
+    if let Some(why) = left(op, class)
+        && !(ix.at.status && status_form(op, class, ix.at.pcv))
+    {
         return Err(no(why));
     }
     let p = ix.cond(cond);
@@ -185,6 +202,7 @@ fn cycles(ix: &Ix<'_, '_>, units: i64) -> u32 {
 /// The instruction under condition `p`: where it passes and the instruction branches the block is left, otherwise it
 /// goes on.
 fn under(ix: &mut Ix<'_, '_>, p: Val, op: u32, class: ArmClass) -> Translated<Flow> {
+    let result = ix.out.result;
     match class {
         ArmClass::B | ArmClass::Bl => {
             let (to, lr) = branch(ix, op);
@@ -221,6 +239,7 @@ fn under(ix: &mut Ix<'_, '_>, p: Val, op: u32, class: ArmClass) -> Translated<Fl
             }
         }
     }
+    ix.out.result &= result;
     let units = ix.units(arm9::FAILED);
     ix.count(0, 0, units);
     Ok(Flow::Next)
@@ -314,8 +333,81 @@ fn body_of(ix: &mut Ix<'_, '_>, op: u32, class: ArmClass) -> Translated<Did> {
                 })
             }
         }
+        ArmClass::Mrs { .. } => {
+            let [n, z, c, v] = ix.flags_x();
+            let mut p = ix.b.ld(PSR);
+            for (bit, at) in [(n, 31), (z, 30), (c, 29), (v, 28)] {
+                let bit = ix.b.shl(bit, at);
+                p = ix.b.or(p, bit);
+            }
+            ix.set(reg_at(op, 12), p);
+            Ok(Did::default())
+        }
+        ArmClass::Msr { imm, .. } => {
+            let v = if imm {
+                c32((op & 0xFF).rotate_right((op >> 7) & 0x1E))
+            } else {
+                ix.reg(reg_at(op, 0))
+            };
+            status_write(ix, op, v)?;
+            Ok(Did::default())
+        }
+        ArmClass::Mcr => {
+            // User's is undefined
+            let p = ix.b.ld(PSR);
+            let m = ix.b.and(p, Val::C(0x1F));
+            let user = ix.b.eq(m, Val::C(0x10));
+            ix.guard_bad(user)?;
+            let n = ix.b.ld(CACHES);
+            let n = ix.b.add(n, Val::C(1));
+            ix.b.st(CACHES, n);
+            Ok(Did::default())
+        }
         _ => Err(no("a class left to the interpreter")),
     }
+}
+
+/// `MSR` of `v` to the CPSR's fields `op` names: the flags; the control field where the mode and the state stay and no
+/// interrupt whose line is up is let through (the interpreter's, as in User, which writes the flags alone).
+fn status_write(ix: &mut Ix<'_, '_>, op: u32, v: Val) -> Translated<()> {
+    if op & (1 << 16) != 0 {
+        let p = ix.b.ld(PSR);
+        let p = ix.b.copy(p);
+        let moves = ix.b.xor(p, v);
+        let moves = ix.b.copy(moves);
+        let moved = ix.b.and(moves, Val::C(0x3F));
+        let m = ix.b.and(p, Val::C(0x1F));
+        let user = ix.b.eq(m, Val::C(0x10));
+        let held = ix.b.ld(HELD);
+        let clear = ix.b.xor(v, Val::C(M));
+        let let_in = ix.b.and(held, clear);
+        let bad = ix.b.or(moved, let_in);
+        let bad = ix.b.or(bad, user);
+        ix.guard_bad(bad)?;
+        let masks = ix.b.and(moves, Val::C(0xC0));
+        let new = ix.b.xor(p, masks);
+        ix.b.st(PSR, new);
+    }
+    if op & (1 << 19) != 0 {
+        let n = ix.b.and(v, Val::C(0x8000_0000));
+        let z = ix.b.shru(v, 30);
+        let z = ix.b.and(z, Val::C(1));
+        let nz = ix.b.xor(z, Val::C(1));
+        let nz = ix.b.or(n, nz);
+        // both: bit 32
+        let hi = ix.b.shl(z, 32);
+        let n = ix.b.shl(n, 1);
+        let both = ix.b.and(hi, n);
+        let nz = ix.b.or(nz, both);
+        ix.b.st(FNZX, nz);
+        ix.out.result = false;
+        for (f, at) in [(FC, 29), (FV, 28)] {
+            let x = ix.b.shru(v, at);
+            let x = ix.b.and(x, Val::C(1));
+            ix.b.st(f, x);
+        }
+    }
+    Ok(())
 }
 
 /// The flags an S form takes beside N and Z: the shifter's carry out, or a sum's or a difference's carry and overflow.
