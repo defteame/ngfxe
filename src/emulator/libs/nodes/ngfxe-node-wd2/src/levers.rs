@@ -3,6 +3,8 @@
 //! Execution switches for comparing a WD2 node with ordinary stepping.
 //! The session sets them on the node after a restore. They never enter a snapshot.
 
+use crate::quiet::{ALL_ROWS, ROWS};
+
 /// An empty read of a controller's SOURCE need not bring a quiet device phase forward.
 pub const QUIET_SOURCE: &str = "quiet-source";
 /// Run complete steps together while the DSP is gated, within the machine's plain horizon.
@@ -24,6 +26,10 @@ pub const MCU_XLAT: &str = "mcu-xlat";
 /// Take the steps in which the MCU waits and the DSP runs many at a time, the DSP's run across their ends
 /// (`crate::node`'s `dsp_batch`).
 pub const DSP_BATCH: &str = "dsp-batch";
+
+/// A DSP's port access that moves nothing a step's end looks at is no event and touches nothing ([`crate::quiet`]). Each
+/// row of the rule has its own name too, `quiet-ports.ROW` ([`crate::quiet::ROWS`]), for the tests.
+pub const QUIET_PORTS: &str = "quiet-ports";
 
 /// The app enables these switches unless explicitly overridden. The node starts with them off.
 #[cfg(mcu_xlat)]
@@ -48,10 +54,27 @@ pub(crate) struct Levers {
     pub(crate) mcu_wait: bool,
     pub(crate) mcu_stretch: bool,
     pub(crate) dsp_batch: bool,
+    /// [`QUIET_PORTS`]'s rows that are on (`ngfxe_ip_upp::quiet::Port::bit`); none: off.
+    pub(crate) quiet_rows: u8,
 }
 
 impl Levers {
     pub(crate) fn set(&mut self, name: &str, on: bool) -> bool {
+        if let Some(rest) = name.strip_prefix(QUIET_PORTS) {
+            let row = rest
+                .strip_prefix('.')
+                .and_then(|r| ROWS.iter().find(|(n, _)| *n == r))
+                .map(|(_, p)| p.bit());
+            let Some(bits) = row.or_else(|| rest.is_empty().then_some(ALL_ROWS)) else {
+                return false;
+            };
+            self.quiet_rows = if on {
+                self.quiet_rows | bits
+            } else {
+                self.quiet_rows & !bits
+            };
+            return true;
+        }
         let slot = match name {
             QUIET_SOURCE => &mut self.quiet_source,
             MCU_BATCH => &mut self.mcu_batch,
@@ -93,5 +116,18 @@ mod tests {
             assert!(v.set(key, false));
         }
         assert_eq!(v, Levers::default());
+    }
+
+    #[test]
+    fn a_row_of_the_quiet_ports_has_its_own_name() {
+        let mut v = Levers::default();
+        assert!(v.set(QUIET_PORTS, true));
+        assert_eq!(v.quiet_rows, ALL_ROWS);
+        assert!(v.set("quiet-ports.codec", false));
+        assert_eq!(v.quiet_rows, ALL_ROWS & !crate::quiet::Port::Codec.bit());
+        assert!(!v.set("quiet-ports.none", true) && !v.set("quiet-portsx", true));
+        assert!(v.set(QUIET_PORTS, false));
+        assert!(v.set("quiet-ports.rx-fifo", true));
+        assert_eq!(v.quiet_rows, crate::quiet::Port::RxFifo.bit());
     }
 }

@@ -112,6 +112,8 @@ pub struct Fab {
     /// The quiet window's end: before this tick a device phase does nothing unless a model was touched.
     pub quiet_until: u64,
     pub(crate) levers: crate::levers::Levers,
+    /// The DSP's accesses to quiet ports (`crate::quiet`), and whether its last port access was one. Not state.
+    pub(crate) ports: (u64, bool),
     pub(crate) poll: crate::node::wait::Log,
     /// The MCU's stretch (`crate::node`'s `stretch`). Not state.
     pub(crate) long: crate::node::stretch::Long,
@@ -192,6 +194,7 @@ impl Fab {
             obs: Observer::new(),
             quiet_until: 0,
             levers: crate::levers::Levers::default(),
+            ports: (0, false),
             poll: crate::node::wait::Log::default(),
             long: crate::node::stretch::Long::default(),
             code: crate::code::CodePages::default(),
@@ -282,6 +285,18 @@ impl Fab {
             ficv: &mut d.ficv,
         };
         self.cx.drain(&mut sink);
+    }
+
+    /// Whether nothing waits for the step's end: no effect to apply, no line, record or abort, no store's watch hit, no
+    /// stop (a quiet port's access, `crate::quiet`).
+    pub(crate) fn nothing_pending(&self) -> bool {
+        let fx = &self.cx.fx;
+        !fx.is_live()
+            && !fx.has_diags()
+            && !fx.has_trace()
+            && fx.pending_abort().is_none()
+            && !self.mem.stores.has_hits()
+            && self.stop.is_none()
     }
 
     /// The core's interrupt inputs: the IRQ controller's line and the FIQ controller's.

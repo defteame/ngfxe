@@ -38,6 +38,7 @@ pub mod mdi;
 pub mod mfi;
 pub mod pll;
 pub mod pup;
+pub mod quiet;
 pub mod reset_latch;
 pub mod resetpath;
 pub mod rxm;

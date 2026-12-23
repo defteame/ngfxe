@@ -1056,6 +1056,7 @@ not_names = [
   { word = "api", why = "the Lead3 megacell's API control words (ngfxe-ip-lead3's module); a word shared code uses for its own interfaces" },
   { word = "lanes", why = "ngfxe-ip-wd2's helpers for a 32-bit register's byte lanes: a module, no block; a bus's byte lanes are every bus's" },
   { word = "latches", why = "ngfxe-ip-lead3's one device for its latch blocks (the RHEA bridge, the timer, the serial port): a module, no block; a word shared code uses for its own switches (the skin editor's touch latches)" },
+  { word = "quiet", why = "ngfxe-ip-upp's table of the radio blocks' quiet ports: a module, no block; shared code calls a step or a window quiet, too" },
 ]
 # The current hits by file, each until the change that removes them. The list only shrinks: a change that removes names
 # lowers or drops its rows (`cargo xtask check-no-chip-names --list`); a new row needs review. Kept names are hits no

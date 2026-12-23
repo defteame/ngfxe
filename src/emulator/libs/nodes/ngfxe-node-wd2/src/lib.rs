@@ -73,6 +73,7 @@ pub mod node;
 mod outputs;
 pub mod panel;
 mod plugs;
+pub mod quiet;
 mod radio;
 pub mod rom;
 pub mod sim;

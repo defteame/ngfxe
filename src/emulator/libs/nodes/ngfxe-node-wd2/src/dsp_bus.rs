@@ -41,7 +41,7 @@ impl Fab {
     }
 
     /// One word of the DSP's I/O at `port` (`value` `None` reads): through its RHEA view to the node's blocks. Every
-    /// access is an event; a port no row of the view holds is unmapped.
+    /// access is an event, unless quiet (`crate::quiet`); a port no row of the view holds is unmapped.
     fn dsp_port(&mut self, port: u16, value: Option<u16>, pc: u32) -> Option<u16> {
         let ac = AccessCtx {
             master: crate::masters::DSP,
@@ -50,9 +50,22 @@ impl Fab {
             time: Time(ticks(self.cx.now)),
         };
         let d = self.dsp.as_deref_mut()?;
+        let before = d.events;
         d.events += 1;
+        self.ports.1 = false;
+        let touched = self.cx.fx.touched();
         let b = words::byte_of(u32::from(port));
-        d.io_region(b)?;
+        let region = d.io_region(b)?;
+        // a port whose access may be quiet: what it can move, and its marks before it
+        let quiet = if self.levers.quiet_rows == 0 {
+            None
+        } else {
+            d.views[IO]
+                .region(region)
+                .and_then(|r| crate::quiet::port(r.dev?, b.wrapping_sub(r.base), value.is_some()))
+                .filter(|(p, _)| self.levers.quiet_rows & p.bit() != 0)
+                .map(|(_, m)| (m, crate::quiet::marks(m, &self.d)))
+        };
         // a write the MCU sees, for the MDI transcript while one is written
         if let (Some(v), Some(log)) = (value, d.reg_log.as_mut()) {
             log.push((self.cx.now, d.rhea.mcu_base.wrapping_add(b), v));
@@ -75,6 +88,19 @@ impl Fab {
                 None => bus.read16(&ac, b),
             }
         };
+        // quiet: no event, the step's touched mark as it was
+        if let Some((m, marks)) = quiet
+            && crate::quiet::marks(m, &self.d) == marks
+            && crate::quiet::due(m, &self.d) >= self.quiet_until
+            && self.nothing_pending()
+        {
+            self.dsp.as_deref_mut()?.events = before;
+            if !touched {
+                let _ = self.cx.fx.take_touched();
+            }
+            self.ports = (self.ports.0.wrapping_add(1), true);
+            return Some(v);
+        }
         self.drain();
         Some(v)
     }
@@ -131,7 +157,7 @@ impl Lead3Host for Fab {
 
     #[inline(always)]
     fn quiet_accesses(&self) -> u64 {
-        0
+        self.ports.0
     }
 }
 

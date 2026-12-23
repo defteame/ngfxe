@@ -108,6 +108,12 @@ pub(crate) fn port16(p: &mut Vec<u8>, port: u32, v: u32) {
     );
 }
 
+/// `MOV port(#port), AR1`, then AR1 to `*(#to)`.
+pub(crate) fn from_port(p: &mut Vec<u8>, port: u32, to: u32) {
+    ins(p, "1010DDDD MMMMMMMM", &[(b'D', 9), (b'M', PORT16)], Some(port));
+    ins(p, "1100SSSS MMMMMMMM", &[(b'S', 9), (b'M', ABS23)], Some(to));
+}
+
 /// A loop of `n` + 1 times 16 `NOP`s: some hundred steps with nothing anyone sees.
 pub(crate) fn work(p: &mut Vec<u8>, n: u32) {
     ins(p, "0001011E kkkkkkkk kkkk1001", &[(b'k', n)], None);
@@ -500,6 +506,14 @@ pub(crate) fn interrupted(sp: u32, ssp: u32) -> Wd2Node {
 
 /// ... beside the MCU's `code`.
 pub(crate) fn interrupted_beside(code: &[u32], sp: u32, ssp: u32) -> Wd2Node {
+    interrupted_at(code, sp, ssp, &|a| {
+        work(a, 21);
+        add_one(a, 0x3000);
+    })
+}
+
+/// ... with `turn` its own work, again and again.
+pub(crate) fn interrupted_at(code: &[u32], sp: u32, ssp: u32, turn: &dyn Fn(&mut Vec<u8>)) -> Wd2Node {
     let mut a = Vec::new();
     put(&mut a, 0x18, sp); // SP
     put(&mut a, 0x4C, ssp); // SSP
@@ -508,8 +522,7 @@ pub(crate) fn interrupted_beside(code: &[u32], sp: u32, ssp: u32) -> Wd2Node {
     port16(&mut a, UIFCRCR, 0x3C00);
     ins(&mut a, "0100011E kkkk0010", &[(b'k', 10)], None); // BCLR INTM
     let top = CODE + a.len() as u32;
-    work(&mut a, 21);
-    add_one(&mut a, 0x3000);
+    turn(&mut a);
     a.extend_from_slice(&far(top));
     let handler = CODE + a.len() as u32;
     add_one(&mut a, FRAMES);
