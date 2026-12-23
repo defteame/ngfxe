@@ -454,6 +454,10 @@ pub struct Dispatcher<E: Executor<G>, G: ArmGuest = Arm7> {
     pub ends: FxMap<&'static str, u64>,
     /// The makings back from away, a buffer.
     back: Vec<MadeBack<Block, E::Code>>,
+    /// The runs between two askings for them ([`Caps::ask_every`](ngfxe_xlat::exec::Caps::ask_every); at least one, fixed
+    /// for the executor's life), and the runs since the last.
+    ask_every: u32,
+    unasked: u32,
     /// Spans of blocks kept since [`Dispatcher::take_fresh_spans`].
     fresh: Vec<(u32, u32)>,
     /// The decline table ([`DispatchOptions::decline`]): direct-mapped, tagged by key.
@@ -518,6 +522,8 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
             looked: Cell::new(0),
             ends: FxMap::default(),
             back: Vec::new(),
+            ask_every: caps.ask_every.max(1),
+            unasked: 0,
             fresh: Vec::new(),
             dc: alloc::vec![NO_DECLINE; 1 << DC_BITS].into_boxed_slice(),
             exec_chains: caps.chains,
@@ -952,10 +958,11 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
         None
     }
 
-    /// Takes the makings that came back (at each run's top): a block is kept unless its code changed since its copies
-    /// (checked by content: its pages were not marked as code while it was away). One handed away before the code epoch
-    /// last moved is kept unchecked, and checked at its first entry ([`Dispatcher::enter`]). A store's records waiting
-    /// are taken in a few at a time first ([`Dispatcher::preload`]).
+    /// Takes the makings that came back (called at each run's top, asking the executor as often as it wants to be asked):
+    /// a block is kept unless its code changed since its copies (checked by content: its pages were not marked as code
+    /// while it was away). One handed away before the code epoch last moved is kept unchecked, and checked at its first
+    /// entry ([`Dispatcher::enter`]). A store's records waiting are taken in a few at a time first
+    /// ([`Dispatcher::preload`]).
     pub fn collect(&mut self, src: &dyn Copier) {
         if !self.pending.is_empty() {
             self.feed();
@@ -963,6 +970,11 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
         if self.away.is_empty() {
             return;
         }
+        self.unasked += 1;
+        if self.unasked < self.ask_every {
+            return;
+        }
+        self.unasked = 0;
         let mut back = core::mem::take(&mut self.back);
         self.exec.made(&mut back);
         for (id, made, code) in back.drain(..) {

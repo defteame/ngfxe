@@ -10,11 +10,12 @@ use alloc::vec;
 use alloc::vec::Vec;
 
 use ngfxe_xlat::build::ExitKind;
-use ngfxe_xlat::exec::{Executor, Safe};
+use ngfxe_xlat::exec::{Caps, Ctx, Executor, Job, Made, MadeBack, Safe};
 use ngfxe_xlat::frame::STEPS;
+use ngfxe_xlat::ir::Func;
 use ngfxe_xlat_native::{Native, NativeOptions};
 
-use super::{DispatchOptions, Dispatcher, key};
+use super::{Block, DispatchOptions, Dispatcher, key};
 use crate::copies::Copier;
 use crate::front::tests::{Code, thumb_code};
 use crate::guest::{ARENA, Arm7};
@@ -182,6 +183,63 @@ fn a_new_stop_inside_a_block_drops_it() {
     c.stops.push((0x2002, true));
     let r = d.find(0x2000, true, &c).expect("made again");
     assert_eq!(d.spans(r), &[(0x2000, 0x2002)], "ending before the stop");
+}
+
+/// The safe executor whose makings lie done until it is asked for them, wanting to be asked once in 4 runs.
+#[derive(Default)]
+struct Seldom {
+    safe: Safe,
+    done: Vec<(u64, Made<Block>)>,
+    asked: u32,
+}
+
+impl Executor<Arm7> for Seldom {
+    type Code = <Safe as Executor<Arm7>>::Code;
+
+    fn caps(&self) -> Caps {
+        Caps {
+            makes_away: true,
+            ask_every: 4,
+            ..Caps::PLAIN
+        }
+    }
+
+    fn compile(&mut self, f: &Func) -> Self::Code {
+        Executor::<Arm7>::compile(&mut self.safe, f)
+    }
+
+    fn run(&mut self, code: &Self::Code, ctx: &mut Ctx<'_, Arm7>) -> u16 {
+        self.safe.run(code, ctx)
+    }
+
+    fn make_away(&mut self, id: u64, job: Job<Block>) -> bool {
+        self.done.push((id, job()));
+        true
+    }
+
+    fn made(&mut self, out: &mut Vec<MadeBack<Block, Self::Code>>) {
+        self.asked += 1;
+        out.extend(self.done.drain(..).map(|(id, m)| (id, m, None)));
+    }
+}
+
+/// An executor that says so is asked for its makings once in a number of runs, and never while none is away.
+#[test]
+fn a_dear_asking_is_made_once_in_a_number_of_runs() {
+    let mut d = dispatcher(Seldom::default(), 1);
+    let c = count_loop();
+    for _ in 0..8 {
+        d.collect(&c);
+    }
+    assert_eq!(d.exec.asked, 0, "nothing is away");
+    assert!(d.find(0x2000, true, &c).is_none(), "handed away");
+    for _ in 0..3 {
+        d.collect(&c);
+    }
+    assert_eq!((d.exec.asked, d.len()), (0, 0), "not yet");
+    d.collect(&c);
+    assert_eq!((d.exec.asked, d.len()), (1, 1), "asked, and the block taken in");
+    assert!(d.find(0x2000, true, &c).is_some());
 }
 
 /// Makings away on the desktop executor's compiler thread: the block comes back from its copies; one whose code runs

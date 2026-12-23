@@ -47,6 +47,14 @@ pub const REGROUP_AFTER: u64 = 15_000_000;
 /// The default [`WasmOptions::regroup_every`]: about 0.3 guest seconds of a call.
 pub const REGROUP_EVERY: u64 = 250_000;
 
+/// How many entries go by between two looks for modules finished elsewhere ([`Host::poll`]): each look is a call into
+/// the host, and a page's come back only between the worker's turns.
+const POLL_EVERY: u32 = 64;
+
+/// How many runs go by between two looks for the maker's answers ([`Host::made`]), each a call into the host
+/// ([`Caps::ask_every`]).
+const ASK_EVERY: u32 = 16;
+
 /// The most bytes a block's case and a chain point's link add to a group function (`crate::lower::lower_group`).
 const CASE_BYTES: usize = 24;
 const LINK_BYTES: usize = 40;
@@ -384,6 +392,8 @@ pub struct WasmExec<G: Guest, H: Host<G>> {
     keeping: bool,
     /// The maker's answers taken in by [`Executor::settle`] and not handed to the dispatcher yet ([`Executor::made`]).
     answers: Vec<(u64, Vec<u8>)>,
+    /// The entries since the last look for finished modules ([`POLL_EVERY`]).
+    unpolled: u32,
     guest: PhantomData<G>,
 }
 
@@ -431,6 +441,7 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
             regroups: 0,
             keeping: opts.regroup_after != 0 && opts.regroup_rounds != 0 && opts.in_function && opts.lowering.chain,
             answers: Vec::new(),
+            unpolled: 0,
             guest: PhantomData,
         }
     }
@@ -475,6 +486,7 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
 
     /// Takes in the modules the host finished elsewhere.
     pub fn poll(&mut self) {
+        self.unpolled = 0;
         while !self.later.is_empty() {
             let Some((ticket, r)) = self.host.poll() else { break };
             if let Some(i) = self.later.iter().position(|l| l.0 == ticket) {
@@ -988,6 +1000,7 @@ impl<G: Wire, H: Host<G>> Executor<G> for WasmExec<G, H> {
             makes_from_copies: maker,
             rounds_away: self.host.maker_rounds(),
             warm_ahead: self.host.maker_warm_ahead().or(self.opts.warm_ahead),
+            ask_every: ASK_EVERY,
             ..Caps::PLAIN
         }
     }
@@ -1077,7 +1090,10 @@ impl<G: Wire, H: Host<G>> Executor<G> for WasmExec<G, H> {
 
     fn ready(&mut self, code: &Code) -> bool {
         if !self.later.is_empty() {
-            self.poll();
+            self.unpolled += 1;
+            if self.unpolled >= POLL_EVERY {
+                self.poll();
+            }
         }
         let flush_after = self.opts.flush_after;
         let waiting = self.opts.waiting;
@@ -1492,6 +1508,8 @@ mod tests {
         tickets: u32,
         ready: usize,
         lifo: bool,
+        /// How often it was asked for a finished module.
+        polls: u32,
     }
 
     impl Away {
@@ -1517,6 +1535,7 @@ mod tests {
         }
 
         fn poll(&mut self) -> Option<(u32, Result<u32, &'static str>)> {
+            self.polls += 1;
             if self.ready == 0 || self.out.is_empty() {
                 return None;
             }
@@ -1610,6 +1629,25 @@ mod tests {
             assert!(made.iter().all(|c| places(&x)[c.0 as usize].is_some()), "lifo {lifo}");
             assert!(x.kept.is_empty() && x.sites.is_empty() && x.parts.is_empty());
         }
+    }
+
+    /// The host is asked for finished modules once in a number of entries, and a finished module still goes in while its
+    /// block is entered.
+    #[test]
+    fn the_host_is_asked_now_and_then() {
+        let mut x = WasmExec::<Toy, Away>::new(Away::new(false), WasmOptions::default());
+        x.host.ready = 0;
+        let c = x.compile(&block(0));
+        x.flush();
+        for _ in 0..10 * POLL_EVERY {
+            assert!(x.ready(&c), "its safe code runs meanwhile");
+        }
+        assert_eq!(x.host.polls, 10);
+        x.host.ready = 1;
+        for _ in 0..POLL_EVERY {
+            assert!(x.ready(&c));
+        }
+        assert!(matches!(x.slots[0], Slot::Ready(0, 0)));
     }
 
     #[test]

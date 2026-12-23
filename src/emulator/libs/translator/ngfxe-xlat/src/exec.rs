@@ -169,6 +169,9 @@ pub struct Caps {
     /// How many of a warm start's makings may be in flight before their first meeting (`DispatchOptions::warm_ahead`);
     /// `None`: the option's.
     pub warm_ahead: Option<u32>,
+    /// How many runs may go by between two askings for the makings that came back ([`Executor::made`]) in a dispatcher
+    /// that asks at a run's top; fixed for the executor's life. 1 where asking costs next to nothing.
+    pub ask_every: u32,
 }
 
 impl Caps {
@@ -184,6 +187,7 @@ impl Caps {
         makes_from_copies: false,
         rounds_away: true,
         warm_ahead: None,
+        ask_every: 1,
     };
 }
 
