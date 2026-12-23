@@ -13,7 +13,7 @@ use crate::bus::ArmBus;
 pub mod page;
 pub mod section;
 
-pub use self::page::{PageMmu, TlbCounts};
+pub use self::page::{HeldPage, PageMmu, TablePage, TlbCounts};
 pub use self::section::SectionMmu;
 
 /// What a data access is, for the checks a translation makes.

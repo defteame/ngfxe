@@ -30,6 +30,6 @@ pub use crate::abort::{CpuAbort, SourceBuf};
 pub use crate::arch::Arm;
 pub use crate::bus::{Ack, ArmBus, Data, FetchRegion, WaitStates};
 pub use crate::cp::{Coprocessor, CpReg, CpWrite, NoCoprocessor, Ti915tIds, Ti925tCp15, Ti925tIds, TiIds};
-pub use crate::mmu::{Mmu, MmuRegisters, NoMmu, PageMmu, SectionMmu, TlbCounts};
+pub use crate::mmu::{HeldPage, Mmu, MmuRegisters, NoMmu, PageMmu, SectionMmu, TablePage, TlbCounts};
 pub use crate::regs::{FIQ_LINE, IRQ_LINE, LR, PC, SP, StepResult, mode, psr, select_bank, vector};
 pub use crate::variant::{Arm7tdmiBe32, Arm7tdmiLe, CoreVariant, Endian, PSR_ARMV4T, Ti915tLe, Ti925tLe};

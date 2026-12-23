@@ -92,6 +92,33 @@ pub struct TlbCounts {
     pub flushes: u64,
     /// Single-entry invalidations.
     pub invalidations: u64,
+    /// Fills that took the place of another translation still cached: a page's slots over others, a section over its
+    /// megabyte's pages.
+    pub replaced: u64,
+}
+
+/// What the TLB holds for the 4 KiB around an address ([`PageMmu::held_page`]): one mapping for the four of its KiB, and
+/// whether the regime lets the asked privilege read and write there.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct HeldPage {
+    /// The physical address of the page's first byte.
+    pub pa: u32,
+    /// Reads pass.
+    pub read: bool,
+    /// Writes pass.
+    pub write: bool,
+}
+
+/// What the tables say of the 4 KiB around an address ([`PageMmu::table_page`]).
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub struct TablePage {
+    /// The physical address of the page's first byte.
+    pub pa: u32,
+    /// Its domain.
+    pub domain: u8,
+    /// Whether its access bits let it be read, and so fetched from, where its domain is a client: by User, then with
+    /// privilege.
+    pub reads: [bool; 2],
 }
 
 /// The page MMU.
@@ -345,6 +372,79 @@ impl PageMmu {
         }
     }
 
+    /// What the TLB holds for the 4 KiB around `va`, checked with the regime as it stands for `privileged`; `None` with
+    /// the MMU off, or where the TLB does not hold one mapping and one answer for all of its four KiB. Nothing is walked,
+    /// cached, counted or recorded.
+    #[must_use]
+    pub fn held_page(&self, va: u32, privileged: bool) -> Option<HeldPage> {
+        if !self.enabled() {
+            return None;
+        }
+        let first = self.modify(va & !0xFFF);
+        let at = |mva: u32| {
+            let e = self.cached(mva)?;
+            let ask = |write| self.check(e, mva, write, privileged);
+            let (read, write) = (ask(false).ok(), ask(true).ok());
+            let c = read.or(write)?;
+            Some(HeldPage {
+                pa: c.base | (mva & c.mask),
+                read: read.is_some(),
+                write: write.is_some(),
+            })
+        };
+        let held = at(first)?;
+        for k in 1..4u32 {
+            let off = k << 10;
+            let same = HeldPage {
+                pa: held.pa.wrapping_add(off),
+                ..held
+            };
+            if at(first + off)? != same {
+                return None;
+            }
+        }
+        Some(held)
+    }
+
+    /// What the tables say of the 4 KiB around `va`, read through `read` as [`PageMmu::peek_pa`] reads them (never the
+    /// TLB), and the entries' physical addresses; `None` with the MMU off, for a fault entry, and for a page whose
+    /// sub-pages differ or that is smaller than 4 KiB.
+    #[must_use]
+    pub fn table_page(
+        &self,
+        va: u32,
+        mut read: impl FnMut(u32) -> Option<u32>,
+    ) -> Option<(TablePage, (u32, Option<u32>))> {
+        if !self.enabled() {
+            return None;
+        }
+        let mva = self.modify(va & !0xFFF);
+        let at1 = (self.ttb & 0xFFFF_C000) | ((mva >> 20) << 2);
+        let l1 = read(at1)?;
+        let (pa, ap, at2) = match l1 & 3 {
+            0b00 => return None,
+            0b10 => ((l1 & SECTION_BASE) | (mva & SECTION_MASK), (l1 >> 10) & 3, None),
+            _ => {
+                let at2 = Self::second(l1, mva);
+                let l2 = read(at2)?;
+                if span(l1, l2)? < 4 || (l2 & 3 == 0b10 && !one_ap(l2)) {
+                    return None;
+                }
+                let (base, mask) = page_of(l2);
+                (base | (mva & mask), page_ap(l2, mva), Some(at2))
+            }
+        };
+        let page = TablePage {
+            pa,
+            domain: domain_of(l1),
+            reads: [
+                allowed(ap, self.control, false, false),
+                allowed(ap, self.control, false, true),
+            ],
+        };
+        Some((page, (at1, at2)))
+    }
+
     /// Every register at once, as a state load sets them: the TLB empties.
     pub fn load(&mut self, control: u32, ttb: u32, dacr: u32, fsr: u32, far: u32, fcse: u32) {
         self.control = control & C1_MMU_BITS;
@@ -424,6 +524,11 @@ impl PageMmu {
                 if let Some(e) = self.sections.get_mut(mb) {
                     *e = l1;
                 }
+                if let Some(Some(p)) = self.pages.get(mb)
+                    && p.iter().any(|s| s.l2 != NONE)
+                {
+                    self.counts.replaced += 1;
+                }
                 self.counts.fills += 1;
                 return Ok(Entry::Section(l1));
             }
@@ -453,6 +558,9 @@ impl PageMmu {
             });
             let first = slot(mva) & !(n - 1);
             if let Some(s) = p.get_mut(first..first + n) {
+                if s.iter().any(|h| h.l2 != NONE && *h != (Pair { l1, l2 })) {
+                    self.counts.replaced += 1;
+                }
                 s.fill(Pair { l1, l2 });
             }
         }
@@ -810,7 +918,8 @@ mod tests {
                 second: 0,
                 fills: 2,
                 flushes: 1,
-                invalidations: 1
+                invalidations: 1,
+                replaced: 0,
             },
             "the table base's write emptied it once"
         );
@@ -1216,5 +1325,149 @@ mod tests {
         m.load(control, ttb, dacr, 0, 0, 0);
         assert_ne!(m.generation(), g);
         assert_eq!(m.data(&mut t, 0x0010_0000, R), Ok(0x4560_0000));
+    }
+
+    /// Tables of every kind of page: 0x4000_0000 a small page, all may write; 0x4000_1000 one that privileged code
+    /// alone reaches; 0x4000_2000 one User reads; 0x4000_3000 one whose quarters differ; 0x4001_0000 a large page, its
+    /// quarters 11, 10, 01, 11; 0x5000_0000 tiny pages; 0x4010_0000 a section.
+    fn every_kind() -> Tables {
+        let mut t = Tables::new();
+        t.set(0x400, coarse(COARSE, 2));
+        for (i, a) in [[3; 4], [1; 4], [2; 4], [3, 1, 2, 0]].into_iter().enumerate() {
+            t.set2(COARSE, i as u32, small(0x0A01_0000 + (i as u32) * 0x1000, a));
+        }
+        for i in 16..32 {
+            t.set2(COARSE, i, large(0x0A03_0000, [3, 2, 1, 3]));
+        }
+        t.set(0x500, fine(FINE, 3));
+        for i in 0..4 {
+            t.set2(FINE, i, tiny(0x0A05_0000 + i * 0x400, 3));
+        }
+        t.set(0x401, section(0x123, 1, 4));
+        t
+    }
+
+    #[test]
+    fn a_held_page_is_what_the_tlb_holds() {
+        let mut t = every_kind();
+        let mut m = on(0);
+        let page = |pa, read, write| Some(HeldPage { pa, read, write });
+        assert_eq!(m.held_page(0x4000_0000, true), None, "nothing walked yet");
+        // the address asked for, its page, and what privileged code and User may do there
+        let cases = [
+            (
+                0x4000_0FFC,
+                page(0x0A01_0000, true, true),
+                page(0x0A01_0000, true, true),
+            ),
+            (0x4000_1404, page(0x0A01_1000, true, true), None),
+            (
+                0x4000_2008,
+                page(0x0A01_2000, true, true),
+                page(0x0A01_2000, true, false),
+            ),
+            // no one answer for its four quarters
+            (0x4000_3000, None, None),
+            (
+                0x4001_3000,
+                page(0x0A03_3000, true, true),
+                page(0x0A03_3000, true, true),
+            ),
+            (
+                0x4001_7FFC,
+                page(0x0A03_7000, true, true),
+                page(0x0A03_7000, true, false),
+            ),
+            (0x4001_8000, page(0x0A03_8000, true, true), None),
+            // each of the four a mapping of its own
+            (0x5000_0400, None, None),
+            (0x401F_F123, page(0x123F_F000, true, true), None),
+        ];
+        for (va, privileged, user) in cases {
+            assert!(m.data(&mut t, va & !3, R).is_ok());
+            let left = (t.walks, m.counts(), m.fsr(), m.far(), m.generation());
+            let got = [true, false].map(|p| m.held_page(va, p));
+            assert_eq!(got, [privileged, user], "{va:#x}");
+            assert_eq!((t.walks, m.counts(), m.fsr(), m.far(), m.generation()), left);
+        }
+        // the table rewritten: held as walked, until its entry is invalidated
+        t.set2(COARSE, 0, small(0x0A02_0000, [3; 4]));
+        assert_eq!(m.held_page(0x4000_0000, true), page(0x0A01_0000, true, true));
+        m.invalidate(0x4000_0000);
+        assert_eq!(m.held_page(0x4000_0000, true), None);
+        // the regime as it stands: a manager's domain, one without access, the MMU off
+        m.set_dacr(0x5555_5555 | 3 << 4);
+        assert_eq!(m.held_page(0x4000_1000, false), page(0x0A01_1000, true, true));
+        m.set_dacr(0x5555_5555 & !(3 << 4));
+        assert_eq!(m.held_page(0x4000_1000, true), None);
+        m.set_control(0);
+        assert_eq!(m.held_page(0x401F_F000, true), None);
+    }
+
+    #[test]
+    fn a_table_page_is_what_the_tables_say() {
+        let t = every_kind();
+        let m = on(0);
+        let page = |pa, domain, reads| TablePage { pa, domain, reads };
+        let l1 = |mb: u32| TABLE + 4 * mb;
+        let cases = [
+            (0x4000_0FFC, page(0x0A01_0000, 2, [true; 2]), (l1(0x400), Some(COARSE))),
+            (
+                0x4000_1404,
+                page(0x0A01_1000, 2, [false, true]),
+                (l1(0x400), Some(COARSE + 4)),
+            ),
+            (
+                0x4001_7FFC,
+                page(0x0A03_7000, 2, [true; 2]),
+                (l1(0x400), Some(COARSE + 4 * 23)),
+            ),
+            (0x401F_F123, page(0x123F_F000, 4, [false, true]), (l1(0x401), None)),
+        ];
+        for (va, want, at) in cases {
+            assert_eq!(m.table_page(va, |pa| t.word(pa)), Some((want, at)), "{va:#x}");
+            let pa = m.peek_pa(va, |pa| t.word(pa));
+            assert_eq!(pa, Some(want.pa | (va & 0xFFF)), "{va:#x}, as a single address");
+        }
+        // quarters that differ, tiny pages, fault entries of both levels, a table that cannot be read
+        for va in [0x4000_3000, 0x5000_0400, 0x4000_4000, 0x6000_0000] {
+            assert_eq!(m.table_page(va, |pa| t.word(pa)), None, "{va:#x}");
+        }
+        assert_eq!(m.table_page(0x4000_0000, |_| None), None);
+        assert_eq!(
+            PageMmu::new().table_page(0x4000_0000, |pa| t.word(pa)),
+            None,
+            "the MMU off"
+        );
+        assert_eq!((t.walks, m.counts()), (0, on(0).counts()), "nothing walked or cached");
+    }
+
+    #[test]
+    fn a_fill_over_a_translation_still_cached_is_counted() {
+        let mut t = every_kind();
+        let mut m = on(0);
+        for va in [0x4000_0000, 0x4000_1000, 0x4001_0000, 0x4010_0000] {
+            assert!(m.data(&mut t, va, R).is_ok());
+        }
+        m.invalidate(0x4000_0000);
+        assert!(m.data(&mut t, 0x4000_0000, R).is_ok());
+        assert_eq!(m.counts().replaced, 0, "each in a place of its own, or one emptied");
+        // a small page made part of a large one: the large page's walk, from another of its addresses, covers it
+        for i in 0..16 {
+            t.set2(COARSE, i, large(0x0A08_0000, [3; 4]));
+        }
+        assert_eq!(m.data(&mut t, 0x4000_1000, R), Ok(0x0A01_1000), "cached");
+        assert_eq!(m.data(&mut t, 0x4000_8000, R), Ok(0x0A08_8000));
+        assert_eq!(
+            (m.data(&mut t, 0x4000_1000, R), m.counts().replaced),
+            (Ok(0x0A08_1000), 1)
+        );
+        // the megabyte made a section: its walk, from an address no page is cached at, covers the pages
+        t.set(0x400, section(0x456, 3, 0));
+        assert_eq!(m.data(&mut t, 0x4008_0000, R), Ok(0x4568_0000));
+        assert_eq!(
+            (m.data(&mut t, 0x4000_1000, R), m.counts().replaced),
+            (Ok(0x4560_1000), 2)
+        );
     }
 }
