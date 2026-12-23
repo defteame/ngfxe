@@ -845,7 +845,6 @@ impl Wd2Builder {
         mut media: LaidMedia,
         accel: &Accel,
     ) -> Result<Wd2Node, NodeRefusal> {
-        let _ = accel;
         let facts = board_facts(node)?;
         let slot = media
             .take(crate::NOR_SLOT)
@@ -873,6 +872,14 @@ impl Wd2Builder {
             .and_then(|b| b.span())
             .ok_or_else(|| err("the table has no on-chip RAM"))?;
         let sram_store = stores.add_zeroed("sram", sram_span.size as usize);
+        // the MCU's memories in one arena, as a translator's soft TLB reaches them: the first NOR die its owner
+        if let Some((&(owner, _), rest)) = banks.split_first() {
+            let mut members: Vec<_> = rest.iter().map(|b| b.0).collect();
+            members.extend([sdram_store, sram_store]);
+            stores
+                .make_arena(owner, &members)
+                .map_err(|e| err(format!("the MCU's arena: {e:?}")))?;
+        }
         let rom_bytes = crate::rom::span()
             .ok_or_else(|| err("the table has no on-chip ROM"))?
             .size as usize;
@@ -968,6 +975,7 @@ impl Wd2Builder {
             n.fab.d.pins.push(line);
             n.fab.d.gpio.drive(u32::from(line), Some(false));
         }
+        n.spawn.clone_from(&accel.spawn);
         n.fab.d.cols.keys = cols;
         n.keys = keys;
         n.release_keys();

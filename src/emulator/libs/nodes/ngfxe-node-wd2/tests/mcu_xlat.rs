@@ -1,0 +1,507 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The MCU's translator (`ngfxe_node_wd2`'s switch `mcu-xlat`) against the machine's own steps, on programs made here
+//! ([`support::mcu`]): what may change under a block or stop it (the flash written, an interrupt, a fault, a page mapped
+//! elsewhere, a domain closed, another process, a breakpoint, a state loaded), and every section's bytes the same at
+//! each of several points.
+
+mod support;
+
+use support::asm::Asm;
+use support::mcu::*;
+
+use ngfxe_emu_core::{AgentId, Node, RunExit, StepNode, Time};
+use ngfxe_ip_wd2::sysctl;
+use ngfxe_ip_wd2::sysicv::{IRQ_BASE, reg};
+use ngfxe_ip_wd2::systimer::{self, COUNT, MODE, PERIOD, RELOAD, STRIDE};
+use ngfxe_node_wd2::TIME_BASE;
+
+const POINTS: [u64; 5] = [901, 2_003, 5_009, 9_973, 20_011];
+
+const MOV_PC_LR: u32 = 0xE1A0_F00E;
+/// c8: the TLB emptied; the entry of the address in r4 dropped.
+const EMPTY: u32 = 0xEE08_0F17;
+const DROP_R4: u32 = 0xEE08_4F36;
+/// c3 and c13 from r0.
+const DOMAINS: u32 = 0xEE03_0F10;
+const PROCESS: u32 = 0xEE0D_0F10;
+
+/// `turns` calls of the code at r5, its count in r3.
+fn calls(m: &mut Asm, turns: u32, name: &'static str) {
+    m.op(0xE3A0_3000 | turns) // MOV r3, #turns
+        .label(name)
+        .op(0xE1A0_E00F) // MOV lr, pc
+        .op(0xE1A0_F005) // MOV pc, r5
+        .op(0xE253_3001) // SUBS r3, r3, #1
+        .b(0x1A, name);
+}
+
+/// `turns` times 1 added to the word at r4 and to r8 what it was, the count in r3.
+fn counts(m: &mut Asm, turns: u32, name: &'static str) {
+    m.op(0xE3A0_3000 | turns)
+        .label(name)
+        .op(0xE594_6000) // LDR r6, [r4]
+        .op(0xE088_8006) // ADD r8, r8, r6
+        .op(0xE286_6001) // ADD r6, r6, #1
+        .op(0xE584_6000) // STR r6, [r4]
+        .op(0xE253_3001)
+        .b(0x1A, name);
+}
+
+/// What of the third die a program writes again and again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Written {
+    /// An instruction's constant.
+    Code,
+    /// A literal beside an instruction.
+    Literal,
+    /// A word only read.
+    Data,
+}
+
+/// The flash written under the blocks that hold it: r7 loses a bit each turn and is what the die's word adds to r8.
+/// While the die programs, the code there goes on being called where `busy`, and the die is asked until it answers.
+fn writes(what: Written, busy: bool) -> Program {
+    let at = DIE2 + 0x1000;
+    // beside a word only read, in another die: no block lies in the one written
+    let code = if what == Written::Data { DIE1 } else { at };
+    let mut m = head(CLIENTS);
+    m.lit(5, code)
+        .lit(4, if what == Written::Code { at } else { at + 0x40 }) // the word written
+        .lit(10, DIE2 + 0xAAA)
+        .lit(11, DIE2 + 0x554)
+        .op(0xE3A0_70FF) // MOV r7, #0xFF
+        .label("turn");
+    calls(&mut m, 40, "round");
+    m.op(0xE582_8008) // STR r8, [r2, #8]
+        .op(0xE1A0_70A7) // MOV r7, r7, LSR #1
+        .op(if what == Written::Code { 0xE387_6C80 } else { 0xE1A0_6007 }); // ORR r6, r7, #0x8000; MOV r6, r7
+    for (v, reg) in [(0xAA, 10u32), (0x55, 11), (0xA0, 10)] {
+        m.op(0xE3A0_0000 | v).op(0xE1C0_00B0 | reg << 16); // MOV r0, #v; STRH r0, [reg]
+    }
+    m.op(0xE1C4_60B0).label("wait"); // STRH r6, [r4]
+    if busy {
+        m.op(0xE1A0_E00F).op(0xE1A0_F005);
+    }
+    m.op(0xE1D4_00B0) // LDRH r0, [r4]
+        .op(0xE289_9001) // ADD r9, r9, #1
+        .op(0xE150_0006) // CMP r0, r6
+        .b(0x1A, "wait")
+        .op(0xE582_900C) // STR r9, [r2, #12]
+        .b(0xEA, "turn");
+    let mut p = Program::new(m.done());
+    p.nor = match what {
+        Written::Code => vec![(at, 0xE288_80FF), (at + 4, MOV_PC_LR)], // ADD r8, r8, #0xFF
+        // LDR r1, [pc, #0x38], or LDR r1, [r4]; ADD r8, r8, r1
+        _ => {
+            let read = if what == Written::Literal {
+                0xE59F_1038
+            } else {
+                0xE594_1000
+            };
+            vec![
+                (code, read),
+                (code + 4, 0xE088_8001),
+                (code + 8, MOV_PC_LR),
+                (at + 0x40, 0xFF),
+            ]
+        }
+    };
+    p
+}
+
+/// The flash written where a block has its code, a literal or a word it reads: the next call has what was written, and
+/// while the die programs a read has its status.
+#[test]
+fn a_block_holds_what_the_flash_does() {
+    for what in [Written::Code, Written::Literal, Written::Data] {
+        for busy in [false, true] {
+            let n = same_translated(&writes(what, busy), &POINTS, 1_000);
+            // eight writes, each some hundred steps
+            assert!(word(&n, COUNTS + 12) > 100, "{what:?}");
+        }
+    }
+}
+
+/// How the MCU meets Timer1's interrupt.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Meets {
+    /// Where it falls.
+    Taken,
+    /// Masked but for one instruction a round.
+    Between,
+    /// Masked, the controller's source read until it is there.
+    Polled,
+    /// Masked, the core's clock stopped until it is there, then let in, as the cellular software sleeps.
+    Asleep,
+}
+
+/// Counts, with Timer1's zeros every `period` of its counts.
+fn at_the_timer(period: u32, how: Meets) -> Program {
+    let mut m = head(CLIENTS);
+    m.lit(11, IRQ_BASE).lit(12, systimer::BASE).lit(4, COUNTS + 0x100);
+    m.op(0xE3A0_9000); // MOV r9, #0
+    m.lit(1, period)
+        .op(0xE58C_1000 | (STRIDE + PERIOD))
+        .op(0xE58C_1000 | (STRIDE + COUNT))
+        .op(0xE3A0_1000 | RELOAD)
+        .op(0xE58C_1000 | (STRIDE + MODE))
+        .op(0xE3A0_1002) // Timer1's source, bit 1
+        .op(0xE58B_1000 | reg::ENABLE)
+        .lit(10, sysctl::BASE)
+        .lit(5, sysctl::CCR_MCU_STOP);
+    if how == Meets::Taken {
+        m.op(0xE321_F013); // MSR CPSR_c, #0x13
+    }
+    m.label("turn");
+    counts(&mut m, 37, "round");
+    match how {
+        Meets::Taken => {}
+        Meets::Between => {
+            m.op(0xE321_F013).op(0xE321_F093); // MSR CPSR_c, #0x93
+        }
+        Meets::Asleep => {
+            m.op(0xE58A_5018) // STR r5, [r10, #CCR.CLEAR]
+                .op(0xE289_9000) // ADD r9, r9, #0
+                .op(0xE321_F013)
+                .op(0xE321_F093);
+        }
+        Meets::Polled => {
+            m.label("poll")
+                .op(0xE59B_6000 | reg::SOURCE) // LDR r6, [r11, #SOURCE]
+                .op(0xE356_0000) // CMP r6, #0
+                .b(0x0A, "poll")
+                .op(0xE58C_9000 | (STRIDE + systimer::STATE))
+                .op(0xE287_7001) // ADD r7, r7, #1
+                .op(0xE582_7020); // STR r7, [r2, #0x20]
+        }
+    }
+    m.b(0xEA, "turn");
+    Program::new(m.done())
+}
+
+/// An interrupt comes at the instruction the steps have it at: where it falls, where the core lets it in, where a loop
+/// reads that it stands, and where the core sleeps until it does.
+#[test]
+fn an_interrupt_finds_the_instruction_the_steps_have_it_at() {
+    for how in [Meets::Taken, Meets::Between, Meets::Polled, Meets::Asleep] {
+        for period in [1_607, 5_009] {
+            let n = same_translated(
+                &at_the_timer(period, how),
+                &POINTS,
+                // the polls are repeated by the wait's rule, the sleep runs nothing
+                match how {
+                    Meets::Taken | Meets::Between => 10_000,
+                    Meets::Polled | Meets::Asleep => 1_000,
+                },
+            );
+            let zeros = n.fab().d.timers.t[1].zeros;
+            let met = word(&n, COUNTS + 0x20);
+            assert!(
+                met >= 2 && u64::from(met) + 2 >= zeros,
+                "{how:?} {period}: {met} of {zeros}"
+            );
+            // asleep, one round of the count for each
+            let rounds = word(&n, COUNTS + 0x100) / 37;
+            assert!(how != Meets::Asleep || rounds <= met + 1, "{rounds} for {met}");
+        }
+    }
+}
+
+/// A loop over five pages, each with other rights, the last not there: it faults at the instructions the steps have it
+/// fault at, in either mode.
+#[test]
+fn a_fault_comes_at_its_instruction() {
+    // for all; for none to write; for the privileged; for User to read; none
+    let pages = [
+        page(SPARE, ALL),
+        page(SPARE, READ_ONLY),
+        page(SPARE + 0x1000, PRIVILEGED),
+        page(SPARE + 0x1000, USER_READS),
+        0,
+    ];
+    for (mode, faults) in [(0x13, 8 + 16), (0x10, 8 + 16 + 8 + 16)] {
+        let va = 0x2000_0000;
+        let mut m = head(CLIENTS);
+        m.op(0xE321_F000 | mode) // MSR CPSR_c, #mode
+            .label("turn")
+            .lit(4, va)
+            .op(0xE3A0_3028) // MOV r3, #40: eight in each page
+            .label("round")
+            .op(0xE584_3000) // STR r3, [r4]
+            .op(0xE594_0004) // LDR r0, [r4, #4]
+            .op(0xE088_8000) // ADD r8, r8, r0
+            .op(0xE284_4C02) // ADD r4, r4, #0x200
+            .op(0xE253_3001)
+            .b(0x1A, "round")
+            .op(0xE582_8008)
+            .op(0xE287_7001) // ADD r7, r7, #1
+            .op(0xE582_7020)
+            .b(0xEA, "turn");
+        let mut p = Program::new(m.done());
+        p.pages(va, 1, &pages);
+        let n = same_translated(&p, &POINTS, 10_000);
+        let (turns, met) = (word(&n, COUNTS + 0x20), word(&n, ABORTS + 0x20));
+        assert!(turns > 50 && met.abs_diff(turns * faults) <= faults, "{met} in {turns}");
+    }
+}
+
+/// How a program tells the core that a table's word changed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Told {
+    Emptied,
+    Dropped,
+    /// Not at all: the core goes on with what it holds.
+    Never,
+}
+
+/// A page of data mapped now here, now there: a loop counts where the core's TLB has the page.
+#[test]
+fn a_page_of_data_mapped_elsewhere_is_found_there() {
+    for told in [Told::Emptied, Told::Dropped, Told::Never] {
+        let va = 0x2010_0000;
+        let mut m = head(CLIENTS);
+        let entries = [page(SPARE, ALL), page(SPARE + 0x3000, ALL)];
+        let mut p = Program::new(Vec::new());
+        let table = p.pages(va, 1, &entries[..1]);
+        m.lit(4, va)
+            .lit(9, table)
+            .lit(10, entries[0])
+            .lit(11, entries[0] ^ entries[1])
+            .label("turn");
+        counts(&mut m, 30, "round");
+        m.op(0xE02A_A00B) // EOR r10, r10, r11
+            .op(0xE589_A000); // STR r10, [r9]
+        match told {
+            Told::Emptied => m.op(EMPTY),
+            Told::Dropped => m.op(DROP_R4),
+            Told::Never => &mut m,
+        };
+        m.b(0xEA, "turn");
+        p.code = m.done();
+        let n = same_translated(&p, &POINTS, 10_000);
+        let (a, b) = (word(&n, SPARE), word(&n, SPARE + 0x3000));
+        assert!(a > 100 && (b > 100) == (told != Told::Never), "{told:?}: {a} {b}");
+    }
+}
+
+/// A page of code mapped now here, now there: the calls before the TLB is emptied run the old one, those after it the
+/// new.
+#[test]
+fn a_page_of_code_mapped_elsewhere_is_run_there() {
+    let va = 0x2020_0000;
+    let entries = [page(DIE1 + 0x1000, ALL), page(DIE1 + 0x2000, ALL)];
+    let mut p = Program::new(Vec::new());
+    let table = p.pages(va, 1, &entries[..1]);
+    let mut m = head(CLIENTS);
+    m.lit(5, va)
+        .lit(9, table)
+        .lit(10, entries[0])
+        .lit(11, entries[0] ^ entries[1])
+        .label("turn");
+    calls(&mut m, 30, "round");
+    m.op(0xE02A_A00B).op(0xE589_A000);
+    calls(&mut m, 20, "old");
+    m.op(EMPTY).op(0xE582_8008).op(0xE582_7020).b(0xEA, "turn");
+    p.code = m.done();
+    // ADD r8, r8, #1; ADD r7, r7, #1
+    p.nor = vec![
+        (DIE1 + 0x1000, 0xE288_8001),
+        (DIE1 + 0x1004, MOV_PC_LR),
+        (DIE1 + 0x2000, 0xE287_7001),
+        (DIE1 + 0x2004, MOV_PC_LR),
+    ];
+    let n = same_translated(&p, &POINTS, 10_000);
+    let (a, b) = (word(&n, COUNTS + 8), word(&n, COUNTS + 0x20));
+    assert!(a > 200 && b > 200 && a % 50 == 0 && b % 50 == 0, "{a} {b}");
+}
+
+/// Domains closed and opened with the TLB as it is: a loop over a closed one's page faults at every access, a call into
+/// a closed one's code at its first instruction.
+#[test]
+fn a_closed_domain_faults() {
+    let (data, code) = (0x2030_0000, 0x2040_0000);
+    let mut p = Program::new(Vec::new());
+    p.pages(data, 2, &[page(SPARE, ALL)]);
+    p.pages(code, 3, &[page(DIE1 + 0x1000, ALL)]);
+    p.nor = vec![(DIE1 + 0x1000, 0xE287_7001), (DIE1 + 0x1004, MOV_PC_LR)];
+    let mut m = head(CLIENTS);
+    m.lit(4, data).lit(5, code).label("turn");
+    // open, the data's closed, the code's closed
+    let turns = [
+        (CLIENTS, "open", "there"),
+        (CLIENTS & !(3 << 4), "closed", "still"),
+        (CLIENTS & !(3 << 6), "again", "gone"),
+    ];
+    for (dacr, a, b) in turns {
+        m.lit(0, dacr).op(DOMAINS);
+        for _ in 0..4 {
+            m.op(0xE1A0_0000);
+        }
+        counts(&mut m, 12, a);
+        // MOV r3, #12; a fetch's abort goes on after the call
+        m.op(0xE3A0_300C)
+            .label(b)
+            .op(0xE28F_C004) // ADD r12, pc, #4
+            .op(0xE1A0_E00F)
+            .op(0xE1A0_F005)
+            .op(0xE253_3001)
+            .b(0x1A, b);
+    }
+    m.op(0xE582_7020).op(0xE289_9001).op(0xE582_900C).b(0xEA, "turn"); // the turns, r9
+    p.code = m.done();
+    let n = same_translated(&p, &POINTS, 10_000);
+    let at = |a| word(&n, a);
+    let turns = at(COUNTS + 12);
+    assert!(turns > 20, "{turns}");
+    assert_eq!(at(COUNTS + 0x20), 24 * turns, "the calls that got there");
+    assert!(at(ABORTS + 0x20).abs_diff(24 * turns) <= 24 && at(ABORTS + 0x24).abs_diff(12 * turns) <= 12);
+}
+
+/// Two processes over the same virtual addresses: each has its own data and its own code there.
+#[test]
+fn a_process_has_its_own_pages() {
+    // the second process's low 32 MiB: the first's own code, but for the megabytes that differ
+    let (data, code) = (0x0180_0000, 0x0190_0000);
+    let mut p = Program::new(Vec::new());
+    p.section(DIE1, 0, 0)
+        .section(data, SPARE, 0)
+        .section(DIE1 | data, SPARE + 0x10_0000, 0);
+    p.pages(code, 0, &[page(DIE2 + 0x1000, ALL)]);
+    p.pages(DIE1 | code, 0, &[page(DIE2 + 0x2000, ALL)]);
+    p.nor = vec![
+        (DIE2 + 0x1000, 0xE287_7001),
+        (DIE2 + 0x1004, MOV_PC_LR),
+        (DIE2 + 0x2000, 0xE289_9001),
+        (DIE2 + 0x2004, MOV_PC_LR),
+    ];
+    let mut m = head(CLIENTS);
+    m.lit(4, data).lit(5, code).label("turn");
+    for (process, a, b) in [(DIE1, "second", "its"), (0, "first", "own")] {
+        m.lit(0, process).op(PROCESS);
+        for _ in 0..4 {
+            m.op(0xE1A0_0000);
+        }
+        counts(&mut m, 25, a);
+        calls(&mut m, 25, b);
+    }
+    m.op(0xE582_7020).op(0xE582_900C).b(0xEA, "turn");
+    p.code = m.done();
+    let n = same_translated(&p, &POINTS, 10_000);
+    for at in [COUNTS + 0x20, COUNTS + 12, SPARE, SPARE + 0x10_0000] {
+        assert!(word(&n, at) > 200, "{at:#x}: {}", word(&n, at));
+    }
+}
+
+/// A breakpoint inside a block stops the core before its instruction, each time; one that nobody meets leaves the blocks
+/// to run.
+#[test]
+fn a_breakpoint_in_a_block_stops_there() {
+    let mut m = head(CLIENTS);
+    m.lit(4, COUNTS + 0x100).label("turn");
+    counts(&mut m, 200, "round");
+    m.b(0xEA, "turn");
+    let at = m.addr("round") + 8;
+    let p = Program::new(m.done());
+    let mut nodes = [p.build(), stretched(&p), fast(&p, ON), fast(&p, CHECK)];
+    let mut met = nodes.each_mut().map(|n| {
+        // one no instruction meets leaves the blocks to run
+        assert!(n.break_at(COUNTS));
+        run(n, 3_001);
+        assert!(n.break_at(at));
+        let ran = n.mcu_xlat_ran();
+        let mut met = Vec::new();
+        for _ in 0..2_000 {
+            if met.len() == 40 {
+                break;
+            }
+            let p = n.run_plain(AgentId(0), 9_000, &[]);
+            let stopped = if p.steps == 0 {
+                let b = Time(n.clock().now.0 + TIME_BASE.master_hz() / TIME_BASE.step_hz());
+                let exit = n.run_agent(AgentId(0), b);
+                n.device_phase(b);
+                exit == RunExit::Breakpoint { pc: u64::from(at) }
+            } else {
+                p.tail
+            };
+            if stopped {
+                assert_eq!(n.core().pc(), at);
+                met.push((n.clock().steps, n.core().count(), n.core().regs().r));
+            }
+        }
+        (met, ran)
+    });
+    let want = core::mem::take(&mut met[0].0);
+    assert_eq!(want.len(), 40);
+    for (i, (m, ran)) in met.iter().enumerate().skip(1) {
+        assert_eq!(ran.map(|n| n > 1_000), (i > 1).then_some(true));
+        assert_eq!(*m, want, "run {i}");
+    }
+}
+
+/// Nothing of the translator is in the state: one saved with it on goes on with it off as the steps do, one saved with
+/// it off goes on with it on; and a node whose blocks hold the flash as it was goes on from a state in which it was
+/// written since.
+#[test]
+fn a_state_goes_from_one_to_the_other() {
+    let p = writes(Written::Code, false);
+    let mut slow = p.build();
+    run(&mut slow, 1_501);
+    let early = state(&mut slow);
+    run(&mut slow, 6_007);
+    let late = state(&mut slow);
+    run(&mut slow, 12_007);
+    let end = state(&mut slow);
+
+    for more in [ON, CHECK] {
+        let mut on = fast(&p, more);
+        run(&mut on, 1_501);
+        alike(&early, &mut on, "saved with the translator on");
+        let saved = state(&mut on);
+        let mut off = p.build();
+        restore(&mut off, &saved);
+        run(&mut off, 6_007);
+        alike(&late, &mut off, "saved on, gone on with off");
+        // its blocks are the early flash's
+        let ran = on.mcu_xlat_ran().unwrap();
+        assert!(ran > 100, "{ran}");
+        restore(&mut on, &late);
+        run(&mut on, 12_007);
+        alike(&end, &mut on, "a later state in a node with blocks");
+        let mut fresh = fast(&p, more);
+        restore(&mut fresh, &early);
+        run(&mut fresh, 12_007);
+        alike(&end, &mut fresh, "saved off, gone on with on");
+    }
+}
+
+/// A translator its executor cannot be made for: the node interprets, says why at the MCU's slot, and says it no more
+/// once one is set.
+#[test]
+fn a_refused_translator_is_said_until_one_is_set() {
+    use ngfxe_emu_core::inspect::names;
+    use ngfxe_emu_core::{Inspect, Inspection};
+    use ngfxe_node_wd2::Wd2Node;
+    use ngfxe_node_wd2::mcu_xlat_setup::{McuXlatMode, McuXlatSetup};
+    let p = writes(Written::Code, false);
+    let mut n = p.build();
+    let said = |n: &Wd2Node| match n.inspect("wd2.mcu", names::XLAT_REFUSED) {
+        Some(Inspection::Text(t)) => Some(t),
+        _ => None,
+    };
+    let listed = |n: &Wd2Node| {
+        let mut all = Vec::new();
+        n.inspectors(&mut all);
+        all.iter().any(|i| i.name == names::XLAT_REFUSED)
+    };
+    assert_eq!((said(&n), listed(&n)), (None, false), "none asked for");
+    let none_such = McuXlatSetup {
+        opt_level: Some("none such"),
+        ..McuXlatSetup::default()
+    };
+    let why = n.set_mcu_xlat(McuXlatMode::On, none_such).unwrap_err();
+    assert_eq!(n.mcu_xlat_mode(), McuXlatMode::Off);
+    assert_eq!((said(&n), listed(&n)), (Some(why), true));
+    n.set_mcu_xlat(McuXlatMode::On, McuXlatSetup::default()).unwrap();
+    assert_eq!((said(&n), listed(&n)), (None, false));
+}

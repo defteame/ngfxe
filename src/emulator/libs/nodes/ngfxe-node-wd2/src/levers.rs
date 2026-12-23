@@ -17,6 +17,10 @@ pub const MCU_WAIT: &str = "mcu-wait";
 /// batch with quiet SOURCE reads and DSP input reuse.
 pub const MCU_STRETCH: &str = "mcu-stretch";
 
+/// Run the MCU's code translated in the same stretches ([`crate::mcu_xlat_setup`]), [`MCU_STRETCH`] on or off. The node
+/// holds it: it is no [`Levers`] field.
+pub const MCU_XLAT: &str = "mcu-xlat";
+
 /// The app enables these switches unless explicitly overridden. The node starts with them off.
 pub const ALL: [&str; 5] = [QUIET_SOURCE, MCU_BATCH, DSP_SAMPLE, MCU_WAIT, MCU_STRETCH];
 

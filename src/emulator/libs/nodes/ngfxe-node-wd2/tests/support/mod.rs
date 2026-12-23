@@ -5,6 +5,8 @@
 //! cell is on the air (`--net off`); a frame clock at the machine's 26 MHz with no block, synchronisation, call or far
 //! end; and one section, `net`, saved empty.
 
+#![allow(dead_code, reason = "each test file uses its own part")]
+
 pub(crate) mod asm;
 pub(crate) mod board;
 pub(crate) mod mcu;

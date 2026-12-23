@@ -28,7 +28,7 @@ use alloc::vec::Vec;
 use ngfxe_cpu_arm::{Arm, Ti915tLe};
 use ngfxe_emu_bus::{Fidelity, Rung, SpaceState};
 use ngfxe_emu_core::build::NodeRefusal;
-use ngfxe_emu_core::inspect::{Inspect, TraceCounts, TraceStart, names};
+use ngfxe_emu_core::inspect::{Inspect, Inspection, InspectorInfo, InspectorKind, TraceCounts, TraceStart, names};
 use ngfxe_emu_core::surface::{
     Applied, Camera, CameraScene, FrameSource, HostPort, Input, Light, MediaView, Microphone, Panel, PhoneIo, PortKind,
     ReportAsk, ReportSection, SoundStream, SurfaceParts,
@@ -194,7 +194,17 @@ pub struct Wd2Node {
     /// the power chip at a restore.
     on: bool,
     /// The core's breakpoints ([`Wd2Node::break_at`]). Not state.
-    stops: Vec<u32>,
+    pub(crate) stops: Vec<u32>,
+    /// The MCU's translator, where it is on ([`crate::mcu_xlat`]). Not state.
+    pub(crate) mcu_xlat: Option<Box<crate::mcu_xlat::McuXlat>>,
+    /// Why the host refused a translator last asked for, so that code is interpreted. Not state.
+    pub(crate) xlat_refused: Option<String>,
+    /// How the host starts the translator's threads, if it lends any.
+    pub(crate) spawn: Option<ngfxe_emu_core::build::Spawner>,
+    /// Another machine's translator, for when the switch turns this node's on.
+    pub(crate) xlat_spare: Option<Box<crate::mcu_xlat::McuXlat>>,
+    /// How the translator makes its blocks where the switch turns it on.
+    pub(crate) xlat_setup: crate::mcu_xlat_setup::McuXlatSetup,
 }
 
 impl Wd2Node {
@@ -210,6 +220,11 @@ impl Wd2Node {
             keys: Vec::new(),
             on: true,
             stops: Vec::new(),
+            mcu_xlat: None,
+            xlat_refused: None,
+            spawn: None,
+            xlat_spare: None,
+            xlat_setup: crate::mcu_xlat_setup::McuXlatSetup::default(),
         }
     }
 
@@ -537,6 +552,40 @@ impl KernelEntry {
     }
 }
 
+impl Wd2Node {
+    /// The switch `mcu-xlat` and, for a comparison, `mcu-xlat.check` (the lockstep), `mcu-xlat.here` (blocks compiled
+    /// on the machine's thread), `mcu-xlat.flat` (no resume points), `mcu-xlat.sites` (the report's counts by address)
+    /// and `mcu-xlat.hot-N` (the meetings of a key before its block is made), set before it.
+    fn set_xlat_switch(&mut self, rest: &str, on: bool) -> bool {
+        use crate::mcu_xlat_setup::{McuXlatMode, McuXlatSetup};
+        let mode = match rest {
+            "" => McuXlatMode::On,
+            ".check" => McuXlatMode::Check,
+            ".sites" => {
+                self.xlat_setup.sites = on;
+                return true;
+            }
+            ".here" => {
+                self.xlat_setup.here = on;
+                return true;
+            }
+            ".flat" => {
+                self.xlat_setup.resumes = !on;
+                return true;
+            }
+            _ => {
+                let Some(hot) = rest.strip_prefix(".hot-").and_then(|n| n.parse().ok()) else {
+                    return false;
+                };
+                self.xlat_setup.hot = if on { hot } else { McuXlatSetup::default().hot };
+                return true;
+            }
+        };
+        let mode = if on { mode } else { McuXlatMode::Off };
+        self.mcu_xlat_mode() == mode || self.set_mcu_xlat(mode, self.xlat_setup).is_ok()
+    }
+}
+
 impl Node for Wd2Node {
     fn agents(&self) -> &[AgentInfo] {
         &self.agents
@@ -547,6 +596,7 @@ impl Node for Wd2Node {
     }
 
     fn run_agent(&mut self, a: AgentId, limit: Time) -> RunExit {
+        self.fab.note_code();
         // the DSP: item 16b on the fabric (crate::dsp)
         if a.0 != 0 {
             let exit = self.dsp.run(&mut self.fab, limit);
@@ -826,6 +876,7 @@ impl Node for Wd2Node {
         self.on = self.fab.d.uem.power_mode() == ngfxe_pmic_uem::mode::PWR_ON;
         self.fab.quiet_until = 0;
         self.dsp.loaded();
+        self.mcu_xlat_loaded();
         self.cpu.drop_window();
         self.sync();
         self.refresh_agents();
@@ -936,7 +987,35 @@ impl PhoneIo for Wd2Node {
     }
 
     fn set_speed(&mut self, name: &str, on: bool) -> bool {
+        if let Some(rest) = name.strip_prefix(crate::levers::MCU_XLAT) {
+            return self.set_xlat_switch(rest, on);
+        }
         self.fab.levers.set(name, on)
+    }
+
+    fn take_xlat_caches(&mut self) -> Option<ngfxe_emu_core::XlatCaches> {
+        let x = self.mcu_xlat_take()?;
+        let blocks = Self::mcu_xlat_blocks(&x);
+        Some(ngfxe_emu_core::XlatCaches::new(x, blocks))
+    }
+
+    /// Another machine's translator in place of this node's own, or kept until the switch turns this node's on.
+    fn put_xlat_caches(&mut self, caches: ngfxe_emu_core::XlatCaches) -> Result<(), ngfxe_emu_core::XlatCaches> {
+        let x = caches.open::<Box<crate::mcu_xlat::McuXlat>>()?;
+        if self.mcu_xlat.is_some() {
+            let _ = self.mcu_xlat_put(x);
+        } else {
+            self.xlat_spare = Some(x);
+        }
+        Ok(())
+    }
+
+    fn xlat_queued(&self) -> usize {
+        self.mcu_xlat_queued()
+    }
+
+    fn xlat_settle(&mut self, budget_us: u64) -> usize {
+        self.mcu_xlat_settle(budget_us)
     }
 
     fn answers(&self) -> SurfaceParts {
@@ -1360,8 +1439,44 @@ impl Wd2Node {
     }
 }
 
+/// The MCU's place among the inspectors.
+const MCU_AT: &str = "wd2.mcu";
+
+/// The MCU's translator's inspector.
+const MCU_XLAT: InspectorInfo = InspectorInfo {
+    at: MCU_AT,
+    name: names::MCU_XLAT_REPORT,
+    kind: InspectorKind::Report,
+    about: "MCU translator: runs, instructions, blocks made, lockstep checks",
+};
+
+/// Why the host refused a translator.
+const XLAT_REFUSED: InspectorInfo = InspectorInfo {
+    at: MCU_AT,
+    name: names::XLAT_REFUSED,
+    kind: InspectorKind::Report,
+    about: "why this system refused a translator: that code is interpreted",
+};
+
 /// The MDI's transcript (`--mdi-transcript`), where the DSP runs its own code.
 impl Inspect for Wd2Node {
+    fn inspectors(&self, out: &mut Vec<InspectorInfo>) {
+        if self.mcu_xlat.is_some() {
+            out.push(MCU_XLAT);
+        }
+        if self.xlat_refused.is_some() {
+            out.push(XLAT_REFUSED);
+        }
+    }
+
+    fn inspect(&self, at: &str, name: &str) -> Option<Inspection> {
+        match (at, name) {
+            (MCU_AT, names::MCU_XLAT_REPORT) => self.mcu_xlat_report().map(Inspection::Text),
+            (MCU_AT, names::XLAT_REFUSED) => self.xlat_refused.clone().map(Inspection::Text),
+            _ => None,
+        }
+    }
+
     fn start_trace(&mut self, name: &str, how: TraceStart) -> bool {
         match (name, how) {
             (names::DSP_TRANSCRIPT, TraceStart::Header { firmware }) => {

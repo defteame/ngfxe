@@ -1594,6 +1594,9 @@ dependencies = [
  "ngfxe-sounds",
  "ngfxe-subsys-lead3",
  "ngfxe-subsys-radio",
+ "ngfxe-xlat",
+ "ngfxe-xlat-arm",
+ "ngfxe-xlat-native",
 ]
 
 [[package]]

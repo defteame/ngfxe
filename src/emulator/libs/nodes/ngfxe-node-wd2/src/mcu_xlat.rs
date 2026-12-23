@@ -1,0 +1,613 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The MCU's code translated: `ngfxe-xlat-arm`'s blocks of the TI915T, run inside the MCU's stretches
+//! (`crate::node`'s `stretch`), where the node's steps have nothing to do at their ends, and leaving the core and every
+//! count as the interpreter's instructions would. The speed switch [`crate::levers::MCU_XLAT`]; a run-time switch,
+//! never state.
+//!
+//! **Code** is the NOR's alone: the pages of virtual addresses the tables map to a NOR die, read through the tables as
+//! they stand at a look (`look`). Blocks are keyed by their virtual address, and a block is right as long as the
+//! table words that map its pages are: those words are kept with their values and their places marked as code
+//! ([`crate::code`]), so a write there compares them. One that changes a word stops every run until the TLB is emptied
+//! (until then the core may still run on the old translation), and the tables are looked at again.
+//!
+//! **Privilege**: User reads some of the NOR's pages and the privileged modes others, so each has a dispatcher with its
+//! own windows and blocks ([`Side`]).
+//!
+//! **Memory**: a soft TLB maps 4 KiB pages of virtual addresses to the arena of the NOR, the SDRAM and the on-chip RAM.
+//! It is filled from what the core's own TLB holds ([`ngfxe_cpu_arm::PageMmu::held_page`]), so a block never reaches a
+//! page the interpreter would have to walk for, and the core's TLB is the interpreter's at every instruction. The
+//! software changes the domains' register thousands of times a second and comes back to the same few values, so each
+//! value keeps a TLB of its own ([`Context`]); all of them empty when the core's does.
+//!
+//! The lockstep ([`McuXlatMode::Check`]): a run's blocks journal each write in the arena's tail and each block's entry;
+//! the run is undone, the interpreter runs the same instructions, and the core at every entry and at the end, the
+//! counts and the memory written are compared. The interpreter's result stands.
+//!
+//! Parts: `look` (the windows, the front end's view of the machine, the TLB's fills), `run` (the runs and their
+//! landing), `check` (the lockstep).
+
+use alloc::boxed::Box;
+use alloc::string::String;
+use alloc::vec::Vec;
+
+use ngfxe_emu_bus::Region;
+use ngfxe_emu_core::StoreId;
+use ngfxe_xlat::exec::Executor;
+use ngfxe_xlat::mem::TlbEntry;
+use ngfxe_xlat_arm::dispatch::{DispatchOptions, Dispatcher};
+use ngfxe_xlat_arm::front::Window;
+use ngfxe_xlat_arm::ti915t::{ARENA, Ti915t};
+use ngfxe_xlat_arm::ti925t::guest::{JPAGES, JVA, PAGE, Regs, TLB_N};
+
+use crate::fabric::Fab;
+use crate::mcu_xlat_setup::{McuXlatMode, McuXlatSetup};
+use crate::node::Wd2Node;
+
+mod check;
+mod look;
+mod run;
+
+/// The executor: the desktop's (Cranelift), or the browser's (wasm made at run time).
+#[cfg(not(target_arch = "wasm32"))]
+type Exec = ngfxe_xlat_native::Native<Ti915t>;
+/// The executor: the desktop's (Cranelift), or the browser's (wasm made at run time).
+#[cfg(target_arch = "wasm32")]
+type Exec = ngfxe_xlat_wasm::exec::WasmExec<Ti915t, ngfxe_xlat_wasm::js::JsHost<Ti915t>>;
+
+/// Where the lockstep's journal lies in the arena: its last 64 KiB.
+const JPHYS: usize = ARENA - 0x1_0000;
+
+/// The domains' register values a side keeps a TLB for.
+const CONTEXTS: usize = 8;
+
+/// The reasons a run is not tried, in [`XStats::no`]'s order.
+const NO: [&str; 6] = [
+    "an interrupt to take",
+    "instructions fetched before a change of the regime",
+    "fewer instructions than a block needs",
+    "a domain the code cannot be read through",
+    "the tables' words for the code changed",
+    "a flash chip that holds code is busy",
+];
+
+/// What the translator did and why it did not (this process's counts, never state).
+#[derive(Clone, Debug, Default)]
+struct XStats {
+    /// Runs not tried, by reason ([`NO`]).
+    no: [u64; NO.len()],
+    /// Tries with no block ready.
+    cold: u64,
+    /// Tries at an instruction no block takes.
+    refused: u64,
+    /// Tries outside the NOR's pages.
+    outside: u64,
+    /// Runs that left at their first instruction's side exit.
+    first_side: u64,
+    /// TLB fills; of them those a run took up at once (the core's TLB held the page already).
+    fills: u64,
+    retried: u64,
+    /// Fills refused: a device, a hole, a page the core's TLB does not hold.
+    unmapped: u64,
+    /// Writes that met a block's code.
+    code_writes: u64,
+    /// Writes that met the tables' words for the code, and those that changed one.
+    table_writes: u64,
+    remaps: u64,
+    /// The tables looked at; every block dropped.
+    looks: u64,
+    flushes: u64,
+    /// The whole code changed with no write to show where: the blocks kept and checked by content.
+    revalidations: u64,
+    /// Contexts taken up, and emptied.
+    switches: u64,
+    emptied: u64,
+}
+
+/// Pages of virtual addresses that lie one behind another in the arena: `[va, end)` at `at`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct Seg {
+    va: u32,
+    end: u32,
+    at: u32,
+}
+
+/// What a context's TLB rests on beside the domains' register: any of them moved, it empties.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Stamp {
+    flushes: u64,
+    dropped: u64,
+    /// The changes of the MCU's view.
+    view: u64,
+    look: u64,
+    fcse: u32,
+}
+
+/// A value of the domains' register with its TLB (in a register file, the executor's one way to a TLB).
+struct Context {
+    dacr: u32,
+    /// Whether the code's domains can be read through.
+    ok: bool,
+    stamp: Stamp,
+    /// Its register file while another context's is the dispatcher's; that one's place while its own is.
+    regs: Box<Regs>,
+    /// Pages with no entry to make (a device's), by the stamp's count of clears; direct-mapped.
+    none: [(u32, u32); 64],
+    clears: u32,
+}
+
+/// The blocks of User's code or of the privileged modes'.
+struct Side {
+    dispatcher: Dispatcher<Exec, Ti915t>,
+    /// The NOR's pages this privilege reads, and their runs of virtual addresses.
+    segs: Vec<Seg>,
+    windows: Vec<Window>,
+    /// The domains of those pages, a bit each.
+    domains: u16,
+    contexts: Vec<Context>,
+    /// The context whose register file the dispatcher has.
+    at: usize,
+    /// The next context to replace.
+    next: usize,
+}
+
+/// The translator's part of the node. Not state.
+pub(crate) struct McuXlat {
+    mode: McuXlatMode,
+    /// The arena's owner (the first NOR die).
+    owner: StoreId,
+    /// The sides: User, the privileged modes.
+    sides: [Side; 2],
+    /// The view's generation and the NOR regions the windows rest on.
+    view_gen: u64,
+    shape: Vec<[u32; 4]>,
+    /// The dies that hold a block's code or literals, a bit each.
+    coded: u8,
+    /// The MMU's control, table base and process id the windows rest on (`None`: to be looked at).
+    regime: Option<(u32, u32, u32)>,
+    /// The tables' words that map the windows' pages: their places in the arena and their values.
+    words: Vec<(u32, u32)>,
+    /// The TLB's flushes when one of them changed: no run until it is emptied again.
+    broken: Option<u64>,
+    /// The looks so far.
+    look: u64,
+    stats: XStats,
+    /// Runs checked and differing, the block entries checked in them, the first differences.
+    checks: (u64, u64),
+    hops_checked: u64,
+    first: Vec<String>,
+    /// Where the runs left (0, with the access's page) and why none started (1 cold, 2 refused, 3 another reason), and
+    /// how often, where asked.
+    why: u8,
+    sites: Option<alloc::collections::BTreeMap<(u8, u32, u32), u64>>,
+}
+
+/// The TLB's entry of `va`.
+#[inline(always)]
+const fn tlb_index(va: u32) -> usize {
+    ((va >> PAGE) as usize) & (TLB_N - 1)
+}
+
+/// Whether TLB entry `i` is one the journal's pages take.
+const fn journal_index(i: usize) -> bool {
+    let j0 = tlb_index(JVA);
+    i >= j0 && i < j0 + JPAGES as usize
+}
+
+/// Empties a register file's TLB, the journal's pages put there for a check.
+fn clear_tlb(regs: &mut Regs, check: bool) {
+    regs.tlb.fill(TlbEntry::EMPTY);
+    if check {
+        for p in 0..JPAGES {
+            let va = JVA + (p << PAGE);
+            regs.tlb[tlb_index(va)] = TlbEntry {
+                read: u64::from(va),
+                write: u64::from(va),
+                addend: (JPHYS as u64 + (u64::from(p) << PAGE)).wrapping_sub(u64::from(va)),
+            };
+        }
+    }
+}
+
+impl Side {
+    fn new(exec: Exec, check: bool, setup: &McuXlatSetup) -> Side {
+        let opts = DispatchOptions {
+            hot: setup.hot.max(1),
+            journal: check,
+            widths: exec.caps().widths,
+            follow: setup.follow,
+            resumes: setup.resumes,
+            ..DispatchOptions::default()
+        };
+        Side {
+            dispatcher: Dispatcher::new(exec, opts),
+            segs: Vec::new(),
+            windows: Vec::new(),
+            domains: 0,
+            contexts: Vec::new(),
+            at: 0,
+            next: 0,
+        }
+    }
+
+    /// Takes up the context of `dacr` as `stamp` says it must stand; whether the code can be read under it.
+    fn take_up(&mut self, dacr: u32, stamp: Stamp, check: bool, st: &mut XStats) -> bool {
+        if self.contexts.get(self.at).is_none_or(|c| c.dacr != dacr) {
+            st.switches += 1;
+            let i = match self.contexts.iter().position(|c| c.dacr == dacr) {
+                Some(i) => i,
+                None => {
+                    let ok = (0..16).all(|d| self.domains >> d & 1 == 0 || dacr >> (2 * d) & 1 != 0);
+                    let mut c = Context {
+                        dacr,
+                        ok,
+                        stamp: Stamp::default(),
+                        regs: Regs::boxed(),
+                        none: [(1, 0); 64],
+                        clears: 0,
+                    };
+                    if self.contexts.is_empty() {
+                        // the dispatcher's own register file is the first context's
+                        clear_tlb(&mut self.dispatcher.regs, check);
+                        c.stamp = stamp;
+                        self.contexts.push(c);
+                        self.at = 0;
+                        return ok;
+                    }
+                    if self.contexts.len() < CONTEXTS {
+                        self.contexts.push(c);
+                        self.contexts.len() - 1
+                    } else {
+                        self.next = (self.next + 1) % CONTEXTS;
+                        if self.next == self.at {
+                            self.next = (self.next + 1) % CONTEXTS;
+                        }
+                        self.contexts[self.next] = c;
+                        self.next
+                    }
+                }
+            };
+            core::mem::swap(&mut self.dispatcher.regs, &mut self.contexts[self.at].regs);
+            core::mem::swap(&mut self.dispatcher.regs, &mut self.contexts[i].regs);
+            self.at = i;
+        }
+        let c = &mut self.contexts[self.at];
+        if c.stamp != stamp {
+            c.stamp = stamp;
+            c.clears = c.clears.wrapping_add(1);
+            st.emptied += 1;
+            clear_tlb(&mut self.dispatcher.regs, check);
+        }
+        c.ok
+    }
+
+    /// Forgets every context (their domains' answers with them); the dispatcher keeps its register file.
+    fn forget(&mut self) {
+        self.contexts.clear();
+        self.at = 0;
+        self.next = 0;
+    }
+
+    /// Where virtual address `va`'s page lies in the arena, if it is one of the windows'.
+    fn place(&self, va: u32) -> Option<u32> {
+        let i = self.segs.partition_point(|s| s.va <= va).checked_sub(1)?;
+        let s = self.segs.get(i)?;
+        (va < s.end).then(|| s.at + (va - s.va))
+    }
+}
+
+impl McuXlat {
+    /// A translator over the node's arena in `mode`, its blocks made and compiled by `execs`.
+    ///
+    /// # Errors
+    ///
+    /// No arena of the guest's span, or one whose tail holds a store.
+    fn new(f: &Fab, execs: [Exec; 2], mode: McuXlatMode, setup: &McuXlatSetup) -> Result<Box<McuXlat>, String> {
+        let owner = f.mem.banks.first().ok_or_else(|| String::from("no NOR die"))?.0;
+        let a = f
+            .mem
+            .stores
+            .arena_of(owner)
+            .ok_or_else(|| String::from("no arena of the MCU's stores"))?;
+        let end = a.parts.iter().map(|p| p.1 + p.2).max().unwrap_or(0);
+        if a.owner != owner || a.span != ARENA || end > JPHYS {
+            return Err(alloc::format!(
+                "the MCU's arena is not the translator's span: {} bytes, its stores' end {end}",
+                a.span
+            ));
+        }
+        let check = mode == McuXlatMode::Check;
+        Ok(Box::new(McuXlat {
+            mode,
+            owner,
+            sides: execs.map(|e| Side::new(e, check, setup)),
+            view_gen: u64::MAX,
+            shape: Vec::new(),
+            coded: 0,
+            regime: None,
+            words: Vec::new(),
+            broken: None,
+            look: 0,
+            stats: XStats::default(),
+            checks: (0, 0),
+            hops_checked: 0,
+            first: Vec::new(),
+            why: 0,
+            sites: setup.sites.then(Default::default),
+        }))
+    }
+
+    /// Takes the place of `own`, this node's translator, as another machine's carried in: its blocks kept, each checked
+    /// by content at its next entry; what it followed of its machine read again from this one.
+    fn carried_in(&mut self, own: &McuXlat) -> bool {
+        if self.mode != own.mode || self.owner != own.owner {
+            return false;
+        }
+        for (s, o) in self.sides.iter_mut().zip(&own.sides) {
+            s.dispatcher.opts = o.dispatcher.opts;
+            s.dispatcher.carried_in();
+            s.forget();
+        }
+        self.view_gen = u64::MAX;
+        self.regime = None;
+        self.broken = None;
+        self.words.clear();
+        true
+    }
+
+    /// Whether every die that holds a block answers its reads with the array.
+    #[inline]
+    fn dies_answer(&self, f: &Fab) -> bool {
+        f.d.nor
+            .iter()
+            .enumerate()
+            .all(|(k, a)| self.coded >> k & 1 == 0 || a.want_kind() == ngfxe_emu_bus::kind::FLASH)
+    }
+
+    /// The counts as lines (`mcuxlat`).
+    #[must_use]
+    pub(crate) fn report(&self) -> String {
+        let x = &self.stats;
+        let mut out = String::new();
+        for (name, side) in ["User", "privileged"].iter().zip(&self.sides) {
+            let s = &side.dispatcher.stats;
+            out.push_str(&alloc::format!(
+                "mcuxlat   {name}: {} window(s) of {} KiB, {} block(s) made ({} away, {} instruction(s)), {} refused, \
+                 {} dropped, {} stale; {} run(s) over {} instruction(s), {} hop(s) ({} by the lookup), {} side \
+                 exit(s), {} entered at a resume point; {} block(s) checked by content ({} changed), {} carried in\n",
+                side.windows.len(),
+                side.windows.iter().map(|w| (w.end - w.base) >> 10).sum::<u32>(),
+                s.made,
+                s.made_away,
+                s.insns,
+                s.failed,
+                s.dropped,
+                s.stale,
+                s.runs,
+                s.steps,
+                s.hops,
+                side.dispatcher.looked(),
+                s.sides,
+                s.resumed,
+                s.checked,
+                s.changed,
+                s.carried,
+            ));
+        }
+        out.push_str(&alloc::format!(
+            "mcuxlat   {} cold, {} at a refused instruction, {} outside the NOR's pages, {} left at a run's first \
+             instruction; TLB {} fill(s) ({} taken up at once), {} refused; {} context(s) taken up, {} emptied; {} \
+             code write(s), {} table write(s), {} remap(s), {} look(s), {} flush(es), {} code epoch(s)\nmcuxlat   not \
+             tried:",
+            x.cold,
+            x.refused,
+            x.outside,
+            x.first_side,
+            x.fills,
+            x.retried,
+            x.unmapped,
+            x.switches,
+            x.emptied,
+            x.code_writes,
+            x.table_writes,
+            x.remaps,
+            x.looks,
+            x.flushes,
+            x.revalidations,
+        ));
+        for (why, n) in NO.iter().zip(x.no).filter(|w| w.1 != 0) {
+            out.push_str(&alloc::format!(" {why} {n};"));
+        }
+        if self.mode == McuXlatMode::Check {
+            out.push_str(&alloc::format!(
+                "\nmcuxlat   lockstep: {} run(s) checked ({} block entries in them), {} differ",
+                self.checks.0,
+                self.hops_checked,
+                self.checks.1
+            ));
+            for l in &self.first {
+                out.push_str("\nmcuxlat     ");
+                out.push_str(l);
+            }
+        }
+        if let Some(m) = &self.sites {
+            let mut v: Vec<_> = m.iter().collect();
+            v.sort_by(|a, b| b.1.cmp(a.1));
+            for ((k, pc, pa), n) in v.into_iter().take(60) {
+                out.push_str(&alloc::format!("\nmcuxlat   site {k} {pc:#010x} {pa:#010x} {n}"));
+            }
+        }
+        for side in &self.sides {
+            let mut ends: Vec<_> = side.dispatcher.ends.iter().collect();
+            ends.sort_by(|a, b| b.1.cmp(a.1).then(a.0.cmp(b.0)));
+            out.push_str("\nmcuxlat   blocks ended by:");
+            for (why, n) in ends {
+                out.push_str(&alloc::format!(" {why} {n};"));
+            }
+        }
+        out
+    }
+}
+
+impl Wd2Node {
+    /// Sets the MCU's translator to `mode`, its blocks made as `setup` says: a new translator whatever there was, and
+    /// off drops it with its code's marks.
+    ///
+    /// # Errors
+    ///
+    /// No executor for this host, or no arena of the translator's span.
+    pub fn set_mcu_xlat(&mut self, mode: McuXlatMode, setup: McuXlatSetup) -> Result<(), String> {
+        self.mcu_xlat = None;
+        self.xlat_refused = None;
+        let f = &mut *self.fab;
+        f.code.off(&mut f.mem.stores);
+        if mode == McuXlatMode::Off {
+            return Ok(());
+        }
+        let execs = match self.xlat_execs(&setup) {
+            Ok(e) => e,
+            Err(why) => {
+                self.xlat_refused = Some(why.clone());
+                return Err(why);
+            }
+        };
+        let f = &mut *self.fab;
+        let x = McuXlat::new(f, execs, mode, &setup)?;
+        f.code.on(&mut f.mem.stores, x.owner);
+        self.mcu_xlat = Some(x);
+        if let Some(x) = self.xlat_spare.take() {
+            let _ = self.mcu_xlat_put(x);
+        }
+        Ok(())
+    }
+
+    /// The two sides' executors.
+    fn xlat_execs(&self, setup: &McuXlatSetup) -> Result<[Exec; 2], String> {
+        let spawn = self.spawn.as_ref().filter(|_| !setup.here);
+        Ok([executor(spawn, setup)?, executor(spawn, setup)?])
+    }
+
+    /// How the MCU's code runs now ([`McuXlatMode::Off`] with no translator).
+    #[must_use]
+    pub fn mcu_xlat_mode(&self) -> McuXlatMode {
+        self.mcu_xlat.as_deref().map_or(McuXlatMode::Off, |x| x.mode)
+    }
+
+    /// The machine's memories and its MMU were loaded: the blocks are checked by content, the tables looked at again.
+    pub(crate) fn mcu_xlat_loaded(&mut self) {
+        self.fab.code.changed();
+        if let Some(x) = self.mcu_xlat.as_deref_mut() {
+            x.view_gen = u64::MAX;
+            x.regime = None;
+            x.broken = None;
+            x.words.clear();
+            for s in &mut x.sides {
+                s.forget();
+            }
+        }
+    }
+
+    /// The MCU's translator carried in from another machine in place of this node's own, its code pages marked afresh;
+    /// whether it was taken.
+    pub(crate) fn mcu_xlat_put(&mut self, mut x: Box<McuXlat>) -> bool {
+        let Some(own) = self.mcu_xlat.as_deref() else {
+            return false;
+        };
+        if !x.carried_in(own) {
+            return false;
+        }
+        let f = &mut *self.fab;
+        f.code.on(&mut f.mem.stores, x.owner);
+        self.mcu_xlat = Some(x);
+        true
+    }
+
+    /// The MCU's translator given up for another machine: the node interprets after, its code pages off.
+    pub(crate) fn mcu_xlat_take(&mut self) -> Option<Box<McuXlat>> {
+        let x = self.mcu_xlat.take()?;
+        let f = &mut *self.fab;
+        f.code.off(&mut f.mem.stores);
+        Some(x)
+    }
+
+    /// The blocks the MCU's translator holds.
+    pub(crate) fn mcu_xlat_blocks(x: &McuXlat) -> usize {
+        x.sides.iter().map(|s| s.dispatcher.len()).sum()
+    }
+
+    /// The MCU's translator's makings and compiles in flight.
+    pub(crate) fn mcu_xlat_queued(&self) -> usize {
+        self.mcu_xlat
+            .as_deref()
+            .map_or(0, |x| x.sides.iter().map(|s| s.dispatcher.exec.in_flight()).sum())
+    }
+
+    /// Waits up to `budget_us` for the MCU's translator's makings in flight, takes back those done; the makings still
+    /// in flight.
+    pub(crate) fn mcu_xlat_settle(&mut self, budget_us: u64) -> usize {
+        let Some(x) = self.mcu_xlat.as_deref_mut() else {
+            return 0;
+        };
+        let arena = self.fab.mem.stores.arena(x.owner);
+        let mut left = 0;
+        for s in &mut x.sides {
+            left += s.dispatcher.exec.settle(budget_us);
+            let src = look::NodeSrc {
+                arena,
+                segs: &s.segs,
+                stops: &self.stops,
+                windows: &s.windows,
+            };
+            s.dispatcher.collect(&src);
+        }
+        left
+    }
+
+    /// The translator's counts as lines, when there is one.
+    #[must_use]
+    pub fn mcu_xlat_report(&self) -> Option<String> {
+        self.mcu_xlat.as_deref().map(McuXlat::report)
+    }
+
+    /// The instructions the translator's runs made, when there is one.
+    #[must_use]
+    pub fn mcu_xlat_ran(&self) -> Option<u64> {
+        let x = self.mcu_xlat.as_deref()?;
+        Some(x.sides.iter().map(|s| s.dispatcher.stats.steps).sum())
+    }
+
+    /// The lockstep's verdict so far: runs checked and differing.
+    #[must_use]
+    pub fn mcu_xlat_checks(&self) -> Option<(u64, u64)> {
+        self.mcu_xlat
+            .as_deref()
+            .filter(|x| x.mode == McuXlatMode::Check)
+            .map(|x| x.checks)
+    }
+}
+
+/// The desktop's executor, its blocks made and compiled on `spawn`'s threads when given, else on the machine's; no
+/// Cranelift optimisation passes, since the blocks' IR comes cleaned up.
+#[cfg(not(target_arch = "wasm32"))]
+fn executor(spawn: Option<&ngfxe_emu_core::build::Spawner>, setup: &McuXlatSetup) -> Result<Exec, String> {
+    let opts = ngfxe_xlat_native::NativeOptions {
+        opt_level: setup.opt_level.unwrap_or("none"),
+        ..ngfxe_xlat_native::NativeOptions::default()
+    };
+    match spawn {
+        Some(s) => ngfxe_xlat_native::Native::background(opts, None, &|job| s.spawn(job)),
+        None => ngfxe_xlat_native::Native::new(opts),
+    }
+}
+
+/// The browser's executor: the run-time wasm executor over the module's own memory, its blocks compiled in the core's
+/// worker.
+#[cfg(target_arch = "wasm32")]
+fn executor(spawn: Option<&ngfxe_emu_core::build::Spawner>, setup: &McuXlatSetup) -> Result<Exec, String> {
+    let _ = (spawn, setup);
+    let host = ngfxe_xlat_wasm::js::JsHost::<Ti915t>::new().map_err(|_| String::from("no WebAssembly here"))?;
+    Ok(ngfxe_xlat_wasm::exec::WasmExec::new(
+        host,
+        ngfxe_xlat_wasm::exec::WasmOptions::default(),
+    ))
+}

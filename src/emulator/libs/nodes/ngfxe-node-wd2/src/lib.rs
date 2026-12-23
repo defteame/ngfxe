@@ -48,6 +48,8 @@ mod camera;
 pub mod capabilities;
 pub mod card;
 pub mod catchall;
+#[cfg_attr(not(mcu_xlat), allow(dead_code, reason = "the translator marks the pages"))]
+mod code;
 pub mod codec;
 mod config;
 pub mod devs;
@@ -60,6 +62,12 @@ mod idle;
 pub mod keys;
 pub mod levers;
 pub mod map;
+#[cfg(mcu_xlat)]
+mod mcu_xlat;
+#[cfg(not(mcu_xlat))]
+#[path = "mcu_xlat_none.rs"]
+mod mcu_xlat;
+pub mod mcu_xlat_setup;
 pub mod mdi;
 pub mod node;
 mod outputs;

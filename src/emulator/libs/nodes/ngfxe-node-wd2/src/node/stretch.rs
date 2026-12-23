@@ -2,7 +2,7 @@
 
 //! The MCU's stretch: in a plain batch (`plain`), the instructions of many steps run one after another, the steps then
 //! counted together. On with the switch [`crate::levers::MCU_STRETCH`], in a batch with quiet SOURCE reads and DSP
-//! input reuse.
+//! input reuse, and there with the MCU's translator ([`crate::mcu_xlat`]), which runs the instructions it can.
 //!
 //! In the quiet interval a step's end has nothing to do while no access goes through the full bus: the device phase
 //! returns at its first test, and the power, the DSP's gate and the interrupt lines stand. An empty read of a
@@ -152,7 +152,7 @@ impl Long {
 
 /// How the core's run in a stretch ended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum End {
+pub(crate) enum End {
     /// Every instruction that starts below the last step's end has run.
     Steps,
     /// Before the instruction at a breakpoint.
@@ -161,6 +161,8 @@ enum End {
     Access,
     /// The core waits.
     Waits,
+    /// After an instruction that went elsewhere, where asked: the translator's next place to try.
+    Head,
 }
 
 /// What a stretch did.
@@ -198,6 +200,16 @@ impl Fab {
                 }
             }
             Some(_) => {}
+        }
+    }
+}
+
+impl Fab {
+    /// Takes the writes into the marked code pages ([`crate::code`]); one test where nothing was written.
+    #[inline]
+    pub(crate) fn note_code(&mut self) {
+        if self.mem.stores.has_hits() && self.code.is_on() {
+            self.code.note(&mut self.mem.stores);
         }
     }
 }
@@ -243,7 +255,7 @@ impl Wd2Node {
         // a pass being looked for would start before the stretch
         self.fab.poll.clear();
         self.fab.long.starts(&self.cpu);
-        let end = self.run_long(last);
+        let end = self.mcu_code(last);
         // the store that stops the core's clock goes by the full bus, so the stretch ended after it (`crate::idle`)
         self.take_idle_stop();
         self.fab.long.on = false;
@@ -266,8 +278,8 @@ impl Wd2Node {
                 let t = cpu.end_of(from.saturating_add(1));
                 self.fab.step_of(t);
             }
-            // the bus took the clock to the instruction's step
-            End::Access => {}
+            // the bus took the clock to the instruction's step; a head is the translator's alone
+            End::Access | End::Head => {}
         }
         let t = Time(ticks(self.fab.cx.now));
         self.agents[0].local = t;
@@ -280,21 +292,25 @@ impl Wd2Node {
 
     /// Runs the core while its count is below `last`, as [`ngfxe_emu_core::RunOn::run`] does but for the wait and the
     /// breakpoint, which the batch's own run takes. What else makes that run yield (a stop, the clock's) is set by a full
-    /// access, which ends the stretch.
+    /// access, which ends the stretch. With `heads` it ends after a branch too.
     #[inline(never)]
-    fn run_long(&mut self, last: u64) -> End {
+    pub(crate) fn run_long(&mut self, last: u64, heads: bool) -> End {
         let (cpu, fab, stops) = (&mut *self.cpu, &mut *self.fab, &self.stops[..]);
         while cpu.count() < last {
             if cpu.waiting() {
                 return End::Waits;
             }
-            if stops.contains(&cpu.pc()) {
+            let pc = cpu.pc();
+            if stops.contains(&pc) {
                 return End::Break;
             }
             fab.long.from = cpu.count();
             cpu.run_step(fab);
             if fab.long.leave != Leave::No {
                 return End::Access;
+            }
+            if heads && !matches!(cpu.pc().wrapping_sub(pc), 2 | 4) {
+                return End::Head;
             }
         }
         if cpu.waiting() { End::Waits } else { End::Steps }

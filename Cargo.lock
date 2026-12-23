@@ -3853,6 +3853,10 @@ dependencies = [
  "ngfxe-subsys-lead3",
  "ngfxe-subsys-radio",
  "ngfxe-um",
+ "ngfxe-xlat",
+ "ngfxe-xlat-arm",
+ "ngfxe-xlat-native",
+ "ngfxe-xlat-wasm",
 ]
 
 [[package]]

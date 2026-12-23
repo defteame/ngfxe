@@ -329,6 +329,44 @@ pub(crate) fn in_stretches(all: &[Wd2Node; 4], least: u64) {
     }
 }
 
+/// The translator's switches: its lockstep, and on its own with and without its resume points.
+pub(crate) const CHECK: &[&str] = &["mcu-xlat.here", "mcu-xlat.hot-4", "mcu-xlat.check"];
+pub(crate) const ON: &[&str] = &["mcu-xlat.here", "mcu-xlat.hot-4", "mcu-xlat"];
+const FLAT: &[&str] = &["mcu-xlat.here", "mcu-xlat.hot-2", "mcu-xlat.flat", "mcu-xlat"];
+
+/// The node with the batch and `more`.
+pub(crate) fn fast(p: &Program, more: &[&str]) -> Wd2Node {
+    on(with(p, WAIT), more)
+}
+
+/// The program step by step against the stretch with the translator each way, every section the same at each of
+/// `points`; the translator ran at least `least` instructions, and its lockstep found nothing. The node step by step.
+#[track_caller]
+pub(crate) fn same_translated(p: &Program, points: &[u64], least: u64) -> Wd2Node {
+    let mut slow = p.build();
+    let mut others = [CHECK, ON, FLAT].map(|more| fast(p, more));
+    for &at in points {
+        run(&mut slow, at);
+        let want = state(&mut slow);
+        for (i, n) in others.iter_mut().enumerate() {
+            run(n, at);
+            if let Some((_, differ)) = n.mcu_xlat_checks() {
+                assert_eq!(differ, 0, "{}", n.mcu_xlat_report().unwrap());
+            }
+            alike(&want, n, &format!("step {at}, run {i}"));
+        }
+    }
+    for n in &others {
+        let ran = n.mcu_xlat_ran().unwrap();
+        assert!(
+            ran >= least,
+            "{ran} instruction(s) translated\n{}",
+            n.mcu_xlat_report().unwrap()
+        );
+    }
+    slow
+}
+
 /// The word at physical `pa`.
 pub(crate) fn word(n: &Wd2Node, pa: u32) -> u32 {
     n.fab().word(pa).unwrap()

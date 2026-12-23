@@ -112,6 +112,10 @@ desktop and in the browser. Each DSP normally starts a block on the 128th visit.
 interrupt enables or clears INTM, the block can check the new state before linking to another block
 (`FrontOptions::link_rechecks`, off on UPP).
 
+`ngfxe-node-wd2` binds the MCU's translator (`src/mcu_xlat.rs`), which runs inside the stretches of the MCU's quiet
+steps. Its blocks hold code of the flash alone, by virtual address, together with the page tables' words that map it.
+A write to one of those words stops the blocks until the core empties its TLB. The DSP is interpreted.
+
 TIKU's A-DSP uses TI's image and video extensions for transforms, motion estimation and pixel interpolation.
 A block can call the model directly through `Inst::Copr` (`FrontOptions::copr`). The TIKU node turns on the
 translator's `copr` feature.

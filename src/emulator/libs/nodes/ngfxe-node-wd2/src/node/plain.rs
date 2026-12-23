@@ -42,6 +42,7 @@ impl Wd2Node {
         if !self.fab.levers.mcu_batch {
             return p;
         }
+        self.fab.note_code();
         let f = &self.fab;
         let limit = budget(a, f.cx.steps, until_step, events);
         if limit == 0
@@ -63,7 +64,7 @@ impl Wd2Node {
             // whole steps, from the batch's second: its first samples the DSP
             let mut leave = Leave::No;
             if p.steps != 0
-                && self.fab.levers.mcu_stretch
+                && (self.fab.levers.mcu_stretch || self.mcu_xlat.is_some())
                 && !self.fab.poll.recording()
                 && let Some(ran) = self.mcu_stretch(limit - p.steps)
             {
@@ -88,6 +89,7 @@ impl Wd2Node {
                     exit => p.halt = Some((dsp, exit)),
                 }
             }
+            self.fab.note_code();
             // The MCU run just sampled the DSP. An unchanged phase cannot open its gate. The DSP's sample only
             // takes the time on a transition from gated to running, so the only change here is to the node's time
             // and both records' local times \[D: Agent::sample and Lead3Agent::follow\].
@@ -113,6 +115,7 @@ impl Wd2Node {
                     self.fab.poll.clear();
                 }
                 self.device_phase(end);
+                self.fab.note_code();
             }
             let f = &self.fab;
             if f.stop.is_some()

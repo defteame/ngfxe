@@ -115,6 +115,8 @@ pub struct Fab {
     pub(crate) poll: crate::node::wait::Log,
     /// The MCU's stretch (`crate::node`'s `stretch`). Not state.
     pub(crate) long: crate::node::stretch::Long,
+    /// The MCU's code pages, for its translator ([`crate::code`]). Not state.
+    pub(crate) code: crate::code::CodePages,
     /// The source the part names for the last bus abort the CPU took.
     pub abort_source: &'static str,
     /// What stops the run at the step's tail.
@@ -192,6 +194,7 @@ impl Fab {
             levers: crate::levers::Levers::default(),
             poll: crate::node::wait::Log::default(),
             long: crate::node::stretch::Long::default(),
+            code: crate::code::CodePages::default(),
             abort_source: "",
             stop: None,
             reset_stop: false,

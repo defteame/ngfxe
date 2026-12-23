@@ -1,0 +1,434 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The stretch with the translator on: the runs, the instructions between them, and what a run leaves the core.
+
+use ngfxe_cpu_arm::arch::stretch::Landing;
+use ngfxe_cpu_arm::{PageMmu, mode, psr};
+use ngfxe_xlat::frame::CYCLES;
+use ngfxe_xlat_arm::dispatch::Probe;
+use ngfxe_xlat_arm::ti925t::guest::{FOLDS, READS, WRITES};
+
+use super::check::Left;
+use super::look::{NodeSrc, entry, holds, look, shape, stops};
+use super::*;
+use crate::node::stretch::End;
+
+/// What a try did.
+enum Tried {
+    /// No run: the interpreter goes on to the next branch's target.
+    No,
+    /// A run, or none, to an instruction that is the interpreter's.
+    Side,
+    /// A run to its budget or to a place with no block ready.
+    Ran,
+    /// As `Side`, at an access whose page the TLB does not hold: the page is looked at again after the instruction.
+    Miss(u32),
+}
+
+impl Wd2Node {
+    /// The MCU's instructions to count `last`, as [`Wd2Node::run_long`] runs them, translated where they can be: no block
+    /// holds an instruction at a breakpoint. While a die that holds blocks programs or erases they are the interpreter's:
+    /// it answers its reads itself then, not with the array, until an access or its time ends that, and either ends the
+    /// stretch.
+    pub(crate) fn mcu_code(&mut self, last: u64) -> End {
+        let fab = &self.fab;
+        let take = |x: &mut Box<McuXlat>| {
+            let answers = x.dies_answer(fab);
+            x.stats.no[5] += u64::from(!answers);
+            answers
+        };
+        let Some(mut x) = self.mcu_xlat.take_if(take) else {
+            return self.run_long(last, false);
+        };
+        let how = loop {
+            let tried = self.xlat_run(&mut x, last);
+            if let Some(m) = &mut x.sites {
+                let at = match tried {
+                    Tried::No => Some((x.why, last.wrapping_sub(self.cpu.count()).min(99) as u32)),
+                    Tried::Side => Some((2, 0)),
+                    Tried::Miss(va) => Some((0, va)),
+                    Tried::Ran => None,
+                };
+                if let Some((k, va)) = at {
+                    let pc = self.cpu.pc() | u32::from(self.cpu.is_thumb());
+                    *m.entry((k, pc, va)).or_insert(0) += 1;
+                }
+            }
+            let one = last.min(self.cpu.count() + 1);
+            let (to, heads, miss) = match tried {
+                Tried::No => (last, true, None),
+                Tried::Side => (one, false, None),
+                Tried::Miss(va) => (one, false, Some(va)),
+                Tried::Ran if self.cpu.count() < last => continue,
+                Tried::Ran => break End::Steps,
+            };
+            let how = self.run_long(to, heads);
+            if let Some(va) = miss {
+                self.xlat_fill(&mut x, va);
+            }
+            self.fab.note_code();
+            match how {
+                End::Head => {}
+                End::Steps if self.cpu.count() < last => {}
+                how => break how,
+            }
+        };
+        self.mcu_xlat = Some(x);
+        how
+    }
+
+    /// Which side's code runs now: User's (0) or the privileged modes' (1).
+    #[inline]
+    fn xlat_side(&self) -> usize {
+        usize::from(self.cpu.cpsr() & psr::MODE != mode::USER)
+    }
+
+    /// Why no run may start here ([`NO`]).
+    pub(super) fn xlat_refused(&self) -> Option<usize> {
+        if self.cpu.takes_interrupt() {
+            Some(0)
+        } else if self.cpu.lagging() {
+            Some(1)
+        } else {
+            None
+        }
+    }
+
+    /// Takes in what changed under the blocks: the breakpoints, the view, the MMU's tables and regime, the code written;
+    /// then takes up side `i`'s context. `false`: no run may start.
+    fn xlat_follow(&mut self, x: &mut McuXlat, i: usize) -> bool {
+        let d = &mut x.sides[i].dispatcher;
+        if d.stops().len() != 2 * self.stops.len() || !d.stops().iter().step_by(2).eq(&self.stops) {
+            d.set_stops(&stops(&self.stops));
+        }
+        let f = &mut *self.fab;
+        let mmu = self.cpu.mmu();
+        let counts = mmu.counts();
+        if f.code.any_written() {
+            xlat_written(f, x, counts.flushes);
+        }
+        if f.view.generation() != x.view_gen {
+            x.view_gen = f.view.generation();
+            if !shape(f).eq(x.shape.iter().copied()) {
+                x.shape = shape(f).collect();
+                x.regime = None;
+            }
+        }
+        if let Some(at) = x.broken {
+            if at == counts.flushes {
+                x.stats.no[4] += 1;
+                return false;
+            }
+            x.broken = None;
+            x.regime = None;
+        }
+        let regime = (mmu.control(), mmu.ttb(), mmu.fcse());
+        if x.regime != Some(regime) {
+            x.regime = Some(regime);
+            xlat_look(f, mmu, x);
+            if x.broken.is_some() {
+                x.stats.no[4] += 1;
+                return false;
+            }
+        }
+        let stamp = Stamp {
+            flushes: counts.flushes,
+            dropped: counts.invalidations + counts.replaced,
+            view: x.view_gen,
+            look: x.look,
+            fcse: regime.2,
+        };
+        let ok = x.sides[i].take_up(mmu.dacr(), stamp, x.mode == McuXlatMode::Check, &mut x.stats);
+        if !ok {
+            x.stats.no[3] += 1;
+        }
+        ok
+    }
+
+    /// A translated run from here within the count `last` (eighths of a cycle: the blocks' budget counts them).
+    fn xlat_run(&mut self, x: &mut McuXlat, last: u64) -> Tried {
+        let (pc, thumb) = (self.cpu.pc(), self.cpu.is_thumb());
+        let i = self.xlat_side();
+        {
+            let d = &mut x.sides[i].dispatcher;
+            if d.cold_meet(pc, thumb) {
+                x.why = 10;
+                x.stats.cold += 1;
+                return Tried::No;
+            }
+            if d.refused(pc, thumb) {
+                x.stats.refused += 1;
+                return Tried::Side;
+            }
+        }
+        if let Some(why) = self.xlat_refused() {
+            x.stats.no[why] += 1;
+            return Tried::Side;
+        }
+        // the dispatcher keeps a stop out of a block's middle; a block may start there, and none is entered
+        if self.stops.contains(&pc) {
+            x.why = 18;
+            return Tried::No;
+        }
+        x.why = 15;
+        let ok = self.xlat_follow(x, i);
+        if !ok {
+            return Tried::No;
+        }
+        let side = &mut x.sides[i];
+        if side.place(pc).is_none() {
+            x.why = 14;
+            x.stats.outside += 1;
+            return Tried::No;
+        }
+        let d = &mut side.dispatcher;
+        let hot = match d.probe(pc, thumb) {
+            Probe::Cold => {
+                if !d.meet(pc, thumb) {
+                    x.why = 11;
+                    x.stats.cold += 1;
+                    return Tried::No;
+                }
+                true
+            }
+            Probe::Ready(..) | Probe::Unchecked(..) | Probe::Busy => false,
+        };
+        let r = {
+            let src = NodeSrc {
+                arena: self.fab.mem.stores.arena(x.owner),
+                segs: &side.segs,
+                stops: &self.stops,
+                windows: &side.windows,
+            };
+            d.collect(&src);
+            if hot {
+                d.make_hot(pc, thumb, &src).map(|r| (r, 0))
+            } else {
+                d.enter(pc, thumb, &src)
+            }
+        };
+        // the new blocks' code marked, so that a write there is seen
+        let mut dies = x.coded;
+        for (lo, hi) in d.take_fresh_spans() {
+            dies |= mark(&mut self.fab, &side.segs, lo, hi);
+        }
+        if dies != x.coded {
+            x.coded = dies;
+            if !x.dies_answer(&self.fab) {
+                x.why = 17;
+                return Tried::No;
+            }
+        }
+        let side = &mut x.sides[i];
+        let d = &mut side.dispatcher;
+        let Some((r, entry)) = r else {
+            x.why = 12;
+            x.stats.cold += 1;
+            return if d.refused(pc, thumb) { Tried::Side } else { Tried::No };
+        };
+        let lines = self.cpu.irq_lines();
+        let held = if lines.any(ngfxe_cpu_arm::IRQ_LINE) { psr::I } else { 0 }
+            | if lines.any(ngfxe_cpu_arm::FIQ_LINE) { psr::F } else { 0 };
+        let k = last.saturating_sub(self.cpu.count());
+        if k == 0 || d.need(r) > k {
+            x.why = 13;
+            x.stats.no[2] += 1;
+            return Tried::No;
+        }
+        {
+            let c = self.cpu.regs();
+            let g = &mut *d.regs;
+            g.r = c.r;
+            g.set_flags_x(c.cpsr);
+            g.psr = c.cpsr & 0x0FFF_FFFF & !psr::T;
+            g.held = held;
+            g.caches = 0;
+            g.pc = pc;
+            g.thumb = thumb;
+            g.jidx = 0;
+        }
+        let ran = d.run_at(r, entry, self.fab.mem.stores.arena_mut(x.owner), k);
+        let n = ran.counters[0];
+        let land = Landing {
+            r: core::array::from_fn(|i| d.regs.r[i]),
+            pc: ran.pc,
+            thumb: ran.thumb,
+            nzcv: d.regs.flags_x(),
+            n,
+            units: ran.counters[CYCLES],
+            fold: ran.counters[FOLDS],
+        };
+        let va = d.regs.va;
+        let left = Left {
+            land,
+            status: (d.regs.psr, d.regs.caches),
+            touched: (ran.counters[READS], ran.counters[WRITES]),
+        };
+        if x.mode == McuXlatMode::Check {
+            self.xlat_check(x, i, &ran, &left, k);
+        } else if n != 0 {
+            self.cpu.land(&left.land);
+            self.cpu.land_status(left.status.0, left.status.1);
+            let v = self.fab.view.counters_mut();
+            v.n_reads += left.touched.0;
+            v.n_writes += left.touched.1;
+        }
+        if ran.side() {
+            x.stats.first_side += u64::from(n == 0);
+            let filled = self.xlat_fill(x, va);
+            if filled {
+                x.stats.retried += 1;
+                return Tried::Ran;
+            }
+            Tried::Miss(va)
+        } else if n == 0 {
+            x.why = 16;
+            Tried::No
+        } else {
+            Tried::Ran
+        }
+    }
+
+    /// The TLB's entry for the access at `va` a run left at, from what the core's TLB holds; whether it is new. A page
+    /// found to have none (a device's) is kept as such while the context stands.
+    fn xlat_fill(&mut self, x: &mut McuXlat, va: u32) -> bool {
+        let i = self.xlat_side();
+        let check = x.mode == McuXlatMode::Check;
+        let mmu = self.cpu.mmu();
+        let side = &mut x.sides[i];
+        let Some(c) = side.contexts.get_mut(side.at) else {
+            return false;
+        };
+        let k = tlb_index(va);
+        let tag = va & !0xFFF;
+        let none = &mut c.none[k & 63];
+        // the interpreter's instruction between may have moved the regime: the next run takes up its context first
+        if c.dacr != mmu.dacr() || *none == (tag, c.clears) || (check && journal_index(k)) {
+            return false;
+        }
+        let Some(held) = mmu.held_page(va, i == 1) else {
+            return false;
+        };
+        let Some(e) = entry(&self.fab, va, held) else {
+            x.stats.unmapped += 1;
+            *none = (tag, c.clears);
+            return false;
+        };
+        let was = &mut side.dispatcher.regs.tlb[k];
+        if *was == e {
+            return false;
+        }
+        *was = e;
+        x.stats.fills += 1;
+        true
+    }
+}
+
+/// Marks virtual `[lo, hi)`, a block's code or literals, in the arena; the dies it lies in, a bit each.
+fn mark(f: &mut Fab, segs: &[Seg], lo: u32, hi: u32) -> u8 {
+    let mut dies = 0;
+    let mut a = lo;
+    while a < hi {
+        let Some(s) = segs
+            .partition_point(|s| s.va <= a)
+            .checked_sub(1)
+            .and_then(|i| segs.get(i))
+            .filter(|s| a < s.end)
+        else {
+            return dies;
+        };
+        let z = hi.min(s.end);
+        let at = s.at + (a - s.va);
+        for (k, n) in f.d.nor.iter().enumerate() {
+            if f.code
+                .place(n.nor.store())
+                .is_some_and(|(o, len)| at.wrapping_sub(o) < len)
+            {
+                dies |= 1 << k;
+            }
+        }
+        f.code.mark(&mut f.mem.stores, at, at + (z - a));
+        a = z;
+    }
+    dies
+}
+
+/// The code pages' writes: a block's code there dropped; the tables' words for the code compared, and with one changed
+/// no run until the core's TLB is emptied (`flushes`, its count now).
+#[cold]
+fn xlat_written(f: &mut Fab, x: &mut McuXlat, flushes: u64) {
+    let mut met: Vec<(u32, u32)> = Vec::new();
+    if f.code.take_written(|lo, hi| met.push((lo, hi))) {
+        for s in &mut x.sides {
+            s.dispatcher.revalidate();
+        }
+        x.stats.revalidations += 1;
+        met.push((0, ARENA as u32));
+    } else {
+        for &(lo, hi) in &met {
+            let mut code = false;
+            for s in &mut x.sides {
+                for g in &s.segs {
+                    let (a, z) = (lo.max(g.at), hi.min(g.at + (g.end - g.va)));
+                    if a < z {
+                        s.dispatcher.invalidate(g.va + (a - g.at), g.va + (z - g.at));
+                        code = true;
+                    }
+                }
+            }
+            x.stats.code_writes += u64::from(code);
+        }
+    }
+    let arena = f.mem.stores.arena(x.owner);
+    for (lo, hi) in met {
+        let from = x.words.partition_point(|w| w.0 + 4 <= lo);
+        for w in x.words[from..].iter().take_while(|w| w.0 < hi) {
+            x.stats.table_writes += 1;
+            if word_at(arena, w.0) != w.1 {
+                x.stats.remaps += 1;
+                x.broken = Some(flushes);
+            }
+        }
+    }
+}
+
+fn word_at(arena: &[u8], at: u32) -> u32 {
+    arena
+        .get(at as usize..at as usize + 4)
+        .and_then(|b| b.try_into().ok())
+        .map_or(0, u32::from_le_bytes)
+}
+
+/// Looks at the tables again: the windows, the words that make them, and the blocks of pages no longer mapped alike
+/// dropped.
+#[cold]
+fn xlat_look(f: &mut Fab, mmu: &PageMmu, x: &mut McuXlat) {
+    let mut l = look(f, mmu);
+    x.look += 1;
+    x.stats.looks += 1;
+    if l.stale {
+        x.stats.remaps += 1;
+        x.broken = Some(mmu.counts().flushes);
+        return;
+    }
+    let arena = f.mem.stores.arena(x.owner);
+    for w in &mut l.words {
+        w.1 = word_at(arena, w.0);
+    }
+    for &(at, _) in &l.words {
+        f.code.mark(&mut f.mem.stores, at, at + 4);
+    }
+    x.words = core::mem::take(&mut l.words);
+    for i in 0..2 {
+        let windows = l.windows(i);
+        let s = &mut x.sides[i];
+        if !holds(&s.segs, &l.segs[i]) {
+            x.stats.flushes += 1;
+            s.dispatcher.flush();
+        }
+        s.segs = core::mem::take(&mut l.segs[i]);
+        s.windows = windows;
+        s.domains = l.domains[i];
+        s.forget();
+    }
+}
