@@ -1,0 +1,525 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The two cores at work beside one another, on programs made here: the MCU releases the DSP and both run their own code,
+//! meeting at the memory they share, at ports and at interrupts; and the node's sections compared at points of a run.
+
+#![allow(dead_code, reason = "not every test binary meets the cores in every way")]
+
+use ngfxe_emu_core::build::{Accel, LaidMedia, LaidMedium, NodeBuildOptions};
+use ngfxe_emu_core::{AgentId, IrqInputs, Node, PhoneIo, Plain, StepNode, Time};
+use ngfxe_emu_state::{Visitor, save};
+use ngfxe_ip_wd2::sysicv::{IRQ_BASE, reg};
+use ngfxe_ip_wd2::systimer::{self, COUNT, MODE, PERIOD, RELOAD, STATE, STRIDE};
+use ngfxe_isa_c55x::encode::encode_bits;
+use ngfxe_node_wd2::dsp_views::{LARGE_RAM, MCU_WINDOW_AT, RESET_IN_RAM};
+use ngfxe_node_wd2::levers;
+use ngfxe_node_wd2::{ENTRY, NOR_SLOT, TIME_BASE, Wd2Builder, Wd2Node, Wd2Options, board_facts};
+use ngfxe_pmic_uem::uemek;
+use ngfxe_subsys_lead3::instance::MEM;
+
+use super::Quiet;
+use super::asm::Asm;
+
+pub(crate) const TPS: u64 = TIME_BASE.master_hz() / TIME_BASE.step_hz();
+/// Where the DSP's program lies in its large RAM, and the program byte it is there.
+pub(crate) const CODE_IN_RAM: usize = 0x100;
+pub(crate) const CODE: u32 = LARGE_RAM + CODE_IN_RAM as u32;
+/// The data word the two share: the first of the large RAM the MCU reaches, and the MCU's word there.
+pub(crate) const SHARED: u32 = (LARGE_RAM + MCU_WINDOW_AT) / 2 + 0x800;
+pub(crate) const SHARED_MCU: u32 = 0x0C03_0000 + 0x1000;
+/// The interface's second control register, the DSP's PLL and the CTSI through the MCU's window.
+pub(crate) const DSP_CTRL2: u32 = 0x0C14_B004;
+pub(crate) const DSPPLL: u32 = 0x0C14_8000;
+pub(crate) const CTSI: u32 = 0x0C15_0000;
+/// The CTSI's fifth group's requests and their mask-clear, as the DSP's ports.
+pub(crate) const CTSI_IIDR5: u32 = 0x8082;
+pub(crate) const CTSI_DSPIMCR5: u32 = 0x8032;
+/// The codec interface's start (`UIFCRCR`) as the DSP's port, and the steps of its frames.
+pub(crate) const UIFCRCR: u32 = 0x821D;
+pub(crate) const FRAME_STEPS: u64 = 3_250;
+/// The audio request, bit 5 of the CTSI's fifth group: vector 4.
+pub(crate) const AUDIO: u32 = 1 << 5;
+/// The first word of the MDI's ring towards the MCU, and its head and tail, the DSP's cell and the MCU's: the first
+/// layout's (`ngfxe_mdi::Layout::RINGS_250_250`), as the DSP's words.
+pub(crate) const D2M: u32 = 0x60FA;
+pub(crate) const D2M_HEAD: u32 = 0x61F6;
+/// The four cursors through the MCU's window; the head and the tail of that ring are at `+4` and `+6`.
+pub(crate) const CURSORS_MCU: u32 = 0x0C10_03E8;
+/// The mail's interrupt, bit 10 of the CTSI's third group, and the CTSI's output at the interrupt controllers.
+pub(crate) const MAIL: u32 = 1 << 10;
+pub(crate) const CTSI_SOURCE: u32 = 1 << 25;
+/// The data word [`at_the_codec`] counts its frames in.
+pub(crate) const FRAMES: u32 = 0x3010;
+
+// an absolute data word, and a port, as operands
+pub(crate) const ABS23: u32 = 0x31;
+pub(crate) const PORT16: u32 = 0x51;
+
+pub(crate) fn ins(out: &mut Vec<u8>, bits: &str, fields: &[(u8, u32)], ext: Option<u32>) {
+    out.extend_from_slice(
+        encode_bits(bits, fields, false, ext, &[])
+            .unwrap_or_else(|e| panic!("{bits}: {e:?}"))
+            .bytes(),
+    );
+}
+
+/// `MOV #v, *(#word)`.
+pub(crate) fn put(p: &mut Vec<u8>, word: u32, v: u32) {
+    ins(
+        p,
+        "11111011 MMMMMMMM KKKKKKKK KKKKKKKK",
+        &[(b'M', ABS23), (b'K', v)],
+        Some(word),
+    );
+}
+
+/// `ADD #1, *(#word)`.
+pub(crate) fn add_one(p: &mut Vec<u8>, word: u32) {
+    ins(
+        p,
+        "11110111 MMMMMMMM KKKKKKKK KKKKKKKK",
+        &[(b'M', ABS23), (b'K', 1)],
+        Some(word),
+    );
+}
+
+/// `MOV *(#from), AR1`, then AR1 to `*(#to)`.
+pub(crate) fn copy(p: &mut Vec<u8>, from: u32, to: u32) {
+    ins(p, "1010DDDD MMMMMMMM", &[(b'D', 9), (b'M', ABS23)], Some(from));
+    ins(p, "1100SSSS MMMMMMMM", &[(b'S', 9), (b'M', ABS23)], Some(to));
+}
+
+/// `MOV #v, port(#port)`, of eight bits and of sixteen.
+pub(crate) fn port(p: &mut Vec<u8>, port: u32, v: u32) {
+    ins(
+        p,
+        "11100110 MMMMMMMM KKKKKKKK",
+        &[(b'M', PORT16), (b'K', v)],
+        Some(port),
+    );
+}
+
+pub(crate) fn port16(p: &mut Vec<u8>, port: u32, v: u32) {
+    ins(
+        p,
+        "11111011 MMMMMMMM KKKKKKKK KKKKKKKK",
+        &[(b'M', PORT16), (b'K', v)],
+        Some(port),
+    );
+}
+
+/// A loop of `n` + 1 times 16 `NOP`s: some hundred steps with nothing anyone sees.
+pub(crate) fn work(p: &mut Vec<u8>, n: u32) {
+    ins(p, "0001011E kkkkkkkk kkkk1001", &[(b'k', n)], None);
+    ins(p, "0000111E llllllll llllllll", &[(b'l', 15)], None);
+    for _ in 0..16 {
+        ins(p, "0010000E", &[], None);
+    }
+}
+
+/// `B` to program byte `to`.
+pub(crate) fn far(to: u32) -> [u8; 4] {
+    [0x6A, (to >> 16) as u8, (to >> 8) as u8, to as u8]
+}
+
+/// `IDLE`, its CPU domain set first.
+pub(crate) fn idle(p: &mut Vec<u8>) {
+    port(p, 1, 1);
+    ins(p, "01111010 xxxxxxxx xxxxxxxx xxxx110x", &[], None);
+}
+
+/// The MCU releases the DSP: its PLL started, the interface's hold bits cleared, the rings' gate open.
+pub(crate) fn release(m: &mut Asm) {
+    let pll = u32::from(ngfxe_ip_upp::pll::pllcr_encode(12, 0, true));
+    for (at, v) in [(DSPPLL, pll), (DSP_CTRL2, 0x0500), (CTSI + 2, 1)] {
+        m.lit(0, at).lit(1, v).op(0xE1C0_10B0); // STRH r1, [r0]
+    }
+}
+
+/// The MCU releases the DSP ([`release`]), then for good: `turns` + 1 rounds of a count in the SDRAM, and a look at the
+/// word the DSP writes ([`SHARED`]) and a word for it, both on the bus's full path.
+pub(crate) fn mcu(turns: u32) -> Vec<u32> {
+    let mut m = Asm::default();
+    release(&mut m);
+    m.lit(2, 0x0A00_1000)
+        .lit(11, SHARED_MCU)
+        .label("turn")
+        .op(0xE3A0_3000 | (turns & 0xFF)) // MOV r3, #turns
+        .label("round")
+        .op(0xE592_6000) // LDR r6, [r2]
+        .op(0xE286_6001) // ADD r6, r6, #1
+        .op(0xE582_6000) // STR r6, [r2]
+        .op(0xE253_3001) // SUBS r3, r3, #1
+        .b(0x1A, "round")
+        .op(0xE1DB_A0B0) // LDRH r10, [r11]
+        .op(0xE088_800A) // ADD r8, r8, r10
+        .op(0xE582_8008) // STR r8, [r2, #8]
+        .op(0xE1CB_51B0) // STRH r5, [r11, #0x10]
+        .op(0xE285_5001) // ADD r5, r5, #1
+        .b(0xEA, "turn");
+    m.done()
+}
+
+/// How the MCU meets an interrupt.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Meets {
+    /// Taken where it falls.
+    Taken,
+    /// Masked, the controller's source read until it is there.
+    Polled,
+    /// Waited for (CP15's wait), then taken.
+    Waited,
+    /// Its source not enabled: it reaches no line.
+    Never,
+}
+
+/// The MCU beside the DSP with Timer1's zeros every `period` counts, met as `how`, `turns` rounds of a count between.
+pub(crate) fn at_the_timer(period: u32, turns: u32, how: Meets) -> Vec<u32> {
+    let mut m = Asm::default();
+    let nop = 0xE1A0_0000;
+    m.b(0xEA, "start");
+    for _ in 0..5 {
+        m.op(nop);
+    }
+    // 0x18: the interrupt's vector; its handler acknowledges the timer and counts
+    m.label("irq")
+        .op(0xE58C_9000 | (STRIDE + STATE)) // STR r9, [r12, #STATE1]
+        .op(0xE287_7001) // ADD r7, r7, #1
+        .op(0xE582_7020) // STR r7, [r2, #0x20]
+        .op(0xE25E_F004) // SUBS pc, lr, #4
+        .label("start");
+    release(&mut m);
+    m.lit(2, 0x0A00_1000).lit(11, IRQ_BASE).lit(12, systimer::BASE);
+    m.lit(1, period)
+        .op(0xE58C_1000 | (STRIDE + PERIOD))
+        .op(0xE58C_1000 | (STRIDE + COUNT))
+        .op(0xE3A0_1000 | RELOAD)
+        .op(0xE58C_1000 | (STRIDE + MODE))
+        .op(0xE3A0_1002); // Timer1's source, bit 1
+    if how != Meets::Never {
+        m.op(0xE58B_1000 | reg::ENABLE);
+    }
+    if how != Meets::Polled {
+        m.op(0xE321_F013); // MSR CPSR_c, #0x13
+    }
+    m.label("turn")
+        .op(0xE3A0_3000 | (turns & 0xFF)) // MOV r3, #turns
+        .label("round")
+        .op(0xE592_6000) // LDR r6, [r2]
+        .op(0xE286_6001) // ADD r6, r6, #1
+        .op(0xE582_6000) // STR r6, [r2]
+        .op(0xE253_3001) // SUBS r3, r3, #1
+        .b(0x1A, "round");
+    match how {
+        Meets::Taken | Meets::Never => {}
+        Meets::Polled => {
+            m.label("poll")
+                .op(0xE59B_6000 | reg::SOURCE) // LDR r6, [r11, #SOURCE]
+                .op(0xE356_0000) // CMP r6, #0
+                .b(0x0A, "poll")
+                .op(0xE58C_9000 | (STRIDE + STATE))
+                .op(0xE287_7001)
+                .op(0xE582_7020);
+        }
+        Meets::Waited => {
+            m.op(0xEE07_9F90); // MCR p15, 0, r9, c7, c0, 4
+        }
+    }
+    m.b(0xEA, "turn");
+    m.done()
+}
+
+/// The MCU beside the DSP's [`posts`], `turns` rounds of a count between: their interrupt met as `how`, or none and the
+/// ring's head read each turn. A post met is acknowledged, taken to its end (the tail set to the head) and counted at
+/// `0x0A001020`.
+pub(crate) fn at_the_mail(turns: u32, how: Option<Meets>) -> Vec<u32> {
+    let serve = |m: &mut Asm| {
+        m.op(0xE1CC_90B0) // STRH r9, [r12]
+            .op(0xE1DA_40B4) // LDRH r4, [r10, #4]
+            .op(0xE1CA_40B6) // STRH r4, [r10, #6]
+            .op(0xE287_7001) // ADD r7, r7, #1
+            .op(0xE582_7020); // STR r7, [r2, #0x20]
+    };
+    let mut m = Asm::default();
+    m.b(0xEA, "start");
+    for _ in 0..5 {
+        m.op(0xE1A0_0000);
+    }
+    serve(m.label("irq")); // 0x18
+    m.op(0xE25E_F004).label("start"); // SUBS pc, lr, #4
+    release(&mut m);
+    m.lit(2, 0x0A00_1000)
+        .lit(9, MAIL)
+        .lit(10, CURSORS_MCU)
+        .lit(11, IRQ_BASE)
+        .lit(12, CTSI + 0x100) // the group's requests
+        .lit(1, CTSI_SOURCE)
+        .op(0xE58B_1000 | reg::ENABLE)
+        .lit(0, CTSI + 0x12) // its mask-clear
+        .op(0xE1C0_90B0); // STRH r9, [r0]
+    if matches!(how, Some(Meets::Taken | Meets::Waited)) {
+        m.op(0xE321_F013); // MSR CPSR_c, #0x13
+    }
+    m.label("turn")
+        .op(0xE3A0_3000 | (turns & 0xFF)) // MOV r3, #turns
+        .label("round")
+        .op(0xE592_6000) // LDR r6, [r2]
+        .op(0xE286_6001) // ADD r6, r6, #1
+        .op(0xE582_6000) // STR r6, [r2]
+        .op(0xE253_3001) // SUBS r3, r3, #1
+        .b(0x1A, "round");
+    match how {
+        Some(Meets::Taken | Meets::Never) => {}
+        Some(Meets::Waited) => {
+            m.op(0xEE07_9F90); // MCR p15, 0, r9, c7, c0, 4
+        }
+        Some(Meets::Polled) => {
+            m.label("poll")
+                .op(0xE59B_6000 | reg::SOURCE) // LDR r6, [r11, #SOURCE]
+                .op(0xE356_0000) // CMP r6, #0
+                .b(0x0A, "poll");
+            serve(&mut m);
+        }
+        None => {
+            m.op(0xE1DA_40B4) // LDRH r4, [r10, #4]
+                .op(0xE154_0008) // CMP r4, r8
+                .op(0xE1A0_8004) // MOV r8, r4
+                .b(0x0A, "turn");
+            serve(&mut m);
+        }
+    }
+    m.b(0xEA, "turn");
+    m.done()
+}
+
+/// The DSP in its `IDLE`, with nothing that wakes it.
+pub(crate) fn idles() -> Vec<u8> {
+    let mut p = Vec::new();
+    idle(&mut p);
+    p.extend_from_slice(&far(CODE));
+    p
+}
+
+/// The DSP posting to the MCU: half the ring's records at a time, each after `n` + 1 rounds of its own work, its head
+/// moved, which the node answers with the MCU's interrupt ([`MAIL`]).
+pub(crate) fn posts(n: u32) -> Vec<u8> {
+    let mut p = Vec::new();
+    // 42 records with nothing behind their headers (3 words each), then one with 2 bytes and 40 such: the ring's 250
+    put(&mut p, D2M + 126 + 2, 2);
+    let top = CODE + p.len() as u32;
+    for head in [126, 0] {
+        work(&mut p, n);
+        add_one(&mut p, 0x3000);
+        put(&mut p, D2M_HEAD, head);
+    }
+    p.extend_from_slice(&far(top));
+    p
+}
+
+/// The DSP at work: counts in its own memory, a count the MCU reads, the word the MCU writes, and a port, each with
+/// its own steps between.
+pub(crate) fn dsp() -> Vec<u8> {
+    let mut p = Vec::new();
+    for k in 0..4 {
+        work(&mut p, 40 + 9 * k);
+        add_one(&mut p, 0x3000);
+        work(&mut p, 3);
+        add_one(&mut p, 0x3001 + k);
+    }
+    add_one(&mut p, SHARED ^ 1);
+    work(&mut p, 5);
+    copy(&mut p, (SHARED + 8) ^ 1, 0x3008);
+    work(&mut p, 60);
+    port(&mut p, CTSI_DSPIMCR5, 0);
+    p.extend_from_slice(&far(CODE));
+    p
+}
+
+/// The node with the MCU's `code` and the DSP's `program`, entered from its reset vector.
+pub(crate) fn build(code: &[u32], program: &[u8]) -> Wd2Node {
+    let r = super::board::node();
+    let mut die = vec![0xFF; board_facts(&r).unwrap().nor_bytes()];
+    for (k, w) in code.iter().enumerate() {
+        die[ENTRY as usize + 4 * k..][..4].copy_from_slice(&w.to_le_bytes());
+    }
+    let mut media = LaidMedia::default();
+    media.media.push(LaidMedium {
+        slot: NOR_SLOT,
+        bytes: die.into_boxed_slice(),
+    });
+    let mut n = Wd2Builder::build(
+        &r,
+        &NodeBuildOptions::default(),
+        &Wd2Options::default(),
+        Box::new(Quiet),
+        media,
+        &Accel::default(),
+    )
+    .unwrap();
+    let f = n.fab_mut();
+    let ram = f.mem.stores.bytes_mut(f.dsp_ram);
+    ram[CODE_IN_RAM..][..program.len()].copy_from_slice(program);
+    ram[RESET_IN_RAM as usize..][..4].copy_from_slice(&far(CODE));
+    n
+}
+
+/// Runs to step `until` as the machine does, batches where it would ask for one.
+pub(crate) fn run(n: &mut Wd2Node, until: u64) {
+    while n.clock().steps < until {
+        let gated = !n.agents()[1].gate().is_open();
+        let waits = n.core().waiting() && n.core().irq_lines() == IrqInputs::NONE;
+        let p = if waits {
+            n.run_plain(AgentId(1), until, &[])
+        } else if gated || n.plain_interleaves() {
+            n.run_plain(AgentId(0), until, &[])
+        } else {
+            Plain::default()
+        };
+        if p.steps == 0 {
+            let b = Time(n.clock().now.0 + TPS);
+            let _ = n.run_agent(AgentId(0), b);
+            if n.agents()[1].gate().is_open() {
+                let _ = n.run_agent(AgentId(1), b);
+            }
+            n.device_phase(b);
+        }
+        assert_eq!((p.halt, n.take_stop()), (None, None));
+        n.take_diags(&mut Vec::new());
+    }
+    assert_eq!((n.clock().steps, n.clock().now.0), (until, until * TPS));
+}
+
+struct Section<'a>(&'a mut Wd2Node, usize);
+
+impl ngfxe_emu_state::Visit for Section<'_> {
+    fn visit(&mut self, v: &mut dyn Visitor) {
+        self.0.visit_section(self.1, v);
+    }
+}
+
+/// Every section's bytes but the NOR's, which no program here writes.
+pub(crate) fn state(n: &mut Wd2Node) -> Vec<(String, Vec<u8>)> {
+    let names: Vec<String> = n.sections().iter().map(|d| format!("{:?}", d.name)).collect();
+    names
+        .into_iter()
+        .enumerate()
+        .map(|(i, name)| {
+            let bytes = save("test", &mut Section(n, i)).unwrap();
+            (name, bytes)
+        })
+        .collect()
+}
+
+/// The node of `make` step by step, against others with the app's switches and those of `more` each, every section the same
+/// at each of `points`; the others at the last.
+pub(crate) fn same<const N: usize>(make: &dyn Fn() -> Wd2Node, more: [&[&str]; N], points: &[u64]) -> [Wd2Node; N] {
+    let mut slow = make();
+    let mut fast = more.map(|more| {
+        let mut n = make();
+        for name in levers::ALL.iter().chain(more) {
+            assert!(n.set_speed(name, true), "{name}");
+        }
+        n
+    });
+    for &p in points {
+        run(&mut slow, p);
+        let want = state(&mut slow);
+        for (i, n) in fast.iter_mut().enumerate() {
+            run(n, p);
+            for (w, g) in want.iter().zip(state(n)) {
+                assert!(*w == g, "section {} differs at step {p}, run {i}", w.0);
+            }
+        }
+    }
+    fast
+}
+
+/// The DSP's data word `word`.
+pub(crate) fn own(n: &Wd2Node, word: u32) -> u16 {
+    let f = n.fab();
+    let v = &f.dsp.as_deref().unwrap().views[MEM];
+    let r = v.region(v.region_at(2 * word).unwrap()).unwrap();
+    let b = r.backing.unwrap();
+    let at = (b.offset + 2 * word - r.base) as usize;
+    let ram = f.mem.stores.bytes(b.store);
+    u16::from_be_bytes([ram[at], ram[at + 1]])
+}
+
+/// The DSP at the codec interface's frames as its firmware's handler is: the interface started, then a loop: in its
+/// `IDLE` until a frame's request (vector 4, which with INTM set ends it), the request cleared, the frame counted, `CSR`
+/// + 1 `NOP`s and one more each turn, and the source acknowledged.
+pub(crate) fn at_the_codec(delay: u32) -> Vec<u8> {
+    at_the_codec_from(CODE, delay)
+}
+
+/// ... laid at program byte `at`.
+pub(crate) fn at_the_codec_from(at: u32, delay: u32) -> Vec<u8> {
+    let mut a = Vec::new();
+    put(&mut a, 0x18, 0x1000); // SP
+    put(&mut a, 0x4C, 0x1100); // SSP
+    put(&mut a, 0x00, 1 << 4); // IER0: vector 4
+    put(&mut a, 0x3B, delay); // CSR
+    port16(&mut a, CTSI_DSPIMCR5, AUDIO);
+    port16(&mut a, UIFCRCR, 0x3C00);
+    idle(&mut a);
+    let top = at + a.len() as u32;
+    put(&mut a, 0x01, 1 << 4); // IFR0
+    add_one(&mut a, FRAMES);
+    ins(&mut a, "0100100E xxxxx000", &[], None); // RPT CSR
+    ins(&mut a, "0010000E", &[], None);
+    add_one(&mut a, 0x3B);
+    port16(&mut a, CTSI_IIDR5, AUDIO);
+    ins(&mut a, "01111010 xxxxxxxx xxxxxxxx xxxx110x", &[], None); // IDLE
+    a.extend_from_slice(&far(top));
+    a
+}
+
+/// The node with the MCU's `code` and the DSP's `program` at the codec interface, the sound's converter powered: the
+/// interface runs with it alone.
+pub(crate) fn sounding(code: &[u32], program: &[u8]) -> Wd2Node {
+    let mut n = build(code, program);
+    n.fab_mut().d.uem.uemek_mut().unwrap().reg[uemek::CODEC_REG] |= uemek::CODEC_SOUND;
+    n
+}
+
+/// The node with the DSP [`at_the_codec`].
+pub(crate) fn codec(delay: u32) -> Wd2Node {
+    codec_beside(&mcu(57), delay)
+}
+
+/// ... beside the MCU's `code`.
+pub(crate) fn codec_beside(code: &[u32], delay: u32) -> Wd2Node {
+    sounding(code, &at_the_codec(delay))
+}
+
+/// The node with the DSP at work of its own and interrupted by the codec interface's frames, each counted, its stacks at
+/// the words `sp` and `ssp` (of page 0, as its core has them).
+pub(crate) fn interrupted(sp: u32, ssp: u32) -> Wd2Node {
+    interrupted_beside(&mcu(57), sp, ssp)
+}
+
+/// ... beside the MCU's `code`.
+pub(crate) fn interrupted_beside(code: &[u32], sp: u32, ssp: u32) -> Wd2Node {
+    let mut a = Vec::new();
+    put(&mut a, 0x18, sp); // SP
+    put(&mut a, 0x4C, ssp); // SSP
+    put(&mut a, 0x00, 1 << 4); // IER0: vector 4
+    port16(&mut a, CTSI_DSPIMCR5, AUDIO);
+    port16(&mut a, UIFCRCR, 0x3C00);
+    ins(&mut a, "0100011E kkkk0010", &[(b'k', 10)], None); // BCLR INTM
+    let top = CODE + a.len() as u32;
+    work(&mut a, 21);
+    add_one(&mut a, 0x3000);
+    a.extend_from_slice(&far(top));
+    let handler = CODE + a.len() as u32;
+    add_one(&mut a, FRAMES);
+    port16(&mut a, CTSI_IIDR5, AUDIO);
+    ins(&mut a, "0100100E xxxxx101", &[], None); // RETI
+    let mut n = sounding(code, &a);
+    // the vector's record beside the reset's: its handler in bytes 1-3, NOPs behind
+    let f = n.fab_mut();
+    let record = &mut f.mem.stores.bytes_mut(f.dsp_ram)[RESET_IN_RAM as usize + 4 * 8..][..8];
+    record[..4].copy_from_slice(&far(handler));
+    record[4..].fill(0x20);
+    n
+}

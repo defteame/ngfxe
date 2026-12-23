@@ -10,6 +10,7 @@
 pub(crate) mod asm;
 pub(crate) mod board;
 pub(crate) mod mcu;
+pub(crate) mod two;
 
 use ngfxe_bts::speech::{FarForm, Plan};
 use ngfxe_bts::{Engine, Layout, Network};

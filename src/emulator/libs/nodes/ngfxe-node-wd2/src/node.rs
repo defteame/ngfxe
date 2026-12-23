@@ -44,6 +44,7 @@ use ngfxe_subsys_lead3::instance::{DspIoSection, DspMemSection};
 use crate::dsp::DspAgent;
 use crate::fabric::{Fab, TPS, ticks};
 
+mod dsp_batch;
 mod plain;
 pub(crate) mod stretch;
 pub(crate) mod wait;
@@ -903,6 +904,9 @@ impl StepNode for Wd2Node {
     }
 
     fn run_plain(&mut self, a: AgentId, until_step: u64, events: &[u16]) -> ngfxe_emu_core::Plain {
+        if a.0 != 0 {
+            return self.dsp_batch(until_step, events);
+        }
         self.plain_batch(a, until_step, events)
     }
 

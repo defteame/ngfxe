@@ -21,6 +21,10 @@ pub const MCU_STRETCH: &str = "mcu-stretch";
 /// holds it: it is no [`Levers`] field.
 pub const MCU_XLAT: &str = "mcu-xlat";
 
+/// Take the steps in which the MCU waits and the DSP runs many at a time, the DSP's run across their ends
+/// (`crate::node`'s `dsp_batch`).
+pub const DSP_BATCH: &str = "dsp-batch";
+
 /// The app enables these switches unless explicitly overridden. The node starts with them off.
 #[cfg(mcu_xlat)]
 pub const ALL: [&str; 6] = [QUIET_SOURCE, MCU_BATCH, DSP_SAMPLE, MCU_WAIT, MCU_STRETCH, MCU_XLAT];
@@ -35,6 +39,7 @@ pub(crate) struct Levers {
     pub(crate) dsp_sample: bool,
     pub(crate) mcu_wait: bool,
     pub(crate) mcu_stretch: bool,
+    pub(crate) dsp_batch: bool,
 }
 
 impl Levers {
@@ -45,6 +50,7 @@ impl Levers {
             DSP_SAMPLE => &mut self.dsp_sample,
             MCU_WAIT => &mut self.mcu_wait,
             MCU_STRETCH => &mut self.mcu_stretch,
+            DSP_BATCH => &mut self.dsp_batch,
             _ => return false,
         };
         *slot = on;
@@ -59,12 +65,24 @@ mod tests {
     #[test]
     fn independent_switches_start_off() {
         let mut v = Levers::default();
-        for (i, key) in ALL.into_iter().filter(|k| *k != MCU_XLAT).enumerate() {
+        for (i, key) in ALL
+            .into_iter()
+            .filter(|k| *k != MCU_XLAT)
+            .chain([DSP_BATCH])
+            .enumerate()
+        {
             assert_eq!(v, Levers::default());
             assert!(v.set(key, true));
             assert_eq!(
-                [v.quiet_source, v.mcu_batch, v.dsp_sample, v.mcu_wait, v.mcu_stretch],
-                [i == 0, i == 1, i == 2, i == 3, i == 4]
+                [
+                    v.quiet_source,
+                    v.mcu_batch,
+                    v.dsp_sample,
+                    v.mcu_wait,
+                    v.mcu_stretch,
+                    v.dsp_batch
+                ],
+                [i == 0, i == 1, i == 2, i == 3, i == 4, i == 5]
             );
             let before = v;
             assert!(!v.set("unknown", false));

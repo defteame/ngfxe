@@ -564,7 +564,7 @@ DSPs to the rule.
 
 | Lever | Where |
 |---|---|
-| the DSP-only batch: many DSP steps in one node call while the MCU sleeps | `src/dsp_batch.rs` of `ngfxe-node-upp` and of `ngfxe-node-tiku` |
+| the DSP-only batch: many DSP steps in one node call while the MCU sleeps | `src/dsp_batch.rs` of `ngfxe-node-upp` and of `ngfxe-node-tiku`; `ngfxe-node-wd2`'s `src/node/dsp_batch.rs`, off by default |
 | run-ahead: the core asks the bus at each step's edge whether to cross it | `Lead3::run_ahead`, `StepCrossing::cross_step` |
 | the wait-loop skip: a DSP loop that only reads, fast-forwarded | `ngfxe-cpu-c55x`'s `src/spin.rs` |
 | a repeated `NOP`, a loop on a steady port: passed as time | `ngfxe-cpu-c55x`'s `src/nopwait.rs`, `src/pollwait.rs` |

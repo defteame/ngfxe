@@ -26,6 +26,10 @@
 //! ([`MFI_RX_VECTOR`], [`MFI_TX_VECTOR`]); other requests reach none (known-limitations row
 //! `ngfxe-node-wd2::dsp-routes`). The DSP runs its reset handler, its copies and `main` with none, as the UPP's Lead3
 //! reaches its first d2m post with none \[C: the UPP's\].
+//!
+//! A run may go on past the end of the machine's step ([`DspAgent::run_to`]), while the MCU waits (`crate::node`'s
+//! `dsp_batch`): across the ends of steps in which it met no event (`docs/architecture/machine.md#run-ahead`), the
+//! node's count and clock with it.
 
 use alloc::format;
 
@@ -35,7 +39,7 @@ use ngfxe_emu_core::lle::{self, LlePart};
 use ngfxe_emu_core::{AgentInfo, GateReasons, IrqInputs, RunExit, Stream, Time};
 use ngfxe_emu_state::{Visit, Visitor};
 use ngfxe_subsys_lead3::agent::Inputs;
-use ngfxe_subsys_lead3::instance::PROGRAM_SPACE;
+use ngfxe_subsys_lead3::instance::{Ahead, PROGRAM_SPACE};
 use ngfxe_subsys_lead3::routes::{self, Route};
 use ngfxe_subsys_lead3::run::{ClockInputs, Lead3Agent, observe};
 
@@ -263,6 +267,13 @@ impl DspAgent {
     /// drains what its accesses queued. [`RunExit::Gated`] without an agent or with its gate closed. A core's stop stops
     /// the run in words (the DSP met what nothing models).
     pub fn run(&mut self, fab: &mut Fab, limit: Time) -> RunExit {
+        self.run_to(fab, limit, limit)
+    }
+
+    /// [`DspAgent::run`], past the end `limit` of the step in progress where `horizon` lies beyond it: the core crosses
+    /// the ends of pure steps up to the horizon, the node's count and clock with it (`crate::dsp_bus`), and what follows
+    /// a run belongs to the step it ended in. An event ends the run with its step.
+    pub(crate) fn run_to(&mut self, fab: &mut Fab, limit: Time, mut horizon: Time) -> RunExit {
         if self.held(fab) {
             return RunExit::Gated;
         }
@@ -276,6 +287,14 @@ impl DspAgent {
         // the MDI's bracket's first half: the DSP's cursors and the tap before the run (crate::mdi)
         let before = fab.mdi_before();
         fab.running = true;
+        let ahead = horizon > limit;
+        if ahead && let Some(d) = fab.dsp.as_deref_mut() {
+            d.ahead = Some(Ahead {
+                events: d.events,
+                cut: false,
+                spin: true,
+            });
+        }
         let exit = loop {
             if let Some(d) = fab.dsp.as_deref_mut()
                 && d.code_owed()
@@ -283,16 +302,34 @@ impl DspAgent {
                 let agent = &mut a.agent;
                 d.dsp_code.take(PROGRAM_SPACE, |r| agent.invalidate_code(r));
             }
-            let e = a.agent.run(fab, limit);
+            // the end of the step in progress; a step that met an event ends the run there
+            let edge = if ahead {
+                Time(ticks(fab.cx.now.saturating_add(1)))
+            } else {
+                limit
+            };
+            if let Some(d) = fab.dsp.as_deref_mut() {
+                let events = d.events;
+                if let Some(x) = d.ahead.as_mut()
+                    && x.events != events
+                {
+                    x.cut = true;
+                    horizon = edge;
+                }
+            }
+            let e = a.agent.run_ahead_with(fab, horizon, edge, None);
             if let Some(o) = a.observer.as_deref_mut() {
                 observe(o, &a.agent, fab, e);
             }
             match e {
-                RunExit::Yield if a.agent.local() < limit && fab.stop.is_none() => {}
+                RunExit::Yield if a.agent.local() < horizon && fab.stop.is_none() => {}
                 RunExit::Yield => break RunExit::Limit,
                 e => break e,
             }
         };
+        if let Some(d) = fab.dsp.as_deref_mut() {
+            d.ahead = None;
+        }
         fab.running = false;
         fab.mdi_after(before);
         match exit {

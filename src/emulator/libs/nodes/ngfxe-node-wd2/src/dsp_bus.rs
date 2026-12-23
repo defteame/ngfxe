@@ -23,7 +23,7 @@ use ngfxe_subsys_lead3::instance::IO;
 
 use crate::devs::Devs;
 use crate::dsp_views::{fetched, in_sdram};
-use crate::fabric::{Fab, ticks};
+use crate::fabric::{Fab, TPS, ticks};
 
 impl Fab {
     /// Whether program byte `b` lies in the DSP's flash window.
@@ -271,6 +271,25 @@ impl StepCrossing for Fab {
             return self.stop.is_some() || self.d.sysctl.mcu_stop || self.poll.recording();
         }
         self.stop.is_some() || lead3::yield_after_step(self)
+    }
+
+    /// The DSP's run ahead ([`crate::dsp::DspAgent::run_to`]): the steps to the one holding `local` pass where the one in
+    /// progress is pure ([`lead3::step_pure`]), the node's count and clock with them. The MCU's run crosses none.
+    fn cross_step(&mut self, local: u64) -> Option<u64> {
+        let to = local / TPS;
+        if to != self.cx.now {
+            if !lead3::step_pure(self) {
+                return None;
+            }
+            let k = to.checked_sub(self.cx.now)?;
+            self.cx.now = to;
+            self.cx.steps = self.cx.steps.wrapping_add(k);
+        }
+        Some(ticks(to.saturating_add(1)))
+    }
+
+    fn may_cross(&mut self) -> bool {
+        lead3::step_pure(self)
     }
 }
 
