@@ -15,11 +15,11 @@ use web_sys::{OffscreenCanvas, OffscreenCanvasRenderingContext2d};
 use super::host::{Display, noted, plain, with_phone};
 use super::live::{camera_frame, camera_source, live_camera, live_mic, take_audio_port, to_phone};
 use super::probe::probe_tick;
-use super::{Extras, Shared, blob_of, notice, post, post_on, post_req};
+use super::{Extras, Shared, blob_of, notice, owner, post, post_on, post_req};
 use super::{Port, library};
 use crate::display::{Drawing, Screen};
 use crate::driver::{Job, Next};
-use ngfxe_app_model::store::layout;
+use ngfxe_app_model::store::layout::{self, PhoneDir};
 use ngfxe_app_shell::cards;
 use ngfxe_app_shell::web::store::Store;
 use ngfxe_app_shell::web::{set_timeout, unref};
@@ -425,13 +425,42 @@ pub(super) fn kick_keeper(w: &Shared) {
     }
     let w2 = Rc::clone(w);
     wasm_bindgen_futures::spawn_local(async move {
+        // the folder the next file is for, held until the queue is through or goes on with another's: a tab that takes
+        // the phone over starts it once what is on its way is written, and what waits is dropped (`library::taken_over`)
+        let mut held: Option<(PhoneDir, Rc<owner::Owned>)> = None;
         loop {
+            let next = {
+                let wb = w2.borrow();
+                let next = wb.services.jobs.iter().next();
+                next.map(|j| j.path().or(wb.replay_path.as_deref()).and_then(PhoneDir::holding))
+            };
+            let Some(dir) = next else { break };
+            if dir.as_ref() != held.as_ref().map(|(d, _)| d) {
+                held = None;
+                if let Some(d) = dir {
+                    // never given up: a snapshot may wait
+                    let Some(own) = owner::hold(&w2, &d, f64::INFINITY).await else {
+                        continue;
+                    };
+                    held = Some((d, own));
+                    // the queue may have been dropped meanwhile
+                    continue;
+                }
+            }
             let (next, store) = {
                 let mut wb = w2.borrow_mut();
                 let next = wb.services.jobs.take();
                 (next, wb.store.clone())
             };
             let Some((job, n)) = next else { break };
+            // a phone taken over as it closed here: its files are the other tab's, but for the person's snapshot
+            let gone = held.as_ref().is_some_and(|(d, _)| owner::taken(&w2, d));
+            if gone && !matches!(job, Job::Snapshot { .. }) {
+                let mut wb = w2.borrow_mut();
+                wb.jobs_done += n;
+                wb.services.jobs.done();
+                continue;
+            }
             let Some(store) = store else {
                 let mut wb = w2.borrow_mut();
                 wb.jobs_done += n;

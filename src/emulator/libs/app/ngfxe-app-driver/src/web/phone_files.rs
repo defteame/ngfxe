@@ -316,22 +316,23 @@ async fn prebuilt(w: &Shared, store: &Store, dir: &PhoneDir, port: &MessagePort)
         wasm_bindgen_futures::spawn_local(async move {
             // the folder of a phone another tab runs is that tab's: the list is made again when next asked for
             let here = || w.borrow().phone.as_ref().is_some_and(|p| p.dir() == dir.path);
-            let own = if here() {
-                None
+            let (own, held) = if here() {
+                (None, owner::hold(&w, &dir, owner::WAIT_MS).await)
             } else {
                 let Some(own) = owner::claim_unasked(&w, &dir).await else {
                     return;
                 };
-                Some(own)
+                (Some(own), None)
             };
             // a folder deleted meanwhile is not made again, and one whose phone another tab took over meanwhile is left
             // (IndexedDB answers only once a state on its way is kept)
             let there = store
                 .exists(&format!("{}/{}", dir.path, ngfxe_app_model::folder::RECORD_FILE))
                 .await;
-            if there && (own.is_some() || here()) {
+            if there && (own.is_some() || (held.is_some() && here())) {
                 let _ = store.write(&path, text.as_bytes()).await;
             }
+            drop(held);
             if let Some(own) = own {
                 own.let_go().await;
             }

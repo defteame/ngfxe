@@ -81,6 +81,13 @@ impl PhoneDir {
         PhoneDir { path: phone_dir(slug) }
     }
 
+    /// The phone's folder a stored file lies in; none for one elsewhere (a cache's, the configuration's).
+    #[must_use]
+    pub fn holding(path: &str) -> Option<PhoneDir> {
+        let (slug, file) = path.strip_prefix(PHONES)?.strip_prefix('/')?.split_once('/')?;
+        (!slug.is_empty() && !file.is_empty()).then(|| PhoneDir::of(slug))
+    }
+
     /// Its name.
     #[must_use]
     pub fn slug(&self) -> &str {
@@ -367,6 +374,23 @@ mod tests {
         let dir = PhoneDir::of("my-phone-v-a4-08");
         assert_eq!(dir.lock(), "ngfxe-phone:phones/my-phone-v-a4-08");
         assert_eq!(dir.change_lock(), "ngfxe-change:phones/my-phone-v-a4-08");
+    }
+
+    #[test]
+    fn a_files_phone_is_the_folder_it_lies_in() {
+        let dir = |p: &str| PhoneDir::holding(p).map(|d| d.path);
+        assert_eq!(dir("phones/mine/session.log").as_deref(), Some("phones/mine"));
+        assert_eq!(dir("phones/mine/snapshots/a.snap").as_deref(), Some("phones/mine"));
+        for p in [
+            "phones/mine",
+            "phones/mine/",
+            "phones//a",
+            "phonesx/mine/a",
+            "config/gui.toml",
+            "",
+        ] {
+            assert_eq!(dir(p), None, "{p}");
+        }
     }
 
     #[test]

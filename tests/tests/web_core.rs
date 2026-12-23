@@ -1764,6 +1764,61 @@ fn options_kept_as_a_phone_stops_are_in_the_listing_after_it() {
     assert_eq!(r["ok"], true, "{test}: {r}");
 }
 
+/// What a tab still writes into a phone's folder as another tab takes the phone over (`opfs-take-over.ts`): each write a
+/// page makes by itself, and a start's, on its way to a slow storage at that moment. It ends before the other tab's start
+/// reads the folder, which says that it waits; so that tab runs the memory its folder holds, never one written over since.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn nothing_is_written_into_a_phone_another_tab_took_over() {
+    let test = "web_core::nothing_is_written_into_a_phone_another_tab_took_over";
+    let Some(die) = ngfxe_tests::die_or_skip(test, "rh20-0408") else {
+        return;
+    };
+    let Some(dist) = dist_or_skip(test, &["app/index.html", "ngfxe_web_core_bg.wasm"], "web build") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else { return };
+    let mut red = Vec::new();
+    for at in ["memory", "log", "list", "options", "start"] {
+        let out = Command::new(&node)
+            .arg(repo_root().join("src/emulator/libs/app/ngfxe-core/test/opfs-take-over.ts"))
+            .arg("--wasm")
+            .arg(&dist)
+            .arg("--image")
+            .arg(&die)
+            .args(["--at", at])
+            .output()
+            .expect("node runs");
+        let text = String::from_utf8_lossy(&out.stdout);
+        let line = text.lines().rev().find(|l| l.starts_with('{')).unwrap_or_else(|| {
+            panic!(
+                "{test} ({at}): no answer from opfs-take-over.ts: {text} {}",
+                String::from_utf8_lossy(&out.stderr)
+            )
+        });
+        let r: serde_json::Value = serde_json::from_str(line).unwrap_or_else(|e| panic!("{test}: {e}: {line}"));
+        say(&format!("{test} ({at}): {r}"));
+        let checks = [
+            "b_holds_the_folder",
+            "b_asks_nothing_before",
+            "a_wrote_it",
+            "nothing_of_a_after",
+            "b_runs_what_is_kept",
+            "a_told",
+            "b_told",
+        ];
+        for name in checks {
+            if r["checks"][name] != true {
+                red.push(format!("{at}: {name}"));
+            }
+        }
+        if r["ok"] != true && red.is_empty() {
+            red.push(format!("{at}: {r}"));
+        }
+    }
+    assert!(red.is_empty(), "{test}: {red:?}");
+}
+
 /// Options the storage refuses while a phone starts (`opfs-start-options.ts`): the move over the file refused, they are
 /// written in place and nothing is said; the temporary's write refused, the phone says once that its state could not be
 /// kept (no `options_not_kept`). The file stays whole, and the phone runs all the same.

@@ -41,12 +41,12 @@ function nodePc(wasmDir: string): LoadPc {
 
 /** A phone's files worker in this process, its module from `wasmDir` (`ngfxe_web_files.js`, `ngfxe_web_files_bg.wasm`),
  *  on one end of a channel as a browser's worker is on its own. */
-function nodeFiles(wasmDir: string): () => FilesWorker {
+function nodeFiles(wasmDir: string, tab: string): () => FilesWorker {
   return () => {
     const { port1, port2 } = new MessageChannel();
     const glue: FilesGlue = {
       default: async () => {
-        const m = (await import(pathToFileURL(join(wasmDir, "ngfxe_web_files.js")).href)) as FilesGlue & {
+        const m = (await import(glueUrl(wasmDir, "ngfxe_web_files.js", tab))) as FilesGlue & {
           initSync(module: { module: BufferSource }): unknown;
         };
         m.initSync({ module: await readFile(join(wasmDir, "ngfxe_web_files_bg.wasm")) });
@@ -76,18 +76,24 @@ function nodeFiles(wasmDir: string): () => FilesWorker {
   };
 }
 
+/** The module `file` of `wasmDir`, an instance of its own for each `tab`. */
+const glueUrl = (wasmDir: string, file: string, tab: string): string =>
+  pathToFileURL(join(wasmDir, file)).href + (tab === "" ? "" : `?tab=${tab}`);
+
 /** A core in this process from the module in `wasmDir` (`ngfxe_web_core.js` and `ngfxe_web_core_bg.wasm`, as
  *  `cargo xtask web` leaves them — with `options.dsp` `lle`, the LLE module's `ngfxe_web_core_lle.js` and
  *  `ngfxe_web_core_lle_bg.wasm`; with `options.family` `tiku`, the family's `ngfxe_web_machine_tiku.js` and
  *  `ngfxe_web_machine_tiku_bg.wasm`, its phones not run here): its client. `dispose()` closes the channel, so the
  *  process can end. `images` gives the pre-built images layer another `fetch` or place for partial files (tests).
  *  `build`: the build's identity the core is handed as the worker script hands it (the module's SHA-256), so it keeps
- *  the translators' stores; none without. */
+ *  the translators' stores; none without. `tab`: a name for each core where a test runs two as two tabs of one browser
+ *  (`./opfs.ts`'s `asTab`, `./locks.ts`), each with a module instance of its own. */
 export async function startNodeCore(
   wasmDir: string,
   options: Omit<CoreOptions, "endpoint"> = {},
   images: ImagesEnv = {},
   build?: string,
+  tab = "",
 ): Promise<NgfxeCore> {
   // the TIKU family's machine module holds the whole library in place of the others, as a page's core for the family does
   const name =
@@ -96,13 +102,13 @@ export async function startNodeCore(
       : options.dsp === "lle"
         ? "ngfxe_web_core_lle"
         : "ngfxe_web_core";
-  const glue = (await import(pathToFileURL(join(wasmDir, `${name}.js`)).href)) as Glue;
+  const glue = (await import(glueUrl(wasmDir, `${name}.js`, tab))) as Glue;
   glue.initSync({ module: await readFile(join(wasmDir, `${name}_bg.wasm`)) });
   if (build !== undefined) glue.set_build?.(build);
   const { port1, port2 } = new MessageChannel();
   // the worker's stack without the built-in sounds layer: the Node tests name no sounds folder
   startCoreStack(port2, glue, { pc: nodePc(wasmDir), sounds: null, images });
-  const core = new Client({ store: "memory", links: "", ...options }, port1, null, null, nodeFiles(wasmDir));
+  const core = new Client({ store: "memory", links: "", ...options }, port1, null, null, nodeFiles(wasmDir, tab));
   const dispose = core.dispose.bind(core);
   core.dispose = () => {
     dispose();

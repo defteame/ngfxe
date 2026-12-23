@@ -141,6 +141,8 @@ pub struct Core {
     owned: Option<owner::Owned>,
     /// The phones stopped here whose locks are not let go yet.
     letting_go: u32,
+    /// The phone folders this tab holds for its own writes (`owner::hold`), each with what holds it.
+    writing: Vec<(String, std::rc::Weak<owner::Owned>)>,
     /// The phone another tab took over from this one last, and when (`Date.now`): that tab is starting it.
     taken: Option<(PhoneDir, f64)>,
     keeping: bool,

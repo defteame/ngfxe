@@ -304,6 +304,21 @@ impl Job {
     pub fn appends(&self) -> bool {
         matches!(self, Job::Log { .. } | Job::Replay(_))
     }
+
+    /// Its file's path in storage; none for a replay record, which goes to the open log.
+    #[must_use]
+    pub fn path(&self) -> Option<&str> {
+        match self {
+            Job::Write { path, .. }
+            | Job::Cache { path, .. }
+            | Job::Add { path, .. }
+            | Job::Log { path, .. }
+            | Job::ReplayOpen { path, .. }
+            | Job::Remove { path }
+            | Job::Snapshot { path, .. } => Some(path),
+            Job::Replay(_) => None,
+        }
+    }
 }
 
 /// A `ngfxe_host::files::Store` that turns the session's writes into jobs (the rewind ring's captures through

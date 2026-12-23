@@ -22,7 +22,7 @@ use ngfxe_emu_session::snapshot;
 use ngfxe_hostlink::frontend::inputs as host_inputs;
 
 use super::config::{save_recent, use_keymap};
-use super::scan::{put_with, refresh, row, settle};
+use super::scan::{dir_of, put_with, refresh, row, settle};
 use super::{keeper_caught_up, now_unix, sleep_ms, store_of, zone};
 use crate::driver::{KeptSuite, Launch, Live, Phone};
 use crate::dsp;
@@ -408,6 +408,9 @@ async fn kept_suites(store: &Store, dir: &PhoneDir) -> Vec<KeptSuite> {
 /// What a power-on says of a phone another tab of this browser runs ([`owner::acquire`]).
 const HELD: &str = "This phone is open in another tab: take it over from Home, or close it there.";
 
+/// What a power-on says of a phone whose files another tab was still writing at the end of its wait.
+const WRITING: &str = "Another tab is still writing this phone's files: try again in a moment, or close that tab.";
+
 /// What a power-on says of a phone another tab took over while it was opening.
 const TAKEN: &str = "This phone was taken over in another tab.";
 
@@ -424,6 +427,9 @@ fn not_kept(why: &str) -> String {
          keep a moment: it comes as a download."
     )
 }
+
+/// What a power-on says of a row that is gone (deleted since the page listed it, in another tab too).
+const GONE: &str = "That flash image is no longer in this browser's storage";
 
 /// The page is told the phone did not open (its lock let go, where no phone holds it).
 fn refuse(w: &Shared, lines: Vec<String>) {
@@ -470,24 +476,31 @@ pub(in crate::web) async fn power_on(
             return;
         }
     };
-    let Some((img, dir)) = row(w, &store, key).await else {
-        refuse(
-            w,
-            vec!["That flash image is no longer in this browser's storage".to_owned()],
-        );
+    let Some(dir) = dir_of(w, &store, key).await else {
+        refuse(w, vec![GONE.to_owned()]);
         return;
     };
-    // one owner per phone across the origin's tabs (`crate::web::owner`): its lock before any of its files; another tab
-    // running it, or one ending, is waited for a moment, then reported
-    match owner::acquire(w, &dir).await {
-        Ok(Some(o)) => w.borrow_mut().owned = Some(o),
-        Ok(None) => {
+    // one owner per phone across the origin's tabs (`crate::web::owner`): its lock before any of its files, so before the
+    // look for its image too (`row`), which would wait, unsaid, for a file another tab still holds open; another tab
+    // running it, or one ending, is waited for a moment, then reported. Its folder is held until the phone runs or this
+    // gives up: what another tab had begun to write there is written, and a tab that takes the phone over meanwhile looks
+    // at it after the last of what is written here
+    let _files = match owner::acquire(w, &dir).await {
+        Ok(owner::Start::Ours(own, files)) => {
+            w.borrow_mut().owned = Some(own);
+            Some(files)
+        }
+        Ok(owner::Start::Runs) => {
             refuse(w, vec![HELD.to_owned()]);
             return;
         }
+        Ok(owner::Start::Writes) => {
+            refuse(w, vec![WRITING.to_owned()]);
+            return;
+        }
         // the engine's own failure: the phone runs unowned, as where the engine has no Web Locks
-        Err(_) => {}
-    }
+        Err(_) => None,
+    };
     // the folder's kept state as last committed: a journal's newest record written into its die (a write cut short by a
     // closed page or browser) before anything reads the die, so no die is started from part-way
     let journal = match settle(&store, &dir, owner::WAIT_MS).await {
@@ -502,6 +515,10 @@ pub(in crate::web) async fn power_on(
             );
             return;
         }
+    };
+    let Some((img, _)) = row(w, &store, key).await else {
+        refuse(w, vec![GONE.to_owned()]);
+        return;
     };
     // the card and the clock a full storage left in the journal: newer than the folder's
     let newer: Vec<(String, Vec<u8>)> = journal
@@ -739,6 +756,11 @@ pub(in crate::web) async fn power_on(
         let wav = store.read(&p).await.ok().flatten();
         inputs.mic = Some(host_inputs::pcm(&p, wav.as_deref()));
     }
+    // taken over by another tab already: nothing written, and that tab waits no longer
+    if stolen(w) {
+        given_up(w);
+        return;
+    }
     // the folder: its options, its record of the image, the launcher's memory. Options refused here are refused with the
     // phone's state: said once, by the phone (`Phone::look_kept`)
     w.borrow_mut().services.refusals = crate::refusals::Refusals::default();
@@ -820,6 +842,11 @@ pub(in crate::web) async fn power_on(
     };
     match opened {
         Ok(mut p) => {
+            // taken over by another tab: its memory, written whole where it is another than the folder's, is left as it is
+            if stolen(w) {
+                given_up(w);
+                return;
+            }
             // this computer's camera and microphone asked for on demand: the phone's use of them watched
             p.watch_uses(o.asks());
             // its kept die, whole from the phone's first moment, open for its changed blocks, and its journal; the
@@ -870,7 +897,7 @@ pub(in crate::web) async fn power_on(
                 let _ = write_record(&store, &dir, &r).await;
             }
             // taken over by another tab while it was opening: stopped before it runs, its files let go
-            if w.borrow().owned.as_ref().is_some_and(owner::Owned::stolen) {
+            if stolen(w) {
                 let kept = w.borrow_mut().services.keep.take();
                 if let Some(k) = kept {
                     k.die.close();
@@ -878,12 +905,7 @@ pub(in crate::web) async fn power_on(
                         f.close();
                     }
                 }
-                {
-                    let mut wb = w.borrow_mut();
-                    wb.opening = None;
-                    wb.pending.clear();
-                }
-                refuse(w, vec![TAKEN.to_owned()]);
+                given_up(w);
                 return;
             }
             let (pending, camera, mic) = {
@@ -918,7 +940,13 @@ pub(in crate::web) async fn power_on(
             // a card new to the replays kept once the machine runs, off the start's path
             if let Some(job) = card_job {
                 let store = store.clone();
+                let (w2, dir) = (Rc::clone(w), dir.clone());
                 wasm_bindgen_futures::spawn_local(async move {
+                    // not after another tab took the phone over: a start there sweeps the cards no replay names
+                    let files = owner::hold(&w2, &dir, owner::WAIT_MS).await;
+                    if files.is_none() || !runs(&w2, &dir) {
+                        return;
+                    }
                     if let Err(why) = job.run(&store).await {
                         web_sys::console::info_1(&format!("the replay's memory card not kept: {why}").into());
                     }
@@ -944,6 +972,26 @@ pub(in crate::web) async fn power_on(
             refuse(w, lines);
         }
     }
+}
+
+/// Whether another tab took the phone that is opening over.
+fn stolen(w: &Shared) -> bool {
+    w.borrow().owned.as_ref().is_some_and(owner::Owned::stolen)
+}
+
+/// A phone taken over by another tab as it was opening: given up, and said.
+fn given_up(w: &Shared) {
+    {
+        let mut wb = w.borrow_mut();
+        wb.opening = None;
+        wb.pending.clear();
+    }
+    refuse(w, vec![TAKEN.to_owned()]);
+}
+
+/// Whether the phone of `dir` runs here.
+fn runs(w: &Shared, dir: &PhoneDir) -> bool {
+    w.borrow().phone.as_ref().is_some_and(|p| p.dir() == dir.path)
 }
 
 /// The running phone's kept files (`dir`'s die, and in OPFS its journal), open for the die's changing blocks
@@ -1048,11 +1096,20 @@ async fn open_die(store: &Store, die: &str, len: usize) -> Result<SyncFile, Stri
 
 /// A phone whose keep did not open at start, its keep retried now and then while it runs: once it opens (the storage
 /// recovered), the state is kept from then on (its die written whole as the phone's memory is then; reported once, the
-/// bar's mark gone). Ends with the phone.
+/// bar's mark gone). Ends with the phone. The folder is held from the look whether the phone still runs here until its state
+/// is written whole (`owner::hold`): a tab that takes the phone over meanwhile starts it from that state, never from part
+/// of the one before.
 async fn keep_later_on(w: &Shared, dir: PhoneDir) {
     let Some(store) = store_of(w) else { return };
     loop {
         sleep_ms(KEEP_AGAIN_MS).await;
+        let files = owner::hold(w, &dir, owner::WAIT_MS).await;
+        if !runs(w, &dir) {
+            return;
+        }
+        if files.is_none() {
+            continue;
+        }
         // what the folder's journal may still hold goes first
         let Ok(held) = settle(&store, &dir, 0.0).await else {
             continue;
@@ -1175,7 +1232,10 @@ fn closed_as(w: &Shared, taken: bool) {
     let w2 = Rc::clone(w);
     wasm_bindgen_futures::spawn_local(async move {
         if let (Some(k), Some(dir), Some(store)) = (keep, dir, store_of(&w2)) {
-            let_go(&w2, k, &dir, &store, told).await;
+            let files = owner::hold(&w2, &dir, owner::WAIT_MS).await;
+            // taken over by another tab as it closed: its journal is the new owner's
+            let ours = files.is_some() && !owned.as_ref().is_some_and(owner::Owned::stolen);
+            let_go(&w2, k, &dir, &store, (told, ours)).await;
         }
         // the phone's lock let go, its files closed and whole first
         if let Some(o) = owned {
@@ -1197,11 +1257,11 @@ const ANSWER_LOOKS: u32 = 200;
 
 /// A closed phone's kept files let go: in IndexedDB once the browser has answered for its last state (a refusal said
 /// unless the person was `told` already), in OPFS once its card and its clock are in their own files. A die that took every
-/// record then holds the state, so the journal is released; one behind, or a storage with no room for those files, leaves
-/// it for the next opening.
-async fn let_go(w: &Shared, mut k: Kept, dir: &PhoneDir, store: &Store, told: bool) {
+/// record then holds the state, so the journal is released; one behind, a storage with no room for those files, or a
+/// folder that is another tab's now (not `ours`), leaves it for the next opening.
+async fn let_go(w: &Shared, mut k: Kept, dir: &PhoneDir, store: &Store, (told, ours): (bool, bool)) {
     if k.journal.is_some() {
-        if !k.state.behind() && put_with(store, dir, k.state.with()).await.is_ok() {
+        if ours && !k.state.behind() && put_with(store, dir, k.state.with()).await.is_ok() {
             for p in dir.journal() {
                 let _ = store.remove(&p).await;
             }

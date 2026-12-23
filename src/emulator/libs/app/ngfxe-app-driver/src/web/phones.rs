@@ -70,6 +70,9 @@ pub(super) async fn make(w: &Shared, image: &str, name: &str, options: PhoneOpti
     );
 }
 
+/// What a change of a phone's record says while another tab starts the phone.
+const OPENING: &str = "The phone was not changed: it is opening in another tab. Try again in a moment.";
+
 /// `edit_phone`: a phone's name and DSP.
 pub(super) async fn edit(w: &Shared, key: &str, name: Option<String>, dsp: Option<DspMode>) {
     let Some(store) = store_of(w) else { return };
@@ -81,6 +84,11 @@ pub(super) async fn edit(w: &Shared, key: &str, name: Option<String>, dsp: Optio
         notice(w, Notice::error(format!("{key} is not in this browser's storage")));
         return;
     }
+    // held from the look at its record to the end of the write: a start in another tab writes it too
+    let Some(files) = owner::hold(w, &dir, owner::CLAIM_MS).await else {
+        notice(w, Notice::error(OPENING.to_owned()));
+        return;
+    };
     let mut r = record_of(&store, &dir).await.unwrap_or_default();
     if let Some(n) = name {
         let (names, _) = names(&store).await;
@@ -97,6 +105,7 @@ pub(super) async fn edit(w: &Shared, key: &str, name: Option<String>, dsp: Optio
     if let Err(e) = write_record(&store, &dir, &r).await {
         notice(w, Notice::error(format!("The phone was not changed: {e}")));
     }
+    drop(files);
     Box::pin(refresh(w)).await;
 }
 

@@ -13,7 +13,7 @@ use ngfxe_app_proto::protocol::{Capability, Event, PROTOCOL, StoreChoice, envelo
 use super::scan::{phone_dir, refresh, row};
 use super::store_of;
 use crate::dsp;
-use crate::web::{Extras, Shared, answer_to, kick_keeper, notice, post, take_audio_port};
+use crate::web::{Extras, Shared, answer_to, kick_keeper, notice, owner, post, take_audio_port};
 use ngfxe_app_model::store::layout::{self, KEYMAP_FILE, LAUNCHER_FILE};
 use ngfxe_app_shell::web::phones::record_of;
 use ngfxe_app_shell::web::store::Store;
@@ -26,6 +26,9 @@ const HOST: &str = if dsp::AVAILABLE {
 } else {
     "the ngfxe web core, in its worker: the machine module (a stand-in does the DSP's work)"
 };
+
+/// Why the options of a phone another tab took over from this one are not kept.
+const NOT_OURS: &str = "This phone is open in another tab now. Change its options there.";
 
 /// A row's options kept (its Configure sheet's Save, *View › Look*): its folder's `options.toml`, and the last used. A
 /// write the storage refuses is reported in plain words and names the phone (`Notice::options_not_kept`), as the desktop's
@@ -40,7 +43,19 @@ pub(super) async fn remember(w: &Shared, key: &str, options: PhoneOptions) {
         Some(d) if record_of(&store, &d).await.is_some() => Some(d),
         _ => Box::pin(row(w, &store, key)).await.map(|(_, d)| d),
     };
-    if let Some(dir) = dir
+    // the folder held from the look whether the phone is still this tab's to the end of the write: a tab that takes it over
+    // meanwhile starts it with these options, and one that has it already keeps its own
+    let held = match &dir {
+        Some(dir) => owner::hold(w, dir, owner::CLAIM_MS).await,
+        None => None,
+    };
+    let lost = match &dir {
+        Some(dir) => held.is_none() || (owner::taken(w, dir) && owner::held_now(dir).await),
+        None => false,
+    };
+    if lost {
+        notice(w, Notice::options_not_kept(key, NOT_OURS));
+    } else if let Some(dir) = dir
         && let Err(e) = store.write(&dir.options_path(), options.to_toml().as_bytes()).await
     {
         let mut why = crate::web::host::plain(&dir.options_path(), &e);
@@ -50,6 +65,7 @@ pub(super) async fn remember(w: &Shared, key: &str, options: PhoneOptions) {
         }
         notice(w, Notice::options_not_kept(key, why));
     }
+    drop(held);
     w.borrow_mut().recent.defaults = options;
     save_recent(w).await;
 }

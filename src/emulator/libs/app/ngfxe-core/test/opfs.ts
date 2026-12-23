@@ -35,8 +35,11 @@
 // requests it names (a folder or a file looked up, a file's access handle or its `File`, a folder's listing, a
 // move), as a browser whose storage has stopped answering: how a test holds back a stage of the core's work; each
 // request held is in the tally. Given `slow`, a move or a file's access handle is answered only after the time it
-// names (a storage slow to answer). Given `unreadable`, a file it names is there and gives neither an access handle nor its
-// bytes, and with `"lookup"` is not even looked up (`NotReadableError`, `UnknownError`: a storage that fails for a moment).
+// names, or once the promise it gives settles (a storage slow to answer). Given `unreadable`, a file it names is there
+// and gives neither an access handle nor its bytes, and with `"lookup"` is not even looked up (`NotReadableError`,
+// `UnknownError`: a storage that fails for a moment).
+// Two cores on one stand-in are two tabs of one browser: what `getDirectory()` gives belongs to the tab named last
+// (`asTab`), every request says whose it is, and `changed` is told of each change and its tab.
 
 /** What the stand-in saw. */
 export interface OpfsTally {
@@ -61,6 +64,10 @@ export interface OpfsTally {
  *  file's access handle, a file's `File`, a folder's listing (each entry asked for), a file moved. */
 export type OpfsRequest = "folder" | "file" | "handle" | "read" | "list" | "move";
 
+/** A change of the stand-in's (`installOpfs`'s `changed`): bytes written through a handle, a file cut through one, a
+ *  file moved (its path where it went), a file or a folder removed, a writable closed. */
+export type OpfsChange = "write" | "truncate" | "move" | "remove" | "writable";
+
 /** What a browser whose storage is full says of a write ([C], Chrome). */
 const QUOTA = "The operation failed because it would cause the application to exceed its storage quota.";
 
@@ -68,19 +75,31 @@ const QUOTA = "The operation failed because it would cause the application to ex
  *  an access handle (none for a move). */
 let refuseWrite: (path: string, bytes?: Uint8Array) => boolean = () => false;
 
-/** The requests the stand-in never answers (`installOpfs`): by the path from the root and what is asked. */
-let holdRequest: (path: string, what: OpfsRequest) => boolean = () => false;
+/** The tab the next root folder handed out belongs to (`asTab`). */
+let nextTab = "";
 
-/** How long the stand-in waits before it answers a move or an access handle (`installOpfs`'s `slow`), by the path
- *  (a move's, where to), ms. */
-let slowRequest: (path: string, what: "move" | "handle") => number = () => 0;
+/** Told of every change of a file or a folder, once it is made (`installOpfs`'s `changed`). */
+let changed: (tab: string, what: OpfsChange, path: string) => void = () => undefined;
+
+/** The requests the stand-in never answers (`installOpfs`): by the path from the root and what is asked. */
+let holdRequest: (path: string, what: OpfsRequest, tab: string) => boolean = () => false;
+
+/** When a slow storage answers: after so many ms, or once this settles. */
+type Late = number | Promise<unknown>;
+
+/** Waits for a slow answer. */
+const lateness = (late: Late): Promise<unknown> =>
+  typeof late === "number" ? new Promise((ok) => setTimeout(ok, late)) : late;
+
+/** When the stand-in answers a move or an access handle (`installOpfs`'s `slow`), by the path (a move's, where to). */
+let slowRequest: (path: string, what: "move" | "handle", tab: string) => Late = () => 0;
 
 /** The files that do not read (`installOpfs`'s `unreadable`): by the path from the root, and whether it is the lookup. */
-let unread: (path: string, lookup: boolean) => boolean = () => false;
+let unread: (path: string, lookup: boolean, tab: string) => boolean = () => false;
 
 /** What a file that does not read answers, or its lookup. */
-function checkRead(path: string, lookup: boolean): void {
-  if (unread(path, lookup)) {
+function checkRead(path: string, lookup: boolean, tab: string): void {
+  if (unread(path, lookup, tab)) {
     throw lookup
       ? new DOMException("An unknown error occurred.", "UnknownError")
       : new DOMException("The requested file could not be read.", "NotReadableError");
@@ -88,8 +107,8 @@ function checkRead(path: string, lookup: boolean): void {
 }
 
 /** Whether `hold` names this request (then noted in the tally, and never answered). */
-function held(tally: OpfsTally, path: string, what: OpfsRequest): boolean {
-  if (!holdRequest(path, what)) {
+function held(tally: OpfsTally, path: string, what: OpfsRequest, tab: string): boolean {
+  if (!holdRequest(path, what, tab)) {
     return false;
   }
   tally.held.push(`${what} ${path}`);
@@ -150,11 +169,14 @@ export class FileSystemHandle {
   readonly kind: "file" | "directory";
   /** Its path from the root, for the tally. */
   readonly path: string;
+  /** The tab whose root it came from (`asTab`). */
+  readonly tab: string;
 
-  constructor(name: string, kind: "file" | "directory", path: string) {
+  constructor(name: string, kind: "file" | "directory", path: string, tab: string) {
     this.name = name;
     this.kind = kind;
     this.path = path;
+    this.tab = tab;
   }
 }
 
@@ -163,11 +185,13 @@ export class FileSystemSyncAccessHandle {
   #node: FileNode | null;
   #path: string;
   #tally: OpfsTally;
+  #tab: string;
 
-  constructor(node: FileNode, path: string, tally: OpfsTally) {
+  constructor(node: FileNode, path: string, tally: OpfsTally, tab: string) {
     this.#node = node;
     this.#path = path;
     this.#tally = tally;
+    this.#tab = tab;
   }
 
   #open(): FileNode {
@@ -208,6 +232,7 @@ export class FileSystemSyncAccessHandle {
     n.data.set(buffer, at);
     n.size = Math.max(n.size, end);
     n.modified = Date.now();
+    changed(this.#tab, "write", this.#path);
     return buffer.length;
   }
 
@@ -222,6 +247,7 @@ export class FileSystemSyncAccessHandle {
     }
     n.size = size;
     n.modified = Date.now();
+    changed(this.#tab, "truncate", this.#path);
   }
 
   flush(): void {
@@ -252,8 +278,8 @@ export class FileSystemFileHandle extends FileSystemHandle {
   #parent: DirNode;
   #name: string;
 
-  constructor(name: string, path: string, node: FileNode, tally: OpfsTally, parent: DirNode) {
-    super(name, "file", path);
+  constructor(name: string, path: string, node: FileNode, tally: OpfsTally, parent: DirNode, tab: string) {
+    super(name, "file", path, tab);
     this.#node = node;
     this.#tally = tally;
     this.#parent = parent;
@@ -262,11 +288,11 @@ export class FileSystemFileHandle extends FileSystemHandle {
 
   /** What it holds now, as a `File` (its time the last write's). */
   async getFile(): Promise<File> {
-    if (held(this.#tally, this.path, "read")) {
+    if (held(this.#tally, this.path, "read", this.tab)) {
       return never();
     }
     await turn();
-    checkRead(this.path, false);
+    checkRead(this.path, false, this.tab);
     if (this.#node.gone) {
       throw new DOMException("A requested file or directory could not be found.", "NotFoundError");
     }
@@ -290,12 +316,12 @@ export class FileSystemFileHandle extends FileSystemHandle {
         : dir.path === ""
           ? newName
           : `${dir.path}/${newName}`;
-    if (held(this.#tally, toPath, "move")) {
+    if (held(this.#tally, toPath, "move", this.tab)) {
       return never();
     }
-    const late = slowRequest(toPath, "move");
-    if (late > 0) {
-      await new Promise((ok) => setTimeout(ok, late));
+    const late = slowRequest(toPath, "move", this.tab);
+    if (late !== 0) {
+      await lateness(late);
     }
     if (refuseWrite(toPath)) {
       this.#tally.writesRefused.push(toPath);
@@ -323,6 +349,7 @@ export class FileSystemFileHandle extends FileSystemHandle {
     to.entries.set(newName, this.#node);
     this.#parent = to;
     this.#name = newName;
+    changed(this.tab, "move", toPath);
   }
 
   /** A writable: what it is given becomes the file at `close()`, counted (module head); `abort()` leaves the file as it
@@ -356,6 +383,7 @@ export class FileSystemFileHandle extends FileSystemHandle {
         n.data = data;
         n.size = data.length;
         n.modified = Date.now();
+        changed(this.tab, "writable", this.path);
       },
       abort: () => turn(),
     };
@@ -364,17 +392,17 @@ export class FileSystemFileHandle extends FileSystemHandle {
   /** The request holds its file, the node, not this handle: a caller that lets the handle go before the answer may
    *  see it collected, and the request then lost, as Chrome loses it (module head). */
   createSyncAccessHandle(): Promise<FileSystemSyncAccessHandle> {
-    if (held(this.#tally, this.path, "handle")) {
+    if (held(this.#tally, this.path, "handle", this.tab)) {
       return never();
     }
     const request = { lost: false };
     lost.register(this, request, request);
-    const late = slowRequest(this.path, "handle");
-    const asked = late > 0 ? new Promise((ok) => setTimeout(ok, late)) : Promise.resolve();
+    const late = slowRequest(this.path, "handle", this.tab);
+    const asked = late === 0 ? Promise.resolve() : lateness(late);
     return asked
       .then(() => {
-        checkRead(this.path, false);
-        return accessHandle(this.#node, this.#tally, this.path, request);
+        checkRead(this.path, false, this.tab);
+        return accessHandle(this.#node, this.#tally, this.path, request, this.tab);
       })
       .finally(() => lost.unregister(request));
   }
@@ -387,6 +415,7 @@ async function accessHandle(
   tally: OpfsTally,
   path: string,
   request: { lost: boolean },
+  tab: string,
 ): Promise<FileSystemSyncAccessHandle> {
   // asked anew each time: the file handle may be collected while a turn waits
   const lost = () => request.lost;
@@ -403,7 +432,7 @@ async function accessHandle(
     error = new DOMException(LOCKED, "NoModificationAllowedError");
     tally.refused.push({ path, error: `${error.name}: ${error.message}` });
   } else {
-    granted = new FileSystemSyncAccessHandle(n, path, tally);
+    granted = new FileSystemSyncAccessHandle(n, path, tally, tab);
     n.handle = granted;
     tally.opened++;
   }
@@ -425,8 +454,8 @@ export class FileSystemDirectoryHandle extends FileSystemHandle {
   #node: DirNode;
   #tally: OpfsTally;
 
-  constructor(name: string, path: string, node: DirNode, tally: OpfsTally) {
-    super(name, "directory", path);
+  constructor(name: string, path: string, node: DirNode, tally: OpfsTally, tab: string) {
+    super(name, "directory", path, tab);
     this.#node = node;
     this.#tally = tally;
     dirNodes.set(this, node);
@@ -443,7 +472,7 @@ export class FileSystemDirectoryHandle extends FileSystemHandle {
   }
 
   async getDirectoryHandle(name: string, options: { create?: boolean } = {}): Promise<FileSystemDirectoryHandle> {
-    if (held(this.#tally, this.#child(name), "folder")) {
+    if (held(this.#tally, this.#child(name), "folder", this.tab)) {
       return never();
     }
     await turn();
@@ -459,15 +488,15 @@ export class FileSystemDirectoryHandle extends FileSystemHandle {
     if (!(n instanceof DirNode)) {
       throw new DOMException("The path supplied exists, but was not an entry of requested type.", "TypeMismatchError");
     }
-    return new FileSystemDirectoryHandle(name, this.#child(name), n, this.#tally);
+    return new FileSystemDirectoryHandle(name, this.#child(name), n, this.#tally, this.tab);
   }
 
   async getFileHandle(name: string, options: { create?: boolean } = {}): Promise<FileSystemFileHandle> {
-    if (held(this.#tally, this.#child(name), "file")) {
+    if (held(this.#tally, this.#child(name), "file", this.tab)) {
       return never();
     }
     await turn();
-    checkRead(this.#child(name), true);
+    checkRead(this.#child(name), true, this.tab);
     this.#check();
     let n = this.#node.entries.get(name);
     if (!n) {
@@ -480,7 +509,7 @@ export class FileSystemDirectoryHandle extends FileSystemHandle {
     if (!(n instanceof FileNode)) {
       throw new DOMException("The path supplied exists, but was not an entry of requested type.", "TypeMismatchError");
     }
-    return new FileSystemFileHandle(name, this.#child(name), n, this.#tally, this.#node);
+    return new FileSystemFileHandle(name, this.#child(name), n, this.#tally, this.#node, this.tab);
   }
 
   async removeEntry(name: string, options: { recursive?: boolean } = {}): Promise<void> {
@@ -505,6 +534,7 @@ export class FileSystemDirectoryHandle extends FileSystemHandle {
     // what is removed: its size off the kept usage (module head)
     this.#tally.saved -= sizeOf(n);
     detach(n);
+    changed(this.tab, "remove", this.#child(name));
   }
 
   /** The entries' handles, in name order (an async iterator, as the standard's). */
@@ -513,7 +543,7 @@ export class FileSystemDirectoryHandle extends FileSystemHandle {
     let i = 0;
     return {
       next: async (): Promise<IteratorResult<FileSystemHandle>> => {
-        if (held(this.#tally, this.path, "list")) {
+        if (held(this.#tally, this.path, "list", this.tab)) {
           return never();
         }
         await turn();
@@ -522,12 +552,15 @@ export class FileSystemDirectoryHandle extends FileSystemHandle {
           if (name === undefined) continue;
           const n = this.#node.entries.get(name);
           if (n instanceof DirNode) {
-            return { done: false, value: new FileSystemDirectoryHandle(name, this.#child(name), n, this.#tally) };
+            return {
+              done: false,
+              value: new FileSystemDirectoryHandle(name, this.#child(name), n, this.#tally, this.tab),
+            };
           }
           if (n instanceof FileNode) {
             return {
               done: false,
-              value: new FileSystemFileHandle(name, this.#child(name), n, this.#tally, this.#node),
+              value: new FileSystemFileHandle(name, this.#child(name), n, this.#tally, this.#node, this.tab),
             };
           }
         }
@@ -557,6 +590,11 @@ export function opfsFiles(): Map<string, Uint8Array> {
   return out;
 }
 
+/** The tab whose storage the root folders handed out from now on are: a core asks for its own once, as it starts. */
+export function asTab(tab: string): void {
+  nextTab = tab;
+}
+
 /** Installs the stand-in as the global scope's origin-private file system (module head), holding `files` (by their
  *  paths from the root: what `opfsFiles` gave in another process — a browser's storage after a page went away),
  *  refusing the writes `refuse` names (asked at each write — a move with the path alone, a write through an access
@@ -569,14 +607,17 @@ export function installOpfs(
     hold = () => false,
     slow = () => 0,
     unreadable = () => false,
+    changed: told = () => undefined,
     aged = false,
   }: {
-    unreadable?: (path: string, lookup: boolean) => boolean;
+    unreadable?: (path: string, lookup: boolean, tab: string) => boolean;
     refuse?: (path: string, bytes?: Uint8Array) => boolean;
-    hold?: (path: string, what: OpfsRequest) => boolean;
-    /** How long a move to the path given, or an access handle of the file there, waits for its answer, ms (a storage
-     *  slow to answer). */
-    slow?: (path: string, what: "move" | "handle") => number;
+    hold?: (path: string, what: OpfsRequest, tab: string) => boolean;
+    /** Told of every change, once it is made, and the tab that made it. */
+    changed?: (tab: string, what: OpfsChange, path: string) => void;
+    /** How long a move to the path given, or an access handle of the file there, waits for its answer, ms, or what it
+     *  waits for (a storage slow to answer). */
+    slow?: (path: string, what: "move" | "handle", tab: string) => Late;
     /** The files given last written an hour ago (a browser's storage from a session before). */
     aged?: boolean;
   } = {},
@@ -585,6 +626,7 @@ export function installOpfs(
   holdRequest = hold;
   slowRequest = slow;
   unread = unreadable;
+  changed = told;
   const tally: OpfsTally = {
     opened: 0,
     refused: [],
@@ -615,7 +657,6 @@ export function installOpfs(
     d.entries.set(name, f);
   }
   installed = top;
-  const root = new FileSystemDirectoryHandle("", "", top, tally);
   const g = globalThis as Record<string, unknown>;
   g.FileSystemHandle = FileSystemHandle;
   g.FileSystemFileHandle = FileSystemFileHandle;
@@ -623,8 +664,9 @@ export function installOpfs(
   g.FileSystemSyncAccessHandle = FileSystemSyncAccessHandle;
   const storage = {
     async getDirectory(): Promise<FileSystemDirectoryHandle> {
+      const tab = nextTab;
       await turn();
-      return root;
+      return new FileSystemDirectoryHandle("", "", top, tally, tab);
     },
     /** The count as Chrome reads it back after a restart (module head). */
     async estimate(): Promise<{ usage: number; quota: number; usageDetails: { fileSystem: number } }> {

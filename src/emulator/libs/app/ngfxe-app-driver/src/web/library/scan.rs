@@ -510,6 +510,15 @@ pub(in crate::web) async fn image_key(w: &Shared, store: &Store, dir: &PhoneDir)
     f.image(&s.facts).map(|i| (i.key.clone(), i.img.from_cache))
 }
 
+/// The folder of a row: a phone's by its key alone, before anything in it is opened, whether it is still there or not
+/// ([`row`] says); an image's by what the image holds.
+pub(super) async fn dir_of(w: &Shared, store: &Store, key: &str) -> Option<PhoneDir> {
+    match phone_dir(key) {
+        Some(d) => Some(d),
+        None => Box::pin(row(w, store, key)).await.map(|(_, d)| d),
+    }
+}
+
 /// The image and folder of a row.
 pub(super) async fn row(w: &Shared, store: &Store, key: &str) -> Option<(PhoneImage, PhoneDir)> {
     if let RowKey::Phone(slug) = RowKey::parse(key) {

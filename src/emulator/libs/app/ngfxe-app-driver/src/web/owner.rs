@@ -4,8 +4,9 @@
 //! taken before any of the phone's files is opened and held for the phone's life. Two pages running the same phone (a
 //! second tab, a restored tab beside a new one) would each write its folder; with the lock only one does.
 //!
-//! - Asked at start ([`acquire`]): granted at once, or retried every half second for at most [`WAIT_MS`] (a tab the
-//!   browser killed releases its locks a moment after its worker ends); then refused.
+//! - Asked at start ([`acquire`]): granted at once, or retried every [`AGAIN_MS`] for at most [`WAIT_MS`] (a tab the
+//!   browser killed releases its locks a moment after its worker ends, this tab a phone it stopped once its files are
+//!   closed); then refused.
 //! - Taken over: another tab's page steals the lock (its Take over: `steal`), and this one's request ends in an
 //!   `AbortError`: its phone stops at once, writing nothing more into the folder, and its page is told
 //!   ([`super::library::taken_over`]).
@@ -15,13 +16,20 @@
 //!   own lock always means that the phone runs, as the pages read it. Deleting a phone, resetting it and *Clear all data*
 //!   are such changes, refused before anything goes. A change nobody asked for (a write cut short
 //!   finished as the phones are listed) leaves a phone just taken over from this tab alone too ([`claim_unasked`]).
+//! - What a tab writes into a phone's folder by itself while the phone runs, starts or closes there (the keeper's files,
+//!   a start's, a state kept later on, the options, the list of the files that came with it) is written with the change's
+//!   lock held too, from the look whether the phone is still this tab's to the end of the write ([`hold`]); a start holds
+//!   it from its first look at the folder until the phone runs ([`acquire`]). So a write already on its way when another
+//!   tab takes the phone over ends before that tab's start reads the folder, and none begins after. Within a tab the
+//!   lock is shared: its own writes keep their own order.
 //!
 //! An engine without Web Locks runs the phone unowned.
 
 use std::cell::{Cell, RefCell};
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 
 use js_sys::{Function, Object, Promise, Reflect};
+use ngfxe_app_model::command::Notice;
 use ngfxe_app_model::store::layout::PhoneDir;
 use wasm_bindgen::{JsCast as _, JsValue};
 use wasm_bindgen_futures::JsFuture;
@@ -32,10 +40,16 @@ use super::Shared;
 pub(super) const WAIT_MS: f64 = 30_000.0;
 
 /// How long after a refusal a power-on asks again, milliseconds.
-const AGAIN_MS: i32 = 500;
+const AGAIN_MS: i32 = 50;
 
 /// How long a change to a phone's folder waits for a tab that runs the phone, milliseconds (one that ended, its lock going).
 pub(super) const CLAIM_MS: f64 = 2_000.0;
+
+/// How long a power-on waits for another tab's writes into the folder before it says so, milliseconds.
+const SAY_MS: f64 = 3_000.0;
+
+/// What a power-on says once it has waited [`SAY_MS`] for another tab's writes into the phone's folder.
+const STILL_WRITING: &str = "Another tab is still writing this phone's files. It starts here once they are written.";
 
 /// Why a phone another tab has open is neither deleted nor reset, said after its name (`Kitchen was not deleted: …`).
 pub(super) const OPEN_ELSEWHERE: &str = "it is open in another tab. Close it there, then try again.";
@@ -43,8 +57,14 @@ pub(super) const OPEN_ELSEWHERE: &str = "it is open in another tab. Close it the
 /// How long after a refusal [`claim`] asks again, milliseconds.
 const CLAIM_AGAIN_MS: i32 = 50;
 
+/// How long after a refusal [`hold`] asks again, milliseconds: what refused it is most often this tab's own request, on
+/// its way.
+const HOLD_AGAIN_MS: i32 = 10;
+
 /// A phone's lock held ([`acquire`], [`claim`]): let go by [`Owned::release`] or [`Owned::let_go`], or with it.
 pub(super) struct Owned {
+    /// The lock's name.
+    name: String,
     /// What resolves the promise the lock is held by; none where the engine has no Web Locks.
     release: RefCell<Option<Function>>,
     /// The request, which ends once the lock is let go; none where the engine has no Web Locks.
@@ -55,8 +75,9 @@ pub(super) struct Owned {
 
 impl Owned {
     /// Where the engine has no Web Locks: nothing to let go.
-    fn unlocked() -> Owned {
+    fn unlocked(name: &str) -> Owned {
         Owned {
+            name: name.to_owned(),
             release: RefCell::new(None),
             request: None,
             stolen: Rc::default(),
@@ -100,9 +121,18 @@ fn locks() -> Option<JsValue> {
         .filter(|l| !l.is_undefined() && !l.is_null())
 }
 
-/// Until this tab holds no phone it stopped (`letting_go`): its files on their way to its folder, then its lock.
-async fn own_gone(w: &Shared) {
-    while w.borrow().letting_go > 0 {
+/// Until this tab holds no phone it stopped (`letting_go`), and writes nothing more into the folder of `dir` ([`hold`]), whose
+/// phone neither runs nor starts here: its files on their way to its folder, then its lock. Never asked by one who holds
+/// the folder; its writes are waited for [`WAIT_MS`] at most.
+async fn own_gone(w: &Shared, dir: &PhoneDir) {
+    let start = js_sys::Date::now();
+    let writes = || {
+        let wb = w.borrow();
+        let ours = wb.owned.as_ref().is_some_and(|o| o.name == dir.lock());
+        let held = |(p, h): &(String, Weak<Owned>)| *p == dir.path && h.strong_count() > 0;
+        !ours && wb.writing.iter().any(held)
+    };
+    while w.borrow().letting_go > 0 || (writes() && js_sys::Date::now() - start < WAIT_MS) {
         super::library::sleep_ms(CLAIM_AGAIN_MS).await;
     }
 }
@@ -110,7 +140,12 @@ async fn own_gone(w: &Shared) {
 /// Whether another context of this browser holds the phone of `dir`, which does not run here; `false` where the engine
 /// cannot say.
 pub(super) async fn held(w: &Shared, dir: &PhoneDir) -> bool {
-    own_gone(w).await;
+    own_gone(w, dir).await;
+    held_now(dir).await
+}
+
+/// Whether any context of this browser, this one too, holds the phone of `dir` now; `false` where the engine cannot say.
+pub(super) async fn held_now(dir: &PhoneDir) -> bool {
     let Some(locks) = locks() else { return false };
     let Some(query) = Reflect::get(&locks, &JsValue::from_str("query"))
         .ok()
@@ -185,6 +220,7 @@ async fn try_once(
         .await
         .map_err(|e| ngfxe_app_shell::web::store::js_err(&e))?;
     Ok(got.as_bool().unwrap_or(false).then(|| Owned {
+        name: name.to_owned(),
         release: RefCell::new(held.borrow_mut().take()),
         request: Some(req),
         stolen: Rc::clone(flag),
@@ -203,7 +239,7 @@ async fn within(
     flag: &Rc<Cell<bool>>,
 ) -> Result<Option<Owned>, String> {
     let Some(locks) = locks() else {
-        return Ok(Some(Owned::unlocked()));
+        return Ok(Some(Owned::unlocked(name)));
     };
     let start = js_sys::Date::now();
     loop {
@@ -217,13 +253,24 @@ async fn within(
     }
 }
 
-/// The phone of `dir` owned: `Some` once its lock is held (or the engine has none), `None` when another context
-/// still holds it after [`WAIT_MS`]. A change to its folder under way ([`claim`]) ends first: none begins once the lock
-/// is held. A later steal ends the phone ([`super::library::taken_over`]).
+/// What a power-on got ([`acquire`]).
+pub(super) enum Start {
+    /// The phone's lock, held for its life, and its folder's, held until it runs.
+    Ours(Owned, Rc<Owned>),
+    /// Another context runs the phone.
+    Runs,
+    /// Another context still writes into its folder.
+    Writes,
+}
+
+/// The phone of `dir` owned: once its lock is held, or the engine has none; not when another context still holds it after
+/// [`WAIT_MS`]. A change to its folder under way ([`claim`]), or a write another tab had begun ([`hold`]), ends first,
+/// waited for as long and said after [`SAY_MS`]: none begins once the folder's lock is held. A later steal ends the phone
+/// ([`super::library::taken_over`]).
 ///
 /// # Errors
 /// The engine's, when asking.
-pub(super) async fn acquire(w: &Shared, dir: &PhoneDir) -> Result<Option<Owned>, String> {
+pub(super) async fn acquire(w: &Shared, dir: &PhoneDir) -> Result<Start, String> {
     let w2 = Rc::clone(w);
     let flag: Rc<Cell<bool>> = Rc::default();
     let flag2 = Rc::clone(&flag);
@@ -234,10 +281,61 @@ pub(super) async fn acquire(w: &Shared, dir: &PhoneDir) -> Result<Option<Owned>,
         super::library::taken_over(&w2);
     });
     let Some(own) = within(&dir.lock(), (WAIT_MS, AGAIN_MS), &stolen, &flag).await? else {
-        return Ok(None);
+        return Ok(Start::Runs);
     };
-    let unchanged = change(dir, WAIT_MS).await?;
-    Ok(unchanged.map(|_| own))
+    let mut files = hold(w, dir, SAY_MS).await;
+    if files.is_none() {
+        super::notice(w, Notice::info(STILL_WRITING));
+        files = hold(w, dir, WAIT_MS - SAY_MS).await;
+    }
+    let Some(files) = files else {
+        return Ok(Start::Writes);
+    };
+    // this tab's own again
+    if !own.stolen() && taken(w, dir) {
+        w.borrow_mut().taken = None;
+    }
+    Ok(Start::Ours(own, files))
+}
+
+/// The folder of `dir` held for a write of this tab's own, until the last of this tab's holders lets go: `None` when
+/// another context holds it after `wait` ms (a phone starting there, or changed). What it is held for looks first
+/// whether the phone is still this tab's, then writes. An engine that has no Web Locks, or fails when asked, refuses
+/// nothing.
+pub(super) async fn hold(w: &Shared, dir: &PhoneDir, wait: f64) -> Option<Rc<Owned>> {
+    let start = js_sys::Date::now();
+    loop {
+        let shared = w
+            .borrow()
+            .writing
+            .iter()
+            .find(|(p, _)| *p == dir.path)
+            .and_then(|(_, h)| h.upgrade());
+        if shared.is_some() {
+            return shared;
+        }
+        match change(dir, 0.0).await {
+            Ok(Some(own)) => {
+                let own = Rc::new(own);
+                let mut wb = w.borrow_mut();
+                wb.writing.retain(|(_, h)| h.strong_count() > 0);
+                wb.writing.push((dir.path.clone(), Rc::downgrade(&own)));
+                return Some(own);
+            }
+            Ok(None) => {}
+            Err(_) => return Some(Rc::new(Owned::unlocked(&dir.change_lock()))),
+        }
+        if js_sys::Date::now() - start >= wait {
+            return None;
+        }
+        super::library::sleep_ms(HOLD_AGAIN_MS).await;
+    }
+}
+
+/// Whether another tab took the phone of `dir` over from this one less than [`WAIT_MS`] ago: it is starting it, or runs
+/// it.
+pub(super) fn taken(w: &Shared, dir: &PhoneDir) -> bool {
+    matches!(&w.borrow().taken, Some((d, at)) if d == dir && js_sys::Date::now() - at < WAIT_MS)
 }
 
 /// The lock of a change to the folder of `dir`, asked for for up to `wait` ms ([`within`]).
@@ -253,10 +351,14 @@ async fn change(dir: &PhoneDir, wait: f64) -> Result<Option<Owned>, String> {
 /// phone, or changes the folder, after `wait` ms. An engine that has no Web Locks, or fails when asked, refuses nothing,
 /// as at a power-on. Let go by [`Owned::let_go`] once the change is done.
 pub(super) async fn claim(w: &Shared, dir: &PhoneDir, wait: f64) -> Option<Owned> {
+    // what this tab still writes there is no other tab's: not counted
+    own_gone(w, dir).await;
     let start = js_sys::Date::now();
     loop {
         let left = wait - (js_sys::Date::now() - start);
-        let own = change(dir, left).await.unwrap_or_else(|_| Some(Owned::unlocked()))?;
+        let own = change(dir, left)
+            .await
+            .unwrap_or_else(|_| Some(Owned::unlocked(&dir.change_lock())))?;
         // asked with the change's lock held: a power-on takes the phone's first, then waits for this one
         if !held(w, dir).await {
             return Some(own);
@@ -272,8 +374,7 @@ pub(super) async fn claim(w: &Shared, dir: &PhoneDir, wait: f64) -> Option<Owned
 /// [`claim`] without a wait, for a change nobody asked for: `None` too for a phone another tab took over from this one
 /// less than [`WAIT_MS`] ago. Its lock is free between the steal and that tab's own request.
 pub(super) async fn claim_unasked(w: &Shared, dir: &PhoneDir) -> Option<Owned> {
-    let taken = matches!(&w.borrow().taken, Some((d, at)) if d == dir && js_sys::Date::now() - at < WAIT_MS);
-    if taken {
+    if taken(w, dir) {
         return None;
     }
     claim(w, dir, 0.0).await
