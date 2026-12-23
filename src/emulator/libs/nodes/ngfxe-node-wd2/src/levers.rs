@@ -38,7 +38,7 @@ pub const DSP_XLAT: &str = "dsp-xlat";
 
 /// The app enables these switches unless explicitly overridden. The node starts with them off.
 #[cfg(mcu_xlat)]
-pub const ALL: [&str; 8] = [
+pub const ALL: [&str; 9] = [
     QUIET_SOURCE,
     MCU_BATCH,
     DSP_SAMPLE,
@@ -47,10 +47,19 @@ pub const ALL: [&str; 8] = [
     MCU_XLAT,
     DSP_BATCH,
     DSP_XLAT,
+    QUIET_PORTS,
 ];
 /// The same in a build without the translators.
 #[cfg(not(mcu_xlat))]
-pub const ALL: [&str; 6] = [QUIET_SOURCE, MCU_BATCH, DSP_SAMPLE, MCU_WAIT, MCU_STRETCH, DSP_BATCH];
+pub const ALL: [&str; 7] = [
+    QUIET_SOURCE,
+    MCU_BATCH,
+    DSP_SAMPLE,
+    MCU_WAIT,
+    MCU_STRETCH,
+    DSP_BATCH,
+    QUIET_PORTS,
+];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Levers {
@@ -104,7 +113,7 @@ mod tests {
         let mut v = Levers::default();
         for (i, key) in ALL
             .into_iter()
-            .filter(|k| ![MCU_XLAT, DSP_XLAT].contains(k))
+            .filter(|k| ![MCU_XLAT, DSP_XLAT, QUIET_PORTS].contains(k))
             .enumerate()
         {
             assert_eq!(v, Levers::default());

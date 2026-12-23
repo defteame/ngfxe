@@ -511,13 +511,19 @@ pub(crate) fn state(n: &mut Wd2Node) -> Vec<(String, Vec<u8>)> {
 }
 
 /// The node of `make` step by step, against others with the app's switches and those of `more` each, every section the same
-/// at each of `points`; the others at the last. The DSP is interpreted: its blocks have tests of their own
-/// (`dsp_xlat.rs`).
+/// at each of `points`; the others at the last. A switch of the app's of which `more` names a row is left to that row, and
+/// the DSP is interpreted: its blocks have tests of their own (`dsp_xlat.rs`).
 pub(crate) fn same<const N: usize>(make: &dyn Fn() -> Wd2Node, more: [&[&str]; N], points: &[u64]) -> [Wd2Node; N] {
     let mut slow = make();
     let mut fast = more.map(|more| {
         let mut n = make();
-        for name in levers::ALL.iter().filter(|s| **s != levers::DSP_XLAT).chain(more) {
+        let left_out = |all: &str| {
+            all == levers::DSP_XLAT
+                || more
+                    .iter()
+                    .any(|m| m.strip_prefix(all).is_some_and(|row| row.starts_with('.')))
+        };
+        for name in levers::ALL.iter().filter(|all| !left_out(all)).chain(more) {
             assert!(n.set_speed(name, true), "{name}");
         }
         n

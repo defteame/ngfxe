@@ -350,6 +350,7 @@ fn the_app_selects_its_speed_switches_on_the_phone_and_respects_overrides() {
         "mcu-xlat",
         "dsp-batch",
         "dsp-xlat",
+        "quiet-ports",
     ]
     .into_iter()
     .map(|s| (String::from(s), true))
