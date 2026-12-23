@@ -554,7 +554,7 @@ The 7610 is still being brought up. The apps offer it marked *Early* only where 
 | Lights | untested | |
 | Vibra | untested | |
 | Tones and ringtones | untested | |
-| Calls with voice | untested | a call to the echo test connects, then loses its uplink after a random time ([the 7610's limits](known-limitations.md#the-nokia-7610)) |
+| Calls with voice | works | in and out on the built-in network; a call held for a minute, the far end heard throughout |
 | Text messages | untested | received and sent on the built-in network, outside the gate |
 | Multimedia messages | untested | |
 | The browser and GPRS | untested | pages from the web load on the built-in network, outside the gate |

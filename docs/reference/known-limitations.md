@@ -79,12 +79,11 @@ A developer build of the command line (`--features wd2`) runs:
 - a memory card's file beside its image (`final.mmc`), which the phone reads: its memory details show what the card
   holds;
 - a charger and a headset plugged in while it runs, and its SIM card taken out;
-- the built-in network: the phone registers, shows the network's name and full bars, a call to the echo test
-  connects, and text messages and pages from the web go through.
+- the built-in network: the phone registers, shows the network's name and full bars, calls in and out hold with the
+  far end heard, and text messages and pages from the web go through.
 
 What is missing:
 
-- A call loses its uplink after a random time, so the network stops hearing the phone.
 - The camera's settings (exposure, white balance and the others) change nothing in the picture.
 - A voice recording can come out shorter than the time recorded.
 - It has no Bluetooth or USB.

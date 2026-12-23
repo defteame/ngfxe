@@ -23,8 +23,8 @@ The family is being brought up. Its code:
   desktop app has it when built with `--features wd2`.
 
 The node runs the 7610's own firmware to S60's idle screen and its main menu, with a SIM card in the phone and the DSP
-on its own code. On the built-in network the phone registers and a call connects; the call's uplink is lost after a
-random time ([the node's README](../../../src/emulator/libs/nodes/ngfxe-node-wd2/README.md)).
+on its own code. On the built-in network the phone registers, and a call connects and holds
+([the node's README](../../../src/emulator/libs/nodes/ngfxe-node-wd2/README.md)).
 
 ### The apps
 
