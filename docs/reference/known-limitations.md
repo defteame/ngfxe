@@ -115,7 +115,7 @@ What is missing, beside what the 7610 lacks:
 - It has no picture of its own yet: the apps show it with the built-in Generic skin.
 
 Its image is made as the 7610's is, from the package's own first start. The apps offer it marked *Early* in the same
-places as the 7610.
+places as the 7610. Its ready-made image is listed on dev alone.
 
 ### The Nokia 8310
 

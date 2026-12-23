@@ -81,6 +81,11 @@ prod = false
 dev = true
 prod = false
 
+# the 6600 (NHL-10)
+[builds."nhl10-v5.53.0"]
+dev = true
+prod = false
+
 # the 6020 (RM-30)
 [builds.rm30-v0522]
 dev = true
