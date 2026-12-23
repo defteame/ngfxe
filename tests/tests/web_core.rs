@@ -1689,6 +1689,42 @@ fn a_saved_snapshot_is_said_and_listed_once_it_is_kept() {
     }
 }
 
+/// Options kept with a phone as it stops (`opfs-stop-options.ts`) are in the first listing after the stop, the one a page
+/// starts the phone again from, and in the phone's folder.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn options_kept_as_a_phone_stops_are_in_the_listing_after_it() {
+    let test = "web_core::options_kept_as_a_phone_stops_are_in_the_listing_after_it";
+    let Some(die) = ngfxe_tests::die_or_skip(test, "rh20-0408") else {
+        return;
+    };
+    let Some(dist) = dist_or_skip(test, &["app/index.html", "ngfxe_web_core_bg.wasm"], "web build") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else { return };
+    let out = Command::new(&node)
+        .arg(repo_root().join("src/emulator/libs/app/ngfxe-core/test/opfs-stop-options.ts"))
+        .arg("--wasm")
+        .arg(&dist)
+        .arg("--image")
+        .arg(&die)
+        .output()
+        .expect("node runs");
+    let text = String::from_utf8_lossy(&out.stdout);
+    let line = text.lines().rev().find(|l| l.starts_with('{')).unwrap_or_else(|| {
+        panic!(
+            "{test}: no answer from opfs-stop-options.ts: {text} {}",
+            String::from_utf8_lossy(&out.stderr)
+        )
+    });
+    let r: serde_json::Value = serde_json::from_str(line).unwrap_or_else(|e| panic!("{test}: {e}: {line}"));
+    say(&format!("{test}: {r}"));
+    for name in ["changed", "listed_at_once", "listed_later", "written"] {
+        assert_eq!(r["checks"][name], true, "{test}: {name}: {r}");
+    }
+    assert_eq!(r["ok"], true, "{test}: {r}");
+}
+
 /// Options the storage refuses while a phone starts (`opfs-start-options.ts`): the move over the file refused, they are
 /// written in place and nothing is said; the temporary's write refused, the phone says once that its state could not be
 /// kept (no `options_not_kept`). The file stays whole, and the phone runs all the same.

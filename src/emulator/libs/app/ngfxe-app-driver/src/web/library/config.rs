@@ -10,11 +10,12 @@ use ngfxe_app_model::options::PhoneOptions;
 use ngfxe_app_model::recent::Recent;
 use ngfxe_app_proto::protocol::{Capability, Event, PROTOCOL, StoreChoice, envelope};
 
-use super::scan::{refresh, row};
+use super::scan::{phone_dir, refresh, row};
 use super::store_of;
 use crate::dsp;
 use crate::web::{Extras, Shared, answer_to, kick_keeper, notice, post, take_audio_port};
 use ngfxe_app_model::store::layout::{self, KEYMAP_FILE, LAUNCHER_FILE};
+use ngfxe_app_shell::web::phones::record_of;
 use ngfxe_app_shell::web::store::Store;
 
 /// Where the key map is kept, for people.
@@ -29,9 +30,17 @@ const HOST: &str = if dsp::AVAILABLE {
 /// A row's options kept (its Configure sheet's Save, *View › Look*): its folder's `options.toml`, and the last used. A
 /// write the storage refuses is reported in plain words and names the phone (`Notice::options_not_kept`), as the desktop's
 /// core does, so the page ends that phone's Save as not kept.
+///
+/// A phone's folder is found by its key, never by a listing: as a phone stops, the library is listed beside this request,
+/// and the page starts the phone again with the options of that listing. A listing made here would wait for the stopped
+/// phone's lock ([`crate::web::owner::claim`]), and the options would be written after that listing has read them.
 pub(super) async fn remember(w: &Shared, key: &str, options: PhoneOptions) {
     let Some(store) = store_of(w) else { return };
-    if let Some((_, dir)) = row(w, &store, key).await
+    let dir = match phone_dir(key) {
+        Some(d) if record_of(&store, &d).await.is_some() => Some(d),
+        _ => Box::pin(row(w, &store, key)).await.map(|(_, d)| d),
+    };
+    if let Some(dir) = dir
         && let Err(e) = store.write(&dir.options_path(), options.to_toml().as_bytes()).await
     {
         let mut why = crate::web::host::plain(&dir.options_path(), &e);
