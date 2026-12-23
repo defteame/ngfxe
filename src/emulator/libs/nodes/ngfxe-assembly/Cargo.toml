@@ -39,7 +39,7 @@ dsp-lle = ["ngfxe-node-upp?/dsp-lle", "ngfxe-node-tiku?/dsp-lle", "ngfxe-node-wd
 xlat-native = ["dsp-lle", "ngfxe-node-upp?/xlat-native", "ngfxe-node-tiku?/xlat-native", "ngfxe-node-wd2?/xlat-native"]
 # LLE mode's translator in the browser: each enabled node crate's `xlat-wasm`. The web core's LLE module and the bench's
 # wasm module turn it on.
-xlat-wasm = ["dsp-lle", "ngfxe-node-upp?/xlat-wasm", "ngfxe-node-tiku?/xlat-wasm"]
+xlat-wasm = ["dsp-lle", "ngfxe-node-upp?/xlat-wasm", "ngfxe-node-tiku?/xlat-wasm", "ngfxe-node-wd2?/xlat-wasm"]
 # The MCU's translator in the browser executor (on by default; the page's `?mcuxlat=off` turns it off). The bench's wasm
 # module and the web core's LLE module turn it on.
 mcu-xlat-wasm = [

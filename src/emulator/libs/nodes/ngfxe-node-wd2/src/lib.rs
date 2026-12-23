@@ -84,10 +84,7 @@ pub mod rom;
 pub mod sim;
 mod sounds;
 pub mod wiring;
-#[cfg(all(
-    feature = "mcu-xlat-wasm",
-    any(test, all(target_arch = "wasm32", target_os = "unknown"))
-))]
+#[cfg(all(feature = "xlat-wasm", any(test, all(target_arch = "wasm32", target_os = "unknown"))))]
 pub mod xlat_maker;
 
 pub use board::{BoardFacts, NorBank, RamWindow, board_facts};

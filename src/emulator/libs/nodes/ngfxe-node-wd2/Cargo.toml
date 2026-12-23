@@ -74,8 +74,10 @@ xlat-native = [
   "dep:ngfxe-xlat-c55x",
   "dep:ngfxe-xlat-native",
 ]
-# The MCU's translator in the browser: the run-time wasm executor, through the assembly's `mcu-xlat-wasm`.
-mcu-xlat-wasm = ["dep:ngfxe-xlat", "dep:ngfxe-xlat-arm", "dep:ngfxe-xlat-wasm"]
+# The DSP's translator in the browser: the run-time wasm executor, through the assembly's `xlat-wasm`.
+xlat-wasm = ["dsp-lle", "dep:ngfxe-xlat", "dep:ngfxe-xlat-c55x", "dep:ngfxe-xlat-wasm"]
+# The MCU's translator in the browser, through the assembly's `mcu-xlat-wasm`.
+mcu-xlat-wasm = ["xlat-wasm", "dep:ngfxe-xlat-arm"]
 
 # `build.rs` names the translators' builds (`cfg(mcu_xlat)`, `cfg(dsp_xlat)`) by the same conditions as these two tables
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]

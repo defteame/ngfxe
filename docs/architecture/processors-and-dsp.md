@@ -116,10 +116,10 @@ interrupt enables or clears INTM, the block can check the new state before linki
 steps. Its blocks hold code of the flash alone, by virtual address, together with the page tables' words that map it.
 A write to one of those words stops the blocks until the core empties its TLB.
 
-The node binds one for its DSP on desktop (`src/dsp_xlat.rs`), off by default: the speed switch `dsp-xlat`, in the
-runs the switch `dsp-batch` takes across the machine's steps. A block reaches the DSP's internal RAM directly. The
-rest of its memory and the phone's SDRAM it reads through the bus's own calls, and of these it writes only the memory
-no one else sees.
+The node binds one for its DSP on desktop and in the browser (`src/dsp_xlat.rs`), off by default: the speed switch
+`dsp-xlat`, in the runs the switch `dsp-batch` takes across the machine's steps. A block reaches the DSP's internal RAM
+directly. The rest of its memory and the phone's SDRAM it reads through the bus's own calls, and of these it writes
+only the memory no one else sees.
 
 TIKU's A-DSP uses TI's image and video extensions for transforms, motion estimation and pixel interpolation.
 A block can call the model directly through `Inst::Copr` (`FrontOptions::copr`). The TIKU node turns on the

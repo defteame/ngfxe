@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! Sets `cfg(mcu_xlat)` and `cfg(dsp_xlat)` where the node has an executor for the MCU's and the DSP's blocks, by the same
-//! conditions as the manifest's target tables: `xlat-native` on any target but wasm32 for both, `mcu-xlat-wasm` in the
-//! browser for the MCU's. There the node compiles the translator (`src/mcu_xlat.rs`, `src/dsp_xlat.rs`); elsewhere its
-//! stand-in (`src/mcu_xlat_none.rs`, `src/dsp_xlat_none.rs`).
+//! conditions as the manifest's target tables: `xlat-native` on any target but wasm32, `mcu-xlat-wasm` and `xlat-wasm` in
+//! the browser. There the node compiles the translators (`src/mcu_xlat.rs`, `src/dsp_xlat.rs`); elsewhere their stand-ins
+//! (`src/mcu_xlat_none.rs`, `src/dsp_xlat_none.rs`).
 
 #![allow(
     clippy::disallowed_methods,
@@ -20,11 +20,11 @@ fn main() {
     let target = |key: &str| std::env::var(format!("CARGO_CFG_TARGET_{key}")).unwrap_or_default();
     let wasm32 = target("ARCH") == "wasm32";
     let native = feature("XLAT_NATIVE") && !wasm32;
-    let browser = wasm32 && target("OS") == "unknown" && feature("MCU_XLAT_WASM");
-    if native || browser {
+    let browser = wasm32 && target("OS") == "unknown";
+    if native || (browser && feature("MCU_XLAT_WASM")) {
         println!("cargo::rustc-cfg=mcu_xlat");
     }
-    if native {
+    if native || (browser && feature("XLAT_WASM")) {
         println!("cargo::rustc-cfg=dsp_xlat");
     }
 }
