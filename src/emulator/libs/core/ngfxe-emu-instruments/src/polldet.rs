@@ -105,6 +105,14 @@ impl PollSite {
     }
 }
 
+/// What reads move in a detector, to be put back ([`PollDet::mark_reads`]).
+#[derive(Clone, Debug, Default)]
+pub struct ReadsMark {
+    site: Vec<PollSite>,
+    last_site: u32,
+    seq: u64,
+}
+
 /// The detector. Equality compares the state (sites, pages, counters), not the `last_site` hint.
 #[derive(Clone)]
 pub struct PollDet {
@@ -276,6 +284,31 @@ impl PollDet {
     #[must_use]
     pub fn site(&self, pc: u32, addr: u32) -> Option<&PollSite> {
         self.site.iter().find(|s| s.pc == pc && s.addr == addr)
+    }
+
+    /// Whether a read of `(pc, addr)` moves its site's row and the sequence alone: it reaches no level, prints nothing
+    /// and evicts no site. Reads only.
+    #[must_use]
+    pub fn read_is_quiet(&self, pc: u32, addr: u32) -> bool {
+        !self.enabled
+            || match self.site(pc, addr) {
+                Some(s) => s.level >= PollLevel::D1 as u8 || s.reads.wrapping_add(1) < self.k,
+                None => self.site.len() < SLOTS && self.k > 1,
+            }
+    }
+
+    /// Notes in `m` what quiet reads ([`PollDet::read_is_quiet`]) move, for [`PollDet::set_reads`].
+    pub fn mark_reads(&self, m: &mut ReadsMark) {
+        m.site.clone_from(&self.site);
+        m.last_site = self.last_site;
+        m.seq = self.seq;
+    }
+
+    /// Puts the detector back to `m`, only quiet reads having come since.
+    pub fn set_reads(&mut self, m: &ReadsMark) {
+        self.site.clone_from(&m.site);
+        self.last_site = m.last_site;
+        self.seq = m.seq;
     }
 
     /// Pages of the seen-set allocated.
@@ -690,6 +723,26 @@ mod tests {
 
     fn lines(d: &[Diag]) -> Vec<String> {
         d.iter().map(|x| format!("{x}")).collect()
+    }
+
+    #[test]
+    fn quiet_reads_are_put_back() {
+        let mut d = PollDet::new();
+        d.k = 4;
+        let mut out = Vec::new();
+        let (pc, addr) = (0x0109_005A, 0x0600_9000);
+        d.block(0x0109_0052);
+        d.read(&mut out, pc, addr, 0, 2, 0);
+        let (mut m, before) = (ReadsMark::default(), d.clone());
+        d.mark_reads(&mut m);
+        for pc in [pc, pc + 4, pc] {
+            assert!(d.read_is_quiet(pc, addr));
+            d.read(&mut out, pc, addr, 0, 2, 0);
+        }
+        assert!(out.is_empty() && d != before);
+        assert!(!d.read_is_quiet(pc, addr), "the next reaches a level");
+        d.set_reads(&m);
+        assert!(d == before);
     }
 
     #[test]
