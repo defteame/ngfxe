@@ -43,6 +43,16 @@ fn a_waiting_mcu_wakes_where_the_steps_wake_it() {
     }
 }
 
+/// The MCU writes the DSP's code while the DSP runs it: the DSP runs what was written last, though the core keeps its
+/// bundles decoded.
+#[test]
+fn the_dsp_runs_the_code_the_mcu_wrote() {
+    let points: Vec<u64> = (1..12).map(|k| k * 20_011).collect();
+    let n = same(&|| rewritten(30_011), &points);
+    let (turns, sum) = (own(&n, TURNS), own(&n, SUM));
+    assert!(turns > 500 && sum > 5 * turns, "{sum} in {turns} turns");
+}
+
 /// The DSP's own post wakes the MCU, in the step it is made in.
 #[test]
 fn the_dsp_s_mail_wakes_the_mcu_in_its_step() {

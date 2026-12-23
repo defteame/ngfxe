@@ -344,6 +344,18 @@ pub fn instance(f: &DspFacts, s: DspStores, stores: &Stores) -> Result<Lead3Inst
     .map_err(|e| err(format!("the DSP's layout: {e:?}")))
 }
 
+/// Owes the DSP the code in bytes `[off, off + len)` of its large RAM, which another master wrote: the core keeps its
+/// bundles decoded, and only its own writes tell it. The reset vector's page shows some of them a second time.
+pub(crate) fn owe_code(d: &mut Lead3Instance, off: u32, len: u32) {
+    let end = off.saturating_add(len).min(LARGE_RAM_BYTES);
+    d.dsp_code.push(LARGE_RAM + off, LARGE_RAM + end);
+    let (lo, hi) = (off.max(RESET_IN_RAM), end.min(RESET_IN_RAM + RESET_BYTES));
+    if lo < hi {
+        d.dsp_code
+            .push(RESET_PAGE + (lo - RESET_IN_RAM), RESET_PAGE + (hi - RESET_IN_RAM));
+    }
+}
+
 /// The MCU's window onto the large RAM: the SoC table's `DSP.MEM` row.
 const MCU_RAM_WINDOW: u32 = 0x0C03_0000;
 

@@ -68,7 +68,6 @@ impl CodePages {
         for p in &self.parts {
             stores.set_watches(p.0, &[]);
         }
-        stores.take_hits(|_| {});
         *self = CodePages::default();
     }
 
@@ -110,12 +109,6 @@ impl CodePages {
         }
     }
 
-    /// Whether pages are marked: a write there leaves a note.
-    #[must_use]
-    pub(crate) fn is_on(&self) -> bool {
-        !self.parts.is_empty()
-    }
-
     /// Whether code was written since [`CodePages::take_written`].
     #[inline]
     #[must_use]
@@ -123,13 +116,15 @@ impl CodePages {
         self.all || !self.written.is_empty()
     }
 
-    /// Takes the writes the stores noted: those that meet a block's code are kept for [`CodePages::take_written`].
+    /// Takes the writes the stores noted: those that meet a block's code are kept for [`CodePages::take_written`], those
+    /// to a store outside the arena go to `other`, as (store, offset, bytes).
     #[cold]
-    pub(crate) fn note(&mut self, stores: &mut Stores) {
+    pub(crate) fn note(&mut self, stores: &mut Stores, mut other: impl FnMut(StoreId, u32, u32)) {
         let (parts, held) = (&self.parts, &self.held);
         let (written, all) = (&mut self.written, &mut self.all);
         stores.take_hits(|(id, off, len)| {
             let Some(p) = parts.iter().find(|p| p.0 == id) else {
+                other(id, off, len);
                 return;
             };
             let (lo, hi) = (p.1 + off, p.1 + off + len);
@@ -179,7 +174,7 @@ mod tests {
     }
 
     fn written(c: &mut CodePages, s: &mut Stores) -> (bool, Vec<(u32, u32)>) {
-        c.note(s);
+        c.note(s, |_, _, _| {});
         let mut v = Vec::new();
         let all = c.take_written(|lo, hi| v.push((lo, hi)));
         (all, v)
@@ -239,5 +234,28 @@ mod tests {
         assert!(!s.any_watched());
         s.mark_dirty(ram, 0, 4);
         assert_eq!(written(&mut c, &mut s), (false, vec![]), "forgotten");
+    }
+
+    /// A watched store outside the arena: its writes go to the caller, on or off, also those noted before a switch.
+    #[test]
+    fn another_stores_writes_are_handed_on() {
+        let (mut s, nor, ram) = stores();
+        let other = s.add_zeroed("other", 0x1000);
+        s.watch(other, 0x800, 0x800);
+        let mut c = CodePages::default();
+        let took = |c: &mut CodePages, s: &mut Stores| {
+            let mut v = Vec::new();
+            c.note(s, |id, off, len| v.push((id, off, len)));
+            v
+        };
+        s.mark_dirty(other, 0x900, 2);
+        c.on(&mut s, nor);
+        assert_eq!(took(&mut c, &mut s), [(other, 0x900, 2)]);
+        c.mark(&mut s, 0x2_0000, 0x2_1000);
+        s.mark_dirty(ram, 0, 4);
+        s.mark_dirty(other, 0x7FE, 4);
+        c.off(&mut s);
+        assert_eq!(took(&mut c, &mut s), [(ram, 0, 4), (other, 0x7FE, 4)]);
+        assert!(!c.any_written() && !s.has_hits() && s.any_watched());
     }
 }

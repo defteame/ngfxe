@@ -205,11 +205,19 @@ impl Fab {
 }
 
 impl Fab {
-    /// Takes the writes into the marked code pages ([`crate::code`]); one test where nothing was written.
+    /// Takes the writes the stores noted: into the MCU's marked code pages ([`crate::code`]), and into the DSP's large
+    /// RAM, whose code the DSP is owed. One test where nothing was written.
     #[inline]
     pub(crate) fn note_code(&mut self) {
-        if self.mem.stores.has_hits() && self.code.is_on() {
-            self.code.note(&mut self.mem.stores);
+        if self.mem.stores.has_hits() {
+            let (ram, dsp) = (self.dsp_ram, &mut self.dsp);
+            self.code.note(&mut self.mem.stores, |id, off, len| {
+                if id == ram
+                    && let Some(d) = dsp.as_deref_mut()
+                {
+                    crate::dsp_views::owe_code(d, off, len);
+                }
+            });
         }
     }
 }

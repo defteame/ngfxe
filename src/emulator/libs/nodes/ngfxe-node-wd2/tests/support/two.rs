@@ -235,6 +235,55 @@ pub(crate) fn at_the_timer(period: u32, turns: u32, how: Meets) -> Vec<u32> {
     m.done()
 }
 
+/// Timer1 set to end every `period` counts, then from the label `turn` a wait for its next zero, `r7` the zeros so far.
+fn at_each_zero(m: &mut Asm, period: u32) {
+    m.lit(11, IRQ_BASE)
+        .lit(12, systimer::BASE)
+        .lit(1, period)
+        .op(0xE58C_1000 | (STRIDE + PERIOD))
+        .op(0xE58C_1000 | (STRIDE + COUNT))
+        .op(0xE3A0_1000 | RELOAD)
+        .op(0xE58C_1000 | (STRIDE + MODE))
+        .op(0xE3A0_1002) // Timer1's source, bit 1
+        .op(0xE58B_1000 | reg::ENABLE)
+        .op(0xE3A0_7000) // MOV r7, #0
+        .label("turn")
+        .op(0xEE07_9F90) // MCR p15, 0, r9, c7, c0, 4
+        .op(0xE58C_9000 | (STRIDE + STATE)) // STR r9, [r12, #STATE1]
+        .op(0xE287_7001); // ADD r7, r7, #1
+}
+
+/// A loop of the DSP's in the part of the large RAM the MCU's window shows, and the words it counts in: its turns, and
+/// the sum of the number each adds.
+pub(crate) const LOOP: u32 = LARGE_RAM + MCU_WINDOW_AT + 0x2000;
+pub(crate) const TURNS: u32 = 0x3000;
+pub(crate) const SUM: u32 = 0x3001;
+
+/// The node whose DSP runs [`LOOP`], adding 1 a turn, while the MCU writes another number, 9 to 16, into the loop's code
+/// at each of Timer1's zeros, every `period` counts.
+pub(crate) fn rewritten(period: u32) -> Wd2Node {
+    let mut p = Vec::new();
+    work(&mut p, 20);
+    // ADD #1, *(#SUM): its number in bytes 2 and 3, a halfword of the MCU's
+    let number = LOOP - LARGE_RAM - MCU_WINDOW_AT + p.len() as u32 + 2;
+    assert!(number.is_multiple_of(2));
+    add_one(&mut p, SUM);
+    add_one(&mut p, TURNS);
+    p.extend_from_slice(&far(LOOP));
+    let mut m = Asm::default();
+    release(&mut m);
+    m.lit(0, (0x0C03_0000 + number) ^ 2); // the window exchanges a word's halfwords
+    at_each_zero(&mut m, period);
+    m.op(0xE207_1007) // AND r1, r7, #7
+        .op(0xE281_1009) // ADD r1, r1, #9
+        .op(0xE1C0_10B0) // STRH r1, [r0]
+        .b(0xEA, "turn");
+    let mut n = build(&m.done(), &far(LOOP));
+    let f = n.fab_mut();
+    f.mem.stores.bytes_mut(f.dsp_ram)[(LOOP - LARGE_RAM) as usize..][..p.len()].copy_from_slice(&p);
+    n
+}
+
 /// The MCU beside the DSP's [`posts`], `turns` rounds of a count between: their interrupt met as `how`, or none and the
 /// ring's head read each turn. A post met is acknowledged, taken to its end (the tail set to the head) and counted at
 /// `0x0A001020`.

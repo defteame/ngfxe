@@ -938,6 +938,13 @@ impl Wd2Builder {
         };
         dsp.domain.gate.hold(GateReasons::HOLD);
         let agent = crate::dsp::DspAgent::new();
+        // the part of the large RAM the MCU reaches, watched for the code it writes there (crate::dsp_views). The rest of
+        // the memory the DSP runs code from no one else writes, but for the die's cells behind the flash window
+        if agent.lead3().is_some() {
+            use crate::dsp_views::{LARGE_RAM_BYTES, MCU_WINDOW_AT};
+            let len = LARGE_RAM_BYTES - MCU_WINDOW_AT;
+            fab.mem.stores.watch(fab.dsp_ram, MCU_WINDOW_AT, len);
+        }
         // the MDI's tap, where the DSP runs its own code (crate::mdi)
         if agent.lead3().is_some()
             && let Some(l) = fab.d.lle.as_deref()
