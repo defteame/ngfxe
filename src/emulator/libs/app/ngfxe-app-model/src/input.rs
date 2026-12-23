@@ -19,8 +19,9 @@
 //! - a keyboard or pointer press holds for at least [`MIN_HOLD_MS`] of machine time. The next press of that key
 //!   waits until [`MIN_GAP_MS`] after the up the phone saw. Even when several commands arrive between slices, a
 //!   double tap stays two presses. A long press lasts as long as it is held. Menu holds keep their own duration;
-//! - keyboard events retain their order while a release or a second press waits. Two downs before the first up
-//!   still form a chord. Two taps one after the other stay separate even on different keys;
+//! - keyboard events retain their order while a release or a second press waits, and so do the pointers' presses. Two
+//!   downs before the first up still form a chord. Two taps one after the other stay separate even on different keys:
+//!   the firmware reads no second key while the first is down;
 //! - when the window loses the keyboard, every PC key it held is released, and so is every pointer's key (with its
 //!   minimum and waiting presses);
 //! - a timed hold ends after machine time, not wall time: paused, the key stays down.
@@ -83,10 +84,11 @@ pub struct Input {
     min_until: Vec<u64>,
     /// Machine milliseconds each key went up at, as the phone was told; `None`: not since the start.
     up_at: Vec<Option<u64>>,
-    /// Pointers' presses of each key waiting for its minimum or its gap to pass: those whose pointer still holds, and
-    /// those already released (a quick tap: down for the minimum when its turn comes).
-    waiting_held: Vec<u8>,
-    waiting_tapped: Vec<u8>,
+    /// The key's minimum is a pointer's press's, not a PC key's.
+    min_by_ptr: Vec<bool>,
+    /// Pointers' presses waiting for an earlier tap's minimum or their key's gap to pass, in order: the key, and
+    /// whether its pointer still holds it (`false`: a quick tap, down for the minimum when its turn comes).
+    waiting: VecDeque<(usize, bool)>,
     /// Machine milliseconds a timed hold lets go at; 0: none.
     timed_until: Vec<u64>,
     /// A timed hold waiting to begin: when (machine milliseconds; 0: none) and for how long.
@@ -122,8 +124,8 @@ impl Input {
             ptr: vec![0; n],
             min_until: vec![0; n],
             up_at: vec![None; n],
-            waiting_held: vec![0; n],
-            waiting_tapped: vec![0; n],
+            min_by_ptr: vec![false; n],
+            waiting: VecDeque::new(),
             timed_until: vec![0; n],
             timed_from: vec![0; n],
             timed_for: vec![0; n],
@@ -251,6 +253,7 @@ impl Input {
             }
             if !self.down[k] {
                 self.min_until[k] = self.now_ms.saturating_add(MIN_HOLD_MS);
+                self.min_by_ptr[k] = false;
             }
             self.kbd[k] = self.kbd[k].saturating_add(1);
         } else if self.kbd[k] != 0 {
@@ -262,10 +265,10 @@ impl Input {
 
     /// A pointer (mouse or finger) went down on phone key `key` (`down`), or released the key its press went to. Each
     /// pointer's press counts on its key until that pointer releases, so two pointers hold two keys, or one key until
-    /// the last releases. A press holds its key at least [`MIN_HOLD_MS`] of machine time; one that comes while its key
-    /// is down only for another press's minimum, or less than [`MIN_GAP_MS`] after the key went up, waits
-    /// ([`Input::tick`]). A release naming no key releases every key a pointer holds. A release of a key no pointer
-    /// holds, or past the board's set, is dropped.
+    /// the last releases. A press holds its key at least [`MIN_HOLD_MS`] of machine time; one that comes while a tap
+    /// already released still holds its own key for that minimum, or less than [`MIN_GAP_MS`] after its key went up,
+    /// waits, and so do the presses after it ([`Input::tick`]). A release naming no key releases every key a pointer
+    /// holds. A release of a key no pointer holds, or past the board's set, is dropped.
     pub fn pointer(&mut self, key: Option<usize>, down: bool) {
         let n = self.names.len();
         if down {
@@ -276,12 +279,13 @@ impl Input {
                 self.plug(k);
                 return;
             }
-            if self.must_wait(k) {
-                self.waiting_held[k] = self.waiting_held[k].saturating_add(1);
+            if !self.waiting.is_empty() || self.must_wait(k) || self.tap_ending() {
+                self.waiting.push_back((k, true));
                 return;
             }
             self.ptr[k] = self.ptr[k].saturating_add(1);
             self.min_until[k] = self.min_until[k].max(self.now_ms + MIN_HOLD_MS);
+            self.min_by_ptr[k] = true;
             self.settle(k);
             return;
         }
@@ -293,17 +297,17 @@ impl Input {
                 if self.ptr[k] != 0 {
                     self.ptr[k] -= 1;
                     self.settle(k);
-                } else if self.waiting_held[k] != 0 {
+                } else if let Some(w) = self.waiting.iter_mut().find(|w| **w == (k, true)) {
                     // a press still waiting for its turn, let go first: a tap, down for the minimum when it comes
-                    self.waiting_held[k] -= 1;
-                    self.waiting_tapped[k] = self.waiting_tapped[k].saturating_add(1);
+                    w.1 = false;
                 }
             }
             None => {
+                for w in &mut self.waiting {
+                    w.1 = false;
+                }
                 for k in 0..n {
                     self.ptr[k] = 0;
-                    self.waiting_tapped[k] = self.waiting_tapped[k].saturating_add(self.waiting_held[k]);
-                    self.waiting_held[k] = 0;
                     self.settle(k);
                 }
             }
@@ -315,28 +319,36 @@ impl Input {
         self.down[k] && self.kbd[k] == 0 && self.ptr[k] == 0 && self.timed_until[k] == 0 && self.min_until[k] != 0
     }
 
-    /// Wait for an earlier press to end, the gap after it, and any waiting pointer presses.
-    fn must_wait(&self, k: usize) -> bool {
-        let gap = !self.down[k] && self.up_at[k].is_some_and(|t| self.now_ms < t + MIN_GAP_MS);
-        self.only_minimum(k) || gap || self.waiting_held[k] != 0 || self.waiting_tapped[k] != 0
+    /// A pointer's tap already released still holds its key for the minimum: the firmware would not read a second key.
+    fn tap_ending(&self) -> bool {
+        (0..self.names.len()).any(|k| self.min_by_ptr[k] && self.only_minimum(k))
     }
 
-    /// A waiting pointer's press of `k` begins, if its turn has come: the key up, and the gap since passed.
-    fn start_waiting(&mut self, k: usize) {
-        if self.waiting_held[k] == 0 && self.waiting_tapped[k] == 0 {
-            return;
+    /// The key is up, and went up less than the gap ago.
+    fn in_gap(&self, k: usize) -> bool {
+        !self.down[k] && self.up_at[k].is_some_and(|t| self.now_ms < t + MIN_GAP_MS)
+    }
+
+    /// Wait for an earlier press of the key to end, the gap after it, and any waiting pointer presses of it.
+    fn must_wait(&self, k: usize) -> bool {
+        self.only_minimum(k) || self.in_gap(k) || self.waiting.iter().any(|w| w.0 == k)
+    }
+
+    /// The pointers' waiting presses begin in their order, up to the first whose turn has not come: a tap before it
+    /// still ending, its key down, or the gap not passed.
+    fn start_waiting(&mut self) {
+        while let Some(&(k, held)) = self.waiting.front() {
+            if self.down[k] || self.in_gap(k) || self.tap_ending() {
+                return;
+            }
+            self.waiting.pop_front();
+            if held {
+                self.ptr[k] = self.ptr[k].saturating_add(1);
+            }
+            self.min_until[k] = self.now_ms + MIN_HOLD_MS;
+            self.min_by_ptr[k] = true;
+            self.settle(k);
         }
-        if self.down[k] || self.up_at[k].is_some_and(|t| self.now_ms < t + MIN_GAP_MS) {
-            return;
-        }
-        if self.waiting_held[k] != 0 {
-            self.waiting_held[k] -= 1;
-            self.ptr[k] = self.ptr[k].saturating_add(1);
-        } else {
-            self.waiting_tapped[k] -= 1;
-        }
-        self.min_until[k] = self.now_ms + MIN_HOLD_MS;
-        self.settle(k);
     }
 
     /// Holds `key` for `ms` of machine time from now (a plug: one press).
@@ -387,8 +399,8 @@ impl Input {
                 self.min_until[k] = 0;
                 self.settle(k);
             }
-            self.start_waiting(k);
         }
+        self.start_waiting();
         while let Some(&edge) = self.pending.front() {
             if !self.try_keyboard(edge) {
                 break;
@@ -409,11 +421,10 @@ impl Input {
             self.kbd[k] = 0;
             self.settle(k);
         }
+        self.waiting.clear();
         for k in 0..self.names.len() {
             self.ptr[k] = 0;
             self.min_until[k] = 0;
-            self.waiting_held[k] = 0;
-            self.waiting_tapped[k] = 0;
             self.settle(k);
         }
     }
@@ -424,13 +435,12 @@ impl Input {
     pub fn forget(&mut self) {
         self.pc.clear();
         self.pending.clear();
+        self.waiting.clear();
         for k in 0..self.names.len() {
             self.kbd[k] = 0;
             self.ptr[k] = 0;
             self.min_until[k] = 0;
             self.up_at[k] = None;
-            self.waiting_held[k] = 0;
-            self.waiting_tapped[k] = 0;
             self.timed_until[k] = 0;
             self.timed_from[k] = 0;
             self.timed_for[k] = 0;
@@ -625,6 +635,56 @@ mod tests {
         i.tick(500 + 2 * MIN_HOLD_MS + MIN_GAP_MS);
         assert_eq!(log(&mut i), "2-");
         assert_eq!(i.n_edges, 4);
+    }
+
+    #[test]
+    fn quick_taps_on_different_keys_come_one_after_the_other() {
+        let mut i = input();
+        i.tick(500);
+        // on a slow phone all three come within a few milliseconds of its time
+        for k in [0, 1, 2] {
+            i.pointer(Some(k), true);
+            i.pointer(Some(k), false);
+            run(&mut i, 5);
+        }
+        assert_eq!(log(&mut i), "2+");
+        i.tick(500 + MIN_HOLD_MS);
+        assert_eq!(log(&mut i), "2- 5+");
+        i.tick(500 + 2 * MIN_HOLD_MS);
+        assert_eq!(log(&mut i), "5- 9+");
+        i.tick(500 + 3 * MIN_HOLD_MS);
+        assert_eq!(log(&mut i), "9-");
+        // past the minimum the next key's press comes at once
+        i.pointer(Some(0), true);
+        run(&mut i, MIN_HOLD_MS);
+        i.pointer(Some(0), false);
+        i.pointer(Some(1), true);
+        assert_eq!(log(&mut i), "2+ 2- 5+");
+    }
+
+    #[test]
+    fn two_fingers_down_together_stay_a_chord_and_so_do_two_that_waited() {
+        let mut i = input();
+        i.tick(500);
+        i.pointer(Some(0), true);
+        i.pointer(Some(1), true);
+        assert_eq!(log(&mut i), "2+ 5+");
+        run(&mut i, 100);
+        i.pointer(None, false);
+        run(&mut i, 100);
+        assert_eq!(log(&mut i), "2- 5-");
+        // a tap, then two fingers held before it has ended: both come down together, in their order
+        i.pointer(Some(2), true);
+        i.pointer(Some(2), false);
+        i.pointer(Some(1), true);
+        i.pointer(Some(0), true);
+        assert_eq!(log(&mut i), "9+");
+        run(&mut i, MIN_HOLD_MS);
+        assert_eq!(log(&mut i), "9- 5+ 2+");
+        run(&mut i, 500);
+        i.pointer(Some(1), false);
+        i.pointer(Some(0), false);
+        assert_eq!(log(&mut i), "5- 2-");
     }
 
     #[test]
