@@ -81,7 +81,7 @@ ngfxe-xlat-wasm = { workspace = true, optional = true }
 
 [dev-dependencies]
 # the DSP and the MCU's translator for this crate's tests
-ngfxe-node-wd2 = { workspace = true, features = ["dsp-lle", "xlat-native"] }
+ngfxe-node-wd2 = { workspace = true, features = ["dsp-lle", "mcu-xlat-wasm", "xlat-native"] }
 # a board of the family's part literals, built in the tests (the products crate is the catalogue's alone)
 ngfxe-parts = { workspace = true }
 # the UPP8M's block table, at whose offsets the die keeps the 2G body and the DSP side's blocks
@@ -91,3 +91,7 @@ ngfxe-gsm = { workspace = true }
 ngfxe-um = { workspace = true }
 # the Lead3's encoder, for the tests' DSP programs built in code (tests/mcu_stretch.rs)
 ngfxe-isa-c55x = { workspace = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies]
+# the browser maker's side natively (`xlat_maker`'s unit test)
+ngfxe-xlat-wasm = { workspace = true }

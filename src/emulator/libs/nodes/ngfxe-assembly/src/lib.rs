@@ -87,8 +87,8 @@ pub(crate) fn lst1_silent_windows() -> [(u32, u32); 1] {
 pub use runner::{BasicRunner, Line, machine_event_line};
 
 /// The translators' block maker for a second browser worker (`xlat-wasm`), reached through this crate so the app links no
-/// node crate: each job to the maker of the node whose guest its tag names (the TIKU node's DSPs and TI925T, the UPP's
-/// DSP and ARM7TDMI). It touches no machine: a job in, a block out.
+/// node crate: each job to the maker of the node whose guest its tag names (the TIKU node's DSPs and TI925T, the WD2
+/// node's TI915T, the UPP's DSP and ARM7TDMI). It touches no machine: a job in, a block out.
 #[cfg(all(feature = "xlat-wasm", target_arch = "wasm32", target_os = "unknown"))]
 #[derive(Default)]
 pub struct XlatMaker {
@@ -96,6 +96,8 @@ pub struct XlatMaker {
     upp: ngfxe_node_upp::lle::crates::xlat::XlatMaker,
     #[cfg(feature = "node-tiku")]
     tiku: ngfxe_node_tiku::xlat_maker::XlatMaker,
+    #[cfg(all(feature = "node-wd2", feature = "mcu-xlat-wasm"))]
+    wd2: ngfxe_node_wd2::xlat_maker::XlatMaker,
 }
 
 #[cfg(all(feature = "xlat-wasm", target_arch = "wasm32", target_os = "unknown"))]
@@ -105,6 +107,10 @@ impl XlatMaker {
         #[cfg(feature = "node-tiku")]
         if ngfxe_node_tiku::xlat_maker::XlatMaker::takes(job) {
             return self.tiku.make(job);
+        }
+        #[cfg(all(feature = "node-wd2", feature = "mcu-xlat-wasm"))]
+        if ngfxe_node_wd2::xlat_maker::XlatMaker::takes(job) {
+            return self.wd2.make(job);
         }
         #[cfg(feature = "node-upp")]
         return self.upp.make(job);
