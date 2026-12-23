@@ -13,7 +13,10 @@ use wasm_bindgen::JsValue;
 use super::config::save_recent;
 use super::power::snapshot_start;
 use super::scan::{refresh, row};
-use super::{NO_STORE, STAGE_MS, keeper_caught_up, not_answered, now_unix, store_of, wait_for_keeper, within};
+use super::{
+    FILE_MS, NO_STORE, STAGE_MS, keeper_caught_up, not_answered, now_unix, storage_silent, store_of, wait_for_keeper,
+    within,
+};
 use crate::exported::{self, Taken};
 use crate::image_export;
 use crate::keeper_wait;
@@ -533,7 +536,11 @@ pub(in crate::web) async fn kept_state(
         .find(|(rel, _)| format!("{}/{rel}", dir.path) == dir.rtc());
     let clock = match newer {
         Some((_, b)) => Some(b),
-        None => read_any(store, &dir.rtc()).await.ok().flatten(),
+        None => within(FILE_MS, read_any(store, &dir.rtc()))
+            .await
+            .ok_or_else(storage_silent)?
+            .ok()
+            .flatten(),
     };
     let at = clock
         .and_then(|b| ngfxe_host::rtc::parse(&b).ok())

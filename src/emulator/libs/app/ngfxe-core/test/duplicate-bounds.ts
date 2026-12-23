@@ -85,6 +85,10 @@ if (!wasm || !image || !c) {
   process.exit(2);
 }
 
+/** How much longer it may take, ms: the page asks for a new phone's own files by itself, and where that request comes
+ *  just before, the core gives it up first (its `FILE_MS`). */
+const BEFORE_MS = 35_000;
+
 /** The folder whose requests are held, once the phone is made; none until the stage's turn comes. */
 let held: string | null = null;
 const tally = installOpfs(new Map(), { hold: (path, what) => held !== null && c.hold(path, what, held) });
@@ -127,14 +131,14 @@ try {
       (k) => ({ how: "copied", text: k }),
       (e: unknown) => ({ how: "refused", text: e instanceof Error ? e.message : String(e) }),
     ),
-    sleep(c.ms).then(() => ({ how: "none", text: `no answer in ${String(c.ms / 1000)} s` })),
+    sleep(c.ms + BEFORE_MS).then(() => ({ how: "none", text: `no answer in ${String((c.ms + BEFORE_MS) / 1000)} s` })),
   ]);
   const ms = Math.round(performance.now() - t0);
   held = null;
   // a second notice, a late copy, given time to come
   await sleep(2000);
   // the next request answered (the library listed again): nothing left waiting behind the duplicate
-  const listed = await Promise.race([core.refresh(), sleep(15_000).then(() => null)]);
+  const listed = await Promise.race([core.refresh(), sleep(15_000 + BEFORE_MS).then(() => null)]);
   const said = notices.slice(from).filter((n) => n.error);
   const copies = listed?.phones.filter((p) => p.key !== key).map((p) => p.key) ?? null;
   result.ended = { ...ended, ms };
@@ -153,7 +157,7 @@ try {
       : {
           held: tally.held.length > 0,
           refused_in_words: ended.how === "refused" && c.words.test(ended.text),
-          in_its_time: ms >= c.bound && ms <= c.ms,
+          in_its_time: ms >= c.bound && ms <= c.ms + BEFORE_MS,
           said_once: said.length === 1 && c.words.test(said[0]?.text ?? ""),
           no_copy: copies !== null && copies.length === 0 && folders().join() === before.join(),
           next_answered: listed !== null,

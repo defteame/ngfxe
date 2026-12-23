@@ -393,9 +393,22 @@ pub(super) async fn within<T>(ms: i32, fut: impl Future<Output = T>) -> Option<T
 /// follows both hosts' rule ([`crate::keeper_wait`]).
 pub(super) const STAGE_MS: i32 = 30_000;
 
+/// How long one file read for a phone's own files (*Phone content*) may take before that request is given up: longer than
+/// the store waits for an access handle (30 s, the file then read without one), so that only a storage that answers
+/// nothing ends it.
+pub(super) const FILE_MS: i32 = STAGE_MS + 5_000;
+
 /// A stage that did not answer in [`STAGE_MS`]: `stage`, what it was doing.
 pub(super) fn not_answered(stage: &str) -> String {
     format!("{stage} did not answer in {} s", STAGE_MS / 1_000)
+}
+
+/// What is said where it was the storage, whatever was asked of it.
+pub(super) fn storage_silent() -> String {
+    format!(
+        "{}: try again, or reload the page.",
+        not_answered("This browser's storage")
+    )
 }
 
 /// Sleeps `ms` (an awaited `setTimeout`). Unlike the shell's storage waits, its timer holds a Node core's event loop

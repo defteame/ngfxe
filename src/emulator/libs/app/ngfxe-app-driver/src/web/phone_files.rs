@@ -11,6 +11,10 @@
 //! - which files came with the phone is kept in its folder (`prebuilt.tsv`): its text goes to the worker, or, where the
 //!   folder has none, the flash image the phone was made from, and the worker sends the text back to be kept.
 //!
+//! Each file read for it has its time ([`library::FILE_MS`]). Where the storage does not answer, the request ends in
+//! words, and the page's next one is served. Finding the phone's flash image has no such limit: it goes through the
+//! library's listing, which finishes a write cut short, and that is never cut.
+//!
 //! The worker's messages are plain objects (`@ngfxe/core`'s `src/phone-files/messages.ts` types them).
 
 use std::rc::Rc;
@@ -156,8 +160,21 @@ pub(super) async fn open(w: &Shared, key: &str, port: Option<MessagePort>) {
             }
         },
     };
-    Box::pin(prebuilt(w, &store, &dir, &port)).await;
-    Box::pin(read(w, key)).await;
+    if Box::pin(prebuilt(w, &store, &dir, &port)).await.is_ok() {
+        Box::pin(read(w, key)).await;
+    }
+}
+
+/// The storage did not answer: the worker is told, and the request ends there.
+struct Silent;
+
+/// `read`'s answer, a file's.
+async fn answered<T>(port: &MessagePort, read: impl Future<Output = T>) -> Result<T, Silent> {
+    let answer = library::within(library::FILE_MS, read).await;
+    answer.ok_or_else(|| {
+        failed(port, &library::storage_silent());
+        Silent
+    })
 }
 
 /// `refresh_files`, and the first reading: the phone's flash handed over now.
@@ -176,22 +193,31 @@ pub(super) async fn read(w: &Shared, key: &str) {
         failed(&port, "No phone is running");
         return;
     };
-    if let Some(b) = library::kept_card(&store, &dir).await {
+    let Ok(kept) = answered(&port, library::kept_card(&store, &dir)).await else {
+        return;
+    };
+    if let Some(b) = kept {
         card(&port, &b, 0);
     }
     match Box::pin(library::kept_state(&store, &dir)).await {
         Ok(Some((mut die, at))) => {
-            die.append(&mut Box::pin(nand_beside(&store, &dir.die())).await);
-            let elsewhere = owner::held(w, &dir).await;
+            let Ok(mut nand) = answered(&port, nand_beside(&store, &dir.die())).await else {
+                return;
+            };
+            die.append(&mut nand);
+            let Ok(elsewhere) = answered(&port, owner::held(w, &dir)).await else {
+                return;
+            };
             still(&port, if elsewhere { "other_tab" } else { "kept" }, at, &die);
         }
         // never run, or reset: what its flash image holds
-        Ok(None) => match Box::pin(image_of(w, &store, &dir)).await {
-            Some((b, _)) => still(&port, "image", None, &b),
-            None => failed(
+        Ok(None) => match Box::pin(image_of(w, &store, &dir, &port)).await {
+            Ok(Some((b, _))) => still(&port, "image", None, &b),
+            Ok(None) => failed(
                 &port,
                 "This phone has no memory of its own, and its flash image is not here",
             ),
+            Err(Silent) => {}
         },
         Err(e) => failed(&port, &e),
     }
@@ -232,11 +258,20 @@ fn failed(port: &MessagePort, why: &str) {
 
 /// The flash image the phone of `dir` was made from, where this browser has it, and whether it is a die the factory
 /// made.
-async fn image_of(w: &Shared, store: &Store, dir: &PhoneDir) -> Option<(Vec<u8>, bool)> {
-    let (key, factory) = Box::pin(library::image_key(w, store, dir)).await?;
-    let mut image = store.read(&key).await.ok().flatten()?;
-    image.append(&mut Box::pin(nand_beside(store, &key)).await);
-    Some((image, factory))
+async fn image_of(
+    w: &Shared,
+    store: &Store,
+    dir: &PhoneDir,
+    port: &MessagePort,
+) -> Result<Option<(Vec<u8>, bool)>, Silent> {
+    let Some((key, factory)) = Box::pin(library::image_key(w, store, dir)).await else {
+        return Ok(None);
+    };
+    let Some(mut image) = answered(port, store.read(&key)).await?.ok().flatten() else {
+        return Ok(None);
+    };
+    image.append(&mut answered(port, nand_beside(store, &key)).await?);
+    Ok(Some((image, factory)))
 }
 
 /// The NAND kept beside the die `die` (`upp.nand` beside `upp.nor`), which the reader takes after it; empty for a phone that
@@ -248,20 +283,20 @@ async fn nand_beside(store: &Store, die: &str) -> Vec<u8> {
 
 /// What tells the phone's pre-built files: its folder's `prebuilt.tsv`, else the flash image it was made from, whose
 /// list the worker makes and sends back to be kept.
-async fn prebuilt(w: &Shared, store: &Store, dir: &PhoneDir, port: &MessagePort) {
+async fn prebuilt(w: &Shared, store: &Store, dir: &PhoneDir, port: &MessagePort) -> Result<(), Silent> {
     let path = format!("{}/{PREBUILT_FILE}", dir.path);
-    if let Ok(Some(b)) = store.read(&path).await
+    if let Ok(Some(b)) = answered(port, store.read(&path)).await?
         && let Ok(text) = String::from_utf8(b)
     {
         give(port, &message("prebuilt", &[("tsv", text.into())]), None);
-        return;
+        return Ok(());
     }
     // a folder without a record holds a phone brought in by its memory alone: no image it was made from
-    if record_of(store, dir).await.is_none() {
-        return;
+    if answered(port, record_of(store, dir)).await?.is_none() {
+        return Ok(());
     }
-    let Some((image, factory)) = Box::pin(image_of(w, store, dir)).await else {
-        return;
+    let Some((image, factory)) = Box::pin(image_of(w, store, dir, port)).await? else {
+        return Ok(());
     };
     let w2 = Rc::clone(w);
     let store2 = store.clone();
@@ -310,4 +345,5 @@ async fn prebuilt(w: &Shared, store: &Store, dir: &PhoneDir, port: &MessagePort)
         &message("image", &[("factory", factory.into())]),
         Some(&Uint8Array::from(image.as_slice())),
     );
+    Ok(())
 }

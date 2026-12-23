@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A golden move (2026-12-23): a phone's own files, asked for in a browser whose storage does not answer, are given up in
+# words ("This browser's storage did not answer in 30 s: try again, or reload the page"), and the web core serves the
+# next request.
+#
+# Fails without it [C:run]: `files-bounds.ts` (web_core's `a_phones_files_never_hold_the_requests_after_them`). No machine
+# or A/B output moves.

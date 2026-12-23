@@ -81,6 +81,10 @@ if (!wasm || !image || !c) {
   process.exit(2);
 }
 
+/** How much longer it may take, ms: the page asks for a new phone's own files by itself, and where that request comes
+ *  just before, the core gives it up first (its `FILE_MS`). */
+const BEFORE_MS = 35_000;
+
 /** The folder whose requests are held, once the phone is made; none until the stage's turn comes. */
 let held: string | null = null;
 const tally = installOpfs(new Map(), { hold: (path, what) => held !== null && c.hold(path, what, held) });
@@ -134,7 +138,7 @@ try {
       (z) => ({ how: "zip", text: z.name }),
       (e: unknown) => ({ how: "refused", text: e instanceof Error ? e.message : String(e) }),
     ),
-    sleep(c.ms).then(() => ({ how: "none", text: `no answer in ${c.ms / 1000} s` })),
+    sleep(c.ms + BEFORE_MS).then(() => ({ how: "none", text: `no answer in ${(c.ms + BEFORE_MS) / 1000} s` })),
   ]);
   const ms = Math.round(performance.now() - t0);
   held = null;
@@ -142,7 +146,7 @@ try {
   // a second notice, a late zip, given time to come
   await sleep(2000);
   // the next request answered (the library listed again): nothing left waiting behind the export
-  const next = await Promise.race([core.refresh().then(() => true), sleep(15_000).then(() => false)]);
+  const next = await Promise.race([core.refresh().then(() => true), sleep(15_000 + BEFORE_MS).then(() => false)]);
   const said = notices.slice(from).filter((n) => n.error && n.text.startsWith("Export"));
   result.ended = { ...ended, ms };
   result.notices = notices.slice(from).map((n) => `${n.error ? "error" : "info"}: ${n.text}`);
@@ -152,7 +156,7 @@ try {
   const checks = {
     held: c.noBlob ? noBlobs > 0 : tally.held.length > 0,
     refused_in_words: ended.how === "refused" && c.words.test(ended.text),
-    in_its_time: ms >= c.bound && ms <= c.ms,
+    in_its_time: ms >= c.bound && ms <= c.ms + BEFORE_MS,
     said_once: said.length === 1 && c.words.test(said[0]?.text ?? ""),
     no_zip: zips.length === 0,
     next_answered: next,
