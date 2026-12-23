@@ -150,6 +150,9 @@ pub mod names {
     /// [`Inspection::Text`](super::Inspection::Text), at the MCU slot (`upp.mcu`) while a translator is set;
     /// [`XLAT_REPORT`] is each DSP slot's.
     pub const MCU_XLAT_REPORT: &str = "mcu-xlat.report";
+    /// Why the host refused a translator that was asked for, so its code is interpreted,
+    /// [`Inspection::Text`](super::Inspection::Text), at the MCU slot; listed only then.
+    pub const XLAT_REFUSED: &str = "xlat.refused";
     /// A translator's profile: what it translated, for a later session's warm start,
     /// [`Inspection::Bytes`](super::Inspection::Bytes).
     pub const XLAT_PROFILE: &str = "xlat.profile";
