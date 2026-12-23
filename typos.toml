@@ -76,6 +76,8 @@ softwares = "softwares"
 RTO = "RTO"
 # ffmpeg's noise filter: every component's strength (`noise=alls=12`), as the test media's recipes give it
 alls = "alls"
+# lets go of a stall that a core's bus made for the node's own ends (ngfxe-subsys-lead3)
+unstall = "unstall"
 
 [default.extend-identifiers]
 # 44.060 s12.24 / 44.018 SI 13 rest octets: the field's own name

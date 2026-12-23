@@ -69,6 +69,10 @@ impl<B: C55xBus> Agent<B> {
     pub fn stats(&self) -> &AgentStats {
         match self.0 {}
     }
+    /// A stall let go of; whether it was in an interrupt's entry.
+    pub fn unstall(&mut self) -> bool {
+        match self.0 {}
+    }
     /// The local time.
     #[must_use]
     pub fn local(&self) -> Time {

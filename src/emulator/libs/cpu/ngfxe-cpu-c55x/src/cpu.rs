@@ -490,6 +490,8 @@ impl<B: C55xBus> Lead3<B> {
         let mut taken = None;
         if p::boundary_due(exec::Seen::of(&self.core.regs), lines.0) {
             let pc = self.core.regs.pc;
+            // a bus that may stall the entry's writes: what the boundary starts from, to undo it
+            let undo = bus.entry_may_stall().then_some((self.core.regs, self.core.trips));
             let (res, cost) = {
                 let mut x = Exec::new(&mut self.core, bus, pc, pc);
                 (p::boundary(&mut x, lines.0), x.cost())
@@ -497,6 +499,19 @@ impl<B: C55xBus> Lead3<B> {
             self.core.scratch.drop_code(&mut self.cache);
             match res {
                 Err(s) => {
+                    if let Some((regs, trips)) = undo
+                        && matches!(
+                            s,
+                            Stop::Unmapped {
+                                fault: BusFault::Stall,
+                                ..
+                            }
+                        )
+                    {
+                        self.core.regs = regs;
+                        self.core.trips = trips;
+                        let _ = bus.take_wait();
+                    }
                     self.latch(pc, s, None);
                     return Boundary::Stopped;
                 }

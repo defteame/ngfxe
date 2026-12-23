@@ -78,6 +78,9 @@ impl C55xBus for Gate {
         self.kept.clear();
         self.held && !self.unannounced
     }
+    fn entry_may_stall(&mut self) -> bool {
+        self.undoes && self.may_stall()
+    }
     fn undoes_writes(&self) -> bool {
         self.undoes
     }
@@ -256,6 +259,49 @@ fn a_write_before_the_held_access_the_bus_put_back_is_undone_too() {
         "the whole bundle, once"
     );
     assert_eq!(c.instret(), 1);
+}
+
+/// An interrupt's entry whose context save meets the held window at its second pair of words, on a bus that puts back
+/// what the entry wrote: a stop with the stall as its report and the registers as before the boundary. With the report
+/// taken and the access let through, the entry is made whole, as it would have been.
+#[test]
+fn an_entry_the_bus_put_back_is_made_again_whole() {
+    let run = |held: bool| {
+        let (mut c, mut bus) = gated(&[0x20, 0x20]);
+        let v5 = armed(&mut c, &mut bus);
+        // the first pair of the save lies past the window, the second in it
+        (c.regs_mut().sp, c.regs_mut().ssp) = (WINDOW.1 as u16 + 1, 0x3800);
+        (bus.held, bus.undoes) = (held, true);
+        c.set_irq_inputs(int_line(5).unwrap());
+        if held {
+            let before = *c.regs();
+            for k in 1..=2 {
+                assert_eq!(c.step(&mut bus), Step::Stopped, "held: attempt {k}");
+                assert_eq!((*c.regs(), c.instret(), c.cycles()), (before, 0, 0), "undone");
+                assert_eq!(bus.inner.word(WINDOW.1), Some(0), "the write put back");
+                let rep = c.take_stop().unwrap();
+                assert!(
+                    matches!(
+                        rep.stop,
+                        Stop::Unmapped {
+                            fault: BusFault::Stall,
+                            write: true,
+                            ..
+                        }
+                    ),
+                    "{rep}"
+                );
+                assert!(!c.stalled());
+            }
+            bus.held = false;
+        }
+        assert_eq!(c.step(&mut bus), Step::Ran);
+        assert_eq!((c.regs().pc, c.last().entry), (v5 + 1, Some((5, CODE))), "taken, once");
+        assert_ne!(bus.inner.word(WINDOW.1), Some(0));
+        let saved: Vec<_> = (0..4).map(|k| bus.inner.word(WINDOW.1 - k)).collect();
+        (*c.regs(), c.instret(), c.cycles(), saved)
+    };
+    assert_eq!(run(true), run(false));
 }
 
 /// A stall the bus did not announce ([`C55xBus::may_stall`] false before the bundle): the core kept nothing to undo the

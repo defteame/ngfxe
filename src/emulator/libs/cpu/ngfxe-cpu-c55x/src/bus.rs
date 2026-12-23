@@ -214,6 +214,15 @@ pub trait C55xBus: StepCrossing {
         false
     }
 
+    /// Whether a write of the interrupt's entry due at this boundary (its context save) may stall and be undone: the core
+    /// then stops with the stall as its report, the registers and tripwires those before the boundary, the entry's
+    /// earlier writes put back by the bus as a bundle's are ([`C55xBus::undoes_writes`]); once the report is taken
+    /// ([`crate::Lead3::take_stop`]) the boundary runs again whole. Asked where an entry may be due. `false` (the
+    /// default): such a stall stops the core with the entry half made.
+    fn entry_may_stall(&mut self) -> bool {
+        false
+    }
+
     /// TI's hardware extensions for image and video (`copr()`, SPRU098): the coprocessor beside the core runs `op` and
     /// gives back the accumulators it writes ([`crate::copr`]). `None` (the default): the bus carries no coprocessor,
     /// and the core stops where its code would use one ([`crate::Stop::Copr`]).

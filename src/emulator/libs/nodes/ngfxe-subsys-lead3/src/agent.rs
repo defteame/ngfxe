@@ -135,6 +135,20 @@ impl<B: C55xBus> Agent<B> {
         &self.stats
     }
 
+    /// Lets go of a stall its bus made for the node's own ends, not the hardware's: the gate open, the stall uncounted.
+    /// In an interrupt's entry the core stopped with it ([`C55xBus::entry_may_stall`]): its report taken, the stop
+    /// uncounted, and `true`.
+    pub fn unstall(&mut self) -> bool {
+        if self.gate.holds(STALL) {
+            self.gate.release(STALL);
+            self.stats.stalls = self.stats.stalls.wrapping_sub(1);
+            return false;
+        }
+        let entry = self.core.take_stop().is_some();
+        self.stats.stops = self.stats.stops.wrapping_sub(u64::from(entry));
+        entry
+    }
+
     /// The core's local time.
     #[must_use]
     pub fn local(&self) -> Time {
