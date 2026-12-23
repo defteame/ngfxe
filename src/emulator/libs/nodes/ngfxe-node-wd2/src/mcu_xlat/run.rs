@@ -109,6 +109,7 @@ impl Wd2Node {
         }
         if f.view.generation() != x.view_gen {
             x.view_gen = f.view.generation();
+            x.moves += u64::from(x.dies.follow(f));
             if !shape(f).eq(x.shape.iter().copied()) {
                 x.shape = shape(f).collect();
                 x.regime = None;
@@ -134,11 +135,11 @@ impl Wd2Node {
         let stamp = Stamp {
             flushes: counts.flushes,
             dropped: counts.invalidations + counts.replaced,
-            view: x.view_gen,
+            view: x.moves,
             look: x.look,
             fcse: regime.2,
         };
-        let ok = x.sides[i].take_up(mmu.dacr(), stamp, x.mode == McuXlatMode::Check, &mut x.stats);
+        let ok = x.sides[i].take_up(mmu.dacr(), stamp, &x.dies, x.mode == McuXlatMode::Check, &mut x.stats);
         if !ok {
             x.stats.no[3] += 1;
         }
@@ -319,6 +320,12 @@ impl Wd2Node {
             return false;
         }
         *was = e;
+        let bit = 1 << (k % 64);
+        if x.dies.of(e.read.wrapping_add(e.addend) as u32).is_some() {
+            c.nor[k / 64] |= bit;
+        } else {
+            c.nor[k / 64] &= !bit;
+        }
         x.stats.fills += 1;
         true
     }

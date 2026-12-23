@@ -102,6 +102,8 @@ struct XStats {
     /// Contexts taken up, and emptied.
     switches: u64,
     emptied: u64,
+    /// Entries dropped alone: a die's, which no longer answers its reads with the array.
+    die_entries: u64,
 }
 
 /// Pages of virtual addresses that lie one behind another in the arena: `[va, end)` at `at`.
@@ -117,10 +119,60 @@ struct Seg {
 struct Stamp {
     flushes: u64,
     dropped: u64,
-    /// The changes of the MCU's view.
+    /// The changes of the MCU's view but the dies' answers ([`Dies`]).
     view: u64,
     look: u64,
     fcse: u32,
+}
+
+/// The NOR dies under the TLBs' entries. A die that programs, erases or is asked for its status answers its reads itself
+/// and its region is a device's until it is done; the array is as it was, so only the entries of its own pages fall.
+#[derive(Default)]
+struct Dies {
+    /// Where each die lies in the arena: `[at, at + len)`.
+    at: Vec<(u32, u32)>,
+    /// The dies whose regions answer with the array, a bit each.
+    direct: u8,
+    /// The view's regions when they were last compared.
+    regions: Vec<Region>,
+}
+
+impl Dies {
+    /// The dies of `f`, whose code pages are on ([`crate::code`]): off, no store has a place.
+    fn new(f: &Fab) -> Dies {
+        Dies {
+            at: f.mem.banks.iter().filter_map(|&(s, _)| f.code.place(s)).collect(),
+            ..Dies::default()
+        }
+    }
+
+    /// The die arena offset `at` lies in.
+    fn of(&self, at: u32) -> Option<usize> {
+        self.at.iter().position(|&(lo, len)| at.wrapping_sub(lo) < len)
+    }
+
+    /// Reads the view's regions again; whether anything moved but what the dies answer their reads with.
+    fn follow(&mut self, f: &Fab) -> bool {
+        let now = f.view.regions();
+        let die = |r: &Region| {
+            r.backing
+                .and_then(|b| f.mem.banks.iter().position(|&(s, _)| s == b.store))
+        };
+        let same = now.len() == self.regions.len()
+            && now
+                .iter()
+                .zip(&self.regions)
+                .all(|(n, o)| n == o || (die(n).is_some() && Region { kind: o.kind, ..*n } == *o));
+        self.regions.clear();
+        self.regions.extend_from_slice(now);
+        self.direct = !0;
+        for r in now.iter().filter(|r| r.kind != ngfxe_emu_bus::kind::FLASH) {
+            if let Some(k) = die(r) {
+                self.direct &= !(1 << k);
+            }
+        }
+        !same
+    }
 }
 
 /// A value of the domains' register with its TLB (in a register file, the executor's one way to a TLB).
@@ -134,6 +186,43 @@ struct Context {
     /// Pages with no entry to make (a device's), by the stamp's count of clears; direct-mapped.
     none: [(u32, u32); 64],
     clears: u32,
+    /// The TLB's entries of the dies' pages, a bit each, and the dies that answered with the array when it was last
+    /// taken up.
+    nor: [u64; TLB_N / 64],
+    direct: u8,
+}
+
+impl Context {
+    /// Follows the dies' answers to `dies`: the entries of those that stopped answering with the array dropped from
+    /// `regs`, the pages found without an entry asked again where one began to. How many entries fell.
+    fn follow(&mut self, regs: &mut Regs, dies: &Dies) -> u64 {
+        let gone = self.direct & !dies.direct;
+        if dies.direct & !self.direct != 0 {
+            self.clears = self.clears.wrapping_add(1);
+        }
+        self.direct = dies.direct;
+        let mut n = 0;
+        if gone == 0 {
+            return n;
+        }
+        for (w, bits) in self.nor.iter_mut().enumerate() {
+            let mut left = *bits;
+            while left != 0 {
+                let b = left.trailing_zeros();
+                left &= left - 1;
+                let e = &mut regs.tlb[w * 64 + b as usize];
+                if dies
+                    .of(e.read.wrapping_add(e.addend) as u32)
+                    .is_some_and(|k| gone >> k & 1 != 0)
+                {
+                    *e = TlbEntry::EMPTY;
+                    *bits &= !(1 << b);
+                    n += 1;
+                }
+            }
+        }
+        n
+    }
 }
 
 /// The blocks of User's code or of the privileged modes'.
@@ -158,8 +247,10 @@ pub(crate) struct McuXlat {
     owner: StoreId,
     /// The sides: User, the privileged modes.
     sides: [Side; 2],
-    /// The view's generation and the NOR regions the windows rest on.
+    /// The view's generation, its changes but the dies' answers, and the NOR regions the windows rest on.
     view_gen: u64,
+    moves: u64,
+    dies: Dies,
     shape: Vec<[u32; 4]>,
     /// The dies that hold a block's code or literals, a bit each.
     coded: u8,
@@ -231,7 +322,7 @@ impl Side {
     }
 
     /// Takes up the context of `dacr` as `stamp` says it must stand; whether the code can be read under it.
-    fn take_up(&mut self, dacr: u32, stamp: Stamp, check: bool, st: &mut XStats) -> bool {
+    fn take_up(&mut self, dacr: u32, stamp: Stamp, dies: &Dies, check: bool, st: &mut XStats) -> bool {
         if self.contexts.get(self.at).is_none_or(|c| c.dacr != dacr) {
             st.switches += 1;
             let i = match self.contexts.iter().position(|c| c.dacr == dacr) {
@@ -245,6 +336,8 @@ impl Side {
                         regs: Regs::boxed(),
                         none: [(1, 0); 64],
                         clears: 0,
+                        nor: [0; TLB_N / 64],
+                        direct: dies.direct,
                     };
                     if self.contexts.is_empty() {
                         // the dispatcher's own register file is the first context's
@@ -275,8 +368,12 @@ impl Side {
         if c.stamp != stamp {
             c.stamp = stamp;
             c.clears = c.clears.wrapping_add(1);
+            c.nor = [0; TLB_N / 64];
+            c.direct = dies.direct;
             st.emptied += 1;
             clear_tlb(&mut self.dispatcher.regs, check);
+        } else if c.direct != dies.direct {
+            st.die_entries += c.follow(&mut self.dispatcher.regs, dies);
         }
         c.ok
     }
@@ -322,6 +419,8 @@ impl McuXlat {
             owner,
             sides: execs.map(|e| Side::new(e, check, setup)),
             view_gen: u64::MAX,
+            moves: 0,
+            dies: Dies::default(),
             shape: Vec::new(),
             coded: 0,
             regime: None,
@@ -396,9 +495,9 @@ impl McuXlat {
         }
         out.push_str(&alloc::format!(
             "mcuxlat   {} cold, {} at a refused instruction, {} outside the NOR's pages, {} left at a run's first \
-             instruction; TLB {} fill(s) ({} taken up at once), {} refused; {} context(s) taken up, {} emptied; {} \
-             code write(s), {} table write(s), {} remap(s), {} look(s), {} flush(es), {} code epoch(s)\nmcuxlat   not \
-             tried:",
+             instruction; TLB {} fill(s) ({} taken up at once), {} refused; {} context(s) taken up, {} emptied, {} \
+             entries of a flash chip dropped alone; {} code write(s), {} table write(s), {} remap(s), {} look(s), {} \
+             flush(es), {} code epoch(s)\nmcuxlat   not tried:",
             x.cold,
             x.refused,
             x.outside,
@@ -408,6 +507,7 @@ impl McuXlat {
             x.unmapped,
             x.switches,
             x.emptied,
+            x.die_entries,
             x.code_writes,
             x.table_writes,
             x.remaps,
@@ -472,8 +572,9 @@ impl Wd2Node {
             }
         };
         let f = &mut *self.fab;
-        let x = McuXlat::new(f, execs, mode, &setup)?;
+        let mut x = McuXlat::new(f, execs, mode, &setup)?;
         f.code.on(&mut f.mem.stores, x.owner);
+        x.dies = Dies::new(f);
         self.mcu_xlat = Some(x);
         if let Some(x) = self.xlat_spare.take() {
             let _ = self.mcu_xlat_put(x);
@@ -518,6 +619,7 @@ impl Wd2Node {
         }
         let f = &mut *self.fab;
         f.code.on(&mut f.mem.stores, x.owner);
+        x.dies = Dies::new(f);
         self.mcu_xlat = Some(x);
         true
     }

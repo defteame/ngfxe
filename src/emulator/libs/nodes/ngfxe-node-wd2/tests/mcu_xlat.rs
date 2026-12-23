@@ -123,6 +123,21 @@ fn a_block_holds_what_the_flash_does() {
     }
 }
 
+/// A die that starts to program takes its own pages out of the blocks' table and leaves the others: entries fall, and
+/// the table is never emptied.
+#[test]
+fn a_die_that_programs_loses_its_own_pages_alone() {
+    let mut n = fast(&writes(Written::Data, false), ON);
+    run(&mut n, POINTS[POINTS.len() - 1]);
+    let said = n.mcu_xlat_report().unwrap();
+    let count = |what: &str| -> u64 {
+        let at = said.find(what).unwrap_or_else(|| panic!("no {what} in {said}"));
+        said[..at].rsplit(' ').next().and_then(|v| v.parse().ok()).unwrap()
+    };
+    assert!(count(" entries of a flash chip dropped alone") > 0, "{said}");
+    assert_eq!(count(" emptied"), 0, "{said}");
+}
+
 /// How the MCU meets Timer1's interrupt.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Meets {
