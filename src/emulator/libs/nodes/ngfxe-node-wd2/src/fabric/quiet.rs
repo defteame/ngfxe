@@ -9,8 +9,7 @@ use ngfxe_emu_core::{Effects, Width};
 use ngfxe_ip_wd2::sysicv::{BANK, FIQ_BASE, IRQ_BASE, SIZE, reg};
 
 use super::Fab;
-use crate::answer::{Answer, answer};
-use crate::map::BLOCKS;
+use crate::answer::{Answer, of_row};
 
 /// Check the actual mapped device as well as the register offset. A moved or aliased
 /// region must go through the ordinary device phase.
@@ -18,7 +17,7 @@ fn controller(r: &ngfxe_emu_bus::Region, w: Width) -> bool {
     if r.kind != kind::MMIO || r.alias_delta != 0 || !r.accepts(w) || r.size != SIZE {
         return false;
     }
-    let model = r.dev.and_then(|id| BLOCKS.get(usize::from(id.0))).map(answer);
+    let model = r.dev.and_then(|id| of_row(usize::from(id.0)));
     matches!(
         (r.base, model),
         (IRQ_BASE, Some(Answer::Icv)) | (FIQ_BASE, Some(Answer::Ficv))
@@ -79,6 +78,8 @@ mod tests {
     use ngfxe_emu_core::{FaultPolicy, NetId};
 
     use super::*;
+    use crate::answer::answer;
+    use crate::map::BLOCKS;
     use ngfxe_emu_bus::{DevId, Region};
 
     #[test]

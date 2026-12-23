@@ -51,7 +51,7 @@ use ngfxe_pmic_uem::dbus::Dbus;
 use ngfxe_subsys_lead3::rx::RxAir;
 use ngfxe_subsys_radio::CellAir;
 
-use crate::answer::{Answer, answer};
+use crate::answer::{Answer, of_row};
 use crate::api::ApiWindow;
 use crate::catchall::CatchAll;
 use crate::codec::Sound;
@@ -486,7 +486,7 @@ impl Devs {
 
     /// A row's read.
     fn read_row(&mut self, row: usize, a: &Access, fx: &mut Effects) -> u32 {
-        match BLOCKS.get(row).map(answer) {
+        match of_row(row) {
             Some(Answer::Ctsi) => {
                 let mut peers = CtsiPeers {
                     reset: &mut self.chip_reset,
@@ -553,7 +553,7 @@ impl Devs {
 
     /// A row's write.
     fn write_row(&mut self, row: usize, a: &Access, value: u32, fx: &mut Effects) {
-        match BLOCKS.get(row).map(answer) {
+        match of_row(row) {
             Some(Answer::Ctsi) => {
                 let mut peers = CtsiPeers {
                     reset: &mut self.chip_reset,
@@ -653,7 +653,7 @@ impl Devs {
 
     /// A row's peek: a model's, side-effect free; `None` for a catch-all.
     fn peek_row(&self, row: usize, off: u32, w: Width) -> Option<u32> {
-        match BLOCKS.get(row).map(answer)? {
+        match of_row(row)? {
             Answer::Ctsi => Device::peek(&*self.ctsi, off, w),
             Answer::Accif => Device::peek(&*self.accif, off, w),
             Answer::Simif => Device::peek(&self.simif, off, w),
@@ -743,7 +743,7 @@ fn osmo_record(o: &mut Osmo, fx: &mut Effects) {
 
 /// Whether row `row` of the SoC table is the API RAM.
 fn is_api(row: usize) -> bool {
-    BLOCKS.get(row).map(answer) == Some(Answer::Api)
+    of_row(row) == Some(Answer::Api)
 }
 
 /// The part's bus errors: an address nothing decodes aborts \[S\], as does a fetch nothing executable backs; a

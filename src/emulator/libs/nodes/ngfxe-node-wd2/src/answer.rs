@@ -13,7 +13,7 @@
 //! ([`crate::wiring::TRACE`]). The DSP's large RAM and the API RAM are stores in the DSP's order, each behind the
 //! MCU's lanes ([`crate::dsp_views`], [`crate::api`]). Every other row is a catch-all ([`crate::catchall`]).
 
-use crate::map::Block;
+use crate::map::{BLOCKS, Block};
 
 /// What answers a row.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug)]
@@ -118,48 +118,74 @@ pub enum Answer {
 
 /// What answers `b`, by its name in the table.
 #[must_use]
-pub fn answer(b: &Block) -> Answer {
-    match b.name {
-        "NOR.CS0" | "NOR.CS1" | "NOR.CS2" | "SDRAM" => Answer::Board,
-        "SRAM" => Answer::Sram,
-        "ROM" => Answer::Rom,
-        "DSP.MEM" => Answer::DspMem,
-        "API" => Answer::Api,
-        "LEAD3MMI" => Answer::Lead3Mmi,
-        "TC" => Answer::Tc,
-        "BRAIN" => Answer::SysCtl,
-        "ICV" => Answer::Icv,
-        "FICV" => Answer::Ficv,
-        "TIMER" => Answer::Timers,
-        "MCUPLL" => Answer::McuPll,
-        "DSPPLL" => Answer::DspPll,
-        "ACCPLL" => Answer::AccPll,
-        "DSPMIF" => Answer::DspMif,
-        "UIF" => Answer::Uif,
-        "CTSI" => Answer::Ctsi,
-        "ACCIF" => Answer::Accif,
-        "SIMIF" => Answer::Simif,
-        "PUP" => Answer::Pup,
-        "TESTIF" => Answer::TestIf,
-        "STI" => Answer::Sti,
-        "SDMA" => Answer::Sdma,
-        "DIF" => Answer::Dif,
-        "GPIO" => Answer::Gpio,
-        "MMC" => Answer::Mmc,
-        "CCP" => Answer::Ccp,
-        "MFI" => Answer::Mfi,
-        "CODER" => Answer::Coder,
-        "SCU" => Answer::Scu,
-        "RHEA" => Answer::Rhea,
-        "TRACE" => Answer::Trace,
+pub const fn answer(b: &Block) -> Answer {
+    match b.name.as_bytes() {
+        b"NOR.CS0" | b"NOR.CS1" | b"NOR.CS2" | b"SDRAM" => Answer::Board,
+        b"SRAM" => Answer::Sram,
+        b"ROM" => Answer::Rom,
+        b"DSP.MEM" => Answer::DspMem,
+        b"API" => Answer::Api,
+        b"LEAD3MMI" => Answer::Lead3Mmi,
+        b"TC" => Answer::Tc,
+        b"BRAIN" => Answer::SysCtl,
+        b"ICV" => Answer::Icv,
+        b"FICV" => Answer::Ficv,
+        b"TIMER" => Answer::Timers,
+        b"MCUPLL" => Answer::McuPll,
+        b"DSPPLL" => Answer::DspPll,
+        b"ACCPLL" => Answer::AccPll,
+        b"DSPMIF" => Answer::DspMif,
+        b"UIF" => Answer::Uif,
+        b"CTSI" => Answer::Ctsi,
+        b"ACCIF" => Answer::Accif,
+        b"SIMIF" => Answer::Simif,
+        b"PUP" => Answer::Pup,
+        b"TESTIF" => Answer::TestIf,
+        b"STI" => Answer::Sti,
+        b"SDMA" => Answer::Sdma,
+        b"DIF" => Answer::Dif,
+        b"GPIO" => Answer::Gpio,
+        b"MMC" => Answer::Mmc,
+        b"CCP" => Answer::Ccp,
+        b"MFI" => Answer::Mfi,
+        b"CODER" => Answer::Coder,
+        b"SCU" => Answer::Scu,
+        b"RHEA" => Answer::Rhea,
+        b"TRACE" => Answer::Trace,
         _ => Answer::CatchAll,
     }
+}
+
+/// What answers each row of [`BLOCKS`], in its order.
+static ANSWERS: [Answer; BLOCKS.len()] = {
+    let mut all = [Answer::CatchAll; BLOCKS.len()];
+    let mut i = 0;
+    while i < all.len() {
+        all[i] = answer(&BLOCKS[i]);
+        i += 1;
+    }
+    all
+};
+
+/// What answers row `row` of [`BLOCKS`]; `None` past its end.
+#[must_use]
+#[inline]
+pub fn of_row(row: usize) -> Option<Answer> {
+    ANSWERS.get(row).copied()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::map::{BLOCKS, Kind};
+    use crate::map::Kind;
+
+    #[test]
+    fn a_row_s_number_gives_what_its_name_does() {
+        for (i, b) in BLOCKS.iter().enumerate() {
+            assert_eq!(of_row(i), Some(answer(b)), "{}", b.name);
+        }
+        assert_eq!(of_row(BLOCKS.len()), None);
+    }
 
     /// Every model answers one row, each at the place its model's block has; the memories are the table's memories;
     /// everything else is a catch-all.
