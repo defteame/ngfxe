@@ -463,6 +463,8 @@ export interface PhonesSlice {
   saveConfig(key: string, options: PhoneOptions, dsp: DspMode): void;
   /** The running phone's configuration changed: Live applied and kept, On restart held, Fixed refused. */
   changeRunning(patch: Partial<PhoneOptions>, dsp?: DspMode): void;
+  /** What a slider moved on the running phone kept with it now, not once it settles. */
+  keepMoved(): void;
   /** The running phone's links that did not open, tried again. */
   retryLinks(): void;
   /** The running phone's `link` on a port that nothing has, which its options then keep. */

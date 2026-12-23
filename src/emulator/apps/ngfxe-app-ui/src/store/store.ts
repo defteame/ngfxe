@@ -1353,6 +1353,7 @@ export function createAppStore(core: Core, deps: Deps): AppStore {
           return;
         }
         set({ ask: null, stopProblem: null });
+        if (!deleting) get().keepMoved();
         // what waited for a restart is kept with the phone: its next start has it
         const { options: waits, dsp } = get().pending;
         const options = { ...p.options, ...waits };

@@ -1540,3 +1540,22 @@ describe("a plug kept while the phone ran, the phone started again just after St
     expect(store.getState().phone?.status.attached[1]).toBe("car-kit");
   });
 });
+
+describe("a slider moved on the running phone just before Stop", () => {
+  it.each([
+    ["a setting of its world", { sensors: { heading: 900 } }],
+    ["how strongly its display's glass shows", { lcd_strength: 40 }],
+  ])("keeps %s with the phone: Stop does not wait for it to settle", async (_, moved) => {
+    const store = createAppStore(createMockCore({ tickMs: 20 }), fakeDeps());
+    await store.getState().start();
+    for (let i = 0; i < 200 && store.getState().library === null; i++) await wait(10);
+    const key = "phone:everyday";
+    await store.getState().startPhone(key);
+    for (let i = 0; i < 400 && store.getState().phone?.status.powered !== true; i++) await wait(10);
+    store.getState().changeRunning(moved);
+    expect(store.getState().phone?.options).toMatchObject(moved);
+    store.getState().stop(true);
+    for (let i = 0; i < 200 && store.getState().closing; i++) await wait(10);
+    expect(store.getState().library?.options.find(([k]) => k === key)?.[1]).toMatchObject(moved);
+  });
+});

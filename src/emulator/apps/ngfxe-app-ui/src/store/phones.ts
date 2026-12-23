@@ -207,13 +207,15 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
   /** The revision a model's build is for, at first: its first that runs (none known yet: null). */
   const firstRuns = (product: string): string | null => revisionsOf(get(), product).find((r) => r.runs)?.board ?? null;
   /** What a slider moves on the running phone, the settings of its world and its LCD's strength, kept with it once they
-   *  stop moving (a slider sends each step; the phone's record is written once, `SETTLED_MS` after the last). */
+   *  stop moving (a slider sends each step; the phone's record is written once, `SETTLED_MS` after the last), or as
+   *  the phone stops (`keepMoved`). */
   let settledTimer: ReturnType<typeof setTimeout> | undefined;
+  let moved: string | null = null;
   const keepSettled = (key: string) => {
     clearTimeout(settledTimer);
+    moved = key;
     settledTimer = setTimeout(() => {
-      const p = get().phone;
-      if (p?.key === key) core.remember(key, p.options);
+      get().keepMoved();
     }, SETTLED_MS);
   };
   const keepSnapshots = (key: string, list: SnapshotInfo[]) => {
@@ -880,6 +882,13 @@ export function phonesSlice(core: Core, set: StoreApi<AppState>["setState"], get
       const running: DspMode = get().dsp;
       const d = dsp === undefined ? get().pending.dsp : dsp === running ? null : dsp;
       set({ pending: { options: later, dsp: d } });
+    },
+
+    keepMoved() {
+      clearTimeout(settledTimer);
+      const p = get().phone;
+      if (p?.key === moved) core.remember(p.key, p.options);
+      moved = null;
     },
 
     retryLinks() {
