@@ -45,6 +45,9 @@ pub struct Roots {
 /// The folder of a data home that holds the desktop app's web view profile ([`Roots::webview`]).
 pub const WEBVIEW: &str = "webview";
 
+/// The file in the data root that the desktop app locks while it runs ([`Roots::in_use`]).
+const IN_USE: &str = "in-use";
+
 impl Roots {
     /// The host's roots: the user's folders, `NGFXE_CACHE` for the die cache.
     ///
@@ -102,6 +105,13 @@ impl Roots {
             Home::Beside(dir) => Ok(Roots::portable(dir)),
             Home::User | Home::Unwritable { .. } => Roots::of_host(),
         }
+    }
+
+    /// The empty file the desktop app locks while it runs, so that one copy has the data folder (its `one_copy`): only
+    /// the system's lock on it counts, never the file. *Storage…* neither counts nor clears it.
+    #[must_use]
+    pub fn in_use(&self) -> PathBuf {
+        self.data.join(IN_USE)
     }
 
     /// The phones' root.

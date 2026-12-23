@@ -21,7 +21,7 @@ workspace = true
 [features]
 # The end-to-end tier's host: scripted dialog answers, noted folders, drags played as Tauri plays them
 # (src/test_host.rs) and focus changes read through Win32 (src/foreground.rs). Never in a package.
-test-host = ["windows/Win32_Foundation", "windows/Win32_System_Threading", "windows/Win32_UI_WindowsAndMessaging"]
+test-host = ["windows/Win32_System_Threading"]
 # The `tiku` family, in bring-up, in no default bundle (`ngfxe-app-driver`'s `tiku`): a desktop app built with it lists
 # the Nokia 6230 among the models, marked as early, builds its die from a person's own package and runs it. The release
 # is built without it.
@@ -40,10 +40,18 @@ rfd = { workspace = true }
 ngfxe-update = { workspace = true }
 # percent-encoding of the page's query values
 ngfxe-bytes = { workspace = true }
+# the data folder's mark on the window (src/one_copy.rs)
+ngfxe-digest = { workspace = true }
 
-# the monitor's raw DPI (src/monitor.rs), for the phone's real size
+# the monitor's raw DPI (src/monitor.rs), for the phone's real size, and the open copy's window, found and brought to
+# the front by a second start (src/one_copy/window.rs)
 [target.'cfg(windows)'.dependencies]
-windows = { workspace = true, features = ["Win32_Graphics_Gdi", "Win32_UI_HiDpi"] }
+windows = { workspace = true, features = [
+  "Win32_Foundation",
+  "Win32_Graphics_Gdi",
+  "Win32_UI_HiDpi",
+  "Win32_UI_WindowsAndMessaging",
+] }
 
 [build-dependencies]
 tauri-build = { workspace = true }
@@ -53,3 +61,5 @@ ngfxe-skin = { workspace = true }
 [dev-dependencies]
 # envelopes in the protocol's current version, for the tier host's tests
 ngfxe-app-proto = { workspace = true }
+# scratch folders
+ngfxe-testkit = { workspace = true }

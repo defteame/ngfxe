@@ -607,3 +607,35 @@ fn the_links_reach_a_pc_tool_on_this_computer_from_the_desktop_app() {
     let _ = e2e(test, &inp, &[], &["links"]);
     remove(&inp.root);
 }
+
+/// One copy of the app for each data folder: a second start brings the open window up again, minimised too, and ends;
+/// one with an IMAGE says it was not started; another data folder opens beside it. A copy busy for a moment, or just
+/// closing, is waited for; one that hangs, or closes too long, ends the start in words; after a killed one the next
+/// start opens at once (`desktop-one-copy.mjs`).
+#[test]
+#[ignore = "gate: the desktop shell and WebView2 (cargo xtask validate --tier default)"]
+fn a_second_start_shows_the_window_already_open_or_says_why_not_in_the_desktop_app() {
+    let test = "desktop_app::a_second_start_shows_the_window_already_open_or_says_why_not_in_the_desktop_app";
+    let Some(inp) = inputs_with(test, "one-copy", false) else {
+        return;
+    };
+    let image = inp.root.join("any.nor");
+    std::fs::write(&image, premade::synthetic_die(1 << 16, 3)).expect("the image");
+    let s = |p: &Path| p.display().to_string();
+    let out = Command::new(&inp.node)
+        .arg(repo_root().join("src/emulator/apps/ngfxe-app-ui/test/desktop-one-copy.mjs"))
+        .args(["--exe", &s(&inp.exe), "--data", &s(&inp.data), "--image", &s(&image)])
+        .args(["--other", &s(&inp.root.join("other"))])
+        .args(["--port", &free_port().to_string()])
+        .args(["--other-port", &free_port().to_string()])
+        .output()
+        .expect("node runs");
+    let text = String::from_utf8_lossy(&out.stdout);
+    say(&format!("{test}: {}", text.trim()));
+    assert!(
+        out.status.success(),
+        "{test}: stdout {text}; stderr {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    remove(&inp.root);
+}

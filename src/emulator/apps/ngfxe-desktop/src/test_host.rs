@@ -26,11 +26,14 @@
 //!   eight), so a scene whose menu closed on a blur says what took it; and a focus steal on request (`steal_focus`: the
 //!   host's own small window shown in front and focused, then hidden and the focus given back), which Windows does not
 //!   let a background program do.
+//! - **A second start** (`crate::one_copy`): the window minimised on request, the program hung (`hang`: its main thread
+//!   held for the milliseconds given) or slow to end (`end_after`: its end held for them, once its window is gone, as
+//!   by a phone being saved).
 //!
 //! The IPC command `test_host` takes `{ answer?: [[path…]…], drag?: { enter: [path…] } | "leave" | { drop: [path…] },
-//! close?: true, quit?: true, lose?: "raw" | "blob", steal_focus?: true | "ready", peek?: true }` and answers `{ asked:
-//! [{ title, pick, dir? }…], opened: [dir…], outside: [url…], window: { title, theme, choice, dark, kept, size, least },
-//! channel: { json, raw, lost, phone: { steps, guest_ms, state }, large: { kind: { count, most } }, posted: { type:
+//! close?: true, quit?: true, lose?: "raw" | "blob", steal_focus?: true | "ready", minimise?: true, hang?: ms, end_after?:
+//! ms, peek?: true }` and answers `{ asked: [{ title, pick, dir? }…], opened: [dir…], outside: [url…], window: { title,
+//! theme, choice, dark, kept, size, least, minimised }, channel: { json, raw, lost, phone: { steps, guest_ms, state }, large: { kind: { count, most } }, posted: { type:
 //! count }, skin: { asked, blobs, last_bytes, refused, last_refusal } }, focus: [{ ms, program, title }…] }`: what was
 //! asked and opened since the last call, the window, the channel's and the page's counts since the start, and the
 //! focus. With `peek`, nothing is emptied, so the next call sees the same asks and opens again.
@@ -75,6 +78,8 @@ pub(crate) struct Script {
     /// What took the focus each time the main window lost it (the last `FOCUS_KEPT`): when (ms since the epoch), the
     /// foreground's program and title (`crate::foreground`).
     focus: Mutex<VecDeque<Value>>,
+    /// How long the program's end is held, milliseconds (`end_after`).
+    end_after: AtomicU64,
 }
 
 /// How many focus losses are kept.
@@ -201,6 +206,11 @@ impl Script {
         false
     }
 
+    /// The program is ending, its window gone: held as long as the test asked (`end_after`).
+    pub(crate) fn ending(&self) {
+        pause(self.end_after.load(Ordering::Relaxed));
+    }
+
     /// Counts a large message of `kind` and `size` bytes.
     fn tally(&self, kind: &str, size: usize) {
         let mut large = self.large.lock().unwrap_or_else(PoisonError::into_inner);
@@ -302,6 +312,15 @@ impl Dialogs for Script {
     }
 }
 
+/// Holds this thread for `ms` milliseconds.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "the tier's host alone (the feature test-host, never in a package): a program that hangs or ends slowly"
+)]
+fn pause(ms: u64) {
+    std::thread::sleep(std::time::Duration::from_millis(ms));
+}
+
 /// A JSON array of paths.
 fn paths(v: &Value) -> Result<Vec<PathBuf>, String> {
     v.as_array()
@@ -367,6 +386,18 @@ pub(crate) fn test_host(app: AppHandle, state: State<'_, Desktop>, request: Valu
         };
         steal_focus(&app, now);
     }
+    if request.get("minimise").and_then(Value::as_bool) == Some(true)
+        && let Some(w) = app.get_webview_window("main")
+    {
+        let _ = w.minimize();
+    }
+    if let Some(ms) = request.get("end_after").and_then(Value::as_u64) {
+        script.end_after.store(ms, Ordering::Relaxed);
+    }
+    if let Some(ms) = request.get("hang").and_then(Value::as_u64) {
+        // a command without `async` runs on the main thread, the window's
+        pause(ms);
+    }
     if request.get("quit").and_then(Value::as_bool) == Some(true) {
         app.exit(0);
     }
@@ -374,6 +405,7 @@ pub(crate) fn test_host(app: AppHandle, state: State<'_, Desktop>, request: Valu
     let window = app.get_webview_window("main").map(|w| {
         let mut facts = state.look.facts(&w);
         facts["least"] = json!(crate::MIN_SIZE);
+        facts["minimised"] = json!(w.is_minimized().unwrap_or(false));
         facts
     });
     let phone = {

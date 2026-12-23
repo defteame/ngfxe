@@ -545,6 +545,8 @@ and the wrong figure goes when the browser restarts.
 *Settings › Storage…* says where and how much, and opens the folder. It also switches a portable copy to your user
 folders from its next start (what is kept stays where it is).
 
+One copy runs for each of these folders: starting ngfxe again shows the window you have open.
+
 ### Captured sounds
 
 With the DSP in LLE mode ([LLE and HLE](../architecture/processors-and-dsp.md#lle-and-hle)), a phone keeps each sound
@@ -709,3 +711,4 @@ and `cargo xtask` refuses one that does not exist. The cache and a published fol
 | No internet beyond the operator | no gateway runs, or it runs for another page's origin; *Enable internet* says why |
 | A call's first seconds are slow in the browser with the phone's own DSP code | the page is not cross-origin isolated: that needs HTTPS or `127.0.0.1`, and a proxy may strip the headers. *Help › About this phone* says which |
 | The desktop app does not start | a message box says why, such as no WebView2 runtime |
+| *ngfxe is already running*, but there is no window | it is still saving a phone, or it hangs: wait a moment, then end it in Task Manager |

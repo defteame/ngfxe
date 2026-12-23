@@ -765,6 +765,7 @@ allow = [ # modules allowed `unsafe` with a reason each (`docs/decisions.md#unsa
   "src/emulator/libs/host/ngfxe-hostlink/src/bind.rs",           # the PC tools' ports asked for exclusively (setsockopt SO_EXCLUSIVEADDRUSE)
   "src/emulator/apps/ngfxe-desktop/src/monitor.rs",              # the monitor's raw DPI for the phone's real size (MonitorFromWindow, GetDpiForMonitor)
   "src/emulator/apps/ngfxe-desktop/src/foreground.rs",           # test-host only: the program and title of the window that took the focus (GetForegroundWindow, GetWindowThreadProcessId, OpenProcess, QueryFullProcessImageNameW, GetWindowTextW)
+  "src/emulator/apps/ngfxe-desktop/src/one_copy/window.rs",      # the open copy's window, for a second start: marked by its data folder (SetPropW), found (FindWindowExW, GetPropW), asked for an answer (SendMessageTimeoutW), restored and brought to the front (IsIconic, ShowWindowAsync, GetLastActivePopup, SetForegroundWindow)
   "src/emulator/libs/translator/ngfxe-xlat-wasm/src/js.rs",      # the translator's browser executor: a generated block called through the function table, its trampolines' context
   "src/emulator/libs/translator/ngfxe-xlat-native/src/arena.rs", # the desktop executor's code arena: memory mapped once, written by cranelift-jit, made executable when sealed, huge pages advised when packed
   "src/emulator/libs/translator/ngfxe-xlat-native/src/jit.rs",   # the desktop executor: compiled blocks called as functions (chained successors through the held link), trampoline context, the module Send, prefetch hints

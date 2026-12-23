@@ -295,6 +295,22 @@ The window's web view profile goes with the data: a portable copy's in `data\web
 Tauri keeps it. *Storage…* neither counts nor clears it. The profile is the web view's files, held open while the
 window is up.
 
+#### One copy for each data folder
+
+Two copies over one data folder would run the same phone, and the last to stop would write its memory over the other's.
+So the first copy locks the file `in-use` in the data folder (`Roots::in_use`) until its process ends:
+
+- The lock is the system's and goes with the process, also after a crash. The empty file stays and means nothing.
+- A second start brings the first one's window to the front, also a minimised one, and ends. Started with a flash
+  image, it says first that the image was not started.
+- A copy that is just closing, its phone being saved, has no window. The second start waits for it, 10 seconds at most,
+  and then opens as usual.
+- After those 10 seconds, or where the window doesn't answer, it says so and ends.
+- Where no lock can be taken, the app starts without one.
+
+*Storage…* neither counts nor clears `in-use`. The window is found through Win32, so this is Windows' way: macOS and
+Linux are not tried, and a second start there would end in the words.
+
 #### Its own updates
 
 `ngfxe-update` updates the desktop app, and the studio too. A release build asks GitHub at its start and once a day,

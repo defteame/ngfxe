@@ -14,6 +14,8 @@ sound). Layer `apps`, native only.
 - Folders are decided in one place (`ngfxe_host::portable::home`): `--data DIR` (`NGFXE_DESKTOP_DATA`), a portable
   copy's folder beside the program (`portable.txt`, or `--portable`), or the user's folders
   ([where things are kept](../../../../docs/guide/running-ngfxe.md#where-things-are-kept)).
+- One copy runs for each data folder (`src/one_copy.rs`): a second start brings the open window to the front and ends
+  ([one copy for each data folder](../../../../docs/architecture/apps.md#one-copy-for-each-data-folder)).
 - The window (`src/look.rs`, `src/webview.rs`) takes the page's title and theme; the web view's own background
   calls are off.
 - Updates (`src/update.rs`, over `ngfxe-update`): a release build checks GitHub at start and once a day,

@@ -8,7 +8,7 @@
 //! inside the data folder, a portable copy's `config\` and `dies\` in its data folder) is listed once, and named once
 //! among the folders. A die cache this app only reads is neither listed nor touched, nor is the window's web view
 //! profile where the home holds it (`Roots::webview`: a portable copy's `data\webview\`): the web view's files, held
-//! open while the window is up, never ngfxe's data.
+//! open while the window is up, never ngfxe's data; nor the file a running copy locks (`Roots::in_use`).
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -30,9 +30,10 @@ fn roots(c: &Core) -> Vec<(PathBuf, &'static str)> {
     v
 }
 
-/// What may lie in a root but is not this app's to count or clear: the window's web view profile.
+/// What may lie in a root but is not to count or clear: the window's web view profile, and the file a running copy
+/// holds the data folder by (gone, it would let a second copy in).
 fn not_ours(r: &Roots) -> Vec<PathBuf> {
-    r.webview.iter().cloned().collect()
+    r.webview.iter().cloned().chain([r.in_use()]).collect()
 }
 
 /// The folders *Storage…* names: each root once, and one inside another only as part of it.
@@ -158,7 +159,7 @@ impl Core {
     }
 
     /// `clear_data`: everything in the roots removed (not while a phone runs), the library listed again, then the use
-    /// told; what does not go is said. The window's web view profile stays ([`not_ours`]).
+    /// told; what does not go is said. The window's web view profile and the lock's file stay ([`not_ours`]).
     pub(super) fn clear_data(&mut self) {
         if self.storage_busy().is_none() {
             let apart = not_ours(&self.roots);
@@ -168,7 +169,7 @@ impl Core {
                     continue;
                 };
                 for e in entries.flatten() {
-                    // the web view's, or what holds it
+                    // one of these, or what holds it
                     if apart.iter().any(|a| a.starts_with(e.path())) {
                         continue;
                     }
@@ -250,14 +251,16 @@ mod tests {
         }
     }
 
-    /// A portable copy's web view profile, in its data folder, is neither listed nor a leftover.
+    /// A portable copy's web view profile, in its data folder, is neither listed nor a leftover; nor is the file it
+    /// locks there.
     #[test]
-    fn a_portable_copy_s_web_view_profile_is_not_listed() {
+    fn a_portable_copy_s_web_view_profile_and_lock_are_not_listed() {
         let t = TempDir::new("storage-webview").unwrap();
         let r = Roots::portable(&t.path().join("data"));
         put(&r.phones().join("mine/phone.toml"), 3);
         let profile = r.webview.clone().unwrap();
         put(&profile.join("EBWebView/Default/Preferences"), 7);
+        put(&r.in_use(), 0);
         std::fs::create_dir_all(profile.join("EBWebView/Default/Cache")).unwrap();
         let roots = [
             (r.data.clone(), ""),

@@ -22,6 +22,7 @@
 //!   nor cleared by *Storage…* (`Roots::webview`). A portable copy that cannot write its folder asks first
 //!   ([`unwritable`]). The page shows the folder and changes a portable copy's setting for the next start
 //!   (`data_home`, `data_home_keep`).
+//! - **One copy for each data folder** ([`one_copy`]): a second start brings the open window to the front and ends.
 //! - **Command line** ([`USAGE`]): an IMAGE is added to the flash images and switched on with the options given (the
 //!   app's `?power=KEY` and its parameters). The emulator's other options are `ngfxe run`'s.
 //! - **Closing the window** while a phone runs, or while the page holds the close (`hold_close`: an unsaved skin draft),
@@ -80,6 +81,7 @@ mod foreground;
 mod ground;
 mod look;
 mod monitor;
+mod one_copy;
 #[cfg(feature = "test-host")]
 mod test_host;
 mod update;
@@ -677,6 +679,13 @@ fn main() -> std::process::ExitCode {
             return std::process::ExitCode::from(2);
         }
     };
+    // one copy for each data folder: another one's window comes to the front, and this start ends. Before a staged
+    // update is swapped in, so two starts never do that at once
+    let held = match one_copy::hold(&roots, cli.image.as_deref(), refuse) {
+        Ok(h) => h,
+        Err(code) => return code,
+    };
+    let mark = held.mark();
     let home = Home {
         found: cli.found.clone(),
         folder: roots.data.clone(),
@@ -753,6 +762,7 @@ fn main() -> std::process::ExitCode {
             let desktop = app.state::<Desktop>();
             let w = main_window(app, &desktop, &url, webview.as_ref())?;
             desktop.look.shown(&w);
+            mark.put_on(&w);
             let _ = window.set(w);
             Ok(())
         })
@@ -781,6 +791,8 @@ fn main() -> std::process::ExitCode {
                 if let tauri::RunEvent::Exit = event {
                     // the phone closed and its files written before the process ends; then, after a restart's swap,
                     // the updated program started
+                    #[cfg(feature = "test-host")]
+                    handle.state::<Desktop>().script.ending();
                     handle.state::<Desktop>().stop();
                     update::at_end(&handle.state::<ngfxe_update::shell::Shell>());
                 }
@@ -789,6 +801,8 @@ fn main() -> std::process::ExitCode {
     match result {
         Ok(()) => std::process::ExitCode::SUCCESS,
         Err(e) => {
+            // the folder is free for another start while the words are read
+            drop(held);
             refuse(&why_not(&e));
             std::process::ExitCode::from(1)
         }
