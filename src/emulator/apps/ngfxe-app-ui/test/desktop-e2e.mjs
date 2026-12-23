@@ -76,7 +76,7 @@
 //            Cancel keeps it running; closed again and Stop: the phone stops, the window closes and the shell exits,
 //            the clock written
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 
@@ -428,6 +428,25 @@ async function menu(p, name, item) {
   await clickSettled(p, '[role="menuitem"]', item);
 }
 
+/** The file `to` as `act` has the app write it (a click whose save dialog is answered with `to`): what an earlier act or
+ *  another run left at `to`, and at `beside`, is taken away first, and the file counts once two looks in a row find it
+ *  with the same size. */
+async function written(to, act, ms = 60000, beside = []) {
+  for (const f of [to, ...beside]) rmSync(f, { force: true });
+  await act();
+  let size = 0;
+  await until(
+    () => {
+      const now = statSync(to, { throwIfNoEntry: false })?.size ?? 0;
+      const same = now > 0 && now === size;
+      size = now;
+      return same;
+    },
+    ms,
+    `${basename(to)} written`,
+  );
+}
+
 /** The skin editor scenes' host (`skin-editor-scenes.mjs`'s `host`): a package's export from the Skins page, and a
  *  file the editor saves, each written where the save dialog is answered, in the run's folder `folder`, and its bytes
  *  read back. */
@@ -438,16 +457,14 @@ function desktopExports(p, folder) {
     exportOf: async (id) => {
       const to = join(out, `${id}.ngfxe-skin`);
       await p.host({ answer: [[to]] });
-      await press(p, `[data-skin-package="${id}"] button`, "Export");
-      await until(() => existsSync(to), 60000, `${id}'s export written`);
+      await written(to, () => press(p, `[data-skin-package="${id}"] button`, "Export"));
       return readFileSync(to);
     },
     // a file `act` saves where the save dialog is answered, and what that dialog proposed
     savedAs: async (suffix, act) => {
       const to = join(out, `saved${suffix}`);
       await p.host({ answer: [[to]] });
-      await act();
-      await until(() => existsSync(to), 60000, `${basename(to)} written`);
+      await written(to, act);
       return { bytes: readFileSync(to), to, asked: (await p.host({})).asked };
     },
   };
@@ -1035,12 +1052,12 @@ async function test_dialogs(p) {
     step("dialogs: Export phone instance");
     mkdirSync(out, { recursive: true });
     const zip = join(out, "export.zip");
-    await dialog([zip], "Export phone instance", () => exportCard(p, a.name));
-    const saved = await until(() => (existsSync(zip) && statSync(zip).size > 0 ? zip : null), 120000, "the zip").catch(
-      () => null,
+    const export_ = () => dialog([zip], "Export phone instance", () => exportCard(p, a.name));
+    const saved = await written(zip, export_, 120000).then(
+      () => true,
+      () => false,
     );
-    // the zip is written under a temporary name and renamed: whole once it is there
-    r.export = saved ? (zipNames(readFileSync(saved))?.map((e) => e.name) ?? null) : null;
+    r.export = saved ? (zipNames(readFileSync(zip))?.map((e) => e.name) ?? null) : null;
     await dialog([], "Export phone instance", () => exportCard(p, a.name));
     await sleep(1500);
     r.given_up = readdirSync(out).length === 1;
@@ -1721,8 +1738,7 @@ async function test_sounds(p) {
     mkdirSync(out, { recursive: true });
     const to = join(out, name);
     await p.host({ answer: [[to]] });
-    await click(p, `[data-sound-take="${name}"] button[aria-label^="Save…"]`, "");
-    await until(() => existsSync(to), 60000, "the copy written");
+    await written(to, () => click(p, `[data-sound-take="${name}"] button[aria-label^="Save…"]`, ""));
     const kept = join(on.phone.folder, "sounds", name);
     r.same_bytes = existsSync(kept) && Buffer.compare(readFileSync(to), readFileSync(kept)) === 0;
     const asked = (await p.host({})).asked.find((x) => String(x.pick).startsWith("save "));
@@ -2352,8 +2368,7 @@ async function test_import_names(p) {
   const proposed = `${a.name}.zip`;
   const zip = join(dir, "export.zip");
   await p.host({ answer: [[zip]] });
-  await exportCard(p, a.name);
-  await until(() => (existsSync(zip) && statSync(zip).size > 0 ? zip : null), 120000, "the zip");
+  await written(zip, () => exportCard(p, a.name), 120000);
   const bytes = readFileSync(zip);
   await deletePhone(p, a.key, a.name);
   const images = (await state(p)).firmwareImages.map((i) => i.key);
@@ -2426,8 +2441,7 @@ async function test_export_image(p) {
   /** `act` (a click that asks the save dialog) answered with `to`: once `to` is written (any NAND beside it first). */
   const savedAt = async (to, act) => {
     await p.host({ answer: [[to]] });
-    await act();
-    await until(() => (existsSync(to) && statSync(to).size > 0) || null, 120000, `${basename(to)} written`);
+    await written(to, act, 120000, [nandOf(to)]);
   };
   /** What the image `key`'s row on its model's page says of its flash memories ("NOR and NAND", "NOR only"). */
   const memories = (key) =>
@@ -2567,8 +2581,7 @@ const TESTS = {
       exportOf: async (id) => {
         const to = join(out, `${String(++n)}-${id}.ngfxe-skin`);
         await p.host({ answer: [[to]] });
-        await press(p, `[data-skin-package="${id}"] button`, "Export");
-        await until(() => existsSync(to), 60000, `${id}'s export written`);
+        await written(to, () => press(p, `[data-skin-package="${id}"] button`, "Export"));
         return readFileSync(to);
       },
     });
