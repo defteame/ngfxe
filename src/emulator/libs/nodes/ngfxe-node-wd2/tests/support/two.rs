@@ -16,6 +16,7 @@ use ngfxe_node_wd2::levers;
 use ngfxe_node_wd2::{ENTRY, NOR_SLOT, TIME_BASE, Wd2Builder, Wd2Node, Wd2Options, board_facts};
 use ngfxe_pmic_uem::uemek;
 use ngfxe_subsys_lead3::instance::MEM;
+use ngfxe_xlat::exec::Safe;
 
 use super::Quiet;
 use super::asm::Asm;
@@ -510,9 +511,46 @@ pub(crate) fn state(n: &mut Wd2Node) -> Vec<(String, Vec<u8>)> {
         .collect()
 }
 
+/// How many instructions of the DSP's ran in blocks, of how many, and how many blocks were made.
+pub(crate) fn ran(n: &Wd2Node) -> (u64, u64, u64) {
+    let r = n.dsp_xlat_report().expect("a translator");
+    let count = |end: &str| {
+        r.split(end)
+            .next()
+            .and_then(|t| t.rsplit(' ').next())
+            .and_then(|t| t.parse().ok())
+            .unwrap_or_else(|| panic!("{r}"))
+    };
+    (
+        count(" instruction(s) run translated"),
+        n.dsp().lead3().unwrap().agent.core().instret(),
+        count(" block(s) made"),
+    )
+}
+
+/// The node with the DSP's two stacks laid and its instruction cache on before it enters `at`: no block is entered while a
+/// stack pointer was never written, and none is made of code in memory that waits but through the cache.
+pub(crate) fn stacked(mut n: Wd2Node, at: u32) -> Wd2Node {
+    const FIRST: usize = 0x1_0000;
+    let mut p = Vec::new();
+    put(&mut p, 0x18, 0x1000); // SP
+    put(&mut p, 0x4C, 0x1100); // SSP
+    ins(&mut p, "0100011E kkkk0111", &[(b'k', 14)], None); // BSET CAEN
+    ins(&mut p, "0100011E kkkk0111", &[(b'k', 13)], None); // BSET CACLR
+    p.extend_from_slice(&far(at));
+    let f = n.fab_mut();
+    let ram = f.mem.stores.bytes_mut(f.dsp_ram);
+    ram[FIRST..][..p.len()].copy_from_slice(&p);
+    ram[RESET_IN_RAM as usize..][..4].copy_from_slice(&far(LARGE_RAM + FIRST as u32));
+    n
+}
+
+/// In [`same`]'s switches: the DSP's translator over the safe executor, a block made at an address's first meeting.
+pub(crate) const BLOCKS: &str = "blocks";
+
 /// The node of `make` step by step, against others with the app's switches and those of `more` each, every section the same
 /// at each of `points`; the others at the last. A switch of the app's of which `more` names a row is left to that row, and
-/// the DSP is interpreted: its blocks have tests of their own (`dsp_xlat.rs`).
+/// the DSP is interpreted but where `more` has [`BLOCKS`].
 pub(crate) fn same<const N: usize>(make: &dyn Fn() -> Wd2Node, more: [&[&str]; N], points: &[u64]) -> [Wd2Node; N] {
     let mut slow = make();
     let mut fast = more.map(|more| {
@@ -523,8 +561,12 @@ pub(crate) fn same<const N: usize>(make: &dyn Fn() -> Wd2Node, more: [&[&str]; N
                     .iter()
                     .any(|m| m.strip_prefix(all).is_some_and(|row| row.starts_with('.')))
         };
-        for name in levers::ALL.iter().filter(|all| !left_out(all)).chain(more) {
-            assert!(n.set_speed(name, true), "{name}");
+        for &name in levers::ALL.iter().filter(|all| !left_out(all)).chain(more) {
+            let set = match name {
+                BLOCKS => n.use_dsp_executor(Safe::new(), 1),
+                _ => n.set_speed(name, true),
+            };
+            assert!(set, "{name}");
         }
         n
     });

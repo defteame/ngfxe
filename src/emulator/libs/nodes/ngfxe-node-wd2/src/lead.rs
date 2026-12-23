@@ -443,7 +443,7 @@ impl Fab {
 
     /// Whether the tests want the DSP stopped before an access of this step.
     #[inline]
-    fn lead_forced(&self) -> bool {
+    pub(crate) fn lead_forced(&self) -> bool {
         matches!(self.lead.forced, Some((t, Stage::Dsp)) if t == self.cx.now) && self.lead.past(self.cx.now)
     }
 
@@ -460,7 +460,7 @@ impl Fab {
 
     /// Whether the DSP's access of the SDRAM's program byte `b` has to wait for the MCU: a write always, a read where the
     /// MCU wrote its word in the lead.
-    fn lead_waits(&self, b: u32, write: bool) -> bool {
+    pub(crate) fn lead_waits(&self, b: u32, write: bool) -> bool {
         self.lead.past(self.cx.now)
             && (write
                 || self
@@ -741,7 +741,8 @@ impl Fab {
     pub(crate) fn lead_undo(&mut self) -> (Stage, Option<Ti915tSave>) {
         let owner = self.mem.owner();
         self.lead.stats.undone += self.lead.journal.writes.len() as u64;
-        // what goes back is a write too: code there is written again ([`crate::code`])
+        // what goes back is a write too: code there is written again ([`crate::code`]). Needed as soon as a block may run
+        // inside a lead; until then the first notes are still kept here
         for &(at, n, _) in &self.lead.journal.writes {
             self.mem.stores.mark_dirty(owner, at, u32::from(n));
         }

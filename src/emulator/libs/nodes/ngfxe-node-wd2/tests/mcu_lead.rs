@@ -25,12 +25,22 @@ const fn sdram(at: u32) -> (u32, u32) {
 }
 
 /// The node of `make` step by step, against the MCU in leads, set back in every one, and that with the node's other
-/// switches, the same at each of `points`; the first two's counts and the second node.
+/// switches, the same at each of `points`; the first two's counts and the second node. Then with the DSP's code in
+/// blocks, the MCU set back in every lead and not.
 fn same(make: &dyn Fn() -> Wd2Node, points: &[u64]) -> ([LeadStats; 2], Wd2Node) {
     let all = [MCU_LEAD_BACK, MCU_LEAD, MCU_STRETCH, DSP_BATCH, QUIET_PORTS];
     let [a, b, c] = two::same(make, [&[MCU_LEAD], &all[..2], &all], points);
     let [s @ .., x] = [a.lead_stats(), b.lead_stats(), c.lead_stats()];
     assert!(s[0].leads > 100 && s[1].back[6] > 100 && x.back[6] > 100, "{s:?} {x:?}");
+    let blocks = [MCU_LEAD_BACK, MCU_LEAD, DSP_BATCH, QUIET_PORTS, BLOCKS];
+    for n in two::same(&|| stacked(make(), CODE), [&blocks[1..], &blocks], points) {
+        // most instructions of a DSP that waits for its frames are `NOP`s the core passes as time
+        let (instrs, all, made) = ran(&n);
+        assert!(
+            made > 1 && instrs > all / 200,
+            "{instrs} of {all} instructions in {made} blocks"
+        );
+    }
     (s, b)
 }
 
@@ -47,7 +57,7 @@ fn an_access_of_the_shared_memory_waits_for_the_steps_before_it() {
 }
 
 /// The two at the SDRAM, which the MCU reaches with no access of the full path: a word the MCU wrote waits for the MCU
-/// before the DSP reads it, and so does every write of the DSP's.
+/// before the DSP reads it, and so does every write of the DSP's. A port's access in the bundle before is made once.
 #[test]
 fn the_dsp_s_accesses_of_the_sdram_wait_for_the_mcu() {
     let mut m = Asm::default();
@@ -70,10 +80,13 @@ fn the_dsp_s_accesses_of_the_sdram_wait_for_the_mcu() {
         .op(0xE1C4_50B0) // STRH r5, [r4]
         .b(0xEA, "turn");
     let code = m.done();
-    let program = |reads: bool, writes: bool| {
+    let program = |reads: bool, writes: bool, port: bool| {
         let mut p = Vec::new();
         work(&mut p, 11);
         add_one(&mut p, 0x3000);
+        if port {
+            port16(&mut p, CTSI_DSPIMCR5, 1);
+        }
         if reads {
             copy(&mut p, TO_DSP.0, 0x3008);
         }
@@ -85,8 +98,13 @@ fn the_dsp_s_accesses_of_the_sdram_wait_for_the_mcu() {
         p.extend_from_slice(&far(CODE));
         p
     };
-    for (reads, writes) in [(true, false), (false, true), (true, true)] {
-        let p = program(reads, writes);
+    for (reads, writes, port) in [
+        (true, false, false),
+        (true, false, true),
+        (false, true, false),
+        (true, true, true),
+    ] {
+        let p = program(reads, writes, port);
         let ([on, _], n) = same(&|| build(&code, &p), &POINTS);
         let [.., read, write, _] = on.back;
         assert!((read > 100) == reads && (write > 100) == writes, "{on:?}");

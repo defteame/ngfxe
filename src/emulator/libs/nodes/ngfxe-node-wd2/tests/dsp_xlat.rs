@@ -11,65 +11,12 @@ use support::two::*;
 use ngfxe_emu_core::inspect::{Inspect, Inspection, names};
 use ngfxe_emu_core::{Node, PhoneIo};
 use ngfxe_node_wd2::Wd2Node;
-use ngfxe_node_wd2::dsp_views::{LARGE_RAM, RESET_IN_RAM};
-use ngfxe_node_wd2::levers::{ALL, DSP_XLAT};
-use ngfxe_xlat::exec::Safe;
-
-/// How many instructions of the DSP's ran in blocks, of how many, and how many blocks were made.
-fn ran(n: &Wd2Node) -> (u64, u64, u64) {
-    let r = n.dsp_xlat_report().expect("a translator");
-    let count = |end: &str| {
-        r.split(end)
-            .next()
-            .and_then(|t| t.rsplit(' ').next())
-            .and_then(|t| t.parse().ok())
-            .unwrap_or_else(|| panic!("{r}"))
-    };
-    (
-        count(" instruction(s) run translated"),
-        n.dsp().lead3().unwrap().agent.core().instret(),
-        count(" block(s) made"),
-    )
-}
-
-/// The node with the DSP's two stacks laid and its instruction cache on before it enters `at`: no block is entered while a
-/// stack pointer was never written, and none is made of code in memory that waits but through the cache.
-fn stacked(mut n: Wd2Node, at: u32) -> Wd2Node {
-    const FIRST: usize = 0x1_0000;
-    let mut p = Vec::new();
-    put(&mut p, 0x18, 0x1000); // SP
-    put(&mut p, 0x4C, 0x1100); // SSP
-    ins(&mut p, "0100011E kkkk0111", &[(b'k', 14)], None); // BSET CAEN
-    ins(&mut p, "0100011E kkkk0111", &[(b'k', 13)], None); // BSET CACLR
-    p.extend_from_slice(&far(at));
-    let f = n.fab_mut();
-    let ram = f.mem.stores.bytes_mut(f.dsp_ram);
-    ram[FIRST..][..p.len()].copy_from_slice(&p);
-    ram[RESET_IN_RAM as usize..][..4].copy_from_slice(&far(LARGE_RAM + FIRST as u32));
-    n
-}
+use ngfxe_node_wd2::levers::DSP_XLAT;
 
 /// The node of `make` step by step, against the batch interpreted and in blocks, every section the same at each of
 /// `points`; the last, at least one in `share` of whose DSP's instructions ran in blocks.
 fn same_in_blocks(make: &dyn Fn() -> Wd2Node, share: u64, points: &[u64]) -> Wd2Node {
-    let mut slow = make();
-    let [mut plain, mut fast] = [make(), make()];
-    for n in [&mut plain, &mut fast] {
-        for name in ALL.iter().filter(|s| **s != DSP_XLAT) {
-            assert!(n.set_speed(name, true), "{name}");
-        }
-    }
-    assert!(fast.use_dsp_executor(Safe::new(), 1));
-    for &p in points {
-        run(&mut slow, p);
-        let want = state(&mut slow);
-        for (who, n) in [("interpreted", &mut plain), ("in blocks", &mut fast)] {
-            run(n, p);
-            for (w, g) in want.iter().zip(state(n)) {
-                assert!(*w == g, "section {} differs at step {p}, {who}", w.0);
-            }
-        }
-    }
+    let [_, fast] = same(make, [&[], &[BLOCKS]], points);
     let (blocks, all, made) = ran(&fast);
     assert!(
         made > 1 && blocks > all / share,

@@ -147,7 +147,8 @@ impl Wd2Node {
                     break;
                 }
             }
-            // a core that waits lets the rest of the time pass
+            // the loop does not pass a breakpoint reported just before the lead: the core's own run does, to the same end. No
+            // core waits here: a wait ends the lead in its step, and these are the steps before it
             let _ = RunOn::run(&mut *self.cpu, &mut *self.fab, end);
             self.fab.note_code();
         }

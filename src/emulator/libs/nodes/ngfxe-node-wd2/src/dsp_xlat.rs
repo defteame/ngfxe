@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //! The DSP's translated code (`ngfxe-xlat-c55x`, `docs/architecture/processors-and-dsp.md#the-code-translator`), in the
-//! runs that cross steps ([`crate::dsp::DspAgent::run_to`]); a step's end leaves a block no room.
+//! runs that cross steps ([`crate::dsp::DspAgent::run_to`]), after the MCU's lead too; a step's end leaves a block no
+//! room.
 //!
 //! A block's memory is the DSP's internal RAM ([`Ram`] for [`Fab`]): 64 K words, all of data page 0, lent whole but for
 //! the API RAM's words, which are marked slow. Everything else goes through the interpreter's own calls on the fabric
@@ -9,6 +10,10 @@
 //! own memory, written. An access the bus would refuse, stall, count or print about is left to the interpreter with
 //! nothing done ([`Fab::dsp_read_refused`], [`Fab::dsp_write_refused`]), and so is everything while a step observer is
 //! set.
+//!
+//! After the MCU's lead ([`crate::lead`]) a read that waits for the MCU is left to the interpreter too, which stops there
+//! with its bundle undone. A block's bundle cannot be, so no access of a block reaches a place where the bus stops one;
+//! what the bus notes of its other accesses the next interpreted bundle forgets.
 //!
 //! Code written while it runs reaches the blocks as it reaches the core's pre-decoded bundles: the DSP's own writes by the
 //! core's pages, the MCU's by the ranges owed (`ngfxe_subsys_lead3::instance`), handed over before a run.
@@ -229,7 +234,7 @@ impl FabPorts<'_> {
 impl Ports for FabPorts<'_> {
     /// A port no row of the view holds faults: the interpreter's.
     fn read(&mut self, port: u16, at: u32) -> (u16, Access) {
-        if !self.mapped(port) {
+        if !self.mapped(port) || self.fab.dsp_stops_here() {
             return (0, Access::Refused);
         }
         match C55xBus::io_read(self.fab, port, origin(at)) {
@@ -239,7 +244,7 @@ impl Ports for FabPorts<'_> {
     }
 
     fn write(&mut self, port: u16, value: u16, at: u32) -> Access {
-        if !self.mapped(port) {
+        if !self.mapped(port) || self.fab.dsp_stops_here() {
             return Access::Refused;
         }
         match C55xBus::io_write(self.fab, port, value, origin(at)) {

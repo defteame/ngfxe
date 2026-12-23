@@ -31,7 +31,8 @@ pub const DSP_BATCH: &str = "dsp-batch";
 /// row of the rule has its own name too, `quiet-ports.ROW` ([`crate::quiet::ROWS`]), for the tests.
 pub const QUIET_PORTS: &str = "quiet-ports";
 
-/// In the runs of [`DSP_BATCH`], run the DSP's code translated (`crate::dsp_xlat`), in a build with an executor.
+/// In the runs of [`DSP_BATCH`] and of [`MCU_LEAD`], run the DSP's code translated (`crate::dsp_xlat`), in a build with an
+/// executor.
 /// `dsp-xlat.hot-N`, given before it, sets the meetings of an address before its block is made. The node holds both: they
 /// are no [`Levers`] fields.
 pub const DSP_XLAT: &str = "dsp-xlat";

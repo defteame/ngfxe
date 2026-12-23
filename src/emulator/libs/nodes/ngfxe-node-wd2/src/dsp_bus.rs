@@ -42,10 +42,13 @@ impl Fab {
 
     /// Whether the DSP's read of data word `word` would be refused, stall, or be counted and printed about: such a read
     /// is the interpreter's in a block (`crate::dsp_xlat`). What this node's [`C55xBus::read`] would answer, with nothing
-    /// counted.
+    /// counted. After the MCU's lead, what waits for the MCU too ([`crate::lead`]).
     #[must_use]
     pub fn dsp_read_refused(&self, word: u32) -> bool {
         let b = words::byte_of(word);
+        if self.dsp_stops_here() || (self.lead.live && in_sdram(b) && self.lead_waits(b, false)) {
+            return true;
+        }
         let Some(d) = self.dsp.as_deref() else { return true };
         let Some(i) = d.mem_region_peek(b) else { return true };
         let Some((base, back)) = d.views[MEM].region(i).and_then(|r| r.backing.map(|k| (r.base, k))) else {
@@ -63,12 +66,23 @@ impl Fab {
                 .is_none()
     }
 
+    /// Whether a test stops the DSP at an access of this step after the MCU's lead. The stop undoes the interpreted bundle in
+    /// progress, and a block's bundles are none: a block's access that came to it would undo what stands. So every access of
+    /// such a step is refused a block, as is each the lead itself stops at ([`Fab::dsp_read_refused`]; a block writes no
+    /// SDRAM, [`Fab::dsp_write_refused`]).
+    pub(crate) fn dsp_stops_here(&self) -> bool {
+        self.lead.live && self.lead_forced()
+    }
+
     /// Whether the DSP's write of data word `word` would be anything but a plain store of its own memory: refused, a
     /// stall, an event, a write the MCU reads, ARM code over it, a word the store does not hold. Such a write is the
     /// interpreter's in a block (`crate::dsp_xlat`). It mirrors this node's [`C55xBus::write`] with nothing written.
     #[must_use]
     pub fn dsp_write_refused(&self, word: u32) -> bool {
         let b = words::byte_of(word);
+        if self.dsp_stops_here() {
+            return true;
+        }
         let Some(d) = self.dsp.as_deref() else { return true };
         let Some(i) = d.mem_region_peek(b) else { return true };
         let Some(r) = d.views[MEM].region(i) else { return true };
