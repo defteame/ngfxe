@@ -4,49 +4,80 @@
 // outside misses a write that leaves a file as it was; the log has it, and names the writer.
 
 /** Logs the storage's changes in the worker it is evaluated in, from then on (`self.__writes`: the time, what was done,
- *  the file): writes through a file's handle, files moved and removed, IndexedDB's records put and deleted; and the locks
- *  another context took from the worker (`taken`, the lock's name). A path's part above a folder opened before is `?`. */
+ *  the file): writes through a file's handle, files moved and removed, IndexedDB's records put and deleted; and the
+ *  worker's locks by their names: given (`held`), let go (`free`), and taken by another context (`taken`). A path's part
+ *  above a folder opened before is `?`; `self.__written()` gives the log with those paths whole, as the browser says
+ *  where such a folder is. */
 export const WRITES = `(() => {
   const self = globalThis;
   if (self.__writes) return;
   const log = (self.__writes = []);
-  const say = (op, file) => log.push({ t: Date.now(), op, file: String(file) });
   const paths = new WeakMap();
-  const under = (dir, name) => (paths.get(dir) ?? "?") + "/" + name;
+  // a handle's path: the folder or file opened before the log began that it goes down from, if any, and the rest
+  const path = (h) => paths.get(h) ?? { from: h, rest: "" };
+  const under = (dir, name) => ({ from: path(dir).from, rest: path(dir).rest + "/" + name });
+  const starts = new WeakMap();
+  const add = (op, file) => log[log.push({ t: Date.now(), op, file }) - 1];
+  const say = (op, { from, rest }) => {
+    const own = from?.kind === "file" ? "/" + from.name : "";
+    const x = add(op, (from ? "?" + own : "") + rest);
+    if (from?.kind) starts.set(x, { from, rest });
+  };
+  self.__written = async () => {
+    const root = await self.navigator.storage.getDirectory();
+    for (const x of log) {
+      const { from, rest } = starts.get(x) ?? {};
+      const parts = from ? await root.resolve(from) : null;
+      if (parts === null) continue;
+      x.file = parts.map((name) => "/" + name).join("") + rest;
+      starts.delete(x);
+    }
+    return log;
+  };
   /** \`name\` of \`proto\` replaced by \`f\`, given the browser's own and the call's arguments. */
   const wrap = (proto, name, f) => {
     const own = proto?.[name];
     if (own) proto[name] = function (...a) { return f.call(this, own, a); };
   };
   /** The handle a call gives, its path kept. */
-  const known = (path) => async function (own, a) {
+  const known = (where) => async function (own, a) {
     const h = await own.apply(this, a);
-    paths.set(h, path(this, a));
+    paths.set(h, where(this, a));
     return h;
   };
   const dir = self.FileSystemDirectoryHandle?.prototype;
   const file = self.FileSystemFileHandle?.prototype;
   const open = self.FileSystemSyncAccessHandle?.prototype;
   const records = self.IDBObjectStore?.prototype;
-  wrap(self.StorageManager?.prototype, "getDirectory", known(() => ""));
+  wrap(self.StorageManager?.prototype, "getDirectory", known(() => ({ from: null, rest: "" })));
   wrap(dir, "getDirectoryHandle", known((d, a) => under(d, a[0])));
   wrap(dir, "getFileHandle", known((d, a) => under(d, a[0])));
-  wrap(file, "createSyncAccessHandle", known((f) => paths.get(f) ?? "?/" + f.name));
+  wrap(file, "createSyncAccessHandle", known(path));
   wrap(dir, "removeEntry", function (own, a) { say("remove", under(this, a[0])); return own.apply(this, a); });
-  wrap(file, "createWritable", function (own, a) { say("write", paths.get(this) ?? "?/" + this.name); return own.apply(this, a); });
+  wrap(file, "createWritable", function (own, a) { say("write", path(this)); return own.apply(this, a); });
   wrap(file, "move", function (own, a) {
-    say("move", a.length > 1 ? under(a[0], a[1]) : (paths.get(this) ?? "?/" + this.name) + " to " + a[0]);
+    const { from, rest } = path(this);
+    say("move", a.length > 1 ? under(a[0], a[1]) : { from, rest: rest + " to " + a[0] });
     return own.apply(this, a);
   });
   for (const op of ["write", "truncate"])
-    wrap(open, op, function (own, a) { say(op, paths.get(this) ?? "?"); return own.apply(this, a); });
+    wrap(open, op, function (own, a) { say(op, path(this)); return own.apply(this, a); });
   for (const op of ["put", "add"])
-    wrap(records, op, function (own, a) { say(op, a[1] ?? "?"); return own.apply(this, a); });
+    wrap(records, op, function (own, a) { add(op, String(a[1] ?? "?")); return own.apply(this, a); });
   for (const op of ["delete", "clear"])
-    wrap(records, op, function (own, a) { say(op, a[0] ?? "?"); return own.apply(this, a); });
+    wrap(records, op, function (own, a) { add(op, String(a[0] ?? "?")); return own.apply(this, a); });
   wrap(self.LockManager?.prototype, "request", function (own, a) {
-    const held = own.apply(this, a);
-    held.catch((e) => { if (e?.name === "AbortError") say("taken", a[0]); });
+    let given = false;
+    const then = (lock) => {
+      given = lock !== null;
+      if (given) add("held", a[0]);
+      return a.at(-1)(lock);
+    };
+    const held = own.apply(this, [...a.slice(0, -1), then]);
+    held.then(
+      () => { if (given) add("free", a[0]); },
+      (e) => { if (e?.name === "AbortError") add("taken", a[0]); },
+    );
     return held;
   });
 })()`;
@@ -126,15 +157,38 @@ export const logWrites = (p) => inWorkers(p, WRITES);
 /** What the `workers` (`logWrites`) of page `p` logged so far, in the order of time. */
 export async function loggedWrites(p, workers) {
   const all = [];
-  for (const session of workers) all.push(...(await p.evalIn(session, "globalThis.__writes")));
+  for (const session of workers) all.push(...(await p.evalIn(session, "globalThis.__written()")));
   return all.sort((a, b) => a.t - b.t);
 }
 
-/** The changes of `log` to the phone folder `folder` (`phones/<name>`), before and `after` its lock was taken from the page;
- *  `taken`: when that was, null where it never was (every change is then before). */
-export function writesOnceTaken(log, folder) {
-  const at = log.findIndex((x) => x.op === "taken" && x.file.endsWith(`:${folder}`));
-  const inside = (part) => part.filter((x) => x.op !== "taken" && `/${x.file}/`.includes(`/${folder}/`));
-  if (at < 0) return { taken: null, before: inside(log), after: [] };
-  return { taken: log[at].t, before: inside(log.slice(0, at)), after: inside(log.slice(at + 1)) };
+/** What is logged of a lock, not of a file. */
+const LOCK = ["held", "free", "taken"];
+
+/** The changes of `log` to the phone folder `folder` (`phones/<name>`): `before` its lock was taken from the page,
+ *  `meanwhile`, up to `from` (the time the other page's start held the folder, `startHeld`; none without it), and `after`;
+ *  `taken`: when it was taken, null where it never was (every change is then before). */
+export function writesOnceTaken(log, folder, from = null) {
+  const at = log.findIndex((x) => x.op === "taken" && x.file === `ngfxe-phone:${folder}`);
+  const inside = (part) => part.filter((x) => !LOCK.includes(x.op) && `/${x.file}/`.includes(`/${folder}/`));
+  if (at < 0) return { taken: null, before: inside(log), meanwhile: [], after: [] };
+  const since = inside(log.slice(at + 1));
+  const early = (x) => from !== null && x.t <= from;
+  return {
+    taken: log[at].t,
+    before: inside(log.slice(0, at)),
+    meanwhile: since.filter(early),
+    after: since.filter((x) => !early(x)),
+  };
+}
+
+/** When a start of the phone in `folder` held the folder, by the `log` of the page that started it: `from` the change's
+ *  lock given after the phone's, `to` its last file written and that lock let go; null as long as either is not there. */
+export function startHeld(log, folder) {
+  const next = (at, op, what) => {
+    const i = at < 0 ? -1 : log.slice(at).findIndex((x) => x.op === op && x.file === `ngfxe-${what}:${folder}`);
+    return i < 0 ? -1 : at + i;
+  };
+  const from = next(next(0, "held", "phone"), "held", "change");
+  const to = next(from, "free", "change");
+  return to < 0 ? null : { from: log[from].t, to: log[to].t };
 }

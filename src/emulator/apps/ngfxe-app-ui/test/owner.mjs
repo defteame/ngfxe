@@ -26,7 +26,7 @@ import {
   zipNames,
 } from "./drive.mjs";
 import { committedIn, zipEntry } from "./kept.mjs";
-import { heldList, holdList, loggedWrites, logWrites, writesOnceTaken } from "./writes.mjs";
+import { heldList, holdList, loggedWrites, logWrites, startHeld, writesOnceTaken } from "./writes.mjs";
 
 /** Every notice the core gives the page, kept as it comes (a preloaded script: each `notice` event of the core's
  *  worker, shown as the page's notice or as a toast). */
@@ -170,11 +170,14 @@ const WORDS = [
   /^The phone's last changes could not be kept \(.+\)\. It starts again as it was kept before them\.$/,
   /^This phone's state can't be kept here \(.+\): it runs, but nothing it does will be kept\. Save a snapshot to keep a moment: it comes as a download\.$/,
   /^This phone's state is kept from now on\.$/,
+  /^This phone is open in another tab now\. Change its options there\.$/,
+  /^Another tab is still writing this phone's files\. It starts here once they are written\.$/,
+  /^Another tab is still writing this phone's files: try again in a moment, or close that tab\.$/,
 ];
 
 /** Whether every notice of `texts` about a phone's tab or its kept state is one of [`WORDS`]. */
 const plain = (texts) =>
-  texts.filter((t) => /kept|another tab/.test(t)).every((t) => WORDS.some((w) => w.test(t))) && !texts.some(raw);
+  texts.filter((t) => /kept|another tab/i.test(t)).every((t) => WORDS.some((w) => w.test(t))) && !texts.some(raw);
 
 /** Whether a notice shows a file's path or a browser's own error. */
 const raw = (t) => /NOT written|Failed to execute|AccessHandle|phones\/|\.(txt|log|sim|nor|toml)\b/.test(t);
@@ -360,8 +363,8 @@ export async function statesOf(read) {
 export function ownerScenes(h) {
   /** `owner-take-over`: page A runs the phone; page B's Start asks (the phone is open in another tab); *Take it over
    *  here*: A's phone stops at once, A is told, and A writes nothing more (the die and the journal as B left them at
-   *  its start, until B's first commit; and none of A's workers writes into the folder from the moment B took it, to the
-   *  scene's end: `writesOnceTaken`); A's Export (its tab brought to the front again, the card's menu and item pressed
+   *  its start, until B's first commit; and none of A's workers writes into the folder from the moment B's start held it,
+   *  what A had begun to write there written, to the scene's end: `startHeld`, `writesOnceTaken`); A's Export (its tab brought to the front again, the card's menu and item pressed
    *  through `phoneMenu`) reads a state the folder had as committed meanwhile; B runs it, and goes on committing. */
   async function takeOver() {
     const { b, p: a, errors } = await h.page({ preload: TOASTS });
@@ -373,6 +376,7 @@ export function ownerScenes(h) {
       const folder = runA.phone.folder.replace(/^this browser's /, "");
       await committed(a);
       const pb = await openApp(b, h.at, errors);
+      const workersB = await logWrites(pb);
       const name = (await state(pb)).phones.find((x) => x.key === made.key)?.name;
       await startCard(pb, name);
       const asked = await until(async () => ((await state(pb))?.dialog === "held" ? true : null), 30000, "B asked");
@@ -397,6 +401,12 @@ export function ownerScenes(h) {
         },
         90000,
         "B's phone running",
+      );
+      // B's start writes into the folder too, its last files while the phone runs already: the looks begin after it
+      const start = await until(
+        async () => startHeld(await loggedWrites(pb, workersB), folder),
+        30000,
+        "B's start through",
       );
       // from B's start until its first commit: the folder's die and journal as B left them (A writes nothing)
       const idb = String(runA.storage ?? "").includes("IndexedDB");
@@ -462,14 +472,14 @@ export function ownerScenes(h) {
       const had = await states();
       const aSaid = await toasts(a);
       const verdict = steadyVerdict(steady);
-      const late = writesOnceTaken(await loggedWrites(a, workersA), folder);
+      const late = writesOnceTaken(await loggedWrites(a, workersA), folder, start.from);
       const checks = {
         asked: asked === true && words.includes("This phone is open in another tab"),
         a_stopped: !aStopped.phone.open,
         a_told: count(aSaid, "This phone was taken over in another tab") === 1,
         b_runs: runB.phone.state === "running",
         a_writes_nothing: verdict.ok,
-        // the log had A's own writes while it ran the phone, saw B take it, and has none since
+        // the log had A's own writes while it ran the phone, saw B take it, and has none since B's start held the folder
         a_logged_no_write: late.before.length > 0 && late.taken !== null && late.after.length === 0,
         a_export_committed: zipDie !== null && had.includes(sha256(zipDie)),
         export_has_no_journal: !(zipNames(zip) ?? []).some((e) => /die\.j[01]$/.test(e.name)),
@@ -486,6 +496,8 @@ export function ownerScenes(h) {
           before: late.before.length,
           since_the_press: late.before.filter((x) => x.t >= tookOver),
           taken_ms: late.taken === null ? null : late.taken - tookOver,
+          b_start_ms: [start.from - tookOver, start.to - tookOver],
+          meanwhile: late.meanwhile.slice(0, 10),
           after: late.after.slice(0, 10),
         },
         files_at_b: atB,
