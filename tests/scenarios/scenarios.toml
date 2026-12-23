@@ -838,6 +838,60 @@ screen message new timeout=1500M
 end
 """
 
+[scenario.cable]
+title       = "a PC on the cable asks for model, version, phonebook and message folders while a message arrives"
+builds      = ["rh18-v0811", "rh19-v0631", "rh64-v0702", "rm30-v0352", "rm30-v0522", "rm37-0440", "rm4-v0811"]
+goldens-from = "sms-in"
+# The FBUS cable by the steps, so every run has the same bytes at the same step: the hostlink_fbus trials' peer waits by
+# a clock. Gammu's model request, gnokii's version request, a phonebook entry, the list of message folders, the two
+# folders' contents, a request id and a version nobody knows, a resource nobody serves (ACKed, then nothing), the
+# folders again and the IMEI, 12M steps apart. The message comes 20M before the first request, so the phone files it
+# while it answers. The 1600 refuses the folder requests; the 2300 and the 1100 have no folders and never answer.
+# The message's note stays on the screen.
+args = [
+    "--link-log", "--fbus-log", "--sms-in", "680M:+15551234:Hello from the host",
+    "--fbus-send", "700M:D1:0001000300", "--fbus-send", "712M:1B:000100070100",
+    "--fbus-send", "724M:03:000100070101000102050000000000010000", "--fbus-send", "736M:14:000100120000",
+    "--fbus-send", "748M:14:0001000C02020F555555", "--fbus-send", "760M:14:0001000C01020F555555",
+    "--fbus-send", "772M:1B:0001007E", "--fbus-send", "784M:99:08010001",
+    "--fbus-send", "796M:99:00010001", "--fbus-send", "808M:14:000100120000",
+    "--fbus-send", "820M:1B:0001000041",
+]
+log = [
+    '^NET  sms delivered to the phone \(from \+15551234\)$',
+    '^FBUS << @\d+ type 0xD2 from 0x00  \d+ bytes: 01 00 00 03 56 20 ',   # the model: V ...
+    '^FBUS << @\d+ type 0x1B from 0x00  \d+ bytes: 01 [0-9A-F]{2} 00 08 00 01 58 ',   # the version
+    '^FBUS << @\d+ type 0x03 from 0x00  14 bytes: 01 [0-9A-F]{2} 00 08 00 01 0F ',   # the phonebook's refusal
+    '^FBUS << @\d+ type 0x14 from 0x00  \d{3} bytes: 01 [0-9A-F]{2} 00 13 00 0[45] ',   # the message folders
+    '^FBUS << @\d+ type 0x14 from 0x00  818 bytes: 01 [0-9A-F]{2} 00 0D 00 [0-9A-F]{2} 00 01 00 01 ',   # the inbox: the message
+    '^FBUS << @\d+ type 0x1B from 0x00  10 bytes: 01 [0-9A-F]{2} 00 F0 01 7E ',   # an unknown id
+    '^FBUS << @\d+ type 0x99 from 0x00  10 bytes: 01 08 00 F0 14 01 01 ',   # an unknown version
+    '^FBUS << @\d+ type 0x1B from 0x00  26 bytes: 01 [0-9A-F]{2} 00 01 00 01 41 14 ',   # the last request
+]
+log-rh64 = [
+    '^NET  sms delivered to the phone \(from \+15551234\)$',
+    '^FBUS << @\d+ type 0xD2 from 0x00  \d+ bytes: 01 00 00 03 56 20 ',
+    '^FBUS << @\d+ type 0x14 from 0x00  10 bytes: 01 00 00 F0 01 12 ',   # the folders refused
+    '^FBUS << @\d+ type 0x1B from 0x00  26 bytes: 01 [0-9A-F]{2} 00 01 00 01 41 14 ',
+]
+log-rm4 = [
+    '^NET  sms delivered to the phone \(from \+15551234\)$',
+    '^FBUS << @\d+ type 0xD2 from 0x00  \d+ bytes: 01 00 00 03 56 20 ',
+    '^FBUS << @\d+ type 0x1B from 0x00  26 bytes: 01 [0-9A-F]{2} 00 01 00 01 41 14 ',
+]
+log-rh18 = [
+    '^NET  sms delivered to the phone \(from \+15551234\)$',
+    '^FBUS << @\d+ type 0xD2 from 0x00  \d+ bytes: 01 00 00 03 56 20 ',
+    '^FBUS << @\d+ type 0x1B from 0x00  26 bytes: 01 [0-9A-F]{2} 00 01 00 01 41 14 ',
+]
+script = """
+screen idle region={softkeys} settle=100M timeout=1500M
+screen received new timeout=1500M
+wait 180M
+screen received
+end
+"""
+
 [scenario.settings-in]
 title       = "the operator's internet settings arrive over the air, are saved and read back"
 pending     = {rm30-v0352 = "03.52 has no content caps, so the network sends it the OTA settings format, which it files as an unknown file (File received, 0.1 kB in Received files); whether it takes OMA client provisioning as 05.22 does is not measured"}

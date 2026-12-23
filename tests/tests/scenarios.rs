@@ -919,7 +919,7 @@ fn the_statuses() {
             .filter(|st| *st != Status::Pending)
             .count()
     };
-    assert_eq!((runs(false), runs(true)), (163, 169));
+    assert_eq!((runs(false), runs(true)), (164, 169));
 }
 
 #[test]
@@ -1267,8 +1267,9 @@ fn accepting_an_unchanged_recording_changes_nothing() {
     }
     // among them internet-content and internet-served (from internet-page), camera-portrait (camera), ptt-group
     // (ptt-on), call-echo-test and call-hold-music (call-out), voice-recorder-built-in (voice-recorder),
-    // internet-deck-served (internet-deck), internet-app-served (internet-app) and mms-out-stand-in (mms-out)
-    assert_eq!(d.golden_sources().len(), 17, "the scenarios with goldens-from");
+    // internet-deck-served (internet-deck), internet-app-served (internet-app), mms-out-stand-in (mms-out) and cable
+    // (sms-in)
+    assert_eq!(d.golden_sources().len(), 18, "the scenarios with goldens-from");
     assert!(taken > 0, "{taken} checkpoint(s) are held to another scenario's golden");
     let mut after = g.clone();
     review::take(&prop, &mut after, &d.golden_sources(), &mut |_| {});
