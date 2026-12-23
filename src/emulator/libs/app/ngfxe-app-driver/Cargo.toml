@@ -123,6 +123,9 @@ ngfxe-emu-testkit = { workspace = true }
 ngfxe-testkit = { workspace = true }
 # base64 skin files for tests/native_skins.rs, as the page sends them
 ngfxe-bytes = { workspace = true }
+# the built-in sounds from this computer's files for examples/scene_speed.rs, as the apps give them
+ngfxe-host = { workspace = true, features = ["sounds"] }
+ngfxe-hostlink = { workspace = true, features = ["sounds"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen = { workspace = true }

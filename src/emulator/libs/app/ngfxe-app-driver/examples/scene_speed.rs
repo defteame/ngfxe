@@ -39,6 +39,10 @@
 //! keeps the screen at the end as a PNG (a pixel a pixel), so what a scene drew there (the heavy load's cells among it)
 //! can be read.
 //!
+//! The phone hears the built-in sounds, as it does in the apps: from `sounds/` beside the program, else the
+//! repository's (`ngfxe_host::sounds`). Without them, or with `--silent`, a call's far end says nothing,
+//! and the phone has less to decode; the `sounds` line names the folder.
+//!
 //! `--day FILE` takes the scene from a day's file (`tools/measure/ngfxe-bench/days`): its length, keys, calls and
 //! camera. `--trace FILE` keeps what the driver counted, for the day's judge (`tools/measure/ngfxe-bench/js/day.mjs`):
 //! the timeline's rows, the sound's gaps, each key's wall time, each frame's and each sound's onset. `--shots DIR`
@@ -77,7 +81,9 @@ mod scene {
     use ngfxe_emu_proto::api::{Command, Event};
     use ngfxe_emu_proto::common::{HostPath, PlugAction, PlugAt};
     use ngfxe_emu_proto::options::{DspChoice, ImageSource, NetHost, NetHostEvent, SessionOptions};
+    use ngfxe_emu_proto::payload::SoundAnswer;
     use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
+    use ngfxe_host::sounds::Sounds;
     use ngfxe_hostlink::TcpEndpoint;
     use ngfxe_testkit::cpu;
 
@@ -128,6 +134,8 @@ mod scene {
         day: bool,
         /// The options a phone opens with.
         options: Opened,
+        /// No built-in sounds (`--silent`).
+        silent: bool,
     }
 
     /// The options a phone opens with.
@@ -190,6 +198,7 @@ mod scene {
             shot_at: Vec::new(),
             day: false,
             options: Opened::App,
+            silent: false,
         };
         let mut i = 0;
         while i < v.len() {
@@ -209,6 +218,7 @@ mod scene {
                 "--queue" => a.queue = val()?.parse().map_err(|_| "--queue: milliseconds")?,
                 "--floor" => a.floor = val()?.parse().map_err(|_| "--floor: milliseconds")?,
                 "--adaptive" => a.adaptive = true,
+                "--silent" => a.silent = true,
                 "--plug" => {
                     let s = val()?;
                     let (at, what) = s.split_once(':').ok_or("--plug STEP:CONNECTOR=ACCESSORY")?;
@@ -270,6 +280,36 @@ mod scene {
         Ok(())
     }
 
+    /// The built-in sounds of this computer's files, and the answers made for the next slice.
+    struct SoundsHere {
+        folder: Option<Sounds>,
+        ready: Vec<SoundAnswer>,
+    }
+
+    impl SoundsHere {
+        /// The folder, unless the scene is silent, and the line that says so.
+        fn find(silent: bool) -> SoundsHere {
+            let folder = if silent { None } else { Sounds::find(None) };
+            match &folder {
+                Some(f) => println!("sounds    from {}", f.dir().display()),
+                None => println!("sounds    none: a call's far end is silent"),
+            }
+            SoundsHere {
+                folder,
+                ready: Vec::new(),
+            }
+        }
+
+        /// The machine's want `sha256`, its answer made ready.
+        fn ask(&mut self, sha256: [u8; 32]) -> Result<(), String> {
+            let folder = self.folder.as_mut().ok_or_else(|| String::from("no built-in sounds"))?;
+            let data = folder.answer(&sha256)?;
+            self.ready
+                .push(ngfxe_hostlink::frontend::inputs::sound_answer(sha256, data));
+            Ok(())
+        }
+    }
+
     /// A host that keeps nothing, counting what the driver hands it and keeping its counters' reports.
     struct Counting {
         t0: Instant,
@@ -290,6 +330,7 @@ mod scene {
         persists: u64,
         /// The snapshots the driver handed (`--hash`).
         snaps: Vec<Vec<u8>>,
+        sounds: SoundsHere,
     }
 
     impl Host for Counting {
@@ -370,6 +411,15 @@ mod scene {
         }
         fn storage_waits(&self) -> bool {
             false
+        }
+        fn sounds_given(&self) -> bool {
+            self.sounds.folder.is_some()
+        }
+        fn sound(&mut self, sha256: [u8; 32]) -> Result<(), String> {
+            self.sounds.ask(sha256)
+        }
+        fn sound_answers(&mut self, out: &mut Vec<SoundAnswer>) {
+            out.append(&mut self.sounds.ready);
         }
     }
 
@@ -553,7 +603,9 @@ mod scene {
 
     /// The session alone, in 1 M-step budgets, its plugs at their steps.
     fn alone(a: &Args, die: &[u8]) -> Result<(), String> {
-        let (o, i) = opened(a, die)?;
+        let (o, mut i) = opened(a, die)?;
+        let mut sounds = SoundsHere::find(a.silent);
+        i.sounds = sounds.folder.is_some();
         let mut s = Session::open(o, i).map_err(|e| {
             let mut l: Vec<String> = e.printed.iter().map(|l| l.text.clone()).collect();
             l.extend(e.lines.iter().cloned());
@@ -588,6 +640,17 @@ mod scene {
             s.drain_events(&mut events);
             let mut pcm = Vec::new();
             s.drain_audio(&mut pcm);
+            // the sounds the machine asked for, heard from the next budget on
+            for e in &events {
+                if let Event::SoundRequest { sha256 } = e
+                    && sounds.folder.is_some()
+                {
+                    sounds.ask(*sha256)?;
+                }
+            }
+            for x in sounds.ready.drain(..) {
+                s.command(Command::SoundAnswer(Box::new(x)));
+            }
             m.look(s.steps());
             match stop {
                 RunStop::Budget | RunStop::Paused | RunStop::Need(_) => {}
@@ -651,6 +714,7 @@ mod scene {
             gaps: Vec::new(),
             persists: 0,
             snaps: Vec::new(),
+            sounds: SoundsHere::find(a.silent),
         };
         let launch = Box::new(Launch {
             options: o,
