@@ -35,7 +35,7 @@ pub struct McuXlatSetup {
 impl Default for McuXlatSetup {
     fn default() -> McuXlatSetup {
         McuXlatSetup {
-            hot: 256,
+            hot: 1024,
             here: false,
             follow: 2,
             resumes: true,
