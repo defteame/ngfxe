@@ -451,7 +451,7 @@ pub(crate) fn build(code: &[u32], program: &[u8]) -> Wd2Node {
 
 /// ... with a memory card in its slot.
 pub(crate) fn build_with(code: &[u32], program: &[u8], card: Option<&ngfxe_card::Image>) -> Wd2Node {
-    let r = super::board::node(None);
+    let r = super::board::node(None, false);
     let mut die = vec![0xFF; board_facts(&r).unwrap().nor_bytes()];
     for (k, w) in code.iter().enumerate() {
         die[ENTRY as usize + 4 * k..][..4].copy_from_slice(&w.to_le_bytes());

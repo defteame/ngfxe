@@ -18,6 +18,15 @@ const UNREAD: &str = "a test's board";
 /// Where its facts come from.
 const HERE: &str = "ngfxe:a test's board";
 
+/// Four dies of 8 MiB, one on each chip select: the second WD2 board's fitting, the last where the first board has its
+/// USB controller.
+static FOUR: [Part; 4] = [
+    part("D314", PartRef::Mem(&nor::NOR_4347287), &[bank(0x0000_0000)]),
+    part("D316", PartRef::Mem(&nor::NOR_4347287), &[bank(0x0200_0000)]),
+    part("D315", PartRef::Mem(&nor::NOR_4347287), &[bank(0x0400_0000)]),
+    part("D317", PartRef::Mem(&nor::NOR_4347287), &[bank(0x0600_0000)]),
+];
+
 /// The key's number, and its GPIO line, which it pulls low.
 pub(crate) const UP: u16 = 0;
 pub(crate) const UP_LINE: u8 = 3;
@@ -142,8 +151,23 @@ static BOARD: Board = Board {
     connectors: &[],
 };
 
-/// The board with its MCU's clock at `hz`.
-fn clocked(hz: u64) -> &'static Board {
+/// `board` with four dies of 8 MiB.
+fn four_dies(board: &'static Board) -> &'static Board {
+    let [a, b, c, d] = &FOUR;
+    let node: &'static Node = Box::leak(Box::new(Node {
+        parts: Box::leak(Box::new([a, b, c, d, &SDRAM, &DISPLAY])),
+        ..WD2
+    }));
+    Box::leak(Box::new(Board {
+        nodes: Box::leak(Box::new([node])),
+        step_node: node,
+        ui_node: node,
+        ..*board
+    }))
+}
+
+/// `board` with its MCU's clock at `hz`.
+fn clocked(board: &'static Board, hz: u64) -> &'static Board {
     let mcu: &'static Clock = Box::leak(Box::new(Clock {
         id: "mcu",
         role: ClockRole::Mcu,
@@ -154,10 +178,11 @@ fn clocked(hz: u64) -> &'static Board {
         master_hz: Fact::c(TIME_BASE.master_hz(), HERE),
         clocks: Box::leak(Box::new([mcu])),
     }));
-    Box::leak(Box::new(Board { clocks, ..BOARD }))
+    Box::leak(Box::new(Board { clocks, ..*board }))
 }
 
-/// The board's node, with its MCU's clock where one is named.
-pub(crate) fn node(mcu_hz: Option<u64>) -> ResolvedNode {
-    ResolvedNode::of(mcu_hz.map_or(&BOARD, clocked), NODE).expect("its node")
+/// The board's node, with its MCU's clock where one is named, and with four dies of 8 MiB where `four`.
+pub(crate) fn node(mcu_hz: Option<u64>, four: bool) -> ResolvedNode {
+    let board = if four { four_dies(&BOARD) } else { &BOARD };
+    ResolvedNode::of(mcu_hz.map_or(board, |hz| clocked(board, hz)), NODE).expect("its node")
 }

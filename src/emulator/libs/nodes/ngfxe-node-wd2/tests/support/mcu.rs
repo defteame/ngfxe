@@ -17,6 +17,8 @@ const TPS: u64 = TIME_BASE.master_hz() / TIME_BASE.step_hz();
 /// The dies' addresses, and the SDRAM's.
 pub(crate) const DIE1: u32 = 0x0200_0000;
 pub(crate) const DIE2: u32 = 0x0400_0000;
+/// The fourth, on the board with four ([`Program::four_dies`]).
+pub(crate) const DIE3: u32 = 0x0600_0000;
 const SDRAM: u32 = 0x0A00_0000;
 /// The MCU's window onto the DSP's large RAM.
 const DSP_MEM: u32 = 0x0C03_0000;
@@ -50,6 +52,7 @@ pub(crate) struct Program {
     pub(crate) dsp: Vec<u8>,
     /// The MCU's clock, where the board names one; none: the default.
     pub(crate) mcu_hz: Option<u64>,
+    four: bool,
     coarse: u32,
 }
 
@@ -81,6 +84,14 @@ impl Program {
         }
         p
     }
+    /// The program on the board with four dies of 8 MiB, the fourth at its own address too.
+    pub(crate) fn four_dies(mut self) -> Program {
+        self.four = true;
+        for k in 0..8 {
+            self.section(DIE3 + (k << 20), DIE3 + (k << 20), 0);
+        }
+        self
+    }
     /// The megabyte at `va` on `pa`, for all, in `domain`.
     pub(crate) fn section(&mut self, va: u32, pa: u32, domain: u32) -> &mut Program {
         self.sdram.push((first(va), pa | ALL << 10 | domain << 5 | 2));
@@ -99,17 +110,12 @@ impl Program {
     }
     /// The node with this program.
     pub(crate) fn build(&self) -> Wd2Node {
-        let r = super::board::node(self.mcu_hz);
-        let mut slot = vec![0xFF; board_facts(&r).unwrap().nor_bytes()];
-        // the dies one behind another
-        let place = |a: u32| match a {
-            0..DIE1 => a,
-            DIE1..DIE2 => a - DIE1 + 0x0100_0000,
-            _ => a - DIE2 + 0x0200_0000,
-        };
+        let r = super::board::node(self.mcu_hz, self.four);
+        let facts = board_facts(&r).unwrap();
+        let mut slot = vec![0xFF; facts.nor_bytes()];
         let code = self.code.iter().enumerate().map(|(k, w)| (4 * k as u32, *w));
         for (a, w) in code.chain(self.nor.iter().copied()) {
-            slot[place(a) as usize..][..4].copy_from_slice(&w.to_le_bytes());
+            slot[facts.slot_offset(a).unwrap()..][..4].copy_from_slice(&w.to_le_bytes());
         }
         let mut media = LaidMedia::default();
         media.media.push(LaidMedium {

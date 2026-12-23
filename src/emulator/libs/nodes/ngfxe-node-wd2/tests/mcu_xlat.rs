@@ -48,7 +48,7 @@ fn counts(m: &mut Asm, turns: u32, name: &'static str) {
         .b(0x1A, name);
 }
 
-/// What of the third die a program writes again and again.
+/// What of a die a program writes again and again.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Written {
     /// An instruction's constant.
@@ -61,15 +61,15 @@ enum Written {
 
 /// The flash written under the blocks that hold it: r7 loses a bit each turn and is what the die's word adds to r8.
 /// While the die programs, the code there goes on being called where `busy`, and the die is asked until it answers.
-fn writes(what: Written, busy: bool) -> Program {
-    let at = DIE2 + 0x1000;
+fn writes(die: u32, what: Written, busy: bool) -> Program {
+    let at = die + 0x1000;
     // beside a word only read, in another die: no block lies in the one written
     let code = if what == Written::Data { DIE1 } else { at };
     let mut m = head(CLIENTS);
     m.lit(5, code)
         .lit(4, if what == Written::Code { at } else { at + 0x40 }) // the word written
-        .lit(10, DIE2 + 0xAAA)
-        .lit(11, DIE2 + 0x554)
+        .lit(10, die + 0xAAA)
+        .lit(11, die + 0x554)
         .op(0xE3A0_70FF) // MOV r7, #0xFF
         .label("turn");
     calls(&mut m, 40, "round");
@@ -111,14 +111,16 @@ fn writes(what: Written, busy: bool) -> Program {
 }
 
 /// The flash written where a block has its code, a literal or a word it reads: the next call has what was written, and
-/// while the die programs a read has its status.
+/// while the die programs a read has its status. In the third of three dies, and in the fourth of four.
 #[test]
 fn a_block_holds_what_the_flash_does() {
     for what in [Written::Code, Written::Literal, Written::Data] {
         for busy in [false, true] {
-            let n = same_translated(&writes(what, busy), &POINTS, 1_000);
-            // eight writes, each some hundred steps
-            assert!(word(&n, COUNTS + 12) > 100, "{what:?}");
+            for p in [writes(DIE2, what, busy), writes(DIE3, what, busy).four_dies()] {
+                let n = same_translated(&p, &POINTS, 1_000);
+                // eight writes, each some hundred steps
+                assert!(word(&n, COUNTS + 12) > 100, "{what:?}");
+            }
         }
     }
 }
@@ -127,15 +129,18 @@ fn a_block_holds_what_the_flash_does() {
 /// the table is never emptied.
 #[test]
 fn a_die_that_programs_loses_its_own_pages_alone() {
-    let mut n = fast(&writes(Written::Data, false), ON);
-    run(&mut n, POINTS[POINTS.len() - 1]);
-    let said = n.mcu_xlat_report().unwrap();
-    let count = |what: &str| -> u64 {
-        let at = said.find(what).unwrap_or_else(|| panic!("no {what} in {said}"));
-        said[..at].rsplit(' ').next().and_then(|v| v.parse().ok()).unwrap()
-    };
-    assert!(count(" entries of a flash chip dropped alone") > 0, "{said}");
-    assert_eq!(count(" emptied"), 0, "{said}");
+    let four = writes(DIE3, Written::Data, false).four_dies();
+    for p in [writes(DIE2, Written::Data, false), four] {
+        let mut n = fast(&p, ON);
+        run(&mut n, POINTS[POINTS.len() - 1]);
+        let said = n.mcu_xlat_report().unwrap();
+        let count = |what: &str| -> u64 {
+            let at = said.find(what).unwrap_or_else(|| panic!("no {what} in {said}"));
+            said[..at].rsplit(' ').next().and_then(|v| v.parse().ok()).unwrap()
+        };
+        assert!(count(" entries of a flash chip dropped alone") > 0, "{said}");
+        assert_eq!(count(" emptied"), 0, "{said}");
+    }
 }
 
 /// How the MCU meets Timer1's interrupt.
@@ -459,7 +464,7 @@ fn a_breakpoint_in_a_block_stops_there() {
 /// written since.
 #[test]
 fn a_state_goes_from_one_to_the_other() {
-    let p = writes(Written::Code, false);
+    let p = writes(DIE2, Written::Code, false);
     let mut slow = p.build();
     run(&mut slow, 1_501);
     let early = state(&mut slow);
@@ -498,7 +503,7 @@ fn a_refused_translator_is_said_until_one_is_set() {
     use ngfxe_emu_core::{Inspect, Inspection};
     use ngfxe_node_wd2::Wd2Node;
     use ngfxe_node_wd2::mcu_xlat_setup::{McuXlatMode, McuXlatSetup};
-    let p = writes(Written::Code, false);
+    let p = writes(DIE2, Written::Code, false);
     let mut n = p.build();
     let said = |n: &Wd2Node| match n.inspect("wd2.mcu", names::XLAT_REFUSED) {
         Some(Inspection::Text(t)) => Some(t),
