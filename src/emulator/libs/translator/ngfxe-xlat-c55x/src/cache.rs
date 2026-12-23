@@ -661,7 +661,7 @@ impl<C> Cache<C> {
 /// field index and value, the hints' the same way; little-endian) — [`parse_profile`] reads them back.
 #[must_use]
 pub fn profile_bytes(entries: &[ProfileEntry]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(8 + entries.len() * 190);
+    let mut out = Vec::with_capacity(8 + entries.len() * 235);
     out.extend_from_slice(b"XLP3");
     out.extend_from_slice(&(entries.len() as u32).to_le_bytes());
     let pairs = |out: &mut Vec<u8>, xs: &[(Field, i64)]| {

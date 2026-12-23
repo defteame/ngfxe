@@ -358,6 +358,8 @@ pub fn state_of(pc: u32, key: Key, checks: &[(Field, i64)], hints: &[(Field, i64
     let k = key.unpack();
     let mut r = Regs::zero();
     let mut fr = crate::frame::Frame::<crate::frame::Ram64K>::new();
+    // a profile written before the buffers' starts were hints names none: no circular pointer of it is on an MMR
+    r.bsa = [MMR_END as u16; 5];
     // the hints first, then the entry checks over them
     for &(f, v) in hints {
         if HINT_FIELDS.contains(&f) {
@@ -391,9 +393,9 @@ pub fn state_of(pc: u32, key: Key, checks: &[(Field, i64)], hints: &[(Field, i64
 }
 
 /// The registers translation consults beyond the key: the pointers whose entry value decides whether an access maps
-/// to an MMR, RPTC, the circular buffers' sizes. With the key they make the same block again, so a profile entry keeps
-/// them ([`Block::hints`]).
-pub const HINT_FIELDS: [Field; 15] = [
+/// to an MMR, RPTC, the circular buffers' sizes and starts. With the key they make the same block again, so a profile
+/// entry keeps them ([`Block::hints`]).
+pub const HINT_FIELDS: [Field; 20] = [
     Field::AR[0],
     Field::AR[1],
     Field::AR[2],
@@ -409,6 +411,11 @@ pub const HINT_FIELDS: [Field; 15] = [
     Field::BK[0],
     Field::BK[1],
     Field::BK[2],
+    Field::BSA[0],
+    Field::BSA[1],
+    Field::BSA[2],
+    Field::BSA[3],
+    Field::BSA[4],
 ];
 
 /// The values of [`HINT_FIELDS`] in `r`.

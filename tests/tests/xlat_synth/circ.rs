@@ -10,6 +10,9 @@ use super::*;
 use ngfxe_isa_c55x::encode::encode_bits;
 use ngfxe_isa_c55x::operand::dual_indirect;
 use ngfxe_isa_c55x::table::Qual;
+use ngfxe_xlat::field::Field;
+use ngfxe_xlat_c55x::cache::{ProfileEntry, parse_profile};
+use ngfxe_xlat_c55x::field::C55xFields as _;
 use ngfxe_xlat_native::{Native, NativeOptions};
 
 /// `MAC[R] Xmem, Cmem, ACx :: MAC[R] Ymem, Cmem, ACy`.
@@ -164,6 +167,51 @@ fn a_circular_pointer_at_rest_on_a_register_runs_in_the_block_on_the_desktop_exe
         })
         .unwrap()
     });
+}
+
+/// **A warm start makes the filter's blocks as the cold run did**, AR7 at a small index of a buffer in the RAM or on a
+/// register: the run translates nothing. The RAM's are made so from a profile without the buffers' starts too, as
+/// profiles were once written.
+#[test]
+fn a_warm_start_makes_a_circular_pointers_blocks_again() {
+    let code = Prog::default().filter(false).again();
+    let run = |(start, index): (u16, u16), profile: Option<&[ProfileEntry]>| {
+        let mut w = World::new(&code);
+        w.point(start, index);
+        let mut xl = translator(Safe::new(), 8);
+        if let Some(p) = profile {
+            let n = xl.warm(&mut w.cores[1], &mut w.buses[1], p);
+            assert_eq!(
+                n as usize,
+                p.len(),
+                "{start:#x} + {index:#x}: every profiled block made ahead"
+            );
+        }
+        let ahead = xl.stats.translated;
+        let ran = w.run(&mut xl, 600);
+        assert!(ran > 570, "{start:#x} + {index:#x}: {ran} of 600 bundles in blocks");
+        let made = parse_profile(&xl.cache.profile_bytes()).expect("a profile");
+        (made, xl.stats.translated - ahead)
+    };
+    for (at, starts) in [
+        ((0x4800, 1), true),
+        ((0x4800, 1), false),
+        ((0, AC3H), true),
+        ((0x20, AC3H - 0x20), true),
+    ] {
+        let (mut profile, cold) = run(at, None);
+        assert!(cold != 0);
+        if !starts {
+            for e in &mut profile {
+                e.hints.retain(|(f, _)| !Field::BSA.contains(f));
+            }
+        }
+        let (_, after) = run(at, Some(&profile));
+        assert_eq!(
+            after, 0,
+            "{at:x?}, the starts kept: {starts}: blocks translated in the warm run"
+        );
+    }
 }
 
 /// A circular pointer that moves over the registers leaves its bundle to the interpreter, one of three here.
