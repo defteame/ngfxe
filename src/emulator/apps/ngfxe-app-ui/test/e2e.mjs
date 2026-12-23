@@ -86,9 +86,9 @@
 //            exported, its zip imported on a fresh page (the family's module once the import has answered: no import
 //            said to have failed); with --upp FILE a shipped phone's image picked twice: one image, the second said
 //            plainly (`tikuHome`)
-//   wd2-home  --die a 7610 die brought in on Home: at `?flag.models.early=on` its file picked on a fresh page (the
-//            family's module loads, the image is listed as the 7610's, a phone made of it runs); without the flag its
-//            file left out as the 7610's flash image, not in this version (`wd2Home`)
+//   wd2-home  --die a 7610 or 6600 die brought in on Home: at `?flag.models.early=on` its file picked on a fresh page
+//            (the family's module loads, the image is listed as its phone's, a phone made of it runs); without the flag
+//            its file left out as that phone's flash image, not in this version (`wd2Home`)
 //   links    FBUS and IrDA addresses typed, the phone powered on: a PC tool's TCP client reaches FBUS through
 //            `ngfxe bridge` (the version request ACKed), an IrDA client connects
 //   links-reach  nothing reaches the bridge's ports until a link is on, then each is tried in order (links-reach.mjs)
@@ -1782,13 +1782,18 @@ async function tikuHome() {
   return { ok: runs.every((r) => r.ok), runs };
 }
 
-/** A 7610 die brought in on Home (`wd2-home`). Where the page offers its family (`?flag.models.early=on`), its file
- *  picked on a fresh page: today's modules read none of its images, so the family's module loads first; the image is
- *  listed as the 7610's (RH-51) and runnable, nothing left out or said not to be a flash image, the family's module
- *  kept for the next load, and a phone made of it starts and runs. Where the page does not offer it (the flag off, as
- *  in a version that holds the 7610 back): its file is left out as the 7610's flash image, not in this version, and
- *  nothing is kept. */
+/** The WD2 family's phones by the length of their flash image, their NOR dies end to end: the model and its type. */
+const WD2_PHONES = { [32 << 20]: ["6600", "NHL-10"], [40 << 20]: ["7610", "RH-51"] };
+
+/** A 7610 or 6600 die brought in on Home (`wd2-home`). Where the page offers its family (`?flag.models.early=on`), its
+ *  file picked on a fresh page: today's modules read none of its images, so the family's module loads first; the image
+ *  is listed as its phone's (by its length, `WD2_PHONES`) and runnable, nothing left out or said not to be a flash
+ *  image, the family's module kept for the next load, and a phone made of it starts and runs. Where the page does not
+ *  offer it (the flag off, as in a version that holds the family back): its file is left out as that phone's flash
+ *  image, not in this version, and nothing is kept. */
 async function wd2Home() {
+  const [model, product] = WD2_PHONES[statSync(die).size] ?? [];
+  if (!product) throw new Error(`${die}: as long as no phone's image of the family`);
   const early = withQuery(url, "flag.models.early", "on");
   const runs = [];
   for (const how of ["file", "held back"]) {
@@ -1796,7 +1801,7 @@ async function wd2Home() {
     try {
       await p.setFiles("ngfxe_open", [die]);
       const s = await reportIn(p, `the import's report (${how})`);
-      const image = s.firmwareImages.find((i) => i.product === "RH-51") ?? null;
+      const image = s.firmwareImages.find((i) => i.product === product) ?? null;
       const leftOut = s.report.left_out ?? [];
       const family = await p.eval(`localStorage.getItem("ngfxe.family")`);
       const kept = await p.eval(`(async () => {
@@ -1815,7 +1820,7 @@ async function wd2Home() {
               said_what_it_is:
                 leftOut.length === 1 &&
                 leftOut[0].why ===
-                  "This is the Nokia 7610's flash image (RH-51). The 7610 isn't available in this version of ngfxe yet.",
+                  `This is the Nokia ${model}'s flash image (${product}). The ${model} isn't available in this version of ngfxe yet.`,
               no_errors: errors.length === 0,
             }
           : {

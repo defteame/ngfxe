@@ -6,9 +6,13 @@
 
 import { describe, expect, it } from "vitest";
 
-import { FAMILIES } from "@ngfxe/core";
+import { FAMILIES, withFamilies } from "@ngfxe/core";
 
+import { offeredFamilies } from "../../core/family";
+import { resolveFlags } from "../../core/flags";
+import { DEMO_SUPPORT } from "../../core/mock";
 import type { ImageCard, Library, PhoneCard } from "../../core/types";
+import { guideFacts, partText, quickGuide } from "../guide/quickGuide";
 import { familyHeld, familyModel, familyOfPhone, familyOfferedFor, isEarly } from "./families";
 import { modelChip, modelsOf, modelSummary, offers } from "./models";
 
@@ -33,6 +37,26 @@ describe("the families of models still being brought up", () => {
     expect(familyOfferedFor(null, [FAMILY])).toBeNull();
     expect(isEarly(PRODUCT)).toBe(true);
     expect(isEarly("RH-20")).toBe(false);
+  });
+
+  it("reach Home and the quick guide only where the page's flag is on, every model of every family", () => {
+    const early = FAMILIES.flatMap((f) => f.table.models);
+    expect(early.map((m) => m.model)).toEqual(expect.arrayContaining(["Nokia 6230", "Nokia 6600", "Nokia 7610"]));
+    const shown = (flag: string) => {
+      const offered = offeredFamilies(resolveFlags(`?flag.models.early=${flag}`, null, null), false);
+      const support = withFamilies(DEMO_SUPPORT, offered);
+      const home = modelsOf({ support, images: { catalog: null }, library: null });
+      const guide = quickGuide(guideFacts(support, [], false, "Ctrl+K"))
+        .map(partText)
+        .join("\n");
+      return early.map((m) => ({
+        home: home.some((o) => o.product === m.product && o.early),
+        guide: guide.includes(m.model.replace("Nokia ", "")),
+        family: familyOfferedFor(m.product, offered) !== null,
+      }));
+    };
+    expect(shown("on")).toEqual(early.map(() => ({ home: true, guide: true, family: true })));
+    expect(shown("off")).toEqual(early.map(() => ({ home: false, guide: false, family: false })));
   });
 
   it("find the family's phones and images by model, or by the build its factory made", () => {

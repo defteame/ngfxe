@@ -20,7 +20,7 @@ Eleven phones are offered in both apps and on the command line: the Nokia 6220 (
 The DSP stand-in (high-level emulation, `--dsp hle`) is offered only for the 6220's and the 6610i's builds. Every
 phone's default, and the only mode of the others, runs the DSP's own code (low-level emulation, LLE).
 
-Two more, the Nokia 6230 and the Nokia 7610, are still being brought up. The README's
+Three more, the Nokia 6230, the Nokia 6600 and the Nokia 7610, are still being brought up. The README's
 [In the works](../../README.md#in-the-works) says what follows.
 
 ### The Nokia 6230
@@ -98,6 +98,24 @@ Its flash image:
 
 The apps offer it marked *Early* only where set for it: the web app with the flag `models.early` (on in dev and in a
 local build), the desktop app built with `--features wd2`. The 7610's ready-made image is listed on dev alone.
+
+### The Nokia 6600
+
+The Nokia 6600 (NHL-10, on the 7610's chip) is still being brought up, as one board, HWID 8414, with software 5.53.0.
+
+A developer build of the command line (`--features wd2`) runs its first start's questions, the idle screen and the
+menus, with its screen, keys, lights, sound, camera and memory card. On the built-in network it registers, makes and
+takes calls, and receives text messages.
+
+What is missing, beside what the 7610 lacks:
+
+- Most of it runs slower than real time.
+- Its Bluetooth module answers the phone but finds no other device.
+- Only its global software for one region (India) is tried.
+- It has no picture of its own yet: the apps show it with the built-in Generic skin.
+
+Its image is made as the 7610's is, from the package's own first start. The apps offer it marked *Early* in the same
+places as the 7610.
 
 ### The Nokia 8310
 

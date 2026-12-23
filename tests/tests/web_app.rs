@@ -1703,8 +1703,25 @@ fn a_6230_die_picked_or_dropped_on_home_loads_its_family_s_module_first() {
 #[test]
 #[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
 fn a_7610_die_picked_on_home_loads_its_family_s_module_first() {
-    let test = "web_app::a_7610_die_picked_on_home_loads_its_family_s_module_first";
-    let Some(die) = ngfxe_tests::die_or_skip(test, "rh51-v4.0421.4") else {
+    wd2_home(
+        "web_app::a_7610_die_picked_on_home_loads_its_family_s_module_first",
+        "rh51-v4.0421.4",
+    );
+}
+
+/// The same with a 6600 die (`nhl10-v5.53.0`), listed or left out as the 6600's.
+#[test]
+#[ignore = "gate: a real die and the web build (cargo xtask validate --tier default)"]
+fn a_6600_die_picked_on_home_loads_its_family_s_module_first() {
+    wd2_home(
+        "web_app::a_6600_die_picked_on_home_loads_its_family_s_module_first",
+        "nhl10-v5.53.0",
+    );
+}
+
+/// The scene `wd2-home` with the die of `build`.
+fn wd2_home(test: &str, build: &str) {
+    let Some(die) = ngfxe_tests::die_or_skip(test, build) else {
         return;
     };
     let Some(dist) = dist_or_skip(test, &["app/index.html"], "web app") else {

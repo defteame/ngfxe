@@ -1,6 +1,51 @@
 {
   "models": [
     {
+      "product": "NHL-10",
+      "model": "Nokia 6600",
+      "skin": "",
+      "revisions": [
+        {
+          "board": "nhl10-8414",
+          "name": "HWID 8414",
+          "title": "Nokia 6600 (NHL-10), HWID 8414",
+          "runs": true,
+          "why": null
+        }
+      ],
+      "builds": [
+        {
+          "build": "nhl10-v5.53.0",
+          "firmware": "V 5.53.0",
+          "boards": [
+            "nhl10-8414"
+          ],
+          "files": [
+            {
+              "role": "installer",
+              "name": "NHL-10_dp_EUR_v_5_0_MCUSW5_53_0.exe",
+              "what": "installer",
+              "format": "a Windows installer (.exe): an InstallShield set in its PE overlay"
+            }
+          ],
+          "no_content": true,
+          "die": "b3a634363fe179a77f17dcf147bcf7efede23dedca781455e0148c44f99266c5",
+          "dies": [
+            {
+              "id": "nhl10-v5.53.0",
+              "sha256": "b3a634363fe179a77f17dcf147bcf7efede23dedca781455e0148c44f99266c5",
+              "product_file": false,
+              "runs_fully_with": null
+            }
+          ],
+          "dsp": [
+            "lle"
+          ],
+          "trial": "not_fully_tested"
+        }
+      ]
+    },
+    {
       "product": "RH-51",
       "model": "Nokia 7610",
       "skin": "rh-51/black-red",

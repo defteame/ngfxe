@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 // The phone families whose web modules a page loads only for them: today the TIKU family (the Nokia 6230) and the WD2
-// family (the Nokia 7610), being brought up. Each has its models as the factory's table would list them (`cargo xtask
-// gen ts` writes them, ./generated/firmware-<family>.json), the worker of its machine module (the LLE module's core with
-// the family: it holds the whole library and runs every phone, so a page switches to it while it holds or makes one of
-// the family's phones) and the worker of its factory module (the family's packages identified and their images built).
-// A page that never offers the family, or never meets one of its phones, downloads none of it. Today's modules read
-// none of a family's images: a page tells one by the marks at its head (./generated/family-marks.json) before it takes
-// it in.
+// family (the Nokia 7610 and 6600), being brought up. Each has its models as the factory's table would list them
+// (`cargo xtask gen ts` writes them, ./generated/firmware-<family>.json), the worker of its machine module (the LLE
+// module's core with the family: it holds the whole library and runs every phone, so a page switches to it while it
+// holds or makes one of the family's phones) and the worker of its factory module (the family's packages identified and
+// their images built). A page that never offers the family, or never meets one of its phones, downloads none of it.
+// Today's modules read none of a family's images: a page tells one by the marks at its head
+// (./generated/family-marks.json) before it takes it in.
 
 import marks from "./generated/family-marks.json" with { type: "json" };
 import tiku from "./generated/firmware-tiku.json" with { type: "json" };

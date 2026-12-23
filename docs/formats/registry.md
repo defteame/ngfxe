@@ -141,8 +141,8 @@ The index never says whether an image is the tested image of its firmware: the a
 ## `flash-image/2`
 
 A die laid by a factory procedure with a revision and a machine behaviour of its own (`dct4-tiku`, the 6230's;
-`dct4-wd2`, the 7610's), with the other media it has, each file beside the first (`final.nand` beside `final.nor`).
-It is everything `flash-image/1` is, and:
+`dct4-wd2`, the 7610's and the 6600's), with the other media it has, each file beside the first (`final.nand` beside
+`final.nor`). It is everything `flash-image/1` is, and:
 
 | Where | Rule |
 |---|---|

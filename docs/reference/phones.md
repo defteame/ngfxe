@@ -35,6 +35,7 @@ On this page:
 - [Nokia 2300 (RM-4)](#nokia-2300-rm-4)
 - [Nokia 1100 (RH-18)](#nokia-1100-rh-18)
 - [Nokia 7610 (RH-51)](#nokia-7610-rh-51), still being brought up
+- [Nokia 6600 (NHL-10)](#nokia-6600-nhl-10), still being brought up
 
 ## On every phone
 
@@ -570,3 +571,40 @@ The 7610 is still being brought up. The apps offer it marked *Early* only where 
 | Snapshots | untested | |
 | Rewind | untested | |
 | The phone's own extras | partial | the voice recorder records the microphone and plays it back; a clip can come out shorter than the time recorded ([the 7610's limits](known-limitations.md#the-nokia-7610)) |
+
+## Nokia 6600 (NHL-10)
+
+The 6600 is still being brought up. The apps offer it marked *Early* only where set for it
+([the 6600's limits](known-limitations.md#the-nokia-6600)).
+
+- Build tested: 5.53.0, on the board HWID 8414.
+- The DSP: its own code in full (LLE), the only mode.
+- Symbian OS 7.0s with S60. At its first start it asks for the time and the date.
+- The screen: colour, 176 × 208 dots.
+- Its keys: two selection keys, the Menu, Edit and C keys, the call keys, the joystick and the keypad.
+- A memory card sits in its slot from the start: a blank card made here, or a card's file beside its image.
+- It has no FM radio. Its Bluetooth module finds no other device, and its infrared has no model.
+- It has no picture of its own yet, so it shows the built-in Generic skin.
+
+| Feature | On the 6600 | Notes |
+|---|---|---|
+| Start-up, menus, keys and screen | works | switched on to the idle screen, the first start's questions answered. The main menu is opened outside the gate |
+| Lights | untested | |
+| Vibra | untested | |
+| Tones and ringtones | untested | an incoming call rings, outside the gate |
+| Calls with voice | works | in and out on the built-in network; a call held for a minute, the far end heard throughout |
+| Text messages | partial | one received; sending is untested |
+| Multimedia messages | untested | |
+| The browser and GPRS | untested | |
+| Java apps | untested | |
+| Camera | untested | the viewfinder runs, and a photo is taken and saved, outside the gate |
+| FM radio | not on this phone | |
+| Infrared | untested | its transceiver has no model |
+| The cable (FBUS) and PC tools | partial | the phone's start-up reason read and its power-off answered. PC tools are untested |
+| Phone content | untested | |
+| SIM | works | the built-in test SIM: the phone registers on the built-in network with it |
+| Battery and charger | untested | |
+| Accessories | untested | |
+| Snapshots | untested | |
+| Rewind | untested | |
+| The phone's own extras | untested | |

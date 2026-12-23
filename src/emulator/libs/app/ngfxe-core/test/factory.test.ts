@@ -558,6 +558,15 @@ describe("a family whose modules the page loads only for it", () => {
     expect(off.support.models.map((m) => m.product)).not.toContain(FAMILY_PRODUCT);
   });
 
+  it("lists every model of every family where the page offers them all, and none where it offers none", async () => {
+    const early = FAMILIES.flatMap((f) => f.table.models.map((m) => m.product));
+    expect(early).toEqual(expect.arrayContaining(["RH-12", "NHL-10", "RH-51"]));
+    const listed = async (offered: string[]) =>
+      (await offering(offered)).support.models.map((m) => m.product).filter((p) => early.includes(p));
+    expect((await listed(FAMILIES.map((f) => f.name))).sort()).toEqual([...early].sort());
+    expect(await listed([])).toEqual([]);
+  });
+
   it("identifies the files given on its model's page with its own factory, and builds its builds there", async () => {
     const { core, by } = await offering([FAMILY?.name ?? ""]);
     const files = await core.firmwareFiles([new File([new Uint8Array([7])], "rh12_550.exe")], FAMILY_PRODUCT);
