@@ -39,7 +39,7 @@
 //! I/O leaves the block through its soft TLB's slow path).
 
 use crate::build::ExitSite;
-use crate::exec::{Access, HeldLink};
+use crate::exec::{Access, Compare, HeldLink, KeyCheck};
 use crate::field::{Field, FieldInfo};
 use crate::frame::Frame;
 use crate::ir::Func;
@@ -144,6 +144,23 @@ pub trait Guest: Sized + 'static {
 
     /// Field `f` of `r` and `fr` takes `v`'s low bits (a flag any non-zero as 1: the safe executor's store).
     fn set(r: &mut Self::Regs, fr: &mut Frame<Self::Part>, f: Field, v: i64);
+
+    /// A link's check `c` as a comparison of one of the guest's state words: the word's number
+    /// ([`Guest::state_word`]) and the bits and value `c` asks of it. It holds of the word exactly when `c` holds of
+    /// its field (an age's as the run has made it). Lower words are compared first. `None`, the default: a check on
+    /// its own.
+    fn state_check(c: &KeyCheck) -> Option<(u8, Compare)> {
+        let _ = c;
+        None
+    }
+
+    /// State word `k` of `r` and `fr` under `mask`: several of the registers links check, side by side, so that one
+    /// comparison makes their checks. The ages are the run's after `instr` further instructions
+    /// ([`Head::age`](crate::frame::Head::age)).
+    fn state_word(r: &Self::Regs, fr: &Frame<Self::Part>, k: u8, mask: u64, instr: &u64) -> u64 {
+        let _ = (r, fr, k, mask, instr);
+        0
+    }
 
     /// Entry `i` of the attribute table (below [`Guest::ATTR`]'s length).
     fn attr(fr: &Frame<Self::Part>, i: usize) -> u8 {

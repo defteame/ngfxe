@@ -4,7 +4,7 @@
 //! the interpreter on the desktop executor: a block dropped as useless takes with it only the links into its own
 //! entries, and one tried first with every pass counted stays where its links ran it well; an exit's lookup that found
 //! nothing is made again once a block is placed at its pc, and not for a block placed elsewhere; a move of the code
-//! epoch drops every link and every memo.
+//! epoch drops every link and every memo. And a loop that reads a port, run ahead over the machine's steps.
 
 use super::*;
 
@@ -403,4 +403,24 @@ fn a_memoized_miss_is_looked_up_again_only_once_a_block_is_placed_at_its_pc() {
         "W's exit linked to U"
     );
     assert_eq!(xl.stats.misses[0], at_u[0], "found, not missed: {:?}", xl.stats.misses);
+}
+
+/// **A link into a block that reads a port is followed only before the step's end**, whichever bundle of whichever block
+/// the step ends at ([`ngfxe_xlat_testkit::steps`]): on the desktop executor, whose run follows the links, and on the
+/// safe one, whose links are the dispatcher's.
+#[test]
+fn a_step_ends_at_every_bundle_of_linked_blocks() {
+    let on = |name: &str, s: Result<ngfxe_xlat_testkit::steps::Stepped, String>, by_link: bool| {
+        let s = s.unwrap_or_else(|why| panic!("{name}: {why}"));
+        assert!(
+            s.in_blocks * 10 > s.bundles * 9 && s.crossed > 1_000 && (s.hops > 1_000) == by_link,
+            "{name}: {s:?}"
+        );
+    };
+    on("safe", ngfxe_xlat_testkit::steps::check(&Safe::new, &mut |_| ()), false);
+    on(
+        "native",
+        ngfxe_xlat_testkit::steps::check(&|| Native::new(NativeOptions::default()).unwrap(), &mut |_| ()),
+        true,
+    );
 }

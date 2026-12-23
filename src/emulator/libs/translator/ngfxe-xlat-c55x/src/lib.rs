@@ -24,6 +24,7 @@
 //! | [`cache`] | the translation cache: by (pc, key), content-keyed, invalidated by the code epoch, with the profile |
 //! | [`dispatch`] | the dispatcher: entry, links, the budget, the statistics, the entry records |
 //! | [`wire`] | a block's making as bytes, for a second worker |
+//! | `words` | the registers a link checks, several side by side in a word (`Guest::state_word`) |
 //!
 //! **Generic**: nothing here is per model or per image: the front end translates any image's bundles by their rows,
 //! the keys are run-time state, and the cache keys by content. **Exact**: a block runs only in the steady state its
@@ -44,6 +45,7 @@ pub mod frame;
 pub mod front;
 mod guest;
 pub mod wire;
+mod words;
 
 pub use frame::{Geometry, Ram64K, Ram80K};
 pub use guest::{C55x, Ctx, Job, Made, NoPorts, Ports, origin};

@@ -10,7 +10,9 @@
 //! - [`sched`]: an executor over any guest whose blocks' code comes back on a schedule the test decides, and the
 //!   makings through the wire;
 //! - `replay` (feature `replay`; `lsd1` adds a world from an LSD1 trace): the C55x's recorded worlds over memory and the
-//!   lockstep driver.
+//!   lockstep driver;
+//! - `steps` (feature `replay`): a loop of the C55x's that reads a port, run ahead over the machine's steps, one
+//!   beginning at each of its bundles.
 //!
 //! `no_std` + `alloc`, as the translator is: `ngfxe-xlat-web` builds it for wasm32.
 
@@ -22,4 +24,6 @@ extern crate alloc;
 pub mod replay;
 pub mod run;
 pub mod sched;
+#[cfg(feature = "replay")]
+pub mod steps;
 pub mod toy;

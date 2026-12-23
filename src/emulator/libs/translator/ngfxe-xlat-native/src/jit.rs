@@ -433,8 +433,8 @@ pub struct Native<G: Guest> {
     slots: Vec<Slot>,
     /// Every block's links, a block's from its slot's base (one array).
     links: Vec<HeldLink>,
-    /// Their heads (`exec::LinkHead`): each link's first line, all a hop with no checks reads, kept together so a
-    /// block's chain points' ways lie in a few adjacent lines; the link itself is read only for the checks it makes.
+    /// Their heads (`exec::LinkHead`): all a hop reads of nearly every link, a chain point's ways side by side; the
+    /// link itself is read only for what its head cannot hold.
     heads: Vec<LinkHead>,
     opts: NativeOptions,
     /// The counts.
@@ -726,6 +726,7 @@ impl<G: Guest> Executor<G> for Native<G> {
                 && let Some(h) = self.heads.get(s.base as usize + (usize::from(s.hint) - 1) * WAYS)
             {
                 prefetch(h);
+                prefetch(&h.compares);
             }
             // SAFETY: `s.code` is the address of a function the compiler made from `build`'s code for this very signature,
             // finalized (executable) before it was handed back, in a module alive while this executor is (this module's
@@ -750,7 +751,7 @@ impl<G: Guest> Executor<G> for Native<G> {
             let at = s.base as usize + (point - 1) * ways;
             // the ways set at this generation (the run loop's lookup only where every one is)
             let mut set = 0;
-            // the heads together: a hop reads its link's head, the link only for its checks
+            // the heads together: a hop reads its link's head, the link only for what the head cannot hold
             let mut taken = None;
             for (k, h) in self.heads.get(at..at + ways).into_iter().flatten().enumerate() {
                 if h.generation != ctx.frame.head.link_gen {
@@ -848,7 +849,7 @@ impl<G: Guest> Executor<G> for Native<G> {
         if let Some(s) = self.slots.get(code.0 as usize) {
             let at = s.base as usize + point * ways + way;
             if let Some(h) = self.heads.get_mut(at) {
-                *h = LinkHead::of(&held);
+                *h = LinkHead::of::<G>(&held);
             }
             if let Some(slot) = self.links.get_mut(at) {
                 *slot = held;

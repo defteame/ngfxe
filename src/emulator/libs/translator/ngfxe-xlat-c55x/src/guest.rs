@@ -11,13 +11,14 @@ use core::mem::offset_of;
 
 use ngfxe_cpu_c55x::regs::Regs;
 
-use ngfxe_xlat::exec::{Access, HeldLink};
+use ngfxe_xlat::exec::{Access, Compare, HeldLink, KeyCheck};
 use ngfxe_xlat::guest::{Guest, Table, Tag};
 use ngfxe_xlat::mem::Mem;
 
 use crate::field::{self, C55xFields, Field, FieldInfo};
 use crate::frame::{CACHE_BLOCKS, Cells, Frame, Geometry, Part, Ram64K};
 use crate::wire;
+use crate::words;
 
 /// The engine's [`ngfxe_xlat::exec::Ctx`] for this guest.
 pub type Ctx<'a, R = Ram64K> = ngfxe_xlat::exec::Ctx<'a, C55x<R>>;
@@ -76,6 +77,16 @@ impl<R: Geometry> Guest for C55x<R> {
     #[inline]
     fn set(r: &mut Regs, fr: &mut Frame<R>, f: Field, v: i64) {
         field::set(r, fr, f, v);
+    }
+
+    #[inline]
+    fn state_check(c: &KeyCheck) -> Option<(u8, Compare)> {
+        words::check(c)
+    }
+
+    #[inline(always)]
+    fn state_word(r: &Regs, fr: &Frame<R>, k: u8, mask: u64, instr: &u64) -> u64 {
+        words::word(r, &fr.head, k, mask, instr)
     }
 
     #[inline]

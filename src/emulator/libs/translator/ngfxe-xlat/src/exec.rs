@@ -20,7 +20,7 @@ pub mod abi;
 mod link;
 mod safe;
 
-pub use link::{HeldLink, KeyCheck, LINK_CHECKS, LINK_FETCHED, Link, LinkHead};
+pub use link::{Compare, HeldLink, KeyCheck, LINK_CHECKS, LINK_COMPARES, LINK_FETCHED, Link, LinkHead};
 #[cfg(feature = "ops")]
 pub use safe::OP_KINDS;
 pub use safe::{Code, Safe};

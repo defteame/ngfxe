@@ -23,7 +23,7 @@ use core::marker::PhantomData;
 use core::ops::Range;
 
 use ngfxe_xlat::exec::abi::{chain_exit, chain_point};
-use ngfxe_xlat::exec::{self as xe, Caps, Ctx, Executor, HeldLink, Job, Link, Made, Safe};
+use ngfxe_xlat::exec::{self as xe, Caps, Ctx, Executor, HeldLink, Job, Link, LinkHead, Made, Safe};
 use ngfxe_xlat::field::W;
 use ngfxe_xlat::guest::{Block as _, Guest};
 use ngfxe_xlat::ir::Func;
@@ -364,10 +364,14 @@ pub struct WasmExec<G: Guest, H: Host<G>> {
     /// Modules compiling elsewhere: their tickets, their blocks' places, and whether they place hot blocks again.
     later: Vec<(u32, Vec<Place>, bool)>,
     safe: Safe,
-    /// Each block's links (with [`Lowering::chain`](crate::lower::Lowering::chain)): one a chain point, each its
-    /// successor's slot and the link as held; and each block's budget counter (`Func::unit`).
-    links: Vec<Vec<Option<(u32, HeldLink)>>>,
-    units: Vec<u8>,
+    /// Where each block's links are in the two tables after it.
+    spans: Vec<Span>,
+    /// The blocks' links (with [`Lowering::chain`](crate::lower::Lowering::chain)), [`WasmExec::ways`] a chain point
+    /// (generation 0: none set), each naming its successor's slot ([`HeldLink::to`]).
+    links: Vec<HeldLink>,
+    /// Their heads ([`LinkHead`]): all a hop of the executor's run reads of nearly every link, a chain point's ways side
+    /// by side; the link itself is read only for what its head cannot hold.
+    heads: Vec<LinkHead>,
     /// Each block's cells (with [`WasmOptions::in_function`]): one a chain point, at an address its function's code
     /// names (a boxed slice's: it never moves).
     cells: Vec<Box<[Cell]>>,
@@ -395,6 +399,17 @@ pub struct WasmExec<G: Guest, H: Host<G>> {
     /// The entries since the last look for finished modules ([`POLL_EVERY`]).
     unpolled: u32,
     guest: PhantomData<G>,
+}
+
+/// A block's part of the links' tables, and its budget's counter.
+#[derive(Clone, Copy, Debug, Default)]
+struct Span {
+    /// Its first chain point's first way.
+    first: u32,
+    /// Its links: its chain points times the ways.
+    n: u32,
+    /// Its budget's counter (`Func::unit`).
+    unit: u8,
 }
 
 /// A block waiting for its module: its slot, its code lowered (the maker's) or its IR to lower, its chain points' exit
@@ -427,8 +442,9 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
             queue: Vec::new(),
             later: Vec::new(),
             safe: Safe::new(),
+            spans: Vec::new(),
             links: Vec::new(),
-            units: Vec::new(),
+            heads: Vec::new(),
             cells: Vec::new(),
             refs: Vec::new(),
             reasons: ngfxe_xlat::wire::Reasons::default(),
@@ -456,6 +472,21 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
     /// function's code follows the first alone.
     fn ways(&self) -> usize {
         2
+    }
+
+    /// Block `s`'s links, [`WasmExec::ways`] a chain point (generation 0: none set).
+    fn links_of(&self, s: usize) -> &[HeldLink] {
+        let span = self.spans.get(s).copied().unwrap_or_default();
+        let first = span.first as usize;
+        self.links.get(first..first + span.n as usize).unwrap_or(&[])
+    }
+
+    /// The slots block `s`'s links lead to.
+    fn successors(&self, s: usize) -> impl Iterator<Item = usize> + '_ {
+        self.links_of(s)
+            .iter()
+            .filter(|l| l.generation != 0)
+            .map(|l| l.to as usize)
     }
 
     /// Whether links are followed in the functions' code.
@@ -508,8 +539,8 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
         // the links among the batch's blocks, both ways
         let mut next: Vec<Vec<usize>> = alloc::vec![Vec::new(); n];
         for (i, q) in batch.iter().enumerate() {
-            for (to, _) in self.links.get(q.slot as usize).into_iter().flatten().flatten() {
-                if let Some(j) = at(*to)
+            for to in self.successors(q.slot as usize) {
+                if let Some(j) = at(to as u32)
                     && j != i
                 {
                     next[i].push(j);
@@ -713,8 +744,8 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
                 if cell.generation == 0 {
                     continue;
                 }
-                if let Some(Some((to, _))) = self.links.get(s).and_then(|v| v.get(p * ways)) {
-                    let to = *to as usize;
+                if let Some(l) = self.links_of(s).get(p * ways).filter(|l| l.generation != 0) {
+                    let to = l.to as usize;
                     if to < n && !hot[to] && placeable(to, self) {
                         hot[to] = true;
                         stack.push(to);
@@ -725,8 +756,7 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
         // the order: from the hottest not placed yet, the blocks its links join, breadth-first, both ways
         let mut next: Vec<Vec<usize>> = alloc::vec![Vec::new(); n];
         for s in (0..n).filter(|&s| hot[s]) {
-            for (to, _) in self.links.get(s).into_iter().flatten().flatten() {
-                let to = *to as usize;
+            for to in self.successors(s) {
                 if to < n && hot[to] && to != s {
                     next[s].push(to);
                     next[to].push(s);
@@ -762,12 +792,15 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
             return;
         }
         for &s in &order {
-            for (to, h) in self.links.get(s).into_iter().flatten().step_by(ways).flatten() {
-                if hot.get(*to as usize).copied().unwrap_or(false) {
-                    self.stats.regroup_among += 1;
-                    self.stats.regroup_formable += u64::from(cell_checks::<G>(h).is_some());
+            let (mut among, mut formable) = (0, 0);
+            for l in self.links_of(s).iter().step_by(ways).filter(|l| l.generation != 0) {
+                if hot.get(l.to as usize).copied().unwrap_or(false) {
+                    among += 1;
+                    formable += u64::from(cell_checks::<G>(l).is_some());
                 }
             }
+            self.stats.regroup_among += among;
+            self.stats.regroup_formable += formable;
         }
         self.stats.regroups += 1;
         self.stats.regrouped += order.len() as u64;
@@ -838,9 +871,9 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
             if !matches!(self.slots[s], Slot::Ready(..)) {
                 continue;
             }
-            for p in 0..self.links.get(s).map_or(0, Vec::len) / ways {
-                let to = self.links[s][p * ways].as_ref().map(|l| l.0 as usize);
-                if moved[s] || to.is_some_and(|t| moved.get(t).copied().unwrap_or(false)) {
+            for p in 0..self.links_of(s).len() / ways {
+                let l = &self.links_of(s)[p * ways];
+                if moved[s] || (l.generation != 0 && moved.get(l.to as usize).copied().unwrap_or(false)) {
                     self.write_cell(s, p);
                 }
             }
@@ -872,7 +905,7 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
         }
         if r.is_ok() && self.in_function() {
             for &(s, _, _) in places {
-                for p in 0..self.links.get(s as usize).map_or(0, Vec::len) / self.ways() {
+                for p in 0..self.links_of(s as usize).len() / self.ways() {
                     self.write_cell(s as usize, p);
                 }
             }
@@ -886,15 +919,11 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
             (Some(Slot::Ready(fa, _)), Some(&Slot::Ready(fb, case))) if *fa == fb => Some(case),
             _ => None,
         };
-        let held = self
-            .links
-            .get(i)
-            .and_then(|v| v.get(p * self.ways()))
-            .cloned()
-            .flatten();
-        let new = held.and_then(|(to, h)| {
-            let case = same(self.slots.get(i), self.slots.get(to as usize))?;
-            let checks = cell_checks::<G>(&h)?;
+        let held = self.links_of(i).get(p * self.ways()).filter(|l| l.generation != 0);
+        let unit = self.spans.get(i).map_or(0, |s| s.unit);
+        let new = held.and_then(|h| {
+            let case = same(self.slots.get(i), self.slots.get(h.to as usize))?;
+            let checks = cell_checks::<G>(h)?;
             Some(Cell {
                 generation: h.generation,
                 need: u64::from(h.need),
@@ -902,7 +931,7 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
                 delta: h.delta.map(i64::from),
                 case,
                 entry: u32::from(h.entry),
-                counter: G::info(G::COUNTERS[usize::from(self.units.get(i).copied().unwrap_or(0))]).offset as u32,
+                counter: G::info(G::COUNTERS[usize::from(unit)]).offset as u32,
                 checks,
             })
         });
@@ -957,13 +986,19 @@ impl<G: Guest, H: Host<G>> WasmExec<G, H> {
         let h = self.slots.len() as u32;
         self.slots.push(Slot::Waiting { safe, ir, entries: 0 });
         let n = if self.opts.lowering.chain { f.chains.len() } else { 0 };
-        self.links.push(alloc::vec![None; n * self.ways()]);
+        let ways = n * self.ways();
+        self.spans.push(Span {
+            first: self.links.len() as u32,
+            n: ways as u32,
+            unit: f.unit,
+        });
+        self.links.resize(self.links.len() + ways, HeldLink::default());
+        self.heads.resize(self.links.len(), LinkHead::default());
         self.cells.push(if self.in_function() {
             alloc::vec![Cell::default(); n].into_boxed_slice()
         } else {
             Box::default()
         });
-        self.units.push(f.unit);
         self.refs.push(0);
         if self.regrouping() {
             self.kept.push(None);
@@ -1150,31 +1185,31 @@ impl<G: Wire, H: Host<G>> Executor<G> for WasmExec<G, H> {
                     if point == 0 {
                         return site;
                     }
-                    // the first of the point's links that holds, its ways read once a hop
+                    // the first of the point's links that holds, their heads read side by side
                     let ways = self.ways();
-                    let unit = self.units.get(i).copied().unwrap_or(0);
+                    let span = self.spans.get(i).copied().unwrap_or_default();
+                    let at = span.first as usize + (point - 1) * ways;
                     let generation = ctx.frame.head.link_gen;
-                    let held = self.links.get(i).and_then(|v| v.get((point - 1) * ways..point * ways));
+                    let heads = (point * ways <= span.n as usize)
+                        .then(|| self.heads.get(at..at + ways))
+                        .flatten();
                     let mut next = None;
                     // the ways set at this generation (the run loop's lookup only where every one is) -- every way seen
                     // where none held, so the lookup's test is the full one
-                    let mut set = held.is_some();
-                    for w in held.into_iter().flatten() {
-                        let Some((to, l)) = w else {
-                            set = false;
-                            continue;
-                        };
+                    let mut set = heads.is_some();
+                    for (k, l) in heads.into_iter().flatten().enumerate() {
                         if l.generation != generation {
                             set = false;
                             continue;
                         }
-                        let to = *to as usize;
+                        let to = l.to as usize;
                         let Some(&Slot::Ready(ti, te)) = self.slots.get(to) else {
                             continue;
                         };
                         // it holds -- or, past the step's edge into a block that reaches the I/O space, it holds once
                         // the step is crossed here, as the dispatcher would between runs
-                        if !l.follows::<G>(ctx.regs, ctx.frame, &mut *ctx.ports, unit) {
+                        let Some(rest) = self.links.get(at + k) else { continue };
+                        if !l.follows::<G>(rest, ctx.regs, ctx.frame, &mut *ctx.ports, span.unit) {
                             continue;
                         }
                         l.enter(&mut ctx.frame.head);
@@ -1246,11 +1281,22 @@ impl<G: Wire, H: Host<G>> Executor<G> for WasmExec<G, H> {
         {
             *r = l.target;
         }
-        if let Some(slot) = self.links.get_mut(i).and_then(|v| v.get_mut(point * ways + way)) {
-            *slot = link.map(|l| (l.to.0, HeldLink::of(&l)));
-            if way == 0 && self.in_function() {
-                self.write_cell(i, point);
-            }
+        let span = self.spans.get(i).copied().unwrap_or_default();
+        let k = point * ways + way;
+        if k >= span.n as usize {
+            return;
+        }
+        let held = link.map_or_else(HeldLink::default, |l| HeldLink {
+            to: l.to.0,
+            ..HeldLink::of(&l)
+        });
+        let at = span.first as usize + k;
+        if let (Some(h), Some(l)) = (self.heads.get_mut(at), self.links.get_mut(at)) {
+            *h = LinkHead::of::<G>(&held);
+            *l = held;
+        }
+        if way == 0 && self.in_function() {
+            self.write_cell(i, point);
         }
     }
 
@@ -1419,7 +1465,8 @@ mod tests {
     fn cells_hold<H: Host<Toy>>(x: &WasmExec<Toy, H>) {
         for s in 0..x.slots.len() {
             for (p, cell) in x.cells[s].iter().enumerate() {
-                let to = x.links[s][p * x.ways()].as_ref().map(|l| l.0 as usize);
+                let l = &x.links_of(s)[p * x.ways()];
+                let to = (l.generation != 0).then_some(l.to as usize);
                 let case = match (&x.slots[s], to.map(|t| &x.slots[t])) {
                     (Slot::Ready(here, _), Some(Slot::Ready(there, case))) if here == there => Some(*case),
                     _ => None,

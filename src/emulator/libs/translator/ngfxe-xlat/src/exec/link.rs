@@ -42,6 +42,43 @@ pub const LINK_CHECKS: usize = 16;
 /// The most cache blocks a link in the blocks' code checks ([`Link::fetched`]).
 pub const LINK_FETCHED: usize = 4;
 
+/// The most comparisons a held link's head makes ([`LinkHead::compares`]).
+pub const LINK_COMPARES: usize = 4;
+
+/// No state word ([`LinkHead::words`]).
+const NO_WORD: u8 = u8::MAX;
+
+/// A comparison of one state word ([`Guest::state_word`]), several registers at once: the word under `mask` equals `value`
+/// (whose bits lie within the mask).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Compare {
+    /// The bits compared.
+    pub mask: u64,
+    /// Their value.
+    pub value: u64,
+}
+
+/// The checks `checks` as comparisons of the guest's state words, those of one word made at once: each word's number and
+/// its comparison, the lowest word first, unused places [`NO_WORD`] at the end. `None` when a check reads no state word,
+/// two ask for different values of a bit, or they need more than [`LINK_COMPARES`] words: the checks are then made one
+/// by one.
+fn compares<G: Guest>(checks: &[KeyCheck]) -> Option<([u8; LINK_COMPARES], [Compare; LINK_COMPARES])> {
+    let mut held = [(NO_WORD, Compare::default()); LINK_COMPARES];
+    for c in checks {
+        let (word, new) = G::state_check(c)?;
+        let k = held.iter().position(|h| h.0 == word || h.0 == NO_WORD)?;
+        let (w, all) = held.get_mut(k)?;
+        if new.value & !new.mask != 0 || all.mask & new.mask & (all.value ^ new.value) != 0 {
+            return None;
+        }
+        *w = word;
+        all.mask |= new.mask;
+        all.value |= new.value;
+    }
+    held.sort_unstable_by_key(|h| h.0);
+    Some((held.map(|h| h.0), held.map(|h| h.1)))
+}
+
 /// A link in a block's code ([`Executor::set_link`]): what a chain point ([`Func::chains`]) checks and does to
 /// enter its successor itself, as the dispatcher would, within the same frame.
 ///
@@ -88,9 +125,7 @@ pub struct Link<'a, C> {
 /// ([`HeldLink::to`]). The run checks it when a block leaves at that chain point and runs the successor without the
 /// dispatcher. Shared by the executors that follow links between their blocks' calls (desktop and browser).
 ///
-/// **Its first cache line** (`repr(C)`, 64-byte aligned) holds all that a link with no checks reads at a hop: the
-/// generation, the needs, the counters' delta (32 bits each), the token, the target, the entry and the checks' counts.
-/// The checks come after it, read only by a link that makes them.
+/// A run reads its [`LinkHead`] at a hop, and the link itself only for a check the head cannot hold.
 #[derive(Clone, Debug, PartialEq, Eq)]
 #[repr(C, align(64))]
 pub struct HeldLink {
@@ -195,10 +230,11 @@ impl HeldLink {
         }
     }
 
-    /// Whether a block that left at the link's chain point goes on to the successor now: the link is of the frame's
-    /// generation, its checks hold, the frame's counter `unit` ([`Func::unit`]) plus its need is within the budget, for
-    /// a successor with I/O plus its edge need within the step's edge ([`Link::edge_need`]), and the cache blocks a
-    /// resume point relies on are in the frame's mirror ([`Link::fetched`]).
+    /// Whether a block that left at the link's chain point goes on to the successor now, its checks made one by one:
+    /// the link is of the frame's generation, its checks hold, the frame's counter `unit` ([`Func::unit`]) plus its
+    /// need is within the budget, for a successor with I/O plus its edge need within the step's edge
+    /// ([`Link::edge_need`]), and the cache blocks a resume point relies on are in the frame's mirror
+    /// ([`Link::fetched`]). [`LinkHead::holds`] is the same rule, the checks of one state word made at once.
     #[inline(always)]
     #[must_use]
     pub fn holds<G: Guest>(&self, regs: &G::Regs, frame: &Frame<G::Part>, unit: u8) -> bool {
@@ -217,34 +253,52 @@ impl HeldLink {
     /// [`HeldLink::holds`], the step's edge checked when `edge`.
     #[inline(always)]
     fn holds_with<G: Guest>(&self, regs: &G::Regs, frame: &Frame<G::Part>, unit: u8, edge: bool) -> bool {
-        holds_parts::<G>(&LinkHead::of(self), self, regs, frame, unit, edge)
+        within(
+            self.generation,
+            self.need,
+            if edge { self.edge_need } else { 0 },
+            &frame.head,
+            unit,
+        ) && self.checks_hold::<G>(regs, frame)
+            && self.fetched_hold::<G>(frame)
     }
 
-    /// [`LinkHead::follows`], from the link whole.
-    #[inline(always)]
-    #[must_use]
-    pub fn follows<G: Guest>(
-        &self,
-        regs: &G::Regs,
-        frame: &mut Frame<G::Part>,
-        ports: &mut G::Ports<'_>,
-        unit: u8,
-    ) -> bool {
-        LinkHead::of(self).follows::<G>(self, regs, frame, ports, unit)
-    }
-
-    /// The successor entered: the frame's counters take the delta, its `entry`, `link` and `last` the link's, a hop
-    /// counted.
+    /// Whether its checks hold, one by one.
     #[inline]
-    pub fn enter(&self, frame: &mut Head) {
-        LinkHead::of(self).enter(frame);
+    fn checks_hold<G: Guest>(&self, regs: &G::Regs, frame: &Frame<G::Part>) -> bool {
+        self.checks[..usize::from(self.n)].iter().all(|c| {
+            let v = match G::age_index(c.field) {
+                // the age the run has made here, as the dispatcher writes it back
+                Some(k) => frame.head.age(k, self.instr),
+                _ => G::get(regs, frame, c.field),
+            };
+            c.holds(v as u64)
+        })
+    }
+
+    /// Whether the cache blocks it checks are in the frame's mirror.
+    #[inline]
+    fn fetched_hold<G: Guest>(&self, frame: &Frame<G::Part>) -> bool {
+        self.fetched[..usize::from(self.nf)]
+            .iter()
+            .all(|&(i, tag, lines)| G::fetched(frame, i, tag, lines))
     }
 }
 
-/// A held link's head: [`HeldLink`]'s first cache line, all that a link with no checks reads at a hop. An executor
-/// may keep a block's heads together in a few adjacent lines (a whole [`HeldLink`] with its checks takes six) and read
-/// the checks from the link only where it makes them ([`LinkHead::holds`]).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// Whether a link of generation `generation` may be followed by the frame's counters: of the frame's generation, the
+/// counter `unit` plus `need` within the budget and, for an `edge_need` other than 0, plus that within the step's edge.
+#[inline(always)]
+fn within(generation: u64, need: u32, edge_need: u32, head: &Head, unit: u8) -> bool {
+    let counter = head.counter(usize::from(unit));
+    generation == head.link_gen
+        && counter.wrapping_add(u64::from(need)) <= head.budget
+        && (edge_need == 0 || counter.wrapping_add(u64::from(edge_need)) <= head.edge)
+}
+
+/// A held link as a run reads it at a hop: all of [`HeldLink`] that is not a check in the first cache line, its checks
+/// as comparisons of the state's words in the second. An executor keeps a block's heads side by side and reads the
+/// link itself only for what a head cannot hold ([`LinkHead::holds`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(C, align(64))]
 pub struct LinkHead {
     /// [`HeldLink::generation`].
@@ -263,19 +317,46 @@ pub struct LinkHead {
     pub to: u32,
     /// [`HeldLink::entry`].
     pub entry: u16,
-    /// [`HeldLink::n`].
+    /// The checks left to the link ([`HeldLink::n`]; 0 when the comparisons make them all).
     pub n: u8,
     /// [`HeldLink::nf`].
     pub nf: u8,
+    /// The state words compared, in the comparisons' order; from the first [`NO_WORD`] on, none.
+    pub words: [u8; LINK_COMPARES],
+    /// The comparisons of the words.
+    pub compares: [Compare; LINK_COMPARES],
 }
 
-const _: () = assert!(size_of::<LinkHead>() == 64);
+const _: () = assert!(size_of::<LinkHead>() == 128);
+const _: () = assert!(core::mem::offset_of!(LinkHead, compares) == 64);
+
+impl Default for LinkHead {
+    /// None held.
+    fn default() -> LinkHead {
+        LinkHead {
+            generation: 0,
+            target: 0,
+            need: 0,
+            edge_need: 0,
+            delta: [0; crate::frame::NCTR],
+            link: 0,
+            to: 0,
+            entry: 0,
+            n: 0,
+            nf: 0,
+            words: [NO_WORD; LINK_COMPARES],
+            compares: [Compare::default(); LINK_COMPARES],
+        }
+    }
+}
 
 impl LinkHead {
     /// `h`'s head.
-    #[inline(always)]
     #[must_use]
-    pub fn of(h: &HeldLink) -> LinkHead {
+    pub fn of<G: Guest>(h: &HeldLink) -> LinkHead {
+        let all = compares::<G>(&h.checks[..usize::from(h.n)]);
+        let n = if all.is_some() { 0 } else { h.n };
+        let (words, compares) = all.unwrap_or(([NO_WORD; LINK_COMPARES], [Compare::default(); LINK_COMPARES]));
         LinkHead {
             generation: h.generation,
             target: h.target,
@@ -285,20 +366,31 @@ impl LinkHead {
             link: h.link,
             to: h.to,
             entry: h.entry,
-            n: h.n,
+            n,
             nf: h.nf,
+            words,
+            compares,
         }
     }
 
-    /// [`HeldLink::holds`] from the head, reading `rest` only for the checks it makes.
+    /// [`HeldLink::holds`] of the link `rest` whose head this is: the checks by the comparisons, `rest` read only for
+    /// what they leave.
     #[inline(always)]
     #[must_use]
     pub fn holds<G: Guest>(&self, rest: &HeldLink, regs: &G::Regs, frame: &Frame<G::Part>, unit: u8) -> bool {
-        holds_parts::<G>(self, rest, regs, frame, unit, true)
+        within(self.generation, self.need, self.edge_need, &frame.head, unit)
+            && self
+                .words
+                .iter()
+                .zip(&self.compares)
+                .take_while(|(w, _)| **w != NO_WORD)
+                .all(|(w, c)| G::state_word(regs, frame, *w, c.mask, &rest.instr) == c.value)
+            && (self.n == 0 || rest.checks_hold::<G>(regs, frame))
+            && (self.nf == 0 || rest.fetched_hold::<G>(frame))
     }
 
-    /// Whether the executor's run follows the link now (every linking executor's rule; `rest` is read only for the
-    /// checks it makes): it holds ([`LinkHead::holds`]); or, past the step's edge into a successor with I/O
+    /// Whether the executor's run follows the link now (every linking executor's rule; `rest` is read only for what
+    /// the head cannot hold): it holds ([`LinkHead::holds`]); or, past the step's edge into a successor with I/O
     /// ([`Link::edge_need`]), the run may cross the step ([`Guest::may_cross`]), the link would hold beyond the edge,
     /// and it holds once the step is crossed here as the dispatcher would between runs ([`Guest::cross`]).
     #[inline(always)]
@@ -319,7 +411,8 @@ impl LinkHead {
                 && self.holds::<G>(rest, regs, frame, unit))
     }
 
-    /// [`HeldLink::enter`] from the head.
+    /// The successor entered: the frame's counters take the delta, its `entry`, `link` and `last` the link's, a hop
+    /// counted.
     #[inline]
     pub fn enter(&self, frame: &mut Head) {
         frame.enter_hop(
@@ -329,33 +422,4 @@ impl LinkHead {
             self.target,
         );
     }
-}
-
-/// [`HeldLink::holds`]' rule, the scalars from the head `h`, the checks, the cache blocks and the instructions from the
-/// link `rest`; the step's edge checked when `edge`.
-#[inline(always)]
-fn holds_parts<G: Guest>(
-    h: &LinkHead,
-    rest: &HeldLink,
-    regs: &G::Regs,
-    frame: &Frame<G::Part>,
-    unit: u8,
-    edge: bool,
-) -> bool {
-    let head = &frame.head;
-    let counter = head.counter(usize::from(unit));
-    h.generation == head.link_gen
-        && counter.wrapping_add(u64::from(h.need)) <= head.budget
-        && (!edge || h.edge_need == 0 || counter.wrapping_add(u64::from(h.edge_need)) <= head.edge)
-        && rest.checks[..usize::from(h.n)].iter().all(|c| {
-            let v = match G::age_index(c.field) {
-                // the age the run has made here, as the dispatcher writes it back
-                Some(k) => head.age(k, rest.instr),
-                _ => G::get(regs, frame, c.field),
-            };
-            c.holds(v as u64)
-        })
-        && rest.fetched[..usize::from(h.nf)]
-            .iter()
-            .all(|&(i, tag, lines)| G::fetched(frame, i, tag, lines))
 }
