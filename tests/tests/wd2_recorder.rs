@@ -9,12 +9,19 @@
 //! `--mic FILE.wav`). S60's two questions at its first start (the time, the date) answered with OK, then from the idle
 //! screen: Menu, Extras (the seventh row's first), Recorder (Extras' fourth), Record; after [`RECORD`], Stop; then Play,
 //! the recorder's first button. Each key waits for the screen it is meant for, never for a count of steps: a view S60
-//! has not drawn whole drops keys. The trial holds:
+//! has not drawn whole drops keys.
+//!
+//! Record waits for one thing more: the DSP's report of the phone's search for a network. With no cell on the air the
+//! phone searches again and again, about 14 s from one search to the next and 3.4 s each \[C:run\]. What is recorded
+//! during a search comes out short: of 5 s the DSP hands over about 3.5 \[C:run\]. That is the known limitation "A
+//! voice recording can come out shorter than the time recorded", not what this trial is for, so the recording runs
+//! between two searches. The trial holds:
 //!
 //! - no stop: no reset of the chip, no power-off, nothing the machine's models do not answer;
-//! - the DSP read the microphone's words while the recorder recorded;
-//! - over [`PLAYED_BLOCKS`] blocks of 10 ms in [`TALK`] of the playback carry the tone above [`PLAYED_LEVEL`]. So the
-//!   microphone's sound went into the codec interface, the DSP's encoder and the phone's file, and back out.
+//! - the DSP read the microphone's words while the recorder recorded, and no search was asked for beside it;
+//! - over [`PLAYED_BLOCKS`] blocks of 10 ms in [`TALK`] of the playback carry the tone above [`PLAYED_LEVEL`]: the
+//!   whole recording, not a part of it. So the microphone's sound went into the codec interface, the DSP's encoder and
+//!   the phone's file, and back out.
 //!
 //! It prints the tone's level and the codec interface's counts, never a sample. No firmware byte is kept.
 
@@ -26,6 +33,9 @@ use ngfxe_emu_proto::common::HostPath;
 use ngfxe_emu_proto::options::{ImageSource, MicOptions, SessionOptions};
 use ngfxe_emu_proto::payload::Pcm;
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
+use ngfxe_mdi::mdit;
+use ngfxe_mdi::msg::{l1, res};
+use ngfxe_mdi::transcript::Dir;
 use ngfxe_testkit::trial::{self, Checks, Failed, say};
 use ngfxe_tests::session::Frontend;
 use ngfxe_tests::soak::{SECOND, secs};
@@ -44,8 +54,10 @@ const MIC_HZ: u32 = 8_000;
 const TONE_HZ: f64 = 800.0;
 /// The tone's level, of full scale.
 const TONE_LEVEL: f64 = 12_000.0;
-/// How long the playback is listened to: 4 guest seconds.
-const TALK: u64 = 4 * SECOND;
+/// How long the playback is listened to, from Play: the whole of it, which lasts 4.9 s \[C:run\].
+const TALK: u64 = 6 * SECOND;
+/// How long the walk waits for the DSP's next report of a search: one comes about every 14 s \[C:run\].
+const SEARCHED_BY: u64 = 30 * SECOND;
 /// Steps between the walk's looks at the screen while it waits for one.
 const LOOK: u64 = 1_000_000;
 /// How long a screen stands unchanged before the walk takes it as drawn.
@@ -73,15 +85,17 @@ const RECORD: u64 = 5 * SECOND;
 /// about 5,600 \[C:run: 4.0421.4\]; nothing else in the earpiece holds the tone while the microphone's path is off, and
 /// the recorder plays nothing while it records.
 const PLAYED_LEVEL: f64 = 1_000.0;
-/// Blocks of 10 ms with the tone in [`TALK`] for the recording to count as played: the tone is on 0.4 s of each
-/// second, about 40 blocks a second.
-const PLAYED_BLOCKS: usize = 80;
+/// Blocks of 10 ms with the tone in [`TALK`] for the recording to count as played whole: the tone is on 0.4 s of each
+/// second, and the whole recording plays with about 190 \[C:run\].
+const PLAYED_BLOCKS: usize = 150;
 
 /// The phone in a session, with its sound kept.
 struct Phone {
     f: Frontend,
     /// The phone's sound so far, at [`RATE`] from step 0.
     pcm: Vec<i16>,
+    /// The MDI's transcript so far.
+    mdi: Vec<u8>,
 }
 
 impl Phone {
@@ -105,10 +119,12 @@ impl Phone {
             })),
             ..SessionInputs::default()
         };
-        let s = Session::open(o, inputs).map_err(|e| fail(format!("the session does not open: {:?}", e.lines)))?;
+        let mut s = Session::open(o, inputs).map_err(|e| fail(format!("the session does not open: {:?}", e.lines)))?;
+        s.record_mdi_transcript();
         let mut p = Phone {
             f: Frontend::new(test, s),
             pcm: Vec::new(),
+            mdi: Vec::new(),
         };
         p.take();
         Ok(p)
@@ -187,6 +203,36 @@ impl Phone {
             }
             self.run_to((self.f.s.steps() + LOOK).min(by))?;
         }
+    }
+
+    /// The phone's searches for a network so far: the steps the software asked its DSP for one at, and the steps the
+    /// DSP reported one at.
+    fn searches(&mut self) -> Result<(Vec<u64>, Vec<u64>), Failed> {
+        self.f.s.drain_mdi_transcript(&mut self.mdi);
+        let (_, t) = mdit::decode(&self.mdi).map_err(fail)?;
+        let (mut asked, mut reported) = (Vec::new(), Vec::new());
+        for r in t.records() {
+            let e = r.as_entry();
+            match (r.dir, e.resource(), e.msg_id()) {
+                (Dir::M2d, res::GSM_DSP_CS, l1::SCAN_CHANNELS) => asked.push(r.at),
+                (Dir::D2m, res::L1_DSP, l1::ALL_RSSI_RESULTS) => reported.push(r.at),
+                _ => {}
+            }
+        }
+        Ok((asked, reported))
+    }
+
+    /// Runs until the DSP reports a search it hadn't reported before: the next one starts about 10 s later \[C:run\].
+    fn until_searched(&mut self) -> Result<(), Failed> {
+        let before = self.searches()?.1.len();
+        let by = self.f.s.steps() + SEARCHED_BY;
+        while self.searches()?.1.len() == before {
+            if self.f.s.steps() >= by {
+                return Err(fail(format!("the DSP reports no search for a network by step {by}")));
+            }
+            self.run_to(self.f.s.steps() + SLICE)?;
+        }
+        Ok(())
     }
 
     /// The screen: the RGB888 SHA-256 of the session's frame.
@@ -269,10 +315,13 @@ fn voice_recorder(c: &mut Checks) -> Result<(), Failed> {
     p.moves("down", 1, "Extras' next row")?;
     p.press("select", 0)?;
     p.until_screen("the voice recorder", RECORDER, DRAWN_BY)?;
-    let before = p.mic_read();
+    // what is recorded during a search for a network comes out short (the module's text)
+    p.until_searched()?;
+    let (before, record_from) = (p.mic_read(), p.f.s.steps());
     p.press("select", RECORD)?;
     let recorded = p.mic_read() - before;
     let record_end = p.f.s.steps();
+    let beside = p.searches()?.0.iter().filter(|at| **at >= record_from).count();
     let recording = p.screen();
     // Stop; then Play, the first button of the recorder's view once it stands
     p.press("rsk", 0)?;
@@ -280,7 +329,7 @@ fn voice_recorder(c: &mut Checks) -> Result<(), Failed> {
         now != recording && still >= STOPPED_STILL
     })?;
     p.press("select", 0)?;
-    let from = p.f.s.steps() + SECOND / 2;
+    let from = p.f.s.steps();
     p.run_to(from + TALK)?;
     let at = |step: u64| ((step * RATE / SECOND) as usize).min(p.pcm.len());
     let block = (RATE / 100) as usize;
@@ -316,6 +365,11 @@ fn voice_recorder(c: &mut Checks) -> Result<(), Failed> {
     c.ok(
         &format!("the DSP read the microphone while the recorder recorded ({recorded} word(s))"),
         recorded > 0,
+    )?;
+    c.eq(
+        "the searches for a network asked for while the recorder recorded",
+        beside,
+        0,
     )?;
     c.ok(
         &format!("the recording plays the microphone's tone back, over {PLAYED_BLOCKS} blocks"),
