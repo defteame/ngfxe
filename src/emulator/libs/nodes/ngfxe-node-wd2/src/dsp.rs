@@ -192,6 +192,12 @@ impl DspAgent {
         DspAgent(lle::part(Lead3Agent::new(Config::lead3())))
     }
 
+    /// No agent: the place of one lent elsewhere ([`crate::lead`]).
+    #[must_use]
+    pub(crate) const fn none() -> DspAgent {
+        DspAgent(None)
+    }
+
     /// The Lead3 as the node runs it, in LLE mode.
     #[must_use]
     pub fn lead3(&self) -> Option<&Lead3Agent<Fab>> {
@@ -273,7 +279,7 @@ impl DspAgent {
     /// [`DspAgent::run`], past the end `limit` of the step in progress where `horizon` lies beyond it: the core crosses
     /// the ends of pure steps up to the horizon, the node's count and clock with it (`crate::dsp_bus`), and what follows
     /// a run belongs to the step it ended in. An event ends the run with its step.
-    pub(crate) fn run_to(&mut self, fab: &mut Fab, limit: Time, mut horizon: Time) -> RunExit {
+    pub(crate) fn run_to(&mut self, fab: &mut Fab, limit: Time, horizon: Time) -> RunExit {
         if self.held(fab) {
             return RunExit::Gated;
         }
@@ -286,6 +292,15 @@ impl DspAgent {
         }
         // the MDI's bracket's first half: the DSP's cursors and the tap before the run (crate::mdi)
         let before = fab.mdi_before();
+        self.go(fab, limit, horizon, before)
+    }
+
+    /// The run itself, the inputs sampled and the gate open, the MDI's bracket's first half `before`: a run's, or the
+    /// rest of one that stopped for the MCU ([`crate::lead`]).
+    pub(crate) fn go(&mut self, fab: &mut Fab, limit: Time, mut horizon: Time, before: Option<(u16, u16)>) -> RunExit {
+        let Some(a) = self.0.as_deref_mut() else {
+            return RunExit::Gated;
+        };
         fab.running = true;
         let ahead = horizon > limit;
         if ahead && let Some(d) = fab.dsp.as_deref_mut() {
@@ -334,6 +349,12 @@ impl DspAgent {
             d.ahead = None;
         }
         fab.running = false;
+        // before an access that waits for the MCU, the bundle undone: the run goes on there ([`crate::lead`])
+        if fab.lead.met() {
+            fab.lead.stats.entries += u64::from(a.agent.unstall());
+            fab.lead.bracket = before;
+            return RunExit::Gated;
+        }
         fab.mdi_after(before);
         match exit {
             RunExit::Gated => a.note_gated(fab.cx.steps),

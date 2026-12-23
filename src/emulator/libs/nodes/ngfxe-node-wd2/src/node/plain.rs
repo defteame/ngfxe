@@ -46,7 +46,7 @@ impl Wd2Node {
         let f = &self.fab;
         let limit = budget(a, f.cx.steps, until_step, events);
         if limit == 0
-            || self.agents[1].gate().is_open()
+            || !self.dsp_out()
             || self.cpu.waiting()
             || f.stop.is_some()
             || f.cx.fx.pending_abort().is_some()
@@ -59,12 +59,13 @@ impl Wd2Node {
             return p;
         }
         let starvations = f.d.uem.n_wd_starvations;
+        let led = f.lead.on;
         let poll = f.levers.mcu_wait && f.levers.dsp_sample && f.levers.quiet_source;
         while p.steps < limit {
-            // whole steps, from the batch's second: its first samples the DSP
+            // whole steps, from the batch's second, as its first samples the DSP; ahead of the DSP from its first
             let mut leave = Leave::No;
-            if p.steps != 0
-                && (self.fab.levers.mcu_stretch || self.mcu_xlat.is_some())
+            let whole = p.steps != 0 && (self.fab.levers.mcu_stretch || self.mcu_xlat.is_some());
+            if (whole || self.fab.lead.on)
                 && !self.fab.poll.recording()
                 && let Some(ran) = self.mcu_stretch(limit - p.steps)
             {
@@ -74,14 +75,21 @@ impl Wd2Node {
                     break;
                 }
             }
+            // the MCU is set back to a step before ([`crate::lead`])
+            if self.fab.lead.dead {
+                break;
+            }
             let end = Time(ticks(self.fab.cx.now).saturating_add(TPS));
             let writes = self.fab.view.counters().n_writes;
             if poll && leave != Leave::Poll {
                 self.fab.poll.before();
             }
             let mcu = self.run_agent(MCU, end);
+            if self.fab.lead.dead {
+                break;
+            }
             p.steps += 1;
-            let released = self.agents[1].gate().is_open();
+            let released = !self.dsp_out();
             if released {
                 let dsp = self.agents[1].id;
                 match self.run_agent(dsp, end) {
@@ -128,7 +136,11 @@ impl Wd2Node {
                 p.tail = true;
                 break;
             }
-            if released || self.agents[1].gate().is_open() || f.cx.fx.has_diags() || f.mem.stores.has_hits() {
+            if released || !self.dsp_out() || f.cx.fx.has_diags() || f.mem.stores.has_hits() {
+                break;
+            }
+            // a lead ended at the MCU's access: the next is [`Wd2Node::lead_batch`]'s
+            if led && !f.lead.on {
                 break;
             }
         }

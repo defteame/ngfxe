@@ -96,6 +96,14 @@ pub struct Memory {
     pub banks: Vec<(StoreId, u32)>,
 }
 
+impl Memory {
+    /// The store whose arena holds every plain memory of the MCU's: the first NOR die's.
+    #[must_use]
+    pub fn owner(&self) -> StoreId {
+        self.banks.first().map_or(StoreId(0), |b| b.0)
+    }
+}
+
 /// What the MCU runs on, as one type without a borrowed lifetime so the core's dispatch (`ArmBus`) is typed by it. Each
 /// access builds the bus as a split borrow of its parts.
 pub struct Fab {
@@ -117,6 +125,8 @@ pub struct Fab {
     pub(crate) poll: crate::node::wait::Log,
     /// The MCU's stretch (`crate::node`'s `stretch`). Not state.
     pub(crate) long: crate::node::stretch::Long,
+    /// The MCU's leads ahead of the DSP and the devices ([`crate::lead`]). Not state.
+    pub(crate) lead: Box<crate::lead::McuLead>,
     /// The MCU's code pages, for its translator ([`crate::code`]). Not state.
     pub(crate) code: crate::code::CodePages,
     /// The source the part names for the last bus abort the CPU took.
@@ -197,6 +207,7 @@ impl Fab {
             ports: (0, false),
             poll: crate::node::wait::Log::default(),
             long: crate::node::stretch::Long::default(),
+            lead: Box::default(),
             code: crate::code::CodePages::default(),
             abort_source: "",
             stop: None,
@@ -321,6 +332,12 @@ impl Fab {
     /// A CPU load through the bus's full path.
     #[inline(never)]
     fn cpu_read(&mut self, pa: u32, w: Width, ctx: &Origin) -> Data {
+        // ahead of the DSP an empty source answers, any other access waits for the steps before it ([`crate::lead`])
+        if self.lead.busy
+            && let Some(d) = self.lead_read(pa, w, ctx)
+        {
+            return d;
+        }
         let poll = self.levers.quiet_source && self.quiet_poll(pa, w);
         let ac = self.cpu_ac(ctx);
         let v = {
@@ -342,22 +359,32 @@ impl Fab {
         if poll && self.stop.is_none() && !self.mem.stores.has_hits() {
             quiet::finish(&mut self.cx.fx, v, abort);
         }
-        let empty = poll && !abort && v == 0 && !self.cx.fx.touched();
-        if self.long.on {
-            self.long_access(ctx.pc, empty.then_some(pa));
+        if poll && !abort && v == 0 && !self.cx.fx.touched() {
+            self.empty_source(ctx.pc, pa);
+        } else if self.long.on {
+            self.long_access(ctx.pc, None);
         } else if self.levers.mcu_wait {
-            if empty {
-                self.poll.source(ctx.pc, pa);
-            } else {
-                self.poll.reject();
-            }
+            self.poll.reject();
         }
         Data { value: v, abort }
+    }
+
+    /// The MCU's empty read of a controller's source by `pc` at `pa`, which left the quiet window standing: for the
+    /// stretch, or for the pass being looked for.
+    pub(crate) fn empty_source(&mut self, pc: u32, pa: u32) {
+        if self.long.on {
+            self.long_access(pc, Some(pa));
+        } else if self.levers.mcu_wait {
+            self.poll.source(pc, pa);
+        }
     }
 
     /// A CPU store through the bus's full path.
     #[inline(never)]
     fn cpu_write(&mut self, pa: u32, w: Width, value: u32, ctx: &Origin) -> Ack {
+        if self.lead.busy && !self.lead_access() {
+            return Ack { abort: false };
+        }
         if self.long.on {
             self.long_access(ctx.pc, None);
         } else if self.levers.mcu_wait {
@@ -823,6 +850,10 @@ impl ArmBus for Fab {
             2 => Width::W16,
             _ => Width::W32,
         };
+        // ahead of the DSP what it replaces is noted first ([`crate::lead`])
+        if self.lead.busy && !self.lead_write(pa, w.bytes()) {
+            return false;
+        }
         self.plain_store() && self.view.write_plain(&mut self.mem.stores, pa, w, value)
     }
 
@@ -874,6 +905,9 @@ impl ArmBus for Fab {
     }
 
     fn fetch_fault_source(&mut self, pa: u32, size: u8, ctx: &Origin, out: &mut SourceBuf) {
+        if self.lead.busy && !self.lead_access() {
+            return;
+        }
         if self.long.on {
             self.long_access(ctx.pc, None);
         }

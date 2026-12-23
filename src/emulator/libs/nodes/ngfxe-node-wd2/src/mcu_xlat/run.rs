@@ -37,6 +37,10 @@ impl Wd2Node {
             x.stats.no[5] += u64::from(!answers);
             answers
         };
+        // a block notes nothing of what it writes: ahead of the DSP the interpreter runs ([`crate::lead`])
+        if fab.lead.busy {
+            return self.run_long(last, false);
+        }
         let Some(mut x) = self.mcu_xlat.take_if(take) else {
             return self.run_long(last, false);
         };

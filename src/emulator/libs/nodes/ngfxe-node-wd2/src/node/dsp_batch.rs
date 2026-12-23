@@ -32,7 +32,7 @@ impl Fab {
     /// The last step, by the node time it starts at, that a run begun in the step in progress may reach into, `room`
     /// steps being left after this one: its end may be due, no end before it is, and the flash answers a DSP that `runs`
     /// as it does now.
-    fn last_quiet(&self, room: u64, runs: bool) -> u64 {
+    pub(crate) fn last_quiet(&self, room: u64, runs: bool) -> u64 {
         let t = self.cx.now;
         if self.cx.fx.touched() {
             return t;

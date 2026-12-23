@@ -266,6 +266,10 @@ impl C55xBus for Fab {
     }
 
     fn read(&mut self, word: u32, at: Origin) -> Result<u16, BusFault> {
+        // after the MCU's lead, what waits for the MCU ([`crate::lead`]); the same below
+        if self.lead.live {
+            self.lead_dsp_read(word)?;
+        }
         if self.in_mcu_order(words::byte_of(word)) {
             return lead3::read_le(self, word, at);
         }
@@ -273,6 +277,9 @@ impl C55xBus for Fab {
     }
 
     fn write(&mut self, word: u32, value: u16, at: Origin) -> Result<(), BusFault> {
+        if self.lead.live {
+            self.lead_dsp_write(word)?;
+        }
         if self.in_mcu_order(words::byte_of(word)) {
             return lead3::write_le(self, word, value, at);
         }
@@ -280,14 +287,30 @@ impl C55xBus for Fab {
     }
 
     fn io_read(&mut self, port: u16, at: Origin) -> Result<u16, BusFault> {
+        let live = self.lead.live;
+        if live && let Some(v) = self.lead_port()? {
+            return Ok(v);
+        }
+        let before = self.lead_wait();
         let v = self.dsp_port(port, None, at.pc).ok_or(BusFault::Unmapped)?;
         lead3::io_read_done(self, port, v);
+        if live {
+            self.lead_port_done(v, before);
+        }
         Ok(v)
     }
 
     fn io_write(&mut self, port: u16, value: u16, at: Origin) -> Result<(), BusFault> {
+        let live = self.lead.live;
+        if live && self.lead_port()?.is_some() {
+            return Ok(());
+        }
+        let before = self.lead_wait();
         self.dsp_port(port, Some(value), at.pc).ok_or(BusFault::Unmapped)?;
         lead3::io_write_done(self, port, value);
+        if live {
+            self.lead_port_done(value, before);
+        }
         Ok(())
     }
 
@@ -323,8 +346,28 @@ impl C55xBus for Fab {
         lead3::fetched(self, addr, len);
     }
 
+    /// After the MCU's lead any bundle may stop before an access that waits for the MCU: its start noted, for its undoing
+    /// ([`crate::lead`]).
     fn may_stall(&mut self) -> bool {
+        if self.lead.live {
+            self.lead_bundle();
+            return true;
+        }
         lead3::may_stall(self)
+    }
+
+    /// ... and so may an interrupt's entry, which starts as a bundle does. Only a test's stop meets one: the core's stacks
+    /// lie in page 0, the SDRAM's window does not.
+    fn entry_may_stall(&mut self) -> bool {
+        if self.lead.live {
+            self.lead_bundle();
+        }
+        self.lead.live
+    }
+
+    /// Stopped before an access that waits for the MCU, the bundle's writes are put back first ([`crate::lead`]).
+    fn undoes_writes(&self) -> bool {
+        self.lead.met()
     }
 }
 
@@ -334,6 +377,10 @@ impl StepCrossing for Fab {
     #[inline(always)]
     fn yield_after_step(&mut self) -> bool {
         if !self.running {
+            // to be set back, the MCU leaves; its instructions run again to their end ([`crate::lead`])
+            if self.lead.busy && (self.lead.dead || self.lead.again) {
+                return self.lead.dead;
+            }
             return self.stop.is_some() || self.d.sysctl.mcu_stop || self.poll.recording();
         }
         self.stop.is_some() || lead3::yield_after_step(self)

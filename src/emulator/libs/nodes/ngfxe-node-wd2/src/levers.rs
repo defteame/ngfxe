@@ -36,6 +36,12 @@ pub const QUIET_PORTS: &str = "quiet-ports";
 /// are no [`Levers`] fields.
 pub const DSP_XLAT: &str = "dsp-xlat";
 
+/// The steps in which the MCU and the DSP both run as a lead of the MCU's, the DSP and the devices after it
+/// ([`crate::lead`]), in an MCU batch with quiet SOURCE reads and DSP input reuse.
+pub const MCU_LEAD: &str = "mcu-lead";
+/// With [`MCU_LEAD`], the MCU set back in every lead (for the tests).
+pub const MCU_LEAD_BACK: &str = "mcu-lead.always-back";
+
 /// The app enables these switches unless explicitly overridden. The node starts with them off.
 #[cfg(mcu_xlat)]
 pub const ALL: [&str; 9] = [
@@ -69,6 +75,8 @@ pub(crate) struct Levers {
     pub(crate) mcu_wait: bool,
     pub(crate) mcu_stretch: bool,
     pub(crate) dsp_batch: bool,
+    pub(crate) mcu_lead: bool,
+    pub(crate) lead_back: bool,
     /// [`QUIET_PORTS`]'s rows that are on (`ngfxe_ip_upp::quiet::Port::bit`); none: off.
     pub(crate) quiet_rows: u8,
 }
@@ -97,6 +105,8 @@ impl Levers {
             MCU_WAIT => &mut self.mcu_wait,
             MCU_STRETCH => &mut self.mcu_stretch,
             DSP_BATCH => &mut self.dsp_batch,
+            MCU_LEAD => &mut self.mcu_lead,
+            MCU_LEAD_BACK => &mut self.lead_back,
             _ => return false,
         };
         *slot = on;
@@ -114,6 +124,7 @@ mod tests {
         for (i, key) in ALL
             .into_iter()
             .filter(|k| ![MCU_XLAT, DSP_XLAT, QUIET_PORTS].contains(k))
+            .chain([MCU_LEAD, MCU_LEAD_BACK])
             .enumerate()
         {
             assert_eq!(v, Levers::default());
@@ -125,9 +136,11 @@ mod tests {
                     v.dsp_sample,
                     v.mcu_wait,
                     v.mcu_stretch,
-                    v.dsp_batch
+                    v.dsp_batch,
+                    v.mcu_lead,
+                    v.lead_back
                 ],
-                [i == 0, i == 1, i == 2, i == 3, i == 4, i == 5]
+                core::array::from_fn(|k| k == i)
             );
             let before = v;
             assert!(!v.set("unknown", false));

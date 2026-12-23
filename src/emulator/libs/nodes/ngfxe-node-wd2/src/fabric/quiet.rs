@@ -52,16 +52,24 @@ fn before(fx: &Effects, now: u64, until: u64) -> bool {
 impl Fab {
     /// An earlier access or input, or a device due at the coming phase, always keeps that phase.
     #[inline]
-    pub(super) fn quiet_poll(&self, pa: u32, w: Width) -> bool {
+    pub(crate) fn quiet_poll(&self, pa: u32, w: Width) -> bool {
         source(pa, w)
             && before(&self.cx.fx, self.cx.now, self.quiet_until)
             && self.stop.is_none()
             && !self.mem.stores.has_hits()
-            && self
-                .view
-                .region_at(pa)
-                .and_then(|i| self.view.region(i))
-                .is_some_and(|r| controller(r, w))
+            && self.serves(pa, w)
+    }
+
+    /// Whether the word at `pa` is a controller's source.
+    pub(crate) fn is_source(&self, pa: u32, w: Width) -> bool {
+        source(pa, w) && self.serves(pa, w)
+    }
+
+    fn serves(&self, pa: u32, w: Width) -> bool {
+        self.view
+            .region_at(pa)
+            .and_then(|i| self.view.region(i))
+            .is_some_and(|r| controller(r, w))
     }
 }
 

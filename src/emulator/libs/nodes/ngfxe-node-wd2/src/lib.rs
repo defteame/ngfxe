@@ -65,6 +65,7 @@ pub mod fabric;
 mod gauge;
 mod idle;
 pub mod keys;
+mod lead;
 pub mod levers;
 pub mod map;
 #[cfg(mcu_xlat)]
@@ -90,6 +91,7 @@ pub mod xlat_maker;
 pub use board::{BoardFacts, NorBank, RamWindow, board_facts};
 pub use builder::Wd2Builder;
 pub use config::Wd2Options;
+pub use lead::LeadStats;
 pub use node::Wd2Node;
 pub use radio::MFI_FSM;
 

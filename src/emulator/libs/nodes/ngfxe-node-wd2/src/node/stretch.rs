@@ -244,7 +244,7 @@ impl Wd2Node {
             || f.reset_stop
             || self.cpu.waiting()
             || self.cpu.has_breakpoints() == self.stops.is_empty()
-            || self.agents[1].gate().is_open()
+            || !self.dsp_out()
             || f.d.uem.power_state() != PowerMode::On
             || f.d.uem.power_mode() != ngfxe_pmic_uem::mode::PWR_ON
             || fx.touched()
@@ -268,6 +268,10 @@ impl Wd2Node {
         self.take_idle_stop();
         self.fab.long.on = false;
         let leave = core::mem::take(&mut self.fab.long.leave);
+        // the MCU is set back: nothing of the stretch counts ([`crate::lead`])
+        if self.fab.lead.dead {
+            return None;
+        }
         let cpu = &self.cpu;
         match end {
             // every step below the end is over

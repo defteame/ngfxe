@@ -45,6 +45,7 @@ use crate::dsp::DspAgent;
 use crate::fabric::{Fab, TPS, ticks};
 
 mod dsp_batch;
+mod lead;
 mod plain;
 pub(crate) mod stretch;
 pub(crate) mod wait;
@@ -408,6 +409,12 @@ impl Wd2Node {
         self.gate_mcu();
         let t = Time(ticks(self.fab.cx.now));
         self.agents[0].local = t;
+        self.lead_back();
+        // the MCU ahead of it, the DSP's record stands ([`crate::lead`])
+        if self.fab.lead.on {
+            self.agents[1].local = t;
+            return;
+        }
         if !self.dsp.held(&self.fab) {
             self.dsp.sample(&self.fab);
         }
@@ -624,7 +631,7 @@ impl Node for Wd2Node {
             return exit;
         }
         let mut exit = RunExit::Yield;
-        while exit == RunExit::Yield && self.fab.stop.is_none() {
+        while exit == RunExit::Yield && self.fab.stop.is_none() && !self.fab.lead.dead {
             // the power chip switched the phone off: the step's tail takes the power-off (`power_off`)
             if self.fab.d.uem.power_mode() != ngfxe_pmic_uem::mode::PWR_ON {
                 break;
@@ -635,12 +642,23 @@ impl Node for Wd2Node {
                 self.fab.poll.instruction(self.cpu.mark(), reads, exit);
             }
             self.take_idle_stop();
+            // ahead of the DSP, the steps before the instruction first ([`crate::lead`])
+            if self.fab.lead.on && !matches!(exit, RunExit::Limit | RunExit::Yield | RunExit::Gated) {
+                self.fab.lead_settle(true);
+                if self.fab.lead.dead {
+                    break;
+                }
+            }
             // the ISA tap's breakpoint: the frame captured, and the run goes on through the entry
             if let RunExit::Breakpoint { pc } = exit
                 && self.isa_capture(pc)
             {
                 exit = RunExit::Yield;
             }
+        }
+        // the MCU is set back: the step is not over ([`crate::lead`])
+        if self.fab.lead.dead {
+            return RunExit::Limit;
         }
         // a chip reset's stop, its store placed by the core's state
         if self.fab.reset_stop {
@@ -926,7 +944,15 @@ impl StepNode for Wd2Node {
         if a.0 != 0 {
             return self.dsp_batch(until_step, events);
         }
+        if self.fab.levers.mcu_lead {
+            return self.lead_batch(a, until_step, events);
+        }
         self.plain_batch(a, until_step, events)
+    }
+
+    /// With the MCU's lead ([`crate::lead`]).
+    fn plain_interleaves(&self) -> bool {
+        self.fab.levers.mcu_lead
     }
 
     /// While the MCU's clock is stopped (`crate::idle`).
