@@ -56,6 +56,11 @@ pub mod devs;
 pub mod dsp;
 mod dsp_bus;
 pub mod dsp_views;
+#[cfg(dsp_xlat)]
+pub mod dsp_xlat;
+#[cfg(not(dsp_xlat))]
+#[path = "dsp_xlat_none.rs"]
+pub mod dsp_xlat;
 pub mod fabric;
 mod gauge;
 mod idle;

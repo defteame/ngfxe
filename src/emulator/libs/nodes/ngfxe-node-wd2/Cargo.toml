@@ -57,22 +57,29 @@ ngfxe-subsys-radio = { workspace = true }
 ngfxe-ip-lead3 = { workspace = true }
 # the MDI's codec: the rings' layout, the tap and its transcript (`mdi`)
 ngfxe-mdi = { workspace = true }
-# the MCU's translator: the engine, the ARM9's front end and its dispatcher (src/mcu_xlat.rs)
+# the translators: the engine, the ARM9's front end and its dispatcher (src/mcu_xlat.rs), the Lead3's (src/dsp_xlat.rs)
 ngfxe-xlat = { workspace = true, optional = true }
 ngfxe-xlat-arm = { workspace = true, optional = true }
+ngfxe-xlat-c55x = { workspace = true, optional = true }
 
 [features]
 # LLE mode's half: the DSP's core. Without it the node builds with the DSP held.
 dsp-lle = ["ngfxe-subsys-lead3/dsp-lle", "ngfxe-emu-core/dsp-lle"]
-# The MCU's translator, native (`src/mcu_xlat.rs`, the speed switch `mcu-xlat`), through the assembly's `xlat-native`.
-# Nothing on wasm32.
-xlat-native = ["dep:ngfxe-xlat", "dep:ngfxe-xlat-arm", "dep:ngfxe-xlat-native"]
+# The MCU's and the DSP's translators, native (`src/mcu_xlat.rs`, `src/dsp_xlat.rs`, the speed switches `mcu-xlat` and
+# `dsp-xlat`), through the assembly's `xlat-native`. Nothing on wasm32.
+xlat-native = [
+  "dsp-lle",
+  "dep:ngfxe-xlat",
+  "dep:ngfxe-xlat-arm",
+  "dep:ngfxe-xlat-c55x",
+  "dep:ngfxe-xlat-native",
+]
 # The MCU's translator in the browser: the run-time wasm executor, through the assembly's `mcu-xlat-wasm`.
 mcu-xlat-wasm = ["dep:ngfxe-xlat", "dep:ngfxe-xlat-arm", "dep:ngfxe-xlat-wasm"]
 
-# `build.rs` names the translator's builds (`cfg(mcu_xlat)`) by the same conditions as these two tables
+# `build.rs` names the translators' builds (`cfg(mcu_xlat)`, `cfg(dsp_xlat)`) by the same conditions as these two tables
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-# the translator's desktop executor
+# the translators' desktop executor
 ngfxe-xlat-native = { workspace = true, optional = true }
 
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
@@ -80,7 +87,7 @@ ngfxe-xlat-native = { workspace = true, optional = true }
 ngfxe-xlat-wasm = { workspace = true, optional = true }
 
 [dev-dependencies]
-# the DSP and the MCU's translator for this crate's tests
+# the DSP and the translators for this crate's tests
 ngfxe-node-wd2 = { workspace = true, features = ["dsp-lle", "mcu-xlat-wasm", "xlat-native"] }
 # a board of the family's part literals, built in the tests (the products crate is the catalogue's alone)
 ngfxe-parts = { workspace = true }

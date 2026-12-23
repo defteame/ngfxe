@@ -206,6 +206,8 @@ pub struct Wd2Node {
     pub(crate) xlat_spare: Option<Box<crate::mcu_xlat::McuXlat>>,
     /// How the translator makes its blocks where the switch turns it on.
     pub(crate) xlat_setup: crate::mcu_xlat_setup::McuXlatSetup,
+    /// The meetings of an address before the DSP's translator makes its block, where not its own number.
+    pub(crate) dsp_hot: Option<u32>,
 }
 
 impl Wd2Node {
@@ -226,6 +228,7 @@ impl Wd2Node {
             spawn: None,
             xlat_spare: None,
             xlat_setup: crate::mcu_xlat_setup::McuXlatSetup::default(),
+            dsp_hot: None,
         }
     }
 
@@ -584,6 +587,22 @@ impl Wd2Node {
         };
         let mode = if on { mode } else { McuXlatMode::Off };
         self.mcu_xlat_mode() == mode || self.set_mcu_xlat(mode, self.xlat_setup).is_ok()
+    }
+
+    /// The switch `dsp-xlat` ([`crate::levers::DSP_XLAT`]) and what follows its name. A host the executor does not know
+    /// interprets, as a build without one does, and the refusal is there to read ([`names::XLAT_REFUSED`]).
+    fn set_dsp_xlat_switch(&mut self, rest: &str, on: bool) -> bool {
+        if rest.is_empty() {
+            if let Err(why) = self.set_dsp_xlat(on) {
+                self.xlat_refused = Some(why);
+            }
+            return true;
+        }
+        let Some(hot) = rest.strip_prefix(".hot-").and_then(|n| n.parse().ok()) else {
+            return false;
+        };
+        self.dsp_hot = on.then_some(hot);
+        true
     }
 }
 
@@ -993,6 +1012,9 @@ impl PhoneIo for Wd2Node {
     fn set_speed(&mut self, name: &str, on: bool) -> bool {
         if let Some(rest) = name.strip_prefix(crate::levers::MCU_XLAT) {
             return self.set_xlat_switch(rest, on);
+        }
+        if let Some(rest) = name.strip_prefix(crate::levers::DSP_XLAT) {
+            return self.set_dsp_xlat_switch(rest, on);
         }
         self.fab.levers.set(name, on)
     }
@@ -1462,11 +1484,25 @@ const XLAT_REFUSED: InspectorInfo = InspectorInfo {
     about: "why this system refused a translator: that code is interpreted",
 };
 
+/// The DSP's place among the inspectors.
+const DSP_AT: &str = "wd2.dsp";
+
+/// The DSP's translator's inspector.
+const DSP_XLAT: InspectorInfo = InspectorInfo {
+    at: DSP_AT,
+    name: names::XLAT_REPORT,
+    kind: InspectorKind::Report,
+    about: "the DSP's translator: runs, instructions, blocks made",
+};
+
 /// The MDI's transcript (`--mdi-transcript`), where the DSP runs its own code.
 impl Inspect for Wd2Node {
     fn inspectors(&self, out: &mut Vec<InspectorInfo>) {
         if self.mcu_xlat.is_some() {
             out.push(MCU_XLAT);
+        }
+        if self.dsp.lead3().is_some_and(|a| a.xlat.is_some()) {
+            out.push(DSP_XLAT);
         }
         if self.xlat_refused.is_some() {
             out.push(XLAT_REFUSED);
@@ -1477,6 +1513,7 @@ impl Inspect for Wd2Node {
         match (at, name) {
             (MCU_AT, names::MCU_XLAT_REPORT) => self.mcu_xlat_report().map(Inspection::Text),
             (MCU_AT, names::XLAT_REFUSED) => self.xlat_refused.clone().map(Inspection::Text),
+            (DSP_AT, names::XLAT_REPORT) => self.dsp_xlat_report().map(Inspection::Text),
             _ => None,
         }
     }

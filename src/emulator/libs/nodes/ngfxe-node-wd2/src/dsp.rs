@@ -317,7 +317,10 @@ impl DspAgent {
                     horizon = edge;
                 }
             }
-            let e = a.agent.run_ahead_with(fab, horizon, edge, None);
+            // the translator only in runs that cross steps: a step's end leaves a block no room
+            let blocks = if ahead { a.xlat.as_deref_mut() } else { None };
+            let blocks = blocks.map(|x| x as &mut dyn ngfxe_cpu_c55x::xlat::Blocks<Fab>);
+            let e = a.agent.run_ahead_with(fab, horizon, edge, blocks);
             if let Some(o) = a.observer.as_deref_mut() {
                 observe(o, &a.agent, fab, e);
             }

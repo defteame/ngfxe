@@ -11,7 +11,7 @@ use ngfxe_emu_state::{Visitor, save};
 use ngfxe_ip_wd2::sysicv::{IRQ_BASE, reg};
 use ngfxe_ip_wd2::systimer::{self, COUNT, MODE, PERIOD, RELOAD, STATE, STRIDE};
 use ngfxe_isa_c55x::encode::encode_bits;
-use ngfxe_node_wd2::dsp_views::{LARGE_RAM, MCU_WINDOW_AT, RESET_IN_RAM};
+use ngfxe_node_wd2::dsp_views::{FLASH_WINDOW, LARGE_RAM, MCU_WINDOW_AT, RESET_IN_RAM};
 use ngfxe_node_wd2::levers;
 use ngfxe_node_wd2::{ENTRY, NOR_SLOT, TIME_BASE, Wd2Builder, Wd2Node, Wd2Options, board_facts};
 use ngfxe_pmic_uem::uemek;
@@ -281,6 +281,51 @@ pub(crate) fn rewritten(period: u32) -> Wd2Node {
     let mut n = build(&m.done(), &far(LOOP));
     let f = n.fab_mut();
     f.mem.stores.bytes_mut(f.dsp_ram)[(LOOP - LARGE_RAM) as usize..][..p.len()].copy_from_slice(&p);
+    n
+}
+
+/// The DSP's loop in its flash window: program byte and place in the die.
+pub(crate) const FLASH_LOOP: u32 = FLASH_WINDOW + FLASH_LOOP_AT as u32;
+const FLASH_LOOP_AT: usize = 0x10_0000;
+
+/// The node whose DSP is to run [`FLASH_LOOP`], filling its instruction cache anew each turn, while the MCU, its code in
+/// the SDRAM, programs a halfword of the same die at each of Timer1's zeros, every `period` counts: the die answers its
+/// status until the program ends.
+pub(crate) fn beside_a_program(period: u32) -> Wd2Node {
+    const IN_SDRAM: u32 = 0x0A01_0000;
+    let mut m = Asm::default();
+    release(&mut m);
+    at_each_zero(&mut m, period);
+    m.lit(4, 0xAAA)
+        .lit(5, 0x554)
+        .lit(6, 0x00F0_0000)
+        .op(0xE3A0_80AA) // MOV r8, #0xAA
+        .op(0xE3A0_A055) // MOV r10, #0x55
+        .op(0xE3A0_30A0) // MOV r3, #0xA0
+        .op(0xE1C4_80B0) // STRH r8, [r4]
+        .op(0xE1C5_A0B0) // STRH r10, [r5]
+        .op(0xE1C4_30B0) // STRH r3, [r4]
+        .op(0xE1C6_70B0) // STRH r7, [r6]
+        .b(0xEA, "turn");
+    let code = m.done();
+    // LDR pc, =IN_SDRAM; NOP
+    let mut n = build(&Asm::default().lit(15, IN_SDRAM).op(0xE1A0_0000).done(), &[]);
+    let mut p = Vec::new();
+    ins(&mut p, "0100011E kkkk0111", &[(b'k', 13)], None); // BSET CACLR
+    work(&mut p, 20);
+    add_one(&mut p, TURNS);
+    p.extend_from_slice(&far(FLASH_LOOP));
+    let f = n.fab_mut();
+    let sdram = f.view.region(f.view.region_at(IN_SDRAM).unwrap()).unwrap();
+    let (store, at) = (sdram.backing.unwrap().store, (IN_SDRAM - sdram.base) as usize);
+    for (k, w) in code.iter().enumerate() {
+        f.mem.stores.bytes_mut(store)[at + 4 * k..][..4].copy_from_slice(&w.to_le_bytes());
+    }
+    // the MCU's halfwords
+    let die = f.mem.banks[0].0;
+    for (k, b) in p.iter().enumerate() {
+        f.mem.stores.bytes_mut(die)[FLASH_LOOP_AT + (k ^ 1)] = *b;
+    }
     n
 }
 

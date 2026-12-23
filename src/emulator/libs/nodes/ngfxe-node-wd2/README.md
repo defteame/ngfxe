@@ -25,7 +25,8 @@ In LLE mode (the feature `dsp-lle`) the DSP is a Lead3 core over its own views o
 cellular software's DSP start and held by the rings' gate until its MDI reset. The UPP's MFI and SCU and the megacell's
 RHEA bridge are on its side, the MFI's paths and FSMs run as the UPP's (`radio`): its receiver hears the noise floor,
 and no network hears it. The UPP's codec interface carries its sound to the mixer (`codec`), the node's one sound
-stream. Without the feature the DSP is held.
+stream. With the feature `xlat-native` its code can run translated (`dsp_xlat`, the speed switch `dsp-xlat`, off by
+default). Without `dsp-lle` the DSP is held.
 
 The boot runs on at virtual addresses once it turns the MMU on, through its power-on check and its ROM digests to its
 hand-off. The kernel's start runs on into its variant and its extensions, and in LLE mode Symbian OS goes on to start

@@ -1596,6 +1596,7 @@ dependencies = [
  "ngfxe-subsys-radio",
  "ngfxe-xlat",
  "ngfxe-xlat-arm",
+ "ngfxe-xlat-c55x",
  "ngfxe-xlat-native",
 ]
 

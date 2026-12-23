@@ -19,7 +19,7 @@ use ngfxe_cpu_c55x::{BusFault, C55xBus, CoreFacts, Quiet};
 use ngfxe_emu_bus::{Bus, NoObserver, Stores, words};
 use ngfxe_emu_core::{AccessAttrs, AccessCtx, Origin, StepCrossing, Stream, Time};
 use ngfxe_subsys_lead3::bus::{self as lead3, Lead3Host, Lead3Side, Parts, PartsRef};
-use ngfxe_subsys_lead3::instance::IO;
+use ngfxe_subsys_lead3::instance::{IO, MEM, Role};
 
 use crate::devs::Devs;
 use crate::dsp_views::{fetched, in_sdram};
@@ -38,6 +38,46 @@ impl Fab {
     #[inline(always)]
     fn in_mcu_order(&self, b: u32) -> bool {
         in_sdram(b) || self.in_flash(b)
+    }
+
+    /// Whether the DSP's read of data word `word` would be refused, stall, or be counted and printed about: such a read
+    /// is the interpreter's in a block (`crate::dsp_xlat`). What this node's [`C55xBus::read`] would answer, with nothing
+    /// counted.
+    #[must_use]
+    pub fn dsp_read_refused(&self, word: u32) -> bool {
+        let b = words::byte_of(word);
+        let Some(d) = self.dsp.as_deref() else { return true };
+        let Some(i) = d.mem_region_peek(b) else { return true };
+        let Some((base, back)) = d.views[MEM].region(i).and_then(|r| r.backing.map(|k| (r.base, k))) else {
+            return true;
+        };
+        let off = back.offset.wrapping_add(b - base);
+        let role = d.role(i);
+        (role == Some(Role::Api) && d.rings_stall(self.d.system_select()))
+            || (role == Some(Role::Flash) && !self.d.flash_reads_array(off, self.cx.now))
+            || self
+                .mem
+                .stores
+                .bytes(back.store)
+                .get(off as usize..off as usize + 2)
+                .is_none()
+    }
+
+    /// Whether the DSP's write of data word `word` would be anything but a plain store of its own memory: refused, a
+    /// stall, an event, a write the MCU reads, ARM code over it, a word the store does not hold. Such a write is the
+    /// interpreter's in a block (`crate::dsp_xlat`). It mirrors this node's [`C55xBus::write`] with nothing written.
+    #[must_use]
+    pub fn dsp_write_refused(&self, word: u32) -> bool {
+        let b = words::byte_of(word);
+        let Some(d) = self.dsp.as_deref() else { return true };
+        let Some(i) = d.mem_region_peek(b) else { return true };
+        let Some(r) = d.views[MEM].region(i) else { return true };
+        let Some(back) = r.backing else { return true };
+        let off = back.offset.wrapping_add(b - r.base) as usize;
+        !r.writable
+            || d.role(i) != Some(Role::Iram)
+            || d.arm_of(i, b).is_some()
+            || self.mem.stores.bytes(back.store).get(off..off + 2).is_none()
     }
 
     /// One word of the DSP's I/O at `port` (`value` `None` reads): through its RHEA view to the node's blocks. Every

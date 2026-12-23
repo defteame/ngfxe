@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! Sets `cfg(mcu_xlat)` where the node has an executor for the MCU's blocks, by the same conditions as the manifest's
-//! target tables: `xlat-native` on any target but wasm32, `mcu-xlat-wasm` in the browser. There the node compiles the
-//! translator (`src/mcu_xlat.rs`); elsewhere its stand-in (`src/mcu_xlat_none.rs`).
+//! Sets `cfg(mcu_xlat)` and `cfg(dsp_xlat)` where the node has an executor for the MCU's and the DSP's blocks, by the same
+//! conditions as the manifest's target tables: `xlat-native` on any target but wasm32 for both, `mcu-xlat-wasm` in the
+//! browser for the MCU's. There the node compiles the translator (`src/mcu_xlat.rs`, `src/dsp_xlat.rs`); elsewhere its
+//! stand-in (`src/mcu_xlat_none.rs`, `src/dsp_xlat_none.rs`).
 
 #![allow(
     clippy::disallowed_methods,
@@ -14,6 +15,7 @@
 fn main() {
     println!("cargo::rerun-if-changed=build.rs");
     println!("cargo::rustc-check-cfg=cfg(mcu_xlat)");
+    println!("cargo::rustc-check-cfg=cfg(dsp_xlat)");
     let feature = |name: &str| std::env::var_os(format!("CARGO_FEATURE_{name}")).is_some();
     let target = |key: &str| std::env::var(format!("CARGO_CFG_TARGET_{key}")).unwrap_or_default();
     let wasm32 = target("ARCH") == "wasm32";
@@ -21,5 +23,8 @@ fn main() {
     let browser = wasm32 && target("OS") == "unknown" && feature("MCU_XLAT_WASM");
     if native || browser {
         println!("cargo::rustc-cfg=mcu_xlat");
+    }
+    if native {
+        println!("cargo::rustc-cfg=dsp_xlat");
     }
 }
