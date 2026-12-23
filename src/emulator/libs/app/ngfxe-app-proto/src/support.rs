@@ -62,6 +62,9 @@ pub enum MemberKind {
     ContentPack,
     /// A content image (content laid in place).
     ContentImage,
+    /// A NAI file (a Series 30 package's, the 1600's: the main menu's look and items), laid beside the language pack of
+    /// its letters.
+    Nai,
     /// The package's product-type file.
     ProductType,
     /// A product-code file: a row of the package's table of variants.
@@ -81,7 +84,8 @@ pub struct FlashMember {
     /// The builds it serves: a main image's by its own digest, a language pack's and a product-type file's by the
     /// product and version they state, a content's by the version its name carries.
     pub builds: Vec<String>,
-    /// A pack's id: a language pack's letter (`E`), the id a content's name gives it (`e`).
+    /// A pack's id: a language pack's letter (`E`), the id a content's name gives it (`e`), the letters of the language
+    /// pack a NAI file goes with (`ED`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub pack: Option<String>,
@@ -129,6 +133,11 @@ pub struct BuildSupport {
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
     pub no_content: bool,
+    /// The name of the NAI file its package lays beside each language pack (omitted where it lays none), `?` in the
+    /// place of the pack's letters (`rh640_nai7.02?`): a variant given as loose files needs its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub nai: Option<String>,
     /// The SHA-256 of the image the emulator's golden tests run (a build is held to it), hex.
     pub die: String,
     /// The images it makes, by what their permanent memory starts from: the reference image first (from a product
@@ -305,6 +314,11 @@ pub struct VariantOffer {
     pub die: String,
     /// The files given hold every file it flashes.
     pub complete: bool,
+    /// The file they lack for it, where its name is known (omitted otherwise): the NAI file its language pack goes with
+    /// (`rh640_nai7.02ed`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts", ts(optional))]
+    pub lacks: Option<String>,
     /// Which of the list's three groups it is in, by the factory's rule: operator where its content pack is not the one
     /// its language pack's letter names (the content's id, `….ucp_<id>`, is not the letter: `VOD_C`, `CSL`); else
     /// country where every row's group names a country edition (`Country Variant …`); else standard. Omitted when

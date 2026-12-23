@@ -2933,6 +2933,7 @@ dependencies = [
  "ngfxe-emu-session",
  "ngfxe-fw-core",
  "ngfxe-fw-facade",
+ "ngfxe-testkit",
  "serde",
  "serde_json",
 ]

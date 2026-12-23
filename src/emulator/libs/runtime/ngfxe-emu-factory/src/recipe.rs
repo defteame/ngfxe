@@ -551,8 +551,8 @@ fn whole_pack(product: &'static Product, build: &'static Build, lib: &dyn Librar
 /// variant is the whole pack) with the variant's language pack and content, its die id `<build id>-<code>[-bare]`
 /// (`ngfxe_catalogue::ids::variant_die_id`), its title naming the variant, its trust [`Trust::Unverified`] and
 /// [`BuildRecipe::variant`] set. A `v` that lays the build's own packs gives the build's own recipe, field for field.
-/// `None` where the build has no recipe of the source, `v` has no slug, or `v` names another main image (another
-/// build).
+/// `None` where the build has no recipe of the source, `v` has no slug, `v` names another main image (another build),
+/// or the build lays a NAI file and `v` has none.
 #[must_use]
 pub fn for_variant(
     product: &'static Product,
@@ -571,6 +571,11 @@ pub fn for_variant(
     if v.ppm.eq_ignore_ascii_case(&base.ppm) && v.content.eq_ignore_ascii_case(&base.ucp) {
         return Some(base);
     }
+    // the variant's own NAI file, where the build lays one
+    let nai = match &base.nai {
+        Some(_) => Some(v.nai.clone()?),
+        None => None,
+    };
     // the source the base's id spells: a build laid without a product file has one die, under its build's id
     let spelled = ngfxe_catalogue::ids::read_die_id(&base.build).source;
     Some(BuildRecipe {
@@ -578,8 +583,7 @@ pub fn for_variant(
         title: format!("{} · {}", base.title, v.name()),
         ucp: v.content.clone(),
         ppm: v.ppm.clone(),
-        // the variant's own NAI file, where the build lays one
-        nai: base.nai.as_ref().and(v.nai.clone()),
+        nai,
         trust: Trust::Unverified,
         variant: Some(v.clone()),
         ..base
@@ -983,6 +987,17 @@ mod tests {
                 nai: reference.nai.as_ref().map(|_| String::from("nai.z")),
             };
             let r = for_variant(p, b, &other, PmSource::ProductFile, &NoLibrary).expect("a variant's recipe");
+            // nor without the variant's own NAI file, never with none laid
+            let lacking = Variant {
+                nai: None,
+                ..other.clone()
+            };
+            assert_eq!(
+                for_variant(p, b, &lacking, PmSource::ProductFile, &NoLibrary).is_none(),
+                reference.nai.is_some(),
+                "{}",
+                b.id
+            );
             let spelled = ngfxe_catalogue::ids::read_die_id(&reference.build).source;
             assert_eq!(
                 r.build,

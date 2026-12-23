@@ -62,7 +62,7 @@ function Entry({ e, choose, trial }: { e: VariantOffer; choose: (close: boolean)
                 }`
               : `pack ${e.letter ?? "?"}`}
             {e.kind === "operator" ? ` · ${OPERATOR_WORDS}` : ""}
-            {!e.complete ? " · incomplete" : ""}
+            {!e.complete ? (e.lacks !== undefined ? ` · needs ${e.lacks}` : " · incomplete") : ""}
           </span>
         </>
       }

@@ -356,6 +356,54 @@ describe("a package's files given loose", () => {
     expect(another && looseWords(another)).toEqual({ words: "Builds variant e (untested variant).", next: null });
   });
 
+  it("asks by its name for the NAI file of the language pack here, where the package lays one", () => {
+    const b: BuildSupport = { ...B, no_content: true, nai: "ab120_nai1.10?" };
+    const nai = (pack: string) =>
+      loose(`ab120_nai1.10${pack.toLowerCase()}`, [
+        {
+          kind: "nai",
+          name: `ab120_nai1.10${pack.toLowerCase()}`,
+          builds: ["ab12-0110"],
+          pack,
+          reference: pack === "AA",
+        },
+      ]);
+    const words = (files: FirmwareFile[]) => {
+      const s = looseSetOf(b, files);
+      return s && { complete: looseComplete(s), ...looseWords(s) };
+    };
+    // another variant's: both files named, before anything is built
+    expect(words([MAIN, LANG("ED", false), nai("AD")])).toEqual({
+      complete: false,
+      words:
+        "Still needed: ab120_nai1.10ed, or the installer. ab120_nai1.10ad belongs to variant AD, and the language " +
+        "pack here is ED.",
+      next: "Add ab120_nai1.10ed to build",
+    });
+    expect(words([MAIN, LANG("ed", false)])?.next).toBe("Add ab120_nai1.10ed to build");
+    expect(words([MAIN, LANG("AA", true)])?.next).toBe("Add ab120_nai1.10aa to build");
+    expect(words([MAIN])?.next).toBe("Add a language pack and the NAI file of the same letters to build");
+    expect(words([MAIN, nai("AD")])?.next).toBe("Add the language pack of variant AD to build");
+    expect(words([LANG("ED", false), nai("ED")])?.next).toBe("Add the phone's software (its main flash file) to build");
+    // a variant whole, whatever its letters' case; another beside it says what it lacks
+    expect(words([MAIN, LANG("ed", false), nai("ED")])).toEqual({
+      complete: true,
+      words: "Builds variant ed (untested variant).",
+      next: null,
+    });
+    expect(words([MAIN, LANG("AA", true), LANG("ED", false), nai("ED")])).toEqual({
+      complete: true,
+      words: "Builds variant ED (untested variant). Variant AA also needs ab120_nai1.10aa.",
+      next: null,
+    });
+    expect(words([MAIN, LANG("AA", true), LANG("ED", false), nai("AA")])).toEqual({
+      complete: true,
+      words: "All files here. Variant ED also needs ab120_nai1.10ed.",
+      next: null,
+    });
+    expect(nextStep(neededFiles(b, [MAIN, LANG("ED", false), nai("AD")]))).toBe("Add ab120_nai1.10ed to build");
+  });
+
   it("leaves a product file out where the phone is built from its package alone, and asks for none", () => {
     const alone: BuildSupport = { ...BUILD, files: BUILD.files.filter((f) => f.role === "installer") };
     const other: FirmwareFile = { ...PRODUCT, builds: ["ab12-0110"] };

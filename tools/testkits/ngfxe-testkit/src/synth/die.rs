@@ -5,7 +5,8 @@
 //! the image's flash runs with the per-unit hole left out ([`RUNS`]), the erase areas of the image and of the window
 //! ([`MCU_AREAS`], [`PPM_AREAS`]) and the window's base ([`WINDOW_BASE`]) — and the family-B installer whose
 //! InstallShield set carries the image and the pack ([`installer`]). [`enciphered`] makes the two flash files of a
-//! build that keeps its pack enciphered under its image's key.
+//! build that keeps its pack enciphered under its image's key; [`enciphered_main`] and [`data_file`] make those of a
+//! build that states any version of any phone.
 //!
 //! The kit builds the parts and stops there: the 16 MiB die is the static die the code under test assembles of them
 //! (`ngfxe-fw-write`'s `die`, through the facade where a test stands above it), which the kit never links (the
@@ -65,7 +66,45 @@ pub fn mcu() -> Vec<u8> {
 /// The synthetic language pack: one `TEXT` chunk with one sub-block.
 #[must_use]
 pub fn ppm() -> Vec<u8> {
-    window(&WindowSpec::ppm(vec![ChunkSpec::new(
+    window(&ppm_spec())
+}
+
+/// [`ppm`]'s pack of the letters `letter` (two at most), its banner stating `version` (`9.98`) of the type designator
+/// `product`.
+#[must_use]
+pub fn ppm_of(version: &str, product: &str, letter: &str) -> Vec<u8> {
+    let mut letters = [0u8; 4];
+    for (to, from) in letters.iter_mut().zip(letter.bytes().take(2)) {
+        *to = from;
+    }
+    window(&WindowSpec {
+        banner: format!("V {version}\n01-01-01\n{product}\n(c) Test").into_bytes(),
+        letter: letters,
+        ..ppm_spec()
+    })
+}
+
+/// A Series 30 package's NAI file in plaintext, for the language pack of letters `letters`: its `LIST` of one `NIFF`
+/// chunk of no meaning and the `VERS` chunk that states `version` (`9.98`) of the type designator `product` and the
+/// letters.
+#[must_use]
+pub fn nai_of(version: &str, product: &str, letters: &str) -> Vec<u8> {
+    let chunk = |name: &[u8; 4], body: &[u8]| [&name[..], &(body.len() as u32).to_be_bytes(), body].concat();
+    let code: Vec<u8> = letters.bytes().cycle().take(0x400).collect();
+    let states = format!("V {version}\\n01-01-01\\n{product}\\n(c) Test\\nN0000\\n{letters}\0");
+    chunk(
+        b"LIST",
+        &[
+            &b"NAI\0"[..],
+            &chunk(b"NIFF", &code),
+            &chunk(b"VERS", states.as_bytes()),
+        ]
+        .concat(),
+    )
+}
+
+fn ppm_spec() -> WindowSpec {
+    WindowSpec::ppm(vec![ChunkSpec::new(
         b"TEXT",
         b"ABC0101",
         vec![SubSpec {
@@ -74,7 +113,7 @@ pub fn ppm() -> Vec<u8> {
             flags: [0x80, 0, 0, 0],
             body: b"\0h\0i".to_vec(),
         }],
-    )]))
+    )])
 }
 
 /// The range the header of [`enciphered`]'s image has the phone read in the clear: not its pack's.
@@ -91,30 +130,53 @@ pub const ENCIPHERED_IMAGE_END: u32 = BASE + MCU_LEN as u32 + 0x5000;
 /// in, the image's bytes of that block once more and then the window (the 2300's form).
 #[must_use]
 pub fn enciphered(window: &[u8], key: u16, shared: bool) -> (Vec<u8>, Vec<u8>) {
-    let plain = image(&McuSpec {
-        len: (ENCIPHERED_IMAGE_END - BASE) as usize,
-        ppm_window: CLEAR,
-        banner: Some((0x3000, "V z9.99\n01-01-01\nZZ-0\n(c) Test".into())),
-        ..McuSpec::typical(22)
-    });
+    let plain = enciphered_image("z9.99", "ZZ-0");
     let (at, pack) = if shared {
         let at = ENCIPHERED_IMAGE_END & !0xFFFF;
         (at, [&plain[(at - BASE) as usize..], window].concat())
     } else {
         (ENCIPHERED_BASE, window.to_vec())
     };
-    let file = |base: u32, mut bytes: Vec<u8>, from: usize, end: u32, hole: Option<Range<u32>>| {
-        encrypt(&mut bytes, base, key, from, &[]);
-        container(
-            0xA2,
-            &typical_mcu_tokens(&[(base, end)]),
-            &records_from_image(base, &bytes, 0x4000, hole.as_slice()),
-        )
-    };
+    (main_file(plain, key), data_file(&pack, key, at))
+}
+
+/// The main image's flash file of a build that states `version` (`9.98`) of the type designator `product` and keeps its
+/// data files enciphered under `key` ([`data_file`]).
+#[must_use]
+pub fn enciphered_main(version: &str, product: &str, key: u16) -> Vec<u8> {
+    main_file(enciphered_image(version, product), key)
+}
+
+/// The flash file of `plain`, a data file of a build that keeps them enciphered under `key`: laid at `at`, which its
+/// main image does not have the phone read in the clear ([`CLEAR`]).
+#[must_use]
+pub fn data_file(plain: &[u8], key: u16, at: u32) -> Vec<u8> {
+    flash_file(at, plain.to_vec(), key, 0, at | 0xF_FFFF, None)
+}
+
+/// [`enciphered`]'s image in plaintext, its banner stating `version` of `product`.
+fn enciphered_image(version: &str, product: &str) -> Vec<u8> {
+    image(&McuSpec {
+        len: (ENCIPHERED_IMAGE_END - BASE) as usize,
+        ppm_window: CLEAR,
+        banner: Some((0x3000, format!("V {version}\n01-01-01\n{product}\n(c) Test"))),
+        ..McuSpec::typical(22)
+    })
+}
+
+/// The main image `plain`'s flash file under `key`, the per-unit hole left out.
+fn main_file(plain: Vec<u8>, key: u16) -> Vec<u8> {
     let per_unit = BASE + 0x2C..BASE + 0x64;
-    (
-        file(BASE, plain, 0x84, ENCIPHERED_BASE - 1, Some(per_unit)),
-        file(at, pack, 0, at | 0xF_FFFF, None),
+    flash_file(BASE, plain, key, 0x84, ENCIPHERED_BASE - 1, Some(per_unit))
+}
+
+/// `bytes` at `base`, enciphered under `key` from offset `from`, in a flash file whose erase area ends at `end`.
+fn flash_file(base: u32, mut bytes: Vec<u8>, key: u16, from: usize, end: u32, hole: Option<Range<u32>>) -> Vec<u8> {
+    encrypt(&mut bytes, base, key, from, &[]);
+    container(
+        0xA2,
+        &typical_mcu_tokens(&[(base, end)]),
+        &records_from_image(base, &bytes, 0x4000, hole.as_slice()),
     )
 }
 

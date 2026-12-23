@@ -18,6 +18,8 @@ mod cache;
 mod definitions;
 #[path = "factory/forms.rs"]
 mod forms;
+#[path = "factory/gathers.rs"]
+mod gathers;
 #[path = "factory/hosts.rs"]
 mod hosts;
 #[path = "factory/loose.rs"]
@@ -39,6 +41,7 @@ use definitions::{
     bare_keys_are_their_own, dies_are_the_goldens, keys_are_the_stamps_of_record, options_are_the_recorded_lines,
 };
 use forms::built_from_form;
+use gathers::loose_files_gather;
 use loose::{Loose, built_from_set, persons_archive_built, persons_rar, set_cases, set_identified};
 use own_package::{built_from_package, identified, package, personal_rules};
 use unregistered::{EARLY, UNREGISTERED, early_identified, unregistered_built, unregistered_identified};
@@ -271,6 +274,15 @@ fn main() {
     } else {
         trial::absent(name, "NGFXE_RAR_SET (a person's archive, outside git)")
     });
+    for r in all() {
+        let rel = r.installer.as_str();
+        let name = format!(
+            "factory: {}'s flash files given loose make its installer's inputs: the reference variant and another",
+            r.build
+        );
+        let t = trial::root_trial(&name, Root::Firmwares, &[rel], move |_, c| loose_files_gather(r, c));
+        trials.push(library::on_library(&name, t));
+    }
     for r in all() {
         let rel = r.installer.as_str();
         let name = format!(

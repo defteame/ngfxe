@@ -11,9 +11,12 @@
 //!   content package or image states nothing, so it is matched by the version its name carries (the package's templates
 //!   name it `<type><version>.ucp_<id>`, `….image_<id>`) or, its name carrying none, to the only main image. Stage A's
 //!   content check then holds it file by file. A language pack its build keeps enciphered states nothing without that
-//!   build's main image; given alone it is matched by its name too ([`language_builds`]).
+//!   build's main image; given alone it is matched by its name too ([`language_builds`]). A NAI file (a Series 30
+//!   package's, the 1600's) states its product, version and variant, and is matched as a language pack is
+//!   ([`nai_builds`] by its name).
 //! - [`variants`]: each language pack with the content its letter names, named by its slug in a die id
-//!   ([`SetVariant::slug`]). Of a build whose package holds no content (`lays_content`), each language pack alone.
+//!   ([`SetVariant::slug`]). Of a build whose package holds no content (`lays_content`), each language pack alone; of a
+//!   build that lays a NAI file, with the one of its letters.
 //! - [`recipe`]: the build's reference recipe with the set's members under their own names, and the `.ini` files of
 //!   the main image's folder for the wait before the extraction. [`Choice::Reference`] is held to the build's pinned
 //!   digest, as an installer's is; a set holding only another variant's packs is refused for it. [`Choice::Variant`]
@@ -25,7 +28,7 @@
 use ngfxe_catalogue::CATALOGUE;
 use ngfxe_catalogue::catalogue::version_spelled;
 use ngfxe_catalogue::support::version_text;
-use ngfxe_desc::{Build, ImageRole, Product};
+use ngfxe_desc::{Build, ImageRole, Product, SwVersion};
 use ngfxe_fw_facade::set::{Member, Set, What};
 
 use crate::inputs::Package;
@@ -48,6 +51,8 @@ pub struct Found {
     pub languages: Vec<usize>,
     /// The content packages and content images matched to it, by index.
     pub contents: Vec<usize>,
+    /// The NAI files that state its product and its version, by index.
+    pub nais: Vec<usize>,
     /// The package's settings files of its folder (its manifests, its other `.ini` files), by index.
     pub settings: Vec<usize>,
     /// The build no product lists it is (a key no build carries, of a modelled product's version no build registers);
@@ -70,6 +75,10 @@ pub struct SetVariant {
     pub language: usize,
     /// The content whose id is the letter, by index, where the set holds it; `None` for a build laid without one.
     pub content: Option<usize>,
+    /// The NAI file of the letter, by index, where the set holds it; `None` for a build laid without one.
+    pub nai: Option<usize>,
+    /// The file it lacks to be built, where a refusal or a list can name it: its NAI file's (`rh640_nai7.02ed`).
+    pub lacks: Option<String>,
     /// It is the product's reference variant, the tested one.
     pub reference: bool,
 }
@@ -88,17 +97,17 @@ impl SetVariant {
         }
     }
 
-    /// It as a recipe names its variant, its language pack and its content laid under the names `ppm` and `content`.
-    fn to_variant(&self, set: &Set, ppm: String, content: String) -> crate::variant::Variant {
+    /// It as a recipe names its variant, its packs laid under the names in `laid`.
+    fn to_variant(&self, set: &Set, laid: &Laid) -> crate::variant::Variant {
         crate::variant::Variant {
             code: self.code(),
             group: self.group.clone(),
             letter: Some(self.id.clone()),
             languages: self.languages(set).to_vec(),
             mcu: None,
-            ppm,
-            content,
-            nai: None,
+            ppm: laid.ppm.clone(),
+            content: laid.ucp.clone(),
+            nai: laid.nai.clone(),
         }
     }
 }
@@ -209,21 +218,17 @@ pub fn content_builds(m: &Member) -> Vec<String> {
 /// ([`ngfxe_fw_facade::set::What::DataFile`]); none where the name is no build's.
 #[must_use]
 pub fn language_builds(name: &str) -> Option<(Vec<String>, String)> {
-    let letter = |rest: &str| {
-        let is = (1..=2).contains(&rest.len()) && rest.bytes().all(|b| b.is_ascii_alphabetic());
-        is.then(|| rest.to_ascii_uppercase())
-    };
     let lower = name.to_ascii_lowercase();
     let registered = recipes(&NoLibrary).into_iter().filter_map(|r| {
         let (p, _) = CATALOGUE.build(&r.build)?;
         let own = crate::recipe::reference_pack(p, None, ImageRole::Ppm)?;
         let ppm = r.ppm.to_ascii_lowercase();
         let stem = ppm.strip_suffix(&own.to_ascii_lowercase())?;
-        Some((r.build, letter(lower.strip_prefix(stem)?)?))
+        Some((r.build, pack_letters(lower.strip_prefix(stem)?)?))
     });
     let unlisted = crate::unlisted::language_builds(name)
         .into_iter()
-        .filter_map(|(id, rest)| Some((id, letter(&rest)?)));
+        .filter_map(|(id, rest)| Some((id, pack_letters(&rest)?)));
     let mut out: Option<(Vec<String>, String)> = None;
     for (id, letter) in registered.chain(unlisted) {
         let (builds, _) = out.get_or_insert_with(|| (Vec::new(), letter));
@@ -232,6 +237,54 @@ pub fn language_builds(name: &str) -> Option<(Vec<String>, String)> {
         }
     }
     out
+}
+
+/// The letters `rest`, the end of a flash file's name, gives its pack (`e` → `E`): one or two; `None` for anything
+/// else.
+pub(crate) fn pack_letters(rest: &str) -> Option<String> {
+    let is = (1..=2).contains(&rest.len()) && rest.bytes().all(|b| b.is_ascii_alphabetic());
+    is.then(|| rest.to_ascii_uppercase())
+}
+
+/// The builds, by id, whose NAI file a file named `name` is, and the letters of the pack it goes with: by the rule the
+/// package's product-type file names it by (`ngfxe_catalogue::support::nai_name`, `rh640_nai7.02ed`). For a NAI file
+/// given without its build's main image, which states nothing itself; none where the name is no build's.
+#[must_use]
+pub fn nai_builds(name: &str) -> Option<(Vec<String>, String)> {
+    let lower = name.to_ascii_lowercase();
+    CATALOGUE.products().find_map(|p| {
+        let rest = lower.strip_prefix(ngfxe_catalogue::support::nai_stem(p)?)?;
+        let letters = pack_letters(rest.trim_start_matches(|c: char| c.is_ascii_digit() || c == '.'))?;
+        let version = rest.get(..rest.len().checked_sub(letters.len())?)?;
+        let own = ngfxe_catalogue::support::nai_name(p, version_spelled(version)?)?;
+        let builds = builds_of(p.designator, version);
+        (lower.strip_suffix(&letters.to_ascii_lowercase()) == own.strip_suffix('?') && !builds.is_empty())
+            .then_some((builds, letters))
+    })
+}
+
+/// The product and the version of the build `build`: a registered build's id, or a version's no build registers.
+fn product_version(build: &str) -> Option<(&'static Product, SwVersion)> {
+    match CATALOGUE.build(build) {
+        Some((p, b)) => Some((p, b.mcu_version()?)),
+        None => Unlisted::by_id(build).map(|u| (u.product, u.version)),
+    }
+}
+
+/// The name of the NAI file the build `build` lays beside the language pack of letters `letters` (`rh640_nai7.02ed`);
+/// `None` for a build that lays none.
+pub(crate) fn nai_file(build: &str, letters: &str) -> Option<String> {
+    let (product, version) = product_version(build)?;
+    let name = ngfxe_catalogue::support::nai_name(product, version)?;
+    Some(name.replace('?', &letters.to_ascii_lowercase()))
+}
+
+/// The id of the build the main image `f` is.
+fn build_id(f: &Found) -> Option<String> {
+    f.builds
+        .first()
+        .map(|(_, b)| b.id.to_owned())
+        .or_else(|| f.unlisted.map(|u| u.id()))
 }
 
 /// The main images of `set`, each matched to the catalogue with its packs and settings.
@@ -262,16 +315,23 @@ pub fn found(set: &Set) -> Vec<Found> {
             (Some(_), Some(d), Some(v)) if builds.is_empty() => version_spelled(v).and_then(|v| Unlisted::of(d, v)),
             _ => None,
         };
+        // a pack that states its product and its version goes to the main image that states both
+        let its_own = |p: &Option<String>, v: &Option<String>| {
+            p.as_deref()
+                .zip(product.as_deref())
+                .is_some_and(|(a, b)| same_type(a, b))
+                && v.as_deref().and_then(spelled).is_some()
+                && v.as_deref().and_then(spelled) == firmware
+        };
         let languages = (0..set.members.len())
             .filter(|&j| match set.members.get(j).map(|m| &m.what) {
-                Some(What::LanguagePack(l)) => {
-                    l.product
-                        .as_deref()
-                        .zip(product.as_deref())
-                        .is_some_and(|(a, b)| same_type(a, b))
-                        && l.version.as_deref().and_then(spelled).is_some()
-                        && l.version.as_deref().and_then(spelled) == firmware
-                }
+                Some(What::LanguagePack(l)) => its_own(&l.product, &l.version),
+                _ => false,
+            })
+            .collect();
+        let nais = (0..set.members.len())
+            .filter(|&j| match set.members.get(j).map(|m| &m.what) {
+                Some(What::Nai(n)) => its_own(&n.product, &n.version),
                 _ => false,
             })
             .collect();
@@ -312,6 +372,7 @@ pub fn found(set: &Set) -> Vec<Found> {
             firmware,
             languages,
             contents,
+            nais,
             settings,
             unlisted,
         });
@@ -355,6 +416,112 @@ fn packs_text(f: &Found, letter: &str) -> String {
     } else {
         format!("language pack {letter}")
     }
+}
+
+/// The letters of the variant the NAI file `i` of `set` states it is for (`ed`); `None` for another member, and for one
+/// that states none.
+fn nai_letters(set: &Set, i: usize) -> Option<&str> {
+    match set.members.get(i).map(|m| &m.what) {
+        Some(What::Nai(n)) => n.letters.as_deref(),
+        _ => None,
+    }
+}
+
+/// The NAI file of `f` that goes with the language pack `language` of letters `letters`, by the package's rule: the one
+/// of the same letters, the pack's own folder's first.
+fn nai_of(set: &Set, f: &Found, language: usize, letters: &str) -> Option<usize> {
+    let folder = |i: usize| set.members.get(i).map(|m| m.folder.as_str());
+    let of_letters = |i: &usize| nai_letters(set, *i).is_some_and(|l| l.eq_ignore_ascii_case(letters));
+    let mut its = f.nais.iter().copied().filter(of_letters);
+    let first = its.next()?;
+    let beside = core::iter::once(first)
+        .chain(its)
+        .find(|&i| folder(i) == folder(language));
+    Some(beside.unwrap_or(first))
+}
+
+/// Why the variant of the language pack letters `letters` is not built from `set`: its NAI file `wanted` is not here.
+/// Names the NAI file given in its place and the variant that one belongs to, and the variants of `all` the set holds
+/// whole.
+fn no_nai(set: &Set, f: &Found, all: &[SetVariant], letters: &str, wanted: &str) -> String {
+    let firmware = f.firmware.as_deref().unwrap_or_default();
+    let upper = letters.to_ascii_uppercase();
+    let name = |i: usize| set.members.get(i).map_or("", |m| m.name.as_str());
+    // the variants' NAI files given that go with none of the language packs given
+    let spare: Vec<usize> = f
+        .nais
+        .iter()
+        .copied()
+        .filter(|&i| nai_letters(set, i).and_then(pack_letters).is_some())
+        .filter(|&i| {
+            !all.iter()
+                .any(|v| v.nai.is_some_and(|n| nai_letters(set, n) == nai_letters(set, i)))
+        })
+        .collect();
+    let pack = if all.len() == 1 {
+        format!("the language pack here is {upper}")
+    } else {
+        format!("the language pack chosen is {upper}")
+    };
+    // a NAI file of another version, by what it states; one the phone's software here does not read, by its name
+    let another = set.members.iter().find_map(|m| {
+        let v = match &m.what {
+            What::Nai(n) => n.version.as_deref().and_then(spelled)?,
+            What::DataFile => nai_builds(&m.name).and_then(|(builds, _)| {
+                let (_, v) = product_version(builds.first()?)?;
+                Some(version_text(v))
+            })?,
+            _ => return None,
+        };
+        (m.what == What::DataFile || v != firmware).then_some((m.name.as_str(), v))
+    });
+    let mut out = match (spare.first(), another) {
+        (Some(&i), _) if name(i).eq_ignore_ascii_case(wanted) => format!(
+            "{} is variant {}'s by what it holds, and {pack}: add variant {upper}'s own {wanted}",
+            name(i),
+            nai_letters(set, i).unwrap_or("?").to_ascii_uppercase()
+        ),
+        (Some(&i), _) => format!(
+            "{} belongs to variant {}, and {pack}: add {wanted}",
+            name(i),
+            nai_letters(set, i).unwrap_or("?").to_ascii_uppercase()
+        ),
+        (None, Some((given, v))) if v == firmware => {
+            format!(
+                "{given} does not read with the phone's software here (V {firmware}): add that version's own {wanted}"
+            )
+        }
+        (None, Some((given, v))) => {
+            format!("{given} is V {v}'s, and the phone's software here is V {firmware}: add {wanted}")
+        }
+        _ => format!("V {firmware}'s variant {upper} also needs its NAI file: add {wanted}"),
+    };
+    let whole: Vec<String> = all
+        .iter()
+        .filter(|v| v.lacks.is_none())
+        .map(|v| v.id.to_ascii_uppercase())
+        .collect();
+    if !whole.is_empty() {
+        out.push_str(&format!(
+            ", or build variant {}, whose files are all here",
+            whole.join(" or ")
+        ));
+    }
+    out
+}
+
+/// The NAI file the variant of `f` with the language pack `language` of letters `letters` is laid with; `None` for a
+/// build laid without one.
+///
+/// # Errors
+/// The set does not hold it ([`no_nai`]).
+fn nai_for(set: &Set, f: &Found, language: usize, letters: &str) -> Result<Option<usize>, String> {
+    let Some(wanted) = build_id(f).and_then(|id| nai_file(&id, letters)) else {
+        return Ok(None);
+    };
+    nai_of(set, f, language, letters)
+        .map(Some)
+        .ok_or_else(|| no_nai(set, f, &variants(set, f), letters, &wanted))
 }
 
 /// The lowest product code among `set`'s product-code files that lays the language pack of letter `letter` and the
@@ -403,11 +570,12 @@ enum ContentOf<'a> {
 }
 
 /// The variants the packs of `f` make: each language pack with the content its letter names, or alone for a build laid
-/// without a content.
+/// without a content; with the NAI file of its letters, for a build laid with one.
 #[must_use]
 pub fn variants(set: &Set, f: &Found) -> Vec<SetVariant> {
     let reference = reference_of(f);
     let with_content = lays_content(f);
+    let build = build_id(f);
     f.languages
         .iter()
         .filter_map(|&i| match set.members.get(i).map(|m| &m.what) {
@@ -443,7 +611,11 @@ pub fn variants(set: &Set, f: &Found) -> Vec<SetVariant> {
                 ContentOf::None
             };
             let coded = code_of(set, f.product.as_deref(), &id, wanted);
+            let named = build.as_deref().and_then(|b| nai_file(b, &id));
+            let nai = named.as_ref().and_then(|_| nai_of(set, f, i, &id));
             SetVariant {
+                lacks: named.filter(|_| nai.is_none()),
+                nai,
                 reference: reference.is_some_and(|(ppm, ucp)| {
                     ppm.eq_ignore_ascii_case(&id) && content_name.is_none_or(|x| x.eq_ignore_ascii_case(ucp))
                 }),
@@ -523,7 +695,10 @@ pub fn recipe(build: &str, set: &Set, f: &Found, choice: Choice) -> Result<(Buil
         let others: Vec<String> = variants(set, f)
             .into_iter()
             .filter(|v| !v.reference)
-            .map(|v| v.id)
+            .map(|v| match v.lacks {
+                Some(file) => format!("{}, which also needs {file}", v.id),
+                None => v.id,
+            })
             .collect();
         return Err(if others.is_empty() {
             format!(
@@ -540,16 +715,18 @@ pub fn recipe(build: &str, set: &Set, f: &Found, choice: Choice) -> Result<(Buil
             )
         });
     };
-    let (mcu, ucp, ppm, files) = lay(set, f, content_member, language)?;
+    let nai = nai_for(set, f, language, ppm_id)?;
+    let laid = lay(set, f, content_member, language, nai)?;
     let r = BuildRecipe {
-        installer: mcu.clone(),
+        installer: laid.mcu.clone(),
         dpc: None,
-        mcu,
-        ucp,
-        ppm,
+        mcu: laid.mcu,
+        ucp: laid.ucp,
+        ppm: laid.ppm,
+        nai: laid.nai,
         ..base
     };
-    Ok((r, Package::Set(files)))
+    Ok((r, Package::Set(laid.files)))
 }
 
 /// The registered build `build` the main image `f` is, with its product, and its reference recipe ([`recipe`]'s base).
@@ -596,22 +773,24 @@ fn variant_recipe(build: &str, set: &Set, f: &Found, slug: &str) -> Result<(Buil
         return recipe(build, set, f, Choice::Reference);
     }
     let (_, _, base) = registered_base(build, f)?;
-    let (mcu, ucp, ppm, files) = lay(set, f, content_of(v, f, slug)?, v.language)?;
-    let chosen = v.to_variant(set, ppm.clone(), ucp.clone());
+    let content = content_of(v, f, slug)?;
+    let laid = lay(set, f, content, v.language, nai_for(set, f, v.language, &v.id)?)?;
+    let chosen = v.to_variant(set, &laid);
     let spelled = ngfxe_catalogue::ids::read_die_id(&base.build).source;
     let r = BuildRecipe {
         build: ngfxe_catalogue::ids::variant_die_id(build, Some(slug), spelled),
         title: format!("{} · {}", base.title, chosen.name()),
-        installer: mcu.clone(),
+        installer: laid.mcu.clone(),
         dpc: None,
-        mcu,
-        ucp,
-        ppm,
+        mcu: laid.mcu,
+        ucp: laid.ucp,
+        ppm: laid.ppm,
+        nai: laid.nai,
         trust: crate::recipe::Trust::Unverified,
         variant: Some(chosen),
         ..base
     };
-    Ok((r, Package::Set(files)))
+    Ok((r, Package::Set(laid.files)))
 }
 
 /// The recipe of the build no product lists `u` from the set `set`'s main image `f`: the variant `choice` names (the
@@ -646,26 +825,35 @@ fn unlisted_recipe(u: &Unlisted, set: &Set, f: &Found, choice: &Choice) -> Resul
                 )
             })?,
     };
-    let (mcu, ucp, ppm, files) = lay(set, f, content_of(v, f, &v.id)?, v.language)?;
-    let chosen = v.to_variant(set, ppm.clone(), ucp.clone());
+    let content = content_of(v, f, &v.id)?;
+    let laid = lay(set, f, content, v.language, nai_for(set, f, v.language, &v.id)?)?;
+    let chosen = v.to_variant(set, &laid);
     let m = Members {
-        installer: mcu.clone(),
+        installer: laid.mcu.clone(),
         dpc: None,
-        mcu,
-        ucp,
-        ppm,
+        mcu: laid.mcu,
+        ucp: laid.ucp,
+        ppm: laid.ppm,
+        nai: laid.nai,
     };
-    Ok((u.recipe(m, chosen, v.reference)?, Package::Set(files)))
+    Ok((u.recipe(m, chosen, v.reference)?, Package::Set(laid.files)))
 }
 
-/// What [`lay`] reads of a set: the main image's, the content's and the language pack's names in the recipe (the
-/// content's empty where there is none), and the files under those names.
-type Laid = (String, String, String, Vec<(String, Vec<u8>)>);
+/// What [`lay`] reads of a set: its members' names in the recipe, and the files under those names.
+struct Laid {
+    mcu: String,
+    /// The content's; empty where there is none.
+    ucp: String,
+    ppm: String,
+    /// The NAI file's, for a build laid with one.
+    nai: Option<String>,
+    files: Vec<(String, Vec<u8>)>,
+}
 
 /// The set's members a recipe of `f` lays, read under their own names (a second of one name told apart by its index):
-/// its main image, the content `content` where it is laid with one, the language pack `language`, then its folder's
-/// settings files, each name once. Returns the first three's names and the files.
-fn lay(set: &Set, f: &Found, content: Option<usize>, language: usize) -> Result<Laid, String> {
+/// its main image, the content `content` where it is laid with one, the language pack `language`, the NAI file `nai`
+/// where it is laid with one, then its folder's settings files, each name once.
+fn lay(set: &Set, f: &Found, content: Option<usize>, language: usize, nai: Option<usize>) -> Result<Laid, String> {
     let mut taken: Vec<String> = Vec::new();
     let mut files: Vec<(String, Vec<u8>)> = Vec::new();
     let mut take = |i: usize, taken: &mut Vec<String>| -> Result<String, String> {
@@ -682,6 +870,7 @@ fn lay(set: &Set, f: &Found, content: Option<usize>, language: usize) -> Result<
         None => String::new(),
     };
     let ppm = take(language, &mut taken)?;
+    let nai = nai.map(|i| take(i, &mut taken)).transpose()?;
     for &i in &f.settings {
         // the folder's settings files, each name once (the delay rule reads them by name)
         if set
@@ -692,7 +881,13 @@ fn lay(set: &Set, f: &Found, content: Option<usize>, language: usize) -> Result<
             let _ = take(i, &mut taken)?;
         }
     }
-    Ok((mcu, ucp, ppm, files))
+    Ok(Laid {
+        mcu,
+        ucp,
+        ppm,
+        nai,
+        files,
+    })
 }
 
 #[cfg(test)]

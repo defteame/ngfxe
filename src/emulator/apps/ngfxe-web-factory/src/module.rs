@@ -231,6 +231,7 @@ mod tests {
             reference: true,
             die: "a-die".to_owned(),
             complete: true,
+            lacks: None,
             kind: personal::OfferKind::Standard,
         };
         assert_eq!(

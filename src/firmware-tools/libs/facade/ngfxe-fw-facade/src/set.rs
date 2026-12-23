@@ -16,7 +16,8 @@
 //!   ([`LanguagePack`]). A content package (a UCP container) and a content image state nothing of what they are for: a
 //!   caller matches them by the name the package's templates give them. A pack its build keeps enciphered is read with
 //!   the main image of its build, where the set holds it ([`crate::decrypt::DataCipher`]); without that image it states
-//!   nothing either ([`What::DataFile`]).
+//!   nothing either ([`What::DataFile`]). A Series 30 package's NAI file is read the same way, and states its product,
+//!   version and variant ([`NaiFile`]).
 //! - The package's manifests (product-type, product-code and other settings files) and a product file are told by their
 //!   own grammars (`dp.product-type-ini`, `dp.product-code-ini`, `pm.pm-file`; an INI's sections).
 //! - A file given lies in the folder its given name names, a container's member in its parent ([`Member::folder`]); one
@@ -104,6 +105,19 @@ pub struct LanguagePack {
     pub languages: Vec<String>,
 }
 
+/// A NAI file's facts: a Series 30 package's third flash file, beside the main image and the language pack (the 1600's
+/// `NaiFile1`: its main menu's look and items).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct NaiFile {
+    /// The version it states (`7.02`: its first line without `V `).
+    pub version: Option<String>,
+    /// The type designator it states (`RH-64`).
+    pub product: Option<String>,
+    /// The letters of the variant it is for, as it states them (`aa`): its language pack's. A maker's demonstration
+    /// file states others (`aa_demo_1`).
+    pub letters: Option<String>,
+}
+
 /// What a member is, by its content.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum What {
@@ -115,8 +129,10 @@ pub enum What {
     ContentPack,
     /// A content image: likewise.
     ContentImage,
-    /// A data file with nothing in plaintext that says what it is: an early phone's language pack, which its build keeps
-    /// enciphered, with no main image of that build in the set; or a content not recognised here.
+    /// A NAI file.
+    Nai(NaiFile),
+    /// A data file with nothing in plaintext that says what it is: an early phone's language pack or NAI file, which
+    /// its build keeps enciphered, with no main image of that build in the set; or a content not recognised here.
     DataFile,
     /// The package's product-type file.
     ProductType(ProductTypeIni),
@@ -131,12 +147,17 @@ pub enum What {
 }
 
 impl What {
-    /// Whether it is a flash file of a package's: a main image, a pack or a content image.
+    /// Whether it is a flash file of a package's: a main image, a pack, a content image or a NAI file.
     #[must_use]
     pub fn is_flash(&self) -> bool {
         matches!(
             self,
-            What::MainImage(_) | What::LanguagePack(_) | What::ContentPack | What::ContentImage | What::DataFile
+            What::MainImage(_)
+                | What::LanguagePack(_)
+                | What::ContentPack
+                | What::ContentImage
+                | What::Nai(_)
+                | What::DataFile
         )
     }
 
@@ -196,7 +217,8 @@ struct Flash {
     what: What,
     /// What its build's data files are read with, where it is a main image that decrypted.
     cipher: Option<DataCipher>,
-    /// Whether it is a data file that says nothing in plaintext: an enciphered pack, where a main image reads it.
+    /// Whether it is a data file that says nothing in plaintext: an enciphered pack or NAI file, where a main image
+    /// reads it.
     data: bool,
 }
 
@@ -226,9 +248,12 @@ fn phoenix(bytes: Vec<u8>, format: FormatId, limits: &Limits) -> Flash {
             })
         }
         FlashContent::ContentImage => plain(What::ContentImage),
-        FlashContent::DataFile => Flash {
-            data: true,
-            ..plain(What::DataFile)
+        FlashContent::DataFile => match c.flash_cpu_bytes() {
+            Ok((_, flat)) if crate::window::is_nai(&flat) => plain(What::Nai(nai_file(&flat))),
+            _ => Flash {
+                data: true,
+                ..plain(What::DataFile)
+            },
         },
         _ => plain(other),
     }
@@ -275,6 +300,26 @@ fn window(w: &[u8]) -> Option<What> {
         letter: p.header.letter_text(),
         languages: p.languages(),
     }))
+}
+
+/// What the NAI file `b`, in plaintext, states of itself.
+fn nai_file(b: &[u8]) -> NaiFile {
+    let lines = crate::window::nai_lines(b);
+    let line = |i: usize| lines.get(i).filter(|l| !l.is_empty());
+    NaiFile {
+        version: line(0).and_then(|l| version_of(l)),
+        product: line(2).cloned(),
+        letters: line(5).cloned(),
+    }
+}
+
+/// What the data file `file` is, read with the main image `c` is of: a pack, a NAI file, or `None`.
+fn enciphered(file: &FlashFile, c: &DataCipher) -> Option<What> {
+    if let Some(w) = crate::window::deciphered(file, c).ok().flatten() {
+        return window(&w.bytes);
+    }
+    let (_, plain) = crate::window::nai_deciphered(file, c).ok().flatten()?;
+    Some(What::Nai(nai_file(&plain)))
 }
 
 /// What a settings text is: a manifest of the package's, a product file, another INI, or `None`.
@@ -390,10 +435,7 @@ impl Set {
             let Ok(file) = file else { continue };
             // its own folder's main images first: one folder's files are one package's
             ciphers.sort_by_key(|(folder, _)| *folder != m.folder);
-            let read = ciphers
-                .iter()
-                .find_map(|(_, c)| crate::window::deciphered(&file, c).ok().flatten());
-            if let Some(what) = read.and_then(|w| window(&w.bytes)) {
+            if let Some(what) = ciphers.iter().find_map(|(_, c)| enciphered(&file, c)) {
                 m.what = what;
             }
         }

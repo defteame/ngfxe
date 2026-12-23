@@ -65,6 +65,7 @@ pub fn member(m: personal::SetMember) -> FlashMember {
             K::LanguagePack => MemberKind::LanguagePack,
             K::ContentPack => MemberKind::ContentPack,
             K::ContentImage => MemberKind::ContentImage,
+            K::Nai => MemberKind::Nai,
             K::ProductType => MemberKind::ProductType,
             K::ProductCode => MemberKind::ProductCode,
         },
@@ -105,6 +106,7 @@ pub fn offer(o: personal::Offer) -> VariantOffer {
         reference: o.reference,
         die: o.die,
         complete: o.complete,
+        lacks: o.lacks,
         kind: match o.kind {
             personal::OfferKind::Standard => OfferKind::Standard,
             personal::OfferKind::Country => OfferKind::Country,

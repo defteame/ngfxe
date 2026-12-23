@@ -63,6 +63,9 @@ pub enum MemberKind {
     ContentImage,
     /// The package's product-type file.
     ProductType,
+    /// A NAI file (a Series 30 package's, the 1600's): the main menu's look and items, laid beside the language pack of
+    /// its letters.
+    Nai,
     /// A product-code file: a row of the package's table of variants.
     ProductCode,
 }
@@ -76,9 +79,10 @@ pub struct SetMember {
     pub name: String,
     /// The builds it serves: a main image's by its key, a language pack's and a product-type file's by the product
     /// and version they state, a content's by the version its name carries (or by the single main image beside it), as
-    /// a language pack's that states nothing without its main image.
+    /// a language pack's that states nothing without its main image; a NAI file's as a language pack's.
     pub builds: Vec<String>,
-    /// A pack's id: a language pack's letter (`E`), the id a content's name gives it (`e`).
+    /// A pack's id: a language pack's letter (`E`), the id a content's name gives it (`e`), the letters of the language
+    /// pack a NAI file goes with (`ED`).
     pub pack: Option<String>,
     /// The pack is its build's reference variant's (the one ngfxe's tests run); `None` where that is unknown (a
     /// content whose name gives no id) or the member is not a pack.
@@ -91,11 +95,12 @@ pub(super) fn base(path: &str) -> &str {
 }
 
 /// The registered builds whose flash files the package `bytes` holds by their names (the MCU image, the language pack,
-/// the content; a member a recipe names none of, a lay's that lays no content, is not looked for): an installer, or an
-/// archive (`.zip`, `.7z`, `.rar`) of one or of its unpacked files. Each build's recipe is its reference recipe, or the
-/// one its procedure makes by name only ([`crate::recipe::of_or_by_name`]: the catalogue's builds and their procedures
-/// say which), so a person's own package of a build in bring-up is identified and built as any other's. An archive
-/// holding a build's main image without its reference packs is a set of files (`identify_loose`).
+/// the content, the NAI file; a member a recipe names none of, a lay's that lays no content, is not looked for): an
+/// installer, or an archive (`.zip`, `.7z`, `.rar`) of one or of its unpacked files. Each build's recipe is its
+/// reference recipe, or the one its procedure makes by name only ([`crate::recipe::of_or_by_name`]: the catalogue's
+/// builds and their procedures say which), so a person's own package of a build in bring-up is identified and built as
+/// any other's. An archive holding a build's main image without its reference packs is a set of files
+/// (`identify_loose`).
 pub(super) fn installer_builds(name: &str, bytes: &[u8]) -> Vec<String> {
     let Ok((s, root)) = open_package(name, bytes) else {
         return Vec::new();
@@ -115,7 +120,8 @@ pub(super) fn installer_builds(name: &str, bytes: &[u8]) -> Vec<String> {
             };
             // all of its members, by name
             [&r.mcu, &r.ppm, &r.ucp]
-                .iter()
+                .into_iter()
+                .chain(&r.nai)
                 .all(|m| m.is_empty() || ngfxe_fw_facade::package::find(&s, from, m, &ctx).is_ok())
         })
         .map(|r| r.build)
@@ -204,7 +210,7 @@ fn file_kind(name: &str, bytes: Option<&[u8]>, i: &Identified) -> FileKind {
             let packs = i.members.iter().any(|m| {
                 matches!(
                     m.kind,
-                    MemberKind::LanguagePack | MemberKind::ContentPack | MemberKind::ContentImage
+                    MemberKind::LanguagePack | MemberKind::ContentPack | MemberKind::ContentImage | MemberKind::Nai
                 )
             });
             match (alone, main, packs) {
@@ -447,19 +453,20 @@ fn not_starting(i: &ngfxe_fw_facade::set::MainImage) -> Option<(String, &'static
 }
 
 /// The reference variant's pack id of the build `build` for a member of `kind`: its language pack's letter, its
-/// content's id. `None` for a content where the build is laid without one.
+/// content's id, its NAI file's letters (the language pack's). `None` for a content where the build is laid without
+/// one.
 fn reference_pack(build: &str, kind: MemberKind) -> Option<&'static str> {
     let Some((p, b)) = CATALOGUE.build(build) else {
         // a build no product lists: its product's reference variant's
         let (ppm, content) = Unlisted::by_id(build)?.reference_ids()?;
         return match kind {
-            MemberKind::LanguagePack => Some(ppm),
+            MemberKind::LanguagePack | MemberKind::Nai => Some(ppm),
             MemberKind::ContentPack | MemberKind::ContentImage => Some(content).filter(|id| !id.is_empty()),
             _ => None,
         };
     };
     match kind {
-        MemberKind::LanguagePack => crate::recipe::reference_pack(p, None, ImageRole::Ppm),
+        MemberKind::LanguagePack | MemberKind::Nai => crate::recipe::reference_pack(p, None, ImageRole::Ppm),
         // the content its recipe's procedure lays
         MemberKind::ContentPack | MemberKind::ContentImage => {
             let procedure = crate::recipe::of(p, b, &NoLibrary)?.procedure;
@@ -517,10 +524,21 @@ fn set_member(found: &[crate::set::Found], i: usize, m: &ngfxe_fw_facade::set::M
             (MemberKind::ProductType, builds, None)
         }
         What::ProductCode(_) => (MemberKind::ProductCode, Vec::new(), None),
-        // an early phone's language pack, enciphered, its main image not here: its name says which it is
+        What::Nai(n) => {
+            let builds = match (n.product.as_deref(), n.version.as_deref()) {
+                (Some(d), Some(v)) => crate::set::builds_of(d, v),
+                _ => Vec::new(),
+            };
+            // a demonstration's states other letters: no variant lays it
+            let letters = n.letters.as_deref().and_then(crate::set::pack_letters);
+            (MemberKind::Nai, builds, letters)
+        }
+        // an early phone's language pack or NAI file, enciphered, its main image not here: its name says which it is
         What::DataFile => {
-            let (builds, letter) = crate::set::language_builds(&m.name)?;
-            (MemberKind::LanguagePack, builds, Some(letter))
+            let (kind, (builds, letter)) = crate::set::language_builds(&m.name)
+                .map(|x| (MemberKind::LanguagePack, x))
+                .or_else(|| Some((MemberKind::Nai, crate::set::nai_builds(&m.name)?)))?;
+            (kind, builds, Some(letter))
         }
         What::ProductFile | What::Settings | What::Other(_) => return None,
     };
@@ -643,6 +661,25 @@ fn loose_words(set: &ngfxe_fw_facade::set::Set, members: &[SetMember]) -> String
                     None => format!("{what}: its name does not say which phone software it is for"),
                 }
             }
+            MemberKind::Nai => {
+                let whose = match &m.pack {
+                    Some(pack) => format!("the menu, variant {pack}"),
+                    None => String::from("a menu no variant has"),
+                };
+                let read = set
+                    .members
+                    .iter()
+                    .any(|x| x.name == m.name && matches!(x.what, What::Nai(_)));
+                format!(
+                    "a NAI file ({whose}){}{}",
+                    firmware.map_or_else(String::new, |f| format!(
+                        " of the {} {f}{}",
+                        product(m.builds.first()),
+                        untested(m.builds.first())
+                    )),
+                    if read { "" } else { ", by its name" }
+                )
+            }
             MemberKind::ProductType => format!(
                 "a package's product-type file{}",
                 firmware.map_or_else(String::new, |f| format!(" ({} {f})", product(m.builds.first())))
@@ -663,6 +700,7 @@ fn loose_words(set: &ngfxe_fw_facade::set::Set, members: &[SetMember]) -> String
         (MemberKind::LanguagePack, "a language pack", "language packs"),
         (MemberKind::ContentPack, "a content package", "content packages"),
         (MemberKind::ContentImage, "a content image", "content images"),
+        (MemberKind::Nai, "a NAI file", "NAI files"),
         (MemberKind::ProductType, "the product-type file", "product-type files"),
         (MemberKind::ProductCode, "a product-code file", "product-code files"),
     ] {

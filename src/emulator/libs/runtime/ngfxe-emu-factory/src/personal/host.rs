@@ -54,6 +54,7 @@ pub fn without_product_file(r: &BuildRecipe) -> Result<BuildRecipe, FactoryError
         mcu: r.mcu.clone(),
         ucp: r.ucp.clone(),
         ppm: r.ppm.clone(),
+        nai: r.nai.clone(),
         ..bare
     })
 }

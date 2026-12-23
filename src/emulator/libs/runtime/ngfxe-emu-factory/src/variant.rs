@@ -67,6 +67,23 @@ pub fn mark(die: &str) -> Option<&'static str> {
     })
 }
 
+/// The NAI file the entry `e` of the package `name`'s table lays for the build `build`; `None` for a build that lays
+/// none.
+///
+/// # Errors
+/// The build lays one and the package lacks it: named as the package's rule names it.
+pub(crate) fn nai_of_entry(name: &str, build: &str, e: &PackageVariant) -> Result<Option<String>, String> {
+    let letters = e.letter.as_deref().unwrap_or("?");
+    match crate::set::nai_file(build, letters) {
+        Some(wanted) if e.nai.is_none() => Err(format!(
+            "{name} lacks {wanted}, the NAI file of {}",
+            e.group().unwrap_or(letters)
+        )),
+        Some(_) => Ok(e.nai.clone()),
+        None => Ok(None),
+    }
+}
+
 /// A variant a recipe lays.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Variant {

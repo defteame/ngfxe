@@ -15,6 +15,7 @@ import {
   NOT_TRIALLED,
   TRIALLED,
   buildMark,
+  chosenEntry,
   countriesOf,
   entryMark,
   grouped,
@@ -90,6 +91,21 @@ describe("a package's variants as a person chooses them", () => {
     expect(grouped([EURO_A, EURO_B]).map((g) => g.kind)).toEqual(["standard"]);
     expect(referenceOf(ALL)).toBe(EURO_A);
     expect(referenceOf([EURO_B])).toBeUndefined();
+  });
+
+  it("build the one chosen, else the reference, else the first the files hold whole", () => {
+    expect(chosenEntry(ALL, null)).toBe(EURO_A);
+    expect(chosenEntry(ALL, "0500030")).toBe(NORTH);
+    expect(chosenEntry(ALL, "0599999")).toBe(EURO_A);
+    // loose files: the reference lacks a file and another variant does not
+    const lacking = { ...EURO_A, complete: false, lacks: "ab120_nai1.10a" };
+    expect(chosenEntry([lacking, EURO_B], undefined)).toBe(EURO_B);
+    expect(chosenEntry([lacking, EURO_B], EURO_A.slug)).toBe(lacking);
+    // none whole: the reference, else the first
+    const b = { ...EURO_B, complete: false };
+    expect(chosenEntry([b, lacking], null)).toBe(lacking);
+    expect(chosenEntry([b], null)).toBe(b);
+    expect(chosenEntry([], null)).toBeUndefined();
   });
 
   it("name each entry by its group, else its languages spelled out, else its pack", () => {

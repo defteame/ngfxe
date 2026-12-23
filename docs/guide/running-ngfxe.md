@@ -57,6 +57,10 @@ files, its factory builds the phone's flash image: the phone's whole flash memor
 | a flash image read from a phone | no: it runs as it is (*New from flash image*); one read off the chip, its MCU stored scrambled, runs once the firmware studio (its `@die`) or `ngfxe-fw die unscramble` makes its flash image |
 
 - Files are identified by their content, whatever their names.
+- Of a package's files you need one variant's: the phone's software, a language pack, and the content pack that goes
+  with it. The 1100, the 1600, the 2300 and the 8310 have no content pack, but the 1600 also needs its NAI file, which
+  holds the main menu. It has the letters of its language pack: `rh640_nai7.02ed` goes with `rh64_07.02ed`. The
+  version's card names the file that is missing.
 - An installer is opened, never run.
 - For a known build the installer is enough: the phone sets itself up at its first start, as a new one does.
 - With your product file, a 6220, a 6610i, a 7250i or a 3100 with 06.31 starts with that phone's settings. The others

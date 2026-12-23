@@ -1583,6 +1583,7 @@ fn an_unlisted_build_s_row_comes_with_its_file() {
         boards: vec!["xx1-0901".into()],
         files: Vec::new(),
         no_content: false,
+        nai: None,
         die: String::new(),
         dies: Vec::new(),
         dsp: vec!["lle".into()],

@@ -481,6 +481,9 @@ file at `0x01380000`; both are under the main image's key [C]. The NAI file is t
 place of the carousel [C:run]. So the factory lays the NAI file beside the pack ([the procedure
 `dct4-s30`](../phones-as-data.md#the-factory)), at its container's base, where a build's pins name one.
 
+The NAI file's last chunk, `VERS`, states its version, its type designator and its letters, as a language pack's banner
+does [C]. So a NAI file given loose is matched to its main image and to its pack by what it states, whatever its name.
+
 No product code's file names a tuning record, and none is laid: the DSP keeps its own level tables, and the phone reads
 a cell of -62 dBm as -62 [C:run].
 

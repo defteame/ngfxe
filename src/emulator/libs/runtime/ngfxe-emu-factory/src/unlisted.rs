@@ -67,6 +67,8 @@ pub struct Members {
     pub ucp: String,
     /// The language pack.
     pub ppm: String,
+    /// The NAI file, for a package that lays one ([`BuildRecipe::nai`]).
+    pub nai: Option<String>,
 }
 
 impl Unlisted {
@@ -261,7 +263,7 @@ impl Unlisted {
             corpus_mcu: None,
             ucp: m.ucp,
             ppm: m.ppm,
-            nai: None,
+            nai: m.nai,
             pm: with_file.then(|| self.pm_name()),
             sw_type: self.rule.sw_type,
             made: if with_file {
@@ -302,6 +304,7 @@ pub fn refusal(id: &str) -> Option<String> {
         mcu: String::new(),
         ucp: String::new(),
         ppm: String::new(),
+        nai: None,
     };
     let r = u.recipe(m, probe, true).ok()?;
     crate::recipe::runs_here(&r).err()
@@ -654,6 +657,7 @@ pub fn from_installer(
             .ok_or_else(|| format!("{name} holds no main image of {}", u.id()))?,
         ucp: v.content.clone(),
         ppm: v.ppm.clone(),
+        nai: None,
     };
     u.recipe(m, v, Some(i) == reference)
 }
@@ -946,6 +950,7 @@ mod tests {
                 mcu: String::from("main.000"),
                 ucp: String::from("x.ucp_e"),
                 ppm: String::from("x.e"),
+                nai: None,
             };
             let var = Variant {
                 code: Some(String::from("0599999")),

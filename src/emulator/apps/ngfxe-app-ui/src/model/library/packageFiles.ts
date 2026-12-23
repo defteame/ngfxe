@@ -16,7 +16,8 @@
 // folder or in an archive) stand for the installer. The factory identifies each by content (`FirmwareFile.members`);
 // the installer's row then says what is still needed (`looseSetOf`) and is added once all are there: the reference
 // variant's, or another variant whole, which the card's variant line names and the build makes as an untested variant.
-// An early phone's package has no content pack (`BuildSupport.no_content`): its language pack is a whole variant.
+// An early phone's package has no content pack (`BuildSupport.no_content`): its language pack is a whole variant, or
+// with the NAI file of its letters where the package lays one (`BuildSupport.nai`, the 1600's), asked for by its name.
 // The rule is the factory's (`ngfxe_emu_factory::set::recipe`).
 //
 // A version no build registers has no table row: its row comes with the file that names it (`FirmwareFile.unlisted`,
@@ -95,8 +96,17 @@ interface LooseSet {
   content: boolean;
   /** The other variants' language pack ids among them (`E`), each once. */
   others: string[];
-  /** Those whose content is here too, or that have none: another variant whole, built as that variant. */
+  /** Those whose content is here too, or that have none, with their NAI file where the build lays one: another variant
+   *  whole, built as that variant. */
   whole: string[];
+  /** The tested variant's NAI file is among them, or the build lays none. */
+  nai: boolean;
+  /** The language packs here whose NAI file is not, the tested variant's first: each pack's id and that file's name. */
+  lacking: { pack: string; file: string }[];
+  /** The NAI files here whose language pack is not: each one's name and its pack's id. */
+  spare: { pack: string; name: string }[];
+  /** The build lays a NAI file beside its language pack. */
+  naiLaid: boolean;
   files: FirmwareFile[];
 }
 
@@ -117,12 +127,25 @@ export function looseSetOf(b: BuildSupport, offered: readonly FirmwareFile[]): L
   const files: FirmwareFile[] = [];
   for (const [o] of flash) if (!files.includes(o)) files.push(o);
   const alone = b.no_content === true;
+  const same = (x: string | undefined, y: string) => x?.toLowerCase() === y.toLowerCase();
+  const nais = flash.filter(([, m]) => m.kind === "nai").map(([, m]) => m);
+  const naiHere = (l: string) => b.nai === undefined || nais.some((m) => same(m.pack, l));
   const whole = others.filter(
-    (l) => alone || contents.some(([, m]) => m.reference === false && m.pack?.toLowerCase() === l.toLowerCase()),
+    (l) => naiHere(l) && (alone || contents.some(([, m]) => m.reference === false && same(m.pack, l))),
   );
+  const tested = flash.find(([, m]) => m.kind === "language_pack" && m.reference === true)?.[1].pack;
+  const packs = tested !== undefined ? [tested, ...others] : others;
   return {
     main: flash.find(([, m]) => m.kind === "main_image")?.[0] ?? null,
     language: flash.some(([, m]) => m.kind === "language_pack" && m.reference === true),
+    nai: tested === undefined ? b.nai === undefined : naiHere(tested),
+    lacking: packs
+      .filter((l) => !naiHere(l))
+      .map((l) => ({ pack: l.toUpperCase(), file: (b.nai ?? "").replace("?", l.toLowerCase()) })),
+    spare: nais
+      .flatMap((m) => (m.pack !== undefined ? [{ pack: m.pack.toUpperCase(), name: m.name }] : []))
+      .filter((m) => !packs.some((l) => same(m.pack, l))),
+    naiLaid: b.nai !== undefined,
     content:
       alone ||
       contents.some(([, m]) => m.reference === true) ||
@@ -133,9 +156,9 @@ export function looseSetOf(b: BuildSupport, offered: readonly FirmwareFile[]): L
   };
 }
 
-/** Whether the loose files hold the tested variant whole: its language pack and content. */
+/** Whether the loose files hold the tested variant whole: its language pack, its content and its NAI file. */
 function referenceWhole(s: LooseSet): boolean {
-  return s.language && s.content;
+  return s.language && s.content && s.nai;
 }
 
 /** Whether the loose files hold all a build takes: the phone's software and a whole variant (the tested one, or
@@ -144,11 +167,36 @@ export function looseComplete(s: LooseSet): boolean {
   return s.main !== null && (referenceWhole(s) || s.whole.length > 0);
 }
 
+/** What a build that lays a NAI file still lacks beside the phone's software: the NAI file of each language pack here,
+ *  by its name, or the language pack of the NAI file here, or both. */
+function naiNeeded(s: LooseSet): string[] {
+  if (s.whole.length > 0 || referenceWhole(s)) return [];
+  if (s.lacking.length > 0) return [s.lacking.map((l) => l.file).join(" or ")];
+  if (s.spare.length > 0) return [`the language pack of variant ${s.spare.map((n) => n.pack).join(" or ")}`];
+  return ["a language pack", "the NAI file of the same letters"];
+}
+
+/** What the NAI files say beside the row's words: whose the one given is, and what the variants not whole lack. */
+function naiNotes(s: LooseSet): string {
+  if (s.lacking.length === 0) return "";
+  if (looseComplete(s)) return s.lacking.map((l) => ` Variant ${l.pack} also needs ${l.file}.`).join("");
+  const packs = listed(s.lacking.map((l) => l.pack));
+  const here = s.lacking.length === 1 ? `the language pack here is ${packs}` : `the language packs here are ${packs}`;
+  return s.spare.map((n) => ` ${n.name} belongs to variant ${n.pack}, and ${here}.`).join("");
+}
+
 /** The installer's row words for loose files, and the build's next step while they are incomplete. */
 export function looseWords(s: LooseSet): { words: string; next: string | null } {
-  if (looseComplete(s) && referenceWhole(s)) return { words: "All files here.", next: null };
+  if (looseComplete(s) && referenceWhole(s)) return { words: `All files here.${naiNotes(s)}`, next: null };
   // another variant whole, the tested one not: built as that variant
-  if (looseComplete(s)) return { words: `Builds variant ${listed(s.whole)} (untested variant).`, next: null };
+  if (looseComplete(s)) {
+    return { words: `Builds variant ${listed(s.whole)} (untested variant).${naiNotes(s)}`, next: null };
+  }
+  if (s.naiLaid) {
+    const software = s.main === null ? ["the phone's software (its main flash file)"] : [];
+    const list = listed([...software, ...naiNeeded(s)]);
+    return { words: `Still needed: ${list}, or the installer.${naiNotes(s)}`, next: `Add ${list} to build` };
+  }
   const needed = [
     s.main === null ? "the phone's software (its main flash file)" : null,
     s.whole.length > 0 || s.language ? null : "a language pack",

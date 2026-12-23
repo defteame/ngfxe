@@ -41,13 +41,14 @@ pub fn members(installer: &[u8], dpc: Option<&str>, names: &[&str]) -> Result<Ve
 }
 
 /// `r`'s flash files, as a person has them loose: the main image, the content where its package has one, the language
-/// pack.
+/// pack, the NAI file where its package lays one.
 ///
 /// # Errors
 /// As [`members`].
 pub fn flash_files(r: &BuildRecipe, installer: &[u8]) -> Result<Vec<Named>, String> {
     let names: Vec<&str> = [&r.mcu, &r.ucp, &r.ppm]
         .into_iter()
+        .chain(&r.nai)
         .map(String::as_str)
         .filter(|n| !n.is_empty())
         .collect();

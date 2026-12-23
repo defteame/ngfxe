@@ -179,9 +179,12 @@ fn lay_of(id: &str) -> Option<ProcedureId> {
         .or_else(|| Unlisted::by_id(id).map(|u| u.rule.procedure))
 }
 
-/// The packs the build `id` is laid from, for a person: its language pack, and its content where it is laid with one.
+/// The packs the build `id` is laid from, for a person: its language pack, and its content or its NAI file where it is
+/// laid with one.
 fn packs_text(id: &str) -> &'static str {
-    if lay_of(id).is_none_or(crate::recipe::lays_content) {
+    if crate::set::nai_file(id, "").is_some() {
+        "language pack and NAI file"
+    } else if lay_of(id).is_none_or(crate::recipe::lays_content) {
         "language pack and content"
     } else {
         "language pack"
@@ -281,8 +284,11 @@ fn build_variant_given(
         }
         let entries = package_variants(base(name), bytes, product).map_err(fail)?;
         let i = crate::variant::pick(&entries, slug).map_err(fail)?;
-        let v = entries
-            .get(i)
+        let e = entries.get(i);
+        if let Some(e) = e {
+            crate::variant::nai_of_entry(base(name), build_id, e).map_err(fail)?;
+        }
+        let v = e
             .and_then(crate::variant::Variant::of_entry)
             .ok_or_else(|| fail(format!("{build_id}: the variant {slug} lacks a pack in {}", base(name))))?;
         let r = crate::recipe::for_variant(product, registered, &v, PmSource::ProductFile, &NoLibrary)

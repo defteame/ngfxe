@@ -79,19 +79,20 @@ pub(super) fn set_identified(r: &BuildRecipe, c: &mut Checks) -> Result<(), Fail
     } else {
         MemberKind::ContentPack
     };
-    let kinds: Vec<MemberKind> = if r.ucp.is_empty() {
+    let mut kinds: Vec<MemberKind> = if r.ucp.is_empty() {
         vec![MemberKind::MainImage, MemberKind::LanguagePack]
     } else {
         vec![MemberKind::MainImage, content_kind, MemberKind::LanguagePack]
     };
+    kinds.extend(r.nai.as_ref().map(|_| MemberKind::Nai));
     c.eq(&format!("{b}: its flash files"), files.len(), kinds.len())?;
     // each loose file, renamed: its kind and the build it serves
     for ((name, bytes), kind) in files.iter().zip(kinds.iter().copied()) {
         let renamed = format!("renamed-{}.bin", name.len());
         let i = personal::identify(&renamed, bytes);
         let m = i.members.first();
-        // an early package's language pack is enciphered: alone and renamed it says nothing
-        if r.ucp.is_empty() && kind == MemberKind::LanguagePack {
+        // an early package's language pack and NAI file are enciphered: alone and renamed they say nothing
+        if r.ucp.is_empty() && kind != MemberKind::MainImage {
             c.ok(
                 &format!("{b}: {name} as {renamed}: no build's file ({})", i.what),
                 i.role.is_none() && i.members.is_empty() && i.what.contains("under its own name"),
@@ -166,10 +167,18 @@ pub(super) fn set_identified(r: &BuildRecipe, c: &mut Checks) -> Result<(), Fail
                 got.mcu.as_str(),
                 got.ucp.as_str(),
                 got.ppm.as_str(),
+                got.nai.as_deref(),
                 pm_name(&got),
                 got.die(),
             ),
-            (r.mcu.as_str(), r.ucp.as_str(), r.ppm.as_str(), pm_name(r), r.die()),
+            (
+                r.mcu.as_str(),
+                r.ucp.as_str(),
+                r.ppm.as_str(),
+                r.nai.as_deref(),
+                pm_name(r),
+                r.die(),
+            ),
         )?;
         let ngfxe_emu_factory::inputs::Package::Set(laid) = package else {
             return Err(fail("not a set"));

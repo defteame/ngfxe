@@ -84,6 +84,7 @@ pub(super) fn variants_of_packages(c: &mut Checks) -> Result<(), Failed> {
             (
                 vr.ucp.as_str(),
                 vr.ppm.as_str(),
+                vr.nai.as_deref(),
                 vr.die(),
                 vr.mcu.as_str(),
                 vr.installer.as_str(),
@@ -92,6 +93,7 @@ pub(super) fn variants_of_packages(c: &mut Checks) -> Result<(), Failed> {
             (
                 other.content.as_deref().unwrap_or_default(),
                 other.ppm.as_deref().unwrap_or_default(),
+                other.nai.as_deref(),
                 None,
                 r.mcu.as_str(),
                 r.installer.as_str(),

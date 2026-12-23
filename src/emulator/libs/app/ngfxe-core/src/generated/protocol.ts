@@ -385,6 +385,11 @@ files: Array<PackageFile>,
  */
 no_content?: boolean,
 /**
+ * The name of the NAI file its package lays beside each language pack (omitted where it lays none), `?` in the
+ * place of the pack's letters (`rh640_nai7.02?`): a variant given as loose files needs its own.
+ */
+nai?: string,
+/**
  * The SHA-256 of the image the emulator's golden tests run (a build is held to it), hex.
  */
 die: string,
@@ -2902,7 +2907,8 @@ name: string,
  */
 builds: Array<string>,
 /**
- * A pack's id: a language pack's letter (`E`), the id a content's name gives it (`e`).
+ * A pack's id: a language pack's letter (`E`), the id a content's name gives it (`e`), the letters of the language
+ * pack a NAI file goes with (`ED`).
  */
 pack?: string,
 /**
@@ -3676,7 +3682,7 @@ export type Look = "photo" | "drawn";
 /**
  * What a member of a package's files given loose is, by its content ([`FlashMember`]).
  */
-export type MemberKind = "main_image" | "language_pack" | "content_pack" | "content_image" | "product_type" | "product_code";
+export type MemberKind = "main_image" | "language_pack" | "content_pack" | "content_image" | "nai" | "product_type" | "product_code";
 
 /**
  * What a text message is to the phone.
@@ -6662,6 +6668,11 @@ die: string,
  * The files given hold every file it flashes.
  */
 complete: boolean,
+/**
+ * The file they lack for it, where its name is known (omitted otherwise): the NAI file its language pack goes with
+ * (`rh640_nai7.02ed`).
+ */
+lacks?: string,
 /**
  * Which of the list's three groups it is in, by the factory's rule: operator where its content pack is not the one
  * its language pack's letter names (the content's id, `….ucp_<id>`, is not the letter: `VOD_C`, `CSL`); else

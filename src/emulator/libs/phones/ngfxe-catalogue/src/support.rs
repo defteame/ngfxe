@@ -72,6 +72,10 @@ pub struct BuildSupport {
     /// a language pack.
     #[serde(skip_serializing_if = "core::ops::Not::not")]
     pub no_content: bool,
+    /// The name of the NAI file its package lays beside each language pack (omitted where it lays none), `?` in the
+    /// place of the pack's letters ([`nai_name`]: `rh640_nai7.02?`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub nai: Option<String>,
     /// The SHA-256 of the die its golden tests run.
     pub die: String,
     /// The images it makes: the reference image first, then the one without a product file where the package rule lays
@@ -404,6 +408,7 @@ fn factory_build(catalogue: &Catalogue, p: &Product, b: &Build, runs_on: &[Strin
         boards: runs_on.to_vec(),
         files: files(pins, rule),
         no_content: !names_content(pins),
+        nai: b.mcu_version().and_then(|v| nai_name(p, v)),
         die: b.reference_die().unwrap_or_default().to_owned(),
         dies: dies(b, rule),
         dsp: dsp_offer(catalogue, Some(b), p.pairing_of(b), pins.board),
@@ -606,6 +611,35 @@ pub fn pinned_product_file(product: &Product) -> Option<&'static str> {
         .find_map(|b| b.pins.and_then(|p| p.product_file).map(|f| f.name))
 }
 
+/// The start of the names of `product`'s NAI files, before their version (`rh640_nai`), as the pins of its builds
+/// ([`Product::shared_builds`]) name them for the reference variant; `None` for a product whose packages have none.
+#[must_use]
+pub fn nai_stem(product: &Product) -> Option<&'static str> {
+    let letters = product.reference_variant?.pack(ImageRole::Ppm)?;
+    product.shared_builds().find_map(|b| {
+        let name = b.pins?.member(ImageRole::Nai)?;
+        name.strip_suffix(letters)?
+            .strip_suffix(&nai_version(b.mcu_version()?)?)
+    })
+}
+
+/// The name of the NAI file `product`'s package of `version` lays beside a language pack, by the rule of the package's
+/// product-type file (`NaiFile1`): [`nai_stem`], the version, `?` in the place of the pack's letters
+/// (`rh640_nai7.02?`). `None` where its packages have none.
+#[must_use]
+pub fn nai_name(product: &Product, version: SwVersion) -> Option<String> {
+    Some(format!("{}{}?", nai_stem(product)?, nai_version(version)?))
+}
+
+/// A version as a NAI file's name spells it: `7.02`, where the other flash files have `07.02` \[C: thirteen of the
+/// 1600's packages, 4.04 to 7.02\]. `None` for a dotted one.
+fn nai_version(v: SwVersion) -> Option<String> {
+    match v {
+        SwVersion::MajorMinor { major, minor } => Some(format!("{major}.{minor:02}")),
+        SwVersion::Dotted { .. } => None,
+    }
+}
+
 /// The table row of a version of `product` that **no build registers**, read by `pairing` ([`unlisted_rule`]): its
 /// model with that build alone, so a host that found it among a person's files (`ngfxe_emu_factory::unlisted`) shows a
 /// card as for a registered build. The row has its id (`rh20-v0515`, [`crate::ids::build_id`]), its firmware, the
@@ -652,6 +686,7 @@ pub fn unlisted_model(
         files,
         // as its product's registered packages: none of them has a content
         no_content: !product.shared_builds().filter_map(|b| b.pins).any(names_content),
+        nai: nai_name(product, version),
         die: String::new(),
         dies,
         dsp: dsp_offer(catalogue, None, Some(pairing), board),

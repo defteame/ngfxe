@@ -96,13 +96,21 @@ export function referenceOf(entries: readonly VariantOffer[]): VariantOffer | un
   return entries.find((e) => e.reference);
 }
 
-/** The variant a build's card builds: the one chosen (by slug), else the reference variant, else the first (loose files
- *  holding another variant only). */
+/** The variant a build's card builds: the one chosen (by slug), else the reference variant where the files hold it
+ *  whole, else the first they hold whole (loose files holding another variant only), else the reference, or the first.
+ */
 export function chosenEntry(
   entries: readonly VariantOffer[],
   slug: string | null | undefined,
 ): VariantOffer | undefined {
-  return entries.find((e) => slug != null && e.slug === slug) ?? referenceOf(entries) ?? entries[0];
+  const whole = entries.filter((e) => e.complete);
+  return (
+    entries.find((e) => slug != null && e.slug === slug) ??
+    referenceOf(whole) ??
+    whole[0] ??
+    referenceOf(entries) ??
+    entries[0]
+  );
 }
 
 /** A country and its readers' languages by tag: the emulator's search aid, not Nokia's data (a package names a country

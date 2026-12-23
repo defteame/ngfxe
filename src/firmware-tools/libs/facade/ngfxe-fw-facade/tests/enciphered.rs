@@ -10,11 +10,11 @@ use ngfxe_fw_core::ctx::DefaultCtx;
 use ngfxe_fw_facade::decrypt::{DataCipher, DecryptOpts, checksum_closes, decrypt_file};
 use ngfxe_fw_facade::package::{flash_set, product_folder, variants};
 use ngfxe_fw_facade::phoenix::FlashFile;
-use ngfxe_fw_facade::set::{Set, What};
+use ngfxe_fw_facade::set::{NaiFile, Set, What};
 use ngfxe_fw_facade::window::{nai, window, window_of};
 use ngfxe_fw_facade::{Config, HostServices, Session};
 use ngfxe_testkit::synth::die::{
-    CLEAR, ENCIPHERED_BASE, ENCIPHERED_IMAGE_END, PPM_AREAS, WINDOW_BASE, enciphered, ppm,
+    CLEAR, ENCIPHERED_BASE, ENCIPHERED_IMAGE_END, PPM_AREAS, WINDOW_BASE, enciphered, nai_of, ppm,
 };
 use ngfxe_testkit::synth::phoenix::{container, records_from_image, typical_mcu_tokens};
 use ngfxe_testkit::synth::zip;
@@ -231,4 +231,31 @@ fn a_nai_file_is_read_as_it_stands_or_with_its_build_s_main_image() {
     let other = cipher(enciphered(&nai_file(), KEY ^ 0x0101, false).0);
     assert!(why(nai(file, &limits, || Some(other))).contains("no NAI file"));
     assert!(why(nai(fls(WINDOW_BASE, &ppm(), &PPM_AREAS), &limits, || None)).contains("no NAI file"));
+}
+
+/// A set knows a NAI file by what it holds, in plaintext or read with its build's main image, and by what it states:
+/// its version, its type and its variant's letters. Without that main image it says nothing; a file with no such chunk
+/// states nothing.
+#[test]
+fn a_set_knows_a_nai_file_and_what_it_states() {
+    let nai = nai_of("9.99", "ZZ-0", "ed");
+    let what = |files: Vec<(&str, Vec<u8>)>| {
+        let files = files.into_iter().map(|(n, b)| (n.to_owned(), b)).collect();
+        let set = Set::open(files).unwrap();
+        set.members.last().unwrap().what.clone()
+    };
+    let stated = What::Nai(NaiFile {
+        version: Some("9.99".to_owned()),
+        product: Some("ZZ-0".to_owned()),
+        letters: Some("ed".to_owned()),
+    });
+    let areas = [(ENCIPHERED_BASE, ENCIPHERED_BASE | 0xF_FFFF)];
+    assert_eq!(what(vec![("a", fls(ENCIPHERED_BASE, &nai, &areas))]), stated);
+    let (main, file) = enciphered(&nai, KEY, false);
+    assert_eq!(what(vec![("m", main.clone()), ("a", file.clone())]), stated);
+    assert_eq!(what(vec![("a", file.clone())]), What::DataFile);
+    let (other, _) = enciphered(&nai, KEY ^ 0x0101, false);
+    assert_eq!(what(vec![("m", other), ("a", file)]), What::DataFile);
+    let bare = fls(ENCIPHERED_BASE, &nai_file(), &areas);
+    assert_eq!(what(vec![("m", main), ("a", bare)]), What::Nai(NaiFile::default()));
 }

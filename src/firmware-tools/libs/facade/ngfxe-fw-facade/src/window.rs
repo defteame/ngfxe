@@ -45,6 +45,44 @@ pub fn is_nai(b: &[u8]) -> bool {
     b.get(..4) == Some(b"LIST") && b.get(8..12) == Some(b"NAI\0")
 }
 
+/// What the NAI file `b` states of itself: the lines of its `VERS` chunk, the last of its `LIST` (`V 7.02`, the date,
+/// `RH-64`, `(c) NMP`, `N1600`, then its variant's letters, `aa`) \[C: every NAI file of the 1600's packages read, 4.04
+/// to 7.02; the lines parted by a backslash and an `n`\]. Empty where it has none.
+pub(crate) fn nai_lines(b: &[u8]) -> Vec<String> {
+    let word = |at: usize| Some(u32::from_be_bytes(*b.get(at..)?.first_chunk()?) as usize);
+    let end = word(4).map_or(0, |len| len.saturating_add(8)).min(b.len());
+    // the chunks after the list's form, each its name, its length and its bytes
+    let mut at = 12usize;
+    while let Some(len) = word(at.saturating_add(4)) {
+        let from = at.saturating_add(8);
+        let next = from.saturating_add(len);
+        if next > end {
+            break;
+        }
+        if b.get(at..at.saturating_add(4)) == Some(b"VERS") {
+            let text = String::from_utf8_lossy(b.get(from..next).unwrap_or_default()).replace("\\n", "\n");
+            return text
+                .trim_end_matches('\0')
+                .split('\n')
+                .map(|l| l.trim().to_owned())
+                .collect();
+        }
+        at = next;
+    }
+    Vec::new()
+}
+
+/// The data file `c` in plaintext where it is a NAI file under its build's key, with the address it lies at; `None` for
+/// any other file, and where the build has the phone read the file's base in the clear.
+pub(crate) fn nai_deciphered(c: &FlashFile, k: &DataCipher) -> Result<Option<(u32, Vec<u8>)>, Error> {
+    let (base, src) = c.flash_cpu()?;
+    let head = k.read(&src, base, base, src.len().min(12))?;
+    if !head.is_some_and(|h| is_nai(&h)) {
+        return Ok(None);
+    }
+    Ok(k.read(&src, base, base, src.len())?.map(|plain| (base, plain)))
+}
+
 /// A Series 30 package's NAI file (`bytes`, its flash file, parsed under `limits`) as a [`Window`]: its container's
 /// CPU space flattened, with the base the container lays it at and its erase areas; deciphered under its build's key
 /// (`cipher`, asked for only then) where the build has the phone read it enciphered.
@@ -59,8 +97,7 @@ pub fn nai(bytes: Vec<u8>, limits: &Limits, cipher: impl FnOnce() -> Option<Data
     }
     if c.model.role == FlashContent::DataFile
         && let Some(k) = cipher()
-        && let Some((at, plain)) = k.decrypt(&c)?
-        && is_nai(&plain)
+        && let Some((at, plain)) = nai_deciphered(&c, &k)?
     {
         return Ok(of_container(&c, at, plain));
     }

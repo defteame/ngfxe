@@ -87,6 +87,8 @@ pub struct Offer {
     pub die: String,
     /// The files given hold every file it flashes.
     pub complete: bool,
+    /// The file they lack, where its name is known: the NAI file its language pack goes with (`rh640_nai7.02ed`).
+    pub lacks: Option<String>,
     /// Which of the list's three groups it is of ([`OfferKind`]).
     pub kind: OfferKind,
 }
@@ -182,6 +184,11 @@ pub fn offers(build: &str, files: &[(String, Vec<u8>)]) -> Result<Vec<Offer>, St
                     languages: e.languages.clone(),
                     reference,
                     complete: e.complete,
+                    lacks: e
+                        .letter
+                        .as_deref()
+                        .filter(|_| e.nai.is_none())
+                        .and_then(|l| crate::set::nai_file(build, l)),
                     kind: kind_of(
                         match &e.content {
                             None if e.complete => Content::None,
@@ -250,7 +257,8 @@ pub fn offers(build: &str, files: &[(String, Vec<u8>)]) -> Result<Vec<Offer>, St
                 letter: Some(v.id),
                 languages,
                 reference: v.reference,
-                complete: v.content.is_some() || !with_content,
+                complete: (v.content.is_some() || !with_content) && v.lacks.is_none(),
+                lacks: v.lacks,
             }
         })
         .collect())
