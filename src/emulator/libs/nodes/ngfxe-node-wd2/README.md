@@ -26,7 +26,7 @@ cellular software's DSP start and held by the rings' gate until its MDI reset. T
 RHEA bridge are on its side, the MFI's paths and FSMs run as the UPP's (`radio`): its receiver hears the noise floor,
 and no network hears it. The UPP's codec interface carries its sound to the mixer (`codec`), the node's one sound
 stream. With the feature `xlat-native`, or `xlat-wasm` in the browser, its code can run translated (`dsp_xlat`, the
-speed switch `dsp-xlat`, off by default). Without `dsp-lle` the DSP is held.
+speed switch `dsp-xlat`). Without `dsp-lle` the DSP is held.
 
 The boot runs on at virtual addresses once it turns the MMU on, through its power-on check and its ROM digests to its
 hand-off. The kernel's start runs on into its variant and its extensions, and in LLE mode Symbian OS goes on to start

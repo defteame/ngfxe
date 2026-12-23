@@ -55,7 +55,7 @@ fn same_in_blocks(make: &dyn Fn() -> Wd2Node, share: u64, points: &[u64]) -> Wd2
     let mut slow = make();
     let [mut plain, mut fast] = [make(), make()];
     for n in [&mut plain, &mut fast] {
-        for name in ALL {
+        for name in ALL.iter().filter(|s| **s != DSP_XLAT) {
             assert!(n.set_speed(name, true), "{name}");
         }
     }
@@ -148,7 +148,7 @@ fn a_block_in_the_flash_window_finds_the_die_as_it_is() {
     assert_eq!(busy(&n), busy(&slow));
 }
 
-/// The switch: off as built, a translator while it is on, its report at the DSP's place then alone.
+/// The switch: off as built, one of the apps', a translator while it is on, its report at the DSP's place then alone.
 #[test]
 fn the_switch_sets_a_translator_and_takes_it_away() {
     let mut n = build(&at_the_timer(4_001, 5, Meets::Waited), &dsp());
@@ -157,7 +157,7 @@ fn the_switch_sets_a_translator_and_takes_it_away() {
         n.inspectors(&mut v);
         v.iter().any(|i| i.at == "wd2.dsp" && i.name == names::XLAT_REPORT)
     };
-    assert!(!n.app_speed_switches().contains(&DSP_XLAT));
+    assert!(n.app_speed_switches().contains(&DSP_XLAT));
     assert!(!listed(&n) && n.inspect("wd2.dsp", names::XLAT_REPORT).is_none());
     assert!(!n.set_speed("dsp-xlat.other", true));
     assert!(n.set_speed("dsp-xlat.hot-1", true) && !listed(&n));

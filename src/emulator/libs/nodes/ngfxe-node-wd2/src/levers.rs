@@ -38,7 +38,7 @@ pub const DSP_XLAT: &str = "dsp-xlat";
 
 /// The app enables these switches unless explicitly overridden. The node starts with them off.
 #[cfg(mcu_xlat)]
-pub const ALL: [&str; 7] = [
+pub const ALL: [&str; 8] = [
     QUIET_SOURCE,
     MCU_BATCH,
     DSP_SAMPLE,
@@ -46,8 +46,9 @@ pub const ALL: [&str; 7] = [
     MCU_STRETCH,
     MCU_XLAT,
     DSP_BATCH,
+    DSP_XLAT,
 ];
-/// The same in a build without the translator.
+/// The same in a build without the translators.
 #[cfg(not(mcu_xlat))]
 pub const ALL: [&str; 6] = [QUIET_SOURCE, MCU_BATCH, DSP_SAMPLE, MCU_WAIT, MCU_STRETCH, DSP_BATCH];
 
@@ -101,7 +102,11 @@ mod tests {
     #[test]
     fn independent_switches_start_off() {
         let mut v = Levers::default();
-        for (i, key) in ALL.into_iter().filter(|k| *k != MCU_XLAT).enumerate() {
+        for (i, key) in ALL
+            .into_iter()
+            .filter(|k| ![MCU_XLAT, DSP_XLAT].contains(k))
+            .enumerate()
+        {
             assert_eq!(v, Levers::default());
             assert!(v.set(key, true));
             assert_eq!(
