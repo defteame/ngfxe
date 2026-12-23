@@ -33,7 +33,7 @@ opened but never run or installed, or the unpacked firmware files.
 ngfxe runs eleven Nokia phones today, all of the DCT-4 generation, on the UPP chip. Each is tested end to end on the
 firmware builds named below. Other builds of these phones may run too, untested.
 
-![ngfxe's desktop app at Home, the ten phones it runs: the Nokia 1600, 2300, 3100, 3220, 5140, 6020, 6220, 6610i, 7250i and 8310](docs/images/desktop-home.png)
+![ngfxe's desktop app at Home, the eleven phones it runs: the Nokia 1100, 1600, 2300, 3100, 3220, 5140, 6020, 6220, 6610i, 7250i and 8310](docs/images/desktop-home.png)
 
 | Phone | Tested builds | DSP | Also |
 |---|---|---|---|
