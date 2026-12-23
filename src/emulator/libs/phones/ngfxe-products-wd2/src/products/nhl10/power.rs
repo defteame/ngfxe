@@ -41,9 +41,17 @@ pub(super) static NETS: [Link; 15] = [
 
 const CELL: &str = "doc:nhl10/Iss4/07-nhl10-sysmod p. 12 and doc:nhl10/Schematics_4.0 p. 2 (BL-5C, 75 kOhm \
                     BSI and 47 kOhm thermistor). The WD2 charged-cell readings stand in pending measurements [S]";
-const PLUG: &str = "survey:boards (the levels on other UEMK boards stand in for the charger input, headset \
-                    detection and button on X381)";
+const PLUG: &str = "survey:boards (the levels on other UEMK boards stand in for the charger input and the \
+                    headset's button on X381)";
+/// X381's switch joins HEADINT to the HF line until a plug opens it.
+const JACK: &str = "doc:nhl10/Iss4/07-nhl10-sysmod p. 16 (under 0.8 V with no plug in, by the HF line's pull-down; \
+                    pulled up to 2.7 V with a plug in), at the counts of the 8310's connector, the same kind [D]; the \
+                    accessory server takes a count above 0x2E0 for a plug (V 5.53.0 at 0x5298FF8E) [C:fw]";
 const LIGHTS_SOURCE: &str = "doc:nhl10/Schematics_4.0 p. 5 (D140 enabled from DLIGHT through V164, N140 by CALLED1)";
+
+/// HEADINT's count with nothing in the connector, and with a plug in it.
+const JACK_EMPTY: u16 = 0x0126;
+const JACK_PLUGGED: u16 = 0x03F0;
 
 const fn sample(channel: u8, value: u16, source: &'static str) -> AdcReading {
     AdcReading {
@@ -58,7 +66,11 @@ static SETUP: UemSetup = UemSetup {
         sample(12, 0x0228, CELL),
         sample(6, 0x01B6, CELL),
         sample(1, 0x0147, CELL),
-        sample(5, 0x03F0, PLUG),
+        AdcReading {
+            channel: 5,
+            value: JACK_EMPTY,
+            ev: Ev::d(JACK),
+        },
         sample(13, 0x03F5, PLUG),
     ],
     charger: ChargerLevels {
@@ -68,8 +80,8 @@ static SETUP: UemSetup = UemSetup {
         ichar_off: Fact::s(0x0004, PLUG),
     },
     headset: HeadsetLevels {
-        detect_in: Fact::s(0, PLUG),
-        detect_out: Fact::s(0x03F0, PLUG),
+        detect_in: Fact::d(JACK_PLUGGED, JACK),
+        detect_out: Fact::d(JACK_EMPTY, JACK),
         hook_open: Fact::s(0x03F5, PLUG),
         hook_up: Fact::s(0x0296, PLUG),
         hook_down: Fact::s(0x0195, PLUG),
@@ -124,3 +136,27 @@ pub(super) static LIGHTS: [Light; 2] = [
         ev: Ev::c(LIGHTS_SOURCE),
     },
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::SETUP;
+
+    /// The accessory server's limit: a count above it is a plug in the connector (V 5.53.0 at 0x5298FF8E).
+    const PLUG_ABOVE: u16 = 0x02E0;
+
+    /// With nothing in the connector the phone finds no headset, so a call goes to the earpiece and its loudspeaker
+    /// key works; with a plug in, it finds one.
+    #[test]
+    fn the_empty_connector_is_no_headset() {
+        let empty = SETUP
+            .adc
+            .iter()
+            .find(|a| a.channel == 5)
+            .expect("HEADINT's reading")
+            .value;
+        let value = |f: &ngfxe_desc::Fact<u16>| f.value().expect("a level");
+        assert!(empty <= PLUG_ABOVE, "{empty:#x}");
+        assert_eq!(value(&SETUP.headset.detect_out), empty);
+        assert!(value(&SETUP.headset.detect_in) > PLUG_ABOVE);
+    }
+}
