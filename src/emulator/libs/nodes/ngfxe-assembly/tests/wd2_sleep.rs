@@ -15,7 +15,7 @@ use ngfxe_emu_core::NetId;
 use ngfxe_emu_core::build::LaidMedia;
 use ngfxe_emu_core::surface::{Applied, Input, PhoneIo};
 use ngfxe_emu_machine::{Audit, RunStop};
-use ngfxe_node_wd2::levers::{ALL, MCU_STRETCH};
+use ngfxe_node_wd2::levers::{ALL, MCU_STRETCH, MCU_XLAT};
 use ngfxe_node_wd2::{NOR_SLOT, Wd2Node, board_facts, mdi, wiring};
 
 /// The boards.
@@ -340,7 +340,10 @@ fn the_speed_switches_change_nothing_about_a_sleep() {
         p.poll(IRQ_SOURCE_2);
         let switched = |stretch: bool| {
             let mut a = machine(board, &p);
-            for name in ALL.into_iter().filter(|n| stretch || *n != MCU_STRETCH) {
+            for name in ALL
+                .into_iter()
+                .filter(|n| stretch || ![MCU_STRETCH, MCU_XLAT].contains(n))
+            {
                 assert!(a.machine.step_node_mut().set_speed(name, true), "{board}: {name}");
             }
             a
