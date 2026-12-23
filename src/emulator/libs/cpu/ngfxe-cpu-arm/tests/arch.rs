@@ -1290,6 +1290,40 @@ fn a_save_then_a_mark_set_the_core_back_across_events() {
     assert_eq!((cpu.save(), *cpu.census()), (s, census));
 }
 
+/// The TI915T's save, taken before any instruction of a program and set again at its end: the core is as it was, and the
+/// program run again ends as it did. It writes the domains, the table base, the control register (the MMU on) and the
+/// TLB lockdown, fills the TLB, runs what the regime lag keeps and ends in a data abort.
+#[test]
+fn the_ti915t_s_save_sets_the_core_back_from_a_later_point() {
+    let program = [
+        mov(0, 1, 0),
+        mcr(0, 3, 0, 0),
+        mov(1, 2, 9),
+        mcr(1, 2, 0, 0),
+        mov(2, 1, 0),
+        mcr(2, 1, 0, 0),
+        mcr(1, 10, 0, 0),
+        mov(3, 2, 6),
+        ldr(4, 3, 0),
+    ];
+    for k in 0..program.len() {
+        let mut bus = Ram::new();
+        bus.w32(TTB, (3 << 10) | 0b10);
+        bus.arm(ENTRY, &program);
+        let mut cpu = core::<Ti915tLe>();
+        if k != 0 {
+            run_n(&mut cpu, &mut bus, k);
+        }
+        let (s, at) = (cpu.save(), save(SECTION.name, &mut cpu).unwrap());
+        assert_eq!(run_n(&mut cpu, &mut bus, program.len() - k), StepResult::DataAbort);
+        let end = save(SECTION.name, &mut cpu).unwrap();
+        cpu.restore(&s);
+        assert_eq!(save(SECTION.name, &mut cpu).unwrap(), at, "set back to {k}");
+        assert_eq!(run_n(&mut cpu, &mut bus, program.len() - k), StepResult::DataAbort);
+        assert_eq!(save(SECTION.name, &mut cpu).unwrap(), end, "from {k} again");
+    }
+}
+
 /// A coprocessor write that leaves CP15's and the MMU's registers as a save holds them (a cache's operation, the TLB's)
 /// moves nothing a set-back to the save puts back; one that writes a register does.
 #[test]

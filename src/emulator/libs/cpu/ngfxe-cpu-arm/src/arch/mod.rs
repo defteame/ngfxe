@@ -70,7 +70,7 @@ pub mod stretch;
 
 pub use self::count::ArchCountLoop;
 pub use self::mark::{ArchEvents, ArchMark};
-pub use self::save::ArchSave;
+pub use self::save::{ArchSave, Ti915tSave};
 pub use self::state::{SECTION, STATE_VERSION};
 
 /// The core's count in a cycle: it counts eighths of a cycle, the grain of the memory's fold (`arm9::UNITS`).

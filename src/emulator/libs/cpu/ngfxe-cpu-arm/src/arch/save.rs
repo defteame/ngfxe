@@ -13,10 +13,14 @@
 //! The TLB and the fetch window are not state: a save set again empties the TLB only where the MMU's registers differ
 //! from the save's, as a load does, and the window is derived again.
 
-use crate::arch::{ArchCounts, ArchRegs, Arm, Census};
+use ngfxe_emu_core::Breakpoints;
+
+use crate::arch::{ArchCounts, ArchRegs, Arm, Census, Prefetched};
 use crate::bus::ArmBus;
 use crate::cp::ti925t::Ti925tRegs;
-use crate::variant::Ti925tLe;
+use crate::mmu::TlbCounts;
+use crate::regs::BREAKPOINTS;
+use crate::variant::{Ti915tLe, Ti925tLe};
 
 /// The TI925T core between two instructions, its TLB aside ([`Arm::save`]).
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -81,6 +85,85 @@ impl<B: ArmBus> Arm<Ti925tLe, B> {
 
     /// The MMU's registers, in [`ArchSave::mmu`]'s order.
     fn mmu_regs(&self) -> [u32; 6] {
+        let m = &self.mmu;
+        [m.control(), m.ttb(), m.dacr(), m.fsr(), m.far(), m.fcse()]
+    }
+}
+
+/// The TI915T core between two instructions, its TLB aside: the TI925T's [`ArchSave`], and what that core has beside
+/// (the TLB lockdown, what the regime lag keeps). The TLB's counts stand for its entries.
+#[derive(Clone, Debug)]
+pub struct Ti915tSave {
+    regs: ArchRegs,
+    counts: ArchCounts,
+    waiting: bool,
+    since: u64,
+    census: Census,
+    cp15: Ti925tRegs,
+    lockdown: [u32; 2],
+    mmu: [u32; 6],
+    prefetched: Prefetched,
+    tlb: TlbCounts,
+    /// The breakpoint just reported, whose instruction runs next.
+    bps: Breakpoints<BREAKPOINTS>,
+}
+
+impl<B: ArmBus> Arm<Ti915tLe, B> {
+    /// The core now, between two instructions.
+    #[must_use]
+    pub fn save(&self) -> Ti915tSave {
+        Ti915tSave {
+            regs: self.regs.clone(),
+            counts: self.counts.clone(),
+            waiting: self.waiting,
+            since: self.run.since,
+            census: self.census,
+            cp15: self.cp15.regs(),
+            lockdown: self.cp15.tlb_lockdown(),
+            mmu: self.page_mmu_regs(),
+            prefetched: self.prefetched,
+            tlb: self.mmu.counts(),
+            bps: self.run.bps,
+        }
+    }
+
+    /// Sets the core to save `s`, taken from it between two instructions, as [`Arm::<Ti925tLe, B>::restore`] does. The
+    /// TLB empties where it took an entry or lost one since, as the tables it was filled from may be put back with the
+    /// core; else it is as it was.
+    pub fn restore(&mut self, s: &Ti915tSave) {
+        self.regs.clone_from(&s.regs);
+        self.counts.clone_from(&s.counts);
+        self.waiting = s.waiting;
+        self.run.since = s.since;
+        self.census = s.census;
+        if self.cp15.regs() != s.cp15 {
+            self.cp15.set_regs(s.cp15);
+        }
+        if self.cp15.tlb_lockdown() != s.lockdown {
+            self.cp15.set_tlb_lockdown(s.lockdown);
+        }
+        let [control, ttb, dacr, fsr, far, fcse] = s.mmu;
+        if self.mmu.counts() != s.tlb {
+            self.mmu.load(control, ttb, dacr, fsr, far, fcse);
+        } else if self.page_mmu_regs() != s.mmu {
+            // no write of the table base or the control register: either empties the TLB
+            self.mmu.set_dacr(dacr);
+            self.mmu.set_fsr(fsr);
+            self.mmu.set_far(far);
+            self.mmu.set_fcse(fcse);
+            if self.page_mmu_regs() != s.mmu {
+                self.mmu.load(control, ttb, dacr, fsr, far, fcse);
+            }
+        }
+        self.prefetched = s.prefetched;
+        self.run.bps = s.bps;
+        self.dabt = None;
+        self.branched = false;
+        self.drop_window();
+    }
+
+    /// The page MMU's registers, in [`Ti915tSave::mmu`]'s order.
+    fn page_mmu_regs(&self) -> [u32; 6] {
         let m = &self.mmu;
         [m.control(), m.ttb(), m.dacr(), m.fsr(), m.far(), m.fcse()]
     }
