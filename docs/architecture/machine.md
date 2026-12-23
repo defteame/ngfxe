@@ -564,7 +564,7 @@ DSPs to the rule.
 
 | Lever | Where |
 |---|---|
-| the DSP-only batch: many DSP steps in one node call while the MCU sleeps | `src/dsp_batch.rs` of `ngfxe-node-upp` and of `ngfxe-node-tiku`; `ngfxe-node-wd2`'s `src/node/dsp_batch.rs`, off by default |
+| the DSP-only batch: many DSP steps in one node call while the MCU sleeps | `src/dsp_batch.rs` of `ngfxe-node-upp` and of `ngfxe-node-tiku`; `ngfxe-node-wd2`'s `src/node/dsp_batch.rs` |
 | run-ahead: the core asks the bus at each step's edge whether to cross it | `Lead3::run_ahead`, `StepCrossing::cross_step` |
 | the wait-loop skip: a DSP loop that only reads, fast-forwarded | `ngfxe-cpu-c55x`'s `src/spin.rs` |
 | a repeated `NOP`, a loop on a steady port: passed as time | `ngfxe-cpu-c55x`'s `src/nopwait.rs`, `src/pollwait.rs` |
@@ -585,7 +585,7 @@ HLE mode does not run ahead. Its DSP is a model in the device phase, not a core.
 - Each lever can be turned off, so a trial can compare:
   - most by a speed switch (`speed`, in `ngfxe-node-upp`'s `src/surface.rs`), on as built and set by the host through
     `SessionInputs::speed`;
-  - the WD2 node's four, by the same switches: off as built, on in the apps (`PhoneIo::app_speed_switches`), where a
+  - the WD2 node's, by the same switches: off as built, on in the apps (`PhoneIo::app_speed_switches`), where a
     setting given explicitly wins;
   - the repeated-`NOP` and poll waits by the trials' knob (`UppNode::nop_wait_knob`);
   - the DSP's translator by `SessionInputs::dsp_interpret`.

@@ -348,6 +348,7 @@ fn the_app_selects_its_speed_switches_on_the_phone_and_respects_overrides() {
         "mcu-wait",
         "mcu-stretch",
         "mcu-xlat",
+        "dsp-batch",
     ]
     .into_iter()
     .map(|s| (String::from(s), true))

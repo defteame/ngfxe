@@ -27,10 +27,18 @@ pub const DSP_BATCH: &str = "dsp-batch";
 
 /// The app enables these switches unless explicitly overridden. The node starts with them off.
 #[cfg(mcu_xlat)]
-pub const ALL: [&str; 6] = [QUIET_SOURCE, MCU_BATCH, DSP_SAMPLE, MCU_WAIT, MCU_STRETCH, MCU_XLAT];
+pub const ALL: [&str; 7] = [
+    QUIET_SOURCE,
+    MCU_BATCH,
+    DSP_SAMPLE,
+    MCU_WAIT,
+    MCU_STRETCH,
+    MCU_XLAT,
+    DSP_BATCH,
+];
 /// The same in a build without the translator.
 #[cfg(not(mcu_xlat))]
-pub const ALL: [&str; 5] = [QUIET_SOURCE, MCU_BATCH, DSP_SAMPLE, MCU_WAIT, MCU_STRETCH];
+pub const ALL: [&str; 6] = [QUIET_SOURCE, MCU_BATCH, DSP_SAMPLE, MCU_WAIT, MCU_STRETCH, DSP_BATCH];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Levers {
@@ -65,12 +73,7 @@ mod tests {
     #[test]
     fn independent_switches_start_off() {
         let mut v = Levers::default();
-        for (i, key) in ALL
-            .into_iter()
-            .filter(|k| *k != MCU_XLAT)
-            .chain([DSP_BATCH])
-            .enumerate()
-        {
+        for (i, key) in ALL.into_iter().filter(|k| *k != MCU_XLAT).enumerate() {
             assert_eq!(v, Levers::default());
             assert!(v.set(key, true));
             assert_eq!(
