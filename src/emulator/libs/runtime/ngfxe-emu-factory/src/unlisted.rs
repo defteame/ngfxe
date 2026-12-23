@@ -646,6 +646,7 @@ pub fn from_installer(
         })?,
     };
     let e = entries.get(i).ok_or_else(|| format!("{name}: entry {i}"))?;
+    let nai = crate::variant::nai_of_entry(name, &u.id(), e)?;
     let v = Variant::of_entry(e).ok_or_else(|| format!("{}: that variant lacks a pack in {name}", u.id()))?;
     let m = Members {
         installer: String::from(name),
@@ -657,7 +658,7 @@ pub fn from_installer(
             .ok_or_else(|| format!("{name} holds no main image of {}", u.id()))?,
         ucp: v.content.clone(),
         ppm: v.ppm.clone(),
-        nai: None,
+        nai,
     };
     u.recipe(m, v, Some(i) == reference)
 }

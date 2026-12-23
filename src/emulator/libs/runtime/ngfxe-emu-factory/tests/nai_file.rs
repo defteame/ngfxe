@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! A Series 30 package's NAI file (the default tier): known, matched to the language pack of its letters and laid from
-//! a person's loose files, and asked for by its name where it is not there; on a synthetic package of a version of the
-//! 1600 no build registers, whose data files its build keeps enciphered.
+//! A Series 30 package's NAI file (the default tier): known, matched to the language pack of its letters and laid,
+//! from a person's loose files and from an installer alike, and asked for by its name where it is not there; on a
+//! synthetic package of a version of the 1600 no build registers, whose data files its build keeps enciphered.
 
-use ngfxe_emu_factory::inputs::{Files, gather};
+use ngfxe_emu_factory::inputs::{Files, Package, gather};
 use ngfxe_emu_factory::personal::{self, FileKind, MemberKind};
 use ngfxe_emu_factory::set::{self, Choice};
 use ngfxe_fw_facade::set::Set;
@@ -256,6 +256,41 @@ fn installer(given: &[Named]) -> Vec<u8> {
     }
     all.extend(given.iter().map(|(n, b)| IsFile::new(n, 0, b.clone(), true)));
     installer_b(&build_set(&IsSetSpec::new(&[""], all))).bytes
+}
+
+/// An installer of a version no build registers lays the variant's NAI file, as the same files given loose do, its key
+/// naming the file; one that lacks the file is refused by its name.
+#[test]
+fn an_installer_s_unlisted_version_lays_its_nai_file() {
+    let given = files(&["aa", "ed"], &["aa", "ed"]);
+    let packed = installer(&given);
+    for (variant, l) in [(None, "aa"), (Some("0525120"), "ed")] {
+        let r = ngfxe_emu_factory::unlisted::from_installer("setup.exe", &packed, BUILD, None, variant).unwrap();
+        assert_eq!(r.key_fields().nai, Some(format!("rh640_nai9.98{l}")));
+        let inputs = |package| {
+            let files = Files {
+                package,
+                pm: None,
+                corpus_mcu: None,
+            };
+            gather(&r, &files).unwrap()
+        };
+        let (one, set) = (
+            inputs(Package::One(packed.clone())),
+            inputs(Package::Set(given.clone())),
+        );
+        assert!(
+            one.nai.as_ref().is_some_and(|(b, _)| *b == nai_of(VERSION, RH64, l)),
+            "{l}"
+        );
+        assert!(
+            (&one.mcu, &one.ppm, &one.nai) == (&set.mcu, &set.ppm, &set.nai),
+            "{l}: the loose files' inputs"
+        );
+    }
+    let without = installer(&files(&["aa", "ed"], &["ed"]));
+    let why = ngfxe_emu_factory::unlisted::from_installer("setup.exe", &without, BUILD, None, None).unwrap_err();
+    assert_eq!(why, "setup.exe lacks rh640_nai9.98aa, the NAI file of EURO aa");
 }
 
 /// An archive of the loose files is the set they make.

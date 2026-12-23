@@ -160,9 +160,41 @@ pub(super) fn pairs_are_per_build() -> Result<(), Failed> {
     c.finish()
 }
 
+/// A die laid without the NAI file its build lays (0.4.6's of a version no build registers) is not served: the key names
+/// the file.
+fn nai_rules(c: &mut Checks, host: &mut MemHost) -> Result<(), Failed> {
+    let opts = Options::default();
+    let with = all()
+        .iter()
+        .find(|r| r.nai.is_some())
+        .ok_or_else(|| fail("no build lays a NAI file"))?;
+    let without = BuildRecipe {
+        nai: None,
+        ..with.clone()
+    };
+    host.firmwares
+        .insert(with.installer.clone(), b"not an installer".to_vec());
+    let machine = ngfxe_emu_factory::pair_of(with).map_or(0, |(_, m)| m);
+    plant(&without, host, machine);
+    c.eq(
+        "a die laid without a NAI file: served to the recipe without one",
+        ngfxe_emu_factory::ensure(&without, host, &opts).map_err(fail)?.status,
+        Status::Cached,
+    )?;
+    c.ok(
+        "and rebuilt for the recipe that lays it",
+        ngfxe_emu_factory::ensure(with, host, &opts).is_err(),
+    )?;
+    c.eq(
+        "the die without it gone",
+        host.read(&ngfxe_emu_factory::die_path(&with.build)),
+        None,
+    )
+}
+
 /// The cache serves a die whose stamp's key matches and whose bytes (and NAND, for a die of two media) are the stamp's.
-/// `--rebuild`, a changed input, a moved die or NAND, or another machine-behaviour version rebuilds, removing the stale
-/// die first; an absent input skips.
+/// `--rebuild`, a changed input, a moved die or NAND, another machine-behaviour version, or a file the recipe lays that
+/// the die was made without rebuilds, removing the stale die first; an absent input skips.
 pub(super) fn cache_rules() -> Result<(), Failed> {
     let mut c = Checks::new("cache");
     let r = first_reference();
@@ -263,6 +295,7 @@ pub(super) fn cache_rules() -> Result<(), Failed> {
         "a changed .pm moves the key",
         ngfxe_emu_factory::ensure(r, &host, &opts).is_err(),
     )?;
+    nai_rules(&mut c, &mut host)?;
     host.firmwares.clear();
     c.ok(
         "an absent installer is a skip",
