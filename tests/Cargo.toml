@@ -96,6 +96,8 @@ ngfxe-skin.workspace = true
 ngfxe-vnet.workspace = true
 # LLE mode's burst front end: the cell's air settings, counts, far end and access bursts
 ngfxe-bts.workspace = true
+# the host-link peers the trials drive as the PC, on the phone's time (`hostlink::phone_time`)
+ngfxe-pc-tcp.workspace = true
 # PNGs drawn here
 png.workspace = true
 serde_json.workspace = true
@@ -196,8 +198,6 @@ ngfxe-app-driver = { workspace = true, features = ["native"] }
 ngfxe-app-shell = { workspace = true, features = ["native"] }
 # a phone's files as the apps read them from its flash
 ngfxe-app-files.workspace = true
-# the host-link peers the trials drive as the PC
-ngfxe-pc-tcp.workspace = true
 # content installed on tested builds: the install flow and the file system's messages
 ngfxe-app-model = { workspace = true, features = ["content"] }
 ngfxe-app-proto.workspace = true

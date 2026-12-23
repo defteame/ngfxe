@@ -11,6 +11,8 @@
 //! - `NGFXE_LINK_BUILDS`: a comma list that narrows the builds; unset, every tested build.
 //! - `NGFXE_LINK_KEEP=DIR`: keeps each run's files there, outside any git tree; unset, they are removed.
 
+pub mod phone_time;
+
 use std::fs::File;
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
@@ -20,6 +22,8 @@ use ngfxe_desc::SwVersion;
 use ngfxe_testkit::scratch::TempDir;
 
 use crate::cli_runs::{CLI_VAR, HELD};
+
+use phone_time::PhoneTime;
 
 /// The file a run's stdout and stderr go to, in its work directory.
 pub const LOG: &str = "ngfxe.txt";
@@ -205,6 +209,21 @@ impl Emulator {
                 return f(&self.text());
             }
             std::thread::sleep(poll);
+        }
+    }
+
+    /// [`Emulator::wait_for`] by the phone's own time: until `f` finds something, for up to `d` of `time`, or until the
+    /// phone's time has stood still for its limit.
+    pub fn wait_in<T>(&mut self, time: &PhoneTime, d: Duration, f: impl Fn(&str) -> Option<T>) -> Option<T> {
+        let to = time.now() + d;
+        loop {
+            if let Some(x) = f(&self.text()) {
+                return Some(x);
+            }
+            if time.now() >= to || time.in_time().is_err() || !self.running() {
+                return f(&self.text());
+            }
+            std::thread::sleep(Duration::from_millis(500));
         }
     }
 

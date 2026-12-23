@@ -23,6 +23,9 @@
 //! know, so its sms check is that refusal ([`SMS_FOLDER_LIST_REFUSED`]). The 1100 08.11 goes as the 2300 does in the
 //! first three: two requests together may stall, no long answer, no SMS folders.
 //!
+//! The peer waits by the phone's own time, not the PC's (`src/hostlink/phone_time.rs`), so a busy PC gives the phone as
+//! long to answer, and to stay silent, as a free one. Only a phone that hangs is ended by the PC's clock ([`STILL_MAX`]).
+//!
 //! Each build is an ignored trial (the `default` tier); the phone is `ngfxe run` (`src/hostlink.rs`).
 //! `NGFXE_LINK_EXE` drives another `ngfxe` binary; `NGFXE_LINK_BUILDS` narrows the builds; `NGFXE_LINK_KEEP` keeps
 //! each run's log.
@@ -34,10 +37,11 @@ use ngfxe_tests::hostlink;
 use std::path::Path;
 use std::time::{Duration, Instant};
 
+use hostlink::phone_time::{PhoneTime, PhoneWire};
 use hostlink::{Build, Emulator, Exe, repr};
 use ngfxe_desc::SwVersion;
 use ngfxe_pc_tcp::fbus::seq::{self, GammuIdentity};
-use ngfxe_pc_tcp::fbus::{Dialect, Error, Link, Memory, frame::BLOCK_MAX};
+use ngfxe_pc_tcp::fbus::{CONNECT_PATIENCE, Dialect, Error, Link, Memory, frame::BLOCK_MAX};
 use ngfxe_pc_tcp::wire::TcpWire;
 use ngfxe_testkit::trial::{self, Failed, Trial, say};
 
@@ -47,6 +51,11 @@ const SMS_TEXT: &str = "Hello from the network";
 const SMS_AT: &str = "300M";
 /// The runner's line: the phone took the network's message in.
 const AT_REST: &str = "NET  sms delivered to the phone";
+/// The machine's steps in a second of the phone's time, on every build here (checked against the link log's stamps).
+const HZ: u64 = 26_000_000;
+/// The longest the phone's time may stand still by the PC's clock. Every wait is by the phone's time
+/// (`hostlink::phone_time`): this ends a phone that hangs, and no phone that is slow.
+const STILL_MAX: Duration = Duration::from_secs(5 * 60);
 /// Seconds of guest time.
 const LATENCY_MAX: f64 = 0.5;
 /// gnokii's IMEI request and its version request (`NK6510_Identify`).
@@ -144,14 +153,20 @@ fn names(said: &str, product: &str) -> bool {
             .is_some_and(|(of, _)| of == product.replace('-', ""))
 }
 
-/// One `dialect` session on a new connection to `addr`, closed after `f`.
-fn session<T>(
-    addr: &str,
+/// The phone's port and the time its answers are waited for by.
+struct Cable<'a> {
+    addr: &'a str,
+    time: &'a PhoneTime,
+}
+
+/// One `dialect` session on a new connection to the phone, closed after `f`.
+fn session<'a, T>(
+    cable: &Cable<'a>,
     dialect: Dialect,
-    f: impl FnOnce(&mut Link<TcpWire>) -> Result<T, Error>,
+    f: impl FnOnce(&mut Link<PhoneWire<'a>>) -> Result<T, Error>,
 ) -> Result<T, Error> {
-    let mut link = Link::connect(addr, dialect)?;
-    f(&mut link)
+    let wire = PhoneWire::new(TcpWire::connect(cable.addr, CONNECT_PATIENCE)?, cable.time);
+    f(&mut Link::new(wire, dialect))
 }
 
 /// Python's `str()` of an optional string: `None`, or its `repr`.
@@ -197,6 +212,7 @@ fn ack_latencies(log: &str) -> Vec<Vec<f64>> {
 /// A link-log line with a sequence: `FBUS >> @STEP T.TTTTTTs [ack ]TT … seq SS`.
 struct LinkLine {
     to_phone: bool,
+    step: u64,
     t: f64,
     ack: bool,
     typ: String,
@@ -213,9 +229,7 @@ fn link_line(line: &str) -> Option<LinkLine> {
     };
     let rest = rest.strip_prefix(" @")?;
     let (step, rest) = rest.split_once(' ')?;
-    if step.is_empty() || !step.bytes().all(|b| b.is_ascii_digit()) {
-        return None;
-    }
+    let step = step.parse().ok()?;
     let (t, rest) = rest.split_once("s ")?;
     let t: f64 = t.parse().ok().filter(|_| t.contains('.'))?;
     let (ack, rest) = match rest.strip_prefix("ack ") {
@@ -234,6 +248,7 @@ fn link_line(line: &str) -> Option<LinkLine> {
     }
     Some(LinkLine {
         to_phone,
+        step,
         t,
         ack,
         typ: String::from(typ),
@@ -258,18 +273,26 @@ fn run_build(b: &Build, exe: &Exe, die: &Path, work: &Path) -> Result<Report, St
             format!("{SMS_AT}:{SMS_FROM}:{SMS_TEXT}"),
         ]
         .into_iter()
+        .chain(PhoneTime::ARGS.map(String::from))
         .chain(ngfxe_tests::recorded_dsp(&b.name))
         .collect::<Vec<_>>(),
     )?;
-    let Some(port) = emu.wait_for(60.0, Duration::from_millis(200), |t| hostlink::listening(t, "fbus-tcp")) else {
+    let time = PhoneTime::new(&emu.log, HZ, STILL_MAX);
+    let Some(port) = emu.wait_for(STILL_MAX.as_secs_f64(), Duration::from_millis(200), |t| {
+        hostlink::listening(t, "fbus-tcp")
+    }) else {
         res.check("listen", false, "ngfxe run printed no fbus-tcp address");
         return Ok(res);
+    };
+    let cable = Cable {
+        addr: &port,
+        time: &time,
     };
     let run = (|| -> Result<(), Error> {
         // Plug the PC in once the phone is at rest. During start-up Gammu's identify can reach a server that is not
         // up: the phone ACKs and never answers, and Gammu 1.42 asks once.
         let at_rest = emu
-            .wait_for(900.0, Duration::from_secs(1), |t| t.contains(AT_REST).then_some(()))
+            .wait_in(&time, Duration::from_secs(60), |t| t.contains(AT_REST).then_some(()))
             .is_some();
         res.notes.push(format!(
             "plugged_in: {}",
@@ -280,7 +303,7 @@ fn run_build(b: &Build, exe: &Exe, die: &Path, work: &Path) -> Result<Report, St
             }
         ));
         // identify: Gammu first (it does not reset the phone's sequence), then gnokii
-        match session(&port, Dialect::Gammu, |l| {
+        match session(&cable, Dialect::Gammu, |l| {
             seq::gammu_identify(l, Duration::from_secs(600))
         }) {
             Ok(g) => {
@@ -301,15 +324,15 @@ fn run_build(b: &Build, exe: &Exe, die: &Path, work: &Path) -> Result<Report, St
             {
                 res.notes
                     .push(format!("gammu: the phone restarted at the SIM-lock request ({e})"));
-                gammu_model_alone(&port, &mut res, product, mcu, &shown)?;
+                gammu_model_alone(&cable, &mut res, product, mcu, &shown)?;
             }
             Err(Error::NoAnswer(e)) => res.check("gammu identify", false, &e),
             Err(e) => return Err(e),
         }
         if TWO_AT_ONCE_STALL.contains(&b.name.as_str()) {
-            gnokii_one_at_a_time(&port, &mut res, product, mcu, &shown)?;
+            gnokii_one_at_a_time(&cable, &mut res, product, mcu, &shown)?;
         }
-        match session(&port, Dialect::Gnokii, |l| {
+        match session(&cable, Dialect::Gnokii, |l| {
             seq::gnokii_identify(l, Duration::from_secs(120))
         }) {
             Ok(n) if TWO_AT_ONCE_STALL.contains(&b.name.as_str()) => {
@@ -342,12 +365,12 @@ fn run_build(b: &Build, exe: &Exe, die: &Path, work: &Path) -> Result<Report, St
         // the phonebook: write, read back, asking again while the phone answers "not ready" (0x0F with a cause)
         let pb = (|| -> Result<(), Error> {
             let mut errors = Vec::new();
-            let deadline = Instant::now() + Duration::from_secs(120);
+            let deadline = time.now() + Duration::from_secs(120);
             let w = loop {
-                let w = session(&port, Dialect::Gnokii, |l| {
+                let w = session(&cable, Dialect::Gnokii, |l| {
                     seq::write_phonebook(l, Memory::Phone, 1, "Alice", "+15550001")
                 })?;
-                if w.ok || Instant::now() > deadline {
+                if w.ok || time.now() > deadline {
                     break w;
                 }
                 let cause = w
@@ -356,11 +379,11 @@ fn run_build(b: &Build, exe: &Exe, die: &Path, work: &Path) -> Result<Report, St
                     .nth(10)
                     .ok_or_else(|| Error::Malformed(format!("a refusal with no cause: {}", w.answer)))?;
                 errors.push(String::from(cause));
-                std::thread::sleep(Duration::from_secs(5));
+                time.pass(Duration::from_secs(5))?;
             };
             res.notes.push(format!("phonebook_errors_first: {errors:?}"));
             res.check("phonebook write", w.ok, &w.answer);
-            let r = session(&port, Dialect::Gnokii, |l| seq::read_phonebook(l, Memory::Phone, 1, 1))?;
+            let r = session(&cable, Dialect::Gnokii, |l| seq::read_phonebook(l, Memory::Phone, 1, 1))?;
             let r = r.into_iter().next().unwrap_or_default();
             let ok = r.name.as_deref() == Some("Alice")
                 && r.numbers.as_ref().is_some_and(|n| n.iter().any(|x| x == "+15550001"));
@@ -379,14 +402,14 @@ fn run_build(b: &Build, exe: &Exe, die: &Path, work: &Path) -> Result<Report, St
         // the network's message (it may still be on its way; the phone does not answer the folder list while it
         // takes one in)
         if NO_SMS_FOLDERS.contains(&b.name.as_str()) {
-            folder_list_dropped(&port, &mut res)?;
+            folder_list_dropped(&cable, &mut res)?;
         } else if SMS_FOLDER_LIST_REFUSED.contains(&b.name.as_str()) {
-            folder_list_refused(&port, &mut res)?;
+            folder_list_refused(&cable, &mut res)?;
         } else {
             let (mut got, mut last) = (None, String::new());
-            let deadline = Instant::now() + Duration::from_secs(300);
-            while Instant::now() < deadline {
-                match session(&port, Dialect::Gnokii, seq::read_sms) {
+            let deadline = time.now() + Duration::from_secs(300);
+            while time.now() < deadline {
+                match session(&cable, Dialect::Gnokii, seq::read_sms) {
                     Ok(s) => {
                         got = s.messages.into_iter().find(|m| m.sender.as_deref() == Some(SMS_FROM));
                         if got.is_some() {
@@ -396,7 +419,7 @@ fn run_build(b: &Build, exe: &Exe, die: &Path, work: &Path) -> Result<Report, St
                     Err(Error::NoAnswer(e)) => last = e,
                     Err(e) => return Err(e),
                 }
-                std::thread::sleep(Duration::from_secs(5));
+                time.pass(Duration::from_secs(5))?;
             }
             let detail = got
                 .as_ref()
@@ -409,7 +432,7 @@ fn run_build(b: &Build, exe: &Exe, die: &Path, work: &Path) -> Result<Report, St
         }
         // Levels 0-1
         let long = (!NO_LONG_ANSWER.contains(&b.name.as_str())).then_some(seq::SMS_FOLDER_LIST);
-        match session(&port, Dialect::Gnokii, |l| seq::conformance(l, long)) {
+        match session(&cable, Dialect::Gnokii, |l| seq::conformance(l, long)) {
             Ok(c) => {
                 res.check("request ACKed", c.ack.wall_ms.is_some(), &j(&c.ack));
                 res.check(
@@ -474,7 +497,16 @@ fn run_build(b: &Build, exe: &Exe, die: &Path, work: &Path) -> Result<Report, St
     run.map_err(|e| e.to_string())?;
     // Judged on the last session, the Level 0-1 probes with the phone at rest. Sessions of a booting phone are noted,
     // not judged: 04.08 can leave a request made 4 s into its boot, before its idle screen, unanswered.
-    let sessions = ack_latencies(&emu.text());
+    let log = emu.text();
+    if let Some(m) = log.lines().find_map(link_line)
+        && (m.step as f64 / HZ as f64 - m.t).abs() > 0.001
+    {
+        return Err(format!(
+            "the phone's time isn't {HZ} steps a second: {:.6} s at step {}",
+            m.t, m.step
+        ));
+    }
+    let sessions = ack_latencies(&log);
     let every: Vec<f64> = sessions.iter().flatten().copied().collect();
     let last = sessions.last().cloned().unwrap_or_default();
     let worst = |v: &[f64]| {
@@ -521,14 +553,20 @@ fn lock_read_restarts(log: &str) -> usize {
 
 /// Gammu's model request alone (`0xD1 03`), until the phone is up again (120 s at most): the product and firmware
 /// checks of Gammu's identify.
-fn gammu_model_alone(port: &str, res: &mut Report, product: &str, mcu: SwVersion, shown: &str) -> Result<(), Error> {
-    let deadline = Instant::now() + Duration::from_secs(120);
+fn gammu_model_alone(
+    cable: &Cable<'_>,
+    res: &mut Report,
+    product: &str,
+    mcu: SwVersion,
+    shown: &str,
+) -> Result<(), Error> {
+    let deadline = cable.time.now() + Duration::from_secs(120);
     let m = loop {
-        match session(port, Dialect::Gammu, |l| {
+        match session(cable, Dialect::Gammu, |l| {
             l.request(0xD1, &[0x00, 0x01, 0x00, 0x03, 0x00], Some(0xD2), None)
         }) {
             Ok(m) => break m,
-            Err(Error::NoAnswer(_)) if Instant::now() < deadline => std::thread::sleep(Duration::from_secs(3)),
+            Err(Error::NoAnswer(_)) if cable.time.now() < deadline => cable.time.pass(Duration::from_secs(3))?,
             Err(Error::NoAnswer(e)) => {
                 res.check("gammu identify", false, &format!("the model request alone: {e}"));
                 return Ok(());
@@ -555,12 +593,18 @@ fn gammu_model_alone(port: &str, res: &mut Report, product: &str, mcu: SwVersion
 
 /// gnokii's identify with its two requests one at a time: the version until the phone is up (gnokii's GetModel, 120 s
 /// at most), then the IMEI, then the version again, each answered.
-fn gnokii_one_at_a_time(port: &str, res: &mut Report, product: &str, mcu: SwVersion, shown: &str) -> Result<(), Error> {
-    let deadline = Instant::now() + Duration::from_secs(120);
+fn gnokii_one_at_a_time(
+    cable: &Cable<'_>,
+    res: &mut Report,
+    product: &str,
+    mcu: SwVersion,
+    shown: &str,
+) -> Result<(), Error> {
+    let deadline = cable.time.now() + Duration::from_secs(120);
     let up = loop {
-        match session(port, Dialect::Gnokii, |l| seq::exchange(l, 0x1B, GNOKII_VERSION)) {
+        match session(cable, Dialect::Gnokii, |l| seq::exchange(l, 0x1B, GNOKII_VERSION)) {
             Ok(_) => break true,
-            Err(Error::NoAnswer(_)) if Instant::now() < deadline => std::thread::sleep(Duration::from_secs(3)),
+            Err(Error::NoAnswer(_)) if cable.time.now() < deadline => cable.time.pass(Duration::from_secs(3))?,
             Err(Error::NoAnswer(_)) => break false,
             Err(e) => return Err(e),
         }
@@ -573,7 +617,7 @@ fn gnokii_one_at_a_time(port: &str, res: &mut Report, product: &str, mcu: SwVers
         );
         return Ok(());
     }
-    let both = session(port, Dialect::Gnokii, |l| {
+    let both = session(cable, Dialect::Gnokii, |l| {
         Ok((
             seq::exchange(l, 0x1B, GNOKII_IMEI)?,
             seq::exchange(l, 0x1B, GNOKII_VERSION)?,
@@ -610,8 +654,8 @@ fn gnokii_one_at_a_time(port: &str, res: &mut Report, product: &str, mcu: SwVers
 
 /// `gnokii --getsms` on a build that refuses the SMS folder list: its first request, ACKed, then answered by
 /// `COMMON_MESSAGE 0xF0/0x01` with the list's id echoed.
-fn folder_list_refused(port: &str, res: &mut Report) -> Result<(), Error> {
-    let (answer, acked) = session(port, Dialect::Gnokii, |l| {
+fn folder_list_refused(cable: &Cable<'_>, res: &mut Report) -> Result<(), Error> {
+    let (answer, acked) = session(cable, Dialect::Gnokii, |l| {
         let a = l.request(0x14, GNOKII_FOLDERS, None, Some(&[0x13, 0xF0]));
         Ok((a, l.acks.iter().any(|k| k.typ == 0x14)))
     })?;
@@ -629,8 +673,8 @@ fn folder_list_refused(port: &str, res: &mut Report) -> Result<(), Error> {
 }
 
 /// `gnokii --getsms` on a build with no SMS folders: its first request, the folder list, ACKed and never answered.
-fn folder_list_dropped(port: &str, res: &mut Report) -> Result<(), Error> {
-    let (answer, acked) = session(port, Dialect::Gnokii, |l| {
+fn folder_list_dropped(cable: &Cable<'_>, res: &mut Report) -> Result<(), Error> {
+    let (answer, acked) = session(cable, Dialect::Gnokii, |l| {
         let a = l.request(0x14, GNOKII_FOLDERS, None, Some(&[0x13]));
         Ok((a, l.acks.iter().any(|k| k.typ == 0x14)))
     })?;
