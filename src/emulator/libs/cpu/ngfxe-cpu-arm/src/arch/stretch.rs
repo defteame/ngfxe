@@ -13,6 +13,7 @@ use ngfxe_emu_core::Time;
 
 use crate::arch::Arm;
 use crate::bus::ArmBus;
+use crate::cp::{Coprocessor, CpReg};
 use crate::regs::{FIQ_LINE, IRQ_LINE, PC, psr};
 use crate::variant::CoreVariant;
 
@@ -74,6 +75,14 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
     #[must_use]
     pub fn has_breakpoints(&self) -> bool {
         !self.run.bps.is_empty()
+    }
+
+    /// Whether the next instruction is one the regime lag keeps
+    /// ([`CoreVariant::REGIME_LAG`](crate::CoreVariant::REGIME_LAG)).
+    #[must_use]
+    #[inline]
+    pub fn lagging(&self) -> bool {
+        self.prefetched.count != 0
     }
 
     /// Whether the core takes an interrupt after the next instruction if that instruction masks nothing: a line is up
@@ -145,6 +154,18 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
         c.insns = c.insns.wrapping_add(l.n);
         c.units = c.units.wrapping_add(l.units);
         c.fold = c.fold.wrapping_add(l.fold);
+    }
+
+    /// [`Arm::land`]'s rest where the run moved the interrupt masks (`psr`, the CPSR's bits 7-0 with the mode as it is)
+    /// or ran `caches` cache operations, which leave what the last one does.
+    pub fn land_status(&mut self, psr: u32, caches: u32) {
+        const MASKS: u32 = psr::I | psr::F;
+        self.regs.cpsr = (self.regs.cpsr & !MASKS) | (psr & MASKS);
+        if caches != 0 {
+            self.cp_writes = self.cp_writes.wrapping_add(u64::from(caches));
+            // MCR p15, 0, r0, c7, c10, 2
+            let _ = self.cp15.write(&mut self.mmu, CpReg::of(0xEE07_0F5A), 0, true);
+        }
     }
 
     /// When the instruction being run makes its accesses: the end of its first eighth, which a run's limit bounds.

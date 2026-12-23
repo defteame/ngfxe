@@ -3,9 +3,13 @@
 //! The architecture core over a stretch (`ngfxe_cpu_arm::arch::stretch`): where it ends, the time the bus is told before
 //! a full access, and the landing of a run made elsewhere.
 
+use ngfxe_cpu_arm::arch::SECTION;
 use ngfxe_cpu_arm::arch::stretch::{Landing, Stretch};
-use ngfxe_cpu_arm::{Ack, Arm, ArmBus, Data, FetchRegion, IRQ_LINE, Ti925tLe, WaitStates, mode};
+use ngfxe_cpu_arm::{
+    Ack, Arm, ArmBus, CoreVariant, Data, FetchRegion, IRQ_LINE, Ti915tLe, Ti925tLe, WaitStates, mode, psr,
+};
 use ngfxe_emu_core::{ClockDomain, Origin, Processor, RunExit, RunOn, StepCrossing, Time};
+use ngfxe_emu_state::save;
 
 const RAM: u32 = 0x1_0000;
 /// Past the RAM: a device's word, read by the full path, after which the bus wants the node.
@@ -88,7 +92,11 @@ impl ArmBus for Bus {
 
 /// The 6230's clock: 360/19 master ticks a cycle, no whole number; the core counts eighths of it (45/19).
 fn core() -> Arm<Ti925tLe, Bus> {
-    let mut c = Arm::<Ti925tLe, Bus>::new();
+    core_of()
+}
+
+fn core_of<V: CoreVariant>() -> Arm<V, Bus> {
+    let mut c = Arm::<V, Bus>::new();
     c.reset(0);
     c.set_cpsr(mode::SYSTEM);
     c.set_clock(ClockDomain::new(360, 19).unwrap());
@@ -160,7 +168,7 @@ fn a_waiting_core_runs_nothing_and_an_unmasked_line_is_the_interpreters() {
     assert!(!c.takes_interrupt());
     Processor::set_irq_inputs(&mut c, IRQ_LINE);
     assert!(c.takes_interrupt());
-    c.set_cpsr(mode::SYSTEM | ngfxe_cpu_arm::psr::I);
+    c.set_cpsr(mode::SYSTEM | psr::I);
     assert!(!c.takes_interrupt(), "masked");
 }
 
@@ -188,6 +196,63 @@ fn a_landing_is_the_instructions_it_stands_for() {
     });
     assert_eq!((a.regs(), a.count(), a.counts()), (b.regs(), b.count(), b.counts()));
     assert_eq!(a.census(), b.census());
+}
+
+/// What a landed run did to the masks and with the coprocessor's cache operations, landed after it: every byte of the
+/// core's state as the instructions leave it.
+#[test]
+fn a_landing_s_status_is_the_instructions_it_stands_for() {
+    // MSR CPSR_c, #0x5F; MCR p15, 0, r0, c7, c10, 4; MCR p15, 0, r0, c7, c5, 0; ADD r0, r0, #1
+    let code = [0xE321_F05F, 0xEE07_0F9A, 0xEE07_0F15, ADD];
+    let (mut a, mut b) = (core_of::<Ti915tLe>(), core_of::<Ti915tLe>());
+    let mut bus = Bus::new(&code);
+    // the dirty index written, as a cache operation reads back clean: MCR p15, 0, r3, c15, c2, 0
+    for c in [&mut a, &mut b] {
+        c.set_gpr(3, 5);
+        let mut bus = Bus::new(&[0xEE0F_3F12, 0xEAFF_FFFD]);
+        assert_eq!(c.run_stretch(&mut bus, 9, false), Stretch::Count);
+        assert_eq!(c.pc(), 0);
+        c.set_cpsr(mode::SYSTEM | psr::I | psr::F | psr::Z);
+    }
+    let from = a.count();
+    let writes = a.events().cp_writes;
+    for _ in 0..4 {
+        let next = a.count() + 1;
+        assert_eq!(a.run_stretch(&mut bus, next, false), Stretch::Count);
+    }
+    assert_eq!((a.pc(), a.events().cp_writes - writes), (16, 2));
+    b.land(&Landing {
+        r: core::array::from_fn(|i| [1, 0, 0, 5][..].get(i).copied().unwrap_or(0)),
+        pc: 16,
+        thumb: false,
+        nzcv: psr::Z,
+        n: 4,
+        units: a.count() - from,
+        fold: 0,
+    });
+    let [want, before] = [&mut a, &mut b].map(|c| save(SECTION.name, c).unwrap());
+    assert_ne!(want, before, "the masks and the dirty index are not the landing's");
+    b.land_status(mode::SYSTEM | psr::F, 2);
+    assert_eq!(save(SECTION.name, &mut b).unwrap(), want);
+    assert_eq!(b.events().cp_writes, a.events().cp_writes);
+    // nothing moved: nothing landed
+    b.land_status(mode::SYSTEM | psr::F, 0);
+    assert_eq!(save(SECTION.name, &mut b).unwrap(), want);
+}
+
+/// The regime lag's kept instructions: two after a control write that turns the MMU on, none otherwise.
+#[test]
+fn a_core_lags_after_its_regime_moved() {
+    // MCR p15, 0, r0, c1, c0, 0 (the MMU on, its tables all fault entries)
+    let mut c = core_of::<Ti915tLe>();
+    c.set_gpr(0, 1);
+    let mut bus = Bus::new(&[0xEE01_0F10, ADD, ADD, ADD]);
+    assert!(!c.lagging());
+    assert_eq!(c.run_stretch(&mut bus, 1, false), Stretch::Count);
+    assert!(c.lagging());
+    assert_eq!(c.run_stretch(&mut bus, c.count() + 16, false), Stretch::Count);
+    assert!(!c.lagging());
+    assert_eq!((c.gpr(0), c.counts().pabt), (3, 0));
 }
 
 /// The stretch that ends at a back edge: after a branch back within reach, not after one forward or one further back.
