@@ -59,6 +59,12 @@ function licenceOf(c: PictureCredit): PictureLine["licence"] {
   return { name: href !== null && plain(c.credit).includes(plain(licence)) ? "licence" : licence, href };
 }
 
+/** A credit's words with a licence or a source after them: the dot between (`DOT`) ends them, so a sentence's own full
+ *  stop goes. */
+function beforeDot(words: string): string {
+  return words.endsWith(".") && !words.endsWith("..") ? words.slice(0, -1) : words;
+}
+
 /** A package's pictures of one credit, licence and terms as one line, their sources merged in order; a press picture's
  *  line says its credit alone (its terms are said over its group, `pictureGroups`). */
 export function pictureLines(credits: readonly PictureCredit[]): PictureLine[] {
@@ -70,11 +76,14 @@ export function pictureLines(credits: readonly PictureCredit[]): PictureLine[] {
     if (same) same.hrefs.push(...hrefs.filter((h) => !same.hrefs.includes(h)));
     else groups.push({ key, first: c, hrefs: [...new Set(hrefs)] });
   }
-  return groups.map(({ first, hrefs }) => ({
-    words: first.credit,
-    licence: licenceOf(first),
-    sources: hrefs.map((href, i) => ({ href, name: hrefs.length === 1 ? "source" : String(i + 1) })),
-  }));
+  return groups.map(({ first, hrefs }) => {
+    const licence = licenceOf(first);
+    return {
+      words: licence === null && hrefs.length === 0 ? first.credit : beforeDot(first.credit),
+      licence,
+      sources: hrefs.map((href, i) => ({ href, name: hrefs.length === 1 ? "source" : String(i + 1) })),
+    };
+  });
 }
 
 /** The packages' pictures in groups: those under a licence first, then the press pictures by their terms (the

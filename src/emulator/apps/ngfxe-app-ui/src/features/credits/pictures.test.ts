@@ -46,6 +46,17 @@ describe("the skins' pictures as Credits and notices says them", () => {
     ]);
   });
 
+  it("end a credit of whole sentences with the dot alone where a licence or a source follows", () => {
+    const words = (c: Partial<PictureCredit>) =>
+      pictureLines([{ credit: "Nokia press image, 2004. Changed: screen opened.", sources: [], ...c }])[0]?.words;
+    const said = "Nokia press image, 2004. Changed: screen opened";
+    expect(words({ terms: TERMS, sources: [{ url: "https://example.com/a" }] })).toBe(said);
+    expect(words({ licence: "CC-BY-4.0" })).toBe(said);
+    // nothing after it: the sentence keeps its full stop; an ellipsis is no full stop
+    expect(words({})).toBe(`${said}.`);
+    expect(words({ credit: "Jane Doe and others...", licence: "CC-BY-4.0" })).toBe("Jane Doe and others...");
+  });
+
   it("name a licence once: where the credit's own words do, its link says just licence", () => {
     const named = (credit: string, licence: string) => pictureLines([{ credit, licence, sources: [] }])[0]?.licence;
     expect(named("Jane Doe / A Museum, CC BY 4.0; straightened", "CC-BY-4.0")).toEqual({ name: "licence", href: BY });
