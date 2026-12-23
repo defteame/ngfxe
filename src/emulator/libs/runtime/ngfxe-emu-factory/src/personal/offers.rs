@@ -4,7 +4,7 @@
 //! picker shows.
 
 use ngfxe_catalogue::CATALOGUE;
-use ngfxe_desc::{PmSource, Product};
+use ngfxe_desc::{PackageRule, PmSource, Product};
 use ngfxe_fw_core::ctx::DefaultCtx;
 
 use super::identify::{base, installer_builds, is_product_file};
@@ -117,12 +117,18 @@ enum Content<'a> {
 }
 
 /// The kind of an entry whose content is `content`, its language pack's letter `letter`, its rows' groups `groups`
-/// ([`OfferKind`]): an operator's where the content's id (`crate::set::content_id`) is not the letter.
-fn kind_of(content: Content<'_>, letter: Option<&str>, groups: &[Option<String>]) -> OfferKind {
+/// ([`OfferKind`]): an operator's where the content goes with no letter, or another, by its name and the package rule
+/// `rule` (`crate::set::content_pack`).
+fn kind_of(
+    rule: Option<&PackageRule>,
+    content: Content<'_>,
+    letter: Option<&str>,
+    groups: &[Option<String>],
+) -> OfferKind {
     let retail = match content {
         Content::None => true,
         Content::File(name) => name
-            .and_then(crate::set::content_id)
+            .and_then(|n| crate::set::content_pack(rule, n))
             .zip(letter)
             .is_some_and(|(c, l)| c.eq_ignore_ascii_case(l)),
     };
@@ -190,6 +196,7 @@ pub fn offers(build: &str, files: &[(String, Vec<u8>)]) -> Result<Vec<Offer>, St
                         .filter(|_| e.nai.is_none())
                         .and_then(|l| crate::set::nai_file(build, l)),
                     kind: kind_of(
+                        crate::set::rule_of_build(build),
                         match &e.content {
                             None if e.complete => Content::None,
                             c => Content::File(c.as_deref()),
@@ -237,7 +244,12 @@ pub fn offers(build: &str, files: &[(String, Vec<u8>)]) -> Result<Vec<Offer>, St
             } else {
                 Content::None
             };
-            let kind = kind_of(content, Some(&v.id), std::slice::from_ref(&v.group));
+            let kind = kind_of(
+                crate::set::rule_of(f),
+                content,
+                Some(&v.id),
+                std::slice::from_ref(&v.group),
+            );
             Offer {
                 kind,
                 die: if v.reference {
@@ -276,6 +288,7 @@ mod tests {
         let file = |name| Content::File(Some(name));
         assert_eq!(
             kind_of(
+                None,
                 file("rh2040_06.34.ucp_e"),
                 Some("E"),
                 &g(&["Euro E", "SWAP Euro E", "CTV Estonia"])
@@ -284,12 +297,13 @@ mod tests {
             "a retail content, an operator's row folded in"
         );
         assert_eq!(
-            kind_of(file("rh2040_06.34.ucp_VOD_C"), Some("C"), &g(&["Vodafone UK"])),
+            kind_of(None, file("rh2040_06.34.ucp_VOD_C"), Some("C"), &g(&["Vodafone UK"])),
             OfferKind::Operator,
             "an operator's own content"
         );
         assert_eq!(
             kind_of(
+                None,
                 file("rh2040_06.34.ucp_a"),
                 Some("A"),
                 &g(&["Country Variant Finland", "Country Variant Sweden"])
@@ -299,6 +313,7 @@ mod tests {
         );
         assert_eq!(
             kind_of(
+                None,
                 file("rh2040_06.34.ucp_a"),
                 Some("A"),
                 &g(&["Euro A", "Country Variant Finland"])
@@ -307,19 +322,33 @@ mod tests {
             "a country edition's row beside a retail one's"
         );
         assert_eq!(
-            kind_of(file("rh2040_06.34.ucp_i"), Some("I"), &[]),
+            kind_of(None, file("rh2040_06.34.ucp_i"), Some("I"), &[]),
             OfferKind::Standard,
             "a pack by its letter"
         );
         assert_eq!(
-            kind_of(Content::File(None), Some("I"), &[]),
+            kind_of(None, Content::File(None), Some("I"), &[]),
             OfferKind::Operator,
             "no content: not retail"
         );
         assert_eq!(
-            kind_of(Content::None, Some("C"), &g(&["Euro-C Dark", "An Operator"])),
+            kind_of(None, Content::None, Some("C"), &g(&["Euro-C Dark", "An Operator"])),
             OfferKind::Standard,
             "a package that flashes no content: its language packs"
         );
+        // a package rule whose contents' ids hold more than their language pack's letter: `x`, the letter, `1`
+        let rule = CATALOGUE
+            .products()
+            .flat_map(|p| p.pairings)
+            .filter_map(|f| f.package)
+            .find(|r| r.content_letters("xb1") == Some("b"));
+        assert!(rule.is_some(), "a package names its contents so");
+        for (name, kind) in [
+            ("main_01.00.ucp_xb1", OfferKind::Standard),
+            ("main_01.00.ucp_xd1", OfferKind::Operator),
+            ("main_01.00.ucp_b", OfferKind::Operator),
+        ] {
+            assert_eq!(kind_of(rule, file(name), Some("b"), &[]), kind, "{name}");
+        }
     }
 }

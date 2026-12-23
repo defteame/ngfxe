@@ -81,8 +81,9 @@ pub struct SetMember {
     /// and version they state, a content's by the version its name carries (or by the single main image beside it), as
     /// a language pack's that states nothing without its main image; a NAI file's as a language pack's.
     pub builds: Vec<String>,
-    /// A pack's id: a language pack's letter (`E`), the id a content's name gives it (`e`), the letters of the language
-    /// pack a NAI file goes with (`ED`).
+    /// A language pack's letter (`E`); of a content or a NAI file, the letters of the language pack it goes with (`e`,
+    /// `ED`). `None` for a content whose name has no id, and for an operator's, whose [`SetMember::reference`] is
+    /// `false`.
     pub pack: Option<String>,
     /// The pack is its build's reference variant's (the one ngfxe's tests run); `None` where that is unknown (a
     /// content whose name gives no id) or the member is not a pack.
@@ -514,6 +515,7 @@ fn set_member(found: &[crate::set::Found], i: usize, m: &ngfxe_fw_facade::set::M
             } else {
                 MemberKind::ContentImage
             };
+            // its id; what it goes with, below
             (kind, builds, crate::set::content_id(&m.name).map(str::to_owned))
         }
         What::ProductType(t) => {
@@ -545,6 +547,12 @@ fn set_member(found: &[crate::set::Found], i: usize, m: &ngfxe_fw_facade::set::M
     let reference = match (&pack, builds.first()) {
         (Some(id), Some(b)) => reference_pack(b, kind).map(|r| r.eq_ignore_ascii_case(id)),
         _ => None,
+    };
+    let pack = if matches!(kind, MemberKind::ContentPack | MemberKind::ContentImage) {
+        let rule = builds.first().and_then(|b| crate::set::rule_of_build(b));
+        crate::set::content_pack(rule, &m.name).map(str::to_owned)
+    } else {
+        pack
     };
     Some(SetMember {
         kind,
@@ -656,7 +664,10 @@ fn loose_words(set: &ngfxe_fw_facade::set::Set, members: &[SetMember]) -> String
                 match firmware {
                     Some(f) => format!(
                         "{what} of {f}{}",
-                        m.pack.as_deref().map_or_else(String::new, |p| format!(" (pack {p})"))
+                        crate::set::content_id(&m.name).map_or_else(String::new, |id| {
+                            let whose = if m.pack.is_none() { ", an operator's" } else { "" };
+                            format!(" (pack {id}{whose})")
+                        })
                     ),
                     None => format!("{what}: its name does not say which phone software it is for"),
                 }

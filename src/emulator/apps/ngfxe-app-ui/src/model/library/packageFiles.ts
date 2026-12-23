@@ -107,6 +107,8 @@ interface LooseSet {
   spare: { pack: string; name: string }[];
   /** The build lays a NAI file beside its language pack. */
   naiLaid: boolean;
+  /** The operators' contents among them, by name: a name that does not say which language pack it goes with. */
+  operators: string[];
   files: FirmwareFile[];
 }
 
@@ -146,6 +148,7 @@ export function looseSetOf(b: BuildSupport, offered: readonly FirmwareFile[]): L
       .flatMap((m) => (m.pack !== undefined ? [{ pack: m.pack.toUpperCase(), name: m.name }] : []))
       .filter((m) => !packs.some((l) => same(m.pack, l))),
     naiLaid: b.nai !== undefined,
+    operators: contents.filter(([, m]) => m.reference === false && m.pack === undefined).map(([, m]) => m.name),
     content:
       alone ||
       contents.some(([, m]) => m.reference === true) ||
@@ -185,6 +188,16 @@ function naiNotes(s: LooseSet): string {
   return s.spare.map((n) => ` ${n.name} belongs to variant ${n.pack}, and ${here}.`).join("");
 }
 
+/** What an operator's content here says while the files are incomplete: why it completes no variant. */
+function operatorNote(s: LooseSet): string {
+  if (s.operators.length === 0) return "";
+  const its =
+    s.operators.length === 1
+      ? "is an operator's: its name does not say which language pack it goes"
+      : "are operators': their names do not say which language packs they go";
+  return ` ${listed(s.operators)} ${its} with.`;
+}
+
 /** The installer's row words for loose files, and the build's next step while they are incomplete. */
 export function looseWords(s: LooseSet): { words: string; next: string | null } {
   if (looseComplete(s) && referenceWhole(s)) return { words: `All files here.${naiNotes(s)}`, next: null };
@@ -207,7 +220,7 @@ export function looseWords(s: LooseSet): { words: string; next: string | null } 
   const lacking = s.others.filter((l) => !s.whole.includes(l));
   const which =
     s.whole.length === 0 && lacking.length > 0 ? ` of the tested variant, or that variant's content pack` : "";
-  return { words: `Still needed: ${list}, or the installer.`, next: `Add ${list}${which} to build` };
+  return { words: `Still needed: ${list}, or the installer.${operatorNote(s)}`, next: `Add ${list}${which} to build` };
 }
 
 /** What a file picker shows for each kind (loose files go by no one name: every file). */

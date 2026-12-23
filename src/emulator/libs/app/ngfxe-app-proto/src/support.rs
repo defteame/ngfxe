@@ -84,8 +84,9 @@ pub struct FlashMember {
     /// The builds it serves: a main image's by its own digest, a language pack's and a product-type file's by the
     /// product and version they state, a content's by the version its name carries.
     pub builds: Vec<String>,
-    /// A pack's id: a language pack's letter (`E`), the id a content's name gives it (`e`), the letters of the language
-    /// pack a NAI file goes with (`ED`).
+    /// A language pack's letter (`E`); of a content or a NAI file, the letters of the language pack it goes with (`e`,
+    /// `ED`). Omitted for a content whose name has no id, and for an operator's (`reference` is `false`): only its
+    /// package's product codes say its language pack.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts", ts(optional))]
     pub pack: Option<String>,

@@ -2907,8 +2907,9 @@ name: string,
  */
 builds: Array<string>,
 /**
- * A pack's id: a language pack's letter (`E`), the id a content's name gives it (`e`), the letters of the language
- * pack a NAI file goes with (`ED`).
+ * A language pack's letter (`E`); of a content or a NAI file, the letters of the language pack it goes with (`e`,
+ * `ED`). Omitted for a content whose name has no id, and for an operator's (`reference` is `false`): only its
+ * package's product codes say its language pack.
  */
 pack?: string,
 /**

@@ -391,6 +391,7 @@ static PACKAGE: PackageRule = PackageRule {
          [C:run, D, R]",
     ),
     procedure: ProcedureId("dct4"),
+    content_id: None,
     ev: Ev::c(
         "survey:dossiers (Data Package installers, a product code's .ini per sales package; the SW-type test, the \
          6610i's rule)",

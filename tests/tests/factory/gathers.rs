@@ -6,15 +6,11 @@
 
 use super::*;
 
-use ngfxe_desc::PmSource;
+use ngfxe_desc::{PackageRule, PmSource};
 use ngfxe_emu_factory::inputs::Package;
 use ngfxe_emu_factory::set::{self, Choice};
 use ngfxe_emu_factory::variant::Variant;
 use ngfxe_fw_facade::package::PackageVariant;
-
-/// The builds whose loose files make the reference variant alone: the 3100's packages name a retail content `x`, the
-/// letter and `1` (`xb1`), which a set pairs with no other language pack than the reference variant's.
-const REFERENCE_ALONE: &[&str] = &["rh19-v0631", "rh19-v0310"];
 
 /// What a die is laid from, of the inputs of `r` over `package`: the images and where each lies. The product file and
 /// the settings files are the person's own in both forms, so they are left out of both.
@@ -49,15 +45,17 @@ fn from_set(r: &BuildRecipe, files: Vec<(String, Vec<u8>)>, choice: Choice) -> R
 }
 
 /// Another variant than `r`'s reference one, of a package with no table of its product codes: the first language pack
-/// beside it whose name, and its content's, differ in the letter alone.
-fn by_letter(r: &BuildRecipe, installer: &[u8]) -> Option<(String, BuildRecipe)> {
+/// beside it whose name, and its content's by the package rule `rule`, differ in the letter alone.
+fn by_letter(r: &BuildRecipe, rule: &PackageRule, installer: &[u8]) -> Option<(String, BuildRecipe)> {
+    // the content's name around the letters of its language pack: `rh19__06.31.ucp_x`, `1`
     let content = set::content_id(&r.ucp).unwrap_or_default();
+    let (before, after) = content.rsplit_once(rule.content_letters(content).unwrap_or(content))?;
+    let stem = r.ucp.strip_suffix(content)?;
     let own = r.ppm.chars().next_back()?;
     ('a'..='z').filter(|l| *l != own).find_map(|l| {
-        let named = |name: &str, id: &str| name.strip_suffix(id).map(|stem| format!("{stem}{l}"));
         let other = BuildRecipe {
-            ppm: named(&r.ppm, &own.to_string())?,
-            ucp: named(&r.ucp, content)?,
+            ppm: format!("{}{l}", r.ppm.strip_suffix(own)?),
+            ucp: format!("{stem}{before}{l}{after}"),
             ..r.clone()
         };
         ngfxe_tests::loose::members(installer, r.dpc.as_deref(), &[&other.ppm, &other.ucp])
@@ -67,13 +65,16 @@ fn by_letter(r: &BuildRecipe, installer: &[u8]) -> Option<(String, BuildRecipe)>
 }
 
 /// Another variant of `r`'s build than its reference one, by its pack's letter: the first of the package's table that
-/// loose files make too (a retail entry, its content the one its language pack's letter names), or of its files
+/// loose files make too (a retail entry, its content the one that goes with its language pack), or of its files
 /// ([`by_letter`]).
 fn another(r: &BuildRecipe, installer: &[u8]) -> Result<Option<(String, BuildRecipe)>, Failed> {
     let name = r.installer.rsplit('/').next().unwrap_or(&r.installer);
     let (p, build) = ngfxe_catalogue::CATALOGUE
         .build(&r.build)
         .ok_or_else(|| fail(format!("{}: not registered", r.build)))?;
+    let (_, rule) = p
+        .package_of(build)
+        .ok_or_else(|| fail(format!("{}: no package rule", r.build)))?;
     let table = personal::variants(name, installer)
         .into_iter()
         .find(|o| o.build == r.build);
@@ -81,7 +82,10 @@ fn another(r: &BuildRecipe, installer: &[u8]) -> Result<Option<(String, BuildRec
     let retail = |e: &PackageVariant| {
         let content = e.content.as_deref();
         content.is_none()
-            || content.and_then(set::content_id).map(str::to_ascii_lowercase)
+            || content
+                .and_then(set::content_id)
+                .and_then(|id| rule.content_letters(id))
+                .map(str::to_ascii_lowercase)
                 == e.letter.as_deref().map(str::to_ascii_lowercase)
     };
     let listed = table.iter().find_map(|o| {
@@ -94,7 +98,7 @@ fn another(r: &BuildRecipe, installer: &[u8]) -> Result<Option<(String, BuildRec
         let of = ngfxe_emu_factory::for_variant(p, build, &v, PmSource::ProductFile, lib)?;
         Some((v.letter?, of))
     });
-    Ok(listed.or_else(|| by_letter(r, installer)))
+    Ok(listed.or_else(|| by_letter(r, rule, installer)))
 }
 
 /// The flash files `from_installer` lays, given loose, are the inputs its installer gives.
@@ -116,8 +120,7 @@ fn same_inputs(
     )
 }
 
-/// The reference variant's flash files given loose, and another variant's ([`REFERENCE_ALONE`] aside): the inputs their
-/// installer gives.
+/// The reference variant's flash files given loose, and another variant's: the inputs their installer gives.
 pub(super) fn loose_files_gather(r: &BuildRecipe, c: &mut Checks) -> Result<(), Failed> {
     let b = r.build.as_str();
     let installer = roots_host(PathBuf::from("unused"))?
@@ -125,15 +128,8 @@ pub(super) fn loose_files_gather(r: &BuildRecipe, c: &mut Checks) -> Result<(), 
         .map_err(|e| fail(format!("{e:?}")))?;
     let reference = format!("{b}, the reference variant");
     same_inputs(&reference, r, r, Choice::Reference, &installer, c)?;
-    let other = another(r, &installer)?;
-    c.eq(
-        &format!("{b}: its loose files make the reference variant alone"),
-        other.is_none(),
-        REFERENCE_ALONE.contains(&b),
-    )?;
-    let Some((letter, other)) = other else {
-        return Ok(());
-    };
+    let (letter, other) =
+        another(r, &installer)?.ok_or_else(|| fail(format!("{b}: no other variant in its package")))?;
     let slug = ngfxe_catalogue::ids::variant_slug(None, Some(&letter)).unwrap_or_default();
     same_inputs(
         &format!("{b}, pack {letter}"),

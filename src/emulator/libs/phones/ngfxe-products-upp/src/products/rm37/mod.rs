@@ -238,6 +238,7 @@ static PACKAGE: PackageRule = PackageRule {
          goldens: nothing is made [C:run]",
     ),
     procedure: ProcedureId("dct4"),
+    content_id: None,
     ev: Ev::c(
         "survey:boards (the packages, the SW type 7250i, ngfxe-fw pm import --sw-type auto; the factory's \
          recipe fields)",

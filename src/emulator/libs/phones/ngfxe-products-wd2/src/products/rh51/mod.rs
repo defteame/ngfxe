@@ -683,6 +683,7 @@ static PACKAGE: PackageRule = PackageRule {
         ),
     ),
     procedure: ProcedureId("dct4-wd2"),
+    content_id: None,
     ev: Ev::c(concat!(
         "ngfxe:ngfxe-fw extract of the EA 1.0 installer (RH_51.ini's [Flashing]: ImageFile empty, PPMFile=?; a ",
         "<code>.ini per product code naming its core and its PpmId) [C:run]; census:dct4 (the containers: Phoenix A2, ",

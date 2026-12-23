@@ -286,6 +286,7 @@ static PACKAGE: PackageRule = PackageRule {
          builds do; made from the emulated board's model, shared::tuning)",
     ),
     procedure: ProcedureId("dct4-image"),
+    content_id: None,
     ev: Ev::c(
         "survey:boards (the package rule: Data Package installers, a product code's .ini naming its packs; 05.22's \
          content image laid at its own address, 0x01A60000)",

@@ -401,6 +401,7 @@ static PACKAGE: PackageRule = PackageRule {
          store [C:run])",
     ),
     procedure: ProcedureId("dct4-s30"),
+    content_id: None,
     ev: Ev::c(
         "survey:boards (8.11's package: RH_18.INI: ImageFile rh18_08.110, PPMFile rh18_08.11?, FactorySetLevel 0; \
          231 product codes, 30 language packs, no content file) [C:run]",

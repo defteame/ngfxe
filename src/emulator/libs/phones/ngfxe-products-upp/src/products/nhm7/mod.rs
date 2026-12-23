@@ -337,6 +337,7 @@ static PACKAGE: PackageRule = PackageRule {
          records made from the Hagar model, and the phone registers in both cases [C:run]",
     ),
     procedure: ProcedureId("dct4-ppm"),
+    content_id: None,
     ev: Ev::c(
         "survey:boards (06.20's package: the product's files in a folder of the installation set, 213 product codes, \
          16 language packs, no content file; the containers' erase areas) [C:run]",

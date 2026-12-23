@@ -178,8 +178,17 @@ impl Walker {
                     pm_sources,
                     made,
                     procedure: _,
+                    content_id,
                     ev,
                 } = r;
+                if let Some(id) = content_id {
+                    self.fact(&format!("{designator}.package.content_id"), id);
+                    assert_eq!(
+                        id.value().map(|v| v.matches('?').count()),
+                        Some(1),
+                        "{designator}: one place for the letters"
+                    );
+                }
                 self.fact(&format!("{designator}.package.pm_sources"), pm_sources);
                 self.fact(&format!("{designator}.package.made"), made);
                 self.ev(&format!("{designator}.package"), ev);

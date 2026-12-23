@@ -404,6 +404,18 @@ describe("a package's files given loose", () => {
     expect(nextStep(neededFiles(b, [MAIN, LANG("ED", false), nai("AD")]))).toBe("Add ab120_nai1.10ed to build");
   });
 
+  it("says why an operator's content completes no variant, and never pairs it with a language pack", () => {
+    const some = looseSetOf(B, [MAIN, LANG("e", false), CONTENT(undefined, false)]);
+    expect(some && looseComplete(some)).toBe(false);
+    expect(some && looseWords(some).words).toBe(
+      "Still needed: a language pack and a content pack, or the installer. c-x is an operator's: its name does not " +
+        "say which language pack it goes with.",
+    );
+    // beside a variant that is whole it is not in the way
+    const whole = looseSetOf(B, [MAIN, LANG("e", false), CONTENT("e", false), CONTENT(undefined, false)]);
+    expect(whole && looseWords(whole).words).toBe("Builds variant e (untested variant).");
+  });
+
   it("leaves a product file out where the phone is built from its package alone, and asks for none", () => {
     const alone: BuildSupport = { ...BUILD, files: BUILD.files.filter((f) => f.role === "installer") };
     const other: FirmwareFile = { ...PRODUCT, builds: ["ab12-0110"] };

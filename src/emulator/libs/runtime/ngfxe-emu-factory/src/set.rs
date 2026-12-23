@@ -28,7 +28,7 @@
 use ngfxe_catalogue::CATALOGUE;
 use ngfxe_catalogue::catalogue::version_spelled;
 use ngfxe_catalogue::support::version_text;
-use ngfxe_desc::{Build, ImageRole, Product, SwVersion};
+use ngfxe_desc::{Build, ImageRole, PackageRule, Product, SwVersion};
 use ngfxe_fw_facade::set::{Member, Set, What};
 
 use crate::inputs::Package;
@@ -61,7 +61,8 @@ pub struct Found {
     pub unlisted: Option<Unlisted>,
 }
 
-/// A variant the packs of a set make for a main image ([`variants`]): a language pack and the content its id names.
+/// A variant the packs of a set make for a main image ([`variants`]): a language pack and the content that goes with
+/// it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SetVariant {
     /// Its id: the language pack's letter (`E`).
@@ -73,7 +74,8 @@ pub struct SetVariant {
     pub group: Option<String>,
     /// The language pack, by index.
     pub language: usize,
-    /// The content whose id is the letter, by index, where the set holds it; `None` for a build laid without one.
+    /// The content that goes with the letter by its name, by index, where the set holds it; `None` for a build laid
+    /// without one.
     pub content: Option<usize>,
     /// The NAI file of the letter, by index, where the set holds it; `None` for a build laid without one.
     pub nai: Option<usize>,
@@ -400,11 +402,31 @@ fn reference_of(f: &Found) -> Option<(&'static str, &'static str)> {
 /// ([`crate::recipe::lays_content`]). An early package holds none: its variants are its language packs. `true` where no
 /// build is known.
 pub(crate) fn lays_content(f: &Found) -> bool {
+    rule_of(f).is_none_or(|r| crate::recipe::lays_content(r.procedure))
+}
+
+/// The package rule the build the main image `f` is is read by; `None` where no build is known.
+pub(crate) fn rule_of(f: &Found) -> Option<&'static PackageRule> {
     match f.builds.first() {
-        Some((p, b)) => p.package_of(b).map(|(_, rule)| rule.procedure),
-        None => f.unlisted.map(|u| u.rule.procedure),
+        Some((p, b)) => p.package_of(b).map(|(_, rule)| rule),
+        None => f.unlisted.map(|u| u.rule),
     }
-    .is_none_or(crate::recipe::lays_content)
+}
+
+/// The package rule of the build `build`: a registered build's id, or a version's no build registers.
+pub(crate) fn rule_of_build(build: &str) -> Option<&'static PackageRule> {
+    match CATALOGUE.build(build) {
+        Some((p, b)) => p.package_of(b).map(|(_, rule)| rule),
+        None => Unlisted::by_id(build).map(|u| u.rule),
+    }
+}
+
+/// The letters of the language pack the content file named `name` goes with, by its id ([`content_id`]) and the package
+/// rule `rule` ([`PackageRule::content_letters`]; its id itself where no rule is known): `None` for a name with no id,
+/// and for an operator's content.
+pub(crate) fn content_pack<'a>(rule: Option<&PackageRule>, name: &'a str) -> Option<&'a str> {
+    let id = content_id(name)?;
+    rule.map_or(Some(id), |r| r.content_letters(id))
 }
 
 /// What the refusals call the packs a variant of `f` needs: `language pack C and its content`, or the language pack
@@ -569,12 +591,14 @@ enum ContentOf<'a> {
     Id(Option<&'a str>),
 }
 
-/// The variants the packs of `f` make: each language pack with the content its letter names, or alone for a build laid
-/// without a content; with the NAI file of its letters, for a build laid with one.
+/// The variants the packs of `f` make: each language pack with the content that goes with its letter
+/// (`PackageRule::content_id`), or alone for a build laid without a content; with the NAI file of its letters, for a
+/// build laid with one.
 #[must_use]
 pub fn variants(set: &Set, f: &Found) -> Vec<SetVariant> {
     let reference = reference_of(f);
     let with_content = lays_content(f);
+    let rule = rule_of(f);
     let build = build_id(f);
     f.languages
         .iter()
@@ -583,25 +607,12 @@ pub fn variants(set: &Set, f: &Found) -> Vec<SetVariant> {
             _ => None,
         })
         .map(|(i, id)| {
-            let of_id = |want: &str| {
-                f.contents.iter().copied().find(|&c| {
-                    set.members
-                        .get(c)
-                        .and_then(|m| content_id(&m.name))
-                        .is_some_and(|x| x.eq_ignore_ascii_case(want))
-                })
-            };
-            // the content its letter names, else the one the build's reference variant pairs with this pack (the 3100's
-            // pack C with content xc1, as its product codes name them)
-            let content = with_content
-                .then(|| {
-                    of_id(&id).or_else(|| {
-                        reference
-                            .filter(|(ppm, _)| ppm.eq_ignore_ascii_case(&id))
-                            .and_then(|(_, ucp)| of_id(ucp))
-                    })
-                })
-                .flatten();
+            let content = f.contents.iter().copied().filter(|_| with_content).find(|&c| {
+                set.members
+                    .get(c)
+                    .and_then(|m| content_pack(rule, &m.name))
+                    .is_some_and(|x| x.eq_ignore_ascii_case(&id))
+            });
             let content_name = content
                 .and_then(|c| set.members.get(c))
                 .and_then(|m| content_id(&m.name));
@@ -746,13 +757,23 @@ fn registered_base(build: &str, f: &Found) -> Result<(&'static Product, &'static
 /// The content member the variant `v` of `f` is laid with; `None` for a build laid without one.
 ///
 /// # Errors
-/// The set does not hold the content the build is laid with.
-fn content_of(v: &SetVariant, f: &Found, name: &str) -> Result<Option<usize>, String> {
+/// The set does not hold the content the build is laid with; an operator's content here is named as what it is.
+fn content_of(set: &Set, v: &SetVariant, f: &Found, name: &str) -> Result<Option<usize>, String> {
     if v.content.is_none() && lays_content(f) {
         let firmware = f.firmware.as_deref().unwrap_or_default();
-        return Err(format!(
-            "V {firmware}'s variant {name}: its content is not among these files"
-        ));
+        let operators: Vec<&str> = f
+            .contents
+            .iter()
+            .filter_map(|&i| set.members.get(i).map(|m| m.name.as_str()))
+            .filter(|n| content_id(n).is_some() && content_pack(rule_of(f), n).is_none())
+            .collect();
+        return Err(match operators.first() {
+            Some(n) => format!(
+                "V {firmware}'s variant {name}: its content is not among these files ({n} is an operator's: its \
+                 name does not say which language pack it goes with)"
+            ),
+            None => format!("V {firmware}'s variant {name}: its content is not among these files"),
+        });
     }
     Ok(v.content)
 }
@@ -773,7 +794,7 @@ fn variant_recipe(build: &str, set: &Set, f: &Found, slug: &str) -> Result<(Buil
         return recipe(build, set, f, Choice::Reference);
     }
     let (_, _, base) = registered_base(build, f)?;
-    let content = content_of(v, f, slug)?;
+    let content = content_of(set, v, f, slug)?;
     let laid = lay(set, f, content, v.language, nai_for(set, f, v.language, &v.id)?)?;
     let chosen = v.to_variant(set, &laid);
     let spelled = ngfxe_catalogue::ids::read_die_id(&base.build).source;
@@ -825,7 +846,7 @@ fn unlisted_recipe(u: &Unlisted, set: &Set, f: &Found, choice: &Choice) -> Resul
                 )
             })?,
     };
-    let content = content_of(v, f, &v.id)?;
+    let content = content_of(set, v, f, &v.id)?;
     let laid = lay(set, f, content, v.language, nai_for(set, f, v.language, &v.id)?)?;
     let chosen = v.to_variant(set, &laid);
     let m = Members {

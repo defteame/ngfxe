@@ -351,6 +351,7 @@ static PACKAGE: PackageRule = PackageRule {
          typical AFC values (survey:boards), each value's basis in shared::tuning [C:run, D, R]",
     ),
     procedure: ProcedureId("dct4"),
+    content_id: None,
     ev: Ev::c(
         "survey:boards (the 04.08 package: rh2040pra04.080, the variant's .ucp_g and g packs, 6220.pm; \
          the factory's recipe fields); src/firmware-tools/libs/formats/ngfxe-fmt-dp/tests/corpus.rs (the \

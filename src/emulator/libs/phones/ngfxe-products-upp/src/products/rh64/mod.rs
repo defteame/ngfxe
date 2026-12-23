@@ -315,6 +315,7 @@ static PACKAGE: PackageRule = PackageRule {
          its store: its DSP keeps its own level tables [C:run])",
     ),
     procedure: ProcedureId("dct4-s30"),
+    content_id: None,
     ev: Ev::c(
         "survey:firmware (07.02's package: RH_64.INI names rh64_07.020, rh64_07.02? and rh640_nai7.02?; 333 product \
          codes, each naming a pack and a NAI file of the same letter; no content file; the containers' erase areas)",

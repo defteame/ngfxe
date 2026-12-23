@@ -449,11 +449,27 @@ pub struct PackageRule {
     pub made: Fact<&'static [MadeRecord]>,
     /// The lay procedure.
     pub procedure: ProcedureId,
+    /// The id a retail content pack's file name carries, `?` in the place of the letters of the language pack it goes
+    /// with (`x?1`: content `xb1` with pack `b`). `None` where the id is those letters.
+    pub content_id: Option<Fact<&'static str>>,
     /// How the rule is known.
     pub ev: Ev,
 }
 
 impl PackageRule {
+    /// The letters of the language pack the retail content pack of id `id` goes with ([`PackageRule::content_id`]):
+    /// `None` for an id of another shape, an operator's content, which only a product code's file pairs with a pack.
+    #[must_use]
+    pub fn content_letters<'a>(&self, id: &'a str) -> Option<&'a str> {
+        let shape = self.content_id.as_ref().and_then(Fact::value).unwrap_or("?");
+        let (before, after) = shape.split_once('?')?;
+        let rest = id.len().checked_sub(after.len()).filter(|n| *n >= before.len())?;
+        let (start, end) = (id.get(..before.len())?, id.get(rest..)?);
+        let letters = id.get(before.len()..rest)?;
+        let is = (1..=2).contains(&letters.len()) && letters.bytes().all(|b| b.is_ascii_alphabetic());
+        (is && start.eq_ignore_ascii_case(before) && end.eq_ignore_ascii_case(after)).then_some(letters)
+    }
+
     /// Whether a die may be laid from `source`. An unknown fact allows a product file only.
     pub fn lays_from(&self, source: PmSource) -> bool {
         match self.pm_sources.value() {

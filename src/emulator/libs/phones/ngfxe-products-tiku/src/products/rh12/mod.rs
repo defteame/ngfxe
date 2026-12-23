@@ -660,6 +660,7 @@ static PACKAGE: PackageRule = PackageRule {
     ),
     made: Fact::Unknown("what a die laid without a product file lacks is a trial's to say"),
     procedure: ProcedureId("dct4-tiku"),
+    content_id: None,
     ev: Ev::c(
         "ngfxe:ngfxe-fw extract of 05.50's packages: RH_12.ini's flash templates (Imagefile rh12_28_11005.500, \
          PPMFile rh12_28_11005.50?, ContentFile rh12_28_11005.50.ucp_?), a <code>.ini per product code naming its \

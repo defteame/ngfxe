@@ -264,6 +264,12 @@ static PACKAGE: PackageRule = PackageRule {
          06.31's and 03.10's dies register by 175 M steps, inside the scenario tier's timeouts [C:run, D]",
     ),
     procedure: ProcedureId("dct4-areas"),
+    content_id: Some(Fact::c(
+        "x?1",
+        "survey:boards (the product codes' PpmId and ContentPackageId: content `x`, the pack's letter, `1` in 255 of \
+         06.31's codes, over 18 language packs, and in 94 of 03.10's, over 10; the other codes name an operator's \
+         content)",
+    )),
     ev: Ev::c(
         "survey:boards (the packages: 06.31's installation set with its members in archive.dpc, 439 product codes; \
          03.10's loose, 111; the MCU container's and the packs' erase areas) [C:run]",

@@ -386,6 +386,7 @@ static PACKAGE: PackageRule = PackageRule {
          [C:run])",
     ),
     procedure: ProcedureId("dct4-s30"),
+    content_id: None,
     ev: Ev::c(
         "survey:boards (08.11's package: RM_4.INI names a main image and a language pack's template; 109 product \
          codes, 30 language packs, no content file; the containers' erase areas) [C:run]",

@@ -398,6 +398,7 @@ static PACKAGE: PackageRule = PackageRule {
          board's model (shared::tuning) [C:run, D]",
     ),
     procedure: ProcedureId("dct4-image"),
+    content_id: None,
     ev: Ev::c(
         "survey:dossiers (the package rule: Data Package installers, a product code's .ini naming its packs; the \
          content image laid at its own address, survey:firmware)",

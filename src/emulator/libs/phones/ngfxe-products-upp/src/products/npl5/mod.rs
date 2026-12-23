@@ -408,6 +408,7 @@ static PACKAGE: PackageRule = PackageRule {
          default chooses the 5140b's (profile) [C, C:run]",
     ),
     procedure: ProcedureId("dct4-areas"),
+    content_id: None,
     ev: Ev::c(
         "survey:dossiers (DP 18.0: an installation set, 122 .ini files of which 111 product codes name \
          NPL-5, 11 language packs and 35 content packs; the MCU container's and the packs' erase areas) [C:run]",
