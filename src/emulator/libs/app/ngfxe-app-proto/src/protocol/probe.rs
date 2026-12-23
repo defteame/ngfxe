@@ -88,6 +88,23 @@ pub struct ProbeRequest {
     #[serde(default, skip_serializing_if = "core::ops::Not::not")]
     #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
     pub keep_store: bool,
+    /// The machine's built-in sounds are asked of the host and given to it, as the app gives them to a phone: those its
+    /// state needs before the first step, one it asks for later at the top of the slice after, which waits for it (the
+    /// machine hears silence till then). Left out: silence in their place.
+    #[serde(default, skip_serializing_if = "core::ops::Not::not")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<bool>", optional))]
+    pub sounds: bool,
+}
+
+/// One second of the phone's sound as the machine hands it out: mono 16-bit samples at 16 kHz in guest time, before any
+/// resampling or player.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS))]
+pub struct SoundSecond {
+    /// FNV-1a-64 of the second's samples, each as two bytes, the low one first, hex.
+    pub fnv: String,
+    /// The loudest sample's size (0: a silent second).
+    pub peak: u16,
 }
 
 /// What a probe came to (JSON).
@@ -110,6 +127,11 @@ pub struct ProbeResult {
     pub snapshot_sha256: String,
     /// SHA-256 of the die at the end, hex.
     pub die_sha256: String,
+    /// The phone's sound, second by second from the probe's start, the last one as long as the run left it. Left out with
+    /// [`ProbeRequest::no_hashes`], or when the machine handed out no sound.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[cfg_attr(feature = "ts", ts(as = "Option<Vec<SoundSecond>>", optional))]
+    pub sound: Vec<SoundSecond>,
     /// Why the run stopped short, if it did.
     pub stop: Option<String>,
     /// Slices run.

@@ -5055,7 +5055,13 @@ store?: string | null,
  * `--store-out`: the translators keep records of their blocks from the session's start, and the store they come to
  * travels beside the answer ([`ProbeResult::store_bytes`]).
  */
-keep_store?: boolean, };
+keep_store?: boolean,
+/**
+ * The machine's built-in sounds are asked of the host and given to it, as the app gives them to a phone: those its
+ * state needs before the first step, one it asks for later at the top of the slice after, which waits for it (the
+ * machine hears silence till then). Left out: silence in their place.
+ */
+sounds?: boolean, };
 
 /**
  * What a probe came to (JSON).
@@ -5093,6 +5099,11 @@ snapshot_sha256: string,
  * SHA-256 of the die at the end, hex.
  */
 die_sha256: string,
+/**
+ * The phone's sound, second by second from the probe's start, the last one as long as the run left it. Left out with
+ * [`ProbeRequest::no_hashes`], or when the machine handed out no sound.
+ */
+sound?: Array<SoundSecond>,
 /**
  * Why the run stopped short, if it did.
  */
@@ -6280,6 +6291,20 @@ rate: number,
  * A decoding's channels; 0 for a call's frames.
  */
 channels: number, };
+
+/**
+ * One second of the phone's sound as the machine hands it out: mono 16-bit samples at 16 kHz in guest time, before any
+ * resampling or player.
+ */
+export type SoundSecond = {
+/**
+ * FNV-1a-64 of the second's samples, each as two bytes, the low one first, hex.
+ */
+fnv: string,
+/**
+ * The loudest sample's size (0: a silent second).
+ */
+peak: number, };
 
 /**
  * How full a place of the phone's is, bytes.

@@ -11,7 +11,7 @@
 //
 //   node app.mjs (--dist DIR | --url URL) [--engine chrome|webkit] [--family NAME] [--xlat on|off|ab]
 //                  [--mcu-xlat on|off|ab] [--switch NAME] [--speed-off NAME]... [--speed-on NAME]... [--maker on|off|ab|rounds]
-//                  [--ring on|off|ab] [--slice N] [--makers N] [--not-isolated] [--rounds N] [--hashes] [--stamp N]
+//                  [--ring on|off|ab] [--slice N] [--makers N] [--not-isolated] [--rounds N] [--hashes] [--sounds] [--stamp N]
 //                  [--then STEPS[@DIE][+snap]]... [--profile FILE]
 //                  run DIE --steps N [--snapshot-in FILE] [--net off|gprs=1] [--camera FILE|pattern|none]
 //                  [--keys SPEC] [--quiet] [--dsp hle|lle] [--store-in FILE] [--store-out FILE]
@@ -27,7 +27,9 @@
 // LLE mode's DSP is translated there by default (the browser executor in the core's worker). `--xlat off` asks the probe
 // for the interpreter alone; `--xlat ab` runs the two alternately in one page, `--rounds` times each (a line a run: its
 // speed against real time, 26 M steps a guest second, and the translator's counts; then the medians). `--hashes` prints
-// each run's end (the snapshot of the whole machine and the die), which must be the same for every run.
+// each run's end (the snapshot of the whole machine, the die and the sound's hash of each second), which must be the same
+// for every run. `--sounds` gives the machine its built-in sounds as the app does (a call's far end speaks); without it
+// they are silent.
 // `--mcu-xlat on|off` asks the probe for the MCU's translator on or off (the node's speed switch `mcu-xlat` in the
 // request's `speed`; left out, the core's build decides); `--mcu-xlat ab` runs the two alternately in one page (the
 // interpreted MCU first in odd rounds), printing the translator's first line after each run. `--switch NAME` turns
@@ -86,7 +88,7 @@ import { siteHeaders } from "../../../browser/site-headers.mjs";
 import { median } from "./stats.mjs";
 
 const USAGE =
-  "usage: node app.mjs (--dist DIR | --url URL) [--engine chrome|webkit] [--family NAME] [--xlat on|off|ab] [--mcu-xlat on|off|ab] [--switch NAME] [--speed-off NAME]... [--speed-on NAME]... [--maker on|off|ab|rounds] [--ring on|off|ab] [--makers N] [--slice N] [--not-isolated] [--rounds N] [--hashes] [--stamp N] [--then STEPS[@DIE][+snap]]... [--profile FILE] run DIE " +
+  "usage: node app.mjs (--dist DIR | --url URL) [--engine chrome|webkit] [--family NAME] [--xlat on|off|ab] [--mcu-xlat on|off|ab] [--switch NAME] [--speed-off NAME]... [--speed-on NAME]... [--maker on|off|ab|rounds] [--ring on|off|ab] [--makers N] [--slice N] [--not-isolated] [--rounds N] [--hashes] [--sounds] [--stamp N] [--then STEPS[@DIE][+snap]]... [--profile FILE] run DIE " +
   "--steps N [--snapshot-in FILE] [--net off|gprs=1] [--camera FILE|pattern|none] [--keys SPEC] [--quiet] " +
   "[--dsp hle|lle] [--store-in FILE] [--store-out FILE]";
 const argv = process.argv.slice(2);
@@ -107,6 +109,7 @@ let ring = "on";
 let at = null;
 let rounds = 1;
 let hashes = false;
+let sounds = false;
 let stamp = 0;
 const thens = [];
 let profile = null;
@@ -146,6 +149,8 @@ while (argv.length && argv[0] !== "run") {
     rounds = Math.max(1, Number(argv.shift()) || 1);
   } else if (k === "--hashes") {
     hashes = true;
+  } else if (k === "--sounds") {
+    sounds = true;
   } else if (k === "--stamp") {
     stamp = Number(argv.shift());
   } else if (k === "--then") {
@@ -179,9 +184,16 @@ if (
   console.error(USAGE);
   process.exit(2);
 }
+/// A run's end, the same for every way of running it: the machine, the die and each second of its sound, hashed (one with
+/// no sample louder than none said to be silent).
+const endOf = (res) => {
+  const heard = (res.sound ?? []).map((s) => s.fnv + (s.peak > 0 ? "" : " silent"));
+  return `step ${res.steps}: snapshot ${res.snapshot_sha256}, die ${res.die_sha256}, sound ${heard.join(", ") || "none"}`;
+};
 const die = argv[0];
 // no landmark set, as `run` runs (the held states were taken without one)
 const request = { steps: 0, image: basename(die), quiet: false, no_hashes: !hashes, no_landmarks: true };
+if (sounds) request.sounds = true;
 if (slice > 0) request.slice = slice;
 if (stamp > 0) request.stamp = stamp;
 let snapshot = null;
@@ -656,7 +668,7 @@ try {
         if (ws.length) console.log(`windows   ${ws.join(", ")} real time`);
       }
     }
-    if (hashes) console.log(`end       step ${res.steps}: snapshot ${res.snapshot_sha256}, die ${res.die_sha256}`);
+    if (hashes) console.log(`end       ${endOf(res)}`);
     if (res.stop) {
       console.log(`stop      ${res.stop} at step ${res.steps}`);
     }
@@ -671,7 +683,7 @@ try {
       const c = done.find((d) => d.k === k && !d.m);
       if (a && c && a.res.ms > 0) pairs.push(c.res.ms / a.res.ms);
     }
-    const ends = new Set(done.map((d) => d.res.snapshot_sha256));
+    const ends = new Set(done.map((d) => endOf(d.res)));
     console.log(
       `median    as messages ${msg.toFixed(3)}x, through the ring ${rg.toFixed(3)}x real time` +
         (msg > 0 && rg > 0 ? ` (x${(rg / msg).toFixed(3)})` : "") +
@@ -684,7 +696,7 @@ try {
   } else if (plan.length > 1 && maker === "ab") {
     const rt = (m) => median(done.filter((d) => d.m === m).map((d) => d.res.ran / 26e6 / (d.res.ms / 1e3)));
     const [w, mk] = [rt(false), rt(true)];
-    const ends = new Set(done.map((d) => d.res.snapshot_sha256));
+    const ends = new Set(done.map((d) => endOf(d.res)));
     console.log(
       `median    the core's own making ${w.toFixed(3)}x, the second worker's ${mk.toFixed(3)}x real time` +
         (w > 0 && mk > 0 ? ` (x${(mk / w).toFixed(3)})` : "") +
@@ -701,7 +713,7 @@ try {
       const c = done.find((d) => d.k === k && !d.u);
       if (a && c && a.res.ms > 0) pairs.push(c.res.ms / a.res.ms);
     }
-    const ends = new Set(done.map((d) => d.res.snapshot_sha256));
+    const ends = new Set(done.map((d) => endOf(d.res)));
     console.log(
       (switchName !== "mcu-xlat"
         ? `median    ${switchName} off ${i.toFixed(3)}x, on ${t.toFixed(3)}x real time`
@@ -716,7 +728,7 @@ try {
   } else if (plan.length > 1) {
     const rt = (x) => median(done.filter((d) => d.x === x).map((d) => d.res.ran / 26e6 / (d.res.ms / 1e3)));
     const [i, t] = [rt(false), rt(true)];
-    const ends = new Set(done.map((d) => d.res.snapshot_sha256));
+    const ends = new Set(done.map((d) => endOf(d.res)));
     console.log(
       `median    interpreted ${i.toFixed(3)}x, translated ${t.toFixed(3)}x real time` +
         (i > 0 && t > 0 ? ` (x${(t / i).toFixed(2)})` : "") +
@@ -755,8 +767,7 @@ try {
     if (first) console.log(`then      ${i + 1}: xlat ${first.replace(/^xlat\s+/, "")}`);
     const mcu = (res.mcu_xlat ?? "").split(/\r?\n/)[0];
     if (mcu) console.log(`then      ${i + 1}: mcuxlat ${mcu.replace(/^mcuxlat\s+/, "")}`);
-    if (hashes)
-      console.log(`then      ${i + 1}: end step ${res.steps}: snapshot ${res.snapshot_sha256}, die ${res.die_sha256}`);
+    if (hashes) console.log(`then      ${i + 1}: end ${endOf(res)}`);
     if (res.stop) code = 1;
   }
   // the answers each page's maker gave, by the path they came (the ring's evidence)

@@ -162,7 +162,7 @@ pub struct Core {
     tick_first: bool,
     tick_fn: Option<Function>,
     scheduled: bool,
-    probe: Option<ProbeRun>,
+    probe: Option<Box<ProbeRun>>,
     /// Images identified, by path: their size then, and what they are.
     images: BTreeMap<String, (u64, PhoneImage)>,
     recent: Recent,

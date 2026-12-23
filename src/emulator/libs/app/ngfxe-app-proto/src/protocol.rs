@@ -85,7 +85,7 @@ pub use self::phone_files::{
     AppKind, FileFrom, FileGroup, FileMark, FileView, FilesSaved, FilesSaving, FilesSource, FilesState, FilesView,
     MultimediaMessage, MultimediaPart, PhoneApp, PhoneFile, PhoneFolder, Space,
 };
-pub use self::probe::{ProbeRequest, ProbeResult, SpeedSwitch};
+pub use self::probe::{ProbeRequest, ProbeResult, SoundSecond, SpeedSwitch};
 pub use self::skins::{
     PictureCredit, PictureSource, SkinAbout, SkinAboutKind, SkinChecked, SkinDraft, SkinDraftDoc, SkinDraftOp,
     SkinEntry, SkinFaceRow, SkinFileBytes, SkinFileCopy, SkinFinding, SkinGlass, SkinLibrary, SkinPackage, SkinRowKind,

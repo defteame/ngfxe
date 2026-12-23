@@ -8,7 +8,7 @@
 //! `docs/formats/hash-folds.md#the-boot-guard-fold`), the FNV-1a-64 of every line the session printed and their count,
 //! the screen hash over the whole LCD (`docs/formats/hash-folds.md#the-screen-hash`), the SHA-256 of a D4SN snapshot of
 //! the whole machine at the end (taken at the top of the step, as `--snapshot-at`), the SHA-256 of the die, the step
-//! count.
+//! count, and the FNV-1a-64 of each second of the phone's sound ([`SoundSecond`]).
 //!
 //! The request is JSON ([`ProbeRequest`]) for test drivers in JavaScript; its options are the few the test boots and
 //! speed classes use, as `ngfxe run` reads them.
@@ -18,12 +18,12 @@
 //! its next.
 
 /// What to run and what it came to: the protocol's types (JSON; `ngfxe_app_proto::protocol`).
-pub use ngfxe_app_proto::protocol::{ProbeRequest, ProbeResult};
+pub use ngfxe_app_proto::protocol::{ProbeRequest, ProbeResult, SoundSecond};
 use ngfxe_emu_proto::api::{Command, Event};
 use ngfxe_emu_proto::common::HostPath;
 use ngfxe_emu_proto::options::{ImageSource, SessionOptions, SpeechCodec};
-use ngfxe_emu_proto::payload::{Scene, SnapshotCause};
-use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
+use ngfxe_emu_proto::payload::{Scene, SnapshotCause, SoundAnswer};
+use ngfxe_emu_session::{AUDIO_RATE, GuestDuration, RunStop, Session, SessionInputs};
 
 use crate::driver::SLICE_MAX;
 
@@ -42,6 +42,52 @@ pub struct Probe {
     next_stamp: u64,
     /// The build's identity a store is kept under, where the request asked to keep one ([`ProbeRequest::keep_store`]).
     keep_store: Option<String>,
+    sound: SoundFold,
+    /// The built-in sounds asked for and not yet handed to the caller ([`Probe::sounds_asked`]), where the request has
+    /// them given ([`ProbeRequest::sounds`]).
+    asked: Vec<[u8; 32]>,
+    sounds: bool,
+}
+
+/// The phone's sound folded second by second ([`SoundSecond`]), however the session's drains cut it.
+#[derive(Debug, Default)]
+struct SoundFold {
+    /// Each second's hash, its loudest sample and its samples; the last may still take some.
+    seconds: Vec<(u64, u16, u32)>,
+    /// The drain's room.
+    pcm: Vec<i16>,
+}
+
+impl SoundFold {
+    fn take(&mut self, pcm: &[i16]) {
+        for s in pcm {
+            if self.seconds.last().is_none_or(|l| l.2 == AUDIO_RATE) {
+                self.seconds.push((ngfxe_digest::fnv::FNV1A64_OFFSET, 0, 0));
+            }
+            if let Some((fnv, peak, n)) = self.seconds.last_mut() {
+                *fnv = ngfxe_digest::fnv::fnv1a64_u16_le(*fnv, s.cast_unsigned());
+                *peak = (*peak).max(s.unsigned_abs());
+                *n += 1;
+            }
+        }
+    }
+
+    /// The session's sound since the last drain.
+    fn drain(&mut self, session: &mut Session) {
+        let mut pcm = core::mem::take(&mut self.pcm);
+        pcm.clear();
+        session.drain_audio(&mut pcm);
+        self.take(&pcm);
+        self.pcm = pcm;
+    }
+
+    fn seconds(&self) -> Vec<SoundSecond> {
+        let one = |&(fnv, peak, _): &(u64, u16, u32)| SoundSecond {
+            fnv: format!("{fnv:016x}"),
+            peak,
+        };
+        self.seconds.iter().map(one).collect()
+    }
 }
 
 /// The translators' store of a probe ([`ProbeRequest::store`], [`ProbeRequest::keep_store`]): the identity of the build
@@ -91,6 +137,10 @@ pub fn options_of(req: &ProbeRequest) -> SessionOptions {
         o.snapshots.restore = Some(HostPath(s.clone()));
     }
     o.outputs.quiet = req.quiet;
+    // the session keeps its sound for a drain where a frontend writes a file of it: the probe folds it
+    if !req.no_hashes {
+        o.outputs.audio_out = Some(HostPath("probe.wav".to_owned()));
+    }
     // `--dsp`: the stand-in unless the request names the phone's own DSP code (a module without LLE mode refuses it at
     // open, naming `--dsp`)
     o.machine.dsp = req.dsp.unwrap_or_default().choice();
@@ -118,6 +168,7 @@ impl Probe {
             image: Some(Ok(image)),
             builtin_signatures: !req.no_landmarks,
             restore: snapshot.map(Ok),
+            sounds: req.sounds,
             ..SessionInputs::default()
         };
         // each medium given beside the image, in the slot whose file it is named as (a medium no slot names is refused)
@@ -188,6 +239,9 @@ impl Probe {
             stamp: req.stamp.unwrap_or(0),
             next_stamp: start.saturating_add(req.stamp.unwrap_or(0)),
             keep_store,
+            sound: SoundFold::default(),
+            asked: Vec::new(),
+            sounds: req.sounds,
         })
     }
 
@@ -201,6 +255,7 @@ impl Probe {
         let left = self.until.saturating_sub(self.session.steps());
         let stop = self.session.run(GuestDuration::Steps(n.min(left)));
         self.result.slices += 1;
+        self.sound.drain(&mut self.session);
         self.take_events();
         match stop {
             RunStop::Budget | RunStop::Off | RunStop::Paused | RunStop::Need(_) => {}
@@ -214,6 +269,11 @@ impl Probe {
         self.events.clear();
         self.session.drain_events(&mut self.events);
         for e in &self.events {
+            if let Event::SoundRequest { sha256 } = e
+                && self.sounds
+            {
+                self.asked.push(*sha256);
+            }
             for l in e.lines() {
                 self.result.lines += 1;
                 self.fnv = ngfxe_digest::fnv::fnv1a64(self.fnv, l.text.as_bytes());
@@ -226,6 +286,20 @@ impl Probe {
                 }
             }
         }
+    }
+
+    /// The built-in sounds the machine asked for since the last call, where the request has them given
+    /// ([`ProbeRequest::sounds`]): the caller answers each with [`Probe::give_sound`] before the next slice. Called
+    /// before the first slice too, for those the machine's state needs.
+    pub fn sounds_asked(&mut self) -> Vec<[u8; 32]> {
+        self.take_events();
+        core::mem::take(&mut self.asked)
+    }
+
+    /// A built-in sound for the machine, heard from the next slice's first step; the session checks it against the
+    /// SHA-256 it was asked for by.
+    pub fn give_sound(&mut self, a: SoundAnswer) {
+        self.session.command(Command::SoundAnswer(Box::new(a)));
     }
 
     /// The caller's clock at a slice's end, `ms` after the probe started: a stamp ([`ProbeResult::stamps`]) when the
@@ -310,8 +384,10 @@ impl Probe {
         // the MCU's translator's, when one ran
         self.result.mcu_xlat = crate::xlat::mcu_xlat_report(&self.session);
         self.session.end();
+        self.sound.drain(&mut self.session);
         self.take_events();
         let mut r = core::mem::take(&mut self.result);
+        r.sound = self.sound.seconds();
         r.steps = steps;
         r.ran = steps.saturating_sub(self.start_steps);
         r.lines_fnv = format!("{:016x}", self.fnv);
@@ -414,6 +490,55 @@ mod tests {
                 .unwrap()
                 .contains(r#""stamps":[[26000000,1000.5]]"#)
         );
+    }
+
+    /// The sound folds to the same seconds however it comes cut, the last second as long as the run left it.
+    #[test]
+    fn the_sound_folds_second_by_second() {
+        let n = AUDIO_RATE as usize;
+        let mut pcm = vec![0i16; n];
+        pcm.extend((0..n + 5).map(|k| i16::try_from(k % 700).unwrap() - 900));
+        let mut whole = SoundFold::default();
+        whole.take(&pcm);
+        let mut cut = SoundFold::default();
+        for part in pcm.chunks(777) {
+            cut.take(part);
+        }
+        let seconds = whole.seconds();
+        assert_eq!(seconds, cut.seconds());
+        assert_eq!(seconds.iter().map(|s| s.peak).collect::<Vec<_>>(), [0, 900, 300]);
+        let bytes = |p: &[i16]| p.iter().flat_map(|s| s.to_le_bytes()).collect::<Vec<u8>>();
+        for (s, p) in seconds.iter().zip(pcm.chunks(n)) {
+            assert_eq!(s.fnv, format!("{:016x}", ngfxe_digest::fnv::fnv1a64_of(&bytes(p))));
+        }
+        assert!(SoundFold::default().seconds().is_empty());
+        // a sample changed shows in its own second alone
+        pcm[n + 1] += 1;
+        let mut other = SoundFold::default();
+        other.take(&pcm);
+        let differ: Vec<bool> = seconds
+            .iter()
+            .zip(other.seconds())
+            .map(|(a, b)| a.fnv != b.fnv)
+            .collect();
+        assert_eq!(differ, [false, true, false]);
+    }
+
+    /// The sound is kept to be folded unless the hashes are left out, and the built-in sounds are asked for only where
+    /// the request says so; neither is on the wire unless asked for.
+    #[test]
+    fn the_sound_goes_with_the_hashes() {
+        let r: ProbeRequest = serde_json::from_str(r#"{"steps": 5, "image": "d/final.nor", "sounds": true}"#).unwrap();
+        assert!(r.sounds && options_of(&r).outputs.audio_out.is_some());
+        let bare: ProbeRequest =
+            serde_json::from_str(r#"{"steps": 5, "image": "d/final.nor", "no_hashes": true}"#).unwrap();
+        assert!(!bare.sounds && options_of(&bare).outputs.audio_out.is_none());
+        for plain in [
+            serde_json::to_string(&ProbeRequest::default()).unwrap(),
+            serde_json::to_string(&ProbeResult::default()).unwrap(),
+        ] {
+            assert!(!plain.contains("sound"), "{plain}");
+        }
     }
 
     /// A store taken and kept: the request's fields read, neither on the wire unless asked for, and a store asked for

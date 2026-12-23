@@ -85,6 +85,7 @@ fn folds_of(r: &ProbeResult) -> serde_json::Value {
         "folds": r.folds,
         "lines": r.lines,
         "lines_fnv": r.lines_fnv,
+        "sound": r.sound,
         "screen_fnv": r.screen_fnv,
         "snapshot_sha256": r.snapshot_sha256,
         "die_sha256": r.die_sha256,

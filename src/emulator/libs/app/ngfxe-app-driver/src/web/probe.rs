@@ -8,9 +8,13 @@ use wasm_bindgen::JsValue;
 
 use super::makers::{maker_busy_ms, makings};
 use super::run::schedule;
-use super::{Shared, answer};
+use super::{Core, Shared, answer};
+use crate::driver::Host;
 use crate::probe::{Probe, ProbeStore};
-use ngfxe_app_shell::web::files;
+use ngfxe_app_shell::web::{files, set_timeout, unref};
+
+/// How long a built-in sound may take to come, milliseconds: the layer says nothing of one it could not load.
+const SOUND_WAIT_MS: f64 = 60_000.0;
 
 /// A probe running in the core's slices.
 pub(super) struct ProbeRun {
@@ -19,6 +23,51 @@ pub(super) struct ProbeRun {
     pub(super) sliced: bool,
     /// The `probe` request's id: its result goes with it, posted from a slice after the request was served.
     pub(super) req: Option<u32>,
+    /// The built-in sounds asked of the worker's sounds layer and not yet given.
+    awaited: usize,
+    /// Since when the run waits for them (the worker's clock).
+    waits: Option<f64>,
+}
+
+/// The built-in sounds the probe's machine asks for ([`ProbeRequest::sounds`]), asked of the worker's sounds layer, and
+/// the layer's answers given to the machine. True when a slice may run; false while one is awaited, which is no part of
+/// the run's time.
+fn sounds(core: &mut Core) -> Result<bool, String> {
+    let Some(run) = core.probe.as_mut() else {
+        return Ok(false);
+    };
+    for sha256 in run.probe.sounds_asked() {
+        core.services.sound(sha256)?;
+        run.awaited += 1;
+    }
+    if run.awaited == 0 {
+        return Ok(true);
+    }
+    let mut answers = Vec::new();
+    core.services.sound_answers(&mut answers);
+    for a in answers {
+        run.probe.give_sound(a);
+        run.awaited = run.awaited.saturating_sub(1);
+    }
+    let now = core.services.perf.now();
+    let since = *run.waits.get_or_insert(now);
+    if run.awaited == 0 {
+        run.t0 += now - since;
+        run.waits = None;
+        return Ok(true);
+    }
+    if now - since > SOUND_WAIT_MS {
+        return Err("it did not come".to_owned());
+    }
+    Ok(false)
+}
+
+/// The answer of a probe that could not run, or not on.
+fn refused(why: String) -> Event {
+    Event::Probe(Box::new(crate::probe::ProbeResult {
+        error: Some(why),
+        ..crate::probe::ProbeResult::default()
+    }))
 }
 
 /// A probe's slice: sliced like a phone at full speed (yielding between slices; shorter while the translator makes its
@@ -27,6 +76,23 @@ pub(super) fn probe_tick(w: &Shared) {
     let (done, sliced) = {
         let mut wb = w.borrow_mut();
         let core = &mut *wb;
+        match sounds(core) {
+            Ok(true) => {}
+            Ok(false) => {
+                // looked at again soon: an answer that comes wakes the loop, one that never comes does not
+                if let Some(f) = core.tick_fn.clone() {
+                    unref(&set_timeout(&f, 10));
+                    core.scheduled = true;
+                }
+                return;
+            }
+            Err(why) => {
+                let id = core.probe.take().and_then(|run| run.req);
+                let e = refused(format!("a built-in sound: {why}"));
+                super::post_req(&core.services.port, &e, None, id);
+                return;
+            }
+        }
         let Some(run) = core.probe.as_mut() else { return };
         if run.sliced {
             let _ = run.probe.run(match makings() {
@@ -106,15 +172,7 @@ pub(super) async fn start_probe(w: &Shared, mut req: ProbeRequest, sliced: bool,
     if req.speed.is_empty() {
         req.speed.clone_from(&w.borrow().speed);
     }
-    let fail = |w: &Shared, e: String| {
-        answer(
-            w,
-            Event::Probe(Box::new(crate::probe::ProbeResult {
-                error: Some(e),
-                ..crate::probe::ProbeResult::default()
-            })),
-        );
-    };
+    let fail = |w: &Shared, e: String| answer(w, refused(e));
     let mut it = files.iter();
     let image = match it.next() {
         Some(f) => files::read(f).await,
@@ -178,8 +236,17 @@ pub(super) async fn start_probe(w: &Shared, mut req: ProbeRequest, sliced: bool,
         Ok(mut probe) => {
             probe.note_calibration(calibrate(&w.borrow().services.perf));
             let t0 = w.borrow().services.perf.now();
+            // a sound comes between two slices
+            let sliced = sliced || req.sounds;
             let req = w.borrow().serving;
-            w.borrow_mut().probe = Some(ProbeRun { probe, t0, sliced, req });
+            w.borrow_mut().probe = Some(Box::new(ProbeRun {
+                probe,
+                t0,
+                sliced,
+                req,
+                awaited: 0,
+                waits: None,
+            }));
             schedule(w);
         }
         Err(e) => fail(w, e),
