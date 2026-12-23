@@ -27,7 +27,7 @@
 //! Nothing it reads there differs: its memory is as it was, and an empty source answers empty again.
 //!
 //! Beside a DSP that idles no lead starts: the MCU has the steps to the devices' next due to itself there, with nothing to
-//! undo. One in which the DSP goes idle runs on to its end.
+//! undo. One in which the DSP goes idle runs on to its end, and the next is no longer than twice what the DSP was awake.
 //!
 //! While the MCU is ahead the node's clock is the MCU's; the DSP's step stands in [`McuLead`]. Not state: a lead ends
 //! before the machine looks.
@@ -223,6 +223,8 @@ pub(crate) struct McuLead {
     pub(crate) halt: Option<RunExit>,
     /// The MDI's bracket's first half, of a DSP's run that goes on after the MCU's set-back.
     pub(crate) bracket: Option<(u16, u16)>,
+    /// The end of the last step the live DSP ran in.
+    ran: u64,
     /// The most steps the next lead covers.
     cap: u64,
     /// For the tests: the step to set the MCU back in, and where; the accesses of the DSP's let go by in it first.
@@ -257,6 +259,7 @@ impl Default for McuLead {
             cut: None,
             halt: None,
             bracket: None,
+            ran: 0,
             cap: CAP_MIN,
             forced: None,
             skip: 0,
@@ -572,6 +575,7 @@ impl Fab {
             }
             l.on = false;
             l.live = true;
+            l.ran = l.at.0;
             l.begun = now + u64::from(inside);
             l.met = None;
             l.bundle.again = false;
@@ -580,6 +584,7 @@ impl Fab {
         }
         let cut = self.lead_live(&mut dsp, now);
         self.long.on = long;
+        let idle = !dsp.lead3().is_some_and(|a| a.agent.gate().is_open());
         let l = &mut *self.lead;
         l.live = false;
         l.dsp = dsp;
@@ -603,7 +608,9 @@ impl Fab {
             );
             l.journal.clear();
             l.busy = false;
-            if !inside {
+            if idle {
+                l.cap = (2 * (l.ran - l.at.0)).clamp(CAP_MIN, CAP_MAX);
+            } else if !inside {
                 l.cap = (2 * l.cap).min(CAP_MAX);
             }
         }
@@ -636,6 +643,7 @@ impl Fab {
                 if !dsp.held(self) {
                     dsp.sample(self);
                 }
+                self.lead.ran = self.cx.now + 1;
             } else if !self.cx.fx.touched() {
                 self.lead.stats.passed += last - t;
                 self.cx.steps += last - t;
