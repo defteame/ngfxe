@@ -241,6 +241,10 @@ test("the page's sound ran from its start, a clock that stood still restarted no
   assert.deepEqual([late.starting_ms, late.before], [200, ["suspended"]]);
   assert.equal(ranFromStart(late, 3000), true);
   assert.equal(ranFromStart(late, 100), false);
+  // an audio device 1.7 s late, the clock at 0 until then and left alone
+  const slow = soundStart(tapped(["running", 0, [...Array(17).fill(0), 0.05, 0.1, 0.2]]));
+  assert.deepEqual([slow.starting_ms, slow.restarts], [0, []]);
+  assert.equal(ranFromStart(slow, 3000), true);
   // the clock stood still, the page suspended and resumed the context, and it moves
   const mended = tapped(["running", 0, [0, 0, 0]], ["suspended", 0, [0, 0]], ["running", 0, [0, 0, 0.1, 0.2]]);
   assert.deepEqual(soundStart(mended).restarts, [{ ms: 300, to: "suspended", moved: false }]);

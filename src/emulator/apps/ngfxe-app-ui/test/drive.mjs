@@ -1906,12 +1906,11 @@ export function soundStart(windows) {
   return { first, ran, starting_ms: ran === null ? null : ran - first, before, after, restarts };
 }
 
-/** How many restarts of a clock that has not moved yet the radio's scenes let pass (`keptRunning`). An audio device slow
- *  to start leaves a running context's clock at 0 for a second and more, and the page (`watchClock` in
- *  `src/app/audio.ts`) suspends and resumes a context whose clock stands still for `STALL_MS`: one needless restart,
- *  nothing lost. This is the only place that allows it. Once the page leaves a clock that has never started alone, make
- *  it 0: a restart is then that fault come back, and must fail the scenes. */
-export const STILL_CLOCK_RESTARTS = 1;
+/** How many restarts of a clock that has not moved yet the radio's scenes let pass (`keptRunning`): none. An audio
+ *  device slow to start leaves a running context's clock at 0 for a second and more, and the page (`watchClock` in
+ *  `src/app/audio.ts`) leaves that clock alone: a restart, or a new context, would begin the wait again and lose the
+ *  first sound. */
+export const STILL_CLOCK_RESTARTS = 0;
 
 /** Whether the sound, once it ran (`soundStart`), was never stopped: no restart after its clock had moved, and no more
  *  than `STILL_CLOCK_RESTARTS` before. */
