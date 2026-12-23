@@ -32,7 +32,7 @@ something no enabled family models (`ngfxe_catalogue::modelled`).
 |---|---|
 | `upp` | built, on by default: the DCT-4 phones on the UPP8M chip line |
 | `tiku` | built, in no default bundle, being brought up: the 6230 (`ngfxe-products-tiku`: three boards sharing one key set), run by `ngfxe-node-tiku` over the blocks of `ngfxe-ip-tiku` and `ngfxe-ip-wd2` and those it borrows from `ngfxe-ip-upp` and `ngfxe-ip-lead3` |
-| `wd2` | built, in no default bundle, being brought up: the 7610 (`ngfxe-products-wd2`: one board), run by `ngfxe-node-wd2` over the blocks of `ngfxe-ip-wd2` and those it borrows from `ngfxe-ip-upp`, `ngfxe-ip-tiku` and `ngfxe-ip-lead3`, its software on both cores as far as S60's start |
+| `wd2` | built, in no default bundle, being brought up: the 7610 and the 6600 (`ngfxe-products-wd2`: a board each), run by `ngfxe-node-wd2` over the blocks of `ngfxe-ip-wd2` and those it borrows from `ngfxe-ip-upp`, `ngfxe-ip-tiku` and `ngfxe-ip-lead3`, their software on both cores to S60's idle screen |
 | `rap` (BB5), `mad` (DCT-3) | not built: their boards exist only as [sketches](#the-sketches) |
 
 A new family adds crates: a node crate, a products crate and models for the chips the project lacks. It also adds one
@@ -161,6 +161,7 @@ stand-in nothing measures. A rule there names its source.
 | Nokia 8310, NHM-7 | `nhm7-0801` | MCU 06.20 (Verified) | `dct4-ppm` | `nhm-7/blue` |
 | Nokia 6020, RM-30 | `rm30-r1` | MCU 05.22 (Verified); 03.52 (Bringup) | `dct4-image` | `rm-30/graphite` |
 | Nokia 6230, RH-12 (`tiku`) | `rh12-0660`, `rh12-0700`, `rh12-0720` | eleven, MCU 03.14 to 05.50 (Bringup) | `dct4-tiku` | `rh-12/graphite` |
+| Nokia 6600, NHL-10 (`wd2`) | `nhl10-8414` | MCU 5.53.0 (Bringup) | `dct4-wd2` | none yet |
 | Nokia 7610, RH-51 (`wd2`) | `rh51-r1` | MCU 4.0421.4 (Bringup) | `dct4-wd2` | `rh-51/black-red` |
 
 A phone can be held back from the apps until it is verified at real time: its product is listed in
@@ -176,7 +177,7 @@ folder: its identity and pairing, no board, no build. [Adding a phone](../guide/
 ### The sketches
 
 `ngfxe-products-sketches` holds seven sketches of families not built yet, or of a die no node crate has a revision
-row for: the 6600 (UPP_WD2 v3.2), the 9500 Communicator, the 3310, the 5110, the 5500, the N70 and the 5800. The 9500
+row for: the 6600's earlier board (UPP_WD2 v3.2), the 9500 Communicator, the 3310, the 5110, the 5500, the N70 and the 5800. The 9500
 and the N70 each pair a modem node (`cmt`) with an OMAP1 application processor (`ape`).
 
 Written from the product catalog with the same types, the sketches prove the vocabulary can describe those boards.
@@ -242,7 +243,7 @@ which boots and factory commands the phone is run through, each stage an emulato
 | `dct4-ppm` | packages of early phones, which hold a main image and language packs and no content (the 8310's): lays the image and one language pack where their containers say, the pack deciphered with the image's key. The phone formats its permanent memory in its first start, and the factory state is set the same way |
 | `dct4-s30` | Series 30 packages (the 2300's): the lay of `dct4-ppm`, then the full factory set, as the package asks |
 | `dct4-tiku` | a TIKU build (the 6230's): the package's own first boot, both DSPs on their own code. The phone formats its erased NAND, unpacks the content pack from the flash window over the FBUS cable's request, gets the language pack over the window and a full factory set; `ngfxe factory build <build>` makes it with the feature `tiku` |
-| `dct4-wd2` | a WD2 build (the 7610's), being brought up: lays the core and its variant, deciphered with the core's key and held to Nokia's two ROM digests. Over the FBUS cable the phone then takes a full factory set, the start-up reason its C: drive's first start reads (a stand-in) and the receive tuning its DSP asks for (made from the emulated board's receiver, as the 6220's is). In its first boot the phone formats the drive and restores its factory settings itself. `ngfxe factory build <build>` makes it with the feature `wd2`, and `ngfxe factory publish` publishes it, its stamp naming what the lay leaves out |
+| `dct4-wd2` | a WD2 build (the 7610's and the 6600's), being brought up: lays the core and its variant, deciphered with the core's key and held to Nokia's two ROM digests. Over the FBUS cable the phone then takes a full factory set, the start-up reason its C: drive's first start reads (a stand-in) and the receive tuning its DSP asks for (made from the emulated board's receiver, as the 6220's is). In its first boot the phone formats the drive and restores its factory settings itself. `ngfxe factory build <build>` makes it with the feature `wd2`, and `ngfxe factory publish` publishes it, its stamp naming what the lay leaves out |
 
 After the factory state is set, the factory writes ngfxe's own settings on the die (`BuildPins::settings`), each
 record written as the phone writes it: the new copy at the free end of a page, any old one marked as replaced.

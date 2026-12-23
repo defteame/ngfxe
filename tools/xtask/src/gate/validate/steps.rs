@@ -1037,8 +1037,9 @@ pub(super) static STEPS: &[Row] = &[
     // digests, then booted for its factory state and its first boot, each step held to the phone's own answer (the
     // factory set, the start-up reason and the receive tuning written and read back, the C: drive formatted, the
     // phone's own write of the reason read back, the power-offs), its die made once and kept in the die cache
-    // (NGFXE_CACHE) and started again, keeping its C: drive; its installer's table offering its reference variant
-    // (needs NGFXE_FIRMWARES; each leg skips, and says so, without it)
+    // (NGFXE_CACHE) and started again, keeping its C: drive; its installer's table offering its reference variant;
+    // and the 6600's build made the same way into the die it pins (needs NGFXE_FIRMWARES; each leg skips, and says so,
+    // without it)
     Row::new(
         "features-wd2-factory",
         "check-features: the wd2 family's factory trials",
@@ -1063,8 +1064,9 @@ pub(super) static STEPS: &[Row] = &[
              the receive tuning written and read back, the power-off), its first boot no longer finds the reason and \
              formats its C: drive by the phone's own code as recorded or no longer writes its own reason (100) once \
              its factory settings are restored, its die is no longer the one its build pins, the die started again no \
-             longer mounts and keeps its C: drive (no block erased) with the screen recorded, or its installer's \
-             table no longer offers its reference variant",
+             longer mounts and keeps its C: drive (no block erased) with the screen recorded, its installer's \
+             table no longer offers its reference variant, or the family's second phone is no longer made into the \
+             die its build pins as recorded",
         ),
     )
     .of("wd2"),

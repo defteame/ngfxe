@@ -33,6 +33,10 @@ fn the_short_version_and_the_global_core_resolve_to_the_four_die_board() {
     let pins = nhl10::V5_53_0.pins.expect("the EUR package");
     assert_eq!(pins.member(ImageRole::Mcu), Some("NHL105530.C1"));
     assert_eq!(pins.member(ImageRole::Ppm), Some("NHL105530.A3"));
+    assert!(matches!(
+        nhl10::V5_53_0.status,
+        BuildStatus::Bringup { die: Some(_), .. }
+    ));
     assert_eq!(pins.board.id, b.id);
     for key in [None, Some(pins.mcu.unwrap().sha256)] {
         let image = FirmwareIdentity {
