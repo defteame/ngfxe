@@ -574,8 +574,8 @@ const CLIP: &[u8] = include_bytes!("../media/clip660.3gp");
 
 /// A folder a person chose, as the phone names it and as a person reads it.
 #[cfg(feature = "tiku")]
-fn chosen(path: &[&str], words: &str) -> ngfxe_content::plan::PutInto {
-    ngfxe_content::plan::PutInto {
+fn chosen(path: &[&str], words: &str) -> plan::PutInto {
+    plan::PutInto {
         id: None,
         path: path.iter().map(|p| (*p).to_owned()).collect(),
         words: words.to_owned(),
