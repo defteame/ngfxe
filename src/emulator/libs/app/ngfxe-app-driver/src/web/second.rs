@@ -5,7 +5,7 @@
 //! worker runs in this module instantiated again ([`second_serve`]).
 
 use js_sys::{Function, Reflect};
-use ngfxe_emu_session::line::{FarLine, Lines, Look, NearLine};
+use ngfxe_emu_session::line::{FarLine, Lines, Look, NearLine, Until};
 use wasm_bindgen::prelude::wasm_bindgen;
 use wasm_bindgen::{JsCast as _, JsValue};
 
@@ -37,7 +37,7 @@ extern "C" {
     #[wasm_bindgen(method, js_name = body)]
     fn put_body(this: &Far, body: &[u8]);
     #[wasm_bindgen(method)]
-    fn rest(this: &Far, taken: u32, step: u32);
+    fn rest(this: &Far, until: u32, step: u32);
     #[wasm_bindgen(method, js_name = clock)]
     fn far_clock(this: &Far) -> f64;
 }
@@ -90,8 +90,13 @@ impl FarLine for FarPage {
     fn body(&mut self, body: &[u8]) {
         self.0.put_body(body);
     }
-    fn rest(&mut self, seen: Look) {
-        self.0.rest(seen.taken, seen.step);
+    fn rest(&mut self, until: Until) {
+        // `src/second.ts`'s numbers
+        match until {
+            Until::Order => self.0.rest(1, 0),
+            Until::Step(s) => self.0.rest(2, s),
+            Until::Room => self.0.rest(3, 0),
+        }
     }
     fn clock(&mut self) -> u64 {
         (self.0.far_clock() * 1e6) as u64

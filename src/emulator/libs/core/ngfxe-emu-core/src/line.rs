@@ -52,6 +52,17 @@ pub struct Look {
     pub order: bool,
 }
 
+/// What the far end rests for besides an order.
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+pub enum Until {
+    /// The machine's node passes a step, its low word.
+    Step(u32),
+    /// There is room on the line for an item of the node's.
+    Room,
+    /// Nothing: it has nothing to do before an order.
+    Order,
+}
+
 /// The far end, where the part runs.
 pub trait FarLine {
     /// What is on the line.
@@ -62,8 +73,8 @@ pub trait FarLine {
     fn put(&mut self, words: &[u32]) -> usize;
     /// Hands the part's own bytes over.
     fn body(&mut self, body: &[u8]);
-    /// Waits a while, until something on the line is not as in `seen`.
-    fn rest(&mut self, seen: Look);
+    /// Waits a while: for an order, for what `until` says, or for nothing else.
+    fn rest(&mut self, until: Until);
     /// The host's time, as [`NearLine::clock`].
     fn clock(&mut self) -> u64;
 }

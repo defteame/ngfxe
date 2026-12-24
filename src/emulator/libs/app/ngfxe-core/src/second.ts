@@ -22,10 +22,11 @@ const TAIL = 6; // words put on the ring
 const HEAD = 7; // words taken off it
 const CAME = 8; // states handed over
 const BODY_LEN = 9;
-const ASLEEP = 10; // the second worker sleeps
+const ASLEEP = 10; // the second worker sleeps, and what for: 0 awake, else one of FOR_*
 const BELL = 11; // what wakes it
 const GONE = 12; // it runs no more
 const READY = 13;
+const NEEDS = 14; // FOR_STEP's step, its low word
 const WORDS = 64;
 
 /** Words of an item, and those the ring holds. */
@@ -35,7 +36,12 @@ const RING = ITEM << 14;
 const ORDER_BYTES = 6 << 20;
 const BODY_BYTES = 1 << 20;
 
-/** Looks at the buffer before a worker sleeps. */
+/** What the second worker sleeps for besides an order (`Until`): nothing, a step passed, room for an item. */
+const FOR_ORDER = 1;
+const FOR_STEP = 2;
+const FOR_ROOM = 3;
+
+/** Looks at the buffer before the machine's worker sleeps. */
 const LOOKS = 10_000;
 
 const BYTES = WORDS * 4 + RING * 4 + ORDER_BYTES + BODY_BYTES;
@@ -61,6 +67,20 @@ class Line {
   ringBell(): void {
     Atomics.add(this.h, BELL, 1);
     if (Atomics.load(this.h, ASLEEP) !== 0) Atomics.notify(this.h, BELL);
+  }
+
+  /** Whether the second worker can go on: an order, or what it sleeps for is there. */
+  there(what: number): boolean {
+    const { h } = this;
+    if (Atomics.load(h, ASKED) !== Atomics.load(h, GOT)) return true;
+    if (what === FOR_ORDER) return false;
+    if (what === FOR_STEP) return ((Atomics.load(h, STEP) - Atomics.load(h, NEEDS)) | 0) >= 0;
+    return RING - ((Atomics.load(h, TAIL) - Atomics.load(h, HEAD)) | 0) >= ITEM;
+  }
+
+  /** Wakes the second worker where it sleeps for `what` and that is there. */
+  wake(what: number): void {
+    if (Atomics.load(this.h, ASLEEP) === what && this.there(what)) this.ringBell();
   }
 }
 
@@ -103,7 +123,7 @@ export class NearEnd {
     const { h } = this.#l;
     Atomics.store(h, TAKEN, taken | 0);
     Atomics.store(h, STEP, step | 0);
-    if (Atomics.load(h, ASLEEP) !== 0) this.#l.ringBell();
+    this.#l.wake(FOR_STEP);
   }
 
   take(out: Uint32Array, wait: boolean): number {
@@ -125,7 +145,7 @@ export class NearEnd {
     out.set(ring.subarray(at, at + one));
     if (one < n) out.set(ring.subarray(0, n - one), one);
     Atomics.store(h, HEAD, (head + n) | 0);
-    if (Atomics.load(h, ASLEEP) !== 0) this.#l.ringBell();
+    this.#l.wake(FOR_ROOM);
     return n;
   }
 
@@ -190,17 +210,14 @@ export class FarEnd {
     Atomics.notify(h, CAME);
   }
 
-  /** Waits a while, until an order comes, the machine passes steps or takes words. */
-  rest(taken: number, step: number): void {
+  /** Sleeps, a second at most, until an order comes or `what` (FOR_*, `step` with FOR_STEP) is there. It is ahead of the
+   *  machine by most of its lead then, or has nothing to do: to look for a while first would only keep a core busy. */
+  rest(what: number, step: number): void {
     const { h } = this.#l;
-    const still = () =>
-      Atomics.load(h, ASKED) === Atomics.load(h, GOT) &&
-      Atomics.load(h, STEP) === (step | 0) &&
-      Atomics.load(h, TAKEN) === (taken | 0);
-    for (let i = 0; i < LOOKS; i++) if (!still()) return;
+    Atomics.store(h, NEEDS, step | 0);
     const bell = Atomics.load(h, BELL);
-    Atomics.store(h, ASLEEP, 1);
-    if (still()) Atomics.wait(h, BELL, bell, 1000);
+    Atomics.store(h, ASLEEP, what);
+    if (!this.#l.there(what)) Atomics.wait(h, BELL, bell, 1000);
     Atomics.store(h, ASLEEP, 0);
   }
 }

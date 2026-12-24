@@ -121,13 +121,65 @@ describe("the line", () => {
     then = () => near.order(Uint8Array.of(5));
     expect([...far.order()]).toEqual([5]);
     expect(rung).toContain(slept[0]);
-    for (const wake of [() => near.passed(1, 1), () => near.order(Uint8Array.of(6))]) {
+    // FOR_STEP, FOR_ORDER: src/second.ts
+    for (const [what, wake] of [
+      [2, () => near.passed(1, 1)],
+      [1, () => near.order(Uint8Array.of(6))],
+    ] as const) {
       rung.length = slept.length = 0;
       then = wake;
-      far.rest(slept.length, 0);
+      far.rest(what, 1);
       expect(slept.length).toBe(1);
       expect(rung).toContain(slept[0]);
       near.passed(0, 0);
     }
+  });
+
+  it("lets the second worker sleep through what is of no use to it", () => {
+    const { near, far } = line();
+    const rung: number[] = [];
+    let slept = 0;
+    let then = (): void => undefined;
+    vi.spyOn(Atomics, "notify").mockImplementation((_, k) => rung.push(k));
+    vi.spyOn(Atomics, "wait").mockImplementation(() => {
+      slept += 1;
+      then();
+      return "ok";
+    });
+    const out = new Uint32Array(6);
+    // the step it needs lies past the words' end
+    near.passed(0, 0xffff_ff00);
+    then = () => {
+      near.passed(3, 0xffff_fff0);
+      near.take(out, false);
+      expect(rung).toEqual([]);
+      near.passed(3, 0x10);
+      expect(rung.length).toBe(1);
+    };
+    far.rest(2, 0x10);
+    expect(slept).toBe(1);
+    // passed by now: no sleep at all
+    far.rest(2, 0xffff_fff8);
+    expect(slept).toBe(1);
+    // the ring full: room wakes it, a step doesn't
+    for (let n = 1; n > 0;) n = far.put(new Uint32Array(6 * 1024));
+    rung.length = 0;
+    then = () => {
+      near.passed(4, 0x1000);
+      expect(rung).toEqual([]);
+      near.take(out, false);
+      expect(rung.length).toBe(1);
+    };
+    far.rest(3, 0);
+    expect(slept).toBe(2);
+    // nothing to do: only an order
+    rung.length = 0;
+    then = () => {
+      near.passed(5, 0x2000);
+      near.take(out, false);
+      expect(rung).toEqual([]);
+    };
+    far.rest(1, 0);
+    expect(slept).toBe(3);
   });
 });

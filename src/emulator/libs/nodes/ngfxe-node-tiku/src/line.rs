@@ -15,7 +15,7 @@ use alloc::vec::Vec;
 use ngfxe_cpu_c55x::Config;
 use ngfxe_desc::ResolvedNode;
 use ngfxe_emu_core::build::NodeBuildOptions;
-use ngfxe_emu_core::line::{FarLine, NearLine};
+use ngfxe_emu_core::line::{FarLine, NearLine, Until};
 
 use crate::beside::XlatAsk;
 use crate::config::TikuOptions;
@@ -443,7 +443,14 @@ fn run(mut s: Second, cfg: Config, l: &mut dyn FarLine) {
             gather(&s, &mut made, &mut words, (0, 0));
             put(&mut words, l);
         }
-        l.rest(k);
+        l.rest(if !words.is_empty() {
+            Until::Room
+        } else if out && !s.halted() {
+            // the first step passed that leaves it a quarter of the lead to run
+            Until::Step((s.front() + lead / 4 + 1).wrapping_sub(lead) as u32)
+        } else {
+            Until::Order
+        });
     }
 }
 

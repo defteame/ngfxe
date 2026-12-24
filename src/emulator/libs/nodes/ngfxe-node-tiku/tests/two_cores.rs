@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 use ngfxe_desc::ResolvedNode;
 use ngfxe_emu_core::build::{Accel, LaidMedia, LaidMedium, NodeBuildOptions, Spawner};
-use ngfxe_emu_core::line::{FarLine, Lines, Look, NearLine};
+use ngfxe_emu_core::line::{FarLine, Lines, Look, NearLine, Until};
 use ngfxe_emu_core::surface::PhoneIo;
 use ngfxe_emu_core::{AgentId, Node, Plain, StepNode, Time};
 use ngfxe_emu_state::{Loader, Visitor, save};
@@ -553,10 +553,15 @@ impl FarLine for Far {
     fn clock(&mut self) -> u64 {
         self.0.ns()
     }
-    fn rest(&mut self, seen: Look) {
+    fn rest(&mut self, until: Until) {
         let (m, bell) = &*self.0.0;
         let h = m.lock().unwrap();
-        if h.order.is_none() && !h.closed && (h.taken, h.step) == (seen.taken, seen.step) {
+        let there = match until {
+            Until::Step(s) => h.step.wrapping_sub(s) as i32 >= 0,
+            Until::Room => h.words.len() < 64 * ITEM_WORDS,
+            Until::Order => false,
+        };
+        if h.order.is_none() && !h.closed && !there {
             let mut h = bell.wait_timeout(h, Duration::from_millis(20)).unwrap().0;
             h.lost = h.lost.saturating_sub(u32::from(h.waits && h.words.is_empty()));
         }
