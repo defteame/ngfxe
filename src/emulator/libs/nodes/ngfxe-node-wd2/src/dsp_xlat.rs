@@ -56,6 +56,11 @@ fn dsp_executor(
     }
 }
 
+/// How many of a kept profile's blocks may be away ahead of their first meeting in the browser, the run's own among them:
+/// few, since the one maker makes them in turn.
+#[cfg(target_arch = "wasm32")]
+const AHEAD: u32 = 2;
+
 /// The browser's executor: the run-time wasm executor, blocks made on the second worker when the worker's script started
 /// one, else in the core's worker.
 #[cfg(target_arch = "wasm32")]
@@ -66,7 +71,10 @@ fn dsp_executor(
     let host = ngfxe_xlat_wasm::js::JsHost::<C55x<DspRam>>::new().map_err(|_| String::from("no WebAssembly here"))?;
     Ok(ngfxe_xlat_wasm::exec::WasmExec::new(
         host,
-        ngfxe_xlat_wasm::exec::WasmOptions::default(),
+        ngfxe_xlat_wasm::exec::WasmOptions {
+            warm_ahead: Some(AHEAD),
+            ..ngfxe_xlat_wasm::exec::WasmOptions::default()
+        },
     ))
 }
 

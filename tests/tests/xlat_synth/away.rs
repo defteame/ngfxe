@@ -333,6 +333,8 @@ struct Hook {
     answers: Vec<(u32, u64, Vec<u8>, bool)>,
     /// How often a host asked for one.
     asked: u32,
+    /// How many there were at once, after each post.
+    at_once: Vec<usize>,
 }
 
 impl Hook {
@@ -343,6 +345,7 @@ impl Hook {
             opened: 0,
             answers: Vec::new(),
             asked: 0,
+            at_once: Vec::new(),
         }))
     }
 
@@ -364,6 +367,7 @@ impl Hook {
     fn post(&mut self, channel: u32, id: u64, job: &[u8]) {
         let out = self.maker.make(job);
         self.answers.push((channel, id, out, false));
+        self.at_once.push(self.answers.len());
     }
 
     fn take(&mut self, channel: u32) -> Option<(u64, Vec<u8>)> {
@@ -423,13 +427,18 @@ type HookTranslator = Dispatcher<WasmExec<C55x, HookHost>>;
 /// A translator over the browser's executor whose makings go to `hook`, on a channel opened for it, made at a block's
 /// first meeting.
 fn hook_translator(hook: &Rc<RefCell<Hook>>) -> HookTranslator {
+    hook_translator_of(hook, WasmOptions::default())
+}
+
+/// ... with the executor's options `wasm`.
+fn hook_translator_of(hook: &Rc<RefCell<Hook>>, wasm: WasmOptions) -> HookTranslator {
     let channel = hook.borrow_mut().open(<C55x>::TAG.id);
     let host = HookHost {
         hook: Rc::clone(hook),
         channel,
     };
     Dispatcher::new(
-        WasmExec::new(host, WasmOptions::default()),
+        WasmExec::new(host, wasm),
         DispatchOptions {
             hot: 1,
             away: true,
@@ -561,4 +570,60 @@ fn an_entry_never_met_keeps_no_one_asking() {
     }
     assert_eq!(warm.stats.jobs, jobs, "no block is made any more");
     assert_eq!(hook.borrow().asked, asked, "and none is asked for");
+}
+
+/// The browser's executor told to make some of a warm start's blocks ahead ([`WasmOptions::warm_ahead`]): one is handed
+/// off only while fewer than that many blocks are away, the run's own among them, and every entry's turn comes. Told
+/// none, it makes those the run meets.
+#[test]
+fn no_more_of_a_warm_start_is_handed_off_ahead_than_the_executor_says() {
+    use ngfxe_xlat_c55x::cache::{parse_profile, profile_bytes};
+    const FAR: usize = 12;
+    let (mut a, mut b, mut ba, mut bb) = loop_case(1);
+    let mut cold = Dispatcher::new(Safe::new(), DispatchOptions::default());
+    lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut cold, 200).unwrap();
+    let met = parse_profile(&cold.cache.profile_bytes()).expect("a profile");
+    // entries the run never meets
+    let far = (1..=FAR as u32).map(|k| {
+        let mut e = met[0].clone();
+        e.pc += 0x100 * k;
+        e
+    });
+    let bytes = profile_bytes(&far.collect::<Vec<_>>());
+    for ahead in [0, 1, 2, 5] {
+        let hook = Hook::new(true);
+        let (mut a, mut b, mut ba, mut bb) = loop_case(1);
+        let mut warm = hook_translator_of(
+            &hook,
+            WasmOptions {
+                warm_ahead: Some(ahead),
+                ..WasmOptions::default()
+            },
+        );
+        assert!(Blocks::<SynthBus>::warm_from(&mut warm, &bytes));
+        // no answer comes: the run's own blocks are away
+        for _ in 0..300 {
+            lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut warm, 6).unwrap();
+        }
+        let handed = warm.stats.warm_ahead;
+        let own = warm.stats.jobs - handed;
+        assert!(own > 1, "{own}");
+        assert_eq!(
+            handed,
+            u64::from(ahead).saturating_sub(own),
+            "{ahead} ahead, {own} of the run's own"
+        );
+        for _ in 0..3_000 {
+            hook.borrow_mut().tick();
+            lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut warm, 6).unwrap();
+        }
+        let handed = warm.stats.warm_ahead as usize;
+        let after = hook.borrow().at_once[own as usize..].iter().copied().max();
+        println!("xlat_synth a warm start, {ahead} ahead: {own} of its own, {handed} handed off, {after:?} at once");
+        if ahead == 0 {
+            assert_eq!((handed, after), (0, None));
+        } else {
+            assert_eq!((handed, after), (FAR, Some(ahead as usize)), "{ahead} ahead");
+        }
+    }
 }
