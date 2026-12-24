@@ -6,7 +6,9 @@
 // page runs, which stays as it is. The pages, the die's phone and the downloads are the harness's (`h`); the driving is
 // drive.mjs's.
 import { createHash } from "node:crypto";
-import { readFileSync, statSync } from "node:fs";
+import { copyFileSync, readFileSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 import { openPage, sleep, until } from "../../../../../tools/browser/cdp.mjs";
 import {
@@ -335,6 +337,14 @@ async function usage(p, origin) {
   return (await p.send("Storage.getUsageAndQuota", { origin })).usage;
 }
 
+/** An Export's zip kept past the scene, whose downloads folder goes with it (the evidence of a die that is none of the
+ *  states read): where it is. */
+function keepExport(file) {
+  const to = join(process.env.NGFXE_TEST_TMP ?? tmpdir(), `ngfxe-owner-export-${process.pid}.zip`);
+  copyFileSync(file, to);
+  return to;
+}
+
 /** Every committed state a phone folder has from now on, by its die's SHA-256 as `read` gives it: read every quarter of
  *  a second (a running phone commits every 10 s), the first before this returns, until the function returned is called,
  *  which gives them. */
@@ -461,15 +471,18 @@ export function ownerScenes(h) {
       // waits on them); its card's menu and the item are pressed where each stands still, checked to have taken
       await b.cdp.send("Target.activateTarget", { targetId: a.targetId });
       await until(() => a.eval(`document.visibilityState === "visible" || null`), 10000, "A's tab in front");
+      const commitsBefore = await commits();
       const states = await statesOf(async () =>
         idb
           ? ((await keptFiles(pb, folder, true))["media/upp.nor"]?.sha256 ?? null)
           : (await committedIn(pb, folder)).committed,
       );
       await exportCard(a, name);
-      const zip = readFileSync(await zipWait(a, dl, errors));
+      const zipFile = await zipWait(a, dl, errors);
+      const zip = readFileSync(zipFile);
       const zipDie = zipEntry(zip, "media/upp.nor");
       const had = await states();
+      const commitsAfter = await commits();
       const aSaid = await toasts(a);
       const verdict = steadyVerdict(steady);
       const late = writesOnceTaken(await loggedWrites(a, workersA), folder, start.from);
@@ -501,7 +514,13 @@ export function ownerScenes(h) {
           after: late.after.slice(0, 10),
         },
         files_at_b: atB,
-        exported: { die: zipDie === null ? null : sha256(zipDie), states: had },
+        exported: {
+          die: zipDie === null ? null : sha256(zipDie),
+          states: had,
+          // B's commits while the states were read: more of them than states read, and the exported one may be one missed
+          commits: [commitsBefore, commitsAfter],
+          kept: checks.a_export_committed ? null : keepExport(zipFile),
+        },
         said: aSaid,
         errors,
       };
