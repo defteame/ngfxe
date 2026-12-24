@@ -191,7 +191,7 @@ impl Fab {
             return false;
         }
         if c != l.counts.2
-            && crate::quiet::due(crate::quiet::Moves::Ctsi, &self.d, self.levers.ctsi_edges) < self.quiet_until
+            && crate::quiet::due(crate::quiet::Moves::Ctsi, &self.d, self.levers.ctsi_edges) < self.window()
         {
             return false;
         }

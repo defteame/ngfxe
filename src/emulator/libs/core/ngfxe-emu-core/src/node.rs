@@ -292,6 +292,10 @@ pub trait Node {
     /// snapshot starts them from zero.
     fn loaded(&mut self) {}
 
+    /// Called before a save visits any section and before a load: what the node keeps elsewhere for speed comes home, so
+    /// its agents and sections are whole.
+    fn settle(&mut self) {}
+
     /// The node's diagnostics since the last call, oldest first. The machine takes them after every call into the
     /// node, so a model's lines keep their place among the runner's.
     fn take_diags(&mut self, out: &mut Vec<DiagEvent>) {

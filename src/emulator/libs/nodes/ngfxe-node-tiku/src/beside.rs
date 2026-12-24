@@ -1,0 +1,856 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The A-DSP on a processor core of its own (the switch [`crate::levers::TWO_CORES`], off as built). The core runs
+//! ahead in a second node ([`crate::second`]) on copies of the blocks it reaches; this node stays the whole machine.
+//! While the A-DSP is out, its gate is shown closed here, and what it did outside its own memory comes as records.
+//! Each step that has any becomes a due of the device phase: before the phase, in the A-DSP's place of the step, this
+//! node performs the accesses on the real blocks and the real memory, compares every value read with the one the core
+//! took, and does what follows a run (the mail's lines, the sampling). The A-DSP's lines, worked out here where every
+//! sampling works them out, are compared with those it was given.
+//!
+//! So up to the first difference the core has run as it runs by turns: it is given the same values and the same lines
+//! at the same places. At a difference this node keeps what is right, the second node goes back to it and on from the
+//! true value ([`crate::second::Second::back`]). A wrong guess costs time only.
+//!
+//! What the second node cannot carry (a hold, a reset, the clock, the NOR's commands, its transfer block, code another
+//! master writes, a save) brings the A-DSP home at a step's top ([`TikuNode::beside_home`]), and it runs here by turns
+//! until it goes out again.
+
+use alloc::boxed::Box;
+use alloc::format;
+use alloc::string::String;
+use alloc::vec::Vec;
+
+use ngfxe_cpu_c55x::C55xBus;
+use ngfxe_desc::ResolvedNode;
+use ngfxe_emu_core::build::{LaidMedia, NodeBuildOptions};
+use ngfxe_emu_core::{GateReasons, IrqInputs, Origin, PowerMode, Time};
+use ngfxe_ip_upp::dspmif::tiku::held;
+use ngfxe_subsys_lead3::instance::PROGRAM_SPACE;
+
+use crate::config::TikuOptions;
+use crate::dsp_bus::RINGS_BIT;
+use crate::fabric::{Fab, ticks};
+use crate::node::TikuNode;
+use crate::second::{Body, Kind, NoNet, Place, Rec, Second, Start, Why, flash_window, put, seen_at};
+
+/// The A-DSP's index.
+const A: usize = 1;
+/// How far the second node runs ahead, in steps: 20 codec frames.
+pub(crate) const LEAD: u64 = 65_000;
+/// Steps between its kept points: 4 codec frames.
+pub(crate) const EVERY: u64 = 13_000;
+/// The first pause at home after a reason that may come again, in steps.
+const PAUSE: u64 = 4_096;
+/// The longest.
+const PAUSE_MAX: u64 = 1 << 20;
+
+/// The DSP PLL's facts the A-DSP's clock follows.
+type PllMarks = (bool, u16, Option<(u64, u64, u32)>);
+
+/// Set-backs where nothing differs, and homes nothing asks for: what they put back must be what was there.
+#[derive(Copy, Clone, Debug, Default)]
+pub(crate) struct Force {
+    /// At every so many places a set-back may go to; 0: none.
+    pub(crate) every: u64,
+    /// At one place in 64, chosen by this seed; 0: none.
+    pub(crate) random: u64,
+    /// Home at every so many steps' ends; 0: never.
+    pub(crate) home: u64,
+    places: u64,
+    ends: u64,
+}
+
+impl Force {
+    /// Whether the place come to now is one.
+    fn here(&mut self) -> bool {
+        self.places += 1;
+        let mut hit = self.every != 0 && self.places.is_multiple_of(self.every);
+        if self.random != 0 {
+            // xorshift64
+            self.random ^= self.random << 13;
+            self.random ^= self.random >> 7;
+            self.random ^= self.random << 17;
+            hit |= self.random >> 58 == 0;
+        }
+        hit
+    }
+
+    fn home(&mut self) -> bool {
+        self.ends += 1;
+        self.home != 0 && self.ends.is_multiple_of(self.home)
+    }
+}
+
+/// What the A-DSP on a core of its own did (`crate::levers::TWO_CORES`), for the report.
+#[derive(Copy, Clone, Debug, Default)]
+pub struct TwoCoresStats {
+    /// Times it went out.
+    pub outs: u64,
+    /// Times it came home: asked for (a save, a switch), then the second node's own reasons (a new page of code, code
+    /// in the SDRAM, its transfer block, an access refused, a stop), an input of the machine's, code written by others.
+    pub homes: [u64; 8],
+    /// Set-backs: a value read, lines given, lines that never came; then forced: after a read, at a step's top, after
+    /// the run in a step.
+    pub backs: [u64; 6],
+    /// Steps with accesses of its own performed on the machine's blocks.
+    pub slots: u64,
+    /// Those accesses.
+    pub accesses: u64,
+    /// Steps it was out, those since it last went out not among them.
+    pub steps_out: u64,
+}
+
+/// The second node, by turns on the machine's own thread or on one of its own.
+enum Peer {
+    Turns(Box<Second>),
+    #[cfg(not(target_arch = "wasm32"))]
+    Thread(Box<crate::link::Threaded>),
+}
+
+impl Peer {
+    fn start(&mut self, s: Box<Start>, lead: u64) {
+        match self {
+            Peer::Turns(p) => {
+                let _ = lead;
+                p.start(*s);
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            Peer::Thread(p) => p.start(s, lead),
+        }
+    }
+
+    fn back(&mut self, at: u64, last: Option<Rec>, place: Place, truth: crate::second::Truth) {
+        match self {
+            Peer::Turns(p) => p.back(at, last, place, truth),
+            #[cfg(not(target_arch = "wasm32"))]
+            Peer::Thread(p) => p.back(at, last, place, truth),
+        }
+    }
+
+    fn home(&mut self, at: u64, step: u64) -> Body {
+        match self {
+            Peer::Turns(p) => p.home(at, step),
+            #[cfg(not(target_arch = "wasm32"))]
+            Peer::Thread(p) => p.home(at, step),
+        }
+    }
+
+    /// Waits until every step below `step` is done there, the records below `taken` taken and step `passed` passed here.
+    fn wait(&mut self, taken: u64, passed: u64, step: u64, lead: u64) {
+        match self {
+            Peer::Turns(p) => {
+                if p.front() < step && !p.halted() {
+                    p.passed(taken, passed);
+                    p.run(step + lead, |_| false);
+                }
+            }
+            #[cfg(not(target_arch = "wasm32"))]
+            Peer::Thread(p) => {
+                p.passed(taken, passed);
+                p.wait(step);
+            }
+        }
+    }
+
+    /// The step below which every record is made; `None` while it goes back.
+    fn front(&self) -> Option<u64> {
+        match self {
+            Peer::Turns(p) => Some(p.front()),
+            #[cfg(not(target_arch = "wasm32"))]
+            Peer::Thread(p) => p.front().map(|(f, _)| f),
+        }
+    }
+
+    fn get(&self, i: u64) -> Option<Rec> {
+        match self {
+            Peer::Turns(p) => p.get(i),
+            #[cfg(not(target_arch = "wasm32"))]
+            Peer::Thread(p) => p.get(i),
+        }
+    }
+
+    fn report(&self) -> String {
+        match self {
+            Peer::Turns(p) => format!("by turns, kept {} rerun {} steps", p.work.kept, p.work.rerun_steps),
+            #[cfg(not(target_arch = "wasm32"))]
+            Peer::Thread(p) => format!(
+                "on a thread, kept {} rerun {} steps; waited for it {} time(s), {} asleep, {:.3} s, {:.3} s of them after a \
+                 set-back or a start; it ran {:.3} s, went back {:.3} s, started {:.3} s",
+                p.work().kept,
+                p.work().rerun_steps,
+                p.waits,
+                p.sleeps,
+                p.waited.as_secs_f64(),
+                p.waited_back.as_secs_f64(),
+                p.busy(0),
+                p.busy(1),
+                p.busy(2),
+            ),
+        }
+    }
+}
+
+/// The machine's node's side.
+pub(crate) struct Beside {
+    peer: Option<Peer>,
+    /// The second node on a thread of its own.
+    pub(crate) threaded: bool,
+    made_of: (ResolvedNode, NodeBuildOptions, TikuOptions),
+    pub(crate) on: bool,
+    pub(crate) out: bool,
+    /// The next record.
+    n: u64,
+    /// The lines the A-DSP has, by the records taken.
+    lines: IrqInputs,
+    /// The sampling in progress follows the A-DSP's place in the step.
+    after: bool,
+    pll: PllMarks,
+    nor: (u64, u64),
+    /// The flash window the second node holds: its offset, the NOR's changes at its copy.
+    flash: Option<(u32, (u64, u64))>,
+    /// The step the device phase must come to for the A-DSP.
+    due: u64,
+    rest: u64,
+    pause: u64,
+    since: u64,
+    pages: Vec<u32>,
+    pub(crate) lead: u64,
+    pub(crate) every: u64,
+    /// Set-backs and homes nothing asked for (for the tests).
+    pub(crate) force: Force,
+    pub(crate) count: TwoCoresStats,
+}
+
+/// Why it came home, for [`TwoCoresStats::homes`]; the second node's own reasons are `Why`'s numbers.
+#[derive(Copy, Clone)]
+enum For {
+    Settle = 0,
+    Input = 6,
+    Code = 7,
+}
+
+impl Beside {
+    pub(crate) fn new(made_of: (ResolvedNode, NodeBuildOptions, TikuOptions)) -> Beside {
+        Beside {
+            peer: None,
+            threaded: cfg!(not(target_arch = "wasm32")),
+            made_of,
+            on: false,
+            out: false,
+            n: 0,
+            lines: IrqInputs::NONE,
+            after: false,
+            pll: (false, 0, None),
+            nor: (0, 0),
+            flash: None,
+            due: u64::MAX,
+            rest: 0,
+            pause: PAUSE,
+            since: 0,
+            pages: Vec::new(),
+            lead: LEAD,
+            every: EVERY,
+            force: Force::default(),
+            count: TwoCoresStats::default(),
+        }
+    }
+
+    /// The second node given up, its thread with it: the next time out makes another. The A-DSP is home.
+    pub(crate) fn part(&mut self) {
+        debug_assert!(!self.out, "the A-DSP is out");
+        self.peer = None;
+        self.flash = None;
+    }
+
+    /// The report's line.
+    pub(crate) fn report(&self) -> String {
+        let c = &self.count;
+        let w = self.peer.as_ref().map(Peer::report).unwrap_or_default();
+        format!(
+            "two-cores out {} time(s), {} steps; {} slots, {} accesses; homes: asked {} page {} sdram {} transfer {} \
+             access {} stop {} input {} code {}; backs: value {} line {} no line {}, forced: read {} top {} \
+             tail {}; {w}",
+            c.outs,
+            c.steps_out,
+            c.slots,
+            c.accesses,
+            c.homes[0],
+            c.homes[1],
+            c.homes[2],
+            c.homes[3],
+            c.homes[4],
+            c.homes[5],
+            c.homes[6],
+            c.homes[7],
+            c.backs[0],
+            c.backs[1],
+            c.backs[2],
+            c.backs[3],
+            c.backs[4],
+            c.backs[5]
+        )
+    }
+
+    /// Waits until every step below `step` is done there.
+    fn wait(&mut self, now: u64, step: u64) {
+        let (n, lead) = (self.n, self.lead);
+        if let Some(p) = self.peer.as_mut() {
+            p.wait(n, now.saturating_sub(1), step, lead);
+        }
+    }
+
+    fn next(&self) -> Option<Rec> {
+        self.peer.as_ref()?.get(self.n)
+    }
+
+    /// The step whose phase the next record needs.
+    fn due_of(&self, now: u64) -> u64 {
+        if !self.out {
+            // past its rest every phase looks whether it may go: none is asked for
+            return if self.on && now < self.rest {
+                self.rest
+            } else {
+                u64::MAX
+            };
+        }
+        // the front first: a record made since is of a step at or past it
+        let front = self.peer.as_ref().and_then(Peer::front);
+        match (front, self.next()) {
+            (None, _) => now + 1,
+            (_, Some(r)) => r.step + 1,
+            (Some(f), None) => f + 1,
+        }
+    }
+}
+
+fn pll_marks(f: &Fab) -> PllMarks {
+    let p = &f.d.pll[0];
+    (
+        p.locked,
+        p.pllcr,
+        p.lle.as_deref().map(|l| (l.rate_num, l.rate_den, l.ref_hz)),
+    )
+}
+
+fn nor_marks(f: &Fab) -> (u64, u64) {
+    (f.d.nor.nor.n_program, f.d.nor.nor.n_erase)
+}
+
+impl Fab {
+    /// The quiet window's end by the blocks alone, without the A-DSP's due.
+    pub(crate) fn window(&self) -> u64 {
+        if self.quiet_until == self.cut.0 {
+            self.cut.1
+        } else {
+            self.quiet_until
+        }
+    }
+}
+
+impl TikuNode {
+    /// What the A-DSP on a core of its own did, for the report: nothing where it never went out.
+    #[must_use]
+    pub fn two_cores_lines(&self) -> Vec<String> {
+        let Some(b) = self.beside.as_deref().filter(|b| b.count.outs != 0) else {
+            return Vec::new();
+        };
+        alloc::vec![
+            b.report(),
+            format!(
+                "two-cores the MCU met the A-DSP's block {} time(s) while it was out",
+                self.fab.block_met.1
+            ),
+        ]
+    }
+
+    /// What the A-DSP on a core of its own did so far.
+    #[must_use]
+    pub fn two_cores_stats(&self) -> TwoCoresStats {
+        self.beside.as_deref().map(|b| b.count).unwrap_or_default()
+    }
+
+    /// Whether the A-DSP is out.
+    pub(crate) fn beside_out(&self) -> bool {
+        self.beside.as_deref().is_some_and(|b| b.out)
+    }
+
+    /// The A-DSP's due put into the quiet window's end.
+    fn beside_cut(&mut self) {
+        let (own, now) = (self.fab.window(), self.fab.cx.now);
+        let due = match self.beside.as_deref_mut() {
+            Some(b) => {
+                b.due = b.due_of(now);
+                b.due
+            }
+            None => u64::MAX,
+        };
+        if due < own {
+            self.fab.cut = (due, own);
+            self.fab.quiet_until = due;
+        } else {
+            self.fab.cut = (u64::MAX, u64::MAX);
+            self.fab.quiet_until = own;
+        }
+    }
+
+    /// The window's end set by a caller: the A-DSP's due put into it again.
+    pub(crate) fn beside_recut(&mut self) {
+        self.fab.cut = (u64::MAX, u64::MAX);
+        if self.beside.is_some() {
+            self.beside_cut();
+        }
+    }
+
+    /// The device phase at the context's time, the A-DSP's place in the step before it.
+    pub(crate) fn beside_phase(&mut self, forced: bool) {
+        let Some(b) = self.beside.as_deref().filter(|b| b.on || b.out) else {
+            self.fab.device_phase(forced);
+            return;
+        };
+        let (due, out) = (b.due, b.out);
+        self.fab.quiet_until = self.fab.window();
+        self.fab.cut = (u64::MAX, u64::MAX);
+        let now = self.fab.cx.now;
+        if out && now >= due {
+            self.beside_slot(now);
+        }
+        self.fab.device_phase(forced);
+        if out && self.beside.as_deref_mut().is_some_and(|b| b.out && b.force.home()) {
+            let now = self.fab.cx.now;
+            self.beside_home_at(now, For::Settle as usize);
+        }
+        if !self.beside_out() && self.beside_may_go() {
+            if self.fab.levers.dsp_stale {
+                self.sample_dsps();
+            }
+            if self.beside_may_go() {
+                self.beside_go();
+            }
+        }
+        self.beside_cut();
+    }
+
+    /// Whether the A-DSP may go out now, at a step's top.
+    fn beside_may_go(&self) -> bool {
+        let f = &*self.fab;
+        let (Some(b), Some(d)) = (self.beside.as_deref(), self.dsps.as_deref()) else {
+            return false;
+        };
+        let gate = d[A].agent.gate();
+        b.on && f.cx.now >= b.rest
+            && self.on
+            && (gate.is_open() || gate == GateReasons::IDLE)
+            && f.d.uem.power_state() == PowerMode::On
+            && f.d.pll[0].locked
+            && (f.d.ctsi.ctsi.system_select() >> RINGS_BIT[A]) & 1 != 0
+            && !held(&f.d.dspmif[A])
+            && f.d.nor.transparent()
+            && f.d.nor.nor.next_edge(f.cx.now).is_none()
+            && !f.d.mic.is_live()
+            && !f.cx.fx.tracing()
+            && !f.run.per_insn
+            && f.dsps[A].steps.is_none()
+            && d[A].observer.is_none()
+            && !d[A].agent.core().stalled()
+            && f.stop.is_none()
+            && !f.d.latch.pending
+    }
+
+    /// Sends the A-DSP out at the step's top.
+    fn beside_go(&mut self) {
+        let Some(mut b) = self.beside.take() else { return };
+        if b.peer.is_none() {
+            let (n, m, o) = &b.made_of;
+            let nor = alloc::vec![0u8; self.fab.stores.bytes(self.fab.ids.nor).len()].into_boxed_slice();
+            let made = TikuNode::build(n, m, o, Box::new(NoNet), LaidMedia::one(crate::NOR_SLOT, nor));
+            let Ok(mut twin) = made else {
+                b.on = false;
+                self.beside = Some(b);
+                return;
+            };
+            twin.beside = None;
+            #[cfg(dsp_xlat)]
+            twin.spawn.clone_from(&self.spawn);
+            if self.dsps.as_deref().is_some_and(|d| d[A].xlat.is_some()) {
+                let _ = twin.set_dsp_xlat(true);
+            }
+            let s = Second::new(Box::new(twin), b.every);
+            b.peer = Some(match b.threaded {
+                #[cfg(not(target_arch = "wasm32"))]
+                true => Peer::Thread(Box::new(crate::link::Threaded::new(s))),
+                _ => Peer::Turns(Box::new(s)),
+            });
+        }
+        let s = self.beside_start(&mut b);
+        let f = &mut *self.fab;
+        b.n = 0;
+        b.after = false;
+        b.out = true;
+        b.since = f.cx.now;
+        b.count.outs += 1;
+        f.block_met.0 = true;
+        let lead = b.lead;
+        if let Some(p) = b.peer.as_mut() {
+            p.start(s, lead);
+        }
+        self.agents[1 + A].domain.gate.hold(GateReasons::IDLE);
+        self.agents[1 + A].local = Time(ticks(f.cx.now));
+        self.beside = Some(b);
+    }
+
+    /// What the A-DSP starts out with at the step's top, `b`'s marks of it set.
+    #[inline(never)]
+    fn beside_start(&mut self, b: &mut Beside) -> Box<Start> {
+        self.fab.sync_flash();
+        let f = &mut *self.fab;
+        let agent = &mut self.dsps.as_deref_mut().expect("the DSPs")[A];
+        f.hand_code(A, &mut agent.agent);
+        let nor = nor_marks(f);
+        let off = f.dsps[A].flash.1;
+        let flash = if b.flash == Some((off, nor)) {
+            None
+        } else {
+            b.flash = Some((off, nor));
+            Some((off, flash_window(f, off)))
+        };
+        let mut truth = f.truth(None);
+        let at = crate::dsp_views::SDRAM_WINDOW_AT;
+        truth.sdram = (
+            at,
+            f.stores.bytes(f.ids.sdram)[at as usize..(at + crate::dsp_views::SDRAM_WINDOW_BYTES) as usize].to_vec(),
+        );
+        b.lines = agent.agent.lines();
+        b.pll = pll_marks(f);
+        b.nor = nor;
+        Box::new(Start {
+            body: Body {
+                agent: agent.agent.save(),
+                iram: f.stores.bytes(f.ids.adsp_iram).to_vec(),
+                block: f.stores.bytes(f.ids.adsp).to_vec(),
+                counts: f.a_counts(),
+                hwe: f.d.hwe.clone(),
+            },
+            truth,
+            scr: [f.d.brain.out[ngfxe_ip_wd2::brain::Row::Scr as usize]],
+            steps: f.cx.steps,
+            pll: f.d.pll[0].clone(),
+            dspmif: f.d.dspmif[A].clone(),
+            mic: f.d.mic.clone(),
+            flash,
+        })
+    }
+
+    /// The A-DSP's place in the step before `now`: its accesses there performed and compared, then what follows a run.
+    fn beside_slot(&mut self, now: u64) {
+        let s = now - 1;
+        let Some(b) = self.beside.as_deref_mut() else { return };
+        b.wait(now, now);
+        let Some(r) = b.next().filter(|r| r.step <= s) else {
+            return;
+        };
+        debug_assert_eq!(r.step, s, "a record left behind: {r:?}");
+        self.fab.cx.now = s;
+        self.beside_step(now, s);
+        if let Some(b) = self.beside.as_deref_mut() {
+            b.after = false;
+        }
+        self.fab.cx.now = now;
+    }
+
+    fn beside_step(&mut self, now: u64, s: u64) {
+        let stale = self.fab.levers.dsp_stale;
+        // lines it was given at the step's top that never came
+        if self.beside_next().is_some_and(|r| r.kind == Kind::Lines && !r.after) {
+            self.beside_back(None, Place::Top(s), 2);
+        }
+        let seen = crate::dsp::mail_seen(&self.fab, A);
+        let mut any = false;
+        loop {
+            let Some(b) = self.beside.as_deref_mut() else { return };
+            b.wait(now, now);
+            let Some(r) = b.next().filter(|r| r.step == s) else {
+                break;
+            };
+            let write = match r.kind {
+                Kind::Lines => break,
+                Kind::Home => {
+                    debug_assert!(!any, "a step taken in part");
+                    let why = r.value as usize;
+                    if r.value == Why::Page as u64 {
+                        b.pages.push(r.at);
+                    }
+                    self.beside_home_at(s, why);
+                    let end = Time(ticks(s + 1));
+                    let _ = self.run_dsp_to(A, end, end);
+                    return;
+                }
+                Kind::PortWrite | Kind::Write => true,
+                Kind::PortRead | Kind::Read => false,
+            };
+            any = true;
+            b.n += 1;
+            b.count.accesses += 1;
+            let forced = !write && b.force.here();
+            let f = &mut *self.fab;
+            f.running = 1 + A as u8;
+            f.d.running = f.running;
+            let at = Origin {
+                pc: r.pc,
+                lr: 0,
+                mode: 0,
+            };
+            let v = match r.kind {
+                Kind::PortRead | Kind::PortWrite => f
+                    .dsp_port(r.at as u16, write.then_some(r.value as u16), r.pc)
+                    .unwrap_or(0),
+                Kind::Read => C55xBus::read(f, r.at, at).expect("a read the core made"),
+                _ => {
+                    C55xBus::write(f, r.at, r.value as u16, at).expect("a write the core made");
+                    0
+                }
+            };
+            f.dsps[A].wait = 0;
+            f.running = 0;
+            f.d.running = 0;
+            if !write && (u64::from(v) != r.value || forced) {
+                let why = if u64::from(v) == r.value { 3 } else { 0 };
+                let truth = f.truth((r.kind == Kind::Read).then_some(r.at));
+                let b = self.beside.as_deref_mut().expect("the A-DSP is out");
+                b.count.backs[why] += 1;
+                let last = Rec {
+                    value: u64::from(v),
+                    ..r
+                };
+                let n = b.n;
+                if let Some(p) = b.peer.as_mut() {
+                    p.back(n - 1, Some(last), Place::Access, truth);
+                }
+            }
+        }
+        if any {
+            if let Some(b) = self.beside.as_deref_mut() {
+                b.count.slots += 1;
+                b.after = true;
+            }
+            crate::dsp::mail_rang(&mut self.fab, A, seen);
+            self.fab.drain();
+            self.fab.take_trace();
+            if self.fab.cx.fx.touched() || (self.fab.levers.dsp_stale && !stale) {
+                self.sample_dsps();
+            }
+        }
+        if self
+            .beside_next()
+            .is_some_and(|r| r.step == s && r.kind == Kind::Lines && r.after)
+        {
+            self.beside_back(None, Place::Tail(s), 2);
+        } else if any && self.beside.as_deref_mut().is_some_and(|b| b.out && b.force.here()) {
+            self.beside_back(None, Place::Tail(s), 5);
+        }
+    }
+
+    fn beside_next(&self) -> Option<Rec> {
+        self.beside.as_deref().filter(|b| b.out)?.next()
+    }
+
+    /// Sets the second node back to the records taken, with `last` after them, to go on at `place`.
+    fn beside_back(&mut self, last: Option<Rec>, place: Place, why: usize) {
+        let truth = self.fab.truth(None);
+        let Some(b) = self.beside.as_deref_mut() else { return };
+        b.count.backs[why] += 1;
+        if let Some(p) = b.peer.as_mut() {
+            p.back(b.n, last, place, truth);
+        }
+        b.n += u64::from(last.is_some());
+    }
+
+    /// The A-DSP's part of a sampling while it is out: its lines compared with those it was given, or home where an
+    /// input moved that it cannot take out there.
+    pub(crate) fn beside_sample(&mut self) {
+        let f = &*self.fab;
+        let Some(b) = self.beside.as_deref().filter(|b| b.out) else {
+            return;
+        };
+        let (now, after) = (f.cx.now, b.after);
+        let input = !self.on
+            || held(&f.d.dspmif[A])
+            || (f.d.ctsi.ctsi.system_select() >> RINGS_BIT[A]) & 1 == 0
+            || f.d.uem.power_state() != PowerMode::On
+            || pll_marks(f) != b.pll
+            || !f.d.nor.transparent()
+            || nor_marks(f) != b.nor
+            || crate::dsp_views::flash_offset(f.d.brain.out[ngfxe_ip_wd2::brain::Row::Scr as usize], A)
+                != f.dsps[A].flash.1;
+        if input {
+            self.beside_home_at(now + u64::from(after), For::Input as usize);
+            return;
+        }
+        if self.beside_code() {
+            self.beside_home_at(now + u64::from(after), For::Code as usize);
+            return;
+        }
+        let lines = crate::dsp::lines(&self.fab.d, A);
+        let Some(b) = self.beside.as_deref_mut() else { return };
+        if lines == b.lines {
+            return;
+        }
+        b.wait(now + 1, now + u64::from(after));
+        b.lines = lines;
+        let r = Rec {
+            step: now,
+            pc: 0,
+            kind: Kind::Lines,
+            after,
+            at: 0,
+            value: lines.0,
+        };
+        if b.next() == Some(r) {
+            b.n += 1;
+            if b.force.here() {
+                let (place, why) = if after {
+                    (Place::Tail(now), 5)
+                } else {
+                    (Place::Top(now), 4)
+                };
+                self.beside_back(None, place, why);
+            }
+        } else {
+            let place = if after { Place::Tail(now) } else { Place::Top(now) };
+            self.beside_back(Some(r), place, 1);
+        }
+        self.beside_cut();
+    }
+
+    /// Other masters' writes since the last look into memory the A-DSP runs code in: whether one met a page it runs.
+    /// This node's own core drops its decoded code over them.
+    pub(crate) fn beside_code(&mut self) -> bool {
+        let f = &mut *self.fab;
+        if !f.dsps[A].code_owed() && !f.peer_code[A].owed() {
+            return false;
+        }
+        let (Some(b), Some(d)) = (self.beside.as_deref(), self.dsps.as_deref_mut()) else {
+            return false;
+        };
+        let agent = &mut d[A].agent;
+        let mut met = false;
+        let mut take = |r: ngfxe_emu_core::AddrRange| {
+            met |= b
+                .pages
+                .iter()
+                .any(|&p| r.start < u64::from(p) + 256 && u64::from(p) < r.end);
+            agent.invalidate_code(r);
+        };
+        f.dsps[A].dsp_code.take(PROGRAM_SPACE, &mut take);
+        f.peer_code[A].take(PROGRAM_SPACE, &mut take);
+        met
+    }
+
+    /// The A-DSP home, at the node's time: before a save, a reset, a switch.
+    pub(crate) fn beside_home(&mut self) {
+        if self.beside_out() {
+            let now = self.fab.cx.now;
+            self.beside_home_at(now, For::Settle as usize);
+            self.beside_cut();
+        }
+    }
+
+    /// The A-DSP home at the top of step `step`, the records taken behind it.
+    fn beside_home_at(&mut self, step: u64, why: usize) {
+        let Some(mut b) = self.beside.take() else { return };
+        b.out = false;
+        b.count.homes[why] += 1;
+        b.count.steps_out += step.saturating_sub(b.since);
+        // a page is met once, a save asks nothing of the A-DSP; the rest may come again at once
+        if why == For::Settle as usize || why == Why::Page as usize {
+            b.rest = step + 1;
+        } else {
+            if step.saturating_sub(b.since) > 16 * b.pause {
+                b.pause = PAUSE;
+            } else {
+                b.pause = (2 * b.pause).min(PAUSE_MAX);
+            }
+            b.rest = step + b.pause;
+        }
+        let home = b.peer.as_mut().map(|p| p.home(b.n, step));
+        self.beside = Some(b);
+        let Some(h) = home else { return };
+        let f = &mut *self.fab;
+        f.block_met.0 = false;
+        let agent = &mut self.dsps.as_deref_mut().expect("the DSPs")[A];
+        let mut moved = Vec::new();
+        for (id, bytes) in [(f.ids.adsp_iram, &h.iram), (f.ids.adsp, &h.block)] {
+            put(f, id, bytes, |off| moved.push((id, off)));
+        }
+        for (id, off) in moved {
+            for r in seen_at(f, id, off).into_iter().flatten() {
+                agent.agent.invalidate_code(r);
+            }
+        }
+        // what it wrote outside its own memory was performed here, past this core's decoded code
+        for (at, n) in [
+            (crate::dsp_views::API_RAM, crate::map::API_BYTES),
+            (crate::dsp_views::SHARED_RAM, crate::dsp_views::SHARED_BYTES),
+            (crate::dsp_views::SDRAM_WINDOW, crate::dsp_views::SDRAM_WINDOW_BYTES),
+        ] {
+            agent.agent.invalidate_code(ngfxe_emu_core::AddrRange {
+                start: u64::from(at),
+                end: u64::from(at + n),
+            });
+        }
+        f.set_a_counts(&h.counts);
+        f.d.hwe = h.hwe;
+        agent.agent.restore(&h.agent);
+        let t = Time(ticks(f.cx.now));
+        agent.follow(&mut self.agents[1 + A], t);
+    }
+
+    /// Turns the switch.
+    pub(crate) fn set_beside(&mut self, on: bool) -> bool {
+        self.beside_home();
+        let Some(b) = self.beside.as_deref_mut() else {
+            return false;
+        };
+        b.on = on;
+        b.rest = 0;
+        b.part();
+        self.fab.quiet_until = 0;
+        self.fab.cut = (u64::MAX, u64::MAX);
+        true
+    }
+
+    /// Turns a part of the switch (`crate::levers::TWO_CORES`): `part` is the name's rest, `.turns` or `.back.3`.
+    pub(crate) fn set_beside_part(&mut self, part: &str, on: bool) -> bool {
+        self.beside_home();
+        let Some(b) = self.beside.as_deref_mut() else {
+            return false;
+        };
+        let mut words = part.split('.').skip(1);
+        let what = words.next().unwrap_or_default();
+        let n = words.next().and_then(|n| n.parse::<u64>().ok());
+        let set = |of: u64| if on { of } else { 0 };
+        match (what, n) {
+            ("turns", None) => b.threaded = !on && !cfg!(target_arch = "wasm32"),
+            ("back", Some(n)) => b.force.every = set(n),
+            ("random", Some(n)) => b.force.random = set(n),
+            ("home", Some(n)) => b.force.home = set(n),
+            ("lead", Some(n)) => b.lead = n,
+            ("every", Some(n)) => b.every = n,
+            _ => return false,
+        }
+        b.part();
+        true
+    }
+
+    /// The A-DSP's place given up with nothing taken home: the state it had goes (a load).
+    pub(crate) fn beside_forget(&mut self) {
+        if let Some(b) = self.beside.as_deref_mut() {
+            b.out = false;
+            b.rest = 0;
+            self.fab.block_met.0 = false;
+            // the NOR may be another
+            b.flash = None;
+        }
+        self.fab.cut = (u64::MAX, u64::MAX);
+    }
+}

@@ -159,6 +159,8 @@ pub struct TikuNode {
     pub(crate) mcu_lead: Box<crate::mcu_lead::McuLead>,
     /// The MCU's waiting loops ([`crate::mcu_wait`]). Not state.
     pub(crate) mcu_wait: Box<crate::mcu_wait::McuWait>,
+    /// The A-DSP on a processor core of its own ([`crate::beside`]). Not state.
+    pub(crate) beside: Option<Box<crate::beside::Beside>>,
     /// The host's threads, for the translator's compiler (the builder's `Accel`).
     #[cfg(dsp_xlat)]
     pub(crate) spawn: Option<ngfxe_emu_core::build::Spawner>,
@@ -185,6 +187,7 @@ impl TikuNode {
             mcu_xlat: None,
             mcu_lead: Box::default(),
             mcu_wait: Box::default(),
+            beside: None,
             #[cfg(dsp_xlat)]
             spawn: None,
         }
@@ -404,6 +407,7 @@ impl TikuNode {
 
     /// The die's reset: the blocks, the NOR, the core at the entry on its reset clock.
     fn soc_reset(&mut self) {
+        self.beside_home();
         self.fab.soc_reset();
         self.reset_dsps();
         Processor::reset(&mut *self.cpu, ResetKind::PowerOn);
@@ -477,7 +481,7 @@ impl Node for TikuNode {
 
     fn device_phase(&mut self, now: Time) {
         self.fab.cx.now = now.0 / TPS;
-        self.fab.device_phase(false);
+        self.beside_phase(false);
         self.refresh_agents();
     }
 
@@ -720,7 +724,12 @@ impl Node for TikuNode {
         }
     }
 
+    fn settle(&mut self) {
+        self.beside_home();
+    }
+
     fn loaded(&mut self) {
+        self.beside_forget();
         // no waiting loop held: its record belongs to the run before the load
         self.mcu_wait.reset();
         self.fab.code.changed();
@@ -859,6 +868,7 @@ impl StepNode for TikuNode {
     }
 
     fn power_off(&mut self) -> PowerNote {
+        self.beside_home();
         self.on = false;
         self.fab.levers.dsp_stale = true;
         let f = &self.fab;
@@ -898,10 +908,11 @@ impl StepNode for TikuNode {
     }
 
     fn device_phase_forced(&mut self, now: Time) {
-        let q = self.fab.quiet_until;
+        let q = self.fab.window();
         self.fab.cx.now = now.0 / TPS;
-        self.fab.device_phase(true);
+        self.beside_phase(true);
         self.fab.quiet_until = q;
+        self.beside_recut();
         self.refresh_agents();
     }
 }

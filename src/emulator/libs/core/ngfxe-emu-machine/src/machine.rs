@@ -885,6 +885,9 @@ impl<N: StepNode> Machine<N> {
     ///
     /// As [`Machine::save`].
     pub fn measure(&mut self, extras: &mut dyn SectionSource) -> Result<usize, VisitError> {
+        for n in &mut self.nodes {
+            n.settle();
+        }
         self.with_registry(|reg, m| reg.measure(&mut With { m, x: extras }))
     }
 
@@ -894,6 +897,9 @@ impl<N: StepNode> Machine<N> {
     ///
     /// As [`Machine::save`].
     pub fn save_into(&mut self, extras: &mut dyn SectionSource, buf: Vec<u8>) -> Result<Vec<u8>, VisitError> {
+        for n in &mut self.nodes {
+            n.settle();
+        }
         self.with_registry(|reg, m| reg.save_into(&mut With { m, x: extras }, buf))
     }
 

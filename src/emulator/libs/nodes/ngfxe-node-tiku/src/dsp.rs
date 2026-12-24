@@ -190,10 +190,66 @@ pub(crate) fn agents() -> Option<lle::LlePart<Agents>> {
     lle::part([Lead3Agent::new(Config::lead3()), Lead3Agent::new(Config::lead3())])
 }
 
+/// The cursors of DSP `k`'s mailbox (`crate::mail`) and of the DSPs' (`crate::mail::DSPS`) before a run.
+pub(crate) fn mail_seen(f: &Fab, k: usize) -> [u16; 4] {
+    let m = crate::mail::MAIL[k];
+    let api = if k == 0 { f.ids.api_c } else { f.ids.api_a };
+    let cur = |c| crate::mail::cursor(f.stores.bytes(api), m.cursors, c);
+    let shared = |c| crate::mail::cursor(f.stores.bytes(f.ids.dsp_shared), crate::mail::DSPS.cursors, c);
+    [
+        cur(crate::mail::HEAD),
+        cur(crate::mail::TOOK),
+        shared(crate::mail::DSPS.side(k).post),
+        shared(crate::mail::AWAKE),
+    ]
+}
+
+/// After DSP `k`'s run from the cursors `seen`: one mail-line edge per run that posted or took.
+pub(crate) fn mail_rang(f: &mut Fab, k: usize, seen: [u16; 4]) {
+    let [head, took, posted_before, awake] = seen;
+    let m = crate::mail::MAIL[k];
+    let api = if k == 0 { f.ids.api_c } else { f.ids.api_a };
+    let cur = |f: &Fab, c| crate::mail::cursor(f.stores.bytes(api), m.cursors, c);
+    let d = crate::mail::DSPS.side(k);
+    let shared = |f: &Fab, c| crate::mail::cursor(f.stores.bytes(f.ids.dsp_shared), crate::mail::DSPS.cursors, c);
+    let posted = cur(f, crate::mail::HEAD);
+    if posted != head && posted < m.rings.1 && posted != cur(f, crate::mail::TAIL) {
+        let _ = f.d.ctsi.raise_at(m.d2m.0, m.d2m.1);
+        f.d.mail[k].n_d2m += 1;
+        f.lines_stale = true;
+        f.levers.dsp_stale = true;
+    }
+    let taken = cur(f, crate::mail::TOOK);
+    if taken != took && taken < m.rings.0 {
+        let _ = f.d.ctsi.raise_at(m.m2d.0, m.m2d.1);
+        f.d.mail[k].n_m2d += 1;
+        f.lines_stale = true;
+        f.levers.dsp_stale = true;
+    }
+    // and on the DSPs' mailbox, the peer's doorbell: a post, and the C-DSP's awake flag changed
+    let (posted, awake) = (
+        (posted_before, shared(f, d.post)),
+        (awake, shared(f, crate::mail::AWAKE)),
+    );
+    if d.rings(posted, shared(f, d.peer_take), awake) {
+        let _ = f.d.ctsi.raise_at(d.peer_in.0, d.peer_in.1);
+        f.d.dsps_mail[k].n_in += 1;
+        f.lines_stale = true;
+        f.levers.dsp_stale = true;
+    }
+}
+
 impl TikuNode {
     /// Samples each DSP's inputs at the node's time (hold, rings' gate, reset pulses, power, clock) and updates its
     /// `AgentInfo`: gate, clock domain, local time (the core's while it runs, else the node's).
     pub(crate) fn sample_dsps(&mut self) {
+        if self.fab.second.is_some() {
+            self.second_sample();
+            return;
+        }
+        // the A-DSP out on a core of its own: its lines compared there, or it comes home for what moved
+        self.beside_sample();
+        let out = self.beside_out();
         self.fab.levers.dsp_stale = false;
         self.fab.ends.samplings[2] += 1;
         self.fab.seen.dsps = Some(crate::marks::dsps_of(&self.fab.d));
@@ -206,6 +262,10 @@ impl TikuNode {
         let pll = &f.d.pll[0];
         let sssr = f.d.ctsi.ctsi.system_select();
         for (k, a) in ag.iter_mut().enumerate() {
+            if k == 1 && out {
+                self.agents[1 + k].local = t;
+                continue;
+            }
             // the DSP PLL's rate at its rated lock, else the core's default
             let inputs = (
                 false,
@@ -280,15 +340,8 @@ impl TikuNode {
             return RunExit::Gated;
         }
         f.sync_flash();
-        // mailbox cursors before the run (`crate::mail`)
-        let m = crate::mail::MAIL[k];
-        let api = if k == 0 { f.ids.api_c } else { f.ids.api_a };
-        let cur = |f: &Fab, c| crate::mail::cursor(f.stores.bytes(api), m.cursors, c);
-        let (head, took) = (cur(f, crate::mail::HEAD), cur(f, crate::mail::TOOK));
-        // and the DSPs' mailbox's (`crate::mail::DSPS`)
-        let d = crate::mail::DSPS.side(k);
-        let shared = |f: &Fab, c| crate::mail::cursor(f.stores.bytes(f.ids.dsp_shared), crate::mail::DSPS.cursors, c);
-        let (posted_before, awake) = (shared(f, d.post), shared(f, crate::mail::AWAKE));
+        // the mailboxes' cursors before the run
+        let seen = mail_seen(f, k);
         f.running = 1 + k as u8;
         f.d.running = f.running;
         let ahead = horizon > limit;
@@ -361,32 +414,7 @@ impl TikuNode {
             _ => End::Halt,
         };
         f.ends.ended(k, end);
-        // one mail-line edge per run that posted or took (`crate::mail`)
-        let posted = cur(f, crate::mail::HEAD);
-        if posted != head && posted < m.rings.1 && posted != cur(f, crate::mail::TAIL) {
-            let _ = f.d.ctsi.raise_at(m.d2m.0, m.d2m.1);
-            f.d.mail[k].n_d2m += 1;
-            f.lines_stale = true;
-            f.levers.dsp_stale = true;
-        }
-        let taken = cur(f, crate::mail::TOOK);
-        if taken != took && taken < m.rings.0 {
-            let _ = f.d.ctsi.raise_at(m.m2d.0, m.m2d.1);
-            f.d.mail[k].n_m2d += 1;
-            f.lines_stale = true;
-            f.levers.dsp_stale = true;
-        }
-        // and on the DSPs' mailbox, the peer's doorbell: a post, and the C-DSP's awake flag changed
-        let (posted, awake) = (
-            (posted_before, shared(f, d.post)),
-            (awake, shared(f, crate::mail::AWAKE)),
-        );
-        if d.rings(posted, shared(f, d.peer_take), awake) {
-            let _ = f.d.ctsi.raise_at(d.peer_in.0, d.peer_in.1);
-            f.d.dsps_mail[k].n_in += 1;
-            f.lines_stale = true;
-            f.levers.dsp_stale = true;
-        }
+        mail_rang(f, k, seen);
         match exit {
             // stalled beside a window apart: no idle
             RunExit::Gated if f.apart.second && a.agent.core().stalled() => {}
@@ -425,16 +453,32 @@ impl TikuNode {
                 f.ends.touch(crate::run_ends::BY_DSP);
             }
             f.ends.samplings[0] += 1;
-            self.sample_dsps();
+            if let Some(s) = f.second.as_deref_mut() {
+                s.after = true;
+                self.sample_dsps();
+                if let Some(s) = self.fab.second.as_deref_mut() {
+                    s.after = false;
+                }
+            } else {
+                self.sample_dsps();
+            }
         } else {
             f.ends.follows[0] += 1;
             self.follow_dsp(k);
+        }
+        // code of the A-DSP's, out on a core of its own, written by the C-DSP in this step
+        if k == 0 && self.fab.peer_code[1].owed() && self.beside_out() {
+            self.beside_sample();
         }
         exit
     }
 
     /// Updates DSP `k`'s `AgentInfo` from its core without sampling (an untouched run moved no input).
     pub(crate) fn follow_dsp(&mut self, k: usize) {
+        if k == 1 && self.beside_out() {
+            self.agents[2].local = Time(ticks(self.fab.cx.now));
+            return;
+        }
         let Some(a) = self.dsps.as_deref().and_then(|ag| ag.get(k)) else {
             return;
         };

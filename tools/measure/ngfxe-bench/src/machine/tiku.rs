@@ -373,9 +373,11 @@ fn apart_report(a: &Assembled) -> Option<String> {
         return None;
     };
     let s = n.dsps_apart_stats();
-    (s.windows != 0).then(|| {
+    let two = n.two_cores_lines();
+    (s.windows != 0 || !two.is_empty()).then(|| {
         let mut l = s.lines();
         l.push(n.dsps_apart_ports());
+        l.extend(two);
         l.join(
             "
 ",

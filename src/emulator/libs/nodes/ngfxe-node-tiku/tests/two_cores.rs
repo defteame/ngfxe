@@ -1,0 +1,454 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The A-DSP on a processor core of its own (`ngfxe_node_tiku::beside`) against the node by turns, on programs made
+//! here: every section's bytes are the same at each of several points, wherever the second node is set back and however
+//! far it runs ahead. The programs do what a first guess gets wrong: words the C-DSP moves under the A-DSP, mail both
+//! ways, code others write, a hold in the middle of the work.
+
+mod support;
+
+use ngfxe_desc::ResolvedNode;
+use ngfxe_emu_core::build::{Accel, LaidMedia, LaidMedium, NodeBuildOptions, Spawner};
+use ngfxe_emu_core::surface::PhoneIo;
+use ngfxe_emu_core::{AgentId, Node, Plain, StepNode, Time};
+use ngfxe_emu_state::{Visitor, save};
+use ngfxe_ip_wd2::brain::{self, Row};
+use ngfxe_ip_wd2::{icv, timer};
+use ngfxe_isa_c55x::encode::encode_bits;
+use ngfxe_node_tiku::levers::TWO_CORES;
+use ngfxe_node_tiku::mail::{DSPS, HEAD, MAIL};
+use ngfxe_node_tiku::{
+    ENTRY, NODE, NOR_SLOT, TIME_BASE, TikuBuilder, TikuNode, TikuOptions, TwoCoresStats, board_facts,
+};
+use ngfxe_products_tiku::products::rh12::RH12_0660;
+
+const TPS: u64 = TIME_BASE.master_hz() / TIME_BASE.step_hz();
+/// Where each DSP's program lies in its block, and the program byte it is there.
+const CODE_IN_BLOCK: usize = 0x100;
+const CODE: u32 = 0x0080_0100;
+/// The reset vector's page in the block.
+const VECTOR_IN_BLOCK: usize = 0xFF00;
+/// The CTSI through the MCU's window, and the interface registers that hold the C-DSP and the A-DSP.
+const CTSI: u32 = 0x0C34_8000;
+const HOLD: [u32; 2] = [0x0C30_5504, 0x0C34_5504];
+/// The cursor of the C-DSP's mail to the MCU, as a data word of its API RAM.
+const TO_MCU: u32 = 0x1_6000 + MAIL[0].cursors + HEAD;
+/// Timer4's count: some 3,800 steps from a start to its interrupt.
+const TICK: u32 = 2_999;
+/// The RAM the DSPs share, as a data word, and as a program byte.
+const SHARED: u32 = 0x20_0000;
+const SHARED_CODE: u32 = 0x40_0000;
+
+// an absolute data word, and a port, as operands
+const ABS23: u32 = 0x31;
+const PORT16: u32 = 0x51;
+
+fn ins(out: &mut Vec<u8>, bits: &str, fields: &[(u8, u32)], ext: Option<u32>) {
+    out.extend_from_slice(
+        encode_bits(bits, fields, false, ext, &[])
+            .unwrap_or_else(|e| panic!("{bits}: {e:?}"))
+            .bytes(),
+    );
+}
+
+/// `MOV #v, *(#word)`.
+fn put(p: &mut Vec<u8>, word: u32, v: u32) {
+    ins(
+        p,
+        "11111011 MMMMMMMM KKKKKKKK KKKKKKKK",
+        &[(b'M', ABS23), (b'K', v)],
+        Some(word),
+    );
+}
+
+/// `ADD #1, *(#word)`.
+fn count(p: &mut Vec<u8>, word: u32) {
+    ins(
+        p,
+        "11110111 MMMMMMMM KKKKKKKK KKKKKKKK",
+        &[(b'M', ABS23), (b'K', 1)],
+        Some(word),
+    );
+}
+
+/// `MOV *(#from), AR1`, then AR1 to data word `to`.
+fn copy(p: &mut Vec<u8>, from: u32, to: u32) {
+    ins(p, "1010DDDD MMMMMMMM", &[(b'D', 9), (b'M', ABS23)], Some(from));
+    ins(p, "1100SSSS MMMMMMMM", &[(b'S', 9), (b'M', ABS23)], Some(to));
+}
+
+/// `MOV #v, port(#port)`.
+fn port(p: &mut Vec<u8>, port: u32, v: u32) {
+    ins(
+        p,
+        "11100110 MMMMMMMM KKKKKKKK",
+        &[(b'M', PORT16), (b'K', v)],
+        Some(port),
+    );
+}
+
+/// `MOV port(#port), AR1`, then AR1 to data word `word`.
+fn read_port(p: &mut Vec<u8>, port: u32, word: u32) {
+    ins(p, "1010DDDD MMMMMMMM", &[(b'D', 9), (b'M', PORT16)], Some(port));
+    ins(p, "1100SSSS MMMMMMMM", &[(b'S', 9), (b'M', ABS23)], Some(word));
+}
+
+/// A loop of `n` + 1 times 16 `NOP`s: some hundred steps with nothing anyone sees.
+fn work(p: &mut Vec<u8>, n: u32) {
+    ins(p, "0001011E kkkkkkkk kkkk1001", &[(b'k', n)], None);
+    ins(p, "0000111E llllllll llllllll", &[(b'l', 15)], None);
+    for _ in 0..16 {
+        ins(p, "0010000E", &[], None);
+    }
+}
+
+/// `B` to program byte `to`.
+fn far(to: u32) -> [u8; 4] {
+    [0x6A, (to >> 16) as u8, (to >> 8) as u8, to as u8]
+}
+
+/// `IDLE`, its CPU domain set first.
+fn idle(p: &mut Vec<u8>) {
+    port(p, 1, 1);
+    ins(p, "01111010 xxxxxxxx xxxxxxxx xxxx110x", &[], None);
+}
+
+/// The MCU releases both DSPs, starts Timer4, unmasks the C-DSP's mail and stops its clock. The timer or the mail wakes
+/// it: it acknowledges both, starts the count again, stores the next of `turns` in the A-DSP's hold register and stops
+/// its clock.
+fn mcu(turns: [u32; 2]) -> Vec<u32> {
+    let mut literals = Vec::new();
+    let mut w = Vec::new();
+    let mut lit = |w: &mut Vec<u32>, rd: u32, v: u32| {
+        literals.push((w.len(), v));
+        w.push(0xE59F_0000 | rd << 12);
+    };
+    for (at, v) in [
+        (HOLD[0], 0x0400u32),
+        (HOLD[1], 0x0400),
+        (CTSI + 2, 0x0401),
+        (CTSI + 0x12, 0x0400), // CTSIMCUIMCR3: the C-DSP's mail to the MCU unmasked
+    ] {
+        lit(&mut w, 0, at);
+        lit(&mut w, 1, v);
+        w.push(0xE1C0_10B0); // STRH r1, [r0]
+    }
+    lit(&mut w, 0, brain::BASE + Row::Ccr.offset() + 8);
+    lit(&mut w, 1, brain::CCR_MCU_STOP);
+    lit(&mut w, 2, timer::base(timer::TICK));
+    lit(&mut w, 3, TICK);
+    lit(&mut w, 4, icv::IRQ_BASE);
+    lit(&mut w, 6, 0x0C00_0080); // Timer4's bit of bank 0, the CTSI's two cascades
+    lit(&mut w, 8, CTSI + 0x100); // CTSIIIDR3
+    lit(&mut w, 9, 0x0400);
+    lit(&mut w, 10, HOLD[1]);
+    lit(&mut w, 11, turns[0]);
+    lit(&mut w, 12, turns[1]);
+    w.push(0xE3A0_7001); // MOV r7, #1
+    w.push(0xE584_6008); // STR r6, [r4, #8]: enabled
+    w.push(0xE582_3010); // STR r3, [r2, #0x10]: the count
+    w.push(0xE582_7004); // STR r7, [r2, #4]: it runs
+    let stop = w.len();
+    w.push(0xE580_1000); // STR r1, [r0]: the clock stops
+    w.push(0xE1C8_90B0); // STRH r9, [r8]: the mail acknowledged
+    w.push(0xE584_6010); // STR r6, [r4, #0x10]: and the controller's lines
+    w.push(0xE582_3010); // STR r3, [r2, #0x10]
+    w.push(0xE1CA_B0B0); // STRH r11, [r10]: the A-DSP held or released
+    w.push(0xE1A0_500B); // MOV r5, r11
+    w.push(0xE1A0_B00C); // MOV r11, r12
+    w.push(0xE1A0_C005); // MOV r12, r5: the other one next
+    let back = (stop as i32 - w.len() as i32 - 2) as u32 & 0x00FF_FFFF;
+    w.push(0xEA00_0000 | back);
+    for (i, v) in literals {
+        w[i] |= 4 * (w.len() - i - 2) as u32;
+        w.push(v);
+    }
+    w
+}
+
+const RELEASED: u32 = 0x0400;
+const HELD: u32 = 0x06AA;
+
+/// What a test runs: the MCU's turns at the A-DSP's hold, the C-DSP's program, the A-DSP's, and bytes laid in the
+/// shared RAM.
+struct Work {
+    turns: [u32; 2],
+    programs: [Vec<u8>; 2],
+    shared: Vec<(usize, Vec<u8>)>,
+}
+
+impl Work {
+    fn of(c: Vec<u8>, a: Vec<u8>) -> Work {
+        Work {
+            turns: [RELEASED; 2],
+            programs: [c, a],
+            shared: Vec::new(),
+        }
+    }
+
+    #[allow(clippy::disallowed_methods)] // the host's threads, a test's own here
+    fn build(&self) -> TikuNode {
+        let r = ResolvedNode::of(&RH12_0660, NODE).unwrap();
+        let mut die = vec![0xFF; board_facts(&r).unwrap().nor_bytes];
+        for (k, w) in mcu(self.turns).iter().enumerate() {
+            die[ENTRY as usize + 4 * k..][..4].copy_from_slice(&w.to_le_bytes());
+        }
+        let mut media = LaidMedia::default();
+        media.media.push(LaidMedium {
+            slot: NOR_SLOT,
+            bytes: die.into_boxed_slice(),
+        });
+        let threads = Accel::new(Some(Spawner::new(|job| {
+            std::thread::spawn(job);
+        })));
+        let mut n = TikuBuilder::build(
+            &r,
+            &NodeBuildOptions::default(),
+            &TikuOptions::default(),
+            support::Quiet::off(),
+            media,
+            &threads,
+        )
+        .unwrap();
+        let f = n.fab_mut();
+        // both DSPs' mailbox sources unmasked on their sides, their PLL locked
+        f.d.ctsi.part.cdsp_mask[8] = 0;
+        f.d.ctsi.part.adsp_mask[8] = 0;
+        f.d.pll[0].locked = true;
+        for (store, p) in [f.ids.cdsp, f.ids.adsp].into_iter().zip(&self.programs) {
+            let b = f.stores.bytes_mut(store);
+            b[CODE_IN_BLOCK..][..p.len()].copy_from_slice(p);
+            b[VECTOR_IN_BLOCK..][..4].copy_from_slice(&far(CODE));
+        }
+        for (at, p) in &self.shared {
+            f.stores.bytes_mut(f.ids.dsp_shared)[*at..][..p.len()].copy_from_slice(p);
+        }
+        n
+    }
+}
+
+/// Runs to step `until` as the machine does, batches where it would ask for one, the node's printed lines taken after
+/// each into `lines`.
+fn run(n: &mut TikuNode, until: u64, lines: &mut Vec<String>) {
+    let mut out = Vec::new();
+    while n.clock().steps < until {
+        let mcu = n.agents()[0].gate().is_open();
+        let dsp = n.agents()[1..].iter().find(|a| a.gate().is_open()).map(|a| a.id);
+        let p = match (mcu, dsp) {
+            (false, Some(a)) => n.run_plain(a, until, &[]),
+            (true, None) => n.run_plain(AgentId(0), until, &[]),
+            _ => Plain::default(),
+        };
+        if p.steps == 0 {
+            let b = Time(n.clock().now.0 + TPS);
+            let _ = n.run_agent(AgentId(0), b);
+            for a in [AgentId(1), AgentId(2)] {
+                if n.agents()[usize::from(a.0)].gate().is_open() {
+                    let _ = n.run_agent(a, b);
+                }
+            }
+            n.device_phase(b);
+        }
+        assert_eq!((p.halt, n.take_stop()), (None, None));
+        n.take_diags(&mut out);
+        lines.extend(out.drain(..).map(|d| format!("{d:?}")));
+    }
+    assert_eq!((n.clock().steps, n.clock().now.0), (until, until * TPS));
+}
+
+struct Section<'a>(&'a mut TikuNode, usize);
+
+impl ngfxe_emu_state::Visit for Section<'_> {
+    fn visit(&mut self, v: &mut dyn Visitor) {
+        self.0.visit_section(self.1, v);
+    }
+}
+
+/// The node's sections, as the machine saves them: what runs apart home first.
+fn state(n: &mut TikuNode) -> Vec<(String, Vec<u8>)> {
+    n.settle();
+    let names: Vec<String> = n.sections().iter().map(|d| format!("{:?}", d.name)).collect();
+    (names.into_iter().enumerate())
+        .map(|(i, name)| {
+            let bytes = save("test", &mut Section(n, i)).unwrap();
+            (name, bytes)
+        })
+        .collect()
+}
+
+const POINTS: [u64; 4] = [2_001, 10_007, 10_008, 20_011];
+
+/// How the second node is driven: by turns and on a thread as built; set back at every place, at every third, at places
+/// two seeds choose; home again and again; hardly ahead at all, with its kept points close, and with them far apart.
+const WAYS: [&[&str]; 9] = [
+    &["turns"],
+    &[],
+    &["turns", "back.1", "every.300"],
+    &["back.3", "every.1000"],
+    &["random.1", "every.1000"],
+    &["random.77", "home.31", "every.700"],
+    &["home.401", "every.1000"],
+    &["turns", "lead.1", "every.1"],
+    &["lead.2000", "every.5000", "back.5"],
+];
+
+/// `w` by turns on one node, against the A-DSP on a core of its own in every way: what each did.
+fn same(w: &Work) -> Vec<TwoCoresStats> {
+    let mut one = w.build();
+    let mut said = Vec::new();
+    let want: Vec<_> = (POINTS.iter())
+        .map(|&p| {
+            run(&mut one, p, &mut said);
+            (said.len(), state(&mut one))
+        })
+        .collect();
+    assert_eq!(one.two_cores_stats().outs, 0, "off as built");
+    let of = |way: &[&str]| {
+        let mut two = w.build();
+        for name in way {
+            assert!(two.set_speed(&format!("{TWO_CORES}.{name}"), true), "{name}");
+        }
+        assert!(two.set_speed(TWO_CORES, true));
+        let mut says = Vec::new();
+        for (&p, (lines, want)) in POINTS.iter().zip(&want) {
+            run(&mut two, p, &mut says);
+            assert_eq!(said[..*lines], says, "{way:?}: the lines by step {p}");
+            for (w, g) in want.iter().zip(state(&mut two)) {
+                assert!(*w == g, "{way:?}: section {} differs at step {p}", w.0);
+            }
+        }
+        let s = two.two_cores_stats();
+        assert!(s.outs > 0, "{way:?}: the A-DSP went out: {:?}", two.two_cores_lines());
+        s
+    };
+    WAYS.iter().map(|w| of(w)).collect()
+}
+
+/// The C-DSP counts in the RAM both share, and the A-DSP keeps the count as it finds it, now and again: a count read
+/// ahead of time is an old one.
+#[test]
+fn words_that_move_under_the_a_dsp_set_it_back() {
+    let mut c = Vec::new();
+    work(&mut c, 3);
+    count(&mut c, SHARED + 0x1000);
+    c.extend_from_slice(&far(CODE));
+    let mut a = Vec::new();
+    work(&mut a, 40);
+    copy(&mut a, SHARED + 0x1000, 0x3000);
+    count(&mut a, SHARED + 0x1001);
+    count(&mut a, 0x3000); // what follows depends on it
+    copy(&mut a, 0x3000, SHARED + 0x1002);
+    read_port(&mut a, 0x401D, 0x3003); // CTSISCCLR: the sleep clock's count at its own step
+    copy(&mut a, 0x3003, SHARED + 0x1003);
+    a.extend_from_slice(&far(CODE));
+    let s = same(&Work::of(c, a));
+    assert!(s.iter().all(|s| s.backs[0] > 20), "values set it back: {s:?}");
+    assert!(s[2].backs[3] > 50, "and every place it could go back to: {:?}", s[2]);
+}
+
+/// Mail both ways between the DSPs, the A-DSP idle between: each line it is given wakes it in the step the other posts,
+/// and its own mail wakes the C-DSP for the next.
+#[test]
+fn mail_wakes_each_dsp_in_its_step() {
+    let cursor = SHARED + DSPS.cursors;
+    let mut c = Vec::new();
+    for head in [1, 2] {
+        work(&mut c, 50);
+        put(&mut c, cursor, head);
+        put(&mut c, SHARED + 0x80, head);
+        work(&mut c, 30);
+        port(&mut c, 0x4094, 1); // CTSIIIDR9 bit 0, the source: its line down again
+        put(&mut c, TO_MCU, head);
+    }
+    c.extend_from_slice(&far(CODE));
+    let mut a = Vec::new();
+    for head in [1, 2] {
+        idle(&mut a);
+        work(&mut a, 4);
+        copy(&mut a, SHARED + 0x80, SHARED + 0x90);
+        put(&mut a, cursor + HEAD, head);
+        work(&mut a, 6);
+        port(&mut a, 0x4094, 0x80); // bit 7
+    }
+    a.extend_from_slice(&far(CODE));
+    let s = same(&Work::of(c, a));
+    assert!(s.iter().all(|s| s.backs[1] > 5), "its lines set it back: {s:?}");
+}
+
+/// The A-DSP calls code in the RAM both share while the C-DSP rewrites it: a page it has never run brings it home, and
+/// so does a write into one it runs.
+#[test]
+fn code_another_master_writes_is_run_at_home() {
+    let at = 0x2000usize;
+    // MOV #1, *(#3000h); RET, the constant's low byte rewritten by the C-DSP
+    let mut code = Vec::new();
+    put(&mut code, 0x3000, 1);
+    ins(&mut code, "0100100E xxxxx100", &[], None);
+    let mut c = Vec::new();
+    for v in [0x1111, 0x2222] {
+        work(&mut c, 160);
+        put(&mut c, SHARED + 0x2100 / 2, v); // beside the code, on another page
+        work(&mut c, 160);
+        put(&mut c, SHARED + (at as u32 + 2) / 2, v); // the constant itself
+    }
+    c.extend_from_slice(&far(CODE));
+    let mut a = Vec::new();
+    ins(&mut a, "01111000 kkkkkkkk kkkkkkkk xxx1000x", &[(b'k', 0x7000)], None); // SP
+    ins(&mut a, "01111000 kkkkkkkk kkkkkkkk xxx0001x", &[(b'k', 0x7400)], None); // SSP
+    work(&mut a, 20);
+    let to = SHARED_CODE + at as u32;
+    a.extend_from_slice(&[0x6C, (to >> 16) as u8, (to >> 8) as u8, to as u8]); // CALL P24
+    copy(&mut a, 0x3000, SHARED + 0x1002);
+    a.extend_from_slice(&far(CODE));
+    let mut w = Work::of(c, a);
+    w.shared.push((at, code));
+    let s = same(&w);
+    assert!(s.iter().all(|s| s.homes[1] > 0), "a new page brought it home: {s:?}");
+    assert!(s.iter().all(|s| s.homes[7] > 0), "and a write into it: {s:?}");
+}
+
+/// The MCU holds the A-DSP and releases it in turns: a hold is the machine's, and brings it home.
+#[test]
+fn a_hold_brings_it_home() {
+    let mut c = Vec::new();
+    idle(&mut c);
+    c.extend_from_slice(&far(CODE));
+    let mut a = Vec::new();
+    work(&mut a, 30);
+    count(&mut a, SHARED + 0x1001);
+    a.extend_from_slice(&far(CODE));
+    let mut w = Work::of(c, a);
+    w.turns = [HELD, RELEASED];
+    let s = same(&w);
+    assert!(s.iter().all(|s| s.homes[6] > 0), "{s:?}");
+}
+
+/// The switch turned off and on in the middle, by turns and on a thread: the A-DSP is home at once, with nothing lost.
+#[test]
+fn the_switch_can_move_at_any_step() {
+    let mut c = Vec::new();
+    work(&mut c, 3);
+    count(&mut c, SHARED + 0x1000);
+    c.extend_from_slice(&far(CODE));
+    let mut a = Vec::new();
+    work(&mut a, 10);
+    copy(&mut a, SHARED + 0x1000, 0x3000);
+    copy(&mut a, 0x3000, SHARED + 0x1002);
+    a.extend_from_slice(&far(CODE));
+    let w = Work::of(c, a);
+    let (mut one, mut two) = (w.build(), w.build());
+    let (mut said, mut says) = (Vec::new(), Vec::new());
+    for (k, p) in (1..36u64).map(|k| k * 577 + k * k % 13).enumerate() {
+        assert!(two.set_speed(TWO_CORES, k % 3 != 0));
+        assert!(two.set_speed(&format!("{TWO_CORES}.turns"), k % 2 != 0));
+        run(&mut one, p, &mut said);
+        run(&mut two, p, &mut says);
+        if k % 7 == 0 {
+            for (w, g) in state(&mut one).iter().zip(state(&mut two)) {
+                assert!(*w == g, "section {} differs at step {p}", w.0);
+            }
+        }
+    }
+    assert_eq!(said, says);
+    assert!(two.two_cores_stats().outs > 10, "{:?}", two.two_cores_lines());
+}

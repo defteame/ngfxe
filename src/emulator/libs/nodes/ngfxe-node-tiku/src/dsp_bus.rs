@@ -505,7 +505,7 @@ impl Fab {
         // quiet: no event, nothing marked stale, the step's touched mark as it was
         if let Some((m, marks)) = quiet
             && crate::quiet::marks(m, &self.d) == marks
-            && crate::quiet::due(m, &self.d, self.levers.ctsi_edges) >= self.quiet_until
+            && crate::quiet::due(m, &self.d, self.levers.ctsi_edges) >= self.window()
             && self.nothing_pending()
         {
             self.dsps[k].events = before;
@@ -518,7 +518,11 @@ impl Fab {
         }
         // the A-DSP's transfer block: a channel its store started moves now (`crate::xfer`); no quiet port starts one
         if k == 1 && value.is_some() {
-            self.xfer_started(pc);
+            if self.second.is_none() {
+                self.xfer_started(pc);
+            } else if self.d.xfer.take_started().is_some() {
+                self.second_home(crate::second::Why::Transfer, u32::from(port));
+            }
         }
         self.ends.port(k, class, true, before);
         if !touched && self.cx.fx.touched() {
@@ -540,6 +544,49 @@ impl Fab {
             ));
         }
         Some(v)
+    }
+}
+
+/// The A-DSP's memory in its second node ([`crate::second`]): as here, with what others see recorded.
+impl Fab {
+    #[inline(never)]
+    fn second_node_read(&mut self, word: u32, at: Origin) -> Result<u16, BusFault> {
+        let b = words::byte_of(word);
+        let r = if in_flash(b) {
+            self.flash_read(word, at)
+        } else if in_sdram(b) {
+            self.sdram_read(word, at)
+        } else if past_reach(word) {
+            Err(BusFault::Refused)
+        } else {
+            lead3::read(self, word, at)
+        };
+        match r {
+            Ok(v) if self.second_reads(word) => Ok(self.second_access(crate::second::Kind::Read, word, v, at.pc)),
+            Ok(v) => Ok(v),
+            Err(e) => {
+                self.second_home(crate::second::Why::Access, word);
+                Err(e)
+            }
+        }
+    }
+
+    #[inline(never)]
+    fn second_node_write(&mut self, word: u32, value: u16, at: Origin) -> Result<(), BusFault> {
+        let out = self.second_write(word);
+        let r = if in_sdram(words::byte_of(word)) {
+            self.sdram_write(word, value, at)
+        } else if past_reach(word) {
+            Err(BusFault::Refused)
+        } else {
+            lead3::write(self, word, value, at)
+        };
+        if r.is_err() {
+            self.second_home(crate::second::Why::Access, word);
+        } else if out {
+            let _ = self.second_access(crate::second::Kind::Write, word, value, at.pc);
+        }
+        r
     }
 }
 
@@ -721,10 +768,16 @@ impl C55xBus for Fab {
                 }
             }
         }
+        if self.second.is_some() {
+            self.second_fetched(addr & PROG_MASK, n as u32);
+        }
         n
     }
 
     fn read(&mut self, word: u32, at: Origin) -> Result<u16, BusFault> {
+        if self.second.is_some() {
+            return self.second_node_read(word, at);
+        }
         // a private run (`crate::dsps_apart`) stops before a read the bus would count, refuse or stall
         if self.apart.on && self.dsp_read_refused(word) {
             return Err(self.apart_meet(Meet::Read));
@@ -743,6 +796,9 @@ impl C55xBus for Fab {
     }
 
     fn write(&mut self, word: u32, value: u16, at: Origin) -> Result<(), BusFault> {
+        if self.second.is_some() {
+            return self.second_node_write(word, value, at);
+        }
         // a first run apart journals a plain write and stops before any other; a second run logs the writes the first
         // could read (`crate::dsps_apart`)
         if self.apart.on {
@@ -782,6 +838,11 @@ impl C55xBus for Fab {
         let fell_back = self.apart.second && self.apart_reach(port)?;
         let v = self.dsp_port(port, None, at.pc).ok_or(BusFault::Unmapped)?;
         self.apart_made(fell_back);
+        let v = if self.second.is_some() {
+            self.second_access(crate::second::Kind::PortRead, u32::from(port), v, at.pc)
+        } else {
+            v
+        };
         lead3::io_read_done(self, port, v);
         Ok(v)
     }
@@ -804,6 +865,9 @@ impl C55xBus for Fab {
             self.apart_ack_after(a);
         }
         self.apart_made(fell_back);
+        if self.second.is_some() {
+            let _ = self.second_access(crate::second::Kind::PortWrite, u32::from(port), value, at.pc);
+        }
         lead3::io_write_done(self, port, value);
         Ok(())
     }

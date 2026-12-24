@@ -137,6 +137,9 @@ impl Node for AnyNode {
     fn loaded(&mut self) {
         each!(self, n => n.loaded());
     }
+    fn settle(&mut self) {
+        each!(self, n => n.settle());
+    }
     fn take_diags(&mut self, out: &mut Vec<DiagEvent>) {
         each!(self, n => n.take_diags(out));
     }

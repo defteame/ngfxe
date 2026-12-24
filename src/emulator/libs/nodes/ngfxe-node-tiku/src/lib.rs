@@ -40,6 +40,7 @@ use ngfxe_emu_bus::{Fidelity, Rung};
 use ngfxe_emu_core::TimeBase;
 
 mod battery;
+mod beside;
 pub mod bluetooth;
 pub mod bootrom;
 mod build;
@@ -72,6 +73,8 @@ mod keys;
 mod latches;
 mod lead_window;
 pub mod levers;
+#[cfg(not(target_arch = "wasm32"))]
+mod link;
 pub mod mail;
 pub mod map;
 pub mod marks;
@@ -95,6 +98,7 @@ pub mod radio;
 pub mod rhea_latch;
 pub mod run_ends;
 pub mod runner;
+mod second;
 mod sounds;
 mod stretch;
 mod surface;
@@ -106,6 +110,7 @@ mod xlat_caches;
 #[cfg(all(feature = "xlat-wasm", any(test, all(target_arch = "wasm32", target_os = "unknown"))))]
 pub mod xlat_maker;
 
+pub use beside::TwoCoresStats;
 pub use build::{BoardFacts, board_facts};
 pub use builder::TikuBuilder;
 pub use config::TikuOptions;

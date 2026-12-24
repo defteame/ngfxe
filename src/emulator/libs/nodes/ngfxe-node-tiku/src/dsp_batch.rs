@@ -143,8 +143,9 @@ impl TikuNode {
             let f = &mut *self.fab;
             f.cx.now = f.cx.now.wrapping_add(1);
             if f.cx.fx.touched() || f.cx.now >= f.quiet_until {
-                f.device_phase(false);
+                self.beside_phase(false);
             }
+            let f = &mut *self.fab;
             if f.levers.dsp_stale || !f.levers.dsp_sample {
                 self.refresh_agents();
             }

@@ -187,6 +187,12 @@ pub const DSPS_APART_FIRST_BLOCKS_AFTER: &str = "dsps-apart.first-blocks.after";
 /// [`DSPS_APART_FIRST_BLOCKS_AFTER`]'s steps where the switch names none.
 pub const FIRST_BLOCKS_AFTER_STEPS: u32 = 16;
 
+/// The A-DSP on a processor core of its own (`crate::beside`): off as built. For the tests, `two-cores.back.N` sets it
+/// back at every N-th place it can go back to and `two-cores.random.SEED` at places chosen by a seed, one in 64;
+/// `two-cores.home.N` brings it home at every N-th phase it has a part in; `two-cores.lead.N` and `two-cores.every.N`
+/// give its lead and its kept points' distance in steps; `two-cores.turns` runs the two nodes by turns on one thread.
+pub const TWO_CORES: &str = "two-cores";
+
 /// A DSP's writes into the memory both DSPs reach left out of the other's decoded code (`crate::dsp_bus`'s peer
 /// writes): wrong where the other runs code there, for the tests to show it.
 pub const DSP_CODE_OWN: &str = "dsp-code.own";
@@ -354,6 +360,7 @@ impl TikuNode {
 
     /// Turns switch `name` on or off; `false` for a name the node does not have.
     pub(crate) fn set_lever(&mut self, name: &str, on: bool) -> bool {
+        self.beside_home();
         // whatever the switch, the next phase works every due out (`crate::dues`)
         self.fab.dues.all_stale();
         match name {
@@ -536,6 +543,8 @@ impl TikuNode {
                 self.fab.levers.code_own = on;
                 true
             }
+            TWO_CORES => self.set_beside(on),
+            _ if name.starts_with(TWO_CORES) => self.set_beside_part(&name[TWO_CORES.len()..], on),
             _ if name.starts_with(PHASE_MARKS) => {
                 // a row of the phases' marks
                 let Some(r) = name

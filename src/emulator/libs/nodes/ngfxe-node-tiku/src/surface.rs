@@ -430,6 +430,8 @@ impl PhoneIo for TikuNode {
                     lines.push(self.dsps_apart_ports());
                     out.push(ReportSection::of("dsps-apart", lines));
                 }
+                // the A-DSP on a core of its own (`crate::beside`), where it was
+                out.push(ReportSection::of("two-cores", self.two_cores_lines()));
                 if let Some(r) = self.fab().obs.probe.get().map(|p| p.report(*top)) {
                     out.extend(r.sections());
                 }

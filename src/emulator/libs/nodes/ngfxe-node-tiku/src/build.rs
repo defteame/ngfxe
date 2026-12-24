@@ -1166,6 +1166,21 @@ impl TikuNode {
         }
         let mut node = TikuNode::of(cpu, fab, agents, [mcu, cdsp, adsp]);
         node.keys = crate::keys::keys(n)?;
+        if node.dsps.is_some() {
+            let knobs = TikuOptions {
+                mic: None,
+                mic_sample: false,
+                ..o.clone()
+            };
+            node.beside = Some(Box::new(crate::beside::Beside::new((
+                *n,
+                NodeBuildOptions {
+                    trace: None,
+                    ..*machine
+                },
+                knobs,
+            ))));
+        }
         node.release_pins();
         node.reset_dsps();
         node.register_sections()?;

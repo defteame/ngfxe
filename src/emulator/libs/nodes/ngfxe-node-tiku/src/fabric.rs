@@ -124,6 +124,14 @@ pub struct Fab {
     pub ids: StoreIds,
     /// The quiet window's end: before this tick a device phase does nothing unless a model was touched.
     pub quiet_until: u64,
+    /// Where the A-DSP's due ([`crate::beside`]) ends the quiet window early: that due, and the window's end without it.
+    /// Not state.
+    pub(crate) cut: (u64, u64),
+    /// The MCU's accesses to the A-DSP's block while it is out ([`crate::beside`]): whether it is, and how many. Not
+    /// state.
+    pub(crate) block_met: (bool, u64),
+    /// On the A-DSP's second node, its record ([`crate::second`]). Not state.
+    pub(crate) second: Option<Box<crate::second::Log>>,
     /// A device access since the core's lines were last worked out.
     pub(crate) lines_stale: bool,
     /// The speed switches, and whether a DSP's input may have moved since the DSPs were last sampled
@@ -273,6 +281,9 @@ impl Fab {
             dr4t: None,
             ids,
             quiet_until: 0,
+            cut: (u64::MAX, u64::MAX),
+            block_met: (false, 0),
+            second: None,
             lines_stale: true,
             levers: crate::levers::Levers::default(),
             lead_now: 0,
@@ -427,6 +438,7 @@ impl Fab {
     /// A CPU load through the bus's full path.
     #[inline(never)]
     fn cpu_read(&mut self, pa: u32, w: Width, ctx: &Origin) -> Data {
+        self.meet_block(pa);
         if self.watch.mode != WatchMode::Off && !self.watched_full(pa, false) {
             return Data::ok(0);
         }
@@ -454,6 +466,7 @@ impl Fab {
     /// A CPU store through the bus's full path.
     #[inline(never)]
     fn cpu_write(&mut self, pa: u32, w: Width, value: u32, ctx: &Origin) -> Ack {
+        self.meet_block(pa);
         if self.watch.mode != WatchMode::Off && !self.watched_full(pa, true) {
             return Ack::OK;
         }
@@ -613,6 +626,16 @@ impl Fab {
                 let hi = dsp_views::API_RAM + ((off + u32::from(w.bytes()) + 1) & !1);
                 self.dsps[k].dsp_code.push(lo, hi);
             }
+        }
+    }
+
+    /// Counts an MCU access to the A-DSP's block while the A-DSP is out.
+    #[inline(always)]
+    fn meet_block(&mut self, pa: u32) {
+        if self.block_met.0
+            && (pa.wrapping_sub(map::ADSP_LO) < map::ADSP_PIECE || pa.wrapping_sub(map::ADSP_HI) < map::ADSP_PIECE)
+        {
+            self.block_met.1 += 1;
         }
     }
 
@@ -1261,6 +1284,7 @@ impl ArmBus for Fab {
 
     #[inline(always)]
     fn read_plain(&mut self, pa: u32, size: u8) -> Option<u32> {
+        self.meet_block(pa);
         if !self.plain_access() {
             return None;
         }
@@ -1277,6 +1301,7 @@ impl ArmBus for Fab {
 
     #[inline(always)]
     fn write_plain(&mut self, pa: u32, size: u8, value: u32) -> bool {
+        self.meet_block(pa);
         let w = match size {
             1 => Width::W8,
             2 => Width::W16,
