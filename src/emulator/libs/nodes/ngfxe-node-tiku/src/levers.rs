@@ -98,10 +98,10 @@ pub const MCU_XLAT: &str = "mcu-xlat";
 /// The DSPs' code translated.
 pub const DSP_XLAT: &str = "dsp-xlat";
 /// The DSPs' uncached fetches from their own blocks, whose wait is known, charged in translated code
-/// (`ngfxe_cpu_c55x::C55xBus::PLAIN_FETCH`); off, the interpreter runs every such bundle. Off as built.
+/// (`ngfxe_cpu_c55x::C55xBus::PLAIN_FETCH`); off, the interpreter runs every such bundle. On as built.
 pub const DSP_PLAIN_FETCH: &str = "dsp-xlat.plain-fetch";
 /// A DSP's block about to be dropped because it leaves at its first bundle tried first with every pass counted
-/// (`ngfxe_xlat_c55x::dispatch::DispatchOptions::close_trial`); off, only the runs the dispatcher enters count. Off as
+/// (`ngfxe_xlat_c55x::dispatch::DispatchOptions::close_trial`); off, only the runs the dispatcher enters count. On as
 /// built.
 pub const DSP_CLOSE_TRIAL: &str = "dsp-xlat.close-trial";
 /// The MCU's waiting and delay loops passed over.
@@ -150,9 +150,9 @@ pub const MCU_LEAD_MASK_CHECK: &str = "mcu-lead.mask-check";
 /// refused (`crate::lead_window`); on as built.
 pub const MCU_LEAD_WINDOW_WRITES: &str = "mcu-lead.window-writes";
 /// Where both DSPs run in a lead, a DSP's write to its own block runs on in it instead of ending its run there
-/// (`crate::quiet_writes`). Off as built.
+/// (`crate::quiet_writes`). On as built.
 pub const MCU_LEAD_PAIR_WRITES: &str = "mcu-lead.pair-writes";
-/// [`MCU_LEAD_PAIR_WRITES`] where one DSP runs in the lead. Off as built.
+/// [`MCU_LEAD_PAIR_WRITES`] where one DSP runs in the lead. On as built.
 pub const MCU_LEAD_LONE_WRITES: &str = "mcu-lead.lone-writes";
 /// A counted delay loop the MCU's part of a lead meets at a known head taken in closed form over the lead's steps, as the
 /// waiting rule's stretch takes it (`crate::mcu_lead`); off as built until it is proved.
@@ -172,13 +172,13 @@ pub const DSPS_APART_IDLE_REACHES: &str = "dsps-apart.idle-reaches";
 /// whole before the run first writes it, so its blocks write only where a set-back puts the bytes back. On as built.
 pub const DSPS_APART_FIRST_BLOCKS: &str = "dsps-apart.first-blocks";
 /// The timing controller's quiet reads made by the window's first run in its blocks, by the journal the interpreter
-/// takes for them (`crate::dsps_apart::devices`); off, the block leaves such a read to the interpreter. Off as built.
+/// takes for them (`crate::dsps_apart::devices`); off, the block leaves such a read to the interpreter. On as built.
 pub const DSPS_APART_READS: &str = "dsps-apart.reads";
-/// [`DSPS_APART_READS`] for the quiet reads and writes of MFI, the coder and the SCU. Off as built.
+/// [`DSPS_APART_READS`] for the quiet reads and writes of MFI, the coder and the SCU. On as built.
 pub const DSPS_APART_RADIO: &str = "dsps-apart.radio";
 /// The granules the window's first run last wrote from the same place (its pc and SP) saved as it starts, so its blocks
 /// need not leave for the interpreter at their first write to each; only while such runs keep needing granules nobody
-/// saved ahead. Off as built.
+/// saved ahead. On as built.
 pub const DSPS_APART_RECENT: &str = "dsps-apart.recent";
 /// With [`DSPS_APART_FIRST_BLOCKS`], the window's first run interpreted to [`FIRST_BLOCKS_AFTER_STEPS`] steps past the
 /// window's top and only then, still going, in the C-DSP's blocks: a short run pays none of a run apart's costs.
@@ -293,17 +293,15 @@ pub struct Levers {
 impl Default for Levers {
     /// Every switch on but the tests' own (`mcu-lead.always-back`, `mcu-lead.bare`, `mcu-lead.mask-check`,
     /// `dsps-apart.always-back`, `dsps-apart.fall-back`, `dsps-apart.idle-reaches`, `dsp-code.own`),
-    /// `dsps-apart.first-blocks.after`, and those off until proved: the lead's closed loops, pair and lone writes, the
-    /// plain fetches, a useless block's trial, and the first run's reads, radio ports and recent granules. The DSPs
-    /// stale.
+    /// `dsps-apart.first-blocks.after`, and the lead's closed loops, off until proved. The DSPs stale.
     fn default() -> Levers {
         Levers {
             dsp_sample: true,
             dsp_stale: true,
             mcu_stretch: true,
             dsp_batch: true,
-            dsp_plain_fetch: false,
-            dsp_close_trial: false,
+            dsp_plain_fetch: true,
+            dsp_close_trial: true,
             mcu_wait: crate::mcu_wait::ALL_ROWS,
             quiet_rows: crate::quiet::ALL_ROWS,
             quiet_writes: crate::quiet_writes::ALL_ROWS,
@@ -322,17 +320,17 @@ impl Default for Levers {
             lazy_mask: true,
             mask_check: 0,
             window_writes: true,
-            pair_writes: false,
-            lone_writes: false,
+            pair_writes: true,
+            lone_writes: true,
             closed_loops: false,
             dsps_apart: true,
             apart_back: false,
             apart_fall_back: false,
             apart_idle_reaches: false,
             apart_first_blocks: true,
-            apart_reads: false,
-            apart_radio: false,
-            apart_recent: false,
+            apart_reads: true,
+            apart_radio: true,
+            apart_recent: true,
             apart_blocks_after: 0,
             code_own: false,
         }

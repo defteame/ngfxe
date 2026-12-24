@@ -3,6 +3,7 @@
 //! `boards_assemble` (the idea of MAME's `-validate`): every registered board builds its machine on blank media,
 //! nothing stepped (`ngfxe_assembly::blank_machine`). It reads no firmware, so it runs in every tier.
 
+use ngfxe_assembly::AnyNode;
 use ngfxe_catalogue::CATALOGUE;
 use ngfxe_emu_core::surface::PhoneIo;
 
@@ -51,5 +52,67 @@ fn the_power_key_is_held_as_long_as_the_board_says() {
             "board {}",
             b.id
         );
+    }
+}
+
+/// Seven speed switches of the TIKU node that are on as it is built: the runs' five, then the DSP translator's two, which
+/// a build without one does not take.
+const TIKU_SWITCHES: [&str; 7] = [
+    "mcu-lead.pair-writes",
+    "mcu-lead.lone-writes",
+    "dsps-apart.reads",
+    "dsps-apart.radio",
+    "dsps-apart.recent",
+    "dsp-xlat.plain-fetch",
+    "dsp-xlat.close-trial",
+];
+
+/// What [`TIKU_SWITCHES`] are on `node`, `None` where it is another node than the TIKU one.
+#[cfg(feature = "node-tiku")]
+fn tiku_switches(node: &AnyNode) -> Option<[bool; 7]> {
+    match node {
+        AnyNode::Tiku(n) => {
+            let l = &n.fab().levers;
+            Some([
+                l.pair_writes,
+                l.lone_writes,
+                l.apart_reads,
+                l.apart_radio,
+                l.apart_recent,
+                l.dsp_plain_fetch,
+                l.dsp_close_trial,
+            ])
+        }
+        #[allow(unreachable_patterns, reason = "the one node of a build with no other family")]
+        _ => None,
+    }
+}
+#[cfg(not(feature = "node-tiku"))]
+fn tiku_switches(_: &AnyNode) -> Option<[bool; 7]> {
+    None
+}
+
+/// The TIKU node's switches are the 6230's alone: on as built on each of its boards, each to be turned off by its name,
+/// and unknown to every other board's node, so what they are as built is no other phone's.
+#[test]
+fn the_tiku_node_s_switches_are_the_6230_s_alone() {
+    for b in CATALOGUE.boards() {
+        let (mut m, _) = ngfxe_assembly::blank_machine(b.id).unwrap_or_else(|e| panic!("board {}: {e}", b.id));
+        let node = m.step_node_mut();
+        let as_built = tiku_switches(node);
+        let want = b.id.starts_with("rh12-").then_some([true; 7]);
+        assert_eq!(as_built, want, "board {}", b.id);
+        for (i, name) in TIKU_SWITCHES.iter().enumerate() {
+            let took = node.set_speed(name, false);
+            if want.is_none() {
+                assert!(!took, "board {} takes {name}", b.id);
+                assert!(!node.app_speed_switches().contains(name), "board {}: {name}", b.id);
+            } else if i < 5 {
+                assert!(took, "board {} does not take {name}", b.id);
+            }
+        }
+        if let Some(now) = tiku_switches(node) {
+            assert_eq!(now[..5], [false; 5], "board {}: turned off by name", b.id);
+        }
     }
 }

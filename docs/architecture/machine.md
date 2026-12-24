@@ -556,6 +556,12 @@ the A-DSP could observe. The node copies the private blocks (MFI, coder and SCU)
 The A-DSP runs up to the C-DSP's stopping point. If it stops earlier, the node rolls back the C-DSP and the
 copied state (`ngfxe-node-tiku`'s `dsps_apart`).
 
+Five more switches, all on by default, let such runs go on for longer. The C-DSP's blocks make quiet reads of the timing
+controller (`dsps-apart.reads`) and quiet accesses to MFI, the coder and the SCU (`dsps-apart.radio`) without leaving
+for the interpreter. The memory it last wrote from the same place is saved as its run starts (`dsps-apart.recent`).
+Beside a leading MCU, a DSP's write to its own block does not end its run, with both DSPs running
+(`mcu-lead.pair-writes`) or one (`mcu-lead.lone-writes`).
+
 The node supplies the MCU's gate as a predicate (`StepNode::step_agent_runs`). A core asks its bus whether to yield or
 cross through one trait (`StepCrossing`). `ngfxe-emu-machine`'s `tests/run_ahead.rs` holds a node of an MCU and two
 DSPs to the rule.

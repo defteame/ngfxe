@@ -2132,24 +2132,35 @@ fn apart_same_at(new: &dyn Fn() -> TikuNode, points: &[u64]) -> Vec<TikuNode> {
     ways_same_at(new, &WAYS, points)
 }
 
-/// The nodes from `new` each of the `ways` (each a name and its switches; the windows, the lead over both and the first
-/// run's blocks off first) and with the steps one by one: every section and line the same at each of `points`. The
-/// nodes, in `ways`' order.
+/// The windows, the lead over both and what runs on in them off, for a way to turn on what it tests ([`ways_same_at`]).
+fn apart_off(n: &mut TikuNode) {
+    for l in [
+        DSPS_APART,
+        MCU_LEAD_DSPS,
+        DSPS_APART_FIRST_BLOCKS,
+        DSPS_APART_READS,
+        DSPS_APART_RADIO,
+        DSPS_APART_RECENT,
+        MCU_LEAD_PAIR_WRITES,
+        MCU_LEAD_LONE_WRITES,
+    ] {
+        assert!(n.set_speed(l, false));
+    }
+}
+
+/// The nodes from `new` each of the `ways` (each a name and its switches, [`apart_off`] first) and with the steps one by
+/// one, both DSPs interpreted: every section and line the same at each of `points`. The nodes, in `ways`' order.
 fn ways_same_at(new: &dyn Fn() -> TikuNode, ways: &[(&str, &[&str])], points: &[u64]) -> Vec<TikuNode> {
     let make = |levers: &[&str]| {
         let mut n = new();
-        assert!(
-            n.set_speed(DSPS_APART, false)
-                && n.set_speed(MCU_LEAD_DSPS, false)
-                && n.set_speed(DSPS_APART_FIRST_BLOCKS, false)
-        );
+        apart_off(&mut n);
         for l in levers {
             assert!(n.set_speed(l, true));
         }
         n
     };
     let mut slow = make(&[]);
-    assert!(slow.set_speed(DSP_BATCH, false));
+    assert!(slow.set_speed(DSP_BATCH, false) && slow.set_speed(DSP_XLAT, false));
     let mut nodes: Vec<TikuNode> = ways.iter().map(|(_, l)| make(l)).collect();
     let mut said = Vec::new();
     let mut says = vec![Vec::new(); ways.len()];
@@ -3132,11 +3143,12 @@ fn write_world(both: bool, word: u32, quiet: bool, writes: &str) -> Vec<TikuNode
     let programs = [block_writer(word, false), block_writer(word, true)];
     let make = || {
         let mut n = build_with(&code, &[], [&programs[0], &programs[1]]);
+        apart_off(&mut n);
         assert!(n.set_speed("quiet-writes.block", quiet));
         n
     };
     let mut steps = make();
-    assert!(steps.set_speed(DSP_BATCH, false));
+    assert!(steps.set_speed(DSP_BATCH, false) && steps.set_speed(DSP_XLAT, false));
     let mut nodes = Vec::new();
     for (on, back) in [(false, false), (true, false), (true, true)] {
         let mut n = make();
@@ -3541,16 +3553,12 @@ fn writing(k: u32) -> Vec<u8> {
 }
 
 /// `programs` beside the waiting MCU with `quiet-writes` on, and with each of its rows off in turn, each way of
-/// [`WAYS`] (`dsps-apart` and `mcu-lead.dsps` off but where it turns them on): every section and line at every point as
+/// [`WAYS`] ([`apart_off`] but for what it turns on): every section and line at every point as
 /// the steps one by one with the rule off. That node, and the others with what they are, every row on by turns first.
 fn quiet_writes_same(programs: [&[u8]; 2]) -> (TikuNode, Vec<(String, TikuNode)>) {
     let new = |levers: &[&str], rows_off: Option<&str>| {
         let mut n = build(programs);
-        assert!(
-            n.set_speed(DSPS_APART, false)
-                && n.set_speed(MCU_LEAD_DSPS, false)
-                && n.set_speed(DSPS_APART_FIRST_BLOCKS, false)
-        );
+        apart_off(&mut n);
         for l in levers {
             assert!(n.set_speed(l, true));
         }
