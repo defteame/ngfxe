@@ -99,8 +99,9 @@ pub struct TwoCoresStats {
     pub outs: u64,
     /// Times it came home: asked for (a save, a switch), then the second node's own reasons (a new page of code, code
     /// in the SDRAM, its transfer block, an access refused, a stop), an input of the machine's, code written by others,
-    /// a host with no processor core to spare ([`crate::gain`]), its block met by another master.
-    pub homes: [u64; 10],
+    /// a host with no processor core to spare ([`crate::gain`]), its block met by another master, a standstill between
+    /// the two nodes.
+    pub homes: [u64; 11],
     /// Set-backs: a value read, lines given, lines that never came; then forced: after a read, at a step's top, after
     /// the run in a step.
     pub backs: [u64; 6],
@@ -404,7 +405,7 @@ impl Beside {
         format!(
             "two-cores out {} time(s), {} steps; {} slots, {} accesses; heard {}, set back at a word heard {}; \
              homes: asked {} page {} sdram {} transfer {} \
-             access {} stop {} input {} code {} busy {} block {}; backs: value {} line {} no line {}, forced: read {} top {} \
+             access {} stop {} input {} code {} busy {} block {} still {}; backs: value {} line {} no line {}, forced: read {} top {} \
              tail {}; {w}",
             c.outs,
             c.steps_out,
@@ -422,6 +423,7 @@ impl Beside {
             c.homes[7],
             c.homes[8],
             c.homes[9],
+            c.homes[10],
             c.backs[0],
             c.backs[1],
             c.backs[2],
@@ -901,6 +903,10 @@ impl TikuNode {
                         b.pages.push(r.at);
                     }
                     self.beside_home_at(s, why);
+                    if let Some(b) = self.fab.beside.as_deref_mut().filter(|_| why == Why::Still as usize) {
+                        // each takes the host some time: seconds of the phone's until the next, twice as many each time
+                        b.rest = s + (crate::TIME_BASE.step_hz() << b.count.homes[why].min(12));
+                    }
                     let end = Time(ticks(s + 1));
                     let _ = self.run_dsp_to(A, end, end);
                     return;

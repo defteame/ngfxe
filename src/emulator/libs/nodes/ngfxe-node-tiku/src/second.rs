@@ -69,6 +69,8 @@ pub(crate) enum Why {
     Access,
     /// The core stopped.
     Stop,
+    /// The machine's node waits and nothing is to do here: something between the two went wrong.
+    Still = 10,
 }
 
 /// One record.
@@ -838,6 +840,21 @@ impl Second {
             n.second_phase();
             n.second_hush();
         }
+    }
+
+    /// The core goes home at the step it stands at.
+    pub(crate) fn give_up(&mut self) {
+        let step = self.front;
+        self.log().recs.push_back(Rec {
+            step,
+            pc: 0,
+            kind: Kind::Home,
+            after: false,
+            at: 0,
+            value: Why::Still as u64,
+        });
+        self.halted = true;
+        self.work.homes += 1;
     }
 
     /// Back to the newest kept point at or before record `at` and step `step`.

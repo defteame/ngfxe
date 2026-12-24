@@ -446,6 +446,8 @@ struct Held {
     step: u32,
     waits: bool,
     closed: bool,
+    /// How far the second node is goes lost until it has rested so many times with the machine's node waiting.
+    lost: u32,
 }
 
 /// One end, and when it was made.
@@ -494,7 +496,15 @@ impl NearLine for Near {
         });
     }
     fn take(&mut self, out: &mut [u32], wait: bool) -> usize {
+        let from = Instant::now();
         self.0.until(|h| {
+            assert!(from.elapsed() < Duration::from_secs(60), "both ends wait");
+            if h.lost != 0 {
+                // all but the fronts, and those where the core halted
+                let all: Vec<u32> = h.words.drain(..).collect();
+                let kept = all.chunks(ITEM_WORDS).filter(|w| w[5] >> 16 & 7 != 6 || w[2] & 1 != 0);
+                h.words.extend(kept.flatten());
+            }
             let n = h.words.len().min(out.len());
             h.waits = n == 0 && wait;
             for (o, w) in out.iter_mut().zip(h.words.drain(..n)) {
@@ -547,15 +557,19 @@ impl FarLine for Far {
         let (m, bell) = &*self.0.0;
         let h = m.lock().unwrap();
         if h.order.is_none() && !h.closed && (h.taken, h.step) == (seen.taken, seen.step) {
-            let _ = bell.wait_timeout(h, Duration::from_millis(20)).unwrap();
+            let mut h = bell.wait_timeout(h, Duration::from_millis(20)).unwrap().0;
+            h.lost = h.lost.saturating_sub(u32::from(h.waits && h.words.is_empty()));
         }
     }
 }
 
-/// A line's near end, its far end served on a thread.
-#[allow(clippy::disallowed_methods)] // the host's clock
-fn line() -> Box<dyn NearLine> {
-    let held = Arc::new((Mutex::new(Held::default()), Condvar::new()));
+/// A line's near end, its far end served on a thread; the first `lost` words of how far it is go lost.
+fn line(lost: u32) -> Box<dyn NearLine> {
+    let held = Held {
+        lost,
+        ..Held::default()
+    };
+    let held = Arc::new((Mutex::new(held), Condvar::new()));
     let mut far = Far(End(Arc::clone(&held), Instant::now()));
     std::thread::spawn(move || {
         while serve(&mut far, |id| {
@@ -606,8 +620,13 @@ fn same_in(w: &Work, ways: &[&[&str]]) -> Vec<TwoCoresStats> {
     let of = |way: &[&str]| {
         let mut two = w.build();
         for name in way {
-            if *name == "line" {
-                two.lend_line(line());
+            if let Some(lost) = match *name {
+                "line" => Some(0),
+                "line that loses" => Some(2),
+                "line that loses all" => Some(u32::MAX),
+                _ => None,
+            } {
+                two.lend_line(line(lost));
                 continue;
             }
             assert!(two.set_speed(&format!("{TWO_CORES}.{name}"), true), "{name}");
@@ -646,7 +665,7 @@ fn a_line_the_host_lends_is_taken() {
         move || {
             let mut n = asked.lock().unwrap();
             *n += 1;
-            (*n == 3).then(line)
+            (*n == 3).then(|| line(0))
         }
     });
     let (mut one, mut two) = (w.build(), w.build_on(&Accel::default().with_line(Some(lines))));
@@ -660,6 +679,47 @@ fn a_line_the_host_lends_is_taken() {
     }
     assert!(two.two_cores_stats().outs > 0, "{:?}", two.two_cores_lines());
     assert_eq!(*asked.lock().unwrap(), 3);
+}
+
+/// A word lost between the two nodes: the second says again how far it is, and where that is lost too the A-DSP comes
+/// home. Without it both would wait for ever.
+#[test]
+fn a_standstill_ends_with_the_a_dsp_at_home() {
+    let mut c = Vec::new();
+    work(&mut c, 3);
+    count(&mut c, SHARED + 0x1000);
+    c.extend_from_slice(&far(CODE));
+    let mut a = Vec::new();
+    work(&mut a, 40);
+    count(&mut a, 0x3000);
+    a.extend_from_slice(&far(CODE));
+    let s = same_in(
+        &Work::of(c, a),
+        &[
+            &["line that loses", "stay"],
+            &["line that loses all", "stay", "lead.2000", "every.1000"],
+        ],
+    );
+    assert_eq!(s[0].homes[10], 0, "said again: {:?}", s[0]);
+    assert_eq!(s[1].homes[10], 1, "given home: {:?}", s[1]);
+}
+
+/// No lead at all: the second node has nothing to do before the machine's node goes on, which waits for its step. On a
+/// thread too the A-DSP comes home.
+#[test]
+fn a_standstill_ends_on_a_thread() {
+    let mut c = Vec::new();
+    work(&mut c, 3);
+    count(&mut c, SHARED + 0x1000);
+    c.extend_from_slice(&far(CODE));
+    let mut a = Vec::new();
+    work(&mut a, 40);
+    count(&mut a, 0x3000);
+    a.extend_from_slice(&far(CODE));
+    let (done, came) = std::sync::mpsc::channel();
+    std::thread::spawn(move || done.send(same_in(&Work::of(c, a), &[&["stay", "lead.0"]])));
+    let s = came.recv_timeout(Duration::from_secs(60)).expect("both ends wait");
+    assert_eq!(s[0].homes[10], 1, "given home: {:?}", s[0]);
 }
 
 /// The C-DSP counts in the RAM both share, and the A-DSP keeps the count as it finds it, now and again: a count read

@@ -31,6 +31,10 @@ pub const RING_WORDS: usize = WORDS << 14;
 const TAKE: usize = WORDS << 10;
 /// Steps the second node runs between two looks at the line, while nobody waits for it.
 const LOOK: u64 = 256;
+/// Rests one after another in which the machine's node waits and nothing moves, before the second node gives the A-DSP
+/// home; at each it says again how far it is. Rests are counted, not time: a phone that is paused waits for nothing,
+/// and a page that is held stops both.
+const STILL: u32 = 3;
 
 /// Words an item takes on the ring.
 pub const ITEM_WORDS: usize = WORDS;
@@ -351,6 +355,8 @@ fn run(mut s: Second, cfg: Config, l: &mut dyn FarLine) {
     let (mut words, mut bytes) = (Vec::new(), Vec::new());
     // what the runs since the last front were worth and took
     let mut spent = (0u64, 0u64);
+    // the last rest's look, and the rests since anything moved
+    let (mut last, mut still) = (None, 0u32);
     // it is made
     Item::Epoch(epoch).put(&mut words);
     loop {
@@ -422,6 +428,19 @@ fn run(mut s: Second, cfg: Config, l: &mut dyn FarLine) {
                 }
                 continue;
             }
+        }
+        still = if k.waits && out && words.is_empty() && last == Some(k) {
+            still + 1
+        } else {
+            0
+        };
+        last = Some(k);
+        if still != 0 {
+            if still == STILL && !s.halted() {
+                s.give_up();
+            }
+            gather(&s, &mut made, &mut words, (0, 0));
+            put(&mut words, l);
         }
         l.rest(k);
     }

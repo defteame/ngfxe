@@ -134,6 +134,10 @@ impl Line {
     }
 }
 
+/// Sleeps of a millisecond at least in which the machine's node waits and nothing moves on either side, before the
+/// second node gives the A-DSP home. Sleeps are counted, not time: a phone that is paused waits for nothing.
+const STILL: u32 = 300;
+
 /// The second node's thread.
 fn serve(mut s: Second, l: &Line) {
     let spent = |k: usize, from: Instant, s: &Second| {
@@ -143,9 +147,11 @@ fn serve(mut s: Second, l: &Line) {
     };
     let (mut seen, mut epoch, mut made, mut out) = (0u64, 0u64, 0u64, false);
     let mut looks = 0u32;
+    // the step passed at the last sleep, and the sleeps since in which the machine's node waited for more than there is
+    let (mut at, mut still) = (u64::MAX, 0u32);
     loop {
         if l.asked.load(Ordering::Acquire) != seen {
-            looks = 0;
+            (looks, still) = (0, 0);
             seen += 1;
             let from = Instant::now();
             let order = l.orders.lock().unwrap_or_else(PoisonError::into_inner).pop_front();
@@ -179,7 +185,7 @@ fn serve(mut s: Second, l: &Line) {
             let lead = l.lead.load(Ordering::Relaxed);
             let limit = l.passed.load(Ordering::Acquire) + lead;
             if s.front() + lead / 4 < limit {
-                looks = 0;
+                (looks, still) = (0, 0);
                 let from = Instant::now();
                 let ns = || from.elapsed().as_nanos() as u64;
                 let mut meter = Meter::new(s.front(), 0);
@@ -213,6 +219,16 @@ fn serve(mut s: Second, l: &Line) {
         }
         l.asleep.store(false, Ordering::SeqCst);
         looks = LOOKS / 2;
+        let (passed, wanted) = (l.passed.load(Ordering::Acquire), l.wanted.load(Ordering::SeqCst));
+        if at != passed {
+            (at, still) = (passed, 0);
+        } else if out && !s.halted() && wanted != u64::MAX && wanted > s.front() {
+            still += 1;
+            if still == STILL {
+                s.give_up();
+                let _ = l.publish(&s, &mut made, epoch);
+            }
+        }
     }
 }
 
