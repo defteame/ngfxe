@@ -628,11 +628,23 @@ fn golden_failing_90k() -> Vec<(String, usize, String)> {
     id_rows(REF_LEG_90K_FAILING)
 }
 
-/// The comparison table: file, the reference's failures, ours, and the vector-set difference.
+/// The reference leg's failing (file, index, reason) at the run's tier: none where the full tier's list is missing
+/// ([`full_reference_ids`]).
+fn reference_ids(full: bool) -> Option<Vec<(String, usize, String)>> {
+    if full {
+        full_reference_ids()
+    } else {
+        Some(golden_failing_90k())
+    }
+}
+
+/// The comparison table: file, the reference's failures, ours, and the vector-set difference. Without the reference's
+/// list (`ref_ids` none) the vectors are not compared, and a file some of whose vectors were skipped has no count to
+/// meet.
 fn table(
     run: &Run,
     ref_counts: &BTreeMap<String, (u32, u32, u32)>,
-    ref_ids: &[(String, usize, String)],
+    ref_ids: Option<&[(String, usize, String)]>,
 ) -> (String, u32) {
     let ours = failing_ids(&run.dump);
     let skipped: std::collections::BTreeSet<(String, usize)> =
@@ -646,30 +658,35 @@ fn table(
     );
     for (name, t) in &run.tallies {
         let (_, ref_fail, ref_norm) = ref_counts.get(*name).copied().unwrap_or((0, u32::MAX, u32::MAX));
-        let theirs: std::collections::BTreeSet<(usize, String)> = ref_ids
-            .iter()
-            .filter(|(f, i, _)| f == name && !skipped.contains(&(f.clone(), *i)))
-            .map(|(_, i, r)| (*i, r.clone()))
-            .collect();
+        let theirs: Option<std::collections::BTreeSet<(usize, String)>> = ref_ids.map(|ids| {
+            ids.iter()
+                .filter(|(f, i, _)| f == name && !skipped.contains(&(f.clone(), *i)))
+                .map(|(_, i, r)| (*i, r.clone()))
+                .collect()
+        });
         let mine: std::collections::BTreeSet<(usize, String)> = ours
             .iter()
             .filter(|(f, _, _)| f == name)
             .map(|(_, i, r)| (*i, r.clone()))
             .collect();
-        let only_ref = theirs.difference(&mine).count();
-        let only_us = mine.difference(&theirs).count();
-        let expect_fail = if t.skipped == 0 { ref_fail } else { theirs.len() as u32 };
-        let same = only_ref == 0
-            && only_us == 0
-            && t.failed == expect_fail
+        let only = theirs
+            .as_ref()
+            .map(|theirs| (theirs.difference(&mine).count(), mine.difference(theirs).count()));
+        let expect_fail = if t.skipped == 0 {
+            Some(ref_fail)
+        } else {
+            theirs.as_ref().map(|theirs| theirs.len() as u32)
+        };
+        let same = only.is_none_or(|only| only == (0, 0))
+            && expect_fail.is_none_or(|n| t.failed == n)
             && (t.skipped > 0 || ref_norm == u32::MAX || t.norm_pc == ref_norm);
         if !same {
             bad += 1;
         }
-        let diff = if only_ref == 0 && only_us == 0 {
-            "=".to_owned()
-        } else {
-            format!("ref only {only_ref}, ngfxe only {only_us}")
+        let diff = match only {
+            None => "not compared".to_owned(),
+            Some((0, 0)) => "=".to_owned(),
+            Some((only_ref, only_us)) => format!("ref only {only_ref}, ngfxe only {only_us}"),
         };
         let skip = if t.skipped > 0 {
             format!("  ({} skipped)", t.skipped)
@@ -701,12 +718,8 @@ fn check_mode_through<V: CoreVariant>(mode: Mode, cached: bool) {
     let full = cap == 0;
     let run = run_all_through::<V>(&dir, cap, mode, cached);
     let ref_counts = golden_counts(full);
-    let ref_ids = if full {
-        full_reference_ids()
-    } else {
-        golden_failing_90k()
-    };
-    let (tab, bad) = table(&run, &ref_counts, &ref_ids);
+    let ref_ids = reference_ids(full);
+    let (tab, bad) = table(&run, &ref_counts, ref_ids.as_deref());
     let tier = if full {
         "all 2.25 M".to_owned()
     } else {
@@ -780,16 +793,14 @@ fn check_mode_through<V: CoreVariant>(mode: Mode, cached: bool) {
 
 /// The reference leg's failing ids at the full tier, from `<cache>/golden/singlestep/ref-leg-full-failing.tsv` checked
 /// against the manifest; without that file the counts and the dump digest decide.
-fn full_reference_ids() -> Vec<(String, usize, String)> {
-    let Ok(cache) = ngfxe_testkit::corpus::cache_root() else {
-        return vec![];
-    };
+fn full_reference_ids() -> Option<Vec<(String, usize, String)>> {
+    let cache = ngfxe_testkit::corpus::cache_root().ok()?;
     let path = cache.join("golden/singlestep/ref-leg-full-failing.tsv");
     let Ok(bytes) = ngfxe_testkit::files::read(&path) else {
         say(
             "(no <cache>/golden/singlestep/ref-leg-full-failing.tsv: the full tier compares counts and the dump digest)",
         );
-        return vec![];
+        return None;
     };
     assert_eq!(
         ngfxe_digest::sha256_hex(&bytes).to_string(),
@@ -797,7 +808,7 @@ fn full_reference_ids() -> Vec<(String, usize, String)> {
         "{} is not the file MANIFEST.tsv pins",
         path.display()
     );
-    id_rows(&String::from_utf8_lossy(&bytes))
+    Some(id_rows(&String::from_utf8_lossy(&bytes)))
 }
 
 #[test]
@@ -821,6 +832,32 @@ fn be_image_reproduces_the_c_leg_where_it_can_be_expressed() {
 fn through_the_block_cache_as_without() {
     check_mode_through::<Arm7tdmiBe32>(Mode::Be, true);
     check_mode_through::<Arm7tdmiBe32>(Mode::BeImage, true);
+}
+
+/// Without the reference's list its counts decide, file by file; with one, the vectors too.
+#[test]
+fn a_missing_list_leaves_the_counts_to_decide() {
+    let counts = BTreeMap::from([("arm_x".to_owned(), (10, 1, 0))]);
+    let run = |failed: u32| Run {
+        dump: String::from("file\tindex\topcode\treason\tgot\twant\narm_x\t3\t00000000\tgpr\t0\t1\n"),
+        tallies: vec![(
+            "arm_x",
+            Tally {
+                ran: 10,
+                failed,
+                ..Tally::default()
+            },
+        )],
+        skipped: vec![],
+        total: 10,
+        parked: 0,
+    };
+    assert_eq!(table(&run(1), &counts, None).1, 0);
+    assert_eq!(table(&run(2), &counts, None).1, 1);
+    let ids = |i| [("arm_x".to_owned(), i, "gpr".to_owned())];
+    assert_eq!(table(&run(1), &counts, Some(&ids(3))).1, 0);
+    assert_eq!(table(&run(1), &counts, Some(&ids(4))).1, 1);
+    assert_eq!(table(&run(1), &counts, Some(&[])).1, 1);
 }
 
 /// The recorded files agree with each other and with the recorded counts.
@@ -1071,11 +1108,7 @@ fn arch_run_all<V: CoreVariant>(dir: &Path, cap: usize) -> Run {
 /// reference leg fails.
 fn arch_report(run: &Run, full: bool) -> String {
     let ours = failing_ids(&run.dump);
-    let theirs = if full {
-        full_reference_ids()
-    } else {
-        golden_failing_90k()
-    };
+    let theirs = reference_ids(full).unwrap_or_default();
     let mut out = String::new();
     let _ = writeln!(
         out,
@@ -1187,12 +1220,7 @@ fn arch_core_singlestep() {
         assert_eq!(arch_digest(&run.dump), want, "the failing vectors at {tier}");
     }
     // every vector it alone fails is a listed difference
-    let theirs = if full {
-        full_reference_ids()
-    } else {
-        golden_failing_90k()
-    };
-    if !theirs.is_empty() {
+    if let Some(theirs) = reference_ids(full) {
         let refs: std::collections::BTreeSet<(String, usize)> =
             theirs.iter().map(|(f, i, _)| (f.clone(), *i)).collect();
         let mut by: BTreeMap<&str, u32> = BTreeMap::new();
