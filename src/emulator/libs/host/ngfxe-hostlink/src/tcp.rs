@@ -167,15 +167,16 @@ impl TcpEndpoint {
         }
         true
     }
-}
 
-impl Endpoint for TcpEndpoint {
-    fn poll(&mut self) -> Polled {
-        let mut ev = Polled {
-            gone: self.check(),
-            new: false,
-        };
+    /// [`Endpoint::poll`]'s second half: takes the client that waits and refuses the others; `gone` is what the first
+    /// half found.
+    fn admit(&mut self, gone: bool) -> Polled {
+        let mut ev = Polled { gone, new: false };
         while let Ok((s, peer)) = self.listener.accept() {
+            // the client may have closed since it was last looked at, and this be the same tool again; one that came in
+            // this poll was never reported, so its end is not either
+            let left = self.check();
+            ev.gone |= left && !ev.new;
             if self.client.is_some() {
                 drop(s); // the cable has one far end
                 self.n.refused += 1;
@@ -196,6 +197,13 @@ impl Endpoint for TcpEndpoint {
             ev.new = true;
         }
         ev
+    }
+}
+
+impl Endpoint for TcpEndpoint {
+    fn poll(&mut self) -> Polled {
+        let gone = self.check();
+        self.admit(gone)
     }
 
     fn check(&mut self) -> bool {
@@ -274,5 +282,49 @@ impl Opens for TcpEndpoint {
 
     fn over(o: &Self::Opening) -> bool {
         o.is_none()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The poll's second half until it did something, for a wall second at most.
+    fn admitted(ep: &mut TcpEndpoint) -> Polled {
+        let (t0, refused) = (Instant::now(), ep.n.refused);
+        loop {
+            let p = ep.admit(false);
+            if p != Polled::default() || ep.n.refused > refused || t0.elapsed().as_secs() >= 1 {
+                return p;
+            }
+            std::thread::yield_now();
+        }
+    }
+
+    /// A tool that closes and connects again after the poll has looked for its close, before it takes the ones that
+    /// wait, is served; a second tool beside a live one is refused there as anywhere.
+    #[test]
+    fn a_close_and_a_connect_inside_a_poll_are_gone_and_new() {
+        let mut ep = TcpEndpoint::open("127.0.0.1:0").expect("listening");
+        let addr = ep.addr().to_owned();
+        let connect = || TcpStream::connect(&addr).expect("a client connects");
+        let first = connect();
+        assert_eq!(admitted(&mut ep), Polled { gone: false, new: true });
+
+        assert!(!ep.check(), "still there");
+        drop(first);
+        while !matches!(ep.client.as_ref().expect("held").peek(&mut [0]), Ok(0)) {
+            std::thread::yield_now();
+        }
+        let next = connect();
+        assert_eq!(admitted(&mut ep), Polled { gone: true, new: true });
+        assert_eq!(ep.peer(), next.local_addr().expect("its address").to_string());
+        assert_eq!((ep.n.clients, ep.n.refused), (2, 0));
+
+        assert!(!ep.check(), "still there");
+        let _second = connect();
+        assert_eq!(admitted(&mut ep), Polled::default());
+        assert_eq!(ep.peer(), next.local_addr().expect("its address").to_string());
+        assert_eq!((ep.n.clients, ep.n.refused), (2, 1));
     }
 }

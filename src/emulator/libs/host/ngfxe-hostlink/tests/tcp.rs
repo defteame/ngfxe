@@ -139,6 +139,23 @@ fn a_close_and_a_connect_between_polls_are_gone_and_new() {
     assert_eq!(ep.counts().clients, 2);
 }
 
+/// A tool that came and went before a poll saw it doesn't keep out the one that waits behind it.
+#[test]
+fn a_tool_gone_before_its_first_poll_leaves_the_next_its_place() {
+    let mut ep = TcpEndpoint::open("127.0.0.1:0").expect("listening");
+    let addr = ep.addr().to_owned();
+    drop(client(&addr));
+    std::thread::sleep(Duration::from_millis(50));
+    let next = client(&addr);
+    let peer = next.local_addr().unwrap().to_string();
+    assert!(
+        poll_until(&mut ep, |ep| ep.peer() == peer),
+        "refused: {:?}",
+        ep.counts()
+    );
+    assert_eq!((ep.counts().clients, ep.counts().refused), (2, 0));
+}
+
 /// A client that closes with bytes it never read resets the connection. The check a frontend makes before it writes a
 /// slice's bytes (the pump polls first) sees it, once; the poll after it does not report it again.
 #[test]
