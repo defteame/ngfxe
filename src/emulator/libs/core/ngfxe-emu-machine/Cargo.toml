@@ -17,6 +17,8 @@ ngfxe-emu-core = { workspace = true }
 ngfxe-emu-state = { workspace = true }
 
 [dev-dependencies]
+# a snapshot saved with its schema needs the field names
+ngfxe-emu-core = { workspace = true, features = ["schema-names"] }
 # screen and state hashes in tests
 ngfxe-digest = { workspace = true }
 # the toy phone node and the run-ahead node

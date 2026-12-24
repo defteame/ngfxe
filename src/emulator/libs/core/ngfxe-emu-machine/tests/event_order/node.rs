@@ -156,7 +156,10 @@ impl Rec {
             self.folds.push((self.steps, self.pc));
         }
         if !self.gated {
-            self.pc += 1;
+            match &mut self.aside {
+                Some(n) => *n += 1,
+                None => self.pc += 1,
+            }
             let acts: Vec<Act> = self.script.iter().filter(|s| s.0 == self.steps).map(|s| s.1).collect();
             for a in acts {
                 self.act(a);
@@ -368,8 +371,23 @@ impl Node for Rec {
         }
     }
 
+    fn settle(&mut self) {
+        if let Some(n) = &mut self.aside {
+            self.pc += core::mem::take(n);
+        }
+    }
+
+    fn keep_whole(&mut self, on: bool) {
+        self.settle();
+        if on {
+            self.aside = None;
+        }
+    }
+
     fn loaded(&mut self) {
         self.at(Call::Loaded);
+        // what is kept aside is of the state before the load
+        self.aside = self.aside.map(|_| 0);
         // what --snapshot-in starts from zero: the quiet window and the cached lines
         self.quiet_until = 0;
         self.lines_fresh = false;

@@ -359,6 +359,8 @@ pub(crate) struct Beside {
     pub(crate) force: Force,
     /// It stays out however long the waits are (for the tests).
     pub(crate) stay: bool,
+    /// The A-DSP stays home ([`TikuNode::beside_stays`]).
+    whole: bool,
     pub(crate) count: TwoCoresStats,
 }
 
@@ -406,6 +408,7 @@ impl Beside {
             every: EVERY,
             force: Force::default(),
             stay: false,
+            whole: false,
             count: TwoCoresStats::default(),
         }
     }
@@ -765,7 +768,8 @@ impl TikuNode {
             return false;
         };
         let gate = d[A].agent.gate();
-        b.on && f.cx.now >= b.rest
+        b.on && !b.whole
+            && f.cx.now >= b.rest
             && self.beside_fits(b)
             && (gate.is_open() || gate == GateReasons::IDLE)
             && f.d.pll[0].locked
@@ -1196,6 +1200,16 @@ impl TikuNode {
         agent.agent.restore(&h.agent);
         let t = Time(ticks(f.cx.now));
         agent.follow(&mut self.agents[1 + A], t);
+    }
+
+    /// With `on` the A-DSP is at home and stays there, whatever the switch says (the machine's audit).
+    pub(crate) fn beside_stays(&mut self, on: bool) {
+        if on {
+            self.beside_home();
+        }
+        if let Some(b) = self.fab.beside.as_deref_mut() {
+            b.whole = on;
+        }
     }
 
     /// Turns the switch.

@@ -1211,6 +1211,80 @@ fn an_idle_a_dsp_stays_home() {
     assert_eq!(outs(idles, Some("idle")), 1, "and out idle where a test asks for it");
 }
 
+/// While the A-DSP is out, the sections here are of an earlier step: a save that didn't bring it home first is refused.
+#[test]
+fn a_save_with_the_a_dsp_out_is_refused() {
+    let mut c = Vec::new();
+    work(&mut c, 40);
+    c.extend_from_slice(&far(CODE));
+    let mut a = Vec::new();
+    work(&mut a, 40);
+    count(&mut a, 0x3000);
+    a.extend_from_slice(&far(CODE));
+    let w = Work::of(c, a);
+    let mut n = w.build();
+    for name in ["turns", "idle"] {
+        assert!(n.set_speed(&format!("{TWO_CORES}.{name}"), true), "{name}");
+    }
+    assert!(n.set_speed(TWO_CORES, true));
+    let mut step = 0;
+    while n.two_cores_stats().outs == n.two_cores_stats().homes.iter().sum::<u64>() {
+        step += 1_000;
+        assert!(step < 60_000, "it never went out: {:?}", n.two_cores_lines());
+        w.run(&mut n, step, &mut Vec::new());
+    }
+    let sections = n.sections().len();
+    for k in 0..sections {
+        let e = save("test", &mut Section(&mut n, k)).unwrap_err();
+        assert!(e.why.contains("the A-DSP is out"), "section {k}: {}", e.why);
+    }
+    n.settle();
+    for k in 0..sections {
+        assert!(save("test", &mut Section(&mut n, k)).is_ok(), "section {k}");
+    }
+}
+
+/// The machine's audit saves and restores the sections at every skip it checks: under it the A-DSP is home and stays
+/// there, and goes out again after it.
+#[test]
+fn under_the_audit_it_stays_home() {
+    let mut c = Vec::new();
+    work(&mut c, 40);
+    c.extend_from_slice(&far(CODE));
+    let mut a = Vec::new();
+    work(&mut a, 40);
+    count(&mut a, 0x3000);
+    a.extend_from_slice(&far(CODE));
+    let w = Work::of(c, a);
+    let (mut one, mut two) = (w.build(), w.build());
+    for name in ["turns", "idle"] {
+        assert!(two.set_speed(&format!("{TWO_CORES}.{name}"), true), "{name}");
+    }
+    assert!(two.set_speed(TWO_CORES, true));
+    let mut seen = Vec::new();
+    for (step, whole) in [(20_000, false), (40_000, true), (60_000, false)] {
+        two.keep_whole(whole);
+        for n in [&mut one, &mut two] {
+            w.run(n, step, &mut Vec::new());
+        }
+        seen.push(two.two_cores_stats().outs);
+        if whole {
+            // as the audit saves: no settle before it
+            let sections = two.sections().len();
+            assert!((0..sections).all(|k| save("test", &mut Section(&mut two, k)).is_ok()));
+        }
+        // the first stop leaves it out, for the audit to bring home
+        if step > 20_000 {
+            assert!(state(&mut one) == state(&mut two), "at {step}");
+        }
+    }
+    assert!(
+        seen[0] > 0 && seen[1] == seen[0] && seen[2] > seen[1],
+        "{seen:?}: {:?}",
+        two.two_cores_lines()
+    );
+}
+
 /// An A-DSP that works a while and then sleeps for good: it goes out for its work, and comes home ten milliseconds of the
 /// phone's time after it.
 #[test]

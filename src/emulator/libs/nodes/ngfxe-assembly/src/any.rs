@@ -140,6 +140,9 @@ impl Node for AnyNode {
     fn settle(&mut self) {
         each!(self, n => n.settle());
     }
+    fn keep_whole(&mut self, on: bool) {
+        each!(self, n => n.keep_whole(on));
+    }
     fn take_diags(&mut self, out: &mut Vec<DiagEvent>) {
         each!(self, n => n.take_diags(out));
     }

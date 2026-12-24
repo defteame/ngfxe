@@ -221,6 +221,8 @@ struct Rec {
     lie_dsp_stands_while_gated: bool,
     /// The control of a plain batch that releases agent 1 without running its item 16b.
     lie_batch_skips_16b: bool,
+    /// The instructions the MCU ran since they were last counted into `pc`, for a node that keeps them aside.
+    aside: Option<u64>,
     /// The node runs the DSP-only batch (`run_plain` for agent 1); off, it declines.
     dsp_batch_ok: bool,
     /// Agent 1's runs with the MCU gated (not state: what the tests read).
@@ -302,6 +304,7 @@ fn rec(period: u64, script: &[(u64, Act)]) -> Rec {
         dsp: None,
         lie_dsp_stands_while_gated: false,
         lie_batch_skips_16b: false,
+        aside: None,
         dsp_batch_ok: false,
         dsp_runs_mcu_gated: 0,
         ticks: 0,

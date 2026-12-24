@@ -293,8 +293,14 @@ pub trait Node {
     fn loaded(&mut self) {}
 
     /// Called before a save visits any section and before a load: what the node keeps elsewhere for speed comes home, so
-    /// its agents and sections are whole.
+    /// its agents and sections are whole. A node with something elsewhere refuses a visit that saves.
     fn settle(&mut self) {}
+
+    /// With `on`, nothing is kept elsewhere from here on: the machine's audit saves and restores the sections at every
+    /// skip it checks, between two parts of a step too, where nothing may come home any more.
+    fn keep_whole(&mut self, on: bool) {
+        let _ = on;
+    }
 
     /// The node's diagnostics since the last call, oldest first. The machine takes them after every call into the
     /// node, so a model's lines keep their place among the runner's.

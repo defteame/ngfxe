@@ -503,6 +503,14 @@ impl Node for TikuNode {
             v.fail(ResultCode::ErrInval, format!("no section {index}"));
             return;
         };
+        // its memory and core here are of the step it went out at; a load overwrites them, and `loaded` gives the rest up
+        if !v.loading() && self.beside_out() {
+            v.fail(
+                ResultCode::ErrState,
+                "the A-DSP is out on a core of its own: a save settles the node first".into(),
+            );
+            return;
+        }
         // a save holds the CTSI as a tick at every input edge leaves it (`crate::levers::CTSI_EDGES`)
         if !v.loading() && self.fab.levers.ctsi_edges {
             self.fab.settle_ctsi();
@@ -723,6 +731,10 @@ impl Node for TikuNode {
 
     fn settle(&mut self) {
         self.beside_home();
+    }
+
+    fn keep_whole(&mut self, on: bool) {
+        self.beside_stays(on);
     }
 
     fn loaded(&mut self) {

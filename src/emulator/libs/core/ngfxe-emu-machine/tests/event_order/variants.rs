@@ -246,6 +246,46 @@ fn audit_catches_a_node_that_hides_a_due() {
     assert!(lied != good, "the hidden due changed the run");
 }
 
+/// A node that keeps a part of its state outside its sections: a save has it brought in, and under the audit, which
+/// saves and restores the sections at every skip it checks, the node keeps none there. The audit finds nothing and
+/// changes nothing.
+#[test]
+fn under_the_audit_a_node_keeps_nothing_aside() {
+    let end = |aside: bool, audit: Audit| {
+        let mut node = rec(
+            733,
+            &[
+                (40, Act::Touch),
+                (100, Act::Gate),
+                (900, Act::Gate),
+                (1_700, Act::Touch),
+            ],
+        );
+        (node.plain_ok, node.sleep_ok) = (true, true);
+        node.aside = aside.then_some(0);
+        let mut m = machine(node, Cadences::default());
+        m.audit_mode(audit);
+        let mut r = RecRunner::default();
+        let mut states = Vec::new();
+        for until in [500, 3_000] {
+            assert_eq!(m.run(&mut r, until), RunStop::Reached);
+            let mut none = |_: usize, _: &mut dyn Visitor| {};
+            states.push(m.schema_with(SnapId::default(), &mut none).unwrap().0);
+            states.push(m.snapshot(SnapId::default()).unwrap());
+        }
+        states
+    };
+    let whole = end(false, Audit::Off);
+    let every = Audit::Sampled(Sampling {
+        every: 1,
+        batch_every: 1,
+        ..Sampling::DEFAULT
+    });
+    for audit in [Audit::Off, Audit::Full, every] {
+        assert!(end(true, audit) == whole, "{audit:?}");
+    }
+}
+
 /// Runs a scenario machine to its end through every stop; returns each stop with its step and state.
 pub(super) fn to_end(m: &mut M, r: &mut RecRunner) -> Vec<(RunStop, u64, Vec<u8>)> {
     let mut states = Vec::new();

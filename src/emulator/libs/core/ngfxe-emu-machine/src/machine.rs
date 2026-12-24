@@ -372,7 +372,7 @@ impl<N: StepNode> Machine<N> {
         Self::build(nodes, cfg)
     }
 
-    fn build(nodes: Vec<N>, cfg: MachineConfig) -> Result<Self, BuildError> {
+    fn build(mut nodes: Vec<N>, cfg: MachineConfig) -> Result<Self, BuildError> {
         if nodes.is_empty() {
             return Err(BuildError::NoNode);
         }
@@ -465,6 +465,9 @@ impl<N: StepNode> Machine<N> {
             ),
         };
         let topology = nodes.len() as u64;
+        for n in &mut nodes {
+            n.keep_whole(cfg.audit != Audit::Off);
+        }
         Ok(Machine {
             nodes,
             step: cfg.step,
@@ -580,8 +583,12 @@ impl<N: StepNode> Machine<N> {
         self.broken.as_deref()
     }
 
-    /// Sets audit mode ([`Audit`]).
+    /// Sets audit mode ([`Audit`]). Under it the nodes keep nothing outside their sections
+    /// ([`Node::keep_whole`](ngfxe_emu_core::Node::keep_whole)).
     pub fn audit_mode(&mut self, a: Audit) {
+        for n in &mut self.nodes {
+            n.keep_whole(a != Audit::Off);
+        }
         self.audit = a;
     }
 
@@ -1077,6 +1084,9 @@ impl<N: StepNode> Machine<N> {
     pub fn schema_with(&mut self, id: SnapId, extras: &mut dyn SectionSource) -> Result<(Vec<u8>, Schema), VisitError> {
         let info = self.snap_info(id);
         let base = d4sn::HEADER_BYTES as u64;
+        for n in &mut self.nodes {
+            n.settle();
+        }
         let (payload, schema) = self.with_registry(|reg, m| schema::record(reg, &mut With { m, x: extras }, base))?;
         Ok((d4sn::write_v(self.d4sn_version(), &info, &payload), schema))
     }
