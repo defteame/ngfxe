@@ -55,10 +55,14 @@ pub fn code_id(image: &[u8]) -> Result<CodeId, DspError> {
 
 /// The identity what a host keeps of `image`'s DSP code goes by, whichever platform's image it is: a DCT-4 image's
 /// program ([`code_id`]), a TIKU die's firmware, whose two DSPs have a program each
-/// ([`firmware_id`](crate::tiku::dsp::firmware_id)). `None` for an image that is neither.
+/// ([`firmware_id`](crate::tiku::dsp::firmware_id)), a WD2 die's ([`firmware_id`](crate::wd2::firmware_id)). `None` for an
+/// image that is none of them.
 #[must_use]
 pub fn kept_id(image: &[u8]) -> Option<CodeId> {
-    code_id(image).ok().or_else(|| crate::tiku::dsp::firmware_id(image))
+    code_id(image)
+        .ok()
+        .or_else(|| crate::tiku::dsp::firmware_id(image))
+        .or_else(|| crate::wd2::firmware_id(image))
 }
 
 #[cfg(test)]
@@ -128,5 +132,23 @@ mod tests {
         die[0x170] = 0;
         assert_ne!(kept_id(&die), id);
         assert_eq!(kept_id(&die[..0x200]), None);
+    }
+
+    /// A WD2 die's firmware, known by its core ROM's digest, is what is kept goes by there.
+    #[test]
+    fn what_is_kept_of_a_wd2_phone_goes_by_its_firmware() {
+        use crate::wd2::{CORE_ENTRY, FIRMWARE_HEAD, tests::put_entry};
+        let mut die = vec![0xFFu8; FIRMWARE_HEAD + 0x1000];
+        // the extension's digest alone is no firmware
+        put_entry(&mut die, 0, 0x5080_0000, 0x5080_0FFF, [2; 16]);
+        assert_eq!(kept_id(&die), None);
+        put_entry(&mut die, usize::from(CORE_ENTRY), 0x5000_9000, 0x507F_FFFF, [1; 16]);
+        let id = kept_id(&die);
+        assert!(id.is_some());
+        die[FIRMWARE_HEAD] = 0;
+        assert_eq!(kept_id(&die), id);
+        put_entry(&mut die, usize::from(CORE_ENTRY), 0x5000_9000, 0x507F_FFFF, [3; 16]);
+        assert_ne!(kept_id(&die), id);
+        assert_eq!(kept_id(&die[..0x9000]), None);
     }
 }

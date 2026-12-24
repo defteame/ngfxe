@@ -38,7 +38,7 @@ use core::ops::Range;
 
 use ngfxe_bytes::endian::le_u32;
 use ngfxe_bytes::{IoError, ReadAt};
-use ngfxe_digest::Md5;
+use ngfxe_digest::{CodeId, Md5, sha256};
 
 /// The ROM's first virtual address: the EKA1 header's `iRomBase` on every WD2 core read \[C:fw\].
 pub const ROM_BASE: u32 = 0x5000_0000;
@@ -281,6 +281,21 @@ pub fn digests(boot: &[u8]) -> Option<Vec<Digest>> {
         });
     }
     Some(out)
+}
+
+/// The start of a die its firmware is known by ([`firmware_id`]): the boot block with the ROM's digests, and code after it.
+/// The phone writes far above it.
+pub const FIRMWARE_HEAD: usize = 0x1_0000;
+
+/// The identity what a host keeps of a WD2 phone's code goes by: its firmware's, the SHA-256 of the die's first
+/// [`FIRMWARE_HEAD`] bytes, which hold the core ROM's digest. `None` for an image without one.
+#[must_use]
+pub fn firmware_id(image: &[u8]) -> Option<CodeId> {
+    let head = image.get(..FIRMWARE_HEAD)?;
+    digests(head)?
+        .iter()
+        .any(|d| d.entry == CORE_ENTRY)
+        .then(|| CodeId(sha256(head)))
 }
 
 /// How an entry reads.
