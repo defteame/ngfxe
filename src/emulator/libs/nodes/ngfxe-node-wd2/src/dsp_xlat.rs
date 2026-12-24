@@ -34,11 +34,11 @@ use ngfxe_xlat::exec::{Access, Executor};
 use ngfxe_xlat_c55x::dispatch::{DispatchOptions, Dispatcher, Ram};
 use ngfxe_xlat_c55x::frame::{Geometry, MMR_END, Ram64K};
 use ngfxe_xlat_c55x::front::{BusRules, FrontOptions, IoMode, Unit};
-use ngfxe_xlat_c55x::phone_profile::{phone_profile_bytes, phone_profile_parts};
 use ngfxe_xlat_c55x::{C55x, Ports, origin};
 
 use crate::fabric::Fab;
 use crate::node::Wd2Node;
+use crate::xlat_profile::DSP;
 
 /// The DSP's internal RAM as the translator's fast path has it.
 pub type DspRam = Ram64K;
@@ -72,15 +72,6 @@ fn dsp_executor(
 
 /// The meetings of an address before its block is made: TIKU's DSPs'.
 const DSP_HOT: u32 = 128;
-
-/// The parts of the phone's profile ([`Wd2Node::xlat_profile`]): the DSP's translator's, then the MCU's, empty while
-/// that one keeps none.
-pub(crate) const PARTS: usize = 2;
-const DSP: usize = 0;
-
-/// The boot flash's first bytes, which the running firmware is known by in a profile: Nokia's ROM digests lie there
-/// (`ngfxe_fw_mcu::wd2`), and the phone writes far above them.
-const FIRMWARE_BYTES: usize = 0x1_0000;
 
 /// The data words of `d`'s fast path that are not plain internal RAM at their own offset.
 fn slow_words(d: &Lead3Instance) -> Vec<(u32, u32)> {
@@ -182,42 +173,6 @@ impl Wd2Node {
             _ => {}
         }
         Ok(())
-    }
-
-    /// The bytes the running firmware is known by ([`FIRMWARE_BYTES`]).
-    fn firmware_bytes(&self) -> &[u8] {
-        let nor = self
-            .fab
-            .mem
-            .banks
-            .first()
-            .map_or(&[][..], |b| self.fab.mem.stores.bytes(b.0));
-        nor.get(..FIRMWARE_BYTES).unwrap_or(nor)
-    }
-
-    /// What the translators translated, for a later session's warm start of the same firmware
-    /// (`ngfxe_xlat_c55x::phone_profile`), while one is on; with it the part of one that is off, as it was given or left.
-    /// Not state.
-    #[must_use]
-    pub fn xlat_profile(&self) -> Option<Vec<u8>> {
-        let dsp = self.dsp.lead3()?.xlat.as_deref()?.profile();
-        let mut parts = self.xlat_parts.clone();
-        parts[DSP] = dsp;
-        Some(phone_profile_bytes(self.firmware_bytes(), &parts))
-    }
-
-    /// Warms the translators from earlier sessions' profiles ([`Wd2Node::xlat_profile`]'s, back to back), each from its
-    /// part: the blocks it names are made at their first meeting; a translator that is off is warmed once a switch turns
-    /// it on. Whether one was taken; another firmware's or a damaged one is not. Not state.
-    pub fn warm_xlat(&mut self, profile: &[u8]) -> bool {
-        let Some(parts) = phone_profile_parts::<PARTS>(profile, self.firmware_bytes()) else {
-            return false;
-        };
-        self.xlat_parts = parts;
-        if let Some(x) = self.dsp.lead3_mut().and_then(|a| a.xlat.as_mut()) {
-            let _ = x.warm_from(&core::mem::take(&mut self.xlat_parts[DSP]));
-        }
-        true
     }
 
     /// The report of the DSP's translator, when one is set.

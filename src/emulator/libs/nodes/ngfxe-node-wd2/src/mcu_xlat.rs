@@ -42,6 +42,7 @@ use ngfxe_emu_bus::Region;
 use ngfxe_emu_core::StoreId;
 use ngfxe_xlat::exec::Executor;
 use ngfxe_xlat::mem::TlbEntry;
+use ngfxe_xlat_arm::dispatch::listed::{lists_bytes, lists_of};
 use ngfxe_xlat_arm::dispatch::{DispatchOptions, Dispatcher};
 use ngfxe_xlat_arm::front::Window;
 use ngfxe_xlat_arm::ti915t::{ARENA, Ti915t};
@@ -50,6 +51,7 @@ use ngfxe_xlat_arm::ti925t::guest::{JPAGES, JVA, PAGE, Regs, TLB_N};
 use crate::fabric::Fab;
 use crate::mcu_xlat_setup::{McuXlatMode, McuXlatSetup};
 use crate::node::Wd2Node;
+use crate::xlat_profile::MCU;
 
 mod check;
 mod look;
@@ -484,6 +486,19 @@ impl McuXlat {
         }))
     }
 
+    /// The sides' lists of the blocks they made, as a profile's part (`ngfxe_xlat_arm::dispatch::listed`).
+    pub(crate) fn lists(&self) -> Vec<u8> {
+        let d = self.sides.each_ref().map(|s| &s.dispatcher);
+        lists_bytes(&d.map(Dispatcher::list), d.map(Dispatcher::listed_keys).iter().sum())
+    }
+
+    /// Keeps such lists from here on, those of `part` on them already.
+    pub(crate) fn keep_lists(&mut self, part: &[u8]) {
+        for (s, l) in self.sides.iter_mut().zip(lists_of::<2>(part)) {
+            s.dispatcher.keep_list(&l);
+        }
+    }
+
     /// Takes the place of `own`, this node's translator, as another machine's carried in: its blocks kept, each checked
     /// by content at its next entry; what it followed of its machine read again from this one.
     fn carried_in(&mut self, own: &McuXlat) -> bool {
@@ -523,7 +538,8 @@ impl McuXlat {
             out.push_str(&alloc::format!(
                 "mcuxlat   {name}: {} window(s) of {} KiB, {} block(s) made ({} away, {} instruction(s)), {} refused, \
                  {} dropped, {} stale; {} run(s) over {} instruction(s), {} hop(s) ({} by the lookup), {} side \
-                 exit(s), {} entered at a resume point; {} block(s) checked by content ({} changed), {} carried in\n",
+                 exit(s), {} entered at a resume point; {} block(s) checked by content ({} changed), {} carried in; {} \
+                 made at the first meeting by a list, {} of its entries unlike the code\n",
                 side.windows.len(),
                 side.windows.iter().map(|w| (w.end - w.base) >> 10).sum::<u32>(),
                 s.made,
@@ -541,6 +557,8 @@ impl McuXlat {
                 s.checked,
                 s.changed,
                 s.carried,
+                s.listed,
+                s.unlike,
             ));
         }
         out.push_str(&alloc::format!(
@@ -609,7 +627,9 @@ impl Wd2Node {
     ///
     /// No executor for this host, or no arena of the translator's span.
     pub fn set_mcu_xlat(&mut self, mode: McuXlatMode, setup: McuXlatSetup) -> Result<(), String> {
-        self.mcu_xlat = None;
+        if let Some(x) = self.mcu_xlat.take() {
+            self.xlat_parts[MCU] = x.lists();
+        }
         self.xlat_refused = None;
         let f = &mut *self.fab;
         f.code.off(&mut f.mem.stores);
@@ -627,6 +647,7 @@ impl Wd2Node {
         let mut x = McuXlat::new(f, execs, mode, &setup)?;
         f.code.on(&mut f.mem.stores, x.owner);
         x.dies = Dies::new(f);
+        x.keep_lists(&core::mem::take(&mut self.xlat_parts[MCU]));
         self.mcu_xlat = Some(x);
         if let Some(x) = self.xlat_spare.take() {
             let _ = self.mcu_xlat_put(x);
@@ -720,6 +741,7 @@ impl Wd2Node {
                 segs: &s.segs,
                 stops: &self.stops,
                 windows: &s.windows,
+                ram: &x.ram,
             };
             s.dispatcher.collect(&src);
         }

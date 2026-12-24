@@ -18,17 +18,21 @@ pub(super) struct NodeSrc<'a> {
     /// The breakpoints.
     pub(super) stops: &'a [u32],
     pub(super) windows: &'a [Window],
+    /// The RAM's pages of code, by place in the arena.
+    pub(super) ram: &'a [u32],
 }
 
 impl NodeSrc<'_> {
-    /// `n` bytes of a window's memory at `a`, inside one page.
-    fn part(&self, a: u32, n: usize) -> Option<&[u8]> {
+    /// The place of `a` in the arena, where a window has it.
+    fn place(&self, a: u32) -> Option<u32> {
         let i = self.segs.partition_point(|s| s.va <= a).checked_sub(1)?;
         let s = self.segs.get(i)?;
-        if a >= s.end {
-            return None;
-        }
-        let at = (s.at + (a - s.va)) as usize;
+        (a < s.end).then(|| s.at + (a - s.va))
+    }
+
+    /// `n` bytes of a window's memory at `a`, inside one page.
+    fn part(&self, a: u32, n: usize) -> Option<&[u8]> {
+        let at = self.place(a)? as usize;
         self.arena.get(at..at + n)
     }
 
@@ -62,6 +66,14 @@ impl Src for NodeSrc<'_> {
 
     fn stop(&self, pc: u32, _: bool) -> bool {
         self.stops.contains(&pc)
+    }
+
+    /// The dies' code does; another program can lie in the RAM then.
+    fn lasts(&self, pc: u32) -> bool {
+        self.place(pc).is_some_and(|at| {
+            let i = self.ram.partition_point(|&r| r <= at);
+            i == 0 || at - self.ram[i - 1] >= 1 << PAGE
+        })
     }
 
     fn literal(&self, a: u32) -> Option<u32> {

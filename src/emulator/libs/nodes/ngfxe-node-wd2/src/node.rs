@@ -219,7 +219,7 @@ pub struct Wd2Node {
     pub(crate) dsp_hot: Option<u32>,
     /// Each translator's part of a profile ([`Wd2Node::xlat_profile`]) while that translator is off. Not state.
     #[cfg(dsp_xlat)]
-    pub(crate) xlat_parts: [Vec<u8>; crate::dsp_xlat::PARTS],
+    pub(crate) xlat_parts: [Vec<u8>; crate::xlat_profile::PARTS],
 }
 
 impl Wd2Node {

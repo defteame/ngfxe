@@ -127,6 +127,10 @@ The apps keep a profile of the DSPs' translators beside each phone (`dsp-xlat.xl
 and the state each was made for, no code. In the phone's next session these blocks are made at their first meeting,
 from the code as it stands then. Another firmware's profile is not taken, and a stale one costs time only.
 
+On WD2 the profile also lists the MCU's flash blocks, each by its address with a hash of the first bytes there. Where
+the code hashes otherwise the entry is dropped and the address counted like any other. A full list keeps the blocks of
+the latest sessions, and of one session those it made first.
+
 TIKU's A-DSP uses TI's image and video extensions for transforms, motion estimation and pixel interpolation.
 A block can call the model directly through `Inst::Copr` (`FrontOptions::copr`). The TIKU node turns on the
 translator's `copr` feature.

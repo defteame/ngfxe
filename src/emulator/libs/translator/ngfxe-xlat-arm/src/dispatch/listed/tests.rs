@@ -1,0 +1,225 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! A list's tests: when a key on it is made, what other code there does to it, which entries a full one keeps, and its
+//! bytes.
+
+use alloc::vec;
+use alloc::vec::Vec;
+
+use ngfxe_xlat::exec::{Caps, Ctx, Executor, Job, MadeBack, Safe};
+use ngfxe_xlat::ir::Func;
+
+use super::super::tests::{count_loop, dispatcher};
+use super::super::{Block, DispatchOptions, Dispatcher, hc_slot};
+use super::{Entry, MOST, lists_bytes, lists_of};
+use crate::front::tests::{Code, thumb_code};
+use crate::guest::Arm7;
+
+/// The meetings of 0x2000 in Thumb until its block is there, at most 50.
+fn met<E: Executor<Arm7>>(d: &mut Dispatcher<E>, c: &Code) -> usize {
+    (1..=50).find(|_| d.find(0x2000, true, c).is_some()).unwrap_or(0)
+}
+
+/// The list of a session that made the count loop's block.
+fn session() -> Vec<Entry> {
+    let mut d = dispatcher(Safe::new(), 1);
+    d.keep_list(&[]);
+    assert_eq!(met(&mut d, &count_loop()), 1);
+    d.list()
+}
+
+/// A block an earlier session made is made at its key's first meeting, one it did not at its hot count; a dispatcher
+/// that keeps no list has none to give.
+#[test]
+fn a_key_on_the_list_is_made_at_its_first_meeting() {
+    let list = session();
+    assert_eq!((list.len(), list[0].key, list[0].age), (1, 0x2001, 0));
+    let mut d = dispatcher(Safe::new(), 20);
+    d.keep_list(&list);
+    assert_eq!(met(&mut d, &count_loop()), 1);
+    assert_eq!((d.stats.listed, d.stats.unlike), (1, 0));
+    assert_eq!(d.list(), list);
+    let mut without = dispatcher(Safe::new(), 20);
+    assert_eq!(met(&mut without, &count_loop()), 20);
+    assert_eq!((without.stats.listed, without.list().len()), (0, 0));
+}
+
+/// Other code at a listed key: its block comes at its hot count, as if the key had never been listed, and the list has
+/// the new code after. Until then the entry is gone.
+#[test]
+fn other_code_at_a_listed_key_is_counted_as_any() {
+    let list = session();
+    let c = thumb_code(0x2000, &[0x3802, 0xD1FD, 0x4770]);
+    let mut d = dispatcher(Safe::new(), 20);
+    d.keep_list(&list);
+    assert!(d.find(0x2000, true, &c).is_none());
+    assert_eq!((d.stats.unlike, d.list().len()), (1, 0));
+    assert_eq!(met(&mut d, &c), 19);
+    assert_eq!((d.stats.listed, d.stats.unlike), (0, 1));
+    let now = d.list();
+    assert!(now.len() == 1 && now[0].key == list[0].key && now[0].head != list[0].head);
+}
+
+/// Every block dropped: the session's own keys and the list's are made at their next meeting again.
+#[test]
+fn a_flush_has_the_keys_ask_again() {
+    let mut d = dispatcher(Safe::new(), 20);
+    d.keep_list(&[]);
+    assert_eq!(met(&mut d, &count_loop()), 20);
+    d.flush();
+    assert_eq!(met(&mut d, &count_loop()), 1);
+    assert_eq!((d.stats.listed, d.stats.made, d.list().len()), (1, 2, 1));
+}
+
+/// A block whose code was written over is counted as any from then on, though its counter was another key's in between: no
+/// write has a listed block made at once.
+#[test]
+fn a_block_written_over_is_counted_as_any() {
+    let c = count_loop();
+    let mut d = dispatcher(Safe::new(), 20);
+    d.keep_list(&session());
+    assert_eq!(met(&mut d, &c), 1);
+    d.invalidate(0x2000, 0x2002);
+    let other = (0x2003..).step_by(2).find(|&k| hc_slot(k) == hc_slot(0x2001)).unwrap();
+    assert!(d.find(other & !1, true, &c).is_none());
+    assert_eq!(met(&mut d, &c), 20);
+    assert_eq!((d.stats.listed, d.stats.made), (1, 2));
+}
+
+/// What a session does not make grows older by one and stays behind what it makes; named twice, a key has its later
+/// session's place.
+#[test]
+fn an_entry_ages_with_each_session_that_leaves_it() {
+    let far = |k: u32, age| Entry {
+        key: 0x9001 + 2 * k,
+        head: k,
+        age,
+    };
+    let mut d = dispatcher(Safe::new(), 1);
+    d.keep_list(&[far(0, 4), far(1, 0), far(2, 0), far(0, 2), far(1, 7), far(3, 255)]);
+    assert_eq!(met(&mut d, &count_loop()), 1);
+    let ages: Vec<(u32, u8)> = d.list().iter().map(|e| (e.key, e.age)).collect();
+    assert_eq!(
+        ages,
+        [(0x2001, 0), (0x9003, 1), (0x9005, 1), (0x9001, 3), (0x9007, 255)]
+    );
+}
+
+/// A full list keeps what this session made and, of the others, the latest sessions' and of the last of these the ones
+/// made first.
+#[test]
+fn a_full_list_keeps_the_latest_sessions_first_blocks() {
+    let old = |k: usize, age| Entry {
+        key: 0x10_0001 + 2 * k as u32,
+        head: 0,
+        age,
+    };
+    let given: Vec<Entry> = (0..100)
+        .map(|k| old(k, 5))
+        .chain((100..100 + MOST).map(|k| old(k, 1)))
+        .collect();
+    let mut d = dispatcher(Safe::new(), 1);
+    d.keep_list(&given);
+    assert_eq!(met(&mut d, &count_loop()), 1);
+    let list = d.list();
+    assert_eq!((list.len(), list[0].key), (MOST, 0x2001));
+    assert_eq!(d.listed_keys(), 101 + MOST, "with those it has no room for");
+    let kept: Vec<u32> = list[1..].iter().map(|e| e.key).collect();
+    let want: Vec<u32> = (100..99 + MOST).map(|k| old(k, 0).key).collect();
+    assert!(kept == want);
+}
+
+/// The bytes read back, two files as one; a cut one is not read, nor one of another number of lists or other bytes.
+#[test]
+fn the_bytes_read_back_whole() {
+    let e = |key, age| Entry { key, head: !key, age };
+    let (a, b) = ([vec![e(1, 0), e(2, 3)], vec![e(5, 9)]], [vec![], vec![e(6, 1)]]);
+    let mut bytes = lists_bytes(&a, 7);
+    assert_eq!((&bytes[..4], &bytes[4..8]), (&b"XLM1"[..], &7u32.to_le_bytes()[..]));
+    assert_eq!(lists_of::<2>(&bytes), a);
+    assert!(lists_of::<3>(&bytes).iter().all(Vec::is_empty));
+    bytes.extend(lists_bytes(&b, 1));
+    assert_eq!(lists_of::<2>(&bytes), [a[0].clone(), vec![e(5, 9), e(6, 1)]]);
+    for cut in 0..bytes.len() {
+        let got = lists_of::<2>(&bytes[..cut]);
+        let whole = cut >= lists_bytes(&a, 3).len();
+        assert_eq!(
+            got.iter().map(Vec::len).sum::<usize>(),
+            if whole { 3 } else { 0 },
+            "{cut}"
+        );
+    }
+    assert!(lists_of::<2>(&[0xFF; 64]).iter().all(Vec::is_empty));
+}
+
+/// The safe executor with makings away, each done when the run next asks, and resume points.
+#[derive(Default)]
+struct Away {
+    safe: Safe,
+    jobs: Vec<(u64, Job<Block>)>,
+}
+
+impl Executor<Arm7> for Away {
+    type Code = <Safe as Executor<Arm7>>::Code;
+
+    fn caps(&self) -> Caps {
+        Caps {
+            makes_away: true,
+            resumes: true,
+            ..Caps::PLAIN
+        }
+    }
+
+    fn compile(&mut self, f: &Func) -> Self::Code {
+        Executor::<Arm7>::compile(&mut self.safe, f)
+    }
+
+    fn run(&mut self, code: &Self::Code, ctx: &mut Ctx<'_, Arm7>) -> u16 {
+        self.safe.run(code, ctx)
+    }
+
+    fn make_away(&mut self, id: u64, job: Job<Block>) -> bool {
+        self.jobs.push((id, job));
+        true
+    }
+
+    fn made(&mut self, out: &mut Vec<MadeBack<Block, Self::Code>>) {
+        out.extend(self.jobs.drain(..).map(|(id, job)| (id, job(), None)));
+    }
+}
+
+/// A listed key just past one in the making waits for that block and no longer: where the block does not hold it, its next
+/// meeting makes it.
+#[test]
+fn a_listed_key_past_one_in_the_making_asks_again() {
+    // the loop, and past its BX lr a second one: no block of the first holds it
+    let c = thumb_code(0x2000, &[0x3801, 0xD1FD, 0x4770, 0x3902, 0xD1FD, 0x4770]);
+    let with = |hot| {
+        let opts = DispatchOptions {
+            hot,
+            resumes: true,
+            ..DispatchOptions::default()
+        };
+        Dispatcher::<_, Arm7>::new(Away::default(), opts)
+    };
+    let mut first = with(1);
+    first.keep_list(&[]);
+    for pc in [0x2000, 0x2006] {
+        assert!(first.find(pc, true, &c).is_none());
+        first.collect(&c);
+        assert!(first.find(pc, true, &c).is_some());
+    }
+    let list = first.list();
+    assert_eq!(list.len(), 2);
+    let mut d = with(1_000);
+    d.keep_list(&list);
+    for _ in 0..3 {
+        assert!(d.find(0x2000, true, &c).is_none() && d.find(0x2006, true, &c).is_none());
+    }
+    assert_eq!((d.stats.listed, d.stats.deferred, d.in_flight()), (1, 3, 1));
+    d.collect(&c);
+    assert!(d.find(0x2006, true, &c).is_none());
+    assert_eq!((d.stats.listed, d.in_flight()), (2, 1), "made at once");
+    d.collect(&c);
+    assert!(d.find(0x2006, true, &c).is_some());
+}

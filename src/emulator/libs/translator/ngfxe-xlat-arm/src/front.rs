@@ -122,6 +122,12 @@ pub trait Src {
         let _ = (pc, thumb);
         false
     }
+    /// Whether a later session finds the code at `pc` there again: flash, but not memory a program is loaded into. A block
+    /// of other code is kept on no list ([`crate::dispatch::listed`]). So by default.
+    fn lasts(&self, pc: u32) -> bool {
+        let _ = pc;
+        true
+    }
     /// A word of code memory read at translation (a PC-relative literal in the code's window): `None` where it is not
     /// plain memory that changes only with the code.
     fn literal(&self, a: u32) -> Option<u32>;

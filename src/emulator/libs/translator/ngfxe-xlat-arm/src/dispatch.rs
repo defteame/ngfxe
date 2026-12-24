@@ -36,6 +36,7 @@ use crate::front::{Block, FrontOptions, ResumeSite, Src, Window};
 use crate::guest::Arm7;
 use crate::guests::ArmGuest;
 
+pub mod listed;
 mod store;
 pub use store::{Record, records_bytes, records_of};
 
@@ -260,6 +261,10 @@ pub struct Stats {
     pub resumed: u64,
     /// Makings put off: their key just past one in flight ([`DispatchOptions::resumes`]).
     pub deferred: u64,
+    /// Makings at a key's first meeting, for its place on the list ([`listed`]).
+    pub listed: u64,
+    /// Entries of the list whose code had changed.
+    pub unlike: u64,
     /// Of `made`, those made away from the machine's thread.
     pub made_away: u64,
     /// Further rounds of makings away (copies that lacked a page).
@@ -428,6 +433,8 @@ pub struct Dispatcher<E: Executor<G>, G: ArmGuest = Arm7> {
     blocks: Blocks<u32, Kept<E::Code>>,
     /// The heat of keys with no block: direct-mapped, tagged by key.
     hc: Box<[(u32, u32)]>,
+    /// The list of its blocks for a later session, where one is kept ([`Dispatcher::keep_list`]).
+    list: Option<Box<listed::List>>,
     /// Keys whose making failed (until their code is written).
     failed: FxMap<u32, ()>,
     /// Makings away in flight, by id; and the key each is for.
@@ -508,6 +515,7 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
             opts,
             blocks: Blocks::new(),
             hc: alloc::vec![(u32::MAX, 0); 1 << HC_BITS].into_boxed_slice(),
+            list: None,
             failed: FxMap::default(),
             away: FxMap::default(),
             awaiting: FxMap::default(),
@@ -853,12 +861,16 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
         self.failed.contains_key(&key(pc, thumb))
     }
 
-    /// Counts a meeting of a cold key ([`Probe::Cold`]); `true` at the hot count, when [`Dispatcher::make_hot`] follows.
+    /// Counts a meeting of a cold key ([`Probe::Cold`]); `true` at the hot count, when [`Dispatcher::make_hot`] follows, or
+    /// at the first meeting of a key on the list ([`listed`]).
     pub fn meet(&mut self, pc: u32, thumb: bool) -> bool {
         let k = key(pc, thumb);
         let hs = &mut self.hc[hc_slot(k)];
         if hs.0 != k {
             *hs = (k, 0);
+            if self.list.as_deref_mut().is_some_and(|l| l.first(k)) {
+                return true;
+            }
         }
         hs.1 += 1;
         if hs.1 < self.opts.hot {
@@ -871,8 +883,18 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
     /// Makes the block of a key just hot, here or away; none where its making failed before or one is in flight.
     pub fn make_hot(&mut self, pc: u32, thumb: bool, src: &dyn Copier) -> Option<Ref> {
         let k = key(pc, thumb);
+        let listed = self.list.as_deref_mut().is_some_and(|l| l.asked(k));
         if self.failed.contains_key(&k) || self.awaiting.contains_key(&k) {
             return None;
+        }
+        if listed {
+            if self.list.as_deref_mut().is_none_or(|l| !l.holds(k, src)) {
+                // other code than the list's: this meeting is its first
+                self.hc[hc_slot(k)] = (k, 1);
+                self.stats.unlike += 1;
+                return None;
+            }
+            self.stats.listed += 1;
         }
         if self.exec.caps().makes_away {
             // with resume points, a key just past one in the making (same state, within its copies' bytes) likely
@@ -883,8 +905,14 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
                     .keys()
                     .any(|&a| a & 1 == k & 1 && k > a && k - a < crate::copies::COPIED)
             {
-                self.hc[hc_slot(k)] = (k, self.opts.hot / 2);
                 self.stats.deferred += 1;
+                if listed {
+                    // it asks again at its next meeting
+                    self.hc[hc_slot(k)] = (u32::MAX, 0);
+                    self.stats.listed -= 1;
+                } else {
+                    self.hc[hc_slot(k)] = (k, self.opts.hot / 2);
+                }
                 return None;
             }
             let mut copies = Copies::<G>::take(src, pc);
@@ -921,6 +949,9 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
                 let code = self.exec.compile(b.func());
                 let hash = Copies::<G>::hash(&b.spans, src);
                 let wins = self.win_set(src.windows());
+                if let Some(l) = self.list.as_deref_mut() {
+                    l.made(k, src);
+                }
                 let r = self.keep(k, b, code, (hash, wins, true));
                 let ready = self.blocks.get(r).is_some_and(|b| self.exec.ready(&b.code));
                 ready.then_some(r)
@@ -1017,6 +1048,9 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
                         None => self.exec.compile(b.func()),
                     };
                     self.stats.made_away += 1;
+                    if let Some(l) = self.list.as_deref_mut() {
+                        l.made(a.key, src);
+                    }
                     // made before the code epoch moved: checked at its first entry
                     self.keep(a.key, *b, code, (hash, a.wins, a.epoch == self.code_epoch));
                 }
@@ -1439,6 +1473,9 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
         self.jc.fill((u32::MAX, 0, 0));
         self.hc.fill((u32::MAX, 0));
         self.dc.fill(NO_DECLINE);
+        if let Some(l) = self.list.as_deref_mut() {
+            l.flushed();
+        }
         let n = self.blocks.clear().len();
         self.resume_at.clear();
         self.stats.dropped += n as u64;

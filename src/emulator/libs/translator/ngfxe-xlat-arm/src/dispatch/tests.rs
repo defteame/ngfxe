@@ -29,7 +29,7 @@ fn native() -> Native<Arm7> {
 }
 
 /// A dispatcher whose blocks are made at their `hot`-th meeting.
-fn dispatcher<E: Executor<Arm7>>(e: E, hot: u32) -> Dispatcher<E> {
+pub(super) fn dispatcher<E: Executor<Arm7>>(e: E, hot: u32) -> Dispatcher<E> {
     Dispatcher::new(
         e,
         DispatchOptions {
@@ -60,7 +60,7 @@ fn drive<E: Executor<Arm7>>(d: &mut Dispatcher<E>, c: &dyn Copier, mut pc: u32, 
 
 /// A counting loop in Thumb at 0x2000: `SUBS r0, #1; BNE 0x2000; BX lr` — the loop one block, its back edge a chain
 /// point to itself.
-fn count_loop() -> Code {
+pub(super) fn count_loop() -> Code {
     thumb_code(0x2000, &[0x3801, 0xD1FD, 0x4770])
 }
 

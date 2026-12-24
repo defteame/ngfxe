@@ -15,7 +15,8 @@ use ngfxe_emu_core::{AgentId, Node, PhoneIo, RunExit, StepNode, Time};
 use ngfxe_ip_wd2::sysctl;
 use ngfxe_ip_wd2::sysicv::{IRQ_BASE, reg};
 use ngfxe_ip_wd2::systimer::{self, COUNT, MODE, PERIOD, RELOAD, STRIDE};
-use ngfxe_node_wd2::TIME_BASE;
+use ngfxe_node_wd2::mcu_xlat_setup::{McuXlatMode, McuXlatSetup};
+use ngfxe_node_wd2::{TIME_BASE, Wd2Node};
 
 const POINTS: [u64; 5] = [901, 2_003, 5_009, 9_973, 20_011];
 
@@ -657,15 +658,29 @@ fn words(at: u32, code: &[u32]) -> impl Iterator<Item = (u32, u32)> {
 /// A program in the RAM, in a page with access bits `ap` in `domain`, called again and again in `mode`; with it a page
 /// of the RAM alike in domain 4, which is closed and which nobody calls.
 fn in_the_ram(mode: u32, ap: u32, domain: u32) -> Program {
-    let va = 0x2050_0000;
+    called_at(SPARE, mode, ap, domain)
+}
+
+/// The address the program of [`in_the_ram`] is called at.
+const PROGRAM: u32 = 0x2050_0000;
+
+/// The same with the program's page at `at`, in the RAM or in a die.
+fn called_at(at: u32, mode: u32, ap: u32, domain: u32) -> Program {
+    let va = PROGRAM;
     let mut m = head(CLIENTS & !(3 << 8));
     m.op(0xE321_F000 | mode).lit(5, va).label("turn");
     calls(&mut m, 40, "round");
     m.op(0xE582_8008).b(0xEA, "turn");
     let mut p = Program::new(m.done());
-    p.pages(va, domain, &[page(SPARE, ap)]);
+    p.pages(va, domain, &[page(at, ap)]);
     p.pages(va + 0x10_0000, 4, &[page(SPARE + 0x1000, USER_READS)]);
-    p.sdram.extend(words(SPARE, &adds(TO_R8, 40)));
+    let code = adds(TO_R8, 40);
+    let code = words(at, &code);
+    if at == SPARE {
+        p.sdram.extend(code);
+    } else {
+        p.nor.extend(code);
+    }
     p
 }
 
@@ -1075,8 +1090,6 @@ fn a_state_goes_from_one_to_the_other() {
 fn a_refused_translator_is_said_until_one_is_set() {
     use ngfxe_emu_core::inspect::names;
     use ngfxe_emu_core::{Inspect, Inspection};
-    use ngfxe_node_wd2::Wd2Node;
-    use ngfxe_node_wd2::mcu_xlat_setup::{McuXlatMode, McuXlatSetup};
     let p = writes(DIE2, Written::Code, false);
     let mut n = p.build();
     let said = |n: &Wd2Node| match n.inspect("wd2.mcu", names::XLAT_REFUSED) {
@@ -1098,4 +1111,126 @@ fn a_refused_translator_is_said_until_one_is_set() {
     assert_eq!((said(&n), listed(&n)), (Some(why), true));
     n.set_mcu_xlat(McuXlatMode::On, McuXlatSetup::default()).unwrap();
     assert_eq!((said(&n), listed(&n)), (None, false));
+}
+
+/// The program on a node whose translator makes its blocks here after `hot` meetings, warmed from `kept`.
+fn warmed(p: &Program, mode: McuXlatMode, hot: u32, kept: Option<&[u8]>) -> Wd2Node {
+    let mut n = fast(p, &[]);
+    n.set_mcu_xlat(mode, here(hot)).unwrap();
+    if let Some(b) = kept {
+        assert!(n.warm_xlat(b), "the same firmware's");
+    }
+    n
+}
+
+fn here(hot: u32) -> McuXlatSetup {
+    McuXlatSetup {
+        hot,
+        here: true,
+        ..McuXlatSetup::default()
+    }
+}
+
+/// A routine in the second die, called again and again.
+fn calling(code: [u32; 3]) -> Program {
+    let mut m = head(CLIENTS);
+    m.lit(5, DIE1 + 0x1000).label("turn");
+    calls(&mut m, 30, "round");
+    m.op(0xE582_8008).b(0xEA, "turn");
+    let mut p = Program::new(m.done());
+    p.nor = (DIE1 + 0x1000..).step_by(4).zip(code).collect();
+    p
+}
+
+/// A run's profile given to a second node: the MCU's blocks are made at their first meetings, where without it none
+/// would be, and the machine is the same; a translator turned off leaves its list to the next.
+#[test]
+fn a_kept_list_makes_a_later_node_s_blocks_at_their_first_meeting() {
+    const NEVER: u32 = 60_000;
+    // a routine called again and again: it and the way back are blocks of their own, met again after any point
+    let p = calling([0xE288_8001, 0xE287_7001, MOV_PC_LR]);
+    let mut first = warmed(&p, McuXlatMode::On, 1, None);
+    run(&mut first, POINTS[4]);
+    let kept = first.xlat_profile().unwrap();
+    let mut cold = warmed(&p, McuXlatMode::On, NEVER, None);
+    let mut warm = warmed(&p, McuXlatMode::On, NEVER, Some(&kept));
+    for turn in 1..=2 {
+        for n in [&mut cold, &mut warm] {
+            run(n, turn * POINTS[4]);
+        }
+        let ran = warm.mcu_xlat_ran().unwrap();
+        assert!(ran > 10_000, "{ran}\n{}", warm.mcu_xlat_report().unwrap());
+        assert_eq!(cold.mcu_xlat_ran(), Some(0));
+        alike(&state(&mut cold), &mut warm, "warm");
+        warm.set_mcu_xlat(McuXlatMode::Off, here(NEVER)).unwrap();
+        warm.set_mcu_xlat(McuXlatMode::On, here(NEVER)).unwrap();
+    }
+}
+
+/// Lists that do not fit, taken for the firmware's own: another program's at the same addresses, and one whose code its
+/// run wrote after. Their entries are found unlike the code, every section is the interpreter's at each of several points,
+/// and the lockstep finds nothing.
+#[test]
+fn a_list_of_other_code_changes_nothing() {
+    // ADD r8, r8, #1; ADD r7, r7, #1, or SUB r8, r8, #2 and back
+    let one = calling([0xE288_8001, 0xE287_7001, MOV_PC_LR]);
+    let other = calling([0xE248_8002, MOV_PC_LR, 0xE1A0_0000]);
+    let written = writes(DIE2, Written::Code, false);
+    for (from, to) in [(&one, &other), (&other, &one), (&written, &written)] {
+        let mut first = warmed(from, McuXlatMode::On, 1, None);
+        run(&mut first, POINTS[4]);
+        let kept = first.xlat_profile().unwrap();
+        let mut slow = to.build();
+        let mut warm = [McuXlatMode::On, McuXlatMode::Check].map(|m| warmed(to, m, 40, Some(&kept)));
+        for at in POINTS {
+            run(&mut slow, at);
+            let want = state(&mut slow);
+            for n in &mut warm {
+                run(n, at);
+                alike(&want, n, &format!("step {at}"));
+            }
+        }
+        assert_eq!(warm[1].mcu_xlat_checks().unwrap().1, 0);
+        let said = warm[0].mcu_xlat_report().unwrap();
+        let of = |what: &str| -> u32 {
+            let lines = said
+                .lines()
+                .filter_map(|l| l.split(what).next().filter(|b| b.len() < l.len()));
+            lines.filter_map(|b| b.rsplit(' ').next()?.parse::<u32>().ok()).sum()
+        };
+        assert!(
+            of(" of its entries unlike") > 0 && of(" made at the first meeting") > 0,
+            "{said}"
+        );
+    }
+}
+
+/// The keys of the MCU's lists in a node's profile, both sides'.
+fn listed_keys(n: &Wd2Node) -> Vec<u32> {
+    let kept = n.xlat_profile().unwrap();
+    let at = kept.windows(4).position(|w| w == b"XLM1").unwrap();
+    let lists = ngfxe_xlat_arm::dispatch::listed::lists_of::<2>(&kept[at..]);
+    lists.iter().flatten().map(|e| e.key & !1).collect()
+}
+
+/// A program loaded into the RAM is on no list, since another one can lie there at the next start, and the code in the
+/// flash that calls it is; a list that names it nevertheless, as one of the same code in the flash does, is not heeded.
+#[test]
+fn a_program_in_the_ram_is_kept_on_no_list() {
+    let there = |k: &u32| (PROGRAM..PROGRAM + 0x400).contains(k);
+    let of = |at: u32, hot: u32, kept: Option<&[u8]>| {
+        let mut n = warmed(&called_at(at, 0x10, USER_READS, 0), McuXlatMode::On, hot, kept);
+        run(&mut n, POINTS[4]);
+        let ran = n.mcu_xlat_ran().unwrap();
+        (listed_keys(&n), ran, n)
+    };
+    let (keys, all, _) = of(SPARE, 1, None);
+    assert!(all > 10_000 && !keys.is_empty(), "it runs in blocks: {all}");
+    assert!(!keys.iter().any(there), "{keys:x?}");
+    let (keys, _, flash) = of(DIE1 + 0x1000, 1, None);
+    assert!(keys.iter().any(there), "{keys:x?}");
+    let (keys, ran, warm) = of(SPARE, 60_000, Some(&flash.xlat_profile().unwrap()));
+    let said = warm.mcu_xlat_report().unwrap();
+    assert!((1..all / 2).contains(&ran), "its caller alone: {ran} of {all}\n{said}");
+    assert!(!keys.iter().any(there), "{keys:x?}");
 }

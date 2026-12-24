@@ -281,6 +281,7 @@ impl Wd2Node {
                 segs: &side.segs,
                 stops: &self.stops,
                 windows: &side.windows,
+                ram: &x.ram,
             };
             d.collect(&src);
             if hot {

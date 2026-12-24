@@ -88,6 +88,11 @@ mod sounds;
 pub mod wiring;
 #[cfg(all(feature = "xlat-wasm", any(test, all(target_arch = "wasm32", target_os = "unknown"))))]
 pub mod xlat_maker;
+#[cfg(dsp_xlat)]
+mod xlat_profile;
+#[cfg(not(dsp_xlat))]
+#[path = "xlat_profile_none.rs"]
+mod xlat_profile;
 
 pub use board::{BoardFacts, NorBank, RamWindow, board_facts};
 pub use builder::Wd2Builder;
