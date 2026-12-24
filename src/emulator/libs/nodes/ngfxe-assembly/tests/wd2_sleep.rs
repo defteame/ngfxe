@@ -340,7 +340,7 @@ fn the_speed_switches_change_nothing_about_a_sleep() {
         p.poll(IRQ_SOURCE_2);
         let switched = |stretch: bool| {
             let mut a = machine(board, &p);
-            for name in ALL.into_iter().chain(stretch.then_some(MCU_STRETCH)) {
+            for name in ALL.into_iter().filter(|n| stretch || *n != MCU_STRETCH) {
                 assert!(a.machine.step_node_mut().set_speed(name, true), "{board}: {name}");
             }
             a

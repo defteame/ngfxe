@@ -573,7 +573,7 @@ DSPs to the rule.
 | the MCU's idle loop, run virtually | `ngfxe-node-upp`'s `src/mcu_wait.rs`; in the TIKU node's stretch, its `src/mcu_wait.rs` |
 | the MCU lead: the MCU first over its pure stretch, then the DSP | `ngfxe-node-upp`'s `src/mcu_lead.rs`; the TIKU node's `src/mcu_lead.rs`, its translated runs `src/mcu_xlat/lead.rs` |
 | the two DSPs apart: a window of pure steps, the C-DSP through it first, then the A-DSP | the TIKU node's `src/dsps_apart.rs` |
-| the WD2 node's MCU: its steps together while the DSP is gated and nothing is due, the DSP's inputs sampled once, a loop that only polls passed whole, an interrupt controller's empty `SOURCE` read kept quiet; with `mcu-stretch`, off by default, its instructions through many steps in one run of the core | `ngfxe-node-wd2`'s `src/node/plain.rs`, `src/node/wait.rs`, `src/node/stretch.rs`, `src/levers.rs` |
+| the WD2 node's MCU: its steps together while the DSP is gated and nothing is due, the DSP's inputs sampled once, a loop that only polls passed whole, an interrupt controller's empty `SOURCE` read kept quiet; its instructions through many steps in one run of the core | `ngfxe-node-wd2`'s `src/node/plain.rs`, `src/node/wait.rs`, `src/node/stretch.rs`, `src/levers.rs` |
 | an MCU delay loop in closed form | `ngfxe-cpu-arm`'s `src/mgba/count.rs`, and `src/arch/count.rs` for the TI925T |
 | translated blocks inside these runs | [the code translator](processors-and-dsp.md#the-code-translator) |
 

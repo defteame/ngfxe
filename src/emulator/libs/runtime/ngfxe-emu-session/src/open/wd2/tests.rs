@@ -341,7 +341,7 @@ fn the_app_selects_its_speed_switches_on_the_phone_and_respects_overrides() {
     let mut ordinary = session_on(die, None, None).unwrap_or_else(|e| panic!("{:?}", e.lines));
     assert!(ordinary.speed.is_empty());
     let mut app = session_with(die, None, None, Some(&[])).unwrap_or_else(|e| panic!("{:?}", e.lines));
-    let expected: Vec<_> = ["quiet-source", "mcu-batch", "dsp-sample", "mcu-wait"]
+    let expected: Vec<_> = ["quiet-source", "mcu-batch", "dsp-sample", "mcu-wait", "mcu-stretch"]
         .into_iter()
         .map(|s| (String::from(s), true))
         .collect();

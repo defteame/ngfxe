@@ -18,7 +18,7 @@ pub const MCU_WAIT: &str = "mcu-wait";
 pub const MCU_STRETCH: &str = "mcu-stretch";
 
 /// The app enables these switches unless explicitly overridden. The node starts with them off.
-pub const ALL: [&str; 4] = [QUIET_SOURCE, MCU_BATCH, DSP_SAMPLE, MCU_WAIT];
+pub const ALL: [&str; 5] = [QUIET_SOURCE, MCU_BATCH, DSP_SAMPLE, MCU_WAIT, MCU_STRETCH];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Levers {
@@ -51,7 +51,7 @@ mod tests {
     #[test]
     fn independent_switches_start_off() {
         let mut v = Levers::default();
-        for (i, key) in ALL.into_iter().chain([MCU_STRETCH]).enumerate() {
+        for (i, key) in ALL.into_iter().enumerate() {
             assert_eq!(v, Levers::default());
             assert!(v.set(key, true));
             assert_eq!(
