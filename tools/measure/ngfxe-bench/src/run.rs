@@ -430,14 +430,7 @@ fn first_pass(a: &mut ngfxe_assembly::Assembled, o: &machine::Opts, steps: u64) 
 /// first pass. A function of its own: [`run`]'s frame stays under clippy's stack-size threshold.
 #[inline(never)]
 fn prepare(a: &mut ngfxe_assembly::Assembled, o: &machine::Opts, steps: u64) -> Result<(), String> {
-    if let Some(p) = o.profile.as_ref().and_then(|f| f.input.as_deref()) {
-        let bytes = std::fs::read(p).map_err(|e| format!("{p}: {e}"))?;
-        let taken = a.machine.node_mut(0).upp_mut().is_some_and(|n| n.warm_dsp_xlat(&bytes));
-        if !taken {
-            // a run without a translator (`--xlat off`: the interpreter's reference) has none to warm
-            println!("profile   --profile-in {p}: not taken (no translator, or not a profile)");
-        }
-    }
+    machine::warm_in(a, o)?;
     if o.twice {
         first_pass(a, o, steps)?;
     }
@@ -459,14 +452,7 @@ fn outputs(a: &mut ngfxe_assembly::Assembled, o: &machine::Opts) -> Result<(), S
         std::fs::write(p, bytes).map_err(|e| format!("{p}: {e}"))?;
     }
     if let Some(p) = o.profile.as_ref().and_then(|f| f.output.as_ref()) {
-        let bytes = a
-            .machine
-            .nodes()
-            .first()
-            .and_then(ngfxe_assembly::AnyNode::upp)
-            .and_then(ngfxe_node_upp::UppNode::dsp_xlat_profile)
-            .unwrap_or_default();
-        std::fs::write(p, bytes).map_err(|e| format!("{p}: {e}"))?;
+        std::fs::write(p, machine::dsp_profile(a)).map_err(|e| format!("{p}: {e}"))?;
     }
     if let Some(p) = o.store_out() {
         let key = machine::store_key(a);

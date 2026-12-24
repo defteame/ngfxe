@@ -229,10 +229,48 @@ fn carry_opt(o: &mut Opts, a: &str, it: &mut core::slice::Iter<'_, String>) -> R
 #[derive(Clone, Debug, Default)]
 pub(crate) struct ProfileFiles {
     /// `--profile-in FILE`: an earlier run's translator profile handed to LLE mode's DSP translator for a warm start
-    /// (`UppNode::warm_dsp_xlat`), as the wasm module's `xlat_warm`.
+    /// (`UppNode::warm_dsp_xlat`, `TikuNode::warm_dsp_xlat`), as the wasm module's `xlat_warm`; `exact`'s too.
     pub(crate) input: Option<String>,
-    /// `--profile-out FILE`: the translator's profile at the run's end (`UppNode::dsp_xlat_profile`).
+    /// `--profile-out FILE`: the translator's profile at the run's end (`UppNode::dsp_xlat_profile`,
+    /// `TikuNode::dsp_xlat_profile`).
     pub(crate) output: Option<String>,
+}
+
+/// `--profile-in`'s file to `a`'s DSP translators; a line where it is not taken.
+///
+/// # Errors
+///
+/// The file, where it cannot be read.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn warm_in(a: &mut Assembled, o: &Opts) -> Result<(), String> {
+    let Some(p) = o.profile.as_ref().and_then(|f| f.input.as_deref()) else {
+        return Ok(());
+    };
+    let bytes = std::fs::read(p).map_err(|e| format!("{p}: {e}"))?;
+    let taken = match a.machine.node_mut(0) {
+        AnyNode::Upp(n) => n.warm_dsp_xlat(&bytes),
+        #[cfg(feature = "tiku")]
+        AnyNode::Tiku(n) => n.warm_dsp_xlat(&bytes),
+        #[allow(unreachable_patterns, reason = "a build with the UPP node alone has no other")]
+        _ => false,
+    };
+    if !taken {
+        // a run without a translator (`--xlat off`: the interpreter's reference) has none to warm
+        println!("profile   --profile-in {p}: not taken (no translator, or not a profile of this phone)");
+    }
+    Ok(())
+}
+
+/// `a`'s DSP translators' profile, empty without one.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) fn dsp_profile(a: &Assembled) -> Vec<u8> {
+    match a.machine.nodes().first() {
+        Some(AnyNode::Upp(n)) => n.dsp_xlat_profile(),
+        #[cfg(feature = "tiku")]
+        Some(AnyNode::Tiku(n)) => n.dsp_xlat_profile(),
+        _ => None,
+    }
+    .unwrap_or_default()
 }
 
 /// The translators' store files of a run ([`Opts::store`]).

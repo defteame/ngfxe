@@ -304,6 +304,8 @@ pub(crate) fn exact(ask: &Ask) -> Result<bool, String> {
         let snapshot = start.as_ref().map(|s| s.1.as_slice());
         let mut a = machine::build(&die, &oa, snapshot, ppm.as_deref())?;
         let mut b = machine::build(&die, &ob, snapshot, ppm.as_deref())?;
+        machine::warm_in(&mut a, &oa)?;
+        machine::warm_in(&mut b, &ob)?;
         let (mut ra, mut rb) = (BenchRunner::new(()), BenchRunner::new(()));
         ra.fold();
         rb.fold();
