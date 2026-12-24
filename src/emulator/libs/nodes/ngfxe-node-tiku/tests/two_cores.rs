@@ -23,11 +23,12 @@ use ngfxe_emu_state::{Visitor, save};
 use ngfxe_ip_upp::ctsi::dsp::RTC_TX;
 use ngfxe_ip_upp::ctsi::tdma::LINE_TX;
 use ngfxe_ip_wd2::brain::{self, Row};
-use ngfxe_ip_wd2::{icv, timer};
+use ngfxe_ip_wd2::{icv, sdma, timer};
 use ngfxe_isa_c55x::encode::encode_bits;
 use ngfxe_node_tiku::levers::TWO_CORES;
 use ngfxe_node_tiku::line::{ITEM_WORDS, serve};
 use ngfxe_node_tiku::mail::{DSPS, HEAD, MAIL, TAIL, TOOK};
+use ngfxe_node_tiku::map::ADSP_LO;
 use ngfxe_node_tiku::{
     ENTRY, NODE, NOR_SLOT, TIME_BASE, TikuBuilder, TikuNode, TikuOptions, TwoCoresStats, board_facts,
 };
@@ -193,6 +194,41 @@ fn mcu(turns: [u32; 2]) -> Vec<u32> {
     w
 }
 
+/// A word of the A-DSP's block, as its data word and in the MCU's space, where each 32-bit cell has its high half first.
+const fn in_block(word: u32) -> (u32, u32) {
+    (0x40_0000 + word, ADSP_LO + 2 * (word ^ 1))
+}
+
+/// The MCU's program that releases both DSPs, makes `stores` (words), loads `regs` (from r4 on) and runs `turn` again
+/// and again.
+fn turns_of(stores: &[(u32, u32)], regs: &[u32], turn: &[u32]) -> Vec<u32> {
+    let (mut w, mut literals) = (Vec::new(), Vec::new());
+    let mut lit = |w: &mut Vec<u32>, rd: usize, v: u32| {
+        literals.push((w.len(), v));
+        w.push(0xE59F_0000 | (rd as u32) << 12); // LDR rd, [pc, #..]
+    };
+    for (at, v) in [(HOLD[0], RELEASED), (HOLD[1], RELEASED), (CTSI + 2, 0x0401)] {
+        lit(&mut w, 0, at);
+        lit(&mut w, 1, v);
+        w.push(0xE1C0_10B0); // STRH r1, [r0]
+    }
+    for &(at, v) in stores {
+        lit(&mut w, 0, at);
+        lit(&mut w, 1, v);
+        w.push(0xE580_1000); // STR r1, [r0]
+    }
+    for (k, &v) in regs.iter().enumerate() {
+        lit(&mut w, 4 + k, v);
+    }
+    w.extend(turn);
+    w.push(0xEA00_0000 | (-(turn.len() as i32) - 2) as u32 & 0x00FF_FFFF); // B
+    for (i, v) in literals {
+        w[i] |= 4 * (w.len() - i - 2) as u32;
+        w.push(v);
+    }
+    w
+}
+
 const RELEASED: u32 = 0x0400;
 const HELD: u32 = 0x06AA;
 
@@ -200,6 +236,8 @@ const HELD: u32 = 0x06AA;
 /// shared RAM.
 struct Work {
     turns: [u32; 2],
+    /// The MCU's program, where it is another than [`mcu`]'s.
+    mcu: Option<Vec<u32>>,
     programs: [Vec<u8>; 2],
     shared: Vec<(usize, Vec<u8>)>,
     /// MFI's transmit window open from the start.
@@ -212,6 +250,7 @@ impl Work {
     fn of(c: Vec<u8>, a: Vec<u8>) -> Work {
         Work {
             turns: [RELEASED; 2],
+            mcu: None,
             programs: [c, a],
             shared: Vec::new(),
             sends: false,
@@ -232,7 +271,7 @@ impl Work {
     fn build_on(&self, host: &Accel) -> TikuNode {
         let r = ResolvedNode::of(&RH12_0660, NODE).unwrap();
         let mut die = vec![0xFF; board_facts(&r).unwrap().nor_bytes];
-        for (k, w) in mcu(self.turns).iter().enumerate() {
+        for (k, w) in self.mcu.clone().unwrap_or_else(|| mcu(self.turns)).iter().enumerate() {
             die[ENTRY as usize + 4 * k..][..4].copy_from_slice(&w.to_le_bytes());
         }
         let mut media = LaidMedia::default();
@@ -650,6 +689,69 @@ fn a_hold_brings_it_home() {
     w.turns = [HELD, RELEASED];
     let s = same(&w);
     assert!(s.iter().all(|s| s.homes[6] > 0), "{s:?}");
+}
+
+/// The MCU meets the A-DSP's block at every turn of a short loop, while the A-DSP counts there and keeps what the MCU
+/// leaves: it adds the count up and stores the sum, polls the count, or has a DMA channel move it. The block is as it
+/// was when the A-DSP left, so each has it home first.
+#[test]
+fn an_access_to_its_block_brings_it_home() {
+    let (counted, left, kept) = (in_block(0x1000), in_block(0x1001), in_block(0x1002));
+    let mut c = Vec::new();
+    idle(&mut c);
+    c.extend_from_slice(&far(CODE));
+    let mut a = Vec::new();
+    nops(&mut a, 5);
+    count(&mut a, counted.0);
+    copy(&mut a, left.0, kept.0);
+    copy(&mut a, left.0, SHARED + 0x1002);
+    a.extend_from_slice(&far(CODE));
+
+    let regs = [counted.1, left.1, 0];
+    // LDRH r7, [r4]; ADD r6, r6, r7; STRH r6, [r5]
+    let adds = turns_of(&[], &regs, &[0xE1D4_70B0, 0xE086_6007, 0xE1C5_60B0]);
+    // LDRH r7, [r4]; TST r7, #16; BEQ to the first; ADD r6, r6, r7; STRH r6, [r5], then until the bit is down
+    let polls = turns_of(
+        &[],
+        &regs,
+        &[
+            0xE1D4_70B0,
+            0xE317_0010,
+            0x0AFF_FFFC,
+            0xE086_6007,
+            0xE1C5_60B0,
+            0xE1D4_70B0,
+            0xE317_0010,
+            0x1AFF_FFFC,
+        ],
+    );
+    // channel 1, one half-word a start, by the display port's request
+    let on = sdma::BASE + sdma::CHANNEL;
+    let moves = turns_of(
+        &[
+            (brain::BASE + Row::Drsr.offset(), 7 << 4),
+            (on + sdma::reg::SRCP, counted.1),
+            (on + sdma::reg::SRCI, 0),
+            (on + sdma::reg::SRCS, 16),
+            (on + sdma::reg::DSTP, left.1),
+            (on + sdma::reg::DSTI, 0),
+            (on + sdma::reg::DSTS, 16),
+            (on + sdma::reg::COUNT, 0),
+        ],
+        &[on + sdma::reg::COMMAND, sdma::START],
+        &[0xE584_5000], // STR r5, [r4]
+    );
+    for (what, program) in [("adds", adds), ("polls", polls), ("moves", moves)] {
+        let mut w = Work::of(c.clone(), a.clone());
+        w.mcu = Some(program);
+        let s = same(&w);
+        assert!(s.iter().all(|s| s.homes[9] > 0), "{what}: {s:?}");
+        let mut n = w.build();
+        run(&mut n, 20_011, &mut Vec::new());
+        let f = n.fab_mut();
+        let word = &f.stores.bytes(f.ids.adsp)[0x2004..0x2006];
+        assert!(word != [0; 2], "{what}: the A-DSP kept nothing of the MCU's");
+    }
 }
 
 /// The C-DSP refills MFI's transmit FIFO at each of its requests and sleeps until the next, while it now and again

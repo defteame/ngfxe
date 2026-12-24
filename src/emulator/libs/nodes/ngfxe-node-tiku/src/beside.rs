@@ -14,7 +14,7 @@
 //!
 //! What the second node cannot carry (a hold, a reset, the clock, the NOR's commands, its transfer block, code another
 //! master writes, a save) brings the A-DSP home at a step's top ([`TikuNode::beside_home`]), and it runs here by turns
-//! until it goes out again.
+//! until it goes out again. So does another master's access to its block, before it acts ([`Fab::meets_block`]).
 
 use alloc::boxed::Box;
 use alloc::format;
@@ -25,14 +25,16 @@ use ngfxe_cpu_c55x::C55xBus;
 use ngfxe_desc::ResolvedNode;
 use ngfxe_emu_core::build::{LaidMedia, NodeBuildOptions, Spawner};
 use ngfxe_emu_core::line::{Lines, NearLine};
-use ngfxe_emu_core::{GateReasons, IrqInputs, Origin, PowerMode, Time};
+use ngfxe_emu_core::{GateReasons, IrqInputs, Origin, PowerMode, StoreId, Time};
 use ngfxe_ip_upp::dspmif::tiku::held;
+use ngfxe_subsys_lead3::agent::AgentSave;
 use ngfxe_subsys_lead3::instance::PROGRAM_SPACE;
 
 use crate::config::TikuOptions;
 use crate::dsp_bus::RINGS_BIT;
 use crate::fabric::{Fab, ticks};
 use crate::line::{Lined, Watch};
+use crate::map;
 use crate::node::TikuNode;
 use crate::second::{Body, Kind, NoNet, Place, Rec, Second, Start, Why, flash_window, put, seen_at};
 
@@ -93,8 +95,8 @@ pub struct TwoCoresStats {
     pub outs: u64,
     /// Times it came home: asked for (a save, a switch), then the second node's own reasons (a new page of code, code
     /// in the SDRAM, its transfer block, an access refused, a stop), an input of the machine's, code written by others,
-    /// a host with no processor core to spare ([`crate::gain`]).
-    pub homes: [u64; 9],
+    /// a host with no processor core to spare ([`crate::gain`]), its block met by another master.
+    pub homes: [u64; 10],
     /// Set-backs: a value read, lines given, lines that never came; then forced: after a read, at a step's top, after
     /// the run in a step.
     pub backs: [u64; 6],
@@ -243,9 +245,17 @@ impl Peer {
     }
 }
 
+/// The A-DSP's core as it comes home, and the places of its memory that changed while it was out.
+struct Came {
+    agent: AgentSave,
+    moved: Vec<(StoreId, u32)>,
+}
+
 /// The machine's node's side.
 pub(crate) struct Beside {
     peer: Option<Peer>,
+    /// What came home with the A-DSP's memory and its core still has to take ([`TikuNode::beside_in`]).
+    came: Option<Came>,
     /// The second node by turns on the machine's own thread.
     pub(crate) turns: bool,
     /// The host's way to lend a thread for the second node.
@@ -289,12 +299,14 @@ enum For {
     Input = 6,
     Code = 7,
     Busy = 8,
+    Block = 9,
 }
 
 impl Beside {
     pub(crate) fn new(made_of: (ResolvedNode, NodeBuildOptions, TikuOptions)) -> Beside {
         Beside {
             peer: None,
+            came: None,
             turns: false,
             core: None,
             line: None,
@@ -346,7 +358,7 @@ impl Beside {
         let w = self.peer.as_ref().map(Peer::report).unwrap_or_default();
         format!(
             "two-cores out {} time(s), {} steps; {} slots, {} accesses; homes: asked {} page {} sdram {} transfer {} \
-             access {} stop {} input {} code {} busy {}; backs: value {} line {} no line {}, forced: read {} top {} \
+             access {} stop {} input {} code {} busy {} block {}; backs: value {} line {} no line {}, forced: read {} top {} \
              tail {}; {w}",
             c.outs,
             c.steps_out,
@@ -361,6 +373,7 @@ impl Beside {
             c.homes[6],
             c.homes[7],
             c.homes[8],
+            c.homes[9],
             c.backs[0],
             c.backs[1],
             c.backs[2],
@@ -434,6 +447,14 @@ fn nor_marks(f: &Fab) -> (u64, u64) {
     (f.d.nor.nor.n_program, f.d.nor.nor.n_erase)
 }
 
+/// Whether `bytes` bytes at `pa` meet the A-DSP's block in the MCU's space.
+#[inline(always)]
+pub(crate) fn in_block(pa: u32, bytes: u32) -> bool {
+    [map::ADSP_LO, map::ADSP_HI]
+        .into_iter()
+        .any(|at| pa.wrapping_sub(at) < map::ADSP_PIECE || at.wrapping_sub(pa) < bytes)
+}
+
 impl Fab {
     /// The quiet window's end by the blocks alone, without the A-DSP's due.
     pub(crate) fn window(&self) -> u64 {
@@ -441,6 +462,76 @@ impl Fab {
             self.cut.1
         } else {
             self.quiet_until
+        }
+    }
+
+    /// The A-DSP out no more, its memory as at the top of step `step`, the records taken behind it. Its core follows
+    /// before the node looks at it again ([`TikuNode::beside_in`]).
+    #[cold]
+    #[inline(never)]
+    fn beside_memory(&mut self, step: u64, why: usize) {
+        let Some(mut b) = self.beside.take() else { return };
+        self.a_out = false;
+        b.out = false;
+        b.count.homes[why] += 1;
+        b.count.steps_out += step.saturating_sub(b.since);
+        // a page is met once, a save asks nothing of the A-DSP; the rest may come again at once
+        if why == For::Settle as usize || why == Why::Page as usize {
+            b.rest = step + 1;
+        } else {
+            if step.saturating_sub(b.since) > 16 * b.pause {
+                b.pause = PAUSE;
+            } else {
+                b.pause = (2 * b.pause).min(PAUSE_MAX);
+            }
+            b.rest = step + b.pause;
+        }
+        let n = b.n;
+        if let Some(h) = b.peer.as_mut().map(|p| p.home(self, n, step)) {
+            let mut moved = Vec::new();
+            for (id, bytes) in [(self.ids.adsp_iram, &h.iram), (self.ids.adsp, &h.block)] {
+                put(self, id, bytes, |off| moved.push((id, off)));
+            }
+            self.set_a_counts(&h.counts);
+            self.d.hwe = h.hwe;
+            b.came = Some(Came { agent: h.agent, moved });
+        }
+        self.beside = Some(b);
+    }
+
+    /// Before another master's access to `bytes` bytes at `pa` that acts now: where they meet the A-DSP's block while the
+    /// A-DSP is out, it comes home first, for its block is as it was when it left. Its part of this step is still to
+    /// come, so the access finds what it did in the steps before, as by turns.
+    #[inline(always)]
+    pub(crate) fn meets_block(&mut self, pa: u32, bytes: u32) {
+        if self.a_out && in_block(pa, bytes) {
+            self.beside_memory(self.cx.now, For::Block as usize);
+            // the core follows at the sampling these ask for
+            self.lines_stale = true;
+            self.levers.dsp_stale = true;
+        }
+    }
+
+    /// Before DMA channel `ch` moves: [`Fab::meets_block`] for all it may reach from either of its pointers. Home too
+    /// early costs time only.
+    pub(crate) fn channel_meets(&mut self, ch: usize) {
+        use ngfxe_ip_wd2::sdma::{Sdma, reg};
+        if !self.a_out {
+            return;
+        }
+        let word = |r| self.d.sdma.word(ch, r);
+        let n = word(reg::COUNT).saturating_add(1);
+        let ways = [(reg::SRCP, reg::SRCI), (reg::DSTP, reg::DSTI)].map(|(at, by)| {
+            let (at, by) = (Sdma::mcu_address(word(at)), word(by));
+            // one that goes down: all of the space
+            if by >> 31 == 0 {
+                (at, by.saturating_mul(n).max(4))
+            } else {
+                (0, u32::MAX)
+            }
+        });
+        for (at, bytes) in ways {
+            self.meets_block(at, bytes);
         }
     }
 
@@ -455,33 +546,27 @@ impl TikuNode {
     /// What the A-DSP on a core of its own did, for the report: nothing where it never went out.
     #[must_use]
     pub fn two_cores_lines(&self) -> Vec<String> {
-        let Some(b) = self.beside.as_deref().filter(|b| b.count.outs != 0) else {
+        let Some(b) = self.fab.beside.as_deref().filter(|b| b.count.outs != 0) else {
             return Vec::new();
         };
-        alloc::vec![
-            b.report(),
-            format!(
-                "two-cores the MCU met the A-DSP's block {} time(s) while it was out",
-                self.fab.block_met.1
-            ),
-        ]
+        alloc::vec![b.report()]
     }
 
     /// What the A-DSP on a core of its own did so far.
     #[must_use]
     pub fn two_cores_stats(&self) -> TwoCoresStats {
-        self.beside.as_deref().map(|b| b.count).unwrap_or_default()
+        self.fab.beside.as_deref().map(|b| b.count).unwrap_or_default()
     }
 
     /// Whether the A-DSP is out.
     pub(crate) fn beside_out(&self) -> bool {
-        self.beside.as_deref().is_some_and(|b| b.out)
+        self.fab.beside.as_deref().is_some_and(|b| b.out)
     }
 
     /// The A-DSP's due put into the quiet window's end.
     fn beside_cut(&mut self) {
         let (own, now) = (self.fab.window(), self.fab.cx.now);
-        let due = match self.beside.as_deref_mut() {
+        let due = match self.fab.beside.as_deref_mut() {
             Some(b) => {
                 b.due = b.due_of(now);
                 b.due
@@ -500,14 +585,14 @@ impl TikuNode {
     /// The window's end set by a caller: the A-DSP's due put into it again.
     pub(crate) fn beside_recut(&mut self) {
         self.fab.cut = (u64::MAX, u64::MAX);
-        if self.beside.is_some() {
+        if self.fab.beside.is_some() {
             self.beside_cut();
         }
     }
 
     /// The device phase at the context's time, the A-DSP's place in the step before it.
     pub(crate) fn beside_phase(&mut self, forced: bool) {
-        let Some(b) = self.beside.as_deref().filter(|b| b.on || b.out) else {
+        let Some(b) = self.fab.beside.as_deref().filter(|b| b.on || b.out) else {
             self.fab.device_phase(forced);
             return;
         };
@@ -521,14 +606,14 @@ impl TikuNode {
             self.fab.uncut();
         }
         self.fab.device_phase(forced);
-        if out && self.beside.as_deref_mut().is_some_and(|b| b.out && b.force.home()) {
+        if out && self.fab.beside.as_deref_mut().is_some_and(|b| b.out && b.force.home()) {
             let now = self.fab.cx.now;
             self.beside_home_at(now, For::Settle as usize);
         }
         let now = self.fab.cx.now;
-        if out && let Some(rest) = self.beside.as_deref_mut().and_then(|b| b.lost(now)) {
+        if out && let Some(rest) = self.fab.beside.as_deref_mut().and_then(|b| b.lost(now)) {
             self.beside_home_at(now, For::Busy as usize);
-            if let Some(b) = self.beside.as_deref_mut() {
+            if let Some(b) = self.fab.beside.as_deref_mut() {
                 b.rest = now + rest;
             }
         }
@@ -536,7 +621,7 @@ impl TikuNode {
             if self.fab.levers.dsp_stale {
                 self.sample_dsps();
             }
-            if self.beside_may_go() && self.beside.as_deref_mut().is_some_and(Beside::has_core) {
+            if self.beside_may_go() && self.fab.beside.as_deref_mut().is_some_and(Beside::has_core) {
                 self.beside_go();
             }
         }
@@ -546,7 +631,7 @@ impl TikuNode {
     /// Whether the A-DSP may go out now, at a step's top.
     fn beside_may_go(&self) -> bool {
         let f = &*self.fab;
-        let (Some(b), Some(d)) = (self.beside.as_deref(), self.dsps.as_deref()) else {
+        let (Some(b), Some(d)) = (self.fab.beside.as_deref(), self.dsps.as_deref()) else {
             return false;
         };
         let gate = d[A].agent.gate();
@@ -580,7 +665,7 @@ impl TikuNode {
         let (n, m, o) = made_of;
         let nor = LaidMedia::one(crate::NOR_SLOT, alloc::vec![0u8; nor].into_boxed_slice());
         let mut twin = TikuNode::build(n, m, o, Box::new(NoNet), nor).ok()?;
-        twin.beside = None;
+        twin.fab.beside = None;
         #[cfg(dsp_xlat)]
         {
             twin.spawn = spawn.cloned();
@@ -625,12 +710,12 @@ impl TikuNode {
 
     /// Sends the A-DSP out at the step's top.
     fn beside_go(&mut self) {
-        let Some(mut b) = self.beside.take() else { return };
+        let Some(mut b) = self.fab.beside.take() else { return };
         if b.peer.is_none() {
             b.peer = self.beside_peer(&mut b);
             if b.peer.is_none() {
                 b.on = false;
-                self.beside = Some(b);
+                self.fab.beside = Some(b);
                 return;
             }
         }
@@ -644,14 +729,14 @@ impl TikuNode {
         b.out = true;
         b.since = f.cx.now;
         b.count.outs += 1;
-        f.block_met.0 = true;
+        f.a_out = true;
         let lead = b.lead;
         if let Some(p) = b.peer.as_mut() {
             p.start(s, lead);
         }
         self.agents[1 + A].domain.gate.hold(GateReasons::IDLE);
         self.agents[1 + A].local = Time(ticks(f.cx.now));
-        self.beside = Some(b);
+        self.fab.beside = Some(b);
     }
 
     /// What the A-DSP starts out with at the step's top, `b`'s marks of it set.
@@ -699,7 +784,9 @@ impl TikuNode {
     /// The A-DSP's place in the step before `now`: its accesses there performed and compared, then what follows a run.
     fn beside_slot(&mut self, now: u64) {
         let s = now - 1;
-        let Some(b) = self.beside.as_deref_mut() else { return };
+        let Some(b) = self.fab.beside.as_deref_mut() else {
+            return;
+        };
         b.wait(now, now);
         let Some(r) = b.next().filter(|r| r.step <= s) else {
             return;
@@ -707,7 +794,7 @@ impl TikuNode {
         debug_assert_eq!(r.step, s, "a record left behind: {r:?}");
         self.fab.cx.now = s;
         self.beside_step(now, s);
-        if let Some(b) = self.beside.as_deref_mut() {
+        if let Some(b) = self.fab.beside.as_deref_mut() {
             b.after = false;
         }
         self.fab.cx.now = now;
@@ -722,7 +809,9 @@ impl TikuNode {
         let seen = crate::dsp::mail_seen(&self.fab, A);
         let mut any = false;
         loop {
-            let Some(b) = self.beside.as_deref_mut() else { return };
+            let Some(b) = self.fab.beside.as_deref_mut() else {
+                return;
+            };
             b.wait(now, now);
             let Some(r) = b.next().filter(|r| r.step == s) else {
                 break;
@@ -771,7 +860,7 @@ impl TikuNode {
             if !write && (u64::from(v) != r.value || forced) {
                 let why = if u64::from(v) == r.value { 3 } else { 0 };
                 let truth = f.truth((r.kind == Kind::Read).then_some(r.at));
-                let b = self.beside.as_deref_mut().expect("the A-DSP is out");
+                let b = self.fab.beside.as_deref_mut().expect("the A-DSP is out");
                 b.count.backs[why] += 1;
                 let last = Rec {
                     value: u64::from(v),
@@ -784,7 +873,7 @@ impl TikuNode {
             }
         }
         if any {
-            if let Some(b) = self.beside.as_deref_mut() {
+            if let Some(b) = self.fab.beside.as_deref_mut() {
                 b.count.slots += 1;
                 b.after = true;
             }
@@ -800,19 +889,21 @@ impl TikuNode {
             .is_some_and(|r| r.step == s && r.kind == Kind::Lines && r.after)
         {
             self.beside_back(None, Place::Tail(s), 2);
-        } else if any && self.beside.as_deref_mut().is_some_and(|b| b.out && b.force.here()) {
+        } else if any && self.fab.beside.as_deref_mut().is_some_and(|b| b.out && b.force.here()) {
             self.beside_back(None, Place::Tail(s), 5);
         }
     }
 
     fn beside_next(&self) -> Option<Rec> {
-        self.beside.as_deref().filter(|b| b.out)?.next()
+        self.fab.beside.as_deref().filter(|b| b.out)?.next()
     }
 
     /// Sets the second node back to the records taken, with `last` after them, to go on at `place`.
     fn beside_back(&mut self, last: Option<Rec>, place: Place, why: usize) {
         let truth = self.fab.truth(None);
-        let Some(b) = self.beside.as_deref_mut() else { return };
+        let Some(b) = self.fab.beside.as_deref_mut() else {
+            return;
+        };
         b.count.backs[why] += 1;
         if let Some(p) = b.peer.as_mut() {
             p.back(b.n, last, place, truth);
@@ -824,7 +915,7 @@ impl TikuNode {
     /// input moved that it cannot take out there.
     pub(crate) fn beside_sample(&mut self) {
         let f = &*self.fab;
-        let Some(b) = self.beside.as_deref().filter(|b| b.out) else {
+        let Some(b) = self.fab.beside.as_deref().filter(|b| b.out) else {
             return;
         };
         let (now, after) = (f.cx.now, b.after);
@@ -846,7 +937,9 @@ impl TikuNode {
             return;
         }
         let lines = crate::dsp::lines(&self.fab.d, A);
-        let Some(b) = self.beside.as_deref_mut() else { return };
+        let Some(b) = self.fab.beside.as_deref_mut() else {
+            return;
+        };
         if lines == b.lines {
             return;
         }
@@ -884,7 +977,13 @@ impl TikuNode {
         if !f.dsps[A].code_owed() && !f.peer_code[A].owed() {
             return false;
         }
-        let (Some(b), Some(d)) = (self.beside.as_deref(), self.dsps.as_deref_mut()) else {
+        let Fab {
+            beside,
+            dsps,
+            peer_code,
+            ..
+        } = f;
+        let (Some(b), Some(d)) = (beside.as_deref(), self.dsps.as_deref_mut()) else {
             return false;
         };
         let agent = &mut d[A].agent;
@@ -896,13 +995,14 @@ impl TikuNode {
                 .any(|&p| r.start < u64::from(p) + 256 && u64::from(p) < r.end);
             agent.invalidate_code(r);
         };
-        f.dsps[A].dsp_code.take(PROGRAM_SPACE, &mut take);
-        f.peer_code[A].take(PROGRAM_SPACE, &mut take);
+        dsps[A].dsp_code.take(PROGRAM_SPACE, &mut take);
+        peer_code[A].take(PROGRAM_SPACE, &mut take);
         met
     }
 
     /// The A-DSP home, at the node's time: before a save, a reset, a switch.
     pub(crate) fn beside_home(&mut self) {
+        self.beside_in();
         if self.beside_out() {
             let now = self.fab.cx.now;
             self.beside_home_at(now, For::Settle as usize);
@@ -912,39 +1012,25 @@ impl TikuNode {
 
     /// The A-DSP home at the top of step `step`, the records taken behind it.
     fn beside_home_at(&mut self, step: u64, why: usize) {
-        let Some(mut b) = self.beside.take() else { return };
-        b.out = false;
-        b.count.homes[why] += 1;
-        b.count.steps_out += step.saturating_sub(b.since);
-        // a page is met once, a save asks nothing of the A-DSP; the rest may come again at once
-        if why == For::Settle as usize || why == Why::Page as usize {
-            b.rest = step + 1;
-        } else {
-            if step.saturating_sub(b.since) > 16 * b.pause {
-                b.pause = PAUSE;
-            } else {
-                b.pause = (2 * b.pause).min(PAUSE_MAX);
-            }
-            b.rest = step + b.pause;
-        }
-        let home = b.peer.as_mut().map(|p| p.home(&self.fab, b.n, step));
-        self.beside = Some(b);
-        let Some(h) = home else { return };
+        self.fab.beside_memory(step, why);
+        self.beside_in();
+    }
+
+    /// The A-DSP's core home after its memory ([`Fab::beside_memory`]), where it waits to be.
+    pub(crate) fn beside_in(&mut self) {
         let f = &mut *self.fab;
-        f.block_met.0 = false;
+        let Some(h) = f.beside.as_deref_mut().and_then(|b| b.came.take()) else {
+            return;
+        };
         let agent = &mut self.dsps.as_deref_mut().expect("the DSPs")[A];
-        let mut moved = Vec::new();
-        for (id, bytes) in [(f.ids.adsp_iram, &h.iram), (f.ids.adsp, &h.block)] {
-            put(f, id, bytes, |off| moved.push((id, off)));
-        }
-        for (id, off) in moved {
+        for (id, off) in h.moved {
             for r in seen_at(f, id, off).into_iter().flatten() {
                 agent.agent.invalidate_code(r);
             }
         }
         // what it wrote outside its own memory was performed here, past this core's decoded code
         for (at, n) in [
-            (crate::dsp_views::API_RAM, crate::map::API_BYTES),
+            (crate::dsp_views::API_RAM, map::API_BYTES),
             (crate::dsp_views::SHARED_RAM, crate::dsp_views::SHARED_BYTES),
             (crate::dsp_views::SDRAM_WINDOW, crate::dsp_views::SDRAM_WINDOW_BYTES),
         ] {
@@ -953,8 +1039,6 @@ impl TikuNode {
                 end: u64::from(at + n),
             });
         }
-        f.set_a_counts(&h.counts);
-        f.d.hwe = h.hwe;
         agent.agent.restore(&h.agent);
         let t = Time(ticks(f.cx.now));
         agent.follow(&mut self.agents[1 + A], t);
@@ -963,7 +1047,7 @@ impl TikuNode {
     /// Turns the switch.
     pub(crate) fn set_beside(&mut self, on: bool) -> bool {
         self.beside_home();
-        let Some(b) = self.beside.as_deref_mut() else {
+        let Some(b) = self.fab.beside.as_deref_mut() else {
             return false;
         };
         b.on = on;
@@ -977,7 +1061,7 @@ impl TikuNode {
     /// Turns a part of the switch (`crate::levers::TWO_CORES`): `part` is the name's rest, `.turns` or `.back.3`.
     pub(crate) fn set_beside_part(&mut self, part: &str, on: bool) -> bool {
         self.beside_home();
-        let Some(b) = self.beside.as_deref_mut() else {
+        let Some(b) = self.fab.beside.as_deref_mut() else {
             return false;
         };
         let mut words = part.split('.').skip(1);
@@ -1001,10 +1085,11 @@ impl TikuNode {
 
     /// The A-DSP's place given up with nothing taken home: the state it had goes (a load).
     pub(crate) fn beside_forget(&mut self) {
-        if let Some(b) = self.beside.as_deref_mut() {
+        if let Some(b) = self.fab.beside.as_deref_mut() {
             b.out = false;
+            b.came = None;
             b.rest = 0;
-            self.fab.block_met.0 = false;
+            self.fab.a_out = false;
             // the NOR may be another
             b.flash = None;
         }

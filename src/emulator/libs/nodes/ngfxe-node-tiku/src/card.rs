@@ -166,6 +166,7 @@ impl Fab {
             return;
         };
         block[..len].copy_from_slice(s.run.block(&d.mmc));
+        self.channel_meets(ch);
         let ac = AccessCtx {
             master: crate::masters::SDMA,
             origin: Origin::default(),

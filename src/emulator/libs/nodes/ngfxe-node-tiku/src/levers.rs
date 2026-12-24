@@ -362,7 +362,7 @@ impl TikuNode {
     /// Turns switch `name` on or off; `false` for a name the node does not have.
     pub(crate) fn set_lever(&mut self, name: &str, on: bool) -> bool {
         self.beside_home();
-        if let Some(b) = self.beside.as_deref_mut() {
+        if let Some(b) = self.fab.beside.as_deref_mut() {
             b.part(); // the next second node has the switches as they are then
         }
         // whatever the switch, the next phase works every due out (`crate::dues`)

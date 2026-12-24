@@ -127,9 +127,10 @@ pub struct Fab {
     /// Where the A-DSP's due ([`crate::beside`]) ends the quiet window early: that due, and the window's end without it.
     /// Not state.
     pub(crate) cut: (u64, u64),
-    /// The MCU's accesses to the A-DSP's block while it is out ([`crate::beside`]): whether it is, and how many. Not
-    /// state.
-    pub(crate) block_met: (bool, u64),
+    /// The A-DSP on a processor core of its own ([`crate::beside`]). Not state.
+    pub(crate) beside: Option<Box<crate::beside::Beside>>,
+    /// It is out: its block here is as it was when it left. Not state.
+    pub(crate) a_out: bool,
     /// On the A-DSP's second node, its record ([`crate::second`]). Not state.
     pub(crate) second: Option<Box<crate::second::Log>>,
     /// A device access since the core's lines were last worked out.
@@ -282,7 +283,8 @@ impl Fab {
             ids,
             quiet_until: 0,
             cut: (u64::MAX, u64::MAX),
-            block_met: (false, 0),
+            beside: None,
+            a_out: false,
             second: None,
             lines_stale: true,
             levers: crate::levers::Levers::default(),
@@ -438,10 +440,10 @@ impl Fab {
     /// A CPU load through the bus's full path.
     #[inline(never)]
     fn cpu_read(&mut self, pa: u32, w: Width, ctx: &Origin) -> Data {
-        self.meet_block(pa);
         if self.watch.mode != WatchMode::Off && !self.watched_full(pa, false) {
             return Data::ok(0);
         }
+        self.meets_block(pa, u32::from(w.bytes()));
         let ac = self.cpu_ac(ctx);
         let load = self.quiet_load();
         let v = {
@@ -466,10 +468,10 @@ impl Fab {
     /// A CPU store through the bus's full path.
     #[inline(never)]
     fn cpu_write(&mut self, pa: u32, w: Width, value: u32, ctx: &Origin) -> Ack {
-        self.meet_block(pa);
         if self.watch.mode != WatchMode::Off && !self.watched_full(pa, true) {
             return Ack::OK;
         }
+        self.meets_block(pa, u32::from(w.bytes()));
         let ac = self.cpu_ac(ctx);
         let load = self.quiet_load();
         {
@@ -518,6 +520,7 @@ impl Fab {
     /// words from the SDRAM to the port's FIFO) and enables its interrupt id `0x47C`, the IRQ controller's bank 0 bit 9;
     /// C:fw: the driver's table gives channel *n* the id `0x47D` − *n*\].
     fn sdma_move(&mut self, ch: usize, pc: u32) {
+        self.channel_meets(ch);
         let Some(mut t) = self.d.sdma.transfer(ch) else {
             return;
         };
@@ -579,6 +582,8 @@ impl Fab {
         }) else {
             return;
         };
+        self.channel_meets(ch);
+        let s = &self.d.sdma;
         let (mut dst, step) = (s.word(ch, reg::DSTP), s.word(ch, reg::DSTI));
         let asked = s.word(ch, reg::COUNT) as usize + 1;
         let Some(words) = self.d.camera.as_deref_mut().map(crate::camera::CameraPins::words) else {
@@ -626,16 +631,6 @@ impl Fab {
                 let hi = dsp_views::API_RAM + ((off + u32::from(w.bytes()) + 1) & !1);
                 self.dsps[k].dsp_code.push(lo, hi);
             }
-        }
-    }
-
-    /// Counts an MCU access to the A-DSP's block while the A-DSP is out.
-    #[inline(always)]
-    fn meet_block(&mut self, pa: u32) {
-        if self.block_met.0
-            && (pa.wrapping_sub(map::ADSP_LO) < map::ADSP_PIECE || pa.wrapping_sub(map::ADSP_HI) < map::ADSP_PIECE)
-        {
-            self.block_met.1 += 1;
         }
     }
 
@@ -699,6 +694,12 @@ impl Fab {
     #[inline(always)]
     fn plain_access(&self) -> bool {
         self.d.lines.is_empty() && self.cx.fx.pending_abort().is_none()
+    }
+
+    /// Whether `pa` lies in the A-DSP's block while the A-DSP is out: the full path has it home first.
+    #[inline(always)]
+    fn block_away(&self, pa: u32) -> bool {
+        self.a_out && crate::beside::in_block(pa, 1)
     }
 
     /// Whether a CPU store may take the shortcut: as `plain_access`, with no trace running.
@@ -1284,8 +1285,7 @@ impl ArmBus for Fab {
 
     #[inline(always)]
     fn read_plain(&mut self, pa: u32, size: u8) -> Option<u32> {
-        self.meet_block(pa);
-        if !self.plain_access() {
+        if !self.plain_access() || self.block_away(pa) {
             return None;
         }
         let w = match size {
@@ -1301,7 +1301,9 @@ impl ArmBus for Fab {
 
     #[inline(always)]
     fn write_plain(&mut self, pa: u32, size: u8, value: u32) -> bool {
-        self.meet_block(pa);
+        if self.block_away(pa) {
+            return false;
+        }
         let w = match size {
             1 => Width::W8,
             2 => Width::W16,

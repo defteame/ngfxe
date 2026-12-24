@@ -247,7 +247,9 @@ impl TikuNode {
             self.second_sample();
             return;
         }
-        // the A-DSP out on a core of its own: its lines compared there, or it comes home for what moved
+        // the A-DSP out on a core of its own: its lines compared there, or it comes home for what moved; one whose
+        // memory came home in the step so far takes its core back first
+        self.beside_in();
         self.beside_sample();
         let out = self.beside_out();
         self.fab.levers.dsp_stale = false;

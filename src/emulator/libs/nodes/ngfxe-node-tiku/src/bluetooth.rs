@@ -487,6 +487,7 @@ impl Fab {
     /// infrared ring's); the channel ends, and its line is raised, with the last of its `COUNT` + 1. `false` where the
     /// channel is set as the driver never sets it.
     fn lport_word(&mut self, ch: usize) -> bool {
+        self.channel_meets(ch);
         let s = &self.d.sdma;
         let (mut p, step, bits) = (s.word(ch, reg::DSTP), s.word(ch, reg::DSTI), s.word(ch, reg::DSTS));
         let mut held = (s.word(ch, reg::BUFFER), s.word(ch, reg::GAUGE));

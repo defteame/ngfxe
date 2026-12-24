@@ -159,8 +159,6 @@ pub struct TikuNode {
     pub(crate) mcu_lead: Box<crate::mcu_lead::McuLead>,
     /// The MCU's waiting loops ([`crate::mcu_wait`]). Not state.
     pub(crate) mcu_wait: Box<crate::mcu_wait::McuWait>,
-    /// The A-DSP on a processor core of its own ([`crate::beside`]). Not state.
-    pub(crate) beside: Option<Box<crate::beside::Beside>>,
     /// The host's threads, for the translator's compiler (the builder's `Accel`).
     #[cfg(dsp_xlat)]
     pub(crate) spawn: Option<ngfxe_emu_core::build::Spawner>,
@@ -187,7 +185,6 @@ impl TikuNode {
             mcu_xlat: None,
             mcu_lead: Box::default(),
             mcu_wait: Box::default(),
-            beside: None,
             #[cfg(dsp_xlat)]
             spawn: None,
         }

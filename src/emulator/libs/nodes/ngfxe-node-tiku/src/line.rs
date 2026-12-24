@@ -407,7 +407,7 @@ impl TikuNode {
     /// Lends the machine's node a line to a second one that serves it at the far end ([`serve`]): the switch [`crate::levers::TWO_CORES`] has the A-DSP run there.
     pub fn lend_line(&mut self, line: Box<dyn NearLine>) {
         self.beside_home();
-        if let Some(b) = self.beside.as_deref_mut() {
+        if let Some(b) = self.fab.beside.as_deref_mut() {
             b.part();
             b.line = Some(line);
         }

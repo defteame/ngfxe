@@ -137,6 +137,7 @@ impl Fab {
     /// Moves one half-word on channel `ch`, to the sending ring (`tx`) or from the receiving one; the channel ends, and its
     /// line is raised, with the last of its `COUNT` + 1. `false` where the channel is set as the driver never sets it.
     fn ir_word(&mut self, ch: usize, tx: bool) -> bool {
+        self.channel_meets(ch);
         let s = &self.d.sdma;
         let (at, step, size) = if tx {
             (reg::SRCP, reg::SRCI, reg::SRCS)

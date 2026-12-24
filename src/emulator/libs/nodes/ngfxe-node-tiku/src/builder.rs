@@ -39,7 +39,7 @@ impl TikuBuilder {
         let mut n = TikuNode::build(node, machine, knobs, net, media)?;
         #[cfg(dsp_xlat)]
         n.spawn.clone_from(&accel.spawn);
-        if let Some(b) = n.beside.as_deref_mut() {
+        if let Some(b) = n.fab.beside.as_deref_mut() {
             b.core.clone_from(&accel.core);
             b.lender.clone_from(&accel.line);
         }

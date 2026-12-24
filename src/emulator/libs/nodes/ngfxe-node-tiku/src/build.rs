@@ -1172,7 +1172,7 @@ impl TikuNode {
                 mic_sample: false,
                 ..o.clone()
             };
-            node.beside = Some(Box::new(crate::beside::Beside::new((
+            node.fab.beside = Some(Box::new(crate::beside::Beside::new((
                 *n,
                 NodeBuildOptions {
                     trace: None,
