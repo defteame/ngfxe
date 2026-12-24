@@ -66,6 +66,21 @@ slow-timeout = { period = "60s", terminate-after = 7 }
 filter = "package(xtask) & binary(xtask) & test(=parity::gui_path::tests::a_web_change_runs_the_suites_and_an_xtask_change_does_not)"
 slow-timeout = { period = "60s", terminate-after = 5 }
 
+# the A-DSP on a core of its own, whole runs in the dev profile: set back at every place, up to 387 s loaded
+[[profile.default.overrides]]
+filter = "package(ngfxe-node-tiku) & binary(two_cores) & test(=words_that_move_under_the_a_dsp_set_it_back::set_back_at_every_place)"
+slow-timeout = { period = "60s", terminate-after = 20 }
+
+# the same: the switch moved on the way, up to 181 s, and the other long ways of the words that move, up to 137 s loaded
+[[profile.default.overrides]]
+filter = "package(ngfxe-node-tiku) & binary(two_cores) & (test(=the_switch_can_move_at_any_step) | test(=words_that_move_under_the_a_dsp_set_it_back::as_built) | test(=words_that_move_under_the_a_dsp_set_it_back::home_again_and_again))"
+slow-timeout = { period = "60s", terminate-after = 10 }
+
+# the same: 800,001 steps each, up to 99 s, and the hold set back at every place, 89 s loaded
+[[profile.default.overrides]]
+filter = "package(ngfxe-node-tiku) & binary(two_cores) & (test(/^an_a_dsp_with_nothing_more_to_do_comes_home::/) | test(=a_hold_brings_it_home::set_back_at_every_place))"
+slow-timeout = { period = "60s", terminate-after = 5 }
+
 # Build these tests with the cargo profile of the same name (`--cargo-profile firmware`: dev with the DSP's hot path
 # optimised, the root `Cargo.toml`), as `xtask gate`'s firmware step does; without it the DSP-bound tests run into this
 # limit on a loaded host.

@@ -607,12 +607,49 @@ const WAYS: [&[&str]; 14] = [
     &["line", "stay", "random.5", "home.401"],
 ];
 
+/// [`WAYS`] by what they do to the second node, by their numbers. A program that takes long has a test for each group
+/// ([`in_every_group`]), so that they run side by side.
+const GROUPS: [&[usize]; 7] = [&[0, 1], &[2], &[3, 4, 5], &[6, 8, 9], &[7], &[10], &[11, 12, 13]];
+
+/// A module beside the function `$test`, with a test for each of [`GROUPS`] that gives it the group's numbers.
+macro_rules! in_every_group {
+    ($test:ident) => {
+        mod $test {
+            use super::{GROUPS, $test};
+
+            in_every_group! { $test: as_built 0, set_back_at_every_place 1, set_back_now_and_then 2,
+                home_again_and_again 3, hardly_ahead 4, far_ahead 5, on_a_line 6 }
+        }
+    };
+    ($test:ident: $($group:ident $k:literal),*) => {
+        const _: () = assert!(GROUPS.len() == [$($k),*].len());
+
+        $(#[test]
+        fn $group() {
+            $test(GROUPS[$k]);
+        })*
+    };
+}
+
+#[test]
+fn every_way_is_in_one_group() {
+    let mut all = GROUPS.concat();
+    all.sort_unstable();
+    assert!(all.into_iter().eq(0..WAYS.len()));
+}
+
 /// In a way of [`same_in`]'s: the A-DSP is home where it has nothing to do, as built.
 const HOME_IDLE: &str = "home where it idles";
 
 /// `w` by turns on one node, against the A-DSP on a core of its own in every way: what each did.
 fn same(w: &Work) -> Vec<TwoCoresStats> {
     same_in(w, &WAYS)
+}
+
+/// The same in the ways of these numbers alone, each with its own.
+fn same_of(w: &Work, ways: &[usize]) -> Vec<(usize, TwoCoresStats)> {
+    let names: Vec<_> = ways.iter().map(|&k| WAYS[k]).collect();
+    ways.iter().copied().zip(same_in(w, &names)).collect()
 }
 
 fn same_in(w: &Work, ways: &[&[&str]]) -> Vec<TwoCoresStats> {
@@ -738,8 +775,7 @@ fn a_standstill_ends_on_a_thread() {
 
 /// The C-DSP counts in the RAM both share, and the A-DSP keeps the count as it finds it, now and again: a count read
 /// ahead of time is an old one.
-#[test]
-fn words_that_move_under_the_a_dsp_set_it_back() {
+fn words_that_move_under_the_a_dsp_set_it_back(ways: &[usize]) {
     let mut c = Vec::new();
     work(&mut c, 3);
     count(&mut c, SHARED + 0x1000);
@@ -753,10 +789,13 @@ fn words_that_move_under_the_a_dsp_set_it_back() {
     read_port(&mut a, 0x401D, 0x3003); // CTSISCCLR: the sleep clock's count at its own step
     copy(&mut a, 0x3003, SHARED + 0x1003);
     a.extend_from_slice(&far(CODE));
-    let s = same(&Work::of(c, a));
-    assert!(s.iter().all(|s| s.backs[0] > 20), "values set it back: {s:?}");
-    assert!(s[2].backs[3] > 50, "and every place it could go back to: {:?}", s[2]);
+    for (k, s) in same_of(&Work::of(c, a), ways) {
+        assert!(s.backs[0] > 20, "{:?}: values set it back: {s:?}", WAYS[k]);
+        assert!(k != 2 || s.backs[3] > 50, "and every place it could go back to: {s:?}");
+    }
 }
+
+in_every_group!(words_that_move_under_the_a_dsp_set_it_back);
 
 /// Mail both ways between the DSPs, the A-DSP idle between: each line it is given wakes it in the step the other posts,
 /// and its own mail wakes the C-DSP for the next.
@@ -830,8 +869,7 @@ fn code_another_master_writes_is_run_at_home() {
 }
 
 /// The MCU holds the A-DSP and releases it in turns: a hold is the machine's, and brings it home.
-#[test]
-fn a_hold_brings_it_home() {
+fn a_hold_brings_it_home(ways: &[usize]) {
     let mut c = Vec::new();
     idle(&mut c);
     c.extend_from_slice(&far(CODE));
@@ -841,15 +879,17 @@ fn a_hold_brings_it_home() {
     a.extend_from_slice(&far(CODE));
     let mut w = Work::of(c, a);
     w.turns = [HELD, RELEASED];
-    let s = same(&w);
-    assert!(s.iter().all(|s| s.homes[6] > 0), "{s:?}");
+    for (k, s) in same_of(&w, ways) {
+        assert!(s.homes[6] > 0, "{:?}: {s:?}", WAYS[k]);
+    }
 }
 
+in_every_group!(a_hold_brings_it_home);
+
 /// The MCU meets the A-DSP's block at every turn of a short loop, while the A-DSP counts there and keeps what the MCU
-/// leaves: it adds the count up and stores the sum, polls the count, or has a DMA channel move it. The block is as it
-/// was when the A-DSP left, so each has it home first.
-#[test]
-fn an_access_to_its_block_brings_it_home() {
+/// leaves: `mcu` is its program, given where the count lies and where it leaves a word. The block is as it was when the
+/// A-DSP left, so each access has it home first.
+fn an_access_to_its_block(mcu: impl Fn(u32, u32) -> Vec<u32>) {
     let (counted, left, kept) = (in_block(0x1000), in_block(0x1001), in_block(0x1002));
     let mut c = Vec::new();
     idle(&mut c);
@@ -860,15 +900,32 @@ fn an_access_to_its_block_brings_it_home() {
     copy(&mut a, left.0, kept.0);
     copy(&mut a, left.0, SHARED + 0x1002);
     a.extend_from_slice(&far(CODE));
+    let mut w = Work::of(c, a);
+    w.mcu = Some(mcu(counted.1, left.1));
+    let s = same(&w);
+    assert!(s.iter().all(|s| s.homes[9] > 0), "{s:?}");
+    let mut n = w.build();
+    run(&mut n, 20_011, &mut Vec::new());
+    let f = n.fab_mut();
+    let word = &f.stores.bytes(f.ids.adsp)[0x2004..0x2006];
+    assert!(word != [0; 2], "the A-DSP kept nothing of the MCU's");
+}
 
-    let regs = [counted.1, left.1, 0];
-    // LDRH r7, [r4]; ADD r6, r6, r7; STRH r6, [r5]
-    let adds = turns_of(&[], &regs, &[0xE1D4_70B0, 0xE086_6007, 0xE1C5_60B0]);
-    // LDRH r7, [r4]; TST r7, #16; BEQ to the first; ADD r6, r6, r7; STRH r6, [r5], then until the bit is down
-    let polls = turns_of(
-        &[],
-        &regs,
-        &[
+/// The MCU adds the count up and stores the sum.
+#[test]
+fn an_access_to_its_block_brings_it_home() {
+    an_access_to_its_block(|counted, left| {
+        // LDRH r7, [r4]; ADD r6, r6, r7; STRH r6, [r5]
+        turns_of(&[], &[counted, left, 0], &[0xE1D4_70B0, 0xE086_6007, 0xE1C5_60B0])
+    });
+}
+
+/// The MCU polls the count.
+#[test]
+fn a_poll_of_its_block_brings_it_home() {
+    an_access_to_its_block(|counted, left| {
+        // LDRH r7, [r4]; TST r7, #16; BEQ to the first; ADD r6, r6, r7; STRH r6, [r5], then until the bit is down
+        let turn = [
             0xE1D4_70B0,
             0xE317_0010,
             0x0AFF_FFFC,
@@ -877,35 +934,31 @@ fn an_access_to_its_block_brings_it_home() {
             0xE1D4_70B0,
             0xE317_0010,
             0x1AFF_FFFC,
-        ],
-    );
-    // channel 1, one half-word a start, by the display port's request
-    let on = sdma::BASE + sdma::CHANNEL;
-    let moves = turns_of(
-        &[
-            (brain::BASE + Row::Drsr.offset(), 7 << 4),
-            (on + sdma::reg::SRCP, counted.1),
-            (on + sdma::reg::SRCI, 0),
-            (on + sdma::reg::SRCS, 16),
-            (on + sdma::reg::DSTP, left.1),
-            (on + sdma::reg::DSTI, 0),
-            (on + sdma::reg::DSTS, 16),
-            (on + sdma::reg::COUNT, 0),
-        ],
-        &[on + sdma::reg::COMMAND, sdma::START],
-        &[0xE584_5000], // STR r5, [r4]
-    );
-    for (what, program) in [("adds", adds), ("polls", polls), ("moves", moves)] {
-        let mut w = Work::of(c.clone(), a.clone());
-        w.mcu = Some(program);
-        let s = same(&w);
-        assert!(s.iter().all(|s| s.homes[9] > 0), "{what}: {s:?}");
-        let mut n = w.build();
-        run(&mut n, 20_011, &mut Vec::new());
-        let f = n.fab_mut();
-        let word = &f.stores.bytes(f.ids.adsp)[0x2004..0x2006];
-        assert!(word != [0; 2], "{what}: the A-DSP kept nothing of the MCU's");
-    }
+        ];
+        turns_of(&[], &[counted, left, 0], &turn)
+    });
+}
+
+/// A DMA channel moves the count: channel 1, one half-word a start, by the display port's request.
+#[test]
+fn a_dma_of_its_block_brings_it_home() {
+    an_access_to_its_block(|counted, left| {
+        let on = sdma::BASE + sdma::CHANNEL;
+        turns_of(
+            &[
+                (brain::BASE + Row::Drsr.offset(), 7 << 4),
+                (on + sdma::reg::SRCP, counted),
+                (on + sdma::reg::SRCI, 0),
+                (on + sdma::reg::SRCS, 16),
+                (on + sdma::reg::DSTP, left),
+                (on + sdma::reg::DSTI, 0),
+                (on + sdma::reg::DSTS, 16),
+                (on + sdma::reg::COUNT, 0),
+            ],
+            &[on + sdma::reg::COMMAND, sdma::START],
+            &[0xE584_5000], // STR r5, [r4]
+        )
+    });
 }
 
 /// The C-DSP refills MFI's transmit FIFO at each of its requests and sleeps until the next, while it now and again
@@ -1285,10 +1338,8 @@ fn under_the_audit_it_stays_home() {
     );
 }
 
-/// An A-DSP that works a while and then sleeps for good: it goes out for its work, and comes home ten milliseconds of the
-/// phone's time after it.
-#[test]
-fn an_a_dsp_with_nothing_more_to_do_comes_home() {
+/// An A-DSP that works a while and then sleeps for good, in `way`: what it did.
+fn nothing_more_to_do(way: &[&str]) -> TwoCoresStats {
     let mut c = Vec::new();
     work(&mut c, 40);
     count(&mut c, SHARED + 0x1000);
@@ -1302,24 +1353,44 @@ fn an_a_dsp_with_nothing_more_to_do_comes_home() {
     idle(&mut a);
     let mut w = Work::of(c, a);
     w.points = vec![60_011, 800_001];
-    for s in same_in(
-        &w,
-        &[
-            &["turns", HOME_IDLE],
-            &["stay", HOME_IDLE],
-            &["stay", "back.3", "every.1000", HOME_IDLE],
-            &["line", "stay", HOME_IDLE],
-        ],
-    ) {
+    same_in(&w, &[way])[0]
+}
+
+/// It goes out for its work, and comes home ten milliseconds of the phone's time after it.
+mod an_a_dsp_with_nothing_more_to_do_comes_home {
+    use super::{HOME_IDLE, nothing_more_to_do};
+
+    fn home(way: &[&str]) {
+        let s = nothing_more_to_do(way);
         assert_eq!(s.homes[11], 1, "{s:?}");
         assert!((20_000..600_000).contains(&s.steps_out), "{s:?}");
     }
-    let s = same_in(&w, &[&["turns"]]);
-    assert_eq!(
-        s[0].homes[11], 0,
-        "out all the same where a test asks for it: {:?}",
-        s[0]
-    );
+
+    #[test]
+    fn by_turns() {
+        home(&["turns", HOME_IDLE]);
+    }
+
+    #[test]
+    fn on_a_thread() {
+        home(&["stay", HOME_IDLE]);
+    }
+
+    #[test]
+    fn set_back_now_and_then() {
+        home(&["stay", "back.3", "every.1000", HOME_IDLE]);
+    }
+
+    #[test]
+    fn on_a_line() {
+        home(&["line", "stay", HOME_IDLE]);
+    }
+
+    #[test]
+    fn but_not_where_a_test_asks_for_it() {
+        let s = nothing_more_to_do(&["turns"]);
+        assert_eq!(s.homes[11], 0, "out all the same: {s:?}");
+    }
 }
 
 /// A state from an earlier step is loaded: whether the A-DSP works is looked at from there on.
