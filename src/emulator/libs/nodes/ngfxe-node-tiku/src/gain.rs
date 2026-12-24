@@ -14,11 +14,12 @@ const LOOK: u64 = 1_024;
 /// for some milliseconds at the least.
 const AT_MOST: u64 = 100_000;
 const A_STEP: u64 = 150;
-/// The time the split may lose before the A-DSP comes home, and the most it may have saved before, in nanoseconds: on a
-/// full host a start alone waits some tens of milliseconds for the other thread's turn.
+/// The split's account, in nanoseconds: what it saves goes in, what it loses out, and one part in [`PARTS`] of the
+/// phone's time goes in besides, for so much it may cost on a host that is full for good. The A-DSP comes home where the
+/// account is so far below nothing, and goes out again once the time has made it up. The most there may be on it: a
+/// call's first second, whose blocks are made anew, loses some hundred milliseconds before the split pays.
 const LOSS: i64 = 100_000_000;
-const SAVED: i64 = 100_000_000;
-/// The A-DSP stays home until the loss is one part in so many of the time.
+const SAVED: i64 = 400_000_000;
 const PARTS: u64 = 30;
 
 /// What a run of the second node is worth on the machine's thread, by looks at the clock on the way.
@@ -56,6 +57,8 @@ impl Meter {
 #[derive(Default)]
 pub(crate) struct Gain {
     now: i64,
+    /// The step the time is counted up to.
+    at: u64,
     saved: u64,
     lost: u64,
 }
@@ -78,10 +81,11 @@ impl Gain {
         (self.saved as f64 / 1e9, self.lost as f64 / 1e9)
     }
 
-    /// Where the split lost more than it may: the steps the A-DSP stays home.
-    pub(crate) fn lost(&mut self) -> Option<u64> {
-        (self.now < -LOSS)
-            .then(|| core::mem::take(&mut self.now).unsigned_abs() * PARTS / 1_000 * TIME_BASE.step_hz() / 1_000_000)
+    /// At step `step`: where the split lost more than it may, the steps the A-DSP stays home.
+    pub(crate) fn lost(&mut self, step: u64) -> Option<u64> {
+        let steps = step.saturating_sub(core::mem::replace(&mut self.at, step));
+        self.now = (self.now + (steps * 1_000 / (TIME_BASE.step_hz() / 1_000_000) / PARTS) as i64).min(SAVED);
+        (self.now < -LOSS).then(|| self.now.unsigned_abs() * PARTS / 1_000 * (TIME_BASE.step_hz() / 1_000_000))
     }
 }
 
@@ -100,6 +104,9 @@ mod tests {
         (worth, now)
     }
 
+    /// Steps in a millisecond.
+    const MS: u64 = 26_000;
+
     #[test]
     fn a_core_of_its_own_is_kept() {
         let mut g = Gain::default();
@@ -109,7 +116,7 @@ mod tests {
             assert_eq!(worth, took);
             g.worth(worth);
             g.waited(took * 4 / 5);
-            assert_eq!(g.lost(), None);
+            assert_eq!(g.lost(0), None);
         }
     }
 
@@ -117,19 +124,73 @@ mod tests {
     fn a_core_shared_with_others_sends_it_home() {
         let mut g = Gain::default();
         // work of 50 us a look, three quarters of the time another thread's turns of 15 ms, all waited for
-        let home = (0..1_000).find_map(|_| {
-            let (worth, took) = run(100, 50_000, 100, 15_000_000);
-            assert!(worth < took / 3, "{worth} of {took}");
-            g.worth(worth);
-            g.waited(took);
-            g.lost()
-        });
-        // 100 ms lost: three seconds at home
-        let steps = home.expect("it comes home");
-        assert!(
-            (3_000..3_600).contains(&(steps * 1_000 / crate::TIME_BASE.step_hz())),
-            "{steps}"
-        );
-        assert_eq!(g.lost(), None, "and starts anew");
+        let mut turn = |step| {
+            (0..1_000).find_map(|_| {
+                let (worth, took) = run(100, 50_000, 100, 15_000_000);
+                assert!(worth < took / 3, "{worth} of {took}");
+                g.worth(worth);
+                g.waited(took);
+                g.lost(step)
+            })
+        };
+        // 100 ms lost: three seconds at home, and as much again to lose after them
+        let mut step = 0;
+        for _ in 0..2 {
+            let home = turn(step).expect("it comes home");
+            assert!((3_000..3_600).contains(&(home / MS)), "{home}");
+            step += home;
+        }
+    }
+
+    /// Ten minutes on a host that is full for good: the split loses half of any time it is out.
+    #[test]
+    fn a_host_with_all_cores_busy_brings_it_home() {
+        let (mut g, mut step, mut lost, mut out) = (Gain::default(), 0, 0u64, 0u64);
+        while step < 600_000 * MS {
+            step += MS;
+            out += 1;
+            g.waited(500_000);
+            lost += 500_000;
+            if let Some(home) = g.lost(step) {
+                step += home;
+            }
+        }
+        let part = lost as f64 / (step / MS * 1_000_000) as f64;
+        assert!(part < 0.034 && out > 10_000, "{part} of the time lost, out {out} ms");
+    }
+
+    /// The seconds of the 6230's day as a page with cores to spare had them, from its ringing on to its call: what the
+    /// second node's work was worth and what was waited for it, in milliseconds. In the call's first two it makes its
+    /// blocks, and loses 300 ms more than it gains \[I: counted in the 6230's scenes\].
+    #[test]
+    fn a_pause_for_making_blocks_keeps_it_out() {
+        let (mut g, mut step) = (Gain::default(), 0);
+        let day = [
+            (162, 182),
+            (291, 29),
+            (281, 24),
+            (282, 15),
+            (268, 8),
+            (254, 16),
+            (276, 17),
+            (277, 23),
+        ];
+        let call = [
+            (424, 420),
+            (505, 730),
+            (409, 312),
+            (386, 231),
+            (354, 126),
+            (362, 153),
+            (360, 123),
+        ];
+        for (at, (worth, waited)) in day.into_iter().chain(call).enumerate() {
+            for ms in 0..1_000 {
+                step += MS;
+                g.worth(worth * 1_000);
+                g.waited(waited * 1_000);
+                assert_eq!(g.lost(step), None, "second {at}, {ms} ms");
+            }
+        }
     }
 }

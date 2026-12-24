@@ -361,9 +361,9 @@ impl Threaded {
     }
 
     /// The steps the A-DSP stays home where the split does not pay ([`Gain::lost`]).
-    pub(crate) fn lost(&mut self) -> Option<u64> {
+    pub(crate) fn lost(&mut self, step: u64) -> Option<u64> {
         self.gain.worth(self.line.worth.swap(0, Ordering::Relaxed));
-        self.gain.lost()
+        self.gain.lost(step)
     }
 
     /// What it saved and lost by its own count, in seconds.

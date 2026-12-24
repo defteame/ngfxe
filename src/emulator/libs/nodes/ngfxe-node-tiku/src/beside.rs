@@ -445,10 +445,10 @@ impl Beside {
             return None;
         }
         match self.peer.as_mut()? {
-            Peer::Line(p) => p.lost(),
+            Peer::Line(p) => p.lost(now),
             Peer::Turns(..) => None,
             #[cfg(not(target_arch = "wasm32"))]
-            Peer::Thread(p) => p.lost(),
+            Peer::Thread(p) => p.lost(now),
         }
     }
 

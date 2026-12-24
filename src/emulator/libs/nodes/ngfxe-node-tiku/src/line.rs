@@ -248,8 +248,8 @@ impl Lined {
     }
 
     /// The steps the A-DSP stays home where the split does not pay ([`Gain::lost`]).
-    pub(crate) fn lost(&mut self) -> Option<u64> {
-        self.gain.lost()
+    pub(crate) fn lost(&mut self, step: u64) -> Option<u64> {
+        self.gain.lost(step)
     }
 
     /// Takes what has come; with `wait`, something.
