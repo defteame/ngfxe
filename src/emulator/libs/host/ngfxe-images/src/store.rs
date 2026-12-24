@@ -10,6 +10,7 @@
 use std::fmt;
 use std::io::Read;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use ngfxe_host::files::{self, AtomicError, AtomicStep};
@@ -105,17 +106,63 @@ pub enum Fetched {
     },
 }
 
+/// What a host needs of a die before another takes its place in the cache ([`DieCache::guarded`]): the apps keep it for
+/// the phones whose snapshots were taken on it.
+pub trait GivesWay: Send + Sync {
+    /// Keeps what is needed of the die at `die` (none may be there), then runs `replace`, which puts the other there;
+    /// nothing reads the die between the two.
+    ///
+    /// # Errors
+    /// Why it could not be kept, in words: `replace` was not run then; else `replace`'s own.
+    fn give_way(&self, die: &Path, replace: &mut dyn FnMut() -> Result<(), String>) -> Result<(), String>;
+}
+
+/// A cache's [`GivesWay`], none in most.
+#[derive(Clone, Default)]
+struct Guard(Option<Arc<dyn GivesWay>>);
+
+impl fmt::Debug for Guard {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(if self.0.is_some() { "guarded" } else { "unguarded" })
+    }
+}
+
+impl PartialEq for Guard {
+    fn eq(&self, other: &Guard) -> bool {
+        match (&self.0, &other.0) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            (None, None) => true,
+            _ => false,
+        }
+    }
+}
+
+impl Eq for Guard {}
+
 /// The die cache (the `dies/` tree) on disk.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DieCache {
     root: PathBuf,
+    guard: Guard,
 }
 
 impl DieCache {
     /// The cache whose `dies/` tree is `root`.
     #[must_use]
     pub fn new(root: PathBuf) -> DieCache {
-        DieCache { root }
+        DieCache {
+            root,
+            guard: Guard::default(),
+        }
+    }
+
+    /// The cache with `guard` asked before a die in it gives way to another ([`DieCache::install`]).
+    #[must_use]
+    pub fn guarded(self, guard: Arc<dyn GivesWay>) -> DieCache {
+        DieCache {
+            guard: Guard(Some(guard)),
+            ..self
+        }
     }
 
     /// The `dies/` tree.
@@ -193,9 +240,11 @@ impl DieCache {
     /// Installs a checked die, its other media (`media`, in the image's order) and its stamp where the factory puts
     /// them: the old stamp removed first (it described another die), then the other media, the die and the new stamp,
     /// each written whole through a rename. A stamp is therefore never beside a die whose other media are not its own.
+    /// Another die there gives way first ([`DieCache::guarded`]).
     ///
     /// # Errors
-    /// The host's; a cache inside a git work tree is refused; not every medium given.
+    /// The host's; a cache inside a git work tree is refused; not every medium given; a die there that could not give
+    /// way, which stays as it is.
     pub fn install(&self, img: &Image, die: &[u8], media: &[Vec<u8>], stamp: Option<&[u8]>) -> Result<PathBuf, String> {
         if media.len() != img.media.len() {
             return Err(format!(
@@ -212,6 +261,19 @@ impl DieCache {
             ));
         }
         let path = self.die(img);
+        let mut put = || self.put(img, die, media, stamp);
+        match &self.guard.0 {
+            // the same die of one medium, come again: nothing gives way
+            Some(g) if !(media.is_empty() && std::fs::read(&path).is_ok_and(|b| b == die)) => {
+                g.give_way(&path, &mut put)?;
+            }
+            _ => put()?,
+        }
+        Ok(path)
+    }
+
+    /// [`DieCache::install`]'s files written in their order.
+    fn put(&self, img: &Image, die: &[u8], media: &[Vec<u8>], stamp: Option<&[u8]>) -> Result<(), String> {
         let stamp_path = self.path(&cache::image_stamp(img));
         match std::fs::remove_file(&stamp_path) {
             Ok(()) => {}
@@ -221,11 +283,11 @@ impl DieCache {
         for (m, bytes) in img.media.iter().zip(media) {
             write_atomic(&self.path(&cache::image_medium(img, m)), bytes)?;
         }
-        write_atomic(&path, die)?;
+        write_atomic(&self.die(img), die)?;
         if let Some(s) = stamp {
             write_atomic(&stamp_path, s)?;
         }
-        Ok(path)
+        Ok(())
     }
 }
 
@@ -564,6 +626,51 @@ mod tests {
         write_atomic(&dir.join(&img.file.url), &gz).unwrap();
         let source = Source::parse(&dir.join("manifest.json").display().to_string()).unwrap();
         (img, die, source)
+    }
+
+    /// What a die goes through before another takes its place: the dies it was asked for, and whether it lets them go.
+    struct Keeper(std::sync::Mutex<Vec<Vec<u8>>>, bool);
+
+    impl GivesWay for Keeper {
+        fn give_way(&self, die: &Path, replace: &mut dyn FnMut() -> Result<(), String>) -> Result<(), String> {
+            let there = std::fs::read(die).unwrap_or_default();
+            self.0.lock().unwrap().push(there);
+            if self.1 {
+                replace()
+            } else {
+                Err("a phone needs it".to_owned())
+            }
+        }
+    }
+
+    /// A guarded cache asks before another die takes the place of the one there, whole at that moment, and never for
+    /// the same die come again; one that does not give way stays, with its stamp, and why is said.
+    #[test]
+    fn a_die_gives_way_to_another_only_once_its_keeper_lets_it() {
+        let scratch = TempDir::new("images-guard").expect("a scratch directory");
+        let (img, die, source) = served(&scratch.path().join("served"));
+        let own = vec![0xA5u8; die.len()];
+        let (client, cancel) = (Client::new(), AtomicBool::new(false));
+        for lets in [false, true] {
+            let keeper = Arc::new(Keeper(std::sync::Mutex::default(), lets));
+            let cache = DieCache::new(scratch.path().join(format!("dies-{lets}"))).guarded(keeper.clone());
+            write_atomic(&cache.die(&img), &own).unwrap();
+            let stamp = cache.path(&cache::image_stamp(&img));
+            write_atomic(&stamp, b"its stamp").unwrap();
+            let r = fetch(&client, &source, &cache, &img, true, &mut |_| {}, &cancel);
+            assert_eq!(*keeper.0.lock().unwrap(), std::slice::from_ref(&own));
+            if lets {
+                assert!(matches!(r, Ok(Fetched::Installed { .. })), "{r:?}");
+                assert_eq!(std::fs::read(cache.die(&img)).unwrap(), die);
+                // the same die again: not asked
+                cache.install(&img, &die, &[], None).unwrap();
+                assert_eq!(keeper.0.lock().unwrap().len(), 1);
+            } else {
+                assert!(r.is_err_and(|e| e.to_string().contains("a phone needs it")));
+                assert_eq!(std::fs::read(cache.die(&img)).unwrap(), own);
+                assert_eq!(std::fs::read(&stamp).unwrap(), b"its stamp");
+            }
+        }
     }
 
     /// Another die of the build in the cache is kept unless the fetch is forced: refused before anything comes; forced,
