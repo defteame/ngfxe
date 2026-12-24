@@ -1679,7 +1679,7 @@ async function test_dsp(p) {
   for (const build of [buildA, buildB]) {
     const ph = await phoneOf(p, build);
     await configure(p, ph.name);
-    await clickSettled(p, `button[role="radio"][value="hle"]`, "");
+    await chooseDsp(p, "hle");
     await saveConfig(p);
   }
   return { ok: out.every((r) => r.ok), runs: out };
@@ -1695,20 +1695,38 @@ function shapeOf(png) {
   return lum.map((l) => (l > mid ? "1" : "0")).join("");
 }
 
+/** The Configure sheet's DSP set to `dsp` (`lle`, `hle`) or, where the phone does not offer that, to the one it does (LLE
+ *  alone for a program the stand-in does not admit, as the Nokia 1100's); returns the one chosen. */
+async function chooseDsp(p, dsp) {
+  const offered = await until(
+    () =>
+      p.eval(`(() => {
+        const all = [...document.querySelectorAll('[role="dialog"] [data-config-row="dsp"] [role="radio"]')];
+        return all.length > 0 ? all.map((e) => e.value) : null;
+      })()`),
+    10000,
+    "the DSPs the phone offers",
+  );
+  const runs = offered.includes(dsp) ? dsp : offered[0];
+  await clickSettled(p, `[data-config-row="dsp"] [role="radio"][value="${runs}"]`, "");
+  return runs;
+}
+
 /** A captured sound saved where the host's save dialog says: A in LLE mode keeping its sounds, a call rung and ended,
  *  the sound listed in Status; Save… asks the save dialog (its own name proposed, the Downloads folder first), the copy
  *  written where the dialog was answered (the same bytes as the phone's folder's) and the line saying the folder and
- *  the name. A in the stand-in again, keeping none, after. */
+ *  the name. A in the stand-in again (where it offers that), keeping none, after. */
 async function test_sounds(p) {
   if ((await state(p)).phone.open) await closePhone(p);
   const r = {};
   const a = await phoneOf(p, buildA);
   const setUp = async (lle) => {
     await configure(p, a.name);
-    await clickSettled(p, `button[role="radio"][value="${lle ? "lle" : "hle"}"]`, "");
+    const runs = await chooseDsp(p, lle ? "lle" : "hle");
     await setOption(p, "keep_sounds", lle);
     await saveConfig(p);
-    await stateWhen(p, (x) => x.phones.some((y) => y.key === a.key && y.lle === lle), 60000, "the phone's DSP");
+    const kept = (y) => y.key === a.key && y.lle === (runs === "lle");
+    await stateWhen(p, (x) => x.phones.some(kept), 60000, "the phone's DSP");
   };
   try {
     step("sounds: A in LLE mode, keeping its sounds");
@@ -1765,8 +1783,11 @@ async function test_sounds(p) {
     r.error = e instanceof Error ? e.message : String(e);
     if ((await state(p).catch(() => null))?.phone.open) await closePhone(p).catch(() => null);
   }
-  // the stand-in again, keeping none, for what follows
-  await setUp(false).catch(() => null);
+  // the stand-in again, keeping none, for what follows; not put back, the Configure sheet may still cover Home
+  await setUp(false).catch((e) => {
+    r.ok = false;
+    r.put_back = e instanceof Error ? e.message : String(e);
+  });
   return r;
 }
 

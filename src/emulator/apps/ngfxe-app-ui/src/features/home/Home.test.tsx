@@ -4,7 +4,7 @@
 // phone.
 
 import type { EnvFile } from "@ngfxe/core";
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { RUNS_IN_BROWSER } from "../../model/privacy/notice";
 import { describe, expect, it, vi } from "vitest";
@@ -560,6 +560,36 @@ describe("Home", () => {
     await running(h);
     expect(h.store.getState().dsp).toBe("hle");
     expect(h.deps.stored.get("ngfxe.dsp")).toBe("hle");
+  });
+
+  it("runs a phone kept with a DSP its program does not offer with the one it offers, and Configure shows that one", async () => {
+    const h = await home();
+    const user = userEvent.setup();
+    const key = "phone:everyday";
+    // kept with the stand-in, and its program runs its own DSP code alone (as the 1100's does)
+    act(() => {
+      const library = h.store.getState().library;
+      if (!library) throw new Error("no library");
+      const image = library.phones.find((p) => p.key === key)?.image;
+      h.store.setState({
+        library: {
+          ...library,
+          phones: library.phones.map((p) => (p.key === key ? { ...p, lle: false, dsp: ["lle"] } : p)),
+          images: library.images.map((i) => (i.key === image ? { ...i, dsp: ["lle"] } : i)),
+        },
+      });
+    });
+    const sheet = await configure(user, "Everyday phone");
+    const choices = within(within(sheet).getByRole("radiogroup", { name: "DSP" })).getAllByRole("radio");
+    expect(choices).toHaveLength(1);
+    expect(choices[0]).toHaveTextContent(/^LLE /);
+    await waitFor(() => expect(choices[0]).toBeChecked());
+    expect(within(sheet).getByRole("button", { name: "Save" })).toBeEnabled();
+    await user.click(within(sheet).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(sheet).not.toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Start Everyday phone" }));
+    await running(h);
+    expect(h.store.getState().dsp).toBe("lle");
   });
 
   it("has the operator's own services follow the network, and Enable internet only with it", async () => {
