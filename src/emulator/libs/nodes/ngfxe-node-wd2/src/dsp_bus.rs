@@ -17,7 +17,7 @@
 use ngfxe_cpu_c55x::regs::PROG_MASK;
 use ngfxe_cpu_c55x::{BusFault, C55xBus, CoreFacts, Quiet};
 use ngfxe_emu_bus::{Bus, NoObserver, Stores, words};
-use ngfxe_emu_core::{AccessAttrs, AccessCtx, Origin, StepCrossing, Stream, Time};
+use ngfxe_emu_core::{AccessAttrs, AccessCtx, Origin, StepCrossing, StoreId, Stream, Time};
 use ngfxe_subsys_lead3::bus::{self as lead3, Lead3Host, Lead3Side, Parts, PartsRef};
 use ngfxe_subsys_lead3::instance::{IO, MEM, Role};
 
@@ -38,6 +38,14 @@ impl Fab {
     #[inline(always)]
     fn in_mcu_order(&self, b: u32) -> bool {
         in_sdram(b) || self.in_flash(b)
+    }
+
+    /// Where the DSP's program byte `b` lies: its store and the offset there.
+    pub(crate) fn dsp_place(&self, b: u32) -> Option<(StoreId, u32)> {
+        let d = self.dsp.as_deref()?;
+        let r = d.views[MEM].region(d.mem_region_peek(b)?)?;
+        let k = r.backing?;
+        Some((k.store, k.offset.wrapping_add(b - r.base)))
     }
 
     /// Whether the DSP's read of data word `word` would be refused, stall, or be counted and printed about: such a read
@@ -294,8 +302,14 @@ impl C55xBus for Fab {
         if self.lead.live {
             self.lead_dsp_write(word)?;
         }
-        if self.in_mcu_order(words::byte_of(word)) {
-            return lead3::write_le(self, word, value, at);
+        let b = words::byte_of(word);
+        if self.in_mcu_order(b) {
+            lead3::write_le(self, word, value, at)?;
+            // the SDRAM holds the tables that map the MCU's code: the write is noted as the MCU's own is ([`crate::code`])
+            if let Some((store, off)) = self.dsp_place(b) {
+                self.mem.stores.mark_dirty(store, off, 2);
+            }
+            return Ok(());
         }
         lead3::write(self, word, value, at)
     }

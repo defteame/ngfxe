@@ -9,6 +9,7 @@ mod support;
 
 use support::asm::Asm;
 use support::mcu::*;
+use support::two;
 
 use ngfxe_emu_core::{AgentId, Node, RunExit, StepNode, Time};
 use ngfxe_ip_wd2::sysctl;
@@ -334,6 +335,50 @@ fn a_page_of_code_mapped_elsewhere_is_run_there() {
     let n = same_translated(&p, &POINTS, 10_000);
     let (a, b) = (word(&n, COUNTS + 8), word(&n, COUNTS + 0x20));
     assert!(a > 200 && b > 200 && a % 50 == 0 && b % 50 == 0, "{a} {b}");
+}
+
+/// A page of code whose entry the DSP writes at each frame of the codec interface, idle between them: it copies there
+/// what the MCU last said, one of two pages in turn. Beside the idle DSP the MCU's blocks run, and once the TLB is
+/// emptied the next call runs the page the entry names.
+#[test]
+fn a_page_of_code_the_dsp_maps_elsewhere_is_run_there() {
+    // what the MCU says: no word of the DSP's registers, the first ones of each of its pages
+    let (va, said) = (0x2020_0000, SPARE + 0x200);
+    let entries = [page(DIE1 + 0x1000, ALL), page(DIE1 + 0x2000, ALL)];
+    let mut p = Program::new(Vec::new());
+    let table = p.pages(va, 1, &entries[..1]);
+    let mut m = head(CLIENTS);
+    two::release(&mut m);
+    m.lit(5, va)
+        .lit(9, said)
+        .lit(10, entries[0])
+        .lit(11, entries[0] ^ entries[1])
+        .label("turn");
+    calls(&mut m, 30, "round");
+    m.op(0xE02A_A00B) // EOR r10, r10, r11
+        .op(0xE1C9_A0B0) // STRH r10, [r9]
+        .op(EMPTY)
+        .op(0xE582_8008)
+        .op(0xE582_7020)
+        .b(0xEA, "turn");
+    p.code = m.done();
+    // ADD r8, r8, #1; ADD r7, r7, #1
+    p.nor = vec![
+        (DIE1 + 0x1000, 0xE288_8001),
+        (DIE1 + 0x1004, MOV_PC_LR),
+        (DIE1 + 0x2000, 0xE287_7001),
+        (DIE1 + 0x2004, MOV_PC_LR),
+    ];
+    p.sdram.push((said, entries[0]));
+    p.dsp = two::at_the_codec_with(DSP_CODE, 40, &|a| {
+        two::copy(a, two::dsp_word(said), two::dsp_word(table));
+    });
+    let points = [1, 7, 40].map(|n| n * two::FRAME_STEPS + 1_007);
+    let [n] = two::same(&|| two::powered(p.build()), [ON], &points);
+    let (frames, ran) = (two::own(&n, two::FRAMES), n.mcu_xlat_ran().unwrap());
+    assert!(frames > 35 && ran > 50_000, "{ran} in blocks in {frames} frames");
+    let (a, b) = (word(&n, COUNTS + 8), word(&n, COUNTS + 0x20));
+    assert!(a > 5_000 && b > 5_000, "{a} {b}");
 }
 
 /// Domains closed and opened with the TLB as it is: a loop over a closed one's page faults at every access, a call into

@@ -5,8 +5,9 @@
 //!
 //! The NOR dies, the SDRAM and the on-chip RAM lie in one arena ([`ngfxe_emu_bus::Stores::make_arena`], the first die
 //! its owner), so a place in any of them is one offset. A block's code marks its 4 KiB pages, and the stores watch the
-//! marked pages ([`ngfxe_emu_bus::Stores::set_watches`]): every write there is noted, the MCU's, the SDMA's and a die's
-//! own. A write counts only where it meets a block's code itself, to the halfword, since code and data share pages.
+//! marked pages ([`ngfxe_emu_bus::Stores::set_watches`]): every write there is noted, the MCU's, the SDMA's, the
+//! DSP's and a die's own. A write counts only where it meets a block's code itself, to the halfword, since code and data
+//! share pages.
 //!
 //! Off, nothing is marked or watched and a write costs what it did. Not state.
 

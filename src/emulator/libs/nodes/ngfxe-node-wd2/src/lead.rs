@@ -464,14 +464,8 @@ impl Fab {
         self.lead.past(self.cx.now)
             && (write
                 || self
-                    .dsp
-                    .as_deref()
-                    .and_then(|d| {
-                        let r = d.views[MEM].region(d.mem_region_peek(b)?)?;
-                        let k = r.backing?;
-                        let (_, at) = self.mem.stores.locate(k.store)?;
-                        Some((at as u32).wrapping_add(k.offset).wrapping_add(b - r.base))
-                    })
+                    .dsp_place(b)
+                    .and_then(|(store, off)| Some((self.mem.stores.locate(store)?.1 as u32).wrapping_add(off)))
                     .is_none_or(|at| self.lead.journal.met(at, 2)))
     }
 
@@ -498,12 +492,7 @@ impl Fab {
         if self.lead_forced_here() {
             return Err(self.lead_meet(Why::Test));
         }
-        let place = self.dsp.as_deref().and_then(|d| {
-            let r = d.views[MEM].region(d.mem_region_peek(b)?)?;
-            let k = r.backing?;
-            Some((k.store, k.offset.wrapping_add(b - r.base)))
-        });
-        if let Some((store, off)) = place
+        if let Some((store, off)) = self.dsp_place(b)
             && let Some(&[hi, lo]) = self.mem.stores.bytes(store).get(off as usize..off as usize + 2)
         {
             self.lead.bundle.writes.push((store, off, [hi, lo]));

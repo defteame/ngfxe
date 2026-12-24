@@ -11,7 +11,7 @@ use ngfxe_emu_state::{Visitor, save};
 use ngfxe_ip_wd2::sysicv::{IRQ_BASE, reg};
 use ngfxe_ip_wd2::systimer::{self, COUNT, MODE, PERIOD, RELOAD, STATE, STRIDE};
 use ngfxe_isa_c55x::encode::encode_bits;
-use ngfxe_node_wd2::dsp_views::{FLASH_WINDOW, LARGE_RAM, MCU_WINDOW_AT, RESET_IN_RAM};
+use ngfxe_node_wd2::dsp_views::{FLASH_WINDOW, LARGE_RAM, MCU_WINDOW_AT, RESET_IN_RAM, SDRAM_WINDOW, SDRAM_WINDOW_AT};
 use ngfxe_node_wd2::levers;
 use ngfxe_node_wd2::{ENTRY, MMC_SLOT, NOR_SLOT, TIME_BASE, Wd2Builder, Wd2Node, Wd2Options, board_facts};
 use ngfxe_pmic_uem::uemek;
@@ -35,6 +35,11 @@ pub(crate) const CTSI: u32 = 0x0C15_0000;
 /// The CTSI's fifth group's requests and their mask-clear, as the DSP's ports.
 pub(crate) const CTSI_IIDR5: u32 = 0x8082;
 pub(crate) const CTSI_DSPIMCR5: u32 = 0x8032;
+/// The DSP's data word at the SDRAM's address `pa`, which both reach: the MCU's halfword there.
+pub(crate) const fn dsp_word(pa: u32) -> u32 {
+    (SDRAM_WINDOW + (pa - 0x0A00_0000 - SDRAM_WINDOW_AT)) / 2
+}
+
 /// The codec interface's start (`UIFCRCR`) as the DSP's port, and the steps of its frames.
 pub(crate) const UIFCRCR: u32 = 0x821D;
 pub(crate) const FRAME_STEPS: u64 = 3_250;
@@ -657,6 +662,11 @@ pub(crate) fn at_the_codec(delay: u32) -> Vec<u8> {
 
 /// ... laid at program byte `at`.
 pub(crate) fn at_the_codec_from(at: u32, delay: u32) -> Vec<u8> {
+    at_the_codec_with(at, delay, &|_| {})
+}
+
+/// ... with `more` to do at each frame.
+pub(crate) fn at_the_codec_with(at: u32, delay: u32, more: &dyn Fn(&mut Vec<u8>)) -> Vec<u8> {
     let mut a = Vec::new();
     put(&mut a, 0x18, 0x1000); // SP
     put(&mut a, 0x4C, 0x1100); // SSP
@@ -668,6 +678,7 @@ pub(crate) fn at_the_codec_from(at: u32, delay: u32) -> Vec<u8> {
     let top = at + a.len() as u32;
     put(&mut a, 0x01, 1 << 4); // IFR0
     add_one(&mut a, FRAMES);
+    more(&mut a);
     ins(&mut a, "0100100E xxxxx000", &[], None); // RPT CSR
     ins(&mut a, "0010000E", &[], None);
     add_one(&mut a, 0x3B);
@@ -680,7 +691,11 @@ pub(crate) fn at_the_codec_from(at: u32, delay: u32) -> Vec<u8> {
 /// The node with the MCU's `code` and the DSP's `program` at the codec interface, the sound's converter powered: the
 /// interface runs with it alone.
 pub(crate) fn sounding(code: &[u32], program: &[u8]) -> Wd2Node {
-    let mut n = build(code, program);
+    powered(build(code, program))
+}
+
+/// The node with the sound's converter powered.
+pub(crate) fn powered(mut n: Wd2Node) -> Wd2Node {
     n.fab_mut().d.uem.uemek_mut().unwrap().reg[uemek::CODEC_REG] |= uemek::CODEC_SOUND;
     n
 }
