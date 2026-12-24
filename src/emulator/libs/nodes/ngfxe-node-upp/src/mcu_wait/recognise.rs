@@ -2,7 +2,7 @@
 
 //! Recognising a waiting loop (the rule in `crate::mcu_wait`), and setting the MCU again after its virtual steps.
 
-use super::pass::{replay, transients};
+use super::pass::{replay, stretches, transients};
 use super::*;
 
 impl McuWait {
@@ -417,10 +417,7 @@ impl McuWait {
                 &mut self.trans,
                 &mut self.rows,
             );
-            self.trans_span = self.log.iter().filter(|e| e.write).fold((u64::MAX, 0), |(lo, hi), e| {
-                let a = u64::from(e.a);
-                (lo.min(a), hi.max(a + u64::from(e.n)))
-            });
+            stretches(&self.log, &mut self.trans_at);
         }
         ok
     }
@@ -532,7 +529,9 @@ impl McuWait {
         let m = self.trans.len();
         // these writes bypass the core's stores: tell the MCU's code pages
         if m != 0 {
-            f.code_wrote(self.trans_span.0, self.trans_span.1);
+            for &(lo, hi) in &self.trans_at {
+                f.code_wrote(lo, hi);
+            }
         }
         for (&(s, off), &b) in self.trans.iter().zip(self.rows.get(r * m..(r + 1) * m).unwrap_or(&[])) {
             if let Some(x) = f.stores.bytes_mut(s).get_mut(off as usize) {

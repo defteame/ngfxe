@@ -555,3 +555,112 @@ fn a_parked_loop_then_the_mcu_translator_holds_the_machine_s_steps() {
         }
     }
 }
+
+/// A waiting loop that writes two places with other code between them leaves that code's translated blocks alone: 40
+/// times over, the loop waits (it changes a word below the code and one above it and puts both back), then the code
+/// between runs, from the blocks made in the first rounds. An instruction of the code rewritten between two rounds
+/// drops its block each time, and the new one runs. Every section matches the interpreter's with the waiting loop off.
+/// Fails if the loop's writes are told as one range, from the first place to the last.
+#[cfg(all(feature = "xlat-native", not(target_arch = "wasm32")))]
+#[test]
+fn a_waiting_loop_s_writes_leave_the_code_between_them_translated() {
+    use ngfxe_emu_core::DebugPort as _;
+    use ngfxe_node_upp::mcu_xlat::{McuXlatMode, McuXlatSetup};
+    const ROUNDS: u32 = 40;
+    // the first instruction of `work`: add r6, r6, r5; add r6, r6, #1
+    const WORK: [u32; 2] = [0xE086_6005, 0xE286_6001];
+    let bf = facts(BOARD);
+    for rewritten in [false, true] {
+        let what = if rewritten {
+            "the code rewritten"
+        } else {
+            "the code left alone"
+        };
+        let make = |fast: bool| {
+            let mut n = running_mcu(&bf, None);
+            let b = n.fab().pdram_base() + 0x3000;
+            let (below, above, flag) = (b - 0x1000, b + 0x2000, b + 0x3000);
+            let prog = [
+                // ldr r0, =below; ldr r1, =above; ldr r2, =flag
+                0xE59F_0040,
+                0xE59F_1040,
+                0xE59F_2040,
+                // wait: str r0, [r0]; str r0, [r1]; mov r3, #0; str r3, [r0]; str r3, [r1]
+                0xE580_0000,
+                0xE581_0000,
+                0xE3A0_3000,
+                0xE580_3000,
+                0xE581_3000,
+                // ldr r4, [r2]; cmp r4, #0; beq wait; str r3, [r2]; mov r5, #64
+                0xE592_4000,
+                0xE354_0000,
+                0x0AFF_FFF7,
+                0xE582_3000,
+                0xE3A0_5040,
+                // work: add r6, r6, r5; mov r6, r6, ror #1; subs r5, r5, #1; bne work; b wait
+                WORK[0],
+                0xE1A0_60E6,
+                0xE255_5001,
+                0x1AFF_FFFB,
+                0xEAFF_FFF0,
+                below,
+                above,
+                flag,
+            ];
+            lay(&mut n, b, &words(&prog));
+            for at in [below, above, flag] {
+                lay(&mut n, at, &[0; 4]);
+            }
+            reset_cpu(&mut n, b);
+            n.set_mcu_wait(fast);
+            if fast {
+                let setup = McuXlatSetup {
+                    hot: 2,
+                    here: true,
+                    ..McuXlatSetup::default()
+                };
+                n.set_mcu_xlat_with(McuXlatMode::On, setup).unwrap();
+            } else {
+                n.set_mcu_xlat(McuXlatMode::Off).unwrap();
+            }
+            (n, b)
+        };
+        let dropped = |n: &UppNode| -> u64 {
+            let r = n.mcu_xlat_report().unwrap();
+            let i = r.find(" dropped (").unwrap();
+            r[..i].rsplit(' ').next().unwrap().parse().unwrap()
+        };
+        let ((mut a, base), (mut b, _)) = (make(true), make(false));
+        let mut before = (0, 0, 0);
+        for i in 0..ROUNDS {
+            for n in [&mut a, &mut b] {
+                if rewritten {
+                    let v = WORK[(i % 2) as usize];
+                    n.fab_mut().write(By::Runner(0), 4, base + 0x34, v);
+                }
+                n.fab_mut().write(By::Runner(0), 4, base + 0x3000, 1);
+                interleaved_steps(n, 1_500);
+            }
+            if i == 9 {
+                let w = a.mcu_wait_stats();
+                before = (dropped(&a), w.changed, w.steps);
+            }
+        }
+        assert_eq!(a.clock(), b.clock(), "{what}");
+        assert!(
+            sections_of(&mut a) == sections_of(&mut b),
+            "{what}: every section the interpreter's"
+        );
+        assert!(a.cpu().reg(6).is_some_and(|r| r != 0), "{what}: the code between ran");
+        let (d, w) = (dropped(&a) - before.0, a.mcu_wait_stats());
+        assert!(
+            w.changed >= before.1 + 30 && w.steps > before.2 + 30 * 500,
+            "{what}: the loop passed over in every round ({w:?})"
+        );
+        if rewritten {
+            assert!(d >= 30, "{what}: {d} block(s) dropped in 30 rounds");
+        } else {
+            assert_eq!(d, 0, "{what}: block(s) dropped: {}", a.mcu_xlat_report().unwrap());
+        }
+    }
+}

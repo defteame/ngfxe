@@ -227,6 +227,9 @@ impl FetchCache {
     };
 }
 
+/// The most ranges [`CodeReach::written`] keeps apart.
+const MAX_WRITTEN: usize = 16;
+
 /// The code pages' reach (`ngfxe_cpu_arm::mgba::code`) and the writes gathered for them ([`Fab::code_wrote`],
 /// [`Fab::hand_code_writes`]). Not state.
 #[derive(Clone, Debug, Default)]
@@ -236,8 +239,8 @@ pub(crate) struct CodeReach {
     /// ([`MgbaBus::code_writes_reported`]). Empty on `MemoryMap::Hle` (HLE mode).
     pub(crate) ok: alloc::vec::Vec<bool>,
     /// MCU addresses written by BRAIN's DMA, the runner ([`Fab::write`]) and the waiting loop since the core was last
-    /// told (`[lo, hi)`; `lo >= hi`: none).
-    pub(crate) written: (u64, u64),
+    /// told, as ranges `[lo, hi)`: one a stretch, since code between two of them is not written.
+    pub(crate) written: alloc::vec::Vec<(u64, u64)>,
     /// A write the fabric could not place (an instrument's bus, [`Fab::space`]): the code pages drop whole.
     pub(crate) flush: bool,
 }
@@ -684,14 +687,19 @@ impl Fab {
     }
 
     /// Gathers MCU addresses `[lo, hi)` written outside the core's own stores and the watch route, for
-    /// [`Fab::hand_code_writes`].
-    #[inline(always)]
+    /// [`Fab::hand_code_writes`]: joined to a range it meets, or to the last one when there are [`MAX_WRITTEN`].
+    #[inline]
     pub(crate) fn code_wrote(&mut self, lo: u64, hi: u64) {
         if self.code.ok.is_empty() || hi <= lo {
             return;
         }
-        let (a, b) = self.code.written;
-        self.code.written = if a >= b { (lo, hi) } else { (a.min(lo), b.max(hi)) };
+        let written = &mut self.code.written;
+        let full = written.len() >= MAX_WRITTEN;
+        let i = written.iter().position(|w| lo <= w.1 && w.0 <= hi);
+        match i.or(full.then_some(MAX_WRITTEN - 1)).and_then(|i| written.get_mut(i)) {
+            Some(w) => *w = (w.0.min(lo), w.1.max(hi)),
+            None => written.push((lo, hi)),
+        }
     }
 
     /// Tells the core's code pages what [`Fab::code_wrote`] and the flush flag gathered and what the DSP wrote into ARM
@@ -710,7 +718,6 @@ impl Fab {
     #[inline(never)]
     fn hand_code_writes_on(&mut self, cpu: &mut ngfxe_cpu_arm::mgba::Arm7tdmi<ngfxe_cpu_arm::Arm7tdmiBe32, Fab>) {
         let flush = core::mem::take(&mut self.code.flush);
-        let (start, end) = core::mem::take(&mut self.code.written);
         // the block cache follows the view; the code pages see only writes
         cpu.follow_code_gen(self.view.generation());
         if flush {
@@ -718,7 +725,7 @@ impl Fab {
         }
         // what the DSP wrote where the ARM executes since agent 1's last run
         self.hand_owed_arm_code(cpu);
-        if start < end {
+        for (start, end) in self.code.written.drain(..) {
             ngfxe_emu_core::Processor::invalidate_code(cpu, ngfxe_emu_core::AddrRange { start, end });
         }
     }

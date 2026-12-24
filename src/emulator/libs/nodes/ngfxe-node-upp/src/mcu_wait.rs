@@ -532,9 +532,10 @@ pub(crate) struct McuWait {
     trans: Vec<Key>,
     /// ... their values at each step's top of the iteration, a row of `trans.len()` bytes a step (row 0 the head's).
     rows: Vec<u8>,
-    /// ... the MCU addresses the iteration's writes reach, `[lo, hi)`: what laying them tells the code pages
-    /// (`Fab::code_wrote`).
-    trans_span: (u64, u64),
+    /// ... the MCU addresses the iteration's writes reach, a range `[lo, hi)` a stretch: what laying them tells the code
+    /// pages (`Fab::code_wrote`). One range over all would take in the code between them: the 1600's loop writes a byte
+    /// and, 40 KiB on, 32 more, its drawing code between \[C:run\].
+    trans_at: Vec<(u64, u64)>,
     /// ... and a device phase changed one while the MCU was virtual: they hold the row of the step it stands at, not
     /// the head's (the wake leaves memory as that phase left it).
     shown: bool,

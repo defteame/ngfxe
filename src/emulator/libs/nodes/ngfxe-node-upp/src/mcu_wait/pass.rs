@@ -114,6 +114,24 @@ pub(super) fn transients(
     trans.extend((0..m).filter(|&j| moves[j].is_some()).map(|j| keys[j]));
 }
 
+/// The memory the pass writes: fills `at` with the ranges `[lo, hi)` of MCU addresses the writes in `log` reach, in
+/// order, those that meet joined.
+pub(super) fn stretches(log: &[Access], at: &mut Vec<(u64, u64)>) {
+    at.clear();
+    at.extend(log.iter().filter(|e| e.write).map(|e| {
+        let a = u64::from(e.a);
+        (a, a + u64::from(e.n))
+    }));
+    at.sort_unstable();
+    at.dedup_by(|next, last| {
+        let meet = next.0 <= last.1;
+        if meet {
+            last.1 = last.1.max(next.1);
+        }
+        meet
+    });
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -213,6 +231,26 @@ mod tests {
         let (mut trans, mut rows) = (vec![(StoreId(9), 9)], vec![9]);
         transients(&log, [0, 1].into_iter(), &ram, &keys, &mut vals, &mut trans, &mut rows);
         assert!(trans.is_empty() && rows.is_empty());
+    }
+
+    #[test]
+    fn the_writes_make_a_range_a_stretch_and_none_over_what_lies_between() {
+        let word = |a: u32| Access::new(true, a, Width::W32, 0);
+        // a frame of three words pushed downwards, one of them again as a byte, a byte far off, and reads
+        let log = [
+            word(0x48),
+            word(0x44),
+            word(0x40),
+            wr(0x41, 0),
+            wr(0x9000, 0),
+            rd(0x4C, 0),
+            rd(0x500, 0),
+        ];
+        let mut at = vec![(7, 9)];
+        stretches(&log, &mut at);
+        assert_eq!(at, [(0x40, 0x4C), (0x9000, 0x9001)]);
+        stretches(&[rd(0x40, 0)], &mut at);
+        assert!(at.is_empty());
     }
 
     #[test]
