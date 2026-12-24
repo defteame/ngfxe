@@ -45,7 +45,7 @@ pub const MCU_LEAD_BACK: &str = "mcu-lead.always-back";
 
 /// The app enables these switches unless explicitly overridden. The node starts with them off.
 #[cfg(mcu_xlat)]
-pub const ALL: [&str; 9] = [
+pub const ALL: [&str; 10] = [
     QUIET_SOURCE,
     MCU_BATCH,
     DSP_SAMPLE,
@@ -55,10 +55,11 @@ pub const ALL: [&str; 9] = [
     DSP_BATCH,
     DSP_XLAT,
     QUIET_PORTS,
+    MCU_LEAD,
 ];
 /// The same in a build without the translators.
 #[cfg(not(mcu_xlat))]
-pub const ALL: [&str; 7] = [
+pub const ALL: [&str; 8] = [
     QUIET_SOURCE,
     MCU_BATCH,
     DSP_SAMPLE,
@@ -66,6 +67,7 @@ pub const ALL: [&str; 7] = [
     MCU_STRETCH,
     DSP_BATCH,
     QUIET_PORTS,
+    MCU_LEAD,
 ];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -125,7 +127,7 @@ mod tests {
         for (i, key) in ALL
             .into_iter()
             .filter(|k| ![MCU_XLAT, DSP_XLAT, QUIET_PORTS].contains(k))
-            .chain([MCU_LEAD, MCU_LEAD_BACK])
+            .chain([MCU_LEAD_BACK])
             .enumerate()
         {
             assert_eq!(v, Levers::default());
