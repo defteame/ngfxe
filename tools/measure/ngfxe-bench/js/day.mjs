@@ -40,8 +40,10 @@ const FLOOR = 0.95;
 const QUIET = 256;
 /** How far from a gap a sounding row counts, microseconds of wall. */
 const NEAR = 250_000;
-/** The gaps' kinds that are runs dry: the output's own, its stalls, the driver's model's. */
-const DRY = new Set([1, 3, 11]);
+/** The gaps' kinds that are runs dry, in a page: the sound output's own, and its stalls. */
+const OUTPUT_DRY = new Set([1, 3]);
+/** And in the native tool, whose host plays nothing: the driver's model's. A page has both, of the same sound. */
+const MODEL_DRY = new Set([11]);
 
 /** A step count as the scripts spell it (`430M`, `1.5G`, digits), as guest microseconds. */
 function us(x) {
@@ -64,8 +66,8 @@ function at(points, x) {
   return x1 === x0 ? y0 : y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
 }
 
-/** One scene of one trace. */
-function judge(scene, trace) {
+/** One scene of one trace, whose runs dry are the gaps of the kinds `dryKinds`. */
+function judge(scene, trace, dryKinds) {
   const [from, to] = [us(scene.from), us(scene.to)];
   const rows = trace.rows;
   // the wall's time by the guest's: the rows' ends, a row in which the guest stood still kept at its last end
@@ -87,7 +89,7 @@ function judge(scene, trace) {
   const inside = rows.filter((r) => r.t > t0 && r.t <= t1);
   const before = rows.filter((r) => r.t <= t0).at(-1);
   const sounding = rows.filter((r) => r.level >= QUIET);
-  const dry = trace.gaps.filter((g) => DRY.has(g.kind) && g.t >= t0 && g.t < t1);
+  const dry = trace.gaps.filter((g) => dryKinds.has(g.kind) && g.t >= t0 && g.t < t1);
   const heard = dry.filter((g) => sounding.some((r) => r.t >= g.t - NEAR && r.t <= g.t + g.len + NEAR));
   const sum = (v, f) => v.reduce((s, x) => s + f(x), 0);
   return {
@@ -110,10 +112,12 @@ for (const file of traces) {
   const v = JSON.parse(await readFile(file, "utf8"));
   // `paced.mjs --sessions`'s file holds a day a session
   const days = Array.isArray(v) ? v.filter((r, i) => i === 0 || r.session !== undefined) : [{ trace: v }];
-  for (const { trace, session, error } of days) {
+  for (const { trace, session, error, underruns } of days) {
     const named = session === undefined ? file : `${file}, session ${session}`;
     if (trace === undefined) throw new Error(`${named}: no trace (${error ?? "run without --trace"})`);
-    const scenes = day.scenes.map((s) => judge(s, trace));
+    // only a page's output counts its underruns
+    const dryKinds = underruns === undefined || underruns === null ? MODEL_DRY : OUTPUT_DRY;
+    const scenes = day.scenes.map((s) => judge(s, trace, dryKinds));
     results.push({ trace: file, ...(session === undefined ? {} : { session }), scenes });
     console.log(`${day.phone}, ${named}`);
     console.log("scene                mean   worst  slow  resets  breaks        silent  run");
