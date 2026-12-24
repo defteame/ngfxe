@@ -584,7 +584,7 @@ The 6600 is still being brought up. The apps offer it marked *Early* only where 
 - Its keys: two selection keys, the Menu, Edit and C keys, the call keys, the joystick and the keypad.
 - A memory card sits in its slot from the start: a blank card made here, or a card's file beside its image.
 - It has no FM radio. Its Bluetooth module finds no other device, and its infrared has no model.
-- It has no picture of its own yet, so it shows the built-in Generic skin.
+- Its skin is Nokia's press photograph of the front, in champagne.
 
 | Feature | On the 6600 | Notes |
 |---|---|---|

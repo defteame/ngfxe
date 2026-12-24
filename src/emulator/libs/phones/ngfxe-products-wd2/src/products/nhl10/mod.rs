@@ -277,7 +277,7 @@ pub static PRODUCT: Product = Product {
     builds: &[&V5_53_0],
     variants: &[&A3],
     reference_variant: Some(&A3),
-    default_skin: None,
+    default_skin: Some("nhl-10/champagne"),
     radio: Fact::c(
         &[RadioSystem::Gsm, RadioSystem::Gprs],
         "doc:nhl10/Iss4/01-nhl10-gen (GPRS multislot class 6, class B)",

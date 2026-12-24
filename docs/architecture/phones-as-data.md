@@ -161,7 +161,7 @@ stand-in nothing measures. A rule there names its source.
 | Nokia 8310, NHM-7 | `nhm7-0801` | MCU 06.20 (Verified) | `dct4-ppm` | `nhm-7/blue` |
 | Nokia 6020, RM-30 | `rm30-r1` | MCU 05.22 (Verified); 03.52 (Bringup) | `dct4-image` | `rm-30/graphite` |
 | Nokia 6230, RH-12 (`tiku`) | `rh12-0660`, `rh12-0700`, `rh12-0720` | eleven, MCU 03.14 to 05.50 (Bringup) | `dct4-tiku` | `rh-12/graphite` |
-| Nokia 6600, NHL-10 (`wd2`) | `nhl10-8414` | MCU 5.53.0 (Bringup) | `dct4-wd2` | none yet |
+| Nokia 6600, NHL-10 (`wd2`) | `nhl10-8414` | MCU 5.53.0 (Bringup) | `dct4-wd2` | `nhl-10/champagne` |
 | Nokia 7610, RH-51 (`wd2`) | `rh51-r1` | MCU 4.0421.4 (Bringup) | `dct4-wd2` | `rh-51/black-red` |
 
 A phone can be held back from the apps until it is verified at real time: its product is listed in

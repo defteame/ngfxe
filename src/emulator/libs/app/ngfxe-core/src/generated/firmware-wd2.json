@@ -3,7 +3,7 @@
     {
       "product": "NHL-10",
       "model": "Nokia 6600",
-      "skin": "",
+      "skin": "nhl-10/champagne",
       "revisions": [
         {
           "board": "nhl10-8414",

@@ -775,6 +775,119 @@ fn a_lopsided_keypad_holds_its_five_way_key_about_its_own_centre() {
     );
 }
 
+/// The 6600 stands a third of a degree off the upright on its press photograph, and its outlines with it. The joystick
+/// is small, so its directions take the recessed plate round it. Down has the least room, between the stick and the
+/// groove above the 2 key: six CSS pixels either side of the aim still press each of the five.
+#[test]
+fn the_6600_gives_its_joystick_the_plate_round_it_down_to_the_groove() {
+    let (at, v) = built_in_views()
+        .into_iter()
+        .find(|(at, _)| at.starts_with("nhl-10/"))
+        .expect("the 6600's view");
+    let axis = reflection(&v).expect("its pairs");
+    let tilt = (axis.dir[0] / axis.dir[1]).abs();
+    assert!((tilt - 0.006_15).abs() < 0.000_1, "{at}: the axis leans by {tilt}");
+    let key = |name: &str| &v.keys.iter().find(|k| k.key == name).expect("a key").outline;
+    let [cx, cy] = centroid(&Curve::of_ring(key("select")));
+    assert!(
+        (cx - 481.64).abs() < 0.02 && (cy - 1215.0).abs() < 0.02,
+        "the stick at {cx}, {cy}"
+    );
+    let hits = |x: f64, y: f64| {
+        v.keys
+            .iter()
+            .filter(|k| k.outline.contains(x, y))
+            .map(|k| k.key.as_str())
+            .collect::<Vec<_>>()
+    };
+    // Six CSS pixels at the scale of the 176-pixel screen in its 571-pixel opening.
+    let step = 6.0 * 571.0 / 176.0;
+    for (name, dx, dy) in [
+        ("select", 0.0, 0.0),
+        ("up", 0.0, -71.0),
+        ("right", 71.0, 0.0),
+        ("down", 0.0, 54.5),
+        ("left", -71.0, 0.0),
+    ] {
+        for x in [-step, 0.0, step] {
+            for y in [-step, 0.0, step] {
+                assert_eq!(hits(cx + dx + x, cy + dy + y), [name], "{name} at {x}, {y}");
+            }
+        }
+    }
+    // past the plate's foot the groove is nobody's, and the 2 key begins on its far side
+    assert_eq!(hits(cx, cy + 74.0), ["down"]);
+    assert!(hits(cx, cy + 76.3).is_empty());
+    assert_eq!(hits(cx, cy + 79.0), ["2"]);
+    // the press is a key of its own with the directions' inner edges: across them there is always one key
+    let [cap] = &v.caps[..] else {
+        panic!("one cap, the directions': {}", v.caps.len());
+    };
+    assert_eq!(cap.keys, ["up", "right", "down", "left"]);
+    assert_eq!(cap.hole.as_ref(), Some(key("select")));
+    for (name, dx, dy) in [
+        ("up", 0.0, -1.0),
+        ("right", 1.0, 0.0),
+        ("down", 0.0, 1.0),
+        ("left", -1.0, 0.0),
+    ] {
+        let mut found = Vec::new();
+        for i in 0..=40 {
+            let r = 33.9 + f64::from(i) * 0.005;
+            let hit = hits(cx + r * dx, cy + r * dy);
+            assert_eq!(hit.len(), 1, "{hit:?} at {r:.3} px towards {name}");
+            found.extend(hit);
+        }
+        found.dedup();
+        assert_eq!(found, ["select", name]);
+    }
+}
+
+/// The 6600's outlines run beside the grooves of its keypad: the middle of a groove is no key's, and the keys on its two
+/// sides begin about 1.5 pixels from it. Menu and the pencil stand at the left and C at the right with no partner across
+/// the phone, so none of the three is mirrored.
+#[test]
+fn the_6600_keeps_its_keys_beside_their_grooves() {
+    let (_, v) = built_in_views()
+        .into_iter()
+        .find(|(at, _)| at.starts_with("nhl-10/"))
+        .expect("the 6600's view");
+    let hits = |x: f64, y: f64| {
+        v.keys
+            .iter()
+            .filter(|k| k.outline.contains(x, y))
+            .map(|k| k.key.as_str())
+            .collect::<Vec<_>>()
+    };
+    // [C] The middle of each groove on the photograph, in picture pixels, the way across it, and the keys on its two
+    // sides.
+    for (x, y, (dx, dy), before, after) in [
+        (281.4, 1266.6, (-0.23, 0.97), "lsk", "1"),
+        (681.3, 1269.3, (0.22, 0.98), "rsk", "3"),
+        (280.8, 1358.1, (-0.25, 0.97), "1", "4"),
+        (680.8, 1360.7, (0.24, 0.97), "3", "6"),
+        (280.2, 1449.3, (-0.28, 0.96), "4", "7"),
+        (680.2, 1451.8, (0.27, 0.96), "6", "9"),
+        (279.6, 1539.0, (-0.32, 0.95), "7", "*"),
+        (679.6, 1541.4, (0.31, 0.95), "9", "#"),
+        (480.6, 1386.1, (-0.01, 1.00), "2", "5"),
+        (480.0, 1479.7, (-0.01, 1.00), "5", "8"),
+        (479.4, 1573.4, (-0.01, 1.00), "8", "0"),
+        (364.0, 1299.3, (1.00, 0.01), "1", "2"),
+        (377.0, 1399.4, (1.00, 0.01), "4", "5"),
+        (385.8, 1491.4, (1.00, 0.01), "7", "8"),
+        (393.0, 1589.5, (1.00, 0.01), "*", "0"),
+    ] {
+        assert!(hits(x, y).is_empty(), "between {before} and {after}: {:?}", hits(x, y));
+        assert_eq!(hits(x - 2.5 * dx, y - 2.5 * dy), [before]);
+        assert_eq!(hits(x + 2.5 * dx, y + 2.5 * dy), [after]);
+    }
+    for name in ["menu", "edit", "clear"] {
+        assert!(!PAIRS.iter().any(|(a, b)| *a == name || *b == name));
+        assert!(v.keys.iter().any(|k| k.key == name), "{name}");
+    }
+}
+
 #[test]
 fn a_radius_or_handle_moving_alone_breaks_the_reflection() {
     let axis = Axis::upright(50.0, 0.0);
