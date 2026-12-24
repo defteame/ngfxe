@@ -17,7 +17,7 @@
   "rm4-v0811": "fb006412ce656cbeb60bdfffd6c98889c8bc8e509090b6c3a63b716b6f767d0a"
  },
  "_behaviour": {
-  "rm4-v0811": 35
+  "rm4-v0811": 36
  },
  "alarm": {
   "*": {
@@ -336,7 +336,7 @@
     "B30A7BD19F5E1C38"
    ],
    "idle-headset": [
-    "5FE28D9BFD592D5D"
+    "567885649BB2E175"
    ],
    "menu": [
     "A505D1120D4E7DEA"
@@ -358,7 +358,7 @@
     "B30A7BD19F5E1C38"
    ],
    "idle-headset": [
-    "5FE28D9BFD592D5D"
+    "567885649BB2E175"
    ],
    "menu": [
     "A505D1120D4E7DEA"
