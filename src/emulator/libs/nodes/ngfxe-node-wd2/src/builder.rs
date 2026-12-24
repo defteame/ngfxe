@@ -22,9 +22,7 @@ use ngfxe_desc::{
 use ngfxe_emu_bus::{Backing, Bus, DecodeGeometry, Le, Order, Region, View, kind, widths};
 use ngfxe_emu_core::build::{Accel, LaidMedia, NodeBuildOptions, NodeRefusal};
 use ngfxe_emu_core::lle;
-use ngfxe_emu_core::{
-    AddrSpace, AgentId, AgentInfo, ClockDomain, Ctx, FaultPolicy, GateReasons, Processor, ResetKind, ViewId,
-};
+use ngfxe_emu_core::{AddrSpace, AgentId, AgentInfo, ClockDomain, Ctx, FaultPolicy, GateReasons, ResetKind, ViewId};
 use ngfxe_emu_instruments::isa::IsaTap;
 use ngfxe_ip_tiku::tc::Tc;
 use ngfxe_ip_upp::accif::Accif;
@@ -915,16 +913,6 @@ impl Wd2Builder {
         }
         fab.cx.fx.set_fault_policy(FaultPolicy::Zero);
         let mut cpu: Box<Arm<Ti915tLe, Fab>> = Box::new(Arm::new());
-        // the ISA tap, armed by two of the core's breakpoints at the entries the image's tables name
-        if let Some(tap) = knobs.landmarks.as_ref().and_then(IsaTap::of) {
-            for entry in [tap.down, tap.up] {
-                if !Processor::debug(&mut *cpu).add_breakpoint(u64::from(entry), true) {
-                    return Err(err("the ISA tap: the core has no breakpoint free"));
-                }
-            }
-            fab.isa = Some(tap);
-            fab.isa_print = !knobs.run.quiet;
-        }
         let clock =
             ClockDomain::new(crate::MCU_NUM, crate::MCU_DEN).ok_or_else(|| err("the MCU's clock is no ratio"))?;
         cpu.set_clock(clock);
@@ -951,6 +939,16 @@ impl Wd2Builder {
             fab.tap = Some(crate::mdi::TapState::new(&l.layout, ram, !knobs.run.quiet));
         }
         let mut n = Wd2Node::of(cpu, fab, [mcu, dsp], agent);
+        // the ISA tap, armed by two of the core's breakpoints at the entries the image's tables name
+        if let Some(tap) = knobs.landmarks.as_ref().and_then(IsaTap::of) {
+            for entry in [tap.down, tap.up] {
+                if !n.break_at(entry) {
+                    return Err(err("the ISA tap: the core has no breakpoint free"));
+                }
+            }
+            n.fab.isa = Some(tap);
+            n.fab.isa_print = !knobs.run.quiet;
+        }
         // the board's keys on the node (crate::keys), every one released
         let crate::keys::BoardKeys { keys, cols } = crate::keys::keys(node)?;
         n.fab.d.pins = keys

@@ -192,6 +192,8 @@ pub struct Wd2Node {
     /// The phone has power: false once the power chip has switched it off (the machine's power-off), read again from
     /// the power chip at a restore.
     on: bool,
+    /// The core's breakpoints ([`Wd2Node::break_at`]). Not state.
+    stops: Vec<u32>,
 }
 
 impl Wd2Node {
@@ -206,6 +208,7 @@ impl Wd2Node {
             secs: Vec::new(),
             keys: Vec::new(),
             on: true,
+            stops: Vec::new(),
         }
     }
 
@@ -407,6 +410,16 @@ impl Wd2Node {
     #[must_use]
     pub fn core(&self) -> &Arm<Ti915tLe, Fab> {
         &self.cpu
+    }
+
+    /// Stops the MCU before the instruction at `addr`, each time ([`RunExit::Breakpoint`]). `false` where the core has no
+    /// breakpoint free.
+    pub fn break_at(&mut self, addr: u32) -> bool {
+        let set = Processor::debug(&mut *self.cpu).add_breakpoint(u64::from(addr), true);
+        if set && !self.stops.contains(&addr) {
+            self.stops.push(addr);
+        }
+        set
     }
 
     /// The fabric.
