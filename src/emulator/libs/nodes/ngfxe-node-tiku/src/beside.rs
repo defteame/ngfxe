@@ -57,6 +57,28 @@ const PAUSE_MAX: u64 = 1 << 20;
 /// with a key's tone 0.5, idle 0.01.
 const LOOK: u64 = 13_000;
 const WORKS: u64 = 4;
+/// How long a burst sent counts, one second of the phone's time. A phone with a channel of its own, which it has while
+/// it rings and in a call, sends on it every 480 ms at least, silent or not \[S: 05.02, the slow associated channel\].
+const SENDING: u64 = 26_000_000;
+
+/// Whether the phone sends, by its bursts.
+#[derive(Copy, Clone, Debug, Default)]
+struct Sends {
+    /// The bursts at the last look; `None` before the first.
+    bursts: Option<u64>,
+    /// The step up to which the last one counts.
+    until: u64,
+}
+
+impl Sends {
+    /// The look at step `now`, `bursts` sent so far.
+    fn at(&mut self, now: u64, bursts: u64) -> bool {
+        if self.bursts.replace(bursts).is_some_and(|b| b != bursts) {
+            self.until = now + SENDING;
+        }
+        now < self.until
+    }
+}
 
 /// The DSP PLL's facts the A-DSP's clock follows.
 type PllMarks = (bool, u16, Option<(u64, u64, u32)>);
@@ -104,7 +126,7 @@ pub struct TwoCoresStats {
     pub outs: u64,
     /// Times it came home: asked for (a save, a switch), then the second node's own reasons (a new page of code, code
     /// in the SDRAM, its transfer block, an access refused, a stop), an input of the machine's, code written by others,
-    /// a host with no processor core to spare ([`crate::gain`]), its block met by another master, a standstill between
+    /// a host with no processor core to spare (`crate::gain`), its block met by another master, a standstill between
     /// the two nodes, nothing for it to do.
     pub homes: [u64; 12],
     /// Set-backs: a value read, lines given, lines that never came; then forced: after a read, at a step's top, after
@@ -321,6 +343,9 @@ pub(crate) struct Beside {
     look: Option<(u64, u64)>,
     /// The step the device phase must come to for the A-DSP.
     due: u64,
+    sends: Sends,
+    /// It goes out for its work though the phone sends nothing (a test's).
+    silent: bool,
     /// It goes out wherever it can and stays there, idle or not (a test's).
     idle: bool,
     rest: u64,
@@ -368,6 +393,8 @@ impl Beside {
             stretch: STRETCH,
             deaf: false,
             look: None,
+            sends: Sends::default(),
+            silent: false,
             idle: false,
             due: u64::MAX,
             rest: 0,
@@ -707,9 +734,12 @@ impl TikuNode {
             && !(b.deaf && d.codec.mic_path())
     }
 
-    /// Whether the A-DSP has work enough to go out for, at home: by its instructions over the last [`LOOK`] steps. An
-    /// idle one gains nothing out there, and the phone's clock, power and flash move most while it starts.
+    /// Whether the A-DSP has work enough to go out for, at home: by its instructions over the last [`LOOK`] steps, and
+    /// only while the phone sends. It rings and is in a call then, which is where one processor core is not enough. A
+    /// tone, a game or the camera's picture would cost the host more on two cores and gain nothing, and so would an idle
+    /// core.
     fn beside_works(&mut self) -> bool {
+        let bursts = self.fab.d.radio.net.n_tx_bursts;
         let (Some(b), Some(d)) = (self.fab.beside.as_deref_mut(), self.dsps.as_deref()) else {
             return false;
         };
@@ -723,7 +753,8 @@ impl TikuNode {
             return false;
         }
         b.look = Some((now, done));
-        done.saturating_sub(from).saturating_mul(WORKS) >= steps
+        let sends = b.sends.at(now, bursts) || b.silent;
+        sends && done.saturating_sub(from).saturating_mul(WORKS) >= steps
     }
 
     /// Whether the A-DSP may go out now, at a step's top.
@@ -1201,6 +1232,7 @@ impl TikuNode {
             ("every", Some(n)) => b.every = n,
             ("hear", Some(n)) => b.stretch = n,
             ("deaf", None) => b.deaf = on,
+            ("silent", None) => b.silent = on,
             ("idle", None) => b.idle = on,
             _ => return false,
         }
@@ -1216,10 +1248,29 @@ impl TikuNode {
             b.rest = 0;
             // the steps may be earlier ones
             b.look = None;
+            b.sends = Sends::default();
             self.fab.a_out = false;
             // the NOR may be another
             b.flash = None;
         }
         self.fab.cut = (u64::MAX, u64::MAX);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_phone_sends_for_a_second_after_a_burst() {
+        let mut s = Sends::default();
+        assert!(!s.at(100, 7), "bursts of before the first look say nothing");
+        assert!(!s.at(13_100, 7));
+        assert!(s.at(26_100, 8));
+        // the slow associated channel's next burst is 480 ms later
+        assert!(s.at(26_100 + 12_480_000, 8));
+        assert!(s.at(26_100 + 12_480_001, 9));
+        assert!(s.at(26_100 + 12_480_000 + SENDING, 9));
+        assert!(!s.at(26_101 + 12_480_000 + SENDING, 9));
     }
 }

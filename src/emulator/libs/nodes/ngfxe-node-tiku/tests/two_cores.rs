@@ -637,6 +637,7 @@ fn same_in(w: &Work, ways: &[&[&str]]) -> Vec<TwoCoresStats> {
         // so that it is out from the first step on
         let out = !way.contains(&HOME_IDLE);
         assert!(two.set_speed(&format!("{TWO_CORES}.idle"), out));
+        assert!(two.set_speed(&format!("{TWO_CORES}.silent"), true));
         assert!(two.set_speed(TWO_CORES, true));
         let mut says = Vec::new();
         for (&p, (lines, want)) in w.points.iter().zip(&want) {
@@ -1199,8 +1200,9 @@ fn an_idle_a_dsp_stays_home() {
         w.run(&mut n, 60_000, &mut Vec::new());
         n.two_cores_stats().outs
     };
-    assert_eq!(outs(idles.clone(), None), 0, "idle: at home");
-    assert_eq!(outs(works, None), 1, "at work: out");
+    assert_eq!(outs(idles.clone(), Some("silent")), 0, "idle: at home");
+    assert_eq!(outs(works.clone(), Some("silent")), 1, "at work: out");
+    assert_eq!(outs(works, None), 0, "at work, but the phone sends nothing: at home");
     assert_eq!(outs(idles, Some("idle")), 1, "and out idle where a test asks for it");
 }
 
@@ -1253,6 +1255,7 @@ fn it_goes_out_after_an_earlier_state_is_loaded() {
     a.extend_from_slice(&far(CODE));
     let mut n = Work::of(c, a).build();
     assert!(n.set_speed(&format!("{TWO_CORES}.turns"), true));
+    assert!(n.set_speed(&format!("{TWO_CORES}.silent"), true));
     assert!(n.set_speed(TWO_CORES, true));
     let mut said = Vec::new();
     run(&mut n, 5_003, &mut said);
