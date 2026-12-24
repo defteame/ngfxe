@@ -21,6 +21,7 @@ use ngfxe_emu_proto::common::HostPath;
 use ngfxe_emu_proto::options::ImageSource;
 use ngfxe_hostlink::frontend::inputs::refused;
 
+use super::kept_images::{self, FromImage};
 use super::phones;
 use super::{Core, KEEPER_WAIT, Pace, slash};
 use crate::driver;
@@ -218,6 +219,10 @@ impl Core {
         for note in core::mem::take(&mut l.notes) {
             self.notice(Notice::info(note));
         }
+        // no image of the library gives way from here until the phone runs (`super::kept_images`)
+        let keeps = std::sync::Arc::clone(&self.images.kept);
+        let mut from_image = keeps.running_from();
+        *from_image = None;
         // a session that restores a snapshot onto a whole die opens from a copy of it, as one from the kept die does
         let mut whole_start = false;
         if let Some(s) = &snap {
@@ -226,6 +231,10 @@ impl Core {
             // the image
             let image = img.path.display().to_string();
             let named = phones::snapshot_named(&dir, s, &img.path).map(|p| p.display().to_string());
+            // none here is that die: said now, before anything of the phone changes
+            if named.is_none() && img.whole_die && phones::start_of(s).is_some() {
+                return self.refuse(vec![ngfxe_app_shell::startdie::SNAPSHOT_WITHOUT_IMAGE.to_owned()]);
+            }
             let last = launch::last_replay_start(&dir).map(|p| p.display().to_string());
             let (start, whole) = plan::snapshot_from(named.as_deref(), last.as_deref(), &image, img.whole_die);
             l.options.media.image = Some(plan::source(&start, whole));
@@ -259,6 +268,8 @@ impl Core {
         // the newest replays kept, and any older one whose start (its die, and its card) a kept snapshot was taken on
         let wanted: Vec<_> = snapshots_of(&dir).iter().filter_map(|s| phones::start_of(s)).collect();
         let replay_dir = launch::next_replay(&dir, &wanted);
+        // the images kept for snapshots deleted since
+        kept_images::sweep_now(&dir);
         // a session from the kept die opens from the replay's copy of it, so its log names a file that stays; so does
         // one from a snapshot, so the snapshots taken in it find their die (`ngfxe_app_shell::startdie`). The copy is
         // kept packed beside the name the log gives, with its hash (`launch::keep_start`)
@@ -269,6 +280,16 @@ impl Core {
                 options.media.image = Some(ImageSource::Flash(HostPath(copy.display().to_string())));
             }
         }
+        // a session that opens from the library's image itself: an image that goes while it runs is kept for its
+        // snapshots
+        let from_library =
+            matches!(&options.media.image, Some(ImageSource::Flash(p)) if Path::new(p.as_str()) == img.path).then(
+                || FromImage {
+                    dir: dir.path.clone(),
+                    image: img.path.clone(),
+                    gone: false,
+                },
+            );
         // LLE mode's DSP translator warm start (as the web core keeps it, for every phone): the profiles kept for the
         // phone (its folder's, its DSP program's, its factory's beside its image) go to the session, and the
         // translator's is kept again in the first two
@@ -388,6 +409,7 @@ impl Core {
                 // this computer's camera and microphone asked for on demand: the phone's use of them watched
                 p.watch_uses(o.asks());
                 self.phone = Some(Box::new(p));
+                *from_image = from_library;
                 self.services.pc = None;
                 // the way its install queue sends new items: its kept Send by
                 self.services.send_by = Via::named(&o.send_by);

@@ -298,10 +298,9 @@ pub fn persons_snapshot(name: &str) -> bool {
 }
 
 /// The files a duplicate of a phone takes, both hosts' rule (`rel`: a `/`-separated path in its folder): the memory,
-/// the clock, the configuration, the image record, the list of its pre-built files, the machine behaviour its memory was
-/// written under, the snapshots
-/// (and their names), LLE mode's DSP translator profile (the duplicate's warm start); not its logs, replays,
-/// screenshots or sounds.
+/// the clock, the configuration, the image record, the list of its pre-built files, the machine behaviour its memory
+/// was written under, the snapshots (and their names) with the flash images kept for them, LLE mode's DSP translator
+/// profile (the duplicate's warm start); not its logs, replays, screenshots or sounds.
 #[must_use]
 pub fn duplicated(rel: &str) -> bool {
     match rel.split_once('/') {
@@ -318,6 +317,9 @@ pub fn duplicated(rel: &str) -> bool {
         Some((folder::MEDIA_DIR, name)) if folder::beside_die(name) => true,
         Some((folder::MEDIA_DIR, name)) => name == folder::NOR_FILE,
         Some((folder::SNAPSHOTS_DIR, name)) => !name.contains('/'),
+        Some((folder::REPLAYS_DIR, name)) => name
+            .split_once('/')
+            .is_some_and(|(dir, file)| dir == crate::startdie::KEPT_IMAGES && !file.contains('/')),
         Some(_) => false,
     }
 }
@@ -408,6 +410,7 @@ mod tests {
             "dsp-xlat.xlp",
             "snapshots/snap-lle-2026-10-02.snap",
             "snapshots/snap-lle-2026-10-02.snap.name",
+            "replays/images/00000000000000ab.nor.gz",
         ] {
             assert!(duplicated(rel), "{rel} is taken");
         }
@@ -416,6 +419,8 @@ mod tests {
             "phone.toml",
             "replays/1/session.ngrl",
             "replays/1/dsp-xlat.xlp",
+            "replays/images/old/00000000000000ab.nor.gz",
+            "replays/cards/64-00000000000000ab.mmc",
             "snapshots/old/snap-1.snap",
             "screenshots/shot-1.png",
             "sounds/sound-lle-1.wav",

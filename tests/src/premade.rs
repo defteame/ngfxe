@@ -50,6 +50,18 @@ pub fn synthetic_die(size: u32, seed: u32) -> Vec<u8> {
     img
 }
 
+/// A whole die of a synthetic RH-20 a phone runs: its identity block over the spin image, the rest erased. The `n`th of
+/// them, told from the others by one byte in the middle.
+#[must_use]
+pub fn running_die(n: u8) -> Vec<u8> {
+    let mut die = mcu::spin(0x4000);
+    mcu::stamp(&mut die, &["V 04.08\n23-09-26\nRH-20\n(test)"]);
+    die.resize(16 << 20, 0xFF);
+    let at = die.len() / 2;
+    die[at] = 0xFF - n;
+    die
+}
+
 /// What an image is published as. [`Default`]: an RH-20 on `rh20-0901`, `t0.09`, the trials' date.
 #[derive(Clone, Copy, Debug)]
 pub struct PublishedAs<'a> {

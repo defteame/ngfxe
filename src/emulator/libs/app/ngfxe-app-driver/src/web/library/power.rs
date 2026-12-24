@@ -48,9 +48,10 @@ async fn replay_numbers(store: &Store, replays: &str) -> Vec<u64> {
 }
 
 /// The die a snapshot restores onto (`ngfxe_app_shell::startdie`): among the folder's replays' start dies, newest
-/// first, then the image, the one whose hash the snapshot names, with its path and bytes; `None` when none matches (or
-/// the snapshot does not read). Of two that are the same die, the one with the snapshot's memory card beside it, or with none.
-/// A replay's copy is read only where the hash kept beside it is the snapshot's.
+/// first, then the image kept for the folder's snapshots, then the library's, the one whose hash the snapshot names,
+/// with its path and bytes; `None` when none matches (or the snapshot does not read). Of two that are the same die, the
+/// one with the snapshot's memory card beside it, or with none. A replay's copy is read only where the hash kept beside
+/// it is the snapshot's.
 pub(super) async fn snapshot_start(
     store: &Store,
     dir: &PhoneDir,
@@ -61,7 +62,9 @@ pub(super) async fn snapshot_start(
     let die = snapshot::die_of(head.get(..snapshot::HEAD)?)?;
     let replays = dir.replays();
     let ns = replay_numbers(store, &replays).await;
-    let candidates = startdie::candidates(ns, |n| format!("{replays}/{n}/{START_DIE}"), image.to_owned());
+    let kept = format!("{replays}/{}/{}", startdie::KEPT_IMAGES, startdie::kept_image_name(die));
+    let start = |n: u64| format!("{replays}/{n}/{START_DIE}");
+    let candidates = startdie::candidates(ns, start, kept.clone(), image.to_owned());
     // only a phone of several media may have a memory card in: its snapshot read whole for the card it was taken with
     let several = snapshot::d4sn::version_of(&head) == Some(snapshot::d4sn::VERSION_4);
     let file = if several {
@@ -73,6 +76,8 @@ pub(super) async fn snapshot_start(
     for c in candidates {
         let read = if c == image {
             store.read(&c).await.ok().flatten()
+        } else if c == kept {
+            read_kept(store, &c).await.ok().flatten()
         } else {
             let folder = c.rsplit_once('/').map_or("", |(f, _)| f);
             if start_hash(store, folder).await != Some(die) {

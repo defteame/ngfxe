@@ -106,7 +106,7 @@ pub(super) fn facts(roots: &Roots, found: &Found, defaults: &PhoneOptions) -> (V
 /// The phones' root's folders, sorted ([`facts`]): the listing in its own frame, as a phone's face is large and
 /// clippy's stack threshold counts every copy.
 #[inline(never)]
-fn phone_dirs(roots: &Roots) -> Vec<PathBuf> {
+pub(super) fn phone_dirs(roots: &Roots) -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = std::fs::read_dir(roots.phones())
         .into_iter()
         .flatten()
@@ -328,7 +328,8 @@ impl Core {
     }
 
     /// `remove` of a die of this ngfxe's own cache (a flash image deleted): its revision's folder, with its stamp and
-    /// origin. Another cache is read-only. `false` when `key` is no such die.
+    /// origin, once it is kept for the phones whose snapshots need it (`super::kept_images`; it stays where it can't
+    /// be). Another cache is read-only. `false` when `key` is no such die.
     pub(super) fn remove_die(&mut self, key: &str) -> bool {
         let Some(own) = self.roots.caches.first() else {
             return false;
@@ -352,8 +353,12 @@ impl Core {
             )));
             return true;
         }
-        if let Err(e) = std::fs::remove_dir_all(&rev) {
-            self.notice(Notice::not_deleted(NotDeleted::Image(e.to_string())));
+        // what the keeper was given before now (a snapshot just taken) is among the snapshots looked at
+        let _ = self.services.keeper.flush(KEEPER_WAIT);
+        let kept = std::sync::Arc::clone(&self.images.kept);
+        let gone = || std::fs::remove_dir_all(&rev).map_err(|e| e.to_string());
+        if let Err(why) = kept.give_way(&img.path, gone).flatten() {
+            self.notice(Notice::not_deleted(NotDeleted::Image(why)));
         }
         self.phones_changed(None);
         true
@@ -446,15 +451,17 @@ impl Core {
         if let Err(e) = std::fs::remove_file(file) {
             self.notice(Notice::error(format!("The snapshot was not deleted: {e}")));
         }
+        self.images.kept.sweep(&dir);
         self.snapshots(&cards::phone_key(&dir.slug()));
         self.phones_changed(None);
     }
 }
 
 /// The start die a snapshot names (`ngfxe_app_shell::startdie`): among the folder's replays' start dies, newest first,
-/// then the image, the one whose hash the snapshot's head holds; `None` when none matches or the snapshot does not read
-/// (the launch then falls back as both hosts do: `ngfxe_app_shell::launch::snapshot_from`). Of two that are the same die, the one
-/// with the snapshot's memory card beside it, or with none.
+/// then the image kept for the folder's snapshots, then the library's, the one whose hash the snapshot's head holds;
+/// `None` when none matches or the snapshot does not read (the launch then falls back as both hosts do:
+/// `ngfxe_app_shell::launch::snapshot_from`). Of two that are the same die, the one with the snapshot's memory card
+/// beside it, or with none.
 pub(super) fn snapshot_named(dir: &PhoneDir, snap: &Path, image: &Path) -> Option<PathBuf> {
     use std::io::Read as _;
     let mut head = [0u8; snapshot::HEAD];
@@ -485,19 +492,44 @@ pub(super) fn snapshot_named(dir: &PhoneDir, snap: &Path, image: &Path) -> Optio
 /// (`ngfxe_emu_session::snapshot::die_of`), and for a phone of several media the memory card it was laid with, which
 /// its `mmc.medium` records (`snapshot::card_of`: the snapshot read whole); `None` where it does not read.
 pub(super) fn start_of(snap: &Path) -> Option<ngfxe_app_shell::startdie::Start> {
-    use std::io::Read as _;
+    start_in(snap).ok().flatten()
+}
+
+/// [`start_of`], with why a snapshot does not read now; `None` for a file that holds no snapshot, or is gone.
+fn start_in(snap: &Path) -> std::io::Result<Option<ngfxe_app_shell::startdie::Start>> {
+    use std::io::{ErrorKind, Read as _};
     let mut head = [0u8; snapshot::HEAD];
-    let die = std::fs::File::open(snap)
-        .and_then(|mut f| f.read_exact(&mut head))
-        .ok()
-        .and_then(|()| snapshot::die_of(&head))?;
+    match std::fs::File::open(snap).and_then(|mut f| f.read_exact(&mut head)) {
+        Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::UnexpectedEof) => return Ok(None),
+        r => r?,
+    }
+    let Some(die) = snapshot::die_of(&head) else {
+        return Ok(None);
+    };
     let several = snapshot::d4sn::version_of(&head) == Some(snapshot::d4sn::VERSION_4);
     let card = if several {
-        snapshot::card_of(&std::fs::read(snap).ok()?)
+        snapshot::card_of(&std::fs::read(snap)?)
     } else {
         None
     };
-    Some(ngfxe_app_shell::startdie::Start { die, card })
+    Ok(Some(ngfxe_app_shell::startdie::Start { die, card }))
+}
+
+/// The starts the snapshots of the phone folder `dir` were taken on ([`start_of`]); `None` where its snapshots do not
+/// all read now: then what they need is not known.
+pub(super) fn taken_on(dir: &PhoneDir) -> Option<Vec<ngfxe_app_shell::startdie::Start>> {
+    let entries = match std::fs::read_dir(dir.snapshots()) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Some(Vec::new()),
+        r => r.ok()?,
+    };
+    let mut starts = Vec::new();
+    for e in entries {
+        let p = e.ok()?.path();
+        if p.extension().is_some_and(|x| x == "snap") {
+            starts.extend(start_in(&p).ok()?);
+        }
+    }
+    Some(starts)
 }
 
 /// The firmware this ngfxe runs and builds: the factory's table as the protocol carries it (`cargo xtask gen ts` holds

@@ -410,7 +410,8 @@ fn take_phone(to: &Path, fill: impl FnOnce() -> Result<(), String>) -> Result<()
 
 /// A phone folder's zip written at `to`, a file at a time (as the web's *Export phone instance* makes it: its files under
 /// the folder's name, each as it travels, `ngfxe_app_model::travel`; `history`: its snapshots and replay logs too), and
-/// `first`, the files a phone that never ran adds ([`first_memory`]), through a temporary moved over it.
+/// `first`, the files it adds (a phone's that never ran: [`first_memory`]; the flash image its snapshots need:
+/// `super::kept_images::for_export`), through a temporary moved over it.
 fn zip_folder(dir: &Path, to: &Path, history: bool, first: &[(String, Vec<u8>)]) -> Result<(), String> {
     let tmp = ngfxe_host::files::process_tmp(to);
     let r = zip_into(dir, &tmp, history, first)
@@ -501,6 +502,21 @@ impl Core {
     /// The running phone's folder, when a phone runs.
     fn running_dir(&self) -> Option<PathBuf> {
         self.phone.as_ref().map(|p| PathBuf::from(p.dir()))
+    }
+
+    /// The flash image the phone in the folder `dir` runs from, where the library has it.
+    fn image_of(&self, dir: &Path) -> Option<PathBuf> {
+        let slug = name_of(dir);
+        let phone = self
+            .phone_row(&ngfxe_app_shell::cards::phone_key(&slug))
+            .map(|(i, _)| i.path);
+        phone.or_else(|| {
+            self.found
+                .images
+                .iter()
+                .find(|i| i.slug() == slug)
+                .map(|i| i.path.clone())
+        })
     }
 
     /// A row's phone folder (`""`: the running phone's).
@@ -1552,12 +1568,22 @@ impl Core {
         }
         let (me, req) = (self.me.clone(), self.serving);
         let n = name.clone();
+        let image = history.then(|| self.image_of(&dir)).flatten();
         let spawned = std::thread::Builder::new()
             .name("ngfxe-export".to_owned())
             .spawn(move || {
-                // a phone that never ran carries the memory it would start with
+                // a phone that never ran carries the memory it would start with, and one with its history the flash
+                // image its snapshots were taken on, where only the library has it
                 let r = first_memory(&dir)
-                    .and_then(|first| zip_folder(&dir, &to, history, &first))
+                    .and_then(|mut first| {
+                        if let Some(image) = &image {
+                            first.extend(super::kept_images::for_export(
+                                &folders::PhoneDir::new(dir.clone()),
+                                image,
+                            )?);
+                        }
+                        zip_folder(&dir, &to, history, &first)
+                    })
                     .map(|()| to);
                 let _ = me.send(In::Exported(n, r, req));
             });

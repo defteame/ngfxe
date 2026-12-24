@@ -18,6 +18,7 @@
 //! | `snapshots/` | `snap-YYYYMMDD-HHMMSS.snap`, the window's saves (`--snapshot-in` files); in LLE mode `snap-lle-…` and the rewind ring's `rewind-lle-<step>.snap` (each restores in its own mode) |
 //! | `screenshots/` | `window-….png` (the whole window) and `screen-….png` (the screen alone, exact) |
 //! | `replays/<n>/` | each logged session's replay log (`session.ngrl`, [`REPLAY_LOG`]) and its start media (`start.nor`, [`START_DIE`]: the die it opened from, where it kept a copy, with `start.sim` beside it), each copy a gzip member beside its name (`start.nor.gz`: [`GZ`]) with the die's hash (`start.hash`, [`START_HASH`]); the newest [`REPLAYS_KEPT`] kept, and any older a kept snapshot restores onto |
+//! | `replays/images/` | the library's flash images a kept snapshot was taken on, once the library's own gave way to another: `<die's hash>.nor.gz` and the media beside it; each gone with the last snapshot that names it (`ngfxe_app_shell::startdie::KEPT_IMAGES`) |
 //! | `sounds/` | natively, in LLE mode: `sound-lle-….wav`, each sound the phone made, whole in machine time |
 //! | `mms/` | the multimedia messages the phone sent, `mms/<time>-<number>/<part>` ([`crate::mms::SENT_DIR`]) |
 //! | `ota/` | the Java apps offered to it over the air (*Java app over the air…*), each `<name>.jad` and `<name>.jar` by the name the operator's server gave it: offered again at every start ([`OTA_DIR`]) |

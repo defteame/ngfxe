@@ -12,6 +12,12 @@
 //! hash is the snapshot's, and the folder keeps the replays its snapshots need by their hashes alone
 //! (`crate::launch::needed`). A folder without the hash has it written at its first need.
 //!
+//! A phone's first session starts from the library's flash image itself, and its replay keeps no copy of it: the image
+//! is there. So before an image of the library gives way to another (an update of a ready-made one, a build) or is
+//! deleted, the host keeps it in the folder of every phone that needs it ([`needs_image`]), among its replays
+//! ([`KEPT_IMAGES`]): the image goes only once that is done. A kept image stays while a snapshot of the folder names it
+//! ([`kept_stays`]).
+//!
 //! A die's hash is computed here; the hash a snapshot's head names is read as the session reads it
 //! (`ngfxe_emu_session::snapshot::die_of`, which the session driver calls: the shell links no machine).
 //!
@@ -26,6 +32,11 @@ use crate::image::{ResolveError, image_machine};
 
 /// Why a snapshot's flash image is not read: a snapshot has only what differs from the die its session started from.
 pub const NO_START_DIE: &str = "the flash image the snapshot was taken on is no longer here";
+
+/// What a start from a snapshot is refused with where no flash image here is the one it was taken on, before anything
+/// of the phone changes.
+pub const SNAPSHOT_WITHOUT_IMAGE: &str = "This snapshot can't start: the flash image it was taken on is no longer \
+                                          here. The phone's memory and its other snapshots are as they were.";
 
 /// A whole die's hash as a session with snapshots computes it (its bytes as laid: a whole die is laid as it is).
 #[must_use]
@@ -101,6 +112,64 @@ pub fn shared_card_name(card: (u32, u64)) -> String {
     format!("{}-{:016x}.mmc", card.0, card.1)
 }
 
+/// The folder in a phone's `replays/` that keeps the flash images of the library its snapshots were taken on, once the
+/// library's own gave way to another or was deleted: each by its die's hash ([`kept_image_name`]), packed beside that
+/// name as a replay folder's copy is, with its other media beside it as beside any die.
+pub const KEPT_IMAGES: &str = "images";
+
+/// A kept flash image's name in [`KEPT_IMAGES`]: `<its die's hash>.nor`, 16 hex digits.
+#[must_use]
+pub fn kept_image_name(die: u64) -> String {
+    format!("{die:016x}.nor")
+}
+
+/// The file a kept flash image's medium is kept in ([`KEPT_IMAGES`]), packed: its die's (`nor`), or the one of the slot
+/// `slot` beside it.
+#[must_use]
+pub fn kept_file(die: u64, slot: &str) -> String {
+    format!("{die:016x}.{slot}{}", ngfxe_app_model::folder::GZ)
+}
+
+/// A flash image of the library packed once for every phone that keeps it: its die's hash and its files, each by its
+/// name in [`KEPT_IMAGES`] ([`kept_file`]), the die last, so an image whose die is there is whole.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PackedImage {
+    /// The die's hash ([`die_hash`]).
+    pub die: u64,
+    /// The files, packed.
+    pub files: Vec<(String, Vec<u8>)>,
+}
+
+/// Whether the file `name` in [`KEPT_IMAGES`] stays: a kept image's or its medium's, whole, of a die that `named` (the
+/// dies the folder's snapshots name) holds. What a write cut short left does not.
+#[must_use]
+pub fn kept_stays(name: &str, named: &[u64]) -> bool {
+    name.ends_with(ngfxe_app_model::folder::GZ)
+        && name
+            .split_once('.')
+            .and_then(|(hash, _)| hash_of_text(hash.as_bytes()))
+            .is_some_and(|die| named.contains(&die))
+}
+
+/// Whether a phone needs the flash image whose hash is `die` kept before it goes: a snapshot of its folder was taken on
+/// it (`wanted`, the snapshots' starts) and no replay folder holds that start (`held`).
+#[must_use]
+pub fn needs_image(die: u64, wanted: &[Start], held: &[Start]) -> bool {
+    wanted.iter().any(|w| w.die == die && !held.contains(w))
+}
+
+/// Why an image neither gives way nor is deleted: no copy of it could be kept for the phone named `phone` (`why`, the
+/// host's plain words), and where the storage is full, what to do.
+#[must_use]
+pub fn image_not_kept(phone: &str, why: &str) -> String {
+    let said = format!("{phone} needs the flash image that is here now, and a copy of it could not be kept: {why}");
+    if why.ends_with(" is full") {
+        format!("{said}. Free some space, or delete {phone}'s snapshots, then try again")
+    } else {
+        said
+    }
+}
+
 /// The ending of the note beside a phone's own card ([`card_note_text`]): `upp.mmc.digest`.
 pub const CARD_NOTE: &str = ".digest";
 
@@ -144,10 +213,11 @@ pub fn with_card_line(text: &[u8], card: Option<(u32, u64)>) -> Option<String> {
 
 /// The start dies a host reads in turn for the one a snapshot names, as the host names them: each replay folder's
 /// (`start` of its number among the folder's `replays`: [`crate::launch::replay_numbers`]), newest first, then the
-/// image. The first whose [`die_hash`] is the snapshot's is the one.
-pub fn candidates<P>(mut replays: Vec<u64>, start: impl Fn(u64) -> P, image: P) -> impl Iterator<Item = P> {
+/// image kept for the folder by that hash (`kept`: [`KEPT_IMAGES`]), then the library's image. The first whose
+/// [`die_hash`] is the snapshot's is the one.
+pub fn candidates<P>(mut replays: Vec<u64>, start: impl Fn(u64) -> P, kept: P, image: P) -> impl Iterator<Item = P> {
     replays.sort_unstable_by(|a, b| b.cmp(a));
-    replays.into_iter().map(start).chain(core::iter::once(image))
+    replays.into_iter().map(start).chain([kept, image])
 }
 
 /// The first of `candidates` whose hash is `die`, read by `read`, and its bytes.
@@ -194,9 +264,68 @@ pub fn first_die(name: &str, bytes: &[u8]) -> Result<Vec<u8>, String> {
         .map_err(|r| r.to_string())
 }
 
+/// The die a session with no options of its own lays from the flash image `bytes` ([`first_die`]), as a snapshot taken
+/// in it names it; `bytes` as they are for a die cache's, a whole die, and where they lay on no board this build runs.
+/// `path`: the image's.
+#[must_use]
+pub fn laid(path: &str, bytes: Vec<u8>) -> Vec<u8> {
+    let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
+    if ngfxe_emu_proto::factory::is_die(name) {
+        return bytes;
+    }
+    first_die(name, &bytes).unwrap_or(bytes)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_image_is_kept_for_a_snapshot_whose_start_no_replay_holds() {
+        let start = |die, card| Start { die, card };
+        let (image, other, card) = (start(7, None), start(8, None), Some((62_720, 0xabc)));
+        // no snapshot, or snapshots of other starts: nothing to keep
+        assert!(!needs_image(7, &[], &[]));
+        assert!(!needs_image(7, &[other], &[]));
+        // one taken on it, and no copy among the replays: kept
+        assert!(needs_image(7, &[other, image], &[other]));
+        // a replay holds that start: that copy is the snapshot's
+        assert!(!needs_image(7, &[image], &[other, image]));
+        // a replay of the same die with a card in is another start
+        assert!(needs_image(7, &[image], &[start(7, card)]));
+    }
+
+    #[test]
+    fn a_kept_image_stays_while_a_snapshot_names_it() {
+        let name = kept_image_name(0xfeed);
+        assert_eq!(name, "000000000000feed.nor");
+        assert_eq!(kept_file(0xfeed, "nor"), format!("{name}.gz"));
+        for (file, stays) in [
+            (kept_file(0xfeed, "nor"), true),
+            (kept_file(0xfeed, "nand"), true),
+            // what a write cut short left, another die's, and what is none
+            (format!("{name}.gz.tmp"), false),
+            (name, false),
+            (kept_file(1, "nor"), false),
+            ("notes.gz".to_owned(), false),
+        ] {
+            assert_eq!(kept_stays(&file, &[3, 0xfeed]), stays, "{file}");
+        }
+        assert!(!kept_stays("000000000000feed.nor.gz", &[]));
+    }
+
+    #[test]
+    fn a_full_storage_is_said_with_what_to_do() {
+        assert_eq!(
+            image_not_kept("Alone", "the disk is full"),
+            "Alone needs the flash image that is here now, and a copy of it could not be kept: the disk is full. Free some \
+             space, or delete Alone's snapshots, then try again"
+        );
+        assert_eq!(
+            image_not_kept("Alone", "the disk can't be written to"),
+            "Alone needs the flash image that is here now, and a copy of it could not be kept: the disk can't be written to"
+        );
+    }
 
     #[test]
     fn a_dies_hash_is_kept_as_text_and_read_back() {
@@ -276,8 +405,13 @@ mod tests {
         let die = first_die("mine.bin", &img).expect("laid");
         assert_eq!(die.len(), 16 << 20);
         assert_eq!(die.get(..img.len()), Some(&img[..]));
+        assert_eq!(laid("images/mine.bin", img), die);
         // a whole die: as it is
         assert_eq!(first_die("whole.nor", &die).expect("a whole die"), die);
+        assert_eq!(
+            laid("images/notes.txt", b"not a flash image".to_vec()),
+            b"not a flash image"
+        );
         // no flash image: why, in words
         assert!(first_die("notes.txt", b"not a flash image").is_err());
     }
@@ -290,25 +424,26 @@ mod tests {
     }
 
     #[test]
-    fn the_replays_start_dies_are_read_newest_first_then_the_image() {
-        let c: Vec<String> =
-            candidates(vec![2, 10, 1], |n| format!("replays/{n}/start.nor"), "a.fls".to_owned()).collect();
+    fn the_replays_start_dies_are_read_newest_first_then_the_kept_image_then_the_library_s() {
+        let start = |n: u64| format!("replays/{n}/start.nor");
+        let c: Vec<String> = candidates(vec![2, 10, 1], start, "kept.nor".to_owned(), "a.fls".to_owned()).collect();
         assert_eq!(
             c,
             [
                 "replays/10/start.nor",
                 "replays/2/start.nor",
                 "replays/1/start.nor",
+                "kept.nor",
                 "a.fls"
             ]
         );
         assert_eq!(
-            candidates(Vec::new(), |n| n, 0).collect::<Vec<_>>(),
-            [0],
-            "the image alone"
+            candidates(Vec::new(), |n| n, 1, 0).collect::<Vec<_>>(),
+            [1, 0],
+            "the images alone"
         );
         let held = |p: &String| (p != "replays/10/start.nor").then(|| p.clone().into_bytes());
-        let all = || candidates(vec![2, 10], |n| format!("replays/{n}/start.nor"), "a.fls".to_owned());
+        let all = || candidates(vec![2, 10], start, "kept.nor".to_owned(), "a.fls".to_owned());
         assert_eq!(
             find(all(), die_hash(b"a.fls"), held),
             Some(("a.fls".to_owned(), b"a.fls".to_vec()))

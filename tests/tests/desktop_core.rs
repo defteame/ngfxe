@@ -1173,6 +1173,347 @@ fn the_local_images_folder_is_the_desktops_image_source_by_default() {
     p.core.stop();
 }
 
+/// `die` listed as the build's ready-made image by a registry in `dir`: its id.
+fn listed_as(dir: &Path, die: &[u8]) -> String {
+    use ngfxe_tests::premade::{self, PublishedAs};
+    let release = PublishedAs {
+        firmware: "04.08",
+        ..PublishedAs::default()
+    };
+    premade::publish_as(dir, "zz-update", &release, die)
+}
+
+/// The registry in `served` asked for its images, once it lists what the one in `now` does; `false` where the
+/// environment names another.
+fn asks(p: &mut Page, served: &Path, now: &Path) -> bool {
+    p.send(json!({ "type": "catalog", "server": "" }));
+    if p.typed("catalog", T)["fixed"] == true {
+        return false;
+    }
+    let _ = std::fs::remove_dir_all(served);
+    for (rel, file) in ngfxe_app_shell::native::folders::walk(now, "", usize::MAX) {
+        let to = served.join(rel);
+        std::fs::create_dir_all(to.parent().unwrap()).unwrap();
+        std::fs::copy(file, to).unwrap();
+    }
+    let server = served.display().to_string();
+    // named the first time, then read again
+    for ask in [
+        json!({ "type": "catalog", "server": server, "enabled": true }),
+        json!({ "type": "catalog", "server": "" }),
+    ] {
+        p.send(ask);
+        p.until("the registry's images", T, |e| {
+            e["type"] == "catalog" && e["error"].is_null() && e["off"].is_null()
+        });
+    }
+    true
+}
+
+/// The image `id` downloaded, or updated in its place (`replace`): how the transfer ended.
+fn fetched(p: &mut Page, id: &str, replace: bool) -> Value {
+    p.send(json!({ "type": "fetch_image", "id": id, "replace": replace }));
+    p.until("the download's end", T, |e| {
+        e["type"] == "image" && e["transfer"]["kind"] != "running"
+    })["transfer"]
+        .clone()
+}
+
+/// The running phone's snapshot saved as `name`, once the phone has run a moment: its file.
+fn saved_snapshot(p: &mut Page, name: &str) -> String {
+    p.until("the phone's steps", T, |e| {
+        e["type"] == "status" && e["steps"].as_u64().is_some_and(|s| s > 0)
+    });
+    p.send(json!({ "type": "phone", "cmd": "save_snapshot", "name": name }));
+    let named = |s: &Value| s["name"] == name;
+    let l = p.until("the snapshot listed by its name", T, |e| {
+        e["type"] == "snapshots" && e["list"].as_array().is_some_and(|l| l.iter().any(named))
+    });
+    let one = l["list"].as_array().unwrap().iter().find(|s| named(s)).unwrap();
+    one["file"].as_str().unwrap().to_owned()
+}
+
+/// What a start of the phone `key` from the snapshot `snap` is refused with; `None`: it runs, and is closed again.
+fn refusal(p: &mut Page, key: &str, options: &Value, snap: &str) -> Option<Value> {
+    p.send(json!({ "type": "open", "key": key, "options": options, "from": { "snapshot": snap }, "dsp": "hle" }));
+    let t = Instant::now();
+    loop {
+        match p.rx.recv_timeout(T.saturating_sub(t.elapsed())) {
+            Ok(Said::Event(e)) if e["type"] == "state" && e["state"] == "running" => break,
+            Ok(Said::Event(e)) if e["type"] == "state" && !e["state"]["refused"].is_null() => {
+                return Some(e["state"]["refused"].clone());
+            }
+            Ok(_) => {}
+            Err(_) => panic!("neither run nor refused"),
+        }
+    }
+    close(p);
+    None
+}
+
+/// The images kept in the phone folder `folder`, by their files' names.
+fn kept_images(folder: &Path) -> Vec<String> {
+    let mut v: Vec<String> = std::fs::read_dir(folder.join("replays").join("images"))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    v.sort();
+    v
+}
+
+/// Every file under `dir`, by its path there, with its bytes' SHA-256.
+fn files_of(dir: &Path) -> Vec<(String, String)> {
+    let files = ngfxe_app_shell::native::folders::walk(dir, "", usize::MAX);
+    let sum = |p: &Path| ngfxe_digest::sha256_hex(&std::fs::read(p).unwrap()).to_string();
+    files.into_iter().map(|(rel, p)| (rel, sum(&p))).collect()
+}
+
+/// What *Storage…* counts for the phones, bytes.
+fn phones_bytes(p: &mut Page) -> u64 {
+    p.send(json!({ "type": "storage" }));
+    let e = p.typed("storage", T);
+    let parts = e["parts"].as_array().cloned().unwrap_or_default();
+    let phones = parts.iter().find(|x| x["kind"] == "phones");
+    phones.and_then(|x| x["bytes"].as_u64()).unwrap_or(0)
+}
+
+/// A phone whose flash image the library updates, rebuilds or deletes keeps its snapshots: one taken in its first
+/// session, which starts from the image itself and leaves no copy of it, starts and exports after, though it was never
+/// opened before. The image is kept in the folder of each phone that needs it before the other takes its place, for a
+/// phone that runs from it too; counted among the phones' files; duplicated and exported with the snapshots; and gone
+/// with the last snapshot that names it. An update that ends between the two leaves the image that was there; one that
+/// cannot keep it says so, and leaves it too. No firmware: the phone is the synthetic one.
+#[test]
+fn a_first_sessions_snapshot_outlives_its_flash_image() {
+    use ngfxe_tests::premade;
+    let test = "a_first_sessions_snapshot_outlives_its_flash_image";
+    let scratch = TempDir::new("desktop-core-update").expect("a scratch directory");
+    let d = scratch.path();
+    let (old, new) = (premade::running_die(1), premade::running_die(2));
+    let hash = |die: &[u8]| format!("{:016x}", ngfxe_app_shell::startdie::die_hash(die));
+    let kept_as = |die: &[u8]| vec![format!("{}.nor.gz", hash(die))];
+    let (served, first, second) = (d.join("served"), d.join("first"), d.join("second"));
+    let (id, newer) = (listed_as(&first, &old), listed_as(&second, &new));
+    let script = Arc::new(Script::default());
+    let mut p = start_with(d, None, Some(Arc::clone(&script)));
+    p.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    p.typed("ready", T);
+    let lib = identified(&mut p);
+    if !asks(&mut p, &served, &first) {
+        p.core.stop();
+        return skip(test, "NGFXE_IMAGE_SERVER is set: the server cannot be named here");
+    }
+    let image = fetched(&mut p, &id, false)["key"].as_str().unwrap().to_owned();
+    let die = PathBuf::from(&image);
+    assert_eq!(std::fs::read(&die).unwrap(), old);
+    p.send(json!({ "type": "refresh" }));
+    p.until("the image listed", T, |e| {
+        e["type"] == "library" && row(e, &image).is_some()
+    });
+    let mut options = lib["defaults"].clone();
+    options["keep_state"] = json!(true);
+    let phone = |p: &mut Page, name: &str| {
+        p.send(json!({ "type": "make_phone", "image": image, "name": name, "options": options, "dsp": "hle" }));
+        let (key, _) = made(p);
+        let folder = d.join("data").join("phones").join(key.trim_start_matches("phone:"));
+        (key, folder)
+    };
+    // each one's first session, from the image: one with a snapshot never opened, one with none
+    let (alone, alone_dir) = phone(&mut p, "Alone");
+    power_on(&mut p, &alone, &options, json!("kept"), "hle");
+    let alone_snap = saved_snapshot(&mut p, "Before");
+    close(&mut p);
+    let (plain, plain_dir) = phone(&mut p, "Plain");
+    power_on(&mut p, &plain, &options, json!("kept"), "hle");
+    close(&mut p);
+    // and one with a snapshot of its second session too, from the memory it kept (another die: a byte of its own)
+    let (twice, twice_dir) = phone(&mut p, "Twice");
+    power_on(&mut p, &twice, &options, json!("kept"), "hle");
+    let twice_first = saved_snapshot(&mut p, "First");
+    close(&mut p);
+    let memory = twice_dir.join("media").join("upp.nor");
+    let mut own = std::fs::read(&memory).unwrap();
+    let at = own.len() / 2 + 1;
+    own[at] = 0;
+    std::fs::write(&memory, &own).unwrap();
+    power_on(&mut p, &twice, &options, json!("kept"), "hle");
+    let twice_second = saved_snapshot(&mut p, "Second");
+    close(&mut p);
+
+    // the zip of a phone whose snapshot only the library's image serves has that image
+    let zip = d.join("alone.zip");
+    script.answer(vec![zip.clone()]);
+    p.send(json!({ "type": "export", "key": alone }));
+    p.typed("saved", T);
+    let zipped = std::fs::read(&zip).unwrap();
+    let inside = format!("/replays/images/{}", kept_as(&old)[0]);
+    assert!(
+        String::from_utf8_lossy(&zipped).contains(&inside),
+        "{inside} in the zip"
+    );
+    assert_eq!(kept_images(&alone_dir), Vec::<String>::new(), "nothing kept yet");
+
+    // an image that cannot be kept stays, and why is said (a file is in the folder's way)
+    let blocked = alone_dir.join("replays").join("images");
+    std::fs::write(&blocked, b"in the way").unwrap();
+    assert!(asks(&mut p, &served, &second));
+    let end = fetched(&mut p, &newer, true);
+    let why = end["why"].as_str().unwrap_or_default();
+    assert!(
+        end["kind"] == "failed" && why.contains("Alone needs the flash image that is here now"),
+        "{end}"
+    );
+    assert_eq!(std::fs::read(&die).unwrap(), old, "the image stays");
+    std::fs::remove_file(&blocked).unwrap();
+
+    // an update that fails once the image was kept (a folder where the other's temporary goes): nothing changed, and
+    // the room is free again
+    let counted = phones_bytes(&mut p);
+    let mut temporary = die.clone().into_os_string();
+    temporary.push(format!(".tmp-{}", std::process::id()));
+    std::fs::create_dir_all(&temporary).unwrap();
+    assert_eq!(fetched(&mut p, &newer, true)["kind"], "failed");
+    assert_eq!(std::fs::read(&die).unwrap(), old, "the image stays");
+    assert_eq!(kept_images(&alone_dir), Vec::<String>::new());
+    // the line a replay's start gets as it is first looked at apart
+    let line = 64;
+    assert!((counted..counted + line).contains(&phones_bytes(&mut p)));
+    std::fs::remove_dir(&temporary).unwrap();
+
+    // one cut between the two, the app gone: the image is kept, the library's is as it was, and part of the other lies
+    // beside it. The app started again, the snapshot starts, and the update goes on whole
+    let (cut, cut_dir) = phone(&mut p, "Cut");
+    power_on(&mut p, &cut, &options, json!("kept"), "hle");
+    let cut_snap = saved_snapshot(&mut p, "Before");
+    close(&mut p);
+    let packed = ngfxe_app_shell::native::launch::pack_image(&die, &old).unwrap();
+    ngfxe_app_shell::native::launch::keep_image(&cut_dir.join("replays"), &packed).unwrap();
+    std::fs::write(&temporary, &new[..new.len() / 2]).unwrap();
+    p.core.stop();
+    let mut p = start_with(d, None, Some(Arc::clone(&script)));
+    p.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    p.typed("ready", T);
+    identified(&mut p);
+    assert_eq!(refusal(&mut p, &cut, &options, &cut_snap), None);
+    assert_eq!(kept_images(&cut_dir), kept_as(&old));
+
+    // the update whole: the other image is the library's, and each phone that needs the one that went has it, once,
+    // among its own files; the phone with no snapshot does not
+    assert!(asks(&mut p, &served, &second));
+    let counted = phones_bytes(&mut p);
+    let end = fetched(&mut p, &newer, true);
+    assert_eq!((&end["kind"], &end["key"]), (&json!("done"), &json!(image)), "{end}");
+    assert_eq!(std::fs::read(&die).unwrap(), new);
+    let of = |dir: &Path| std::fs::metadata(dir.join("replays/images").join(&kept_as(&old)[0])).map_or(0, |m| m.len());
+    assert!(of(&alone_dir) > 0 && of(&alone_dir) == of(&twice_dir));
+    assert_eq!(kept_images(&plain_dir), Vec::<String>::new());
+    assert_eq!(kept_images(&cut_dir), kept_as(&old));
+    let two = counted + 2 * of(&alone_dir);
+    assert!((two..two + line).contains(&phones_bytes(&mut p)));
+
+    // a phone of the other image, and that one updated in its turn, twice: each phone keeps the one it needs, and no
+    // second copy of it
+    let (later, later_dir) = phone(&mut p, "Later");
+    power_on(&mut p, &later, &options, json!("kept"), "hle");
+    let later_snap = saved_snapshot(&mut p, "Before");
+    close(&mut p);
+    let mut counted = Vec::new();
+    for (registry, id) in [(&first, &id), (&second, &newer)] {
+        assert!(asks(&mut p, &served, registry));
+        assert_eq!(fetched(&mut p, id, true)["kind"], "done");
+        assert_eq!(kept_images(&later_dir), kept_as(&new));
+        for dir in [&alone_dir, &twice_dir, &cut_dir] {
+            assert_eq!(kept_images(dir), kept_as(&old));
+        }
+        counted.push(phones_bytes(&mut p));
+    }
+    assert_eq!(counted[0], counted[1]);
+    assert_eq!(refusal(&mut p, &later, &options, &later_snap), None);
+
+    // the snapshot never opened starts and exports from the one kept
+    let out = d.join("out.nor");
+    let exported = |p: &mut Page, key: &str, snap: &str| {
+        script.answer(vec![out.clone()]);
+        p.send(json!({ "type": "export_image", "key": key, "name": "out.nor", "snapshot": snap }));
+        p.until("the image written", T, |e| {
+            e["type"] == "saved" || e["type"] == "failed"
+        })
+    };
+    assert_eq!(exported(&mut p, &alone, &alone_snap)["type"], "saved");
+    assert_eq!(std::fs::read(&out).unwrap(), old, "the image the snapshot was taken on");
+    // a duplicate has it too, before either was opened
+    p.send(json!({ "type": "copy_phone", "key": alone, "name": "Copy" }));
+    let (copy, _) = made(&mut p);
+    let copy_dir = d.join("data").join("phones").join(copy.trim_start_matches("phone:"));
+    let copy_snap = copy_dir
+        .join("snapshots")
+        .join(Path::new(&alone_snap).file_name().unwrap());
+    let copy_snap = copy_snap.display().to_string().replace('\\', "/");
+    assert_eq!(refusal(&mut p, &copy, &options, &copy_snap), None);
+    assert_eq!(refusal(&mut p, &alone, &options, &alone_snap), None);
+    // from then on too, and with the phone's own memory
+    assert_eq!(refusal(&mut p, &alone, &options, &alone_snap), None);
+    power_on(&mut p, &alone, &options, json!("kept"), "hle");
+    close(&mut p);
+
+    // the image goes with the last snapshot that names it
+    assert_eq!(kept_images(&alone_dir), kept_as(&old));
+    p.send(json!({ "type": "remove_snapshot", "key": alone, "file": alone_snap }));
+    p.typed("snapshots", T);
+    phones_when(&mut p, "the phone without its snapshot", |e| {
+        card(e, &alone).is_some_and(|c| c["snapshots"] == 0)
+    });
+    assert!(
+        !alone_dir.join("replays").join("images").exists(),
+        "nothing of it stays"
+    );
+
+    // an image gone already (an update of an earlier version kept none): said in plain words, nothing of the phone
+    // changed, and its memory and its other snapshot start
+    std::fs::remove_dir_all(twice_dir.join("replays").join("images")).unwrap();
+    let before = files_of(&twice_dir);
+    let said = refusal(&mut p, &twice, &options, &twice_first).expect("refused");
+    assert_eq!(said, json!([ngfxe_app_shell::startdie::SNAPSHOT_WITHOUT_IMAGE]));
+    assert_eq!(files_of(&twice_dir), before);
+    let end = exported(&mut p, &twice, &twice_first);
+    let why = end["message"].as_str().unwrap_or_default();
+    assert!(why.contains(ngfxe_app_shell::startdie::NO_START_DIE), "{end}");
+    assert_eq!(refusal(&mut p, &twice, &options, &twice_second), None);
+    power_on(&mut p, &twice, &options, json!("kept"), "hle");
+    close(&mut p);
+
+    // an image that goes while a phone runs from it: a snapshot saved after starts as one saved before
+    let (runs, runs_dir) = phone(&mut p, "Runs");
+    power_on(&mut p, &runs, &options, json!("kept"), "hle");
+    assert!(asks(&mut p, &served, &first));
+    assert_eq!(fetched(&mut p, &id, true)["kind"], "done");
+    assert_eq!(std::fs::read(&die).unwrap(), old);
+    assert_eq!(kept_images(&runs_dir), kept_as(&new));
+    let runs_snap = saved_snapshot(&mut p, "After");
+    close(&mut p);
+    assert_eq!(refusal(&mut p, &runs, &options, &runs_snap), None);
+    // one that saved none keeps nothing once it stops
+    let (none, none_dir) = phone(&mut p, "None");
+    power_on(&mut p, &none, &options, json!("kept"), "hle");
+    // and an image deleted is kept as one updated is
+    let (gone, gone_dir) = {
+        p.send(json!({ "type": "remove", "key": image }));
+        phones_when(&mut p, "the image gone", |e| row(e, &image).is_none());
+        (die.exists(), kept_images(&none_dir))
+    };
+    assert_eq!((gone, gone_dir), (false, kept_as(&old)));
+    close(&mut p);
+    assert_eq!(kept_images(&none_dir), Vec::<String>::new());
+    // it starts again once the library has the image again
+    assert_eq!(fetched(&mut p, &id, true)["kind"], "done");
+    phones_when(&mut p, "the image listed again", |e| row(e, &image).is_some());
+    power_on(&mut p, &none, &options, json!("kept"), "hle");
+    close(&mut p);
+    p.core.stop();
+}
+
 /// A phone made from a firmware image, named, started and snapshotted by name; a Live change (screen size) kept at
 /// once and an On-restart one (battery) at the next start; snapshots listed newest first, one restored; renamed,
 /// duplicated with its snapshots, the copy deleted.

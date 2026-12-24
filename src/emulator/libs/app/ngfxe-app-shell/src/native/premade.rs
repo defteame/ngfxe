@@ -46,6 +46,7 @@ pub use ngfxe_images::offer::Transfer;
 use ngfxe_images::offer::{self, Action, Local};
 pub use ngfxe_images::offer::{Lay, Ours, This};
 use ngfxe_images::source::{Location, Source};
+pub use ngfxe_images::store::GivesWay;
 use ngfxe_images::store::{self, DieCache, FetchError, Fetched, Signed};
 use ngfxe_signing::PublicKey;
 use serde::{Deserialize, Serialize};
@@ -471,6 +472,8 @@ pub struct Premade {
     /// What a pre-built image must have been made by to fit: its host's factory revision and machine behaviour, and the
     /// lays' with their own (the shell links no machine: its host says which it runs).
     ours: Ours,
+    /// What a die of the cache gives way through, where the host keeps some.
+    guard: Option<Arc<dyn GivesWay>>,
 }
 
 impl Premade {
@@ -493,7 +496,13 @@ impl Premade {
             shared: Arc::new(Mutex::new(Shared::default())),
             notify,
             ours: ours.into(),
+            guard: None,
         }
+    }
+
+    /// The host's guard, asked before a die of the cache gives way to a download ([`DieCache::guarded`]).
+    pub fn set_guard(&mut self, guard: Arc<dyn GivesWay>) {
+        self.guard = Some(guard);
     }
 
     /// The host's defaults, given after the start (the desktop app's build's).
@@ -638,7 +647,11 @@ impl Premade {
     /// The die cache downloads go to.
     #[must_use]
     pub fn cache(&self) -> Option<DieCache> {
-        self.cache.clone().map(DieCache::new)
+        let cache = DieCache::new(self.cache.clone()?);
+        Some(match &self.guard {
+            Some(g) => cache.guarded(Arc::clone(g)),
+            None => cache,
+        })
     }
 
     /// Where the last good lists are kept: beside the die cache.

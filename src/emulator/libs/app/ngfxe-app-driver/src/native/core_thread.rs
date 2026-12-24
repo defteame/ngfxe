@@ -10,6 +10,7 @@ mod capture;
 mod card;
 mod files;
 mod images;
+mod kept_images;
 mod open;
 mod phone_files;
 mod phones;
@@ -262,7 +263,7 @@ pub(super) fn run(
         skins,
         page_file: options.page_file,
         running_board: None,
-        images: Images::new(premade),
+        images: Images::new(premade, Arc::new(kept_images::KeptImages::new(options.roots.clone()))),
         builds: build::Builds::default(),
         files: phone_files::PhoneFiles::new(options.files.clone()),
         drop_into: None,
@@ -1316,6 +1317,8 @@ impl Core {
         let _ = self.services.keeper.flush(KEEPER_WAIT);
         self.look_kept();
         self.phone = None;
+        // no more snapshots of this session: the image it ran from stays kept for those it has, where it went meanwhile
+        self.images.kept.closed();
         self.running_board = None;
         self.running.store(false, std::sync::atomic::Ordering::Relaxed);
         self.services.pc = None;

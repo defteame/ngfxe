@@ -11,9 +11,10 @@ use ngfxe_emu_proto::options::SessionOptions;
 use crate::launch::{Place, needed, prunable, replay_numbers, replays};
 use crate::native::folders::{PhoneDir, write_atomic};
 use crate::native::images::PhoneImage;
-use crate::startdie;
+use crate::startdie::{self, PackedImage};
 use ngfxe_app_model::folder;
 use ngfxe_app_model::options::PhoneOptions;
+use ngfxe_host::files;
 
 /// What a launch starts from.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -90,16 +91,18 @@ pub fn replay_numbers_in(root: &Path) -> Vec<u64> {
 }
 
 /// The start die whose hash is `die`, as a snapshot's head names it ([`startdie`]), and its bytes: among the replay
-/// folders in `replays`, newest first, then `image`. `fits`: whether what lies beside it is the snapshot's too. A
-/// replay's copy is read only where the hash kept beside it is the snapshot's ([`start_hash`]).
+/// folders in `replays`, newest first, then the image kept there by that hash ([`kept_image`]), then `image`. `fits`:
+/// whether what lies beside it is the snapshot's too. A replay's copy is read only where the hash kept beside it is the
+/// snapshot's ([`start_hash`]).
 #[must_use]
 pub fn start_die(replays: &Path, image: &Path, die: u64, fits: impl Fn(&Path) -> bool) -> Option<(PathBuf, Vec<u8>)> {
     let start = |n: u64| replays.join(n.to_string()).join(folder::START_DIE);
-    let all = startdie::candidates(replay_numbers_in(replays), start, image.to_path_buf());
+    let kept = kept_image(replays, die);
+    let all = startdie::candidates(replay_numbers_in(replays), start, kept.clone(), image.to_path_buf());
     let read = |c: &PathBuf| {
         let b = if c.as_path() == image {
             std::fs::read(c).ok()?
-        } else if c.parent().and_then(start_hash) == Some(die) {
+        } else if *c == kept || c.parent().and_then(start_hash) == Some(die) {
             read_from(c).ok()?
         } else {
             return None;
@@ -307,6 +310,76 @@ pub fn sweep_cards(dir: &PhoneDir) {
     }
 }
 
+/// Where the flash image of hash `die` is kept for a phone's snapshots ([`startdie::KEPT_IMAGES`]), by the name it is
+/// read by ([`read_from`]); `replays`: the phone's replay folders' folder.
+#[must_use]
+pub fn kept_image(replays: &Path, die: u64) -> PathBuf {
+    replays.join(startdie::KEPT_IMAGES).join(startdie::kept_image_name(die))
+}
+
+/// The flash image `image`, whose die is `die`, with the media beside it (`MEDIA_BESIDE_IMAGE`), as it is kept.
+///
+/// # Errors
+/// A medium that is there and does not read, in the host's words.
+pub fn pack_image(image: &Path, die: &[u8]) -> Result<PackedImage, String> {
+    let hash = startdie::die_hash(die);
+    let mut files = Vec::new();
+    for slot in ngfxe_app_model::store::layout::MEDIA_BESIDE_IMAGE {
+        let at = image.with_extension(slot);
+        match std::fs::read(&at) {
+            Ok(b) => files.push((startdie::kept_file(hash, slot), ngfxe_host::gzip::pack(&b))),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => return Err(format!("{}: {e}", at.display())),
+        }
+    }
+    files.push((startdie::kept_file(hash, "nor"), ngfxe_host::gzip::pack(die)));
+    Ok(PackedImage { die: hash, files })
+}
+
+/// Keeps `image` for the phone whose replay folders are in `replays` ([`kept_image`]), its die last, so an image that
+/// is there is whole: `false` where it was kept already. One that cannot be kept leaves nothing.
+///
+/// # Errors
+/// The write, in a person's words.
+pub fn keep_image(replays: &Path, image: &PackedImage) -> Result<bool, String> {
+    let at = kept_image(replays, image.die);
+    if packed(&at).is_file() {
+        return Ok(false);
+    }
+    for (name, bytes) in &image.files {
+        let p = at.with_file_name(name);
+        if let Err(e) = files::write_atomic(&p, &files::sibling(&p, ".tmp"), bytes) {
+            let _ = std::fs::remove_file(files::sibling(&p, ".tmp"));
+            drop_image(replays, image);
+            return Err(files::refusal(&e.error).to_owned());
+        }
+    }
+    Ok(true)
+}
+
+/// Takes back what [`keep_image`] kept.
+pub fn drop_image(replays: &Path, image: &PackedImage) {
+    let root = replays.join(startdie::KEPT_IMAGES);
+    for (name, _) in &image.files {
+        let _ = std::fs::remove_file(root.join(name));
+    }
+    // gone with its last file
+    let _ = std::fs::remove_dir(&root);
+}
+
+/// Removes the flash images kept for a phone that no snapshot of it names any more ([`startdie::kept_stays`]; `named`:
+/// the dies its snapshots name), and what a write cut short left there.
+pub fn sweep_images(dir: &PhoneDir, named: &[u64]) {
+    let root = dir.replays().join(startdie::KEPT_IMAGES);
+    for e in std::fs::read_dir(&root).into_iter().flatten().flatten() {
+        if !startdie::kept_stays(&e.file_name().to_string_lossy(), named) {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+    // gone with its last file
+    let _ = std::fs::remove_dir(&root);
+}
+
 /// Keeps `bytes`, a medium a session starts from, as its replay folder's copy by the name its log gives (`copy`: the
 /// folder's `start.nor`, or a medium's beside it): packed beside that name ([`packed`]), so a folder holds about half
 /// of a die or less for each session it keeps.
@@ -461,6 +534,54 @@ mod tests {
             assert_eq!(read_from(&f.join(START_DIE)).unwrap(), die(n));
         }
         assert_eq!(last_replay_start(&dir), Some(dir.replays().join("12").join(START_DIE)));
+    }
+
+    /// The library's image kept for a snapshot, with the medium beside it, once whatever is asked: found by its hash
+    /// after another took its place, taken back whole, and swept once no snapshot names it, with what a cut write left.
+    #[test]
+    fn an_image_kept_for_a_snapshot_is_found_until_no_snapshot_names_it() {
+        let t = TempDir::new("replays-images").unwrap();
+        let dir = PhoneDir::new(t.path().join("phone"));
+        let image = t.path().join("final.nor");
+        write_atomic(&image, &die(1)).unwrap();
+        write_atomic(&image.with_extension("nand"), b"the other medium").unwrap();
+        let hash = die_hash(&die(1));
+        let packed_image = pack_image(&image, &die(1)).unwrap();
+        let root = dir.replays().join(startdie::KEPT_IMAGES);
+        let here = || {
+            let mut v: Vec<String> = std::fs::read_dir(&root)
+                .into_iter()
+                .flatten()
+                .flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect();
+            v.sort();
+            v
+        };
+        assert_eq!(keep_image(&dir.replays(), &packed_image), Ok(true));
+        assert_eq!(keep_image(&dir.replays(), &packed_image), Ok(false), "kept already");
+        let whole = [format!("{hash:016x}.nand{GZ}"), format!("{hash:016x}.nor{GZ}")];
+        assert_eq!(here(), whole);
+        // another in the library's place: the snapshot's is found, the medium beside it by its name
+        write_atomic(&image, &die(2)).unwrap();
+        let (at, found) = start_die(&dir.replays(), &image, hash, |_| true).expect("the kept image");
+        assert_eq!((at.clone(), found), (kept_image(&dir.replays(), hash), die(1)));
+        assert_eq!(read_from(&at.with_extension("nand")).unwrap(), b"the other medium");
+        // it is no session's folder
+        assert_eq!(numbers(&dir), Vec::<u64>::new());
+        write_atomic(&root.join(format!("{hash:016x}.nor{GZ}.tmp")), b"cut").unwrap();
+        sweep_images(&dir, &[hash, 7]);
+        assert_eq!(here(), whole);
+        sweep_images(&dir, &[7]);
+        assert!(!root.exists());
+        // taken back; and one that cannot be written leaves nothing (a file where its folder goes)
+        assert_eq!(keep_image(&dir.replays(), &packed_image), Ok(true));
+        drop_image(&dir.replays(), &packed_image);
+        assert!(!root.exists());
+        write_atomic(&root, b"in the way").unwrap();
+        assert!(keep_image(&dir.replays(), &packed_image).is_err());
+        assert_eq!(std::fs::read(&root).unwrap(), b"in the way");
+        assert_eq!(start_die(&dir.replays(), &image, hash, |_| true), None);
     }
 
     #[test]

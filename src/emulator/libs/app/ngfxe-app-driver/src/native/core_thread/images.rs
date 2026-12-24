@@ -10,14 +10,16 @@
 
 use std::collections::BTreeMap;
 use std::path::Path;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use ngfxe_app_model::recent::path_same;
 use ngfxe_app_proto::premade::{ImageTransfer, RegistryChange};
 use ngfxe_app_proto::protocol::Event;
-use ngfxe_app_shell::native::premade::{Premade, Settings, Transfer};
+use ngfxe_app_shell::native::premade::{GivesWay, Premade, Settings, Transfer};
 
 use super::Core;
+use super::kept_images::KeptImages;
 
 /// How often a download's progress is told the page, at most.
 const PROGRESS_EVERY: Duration = Duration::from_millis(200);
@@ -26,6 +28,8 @@ const PROGRESS_EVERY: Duration = Duration::from_millis(200);
 pub(in crate::native) struct Images {
     /// The shell's pre-built images.
     pub(in crate::native) premade: Premade,
+    /// Keeps an image for the phones whose snapshots need it before it goes.
+    pub(super) kept: Arc<KeptImages>,
     /// An offer was asked for and is loading: it is sent once loaded.
     asked: bool,
     /// Each download as last told, and when.
@@ -33,10 +37,12 @@ pub(in crate::native) struct Images {
 }
 
 impl Images {
-    /// Over the shell's pre-built images.
-    pub(in crate::native) fn new(premade: Premade) -> Images {
+    /// Over the shell's pre-built images, whose downloads ask `kept` before an image gives way.
+    pub(in crate::native) fn new(mut premade: Premade, kept: Arc<KeptImages>) -> Images {
+        premade.set_guard(Arc::clone(&kept) as Arc<dyn GivesWay>);
         Images {
             premade,
+            kept,
             asked: false,
             told: BTreeMap::new(),
         }

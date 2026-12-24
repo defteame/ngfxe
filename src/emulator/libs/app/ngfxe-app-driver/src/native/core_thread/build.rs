@@ -16,9 +16,9 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::Sender;
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 
 use ngfxe_app_model::command::Notice;
@@ -26,9 +26,11 @@ use ngfxe_app_proto::protocol::Event;
 use ngfxe_app_proto::support::{BuildProgress, FirmwareFile};
 use ngfxe_emu_factory::personal::{self, Built};
 use ngfxe_emu_factory::{FactoryError, FileError, Host, Progress};
+use ngfxe_emu_proto::factory;
 use ngfxe_host::files;
 
 use super::files::name_of;
+use super::kept_images::KeptImages;
 use super::{Core, In};
 
 /// The builds under way, each with its cancel flag.
@@ -38,18 +40,41 @@ pub(in crate::native) struct Builds {
 }
 
 /// A factory host over a die cache on disk: reports the stages a build reaches as `build` events and checks the cancel
-/// flag between stages.
+/// flag between stages. The die a build takes the place of is kept first for the phones whose snapshots need it
+/// (`super::kept_images`); where it can't be, it stays and the build stops.
 struct CacheHost {
     dies: PathBuf,
     build: String,
     me: Sender<In>,
     cancel: Arc<AtomicBool>,
     t0: Instant,
+    kept: Arc<KeptImages>,
+    /// Why the die there could not be kept.
+    not_kept: Mutex<Option<String>>,
 }
 
 impl CacheHost {
     fn path(&self, rel: &str) -> PathBuf {
         files::under(&self.dies, rel)
+    }
+
+    /// Runs `change` on the cache's file `rel`, once the die it is of is kept, where it is a die's or that of a medium
+    /// beside one.
+    fn change(&self, rel: &str, change: impl FnOnce(&Path) -> Result<(), String>) -> Result<(), String> {
+        let p = self.path(rel);
+        let die = p.with_extension("nor");
+        if !(factory::is_die(&name_of(&die)) && die.is_file()) {
+            return change(&p);
+        }
+        self.kept.give_way(&die, || change(&p)).unwrap_or_else(|why| {
+            *self.not_kept.lock().unwrap_or_else(PoisonError::into_inner) = Some(why.clone());
+            Err(why)
+        })
+    }
+
+    /// Why the build stopped before it changed anything of the die there.
+    fn not_kept(&self) -> Option<String> {
+        self.not_kept.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 }
 
@@ -67,12 +92,16 @@ impl Host for CacheHost {
     }
 
     fn write(&self, rel: &str, bytes: &[u8]) -> Result<(), String> {
-        let p = self.path(rel);
-        files::write_atomic(&p, &files::process_tmp(&p), bytes).map_err(|e| e.to_string())
+        self.change(rel, |p| {
+            files::write_atomic(p, &files::process_tmp(p), bytes).map_err(|e| e.to_string())
+        })
     }
 
     fn remove(&self, rel: &str) {
-        let _ = std::fs::remove_file(self.path(rel));
+        let _ = self.change(rel, |p| {
+            let _ = std::fs::remove_file(p);
+            Ok(())
+        });
     }
 
     fn now_ms(&self) -> u64 {
@@ -96,7 +125,7 @@ impl Host for CacheHost {
     }
 
     fn cancelled(&self) -> bool {
-        self.cancel.load(Ordering::Relaxed)
+        self.cancel.load(Ordering::Relaxed) || self.not_kept().is_some()
     }
 
     /// A TIKU first boot told by the phone's steps (`ngfxe_emu_factory::watch`), as `build` events; a cancel stops the
@@ -195,8 +224,11 @@ fn run(build: &str, variant: Option<&str>, paths: &[PathBuf], host: &CacheHost) 
     let files = given(paths)?;
     // another variant than the reference: its image's id, which the factory reads the files for
     let wanted = ngfxe_emu_factory::variant::die_id_of(build, variant);
-    let built = personal::build_given(&wanted, files, host)
-        .map_err(|e| if host.cancelled() { String::new() } else { why(&e) })?;
+    let built = personal::build_given(&wanted, files, host).map_err(|e| match host.not_kept() {
+        Some(why) => why,
+        None if host.cancelled() => String::new(),
+        None => why(&e),
+    })?;
     let die = host.path(&built.die);
     // where it came from, beside it (Firmware images says it is built), unless it was there already
     if !built.cached
@@ -377,6 +409,8 @@ impl Core {
             me: self.me.clone(),
             cancel,
             t0: Instant::now(),
+            kept: Arc::clone(&self.images.kept),
+            not_kept: Mutex::new(None),
         };
         let me = self.me.clone();
         let b = build.to_owned();
