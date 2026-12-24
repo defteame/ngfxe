@@ -2,6 +2,7 @@
 
 //! The MCU's waiting loops (the node's `mcu_wait` module) and its quiet reads of the CTSI and the busy die.
 
+use ngfxe_node_upp::McuWaitStats;
 use ngfxe_node_upp::inspect::Insides as _;
 
 use super::*;
@@ -294,6 +295,176 @@ fn a_waiting_loop_across_both_execution_states_is_set_as_its_state_fetches() {
         w.entered + w.resumed > 6 && w.steps > 6_000,
         "the MCU virtual in the loop ({w:?})"
     );
+}
+
+/// [`long_loop`]: its data's offset from its base, and how many words of it a pass reads, every second one.
+const LONG_DATA: u32 = 0x800;
+const LONG_READS: u32 = 59;
+/// The steps of its pass, and the instructions between its call's target and its return.
+const LONG_STEPS: u64 = 186;
+const LONG_BODY: u32 = 177;
+
+/// A waiting loop with a long way round, laid at the MCU address `b`: a two-instruction loop calls straight code that
+/// reads 59 words, runs an inner loop of three rounds, then `mid`, and returns. A pass is 186 steps over 243 words
+/// (184 of code, 59 of data) in 60 stretches of memory. Its head is `b + 8`. `r0` holds the data's address, `r4` that
+/// of a register of the DSP's interface, which is no quiet port.
+fn long_loop(b: u32, mid: [u32; 4]) -> Vec<u8> {
+    const NOP: u32 = 0xE1A0_0000;
+    // ldr r0, =data; ldr r4, =DSPMIF + 4; head: bl sub; b head; (pad)
+    let mut p = vec![0xE59F_02E0, 0xE59F_42E0, 0xEB00_0002, 0xEAFF_FFFD, 0, 0];
+    // sub: ldr r1, [r0, #8 * k] for each word
+    p.extend((0..LONG_READS).map(|k| 0xE590_1000 | (8 * k)));
+    // mov r6, #3; in: nop; subs r6, r6, #1; bne in
+    p.extend([0xE3A0_6003, NOP, 0xE256_6001, 0x1AFF_FFFC]);
+    p.extend(mid);
+    p.resize(6 + LONG_BODY as usize, NOP);
+    // bx lr; (pad); the literals
+    p.extend([0xE12F_FF1E, 0, 0, b + LONG_DATA, DSPMIF + 4]);
+    words(&p)
+}
+
+/// A node whose MCU stands at the start of [`long_loop`], its data zero, and the loop's base.
+fn long_loop_mcu(bf: &BoardFacts, dsp: Option<&[u8]>, mid: [u32; 4], wait: bool) -> (UppNode, u32) {
+    let mut n = running_mcu(bf, dsp);
+    let b = n.fab().pdram_base() + 0x1000;
+    lay(&mut n, b, &long_loop(b, mid));
+    lay(&mut n, b + LONG_DATA, &vec![0; 8 * LONG_READS as usize]);
+    reset_cpu(&mut n, b);
+    n.set_mcu_wait(wait);
+    (n, b)
+}
+
+/// A waiting loop with a long way round (the 1100's while it rings: 150 to 230 steps, through calls, over some 200
+/// words of code and 40 of data) is passed over whole, also when it changes a word and puts it back. One that counts
+/// in memory, or that reads a device, is never confirmed. Every section matches the waiting loop off, with agent 1
+/// spinning or at its `IDLE`.
+#[test]
+fn a_waiting_loop_with_a_long_way_round_passes_and_one_with_an_effect_does_not() {
+    const K: u64 = 60_000;
+    const NOP: u32 = 0xE1A0_0000;
+    // mov r3, #0
+    const CLEAR: u32 = 0xE3A0_3000;
+    type Holds = fn(&McuWaitStats) -> bool;
+    let passes: Holds = |w| w.entered > 0 && w.steps > K / 2;
+    let cases: [(&str, [u32; 4], Holds); 4] = [
+        ("a loop that only reads", [NOP; 4], passes),
+        // str r0, [r0]; mov r3, #0; str r3, [r0]
+        ("a word put back", [0xE580_0000, CLEAR, 0xE580_3000, NOP], passes),
+        // ldr r3, [r0]; add r3, r3, #1; str r3, [r0]; mov r3, #0
+        (
+            "a count in memory",
+            [0xE590_3000, 0xE283_3001, 0xE580_3000, CLEAR],
+            |w| w.compared > 0 && w.confirmed == 0 && w.steps == 0,
+        ),
+        // ldrh r3, [r4]; mov r3, #0
+        ("a device read", [0xE1D4_30B0, CLEAR, NOP, NOP], |w| {
+            w.fouled > 0 && w.confirmed == 0 && w.steps == 0
+        }),
+    ];
+    let bf = facts(BOARD);
+    let mut spin = vec![0x6A, 0xFF, 0xFF, 0x04];
+    ins(&mut spin, "0100101E 0LLLLLLL", &[(b'L', 0x80 - 2)], None);
+    for (what, mid, holds) in cases {
+        for dsp in [Some(&spin[..]), None] {
+            let at = if dsp.is_some() {
+                "the DSP spinning"
+            } else {
+                "the DSP at its IDLE"
+            };
+            let (mut a, base) = long_loop_mcu(&bf, dsp, mid, true);
+            let (mut b, _) = long_loop_mcu(&bf, dsp, mid, false);
+            for n in [&mut a, &mut b] {
+                gated_steps(n, 2);
+                assert_eq!(n.cpu().exec_pc(), base + 8, "{what}, {at}: at its head");
+                gated_steps(n, LONG_STEPS);
+                assert_eq!(n.cpu().exec_pc(), base + 8, "{what}, {at}: there again a pass on");
+            }
+            let (_, la) = interleaved_lines(&mut a, K);
+            let (_, lb) = interleaved_lines(&mut b, K);
+            assert_eq!(a.clock(), b.clock(), "{what}, {at}");
+            assert_eq!(la, lb, "{what}, {at}: the same lines at the same steps");
+            assert!(
+                sections_of(&mut a) == sections_of(&mut b),
+                "{what}, {at}: every section the interpreted loop's"
+            );
+            let w = a.mcu_wait_stats();
+            assert!(holds(&w), "{what}, {at}: {w:?}");
+        }
+    }
+}
+
+/// A recording goes on past 128 steps only where the loop has shown that it may wait. One whose core comes back to the
+/// head in the same state gets the long look and is passed over; one that counts in a register comes back in another
+/// state each time and never gets it. Where a long loop was confirmed, the next look is long at once: the loop that
+/// changes a word is recorded again in each batch, and hardly a step more is run for it.
+#[test]
+fn a_long_look_is_for_a_loop_that_comes_back_in_the_same_state() {
+    const K: u64 = 15 * 4096;
+    const NOP: u32 = 0xE1A0_0000;
+    let bf = facts(BOARD);
+    let run = |mid: [u32; 4]| {
+        let (mut n, _) = long_loop_mcu(&bf, None, mid, true);
+        cut_steps(&mut n, K, 4096, |_, _| {});
+        n.mcu_wait_stats()
+    };
+    let w = run([NOP; 4]);
+    assert!(w.long > 0 && w.steps > K * 9 / 10, "a wait: {w:?}");
+    // add r5, r5, #1
+    let w = run([0xE285_5001, NOP, NOP, NOP]);
+    assert!(
+        w.recorded > 4 && w.long == 0 && w.steps == 0,
+        "a count in a register: {w:?}"
+    );
+    // str r0, [r0]; mov r3, #0; str r3, [r0]
+    let w = run([0xE580_0000, 0xE3A0_3000, 0xE580_3000, NOP]);
+    assert!(
+        w.long >= 14 && w.steps > K * 8 / 10,
+        "a word put back, recorded in each batch: {w:?}"
+    );
+}
+
+/// The memory a long waiting loop depends on is watched to its last word: one it reads, runs or only fetches, changed
+/// between two batches, drops the parked record, and every section matches the waiting loop off. Fails if a stretch is
+/// left out.
+#[test]
+fn a_long_waiting_loop_ends_at_a_change_anywhere_in_its_memory() {
+    const K: u64 = 20_000;
+    let bf = facts(BOARD);
+    let sub = |k: u32| 24 + 4 * k;
+    let changes = [
+        ("the first word it reads", LONG_DATA, 7),
+        ("one amid them", LONG_DATA + 8 * (LONG_READS / 2), 7),
+        ("the last", LONG_DATA + 8 * (LONG_READS - 1), 7),
+        // add r5, r5, #1
+        ("an instruction amid its code", sub(100), 0xE285_5001),
+        ("the one before its return", sub(LONG_BODY - 1), 0xE285_5001),
+        ("a word past its return, only fetched", sub(LONG_BODY + 2), 7),
+    ];
+    for (what, off, v) in changes {
+        let (mut a, base) = long_loop_mcu(&bf, None, [0xE1A0_0000; 4], true);
+        let (mut b, _) = long_loop_mcu(&bf, None, [0xE1A0_0000; 4], false);
+        interleaved_steps(&mut a, K);
+        interleaved_steps(&mut b, K);
+        let w0 = a.mcu_wait_stats();
+        assert_eq!(
+            w0.parked,
+            w0.resumed + w0.dropped + 1,
+            "{what}: a record parked at the change ({w0:?})"
+        );
+        for n in [&mut a, &mut b] {
+            n.fab_mut().write(By::Runner(0), 4, base + off, v);
+            interleaved_steps(n, 1);
+        }
+        let w = a.mcu_wait_stats();
+        assert_eq!(w.dropped, w0.dropped + 1, "{what}: the record dropped ({w:?})");
+        interleaved_steps(&mut a, K);
+        interleaved_steps(&mut b, K);
+        assert_eq!(a.clock(), b.clock(), "{what}");
+        assert!(
+            sections_of(&mut a) == sections_of(&mut b),
+            "{what}: every section the interpreted loop's"
+        );
+    }
 }
 
 /// The busy die's poll of `the_mcu_s_poll_of_the_busy_die_passes_whole`, the erase ending 90,000 steps on, with agent

@@ -614,12 +614,13 @@ pub(crate) fn run(args: &[String]) -> Result<(), String> {
         // the MCU's waiting loops
         let w = n.mcu_wait_stats();
         println!(
-            "mcuwait   {} iteration(s) recorded, {} compared, {} confirmed ({} with a device phase inside, {} changing \
-             bytes and putting them back), {} fouled; the MCU virtual {} time(s), woken {}, over {} step(s): {} \
-             jump(s), {} DSP run(s), {} device phase(s) shown the iteration's bytes; {} batch(es) looked, {} passed \
-             over; {} counting loop(s) in closed form over {} step(s); entries refused {:?}; {} parked at a batch's end, \
-             {} virtual again at the next one's start, {} dropped",
+            "mcuwait   {} iteration(s) recorded ({} long look(s)), {} compared, {} confirmed ({} with a device phase \
+             inside, {} changing bytes and putting them back), {} fouled; the MCU virtual {} time(s), woken {}, over {} \
+             step(s): {} jump(s), {} DSP run(s), {} device phase(s) shown the iteration's bytes; {} batch(es) looked, \
+             {} passed over; {} counting loop(s) in closed form over {} step(s); entries refused {:?}; {} parked at a \
+             batch's end, {} virtual again at the next one's start, {} dropped",
             w.recorded,
+            w.long,
             w.compared,
             w.confirmed,
             w.moved,

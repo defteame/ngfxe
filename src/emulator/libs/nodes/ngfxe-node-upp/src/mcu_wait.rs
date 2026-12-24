@@ -44,7 +44,9 @@
 //! next edge and the poll detector's thresholds (`McuWait::devices_room`).
 //!
 //! A failing head is passed over for `2^n` visits after its `n`-th difference (`McuWait::fail`); after `n` batches in a
-//! row that confirmed no loop, the next `2^n − 1` do not look (`McuWait::batch`).
+//! row that confirmed no loop, the next `2^n − 1` do not look (`McuWait::batch`). A look ends after 128 steps, unless the
+//! loop has shown that it may be a longer wait: the core came back to the head in the same state at every visit since
+//! such a look, or a longer loop was confirmed there before (`McuWait::start`).
 //!
 //! Counting loops: a head whose two instructions are a decrement and a branch back to it is a delay loop, whose
 //! iterations differ. It is taken at its first visit in closed form (`ngfxe_cpu_arm::mgba::CountLoop`), virtual as
@@ -75,12 +77,20 @@ mod recognise;
 
 pub(crate) use drive::Virt;
 
-/// The longest iteration recorded, in steps: two passes of the busy die's poll.
-pub(crate) const MAX_PERIOD: usize = 128;
+/// The longest iteration recorded, in steps. The waiting loops seen take at most 128 (the busy die's poll, two passes,
+/// some 114), but the 1100's while a tune plays: 149, 186 or 227, the same for thousands of iterations and then another
+/// \[C:run\]. Twice its longest leaves room for more. The next in length that repeat, of 1,300 steps and more while a
+/// phone draws, do so a few times only: work, not a wait.
+pub(crate) const MAX_PERIOD: usize = 512;
+/// ... at a head that has not shown its loop may wait and be longer ([`McuWait::start`]). A look that ends in nothing
+/// costs its steps interpreted, the DSP following each: most heads in a phone at work never wait.
+const FIRST_PERIOD: usize = 128;
+/// How many heads of loops longer than [`FIRST_PERIOD`] are remembered.
+const LONG: usize = 4;
 /// How far back the pc may move and still close a loop, in bytes (the 3220's erase poll's back edge is 72).
 pub(crate) const MAX_BACK: u32 = 128;
-/// The most cells an iteration may depend on.
-const MAX_CELLS: usize = 128;
+/// The most stretches of memory an iteration may depend on ([`Cells`]); the 1100's loop has 44.
+const MAX_STRETCHES: usize = 128;
 /// The most visits a failing head is passed over for: `2^MAX_FAILS`.
 const MAX_FAILS: u32 = 8;
 
@@ -378,8 +388,8 @@ fn window_of(cpu: &Arm7tdmi<Arm7tdmiBe32, Fab>, f: &Fab) -> Option<Window> {
     ))
 }
 
-/// A cell the loop depends on: where its bytes are held (the store, the offset), how many, and their values at the
-/// confirming visit.
+/// A few bytes the loop reads, writes or fetches: where they are held (the store, the offset), how many, and their
+/// values when looked at.
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
 struct Cell {
     store: StoreId,
@@ -389,25 +399,15 @@ struct Cell {
 }
 
 impl Cell {
-    /// The cell of `n` bytes at MCU address `a`, as the view backs them (through an alias, as the bus resolves it),
-    /// when one region's backing holds them all.
+    /// The cell of `n` bytes at MCU address `a`, as the view backs them ([`backed`]), when one region's backing holds
+    /// them all.
     fn at(f: &Fab, a: u32, n: u8) -> Option<Cell> {
-        let v = &f.view;
-        let r = v.region(v.region_at(a)?)?;
-        let eff = a.wrapping_add(r.alias_delta as u32);
-        let t = if r.alias_delta != 0 {
-            v.region(v.region_at(eff)?)?
-        } else {
-            r
-        };
-        let b = t.backing?;
-        let off = b.offset.wrapping_add(eff.wrapping_sub(t.base));
-        let end = u64::from(eff) + u64::from(n);
-        if end > u64::from(t.base) + u64::from(t.size) || n > 4 {
+        let (store, off, room) = backed(f, a)?;
+        if u64::from(n) > room || n > 4 {
             return None;
         }
         let mut c = Cell {
-            store: b.store,
+            store,
             off,
             n,
             bytes: [0; 4],
@@ -424,11 +424,76 @@ impl Cell {
         let at = self.off as usize;
         f.stores.bytes(self.store).get(at..at + usize::from(self.n))
     }
+}
 
-    /// Whether they are the ones taken.
-    fn same(&self, f: &Fab) -> bool {
-        self.now(f) == Some(&self.bytes[..usize::from(self.n)])
+/// The memory a loop depends on, with its bytes at the confirming visit, as unbroken stretches of the stores that hold
+/// it: a pass is straight code for the most part, so its hundreds of words are a few dozen stretches, compared after
+/// every device phase while the MCU is virtual.
+#[derive(Clone, Debug, Default)]
+struct Cells {
+    /// Each stretch: its store, its offset there and its length.
+    parts: Vec<(StoreId, u32, u32)>,
+    /// Their bytes, one stretch after the other.
+    bytes: Vec<u8>,
+}
+
+impl Cells {
+    fn clear(&mut self) {
+        self.parts.clear();
+        self.bytes.clear();
     }
+
+    /// Takes the bytes at the MCU addresses `[from, to)` as the view backs them (through an alias, as the bus resolves
+    /// it), a stretch for each region they cross. `false` when a region holds no bytes or there are more than
+    /// [`MAX_STRETCHES`].
+    fn take(&mut self, f: &Fab, from: u64, to: u64) -> bool {
+        let mut a = from;
+        while a < to {
+            let Some((store, off, room)) = u32::try_from(a).ok().and_then(|a| backed(f, a)) else {
+                return false;
+            };
+            let n = room.min(to - a);
+            let at = off as usize;
+            let Some(now) = f.stores.bytes(store).get(at..at + n as usize) else {
+                return false;
+            };
+            if self.parts.len() == MAX_STRETCHES {
+                return false;
+            }
+            self.parts.push((store, off, n as u32));
+            self.bytes.extend_from_slice(now);
+            a += n;
+        }
+        true
+    }
+
+    /// Whether memory holds the bytes taken.
+    fn same(&self, f: &Fab) -> bool {
+        let mut left = &self.bytes[..];
+        self.parts.iter().all(|&(store, off, n)| {
+            let (then, rest) = left.split_at(n as usize);
+            left = rest;
+            let at = off as usize;
+            f.stores.bytes(store).get(at..at + n as usize) == Some(then)
+        })
+    }
+}
+
+/// Where the view backs MCU address `a` (through an alias, as the bus resolves it): the store, the offset there, and
+/// how many bytes from it on the same region holds.
+fn backed(f: &Fab, a: u32) -> Option<(StoreId, u32, u64)> {
+    let v = &f.view;
+    let r = v.region(v.region_at(a)?)?;
+    let eff = a.wrapping_add(r.alias_delta as u32);
+    let t = if r.alias_delta != 0 {
+        v.region(v.region_at(eff)?)?
+    } else {
+        r
+    };
+    let b = t.backing?;
+    let (at, into) = (a.wrapping_sub(r.base), eff.wrapping_sub(t.base));
+    let room = u64::from(r.size.saturating_sub(at)).min(u64::from(t.size.saturating_sub(into)));
+    (room != 0).then_some((b.store, b.offset.wrapping_add(into), room))
 }
 
 /// What the skip did (this process's work, not state).
@@ -442,6 +507,8 @@ pub struct McuWaitStats {
     pub confirmed: u64,
     /// Recordings fouled by the loop's own accesses.
     pub fouled: u64,
+    /// Recordings allowed the longest iteration (counted in `recorded`).
+    pub long: u64,
     /// Times the MCU went virtual.
     pub entered: u64,
     /// ... and came back because its loop's world changed (a line, a cell, its clock, the die, the window).
@@ -485,12 +552,17 @@ const KNOWN: usize = 16;
 const MAX_IDLE_BATCHES: u32 = 3;
 
 /// A head that showed differences: the head, its differences, its visits still passed over, the slot's last use.
-#[derive(Copy, Clone, Debug, PartialEq, Eq, Default)]
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
 struct Failing {
     head: u32,
     fails: u32,
     pass: u32,
     used: u32,
+    /// The core at the start of the last look, which ended at [`FIRST_PERIOD`] steps, while each visit since found it
+    /// in that state: a waiting loop comes back as it was, a loop at work has moved on.
+    from: Option<MgbaCore>,
+    /// A look of [`MAX_PERIOD`] steps found no end here: no other is made while the slot lasts.
+    endless: bool,
 }
 
 /// The waiting loop's recognition. Not state.
@@ -540,7 +612,7 @@ pub(crate) struct McuWait {
     /// the head's (the wake leaves memory as that phase left it).
     shown: bool,
     /// The memory the confirmed iteration reads, writes and fetches, with its values then.
-    cells: Vec<Cell>,
+    cells: Cells,
     /// The fetch window at the confirming visit.
     window: Option<Window>,
     /// The view's generation at the confirming visit (a region changed since).
@@ -556,8 +628,8 @@ pub(crate) struct McuWait {
     failing: [Failing; HEADS],
     /// The slots' clock.
     tick: u32,
-    /// A buffer for the cells' addresses, kept so a warm confirmation allocates nothing.
-    at_buf: Vec<(u32, u8)>,
+    /// A buffer for the iteration's addresses and lengths, kept so a warm confirmation allocates nothing.
+    at_buf: Vec<(u32, u32)>,
     /// ... for the bytes the iteration writes, and for their values as its replay goes.
     keys: Vec<Key>,
     vals: Vec<Option<u8>>,
@@ -574,6 +646,11 @@ pub(crate) struct McuWait {
     /// Every head confirmed or counted, as its key (`pc | Thumb`), the oldest replaced; `u32::MAX` is free. These are
     /// the MCU translator's stops: a translated run ends at one, so the step's top meets it (`McuWait::note_head`).
     known: [u32; KNOWN],
+    /// Heads where a loop longer than [`FIRST_PERIOD`] was confirmed, until a look there finds no end: the last
+    /// [`LONG`] of them, the oldest first.
+    long: Vec<u32>,
+    /// The most steps the iteration being recorded may have.
+    reach: usize,
     /// The next slot of `known` to replace.
     known_next: usize,
     /// Moves whenever `known` changes.

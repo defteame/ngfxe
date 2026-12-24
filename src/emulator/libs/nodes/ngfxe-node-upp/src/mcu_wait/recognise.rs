@@ -95,17 +95,48 @@ impl McuWait {
                 .unwrap_or(0)
         });
         let e = &mut self.failing[i];
-        let n = if e.head == head && e.fails != 0 {
-            (e.fails + 1).min(MAX_FAILS)
-        } else {
-            1
-        };
+        let again = e.head == head && e.fails != 0;
+        let n = if again { (e.fails + 1).min(MAX_FAILS) } else { 1 };
         *e = Failing {
             head,
             fails: n,
             pass: 1 << n,
             used: tick,
+            from: None,
+            endless: again && e.endless,
         };
+    }
+
+    /// The recording has as many steps as it may ([`McuWait::reach`]) and has not come back to `head`: fails it. The
+    /// head's slot keeps the state it started from, or, after a long look, that there is no end; a head where a long
+    /// loop was confirmed before only loses that first.
+    fn no_end(&mut self, f: &mut Fab, head: u32) {
+        let from = self.phases.first().map(|p| sans_cycles(&p.core));
+        let confirmed = self.long.iter().position(|&h| h == head);
+        self.fail(f);
+        if let Some(i) = self.slot(head) {
+            let e = &mut self.failing[i];
+            e.endless |= self.reach == MAX_PERIOD && confirmed.is_none();
+            e.from = from.filter(|_| !e.endless);
+        }
+        if let Some(i) = confirmed {
+            self.long.remove(i);
+        }
+    }
+
+    /// Whether this visit of `head` is passed over after a failure; counts it, and notes a core that comes back in
+    /// another state.
+    fn passes_over(&mut self, cpu: &Arm7tdmi<Arm7tdmiBe32, Fab>, head: u32) -> bool {
+        let Some(i) = self.slot(head) else { return false };
+        let e = &mut self.failing[i];
+        if e.pass == 0 {
+            return false;
+        }
+        e.pass -= 1;
+        if e.from.as_ref().is_some_and(|c| *c != sans_cycles(cpu.core())) {
+            e.from = None;
+        }
+        true
     }
 
     /// A device phase fell inside the recording, which goes on; rule 3 checks the pass whole.
@@ -161,13 +192,7 @@ impl McuWait {
         if !self.count_off && cpu.count_loop(f).is_some() {
             return true;
         }
-        match self.slot(pc) {
-            Some(i) if self.failing[i].pass != 0 => {
-                self.failing[i].pass -= 1;
-                false
-            }
-            _ => true,
-        }
+        !self.passes_over(cpu, pc)
     }
 
     /// At a step's top, before the MCU's instruction at `pc`: records the step or compares at the head; `true` at the
@@ -193,13 +218,9 @@ impl McuWait {
             {
                 return self.count_take(cpu, f, l);
             }
-            if let Some(i) = self.slot(head)
-                && self.failing[i].pass != 0
-            {
-                self.failing[i].pass -= 1;
-                return false;
+            if !self.passes_over(cpu, head) {
+                self.start(cpu, f, head);
             }
-            self.start(cpu, f);
             return false;
         }
         if f.watch.foul || in_rom(pc) {
@@ -213,7 +234,7 @@ impl McuWait {
                 && cpu.fetch_region() == self.phases[0].fetch;
             // back at the head in another state after a device read (a register may hold the die's toggled DQ6 and
             // DQ2): one more pass, an iteration of two
-            if !same && self.passes == 0 && !f.watch.dev_log.is_empty() && self.phases.len() < MAX_PERIOD {
+            if !same && self.passes == 0 && !f.watch.dev_log.is_empty() && self.phases.len() < self.reach {
                 self.passes = 1;
                 self.push(cpu, f);
                 return false;
@@ -233,6 +254,12 @@ impl McuWait {
             }
             self.stats.confirmed += 1;
             self.know(head | u32::from(cpu.is_thumb()));
+            if self.phases.len() > FIRST_PERIOD && !self.long.contains(&head) {
+                if self.long.len() == LONG {
+                    self.long.remove(0);
+                }
+                self.long.push(head);
+            }
             self.stats.moved += u64::from(self.moved);
             self.stats.changed += u64::from(!self.trans.is_empty());
             if let Some(i) = self.slot(head) {
@@ -252,8 +279,12 @@ impl McuWait {
             f.watch.on = false;
             return true;
         }
-        if self.phases.len() >= MAX_PERIOD || cpu.fetch_region() != self.phases[0].fetch {
+        if cpu.fetch_region() != self.phases[0].fetch {
             self.fail(f);
+            return false;
+        }
+        if self.phases.len() >= self.reach {
+            self.no_end(f, head);
             return false;
         }
         self.push(cpu, f);
@@ -271,14 +302,10 @@ impl McuWait {
         }
         let w: u32 = if cpu.is_thumb() { 2 } else { 4 };
         self.cells.clear();
-        for i in 0..4 {
-            match Cell::at(f, l.head.wrapping_add(i * w), w as u8) {
-                Some(c) => self.cells.push(c),
-                None => {
-                    self.cells.clear();
-                    return false;
-                }
-            }
+        let head = u64::from(l.head);
+        if !self.cells.take(f, head, head + 4 * u64::from(w)) {
+            self.cells.clear();
+            return false;
         }
         if let Some(i) = self.slot(l.head) {
             self.failing[i] = Failing::default();
@@ -295,8 +322,10 @@ impl McuWait {
         true
     }
 
-    /// Starts a recording at the head's visit, when the MCU's state allows.
-    fn start(&mut self, cpu: &Arm7tdmi<Arm7tdmiBe32, Fab>, f: &mut Fab) {
+    /// Starts a recording at the visit of `head`, when the MCU's state allows: of [`MAX_PERIOD`] steps at most where a
+    /// longer loop was confirmed before or the core has come back in one state since a look ended at [`FIRST_PERIOD`],
+    /// else of that many.
+    fn start(&mut self, cpu: &Arm7tdmi<Arm7tdmiBe32, Fab>, f: &mut Fab, head: u32) {
         // the fetch window: the MCU's RAM or the NOR read as its array, which no other master writes (a write there
         // fouls the recording)
         let own = window_of(cpu, f).is_some_and(|w| w.0 != kind::MMIO && !w.1);
@@ -306,6 +335,10 @@ impl McuWait {
             return;
         }
         self.stats.recorded += 1;
+        let from = self.slot(head).and_then(|i| self.failing[i].from.as_ref());
+        let long = self.long.contains(&head) || from.is_some_and(|c| *c == sans_cycles(cpu.core()));
+        self.reach = if long { MAX_PERIOD } else { FIRST_PERIOD };
+        self.stats.long += u64::from(long);
         self.fixed = Some(Fixed::of(cpu, f));
         self.moved = false;
         self.passes = 0;
@@ -461,34 +494,38 @@ impl McuWait {
         true
     }
 
-    /// Takes the iteration's cells with their values now: the addresses in its log and each step's three instruction
-    /// words (pending, next, prefetched). `false` when there are too many or one is not plain memory.
-    fn take_cells(&mut self, f: &mut Fab) -> bool {
+    /// Takes the memory the iteration depends on with its values now: the addresses in its log and each step's three
+    /// instruction words (pending, next, prefetched), those that touch or overlap as one stretch. `false` when there
+    /// are too many stretches or one is not plain memory.
+    fn take_cells(&mut self, f: &Fab) -> bool {
         let mut at = core::mem::take(&mut self.at_buf);
         at.clear();
-        at.extend(self.log.iter().map(|e| (e.a, e.n)));
+        at.extend(self.log.iter().map(|e| (e.a, u32::from(e.n))));
         for p in &self.phases {
             let w: u32 = if p.core.thumb { 2 } else { 4 };
-            let exec = p.core.gprs[ngfxe_cpu_arm::PC].wrapping_sub(w);
-            for k in 0..3 {
-                at.push((exec.wrapping_add(k * w), w as u8));
-            }
+            at.push((p.core.gprs[ngfxe_cpu_arm::PC].wrapping_sub(w), 3 * w));
         }
         at.sort_unstable();
-        at.dedup();
         self.cells.clear();
-        let mut ok = at.len() <= MAX_CELLS;
+        let mut ok = true;
+        let mut run: Option<(u64, u64)> = None;
         for &(a, n) in &at {
-            if !ok {
-                break;
+            let (a, end) = (u64::from(a), u64::from(a) + u64::from(n));
+            if let Some((_, to)) = &mut run
+                && a <= *to
+            {
+                *to = end.max(*to);
+                continue;
             }
-            match Cell::at(f, a, n) {
-                Some(c) => self.cells.push(c),
-                None => ok = false,
+            if let Some((from, to)) = run.replace((a, end))
+                && !self.cells.take(f, from, to)
+            {
+                ok = false;
+                break;
             }
         }
         self.at_buf = at;
-        ok
+        ok && run.is_none_or(|(from, to)| self.cells.take(f, from, to))
     }
 
     /// The steps from the confirming visit before the core's cycles reach the binding's rebase (each instruction adds
@@ -520,7 +557,7 @@ impl McuWait {
             && f.d.ctsi.mcu_clock_on()
             && f.view.generation() == self.generation
             && window_of(cpu, f) == self.window
-            && self.cells.iter().all(|c| c.same(f))
+            && self.cells.same(f)
             && self.devices_hold(f)
     }
 
