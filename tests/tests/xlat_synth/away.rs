@@ -555,7 +555,10 @@ fn an_entry_never_met_keeps_no_one_asking() {
         warm.stats
     );
     let (asked, jobs) = (hook.borrow().asked, warm.stats.jobs);
-    lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut warm, 2_000).unwrap();
+    // in many short runs: each is an offer at least, and the poll is due every 64
+    for _ in 0..300 {
+        lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut warm, 6).unwrap();
+    }
     assert_eq!(warm.stats.jobs, jobs, "no block is made any more");
     assert_eq!(hook.borrow().asked, asked, "and none is asked for");
 }
