@@ -709,6 +709,22 @@ test("a page's workers run as soon as they are attached, as every scene has them
   assert.deepEqual(w.calls("W2"), ["Runtime.enable", "Target.setAutoAttach(false)", GO]);
 });
 
+test("a page's workers are its own and theirs, not another page's open beside it, and none that has ended", async () => {
+  const w = workerBrowser();
+  const page = await openPage(w.cdp, "http://127.0.0.1/");
+  const sessions = () => page.workers().map((x) => x.session);
+  w.attach("W1");
+  w.attach("W2", "W1");
+  // another page over the same connection, attached to (its event names no session), and its workers
+  w.cdp.dispatch({ method: "Target.attachedToTarget", params: { sessionId: "R", targetInfo: { type: "page" } } });
+  w.attach("R1", "R");
+  assert.deepEqual(sessions(), ["W1", "W2"]);
+  // another page's workers run and are heard all the same
+  assert.deepEqual(w.calls("R1"), ["Runtime.enable", "Target.setAutoAttach(false)", GO]);
+  w.cdp.dispatch({ method: "Target.detachedFromTarget", sessionId: "P", params: { sessionId: "W1" } });
+  assert.deepEqual(sessions(), ["W2"]);
+});
+
 test("a worker held at its start (`workerStart`) runs once its hook has watched it, its own worker the same", async () => {
   const w = workerBrowser();
   const started = [];

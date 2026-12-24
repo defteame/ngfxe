@@ -418,10 +418,11 @@ export const WORKER_START_MS = 5000;
 export async function openPage(cdp, url, log = () => {}, { windowErrors = false, workerStart = null } = {}) {
   const { targetId } = await cdp.send("Target.createTarget", { url: "about:blank" });
   const { sessionId } = await cdp.send("Target.attachToTarget", { targetId, flatten: true });
-  // attached workers, their own workers too: session → type, URL and title
+  // the page's workers, their own workers too: session → type, URL and title
   const workers = new Map();
-  // with `workerStart`: the sessions of the page's tree (the page's and its workers'), whose attaches are held
   const held = workerStart !== null;
+  // the sessions of the page's tree (the page's and its workers'): over the one connection, the workers of every page
+  // open are told, and with `workerStart` only this tree's are held
   const own = new Set([sessionId]);
   /// Holds a worker of the page's tree: its own workers are held the same way, the hook is awaited, then the worker
   /// runs whatever the outcome.
@@ -453,11 +454,14 @@ export async function openPage(cdp, url, log = () => {}, { windowErrors = false,
     } else if (msg.method === "Target.attachedToTarget" && msg.params.sessionId) {
       const s = msg.params.sessionId;
       const t = msg.params.targetInfo ?? {};
-      workers.set(s, { type: t.type ?? "", url: t.url ?? "", title: t.title ?? "" });
-      cdp.send("Runtime.enable", {}, s).catch(() => {});
-      if (held && own.has(msg.sessionId)) {
-        // held (`workerStart`): runs once its hook has watched it
+      const ours = own.has(msg.sessionId);
+      if (ours) {
         own.add(s);
+        workers.set(s, { type: t.type ?? "", url: t.url ?? "", title: t.title ?? "" });
+      }
+      cdp.send("Runtime.enable", {}, s).catch(() => {});
+      if (held && ours) {
+        // held (`workerStart`): runs once its hook has watched it
         void start(s, t);
         return;
       }
@@ -519,7 +523,7 @@ export async function openPage(cdp, url, log = () => {}, { windowErrors = false,
       : cdp.send(method, params, sessionId, opts);
   const page = Object.assign(pageOf(cdp, sessionId, send), {
     targetId,
-    /// The page's workers attached now: `{ session, type, url, title }` each.
+    /// The page's workers attached now, no other page's: `{ session, type, url, title }` each.
     workers() {
       return [...workers].map(([session, w]) => ({ session, ...w }));
     },

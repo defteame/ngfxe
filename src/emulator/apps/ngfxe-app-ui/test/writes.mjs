@@ -82,8 +82,7 @@ export const WRITES = `(() => {
   });
 })()`;
 
-/** `script` evaluated in each worker page `p` has now: the workers' sessions, to read them by. `p.workers()` later has the
- *  workers of the pages opened after `p` too, and none that has ended. */
+/** `script` evaluated in each worker page `p` has now: the workers' sessions, to read them by. */
 async function inWorkers(p, script) {
   const sessions = p.workers().map((w) => w.session);
   for (const session of sessions) await p.evalIn(session, script);
