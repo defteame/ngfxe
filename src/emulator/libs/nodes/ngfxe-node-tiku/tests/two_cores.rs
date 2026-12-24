@@ -453,9 +453,10 @@ fn line() -> Box<dyn NearLine> {
 const POINTS: [u64; 4] = [2_001, 10_007, 10_008, 20_011];
 
 /// How the second node is driven: by turns and on a thread as built; set back at every place, at every third, at places
-/// two seeds choose; home again and again; hardly ahead at all, with its kept points close, and with them far apart; and
+/// two seeds choose; home again and again; hardly ahead at all, with its kept points close; home for a rest again and
+/// again, as on a full host; far ahead, with its kept points far apart; and
 /// at the far end of a line.
-const WAYS: [&[&str]; 12] = [
+const WAYS: [&[&str]; 14] = [
     &["turns"],
     &["stay"],
     &["turns", "back.1", "every.300"],
@@ -464,6 +465,8 @@ const WAYS: [&[&str]; 12] = [
     &["stay", "random.77", "home.31", "every.700"],
     &["stay", "home.401", "every.1000"],
     &["turns", "lead.1", "every.1"],
+    &["turns", "rest.500"],
+    &["stay", "rest.1777", "every.1000"],
     &["stay", "lead.2000", "every.5000", "back.5"],
     &["line", "stay"],
     &["line", "stay", "back.3", "every.1000"],
@@ -626,7 +629,11 @@ fn code_another_master_writes_is_run_at_home() {
     w.shared.push((at, code));
     let s = same(&w);
     assert!(s.iter().all(|s| s.homes[1] > 0), "a new page brought it home: {s:?}");
-    assert!(s.iter().all(|s| s.homes[7] > 0), "and a write into it: {s:?}");
+    // but where it was home on its rest by then
+    assert!(
+        s.iter().all(|s| s.homes[7] + s.homes[8] > 0),
+        "and a write into it: {s:?}"
+    );
 }
 
 /// The MCU holds the A-DSP and releases it in turns: a hold is the machine's, and brings it home.

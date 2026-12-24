@@ -59,6 +59,8 @@ pub(crate) struct Force {
     pub(crate) random: u64,
     /// Home at every so many steps' ends; 0: never.
     pub(crate) home: u64,
+    /// Home as on a full host once it was out so many steps, for a rest as long; 0: never.
+    pub(crate) rest: u64,
     places: u64,
     ends: u64,
 }
@@ -366,8 +368,14 @@ impl Beside {
     }
 
     /// Where the split does not pay on this host: the steps the A-DSP stays home ([`crate::gain`]).
-    fn lost(&mut self) -> Option<u64> {
-        if !self.out || self.stay {
+    fn lost(&mut self, now: u64) -> Option<u64> {
+        if !self.out {
+            return None;
+        }
+        if self.force.rest != 0 && now >= self.since + self.force.rest {
+            return Some(self.force.rest);
+        }
+        if self.stay {
             return None;
         }
         match self.peer.as_mut()? {
@@ -514,8 +522,8 @@ impl TikuNode {
             let now = self.fab.cx.now;
             self.beside_home_at(now, For::Settle as usize);
         }
-        if out && let Some(rest) = self.beside.as_deref_mut().and_then(Beside::lost) {
-            let now = self.fab.cx.now;
+        let now = self.fab.cx.now;
+        if out && let Some(rest) = self.beside.as_deref_mut().and_then(|b| b.lost(now)) {
             self.beside_home_at(now, For::Busy as usize);
             if let Some(b) = self.beside.as_deref_mut() {
                 b.rest = now + rest;
@@ -979,6 +987,7 @@ impl TikuNode {
             ("back", Some(n)) => b.force.every = set(n),
             ("random", Some(n)) => b.force.random = set(n),
             ("home", Some(n)) => b.force.home = set(n),
+            ("rest", Some(n)) => b.force.rest = set(n),
             ("lead", Some(n)) => b.lead = n,
             ("every", Some(n)) => b.every = n,
             _ => return false,
