@@ -23,6 +23,14 @@
 //! poll detector has not seen (`PollDet::counts_only`), and where the waiting loop would act (`McuWait::lead_stop`).
 //! The MCU's writes to its own memory are journaled (`Undo`) and put back when it is set back past them.
 //!
+//! A bank of the DSP's RAM the MCU holds (`crate::fabric`'s `held`) is read in a lead as the MCU's own memory, though the
+//! DSP can write there. That write is an event and touches its step `t`, so it ends the DSP's part, and the lead, in
+//! that step. The MCU's reads up to step `t` came before it, as they do interleaved. Its instructions of the steps
+//! after `t` may have read the bank as it was before the write: none of them is kept. The MCU is set back to where its
+//! instruction of step `t` left it and runs those steps again over what the DSP wrote. The same holds where the DSP
+//! takes the bank (a port's write). No other master or device writes a bank inside a lead, which holds no device phase.
+//! A write of the MCU's to a bank still ends its lead: the DSP could read it too early.
+//!
 //! A lead starts at the top of an interleaved step whose DSP runs, when `lead_calm` holds, and covers at most the
 //! steps to the next device phase's due, the batch's bound and an adaptive cap (`lead_adapt`).
 //!
@@ -81,7 +89,8 @@ impl LeadWatch {
 
 impl Fab {
     /// The lead's plain read of `pa`: `true` unless the region is one another master shares (`notify`: the API RAM) or
-    /// a device's, which fouls the lead. The view's own shortcut refuses the rest (aliases, the unmapped).
+    /// a device's, which fouls the lead; a bank the MCU holds, behind the banks' window, is neither. The view's own
+    /// shortcut refuses the rest (aliases, the unmapped).
     #[inline(always)]
     pub(crate) fn lead_read_ok(&mut self, pa: u32) -> bool {
         if let Some((b, n)) = self.lead.rd
@@ -101,6 +110,8 @@ impl Fab {
                 self.lead.rd = Some((r.base, r.size));
                 true
             }
+            // not kept in the cache: the window shows banks the DSP holds beside it
+            Some(_) if self.held_banks().is_some() && self.held_at(pa).is_some() => true,
             Some(_) => {
                 self.lead.foul = true;
                 false

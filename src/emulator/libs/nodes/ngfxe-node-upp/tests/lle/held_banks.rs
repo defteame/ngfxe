@@ -120,6 +120,149 @@ fn a_bank_that_changes_hands_is_a_window_while_the_dsp_holds_it() {
     }
 }
 
+/// A DSP that runs `body` over and over from the boot window: the reset vector to its byte 4, the instructions, the
+/// branch back to the first.
+fn over_and_over(body: &[u8]) -> Vec<u8> {
+    let mut c = vec![0x6A, 0xFF, 0xFF, 0x04];
+    c.extend_from_slice(body);
+    let back = body.len() as u32 + 2;
+    assert!(back <= 64, "a short branch reaches its start");
+    ins(&mut c, "0100101E 0LLLLLLL", &[(b'L', 0x80 - back)], None);
+    c
+}
+
+/// Appends `MOV #v, *(#word)` (`at` [`ABS23`]) or `MOV #v, port(#word)` ([`PORT16`]), then `nops` times `NOP`.
+fn mov_then_nops(body: &mut Vec<u8>, at: u32, word: u32, v: u32, nops: usize) {
+    ins(body, MOV_K16_SMEM, &[(b'M', at), (b'K', v)], Some(word));
+    body.resize(body.len() + nops, 0x20);
+}
+
+/// A node whose MCU holds bank 7 and reads its word at `at` every fourth step, folding each value it finds into a word
+/// of its own RAM in an order that counts, beside a DSP that runs `code`; with the MCU's lead on or off, and without
+/// the waiting loop's skip.
+fn reader(bf: &BoardFacts, code: &[u8], at: u32, lead: bool) -> UppNode {
+    let mut n = running_mcu(bf, Some(code));
+    owners(&mut n, KEEPS_7);
+    let base = n.fab().pdram_base() + 0x1000;
+    lay(
+        &mut n,
+        base,
+        &words(&[
+            0xE59F_2010, // ldr   r2, =at
+            0xE59F_3010, // ldr   r3, =own
+            0xE592_1000, // loop: ldr r1, [r2]
+            0xE081_03E0, // add   r0, r1, r0, ror #7
+            0xE583_0000, // str   r0, [r3]
+            0xEAFF_FFFB, // b     loop
+            at,
+            base + 0x800,
+        ]),
+    );
+    reset_cpu(&mut n, base);
+    n.set_mcu_wait(false);
+    n.set_mcu_lead(lead);
+    n
+}
+
+/// Runs `a` (the lead on) and `b` (off) side by side, 64 times `k` steps, each line and every section the same after
+/// each; returns what `a`'s leads did.
+fn lead_as_step_by_step(a: &mut UppNode, b: &mut UppNode, k: u64) -> ngfxe_node_upp::McuLeadStats {
+    let lines = |n: &mut UppNode| {
+        let mut l = Vec::new();
+        n.take_diags(&mut l);
+        l.iter().map(|e| format!("{e:?}")).collect::<Vec<_>>()
+    };
+    let run = |n: &mut UppNode| {
+        let to = n.clock().steps + k;
+        let mut seen = Vec::new();
+        while n.clock().steps < to {
+            let p = n.run_plain(AgentId(0), to, &[]);
+            assert!(!p.tail && p.halt.is_none(), "{p:?}");
+            if p.steps == 0 {
+                gated_steps(n, 1);
+            }
+            seen.extend(lines(n));
+        }
+        seen
+    };
+    for i in 0..64 {
+        let (la, lb) = (run(a), run(b));
+        assert_eq!(a.clock(), b.clock(), "part {i}");
+        assert_eq!(la, lb, "part {i}: the same lines");
+        assert!(
+            sections_of(a) == sections_of(b),
+            "part {i}: every section the steps' one by one"
+        );
+    }
+    assert_eq!(b.mcu_lead_stats().leads, 0);
+    a.mcu_lead_stats()
+}
+
+/// The MCU's lead reads a bank the MCU holds as its own memory: beside a DSP that keeps to itself, nearly every step is
+/// in a lead, and few leads end at an instruction not kept. Fails where the banks' window ends a lead.
+#[test]
+fn the_mcu_leads_over_its_reads_of_a_bank_it_holds() {
+    const K: u64 = 501;
+    let bf = facts(BOARD);
+    let at = bank7(&bf).0 + 0x4100;
+    let code = over_and_over(&[0x20; 40]);
+    let (mut a, mut b) = (reader(&bf, &code, at, true), reader(&bf, &code, at, false));
+    let w = lead_as_step_by_step(&mut a, &mut b, K);
+    assert!(
+        w.steps > 64 * K / 2 && w.impure * 4 < w.leads,
+        "the reads kept in the leads: {w:?}"
+    );
+}
+
+/// The DSP writes a word of the bank the MCU holds while the MCU's lead has already read it at a later step: the lead
+/// ends in the write's step, and the MCU reads the word again after it. The MCU folds every value it finds, in order,
+/// so one read of the old value after the write, or of the new one before it, shows. Every section and line is the
+/// steps' one by one. Fails if a step after the write's is kept.
+#[test]
+fn a_lead_keeps_no_read_of_a_bank_past_the_dsp_s_write_there() {
+    const K: u64 = 501;
+    let bf = facts(BOARD);
+    let (mcu, dsp, _) = bank7(&bf);
+    let (at, word) = (mcu + 0x4100, (dsp + 0x4100) / 2);
+    let mut body = Vec::new();
+    mov_then_nops(&mut body, ABS23, word, 0x1234, 23);
+    mov_then_nops(&mut body, ABS23, word + 1, 0x5678, 7);
+    mov_then_nops(&mut body, ABS23, word, 0x9ABC, 11);
+    let code = over_and_over(&body);
+    let (mut a, mut b) = (reader(&bf, &code, at, true), reader(&bf, &code, at, false));
+    let w = lead_as_step_by_step(&mut a, &mut b, K);
+    // each four steps of the MCU's hold a read of the word: leads set back over as many had read it past the write
+    assert!(
+        w.set_back > 200 && w.dropped > 4 * w.set_back,
+        "leads set back past reads of the word: {w:?}"
+    );
+}
+
+/// The DSP takes the bank while the MCU's lead has already read it at a later step, and gives it back: the reads after
+/// the take are made again, through the window and counted as of a bank the DSP holds, as step by step.
+#[test]
+fn a_lead_keeps_no_read_of_a_bank_past_the_dsp_s_taking_it() {
+    const K: u64 = 501;
+    /// `DSP_DMIfCtrlR2` as the DSP's port.
+    const R2_PORT: u32 = 0x5802;
+    let bf = facts(BOARD);
+    let at = bank7(&bf).0 + 0x4100;
+    let mut body = Vec::new();
+    mov_then_nops(&mut body, PORT16, R2_PORT, ALL_DSP, 13);
+    mov_then_nops(&mut body, PORT16, R2_PORT, KEEPS_7, 29);
+    let code = over_and_over(&body);
+    let (mut a, mut b) = (reader(&bf, &code, at, true), reader(&bf, &code, at, false));
+    let w = lead_as_step_by_step(&mut a, &mut b, K);
+    // as at a write: more than a read's round dropped at each
+    assert!(
+        w.set_back > 100 && w.dropped > 4 * w.set_back,
+        "leads set back past reads of the word: {w:?}"
+    );
+    let foreign = |n: &UppNode| n.fab().devs().banks().unwrap().foreign[7];
+    assert!(foreign(&a).mcu_reads > 100, "{:?}", foreign(&a));
+    assert_eq!(foreign(&a), foreign(&b), "the reads made while the DSP held the bank");
+}
+
 /// The DR4T trace of a run (`--trace`) has every access of the bank, translated or not: the same bytes as with the
 /// accesses through the window.
 #[test]
