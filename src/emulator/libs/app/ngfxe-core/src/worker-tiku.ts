@@ -8,6 +8,7 @@
 
 import * as glue from "../wasm/ngfxe_web_machine_tiku.js";
 import { startMakers } from "./maker-start.ts";
+import { secondCore } from "./second.ts";
 import { runCoreWorker } from "./worker-run.ts";
 
 startMakers(
@@ -16,5 +17,8 @@ startMakers(
       type: "module",
       name: `ngfxe-xlat-maker-${i}`,
     }),
+);
+secondCore(
+  () => new Worker(new URL("./worker-second-tiku.ts", import.meta.url), { type: "module", name: "ngfxe-second" }),
 );
 await runCoreWorker(glue, true);

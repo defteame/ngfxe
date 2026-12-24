@@ -25,7 +25,9 @@ fn machine(
     let line = image.resolution.resolved.node.silicon.soc;
     req.knobs = NodeKnobs::of_line(line, upp_options(o, l, inputs, dsp, asks));
     req.world = world_options(o, &image.resolution.resolved);
-    req.accel = Accel::new(inputs.spawn.clone());
+    req.accel = Accel::new(inputs.spawn.clone())
+        .with_core(inputs.core.clone())
+        .with_line(inputs.line.clone());
     req.power_hold = o.machine.power_hold;
     req.cadences = Cadences {
         links: o.links.fbus_tcp.is_some() || o.links.ir_tcp.is_some(),

@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! A line between a node and a part of it that runs ahead on a processor core of its own, in memory of its own: a
+//! browser's second worker. The host makes the line and lends the node its end ([`Lines`], in
+//! [`Accel`](crate::build::Accel)); it serves the other end where that core is. Bytes and words cross, nothing else: what
+//! they mean is the node's.
+//!
+//! Which end runs when moves only the moment something arrives, never what arrives: the node waits for what it needs.
+
+use alloc::boxed::Box;
+use alloc::sync::Arc;
+use alloc::vec::Vec;
+use core::fmt;
+
+/// What a node may hold of a host's: `Send` natively, where a session moves to its thread.
+#[cfg(not(target_arch = "wasm32"))]
+pub trait LineSend: Send {}
+#[cfg(not(target_arch = "wasm32"))]
+impl<T: Send> LineSend for T {}
+/// What a node may hold of a host's: anything on wasm32, where the browser's handles stay in the worker's one thread.
+#[cfg(target_arch = "wasm32")]
+pub trait LineSend {}
+#[cfg(target_arch = "wasm32")]
+impl<T> LineSend for T {}
+
+/// The machine's node's end. A far end that is gone answers with nothing.
+pub trait NearLine: LineSend {
+    /// Hands an order over, once the one before is taken.
+    fn order(&mut self, order: &[u8]);
+    /// Says how many records are taken and which step is passed: their low words.
+    fn passed(&mut self, taken: u32, step: u32);
+    /// Moves the words that have come into `out`, as many as it holds, and says how many. Where there are none and
+    /// `wait` is set, waits for some.
+    fn take(&mut self, out: &mut [u32], wait: bool) -> usize;
+    /// Waits for the part's own bytes, as it comes home.
+    fn body(&mut self, out: &mut Vec<u8>);
+    /// The host's time in nanoseconds, from any start: whether the split pays is told by it, and nothing else.
+    fn clock(&mut self) -> u64;
+}
+
+/// What the far end finds on the line. `order` is read last: what is passed after an order may lie past the point it
+/// goes back to.
+#[derive(Copy, Clone, Debug, Default, PartialEq, Eq)]
+pub struct Look {
+    /// The records taken, their low word.
+    pub taken: u32,
+    /// The step passed, its low word.
+    pub step: u32,
+    /// The machine's node waits for words.
+    pub waits: bool,
+    /// An order waits.
+    pub order: bool,
+}
+
+/// The far end, where the part runs.
+pub trait FarLine {
+    /// What is on the line.
+    fn look(&mut self) -> Look;
+    /// Takes the order handed over into `out`, or waits for one.
+    fn order(&mut self, out: &mut Vec<u8>);
+    /// Puts words on the line, as many of `words` as it has room for in whole items of the node's, and says how many.
+    fn put(&mut self, words: &[u32]) -> usize;
+    /// Hands the part's own bytes over.
+    fn body(&mut self, body: &[u8]);
+    /// Waits a while, until something on the line is not as in `seen`.
+    fn rest(&mut self, seen: Look);
+    /// The host's time, as [`NearLine::clock`].
+    fn clock(&mut self) -> u64;
+}
+
+/// The host's way to lend a node a line: asked where a part may run ahead and there is no line yet.
+#[derive(Clone)]
+pub struct Lines(Arc<LendFn>);
+
+/// What a [`Lines`] holds (one pointer wide, so the session's inputs travel by value).
+type LendFn = Box<dyn Fn() -> Option<Box<dyn NearLine>> + Send + Sync>;
+
+impl Lines {
+    /// Lines lent by calling `f`: `None` while the host has none to lend.
+    pub fn new(f: impl Fn() -> Option<Box<dyn NearLine>> + Send + Sync + 'static) -> Lines {
+        Lines(Arc::new(Box::new(f)))
+    }
+
+    /// The near end of a line, where the host has one to lend.
+    #[must_use]
+    pub fn lend(&self) -> Option<Box<dyn NearLine>> {
+        (self.0)()
+    }
+}
+
+impl fmt::Debug for Lines {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Lines")
+    }
+}
+
+/// Two are equal when one is a clone of the other.
+impl PartialEq for Lines {
+    fn eq(&self, other: &Lines) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Eq for Lines {}

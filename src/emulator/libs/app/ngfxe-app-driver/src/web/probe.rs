@@ -232,7 +232,7 @@ pub(super) async fn start_probe(w: &Shared, mut req: ProbeRequest, sliced: bool,
         None
     };
     let store = crate::web::exports::build_identity().map(|build| ProbeStore { build, given });
-    match Probe::open(&req, image, snapshot, scene, media, store) {
+    match Probe::open(&req, image, snapshot, scene, media, store, super::lines()) {
         Ok(mut probe) => {
             probe.note_calibration(calibrate(&w.borrow().services.perf));
             let t0 = w.borrow().services.perf.now();

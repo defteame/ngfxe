@@ -45,6 +45,8 @@ mod phones;
 mod probe;
 mod relay;
 mod run;
+#[cfg(feature = "tiku")]
+mod second;
 mod skin_check;
 mod skin_open;
 mod skin_save;
@@ -63,6 +65,7 @@ use ngfxe_app_model::store::layout::PhoneDir;
 use ngfxe_app_proto::face::Face;
 use ngfxe_app_proto::protocol::{Command, Event, PROTOCOL};
 use ngfxe_app_shell::image::PhoneImage;
+use ngfxe_emu_session::line::Lines;
 use ngfxe_hostlink::web::WsEndpoint;
 use wasm_bindgen::JsValue;
 use wasm_bindgen::prelude::wasm_bindgen;
@@ -75,9 +78,22 @@ use self::host::{Services, with_phone};
 use self::live::{take_audio_port, to_phone};
 use self::probe::{ProbeRun, start_probe};
 use self::run::{display_blank, kick_keeper, phone_command, schedule, try_download, try_download_parts, try_downloads};
+#[cfg(feature = "tiku")]
+pub use self::second::second_serve;
 use crate::driver::Phone;
 use ngfxe_app_shell::web::store::{Store, js_err};
 use ngfxe_app_shell::web::{files, set_timeout};
+
+/// The page's way to lend a phone a line to its second worker, for every session opened here, a probe's too. `None` in a
+/// build whose phones run no part of themselves there.
+#[cfg(feature = "tiku")]
+fn lines() -> Option<Lines> {
+    Some(second::lines())
+}
+#[cfg(not(feature = "tiku"))]
+const fn lines() -> Option<Lines> {
+    None
+}
 
 #[wasm_bindgen]
 extern "C" {

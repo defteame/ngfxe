@@ -165,12 +165,14 @@ pub(crate) fn open_tiku(die: &[u8], o: &Opts, snapshot: Option<&[u8]>) -> Result
     so.snapshots.out = o.snap_out.clone().map(HostPath);
     // the MCU's blocks compiled on their own threads, placed as `ngfxe run`'s
     let place = o.place.clone().unwrap_or_else(super::placement);
+    let beside = place.clone();
     let mut inputs = SessionInputs {
         image: Some(Ok(die.to_vec())),
         restore: snapshot.map(|b| Ok(b.to_vec())),
         // the host answers the built-in sounds (`crate::sounds`) unless the run says `--sounds none`
         sounds: o.hears(),
         spawn: Some(super::Spawner::new(move |job| super::placed(&place, job))),
+        core: Some(super::Spawner::new(move |job| super::beside(&beside, job))),
         ..SessionInputs::default()
     };
     // the files the session reads beside its image (the board's other media, the SIM card's, a memory card's), by the

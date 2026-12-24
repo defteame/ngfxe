@@ -15,6 +15,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::fmt;
 
+use crate::line::Lines;
 use crate::lle::NoLle;
 
 /// Why a node's builder refused a board (`Display`): a fact the machine needs is unknown, the map refuses a block, a
@@ -122,13 +123,34 @@ impl BootState {
 pub struct Accel {
     /// The host's way to start a thread; `None`: the machine's own thread does everything.
     pub spawn: Option<Spawner>,
+    /// The host's way to lend a part of the machine a processor core of its own: a thread that ranks with the
+    /// machine's. `None`: every part runs on the machine's thread.
+    pub core: Option<Spawner>,
+    /// The host's way to lend such a part a line to a processor core with memory of its own; `None`: there is none.
+    pub line: Option<Lines>,
 }
 
 impl Accel {
     /// The host's executors: `spawn`, its way to start a thread.
     #[must_use]
     pub const fn new(spawn: Option<Spawner>) -> Accel {
-        Accel { spawn }
+        Accel {
+            spawn,
+            core: None,
+            line: None,
+        }
+    }
+
+    /// These executors with `core`, the host's way to lend a processor core.
+    #[must_use]
+    pub fn with_core(self, core: Option<Spawner>) -> Accel {
+        Accel { core, ..self }
+    }
+
+    /// These executors with `line`, the host's way to lend a line.
+    #[must_use]
+    pub fn with_line(self, line: Option<Lines>) -> Accel {
+        Accel { line, ..self }
     }
 }
 

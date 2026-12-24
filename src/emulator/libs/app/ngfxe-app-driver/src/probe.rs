@@ -23,6 +23,7 @@ use ngfxe_emu_proto::api::{Command, Event};
 use ngfxe_emu_proto::common::HostPath;
 use ngfxe_emu_proto::options::{ImageSource, SessionOptions, SpeechCodec};
 use ngfxe_emu_proto::payload::{Scene, SnapshotCause, SoundAnswer};
+use ngfxe_emu_session::line::Lines;
 use ngfxe_emu_session::{AUDIO_RATE, GuestDuration, RunStop, Session, SessionInputs};
 
 use crate::driver::SLICE_MAX;
@@ -150,7 +151,8 @@ pub fn options_of(req: &ProbeRequest) -> SessionOptions {
 impl Probe {
     /// A probe of `image` as `req` asks, from `snapshot` when given, with `scene`'s bytes (a PNG, BMP or PPM) in
     /// front of the camera when `--camera` names a picture, the die's other `media` beside the image, each by its
-    /// file's name ([`ProbeRequest::media`]), and the translators' `store` where the request takes or keeps one.
+    /// file's name ([`ProbeRequest::media`]), the translators' `store` where the request takes or keeps one, and the
+    /// `line` the caller lends to a second worker, as it lends it to a phone.
     ///
     /// # Errors
     /// A picture that does not decode; a store asked for without the build's identity; the session's refusal, in its
@@ -162,6 +164,7 @@ impl Probe {
         scene: Option<Vec<u8>>,
         media: Vec<(String, Vec<u8>)>,
         store: Option<ProbeStore>,
+        line: Option<Lines>,
     ) -> Result<Probe, String> {
         let o = options_of(req);
         let mut inputs = SessionInputs {
@@ -169,6 +172,7 @@ impl Probe {
             builtin_signatures: !req.no_landmarks,
             restore: snapshot.map(Ok),
             sounds: req.sounds,
+            line,
             ..SessionInputs::default()
         };
         // each medium given beside the image, in the slot whose file it is named as (a medium no slot names is refused)
@@ -410,7 +414,7 @@ pub fn run(
     scene: Option<Vec<u8>>,
     clock: &dyn Fn() -> f64,
 ) -> ProbeResult {
-    match Probe::open(req, image, snapshot, scene, Vec::new(), None) {
+    match Probe::open(req, image, snapshot, scene, Vec::new(), None, None) {
         Ok(mut p) => {
             let t0 = clock();
             while !p.done() {

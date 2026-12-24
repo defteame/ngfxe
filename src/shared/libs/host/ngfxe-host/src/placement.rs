@@ -480,6 +480,28 @@ impl Placement {
         s.members.push(m);
     }
 
+    /// Called first thing on a thread that runs a part of the machine beside it: the machine's class, and held to the
+    /// machine's CPUs where that is more than its one core, its ideal on another core than the machine's; else the
+    /// system places it.
+    pub fn beside(&self) {
+        let p = self.0.policy;
+        if !p.apart {
+            return;
+        }
+        os::role(os::Role::Machine);
+        let s = self.state();
+        let Some((t, pl)) = s.placed.as_ref().filter(|_| s.on) else {
+            return;
+        };
+        let core = t.cpus[pl.ideal].core;
+        let Some(&other) = pl.machine.iter().find(|&&i| t.cpus[i].core != core) else {
+            return;
+        };
+        let (thread, mut before) = (os::current(), os::Before::default());
+        let _ = p.how == How::Ideal || os::hold(thread.as_ref(), t, &pl.machine, p.how, &mut before);
+        let _ = os::prefer(thread.as_ref(), t, other, &mut before);
+    }
+
     /// Turns the placement off, or on again, while its threads run (the bench's in-process A/B), from any thread. Each
     /// thread placed so far (the machine's, and the compiler threads' by the handles they left) gets back what it had
     /// before (CPU sets cleared, affinity and ideal processor restored, normal priority), or is placed by the plan

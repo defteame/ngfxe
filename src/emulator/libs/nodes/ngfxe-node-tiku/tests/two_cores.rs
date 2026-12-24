@@ -5,10 +5,18 @@
 //! far it runs ahead. The programs do what a first guess gets wrong: words the C-DSP moves under the A-DSP, mail both
 //! ways, code others write, a hold in the middle of the work.
 
+// the tests are the host here: they lend the thread and the clock
+#![allow(clippy::disallowed_types, clippy::disallowed_methods)]
+
 mod support;
+
+use std::collections::VecDeque;
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, Instant};
 
 use ngfxe_desc::ResolvedNode;
 use ngfxe_emu_core::build::{Accel, LaidMedia, LaidMedium, NodeBuildOptions, Spawner};
+use ngfxe_emu_core::line::{FarLine, Lines, Look, NearLine};
 use ngfxe_emu_core::surface::PhoneIo;
 use ngfxe_emu_core::{AgentId, Node, Plain, StepNode, Time};
 use ngfxe_emu_state::{Visitor, save};
@@ -16,6 +24,7 @@ use ngfxe_ip_wd2::brain::{self, Row};
 use ngfxe_ip_wd2::{icv, timer};
 use ngfxe_isa_c55x::encode::encode_bits;
 use ngfxe_node_tiku::levers::TWO_CORES;
+use ngfxe_node_tiku::line::{ITEM_WORDS, serve};
 use ngfxe_node_tiku::mail::{DSPS, HEAD, MAIL};
 use ngfxe_node_tiku::{
     ENTRY, NODE, NOR_SLOT, TIME_BASE, TikuBuilder, TikuNode, TikuOptions, TwoCoresStats, board_facts,
@@ -188,6 +197,15 @@ impl Work {
 
     #[allow(clippy::disallowed_methods)] // the host's threads, a test's own here
     fn build(&self) -> TikuNode {
+        let spawner = Spawner::new(|job| {
+            let b = std::thread::Builder::new().stack_size(8 << 20);
+            b.spawn(job).expect("a thread");
+        });
+        self.build_on(&Accel::new(Some(spawner.clone())).with_core(Some(spawner)))
+    }
+
+    /// Built on `host`, what a host lends it.
+    fn build_on(&self, host: &Accel) -> TikuNode {
         let r = ResolvedNode::of(&RH12_0660, NODE).unwrap();
         let mut die = vec![0xFF; board_facts(&r).unwrap().nor_bytes];
         for (k, w) in mcu(self.turns).iter().enumerate() {
@@ -198,16 +216,13 @@ impl Work {
             slot: NOR_SLOT,
             bytes: die.into_boxed_slice(),
         });
-        let threads = Accel::new(Some(Spawner::new(|job| {
-            std::thread::spawn(job);
-        })));
         let mut n = TikuBuilder::build(
             &r,
             &NodeBuildOptions::default(),
             &TikuOptions::default(),
             support::Quiet::off(),
             media,
-            &threads,
+            host,
         )
         .unwrap();
         let f = n.fab_mut();
@@ -276,20 +291,154 @@ fn state(n: &mut TikuNode) -> Vec<(String, Vec<u8>)> {
         .collect()
 }
 
+/// What is on a line whose ends share nothing else, as a page's two workers do: one order at a time, a ring of a few
+/// items, so that it fills.
+#[derive(Default)]
+struct Held {
+    order: Option<Vec<u8>>,
+    words: VecDeque<u32>,
+    body: Option<Vec<u8>>,
+    taken: u32,
+    step: u32,
+    waits: bool,
+    closed: bool,
+}
+
+/// One end, and when it was made.
+struct End(Arc<(Mutex<Held>, Condvar)>, Instant);
+
+impl End {
+    /// The host's time in nanoseconds.
+    fn ns(&self) -> u64 {
+        self.1.elapsed().as_nanos() as u64
+    }
+
+    /// `f` on what is held, again and again until it gives something.
+    fn until<R>(&self, mut f: impl FnMut(&mut Held) -> Option<R>) -> R {
+        let (m, bell) = &*self.0;
+        let mut h = m.lock().unwrap();
+        loop {
+            if let Some(r) = f(&mut h) {
+                bell.notify_all();
+                return r;
+            }
+            h = bell.wait_timeout(h, Duration::from_millis(100)).unwrap().0;
+        }
+    }
+}
+
+struct Near(End);
+
+impl Drop for Near {
+    fn drop(&mut self) {
+        self.0.until(|h| {
+            h.closed = true;
+            Some(())
+        });
+    }
+}
+
+impl NearLine for Near {
+    fn order(&mut self, order: &[u8]) {
+        self.0
+            .until(|h| h.order.is_none().then(|| h.order = Some(order.to_vec())));
+    }
+    fn passed(&mut self, taken: u32, step: u32) {
+        self.0.until(|h| {
+            (h.taken, h.step) = (taken, step);
+            Some(())
+        });
+    }
+    fn take(&mut self, out: &mut [u32], wait: bool) -> usize {
+        self.0.until(|h| {
+            let n = h.words.len().min(out.len());
+            h.waits = n == 0 && wait;
+            for (o, w) in out.iter_mut().zip(h.words.drain(..n)) {
+                *o = w;
+            }
+            (!h.waits).then_some(n)
+        })
+    }
+    fn body(&mut self, out: &mut Vec<u8>) {
+        *out = self.0.until(|h| h.body.take());
+    }
+    fn clock(&mut self) -> u64 {
+        self.0.ns()
+    }
+}
+
+struct Far(End);
+
+impl FarLine for Far {
+    fn look(&mut self) -> Look {
+        self.0.until(|h| {
+            Some(Look {
+                taken: h.taken,
+                step: h.step,
+                waits: h.waits,
+                order: h.order.is_some() || h.closed,
+            })
+        })
+    }
+    fn order(&mut self, out: &mut Vec<u8>) {
+        *out = self.0.until(|h| h.order.take().or(h.closed.then(Vec::new)));
+    }
+    fn put(&mut self, words: &[u32]) -> usize {
+        self.0.until(|h| {
+            let n = words.len().min(64 * ITEM_WORDS - h.words.len());
+            h.words.extend(&words[..n]);
+            Some(n)
+        })
+    }
+    fn body(&mut self, body: &[u8]) {
+        self.0.until(|h| {
+            h.body = Some(body.to_vec());
+            Some(())
+        });
+    }
+    fn clock(&mut self) -> u64 {
+        self.0.ns()
+    }
+    fn rest(&mut self, seen: Look) {
+        let (m, bell) = &*self.0.0;
+        let h = m.lock().unwrap();
+        if h.order.is_none() && !h.closed && (h.taken, h.step) == (seen.taken, seen.step) {
+            let _ = bell.wait_timeout(h, Duration::from_millis(20)).unwrap();
+        }
+    }
+}
+
+/// A line's near end, its far end served on a thread.
+#[allow(clippy::disallowed_methods)] // the host's clock
+fn line() -> Box<dyn NearLine> {
+    let held = Arc::new((Mutex::new(Held::default()), Condvar::new()));
+    let mut far = Far(End(Arc::clone(&held), Instant::now()));
+    std::thread::spawn(move || {
+        while serve(&mut far, |id| {
+            (id == RH12_0660.id).then(|| ResolvedNode::of(&RH12_0660, NODE))?
+        }) {}
+    });
+    Box::new(Near(End(held, Instant::now())))
+}
+
 const POINTS: [u64; 4] = [2_001, 10_007, 10_008, 20_011];
 
 /// How the second node is driven: by turns and on a thread as built; set back at every place, at every third, at places
-/// two seeds choose; home again and again; hardly ahead at all, with its kept points close, and with them far apart.
-const WAYS: [&[&str]; 9] = [
+/// two seeds choose; home again and again; hardly ahead at all, with its kept points close, and with them far apart; and
+/// at the far end of a line.
+const WAYS: [&[&str]; 12] = [
     &["turns"],
-    &[],
+    &["stay"],
     &["turns", "back.1", "every.300"],
-    &["back.3", "every.1000"],
-    &["random.1", "every.1000"],
-    &["random.77", "home.31", "every.700"],
-    &["home.401", "every.1000"],
+    &["stay", "back.3", "every.1000"],
+    &["stay", "random.1", "every.1000"],
+    &["stay", "random.77", "home.31", "every.700"],
+    &["stay", "home.401", "every.1000"],
     &["turns", "lead.1", "every.1"],
-    &["lead.2000", "every.5000", "back.5"],
+    &["stay", "lead.2000", "every.5000", "back.5"],
+    &["line", "stay"],
+    &["line", "stay", "back.3", "every.1000"],
+    &["line", "stay", "random.5", "home.401"],
 ];
 
 /// `w` by turns on one node, against the A-DSP on a core of its own in every way: what each did.
@@ -306,6 +455,10 @@ fn same(w: &Work) -> Vec<TwoCoresStats> {
     let of = |way: &[&str]| {
         let mut two = w.build();
         for name in way {
+            if *name == "line" {
+                two.lend_line(line());
+                continue;
+            }
             assert!(two.set_speed(&format!("{TWO_CORES}.{name}"), true), "{name}");
         }
         assert!(two.set_speed(TWO_CORES, true));
@@ -322,6 +475,40 @@ fn same(w: &Work) -> Vec<TwoCoresStats> {
         s
     };
     WAYS.iter().map(|w| of(w)).collect()
+}
+
+/// A host that lends lines and no thread: it is asked where the A-DSP may go out, again where it had none to lend yet,
+/// and not once there is one.
+#[test]
+fn a_line_the_host_lends_is_taken() {
+    let mut c = Vec::new();
+    work(&mut c, 40);
+    c.extend_from_slice(&far(CODE));
+    let mut a = Vec::new();
+    work(&mut a, 40);
+    count(&mut a, 0x3000);
+    a.extend_from_slice(&far(CODE));
+    let w = Work::of(c, a);
+    let asked = Arc::new(Mutex::new(0));
+    let lines = Lines::new({
+        let asked = Arc::clone(&asked);
+        move || {
+            let mut n = asked.lock().unwrap();
+            *n += 1;
+            (*n == 3).then(line)
+        }
+    });
+    let (mut one, mut two) = (w.build(), w.build_on(&Accel::default().with_line(Some(lines))));
+    assert!(two.set_speed(&format!("{TWO_CORES}.stay"), true));
+    assert!(two.set_speed(TWO_CORES, true));
+    for p in POINTS {
+        for n in [&mut one, &mut two] {
+            run(n, p, &mut Vec::new());
+        }
+        assert!(state(&mut one) == state(&mut two), "at {p}");
+    }
+    assert!(two.two_cores_stats().outs > 0, "{:?}", two.two_cores_lines());
+    assert_eq!(*asked.lock().unwrap(), 3);
 }
 
 /// The C-DSP counts in the RAM both share, and the A-DSP keeps the count as it finds it, now and again: a count read

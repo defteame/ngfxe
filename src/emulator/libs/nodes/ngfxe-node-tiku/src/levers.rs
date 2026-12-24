@@ -190,7 +190,8 @@ pub const FIRST_BLOCKS_AFTER_STEPS: u32 = 16;
 /// The A-DSP on a processor core of its own (`crate::beside`): off as built. For the tests, `two-cores.back.N` sets it
 /// back at every N-th place it can go back to and `two-cores.random.SEED` at places chosen by a seed, one in 64;
 /// `two-cores.home.N` brings it home at every N-th phase it has a part in; `two-cores.lead.N` and `two-cores.every.N`
-/// give its lead and its kept points' distance in steps; `two-cores.turns` runs the two nodes by turns on one thread.
+/// give its lead and its kept points' distance in steps; `two-cores.turns` runs the two nodes by turns on one
+/// thread, and `two-cores.stay` keeps it out on a host with no processor core to spare.
 pub const TWO_CORES: &str = "two-cores";
 
 /// A DSP's writes into the memory both DSPs reach left out of the other's decoded code (`crate::dsp_bus`'s peer
@@ -361,6 +362,9 @@ impl TikuNode {
     /// Turns switch `name` on or off; `false` for a name the node does not have.
     pub(crate) fn set_lever(&mut self, name: &str, on: bool) -> bool {
         self.beside_home();
+        if let Some(b) = self.beside.as_deref_mut() {
+            b.part(); // the next second node has the switches as they are then
+        }
         // whatever the switch, the next phase works every due out (`crate::dues`)
         self.fab.dues.all_stale();
         match name {

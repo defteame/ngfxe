@@ -31,6 +31,8 @@ use ngfxe_vnet::VnetCell;
 pub(crate) mod tiku;
 mod xlat;
 
+#[cfg(all(feature = "tiku", not(target_arch = "wasm32")))]
+use xlat::beside;
 pub(crate) use xlat::env_knob_any;
 #[cfg(not(target_arch = "wasm32"))]
 use xlat::placed;

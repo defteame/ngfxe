@@ -164,6 +164,11 @@ pub struct SessionInputs {
     /// The frontend's way to start a thread for LLE mode's translator to compile on; without it, the session's thread
     /// compiles. Not state.
     pub spawn: Option<ngfxe_emu_core::build::Spawner>,
+    /// The frontend's way to lend a part of the phone a processor core of its own (`Accel::core`). Not state.
+    pub core: Option<ngfxe_emu_core::build::Spawner>,
+    /// The frontend's way to lend such a part a line to a processor core with memory of its own (`Accel::line`). Not
+    /// state.
+    pub line: Option<ngfxe_emu_core::line::Lines>,
     /// Interpret LLE mode's DSP code with its translator off (for diagnosis). Not state.
     pub dsp_interpret: bool,
     /// An earlier session's DSP translator profile (the node's `dsp_xlat_profile`, kept beside the phone): LLE mode's

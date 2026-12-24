@@ -23,7 +23,8 @@ use alloc::vec::Vec;
 
 use ngfxe_cpu_c55x::C55xBus;
 use ngfxe_desc::ResolvedNode;
-use ngfxe_emu_core::build::{LaidMedia, NodeBuildOptions};
+use ngfxe_emu_core::build::{LaidMedia, NodeBuildOptions, Spawner};
+use ngfxe_emu_core::line::{Lines, NearLine};
 use ngfxe_emu_core::{GateReasons, IrqInputs, Origin, PowerMode, Time};
 use ngfxe_ip_upp::dspmif::tiku::held;
 use ngfxe_subsys_lead3::instance::PROGRAM_SPACE;
@@ -31,6 +32,7 @@ use ngfxe_subsys_lead3::instance::PROGRAM_SPACE;
 use crate::config::TikuOptions;
 use crate::dsp_bus::RINGS_BIT;
 use crate::fabric::{Fab, ticks};
+use crate::line::{Lined, Watch};
 use crate::node::TikuNode;
 use crate::second::{Body, Kind, NoNet, Place, Rec, Second, Start, Why, flash_window, put, seen_at};
 
@@ -88,8 +90,9 @@ pub struct TwoCoresStats {
     /// Times it went out.
     pub outs: u64,
     /// Times it came home: asked for (a save, a switch), then the second node's own reasons (a new page of code, code
-    /// in the SDRAM, its transfer block, an access refused, a stop), an input of the machine's, code written by others.
-    pub homes: [u64; 8],
+    /// in the SDRAM, its transfer block, an access refused, a stop), an input of the machine's, code written by others,
+    /// a host with no processor core to spare ([`crate::gain`]).
+    pub homes: [u64; 9],
     /// Set-backs: a value read, lines given, lines that never came; then forced: after a read, at a step's top, after
     /// the run in a step.
     pub backs: [u64; 6],
@@ -101,19 +104,40 @@ pub struct TwoCoresStats {
     pub steps_out: u64,
 }
 
+/// The DSP translator's switches as the machine's node has them, for the second one's.
+#[derive(Copy, Clone, Debug)]
+pub(crate) struct XlatAsk {
+    pub(crate) on: bool,
+    pub(crate) plain_fetch: bool,
+    pub(crate) close_trial: bool,
+}
+
 /// The second node, by turns on the machine's own thread or on one of its own.
 enum Peer {
-    Turns(Box<Second>),
+    Turns(Box<Second>, Watch),
     #[cfg(not(target_arch = "wasm32"))]
     Thread(Box<crate::link::Threaded>),
+    /// On a processor core the host lends, at the far end of a line ([`crate::line`]).
+    Line(Box<Lined>),
 }
 
 impl Peer {
+    /// The machine's node begins to make a start: its work for the split alone.
+    fn begin(&mut self) {
+        match self {
+            Peer::Line(p) => p.begin(),
+            Peer::Turns(..) => {}
+            #[cfg(not(target_arch = "wasm32"))]
+            Peer::Thread(p) => p.begin(),
+        }
+    }
+
     fn start(&mut self, s: Box<Start>, lead: u64) {
         match self {
-            Peer::Turns(p) => {
+            Peer::Line(p) => p.start(s, lead),
+            Peer::Turns(p, _) => {
                 let _ = lead;
-                p.start(*s);
+                p.start(s);
             }
             #[cfg(not(target_arch = "wasm32"))]
             Peer::Thread(p) => p.start(s, lead),
@@ -122,15 +146,17 @@ impl Peer {
 
     fn back(&mut self, at: u64, last: Option<Rec>, place: Place, truth: crate::second::Truth) {
         match self {
-            Peer::Turns(p) => p.back(at, last, place, truth),
+            Peer::Line(p) => p.back(at, last, place, truth),
+            Peer::Turns(p, _) => p.back(at, last, place, truth),
             #[cfg(not(target_arch = "wasm32"))]
             Peer::Thread(p) => p.back(at, last, place, truth),
         }
     }
 
-    fn home(&mut self, at: u64, step: u64) -> Body {
+    fn home(&mut self, f: &Fab, at: u64, step: u64) -> Body {
         match self {
-            Peer::Turns(p) => p.home(at, step),
+            Peer::Line(p) => p.home(f, at, step),
+            Peer::Turns(p, _) => p.home(at, step),
             #[cfg(not(target_arch = "wasm32"))]
             Peer::Thread(p) => p.home(at, step),
         }
@@ -139,10 +165,13 @@ impl Peer {
     /// Waits until every step below `step` is done there, the records below `taken` taken and step `passed` passed here.
     fn wait(&mut self, taken: u64, passed: u64, step: u64, lead: u64) {
         match self {
-            Peer::Turns(p) => {
+            Peer::Line(p) => p.wait(taken, passed, step),
+            Peer::Turns(p, w) => {
                 if p.front() < step && !p.halted() {
+                    let from = w.clock();
                     p.passed(taken, passed);
                     p.run(step + lead, |_| false);
+                    w.ran += w.clock().saturating_sub(from);
                 }
             }
             #[cfg(not(target_arch = "wasm32"))]
@@ -156,7 +185,8 @@ impl Peer {
     /// The step below which every record is made; `None` while it goes back.
     fn front(&self) -> Option<u64> {
         match self {
-            Peer::Turns(p) => Some(p.front()),
+            Peer::Line(p) => p.front(),
+            Peer::Turns(p, _) => Some(p.front()),
             #[cfg(not(target_arch = "wasm32"))]
             Peer::Thread(p) => p.front().map(|(f, _)| f),
         }
@@ -164,7 +194,8 @@ impl Peer {
 
     fn get(&self, i: u64) -> Option<Rec> {
         match self {
-            Peer::Turns(p) => p.get(i),
+            Peer::Line(p) => p.get(i),
+            Peer::Turns(p, _) => p.get(i),
             #[cfg(not(target_arch = "wasm32"))]
             Peer::Thread(p) => p.get(i),
         }
@@ -172,11 +203,25 @@ impl Peer {
 
     fn report(&self) -> String {
         match self {
-            Peer::Turns(p) => format!("by turns, kept {} rerun {} steps", p.work.kept, p.work.rerun_steps),
+            Peer::Line(p) => format!(
+                "on a line, waited for it {} time(s), {:.3} s; it ran {:.3} s; saved {:.3} s and lost {:.3} s by its count",
+                p.waits,
+                p.waited as f64 / 1e9,
+                p.ran as f64 / 1e9,
+                p.sums().0,
+                p.sums().1
+            ),
+            Peer::Turns(p, w) => format!(
+                "by turns, kept {} rerun {} steps; it ran {:.3} s",
+                p.work.kept,
+                p.work.rerun_steps,
+                w.ran as f64 / 1e9
+            ),
             #[cfg(not(target_arch = "wasm32"))]
             Peer::Thread(p) => format!(
                 "on a thread, kept {} rerun {} steps; waited for it {} time(s), {} asleep, {:.3} s, {:.3} s of them after a \
-                 set-back or a start; it ran {:.3} s, went back {:.3} s, started {:.3} s",
+                 set-back or a start; it ran {:.3} s, went back {:.3} s, started {:.3} s; saved {:.3} s and lost {:.3} s \
+                 by its count",
                 p.work().kept,
                 p.work().rerun_steps,
                 p.waits,
@@ -186,6 +231,8 @@ impl Peer {
                 p.busy(0),
                 p.busy(1),
                 p.busy(2),
+                p.sums().0,
+                p.sums().1,
             ),
         }
     }
@@ -194,8 +241,14 @@ impl Peer {
 /// The machine's node's side.
 pub(crate) struct Beside {
     peer: Option<Peer>,
-    /// The second node on a thread of its own.
-    pub(crate) threaded: bool,
+    /// The second node by turns on the machine's own thread.
+    pub(crate) turns: bool,
+    /// The host's way to lend a thread for the second node.
+    pub(crate) core: Option<Spawner>,
+    /// The line to a second node on a processor core the host lends.
+    pub(crate) line: Option<Box<dyn NearLine>>,
+    /// The host's way to lend one.
+    pub(crate) lender: Option<Lines>,
     made_of: (ResolvedNode, NodeBuildOptions, TikuOptions),
     pub(crate) on: bool,
     pub(crate) out: bool,
@@ -219,6 +272,8 @@ pub(crate) struct Beside {
     pub(crate) every: u64,
     /// Set-backs and homes nothing asked for (for the tests).
     pub(crate) force: Force,
+    /// It stays out however long the waits are (for the tests).
+    pub(crate) stay: bool,
     pub(crate) count: TwoCoresStats,
 }
 
@@ -228,13 +283,17 @@ enum For {
     Settle = 0,
     Input = 6,
     Code = 7,
+    Busy = 8,
 }
 
 impl Beside {
     pub(crate) fn new(made_of: (ResolvedNode, NodeBuildOptions, TikuOptions)) -> Beside {
         Beside {
             peer: None,
-            threaded: cfg!(not(target_arch = "wasm32")),
+            turns: false,
+            core: None,
+            line: None,
+            lender: None,
             made_of,
             on: false,
             out: false,
@@ -252,6 +311,7 @@ impl Beside {
             lead: LEAD,
             every: EVERY,
             force: Force::default(),
+            stay: false,
             count: TwoCoresStats::default(),
         }
     }
@@ -259,8 +319,20 @@ impl Beside {
     /// The second node given up, its thread with it: the next time out makes another. The A-DSP is home.
     pub(crate) fn part(&mut self) {
         debug_assert!(!self.out, "the A-DSP is out");
-        self.peer = None;
+        match self.peer.take() {
+            Some(Peer::Line(mut p)) => self.line = p.end(),
+            Some(Peer::Turns(_, w)) => self.line = w.line,
+            _ => {}
+        }
         self.flash = None;
+    }
+
+    /// Whether there is a second node, or a processor core for one.
+    fn has_core(&mut self) -> bool {
+        if self.peer.is_none() && self.line.is_none() {
+            self.line = self.lender.as_ref().and_then(Lines::lend);
+        }
+        self.peer.is_some() || self.turns || self.line.is_some() || self.core.is_some()
     }
 
     /// The report's line.
@@ -269,7 +341,7 @@ impl Beside {
         let w = self.peer.as_ref().map(Peer::report).unwrap_or_default();
         format!(
             "two-cores out {} time(s), {} steps; {} slots, {} accesses; homes: asked {} page {} sdram {} transfer {} \
-             access {} stop {} input {} code {}; backs: value {} line {} no line {}, forced: read {} top {} \
+             access {} stop {} input {} code {} busy {}; backs: value {} line {} no line {}, forced: read {} top {} \
              tail {}; {w}",
             c.outs,
             c.steps_out,
@@ -283,6 +355,7 @@ impl Beside {
             c.homes[5],
             c.homes[6],
             c.homes[7],
+            c.homes[8],
             c.backs[0],
             c.backs[1],
             c.backs[2],
@@ -290,6 +363,19 @@ impl Beside {
             c.backs[4],
             c.backs[5]
         )
+    }
+
+    /// Where the split does not pay on this host: the steps the A-DSP stays home ([`crate::gain`]).
+    fn lost(&mut self) -> Option<u64> {
+        if !self.out || self.stay {
+            return None;
+        }
+        match self.peer.as_mut()? {
+            Peer::Line(p) => p.lost(),
+            Peer::Turns(..) => None,
+            #[cfg(not(target_arch = "wasm32"))]
+            Peer::Thread(p) => p.lost(),
+        }
     }
 
     /// Waits until every step below `step` is done there.
@@ -420,11 +506,18 @@ impl TikuNode {
             let now = self.fab.cx.now;
             self.beside_home_at(now, For::Settle as usize);
         }
+        if out && let Some(rest) = self.beside.as_deref_mut().and_then(Beside::lost) {
+            let now = self.fab.cx.now;
+            self.beside_home_at(now, For::Busy as usize);
+            if let Some(b) = self.beside.as_deref_mut() {
+                b.rest = now + rest;
+            }
+        }
         if !self.beside_out() && self.beside_may_go() {
             if self.fab.levers.dsp_stale {
                 self.sample_dsps();
             }
-            if self.beside_may_go() {
+            if self.beside_may_go() && self.beside.as_deref_mut().is_some_and(Beside::has_core) {
                 self.beside_go();
             }
         }
@@ -457,30 +550,73 @@ impl TikuNode {
             && !f.d.latch.pending
     }
 
+    /// The second node of `made_of`, just built, its flash of `nor` bytes; `None` where none can be.
+    pub(crate) fn twin(
+        made_of: &(ResolvedNode, NodeBuildOptions, TikuOptions),
+        nor: usize,
+        xlat: XlatAsk,
+        spawn: Option<&Spawner>,
+        every: u64,
+    ) -> Option<Second> {
+        let (n, m, o) = made_of;
+        let nor = LaidMedia::one(crate::NOR_SLOT, alloc::vec![0u8; nor].into_boxed_slice());
+        let mut twin = TikuNode::build(n, m, o, Box::new(NoNet), nor).ok()?;
+        twin.beside = None;
+        #[cfg(dsp_xlat)]
+        {
+            twin.spawn = spawn.cloned();
+        }
+        #[cfg(not(dsp_xlat))]
+        let _ = spawn;
+        twin.fab.levers.dsp_plain_fetch = xlat.plain_fetch;
+        twin.fab.levers.dsp_close_trial = xlat.close_trial;
+        if xlat.on {
+            let _ = twin.set_dsp_xlat(true);
+        }
+        Some(Second::new(Box::new(twin), every))
+    }
+
+    /// The other end of the A-DSP's work, made where there is none.
+    fn beside_peer(&self, b: &mut Beside) -> Option<Peer> {
+        let xlat = XlatAsk {
+            on: self.dsps.as_deref().is_some_and(|d| d[A].xlat.is_some()),
+            plain_fetch: self.fab.levers.dsp_plain_fetch,
+            close_trial: self.fab.levers.dsp_close_trial,
+        };
+        let nor = self.fab.stores.bytes(self.fab.ids.nor).len();
+        if !b.turns
+            && let Some(l) = b.line.take()
+        {
+            let cfg = *self.dsps.as_deref()?[A].agent.core().config();
+            let board = b.made_of.0.board.id;
+            return Some(Peer::Line(Box::new(Lined::new(l, cfg, board, nor, xlat, b.every))));
+        }
+        #[cfg(dsp_xlat)]
+        let spawn = self.spawn.as_ref();
+        #[cfg(not(dsp_xlat))]
+        let spawn = None;
+        let s = TikuNode::twin(&b.made_of, nor, xlat, spawn, b.every)?;
+        #[cfg(not(target_arch = "wasm32"))]
+        if !b.turns {
+            let core = b.core.as_ref()?;
+            return Some(Peer::Thread(Box::new(crate::link::Threaded::new(s, core))));
+        }
+        Some(Peer::Turns(Box::new(s), Watch::new(b.line.take())))
+    }
+
     /// Sends the A-DSP out at the step's top.
     fn beside_go(&mut self) {
         let Some(mut b) = self.beside.take() else { return };
         if b.peer.is_none() {
-            let (n, m, o) = &b.made_of;
-            let nor = alloc::vec![0u8; self.fab.stores.bytes(self.fab.ids.nor).len()].into_boxed_slice();
-            let made = TikuNode::build(n, m, o, Box::new(NoNet), LaidMedia::one(crate::NOR_SLOT, nor));
-            let Ok(mut twin) = made else {
+            b.peer = self.beside_peer(&mut b);
+            if b.peer.is_none() {
                 b.on = false;
                 self.beside = Some(b);
                 return;
-            };
-            twin.beside = None;
-            #[cfg(dsp_xlat)]
-            twin.spawn.clone_from(&self.spawn);
-            if self.dsps.as_deref().is_some_and(|d| d[A].xlat.is_some()) {
-                let _ = twin.set_dsp_xlat(true);
             }
-            let s = Second::new(Box::new(twin), b.every);
-            b.peer = Some(match b.threaded {
-                #[cfg(not(target_arch = "wasm32"))]
-                true => Peer::Thread(Box::new(crate::link::Threaded::new(s))),
-                _ => Peer::Turns(Box::new(s)),
-            });
+        }
+        if let Some(p) = b.peer.as_mut() {
+            p.begin();
         }
         let s = self.beside_start(&mut b);
         let f = &mut *self.fab;
@@ -772,7 +908,7 @@ impl TikuNode {
             }
             b.rest = step + b.pause;
         }
-        let home = b.peer.as_mut().map(|p| p.home(b.n, step));
+        let home = b.peer.as_mut().map(|p| p.home(&self.fab, b.n, step));
         self.beside = Some(b);
         let Some(h) = home else { return };
         let f = &mut *self.fab;
@@ -830,7 +966,8 @@ impl TikuNode {
         let n = words.next().and_then(|n| n.parse::<u64>().ok());
         let set = |of: u64| if on { of } else { 0 };
         match (what, n) {
-            ("turns", None) => b.threaded = !on && !cfg!(target_arch = "wasm32"),
+            ("turns", None) => b.turns = on,
+            ("stay", None) => b.stay = on,
             ("back", Some(n)) => b.force.every = set(n),
             ("random", Some(n)) => b.force.random = set(n),
             ("home", Some(n)) => b.force.home = set(n),

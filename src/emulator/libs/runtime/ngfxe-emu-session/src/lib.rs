@@ -73,6 +73,9 @@ pub use live::LiveStatus;
 /// Makes LLE mode's DSP translator on a second worker in the browser (feature `xlat-wasm`).
 #[cfg(all(feature = "xlat-wasm", target_arch = "wasm32", target_os = "unknown"))]
 pub use ngfxe_assembly::XlatMaker;
+/// The service of the browser's second worker that runs a phone's audio DSP (feature `tiku`).
+#[cfg(all(feature = "tiku", target_arch = "wasm32", target_os = "unknown"))]
+pub use ngfxe_assembly::second;
 /// How a build takes the operator's settings over the air ([`Session::settings_ota`]), and the note it shows for them
 /// ([`Session::settings_note`]).
 pub use ngfxe_desc::content::{SettingsNote, SettingsOta};
@@ -80,6 +83,8 @@ pub use ngfxe_desc::content::{SettingsNote, SettingsOta};
 pub use ngfxe_emu_core::XlatCaches;
 /// The frontend's way to start a thread ([`SessionInputs::spawn`]).
 pub use ngfxe_emu_core::build::{Job, Spawner};
+/// The frontend's way to lend a line to a second worker ([`SessionInputs::line`]), and the line's two ends.
+pub use ngfxe_emu_core::line;
 /// A message the scripted PC on the FBUS cable received from the phone ([`Session::drain_fbus_received`]).
 pub use ngfxe_emu_script::fbus::FbusReceived;
 /// Re-exported from `ngfxe-emu-spec`: the late options' parsers ([`spec`]) and the C runtime's number syntax as MSVC

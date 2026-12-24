@@ -27,6 +27,7 @@ pub mod evidence;
 pub mod fidelity;
 pub mod inspect;
 pub mod internet;
+pub mod line;
 pub mod lle;
 pub mod mms;
 pub mod net;

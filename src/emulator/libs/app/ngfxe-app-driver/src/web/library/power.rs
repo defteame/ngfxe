@@ -711,6 +711,8 @@ pub(in crate::web) async fn power_on(
     let mut inputs = Box::new(SessionInputs {
         image: Some(Ok(core::mem::take(&mut bytes))),
         builtin_signatures: true,
+        // where the page has a second worker, the phone may run a part of itself there
+        line: crate::web::lines(),
         ..SessionInputs::default()
     });
     if let Some(s) = &restore {

@@ -39,8 +39,10 @@ impl TikuBuilder {
         let mut n = TikuNode::build(node, machine, knobs, net, media)?;
         #[cfg(dsp_xlat)]
         n.spawn.clone_from(&accel.spawn);
-        #[cfg(not(dsp_xlat))]
-        let _ = accel;
+        if let Some(b) = n.beside.as_deref_mut() {
+            b.core.clone_from(&accel.core);
+            b.lender.clone_from(&accel.line);
+        }
         // a build or a host without one interprets
         let _ = n.set_mcu_xlat(McuXlatMode::On);
         let _ = n.set_dsp_xlat(true);

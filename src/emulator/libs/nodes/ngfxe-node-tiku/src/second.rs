@@ -204,6 +204,8 @@ pub(crate) struct Work {
     pub(crate) kept: u64,
     pub(crate) backs: u64,
     pub(crate) rerun_steps: u64,
+    /// Steps its core ran in.
+    pub(crate) ran: u64,
     pub(crate) homes: u64,
 }
 
@@ -640,6 +642,11 @@ impl Second {
         }
     }
 
+    /// The A-DSP's knobs.
+    pub(crate) fn config(&self) -> Option<ngfxe_cpu_c55x::Config> {
+        Some(*self.node.dsps.as_deref()?[A].agent.core().config())
+    }
+
     fn log(&mut self) -> &mut Log {
         self.node.fab.second.as_deref_mut().expect("the second node's record")
     }
@@ -660,7 +667,7 @@ impl Second {
     }
 
     /// Takes the A-DSP as `s` has it, at the top of its step with its lines given. Its records count from 0 again.
-    pub(crate) fn start(&mut self, s: Start) {
+    pub(crate) fn start(&mut self, s: Box<Start>) {
         let n = &mut *self.node;
         self.spare.extend(self.kept.drain(..).map(|k| k.iram));
         self.halted = false;
@@ -773,6 +780,7 @@ impl Second {
                 let b = Time(ticks(now + 1));
                 let h = Time(ticks(n.fab.quiet_until.min(limit).max(now + 1)));
                 let exit = n.run_dsp_to(A, b, h);
+                self.work.ran += n.fab.cx.now + 1 - now;
                 self.ran(exit);
             } else {
                 let to = n.fab.quiet_until.max(now + 1).min(limit);

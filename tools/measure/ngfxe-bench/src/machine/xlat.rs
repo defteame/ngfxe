@@ -114,6 +114,17 @@ pub(super) fn placed(place: &ngfxe_host::placement::Placement, job: Box<dyn FnOn
     });
 }
 
+/// A thread that runs a part of the machine beside it, started as the frontends start one ([`placed`]).
+#[cfg(all(feature = "tiku", not(target_arch = "wasm32")))]
+pub(super) fn beside(place: &ngfxe_host::placement::Placement, job: Box<dyn FnOnce() + Send>) {
+    place.machine();
+    let p = place.clone();
+    std::thread::spawn(move || {
+        p.beside();
+        job();
+    });
+}
+
 /// A measurement knob from the environment on any target: `NGFXE_XLAT_<name>` natively, none in wasm (the module's knobs
 /// come from JavaScript: `Bench::xlat_knobs`).
 pub(crate) fn env_knob_any(name: &str) -> Option<String> {

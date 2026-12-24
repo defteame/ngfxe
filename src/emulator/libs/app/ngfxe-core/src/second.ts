@@ -1,0 +1,262 @@
+// SPDX-License-Identifier: MPL-2.0
+// A second worker that runs one of the phone's processors ahead (the 6230's audio DSP, `ngfxe-node-tiku`'s `line`):
+// this module's memory is not shared, so the machine module instantiated again there runs the DSP on copies of its own,
+// and the two talk through one shared buffer: orders and a DSP's state as bytes, what the DSP did as words down a ring.
+// The module finds the hook this file leaves on the worker's global scope, `ngfxeSecondCore`: `near()` gives the
+// machine's end once the second worker runs, `undefined` before, and where there can be none (no shared memory). The
+// phone does the same with it or without.
+
+import { canShare } from "./maker.ts";
+
+/** The header's words. */
+const ASKED = 0; // orders handed over
+const GOT = 1; // orders taken
+const ORDER_LEN = 2;
+const TAKEN = 3; // records taken, its low word
+const STEP = 4; // the step passed, its low word
+const WAITS = 5; // the machine's worker waits for words
+const TAIL = 6; // words put on the ring
+const HEAD = 7; // words taken off it
+const CAME = 8; // states handed over
+const BODY_LEN = 9;
+const ASLEEP = 10; // the second worker sleeps
+const BELL = 11; // what wakes it
+const GONE = 12; // it runs no more
+const READY = 13;
+const WORDS = 64;
+
+/** Words of an item, and those the ring holds. */
+const ITEM = 6;
+const RING = ITEM << 14;
+/** The longest order (a start: the DSP's memories, a window of the SDRAM and one of the flash) and the longest state. */
+const ORDER_BYTES = 6 << 20;
+const BODY_BYTES = 1 << 20;
+
+/** Looks at the buffer before a worker sleeps. */
+const LOOKS = 10_000;
+
+const BYTES = WORDS * 4 + RING * 4 + ORDER_BYTES + BODY_BYTES;
+
+class Line {
+  readonly h: Int32Array;
+  readonly ring: Uint32Array;
+  readonly orders: Uint8Array;
+  readonly bodies: Uint8Array;
+  constructor(sab: SharedArrayBuffer) {
+    this.h = new Int32Array(sab, 0, WORDS);
+    this.ring = new Uint32Array(sab, WORDS * 4, RING);
+    this.orders = new Uint8Array(sab, (WORDS + RING) * 4, ORDER_BYTES);
+    this.bodies = new Uint8Array(sab, (WORDS + RING) * 4 + ORDER_BYTES, BODY_BYTES);
+  }
+
+  /** Waits while word `k` is `was`: a while awake, then asleep, at most `ms`. */
+  hold(k: number, was: number, ms: number): void {
+    for (let i = 0; i < LOOKS; i++) if (Atomics.load(this.h, k) !== was) return;
+    Atomics.wait(this.h, k, was, ms);
+  }
+
+  ringBell(): void {
+    Atomics.add(this.h, BELL, 1);
+    if (Atomics.load(this.h, ASLEEP) !== 0) Atomics.notify(this.h, BELL);
+  }
+}
+
+/** The machine's end (`NearLine`). */
+export class NearEnd {
+  #l: Line;
+  #bodies: number;
+  #closed: () => void;
+  constructor(sab: SharedArrayBuffer, closed: () => void) {
+    this.#l = new Line(sab);
+    this.#bodies = Atomics.load(this.#l.h, CAME);
+    this.#closed = closed;
+  }
+
+  /** The phone that had it is gone: another may have it. */
+  close(): void {
+    this.#closed();
+  }
+
+  /** This worker's time, ms. */
+  clock(): number {
+    return performance.now();
+  }
+
+  order(b: Uint8Array): void {
+    const { h, orders } = this.#l;
+    for (let got = Atomics.load(h, GOT); got !== Atomics.load(h, ASKED); got = Atomics.load(h, GOT)) {
+      if (Atomics.load(h, GONE) !== 0) return;
+      this.#l.hold(GOT, got, 50);
+    }
+    orders.set(b);
+    h[ORDER_LEN] = b.length;
+    Atomics.add(h, ASKED, 1);
+    this.#l.ringBell();
+  }
+
+  passed(taken: number, step: number): void {
+    const { h } = this.#l;
+    Atomics.store(h, TAKEN, taken | 0);
+    Atomics.store(h, STEP, step | 0);
+    if (Atomics.load(h, ASLEEP) !== 0) this.#l.ringBell();
+  }
+
+  take(out: Uint32Array, wait: boolean): number {
+    const { h, ring } = this.#l;
+    const head = Atomics.load(h, HEAD);
+    let n = (Atomics.load(h, TAIL) - head) | 0;
+    if (n === 0 && wait) {
+      Atomics.store(h, WAITS, 1);
+      while (n === 0 && Atomics.load(h, GONE) === 0) {
+        this.#l.hold(TAIL, head, 50);
+        n = (Atomics.load(h, TAIL) - head) | 0;
+      }
+      Atomics.store(h, WAITS, 0);
+    }
+    n = Math.min(n, out.length);
+    if (n === 0) return 0;
+    const at = (head >>> 0) % RING;
+    const one = Math.min(n, RING - at);
+    out.set(ring.subarray(at, at + one));
+    if (one < n) out.set(ring.subarray(0, n - one), one);
+    Atomics.store(h, HEAD, (head + n) | 0);
+    if (Atomics.load(h, ASLEEP) !== 0) this.#l.ringBell();
+    return n;
+  }
+
+  body(): Uint8Array {
+    const { h, bodies } = this.#l;
+    while (Atomics.load(h, CAME) === this.#bodies && Atomics.load(h, GONE) === 0) this.#l.hold(CAME, this.#bodies, 50);
+    this.#bodies = Atomics.load(h, CAME);
+    return bodies.slice(0, h[BODY_LEN]);
+  }
+}
+
+/** The second worker's end (`FarLine`). */
+export class FarEnd {
+  #l: Line;
+  constructor(sab: SharedArrayBuffer) {
+    this.#l = new Line(sab);
+  }
+
+  /** This worker's time, ms. */
+  clock(): number {
+    return performance.now();
+  }
+
+  look(out: Uint32Array): void {
+    const { h } = this.#l;
+    out[0] = Atomics.load(h, TAKEN);
+    out[1] = Atomics.load(h, STEP);
+    out[2] = Atomics.load(h, WAITS);
+    // last: what is passed after an order may lie past the point it goes back to
+    out[3] = Atomics.load(h, ASKED) === Atomics.load(h, GOT) ? 0 : 1;
+  }
+
+  order(): Uint8Array {
+    const { h, orders } = this.#l;
+    for (let got = Atomics.load(h, GOT); got === Atomics.load(h, ASKED);) this.#l.hold(ASKED, got, 1000);
+    const b = orders.slice(0, h[ORDER_LEN]);
+    Atomics.add(h, GOT, 1);
+    Atomics.notify(h, GOT);
+    return b;
+  }
+
+  put(words: Uint32Array): number {
+    const { h, ring } = this.#l;
+    const tail = Atomics.load(h, TAIL);
+    const room = RING - ((tail - Atomics.load(h, HEAD)) | 0);
+    const n = Math.min(words.length, room - (room % ITEM));
+    if (n === 0) return 0;
+    const at = (tail >>> 0) % RING;
+    const one = Math.min(n, RING - at);
+    ring.set(words.subarray(0, one), at);
+    if (one < n) ring.set(words.subarray(one, n));
+    Atomics.store(h, TAIL, (tail + n) | 0);
+    if (Atomics.load(h, WAITS) !== 0) Atomics.notify(h, TAIL);
+    return n;
+  }
+
+  body(b: Uint8Array): void {
+    const { h, bodies } = this.#l;
+    bodies.set(b);
+    h[BODY_LEN] = b.length;
+    Atomics.add(h, CAME, 1);
+    Atomics.notify(h, CAME);
+  }
+
+  /** Waits a while, until an order comes, the machine passes steps or takes words. */
+  rest(taken: number, step: number): void {
+    const { h } = this.#l;
+    const still = () =>
+      Atomics.load(h, ASKED) === Atomics.load(h, GOT) &&
+      Atomics.load(h, STEP) === (step | 0) &&
+      Atomics.load(h, TAKEN) === (taken | 0);
+    for (let i = 0; i < LOOKS; i++) if (!still()) return;
+    const bell = Atomics.load(h, BELL);
+    Atomics.store(h, ASLEEP, 1);
+    if (still()) Atomics.wait(h, BELL, bell, 20);
+    Atomics.store(h, ASLEEP, 0);
+  }
+}
+
+/** What the module asks (module head). */
+export interface SecondCore {
+  near(): NearEnd | undefined;
+}
+
+/** Leaves the hook on this scope: the second worker is started by `spawn` when a phone first asks for it. */
+export function secondCore(spawn: () => Worker): SecondCore | null {
+  if (typeof Worker !== "function" || !canShare()) return null;
+  let sab: SharedArrayBuffer | null = null;
+  let given = false;
+  const hook: SecondCore = {
+    near() {
+      if (sab === null) {
+        sab = new SharedArrayBuffer(BYTES);
+        const h = new Int32Array(sab, 0, WORDS);
+        try {
+          const w = spawn();
+          w.onerror = () => {
+            Atomics.store(h, GONE, 1);
+          };
+          w.postMessage(sab);
+        } catch {
+          Atomics.store(h, GONE, 1);
+        }
+      }
+      const h = new Int32Array(sab, 0, WORDS);
+      if (given || Atomics.load(h, READY) === 0 || Atomics.load(h, GONE) !== 0) return undefined;
+      given = true;
+      return new NearEnd(sab, () => {
+        given = false;
+      });
+    },
+  };
+  (globalThis as unknown as { ngfxeSecondCore?: SecondCore }).ngfxeSecondCore = hook;
+  return hook;
+}
+
+/** A module that runs a processor of a phone ahead: a family's machine module's glue. */
+export interface SecondGlue {
+  default: () => Promise<unknown>;
+  second_serve: (far: FarEnd) => boolean;
+}
+
+/** Runs this worker as the second one over `glue`: it serves until its line ends, and answers no message meanwhile. */
+export function runSecondWorker(glue: SecondGlue): void {
+  self.onmessage = async (ev: MessageEvent<SharedArrayBuffer>) => {
+    const h = new Int32Array(ev.data, 0, WORDS);
+    try {
+      await glue.default();
+      Atomics.store(h, READY, 1);
+      const far = new FarEnd(ev.data);
+      while (glue.second_serve(far));
+    } finally {
+      for (const k of [GONE, GOT, TAIL, CAME]) {
+        if (k === GONE) Atomics.store(h, k, 1);
+        Atomics.notify(h, k);
+      }
+    }
+  };
+}

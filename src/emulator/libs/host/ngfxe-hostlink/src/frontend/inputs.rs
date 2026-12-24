@@ -156,7 +156,11 @@ pub fn rtc(path: &str, now_unix: i64) -> Input<Option<RtcState>> {
 #[cfg(not(target_arch = "wasm32"))]
 #[must_use]
 pub fn compile_threads(policy: Policy) -> Spawner {
-    let place = Placement::new(policy);
+    compile_threads_of(Placement::new(policy))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn compile_threads_of(place: Placement) -> Spawner {
     Spawner::new(move |job| {
         place.machine();
         let place = place.clone();
@@ -169,6 +173,21 @@ pub fn compile_threads(policy: Policy) -> Spawner {
     })
 }
 
+/// The threads that run a part of the phone beside the machine's (`SessionInputs::core`), placed with it by `place`.
+#[cfg(not(target_arch = "wasm32"))]
+fn core_threads(place: Placement) -> Spawner {
+    Spawner::new(move |job| {
+        place.machine();
+        let place = place.clone();
+        let _ = std::thread::Builder::new()
+            .name(String::from("ngfxe-core"))
+            .spawn(move || {
+                place.beside();
+                job();
+            });
+    })
+}
+
 /// The host's side of `o`'s inputs: the `--signatures` landmark-set file when one is named, `--camera FILE`'s picture
 /// and `--mic`'s WAV (`live` names no file: the host's camera and microphone push while the phone runs), `--rtc`'s
 /// backup cell advanced to `now_unix`, and the compiler threads' spawner under `placement`. The frontend adds the
@@ -176,8 +195,10 @@ pub fn compile_threads(policy: Policy) -> Spawner {
 #[cfg(not(target_arch = "wasm32"))]
 #[must_use]
 pub fn host_side(o: &SessionOptions, now_unix: i64, placement: Policy) -> SessionInputs {
+    let place = Placement::new(placement);
     let mut i = SessionInputs {
-        spawn: Some(compile_threads(placement)),
+        spawn: Some(compile_threads_of(place.clone())),
+        core: Some(core_threads(place)),
         ..SessionInputs::default()
     };
     if let Some(p) = &o.instruments.signatures {

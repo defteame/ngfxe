@@ -671,6 +671,8 @@ try {
     for (const l of lines.slice(1).filter((l) => /^xlat\s+\d+ block entries/.test(l)))
       console.log(`xlat      ${l.replace(/^xlat\s+/, "")}`);
     for (const l of lines.filter((l) => /^xlat\s+wasm:/.test(l))) console.log(`xlat      ${l.replace(/^xlat\s+/, "")}`);
+    // a processor of the phone's that ran in a second worker: how often it was there, and why it came back
+    for (const l of lines.filter((l) => /\btwo-cores out /.test(l))) console.log(`second    ${l.trim()}`);
     // the MCU's code as it ran (translated as the core is built; the result's `mcu_xlat` is its translator's report
     // when one ran), and the lines that count the translator's runs
     const mcu = runLines(res.mcu_xlat);

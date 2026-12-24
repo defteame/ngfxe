@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The second node ([`crate::second`]) on a thread of its own, and the line between it and the machine's
+//! The second node ([`crate::second`]) on a thread the host lends, and the line between it and the machine's
 //! ([`crate::beside`]): a ring of records one way, orders the other way. The ring holds what the second node has made;
 //! `front` says up to which step it is whole. A set-back changes the epoch: what the ring holds of an older one is void.
 //! Which thread runs when moves only the moment a record arrives; the machine's node waits for the one it needs.
@@ -15,10 +15,14 @@ use alloc::collections::VecDeque;
 use alloc::vec::Vec;
 use core::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
-use std::thread::{self, JoinHandle, Thread};
+use std::thread::{self, Thread};
 use std::time::{Duration, Instant};
 
-use crate::second::{Body, Kind, Place, Rec, Second, Start, Truth, Work};
+use ngfxe_emu_core::build::Spawner;
+
+use crate::gain::{Gain, Speed};
+use crate::second::{Body, Place, Rec, Second, Start, Truth, Work};
+use crate::wire::{pack, unpack};
 
 /// Records the ring holds.
 const CAP: u64 = 1 << 14;
@@ -28,6 +32,20 @@ const HALTED: u64 = 1 << 47;
 /// Looks at the line before the second node's thread sleeps, and before the machine's does.
 const LOOKS: u32 = 20_000;
 const LOOKS_HERE: u32 = 4_000;
+
+/// The host's time from where it is made.
+pub(crate) struct Since(Instant);
+
+impl Since {
+    pub(crate) fn now() -> Since {
+        Since(Instant::now())
+    }
+
+    /// In nanoseconds.
+    pub(crate) fn ns(&self) -> u64 {
+        self.0.elapsed().as_nanos() as u64
+    }
+}
 
 /// What the machine's node asks.
 enum Order {
@@ -58,6 +76,9 @@ struct Line {
     body: Mutex<Option<Box<Body>>>,
     came: AtomicU64,
     asleep: AtomicBool,
+    /// The second node's thread, once it runs, and whether it is gone.
+    there: Mutex<Option<Thread>>,
+    gone: AtomicBool,
     /// The front the machine's thread sleeps for (`u64::MAX`: awake), and that thread.
     wanted: AtomicU64,
     here: Mutex<Option<Thread>>,
@@ -65,40 +86,8 @@ struct Line {
     /// run again: for the report.
     busy: [AtomicU64; 3],
     work: [AtomicU64; 2],
-}
-
-fn pack(r: &Rec) -> [u64; 3] {
-    let kind = match r.kind {
-        Kind::Lines => 0,
-        Kind::PortRead => 1,
-        Kind::PortWrite => 2,
-        Kind::Read => 3,
-        Kind::Write => 4,
-        Kind::Home => 5,
-    };
-    [
-        r.step,
-        r.value,
-        u64::from(r.pc & 0xFF_FFFF) | u64::from(r.at & 0xFF_FFFF) << 24 | kind << 48 | u64::from(r.after) << 52,
-    ]
-}
-
-fn unpack([step, value, w]: [u64; 3]) -> Rec {
-    Rec {
-        step,
-        value,
-        pc: (w & 0xFF_FFFF) as u32,
-        at: (w >> 24 & 0xFF_FFFF) as u32,
-        kind: match w >> 48 & 7 {
-            0 => Kind::Lines,
-            1 => Kind::PortRead,
-            2 => Kind::PortWrite,
-            3 => Kind::Read,
-            4 => Kind::Write,
-            _ => Kind::Home,
-        },
-        after: w >> 52 & 1 != 0,
-    }
+    /// The time the core's work is worth on the machine's thread ([`Speed`]).
+    worth: AtomicU64,
 }
 
 impl Line {
@@ -148,6 +137,7 @@ fn serve(mut s: Second, l: &Line) {
         l.work[1].store(s.work.rerun_steps, Ordering::Relaxed);
     };
     let (mut seen, mut epoch, mut made, mut out) = (0u64, 0u64, 0u64, false);
+    let mut speed = Speed::default();
     let mut looks = 0u32;
     loop {
         if l.asked.load(Ordering::Acquire) != seen {
@@ -157,7 +147,7 @@ fn serve(mut s: Second, l: &Line) {
             let order = l.orders.lock().unwrap_or_else(PoisonError::into_inner).pop_front();
             match order {
                 Some(Order::Start(b)) => {
-                    s.start(*b);
+                    s.start(b);
                     (epoch, made, out) = ((epoch + 1) & 0xFFFF, 0, true);
                     let _ = l.publish(&s, &mut made, epoch);
                     spent(2, from, &s);
@@ -185,7 +175,7 @@ fn serve(mut s: Second, l: &Line) {
             let limit = l.passed.load(Ordering::Acquire) + lead;
             if s.front() + lead / 4 < limit {
                 looks = 0;
-                let from = Instant::now();
+                let (from, ran) = (Instant::now(), s.work.ran);
                 s.run(limit, |s| {
                     let (taken, passed) = (l.taken.load(Ordering::Acquire), l.passed.load(Ordering::Acquire));
                     // looked at after them: a set-back asked for goes below what was passed since
@@ -197,6 +187,8 @@ fn serve(mut s: Second, l: &Line) {
                 });
                 let _ = l.publish(&s, &mut made, epoch);
                 spent(0, from, &s);
+                let worth = speed.take(s.work.ran - ran, from.elapsed().as_nanos() as u64);
+                l.worth.fetch_add(worth, Ordering::Relaxed);
                 continue;
             }
         }
@@ -214,10 +206,19 @@ fn serve(mut s: Second, l: &Line) {
     }
 }
 
+/// Says the thread is gone, however it ends.
+struct Gone(Arc<Line>);
+
+impl Drop for Gone {
+    fn drop(&mut self) {
+        self.0.gone.store(true, Ordering::SeqCst);
+        self.0.rouse();
+    }
+}
+
 /// The machine's node's end of the line.
 pub(crate) struct Threaded {
     line: Arc<Line>,
-    thread: Option<JoinHandle<()>>,
     epoch: u64,
     asked: u64,
     came: u64,
@@ -228,10 +229,12 @@ pub(crate) struct Threaded {
     pub(crate) waits: u64,
     pub(crate) waited: Duration,
     pub(crate) waited_back: Duration,
+    gain: Gain,
+    began: Instant,
 }
 
 impl Threaded {
-    pub(crate) fn new(s: Second) -> Threaded {
+    pub(crate) fn new(s: Second, core: &Spawner) -> Threaded {
         let line = Arc::new(Line {
             ring: (0..CAP * 3)
                 .map(|_| AtomicU64::new(0))
@@ -247,20 +250,21 @@ impl Threaded {
             body: Mutex::new(None),
             came: AtomicU64::new(0),
             asleep: AtomicBool::new(false),
+            there: Mutex::new(None),
+            gone: AtomicBool::new(false),
             wanted: AtomicU64::new(u64::MAX),
             here: Mutex::new(None),
             busy: Default::default(),
             work: Default::default(),
+            worth: AtomicU64::new(0),
         });
-        let theirs = Arc::clone(&line);
-        let thread = thread::Builder::new()
-            .name("adsp".into())
-            .stack_size(8 << 20)
-            .spawn(move || serve(s, &theirs))
-            .ok();
+        let theirs = Gone(Arc::clone(&line));
+        core.spawn(Box::new(move || {
+            *theirs.0.there.lock().unwrap_or_else(PoisonError::into_inner) = Some(thread::current());
+            serve(s, &theirs.0);
+        }));
         Threaded {
             line,
-            thread,
             epoch: 0,
             asked: 0,
             came: 0,
@@ -269,14 +273,16 @@ impl Threaded {
             waits: 0,
             waited: Duration::ZERO,
             waited_back: Duration::ZERO,
+            gain: Gain::default(),
+            began: Instant::now(),
         }
     }
 
     fn wake(&self) {
         if self.line.asleep.load(Ordering::SeqCst)
-            && let Some(t) = &self.thread
+            && let Some(t) = &*self.line.there.lock().unwrap_or_else(PoisonError::into_inner)
         {
-            t.thread().unpark();
+            t.unpark();
         }
     }
 
@@ -291,7 +297,12 @@ impl Threaded {
         self.wake();
     }
 
+    pub(crate) fn begin(&mut self) {
+        self.began = Instant::now();
+    }
+
     pub(crate) fn start(&mut self, s: Box<Start>, lead: u64) {
+        self.gain.waited(self.began.elapsed().as_nanos() as u64);
         self.line.taken.store(0, Ordering::Release);
         self.line.passed.store(s.truth.step, Ordering::Release);
         self.line.lead.store(lead, Ordering::Relaxed);
@@ -310,11 +321,29 @@ impl Threaded {
         });
     }
 
+    /// The steps the A-DSP stays home where the split does not pay ([`Gain::lost`]).
+    pub(crate) fn lost(&mut self) -> Option<u64> {
+        self.gain.worth(self.line.worth.swap(0, Ordering::Relaxed));
+        self.gain.lost()
+    }
+
+    /// What it saved and lost by its own count, in seconds.
+    pub(crate) fn sums(&self) -> (f64, f64) {
+        self.gain.sums()
+    }
+
+    fn waited(&mut self, from: Instant) {
+        self.waited += from.elapsed();
+        self.gain.waited(from.elapsed().as_nanos() as u64);
+    }
+
     pub(crate) fn home(&mut self, at: u64, step: u64) -> Body {
+        let from = Instant::now();
         self.ask(Order::Home { at, step });
         self.came += 1;
         let came = self.came;
         self.until(0, |t| t.line.came.load(Ordering::SeqCst) == came);
+        self.waited(from);
         let b = self.line.body.lock().unwrap_or_else(PoisonError::into_inner).take();
         *b.expect("the A-DSP came home")
     }
@@ -350,10 +379,7 @@ impl Threaded {
                 thread::park_timeout(Duration::from_millis(5));
             }
             self.line.wanted.store(u64::MAX, Ordering::SeqCst);
-            assert!(
-                self.thread.as_ref().is_some_and(|t| !t.is_finished()),
-                "the A-DSP's thread is gone"
-            );
+            assert!(!self.line.gone.load(Ordering::SeqCst), "the A-DSP's thread is gone");
         }
     }
 
@@ -382,7 +408,7 @@ impl Threaded {
         let back = self.front().is_none();
         self.waits += 1;
         self.until(step, there);
-        self.waited += from.elapsed();
+        self.waited(from);
         if back {
             self.waited_back += from.elapsed();
         }
@@ -401,10 +427,7 @@ impl Threaded {
 
 impl Drop for Threaded {
     fn drop(&mut self) {
+        // the host's thread ends by itself
         self.ask(Order::End);
-        if let Some(t) = self.thread.take() {
-            t.thread().unpark();
-            let _ = t.join();
-        }
     }
 }
