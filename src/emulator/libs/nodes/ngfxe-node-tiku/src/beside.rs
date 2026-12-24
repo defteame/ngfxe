@@ -52,6 +52,11 @@ const ASK: u64 = 4_096;
 const PAUSE: u64 = 4_096;
 /// The longest.
 const PAUSE_MAX: u64 = 1 << 20;
+/// Steps between two looks whether the A-DSP works at home, half a millisecond of the phone's time; and it does where
+/// its instructions are one part in so many of them. In a call it runs 1.3 a step \[I: counted in the 6230's scenes\],
+/// with a key's tone 0.5, idle 0.01.
+const LOOK: u64 = 13_000;
+const WORKS: u64 = 4;
 
 /// The DSP PLL's facts the A-DSP's clock follows.
 type PllMarks = (bool, u16, Option<(u64, u64, u32)>);
@@ -311,8 +316,12 @@ pub(crate) struct Beside {
     pub(crate) stretch: u64,
     /// The A-DSP stays home while the phone listens to its microphone.
     pub(crate) deaf: bool,
+    /// The step and the A-DSP's instructions at the last look whether it works ([`TikuNode::beside_works`]).
+    look: (u64, u64),
     /// The step the device phase must come to for the A-DSP.
     due: u64,
+    /// It goes out wherever it can, idle or not (a test's).
+    idle: bool,
     rest: u64,
     pause: u64,
     since: u64,
@@ -357,6 +366,8 @@ impl Beside {
             hears: None,
             stretch: STRETCH,
             deaf: false,
+            look: (0, 0),
+            idle: false,
             due: u64::MAX,
             rest: 0,
             pause: PAUSE,
@@ -667,7 +678,7 @@ impl TikuNode {
                 b.rest = now + rest;
             }
         }
-        if !self.beside_out() && self.beside_may_go() {
+        if !self.beside_out() && self.beside_works() && self.beside_may_go() {
             if self.fab.levers.dsp_stale {
                 self.sample_dsps();
             }
@@ -688,6 +699,25 @@ impl TikuNode {
             && !held(&d.dspmif[A])
             && d.nor.transparent()
             && !(b.deaf && d.codec.mic_path())
+    }
+
+    /// Whether the A-DSP has work enough to go out for, at home: by its instructions over the last [`LOOK`] steps. An
+    /// idle one gains nothing out there, and the phone's clock, power and flash move most while it starts.
+    fn beside_works(&mut self) -> bool {
+        let (Some(b), Some(d)) = (self.fab.beside.as_deref_mut(), self.dsps.as_deref()) else {
+            return false;
+        };
+        let (now, done) = (self.fab.cx.now, d[A].agent.core().instret());
+        if b.idle {
+            return true;
+        }
+        let steps = now.saturating_sub(b.look.0);
+        if steps < LOOK {
+            return false;
+        }
+        let works = done.saturating_sub(b.look.1).saturating_mul(WORKS) >= steps;
+        b.look = (now, done);
+        works
     }
 
     /// Whether the A-DSP may go out now, at a step's top.
@@ -1158,6 +1188,7 @@ impl TikuNode {
             ("every", Some(n)) => b.every = n,
             ("hear", Some(n)) => b.stretch = n,
             ("deaf", None) => b.deaf = on,
+            ("idle", None) => b.idle = on,
             _ => return false,
         }
         b.part();

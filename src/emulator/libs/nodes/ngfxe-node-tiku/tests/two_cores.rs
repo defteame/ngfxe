@@ -631,6 +631,8 @@ fn same_in(w: &Work, ways: &[&[&str]]) -> Vec<TwoCoresStats> {
             }
             assert!(two.set_speed(&format!("{TWO_CORES}.{name}"), true), "{name}");
         }
+        // so that it is out from the first step on
+        assert!(two.set_speed(&format!("{TWO_CORES}.idle"), true));
         assert!(two.set_speed(TWO_CORES, true));
         let mut says = Vec::new();
         for (&p, (lines, want)) in w.points.iter().zip(&want) {
@@ -670,6 +672,8 @@ fn a_line_the_host_lends_is_taken() {
     });
     let (mut one, mut two) = (w.build(), w.build_on(&Accel::default().with_line(Some(lines))));
     assert!(two.set_speed(&format!("{TWO_CORES}.stay"), true));
+    // out whenever it may be: this phone sends nothing
+    assert!(two.set_speed(&format!("{TWO_CORES}.idle"), true));
     assert!(two.set_speed(TWO_CORES, true));
     for p in POINTS {
         for n in [&mut one, &mut two] {
@@ -1005,6 +1009,7 @@ fn the_switch_can_move_at_any_step() {
     let (mut one, mut two) = (w.build(), w.build());
     let (mut said, mut says) = (Vec::new(), Vec::new());
     for (k, p) in (1..36u64).map(|k| k * 577 + k * k % 13).enumerate() {
+        assert!(two.set_speed(&format!("{TWO_CORES}.idle"), true));
         assert!(two.set_speed(TWO_CORES, k % 3 != 0));
         assert!(two.set_speed(&format!("{TWO_CORES}.turns"), k % 2 != 0));
         assert!(two.set_speed(&format!("{TWO_CORES}.stay"), true));
@@ -1133,6 +1138,7 @@ fn the_phone_goes_on_while_the_second_node_is_made() {
     let mut one = w.build();
     w.core = Arc::new((Mutex::new(false), Condvar::new()));
     let mut two = w.build();
+    assert!(two.set_speed(&format!("{TWO_CORES}.idle"), true));
     assert!(two.set_speed(TWO_CORES, true));
     // a run that waited for the thread would be let go on after a while, and is found out below
     let up = Arc::clone(&w.core);
@@ -1165,4 +1171,31 @@ fn the_phone_goes_on_while_the_second_node_is_made() {
         same_at(step, &mut two);
     }
     same_at(step + 30_011, &mut two);
+}
+
+/// The A-DSP goes out where it works, at home while it idles: there a core of its own gains nothing.
+#[test]
+fn an_idle_a_dsp_stays_home() {
+    let mut c = Vec::new();
+    work(&mut c, 40);
+    c.extend_from_slice(&far(CODE));
+    let mut idles = Vec::new();
+    stacks(&mut idles);
+    idle(&mut idles);
+    let mut works = Vec::new();
+    work(&mut works, 40);
+    works.extend_from_slice(&far(CODE));
+    let outs = |a: Vec<u8>, part: Option<&str>| {
+        let w = Work::of(c.clone(), a);
+        let mut n = w.build();
+        for name in ["turns"].into_iter().chain(part) {
+            assert!(n.set_speed(&format!("{TWO_CORES}.{name}"), true), "{name}");
+        }
+        assert!(n.set_speed(TWO_CORES, true));
+        w.run(&mut n, 60_000, &mut Vec::new());
+        n.two_cores_stats().outs
+    };
+    assert_eq!(outs(idles.clone(), None), 0, "idle: at home");
+    assert_eq!(outs(works, None), 1, "at work: out");
+    assert_eq!(outs(idles, Some("idle")), 1, "and out idle where a test asks for it");
 }
