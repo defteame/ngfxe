@@ -330,6 +330,16 @@ pub const SCREEN_SHA256: &str = "bd7cf8b0d7ee7f7d092e783982c23b03c66600133721e6b
 pub const TIME_ASKED_SHA256: &str = "cc96ec3c57307816627d87eac9f24636d46a5e54b3eef59a64ef816c91dbe035";
 /// Its second question, after the first's OK: "Date:", 01/01/2004 \[C:run: as [`TIME_ASKED_SHA256`]\].
 pub const DATE_ASKED_SHA256: &str = "64dbb004a951ff0b8cc0c51674e50e59e5eccadb3f579c76e0a9bcf7a4070f19";
+/// The two questions, the time and the date, of each of [`PHONES`] with a cell on the air. The 6600's stand by 726 M and
+/// 789 M steps, each half a second old, the first's OK at 740 M \[C:run: `nhl10-v5.53.0`'s die under the WD2 node's
+/// behaviour 35\].
+pub const ASKED_SHA256: [[&str; 2]; 2] = [
+    [TIME_ASKED_SHA256, DATE_ASKED_SHA256],
+    [
+        "63e2abbf3ceaad0a8ca66f34e97116e1f37bb99f94ade6d309c709c0cbf7bf99",
+        "f47f7e2e0b4bdb46c25d7f52d61d7fe9749fe5cfd622e285982273c20cca9840",
+    ],
+];
 /// The idle screen after the second's OK: the wallpaper, the clock at 9:00, Th 01/01/2004 \[C:run: as
 /// [`TIME_ASKED_SHA256`]\].
 pub const IDLE_SHA256: &str = "cc0ed1240a86aae3a95b50a1e072ee84bb75cfef81987e3e59c8110a98bb16ab";
