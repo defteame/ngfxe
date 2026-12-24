@@ -33,12 +33,12 @@ use ngfxe_fw_facade::phoenix::FlashFile;
 use ngfxe_fw_facade::{Config, HostServices, Session, wd2};
 use ngfxe_fw_mcu::wd2::dsp::{self as wd2_dsp, Claim};
 use ngfxe_fw_mcu::wd2::{Reading, check};
+use ngfxe_testkit::Root;
 use ngfxe_testkit::synth::isc::{IsFile, IsSetSpec, build};
 use ngfxe_testkit::synth::launcher::installer_b;
 use ngfxe_testkit::synth::wd2 as syn;
 use ngfxe_testkit::synth::zip;
-use ngfxe_testkit::trial::say;
-use ngfxe_testkit::{Corpus, Root};
+use ngfxe_testkit::trial::{root_or_skip, say, skip};
 
 // ---- a synthesised package ------------------------------------------------------------------------------------------
 
@@ -261,25 +261,15 @@ const PACKAGE_7_SHA256: &str = "c951122ceaafba0f875ccdea8161aeedd95af93245ac7965
 const PACKAGE_CH7: &str = "7610 RH-51/RH-51_dp_CH_v_7_0_MCU7_0642_0.exe";
 const PACKAGE_CH7_SHA256: &str = "da144a22a99012fcf52be1c61ce564f31c671a36f08ab65282fcbc5f4eee2401";
 
-/// The package's bytes, checked against its SHA-256; `None`, said, without the firmware root or the shelf.
+/// The package's bytes, checked against its SHA-256; `None`, a loud skip, without the firmware root or the shelf.
 fn package_or_skip(test: &str) -> Option<Vec<u8>> {
     package_named(test, PACKAGE, PACKAGE_SHA256)
 }
 
-/// Package `name` of the shelf, checked against `sha256`; `None`, said, without the firmware root or the shelf.
+/// Package `name` of the shelf, checked against `sha256`; `None`, a loud skip, without the firmware root or the
+/// shelf.
 fn package_named(test: &str, name: &str, sha256: &str) -> Option<Vec<u8>> {
-    let root = match Corpus::open(Root::Firmwares) {
-        Ok(Some(c)) => c,
-        Ok(None) => {
-            say(&format!("{test}: SKIP: NGFXE_FIRMWARES is not set"));
-            return None;
-        }
-        Err(e) => panic!("{test}: the firmware root: {e}"),
-    };
-    if !root.has(SHELF) {
-        say(&format!("{test}: SKIP: no {SHELF} under the firmware root"));
-        return None;
-    }
+    let root = root_or_skip(test, Root::Firmwares, SHELF)?;
     let bytes = ngfxe_testkit::files::zip_member(&root.path(SHELF), name)
         .unwrap_or_else(|e| panic!("{test}: {SHELF}!{name}: {e}"));
     assert_eq!(sha256_hex(&bytes).to_string(), sha256, "{test}: the package {name}");
@@ -756,7 +746,7 @@ fn check_entry(boot: &[u8], entry: u8) -> Option<(u32, u32, [u8; 16])> {
 fn a_7610_dump_is_its_build_laid_but_for_the_phone_s_own_runs() {
     let test = "wd2::a_7610_dump_is_its_build_laid_but_for_the_phone_s_own_runs";
     let Some(path) = ngfxe_testkit::corpus::process_env(DUMP_VAR) else {
-        say(&format!("{test}: SKIP: {DUMP_VAR} is not set"));
+        skip(test, &format!("{DUMP_VAR} is not set"));
         return;
     };
     let dump = ngfxe_testkit::files::read(std::path::Path::new(&path)).unwrap_or_else(|e| panic!("{test}: {e}"));
@@ -788,13 +778,8 @@ fn a_7610_dump_is_its_build_laid_but_for_the_phone_s_own_runs() {
         .trim_end_matches(|c: char| c.is_ascii_alphabetic())
         .replace('.', "_");
     let mcu = format!("_MCU{version}");
-    let root = match Corpus::open(Root::Firmwares) {
-        Ok(Some(c)) if c.has(SHELF) => c,
-        Ok(_) => {
-            say(&format!("{test}: SKIP: no {SHELF} under NGFXE_FIRMWARES"));
-            return;
-        }
-        Err(e) => panic!("{test}: the firmware root: {e}"),
+    let Some(root) = root_or_skip(test, Root::Firmwares, SHELF) else {
+        return;
     };
     let shelf = root.path(SHELF);
     let mut packages: Vec<(String, u64)> = ngfxe_testkit::files::zip_listing(&shelf)
@@ -815,10 +800,11 @@ fn a_7610_dump_is_its_build_laid_but_for_the_phone_s_own_runs() {
         }
     }
     let (Some((core_name, core)), Some((variant_name, variant))) = (core, variant) else {
-        say(&format!(
-            "{test}: SKIP: no core and variant of {SHELF}'s {} packages with {mcu} lay this dump",
-            packages.len()
-        ));
+        let n = packages.len();
+        skip(
+            test,
+            &format!("no core and variant of {SHELF}'s {n} packages with {mcu} lay this dump"),
+        );
         return;
     };
     let laid = wd2::lay(&core, Some(&variant), &DecryptOpts::default()).unwrap();

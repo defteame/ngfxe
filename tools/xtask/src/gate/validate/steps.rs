@@ -1194,7 +1194,7 @@ pub(super) static STEPS: &[Row] = &[
     // its listing pairing the variant with the core, the core's ROM read over die 1; the ISA boundary its image's tables
     // name, on that pair and on the last core's with its variant; the DSP program the core carries, read by its own
     // reset handler, on that core, the last and the China core (needs NGFXE_FIRMWARES; each skips, and says so,
-    // without it)
+    // without it); its check of a ROM dump is a developer's own, run by hand
     Row::new(
         "fw-wd2-trials",
         "the tools' WD2 firmware trials",
@@ -1202,7 +1202,7 @@ pub(super) static STEPS: &[Row] = &[
         Run::Trial(Trial {
             package: "ngfxe-fw-facade",
             tests: &["wd2"],
-            args: &["--ignored"],
+            args: &["--ignored", "--skip", "a_7610_dump_is_its_build_laid"],
             threads: Threads::Own,
             envs: &[],
             harness: Harness::Libtest,

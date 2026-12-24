@@ -11,11 +11,11 @@
 //!
 //! **Which skip a trial takes** (`tests/README.md`, "Loud skips"): a trial over the corpus, a data root or a die, and a
 //! trial named at run time (one a build, a file, an input), is one of this module's ([`absent`], [`root_trial`],
-//! [`on_die`]). The early return — `ngfxe_tests::skip::skip`: a `SKIP` line, then `ok` — is for a `#[test]` of a fixed
-//! name whose missing input is a host's tool (Node, a browser, WebView2, openssl, a camera, a CPU feature), in a test a
-//! `cargo xtask validate` step runs: the line is in the step's log, and with `NGFXE_REQUIRE_CORPUS` set the skip fails.
-//! The `--ignored` gate tests over each build's die keep it for their dies too (the README says why). [`say`] writes
-//! such a line, or a trial's report, on stderr past the harness's capture.
+//! [`on_die`]). The early return — [`skip`]: a `SKIP` line, then `ok` — is for a `#[test]` of a fixed name whose missing
+//! input is a host's tool (Node, a browser, WebView2, openssl, a camera, a CPU feature), in a test a `cargo xtask
+//! validate` step runs: the step's line names it and counts the step as skipped, and with `NGFXE_REQUIRE_CORPUS` set the
+//! skip fails. The `--ignored` gate tests over each build's die or package keep it for those too (the README says why;
+//! [`root_or_skip`]). [`say`] writes such a line, or a trial's report, on stderr past the harness's capture.
 
 use std::fmt::Debug;
 use std::process::ExitCode;
@@ -39,6 +39,39 @@ pub use ngfxe_host::roots::flag;
 pub fn say(line: &str) {
     use std::io::Write as _;
     let _ = writeln!(std::io::stderr().lock(), "{line}");
+}
+
+/// Skips the `#[test]` `test` for `reason`, before it returns early: `SKIP <test>: <reason>` on stderr ([`say`]), the one
+/// form `cargo xtask validate` reads, or a panic under [`require_inputs`].
+///
+/// # Panics
+///
+/// When skips are failures.
+pub fn skip(test: &str, reason: &str) {
+    assert!(
+        !require_inputs(),
+        "{test}: input absent ({reason}) and NGFXE_REQUIRE_CORPUS is set"
+    );
+    say(&format!("SKIP {test}: {reason}"));
+}
+
+/// The data root `root`, which holds `rel`, for the `#[test]` `test`; without the root or the file `None` after a
+/// [`skip`].
+///
+/// # Panics
+///
+/// When the root is set but broken, and when skips are failures.
+#[must_use]
+pub fn root_or_skip(test: &str, root: Root, rel: &str) -> Option<Corpus> {
+    let name = root.canonical();
+    let reason = match Corpus::open(root) {
+        Ok(Some(c)) if c.has(rel) => return Some(c),
+        Ok(Some(_)) => format!("no {rel} under {name}"),
+        Ok(None) => format!("{name} is not set"),
+        Err(e) => panic!("{test}: {name}: {e}"),
+    };
+    skip(test, &reason);
+    None
 }
 
 /// Counts the checks a trial makes; [`Checks::finish`] fails a trial that made none.

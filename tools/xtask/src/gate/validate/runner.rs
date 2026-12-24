@@ -1033,25 +1033,69 @@ fn skips_said(what: &str, v: &[&RowSkip<'_>]) -> String {
     format!("{} {what}: {}", v.len(), rows.join("; "))
 }
 
-/// An end-to-end suite's outcome with its loud skips judged. A test without its input prints `SKIP <test>: <why>`
-/// (`ngfxe_tests::skip::skip`) and libtest reports it `ok`; a pass with a skip `allowed` ([`allowed_skips`]) does not
-/// name fails, naming each (`1 skip the run does not allow (NGFXE_ALLOW_SKIPS): <test> (<why>)`), and one whose skips
-/// are all allowed passes, naming them (`1 allowed skip: <test> (<why>)`). A failure stays one.
+/// The loud skip a line says: a test without its input prints `SKIP <test>: <why>` (`ngfxe_testkit::trial::skip`) and
+/// libtest reports it `ok`. A line indented (a child's own report) is not a row's skip.
+fn loud_skip(line: &str) -> Option<RowSkip<'_>> {
+    let said = line.strip_prefix("SKIP ")?;
+    if said.starts_with(char::is_whitespace) {
+        return None;
+    }
+    said.split_once(": ")
+}
+
+/// The trial a line of libtest-mimic's says it ignored for want of its input (`ngfxe_testkit::trial::absent`):
+/// `test [<kind>] <name> [absent: <why>] ... ignored`.
+fn absent_trial(line: &str) -> Option<RowSkip<'_>> {
+    let said = line.strip_prefix("test ")?.strip_suffix("... ignored")?;
+    let (name, why) = said.split_once(" [absent: ")?;
+    Some((name.trim(), why.trim_end().strip_suffix(']')?))
+}
+
+/// The build, or the scenario on a build, a line of `ngfxe scenario run`'s says it left out: `  SKIP <build>: <why>`.
+fn scenario_skip(line: &str) -> Option<RowSkip<'_>> {
+    line.strip_prefix("  SKIP ")?.split_once(": ")
+}
+
+/// An end-to-end suite's outcome with its loud skips judged ([`loud_skip`]): a pass with a skip `allowed`
+/// ([`allowed_skips`]) does not name fails, naming each (`1 skip the run does not allow (NGFXE_ALLOW_SKIPS): <test>
+/// (<why>)`), and one whose skips are all allowed passes, naming them (`1 allowed skip: <test> (<why>)`). A failure
+/// stays one.
 pub(super) fn skips_judged(res: (Outcome, String), allowed: &[String]) -> (Outcome, String) {
+    let what = format!("skip{{s}} the run does not allow ({ALLOW_SKIPS})");
+    judged(res, allowed, loud_skip, &what, Outcome::Fail)
+}
+
+/// Any other row's outcome with the tests it left out counted: a pass that left out one the run does not allow
+/// ([`allowed_skips`]) is a skip, which the run's last line counts, naming each (`2 tests left out: <test> (<why>); …`).
+/// Its loud skips ([`loud_skip`]), and where `absent` the trials ignored for want of their input ([`absent_trial`]): a
+/// row whose summary does not say them itself, as [`mimic_outcome`] does.
+pub(super) fn left_out_counted(res: (Outcome, String), allowed: &[String], absent: bool) -> (Outcome, String) {
+    let skip: fn(&str) -> Option<RowSkip<'_>> = if absent {
+        |line| loud_skip(line).or_else(|| absent_trial(line))
+    } else {
+        loud_skip
+    };
+    judged(res, allowed, skip, "test{s} left out", Outcome::Skip)
+}
+
+/// A pass whose output says skips (`skip`: the one a line says): `left` of those `allowed` does not name, said as
+/// `what`, else a pass that names them.
+fn judged(
+    res: (Outcome, String),
+    allowed: &[String],
+    skip: fn(&str) -> Option<RowSkip<'_>>,
+    what: &str,
+    left: fn(String) -> Outcome,
+) -> (Outcome, String) {
     let (outcome, text) = res;
     let note = match &outcome {
         Outcome::Pass => None,
         Outcome::Noted(n) => Some(n.clone()),
         _ => return (outcome, text),
     };
-    // each row once, in the order said; a line indented (a child's own report) is not a row's skip
+    // each row once, in the order said
     let mut skips: Vec<RowSkip<'_>> = Vec::new();
-    for (test, why) in text
-        .lines()
-        .filter_map(|l| l.strip_prefix("SKIP "))
-        .filter(|l| !l.starts_with(char::is_whitespace))
-        .filter_map(|l| l.split_once(": "))
-    {
+    for (test, why) in text.lines().filter_map(skip) {
         if !skips.iter().any(|(t, _)| *t == test) {
             skips.push((test, why));
         }
@@ -1059,11 +1103,11 @@ pub(super) fn skips_judged(res: (Outcome, String), allowed: &[String]) -> (Outco
     let (ok, not): (Vec<&RowSkip<'_>>, Vec<&RowSkip<'_>>) = skips.iter().partition(|(t, _)| allows(allowed, t));
     let allowed_said = (!ok.is_empty()).then(|| skips_said("allowed skip{s}", &ok));
     if !not.is_empty() {
-        let mut why = skips_said(&format!("skip{{s}} the run does not allow ({ALLOW_SKIPS})"), &not);
+        let mut why = skips_said(what, &not);
         if let Some(a) = allowed_said {
             why = format!("{why}; {a}");
         }
-        return (Outcome::Fail(why), text);
+        return (left(why), text);
     }
     match (note, allowed_said) {
         (_, None) => (outcome, text),
@@ -1089,8 +1133,32 @@ pub(super) fn midlets_step(root: &Path) -> (Outcome, String) {
 }
 
 /// `ngfxe scenario run ARGS` (the gate profile's binary): its summary line as the step's note; exit 77 (no die could be
-/// had) a skip.
+/// had) a skip, and so is a pass that left a build or a scenario out ([`scenarios_counted`]).
 pub(super) fn scenario_step(root: &Path, log: &str, args: &[&str]) -> (Outcome, String) {
+    scenarios_counted(scenario_run(root, log, args), &allowed_skips())
+}
+
+/// A scenario tier's outcome with the builds and scenarios it left out counted, as [`left_out_counted`] counts a row's
+/// tests; its summary's counts are of those it ran.
+fn scenarios_counted(res: (Outcome, String), allowed: &[String]) -> (Outcome, String) {
+    let ran = match &res.0 {
+        Outcome::Noted(n) => format!("; {n}"),
+        _ => String::new(),
+    };
+    match judged(
+        res,
+        allowed,
+        scenario_skip,
+        "build{s} or scenario{s} left out",
+        Outcome::Skip,
+    ) {
+        (Outcome::Skip(why), text) if !ran.is_empty() => (Outcome::Skip(format!("{why}{ran}")), text),
+        other => other,
+    }
+}
+
+/// [`scenario_step`]'s run.
+fn scenario_run(root: &Path, log: &str, args: &[&str]) -> (Outcome, String) {
     let mut a = s(&[
         "run",
         "--quiet",
@@ -1142,7 +1210,7 @@ pub(super) fn scenario_step(root: &Path, log: &str, args: &[&str]) -> (Outcome, 
 mod tests {
     use std::collections::BTreeMap;
 
-    use super::{Outcome, against_pin, allowed_in, skips_judged};
+    use super::{Outcome, against_pin, allowed_in, left_out_counted, scenarios_counted, skips_judged};
 
     /// A judge of the tree runs at its pinned version alone: another is a skip that says the line installing the pin,
     /// and a tool the pins do not name is a failure of the pins.
@@ -1271,6 +1339,62 @@ mod tests {
         assert!(why.starts_with("1 skip the run does not allow"), "{why}");
         let children = "  SKIP   cd34-0200  installer absent\nSKIP   cd34-0300: a padded name\nSKIP no colon here\n";
         assert!(matches!(judged(children, ""), Outcome::Pass));
+    }
+
+    /// A row of any other kind that left tests out is no pass: a skip that names each and why, a loud one and, where
+    /// the row's summary does not say it, a trial ignored for want of its input; a test ignored for another reason is
+    /// none. One the run allows leaves the row passed, and a failure stays one.
+    #[test]
+    fn a_row_that_left_tests_out_is_counted_as_skipped() {
+        let log = "SKIP wd2_factory::the_first: NGFXE_FIRMWARES is not set\n\
+            test wd2_factory::the_first ... ok\n\
+            test [NGFXE_CACHE] its real die [absent: no die for ab12-0100 (build it with `ngfxe [x]`)]   ... ignored\n\
+            test a_generator ... ignored, writes the table\n\
+            test result: ok. 1 passed; 0 failed; 2 ignored; 0 measured; 0 filtered out; finished in 0.10s\n";
+        let counted =
+            |allowed: &str, absent| left_out_counted((Outcome::Pass, log.to_owned()), &allowed_in(allowed), absent).0;
+        let first = "wd2_factory::the_first (NGFXE_FIRMWARES is not set)";
+        let Outcome::Skip(why) = counted("", true) else {
+            panic!("a row that left tests out passed")
+        };
+        assert_eq!(
+            why,
+            format!(
+                "2 tests left out: {first}; [NGFXE_CACHE] its real die (no die for ab12-0100 (build it with `ngfxe \
+                 [x]`))"
+            )
+        );
+        assert!(matches!(counted("", false), Outcome::Skip(w) if w == format!("1 test left out: {first}")));
+        assert!(matches!(
+            counted("wd2_factory::the_first", false),
+            Outcome::Noted(n) if n == format!("1 allowed skip: {first}")
+        ));
+        let ran = "test a ... ok\ntest result: ok. 1 passed; 0 failed; 0 ignored\n";
+        assert!(matches!(
+            left_out_counted((Outcome::Pass, ran.to_owned()), &[], true).0,
+            Outcome::Pass
+        ));
+        let failed = left_out_counted((Outcome::Fail(String::from("see")), log.to_owned()), &[], true);
+        assert!(matches!(failed.0, Outcome::Fail(w) if w == "see"));
+    }
+
+    /// A scenario tier whose every run passed, but which had no die for a build, is a skip that names the build, with
+    /// what it did run after it; one that ran everything keeps its summary, and one with no die at all stays its skip.
+    #[test]
+    fn a_scenario_tier_without_a_die_of_a_build_is_counted_as_skipped() {
+        let run = "2 run(s) (2 PASS; 17 checkpoint(s) met) in 37 s -- OK";
+        let log = format!("  ab12-0100: made\n  SKIP cd34-0200: no product file\nngfxe scenario: {run}\n");
+        let counted = |outcome, text: &str| scenarios_counted((outcome, text.to_owned()), &[]).0;
+        assert!(matches!(
+            counted(Outcome::Noted(run.to_owned()), &log),
+            Outcome::Skip(w) if w == format!("1 build or scenario left out: cd34-0200 (no product file); {run}")
+        ));
+        let all = format!("  ab12-0100: made\nngfxe scenario: {run}\n");
+        assert!(matches!(counted(Outcome::Noted(run.to_owned()), &all), Outcome::Noted(n) if n == run));
+        assert!(matches!(
+            counted(Outcome::Skip(String::from("no die could be had")), &log),
+            Outcome::Skip(w) if w == "no die could be had"
+        ));
     }
 
     /// The names are separated by commas, spaces or both; none is no name.

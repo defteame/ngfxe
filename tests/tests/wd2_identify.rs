@@ -36,11 +36,11 @@ use ngfxe_emu_session::open::wd2::{Form, Named, named};
 use ngfxe_emu_session::{Session, SessionInputs};
 use ngfxe_fw_core::ctx::DefaultCtx;
 use ngfxe_fw_facade::{Config, HostServices, Session as Tools, package};
+use ngfxe_testkit::Root;
 use ngfxe_testkit::synth::isc::{IsFile, IsSetSpec, build};
 use ngfxe_testkit::synth::launcher::installer_b;
 use ngfxe_testkit::synth::wd2 as syn;
-use ngfxe_testkit::trial::say;
-use ngfxe_testkit::{Corpus, Root};
+use ngfxe_testkit::trial::{root_or_skip, say};
 use ngfxe_tests::factory_host::MemHost;
 
 /// The first build.
@@ -388,20 +388,9 @@ fn a_package_of_several_versions_is_known_by_the_cores_its_codes_name() {
     a_run_on_it_opens("an untested version's die", &die);
 }
 
-/// The file `rel` under the firmware root; `None`, said, without the root or the file.
+/// The file `rel` under the firmware root; `None`, a loud skip, without the root or the file.
 fn file_or_skip(test: &str, rel: &str) -> Option<Vec<u8>> {
-    let root = match Corpus::open(Root::Firmwares) {
-        Ok(Some(c)) => c,
-        Ok(None) => {
-            say(&format!("{test}: SKIP: NGFXE_FIRMWARES is not set"));
-            return None;
-        }
-        Err(e) => panic!("{test}: the firmware root: {e}"),
-    };
-    if !root.has(rel) {
-        say(&format!("{test}: SKIP: no {rel} under the firmware root"));
-        return None;
-    }
+    let root = root_or_skip(test, Root::Firmwares, rel)?;
     Some(root.read(rel).unwrap_or_else(|e| panic!("{test}: {rel}: {e}")))
 }
 

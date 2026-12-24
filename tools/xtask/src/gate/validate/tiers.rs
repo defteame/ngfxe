@@ -14,8 +14,8 @@ use ngfxe_testkit::glob::glob_match;
 use super::desktop::{cli_build, desktop_build, gateway_build};
 use super::firmware_profile;
 use super::runner::{
-    Outcome, Runner, allowed_skips, cargo_step, cargo_step_env, mimic_outcome, nextest_step, nextest_step_env,
-    nextest_step_envs, pinned_tool, report_step, s, skips_judged, tool_step, xtask_step,
+    Outcome, Runner, allowed_skips, cargo_step, cargo_step_env, left_out_counted, mimic_outcome, nextest_step,
+    nextest_step_env, nextest_step_envs, pinned_tool, report_step, s, skips_judged, tool_step, xtask_step,
 };
 use super::steps::{Env, Harness, Needs, Row, Run, STEPS, Threads, Trial};
 use crate::util::policy;
@@ -47,7 +47,7 @@ pub(super) fn walk(r: &mut Runner<'_>, tier: &str) -> Result<()> {
 
 /// What the row `row` runs (`builds`: the builds a per-build trial row runs on, `NGFXE_BUILDS` to its child); one of
 /// the apps' end-to-end suites with its rows' loud skips judged ([`skips_judged`]: a row skipped fails it unless the
-/// run allows that row to skip).
+/// run allows that row to skip), any other with the tests it left out counted ([`left_out_counted`]: no pass, a skip).
 pub(super) fn run_row(root: &Path, row: &Row, builds: Option<&str>) -> (Outcome, String) {
     match row.run {
         Run::Check(f) => report_step(f(root)),
@@ -58,14 +58,17 @@ pub(super) fn run_row(root: &Path, row: &Row, builds: Option<&str>) -> (Outcome,
             } else {
                 cargo_step(root, row.key, &s(args))
             };
-            match res {
+            match left_out_counted(res, &allowed_skips(), true) {
                 (Outcome::Fail(see), text) => (Outcome::Fail(format!("{failure}; {see}")), text),
                 other => other,
             }
         }
         Run::Tool(program, args) => tool_step(root, row.key, program, args),
         Run::Trial(t) if row.gui => skips_judged(run_trial(root, row.key, &t, builds), &allowed_skips()),
-        Run::Trial(t) => run_trial(root, row.key, &t, builds),
+        Run::Trial(t) => {
+            let absent = matches!(t.harness, Harness::Libtest);
+            left_out_counted(run_trial(root, row.key, &t, builds), &allowed_skips(), absent)
+        }
         Run::Step(f) => f(root),
     }
 }
@@ -224,7 +227,7 @@ pub(super) fn test_host_tests_step(root: &Path) -> (Outcome, String) {
             return (Outcome::Fail(format!("{c} (--features test-host): {why}")), text);
         }
     }
-    (Outcome::Pass, text)
+    left_out_counted((Outcome::Pass, text), &allowed_skips(), true)
 }
 
 pub(super) fn rustdoc_step(root: &Path) -> (Outcome, String) {
@@ -907,7 +910,7 @@ fn selects(args: &[&str], name: &str) -> bool {
 /// The test targets with ignored tests no step runs (all of them, or some legs: a target a step names may be here for
 /// its other legs), each run by hand, with why: (`package/test target`, reason). `check-scopes` holds every other
 /// ignored test of the workspace to a row that runs it ([`covers`]), and each row here to such a target.
-pub(crate) const ON_DEMAND: [(&str, &str); 8] = [
+pub(crate) const ON_DEMAND: [(&str, &str); 9] = [
     ("ngfxe-args/flags", "a generator: writes the command line's flag map"),
     (
         "ngfxe-fuzz/fuzz_targets",
@@ -930,6 +933,10 @@ pub(crate) const ON_DEMAND: [(&str, &str); 8] = [
     (
         "ngfxe-cpu-c55x/n_version",
         "the mutation slice: cargo mutants and tests/faults.rs run it; the fast tier runs its drivers in ngfxe-tests",
+    ),
+    (
+        "ngfxe-fw-facade/wd2",
+        "its check of a ROM dump: a developer's own dump, which NGFXE_WD2_ROM_DUMP names",
     ),
     (
         "ngfxe-tests/lle_batch",

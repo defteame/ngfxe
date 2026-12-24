@@ -112,7 +112,8 @@ pub(crate) const VARS: [Var; 59] = [
     v(
         ALLOW_SKIPS,
         "xtask: validate",
-        "none: a row of the apps' end-to-end suites that skips loudly fails its step",
+        "none: a row of the apps' end-to-end suites that skips loudly fails its step, and any other step with a \
+         skip counts as skipped",
         "the rows allowed to skip, each by its full name (`<binary>::<test>`, separated by commas or spaces; no wildcard)",
     ),
     v(

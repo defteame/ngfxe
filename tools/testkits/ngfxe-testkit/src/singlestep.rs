@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use crate::corpus::{self, Root};
-use crate::trial::{require_inputs, say};
+use crate::trial::skip;
 
 /// The 45 files, in the reference leg's order.
 pub const FILES: [&str; 45] = [
@@ -290,22 +290,18 @@ pub fn cap() -> usize {
 }
 
 /// The dataset's folder (`NGFXE_SINGLESTEP`, else `ngfxe-singlestep` beside the repository: [`Root::SingleStep`]), or
-/// `None` with the loud skip printed when it is absent.
+/// `None` after `test`'s [`skip`] when it is absent.
 ///
 /// # Panics
 /// When the root is set but missing, and when it is absent while `NGFXE_REQUIRE_CORPUS` is set.
 #[must_use]
-pub fn dataset() -> Option<PathBuf> {
+pub fn dataset(test: &str) -> Option<PathBuf> {
     match corpus::resolve(Root::SingleStep) {
         Err(e) => panic!("{e}"),
         Ok(Some((p, _))) => Some(p),
         Ok(None) => {
             let why = "the SingleStepTests dataset is absent (set NGFXE_SINGLESTEP; it is never copied into git)";
-            assert!(
-                !require_inputs(),
-                "NGFXE_REQUIRE_CORPUS is set and this trial cannot run: {why}"
-            );
-            say(&format!("SKIP: {why}"));
+            skip(test, why);
             None
         }
     }

@@ -813,7 +813,9 @@ fn singlestep_through_the_ti915t_front_end() {
 /// Every vector of each file: none differs from the interpreter, every form that translates does (`no_file`: the files of
 /// which none does), every side exit has its reason and leaves the state as it found it.
 fn vectors<D: Die>(no_file: &[&str]) {
-    let Some(dir) = dataset() else { return };
+    let Some(dir) = dataset(&format!("singlestep_ti925t on the {}", D::NAME)) else {
+        return;
+    };
     let cap = cap();
     let mut x = Machine::new::<D>();
     let mut cpu: Cpu<D> = Arm::new();

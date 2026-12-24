@@ -124,25 +124,11 @@ pub fn selected_die_or_skip(test: &str, build: &str) -> Option<std::path::PathBu
 }
 
 /// Loud skips for a missing host tool in a test a validate step runs (and the `--ignored` gate tests' dies): `SKIP
-/// <test>: <why>` on stderr past the harness's capture (`ngfxe_testkit::trial::say`), then `ok`; a failure under
-/// `NGFXE_REQUIRE_CORPUS`. Any other absent input is a `libtest-mimic` trial (`ngfxe_testkit::trial::absent`), counted
-/// as skipped (`tests/README.md`, "Loud skips").
+/// <test>: <why>` on stderr past the harness's capture, then `ok`; a failure under `NGFXE_REQUIRE_CORPUS`. Any other
+/// absent input is a `libtest-mimic` trial (`ngfxe_testkit::trial::absent`), counted as skipped (`tests/README.md`,
+/// "Loud skips").
 pub mod skip {
-    use ngfxe_testkit::trial::{require_inputs, say};
-
-    /// Skips `test` with `reason`: `SKIP <test>: <reason>` on stderr, or a panic when `NGFXE_REQUIRE_CORPUS` is set
-    /// (`ngfxe_testkit::trial::require_inputs`).
-    ///
-    /// # Panics
-    ///
-    /// When skips are failures.
-    pub fn skip(test: &str, reason: &str) {
-        assert!(
-            !require_inputs(),
-            "{test}: input absent ({reason}) and NGFXE_REQUIRE_CORPUS is set"
-        );
-        say(&format!("SKIP {test}: {reason}"));
-    }
+    pub use ngfxe_testkit::trial::skip;
 }
 
 #[cfg(test)]

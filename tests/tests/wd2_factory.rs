@@ -35,11 +35,12 @@ use ngfxe_emu_proto::common::HostPath;
 use ngfxe_emu_proto::options::{DspChoice, ImageSource, SessionOptions};
 use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
 use ngfxe_fw_facade::wd2::{Reading, check};
+use ngfxe_testkit::Root;
+use ngfxe_testkit::corpus::CacheError;
 use ngfxe_testkit::synth::isc::{IsFile, IsSetSpec, build};
 use ngfxe_testkit::synth::launcher::installer_b;
 use ngfxe_testkit::synth::wd2 as syn;
-use ngfxe_testkit::trial::say;
-use ngfxe_testkit::{Corpus, Root};
+use ngfxe_testkit::trial::{root_or_skip, say, skip};
 use ngfxe_tests::factory_host::{CacheHost, MemHost};
 
 /// The first build.
@@ -245,20 +246,9 @@ fn a_synthetic_pair_is_laid_into_the_boot_slot_and_held_to_both_digests() {
 }
 
 /// The installer of the build `build`, the member `member` of the archive `shelf`, checked against the build's pins;
-/// `None`, said, without the root or the archive.
+/// `None`, a loud skip, without the root or the archive.
 fn installer_or_skip(test: &str, build: &str, shelf: &str, member: &str) -> Option<Vec<u8>> {
-    let root = match Corpus::open(Root::Firmwares) {
-        Ok(Some(c)) => c,
-        Ok(None) => {
-            say(&format!("{test}: SKIP: NGFXE_FIRMWARES is not set"));
-            return None;
-        }
-        Err(e) => panic!("{test}: the firmware root: {e}"),
-    };
-    if !root.has(shelf) {
-        say(&format!("{test}: SKIP: no {shelf} under the firmware root"));
-        return None;
-    }
+    let root = root_or_skip(test, Root::Firmwares, shelf)?;
     let bytes = ngfxe_testkit::files::zip_member(&root.path(shelf), member)
         .unwrap_or_else(|e| panic!("{test}: {shelf}!{member}: {e}"));
     let (_, b) = ngfxe_catalogue::CATALOGUE.build(build).expect("the build");
@@ -280,8 +270,9 @@ fn the_7610s_first_build_is_laid_then_booted_for_its_factory_state_and_first_boo
     };
     let dies = match ngfxe_testkit::corpus::cache_root() {
         Ok(root) => root.join("dies"),
+        Err(CacheError::Usage(why)) => panic!("{test}: {why}"),
         Err(e) => {
-            say(&format!("{test}: SKIP: no die cache ({e})"));
+            skip(test, &format!("no die cache ({e})"));
             return;
         }
     };
@@ -437,8 +428,9 @@ fn the_6600s_build_is_laid_and_booted_into_the_die_it_pins() {
     };
     let dies = match ngfxe_testkit::corpus::cache_root() {
         Ok(root) => root.join("dies"),
+        Err(CacheError::Usage(why)) => panic!("{test}: {why}"),
         Err(e) => {
-            say(&format!("{test}: SKIP: no die cache ({e})"));
+            skip(test, &format!("no die cache ({e})"));
             return;
         }
     };

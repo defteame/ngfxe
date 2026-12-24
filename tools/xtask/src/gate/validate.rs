@@ -30,9 +30,11 @@
 //! what they test, else they are skipped as `not due: …` (`NGFXE_GUI_PATH=always` runs them anyway). A loud skip in one
 //! of their tests (`SKIP <test>: <why>`) fails the step unless `NGFXE_ALLOW_SKIPS` names that test
 //! (`<binary>::<test>`, comma or space separated, no wildcard); the step's line names each allowed skip and why
-//! (`runner::skips_judged`). `--family F`: the rows of F and of none. `--builds covering|all|ID,…`: the builds the
-//! per-build rows run on (`sampling`). A test target whose ignored tests no row runs is listed in [`ON_DEMAND`] with
-//! why; `check-scopes` holds every other ignored test to a row that runs it ([`covers`]).
+//! (`runner::skips_judged`). Any other row that left a test out for want of its input is no pass but a skip, naming it
+//! (`runner::left_out_counted`), and so is a scenario tier that left a build out. `--family F`: the rows of F and of
+//! none. `--builds covering|all|ID,…`: the builds the per-build rows run on (`sampling`). A test target whose ignored
+//! tests no row runs is listed in [`ON_DEMAND`] with why; `check-scopes` holds every other ignored test to a row that
+//! runs it ([`covers`]).
 
 mod ab;
 mod clock;

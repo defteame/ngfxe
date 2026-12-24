@@ -49,18 +49,24 @@ status, so there are two forms:
   trial (`harness = false`) through `ngfxe_testkit::trial` (`absent`, `root_trial`, `on_die`), ignored with the reason
   in its name, which nextest and libtest count as skipped.
 - Without a host tool (Node, a browser, WebView2, openssl, a camera, a CPU feature): a fixed-name `#[test]` that a
-  `cargo xtask validate` step runs; `ngfxe_tests::skip::skip` prints `SKIP <test>: <why>` into the step's log and
-  returns early, which libtest reports `ok`.
+  `cargo xtask validate` step runs; `ngfxe_testkit::trial::skip` (`ngfxe_tests::skip::skip`) prints `SKIP <test>: <why>`
+  into the step's log and the test returns early, which libtest reports `ok`.
+
+`validate` reads these two forms and no other. A step with a test left out in the second form counts as skipped, not as
+passed, and its line names the test and why; so does a step whose trials were all left out in the first form. A step
+with some trials left out in the first form says how many, or counts as skipped too. A scenario tier that had no die
+for a build counts as skipped and names the build.
 
 The `--ignored` tests over a build's die or a person's package (web, desktop, session, replay, content) take the second
-form too, so `check-scopes` can tie each to its validate row by name. Their die (`ngfxe_tests::die_or_skip`) is the
-build's reference die from `ngfxe factory`'s cache, else the die laid from the installer alone (`<build>-bare`: `ngfxe
-factory build --no-product-file`); the log says which. Only the tests of a person's package need a product file
-(`.pm`). Trials that call `ngfxe_testkit::corpus::die_or_why` directly (the snapshot plans, the A/B) take the reference
-die only.
+form too, so `check-scopes` can tie each to its validate row by name (`ngfxe_testkit::trial::root_or_skip` for a file
+under a data root). Their die (`ngfxe_tests::die_or_skip`) is the build's reference die from `ngfxe factory`'s cache,
+else the die laid from the installer alone (`<build>-bare`: `ngfxe factory build --no-product-file`); the log says which.
+Only the tests of a person's package need a product file (`.pm`). Trials that call
+`ngfxe_testkit::corpus::die_or_why` directly (the snapshot plans, the A/B) take the reference die only.
 
-In the apps' end-to-end suites a `SKIP` line fails its step unless `NGFXE_ALLOW_SKIPS` names that row in full
-(`<binary>::<test>`); the step's line lists each skip it allowed. A host without Firefox, for example, runs:
+In the apps' end-to-end suites a `SKIP` line fails its step. `NGFXE_ALLOW_SKIPS` names a row that may skip in full
+(`<binary>::<test>`), there and in any other step; the step then passes and its line lists each skip it allowed. A host
+without Firefox, for example, runs:
 
 ```sh
 NGFXE_ALLOW_SKIPS=web_app::the_app_starts_and_boots_the_die_to_idle_in_firefox cargo xtask validate --tier default

@@ -713,7 +713,10 @@ fn check_mode<V: CoreVariant>(mode: Mode) {
 
 /// [`check_mode`], through the decoded block cache when `cached`: the same results vector for vector.
 fn check_mode_through<V: CoreVariant>(mode: Mode, cached: bool) {
-    let Some(dir) = dataset() else { return };
+    let through = if cached { " through the block cache" } else { "" };
+    let Some(dir) = dataset(&format!("singlestep, the {} bus{through}", mode.name())) else {
+        return;
+    };
     let cap = cap();
     let full = cap == 0;
     let run = run_all_through::<V>(&dir, cap, mode, cached);
@@ -1179,7 +1182,9 @@ fn arch_digest(dump: &str) -> String {
 /// MMU is on at its reset).
 #[test]
 fn arch_core_singlestep() {
-    let Some(dir) = dataset() else { return };
+    let Some(dir) = dataset("singlestep::arch_core_singlestep") else {
+        return;
+    };
     let cap = cap();
     let full = cap == 0;
     let run = arch_run_all::<Arm7tdmiLe>(&dir, cap);

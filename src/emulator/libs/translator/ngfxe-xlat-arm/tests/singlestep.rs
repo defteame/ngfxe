@@ -527,7 +527,9 @@ fn one(t: &Test, ws: [u8; 4], x: &mut Translated, native: Option<&mut Native<Arm
 /// state as it found it, and the translated forms' files are taken.
 #[test]
 fn singlestep_through_the_front_end() {
-    let Some(dir) = dataset() else { return };
+    let Some(dir) = dataset("singlestep::singlestep_through_the_front_end") else {
+        return;
+    };
     let cap = cap();
     let mut x = Translated {
         arena: vec![0u8; ARENA],
