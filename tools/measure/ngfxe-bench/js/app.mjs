@@ -32,8 +32,8 @@
 // they are silent.
 // `--mcu-xlat on|off` asks the probe for the MCU's translator on or off (the node's speed switch `mcu-xlat` in the
 // request's `speed`; left out, the core's build decides); `--mcu-xlat ab` runs the two alternately in one page (the
-// interpreted MCU first in odd rounds), printing the translator's first line after each run. `--switch NAME` turns
-// another of the node's speed switches the same way (`--switch ctsi-edges --mcu-xlat ab`: the switch on and off
+// interpreted MCU first in odd rounds), printing the lines that count the translator's runs after each. `--switch NAME`
+// turns another of the node's speed switches the same way (`--switch ctsi-edges --mcu-xlat ab`: the switch on and off
 // alternately, the pairs' median ratio). `--speed-off NAME` (again for more) turns the node's speed switch NAME off in
 // each run's request (`mcu-wait`: the 6230's MCU runs its waiting loops, for a lever's A/B against a run without it);
 // `--speed-on NAME` turns one on (`mcu-lead.always-back`, off as the 6230's node is built). `--engine webkit` runs the
@@ -85,7 +85,7 @@ import { basename, extname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { launch, openPage, until } from "../../../browser/cdp.mjs";
 import { siteHeaders } from "../../../browser/site-headers.mjs";
-import { median } from "./stats.mjs";
+import { median, runLines } from "./stats.mjs";
 
 const USAGE =
   "usage: node app.mjs (--dist DIR | --url URL) [--engine chrome|webkit] [--family NAME] [--xlat on|off|ab] [--mcu-xlat on|off|ab] [--switch NAME] [--speed-off NAME]... [--speed-on NAME]... [--maker on|off|ab|rounds] [--ring on|off|ab] [--makers N] [--slice N] [--not-isolated] [--rounds N] [--hashes] [--sounds] [--stamp N] [--then STEPS[@DIE][+snap]]... [--profile FILE] run DIE " +
@@ -648,10 +648,10 @@ try {
       console.log(`xlat      ${l.replace(/^xlat\s+/, "")}`);
     for (const l of lines.filter((l) => /^xlat\s+wasm:/.test(l))) console.log(`xlat      ${l.replace(/^xlat\s+/, "")}`);
     // the MCU's code as it ran (translated as the core is built; the result's `mcu_xlat` is its translator's report
-    // when one ran), and the translator's first line
-    const mcu = (res.mcu_xlat ?? "").split(/\r?\n/)[0];
-    console.log(`mcu       ${mcu ? "translated" : "interpreted"}`);
-    if (mcu) console.log(`mcuxlat   ${mcu.replace(/^mcuxlat\s+/, "")}`);
+    // when one ran), and the lines that count the translator's runs
+    const mcu = runLines(res.mcu_xlat);
+    console.log(`mcu       ${mcu.length > 0 ? "translated" : "interpreted"}`);
+    for (const l of mcu) console.log(`mcuxlat   ${l}`);
     const stamps = res.stamps ?? [];
     if (stamps.length) {
       console.log(`stamps    ${stamps.map(([s, ms]) => `${s}:${ms.toFixed(1)}`).join(" ")}`);
@@ -765,8 +765,7 @@ try {
     );
     const first = (res.xlat ?? "").split(/\r?\n/)[0];
     if (first) console.log(`then      ${i + 1}: xlat ${first.replace(/^xlat\s+/, "")}`);
-    const mcu = (res.mcu_xlat ?? "").split(/\r?\n/)[0];
-    if (mcu) console.log(`then      ${i + 1}: mcuxlat ${mcu.replace(/^mcuxlat\s+/, "")}`);
+    for (const l of runLines(res.mcu_xlat)) console.log(`then      ${i + 1}: mcuxlat ${l}`);
     if (hashes) console.log(`then      ${i + 1}: end ${endOf(res)}`);
     if (res.stop) code = 1;
   }
