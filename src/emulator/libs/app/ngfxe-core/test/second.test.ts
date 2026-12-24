@@ -37,7 +37,10 @@ function line(): { near: NearEnd; far: FarEnd } {
   return { near: must(hook?.near()), far: new FarEnd(sab) };
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 describe("the second worker", () => {
   it("is started once, when a phone first asks, and lent to one phone at a time", () => {
@@ -102,5 +105,29 @@ describe("the line", () => {
     const look = new Uint32Array(4);
     far.look(look);
     expect([...look]).toEqual([7, 0xffff_fff0, 0, 0]);
+  });
+
+  it("rings what the second worker sleeps on, before its node is made and after", () => {
+    const { near, far } = line();
+    const rung: number[] = [];
+    const slept: number[] = [];
+    let then = (): void => undefined;
+    vi.spyOn(Atomics, "notify").mockImplementation((_, k) => rung.push(k));
+    vi.spyOn(Atomics, "wait").mockImplementation((_: unknown, k: number) => {
+      slept.push(k);
+      then();
+      return "ok";
+    });
+    then = () => near.order(Uint8Array.of(5));
+    expect([...far.order()]).toEqual([5]);
+    expect(rung).toContain(slept[0]);
+    for (const wake of [() => near.passed(1, 1), () => near.order(Uint8Array.of(6))]) {
+      rung.length = slept.length = 0;
+      then = wake;
+      far.rest(slept.length, 0);
+      expect(slept.length).toBe(1);
+      expect(rung).toContain(slept[0]);
+      near.passed(0, 0);
+    }
   });
 });

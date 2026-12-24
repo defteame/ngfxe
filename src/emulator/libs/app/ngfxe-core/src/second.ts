@@ -94,6 +94,8 @@ export class NearEnd {
     orders.set(b);
     h[ORDER_LEN] = b.length;
     Atomics.add(h, ASKED, 1);
+    // it sleeps on the orders until its node is made, on the bell after that
+    Atomics.notify(h, ASKED);
     this.#l.ringBell();
   }
 
