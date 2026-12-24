@@ -1148,28 +1148,38 @@ fn a_program_lead_requires_a_stable_running_operation() {
     }
 }
 
-/// A timer read or a trace write can stop a lead. Take the step that contains it in the usual order.
+/// A timer read or a trace write can stop a lead. Take the step that contains it in the usual order. The leads run over
+/// one DSP or, with `both`, over the two; each has a test of its own, like [`private_reads_beside`]'s.
+fn a_refused_access_beside(both: bool) {
+    let (c, a) = (dsp_beside(), counting(13, 0x1001, 0x1000));
+    let code = mcu_beside_with(40, both, true, false);
+    for xlat in [false, true] {
+        let programs = [c.as_slice(), a.as_slice()];
+        let off: &[&str] = if xlat { &[] } else { &[MCU_LEAD_XLAT] };
+        let [old, _, _] = lead_same_switched(&code, programs, xlat, &[], off);
+        let baseline = old.mcu_lead_stats();
+        let [new, back, _] = lead_same_switched(&code, programs, xlat, &[MCU_LEAD_DIRECT_STEP], off);
+        let actual = new.mcu_lead_stats();
+        assert_eq!(actual.xlat_runs > 0, xlat);
+        assert!(
+            actual.empty < baseline.empty,
+            "both {both}, xlat {xlat}: {baseline:?} {actual:?}"
+        );
+        assert_eq!(actual.both_leads > 0, both);
+        assert!(back.mcu_lead_stats().dropped > 0);
+    }
+}
+
+/// [`a_refused_access_beside`] one DSP.
 #[test]
 fn a_refused_access_needs_no_second_lead() {
-    let (c, a) = (dsp_beside(), counting(13, 0x1001, 0x1000));
-    for both in [false, true] {
-        let code = mcu_beside_with(40, both, true, false);
-        for xlat in [false, true] {
-            let programs = [c.as_slice(), a.as_slice()];
-            let off: &[&str] = if xlat { &[] } else { &[MCU_LEAD_XLAT] };
-            let [old, _, _] = lead_same_switched(&code, programs, xlat, &[], off);
-            let baseline = old.mcu_lead_stats();
-            let [new, back, _] = lead_same_switched(&code, programs, xlat, &[MCU_LEAD_DIRECT_STEP], off);
-            let actual = new.mcu_lead_stats();
-            assert_eq!(actual.xlat_runs > 0, xlat);
-            assert!(
-                actual.empty < baseline.empty,
-                "both {both}, xlat {xlat}: {baseline:?} {actual:?}"
-            );
-            assert_eq!(actual.both_leads > 0, both);
-            assert!(back.mcu_lead_stats().dropped > 0);
-        }
-    }
+    a_refused_access_beside(false);
+}
+
+/// [`a_refused_access_beside`] both DSPs.
+#[test]
+fn a_refused_access_beside_both_dsps_needs_no_second_lead() {
+    a_refused_access_beside(true);
 }
 
 /// The MCU and the C-DSP side by side: most of the steps in leads, each kind of end met.
@@ -2890,10 +2900,12 @@ fn ctsi_rounds() -> Vec<u8> {
 }
 
 /// **The timing controller read by the first run's blocks** (`dsps-apart.reads`): each read's value stored, beside an
-/// A-DSP that ends windows and one that reads the timing engine itself, set back in every window and falling back too:
-/// every section's bytes the steps'.
-#[test]
-fn translated_private_reads_keep_their_clock_and_rollback() {
+/// A-DSP that ends windows, or (`timed`) one that reads the timing engine itself, set back in every window and falling
+/// back too: every section's bytes the steps'.
+///
+/// `which` ways are run, by their numbers in `modes`. A debug build runs them all past one test's limit, so the tests
+/// below share them out: for each `timed`, every way is in exactly one test.
+fn private_reads_beside(timed: bool, which: &[usize]) {
     let mut c = Vec::new();
     stacks(&mut c);
     let round = IN_RAM + c.len() as u32;
@@ -2919,32 +2931,50 @@ fn translated_private_reads_keep_their_clock_and_rollback() {
             ],
         ),
     ];
-    for timed in [false, true] {
-        let a = if timed {
-            a_at_the_ctsi(true)
+    let a = if timed {
+        a_at_the_ctsi(true)
+    } else {
+        granules_programs().1
+    };
+    let ways: Vec<_> = which.iter().map(|&i| modes[i]).collect();
+    let nodes = ways_same_at(&|| granules_node(&c, &a), &ways, &POINTS);
+    for (&i, n) in which.iter().zip(&nodes) {
+        let s = n.dsps_apart_stats();
+        if i < 2 {
+            assert_eq!((s.private_reads, s.retry_reads), (0, 0));
         } else {
-            granules_programs().1
-        };
-        let nodes = ways_same_at(&|| granules_node(&c, &a), &modes, &POINTS);
-        for (i, n) in nodes.iter().enumerate() {
-            let s = n.dsps_apart_stats();
-            if i < 2 {
-                assert_eq!((s.private_reads, s.retry_reads), (0, 0));
-            } else {
-                assert!(s.private_reads > 100, "timed {timed}, way {i}: {s:?}");
-                assert_eq!(s.replay_differs, 0);
-                if i == 4 && timed {
-                    assert!(s.a_fell_back > 5, "{s:?}");
-                }
-                if i == 3 {
-                    assert!(s.back > 5 && s.back_parts[7] > 5);
-                    if !timed {
-                        assert!(s.retry_reads > 100, "{s:?}");
-                    }
+            assert!(s.private_reads > 100, "timed {timed}, way {i}: {s:?}");
+            assert_eq!(s.replay_differs, 0);
+            if i == 4 && timed {
+                assert!(s.a_fell_back > 5, "{s:?}");
+            }
+            if i == 3 {
+                assert!(s.back > 5 && s.back_parts[7] > 5);
+                if !timed {
+                    assert!(s.retry_reads > 100, "{s:?}");
                 }
             }
         }
     }
+}
+
+/// [`private_reads_beside`] an A-DSP that ends windows.
+#[test]
+fn translated_private_reads_keep_their_clock_and_rollback() {
+    private_reads_beside(false, &[0, 1, 2, 3, 4]);
+}
+
+/// [`private_reads_beside`] an A-DSP that reads the timing engine itself, all ways but the slowest.
+#[test]
+fn translated_private_reads_keep_their_clock_beside_the_a_dsp_s() {
+    private_reads_beside(true, &[0, 2, 3, 4]);
+}
+
+/// [`private_reads_beside`] an A-DSP that reads the timing engine itself, the slowest way: the C-DSP's reads not quiet
+/// and every window set back.
+#[test]
+fn first_runs_always_set_back_keep_their_clock_beside_the_a_dsp_s() {
+    private_reads_beside(true, &[1]);
 }
 
 /// The A-DSP at its own CTSI words beside the C-DSP's [`ctsi_rounds`]: IIDR5 read and one of its pending bits
