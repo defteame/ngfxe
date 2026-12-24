@@ -559,7 +559,9 @@ export function liveSlice(
       try {
         const devices = await media.devices(kind);
         const was = get().live[kind].chosen;
-        const chosen = devices.some((d) => d.id === was) ? was : (devices[0]?.id ?? null);
+        // the one chosen before; else the camera the browser gave, which a phone may list after its front one
+        const first = devices.find((d) => d.given) ?? devices[0];
+        const chosen = devices.some((d) => d.id === was) ? was : (first?.id ?? null);
         patch(kind, { devices, chosen, asking: false, outcome: listed(kind, devices) });
         if (chosen !== null) get().chooseLive(kind, chosen);
       } catch (e) {

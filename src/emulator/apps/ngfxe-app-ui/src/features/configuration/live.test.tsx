@@ -30,9 +30,9 @@ function words(group: HTMLElement): (string | null)[] {
     .map((o) => o.textContent);
 }
 
-async function home(): Promise<Harness> {
+async function home(browser: MediaDeps = media): Promise<Harness> {
   const core = createMockCore({ tickMs: 20 });
-  const deps = { ...fakeDeps(), media };
+  const deps = { ...fakeDeps(), media: browser };
   const store = createAppStore(core, deps);
   await store.getState().start();
   const h = { core, store, deps };
@@ -102,5 +102,25 @@ describe("this device's camera and microphone", () => {
     await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Stop now" }));
     await screen.findByRole("list", { name: "Phone instances" });
     expect(screen.queryByText("LIVE camera")).toBeNull();
+  });
+
+  it("the camera the browser opens with none chosen is the one shown, though it is listed second", async () => {
+    await home({
+      ...media,
+      devices: () =>
+        Promise.resolve([
+          { id: "front", label: "Front Camera" },
+          { id: "back", label: "Back Camera", given: true },
+        ]),
+    });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Actions for Everyday phone" }));
+    await user.click(await screen.findByRole("menuitem", { name: /Configure/ }));
+    await screen.findByRole("dialog", { name: "Configure Everyday phone" });
+    const camera = screen.getByLabelText<HTMLSelectElement>("Camera input");
+    await user.selectOptions(camera, "ask");
+    await waitFor(() => {
+      expect(camera.selectedOptions[0]).toHaveTextContent("Live: Back Camera");
+    });
   });
 });

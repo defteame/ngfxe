@@ -539,15 +539,17 @@ export type AskRefusal = "blocked" | "missing" | "busy" | "failed";
 export interface LiveDevice {
   id: string;
   label: string;
+  /** The camera the browser opens when none is chosen (a phone's back one): chosen until the person chooses another. */
+  given?: boolean;
 }
 
 /** What the store asks of the page for live sources (`Deps.media`). */
 export interface MediaDeps {
   /** The browser's devices of a kind, allowed first (the permission's prompt); rejects with the browser's error. */
   devices(kind: LiveKind): Promise<LiveDevice[]>;
-  /** A stream of one device (`""`: the browser's default): a camera's video, or a microphone's sound without the
-   *  browser's processing. Asked at once, inside the person's tap where one asked; a refusal given at once with no
-   *  prompt is marked (`../model/options/mediaWhere.ts`'s `markUnasked`). */
+  /** A stream of one device (`""`: the browser's default; of a phone's cameras, the back one): a camera's video, or a
+   *  microphone's sound without the browser's processing. Asked at once, inside the person's tap where one asked; a
+   *  refusal given at once with no prompt is marked (`../model/options/mediaWhere.ts`'s `markUnasked`). */
   open(kind: LiveKind, id: string): Promise<MediaStream>;
   /** What the browser has kept of the page's permission for a kind (`granted`: it opens with no prompt), where it says. */
   permission?(kind: LiveKind): Promise<PermissionState | "unknown">;

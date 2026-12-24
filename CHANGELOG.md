@@ -19,6 +19,10 @@ ngfxe builds its flash image from Nokia's package.
 - The 1100 has no soft keys: the Menu key under its display confirms, and C goes back. The computer's keys for the soft
   keys and the call keys press these two.
 
+### Every phone
+
+- On phones and tablets, the back camera is used unless you choose another one.
+
 ## 0.4.6 — 2026-12-19
 
 Three more phones, the Nokia 6020, the Nokia 1600 and the Nokia 2300, in the web app, the desktop app and on the

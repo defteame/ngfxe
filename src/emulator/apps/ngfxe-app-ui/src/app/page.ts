@@ -29,15 +29,20 @@ import { onThemeChange, runningStageRule } from "./stageRule";
 import { diag, diagNow } from "../shared/lib/diag";
 import { pageStorage } from "@ngfxe/ui-kit/storage";
 
+/** What is asked of a camera when none is chosen: the back one, as a phone's or a tablet's own camera app opens it (left
+ *  to itself, the browser gives the front one). Ideal, never exact: a computer's cameras face no way it knows of, and it
+ *  gives its default one. */
+const BACK: MediaTrackConstraints = { facingMode: { ideal: "environment" } };
+
 /** This computer's cameras and microphones through the browser; none on a page that is not secure. */
-function media(): MediaDeps | undefined {
+export function media(): MediaDeps | undefined {
   const md = (navigator as { mediaDevices?: MediaDevices }).mediaDevices;
   if (!md?.getUserMedia) return undefined;
   const ask = (kind: LiveKind, id?: string): MediaStreamConstraints => {
     const deviceId = id === undefined || id === "" ? undefined : { exact: id };
     // the phone's own sound path is the one that counts: the browser's echo, noise and gain processing off
     return kind === "camera"
-      ? { video: deviceId ? { deviceId } : true }
+      ? { video: deviceId ? { deviceId } : BACK }
       : {
           audio: {
             echoCancellation: false,
@@ -51,12 +56,18 @@ function media(): MediaDeps | undefined {
     async devices(kind) {
       // the permission first: a device's label exists only once the page is allowed; the stream is let go at once
       const probe = await md.getUserMedia(ask(kind));
+      // the camera it opened, read while it is open: phones usually list the front one first
+      const given = kind === "camera" ? probe.getVideoTracks()[0]?.getSettings().deviceId : undefined;
       for (const t of probe.getTracks()) t.stop();
       const want = kind === "camera" ? "videoinput" : "audioinput";
       const word = kind === "camera" ? "Camera" : "Microphone";
       return (await md.enumerateDevices())
         .filter((d) => d.kind === want)
-        .map((d, i) => ({ id: d.deviceId, label: d.label === "" ? `${word} ${i + 1}` : d.label }));
+        .map((d, i) => ({
+          id: d.deviceId,
+          label: d.label === "" ? `${word} ${i + 1}` : d.label,
+          given: d.deviceId === given,
+        }));
     },
     open: (kind, id) => {
       // asked at once (inside the person's tap); a refusal that comes at once, the page never left for a prompt, is
