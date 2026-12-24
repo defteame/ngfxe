@@ -379,7 +379,8 @@ pub const FLAGS: &[Flag] = &[
         determinism: Some("words_that_move_under_the_a_dsp_set_it_back"),
         added: "2026-12-24",
         description: "A processor of the phone on a second worker (an audio DSP), where the page shares memory \
-                      and the computer has four processor cores; off, every one in the core's worker.",
+                      and the computer has four processor cores, in a Chromium browser alone unless given; off, every \
+                      one in the core's worker.",
         ..flag(
             "core.second",
             Kind::Diagnostic,

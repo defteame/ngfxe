@@ -5,7 +5,17 @@
 import { FLAGS, type EnvFile } from "@ngfxe/core";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { flagOf, hostSwitches, overridden, parseText, pageFlags, resolveFlags, setPage, type Flags } from "./flags";
+import {
+  flagOf,
+  hostSwitches,
+  overridden,
+  parseText,
+  pageFlags,
+  resolveFlags,
+  secondCoreOn,
+  setPage,
+  type Flags,
+} from "./flags";
 
 const env = (overrides: "any" | "listed", flags: EnvFile["flags"] = {}): EnvFile => ({
   schema: "ngfxe.env/1",
@@ -59,6 +69,13 @@ describe("the flags", () => {
     expect(f["debug.measure"].value).toBe(true);
     expect(f["debug.core"].value).toBe("mock");
     expect(f["dsp.xlat_makers"].value).toBe(3);
+  });
+
+  it("have a second core in Chromium alone, unless it is asked for by name", () => {
+    const on = (search: string, chromium: boolean) => secondCoreOn(resolveFlags(search, null, null), chromium);
+    expect([on("", true), on("", false)]).toEqual([true, false]);
+    expect([on("?secondcore=on", true), on("?secondcore=on", false)]).toEqual([true, true]);
+    expect([on("?secondcore=off", true), on("?secondcore=off", false)]).toEqual([false, false]);
   });
 
   it("pass over a value that is not the flag's, and an unknown key", () => {

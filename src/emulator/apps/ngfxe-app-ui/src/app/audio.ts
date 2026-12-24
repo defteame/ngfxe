@@ -40,6 +40,8 @@
 // (`output`) lowered to silence meanwhile (`DUCK_S`): the live sound and its recording drown each other out, and summed
 // they clip.
 
+import { chromiumBrowser } from "../shared/lib/browser";
+
 /** The events that resume the page's sound: those that carry the person's activation. A mouse gives it at pointerdown,
  *  a finger only at pointerup and touchend (pointerdown alone leaves a phone started without a click silent under a
  *  finger), a key at keydown. */
@@ -111,15 +113,6 @@ export function browserAudioHost(latencyHint: () => number | null = () => null):
     now: () => performance.now(),
     chromium: chromiumBrowser(),
   };
-}
-
-/** Whether the browser is Chromium (Chrome, Edge, WebView2): from its client hints' brands, which no other engine
- *  gives, else its user agent's `Chrome/` (iOS's Chrome and Edge are WebKit and say `CriOS` and `EdgiOS`). */
-function chromiumBrowser(): boolean {
-  const n = navigator as Navigator & { userAgentData?: { brands?: readonly { brand: string }[] } };
-  const brands = n.userAgentData?.brands;
-  if (brands) return brands.some((b) => b.brand === "Chromium");
-  return /\bChrom(e|ium)\/\d/.test(n.userAgent);
 }
 
 /** How fast the phone's own output is lowered and raised again round a kept sound: a time constant, seconds. */

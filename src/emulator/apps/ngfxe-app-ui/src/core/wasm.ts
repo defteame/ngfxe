@@ -28,7 +28,8 @@ import { draftOpenedOf, openedOf } from "./skinOpen";
 import { keymapInfo, shortcutsOf } from "./bindings";
 import { MOTOR } from "./buzz";
 import { imagesOf, inDesktop, internetOf, linksOf, loadEnv } from "./env";
-import { flagOn, flagText, hostSwitches, readStored, resolveFlags, type Flags } from "./flags";
+import { flagOn, flagText, hostSwitches, readStored, resolveFlags, secondCoreOn, type Flags } from "./flags";
+import { chromiumBrowser } from "../shared/lib/browser";
 import { diag, diagNow } from "../shared/lib/diag";
 import { asError, errorText } from "../shared/lib/text";
 import { browserUse, clearBrowser } from "./browserStorage";
@@ -769,8 +770,8 @@ export function adaptCore(first: NgfxeCore, opts: AdaptOptions): Core {
  *    diagnosis and A/B); `?xlatmaker=rounds` lets a making ask for a further round, `?xlatmaker=warm0` makes a warm
  *    start's blocks at their first meeting only, `?xlatmakers=N` starts N makers (measurements).
  *  - `?xlatring=off`: the maker answers by messages on a cross-origin isolated page (the ring's A/B).
- *  - `?secondcore=off`: every processor of the phone in the core's worker (the 6230's audio DSP else runs on a second
- *    one; a diagnosis and A/B).
+ *  - `?secondcore=on|off`: a processor of the phone on a second worker (the 6230's audio DSP), or every one in the
+ *    core's (a diagnosis and A/B); left out, on in Chromium and off in another engine.
  *  - `?mcuxlat=on|off`: the node's speed switch `mcu-xlat`, the MCU's translator (LLE module; a measurement and a
  *    diagnosis; left out, the node as built).
  *  - `?trace-ports=on`: the firmware trace transport's message-port traffic (ports 0xED and 0xEE) kept in the phone's
@@ -810,7 +811,7 @@ export async function createWasmCore(
   if (mk === "rounds" || mk === "warm0") options.xlatMaker = mk;
   if (flags["dsp.xlat_makers"].source !== "default") options.xlatMakers = Number(flags["dsp.xlat_makers"].value);
   if (!flagOn(flags, "dsp.xlat_ring")) options.xlatRing = false;
-  if (!flagOn(flags, "core.second")) options.secondCore = false;
+  if (!secondCoreOn(flags, chromiumBrowser())) options.secondCore = false;
   const store = flagText(flags, "debug.store");
   if (
     flags["debug.store"].source !== "default" &&

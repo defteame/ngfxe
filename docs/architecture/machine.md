@@ -603,7 +603,8 @@ HLE mode does not run ahead. Its DSP is a model in the device phase, not a core.
   - the WD2 node's, by the same switches: off as built, on in the apps (`PhoneIo::app_speed_switches`), where a
     setting given explicitly wins;
   - the A-DSP's own core, by a switch of the TIKU node's: on in the apps, and used where the host lends a core: a
-    computer with four logical processors at the least and, in a browser, a page that can share memory;
+    computer with four logical processors at the least and, in a browser, a page that can share memory, in
+    Chromium alone so far;
   - the repeated-`NOP` and poll waits by the trials' knob (`UppNode::nop_wait_knob`);
   - the DSP's translator by `SessionInputs::dsp_interpret`.
 - The trials compare machines. `tests/tests/lle_batch.rs`, `tests/tests/lle_interleave.rs` and `ngfxe-node-upp`'s

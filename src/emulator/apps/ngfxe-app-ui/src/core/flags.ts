@@ -118,6 +118,13 @@ export function flagOn(flags: Flags, key: FlagKey): boolean {
   return flags[key].value === true;
 }
 
+/** Whether a processor of the phone may run on a second worker: as the flag was set; where nobody set it, in Chromium
+ *  alone. In no other engine (Safari and every browser on an iPhone, Firefox) has the phone been run that way, to show
+ *  the same state and more speed. There it runs in the core's worker, as before; `?secondcore=on` tries it. */
+export function secondCoreOn(flags: Flags, chromium: boolean): boolean {
+  return flagOn(flags, "core.second") && (chromium || flags["core.second"].source !== "default");
+}
+
 /** The text or word of the flag `key` (empty for another type). */
 export function flagText(flags: Flags, key: FlagKey): string {
   const v = flags[key].value;
