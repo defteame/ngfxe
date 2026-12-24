@@ -61,6 +61,8 @@ struct Store {
     keeps: Option<(u32, u8)>,
     /// The SIM card cannot be read, and the phone answers this code for why.
     no_sim: Option<u8>,
+    /// It gives a PC its own contacts alone, and says how many calls there are.
+    not_given: bool,
     /// Entries (memory, location) that get no answer.
     silent: Vec<(u8, u16)>,
     /// The files the phone was asked to sum.
@@ -88,6 +90,7 @@ fn number(t: &str) -> Vec<u8> {
 impl Store {
     fn answer(&mut self, typ: u8, p: &[u8]) -> Option<Vec<(u8, Vec<u8>)>> {
         let a = match typ {
+            0x13 | 0x14 if self.not_given => vec![1, 0, 0, fs::REFUSED, 1, p[3], 0, 0, 0, 0],
             0x03 => self.phonebook(p)?,
             0x14 => self.sms(p),
             0x13 => self.calendar(p),
@@ -105,6 +108,7 @@ impl Store {
             let used = self.book.keys().filter(|(m, _)| *m == mem).count() as u8;
             a.extend([mem, 0, 0, 0, 0, 0, 0, 0, 1]);
             a.extend(match mem {
+                6 if self.not_given => vec![0x0F, 0, 0, 8, 0x3D, 0, 0, 0],
                 6 if self.no_sim.is_some() => vec![0x0F, 0, 0, 8, 0x27, 0, 0, 0],
                 1..=3 => vec![2, 0, 0, 12, mem, used, used, used, 20, 0, 0, 0],
                 0x10 => vec![0x10, 0, 0, 12, 0, 5, 0, 5, 0, 0, 0, 0],
@@ -117,6 +121,7 @@ impl Store {
             return None;
         }
         match self.book.get(&at) {
+            Some(_) if self.not_given && at.0 <= 3 => a.extend([1, 0x0F, 0, 0, 8, 0x3D, 0, 0, 0]),
             Some(b) => {
                 a.extend([1, 1, 0, 0, 0x10]);
                 a.resize(22, 0);
@@ -354,6 +359,20 @@ fn a_card_that_is_not_there_yet_is_waited_for_and_then_said_why() {
             assert_eq!(n, (list == List::Contacts).then_some(2), "what the phone holds");
         }
     }
+    // contacts of the card's that the phone gives to no PC are not waited for
+    let mut s = contacts();
+    s.not_given = true;
+    s.book.retain(|(m, _), _| *m != 6);
+    let wait = Job::ReadPersonal {
+        list: List::Contacts,
+        wait: true,
+    };
+    let (_, end, _) = run(wait, s);
+    assert!(
+        matches!(&end, Ok(Outcome::Personal(r)) if r.no_sim == Some(NoSim::Unread)
+            && r.found.contacts.as_ref().is_some_and(|c| c.len() == 2)),
+        "{end:?}"
+    );
     // what the card keeps none of is read at once
     let mut s = contacts();
     s.no_sim = Some(0x07);
@@ -556,6 +575,29 @@ fn calls_are_read_by_list() {
         [("Missed", "+15550111"), ("Dialled", "5551234"), ("Dialled", "5551235")]
     );
     assert_eq!(c[0].time, When::new(2026, 12, 7, 10, 32, 43));
+    // calls the phone gives to no PC are counted, however many
+    let mut s = Store {
+        not_given: true,
+        ..Store::default()
+    };
+    s.book.extend((1..=5).map(|l| ((2, l), number("+15550111"))));
+    let (_, r) = read(List::Calls, s);
+    assert_eq!((r.lost, r.found.calls), (5, Some(Vec::new())));
+}
+
+/// Messages and a calendar the phone gives to no PC are neither waited for nor taken for empty.
+#[test]
+fn lists_a_phone_does_not_serve_end_the_read() {
+    for list in [List::Messages, List::Calendar] {
+        for wait in [true, false] {
+            let s = Store {
+                not_given: true,
+                ..Store::default()
+            };
+            let (_, end, _) = run(Job::ReadPersonal { list, wait }, s);
+            assert!(matches!(end, Err(JobError::Fbus(_))), "{list:?}: {end:?}");
+        }
+    }
 }
 
 /// An entry that gets no answer is asked for again, then passed over and counted; three in a row end the job.

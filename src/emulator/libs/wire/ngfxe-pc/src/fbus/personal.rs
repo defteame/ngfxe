@@ -179,14 +179,29 @@ impl Reading<'_> {
     }
 
     /// Whether `list` is to be read now: what the SIM card keeps of it is there, or will not be, and why is known. While it
-    /// may still come, only where the read does not `wait` for it.
+    /// may still come, only where the read does not `wait` for it. What the phone gives to no PC never comes, and how its
+    /// card is it does not say either.
+    ///
+    /// # Errors
+    ///
+    /// The phone gives a PC no messages at all.
     async fn card(&mut self, list: List, wait: bool) -> Result<bool, Error> {
         let there = match list {
-            List::Contacts => self.held(Memory::Sim).await?.there,
+            List::Contacts => {
+                let held = self.held(Memory::Sim).await?;
+                if held.not_given {
+                    self.out.no_sim = Some(NoSim::Unread);
+                    return Ok(true);
+                }
+                held.there
+            }
             List::Messages => {
                 let m = self
                     .ask(sms::PN_SMS, &sms::status(), &[sms::STATUS + 1, fs::REFUSED])
                     .await?;
+                if m.msgid() == Some(fs::REFUSED) {
+                    return Err(not_served("messages"));
+                }
                 sms::sim_there(&m.payload)
             }
             List::Calendar | List::Calls => true,
@@ -395,6 +410,8 @@ impl Reading<'_> {
             First::Older(m) => return self.older_calendar(m).await,
         };
         let mut ids: Vec<u32> = Vec::new();
+        // a phone without notes, or without a to-do list, may refuse those alone
+        let mut served = false;
         for kind in cal::Kind::ALL {
             let from = ids.len();
             loop {
@@ -406,6 +423,7 @@ impl Reading<'_> {
                             .await?
                     }
                 };
+                served |= m.msgid() != Some(fs::REFUSED);
                 let more = cal::list_answer(&m.payload).unwrap_or_default();
                 // a phone that gives the same numbers again has no more
                 let new: Vec<u32> = more.into_iter().filter(|id| !ids.contains(id)).collect();
@@ -415,6 +433,9 @@ impl Reading<'_> {
                     break;
                 }
             }
+        }
+        if !served {
+            return Err(not_served("calendar"));
         }
         self.of(ids.len() as u64);
         let mut out = Calendar::default();
@@ -504,6 +525,11 @@ impl Reading<'_> {
                         out.push(e.call(list, location));
                         self.read();
                     }
+                    // the 1100, the 2300 and the 1600 count their calls and give a PC none of them
+                    Ok(Found::Refused(_)) => {
+                        self.out.lost += 1;
+                        self.step();
+                    }
                     Ok(_) => {}
                     Err(e) => self.lost(e)?,
                 }
@@ -523,6 +549,11 @@ fn listed<T: PartialEq>(to: &mut Vec<T>, more: older::Listed<T>) -> bool {
         }
     }
     to.len() > had && to.len() < usize::from(more.held)
+}
+
+/// The phone refuses every request for its `what`, as the 1100, the 2300 and the 1600 do.
+fn not_served(what: &str) -> Error {
+    Error::NoAnswer(format!("the phone gives a PC no {what}"))
 }
 
 /// An answer that ends before what it must hold.

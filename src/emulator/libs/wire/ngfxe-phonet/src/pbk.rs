@@ -89,7 +89,13 @@ pub struct Status {
     pub used: u16,
     /// The memory is there: not so for a SIM card that is out, or whose PIN is not given yet.
     pub there: bool,
+    /// The phone gives this memory to no PC, however long one waits.
+    pub not_given: bool,
 }
+
+/// Why the 1100, the 2300 and the 1600 give nothing of the SIM card's contacts, from their start on; a phone that has not
+/// got to its card yet says 0x27 \[C:run\].
+const NOT_GIVEN: u8 = 0x3D;
 
 /// Reads [`status`]'s answer; `None` when it is cut short.
 #[must_use]
@@ -99,14 +105,20 @@ pub fn status_answer(p: &[u8]) -> Option<Status> {
             size: be_u16(p, 18)?,
             used: be_u16(p, 20)?,
             there: true,
+            not_given: false,
         }),
-        // the call lists
+        // the call lists: how many there are and how many of them are new, on the 1100, the 2300 and the 1600 the other
+        // way round \[C:run\]
         0x02 => Some(Status {
             size: u16::from(*p.get(22)?),
-            used: u16::from(*p.get(21)?),
+            used: u16::from(*p.get(20)?.max(p.get(21)?)),
             there: true,
+            not_given: false,
         }),
-        _ => Some(Status::default()),
+        _ => Some(Status {
+            not_given: p.get(18) == Some(&NOT_GIVEN),
+            ..Status::default()
+        }),
     }
 }
 
@@ -327,6 +339,7 @@ mod tests {
                 size,
                 used,
                 there: true,
+                not_given: false,
             })
         };
         assert_eq!(status_answer(&book), there(500, 2));
@@ -334,10 +347,18 @@ mod tests {
             0x01, 0x5C, 0, 4, 0, 2, 0, 0, 0, 0, 0, 0, 0, 1, 2, 0, 0, 0x0C, 2, 2, 2, 2, 0x14, 0, 0, 0,
         ];
         assert_eq!(status_answer(&calls), there(20, 2));
-        let none = [
+        // none of the 6220's two is new, nor is the 1100's one
+        for (counts, size, used) in [([2, 1, 0, 2, 0x14], 20, 2), ([2, 0, 1, 0, 0x0A], 10, 1)] {
+            let mut seen = calls;
+            seen[18..23].copy_from_slice(&counts);
+            assert_eq!(status_answer(&seen), there(size, used));
+        }
+        let mut none = [
             0x01, 0x5C, 0, 4, 0, 6, 0, 0, 0, 0, 0, 0, 0, 1, 0x0F, 0, 0, 8, 0x27, 0, 0, 0,
         ];
         assert_eq!(status_answer(&none), Some(Status::default()));
+        none[18] = 0x3D;
+        assert!(status_answer(&none).is_some_and(|s| s.not_given && !s.there));
         assert_eq!(status_answer(&book[..19]), None);
     }
 
