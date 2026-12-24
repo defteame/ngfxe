@@ -1315,6 +1315,126 @@ fn the_phones_their_snapshots_and_configuration_over_the_protocol() {
     p.core.stop();
 }
 
+/// The Nokia 1100 in the desktop's core: made from its image, started, a call rung and hung up, its captured sound sent
+/// to the page and saved as a copy where the save dialog says, all three the same bytes; then stopped, and started again
+/// from the memory it kept, on the network again. A record that names the stand-in, which its program does not admit,
+/// changes neither what it offers nor that it runs.
+#[test]
+#[ignore = "a firmware test: the default tier's (cargo xtask validate --tier default)"]
+fn a_call_s_sound_on_the_1100_is_captured_and_saved_and_the_phone_is_kept() {
+    let name = "a_call_s_sound_on_the_1100_is_captured_and_saved_and_the_phone_is_kept";
+    let Some(die) = ngfxe_tests::die_or_skip(name, "rh18-v0811") else {
+        return;
+    };
+    let scratch = TempDir::new("desktop-core-1100").expect("a scratch directory");
+    let d = scratch.path();
+    let script = Arc::new(Script::default());
+    let mut p = start_with(d, Some(&die), Some(Arc::clone(&script)));
+    p.send(json!({ "type": "hello", "protocol": PROTOCOL, "macos": false, "store": "auto", "links": "" }));
+    p.typed("ready", T);
+    let lib = identified(&mut p);
+    let image = first_key(&lib);
+    let listed = row(&lib, &image).expect("the image's card");
+    assert_eq!(
+        (&listed["product"], &listed["why"]),
+        (&json!("RH-18"), &Value::Null),
+        "{listed}"
+    );
+    let mut options = lib["defaults"].clone();
+    options["keep_state"] = json!(true);
+    options["keep_sounds"] = json!(true);
+    p.send(json!({ "type": "make_phone", "image": image, "name": "The 1100", "options": options, "dsp": "lle" }));
+    let (key, _) = made(&mut p);
+    power_on(&mut p, &key, &options, json!("kept"), "lle");
+    p.send(json!({ "type": "phone", "cmd": "full_speed", "on": true }));
+    let long = Duration::from_secs(1_200);
+    // the machine's time from a status on, as a person waits
+    let after = |p: &mut Page, from: &Value, ms: u64| {
+        let end = from["guest_ms"].as_u64().unwrap() + ms;
+        p.until("the machine's time", long, |e| {
+            e["type"] == "status" && e["guest_ms"].as_u64().is_some_and(|t| t >= end)
+        })
+    };
+    let on = p.until("on the network", long, |e| {
+        e["type"] == "status" && e["net"] == "registered"
+    });
+    after(&mut p, &on, 6_000);
+    p.send(json!({ "type": "phone", "cmd": "call", "from": "+15551234" }));
+    let rings = p.until("the phone ringing", long, |e| {
+        e["type"] == "status" && e["call"] == "ringing"
+    });
+    assert_eq!(rings["call_peer"], json!("+15551234"), "{rings}");
+    after(&mut p, &rings, 4_000);
+    p.send(json!({ "type": "phone", "cmd": "hangup" }));
+    let sound = p.until("the call's sound, whole", long, |e| {
+        e["type"] == "download" && e["name"].as_str().is_some_and(|n| n.starts_with("sound-lle-"))
+    });
+    let sound = sound["name"].as_str().unwrap().to_owned();
+    let wav = std::mem::take(&mut p.blob);
+    let pcm: Vec<i16> = wav[44..]
+        .chunks_exact(2)
+        .map(|b| i16::from_le_bytes([b[0], b[1]]))
+        .collect();
+    let loud = pcm.iter().map(|s| s.unsigned_abs()).max().unwrap_or(0);
+    let seconds = pcm.len() as f64 / f64::from(ngfxe_app_driver::driver::takes::RATE);
+    say(&format!("{name}: {sound}: {seconds:.2} s, its loudest sample {loud}"));
+    // a second of ringing at least (seen: 2.04 to 2.10 s, 4011), well above the floor that opens a sound
+    assert!(seconds > 1.0 && loud > 1_000, "{sound}: {seconds:.2} s, {loud}");
+    let folder = d.join("data").join("phones").join(key.trim_start_matches("phone:"));
+    let kept = folder.join("sounds").join(&sound);
+    let to = d.join("out").join(&sound);
+    // the page hears of the sound while another thread still writes its file: a copy asked for before that is refused
+    let t = Instant::now();
+    while !kept.is_file() && t.elapsed() < T {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    script.answer(vec![to.clone()]);
+    p.send(json!({ "type": "save_sound", "name": sound }));
+    let saved = p.until("the copy's answer", T, |e| {
+        e["type"] == "saved" || e["type"] == "failed"
+    });
+    assert_eq!(
+        saved,
+        json!({ "type": "saved", "name": sound, "path": to.display().to_string() })
+    );
+    assert!(
+        matches!(script.asked.lock().unwrap().last().map(|a| &a.pick), Some(Pick::Save(n)) if *n == sound),
+        "the save dialog proposes the sound's own name"
+    );
+    assert!(
+        wav == std::fs::read(&kept).unwrap() && wav == std::fs::read(&to).unwrap(),
+        "the page's, the phone's and the copy: the same bytes"
+    );
+    p.until("no call", T, |e| e["type"] == "status" && e["call"] == "none");
+    close(&mut p);
+    let lib = phones_when(&mut p, "the phone with its memory", |e| {
+        card(e, &key).is_some_and(|c| c["memory"] == true)
+    });
+    assert_eq!(card(&lib, &key).unwrap()["name"], json!("The 1100"));
+    assert!(
+        std::fs::read(folder.join("media").join("upp.nor")).unwrap() != std::fs::read(&die).unwrap(),
+        "what it wrote is in its own memory"
+    );
+    // switched on again with that memory: on the network again
+    power_on(&mut p, &key, &options, json!("kept"), "lle");
+    p.send(json!({ "type": "phone", "cmd": "full_speed", "on": true }));
+    p.until("on the network again", long, |e| {
+        e["type"] == "status" && e["net"] == "registered"
+    });
+    close(&mut p);
+    // kept with the stand-in, which its program does not admit: it still offers the DSP's own code alone, and runs it
+    p.send(json!({ "type": "edit_phone", "key": key, "name": null, "dsp": "hle" }));
+    let lib = phones_when(&mut p, "the phone kept with the stand-in", |e| {
+        card(e, &key).is_some_and(|c| c["lle"] == false)
+    });
+    let c = card(&lib, &key).unwrap();
+    assert_eq!((&c["dsp"], &c["why"]), (&json!(["lle"]), &Value::Null), "{c}");
+    power_on(&mut p, &key, &options, json!("kept"), "lle");
+    p.typed("status", T);
+    close(&mut p);
+    p.core.stop();
+}
+
 /// A phone's replay folders by number, in order.
 fn replay_folders(replays: &Path) -> Vec<u64> {
     let mut n: Vec<u64> = std::fs::read_dir(replays)
