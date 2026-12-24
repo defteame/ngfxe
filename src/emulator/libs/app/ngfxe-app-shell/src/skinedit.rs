@@ -1154,8 +1154,12 @@ pub(crate) mod tests {
 
     /// A duplicate of the built-in package with pictures, as the person's own package `id`.
     pub(crate) fn my_copy(id: &str) -> Folder {
-        let b = photo_builtin();
-        copy(&built_in(b.id, shipped_files(b.id)).unwrap(), id, "My copy")
+        copy_of(photo_builtin().id, id)
+    }
+
+    /// A duplicate of the built-in package `source`, as the person's own package `id`.
+    fn copy_of(source: &str, id: &str) -> Folder {
+        copy(&built_in(source, shipped_files(source)).unwrap(), id, "My copy")
     }
 
     /// A folder as a host lists it.
@@ -2438,14 +2442,16 @@ pub(crate) mod tests {
 
     #[test]
     fn a_running_phone_is_offered_a_package_the_library_installed() {
-        let pkg = photo_builtin().id;
-        let board = ngfxe_catalogue::CATALOGUE
-            .boards()
-            .map(|b| b.id)
-            .find(|id| running_skins(id, &[]).is_some_and(|s| s.iter().any(|s| s.package == pkg)))
-            .expect("a board the built-in package fits");
-        let before = running_skins(board, &[]).unwrap();
-        let after = running_skins(board, &[listed(&my_copy("my-copy"))]).unwrap();
+        // a family that is off has its packages here and its boards nowhere: the first package that a board takes
+        let boards = ngfxe_catalogue::CATALOGUE.boards();
+        let faces: Vec<_> = boards.filter_map(|b| Some((b.id, running_skins(b.id, &[])?))).collect();
+        let taken = |pkg: &str| faces.iter().find(|(_, s)| s.iter().any(|s| s.package == pkg));
+        let (pkg, (board, before)) = skin::BUILTIN
+            .iter()
+            .filter(|b| !b.pictures.is_empty())
+            .find_map(|b| Some((b.id, taken(b.id)?)))
+            .expect("a built-in package with pictures that a registered board takes");
+        let after = running_skins(board, &[listed(&copy_of(pkg, "my-copy"))]).unwrap();
         assert!(!before.iter().any(|s| s.package == "my-copy"));
         assert!(
             after.iter().any(|s| s.package == "my-copy" && s.installed),
