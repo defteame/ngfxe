@@ -76,6 +76,13 @@ enum Lock {
 }
 
 /// The first copy's window as a second start finds it.
+#[cfg_attr(
+    not(windows),
+    allow(
+        dead_code,
+        reason = "a window is found on Windows only; elsewhere the tests alone make the last two"
+    )
+)]
 enum First<W> {
     /// None: the copy is starting or closing.
     NoWindow,
