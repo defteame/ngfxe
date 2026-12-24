@@ -168,19 +168,29 @@ fn a_source_polled_beside_one_that_holds_the_line_is_met_in_its_step() {
 }
 
 /// The DSP's mail while the MCU is ahead: its interrupt finds the MCU at the instruction the steps have it at, taken,
-/// polled or waited for, and a look at the ring's head finds what the steps before it posted.
+/// polled or waited for, and a look at the ring's head finds what the steps before it posted. The DSP works `n` rounds
+/// between two posts, the MCU `turns` between two looks.
+fn the_mail_finds_the_mcu(n: u32, turns: u32) {
+    for how in [Some(Meets::Taken), Some(Meets::Polled), Some(Meets::Waited), None] {
+        let ([on, _], n) = same(&|| build(&at_the_mail(turns, how), &posts(n)), &POINTS);
+        assert!(on.back[0] > 10 || how != Some(Meets::Taken), "{how:?} {turns}: {on:?}");
+        assert!(on.accesses > 10 || how.is_some(), "{turns}: {on:?}");
+        let posted = n.fab().d.lle.as_deref().unwrap().irq.n_d2m;
+        let met = n.fab().word(0x0A00_1020).unwrap();
+        assert!(met > 20 && posted > 20, "{how:?} {turns}: {met} of {posted}");
+    }
+}
+
+/// The mail beside an MCU that looks often ([`the_mail_finds_the_mcu`]).
 #[test]
 fn the_dsp_s_mail_finds_the_mcu_where_the_steps_have_it() {
-    for how in [Some(Meets::Taken), Some(Meets::Polled), Some(Meets::Waited), None] {
-        for (n, turns) in [(30, 12), (7, 60)] {
-            let ([on, _], n) = same(&|| build(&at_the_mail(turns, how), &posts(n)), &POINTS);
-            assert!(on.back[0] > 10 || how != Some(Meets::Taken), "{how:?} {turns}: {on:?}");
-            assert!(on.accesses > 10 || how.is_some(), "{turns}: {on:?}");
-            let posted = n.fab().d.lle.as_deref().unwrap().irq.n_d2m;
-            let met = n.fab().word(0x0A00_1020).unwrap();
-            assert!(met > 20 && posted > 20, "{how:?} {turns}: {met} of {posted}");
-        }
-    }
+    the_mail_finds_the_mcu(30, 12);
+}
+
+/// The mail beside an MCU that looks seldom, posted more often ([`the_mail_finds_the_mcu`]).
+#[test]
+fn the_dsp_s_frequent_mail_finds_the_mcu_where_the_steps_have_it() {
+    the_mail_finds_the_mcu(7, 60);
 }
 
 /// Beside a DSP that idles no lead starts, and the timer's interrupt finds the MCU as the steps do.
