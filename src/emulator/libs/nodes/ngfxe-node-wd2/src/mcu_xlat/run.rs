@@ -9,7 +9,7 @@ use ngfxe_xlat_arm::dispatch::Probe;
 use ngfxe_xlat_arm::ti925t::guest::{FOLDS, READS, WRITES};
 
 use super::check::Left;
-use super::look::{NodeSrc, entry, holds, look, shape, stops};
+use super::look::{NodeSrc, entry, gone, look, shape, stops};
 use super::*;
 use crate::node::stretch::End;
 
@@ -433,10 +433,9 @@ fn xlat_look(f: &mut Fab, mmu: &PageMmu, x: &mut McuXlat) {
     for i in 0..2 {
         let windows = l.windows(i);
         let s = &mut x.sides[i];
-        if !holds(&s.segs, &l.segs[i]) {
-            x.stats.flushes += 1;
-            s.dispatcher.flush();
-        }
+        let gone = gone(&s.segs, &l.segs[i]);
+        x.stats.gone += gone.iter().map(|g| u64::from((g.1 - g.0) >> PAGE)).sum::<u64>();
+        s.dispatcher.remapped(&gone);
         s.segs = core::mem::take(&mut l.segs[i]);
         s.windows = windows;
         s.domains = l.domains[i];

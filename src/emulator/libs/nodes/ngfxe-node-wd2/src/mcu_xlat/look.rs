@@ -121,23 +121,29 @@ impl Look {
     }
 }
 
-/// Whether `new` maps every page of `old` where `old` does.
-pub(super) fn holds(old: &[Seg], new: &[Seg]) -> bool {
-    old.iter().all(|o| {
+/// The addresses of `old` that `new` does not map where `old` does, as ranges.
+pub(super) fn gone(old: &[Seg], new: &[Seg]) -> Vec<(u32, u32)> {
+    let mut out: Vec<(u32, u32)> = Vec::new();
+    for o in old {
         let mut va = o.va;
         while va < o.end {
-            let Some(n) = new
-                .partition_point(|s| s.va <= va)
-                .checked_sub(1)
-                .and_then(|i| new.get(i))
-                .filter(|n| va < n.end && n.at + (va - n.va) == o.at + (va - o.va))
-            else {
-                return false;
-            };
-            va = n.end;
+            let i = new.partition_point(|s| s.va <= va);
+            let here = i.checked_sub(1).and_then(|i| new.get(i)).filter(|n| va < n.end);
+            let end = match here {
+                Some(n) => n.end,
+                None => new.get(i).map_or(o.end, |n| n.va),
+            }
+            .min(o.end);
+            if here.is_none_or(|n| n.at + (va - n.va) != o.at + (va - o.va)) {
+                match out.last_mut() {
+                    Some(g) if g.1 == va => g.1 = end,
+                    _ => out.push((va, end)),
+                }
+            }
+            va = end;
         }
-        true
-    })
+    }
+    out
 }
 
 /// Where the NOR's regions lie: base, size, store, offset. What a die answers its reads with changes none of it.
@@ -272,4 +278,34 @@ pub(super) fn entry(f: &Fab, va: u32, held: HeldPage) -> Option<TlbEntry> {
         write: if writable { u64::from(page) } else { TlbEntry::NONE },
         addend: u64::from(at).wrapping_sub(u64::from(page)),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Pages gone, mapped elsewhere and split off, and those that only have new neighbours.
+    #[test]
+    fn what_goes_is_what_is_mapped_otherwise() {
+        let seg = |va: u32, end: u32, at: u32| Seg { va, end, at };
+        let old = [seg(0x1000, 0x5000, 0x10_0000), seg(0x8000, 0xA000, 0x20_0000)];
+        assert_eq!(gone(&old, &old), []);
+        assert_eq!(gone(&old, &[]), [(0x1000, 0x5000), (0x8000, 0xA000)]);
+        assert_eq!(gone(&[], &old), []);
+        // the same pages in longer and in shorter runs
+        let split = [
+            seg(0x0000, 0x3000, 0x0F_F000),
+            seg(0x3000, 0x6000, 0x10_2000),
+            seg(0x8000, 0x9000, 0x20_0000),
+            seg(0x9000, 0xA000, 0x20_1000),
+        ];
+        assert_eq!(gone(&old, &split), []);
+        // the third page elsewhere, the fourth and the last gone
+        let new = [
+            seg(0x1000, 0x3000, 0x10_0000),
+            seg(0x3000, 0x4000, 0x30_0000),
+            seg(0x8000, 0x9000, 0x20_0000),
+        ];
+        assert_eq!(gone(&old, &new), [(0x3000, 0x5000), (0x9000, 0xA000)]);
+    }
 }

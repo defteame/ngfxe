@@ -1399,6 +1399,20 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
         }
     }
 
+    /// The machine maps the addresses in `gone` elsewhere now, or not at all: their blocks are dropped as a write there
+    /// drops them, and every making in flight when it comes back (made for the windows as they were, which its bytes
+    /// do not tell).
+    pub fn remapped(&mut self, gone: &[(u32, u32)]) {
+        for &(lo, hi) in gone {
+            self.invalidate(lo, hi);
+        }
+        if !gone.is_empty() {
+            for a in self.away.values_mut() {
+                a.flushes = u64::MAX;
+            }
+        }
+    }
+
     /// Drops every block, with the heat, the refusals and the declines (a load, a reset, a changed view); a making in
     /// flight is dropped when it comes back.
     pub fn flush(&mut self) {

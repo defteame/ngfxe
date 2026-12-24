@@ -94,9 +94,9 @@ struct XStats {
     /// Writes that met the tables' words for the code, and those that changed one.
     table_writes: u64,
     remaps: u64,
-    /// The tables looked at; every block dropped.
+    /// The tables looked at; the code's pages found gone or mapped elsewhere, whose blocks go with them.
     looks: u64,
-    flushes: u64,
+    gone: u64,
     /// The whole code changed with no write to show where: the blocks kept and checked by content.
     revalidations: u64,
     /// Contexts taken up, and emptied.
@@ -497,7 +497,7 @@ impl McuXlat {
             "mcuxlat   {} cold, {} at a refused instruction, {} outside the NOR's pages, {} left at a run's first \
              instruction; TLB {} fill(s) ({} taken up at once), {} refused; {} context(s) taken up, {} emptied, {} \
              entries of a flash chip dropped alone; {} code write(s), {} table write(s), {} remap(s), {} look(s), {} \
-             flush(es), {} code epoch(s)\nmcuxlat   not tried:",
+             page(s) of code gone, {} code epoch(s)\nmcuxlat   not tried:",
             x.cold,
             x.refused,
             x.outside,
@@ -512,7 +512,7 @@ impl McuXlat {
             x.table_writes,
             x.remaps,
             x.looks,
-            x.flushes,
+            x.gone,
             x.revalidations,
         ));
         for (why, n) in NO.iter().zip(x.no).filter(|w| w.1 != 0) {

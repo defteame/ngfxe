@@ -49,6 +49,13 @@ fn counts(m: &mut Asm, turns: u32, name: &'static str) {
         .b(0x1A, name);
 }
 
+/// The number before `what` in the translator's report.
+#[track_caller]
+fn said_count(said: &str, what: &str) -> u64 {
+    let at = said.find(what).unwrap_or_else(|| panic!("no {what} in {said}"));
+    said[..at].rsplit(' ').next().and_then(|v| v.parse().ok()).unwrap()
+}
+
 /// What of a die a program writes again and again.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Written {
@@ -155,12 +162,11 @@ fn a_die_that_programs_loses_its_own_pages_alone() {
         let mut n = fast(&p, ON);
         run(&mut n, POINTS[POINTS.len() - 1]);
         let said = n.mcu_xlat_report().unwrap();
-        let count = |what: &str| -> u64 {
-            let at = said.find(what).unwrap_or_else(|| panic!("no {what} in {said}"));
-            said[..at].rsplit(' ').next().and_then(|v| v.parse().ok()).unwrap()
-        };
-        assert!(count(" entries of a flash chip dropped alone") > 0, "{said}");
-        assert_eq!(count(" emptied"), 0, "{said}");
+        assert!(
+            said_count(&said, " entries of a flash chip dropped alone") > 0,
+            "{said}"
+        );
+        assert_eq!(said_count(&said, " emptied"), 0, "{said}");
     }
 }
 
@@ -326,10 +332,9 @@ fn a_page_of_data_mapped_elsewhere_is_found_there() {
     }
 }
 
-/// A page of code mapped now here, now there: the calls before the TLB is emptied run the old one, those after it the
-/// new.
-#[test]
-fn a_page_of_code_mapped_elsewhere_is_run_there() {
+/// A page of code mapped now here, now there, the TLB emptied after some more calls: r8 counts the calls of the one, r7
+/// those of the other, 50 a turn each.
+fn moves() -> Program {
     let va = 0x2020_0000;
     let entries = [page(DIE1 + 0x1000, ALL), page(DIE1 + 0x2000, ALL)];
     let mut p = Program::new(Vec::new());
@@ -352,9 +357,30 @@ fn a_page_of_code_mapped_elsewhere_is_run_there() {
         (DIE1 + 0x2000, 0xE287_7001),
         (DIE1 + 0x2004, MOV_PC_LR),
     ];
-    let n = same_translated(&p, &POINTS, 10_000);
+    p
+}
+
+/// The calls before the TLB is emptied run the old page, those after it the new.
+#[test]
+fn a_page_of_code_mapped_elsewhere_is_run_there() {
+    let n = same_translated(&moves(), &POINTS, 10_000);
     let (a, b) = (word(&n, COUNTS + 8), word(&n, COUNTS + 0x20));
     assert!(a > 200 && b > 200 && a % 50 == 0 && b % 50 == 0, "{a} {b}");
+}
+
+/// Its blocks go with it, and the blocks of the code that calls it stay.
+#[test]
+fn a_page_of_code_that_goes_takes_its_own_blocks_alone() {
+    let mut n = fast(&moves(), ON);
+    run(&mut n, POINTS[POINTS.len() - 1]);
+    let turns = u64::from(word(&n, COUNTS + 8) + word(&n, COUNTS + 0x20)) / 50;
+    let said = n.mcu_xlat_report().unwrap();
+    let mine = said.split("privileged").nth(1).unwrap();
+    let dropped = said_count(mine, " dropped,");
+    assert!(
+        turns > 8 && (turns / 2..=2 * turns).contains(&dropped),
+        "{turns} turns\n{said}"
+    );
 }
 
 /// A page of code whose entry the DSP writes at each frame of the codec interface, idle between them: it copies there

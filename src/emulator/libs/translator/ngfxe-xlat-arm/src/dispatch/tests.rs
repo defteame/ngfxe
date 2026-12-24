@@ -242,6 +242,51 @@ fn a_dear_asking_is_made_once_in_a_number_of_runs() {
     assert!(d.find(0x2000, true, &c).is_some());
 }
 
+/// Code mapped elsewhere while a making is away: the making is dropped when it comes back, though its bytes are the
+/// same, and the blocks of the addresses that went, no others. With none gone, all of it is kept.
+#[test]
+#[allow(clippy::disallowed_methods)] // a test's own compiler thread and its waits for it: the host's, in a test only
+fn code_mapped_elsewhere_takes_its_blocks_and_the_makings_in_flight() {
+    let spawn = |job: alloc::boxed::Box<dyn FnOnce() + Send>| {
+        std::thread::spawn(job);
+    };
+    let options = NativeOptions {
+        threads: 1,
+        ..NativeOptions::default()
+    };
+    let e = Native::<Arm7>::background(options, None, &spawn).expect("a compiler thread");
+    let mut d = Dispatcher::new(
+        e,
+        DispatchOptions {
+            hot: 1,
+            ..DispatchOptions::default()
+        },
+    );
+    let c = count_loop();
+    // the making away comes back: kept, or dropped as stale
+    let back = |d: &mut Dispatcher<Native<Arm7>, Arm7>| {
+        let before = (d.stats.stale, d.len());
+        for _ in 0..5_000 {
+            d.collect(&c);
+            if (d.stats.stale, d.len()) != before {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        (d.stats.stale, d.len())
+    };
+    assert!(d.find(0x2000, true, &c).is_none(), "handed away");
+    d.remapped(&[(0x9000, 0xA000)]);
+    assert_eq!(back(&mut d), (1, 0), "dropped, wherever the code went");
+    assert!(d.find(0x2000, true, &c).is_none(), "handed away again");
+    d.remapped(&[]);
+    assert_eq!(back(&mut d), (1, 1), "kept: nothing went");
+    d.remapped(&[(0x1000, 0x2000), (0x3000, 0x4000)]);
+    assert_eq!(d.len(), 1, "its neighbours went");
+    d.remapped(&[(0x1000, 0x2000), (0x2000, 0x3000)]);
+    assert_eq!(d.len(), 0, "its own page went");
+}
+
 /// Makings away on the desktop executor's compiler thread: the block comes back from its copies; one whose code runs
 /// into a page the copies lack takes a further round; one whose code was written meanwhile comes back stale.
 #[test]
