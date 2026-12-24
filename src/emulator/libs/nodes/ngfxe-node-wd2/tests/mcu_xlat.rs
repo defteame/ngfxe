@@ -170,6 +170,69 @@ fn a_die_that_programs_loses_its_own_pages_alone() {
     }
 }
 
+/// Three turns: a word of `die` is programmed and left alone until its time is over, a block reads a page of the die no
+/// one has asked for, which ends the operation, and code met too seldom to be a block programs a word there at once;
+/// the block reads that page again. What it read lies in a row from [`COUNTS`] + 0x40.
+fn programs_again_at_once(die: u32) -> Program {
+    let mut m = head(CLIENTS);
+    m.lit(5, DIE1)
+        .lit(6, COUNTS)
+        .lit(9, COUNTS + 0x40)
+        .lit(10, die + 0xAAA)
+        .lit(11, die + 0x554)
+        .lit(12, die)
+        .op(0xE3A0_1000) // MOV r1, #0
+        .op(0xE10F_0000) // MRS r0, CPSR
+        .op(0xE16F_F000); // MSR SPSR_cxsf, r0
+    calls(&mut m, 40, "warm");
+    m.op(0xE3A0_7003).label("turn"); // MOV r7, #3
+    let program = |m: &mut Asm| {
+        for (v, reg) in [(0xAA, 10u32), (0x55, 11), (0xA0, 10)] {
+            m.op(0xE3A0_0000 | v).op(0xE1C0_00B0 | reg << 16); // MOV r0, #v; STRH r0, [reg]
+        }
+        m.op(0xE28C_4A01).op(0xE1C4_10B0); // ADD r4, r12, #0x1000; STRH r1, [r4]
+    };
+    let rest = |m: &mut Asm, name: &'static str| {
+        m.op(0xE3A0_3B02) // MOV r3, #0x800
+            .label(name)
+            .op(0xE253_3001) // SUBS r3, r3, #1
+            .b(0x1A, name);
+    };
+    let read = |m: &mut Asm| {
+        m.op(0xE1A0_E00F).op(0xE1A0_F005); // MOV lr, pc; MOV pc, r5
+    };
+    program(&mut m);
+    rest(&mut m, "first");
+    m.op(0xE28C_C601).op(0xE1A0_600C); // ADD r12, r12, #0x100000; MOV r6, r12
+    read(&mut m);
+    program(&mut m);
+    read(&mut m);
+    m.op(0xE0C9_00B4); // STRH r0, [r9], #4
+    rest(&mut m, "second");
+    m.op(0xE257_7001) // SUBS r7, r7, #1
+        .b(0x1A, "turn")
+        .label("end")
+        .b(0xEA, "end");
+    let mut p = Program::new(m.done());
+    // LDRH r0, [r6]; MOVS pc, lr: the interpreter's, so no run begins between the read and the code after it
+    p.nor = vec![(DIE1, 0xE1D6_00B0), (DIE1 + 4, 0xE1B0_F00E)];
+    p
+}
+
+/// A die that ends an operation as it is read, and is busy again before another block runs, answers the next read with its
+/// status: the page has no entry in the blocks' table. In the third of three dies, and in the fourth of four.
+#[test]
+fn a_die_busy_again_at_once_is_asked() {
+    for p in [programs_again_at_once(DIE2), programs_again_at_once(DIE3).four_dies()] {
+        let n = same_translated(&p, &POINTS, 1_000);
+        // the die's status, not the word programmed nor an erased one
+        for k in 0..3 {
+            let read = word(&n, COUNTS + 0x40 + 4 * k) as u16;
+            assert!(read != 0 && read != 0xFFFF, "turn {k}: {read:#06x}");
+        }
+    }
+}
+
 /// How the MCU meets Timer1's interrupt.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Meets {

@@ -351,13 +351,19 @@ impl Wd2Node {
             *none = (tag, c.clears);
             return false;
         };
+        let die = x.dies.of(e.read.wrapping_add(e.addend) as u32);
+        // a die that was busy when the context was taken up and answers with the array since: its entries wait for the
+        // next run, as one made now would stay if the die were busy again by then (nothing would have changed for it)
+        if die.is_some_and(|d| c.direct >> d & 1 == 0) {
+            return false;
+        }
         let was = &mut side.dispatcher.regs.tlb[k];
         if *was == e {
             return false;
         }
         *was = e;
         let bit = 1 << (k % 64);
-        if x.dies.of(e.read.wrapping_add(e.addend) as u32).is_some() {
+        if die.is_some() {
             c.nor[k / 64] |= bit;
         } else {
             c.nor[k / 64] &= !bit;

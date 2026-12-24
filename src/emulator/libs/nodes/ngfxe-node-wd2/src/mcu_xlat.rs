@@ -202,7 +202,7 @@ struct Context {
     none: [(u32, u32); 64],
     clears: u32,
     /// The TLB's entries of the dies' pages, a bit each, and the dies that answered with the array when it was last
-    /// taken up.
+    /// taken up: no other die has an entry.
     nor: [u64; TLB_N / 64],
     direct: u8,
 }
