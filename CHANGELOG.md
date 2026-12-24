@@ -26,6 +26,10 @@ ngfxe builds its flash image from Nokia's package.
 - The 1600 gives a PC neither its calls nor its calendar, and *Phone content* showed both as empty. *Calls* now says how
   many could not be read, and *Calendar* ends with "The phone didn't answer".
 - On phones and tablets, the back camera is used unless you choose another one.
+- A snapshot taken the first time a phone ran still starts and exports after its flash image was updated, rebuilt or
+  deleted. Before, ngfxe said that the image was no longer there. Snapshots made with 0.4.0 to 0.4.6 are covered too, as
+  long as their image hasn't been replaced yet. If there is no room to keep the old image for them, the update stops,
+  changes nothing and says what to do.
 
 ## 0.4.6 — 2026-12-19
 

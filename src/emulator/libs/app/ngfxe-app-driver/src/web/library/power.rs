@@ -42,7 +42,7 @@ use ngfxe_app_shell::web::store::{Store, SyncFile};
 
 /// The replay folders' numbers in a phone folder's `replays` (its folders whose names are numbers:
 /// `ngfxe_app_shell::launch::replay_numbers`).
-async fn replay_numbers(store: &Store, replays: &str) -> Vec<u64> {
+pub(super) async fn replay_numbers(store: &Store, replays: &str) -> Vec<u64> {
     let listed = store.list(replays).await.unwrap_or_default();
     plan::replay_numbers(listed.into_iter().filter_map(|(n, d)| d.then_some(n)))
 }
@@ -239,17 +239,21 @@ async fn start_hash(store: &Store, folder: &str) -> Option<u64> {
     Some(h)
 }
 
-/// The starts a phone folder's snapshots were taken on (`startdie::Start`): each die from its head (`snapshot::die_of`),
-/// and for a phone of several media the memory card it was laid with (`snapshot::card_of`: the snapshot read whole).
-async fn snapshot_starts(store: &Store, dir: &PhoneDir) -> Vec<startdie::Start> {
+/// The starts a phone folder's snapshots were taken on (`startdie::Start`): each die from its head
+/// (`snapshot::die_of`), and for a phone of several media the memory card it was laid with (`snapshot::card_of`: the
+/// snapshot read whole); and whether every one of them read now: where one did not, what they need is not known.
+pub(super) async fn snapshot_starts(store: &Store, dir: &PhoneDir) -> (Vec<startdie::Start>, bool) {
     let folder = dir.snapshots();
     let mut starts = Vec::new();
-    for (name, is_dir) in store.list(&folder).await.unwrap_or_default() {
+    let listed = store.list(&folder).await;
+    let mut all = listed.is_ok();
+    for (name, is_dir) in listed.unwrap_or_default() {
         if is_dir || !name.ends_with(".snap") {
             continue;
         }
         let path = format!("{folder}/{name}");
         let Ok(Some(head)) = store.head(&path, snapshot::HEAD).await else {
+            all = false;
             continue;
         };
         let Some(die) = head.get(..snapshot::HEAD).and_then(snapshot::die_of) else {
@@ -257,6 +261,7 @@ async fn snapshot_starts(store: &Store, dir: &PhoneDir) -> Vec<startdie::Start> 
         };
         let card = if snapshot::d4sn::version_of(&head) == Some(snapshot::d4sn::VERSION_4) {
             let Ok(Some(file)) = store.read(&path).await else {
+                all = false;
                 continue;
             };
             snapshot::card_of(&file)
@@ -265,13 +270,19 @@ async fn snapshot_starts(store: &Store, dir: &PhoneDir) -> Vec<startdie::Start> 
         };
         starts.push(startdie::Start { die, card });
     }
-    starts
+    (starts, all)
+}
+
+/// Whether the snapshot at `snap` names the die it was taken on: it reads, and is one.
+async fn names_a_die(store: &Store, snap: &str) -> bool {
+    let head = store.head(snap, snapshot::HEAD).await.ok().flatten();
+    head.is_some_and(|h| h.get(..snapshot::HEAD).and_then(snapshot::die_of).is_some())
 }
 
 /// A replay folder's start as a snapshot restores onto it (`startdie::Start`): its die's hash ([`start_hash`]) and the
 /// memory card copied beside its die, as `start.hash` says it on its second line, else read from the copy (packed or
 /// not) and written there; no card where it keeps none.
-async fn start_key(store: &Store, folder: &str) -> Option<startdie::Start> {
+pub(super) async fn start_key(store: &Store, folder: &str) -> Option<startdie::Start> {
     let die = start_hash(store, folder).await?;
     let at = format!("{folder}/{START_HASH}");
     if let Ok(Some(text)) = store.read(&at).await
@@ -302,7 +313,7 @@ async fn next_replay(store: &Store, dir: &PhoneDir) -> (String, Option<String>) 
     let wanted = if plan::prunable(&ns).is_empty() {
         Vec::new()
     } else {
-        snapshot_starts(store, dir).await
+        snapshot_starts(store, dir).await.0
     };
     let mut keys = Vec::new();
     if !wanted.is_empty() {
@@ -630,7 +641,19 @@ pub(in crate::web) async fn power_on(
         Some(sp) => Box::pin(snapshot_start(&store, &dir, sp, &img_path)).await,
         None => None,
     };
+    // none here is that die: said now, before anything of the phone changes
+    if let Some(sp) = &snap
+        && snap_start.is_none()
+        && img.whole_die
+        && names_a_die(&store, sp).await
+    {
+        w.borrow_mut().opening = None;
+        refuse(w, vec![startdie::SNAPSHOT_WITHOUT_IMAGE.to_owned()]);
+        return;
+    }
     let (replay, last_start) = next_replay(&store, &dir).await;
+    // the images kept for snapshots deleted since
+    super::kept_images::sweep(&store, &dir).await;
     // LLE mode's whole sounds (from any earlier run): the folder keeps the newest the phone keeps, as the desktop does
     // a browser keeps captured sounds unless the phone says not: off, the folder's are let go
     let takes = prune_takes(&store, &dir, o.sounds_kept_at(KEEP_SOUNDS_WEB)).await;
@@ -677,6 +700,14 @@ pub(in crate::web) async fn power_on(
     {
         so.media.image = Some(ImageSource::Flash(HostPath(copy)));
     }
+    // a session that opens from the library's image itself: an image that goes while it runs is kept for its snapshots
+    let from_library =
+        matches!(&so.media.image, Some(ImageSource::Flash(p) | ImageSource::Firmware(p)) if p.as_str() == img_path)
+            .then(|| super::kept_images::FromImage {
+                dir: dir.path.clone(),
+                image: img_path.clone(),
+                gone: false,
+            });
     let mut inputs = Box::new(SessionInputs {
         image: Some(Ok(core::mem::take(&mut bytes))),
         builtin_signatures: true,
@@ -921,6 +952,7 @@ pub(in crate::web) async fn power_on(
                 p.audio_adaptive(wb.audio_adaptive);
                 p.trace_ports_logged(wb.trace_ports);
                 wb.phone = Some(p);
+                wb.from_image = from_library;
                 wb.phones = wb.phones.wrapping_add(1);
                 wb.opening = None;
                 (
@@ -1207,7 +1239,7 @@ fn closed_as(w: &Shared, taken: bool) {
     if taken {
         w.borrow_mut().services.jobs.clear();
     }
-    let (mut keep, had, dir, told) = {
+    let (mut keep, had, dir, told, from) = {
         let mut wb = w.borrow_mut();
         let dir = wb.phone.as_ref().map(|p| PhoneDir {
             path: p.dir().to_owned(),
@@ -1217,8 +1249,10 @@ fn closed_as(w: &Shared, taken: bool) {
         wb.running_board = None;
         // its own connections end with it
         wb.services.relay.close();
-        (wb.services.keep.take(), had, dir, told)
+        (wb.services.keep.take(), had, dir, told, wb.from_image.take())
     };
+    // an image that went while the phone ran from it stays kept for the snapshots it has, and for those alone
+    let swept = from.filter(|f| f.gone && !taken).and_then(|_| dir.clone());
     if let Some(k) = &keep {
         k.die.close();
         for f in k.journal.iter().flatten() {
@@ -1252,6 +1286,9 @@ fn closed_as(w: &Shared, taken: bool) {
             // lines): the page then reports the phone closed, since a page reloaded earlier would lose what the keeper
             // had not written
             keeper_caught_up(&w2).await;
+            if let (Some(dir), Some(store)) = (swept, store_of(&w2)) {
+                super::kept_images::sweep_after(&w2, &store, &dir).await;
+            }
             refresh(&w2).await;
         }
     });

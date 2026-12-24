@@ -1,0 +1,312 @@
+// SPDX-License-Identifier: MPL-2.0
+// A flash image updated (or deleted) under phones whose snapshots were taken on it: the web core under Node on the OPFS
+// stand-in (test/opfs.ts), its image downloaded from a registry on the loopback (`--first`), another of the same build
+// from a second one (`--second`). A phone's first session starts from the library's image itself and leaves no copy of
+// it, so before another takes its place the core keeps it in the folder of each phone that needs it
+// (`replays/images/`). Prints one JSON line; exits 0 when it passed.
+//
+// `--case whole`: two phones with a snapshot of each, a third with none, then the update: each of the two keeps the
+// image, once, whatever updates follow, and its snapshot, never opened before, starts and exports; *Storage…* counts it
+// with the phones; the zip with the history has it; it goes with the last snapshot. A phone that runs from the image
+// while it is updated or deleted keeps it for the snapshot it saves after, or for nothing. A snapshot whose image is
+// gone (an update of an earlier version kept none) is refused in plain words, with nothing of its phone changed.
+// `--case full`: a storage that is full at the first phone's copy, at the second's, or at the new image: nothing is
+// replaced, no copy stays, the message says what to do, and the phones start as before. With room again the update is
+// done.
+// `--case cut`: the page gone once the image was kept, before the new one's file was asked for, and while it was moved
+// over the old: after the next start the library has an image whole, and the snapshots start.
+//
+//   node opfs-update.ts --wasm DIR --first URL --second URL --old ID --new ID --case whole|full|cut
+
+import { createHash } from "node:crypto";
+
+import type { NgfxeCore } from "../src/api.ts";
+import type { PhoneOptions } from "../src/generated/protocol.ts";
+import { finish, opt, startNodeCore } from "./node-core.ts";
+import { installOpfs, opfsFiles } from "./opfs.ts";
+
+const wasm = opt("--wasm");
+const [first, second, oldId, newId] = [opt("--first"), opt("--second"), opt("--old"), opt("--new")];
+const which = opt("--case") ?? "";
+if (!wasm || !first || !second || !oldId || !newId || !["whole", "full", "cut"].includes(which)) {
+  console.error(
+    "usage: node opfs-update.ts --wasm DIR --first URL --second URL --old ID --new ID --case whole|full|cut",
+  );
+  process.exit(2);
+}
+
+const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
+const sha = (b: Uint8Array | undefined) => (b === undefined ? "" : createHash("sha256").update(b).digest("hex"));
+const checks: Record<string, boolean> = {};
+/** What did not hold, with what was found. */
+const wrong: Record<string, unknown> = {};
+const check = (name: string, ok: boolean, found?: unknown) => {
+  checks[name] = ok;
+  if (!ok) wrong[name] = found ?? null;
+};
+const same = (name: string, found: unknown, wanted: unknown) => {
+  check(name, JSON.stringify(found) === JSON.stringify(wanted), { found, wanted });
+};
+
+/** The whole-file writes still let through (`full`): a storage with no room after them. */
+let room = Infinity;
+/** The kept images written so far, and what is never answered once (`cut`). */
+let kept = 0;
+let hold: (path: string, what: string) => boolean = () => false;
+const KEPT = "/replays/images/";
+const storage = (files: ReadonlyMap<string, Uint8Array> = new Map(), aged = false) =>
+  installOpfs(files, {
+    aged,
+    refuse: (path, bytes) => bytes !== undefined && path.startsWith("ngfxe/.writing/") && room-- <= 0,
+    hold: (path, what) => hold(path, what),
+    changed: (_tab, what, path) => {
+      if (what === "move" && path.includes(KEPT)) kept++;
+    },
+  });
+const tally = storage();
+let core: NgfxeCore = await startNodeCore(wasm, { store: "opfs" });
+await core.ready();
+
+/** The image `id` downloaded from the registry `server`, over the one there where `replace`: its key. */
+const fetched = async (server: string, id: string, replace: boolean): Promise<string> => {
+  await core.catalog(server);
+  return core.fetchImage(id, { replace });
+};
+const key = await fetched(first, oldId, false);
+const die = `ngfxe/${key}`;
+const old = opfsFiles().get(die) ?? new Uint8Array(0);
+const model = await core.refresh();
+const options: PhoneOptions = {
+  ...(model.options.find(([k]) => k === key)?.[1] ?? model.defaults),
+  sound: false,
+  keep_state: true,
+};
+
+/** A phone's key and its folder, from the storage's root. */
+interface Phone {
+  key: string;
+  folder: string;
+}
+const phone = async (name: string): Promise<Phone> => {
+  const k = await core.makePhone(key, name, options, "hle");
+  return { key: k, folder: `ngfxe/phones/${k.slice("phone:".length)}` };
+};
+const closed = async (): Promise<void> => {
+  const gone = new Promise<void>((ok) => {
+    const off = core.on("state", (e) => {
+      if (e.state === "closed") {
+        off();
+        ok();
+      }
+    });
+  });
+  core.close();
+  await gone;
+  await core.refresh();
+};
+/** The phone that runs saves a snapshot, once it has run a moment: its file. */
+const saved = async (name: string): Promise<string> => {
+  await sleep(500);
+  const file = new Promise<string>((ok) => {
+    const off = core.on("snapshots", (e) => {
+      const s = e.list.find((l) => l.name === name);
+      if (s) {
+        off();
+        ok(s.file);
+      }
+    });
+  });
+  core.command({ cmd: "save_snapshot", name });
+  return file;
+};
+/** A session of the phone from what it kept (its first: from the image itself), a snapshot of it where `name` is given:
+ *  its file. */
+const ran = async (p: Phone, name?: string): Promise<string> => {
+  await core.open(p.key, options);
+  const file = name === undefined ? "" : await saved(name);
+  await closed();
+  return file;
+};
+/** What a start of `p` from its snapshot `file` is refused with; "" where it ran (closed again). */
+const refusal = async (p: Phone, file: string): Promise<string> => {
+  try {
+    await core.open(p.key, options, { snapshot: file });
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e);
+  }
+  await closed();
+  return "";
+};
+const failure = (r: Promise<unknown>): Promise<string> =>
+  r.then(
+    () => "",
+    (e: unknown) => (e instanceof Error ? e.message : String(e)),
+  );
+/** The images kept in the phone's folder, by their files' names. */
+const images = (p: Phone): string[] =>
+  [...opfsFiles().keys()]
+    .filter((f) => f.startsWith(p.folder + KEPT))
+    .map((f) => f.slice((p.folder + KEPT).length))
+    .sort();
+/** Every file of the phone, by its path, with its bytes' SHA-256. */
+const files = (p: Phone): [string, string][] =>
+  [...opfsFiles()]
+    .filter(([f]) => f.startsWith(`${p.folder}/`))
+    .map(([f, b]) => [f, sha(b)] as [string, string])
+    .sort();
+const phonesBytes = async (): Promise<number> =>
+  (await core.storage()).parts.find((x) => x.kind === "phones")?.bytes ?? 0;
+/** The image `p`'s snapshot `file` was taken on, exported: its SHA-256, or what was said. */
+const exported = async (p: Phone, file: string): Promise<string> => {
+  const r = await core.exportImage(p.key, "out.nor", file).catch((e: unknown) => String(e));
+  return typeof r === "object" && "blob" in r ? sha(new Uint8Array(await r.blob.arrayBuffer())) : JSON.stringify(r);
+};
+/** The page gone and the core started again over what the browser kept, `edit`ed. */
+const again = async (edit: (m: Map<string, Uint8Array>) => void = () => undefined): Promise<void> => {
+  const at = opfsFiles();
+  edit(at);
+  core.dispose();
+  hold = () => false;
+  storage(at, true);
+  core = await startNodeCore(wasm, { store: "opfs" });
+  await core.ready();
+  await core.refresh();
+};
+
+/** The two phones the update finds, each with a snapshot of its first session, and one with none. */
+const one = await phone("One");
+const oneSnap = await ran(one, "Before");
+const two = await phone("Two");
+const twoSnap = await ran(two, "Before");
+const plain = await phone("Plain");
+await ran(plain);
+same("nothing_kept_before", [images(one), images(two)], [[], []]);
+
+if (which === "whole") {
+  const counted = await phonesBytes();
+  await fetched(second, newId, true);
+  const image = images(one);
+  const size = [...opfsFiles()].find(([f]) => f.startsWith(one.folder + KEPT))?.[1].length ?? 0;
+  check("replaced", sha(opfsFiles().get(die)) !== sha(old));
+  check("kept_once", image.length === 1 && size > 0, image);
+  same("kept_for_each", [images(two), images(plain)], [image, []]);
+  same("counted_with_the_phones", await phonesBytes(), counted + 2 * size);
+
+  // a phone of the new image, and that one updated in its turn, twice: each keeps the one it needs, and no second copy
+  const three = await phone("Three");
+  const threeSnap = await ran(three, "Before");
+  await fetched(first, oldId, true);
+  const other = images(three);
+  check("the_other_kept_once", other.length === 1 && other[0] !== image[0], other);
+  await fetched(second, newId, true);
+  same("no_second_copy", [images(one), images(two), images(three), images(plain)], [image, image, other, []]);
+  same("third_starts", await refusal(three, threeSnap), "");
+
+  // the snapshot never opened: exported, in the zip, started, and started again
+  same("exports", await exported(one, oneSnap), sha(old));
+  const zip = await core.exportPhone(one.key);
+  const text = "blob" in zip ? new TextDecoder("latin1").decode(await zip.blob.arrayBuffer()) : "";
+  check("in_the_zip", image[0] !== undefined && text.includes(`${KEPT}${image[0]}`));
+  same("starts", [await refusal(one, oneSnap), await refusal(one, oneSnap)], ["", ""]);
+  same("runs_from_its_memory", await failure(ran(one)), "");
+
+  // gone with the last snapshot that names it
+  core.removeSnapshot(one.key, oneSnap);
+  for (let i = 0; i < 50 && images(one).length > 0; i++) await sleep(100);
+  same("gone_with_the_snapshot", images(one), []);
+
+  // a phone that runs from the image while it is updated, then deleted: kept for the snapshot saved after, or for
+  // nothing
+  const four = await phone("Four");
+  await core.open(four.key, options);
+  await fetched(first, oldId, true);
+  same("kept_for_the_one_that_runs", images(four), other);
+  const fourSnap = await saved("After");
+  await closed();
+  same("saved_after_starts", await refusal(four, fourSnap), "");
+  const five = await phone("Five");
+  await core.open(five.key, options);
+  core.remove(key);
+  for (let i = 0; i < 50 && opfsFiles().has(die); i++) await sleep(100);
+  same("deleted_and_kept", [opfsFiles().has(die), images(five)], [false, image]);
+  await closed();
+  same("nothing_without_a_snapshot", images(five), []);
+  same("starts_without_the_image", await failure(ran(five)), "");
+
+  // the image gone already, the phone's memory no longer the same: said in plain words, nothing of the phone changed,
+  // its memory starts
+  await again((m) => {
+    for (const f of [...m.keys()]) if (f.startsWith(two.folder + KEPT)) m.delete(f);
+    const memory = `${two.folder}/media/upp.nor`;
+    const own = new Uint8Array(m.get(memory) ?? []);
+    own[own.length / 2 + 1] = 0;
+    m.set(memory, own);
+  });
+  const before = files(two);
+  same(
+    "said_in_plain_words",
+    await refusal(two, twoSnap),
+    "This snapshot can't start: the flash image it was taken on is no longer here. The phone's memory and its other " +
+      "snapshots are as they were.",
+  );
+  same("nothing_of_it_changed", files(two), before);
+  same("its_memory_starts", await failure(ran(two)), "");
+} else if (which === "full") {
+  const before = files(one);
+  const said: string[] = [];
+  // the whole-file writes let through: none (the first phone's copy), one (the second's), two (the new image)
+  for (const n of [0, 1, 2]) {
+    await core.catalog(second);
+    room = n;
+    said.push(await failure(core.fetchImage(newId, { replace: true })));
+    room = Infinity;
+    same(`nothing_replaced_${String(n)}`, sha(opfsFiles().get(die)), sha(old));
+    same(`no_copy_stays_${String(n)}`, [images(one), images(two)], [[], []]);
+    same(
+      `no_temporary_stays_${String(n)}`,
+      [...opfsFiles().keys()].filter((f) => f.startsWith("ngfxe/.writing/")),
+      [],
+    );
+  }
+  same("nothing_of_the_phone_changed", files(one), before);
+  // in the order the phones are looked at, the first and the second that need it
+  const words = (name: string) =>
+    `${name} needs the flash image that is here now, and a copy of it could not be kept: this browser's storage is ` +
+    `full. Free some space, or delete ${name}'s snapshots, then try again`;
+  same("says_what_to_do", said.slice(0, 2), [words("One"), words("Two")]);
+  check("refused_at_the_image", (said[2] ?? "") !== "", said[2]);
+  // the second alone runs: its replays hold the image from then on, and the first still needs a copy
+  same("the_phone_starts", await failure(ran(two)), "");
+  same("the_image_s_snapshot_starts", await refusal(two, twoSnap), "");
+  await fetched(second, newId, true);
+  check("done_with_room", sha(opfsFiles().get(die)) !== sha(old) && images(one).length === 1, images(one));
+  same("starts", await refusal(one, oneSnap), "");
+} else {
+  // before the new image's file is asked for: the old one is whole
+  await core.catalog(second);
+  kept = 0;
+  hold = (path, what) => kept === 2 && what === "handle" && path.startsWith("ngfxe/.writing/");
+  let ended = false;
+  void failure(core.fetchImage(newId, { replace: true })).then(() => (ended = true));
+  for (let i = 0; i < 200 && !tally.held.some((h) => h.startsWith("handle ")); i++) await sleep(50);
+  check("cut_before_the_image", kept === 2 && !ended, { kept, ended, held: tally.held });
+  await again();
+  same("the_old_is_whole", sha(opfsFiles().get(die)), sha(old));
+  same("starts_after_the_first_cut", await refusal(two, twoSnap), "");
+  const image = images(one);
+  check("kept_for_the_other", image.length === 1, image);
+  // while it is moved over the old: the next start ends that move
+  await core.catalog(second);
+  const moved: string[] = [];
+  hold = (path, what) => what === "move" && path === die && moved.push(path) > 0;
+  void failure(core.fetchImage(newId, { replace: true }));
+  for (let i = 0; i < 200 && moved.length === 0; i++) await sleep(50);
+  check("cut_over_the_image", moved.length > 0);
+  await again();
+  const now = opfsFiles().get(die);
+  check("the_new_is_whole", now?.length === old.length && sha(now) !== sha(old), now?.length);
+  same("kept_once", images(one), image);
+  same("starts_after_the_second_cut", await refusal(one, oneSnap), "");
+  same("exports", await exported(one, oneSnap), sha(old));
+}
+finish({ case: which, checks, wrong, ok: Object.values(checks).every(Boolean) }, core);

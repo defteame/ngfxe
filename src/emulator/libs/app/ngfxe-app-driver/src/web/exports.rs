@@ -179,6 +179,7 @@ pub fn start(port: JsValue) -> Result<CoreHandle, JsValue> {
         trace_ports: false,
         keep_live: false,
         phone: None,
+        from_image: None,
         opening: None,
         pending: Vec::new(),
         owned: None,

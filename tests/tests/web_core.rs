@@ -20,6 +20,7 @@ use ngfxe_testkit::scratch::TempDir;
 use ngfxe_testkit::trial::say;
 use ngfxe_tests::held;
 use ngfxe_tests::library;
+use ngfxe_tests::premade;
 use ngfxe_tests::skip::skip;
 use ngfxe_tests::web::chrome_or_skip;
 use ngfxe_tests::web::dist_or_skip;
@@ -1665,6 +1666,69 @@ fn a_replace_cut_after_emptying_is_finished_at_the_next_start() {
         "never_below_zero",
     ] {
         assert_eq!(r["checks"][check], true, "{test}: {check}: {r}");
+    }
+}
+
+/// A flash image updated or deleted under phones whose snapshots were taken on it (`opfs-update.ts`, over the browser's
+/// storage as `opfs.ts` keeps it): a snapshot of a phone's first session, which leaves no copy of the image, starts and
+/// exports after, though it was never opened before (`whole`). A storage that is full replaces nothing, keeps no copy
+/// and says what to do (`full`); a page gone between the two leaves an image whole and the snapshots starting (`cut`).
+#[test]
+#[ignore = "gate: the web build (cargo xtask validate --tier default)"]
+fn a_snapshot_outlives_the_flash_image_it_was_taken_on() {
+    let test = "web_core::a_snapshot_outlives_the_flash_image_it_was_taken_on";
+    let Some(dist) = dist_or_skip(test, &["app/index.html", "ngfxe_web_core_bg.wasm"], "web build") else {
+        return;
+    };
+    let Some(node) = node_or_skip(test) else { return };
+    let scratch = TempDir::new("web-update").expect("a scratch directory");
+    let registry = |name: &str, n: u8| {
+        let dir = scratch.path().join(name);
+        let release = premade::PublishedAs {
+            firmware: "04.08",
+            ..premade::PublishedAs::default()
+        };
+        let id = premade::publish_as(&dir, "zz-update", &release, &premade::running_die(n));
+        (format!("{}/images/", premade::serve(None, &dir)), id)
+    };
+    let (first, second) = (registry("first", 1), registry("second", 2));
+    // one process a case, all at once
+    let cases = ["whole", "full", "cut"];
+    let results: Vec<(&str, String)> = std::thread::scope(|s| {
+        let runs: Vec<_> = cases
+            .iter()
+            .map(|&case| {
+                let mut run = Command::new(&node);
+                run.arg(repo_root().join("src/emulator/libs/app/ngfxe-core/test/opfs-update.ts"))
+                    .arg("--wasm")
+                    .arg(&dist)
+                    .args(["--first", &first.0, "--old", &first.1])
+                    .args(["--second", &second.0, "--new", &second.1])
+                    .args(["--case", case]);
+                (case, s.spawn(move || run.output().expect("node runs")))
+            })
+            .collect();
+        runs.into_iter()
+            .map(|(case, run)| {
+                let out = run.join().expect("the run ended");
+                let text = String::from_utf8_lossy(&out.stdout).into_owned();
+                let line = text.lines().rev().find(|l| l.starts_with('{')).unwrap_or_else(|| {
+                    panic!(
+                        "{test} ({case}): no answer from opfs-update.ts: {text} {}",
+                        String::from_utf8_lossy(&out.stderr)
+                    )
+                });
+                (case, line.to_owned())
+            })
+            .collect()
+    });
+    // every case said before one is judged
+    for (_, line) in &results {
+        say(&format!("{test}: {line}"));
+    }
+    for (case, line) in results {
+        let v: serde_json::Value = serde_json::from_str(&line).unwrap_or_else(|e| panic!("{test}: {e}: {line}"));
+        assert_eq!(v["ok"], true, "{test} ({case}): {v}");
     }
 }
 

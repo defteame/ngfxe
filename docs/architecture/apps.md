@@ -152,6 +152,15 @@ start die a snapshot it keeps was taken on, by the hashes alone (`ngfxe_app_shel
 restores only onto that die, and the folder holds at most one such copy per die, which goes at the first start after
 its last snapshot is deleted.
 
+A phone's first session starts from the library's flash image itself and copies nothing, so a snapshot taken in it needs
+that image. Before another image takes its place (an update, a build, a file taken in) or it is deleted, both apps keep
+it, packed, in `replays/images/<die's hash>.nor.gz` with the media beside it, in the folder of each phone whose
+snapshots name it and hold no copy of it, and of a phone running from it then (`ngfxe_app_shell::startdie`). Where a
+copy can't be written, the image stays and the app says why. If the change fails after that and the old image is whole,
+the copies go again. A kept image counts with the phone in *Storage…*, goes with the phone's duplicate and its zip, and
+is removed with the last snapshot that names it. A start looks for a snapshot's die among the replays, then the kept
+images, then the library. A snapshot whose image is nowhere is refused before anything of the phone is written.
+
 ### The web app
 
 `src/emulator/apps/ngfxe-app-ui` is [React](https://react.dev) and strict TypeScript, built with

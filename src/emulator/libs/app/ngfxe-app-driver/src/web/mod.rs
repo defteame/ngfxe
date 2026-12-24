@@ -134,6 +134,8 @@ pub struct Core {
     /// (`keep_live_inputs`: a log-taking tool's test entry, the live trial's), never an app's.
     keep_live: bool,
     phone: Option<Phone<WsEndpoint>>,
+    /// Where the running phone's session opened from a flash image of the library itself (`library::FromImage`).
+    from_image: Option<library::FromImage>,
     /// A phone is being opened: its commands wait, and its face is this.
     opening: Option<Face>,
     pending: Vec<PhoneCmd>,

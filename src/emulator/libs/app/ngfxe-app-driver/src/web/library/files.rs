@@ -11,6 +11,7 @@ use ngfxe_app_proto::protocol::{Event, ImportReport, LeftOut};
 use wasm_bindgen::JsValue;
 
 use super::config::save_recent;
+use super::kept_images;
 use super::power::snapshot_start;
 use super::scan::{refresh, row};
 use super::{
@@ -55,7 +56,7 @@ pub(super) async fn import(w: &Shared, paths: &[String], files: &[JsValue]) {
     let mut left = Vec::new();
     // the models ngfxe runs, read once for all the files judged
     let models = intake::Models::read();
-    let judged = Box::pin(take_dies(&models, &store, &places, files, paths, &mut left)).await;
+    let judged = Box::pin(take_dies(w, (&models, &store), &places, files, paths, &mut left)).await;
     dies += judged.taken.len();
     let mut phones_new = std::collections::BTreeSet::new();
     let mut phones_refused = std::collections::BTreeSet::new();
@@ -104,7 +105,7 @@ pub(super) async fn import(w: &Shared, paths: &[String], files: &[JsValue]) {
                 let name = layout::name_of(&p).to_owned();
                 let free = layout::free_name(&name, |n| taken.iter().any(|t| t == n));
                 let dst = format!("{IMAGES}/{free}");
-                match Box::pin(take_image(&models, &store, file, &shown, &dst, &here)).await {
+                match Box::pin(take_image(w, (&models, &store), file, &shown, &dst, &here)).await {
                     Ok(Took::New(sha256)) => {
                         kept_as.push((i, free.clone()));
                         here.push((free.clone(), sha256));
@@ -232,11 +233,12 @@ enum Took {
 
 /// An image taken into storage at `dst` once judged (`ngfxe_app_shell::intake`): read whole (one larger than any image
 /// is judged by size alone, never read), judged, and written whole or not at all, unless one of `here` (the images
-/// kept, by name, with their SHA-256) has the same bytes; else the file (`shown`) left out, with the reason. `models`:
-/// the models ngfxe runs.
+/// kept, by name, with their SHA-256) has the same bytes; else the file (`shown`) left out, with the reason. A die
+/// there already is kept first for the phones whose snapshots need it ([`kept_images`]); where it can't be, it stays.
+/// `models`: the models ngfxe runs.
 async fn take_image(
-    models: &intake::Models,
-    store: &Store,
+    w: &Shared,
+    (models, store): (&intake::Models, &Store),
     file: &JsValue,
     shown: &str,
     dst: &str,
@@ -250,7 +252,14 @@ async fn take_image(
     if let Some((name, _)) = here.iter().find(|(_, sha256)| *sha256 == img.sha256) {
         return Ok(Took::Here(name.clone()));
     }
-    store.write(dst, &bytes).await.map_err(|e| LeftOut::new(shown, e))?;
+    let refused = |e: String| LeftOut::new(shown, e);
+    let kept = Box::pin(kept_images::keep(w, store, dst, Some(&bytes)))
+        .await
+        .map_err(refused)?;
+    let written = store.write(dst, &bytes).await;
+    Box::pin(kept_images::changed(w, store, dst, kept, written))
+        .await
+        .map_err(refused)?;
     Ok(Took::New(img.sha256))
 }
 
@@ -266,8 +275,8 @@ struct Dies {
 /// Judges and takes the dies among an import's `places` (a die cache's `final.nor`s) first ([`take_image`]): each a
 /// phone ngfxe runs takes written whole, each other left out (`left`), named by its path in what was picked or dropped.
 async fn take_dies(
-    models: &intake::Models,
-    store: &Store,
+    w: &Shared,
+    (models, store): (&intake::Models, &Store),
     places: &[Place],
     files: &[JsValue],
     paths: &[String],
@@ -283,7 +292,7 @@ async fn take_dies(
             continue;
         }
         let shown = layout::clean(given).unwrap_or_else(|| given.clone());
-        match Box::pin(take_image(models, store, file, &shown, p, &[])).await {
+        match Box::pin(take_image(w, (models, store), file, &shown, p, &[])).await {
             Ok(_) => d.taken.push(i),
             Err(line) => {
                 left.push(line);
@@ -386,7 +395,7 @@ pub(super) async fn remove(w: &Shared, key: &str) {
     } else if key.starts_with(IMAGES) {
         // a flash image file the person imported: a storage refusal is reported (the desktop's words), and the library
         // lists what stays
-        if let Err(e) = store.remove(key).await {
+        if let Err(e) = let_go(w, &store, key, key).await {
             notice(w, Notice::not_deleted(NotDeleted::Image(e)));
         } else {
             w.borrow_mut().images.remove(key);
@@ -406,12 +415,23 @@ pub(super) async fn remove(w: &Shared, key: &str) {
         // a die cache's die (a flash image deleted, a download removed): its revision's folder, with its stamp and
         // origin; a storage refusal is reported
         let dir = layout::parent_of(key).to_owned();
-        match store.remove(&dir).await {
+        match let_go(w, &store, key, &dir).await {
             Ok(()) => w.borrow_mut().images.retain(|p, _| !p.starts_with(&dir)),
             Err(e) => notice(w, Notice::not_deleted(NotDeleted::Image(e))),
         }
     }
     refresh(w).await;
+}
+
+/// The flash image `image` deleted with `path`, the file or the folder that goes, once it is kept for the phones whose
+/// snapshots need it ([`kept_images`]).
+///
+/// # Errors
+/// Why it stays: it could not be kept, or the storage's words.
+async fn let_go(w: &Shared, store: &Store, image: &str, path: &str) -> Result<(), String> {
+    let kept = Box::pin(kept_images::keep(w, store, image, None)).await?;
+    let removed = store.remove(path).await;
+    Box::pin(kept_images::changed(w, store, image, kept, removed)).await
 }
 
 /// `reset` of a phone: its kept state goes ([`forget_state`]), or why it stays is said; then the library listed again.
@@ -602,6 +622,32 @@ fn unanswered(stage: &str) -> String {
     format!("Export: {}: nothing exported", not_answered(stage))
 }
 
+/// The flash image the snapshots of the phone in `dir` were taken on, where only the library has it, for its zip
+/// ([`kept_images::for_export`]); `key`: the phone's row, empty for the one that runs.
+///
+/// # Errors
+/// Why nothing is exported.
+async fn image_of_the_history(
+    w: &Shared,
+    store: &Store,
+    dir: &PhoneDir,
+    key: &str,
+) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let key = if key.is_empty() {
+        phone_key(dir.slug())
+    } else {
+        key.to_owned()
+    };
+    let Some((img, _)) = row(w, store, &key).await else {
+        return Ok(Vec::new());
+    };
+    let image = img.path.display().to_string();
+    match within(STAGE_MS, Box::pin(kept_images::for_export(store, dir, &image))).await {
+        Some(r) => r.map_err(|e| format!("Export: {e}: nothing exported")),
+        None => Err(unanswered("reading the phone's flash image")),
+    }
+}
+
 /// *Export phone instance*: a row's phone folder (an empty key: the running phone's) as a zip download, its kept state
 /// written first. The zip holds the folder's state as last committed (its die read between two agreeing reads of its
 /// journal, with the journal's newest record laid over it, [`Kept`]; never the journal itself), so never a mix of two
@@ -709,6 +755,17 @@ pub(super) async fn export(w: &Shared, key: &str, history: bool) {
     } else {
         Vec::new()
     };
+    // the history's snapshots go with the flash image they were taken on, where only the library has it
+    let mut first = first;
+    if history {
+        match Box::pin(image_of_the_history(w, &store, &dir, key)).await {
+            Ok(more) => first.extend(more),
+            Err(e) => {
+                failed(w, e);
+                return;
+            }
+        }
+    }
     // those the folder has no file of yet
     let mut files = files;
     for (rel, _) in with {

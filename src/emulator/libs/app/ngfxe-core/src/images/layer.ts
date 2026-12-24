@@ -705,8 +705,9 @@ class Images {
     const report = await this.import(paths, files);
     const now = await this.local(img);
     if (now.kind !== "here") {
-      const left = report.left_out.map((l) => `${l.name}: ${l.why}`);
-      throw new Error(`${key}: storage did not keep the checked flash image (${left.join("; ")})`);
+      // in the core's words: the image there stays where a phone needs it and there is no room for a copy
+      const why = report.left_out.map((l) => l.why).join("; ");
+      throw new Error(why === "" ? `${key}: storage did not keep the checked flash image` : why);
     }
     for (const p of parts) {
       await store.remove(p);

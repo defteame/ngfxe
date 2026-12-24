@@ -168,6 +168,13 @@ pub(super) async fn held_now(dir: &PhoneDir) -> bool {
     })
 }
 
+/// Whether another context of this browser holds the phone of `dir` now, asked once; `false` where the engine cannot
+/// say.
+pub(super) async fn elsewhere(w: &Shared, dir: &PhoneDir) -> bool {
+    let ours = w.borrow().owned.as_ref().is_some_and(|o| o.name == dir.lock());
+    !ours && held_now(dir).await
+}
+
 /// One request for `name`, if it is free: `Some` when granted (a steal shows in `stolen()`), `None` when another
 /// context holds it.
 async fn try_once(

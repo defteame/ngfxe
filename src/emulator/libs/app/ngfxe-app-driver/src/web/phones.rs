@@ -381,6 +381,7 @@ pub(super) async fn remove_snapshot(w: &Shared, key: &str, file: &str) {
     if let Err(e) = store.remove(file).await {
         notice(w, Notice::error(format!("The snapshot was not deleted: {e}")));
     }
+    library::sweep_after(w, &store, &dir).await;
     Box::pin(snapshots(w, &cards::phone_key(dir.slug()))).await;
     Box::pin(refresh(w)).await;
 }
