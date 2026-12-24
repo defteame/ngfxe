@@ -6,7 +6,7 @@
 // machine's end once the second worker runs, `undefined` before, and where there can be none (no shared memory, a
 // computer with few processor cores). The phone does the same with it or without.
 
-import { canShare } from "./maker.ts";
+import { canShare, useMaker } from "./maker.ts";
 
 /** The processor cores a computer must have for it: the machine's, the second worker's, a maker's and the page's. */
 const CORES = 4;
@@ -265,12 +265,33 @@ export interface SecondGlue {
   second_serve: (far: FarEnd) => boolean;
 }
 
-/** Runs this worker as the second one over `glue`: it serves until its line ends, and answers no message meanwhile. */
-export function runSecondWorker(glue: SecondGlue): void {
+/** The shortest module there is. */
+const EMPTY_MODULE = [0x00, 0x61, 0x73, 0x6d, 1, 0, 0, 0];
+
+/** Has this worker's blocks made on a maker of its own (./maker.ts), which runs once this is done: a worker that serves
+ *  can start none, and reads what its maker says in the ring alone. Without one it makes its blocks itself. */
+export function ownMaker(spawn: () => Worker): Promise<void> {
+  return new Promise((done) => {
+    try {
+      const w = spawn();
+      w.addEventListener("message", () => done(), { once: true });
+      w.addEventListener("error", () => done(), { once: true });
+      // answered as soon as it runs, by a message, for it has no ring yet
+      w.postMessage({ warm: 0, bytes: Uint8Array.from(EMPTY_MODULE) });
+      useMaker([w], { ringOnly: true });
+    } catch {
+      done();
+    }
+  });
+}
+
+/** Runs this worker as the second one over `glue`, its maker started by `maker`: it serves until its line ends, and
+ *  answers no message meanwhile. */
+export function runSecondWorker(glue: SecondGlue, maker: () => Worker): void {
   self.onmessage = async (ev: MessageEvent<SharedArrayBuffer>) => {
     const h = new Int32Array(ev.data, 0, WORDS);
     try {
-      await glue.default();
+      await Promise.all([glue.default(), ownMaker(maker)]);
       Atomics.store(h, READY, 1);
       const far = new FarEnd(ev.data);
       while (glue.second_serve(far));

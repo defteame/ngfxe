@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { FarEnd, NearEnd, secondCore } from "../src/second.ts";
+import { ringWriter } from "../src/maker-ring.ts";
+import type { XlatMaker } from "../src/maker.ts";
+import { FarEnd, NearEnd, ownMaker, secondCore } from "../src/second.ts";
 
 /** `x`, which is there. */
 function must<T>(x: T | null | undefined): T {
@@ -63,6 +65,51 @@ describe("the second worker", () => {
     expect(secondCore(scope(8, false).spawn)).toBeNull();
     expect(secondCore(scope(3).spawn)).toBeNull();
     expect(secondCore(scope(4).spawn)).not.toBeNull();
+  });
+});
+
+describe("its own maker", () => {
+  /** A maker's worker that keeps what it is sent; `say` is its message. */
+  class Maker extends EventTarget {
+    sent: { ring?: SharedArrayBuffer; ringOnly?: boolean; warm?: number }[] = [];
+    postMessage(m: object): void {
+      this.sent.push(m);
+    }
+  }
+
+  it("is waited for until it runs, and tells of a warm module in the ring", async () => {
+    scope(8);
+    const w = new Maker();
+    let runs = false;
+    const started = ownMaker(() => w as unknown as Worker).then(() => (runs = true));
+    await Promise.resolve();
+    expect(runs).toBe(false);
+    // asked before it has the ring, so its answer is a message
+    expect(w.sent.map((m) => (m.ring ? "ring" : "warm"))).toEqual(["warm", "ring"]);
+    expect(must(w.sent[1]).ringOnly).toBe(true);
+    w.dispatchEvent(new Event("message"));
+    await started;
+
+    const hook = (globalThis as unknown as { ngfxeXlatMaker: XlatMaker }).ngfxeXlatMaker;
+    const [a, b] = [hook.open(1), hook.open(2)];
+    expect(hook.warm(7, new Uint8Array(8), a)).toBe(true);
+    expect(hook.post(9, new Uint8Array(8), b)).toBe(true);
+    const [warm, made] = w.sent.slice(2) as [{ warm: number }, { id: number }];
+    const write = ringWriter(must(must(w.sent[1]).ring));
+    expect(hook.warmed(a)).toBeUndefined();
+    write(made.id, Uint8Array.of(1, 2));
+    write(warm.warm, new Uint8Array(0));
+    // no module comes with it: the worker compiles the bytes it kept
+    expect(hook.warmed(b)).toBeUndefined();
+    expect(hook.warmed(a)).toEqual([7, null]);
+    expect(hook.take(b)).toEqual([9, Uint8Array.of(1, 2)]);
+  });
+
+  it("is done without where it cannot start", async () => {
+    scope(8);
+    await ownMaker(() => {
+      throw new Error("no worker here");
+    });
   });
 });
 

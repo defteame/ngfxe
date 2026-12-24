@@ -1179,7 +1179,7 @@ allow = [
   # tables, their machine and factory modules' workers, each naming its module's file
   { path = "src/emulator/libs/app/ngfxe-core/src/families.ts", hits = 16, until = "the web modules named by data, not by family" },
   { path = "src/emulator/libs/app/ngfxe-core/src/worker-tiku.ts", hits = 3, until = "the web modules named by data, not by family" },
-  { path = "src/emulator/libs/app/ngfxe-core/src/worker-second-tiku.ts", hits = 1, until = "the web modules named by data, not by family" },
+  { path = "src/emulator/libs/app/ngfxe-core/src/worker-second-tiku.ts", hits = 2, until = "the web modules named by data, not by family" },
   { path = "src/emulator/libs/app/ngfxe-core/src/worker-maker-tiku.ts", hits = 1, until = "the web modules named by data, not by family" },
   { path = "src/emulator/libs/app/ngfxe-core/src/factory/worker-tiku.ts", hits = 1, until = "the web modules named by data, not by family" },
   { path = "src/emulator/libs/app/ngfxe-core/src/worker-wd2.ts", hits = 2, until = "the web modules named by data, not by family" },

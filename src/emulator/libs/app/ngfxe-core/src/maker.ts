@@ -28,6 +28,10 @@
 //   null where the maker could not, or stopped) or `undefined`. Warmed modules come back as messages, taken between
 //   slices, and wait on nothing: until one is placed its blocks run as before.
 //
+// A worker that serves without a turn of its event loop (./second.ts) gets no message: with `ringOnly` a maker tells it
+// through the ring that a module is warm too, and `warmed` gives null for it. The worker then compiles the bytes itself,
+// which the engine finds compiled, for the maker keeps its last modules.
+//
 // Without the hook (a scope with no `Worker`, the page's `?xlatmaker=off`) the core's worker makes its blocks itself.
 // A maker that fails answers every making it held as lost, and the core makes those again elsewhere or itself. When an
 // answer arrives never changes the machine's state: a block runs only where it is exactly the interpreter's run. On a
@@ -96,6 +100,8 @@ export interface MakerSwitches {
   rounds?: boolean;
   warmAhead?: number;
   ring?: boolean;
+  /** Warm modules are told through the ring as well (module head). */
+  ringOnly?: boolean;
 }
 
 /** Whether this scope may share memory with its workers: cross-origin isolated, where `SharedArrayBuffer` is. */
@@ -165,7 +171,7 @@ export function useMaker(workers: Worker[], switches: MakerSwitches = {}): XlatM
     let read: Maker["read"] = null;
     if (shared) {
       const ring = ringBuffer(RING_BYTES);
-      worker.postMessage({ ring });
+      worker.postMessage({ ring, ringOnly: switches.ringOnly === true });
       read = ringReader(ring);
     }
     return { worker, busyMs: 0, held: new Set<number>(), warming: new Set<number>(), read, alive: true };
@@ -226,6 +232,10 @@ export function useMaker(workers: Worker[], switches: MakerSwitches = {}): XlatM
       // the rings first, as they come: an answer for another channel waits for its own take
       for (const m of makers) {
         for (let r = m.read?.(); r; r = m.read?.()) {
+          if (m.warming.delete(r[0])) {
+            deliverWarm(r[0], null);
+            continue;
+          }
           m.held.delete(r[0]);
           const k = makings.get(r[0]);
           if (!k) continue;
@@ -253,6 +263,14 @@ export function useMaker(workers: Worker[], switches: MakerSwitches = {}): XlatM
       return true;
     },
     warmed(channel) {
+      if (switches.ringOnly) {
+        for (const m of makers) {
+          for (let r = m.read?.(); r; r = m.read?.()) {
+            if (m.warming.delete(r[0])) deliverWarm(r[0], null);
+            else if (m.held.delete(r[0])) deliver(r[0], r[1], true);
+          }
+        }
+      }
       for (const [c, q] of warmedOf) {
         if (channel !== undefined && c !== channel) continue;
         const w = q.shift();

@@ -10,7 +10,8 @@
 //
 // It also warms the modules the core's worker would compile (`{ warm, bytes }`, ./maker-warm.ts): each one compiled
 // here and its functions called once, the compiled module sent back (`{ warmed, module }`, null where it could not), so
-// the engine compiles them on this thread rather than on the phone's. Warming uses nothing of the LLE module's own: it
+// the engine compiles them on this thread rather than on the phone's. For a worker that reads no messages (`ringOnly`)
+// an empty answer in the ring says so and the module is kept a while, for the engine to find it by its bytes. Warming uses nothing of the LLE module's own: it
 // does not wait for the module to load, and a maker whose module failed to load still warms.
 
 import { ringWriter } from "./maker-ring.ts";
@@ -20,6 +21,8 @@ interface Job {
   id: number;
   job: Uint8Array;
   ring?: SharedArrayBuffer;
+  /** With `ring`: the worker reads no messages, so a warm module is told there too. */
+  ringOnly?: boolean;
   /** A module to warm, by the hook's number for it, with its bytes. */
   warm?: number;
   bytes?: Uint8Array<ArrayBuffer>;
@@ -29,6 +32,9 @@ interface Scope {
   onmessage: ((ev: MessageEvent<Job>) => void) | null;
   postMessage(message: unknown, transfer?: Transferable[]): void;
 }
+
+/** The modules kept for the engine to find (`ringOnly`). */
+const KEPT = 64;
 
 /** A module that makes the translator's blocks: the LLE module's glue, or a family's machine module's. */
 export interface MakerGlue {
@@ -43,6 +49,8 @@ export async function runMakerWorker(glue: MakerGlue): Promise<void> {
   let ready = false;
   let dead = false;
   let write: ((id: number, out: Uint8Array) => boolean) | null = null;
+  let ringOnly = false;
+  const kept: (WebAssembly.Module | null)[] = [];
   let busyMs = 0;
   let made = 0;
   let told = 0;
@@ -75,12 +83,19 @@ export async function runMakerWorker(glue: MakerGlue): Promise<void> {
     const t0 = performance.now();
     const module = warmModule(bytes);
     busyMs += performance.now() - t0;
+    if (ringOnly && write?.(n, new Uint8Array(0))) {
+      kept.push(module);
+      if (kept.length > KEPT) kept.shift();
+      return;
+    }
     scope.postMessage({ warmed: n, module });
   }
 
   scope.onmessage = (ev) => {
-    if (ev.data.ring) write = ringWriter(ev.data.ring);
-    else if (typeof ev.data.warm === "number" && ev.data.bytes) warm(ev.data.warm, ev.data.bytes);
+    if (ev.data.ring) {
+      write = ringWriter(ev.data.ring);
+      ringOnly = ev.data.ringOnly === true;
+    } else if (typeof ev.data.warm === "number" && ev.data.bytes) warm(ev.data.warm, ev.data.bytes);
     else if (ready) make(ev.data);
     else early.push(ev.data);
   };
