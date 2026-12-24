@@ -285,7 +285,11 @@ fn one(build: &str, verified: bool, c: &mut Checks) -> Result<(), Failed> {
     let got = r.first(at, |o| o.mic && o.output == Output::Ear).map(|g| g.0);
     at_default(c, build, verified, "the call at the default", got, Some(call))?;
     let opened = got.map_or(call.code, |g| g.code);
-    let quieter = if r.has("voldown") { "voldown" } else { "left" };
+    // the side key, else the Navi key's left, else (the 1100) its scroll key's down
+    let quieter = ["voldown", "left", "down"]
+        .into_iter()
+        .find(|k| r.has(k))
+        .ok_or_else(|| fail("the keypad has no key for a quieter call"))?;
     let at = r.now();
     r.key(quieter)?;
     // the 2300's volume bar stays 2 s, and the Navi key's press while it shows only closes it
