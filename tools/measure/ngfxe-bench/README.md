@@ -75,6 +75,9 @@ node js/paced.mjs --dist DIR --die DIR --scenes days/6220.json --family upp --tr
 node js/day.mjs --day days/6220.json --trace desktop.json --trace chrome.json
 ```
 
+`paced.mjs --sessions 2` runs the day twice in one browser, the second time in a new phone after the page was loaded
+again: a first visit and a next one, which starts with the profile the first left.
+
 [`js/day.mjs`](js/day.mjs) reads both by the driver's own timeline: each scene's mean speed, its slowest guest second,
 the share of slow ones, the pacer's resets, the sound's breaks and the machine's share of the time. A figure counts
 only if the run's screens are the day's.

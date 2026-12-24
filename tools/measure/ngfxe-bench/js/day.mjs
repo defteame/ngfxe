@@ -5,8 +5,9 @@
 //   node day.mjs --day FILE.json --trace FILE.json [--trace FILE.json ...] [--out FILE.json]
 //
 // A trace is `scene_speed --paced --day FILE --trace FILE`'s, or `paced.mjs --scenes FILE --trace --out FILE`'s (the
-// day its only scene). The timeline has a row for each tenth of a second of wall time with the guest's time at its end;
-// between two rows the guest's time is taken as even. For each scene and trace:
+// day its only scene; with `--sessions` a day a session, each its own table). The timeline has a row for each tenth of
+// a second of wall time with the guest's time at its end; between two rows the guest's time is taken as even. For each
+// scene and trace:
 //
 // - `mean`: the scene's guest time over the wall time it took. 1 is real time; the pacer lets a run catch up after a
 //   stall, so a scene can be a little over it.
@@ -107,19 +108,24 @@ const day = JSON.parse(await readFile(dayFile, "utf8"));
 const results = [];
 for (const file of traces) {
   const v = JSON.parse(await readFile(file, "utf8"));
-  const trace = Array.isArray(v) ? v[0].trace : v;
-  const scenes = day.scenes.map((s) => judge(s, trace));
-  results.push({ trace: file, scenes });
-  console.log(`${day.phone}, ${file}`);
-  console.log("scene                mean   worst  slow  resets  breaks        silent  run");
-  for (const s of scenes) {
-    console.log(
-      s.error !== undefined
-        ? `${s.name.padEnd(20)} ${s.error}`
-        : `${s.name.padEnd(20)} ${s.mean.toFixed(3)}  ${s.worst.toFixed(3)}  ${(100 * s.slow).toFixed(0).padStart(3)}%  ` +
-            `${String(s.resets).padStart(6)}  ${`${s.breaks} (${s.breaks_ms.toFixed(0)} ms)`.padEnd(12)}  ` +
-            `${String(s.silent).padStart(6)}  ${s.run.toFixed(0).padStart(3)}%`,
-    );
+  // `paced.mjs --sessions`'s file holds a day a session
+  const days = Array.isArray(v) ? v.filter((r, i) => i === 0 || r.session !== undefined) : [{ trace: v }];
+  for (const { trace, session, error } of days) {
+    const named = session === undefined ? file : `${file}, session ${session}`;
+    if (trace === undefined) throw new Error(`${named}: no trace (${error ?? "run without --trace"})`);
+    const scenes = day.scenes.map((s) => judge(s, trace));
+    results.push({ trace: file, ...(session === undefined ? {} : { session }), scenes });
+    console.log(`${day.phone}, ${named}`);
+    console.log("scene                mean   worst  slow  resets  breaks        silent  run");
+    for (const s of scenes) {
+      console.log(
+        s.error !== undefined
+          ? `${s.name.padEnd(20)} ${s.error}`
+          : `${s.name.padEnd(20)} ${s.mean.toFixed(3)}  ${s.worst.toFixed(3)}  ${(100 * s.slow).toFixed(0).padStart(3)}%  ` +
+              `${String(s.resets).padStart(6)}  ${`${s.breaks} (${s.breaks_ms.toFixed(0)} ms)`.padEnd(12)}  ` +
+              `${String(s.silent).padStart(6)}  ${s.run.toFixed(0).padStart(3)}%`,
+      );
+    }
   }
 }
 if (out) await writeFile(out, `${JSON.stringify(results, null, 1)}\n`);

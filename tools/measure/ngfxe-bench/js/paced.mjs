@@ -7,7 +7,7 @@
 //
 //   node paced.mjs --dist DIR --die DIR --scenes FILE.json [--out FILE.json] [--queue MS] [--query K=V] [--family NAME]
 //                  [--frame-limit] [--profile DIR [--profile-scene NAME,...]] [--card FILE] [--shots DIR]
-//                  [--fake-camera] [--trace] [--speed-on NAME]... [--speed-off NAME]...
+//                  [--fake-camera] [--trace] [--speed-on NAME]... [--speed-off NAME]... [--sessions N]
 //
 // The build in DIR is served on a free loopback port with its own headers (`_headers`: cross-origin isolated), and the
 // app opened with the early models offered and LLE mode (`?flag.models.early=on&dsp=lle`). The die's folder (a die
@@ -61,6 +61,10 @@
 // `--speed-on NAME` and `--speed-off NAME` turn a speed switch of the node on or off for the run, by the node's name
 // (the 6230's `ngfxe-node-tiku/src/levers.rs`), as `scene_speed` takes them; each result names them.
 //
+// `--sessions N` runs the file's scenes N times in one browser, each time after a stop and a reload of the page and in a
+// new phone made of the same image: the first with nothing kept of the firmware's code, the next with what the browser
+// kept from those before (the profile of the DSPs' translators), as a next visit begins. Each result has its `session`.
+//
 // `--chrome-arg ARG` starts Chrome with one more argument: `--disable-direct-composition` where the computer's screen is
 // off (headless Chrome else draws ten frames a second there). Each result has the page's drawing rate (`draws`, frames a
 // second): on Home before the phone starts, and after the last scene with the phone running. No scene is measured while
@@ -74,10 +78,12 @@ import { siteHeaders } from "../../../browser/site-headers.mjs";
 import {
   click,
   clickSettled,
+  forgetPhone,
   makePhone,
   phoneMenu,
   powerOn,
   state,
+  stop,
 } from "../../../../src/emulator/apps/ngfxe-app-ui/test/drive.mjs";
 import { png, strip } from "./cells.mjs";
 
@@ -91,7 +97,7 @@ const MIN_HOLD_MS = 60;
 const USAGE =
   "usage: node paced.mjs --dist DIR --die DIR --scenes FILE.json [--out FILE.json] [--queue MS] [--query K=V] " +
   "[--family NAME] [--frame-limit] [--profile DIR [--profile-scene NAME,...]] [--card FILE] [--shots DIR] " +
-  "[--fake-camera] [--trace] [--speed-on NAME]... [--speed-off NAME]... [--chrome-arg ARG]...";
+  "[--fake-camera] [--trace] [--speed-on NAME]... [--speed-off NAME]... [--sessions N] [--chrome-arg ARG]...";
 const args = process.argv.slice(2);
 const opt = (name) => {
   const i = args.indexOf(name);
@@ -118,7 +124,8 @@ const chromeArgs = args.flatMap((a, i) => (a === "--chrome-arg" ? [args[i + 1]] 
 const speed = args.flatMap((a, i) =>
   a === "--speed-on" || a === "--speed-off" ? [{ name: args[i + 1], on: a === "--speed-on" }] : [],
 );
-if (!dist || !die || !scenesFile) {
+const sessions = Number(opt("--sessions") ?? 1);
+if (!dist || !die || !scenesFile || !Number.isInteger(sessions) || sessions < 1) {
   console.error(USAGE);
   process.exit(2);
 }
@@ -334,6 +341,61 @@ const DRAWS = `new Promise((ok) => {
   requestAnimationFrame(frame);
 })`;
 
+/** The app opened, its phones and flash images listed. */
+async function openApp(p) {
+  await p.send("Page.navigate", { url: `${base}?flag.models.early=on&dsp=lle${query ? `&${query}` : ""}` });
+  await until(
+    async () => {
+      const s = await state(p);
+      return s && s.phase === "ready" && !s.model.scanning ? s : null;
+    },
+    120000,
+    "the app's Home",
+  );
+}
+
+/** A new phone made of `image`, `--card`'s card in it, and started. */
+async function startPhone(p, image) {
+  const phone = await makePhone(p, image);
+  if (card !== null) await cardIn(p, phone);
+  await powerOn(p, 1, phone.name);
+  return phone;
+}
+
+/** The memory card put in as a person does before starting the phone: its menu's *Memory card…*, *Card image…* with the
+ *  card's image. */
+async function cardIn(p, phone) {
+  await phoneMenu(p, phone.name, "Memory card", { done: `!!document.querySelector("[data-memory-card]") || null` });
+  const { root } = await p.send("DOM.getDocument", { depth: -1, pierce: true });
+  const { nodeId } = await p.send("DOM.querySelector", {
+    nodeId: root.nodeId,
+    selector: `input[aria-label="A card's image"]`,
+  });
+  if (!nodeId) throw new Error("no card image's file input in the Memory card dialog");
+  await p.send("DOM.setFileInputFiles", { nodeId, files: [resolve(card)] });
+  await until(
+    () =>
+      p.eval(
+        `(() => { const e = document.querySelector("[data-card-in]"); return e && e.dataset.cardIn !== "" ? e.textContent : null; })()`,
+      ),
+    120000,
+    "the card in the phone",
+  );
+  await click(p, "[role=dialog] button", "Close");
+  await until(() => p.eval(`!document.querySelector("[data-memory-card]") || null`), 10000, "the dialog closed");
+}
+
+/** The next session (`--sessions`): the phone stopped, which writes what is kept of it, the page loaded anew, and a new
+ *  phone of the same image started. */
+async function nextSession(p, key) {
+  await stop(p);
+  forgetPhone();
+  await openApp(p);
+  const image = (await state(p)).firmwareImages.find((i) => i.key === key && i.why === null);
+  if (!image) throw new Error(`no flash image ${key} after the page was loaded anew`);
+  return startPhone(p, image);
+}
+
 const results = [];
 const b = await launch({
   args: [
@@ -373,15 +435,7 @@ try {
       })()`,
     });
   }
-  await p.send("Page.navigate", { url: `${base}?flag.models.early=on&dsp=lle${query ? `&${query}` : ""}` });
-  await until(
-    async () => {
-      const s = await state(p);
-      return s && s.phase === "ready" && !s.model.scanning ? s : null;
-    },
-    120000,
-    "the app's Home",
-  );
+  await openApp(p);
   // the die's folder as a person picks it (*Import folder*): a die cache's `final.nor` and the media beside it, taken
   // in by their places (a lone file is judged as a flash image, and a NAND or a card's file is none)
   if (!readdirSync(die, { recursive: true }).some((f) => basename(f) === "final.nor")) {
@@ -407,35 +461,18 @@ try {
     );
   });
   const image = listed.firmwareImages.find((i) => i.why === null && !before.includes(i.key));
-  const phone = await makePhone(p, image);
-  if (card !== null) {
-    // the memory card put in as a person does before starting the phone: its menu's *Memory card…*, *Card image…*
-    // with the card's image
-    await phoneMenu(p, phone.name, "Memory card", { done: `!!document.querySelector("[data-memory-card]") || null` });
-    const { root } = await p.send("DOM.getDocument", { depth: -1, pierce: true });
-    const { nodeId } = await p.send("DOM.querySelector", {
-      nodeId: root.nodeId,
-      selector: `input[aria-label="A card's image"]`,
-    });
-    if (!nodeId) throw new Error("no card image's file input in the Memory card dialog");
-    await p.send("DOM.setFileInputFiles", { nodeId, files: [resolve(card)] });
-    await until(
-      () =>
-        p.eval(
-          `(() => { const e = document.querySelector("[data-card-in]"); return e && e.dataset.cardIn !== "" ? e.textContent : null; })()`,
-        ),
-      120000,
-      "the card in the phone",
-    );
-    await click(p, "[role=dialog] button", "Close");
-    await until(() => p.eval(`!document.querySelector("[data-memory-card]") || null`), 10000, "the dialog closed");
-  }
   const draws = { home: await p.eval(DRAWS), end: null };
-  await powerOn(p, 1, phone.name);
+  const phone = await startPhone(p, image);
   console.log(`page      ${image.product}: ${image.key} imported, ${phone.name} running`);
-  for (const sc of scenes) {
-    const r = { name: sc.name };
+  let session = 1;
+  for (const [n, sc] of Array.from({ length: sessions }, (_, i) => scenes.map((sc) => [i + 1, sc])).flat()) {
+    const r = { name: sc.name, ...(sessions > 1 ? { session: n } : {}) };
     try {
+      if (n !== session) {
+        session = n;
+        const next = await nextSession(p, image.key);
+        console.log(`page      session ${n}: ${next.name} running`);
+      }
       // a scene with no held state runs from power-on (the file's first: the phone as started)
       const from = sc.snapshot ? sc.from : 0;
       if (sc.snapshot) {
