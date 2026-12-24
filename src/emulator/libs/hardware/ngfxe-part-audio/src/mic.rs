@@ -98,7 +98,8 @@ pub struct LivePush {
 }
 
 /// The sample time of machine tick `tick` at `machine_hz`.
-fn sample_time(tick: u64, machine_hz: u64) -> u64 {
+#[must_use]
+pub fn sample_time(tick: u64, machine_hz: u64) -> u64 {
     u64::try_from(u128::from(tick) * u128::from(MIC_RATE) / u128::from(machine_hz.max(1))).unwrap_or(u64::MAX)
 }
 
@@ -149,6 +150,11 @@ impl Mic {
     /// `out.len()` samples from sample `from` of a listening (the DSP's microphone port): the sound, looped if built
     /// in, else silence after its end.
     pub fn read(&self, from: u32, out: &mut [i16]) {
+        self.sound(from, out);
+        self.level.heard(out);
+    }
+
+    fn sound(&self, from: u32, out: &mut [i16]) {
         for (i, o) in out.iter_mut().enumerate() {
             let mut k = from as usize + i;
             if self.repeat != 0 {
@@ -156,7 +162,15 @@ impl Mic {
             }
             *o = self.pcm.get(k).copied().unwrap_or(0);
         }
-        self.level.heard(out);
+    }
+
+    /// What a listening will hear from sample `from` on, `n` samples of it, for a copy of the phone that runs ahead:
+    /// [`Mic::read`]'s sound, which the level meter does not count as heard. Empty where there is no sound.
+    #[must_use]
+    pub fn ahead(&self, from: u32, n: usize) -> Vec<i16> {
+        let mut out = alloc::vec![0; if self.pcm.is_empty() { 0 } else { n }];
+        self.sound(from, &mut out);
+        out
     }
 
     /// The loudest sample the phone read since the last call (0 to 32,768; 0 for silence or nothing read), then resets
@@ -212,6 +226,16 @@ impl Mic {
             let t = sample_time(now, l.machine_hz);
             (l.base + l.buf.len() as u64).saturating_sub(t)
         })
+    }
+
+    /// What a live microphone has queued from tick `now` on: the sample time of the first, and the samples. `None` when
+    /// not live. A copy of the phone that runs ahead hears the same by them, until the next push.
+    #[must_use]
+    pub fn live_queued(&self, now: u64) -> Option<(u64, Vec<i16>)> {
+        let l = self.live.as_ref()?;
+        let from = sample_time(now, l.machine_hz).max(l.base);
+        let at = usize::try_from(from - l.base).unwrap_or(usize::MAX).min(l.buf.len());
+        Some((from, l.buf.range(at..).copied().collect()))
     }
 
     /// Queues `samples` the host heard (at [`MIC_RATE`]) after what is queued at tick `now`: a dry queue starts
@@ -370,6 +394,14 @@ mod tests {
         let r = m.live_push(104, &[4, 5], 8).unwrap();
         assert_eq!((r.ahead_before, r.silence, r.ahead), (4, 0, 6));
         assert_eq!(m.live_ahead(104), 6);
+        let (from, queued) = m.live_queued(104).unwrap();
+        let mut heard = [0i16; 6];
+        m.read_heard(104, 0, &mut heard);
+        assert_eq!(
+            (from, &queued[..]),
+            (sample_time(104, HZ), &heard[..]),
+            "what it will hear"
+        );
         m.set_live(None);
         let mut out = [9i16; 2];
         m.read_heard(0, 1, &mut out);

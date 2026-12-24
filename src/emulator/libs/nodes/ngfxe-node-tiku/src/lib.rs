@@ -65,6 +65,7 @@ pub mod dsp_xlat;
 pub mod dsp_xlat;
 pub mod dsps_apart;
 pub mod dues;
+mod ears;
 pub mod fabric;
 mod fm;
 mod gain;

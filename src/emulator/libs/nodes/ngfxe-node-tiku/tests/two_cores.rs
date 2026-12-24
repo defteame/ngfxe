@@ -32,6 +32,7 @@ use ngfxe_node_tiku::map::ADSP_LO;
 use ngfxe_node_tiku::{
     ENTRY, NODE, NOR_SLOT, TIME_BASE, TikuBuilder, TikuNode, TikuOptions, TwoCoresStats, board_facts,
 };
+use ngfxe_pmic_uem::uemek::{CODEC_MIC, CODEC_REG};
 use ngfxe_products_tiku::products::rh12::RH12_0660;
 
 const TPS: u64 = TIME_BASE.master_hz() / TIME_BASE.step_hz();
@@ -55,6 +56,12 @@ const MFITXSR: u32 = 0x4488;
 /// The RAM the DSPs share, as a data word, and as a program byte.
 const SHARED: u32 = 0x20_0000;
 const SHARED_CODE: u32 = 0x40_0000;
+/// The codec interface's microphone word and its start, ports of the A-DSP's, and the acknowledge of its line.
+const UIFCTDB: u32 = 0x421B;
+const UIFCRCR: u32 = 0x421D;
+const CTSI_IIDR5: u32 = 0x4082;
+/// Where [`listener`] keeps the words it heard, as a data word.
+const HEARD: u32 = 0x3100;
 
 // an absolute data word, and a port, as operands
 const ABS23: u32 = 0x31;
@@ -99,6 +106,16 @@ fn port(p: &mut Vec<u8>, port: u32, v: u32) {
     ins(
         p,
         "11100110 MMMMMMMM KKKKKKKK",
+        &[(b'M', PORT16), (b'K', v)],
+        Some(port),
+    );
+}
+
+/// `MOV #v, port(#port)` with a 16-bit `v`.
+fn port16(p: &mut Vec<u8>, port: u32, v: u32) {
+    ins(
+        p,
+        "11111011 MMMMMMMM KKKKKKKK KKKKKKKK",
         &[(b'M', PORT16), (b'K', v)],
         Some(port),
     );
@@ -244,8 +261,39 @@ struct Work {
     sends: bool,
     /// The thread lent for the second node starts once this is up.
     core: Arc<(Mutex<bool>, Condvar)>,
+    /// What a phone that listens hears; the codec's line then unmasked for the A-DSP.
+    sound: Option<Vec<i16>>,
+    /// What the host does, by the step.
+    host: Vec<(u64, Say)>,
     /// The steps the ways are compared at.
     points: Vec<u64>,
+}
+
+/// What a host does between two steps.
+#[derive(Clone, Copy)]
+enum Say {
+    /// The phone listens to its microphone, or no more.
+    Listen(bool),
+    /// A live microphone allowed, or taken away.
+    Live(bool),
+    /// Its next samples, so many from this one on, each one more.
+    Push(i16, i16),
+}
+
+impl Say {
+    fn act(self, n: &mut TikuNode) {
+        match self {
+            Say::Listen(on) => {
+                let ek = n.fab_mut().d.uem.uemek_mut().expect("the 6230's power chip");
+                ek.reg[CODEC_REG] = if on { CODEC_MIC } else { 0 };
+            }
+            Say::Live(on) => assert!(n.set_mic_live(0, on)),
+            Say::Push(from, k) => {
+                let samples: Vec<i16> = (from..from + k).map(|s| s * 64).collect();
+                assert!(n.mic_push(0, &samples, 12));
+            }
+        }
+    }
 }
 
 impl Work {
@@ -257,8 +305,20 @@ impl Work {
             shared: Vec::new(),
             sends: false,
             core: Arc::new((Mutex::new(true), Condvar::new())),
+            sound: None,
+            host: Vec::new(),
             points: POINTS.to_vec(),
         }
+    }
+
+    /// Runs to step `until`, the host doing its part on the way.
+    fn run(&self, n: &mut TikuNode, until: u64, lines: &mut Vec<String>) {
+        let from = n.clock().steps;
+        for (at, say) in self.host.iter().filter(|(at, _)| (from..until).contains(at)) {
+            run(n, *at, lines);
+            say.act(n);
+        }
+        run(n, until, lines);
     }
 
     #[allow(clippy::disallowed_methods)] // the host's threads, a test's own here
@@ -317,6 +377,10 @@ impl Work {
             let half = f.d.ctsi.ctsi.dsp_half_mut().expect("the CTSI's DSP half");
             half.rtc |= RTC_TX;
             half.tdma.lines |= 1 << LINE_TX;
+        }
+        if let Some(sound) = &self.sound {
+            f.d.ctsi.part.adsp_mask[4] = !(1 << 5);
+            f.d.mic.load_looped(sound, 0);
         }
         n
     }
@@ -505,8 +569,8 @@ const POINTS: [u64; 4] = [2_001, 10_007, 10_008, 20_011];
 
 /// How the second node is driven: by turns and on a thread as built; set back at every place, at every third, at places
 /// two seeds choose; home again and again; hardly ahead at all, with its kept points close; home for a rest again and
-/// again, as on a full host; far ahead, with its kept points far apart; and
-/// at the far end of a line.
+/// again, as on a full host; far ahead, with its kept points far apart and the microphone's sound a few samples at a
+/// time; and at the far end of a line.
 const WAYS: [&[&str]; 14] = [
     &["turns"],
     &["stay"],
@@ -518,7 +582,7 @@ const WAYS: [&[&str]; 14] = [
     &["turns", "lead.1", "every.1"],
     &["turns", "rest.500"],
     &["stay", "rest.1777", "every.1000"],
-    &["stay", "lead.2000", "every.5000", "back.5"],
+    &["stay", "lead.2000", "every.5000", "back.5", "hear.4"],
     &["line", "stay"],
     &["line", "stay", "back.3", "every.1000"],
     &["line", "stay", "random.5", "home.401"],
@@ -526,11 +590,15 @@ const WAYS: [&[&str]; 14] = [
 
 /// `w` by turns on one node, against the A-DSP on a core of its own in every way: what each did.
 fn same(w: &Work) -> Vec<TwoCoresStats> {
+    same_in(w, &WAYS)
+}
+
+fn same_in(w: &Work, ways: &[&[&str]]) -> Vec<TwoCoresStats> {
     let mut one = w.build();
     let mut said = Vec::new();
     let want: Vec<_> = (w.points.iter())
         .map(|&p| {
-            run(&mut one, p, &mut said);
+            w.run(&mut one, p, &mut said);
             (said.len(), state(&mut one))
         })
         .collect();
@@ -547,7 +615,7 @@ fn same(w: &Work) -> Vec<TwoCoresStats> {
         assert!(two.set_speed(TWO_CORES, true));
         let mut says = Vec::new();
         for (&p, (lines, want)) in w.points.iter().zip(&want) {
-            run(&mut two, p, &mut says);
+            w.run(&mut two, p, &mut says);
             assert_eq!(said[..*lines], says, "{way:?}: the lines by step {p}");
             for (w, g) in want.iter().zip(state(&mut two)) {
                 assert!(*w == g, "{way:?}: section {} differs at step {p}", w.0);
@@ -557,7 +625,7 @@ fn same(w: &Work) -> Vec<TwoCoresStats> {
         assert!(s.outs > 0, "{way:?}: the A-DSP went out: {:?}", two.two_cores_lines());
         s
     };
-    WAYS.iter().map(|w| of(w)).collect()
+    ways.iter().map(|w| of(w)).collect()
 }
 
 /// A host that lends lines and no thread: it is asked where the A-DSP may go out, again where it had none to lend yet,
@@ -890,6 +958,105 @@ fn the_switch_can_move_at_any_step() {
     }
     assert_eq!(said, says);
     assert!(two.two_cores_stats().outs > 10, "{:?}", two.two_cores_lines());
+}
+
+/// The A-DSP of a phone that listens: it sleeps until each codec frame's request and keeps the frame's word, one after
+/// another from [`HEARD`].
+fn listener() -> Vec<u8> {
+    let mut a = Vec::new();
+    stacks(&mut a);
+    put(&mut a, 0, 1 << 4); // IER0: the codec's vector
+    put(&mut a, 0x3001, HEARD);
+    ins(&mut a, "1010DDDD MMMMMMMM", &[(b'D', 10), (b'M', ABS23)], Some(0x3001)); // MOV *(#0x3001), AR2
+    port16(&mut a, UIFCRCR, 0x3C00);
+    idle(&mut a);
+    let top = CODE + a.len() as u32;
+    put(&mut a, 1, 1 << 4); // IFR0
+    ins(&mut a, "1010DDDD MMMMMMMM", &[(b'D', 9), (b'M', PORT16)], Some(UIFCTDB)); // MOV port(#UIFCTDB), AR1
+    ins(&mut a, "1100SSSS MMMMMMMM", &[(b'S', 9), (b'M', 0x43)], None); // MOV AR1, *AR2+
+    port16(&mut a, CTSI_IIDR5, 1 << 5);
+    idle(&mut a);
+    a.extend_from_slice(&far(top));
+    a
+}
+
+/// The words [`listener`] kept in `n`, `count` of them.
+fn heard(n: &TikuNode, count: usize) -> Vec<u16> {
+    let f = n.fab();
+    let at = 2 * HEARD as usize;
+    let words = f.stores.bytes(f.ids.adsp_iram)[at..][..2 * count].chunks_exact(2);
+    words.map(|w| u16::from_be_bytes([w[0], w[1]])).collect()
+}
+
+fn listening(host: &[(u64, Say)], points: &[u64]) -> Work {
+    let mut c = Vec::new();
+    idle(&mut c);
+    c.extend_from_slice(&far(CODE));
+    let mut w = Work::of(c, listener());
+    // a sound louder from sample to sample
+    w.sound = Some((1..=400).map(|k| k * 16).collect());
+    w.host = host.to_vec();
+    w.points = points.to_vec();
+    w
+}
+
+/// By turns, on a thread and at the far end of a line, nothing asked for: [`WAYS`]' own numbers.
+const PLAIN: [usize; 3] = [0, 1, 11];
+
+/// The phone listens to a sound: the second node hears it ahead, so no word of it sets the A-DSP back but where the
+/// phone starts to listen.
+#[test]
+fn the_second_node_hears_the_microphone_s_sound() {
+    let w = listening(&[(9_002, Say::Listen(true))], &[39_011, 98_013]);
+    let mut one = w.build();
+    w.run(&mut one, 98_013, &mut Vec::new());
+    let words = heard(&one, 28);
+    assert!(
+        words[4..].is_sorted_by(|a, b| a < b),
+        "each frame's own word: {words:?}"
+    );
+    let s = same(&w);
+    for k in PLAIN {
+        assert!(s[k].ears[1] <= 2, "{:?}: {:?}", WAYS[k], s[k]);
+        assert!(s[k].steps_out > 90_000, "{:?}: {:?}", WAYS[k], s[k]);
+    }
+}
+
+/// A live microphone in a call: allowed after the answer and taken away before the end, its samples pushed unevenly and
+/// in the middle of a frame, once so late that its queue ran dry, once so many that the oldest go. The second node takes
+/// the same sample in each frame, also where a push comes after it ran past it, and the A-DSP stays out meanwhile.
+#[test]
+fn the_second_node_hears_a_live_microphone() {
+    let call = [
+        (9_002, Say::Listen(true)),
+        (15_000, Say::Live(true)),
+        (15_000, Say::Push(300, 12)),
+        (24_111, Say::Push(312, 3)),
+        (24_500, Say::Push(315, 1)),
+        (37_003, Say::Push(316, 9)),
+        // dry from about step 96,000
+        (126_007, Say::Push(330, 5)),
+        (131_000, Say::Push(335, 40)),
+        (166_001, Say::Live(false)),
+        (179_000, Say::Listen(false)),
+    ];
+    let w = listening(&call, &[60_013, 110_007, 195_009]);
+    let mut one = w.build();
+    w.run(&mut one, 195_009, &mut Vec::new());
+    let words = heard(&one, 58);
+    let quiet = words[6..50].iter().filter(|w| **w == 0).count();
+    assert!((4..30).contains(&quiet), "the gap is heard: {words:?}");
+    let s = same(&w);
+    for k in PLAIN {
+        assert!(s[k].ears[0] >= 7, "each push is sent on: {:?}: {:?}", WAYS[k], s[k]);
+        // a push it ran past sets it back, once
+        assert!((1..=12).contains(&s[k].ears[1]), "{:?}: {:?}", WAYS[k], s[k]);
+        assert!(s[k].steps_out > 185_000, "{:?}: {:?}", WAYS[k], s[k]);
+    }
+    // and where the split is given up while the phone listens
+    for s in same_in(&w, &[&["stay", "deaf"], &["line", "stay", "deaf"]]) {
+        assert!((10_000..40_000).contains(&s.steps_out), "{s:?}");
+    }
 }
 
 /// The phone goes on by turns while the second node is made on its thread, and the A-DSP goes out once it is.

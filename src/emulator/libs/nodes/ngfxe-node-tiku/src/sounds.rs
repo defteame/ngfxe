@@ -101,6 +101,7 @@ impl TikuNode {
             && let Some(p) = d.sounds.pcm(&form.sha256)
         {
             d.mic.load_looped(&p, MIC_PAUSE);
+            f.beside_hears();
         }
     }
 }

@@ -20,6 +20,7 @@ use std::time::{Duration, Instant};
 
 use ngfxe_emu_core::build::Spawner;
 
+use crate::ears::Ears;
 use crate::gain::{Gain, Meter};
 use crate::second::{Body, Place, Rec, Second, Start, Truth, Work};
 use crate::wire::{pack, unpack};
@@ -60,6 +61,8 @@ enum Order {
         at: u64,
         step: u64,
     },
+    /// What the microphone will be heard as from now.
+    Hear(Ears),
     End,
 }
 
@@ -166,6 +169,7 @@ fn serve(mut s: Second, l: &Line) {
                     l.came.fetch_add(1, Ordering::SeqCst);
                     l.rouse();
                 }
+                Some(Order::Hear(e)) => s.hear(e),
                 Some(Order::End) | None => return,
             }
             continue;
@@ -334,6 +338,10 @@ impl Threaded {
             place,
             truth: Box::new(truth),
         });
+    }
+
+    pub(crate) fn hear(&mut self, e: Ears) {
+        self.ask(Order::Hear(e));
     }
 
     /// The steps the A-DSP stays home where the split does not pay ([`Gain::lost`]).

@@ -190,8 +190,10 @@ pub const FIRST_BLOCKS_AFTER_STEPS: u32 = 16;
 /// The A-DSP on a processor core of its own (`crate::beside`): off as built. For the tests, `two-cores.back.N` sets it
 /// back at every N-th place it can go back to and `two-cores.random.SEED` at places chosen by a seed, one in 64;
 /// `two-cores.home.N` brings it home at every N-th phase it has a part in; `two-cores.lead.N` and `two-cores.every.N`
-/// give its lead and its kept points' distance in steps; `two-cores.turns` runs the two nodes by turns on one
-/// thread, and `two-cores.stay` keeps it out on a host with no processor core to spare.
+/// give its lead and its kept points' distance in steps, `two-cores.hear.N` the microphone's samples it is sent at a
+/// time; `two-cores.turns` runs the two nodes by turns on one
+/// thread, `two-cores.stay` keeps it out on a host with no processor core to spare, and `two-cores.deaf` home while the
+/// phone listens to its microphone.
 pub const TWO_CORES: &str = "two-cores";
 
 /// A DSP's writes into the memory both DSPs reach left out of the other's decoded code (`crate::dsp_bus`'s peer

@@ -19,6 +19,7 @@ use ngfxe_emu_core::line::{FarLine, NearLine};
 
 use crate::beside::XlatAsk;
 use crate::config::TikuOptions;
+use crate::ears::Ears;
 use crate::gain::{Gain, Meter};
 use crate::node::TikuNode;
 use crate::second::{Body, Place, Rec, Second, Start, Truth};
@@ -222,6 +223,10 @@ impl Lined {
         self.wire.body_of(f, &self.bytes)
     }
 
+    pub(crate) fn hear(&mut self, e: Ears) {
+        self.ask(Order::Hear(e));
+    }
+
     fn clock(&mut self) -> u64 {
         self.line.as_deref_mut().map_or(0, NearLine::clock)
     }
@@ -342,6 +347,8 @@ fn run(mut s: Second, cfg: Config, l: &mut dyn FarLine) {
     let mut wire = Wire::new(cfg);
     let (mut epoch, mut made, mut lead, mut out) = (0u64, 0u64, 0u64, false);
     let (mut words, mut bytes) = (Vec::new(), Vec::new());
+    // what the runs since the last front were worth and took
+    let mut spent = (0u64, 0u64);
     // it is made
     Item::Epoch(epoch).put(&mut words);
     loop {
@@ -363,8 +370,13 @@ fn run(mut s: Second, cfg: Config, l: &mut dyn FarLine) {
                     l.body(&bytes);
                     out = false;
                 }
+                Order::Hear(e) => {
+                    s.hear(e);
+                    continue;
+                }
                 Order::End | Order::Make(_) => return,
             }
+            spent = (0, 0);
             // an epoch at home too, as the machine's node counts them; what was left to put is of an older one
             epoch += 1;
             words.clear();
@@ -401,10 +413,10 @@ fn run(mut s: Second, cfg: Config, l: &mut dyn FarLine) {
                     put(&mut words, l);
                     !words.is_empty()
                 });
+                let now = l.clock();
+                spent = (spent.0 + meter.look(s.front(), now), spent.1 + now.saturating_sub(from));
                 if !order {
-                    let now = l.clock();
-                    let took = now.saturating_sub(from);
-                    gather(&s, &mut made, &mut words, (meter.look(s.front(), now), took));
+                    gather(&s, &mut made, &mut words, core::mem::take(&mut spent));
                 }
                 continue;
             }

@@ -1008,6 +1008,7 @@ impl Fab {
             .codec
             .set_paths(now, true, audio & ngfxe_pmic_uem::audio::MIC_ON != 0);
         self.drain();
+        self.beside_hears_on();
     }
 
     /// The scheduler's due events.

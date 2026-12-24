@@ -20,6 +20,7 @@ use alloc::boxed::Box;
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
+use core::ops::Range;
 
 use ngfxe_cpu_c55x::C55xBus;
 use ngfxe_desc::ResolvedNode;
@@ -32,6 +33,7 @@ use ngfxe_subsys_lead3::instance::PROGRAM_SPACE;
 
 use crate::config::TikuOptions;
 use crate::dsp_bus::RINGS_BIT;
+use crate::ears::{Ears, STRETCH};
 use crate::fabric::{Fab, ticks};
 use crate::line::{Lined, Watch};
 use crate::map;
@@ -102,6 +104,9 @@ pub struct TwoCoresStats {
     /// Set-backs: a value read, lines given, lines that never came; then forced: after a read, at a step's top, after
     /// the run in a step.
     pub backs: [u64; 6],
+    /// Times the second node was sent what the microphone will be heard as while it ran, and the set-backs at a word of
+    /// the microphone's.
+    pub ears: [u64; 2],
     /// Steps with accesses of its own performed on the machine's blocks.
     pub slots: u64,
     /// Those accesses.
@@ -157,6 +162,16 @@ impl Peer {
             }
             #[cfg(not(target_arch = "wasm32"))]
             Peer::Thread(p) => p.start(s, lead),
+        }
+    }
+
+    /// What the microphone will be heard as from now.
+    pub(crate) fn hear(&mut self, e: Ears) {
+        match self {
+            Peer::Line(p) => p.hear(e),
+            Peer::Turns(p, _) => p.hear(e),
+            #[cfg(not(target_arch = "wasm32"))]
+            Peer::Thread(p) => p.hear(e),
         }
     }
 
@@ -289,6 +304,12 @@ pub(crate) struct Beside {
     nor: (u64, u64),
     /// The flash window the second node holds: its offset, the NOR's changes at its copy.
     flash: Option<(u32, (u64, u64))>,
+    /// The microphone's samples at which the second node needs no others yet.
+    pub(crate) hears: Option<Range<u64>>,
+    /// Samples sent at a time.
+    pub(crate) stretch: u64,
+    /// The A-DSP stays home while the phone listens to its microphone.
+    pub(crate) deaf: bool,
     /// The step the device phase must come to for the A-DSP.
     due: u64,
     rest: u64,
@@ -332,6 +353,9 @@ impl Beside {
             pll: (false, 0, None),
             nor: (0, 0),
             flash: None,
+            hears: None,
+            stretch: STRETCH,
+            deaf: false,
             due: u64::MAX,
             rest: 0,
             pause: PAUSE,
@@ -342,6 +366,15 @@ impl Beside {
             force: Force::default(),
             stay: false,
             count: TwoCoresStats::default(),
+        }
+    }
+
+    /// The second node hears `e` from now on, while the A-DSP is out.
+    pub(crate) fn hear(&mut self, e: Ears) {
+        self.hears = e.good_for();
+        self.count.ears[0] += 1;
+        if let Some(p) = self.peer.as_mut() {
+            p.hear(e);
         }
     }
 
@@ -369,13 +402,16 @@ impl Beside {
         let c = &self.count;
         let w = self.peer.as_ref().map(Peer::report).unwrap_or_default();
         format!(
-            "two-cores out {} time(s), {} steps; {} slots, {} accesses; homes: asked {} page {} sdram {} transfer {} \
+            "two-cores out {} time(s), {} steps; {} slots, {} accesses; heard {}, set back at a word heard {}; \
+             homes: asked {} page {} sdram {} transfer {} \
              access {} stop {} input {} code {} busy {} block {}; backs: value {} line {} no line {}, forced: read {} top {} \
              tail {}; {w}",
             c.outs,
             c.steps_out,
             c.slots,
             c.accesses,
+            c.ears[0],
+            c.ears[1],
             c.homes[0],
             c.homes[1],
             c.homes[2],
@@ -640,6 +676,18 @@ impl TikuNode {
         self.beside_cut();
     }
 
+    /// Whether the A-DSP can run on a core of its own as the machine's blocks are: with power, its rings on, not held,
+    /// the NOR read as plain memory, and, where the split is given up for a phone that listens, no microphone heard.
+    fn beside_fits(&self, b: &Beside) -> bool {
+        let d = &self.fab.d;
+        self.on
+            && d.uem.power_state() == PowerMode::On
+            && (d.ctsi.ctsi.system_select() >> RINGS_BIT[A]) & 1 != 0
+            && !held(&d.dspmif[A])
+            && d.nor.transparent()
+            && !(b.deaf && d.codec.mic_path())
+    }
+
     /// Whether the A-DSP may go out now, at a step's top.
     fn beside_may_go(&self) -> bool {
         let f = &*self.fab;
@@ -648,15 +696,10 @@ impl TikuNode {
         };
         let gate = d[A].agent.gate();
         b.on && f.cx.now >= b.rest
-            && self.on
+            && self.beside_fits(b)
             && (gate.is_open() || gate == GateReasons::IDLE)
-            && f.d.uem.power_state() == PowerMode::On
             && f.d.pll[0].locked
-            && (f.d.ctsi.ctsi.system_select() >> RINGS_BIT[A]) & 1 != 0
-            && !held(&f.d.dspmif[A])
-            && f.d.nor.transparent()
             && f.d.nor.nor.next_edge(f.cx.now).is_none()
-            && !f.d.mic.is_live()
             && !f.cx.fx.tracing()
             && !f.run.per_insn
             && f.dsps[A].steps.is_none()
@@ -791,6 +834,8 @@ impl TikuNode {
             at,
             f.stores.bytes(f.ids.sdram)[at as usize..(at + crate::dsp_views::SDRAM_WINDOW_BYTES) as usize].to_vec(),
         );
+        let ears = f.ears(b.stretch);
+        b.hears = ears.good_for();
         b.lines = agent.agent.lines();
         b.pll = pll_marks(f);
         b.nor = nor;
@@ -807,7 +852,7 @@ impl TikuNode {
             steps: f.cx.steps,
             pll: f.d.pll[0].clone(),
             dspmif: f.d.dspmif[A].clone(),
-            mic: f.d.mic.clone(),
+            ears,
             flash,
         })
     }
@@ -893,6 +938,7 @@ impl TikuNode {
                 let truth = f.truth((r.kind == Kind::Read).then_some(r.at));
                 let b = self.fab.beside.as_deref_mut().expect("the A-DSP is out");
                 b.count.backs[why] += 1;
+                b.count.ears[1] += u64::from(why == 0 && r.kind == Kind::PortRead && r.at == crate::ears::WORD);
                 let last = Rec {
                     value: u64::from(v),
                     ..r
@@ -950,12 +996,8 @@ impl TikuNode {
             return;
         };
         let (now, after) = (f.cx.now, b.after);
-        let input = !self.on
-            || held(&f.d.dspmif[A])
-            || (f.d.ctsi.ctsi.system_select() >> RINGS_BIT[A]) & 1 == 0
-            || f.d.uem.power_state() != PowerMode::On
+        let input = !self.beside_fits(b)
             || pll_marks(f) != b.pll
-            || !f.d.nor.transparent()
             || nor_marks(f) != b.nor
             || crate::dsp_views::flash_offset(f.d.brain.out[ngfxe_ip_wd2::brain::Row::Scr as usize], A)
                 != f.dsps[A].flash.1;
@@ -1108,6 +1150,8 @@ impl TikuNode {
             ("rest", Some(n)) => b.force.rest = set(n),
             ("lead", Some(n)) => b.lead = n,
             ("every", Some(n)) => b.every = n,
+            ("hear", Some(n)) => b.stretch = n,
+            ("deaf", None) => b.deaf = on,
             _ => return false,
         }
         b.part();

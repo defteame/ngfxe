@@ -14,6 +14,7 @@ use ngfxe_emu_state::{Loader, Saver, Visit, Visitor};
 use ngfxe_subsys_lead3::agent::{Agent, AgentSave};
 
 use crate::beside::XlatAsk;
+use crate::ears::Ears;
 use crate::fabric::Fab;
 use crate::second::{Body, Counts, Kind, Place, Rec, Start, Truth};
 
@@ -142,6 +143,7 @@ const BACK: u8 = 2;
 const HOME: u8 = 3;
 const MAKE: u8 = 4;
 const END: u8 = 5;
+const HEAR: u8 = 6;
 
 /// What the machine's node asks.
 pub(crate) enum Order {
@@ -153,6 +155,8 @@ pub(crate) enum Order {
     Back(u64, Option<Rec>, Place, Box<Truth>),
     /// Home at record `at` and step `step`.
     Home(u64, u64),
+    /// What the microphone will be heard as from now.
+    Hear(Ears),
     /// The service ends.
     End,
 }
@@ -194,6 +198,16 @@ fn truth(v: &mut dyn Visitor, t: &mut Truth) {
     vec(v, &mut t.shared);
     v.u32(&mut t.sdram.0);
     vec(v, &mut t.sdram.1);
+}
+
+fn ears(v: &mut dyn Visitor, e: &mut Ears) {
+    v.bool(&mut e.live);
+    v.u64(&mut e.from);
+    let mut b: Vec<u8> = e.pcm.iter().flat_map(|s| s.to_le_bytes()).collect();
+    vec(v, &mut b);
+    if v.loading() {
+        e.pcm = b.chunks_exact(2).map(|s| i16::from_le_bytes([s[0], s[1]])).collect();
+    }
 }
 
 fn counts(v: &mut dyn Visitor, c: &mut Counts) {
@@ -264,6 +278,7 @@ impl Wire {
             l.visit(v);
         }
         s.dspmif.visit(v);
+        ears(v, &mut s.ears);
         let mut some = s.flash.is_some();
         v.bool(&mut some);
         if some {
@@ -308,6 +323,10 @@ impl Wire {
                 v.u8(&mut { HOME });
                 v.u64(at);
                 v.u64(step);
+            }
+            Order::Hear(e) => {
+                v.u8(&mut { HEAR });
+                ears(&mut v, e);
             }
             Order::Make(m) => {
                 v.u8(&mut { MAKE });
@@ -361,6 +380,11 @@ impl Wire {
                 v.u64(&mut step);
                 Order::Home(at, step)
             }
+            HEAR => {
+                let mut e = Ears::default();
+                ears(&mut v, &mut e);
+                Order::Hear(e)
+            }
             // no other is asked for in a service
             _ => return Order::End,
         };
@@ -379,7 +403,7 @@ impl Wire {
             steps: 0,
             pll: f.d.pll[0].clone(),
             dspmif: f.d.dspmif[1].clone(),
-            mic: f.d.mic.clone(),
+            ears: Ears::default(),
             flash: None,
         })
     }

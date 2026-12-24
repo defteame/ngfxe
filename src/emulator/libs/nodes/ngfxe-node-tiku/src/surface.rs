@@ -318,7 +318,9 @@ impl PhoneIo for TikuNode {
             return false;
         }
         let hz = crate::TIME_BASE.step_hz();
-        self.fab_mut().d.mic.set_live(live.then_some(hz));
+        let f = self.fab_mut();
+        f.d.mic.set_live(live.then_some(hz));
+        f.beside_hears();
         true
     }
 
@@ -328,12 +330,16 @@ impl PhoneIo for TikuNode {
         }
         let f = self.fab_mut();
         let now = f.cx.now;
-        f.d.mic.live_push(now, samples, target).is_some()
+        let taken = f.d.mic.live_push(now, samples, target).is_some();
+        f.beside_hears();
+        taken
     }
 
     fn mic_restart(&mut self, mic: usize) {
         if mic == 0 {
-            self.fab_mut().d.mic.live_reset();
+            let f = self.fab_mut();
+            f.d.mic.live_reset();
+            f.beside_hears();
         }
     }
 
@@ -357,6 +363,7 @@ impl PhoneIo for TikuNode {
         }
         // heard from this step on, as a restored machine must hear it (`crate::sounds`)
         crate::sounds::given_now(d, sha256, content);
+        self.fab_mut().beside_hears();
         true
     }
 

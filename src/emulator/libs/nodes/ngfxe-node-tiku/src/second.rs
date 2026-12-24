@@ -28,6 +28,7 @@ use ngfxe_um::{AirClock, AirL2, L2Block, NOISE_DBM, UmBlock};
 
 use crate::dsp_bus::{in_sdram, sdram_byte};
 use crate::dsp_views::{API_RAM, BLOCK_BASE, FLASH_UNIT, RESET_IN_BLOCK, RESET_PAGE, SHARED_RAM};
+use crate::ears::Ears;
 use crate::fabric::{Fab, ticks};
 use crate::node::TikuNode;
 use crate::wiring;
@@ -149,7 +150,7 @@ pub(crate) struct Start {
     pub(crate) steps: u64,
     pub(crate) pll: ngfxe_ip_upp::pll::Pll,
     pub(crate) dspmif: ngfxe_ip_upp::dspmif::DspMif,
-    pub(crate) mic: ngfxe_part_audio::Mic,
+    pub(crate) ears: Ears,
     /// The flash window's bytes, where they are not what it has.
     pub(crate) flash: Option<(u32, Vec<u8>)>,
 }
@@ -175,6 +176,8 @@ pub(crate) struct Log {
     /// The sampling in progress follows a run.
     pub(crate) after: bool,
     audio: u16,
+    /// What the microphone will be heard as.
+    pub(crate) ears: Ears,
 }
 
 impl Log {
@@ -583,13 +586,9 @@ impl TikuNode {
         let audio = f.second.as_deref().map_or(0, |s| s.audio);
         while f.d.codec.due() <= now {
             f.d.stereo.end_frame();
-            let mut heard = [0i16];
-            let d = &*f.d;
-            if !d.mic.is_live() {
-                d.mic
-                    .read(u32::try_from(d.codec.mic_sample()).unwrap_or(u32::MAX), &mut heard);
-            }
-            let word = ngfxe_ip_upp::uif::codec::mic_word(heard[0], audio);
+            let (at, k) = (f.d.codec.due(), f.d.codec.mic_sample());
+            let heard = f.second.as_deref().map_or(0, |s| s.ears.heard(at, k));
+            let word = ngfxe_ip_upp::uif::codec::mic_word(heard, audio);
             let _ = f.d.codec.end_frame(word);
             f.d.raise(wiring::UIF_CODEC);
         }
@@ -630,6 +629,7 @@ impl Second {
             home: None,
             after: false,
             audio: 0,
+            ears: Ears::default(),
         }));
         Second {
             node,
@@ -666,6 +666,13 @@ impl Second {
         self.node.fab.second.as_deref()?.get(i).copied()
     }
 
+    /// What the microphone will be heard as from now.
+    pub(crate) fn hear(&mut self, e: Ears) {
+        if let Some(l) = self.node.fab.second.as_deref_mut() {
+            l.ears = e;
+        }
+    }
+
     /// Takes the A-DSP as `s` has it, at the top of its step with its lines given. Its records count from 0 again.
     pub(crate) fn start(&mut self, s: Box<Start>) {
         let n = &mut *self.node;
@@ -682,6 +689,7 @@ impl Second {
             l.undo_base = 0;
             l.home = None;
             l.after = false;
+            l.ears = s.ears;
         }
         f.cx.now = s.truth.step;
         f.cx.steps = s.steps;
@@ -689,7 +697,6 @@ impl Second {
         f.d.brain.out[ngfxe_ip_wd2::brain::Row::Scr as usize] = s.scr[0];
         f.d.pll[0] = s.pll;
         f.d.dspmif[A] = s.dspmif;
-        f.d.mic = s.mic;
         f.sync_flash();
         let agent = &mut n.dsps.as_deref_mut().expect("the DSPs")[A];
         if let Some((off, bytes)) = s.flash {

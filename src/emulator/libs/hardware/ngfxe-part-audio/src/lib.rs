@@ -28,7 +28,7 @@ extern crate alloc;
 mod mic;
 pub mod mixer;
 
-pub use mic::{LIVE_HISTORY, LivePush, MIC_RATE, Mic};
+pub use mic::{LIVE_HISTORY, LivePush, MIC_RATE, Mic, sample_time};
 pub use mixer::{
     AUDIO_BLOCK, AUDIO_CLIPS, AUDIO_EVENTS, AUDIO_RAMP, AUDIO_RATE, AUDIO_SOURCES, AUDIO_VOICES, Audio, GAIN_UNITY,
     SourceCounters, SourceId, Tone, Wave,
