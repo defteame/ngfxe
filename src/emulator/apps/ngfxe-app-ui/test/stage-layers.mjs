@@ -10,6 +10,10 @@
 //   hidden), each within `NAMED_SLACK` and under its ceiling;
 // - named transients (the pinch's hint, the typing glow's fade, the bar's slide): within `NAMED_SLACK` and their own
 //   ceilings. A pinch is measured from the settled tree before the fingers to the one after.
+// The melody runs the phone's motor too, and Chrome on a Mac gives the vibration's look layers of its own while it is
+// drawn (3.9 to 5 device megapixels at the fit; on Windows none). So the fit is read, and each step and slide begun, as
+// the look has just gone (`MOTOR_STILL`): the most a step asks for doesn't depend on the melody's moment. The bar's
+// slide outlasts most of the motor's pauses, so there its peak holds the look.
 //
 // `NGFXE_STAGE_LAYERS_SHEET` adds a sheet that holds the page's paint through each ease: the row's own negative check,
 // never set in the gate. The page, import, steps and settings answer are the harness's (`h`); the driving is
@@ -68,6 +72,24 @@ export function stageScenes(h) {
 /** A wheel's step of the size (Ctrl and the wheel over the stage): `dir` -1 out, 1 in. */
 const WHEEL = (dir) =>
   `(document.querySelector("[data-phone-scroll]").dispatchEvent(new WheelEvent("wheel", { deltaY: ${String(120 * dir)}, ctrlKey: true, bubbles: true, cancelable: true })), true)`;
+
+/** Whether the vibration's look is drawn: the motor runs, or the look's fade after it (`useVibraLook.ts`). */
+const LOOK = `(document.querySelector("[data-vibra-shown]") !== null)`;
+
+/** Resolves, in the page, as the look has just gone from the phone, so a whole pause of the motor lies ahead; a motor
+ *  still for 5 s is not waited for. One that never stops fails the scene. */
+const MOTOR_STILL = `new Promise((done, fail) => {
+  const shown = () => ${LOOK};
+  let ran = shown();
+  const end = (settle, v) => { watch.disconnect(); clearTimeout(still); clearTimeout(late); settle(v); };
+  const watch = new MutationObserver(() => {
+    if (shown()) ran = true;
+    else if (ran) end(done, true);
+  });
+  const still = setTimeout(() => { if (!ran) end(done, true); }, 5000);
+  const late = setTimeout(() => end(fail, new Error("the phone's motor never stops")), 60000);
+  watch.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["data-vibra-shown"] });
+})`;
 
 async function stageLayers({ page, importDie, steps, answerSettings }) {
   const preload =
@@ -164,6 +186,7 @@ async function measure(b, p, key, skin, answer) {
   const c = await compositor(b, p);
   try {
     await sleep(2000);
+    await p.eval(MOTOR_STILL);
     const fit = { scale: (await state(p)).phone.scale, ...(await c.now()) };
     // the size eases: a step at a time out to the largest and back, by Ctrl and the wheel
     const eases = [];
@@ -174,8 +197,11 @@ async function measure(b, p, key, skin, answer) {
         if (dir < 0 ? s >= LARGEST : s <= fit.scale) break;
         const before = await c.now();
         if (s === LARGEST) large = { scale: s, ...before };
-        c.watch();
-        await p.eval(WHEEL(dir));
+        // watched from the look's end, and the wheel sent only while it is gone
+        do {
+          await p.eval(MOTOR_STILL);
+          c.watch();
+        } while (!(await p.eval(`!${LOOK} && ${WHEEL(dir)}`)));
         const to = await until(
           async () => {
             const n = (await state(p)).phone.scale;
@@ -218,6 +244,7 @@ async function measure(b, p, key, skin, answer) {
       );
       if (!tab) break;
       const before = (await c.now()).mpx;
+      await p.eval(MOTOR_STILL);
       c.watch();
       await p.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ ...tab, id: 0 }] });
       await sleep(60);
