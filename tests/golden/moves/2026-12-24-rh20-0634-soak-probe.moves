@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: MPL-2.0
+#
+# A follow-up to 2026-12-20-power-key-release.moves (2026-12-24): one pin of the 30-minute soaks as that move left the
+# machine. The soaks (`tests/tests/lle_soak.rs`, the long tier's `lle-soaks`) are outside the A/B's legs, so the move
+# did not show there.
+#
+# The pins in `tools/testkits/ngfxe-trial-builds/src/upp.rs`, old -> new, RH-20 06.34 alone:
+# - `probes_soak` (soak lle): 14 -> 15.
+# - `rows_soak` (soak shadow): `PN_ALIVE answer` [14, 14, 14, ...] -> [15, 15, 15, ...]. Every other row and
+#   `extras_soak` hold.
+#
+# That move latches an event as the start's hold of the power key ends, and the firmware answers it, so the MCU's timing
+# is another from there on. The first message between MCU and DSP to move does so at 2.71 s, by 97,162 steps; from then
+# on two or three a minute lie up to 129,696 steps (5 ms) from where they lay [C:run].
+#
+# The MCU looks every 32 s whether the DSP has sent anything since the last look, and asks (`PN_ALIVE`) when it has not.
+# The soak has no network, and the MCU searches for one again after 48 or 92 s. Two neighbouring waits change places: a
+# search at 1192.02 s is now one at 1236.02 s, and from 1284.02 s the searches are where they were, as many as before.
+# So the DSP sends nothing between 1172.46 and 1231.05 s, and the look at 1216.02 s asks once more; every other probe
+# stays within 7 steps of its time [C:run].
+#
+# A bisect pins it to that move [C:run]: on one die (8cfc899ab2033bbe), with the start's hold of 26,000,000 steps, its
+# parent asks 14 times in the 30 minutes and the move's own commit 15 times, the 0.4.6 release 14 and main 15. The
+# hold's exact length does not decide it: over eleven holds from 24,000,000 to 100,000,000 steps the parent asks 14
+# times at each; with the move it is 15 at the nine up to 40,000,000, and 14 at 60,000,000 and 100,000,000.
+# MACHINE_BEHAVIOUR stays. No A/B output moves.

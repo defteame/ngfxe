@@ -314,10 +314,11 @@ const A0408_SOAK: &[Row] = &[
 ];
 const A0408_EXTRAS_SOAK: &[NoClass] = &[(0x23, Some(0x04), 18)];
 /// 06.34 at 30 minutes \[C, as 04.08's\]: the time server's 31 requests a minute apart, each answered status 1; 32 band
-/// scans and 14 probes answered; the tune as 04.08's.
+/// scans and 15 probes answered (the pins' last move: `tests/golden/moves/2026-12-24-rh20-0634-soak-probe.moves`); the
+/// tune as 04.08's.
 const A0634_SOAK: &[Row] = &[
     ("announcement", [1, 1, 1, 0, 0, 0, 0, 0, 0]),
-    ("PN_ALIVE answer", [14, 14, 14, 0, 0, 0, 0, 0, 0]),
+    ("PN_ALIVE answer", [15, 15, 15, 0, 0, 0, 0, 0, 0]),
     ("F2/04 calibration", [31, 31, 31, 0, 0, 0, 0, 0, 0]),
     ("NO_PSW_FOUND", [1, 1, 1, 0, 0, 0, 0, 0, 0]),
     ("ALL_RSSI_RESULTS", [32, 32, 32, 0, 0, 0, 0, 0, 0]),
@@ -1211,7 +1212,7 @@ pub static RH20_0634: Facts = Facts {
     soak: Some(Soak {
         rows_soak: A0634_SOAK,
         extras_soak: A0634_EXTRAS_SOAK,
-        probes_soak: 14,
+        probes_soak: 15,
         background: None,
     }),
     gallery: Some(Gallery {
