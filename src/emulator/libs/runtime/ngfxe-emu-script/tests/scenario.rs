@@ -330,6 +330,29 @@ fn settle_key_and_end() {
     assert!(parse("press lsk hold=3M\n", &f).is_err(), "a press has no hold");
 }
 
+/// A checkpoint that names two pictures takes either, and no third.
+#[test]
+fn two_expected_pictures() {
+    let view = |v: u8| {
+        let mut f = Fake::new();
+        f.paint(0, 2, v);
+        let h = screen_hash(&f.frame, COLS, 0, 2, 8, 2).unwrap();
+        (f, h)
+    };
+    let script = format!(
+        "screen z region=0,2,8,2 settle=2M timeout=20M expect={:X},{:X}\nend\n",
+        view(1).1,
+        view(2).1
+    );
+    for (v, met) in [(1, ScnStatus::Pass), (2, ScnStatus::Pass), (3, ScnStatus::Fail)] {
+        let (mut f, h) = view(v);
+        let mut s = parse(&script, &f).unwrap();
+        assert_eq!(run(&mut s, &mut f, 0, 40_000_000), met, "picture {v}");
+        let log = take_log(&mut f);
+        assert!(log[0].contains(&format!("hash={h:016X}")), "{log:?}");
+    }
+}
+
 #[test]
 fn expect_and_timeout() {
     let mut f = Fake::new();

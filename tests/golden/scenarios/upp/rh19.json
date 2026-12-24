@@ -20,7 +20,7 @@
  },
  "_behaviour": {
   "rh19-v0310": 35,
-  "rh19-v0631": 35
+  "rh19-v0631": 36
  },
  "alarm": {
   "*": {
@@ -292,19 +292,23 @@
     "F4972A743204E760"
    ],
    "story-choice": [
+    "9755EA21E998713C",
     "ED872CF14962596D"
    ],
    "story-choice2": [
+    "1CBECAAFC3EC7281",
     "642E2DC0DA3B14AD"
    ],
    "story-comment": [
+    "0657CEE699776DFD",
     "618A18A69AC53CED"
    ],
    "story-options": [
     "90D5357C2720B6AD"
    ],
    "story-post": [
-    "2E91AD28B46484AA"
+    "2E91AD28B46484AA",
+    "97E8AF93DB0C6015"
    ],
    "thanks": [
     "18EC88A4063F3ED6"

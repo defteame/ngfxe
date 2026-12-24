@@ -63,6 +63,13 @@ screen tones-3 new
 """
 # gw-story-post (browser-gateway): the story's comment form from its first field to Post, one press per field, and
 # once more at the choice, as on the 6610i.
+#
+# 06.31 shows the form at one of two heights, by the moment of the first press alone: scrolled just far enough for the
+# comment's field, or on until that field is at the top. The field is lit in both, and the later presses go on from
+# there. From one saved story page, presses 38 ms apart scrolled just far enough 19 times of 24 and further 5 times,
+# in two groups 0.5 s apart, the time between two paging blocks of an idle phone here (two multiframes) [C:run]. A walk
+# a few milliseconds longer or shorter can meet either, so the golden holds both pictures of the form's four checkpoints
+# on 06.31. The POST and the page that answers it have one.
 gw-story-post-rh19 = """
 key down
 wait 60M
