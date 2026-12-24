@@ -463,6 +463,7 @@ impl Wd2Node {
         let set = Processor::debug(&mut *self.cpu).add_breakpoint(u64::from(addr), true);
         if set && !self.stops.contains(&addr) {
             self.stops.push(addr);
+            self.mcu_xlat_stopped();
         }
         set
     }

@@ -119,6 +119,18 @@ struct XStats {
     emptied: u64,
     /// Entries dropped alone: a die's, which no longer answers its reads with the array.
     die_entries: u64,
+    /// Runs that took the last checks' word ([`Standing`]).
+    again: u64,
+}
+
+/// What the checks before a run ([`Wd2Node::xlat_try`]) rest on that a run or the interpreter can move, by counts that
+/// move with it: the MMU's regime and what its TLB holds, and the MCU's view. The code written they look at besides is
+/// asked for at each run; the breakpoints, a load and another machine's blocks are set between stretches, and end what
+/// was found themselves.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Standing {
+    mmu: (u32, u64),
+    view: u64,
 }
 
 /// Pages of virtual addresses that lie one behind another in the arena: `[va, end)` at `at`.
@@ -286,6 +298,9 @@ pub(crate) struct McuXlat {
     stale_at: (u64, Regime),
     /// The looks so far.
     look: u64,
+    /// The sides the checks last let run (a bit each), and what they rested on: a run of theirs asks no more while it
+    /// stands.
+    passed: (Standing, u8),
     stats: XStats,
     /// Runs checked and differing, the block entries checked in them, the first differences.
     checks: (u64, u64),
@@ -459,6 +474,7 @@ impl McuXlat {
             stale: Vec::new(),
             stale_at: Default::default(),
             look: 0,
+            passed: Default::default(),
             stats: XStats::default(),
             checks: (0, 0),
             hops_checked: 0,
@@ -480,6 +496,7 @@ impl McuXlat {
             s.forget();
         }
         self.view_gen = u64::MAX;
+        self.passed = Default::default();
         self.regime = None;
         self.changed = None;
         self.stale.clear();
@@ -528,13 +545,15 @@ impl McuXlat {
         }
         out.push_str(&alloc::format!(
             "mcuxlat   {} cold, {} at a refused instruction, {} outside the code's pages, {} left at a run's first \
-             instruction; TLB {} fill(s) ({} taken up at once), {} refused; {} context(s) taken up, {} emptied, {} \
+             instruction, {} run(s) on the last checks' word; TLB {} fill(s) ({} taken up at once), {} refused; {} \
+             context(s) taken up, {} emptied, {} \
              entries of a flash chip dropped alone; {} code write(s), {} table write(s), {} remap(s), {} look(s), {} \
              page(s) of code gone, {} code epoch(s)\nmcuxlat   not tried:",
             x.cold,
             x.refused,
             x.outside,
             x.first_side,
+            x.again,
             x.fills,
             x.retried,
             x.unmapped,
@@ -632,6 +651,7 @@ impl Wd2Node {
         self.fab.code.changed();
         if let Some(x) = self.mcu_xlat.as_deref_mut() {
             x.view_gen = u64::MAX;
+            x.passed = Default::default();
             x.regime = None;
             x.changed = None;
             x.stale.clear();
@@ -639,6 +659,13 @@ impl Wd2Node {
             for s in &mut x.sides {
                 s.forget();
             }
+        }
+    }
+
+    /// A breakpoint was set: the next run on each side takes it up before it enters a block.
+    pub(crate) fn mcu_xlat_stopped(&mut self) {
+        if let Some(x) = self.mcu_xlat.as_deref_mut() {
+            x.passed = Default::default();
         }
     }
 

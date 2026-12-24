@@ -346,6 +346,14 @@ impl PageMmu {
         self.bump();
     }
 
+    /// While this stands, so does every answer [`PageMmu::held_page`] has given: it moves with the regime (c1's M, S and
+    /// R among it), with each entry the TLB drops and with each it replaces, not with one it adds.
+    #[must_use]
+    #[inline]
+    pub fn standing(&self) -> (u32, u64) {
+        (self.generation, self.counts.replaced)
+    }
+
     /// The TLB's counts since the MMU was made.
     #[must_use]
     pub fn counts(&self) -> TlbCounts {
@@ -1518,6 +1526,39 @@ mod tests {
         assert!(m.data(&mut t, other, R).is_ok());
         t.set(0x400, coarse(COARSE, 3));
         assert!(m.holds_other(other, &said(&m, &t, other)));
+    }
+
+    #[test]
+    fn what_a_held_page_answers_stands_until_one_goes_or_gives_way() {
+        let mut t = every_kind();
+        let mut m = on(0);
+        let mut was = m.standing();
+        let mut moved = |m: &PageMmu| core::mem::replace(&mut was, m.standing()) != m.standing();
+        for va in [0x4000_0000, 0x4000_1000, 0x4001_0000, 0x4010_0000] {
+            assert!(m.data(&mut t, va, R).is_ok());
+        }
+        assert!(!moved(&m), "entries added");
+        let held = m.held_page(0x4000_1000, true);
+        // a large page's walk, from another of its addresses, covers a small one
+        for i in 0..16 {
+            t.set2(COARSE, i, large(0x0A08_0000, [3; 4]));
+        }
+        assert!(m.data(&mut t, 0x4000_8000, R).is_ok());
+        assert_ne!(m.held_page(0x4000_1000, true), held);
+        assert!(moved(&m), "a page in a page's place");
+        let held = m.held_page(0x4000_1000, true);
+        t.set(0x400, section(0x456, 3, 0));
+        assert!(m.data(&mut t, 0x4008_0000, R).is_ok());
+        assert_ne!(m.held_page(0x4000_1000, true), held);
+        assert!(moved(&m), "a section in its pages' place");
+        m.invalidate(0x4000_1000);
+        assert!(moved(&m), "an entry dropped");
+        m.flush();
+        assert!(moved(&m), "the TLB emptied");
+        // R in c1: the access bits say something else
+        m.set_control(m.control() ^ C1_R);
+        assert!(moved(&m), "another regime");
+        assert!(!moved(&m));
     }
 
     #[test]

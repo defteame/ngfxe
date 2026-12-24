@@ -15,7 +15,7 @@ use ngfxe_xlat::frame::STEPS;
 use ngfxe_xlat::ir::Func;
 use ngfxe_xlat_native::{Native, NativeOptions};
 
-use super::{Block, DispatchOptions, Dispatcher, key};
+use super::{Block, DispatchOptions, Dispatcher, jc_slot, key};
 use crate::copies::Copier;
 use crate::front::tests::{Code, thumb_code};
 use crate::guest::{ARENA, Arm7};
@@ -75,6 +75,25 @@ fn a_block_is_made_at_the_hot_count() {
     assert_eq!((d.len(), d.stats.made), (1, 1));
     assert_eq!(d.find(0x2000, true, &c), Some(r), "found again, from the jump cache");
     assert!(d.find(0x2000, false, &c).is_none(), "the other state is another key");
+}
+
+/// A block entered before is there again with nothing else asked; not one never met, the other state's, another that
+/// shares its place in the jump cache, or one whose code was written.
+#[test]
+fn a_block_met_before_is_there_again() {
+    let c = count_loop();
+    let mut d = dispatcher(Safe::new(), 1);
+    assert_eq!(d.again(0x2000, true), None);
+    let r = d.find(0x2000, true, &c).expect("made");
+    assert_eq!(d.find(0x2000, true, &c), Some(r));
+    assert_eq!(d.again(0x2000, true), Some((r, 0)));
+    assert_eq!(d.again(0x2000, false), None);
+    // another key with the same place in the jump cache
+    let place = |pc| jc_slot(key(pc, true));
+    let other = (0x3000..).step_by(2).find(|&pc| place(pc) == place(0x2000));
+    assert_eq!(d.again(other.expect("one in 16,384"), true), None);
+    d.invalidate(0x2000, 0x2002);
+    assert_eq!(d.again(0x2000, true), None);
 }
 
 /// A run within a budget on the desktop executor: the loop's back edge followed in the code (hops), the run ending at
@@ -240,6 +259,15 @@ fn a_dear_asking_is_made_once_in_a_number_of_runs() {
     d.collect(&c);
     assert_eq!((d.exec.asked, d.len()), (1, 1), "asked, and the block taken in");
     assert!(d.find(0x2000, true, &c).is_some());
+    // a run that asks nothing else counts toward the next asking, and is not to be had when that one is due
+    assert!(d.find(0x2002, true, &c).is_none(), "another away");
+    for _ in 0..3 {
+        assert!(d.again(0x2000, true).is_some());
+    }
+    assert!(d.again(0x2000, true).is_none(), "the fourth asks");
+    d.collect(&c);
+    assert_eq!((d.exec.asked, d.len()), (2, 2));
+    assert!((0..8).all(|_| d.again(0x2000, true).is_some()), "nothing is away");
 }
 
 /// Code mapped elsewhere while a making is away: the making is dropped when it comes back, though its bytes are the
@@ -739,6 +767,15 @@ fn a_stores_records_are_taken_into_a_new_dispatcher_and_checked_at_first_entry()
     assert!(!g.cold_meet(0x2000, true), "the key's meetings are its block's");
     assert!(g.find(0x2000, true, &c).is_some());
     assert_eq!(g.stats.made, 0);
+    // while records wait, a block met before is not had without the asking that takes them in
+    let mut h = dispatcher(Safe::new(), 1);
+    let r = h.find(0x2002, true, &c).expect("made");
+    assert_eq!(h.find(0x2002, true, &c), Some(r));
+    assert_eq!(h.again(0x2002, true), Some((r, 0)));
+    h.preload(recs.clone());
+    assert_eq!(h.again(0x2002, true), None);
+    h.collect(&c);
+    assert_eq!((h.pending(), h.again(0x2002, true)), (0, Some((r, 0))));
     // a record of other bytes: compiled, then dropped at its check
     let mut other = count_loop();
     other.lay(0x2000, &0x3802u16.to_be_bytes());

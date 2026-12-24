@@ -771,6 +771,25 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
         Probe::Cold
     }
 
+    /// The block the jump cache has at `pc` in state `thumb`, which [`Dispatcher::probe`] would answer first; `None`
+    /// where it has none, or where [`Dispatcher::collect`] has something to do (its asking is counted here as there).
+    /// For a machine that knows nothing else has changed since its last run.
+    #[inline]
+    pub fn again(&mut self, pc: u32, thumb: bool) -> Option<(Ref, u16)> {
+        let away = !self.away.is_empty();
+        if !self.pending.is_empty() || (away && self.unasked + 1 >= self.ask_every) {
+            return None;
+        }
+        let k = key(pc, thumb);
+        let (jk, bits, e) = self.jc[jc_slot(k)];
+        let r = Ref::from_bits(bits);
+        if jk != k || self.blocks.get(r).is_none() {
+            return None;
+        }
+        self.unasked += u32::from(away);
+        Some((r, e))
+    }
+
     /// Counts a meeting of a key the heat already counts and returns `true` if it stays short of the hot count (the
     /// machine's cheapest test at a step's top); `false`, nothing counted, otherwise. A nonzero count in the key's slot
     /// means no block and no making in flight.

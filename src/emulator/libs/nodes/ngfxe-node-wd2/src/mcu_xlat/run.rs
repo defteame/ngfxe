@@ -4,6 +4,7 @@
 
 use ngfxe_cpu_arm::arch::stretch::Landing;
 use ngfxe_cpu_arm::{PageMmu, mode, psr};
+use ngfxe_xlat::blocks::Ref;
 use ngfxe_xlat::frame::CYCLES;
 use ngfxe_xlat_arm::dispatch::Probe;
 use ngfxe_xlat_arm::ti925t::guest::{FOLDS, READS, WRITES};
@@ -21,8 +22,20 @@ enum Tried {
     Side,
     /// A run to its budget or to a place with no block ready.
     Ran,
-    /// As `Side`, at an access whose page the TLB does not hold: the page is looked at again after the instruction.
-    Miss(u32),
+    /// As `Side`, at an access whose page the TLB does not hold; with `true` the page is looked at again after the
+    /// instruction.
+    Miss(u32, bool),
+}
+
+/// What became of the TLB's entry for an access ([`Wd2Node::xlat_fill`]).
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Fill {
+    /// It is there now.
+    Made,
+    /// None is to be made while the context stands: a device's page, met before.
+    Never,
+    /// None now.
+    No,
 }
 
 impl Wd2Node {
@@ -50,7 +63,7 @@ impl Wd2Node {
                 let at = match tried {
                     Tried::No => Some((x.why, last.wrapping_sub(self.cpu.count()).min(99) as u32)),
                     Tried::Side => Some((2, 0)),
-                    Tried::Miss(va) => Some((0, va)),
+                    Tried::Miss(va, _) => Some((0, va)),
                     Tried::Ran => None,
                 };
                 if let Some((k, va)) = at {
@@ -62,7 +75,7 @@ impl Wd2Node {
             let (to, heads, miss) = match tried {
                 Tried::No => (last, true, None),
                 Tried::Side => (one, false, None),
-                Tried::Miss(va) => (one, false, Some(va)),
+                Tried::Miss(va, ask) => (one, false, ask.then_some(va)),
                 Tried::Ran if self.cpu.count() < last => continue,
                 Tried::Ran => break End::Steps,
             };
@@ -101,6 +114,8 @@ impl Wd2Node {
     /// Takes in what changed under the blocks: the breakpoints, the view, the MMU's tables and regime, the code written;
     /// then takes up side `i`'s context. `false`: no run may start.
     fn xlat_follow(&mut self, x: &mut McuXlat, i: usize) -> bool {
+        // what this finds may be the other side's end too
+        let passed = core::mem::take(&mut x.passed);
         let d = &mut x.sides[i].dispatcher;
         if d.stops().len() != 2 * self.stops.len() || !d.stops().iter().step_by(2).eq(&self.stops) {
             d.set_stops(&stops(&self.stops));
@@ -160,8 +175,37 @@ impl Wd2Node {
         let ok = x.sides[i].take_up(mmu.dacr(), stamp, &x.dies, x.mode == McuXlatMode::Check, &mut x.stats);
         if !ok {
             x.stats.no[3] += 1;
+        } else {
+            let now = self.xlat_standing();
+            let others = if passed.0 == now { passed.1 } else { 0 };
+            x.passed = (now, others | 1 << i);
         }
         ok
+    }
+
+    /// What the checks before a run rest on, now.
+    #[inline]
+    fn xlat_standing(&self) -> Standing {
+        Standing {
+            mmu: self.cpu.mmu().standing(),
+            view: self.fab.view.generation(),
+        }
+    }
+
+    /// The block to run from here, and its entry, where the checks' last word for side `i` stands and the dispatcher's
+    /// jump cache has one: what [`Wd2Node::xlat_try`] would find. The cache has none at a breakpoint.
+    #[inline]
+    fn xlat_again(&self, x: &mut McuXlat, i: usize, pc: u32, thumb: bool) -> Option<(Ref, u16)> {
+        if x.passed.1 >> i & 1 == 0
+            || self.fab.code.any_written()
+            || x.passed.0 != self.xlat_standing()
+            || self.xlat_refused().is_some()
+        {
+            return None;
+        }
+        let r = x.sides[i].dispatcher.again(pc, thumb)?;
+        x.stats.again += 1;
+        Some(r)
     }
 
     /// Whether the page of `pc`, in no window, holds code by the tables as they are now; asked once a page while the
@@ -178,45 +222,46 @@ impl Wd2Node {
         }
     }
 
-    /// A translated run from here within the count `last` (eighths of a cycle: the blocks' budget counts them).
-    fn xlat_run(&mut self, x: &mut McuXlat, last: u64) -> Tried {
-        let (pc, thumb) = (self.cpu.pc(), self.cpu.is_thumb());
-        let i = self.xlat_side();
+    /// The block to run from here on side `i`, and its entry, after every check: the key's heat, the core, what changed
+    /// under the blocks, the code's pages; made where the key has just turned hot.
+    fn xlat_try(&mut self, x: &mut McuXlat, i: usize, pc: u32, thumb: bool) -> Result<(Ref, u16), Tried> {
         {
             let d = &mut x.sides[i].dispatcher;
             if d.cold_meet(pc, thumb) {
                 x.why = 10;
                 x.stats.cold += 1;
-                return Tried::No;
+                return Err(Tried::No);
             }
             if d.refused(pc, thumb) {
                 x.stats.refused += 1;
-                return Tried::Side;
+                return Err(Tried::Side);
             }
         }
         if let Some(why) = self.xlat_refused() {
             x.stats.no[why] += 1;
-            return Tried::Side;
+            return Err(Tried::Side);
         }
         // the dispatcher keeps a stop out of a block's middle; a block may start there, and none is entered
         if self.stops.contains(&pc) {
             x.why = 18;
-            return Tried::No;
+            return Err(Tried::No);
         }
         x.why = 15;
         let ok = self.xlat_follow(x, i);
         if !ok {
-            return Tried::No;
+            return Err(Tried::No);
         }
         let side = &mut x.sides[i];
         if side.place(pc).is_none() {
             x.why = 14;
             x.stats.outside += 1;
-            // code the tables gained since the last look, as a program does when it is loaded: looked at before the next try
+            // code the tables gained since the last look, as a program does when it is loaded: looked at before the next try,
+            // which takes the other side's leave to write there too
             if self.xlat_new_code(x, i, pc) {
+                x.passed = Default::default();
                 x.regime = None;
             }
-            return Tried::No;
+            return Err(Tried::No);
         }
         let d = &mut side.dispatcher;
         let hot = match d.probe(pc, thumb) {
@@ -224,7 +269,7 @@ impl Wd2Node {
                 if !d.meet(pc, thumb) {
                     x.why = 11;
                     x.stats.cold += 1;
-                    return Tried::No;
+                    return Err(Tried::No);
                 }
                 true
             }
@@ -253,16 +298,32 @@ impl Wd2Node {
             x.coded = dies;
             if !x.dies_answer(&self.fab) {
                 x.why = 17;
-                return Tried::No;
+                return Err(Tried::No);
             }
         }
-        let side = &mut x.sides[i];
-        let d = &mut side.dispatcher;
-        let Some((r, entry)) = r else {
+        r.ok_or_else(|| {
             x.why = 12;
             x.stats.cold += 1;
-            return if d.refused(pc, thumb) { Tried::Side } else { Tried::No };
+            if x.sides[i].dispatcher.refused(pc, thumb) {
+                Tried::Side
+            } else {
+                Tried::No
+            }
+        })
+    }
+
+    /// A translated run from here within the count `last` (eighths of a cycle: the blocks' budget counts them).
+    fn xlat_run(&mut self, x: &mut McuXlat, last: u64) -> Tried {
+        let (pc, thumb) = (self.cpu.pc(), self.cpu.is_thumb());
+        let i = self.xlat_side();
+        let (r, entry) = match self.xlat_again(x, i, pc, thumb) {
+            Some(b) => b,
+            None => match self.xlat_try(x, i, pc, thumb) {
+                Ok(b) => b,
+                Err(t) => return t,
+            },
         };
+        let d = &mut x.sides[i].dispatcher;
         let lines = self.cpu.irq_lines();
         let held = if lines.any(ngfxe_cpu_arm::IRQ_LINE) { psr::I } else { 0 }
             | if lines.any(ngfxe_cpu_arm::FIQ_LINE) { psr::F } else { 0 };
@@ -312,12 +373,13 @@ impl Wd2Node {
         }
         if ran.side() {
             x.stats.first_side += u64::from(n == 0);
-            let filled = self.xlat_fill(x, va);
-            if filled {
-                x.stats.retried += 1;
-                return Tried::Ran;
+            match self.xlat_fill(x, va) {
+                Fill::Made => {
+                    x.stats.retried += 1;
+                    Tried::Ran
+                }
+                f => Tried::Miss(va, f == Fill::No),
             }
-            Tried::Miss(va)
         } else if n == 0 {
             x.why = 16;
             Tried::No
@@ -326,40 +388,43 @@ impl Wd2Node {
         }
     }
 
-    /// The TLB's entry for the access at `va` a run left at, from what the core's TLB holds; whether it is new. A page
-    /// found to have none (a device's) is kept as such while the context stands.
-    fn xlat_fill(&mut self, x: &mut McuXlat, va: u32) -> bool {
+    /// The TLB's entry for the access at `va` a run left at, from what the core's TLB holds. A page found to have none (a
+    /// device's) is kept as such while the context stands.
+    fn xlat_fill(&mut self, x: &mut McuXlat, va: u32) -> Fill {
         let i = self.xlat_side();
         let check = x.mode == McuXlatMode::Check;
         let mmu = self.cpu.mmu();
         let side = &mut x.sides[i];
         let Some(c) = side.contexts.get_mut(side.at) else {
-            return false;
+            return Fill::No;
         };
         let k = tlb_index(va);
         let tag = va & !0xFFF;
         let none = &mut c.none[k & 63];
         // the interpreter's instruction between may have moved the regime: the next run takes up its context first
-        if c.dacr != mmu.dacr() || *none == (tag, c.clears) || (check && journal_index(k)) {
-            return false;
+        if c.dacr != mmu.dacr() || (check && journal_index(k)) {
+            return Fill::No;
+        }
+        if *none == (tag, c.clears) {
+            return Fill::Never;
         }
         let Some(held) = mmu.held_page(va, i == 1) else {
-            return false;
+            return Fill::No;
         };
         let Some(e) = entry(&self.fab, va, held) else {
             x.stats.unmapped += 1;
             *none = (tag, c.clears);
-            return false;
+            return Fill::No;
         };
         let die = x.dies.of(e.read.wrapping_add(e.addend) as u32);
         // a die that was busy when the context was taken up and answers with the array since: its entries wait for the
         // next run, as one made now would stay if the die were busy again by then (nothing would have changed for it)
         if die.is_some_and(|d| c.direct >> d & 1 == 0) {
-            return false;
+            return Fill::No;
         }
         let was = &mut side.dispatcher.regs.tlb[k];
         if *was == e {
-            return false;
+            return Fill::No;
         }
         *was = e;
         let bit = 1 << (k % 64);
@@ -369,7 +434,7 @@ impl Wd2Node {
             c.nor[k / 64] &= !bit;
         }
         x.stats.fills += 1;
-        true
+        Fill::Made
     }
 }
 

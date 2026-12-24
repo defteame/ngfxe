@@ -37,6 +37,9 @@ impl Wd2Node {
     /// No translator to look at what was loaded.
     pub(crate) const fn mcu_xlat_loaded(&mut self) {}
 
+    /// No translator to take up a breakpoint.
+    pub(crate) const fn mcu_xlat_stopped(&mut self) {}
+
     /// No translator: no report.
     #[must_use]
     pub const fn mcu_xlat_report(&self) -> Option<String> {
