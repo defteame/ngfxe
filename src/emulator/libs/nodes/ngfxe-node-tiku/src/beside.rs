@@ -432,6 +432,12 @@ impl Fab {
             self.quiet_until
         }
     }
+
+    /// Takes the A-DSP's due out of the quiet window.
+    fn uncut(&mut self) {
+        self.quiet_until = self.window();
+        self.cut = (u64::MAX, u64::MAX);
+    }
 }
 
 impl TikuNode {
@@ -495,11 +501,13 @@ impl TikuNode {
             return;
         };
         let (due, out) = (b.due, b.out);
-        self.fab.quiet_until = self.fab.window();
-        self.fab.cut = (u64::MAX, u64::MAX);
+        self.fab.uncut();
         let now = self.fab.cx.now;
         if out && now >= due {
             self.beside_slot(now);
+            // a sampling in there put its due in again; the phase works the window's end out by the blocks alone, and one
+            // that falls on that due would be taken for it
+            self.fab.uncut();
         }
         self.fab.device_phase(forced);
         if out && self.beside.as_deref_mut().is_some_and(|b| b.out && b.force.home()) {

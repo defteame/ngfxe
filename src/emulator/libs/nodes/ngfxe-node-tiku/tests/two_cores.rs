@@ -109,13 +109,18 @@ fn read_port(p: &mut Vec<u8>, port: u32, word: u32) {
     ins(p, "1100SSSS MMMMMMMM", &[(b'S', 9), (b'M', ABS23)], Some(word));
 }
 
+/// `n` `NOP`s.
+fn nops(p: &mut Vec<u8>, n: u32) {
+    for _ in 0..n {
+        ins(p, "0010000E", &[], None);
+    }
+}
+
 /// A loop of `n` + 1 times 16 `NOP`s: some hundred steps with nothing anyone sees.
 fn work(p: &mut Vec<u8>, n: u32) {
     ins(p, "0001011E kkkkkkkk kkkk1001", &[(b'k', n)], None);
     ins(p, "0000111E llllllll llllllll", &[(b'l', 15)], None);
-    for _ in 0..16 {
-        ins(p, "0010000E", &[], None);
-    }
+    nops(p, 16);
 }
 
 /// `B` to program byte `to`.
@@ -681,6 +686,58 @@ fn a_due_brought_nearer_during_a_rest_is_kept() {
     w.points = vec![5_003, 20_011, 40_009, 60_013];
     let s = same(&w);
     assert!(s[0].homes[7] > 1, "written code brings it home: {:?}", s[0]);
+}
+
+/// The C-DSP refills MFI's transmit FIFO, its last word in the step in which the A-DSP lets its mail's line down, and
+/// the A-DSP's next access, one that touches no block, falls on the step the refill's due comes to: that due is the
+/// blocks' own, not the A-DSP's. Two waits of the A-DSP, a little longer each time, find the two steps.
+#[test]
+fn a_due_on_the_step_of_the_next_access_is_kept() {
+    let cursor = SHARED + DSPS.cursors;
+    let refill = |c: &mut Vec<u8>| {
+        for k in 0..32 {
+            port(c, MFITXSR, k);
+        }
+    };
+    let mut c = Vec::new();
+    stacks(&mut c);
+    put(&mut c, 0, 1 << 3); // IER0: MFI's transmit request alone
+    refill(&mut c);
+    let top = CODE + c.len() as u32;
+    for head in [1, 2] {
+        idle(&mut c);
+        put(&mut c, 1, 1 << 3); // IFR0: the request taken
+        put(&mut c, cursor, head);
+        refill(&mut c);
+        idle(&mut c);
+        put(&mut c, 1, 1 << 3);
+        refill(&mut c);
+    }
+    c.extend_from_slice(&far(top));
+    let mut a = Vec::new();
+    stacks(&mut a);
+    put(&mut a, 0, 1 << 14); // IER0: the mail's vector
+    let top = CODE + a.len() as u32;
+    let mut head = 1;
+    for to_line in 66..69 {
+        for to_access in 11..19 {
+            idle(&mut a);
+            put(&mut a, 1, 1 << 14);
+            put(&mut a, cursor + TOOK, head);
+            nops(&mut a, to_line);
+            port(&mut a, 0x4094, 1); // CTSIIIDR9 bit 0
+            work(&mut a, 53);
+            nops(&mut a, to_access);
+            copy(&mut a, SHARED + 0x1000, 0x3003);
+            head = 3 - head;
+        }
+    }
+    a.extend_from_slice(&far(top));
+    let mut w = Work::of(c, a);
+    w.sends = true;
+    w.points = vec![15_013, 30_011, 45_007];
+    let s = same(&w);
+    assert!(s[0].slots > 100, "the A-DSP woke for each: {:?}", s[0]);
 }
 
 /// The switch turned off and on in the middle, by turns and on a thread: the A-DSP is home at once, with nothing lost.
