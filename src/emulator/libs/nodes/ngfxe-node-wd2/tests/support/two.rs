@@ -462,6 +462,11 @@ pub(crate) fn build(code: &[u32], program: &[u8]) -> Wd2Node {
 
 /// ... with a memory card in its slot.
 pub(crate) fn build_with(code: &[u32], program: &[u8], card: Option<&ngfxe_card::Image>) -> Wd2Node {
+    build_set(code, program, card, &Wd2Options::default())
+}
+
+/// ... and the node's options `o`.
+pub(crate) fn build_set(code: &[u32], program: &[u8], card: Option<&ngfxe_card::Image>, o: &Wd2Options) -> Wd2Node {
     let r = super::board::node(None, false);
     let mut die = vec![0xFF; board_facts(&r).unwrap().nor_bytes()];
     for (k, w) in code.iter().enumerate() {
@@ -481,7 +486,7 @@ pub(crate) fn build_with(code: &[u32], program: &[u8], card: Option<&ngfxe_card:
     let mut n = Wd2Builder::build(
         &r,
         &NodeBuildOptions::default(),
-        &Wd2Options::default(),
+        o,
         Box::new(Quiet),
         media,
         &Accel::default(),

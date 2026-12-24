@@ -19,7 +19,7 @@
 //! | its factory's | [`XLAT_PROFILE`] beside a die the factory made ([`factory_profile_of`]) | the factory, where a stage booted the DSP's own code translated |
 //!
 //! The program's identity is the census's and the catalogue's `CodeId` ([`program_of`]: the SHA-256 of the image's DSP
-//! region), or, for a phone whose DSPs have a program each, its firmware's, read from the image the session starts from.
+//! region), or, for a TIKU or WD2 phone, its firmware's, read from the image the session starts from.
 //! A profile names code addresses and the translator's keys: no
 //! firmware byte, the process's work, never state; a stale one costs time, never exactness.
 

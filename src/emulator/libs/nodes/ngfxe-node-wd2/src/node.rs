@@ -217,6 +217,9 @@ pub struct Wd2Node {
     pub(crate) xlat_setup: crate::mcu_xlat_setup::McuXlatSetup,
     /// The meetings of an address before the DSP's translator makes its block, where not its own number.
     pub(crate) dsp_hot: Option<u32>,
+    /// Each translator's part of a profile ([`Wd2Node::xlat_profile`]) while that translator is off. Not state.
+    #[cfg(dsp_xlat)]
+    pub(crate) xlat_parts: [Vec<u8>; crate::dsp_xlat::PARTS],
 }
 
 impl Wd2Node {
@@ -238,6 +241,8 @@ impl Wd2Node {
             xlat_spare: None,
             xlat_setup: crate::mcu_xlat_setup::McuXlatSetup::default(),
             dsp_hot: None,
+            #[cfg(dsp_xlat)]
+            xlat_parts: Default::default(),
         }
     }
 
@@ -1551,6 +1556,14 @@ const DSP_XLAT: InspectorInfo = InspectorInfo {
     about: "the DSP's translator: runs, instructions, blocks made",
 };
 
+/// The translators' profile, one file: a phone keeps one.
+const XLAT_PROFILE: InspectorInfo = InspectorInfo {
+    at: DSP_AT,
+    name: names::XLAT_PROFILE,
+    kind: InspectorKind::Profile,
+    about: "the translators: what they translated, for a later session's warm start",
+};
+
 /// The MDI's transcript (`--mdi-transcript`), where the DSP runs its own code.
 impl Inspect for Wd2Node {
     fn inspectors(&self, out: &mut Vec<InspectorInfo>) {
@@ -1558,7 +1571,7 @@ impl Inspect for Wd2Node {
             out.push(MCU_XLAT);
         }
         if self.dsp.lead3().is_some_and(|a| a.xlat.is_some()) {
-            out.push(DSP_XLAT);
+            out.extend([DSP_XLAT, XLAT_PROFILE]);
         }
         if self.xlat_refused.is_some() {
             out.push(XLAT_REFUSED);
@@ -1570,6 +1583,7 @@ impl Inspect for Wd2Node {
             (MCU_AT, names::MCU_XLAT_REPORT) => self.mcu_xlat_report().map(Inspection::Text),
             (MCU_AT, names::XLAT_REFUSED) => self.xlat_refused.clone().map(Inspection::Text),
             (DSP_AT, names::XLAT_REPORT) => self.dsp_xlat_report().map(Inspection::Text),
+            (DSP_AT, names::XLAT_PROFILE) => self.xlat_profile().map(Inspection::Bytes),
             _ => None,
         }
     }

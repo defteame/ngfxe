@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! **The profile of a phone with several DSPs**: each DSP's own profile ([`crate::cache::profile_bytes`]) in one file, under
-//! the firmware they were made with. The DSPs run different programs at the same addresses, so what one of them met is
-//! nothing to another, and a phone's folder keeps one file.
+//! **The profile of a phone with several translators**: each one's own profile (a DSP's: [`crate::cache::profile_bytes`]) in
+//! one file, under the firmware they were made with. The processors run different programs at the same addresses, so what
+//! one of them met is nothing to another, and a phone's folder keeps one file. The node says which part is whose.
 //!
 //! | Bytes | What |
 //! |---|---|
 //! | 0..4 | `XLPD` |
-//! | 4..8 | the entries of every part together, where a single DSP's profile has its count |
+//! | 4..8 | the entries of every part together, where a single DSP's profile has its count, and so has each part |
 //! | 8..16 | the firmware's hash |
 //! | 16..24 | the hash of everything else in the file |
-//! | 24..28 | the DSPs |
-//! | then | each part's length in bytes, then the parts, in the DSPs' order |
+//! | 24..28 | the parts |
+//! | then | each part's length in bytes, then the parts, in the node's order; a translator without a profile has an empty one |
 //!
-//! Little-endian; the hashes are FNV-1a. Another firmware's file, a damaged or cut one, one of another number of DSPs and a
+//! Little-endian; the hashes are FNV-1a. Another firmware's file, a damaged or cut one, one of another number of parts and a
 //! single DSP's profile are not read: a cold start, never a refusal of the phone. Like the profile itself it is not state,
 //! and one that is read changes when a block is made, never what it does.
 
@@ -27,7 +27,7 @@ const TAG: &[u8; 4] = b"XLPD";
 const HASH_AT: usize = 16;
 const REST_AT: usize = 24;
 
-/// The parts' profiles, in the DSPs' order, as one file of the firmware known by the bytes `firmware`.
+/// The parts' profiles, in the node's order, as one file of the firmware known by the bytes `firmware`.
 #[must_use]
 pub fn phone_profile_bytes(firmware: &[u8], parts: &[Vec<u8>]) -> Vec<u8> {
     let entries = parts.iter().fold(0u32, |n, p| n.saturating_add(entries_of(p)));
@@ -48,9 +48,9 @@ pub fn phone_profile_bytes(firmware: &[u8], parts: &[Vec<u8>]) -> Vec<u8> {
     out
 }
 
-/// Each of `N` DSPs' profiles from the files in `bytes`, back to back as [`crate::cache::parse_profiles`] reads them: the
+/// Each of `N` translators' profiles from the files in `bytes`, back to back as [`crate::cache::parse_profiles`] reads them: the
 /// phone's own file, then its factory's. A whole file of another firmware than the one known by `firmware` is passed over,
-/// and reading stops at bytes that are not a whole file of `N` DSPs. `None` where none was taken.
+/// and reading stops at bytes that are not a whole file of `N` parts. `None` where none was taken.
 #[must_use]
 pub fn phone_profile_parts<const N: usize>(bytes: &[u8], firmware: &[u8]) -> Option<[Vec<u8>; N]> {
     let firmware = fnv1a64(FNV1A64_OFFSET, firmware);
@@ -98,7 +98,7 @@ fn hash_of(head: &[u8], rest: &[u8]) -> u64 {
     fnv1a64(fnv1a64(FNV1A64_OFFSET, head), rest)
 }
 
-/// The entries a DSP's profile counts in its header.
+/// The entries a part counts in its header; none in an empty one.
 fn entries_of(profile: &[u8]) -> u32 {
     let mut r = Cursor::new(profile);
     r.take(4).and_then(|_| r.le_u32()).unwrap_or(0)

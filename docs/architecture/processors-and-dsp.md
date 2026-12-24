@@ -123,6 +123,10 @@ runs the switches `dsp-batch` and `mcu-lead` take across the machine's steps. A 
 directly. The rest of its memory and the phone's SDRAM it reads through the bus's own calls, and of these it writes
 only the memory no one else sees.
 
+The apps keep a profile of the DSPs' translators beside each phone (`dsp-xlat.xlp`): the addresses of the blocks made
+and the state each was made for, no code. In the phone's next session these blocks are made at their first meeting,
+from the code as it stands then. Another firmware's profile is not taken, and a stale one costs time only.
+
 TIKU's A-DSP uses TI's image and video extensions for transforms, motion estimation and pixel interpolation.
 A block can call the model directly through `Inst::Copr` (`FrontOptions::copr`). The TIKU node turns on the
 translator's `copr` feature.

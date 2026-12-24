@@ -32,6 +32,9 @@ pub struct Wd2Options {
     pub mic_sample: bool,
     /// What the camera sees (`--camera`); `None`: no camera module answers.
     pub camera: Option<ngfxe_part_camera::Scene>,
+    /// An earlier session's profile of the translators ([`crate::Wd2Node::xlat_profile`]'s bytes) for a warm start: its
+    /// blocks are made at first meeting. Not state.
+    pub xlat_profile: Option<alloc::vec::Vec<u8>>,
 }
 
 impl Default for Wd2Options {
@@ -52,6 +55,7 @@ impl Default for Wd2Options {
             mic: None,
             mic_sample: false,
             camera: Some(ngfxe_part_camera::Scene::Pattern),
+            xlat_profile: None,
         }
     }
 }

@@ -10,8 +10,16 @@ use support::two::*;
 
 use ngfxe_emu_core::inspect::{Inspect, Inspection, names};
 use ngfxe_emu_core::{Node, PhoneIo};
-use ngfxe_node_wd2::Wd2Node;
-use ngfxe_node_wd2::levers::DSP_XLAT;
+use ngfxe_isa_c55x::encode::encode_bits;
+use ngfxe_isa_c55x::table::Qual;
+use ngfxe_node_wd2::dsp_xlat::DspRam;
+use ngfxe_node_wd2::levers::{DSP_BATCH, DSP_XLAT};
+use ngfxe_node_wd2::{Wd2Node, Wd2Options};
+use ngfxe_xlat::exec::{Caps, Code, Ctx, Executor, Job, Made, MadeBack, Safe};
+use ngfxe_xlat::guest::Block as _;
+use ngfxe_xlat::ir::Func;
+use ngfxe_xlat_c55x::C55x;
+use ngfxe_xlat_c55x::front::Block;
 
 /// The node of `make` step by step, against the batch interpreted and in blocks, every section the same at each of
 /// `points`; the last, at least one in `share` of whose DSP's instructions ran in blocks.
@@ -95,6 +103,186 @@ fn a_block_in_the_flash_window_finds_the_die_as_it_is() {
     assert_eq!(busy(&n), busy(&slow));
 }
 
+/// The entries a profile's header counts, every translator's together.
+fn entries(profile: &[u8]) -> u32 {
+    assert_eq!(profile.get(..4), Some(&b"XLPD"[..]));
+    u32::from_le_bytes(profile[4..8].try_into().unwrap())
+}
+
+/// The profile a run keeps, given to a second node: the DSP's blocks are made at their first meetings, where without it
+/// none would be, the machine the same; the second node's own profile loses none of them.
+#[test]
+fn a_kept_profile_makes_a_later_node_s_blocks_at_their_first_meeting() {
+    const END: u64 = 80_003;
+    let code = at_the_timer(4_001, 30, Meets::Waited);
+    let start = |kept: Option<Vec<u8>>, hot: u32| {
+        let o = Wd2Options {
+            xlat_profile: kept,
+            ..Wd2Options::default()
+        };
+        let mut n = stacked(build_set(&code, &dsp(), None, &o), CODE);
+        assert!(n.set_speed(DSP_BATCH, true) && n.use_dsp_executor(Safe::new(), hot));
+        run(&mut n, END);
+        n
+    };
+    let kept = |n: &Wd2Node| match n.inspect("wd2.dsp", names::XLAT_PROFILE) {
+        Some(Inspection::Bytes(b)) => b,
+        other => panic!("{other:?}"),
+    };
+    let mut first = start(None, 1);
+    let profile = kept(&first);
+    assert!(entries(&profile) > 1);
+    let (cold, mut warm) = (start(None, 60_000), start(Some(profile.clone()), 60_000));
+    assert_eq!(ran(&cold).2, 0);
+    assert_eq!(entries(&kept(&cold)), 0);
+    let (blocks, all, made) = ran(&warm);
+    assert!(made > 1 && blocks > all / 2, "{blocks} of {all} in {made} blocks");
+    assert!(entries(&kept(&warm)) >= entries(&profile));
+    assert!(state(&mut first) == state(&mut warm));
+}
+
+/// The safe executor with makings away, each done at once and handed back when the run next asks: the blocks of a kept
+/// profile are made ahead of their first meeting, from the state it names.
+struct Away {
+    safe: Safe,
+    back: Vec<MadeBack<Block, Code>>,
+}
+
+type Dsp = C55x<DspRam>;
+
+impl Executor<Dsp> for Away {
+    type Code = Code;
+    fn caps(&self) -> Caps {
+        Caps {
+            makes_away: true,
+            ..Executor::<Dsp>::caps(&self.safe)
+        }
+    }
+    fn compile(&mut self, f: &Func) -> Code {
+        Executor::<Dsp>::compile(&mut self.safe, f)
+    }
+    fn run(&mut self, code: &Code, ctx: &mut Ctx<'_, Dsp>) -> u16 {
+        self.safe.run(code, ctx)
+    }
+    fn make_away(&mut self, id: u64, job: Job<Block>) -> bool {
+        let made = job();
+        let code = match &made {
+            Made::Block(b, _) => Some(Executor::<Dsp>::compile(&mut self.safe, b.func())),
+            _ => None,
+        };
+        self.back.push((id, made, code));
+        true
+    }
+    fn made(&mut self, out: &mut Vec<MadeBack<Block, Code>>) {
+        out.append(&mut self.back);
+    }
+}
+
+/// A kept profile names every register its blocks were made from: made ahead from it, they are the blocks the run enters, and
+/// it makes no other. The DSP turns through the full-rate speech decoder's bundle, a circular pointer in it at rest on an
+/// accumulator's word, which a block takes at its buffer's start and its index.
+#[test]
+fn the_blocks_of_a_kept_profile_are_the_ones_the_run_enters() {
+    const END: u64 = 80_003;
+    /// `MACR.CR *AR7, *CDP+, AC1 :: MACR *AR0+, *CDP+, AC3`.
+    const FILTER: &str = "10000011 mmmmmmnn nnnn00cc uwddbbgr";
+    let mut p = Vec::new();
+    // the buffers' sizes and starts and the pointers, as registers in memory: AR7's word is AC3's high one, 29h
+    for (word, v) in [
+        (0x19, 8),      // BK03
+        (0x30, 4),      // BK47
+        (0x31, 8),      // BKC
+        (0x32, 0x3100), // BSA01
+        (0x35, 0x20),   // BSA67
+        (0x36, 0x3200), // BSAC
+        (0x10, 1),      // AR0
+        (0x17, 0x09),   // AR7
+        (0x27, 2),      // CDP
+    ] {
+        put(&mut p, word, v);
+    }
+    let top = CODE + p.len() as u32;
+    let fields = [(b'm', 7 << 3), (b'n', 1), (b'c', 1), (b'd', 1), (b'b', 3), (b'r', 1)];
+    for _ in 0..4 {
+        let bundle = encode_bits(FILTER, &fields, false, None, &[Qual::Cr]).unwrap();
+        p.extend_from_slice(bundle.bytes());
+    }
+    add_one(&mut p, TURNS);
+    p.extend_from_slice(&far(top));
+    let start = |kept: Option<Vec<u8>>| {
+        let o = Wd2Options {
+            xlat_profile: kept,
+            ..Wd2Options::default()
+        };
+        let code = at_the_timer(4_001, 30, Meets::Waited);
+        let mut n = stacked(build_set(&code, &p, None, &o), CODE);
+        let exec = Away {
+            safe: Safe::new(),
+            back: Vec::new(),
+        };
+        assert!(n.set_speed(DSP_BATCH, true) && n.use_dsp_executor(exec, 1));
+        run(&mut n, END);
+        let profile = n.xlat_profile().unwrap();
+        let names = u64::from(entries(&profile));
+        (n, profile, names)
+    };
+    let (mut first, profile, kept) = start(None);
+    let (blocks, all, made) = ran(&first);
+    assert!(
+        made > 1 && made == kept && blocks > all / 2,
+        "{blocks} of {all} in {made} of {kept}"
+    );
+    assert!(own(&first, TURNS) > 500);
+    let (mut again, _, after) = start(Some(profile));
+    let report = again.dsp_xlat_report().unwrap();
+    assert!(
+        report.contains("handed off ahead") && !report.contains("(0 handed off"),
+        "{report}"
+    );
+    assert_eq!((ran(&again).2, after), (kept, kept), "{report}");
+    assert!(state(&mut first) == state(&mut again));
+}
+
+/// Another firmware's profile, a damaged one and none are not taken, and the machine is the same; one taken while the
+/// translator is off waits for the switch, and one switched off leaves its own for the next.
+#[test]
+fn a_profile_is_taken_for_its_firmware_and_outlives_the_switch() {
+    const END: u64 = 80_003;
+    let node = |period: u32| {
+        let code = at_the_timer(period, 30, Meets::Waited);
+        stacked(build(&code, &dsp()), CODE)
+    };
+    let mut first = node(4_001);
+    assert!(first.set_speed(DSP_BATCH, true) && first.use_dsp_executor(Safe::new(), 1));
+    run(&mut first, END);
+    let profile = first.xlat_profile().unwrap();
+    let n = entries(&profile);
+    assert!(n > 1);
+    // another firmware's, a damaged one, one cut short, none
+    let mut bad = profile.clone();
+    *bad.last_mut().unwrap() ^= 1;
+    for (period, p) in [
+        (4_003, &profile[..]),
+        (4_001, &bad),
+        (4_001, &profile[..40]),
+        (4_001, &[]),
+    ] {
+        let mut m = node(period);
+        assert!(!m.warm_xlat(p));
+        assert!(m.set_speed(DSP_BATCH, true) && m.use_dsp_executor(Safe::new(), 60_000));
+        run(&mut m, END);
+        assert_eq!((ran(&m).2, entries(&m.xlat_profile().unwrap())), (0, 0), "{period}");
+    }
+    // off: nothing to keep, until the switch; off again: its own waits for the next
+    let mut m = node(4_001);
+    assert!(m.warm_xlat(&profile) && m.xlat_profile().is_none());
+    for _ in 0..2 {
+        assert!(m.set_speed(DSP_XLAT, true));
+        assert_eq!(entries(&m.xlat_profile().unwrap()), n);
+        assert!(m.set_speed(DSP_XLAT, false) && m.xlat_profile().is_none());
+    }
+}
+
 /// The switch: off as built, one of the apps', a translator while it is on, its report at the DSP's place then alone.
 #[test]
 fn the_switch_sets_a_translator_and_takes_it_away() {
@@ -102,7 +290,9 @@ fn the_switch_sets_a_translator_and_takes_it_away() {
     let listed = |n: &Wd2Node| {
         let mut v = Vec::new();
         n.inspectors(&mut v);
-        v.iter().any(|i| i.at == "wd2.dsp" && i.name == names::XLAT_REPORT)
+        let at = |name| v.iter().any(|i| i.at == "wd2.dsp" && i.name == name);
+        assert_eq!(at(names::XLAT_REPORT), at(names::XLAT_PROFILE));
+        at(names::XLAT_REPORT)
     };
     assert!(n.app_speed_switches().contains(&DSP_XLAT));
     assert!(!listed(&n) && n.inspect("wd2.dsp", names::XLAT_REPORT).is_none());

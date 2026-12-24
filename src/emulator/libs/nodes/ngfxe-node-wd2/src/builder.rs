@@ -1136,6 +1136,11 @@ impl Wd2Builder {
             n.fab.d.gpio.drive(u32::from(line), Some(false));
         }
         n.spawn.clone_from(&accel.spawn);
+        // an earlier session's profile: its blocks made at first meeting once a switch turns their translator on; one not
+        // this firmware's leaves the start cold
+        if let Some(p) = &knobs.xlat_profile {
+            let _ = n.warm_xlat(p);
+        }
         n.fab.d.cols.keys = cols;
         n.keys = keys;
         n.release_keys();
