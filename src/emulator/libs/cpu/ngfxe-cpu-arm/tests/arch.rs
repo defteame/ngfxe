@@ -1324,6 +1324,82 @@ fn the_ti915t_s_save_sets_the_core_back_from_a_later_point() {
     }
 }
 
+/// A breakpoint reported just before the save is passed by the run after it each time the save is set again, its
+/// instruction run; one met since is reported again.
+#[test]
+fn a_breakpoint_just_reported_is_passed_again_after_a_set_back() {
+    let mut bus = Ram::new();
+    bus.arm(ENTRY, &[mov(1, 1, 0), mov(2, 2, 0), mov(3, 3, 0)]);
+    let mut cpu = core::<Ti915tLe>();
+    let stop = |at: u32| RunExit::Breakpoint { pc: u64::from(at) };
+    for at in [ENTRY + 4, ENTRY + 8] {
+        assert!(cpu.debug().add_breakpoint(u64::from(at), true));
+    }
+    assert_eq!(cpu.run(&mut bus, Time(100)), stop(ENTRY + 4));
+    let s = cpu.save();
+    for k in 0..2 {
+        assert_eq!(cpu.run(&mut bus, Time(100)), stop(ENTRY + 8), "run {k}");
+        assert_eq!((cpu.gpr(1), cpu.gpr(2), cpu.gpr(3)), (1, 2, 0), "run {k}");
+        cpu.restore(&s);
+        assert_eq!((cpu.pc(), cpu.gpr(2)), (ENTRY + 4, 0));
+    }
+}
+
+/// A table's entry written after the save, the TLB emptied and the new page read: with the core and the table's word set
+/// back, the core reads the old page.
+#[test]
+fn a_set_back_reads_the_old_page_where_a_table_moved_since() {
+    const PAGE: u32 = 0x10_0000;
+    let mut bus = tabled(2 * RAM);
+    bus.w32(0x2000, 1);
+    bus.w32(PAGE + 0x2000, 2);
+    bus.arm(ENTRY, &[ldr(1, 0, 0), str(3, 4, 0), mcr(0, 8, 7, 0), ldr(1, 0, 0)]);
+    let mut cpu = mapped::<Ti915tLe>(ENTRY, true);
+    for (r, v) in [(0, PAGE + 0x2000), (3, PAGE | (3 << 10) | 0b10), (4, TTB + 4)] {
+        cpu.set_gpr(r, v);
+    }
+    run_n(&mut cpu, &mut bus, 1);
+    assert_eq!(cpu.gpr(1), 1);
+    let (s, word) = (cpu.save(), bus.r32(TTB + 4));
+    run_n(&mut cpu, &mut bus, 3);
+    assert_eq!(cpu.gpr(1), 2, "the new page");
+    cpu.restore(&s);
+    bus.w32(TTB + 4, word);
+    cpu.set_gpr(PC, ENTRY);
+    run_n(&mut cpu, &mut bus, 1);
+    assert_eq!(cpu.gpr(1), 1, "the old one");
+}
+
+/// A register of the MMU's or CP15's written after the save (the domains, the fault registers, the TLB lockdown, the
+/// process id) is the save's again after a set-back: the core reads it so, and its memory as before. The TLB is kept.
+#[test]
+fn a_set_back_undoes_a_coprocessor_register_s_write() {
+    const READS: u32 = ENTRY + 0x100;
+    for (crn, v, old) in [
+        (3, 0, 1),
+        (5, 2, 0),
+        (6, 0x123, 0),
+        (10, 0x0E30_0000, 0),
+        (13, 0x0200_0000, 0),
+    ] {
+        let mut bus = tabled(2 * RAM);
+        bus.w32(0x2000, 7);
+        bus.arm(ENTRY, &[ldr(1, 4, 0), mcr(0, crn, 0, 0)]);
+        bus.arm(READS, &[mrc(2, crn, 0, 0), ldr(3, 4, 0)]);
+        let mut cpu = mapped::<Ti915tLe>(ENTRY, true);
+        cpu.set_gpr(0, v);
+        cpu.set_gpr(4, 0x2000);
+        run_n(&mut cpu, &mut bus, 1);
+        let (s, tlb) = (cpu.save(), cpu.mmu().counts());
+        run_n(&mut cpu, &mut bus, 1);
+        cpu.restore(&s);
+        assert_eq!(cpu.mmu().counts(), tlb, "c{crn}");
+        cpu.set_gpr(PC, READS);
+        run_n(&mut cpu, &mut bus, 2);
+        assert_eq!((cpu.gpr(2), cpu.gpr(3)), (old, 7), "c{crn}");
+    }
+}
+
 /// A coprocessor write that leaves CP15's and the MMU's registers as a save holds them (a cache's operation, the TLB's)
 /// moves nothing a set-back to the save puts back; one that writes a register does.
 #[test]
