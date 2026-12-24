@@ -18,9 +18,13 @@ ngfxe builds its flash image from Nokia's package.
   its dots, their soft shadow and the grain of the glass as the 2300's.
 - The 1100 has no soft keys: the Menu key under its display confirms, and C goes back. The computer's keys for the soft
   keys and the call keys press these two.
+- *Phone content* reads the 1100's own contacts. Its firmware gives a PC nothing of its calls, messages and calendar.
 
 ### Every phone
 
+- *Phone content* reads the 2300's own contacts, where every list ended with "The phone didn't answer".
+- The 1600 gives a PC neither its calls nor its calendar, and *Phone content* showed both as empty. *Calls* now says how
+  many could not be read, and *Calendar* ends with "The phone didn't answer".
 - On phones and tablets, the back camera is used unless you choose another one.
 
 ## 0.4.6 — 2026-12-19

@@ -15,7 +15,7 @@ added to a running phone, and deleted from it. All of this is in the web app and
 7250i, 5140, 3220, 6020 and 3100. Builds that include the 6230 also handle its memory card. The 8310 has no files.
 While it runs, you can look at, save and export its
 [contacts, messages, calendar and calls](#contacts-messages-calendar-and-calls). The 1600, the 2300 and the 1100 have
-no files either.
+no files either, and give their own contacts alone.
 
 On this page:
 
@@ -105,6 +105,10 @@ and *Cancel* ends the read. Nothing on the phone changes: a message you have not
 
 A phone that has just started takes up to some ten seconds to get to its SIM card, where it keeps most texts. A list
 waits for that. Without a card, or before its PIN is given, you get what the phone itself keeps, and the list says so.
+
+The 1600, the 2300 and the 1100 give a PC the phone's own contacts alone. The contacts on the SIM card, the calls, the
+messages and the calendar stay on the phone: *Calls* says how many could not be read, *Messages* and *Calendar* end with
+"The phone didn't answer", and an export needs these two unticked.
 
 Contacts are saved as a vCard and a table, a conversation as a page to read, and the calendar as an iCalendar file.
 

@@ -212,9 +212,9 @@ The phone keeps what it was offered (at most 8 apps, 316 KB each). It is offered
 
 *Phone content*, beside a running phone and (as *Phone content…*) in a phone's ⋯ menu on Home, shows what a phone holds:
 its photos, tones, apps and other files, and its contacts, messages, calendar and calls. It saves the ones you choose
-and adds files to a running phone. *Export all content…* takes everything. The 8310 and the 1600 have no files, so they
-show the contacts, messages, calendar and calls alone, while the phone runs. The 2300 and the 1100 have no files either,
-and what they show is not tested yet. [Phone content](phone-content.md) has the rest.
+and adds files to a running phone. *Export all content…* takes everything. The 8310 has no files, so it shows the
+contacts, messages, calendar and calls alone, while it runs. The 1600, the 2300 and the 1100 have no files either, and
+give their own contacts alone. [Phone content](phone-content.md) has the rest.
 
 ### Calls and messages
 
