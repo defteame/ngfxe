@@ -22,7 +22,7 @@ use ngfxe_emu_core::build::Spawner;
 
 use crate::ears::Ears;
 use crate::gain::{Gain, Meter};
-use crate::second::{Body, Place, Rec, Second, Start, Truth, Work};
+use crate::second::{Body, Place, Rec, Second, Start, Truth, Why, Work};
 use crate::wire::{pack, unpack};
 
 /// Records the ring holds.
@@ -225,7 +225,7 @@ fn serve(mut s: Second, l: &Line) {
         } else if out && !s.halted() && wanted != u64::MAX && wanted > s.front() {
             still += 1;
             if still == STILL {
-                s.give_up();
+                s.give_up(Why::Still);
                 let _ = l.publish(&s, &mut made, epoch);
             }
         }

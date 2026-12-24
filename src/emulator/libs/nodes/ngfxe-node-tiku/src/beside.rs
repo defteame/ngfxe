@@ -105,8 +105,8 @@ pub struct TwoCoresStats {
     /// Times it came home: asked for (a save, a switch), then the second node's own reasons (a new page of code, code
     /// in the SDRAM, its transfer block, an access refused, a stop), an input of the machine's, code written by others,
     /// a host with no processor core to spare ([`crate::gain`]), its block met by another master, a standstill between
-    /// the two nodes.
-    pub homes: [u64; 11],
+    /// the two nodes, nothing for it to do.
+    pub homes: [u64; 12],
     /// Set-backs: a value read, lines given, lines that never came; then forced: after a read, at a step's top, after
     /// the run in a step.
     pub backs: [u64; 6],
@@ -316,11 +316,12 @@ pub(crate) struct Beside {
     pub(crate) stretch: u64,
     /// The A-DSP stays home while the phone listens to its microphone.
     pub(crate) deaf: bool,
-    /// The step and the A-DSP's instructions at the last look whether it works ([`TikuNode::beside_works`]).
-    look: (u64, u64),
+    /// The step and the A-DSP's instructions at the last look whether it works ([`TikuNode::beside_works`]); `None`
+    /// where what it did before says nothing.
+    look: Option<(u64, u64)>,
     /// The step the device phase must come to for the A-DSP.
     due: u64,
-    /// It goes out wherever it can, idle or not (a test's).
+    /// It goes out wherever it can and stays there, idle or not (a test's).
     idle: bool,
     rest: u64,
     pause: u64,
@@ -366,7 +367,7 @@ impl Beside {
             hears: None,
             stretch: STRETCH,
             deaf: false,
-            look: (0, 0),
+            look: None,
             idle: false,
             due: u64::MAX,
             rest: 0,
@@ -416,7 +417,7 @@ impl Beside {
         format!(
             "two-cores out {} time(s), {} steps; {} slots, {} accesses; heard {}, set back at a word heard {}; \
              homes: asked {} page {} sdram {} transfer {} \
-             access {} stop {} input {} code {} busy {} block {} still {}; backs: value {} line {} no line {}, forced: read {} top {} \
+             access {} stop {} input {} code {} busy {} block {} still {} idle {}; backs: value {} line {} no line {}, forced: read {} top {} \
              tail {}; {w}",
             c.outs,
             c.steps_out,
@@ -435,6 +436,7 @@ impl Beside {
             c.homes[8],
             c.homes[9],
             c.homes[10],
+            c.homes[11],
             c.backs[0],
             c.backs[1],
             c.backs[2],
@@ -536,8 +538,9 @@ impl Fab {
         b.out = false;
         b.count.homes[why] += 1;
         b.count.steps_out += step.saturating_sub(b.since);
-        // a page is met once, a save asks nothing of the A-DSP; the rest may come again at once
-        if why == For::Settle as usize || why == Why::Page as usize {
+        // a page is met once, a save asks nothing of the A-DSP, and one with nothing to do is out again when it works;
+        // the rest may come again at once
+        if [For::Settle as usize, Why::Page as usize, Why::Idle as usize].contains(&why) {
             b.rest = step + 1;
         } else {
             if step.saturating_sub(b.since) > 16 * b.pause {
@@ -546,6 +549,9 @@ impl Fab {
                 b.pause = (2 * b.pause).min(PAUSE_MAX);
             }
             b.rest = step + b.pause;
+        }
+        if why == Why::Idle as usize {
+            b.look = None;
         }
         let n = b.n;
         if let Some(h) = b.peer.as_mut().map(|p| p.home(self, n, step)) {
@@ -711,13 +717,13 @@ impl TikuNode {
         if b.idle {
             return true;
         }
-        let steps = now.saturating_sub(b.look.0);
+        let (at, from) = *b.look.get_or_insert((now, done));
+        let steps = now.saturating_sub(at);
         if steps < LOOK {
             return false;
         }
-        let works = done.saturating_sub(b.look.1).saturating_mul(WORKS) >= steps;
-        b.look = (now, done);
-        works
+        b.look = Some((now, done));
+        done.saturating_sub(from).saturating_mul(WORKS) >= steps
     }
 
     /// Whether the A-DSP may go out now, at a step's top.
@@ -747,7 +753,7 @@ impl TikuNode {
         nor: usize,
         xlat: XlatAsk,
         spawn: Option<&Spawner>,
-        every: u64,
+        (every, idle): (u64, bool),
     ) -> Option<Second> {
         let (n, m, o) = made_of;
         let nor = LaidMedia::one(crate::NOR_SLOT, alloc::vec![0u8; nor].into_boxed_slice());
@@ -764,7 +770,7 @@ impl TikuNode {
         if xlat.on {
             let _ = twin.set_dsp_xlat(true);
         }
-        Some(Second::new(Box::new(twin), every))
+        Some(Second::new(Box::new(twin), every, idle))
     }
 
     /// The other end of the A-DSP's work, made where there is none.
@@ -780,7 +786,14 @@ impl TikuNode {
         {
             let cfg = *self.dsps.as_deref()?[A].agent.core().config();
             let board = b.made_of.0.board.id;
-            return Some(Peer::Line(Box::new(Lined::new(l, cfg, board, nor, xlat, b.every))));
+            return Some(Peer::Line(Box::new(Lined::new(
+                l,
+                cfg,
+                board,
+                nor,
+                xlat,
+                (b.every, b.idle),
+            ))));
         }
         #[cfg(dsp_xlat)]
         let spawn = self.spawn.as_ref();
@@ -789,11 +802,11 @@ impl TikuNode {
         #[cfg(not(target_arch = "wasm32"))]
         if !b.turns {
             let core = b.core.as_ref()?;
-            let (made_of, spawn, every) = (b.made_of.clone(), spawn.cloned(), b.every);
-            let make = move || TikuNode::twin(&made_of, nor, xlat, spawn.as_ref(), every);
+            let (made_of, spawn, how) = (b.made_of.clone(), spawn.cloned(), (b.every, b.idle));
+            let make = move || TikuNode::twin(&made_of, nor, xlat, spawn.as_ref(), how);
             return Some(Peer::Thread(Box::new(crate::link::Threaded::new(make, core))));
         }
-        let s = TikuNode::twin(&b.made_of, nor, xlat, spawn, b.every)?;
+        let s = TikuNode::twin(&b.made_of, nor, xlat, spawn, (b.every, b.idle))?;
         Some(Peer::Turns(Box::new(s), Watch::new(b.line.take())))
     }
 
@@ -1201,6 +1214,8 @@ impl TikuNode {
             b.out = false;
             b.came = None;
             b.rest = 0;
+            // the steps may be earlier ones
+            b.look = None;
             self.fab.a_out = false;
             // the NOR may be another
             b.flash = None;

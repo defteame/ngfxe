@@ -71,6 +71,8 @@ pub(crate) enum Why {
     Stop,
     /// The machine's node waits and nothing is to do here: something between the two went wrong.
     Still = 10,
+    /// It has nothing to do ([`IDLE`]).
+    Idle,
 }
 
 /// One record.
@@ -223,8 +225,18 @@ pub(crate) struct Second {
     pub(crate) every: u64,
     front: u64,
     halted: bool,
+    /// It stays out where the core has nothing to do too.
+    idle: bool,
+    /// The step and the core's instructions when it was last seen at work ([`Second::idles`]).
+    work_at: (u64, u64),
     pub(crate) work: Work,
 }
+
+/// The steps in which a core that ran fewer than [`BUSY`] instructions has nothing to do, ten milliseconds of the
+/// phone's time. In a call it runs some 340,000 in them, with a key's tone 120,000, idle 2,500 \[I: counted in the
+/// 6230's scenes\]. Kept out it would hold a second core of the host's awake for nothing.
+const IDLE: u64 = 260_000;
+const BUSY: u64 = 16_250;
 
 /// No network: the second node hears none.
 pub(crate) struct NoNet;
@@ -617,7 +629,7 @@ impl TikuNode {
 
 impl Second {
     /// The second node over `node`, just built.
-    pub(crate) fn new(mut node: Box<TikuNode>, every: u64) -> Second {
+    pub(crate) fn new(mut node: Box<TikuNode>, every: u64, idle: bool) -> Second {
         node.fab.second = Some(Box::new(Log {
             recs: VecDeque::new(),
             base: 0,
@@ -640,6 +652,8 @@ impl Second {
             every,
             front: 0,
             halted: false,
+            idle,
+            work_at: (0, 0),
             work: Work::default(),
         }
     }
@@ -726,7 +740,26 @@ impl Second {
         let t = Time(ticks(f.cx.now));
         agent.follow(&mut n.agents[1 + A], t);
         self.front = n.fab.cx.now;
+        self.work_at = (self.front, self.done());
         self.keep();
+    }
+
+    /// The core's instructions.
+    fn done(&self) -> u64 {
+        let d = self.node.dsps.as_deref().expect("the DSPs");
+        d[A].agent.core().instret()
+    }
+
+    /// Whether the core has had nothing to do for [`IDLE`] steps.
+    fn idles(&mut self) -> bool {
+        let (now, done) = (self.front, self.done());
+        let (at, from) = self.work_at;
+        // a set-back may take both below what they were
+        if now < at || done < from || done - from >= BUSY {
+            self.work_at = (now, done);
+            return false;
+        }
+        !self.idle && now - at >= IDLE
     }
 
     /// Keeps the point it stands at: the top of a step, its lines given.
@@ -778,6 +811,10 @@ impl Second {
             let now = self.node.fab.cx.now;
             self.front = now;
             if each(self) || now >= limit {
+                break;
+            }
+            if self.idles() {
+                self.give_up(Why::Idle);
                 break;
             }
             if self.kept.back().is_none_or(|k| now >= k.step + self.every) {
@@ -843,7 +880,7 @@ impl Second {
     }
 
     /// The core goes home at the step it stands at.
-    pub(crate) fn give_up(&mut self) {
+    pub(crate) fn give_up(&mut self, why: Why) {
         let step = self.front;
         self.log().recs.push_back(Rec {
             step,
@@ -851,7 +888,7 @@ impl Second {
             kind: Kind::Home,
             after: false,
             at: 0,
-            value: Why::Still as u64,
+            value: why as u64,
         });
         self.halted = true;
         self.work.homes += 1;

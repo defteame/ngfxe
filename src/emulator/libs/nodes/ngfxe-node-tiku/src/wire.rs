@@ -106,6 +106,8 @@ pub(crate) struct Make {
     pub(crate) xlat: XlatAsk,
     /// Steps between its kept points.
     pub(crate) every: u64,
+    /// It stays out where the A-DSP has nothing to do too.
+    pub(crate) idle: bool,
 }
 
 impl Make {
@@ -118,6 +120,7 @@ impl Make {
         v.bool(&mut self.xlat.plain_fetch);
         v.bool(&mut self.xlat.close_trial);
         v.u64(&mut self.every);
+        v.bool(&mut self.idle);
     }
 
     /// The order's, where `b` is one.
@@ -131,6 +134,7 @@ impl Make {
                 close_trial: false,
             },
             every: 0,
+            idle: false,
         };
         let mut v = Loader::new("two-cores", b.strip_prefix(&[MAKE])?);
         m.visit(&mut v);

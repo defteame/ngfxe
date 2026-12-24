@@ -22,7 +22,7 @@ use crate::config::TikuOptions;
 use crate::ears::Ears;
 use crate::gain::{Gain, Meter};
 use crate::node::TikuNode;
-use crate::second::{Body, Place, Rec, Second, Start, Truth};
+use crate::second::{Body, Place, Rec, Second, Start, Truth, Why};
 use crate::wire::{Item, Make, Order, WORDS, Wire};
 
 /// Words the ring holds, at least: whole items.
@@ -111,14 +111,14 @@ pub(crate) struct Lined {
 
 impl Lined {
     /// The line to a second node of `board`, `nor` bytes of flash, its translator on or off, `every` steps between its
-    /// kept points.
+    /// kept points, out where the A-DSP is `idle` or not.
     pub(crate) fn new(
         mut line: Box<dyn NearLine>,
         cfg: Config,
         board: &str,
         nor: usize,
         xlat: XlatAsk,
-        every: u64,
+        (every, idle): (u64, bool),
     ) -> Lined {
         let mut wire = Wire::new(cfg);
         let mut bytes = Vec::new();
@@ -128,6 +128,7 @@ impl Lined {
                 nor: nor as u64,
                 xlat,
                 every,
+                idle,
             }),
             &mut bytes,
         );
@@ -341,7 +342,7 @@ pub fn serve(l: &mut dyn FarLine, find: impl Fn(&str) -> Option<ResolvedNode>) -
     let Some(m) = Make::of(&bytes) else { return false };
     let Some(r) = find(&m.board) else { return false };
     let made_of = (r, NodeBuildOptions::default(), TikuOptions::default());
-    let Some(s) = TikuNode::twin(&made_of, m.nor as usize, m.xlat, None, m.every) else {
+    let Some(s) = TikuNode::twin(&made_of, m.nor as usize, m.xlat, None, (m.every, m.idle)) else {
         return false;
     };
     let Some(cfg) = s.config() else { return false };
@@ -437,7 +438,7 @@ fn run(mut s: Second, cfg: Config, l: &mut dyn FarLine) {
         last = Some(k);
         if still != 0 {
             if still == STILL && !s.halted() {
-                s.give_up();
+                s.give_up(Why::Still);
             }
             gather(&s, &mut made, &mut words, (0, 0));
             put(&mut words, l);
@@ -524,7 +525,7 @@ mod tests {
                 items,
                 words: Vec::new(),
             };
-            let mut l = Lined::new(Box::new(line), Config::default(), "", 0, xlat, 1);
+            let mut l = Lined::new(Box::new(line), Config::default(), "", 0, xlat, (1, false));
             l.wait(0, 0, FRONT - 1);
             assert_eq!(l.front(), Some(FRONT), "{items} items");
         }

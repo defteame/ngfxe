@@ -19,7 +19,7 @@ use ngfxe_emu_core::build::{Accel, LaidMedia, LaidMedium, NodeBuildOptions, Spaw
 use ngfxe_emu_core::line::{FarLine, Lines, Look, NearLine};
 use ngfxe_emu_core::surface::PhoneIo;
 use ngfxe_emu_core::{AgentId, Node, Plain, StepNode, Time};
-use ngfxe_emu_state::{Visitor, save};
+use ngfxe_emu_state::{Loader, Visitor, save};
 use ngfxe_ip_upp::ctsi::dsp::RTC_TX;
 use ngfxe_ip_upp::ctsi::tdma::LINE_TX;
 use ngfxe_ip_wd2::brain::{self, Row};
@@ -602,6 +602,9 @@ const WAYS: [&[&str]; 14] = [
     &["line", "stay", "random.5", "home.401"],
 ];
 
+/// In a way of [`same_in`]'s: the A-DSP is home where it has nothing to do, as built.
+const HOME_IDLE: &str = "home where it idles";
+
 /// `w` by turns on one node, against the A-DSP on a core of its own in every way: what each did.
 fn same(w: &Work) -> Vec<TwoCoresStats> {
     same_in(w, &WAYS)
@@ -619,7 +622,7 @@ fn same_in(w: &Work, ways: &[&[&str]]) -> Vec<TwoCoresStats> {
     assert_eq!(one.two_cores_stats().outs, 0, "off as built");
     let of = |way: &[&str]| {
         let mut two = w.build();
-        for name in way {
+        for name in way.iter().filter(|n| **n != HOME_IDLE) {
             if let Some(lost) = match *name {
                 "line" => Some(0),
                 "line that loses" => Some(2),
@@ -632,7 +635,8 @@ fn same_in(w: &Work, ways: &[&[&str]]) -> Vec<TwoCoresStats> {
             assert!(two.set_speed(&format!("{TWO_CORES}.{name}"), true), "{name}");
         }
         // so that it is out from the first step on
-        assert!(two.set_speed(&format!("{TWO_CORES}.idle"), true));
+        let out = !way.contains(&HOME_IDLE);
+        assert!(two.set_speed(&format!("{TWO_CORES}.idle"), out));
         assert!(two.set_speed(TWO_CORES, true));
         let mut says = Vec::new();
         for (&p, (lines, want)) in w.points.iter().zip(&want) {
@@ -1198,4 +1202,75 @@ fn an_idle_a_dsp_stays_home() {
     assert_eq!(outs(idles.clone(), None), 0, "idle: at home");
     assert_eq!(outs(works, None), 1, "at work: out");
     assert_eq!(outs(idles, Some("idle")), 1, "and out idle where a test asks for it");
+}
+
+/// An A-DSP that works a while and then sleeps for good: it goes out for its work, and comes home ten milliseconds of the
+/// phone's time after it.
+#[test]
+fn an_a_dsp_with_nothing_more_to_do_comes_home() {
+    let mut c = Vec::new();
+    work(&mut c, 40);
+    count(&mut c, SHARED + 0x1000);
+    c.extend_from_slice(&far(CODE));
+    let mut a = Vec::new();
+    stacks(&mut a);
+    for _ in 0..3 {
+        work(&mut a, 4_095);
+        copy(&mut a, SHARED + 0x1000, SHARED + 0x1001);
+    }
+    idle(&mut a);
+    let mut w = Work::of(c, a);
+    w.points = vec![60_011, 800_001];
+    for s in same_in(
+        &w,
+        &[
+            &["turns", HOME_IDLE],
+            &["stay", HOME_IDLE],
+            &["stay", "back.3", "every.1000", HOME_IDLE],
+            &["line", "stay", HOME_IDLE],
+        ],
+    ) {
+        assert_eq!(s.homes[11], 1, "{s:?}");
+        assert!((20_000..600_000).contains(&s.steps_out), "{s:?}");
+    }
+    let s = same_in(&w, &[&["turns"]]);
+    assert_eq!(
+        s[0].homes[11], 0,
+        "out all the same where a test asks for it: {:?}",
+        s[0]
+    );
+}
+
+/// A state from an earlier step is loaded: whether the A-DSP works is looked at from there on.
+#[test]
+fn it_goes_out_after_an_earlier_state_is_loaded() {
+    let mut c = Vec::new();
+    idle(&mut c);
+    c.extend_from_slice(&far(CODE));
+    let mut a = Vec::new();
+    work(&mut a, 40);
+    count(&mut a, 0x3000);
+    a.extend_from_slice(&far(CODE));
+    let mut n = Work::of(c, a).build();
+    assert!(n.set_speed(&format!("{TWO_CORES}.turns"), true));
+    assert!(n.set_speed(TWO_CORES, true));
+    let mut said = Vec::new();
+    run(&mut n, 5_003, &mut said);
+    let early = state(&mut n);
+    for step in [200_003, 300_007] {
+        run(&mut n, step, &mut said);
+        n.settle();
+    }
+    run(&mut n, 300_103, &mut said);
+    let outs = n.two_cores_stats().outs;
+    assert!(outs > 1, "{:?}", n.two_cores_lines());
+    for (i, (name, bytes)) in early.iter().enumerate() {
+        let mut l = Loader::new("test", bytes);
+        n.visit_section(i, &mut l);
+        assert!(l.into_error().is_none(), "{name}");
+    }
+    n.loaded();
+    assert_eq!(n.clock().steps, 5_003);
+    run(&mut n, 80_009, &mut said);
+    assert!(n.two_cores_stats().outs > outs, "{:?}", n.two_cores_lines());
 }
