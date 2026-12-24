@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: MPL-2.0
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { FarEnd, NearEnd, secondCore } from "../src/second.ts";
+
+/** `x`, which is there. */
+function must<T>(x: T | null | undefined): T {
+  if (x === null || x === undefined) throw new Error("it is not there");
+  return x;
+}
+
+/** A page's worker scope with `cores` processor cores, isolated or not, and the workers it started. */
+function scope(cores: number, isolated = true): { sent: SharedArrayBuffer[]; spawn: () => Worker } {
+  const sent: SharedArrayBuffer[] = [];
+  class Fake {
+    onerror: (() => void) | null = null;
+    postMessage(sab: SharedArrayBuffer): void {
+      sent.push(sab);
+    }
+  }
+  vi.stubGlobal("Worker", Fake);
+  vi.stubGlobal("crossOriginIsolated", isolated);
+  vi.stubGlobal("navigator", { hardwareConcurrency: cores });
+  return { sent, spawn: () => new Fake() as unknown as Worker };
+}
+
+/** The header's word that says the second worker runs. */
+const READY = 13;
+
+/** Both ends of a line whose second worker runs. */
+function line(): { near: NearEnd; far: FarEnd } {
+  const { sent, spawn } = scope(8);
+  const hook = secondCore(spawn);
+  expect(hook?.near()).toBeUndefined();
+  const sab = must(sent[0]);
+  new Int32Array(sab)[READY] = 1;
+  return { near: must(hook?.near()), far: new FarEnd(sab) };
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("the second worker", () => {
+  it("is started once, when a phone first asks, and lent to one phone at a time", () => {
+    const { sent, spawn } = scope(4);
+    const hook = must(secondCore(spawn));
+    expect(sent.length).toBe(0);
+    expect(hook.near()).toBeUndefined();
+    expect(hook.near()).toBeUndefined();
+    expect(sent.length).toBe(1);
+    new Int32Array(must(sent[0]))[READY] = 1;
+    const one = hook.near();
+    expect(one).toBeInstanceOf(NearEnd);
+    expect(hook.near()).toBeUndefined();
+    must(one).close();
+    expect(hook.near()).toBeInstanceOf(NearEnd);
+    expect(sent.length).toBe(1);
+  });
+
+  it("is not there without shared memory, nor on a computer with few processor cores", () => {
+    expect(secondCore(scope(8, false).spawn)).toBeNull();
+    expect(secondCore(scope(3).spawn)).toBeNull();
+    expect(secondCore(scope(4).spawn)).not.toBeNull();
+  });
+});
+
+describe("the line", () => {
+  it("carries an order and a state whole", () => {
+    const { near, far } = line();
+    const look = new Uint32Array(4);
+    far.look(look);
+    expect(look[3]).toBe(0);
+    near.order(Uint8Array.of(1, 2, 3));
+    far.look(look);
+    expect(look[3]).toBe(1);
+    expect([...far.order()]).toEqual([1, 2, 3]);
+    far.body(Uint8Array.of(9, 8));
+    expect([...near.body()]).toEqual([9, 8]);
+  });
+
+  it("carries words in order past the ring's end, and takes no more than there is room for", () => {
+    const { near, far } = line();
+    let put = 0;
+    let took = 0;
+    const out = new Uint32Array(1000);
+    for (let round = 0; round < 400; round++) {
+      const words = Uint32Array.from({ length: 6 * 170 }, (_, i) => put + i);
+      put += far.put(words);
+      if (round % 3 !== 0) continue;
+      const n = near.take(out, false);
+      for (let i = 0; i < n; i++) expect(out[i]).toBe(took + i);
+      took += n;
+    }
+    // it filled on the way: whole items only
+    expect(put).toBeLessThan(400 * 6 * 170);
+    expect(put % 6).toBe(0);
+    expect(put - took).toBeGreaterThan(90_000);
+  });
+
+  it("tells the second worker what the machine took and passed", () => {
+    const { near, far } = line();
+    near.passed(7, 0xffff_fff0);
+    const look = new Uint32Array(4);
+    far.look(look);
+    expect([...look]).toEqual([7, 0xffff_fff0, 0, 0]);
+  });
+});

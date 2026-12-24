@@ -3,10 +3,13 @@
 // this module's memory is not shared, so the machine module instantiated again there runs the DSP on copies of its own,
 // and the two talk through one shared buffer: orders and a DSP's state as bytes, what the DSP did as words down a ring.
 // The module finds the hook this file leaves on the worker's global scope, `ngfxeSecondCore`: `near()` gives the
-// machine's end once the second worker runs, `undefined` before, and where there can be none (no shared memory). The
-// phone does the same with it or without.
+// machine's end once the second worker runs, `undefined` before, and where there can be none (no shared memory, a
+// computer with few processor cores). The phone does the same with it or without.
 
 import { canShare } from "./maker.ts";
+
+/** The processor cores a computer must have for it: the machine's, the second worker's, a maker's and the page's. */
+const CORES = 4;
 
 /** The header's words. */
 const ASKED = 0; // orders handed over
@@ -195,7 +198,7 @@ export class FarEnd {
     for (let i = 0; i < LOOKS; i++) if (!still()) return;
     const bell = Atomics.load(h, BELL);
     Atomics.store(h, ASLEEP, 1);
-    if (still()) Atomics.wait(h, BELL, bell, 20);
+    if (still()) Atomics.wait(h, BELL, bell, 1000);
     Atomics.store(h, ASLEEP, 0);
   }
 }
@@ -207,7 +210,7 @@ export interface SecondCore {
 
 /** Leaves the hook on this scope: the second worker is started by `spawn` when a phone first asks for it. */
 export function secondCore(spawn: () => Worker): SecondCore | null {
-  if (typeof Worker !== "function" || !canShare()) return null;
+  if (typeof Worker !== "function" || !canShare() || navigator.hardwareConcurrency < CORES) return null;
   let sab: SharedArrayBuffer | null = null;
   let given = false;
   const hook: SecondCore = {
