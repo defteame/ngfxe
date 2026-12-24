@@ -23,6 +23,7 @@
 use alloc::vec::Vec;
 
 use ngfxe_cpu_arm::arch::UNITS;
+use ngfxe_cpu_arm::{Arm, Ti915tLe};
 use ngfxe_emu_core::{ClockDomain, PowerMode, Time};
 
 use super::Wd2Node;
@@ -120,20 +121,30 @@ pub(crate) struct Long {
     pub(crate) on: bool,
     pub(crate) leave: Leave,
     pub(super) polls: Polls,
-    /// The core's count before the instruction being run, and its clock's origin.
+    /// The core's count before the instruction being run, its clock's origin and its master ticks per cycle.
     from: u64,
     origin: Time,
+    cycle: (u64, u64),
     /// The stretches run and the whole steps in them.
     runs: u64,
     steps: u64,
 }
 
 impl Long {
+    /// The core goes into a stretch, its clock as it stands: what stops or changes it ends the stretch.
+    fn starts(&mut self, cpu: &Arm<Ti915tLe, Fab>) {
+        self.on = true;
+        self.leave = Leave::No;
+        self.origin = cpu.end_of(0);
+        self.cycle = cpu.clock().ratio();
+    }
+
     /// When the instruction being run makes its accesses, as the core has it: the end of its first eighth. For a walk of
     /// the page tables, before which the core says nothing.
     #[cold]
     pub(crate) fn instruction_ends(&self) -> Time {
-        ClockDomain::new(crate::MCU_NUM, crate::MCU_DEN * u64::from(UNITS)).map_or(self.origin, |eighth| {
+        let (num, den) = self.cycle;
+        ClockDomain::new(num, den * u64::from(UNITS)).map_or(self.origin, |eighth| {
             eighth.edge_time(self.origin, self.from.saturating_add(1))
         })
     }
@@ -231,9 +242,7 @@ impl Wd2Node {
         let last = self.cpu.count_by(Time(ticks(now + k)));
         // a pass being looked for would start before the stretch
         self.fab.poll.clear();
-        self.fab.long.on = true;
-        self.fab.long.leave = Leave::No;
-        self.fab.long.origin = self.cpu.end_of(0);
+        self.fab.long.starts(&self.cpu);
         let end = self.run_long(last);
         // the store that stops the core's clock goes by the full bus, so the stretch ended after it (`crate::idle`)
         self.take_idle_stop();
@@ -295,6 +304,23 @@ impl Wd2Node {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A walk's time is the core's own ([`Arm::end_of`]) at any clock: the 7610's 123.5 MHz of the master's 2.34 GHz,
+    /// and 104 MHz of it.
+    #[test]
+    fn a_walk_has_its_time_by_the_core_s_clock() {
+        for (num, den) in [(crate::MCU_NUM, crate::MCU_DEN), (45, 2)] {
+            let mut cpu: Arm<Ti915tLe, Fab> = Arm::new();
+            cpu.set_clock(ClockDomain::new(num, den).unwrap());
+            cpu.set_local(Time(77));
+            let mut long = Long::default();
+            long.starts(&cpu);
+            for from in [0, 1, 7, 8, 1_000_003] {
+                long.from = from;
+                assert_eq!(long.instruction_ends(), cpu.end_of(from + 1), "{num}/{den} at {from}");
+            }
+        }
+    }
 
     /// A place read again soon ends a stretch at its second repeat; one that led to no pass is asked again four times
     /// later each time, and one that did as soon as at first. A read long after the last starts over.
