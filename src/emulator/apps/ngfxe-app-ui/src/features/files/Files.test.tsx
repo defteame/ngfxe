@@ -5,13 +5,20 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type * as Preview from "@ngfxe/preview";
-import { describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { App } from "../../app/App";
 import { createMockCore, type MockOptions } from "../../core/mock";
 import type { Core, CoreEventName, FolderHeld } from "../../core/types";
 import { runningPhone } from "../../test/app";
 import { renderIn, started, type Harness } from "../../test/harness";
+import { loadFilesSection } from ".";
+
+// the section's code loaded before the first test, on the host's time: a loaded host takes longer over it than a test
+// waits for what it opens
+beforeAll(async () => {
+  await loadFilesSection();
+});
 
 const region = () => screen.getByRole("region", { name: "Phone content" });
 

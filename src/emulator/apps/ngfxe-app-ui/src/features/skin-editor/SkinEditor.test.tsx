@@ -8,7 +8,7 @@
 
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Skin5Package, Skin5Point, SkinDraftKeep, SkinPackage } from "@ngfxe/core";
 import { readLayout } from "@ngfxe/ui-kit/layout";
@@ -24,6 +24,7 @@ import { faceOutline, ringOf } from "../../core/mockOutlines";
 import { movedShapes } from "../../model/skin-edit/document";
 import { selectTool } from "../../model/skin-edit/tools/select";
 import type { Tool } from "../../model/skin-edit/tools/tool";
+import { loadSkinEditor } from ".";
 import { MACHINES } from "./machines";
 import { panelsLaidOut } from "./Panels";
 import { editorText } from "./textHook";
@@ -35,6 +36,12 @@ import { fitView, toScreen, type Pair } from "./viewport";
 
 /** The size the canvas is drawn at in a document that lays nothing out (`Canvas.tsx`'s). */
 const NOMINAL: Pair = [960, 640];
+
+// the editor's code loaded before the first test, on the host's time: a loaded host takes longer over it than a test
+// waits for what it opens
+beforeAll(async () => {
+  await loadSkinEditor();
+});
 
 // the page's timers and clock on the tests' clock once the editor is open (`freeze`), never the host's speed
 onTestsClock();
