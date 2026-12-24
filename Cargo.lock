@@ -2626,6 +2626,7 @@ dependencies = [
 name = "ngfxe-bench"
 version = "0.4.6"
 dependencies = [
+ "ngfxe-args",
  "ngfxe-assembly",
  "ngfxe-bts",
  "ngfxe-catalogue",

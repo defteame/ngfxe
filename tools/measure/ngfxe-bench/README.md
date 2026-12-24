@@ -30,7 +30,10 @@ bench without the family runs the others as before. A bench built with the featu
 The family's run takes no scripted user yet, so its held states are reached by presses to a step, in one `ngfxe run`
 checked by a second. What a person does with the phone, each scene against real time, is in
 [`classes-tiku-scenes.toml`](classes-tiku-scenes.toml), run the same way: menus opened, a long list scrolled, the ringing
-tones' previews, a recording played, the camera's viewfinder and the three Java games played with their keys. After its `speed` lines, `run` prints a
+tones' previews, a recording played, the camera's viewfinder, the three Java games played with their keys, and the
+operator's home page fetched over GPRS. On a TIKU die `--net` takes the cell in `ngfxe run`'s words, all but the internet
+through this computer: `--net gprs=1,internet=operator` has the operator's own pages, and `run` and `exact` then print
+the packets exchanged (`vnet: sndcp`). After its `speed` lines, `run` prints a
 deterministic proxy (steps by kind, sleep skips, bus accesses, device phases), which native and wasm runs of a class
 must agree on. A change meant to leave a hot path alone is proven with `cargo xtask code-diff` rather than timed.
 

@@ -8,7 +8,7 @@
 #
 # Menus opened, a long list scrolled, the ringing tones' previews, a recording played and one made, the camera's
 # viewfinder, a video clip recorded and played back, and the three Java games 05.50 ships (Applications, Games: Beach
-# Rally II, Chess Puzzle, Golf), each played with its keys.
+# Rally II, Chess Puzzle, Golf), each played with its keys; the operator's home page fetched over GPRS.
 # The FM radio needs a headset plugged in, which `ngfxe run` does not take on this phone, so it is no class here.
 # Each walk was read on the phone's screens; the phone's clock is never set, so Applications asks for it first.
 
@@ -82,6 +82,15 @@ keys = ["590M:select", "620M:8", "680M:select", "740M:select", "820M:select", "9
 build = "rh12-v0550"
 steps = "1560M"
 keys = ["590M:select", "620M:8", "680M:select", "740M:select", "820M:select", "950M:select", "1000M:select", "1060M:select", "1115M:down", "1125M:down", "1140M:select", "1320M:select", "1380M:select"]
+
+# On a cell with GPRS and the operator's pages: the operator's settings, which the network sends by itself, saved (Options,
+# Save); then Menu, Web, Home, the phone's note that it wants the clock, the time and the zone as they stand; at the date's
+# editor, whose OK starts the browser
+[held.tiku-web]
+build = "rh12-v0550"
+steps = "2440M"
+keys = ["1910M:lsk", "1945M:down", "1960M:select", "2090M:select", "2122M:down", "2134M:down", "2146M:down", "2158M:down", "2170M:down", "2182M:down", "2194M:down", "2206M:down", "2223M:select", "2255M:select", "2300M:select", "2345M:select", "2390M:select"]
+args = ["--net", "gprs=1,internet=operator"]
 
 [class.tiku-menus]
 title = "menus: 6230 05.50, Messages, Call register, Contacts and Settings opened and closed in turn, then Gallery opened, 10 guest seconds"
@@ -177,3 +186,11 @@ held = "tiku-golf"
 args = ["--dsp", "lle"]
 steps = "260M"
 keys = ["+10M:select", "+40M:select", "+70M:select", "+140M:5", "+160M:5", "+180M:5", "+250M:5"]
+
+[class.tiku-web]
+title = "phone internet: 6230 05.50, the operator's home page over GPRS (the attach, the context, the page fetched and shown), then a page it links to, 15 guest seconds"
+build = "rh12-v0550"
+held = "tiku-web"
+args = ["--dsp", "lle"]
+steps = "390M"
+keys = ["+5M:select", "+170M:down", "+190M:down", "+210M:select"]

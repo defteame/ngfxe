@@ -850,7 +850,7 @@ The A/B, the bench, the metric checker.
 
 | Crate | Layer · class | Lines | Purpose | Depends on | Main modules |
 |---|---|---|---|---|---|
-| [`ngfxe-bench`](../../tools/measure/ngfxe-bench/) | `dev` · dev | 7.4k | The speed bench: classes in interleaved A/B against a base commit, A/A floors, wasm and browser builds, CPU time per class | assembly, bts, catalogue (opt.), cpu-c55x, desc, digest, emu-core, emu-machine, emu-proto, emu-script, emu-session, emu-spec, emu-state, host, node-tiku (opt.), node-upp, part-camera, testkit, trial-builds, vnet, xlat, xlat-c55x, xlat-native, xlat-testkit, xlat-wasm (opt.) | `machine` 2.2k, `classes` 902 |
+| [`ngfxe-bench`](../../tools/measure/ngfxe-bench/) | `dev` · dev | 7.4k | The speed bench: classes in interleaved A/B against a base commit, A/A floors, wasm and browser builds, CPU time per class | args (opt.), assembly, bts, catalogue (opt.), cpu-c55x, desc, digest, emu-core, emu-machine, emu-proto, emu-script, emu-session, emu-spec, emu-state, host, node-tiku (opt.), node-upp, part-camera, testkit, trial-builds, vnet, xlat, xlat-c55x, xlat-native, xlat-testkit, xlat-wasm (opt.) | `machine` 2.2k, `classes` 902 |
 | [`ngfxe-metrics`](../../tools/measure/ngfxe-metrics/) | `dev` · dev | 2.4k | The metric checker: every published number with its rule, the rule proved able to fail, the number measured and judged | bytes, digest, fw-mcu, testkit | — |
 | [`ngfxe-parity`](../../tools/measure/ngfxe-parity/) | `dev` · dev | 4.6k | Rust against Rust: ngfxe-ab, a branch's A/B of two ngfxe binaries on the same dies, every file compared, golden moves named | bytes, digest, emu-instruments, emu-spec, emu-state, node-upp, regs, scenarios, testkit, trial-builds | `ab` 3.8k |
 

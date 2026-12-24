@@ -5,14 +5,16 @@
 //! its restore, its identity), taken out of the session to run on the bench's runner, which answers its built-in
 //! sounds as the command line does (`crate::sounds`): from the same presses the bench and the command line reach the
 //! same state. Its DSP is resolved as the command line resolves it (`--dsp lle` stands; `--dsp hle` is judged against
-//! the program; none given, the build's default); it camps on the default cell, and the UPP's machine options (`--net`,
-//! `--camera`) and speed switches name nothing on it.
+//! the program; none given, the build's default); it camps on the default cell, or on the one `--net` names in the command
+//! line's words ([`cell`]). The camera's scene is the test card, and the UPP's own speed switches name nothing on it.
 
 use ngfxe_assembly::{AnyNode, Assembled};
 use ngfxe_emu_core::surface::PhoneIo as _;
 use ngfxe_emu_proto::api::BlobKind;
 use ngfxe_emu_proto::common::HostPath;
-use ngfxe_emu_proto::options::{DspChoice, ImageSource, MicOptions, NetHost, NetHostEvent, SessionOptions};
+use ngfxe_emu_proto::options::{
+    CellOptions, DspChoice, ImageSource, Internet, MicOptions, NetHost, NetHostEvent, SessionOptions,
+};
 use ngfxe_emu_session::dsp::DspRequest;
 use ngfxe_emu_session::open::{media, tiku};
 use ngfxe_emu_session::{Input, InputError, Session, SessionInputs};
@@ -57,6 +59,33 @@ fn calls(given: &[String]) -> Result<Vec<NetHostEvent>, String> {
         .collect()
 }
 
+/// `--net off|KEY=VAL,…` as `ngfxe run` takes it (`ngfxe_args::values::net_cell`, with its rule for the streaming
+/// server); none given, the default cell. The bench fetches nothing for the phone, so the internet through this computer
+/// (`internet=host`) and the relay over it are refused: the operator's own pages (`internet=operator`) come from the
+/// machine's network.
+///
+/// # Errors
+///
+/// A key or a value the command line does not take, or one of those two.
+fn cell(spec: Option<&str>) -> Result<CellOptions, String> {
+    let mut c = CellOptions::default();
+    let Some(spec) = spec else {
+        return Ok(c);
+    };
+    if !ngfxe_args::values::net_cell(&mut c, spec) {
+        return Err(format!("--net {spec}: off or KEY=VAL,…, as `ngfxe run` takes it"));
+    }
+    if c.internet == Internet::Host || c.relay {
+        return Err(format!(
+            "--net {spec}: the bench has no internet to fetch from; internet=operator has the operator's own pages"
+        ));
+    }
+    if c.stream && !c.stream_possible() {
+        return Err(format!("--net {spec}: stream=on needs gprs=1,internet=operator"));
+    }
+    Ok(c)
+}
+
 /// The TIKU node's own speed switches `--tiku-on` names, turned on, then those `--tiku-off` names, turned off. The bench
 /// sets them last, after the switches it sets on every node by name (`super::finish`): a name the TIKU node shares
 /// with the UPP's (`quiet-ports`, `mcu-lead`) is then as asked, not as the bench's own `--quiet-ports` or `--mcu-lead`
@@ -92,8 +121,8 @@ pub(crate) fn turn_off(a: &mut Assembled, o: &Opts) -> Result<(), String> {
 
 /// The TIKU machine `o` asks for on `die`: the one `ngfxe run --flash DIE` opens, taken out of the session to run on
 /// the bench's runner (`Session::into_assembled`), so a class runs the machine a person's session runs: the session's
-/// options and their defaults (the microphone's built-in sample unless `--mic none`), its world (the default cell,
-/// `--call-in`'s calls), the board's other media from the files beside the die, its `--keys` queued, `snapshot`
+/// options and their defaults (the microphone's built-in sample unless `--mic none`), its world (the default cell or
+/// `--net`'s, `--call-in`'s calls), the board's other media from the files beside the die, its `--keys` queued, `snapshot`
 /// restored (the die hashed where a snapshot is read or written), its identity; the bench's own placement of the
 /// translators' threads. The MCU's translator is then made as `--mcu-xlat` asks. The bench answers the machine's
 /// built-in sounds as the command line does (`crate::sounds`).
@@ -103,13 +132,12 @@ pub(crate) fn turn_off(a: &mut Assembled, o: &Opts) -> Result<(), String> {
 /// An option the TIKU node does not take here, a `--call-in` not `STEP:FROM`, the session's refusal.
 #[inline(never)]
 pub(crate) fn open_tiku(die: &[u8], o: &Opts, snapshot: Option<&[u8]>) -> Result<Box<Assembled>, String> {
-    if o.net.is_some() || o.camera.is_some() {
-        return Err(String::from(
-            "--net and --camera: a TIKU machine here camps on the default cell and has the camera's test card",
-        ));
+    if o.camera.is_some() {
+        return Err(String::from("--camera: a TIKU machine here has the camera's test card"));
     }
     // boxed, as the session boxes them: the options are large
     let mut so = Box::new(SessionOptions::default());
+    so.net.cell = cell(o.net.as_deref())?;
     // the die's file as `run` resolved the build (a file, or the build's die in the cache): the session's `--flash`
     // image, beside which the board's other media lie
     let path = o
@@ -208,6 +236,7 @@ pub(crate) fn say_run(a: &Assembled) {
         lead_report(a),
         phase_report(a),
         apart_report(a),
+        packet_report(a),
     ]
     .into_iter()
     .flatten()
@@ -236,6 +265,7 @@ pub(crate) fn say_exact(name: &str, a: &Assembled) -> bool {
         lead_report(a),
         phase_report(a),
         apart_report(a),
+        packet_report(a),
     ]
     .iter()
     .flatten()
@@ -353,6 +383,20 @@ fn apart_report(a: &Assembled) -> Option<String> {
     })
 }
 
+/// The packets a TIKU machine and its network exchanged (`vnet: sndcp`, both ways), where there were any: what says that
+/// a scene on a cell with GPRS moved data at all.
+#[must_use]
+fn packet_report(a: &Assembled) -> Option<String> {
+    let AnyNode::Tiku(n) = a.machine.nodes().first()? else {
+        return None;
+    };
+    let mut net = String::new();
+    n.fab().d.net.report(&mut net).ok()?;
+    net.lines()
+        .find(|l| l.starts_with("vnet: sndcp ") && !l.contains(" npdus=0  dl npdus=0 "))
+        .map(String::from)
+}
+
 /// The lockstep's verdict of a TIKU machine whose MCU translator checks: the runs checked, differing.
 #[must_use]
 fn mcu_checks(a: &Assembled) -> Option<(u64, u64)> {
@@ -376,4 +420,45 @@ pub(crate) fn counts(a: &Assembled) -> Option<([u64; 3], [u64; 3])> {
         .map_or([0, 0], |g| [g[0].agent.core().instret(), g[1].agent.core().instret()]);
     let v = n.fab().view.counters();
     Some(([mcu, dsp[0], dsp[1]], [v.n_reads, v.n_writes, v.n_unmapped]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `--net` names the cell in the command line's words: the operator's pages over GPRS, no cell, the default cell.
+    #[test]
+    fn a_cell_is_named_in_the_command_line_s_words() {
+        assert_eq!(cell(None).unwrap(), CellOptions::default());
+        assert!(!cell(Some("off")).unwrap().on);
+        let web = cell(Some("gprs=1,internet=operator")).unwrap();
+        assert!(web.on && web.gprs && web.internet == Internet::Operator);
+        assert!(cell(Some("gprs=1,internet=operator,stream=on")).unwrap().stream);
+    }
+
+    /// A key, a value or a pair the command line refuses is refused, and so is what the bench cannot serve; the machine
+    /// is not built with any of them, nor with a camera's scene.
+    #[test]
+    fn a_wrong_cell_is_refused() {
+        for spec in [
+            "on",
+            "gprs",
+            "gprs=2",
+            "gprs=1,internet=wap",
+            "gprs=1,web=on",
+            "gprs=1,internet=host",
+            "gprs=1,internet=host,relay=on",
+            "stream=on",
+            "internet=operator,stream=on",
+        ] {
+            let why = cell(Some(spec)).expect_err(spec);
+            assert!(why.starts_with(&format!("--net {spec}: ")), "{why}");
+            let args = ["b", "--net", spec].map(String::from);
+            let o = crate::machine::opts(&args).unwrap();
+            assert_eq!(open_tiku(&[], &o, None).err(), Some(why));
+        }
+        let args = ["b", "--camera", "pattern"].map(String::from);
+        let o = crate::machine::opts(&args).unwrap();
+        assert!(open_tiku(&[], &o, None).err().unwrap().starts_with("--camera: "));
+    }
 }

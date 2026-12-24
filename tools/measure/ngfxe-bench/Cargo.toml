@@ -24,7 +24,7 @@ dsp-lle = ["ngfxe-assembly/dsp-lle", "ngfxe-assembly/xlat-wasm", "ngfxe-assembly
 # `--xlat safe` counts the safe executor's operations (a deterministic measure of the blocks' work)
 ops = ["ngfxe-xlat/ops"]
 # `tiku`: the 6230's machine timed (`src/tiku.rs`)
-tiku = ["ngfxe-assembly/tiku", "ngfxe-emu-session/tiku", "dep:ngfxe-node-tiku", "dep:ngfxe-catalogue"]
+tiku = ["ngfxe-assembly/tiku", "ngfxe-emu-session/tiku", "dep:ngfxe-args", "dep:ngfxe-node-tiku", "dep:ngfxe-catalogue"]
 
 # `same` against a built `ngfxe` (the long tier's row `bench-same`): the TIKU machine's
 [[test]]
@@ -56,7 +56,8 @@ ngfxe-emu-proto = { workspace = true }
 ngfxe-emu-spec = { workspace = true }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
-# `tiku`: the TIKU node and the build it lays the image on
+# `tiku`: `--net` in the command line's words, the TIKU node and the build it lays the image on
+ngfxe-args = { workspace = true, optional = true }
 ngfxe-node-tiku = { workspace = true, optional = true }
 ngfxe-catalogue = { workspace = true, optional = true, features = ["tiku"] }
 # `--dsp` as a build's goldens were recorded (`held::recorded_dsp_unless_named`); the held states' maker (`held`),

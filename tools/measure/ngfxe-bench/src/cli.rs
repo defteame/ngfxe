@@ -12,7 +12,8 @@ pub(crate) const USAGE: &str = "\
 usage: ngfxe-bench classes (--aa | --base EXE | --wasm DIR [--node EXE] [--call N] | --browser DIST [--node EXE])
                            [--only A,B,...] [--reps N] [--gate R] [--floors FILE] [--json FILE] [--classes FILE]
                            [--ngfxe EXE] [--verbose]
-       ngfxe-bench run BUILD --steps N [--snapshot-in FILE] [--net off|gprs=1|codec=NAME] [--camera FILE|pattern|none]
+       ngfxe-bench run BUILD --steps N [--snapshot-in FILE] [--net off|gprs=1|time=off|codec=NAME]
+                         [--camera FILE|pattern|none]
                          [--keys SPEC] [--speed-every N] [--audit off|full|sampled[:EVERY]] [--audit-control N]
                          [--run-ahead on|off] [--spin-skip on|off] [--quiet-ports on|off] [--held-banks on|off] [--quiet-phases on|off] [--mcu-wait on|off] [--mcu-count on|off] [--mcu-lead on|off]
                          [--mcu-blocks on|off] [--plain on|off] [--mcu-xlat on|off|check] [--tiku-off NAME,...] [--tiku-on NAME,...]

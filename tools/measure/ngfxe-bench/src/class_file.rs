@@ -380,20 +380,21 @@ mod tests {
                 "tiku-vplay",
                 "tiku-race",
                 "tiku-chess-played",
-                "tiku-golf-played"
+                "tiku-golf-played",
+                "tiku-web"
             ]
         );
         assert!(c.held.is_empty());
         assert!(c.fixed.values().all(|f| f.prep.is_empty()), "{c:?}");
         assert_eq!(c.fixed["tiku-recorder"].step, 940_000_000);
         assert!(c.fixed["tiku-tones"].keys.ends_with("620000000:select"), "{c:?}");
-        // ten guest seconds each, the clip's playback to its end
+        // ten guest seconds each, the clip's playback to its end, the two pages fetched
         let ten = |k: &&Class| {
             k.steps
-                == if k.name == "tiku-vplay" {
-                    300_000_000
-                } else {
-                    260_000_000
+                == match k.name.as_str() {
+                    "tiku-vplay" => 300_000_000,
+                    "tiku-web" => 390_000_000,
+                    _ => 260_000_000,
                 }
         };
         assert!(c.classes.iter().all(|k| k.lle && ten(&k)), "{c:?}");
@@ -402,6 +403,8 @@ mod tests {
             c.fixed["tiku-vclip"].keys.ends_with("710000000:right,740000000:select"),
             "{c:?}"
         );
+        // the pages come from the operator's own network, over GPRS
+        assert_eq!(c.fixed["tiku-web"].args, ["--net", "gprs=1,internet=operator"]);
         let class = |name: &str| c.classes.iter().find(|k| k.name == name).unwrap();
         // the race: up held from the countdown's end, steered left and right
         let race = class("tiku-race").keys_spec(1_500_000_000);
