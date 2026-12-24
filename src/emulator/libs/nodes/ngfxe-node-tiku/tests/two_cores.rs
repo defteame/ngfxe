@@ -20,12 +20,14 @@ use ngfxe_emu_core::line::{FarLine, Lines, Look, NearLine};
 use ngfxe_emu_core::surface::PhoneIo;
 use ngfxe_emu_core::{AgentId, Node, Plain, StepNode, Time};
 use ngfxe_emu_state::{Visitor, save};
+use ngfxe_ip_upp::ctsi::dsp::RTC_TX;
+use ngfxe_ip_upp::ctsi::tdma::LINE_TX;
 use ngfxe_ip_wd2::brain::{self, Row};
 use ngfxe_ip_wd2::{icv, timer};
 use ngfxe_isa_c55x::encode::encode_bits;
 use ngfxe_node_tiku::levers::TWO_CORES;
 use ngfxe_node_tiku::line::{ITEM_WORDS, serve};
-use ngfxe_node_tiku::mail::{DSPS, HEAD, MAIL};
+use ngfxe_node_tiku::mail::{DSPS, HEAD, MAIL, TAIL, TOOK};
 use ngfxe_node_tiku::{
     ENTRY, NODE, NOR_SLOT, TIME_BASE, TikuBuilder, TikuNode, TikuOptions, TwoCoresStats, board_facts,
 };
@@ -44,6 +46,11 @@ const HOLD: [u32; 2] = [0x0C30_5504, 0x0C34_5504];
 const TO_MCU: u32 = 0x1_6000 + MAIL[0].cursors + HEAD;
 /// Timer4's count: some 3,800 steps from a start to its interrupt.
 const TICK: u32 = 2_999;
+/// Each DSP's bits of `CTSIIIDR9`: the other's mail, and its own taken.
+const C_MAIL: u16 = 0xC0;
+const A_MAIL: u16 = 0x03;
+/// MFI's transmit FIFO, a port of the C-DSP's.
+const MFITXSR: u32 = 0x4488;
 /// The RAM the DSPs share, as a data word, and as a program byte.
 const SHARED: u32 = 0x20_0000;
 const SHARED_CODE: u32 = 0x40_0000;
@@ -116,6 +123,12 @@ fn far(to: u32) -> [u8; 4] {
     [0x6A, (to >> 16) as u8, (to >> 8) as u8, to as u8]
 }
 
+/// `MOV #7000h, SP` and `MOV #7400h, SSP`: without both no request is taken, and none ends an `IDLE`.
+fn stacks(p: &mut Vec<u8>) {
+    ins(p, "01111000 kkkkkkkk kkkkkkkk xxx1000x", &[(b'k', 0x7000)], None);
+    ins(p, "01111000 kkkkkkkk kkkkkkkk xxx0001x", &[(b'k', 0x7400)], None);
+}
+
 /// `IDLE`, its CPU domain set first.
 fn idle(p: &mut Vec<u8>) {
     port(p, 1, 1);
@@ -184,6 +197,10 @@ struct Work {
     turns: [u32; 2],
     programs: [Vec<u8>; 2],
     shared: Vec<(usize, Vec<u8>)>,
+    /// MFI's transmit window open from the start.
+    sends: bool,
+    /// The steps the ways are compared at.
+    points: Vec<u64>,
 }
 
 impl Work {
@@ -192,6 +209,8 @@ impl Work {
             turns: [RELEASED; 2],
             programs: [c, a],
             shared: Vec::new(),
+            sends: false,
+            points: POINTS.to_vec(),
         }
     }
 
@@ -226,9 +245,9 @@ impl Work {
         )
         .unwrap();
         let f = n.fab_mut();
-        // both DSPs' mailbox sources unmasked on their sides, their PLL locked
-        f.d.ctsi.part.cdsp_mask[8] = 0;
-        f.d.ctsi.part.adsp_mask[8] = 0;
+        // each DSP's sources of the mailbox between them unmasked on its side, their PLL locked
+        f.d.ctsi.part.cdsp_mask[8] = !C_MAIL;
+        f.d.ctsi.part.adsp_mask[8] = !A_MAIL;
         f.d.pll[0].locked = true;
         for (store, p) in [f.ids.cdsp, f.ids.adsp].into_iter().zip(&self.programs) {
             let b = f.stores.bytes_mut(store);
@@ -237,6 +256,11 @@ impl Work {
         }
         for (at, p) in &self.shared {
             f.stores.bytes_mut(f.ids.dsp_shared)[*at..][..p.len()].copy_from_slice(p);
+        }
+        if self.sends {
+            let half = f.d.ctsi.ctsi.dsp_half_mut().expect("the CTSI's DSP half");
+            half.rtc |= RTC_TX;
+            half.tdma.lines |= 1 << LINE_TX;
         }
         n
     }
@@ -445,7 +469,7 @@ const WAYS: [&[&str]; 12] = [
 fn same(w: &Work) -> Vec<TwoCoresStats> {
     let mut one = w.build();
     let mut said = Vec::new();
-    let want: Vec<_> = (POINTS.iter())
+    let want: Vec<_> = (w.points.iter())
         .map(|&p| {
             run(&mut one, p, &mut said);
             (said.len(), state(&mut one))
@@ -463,7 +487,7 @@ fn same(w: &Work) -> Vec<TwoCoresStats> {
         }
         assert!(two.set_speed(TWO_CORES, true));
         let mut says = Vec::new();
-        for (&p, (lines, want)) in POINTS.iter().zip(&want) {
+        for (&p, (lines, want)) in w.points.iter().zip(&want) {
             run(&mut two, p, &mut says);
             assert_eq!(said[..*lines], says, "{way:?}: the lines by step {p}");
             for (w, g) in want.iter().zip(state(&mut two)) {
@@ -544,20 +568,27 @@ fn mail_wakes_each_dsp_in_its_step() {
         put(&mut c, cursor, head);
         put(&mut c, SHARED + 0x80, head);
         work(&mut c, 30);
-        port(&mut c, 0x4094, 1); // CTSIIIDR9 bit 0, the source: its line down again
+        put(&mut c, cursor + TAIL, head); // taken
+        port(&mut c, 0x4094, u32::from(C_MAIL)); // CTSIIIDR9: its line down again
         put(&mut c, TO_MCU, head);
     }
     c.extend_from_slice(&far(CODE));
     let mut a = Vec::new();
+    stacks(&mut a);
+    put(&mut a, 0, 1 << 14); // IER0: the mail's vector
+    let top = CODE + a.len() as u32;
     for head in [1, 2] {
         idle(&mut a);
         work(&mut a, 4);
         copy(&mut a, SHARED + 0x80, SHARED + 0x90);
         put(&mut a, cursor + HEAD, head);
         work(&mut a, 6);
-        port(&mut a, 0x4094, 0x80); // bit 7
+        put(&mut a, cursor + TOOK, head);
+        port(&mut a, 0x4094, u32::from(A_MAIL));
+        put(&mut a, 1, 1 << 14); // IFR0
+        count(&mut a, SHARED + 0x1001);
     }
-    a.extend_from_slice(&far(CODE));
+    a.extend_from_slice(&far(top));
     let s = same(&Work::of(c, a));
     assert!(s.iter().all(|s| s.backs[1] > 5), "its lines set it back: {s:?}");
 }
@@ -580,8 +611,7 @@ fn code_another_master_writes_is_run_at_home() {
     }
     c.extend_from_slice(&far(CODE));
     let mut a = Vec::new();
-    ins(&mut a, "01111000 kkkkkkkk kkkkkkkk xxx1000x", &[(b'k', 0x7000)], None); // SP
-    ins(&mut a, "01111000 kkkkkkkk kkkkkkkk xxx0001x", &[(b'k', 0x7400)], None); // SSP
+    stacks(&mut a);
     work(&mut a, 20);
     let to = SHARED_CODE + at as u32;
     a.extend_from_slice(&[0x6C, (to >> 16) as u8, (to >> 8) as u8, to as u8]); // CALL P24
@@ -608,6 +638,49 @@ fn a_hold_brings_it_home() {
     w.turns = [HELD, RELEASED];
     let s = same(&w);
     assert!(s.iter().all(|s| s.homes[6] > 0), "{s:?}");
+}
+
+/// The C-DSP refills MFI's transmit FIFO at each of its requests and sleeps until the next, while it now and again
+/// rewrites code the A-DSP runs, which brings that one home for a rest. A refill in a window of its own brings the next
+/// request's due nearer than the blocks' other dues, though not nearer than the rest's end: the phase at that due stays.
+#[test]
+fn a_due_brought_nearer_during_a_rest_is_kept() {
+    let mut code = Vec::new();
+    put(&mut code, 0x3000, 1);
+    ins(&mut code, "0100100E xxxxx100", &[], None); // RET
+    let at = 0x2000usize;
+    let mut c = Vec::new();
+    stacks(&mut c);
+    put(&mut c, 0, 1 << 3); // IER0: MFI's transmit request alone
+    for k in 0..32 {
+        port(&mut c, MFITXSR, k); // the FIFO's other half, so that the request falls and rises again
+    }
+    let top = CODE + c.len() as u32;
+    for v in [0x1111, 0x2222] {
+        for _ in 0..4 {
+            work(&mut c, 2);
+            for k in 0..32 {
+                port(&mut c, MFITXSR, k);
+            }
+            put(&mut c, 1, 1 << 3); // IFR0: the request taken
+            idle(&mut c);
+        }
+        put(&mut c, SHARED + (at as u32 + 2) / 2, v);
+    }
+    c.extend_from_slice(&far(top));
+    let mut a = Vec::new();
+    stacks(&mut a);
+    work(&mut a, 20);
+    let to = SHARED_CODE + at as u32;
+    a.extend_from_slice(&[0x6C, (to >> 16) as u8, (to >> 8) as u8, to as u8]); // CALL P24
+    count(&mut a, SHARED + 0x1001);
+    a.extend_from_slice(&far(CODE));
+    let mut w = Work::of(c, a);
+    w.shared.push((at, code));
+    w.sends = true;
+    w.points = vec![5_003, 20_011, 40_009, 60_013];
+    let s = same(&w);
+    assert!(s[0].homes[7] > 1, "written code brings it home: {:?}", s[0]);
 }
 
 /// The switch turned off and on in the middle, by turns and on a thread: the A-DSP is home at once, with nothing lost.

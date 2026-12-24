@@ -789,7 +789,7 @@ impl Fab {
         let quiet = !self.cx.fx.is_live()
             && self.cx.fx.counters() == &counters
             && crate::quiet::marks(moves, &self.d) == marks
-            && crate::quiet::due(moves, &self.d, self.levers.ctsi_edges) >= self.quiet_until
+            && crate::quiet::due(moves, &self.d, self.levers.ctsi_edges) >= self.window()
             && self.nothing_pending();
         if !touched {
             let _ = self.cx.fx.take_touched();
