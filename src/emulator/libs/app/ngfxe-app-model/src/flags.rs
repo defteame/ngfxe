@@ -375,6 +375,20 @@ pub const FLAGS: &[Flag] = &[
         )
     },
     Flag {
+        alias: Some("secondcore"),
+        determinism: Some("words_that_move_under_the_a_dsp_set_it_back"),
+        added: "2026-12-24",
+        description: "A processor of the phone on a second worker (an audio DSP), where the page shares memory \
+                      and the computer has four processor cores; off, every one in the core's worker.",
+        ..flag(
+            "core.second",
+            Kind::Diagnostic,
+            Value::Bool { default: true },
+            Reach::Host,
+            Carrier::Worker,
+        )
+    },
+    Flag {
         alias: Some("mcuxlat"),
         switch: Some("mcu-xlat"),
         determinism: Some("a_parked_loop_then_the_mcu_translator_holds_the_machine_s_steps"),

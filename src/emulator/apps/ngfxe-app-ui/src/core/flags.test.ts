@@ -47,12 +47,13 @@ describe("the flags", () => {
 
   it("read today's addresses as before: the aliases", () => {
     const f = resolveFlags(
-      "?xlat=off&xlatring=off&mcuxlat=on&trace-ports=on&measure&core=mock&xlatmakers=3",
+      "?xlat=off&xlatring=off&secondcore=off&mcuxlat=on&trace-ports=on&measure&core=mock&xlatmakers=3",
       null,
       null,
     );
     expect(f["dsp.xlat"].value).toBe(false);
     expect(f["dsp.xlat_ring"].value).toBe(false);
+    expect(f["core.second"].value).toBe(false);
     expect(f["mcu.xlat"].value).toBe("on");
     expect(f["debug.trace_ports"].value).toBe(true);
     expect(f["debug.measure"].value).toBe(true);

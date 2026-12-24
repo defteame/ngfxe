@@ -250,6 +250,10 @@ impl PhoneIo for TikuNode {
         &crate::levers::ALL
     }
 
+    fn app_speed_switches(&self) -> &'static [&'static str] {
+        &[crate::levers::TWO_CORES]
+    }
+
     fn set_speed(&mut self, name: &str, on: bool) -> bool {
         self.set_lever(name, on)
     }
@@ -547,7 +551,15 @@ impl Inspect for TikuNode {
             (at, names::XLAT_REPORT) => DSP_AT
                 .iter()
                 .position(|d| *d == at)
-                .and_then(|k| self.dsp_xlat_report(k))
+                .and_then(|k| {
+                    let mut text = self.dsp_xlat_report(k)?;
+                    // the A-DSP's core of its own, the last of the two: what it did
+                    for l in (k == 1).then(|| self.two_cores_lines()).into_iter().flatten() {
+                        text.push('\n');
+                        text.push_str(&l);
+                    }
+                    Some(text)
+                })
                 .map(Inspection::Text),
             (at, names::XLAT_PROFILE) if at == XLAT_PROFILE.at => self.dsp_xlat_profile().map(Inspection::Bytes),
             _ => None,

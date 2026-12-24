@@ -7835,6 +7835,25 @@ export const FLAGS: readonly Flag[] = [
     "added": "2026-10-25"
   },
   {
+    "key": "core.second",
+    "kind": "diagnostic",
+    "value": {
+      "type": "bool",
+      "default": true
+    },
+    "reach": "host",
+    "hosts": [
+      "web"
+    ],
+    "carrier": "worker",
+    "overridable": "anyone",
+    "alias": "secondcore",
+    "determinism": "words_that_move_under_the_a_dsp_set_it_back",
+    "description": "A processor of the phone on a second worker (an audio DSP), where the page shares memory and the computer has four processor cores; off, every one in the core's worker.",
+    "owner": "the maintainers",
+    "added": "2026-12-24"
+  },
+  {
     "key": "mcu.xlat",
     "kind": "diagnostic",
     "value": {
@@ -8004,7 +8023,7 @@ export const FLAGS: readonly Flag[] = [
 ];
 
 /** A flag's key. */
-export type FlagKey = "images.premade" | "dsp.xlat" | "skins.editor" | "models.early" | "dsp.xlat_maker" | "dsp.xlat_makers" | "dsp.xlat_ring" | "mcu.xlat" | "debug.trace_ports" | "debug.store" | "debug.links" | "debug.images" | "debug.core" | "debug.measure" | "debug.touch";
+export type FlagKey = "images.premade" | "dsp.xlat" | "skins.editor" | "models.early" | "dsp.xlat_maker" | "dsp.xlat_makers" | "dsp.xlat_ring" | "core.second" | "mcu.xlat" | "debug.trace_ports" | "debug.store" | "debug.links" | "debug.images" | "debug.core" | "debug.measure" | "debug.touch";
 
 /** The address's other parameters (`ngfxe_app_model::flags::PARAMS`): every name the address may carry is a flag's alias, `flag.<key>`, or one of these. */
 export const PARAMS: readonly AddressParam[] = [

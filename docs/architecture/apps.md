@@ -187,7 +187,7 @@ to its own size budget.
 | `ngfxe_web_sounds` | `ngfxe-web-sounds` | to decode a built-in sound |
 | `ngfxe_web_files` | `ngfxe-web-files` | to read a phone's own files, in a worker of its own |
 | `ngfxe_web_preview` | `ngfxe-web-preview` | to show a picture the browser has no decoder for (an animated GIF's frames, a wireless bitmap), in a worker of its own |
-| `ngfxe_web_machine_tiku` | `ngfxe-app-driver` (`tiku`, `dsp-lle`) | in place of `ngfxe_web_core_lle` or `ngfxe_web_core` on a page that holds or makes a 6230: the LLE module's core with the TIKU family, so it runs every phone |
+| `ngfxe_web_machine_tiku` | `ngfxe-app-driver` (`tiku`, `dsp-lle`) | in place of `ngfxe_web_core_lle` or `ngfxe_web_core` on a page that holds or makes a 6230: the LLE module's core with the TIKU family, so it runs every phone; once more in a second worker, where the 6230's audio DSP runs while the phone sends |
 | `ngfxe_web_factory_tiku` | `ngfxe-web-factory` (`tiku`, `dsp-lle`) | to identify a 6230 package and build its die by the package's first boot: the NOR and the NAND beside it |
 | `ngfxe_web_machine_wd2` | `ngfxe-app-driver` (`wd2`, `dsp-lle`) | in place of `ngfxe_web_core_lle` or `ngfxe_web_core` on a page that holds or makes a 7610 or a 6600: the LLE module's core with the WD2 family, so it runs every phone |
 | `ngfxe_web_factory_wd2` | `ngfxe-web-factory` (`wd2`, `dsp-lle`) | to identify a 7610 or 6600 installer and build its die: laid from the installer, then booted for its factory state and its first boot |

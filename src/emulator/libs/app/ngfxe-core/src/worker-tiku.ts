@@ -4,12 +4,14 @@
 // or makes a TIKU phone (`createCore({ family: "tiku" })`, ./families.ts). It holds the whole library and runs every
 // phone, so the page needs no other core meanwhile. Its glue and .wasm are fetched only then, so a visitor who never
 // meets the family never downloads them. The translator's makers (for a phone of today's families run in it) are this
-// module's own (./worker-maker-tiku.ts), as ./worker-lle.ts starts the LLE module's.
+// module's own (./worker-maker-tiku.ts), as ./worker-lle.ts starts the LLE module's. The 6230's audio DSP has a second
+// worker (./worker-second-tiku.ts), started when such a phone first asks for it.
 
 import * as glue from "../wasm/ngfxe_web_machine_tiku.js";
 import { startMakers } from "./maker-start.ts";
 import { secondCore } from "./second.ts";
 import { runCoreWorker } from "./worker-run.ts";
+import { workerConfig } from "./worker/config.ts";
 
 startMakers(
   (i) =>
@@ -18,7 +20,9 @@ startMakers(
       name: `ngfxe-xlat-maker-${i}`,
     }),
 );
-secondCore(
-  () => new Worker(new URL("./worker-second-tiku.ts", import.meta.url), { type: "module", name: "ngfxe-second" }),
-);
+if (workerConfig((self as unknown as { name?: string }).name).second) {
+  secondCore(
+    () => new Worker(new URL("./worker-second-tiku.ts", import.meta.url), { type: "module", name: "ngfxe-second" }),
+  );
+}
 await runCoreWorker(glue, true);

@@ -1282,3 +1282,11 @@ fn it_goes_out_after_an_earlier_state_is_loaded() {
     run(&mut n, 80_009, &mut said);
     assert!(n.two_cores_stats().outs > outs, "{:?}", n.two_cores_lines());
 }
+
+/// The apps turn it on where nothing else is set; the node as built has it off.
+#[test]
+fn the_apps_have_it_on() {
+    let mut n = Work::of(Vec::new(), Vec::new()).build();
+    assert_eq!(n.app_speed_switches(), [TWO_CORES]);
+    assert!(n.set_speed(TWO_CORES, true));
+}

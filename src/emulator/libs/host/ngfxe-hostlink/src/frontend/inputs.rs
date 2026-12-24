@@ -173,9 +173,22 @@ fn compile_threads_of(place: Placement) -> Spawner {
     })
 }
 
-/// The threads that run a part of the phone beside the machine's (`SessionInputs::core`), placed with it by `place`.
+/// The logical processors a computer must have before a part of the phone gets a thread of its own: the machine's, that
+/// part's, a compiler's and the app's.
 #[cfg(not(target_arch = "wasm32"))]
-fn core_threads(place: Placement) -> Spawner {
+const CORES: usize = 4;
+
+/// The threads that run a part of the phone beside the machine's (`SessionInputs::core`), placed with it by `place`;
+/// none on a computer with fewer than [`CORES`] logical processors.
+#[cfg(not(target_arch = "wasm32"))]
+fn core_threads(place: Placement) -> Option<Spawner> {
+    std::thread::available_parallelism()
+        .is_ok_and(|n| n.get() >= CORES)
+        .then(|| core_thread(place))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn core_thread(place: Placement) -> Spawner {
     Spawner::new(move |job| {
         place.machine();
         let place = place.clone();
@@ -198,7 +211,7 @@ pub fn host_side(o: &SessionOptions, now_unix: i64, placement: Policy) -> Sessio
     let place = Placement::new(placement);
     let mut i = SessionInputs {
         spawn: Some(compile_threads_of(place.clone())),
-        core: Some(core_threads(place)),
+        core: core_threads(place),
         ..SessionInputs::default()
     };
     if let Some(p) = &o.instruments.signatures {

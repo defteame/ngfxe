@@ -562,6 +562,14 @@ for the interpreter. The memory it last wrote from the same place is saved as it
 Beside a leading MCU, a DSP's write to its own block does not end its run, with both DSPs running
 (`mcu-lead.pair-writes`) or one (`mcu-lead.lone-writes`).
 
+The A-DSP can also run on a processor core of its own (`two-cores`, off as built, on in the apps). A second node runs
+it up to 65,000 steps ahead, on copies of the blocks it reaches. The machine's node makes each of its accesses on the
+real blocks, in the access's own step, and compares what was read. At the first difference the A-DSP goes back to a
+kept point and runs again, so a wrong guess costs time and changes nothing. It goes out only while it has work and the
+phone sends: from before the first ring to the end of a call, and with data on the air. Whatever needs the whole
+machine, a saved state for one, brings it home first. Where the split gains nothing, as on a busy computer, it stays
+home for some seconds of the phone's time.
+
 The node supplies the MCU's gate as a predicate (`StepNode::step_agent_runs`). A core asks its bus whether to yield or
 cross through one trait (`StepCrossing`). `ngfxe-emu-machine`'s `tests/run_ahead.rs` holds a node of an MCU and two
 DSPs to the rule.
@@ -579,6 +587,7 @@ DSPs to the rule.
 | the MCU's idle loop, run virtually | `ngfxe-node-upp`'s `src/mcu_wait.rs`; in the TIKU node's stretch, its `src/mcu_wait.rs` |
 | the MCU lead: the MCU first over its pure stretch, then the DSP | `ngfxe-node-upp`'s `src/mcu_lead.rs`; the TIKU node's `src/mcu_lead.rs`, its translated runs `src/mcu_xlat/lead.rs`; `ngfxe-node-wd2`'s `src/lead.rs`, over the device phases too, its translated runs (`mcu-lead.blocks`) `src/mcu_xlat/run.rs` |
 | the two DSPs apart: a window of pure steps, the C-DSP through it first, then the A-DSP | the TIKU node's `src/dsps_apart.rs` |
+| the A-DSP on a processor core of its own, ahead of the phone on copies, each access made and compared here in its step | the TIKU node's `src/beside.rs`, `src/second.rs`; a thread the host lends (`src/link.rs`), a page's second worker (`src/line.rs`, `@ngfxe/core`'s `src/second.ts`) |
 | the WD2 node's MCU: its steps together while the DSP is gated and nothing is due, the DSP's inputs sampled once, a loop that only polls passed whole, an interrupt controller's empty `SOURCE` read kept quiet; its instructions through many steps in one run of the core | `ngfxe-node-wd2`'s `src/node/plain.rs`, `src/node/wait.rs`, `src/node/stretch.rs`, `src/levers.rs` |
 | an MCU delay loop in closed form | `ngfxe-cpu-arm`'s `src/mgba/count.rs`, and `src/arch/count.rs` for the TI925T |
 | translated blocks inside these runs | [the code translator](processors-and-dsp.md#the-code-translator) |
@@ -593,6 +602,8 @@ HLE mode does not run ahead. Its DSP is a model in the device phase, not a core.
     `SessionInputs::speed`;
   - the WD2 node's, by the same switches: off as built, on in the apps (`PhoneIo::app_speed_switches`), where a
     setting given explicitly wins;
+  - the A-DSP's own core, by a switch of the TIKU node's: on in the apps, and used where the host lends a core: a
+    computer with four logical processors at the least and, in a browser, a page that can share memory;
   - the repeated-`NOP` and poll waits by the trials' knob (`UppNode::nop_wait_knob`);
   - the DSP's translator by `SessionInputs::dsp_interpret`.
 - The trials compare machines. `tests/tests/lle_batch.rs`, `tests/tests/lle_interleave.rs` and `ngfxe-node-upp`'s

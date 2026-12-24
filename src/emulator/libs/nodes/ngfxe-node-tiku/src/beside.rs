@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The A-DSP on a processor core of its own (the switch [`crate::levers::TWO_CORES`], off as built). The core runs
-//! ahead in a second node ([`crate::second`]) on copies of the blocks it reaches; this node stays the whole machine.
-//! While the A-DSP is out, its gate is shown closed here, and what it did outside its own memory comes as records.
+//! The A-DSP on a processor core of its own (the switch [`crate::levers::TWO_CORES`], off as built, on in the
+//! apps). The core runs ahead in a second node ([`crate::second`]) on copies of the blocks it reaches; this node stays
+//! the whole machine. While the A-DSP is out, its gate is shown closed here, and what it did outside its own memory
+//! comes as records.
 //! Each step that has any becomes a due of the device phase: before the phase, in the A-DSP's place of the step, this
 //! node performs the accesses on the real blocks and the real memory, compares every value read with the one the core
 //! took, and does what follows a run (the mail's lines, the sampling). The A-DSP's lines, worked out here where every

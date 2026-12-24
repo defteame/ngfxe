@@ -113,7 +113,7 @@ export {
 function coreWorker(options: CoreOptions): Worker {
   const maker = options.xlatMaker;
   // the worker's settings travel in its name (./worker/config.ts): the LLE translator's makers (`nomaker`: none;
-  // `noring` keeps their answers to messages on an isolated page) and the built-in sounds' folder
+  // `noring` keeps their answers to messages on an isolated page), `nosecond` and the built-in sounds' folder
   const config: WorkerConfig = {
     maker: {
       on: maker !== false,
@@ -122,6 +122,7 @@ function coreWorker(options: CoreOptions): Worker {
       ...(options.xlatMakers === undefined ? {} : { makers: options.xlatMakers }),
       ring: options.xlatRing !== false,
     },
+    second: options.secondCore !== false,
     sounds: soundsFolder(options.sounds),
   };
   if (options.family !== undefined) {

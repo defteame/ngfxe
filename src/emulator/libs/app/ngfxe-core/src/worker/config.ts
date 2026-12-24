@@ -3,7 +3,8 @@
 // script runs): the client writes it (`workerName`, ../index.ts) and the worker reads it (`workerConfig`: ../worker-lle.ts
 // its translator's makers, ../worker-run.ts its built-in sounds' folder). The name's words: `ngfxe-core` (the machine
 // module's worker) or `ngfxe-core-lle` (the LLE module's), then the LLE worker's makers — `nomaker` (none: the core
-// makes its blocks itself), `rounds`, `warm0`, `makers=N`, `noring` — and `sounds=<URL>` (the folder, URI-encoded).
+// makes its blocks itself), `rounds`, `warm0`, `makers=N`, `noring` — then `nosecond` (a family's module: no second
+// worker for a processor of the phone, ../second.ts) and `sounds=<URL>` (the folder, URI-encoded).
 
 /** The translator's makers, the LLE worker's (../maker.ts). */
 export interface MakerConfig {
@@ -22,6 +23,8 @@ export interface MakerConfig {
 /** A core's worker's settings (module head). */
 export interface WorkerConfig {
   maker: MakerConfig;
+  /** A processor of the phone may run on a second worker (../second.ts). */
+  second: boolean;
   /** The built-in sounds' folder (an absolute URL); null: none named. */
   sounds: string | null;
 }
@@ -34,7 +37,8 @@ export function workerName(lle: boolean, config: WorkerConfig): string {
       (m.rounds ? " rounds" : "") +
       (m.warmAhead === 0 ? " warm0" : "") +
       (m.makers === undefined ? "" : ` makers=${m.makers}`) +
-      (m.ring ? "" : " noring")
+      (m.ring ? "" : " noring") +
+      (config.second ? "" : " nosecond")
     : "";
   const sounds = config.sounds === null ? "" : ` sounds=${encodeURIComponent(config.sounds)}`;
   return `${lle ? "ngfxe-core-lle" : "ngfxe-core"}${makers}${sounds}`;
@@ -62,6 +66,7 @@ export function workerConfig(name: string | undefined): WorkerConfig {
       ...(Number.isInteger(asked) && asked >= 1 && asked <= 8 ? { makers: asked } : {}),
       ring: !words.includes("noring"),
     },
+    second: !words.includes("nosecond"),
     sounds: folder,
   };
 }
