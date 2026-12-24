@@ -6,14 +6,14 @@
 #![allow(dead_code, reason = "not every test binary meets the cores in every way")]
 
 use ngfxe_emu_core::build::{Accel, LaidMedia, LaidMedium, NodeBuildOptions};
-use ngfxe_emu_core::{AgentId, IrqInputs, Node, PhoneIo, Plain, StepNode, Time};
+use ngfxe_emu_core::{AgentId, IrqInputs, Node, PhoneIo, Plain, RunExit, StepNode, Time};
 use ngfxe_emu_state::{Visitor, save};
 use ngfxe_ip_wd2::sysicv::{IRQ_BASE, reg};
 use ngfxe_ip_wd2::systimer::{self, COUNT, MODE, PERIOD, RELOAD, STATE, STRIDE};
 use ngfxe_isa_c55x::encode::encode_bits;
 use ngfxe_node_wd2::dsp_views::{FLASH_WINDOW, LARGE_RAM, MCU_WINDOW_AT, RESET_IN_RAM};
 use ngfxe_node_wd2::levers;
-use ngfxe_node_wd2::{ENTRY, NOR_SLOT, TIME_BASE, Wd2Builder, Wd2Node, Wd2Options, board_facts};
+use ngfxe_node_wd2::{ENTRY, MMC_SLOT, NOR_SLOT, TIME_BASE, Wd2Builder, Wd2Node, Wd2Options, board_facts};
 use ngfxe_pmic_uem::uemek;
 use ngfxe_subsys_lead3::instance::MEM;
 use ngfxe_xlat::exec::Safe;
@@ -72,6 +72,14 @@ pub(crate) fn put(p: &mut Vec<u8>, word: u32, v: u32) {
         &[(b'M', ABS23), (b'K', v)],
         Some(word),
     );
+}
+
+/// `ADD #1, *AR2` and beside it, in the same bundle, `PSH AR1`.
+pub(crate) fn add_and_push(p: &mut Vec<u8>) {
+    let at = ngfxe_isa_c55x::operand::ar_indirect(2, 0);
+    ins(p, "11110111 MMMMMMMM KKKKKKKK KKKKKKKK", &[(b'M', at), (b'K', 1)], None);
+    let push = encode_bits("0101000E SSSSx110", &[(b'S', 9)], true, None, &[]).unwrap();
+    p.extend_from_slice(push.bytes());
 }
 
 /// `ADD #1, *(#word)`.
@@ -438,6 +446,11 @@ pub(crate) fn dsp() -> Vec<u8> {
 
 /// The node with the MCU's `code` and the DSP's `program`, entered from its reset vector.
 pub(crate) fn build(code: &[u32], program: &[u8]) -> Wd2Node {
+    build_with(code, program, None)
+}
+
+/// ... with a memory card in its slot.
+pub(crate) fn build_with(code: &[u32], program: &[u8], card: Option<&ngfxe_card::Image>) -> Wd2Node {
     let r = super::board::node();
     let mut die = vec![0xFF; board_facts(&r).unwrap().nor_bytes()];
     for (k, w) in code.iter().enumerate() {
@@ -448,6 +461,12 @@ pub(crate) fn build(code: &[u32], program: &[u8]) -> Wd2Node {
         slot: NOR_SLOT,
         bytes: die.into_boxed_slice(),
     });
+    if let Some(card) = card {
+        media.media.push(LaidMedium {
+            slot: MMC_SLOT,
+            bytes: card.to_file().into_boxed_slice(),
+        });
+    }
     let mut n = Wd2Builder::build(
         &r,
         &NodeBuildOptions::default(),
@@ -466,6 +485,35 @@ pub(crate) fn build(code: &[u32], program: &[u8]) -> Wd2Node {
 
 /// Runs to step `until` as the machine does, batches where it would ask for one.
 pub(crate) fn run(n: &mut Wd2Node, until: u64) {
+    reports(n, until);
+}
+
+/// ... and the steps after which the machine had something to report.
+pub(crate) fn reports(n: &mut Wd2Node, until: u64) -> Vec<u64> {
+    let mut at = Vec::new();
+    run_looking(n, until, &mut |n, _| {
+        let mut said = Vec::new();
+        n.take_diags(&mut said);
+        if !said.is_empty() {
+            at.push(n.clock().steps);
+        }
+    });
+    at
+}
+
+/// ... and the steps at whose end the MCU stood at its breakpoint `pc`, with its registers there.
+pub(crate) fn breakpoints(n: &mut Wd2Node, until: u64, pc: u32) -> Vec<(u64, [u32; 16])> {
+    let mut at = Vec::new();
+    run_looking(n, until, &mut |n, stopped| {
+        if stopped && n.core().pc() == pc {
+            at.push((n.clock().steps, n.core().regs().r));
+        }
+    });
+    at
+}
+
+/// ... `look` called after each batch and each step, with whether its last step may have stopped at a breakpoint.
+fn run_looking(n: &mut Wd2Node, until: u64, look: &mut dyn FnMut(&mut Wd2Node, bool)) {
     while n.clock().steps < until {
         let gated = !n.agents()[1].gate().is_open();
         let waits = n.core().waiting() && n.core().irq_lines() == IrqInputs::NONE;
@@ -476,16 +524,17 @@ pub(crate) fn run(n: &mut Wd2Node, until: u64) {
         } else {
             Plain::default()
         };
+        let mut stopped = p.tail;
         if p.steps == 0 {
             let b = Time(n.clock().now.0 + TPS);
-            let _ = n.run_agent(AgentId(0), b);
+            stopped = matches!(n.run_agent(AgentId(0), b), RunExit::Breakpoint { .. });
             if n.agents()[1].gate().is_open() {
                 let _ = n.run_agent(AgentId(1), b);
             }
             n.device_phase(b);
         }
         assert_eq!((p.halt, n.take_stop()), (None, None));
-        n.take_diags(&mut Vec::new());
+        look(n, stopped);
     }
     assert_eq!((n.clock().steps, n.clock().now.0), (until, until * TPS));
 }
@@ -578,6 +627,11 @@ pub(crate) fn same<const N: usize>(make: &dyn Fn() -> Wd2Node, more: [&[&str]; N
             for (w, g) in want.iter().zip(state(n)) {
                 assert!(*w == g, "section {} differs at step {p}, run {i}", w.0);
             }
+            let [a, b] = [&slow, &*n].map(|n| &n.fab().obs.poll);
+            assert!(
+                a.seq == b.seq && a.sites() == b.sites(),
+                "the polls counted differ at step {p}, run {i}"
+            );
         }
     }
     fast
