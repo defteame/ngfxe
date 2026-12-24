@@ -24,7 +24,7 @@
 //! mind `SAVE` in such a run); every other write is an interpreted bundle's, which saves first. The internal RAM is the
 //! DSP's alone (no other master writes it), so a granule put back is the window's top's in every word, as the word
 //! entries would leave it. With `dsps-apart.recent` the granules such a run last wrote from the same place are saved as
-//! it starts ([`History`]), and with `dsps-apart.reads` and `dsps-apart.radio` its blocks make the quiet port accesses
+//! it starts (`History`), and with `dsps-apart.reads` and `dsps-apart.radio` its blocks make the quiet port accesses
 //! the interpreter makes there, by the same journal (`Fab::apart_block_io`).
 //!
 //! With `mcu-lead.pair-writes`, in a window beside a leading MCU, either DSP's write to its own block runs on

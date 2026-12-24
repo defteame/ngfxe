@@ -20,7 +20,7 @@ pub const MCU_WAIT: &str = "mcu-wait";
 pub const MCU_STRETCH: &str = "mcu-stretch";
 
 /// Run the MCU's code translated in the same stretches ([`crate::mcu_xlat_setup`]), [`MCU_STRETCH`] on or off. The node
-/// holds it: it is no [`Levers`] field.
+/// holds it: it is no `Levers` field.
 pub const MCU_XLAT: &str = "mcu-xlat";
 
 /// Take the steps in which the MCU waits and the DSP runs many at a time, the DSP's run across their ends
@@ -34,11 +34,11 @@ pub const QUIET_PORTS: &str = "quiet-ports";
 /// In the runs of [`DSP_BATCH`] and of [`MCU_LEAD`], run the DSP's code translated (`crate::dsp_xlat`), in a build with an
 /// executor.
 /// `dsp-xlat.hot-N`, given before it, sets the meetings of an address before its block is made. The node holds both: they
-/// are no [`Levers`] fields.
+/// are no `Levers` fields.
 pub const DSP_XLAT: &str = "dsp-xlat";
 
 /// The steps in which the MCU and the DSP both run as a lead of the MCU's, the DSP and the devices after it
-/// ([`crate::lead`]), in an MCU batch with quiet SOURCE reads and DSP input reuse.
+/// (`crate::lead`), in an MCU batch with quiet SOURCE reads and DSP input reuse.
 pub const MCU_LEAD: &str = "mcu-lead";
 /// With [`MCU_LEAD`], the MCU set back in every lead (for the tests).
 pub const MCU_LEAD_BACK: &str = "mcu-lead.always-back";

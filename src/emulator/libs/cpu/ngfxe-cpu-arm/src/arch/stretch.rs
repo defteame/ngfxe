@@ -78,7 +78,7 @@ impl<V: CoreVariant, B: ArmBus> Arm<V, B> {
     }
 
     /// Whether the next instruction is one the regime lag keeps
-    /// ([`CoreVariant::REGIME_LAG`](crate::CoreVariant::REGIME_LAG)).
+    /// ([`CoreVariant::REGIME_LAG`]).
     #[must_use]
     #[inline]
     pub fn lagging(&self) -> bool {

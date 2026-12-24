@@ -950,7 +950,7 @@ impl StepNode for Wd2Node {
         self.plain_batch(a, until_step, events)
     }
 
-    /// With the MCU's lead ([`crate::lead`]).
+    /// With the MCU's lead (`crate::lead`).
     fn plain_interleaves(&self) -> bool {
         self.fab.levers.mcu_lead
     }

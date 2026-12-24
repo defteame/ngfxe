@@ -7,7 +7,7 @@
 //! an event, which ends a run across steps (`crate::dsp_batch`), the DSP's part of the MCU's lead (`crate::mcu_lead`)
 //! and a run beside a window (`crate::dsps_apart`) in its step, so the MCU and the other DSP read it in the steps'
 //! order; but with `mcu-lead.pair-writes`, where both DSPs run in a lead, or `mcu-lead.lone-writes`, where one does, a
-//! DSP's write to its own block is none ([`Fab::lead_block_write`]): a leading MCU's access to the DSPs' windows is
+//! DSP's write to its own block is none (`Fab::lead_block_write`): a leading MCU's access to the DSPs' windows is
 //! refused before it acts, and the other DSP has a block of its own.
 //!
 //! | Row | The memory | Who else reads it |

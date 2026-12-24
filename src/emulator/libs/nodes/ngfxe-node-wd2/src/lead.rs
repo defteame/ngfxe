@@ -162,7 +162,7 @@ pub struct LeadStats {
     pub steps: u64,
     /// ... at an access.
     pub accesses: u64,
-    /// The set-backs, by [`Why`].
+    /// The set-backs, by `Why`.
     pub back: [u64; 7],
     /// The steps the MCU ran again, and those dropped.
     pub again: u64,

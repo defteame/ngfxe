@@ -17,7 +17,7 @@
 //! 2. Timing: for every sample offset within ±`search` symbols of the nominal one, a least-squares estimate of
 //!    [`TAPS`] symbol-spaced taps on the burst's [`Kind::training`] span; the offset whose centre tap holds the most
 //!    energy wins (all the taps' energy would not tell offsets a symbol apart). The estimate is exact: the normal
-//!    equations solved by Cramer's rule with fraction-free (Bareiss) determinants, all in 64 bits ([`Normal`]).
+//!    equations solved by Cramer's rule with fraction-free (Bareiss) determinants, all in 64 bits (`Normal`).
 //! 3. Viterbi MLSE over 2^(TAPS−1) states, with the known bits forced (tail bits, training sequence, the modulator's
 //!    dummy 1s outside the burst).
 //! 4. Decision-directed: the taps estimated again over the whole burst from step 3's decisions (about 148

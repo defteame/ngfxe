@@ -42,7 +42,7 @@ impl Fab {
 
     /// Whether the DSP's read of data word `word` would be refused, stall, or be counted and printed about: such a read
     /// is the interpreter's in a block (`crate::dsp_xlat`). What this node's [`C55xBus::read`] would answer, with nothing
-    /// counted. After the MCU's lead, what waits for the MCU too ([`crate::lead`]).
+    /// counted. After the MCU's lead, what waits for the MCU too (`crate::lead`).
     #[must_use]
     pub fn dsp_read_refused(&self, word: u32) -> bool {
         let b = words::byte_of(word);
@@ -361,7 +361,7 @@ impl C55xBus for Fab {
     }
 
     /// After the MCU's lead any bundle may stop before an access that waits for the MCU: its start noted, for its undoing
-    /// ([`crate::lead`]).
+    /// (`crate::lead`).
     fn may_stall(&mut self) -> bool {
         if self.lead.live {
             self.lead_bundle();
@@ -379,7 +379,7 @@ impl C55xBus for Fab {
         self.lead.live
     }
 
-    /// Stopped before an access that waits for the MCU, the bundle's writes are put back first ([`crate::lead`]).
+    /// Stopped before an access that waits for the MCU, the bundle's writes are put back first (`crate::lead`).
     fn undoes_writes(&self) -> bool {
         self.lead.met()
     }
@@ -400,7 +400,7 @@ impl StepCrossing for Fab {
         self.stop.is_some() || lead3::yield_after_step(self)
     }
 
-    /// The DSP's run ahead ([`crate::dsp::DspAgent::run_to`]): the steps to the one holding `local` pass where the one in
+    /// The DSP's run ahead (`crate::dsp::DspAgent::run_to`): the steps to the one holding `local` pass where the one in
     /// progress is pure ([`lead3::step_pure`]), the node's count and clock with them. The MCU's run crosses none.
     fn cross_step(&mut self, local: u64) -> Option<u64> {
         let to = local / TPS;

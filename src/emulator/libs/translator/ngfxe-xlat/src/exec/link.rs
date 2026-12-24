@@ -321,7 +321,7 @@ pub struct LinkHead {
     pub n: u8,
     /// [`HeldLink::nf`].
     pub nf: u8,
-    /// The state words compared, in the comparisons' order; from the first [`NO_WORD`] on, none.
+    /// The state words compared, in the comparisons' order; from the first `NO_WORD` on, none.
     pub words: [u8; LINK_COMPARES],
     /// The comparisons of the words.
     pub compares: [Compare; LINK_COMPARES],

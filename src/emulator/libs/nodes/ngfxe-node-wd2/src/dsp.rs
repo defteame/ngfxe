@@ -27,7 +27,7 @@
 //! `ngfxe-node-wd2::dsp-routes`). The DSP runs its reset handler, its copies and `main` with none, as the UPP's Lead3
 //! reaches its first d2m post with none \[C: the UPP's\].
 //!
-//! A run may go on past the end of the machine's step ([`DspAgent::run_to`]), while the MCU waits (`crate::node`'s
+//! A run may go on past the end of the machine's step (`DspAgent::run_to`), while the MCU waits (`crate::node`'s
 //! `dsp_batch`): across the ends of steps in which it met no event (`docs/architecture/machine.md#run-ahead`), the
 //! node's count and clock with it.
 
