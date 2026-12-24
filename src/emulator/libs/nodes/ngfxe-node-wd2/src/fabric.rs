@@ -765,6 +765,20 @@ impl ReadAt for Memory {
         }
         Ok(0)
     }
+
+    /// The banks lie one behind another in the MCU's arena, from its start: the medium whole with nothing copied. The
+    /// apps look through it every few seconds for what changed.
+    fn as_slice(&self) -> Option<&[u8]> {
+        let owner = self.owner();
+        let mut end = 0;
+        for &(store, n) in &self.banks {
+            if self.stores.locate(store)? != (owner, end) {
+                return None;
+            }
+            end += n as usize;
+        }
+        self.stores.arena(owner).get(..end)
+    }
 }
 
 impl ArmBus for Fab {

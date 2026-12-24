@@ -11,7 +11,7 @@ use support::asm::Asm;
 use support::mcu::*;
 use support::two;
 
-use ngfxe_emu_core::{AgentId, Node, RunExit, StepNode, Time};
+use ngfxe_emu_core::{AgentId, Node, PhoneIo, RunExit, StepNode, Time};
 use ngfxe_ip_wd2::sysctl;
 use ngfxe_ip_wd2::sysicv::{IRQ_BASE, reg};
 use ngfxe_ip_wd2::systimer::{self, COUNT, MODE, PERIOD, RELOAD, STRIDE};
@@ -124,6 +124,26 @@ fn a_block_holds_what_the_flash_does() {
             }
         }
     }
+}
+
+/// The flash as the apps keep it: read where it lies, nothing copied, the same bytes a reader gets piece by piece, and
+/// what the program wrote among them.
+#[test]
+fn the_flash_is_read_where_it_lies() {
+    const PIECE: usize = 0x1_0000;
+    let flash = writes(DIE2, Written::Data, false);
+    let (first, mut n) = (fast(&flash, ON), fast(&flash, ON));
+    run(&mut n, POINTS[POINTS.len() - 1]);
+    let (was, m) = (first.medium(0).unwrap(), n.medium(0).unwrap());
+    let all = m.as_slice().expect("the banks lie end to end");
+    assert_eq!(all.len() as u64, m.len());
+    let mut piece = vec![0; PIECE];
+    for (k, held) in all.chunks(PIECE).enumerate() {
+        let read = &mut piece[..held.len()];
+        m.read_at((k * PIECE) as u64, read).unwrap();
+        assert!(read == held, "piece {k}");
+    }
+    assert!(was.as_slice() != Some(all), "the program wrote to it");
 }
 
 /// A die that starts to program takes its own pages out of the blocks' table and leaves the others: entries fall, and
