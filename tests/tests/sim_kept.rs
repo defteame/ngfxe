@@ -5,6 +5,9 @@
 //! (`start.nor`, `start.sim`), as the apps keep a phone. The second session's log, replayed by `ngfxe run --replay` with
 //! the file beside the die, is the same machine in every section; without the file, the replay is refused by its name.
 //!
+//! The texts are counted in the card's file on every phone. The 1100, the 2300 and the 1600 keep the card from a PC
+//! ([`TO_ITSELF`]): their contact is the phone's own, in its die, and the texts are not asked for over the cable.
+//!
 //! One build a shipped model, each a firmware trial (`--ignored`); an absent die is a loud skip.
 
 #![allow(clippy::print_stderr)]
@@ -26,6 +29,37 @@ const NAME: &str = "Ada Example";
 const NUMBER: &str = "+15550123";
 const FROM: &str = "+15550100";
 const TEXTS: [&str; 2] = ["Kept on the card", "Came later"];
+
+/// The builds that refuse a PC the SIM card's contacts, to write (cause 0x29) and to read (0x3D), and give it no texts
+/// \[C:run\].
+const TO_ITSELF: &[&str] = &["rh18-v0811", "rh64-v0702", "rm4-v0811"];
+
+/// Where the contact goes on `build`.
+fn memory(build: &str) -> Memory {
+    if TO_ITSELF.contains(&build) {
+        Memory::Phone
+    } else {
+        Memory::Sim
+    }
+}
+
+/// How often each of [`TEXTS`] is in the card's contents, where a message's characters lie packed, seven bits each.
+fn on_card(sim: &[u8]) -> [usize; 2] {
+    TEXTS.map(|text| {
+        let (mut packed, mut bits, mut held) = (Vec::new(), 0u32, 0);
+        for b in text.bytes() {
+            bits |= u32::from(b) << held;
+            held += 7;
+            if held >= 8 {
+                packed.push(bits as u8);
+                bits >>= 8;
+                held -= 8;
+            }
+        }
+        // the last few bits share their byte with what comes after
+        sim.windows(packed.len()).filter(|w| *w == packed).count()
+    })
+}
 
 /// Steps to a phone at rest on every build, and from a text sent to it to its being taken in.
 const AT_REST: u64 = 600_000_000;
@@ -70,7 +104,7 @@ fn first(test: &str, build: &str, die: &Path, dir: &Path) {
     let w = job(
         &mut d,
         Job::WritePhonebook {
-            memory: Memory::Sim,
+            memory: memory(build),
             location: 1,
             name: String::from(NAME),
             number: String::from(NUMBER),
@@ -83,6 +117,11 @@ fn first(test: &str, build: &str, die: &Path, dir: &Path) {
     let die = ngfxe_emu_session::surface::read_whole(&*end.media[0].1).expect("the die");
     std::fs::write(dir.join("start.nor"), &*die).expect("the die written");
     let sim = end.sim.unwrap_or_else(|| panic!("{test}: nothing was put on the card"));
+    assert_eq!(
+        on_card(&sim),
+        [1, 0],
+        "{test}: the texts on the card after the first session"
+    );
     std::fs::write(dir.join("start.sim"), sim).expect("the card's file written");
 }
 
@@ -94,23 +133,31 @@ fn second(test: &str, build: &str, dir: &Path) -> Logged {
     let Outcome::Phonebook(book) = job(
         &mut d,
         Job::ReadPhonebook {
-            memory: Memory::Sim,
+            memory: memory(build),
             first: 1,
             last: 2,
         },
     ) else {
         panic!("{test}: the card's contacts");
     };
-    // the card's name field is filled with spaces
+    // a card's name field is filled with spaces
     assert_eq!(book[0].name.as_deref().map(str::trim_end), Some(NAME), "{test}");
     assert_eq!(book[0].numbers.as_deref(), Some(&[String::from(NUMBER)][..]), "{test}");
     assert_eq!(book[1].error.as_deref(), Some("empty"), "{test}");
-    let Outcome::Sms(read) = job(&mut d, Job::ReadSms) else {
-        panic!("{test}: the Inbox");
-    };
-    let mut texts: Vec<&str> = read.messages.iter().filter_map(|m| m.text.as_deref()).collect();
-    texts.sort_unstable();
-    assert_eq!(texts, [TEXTS[1], TEXTS[0]], "{test}: {:?}", read.messages);
+    if !TO_ITSELF.contains(&build) {
+        let Outcome::Sms(read) = job(&mut d, Job::ReadSms) else {
+            panic!("{test}: the Inbox");
+        };
+        let mut texts: Vec<&str> = read.messages.iter().filter_map(|m| m.text.as_deref()).collect();
+        texts.sort_unstable();
+        assert_eq!(texts, [TEXTS[1], TEXTS[0]], "{test}: {:?}", read.messages);
+    }
+    let sim = d.s.sim_card().unwrap_or_else(|| panic!("{test}: no card"));
+    assert_eq!(
+        on_card(&sim),
+        [1, 1],
+        "{test}: the texts on the card after the second session"
+    );
     d.command(Command::SaveSnapshot);
     let (end_at, end) = d.saves.last().cloned().expect("the end snapshot");
     d.s.end();
@@ -172,4 +219,7 @@ trials! {
     the_sim_is_kept_on_rm30_v0522 => "rm30-v0522";
     the_sim_is_kept_on_rh19_v0631 => "rh19-v0631";
     the_sim_is_kept_on_nhm7_v0620 => "nhm7-v0620";
+    the_sim_is_kept_on_rh18_v0811 => "rh18-v0811";
+    the_sim_is_kept_on_rh64_v0702 => "rh64-v0702";
+    the_sim_is_kept_on_rm4_v0811 => "rm4-v0811";
 }

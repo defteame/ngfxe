@@ -15,6 +15,8 @@
 //! - On the 8310, which has no file system, an older calendar and a to-do list of its own (`ngfxe_phonet::cal::older`):
 //!   contacts, a meeting, a call and a memo over its services, a to-do with its keys, a text from the network and three
 //!   calls, read back twice.
+//! - The 1100, the 2300 and the 1600 give a PC their own contacts alone: these are read back twice and exported, and a call
+//!   they have is counted as one that could not be read.
 //!
 //! Firmware trials (`--ignored`, the default tier's `gate` profile); an absent die is a loud skip.
 //! `NGFXE_PERSONAL_KEEP=DIR` keeps each build's exported files in `DIR/<build>`, for another program to open.
@@ -28,7 +30,7 @@ use ngfxe_emu_proto::api::Command;
 use ngfxe_emu_proto::options::DspChoice;
 use ngfxe_hostlink::virtual_pc::{Job, Outcome};
 use ngfxe_media::personal::{
-    CallList, EventKind, Keeper, MessageKind, NumberKind, Personal, Priority, Repeat, When, package,
+    CallList, EventKind, ExportFile, Keeper, MessageKind, NoSim, NumberKind, Personal, Priority, Repeat, When, package,
 };
 use ngfxe_pc::fbus::Dialect;
 use ngfxe_pc::fbus::files::{At, Deleted, FileDone, FileRead, FileRef};
@@ -545,8 +547,8 @@ fn called(test: &str, all: &Personal) {
 /// The SIM card's numbers (`ngfxe-part-sim`): the subscriber's and the card's.
 const CARD: [&str; 2] = ["001010123456789", "8901010000000000000"];
 
-/// The exported files, each by its format's rules, and none with the phone's number `imei` or the card's.
-fn exported(test: &str, all: &Personal, took: Took, imei: &str, keep: Option<&std::path::Path>) {
+/// The exported files, none with the phone's number `imei` or the card's.
+fn packed(test: &str, all: &Personal, imei: &str) -> Vec<ExportFile> {
     let files = package(all, When::new(2026, 12, 7, 9, 0, 0).expect("a time"), false);
     assert_eq!(imei.len(), 15, "{test}: {imei}");
     for (f, id) in files
@@ -556,6 +558,12 @@ fn exported(test: &str, all: &Personal, took: Took, imei: &str, keep: Option<&st
         let holds = f.bytes.windows(id.len()).any(|w| w == id.as_bytes());
         assert!(!holds, "{test}: {} holds {id}", f.path);
     }
+    files
+}
+
+/// The exported files, each by its format's rules.
+fn exported(test: &str, all: &Personal, took: Took, imei: &str, keep: Option<&std::path::Path>) {
+    let files = packed(test, all, imei);
     if let Some(dir) = keep {
         for f in &files {
             let at = dir.join(&f.path);
@@ -867,11 +875,76 @@ fn older_trial(build: &str) {
     say(&format!("{test}: PASS (an older calendar and to-do list)"));
 }
 
+/// The lists of a phone that gives a PC its own contacts alone: those, twice the same, and exported; and a call nobody
+/// answered, which it counts and does not give.
+fn own_trial(build: &str) {
+    let test = format!("personal_data::{build}");
+    let Some(die) = ngfxe_tests::selected_die_or_skip(&test, build) else {
+        return;
+    };
+    let mut p = Phone::open(&test, build, &die);
+    for (location, name, tel) in [(1, "Ada Example", "+15550123"), (7, "Bob Sample", "5550199")] {
+        write_contact(&mut p, 5, location, &[(0x07, words(name)), (0x0B, number(0x0A, tel))]);
+    }
+    p.d.command(Command::CallIn {
+        from: String::from("+15550111"),
+    });
+    p.rest(8);
+    p.d.command(Command::Hangup);
+    p.rest(8);
+    let read = |p: &mut Phone| {
+        let r = p.read(List::Calls);
+        assert_eq!((r.no_sim, r.lost, r.found.calls), (None, 1, Some(Vec::new())), "{test}");
+        let r = p.read(List::Contacts);
+        assert_eq!((r.no_sim, r.lost), (Some(NoSim::Unread), 0), "{test}");
+        r.found
+    };
+    let first = read(&mut p);
+    let c = first.contacts.as_deref().expect("contacts");
+    let who: Vec<_> = c.iter().map(|c| (c.name.as_str(), c.keeper, c.location)).collect();
+    let want = [("Ada Example", Keeper::Phone, 1), ("Bob Sample", Keeper::Phone, 7)];
+    assert_eq!(who, want, "{test}");
+    let numbers: Vec<_> = c.iter().flat_map(|c| &c.numbers).collect();
+    let numbers: Vec<_> = numbers.iter().map(|n| (n.kind, n.number.as_str())).collect();
+    let want = [(NumberKind::General, "+15550123"), (NumberKind::General, "5550199")];
+    assert_eq!(numbers, want, "{test}");
+    assert_eq!(read(&mut p), first, "{test}");
+    // the IMEI asked for by itself: together with the version, as gnokii asks, the 1100's and the 2300's link stalls
+    let a = p.ask(0x1B, vec![0, 1, 0, 0x00, 0x41]);
+    let imei: String = a[10..].iter().take(15).map(|b| char::from(*b)).collect();
+    let files = packed(&test, &first, &imei);
+    let cards = files.iter().find(|f| f.path == "Contacts.vcf").expect("the contacts");
+    let cards = String::from_utf8_lossy(&cards.bytes);
+    assert_eq!(cards.matches("END:VCARD\r\n").count(), 2, "{test}");
+    say(&format!("{test}: PASS (its own contacts)"));
+}
+
 /// Personal data on the 8310's die.
 #[test]
 #[ignore = "a firmware trial: the default tier's personal-data step (cargo xtask validate --tier default)"]
 fn personal_data_on_nhm7_v0620() {
     older_trial("nhm7-v0620");
+}
+
+/// Personal data on the 1100's die.
+#[test]
+#[ignore = "a firmware trial: the default tier's personal-data step (cargo xtask validate --tier default)"]
+fn personal_data_on_rh18_v0811() {
+    own_trial("rh18-v0811");
+}
+
+/// Personal data on the 2300's die.
+#[test]
+#[ignore = "a firmware trial: the default tier's personal-data step (cargo xtask validate --tier default)"]
+fn personal_data_on_rm4_v0811() {
+    own_trial("rm4-v0811");
+}
+
+/// Personal data on the 1600's die.
+#[test]
+#[ignore = "a firmware trial: the default tier's personal-data step (cargo xtask validate --tier default)"]
+fn personal_data_on_rh64_v0702() {
+    own_trial("rh64-v0702");
 }
 
 macro_rules! trials {

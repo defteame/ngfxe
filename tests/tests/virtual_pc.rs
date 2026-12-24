@@ -19,7 +19,10 @@
 //!   whose PIN is not given, they are read without it and say which it is;
 //! - cards that wait for the person to turn infrared on hold up neither a list nor an install over the cable;
 //! - with infrared on (the four that have it), a picture goes by infrared while an app goes over the cable and the messages
-//!   are read.
+//!   are read;
+//! - the 1100, the 2300 and the 1600 give their own contacts, asked for as the phone starts and again later, and say that
+//!   the SIM card's are not among them; a call they have is counted as one that could not be read; their messages and their
+//!   calendar end without an answer, and hold up nothing after them.
 //!
 //! Firmware trials (`--ignored`, the default tier's `gate` profile); an absent die is a loud skip. `NGFXE_BUILDS`
 //! narrows the builds; `NGFXE_VPC_KEEP=DIR` keeps each build's log and snapshots in `DIR/<build>`, emptied first
@@ -449,8 +452,9 @@ struct Left {
     keys: Vec<String>,
 }
 
-/// A phone left with three texts and two contacts on its SIM card, and a contact of its own.
-fn left(test: &str, build: &str, die: &Path) -> Left {
+/// A phone left with three texts on its SIM card and a contact of its own; with two contacts on the card where it takes
+/// them (`on_card`), else with a call nobody answered.
+fn left(test: &str, build: &str, die: &Path, on_card: bool) -> Left {
     let mut d = Linked::open(test, die, |o, _| own_dsp(build, o));
     d.run_to(600_000_000);
     for text in ["One", "Two", "Three"] {
@@ -461,7 +465,8 @@ fn left(test: &str, build: &str, die: &Path) -> Left {
         let to = d.s.steps() + 150_000_000;
         d.run_to(to);
     }
-    for (memory, location) in [(Memory::Sim, 1), (Memory::Sim, 2), (Memory::Phone, 1)] {
+    let contacts = [(Memory::Sim, 1), (Memory::Sim, 2), (Memory::Phone, 1)];
+    for (memory, location) in contacts.into_iter().filter(|(m, _)| on_card || *m == Memory::Phone) {
         let job = Job::WritePhonebook {
             memory,
             location,
@@ -470,6 +475,14 @@ fn left(test: &str, build: &str, die: &Path) -> Left {
         };
         let (_, w) = d.job(job, Duration::from_secs(60));
         assert!(matches!(&w, Ok(Outcome::PhonebookWrite(w)) if w.ok), "{test}: {w:?}");
+    }
+    if !on_card {
+        d.command(Command::CallIn {
+            from: String::from("+15550111"),
+        });
+        let to = d.s.steps() + 150_000_000;
+        d.run_to(to);
+        d.command(Command::Hangup);
     }
     let to = d.s.steps() + 150_000_000;
     d.run_to(to);
@@ -482,6 +495,23 @@ fn left(test: &str, build: &str, die: &Path) -> Left {
         media: end.media.iter().map(|(s, m)| (s.0.clone(), whole(&**m))).collect(),
         sim: end.sim.unwrap_or_else(|| panic!("{test}: nothing on the card")),
         keys,
+    }
+}
+
+impl Left {
+    /// Its media written into `dir`, each beside the die: the die's path.
+    fn laid(&self, dir: &Path) -> std::path::PathBuf {
+        let start = dir.join("start.nor");
+        for (i, (slot, bytes)) in self.media.iter().enumerate() {
+            let own = slot.rsplit_once('.').map_or(slot.as_str(), |(_, own)| own);
+            let at = if i == 0 {
+                start.clone()
+            } else {
+                start.with_extension(own)
+            };
+            std::fs::write(at, bytes).expect("a medium written");
+        }
+        start
     }
 }
 
@@ -512,6 +542,28 @@ fn lists(page: &mut Page, ask: &[PersonalList]) -> (Vec<(PersonalFound, Duration
         }
     }
     (found, said)
+}
+
+/// Lists asked for that the phone does not give: each ends without an answer. How long that took.
+fn not_given(page: &mut Page, ask: &[PersonalList]) -> Duration {
+    let from = page.now();
+    page.pc().read_personal(ask);
+    let mut ended = Vec::new();
+    while ended.len() < ask.len() {
+        page.step();
+        let now = page.now();
+        assert!(now - from < Duration::from_secs(120), "{}: {ended:?}", page.test);
+        if let Some(v) = page.pc().personal_changed() {
+            ended = v.rows;
+            ended.retain(|r| r.state == PersonalState::Failed);
+        }
+    }
+    assert!(
+        ended.iter().all(|r| r.why.as_deref() == Some(words::SILENT)),
+        "{ended:?}"
+    );
+    assert!(page.pc().personal_found().is_empty(), "{}", page.test);
+    page.now() - from
 }
 
 /// How many texts and contacts the SIM card keeps of what was found.
@@ -687,21 +739,65 @@ fn asked(build: &str) {
         return;
     };
     let scratch = TempDir::new(&format!("vpc-asked-{build}")).unwrap_or_else(|e| panic!("{test}: {e}"));
-    let left = left(&test, build, &die);
-    let start = scratch.path().join("start.nor");
-    for (i, (slot, bytes)) in left.media.iter().enumerate() {
-        let own = slot.rsplit_once('.').map_or(slot.as_str(), |(_, own)| own);
-        let at = if i == 0 {
-            start.clone()
-        } else {
-            start.with_extension(own)
-        };
-        std::fs::write(at, bytes).expect("a medium written");
-    }
+    let left = left(&test, build, &die, true);
+    let start = left.laid(scratch.path());
     let mut page = at_start(&test, build, &start, &left);
     page.run_to(600_000_000);
     both_links(&mut page, build);
     say(&format!("{test}: PASS"));
+}
+
+/// A phone that takes no installs: its lists as it starts.
+fn asked_at_start(build: &str) {
+    let test = format!("virtual_pc::asked_at_start::{build}");
+    let Some(die) = ngfxe_tests::selected_die_or_skip(&test, build) else {
+        return;
+    };
+    let scratch = TempDir::new(&format!("vpc-start-{build}")).unwrap_or_else(|e| panic!("{test}: {e}"));
+    let left = left(&test, build, &die, true);
+    let start = left.laid(scratch.path());
+    let _ = at_start(&test, build, &start, &left);
+    say(&format!("{test}: PASS"));
+}
+
+/// A phone that gives a PC its own contacts alone: those, as it starts and later, and what is said of the rest.
+fn asked_of_its_own(build: &str) {
+    use PersonalList::{Calendar, Calls, Contacts, Messages};
+    let test = format!("virtual_pc::asked_of_its_own::{build}");
+    let Some(die) = ngfxe_tests::selected_die_or_skip(&test, build) else {
+        return;
+    };
+    let scratch = TempDir::new(&format!("vpc-own-{build}")).unwrap_or_else(|e| panic!("{test}: {e}"));
+    let left = left(&test, build, &die, false);
+    let start = left.laid(scratch.path());
+    let mut took = Vec::new();
+    for (spec, why) in [("none", NoSim::Out), ("mini", NoSim::Unread)] {
+        let mut page = Page::open(&test, &start, &left.keys, |o, i| {
+            own_dsp(build, o);
+            o.sim.spec = String::from(spec);
+            if spec != "none" {
+                i.media.push((MediaSlot(String::from(SIM)), Ok(left.sim.clone())));
+            }
+        });
+        for at in [0, 900_000_000] {
+            page.run_to(at);
+            let (found, _) = lists(&mut page, &[Contacts, Calls]);
+            let of = |l| &found.iter().find(|(f, _)| f.list == l).expect("both lists").0;
+            let (contacts, calls) = (of(Contacts), of(Calls));
+            let own: Vec<_> = contacts.found.contacts.iter().flatten().collect();
+            let own: Vec<_> = own.iter().map(|c| (c.name.as_str(), c.keeper)).collect();
+            assert_eq!(own, [("Ada 1", Keeper::Phone)], "{test}: {spec}");
+            assert_eq!((contacts.no_sim, contacts.lost), (Some(why), 0), "{test}: {spec}");
+            assert_eq!(calls.found.calls.as_deref(), Some(&[][..]), "{test}: {spec}");
+            assert_eq!((calls.no_sim, calls.lost), (None, 1), "{test}: {spec}");
+            let last = found.iter().map(|(_, t)| *t).max().unwrap_or_default();
+            assert!(last < Duration::from_secs(10), "{test}: {spec}: waited {last:.1?}");
+            took.push(format!("card {spec}, asked at step {at}: {last:.1?}"));
+            let refused = not_given(&mut page, &[Messages, Calendar]);
+            took.push(format!("no messages and no calendar after {refused:.1?}"));
+        }
+    }
+    say(&format!("{test}: PASS ({})", took.join("; ")));
 }
 
 /// The trial on one build; the apps' driver on rh20-0634 only.
@@ -730,31 +826,35 @@ fn trial(build: &str) {
 }
 
 macro_rules! asked {
-    ($($t:ident => $build:literal;)*) => {
+    ($($t:ident => $asked:ident($build:literal);)*) => {
         $(
             #[doc = concat!("What a person asks of the cable on the ", $build, " die.")]
             #[test]
             #[ignore = "a firmware trial: the default tier's virtual PC step (cargo xtask validate --tier default)"]
             fn $t() {
-                asked($build);
+                $asked($build);
             }
         )*
     };
 }
 
 asked! {
-    what_is_asked_of_the_cable_on_nhl4jx_v0541 => "nhl4jx-v0541";
-    what_is_asked_of_the_cable_on_npl5_v0317 => "npl5-v0317";
-    what_is_asked_of_the_cable_on_rh19_v0631 => "rh19-v0631";
-    what_is_asked_of_the_cable_on_rh20_0634 => "rh20-0634";
-    what_is_asked_of_the_cable_on_rh37_v0622 => "rh37-v0622";
-    what_is_asked_of_the_cable_on_rm30_v0522 => "rm30-v0522";
-    what_is_asked_of_the_cable_on_rm37_0440 => "rm37-0440";
+    what_is_asked_of_the_cable_on_nhl4jx_v0541 => asked("nhl4jx-v0541");
+    what_is_asked_of_the_cable_on_nhm7_v0620 => asked_at_start("nhm7-v0620");
+    what_is_asked_of_the_cable_on_npl5_v0317 => asked("npl5-v0317");
+    what_is_asked_of_the_cable_on_rh18_v0811 => asked_of_its_own("rh18-v0811");
+    what_is_asked_of_the_cable_on_rh19_v0631 => asked("rh19-v0631");
+    what_is_asked_of_the_cable_on_rh20_0634 => asked("rh20-0634");
+    what_is_asked_of_the_cable_on_rh37_v0622 => asked("rh37-v0622");
+    what_is_asked_of_the_cable_on_rh64_v0702 => asked_of_its_own("rh64-v0702");
+    what_is_asked_of_the_cable_on_rm30_v0522 => asked("rm30-v0522");
+    what_is_asked_of_the_cable_on_rm37_0440 => asked("rm37-0440");
+    what_is_asked_of_the_cable_on_rm4_v0811 => asked_of_its_own("rm4-v0811");
 }
 
 #[cfg(feature = "tiku")]
 asked! {
-    what_is_asked_of_the_cable_on_rh12_v0550 => "rh12-v0550";
+    what_is_asked_of_the_cable_on_rh12_v0550 => asked("rh12-v0550");
 }
 
 macro_rules! trials {
