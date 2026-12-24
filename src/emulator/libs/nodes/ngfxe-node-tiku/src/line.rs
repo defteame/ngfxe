@@ -249,10 +249,12 @@ impl Lined {
     }
 
     /// Takes what has come; with `wait`, something.
-    fn pull(&mut self, wait: bool) {
+    fn pull(&mut self, mut wait: bool) {
         while let Some(l) = self.line.as_deref_mut() {
             let n = l.take(&mut self.words, wait);
             assert!(n != 0 || !wait, "the A-DSP's processor core is gone");
+            // what came may be all there is until this node goes on, also where it filled `words`
+            wait = false;
             for w in self.words[..n].chunks_exact(WORDS) {
                 let item = Item::of(w);
                 if let Item::Front(_, _, worth, took) = item {
@@ -448,6 +450,64 @@ impl TikuNode {
         if let Some(b) = self.fab.beside.as_deref_mut() {
             b.part();
             b.line = Some(line);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A line whose far end hands over so many items at once and then sleeps until the machine's node goes on.
+    struct Burst {
+        items: usize,
+        words: Vec<u32>,
+    }
+
+    /// The step the far end comes to.
+    const FRONT: u64 = 65_000;
+
+    impl NearLine for Burst {
+        fn order(&mut self, _: &[u8]) {}
+        fn passed(&mut self, _: u32, _: u32) {}
+        fn take(&mut self, out: &mut [u32], wait: bool) -> usize {
+            if wait && self.words.is_empty() {
+                // the machine's node waits: it all comes now, or nothing ever does
+                assert_ne!(self.items, 0, "both ends wait");
+                Item::Epoch(0).put(&mut self.words);
+                for k in 2..=self.items as u64 {
+                    Item::Front(FRONT - self.items as u64 + k, false, 0, 0).put(&mut self.words);
+                }
+                self.items = 0;
+            }
+            let n = self.words.len().min(out.len());
+            for (o, w) in out.iter_mut().zip(self.words.drain(..n)) {
+                *o = w;
+            }
+            n
+        }
+        fn body(&mut self, _: &mut Vec<u8>) {}
+        fn clock(&mut self) -> u64 {
+            0
+        }
+    }
+
+    #[test]
+    fn what_came_is_waited_for_once_however_much_it_is() {
+        let batch = TAKE / WORDS;
+        for items in [2, batch - 1, batch, batch + 1, 2 * batch, 2 * batch + 1] {
+            let xlat = XlatAsk {
+                on: false,
+                plain_fetch: false,
+                close_trial: false,
+            };
+            let line = Burst {
+                items,
+                words: Vec::new(),
+            };
+            let mut l = Lined::new(Box::new(line), Config::default(), "", 0, xlat, 1);
+            l.wait(0, 0, FRONT - 1);
+            assert_eq!(l.front(), Some(FRONT), "{items} items");
         }
     }
 }
