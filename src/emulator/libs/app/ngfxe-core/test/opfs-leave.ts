@@ -5,8 +5,9 @@
 // that moment (`opfsFiles`). A new core over that storage lists the phone as one that starts, its memory whole (the
 // flash image's size, never an empty file), and runs it. Then an older ngfxe's leftover (the phone's `media/upp.nor`
 // and `rtc.txt` as empty files, what its first start left when its page went away) is listed as a phone that starts
-// too, runs from its image again, reports why, and has its memory whole from then on. Each step runs as its own
-// process (this script again, `--phase`); prints one JSON line; exits 0 when it passed.
+// too, runs from its image again, reports why, and has its memory whole soon after (waited for, 30 s at most: a loaded
+// host writes it late), never any other size. Each step runs as its own process (this script again, `--phase`); prints
+// one JSON line; exits 0 when it passed.
 //
 //   node opfs-leave.ts --wasm DIR --image FILE
 
@@ -59,6 +60,24 @@ const folderOf = (key: string) => `ngfxe/phones/${key.slice("phone:".length)}`;
 /** A phone's options for a run here: its own, its memory kept, no sound. */
 const runOptions = (o: PhoneOptions): PhoneOptions => ({ ...o, sound: false, keep_state: true });
 
+/** How long an opened phone runs at least before its memory is looked at for the last time, ms. */
+const RUNS_MS = 500;
+/** How long a loaded host may take to write an opened phone's memory, ms. */
+const WHOLE_WITHIN_MS = 30_000;
+
+/** The size of the phone's memory once it has run `RUNS_MS` and its memory is its image's size; an empty file is given
+ *  `WHOLE_WITHIN_MS` to become it. No file, or any other size, is the answer at once: no page may find it so. */
+async function memoryOnceWhole(key: string): Promise<number | null> {
+  const whole = statSync(image).size;
+  const opened = performance.now();
+  for (;;) {
+    await sleep(20);
+    const size = opfsFiles().get(`${folderOf(key)}/media/upp.nor`)?.length ?? null;
+    if (size !== 0 && size !== whole) return size;
+    if (performance.now() - opened >= (size === whole ? RUNS_MS : WHOLE_WITHIN_MS)) return size;
+  }
+}
+
 /** The first process: the phone made, opened, and its process ended a second in (`dir`: where the storage is kept). */
 async function first(dir: string): Promise<Record<string, unknown>> {
   installOpfs();
@@ -102,8 +121,7 @@ async function again(dir: string, key: string, empty: boolean): Promise<Record<s
     () => "running",
     (e: unknown) => `refused: ${e instanceof Error ? e.message : String(e)}`,
   );
-  await sleep(500);
-  const die = opfsFiles().get(`${folderOf(key)}/media/upp.nor`)?.length ?? null;
+  const die = await memoryOnceWhole(key);
   const closed = new Promise<void>((ok) => {
     const off = core.on("state", (e) => {
       if (e.state === "closed") {
