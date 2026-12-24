@@ -58,11 +58,13 @@ impl<E: Executor<C55x<R>>, R: Geometry> Dispatcher<E, R> {
 
     /// **Hands off a warm start's makings ahead** ([`DispatchOptions::warm_ahead`]): the profile's next entries, each
     /// from the state its entry names, while fewer than the option's makings are in flight. Entries the cache holds,
-    /// gave up on or has no room for are skipped.
+    /// gave up on or has no room for are skipped. Where none may be, the offers' poll ends with the last making in flight
+    /// (`Dispatcher::first`) until the run hands off its next.
     pub(super) fn warm_ahead<B: C55xBus + Ram + 'static>(&mut self, core: &mut Lead3<B>, bus: &mut B) {
         let caps = self.exec.caps();
         let cap = caps.warm_ahead.unwrap_or(self.opts.warm_ahead) as usize;
         if cap == 0 || !(self.exec_away && self.opts.away && caps.makes_away) {
+            self.warm_go = false;
             return;
         }
         while self.warm_next < self.warm_profile.len() && self.jobs.len() < cap {

@@ -331,6 +331,8 @@ struct Hook {
     opened: u32,
     /// The answers in the order posted: channel, making id, bytes, and whether back yet.
     answers: Vec<(u32, u64, Vec<u8>, bool)>,
+    /// How often a host asked for one.
+    asked: u32,
 }
 
 impl Hook {
@@ -340,6 +342,7 @@ impl Hook {
             keyed,
             opened: 0,
             answers: Vec::new(),
+            asked: 0,
         }))
     }
 
@@ -364,6 +367,7 @@ impl Hook {
     }
 
     fn take(&mut self, channel: u32) -> Option<(u64, Vec<u8>)> {
+        self.asked += 1;
         let i = self.answers.iter().position(|a| a.0 == channel && a.3)?;
         let (_, id, out, _) = self.answers.remove(i);
         Some((id, out))
@@ -522,4 +526,36 @@ fn a_translator_made_again_takes_none_of_its_predecessors_blocks() {
         "keyed by the tag alone the translator made again took none of the blocks before: the test would not see the \
          fault"
     );
+}
+
+/// A warm start whose entries are made at their first meeting alone, as the browser's are, asks the maker for blocks only
+/// while one is away: an entry the run never meets does not keep it asking.
+#[test]
+fn an_entry_never_met_keeps_no_one_asking() {
+    use ngfxe_xlat_c55x::cache::{parse_profile, profile_bytes};
+    let (mut a, mut b, mut ba, mut bb) = loop_case(1);
+    let mut cold = Dispatcher::new(Safe::new(), DispatchOptions::default());
+    lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut cold, 200).unwrap();
+    let mut profile = parse_profile(&cold.cache.profile_bytes()).expect("a profile");
+    let mut far = profile[0].clone();
+    far.pc += 0x1000;
+    profile.push(far);
+
+    let hook = Hook::new(true);
+    let (mut a, mut b, mut ba, mut bb) = loop_case(1);
+    let mut warm = hook_translator(&hook);
+    assert!(Blocks::<SynthBus>::warm_from(&mut warm, &profile_bytes(&profile)));
+    for _ in 0..6 {
+        lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut warm, 200).unwrap();
+        hook.borrow_mut().tick();
+    }
+    assert!(
+        warm.stats.made_away > 0,
+        "the loop's blocks came back: {:?}",
+        warm.stats
+    );
+    let (asked, jobs) = (hook.borrow().asked, warm.stats.jobs);
+    lockstep(&mut a, &mut b, &mut ba, &mut bb, &mut warm, 2_000).unwrap();
+    assert_eq!(warm.stats.jobs, jobs, "no block is made any more");
+    assert_eq!(hook.borrow().asked, asked, "and none is asked for");
 }
