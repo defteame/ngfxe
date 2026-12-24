@@ -77,8 +77,8 @@ pub mod takes;
 mod uses;
 mod vibra;
 
-pub(crate) use self::files::differing;
 pub use self::files::{FilesFeed, Flash, Memory};
+pub(crate) use self::files::{differing, same};
 pub use self::host::{FrameHeader, Given, Host, Job, Makings, Persist};
 pub use self::keep::StorePlace;
 #[cfg(target_arch = "wasm32")]

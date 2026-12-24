@@ -347,14 +347,16 @@ impl Beside {
     /// Whether the NAND changed since it was last looked at.
     #[cfg(feature = "native")]
     pub(crate) fn nand_changed(&self, nand: &[u8]) -> bool {
-        self.last.iter().any(|l| own(&l.slot) == NAND && l.bytes != nand)
+        self.last
+            .iter()
+            .any(|l| own(&l.slot) == NAND && !crate::driver::same(&l.bytes, nand))
     }
 
     /// Takes `now` as what `slot` holds, and adds it to `out` with its file where that has something else.
     fn write(&mut self, slot: &str, now: &[u8], die_path: &str, out: &mut Changed) {
         match self.last.iter_mut().find(|l| l.slot == slot) {
             Some(l) => {
-                let same = l.bytes == now;
+                let same = crate::driver::same(&l.bytes, now);
                 if same && l.written {
                     return;
                 }

@@ -168,9 +168,20 @@ pub(crate) fn differing(die: &[u8], was: &[u8]) -> Vec<usize> {
     die.chunks(BLOCK)
         .zip(was.chunks(BLOCK))
         .enumerate()
-        .filter(|(_, (a, b))| a != b)
+        .filter(|(_, (a, b))| !same(a, b))
         .map(|(i, _)| i)
         .collect()
+}
+
+/// Whether `a` and `b` hold the same bytes: `a == b`, by words. A browser's module has no fast comparison of its own, and
+/// goes through a phone's whole memory byte by byte with the plain one, every few seconds.
+pub(crate) fn same(a: &[u8], b: &[u8]) -> bool {
+    let ((a, a_end), (b, b_end)) = (a.as_chunks::<64>(), b.as_chunks::<64>());
+    let differs = |a: &[u8; 64], b: &[u8; 64]| {
+        let words = a.as_chunks::<8>().0.iter().zip(b.as_chunks::<8>().0);
+        words.fold(0, |d, (a, b)| d | (u64::from_ne_bytes(*a) ^ u64::from_ne_bytes(*b))) != 0
+    };
+    a.len() == b.len() && a_end == b_end && !a.iter().zip(b).any(|(a, b)| differs(a, b))
 }
 
 /// Copies `blocks` of `die` into `into`, a copy of its size.
@@ -351,6 +362,28 @@ mod tests {
         lay(&mut was, &die, &[1]);
         assert_eq!(was, die);
         assert_eq!(differing(&die, &[]), [0, 1, 2], "a copy of another size: all of it");
+        // one that ends inside a word, its very last byte changed
+        let kept = vec![0xFF_u8; BLOCK + 13];
+        let mut now = kept.clone();
+        now[BLOCK + 12] = 0xFE;
+        assert_eq!(differing(&now, &kept), [1]);
+    }
+
+    /// The comparison by words finds what the plain one does: a byte changed at every place, and another length.
+    #[test]
+    fn a_byte_that_differs_is_found_wherever_it_lies() {
+        let all: Vec<u8> = (0..200_u8).collect();
+        for n in [0, 1, 7, 63, 64, 65, 128, 131, 200] {
+            let a = &all[..n];
+            let mut b = a.to_vec();
+            assert!(same(a, &b), "{n}");
+            for k in 0..n {
+                b[k] ^= 0x10;
+                assert!(!same(a, &b), "byte {k} of {n}");
+                b[k] = a[k];
+            }
+            assert!(n == 0 || !same(a, &a[..n - 1]) && !same(&a[..n - 1], a), "{n}");
+        }
     }
 
     /// The NAND's blocks go on from the die's, and a copy of both has them in that order.
