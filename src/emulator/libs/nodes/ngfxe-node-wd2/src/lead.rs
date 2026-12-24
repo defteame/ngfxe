@@ -572,7 +572,8 @@ impl Fab {
             l.stats.accesses += u64::from(inside);
         }
         let cut = self.lead_live(&mut dsp, now);
-        self.long.on = long;
+        // cut, the clock stays where the DSP and the devices stopped: the instruction's further accesses leave it there
+        self.long.on = long && cut.is_none();
         let idle = !dsp.lead3().is_some_and(|a| a.agent.gate().is_open());
         let l = &mut *self.lead;
         l.live = false;

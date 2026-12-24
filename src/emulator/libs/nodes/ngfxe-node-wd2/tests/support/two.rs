@@ -195,6 +195,11 @@ pub(crate) enum Meets {
 
 /// The MCU beside the DSP with Timer1's zeros every `period` counts, met as `how`, `turns` rounds of a count between.
 pub(crate) fn at_the_timer(period: u32, turns: u32, how: Meets) -> Vec<u32> {
+    at_the_timer_and(period, turns, how, |_| {})
+}
+
+/// ... and what `last` adds at each turn's end.
+pub(crate) fn at_the_timer_and(period: u32, turns: u32, how: Meets, last: impl FnOnce(&mut Asm)) -> Vec<u32> {
     let mut m = Asm::default();
     let nop = 0xE1A0_0000;
     m.b(0xEA, "start");
@@ -245,6 +250,7 @@ pub(crate) fn at_the_timer(period: u32, turns: u32, how: Meets) -> Vec<u32> {
             m.op(0xEE07_9F90); // MCR p15, 0, r9, c7, c0, 4
         }
     }
+    last(&mut m);
     m.b(0xEA, "turn");
     m.done()
 }

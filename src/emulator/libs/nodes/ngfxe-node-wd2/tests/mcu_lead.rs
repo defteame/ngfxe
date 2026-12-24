@@ -13,7 +13,7 @@ use support::two::{self, *};
 use ngfxe_card::{Image, SECTOR, SECTORS_32_MB};
 use ngfxe_emu_core::PhoneIo;
 use ngfxe_ip_upp::coder;
-use ngfxe_ip_wd2::{mmc, sdma, sysctl};
+use ngfxe_ip_wd2::{mmc, sdma, sysctl, systimer};
 use ngfxe_node_wd2::dsp_views::{SDRAM_WINDOW, SDRAM_WINDOW_AT};
 use ngfxe_node_wd2::levers::{self, DSP_BATCH, MCU_LEAD, MCU_LEAD_BACK, MCU_STRETCH, QUIET_PORTS};
 use ngfxe_node_wd2::map::{MMC_BASE, SDMA_BASE};
@@ -69,10 +69,9 @@ fn an_access_of_the_shared_memory_waits_for_the_steps_before_it() {
     }
 }
 
-/// The two at the SDRAM, which the MCU reaches with no access of the full path: a word the MCU wrote waits for the MCU
-/// before the DSP reads it, and so does every write of the DSP's. A port's access in the bundle before is made once.
-#[test]
-fn the_dsp_s_accesses_of_the_sdram_wait_for_the_mcu() {
+/// The MCU's rounds of a count, then a word of the SDRAM the DSP writes and one for it, neither by an access of the full
+/// path; and what `last` adds at each turn's end.
+fn at_the_sdram(last: impl FnOnce(&mut Asm)) -> Vec<u32> {
     let mut m = Asm::default();
     release(&mut m);
     m.lit(2, 0x0A00_1000)
@@ -90,38 +89,72 @@ fn the_dsp_s_accesses_of_the_sdram_wait_for_the_mcu() {
         .op(0xE088_800A) // ADD r8, r8, r10
         .op(0xE582_8008) // STR r8, [r2, #8]
         .op(0xE285_5001) // ADD r5, r5, #1
-        .op(0xE1C4_50B0) // STRH r5, [r4]
-        .b(0xEA, "turn");
-    let code = m.done();
-    let program = |reads: bool, writes: bool, port: bool| {
-        let mut p = Vec::new();
-        work(&mut p, 11);
-        add_one(&mut p, 0x3000);
-        if port {
-            port16(&mut p, CTSI_DSPIMCR5, 1);
-        }
-        if reads {
-            copy(&mut p, TO_DSP.0, 0x3008);
-        }
-        work(&mut p, 17);
-        if writes {
-            add_one(&mut p, TO_MCU.0);
-        }
-        add_one(&mut p, 0x3001);
-        p.extend_from_slice(&far(CODE));
-        p
-    };
+        .op(0xE1C4_50B0); // STRH r5, [r4]
+    last(&mut m);
+    m.b(0xEA, "turn");
+    m.done()
+}
+
+/// The DSP's work with a read of the MCU's word in the SDRAM, a write of its own there, a port's access in the bundle
+/// before the read, each where asked.
+fn uses_the_sdram(reads: bool, writes: bool, port: bool) -> Vec<u8> {
+    let mut p = Vec::new();
+    work(&mut p, 11);
+    add_one(&mut p, 0x3000);
+    if port {
+        port16(&mut p, CTSI_DSPIMCR5, 1);
+    }
+    if reads {
+        copy(&mut p, TO_DSP.0, 0x3008);
+    }
+    work(&mut p, 17);
+    if writes {
+        add_one(&mut p, TO_MCU.0);
+    }
+    add_one(&mut p, 0x3001);
+    p.extend_from_slice(&far(CODE));
+    p
+}
+
+/// The two at the SDRAM, which the MCU reaches with no access of the full path: a word the MCU wrote waits for the MCU
+/// before the DSP reads it, and so does every write of the DSP's. A port's access in the bundle before is made once.
+#[test]
+fn the_dsp_s_accesses_of_the_sdram_wait_for_the_mcu() {
+    let code = at_the_sdram(|_| {});
     for (reads, writes, port) in [
         (true, false, false),
         (true, false, true),
         (false, true, false),
         (true, true, true),
     ] {
-        let p = program(reads, writes, port);
+        let p = uses_the_sdram(reads, writes, port);
         let ([on, _], n) = same(&|| build(&code, &p), &POINTS);
         let [.., read, write, _] = on.back;
         assert!((read > 100) == reads && (write > 100) == writes, "{on:?}");
         assert!(own(&n, 0x3000) > 50 && (own(&n, 0x3008) != 0) == reads);
+    }
+}
+
+/// An instruction's two accesses of the full path: two registers of Timer0's read, two words of the shared memory written.
+fn two_reads(m: &mut Asm) {
+    m.lit(12, systimer::BASE).op(0xE89C_0440); // LDMIA r12, {r6, r10}
+}
+fn two_writes(m: &mut Asm) {
+    m.lit(9, SHARED_MCU + 0x10).op(0xE889_0440); // STMIA r9, {r6, r10}
+}
+
+/// One instruction with two accesses of the full path at a lead's end, where the first finds that the DSP read or wrote
+/// the SDRAM in the lead: the second leaves the step the MCU is set back to.
+#[test]
+fn a_second_access_leaves_the_set_back_before_the_dsp_s() {
+    for code in [at_the_sdram(two_reads), at_the_sdram(two_writes)] {
+        for (reads, writes) in [(true, false), (false, true)] {
+            let p = uses_the_sdram(reads, writes, false);
+            let ([on, _], n) = same(&|| build(&code, &p), &POINTS);
+            let [.., read, write, _] = on.back;
+            assert!((read > 20) == reads && (write > 20) == writes, "{on:?}");
+            assert!(on.accesses > 100 && own(&n, 0x3000) > 50, "{on:?}");
+        }
     }
 }
 
@@ -141,6 +174,26 @@ fn an_interrupt_finds_the_mcu_where_the_steps_have_it() {
                 u64::from(met) + 2 >= zeros && met > 20,
                 "{how:?} {period}: {met} of {zeros}"
             );
+        }
+    }
+}
+
+/// ... or that an interrupt came up in it: the interrupt is taken in its step ([`two_reads`]).
+#[test]
+fn a_second_access_leaves_the_set_back_at_the_interrupt() {
+    let p = dsp();
+    for (period, turns) in [(4_001, 30), (1_607, 60)] {
+        for how in [Meets::Taken, Meets::Polled] {
+            for code in [
+                at_the_timer_and(period, turns, how, two_reads),
+                at_the_timer_and(period, turns, how, |m| {
+                    m.lit(4, SHARED_MCU + 0x10).op(0xE884_0440); // STMIA r4, {r6, r10}
+                }),
+            ] {
+                let ([on, _], n) = same(&|| build(&code, &p), &POINTS);
+                assert!(on.back[0] > 5 && on.accesses > 100, "{how:?} {period}: {on:?}");
+                assert!(n.fab().word(0x0A00_1020).unwrap() > 20, "{how:?} {period}");
+            }
         }
     }
 }
