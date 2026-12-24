@@ -4,7 +4,9 @@
 //! the Rust peer (`ngfxe_pc_tcp::irda`) as the PC, a scripted user (`--scenario`) on the phone:
 //!
 //! - send (RH-20, NPL-5, RM-30): Gallery › a picture › Options › Send › Via infrared; the object arrives whole (its
-//!   OBEX Length) under the picture's name. RM-37's Send makes a multimedia message instead, so it is not run.
+//!   OBEX Length) under the picture's name. RM-37's Send makes a multimedia message instead, so it is not run. The
+//!   phone runs in this process and the same peer answers it by the phone's own time ([`Air`]): a sending phone gives
+//!   an answer less time than a busy PC may take.
 //! - receive: Infrared on, the peer pushes a vCard, the phone accepts it (OBEX success) and announces it, and the
 //!   scenario opens it. On the 8310 this is the one flow: it keeps a card in its phone book and has no place for
 //!   pictures.
@@ -12,21 +14,30 @@
 //!   whose root the file manager refuses (OBEX Bad Request), so the push names a Gallery folder as PC Suite does
 //!   (`predefgallery/predefgraphics/NAME`); RH-20, NPL-5 and RM-30 take a bare name into Received files.
 //!
-//! Each flow is an ignored trial (the `long` tier); the phone is `ngfxe run` (`src/hostlink.rs`). `NGFXE_LINK_EXE`
-//! drives another `ngfxe` binary; `NGFXE_LINK_BUILDS` narrows the builds; `NGFXE_LINK_KEEP` keeps each flow's files
-//! (the emulator's log, the scenario and its shots, the peer's log, what arrived).
+//! Each flow is an ignored trial (the `long` tier); the phone of the other two is `ngfxe run` (`src/hostlink.rs`).
+//! `NGFXE_LINK_EXE` drives another `ngfxe` binary, every flow over its port; `NGFXE_LINK_BUILDS` narrows the builds;
+//! `NGFXE_LINK_KEEP` keeps each flow's files (the emulator's log, the scenario and its shots, the peer's log, what
+//! arrived).
 
 #![allow(clippy::print_stdout, clippy::print_stderr)]
 
 use ngfxe_tests::hostlink;
 
-use std::io::Write as _;
+use std::collections::VecDeque;
+use std::io::{self, Write as _};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use hostlink::{Build, Emulator, Exe, repr};
+use ngfxe_emu_proto::api::{BlobKind, Command, Event};
+use ngfxe_emu_proto::common::LinkId;
+use ngfxe_emu_proto::payload::ShotCause;
+use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
+use ngfxe_hostlink::frontend::{guest_of, inputs};
+use ngfxe_hostlink::links::pump_steps;
 use ngfxe_pc_tcp::irda::{self, Options, obex};
+use ngfxe_pc_tcp::wire::{Recv, Wire};
 use ngfxe_testkit::trial::{self, Failed, Trial, say};
 
 const VCARD: &[u8] = b"BEGIN:VCARD\r\nVERSION:2.1\r\nN:Tester;Iris\r\nTEL;CELL:+15550099\r\nEND:VCARD\r\n";
@@ -198,33 +209,168 @@ fn seed(s: &str) -> u64 {
     ngfxe_digest::fnv::fnv1a64_of(s.as_bytes())
 }
 
+/// The steps a flow's phone runs at most.
+const STEPS: u64 = 20_000_000_000;
+
+/// The air of a phone that runs in this process, as the PC's [`Wire`]: the phone runs while the PC waits, stands still
+/// while the PC works, and its time is the PC's clock.
+///
+/// A phone that sends asks again after about 43 ms without an answer, and one answer 50 ms late ends its transfer
+/// \[C:run\]. Over the socket a busy PC is that late now and then. The clock of [`hostlink::phone_time`] doesn't help
+/// there: it makes the PC wait longer, and the phone doesn't wait for the PC.
+struct Air {
+    phone: Session,
+    /// What the phone sent and the PC has not read.
+    sent: VecDeque<u8>,
+    /// The run's lines.
+    text: String,
+    /// The run has ended.
+    over: bool,
+}
+
+impl Air {
+    /// The phone `ngfxe run` starts with `args`, on the DSP `b` was recorded on.
+    fn open(b: &Build, args: &[String]) -> Result<Air, String> {
+        let mut argv = vec![String::from("ngfxe run")];
+        argv.extend_from_slice(args);
+        // `recorded_dsp` leaves out a build's default, and options parsed here without `--dsp` carry the stand-in
+        if !args.iter().any(|a| a == "--dsp") {
+            argv.extend([String::from("--dsp"), String::from("lle")]);
+        }
+        let o = ngfxe_args::native::parse_run(argv).map_err(|e| format!("{}: its options: {e}", b.name))?;
+        let mut i = SessionInputs {
+            image: o
+                .media
+                .image
+                .as_ref()
+                .map(|src| inputs::file(BlobKind::Image, src.path().as_str(), None)),
+            scenario: o
+                .scripts
+                .scenario
+                .as_ref()
+                .map(|p| inputs::text(BlobKind::Scenario, p.as_str())),
+            ..SessionInputs::default()
+        };
+        ngfxe_tests::session::lay_beside(&o, &mut i);
+        let phone = Session::open(o, i).map_err(|e| format!("{}: it does not open: {:?}", b.name, e.lines))?;
+        let mut air = Air {
+            phone,
+            sent: VecDeque::new(),
+            text: String::new(),
+            over: false,
+        };
+        air.take();
+        Ok(air)
+    }
+
+    /// Runs the phone for `steps`.
+    fn run(&mut self, steps: u64) {
+        let stop = self.phone.run(GuestDuration::Steps(steps));
+        self.over = stop != RunStop::Budget || self.phone.steps() >= STEPS;
+        self.take();
+    }
+
+    /// Takes what the phone's run gave: its bytes in the air, its lines, its checkpoints' screens.
+    fn take(&mut self) {
+        let mut events = Vec::new();
+        self.phone.drain_events(&mut events);
+        for e in &events {
+            match e {
+                Event::LinkBytes {
+                    link: LinkId::IR,
+                    to_phone,
+                    step,
+                    bytes,
+                    ..
+                } => {
+                    if !to_phone {
+                        self.sent.extend(bytes);
+                    }
+                    let way = if *to_phone { ">>" } else { "<<" };
+                    self.text.push_str(&format!("IR   {way} @{step} {bytes:02X?}\n"));
+                }
+                Event::Screenshot(s) => {
+                    if let ShotCause::Scenario(path) = &s.cause {
+                        let (w, h) = (u32::from(s.width), u32::from(s.height));
+                        ngfxe_host::outputs::write_shot(&ngfxe_host::files::Native, path, &s.rgb, w, h, 3);
+                    }
+                }
+                _ => {
+                    for l in e.lines() {
+                        self.text.push_str(&l.text);
+                        self.text.push('\n');
+                    }
+                }
+            }
+        }
+    }
+
+    /// Runs the phone to the end of its script: the run's lines.
+    fn finish(mut self) -> String {
+        while !self.over {
+            self.run(1 << 22);
+        }
+        self.phone.end();
+        self.take();
+        self.text
+    }
+}
+
+impl Wire for &mut Air {
+    fn send(&mut self, bytes: &[u8]) -> io::Result<()> {
+        self.phone.command(Command::LinkBytes {
+            link: LinkId::IR,
+            bytes: bytes.to_vec(),
+        });
+        Ok(())
+    }
+
+    fn recv(&mut self, buf: &mut [u8], timeout: Duration) -> io::Result<Recv> {
+        let until = self.now() + timeout.max(Duration::from_millis(1));
+        let pump = pump_steps(self.phone.machine_hz());
+        loop {
+            if !self.sent.is_empty() {
+                let n = self.sent.len().min(buf.len());
+                for (to, b) in buf.iter_mut().zip(self.sent.drain(..n)) {
+                    *to = b;
+                }
+                return Ok(Recv::Data(n));
+            }
+            if self.over {
+                return Ok(Recv::Closed);
+            }
+            if self.now() >= until {
+                return Ok(Recv::Quiet);
+            }
+            self.run(pump);
+        }
+    }
+
+    fn now(&self) -> Duration {
+        guest_of(&self.phone)
+    }
+}
+
 /// One flow: whether it passed, and why.
 fn run_flow(b: &Build, f: &Flow, exe: &Exe, die: &Path, work: &Path) -> Result<(bool, String), String> {
     let scn = work.join("user.scn");
     std::fs::write(&scn, &f.script).map_err(|e| e.to_string())?;
-    let mut emu = Emulator::start(
-        exe,
-        work,
-        &[
-            String::from("--flash"),
-            die.display().to_string(),
-            String::from("--ir-tcp"),
-            String::from("127.0.0.1:0"),
-            String::from("--link-log"),
-            String::from("--scenario"),
-            scn.display().to_string(),
-            String::from("--scenario-shots"),
-            work.display().to_string(),
-            String::from("--steps"),
-            String::from("20000000000"),
-        ]
-        .into_iter()
-        .chain(ngfxe_tests::recorded_dsp(&b.name))
-        .collect::<Vec<_>>(),
-    )?;
-    let Some(port) = emu.wait_for(60.0, Duration::from_millis(200), |t| hostlink::listening(t, "ir-tcp")) else {
-        return Ok((false, String::from("ngfxe run printed no ir-tcp address")));
-    };
+    let args = [
+        String::from("--flash"),
+        die.display().to_string(),
+        String::from("--ir-tcp"),
+        String::from("127.0.0.1:0"),
+        String::from("--link-log"),
+        String::from("--scenario"),
+        scn.display().to_string(),
+        String::from("--scenario-shots"),
+        work.display().to_string(),
+        String::from("--steps"),
+        STEPS.to_string(),
+    ]
+    .into_iter()
+    .chain(ngfxe_tests::recorded_dsp(&b.name))
+    .collect::<Vec<_>>();
     // the peer: its protocol log to peer.txt
     let lines = Arc::new(Mutex::new(Vec::<String>::new()));
     let sink = Arc::clone(&lines);
@@ -237,55 +383,44 @@ fn run_flow(b: &Build, f: &Flow, exe: &Exe, die: &Path, work: &Path) -> Result<(
         })),
         raw: false,
     };
-    let got_dir = work.join("got");
-    let timeout = Duration::from_secs(900);
-    let (ok_peer, why) = match (f.peer_receives, &f.object) {
-        (true, _) => {
-            let mut keep = |name: &str, body: &[u8]| -> std::io::Result<String> {
-                std::fs::create_dir_all(&got_dir)?;
-                let p = got_dir.join(obex::base_name(name));
-                std::fs::write(&p, body)?;
-                Ok(p.display().to_string())
-            };
-            let r = irda::connect(&port)
-                .map_err(irda::Error::Io)
-                .and_then(|w| irda::receive(w, timeout, opts, &mut keep));
-            match r {
-                Ok(res) => match res.received.first() {
-                    Some(o) => (
-                        o.bytes != 0 && Some(o.bytes as u64) == o.length.map(u64::from),
-                        format!(
-                            "{}: {} of {} byte(s)",
-                            repr(&o.name),
-                            o.bytes,
-                            o.length.map_or_else(|| String::from("None"), |n| n.to_string())
-                        ),
-                    ),
-                    None => (false, String::from("nothing arrived")),
-                },
-                Err(e) => {
-                    push_line(&lines, &format!("peer: {e}"));
-                    (false, String::from("nothing arrived"))
-                }
+    let (peer, text) = if f.peer_receives && matches!(exe, Exe::SelfAsNgfxe(_)) {
+        let mut air = Air::open(b, &args)?;
+        let r = receive(&mut air, opts, &work.join("got"));
+        let text = air.finish();
+        std::fs::write(work.join(hostlink::LOG), &text).map_err(|e| e.to_string())?;
+        (r, text)
+    } else {
+        let mut emu = Emulator::start(exe, work, &args)?;
+        let Some(port) = emu.wait_for(60.0, Duration::from_millis(200), |t| hostlink::listening(t, "ir-tcp")) else {
+            return Ok((false, String::from("ngfxe run printed no ir-tcp address")));
+        };
+        let wire = irda::connect(&port).map_err(irda::Error::Io);
+        let r = match (f.peer_receives, &f.object) {
+            (true, _) => wire.and_then(|w| receive(w, opts, &work.join("got"))),
+            (false, Some((data, name))) => {
+                wire.and_then(|w| irda::send(w, data, name, PATIENCE, 65535, opts))
+                    .map(|res| match res.sent {
+                        Some(s) => (true, format!("{} accepted", repr(&s.name))),
+                        None => (false, format!("the phone did not take {}", repr(name))),
+                    })
             }
+            (false, None) => return Err(String::from("a push with no object")),
+        };
+        // the scenario runs to its end
+        if !emu.wait_exit(600.0) {
+            emu.kill();
         }
-        (false, Some((data, name))) => {
-            let r = irda::connect(&port)
-                .map_err(irda::Error::Io)
-                .and_then(|w| irda::send(w, data, name, timeout, 65535, opts));
-            match r {
-                Ok(res) => match res.sent {
-                    Some(s) => (true, format!("{} accepted", repr(&s.name))),
-                    None => (false, format!("the phone did not take {}", repr(name))),
-                },
-                Err(e) => {
-                    push_line(&lines, &format!("peer: {e}"));
-                    (false, format!("the phone did not take {}", repr(name)))
-                }
-            }
-        }
-        (false, None) => return Err(String::from("a push with no object")),
+        emu.kill();
+        (r, emu.text())
     };
+    let (ok_peer, why) = peer.unwrap_or_else(|e| {
+        push_line(&lines, &format!("peer: {e}"));
+        let why = match &f.object {
+            Some((_, name)) => format!("the phone did not take {}", repr(name)),
+            None => String::from("nothing arrived"),
+        };
+        (false, why)
+    });
     if let Ok(v) = lines.lock()
         && let Ok(mut file) = std::fs::File::create(work.join("peer.txt"))
     {
@@ -293,12 +428,6 @@ fn run_flow(b: &Build, f: &Flow, exe: &Exe, die: &Path, work: &Path) -> Result<(
             let _ = writeln!(file, "{l}");
         }
     }
-    // the scenario runs to its end
-    if !emu.wait_exit(600.0) {
-        emu.kill();
-    }
-    emu.kill();
-    let text = emu.text();
     let scn_line = text
         .lines()
         .find_map(|l| l.find("SCN result ").map(|k| String::from(&l[k..])));
@@ -311,6 +440,32 @@ fn run_flow(b: &Build, f: &Flow, exe: &Exe, die: &Path, work: &Path) -> Result<(
         why.push_str(scn_line.as_deref().unwrap_or("never finished"));
     }
     Ok((ok, why))
+}
+
+/// How long the peer waits for the phone, by its wire's clock.
+const PATIENCE: Duration = Duration::from_secs(900);
+
+/// The peer receives over `wire` and keeps what arrives in `dir`: whether an object arrived whole, and which.
+fn receive<W: Wire>(wire: W, opts: Options, dir: &Path) -> Result<(bool, String), irda::Error> {
+    let mut keep = |name: &str, body: &[u8]| -> io::Result<String> {
+        std::fs::create_dir_all(dir)?;
+        let p = dir.join(obex::base_name(name));
+        std::fs::write(&p, body)?;
+        Ok(p.display().to_string())
+    };
+    let res = irda::receive(wire, PATIENCE, opts, &mut keep)?;
+    Ok(match res.received.first() {
+        Some(o) => (
+            o.bytes != 0 && Some(o.bytes as u64) == o.length.map(u64::from),
+            format!(
+                "{}: {} of {} byte(s)",
+                repr(&o.name),
+                o.bytes,
+                o.length.map_or_else(|| String::from("None"), |n| n.to_string())
+            ),
+        ),
+        None => (false, String::from("nothing arrived")),
+    })
 }
 
 fn push_line(lines: &Arc<Mutex<Vec<String>>>, l: &str) {
