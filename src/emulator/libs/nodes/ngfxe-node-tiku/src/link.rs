@@ -20,7 +20,7 @@ use std::time::{Duration, Instant};
 
 use ngfxe_emu_core::build::Spawner;
 
-use crate::gain::{Gain, Speed};
+use crate::gain::{Gain, Meter};
 use crate::second::{Body, Place, Rec, Second, Start, Truth, Work};
 use crate::wire::{pack, unpack};
 
@@ -86,7 +86,7 @@ struct Line {
     /// run again: for the report.
     busy: [AtomicU64; 3],
     work: [AtomicU64; 2],
-    /// The time the core's work is worth on the machine's thread ([`Speed`]).
+    /// The time the core's work is worth on the machine's thread ([`Meter`]).
     worth: AtomicU64,
 }
 
@@ -137,7 +137,6 @@ fn serve(mut s: Second, l: &Line) {
         l.work[1].store(s.work.rerun_steps, Ordering::Relaxed);
     };
     let (mut seen, mut epoch, mut made, mut out) = (0u64, 0u64, 0u64, false);
-    let mut speed = Speed::default();
     let mut looks = 0u32;
     loop {
         if l.asked.load(Ordering::Acquire) != seen {
@@ -175,8 +174,13 @@ fn serve(mut s: Second, l: &Line) {
             let limit = l.passed.load(Ordering::Acquire) + lead;
             if s.front() + lead / 4 < limit {
                 looks = 0;
-                let (from, ran) = (Instant::now(), s.work.ran);
+                let from = Instant::now();
+                let ns = || from.elapsed().as_nanos() as u64;
+                let mut meter = Meter::new(s.front(), 0);
                 s.run(limit, |s| {
+                    if meter.due(s.front()) {
+                        meter.look(s.front(), ns());
+                    }
                     let (taken, passed) = (l.taken.load(Ordering::Acquire), l.passed.load(Ordering::Acquire));
                     // looked at after them: a set-back asked for goes below what was passed since
                     if l.asked.load(Ordering::Acquire) != seen {
@@ -187,8 +191,7 @@ fn serve(mut s: Second, l: &Line) {
                 });
                 let _ = l.publish(&s, &mut made, epoch);
                 spent(0, from, &s);
-                let worth = speed.take(s.work.ran - ran, from.elapsed().as_nanos() as u64);
-                l.worth.fetch_add(worth, Ordering::Relaxed);
+                l.worth.fetch_add(meter.look(s.front(), ns()), Ordering::Relaxed);
                 continue;
             }
         }

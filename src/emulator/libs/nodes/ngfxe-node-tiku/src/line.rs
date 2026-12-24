@@ -19,7 +19,7 @@ use ngfxe_emu_core::line::{FarLine, NearLine};
 
 use crate::beside::XlatAsk;
 use crate::config::TikuOptions;
-use crate::gain::{Gain, Speed};
+use crate::gain::{Gain, Meter};
 use crate::node::TikuNode;
 use crate::second::{Body, Place, Rec, Second, Start, Truth};
 use crate::wire::{Item, Make, Order, WORDS, Wire};
@@ -88,9 +88,12 @@ pub(crate) struct Lined {
     told: u64,
     words: Vec<u32>,
     bytes: Vec<u8>,
-    /// Times it waited, and how long, in nanoseconds.
+    /// Times it waited, and how long, in nanoseconds: in all, making starts, and for the first word after a start or a
+    /// set-back.
     pub(crate) waits: u64,
     pub(crate) waited: u64,
+    pub(crate) starting: u64,
+    pub(crate) after_back: u64,
     /// The time the second node ran, in nanoseconds.
     pub(crate) ran: u64,
     gain: Gain,
@@ -138,6 +141,8 @@ impl Lined {
             bytes,
             waits: 0,
             waited: 0,
+            starting: 0,
+            after_back: 0,
             ran: 0,
             gain: Gain::default(),
             began: 0,
@@ -173,7 +178,7 @@ impl Lined {
         self.lead = lead;
         self.passed(0, s.truth.step);
         self.ask(Order::Start(s, lead));
-        self.waited_from(self.began);
+        self.starting += self.waited_from(self.began);
     }
 
     pub(crate) fn back(&mut self, at: u64, last: Option<Rec>, place: Place, truth: Truth) {
@@ -197,10 +202,11 @@ impl Lined {
         self.line.as_deref_mut().map_or(0, NearLine::clock)
     }
 
-    fn waited_from(&mut self, from: u64) {
+    fn waited_from(&mut self, from: u64) -> u64 {
         let ns = self.clock().saturating_sub(from);
         self.waited += ns;
         self.gain.waited(ns);
+        ns
     }
 
     /// What it saved and lost by its own count, in seconds.
@@ -257,11 +263,12 @@ impl Lined {
         }
         self.tell(taken, passed);
         self.waits += 1;
-        let from = self.clock();
+        let (from, back) = (self.clock(), self.front().is_none());
         while !there(self) {
             self.pull(true);
         }
-        self.waited_from(from);
+        let ns = self.waited_from(from);
+        self.after_back += if back { ns } else { 0 };
     }
 
     fn tell(&mut self, taken: u64, passed: u64) {
@@ -311,7 +318,6 @@ fn run(mut s: Second, cfg: Config, l: &mut dyn FarLine) {
     let mut wire = Wire::new(cfg);
     let (mut epoch, mut made, mut lead, mut out) = (0u64, 0u64, 0u64, false);
     let (mut words, mut bytes) = (Vec::new(), Vec::new());
-    let mut speed = Speed::default();
     loop {
         let k = l.look();
         if k.order {
@@ -349,8 +355,12 @@ fn run(mut s: Second, cfg: Config, l: &mut dyn FarLine) {
             // a quarter of the lead at a time: a run cut short at every step the machine passes is a slow one
             if s.front() + lead / 4 < limit {
                 let (mut next, mut order) = (0, false);
-                let (from, ran) = (l.clock(), s.work.ran);
+                let from = l.clock();
+                let mut meter = Meter::new(s.front(), from);
                 s.run(limit, |s| {
+                    if meter.due(s.front()) {
+                        meter.look(s.front(), l.clock());
+                    }
                     if s.front() < next {
                         return false;
                     }
@@ -366,8 +376,9 @@ fn run(mut s: Second, cfg: Config, l: &mut dyn FarLine) {
                     !words.is_empty()
                 });
                 if !order {
-                    let ns = l.clock().saturating_sub(from);
-                    gather(&s, &mut made, &mut words, (speed.take(s.work.ran - ran, ns), ns));
+                    let now = l.clock();
+                    let took = now.saturating_sub(from);
+                    gather(&s, &mut made, &mut words, (meter.look(s.front(), now), took));
                 }
                 continue;
             }

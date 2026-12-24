@@ -206,9 +206,12 @@ impl Peer {
     fn report(&self) -> String {
         match self {
             Peer::Line(p) => format!(
-                "on a line, waited for it {} time(s), {:.3} s; it ran {:.3} s; saved {:.3} s and lost {:.3} s by its count",
+                "on a line, waited for it {} time(s), {:.3} s, {:.3} s of them for starts and {:.3} s after a start or a \
+                 set-back; it ran {:.3} s; saved {:.3} s and lost {:.3} s by its count",
                 p.waits,
                 p.waited as f64 / 1e9,
+                p.starting as f64 / 1e9,
+                p.after_back as f64 / 1e9,
                 p.ran as f64 / 1e9,
                 p.sums().0,
                 p.sums().1
