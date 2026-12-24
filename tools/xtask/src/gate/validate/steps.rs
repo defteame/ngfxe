@@ -1202,7 +1202,7 @@ pub(super) static STEPS: &[Row] = &[
         Run::Trial(Trial {
             package: "ngfxe-fw-facade",
             tests: &["wd2"],
-            args: &["--ignored", "--skip", "a_7610_dump_is_its_build_laid"],
+            args: &["--ignored", "--skip", "dump_is_its_build_laid"],
             threads: Threads::Own,
             envs: &[],
             harness: Harness::Libtest,

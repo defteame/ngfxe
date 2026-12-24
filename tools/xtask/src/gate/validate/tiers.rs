@@ -936,7 +936,7 @@ pub(crate) const ON_DEMAND: [(&str, &str); 9] = [
     ),
     (
         "ngfxe-fw-facade/wd2",
-        "its check of a ROM dump: a developer's own dump, which NGFXE_WD2_ROM_DUMP names",
+        "its check of a ROM dump: a developer's own dump, which the test's own variable names",
     ),
     (
         "ngfxe-tests/lle_batch",
