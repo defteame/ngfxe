@@ -68,15 +68,17 @@ pub struct GnokiiIdentity {
     pub seconds: f64,
 }
 
-/// gnokii's identify (`nk6510.c`): `NK6510_Initialise()` repeats GetModel until answered (3 s per attempt, up to
-/// `boot_timeout`), then `NK6510_Identify()` sends the IMEI and version requests back to back.
+/// gnokii's GetModel, the version request.
+const GET_MODEL: [u8; 3] = [0x07, 0x01, 0x00];
+
+/// Whether the phone is there: GetModel as gnokii's `NK6510_Initialise()` (`nk6510.c`) repeats it until answered, 3 s
+/// per attempt, up to `boot_timeout`.
 ///
 /// # Errors
 ///
-/// [`Error::NoAnswer`] when GetModel, the IMEI or the version went unanswered.
-pub async fn gnokii_identify(link: &mut Link, boot_timeout: Duration) -> Result<GnokiiIdentity, Error> {
-    let ver = hdr(&[0x07, 0x01, 0x00]);
-    let imei = hdr(&[0x00, 0x41]);
+/// [`Error::NoAnswer`] when it went unanswered.
+pub async fn get_model(link: &mut Link, boot_timeout: Duration) -> Result<(), Error> {
+    let ver = hdr(&GET_MODEL);
     let deadline = link.now() + boot_timeout;
     loop {
         link.first = true; // each attempt is a new gnokii link
@@ -86,7 +88,7 @@ pub async fn gnokii_identify(link: &mut Link, boot_timeout: Duration) -> Result<
             .await
             .is_some()
         {
-            break;
+            return Ok(());
         }
         if link.now() > deadline {
             return Err(Error::NoAnswer(String::from(
@@ -94,6 +96,17 @@ pub async fn gnokii_identify(link: &mut Link, boot_timeout: Duration) -> Result<
             )));
         }
     }
+}
+
+/// gnokii's identify: [`get_model`], then `NK6510_Identify()` sends the IMEI and version requests back to back.
+///
+/// # Errors
+///
+/// [`Error::NoAnswer`] when GetModel, the IMEI or the version went unanswered.
+pub async fn gnokii_identify(link: &mut Link, boot_timeout: Duration) -> Result<GnokiiIdentity, Error> {
+    let ver = hdr(&GET_MODEL);
+    let imei = hdr(&[0x00, 0x41]);
+    get_model(link, boot_timeout).await?;
     let t0 = link.now();
     link.send(0x1B, &imei);
     link.send(0x1B, &ver);

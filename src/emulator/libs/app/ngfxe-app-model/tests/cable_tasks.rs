@@ -74,7 +74,7 @@ impl Bench {
 }
 
 fn up() -> Result<Outcome, JobError> {
-    Ok(Outcome::Reset)
+    Ok(Outcome::Present)
 }
 
 fn silence() -> JobError {
@@ -107,7 +107,7 @@ fn lists_are_read_one_after_another_once_the_phone_answered() {
         "a list asked for twice is one"
     );
     assert!(b.pump().is_some() && b.pump().is_none(), "one job at a time");
-    assert!(matches!(b.port.0[0], Job::Identify { .. }));
+    assert_eq!(b.port.0[0], Job::Present);
     b.end(up());
     let id = b.pump().expect("the first list");
     assert!(matches!(
@@ -610,8 +610,8 @@ fn a_delete_is_stopped_and_the_reads_go_on() {
     }
 }
 
-/// The phone is said to be starting while it is asked who it is again, never once it answered: a delete under way on a
-/// phone that answered says nothing of it, however long the asking took.
+/// The phone is said to be starting while it is asked again whether it is there, never once it answered: a delete under
+/// way on a phone that answered says nothing of it, however long the asking took.
 #[test]
 fn a_delete_on_a_phone_that_answered_is_not_said_to_wait_for_it() {
     let mut b = Bench::default();

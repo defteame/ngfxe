@@ -4,7 +4,8 @@
 //!
 //! - FBUS: [`Pc`] runs gnokii's identify and a script against a scripted phone with synthetic answers: the sequence
 //!   bytes (the one-shot 0x20 on every GetModel attempt), 3 s between ignored attempts, every frame ACKed, the
-//!   updates in order, the script's progress.
+//!   updates in order, the script's progress. A phone that stalls on the identify's two requests together is there by the
+//!   first alone.
 //! - IrDA: [`Pc`] finds, connects to and pushes to `ngfxe-pc`'s own receiver over one simulated air; the discovery's
 //!   slots take seconds of the clock, not of the test.
 //! - The queue refuses a job for the other link, runs the rest one at a time, and stops them with a reason.
@@ -91,6 +92,43 @@ fn an_identify_job_asks_until_the_phone_answers() {
     assert_eq!(phone.sent(TYPE_ACK).len(), 3, "every answer ACKed");
     assert!(matches!(ups.first(), Some(Update::Started { id: i, .. }) if *i == id));
     assert!(!pc.busy() && pc.deadline().is_none());
+}
+
+/// The 1100 and the 2300 answer the version, and the IMEI, but of the two asked for together only the first.
+#[test]
+fn a_phone_that_stalls_on_gnokii_s_identify_is_there() {
+    let stalls = || {
+        let mut asked_imei = false;
+        Phone::new(Box::new(move |typ, p, _| {
+            Some(match (typ, p.get(3)) {
+                (0x1B, Some(0x07)) if !asked_imei => vec![(0x1B, at10(0x08, VERSION))],
+                (0x1B, Some(0x00)) => {
+                    asked_imei = true;
+                    vec![(0x1B, at10(0x01, b"???????????????\0"))]
+                }
+                _ => vec![],
+            })
+        }))
+    };
+    let ends = |job: Job, phone: &mut Phone| {
+        let mut pc = Pc::new(Transport::Fbus, Duration::ZERO, 7);
+        let id = pc.push(job).unwrap();
+        let ups = run_fbus(&mut pc, phone, Duration::from_secs(60));
+        finished(&ups, id).clone()
+    };
+    let identify = Job::Identify {
+        dialect: Dialect::Gnokii,
+        boot_timeout: Duration::ZERO,
+    };
+    let r = ends(identify, &mut stalls());
+    assert!(matches!(r, Err(JobError::Fbus(_))), "{r:?}");
+    let mut phone = stalls();
+    assert_eq!(ends(Job::Present, &mut phone), Ok(Outcome::Present));
+    assert_eq!(phone.sent(0x1B).len(), 1, "one request");
+    // a phone that is off is not there
+    let mut off = Phone::new(Box::new(|_, _, _| None));
+    let r = ends(Job::Present, &mut off);
+    assert!(matches!(r, Err(JobError::Fbus(_))), "{r:?}");
 }
 
 #[test]

@@ -2,15 +2,14 @@
 
 //! What a person asks of a phone's cable besides installs, as the PC module runs it ([`Tasks`]): lists of its personal
 //! data read, and files deleted, one job each, one after another, between the install queue's items and never inside one.
-//! The phone is asked who it is first, a short request at a time with the cable let go between them, so a phone that is
-//! still starting is not slowed by a PC that waits for it. A list the SIM card keeps a part of waits in the same way until
-//! the phone has got to the card, and what needs no card goes on meanwhile.
+//! The phone is asked first whether it is there (`Job::Present`), one short request at a time with the cable let go
+//! between them, so a phone that is still starting is not slowed by a PC that waits for it. A list the SIM card keeps a
+//! part of waits in the same way until the phone has got to the card, and what needs no card goes on meanwhile.
 
 use std::collections::VecDeque;
 use std::time::Duration;
 
 use ngfxe_media::names::display_name;
-use ngfxe_pc::fbus::Dialect;
 use ngfxe_pc::fbus::files::{At, Deleted, FileDone, FileRef};
 use ngfxe_pc::fbus::personal::List;
 use ngfxe_pc::job::{Job, JobError, Outcome};
@@ -114,7 +113,7 @@ struct Waiting {
 #[derive(Debug)]
 struct Running {
     id: JobId,
-    /// What it does; `None` asks the phone who it is.
+    /// What it does; `None` asks whether the phone is there.
     task: Option<Waiting>,
     started: bool,
 }
@@ -237,7 +236,7 @@ impl Tasks {
         }
         self.left.retain(|w| !matches!(w.task, Task::List(_)));
         self.changed = true;
-        // a phone asked who it is for a list that is no longer wanted may be asked for a delete
+        // a phone asked whether it is there for a list that is no longer wanted may be asked for a delete
         let wanted = |r: &&Running| match r.task.as_ref().map(|w| &w.task) {
             Some(Task::List(_)) => true,
             Some(Task::Delete(_)) => false,
@@ -343,10 +342,7 @@ impl Tasks {
                 ..
             }) => Job::FsDelete(files[..one_job(files)].iter().map(ref_of).collect()),
             // one attempt: a starting phone is asked again after a pause
-            None => Job::Identify {
-                dialect: Dialect::Gnokii,
-                boot_timeout: Duration::ZERO,
-            },
+            None => Job::Present,
         };
         match port.run(job) {
             Ok(id) => {
@@ -442,7 +438,7 @@ impl Tasks {
             Update::Finished { id: i, result } if *i == id => {
                 let task = self.running.take().and_then(|r| r.task);
                 match task {
-                    None => self.identified(result, now),
+                    None => self.answered(result, now),
                     Some(Waiting {
                         task: Task::List(l),
                         card,
@@ -486,8 +482,8 @@ impl Tasks {
         });
     }
 
-    /// The phone answered who it is, or not.
-    fn identified(&mut self, result: &Result<Outcome, JobError>, now: Duration) {
+    /// The phone answered that it is there, or nothing.
+    fn answered(&mut self, result: &Result<Outcome, JobError>, now: Duration) {
         match result {
             Ok(_) => self.up = true,
             Err(JobError::Stopped(why)) if why == RESTORED => self.fail_all(words::RESTORED, words::RESTORED),

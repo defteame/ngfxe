@@ -86,6 +86,9 @@ impl FolderPut {
 /// A PC operation.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Job {
+    /// Whether the phone is there, asked once: for its version alone, as gnokii begins. The 1100 and the 2300 answer that,
+    /// and not the rest of gnokii's identify, whose two requests together stall their link.
+    Present,
     /// gnokii's or Gammu's identify, asked again every 3 s for up to `boot_timeout` while the phone is still starting.
     Identify {
         /// Whose sequence.
@@ -182,7 +185,8 @@ impl Job {
     #[must_use]
     pub const fn transport(&self) -> Transport {
         match self {
-            Job::Identify { .. }
+            Job::Present
+            | Job::Identify { .. }
             | Job::ReadPhonebook { .. }
             | Job::WritePhonebook { .. }
             | Job::ReadSms
@@ -205,6 +209,7 @@ impl Job {
     #[must_use]
     pub fn what(&self) -> String {
         match self {
+            Job::Present => String::from("ask whether the phone is there"),
             Job::Identify { dialect, .. } => format!(
                 "identify the phone ({})",
                 match dialect {
@@ -238,6 +243,8 @@ impl Job {
     reason = "one outcome a job, moved once: boxing its variants buys nothing"
 )]
 pub enum Outcome {
+    /// The phone is there.
+    Present,
     /// gnokii's identify.
     GnokiiIdentity(GnokiiIdentity),
     /// Gammu's.
@@ -596,6 +603,13 @@ impl Pc {
 /// A job's future, owning a new session on `io`.
 fn run(io: Io, job: Job, seed: u64) -> Waiting<'static, Result<Outcome, JobError>> {
     match job {
+        Job::Present => Box::pin(async move {
+            let mut l = Link::new(io, Dialect::Gnokii);
+            seq::get_model(&mut l, Duration::ZERO)
+                .await
+                .map(|()| Outcome::Present)
+                .map_err(JobError::Fbus)
+        }),
         Job::Identify { dialect, boot_timeout } => Box::pin(async move {
             let mut l = Link::new(io, dialect);
             match dialect {
