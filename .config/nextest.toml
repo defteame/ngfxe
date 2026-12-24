@@ -35,10 +35,25 @@ slow-timeout = { period = "60s", terminate-after = 7 }
 filter = "package(ngfxe-app-driver) & binary(app_work) & test(=the_app_s_work_between_slices_leaves_the_machine_as_a_bare_session_runs_it)"
 slow-timeout = { period = "60s", terminate-after = 7 }
 
-# the translator in lockstep with the interpreter on the synthetic programs, by binary: which test is slowest moves
-# with load (up to 111 s, cut at 122 s)
+# the DSP's coprocessor bundles translated through the wire, in lockstep with the interpreter: cut at 420 s loaded
+[[profile.default.overrides]]
+filter = "package(ngfxe-tests) & (binary(xlat_synth) | binary(xlat_synth_facts)) & test(/copr_bundles_translate_exactly_through_the_wire$/)"
+slow-timeout = { period = "60s", terminate-after = 21 }
+
+# the translator in lockstep with the interpreter on the other synthetic programs, by binary: which test is slowest
+# moves with load (up to 143 s)
 [[profile.default.overrides]]
 filter = "package(ngfxe-tests) & (binary(xlat_synth) | binary(xlat_synth_facts))"
+slow-timeout = { period = "60s", terminate-after = 8 }
+
+# the 7610's MCU ahead of the DSP, beside the run by steps, by binary: up to 98 s loaded, cut at 121 s
+[[profile.default.overrides]]
+filter = "package(ngfxe-node-wd2) & binary(mcu_lead)"
+slow-timeout = { period = "60s", terminate-after = 7 }
+
+# the 6230's first runs, always set back, beside its other DSP: 104 s alone, cut at 120 s loaded
+[[profile.default.overrides]]
+filter = "package(ngfxe-node-tiku) & binary(dsp_runs) & test(=first_runs_always_set_back_keep_their_clock_beside_the_a_dsp_s)"
 slow-timeout = { period = "60s", terminate-after = 7 }
 
 # the section shapes against the recorded ones: cut at 121 s loaded
