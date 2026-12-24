@@ -87,9 +87,15 @@ impl Log {
     }
 
     #[inline]
-    pub(super) fn before(&mut self) {
+    pub(crate) fn before(&mut self) {
         self.armed = true;
         self.last = None;
+    }
+
+    /// The passes repeated since construction.
+    #[inline]
+    pub(crate) const fn passes(&self) -> u64 {
+        self.passes
     }
 
     pub(super) fn clear(&mut self) {
@@ -347,6 +353,7 @@ impl Wd2Node {
         f.cx.steps = now;
         self.agents[0].local = time;
         self.agents[1].local = time;
+        f.long.polls.found(sites.iter().map(|s| (s.pc, s.pa)));
         f.poll.passes = f.poll.passes.saturating_add(arrival.passes);
         f.poll.skipped = f.poll.skipped.saturating_add(steps);
         Some(room)

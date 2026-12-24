@@ -1,0 +1,319 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! The MCU's stretch: in a plain batch (`plain`), the instructions of many steps run one after another, the steps then
+//! counted together. On with the switch [`crate::levers::MCU_STRETCH`], in a batch with quiet SOURCE reads and DSP
+//! input reuse.
+//!
+//! In the quiet interval a step's end has nothing to do while no access goes through the full bus: the device phase
+//! returns at its first test, and the power, the DSP's gate and the interrupt lines stand. An empty read of a
+//! controller's SOURCE leaves it so (`crate::fabric`'s `quiet`). Any other full access ends the stretch after its
+//! instruction, and the batch runs the rest of that step as any: what the access changed (a device's due time, an
+//! interrupt line, the DSP's hold, the MCU's clock) is taken in the step the steps have it in. The core tells the bus
+//! an instruction's time before a full access ([`ngfxe_cpu_arm::ArmBus::instruction_ends`]), so the node's clock is the
+//! step's when a device reads it.
+//!
+//! A stretch ends at the batch's horizon and below the quiet interval's end, so inputs, snapshots and due devices find
+//! the node where the steps have it. An interrupt line may be up (masked while its handler runs), as long as the core's
+//! inputs are the lines as they stand: the core takes it after the instruction that lets it in. It ends before an
+//! instruction at a breakpoint ([`Wd2Node::break_at`]) and where the core waits, which the batch meets as it does any.
+//!
+//! A SOURCE read that comes back from the same place soon after ([`Polls`]) may be a waiting loop's: the stretch ends at
+//! it, so that the batch looks for a pass it can repeat (`wait`). A place where none was found is left alone longer.
+
+use alloc::vec::Vec;
+
+use ngfxe_cpu_arm::arch::UNITS;
+use ngfxe_emu_core::{ClockDomain, PowerMode, Time};
+
+use super::Wd2Node;
+use crate::fabric::{Fab, TPS, ticks};
+
+/// The steps within which a read from the same place counts as the last one's repeat.
+const NEAR: u64 = 256;
+/// The repeats that end a stretch, at first and at most.
+const FEWEST: u32 = 2;
+const MOST: u32 = 1 << 12;
+
+/// A place that read an empty SOURCE.
+#[derive(Clone, Copy, Debug, Default)]
+struct Poll {
+    pc: u32,
+    pa: u32,
+    /// The step of its last read, the repeats since a stretch ended at it, and how many end the next.
+    at: u64,
+    n: u32,
+    need: u32,
+    /// The passes repeated when a stretch last ended at it.
+    passes: u64,
+}
+
+/// The places that read an empty SOURCE in a stretch, direct-mapped, and those of the pass repeated last. Not state.
+#[derive(Debug, Default)]
+pub(crate) struct Polls {
+    at: [Poll; 16],
+    /// The last pass's places: a read at one ends the stretch at once.
+    pass: Vec<(u32, u32)>,
+}
+
+impl Polls {
+    /// A read at `now`, with `passes` repeated so far; whether the stretch ends at it.
+    #[inline]
+    fn seen(&mut self, pc: u32, pa: u32, now: u64, passes: u64) -> bool {
+        if self.pass.contains(&(pc, pa)) {
+            // once, unless it leads to the pass again
+            self.pass.clear();
+            return true;
+        }
+        let p = &mut self.at[((pc >> 1 ^ pa >> 6) & 15) as usize];
+        if p.pc != pc || p.pa != pa {
+            *p = Poll {
+                pc,
+                pa,
+                at: now,
+                n: 0,
+                need: FEWEST,
+                passes,
+            };
+            return false;
+        }
+        let near = now.wrapping_sub(p.at) <= NEAR;
+        p.at = now;
+        p.n = if near { p.n + 1 } else { 0 };
+        if p.n < p.need {
+            return false;
+        }
+        p.n = 0;
+        // the last end here led to no pass: wait longer before the next
+        p.need = if p.passes == passes {
+            (p.need * 4).min(MOST)
+        } else {
+            FEWEST
+        };
+        p.passes = passes;
+        true
+    }
+
+    /// The places of a pass just repeated.
+    pub(super) fn found(&mut self, sites: impl Iterator<Item = (u32, u32)>) {
+        self.pass.clear();
+        self.pass.extend(sites);
+    }
+}
+
+/// How the batch goes on after a stretch.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Leave {
+    /// It ran to its end, or stopped before an instruction.
+    #[default]
+    No,
+    /// After an access through the full bus. A device's marks the step it lies in for the device phase
+    /// ([`ngfxe_emu_core::Effects::touched`]).
+    Phase,
+    /// After an empty SOURCE read that keeps coming back: a pass may start here.
+    Poll,
+}
+
+/// The stretch's part of the fabric. Not state.
+#[derive(Debug, Default)]
+pub(crate) struct Long {
+    /// The core is in a stretch: the node's clock stands behind it.
+    pub(crate) on: bool,
+    pub(crate) leave: Leave,
+    pub(super) polls: Polls,
+    /// The core's count before the instruction being run, and its clock's origin.
+    from: u64,
+    origin: Time,
+    /// The stretches run and the whole steps in them.
+    runs: u64,
+    steps: u64,
+}
+
+impl Long {
+    /// When the instruction being run makes its accesses, as the core has it: the end of its first eighth. For a walk of
+    /// the page tables, before which the core says nothing.
+    #[cold]
+    pub(crate) fn instruction_ends(&self) -> Time {
+        ClockDomain::new(crate::MCU_NUM, crate::MCU_DEN * u64::from(UNITS)).map_or(self.origin, |eighth| {
+            eighth.edge_time(self.origin, self.from.saturating_add(1))
+        })
+    }
+}
+
+/// How the core's run in a stretch ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum End {
+    /// Every instruction that starts below the last step's end has run.
+    Steps,
+    /// Before the instruction at a breakpoint.
+    Break,
+    /// After an instruction the node must look after: one with a full access.
+    Access,
+    /// The core waits.
+    Waits,
+}
+
+/// What a stretch did.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct Ran {
+    /// Its whole steps, each with an empty device phase.
+    pub(super) whole: u64,
+    pub(super) leave: Leave,
+}
+
+impl Fab {
+    /// The core's instruction in a stretch ends at `end`: the node's clock goes to its step.
+    #[cold]
+    pub(crate) fn step_of(&mut self, end: Time) {
+        let now = end.0.saturating_sub(1) / TPS;
+        let k = now.saturating_sub(self.cx.now);
+        self.cx.steps = self.cx.steps.wrapping_add(k);
+        self.cx.now = self.cx.now.wrapping_add(k);
+    }
+
+    /// A full access in a stretch by `pc`: an empty SOURCE read at `empty` that left the quiet interval standing, or
+    /// another, which ends it.
+    #[inline]
+    pub(crate) fn long_access(&mut self, pc: u32, empty: Option<u32>) {
+        if self.long.leave == Leave::Phase {
+            return;
+        }
+        match empty {
+            None => self.long.leave = Leave::Phase,
+            Some(pa) if self.levers.mcu_wait => {
+                if self.long.polls.seen(pc, pa, self.cx.now, self.poll.passes()) {
+                    self.long.leave = Leave::Poll;
+                    self.poll.before();
+                    self.poll.source(pc, pa);
+                }
+            }
+            Some(_) => {}
+        }
+    }
+}
+
+impl Wd2Node {
+    /// The stretches run and the whole steps in them since construction. Not state.
+    #[must_use]
+    pub fn mcu_stretches(&self) -> (u64, u64) {
+        (self.fab.long.runs, self.fab.long.steps)
+    }
+
+    /// The MCU's steps from here as one stretch, at most `remaining` of them and below the quiet interval's end; `None`
+    /// where none may start.
+    pub(super) fn mcu_stretch(&mut self, remaining: u64) -> Option<Ran> {
+        let f = &*self.fab;
+        let now = f.cx.now;
+        let k = remaining.min(f.quiet_until.saturating_sub(now).saturating_sub(1));
+        let fx = &f.cx.fx;
+        if k < 2
+            || !(f.levers.quiet_source && f.levers.dsp_sample)
+            || now != f.cx.steps
+            || f.running
+            || f.stop.is_some()
+            || f.reset_stop
+            || self.cpu.waiting()
+            || self.cpu.has_breakpoints() == self.stops.is_empty()
+            || self.agents[1].gate().is_open()
+            || f.d.uem.power_state() != PowerMode::On
+            || f.d.uem.power_mode() != ngfxe_pmic_uem::mode::PWR_ON
+            || fx.touched()
+            || fx.is_live()
+            || fx.pending_abort().is_some()
+            || fx.has_diags()
+            || fx.tracing()
+            || fx.has_trace()
+            || self.cpu.irq_lines() != f.lines()
+            || f.mem.stores.has_hits()
+            || ticks(now + k) == u64::MAX
+        {
+            return None;
+        }
+        let last = self.cpu.count_by(Time(ticks(now + k)));
+        // a pass being looked for would start before the stretch
+        self.fab.poll.clear();
+        self.fab.long.on = true;
+        self.fab.long.leave = Leave::No;
+        self.fab.long.origin = self.cpu.end_of(0);
+        let end = self.run_long(last);
+        // the store that stops the core's clock goes by the full bus, so the stretch ended after it (`crate::idle`)
+        self.take_idle_stop();
+        self.fab.long.on = false;
+        let leave = core::mem::take(&mut self.fab.long.leave);
+        let cpu = &self.cpu;
+        match end {
+            // every step below the end is over
+            End::Steps => {
+                self.fab.cx.steps += now + k - self.fab.cx.now;
+                self.fab.cx.now = now + k;
+            }
+            // the step the next instruction starts in
+            End::Break => {
+                let t = cpu.end_of(cpu.count().saturating_add(1));
+                self.fab.step_of(t);
+            }
+            // the step the waiting instruction started in, whose run finds the core waiting
+            End::Waits => {
+                let from = cpu.count().saturating_sub(u64::from(cpu.took()));
+                let t = cpu.end_of(from.saturating_add(1));
+                self.fab.step_of(t);
+            }
+            // the bus took the clock to the instruction's step
+            End::Access => {}
+        }
+        let t = Time(ticks(self.fab.cx.now));
+        self.agents[0].local = t;
+        self.agents[1].local = t;
+        let whole = self.fab.cx.now - now;
+        self.fab.long.runs += 1;
+        self.fab.long.steps += whole;
+        Some(Ran { whole, leave })
+    }
+
+    /// Runs the core while its count is below `last`, as [`ngfxe_emu_core::RunOn::run`] does but for the wait and the
+    /// breakpoint, which the batch's own run takes. What else makes that run yield (a stop, the clock's) is set by a full
+    /// access, which ends the stretch.
+    #[inline(never)]
+    fn run_long(&mut self, last: u64) -> End {
+        let (cpu, fab, stops) = (&mut *self.cpu, &mut *self.fab, &self.stops[..]);
+        while cpu.count() < last {
+            if cpu.waiting() {
+                return End::Waits;
+            }
+            if stops.contains(&cpu.pc()) {
+                return End::Break;
+            }
+            fab.long.from = cpu.count();
+            cpu.run_step(fab);
+            if fab.long.leave != Leave::No {
+                return End::Access;
+            }
+        }
+        if cpu.waiting() { End::Waits } else { End::Steps }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A place read again soon ends a stretch at its second repeat; one that led to no pass is asked again four times
+    /// later each time, and one that did as soon as at first. A read long after the last starts over.
+    #[test]
+    fn a_place_that_leads_to_no_pass_is_left_alone_longer() {
+        let mut p = Polls::default();
+        let mut at = 0;
+        let until = |p: &mut Polls, at: &mut u64, passes| {
+            (1..).find(|_| {
+                *at += 1;
+                p.seen(0x100, 0x200, *at, passes)
+            })
+        };
+        assert_eq!(until(&mut p, &mut at, 0), Some(3), "met, then two repeats");
+        assert_eq!(until(&mut p, &mut at, 0), Some(8));
+        assert_eq!(until(&mut p, &mut at, 5), Some(32));
+        assert_eq!(until(&mut p, &mut at, 5), Some(2), "it led to passes");
+        at += NEAR + 1;
+        assert_eq!(until(&mut p, &mut at, 5), Some(9), "a read long after is the first");
+        assert!(!p.seen(0x100, 0x240, at, 5));
+    }
+}

@@ -45,6 +45,7 @@ use crate::dsp::DspAgent;
 use crate::fabric::{Fab, TPS, ticks};
 
 mod plain;
+pub(crate) mod stretch;
 pub(crate) mod wait;
 
 /// The node's known-limitations rows beside the models': the run's stops in words, the MCU's fixed clock and its

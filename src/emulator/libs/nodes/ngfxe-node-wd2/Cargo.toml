@@ -69,3 +69,8 @@ ngfxe-node-wd2 = { workspace = true, features = ["dsp-lle"] }
 ngfxe-parts = { workspace = true }
 # the UPP8M's block table, at whose offsets the die keeps the 2G body and the DSP side's blocks
 ngfxe-regs = { workspace = true }
+# the air's types and the TDMA clock of the tests' quiet network (tests/support)
+ngfxe-gsm = { workspace = true }
+ngfxe-um = { workspace = true }
+# the Lead3's encoder, for the tests' DSP programs built in code (tests/mcu_stretch.rs)
+ngfxe-isa-c55x = { workspace = true }

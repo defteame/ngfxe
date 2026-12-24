@@ -13,6 +13,10 @@ pub const DSP_SAMPLE: &str = "dsp-sample";
 /// Advance a verified read-only polling pass in an MCU batch with quiet SOURCE reads and DSP input reuse.
 pub const MCU_WAIT: &str = "mcu-wait";
 
+/// Run the MCU's instructions of many steps of a quiet interval one after another (`crate::node`'s `stretch`), in an MCU
+/// batch with quiet SOURCE reads and DSP input reuse.
+pub const MCU_STRETCH: &str = "mcu-stretch";
+
 /// The app enables these switches unless explicitly overridden. The node starts with them off.
 pub const ALL: [&str; 4] = [QUIET_SOURCE, MCU_BATCH, DSP_SAMPLE, MCU_WAIT];
 
@@ -22,6 +26,7 @@ pub(crate) struct Levers {
     pub(crate) mcu_batch: bool,
     pub(crate) dsp_sample: bool,
     pub(crate) mcu_wait: bool,
+    pub(crate) mcu_stretch: bool,
 }
 
 impl Levers {
@@ -31,6 +36,7 @@ impl Levers {
             MCU_BATCH => &mut self.mcu_batch,
             DSP_SAMPLE => &mut self.dsp_sample,
             MCU_WAIT => &mut self.mcu_wait,
+            MCU_STRETCH => &mut self.mcu_stretch,
             _ => return false,
         };
         *slot = on;
@@ -45,18 +51,18 @@ mod tests {
     #[test]
     fn independent_switches_start_off() {
         let mut v = Levers::default();
-        assert!(!v.quiet_source && !v.mcu_batch && !v.dsp_sample && !v.mcu_wait);
-        for (i, key) in ALL.into_iter().enumerate() {
+        for (i, key) in ALL.into_iter().chain([MCU_STRETCH]).enumerate() {
+            assert_eq!(v, Levers::default());
             assert!(v.set(key, true));
             assert_eq!(
-                [v.quiet_source, v.mcu_batch, v.dsp_sample, v.mcu_wait],
-                [i == 0, i == 1, i == 2, i == 3]
+                [v.quiet_source, v.mcu_batch, v.dsp_sample, v.mcu_wait, v.mcu_stretch],
+                [i == 0, i == 1, i == 2, i == 3, i == 4]
             );
             let before = v;
             assert!(!v.set("unknown", false));
             assert_eq!(v, before);
             assert!(v.set(key, false));
-            assert_eq!(v, Levers::default());
         }
+        assert_eq!(v, Levers::default());
     }
 }

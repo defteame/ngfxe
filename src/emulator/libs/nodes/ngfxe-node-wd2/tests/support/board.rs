@@ -1,0 +1,148 @@
+// SPDX-License-Identifier: MPL-2.0
+
+//! A WD2 board of part literals, for the tests' programs: the die, its UEME, the three NOR dies and the SDRAM at the
+//! addresses the first WD2 board has them, its display module, and one key on a GPIO line. The products crates build the phones' boards,
+//! and the catalogue alone reads those.
+
+use ngfxe_desc::companion::uem::{ChargerLevels, HeadsetLevels, StatusBits, UemSetup};
+use ngfxe_desc::soc::wd2::{Wd2Pin, Wd2Point};
+use ngfxe_desc::{
+    Attach, Board, ClockGraph, Companion, CompanionSetup, Ev, Fact, Fitment, Key, KeyWire, Keypad, LcdView, Node, Part,
+    PartRef, ResolvedNode,
+};
+use ngfxe_node_wd2::NODE;
+use ngfxe_parts::{nor, panels, ram, uem, wd2};
+
+/// What the board leaves unread.
+const UNREAD: &str = "a test's board";
+/// Where its facts come from.
+const HERE: &str = "ngfxe:a test's board";
+
+/// The key's number, and its GPIO line, which it pulls low.
+pub(crate) const UP: u16 = 0;
+pub(crate) const UP_LINE: u8 = 3;
+
+const fn bank(base: u32) -> Attach {
+    Attach::Wd2(Wd2Point::FlashBank {
+        base: Fact::c(base, HERE),
+    })
+}
+
+const fn part(refdes: &'static str, fit: PartRef, attach: &'static [Attach]) -> Part {
+    Part {
+        refdes: Fact::c(refdes, HERE),
+        fit: Fitment::One(fit),
+        attach,
+        ev: Ev::c(HERE),
+    }
+}
+
+static STACK: Part = part(
+    "D460",
+    PartRef::Mem(&nor::NOR_4347173),
+    &[bank(0x0000_0000), bank(0x0200_0000)],
+);
+static USER: Part = part("D462", PartRef::Mem(&nor::NOR_4347113), &[bank(0x0400_0000)]);
+static SDRAM: Part = part(
+    "D461",
+    PartRef::Mem(&ram::SDRAM_4347179),
+    &[Attach::Wd2(Wd2Point::Sdram {
+        base: Fact::c(0x0A00_0000, HERE),
+    })],
+);
+
+static DISPLAY: Part = part(
+    "I005",
+    PartRef::Panel(&panels::TFT_4850831),
+    &[Attach::Wd2(Wd2Point::Dif {
+        view: Fact::c(
+            LcdView {
+                org_row: 0,
+                org_col: 0,
+                rows: 208,
+                cols: 176,
+            },
+            HERE,
+        ),
+        reset: Fact::c(Wd2Pin::genio(4), HERE),
+    })],
+);
+
+static POWER: UemSetup = UemSetup {
+    adc: &[],
+    charger: ChargerLevels {
+        vchar_in: Fact::Unknown(UNREAD),
+        vchar_out: Fact::Unknown(UNREAD),
+        ichar_on: Fact::Unknown(UNREAD),
+        ichar_off: Fact::Unknown(UNREAD),
+    },
+    headset: HeadsetLevels {
+        detect_in: Fact::Unknown(UNREAD),
+        detect_out: Fact::Unknown(UNREAD),
+        hook_open: Fact::Unknown(UNREAD),
+        hook_up: Fact::Unknown(UNREAD),
+        hook_down: Fact::Unknown(UNREAD),
+    },
+    backup: Fact::s(
+        StatusBits {
+            set: 0x0800,
+            clear: 0x0020,
+        },
+        HERE,
+    ),
+    lights: Fact::Unknown(UNREAD),
+    thermometer: None,
+    buzzer: None,
+    fm_input: None,
+    volume: &[],
+};
+
+static WD2: Node = Node {
+    id: NODE,
+    silicon: &wd2::UPP_WD2_V3_2E,
+    companions: &[Companion {
+        part: &uem::UEME_4376347,
+        setup: CompanionSetup::Uem(&POWER),
+    }],
+    parts: &[&STACK, &USER, &SDRAM, &DISPLAY],
+    links: &[],
+    lights: &[],
+};
+
+static KEYS: Keypad = Keypad {
+    keys: &[Key {
+        name: "up",
+        functions: &[],
+        wires: &[(NODE, KeyWire::Pin { bank: 0, line: UP_LINE })],
+        ev: Ev::c(HERE),
+    }],
+    ..Keypad::NONE
+};
+
+static CLOCKS: ClockGraph = ClockGraph {
+    master_hz: Fact::Unknown(UNREAD),
+    clocks: &[],
+};
+
+static BOARD: Board = Board {
+    id: "a-test-board",
+    title: "a test's board",
+    hwid: Fact::Unknown(UNREAD),
+    nodes: &[&WD2],
+    links: &[],
+    clocks: &CLOCKS,
+    bands: Fact::Unknown(UNREAD),
+    step_node: &WD2,
+    ui_node: &WD2,
+    keys: &KEYS,
+    battery: None,
+    draw_ma: Fact::Unknown(UNREAD),
+    legality: &[],
+    bulletins: &[],
+    connectors: &[],
+};
+
+/// The board's node.
+pub(crate) fn node() -> ResolvedNode {
+    ResolvedNode::of(&BOARD, NODE).expect("its node")
+}

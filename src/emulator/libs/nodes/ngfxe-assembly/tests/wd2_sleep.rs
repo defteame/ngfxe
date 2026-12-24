@@ -15,6 +15,7 @@ use ngfxe_emu_core::NetId;
 use ngfxe_emu_core::build::LaidMedia;
 use ngfxe_emu_core::surface::{Applied, Input, PhoneIo};
 use ngfxe_emu_machine::{Audit, RunStop};
+use ngfxe_node_wd2::levers::{ALL, MCU_STRETCH};
 use ngfxe_node_wd2::{NOR_SLOT, Wd2Node, board_facts, mdi, wiring};
 
 /// The boards.
@@ -325,7 +326,7 @@ fn the_sleep_skip_changes_nothing() {
 
 /// The app's speed switches over a sleep and a poll of an empty `SOURCE` after it: the batches of whole steps end at the
 /// store that stops the MCU and start again after the wake, the poll's passes are replayed, and the machine is byte for
-/// byte the one without the switches, under the full audit too.
+/// byte the one without the switches, under the full audit too; and so with the MCU's stretch beside them.
 #[test]
 fn the_speed_switches_change_nothing_about_a_sleep() {
     const AUDITED: u64 = 40;
@@ -337,9 +338,9 @@ fn the_speed_switches_change_nothing_about_a_sleep() {
         // the request that ended the sleep answered: its line down, as the poll's replay wants it
         p.write(TIMER + 0x20 * 5 + 8, 0);
         p.poll(IRQ_SOURCE_2);
-        let switched = || {
+        let switched = |stretch: bool| {
             let mut a = machine(board, &p);
-            for name in ngfxe_node_wd2::levers::ALL {
+            for name in ALL.into_iter().chain(stretch.then_some(MCU_STRETCH)) {
                 assert!(a.machine.step_node_mut().set_speed(name, true), "{board}: {name}");
             }
             a
@@ -348,24 +349,27 @@ fn the_speed_switches_change_nothing_about_a_sleep() {
         let mut plain = machine(board, &p);
         run(&mut plain, 3 * TICK);
         let want = state(&mut plain);
-        let mut fast = switched();
-        run(&mut fast, TICK / 2);
-        assert!(node(&fast).core().waiting(), "{board}: the MCU stops in a batch");
-        run(&mut fast, 3 * TICK);
-        let st = *fast.machine.stats();
-        assert!(st.sleep_skipped > TICK * 9 / 10, "{board}: the sleep skipped, {st:?}");
-        assert!(st.plain_steps > TICK, "{board}: batches after the wake, {st:?}");
-        assert!(node(&fast).poll_replays().0 > 0, "{board}: the poll's passes replayed");
-        assert_eq!(mark(&fast), 1, "{board}: the MCU ran on");
-        assert!(state(&mut fast) == want, "{board}: the switches on against off");
-        let mut audited = switched();
-        for from in [0, TICK - AUDITED / 2, 2 * TICK] {
-            run(&mut audited, from);
-            audited.machine.audit_mode(Audit::Full);
-            run(&mut audited, from + AUDITED);
-            audited.machine.audit_mode(Audit::Off);
+        for stretch in [false, true] {
+            let mut fast = switched(stretch);
+            run(&mut fast, TICK / 2);
+            assert!(node(&fast).core().waiting(), "{board}: the MCU stops in a batch");
+            run(&mut fast, 3 * TICK);
+            let st = *fast.machine.stats();
+            assert!(st.sleep_skipped > TICK * 9 / 10, "{board}: the sleep skipped, {st:?}");
+            assert!(st.plain_steps > TICK, "{board}: batches after the wake, {st:?}");
+            assert_eq!(node(&fast).mcu_stretches().1 > 0, stretch, "{board}: in stretches");
+            assert!(node(&fast).poll_replays().0 > 0, "{board}: the poll's passes replayed");
+            assert_eq!(mark(&fast), 1, "{board}: the MCU ran on");
+            assert!(state(&mut fast) == want, "{board}: the switches on against off");
+            let mut audited = switched(stretch);
+            for from in [0, TICK - AUDITED / 2, 2 * TICK] {
+                run(&mut audited, from);
+                audited.machine.audit_mode(Audit::Full);
+                run(&mut audited, from + AUDITED);
+                audited.machine.audit_mode(Audit::Off);
+            }
+            run(&mut audited, 3 * TICK);
+            assert!(state(&mut audited) == want, "{board}: under the audit");
         }
-        run(&mut audited, 3 * TICK);
-        assert!(state(&mut audited) == want, "{board}: under the audit");
     }
 }

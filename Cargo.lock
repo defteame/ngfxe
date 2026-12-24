@@ -3828,10 +3828,12 @@ dependencies = [
  "ngfxe-emu-core",
  "ngfxe-emu-instruments",
  "ngfxe-emu-state",
+ "ngfxe-gsm",
  "ngfxe-ip-lead3",
  "ngfxe-ip-tiku",
  "ngfxe-ip-upp",
  "ngfxe-ip-wd2",
+ "ngfxe-isa-c55x",
  "ngfxe-mdi",
  "ngfxe-node-wd2",
  "ngfxe-part-audio",
@@ -3848,6 +3850,7 @@ dependencies = [
  "ngfxe-sounds",
  "ngfxe-subsys-lead3",
  "ngfxe-subsys-radio",
+ "ngfxe-um",
 ]
 
 [[package]]

@@ -8,6 +8,7 @@
 use ngfxe_emu_core::{AgentId, Effects, IrqInputs, Node, Plain, PowerMode, RunExit, Time};
 
 use super::Wd2Node;
+use super::stretch::Leave;
 use crate::fabric::{TPS, ticks};
 
 const MCU: AgentId = AgentId(0);
@@ -59,9 +60,22 @@ impl Wd2Node {
         let starvations = f.d.uem.n_wd_starvations;
         let poll = f.levers.mcu_wait && f.levers.dsp_sample && f.levers.quiet_source;
         while p.steps < limit {
+            // whole steps, from the batch's second: its first samples the DSP
+            let mut leave = Leave::No;
+            if p.steps != 0
+                && self.fab.levers.mcu_stretch
+                && !self.fab.poll.recording()
+                && let Some(ran) = self.mcu_stretch(limit - p.steps)
+            {
+                p.steps += ran.whole;
+                leave = ran.leave;
+                if p.steps == limit {
+                    break;
+                }
+            }
             let end = Time(ticks(self.fab.cx.now).saturating_add(TPS));
             let writes = self.fab.view.counters().n_writes;
-            if poll {
+            if poll && leave != Leave::Poll {
                 self.fab.poll.before();
             }
             let mcu = self.run_agent(MCU, end);

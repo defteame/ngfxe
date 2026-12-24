@@ -113,6 +113,8 @@ pub struct Fab {
     pub quiet_until: u64,
     pub(crate) levers: crate::levers::Levers,
     pub(crate) poll: crate::node::wait::Log,
+    /// The MCU's stretch (`crate::node`'s `stretch`). Not state.
+    pub(crate) long: crate::node::stretch::Long,
     /// The source the part names for the last bus abort the CPU took.
     pub abort_source: &'static str,
     /// What stops the run at the step's tail.
@@ -189,6 +191,7 @@ impl Fab {
             quiet_until: 0,
             levers: crate::levers::Levers::default(),
             poll: crate::node::wait::Log::default(),
+            long: crate::node::stretch::Long::default(),
             abort_source: "",
             stop: None,
             reset_stop: false,
@@ -321,8 +324,11 @@ impl Fab {
         if poll && self.stop.is_none() && !self.mem.stores.has_hits() {
             quiet::finish(&mut self.cx.fx, v, abort);
         }
-        if self.levers.mcu_wait {
-            if poll && !abort && v == 0 && !self.cx.fx.touched() {
+        let empty = poll && !abort && v == 0 && !self.cx.fx.touched();
+        if self.long.on {
+            self.long_access(ctx.pc, empty.then_some(pa));
+        } else if self.levers.mcu_wait {
+            if empty {
                 self.poll.source(ctx.pc, pa);
             } else {
                 self.poll.reject();
@@ -334,7 +340,9 @@ impl Fab {
     /// A CPU store through the bus's full path.
     #[inline(never)]
     fn cpu_write(&mut self, pa: u32, w: Width, value: u32, ctx: &Origin) -> Ack {
-        if self.levers.mcu_wait {
+        if self.long.on {
+            self.long_access(ctx.pc, None);
+        } else if self.levers.mcu_wait {
             self.poll.reject();
         }
         let ac = self.cpu_ac(ctx);
@@ -709,6 +717,14 @@ impl ReadAt for Memory {
 }
 
 impl ArmBus for Fab {
+    /// In a stretch, the node's clock goes to the instruction's step (`crate::node`'s `stretch`).
+    #[inline(always)]
+    fn instruction_ends(&mut self, end: impl FnOnce() -> Time) {
+        if self.long.on {
+            self.step_of(end());
+        }
+    }
+
     fn fetch_region(&mut self, pa: u32) -> Option<FetchRegion> {
         if let Some(s) = crate::rom::span()
             && s.holds(pa)
@@ -798,6 +814,9 @@ impl ArmBus for Fab {
         let d = match self.read_plain(pa, 4) {
             Some(v) => Data::ok(v),
             None => {
+                if self.long.on {
+                    self.step_of(self.long.instruction_ends());
+                }
                 if self.levers.mcu_wait {
                     self.poll.reject();
                 }
@@ -837,6 +856,9 @@ impl ArmBus for Fab {
     }
 
     fn fetch_fault_source(&mut self, pa: u32, size: u8, ctx: &Origin, out: &mut SourceBuf) {
+        if self.long.on {
+            self.long_access(ctx.pc, None);
+        }
         if crate::rom::span().is_some_and(|s| s.holds(pa)) {
             if self.stop.is_none() {
                 self.stop = Some(crate::rom::fetch_stop(pa, ctx.lr));
