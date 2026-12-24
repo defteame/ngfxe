@@ -10,7 +10,7 @@
 //! scene_speed DIE --steps N [--snapshot-in FILE] [--snapshot-out FILE] [--keys SPEC] [--plug STEP:CONNECTOR=ACCESSORY]
 //!             [--call-in STEP:FROM] [--camera FILE|pattern] [--speed-on NAME]... [--speed-off NAME]...
 //!             [--session | --paced] [--interactive] [--every N] [--no-kept] [--takes N] [--queue MS] [--floor MS]
-//!             [--adaptive] [--hash]
+//!             [--adaptive] [--hash] [--profile-in FILE] [--profile-out FILE]
 //!             [--bare | --operator] [--screenshot FILE.png] [--day FILE.json] [--trace FILE.json] [--shots DIR]
 //! ```
 //!
@@ -35,9 +35,14 @@
 //! `ngfxe run`'s spelling (steps from power-on); `--plug` and `--call-in` happen at their steps (`--plug` in the session
 //! alone, for making a held state). `--speed-on` and `--speed-off` set the node's speed switches as the apps' flags do.
 //! `--hash` prints the end's step and snapshot digest (the session alone's; the driver's, saved as the apps save one,
-//! at the step its last slice ended), so two ways over the same steps can be shown to end the same. `--screenshot`
+//! at the step its last slice ended), so two ways over the same steps can be shown to end the same; the session alone's
+//! also one digest of all its sound and of each new screen with its step. `--screenshot`
 //! keeps the screen at the end as a PNG (a pixel a pixel), so what a scene drew there (the heavy load's cells among it)
 //! can be read.
+//!
+//! `--profile-out` keeps the translators' profile at the end, as the apps keep it beside a phone, and `--profile-in` starts
+//! from such a file, as the phone's next session does; without it every run starts its translators cold. With either the
+//! translators' reports are printed at the end.
 //!
 //! The phone hears the built-in sounds, as it does in the apps: from `sounds/` beside the program, else the
 //! repository's (`ngfxe_host::sounds`). Without them, or with `--silent`, a call's far end says nothing,
@@ -78,10 +83,12 @@ mod scene {
     use ngfxe_app_proto::face::Face;
     use ngfxe_app_proto::protocol::{AudioGap, CoreStats, TraceRow};
     use ngfxe_app_proto::status::{CallView, NetView};
+    use ngfxe_digest::hash::{HexDigits, Sha256};
     use ngfxe_emu_proto::api::{Command, Event};
     use ngfxe_emu_proto::common::{HostPath, PlugAction, PlugAt};
     use ngfxe_emu_proto::options::{DspChoice, ImageSource, NetHost, NetHostEvent, SessionOptions};
     use ngfxe_emu_proto::payload::SoundAnswer;
+    use ngfxe_emu_session::surface::{Inspection, names};
     use ngfxe_emu_session::{GuestDuration, RunStop, Session, SessionInputs};
     use ngfxe_host::sounds::Sounds;
     use ngfxe_hostlink::TcpEndpoint;
@@ -123,6 +130,9 @@ mod scene {
         /// The queue adaptive (`--adaptive`): in step until a slowdown arms it.
         adaptive: bool,
         hash: bool,
+        /// The translators' profile to start from (`--profile-in`), and where the end's is kept (`--profile-out`).
+        profile_in: Option<String>,
+        profile_out: Option<String>,
         /// Where the end's screen is kept.
         shot: Option<String>,
         /// Where the driver's counts are kept (`--trace`).
@@ -192,6 +202,8 @@ mod scene {
             floor: ngfxe_app_proto::protocol::sound_ring::KEY_FLOOR_MS,
             adaptive: false,
             hash: false,
+            profile_in: None,
+            profile_out: None,
             shot: None,
             trace: None,
             shots: None,
@@ -238,6 +250,8 @@ mod scene {
                 "--interactive" => a.interactive = true,
                 "--no-kept" => a.kept = false,
                 "--hash" => a.hash = true,
+                "--profile-in" => a.profile_in = Some(val()?),
+                "--profile-out" => a.profile_out = Some(val()?),
                 "--screenshot" => a.shot = Some(val()?),
                 "--day" => day(&val()?, &mut a)?,
                 "--trace" => a.trace = Some(val()?),
@@ -469,8 +483,45 @@ mod scene {
         if let Some(s) = &a.snap_in {
             i.restore = Some(Ok(std::fs::read(s).map_err(|e| format!("{s}: {e}"))?));
         }
+        if let Some(p) = &a.profile_in {
+            let b = std::fs::read(p).map_err(|e| format!("{p}: {e}"))?;
+            println!("profile   {} from {p}", counted(&b));
+            i.dsp_xlat_profile = Some(b);
+        }
         ngfxe_app_driver::switches::apply(&mut i, true, &a.speed);
         Ok((o, i))
+    }
+
+    /// A profile in words: its entries and bytes.
+    fn counted(b: &[u8]) -> String {
+        match ngfxe_app_shell::dsp::profile_entries(b) {
+            Some(n) => format!("{n} entries, {} bytes", b.len()),
+            None => format!("no profile, {} bytes", b.len()),
+        }
+    }
+
+    /// The translators' profile of `s` kept (`--profile-out`), and what they report of their work.
+    fn keep_profile(s: &Session, a: &Args) -> Result<(), String> {
+        if a.profile_in.is_none() && a.profile_out.is_none() {
+            return Ok(());
+        }
+        for name in [names::XLAT_REPORT, names::MCU_XLAT_REPORT] {
+            for (at, i) in s.inspect_all(name) {
+                if let Inspection::Text(t) = i {
+                    println!("{at}: {}", t.trim_end());
+                }
+            }
+        }
+        let Some(p) = &a.profile_out else { return Ok(()) };
+        let b = s
+            .inspect_first(names::XLAT_PROFILE, |i| match i {
+                Inspection::Bytes(b) => Some(b),
+                _ => None,
+            })
+            .ok_or("--profile-out: no translator here keeps a profile")?;
+        std::fs::write(p, &b).map_err(|e| format!("{p}: {e}"))?;
+        println!("profile   {} to {p}", counted(&b));
+        Ok(())
     }
 
     /// The speed meter: a line each `every` steps and the windows kept for the summary.
@@ -617,6 +668,7 @@ mod scene {
         plugs.sort_by_key(|p| p.0);
         let mut plugs = plugs.into_iter().peekable();
         let mut m = Meter::new(a.every, start);
+        let (mut out, mut samples, mut screens, mut shown) = (Sha256::new(), 0u64, 0u64, None);
         let mut events = Vec::new();
         println!(
             "way       the session alone{}, from step {start}; {}",
@@ -640,6 +692,16 @@ mod scene {
             s.drain_events(&mut events);
             let mut pcm = Vec::new();
             s.drain_audio(&mut pcm);
+            if a.hash {
+                samples += pcm.len() as u64;
+                pcm.iter().for_each(|x| out.update(&x.to_le_bytes()));
+                if let Some(f) = s.frames().first().filter(|f| shown != Some(f.generation)) {
+                    shown = Some(f.generation);
+                    screens += 1;
+                    out.update(&s.steps().to_le_bytes());
+                    out.update(f.rgb);
+                }
+            }
             // the sounds the machine asked for, heard from the next budget on
             for e in &events {
                 if let Event::SoundRequest { sha256 } = e
@@ -667,6 +729,7 @@ mod scene {
         }
         m.end(s.steps());
         shoot(&s, a.shot.as_deref())?;
+        keep_profile(&s, a)?;
         if a.hash || a.snap_out.is_some() {
             s.command(Command::SaveSnapshot);
             events.clear();
@@ -683,6 +746,10 @@ mod scene {
                     "end       step {}, snapshot {}",
                     s.steps(),
                     ngfxe_digest::hash::sha256_hex(&bytes)
+                );
+                println!(
+                    "output    {samples} sound sample(s) and {screens} screen(s) as they came, {}",
+                    HexDigits::<64>::of(&out.finalize())
                 );
             }
             if let Some(p) = &a.snap_out {
@@ -817,6 +884,7 @@ mod scene {
         }
         let end = p.session().steps();
         m.end(end);
+        keep_profile(p.session(), a)?;
         let on = h.state == PhoneState::Running && h.seen.is_none_or(|(on, ..)| on);
         if a.hash {
             p.command(PhoneCmd::SaveSnapshot, &mut h);
