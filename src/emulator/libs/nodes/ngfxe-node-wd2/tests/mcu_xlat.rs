@@ -332,23 +332,25 @@ fn a_page_of_data_mapped_elsewhere_is_found_there() {
     }
 }
 
-/// A page of code mapped now here, now there, the TLB emptied after some more calls: r8 counts the calls of the one, r7
-/// those of the other, 50 a turn each.
-fn moves() -> Program {
+/// A page of code mapped now here, now there, the core told after some more calls: r8 counts the calls of the one, r7
+/// those of the other, 250 a turn each.
+fn moves(told: Told) -> Program {
     let va = 0x2020_0000;
     let entries = [page(DIE1 + 0x1000, ALL), page(DIE1 + 0x2000, ALL)];
     let mut p = Program::new(Vec::new());
     let table = p.pages(va, 1, &entries[..1]);
     let mut m = head(CLIENTS);
-    m.lit(5, va)
+    m.lit(4, va)
+        .lit(5, va)
         .lit(9, table)
         .lit(10, entries[0])
         .lit(11, entries[0] ^ entries[1])
         .label("turn");
-    calls(&mut m, 30, "round");
+    calls(&mut m, 200, "round");
     m.op(0xE02A_A00B).op(0xE589_A000);
-    calls(&mut m, 20, "old");
-    m.op(EMPTY).op(0xE582_8008).op(0xE582_7020).b(0xEA, "turn");
+    calls(&mut m, 50, "old");
+    m.op(if told == Told::Dropped { DROP_R4 } else { EMPTY });
+    m.op(0xE582_8008).op(0xE582_7020).b(0xEA, "turn");
     p.code = m.done();
     // ADD r8, r8, #1; ADD r7, r7, #1
     p.nor = vec![
@@ -363,17 +365,22 @@ fn moves() -> Program {
 /// The calls before the TLB is emptied run the old page, those after it the new.
 #[test]
 fn a_page_of_code_mapped_elsewhere_is_run_there() {
-    let n = same_translated(&moves(), &POINTS, 10_000);
-    let (a, b) = (word(&n, COUNTS + 8), word(&n, COUNTS + 0x20));
-    assert!(a > 200 && b > 200 && a % 50 == 0 && b % 50 == 0, "{a} {b}");
+    for told in [Told::Emptied, Told::Dropped] {
+        let n = same_translated(&moves(told), &POINTS, 10_000);
+        let (a, b) = (word(&n, COUNTS + 8), word(&n, COUNTS + 0x20));
+        assert!(
+            a > 2_000 && b > 2_000 && a % 250 == 0 && b % 250 == 0,
+            "{told:?}: {a} {b}"
+        );
+    }
 }
 
 /// Its blocks go with it, and the blocks of the code that calls it stay.
 #[test]
 fn a_page_of_code_that_goes_takes_its_own_blocks_alone() {
-    let mut n = fast(&moves(), ON);
+    let mut n = fast(&moves(Told::Emptied), ON);
     run(&mut n, POINTS[POINTS.len() - 1]);
-    let turns = u64::from(word(&n, COUNTS + 8) + word(&n, COUNTS + 0x20)) / 50;
+    let turns = u64::from(word(&n, COUNTS + 8) + word(&n, COUNTS + 0x20)) / 250;
     let said = n.mcu_xlat_report().unwrap();
     let mine = said.split("privileged").nth(1).unwrap();
     let dropped = said_count(mine, " dropped,");
@@ -425,6 +432,217 @@ fn a_page_of_code_the_dsp_maps_elsewhere_is_run_there() {
     assert!(frames > 35 && ran > 50_000, "{ran} in blocks in {frames} frames");
     let (a, b) = (word(&n, COUNTS + 8), word(&n, COUNTS + 0x20));
     assert!(a > 5_000 && b > 5_000, "{a} {b}");
+}
+
+/// The code of the programs that lie in the RAM, called there: `turns` times 1 added to r7 or r8, which `add` says.
+const fn adds(add: u32, turns: u32) -> [u32; 5] {
+    [
+        0xE3A0_1000 | turns, // MOV r1, #turns
+        add,
+        0xE251_1001, // SUBS r1, r1, #1
+        0x1AFF_FFFC, // BNE to the ADD
+        MOV_PC_LR,
+    ]
+}
+const TO_R8: u32 = 0xE288_8001;
+const TO_R7: u32 = 0xE287_7001;
+
+/// Words from `at` on.
+fn words(at: u32, code: &[u32]) -> impl Iterator<Item = (u32, u32)> {
+    code.iter().enumerate().map(move |(k, &w)| (at + 4 * k as u32, w))
+}
+
+/// A program in the RAM, in a page with access bits `ap` in `domain`, called again and again in `mode`; with it a page
+/// of the RAM alike in domain 4, which is closed and which nobody calls.
+fn in_the_ram(mode: u32, ap: u32, domain: u32) -> Program {
+    let va = 0x2050_0000;
+    let mut m = head(CLIENTS & !(3 << 8));
+    m.op(0xE321_F000 | mode).lit(5, va).label("turn");
+    calls(&mut m, 40, "round");
+    m.op(0xE582_8008).b(0xEA, "turn");
+    let mut p = Program::new(m.done());
+    p.pages(va, domain, &[page(SPARE, ap)]);
+    p.pages(va + 0x10_0000, 4, &[page(SPARE + 0x1000, USER_READS)]);
+    p.sdram.extend(words(SPARE, &adds(TO_R8, 40)));
+    p
+}
+
+/// A program User may not write runs in blocks, in either mode; one it may write is the interpreter's, and so is one in
+/// a domain in which the dies have no page.
+#[test]
+fn a_program_in_the_ram_runs_in_blocks() {
+    for mode in [0x10, 0x13] {
+        let n = same_translated(&in_the_ram(mode, USER_READS, 0), &POINTS, 15_000);
+        assert!(word(&n, COUNTS + 8) > 4_000);
+        for (ap, domain) in [(ALL, 0), (USER_READS, 5)] {
+            let mut n = fast(&in_the_ram(mode, ap, domain), ON);
+            run(&mut n, POINTS[POINTS.len() - 1]);
+            let ran = n.mcu_xlat_ran().unwrap();
+            assert!((100..3_000).contains(&ran), "{mode:#x} {ap} {domain}: {ran}");
+        }
+    }
+}
+
+/// A program in the RAM written by way of the RAM's own address by stores in blocks, first where it has no block yet:
+/// the next call runs what is there.
+#[test]
+fn a_program_in_the_ram_is_run_as_it_stands() {
+    // an instruction's constant; the literal another loads
+    for (code, at) in [
+        ([0xE288_8001, MOV_PC_LR, 0, 0], SPARE),
+        ([0xE59F_1004, 0xE088_8001, MOV_PC_LR, 1], SPARE + 12),
+    ] {
+        let va = 0x2050_0000;
+        let mut m = head(CLIENTS);
+        m.lit(5, va)
+            .lit(4, at)
+            .lit(9, SPARE + 0x800)
+            .lit(10, code[(at - SPARE) as usize / 4])
+            .op(0xE3A0_3040) // MOV r3, #64
+            .label("before")
+            .op(0xE589_3000) // STR r3, [r9]
+            .op(0xE253_3001)
+            .b(0x1A, "before")
+            .label("turn");
+        calls(&mut m, 40, "round");
+        m.op(0xE582_8008)
+            .op(0xE22A_A006) // EOR r10, r10, #6
+            .op(0xE584_A000) // STR r10, [r4]
+            .op(0xE589_8000) // STR r8, [r9]
+            .op(0xE287_7001)
+            .op(0xE582_7020)
+            .b(0xEA, "turn");
+        let mut p = Program::new(m.done());
+        p.pages(va, 0, &[page(SPARE, USER_READS)]);
+        p.sdram.extend(words(SPARE, &code));
+        let n = same_translated(&p, &POINTS, 5_000);
+        // 1 and 7 a call, turn about
+        let (sum, turns) = (word(&n, COUNTS + 8), word(&n, COUNTS + 0x20));
+        assert!(turns > 40 && sum.abs_diff(160 * turns) <= 280, "{sum} in {turns}");
+    }
+}
+
+/// A literal of a program in the RAM that the DSP writes at each frame of the codec interface, idle between them: the
+/// MCU's blocks run beside the idle DSP, and the next call has what was written.
+#[test]
+fn a_program_in_the_ram_that_the_dsp_writes_is_run_as_it_stands() {
+    // no page that begins with words of the DSP's registers
+    let (va, pa) = (0x2050_0000, SPARE + 0x1000);
+    let mut m = head(CLIENTS);
+    two::release(&mut m);
+    m.lit(2, COUNTS).lit(5, va).label("turn");
+    calls(&mut m, 40, "round");
+    m.op(0xE582_8008).b(0xEA, "turn");
+    let mut p = Program::new(m.done());
+    p.pages(va, 0, &[page(pa, USER_READS)]);
+    // LDR r1, [pc, #4]; ADD r8, r8, r1
+    p.sdram.extend(words(pa, &[0xE59F_1004, 0xE088_8001, MOV_PC_LR, 0]));
+    let literal = pa + 12;
+    p.dsp = two::at_the_codec_with(DSP_CODE, 40, &|a| two::add_one(a, two::dsp_word(literal)));
+    let points = [1, 7, 30].map(|n| n * two::FRAME_STEPS + 1_007);
+    let [n] = two::same(&|| two::powered(p.build()), [ON], &points);
+    let (frames, ran) = (two::own(&n, two::FRAMES), n.mcu_xlat_ran().unwrap());
+    assert!(frames > 25 && ran > 50_000, "{ran} in blocks in {frames} frames");
+    assert_eq!(word(&n, literal), u32::from(frames));
+    assert!(word(&n, COUNTS + 8) > 10_000);
+}
+
+/// How one program of the RAM follows another at an address.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Next {
+    /// Copied to where the last one lay, its page mapped anew.
+    Same,
+    /// Copied elsewhere.
+    Elsewhere,
+    /// As `Same`, the page never unmapped but open to User's writes meanwhile.
+    Opened,
+}
+
+/// Two programs load turn about: copied from a die, mapped, called and unmapped again. Each is found when it is first
+/// called, with nothing told, runs in blocks, and leaves none behind.
+#[test]
+fn programs_come_and_go_at_one_address() {
+    for next in [Next::Same, Next::Elsewhere, Next::Opened] {
+        let va = 0x2050_0000;
+        let mut p = Program::new(Vec::new());
+        let table = p.pages(va, 0, &[0]);
+        let mut m = head(CLIENTS);
+        m.lit(5, va)
+            .lit(9, table)
+            .lit(10, DIE1 + 0x1000) // the program, the other one 0x1000 on
+            .lit(4, SPARE) // its page
+            .label("turn")
+            .op(0xE1A0_000A) // MOV r0, r10
+            .op(0xE1A0_1004) // MOV r1, r4
+            .op(0xE3A0_3005) // MOV r3, #5
+            .label("copy")
+            .op(0xE490_6004) // LDR r6, [r0], #4
+            .op(0xE481_6004) // STR r6, [r1], #4
+            .op(0xE253_3001)
+            .b(0x1A, "copy")
+            .lit(0, page(0, USER_READS))
+            .op(0xE180_0004) // ORR r0, r0, r4
+            .op(0xE589_0000); // STR r0, [r9]
+        if next == Next::Opened {
+            m.op(EMPTY);
+        }
+        calls(&mut m, 120, "round");
+        m.op(0xE582_8008).op(0xE582_7020);
+        if next == Next::Opened {
+            m.lit(0, page(0, ALL)).op(0xE180_0004);
+        } else {
+            m.op(0xE3A0_0000);
+        }
+        m.op(0xE589_0000).op(EMPTY);
+        m.op(0xE22A_AA03); // EOR r10, r10, #0x3000
+        if next == Next::Elsewhere {
+            m.op(0xE224_4A01); // EOR r4, r4, #0x1000
+        }
+        m.b(0xEA, "turn");
+        p.code = m.done();
+        p.nor.extend(words(DIE1 + 0x1000, &adds(TO_R8, 6)));
+        p.nor.extend(words(DIE1 + 0x2000, &adds(TO_R7, 6)));
+        let n = same_translated(&p, &POINTS, 40_000);
+        let (a, b) = (word(&n, COUNTS + 8), word(&n, COUNTS + 0x20));
+        assert!(
+            a > 2_000 && b > 2_000 && a % 720 == 0 && b % 720 == 0,
+            "{next:?}: {a} {b}"
+        );
+        let mut n = fast(&p, ON);
+        run(&mut n, POINTS[POINTS.len() - 1]);
+        let said = n.mcu_xlat_report().unwrap();
+        let turns = u64::from(a + b) / 720;
+        let looks = said_count(&said, " look(s),");
+        assert!(looks <= 2 * turns + 4, "{looks} looks in {turns} turns\n{said}");
+    }
+}
+
+/// The page of a program that went holds data then, and stores there run in blocks as they do anywhere.
+#[test]
+fn a_program_that_went_leaves_its_page_to_data() {
+    let va = 0x2050_0000;
+    let mut p = Program::new(Vec::new());
+    let table = p.pages(va, 0, &[page(SPARE, USER_READS)]);
+    let mut m = head(CLIENTS);
+    m.lit(5, va);
+    calls(&mut m, 40, "round");
+    m.op(0xE3A0_0000)
+        .lit(9, table)
+        .op(0xE589_0000)
+        .op(EMPTY)
+        .lit(4, SPARE + 0x100)
+        .label("turn");
+    counts(&mut m, 40, "count");
+    m.op(0xE582_8008).b(0xEA, "turn");
+    p.code = m.done();
+    p.sdram.extend(words(SPARE, &adds(TO_R8, 6)));
+    let n = same_translated(&p, &POINTS, 10_000);
+    assert!(word(&n, SPARE + 0x100) > 2_000);
+    let mut n = fast(&p, ON);
+    run(&mut n, POINTS[POINTS.len() - 1]);
+    let said = n.mcu_xlat_report().unwrap();
+    let left = said_count(said.split("privileged").nth(1).unwrap(), " side exit(s),");
+    assert!(left < 100, "{left} runs left at an access\n{said}");
 }
 
 /// Domains closed and opened with the TLB as it is: a loop over a closed one's page faults at every access, a call into

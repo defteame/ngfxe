@@ -53,6 +53,13 @@ fn set(bits: &mut [u64], i: u32) -> bool {
     *w != was
 }
 
+/// Clears bit `i` of `bits`.
+fn clear(bits: &mut [u64], i: u32) {
+    if let Some(w) = bits.get_mut((i / 64) as usize) {
+        *w &= !(1 << (i % 64));
+    }
+}
+
 impl CodePages {
     /// On over the arena `owner` owns, nothing marked; off where it owns none.
     pub(crate) fn on(&mut self, stores: &mut Stores, owner: StoreId) {
@@ -93,6 +100,35 @@ impl CodePages {
         if fresh {
             self.watch(stores, lo, hi);
         }
+    }
+
+    /// Watches the pages of the arena's `[lo, hi)`, no code of a block in them yet.
+    pub(crate) fn watch_pages(&mut self, stores: &mut Stores, lo: u32, hi: u32) {
+        if hi <= lo || self.parts.is_empty() {
+            return;
+        }
+        let mut fresh = false;
+        for p in lo >> PAGE..=(hi - 1) >> PAGE {
+            fresh |= set(&mut self.pages, p);
+        }
+        if fresh {
+            self.watch(stores, lo, hi);
+        }
+    }
+
+    /// Lets the pages of the arena's `[lo, hi)` go: no block has code there any more, and a write costs what it did.
+    pub(crate) fn unwatch_pages(&mut self, stores: &mut Stores, lo: u32, hi: u32) {
+        if hi <= lo || self.parts.is_empty() {
+            return;
+        }
+        let (lo, hi) = (lo >> PAGE << PAGE, hi.div_ceil(1 << PAGE) << PAGE);
+        for h in lo / 2..hi / 2 {
+            clear(&mut self.held, h);
+        }
+        for p in lo >> PAGE..hi >> PAGE {
+            clear(&mut self.pages, p);
+        }
+        self.watch(stores, lo, hi);
     }
 
     /// Has the stores `[lo, hi)` meets watch their marked pages, neighbours as one range.
@@ -210,6 +246,28 @@ mod tests {
             (false, vec![(0x2_1012, 0x2_1014), (0x1000, 0x2000)])
         );
         assert_eq!(written(&mut c, &mut s), (false, vec![]), "taken once");
+    }
+
+    /// Pages watched whole tell of a write only where a block has its code by then, and once let go of none.
+    #[test]
+    fn watched_pages_are_let_go_again() {
+        let (mut s, nor, ram) = stores();
+        let mut c = CodePages::default();
+        c.on(&mut s, nor);
+        c.watch_pages(&mut s, 0x2_1000, 0x2_4000);
+        c.mark(&mut s, 0x2_2010, 0x2_2020);
+        c.mark(&mut s, 0x2_8000, 0x2_8004);
+        assert_eq!(s.watches(ram), [(0x1000, 0x3000), (0x8000, 0x1000)], "one range");
+        s.mark_dirty(ram, 0x1010, 4);
+        assert_eq!(written(&mut c, &mut s), (false, vec![]));
+        s.mark_dirty(ram, 0x2010, 4);
+        assert_eq!(written(&mut c, &mut s), (false, vec![(0x2_2010, 0x2_2014)]));
+        c.unwatch_pages(&mut s, 0x2_2000, 0x2_4000);
+        assert_eq!(s.watches(ram), [(0x1000, 0x1000), (0x8000, 0x1000)]);
+        // another block's code there: the old one's is forgotten
+        c.mark(&mut s, 0x2_2100, 0x2_2104);
+        s.mark_dirty(ram, 0x2010, 4);
+        assert_eq!(written(&mut c, &mut s), (false, vec![]));
     }
 
     /// Neighbouring writes are one range; more than it keeps, and a change with no write, are the whole code.

@@ -5,11 +5,17 @@
 //! count as the interpreter's instructions would. The speed switch [`crate::levers::MCU_XLAT`]; a run-time switch,
 //! never state.
 //!
-//! **Code** is the NOR's alone: the pages of virtual addresses the tables map to a NOR die, read through the tables as
-//! they stand at a look (`look`). Blocks are keyed by their virtual address, and a block is right as long as the
-//! table words that map its pages are: those words are kept with their values and their places marked as code
-//! ([`crate::code`]), so a write there compares them. One that changes a word stops every run until the TLB is emptied
-//! (until then the core may still run on the old translation), and the tables are looked at again.
+//! **Code** is a page of virtual addresses that the tables map to a NOR die, or to RAM that User may read and not write,
+//! as the software maps a program it has loaded; read through the tables as they stand at a look (`look`). A page of the
+//! RAM that a program can write itself is no code: what it runs there is the interpreter's. The RAM's pages of code are
+//! watched whole while they are code, so the interpreter makes every write there, and the blocks it meets go before the
+//! next instruction. Code the tables gain after a look is asked for where the core first runs in it.
+//!
+//! Blocks are keyed by their virtual address, and a block is right as long as the table words that map its pages are:
+//! those words are kept with their values and their places marked as code ([`crate::code`]), so a write there compares
+//! them. One that changes a word has the tables looked at again before the next run, once they stay as they are
+//! ([`SETTLE`]): the pages no longer mapped as they were take their own blocks with them, and no others. While the core's TLB holds a page of code otherwise than the
+//! tables say it, the core runs that one, and no block runs until the entry is dropped.
 //!
 //! **Privilege**: User reads some of the NOR's pages and the privileged modes others, so each has a dispatcher with its
 //! own windows and blocks ([`Side`]).
@@ -31,6 +37,7 @@ use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::vec::Vec;
 
+use ngfxe_cpu_arm::TablePage;
 use ngfxe_emu_bus::Region;
 use ngfxe_emu_core::StoreId;
 use ngfxe_xlat::exec::Executor;
@@ -58,6 +65,14 @@ type Exec = ngfxe_xlat_wasm::exec::WasmExec<Ti915t, ngfxe_xlat_wasm::js::JsHost<
 /// Where the lockstep's journal lies in the arena: its last 64 KiB.
 const JPHYS: usize = ARENA - 0x1_0000;
 
+/// The pages outside the windows it remembers to have asked the tables for.
+const ASKED: usize = 16;
+
+/// How long the tables' words for the code stay as they are before the tables are looked at again, in the core's count:
+/// software changes them a word at a time, a few hundred instructions apart, and a look at all of them costs more than
+/// the interpreter takes for ten thousands.
+const SETTLE: u64 = 4096;
+
 /// The domains' register values a side keeps a TLB for.
 const CONTEXTS: usize = 8;
 
@@ -80,7 +95,7 @@ struct XStats {
     cold: u64,
     /// Tries at an instruction no block takes.
     refused: u64,
-    /// Tries outside the NOR's pages.
+    /// Tries outside the code's pages.
     outside: u64,
     /// Runs that left at their first instruction's side exit.
     first_side: u64,
@@ -255,11 +270,20 @@ pub(crate) struct McuXlat {
     /// The dies that hold a block's code or literals, a bit each.
     coded: u8,
     /// The MMU's control, table base and process id the windows rest on (`None`: to be looked at).
-    regime: Option<(u32, u32, u32)>,
+    regime: Option<Regime>,
     /// The tables' words that map the windows' pages: their places in the arena and their values.
     words: Vec<(u32, u32)>,
-    /// The TLB's flushes when one of them changed: no run until it is emptied again.
-    broken: Option<u64>,
+    /// The core's count when one of them last changed, until the tables are looked at again ([`SETTLE`]).
+    changed: Option<u64>,
+    /// The RAM's pages of code, by place in the arena, and the domains of the NOR's.
+    ram: Vec<u32>,
+    nor_domains: u16,
+    /// The pages asked for code last, with the count of the TLB's changes then ([`Wd2Node::xlat_new_code`]).
+    asked: [(u32, u64); ASKED],
+    /// The pages of code the core's TLB holds as the tables no longer say them ([`look::Look::stale`]): no run while it
+    /// does; and the TLB's changes and the regime when that was asked last.
+    stale: Vec<(u32, TablePage)>,
+    stale_at: (u64, Regime),
     /// The looks so far.
     look: u64,
     stats: XStats,
@@ -272,6 +296,9 @@ pub(crate) struct McuXlat {
     why: u8,
     sites: Option<alloc::collections::BTreeMap<(u8, u32, u32), u64>>,
 }
+
+/// The MMU's control, table base and process id.
+type Regime = (u32, u32, u32);
 
 /// The TLB's entry of `va`.
 #[inline(always)]
@@ -425,7 +452,12 @@ impl McuXlat {
             coded: 0,
             regime: None,
             words: Vec::new(),
-            broken: None,
+            changed: None,
+            ram: Vec::new(),
+            nor_domains: 0,
+            asked: [(u32::MAX, 0); ASKED],
+            stale: Vec::new(),
+            stale_at: Default::default(),
             look: 0,
             stats: XStats::default(),
             checks: (0, 0),
@@ -449,7 +481,8 @@ impl McuXlat {
         }
         self.view_gen = u64::MAX;
         self.regime = None;
-        self.broken = None;
+        self.changed = None;
+        self.stale.clear();
         self.words.clear();
         true
     }
@@ -494,7 +527,7 @@ impl McuXlat {
             ));
         }
         out.push_str(&alloc::format!(
-            "mcuxlat   {} cold, {} at a refused instruction, {} outside the NOR's pages, {} left at a run's first \
+            "mcuxlat   {} cold, {} at a refused instruction, {} outside the code's pages, {} left at a run's first \
              instruction; TLB {} fill(s) ({} taken up at once), {} refused; {} context(s) taken up, {} emptied, {} \
              entries of a flash chip dropped alone; {} code write(s), {} table write(s), {} remap(s), {} look(s), {} \
              page(s) of code gone, {} code epoch(s)\nmcuxlat   not tried:",
@@ -600,7 +633,8 @@ impl Wd2Node {
         if let Some(x) = self.mcu_xlat.as_deref_mut() {
             x.view_gen = u64::MAX;
             x.regime = None;
-            x.broken = None;
+            x.changed = None;
+            x.stale.clear();
             x.words.clear();
             for s in &mut x.sides {
                 s.forget();

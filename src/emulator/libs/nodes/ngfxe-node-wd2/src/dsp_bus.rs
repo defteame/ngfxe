@@ -305,7 +305,8 @@ impl C55xBus for Fab {
         let b = words::byte_of(word);
         if self.in_mcu_order(b) {
             lead3::write_le(self, word, value, at)?;
-            // the SDRAM holds the tables that map the MCU's code: the write is noted as the MCU's own is ([`crate::code`])
+            // the SDRAM holds the MCU's code and the tables that map it: the write is noted as the MCU's own is
+            // ([`crate::code`])
             if let Some((store, off)) = self.dsp_place(b) {
                 self.mem.stores.mark_dirty(store, off, 2);
             }

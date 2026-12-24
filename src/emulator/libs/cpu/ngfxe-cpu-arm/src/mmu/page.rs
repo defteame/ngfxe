@@ -119,6 +119,8 @@ pub struct TablePage {
     /// Whether its access bits let it be read, and so fetched from, where its domain is a client: by User, then with
     /// privilege.
     pub reads: [bool; 2],
+    /// Whether they let it be written there, likewise.
+    pub writes: [bool; 2],
 }
 
 /// The page MMU.
@@ -421,28 +423,52 @@ impl PageMmu {
         let mva = self.modify(va & !0xFFF);
         let at1 = (self.ttb & 0xFFFF_C000) | ((mva >> 20) << 2);
         let l1 = read(at1)?;
-        let (pa, ap, at2) = match l1 & 3 {
+        let (e, at2) = match l1 & 3 {
             0b00 => return None,
-            0b10 => ((l1 & SECTION_BASE) | (mva & SECTION_MASK), (l1 >> 10) & 3, None),
+            0b10 => (Entry::Section(l1), None),
             _ => {
                 let at2 = Self::second(l1, mva);
                 let l2 = read(at2)?;
                 if span(l1, l2)? < 4 || (l2 & 3 == 0b10 && !one_ap(l2)) {
                     return None;
                 }
-                let (base, mask) = page_of(l2);
-                (base | (mva & mask), page_ap(l2, mva), Some(at2))
+                (Entry::Page(l1, l2), Some(at2))
             }
         };
-        let page = TablePage {
+        Some((self.says(e, mva), (at1, at2)))
+    }
+
+    /// Whether the TLB holds, for any of the 4 KiB around `va`, another translation than the tables' `page`
+    /// ([`PageMmu::table_page`]): another place, domain or access bits. What it does not hold is walked when it is met,
+    /// and is the tables' then. Nothing is walked, cached or counted.
+    #[must_use]
+    pub fn holds_other(&self, va: u32, page: &TablePage) -> bool {
+        let first = self.modify(va & !0xFFF);
+        (0..4u32).map(|k| k << 10).any(|off| {
+            let want = TablePage {
+                pa: page.pa.wrapping_add(off),
+                ..*page
+            };
+            self.cached(first + off)
+                .is_some_and(|e| self.says(e, first + off) != want)
+        })
+    }
+
+    /// What entry `e` says of modified address `mva`.
+    fn says(&self, e: Entry, mva: u32) -> TablePage {
+        let (l1, ap, pa) = match e {
+            Entry::Section(l1) => (l1, (l1 >> 10) & 3, (l1 & SECTION_BASE) | (mva & SECTION_MASK)),
+            Entry::Page(l1, l2) => {
+                let (base, mask) = page_of(l2);
+                (l1, page_ap(l2, mva), base | (mva & mask))
+            }
+        };
+        TablePage {
             pa,
             domain: domain_of(l1),
-            reads: [
-                allowed(ap, self.control, false, false),
-                allowed(ap, self.control, false, true),
-            ],
-        };
-        Some((page, (at1, at2)))
+            reads: [false, true].map(|privileged| allowed(ap, self.control, false, privileged)),
+            writes: [false, true].map(|privileged| allowed(ap, self.control, true, privileged)),
+        }
     }
 
     /// Every register at once, as a state load sets them: the TLB empties.
@@ -1408,21 +1434,34 @@ mod tests {
     fn a_table_page_is_what_the_tables_say() {
         let t = every_kind();
         let m = on(0);
-        let page = |pa, domain, reads| TablePage { pa, domain, reads };
+        let page = |pa, domain, reads, writes| TablePage {
+            pa,
+            domain,
+            reads,
+            writes,
+        };
         let l1 = |mb: u32| TABLE + 4 * mb;
         let cases = [
-            (0x4000_0FFC, page(0x0A01_0000, 2, [true; 2]), (l1(0x400), Some(COARSE))),
+            (
+                0x4000_0FFC,
+                page(0x0A01_0000, 2, [true; 2], [true; 2]),
+                (l1(0x400), Some(COARSE)),
+            ),
             (
                 0x4000_1404,
-                page(0x0A01_1000, 2, [false, true]),
+                page(0x0A01_1000, 2, [false, true], [false, true]),
                 (l1(0x400), Some(COARSE + 4)),
             ),
             (
                 0x4001_7FFC,
-                page(0x0A03_7000, 2, [true; 2]),
+                page(0x0A03_7000, 2, [true; 2], [false, true]),
                 (l1(0x400), Some(COARSE + 4 * 23)),
             ),
-            (0x401F_F123, page(0x123F_F000, 4, [false, true]), (l1(0x401), None)),
+            (
+                0x401F_F123,
+                page(0x123F_F000, 4, [false, true], [false, true]),
+                (l1(0x401), None),
+            ),
         ];
         for (va, want, at) in cases {
             assert_eq!(m.table_page(va, |pa| t.word(pa)), Some((want, at)), "{va:#x}");
@@ -1440,6 +1479,45 @@ mod tests {
             "the MMU off"
         );
         assert_eq!((t.walks, m.counts()), (0, on(0).counts()), "nothing walked or cached");
+    }
+
+    /// The TLB's translation against the tables' after each kind of change: none is another where nothing is held.
+    #[test]
+    fn a_translation_the_tables_no_longer_say_is_held_until_it_is_dropped() {
+        let mut t = every_kind();
+        let mut m = on(0);
+        let (va, other) = (0x4000_1000, 0x4000_2000);
+        let changes = [
+            (small(0x0A01_9000, [1; 4]), "elsewhere"),
+            (small(0x0A01_1000, [2; 4]), "other access bits"),
+        ];
+        let said = |m: &PageMmu, t: &Tables, va: u32| m.table_page(va, |pa| t.word(pa)).unwrap().0;
+        for (now, what) in changes {
+            let was = small(0x0A01_1000, [1; 4]);
+            t.set2(COARSE, 1, was);
+            m.flush();
+            t.set2(COARSE, 1, now);
+            assert!(!m.holds_other(va, &said(&m, &t, va)), "{what}: nothing held");
+            t.set2(COARSE, 1, was);
+            for at in [va + 0xC00, other] {
+                assert!(m.data(&mut t, at, R).is_ok());
+            }
+            assert!(!m.holds_other(va, &said(&m, &t, va)), "{what}: the tables as they were");
+            t.set2(COARSE, 1, now);
+            // whatever the regime lets through
+            for dacr in [m.dacr(), 0] {
+                m.set_dacr(dacr);
+                assert!(m.holds_other(va, &said(&m, &t, va)), "{what}");
+                assert!(!m.holds_other(other, &said(&m, &t, other)), "{what}: its neighbour");
+            }
+            m.set_dacr(on(0).dacr());
+            m.invalidate(va);
+            assert!(!m.holds_other(va, &said(&m, &t, va)), "{what}: dropped");
+        }
+        // the megabyte in another domain, its pages as they were
+        assert!(m.data(&mut t, other, R).is_ok());
+        t.set(0x400, coarse(COARSE, 3));
+        assert!(m.holds_other(other, &said(&m, &t, other)));
     }
 
     #[test]

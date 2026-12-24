@@ -99,8 +99,13 @@ pub(super) struct Look {
     pub(super) domains: [u16; 2],
     /// The tables' words read for the pages, with their places in the arena.
     pub(super) words: Vec<(u32, u32)>,
-    /// A page whose translation in the core's TLB is not the tables': the tables changed and the TLB was not emptied.
-    pub(super) stale: bool,
+    /// The RAM's pages of code, by place in the arena.
+    pub(super) ram: Vec<u32>,
+    /// The domains of the NOR's pages, a bit each.
+    pub(super) nor_domains: u16,
+    /// The pages, as the tables say them, of which the core's TLB holds another translation: it runs that one until its
+    /// entry is dropped.
+    pub(super) stale: Vec<(u32, TablePage)>,
 }
 
 impl Look {
@@ -167,7 +172,62 @@ pub(super) fn nor_regions(f: &Fab) -> impl Iterator<Item = &Region> {
     })
 }
 
-/// Looks at the whole of the tables for the NOR's pages.
+/// A page of code the tables map ([`page_at`]).
+struct CodeAt {
+    page: TablePage,
+    /// Its place in the arena.
+    at: u32,
+    /// It lies in the RAM.
+    ram: bool,
+    /// The places of the tables' words that map it.
+    words: (u32, Option<u32>),
+}
+
+/// The page of `va` where it holds code as the tables say it: a page of the NOR, or one of the RAM that User may read
+/// and not write, as the software maps a program it has loaded. A page a program writes itself is none: what it runs
+/// there is the interpreter's.
+fn page_at(f: &Fab, mmu: &PageMmu, va: u32) -> Option<CodeAt> {
+    let (p, (a1, a2)) = mmu.table_page(va, |pa| f.word(pa))?;
+    let read_only = p.reads[0] && !p.writes[0];
+    let r = f.view.region(f.view.region_at(p.pa)?)?;
+    let b = r.backing?;
+    let ram = !f.mem.banks.iter().any(|&(s, _)| s == b.store);
+    let off = p.pa.wrapping_sub(r.base);
+    // a die's region whatever it answers its reads with: a fetch is the array's
+    let code = r.exec_ok
+        && r.alias_delta == 0
+        && r.accepts(Width::W32)
+        && off < r.size
+        && r.size - off >= 1 << PAGE
+        && if ram {
+            read_only && r.kind == kind::RAM
+        } else {
+            r.kind != kind::UNMAPPED
+        };
+    if !code {
+        return None;
+    }
+    // the words that say so, in memory a write to which is seen
+    let words = match a2 {
+        None => (place(f, a1)?, None),
+        Some(a2) => (place(f, a1)?, Some(place(f, a2)?)),
+    };
+    Some(CodeAt {
+        page: p,
+        at: f.code.place(b.store)?.0 + b.offset + off,
+        ram,
+        words,
+    })
+}
+
+/// Whether the page of `va` holds code side `i` may run, in a domain of the NOR's (`domains`, a bit each): asked where no
+/// window has it. A look finds it then ([`look`] asks the same).
+pub(super) fn is_code(f: &Fab, mmu: &PageMmu, domains: u16, i: usize, va: u32) -> bool {
+    page_at(f, mmu, va & !((1 << PAGE) - 1))
+        .is_some_and(|p| p.page.reads[i] && (!p.ram || domains >> p.page.domain & 1 != 0))
+}
+
+/// Looks at the whole of the tables for the code's pages.
 pub(super) fn look(f: &Fab, mmu: &PageMmu) -> Look {
     const MB: u32 = 0x10_0000;
     const SIZE: u32 = 1 << PAGE;
@@ -175,64 +235,59 @@ pub(super) fn look(f: &Fab, mmu: &PageMmu) -> Look {
     if !mmu.enabled() {
         return out;
     }
-    let regions: Vec<(u32, u32, u32)> = nor_regions(f)
-        .filter_map(|r| {
-            let b = r.backing?;
-            Some((r.base, r.size, f.code.place(b.store)?.0 + b.offset))
-        })
-        .collect();
-    let nor = |pa: u32| {
-        regions
-            .iter()
-            .find(|r| pa.wrapping_sub(r.0) < r.1 && r.1 - pa.wrapping_sub(r.0) >= SIZE)
-            .map(|r| r.2 + (pa - r.0))
-    };
-    let word = |pa: u32| f.word(pa);
+    let mut found: Vec<(u32, CodeAt)> = Vec::new();
     for mb in 0..4096u32 {
         let first = mb * MB;
         let mva = if first < 0x0200_0000 { first | mmu.fcse() } else { first };
         // a megabyte with no first-level entry has no page at all
-        if word((mmu.ttb() & 0xFFFF_C000) | (mva >> 20 << 2)).is_none_or(|l1| l1 & 3 == 0) {
+        if f.word((mmu.ttb() & 0xFFFF_C000) | (mva >> 20 << 2))
+            .is_none_or(|l1| l1 & 3 == 0)
+        {
             continue;
         }
         for k in 0..MB / SIZE {
             let va = first + k * SIZE;
-            let Some((p, (a1, a2))) = mmu.table_page(va, word) else {
-                continue;
-            };
-            let Some(at) = nor(p.pa) else { continue };
-            // the words that say so, in memory a write to which is seen
-            let Some(a1) = place(f, a1) else { continue };
-            let a2 = match a2.map(|a| place(f, a)) {
-                None => None,
-                Some(Some(a)) => Some(a),
-                Some(None) => continue,
-            };
-            out.stale |= mmu.held_page(va, true).is_some_and(|h| h.pa != p.pa);
-            for (i, reads) in p.reads.into_iter().enumerate() {
-                if reads {
-                    out.domains[i] |= 1 << (p.domain & 15);
-                    match out.segs[i].last_mut() {
-                        Some(s) if s.end == va && s.at + (va - s.va) == at && va != 0 => {
-                            s.end = va.saturating_add(SIZE)
-                        }
-                        _ => out.segs[i].push(Seg {
-                            va,
-                            end: va.saturating_add(SIZE),
-                            at,
-                        }),
-                    }
+            if let Some(p) = page_at(f, mmu, va) {
+                found.push((va, p));
+            }
+        }
+    }
+    for (_, p) in found.iter().filter(|p| !p.1.ram && p.1.page.reads != [false; 2]) {
+        out.nor_domains |= 1 << p.page.domain;
+    }
+    // a program's pages only where the NOR's are open too: a closed domain would keep every block from running
+    found.retain(|(_, p)| !p.ram || out.nor_domains >> p.page.domain & 1 != 0);
+    for (va, p) in &found {
+        let (va, at) = (*va, p.at);
+        if mmu.holds_other(va, &p.page) {
+            out.stale.push((va, p.page));
+        }
+        for (i, reads) in p.page.reads.into_iter().enumerate() {
+            if reads {
+                out.domains[i] |= 1 << p.page.domain;
+                match out.segs[i].last_mut() {
+                    Some(s) if s.end == va && s.at + (va - s.va) == at && va != 0 => s.end = va.saturating_add(SIZE),
+                    _ => out.segs[i].push(Seg {
+                        va,
+                        end: va.saturating_add(SIZE),
+                        at,
+                    }),
                 }
             }
-            for a in [Some(a1), a2].into_iter().flatten() {
-                if out.words.last().is_none_or(|w| w.0 != a) {
-                    out.words.push((a, 0));
-                }
+        }
+        if p.ram {
+            out.ram.push(at);
+        }
+        for a in [Some(p.words.0), p.words.1].into_iter().flatten() {
+            if out.words.last().is_none_or(|w| w.0 != a) {
+                out.words.push((a, 0));
             }
         }
     }
     out.words.sort_unstable();
     out.words.dedup();
+    out.ram.sort_unstable();
+    out.ram.dedup();
     out
 }
 

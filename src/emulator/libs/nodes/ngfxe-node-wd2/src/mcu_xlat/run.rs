@@ -9,7 +9,7 @@ use ngfxe_xlat_arm::dispatch::Probe;
 use ngfxe_xlat_arm::ti925t::guest::{FOLDS, READS, WRITES};
 
 use super::check::Left;
-use super::look::{NodeSrc, entry, gone, look, shape, stops};
+use super::look::{NodeSrc, entry, gone, is_code, look, shape, stops};
 use super::*;
 use crate::node::stretch::End;
 
@@ -109,7 +109,7 @@ impl Wd2Node {
         let mmu = self.cpu.mmu();
         let counts = mmu.counts();
         if f.code.any_written() {
-            xlat_written(f, x, counts.flushes);
+            xlat_written(f, x, self.cpu.count());
         }
         if f.view.generation() != x.view_gen {
             x.view_gen = f.view.generation();
@@ -119,26 +119,40 @@ impl Wd2Node {
                 x.regime = None;
             }
         }
-        if let Some(at) = x.broken {
-            if at == counts.flushes {
+        if let Some(at) = x.changed {
+            if self.cpu.count().wrapping_sub(at) < SETTLE {
                 x.stats.no[4] += 1;
                 return false;
             }
-            x.broken = None;
+            x.changed = None;
             x.regime = None;
         }
         let regime = (mmu.control(), mmu.ttb(), mmu.fcse());
+        let dropped = counts.invalidations + counts.replaced;
+        if !x.stale.is_empty() {
+            let at = (counts.flushes + dropped, regime);
+            if x.stale_at != at {
+                x.stale_at = at;
+                x.stale.retain(|(va, p)| mmu.holds_other(*va, p));
+            }
+            if !x.stale.is_empty() {
+                x.stats.no[4] += 1;
+                return false;
+            }
+            x.regime = None;
+        }
         if x.regime != Some(regime) {
             x.regime = Some(regime);
             xlat_look(f, mmu, x);
-            if x.broken.is_some() {
+            if !x.stale.is_empty() {
+                x.stale_at = (counts.flushes + dropped, regime);
                 x.stats.no[4] += 1;
                 return false;
             }
         }
         let stamp = Stamp {
             flushes: counts.flushes,
-            dropped: counts.invalidations + counts.replaced,
+            dropped,
             view: x.moves,
             look: x.look,
             fcse: regime.2,
@@ -148,6 +162,20 @@ impl Wd2Node {
             x.stats.no[3] += 1;
         }
         ok
+    }
+
+    /// Whether the page of `pc`, in no window, holds code by the tables as they are now; asked once a page while the
+    /// core's TLB stands.
+    #[cold]
+    fn xlat_new_code(&self, x: &mut McuXlat, i: usize, pc: u32) -> bool {
+        let mmu = self.cpu.mmu();
+        let c = mmu.counts();
+        let asked = (pc >> PAGE, c.flushes + c.invalidations + c.replaced);
+        let was = &mut x.asked[(pc >> PAGE) as usize % ASKED];
+        *was != asked && {
+            *was = asked;
+            is_code(&self.fab, mmu, x.nor_domains, i, pc)
+        }
     }
 
     /// A translated run from here within the count `last` (eighths of a cycle: the blocks' budget counts them).
@@ -184,6 +212,10 @@ impl Wd2Node {
         if side.place(pc).is_none() {
             x.why = 14;
             x.stats.outside += 1;
+            // code the tables gained since the last look, as a program does when it is loaded: looked at before the next try
+            if self.xlat_new_code(x, i, pc) {
+                x.regime = None;
+            }
             return Tried::No;
         }
         let d = &mut side.dispatcher;
@@ -365,9 +397,9 @@ fn mark(f: &mut Fab, segs: &[Seg], lo: u32, hi: u32) -> u8 {
 }
 
 /// The code pages' writes: a block's code there dropped; the tables' words for the code compared, and with one changed
-/// no run until the core's TLB is emptied (`flushes`, its count now).
+/// they are to be looked at again (`now`, the core's count).
 #[cold]
-fn xlat_written(f: &mut Fab, x: &mut McuXlat, flushes: u64) {
+fn xlat_written(f: &mut Fab, x: &mut McuXlat, now: u64) {
     let mut met: Vec<(u32, u32)> = Vec::new();
     if f.code.take_written(|lo, hi| met.push((lo, hi))) {
         for s in &mut x.sides {
@@ -397,7 +429,7 @@ fn xlat_written(f: &mut Fab, x: &mut McuXlat, flushes: u64) {
             x.stats.table_writes += 1;
             if word_at(arena, w.0) != w.1 {
                 x.stats.remaps += 1;
-                x.broken = Some(flushes);
+                x.changed = Some(now);
             }
         }
     }
@@ -411,21 +443,31 @@ fn word_at(arena: &[u8], at: u32) -> u32 {
 }
 
 /// Looks at the tables again: the windows, the words that make them, and the blocks of pages no longer mapped alike
-/// dropped.
+/// dropped. Nothing of it where the core's TLB holds a page of code otherwise ([`Look::stale`]).
 #[cold]
 fn xlat_look(f: &mut Fab, mmu: &PageMmu, x: &mut McuXlat) {
     let mut l = look(f, mmu);
     x.look += 1;
     x.stats.looks += 1;
-    if l.stale {
-        x.stats.remaps += 1;
-        x.broken = Some(mmu.counts().flushes);
+    x.stale = core::mem::take(&mut l.stale);
+    if !x.stale.is_empty() {
         return;
     }
     let arena = f.mem.stores.arena(x.owner);
     for w in &mut l.words {
         w.1 = word_at(arena, w.0);
     }
+    // the RAM's pages of code watched whole, so that no block keeps a leave to write there; those that hold none any more
+    // let go, before the words and the pages that stay are watched
+    let size = 1 << PAGE;
+    for &at in x.ram.iter().filter(|a| l.ram.binary_search(a).is_err()) {
+        f.code.unwatch_pages(&mut f.mem.stores, at, at + size);
+    }
+    for r in l.ram.chunk_by(|a, b| a + size == *b) {
+        f.code.watch_pages(&mut f.mem.stores, r[0], r[r.len() - 1] + size);
+    }
+    x.ram = core::mem::take(&mut l.ram);
+    x.nor_domains = l.nor_domains;
     for &(at, _) in &l.words {
         f.code.mark(&mut f.mem.stores, at, at + 4);
     }
