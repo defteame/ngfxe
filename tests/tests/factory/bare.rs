@@ -4,6 +4,8 @@
 
 use super::*;
 
+use ngfxe_emu_factory::procedure::dct4_s30;
+
 /// The PM record of the product profile the factory makes for the 5140: category 1, whose pages come first in the
 /// permanent memory's area; record 1 (the receiver's tuning) is category 0 [C:run].
 const PRODUCT_PROFILE: u16 = 4;
@@ -212,9 +214,15 @@ fn bare_stamp(stamp: &Stamp, bare: &BuildRecipe, b: &str, c: &mut Checks) -> Res
         Some((true, 3)),
     )?;
     let off_at = stamp.stage_c.as_ref().map_or(0, |s| s.off_at);
+    // the Series 30 procedure asks for it earlier
+    let asked_at = if bare.procedure == dct4_s30::PROCEDURE {
+        dct4_s30::POWER_OFF_AT
+    } else {
+        dct4::POWER_OFF_AT
+    };
     c.ok(
-        &format!("{id}: the phone switched itself off after the request (step {off_at})"),
-        off_at >= dct4::POWER_OFF_AT,
+        &format!("{id}: the phone switched itself off (step {off_at}) after the request (step {asked_at})"),
+        off_at >= asked_at,
     )?;
     let flash = ngfxe_catalogue::media::flash_dies(bare.board).map_err(fail)?;
     c.eq(
