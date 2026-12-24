@@ -71,12 +71,16 @@ impl Watch {
     }
 }
 
+/// No epoch: the second node is not made yet.
+const MAKING: u64 = u64::MAX;
+
 /// The machine's node's side.
 pub(crate) struct Lined {
     /// The line, until it is given back.
     line: Option<Box<dyn NearLine>>,
     wire: Wire,
-    /// Starts and set-backs asked for, and those the items that come now are after.
+    /// Starts and set-backs asked for, and those the items that come now are after: [`MAKING`] until the second node is
+    /// made, then none.
     epoch: u64,
     came: u64,
     /// The records come and not yet let go, from number `base`.
@@ -122,15 +126,27 @@ impl Lined {
             }),
             &mut bytes,
         );
-        // handed over once the order before it is taken, the last of a service ended: nothing comes after that one
+        // handed over once the order before it is taken, the last of a service ended: nothing of that one's comes after,
+        // and what is on the ring yet is its, but for the word that this one's node is made
         line.order(&bytes);
         let mut words = vec![0; TAKE];
-        while line.take(&mut words, false) != 0 {}
+        let mut came = MAKING;
+        loop {
+            let n = line.take(&mut words, false);
+            if n == 0 {
+                break;
+            }
+            for w in words[..n].chunks_exact(WORDS) {
+                if let Item::Epoch(e) = Item::of(w) {
+                    came = if e == 0 { 0 } else { MAKING };
+                }
+            }
+        }
         Lined {
             line: Some(line),
             wire,
             epoch: 0,
-            came: 0,
+            came,
             recs: VecDeque::new(),
             base: 0,
             front: 0,
@@ -147,6 +163,14 @@ impl Lined {
             gain: Gain::default(),
             began: 0,
         }
+    }
+
+    /// Whether the second node is made. One that is gone never is.
+    pub(crate) fn made(&mut self) -> bool {
+        if self.came == MAKING {
+            self.pull(false);
+        }
+        self.came != MAKING
     }
 
     /// The service ended: the line back.
@@ -318,6 +342,8 @@ fn run(mut s: Second, cfg: Config, l: &mut dyn FarLine) {
     let mut wire = Wire::new(cfg);
     let (mut epoch, mut made, mut lead, mut out) = (0u64, 0u64, 0u64, false);
     let (mut words, mut bytes) = (Vec::new(), Vec::new());
+    // it is made
+    Item::Epoch(epoch).put(&mut words);
     loop {
         let k = l.look();
         if k.order {

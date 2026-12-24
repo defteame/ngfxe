@@ -44,6 +44,8 @@ const A: usize = 1;
 pub(crate) const LEAD: u64 = 65_000;
 /// Steps between its kept points: 4 codec frames.
 pub(crate) const EVERY: u64 = 13_000;
+/// Steps between two looks for a processor core to be lent, or for the second node to be made there.
+const ASK: u64 = 4_096;
 /// The first pause at home after a reason that may come again, in steps.
 const PAUSE: u64 = 4_096;
 /// The longest.
@@ -126,6 +128,16 @@ enum Peer {
 }
 
 impl Peer {
+    /// Whether the second node is made; `None` where none will be.
+    fn made(&mut self) -> Option<bool> {
+        match self {
+            Peer::Line(p) => Some(p.made()),
+            Peer::Turns(..) => Some(true),
+            #[cfg(not(target_arch = "wasm32"))]
+            Peer::Thread(p) => p.made(),
+        }
+    }
+
     /// The machine's node begins to make a start: its work for the split alone.
     fn begin(&mut self) {
         match self {
@@ -621,7 +633,7 @@ impl TikuNode {
             if self.fab.levers.dsp_stale {
                 self.sample_dsps();
             }
-            if self.beside_may_go() && self.fab.beside.as_deref_mut().is_some_and(Beside::has_core) {
+            if self.beside_may_go() && self.beside_made() {
                 self.beside_go();
             }
         }
@@ -698,27 +710,46 @@ impl TikuNode {
         #[cfg(dsp_xlat)]
         let spawn = self.spawn.as_ref();
         #[cfg(not(dsp_xlat))]
-        let spawn = None;
-        let s = TikuNode::twin(&b.made_of, nor, xlat, spawn, b.every)?;
+        let spawn: Option<&Spawner> = None;
         #[cfg(not(target_arch = "wasm32"))]
         if !b.turns {
             let core = b.core.as_ref()?;
-            return Some(Peer::Thread(Box::new(crate::link::Threaded::new(s, core))));
+            let (made_of, spawn, every) = (b.made_of.clone(), spawn.cloned(), b.every);
+            let make = move || TikuNode::twin(&made_of, nor, xlat, spawn.as_ref(), every);
+            return Some(Peer::Thread(Box::new(crate::link::Threaded::new(make, core))));
         }
+        let s = TikuNode::twin(&b.made_of, nor, xlat, spawn, b.every)?;
         Some(Peer::Turns(Box::new(s), Watch::new(b.line.take())))
+    }
+
+    /// Whether the second node is there to go out to. It is made on the core it is to run on while the A-DSP runs on
+    /// here; where it is not made yet, or no core is lent, that is asked again after a while.
+    fn beside_made(&mut self) -> bool {
+        let Some(mut b) = self.fab.beside.take() else {
+            return false;
+        };
+        if b.peer.is_none() && b.has_core() {
+            b.peer = self.beside_peer(&mut b);
+            b.on = b.peer.is_some();
+        }
+        let made = match b.peer.as_mut().map(Peer::made) {
+            Some(Some(made)) => made || b.stay,
+            Some(None) => {
+                (b.peer, b.on) = (None, false);
+                false
+            }
+            None => false,
+        };
+        if !made {
+            b.rest = self.fab.cx.now + ASK;
+        }
+        self.fab.beside = Some(b);
+        made
     }
 
     /// Sends the A-DSP out at the step's top.
     fn beside_go(&mut self) {
         let Some(mut b) = self.fab.beside.take() else { return };
-        if b.peer.is_none() {
-            b.peer = self.beside_peer(&mut b);
-            if b.peer.is_none() {
-                b.on = false;
-                self.fab.beside = Some(b);
-                return;
-            }
-        }
         if let Some(p) = b.peer.as_mut() {
             p.begin();
         }

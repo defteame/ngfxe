@@ -76,6 +76,8 @@ struct Line {
     body: Mutex<Option<Box<Body>>>,
     came: AtomicU64,
     asleep: AtomicBool,
+    /// The second node is made.
+    made: AtomicBool,
     /// The second node's thread, once it runs, and whether it is gone.
     there: Mutex<Option<Thread>>,
     gone: AtomicBool,
@@ -202,7 +204,8 @@ fn serve(mut s: Second, l: &Line) {
         }
         l.asleep.store(true, Ordering::SeqCst);
         if l.asked.load(Ordering::SeqCst) == seen {
-            thread::park_timeout(Duration::from_millis(1));
+            // an order wakes it, and only while it is out does it wait for anything else
+            thread::park_timeout(Duration::from_millis(if out { 1 } else { 1_000 }));
         }
         l.asleep.store(false, Ordering::SeqCst);
         looks = LOOKS / 2;
@@ -237,7 +240,8 @@ pub(crate) struct Threaded {
 }
 
 impl Threaded {
-    pub(crate) fn new(s: Second, core: &Spawner) -> Threaded {
+    /// A thread of `core`'s, which first has `make` make the second node.
+    pub(crate) fn new(make: impl FnOnce() -> Option<Second> + Send + 'static, core: &Spawner) -> Threaded {
         let line = Arc::new(Line {
             ring: (0..CAP * 3)
                 .map(|_| AtomicU64::new(0))
@@ -253,6 +257,7 @@ impl Threaded {
             body: Mutex::new(None),
             came: AtomicU64::new(0),
             asleep: AtomicBool::new(false),
+            made: AtomicBool::new(false),
             there: Mutex::new(None),
             gone: AtomicBool::new(false),
             wanted: AtomicU64::new(u64::MAX),
@@ -264,6 +269,8 @@ impl Threaded {
         let theirs = Gone(Arc::clone(&line));
         core.spawn(Box::new(move || {
             *theirs.0.there.lock().unwrap_or_else(PoisonError::into_inner) = Some(thread::current());
+            let Some(s) = make() else { return };
+            theirs.0.made.store(true, Ordering::Release);
             serve(s, &theirs.0);
         }));
         Threaded {
@@ -279,6 +286,11 @@ impl Threaded {
             gain: Gain::default(),
             began: Instant::now(),
         }
+    }
+
+    /// Whether the second node is made; `None` where its thread is gone.
+    pub(crate) fn made(&self) -> Option<bool> {
+        (!self.line.gone.load(Ordering::Acquire)).then(|| self.line.made.load(Ordering::Acquire))
     }
 
     fn wake(&self) {

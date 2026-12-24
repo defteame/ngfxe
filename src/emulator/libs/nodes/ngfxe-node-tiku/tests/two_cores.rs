@@ -242,6 +242,8 @@ struct Work {
     shared: Vec<(usize, Vec<u8>)>,
     /// MFI's transmit window open from the start.
     sends: bool,
+    /// The thread lent for the second node starts once this is up.
+    core: Arc<(Mutex<bool>, Condvar)>,
     /// The steps the ways are compared at.
     points: Vec<u64>,
 }
@@ -254,6 +256,7 @@ impl Work {
             programs: [c, a],
             shared: Vec::new(),
             sends: false,
+            core: Arc::new((Mutex::new(true), Condvar::new())),
             points: POINTS.to_vec(),
         }
     }
@@ -264,7 +267,16 @@ impl Work {
             let b = std::thread::Builder::new().stack_size(8 << 20);
             b.spawn(job).expect("a thread");
         });
-        self.build_on(&Accel::new(Some(spawner.clone())).with_core(Some(spawner)))
+        let (threads, up) = (spawner.clone(), Arc::clone(&self.core));
+        let core = Spawner::new(move |job| {
+            let up = Arc::clone(&up);
+            threads.spawn(Box::new(move || {
+                let (up, bell) = &*up;
+                drop(bell.wait_while(up.lock().unwrap(), |up| !*up).unwrap());
+                job();
+            }));
+        });
+        self.build_on(&Accel::new(Some(spawner)).with_core(Some(core)))
     }
 
     /// Built on `host`, what a host lends it.
@@ -867,6 +879,7 @@ fn the_switch_can_move_at_any_step() {
     for (k, p) in (1..36u64).map(|k| k * 577 + k * k % 13).enumerate() {
         assert!(two.set_speed(TWO_CORES, k % 3 != 0));
         assert!(two.set_speed(&format!("{TWO_CORES}.turns"), k % 2 != 0));
+        assert!(two.set_speed(&format!("{TWO_CORES}.stay"), true));
         run(&mut one, p, &mut said);
         run(&mut two, p, &mut says);
         if k % 7 == 0 {
@@ -877,4 +890,52 @@ fn the_switch_can_move_at_any_step() {
     }
     assert_eq!(said, says);
     assert!(two.two_cores_stats().outs > 10, "{:?}", two.two_cores_lines());
+}
+
+/// The phone goes on by turns while the second node is made on its thread, and the A-DSP goes out once it is.
+#[test]
+fn the_phone_goes_on_while_the_second_node_is_made() {
+    let mut c = Vec::new();
+    idle(&mut c);
+    c.extend_from_slice(&far(CODE));
+    let mut a = Vec::new();
+    work(&mut a, 10);
+    count(&mut a, SHARED + 0x1001);
+    a.extend_from_slice(&far(CODE));
+    let mut w = Work::of(c, a);
+    let mut one = w.build();
+    w.core = Arc::new((Mutex::new(false), Condvar::new()));
+    let mut two = w.build();
+    assert!(two.set_speed(TWO_CORES, true));
+    // a run that waited for the thread would be let go on after a while, and is found out below
+    let up = Arc::clone(&w.core);
+    let let_go = move || {
+        *up.0.lock().unwrap() = true;
+        up.1.notify_all();
+    };
+    let late = let_go.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_secs(20));
+        late();
+    });
+    let mut same_at = |step: u64, two: &mut TikuNode| {
+        let (mut said, mut says) = (Vec::new(), Vec::new());
+        run(&mut one, step, &mut said);
+        run(two, step, &mut says);
+        assert_eq!(said, says);
+        for (w, g) in state(&mut one).iter().zip(state(two)) {
+            assert!(*w == g, "section {} differs at step {step}", w.0);
+        }
+    };
+    same_at(40_009, &mut two);
+    assert_eq!(two.two_cores_stats().outs, 0, "nothing to go out to yet");
+    let_go();
+    let mut step = 40_009;
+    while two.two_cores_stats().outs == 0 {
+        std::thread::sleep(Duration::from_millis(5));
+        step += 5_003;
+        assert!(step < 20_000_000, "it goes out once the second node is made");
+        same_at(step, &mut two);
+    }
+    same_at(step + 30_011, &mut two);
 }
