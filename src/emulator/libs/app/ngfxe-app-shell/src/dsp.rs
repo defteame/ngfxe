@@ -19,7 +19,8 @@
 //! | its factory's | [`XLAT_PROFILE`] beside a die the factory made ([`factory_profile_of`]) | the factory, where a stage booted the DSP's own code translated |
 //!
 //! The program's identity is the census's and the catalogue's `CodeId` ([`program_of`]: the SHA-256 of the image's DSP
-//! region), read from the image the session starts from. A profile names code addresses and the translator's keys: no
+//! region), or, for a phone whose DSPs have a program each, its firmware's, read from the image the session starts from.
+//! A profile names code addresses and the translator's keys: no
 //! firmware byte, the process's work, never state; a stale one costs time, never exactness.
 
 use ngfxe_emu_proto::factory;
@@ -50,12 +51,12 @@ pub fn xlat_profile_of(dir: &str) -> String {
 /// data root.
 pub const PROGRAMS: &str = "dsp-xlat";
 
-/// The identity of the DSP program `image` holds (a DCT-4 die or MCU image linked at `0x01000000`;
-/// `ngfxe_fw_mcu::dsp::code::code_id`: the SHA-256 of its DSP region) as 64 lower-case hex digits; `None` for an image
-/// whose DSP region cannot be delimited (another platform's, or no decodable entry).
+/// The identity of the DSP program `image` holds (`ngfxe_fw_mcu::dsp::code::kept_id`: the SHA-256 of a DCT-4 image's DSP
+/// region, or of the firmware's start where a phone's DSPs have a program each) as 64 lower-case hex digits; `None` for
+/// an image that tells neither.
 #[must_use]
 pub fn program_of(image: &[u8]) -> Option<String> {
-    ngfxe_fw_mcu::dsp::code::code_id(image).ok().map(|id| id.to_string())
+    ngfxe_fw_mcu::dsp::code::kept_id(image).map(|id| id.to_string())
 }
 
 /// Where the profile kept for the DSP program of identity `id` ([`program_of`]) lies under a host's root:

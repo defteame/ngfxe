@@ -31,6 +31,7 @@ pub mod load;
 use alloc::vec::Vec;
 
 use ngfxe_bytes::endian::be_u16;
+use ngfxe_digest::{CodeId, sha256};
 
 pub use load::{Load, Walk, WalkError, walk};
 
@@ -58,6 +59,17 @@ pub const VECTOR_BYTES: u32 = 8;
 pub const VECTOR_PAGE: u32 = 0x0080_FF00;
 /// The stored count of a descriptor's words, itself included \[C:fw\].
 pub const DESCRIPTOR_WORDS: u32 = 7;
+/// The start of a die its firmware is known by ([`firmware_id`]): the header, with its stored checksum and its ends, and
+/// code after it. The phone writes far above it.
+pub const FIRMWARE_HEAD: usize = 0x1_0000;
+
+/// The identity both DSPs' programs are known by: they lie in several places of the firmware, so it is the firmware's,
+/// the SHA-256 of its first [`FIRMWARE_HEAD`] bytes. `None` for an image without the header's marks.
+#[must_use]
+pub fn firmware_id(image: &[u8]) -> Option<CodeId> {
+    let head = image.get(..FIRMWARE_HEAD)?;
+    super::header::marked(head).then(|| CodeId(sha256(head)))
+}
 /// Where the A-DSP's section table lies in its program \[C:fw: its second-stage loader reads it at word `0xC0` of the
 /// page\].
 pub const ADSP_SECTION_TABLE: u32 = 0x180;

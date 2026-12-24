@@ -53,6 +53,14 @@ pub fn code_id(image: &[u8]) -> Result<CodeId, DspError> {
     program_bytes(image).map(|b| CodeId(sha256(b)))
 }
 
+/// The identity what a host keeps of `image`'s DSP code goes by, whichever platform's image it is: a DCT-4 image's
+/// program ([`code_id`]), a TIKU die's firmware, whose two DSPs have a program each
+/// ([`firmware_id`](crate::tiku::dsp::firmware_id)). `None` for an image that is neither.
+#[must_use]
+pub fn kept_id(image: &[u8]) -> Option<CodeId> {
+    code_id(image).ok().or_else(|| crate::tiku::dsp::firmware_id(image))
+}
+
 #[cfg(test)]
 #[allow(clippy::arithmetic_side_effects)]
 mod tests {
@@ -61,8 +69,9 @@ mod tests {
     use alloc::vec;
     use alloc::vec::Vec;
 
-    use super::{code_id, program_span};
+    use super::{code_id, kept_id, program_span};
     use crate::dsp::DspError;
+    use crate::tiku::dsp::FIRMWARE_HEAD;
 
     /// An image whose entry branch at `+0x100` targets `0x01000000 + entry`, its DSP region filled from `seed`.
     fn image(entry: u32, len: usize, seed: u8) -> Vec<u8> {
@@ -97,5 +106,27 @@ mod tests {
         assert!(matches!(program_span(&short), Err(DspError::Region(0x0100_0120))));
         let past = image(0x1000, 0x400, 1);
         assert!(matches!(code_id(&past), Err(DspError::Region(_))));
+        assert_eq!(kept_id(&past), None);
+    }
+
+    /// What is kept goes by a DCT-4 image's program, and by a TIKU die's firmware: the header's marks tell it, its first
+    /// 64 KiB are its identity, and what the phone writes above them is not.
+    #[test]
+    fn what_is_kept_goes_by_the_program_or_the_firmware() {
+        let b = image(0x400, 0x800, 7);
+        assert_eq!(kept_id(&b), code_id(&b).ok());
+        let mut die = vec![0xFFu8; FIRMWARE_HEAD + 0x1000];
+        assert_eq!(kept_id(&die), None);
+        die[0x100..0x104].copy_from_slice(&[0x7E, 0xAD, 0x1B, 0xB6]);
+        die[0x128..0x12C].copy_from_slice(b"KaeP");
+        let id = kept_id(&die);
+        assert!(id.is_some());
+        // the phone's own data
+        die[FIRMWARE_HEAD] = 0;
+        assert_eq!(kept_id(&die), id);
+        // another firmware's checksum
+        die[0x170] = 0;
+        assert_ne!(kept_id(&die), id);
+        assert_eq!(kept_id(&die[..0x200]), None);
     }
 }
