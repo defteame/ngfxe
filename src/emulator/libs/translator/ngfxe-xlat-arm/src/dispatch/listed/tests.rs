@@ -10,14 +10,14 @@ use ngfxe_xlat::exec::{Caps, Ctx, Executor, Job, MadeBack, Safe};
 use ngfxe_xlat::ir::Func;
 
 use super::super::tests::{count_loop, dispatcher};
-use super::super::{Block, DispatchOptions, Dispatcher, hc_slot};
+use super::super::{Block, DispatchOptions, Dispatcher, PATIENCE, hc_slot};
 use super::{Entry, MOST, lists_bytes, lists_of};
 use crate::front::tests::{Code, thumb_code};
 use crate::guest::Arm7;
 
-/// The meetings of 0x2000 in Thumb until its block is there, at most 50.
+/// The meetings of 0x2000 in Thumb until its block is there, at most 100.
 fn met<E: Executor<Arm7>>(d: &mut Dispatcher<E>, c: &Code) -> usize {
-    (1..=50).find(|_| d.find(0x2000, true, c).is_some()).unwrap_or(0)
+    (1..=100).find(|_| d.find(0x2000, true, c).is_some()).unwrap_or(0)
 }
 
 /// The list of a session that made the count loop's block.
@@ -71,7 +71,7 @@ fn a_flush_has_the_keys_ask_again() {
     assert_eq!((d.stats.listed, d.stats.made, d.list().len()), (1, 2, 1));
 }
 
-/// A block whose code was written over is counted as any from then on, though its counter was another key's in between: no
+/// A block whose code was written over is counted as any from then on, though its counter is another key's by then: no
 /// write has a listed block made at once.
 #[test]
 fn a_block_written_over_is_counted_as_any() {
@@ -82,7 +82,8 @@ fn a_block_written_over_is_counted_as_any() {
     d.invalidate(0x2000, 0x2002);
     let other = (0x2003..).step_by(2).find(|&k| hc_slot(k) == hc_slot(0x2001)).unwrap();
     assert!(d.find(other & !1, true, &c).is_none());
-    assert_eq!(met(&mut d, &c), 20);
+    let passed_on = 2 + PATIENCE as usize;
+    assert_eq!(met(&mut d, &c), passed_on + 20);
     assert_eq!((d.stats.listed, d.stats.made), (1, 2));
 }
 

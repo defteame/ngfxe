@@ -15,7 +15,7 @@ use ngfxe_xlat::frame::STEPS;
 use ngfxe_xlat::ir::Func;
 use ngfxe_xlat_native::{Native, NativeOptions};
 
-use super::{Block, DispatchOptions, Dispatcher, jc_slot, key};
+use super::{Block, DispatchOptions, Dispatcher, PATIENCE, hc_slot, jc_slot, key};
 use crate::copies::Copier;
 use crate::front::tests::{Code, thumb_code};
 use crate::guest::{ARENA, Arm7};
@@ -94,6 +94,48 @@ fn a_block_met_before_is_there_again() {
     assert_eq!(d.again(other.expect("one in 16,384"), true), None);
     d.invalidate(0x2000, 0x2002);
     assert_eq!(d.again(0x2000, true), None);
+}
+
+/// The count loop at 0x2000, and again at the next address whose key has the same slot of the heat table.
+fn loops_at_one_slot() -> (Code, u32) {
+    let mut c = count_loop();
+    let other = (0x2003..)
+        .step_by(2)
+        .find(|&k| hc_slot(k) == hc_slot(0x2001))
+        .expect("a slot is many keys'")
+        - 1;
+    c.windows[0].end = other + 0x1000;
+    c.lay(other, &[0x38, 0x01, 0xD1, 0xFD, 0x47, 0x70]);
+    (c, other)
+}
+
+/// Two keys that share a slot of the heat table and are met in turn both get their blocks: the first at its hot count,
+/// the other at its own after that. Did each start the other's count again, neither ever would.
+#[test]
+fn keys_met_in_turn_at_one_heat_slot_both_get_their_blocks() {
+    let (c, other) = loops_at_one_slot();
+    let mut d = dispatcher(Safe::new(), 20);
+    let mut at = [0; 2];
+    for turn in 1..=50 {
+        for (at, pc) in at.iter_mut().zip([0x2000, other]) {
+            if d.find(pc, true, &c).is_some() && *at == 0 {
+                *at = turn;
+            }
+        }
+    }
+    assert_eq!(at, [20, 39]);
+}
+
+/// A key met no more gives its heat slot up, once others were there twice as often as it and [`PATIENCE`] times more.
+#[test]
+fn a_heat_slot_passes_on_once_its_key_is_met_no_more() {
+    let (c, other) = loops_at_one_slot();
+    let mut d = dispatcher(Safe::new(), 20);
+    for _ in 0..10 {
+        assert!(d.find(0x2000, true, &c).is_none());
+    }
+    let met = (1..).find(|_| d.find(other, true, &c).is_some());
+    assert_eq!(met, Some(2 * 10 + PATIENCE + 20));
 }
 
 /// A run within a budget on the desktop executor: the loop's back edge followed in the code (hops), the run ending at

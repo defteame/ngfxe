@@ -108,6 +108,46 @@ const fn hc_slot(k: u32) -> usize {
     (((k >> 1) ^ (k >> (HC_BITS + 1)).wrapping_mul(0x9E37_79B1)) & ((1 << HC_BITS) - 1)) as usize
 }
 
+/// The meetings of other keys a heat slot's key outlasts beyond twice its own ([`Heat::takes`]).
+const PATIENCE: u32 = 64;
+
+/// A slot of the heat table: the key it counts.
+#[derive(Clone, Copy)]
+struct Heat {
+    key: u32,
+    /// Its meetings (0: none counted, or its block is there or in the making).
+    met: u16,
+    /// The meetings of other keys at this slot since it came.
+    others: u16,
+}
+
+/// A slot of the heat table counting no key.
+const NO_HEAT: Heat = Heat {
+    key: u32::MAX,
+    met: 0,
+    others: 0,
+};
+
+impl Heat {
+    /// Whether the slot counts key `k`, which takes it where it counts nothing or its key is met too rarely: others were
+    /// there more than twice as often as it, and [`PATIENCE`] times more. Two keys that take turns would otherwise start
+    /// each other's count again at every meeting, and neither ever got its block.
+    #[inline]
+    fn takes(&mut self, k: u32) -> bool {
+        if self.key == k {
+            return true;
+        }
+        if self.met != 0 {
+            self.others = self.others.saturating_add(1);
+            if u32::from(self.others) <= 2 * u32::from(self.met) + PATIENCE {
+                return false;
+            }
+        }
+        *self = Heat { key: k, ..NO_HEAT };
+        true
+    }
+}
+
 /// The jump cache's slot of key `k`.
 #[inline]
 const fn jc_slot(k: u32) -> usize {
@@ -117,7 +157,8 @@ const fn jc_slot(k: u32) -> usize {
 /// The dispatcher's options.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DispatchOptions {
-    /// The meetings of a key before its block is made (64 made three times the blocks for no gain).
+    /// The meetings of a key before its block is made (64 made three times the blocks for no gain); above 65,535 none
+    /// is.
     pub hot: u32,
     /// The blocks journal their writes (the lockstep's).
     pub journal: bool,
@@ -432,7 +473,7 @@ pub struct Dispatcher<E: Executor<G>, G: ArmGuest = Arm7> {
     pub opts: DispatchOptions,
     blocks: Blocks<u32, Kept<E::Code>>,
     /// The heat of keys with no block: direct-mapped, tagged by key.
-    hc: Box<[(u32, u32)]>,
+    hc: Box<[Heat]>,
     /// The list of its blocks for a later session, where one is kept ([`Dispatcher::keep_list`]).
     list: Option<Box<listed::List>>,
     /// Keys whose making failed (until their code is written).
@@ -514,7 +555,7 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
             exec,
             opts,
             blocks: Blocks::new(),
-            hc: alloc::vec![(u32::MAX, 0); 1 << HC_BITS].into_boxed_slice(),
+            hc: alloc::vec![NO_HEAT; 1 << HC_BITS].into_boxed_slice(),
             list: None,
             failed: FxMap::default(),
             away: FxMap::default(),
@@ -576,7 +617,7 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
     /// the heat and the stops start again (the new machine's own). Counts the blocks it brought.
     pub fn carried_in(&mut self) {
         self.revalidate();
-        self.hc.fill((u32::MAX, 0));
+        self.hc.fill(NO_HEAT);
         self.stops.clear();
         self.regs = G::regs();
         self.remark();
@@ -806,8 +847,8 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
         let k = key(pc, thumb);
         let hot = self.opts.hot;
         let hs = &mut self.hc[hc_slot(k)];
-        if hs.0 == k && hs.1 != 0 && hs.1 + 1 < hot {
-            hs.1 += 1;
+        if hs.key == k && hs.met != 0 && u32::from(hs.met) + 1 < hot {
+            hs.met = hs.met.saturating_add(1);
             return true;
         }
         false
@@ -866,17 +907,20 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
     pub fn meet(&mut self, pc: u32, thumb: bool) -> bool {
         let k = key(pc, thumb);
         let hs = &mut self.hc[hc_slot(k)];
-        if hs.0 != k {
-            *hs = (k, 0);
+        if hs.key != k {
+            let taken = hs.takes(k);
             if self.list.as_deref_mut().is_some_and(|l| l.first(k)) {
                 return true;
             }
+            if !taken {
+                return false;
+            }
         }
-        hs.1 += 1;
-        if hs.1 < self.opts.hot {
+        hs.met = hs.met.saturating_add(1);
+        if u32::from(hs.met) < self.opts.hot {
             return false;
         }
-        hs.1 = 0;
+        *hs = Heat { key: k, ..NO_HEAT };
         true
     }
 
@@ -890,7 +934,10 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
         if listed {
             if self.list.as_deref_mut().is_none_or(|l| !l.holds(k, src)) {
                 // other code than the list's: this meeting is its first
-                self.hc[hc_slot(k)] = (k, 1);
+                let hs = &mut self.hc[hc_slot(k)];
+                if hs.key == k {
+                    hs.met = 1;
+                }
                 self.stats.unlike += 1;
                 return None;
             }
@@ -906,13 +953,13 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
                     .any(|&a| a & 1 == k & 1 && k > a && k - a < crate::copies::COPIED)
             {
                 self.stats.deferred += 1;
-                if listed {
-                    // it asks again at its next meeting
-                    self.hc[hc_slot(k)] = (u32::MAX, 0);
-                    self.stats.listed -= 1;
-                } else {
-                    self.hc[hc_slot(k)] = (k, self.opts.hot / 2);
+                let half = u16::try_from(self.opts.hot / 2).unwrap_or(u16::MAX);
+                let hs = &mut self.hc[hc_slot(k)];
+                if hs.key == k {
+                    // a listed one asks again at its next meeting
+                    *hs = if listed { NO_HEAT } else { Heat { met: half, ..*hs } };
                 }
+                self.stats.listed -= u64::from(listed);
                 return None;
             }
             let mut copies = Copies::<G>::take(src, pc);
@@ -1150,8 +1197,8 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
                     self.resume_at.insert(rk, (r, p.entry));
                     // its meetings are the block's now
                     let hs = &mut self.hc[hc_slot(rk)];
-                    if hs.0 == rk {
-                        *hs = (u32::MAX, 0);
+                    if hs.key == rk {
+                        *hs = NO_HEAT;
                     }
                 }
             }
@@ -1471,7 +1518,7 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
     pub fn flush(&mut self) {
         self.epoch += 1;
         self.jc.fill((u32::MAX, 0, 0));
-        self.hc.fill((u32::MAX, 0));
+        self.hc.fill(NO_HEAT);
         self.dc.fill(NO_DECLINE);
         if let Some(l) = self.list.as_deref_mut() {
             l.flushed();

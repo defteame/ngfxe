@@ -240,8 +240,8 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
         let wins = self.win_set(rec.wins);
         // its key's meetings so far are the block's now (a counting slot would keep it cold)
         let hs = &mut self.hc[super::hc_slot(rec.key)];
-        if hs.0 == rec.key {
-            *hs = (u32::MAX, 0);
+        if hs.key == rec.key {
+            *hs = super::NO_HEAT;
         }
         self.stats.loaded += 1;
         let wire = Some(rec.block.into_boxed_slice());
