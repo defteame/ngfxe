@@ -306,7 +306,7 @@ pub fn record<S: SectionSource + ?Sized>(
     let mut rec = Recorder::new(Vec::new(), base);
     let mut rows = Vec::new();
     // the registry's framing around each section
-    let buf = reg.framed(|i, e, buf| {
+    let buf = reg.framed(Vec::new(), |i, e, buf| {
         rec.buf = buf;
         rec.begin(&e.name, e.version);
         m.visit_section(i, &mut rec);

@@ -203,10 +203,11 @@ fn step_once(m: &mut Mach) {
     m.fold = fold_regs(m.fold, &m.cpu);
 }
 
-/// A capture as the session takes one: the registry's save pushed into the ring; a refusal is counted and returned.
+/// A capture as the session takes one: measured, saved into the ring's buffer, pushed; a refusal is counted and returned.
 fn take(rr: &mut Rewind, f: &mut Fix) -> Result<(), VisitError> {
     let (step, tick) = (f.m.ctx.steps, f.m.ctx.now);
-    match f.reg.save(&mut f.m) {
+    let len = f.reg.measure(&mut f.m);
+    match len.and_then(|len| f.reg.save_into(&mut f.m, rr.take_buffer(len))) {
         Ok(buf) => {
             rr.push(buf, step, tick);
             Ok(())
@@ -387,6 +388,149 @@ fn a_written_slot_is_a_snapshot() {
     }
     assert_eq!(e.m.fold, a.m.fold);
     assert_eq!(fold_state(&e.m), fold_state(&a.m));
+}
+
+/// A capture in a used buffer is the bytes of a fresh one, over one as long and over a longer one; a buffer with far more
+/// room than it needs is given up.
+#[test]
+fn a_used_buffer_holds_what_a_fresh_one_does() {
+    let mut a = build("used");
+    start(&mut a);
+    step_once(&mut a.m);
+    let fresh = a.reg.save(&mut a.m).unwrap();
+    let len = fresh.len();
+    assert!(a.reg.save_into(&mut a.m, vec![0xA5; 9]).unwrap() == fresh);
+    for (before, kept) in [(len, true), (len + len / 10, true), (len / 2, false), (3 * len, false)] {
+        let mut rr = Rewind::new(K_ID, 2).unwrap();
+        for _ in 0..2 {
+            rr.push(vec![0xA5; before], 0, 0);
+        }
+        let at = rr.slot(rr.oldest().unwrap()).unwrap().buf.as_ptr();
+        take(&mut rr, &mut a).unwrap();
+        let held = &rr.slot(rr.newest().unwrap()).unwrap().buf;
+        assert!(*held == fresh, "over {before} bytes");
+        assert!(!kept || held.as_ptr() == at, "over {before} bytes: the same buffer");
+        assert!(
+            held.capacity() <= len + len / 8,
+            "over {before} bytes: {}",
+            held.capacity()
+        );
+    }
+}
+
+/// Over many captures the ring makes a buffer a slot and no more: each save stays in the one it was given, which is new
+/// while the ring fills and the oldest capture's from then on.
+#[test]
+fn a_ring_makes_a_buffer_for_each_slot_and_keeps_it() {
+    const SLOTS: u32 = 4;
+    let mut a = build("buffers");
+    start(&mut a);
+    let mut rr = Rewind::new(K_ID, SLOTS).unwrap();
+    let mut made = 0;
+    for k in 0..10 * SLOTS {
+        step_once(&mut a.m);
+        let oldest = rr.oldest().map(|h| rr.slot(h).unwrap().buf.as_ptr());
+        let (step, tick) = (a.m.ctx.steps, a.m.ctx.now);
+        let len = a.reg.measure(&mut a.m).unwrap();
+        let given = rr.take_buffer(len);
+        let (at, room) = (given.as_ptr(), given.capacity());
+        assert!(given.is_empty() && room >= len);
+        made += u32::from(Some(at) != oldest);
+        let buf = a.reg.save_into(&mut a.m, given).unwrap();
+        assert_eq!(
+            (buf.as_ptr(), buf.capacity(), buf.len()),
+            (at, room, len),
+            "capture {k}"
+        );
+        rr.push(buf, step, tick);
+    }
+    assert_eq!(made, SLOTS);
+    assert_eq!(
+        (rr.n_taken, rr.n_evicted),
+        (u64::from(10 * SLOTS), u64::from(9 * SLOTS))
+    );
+}
+
+/// What the ring holds: the steps of its captures from the oldest to the newest, each restored to the state it was taken
+/// in.
+fn holds(rr: &Rewind, states: &[(u64, u64)]) {
+    let ends = [rr.oldest(), rr.newest()].map(|h| h.expect("a capture"));
+    for (h, (step, state)) in ends.into_iter().zip([states[0], states[states.len() - 1]]) {
+        assert_eq!(rr.slot(h).unwrap().step, step);
+        let mut b = build("held");
+        restore(rr, h, &b.reg, &mut b.m).unwrap();
+        assert_eq!(fold_state(&b.m), state);
+    }
+    let line = rr.report(0);
+    assert!(
+        line.contains(&format!(
+            " {}/{} slot(s) holding steps {}..{} (",
+            states.len(),
+            rr.nslots(),
+            states[0].0,
+            states[states.len() - 1].0
+        )),
+        "{line}"
+    );
+}
+
+/// A machine that refuses to be saved is asked before the ring gives up a buffer: it keeps every capture. A save that
+/// fails half way costs a full ring its oldest and nothing else: from the moment the buffer is taken it offers the others,
+/// whole, and a later capture fills the slot.
+#[test]
+fn a_failed_save_costs_the_oldest_capture_at_most() {
+    let mut a = build("half");
+    start(&mut a);
+    let mut rr = Rewind::new(K_ID, 3).unwrap();
+    let mut states = Vec::new();
+    for _ in 0..3 {
+        step_once(&mut a.m);
+        take(&mut rr, &mut a).unwrap();
+        states.push((a.m.ctx.steps, fold_state(&a.m)));
+    }
+    let cb = a.m.ctx.fx.enter_callback(false);
+    take(&mut rr, &mut a).unwrap_err();
+    let _ = a.m.ctx.fx.leave_callback(cb);
+    holds(&rr, &states);
+
+    // a fourth section, which the machine does not have, after its memory: refused when asked, and half way
+    let mut late = registry(4);
+    late.register("late", 1).unwrap();
+    let len = a.reg.measure(&mut a.m).unwrap();
+    for e in [late.measure(&mut a.m).unwrap_err(), {
+        let given = rr.take_buffer(len);
+        holds(&rr, &states[1..]);
+        late.save_into(&mut a.m, given).unwrap_err()
+    }] {
+        assert_eq!(
+            (e.code, e.why.as_str()),
+            (ResultCode::ErrInval, "saving late: no such section")
+        );
+    }
+    rr.refused();
+    holds(&rr, &states[1..]);
+    assert_eq!((rr.n_taken, rr.n_evicted, rr.n_refused), (3, 1, 2));
+
+    step_once(&mut a.m);
+    take(&mut rr, &mut a).unwrap();
+    states.push((a.m.ctx.steps, fold_state(&a.m)));
+    holds(&rr, &states[1..]);
+}
+
+/// A ring of one offers its capture until the next one is whole: a save that fails half way costs it none.
+#[test]
+fn a_ring_of_one_keeps_its_capture_until_the_next_is_whole() {
+    let mut a = build("one");
+    start(&mut a);
+    let mut rr = Rewind::new(K_ID, 1).unwrap();
+    for _ in 0..3 {
+        step_once(&mut a.m);
+        take(&mut rr, &mut a).unwrap();
+        let state = [(a.m.ctx.steps, fold_state(&a.m))];
+        drop(rr.take_buffer(100));
+        holds(&rr, &state);
+    }
+    assert_eq!((rr.n_taken, rr.n_evicted), (3, 2));
 }
 
 /// Machine P binds id 5 to one handler, machine Q to another: a capture from P restored into Q fires Q's, as the id

@@ -67,7 +67,7 @@ pub use ngfxe_emu_core::visit::{Fact, Skip, Visit, VisitElem, VisitError, Visito
 pub use ngfxe_emu_state_derive::Visit;
 pub use registry::{Entry, Framed, Framing, Registry, SectionSource};
 pub use rewind::{Rewind, Slot, SlotRef};
-pub use visitors::{Hasher, Loader, Saver, hash, load, save};
+pub use visitors::{Hasher, Loader, Saver, Sizer, hash, load, save};
 
 /// What `#[derive(Visit)]` expands to; not a stable interface.
 #[doc(hidden)]

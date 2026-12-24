@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-//! The three visitors: [`Saver`], [`Loader`] and [`Hasher`] (the FNV-1a-64 and length of what a save would write, to
-//! compare states without keeping them).
+//! The four visitors: [`Saver`], [`Loader`], [`Hasher`] (the FNV-1a-64 and length of what a save would write, to
+//! compare states without keeping them) and [`Sizer`] (the length alone).
 
 use alloc::format;
 use alloc::string::String;
@@ -226,6 +226,59 @@ impl Visitor for Hasher {
             self.h = fnv1a64(self.h, buf);
             self.len += buf.len() as u64;
         }
+    }
+}
+
+/// Counts the bytes a save would write, and fails where it would.
+#[derive(Clone, Debug, Default)]
+pub struct Sizer {
+    len: usize,
+    err: Option<VisitError>,
+    section: String,
+}
+
+impl Sizer {
+    /// A sizer for section `section`.
+    #[must_use]
+    pub fn new(section: &str) -> Sizer {
+        Sizer {
+            len: 0,
+            err: None,
+            section: section.into(),
+        }
+    }
+
+    /// The byte count, or the first failure.
+    ///
+    /// # Errors
+    ///
+    /// The first failure a visit reported.
+    pub fn finish(self) -> Result<usize, VisitError> {
+        match self.err {
+            Some(e) => Err(e),
+            None => Ok(self.len),
+        }
+    }
+}
+
+impl Visitor for Sizer {
+    fn loading(&self) -> bool {
+        false
+    }
+    fn error(&self) -> Option<&VisitError> {
+        self.err.as_ref()
+    }
+    fn fail(&mut self, code: ResultCode, why: String) {
+        record(&mut self.err, code, why);
+    }
+    fn section(&self) -> &str {
+        &self.section
+    }
+    fn raw(&mut self, buf: &mut [u8]) {
+        self.len += buf.len();
+    }
+    fn rest(&mut self, buf: &mut Vec<u8>) {
+        self.len += buf.len();
     }
 }
 

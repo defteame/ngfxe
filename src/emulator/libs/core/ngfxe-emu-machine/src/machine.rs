@@ -876,7 +876,25 @@ impl<N: StepNode> Machine<N> {
     ///
     /// As [`Machine::save`].
     pub fn save_with(&mut self, extras: &mut dyn SectionSource) -> Result<Vec<u8>, VisitError> {
-        self.with_registry(|reg, m| reg.save(&mut With { m, x: extras }))
+        self.save_into(extras, Vec::new())
+    }
+
+    /// How long [`Machine::save_with`]'s buffer would be, nothing written: a machine that refuses the save refuses here.
+    ///
+    /// # Errors
+    ///
+    /// As [`Machine::save`].
+    pub fn measure(&mut self, extras: &mut dyn SectionSource) -> Result<usize, VisitError> {
+        self.with_registry(|reg, m| reg.measure(&mut With { m, x: extras }))
+    }
+
+    /// [`Machine::save_with`] in `buf`'s room: the same bytes, in place of those it held. A refusal drops the buffer.
+    ///
+    /// # Errors
+    ///
+    /// As [`Machine::save`].
+    pub fn save_into(&mut self, extras: &mut dyn SectionSource, buf: Vec<u8>) -> Result<Vec<u8>, VisitError> {
+        self.with_registry(|reg, m| reg.save_into(&mut With { m, x: extras }, buf))
     }
 
     /// Loads a registry buffer in two phases. The whole buffer is checked before any section is touched (unknown,

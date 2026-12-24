@@ -274,7 +274,7 @@ whose identities differ from the running machine's is refused before anything is
 
 Snapshots are taken at a step's top. `Machine::load` checks everything first. A refusal keeps the running machine, and
 a load resets the step's caches. The rewind ring (`ngfxe_emu_state::Rewind`) keeps whole-machine captures in memory,
-in the bytes a file holds.
+in the bytes a file holds. A full ring writes the next over its oldest, once the machine agreed to be saved.
 
 ### Options and replay logs
 

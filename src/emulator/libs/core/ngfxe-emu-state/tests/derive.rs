@@ -4,7 +4,7 @@
 //! widths, whole buffers with stale tails, nesting, arrays of structs, and tuple, generic and unit structs.
 
 use ngfxe_emu_core::ResultCode;
-use ngfxe_emu_state::{Hasher, hash, load, save};
+use ngfxe_emu_state::{Hasher, Sizer, hash, load, save};
 use ngfxe_emu_state::{Visit, Visitor, Wire};
 
 /// A `u32` enum on the wire, as a Rust enum.
@@ -138,6 +138,12 @@ fn the_stream_is_the_primitives_in_declaration_order() {
     m.visit(&mut h);
     assert_eq!(h.finish().unwrap(), (ngfxe_digest::fnv::fnv1a64_of(&s), s.len() as u64));
     assert_eq!(hash("model", &mut m).unwrap().1, s.len() as u64);
+
+    // the sizer counts them, and the rest of a section as well
+    let mut z = Sizer::new("model");
+    m.visit(&mut z);
+    z.rest(&mut vec![0; 3]);
+    assert_eq!(z.finish().unwrap(), s.len() + 3);
 }
 
 #[test]

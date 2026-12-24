@@ -23,7 +23,7 @@ use alloc::vec::Vec;
 
 use ngfxe_emu_core::{ResultCode, Visit, VisitError, Visitor};
 
-use crate::visitors::{Loader, Saver};
+use crate::visitors::{Loader, Saver, Sizer};
 
 /// A name must be shorter than this (40 bytes with a terminating NUL).
 pub const NAME_MAX: usize = 40;
@@ -80,6 +80,11 @@ impl SectionSource for [&mut dyn Visit] {
 
 fn err(code: ResultCode, why: String) -> VisitError {
     VisitError { code, why }
+}
+
+/// A section that refused a save.
+fn unsaved(e: &Entry, f: &VisitError) -> VisitError {
+    err(f.code, format!("saving {}: {}", e.name, f.why))
 }
 
 impl Registry {
@@ -177,7 +182,33 @@ impl Registry {
     ///
     /// The first visit's failure, worded `"saving <name>: <why>"`.
     pub fn save<S: SectionSource + ?Sized>(&self, m: &mut S) -> Result<Vec<u8>, VisitError> {
-        self.framed(|i, e, buf| {
+        self.save_into(m, Vec::new())
+    }
+
+    /// How long [`Registry::save`]'s buffer would be, each section visited and nothing written: a machine that refuses the
+    /// save refuses here.
+    ///
+    /// # Errors
+    ///
+    /// As [`Registry::save`].
+    pub fn measure<S: SectionSource + ?Sized>(&self, m: &mut S) -> Result<usize, VisitError> {
+        let mut len = 4;
+        for (i, e) in self.entries.iter().enumerate() {
+            let mut s = Sizer::new(&e.name);
+            m.visit_section(i, &mut s);
+            // the frame: the name's length, the name, the version, the payload's length
+            len += 2 + e.name.len() + 4 + 8 + s.finish().map_err(|f| unsaved(e, &f))?;
+        }
+        Ok(len)
+    }
+
+    /// [`Registry::save`] in `buf`'s room: the same bytes, in place of those it held. A refusal drops the buffer.
+    ///
+    /// # Errors
+    ///
+    /// As [`Registry::save`].
+    pub fn save_into<S: SectionSource + ?Sized>(&self, m: &mut S, buf: Vec<u8>) -> Result<Vec<u8>, VisitError> {
+        self.framed(buf, |i, e, buf| {
             let mut s = Saver::appending(&e.name, buf);
             m.visit_section(i, &mut s);
             s.into_parts()
@@ -185,7 +216,8 @@ impl Registry {
     }
 
     /// Frames a registry buffer for every save ([`Registry::save`], [`record`](crate::schema::record)): the section
-    /// count, then each section's name, version and length around the payload `visit` appends.
+    /// count, then each section's name, version and length around the payload `visit` appends, in place of what `buf`
+    /// held.
     /// `visit(index, entry, buf)` returns the buffer and the visit's first failure, if any.
     ///
     /// # Errors
@@ -193,9 +225,10 @@ impl Registry {
     /// The first visit's failure, worded `"saving <name>: <why>"`.
     pub(crate) fn framed(
         &self,
+        mut buf: Vec<u8>,
         mut visit: impl FnMut(usize, &Entry, Vec<u8>) -> (Vec<u8>, Option<VisitError>),
     ) -> Result<Vec<u8>, VisitError> {
-        let mut buf = Vec::new();
+        buf.clear();
         buf.extend_from_slice(&(self.entries.len() as u32).to_le_bytes());
         for (i, e) in self.entries.iter().enumerate() {
             buf.extend_from_slice(&(e.name.len() as u16).to_le_bytes());
@@ -207,7 +240,7 @@ impl Registry {
             let (b, failed) = visit(i, e, buf);
             buf = b;
             if let Some(f) = failed {
-                return Err(err(f.code, format!("saving {}: {}", e.name, f.why)));
+                return Err(unsaved(e, &f));
             }
             let len = (buf.len() - start) as u64;
             buf[len_at..start].copy_from_slice(&len.to_le_bytes());

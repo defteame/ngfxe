@@ -7,6 +7,12 @@
 //! set, version or build fact). [`Rewind::write`] writes a slot out as a snapshot file. The ring never touches the
 //! run: the caller saves the machine and hands the buffer to [`Rewind::push`]. The ring is an instrument, not part of
 //! a snapshot. Libraries read no clocks, so the caller passes a capture's host time to [`Rewind::report`].
+//!
+//! The ring makes a buffer for each slot and keeps it: the caller saves into [`Rewind::take_buffer`]'s, and once the ring
+//! is full that is the oldest capture's own. From then until the push the ring holds one capture less, and its oldest is
+//! the next one; a save that fails meanwhile leaves it so, which is why the caller measures the machine first: what
+//! refuses, refuses there. No handle names a buffer being written. A ring of one makes a new buffer for each capture and
+//! holds the old one until the push.
 
 use alloc::format;
 use alloc::string::String;
@@ -119,20 +125,42 @@ impl Rewind {
         self.slots.len() as u32
     }
 
-    /// Stores a registry buffer the caller saved at an instruction boundary, with the context's `steps` and `now` at
-    /// the save, in the next slot; evicts the oldest when full.
-    pub fn push(&mut self, buf: Vec<u8>, step: u64, tick: u64) {
-        let len = buf.len() as u64;
-        let cursor = self.cursor as usize;
-        let e = &mut self.slots[cursor];
-        if e.valid {
-            self.n_evicted += 1;
-            self.held -= e.buf.len() as u64;
-        } else {
-            self.nvalid += 1;
+    /// The buffer to save the next capture into, of `len` bytes ([`crate::Registry::measure`]): the next slot's own, whose
+    /// capture, the oldest once the ring is full, is evicted here; in a ring of one a new buffer. The capture then goes to
+    /// [`Rewind::push`].
+    pub fn take_buffer(&mut self, len: usize) -> Vec<u8> {
+        if self.slots.len() == 1 {
+            return Vec::with_capacity(len);
         }
+        self.evict();
+        let mut buf = core::mem::take(&mut self.slots[self.cursor as usize].buf);
+        if !(len..=len + len / 8).contains(&buf.capacity()) {
+            // the old room is let go first, so that the new one may lie there; a little more, for a longer capture later
+            drop(buf);
+            buf = Vec::with_capacity(len + len / 16);
+        }
+        buf.clear();
+        buf
+    }
+
+    /// Gives up the capture in the next slot, if there is one.
+    fn evict(&mut self) {
+        let e = &mut self.slots[self.cursor as usize];
+        if core::mem::take(&mut e.valid) {
+            self.n_evicted += 1;
+            self.nvalid -= 1;
+            self.held -= e.buf.len() as u64;
+        }
+    }
+
+    /// Stores a registry buffer the caller saved at an instruction boundary ([`Rewind::take_buffer`]'s), with the
+    /// context's `steps` and `now` at the save, in the next slot; evicts the oldest when full.
+    pub fn push(&mut self, buf: Vec<u8>, step: u64, tick: u64) {
+        self.evict();
+        let len = buf.len() as u64;
+        self.nvalid += 1;
         self.capture_seq += 1;
-        *e = Slot {
+        self.slots[self.cursor as usize] = Slot {
             valid: true,
             step,
             tick,

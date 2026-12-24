@@ -575,15 +575,15 @@ impl Session {
     fn capture(&mut self) {
         let steps = self.steps();
         let tick = self.tick();
-        let saved = {
-            let mut x = ScnSection(self.drivers.scenario.as_deref_mut());
-            self.assembled.machine.save_with(&mut x)
-        };
         let Some(rw) = self.drivers.ring.as_deref_mut() else {
             self.assembled.machine.set_rewind_due(None);
             return;
         };
-        match saved {
+        let m = &mut self.assembled.machine;
+        let mut x = ScnSection(self.drivers.scenario.as_deref_mut());
+        // the machine is asked first, as the buffer given may be the oldest capture's
+        let len = m.measure(&mut x);
+        match len.and_then(|len| m.save_into(&mut x, rw.take_buffer(len))) {
             Ok(buf) => rw.push(buf, steps, tick),
             Err(e) => {
                 self.drivers.events.push(line_event(
