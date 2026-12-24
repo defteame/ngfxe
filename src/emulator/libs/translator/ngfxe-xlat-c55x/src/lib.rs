@@ -22,6 +22,7 @@
 //! | [`frame`] | the frame's C55x part and the internal RAM's geometry per DSP instance ([`Geometry`]) |
 //! | [`front`] | the front end: blocks, loops, pairs, soft-dual packets, `XCC`, the commit rule, the variant key, the rows |
 //! | [`cache`] | the translation cache: by (pc, key), content-keyed, invalidated by the code epoch, with the profile |
+//! | [`phone_profile`] | the profiles of a phone's several DSPs in one file |
 //! | [`dispatch`] | the dispatcher: entry, links, the budget, the statistics, the entry records |
 //! | [`wire`] | a block's making as bytes, for a second worker |
 //! | `words` | the registers a link checks, several side by side in a word (`Guest::state_word`) |
@@ -44,6 +45,7 @@ pub mod field;
 pub mod frame;
 pub mod front;
 mod guest;
+pub mod phone_profile;
 pub mod wire;
 mod words;
 

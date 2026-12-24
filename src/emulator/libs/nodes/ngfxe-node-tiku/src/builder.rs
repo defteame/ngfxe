@@ -18,7 +18,7 @@ use crate::node::TikuNode;
 /// (`ngfxe_bts::Network`, built by the assembly) and the laid media (the NOR's die at [`crate::NOR_SLOT`], the NAND's
 /// at [`crate::NAND_SLOT`]), builds the [`TikuNode`], opens the bus trace with the machine's identities and, where the
 /// build has them, turns the MCU's translator (`crate::mcu_xlat`) and the DSPs' (`crate::dsp_xlat`) on, their blocks compiled
-/// on the host's threads.
+/// on the host's threads, the DSPs' warm from an earlier session's profile where the options hold one.
 #[derive(Copy, Clone, PartialEq, Eq, Hash, Debug, Default)]
 pub struct TikuBuilder;
 
@@ -44,6 +44,10 @@ impl TikuBuilder {
         // a build or a host without one interprets
         let _ = n.set_mcu_xlat(McuXlatMode::On);
         let _ = n.set_dsp_xlat(true);
+        // an earlier session's profile: its blocks made at first meeting; one not this firmware's leaves the start cold
+        if let Some(p) = &knobs.dsp_xlat_profile {
+            let _ = n.warm_dsp_xlat(p);
+        }
         // the version-1 trace (no master in the records): no DSP has a port of its own
         if let Some(ids) = machine.trace {
             n.fab_mut().open_trace(&Header::new(ids.firmware, ids.machine_config));

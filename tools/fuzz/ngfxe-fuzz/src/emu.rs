@@ -246,8 +246,8 @@ pub fn session_spec(data: &[u8]) {
 }
 
 /// The DSP translator's profile (`XLP3`), which a phone's folder (or the browser's storage) keeps and its duplicates
-/// carry (`ngfxe_xlat_c55x::cache`): one profile and profiles back to back. A profile that reads writes back to the
-/// bytes it was read from.
+/// carry (`ngfxe_xlat_c55x::cache`): one profile, profiles back to back and the file of a phone with two DSPs (`XLPD`,
+/// `ngfxe_xlat_c55x::phone_profile`). A profile that reads writes back to the bytes it was read from.
 pub fn xlat_profile(data: &[u8]) {
     use ngfxe_xlat_c55x::cache::{parse_profile, parse_profiles, profile_bytes};
     if let Some(e) = parse_profile(data) {
@@ -259,4 +259,5 @@ pub fn xlat_profile(data: &[u8]) {
         );
     }
     let _ = parse_profiles(data);
+    let _ = ngfxe_xlat_c55x::phone_profile::phone_profile_parts::<2>(data, &[]);
 }

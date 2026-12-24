@@ -24,6 +24,9 @@ pub struct TikuOptions {
     /// The microphone's default with no `--mic`: the built-in sample, asked of the host from the machine's start (the
     /// UPP node's rule). False (`--mic none`, a file, a live microphone, tests): silence.
     pub mic_sample: bool,
+    /// An earlier session's profile of both DSPs' translators (`TikuNode::dsp_xlat_profile`'s bytes) for a warm start:
+    /// its blocks are made at first meeting. Not state.
+    pub dsp_xlat_profile: Option<alloc::vec::Vec<u8>>,
 }
 
 impl Default for TikuOptions {
@@ -40,6 +43,7 @@ impl Default for TikuOptions {
             air: ngfxe_bts::AirConfig::default(),
             mic: None,
             mic_sample: false,
+            dsp_xlat_profile: None,
         }
     }
 }

@@ -33,6 +33,7 @@ use ngfxe_xlat::exec::{Access, Executor};
 use ngfxe_xlat_c55x::dispatch::{DispatchOptions, Dispatcher, Ram};
 use ngfxe_xlat_c55x::frame::{Geometry, MMR_END, Ram80K};
 use ngfxe_xlat_c55x::front::{BusRules, FrontOptions, IoMode, Unit};
+use ngfxe_xlat_c55x::phone_profile::{phone_profile_bytes, phone_profile_parts};
 use ngfxe_xlat_c55x::{C55x, Ports, origin};
 
 use crate::fabric::Fab;
@@ -80,6 +81,10 @@ const DSP_HOT: Option<u32> = Some(128);
 /// The DSP whose bus carries TI's hardware extensions (`Fab::copr`: the A-DSP, the second): its translator takes their
 /// bundles into blocks (`FrontOptions::copr`), the coprocessor called through [`FabPorts`].
 const COPR_DSP: usize = 1;
+
+/// The NOR's first bytes, which the running firmware is known by in a profile ([`TikuNode::dsp_xlat_profile`]): the
+/// MCU image's header, with its stored checksum and its ends, and code after it. The phone writes far above them.
+const FIRMWARE_BYTES: usize = 0x1_0000;
 
 /// The data words of `d`'s fast path that are not plain internal RAM at their own offset.
 fn slow_words(d: &Lead3Instance) -> Vec<(u32, u32)> {
@@ -213,14 +218,60 @@ impl TikuNode {
         self.dsp_xlat_anew()
     }
 
-    /// The DSPs' translators that are on, begun anew under the switches as they stand. Whether they are.
+    /// The DSPs' translators that are on, begun anew under the switches as they stand, warm where they were. Whether
+    /// they are.
     fn dsp_xlat_anew(&mut self) -> bool {
         (0..2).all(|k| {
-            if !self.dsps.as_deref().is_some_and(|d| d[k].xlat.is_some()) {
+            let Some(profile) = self.dsp_profile(k) else {
                 return true;
-            }
-            dsp_executor(self.spawn.as_ref()).is_ok_and(|e| self.use_dsp_executor(k, e, DSP_HOT))
+            };
+            let on = dsp_executor(self.spawn.as_ref()).is_ok_and(|e| self.use_dsp_executor(k, e, DSP_HOT));
+            let _ = self.warm_dsp(k, &profile);
+            on
         })
+    }
+
+    /// DSP `k`'s translator, when one is set.
+    fn dsp_translator(&mut self, k: usize) -> Option<&mut DspXlat<Fab>> {
+        self.dsps.as_deref_mut()?.get_mut(k)?.xlat.as_mut()
+    }
+
+    /// The bytes the running firmware is known by ([`FIRMWARE_BYTES`]).
+    fn firmware_bytes(&self) -> &[u8] {
+        let nor = self.fab.stores.bytes(self.fab.ids.nor);
+        nor.get(..FIRMWARE_BYTES).unwrap_or(nor)
+    }
+
+    /// What both DSPs' translators translated, for a later session's warm start of the same firmware
+    /// (`ngfxe_xlat_c55x::phone_profile`), when they are set. Not state.
+    #[must_use]
+    pub fn dsp_xlat_profile(&self) -> Option<Vec<u8>> {
+        let parts = [self.dsp_profile(0)?, self.dsp_profile(1)?];
+        Some(phone_profile_bytes(self.firmware_bytes(), &parts))
+    }
+
+    /// DSP `k`'s part of the profile, when its translator is set (`ngfxe_xlat_c55x::cache::profile_bytes`).
+    pub(crate) fn dsp_profile(&self, k: usize) -> Option<Vec<u8>> {
+        Some(self.dsps.as_deref()?.get(k)?.xlat.as_deref()?.profile())
+    }
+
+    /// Warms each DSP's translator from its part of an earlier session's profiles ([`TikuNode::dsp_xlat_profile`]'s,
+    /// back to back): the blocks it names are made at their first meeting. Whether one was taken; another firmware's, a
+    /// damaged one or a single DSP's is not. Not state.
+    pub fn warm_dsp_xlat(&mut self, profile: &[u8]) -> bool {
+        let Some(parts) = phone_profile_parts::<2>(profile, self.firmware_bytes()) else {
+            return false;
+        };
+        let mut taken = false;
+        for (k, part) in parts.iter().enumerate() {
+            taken |= self.warm_dsp(k, part);
+        }
+        taken
+    }
+
+    /// Warms DSP `k`'s translator from its part of a profile ([`TikuNode::dsp_profile`]); whether it was taken.
+    pub(crate) fn warm_dsp(&mut self, k: usize, part: &[u8]) -> bool {
+        self.dsp_translator(k).is_some_and(|x| x.warm_from(part))
     }
 
     /// Turns the DSPs' translators on (the desktop executor's, compiling on the host's threads when it lent them) or off.

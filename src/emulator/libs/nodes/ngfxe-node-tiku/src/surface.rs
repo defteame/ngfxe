@@ -504,6 +504,14 @@ const MCU_XLAT: InspectorInfo = InspectorInfo {
 /// The DSPs' places among the inspectors, C-DSP first.
 const DSP_AT: [&str; 2] = ["tiku.cdsp", "tiku.adsp"];
 
+/// Both DSPs' translators' profile, one file listed at the first: a phone keeps one.
+const XLAT_PROFILE: InspectorInfo = InspectorInfo {
+    at: DSP_AT[0],
+    name: names::XLAT_PROFILE,
+    kind: InspectorKind::Profile,
+    about: "both DSPs' translators: what they translated, for a later session's warm start",
+};
+
 impl Inspect for TikuNode {
     fn inspectors(&self, out: &mut Vec<InspectorInfo>) {
         for (at, a) in DSP_AT.iter().zip(self.dsps.as_deref().into_iter().flatten()) {
@@ -515,6 +523,9 @@ impl Inspect for TikuNode {
                     about: "the DSP's translator: runs, instructions, blocks made",
                 });
             }
+        }
+        if self.dsps.as_deref().is_some_and(|d| d.iter().all(|a| a.xlat.is_some())) {
+            out.push(XLAT_PROFILE);
         }
         if self.mcu_xlat.is_some() {
             out.push(MCU_XLAT);
@@ -529,6 +540,7 @@ impl Inspect for TikuNode {
                 .position(|d| *d == at)
                 .and_then(|k| self.dsp_xlat_report(k))
                 .map(Inspection::Text),
+            (at, names::XLAT_PROFILE) if at == XLAT_PROFILE.at => self.dsp_xlat_profile().map(Inspection::Bytes),
             _ => None,
         }
     }

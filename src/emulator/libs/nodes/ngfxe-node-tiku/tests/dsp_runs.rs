@@ -19,17 +19,19 @@ use ngfxe_ip_wd2::brain::{self, Row};
 use ngfxe_ip_wd2::{icv, timer};
 use ngfxe_isa_c55x::encode::encode_bits;
 use ngfxe_node_tiku::levers::{
-    DSP_BATCH, DSP_CODE_OWN, DSP_XLAT, DSPS_APART, DSPS_APART_BACK, DSPS_APART_FALL_BACK, DSPS_APART_FIRST_BLOCKS,
-    DSPS_APART_RADIO, DSPS_APART_READS, DSPS_APART_RECENT, MCU_LEAD, MCU_LEAD_BACK, MCU_LEAD_BARE,
-    MCU_LEAD_CLOSED_LOOPS, MCU_LEAD_DIRECT_STEP, MCU_LEAD_DSPS, MCU_LEAD_LAZY_MASK, MCU_LEAD_LONE_WRITES,
-    MCU_LEAD_MASK_CHECK, MCU_LEAD_PAIR_WRITES, MCU_LEAD_WAIT_CHECK, MCU_LEAD_WINDOW_WRITES, MCU_LEAD_XLAT, MCU_WAIT,
-    QUIET_WRITES,
+    DSP_BATCH, DSP_CODE_OWN, DSP_PLAIN_FETCH, DSP_XLAT, DSPS_APART, DSPS_APART_BACK, DSPS_APART_FALL_BACK,
+    DSPS_APART_FIRST_BLOCKS, DSPS_APART_RADIO, DSPS_APART_READS, DSPS_APART_RECENT, MCU_LEAD, MCU_LEAD_BACK,
+    MCU_LEAD_BARE, MCU_LEAD_CLOSED_LOOPS, MCU_LEAD_DIRECT_STEP, MCU_LEAD_DSPS, MCU_LEAD_LAZY_MASK,
+    MCU_LEAD_LONE_WRITES, MCU_LEAD_MASK_CHECK, MCU_LEAD_PAIR_WRITES, MCU_LEAD_WAIT_CHECK, MCU_LEAD_WINDOW_WRITES,
+    MCU_LEAD_XLAT, MCU_WAIT, QUIET_WRITES,
 };
 use ngfxe_node_tiku::mail::{DSPS, MAIL};
 use ngfxe_node_tiku::mcu_xlat::{McuXlatMode, McuXlatSetup};
 use ngfxe_node_tiku::{ENTRY, NODE, NOR_SLOT, TIME_BASE, TikuBuilder, TikuNode, TikuOptions, board_facts};
 use ngfxe_products_tiku::products::rh12::RH12_0660;
 use ngfxe_subsys_lead3::instance::{MEM, Role};
+use ngfxe_xlat_c55x::cache::{ProfileEntry, parse_profiles};
+use ngfxe_xlat_c55x::phone_profile::{phone_profile_bytes, phone_profile_parts};
 
 const TPS: u64 = TIME_BASE.master_hz() / TIME_BASE.step_hz();
 /// Where each DSP's program lies in its block, and the program byte it is there.
@@ -579,20 +581,175 @@ fn translated_programs_end_as_interpreted_ones() {
                 }
             }
         }
-        let r = fast.dsp_xlat_report(k).unwrap();
-        let ran: u64 = r
-            .split(" instruction(s) run translated")
-            .next()
-            .and_then(|t| t.rsplit(' ').next())
-            .and_then(|t| t.parse().ok())
-            .unwrap_or_else(|| panic!("{r}"));
+        let ran = translated(&fast, k);
         let all = fast.dsp_agents().unwrap()[k].agent.core().instret();
         assert!(
             ran > all / 2,
             "DSP {k}: {ran} of {all} instructions in blocks
-{r}"
+{}",
+            fast.dsp_xlat_report(k).unwrap()
         );
     }
+}
+
+/// Both DSPs [`at_work`], the die's word at `0x170` (where a firmware keeps its checksum) `sum`, each address translated
+/// after 40 meetings.
+fn both_translated(sum: u32) -> TikuNode {
+    let enter = far(IN_RAM);
+    let mut n = build_with(&mcu(), &[(0x170, sum)], [&enter; 2]);
+    let f = n.fab_mut();
+    for (iram, mail) in [f.ids.cdsp_iram, f.ids.adsp_iram].into_iter().zip(&MAIL) {
+        let program = at_work(0x1_6000 + mail.cursors + ngfxe_node_tiku::mail::HEAD);
+        f.stores.bytes_mut(iram)[IN_RAM as usize..][..program.len()].copy_from_slice(&program);
+    }
+    for k in 0..2 {
+        assert!(n.use_dsp_executor(k, ngfxe_xlat::exec::Safe::new(), Some(40)));
+    }
+    n
+}
+
+/// The instructions DSP `k` ran translated.
+fn translated(n: &TikuNode, k: usize) -> u64 {
+    let r = n.dsp_xlat_report(k).unwrap();
+    r.split(" instruction(s) run translated")
+        .next()
+        .and_then(|t| t.rsplit(' ').next())
+        .and_then(|t| t.parse().ok())
+        .unwrap_or_else(|| panic!("{r}"))
+}
+
+/// The entries of DSP `k`'s warm start, as its report counts them.
+fn warm_entries(n: &TikuNode, k: usize) -> usize {
+    let r = n.dsp_xlat_report(k).unwrap();
+    r.split("a profile of ")
+        .nth(1)
+        .and_then(|t| t.split(' ').next())
+        .map_or(0, |t| t.parse().unwrap())
+}
+
+/// The bytes a profile knows the firmware of `n` by.
+fn firmware(n: &mut TikuNode) -> Vec<u8> {
+    let f = n.fab_mut();
+    f.stores.bytes(f.ids.nor)[..0x1_0000].to_vec()
+}
+
+/// A session warm from an earlier one's profile is the cold one's machine at every point, and its DSPs run more of their
+/// first instructions in blocks; each DSP is warmed with its own entries, which the next session's profile holds again.
+#[test]
+fn a_warm_start_ends_as_a_cold_one() {
+    let mut cold = both_translated(1);
+    let mut first = [0; 2];
+    let mut want = Vec::new();
+    let mut said = Vec::new();
+    for &p in &POINTS {
+        run(&mut cold, p, &mut said);
+        want.push((state(&mut cold), said.clone()));
+        if p == POINTS[0] {
+            first = [0, 1].map(|k| translated(&cold, k));
+        }
+    }
+    let kept = cold.dsp_xlat_profile().unwrap();
+    let parts = phone_profile_parts::<2>(&kept, &firmware(&mut cold)).unwrap();
+    let entries = parts.each_ref().map(|p| parse_profiles(p).unwrap());
+    assert!(entries.iter().all(|e| !e.is_empty()));
+
+    let mut warm = both_translated(1);
+    assert!(warm.warm_dsp_xlat(&kept));
+    assert_eq!([0, 1].map(|k| warm_entries(&warm, k)), entries.each_ref().map(Vec::len));
+    let mut says = Vec::new();
+    for (&p, (want, said)) in POINTS.iter().zip(&want) {
+        run(&mut warm, p, &mut says);
+        assert_eq!(*said, says, "the lines by step {p}");
+        for (w, g) in want.iter().zip(state(&mut warm)) {
+            assert!(*w == g, "section {} differs at step {p}", w.0);
+        }
+        if p == POINTS[0] {
+            for (k, cold) in first.iter().enumerate() {
+                let got = translated(&warm, k);
+                assert!(
+                    got > *cold,
+                    "DSP {k}: {got} instructions in blocks by step {p}, {cold} cold"
+                );
+            }
+        }
+    }
+    let again = warm.dsp_xlat_profile().unwrap();
+    let again = phone_profile_parts::<2>(&again, &firmware(&mut warm)).unwrap();
+    // an entry's hints are the registers as its block was made, which a warm start makes sooner
+    let same = |a: &ProfileEntry, b: &ProfileEntry| (a.pc, a.key, &a.checks) == (b.pc, b.key, &b.checks);
+    for (k, (e, p)) in entries.iter().zip(&again).enumerate() {
+        let now = parse_profiles(p).unwrap();
+        let lost = e.iter().find(|e| !now.iter().any(|n| same(e, n)));
+        assert!(lost.is_none(), "DSP {k} kept no {lost:?}");
+    }
+}
+
+/// A profile that is not this phone's leaves both DSPs cold, and the node says so: another firmware's, a cut one, one
+/// with a byte changed, and a single DSP's own, as a phone with one DSP keeps it. One with the A-DSP's entries alone
+/// leaves the C-DSP cold.
+#[test]
+fn a_profile_not_of_this_phone_leaves_the_start_cold() {
+    let mut n = both_translated(1);
+    run(&mut n, POINTS[2], &mut Vec::new());
+    let kept = n.dsp_xlat_profile().unwrap();
+    let fw = firmware(&mut n);
+    let [cdsp, adsp] = phone_profile_parts::<2>(&kept, &fw).unwrap();
+    let mut damaged = kept.clone();
+    damaged[kept.len() / 2] ^= 1;
+    let mut other = both_translated(2);
+    for (what, n, bytes) in [
+        ("another firmware's", &mut other, kept.as_slice()),
+        ("a cut one", &mut both_translated(1), &kept[..kept.len() - 1]),
+        ("a damaged one", &mut both_translated(1), &damaged[..]),
+        ("the C-DSP's own", &mut both_translated(1), &cdsp[..]),
+        ("the A-DSP's own", &mut both_translated(1), &adsp[..]),
+        ("nothing", &mut both_translated(1), &[][..]),
+    ] {
+        assert!(!n.warm_dsp_xlat(bytes), "{what}");
+        assert_eq!([0, 1].map(|k| warm_entries(n, k)), [0, 0], "{what}");
+    }
+    let none = ngfxe_xlat_c55x::cache::profile_bytes(&[]);
+    let mut n = both_translated(1);
+    assert!(n.warm_dsp_xlat(&phone_profile_bytes(&fw, &[none, adsp.clone()])));
+    assert_eq!(
+        [0, 1].map(|k| warm_entries(&n, k)),
+        [0, parse_profiles(&adsp).unwrap().len()]
+    );
+}
+
+/// The builder takes a profile with the node's options, and a switch that begins the translators anew keeps them warm.
+#[test]
+fn the_builder_warms_the_dsps_and_a_switch_keeps_them_warm() {
+    let mut n = both_translated(1);
+    run(&mut n, POINTS[2], &mut Vec::new());
+    let kept = n.dsp_xlat_profile().unwrap();
+    let fw = firmware(&mut n);
+    let entries = phone_profile_parts::<2>(&kept, &fw)
+        .unwrap()
+        .map(|p| parse_profiles(&p).unwrap().len());
+    let r = ResolvedNode::of(&RH12_0660, NODE).unwrap();
+    let mut die = vec![0xFF; board_facts(&r).unwrap().nor_bytes];
+    die[..fw.len()].copy_from_slice(&fw);
+    let mut media = LaidMedia::default();
+    media.media.push(LaidMedium {
+        slot: NOR_SLOT,
+        bytes: die.into_boxed_slice(),
+    });
+    let mut n = TikuBuilder::build(
+        &r,
+        &NodeBuildOptions::default(),
+        &TikuOptions {
+            dsp_xlat_profile: Some(kept),
+            ..TikuOptions::default()
+        },
+        support::Quiet::off(),
+        media,
+        &Accel::default(),
+    )
+    .unwrap();
+    assert_eq!([0, 1].map(|k| warm_entries(&n, k)), entries);
+    assert!(n.set_speed(DSP_PLAIN_FETCH, true));
+    assert_eq!([0, 1].map(|k| warm_entries(&n, k)), entries);
 }
 
 // --- the MCU virtual in its waiting loop beside an awake DSP (`ngfxe_node_tiku::mcu_wait`) ---------------------------

@@ -3,7 +3,8 @@
 //! Copies held equal (the copy rule, `docs/architecture/overview.md#copy-rule`): values kept in two layers that may not
 //! name each other.
 //!
-//! - A translator profile's header: `ngfxe_app_shell::dsp::profile_entries` and `ngfxe_xlat_c55x::cache`.
+//! - A translator profile's header: `ngfxe_app_shell::dsp::profile_entries`, `ngfxe_xlat_c55x::cache` and, for a phone with
+//!   several DSPs, `ngfxe_xlat_c55x::phone_profile`.
 //! - The civil calendar: `ngfxe_gsm::sms::scts` and `ngfxe_host::clock`.
 //! - The fire code (45.003 §4.1.2): `ngfxe_gsm::coding::cyclic` and `ngfxe_ip_upp::coder`.
 //! - A JAD's attributes: `ngfxe_media::manifest`, `ngfxe_ipnet::apps::attr` and the cover's `jad_attr`.
@@ -24,6 +25,7 @@ use ngfxe_xlat::field::Field;
 use ngfxe_xlat_c55x::cache::{ProfileEntry, parse_profile, profile_bytes};
 use ngfxe_xlat_c55x::field::C55xFields as _;
 use ngfxe_xlat_c55x::front::Key;
+use ngfxe_xlat_c55x::phone_profile::phone_profile_bytes;
 
 /// A profile of `n` entries, each with a check and a hint.
 fn profile(n: u32) -> Vec<ProfileEntry> {
@@ -46,6 +48,9 @@ fn the_shell_counts_a_translator_profile_as_the_translator_writes_it() {
         let bytes = profile_bytes(&e);
         assert_eq!(profile_entries(&bytes), Some(n), "{n} entries");
         assert_eq!(parse_profile(&bytes).map(|e| e.len()), Some(e.len()));
+        // a phone's two DSPs' in one file, counted together
+        let two = phone_profile_bytes(b"firmware", &[bytes, profile_bytes(&profile(2))]);
+        assert_eq!(profile_entries(&two), Some(n + 2), "{n} entries and 2");
     }
     for not in [&b"XLP2\0\0\0\0"[..], b"XLP3\x01", b"", b"xlp3\0\0\0\0"] {
         assert_eq!(profile_entries(not), None, "{not:?}");

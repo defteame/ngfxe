@@ -87,13 +87,14 @@ pub fn warm_start<I: IntoIterator<Item = Vec<u8>>>(profiles: I) -> Option<Vec<u8
     (!out.is_empty()).then_some(out)
 }
 
-/// A translator profile's entry count from its header (`XLP3`, then the count, 32 bits little-endian); `None` for bytes
-/// that are not one. A copy of the translator's own header reader (`ngfxe_xlat_c55x::cache::profile_bytes`), which the
-/// shell may not link: `tests/tests/copies.rs` holds the two equal.
+/// A translator profile's entry count from its header (`XLP3`, or `XLPD` for a phone with several DSPs, then the count,
+/// 32 bits little-endian); `None` for bytes that are not one. A copy of the translator's own headers
+/// (`ngfxe_xlat_c55x::cache::profile_bytes`, `ngfxe_xlat_c55x::phone_profile`), which the shell may not link:
+/// `tests/tests/copies.rs` holds them equal.
 #[must_use]
 pub fn profile_entries(bytes: &[u8]) -> Option<u32> {
     match bytes.get(..4)? {
-        b"XLP3" => Some(u32::from_le_bytes(bytes.get(4..8)?.try_into().ok()?)),
+        b"XLP3" | b"XLPD" => Some(u32::from_le_bytes(bytes.get(4..8)?.try_into().ok()?)),
         _ => None,
     }
 }
@@ -106,6 +107,7 @@ mod tests {
     fn a_translator_profile_is_kept_beside_the_phone_and_counted_by_its_header() {
         assert_eq!(xlat_profile_of("phones/my-phone"), "phones/my-phone/dsp-xlat.xlp");
         assert_eq!(profile_entries(b"XLP3\x05\0\0\0rest"), Some(5));
+        assert_eq!(profile_entries(b"XLPD\x05\0\0\0rest"), Some(5));
         assert_eq!(profile_entries(b"XLP2\0\x01\0\0"), None);
         assert_eq!(profile_entries(b"XLP3\x05"), None);
         assert_eq!(profile_entries(b"D4SN\x05\0\0\0"), None);

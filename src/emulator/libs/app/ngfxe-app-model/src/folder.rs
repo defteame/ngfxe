@@ -107,8 +107,8 @@ pub const REPLAYS_KEPT: usize = 3;
 /// The DSP translator's profile: what the translator made in a phone's LLE sessions, handed to the next for its warm
 /// start (blocks made at their first meeting). Kept in a phone's folder, and by the same name beside a factory die
 /// where a stage ran the DSP's code translated (`ngfxe_emu_proto::factory::PROFILE`). `XLP3`, `ngfxe-xlat-c55x`'s
-/// format: no firmware byte, never state; a stale one costs time, never exactness (every block's bytes are checked as
-/// it runs).
+/// format, or `XLPD` with each DSP's part for a phone with several (its `phone_profile`): no firmware byte, never
+/// state; a stale one costs time, never exactness (every block's bytes are checked as it runs).
 pub const XLAT_PROFILE: &str = ngfxe_emu_proto::factory::PROFILE;
 
 /// A phone folder's name (the hash of the content): `<product>-<version>-<hash>`, every character outside
