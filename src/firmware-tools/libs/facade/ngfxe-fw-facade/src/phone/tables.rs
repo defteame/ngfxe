@@ -64,7 +64,8 @@ pub(super) const fn store(s: Store) -> PhoneStore {
     match s {
         Store::FileManager => PhoneStore::FileManager,
         // a flash image has no memory card in; a card's files lie on a FAT volume too
-        Store::Fat | Store::Card => PhoneStore::Fat,
+        // the studio opens no Series 60 phone's image yet
+        Store::Fat | Store::Card | Store::Drive | Store::Rom => PhoneStore::Fat,
     }
 }
 

@@ -104,6 +104,7 @@ const WD2_OPENER_READERS: &[&str] = &[
     "ngfxe-fmt-dp",
     "ngfxe-fmt-fat",
     "ngfxe-fmt-installer",
+    "ngfxe-fmt-lffs",
     "ngfxe-fmt-phoenix",
     "ngfxe-fmt-pm",
     "ngfxe-fmt-ppm",

@@ -1079,6 +1079,9 @@ pub fn phone_media() -> Vec<Vec<u8>> {
         of(0, &pages(&cyclic, 0x800)),
         of(0, b"path\tsize\tcrc16\n/a\t1\t00ff\n"),
         of(1, &sectors[..0x6000]),
+        // a Series 60 phone's image as it is, and a byte of its boot memory map changed
+        of(2, &[]),
+        of(2, &[0x50, 6, 0, 0xFF]),
     ]
 }
 

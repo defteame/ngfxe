@@ -1309,8 +1309,10 @@ dependencies = [
  "ngfxe-digest",
  "ngfxe-fmt-cnt",
  "ngfxe-fmt-fat",
+ "ngfxe-fmt-lffs",
  "ngfxe-fmt-pm",
  "ngfxe-fmt-ppm",
+ "ngfxe-fmt-symbian",
  "ngfxe-fw-mcu",
  "ngfxe-media",
 ]

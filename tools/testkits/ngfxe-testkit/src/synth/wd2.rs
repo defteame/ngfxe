@@ -258,6 +258,30 @@ pub fn variant(core: &Core, seed: u64, id: &str, languages: &[u16]) -> Variant {
     Variant { boot, extension, file }
 }
 
+/// A phone's flash image, its dies end to end: `core`'s ROM, an extension ROM of `files` where there are any, whose range
+/// digest entry 0 names, and after them the drive the phone keeps its files on (`super::lffs`).
+///
+/// # Panics
+/// For files that don't fit die 1's row.
+#[must_use]
+pub fn phone(core: &Core, files: &[(&str, &[u8])], drive: &[u8]) -> Vec<u8> {
+    let mut image = vec![0xFF; 2 * DIE0 as usize];
+    image[..core.rom.len()].copy_from_slice(&core.rom);
+    if !files.is_empty() {
+        let extension = ext_rom_eka1(EXT_VIRT, CORE_TIME, CORE_CHECKSUM, files);
+        let at = (EXT_VIRT - ROM_BASE) as usize;
+        assert!(
+            at + extension.len() <= (DIE0 + DIE1) as usize,
+            "the extension fits its die's row"
+        );
+        image[at..at + extension.len()].copy_from_slice(&extension);
+        let last = EXT_VIRT + extension.len() as u32 - 1;
+        put_entry(&mut image, 0, EXT_VIRT, last, ngfxe_digest::md5(&extension));
+    }
+    image.extend_from_slice(drive);
+    image
+}
+
 #[cfg(test)]
 mod tests {
     use super::{DIE0, DIE1_AT, EXT_AT, EXT_VIRT, ROM_BASE, core, flash_of, variant};

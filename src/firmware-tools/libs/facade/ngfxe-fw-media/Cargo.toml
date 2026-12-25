@@ -26,6 +26,9 @@ ngfxe-card = { workspace = true }
 # the sector store and the FAT volume in it
 ngfxe-fmt-cnt = { workspace = true }
 ngfxe-fmt-fat = { workspace = true }
+# a Series 60 phone's C: drive, and its ROM drive's folders
+ngfxe-fmt-lffs = { workspace = true }
+ngfxe-fmt-symbian = { workspace = true }
 # the permanent memory and the FileManager
 ngfxe-fmt-pm = { workspace = true }
 # the language or content window, a content pack's list

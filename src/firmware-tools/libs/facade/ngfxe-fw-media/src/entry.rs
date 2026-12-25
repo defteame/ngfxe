@@ -11,7 +11,7 @@ use ngfxe_media::{Kind, Sniffed};
 
 /// A file's or a folder's id, stable as long as the phone does not write: in the FileManager the number the phone's own
 /// file service gives it (`0x0001006C`), in a FAT volume where its directory entry is, the top bit set, and the one below it on
-/// a memory card.
+/// a memory card; on a Series 60 phone's C: the drive's number of it, the top bit set, and in its ROM its address.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct EntryId(pub u32);
 
@@ -35,6 +35,18 @@ impl EntryId {
     #[must_use]
     pub fn on_card(at: usize) -> EntryId {
         EntryId(ON_CARD | u32::try_from(at / DIRECTORY_ENTRY).unwrap_or(u32::MAX))
+    }
+
+    /// The id of the file `number` of a Series 60 phone's C: drive.
+    #[must_use]
+    pub(crate) fn in_drive(number: u32) -> EntryId {
+        // the drive's numbers have 16 bits
+        EntryId(IN_VOLUME | number)
+    }
+
+    /// The drive's number of the file, for one of a Series 60 phone's C:.
+    pub(crate) fn number(self) -> Option<u32> {
+        self.is_in_volume().then_some(self.0 & !IN_VOLUME)
     }
 
     /// Whether it is a memory card's.
@@ -65,6 +77,10 @@ pub enum Store {
     Fat,
     /// A memory card.
     Card,
+    /// The C: drive of a Series 60 phone.
+    Drive,
+    /// The ROM drive of a Series 60 phone.
+    Rom,
 }
 
 impl Store {
@@ -75,6 +91,8 @@ impl Store {
             Store::FileManager => "file-manager",
             Store::Fat => "fat",
             Store::Card => "card",
+            Store::Drive => "drive",
+            Store::Rom => "rom",
         }
     }
 }
@@ -115,6 +133,39 @@ impl PhoneTime {
             second,
         })
     }
+
+    /// The time `micros` microseconds after the year 0 began, as Symbian OS counts it: in the years [`PhoneTime::new`] takes.
+    #[must_use]
+    pub fn of_symbian(micros: u64) -> Option<PhoneTime> {
+        /// The days from the year 0 to 1980.
+        const TO_1980: u64 = 723_180;
+        let seconds = micros.checked_div(1_000_000)?;
+        let (mut day, of_day) = (seconds.checked_div(86_400)?, seconds.checked_rem(86_400)?);
+        day = day.checked_sub(TO_1980)?;
+        let leap = |y: u16| y.is_multiple_of(4) && (!y.is_multiple_of(100) || y.is_multiple_of(400));
+        let mut year = 1980u16;
+        while let Some(rest) = day.checked_sub(if leap(year) { 366 } else { 365 }) {
+            day = rest;
+            year = year.checked_add(1).filter(|y| *y <= 2099)?;
+        }
+        let february = if leap(year) { 29 } else { 28 };
+        let mut month = 1u8;
+        for len in [31, february, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31] {
+            let Some(rest) = day.checked_sub(len) else { break };
+            day = rest;
+            month = month.saturating_add(1);
+        }
+        let small = |n: Option<u64>| u8::try_from(n?).ok();
+        let (hour, of_hour) = (of_day.checked_div(3600), of_day.checked_rem(3600)?);
+        let fields = [
+            month,
+            small(day.checked_add(1))?,
+            small(hour)?,
+            small(of_hour.checked_div(60))?,
+            small(of_hour.checked_rem(60))?,
+        ];
+        PhoneTime::new(year, fields)
+    }
 }
 
 impl fmt::Display for PhoneTime {
@@ -140,6 +191,8 @@ pub enum Attrs {
     /// A FAT directory entry's byte: `0x02` hidden, `0x04` system, and the phone's own `0x40`, forward-locked
     /// \[C:run\].
     Fat(u8),
+    /// A Symbian OS file's lowest byte, whose bits are FAT's: `0x01` read-only, `0x02` hidden, `0x04` system.
+    Symbian(u8),
 }
 
 impl Attrs {
@@ -149,6 +202,7 @@ impl Attrs {
         match self {
             Attrs::FileManager([lock, ..]) => lock == 1,
             Attrs::Fat(b) => b & 0x40 != 0,
+            Attrs::Symbian(_) => false,
         }
     }
 
@@ -157,7 +211,7 @@ impl Attrs {
     pub const fn hidden(self) -> bool {
         match self {
             Attrs::FileManager([.., hidden]) => hidden == 1,
-            Attrs::Fat(b) => b & 0x02 != 0,
+            Attrs::Fat(b) | Attrs::Symbian(b) => b & 0x02 != 0,
         }
     }
 
@@ -166,7 +220,7 @@ impl Attrs {
     pub const fn system(self) -> bool {
         match self {
             Attrs::FileManager([_, system, ..]) => system == 1,
-            Attrs::Fat(b) => b & 0x04 != 0,
+            Attrs::Fat(b) | Attrs::Symbian(b) => b & 0x04 != 0,
         }
     }
 }
@@ -175,7 +229,7 @@ impl fmt::Display for Attrs {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Attrs::FileManager([a, b, c, d]) => write!(f, "{a:02X} {b:02X} {c:02X} {d:02X}"),
-            Attrs::Fat(b) => write!(f, "{b:02X}"),
+            Attrs::Fat(b) | Attrs::Symbian(b) => write!(f, "{b:02X}"),
         }
     }
 }
@@ -301,9 +355,15 @@ impl Entry {
     /// archive, so what a person saves is never one a computer runs by accident.
     #[must_use]
     pub fn saved_as(&self) -> Kind {
-        let java = |f: &String| ["java", "predefjava"].iter().any(|j| f.eq_ignore_ascii_case(j));
+        let is = |f: &String, names: &[&str]| names.iter().any(|j| f.eq_ignore_ascii_case(j));
+        let java = match self.folder.as_slice() {
+            // where a Series 60 phone installs them
+            [top, apps, ..] if self.store == Store::Drive && is(top, &["System"]) => is(apps, &["MIDlets"]),
+            [top, ..] => is(top, &["java", "predefjava"]),
+            [] => false,
+        };
         match self.kind.kind {
-            Kind::Jar if !self.folder.first().is_some_and(java) => Kind::Zip,
+            Kind::Jar if !java => Kind::Zip,
             k => k,
         }
     }
@@ -313,12 +373,14 @@ impl Entry {
     #[must_use]
     pub fn log_label(&self) -> String {
         /// The folders at the top of the phones' stores.
-        const TOPS: [&str; 15] = [
+        const TOPS: [&str; 17] = [
             "Gallery",
             "java",
             "Messages",
             "Hidden",
             "HTTP",
+            "Nokia",
+            "System",
             "predefcalendar",
             "predeffiledownload",
             "predefgallery",
@@ -403,6 +465,22 @@ mod tests {
         assert_eq!(PhoneTime::new(2004, [13, 7, 10, 42, 31]), None);
         assert_eq!(PhoneTime::new(0xFFFF, [1, 1, 0, 0, 0]), None);
         assert_eq!(PhoneTime::new(0, [0, 0, 0, 0, 0]), None);
+    }
+
+    #[test]
+    fn a_symbian_time_counts_from_the_year_0() {
+        let at = |micros| PhoneTime::of_symbian(micros).map(|t| t.to_string());
+        let day = 86_400_000_000;
+        // 13 January 2004, 9:00:28.3125, as a 7610 kept it
+        assert_eq!(at(63_241_203_628_312_500).unwrap(), "2004-01-13 09:00:28");
+        let of_1980 = 723_180 * day;
+        assert_eq!(at(of_1980).unwrap(), "1980-01-01 00:00:00");
+        assert_eq!(at(of_1980 - 1), None);
+        assert_eq!(at(of_1980 + 59 * day).unwrap(), "1980-02-29 00:00:00");
+        assert_eq!(at(of_1980 + 366 * day - 1).unwrap(), "1980-12-31 23:59:59");
+        assert_eq!(at(of_1980 + 43_830 * day - 1).unwrap(), "2099-12-31 23:59:59");
+        assert_eq!(at(of_1980 + 43_830 * day), None);
+        assert_eq!((at(0), at(u64::MAX)), (None, None));
     }
 
     #[test]

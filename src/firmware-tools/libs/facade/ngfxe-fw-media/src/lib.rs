@@ -6,7 +6,8 @@
 //! [`Media::open`] takes a whole NOR image as the emulator keeps it (16 MiB) and finds the stores through the firmware in
 //! it: the permanent memory by the tables in the MCU, the FileManager in its records, and on the 3220 the sector store before
 //! it, whose FAT volume holds the Gallery. The 6230 has a second memory, a NAND with the Gallery in it: its image is the NOR's
-//! and the NAND's, one after the other. [`Media::entries`] are the live files of all of them; [`Media::read`] gives one's
+//! and the NAND's, one after the other. A Series 60 phone (the 7610, the 6600) keeps its files on a drive of its own in the
+//! flash, its C:, and its tones in its ROM. [`Media::entries`] are the live files of all of them; [`Media::read`] gives one's
 //! bytes. A deleted file is never among them.
 //!
 //! - [`card`]: a memory card's files, and a new card made from files.
@@ -49,6 +50,7 @@ pub mod json;
 mod layout;
 mod objects;
 pub mod prebuilt;
+mod series60;
 mod volume;
 
 use alloc::borrow::Cow;
@@ -66,8 +68,10 @@ pub use history::History;
 pub use integrity::Integrity;
 pub use layout::Layout;
 pub use prebuilt::PrebuiltSet;
+pub use series60::{is_persons, is_series60};
 
 use objects::Objects;
+use series60::Series60;
 use volume::InSectors;
 
 /// The most files and folders of one image: several times what a phone's directory of records allows.
@@ -88,6 +92,10 @@ pub enum Refusal {
     NoData(EntryId),
     /// No volume is in the NAND.
     NoVolume,
+    /// A Series 60 phone that has not made its C: drive yet: it does when it is started for the first time.
+    NoDrive,
+    /// A Series 60 phone's C: drive does not read whole: the phone was changing it, or it is damaged. Nothing of it is given.
+    Drive(ngfxe_fmt_lffs::Fault),
 }
 
 impl fmt::Display for Refusal {
@@ -98,6 +106,8 @@ impl fmt::Display for Refusal {
             Refusal::NoEntry(id) => write!(f, "no file {id} in this image"),
             Refusal::NoData(id) => write!(f, "the bytes of file {id} are not in this image"),
             Refusal::NoVolume => f.write_str("no phone's files are in this NAND"),
+            Refusal::NoDrive => f.write_str("this phone has not made its C: drive yet: it does at its first start"),
+            Refusal::Drive(e) => write!(f, "this phone's C: drive does not read whole: {e}"),
         }
     }
 }
@@ -119,6 +129,7 @@ pub struct Media<'a> {
     image: &'a [u8],
     objects: Objects<'a>,
     volume: Option<InSectors<'a>>,
+    series60: Option<Series60<'a>>,
     spans: Vec<Range<usize>>,
     layout: Layout,
     entries: Vec<Entry>,
@@ -145,9 +156,12 @@ impl<'a> Media<'a> {
     ///
     /// # Errors
     /// [`Refusal::NoStores`] when nothing in it says where a phone's files are, [`Refusal::TooMany`] past
-    /// [`MAX_ENTRIES`].
+    /// [`MAX_ENTRIES`], [`Refusal::NoDrive`] and [`Refusal::Drive`] of a Series 60 phone's.
     pub fn open(image: &'a [u8]) -> Result<Media<'a>, Refusal> {
-        Media::laid(image, Layout::find(image).map_err(Refusal::NoStores)?)
+        if is_series60(image) {
+            return Media::composed(image, Layout::of_drives(image.len()), Some(Series60::read(image)?));
+        }
+        Media::composed(image, Layout::find(image).map_err(Refusal::NoStores)?, None)
     }
 
     /// The files of `nand`, a phone's NAND without its NOR: the Gallery alone.
@@ -155,14 +169,14 @@ impl<'a> Media<'a> {
     /// # Errors
     /// [`Refusal::NoVolume`] when it has none, [`Refusal::TooMany`] past [`MAX_ENTRIES`].
     pub fn open_nand(nand: &'a [u8]) -> Result<Media<'a>, Refusal> {
-        let media = Media::laid(nand, Layout::nand_alone(nand.len()))?;
+        let media = Media::composed(nand, Layout::nand_alone(nand.len()), None)?;
         match media.volume {
             Some(_) => Ok(media),
             None => Err(Refusal::NoVolume),
         }
     }
 
-    fn laid(image: &'a [u8], layout: Layout) -> Result<Media<'a>, Refusal> {
+    fn composed(image: &'a [u8], layout: Layout, series60: Option<Series60<'a>>) -> Result<Media<'a>, Refusal> {
         let space = layout.space(image);
         let records: Scan = scan(&space, &layout.geometry, 0);
         let objects = Objects::read(&space, &layout, &records);
@@ -171,7 +185,10 @@ impl<'a> Media<'a> {
             (None, Some(area)) => InSectors::in_nand(image, area.clone()),
             (None, None) => None,
         };
-        let count = objects.len().saturating_add(volume.as_ref().map_or(0, InSectors::len));
+        let count = objects
+            .len()
+            .saturating_add(volume.as_ref().map_or(0, InSectors::len))
+            .saturating_add(series60.as_ref().map_or(0, Series60::len));
         if count > MAX_ENTRIES {
             return Err(Refusal::TooMany(count));
         }
@@ -190,6 +207,13 @@ impl<'a> Media<'a> {
             integrity.twice = integrity.twice.saturating_add(v.twice());
             integrity.unfinished = integrity.unfinished.saturating_add(v.changing());
         }
+        if let Some(s) = &series60 {
+            let (mut files, mut dirs) = s.entries();
+            entries.append(&mut files);
+            folders.append(&mut dirs);
+            spans.push(s.span());
+            integrity.unfinished = integrity.unfinished.saturating_add(usize::from(s.unfinished()));
+        }
         integrity.cut_short = entries.iter().filter(|e| e.marks.has(Mark::CutShort)).count();
         entries.sort_by(|a, b| (&a.folder, &a.name, a.id).cmp(&(&b.folder, &b.name, b.id)));
         folders.sort_by(|a, b| (&a.folder, &a.name, a.id).cmp(&(&b.folder, &b.name, b.id)));
@@ -197,6 +221,7 @@ impl<'a> Media<'a> {
             image,
             objects,
             volume,
+            series60,
             spans: merged(spans),
             layout,
             entries,
@@ -230,9 +255,10 @@ impl<'a> Media<'a> {
     pub fn read(&self, id: EntryId) -> Result<Cow<'_, [u8]>, Refusal> {
         let entry = self.entry(id).ok_or(Refusal::NoEntry(id))?;
         let lost = entry.marks.has(Mark::NoData);
-        let bytes = match &self.volume {
+        let bytes = match (&self.series60, &self.volume) {
             _ if lost => None,
-            Some(v) if id.is_in_volume() => v.read_data(id).map(Cow::Owned),
+            (Some(s), _) => s.read_data(id),
+            (None, Some(v)) if id.is_in_volume() => v.read_data(id).map(Cow::Owned),
             _ => self.objects.read_data(id).map(Cow::Borrowed),
         };
         bytes.ok_or(Refusal::NoData(id))
@@ -242,8 +268,9 @@ impl<'a> Media<'a> {
     /// directory entry and its bytes. A file whose places did not change is the same file.
     #[must_use]
     pub fn extents(&self, id: EntryId) -> Vec<Range<usize>> {
-        merged(match &self.volume {
-            Some(v) if id.is_in_volume() => v.extents(id),
+        merged(match (&self.series60, &self.volume) {
+            (Some(s), _) => s.extents(id),
+            (None, Some(v)) if id.is_in_volume() => v.extents(id),
             _ => self.objects.extents(id),
         })
     }
@@ -260,10 +287,13 @@ impl<'a> Media<'a> {
         self.volume.as_ref().map(InSectors::bytes)
     }
 
-    /// The bytes the files and folders of that volume take, and those there are for them: how full the phone's memory is,
-    /// where it keeps its Gallery on such a volume.
+    /// The bytes the files and folders of that volume take, or a Series 60 phone's C: drive, and those there are for them: how
+    /// full the phone's memory is, where it keeps its Gallery on such a volume.
     #[must_use]
     pub fn volume_space(&self) -> Option<(u64, u64)> {
+        if let Some(s) = &self.series60 {
+            return Some(s.space());
+        }
         ngfxe_fmt_fat::Volume::open(self.volume()?).ok().map(|v| v.space())
     }
 
@@ -271,8 +301,9 @@ impl<'a> Media<'a> {
     /// place: the pieces before and after it stand `at` their own offsets of the file.
     #[must_use]
     pub fn pieces(&self, id: EntryId) -> Vec<Piece> {
-        match &self.volume {
-            Some(v) if id.is_in_volume() => v.pieces(id),
+        match (&self.series60, &self.volume) {
+            (Some(s), _) => s.pieces(id),
+            (None, Some(v)) if id.is_in_volume() => v.pieces(id),
             _ => self.objects.pieces(id),
         }
     }
@@ -295,6 +326,12 @@ impl<'a> Media<'a> {
         &self.integrity
     }
 
+    /// Whether a Series 60 phone's C: drive lost something that no file listed here needs, but the phone does.
+    #[must_use]
+    pub fn damaged(&self) -> bool {
+        self.series60.as_ref().is_some_and(Series60::damaged)
+    }
+
     /// The language pack's window in the image, when it holds one.
     #[must_use]
     pub fn window(&self) -> Option<&'a [u8]> {
@@ -309,10 +346,10 @@ impl<'a> Media<'a> {
         window.get(range)
     }
 
-    /// Marks the files that are in `set` as ones the phone came with.
+    /// Marks the files that are in `set` as ones the phone came with, as those in its ROM are.
     pub fn mark(&mut self, set: &PrebuiltSet) {
         for e in &mut self.entries {
-            if set.has(e) {
+            if e.store == Store::Rom || set.has(e) {
                 // a file the factory wrote is whole, whatever its format's end says
                 e.marks.remove(Mark::CutShort);
                 e.marks.add(Mark::Prebuilt);

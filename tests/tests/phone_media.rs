@@ -419,7 +419,7 @@ fn found_by(e: &Entry) -> FileRef {
         at: match e.store {
             Store::Fat => At::Path(fs::path(&folders, &e.name)),
             Store::FileManager => At::Id(e.id.0),
-            Store::Card => panic!("{}: a flash image has no memory card in", e.name),
+            Store::Card | Store::Drive | Store::Rom => panic!("{}: no such store in these phones' flash", e.name),
         },
         name: e.name.clone(),
         parent: None,

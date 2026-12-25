@@ -198,10 +198,14 @@ pub fn fat(data: &[u8]) {
 pub const PAGES: usize = (phone::PAGES_BASE - 0x0100_0000) as usize;
 
 /// A phone's flash image whose permanent memory is the input's, or, after a first byte with its low bit set, whose
-/// sector store is: hostile pages or blocks, as many as it fills, under a real firmware's tables. Every file is listed,
-/// read and placed; the files, their folders and the bytes they give are within what the image holds.
+/// sector store is: hostile pages or blocks, as many as it fills, under a real firmware's tables; after a first byte 2, a
+/// Series 60 phone's image whose ROM the input edits. Every file is listed, read and placed; the files, their folders and
+/// the bytes they give are within what the image holds.
 pub fn phone_media(data: &[u8]) {
     let (sel, rest) = pick(data);
+    if sel == 2 {
+        return series60(rest);
+    }
     if sel & 1 == 1 {
         const SECTORS: usize = (phone::SECTORS_BASE - 0x0100_0000) as usize;
         return image(SECTORS, rest);
@@ -209,6 +213,32 @@ pub fn phone_media(data: &[u8]) {
     image(PAGES, rest);
     // the input as a set's text
     let _ = PrebuiltSet::from_tsv(&String::from_utf8_lossy(rest));
+}
+
+/// A Series 60 phone's image, the bytes of its ROM changed as `edits` say (where, then a byte), read whole: the maps its
+/// boot code reads by and the ROM's tree of files are the image's word.
+fn series60(edits: &[u8]) {
+    use ngfxe_testkit::synth::wd2;
+    static IMAGE: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+    let made = || {
+        let tones: [(&str, &[u8]); 2] = [("Nokia/Sounds/a.mid", b"MThd"), ("Nokia/Sounds/b/c.amr", b"#!AMR\n")];
+        wd2::phone(&wd2::core(7), &tones, &crate::seeds::small_drive())
+    };
+    let mut image = IMAGE.get_or_init(made).clone();
+    for edit in edits.chunks_exact(4) {
+        let at = u32::from_le_bytes([edit[0], edit[1], edit[2], 0]) as usize;
+        image[at % (2 * wd2::DIE0 as usize)] = edit[3];
+    }
+    let Ok(m) = Media::open(&image) else { return };
+    let mut bytes = 0;
+    for e in m.entries() {
+        let b = m.read(e.id).expect("a listed file's bytes");
+        assert_eq!(b.len() as u64, e.size);
+        assert_eq!(b.len(), m.pieces(e.id).iter().map(|p| p.range.len()).sum::<usize>());
+        assert!(m.extents(e.id).iter().all(|r| r.end <= image.len()));
+        bytes += b.len();
+    }
+    assert!(bytes <= 2 * image.len(), "{bytes} bytes of files in {}", image.len());
 }
 
 /// The phone's image with `data` at offset `at`, read whole.

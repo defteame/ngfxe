@@ -34,7 +34,7 @@ pub struct Listed {
     pub kind: Kind,
     /// What says so.
     pub kind_by: By,
-    /// What keeps it: `file-manager` or `fat`.
+    /// What keeps it: `file-manager`, `fat`, `drive` or `rom`.
     pub store: &'static str,
     /// The type its store gives it.
     pub store_type: Option<u32>,
@@ -86,7 +86,10 @@ mod tests {
         assert_eq!(p["schema"]["const"], SCHEMA);
         assert_eq!(words(&p["kind"]), Kind::ALL.map(Kind::name));
         assert_eq!(words(&p["marks"]["items"]), Mark::ALL.map(Mark::name));
-        assert_eq!(words(&p["store"]), [Store::FileManager, Store::Fat].map(Store::name));
+        assert_eq!(
+            words(&p["store"]),
+            [Store::FileManager, Store::Fat, Store::Drive, Store::Rom].map(Store::name)
+        );
         let by = [By::Magic, By::StoreType, By::Extension].map(|b| serde_json::to_value(b).unwrap());
         assert_eq!(p["kind_by"]["enum"], serde_json::Value::from(by.to_vec()));
     }

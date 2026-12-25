@@ -82,8 +82,8 @@
       "description": "What says so: its bytes, the type its store gives it, or its name."
     },
     "store": {
-      "enum": ["file-manager", "fat"],
-      "description": "What keeps it: the phone's FileManager, or a FAT volume in its flash."
+      "enum": ["file-manager", "fat", "drive", "rom"],
+      "description": "What keeps it: the phone's FileManager, a FAT volume in its flash, or a Series 60 phone's C: drive or ROM."
     },
     "store_type": {
       "type": ["integer", "null"],

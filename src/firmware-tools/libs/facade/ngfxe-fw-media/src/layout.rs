@@ -86,6 +86,18 @@ impl Layout {
         }
     }
 
+    /// The parts of a Series 60 phone's image of `len` bytes: none of those here, as its files are on drives.
+    pub(crate) const fn of_drives(len: usize) -> Layout {
+        Layout {
+            mcu: 0..len,
+            window: None,
+            geometry: Geometry::none(Form::LITTLE),
+            sectors: None,
+            nand: None,
+            base: 0,
+        }
+    }
+
     /// Whether `image` is a little-endian phone's, whose Gallery is in a NAND.
     #[must_use]
     pub fn little_endian(image: &[u8]) -> bool {
