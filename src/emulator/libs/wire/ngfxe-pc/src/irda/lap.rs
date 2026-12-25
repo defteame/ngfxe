@@ -149,6 +149,11 @@ impl Slots {
     }
 }
 
+/// How long the far end has said nothing when it has given up asking for a connection.
+const QUIET: Duration = Duration::from_secs(1);
+/// The longest we wait for that: a phone that never stops asking is not waited for.
+const ASKS: Duration = Duration::from_secs(10);
+
 /// The pump's stop test, called after each frame it takes; true stops the pump.
 pub type Until<'a> = dyn FnMut(&mut Peer) -> Result<bool, Error> + 'a;
 
@@ -232,8 +237,18 @@ impl Peer {
         Ok(false)
     }
 
+    /// While the far end asks for a connection of its own, ours waits until it has been quiet for [`QUIET`]: a 6600 finds
+    /// a computer by itself, asks it five times, half a second apart, and takes a connection of ours that comes between,
+    /// but then answers nothing on it \[C:run\].
+    async fn let_it_ask(&mut self) -> Result<(), Error> {
+        self.log_info("the phone asks for a connection of its own; waiting");
+        let by = self.now() + ASKS;
+        while self.now() < by && self.air_recv(QUIET).await?.is_some() {}
+        Ok(())
+    }
+
     /// As the primary: an XID per slot, then the final XID (slot 0xFF, our discovery information), repeated until a
-    /// device answers (IrLAP §6.11); false when none did in `timeout`.
+    /// device answers (IrLAP §6.11) that does not ask for a connection itself; false when none did in `timeout`.
     ///
     /// # Errors
     ///
@@ -241,7 +256,7 @@ impl Peer {
     pub async fn discover(&mut self, timeout: Duration, slots: Slots) -> Result<bool, Error> {
         let flags = slots.flags();
         let deadline = self.now() + timeout;
-        while self.now() < deadline {
+        'round: while self.now() < deadline {
             let mut found = false;
             for s in 0..slots.count() {
                 let mut xid = vec![0x01];
@@ -250,6 +265,10 @@ impl Peer {
                 self.air_send(0xFF, XID_CMD | P, &xid);
                 let mut f = self.air_recv(secs(0.6)).await?;
                 while let Some(fr) = f {
+                    if fr[1] & !P == SNRM {
+                        self.let_it_ask().await?;
+                        continue 'round;
+                    }
                     if fr[1] & !P == XID_RSP && fr.len() >= 13 && !found {
                         let i = &fr[2..];
                         self.daddr = le_u32(i, 1).unwrap_or(0);
@@ -265,8 +284,12 @@ impl Peer {
             last.extend(Self::discovery_info());
             self.air_send(0xFF, XID_CMD | P, &last);
             if found {
-                let _ = self.air_recv(secs(0.3)).await?; // the final slot's time on the air
-                return Ok(true);
+                // the final slot's time on the air
+                if !matches!(self.air_recv(secs(0.3)).await?, Some(f) if f[1] & !P == SNRM) {
+                    return Ok(true);
+                }
+                self.let_it_ask().await?;
+                continue;
             }
             self.sleep(secs(0.5)).await;
         }
@@ -358,9 +381,10 @@ impl Peer {
         while self.now() < deadline {
             self.air_send(0xFF, SNRM | P, &snrm);
             let f = self.air_recv(secs(1.0)).await?;
-            if let Some(f) = f
-                && f[1] & !P == UA
-            {
+            let Some(f) = f else { continue };
+            if f[1] & !P == SNRM {
+                self.let_it_ask().await?;
+            } else if f[1] & !P == UA {
                 let theirs = qos_decode(f.get(10..).unwrap_or(&[]));
                 self.apply_qos(theirs);
                 self.begin(true);
@@ -524,7 +548,9 @@ impl Peer {
 
 #[cfg(test)]
 mod tests {
+    use super::super::air::{run, station};
     use super::*;
+    use crate::io::Task;
 
     #[test]
     fn qos_encodes_and_round_trips() {
@@ -560,5 +586,38 @@ mod tests {
         assert_eq!(name_of(0x09, 0x31), "RR nr=1");
         assert_eq!(name_of(0x09, 0x52), "I ns=1 nr=2");
         assert_eq!(name_of(0x09, 0x07), "U?");
+    }
+
+    // --- the air -----------------------------------------------------------------------------------------------------
+
+    /// A phone that answers the search and then asks for a connection of its own, as the 6600 does: whether the computer
+    /// let it finish, and then came again.
+    async fn phone(mut p: Peer) -> Result<bool, Error> {
+        assert!(p.answer_discovery(secs(5.0)).await?, "no search");
+        p.sleep(secs(1.0)).await;
+        let mut snrm = p.saddr.to_le_bytes().to_vec();
+        snrm.extend_from_slice(&p.daddr.to_le_bytes());
+        snrm.push(0x88);
+        let mut let_finish = true;
+        for _ in 0..5 {
+            p.air_send(0xFF, SNRM | P, &snrm);
+            let next = p.now() + secs(0.5);
+            while p.now() < next {
+                let left = next.saturating_sub(p.now());
+                let heard = p.air_recv(left).await?;
+                let_finish &= !matches!(heard, Some(f) if f[1] & !P == SNRM);
+            }
+        }
+        Ok(let_finish && p.answer_discovery(secs(10.0)).await? && p.accept_connection(secs(10.0)).await?)
+    }
+
+    async fn computer(mut p: Peer) -> Result<bool, Error> {
+        Ok(p.discover(secs(20.0), Slots::Six).await? && p.connect(secs(10.0)).await?)
+    }
+
+    #[test]
+    fn a_phone_asking_for_a_connection_is_let_finish() {
+        let ((a, ph), (b, pc)) = (station(1), station(2));
+        assert_eq!(run(&a, Task::new(phone(ph)), &b, Task::new(computer(pc))), Ok(true));
     }
 }
