@@ -58,10 +58,10 @@ const CASES: &[(&str, &[Case])] = &[
     ("mute", &[(&["img", "--mute"], Takes)]),
     // the user and the world
     ("keys", &[(&["img", "--keys", "250M:5"], Takes)]),
-    ("scenario", &[(&["img", "--scenario", "a.scn"], Refuses)]),
+    ("scenario", &[(&["img", "--scenario", "a.scn"], Takes)]),
     (
         "scenario-shots",
-        &[(&["img", "--scenario", "a.scn", "--scenario-shots", "d"], Refuses)],
+        &[(&["img", "--scenario", "a.scn", "--scenario-shots", "d"], Takes)],
     ),
     ("sms-in", &[(&["img", "--sms-in", "100M:+15551234:hi"], Takes)]),
     ("call-in", &[(&["img", "--call-in", "100M:+15551234"], Takes)]),

@@ -10,15 +10,15 @@
 //! dropped silently. The family's boot test walks every option [`run_command`] has and holds each to one side, so a new
 //! option fails until it is sorted.
 //!
-//! It takes: the image, the board, `--nor-out`, `--expect-flash-sha256`, `--power-hold`, `--sim`, `--keys`, the network
-//! (`--net`, `--sms-in`, `--call-in`, `--hangup`, `--settings-in`, `--mms-in`, `--mms-echo`, `--mms-out`,
-//! `--ota-offer`, `--internet-from`, `--internet-late`), the screenshots (`--screenshot`, `--shot-every`,
-//! `--shot-scale`), the sound (`--audio-out`), the microphone (`--mic`), the camera's scene (`--camera`), the run's
-//! length and pacing, the snapshots, the replay log, the FBUS cable and infrared (`--fbus-send`, `--fbus-until`,
-//! `--fbus-log`, `--fbus-walk`, `--fbus-tcp`, `--ir-tcp`, `--link-log`), the installs (`--install`, `--install-at`,
-//! `--install-over`), the instruments (`--trace`, `--fold-at`, `--watch`, `--watch-pc`, `--pc-hist`, `--mmio-*`,
-//! `--coverage`, `--uem-log`, `--swi-log`, `--poll-k`, `--report-top`), the watchdog's mode, `--quiet`, `--mute`,
-//! `--json`, `--no-landmarks` and `--placement`.
+//! It takes: the image, the board, `--nor-out`, `--expect-flash-sha256`, `--power-hold`, `--sim`, `--keys`, the
+//! scripted user (`--scenario`, `--scenario-shots`), the network (`--net`, `--sms-in`, `--call-in`, `--hangup`,
+//! `--settings-in`, `--mms-in`, `--mms-echo`, `--mms-out`, `--ota-offer`, `--internet-from`, `--internet-late`), the
+//! screenshots (`--screenshot`, `--shot-every`, `--shot-scale`), the sound (`--audio-out`), the microphone (`--mic`),
+//! the camera's scene (`--camera`), the run's length and pacing, the snapshots, the replay log, the FBUS cable and
+//! infrared (`--fbus-send`, `--fbus-until`, `--fbus-log`, `--fbus-walk`, `--fbus-tcp`, `--ir-tcp`, `--link-log`), the
+//! installs (`--install`, `--install-at`, `--install-over`), the instruments (`--trace`, `--fold-at`, `--watch`,
+//! `--watch-pc`, `--pc-hist`, `--mmio-*`, `--coverage`, `--uem-log`, `--swi-log`, `--poll-k`, `--report-top`), the
+//! watchdog's mode, `--quiet`, `--mute`, `--json`, `--no-landmarks` and `--placement`.
 
 use std::ffi::OsString;
 
@@ -30,8 +30,6 @@ use ngfxe_host::console::{Console, To};
 
 use super::front::Front;
 
-/// No scripted user at this rung.
-const NO_UI: &str = "this family's node has no scripted user yet";
 /// Nothing but the PC's links and the plain plugs is connected at the node's ports.
 const NO_LINK: &str =
     "only the FBUS cable, infrared and the plain plugs (--keys) connect at this family's node's ports yet";
@@ -145,8 +143,6 @@ fn refused(o: &SessionOptions, front: &Front, dsp: &DspRequest) -> Vec<String> {
         "this family's node holds both DSP cores",
     );
     // the user and the world
-    no(o.scripts.scenario.is_some(), "--scenario", NO_UI);
-    no(o.scripts.scenario_shots.is_some(), "--scenario-shots", NO_UI);
     no(
         o.battery.cell.is_some(),
         "--battery",
@@ -207,6 +203,10 @@ fn refused(o: &SessionOptions, front: &Front, dsp: &DspRequest) -> Vec<String> {
         "--poc-link",
         "this family's phone has no push-to-talk client",
     );
-    no(front.sounds.is_some(), "--sounds", NO_UI);
+    no(
+        front.sounds.is_some(),
+        "--sounds",
+        "this family's runs take the built-in sounds from their default folder",
+    );
     v
 }
