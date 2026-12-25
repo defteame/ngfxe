@@ -219,8 +219,10 @@ fn written_code_drops_its_blocks() {
     let mut d = dispatcher(Safe::new(), 1);
     let r = d.find(0x2000, true, &c).expect("made");
     assert_eq!(d.spans(r), &[(0x2000, 0x2006)]);
+    assert_eq!(d.find(0x2000, true, &c), Some(r));
     d.invalidate(0x3000, 0x3004);
     assert_eq!(d.len(), 1, "another page: kept");
+    assert_eq!(d.again(0x2000, true), Some((r, 0)), "and where it was");
     d.invalidate(0x2004, 0x2006);
     assert_eq!((d.len(), d.stats.dropped), (0, 1));
     assert!(d.find(0x2000, true, &c).is_some(), "made again");

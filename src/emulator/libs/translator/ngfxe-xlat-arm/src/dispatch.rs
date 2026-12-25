@@ -1497,15 +1497,16 @@ impl<E: Executor<G>, G: ArmGuest> Dispatcher<E, G> {
         &self.stops
     }
 
-    /// Drops the blocks whose spans meet `[lo, hi)` (their code written), every link, the jump cache and the refusals.
+    /// Drops the blocks whose spans meet `[lo, hi)` (their code written) and the refusals; with a block every link and the
+    /// jump cache.
     pub fn invalidate(&mut self, lo: u32, hi: u32) {
         self.epoch += 1;
         let n = self
             .blocks
             .remove_where(|k| k.spans.iter().any(|s| s.0 < hi && lo < s.1), |k| k.key);
-        self.jc.fill((u32::MAX, 0, 0));
         self.failed.clear();
         if n != 0 {
+            self.jc.fill((u32::MAX, 0, 0));
             self.stats.dropped += n as u64;
             self.frame.head.link_gen += 1;
             self.purge_resumes();
