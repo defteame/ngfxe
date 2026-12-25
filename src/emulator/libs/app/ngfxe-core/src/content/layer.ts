@@ -19,6 +19,10 @@
 //   phone's words); the PC's steps go into the phone's log through the core, as the desktop's do.
 // - **Personal data** goes to the page as `personal` (how far each list is) and `personal_found` (a list, read). This
 //   layer keeps none of it, and none of it is logged.
+// - **What the phone sends to the PC** (over infrared) stays in the PC's module and goes to the page as `received`: which
+//   files, how far each is. Their bytes go out only when the page asks for one's (`file_bytes`) or the person saves them
+//   (`save_files`, answered by a download), by ids that no file of the phone's own has (`isReceived`); `clear_received`
+//   lets them go.
 // - A failure of the PC's module (it did not load, or it trapped) is reported as a notice; the machine runs on. A load
 //   that does not end is a failure too, and the next request loads it again.
 // - The requests are taken one after another, but a stop: it is taken at once, and ends what still waits for its turn.
@@ -28,15 +32,18 @@ import type {
   Event,
   FilesDeleted,
   FilesDeleting,
+  FilesSaved,
   PcPhone,
   PersonalFound,
   PersonalList,
   PersonalRow,
   PersonalView,
   QueueCmd,
+  ReceivedView,
 } from "../generated/protocol.ts";
 import { PROTOCOL } from "../generated/protocol.ts";
 import { errorText } from "../images/rust-str.ts";
+import { isReceived } from "../phone-files/received.ts";
 import { type CoreModule, type Port, commandOf, interpose } from "../worker/layer.ts";
 import { Stalled, within } from "../worker/stall.ts";
 
@@ -61,7 +68,24 @@ export interface VirtualPc {
   stop_delete(): void;
   deleting(): string | undefined;
   deleted(): string[];
+  received(): string | undefined;
+  clear_received(ids: string[]): void;
+  received_file(id: string): PhoneSent | undefined;
+  received_download(ids: string[], today: string): PhoneSentDownload | undefined;
   free(): void;
+}
+
+/** A file the phone sent (the glue's own type of this name). */
+export interface PhoneSent {
+  name: string;
+  mime: string;
+  bytes: Uint8Array<ArrayBuffer>;
+}
+
+/** Files the phone sent as one download (the glue's own type of this name). */
+export interface PhoneSentDownload extends PhoneSent {
+  files: number;
+  size: number;
 }
 
 /** The PC module, loaded and instantiated. */
@@ -96,6 +120,15 @@ async function bytesOf(f: unknown): Promise<Uint8Array> {
 const NO_PHONE = "Start the phone first: its contacts and messages are read while it runs.";
 /** Why files are not deleted: no phone runs (`words::NO_PHONE`, ngfxe-app-model's src/files.rs). */
 const NO_PHONE_TO_CHANGE = "Start the phone first: its files are changed while it runs.";
+/** Why a file the phone sent is not given: it was let go, or its phone closed. */
+const NOT_HERE = "This file from the phone is no longer here";
+
+/** The day as a file's name has it, by this computer's clock: `2026-12-25`. */
+function dayOf(t: Date): string {
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${String(t.getFullYear())}-${two(t.getMonth() + 1)}-${two(t.getDate())}`;
+}
+
 /** A delete that was cancelled (`words::STOPPED`, ngfxe-app-model's src/files.rs). */
 const DELETE_STOPPED = "Cancelled. The list shows what is left.";
 
@@ -165,7 +198,64 @@ export class Content {
       this.queue(() => this.remove(ask));
       return true;
     }
+    const req = (data as { req?: unknown }).req;
+    if (c?.type === "file_bytes" && typeof c.id === "string" && isReceived(c.id)) {
+      this.giveReceived(c.id, c.picture === true, req);
+      return true;
+    }
+    const ids = Array.isArray(c?.ids) ? c.ids.map(String) : [];
+    if (c?.type === "save_files" && ids.some(isReceived)) {
+      this.saveReceived(ids, req);
+      return true;
+    }
+    if (c?.type === "clear_received") {
+      if (this.broken === null) this.pc?.clear_received(ids);
+      this.flush();
+      return true;
+    }
     return false;
+  }
+
+  /** A file the phone sent, to the page. */
+  private giveReceived(id: string, picture: boolean, req: unknown): void {
+    const refuse = (error: string) => {
+      this.answer({ type: "file_bytes", key: "", id, error }, req);
+    };
+    const f = this.broken === null ? this.pc?.received_file(id) : undefined;
+    if (f === undefined) {
+      refuse(NOT_HERE);
+      return;
+    }
+    // the page decodes a picture itself: `kind` is its word for one it has no other way for
+    if (picture) {
+      refuse("kind");
+      return;
+    }
+    this.answer({ type: "file_bytes", key: "", id, mime: f.mime }, req, new Blob([f.bytes], { type: f.mime }));
+  }
+
+  /** Files the phone sent, saved: a download, then what it held. */
+  private saveReceived(ids: string[], req: unknown): void {
+    let d: PhoneSentDownload | undefined;
+    try {
+      d = this.broken === null ? this.pc?.received_download(ids, dayOf(new Date())) : undefined;
+    } catch (e) {
+      this.answer({ type: "failed", message: `Not saved: ${errorText(e)}` }, req);
+      return;
+    }
+    if (d === undefined) {
+      this.answer({ type: "failed", message: NOT_HERE }, req);
+      return;
+    }
+    this.answer({ type: "download", name: d.name }, req, new Blob([d.bytes], { type: d.mime }));
+    const saved: FilesSaved = { key: "", name: d.name, files: d.files, bytes: d.size };
+    this.answer({ type: "files_saved", ...saved }, req);
+  }
+
+  /** An answer to the page's request `req`, `blob` beside it. */
+  private answer(event: Event, req: unknown, blob?: Blob): void {
+    const to = typeof req === "number" ? { req } : {};
+    this.out.postMessage({ protocol: PROTOCOL, event, ...to, ...(blob === undefined ? {} : { blob }) }, []);
   }
 
   /** The person stopped the reads: the PC's, and those whose turn has not come. */
@@ -227,6 +317,10 @@ export class Content {
     }
     for (const f of this.pc?.deleted() ?? []) {
       this.ended(JSON.parse(f) as FilesDeleted);
+    }
+    const r = this.pc?.received();
+    if (r !== undefined) {
+      this.post({ type: "received", ...(JSON.parse(r) as ReceivedView) });
     }
   }
 

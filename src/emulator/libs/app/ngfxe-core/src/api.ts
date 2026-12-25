@@ -574,6 +574,9 @@ export interface NgfxeCore {
    *  their parts; `personal`: a list or some messages that `readPersonal` gave, beside them, contacts with messages or
    *  calls for the names alone. */
   saveFiles(key: string, ids: readonly string[], personal?: PersonalData): Promise<FilesSaved>;
+  /** Lets files the running phone sent go (the `received` event's, which follows); one that is coming stays. `fileBytes`,
+   *  `filePicture` and `saveFiles` take them by their ids too, with no key. */
+  clearReceived(ids: readonly string[]): void;
   /** *Export all content…*: a phone's files of the kinds given with a README, in the phone's own folders; resolves as
    *  `saveFiles` does. The files need not be open. */
   exportFiles(key: string, what: FilesExport): Promise<FilesSaved>;

@@ -19,6 +19,7 @@ use std::time::Duration;
 
 use crate::content::cable::{Exchanged, PcIdent, Seen};
 use crate::content::flow::{CANCELLED, Flow, FlowOptions, OnCable, PcPort};
+use crate::content::received::{Received, ReceivedView};
 use crate::content::tasks::Tasks;
 use crate::content::{ContentFile, ContentView, QueueCmd};
 use crate::files::{FileHeld, FilesDeleted, FilesDeleting, FolderHeld};
@@ -70,6 +71,8 @@ impl PcPort for Engines {
 pub struct PcModule {
     flow: Flow,
     tasks: Tasks,
+    /// The files the phone sent.
+    received: Received,
     /// A task ran since the last item: the next turn at the cable is an install's.
     task_last: bool,
     engines: Engines,
@@ -101,6 +104,7 @@ impl PcModule {
                 },
             ),
             tasks: Tasks::default(),
+            received: Received::default(),
             task_last: false,
             engines: Engines {
                 pcs: [None, None],
@@ -122,6 +126,22 @@ impl PcModule {
     /// [`PcModule::add`], into a folder of the phone's a person chose ([`Flow::add_into`]).
     pub fn add_into(&mut self, files: Vec<ContentFile>, folder: Option<&FolderHeld>) -> Vec<u32> {
         self.flow.add_into(files, folder)
+    }
+
+    /// The files the phone sent.
+    #[must_use]
+    pub const fn received(&self) -> &Received {
+        &self.received
+    }
+
+    /// The files the phone sent, when they changed since the last call; at first, once the PC listens, none.
+    pub fn received_changed(&mut self) -> Option<ReceivedView> {
+        self.received.view_changed()
+    }
+
+    /// Files the phone sent, no longer kept ([`Received::clear`]).
+    pub fn clear_received(&mut self, ids: &[String]) {
+        self.received.clear(ids);
     }
 
     /// Lists of the phone's personal data to read ([`Tasks::read`]).

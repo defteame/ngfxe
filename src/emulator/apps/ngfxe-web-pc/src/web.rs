@@ -24,7 +24,26 @@ fn strings(a: &Array) -> Vec<String> {
     a.iter().filter_map(|v| v.as_string()).collect()
 }
 
-/// One phone's virtual PC: the install flow, the reads of personal data and the engines.
+/// A file for the page: `{ name, mime, bytes }`, and with `saved` (how many of the phone's files it holds, and their length)
+/// `{ files, size }` beside them.
+fn file(name: &str, mime: &str, bytes: &[u8], saved: Option<(u32, u64)>) -> Result<Object, JsValue> {
+    let o = Object::new();
+    Reflect::set(&o, &"name".into(), &JsValue::from_str(name))?;
+    Reflect::set(&o, &"mime".into(), &JsValue::from_str(mime))?;
+    Reflect::set(&o, &"bytes".into(), &Uint8Array::from(bytes))?;
+    if let Some((files, size)) = saved {
+        Reflect::set(&o, &"files".into(), &JsValue::from(files))?;
+        // a length: far below what a double holds whole
+        #[allow(
+            clippy::cast_precision_loss,
+            reason = "the bytes of files held in this module's memory"
+        )]
+        Reflect::set(&o, &"size".into(), &JsValue::from_f64(size as f64))?;
+    }
+    Ok(o)
+}
+
+/// One phone's virtual PC: the install flow, the reads of personal data, the files the phone sent and the engines.
 #[wasm_bindgen]
 pub struct VirtualPc {
     m: PcModule,
@@ -196,5 +215,37 @@ impl VirtualPc {
     pub fn deleted(&mut self) -> Vec<String> {
         let ended = self.m.files_deleted();
         ended.iter().filter_map(|d| serde_json::to_string(d).ok()).collect()
+    }
+
+    /// The files the phone sent (the protocol's `ReceivedView` as JSON), when they changed since the last call.
+    #[must_use]
+    pub fn received(&mut self) -> Option<String> {
+        self.m.received_changed().and_then(|v| serde_json::to_string(&v).ok())
+    }
+
+    /// Lets files the phone sent go, by their ids (a string array).
+    pub fn clear_received(&mut self, ids: &Array) {
+        self.m.clear_received(&strings(ids));
+    }
+
+    /// A file the phone sent, `{ name, mime, bytes }`: none where it is not here.
+    ///
+    /// # Errors
+    /// Only if the result object cannot be written.
+    pub fn received_file(&self, id: &str) -> Result<Option<Object>, JsValue> {
+        let f = self.m.received().file(id);
+        f.map(|f| file(&f.name, f.kind.mime(), f.bytes, None)).transpose()
+    }
+
+    /// Files the phone sent as one download, `{ name, mime, bytes, files, size }`: a file as it is, several in a zip named by
+    /// `today` (`2026-12-25`); none where none of them is here.
+    ///
+    /// # Errors
+    /// They are more than a zip holds.
+    pub fn received_download(&self, ids: &Array, today: &str) -> Result<Option<Object>, JsValue> {
+        let d = self.m.received().download(&strings(ids), today);
+        d.map_err(|e| JsValue::from_str(&e))?
+            .map(|d| file(&d.name, d.kind.mime(), &d.bytes, Some((d.files, d.size))))
+            .transpose()
     }
 }

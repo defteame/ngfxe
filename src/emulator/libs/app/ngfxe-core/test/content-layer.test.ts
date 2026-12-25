@@ -9,9 +9,24 @@
 
 import { describe, expect, it, vi } from "vitest";
 
-import type { ContentView, Event, PersonalFound, PersonalList, PersonalRow } from "../src/generated/protocol.ts";
+import type {
+  ContentView,
+  Event,
+  PersonalFound,
+  PersonalList,
+  PersonalRow,
+  ReceivedView,
+} from "../src/generated/protocol.ts";
 import { PROTOCOL } from "../src/generated/protocol.ts";
-import { type CoreHandle, type LoadPc, type PcModule, type VirtualPc, withContent } from "../src/content/layer.ts";
+import {
+  type CoreHandle,
+  type LoadPc,
+  type PcModule,
+  type PhoneSent,
+  type PhoneSentDownload,
+  type VirtualPc,
+  withContent,
+} from "../src/content/layer.ts";
 
 /** A PC the fake module made: what it was given, what it answers. */
 class FakePc implements VirtualPc {
@@ -27,6 +42,9 @@ class FakePc implements VirtualPc {
   rows: PersonalRow[] = [];
   moved = false;
   found: PersonalFound[] = [];
+  /** The files the phone sent, by id. */
+  sent = new Map<string, PhoneSent>();
+  sentMoved = false;
   private changed = false;
   readonly product: string;
   readonly version: string;
@@ -126,6 +144,42 @@ class FakePc implements VirtualPc {
     return this.ends.splice(0);
   }
 
+  received(): string | undefined {
+    if (!this.sentMoved) return undefined;
+    this.sentMoved = false;
+    const view: ReceivedView = {
+      pc: "ngfxe PC",
+      files: [...this.sent].map(([id, f]) => ({
+        id,
+        name: f.name,
+        kind: "vcard" as const,
+        kind_by: "magic" as const,
+        size: f.bytes.length,
+        stage: { stage: "here" as const },
+      })),
+    };
+    return JSON.stringify(view);
+  }
+
+  clear_received(ids: string[]): void {
+    for (const id of ids) this.sent.delete(id);
+    this.sentMoved = true;
+  }
+
+  received_file(id: string): PhoneSent | undefined {
+    return this.sent.get(id);
+  }
+
+  received_download(ids: string[], today: string): PhoneSentDownload | undefined {
+    const files = ids.flatMap((id) => this.sent.get(id) ?? []);
+    const [first] = files;
+    if (first === undefined) return undefined;
+    const size = files.reduce((n, f) => n + f.bytes.length, 0);
+    return files.length === 1
+      ? { ...first, files: 1, size }
+      : { name: `${today}.zip`, mime: "application/zip", bytes: new Uint8Array([0]), files: files.length, size };
+  }
+
   free(): void {
     this.freed = true;
   }
@@ -172,16 +226,21 @@ function fakeCore() {
 function started(load: LoadPc, loadMs?: number) {
   const { state, core } = fakeCore();
   const seen: Event[] = [];
+  const answers: { event: Event; req?: number; blob?: Blob }[] = [];
   const page = {
     onmessage: null as ((ev: MessageEvent) => void) | null,
     postMessage(m: unknown) {
-      seen.push((m as { event: Event }).event);
+      const { event, req, blob } = m as { event: Event; req?: number; blob?: Blob };
+      seen.push(event);
+      if (req !== undefined) answers.push({ event, req, ...(blob === undefined ? {} : { blob }) });
     },
   };
   withContent(core, load, loadMs).start(page);
   const say = (command: object, files?: unknown[]) =>
     page.onmessage?.({ data: { protocol: PROTOCOL, command, ...(files ? { files } : {}) } } as MessageEvent);
-  return { state, seen, say };
+  const ask = (req: number, command: object) =>
+    page.onmessage?.({ data: { protocol: PROTOCOL, command, req } } as MessageEvent);
+  return { state, seen, answers, say, ask };
 }
 
 const settle = () => new Promise((ok) => setTimeout(ok, 0));
@@ -463,6 +522,51 @@ describe("the content layer", () => {
     expect(none.seen).toEqual([
       { type: "files_deleted", files: 0, error: "Start the phone first: its files are changed while it runs." },
     ]);
+  });
+
+  it("gives and saves what the phone sent, by its own ids, only when the page asks", async () => {
+    FakePc.made = [];
+    const { load } = loader();
+    const { state, seen, answers, say, ask } = started(load);
+    say({ type: "install", names: ["a.gif"] }, [new Uint8Array([1])]);
+    await settle();
+    await settle();
+    const pc = had(FakePc.made[0], "PC module");
+    pc.sent.set("received/1", { name: "Iris.vcf", mime: "text/x-vcard", bytes: new Uint8Array([1, 2]) });
+    pc.sent.set("received/2", { name: "Otto.vcf", mime: "text/x-vcard", bytes: new Uint8Array([3]) });
+    pc.sentMoved = true;
+    const args = [1n, 2n, 0, new Uint8Array(), new Uint8Array(), [], [], 0] as never[];
+    had(state.hook, "hook")(...args);
+    expect(seen.at(-1)).toMatchObject({ type: "received", files: [{ id: "received/1" }, { id: "received/2" }] });
+    // nothing goes out by itself
+    expect(seen.some((e) => e.type === "download")).toBe(false);
+    ask(7, { type: "file_bytes", key: "", id: "received/1" });
+    ask(8, { type: "file_bytes", key: "", id: "received/1", picture: true });
+    ask(9, { type: "file_bytes", key: "", id: "received/5" });
+    ask(10, { type: "save_files", key: "", ids: ["received/1"] });
+    ask(11, { type: "save_files", key: "", ids: ["received/1", "received/2"] });
+    ask(12, { type: "save_files", key: "", ids: ["received/5"] });
+    const words = answers.map((a) => [a.req, a.event.type, a.blob?.size ?? null]);
+    expect(words).toEqual([
+      [7, "file_bytes", 2],
+      [8, "file_bytes", null],
+      [9, "file_bytes", null],
+      [10, "download", 2],
+      [10, "files_saved", null],
+      [11, "download", 1],
+      [11, "files_saved", null],
+      [12, "failed", null],
+    ]);
+    expect(answers[1]?.event).toMatchObject({ error: "kind" });
+    expect(answers[4]?.event).toEqual({ type: "files_saved", key: "", name: "Iris.vcf", files: 1, bytes: 2 });
+    expect(answers[5]?.event).toMatchObject({ name: expect.stringMatching(/^\d{4}-\d\d-\d\d\.zip$/) as string });
+    expect(answers[6]?.event).toMatchObject({ files: 2, bytes: 3 });
+    say({ type: "clear_received", ids: ["received/1"] });
+    expect(seen.at(-1)).toMatchObject({ type: "received", files: [{ id: "received/2" }] });
+    expect(state.got).toEqual([]);
+    // the phone's own files are not the layer's
+    say({ type: "save_files", key: "", ids: ["a/1"] });
+    expect(state.got).toHaveLength(1);
   });
 
   it("hands an install the folder a person chose", async () => {

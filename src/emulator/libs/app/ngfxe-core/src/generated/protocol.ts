@@ -265,6 +265,19 @@ files: Array<FileHeld>, };
 export type AppKind = "game" | "app";
 
 /**
+ * Where a file the phone sends stands.
+ */
+export type Arriving = { "stage": "coming",
+/**
+ * The bytes here.
+ */
+done: number,
+/**
+ * Of, where the phone said how long it is.
+ */
+total?: number, } | { "stage": "here" } | { "stage": "broken" };
+
+/**
  * A gap in the sound as a listener hears it: its start (the driver's wall clock), its length and what it was.
  */
 export type AudioGap = {
@@ -1092,7 +1105,11 @@ folder?: FolderHeld, } | { "type": "content",
 /**
  * What.
  */
-cmd: QueueCmd, } | { "type": "pick",
+cmd: QueueCmd, } | { "type": "clear_received",
+/**
+ * Their ids.
+ */
+ids: Array<string>, } | { "type": "pick",
 /**
  * What for.
  */
@@ -1280,7 +1297,8 @@ picture?: boolean, } | { "type": "save_files",
  */
 key: string,
 /**
- * The files' ids, in the order shown: files, multimedia messages and their parts.
+ * The files' ids, in the order shown: files, multimedia messages and their parts; or files the running phone
+ * sent ([`Event::Received`]), with no key and nothing else beside them.
  */
 ids: Array<string>,
 /**
@@ -2074,7 +2092,7 @@ id: string,
 /**
  * Where it stands.
  */
-transfer: ImageTransfer, } | { "type": "content" } & ContentView | { "type": "devices",
+transfer: ImageTransfer, } | { "type": "content" } & ContentView | { "type": "received" } & ReceivedView | { "type": "devices",
 /**
  * The cameras.
  */
@@ -5566,6 +5584,48 @@ item: number,
  * Whether the phone's file is replaced.
  */
 replace: boolean, };
+
+/**
+ * A file the phone sent.
+ */
+export type ReceivedFile = {
+/**
+ * Its id: what the protocol's `file_bytes` and `save_files` take, with no phone's key.
+ */
+id: string,
+/**
+ * Its name as it may be shown; none where the phone gave none.
+ */
+name?: string,
+/**
+ * What it is: by its name while it comes, by its bytes once it is here.
+ */
+kind: Kind,
+/**
+ * What told its kind.
+ */
+kind_by: By,
+/**
+ * Its length, bytes: as far as known while it comes.
+ */
+size: number,
+/**
+ * Where it stands.
+ */
+stage: Arriving, };
+
+/**
+ * The files the phone sent, as a frontend shows them, in the order they came.
+ */
+export type ReceivedView = {
+/**
+ * What a phone that shows a PC's name calls this one: what its person picks there.
+ */
+pc: string,
+/**
+ * The files.
+ */
+files: Array<ReceivedFile>, };
 
 /**
  * Who said no.

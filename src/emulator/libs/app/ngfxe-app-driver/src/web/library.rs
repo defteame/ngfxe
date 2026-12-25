@@ -295,6 +295,7 @@ pub async fn request(w: &Shared, msg: Command, x: Extras) {
         | Command::StopPersonal
         | Command::DeleteFiles { .. }
         | Command::StopDelete
+        | Command::ClearReceived { .. }
         | Command::MakeCard { .. }
         | Command::Pick { .. }
         | Command::Drop { .. }

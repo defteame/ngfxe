@@ -229,6 +229,7 @@ fn page_json(c: &Command) -> serde_json::Value {
         Command::StopPersonal => json!({"type": "stop_personal"}),
         Command::DeleteFiles { files } => json!({"type": "delete_files", "files": files}),
         Command::StopDelete => json!({"type": "stop_delete"}),
+        Command::ClearReceived { ids } => json!({"type": "clear_received", "ids": ids}),
         Command::CancelFiles { key } => json!({"type": "cancel_files", "key": key}),
     }
 }
@@ -556,6 +557,9 @@ fn every_files_command() -> Vec<Command> {
             ],
         },
         Command::StopDelete,
+        Command::ClearReceived {
+            ids: vec!["received/1".into(), "received/2".into()],
+        },
         Command::CancelFiles { key: key() },
     ]
 }
@@ -1328,6 +1332,7 @@ fn every_command() -> Vec<Command> {
             | Command::StopPersonal
             | Command::DeleteFiles { .. }
             | Command::StopDelete
+            | Command::ClearReceived { .. }
             | Command::CancelFiles { .. } => {}
         }
     }

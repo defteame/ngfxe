@@ -36,6 +36,7 @@ pub mod cable;
 pub mod flow;
 #[cfg(feature = "content")]
 pub mod module;
+pub mod received;
 #[cfg(feature = "content")]
 pub mod tasks;
 

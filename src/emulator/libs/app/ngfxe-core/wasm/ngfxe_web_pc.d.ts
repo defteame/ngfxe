@@ -26,7 +26,21 @@ export interface PcAnswer {
   busy: boolean;
 }
 
-/** The browser's virtual PC of one phone: the install flow, the reads of personal data and the PC's engines. */
+/** A file the phone sent. */
+export interface PhoneSent {
+  name: string;
+  mime: string;
+  bytes: Uint8Array<ArrayBuffer>;
+}
+
+/** Files the phone sent as one download: how many it holds, and their length together. */
+export interface PhoneSentDownload extends PhoneSent {
+  files: number;
+  size: number;
+}
+
+/** The browser's virtual PC of one phone: the install flow, the reads of personal data, the files the phone sent and the
+ *  PC's engines. */
 export class VirtualPc {
   free(): void;
   /** The running phone's (the core's `pc_ident`): its identity and the links its board has (bits). */
@@ -66,4 +80,13 @@ export class VirtualPc {
   deleting(): string | undefined;
   /** The deletes that ended since the last call (each the protocol's `FilesDeleted`, JSON). */
   deleted(): string[];
+  /** The files the phone sent (the protocol's `ReceivedView`, JSON) when they changed since the last call. */
+  received(): string | undefined;
+  /** Lets files the phone sent go. */
+  clear_received(ids: string[]): void;
+  /** A file the phone sent; none where it is not here. */
+  received_file(id: string): PhoneSent | undefined;
+  /** Files the phone sent as one download, a zip of several named by `today` (`2026-12-25`); none where none is here. Throws
+   *  when they are more than a zip holds. */
+  received_download(ids: string[], today: string): PhoneSentDownload | undefined;
 }

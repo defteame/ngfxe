@@ -12,7 +12,7 @@ use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use ngfxe_app_proto::protocol::FilesSaved;
+use ngfxe_app_proto::protocol::{FilesSaved, LeftOut};
 use ngfxe_media::Kind;
 
 use crate::batch::{Batch, Item, Next};
@@ -283,6 +283,66 @@ enum Refused {
     All(String),
 }
 
+/// A file that is in no listing of a phone's files: one the running phone sent to the PC.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Given {
+    /// Its name as any computer takes it.
+    pub name: String,
+    /// What it is.
+    pub kind: Kind,
+    /// Its bytes.
+    pub bytes: Vec<u8>,
+}
+
+/// Writes `files` as a batch's are written, one to its path or each into the folder: what it did. A file that is not
+/// written is left out with why, and the rest goes on.
+///
+/// # Errors
+/// The folder is not there and cannot be made, or `to` is for a batch alone, in words.
+pub fn save_given(files: Vec<Given>, to: &To) -> Result<FilesSaved, String> {
+    let dir = match to {
+        To::File(p) => p.parent(),
+        To::Folder(d) => {
+            std::fs::create_dir_all(d).map_err(|e| format!("Nothing saved: {}", words(&e)))?;
+            Some(d.as_path())
+        }
+        To::NewFolder(_) | To::Zip(_) => return Err("Nothing saved: these files go one by one".to_owned()),
+    };
+    dir.into_iter().for_each(clean);
+    let mut out = FilesSaved::default();
+    let mut at = None;
+    for f in files {
+        let path = match to {
+            To::Folder(d) => d.join(&f.name),
+            To::File(p) | To::NewFolder(p) | To::Zip(p) => p.clone(),
+        };
+        match write_new(&path, &f.bytes, None) {
+            Ok(p) => {
+                if always_marked(f.kind) {
+                    mark(&p);
+                }
+                out.files += 1;
+                out.bytes += u64::try_from(f.bytes.len()).unwrap_or(u64::MAX);
+                at = Some(p);
+            }
+            Err(e) => out.left_out.push(LeftOut {
+                name: f.name,
+                why: words(&e),
+            }),
+        }
+    }
+    if let To::Folder(d) = to {
+        at = Some(d.clone());
+    }
+    out.name = at
+        .as_ref()
+        .and_then(|p| p.file_name())
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    out.path = at.map(|p| p.display().to_string());
+    Ok(out)
+}
+
 /// Writes `b` to `to`, its files marked as from the internet where `elsewhere`: what it did. The files being written by
 /// the phone are waited for, [`WRITING`] at most.
 ///
@@ -522,6 +582,41 @@ mod tests {
             },
         );
         assert_eq!(all.map(|a| a.len()), Ok(4));
+    }
+
+    /// Files that came from the running phone go where the person said, each whole, none over one that is there; one that
+    /// can't be written doesn't keep the others.
+    #[test]
+    fn files_from_a_running_phone_go_where_they_are_told() {
+        let dir = TempDir::new("given").expect("a scratch folder");
+        let given = |name: &str, bytes: &[u8]| Given {
+            name: name.to_owned(),
+            kind: Kind::VCard,
+            bytes: bytes.to_vec(),
+        };
+        let to = dir.path().join("Iris.vcf");
+        for (n, name) in [(1, "Iris.vcf"), (2, "Iris (2).vcf")] {
+            let r = save_given(vec![given("other.vcf", b"iris")], &To::File(to.clone())).expect("saved");
+            assert_eq!((r.files, r.bytes, r.name.as_str()), (1, 4, name));
+            assert_eq!(names(dir.path()).len(), n);
+        }
+        let into = dir.path().join("cards");
+        let files = vec![
+            given("a.vcf", b"a"),
+            given("a.vcf", b"b"),
+            given("no/such/folder.vcf", b"c"),
+        ];
+        let r = save_given(files, &To::Folder(into.clone())).expect("saved");
+        assert_eq!((r.files, r.bytes, r.name.as_str()), (2, 2, "cards"));
+        assert_eq!(
+            r.left_out.iter().map(|l| l.name.as_str()).collect::<Vec<_>>(),
+            ["no/such/folder.vcf"]
+        );
+        assert_eq!(
+            std::fs::read(into.join("a (2).vcf")).ok().as_deref(),
+            Some(b"b".as_slice())
+        );
+        assert!(save_given(Vec::new(), &To::Zip(to)).is_err());
     }
 
     /// A process ended as it wrote leaves nothing under a name of the person's, and what it leaves goes at the next save.

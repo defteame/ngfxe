@@ -57,6 +57,7 @@ import { laysOf, withFamilies } from "./families.ts";
 import type { Lay } from "./images/rules.ts";
 import type { Factory } from "./factory/host.ts";
 import { CoreFiles, type FilesExport, type PhoneFilesHost } from "./phone-files/files.ts";
+import { isReceived } from "./phone-files/received.ts";
 import type { CardChanged } from "./phone-files/messages.ts";
 import { type FilesWorker, PageFiles } from "./phone-files/page.ts";
 import { importFiles } from "./files.ts";
@@ -241,6 +242,8 @@ export class Client implements NgfxeCore {
   /** Where a phone's own files are read (./phone-files/files.ts): by the core's host, or by this page's files workers
    *  where one is given (the browser's). */
   private readonly phoneFiles: PhoneFilesHost;
+  /** Where the files the running phone sent are given and saved: by the core's side, whoever reads the phone's own. */
+  private readonly sentFiles: CoreFiles;
   /** The key of the phone started last: what the empty key names. */
   private started = "";
   /** The page's network listeners, removed when the core is ended (`watchNetwork`). */
@@ -257,14 +260,15 @@ export class Client implements NgfxeCore {
   ) {
     this.port = port;
     this.worker = worker;
+    this.sentFiles = new CoreFiles({
+      send: (command) => {
+        this.send(command);
+      },
+      ask: (command, take) => this.ask(command, take),
+    });
     this.phoneFiles =
       files === null
-        ? new CoreFiles({
-            send: (command) => {
-              this.send(command);
-            },
-            ask: (command, take) => this.ask(command, take),
-          })
+        ? this.sentFiles
         : new PageFiles(files, {
             send: (command, port) => {
               this.send(command, port === undefined ? {} : { port }, port === undefined ? [] : [port]);
@@ -960,15 +964,20 @@ export class Client implements NgfxeCore {
   }
 
   fileBytes(key: string, id: string, max?: number): Promise<Blob> {
-    return this.phoneFiles.bytes(key, id, max);
+    return (isReceived(id) ? this.sentFiles : this.phoneFiles).bytes(key, id, max);
   }
 
   filePicture(key: string, id: string): Promise<Blob> {
+    if (isReceived(id)) return this.sentFiles.picture(key, id);
     return this.phoneFiles.picture?.(key, id) ?? Promise.reject(new Error("kind"));
   }
 
   saveFiles(key: string, ids: readonly string[], personal?: PersonalData): Promise<FilesSaved> {
-    return this.phoneFiles.save(key, ids, personal);
+    return ids.some(isReceived) ? this.sentFiles.save("", ids) : this.phoneFiles.save(key, ids, personal);
+  }
+
+  clearReceived(ids: readonly string[]): void {
+    this.send({ type: "clear_received", ids: [...ids] });
   }
 
   exportFiles(key: string, what: FilesExport): Promise<FilesSaved> {

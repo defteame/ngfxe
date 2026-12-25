@@ -333,6 +333,9 @@ impl Host for Services {
         for e in deletes(pc) {
             self.outlet.event(event_json(&e, None));
         }
+        if let Some(v) = pc.received_changed() {
+            self.outlet.event(event_json(&Event::Received(Box::new(v)), None));
+        }
         Some(PcOut {
             exchanged,
             busy: pc.busy(),

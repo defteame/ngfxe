@@ -105,14 +105,16 @@ pub(super) fn command(w: &Shared, c: Command, x: Extras) {
                     .to_owned(),
             },
         ),
-        // content install and personal data are the worker script's too (its content layer and the PC's module): the
+        // content install, personal data and what the phone sent are the worker script's too (its content layer and the
+        // PC's module): the
         // core's module only lends the PC the phone's cable, through its handle
         Command::Install { .. }
         | Command::Content { .. }
         | Command::ReadPersonal { .. }
         | Command::StopPersonal
         | Command::DeleteFiles { .. }
-        | Command::StopDelete => post(
+        | Command::StopDelete
+        | Command::ClearReceived { .. } => post(
             w,
             Event::Error {
                 message: "the phone's cable is served by @ngfxe/core's worker script (its content layer and the PC's \

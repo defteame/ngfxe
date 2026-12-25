@@ -14,6 +14,7 @@ mod kept_images;
 mod open;
 mod phone_files;
 mod phones;
+mod received;
 mod storage;
 
 use std::collections::{BTreeMap, VecDeque};
@@ -673,6 +674,24 @@ impl Core {
         }
     }
 
+    /// The page's files come by path here: its pickers are the host's dialogs (`pick`), its drops the window's (`drop`);
+    /// bytes beside a command do not travel on the desktop's wire. Never inlined, as [`Self::camera_source`].
+    #[inline(never)]
+    fn import_by_path(&mut self, purpose: ImportFor) {
+        let what = match purpose {
+            ImportFor::Images => "flash images and phones",
+            ImportFor::Camera => "a picture for the camera",
+            ImportFor::Mic => "a sound for the microphone",
+            ImportFor::Snapshot => "a snapshot",
+            ImportFor::Probe => "a probe's files",
+            ImportFor::Skins => "skins",
+        };
+        self.post(&Event::ImportReport(Box::new(ImportReport::notes(vec![format!(
+            "The desktop app takes {what} by their paths: its own dialogs (`pick`) and drops onto its window, \
+             not files handed over by the page"
+        )]))));
+    }
+
     fn command(&mut self, c: Command) {
         match c {
             Command::Hello { protocol, macos, .. } => self.hello(protocol, macos),
@@ -680,22 +699,7 @@ impl Core {
                 self.start_scan();
                 self.library();
             }
-            // the page's files come by path here: its pickers are the host's dialogs (`pick`), its drops the window's
-            // (`drop`); bytes beside a command do not travel on the desktop's wire
-            Command::Import { purpose, .. } => {
-                let what = match purpose {
-                    ImportFor::Images => "flash images and phones",
-                    ImportFor::Camera => "a picture for the camera",
-                    ImportFor::Mic => "a sound for the microphone",
-                    ImportFor::Snapshot => "a snapshot",
-                    ImportFor::Probe => "a probe's files",
-                    ImportFor::Skins => "skins",
-                };
-                self.post(&Event::ImportReport(Box::new(ImportReport::notes(vec![format!(
-                    "The desktop app takes {what} by their paths: its own dialogs (`pick`) and drops onto its window, \
-                     not files handed over by the page"
-                )]))));
-            }
+            Command::Import { purpose, .. } => self.import_by_path(purpose),
             Command::Remove { key } => match RowKey::parse(&key) {
                 RowKey::Skin(id) => self.remove_skin(id),
                 // a phone, all of it; a die of this ngfxe's cache
@@ -899,6 +903,10 @@ impl Core {
             Command::OpenFiles { key } => self.open_files(&key),
             Command::RefreshFiles { key } => self.refresh_files(&key),
             Command::CloseFiles { key } => self.close_files(&key),
+            // what the running phone sent (`received`)
+            Command::ClearReceived { ids } => self.clear_received(&ids),
+            Command::FileBytes { id, max, picture, .. } if received::is(&id) => self.received_bytes(id, max, picture),
+            Command::SaveFiles { ids, .. } if ids.iter().any(|id| received::is(id)) => self.save_received(ids),
             Command::FileBytes { key, id, max, picture } => self.file_bytes(&key, id, max, picture),
             Command::SaveFiles { key, ids, personal } => self.save_files(&key, What::Files(ids, personal)),
             Command::ExportFiles {

@@ -111,6 +111,8 @@ pub(in crate::native) enum Asked {
         /// The card's file.
         card: PathBuf,
     },
+    /// A save of files the running phone sent: their ids.
+    Received(Vec<String>),
     /// A save of a phone's own files: the key they were opened with, what it takes, whether it is one file, and whether
     /// it is a zip.
     PhoneFiles {
@@ -578,6 +580,7 @@ impl Core {
             Asked::SaveCard { name, card } => self.write_card(name, card, paths.into_iter().next()),
             Asked::ExportSkin { name, package } => self.write_skin(name, &package, paths.into_iter().next()),
             Asked::SaveCopy { name, from } => self.write_copy(name, from, paths.into_iter().next()),
+            Asked::Received(ids) => self.received_to(&ids, paths.into_iter().next()),
             Asked::PhoneFiles { key, what, one, zip } => {
                 self.files_to(&key, what, (one, zip), paths.into_iter().next());
             }

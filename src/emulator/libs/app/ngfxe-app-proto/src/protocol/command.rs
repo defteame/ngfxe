@@ -1042,6 +1042,11 @@ pub enum Command {
         /// What.
         cmd: QueueCmd,
     },
+    /// Files the running phone sent ([`Event::Received`], which answers), let go; one that is coming stays.
+    ClearReceived {
+        /// Their ids.
+        ids: Vec<String>,
+    },
     /// The host's own file dialog ([`Capability::HostDialogs`]): what is picked is taken in by path as [`PickFor`] says
     /// and ends as the page's picker does: images and folders with [`Event::ImportReport`] and the library, a picture
     /// or a WAV with [`Event::Imported`], a snapshot loaded into the running phone, content on the install queue
@@ -1281,7 +1286,8 @@ pub enum Command {
     SaveFiles {
         /// The phone's key, or empty.
         key: String,
-        /// The files' ids, in the order shown: files, multimedia messages and their parts.
+        /// The files' ids, in the order shown: files, multimedia messages and their parts; or files the running phone
+        /// sent ([`Event::Received`]), with no key and nothing else beside them.
         ids: Vec<String>,
         /// A list or some messages of its personal data beside them, as the page was given them
         /// ([`Event::PersonalFound`]), in the forms address books, calendars and browsers open. Contacts beside messages or

@@ -443,6 +443,10 @@ export class MockCore implements NgfxeCore {
     return Promise.reject(new Error("the mock's phones have no files"));
   }
 
+  clearReceived(): void {
+    // the mock's phones send nothing
+  }
+
   exportFiles(): Promise<FilesSaved> {
     return Promise.reject(new Error("the mock's phones have no files"));
   }

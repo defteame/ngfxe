@@ -19,7 +19,7 @@ ts = ["dep:ts-rs", "ngfxe-media/ts"]
 # The install flow (`content::flow`): dropped files planned on the build's content caps and run as the virtual PC's
 # jobs, and the PC module's work over it (`content::module`). Native frontends turn it on; in the browser the flow runs
 # in the PC's own module (`ngfxe-web-pc`). The view types (`content`) are in every build.
-content = ["dep:ngfxe-content", "dep:ngfxe-desc", "dep:ngfxe-pc", "dep:ngfxe-catalogue"]
+content = ["dep:ngfxe-content", "dep:ngfxe-desc", "dep:ngfxe-pc", "dep:ngfxe-catalogue", "dep:ngfxe-zip"]
 # The `tiku` family, in bring-up: what its builds take as content. Selects code, never behaviour of today's phones. (A
 # die's other media, the 6230's NAND, go with its NOR in every build: `store::layout::classify`.)
 tiku = ["ngfxe-catalogue?/tiku"]
@@ -52,6 +52,7 @@ ts-rs = { workspace = true, optional = true }
 ngfxe-content = { workspace = true, optional = true }
 ngfxe-desc = { workspace = true, optional = true }
 ngfxe-pc = { workspace = true, optional = true }
+ngfxe-zip = { workspace = true, optional = true }
 ngfxe-catalogue = { workspace = true, optional = true, features = ["upp"] }
 
 # the PC module's own work, with the flow
