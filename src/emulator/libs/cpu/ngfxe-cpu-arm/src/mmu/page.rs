@@ -69,6 +69,60 @@ struct Pair {
 /// A slot that caches nothing.
 const EMPTY: Pair = Pair { l1: 0, l2: NONE };
 
+/// The slots one bit of [`Pages::filled`] stands for: a small page's.
+const GROUP: usize = 4;
+
+/// A megabyte's pages in the TLB.
+#[allow(
+    clippy::large_stack_frames,
+    reason = "a copy holds the 16 KiB of slots; one is made only where a whole core is copied"
+)]
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Pages {
+    /// A slot per KiB.
+    slots: [Pair; SLOTS],
+    /// The groups of [`GROUP`] slots filled since the TLB was last emptied, a bit each: every other slot is [`EMPTY`].
+    filled: [u64; SLOTS / GROUP / 64],
+}
+
+impl Pages {
+    const NEW: Self = Self {
+        slots: [EMPTY; SLOTS],
+        filled: [0; SLOTS / GROUP / 64],
+    };
+
+    /// Notes a fill of `n` slots from `first`, a page's ([`span`]): its groups lie in one word.
+    #[inline]
+    fn note(&mut self, first: usize, n: usize) {
+        let group = first / GROUP;
+        if let Some(w) = self.filled.get_mut(group / 64) {
+            *w |= ((1 << n.div_ceil(GROUP)) - 1) << (group % 64);
+        }
+    }
+
+    /// Empties the slots filled since the last time.
+    fn empty(&mut self) {
+        each_bit(&mut self.filled, |group| {
+            let first = group * GROUP;
+            if let Some(s) = self.slots.get_mut(first..first + GROUP) {
+                s.fill(EMPTY);
+            }
+        });
+    }
+}
+
+/// Calls `f` with the number of each bit set in `words`, and clears them all.
+#[inline]
+fn each_bit(words: &mut [u64], mut f: impl FnMut(usize)) {
+    for (k, w) in words.iter_mut().enumerate() {
+        let mut bits = core::mem::take(w);
+        while bits != 0 {
+            f(k * 64 + bits.trailing_zeros() as usize);
+            bits &= bits - 1;
+        }
+    }
+}
+
 /// An entry checked for an access: the physical page's base and the page's size less one (a section's megabyte, a
 /// page's), and what an external abort on the access records (a page's status, else a section's; the domain).
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -140,11 +194,11 @@ pub struct PageMmu {
     fcse: u32,
     /// The TLB's sections, by modified megabyte; [`NONE`] where none is cached. Not state.
     sections: Box<[u32]>,
-    /// The TLB's pages, by modified megabyte: a slot per KiB, `None` for a megabyte no page of has been cached in. Not
-    /// state.
-    pages: Box<[Option<Box<[Pair]>>]>,
-    /// The megabytes `pages` holds slots for, so emptying the TLB visits those alone. Not state.
-    held: Vec<u16>,
+    /// The TLB's pages, by modified megabyte: `None` for a megabyte no page of has been cached in. Not state.
+    pages: Box<[Option<Box<Pages>>]>,
+    /// The megabytes a section or a page was cached in since the TLB was last emptied, a bit each, so emptying it visits
+    /// those alone: a system that empties it at each switch of processes fills little of it in between. Not state.
+    held: [u64; 64],
     /// The last data access's translation: through a page (else a section), and its domain; for an external abort on
     /// the access. Not state: an abort is taken in the instruction that made the access.
     last: (bool, u8),
@@ -165,7 +219,7 @@ impl Default for PageMmu {
             fcse: 0,
             sections: vec![NONE; 4096].into_boxed_slice(),
             pages: (0..4096).map(|_| None).collect::<Vec<_>>().into_boxed_slice(),
-            held: Vec::new(),
+            held: [0; 64],
             last: (false, 0),
             generation: 0,
             counts: TlbCounts::default(),
@@ -314,12 +368,14 @@ impl PageMmu {
 
     /// Invalidates the whole TLB.
     pub fn flush(&mut self) {
-        self.sections.fill(NONE);
-        for mb in &self.held {
-            if let Some(Some(p)) = self.pages.get_mut(usize::from(*mb)) {
-                p.fill(EMPTY);
+        each_bit(&mut self.held, |mb| {
+            if let Some(e) = self.sections.get_mut(mb) {
+                *e = NONE;
             }
-        }
+            if let Some(Some(p)) = self.pages.get_mut(mb) {
+                p.empty();
+            }
+        });
         self.counts.flushes += 1;
         self.bump();
     }
@@ -334,10 +390,10 @@ impl PageMmu {
         }
         if let Some(Some(p)) = self.pages.get_mut(mb) {
             let i = slot(mva);
-            let held = p.get(i).copied().unwrap_or(EMPTY);
+            let held = p.slots.get(i).copied().unwrap_or(EMPTY);
             if let Some(n) = span(held.l1, held.l2) {
                 let first = i & !(n - 1);
-                if let Some(s) = p.get_mut(first..first + n) {
+                if let Some(s) = p.slots.get_mut(first..first + n) {
                     s.fill(EMPTY);
                 }
             }
@@ -520,8 +576,16 @@ impl PageMmu {
         if s != NONE {
             return Some(Entry::Section(s));
         }
-        let p = self.pages.get(mb)?.as_ref()?.get(slot(mva)).copied()?;
+        let p = self.pages.get(mb)?.as_ref()?.slots.get(slot(mva)).copied()?;
         (p.l2 != NONE).then_some(Entry::Page(p.l1, p.l2))
+    }
+
+    /// Notes that megabyte `mb` holds an entry.
+    #[inline]
+    fn hold(&mut self, mb: usize) {
+        if let Some(w) = self.held.get_mut(mb / 64) {
+            *w |= 1 << (mb % 64);
+        }
     }
 
     /// The entry for modified address `mva`: the TLB's, or walked and cached.
@@ -558,8 +622,9 @@ impl PageMmu {
                 if let Some(e) = self.sections.get_mut(mb) {
                     *e = l1;
                 }
+                self.hold(mb);
                 if let Some(Some(p)) = self.pages.get(mb)
-                    && p.iter().any(|s| s.l2 != NONE)
+                    && p.slots.iter().any(|s| s.l2 != NONE)
                 {
                     self.counts.replaced += 1;
                 }
@@ -584,14 +649,12 @@ impl PageMmu {
                 domain,
             });
         };
-        let held = &mut self.held;
+        self.hold(mb);
         if let Some(cell) = self.pages.get_mut(mb) {
-            let p = cell.get_or_insert_with(|| {
-                held.push(mb as u16);
-                vec![EMPTY; SLOTS].into_boxed_slice()
-            });
+            let p = cell.get_or_insert_with(|| Box::new(Pages::NEW));
             let first = slot(mva) & !(n - 1);
-            if let Some(s) = p.get_mut(first..first + n) {
+            p.note(first, n);
+            if let Some(s) = p.slots.get_mut(first..first + n) {
                 if s.iter().any(|h| h.l2 != NONE && *h != (Pair { l1, l2 })) {
                     self.counts.replaced += 1;
                 }
@@ -1559,6 +1622,83 @@ mod tests {
         m.set_control(m.control() ^ C1_R);
         assert!(moved(&m), "another regime");
         assert!(!moved(&m));
+    }
+
+    /// Emptying the TLB visits what was filled alone, so each kind of entry is tried in each word of the marks and
+    /// wherever it can lie in its megabyte.
+    #[test]
+    fn emptying_the_tlb_leaves_nothing_wherever_it_was_filled() {
+        let mut t = Tables::new();
+        for i in 0..256 {
+            let pa = 0x0A10_0000;
+            let e = if i < 128 {
+                large(pa + ((i / 16) << 16), [3; 4])
+            } else {
+                small(pa + (i << 12), [3; 4])
+            };
+            t.set2(COARSE, i, e);
+        }
+        for i in 0..1024 {
+            t.set2(FINE, i, tiny(0x0A20_0000 + (i << 10), 3));
+        }
+        let mut m = on(0);
+        let left = |m: &PageMmu, mb: u32| {
+            let pages = m.pages[mb as usize].as_ref();
+            let slots = pages.map_or(0, |p| p.slots.iter().filter(|s| **s != EMPTY).count());
+            let marks = pages.map_or(0, |p| p.filled.iter().map(|w| w.count_ones()).sum());
+            (usize::from(m.sections[mb as usize] != NONE), slots, marks)
+        };
+        let held = |m: &PageMmu| m.held.iter().map(|w| w.count_ones()).sum::<u32>();
+        // an entry's kind, where it is looked up, the slots it fills and the groups they lie in
+        let (s, c, f) = (section(0x456, 3, 0), coarse(COARSE, 0), fine(FINE, 0));
+        let kinds = [
+            (s, 0x1_2345 & !3, (1, 0, 0)),
+            (c, 0x0_0000, (0, 64, 16)),
+            (c, 0x7_FC00, (0, 64, 16)),
+            (c, 0x8_0000, (0, 4, 1)),
+            (c, 0xF_F000, (0, 4, 1)),
+            (f, 0x0_0000, (0, 1, 1)),
+            (f, 0x4_0400, (0, 1, 1)),
+            (f, 0xF_FC00, (0, 1, 1)),
+        ];
+        for mb in [0, 63, 64, 0x400, 4095] {
+            for (l1, off, fills) in kinds {
+                t.set(mb, l1);
+                assert!(m.data(&mut t, (mb << 20) + off, R).is_ok());
+                assert_eq!((left(&m, mb), held(&m)), (fills, 1), "{mb:#x} + {off:#x}");
+                m.flush();
+                assert_eq!((left(&m, mb), held(&m)), ((0, 0, 0), 0), "{mb:#x} + {off:#x}");
+            }
+            // a whole megabyte of pages, one of them dropped and walked again, and a section over them
+            for (l1, groups) in [(c, 256), (f, 256)] {
+                t.set(mb, l1);
+                for k in 0..1024 {
+                    assert!(m.data(&mut t, (mb << 20) + (k << 10), R).is_ok());
+                }
+                m.invalidate((mb << 20) + 0x1_0000);
+                assert!(m.data(&mut t, (mb << 20) + 0x1_0000, R).is_ok());
+                assert_eq!(left(&m, mb), (0, 1024, groups));
+                m.invalidate((mb << 20) + 0x1_0000);
+                t.set(mb, s);
+                assert!(m.data(&mut t, (mb << 20) + 0x1_0000, R).is_ok());
+                assert_eq!(left(&m, mb).0, 1);
+                m.flush();
+                assert_eq!((left(&m, mb), held(&m)), ((0, 0, 0), 0), "{mb:#x}, whole");
+            }
+        }
+        // megabytes together, each emptied
+        for mb in [0, 63, 64, 0x400, 4095] {
+            t.set(mb, if mb % 2 == 0 { c } else { s });
+            assert!(m.data(&mut t, mb << 20, R).is_ok());
+        }
+        assert_eq!(held(&m), 5);
+        let walks = t.walks;
+        m.flush();
+        for mb in [0, 63, 64, 0x400, 4095] {
+            assert_eq!(left(&m, mb), (0, 0, 0), "{mb:#x}, together");
+            assert!(m.data(&mut t, mb << 20, R).is_ok());
+        }
+        assert_eq!(t.walks - walks, 3 * 2 + 2, "each is walked again");
     }
 
     #[test]
