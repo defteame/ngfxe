@@ -514,6 +514,39 @@ mod tests {
         );
     }
 
+    /// An image replaced in its place by another of its build (made again, or of another variant): a phone that has run
+    /// goes on from its own memory, one that never ran starts from the image there now.
+    #[test]
+    fn a_phone_that_ran_keeps_its_memory_when_its_image_is_replaced() {
+        let key = "dies/b/r3/final.nor";
+        let made = |slug: &str, die: Option<PhoneImage>| FolderFacts {
+            slug: slug.into(),
+            record: Some(PhoneRecord {
+                name: slug.into(),
+                image: key.into(),
+                image_sha256: "01".repeat(32),
+                ..PhoneRecord::default()
+            }),
+            die,
+            ..FolderFacts::default()
+        };
+        let ran = made("ran", Some(img("AB-12", "01.08", 7, true)));
+        let new = made("new", None);
+        for sha in [1, 2] {
+            let there = vec![ImageFacts {
+                key: key.into(),
+                img: img("AB-12", "01.08", sha, true),
+                source: ImageSource::ReadyMade,
+                media: None,
+            }];
+            let runs = |f: &FolderFacts| f.machine(&there).map(|i| i.sha256[0]);
+            assert_eq!((runs(&ran), runs(&new)), (Some(7), Some(sha)));
+            let (phones, _) = cards(&[ran.clone(), new.clone()], &there);
+            assert!(phones.iter().all(|p| p.why.is_none()), "{phones:?}");
+            assert_eq!(phones.iter().map(|p| p.memory).collect::<Vec<_>>(), [false, true]);
+        }
+    }
+
     /// A phone whose own die nothing here identifies (one brought in from a host that runs its family's machine) keeps the
     /// board its record says it was made as, which tells a page that offers the family which module runs it; one that
     /// identifies keeps its own.
