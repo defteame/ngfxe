@@ -63,7 +63,89 @@ use crate::node::Wd2Node;
 use crate::xlat_profile::MCU;
 
 /// The translator's sides, each with blocks and a list of its own.
-pub(crate) const SIDES: usize = 2;
+pub(crate) const SIDES: usize = 3;
+/// Those with a kept list.
+pub(crate) const LISTED: usize = 2;
+/// The program's own side.
+const OWN: usize = 2;
+/// The tries in a page before it counts as code of the program's own, and those between two more questions.
+const OWN_TRIES: u32 = 8;
+const OWN_AGAIN: u32 = 4096;
+/// The pages tried that it counts the tries of (by address), and those the program has at most.
+const OWN_MET: usize = 256;
+const OWN_PAGES: usize = 1024;
+/// The pages turned to data while the program is away that say it won't come back.
+const OWN_LEFT: u32 = 8;
+
+/// A page of the program's own code.
+struct OwnPage {
+    va: u32,
+    /// Its place in the arena.
+    at: u32,
+    page: TablePage,
+    /// The places of the tables' words that map it.
+    words: (u32, Option<u32>),
+}
+
+/// The program that runs code of its own in pages only its domain opens (User may not read them by their access bits; the
+/// domain is a manager's while it runs). Its User code has a side of its own, taken while the domains' register and the
+/// tables' words for its pages are what they were when the pages were met: software that moves programs in and out of
+/// one place writes those words at each change of program, and the blocks stay for the program's next turn. A page written
+/// where its blocks' code lies while the program is away, or often, holds data now: it is let go, and with
+/// [`OWN_LEFT`] of them the program, whose places the software has given to another.
+#[derive(Default)]
+struct Program {
+    /// [`McuXlatSetup::program`].
+    gone: u64,
+    /// The domains' register while it runs, and the MMU's regime.
+    dacr: Option<u32>,
+    regime: Regime,
+    /// Its pages, by address.
+    pages: Vec<OwnPage>,
+    /// The tables' words that map them: their places in the arena and their values.
+    words: Vec<(u32, u32)>,
+    /// Whether each of them has its value.
+    here: bool,
+    /// One was written: what the core's TLB holds of the pages is to be asked before the next run, unless it was emptied
+    /// since (the count of its flushes then); and the TLB's changes when that was asked last.
+    ask: Option<u64>,
+    asked: Option<(u64, u64)>,
+    /// The tries in pages not taken, by address.
+    met: Vec<(u32, u32)>,
+    /// The core's count when a run of its code passed the checks last.
+    last: u64,
+    /// Tries outside its pages, and those while it was away.
+    other: u64,
+    away: u64,
+    /// The changes of the words' answer, the runs that waited for the TLB, the programs met.
+    turns: u64,
+    waits: u64,
+    met_programs: u64,
+    /// The pages turned to data since it went away, and all of them.
+    left: u32,
+    data: u64,
+}
+
+impl Program {
+    /// Lets the program go; the next look at the tables lets its pages and blocks go.
+    fn forget(&mut self) {
+        *self = Program {
+            gone: self.gone,
+            other: self.other,
+            away: self.away,
+            turns: self.turns,
+            waits: self.waits,
+            met_programs: self.met_programs,
+            data: self.data,
+            ..Program::default()
+        };
+    }
+}
+
+/// Whether domain `d` is a manager under `dacr`: no access bit counts.
+const fn manager(dacr: u32, d: u8) -> bool {
+    dacr >> (2 * d as u32) & 3 == 3
+}
 
 mod check;
 mod look;
@@ -295,6 +377,7 @@ pub(crate) struct McuXlat {
     owner: StoreId,
     /// The sides: User, the privileged modes.
     sides: [Side; SIDES],
+    prog: Program,
     /// The view's generation, its changes but the dies' answers, and the NOR regions the windows rest on.
     view_gen: u64,
     moves: u64,
@@ -464,7 +547,7 @@ impl McuXlat {
     /// # Errors
     ///
     /// No arena of the guest's span, or one whose tail holds a store.
-    fn new(f: &Fab, execs: [Exec; 2], mode: McuXlatMode, setup: &McuXlatSetup) -> Result<Box<McuXlat>, String> {
+    fn new(f: &Fab, execs: [Exec; SIDES], mode: McuXlatMode, setup: &McuXlatSetup) -> Result<Box<McuXlat>, String> {
         let owner = f.mem.banks.first().ok_or_else(|| String::from("no NOR die"))?.0;
         let a = f
             .mem
@@ -483,6 +566,10 @@ impl McuXlat {
             mode,
             owner,
             sides: execs.map(|e| Side::new(e, check, setup)),
+            prog: Program {
+                gone: setup.program,
+                ..Program::default()
+            },
             view_gen: u64::MAX,
             moves: 0,
             dies: Dies::default(),
@@ -510,13 +597,13 @@ impl McuXlat {
 
     /// The sides' lists of the blocks they made, as a profile's part (`ngfxe_xlat_arm::dispatch::listed`).
     pub(crate) fn lists(&self) -> Vec<u8> {
-        let d = self.sides.each_ref().map(|s| &s.dispatcher);
+        let d: [_; LISTED] = core::array::from_fn(|i| &self.sides[i].dispatcher);
         lists_bytes(&d.map(Dispatcher::list), d.map(Dispatcher::listed_keys).iter().sum())
     }
 
     /// Keeps such lists from here on, those of `part` on them already.
     pub(crate) fn keep_lists(&mut self, part: &[u8]) {
-        for (s, l) in self.sides.iter_mut().zip(lists_of::<SIDES>(part)) {
+        for (s, l) in self.sides.iter_mut().zip(lists_of::<LISTED>(part)) {
             s.dispatcher.keep_list(&l);
         }
     }
@@ -538,6 +625,7 @@ impl McuXlat {
         self.changed = None;
         self.stale.clear();
         self.words.clear();
+        self.prog.forget();
         true
     }
 
@@ -555,7 +643,7 @@ impl McuXlat {
     pub(crate) fn report(&self) -> String {
         let x = &self.stats;
         let mut out = String::new();
-        for (name, side) in ["User", "privileged"].iter().zip(&self.sides) {
+        for (name, side) in ["User", "privileged", "program"].iter().zip(&self.sides) {
             let s = &side.dispatcher.stats;
             out.push_str(&alloc::format!(
                 "mcuxlat   {name}: {} window(s) of {} KiB, {} block(s) made ({} away, {} instruction(s)), {} refused, \
@@ -608,6 +696,22 @@ impl McuXlat {
             x.gone,
             x.revalidations,
         ));
+        let p = &self.prog;
+        if p.gone != 0 {
+            out.push_str(&alloc::format!(
+                " program: {} page(s) of {:#010x?} by {} word(s), {} program(s) met, {} turn(s), {} wait(s) for the TLB, \
+                 {} page(s) turned to data, {} tries outside its pages and {} while it was away;",
+                p.pages.len(),
+                p.dacr,
+                p.words.len(),
+                p.met_programs,
+                p.turns,
+                p.waits,
+                p.data,
+                p.other,
+                p.away
+            ));
+        }
         for (why, n) in NO.iter().zip(x.no).filter(|w| w.1 != 0) {
             out.push_str(&alloc::format!(" {why} {n};"));
         }
@@ -679,9 +783,13 @@ impl Wd2Node {
     }
 
     /// The two sides' executors.
-    fn xlat_execs(&self, setup: &McuXlatSetup) -> Result<[Exec; 2], String> {
+    fn xlat_execs(&self, setup: &McuXlatSetup) -> Result<[Exec; SIDES], String> {
         let spawn = self.spawn.as_ref().filter(|_| !setup.here);
-        Ok([executor(spawn, setup)?, executor(spawn, setup)?])
+        Ok([
+            executor(spawn, setup)?,
+            executor(spawn, setup)?,
+            executor(spawn, setup)?,
+        ])
     }
 
     /// How the MCU's code runs now ([`McuXlatMode::Off`] with no translator).
@@ -700,6 +808,7 @@ impl Wd2Node {
             x.changed = None;
             x.stale.clear();
             x.words.clear();
+            x.prog.forget();
             for s in &mut x.sides {
                 s.forget();
             }

@@ -22,6 +22,8 @@ use ngfxe_emu_core::StoreId;
 pub(crate) const PAGE: u32 = 12;
 /// The writes kept apart before the whole code counts as written.
 const KEPT: usize = 64;
+/// The writes into a counted page ([`CodePages::count`]) that make it one of data.
+const MANY: u32 = 64;
 
 /// The code pages.
 #[derive(Clone, Debug, Default)]
@@ -36,6 +38,10 @@ pub(crate) struct CodePages {
     written: Vec<(u32, u32)>,
     /// More than `written` keeps, or a change no write showed (a load, a power-on).
     all: bool,
+    /// The pages whose writes are counted, by number, and the writes there since ([`CodePages::count`]).
+    counted: Vec<(u32, u32)>,
+    /// One of them has [`MANY`].
+    many: bool,
 }
 
 /// Whether bit `i` of `bits` is set.
@@ -159,11 +165,11 @@ impl CodePages {
         }
     }
 
-    /// Whether code was written since [`CodePages::take_written`].
+    /// Whether code was written since [`CodePages::take_written`], or a counted page often ([`CodePages::take_many`]).
     #[inline]
     #[must_use]
     pub(crate) fn any_written(&self) -> bool {
-        self.all || !self.written.is_empty()
+        self.all || self.many || !self.written.is_empty()
     }
 
     /// Takes the writes the stores noted: those that meet a block's code are kept for [`CodePages::take_written`], those
@@ -172,13 +178,44 @@ impl CodePages {
     pub(crate) fn note(&mut self, stores: &mut Stores, mut other: impl FnMut(StoreId, u32, u32)) {
         let (parts, held) = (&self.parts, &self.held);
         let (written, all) = (&mut self.written, &mut self.all);
+        let (counted, many) = (&mut self.counted, &mut self.many);
         stores.take_hits(|(id, off, len)| {
             let Some(p) = parts.iter().find(|p| p.0 == id) else {
                 other(id, off, len);
                 return;
             };
-            keep(held, written, all, p.1 + off, p.1 + off + len);
+            let (lo, hi) = (p.1 + off, p.1 + off + len);
+            keep(held, written, all, lo, hi);
+            if !counted.is_empty() {
+                let from = counted.partition_point(|c| c.0 < lo >> PAGE);
+                for c in counted[from..].iter_mut().take_while(|c| c.0 << PAGE < hi) {
+                    c.1 += 1;
+                    *many |= c.1 == MANY;
+                }
+            }
         });
+    }
+
+    /// Counts the writes into `pages` from here on, by their places in the arena, ascending; into no other.
+    pub(crate) fn count(&mut self, pages: impl Iterator<Item = u32>) {
+        self.many = false;
+        self.counted.clear();
+        self.counted.extend(pages.map(|at| (at >> PAGE, 0)));
+    }
+
+    /// The places of the counted pages that [`MANY`] writes have met, each told once.
+    pub(crate) fn take_many(&mut self) -> Vec<u32> {
+        let mut out = Vec::new();
+        if core::mem::take(&mut self.many) {
+            self.counted.retain(|c| {
+                let stays = c.1 < MANY;
+                if !stays {
+                    out.push(c.0 << PAGE);
+                }
+                stays
+            });
+        }
+        out
     }
 
     /// A write of the arena's `[lo, hi)` that no store noted, taken in as [`CodePages::note`] does the others.
@@ -281,6 +318,38 @@ mod tests {
         c.mark(&mut s, 0x2_2100, 0x2_2104);
         s.mark_dirty(ram, 0x2010, 4);
         assert_eq!(written(&mut c, &mut s), (false, vec![]));
+    }
+
+    /// The writes into counted pages, a block's code met or not: each page is told of once, at its [`MANY`]th.
+    #[test]
+    fn a_page_written_often_is_told_of() {
+        let (mut s, nor, ram) = stores();
+        let mut c = CodePages::default();
+        c.on(&mut s, nor);
+        c.watch_pages(&mut s, 0x2_1000, 0x2_5000);
+        c.count([0x2_1000, 0x2_2000, 0x2_4000].into_iter());
+        let mut write = |c: &mut CodePages, at: u32, len: u32, times: u32| {
+            for _ in 0..times {
+                s.mark_dirty(ram, at, len);
+            }
+            c.note(&mut s, |_, _, _| {});
+        };
+        write(&mut c, 0x1000, 4, MANY - 1);
+        write(&mut c, 0x3000, 4, MANY);
+        assert!(!c.any_written(), "one short, and one not counted");
+        // one write over the end of a page is one into each
+        write(&mut c, 0x1FFC, 8, 1);
+        assert!(c.any_written());
+        assert_eq!(c.take_many(), [0x2_1000]);
+        write(&mut c, 0x1000, 4, MANY);
+        assert!(!c.any_written() && c.take_many().is_empty(), "told once");
+        write(&mut c, 0x2000, 4, MANY - 1);
+        assert_eq!(c.take_many(), [0x2_2000]);
+        c.count([0x2_4000].into_iter());
+        write(&mut c, 0x4000, 4, MANY - 1);
+        c.count([0x2_4000].into_iter());
+        write(&mut c, 0x4000, 4, 1);
+        assert!(!c.any_written(), "counted anew");
     }
 
     /// Neighbouring writes are one range; more than it keeps, and a change with no write, are the whole code.

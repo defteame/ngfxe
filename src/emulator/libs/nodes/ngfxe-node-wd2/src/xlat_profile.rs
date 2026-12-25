@@ -36,7 +36,7 @@ pub fn plain_profile(nor: &[u8], profile: &[u8]) -> Option<Vec<u8>> {
     parts[DSP] = ngfxe_xlat_c55x::cache::plain_profile(&parts[DSP])?;
     #[cfg(mcu_xlat)]
     if !parts[MCU].is_empty() {
-        parts[MCU] = ngfxe_xlat_arm::dispatch::listed::plain::<{ crate::mcu_xlat::SIDES }>(&parts[MCU])?;
+        parts[MCU] = ngfxe_xlat_arm::dispatch::listed::plain::<{ crate::mcu_xlat::LISTED }>(&parts[MCU])?;
     }
     Some(phone_profile_bytes(known_by(nor), &parts))
 }

@@ -26,6 +26,9 @@ pub struct McuXlatSetup {
     pub follow: u8,
     /// Resume points: a key inside a live block's code enters it there.
     pub resumes: bool,
+    /// How long, in the core's count, a program that runs from pages only its own domain opens may stay away before
+    /// another's takes its place in blocks. 0: such code is the interpreter's.
+    pub program: u64,
     /// Count where the runs leave and why none starts, by address, for the report.
     pub sites: bool,
     /// The compiler's optimisation setting in place of the translator's own (`none`), for a comparison on the desktop.
@@ -39,6 +42,7 @@ impl Default for McuXlatSetup {
             here: false,
             follow: 2,
             resumes: true,
+            program: 8 * crate::MCU_HZ,
             sites: false,
             opt_level: None,
         }

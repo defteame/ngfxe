@@ -919,6 +919,484 @@ fn a_program_that_went_leaves_its_page_to_data() {
     assert!(left < 100, "{left} runs left at an access\n{said}");
 }
 
+/// When the core is told that a page of a program's own was mapped otherwise.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Turn {
+    /// At once.
+    Told,
+    /// After fifty more calls.
+    Late,
+    /// The same, with one call alone before the page is mapped otherwise.
+    Soon,
+    /// At once; the tables lay in a page of code until the program had run a while.
+    Paged,
+    /// At once; and at each turn ten words are written into the first program's page, beside its code.
+    Mail,
+}
+
+/// Domain 1's programs run with their domain a manager's.
+const OWNER: u32 = CLIENTS | 2 << 2;
+
+/// Two programs take turns at one address, each in a page of the RAM that User may not read by its access bits and that
+/// opens by its domain: a system call writes the page's entry, another empties the TLB. r8 counts the calls of the one,
+/// r7 those of the other.
+fn in_turns(turn: Turn) -> Program {
+    let entries = [page(SPARE, PRIVILEGED), page(SPARE + 0x1000, PRIVILEGED)];
+    let mut p = Program::new(Vec::new());
+    let table = p.pages(PROGRAM, 1, &entries[..1]);
+    let mut m = head(OWNER);
+    m.lit(5, PROGRAM)
+        .lit(9, table)
+        .lit(10, entries[0])
+        .lit(11, entries[0] ^ entries[1])
+        .op(0xE321_F010); // MSR CPSR_c, #0x10
+    if turn == Turn::Paged {
+        m.lit(4, p.pages(PROGRAM + 0x10_0000, 0, &[page(table & !0xFFF, USER_READS)]));
+        calls(&mut m, 200, "first");
+        m.op(0xE3A0_0000).op(0xE584_0000).op(0xEF00_0000); // MOV r0, #0; STR r0, [r4]; SWI
+    }
+    m.label("turn");
+    if turn == Turn::Mail {
+        m.lit(4, SPARE + 0x800);
+        for _ in 0..10 {
+            m.op(0xE584_3000); // STR r3, [r4]
+        }
+    }
+    calls(&mut m, if turn == Turn::Soon { 1 } else { 200 }, "round");
+    m.op(0xE3A0_0001).op(0xEF00_0000); // MOV r0, #1; SWI
+    if matches!(turn, Turn::Late | Turn::Soon) {
+        calls(&mut m, 50, "old");
+    }
+    m.op(0xE3A0_0000).op(0xEF00_0000);
+    m.op(0xE582_8008).op(0xE582_7020).b(0xEA, "turn");
+    m.label("call")
+        .op(0xE350_0000) // CMP r0, #0
+        .op(0x102A_A00B) // EORNE r10, r10, r11
+        .op(0x1589_A000) // STRNE r10, [r9]
+        .op(0x0E08_0F17) // MCREQ p15, 0, r0, c8, c7, 0
+        .op(0xE1B0_F00E); // MOVS pc, lr
+    let call = m.addr("call");
+    p.code = m.done();
+    p.code[2] = 0xEA00_0000 | (call - 0x10) >> 2;
+    p.sdram.extend(words(SPARE, &adds(TO_R8, 6)));
+    p.sdram.extend(words(SPARE + 0x1000, &adds(TO_R7, 6)));
+    p
+}
+
+/// The part of the report about the program's own side.
+fn own_side(n: &Wd2Node) -> String {
+    let said = n.mcu_xlat_report().unwrap();
+    said.split("mcuxlat   program:").nth(1).unwrap().to_owned()
+}
+
+/// A program in pages of its own runs in blocks in User mode, and is the interpreter's with the switch off; with its
+/// domain a client's its call faults, and its blocks run on once it is a manager's again.
+#[test]
+fn a_program_in_pages_of_its_own_runs_in_blocks() {
+    let program = |dacr: [u32; 2]| {
+        let mut m = head(dacr[0]);
+        m.lit(5, PROGRAM)
+            .lit(9, dacr[0])
+            .lit(10, dacr[0] ^ dacr[1])
+            .op(0xE321_F010)
+            .label("turn");
+        // MOV r3, #40; a fetch's abort goes on after the call
+        m.op(0xE3A0_3028)
+            .label("round")
+            .op(0xE28F_C004) // ADD r12, pc, #4
+            .op(0xE1A0_E00F)
+            .op(0xE1A0_F005)
+            .op(0xE253_3001)
+            .b(0x1A, "round")
+            .op(0xE582_8008)
+            .op(0xEF00_0000) // SWI
+            .b(0xEA, "turn");
+        m.label("call")
+            .op(0xE029_900A) // EOR r9, r9, r10
+            .op(0xEE03_9F10); // MCR p15, 0, r9, c3, c0, 0
+        for _ in 0..4 {
+            m.op(0xE1A0_0000);
+        }
+        m.op(0xE1B0_F00E); // MOVS pc, lr
+        let call = m.addr("call");
+        let mut p = Program::new(m.done());
+        p.code[2] = 0xEA00_0000 | (call - 0x10) >> 2;
+        p.pages(PROGRAM, 1, &[page(SPARE, PRIVILEGED)]);
+        p.sdram.extend(words(SPARE, &adds(TO_R8, 40)));
+        p
+    };
+    let open = program([OWNER, OWNER]);
+    let n = same_translated(&open, &POINTS, 15_000);
+    assert!(word(&n, COUNTS + 8) > 4_000);
+    let mut n = fast(&open, &[]);
+    assert!(n.set_speed("mcu-xlat.program", false));
+    for name in ON {
+        assert!(n.set_speed(name, true));
+    }
+    run(&mut n, POINTS[4]);
+    let ran = n.mcu_xlat_ran().unwrap();
+    assert!(ran < 3_000, "{ran} with the switch off");
+    // closed and open, turn about
+    let p = program([OWNER, CLIENTS]);
+    let n = same_translated(&p, &POINTS, 5_000);
+    assert!(word(&n, ABORTS + 4 + 0x20) > 200, "no call faulted");
+    let mut n = fast(&p, ON);
+    run(&mut n, POINTS[4]);
+    let said = own_side(&n);
+    assert_eq!(said_count(&said, " dropped,"), 0, "{said}");
+    // closed when it is called first
+    let n = same_translated(&program([CLIENTS, OWNER]), &POINTS, 1_000);
+    assert!(word(&n, ABORTS + 4 + 0x20) > 200, "no call faulted");
+}
+
+/// The first program's blocks stay while the second one runs, which is the interpreter's: nothing is made twice. Its
+/// calls before the TLB is emptied run what the TLB holds.
+#[test]
+fn programs_of_their_own_pages_take_turns_at_one_address() {
+    for turn in [Turn::Told, Turn::Late, Turn::Paged, Turn::Mail] {
+        let p = in_turns(turn);
+        let n = same_translated(&p, &POINTS, 5_000);
+        let (a, b) = (word(&n, COUNTS + 8), word(&n, COUNTS + 0x20));
+        assert!(a > 1_000 && b > 1_000, "{turn:?}: {a} {b}");
+        let mut n = fast(&p, ON);
+        run(&mut n, 3 * POINTS[4]);
+        let said = own_side(&n);
+        assert_eq!(said_count(&said, " dropped,"), 0, "{turn:?}: {said}");
+        assert!(said_count(&said, " block(s) made (") < 12, "{turn:?}: {said}");
+        assert_eq!(said_count(&said, " program(s) met"), 1, "{turn:?}: {said}");
+        assert!(said_count(&said, " turn(s),") > 16, "{turn:?}: {said}");
+        assert_eq!(said_count(&said, " page(s) turned to data"), 0, "{turn:?}: {said}");
+    }
+}
+
+/// A program of twelve pages goes and comes, and data are written to some of its places while it is away, where its code
+/// lies or beside it: those pages are let go, with eight of them the program, and stores there run in blocks. Written while
+/// it is there, beside its code, its pages stay.
+#[test]
+fn a_program_that_went_leaves_its_pages_to_data() {
+    const PAGES: u32 = 12;
+    const WRITES: u32 = 250;
+    let cases = [
+        (0, PAGES, true, false),
+        (0x800, PAGES, true, false),
+        (0, 3, false, false),
+        (0x800, 3, false, false),
+        (0x800, PAGES, false, true),
+    ];
+    for (at, written, all, there) in cases {
+        let mut p = Program::new(Vec::new());
+        let entries: Vec<u32> = (0..PAGES).map(|k| page(SPARE + (k << 12), PRIVILEGED)).collect();
+        let table = p.pages(PROGRAM, 1, &entries);
+        let mut m = head(OWNER);
+        m.lit(9, table).op(0xE321_F010).label("turn");
+        m.lit(5, PROGRAM).op(0xE3A0_A000 | PAGES).label("page"); // MOV r10, #12
+        calls(&mut m, 20, "round");
+        m.op(0xE285_5A01) // ADD r5, r5, #0x1000
+            .op(0xE25A_A001) // SUBS r10, r10, #1
+            .b(0x1A, "page");
+        if !there {
+            m.op(0xEF00_0000);
+        }
+        m.lit(4, SPARE + at)
+            .op(0xE3A0_A000 | written)
+            .label("fill")
+            .op(0xE3A0_3000 | WRITES)
+            .label("word")
+            .op(0xE594_6000)
+            .op(0xE584_6000) // STR r6, [r4]
+            .op(0xE253_3001)
+            .b(0x1A, "word")
+            .op(0xE284_4A01) // ADD r4, r4, #0x1000
+            .op(0xE25A_A001)
+            .b(0x1A, "fill");
+        if there {
+            m.op(0xEF00_0000);
+        }
+        m.op(0xEF00_0000)
+            .op(0xE582_8008)
+            .op(0xE287_7001)
+            .op(0xE582_7020)
+            .b(0xEA, "turn");
+        // each entry a fault's and a page's again, turn about
+        m.label("call").op(0xE3A0_1000 | PAGES).label("entry");
+        m.op(0xE599_0000) // LDR r0, [r9]
+            .op(0xE220_0002) // EOR r0, r0, #2
+            .op(0xE489_0004) // STR r0, [r9], #4
+            .op(0xE251_1001) // SUBS r1, r1, #1
+            .b(0x1A, "entry")
+            .op(0xE249_9000 | (4 * PAGES)) // SUB r9, r9, #48
+            .op(EMPTY)
+            .op(0xE1B0_F00E);
+        let call = m.addr("call");
+        p.code = m.done();
+        p.code[2] = 0xEA00_0000 | (call - 0x10) >> 2;
+        for k in 0..PAGES {
+            p.sdram.extend(words(SPARE + (k << 12), &adds(TO_R8, 6)));
+        }
+        let points = [9_973, 40_009, 80_021, 120_011];
+        let n = same_translated(&p, &points, 50_000);
+        let turns = u64::from(word(&n, COUNTS + 0x20));
+        assert!(turns > 3, "{turns}");
+        let mut n = fast(&p, ON);
+        let case = format!("{at:#x} {written} there {there}");
+        run(&mut n, points[1]);
+        let early = own_side(&n);
+        run(&mut n, points[3]);
+        let (own, said) = (own_side(&n), n.mcu_xlat_report().unwrap());
+        let data = |own: &str| said_count(own, " page(s) turned to data");
+        if all {
+            assert!(data(&own) >= 8, "{case}: {own}");
+            assert!(said_count(&own, " program(s) met") > 1, "{case}: {own}");
+        } else if there {
+            assert_eq!(data(&own), 0, "{case}: {own}");
+            assert_eq!(said_count(&own, " program(s) met"), 1, "{case}: {own}");
+            // each store beside its code leaves the block there
+            continue;
+        } else {
+            // each of the three once, and once more after the many calls that take it again
+            assert_eq!(data(&early), 3, "{case}: {early}");
+            assert!(data(&own) <= 6, "{case}: {own}");
+            assert_eq!(said_count(&own, " program(s) met"), 1, "{case}: {own}");
+        }
+        assert!(
+            said_count(&said, " code write(s),") <= 8 * (turns + 1),
+            "{case}: {said}"
+        );
+        let left = said_count(said.split("mcuxlat   User:").nth(1).unwrap(), " side exit(s),");
+        let most = if all { 600 * (turns + 1) } else { 600 + 50 * turns };
+        assert!(left < most, "{case}: {left} runs left at an access\n{said}");
+    }
+}
+
+/// A page called first while the core still holds what it was mapped to before is taken for no program's: what runs is what
+/// the TLB holds.
+#[test]
+fn a_page_of_its_own_is_run_as_the_core_holds_it() {
+    let n = same_translated(&in_turns(Turn::Soon), &POINTS, 1_000);
+    let (a, b) = (word(&n, COUNTS + 8), word(&n, COUNTS + 0x20));
+    assert!(a > 1_000 && b > 1_000, "{a} {b}");
+}
+
+/// A program whose system call puts the other one in its place goes on in that one's code.
+#[test]
+fn a_program_that_gives_its_place_away_goes_on_in_the_other() {
+    let entries = [page(SPARE, PRIVILEGED), page(SPARE + 0x1000, PRIVILEGED)];
+    let mut p = Program::new(Vec::new());
+    let table = p.pages(PROGRAM, 1, &entries[..1]);
+    let mut m = head(OWNER);
+    m.lit(5, PROGRAM)
+        .lit(9, table)
+        .lit(10, entries[0])
+        .lit(11, entries[0] ^ entries[1])
+        .op(0xE321_F010)
+        .label("turn");
+    calls(&mut m, 40, "round");
+    m.op(0xE582_8008).op(0xE582_7020).b(0xEA, "turn");
+    // EOR r10, r10, r11; STR r10, [r9]; the TLB emptied; MOVS pc, lr
+    m.label("call")
+        .op(0xE02A_A00B)
+        .op(0xE589_A000)
+        .op(EMPTY)
+        .op(0xE1B0_F00E);
+    let call = m.addr("call");
+    p.code = m.done();
+    p.code[2] = 0xEA00_0000 | (call - 0x10) >> 2;
+    for (at, add) in [(SPARE, TO_R8), (SPARE + 0x1000, TO_R7)] {
+        p.sdram.extend(words(at, &[add, 0xEF00_0000, add, MOV_PC_LR]));
+    }
+    let n = same_translated(&p, &POINTS, 1_000);
+    let (a, b) = (word(&n, COUNTS + 8), word(&n, COUNTS + 0x20));
+    assert!(a > 1_000 && a == b, "one of each a call: {a} {b}");
+}
+
+/// Two processes with a program each at one address, in pages that open by their domain.
+#[test]
+fn a_process_has_a_program_of_its_own() {
+    let code = 0x0190_0000;
+    let mut p = Program::new(Vec::new());
+    p.section(DIE1, 0, 0);
+    p.pages(code, 1, &[page(SPARE, PRIVILEGED)]);
+    p.pages(DIE1 | code, 1, &[page(SPARE + 0x1000, PRIVILEGED)]);
+    let mut m = head(OWNER);
+    m.lit(5, code)
+        .op(0xE3A0_9000) // MOV r9, #0
+        .op(0xE321_F010)
+        .label("turn");
+    for name in ["first", "second"] {
+        calls(&mut m, 40, name);
+        m.op(0xEF00_0000);
+    }
+    m.op(0xE582_8008).op(0xE582_7020).b(0xEA, "turn");
+    m.label("call")
+        .op(0xE229_9402) // EOR r9, r9, #0x0200_0000
+        .op(0xEE0D_9F10); // MCR p15, 0, r9, c13, c0, 0
+    for _ in 0..4 {
+        m.op(0xE1A0_0000);
+    }
+    m.op(0xE1B0_F00E);
+    let call = m.addr("call");
+    p.code = m.done();
+    p.code[2] = 0xEA00_0000 | (call - 0x10) >> 2;
+    p.sdram.extend(words(SPARE, &adds(TO_R8, 6)));
+    p.sdram.extend(words(SPARE + 0x1000, &adds(TO_R7, 6)));
+    let n = same_translated(&p, &POINTS, 5_000);
+    let (a, b) = (word(&n, COUNTS + 8), word(&n, COUNTS + 0x20));
+    assert!(a > 1_000 && a == b, "{a} {b}");
+}
+
+/// A state loaded into a node that has blocks of the one program, and such a node's translator given to one that stands in
+/// that state: whichever program lies at the address there is the one that runs.
+#[test]
+fn a_program_of_its_own_pages_is_the_one_of_the_state_loaded() {
+    const EACH: u64 = 701;
+    let p = in_turns(Turn::Told);
+    let mut slow = p.build();
+    let mut to = |k: u64| {
+        run(&mut slow, k * EACH);
+        let both = [COUNTS + 8, COUNTS + 0x20].map(|at| word(&slow, at));
+        (state(&mut slow), both)
+    };
+    let states: Vec<_> = (1..=10).map(&mut to).collect();
+    let [a, b] = states[9].1;
+    assert!(a > 1_000 && b > 1_000, "{a} {b}");
+    let at = |k: u64| {
+        let mut n = fast(&p, ON);
+        run(&mut n, k * EACH);
+        n
+    };
+    for (k, next) in (1..).zip(&states[1..]) {
+        let mut n = at(1);
+        restore(&mut n, &states[k as usize - 1].0);
+        run(&mut n, (k + 1) * EACH);
+        alike(&next.0, &mut n, &format!("state {k} loaded"));
+        let (mut n, mut other) = (at(k), at(1));
+        assert!(n.put_xlat_caches(other.take_xlat_caches().unwrap()).is_ok());
+        run(&mut n, (k + 1) * EACH);
+        alike(&next.0, &mut n, &format!("another's translator at state {k}"));
+    }
+}
+
+/// A program that stays away makes room: the next one's code runs in blocks, and none of the first's is left.
+#[test]
+fn a_program_that_stays_away_makes_room_for_the_next() {
+    let mut p = Program::new(Vec::new());
+    let table = p.pages(PROGRAM, 1, &[page(SPARE, PRIVILEGED)]);
+    let mut m = head(OWNER);
+    m.lit(5, PROGRAM)
+        .lit(9, table)
+        .lit(10, page(SPARE + 0x1000, PRIVILEGED))
+        .op(0xE321_F010);
+    calls(&mut m, 200, "first");
+    m.op(0xEF00_0000).label("turn");
+    calls(&mut m, 200, "next");
+    m.op(0xE582_8008).op(0xE582_7020).b(0xEA, "turn");
+    // STR r10, [r9]; the TLB emptied; MOVS pc, lr
+    m.label("call").op(0xE589_A000).op(EMPTY).op(0xE1B0_F00E);
+    let call = m.addr("call");
+    p.code = m.done();
+    p.code[2] = 0xEA00_0000 | (call - 0x10) >> 2;
+    p.sdram.extend(words(SPARE, &adds(TO_R8, 6)));
+    p.sdram.extend(words(SPARE + 0x1000, &adds(TO_R7, 6)));
+    let away = McuXlatSetup {
+        program: 50_000,
+        ..here(4)
+    };
+    let mut slow = p.build();
+    let mut n = fast(&p, &[]);
+    n.set_mcu_xlat(McuXlatMode::On, away).unwrap();
+    for at in [2_003, 20_011, 60_013, 120_011] {
+        run(&mut slow, at);
+        run(&mut n, at);
+        alike(&state(&mut slow), &mut n, &format!("step {at}"));
+    }
+    let said = own_side(&n);
+    assert_eq!(said_count(&said, " program(s) met"), 2, "{said}");
+    assert!(said_count(&said, " dropped,") > 0, "{said}");
+    assert!(said_count(&said, " instruction(s), ") > 100_000, "{said}");
+}
+
+/// A program writes its own code, which its domain lets it: the next call runs what is there.
+#[test]
+fn a_program_that_writes_its_own_pages_is_run_as_it_stands() {
+    let mut m = head(OWNER);
+    m.lit(5, PROGRAM).lit(10, TO_R8).op(0xE321_F010).label("turn");
+    calls(&mut m, 40, "round");
+    m.op(0xE582_8008)
+        .op(0xE22A_A006) // EOR r10, r10, #6
+        .op(0xE585_A000) // STR r10, [r5]
+        .op(0xE287_7001)
+        .op(0xE582_7020)
+        .b(0xEA, "turn");
+    let mut p = Program::new(m.done());
+    p.pages(PROGRAM, 1, &[page(SPARE, PRIVILEGED)]);
+    p.sdram.extend(words(SPARE, &[TO_R8, MOV_PC_LR]));
+    let n = same_translated(&p, &POINTS, 5_000);
+    let (sum, turns) = (word(&n, COUNTS + 8), word(&n, COUNTS + 0x20));
+    assert!(turns > 40 && sum.abs_diff(160 * turns) <= 280, "{sum} in {turns}");
+    let mut n = fast(&p, ON);
+    run(&mut n, POINTS[4]);
+    let said = own_side(&n);
+    assert_eq!(said_count(&said, " page(s) turned to data"), 0, "{said}");
+}
+
+/// The program's code written by a system call's blocks by way of the RAM's own address, from before its page is taken up:
+/// each call runs what is there. With another page of code mapped elsewhere at each turn too, which is long then, so that
+/// the tables are looked at again.
+#[test]
+fn a_program_s_own_page_is_seen_to_be_written_from_the_other_side() {
+    for moves in [false, true] {
+        let entries = [page(SPARE + 0x1000, USER_READS), page(SPARE + 0x2000, USER_READS)];
+        let mut p = Program::new(Vec::new());
+        p.pages(PROGRAM, 1, &[page(SPARE, PRIVILEGED)]);
+        let other = p.pages(PROGRAM + 0x10_0000, 0, &entries[..1]);
+        let mut m = head(OWNER);
+        m.lit(4, SPARE)
+            .lit(5, PROGRAM)
+            .lit(6, TO_R8)
+            .lit(9, other)
+            .lit(10, entries[0])
+            .lit(11, entries[0] ^ entries[1])
+            .op(0xE321_F010)
+            .label("turn");
+        // #1024
+        let (each, points) = if moves {
+            (0xB01, POINTS.map(|at| 10 * at))
+        } else {
+            (5, POINTS)
+        };
+        calls(&mut m, each, "round");
+        m.op(0xEF00_0000)
+            .op(0xE582_8008)
+            .op(0xE287_7001)
+            .op(0xE582_7020)
+            .b(0xEA, "turn")
+            .label("call");
+        if moves {
+            // EOR r10, r10, r11; STR r10, [r9]
+            m.op(0xE02A_A00B).op(0xE589_A000).op(EMPTY);
+        }
+        m.op(0xE226_6006) // EOR r6, r6, #6
+            .op(0xE3A0_3014) // MOV r3, #20
+            .label("write")
+            .op(0xE584_6000) // STR r6, [r4]
+            .op(0xE253_3001)
+            .b(0x1A, "write")
+            .op(0xE1B0_F00E);
+        let call = m.addr("call");
+        p.code = m.done();
+        p.code[2] = 0xEA00_0000 | (call - 0x10) >> 2;
+        p.sdram.extend(words(SPARE, &[TO_R8, MOV_PC_LR]));
+        let n = same_translated(&p, &points, 5_000);
+        // 1 and 7 a call, turn about
+        let (sum, turns) = (word(&n, COUNTS + 8), word(&n, COUNTS + 0x20));
+        let calls = if moves { 1024 } else { 5 };
+        assert!(
+            turns > 20 && sum.abs_diff(4 * calls * turns) <= 7 * calls,
+            "{moves}: {sum} in {turns}"
+        );
+    }
+}
+
 /// Domains closed and opened with the TLB as it is: a loop over a closed one's page faults at every access, a call into
 /// a closed one's code at its first instruction.
 #[test]

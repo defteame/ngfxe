@@ -621,8 +621,9 @@ impl KernelEntry {
 
 impl Wd2Node {
     /// The switch `mcu-xlat` and, for a comparison, `mcu-xlat.check` (the lockstep), `mcu-xlat.here` (blocks compiled
-    /// on the machine's thread), `mcu-xlat.flat` (no resume points), `mcu-xlat.sites` (the report's counts by address)
-    /// and `mcu-xlat.hot-N` (the meetings of a key before its block is made), set before it.
+    /// on the machine's thread), `mcu-xlat.flat` (no resume points), `mcu-xlat.program` (on as built: code in pages only its
+    /// program's domain opens runs in blocks), `mcu-xlat.sites` (the report's counts by address) and `mcu-xlat.hot-N` (the
+    /// meetings of a key before its block is made), set before it.
     fn set_xlat_switch(&mut self, rest: &str, on: bool) -> bool {
         use crate::mcu_xlat_setup::{McuXlatMode, McuXlatSetup};
         let mode = match rest {
@@ -630,6 +631,10 @@ impl Wd2Node {
             ".check" => McuXlatMode::Check,
             ".sites" => {
                 self.xlat_setup.sites = on;
+                return true;
+            }
+            ".program" => {
+                self.xlat_setup.program = if on { McuXlatSetup::default().program } else { 0 };
                 return true;
             }
             ".here" => {

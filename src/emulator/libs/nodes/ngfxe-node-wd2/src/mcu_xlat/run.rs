@@ -10,7 +10,7 @@ use ngfxe_xlat_arm::dispatch::Probe;
 use ngfxe_xlat_arm::ti925t::guest::{FOLDS, READS, WRITES};
 
 use super::check::Left;
-use super::look::{NodeSrc, entry, gone, is_code, look, shape, stops};
+use super::look::{NodeSrc, entry, gone, is_code, look, own_at, shape, stops, windows, with_own};
 use super::*;
 use crate::node::stretch::End;
 
@@ -93,10 +93,92 @@ impl Wd2Node {
         how
     }
 
-    /// Which side's code runs now: User's (0) or the privileged modes' (1).
+    /// Which side's code runs now: User's (0), the privileged modes' (1) or the program's (2).
     #[inline]
-    fn xlat_side(&self) -> usize {
-        usize::from(self.cpu.cpsr() & psr::MODE != mode::USER)
+    fn xlat_side(&self, x: &McuXlat) -> usize {
+        if self.cpu.cpsr() & psr::MODE != mode::USER {
+            1
+        } else if x.prog.here && x.prog.dacr == Some(self.cpu.mmu().dacr()) {
+            OWN
+        } else {
+            0
+        }
+    }
+
+    /// A try of User's at `pc`, outside the code's pages: the page is the program's own from here on where the program
+    /// has run in it often enough; the first such page says which program it is. A program that no longer runs makes
+    /// room for the next.
+    #[cold]
+    fn xlat_own(&mut self, x: &mut McuXlat, pc: u32) {
+        let (page, now) = (pc & !((1 << PAGE) - 1), self.cpu.count());
+        let mmu = self.cpu.mmu();
+        let p = &mut x.prog;
+        p.other += 1;
+        if p.dacr.is_some_and(|d| d != mmu.dacr() || !p.here) {
+            p.away += 1;
+            if p.away.is_multiple_of(u64::from(OWN_AGAIN))
+                && now.wrapping_sub(p.last) >= p.gone
+                && own_at(&self.fab, mmu, pc).is_some()
+            {
+                p.forget();
+                x.regime = None;
+                x.passed = Default::default();
+            }
+            return;
+        }
+        if p.met.is_empty() {
+            p.met.resize(OWN_MET, (1, 0));
+        }
+        let m = &mut p.met[(page >> PAGE) as usize % OWN_MET];
+        if m.0 != page {
+            *m = (page, 0);
+        }
+        m.1 = m.1.wrapping_add(1);
+        if m.1 != OWN_TRIES && !m.1.is_multiple_of(OWN_AGAIN) || p.pages.len() >= OWN_PAGES {
+            return;
+        }
+        let f = &mut *self.fab;
+        // what the core's TLB holds of it otherwise is what runs
+        let Some(own) = own_at(f, mmu, page).filter(|o| !mmu.holds_other(page, &o.page)) else {
+            return;
+        };
+        let k = p.pages.partition_point(|q| q.va < page);
+        if p.pages.get(k).is_some_and(|q| q.va == page) {
+            return;
+        }
+        if p.dacr.is_none() {
+            p.dacr = Some(mmu.dacr());
+            p.regime = (mmu.control(), mmu.ttb(), mmu.fcse());
+            p.here = true;
+            p.last = now;
+            p.met_programs += 1;
+        }
+        let size = 1 << PAGE;
+        for at in [Some(own.words.0), own.words.1].into_iter().flatten() {
+            if let Err(j) = p.words.binary_search_by_key(&at, |w| w.0) {
+                p.words.insert(j, (at, word_at(f.mem.stores.arena(x.owner), at)));
+                f.code.mark(&mut f.mem.stores, at, at + 4);
+            }
+        }
+        p.pages.insert(
+            k,
+            OwnPage {
+                va: page,
+                at: own.at,
+                page: own.page,
+                words: own.words,
+            },
+        );
+        // watched whole, as every page of code in the RAM: no TLB keeps a leave to write there
+        f.code.watch_pages(&mut f.mem.stores, own.at, own.at + size);
+        if let Err(j) = x.ram.binary_search(&own.at) {
+            x.ram.insert(j, own.at);
+        }
+        xlat_own_side(x);
+        for s in &mut x.sides {
+            s.forget();
+        }
+        x.passed = Default::default();
     }
 
     /// Why no run may start here ([`NO`]).
@@ -123,7 +205,7 @@ impl Wd2Node {
         let mmu = self.cpu.mmu();
         let counts = mmu.counts();
         if f.code.any_written() {
-            xlat_written(f, x, self.cpu.count());
+            xlat_written(f, x, self.cpu.count(), counts.flushes);
         }
         if f.view.generation() != x.view_gen {
             x.view_gen = f.view.generation();
@@ -163,6 +245,9 @@ impl Wd2Node {
                 x.stats.no[4] += 1;
                 return false;
             }
+        }
+        if i == OWN && !xlat_own_stands(mmu, &mut x.prog, self.cpu.count()) {
+            return false;
         }
         let stamp = Stamp {
             flushes: counts.flushes,
@@ -259,6 +344,8 @@ impl Wd2Node {
             if self.xlat_new_code(x, i, pc) {
                 x.passed = Default::default();
                 x.regime = None;
+            } else if i != 1 && x.prog.gone != 0 {
+                self.xlat_own(x, pc);
             }
             return Err(Tried::No);
         }
@@ -321,7 +408,7 @@ impl Wd2Node {
     /// A translated run from here within the count `last` (eighths of a cycle: the blocks' budget counts them).
     fn xlat_run(&mut self, x: &mut McuXlat, last: u64) -> Tried {
         let (pc, thumb) = (self.cpu.pc(), self.cpu.is_thumb());
-        let i = self.xlat_side();
+        let i = self.xlat_side(x);
         let (r, entry) = match self.xlat_again(x, i, pc, thumb) {
             Some(b) => b,
             None => match self.xlat_try(x, i, pc, thumb) {
@@ -406,7 +493,7 @@ impl Wd2Node {
     /// The TLB's entry for the access at `va` a run left at, from what the core's TLB holds. A page found to have none (a
     /// device's) is kept as such while the context stands.
     fn xlat_fill(&mut self, x: &mut McuXlat, va: u32) -> Fill {
-        let i = self.xlat_side();
+        let i = self.xlat_side(x);
         let check = x.mode == McuXlatMode::Check;
         let mmu = self.cpu.mmu();
         let side = &mut x.sides[i];
@@ -514,8 +601,10 @@ fn mark(f: &mut Fab, segs: &[Seg], lo: u32, hi: u32) -> u8 {
 /// The code pages' writes: a block's code there dropped; the tables' words for the code compared, and with one changed
 /// they are to be looked at again (`now`, the core's count).
 #[cold]
-fn xlat_written(f: &mut Fab, x: &mut McuXlat, now: u64) {
+fn xlat_written(f: &mut Fab, x: &mut McuXlat, now: u64, flushes: u64) {
     let mut met: Vec<(u32, u32)> = Vec::new();
+    // the program's pages that hold data now
+    let mut data = f.code.take_many();
     if f.code.take_written(|lo, hi| met.push((lo, hi))) {
         for s in &mut x.sides {
             s.dispatcher.revalidate();
@@ -536,8 +625,39 @@ fn xlat_written(f: &mut Fab, x: &mut McuXlat, now: u64) {
             }
             x.stats.code_writes += u64::from(code);
         }
+        if x.prog.dacr.is_some() && !x.prog.here {
+            data.extend(
+                met.iter()
+                    .flat_map(|w| (w.0 >> PAGE..=(w.1 - 1) >> PAGE).map(|p| p << PAGE)),
+            );
+        }
     }
     let arena = f.mem.stores.arena(x.owner);
+    let p = &mut x.prog;
+    let near = |&(lo, hi): &(u32, u32)| {
+        let from = p.words.partition_point(|w| w.0 + 4 <= lo);
+        p.words.get(from).is_some_and(|w| w.0 < hi)
+    };
+    let turned = met.iter().any(near);
+    let left = !data.is_empty() && xlat_own_left(p, &data);
+    if left {
+        x.regime = None;
+        x.passed = Default::default();
+    }
+    if (turned || left) && p.dacr.is_some() {
+        let here = p.words.iter().all(|w| word_at(arena, w.0) == w.1);
+        if here != p.here {
+            p.turns += 1;
+            p.here = here;
+            p.left = 0;
+            let mut at: Vec<u32> = p.pages.iter().filter(|_| !here).map(|q| q.at).collect();
+            at.sort_unstable();
+            at.dedup();
+            f.code.count(at.into_iter());
+        }
+        p.ask = Some(flushes);
+        p.asked = None;
+    }
     for (lo, hi) in met {
         let from = x.words.partition_point(|w| w.0 + 4 <= lo);
         for w in x.words[from..].iter().take_while(|w| w.0 < hi) {
@@ -557,10 +677,72 @@ fn word_at(arena: &[u8], at: u32) -> u32 {
         .map_or(0, u32::from_le_bytes)
 }
 
+/// Lets the program's pages at the places `data` go, and the program with the last of them or with [`OWN_LEFT`] since it
+/// went away; whether there was one. The next look at the tables lets their blocks go.
+fn xlat_own_left(p: &mut Program, data: &[u32]) -> bool {
+    let n = p.pages.len();
+    p.pages.retain(|q| !data.contains(&q.at));
+    let left = n - p.pages.len();
+    p.left += left as u32;
+    p.data += left as u64;
+    if p.left >= OWN_LEFT || p.pages.is_empty() {
+        p.forget();
+    } else if left != 0 {
+        let pages = &p.pages;
+        p.words
+            .retain(|w| pages.iter().any(|q| q.words.0 == w.0 || q.words.1 == Some(w.0)));
+    }
+    left != 0
+}
+
+/// Whether the program's code may run: its words have their values, and the core's TLB holds its pages as they say, asked
+/// after a write there.
+fn xlat_own_stands(mmu: &PageMmu, p: &mut Program, now: u64) -> bool {
+    if !p.here {
+        return false;
+    }
+    if let Some(flushes) = p.ask {
+        let c = mmu.counts();
+        if c.flushes == flushes {
+            let at = (c.flushes, c.invalidations + c.replaced);
+            if p.asked == Some(at) {
+                return false;
+            }
+            p.asked = Some(at);
+            if p.pages.iter().any(|q| mmu.holds_other(q.va, &q.page)) {
+                p.waits += 1;
+                return false;
+            }
+        }
+        p.ask = None;
+    }
+    p.last = now;
+    true
+}
+
+/// The program's side made of User's pages and its own; the blocks of pages gone or moved dropped.
+fn xlat_own_side(x: &mut McuXlat) {
+    let segs = with_own(&x.sides[0].segs, &x.prog.pages);
+    let domains = x
+        .prog
+        .pages
+        .iter()
+        .fold(x.sides[0].domains, |d, p| d | 1 << p.page.domain);
+    let s = &mut x.sides[OWN];
+    let gone = gone(&s.segs, &segs);
+    s.dispatcher.remapped(&gone);
+    s.windows = windows(&segs);
+    s.segs = segs;
+    s.domains = domains;
+}
+
 /// Looks at the tables again: the windows, the words that make them, and the blocks of pages no longer mapped alike
 /// dropped. Nothing of it where the core's TLB holds a page of code otherwise ([`Look::stale`]).
 #[cold]
 fn xlat_look(f: &mut Fab, mmu: &PageMmu, x: &mut McuXlat) {
+    if x.prog.regime != (mmu.control(), mmu.ttb(), mmu.fcse()) {
+        x.prog.forget();
+    }
     let mut l = look(f, mmu);
     x.look += 1;
     x.stats.looks += 1;
@@ -575,6 +757,9 @@ fn xlat_look(f: &mut Fab, mmu: &PageMmu, x: &mut McuXlat) {
     // the RAM's pages of code watched whole, so that no block keeps a leave to write there; those that hold none any more
     // let go, before the words and the pages that stay are watched
     let size = 1 << PAGE;
+    l.ram.extend(x.prog.pages.iter().map(|p| p.at));
+    l.ram.sort_unstable();
+    l.ram.dedup();
     for &at in x.ram.iter().filter(|a| l.ram.binary_search(a).is_err()) {
         f.code.unwatch_pages(&mut f.mem.stores, at, at + size);
     }
@@ -587,8 +772,11 @@ fn xlat_look(f: &mut Fab, mmu: &PageMmu, x: &mut McuXlat) {
         f.code.mark(&mut f.mem.stores, at, at + 4);
     }
     x.words = core::mem::take(&mut l.words);
-    for i in 0..2 {
-        let windows = l.windows(i);
+    for &(at, _) in &x.prog.words {
+        f.code.mark(&mut f.mem.stores, at, at + 4);
+    }
+    for i in 0..OWN {
+        let windows = windows(&l.segs[i]);
         let s = &mut x.sides[i];
         let gone = gone(&s.segs, &l.segs[i]);
         x.stats.gone += gone.iter().map(|g| u64::from((g.1 - g.0) >> PAGE)).sum::<u64>();
@@ -598,4 +786,9 @@ fn xlat_look(f: &mut Fab, mmu: &PageMmu, x: &mut McuXlat) {
         s.domains = l.domains[i];
         s.forget();
     }
+    if x.prog.pages.is_empty() {
+        f.code.count(core::iter::empty());
+    }
+    xlat_own_side(x);
+    x.sides[OWN].forget();
 }

@@ -107,8 +107,8 @@ pub(super) fn stops(at: &[u32]) -> Vec<u32> {
 /// What a look at the tables found.
 #[derive(Default)]
 pub(super) struct Look {
-    pub(super) segs: [Vec<Seg>; 2],
-    pub(super) domains: [u16; 2],
+    pub(super) segs: [Vec<Seg>; SIDES],
+    pub(super) domains: [u16; SIDES],
     /// The tables' words read for the pages, with their places in the arena.
     pub(super) words: Vec<(u32, u32)>,
     /// The RAM's pages of code, by place in the arena.
@@ -120,22 +120,20 @@ pub(super) struct Look {
     pub(super) stale: Vec<(u32, TablePage)>,
 }
 
-impl Look {
-    /// The windows of side `i`: its pages' runs of virtual addresses.
-    pub(super) fn windows(&self, i: usize) -> Vec<Window> {
-        let mut out: Vec<Window> = Vec::new();
-        for s in &self.segs[i] {
-            match out.last_mut() {
-                Some(w) if w.end == s.va => w.end = s.end,
-                _ => out.push(Window {
-                    base: s.va,
-                    end: s.end,
-                    ws: [0; 4],
-                }),
-            }
+/// The windows of pages `segs`: their runs of virtual addresses.
+pub(super) fn windows(segs: &[Seg]) -> Vec<Window> {
+    let mut out: Vec<Window> = Vec::new();
+    for s in segs {
+        match out.last_mut() {
+            Some(w) if w.end == s.va => w.end = s.end,
+            _ => out.push(Window {
+                base: s.va,
+                end: s.end,
+                ws: [0; 4],
+            }),
         }
-        out
     }
+    out
 }
 
 /// The addresses of `old` that `new` does not map where `old` does, as ranges.
@@ -185,22 +183,25 @@ pub(super) fn nor_regions(f: &Fab) -> impl Iterator<Item = &Region> {
 }
 
 /// A page of code the tables map ([`page_at`]).
-struct CodeAt {
-    page: TablePage,
+pub(super) struct CodeAt {
+    pub(super) page: TablePage,
     /// Its place in the arena.
-    at: u32,
+    pub(super) at: u32,
     /// It lies in the RAM.
     ram: bool,
     /// The places of the tables' words that map it.
-    words: (u32, Option<u32>),
+    pub(super) words: (u32, Option<u32>),
 }
 
 /// The page of `va` where it holds code as the tables say it: a page of the NOR, or one of the RAM that User may read
 /// and not write, as the software maps a program it has loaded. A page a program writes itself is none: what it runs
 /// there is the interpreter's.
-fn page_at(f: &Fab, mmu: &PageMmu, va: u32) -> Option<CodeAt> {
+fn page_at(f: &Fab, mmu: &PageMmu, va: u32, own: Option<u32>) -> Option<CodeAt> {
     let (p, (a1, a2)) = mmu.table_page(va, |pa| f.word(pa))?;
-    let read_only = p.reads[0] && !p.writes[0];
+    let read_only = match own {
+        None => p.reads[0] && !p.writes[0],
+        Some(dacr) => !p.reads[0] && manager(dacr, p.domain),
+    };
     let r = f.view.region(f.view.region_at(p.pa)?)?;
     let b = r.backing?;
     let ram = !f.mem.banks.iter().any(|&(s, _)| s == b.store);
@@ -235,8 +236,33 @@ fn page_at(f: &Fab, mmu: &PageMmu, va: u32) -> Option<CodeAt> {
 /// Whether the page of `va` holds code side `i` may run, in a domain of the NOR's (`domains`, a bit each): asked where no
 /// window has it. A look finds it then ([`look`] asks the same).
 pub(super) fn is_code(f: &Fab, mmu: &PageMmu, domains: u16, i: usize, va: u32) -> bool {
-    page_at(f, mmu, va & !((1 << PAGE) - 1))
-        .is_some_and(|p| p.page.reads[i] && (!p.ram || domains >> p.page.domain & 1 != 0))
+    page_at(f, mmu, va & !((1 << PAGE) - 1), None)
+        .is_some_and(|p| p.page.reads[usize::from(i == 1)] && (!p.ram || domains >> p.page.domain & 1 != 0))
+}
+
+/// The page of `va` where the running program may hold code of its own in it: one of the RAM that User may not read by
+/// its access bits, in a domain that is a manager's now.
+pub(super) fn own_at(f: &Fab, mmu: &PageMmu, va: u32) -> Option<CodeAt> {
+    page_at(f, mmu, va & !((1 << PAGE) - 1), Some(mmu.dacr())).filter(|p| p.ram)
+}
+
+/// User's pages `segs` with the program's own (`pages`, by address), neighbours as one.
+pub(super) fn with_own(segs: &[Seg], pages: &[OwnPage]) -> Vec<Seg> {
+    let own = pages.iter().map(|p| Seg {
+        va: p.va,
+        end: p.va.saturating_add(1 << PAGE),
+        at: p.at,
+    });
+    let mut all: Vec<Seg> = segs.iter().copied().chain(own).collect();
+    all.sort_unstable_by_key(|s| s.va);
+    let mut out: Vec<Seg> = Vec::new();
+    for s in all {
+        match out.last_mut() {
+            Some(l) if l.end == s.va && l.at + (s.va - l.va) == s.at => l.end = s.end,
+            _ => out.push(s),
+        }
+    }
+    out
 }
 
 /// Looks at the whole of the tables for the code's pages.
@@ -259,7 +285,7 @@ pub(super) fn look(f: &Fab, mmu: &PageMmu) -> Look {
         }
         for k in 0..MB / SIZE {
             let va = first + k * SIZE;
-            if let Some(p) = page_at(f, mmu, va) {
+            if let Some(p) = page_at(f, mmu, va, None) {
                 found.push((va, p));
             }
         }

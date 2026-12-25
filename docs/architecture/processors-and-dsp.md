@@ -121,6 +121,12 @@ page before it empties the TLB may run the new page where the interpreter runs t
 neither. While the MCU runs ahead of the DSP (`mcu-lead`) its code is translated too (`mcu-lead.blocks`):
 each store then notes the old value first, so that a set-back can undo it.
 
+A program can also unpack or load code into pages of its own, which User may not read by their access bits and only
+the running program's domain opens. That code has a side of its own in the translator (`mcu-xlat.program`), for one
+program at a time. Its blocks run only while the domains' register and the tables' words for those pages are what they
+were when the pages were met. A page written where its blocks lie while its program is away, or written often, is left
+to the interpreter.
+
 The node binds one for its DSP on desktop and in the browser (`src/dsp_xlat.rs`, the speed switch `dsp-xlat`), in the
 runs the switches `dsp-batch` and `mcu-lead` take across the machine's steps. A block reaches the DSP's internal RAM
 directly. The rest of its memory and the phone's SDRAM it reads through the bus's own calls, and of these it writes
